@@ -11,7 +11,7 @@ import { handleMcp, TOOLS } from '../cloudflare/mcp.mjs';
 import { LINK_LINE, RadarStore, packageLinks } from '../cloudflare/store.mjs';
 import { annotateHandled, codesOf, companiesIn, companiesInSlow, ledgerEntries, matchHandled } from '../cloudflare/handled.mjs';
 import { watchByPrefix, watchFromPackage } from '../cloudflare/review.mjs';
-import { alertAge, deskType, sameFilingKey } from '../cloudflare/desk.mjs';
+import { alertAge, deskType, sameFilingKey, sameRecallKey } from '../cloudflare/desk.mjs';
 import { browserFileUpload, browserFiles, browserUpload, lastBrowserSlot } from '../cloudflare/local_browser.mjs';
 import { checkCandidate } from '../cloudflare/scoring.mjs';
 import { readZip } from '../cloudflare/zip.mjs';
@@ -1317,6 +1317,11 @@ test('단독 데스크: 자회사·지주가 같은 날 같은 내용으로 따�
   assert.match(fresh, /반도체용 인산/);                                // 내용이 다른 공시는 그대로
   assert.match(desk, /같은 날 같은 종류·같은 원문 1건 접음/);
   assert.equal(sameFilingKey({ date: day, fact: '제목 X · 주요내용 짧음' }), null);
+  // 11-29: 같은 미국 리콜(GV80 26V766000)이 단독 후보 심사 줄과 미국 리콜 줄로 두 줄 — 캠페인 번호가 같으면 한 줄
+  assert.equal(sameRecallKey({ id: 'nhtsa:26V766000', url: 'https://www.nhtsa.gov/recalls?nhtsaId=26V766' }), 'recall|26V766');
+  assert.equal(sameRecallKey({ id: 'clue:39992caf167862fe', url: 'https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V766000', fact: '미국 리콜 26V766000 · GV80' }), 'recall|26V766');
+  assert.equal(sameRecallKey({ id: 'tsb:HMA:doc:26-BE-031H', url: 'https://static.nhtsa.gov/odi/tsbs/2026/MC-11040199-0001.pdf' }), null);
+  assert.equal(sameRecallKey({ id: 'x', fact: 'DART 공시' }), null);
 });
 
 test('scoop candidates: business-report number clues (DART_METRIC) are leads, not the filing type on top of the desk', async () => {
