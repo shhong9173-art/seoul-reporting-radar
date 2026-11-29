@@ -1047,6 +1047,13 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class SiteJosa(unittest.TestCase):
+    def test_subject_particle_follows_the_last_letter(self):
+        # 11-29 운영: '고려아연㈜온산제련소이 굴뚝 자동측정 목록에서 2번 연속 빠짐'
+        self.assertEqual([w.site_josa(n) for n in ("고려아연㈜온산제련소", "㈜포스코 광양제철소", "기아㈜화성공장", "현대제철㈜", "동국제강(주)", "LS MnM")],
+                         ["고려아연㈜온산제련소가", "㈜포스코 광양제철소가", "기아㈜화성공장이", "현대제철㈜가", "동국제강(주)가", "LS MnM이(가)"])
+
+
 class SourceOutage(unittest.TestCase):
     """11-29 운영: 11-27 21:20 실행부터 검색 30/30이 정상 응답인데 0줄 — 사업장 64곳이 한꺼번에 '목록에서 빠짐' C로 쌓였고
     평일 일하는 시간·사흘이 지나면 B로 쏟아질 참이었다."""
@@ -1099,6 +1106,7 @@ class SourceOutage(unittest.TestCase):
         self.assertEqual(doc["status"], "complete")
         gone = [e for e in doc["events"] if e["kind"].startswith("사업장 목록에서 빠짐")]
         self.assertEqual([(e["site"], w.OUTAGE_MARK in e["text"]) for e in gone], [("㈜영풍석포제련소", False)])   # 빠짐은 그대로 센다(등급 상한은 TierCapTest)
+        self.assertTrue(gone[0]["text"].startswith("㈜영풍석포제련소가 굴뚝 자동측정 목록에서"), gone[0]["text"])
 
 
 class SettleStoredGone(unittest.TestCase):
