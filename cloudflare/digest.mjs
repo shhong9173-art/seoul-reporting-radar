@@ -72,6 +72,8 @@ export const WATCHES = [
   { feed: 'kr-building', label: '공장 부지 건축허가', tool: 'kr_official', schedule: '월 07:50', staleHours: 192, retry: '화~금 13:30 재시도에서 조회 실패 번지만 다시 조회' },
   // 통합환경허가 정보공개(ieps_permit_watch.py, 11-21): 출입처 사업장의 변경허가(설비·공정 변경 공식 기록) B, 통합허가 C — 게시는 허가 뒤 늦을 수 있음
   { feed: 'ieps-permits', label: '통합환경허가 공개', tool: 'kr_official', schedule: '평일 13:40', staleHours: 80 },
+  // 나라장터 부정당제재(g2b_sanction_watch.py, 11-29): 출입처 사업자번호로 '지금 유효한' 입찰참가자격 제한 — 새 줄 A(관련 기업 C), 바뀜·종료일 전 사라짐 B
+  { feed: 'procurement-sanctions', label: '나라장터 부정당제재', tool: 'kr_official', schedule: '평일 11:20', staleHours: 80 },
   { feed: 'overseas-registry', label: '해외 법인 등기(영국)', tool: 'partner_filings', schedule: '평일 06:00' },
   { feed: 'kr-local', label: '지자체 고시·공고', tool: 'kr_official', schedule: '평일 06:30·16:20' },
   { feed: 'kr-workforce', label: '사업장 인력(국민연금)', tool: 'kr_official', schedule: '평일 15:50', staleHours: 80 },
@@ -1480,6 +1482,13 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const place = (/([가-힣]{2,4})(?=\s*(?:\d*공장|제철소|사업장|제련소|공단|산단|CNT공장))/.exec(String(e.site ?? '').replace(/^.*?\)\s*/, '')) ?? [])[1];
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['ieps-permits'], { kind: e.kind ?? '통합환경허가', id: e.id, date: e.date || e.detectedAt, company: e.company,
       fact: e.text, url: e.url, check: e.tier === 'C' ? undefined : hint(e.company, [place, '환경', '허가'].filter(Boolean), place ? [place] : []) });
+  }
+
+  // 나라장터 부정당제재(11-29): 등급은 수집기(새 줄 A, 바뀜·종료일 전 사라짐 B, 관련 기업·기간 끝남 C). 보도 대조는 회사 + 부정당·입찰 제한(제재 기관 칸이 있으면 '기관 부정당' 질의도)
+  for (const e of docs['procurement-sanctions']?.events ?? []) {
+    if (!recent(e.detectedAt)) continue;
+    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['procurement-sanctions'], { kind: e.kind, id: e.id, date: e.detectedAt, company: e.company, fact: e.text, url: e.url,
+      check: e.tier === 'C' ? undefined : hint(e.company, ['부정당', '입찰 제한', '입찰참가자격'], [], [], e.agency ? [e.company, e.agency] : []) });
   }
 
   // 출입처 공장이 있는 시·군의 고시·공고(새올): 출입처 이름+사업 낱말 A, 이름만 B, 제철소·산업단지 계획 등 C. 시·군별 첫 조회는 기준선.

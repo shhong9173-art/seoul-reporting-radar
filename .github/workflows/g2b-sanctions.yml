@@ -1,0 +1,41 @@
+name: G2B Sanctioned Supplier Watch
+# 나라장터 부정당제재(입찰참가자격 제한) — 출입처 사업자번호로 '지금 유효한 제재'를 평일 하루 한 번 조회(11-29).
+# 평일 11:20 KST(Cloudflare 요청, GitHub 예약은 대비용). 회사마다 1번(시간 초과면 1번 더), 요청 사이 0.4초.
+# 결과는 기자 전용 저장소로만. 공개 로그는 개수·칸 이름만(회사 이름·사업자번호·제재 내용은 찍지 않는다).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/g2b_sanction_watch.py'
+      - 'tests/test_g2b_sanction_watch.py'
+      - '.github/workflows/g2b-sanctions.yml'
+  schedule:
+    - cron: '30 3 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: g2b-sanctions
+  cancel-in-progress: false
+jobs:
+  sanctions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "requests>=2.31,<3"
+      - name: Test sanction watch
+        run: python -m unittest tests.test_g2b_sanction_watch tests.test_g2b_sanction_probe tests.test_private_store -v
+      - name: Watch beat companies' current procurement sanctions (counts-only log)
+        env:
+          MCP_ACCESS_TOKEN: ${{ secrets.MCP_ACCESS_TOKEN }}
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          G2B_API_KEY: ${{ secrets.G2B_API_KEY }}
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python scripts/g2b_sanction_watch.py

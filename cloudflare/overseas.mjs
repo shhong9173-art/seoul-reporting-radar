@@ -1968,6 +1968,43 @@ export async function iepsSection(ctx, q, days, limit) {
   return out;
 }
 
+// 나라장터 부정당제재(procurement-sanctions feed, 11-29): 출입처 사업자번호로 조회한 '지금 유효한' 입찰참가자격 제한 줄. 응답 칸 이름을
+// 문서로 확인하지 못해 받은 칸을 그대로 보여 준다. 0줄은 '지금 걸린 제재 없음'(과거 이력 아님).
+export async function sanctionSection(ctx, q, days, limit) {
+  const doc = await readFeed(ctx, 'procurement-sanctions');
+  if (!doc) return ['\n[나라장터 부정당제재] 아직 수집 전 — 미확인(평일 11:20)'];
+  if (doc.broken) return ['\n[나라장터 부정당제재] 저장 결과 형식 오류 — 미확인'];
+  const c = (doc.checks ?? [])[0] ?? {};
+  const all = (doc.companies ?? []).filter((x) => matches(q, x.name, ...(x.names ?? [])));
+  const unchecked = all.filter((x) => x.status !== 'ok');
+  const live = all.filter((x) => (x.rows ?? []).length);
+  const nRows = live.reduce((n, x) => n + x.rows.filter((r) => !r.missing).length, 0);
+  const show = (row, bizno) => Object.entries(row ?? {}).filter(([, v]) => !(bizno && String(v).replace(/\D/g, '') === bizno))
+    .map(([k, v]) => `${k}=${String(v).slice(0, 80)}`).join(' · ');
+  const out = [`\n[나라장터 부정당제재 · 출입처 사업자번호 조회(지금 유효한 입찰참가자격 제한만) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}]`
+    + ` 지금 제재 줄이 있는 곳 ${live.length}곳(${nRows}줄)${q ? ` — "${q}"` : ''}`,
+    `원천: ${c.source ?? '나라장터 부정당제재업체'} ${c.status ?? '?'}(조회 ${c.ok ?? 0}/${c.of ?? 0}곳 정상${c.errors ? ` · 실패 ${Object.entries(c.errors).map(([k, n]) => `${k} ×${n}`).join(', ')}` : ''})`
+      + `${(doc.fields ?? []).length ? ` · 받은 칸 ${doc.fields.join(', ')}` : ' · 받은 칸 없음(줄이 한 번도 안 왔다)'}`,
+    ...(doc.checks ?? []).slice(1).map((x) => `원천: ${x.source} ${x.status}${x.error ? `(${x.error})` : ''} — 지난 값으로 조회`)];
+  if (unchecked.length) out.push(`미확인(0건 아님) ${unchecked.length}곳: ${unchecked.slice(0, 12).map((x) => `${x.name}(${x.status})`).join(', ')}${unchecked.length > 12 ? ` 외 ${unchecked.length - 12}` : ''}`);
+  out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
+  for (const x of live.slice(0, limit)) {
+    for (const r of x.rows) {
+      out.push(`- ${x.related ? 'C' : 'A'} · ${x.name}${x.related ? '(관련 기업)' : ''} · 처음 본 날 ${String(r.firstSeen ?? '').slice(0, 10)}${r.baseline ? ' [감시 첫 조회 때 이미 있음]' : ''}`
+        + `${r.changedAt ? ` · 바뀜 ${String(r.changedAt).slice(0, 10)}` : ''}${r.missing ? ' · 이번 조회에 없음(한 번 더 없으면 사라짐 알림)' : ''}`);
+      out.push(`   ${show(r.row, x.bizno)}`);
+    }
+  }
+  if (live.length > limit) out.push(`… 남은 ${live.length - limit}곳(company 낱말로 좁히기)`);
+  const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
+  const ev = (doc.events ?? []).filter((e) => Date.parse(e.detectedAt) >= Date.parse(from) && matches(q, e.company));
+  out.push(`- 최근 ${days}일 변화 ${ev.length}건(새 줄·바뀜·사라짐)`);
+  for (const e of ev.slice(-limit).reverse()) out.push(`  ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.kind} · ${e.text}`);
+  if (!live.length && !ev.length) out.push(unchecked.length ? '조회된 곳에는 지금 유효한 제재 없음 — 미확인 곳은 0건 아님.' : '조회한 출입처 모두 지금 유효한 제재 없음(과거 이력은 이 API로 못 본다).');
+  out.push('   검증 상태: 조달청 공개 API(자동). 제재 기관·사유·기간·근거 법은 나라장터 \'부정당제재업체\' 화면과 제재 기관 처분 공고로 확인하고, 회사에 처분 시점·가처분 여부를 묻는다');
+  return out;
+}
+
 export async function laborSection(ctx, q, days, limit) {
   const doc = await readFeed(ctx, 'kr-labor');
   if (!doc) return ['\n[노동위 회의(조정·심판)] 결과 없음 — 미확인(평일 08:20 실행 확인)'];
@@ -2139,8 +2176,9 @@ export async function stacksSection(ctx, q, days, limit) {
 }
 
 export async function krOfficial(ctx, args) {
-  const section = ['factory', 'gazette', 'law', 'insolvency', 'building', 'local', 'workforce', 'stacks', 'labor', 'council', 'assembly', 'ieps'].includes(args.section) ? args.section : null;
+  const section = ['factory', 'gazette', 'law', 'insolvency', 'building', 'local', 'workforce', 'stacks', 'labor', 'council', 'assembly', 'ieps', 'sanction'].includes(args.section) ? args.section : null;
   const q = String(args.company ?? '').trim();
+  if (section === 'sanction') return textResult((await sanctionSection(ctx, q, clampInt(args.days, 1, 400, 60), clampInt(args.limit, 1, 80, 20))).join('\n').trim());
   if (section === 'ieps') return textResult((await iepsSection(ctx, q, clampInt(args.days, 1, 730, 180), clampInt(args.limit, 1, 80, 20))).join('\n').trim());
   if (section === 'local') return textResult((await localSection(ctx, q, clampInt(args.days, 1, 120, 30), clampInt(args.limit, 1, 80, 20))).join('\n').trim());
   if (section === 'workforce') return textResult((await workforceSection(ctx, q, clampInt(args.days, 1, 120, 45), clampInt(args.limit, 1, 80, 20))).join('\n').trim());
@@ -2164,6 +2202,7 @@ export async function krOfficial(ctx, args) {
   if (!section) insolvency.push(...await councilSection(ctx, q, clampInt(args.days, 1, 180, 60), clampInt(args.limit, 1, 80, 10)));
   if (!section) insolvency.push(...await assemblySection(ctx, q, clampInt(args.days, 1, 180, 60), clampInt(args.limit, 1, 80, 10)));
   if (!section) insolvency.push(...await iepsSection(ctx, q, clampInt(args.days, 1, 730, 180), clampInt(args.limit, 1, 80, 10)));
+  if (!section) insolvency.push(...await sanctionSection(ctx, q, clampInt(args.days, 1, 400, 60), clampInt(args.limit, 1, 80, 10)));
   const doc = await readFeed(ctx, 'kr-official');
   if (!doc) return insolvency.length ? textResult([missing('공장등록·관보 입법예고', '평일 08:10').content[0].text, ...insolvency].join('\n'), true) : missing('공장등록·관보 입법예고', '평일 08:10');
   if (doc.broken) return textResult(['저장된 국내 공식 원천 결과 형식 오류 — 미확인.', ...insolvency].join('\n'), true);
