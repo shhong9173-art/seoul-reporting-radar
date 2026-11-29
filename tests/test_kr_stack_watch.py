@@ -1044,6 +1044,46 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class SourceOutage(unittest.TestCase):
+    """11-29 운영: 11-27 21:20 실행부터 검색 30/30이 정상 응답인데 0줄 — 사업장 64곳이 한꺼번에 '목록에서 빠짐' C로 쌓였고
+    평일 일하는 시간·사흘이 지나면 B로 쏟아질 참이었다."""
+
+    def test_all_sites_vanishing_at_once_is_a_source_outage_not_closures(self):
+        mon = dt.datetime(2026, 11, 2, 7, 0, tzinfo=KST)
+        doc = series(8, start=mon)
+        last = doc["generatedAt"]
+        # 끊기기 전 규칙이 남긴 빠짐(밤 C) — 끊긴 뒤 생긴 것
+        sid = next(s["id"] for s in doc["sites"] if s["name"] == "㈜포스코 광양제철소")
+        doc["events"].append({"id": f"stk:sitegone:{sid}:2026-11-03", "kind": "사업장 목록에서 빠짐(굴뚝 측정)", "tier": "C", "company": "포스코",
+                              "site": "㈜포스코 광양제철소", "detectedAt": (mon + dt.timedelta(hours=26)).isoformat(timespec="seconds"), "text": "빠짐"})
+        for k in range(12):   # 화 09:00부터 3시간마다 36시간(평일 일하는 시간 포함) — 모든 검색이 0줄
+            t = mon + dt.timedelta(hours=26 + 3 * k)
+            doc = w.run(CFG_SMALL, now=t, previous=doc, key="k", get=Api([]), sleep=lambda s: None)
+        gone = [e for e in doc["events"] if e["id"].startswith(("stk:sitegone:", "stk:longsitegone:"))]
+        self.assertEqual([(e["tier"], w.OUTAGE_MARK in e["text"]) for e in gone], [("C", True)])   # 새 빠짐 없음, 남은 것엔 끊김 표시
+        self.assertEqual((doc["status"], doc["checks"][0]["status"]), ("failed", "failed"))
+        self.assertIn("원천 자료 끊김 의심", doc["checks"][0]["error"])
+        self.assertTrue(all(s.get("missingRuns", 0) == 0 for s in doc["sites"]))
+        self.assertTrue(all(s["lastSeen"] <= last for s in doc["sites"]))
+        # 다시 들어오면 평소대로 — 빠짐이 한꺼번에 B로 뜨지 않는다
+        t = mon + dt.timedelta(hours=26 + 36)
+        doc = w.run(CFG_SMALL, now=t, previous=doc, key="k", get=Api(world(t)), sleep=lambda s: None)
+        self.assertEqual(doc["status"], "complete")
+        self.assertEqual([e for e in doc["events"] if e["id"].startswith(("stk:sitegone:", "stk:longsitegone:")) and e["tier"] != "C"], [])
+
+    def test_one_site_missing_is_still_counted(self):
+        # 사업장 하나만 빠진 것은 끊김이 아니다(4곳 중 3곳 보임)
+        mon = dt.datetime(2026, 11, 2, 7, 0, tzinfo=KST)
+        doc = series(8, start=mon)
+        for k in range(2):
+            t = mon + dt.timedelta(hours=24 + 3 * k)
+            doc = w.run(CFG_SMALL, now=t, previous=doc, key="k",
+                        get=Api([x for x in world(t) if x["fact_manage_nm"] != "㈜영풍석포제련소"]), sleep=lambda s: None)
+        self.assertEqual(doc["status"], "complete")
+        gone = [e for e in doc["events"] if e["kind"].startswith("사업장 목록에서 빠짐")]
+        self.assertEqual([(e["site"], w.OUTAGE_MARK in e["text"]) for e in gone], [("㈜영풍석포제련소", False)])   # 빠짐은 그대로 센다(등급 상한은 TierCapTest)
+
+
 class SettleStoredGone(unittest.TestCase):
     def test_gone_events_of_sites_and_stacks_already_back_are_marked(self):
         # 11-02 운영: 일요일에 C로 뜬 동국제강 포항 '빠짐'이 월요일에 다시 측정됐는데도 표시가 없었다(이미 C면 손대지 않던 규칙)
