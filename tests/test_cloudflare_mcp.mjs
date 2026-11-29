@@ -1378,6 +1378,25 @@ test('단독 데스크: 같은 ITC 판정을 EDIS 문서와 관보 고시가 따
   assert.match(fresh, /같은 판정을 먼저 잡은 ITC 문서\(EDIS\) 줄 1건 더\(접음\): 미국 ITC \d\d-\d\d \d\d:\d\d https:\/\/edis\.usitc\.gov\/data\/document\/901574 · id edis:901574/);
   const t = await call('trade_remedies', { section: 'us', company: 'Welded' }, { path: `/mcp/${TOKEN}`, env });
   assert.match(t.text, /ITC 일몰 재심 판정: [^\n]* — 원문 "Commission \(``Commission''\) determines … that revocation[^\n]*material injury …"/);
+  // EDIS 판정 공고에 한국산 결과(itcOutcome)가 붙으면(다시 읽은 저장 문서) 관보 고시 전에도 같은 판정 풀이·보도 대조로 뜬다(11-23 EDIS · 11-27 관보 · 11-26 기사)
+  const edisDoc = { id: '901574', documentType: 'Notice', documentTitle: 'Determinations', investigationNumber: '701-525', officialReceivedDate: '2026/11/23 12:31:00',
+    investigationTitle: 'Welded Line Pipe from South Korea and Turkey; Inv. No. 701-TA-525 and 731-TA-1260-1261 (Review 2)', firmOrganization: 'USITC', tier: 'B',
+    why: '한국 조사 위원회 판정', securityLevel: 'Public', url: 'https://edis.usitc.gov/data/document/901574', firstSeen: iso(80),
+    itcOutcome: { phase: '일몰 재심', korea: '긍정', quote: q.replace("Commission (``Commission'') determines, pursuant to the Tariff Act of 1930 (``the Act'')", "Commission (``Commission'') determines, pursuant to section 751(c) of the Tariff Act of 1930 (19 U.S.C. 1675(c))"), dissent: [] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: iso(1), checks: [], quotas: [], federalRegister: [], events: [edis], edis: { checkedAt: iso(1), docs: [edisDoc], watched: {} } }) }), env, {})).status, 200);
+  const early = (await call('scoop_desk', { company: 'Welded', days: 14 }, { path: `/mcp/${TOKEN}`, env })).text.split('[1. 새 후보')[1].split('\n[')[0];
+  assert.match(early, /- B · [^\n]* · 무역구제 · 한국산\n   미국 ITC 일몰 재심 판정: Welded Line Pipe from South Korea and Turkey; Determinations\(EDIS 판정 공고 11-23 접수 — 관보 고시는 보통 며칠 뒤\) — 한국산 관세 유지\(철폐하면 피해 재발 — 5년 더\) · 원문 "Commission \(``Commission''\) determines … that revocation/);
+  assert.doesNotMatch(early, /검색 낱말을 정할 수 없어/);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=336', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, {})).json();
+  const chk = items.items.find((x) => x.id === 'edis:901574').check;
+  assert.deepEqual([chk.who, chk.terms, chk.names], ['강관', ['ITC', '유지'], ['강관', '송유관', '라인파이프']]);
+  // 관보 고시가 나오면 관보 줄을 남기고 EDIS 판정 줄을 접는다(새 꼴의 EDIS 줄도 같은 판정 열쇠)
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: iso(1), checks: [], quotas: [], federalRegister: [fr], events: [edis], edis: { checkedAt: iso(1), docs: [edisDoc], watched: {} } }) }), env, {})).status, 200);
+  const both = (await call('scoop_desk', { company: 'Welded', days: 14 }, { path: `/mcp/${TOKEN}`, env })).text.split('[1. 새 후보')[1].split('\n[')[0];
+  assert.equal((both.match(/^- /gm) ?? []).length, 1, both);
+  assert.match(both, /id fr:2026-24047\n   같은 판정을 먼저 잡은 ITC 문서\(EDIS\) 줄 1건 더\(접음\): 한국산 \d\d-\d\d \d\d:\d\d https:\/\/edis\.usitc\.gov\/data\/document\/901574 · id edis:901574/);
 });
 
 test('scoop candidates: business-report number clues (DART_METRIC) are leads, not the filing type on top of the desk', async () => {
