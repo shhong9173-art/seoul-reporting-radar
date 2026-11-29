@@ -206,6 +206,7 @@ export async function scoopDesk(ctx, args) {
   const seen = new Map();
   const shown = [];
   let folded = 0;
+  let foldedSame = 0;   // 같은 사건(같은 날 같은 공시·같은 리콜·같은 ITC 판정·같은 무역위 품목)으로 접은 줄
   // 11-27: 같은 계약 변경을 자회사(OCI)와 지주(OCI홀딩스 '자회사의 주요경영사항')가 같은 날 따로 공시해 1구역 맨 위에 두 줄로 떴다 —
   // 같은 날 '주요내용' 글이 같은 공시는 한 줄로 접고 다른 회사 공시는 그 줄 아래에 적는다
   const byBody = new Map();
@@ -222,9 +223,10 @@ export async function scoopDesk(ctx, args) {
       if (at >= 0) shown[at] = r;
       byBody.set(bk, r);
       folded += 1;
+      foldedSame += 1;
       continue;
     }
-    if (prim) { (prim.same ??= []).push(r); prim.sameKey = bk; folded += 1; continue; }
+    if (prim) { (prim.same ??= []).push(r); prim.sameKey = bk; folded += 1; foldedSame += 1; continue; }
     if (bk) byBody.set(bk, r);
     // 해외 목록 줄은 같은 조사가 제목 줄·상태 줄·나라 줄로 따로 잡힌다 — 같은 원문 주소는 한 줄만
     const listRow = r.type.key === 'foreignlist' && r.x.url;
@@ -305,7 +307,9 @@ export async function scoopDesk(ctx, args) {
   out.push('읽는 법: 등급(A·B·C)은 그대로 두고, 이미 처리한 것·이미 보도된 것·기자가 여러 번 킬한 유형을 걷어낸 화면이다. 맨 위 유형은 기자가 실제로 단독을 쓴 유형. 후보가 적은 날은 적은 대로 둔다 — 약한 것으로 채우지 않는다.');
   if (d.health.length) out.push(`\n[수집 상태 — 실패·오래됨은 0건이 아니라 미확인]\n${d.health.slice(0, 6).join('\n')}${d.health.length > 6 ? `\n… 그 밖 ${d.health.length - 6}줄(radar_today)` : ''}`);
 
-  out.push(`\n[1. 새 후보 — 실적 있는 유형부터] ${shown.length}건${folded ? ` (같은 날 같은 종류·같은 원문 ${folded}건 접음)` : ''}`);
+  // 접은 까닭을 나눠 적는다(11-29: 같은 리콜·같은 ITC 판정 접기도 '같은 날 같은 종류·같은 원문'으로 적혔다)
+  const foldNote = [foldedSame ? `같은 사건의 다른 줄 ${foldedSame}건` : '', folded - foldedSame ? `같은 날 같은 종류·같은 원문 ${folded - foldedSame}건` : ''].filter(Boolean).join(' · ');
+  out.push(`\n[1. 새 후보 — 실적 있는 유형부터] ${shown.length}건${folded ? ` (${foldNote} 접음)` : ''}`);
   // 후보는 있는데 실적 있는 유형이 하나도 없는 날: 그렇다고 먼저 말한다(약한 날을 강한 날처럼 보이게 하지 않는다)
   if (shown.length && shown[0].type.strength !== 'strong') out.push('〈실적 있는 유형〉 없음 — 기자가 단독을 쓴 유형(무역위 신청·미국 법원 제소·출입처 이름이 적힌 해외 문서·큰 공시·신축 허가)에서 새로 잡힌 것이 없다.');
   // 후보 줄은 맨 끝에 채운다(11-23): 7일 화면이 응답 상한(2만 자)에 거의 닿았다 — 넘치면 맨 끝 '5. 기자가 이미 처리한 건'(다시 추천하지 않을 목록)과
