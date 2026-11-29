@@ -2559,6 +2559,16 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(k.text, /조회 범위\(2024-01-02~2026-10-23\) 최고 2026-09-09 4,186 · 최저 2024-02-14 2,285\.5/);
   const m = await call('kr_signals', { section: 'motir' }, opts);
   assert.match(m.text, /\[산업통상부 보도·참고자료 · 출입처 업종 낱말·출입처 이름 · 최근 60일\] 3건/);
+  // 11-29: 무역위 보도자료는 품목 이름으로 자동 보도 대조(엠바고 다음 날 기사가 나오면 '관련 보도 있음'으로 걷힌다) — 다른 산업부 자료는 그대로 안 함
+  const { motirTradeHint } = await import('../cloudflare/digest.mjs');
+  const its = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=336', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-10-26T00:00:00Z') })).json();
+  const mc = its.items.find((x) => x.id === 'motir:172155')?.check;
+  assert.deepEqual([mc?.who, mc?.terms, mc?.names], ['아연도금냉연', ['반덤핑', '무역위원회'], ['아연도금냉연', '옵셋인쇄판']]);
+  assert.equal(its.items.find((x) => x.id === 'motir:172254')?.check, undefined);
+  assert.deepEqual(motirTradeHint('무역위, 중국산 폴리염화비닐 서스펜션 수지, 석도강판 덤핑조사 예비판정').names, ['폴리염화비닐', '석도강판']);
+  assert.deepEqual(motirTradeHint('무역위, 일본·중국산 스테인리스 후판 및 냉연강판 덤핑방지관세 부과 건의').names, ['스테인리스', '냉연강판']);
+  assert.equal(motirTradeHint('무역위, 베트남산 H형강 세이프가드 조사').terms[0], '세이프가드');
+  assert.equal(motirTradeHint('무역위, 불공정무역행위 조사 결과'), undefined);
   assert.match(m.text, /2026-10-25 · 유통물류과 · 보도자료 · 엠바고\(27석간, 27일\(화\) 국무회의 종료시 엠바고\)/);
   assert.match(m.text, /2026-09 수출 1,209\.4억달러\(\+83\.5%\) · 출입처 품목: 자동차 61억달러\(-5%\) · 철강 22억달러\(\+3%\)/);
   const fp = await call('kr_signals', { section: 'ftc_press' }, opts);

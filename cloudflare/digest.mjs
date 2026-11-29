@@ -290,6 +290,19 @@ export function ktcHint(e) {
   return word ? hint(p, [word, '무역위원회']) : undefined;
 }
 
+// 산업부 무역구제 보도자료(11-29): 「무역위, 중국산 폴리염화비닐 서스펜션 수지, 석도강판 덤핑조사 예비판정」이 단독 데스크 후보에
+// '검색 낱말을 정할 수 없어 자동 대조 안 함'으로 떴다 — 엠바고 보도자료라 다음 날 기사가 나온다. 품목마다 첫 낱말을 이름으로 찾는다
+const ORIGINS = '중국|일본|미국|베트남|인도|대만|러시아|인도네시아|태국|말레이시아|유럽|EU|튀르키예|터키|브라질|멕시코|캐나다|호주|영국|독일|이탈리아|스페인|프랑스|싱가포르|필리핀|우크라이나|카자흐스탄|남아공|사우디';
+export function motirTradeHint(title) {
+  const t = String(title ?? '');
+  if (!/무역위/.test(t)) return undefined;
+  const word = /세이프가드|긴급관세/.test(t) ? '세이프가드' : /덤핑/.test(t) ? '반덤핑' : /상계/.test(t) ? '상계관세' : null;
+  if (!word) return undefined;
+  const body = t.replace(/^.*?무역위(?:원회)?\s*[,·]?\s*/, '').split(/\s*(?:반?덤핑|세이프가드|긴급관세|상계관세|산업피해)/)[0]
+    .replace(new RegExp(`(?:(?:${ORIGINS})·)*(?:${ORIGINS})산\\s*`, 'g'), ' ');   // '일본·중국산 ' 같은 원산지 앞말
+  const items = body.split(/\s*[,·]\s*|\s+및\s+/).map((p) => p.trim().split(/\s+/)[0]).filter((p) => p.length >= 2 && !/^(?:등|외)$/.test(p));
+  return items.length ? hint(items[0], [word, '무역위원회'], [], [], [...new Set(items)]) : undefined;
+}
 // either: 같은 품목의 다른 이름(11-19 '열연'·'후판') — 보도 대조가 이름마다 따로 찾는다(scoop_screen.queries). 기사 제목에는 must 중 하나만 있으면 된다
 export function hint(who, terms, places = [], must = [], names = [], either = []) {
   const subject = String(who ?? '').split('·')[0].replace(/\(.*?\)/g, '').trim();
@@ -722,7 +735,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const strong = (x.companies ?? []).length || /무역위|덤핑|상계|세이프가드/.test(x.title ?? '') || t;
     const tradeLine = t?.items ? ` — ${t.period} 수출${t.exports ? ` ${t.exports.value}억달러(${t.exports.yoy}%)` : ''} · ${Object.entries(t.items).slice(0, 6).map(([k, v]) => `${k} ${v.value}억달러(${v.yoy}%)`).join(' · ')}` : '';
     push(strong ? 'B' : 'C', W['kr-signals'], { kind: '산업부 발표', id: x.id, date: x.date, company: (x.companies ?? []).join('·') || x.dept,
-      fact: `산업통상부 ${x.kind}: ${x.title}${x.embargo ? ` (엠바고: ${x.embargo})` : ''}${tradeLine}`, url: x.url });
+      fact: `산업통상부 ${x.kind}: ${x.title}${x.embargo ? ` (엠바고: ${x.embargo})` : ''}${tradeLine}`, url: x.url, check: motirTradeHint(x.title) });
   }
   // 공정위 보도·참고·설명자료: 제목에 출입처 이름이 있으면 B, 업종 낱말·관련 기업만이면 C(공개 발표 — 단독 근거 아님)
   for (const x of ks?.ftcPress ?? []) {
