@@ -651,6 +651,17 @@ def change_review(current,previous=None,*,now=None):
     }
 
 
+def run_at():
+    """이 실행의 기준 시각. 11-29: 등록부(dart_corp_registry)·목록(dart_beat_monitor) 두 단계가 따로 시계를 읽어 초가 갈리면
+    게시 검사(publish_newsroom_outputs 'invalid_shared_dart_official_snapshot' — 두 파일 generatedAt이 같아야 함)가 실패했다
+    (11-28 17:10·11-29 08:40, 등록부 08:43:07 ↔ 목록 08:43:08). 워크플로가 DART_RUN_AT 하나를 두 단계에 준다 — 없으면 지금."""
+    v=os.getenv("DART_RUN_AT","").strip()
+    if v:
+        t=datetime.fromisoformat(v)
+        if t.utcoffset() is not None:return t.astimezone(KST)
+    return datetime.now(KST)
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--codes",default="dart_corp_codes.json")
@@ -664,7 +675,7 @@ def main():
     companies=read(a.codes).get("companies",{})
     try:previous=read(a.source)
     except (OSError,ValueError):previous=None
-    result=collect(companies,key,previous=previous,limit=a.detail_limit)
+    result=collect(companies,key,now=run_at(),previous=previous,limit=a.detail_limit)
     if result["companiesCodeVerified"]==0:
         errs={}
         for c in result.get("sourceChecks",[]):

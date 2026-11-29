@@ -171,6 +171,17 @@ def resolve(codes,official,*,now=None,registry_count=0):
     }
 
 
+def run_at():
+    """이 실행의 기준 시각. 11-29: 등록부(dart_corp_registry)·목록(dart_beat_monitor) 두 단계가 따로 시계를 읽어 초가 갈리면
+    게시 검사(publish_newsroom_outputs 'invalid_shared_dart_official_snapshot' — 두 파일 generatedAt이 같아야 함)가 실패했다
+    (11-28 17:10·11-29 08:40, 등록부 08:43:07 ↔ 목록 08:43:08). 워크플로가 DART_RUN_AT 하나를 두 단계에 준다 — 없으면 지금."""
+    v=os.getenv("DART_RUN_AT","").strip()
+    if v:
+        t=datetime.fromisoformat(v)
+        if t.utcoffset() is not None:return t.astimezone(KST)
+    return datetime.now(KST)
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--codes",default="dart_corp_codes.json")
@@ -182,7 +193,7 @@ def main():
     data=json.loads(path.read_text(encoding="utf-8"))
     codes=data.get("companies",{})
     registry,count=official_index(official_bytes(key))
-    updated,coverage=resolve(codes,registry,registry_count=count)
+    updated,coverage=resolve(codes,registry,now=run_at(),registry_count=count)
     dest=Path(a.coverage);dest.parent.mkdir(parents=True,exist_ok=True)
     temp=dest.with_suffix(".tmp")
     temp.write_text(json.dumps(coverage,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

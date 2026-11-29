@@ -83,6 +83,10 @@ jobs:
           python -m unittest discover -s tests -p 'test_publish_newsroom_outputs.py' -v
           node tests/test_dart_beat_monitor_view.cjs
           python -m unittest discover -s tests -p 'test_dart_beat_run_health.py' -v
+      # 등록부·목록 두 단계가 같은 기준 시각을 쓴다(게시 검사: 두 파일 generatedAt이 같아야 함 — 따로 시계를 읽어 초가 갈리면 실패했다)
+      - name: Fix one run timestamp for registry and listing
+        if: steps.gate.outputs.run == 'true'
+        run: echo "DART_RUN_AT=$(TZ=Asia/Seoul date +%Y-%m-%dT%H:%M:%S%:z)" >> "$GITHUB_ENV"
       - name: Refresh missing corporation IDs from official DART corporate ZIP
         id: registry
         if: steps.gate.outputs.run == 'true'
