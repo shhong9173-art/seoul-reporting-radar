@@ -1061,7 +1061,7 @@ class SourceOutage(unittest.TestCase):
             doc = w.run(CFG_SMALL, now=t, previous=doc, key="k", get=Api([]), sleep=lambda s: None)
         gone = [e for e in doc["events"] if e["id"].startswith(("stk:sitegone:", "stk:longsitegone:"))]
         self.assertEqual([(e["tier"], w.OUTAGE_MARK in e["text"]) for e in gone], [("C", True)])   # 새 빠짐 없음, 남은 것엔 끊김 표시
-        self.assertEqual((doc["status"], doc["checks"][0]["status"]), ("failed", "failed"))
+        self.assertEqual((doc["status"], doc["checks"][0]["status"]), ("partial", "failed"))   # 저장은 한다(failed는 main이 안 올린다)
         self.assertIn("원천 자료 끊김 의심", doc["checks"][0]["error"])
         self.assertTrue(all(s.get("missingRuns", 0) == 0 for s in doc["sites"]))
         self.assertTrue(all(s["lastSeen"] <= last for s in doc["sites"]))
