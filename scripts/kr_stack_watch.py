@@ -489,7 +489,9 @@ def site_josa(name):
 def probe_total(key, *, get=None):
     """원천 끊김이 의심될 때 한 번만: 사업장 이름 없이 1줄을 달라고 해 본다(11-29 — 11-27 21:20부터 검색 30/30이 정상 응답인데 0줄).
     이름 없이는 줄이 오면 이름 검색 칸이 바뀐 것, 그래도 0줄이면 원천 전체가 빈 것(제공기관 장애·점검). 줄 수만 적는다(사업장 이름은 안 남김)."""
-    get = get or requests.get
+    if get is None:   # fetch처럼 실행 때만 불러온다(#1216 첫 운영 실행: 모듈 위에 import가 없어 NameError로 멈춤)
+        import requests
+        get = requests.get
     try:
         r = get(API, params={"serviceKey": key, "type": "json", "numOfRows": 1, "pageNo": 1}, timeout=FETCH_TIMEOUT)
     except Exception as e:  # noqa: BLE001 — class name only
