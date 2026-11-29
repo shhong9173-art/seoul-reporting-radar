@@ -4,7 +4,7 @@
 import { ageNote, readFeed } from './screen.mjs';
 import { storeOp } from './store.mjs';
 import { kstMD, maintenanceMemo } from './stack_memo.mjs';
-import { clampInt, textResult, uniqueList } from './common.mjs';
+import { clampInt, partyLabel, textResult, uniqueList } from './common.mjs';
 import { lastBrowserSlot } from './local_browser.mjs';
 import { AHEAD_NOTE, aheadLine, euProceedingLines, foreignAhead } from './ahead.mjs';
 import { foreignGloss } from './gloss.mjs';
@@ -1073,7 +1073,7 @@ export async function usRecalls(ctx, args) {
     `점검 ${checks.length - failed.length}/${checks.length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.map((c) => `${c.source}(${c.error ?? `${c.errors}건 실패`})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
-    out.push(`\n${x.isNew ? '[신규] ' : ''}${x.received} · ${x.campaign} · ${(x.why ?? []).map((w) => `${w.name}(${w.role})`).join(' · ')}`);
+    out.push(`\n${x.isNew ? '[신규] ' : ''}${x.received} · ${x.campaign} · ${(x.why ?? []).map((w) => `${partyLabel(w.name)}(${w.role})`).join(' · ')}`);
     out.push(`   잡힌 사실: ${(x.makes ?? []).join('·')} ${x.models} · ${x.component} · 대상 ${Number(x.affected ?? 0).toLocaleString('en-US')}대${x.doNotDrive ? ' · 운행 중지 권고' : ''}${x.parkOutside ? ' · 실외 주차 권고' : ''}`);
     out.push(`   결함(원문): ${String(x.defect ?? '').slice(0, 300)}`);
     if (x.supplierBox) out.push(`   원보고서 공급사 칸(원문): ${x.supplierBox}`);

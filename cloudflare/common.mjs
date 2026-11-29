@@ -64,6 +64,13 @@ export function teamsFromParam(value) {
   return out;
 }
 
+// 원보고서(Part 573) 공급사 이름 칸은 40자에서 잘린다(11-29 GV80 26V766000 'Samjin Jeonggong (Upper Arm & Knuckle ti') —
+// 화면 이름에서는 닫히지 않은 괄호 조각을 뺀다(원보고서 원문 줄·검색은 그대로)
+export function partyLabel(name) {
+  const s = String(name ?? '').trim();
+  if ((s.match(/\(/g) ?? []).length <= (s.match(/\)/g) ?? []).length) return s;
+  return s.slice(0, s.lastIndexOf('(')).trim() || s;
+}
 export function kstNow(now = new Date()) {
   return new Date(now.getTime() + KST_OFFSET_MS);
 }

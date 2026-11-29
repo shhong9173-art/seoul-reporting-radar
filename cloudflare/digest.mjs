@@ -10,7 +10,7 @@ import { alertHealth, taskHealth } from './alert_health.mjs';
 import { runsHealth } from './gh_runs.mjs';
 import { MAINT_KINDS, MAINT_RE, kstMD, maintFolded, maintenanceMemo, stackSiteKey } from './stack_memo.mjs';
 export { MAINT_KINDS, MAINT_RE, maintFolded, maintenanceMemo, stackSiteKey };
-import { MAX_TEXT, beatName, clampInt, fetchJson, safeEqual, subjectJosa, textResult, uniqueList } from './common.mjs';
+import { MAX_TEXT, beatName, clampInt, fetchJson, partyLabel, safeEqual, subjectJosa, textResult, uniqueList } from './common.mjs';
 import { peerLines } from './radar_tools.mjs';
 import { basisNote, classLabel, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
@@ -1034,7 +1034,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const direct = why.some((w) => ['현대차', '기아', '한국GM'].includes(w.beat) || w.role === '타이어 제조사' || String(w.role).startsWith('부품'));
     const lead = why.find((w) => String(w.role).startsWith('부품')) ?? why[0] ?? {};
     const brand = why.find((w) => String(w.role).startsWith('제조사'))?.name;
-    const roles = why.map((w) => `${w.name}(${w.role})`).join('·');
+    const roles = why.map((w) => `${partyLabel(w.name)}(${w.role})`).join('·');
     // 대상 대수: 출입처 직접 리콜도 1,000대 미만은 B, 수입 브랜드만 걸린 리콜은 1만 대 미만이면 참고(C) — 실외 주차·운행 중지 권고는 그대로 올린다
     // (10-31 운영: 현대차 24대·17대 리콜이 A, BMW 45대 리콜이 B '관련 보도 있음'(다른 BMW 리콜 기사)으로 떴다).
     const n = Number(x.affected ?? 0);
@@ -1044,7 +1044,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const newestMY = Math.max(0, ...[...String(x.models ?? '').matchAll(/(?<!\d)((?:19|20)\d{2})(?!\d)/g)].map((m) => Number(m[1])));
     const oldOnly = newestMY > 0 && newestMY < new Date(Date.parse(String(x.received ?? '')) || Date.now()).getUTCFullYear() - 12;
     const tier = direct ? (n >= 1000 || urgent ? 'A' : 'B') : ((oldOnly ? n >= 100000 : n >= 10000) || urgent ? 'B' : 'C');
-    push(tier, W['us-recalls'], { kind: 'NHTSA 리콜', id: x.id, date: x.received, company: [...new Set(why.map((w) => w.name))].join('·'),
+    push(tier, W['us-recalls'], { kind: 'NHTSA 리콜', id: x.id, date: x.received, company: [...new Set(why.map((w) => partyLabel(w.name)))].join('·'),
       fact: `미국 리콜 ${x.campaign} 접수 ${x.received} · ${x.models} · ${x.component} · 대상 ${Number(x.affected ?? 0).toLocaleString('en-US')}대${x.parkOutside ? ' · 실외 주차 권고' : ''} — ${roles}${x.supplierBox ? ` · 원보고서 공급사 칸: ${String(x.supplierBox).slice(0, 80)}` : ''}`,
       url: x.url, check: tier === 'C' ? undefined : usRecallHint(x, why) });
   }
