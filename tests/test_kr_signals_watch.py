@@ -270,6 +270,15 @@ class KepcoWatch(unittest.TestCase):
         rows, _, check = w.kepco(CFG, "k" * 40, NOW, prev, http({w.KEPCO_API: lambda m, u, kw: Resp(payload={"errCd": 401})}))
         self.assertEqual(check["status"], "failed")
         self.assertEqual([r["id"] for r in rows], ["kepco:COM01:X"])
+        self.assertNotIn("lastOk", check)
+
+    def test_last_successful_query_time_is_kept_through_failures(self):
+        # 11-29: 11-24부터 ConnectTimeout — 화면이 예전 목록을 지금 목록처럼 보였다
+        _, _, ok = w.kepco(CFG, "k" * 40, NOW, None, http({w.KEPCO_API: lambda m, u, kw: Resp(payload=self.data())}))
+        self.assertEqual(ok["lastOk"], NOW.isoformat(timespec="seconds"))
+        prev = {"kepco": [], "kepcoAt": ok["lastOk"]}
+        _, _, bad = w.kepco(CFG, "k" * 40, NOW + dt.timedelta(days=1), prev, http({w.KEPCO_API: lambda m, u, kw: Resp(payload={"errCd": 401})}))
+        self.assertEqual((bad["status"], bad["lastOk"]), ("failed", ok["lastOk"]))
 
 
 class PriceSignals(unittest.TestCase):
