@@ -1095,6 +1095,22 @@ class SourceOutage(unittest.TestCase):
         self.assertEqual(api.calls.count(None), 1)   # 확인 조회는 한 번
         self.assertEqual(w.probe_total("k", get=lambda *a, **k: (_ for _ in ()).throw(type("ConnectTimeout", (Exception,), {})("x"))), "이름 없이 확인 조회 실패(ConnectTimeout)")
 
+    def test_outage_probe_without_injected_get_uses_requests(self):
+        # #1216 첫 운영 실행(11-29 18:24): main은 get 없이 run을 부른다 — 확인 조회가 requests를 못 찾아 NameError로 멈췄다
+        import types
+        seen = []
+        fake = types.SimpleNamespace(get=lambda url, params=None, timeout=None: seen.append(params) or R(200, json.dumps({"response": {"body": {"items": [], "totalCount": 0}}})))
+        old = sys.modules.get("requests")
+        sys.modules["requests"] = fake
+        try:
+            self.assertIn("이름 없이 조회해도 0줄(전체 0)", w.probe_total("k"))
+        finally:
+            if old is None:
+                sys.modules.pop("requests", None)
+            else:
+                sys.modules["requests"] = old
+        self.assertEqual(seen[0]["numOfRows"], 1)
+
     def test_one_site_missing_is_still_counted(self):
         # 사업장 하나만 빠진 것은 끊김이 아니다(4곳 중 3곳 보임)
         mon = dt.datetime(2026, 11, 2, 7, 0, tzinfo=KST)
