@@ -2588,6 +2588,11 @@ export async function krSignals(ctx, args) {
       const rows = (doc.kepco ?? []).filter((x) => matches(q, x.name, x.company, x.place))
         .sort((a, b) => (b.price ?? 0) - (a.price ?? 0) || String(b.noticeDate).localeCompare(String(a.noticeDate)));
       out.push(`\n[한전 전자입찰 · 전력기기·전선 자재구매(+HVDC·765kV급 공사) · 추정가격 큰 순] ${rows.length}건`);
+      // 11-29: 조회가 실패하면 수집기는 예전 목록을 그대로 둔다 — 진행 상태·신청 마감이 지금과 다를 수 있다고 적는다
+      if (k && k.status !== 'ok') {
+        const seen = (doc.kepco ?? []).map((x) => String(x.firstSeen ?? '')).sort().pop();
+        out.push(`   ⚠ 이번 조회 실패(${k.error ?? k.status}) — 아래는 ${k.lastOk ? `마지막 성공 조회(${String(k.lastOk).slice(0, 16).replace('T', ' ')})` : `예전 조회(마지막 성공 시각 미기록 · 새 공고를 마지막으로 본 때 ${seen ? seen.slice(0, 16).replace('T', ' ') : '모름'})`} 목록 그대로 — 진행 상태·신청 마감은 지금과 다를 수 있음`);
+      }
       for (const x of rows.slice(0, limit)) {
         out.push(`- ${x.isNew ? '[신규] ' : ''}공고 ${ymd8(x.noticeDate)} · ${x.company} · ${x.state}${x.big ? ' · 대형' : ''} · 추정가격 ${eok(x.price)}`);
         out.push(`   입찰건명: ${x.name}${x.closeAt ? ` · 신청 마감 ${closeAtText(x.closeAt)}` : ''}`);

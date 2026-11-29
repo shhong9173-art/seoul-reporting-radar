@@ -2359,6 +2359,22 @@ test('주간 점검: 즉시 알림 성적(보낸 id ↔ 판정), 킬이 몰린 �
   assert.match(r, /- 굴뚝 측정\(공장 가동 신호\) 1 — 킬 1 · 11-08 기준 변경 뒤 보낸 것 0건/);
 });
 
+test('한전 전자입찰 조회가 실패하면 예전 목록이라고 적는다(11-29: 11-24부터 ConnectTimeout인데 입찰진행·마감 11-10이 그대로 보였다)', async () => {
+  const opts = PRIVATE();
+  const bid = { id: 'kepco:COM01:G012606154', no: 'G012606154', company: '한국전력공사', name: '345kV 전력케이블(PVC,1C,2000SQ) 65,598M 및 부속자재', price: 61162426865, big: true,
+    noticeDate: '20261104', closeAt: '202611101000', state: '입찰진행', firstSeen: '2026-11-04T07:47:00+09:00' };
+  const base = { schema: 'kr_signals/v1', generatedAt: '2026-11-28T01:47:00+09:00', ftc: [], prices: [], events: [], kepco: [bid] };
+  const put = (doc) => worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {});
+  assert.equal((await put({ ...base, checks: [{ source: '한전 전자입찰', status: 'failed', error: 'ConnectTimeout', lastOk: '2026-11-24T07:47:00+09:00' }] })).status, 200);
+  let t = (await call('kr_signals', { section: 'kepco' }, opts)).text;
+  assert.match(t, /\] 1건\n   ⚠ 이번 조회 실패\(ConnectTimeout\) — 아래는 마지막 성공 조회\(2026-11-24 07:47\) 목록 그대로 — 진행 상태·신청 마감은 지금과 다를 수 있음\n- 공고 2026-11-04/);
+  assert.equal((await put({ ...base, checks: [{ source: '한전 전자입찰', status: 'failed', error: 'ConnectTimeout' }] })).status, 200);   // 예전 저장본: 성공 시각 없음
+  t = (await call('kr_signals', { section: 'kepco' }, opts)).text;
+  assert.match(t, /예전 조회\(마지막 성공 시각 미기록 · 새 공고를 마지막으로 본 때 2026-11-04 07:47\) 목록 그대로/);
+  assert.equal((await put({ ...base, checks: [{ source: '한전 전자입찰', status: 'ok', returned: 3, kept: 1, lastOk: '2026-11-28T01:47:00+09:00' }] })).status, 200);
+  assert.doesNotMatch((await call('kr_signals', { section: 'kepco' }, opts)).text, /이번 조회 실패/);
+});
+
 test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, and radar_today ranks them', async () => {
   const opts = PRIVATE();
   const env = opts.env;

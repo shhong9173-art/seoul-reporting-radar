@@ -312,15 +312,18 @@ def kepco(cfg, key, now, previous, http):
     r, err = http.call("GET", KEPCO_API, params={"noticeBeginDate": fr, "noticeEndDate": now.date().strftime("%Y%m%d"), "apiKey": key,
                                                  "returnType": "json"}, timeout=90)
     events, kept = [], dict(prev)
+    # 11-29: 11-24부터 ConnectTimeout인데 화면은 예전 목록(입찰진행·신청 마감 11-10 등)을 그대로 보였다 — 마지막 성공 조회 시각을 남긴다
+    last_ok = (previous or {}).get("kepcoAt")
     if err:
-        return sorted(prev.values(), key=lambda x: x.get("noticeDate") or "", reverse=True), [], {"source": "한전 전자입찰", "status": "failed", "error": err}
+        return sorted(prev.values(), key=lambda x: x.get("noticeDate") or "", reverse=True), [], \
+            {"source": "한전 전자입찰", "status": "failed", "error": err, **({"lastOk": last_ok} if last_ok else {})}
     try:
         body = r.json()
         data = body.get("data") if isinstance(body, dict) else None
     except ValueError:
         data = None
     if not isinstance(data, list):
-        return list(prev.values()), [], {"source": "한전 전자입찰", "status": "failed", "error": "응답 형식(data 목록 없음)"}
+        return list(prev.values()), [], {"source": "한전 전자입찰", "status": "failed", "error": "응답 형식(data 목록 없음)", **({"lastOk": last_ok} if last_ok else {})}
     for d in data:
         name = re.sub(r"\s+", " ", str(d.get("name") or "")).strip()
         if not wanted(d):
@@ -342,7 +345,7 @@ def kepco(cfg, key, now, previous, http):
         kept[iid] = row
     keep_from = (now.date() - dt.timedelta(days=EVENT_KEEP_DAYS)).strftime("%Y%m%d")
     rows = sorted((x for x in kept.values() if (x.get("noticeDate") or "") >= keep_from), key=lambda x: x.get("noticeDate") or "", reverse=True)
-    return rows, events, {"source": "한전 전자입찰", "status": "ok", "returned": len(data), "kept": sum(1 for d in data if wanted(d))}
+    return rows, events, {"source": "한전 전자입찰", "status": "ok", "returned": len(data), "kept": sum(1 for d in data if wanted(d)), "lastOk": stamp}
 
 
 # ---------- 원자재 가격(KOMIS) ----------
@@ -917,7 +920,7 @@ def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
     failed = [c for c in checks if c["status"] not in ("ok", "unset")]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,
             "baselineSince": (previous or {}).get("baselineSince") or stamp,
-            "decisions": decisions, "ftcSeen": seen, "kepco": bids, "motir": releases, "ftcPress": press, "briefing": briefs, "briefingRead": bcheck.get("read", []),
+            "decisions": decisions, "ftcSeen": seen, "kepco": bids, **({"kepcoAt": kcheck["lastOk"]} if kcheck.get("lastOk") else {}), "motir": releases, "ftcPress": press, "briefing": briefs, "briefingRead": bcheck.get("read", []),
             "province": provs, "provinceRead": rcheck.get("read", []), "g2bAwards": awards, "prices": prices, "events": events[:400],
             "rules": ["공정위 의결서는 의결일과 파일 등록(파일번호 앞자리)이 다르다. 보도자료는 보통 의결 전후에 먼저 나오니 news_check로 선행 보도를 본다.",
                       "'발주처'는 출입처가 입찰을 낸 쪽(피해·구매자)이라는 뜻이다. 제재 대상(피심인)과 섞어 쓰지 않는다.",
