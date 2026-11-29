@@ -518,3 +518,27 @@ class RegistryTests(unittest.TestCase):
             registry.official_index(b"<result><list><corp_code>12345678</corp_code></list></result>")
 
 if __name__=="__main__":unittest.main()
+
+
+class SharedRunClock(unittest.TestCase):
+    """11-28 17:10·11-29 08:40 게시 실패(invalid_shared_dart_official_snapshot): 등록부와 목록이 따로 시계를 읽어
+    generatedAt 초가 갈렸다(등록부 08:43:07 ↔ 목록 08:43:08). 워크플로의 DART_RUN_AT 하나를 두 단계가 쓴다."""
+
+    def test_both_steps_take_the_same_run_timestamp(self):
+        import os
+        old = os.environ.get("DART_RUN_AT")
+        os.environ["DART_RUN_AT"] = "2026-11-29T17:43:07+09:00"
+        try:
+            self.assertEqual(m.run_at(), registry.run_at())
+            self.assertEqual(m.run_at().isoformat(timespec="seconds"), "2026-11-29T17:43:07+09:00")
+        finally:
+            if old is None:
+                os.environ.pop("DART_RUN_AT", None)
+            else:
+                os.environ["DART_RUN_AT"] = old
+        self.assertIsNotNone(m.run_at().utcoffset())   # 없으면 지금(한국 시각)
+
+    def test_workflow_sets_one_timestamp_before_the_registry_step(self):
+        wf = (ROOT / ".github/workflows/dart-beat-monitor.yml").read_text(encoding="utf-8")
+        self.assertLess(wf.index("DART_RUN_AT="), wf.index("python scripts/dart_corp_registry.py"))
+        self.assertLess(wf.index("python scripts/dart_corp_registry.py"), wf.index("python scripts/dart_beat_monitor.py"))
