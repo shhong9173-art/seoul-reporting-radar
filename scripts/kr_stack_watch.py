@@ -476,6 +476,31 @@ def fetch(term, key, *, get=None, sleep=time.sleep):
     raise ApiError(err or "응답 없음")
 
 
+def probe_total(key, *, get=None):
+    """원천 끊김이 의심될 때 한 번만: 사업장 이름 없이 1줄을 달라고 해 본다(11-29 — 11-27 21:20부터 검색 30/30이 정상 응답인데 0줄).
+    이름 없이는 줄이 오면 이름 검색 칸이 바뀐 것, 그래도 0줄이면 원천 전체가 빈 것(제공기관 장애·점검). 줄 수만 적는다(사업장 이름은 안 남김)."""
+    get = get or requests.get
+    try:
+        r = get(API, params={"serviceKey": key, "type": "json", "numOfRows": 1, "pageNo": 1}, timeout=FETCH_TIMEOUT)
+    except Exception as e:  # noqa: BLE001 — class name only
+        return f"이름 없이 확인 조회 실패({type(e).__name__})"
+    code = re.search(r'"returnReasonCode"\s*:\s*"?(\d+)', r.text or "")
+    if code:
+        return f"이름 없이 확인 조회 코드 {code.group(1)}"
+    try:
+        body = ((json.loads(r.text) or {}).get("response") or {}).get("body") or {}
+    except ValueError:
+        return f"이름 없이 확인 조회 비JSON 응답(HTTP {r.status_code})"
+    total = body.get("totalCount")
+    items = body.get("items") or []
+    items = items.get("item") if isinstance(items, dict) else items
+    n = len(items) if isinstance(items, list) else (1 if items else 0)
+    shown = total if total not in (None, "") else "?"
+    if n or (str(total).isdigit() and int(total) > 0):
+        return f"이름 없이 조회하면 줄이 온다(전체 {shown}줄) — 사업장 이름 검색 칸(factManageNm)이 바뀐 것으로 의심"
+    return f"이름 없이 조회해도 0줄(전체 {shown}) — 원천 전체가 비어 있음(제공기관 장애·점검 의심)"
+
+
 def peak(x):
     """배출구 한 줄의 측정값 중 가장 큰 값(없으면 None)."""
     vals = []
@@ -1253,7 +1278,8 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
     cap_tiers(allev)
     total_terms = sum(len(c["terms"]) for c in cfg["companies"])
     if outage:
-        errors.insert(0, f"원천 자료 끊김 의심 — 검색 {ok_terms}/{total_terms} 정상 응답인데 사업장 {len(seen_sites)}곳(직전 {prev_seen}곳) — 빠짐 판단 안 함")
+        errors.insert(0, f"원천 자료 끊김 의심 — 검색 {ok_terms}/{total_terms} 정상 응답인데 사업장 {len(seen_sites)}곳(직전 {prev_seen}곳) — 빠짐 판단 안 함"
+                         f" · {probe_total(key, get=get)}")
     # 끊김은 '일부 실패'로 저장한다 — 전체 실패(failed)는 main이 저장하지 않아(#1197 첫 실행) 끊긴 뒤 쌓인 빠짐 표시·누락 횟수 되돌림이 안 남는다
     status = "failed" if ok_terms == 0 else ("partial" if errors else "complete")
     checks = [{"source": "굴뚝 자동측정(CleanSYS)", "status": "failed" if outage else "ok" if not errors else ("failed" if not ok_terms else "partial"),
