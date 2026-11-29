@@ -2030,6 +2030,11 @@ export function attachmentOutline(x, keys = ['사업명', '공사기간', '착�
 }
 
 // Stack monitoring of beat plants (kr-stacks feed, 굴뚝 자동측정 TMS): which plants have stacks that stopped, and recent events.
+// 굴뚝 측정이 마지막으로 보인 실행(사업장 lastSeen 가운데 가장 늦은 것)과, 그보다 오래되면 '지금 상태'로 읽지 않는 시간(실행 3시간 × 2)
+export const STACK_STALE_MS = 6 * 3600000;
+export function stackLastGood(doc) {
+  return (doc?.sites ?? []).map((s) => String(s.lastSeen ?? '')).filter(Boolean).sort().at(-1) ?? null;
+}
 export async function stacksSection(ctx, q, days, limit) {
   const doc = await readFeed(ctx, 'kr-stacks');
   if (!doc) return ['\n[굴뚝 측정(공장 가동 신호)] 결과 없음 — 미확인(3시간마다 실행 확인)'];
@@ -2051,7 +2056,11 @@ export async function stacksSection(ctx, q, days, limit) {
       + live.map(([key, m]) => `${key.split(':').slice(1).join(':')} ${kstMD(m.at)} '${m.reason}' → ${kstMD(m.until)}까지`).join(' · '));
   }
   const down = sites.filter((s) => (s.stopped ?? []).length).sort((a, b) => (b.stopped.length / Math.max(1, b.meaningful ?? 1)) - (a.stopped.length / Math.max(1, a.meaningful ?? 1)));
-  out.push(`- 지금 멈춤으로 판단한 배출구가 있는 사업장 ${down.length}곳(관측 6번 전 사업장은 판단 안 함)`);
+  // 11-29: 원천이 끊긴 실행(11-28부터 사업장 0곳)에도 '지금 멈춤'이 마지막 성공 측정 그대로 남아 '지금'처럼 읽혔다 — 그 사실을 머리에 적는다
+  const lastGood = stackLastGood(doc);
+  const staleNow = doc.status === 'failed' || (lastGood && nowMs - Date.parse(lastGood) > STACK_STALE_MS);
+  out.push(`- 지금 멈춤으로 판단한 배출구가 있는 사업장 ${down.length}곳(관측 6번 전 사업장은 판단 안 함)`
+    + (staleNow && down.length ? ` — ⚠ 이번 조회 실패·측정 줄 없음: 아래는 마지막으로 측정이 보인 실행(${lastGood && Number.isFinite(Date.parse(lastGood)) ? new Date(Date.parse(lastGood) + 9 * 3600000).toISOString().slice(5, 16).replace('T', ' ') : '시각 미상'}) 기준이라 지금 상태는 미확인` : ''));
   for (const s of down.slice(0, limit)) {
     out.push(`  ${s.company} · ${s.name}(${s.area ?? '지역 미상'}) · 평소 움직이던 배출구 ${s.meaningful ?? '?'}개 중 멈춤 ${s.stopped.length}개: ${s.stopped.slice(0, 8).map((c) => `${c}번(측정 ${s.stacks?.[c]?.lastDt ?? '?'}${s.stacks?.[c]?.stoppedSince ? `, 멈춤 ${s.stacks[c].stoppedSince}부터${s.stacks[c].longStopFor ? '·사흘 넘음' : ''}` : ''}${s.stacks?.[c]?.status ? `, 상태 '${s.stacks[c].status[0]}'` : ''}${s.stacks?.[c]?.stopLog?.length ? `, 앞선 멈춤 ${s.stacks[c].stopLog.length}번(마지막 ${String(s.stacks[c].stopLog.at(-1)[0]).slice(5, 16)}~${String(s.stacks[c].stopLog.at(-1)[1]).slice(5, 16)})` : ''})`).join(', ')}${s.note ? ` · ⓘ ${s.note}` : ''}`);
   }

@@ -1535,6 +1535,19 @@ test('converging signals: background (workforce project, recent permit, stopped 
   long['kr-stacks'].sites[1].stacks = { 129: { stoppedSince: '2026-10-31 02:00', longStopFor: '2026-10-31 02:00' }, 135: { stoppedSince: '2026-11-01 08:00' } };
   const s2 = background(long, now).find((x) => x.id === 'bg:stk:s2');
   assert.equal(s2.fact, '㈜포스코 광양제철소 굴뚝 배출구 멈춤 2개(평소 움직이던 137개 중) · 사흘 넘게 멈춤 1개(129번 2026-10-31 02:00부터)');
+  // 11-29: 원천이 끊긴 실행(측정 줄 0)이면 마지막으로 측정이 보인 실행 시각을 날짜로 쓰고, 지금 상태는 미확인이라고 적는다
+  const cutOff = structuredClone(long);
+  cutOff['kr-stacks'].status = 'failed';
+  cutOff['kr-stacks'].sites[1].lastSeen = '2026-10-29T02:52:00+09:00';
+  const s2c = background(cutOff, now).find((x) => x.id === 'bg:stk:s2');
+  assert.equal(s2c.date, '2026-10-29T02:52:00+09:00');
+  assert.match(s2c.fact, / · 사흘 넘게 멈춤 1개\(129번 2026-10-31 02:00부터\) — 마지막으로 측정이 보인 실행\(10-29 02:52\) 기준, 그 뒤 측정 줄 없음\(원천 끊김·빠짐\) — 지금 상태 미확인$/);
+  const fine = structuredClone(long);
+  fine['kr-stacks'].sites[1].lastSeen = '2026-10-30T11:20:00+09:00';   // 40분 전 실행에 측정이 보임
+  assert.doesNotMatch(background(fine, now).find((x) => x.id === 'bg:stk:s2').fact, /미확인/);
+  const late = structuredClone(long);
+  late['kr-stacks'].sites[1].lastSeen = '2026-10-30T02:52:00+09:00';   // 실행은 됐지만 이 사업장 측정이 9시간 넘게 없음
+  assert.match(background(late, now).find((x) => x.id === 'bg:stk:s2').fact, /실행\(10-30 02:52\) 기준/);
   const fresh = [{ id: 'l1', tier: 'A', tool: 'kr_official', watch: '지자체 고시·공고', company: '기아', date: '2026-10-29', fact: '화성시 고시 「기아 오토랜드 화성 PBV 2공장」' }];
   const g = convergence([...fresh, ...bg], { cut: Date.parse('2026-10-29T03:00:00Z') });  // 10-29 12:00 KST(24시간 창)
   assert.deepEqual(g.map((x) => [x.company, x.place, x.watches.length, x.fresh]), [['기아', '화성', 2, true]]);
@@ -1659,6 +1672,10 @@ test('정기보수 메모(11-08): 기자가 굴뚝 항목을 정기보수 사유
   const running = { obs: obsOf(20, 15) };
   assert.equal(stackAlert(zx, [], zdoc({ 6: halt(80), 34: z34, 7: running }, ['34', '6']), NOW.getTime()),
     "장기 멈춤 — 평소 움직이던 배출구 3개 중 2개가 사흘 넘게 멈춤('가동중지' 신고 1개 · 신고 없이 측정값 0만 1개: 34번)");
+  // 11-29: '사흘 넘게'는 측정이 마지막으로 보인 실행까지만 — 원천이 끊긴 동안 시계만 흘러 사흘을 넘긴 '가동중지'는 세지 않는다
+  const cutDoc = (stacks, stopped) => ({ sites: [{ ...zdoc(stacks, stopped).sites[0], lastSeen: new Date(NOW.getTime() - 40 * 3600000).toISOString() }] });
+  assert.equal(stackAlert(zx, [], cutDoc({ 6: halt(80), 5: halt(80), 7: running }, ['5', '6']), NOW.getTime()), null);   // 80시간 전 신고, 마지막 측정 40시간 전 → 40시간째
+  assert.equal(stackAlert(zx, [], zdoc({ 6: halt(80), 5: halt(80), 7: running }, ['5', '6']), NOW.getTime()), "장기 가동중지 신고 — 평소 움직이던 배출구 3개 중 2개가 사흘 넘게 '가동중지'");
   assert.equal(stackAlert(zx, [], zdoc({ 34: z34, 35: { ...z34 }, 7: running }, ['34', '35']), NOW.getTime()),
     "장기 멈춤 — 평소 움직이던 배출구 3개 중 2개가 사흘 넘게 멈춤('가동중지' 신고 0개 · 신고 없이 측정값 0만 2개: 34번, 35번)");
   assert.equal(stackAlert(zx, [], zdoc({ 34: z34, 6: running, 7: running }, ['34']), NOW.getTime()), null);                    // 3개 중 1개
@@ -1680,6 +1697,22 @@ test('정기보수 메모(11-08): 기자가 굴뚝 항목을 정기보수 사유
   // kr_official 굴뚝 화면에 메모를 보인다
   const st = (await call('kr_official', { section: 'stacks' }, opts)).text;
   assert.match(st, /- 정기보수 메모\(기자 판정 — 이 기간 멈춤·빠짐 신호는 레이더에서 접음\) 1곳: 현대제철\(주\)순천공장 \d\d-\d\d '회사 확인\(기자\): 순천공장 정기 보수를 순차 진행 중' → \d\d-\d\d까지/);
+});
+
+test('굴뚝 화면: 원천이 끊긴 실행이면 \'지금 멈춤\' 머리에 마지막 측정 실행 기준이라고 적는다(11-29 CleanSYS 0줄)', async () => {
+  const opts = PRIVATE();
+  const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
+  const site = { id: '기아:기아(주)화성공장', company: '기아', name: '기아㈜화성공장', area: '경기도', meaningful: 8, stopped: ['6', '3'], lastSeen: at(30),
+    stacks: { 6: { lastDt: '2026-10-24 17:00', stoppedSince: '2026-10-23 14:00' }, 3: { lastDt: '2026-10-24 17:00', stoppedSince: '2026-10-23 14:00' } } };
+  const post = (doc) => worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {});
+  await post({ schema: 'kr_stacks/v1', generatedAt: at(1), status: 'failed', baselineSince: '2026-10-01T00:00:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'failed', returned: 0, error: '원천 자료 끊김 의심' }], sites: [site], events: [] });
+  const st = (await call('kr_official', { section: 'stacks' }, opts)).text;
+  assert.match(st, /- 지금 멈춤으로 판단한 배출구가 있는 사업장 1곳\(관측 6번 전 사업장은 판단 안 함\) — ⚠ 이번 조회 실패·측정 줄 없음: 아래는 마지막으로 측정이 보인 실행\(\d\d-\d\d \d\d:\d\d\) 기준이라 지금 상태는 미확인\n  기아 · 기아㈜화성공장/);
+  await post({ schema: 'kr_stacks/v1', generatedAt: at(1), status: 'complete', baselineSince: '2026-10-01T00:00:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 9 }], sites: [{ ...site, lastSeen: at(1) }], events: [] });
+  const ok = (await call('kr_official', { section: 'stacks' }, opts)).text;
+  assert.match(ok, /- 지금 멈춤으로 판단한 배출구가 있는 사업장 1곳\(관측 6번 전 사업장은 판단 안 함\)\n/);
 });
 
 test('정기보수 메모로 접은 사업장의 멈춤·빠짐 줄은 한 줄로 묶는다(11-23 현대제철 순천 C 석 줄)', async () => {

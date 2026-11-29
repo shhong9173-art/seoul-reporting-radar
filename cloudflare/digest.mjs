@@ -15,7 +15,7 @@ import { peerLines } from './radar_tools.mjs';
 import { basisNote, classLabel, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { complaintCatchallOnly, complaintTier, dgtrCaseNote, dgtrDocNote, staleNoticeLine, staleNoticeNote, attachmentOutline, buildingLine, retierPermit, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, dedupePermits, plantGone, productKo, productOf, rateChangeText, rateText, reverseClip, reverseNumbersNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, complaintCatchallOnly, complaintTier, dgtrCaseNote, dgtrDocNote, staleNoticeLine, staleNoticeNote, attachmentOutline, buildingLine, retierPermit, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, dedupePermits, plantGone, productKo, productOf, rateChangeText, rateText, reverseClip, reverseNumbersNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -2184,9 +2184,15 @@ export function background(docs, nowMs) {
     // 다만 사흘 넘게 멈춘 배출구(굴뚝 감시가 '오래 멈춤'으로 알린 것)는 일상 정비보다 길어 개수와 상관없이 묶는다
     const long = s.stopped.filter((c) => s.stacks?.[c]?.longStopFor);
     if (!long.length && (s.meaningful ?? 0) >= 40 && s.stopped.length < Math.ceil(s.meaningful * 0.05)) continue;
-    out.push({ id: `bg:stk:${s.id}`, background: true, tier: 'B', tool: 'kr_official', watch: W['kr-stacks'].label, company: s.company, date: docs['kr-stacks'].generatedAt,
+    // 11-29: 원천이 끊긴 뒤(11-28부터 측정 줄 0)에도 마지막 성공 측정의 멈춤이 실행 시각(11-29 14:52)을 달고 '지금 멈춘 굴뚝'으로 붙었다 —
+    // 이 사업장 측정이 마지막으로 보인 실행이 6시간 넘게 지났으면 그 시각을 날짜로 쓰고 지금 상태는 미확인이라고 적는다
+    const seenAt = Date.parse(String(s.lastSeen ?? ''));
+    const stale = docs['kr-stacks'].status === 'failed' || (Number.isFinite(seenAt) && nowMs - seenAt > STACK_STALE_MS);
+    out.push({ id: `bg:stk:${s.id}`, background: true, tier: 'B', tool: 'kr_official', watch: W['kr-stacks'].label, company: s.company,
+      date: stale && Number.isFinite(seenAt) ? s.lastSeen : docs['kr-stacks'].generatedAt,
       fact: `${s.name} 굴뚝 배출구 멈춤 ${s.stopped.length}개(평소 움직이던 ${s.meaningful ?? '?'}개 중)`
-        + (long.length ? ` · 사흘 넘게 멈춤 ${long.length}개(${long.slice(0, 3).map((c) => `${c}번 ${s.stacks[c].stoppedSince}부터`).join(', ')})` : '') });
+        + (long.length ? ` · 사흘 넘게 멈춤 ${long.length}개(${long.slice(0, 3).map((c) => `${c}번 ${s.stacks[c].stoppedSince}부터`).join(', ')})` : '')
+        + (stale ? ` — 마지막으로 측정이 보인 실행(${Number.isFinite(seenAt) ? kstStamp(s.lastSeen) : '시각 미상'}) 기준, 그 뒤 측정 줄 없음(원천 끊김·빠짐) — 지금 상태 미확인` : '') });
   }
   return out;
 }
@@ -2325,8 +2331,11 @@ export function stackAlert(x, conv, stacksDoc, nowMs, judged = new Map(), maint 
     const at = (v) => Date.parse(`${String(v ?? '').replace(' ', 'T')}:00+09:00`);
     // 멈춘 때는 숫자가 끊긴 첫 측정(stoppedSince)을 먼저 쓴다 — 상태 글자는 11-03부터 읽어 '처음 본 때'가 실제 멈춤보다 늦다(순천 10-31 멈춤 → 11-03 10:30 처음 봄)
     const entries = Object.entries(s.stacks ?? {});
+    // 11-29: '사흘 넘게'는 이 사업장 측정이 마지막으로 보인 실행까지만 센다 — 원천이 끊긴 동안(11-28부터 측정 줄 0) 시계만 흘러 사흘을 넘기지 않게
+    const seen = Date.parse(String(s.lastSeen ?? ''));
+    const ref = Number.isFinite(seen) ? Math.min(nowMs, seen) : nowMs;
     const halted = entries.filter(([, st]) => (st.status ?? [])[0] === '가동중지'
-      && nowMs - Math.min(...[at(st.stoppedSince), at(st.status[1])].filter(Number.isFinite)) >= STACK_ALERT_HOURS * 3600000).map(([c]) => c);
+      && ref - Math.min(...[at(st.stoppedSince), at(st.status[1])].filter(Number.isFinite)) >= STACK_ALERT_HOURS * 3600000).map(([c]) => c);
     // 11-12 기자 결정: '가동중지' 신고가 없어도 측정값 0만 사흘 넘게 이어진 배출구도 센다(KG스틸 당진 34번 — 11-04 19:00부터 값 0, 신고 없음).
     const stoppedNow = new Set((s.stopped ?? []).map(String));
     const zero = entries.filter(([c, st]) => !halted.includes(c) && stoppedNow.has(String(c)) && zeroOnlyLongStop(st)).map(([c]) => c);
