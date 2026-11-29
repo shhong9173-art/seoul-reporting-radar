@@ -88,7 +88,9 @@ export const DESK_TYPES = [
 // (11-22 운영: 일본 특수관세부회 도금강판 부과 '적당'(11-20)에 10-13 「포스코, 일본 반덤핑 관세에 반박 의견서」가 붙어 '옛 사건일 수 있음(임원 명단·정기보고서류)' 경고).
 // 경고 문구를 단계에 맞추고, 같은 유형 안에서 뒤로 미루지 않는다.
 const STAGED = new Set(['ktc', 'uscourt', 'usfr', 'foreigndoc', 'foreignlist']);
-const oldCase = (r) => Boolean(r.before) && !STAGED.has(r.type.key);
+// 리콜(11-29): 항목 날짜 전 기사는 같은 브랜드의 다른 리콜일 때가 많다(GV80 26V766000 볼조인트 188대 ↔ 11-15 「현대차·제네시스 美 리콜 18만187대…'계기판 꺼짐'」) —
+// '늦게 나온 옛 사건(임원 명단·정기보고서류)' 경고를 붙이지 않고 뒤로 미루지도 않는다
+const oldCase = (r) => Boolean(r.before) && !STAGED.has(r.type.key) && !sameRecallKey(r.x);
 export const LEAD_TYPE = { key: 'lead', strength: 'weak', label: '취재 단서(단독 추천 안 함)', why: '11-18 기자 결정 — 최근 30일 판정 85건 중 씀 1·킬 80(킬 59건이 정기보고서 숨은 대목·굴뚝·임원 명단)' };
 
 export function deskType(x) {
@@ -263,6 +265,7 @@ export async function scoopDesk(ctx, args) {
     else if (nowMs - Date.parse(x.date ?? '') > 72 * 3600000 && x.tier !== 'A') out.push('   보도 대조(자동): 기록 없음 — 72시간 대조 범위를 지났거나 실행 상한(40건)에 밀렸다. B는 범위를 지나면 다시 보지 않는다 — news_check로 직접(낱말 바꿔 2~3번)');
     else out.push('   보도 대조(자동): 아직 대조 전(다음 자동 대조 평일 08:50·12:50·18:50·주말 21:00) — 급하면 news_check로 직접(낱말 바꿔 2~3번)');
     if (r.before && STAGED.has(type.key)) out.push(`   ⚠ 항목 날짜 전 기사가 있다(${r.before.date ?? '?'} 「${clipAt(r.before.title ?? '', 50)}」) — 진행 중인 무역구제·소송은 앞선 단계(신청·개시·예비·의견서) 기사일 수 있음. 이번 단계(판정·부과 결정·항소 등)가 그 기사에 이미 있는지 열어 볼 것`);
+    else if (r.before && sameRecallKey(x)) out.push(`   ⚠ 항목 날짜 전 리콜 기사가 있다(${r.before.date ?? '?'} 「${clipAt(r.before.title ?? '', 50)}」) — 같은 브랜드의 다른 리콜일 때가 많다. 차종·대상 대수·부품이 이 리콜과 같은지 열어 볼 것`);
     else if (r.before) out.push('   ⚠ 항목 날짜 전 기사가 있다 — 문서가 늦게 나온 옛 사건일 수 있음(임원 명단·정기보고서류). 그 기사부터 열어 볼 것');
     out.push(`   ${x.url ? `원문: ${x.url} · ` : ''}자세히: ${x.tool} · id ${x.id}${ledgerMark(x)}${x.alert ? ` 〔즉시 알림 대상: ${x.alert}〕` : ''}`);
     if (r.same?.length) {
