@@ -283,6 +283,15 @@ export function ktcNewDumping(e) {
 
 export function ktcHint(e) {
   const p = String(e?.product ?? '').trim();
+  // 회의 안내(11-29): 안건마다 품목이 있다 — 의결 안건 가운데 덤핑·세이프가드 품목 이름(첫 낱말)으로 찾는다. 「제479차 11월 무역위원회 개최 안내」(PVC·석도강판
+  // 예비판정 의결)가 단독 데스크 후보에 '검색 낱말을 정할 수 없어 대조 안 함'으로 떴다 — 회의 뒤 보도자료로 기사가 나온다
+  if (!p && ['meeting', 'agenda'].includes(e?.ktcKind)) {
+    const decide = (/의결: ([^;]+)/.exec(String(e?.text ?? '')) ?? [])[1] ?? '';
+    const rows = decide.split(/\s*\/\s*/).filter((r) => /덤핑|세이프가드|긴급관세/.test(r));
+    const items = [...new Set(rows.map((r) => tradeItem((/^(.+?)의\s*(?:덤핑|세이프가드|긴급관세|산업피해)/.exec(r) ?? [])[1] ?? '')).filter(Boolean))];
+    const word = rows.some((r) => /덤핑/.test(r)) ? '반덤핑' : rows.length ? '세이프가드' : null;
+    return word && items.length ? hint(items[0], [word, '무역위원회'], [], [], items) : undefined;
+  }
   // 품목 이름은 두 낱말·14자까지(11-11: '아크릴산 2-에틸헥실'이 띄어쓰기 하나 때문에 대조에서 빠졌다). 긴 정식 품목명은 그대로 뺀다.
   if (e?.ktcKind === 'news' || !p || /[,·]/.test(p) || p.split(/\s+/).length > 2 || p.length > 14) return undefined;
   const t = `${e?.label ?? ''} ${e?.text ?? ''}`;
@@ -293,14 +302,17 @@ export function ktcHint(e) {
 // 산업부 무역구제 보도자료(11-29): 「무역위, 중국산 폴리염화비닐 서스펜션 수지, 석도강판 덤핑조사 예비판정」이 단독 데스크 후보에
 // '검색 낱말을 정할 수 없어 자동 대조 안 함'으로 떴다 — 엠바고 보도자료라 다음 날 기사가 나온다. 품목마다 첫 낱말을 이름으로 찾는다
 const ORIGINS = '중국|일본|미국|베트남|인도|대만|러시아|인도네시아|태국|말레이시아|유럽|EU|튀르키예|터키|브라질|멕시코|캐나다|호주|영국|독일|이탈리아|스페인|프랑스|싱가포르|필리핀|우크라이나|카자흐스탄|남아공|사우디';
+const ORIGIN_RE = new RegExp(`(?:(?:${ORIGINS})[ㆍ·])*(?:${ORIGINS})산\\s*`, 'g');
+// 품목 한 줄 → 기사가 쓸 첫 낱말('중국산 폴리염화비닐 서스펜션 수지' → '폴리염화비닐'), 쓸 수 없으면 ''
+const tradeItem = (p) => { const w = String(p ?? '').replace(ORIGIN_RE, ' ').trim().split(/\s+/)[0] ?? ''; return w.length >= 2 && !/^(?:등|외)$/.test(w) ? w : ''; };
 export function motirTradeHint(title) {
   const t = String(title ?? '');
   if (!/무역위/.test(t)) return undefined;
   const word = /세이프가드|긴급관세/.test(t) ? '세이프가드' : /덤핑/.test(t) ? '반덤핑' : /상계/.test(t) ? '상계관세' : null;
   if (!word) return undefined;
   const body = t.replace(/^.*?무역위(?:원회)?\s*[,·]?\s*/, '').split(/\s*(?:반?덤핑|세이프가드|긴급관세|상계관세|산업피해)/)[0]
-    .replace(new RegExp(`(?:(?:${ORIGINS})·)*(?:${ORIGINS})산\\s*`, 'g'), ' ');   // '일본·중국산 ' 같은 원산지 앞말
-  const items = body.split(/\s*[,·]\s*|\s+및\s+/).map((p) => p.trim().split(/\s+/)[0]).filter((p) => p.length >= 2 && !/^(?:등|외)$/.test(p));
+    .replace(ORIGIN_RE, ' ');   // '일본·중국산 ' 같은 원산지 앞말
+  const items = body.split(/\s*[,·]\s*|\s+및\s+/).map(tradeItem).filter(Boolean);
   return items.length ? hint(items[0], [word, '무역위원회'], [], [], [...new Set(items)]) : undefined;
 }
 // either: 같은 품목의 다른 이름(11-19 '열연'·'후판') — 보도 대조가 이름마다 따로 찾는다(scoop_screen.queries). 기사 제목에는 must 중 하나만 있으면 된다
