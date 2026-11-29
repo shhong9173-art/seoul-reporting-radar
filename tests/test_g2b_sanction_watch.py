@@ -1,0 +1,199 @@
+import datetime as dt
+import io
+import json
+import sys
+import unittest
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import g2b_sanction_watch as w  # noqa: E402
+
+KST = dt.timezone(dt.timedelta(hours=9))
+DIRECT = {"현대제철", "현대차", "아우디코리아", "폭스바겐코리아", "BMW코리아", "한국철강협회"}
+CODES = {"현대제철": {"corp_code": "00000001"}, "현대자동차": {"corp_code": "00000002"}, "효성중공업": {"corp_code": "00000003"}}
+BIZ = {"00000001": "111-81-11111", "00000002": "222-81-22222", "00000003": "333-81-33333", "00000010": "444-81-44444", "00000011": "555-81-55555"}
+ENV = {"DART_API_KEY": "d", "G2B_API_KEY": "g", "DATA_GO_KR_KEY": "x"}
+
+
+def registry_zip():
+    rows = [("00000010", "폭스바겐그룹코리아"), ("00000020", "비엠더블유코리아"), ("00000021", "비엠더블유코리아"), ("00000011", "세아씨엠")]
+    rows += [(f"9{i:07d}", f"다른회사{i}") for i in range(1000)]
+    xml = "<result>" + "".join(f"<list><corp_code>{c}</corp_code><corp_name>{n}</corp_name><stock_code> </stock_code></list>" for c, n in rows) + "</result>"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("CORPCODE.xml", xml)
+    return buf.getvalue()
+
+
+class R:
+    def __init__(self, status, text):
+        self.status_code, self.text = status, text
+
+    def json(self):
+        return json.loads(self.text)
+
+
+class Api:
+    def __init__(self, approved=("g",)):
+        self.rows, self.approved, self.timeouts, self.calls = {}, set(approved), {}, []
+
+    def get(self, url, params=None, timeout=None):
+        self.calls.append((url, dict(params)))
+        if url == w.bizno_of.__globals__["DART"]:
+            b = BIZ.get(params["corp_code"])
+            return R(200, json.dumps({"status": "000", "bizr_no": b} if b else {"status": "013"}))
+        if params["serviceKey"] not in self.approved:
+            return R(200, "<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>")
+        if self.timeouts.get(params["bizno"], 0) > 0:
+            self.timeouts[params["bizno"]] -= 1
+            raise type("ReadTimeout", (Exception,), {})()
+        items = self.rows.get(params["bizno"], [])
+        return R(200, json.dumps({"response": {"header": {"resultCode": "00"}, "body": {"items": items, "totalCount": len(items)}}}, ensure_ascii=False))
+
+
+ROW = {"bizno": "1118111111", "corpNm": "현대제철(주)", "rsttInsttNm": "국가철도공단", "rsttBgnDt": "2026-11-01", "rsttEndDt": "2027-04-30"}
+
+
+def at(day, hour=11):
+    return dt.datetime(2026, 12, day, hour, 20, tzinfo=KST)
+
+
+def run(api, now, prev=None, env=ENV, **kw):
+    return w.run(now, prev, env, get=api.get, sleep=lambda s: None, direct=DIRECT, codes=CODES, fetch_registry=lambda key: registry_zip(), **kw)
+
+
+def comp(doc, name):
+    return next(c for c in doc["companies"] if c["name"] == name)
+
+
+class Targets(unittest.TestCase):
+    def test_beats_without_associations_plus_related(self):
+        t = w.beat_targets(DIRECT)
+        self.assertNotIn(("한국철강협회", False), t)
+        self.assertEqual([n for n, r in t if r], ["효성중공업", "일진전기", "세아씨엠"])
+
+    def test_real_beat_list_maps_to_a_corp_code_or_a_legal_name(self):
+        codes = w.load_codes()
+        for name, _ in w.beat_targets():
+            self.assertTrue(w.CODE_KEY.get(name, name) in codes or name in w.LEGAL, name)
+
+
+class Watch(unittest.TestCase):
+    def test_first_check_is_baseline_then_new_changed_and_gone(self):
+        api = Api()
+        api.rows["1118111111"] = [ROW]
+        d1 = run(api, at(1))
+        self.assertEqual(d1["status"], "ok")
+        self.assertEqual(d1["events"], [])                              # 첫 조회는 기준선
+        hs = comp(d1, "현대제철")
+        self.assertTrue(hs["rows"][0]["baseline"])
+        self.assertEqual(d1["checks"][0]["keyName"], "G2B_API_KEY")
+        self.assertEqual(d1["fields"], sorted(ROW))
+        # 아우디·폭스바겐은 같은 법인(폭스바겐그룹코리아) — 한 번만, BMW는 DART 이름이 둘이라 못 정함
+        vw = comp(d1, "아우디코리아·폭스바겐코리아(폭스바겐그룹코리아)")
+        self.assertEqual((vw["bizno"], vw["status"]), ("4448144444", "ok"))
+        self.assertEqual(comp(d1, "BMW코리아")["status"], "DART 법인 못 찾음")
+        self.assertEqual(comp(d1, "일진전기")["status"], "corp_code 없음")
+        self.assertEqual(d1["registry"]["found"], {"비엠더블유코리아": None, "세아씨엠": "00000011", "폭스바겐그룹코리아": "00000010"})
+        self.assertEqual(sum(1 for u, p in api.calls if p.get("bizno") == "4448144444"), 1)
+
+        # 다음 날: 현대차에 새 제재 줄(A), 효성중공업(관련)에도(C). 사업자번호는 다시 받지 않는다.
+        api.calls.clear()
+        new = {"bizno": "2228122222", "corpNm": "현대자동차(주)", "rsttInsttNm": "조달청", "rsttBgnDt": "2026-12-01", "rsttEndDt": "2027-05-31"}
+        api.rows["2228122222"] = [new]
+        api.rows["3338133333"] = [{**new, "bizno": "3338133333", "corpNm": "효성중공업"}]
+        d2 = run(api, at(2), d1)
+        self.assertEqual(d2["counts"]["bizCalls"], 0)
+        self.assertFalse([u for u, p in api.calls if "corp_code" in p])
+        ev = {e["company"]: e for e in d2["events"]}
+        self.assertEqual((ev["현대차"]["tier"], ev["현대차"]["kind"], ev["현대차"]["agency"], ev["현대차"]["end"]), ("A", "나라장터 부정당제재", "조달청", "2027-05-31"))
+        self.assertIn("rsttInsttNm=조달청", ev["현대차"]["text"])
+        self.assertNotIn("2228122222", ev["현대차"]["text"])           # 사업자번호 값은 줄에 안 쓴다
+        self.assertEqual(ev["효성중공업"]["tier"], "C")
+        self.assertIn("(관련 기업)", ev["효성중공업"]["text"])
+
+        # 종료일만 바뀜 → 바뀜(B), 새 제재 아님
+        api.rows["2228122222"] = [{**new, "rsttEndDt": "2027-02-28"}]
+        d3 = run(api, at(3), d2)
+        chg = [e for e in d3["events"] if e["kind"] == "부정당제재 내용 바뀜"]
+        self.assertEqual(len(chg), 1)
+        self.assertEqual(chg[0]["tier"], "B")
+        self.assertIn("rsttEndDt 2027-05-31→2027-02-28", chg[0]["text"])
+        self.assertEqual(comp(d3, "현대차")["rows"][0]["firstSeen"], at(2).isoformat())
+        self.assertEqual(d3["counts"]["new"], 0)
+
+        # 한 번 안 보이면 보류, 두 번째에 사라짐 — 종료일 전이라 B
+        api.rows["2228122222"] = []
+        d4 = run(api, at(4), d3)
+        self.assertEqual((d4["counts"]["held"], d4["counts"]["gone"], d4["counts"]["rows"]), (1, 0, 2))   # 현대제철·효성중공업 줄은 그대로
+        self.assertFalse([e for e in d4["events"] if e["kind"] == "부정당제재 줄 사라짐"])
+        d5 = run(api, at(7), d4)
+        gone = [e for e in d5["events"] if e["kind"] == "부정당제재 줄 사라짐"]
+        self.assertEqual([(e["company"], e["tier"]) for e in gone], [("현대차", "B")])
+        self.assertIn("종료일 2027-02-28 전에 목록에서 빠짐 — 효력정지 가처분", gone[0]["text"])
+        self.assertEqual(comp(d5, "현대차")["rows"], [])
+        self.assertEqual(comp(d5, "현대차")["gone"][0]["end"], "2027-02-28")
+
+    def test_expired_sanction_leaving_is_c(self):
+        api = Api()
+        old = {**ROW, "rsttEndDt": "2026-12-02"}
+        api.rows["1118111111"] = [old]
+        d = run(api, at(1))
+        api.rows["1118111111"] = []
+        d = run(api, at(3), d)
+        d = run(api, at(4), d)
+        gone = [e for e in d["events"] if e["kind"] == "부정당제재 줄 사라짐"]
+        self.assertEqual(gone[0]["tier"], "C")
+        self.assertIn("종료일 2026-12-02이 지나 목록에서 빠짐(기간 끝남)", gone[0]["text"])
+
+    def test_unapproved_key_falls_back_and_timeouts_retry_once(self):
+        api = Api(approved=("x",))
+        api.timeouts["1118111111"] = 1          # 한 번 시간 초과 → 다시 불러 정상
+        api.timeouts["2228122222"] = 2          # 두 번 → 이 회사만 미확인
+        d = run(api, at(1))
+        self.assertEqual(d["checks"][0]["keyName"], "DATA_GO_KR_KEY")
+        self.assertEqual(comp(d, "현대제철")["status"], "ok")
+        self.assertEqual(comp(d, "현대차")["status"], "ReadTimeout")
+        self.assertEqual(d["status"], "partial")
+        self.assertEqual(d["counts"]["errors"], {"ReadTimeout": 1})
+        # 미확인 회사는 다음 정상 조회가 기준선
+        api.rows["2228122222"] = [ROW]
+        d2 = run(api, at(2), d)
+        self.assertEqual([e for e in d2["events"] if e["company"] == "현대차"], [])
+
+    def test_no_approved_key_is_failed_and_no_key_is_unset(self):
+        d = run(Api(approved=()), at(1))
+        self.assertEqual(d["status"], "failed")
+        self.assertEqual(comp(d, "현대제철")["status"], "열쇠 승인 안 됨")
+        self.assertEqual(d["checks"][0]["keyStatus"], {"G2B_API_KEY": "code 30", "DATA_GO_KR_KEY": "code 30"})
+        self.assertEqual(run(Api(), at(1), env={"DART_API_KEY": "d"})["status"], "unset")
+
+    def test_registry_failure_keeps_last_codes(self):
+        api = Api()
+        d1 = run(api, at(1))
+
+        def boom(key):
+            raise OSError("down")
+        d2 = w.run(at(2) + dt.timedelta(days=40), d1, ENV, get=api.get, sleep=lambda s: None, direct=DIRECT, codes=CODES, fetch_registry=boom)
+        self.assertEqual(d2["registry"]["found"]["폭스바겐그룹코리아"], "00000010")
+        self.assertEqual(d2["checks"][1]["status"], "failed")
+
+    def test_log_line_has_counts_and_field_names_only(self):
+        api = Api()
+        api.rows["1118111111"] = [ROW]
+        d = run(api, at(1))
+        line = w.log_line(d, first=True)
+        self.assertIn("지금 제재 줄 1줄(1곳)", line)
+        self.assertIn("칸 bizno, corpNm, rsttBgnDt, rsttEndDt, rsttInsttNm", line)
+        for value in ("현대제철", "1118111111", "국가철도공단", "2027-04-30", "폭스바겐"):
+            self.assertNotIn(value, line)
+
+    def test_end_date_shapes(self):
+        self.assertEqual(w.end_date({"rsttEndDt": "20270430"}), "2027-04-30")
+        self.assertEqual(w.end_date({"제재기간": "2026.11.01 ~ 2027.04.30"}), "2027-04-30")
+        self.assertIsNone(w.end_date({"rsttBgnDt": "2026-11-01"}))
+
+
+if __name__ == "__main__":
+    unittest.main()

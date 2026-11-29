@@ -2652,7 +2652,7 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   const minor = await call('radar_today', { include_minor: true }, opts);
   assert.match(minor.text, /「\(연간단가\)고효율주상변압기,50KVA\(광유\)-2,338대-0\d\(일반\)」 외 같은 공고 2건\(합계 약 149억원\) · 추정가격 약 50억원/);
   assert.equal((minor.text.match(/고효율주상변압기/g) ?? []).length, 1);  // three lots, one line
-  assert.match(r.text, /기자 전용 감시 43개/);
+  assert.match(r.text, /기자 전용 감시 44개/);
   assert.deepEqual(dueAt(new Date('2026-10-26T23:30:00Z')), ['kr-signals.yml', 'kipris-patent-hunt.yml']);  // Tue 08:30 KST
   assert.deepEqual(dueAt(new Date('2026-10-27T06:20:00Z')), ['kr-signals.yml', 'kr-stacks.yml']);  // Tue 15:20 KST
 });
@@ -3100,7 +3100,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   assert.equal(g.length, 2);
   assert.deepEqual([g[0].tier, g[0].titleNew, g[0].classes, g[0].applicationNumber, g[0].moreNumbers], ['B', true, ['03', '12', '24'], '50223372', ['50223371', '50223373']]);
   const r = await call('radar_today', {}, opts);
-  assert.match(r.text, /기자 전용 감시 43개/);
+  assert.match(r.text, /기자 전용 감시 44개/);
   assert.match(r.text, /- 상표 출원: 대기 1곳\(제공기관 응답 22 뒤 72시간 대기\) — 해당 부분 0건은 미확인/);
   assert.doesNotMatch(r.text, /상표 출원: [^\n]*시간 전 결과/);
   const b = r.text.split('[B · ')[1].split('[C · ')[0];
@@ -3203,7 +3203,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   }
   const list = await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env });
   assert.ok(list.body.result.tools.some((x) => x.name === 'trademarks'));
-  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 43개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 해외 법인 등기, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
+  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 44개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 해외 법인 등기, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'trademarks'));  // private only
 });
 
@@ -4339,6 +4339,59 @@ test('통합환경허가 정보공개(ieps-permits, 11-21): 변경허가 B·통�
   assert.match((await call('kr_official', { section: 'ieps', days: 730 }, opts)).text, /- B · 게시 2025-12-02 · 변경허가\(철강\) · 현대제철 · 현대제철\(주\)당진제철소 · 허가번호 제0520-03호 \[기준선·검색 채움\]/);
   assert.match((await call('kr_official', {}, opts)).text, /\[통합환경허가 정보공개 · /);     // section 없이도 붙는다
   assert.doesNotMatch((await call('kr_official', { section: 'ieps', company: '금호' }, opts)).text, /에쓰-오일/);
+});
+
+test('나라장터 부정당제재(procurement-sanctions, 11-29): 새 줄 A·바뀜 B·관련 기업 C, 받은 칸 그대로, 미확인 곳, kr_official section=sanction', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const row = { bizno: '1118111111', corpNm: '현대제철(주)', rsttInsttNm: '국가철도공단', rsttBgnDt: '2026-10-20', rsttEndDt: '2027-04-19' };
+  const companies = [
+    { name: '현대제철', names: ['현대제철'], corpCode: '00000001', related: false, bizno: '1118111111', status: 'ok', checkedAt: now, since: now,
+      rows: [{ fp: 'aaaa', row, firstSeen: now, lastSeen: now, missing: 0 }], gone: [] },
+    { name: '현대차', names: ['현대차'], corpCode: '00000002', related: false, bizno: '2228122222', status: 'ok', checkedAt: now, since: now,
+      rows: [{ fp: 'bbbb', row: { ...row, bizno: '2228122222', corpNm: '현대자동차(주)', rsttInsttNm: '조달청', rsttEndDt: '2027-02-28' }, firstSeen: '2026-10-20T11:20:00+09:00', lastSeen: now, changedAt: now, missing: 0,
+        changes: [['rsttEndDt', '2027-05-31', '2027-02-28']] }], gone: [] },
+    { name: '효성중공업', names: ['효성중공업'], corpCode: '00000003', related: true, bizno: '3338133333', status: 'ok', checkedAt: now, since: now,
+      rows: [{ fp: 'cccc', row: { ...row, bizno: '3338133333', corpNm: '효성중공업' }, firstSeen: now, lastSeen: now, missing: 0, baseline: true }], gone: [] },
+    { name: '기아', names: ['기아'], corpCode: '00000004', related: false, bizno: '4448144444', status: 'ReadTimeout', rows: [], gone: [] },
+    { name: 'BMW코리아', names: ['BMW코리아'], corpCode: null, related: false, bizno: null, status: 'DART 법인 못 찾음', rows: [], gone: [] }];
+  const events = [
+    { id: 'unpt:1118111111:aaaa', tier: 'A', kind: '나라장터 부정당제재', company: '현대제철', related: false, detectedAt: now, url: 'https://www.g2b.go.kr', agency: '국가철도공단', end: '2027-04-19',
+      text: '나라장터 부정당제재(입찰참가자격 제한) 새 줄 — 현대제철: rsttInsttNm=국가철도공단 · rsttBgnDt=2026-10-20 · rsttEndDt=2027-04-19' },
+    { id: 'unptchg:2228122222:bbbb', tier: 'B', kind: '부정당제재 내용 바뀜', company: '현대차', related: false, detectedAt: now, url: 'https://www.g2b.go.kr', agency: '조달청',
+      text: '나라장터 부정당제재 줄 바뀜 — 현대차: rsttEndDt 2027-05-31→2027-02-28 (지금 줄: rsttInsttNm=조달청)' }];
+  const doc = { schema: 'procurement_sanctions/v1', generatedAt: now, status: 'partial', baselineAt: '2026-11-30T11:20:00+09:00',
+    checks: [{ source: '조달청 나라장터 사용자정보 서비스 — 부정당제재업체(공공데이터포털 15129466)', status: 'partial', returned: 3, calls: 5, ok: 3, of: 4, keyName: 'G2B_API_KEY', errors: { ReadTimeout: 1 } }],
+    counts: {}, fields: ['bizno', 'corpNm', 'rsttBgnDt', 'rsttEndDt', 'rsttInsttNm'], companies, events,
+    rules: ['이 API는 조회 시점에 유효한 제재만 준다(공공데이터포털 15129466 문서) — 0줄은 \'지금 걸린 제재 없음\'이고 과거 이력이 아니다.'] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/procurement-sanctions', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('radar_today', {}, opts);
+  assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /나라장터 부정당제재 · 현대제철\n   나라장터 부정당제재\(입찰참가자격 제한\) 새 줄 — 현대제철: rsttInsttNm=국가철도공단/);
+  assert.match(r.text.split('[B · ')[1].split('[C · ')[0], /나라장터 부정당제재 · 현대차\n   나라장터 부정당제재 줄 바뀜 — 현대차: rsttEndDt 2027-05-31→2027-02-28/);
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const a = radar.items.find((x) => x.id === 'unpt:1118111111:aaaa');
+  assert.deepEqual([a.check.who, a.check.terms, a.check.names], ['현대제철', ['부정당', '입찰 제한', '입찰참가자격'], ['현대제철', '국가철도공단']]);
+  assert.equal(watchByPrefix('unptgone:2228122222:bbbb'), '나라장터 부정당제재');
+  const k = (await call('kr_official', { section: 'sanction' }, opts)).text;
+  assert.match(k, /\[나라장터 부정당제재 · 출입처 사업자번호 조회\(지금 유효한 입찰참가자격 제한만\) · 확인 [^\]]+\] 지금 제재 줄이 있는 곳 3곳\(3줄\)/);
+  assert.match(k, /원천: 조달청 나라장터 사용자정보 서비스 — 부정당제재업체\(공공데이터포털 15129466\) partial\(조회 3\/4곳 정상 · 실패 ReadTimeout ×1\) · 받은 칸 bizno, corpNm, rsttBgnDt, rsttEndDt, rsttInsttNm/);
+  assert.match(k, /미확인\(0건 아님\) 2곳: 기아\(ReadTimeout\), BMW코리아\(DART 법인 못 찾음\)/);
+  assert.match(k, /- A · 현대제철 · 처음 본 날 [0-9-]+\n   corpNm=현대제철\(주\) · rsttInsttNm=국가철도공단 · rsttBgnDt=2026-10-20 · rsttEndDt=2027-04-19/);
+  assert.doesNotMatch(k, /bizno=1118111111/);                        // 사업자번호 값은 화면 줄에 안 쓴다
+  assert.match(k, /- A · 현대차 · 처음 본 날 2026-10-20 · 바뀜 [0-9-]+/);
+  assert.match(k, /- C · 효성중공업\(관련 기업\) · 처음 본 날 [0-9-]+ \[감시 첫 조회 때 이미 있음\]/);
+  assert.match(k, /- 최근 60일 변화 2건\(새 줄·바뀜·사라짐\)\n  B · [^\n]+ · 부정당제재 내용 바뀜 · [^\n]+\n  A · [^\n]+ · 나라장터 부정당제재 · /);
+  assert.match((await call('kr_official', {}, opts)).text, /\[나라장터 부정당제재 · /);   // section 없이도 붙는다
+  assert.doesNotMatch((await call('kr_official', { section: 'sanction', company: '효성' }, opts)).text, /국가철도공단 · rsttBgnDt=2026-10-20 · rsttEndDt=2027-04-19\n[\s\S]*현대제철\(주\)/);
+  // 줄이 하나도 없을 때(첫 확인 실행 11-29와 같은 꼴)
+  const empty = { ...doc, status: 'ok', checks: [{ ...doc.checks[0], status: 'ok', ok: 2, of: 2, errors: undefined, returned: 0 }], fields: [], events: [],
+    companies: companies.slice(0, 2).map((c) => ({ ...c, rows: [] })) };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/procurement-sanctions', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(empty) }), env, {})).status, 200);
+  const e = (await call('kr_official', { section: 'sanction' }, opts)).text;
+  assert.match(e, /지금 제재 줄이 있는 곳 0곳\(0줄\)/);
+  assert.match(e, /받은 칸 없음\(줄이 한 번도 안 왔다\)/);
+  assert.match(e, /조회한 출입처 모두 지금 유효한 제재 없음\(과거 이력은 이 API로 못 본다\)/);
 });
 
 test('인도 법인 공시(india-filings): radar_today에 설비 A·이사회 B, 대조 낱말에 인도 필수, partner_filings 구역(NSE)', async () => {

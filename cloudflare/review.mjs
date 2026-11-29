@@ -165,7 +165,7 @@ const PREFIX = { stk: 'kr-stacks', stkmaint: 'kr-stacks', stkgone: 'kr-stacks', 
   hkex: 'partner-filings', nse: 'india-filings', clue: 'scoop-screen', stat: 'scoop-screen', gl: 'global-beat', gov: 'governance', 'insider-group': 'governance',
   cp: 'dart-counterparty', exec: 'kr-exec', rptnote: 'kr-report-notes', rptword: 'kr-report-notes', ustr: 'ustr-comments', execm: 'kr-exec-market', execc: 'kr-exec-check',
   epo: 'epo-patents', ukn: 'uk-trade-notices', euoj: 'eu-trade-defence', eumerger: 'eu-trade-defence', euproc: 'eu-trade-defence', thtr: 'th-trade-remedy',
-  jptr: 'jp-trade-remedy', jpcouncil: 'jp-trade-remedy', ieps: 'ieps-permits',
+  jptr: 'jp-trade-remedy', jpcouncil: 'jp-trade-remedy', ieps: 'ieps-permits', unpt: 'procurement-sanctions', unptchg: 'procurement-sanctions', unptgone: 'procurement-sanctions',
   fr: 'trade-remedy', taric: 'trade-remedy', ktc: 'trade-remedy', trafile: 'trade-remedy', kita: 'trade-remedy', edis: 'trade-remedy', 'uk-tra': 'trade-remedy',
   cl: 'us-litigation', op: 'us-litigation', cit: 'us-litigation', nhtsa: 'us-recalls', tsb: 'us-recalls', cmpl: 'us-recalls', epa: 'us-epa', osha: 'us-osha',
   ga: 'us-state-env', gap: 'us-state-env', adem: 'us-state-env', ldeq: 'us-state-env', laci: 'us-state-env', lasbc: 'us-state-env', kf: 'kr-fuel',
@@ -213,7 +213,7 @@ export function watchFromPackage(row, index = new Map()) {
 const TITLE_WATCH = [[/\buk-tra\b|\bAD\d{4}\b|반덤핑|상계관세|무역구제|세이프가드|\bTRA\b|\bITC\b|\bitc-|\b337\b|EDIS|\bcvd\b|무역위/i, 'trade-remedy'],
   [/osha/i, 'us-osha'], [/louisiana|루이지애나|georgia-epd|ldeq|quality-jobs|ITEP/i, 'us-state-env'], [/factory-|공장등록|공장 목록/i, 'kr-official'],
   [/굴뚝|stack/i, 'kr-stacks'], [/nlrc|노동위/i, 'kr-labor'], [/리콜|recall|nhtsa|무상수리|서비스 캠페인|美[^,]{0,30}캠페인|특별 보증|보증 연장|\d+년\s?보증|만\s?마일/i, 'us-recalls'], [/건축허가/i, 'kr-building'],
-  [/회생|파산/i, 'kr-insolvency'], [/통합환경허가|ieps/i, 'ieps-permits']];
+  [/회생|파산/i, 'kr-insolvency'], [/통합환경허가|ieps/i, 'ieps-permits'], [/부정당|입찰참가자격|g2b-sanction/i, 'procurement-sanctions']];
 
 export async function weeklyReview(ctx, args) {
   const days = clampInt(args.days, 1, 60, 7);
