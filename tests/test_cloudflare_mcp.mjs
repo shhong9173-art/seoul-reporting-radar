@@ -1355,7 +1355,12 @@ test('단독 데스크: 같은 미국 리콜을 단독 후보 심사와 미국 �
   assert.match(fresh, /원보고서 공급사 칸: Samjin Jeonggong \(Upper Arm & Knuckle ti \(Korea/);
   const ur = (await call('us_recalls', { company: 'GV80' }, { path: `/mcp/${TOKEN}`, env })).text;
   assert.match(ur, /26V766000 · 제네시스\(제조사\(출입처 브랜드\)\) · Samjin Jeonggong\(부품 공급사\(원보고서, 한국 소재\)\)\n/);
-  assert.match(ur, /원보고서 공급사 칸\(원문\): Samjin Jeonggong \(Upper Arm & Knuckle ti \(Korea, Republic Of/);
+  assert.match(ur, /원보고서 공급사 칸\(원문\): Samjin Jeonggong \(Upper Arm & Knuckle ti \(Korea, Republic Of\)\n/);
+  // 다음 칸 머리('Tier of Supplier: …')가 나라 칸에 딸려 온 수집 군더더기는 화면에서 뺀다
+  assert.doesNotMatch(`${fresh}${ur}`, /Tier of Supplier/);
+  assert.match(fresh, /원보고서 공급사 칸: Samjin Jeonggong \(Upper Arm & Knuckle ti \(Korea, Republic Of\)/);
+  const { supplierBoxText } = await import('../cloudflare/common.mjs');
+  assert.equal(supplierBoxText('SK On Co., Ltd. (Korea, Republic Of Tier of Supplier: Tier 1) / Bosch (Germany)'), 'SK On Co., Ltd. (Korea, Republic Of) / Bosch (Germany)');
 });
 
 test('단독 데스크: 같은 ITC 판정을 EDIS 문서와 관보 고시가 따로 잡으면 관보 줄을 남기고, 인용은 결론 절까지(11-29 701-525 용접 강관)', async () => {
