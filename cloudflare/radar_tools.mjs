@@ -148,6 +148,11 @@ export async function health(ctx) {
     const unknown = gh.some((x) => !x.startsWith('⚠'));
     if (gh.length) out[0] += ` · [기자 전용] GitHub 연속 실패 ${streaks}개${unknown ? '(실행 상태 미확인)' : ''}`;
     for (const x of gh) out.push(`[기자 전용] ${x.startsWith('⚠') ? x : `⚠ ${x}`}`);
+    // 감시 수집 상태(radar_today 맨 위와 같은 줄) — 실패·오래됨·안내. 읽기 실패는 미확인으로 적는다
+    const wh = await import('./digest.mjs').then((m) => m.watchHealthLines(ctx))
+      .catch((e) => ({ lines: [`- 감시 수집 상태: 읽기 실패(${String(e?.message ?? e).slice(0, 60)}) — 미확인`], total: null }));
+    out.splice(2, 0, `[기자 전용] 감시${wh.total ? ` ${wh.total}곳` : ''} 수집 상태: ${wh.lines.length ? `확인할 곳 ${wh.lines.length}곳(radar_today 맨 위와 같음 — 실패·오래됨은 0건이 아니라 미확인)` : '이상 없음'}`,
+      ...wh.lines.map((x) => `[기자 전용] ⚠ ${x.replace(/^- /, '')}`));
     const slot = lastBrowserSlot(ctx.now.getTime());
     out.push(`[기자 전용] ${bh ? `⚠ ${bh}` : `· 기자 컴퓨터 수집: 가장 최근 예정 수집${slot != null ? `(${kstStamp(new Date(slot)).slice(5, 16)})` : ''} 올라옴`}`);
     if (ah) out.push(`[기자 전용] ⚠ ${ah}`);

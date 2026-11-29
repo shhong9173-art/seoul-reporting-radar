@@ -2106,6 +2106,13 @@ export async function itemIndex(ctx) {
   return index;
 }
 
+// radar_health(기자 전용)에도 감시의 수집 상태를 싣는다 — 11-29: 굴뚝 측정(CleanSYS 0줄)·한전 전자입찰(접속 시간 초과)·태국 무역구제 실패 동안
+// radar_health 첫 줄은 '문제 0곳'(공개 원천만 센다)이었고, 감시 상태는 radar_today 맨 위에만 있었다
+export async function watchHealthLines(ctx) {
+  const docs = Object.fromEntries(await Promise.all(WATCHES.map(async (w) => [w.feed, await readFeed(ctx, w.feed)])));
+  return { lines: health(ctx, docs), total: WATCHES.length };
+}
+
 function health(ctx, docs) {
   const lines = [];
   // 11-21: 알림·아침 화면은 수집 상태를 4줄까지만 옮긴다 — 실패가 아닌 안내(토큰 만료 예고·'새 글 없음 연속'만 있는 감시)는 맨 뒤로
