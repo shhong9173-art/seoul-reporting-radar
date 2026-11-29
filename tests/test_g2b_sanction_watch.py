@@ -92,6 +92,10 @@ class Registry(unittest.TestCase):
         self.assertEqual(found, {"동성케미칼": "00000031", "디엘케미칼": None, "DL케미칼": "00000032", "쌍둥이": None})
         self.assertEqual(why, {"동성케미칼": "같은 이름 2곳 중 상장 법인", "디엘케미칼": "이름 없음", "쌍둥이": "같은 이름 2곳(상장 0곳)"})
 
+    def test_dart_spelling_of_dongsung_comes_first(self):
+        self.assertEqual(w.LEGAL["동성케미칼"][0], "동성케미컬")     # DART 법인 이름(11-29 두 번째 실행: '동성케미칼 이름 없음')
+        self.assertIn("DL케미칼", w.LEGAL["DL케미칼"])
+
     def test_too_small_registry_is_an_error(self):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:
