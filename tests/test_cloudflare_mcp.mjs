@@ -3512,6 +3512,31 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
   assert.match(none.text, /보도 대조\(자동\): 결과 없음 — 미확인\(평일 08:50·12:50·18:50·주말 21:00 실행 확인\)/);
 });
 
+test('예약 요청(11-29): GitHub 5xx·연결 끊김은 3초 뒤 한 번만 다시, 4xx·429는 다시 안 보냄 — 다시도 실패면 수집 상태에 표시', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const sun2100 = new Date('2026-11-29T12:00:00Z');                       // 일 21:00 KST — 보도 대조(주말 칸, GitHub 예약 대비 없음)
+  assert.ok(dueAt(sun2100).includes('radar-press-check.yml'));
+  const waits = [];
+  const sleep = async (ms) => { waits.push(ms); };
+  const answers = (list) => { const seen = []; return { seen, fetch: async (url) => { if (!String(url).endsWith('/dispatches')) return Response.json({ workflow_runs: [] }); seen.push(url); const a = list.shift(); if (a instanceof Error) throw a; return new Response(null, { status: a }); } }; };
+  let m = answers([500, 204]);
+  let res = await runSchedule(opts.env, sun2100, { fetch: m.fetch, sleep });
+  assert.deepEqual(res.map((e) => [e.workflow, e.status, e.retry]), [['radar-press-check.yml', 'ok', 'HTTP 500']]);
+  assert.deepEqual(waits, [3000]);
+  assert.equal(m.seen.length, 2);
+  for (const code of [403, 404, 422, 429]) {
+    m = answers([code]);
+    res = await runSchedule(opts.env, sun2100, { fetch: m.fetch, sleep });
+    assert.deepEqual(res.map((e) => [e.status, e.retry]), [[`HTTP ${code}`, undefined]]);
+    assert.equal(m.seen.length, 1);
+  }
+  m = answers([new TypeError('network'), 502]);
+  res = await runSchedule(opts.env, sun2100, { fetch: m.fetch, sleep });
+  assert.deepEqual(res.map((e) => [e.status, e.retry]), [['HTTP 502', 'TypeError']]);
+  const today = await call('radar_today', {}, { ...opts, now: new Date('2026-11-29T12:20:00Z') });
+  assert.match(today.text, /예약 요청\(Cloudflare\): 오늘 \d+건 중 실패 \d+건\([^)]*radar-press-check\.yml HTTP 502\(3초 뒤 다시 요청도 실패\)/);
+});
+
 test('press check is dispatched after the morning watches and after the evening page watch', () => {
   assert.deepEqual(dueAt(new Date('2026-10-27T23:50:00Z')), ['radar-press-check.yml']);  // Wed 08:50 KST
   assert.deepEqual(dueAt(new Date('2026-10-28T03:50:00Z')), ['radar-press-check.yml']);  // Wed 12:50 KST — 오전에 새로 잡힌 A·B
