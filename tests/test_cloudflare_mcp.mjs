@@ -1359,6 +1359,13 @@ test('단독 데스크: 같은 미국 리콜을 단독 후보 심사와 미국 �
   // 다음 칸 머리('Tier of Supplier: …')가 나라 칸에 딸려 온 수집 군더더기는 화면에서 뺀다
   assert.doesNotMatch(`${fresh}${ur}`, /Tier of Supplier/);
   assert.match(fresh, /원보고서 공급사 칸: Samjin Jeonggong \(Upper Arm & Knuckle ti \(Korea, Republic Of\)/);
+  // 11-29: 항목 날짜 전 리콜 기사(같은 브랜드의 다른 리콜일 때가 많다)는 '늦게 나온 옛 사건(임원 명단·정기보고서류)' 경고 대신 리콜 문구
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/radar-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'radar_check/v1', generatedAt: iso(1), items: [{ id: 'nhtsa:26V766000', verdict: '미보도 후보', checkedAt: iso(1), queries: ['제네시스 GV80'], channels: { naver: { status: 'ok' } },
+      evidence: [{ before: true, date: '2026-11-15', channel: 'naver', title: "현대차·제네시스 美 리콜 18만187대…주행 중 '계기판 꺼짐' SW 결함", url: 'https://www.the-today.com/news/articleView.html?idxno=93581' }] }] }) }), env, {})).status, 200);
+  const warned = (await call('scoop_desk', {}, { path: `/mcp/${TOKEN}`, env })).text.split('[1. 새 후보')[1].split('\n[')[0];
+  assert.match(warned, /⚠ 항목 날짜 전 리콜 기사가 있다\(2026-11-15 「현대차·제네시스 美 리콜 18만187대…주행 중 '계기판 꺼짐' SW 결함」\) — 같은 브랜드의 다른 리콜일 때가 많다\. 차종·대상 대수·부품이 이 리콜과 같은지 열어 볼 것/);
+  assert.doesNotMatch(warned, /임원 명단·정기보고서류/);
   const { supplierBoxText } = await import('../cloudflare/common.mjs');
   assert.equal(supplierBoxText('SK On Co., Ltd. (Korea, Republic Of Tier of Supplier: Tier 1) / Bosch (Germany)'), 'SK On Co., Ltd. (Korea, Republic Of) / Bosch (Germany)');
 });
