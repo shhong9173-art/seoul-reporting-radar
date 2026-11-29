@@ -838,6 +838,13 @@ def stack_state(st, now=None, judge=None):
     return "unknown", base
 
 
+OUTAGE_MARK = "원천 자료가 끊긴 실행(검색은 정상 응답인데 사업장이 한꺼번에 0곳)에 생긴 빠짐"
+
+
+def sid_seen_before(site):
+    return bool(site.get("lastSeen"))
+
+
 def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.monotonic):
     started = clock()
     stamp = now.isoformat(timespec="seconds")
@@ -1175,8 +1182,29 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
                 share = len(s["stopped"]) / s["meaningful"]
             s["downFlag"] = bool(len(s["stopped"]) >= 2 and share >= 0.5)
 
+    # 원천 자료 끊김(11-29 운영): 11-27 21:20 실행부터 검색 30/30이 정상 응답인데 0줄 — 사업장 64곳이 한꺼번에 '목록에서 빠짐'(C 71건)이
+    # 되고, 평일 일하는 시간·사흘이 지나면 B('빠짐'·'오래 빠짐')로 쏟아질 참이었다. 예전에 본 사업장이 있는데 이번에 하나도 안 보이거나
+    # 직전에 본 사업장의 4분의 1도 안 보이면 공장이 아니라 원천이 끊긴 것 — 빠짐을 세지 않고, 끊긴 뒤 생긴 빠짐 이벤트에 그 사실을 적는다
+    # 비율은 연속 가동 사업장끼리만 본다 — 평일 교대 공장은 밤·주말에 값이 없어 목록에서 빠지는 게 평소다
+    last_good = max((str(x.get("lastSeen") or "") for x in sites.values() if sid_seen_before(x)), default="")
+    prev_seen = sum(1 for x in sites.values() if last_good and str(x.get("lastSeen") or "") == last_good)
+    prev_cont = sum(1 for x in sites.values() if last_good and str(x.get("lastSeen") or "") == last_good and x.get("company") not in weekday_companies)
+    seen_cont = sum(1 for sid in seen_sites if (sites.get(sid) or {}).get("company") not in weekday_companies)
+    outage = bool(ok_terms and prev_seen and not first and (not seen_sites or (prev_cont >= 4 and seen_cont * 4 < prev_cont)))
+    if outage:
+        for e in fresh + events:
+            if str(e.get("id", "")).startswith(("stk:sitegone:", "stk:longsitegone:")) and str(e.get("detectedAt") or "") > last_good \
+                    and OUTAGE_MARK not in (e.get("text") or ""):
+                e["text"] = (e.get("text") or "") + f" — {OUTAGE_MARK}(마지막 정상 실행 {last_good[:16]}) — 사업장 빠짐 아님"
+                e["tier"] = "C"
+        for x in sites.values():
+            if str(x.get("lastSeen") or "") >= last_good:
+                x["missingRuns"] = 0
+                x.pop("workMissing", None)
     # 목록에서 사라진 사업장(그 회사 검색을 다 읽었을 때만): 배출구 누락 횟수로 센다
     for sid, s in sites.items():
+        if outage:
+            break
         if sid not in seen_sites and s["company"] in scanned:
             if s["company"] in weekday_companies and not working(now):
                 continue  # 평일 교대 공장은 쉬는 시간에 목록에서 빠져도 세지 않는다(값이 없으면 목록에 안 나온다)
@@ -1224,8 +1252,10 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
     fix_long_restart_notes(allev)
     cap_tiers(allev)
     total_terms = sum(len(c["terms"]) for c in cfg["companies"])
-    status = "failed" if ok_terms == 0 else ("partial" if errors else "complete")
-    checks = [{"source": "굴뚝 자동측정(CleanSYS)", "status": "ok" if not errors else ("failed" if not ok_terms else "partial"),
+    if outage:
+        errors.insert(0, f"원천 자료 끊김 의심 — 검색 {ok_terms}/{total_terms} 정상 응답인데 사업장 {len(seen_sites)}곳(직전 {prev_seen}곳) — 빠짐 판단 안 함")
+    status = "failed" if ok_terms == 0 or outage else ("partial" if errors else "complete")
+    checks = [{"source": "굴뚝 자동측정(CleanSYS)", "status": "failed" if outage else "ok" if not errors else ("failed" if not ok_terms else "partial"),
                "returned": len(seen_sites), "terms": f"{ok_terms}/{total_terms}", **({"error": "; ".join(errors[:5])} if errors else {})}]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks,
             "baselineSince": prev.get("baselineSince") or stamp,
