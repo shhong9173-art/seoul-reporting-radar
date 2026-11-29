@@ -112,6 +112,21 @@ export function sameRecallKey(x) {
   return m ? `recall|${m[1]}` : null;
 }
 
+// 같은 ITC 판정 열쇠(11-29): 위원회가 판정 날 EDIS에 올린 'Notice: Determinations'와 며칠 뒤 관보 'Determinations' 고시가 단독 데스크에 두 줄 떴다
+// (701-525 용접 강관: edis:901574 11-24 · fr:2026-24047 11-27). 품목·나라 이름(대소문자·띄어쓰기·기호 무시)으로 맞추고, 날짜가 10일 안일 때만 접는다
+export function sameItcKey(x) {
+  const id = String(x?.id ?? ''), f = String(x?.fact ?? '');
+  const m = id.startsWith('fr:') ? /판정: (.+?); Determinations?\b/i.exec(f)
+    : id.startsWith('edis:') && /Notice: Determinations?\b/i.test(f) ? /사건 「(.+?);/.exec(f) : null;
+  const key = m ? m[1].toLowerCase().replace(/[^a-z]/g, '') : '';
+  return key.length > 8 ? `itc|${key}` : null;
+}
+const SAME_LABEL = { recall: '같은 리콜을 다른 감시가 잡은 줄', itc: '같은 판정을 먼저 잡은 ITC 문서(EDIS) 줄' };
+// 접을 때 남길 줄: 리콜은 원천(미국 리콜 감시 — 대상 대수·부품·공급사) 줄, ITC 판정은 관보 줄(판정 풀이·보도 대조가 붙는다)
+const keepsOver = (bk, prim, r) => (bk.startsWith('recall|') && String(prim.x.id).startsWith('clue:') && !String(r.x.id).startsWith('clue:'))
+  || (bk.startsWith('itc|') && !String(prim.x.id).startsWith('fr:') && String(r.x.id).startsWith('fr:'));
+const nearDays = (a, b, days) => Math.abs(Date.parse(dayOf(a)) - Date.parse(dayOf(b))) <= days * 86400000;
+
 // 출입처가 신청인인 무역위 사건 가운데 진행일정에 앞으로 21일 안 날짜가 적힌 것(예고 — 회의 안건이 올라오기 전에도 준비할 수 있게)
 // 즉시 알림을 보낸 시각(처리 장부 값 'MM-DD' 또는 'MM-DD HH:MM', KST) → 지난 시간(ms). 시각이 없으면 그날 끝(덜 지난 쪽)으로 본다
 export function alertAge(val, nowMs) {
@@ -177,19 +192,21 @@ export async function scoopDesk(ctx, args) {
   // 같은 날 '주요내용' 글이 같은 공시는 한 줄로 접고 다른 회사 공시는 그 줄 아래에 적는다
   const byBody = new Map();
   for (const r of main) {
-    const bk = sameFilingKey(r.x) ?? sameRecallKey(r.x);
-    // 같은 리콜이면 원천 줄(미국 리콜 감시 — 대상 대수·부품·공급사)을 남기고 단독 후보 심사 줄(clue:)을 접는다(#1201 첫 화면은 clue 줄이 남았다)
-    const prim = bk && byBody.get(bk);
-    if (prim && bk.startsWith('recall|') && String(prim.x.id).startsWith('clue:') && !String(r.x.id).startsWith('clue:')) {
+    const bk = sameFilingKey(r.x) ?? sameRecallKey(r.x) ?? sameItcKey(r.x);
+    const found = bk && byBody.get(bk);
+    const prim = found && (!bk.startsWith('itc|') || nearDays(found.x, r.x, 10)) ? found : null;
+    // 같은 리콜이면 원천 줄을 남기고 단독 후보 심사 줄(clue:)을 접는다(#1201 첫 화면은 clue 줄이 남았다) — ITC 판정은 관보 줄을 남긴다
+    if (prim && keepsOver(bk, prim, r)) {
       const at = shown.indexOf(prim);
       r.same = [...(prim.same ?? []), prim];
+      r.sameKey = bk;
       delete prim.same;
       if (at >= 0) shown[at] = r;
       byBody.set(bk, r);
       folded += 1;
       continue;
     }
-    if (prim) { (prim.same ??= []).push(r); folded += 1; continue; }
+    if (prim) { (prim.same ??= []).push(r); prim.sameKey = bk; folded += 1; continue; }
     if (bk) byBody.set(bk, r);
     // 해외 목록 줄은 같은 조사가 제목 줄·상태 줄·나라 줄로 따로 잡힌다 — 같은 원문 주소는 한 줄만
     const listRow = r.type.key === 'foreignlist' && r.x.url;
@@ -232,7 +249,10 @@ export async function scoopDesk(ctx, args) {
     if (r.before && STAGED.has(type.key)) out.push(`   ⚠ 항목 날짜 전 기사가 있다(${r.before.date ?? '?'} 「${clipAt(r.before.title ?? '', 50)}」) — 진행 중인 무역구제·소송은 앞선 단계(신청·개시·예비·의견서) 기사일 수 있음. 이번 단계(판정·부과 결정·항소 등)가 그 기사에 이미 있는지 열어 볼 것`);
     else if (r.before) out.push('   ⚠ 항목 날짜 전 기사가 있다 — 문서가 늦게 나온 옛 사건일 수 있음(임원 명단·정기보고서류). 그 기사부터 열어 볼 것');
     out.push(`   ${x.url ? `원문: ${x.url} · ` : ''}자세히: ${x.tool} · id ${x.id}${ledgerMark(x)}${x.alert ? ` 〔즉시 알림 대상: ${x.alert}〕` : ''}`);
-    if (r.same?.length) out.push(`   ${sameFilingKey(r.x) ? '같은 날 같은 내용 공시' : '같은 리콜을 다른 감시가 잡은 줄'} ${r.same.length}건 더(접음): ${r.same.map((o) => `${o.x.company ?? '?'}${o.x.url ? ` ${o.x.url}` : ''} · id ${o.x.id}`).join(' / ')}`);
+    if (r.same?.length) {
+      const kind = String(r.sameKey ?? '').split('|')[0];
+      out.push(`   ${SAME_LABEL[kind] ?? '같은 날 같은 내용 공시'} ${r.same.length}건 더(접음): ${r.same.map((o) => `${o.x.company ?? '?'}${kind === 'itc' && o.x.date ? ` ${kstStamp(o.x.date)}` : ''}${o.x.url ? ` ${o.x.url}` : ''} · id ${o.x.id}`).join(' / ')}`);
+    }
     return out;
   };
   // 즉시 알림 화면(alerts=true, 11-15): 예약 작업 '단독 후보 즉시 알림'이 이것만 읽는다 — 보낼 것을 코드가 고른다.
