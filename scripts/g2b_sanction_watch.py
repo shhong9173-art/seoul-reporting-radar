@@ -49,9 +49,10 @@ RELATED = ("효성중공업", "일진전기", "세아씨엠")
 # 출입처 이름 → dart_corp_codes.json 열쇠(같은 법인의 다른 표기만)
 CODE_KEY = {"현대차": "현대자동차", "한국타이어": "한국타이어앤테크놀로지", "LS일렉트릭": "엘에스일렉트릭", "LS지주": "LS",
             "S-OIL": "S-Oil", "태광": "태광산업"}
-# dart_corp_codes.json에 없는 출입처 → DART 회사 목록의 법인 이름(정확히 하나로 맞을 때만 쓴다)
-LEGAL = {"BMW코리아": "비엠더블유코리아", "아우디코리아": "폭스바겐그룹코리아", "폭스바겐코리아": "폭스바겐그룹코리아",
-         "DL케미칼": "디엘케미칼", "동성케미칼": "동성케미칼", "세아씨엠": "세아씨엠"}
+# dart_corp_codes.json에 없는 출입처 → DART 회사 목록의 법인 이름 후보(앞에서부터; 정확히 하나로 맞거나, 같은 이름이 여럿이면
+# 상장 법인이 하나일 때만 쓴다 — 11-29 첫 실행: 디엘케미칼·동성케미칼을 못 정했다)
+LEGAL = {"BMW코리아": ("비엠더블유코리아",), "아우디코리아": ("폭스바겐그룹코리아",), "폭스바겐코리아": ("폭스바겐그룹코리아",),
+         "DL케미칼": ("디엘케미칼", "DL케미칼"), "동성케미칼": ("동성케미칼",), "세아씨엠": ("세아씨엠",)}
 REJECTED = re.compile(r"(?:code|resultCode) \d+|HTTP 40[13]")
 TRANSIENT = ("ReadTimeout", "ConnectTimeout", "ConnectionError", "Timeout", "ChunkedEncodingError")
 END_KEY = re.compile(r"end|종료|만료", re.I)
@@ -122,15 +123,47 @@ def load_codes(path=ROOT / "dart_corp_codes.json"):
 
 
 def registry_codes(dart_key, names, *, fetch=None):
-    """DART corpCode.xml에서 법인 이름이 정확히 하나로 맞는 corp_code {법인 이름: code|None}. 실패는 예외."""
+    """DART corpCode.xml에서 법인 이름이 맞는 corp_code. 반환 (found {이름: code|None}, why {이름: 까닭}). 실패는 예외.
+    하나로 맞으면 그것, 같은 이름이 여럿이면 상장 법인(종목코드 있음)이 정확히 하나일 때 그것, 아니면 못 정함."""
+    import io
+    import xml.etree.ElementTree as ET
+    import zipfile
+    from collections import defaultdict
     import dart_corp_registry as reg
     payload = (fetch or reg.official_bytes)(dart_key)
-    found, _ = reg.official_index(payload, names=list(names))
-    out = {}
+    if not isinstance(payload, (bytes, bytearray)) or not zipfile.is_zipfile(io.BytesIO(payload)):
+        raise ValueError("not_official_registry_zip")
+    want = {reg.issuer_name(n): n for n in names}
+    hits, count = defaultdict(set), 0
+    with zipfile.ZipFile(io.BytesIO(payload)) as bundle:
+        members = [m for m in bundle.infolist() if m.filename.upper().endswith(".XML") and not m.is_dir()]
+        if len(members) != 1 or members[0].file_size > reg.MAX_XML:
+            raise ValueError("unexpected_registry_xml_layout")
+        with bundle.open(members[0]) as stream:
+            for _, el in ET.iterparse(stream, events=("end",)):   # ElementTree는 외부 참조를 풀지 않는다
+                if el.tag != "list":
+                    continue
+                count += 1
+                if count > reg.MAX_COMPANIES:
+                    raise ValueError("unexpected_registry_company_count")
+                n = want.get(reg.issuer_name(el.findtext("corp_name") or ""))
+                code = (el.findtext("corp_code") or "").strip()
+                if n and reg.CODE.fullmatch(code):
+                    hits[n].add((code, (el.findtext("stock_code") or "").strip()))
+                el.clear()
+    if count < 1000:
+        raise ValueError("incomplete_registry")
+    found, why = {}, {}
     for n in names:
-        codes = found.get(reg.issuer_name(n)) or set()
-        out[n] = next(iter(codes)) if len(codes) == 1 else None
-    return out
+        xs = sorted(hits.get(n) or ())
+        listed = [c for c, stock in xs if stock]
+        if len(xs) == 1:
+            found[n] = xs[0][0]
+        elif len(xs) > 1 and len(listed) == 1:
+            found[n], why[n] = listed[0], f"같은 이름 {len(xs)}곳 중 상장 법인"
+        else:
+            found[n], why[n] = None, "이름 없음" if not xs else f"같은 이름 {len(xs)}곳(상장 {len(listed)}곳)"
+    return found, why
 
 
 def call_once_more(key, bizno, *, get, sleep):
@@ -157,25 +190,29 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
 
     # 1) 비상장 출입처 corp_code(30일마다 DART 회사 목록에서 다시)
     reg = dict(prev.get("registry") or {})
-    want = sorted({LEGAL[n] for n, _ in targets if n in LEGAL and CODE_KEY.get(n, n) not in codes})
+    want = sorted({x for n, _ in targets if n in LEGAL and CODE_KEY.get(n, n) not in codes for x in LEGAL[n]})
     reg_err = None
     if want and dart_key and (str(reg.get("at") or "") < stale or any(w not in (reg.get("found") or {}) for w in want)):
         try:
-            reg = {"at": today, "found": registry_codes(dart_key, want, fetch=fetch_registry)}
+            got, why = registry_codes(dart_key, want, fetch=fetch_registry)
+            reg = {"at": today, "found": got, "why": why}
         except Exception as e:  # noqa: BLE001 — 실패하면 지난 값을 쓰고 다음 실행에 다시
             reg_err = f"DART 회사 목록 {type(e).__name__}"[:80]
     found = reg.get("found") or {}
+    why = reg.get("why") or {}
 
     # 2) 대상 법인(같은 corp_code는 하나로)
     ents = {}
     for name, related in targets:
-        c = (codes.get(CODE_KEY.get(name, name)) or {}).get("corp_code") or (found.get(LEGAL[name]) if name in LEGAL else None)
+        c = (codes.get(CODE_KEY.get(name, name)) or {}).get("corp_code")
+        legal = next((x for x in LEGAL.get(name, ()) if found.get(x)), None) if not c else None
+        c = c or (found.get(legal) if legal else None)
         k = c or f"name:{name}"
         e = ents.setdefault(k, {"name": name, "names": [], "corpCode": c, "related": related})
         e["names"].append(name)
         e["related"] = e["related"] and related
-        if name in LEGAL and c:
-            e["legal"] = LEGAL[name]
+        if legal:
+            e["legal"] = legal
     for e in ents.values():
         if len(e["names"]) > 1:
             e["name"] = "·".join(e["names"]) + (f"({e['legal']})" if e.get("legal") else "")
@@ -211,7 +248,9 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
                "checkedAt": old.get("checkedAt"), "since": old.get("since")}
         out.append(rec)
         if not e["corpCode"]:
-            rec["status"] = "DART 법인 못 찾음" if e["names"][0] in LEGAL else "corp_code 없음"
+            n0 = e["names"][0]
+            reasons = "; ".join(f"{x} {why.get(x) or '미확인'}" for x in LEGAL.get(n0, ()))
+            rec["status"] = f"DART 법인 못 찾음({reasons})" if n0 in LEGAL else "corp_code 없음"
             continue
         if not b:
             rec["status"] = "사업자번호 없음" if dart_key else "DART 열쇠 없음"

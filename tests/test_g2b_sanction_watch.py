@@ -12,12 +12,13 @@ import g2b_sanction_watch as w  # noqa: E402
 KST = dt.timezone(dt.timedelta(hours=9))
 DIRECT = {"현대제철", "현대차", "아우디코리아", "폭스바겐코리아", "BMW코리아", "한국철강협회"}
 CODES = {"현대제철": {"corp_code": "00000001"}, "현대자동차": {"corp_code": "00000002"}, "효성중공업": {"corp_code": "00000003"}}
-BIZ = {"00000001": "111-81-11111", "00000002": "222-81-22222", "00000003": "333-81-33333", "00000010": "444-81-44444", "00000011": "555-81-55555"}
+BIZ = {"00000012": "666-81-66666", "00000001": "111-81-11111", "00000002": "222-81-22222", "00000003": "333-81-33333", "00000010": "444-81-44444", "00000011": "555-81-55555"}
 ENV = {"DART_API_KEY": "d", "G2B_API_KEY": "g", "DATA_GO_KR_KEY": "x"}
 
 
-def registry_zip():
+def registry_zip(dl=False):
     rows = [("00000010", "폭스바겐그룹코리아"), ("00000020", "비엠더블유코리아"), ("00000021", "비엠더블유코리아"), ("00000011", "세아씨엠")]
+    rows += [("00000012", "DL케미칼")] if dl else []
     rows += [(f"9{i:07d}", f"다른회사{i}") for i in range(1000)]
     xml = "<result>" + "".join(f"<list><corp_code>{c}</corp_code><corp_name>{n}</corp_name><stock_code> </stock_code></list>" for c, n in rows) + "</result>"
     buf = io.BytesIO()
@@ -79,6 +80,35 @@ class Targets(unittest.TestCase):
             self.assertTrue(w.CODE_KEY.get(name, name) in codes or name in w.LEGAL, name)
 
 
+class Registry(unittest.TestCase):
+    def test_unique_name_or_single_listed_company_among_same_names(self):
+        rows = [("00000030", "동성케미칼", ""), ("00000031", "동성케미칼", "102260"), ("00000032", "DL케미칼", ""),
+                ("00000033", "쌍둥이", ""), ("00000034", "쌍둥이", "")] + [(f"9{i:07d}", f"다른회사{i}", "") for i in range(1000)]
+        xml = "<result>" + "".join(f"<list><corp_code>{c}</corp_code><corp_name>{n}</corp_name><stock_code>{k}</stock_code></list>" for c, n, k in rows) + "</result>"
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("CORPCODE.xml", xml)
+        found, why = w.registry_codes("d", ["동성케미칼", "디엘케미칼", "DL케미칼", "쌍둥이"], fetch=lambda k: buf.getvalue())
+        self.assertEqual(found, {"동성케미칼": "00000031", "디엘케미칼": None, "DL케미칼": "00000032", "쌍둥이": None})
+        self.assertEqual(why, {"동성케미칼": "같은 이름 2곳 중 상장 법인", "디엘케미칼": "이름 없음", "쌍둥이": "같은 이름 2곳(상장 0곳)"})
+
+    def test_too_small_registry_is_an_error(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("CORPCODE.xml", "<result><list><corp_code>00000001</corp_code><corp_name>x</corp_name></list></result>")
+        with self.assertRaises(ValueError):
+            w.registry_codes("d", ["x"], fetch=lambda k: buf.getvalue())
+
+    def test_second_candidate_name_is_used_and_new_candidates_refresh(self):
+        api = Api()
+        prev = run(api, at(1))
+        prev["registry"] = {"at": at(1).date().isoformat(), "found": {"비엠더블유코리아": None, "세아씨엠": "00000011", "폭스바겐그룹코리아": "00000010"}}
+        d = w.run(at(2), prev, ENV, get=api.get, sleep=lambda s: None, direct=DIRECT | {"DL케미칼"}, codes=CODES, fetch_registry=lambda key: registry_zip(dl=True))
+        self.assertEqual(d["registry"]["found"]["DL케미칼"], "00000012")         # 새 후보 이름이 생겨 30일 전이라도 다시 읽음
+        dl = comp(d, "DL케미칼")
+        self.assertEqual((dl["corpCode"], dl["legal"]), ("00000012", "DL케미칼"))
+
+
 class Watch(unittest.TestCase):
     def test_first_check_is_baseline_then_new_changed_and_gone(self):
         api = Api()
@@ -93,7 +123,7 @@ class Watch(unittest.TestCase):
         # 아우디·폭스바겐은 같은 법인(폭스바겐그룹코리아) — 한 번만, BMW는 DART 이름이 둘이라 못 정함
         vw = comp(d1, "아우디코리아·폭스바겐코리아(폭스바겐그룹코리아)")
         self.assertEqual((vw["bizno"], vw["status"]), ("4448144444", "ok"))
-        self.assertEqual(comp(d1, "BMW코리아")["status"], "DART 법인 못 찾음")
+        self.assertEqual(comp(d1, "BMW코리아")["status"], "DART 법인 못 찾음(비엠더블유코리아 같은 이름 2곳(상장 0곳))")
         self.assertEqual(comp(d1, "일진전기")["status"], "corp_code 없음")
         self.assertEqual(d1["registry"]["found"], {"비엠더블유코리아": None, "세아씨엠": "00000011", "폭스바겐그룹코리아": "00000010"})
         self.assertEqual(sum(1 for u, p in api.calls if p.get("bizno") == "4448144444"), 1)
