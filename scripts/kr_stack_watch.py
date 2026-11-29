@@ -476,6 +476,16 @@ def fetch(term, key, *, get=None, sleep=time.sleep):
     raise ApiError(err or "응답 없음")
 
 
+def site_josa(name):
+    """사업장 이름 + 주격 조사(11-29 '고려아연㈜온산제련소이' → '…온산제련소가'). ㈜·(주)로 끝나면 '주식회사'로 읽어 '가', 한글이 아니면 '이(가)'."""
+    w = str(name or "").rstrip()
+    if re.search(r"(?:㈜|\(주\))$", w):
+        return w + "가"
+    if not w or not ("가" <= w[-1] <= "힣"):
+        return f"{w}이(가)"
+    return w + ("이" if (ord(w[-1]) - 0xAC00) % 28 else "가")
+
+
 def probe_total(key, *, get=None):
     """원천 끊김이 의심될 때 한 번만: 사업장 이름 없이 1줄을 달라고 해 본다(11-29 — 11-27 21:20부터 검색 30/30이 정상 응답인데 0줄).
     이름 없이는 줄이 오면 이름 검색 칸이 바뀐 것, 그래도 0줄이면 원천 전체가 빈 것(제공기관 장애·점검). 줄 수만 적는다(사업장 이름은 안 남김)."""
@@ -1243,12 +1253,12 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
             # B는 평일 일하는 시간에 2번 연속 빠졌을 때만. 주말·공휴일·밤에 빠진 것은 C로 먼저 알리고, 평일에도 빠져 있으면 그때 B.
             if s["missingRuns"] == MISSING_RUNS and not first:
                 emit(f"stk:sitegone:{sid}:{day}", "사업장 목록에서 빠짐(굴뚝 측정)", "B" if mature and wm >= MISSING_RUNS else "C", s["company"], s["name"],
-                     f"{s['name']}이 굴뚝 자동측정 목록에서 {MISSING_RUNS}번 연속 빠짐 — "
+                     f"{site_josa(s['name'])} 굴뚝 자동측정 목록에서 {MISSING_RUNS}번 연속 빠짐 — "
                      + (("폐쇄·이름 변경·측정 대상 제외 확인" + ("" if wm >= MISSING_RUNS else REST_NOTE)) if mature
                         else f"이 사업장을 {s.get('runs', 0)}번만 봐서 일시적 누락일 수 있음"))
             elif mature and wm == MISSING_RUNS and s["missingRuns"] > MISSING_RUNS and not first:
                 emit(f"stk:sitegone:{sid}:work:{day}", "사업장 목록에서 빠짐(굴뚝 측정)", "B", s["company"], s["name"],
-                     f"{s['name']}이 쉬는 시간부터 {s['missingRuns']}번 연속 굴뚝 자동측정 목록에서 빠졌고 평일 일하는 시간에도 {MISSING_RUNS}번 연속 없음 — "
+                     f"{site_josa(s['name'])} 쉬는 시간부터 {s['missingRuns']}번 연속 굴뚝 자동측정 목록에서 빠졌고 평일 일하는 시간에도 {MISSING_RUNS}번 연속 없음 — "
                      "폐쇄·이름 변경·측정 대상 제외 확인")
             seen_t = dt.datetime.fromisoformat(s["lastSeen"]) if s.get("lastSeen") else None
             if mature and not first and seen_t is not None and s["missingRuns"] >= MISSING_RUNS and s.get("longGoneFor") != s.get("lastSeen"):
@@ -1257,7 +1267,7 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
                 if gone_h >= LONG_GONE_HOURS:
                     s["longGoneFor"] = s.get("lastSeen")
                     emit(f"stk:longsitegone:{sid}:{str(s.get('lastSeen'))[:10]}", "사업장 오래 빠짐(굴뚝 측정)", "B", s["company"], s["name"],
-                         f"{s['name']}이 사흘 넘게 굴뚝 자동측정 목록에 없음 — 마지막으로 보인 실행 {str(s.get('lastSeen'))[:16]}, "
+                         f"{site_josa(s['name'])} 사흘 넘게 굴뚝 자동측정 목록에 없음 — 마지막으로 보인 실행 {str(s.get('lastSeen'))[:16]}, "
                          f"그 뒤 {'일하는 시간 ' if weekday else ''}{gone_h:.0f}시간·{s['missingRuns']}번 연속(배출구 {len(s.get('stacks') or {})}개). "
                          "폐쇄·이름 변경(새 이름 사업장으로 다시 나타났는지)·측정 대상 제외인지 회사·환경공단 확인")
         elif sid in seen_sites:
