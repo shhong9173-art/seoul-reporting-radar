@@ -71,6 +71,11 @@ export function partyLabel(name) {
   if ((s.match(/\(/g) ?? []).length <= (s.match(/\)/g) ?? []).length) return s;
   return s.slice(0, s.lastIndexOf('(')).trim() || s;
 }
+// 원보고서 공급사 칸을 읽을 때 다음 칸 머리('Tier of Supplier: Tier 1 Supplier Type: O…')가 나라 칸에 딸려 왔다(11-29 GV80 26V766000
+// 'Korea, Republic Of Tier of Supplier: Tier 1 Supplier Type: O') — 수집 쪽 군더더기라 화면에서는 뺀다(이름·나라는 그대로)
+export function supplierBoxText(box) {
+  return String(box ?? '').replace(/\s+Tier of Supplier:[^()]*?(?=\)|$)/g, '');
+}
 export function kstNow(now = new Date()) {
   return new Date(now.getTime() + KST_OFFSET_MS);
 }

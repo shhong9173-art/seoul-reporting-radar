@@ -4,7 +4,7 @@
 import { ageNote, readFeed } from './screen.mjs';
 import { storeOp } from './store.mjs';
 import { kstMD, maintenanceMemo } from './stack_memo.mjs';
-import { clampInt, partyLabel, textResult, uniqueList } from './common.mjs';
+import { clampInt, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { lastBrowserSlot } from './local_browser.mjs';
 import { AHEAD_NOTE, aheadLine, euProceedingLines, foreignAhead } from './ahead.mjs';
 import { foreignGloss } from './gloss.mjs';
@@ -1091,7 +1091,7 @@ export async function usRecalls(ctx, args) {
     out.push(`\n${x.isNew ? '[신규] ' : ''}${x.received} · ${x.campaign} · ${(x.why ?? []).map((w) => `${partyLabel(w.name)}(${w.role})`).join(' · ')}`);
     out.push(`   잡힌 사실: ${(x.makes ?? []).join('·')} ${x.models} · ${x.component} · 대상 ${Number(x.affected ?? 0).toLocaleString('en-US')}대${x.doNotDrive ? ' · 운행 중지 권고' : ''}${x.parkOutside ? ' · 실외 주차 권고' : ''}`);
     out.push(`   결함(원문): ${String(x.defect ?? '').slice(0, 300)}`);
-    if (x.supplierBox) out.push(`   원보고서 공급사 칸(원문): ${x.supplierBox}`);
+    if (x.supplierBox) out.push(`   원보고서 공급사 칸(원문): ${supplierBoxText(x.supplierBox)}`);
     else if (x.reportError) out.push(`   원보고서: ${x.reportError}`);
     out.push(`   원문: ${x.url}${x.report ? ` · Part 573 ${x.report}` : ''}`);
     out.push('   검증 상태: NHTSA 공개 자료(자동). 국내 판매 차량 해당 여부·국내 리콜 계획은 회사·국토부 확인 필요');
