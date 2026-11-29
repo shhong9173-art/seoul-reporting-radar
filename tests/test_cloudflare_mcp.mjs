@@ -1123,6 +1123,12 @@ test('trade_remedies ktc: meeting agenda before the meeting, recent cases with l
   assert.equal(k('낚싯대케이스', '원산지 표시위반'), undefined);            // 덤핑·세이프가드 아님
   assert.equal(k('석도강판', '덤핑', { ktcKind: 'news' }), undefined);
   assert.equal(ktcHint({ ktcKind: 'meeting', text: '의결: 중국산 석도강판 예비판정' }), undefined);
+  // 11-29: 회의 안내는 의결 안건의 덤핑·세이프가드 품목 이름으로 찾는다(운영 「제479차 11월 무역위원회 개최 안내」)
+  const meet = { ktcKind: 'meeting', label: '무역위원회 회의 안내(개최 2026-11-26)', text: '제479차 11월 무역위원회 개최 안내 (개최 2026-11-26) 안건 5건(정기보고1, 일반보고1, 의결3) — 의결: '
+    + '중국산 폴리염화비닐 서스펜션 수지의 덤핑 사실 및국내산업피해유무(원심) 예비판정 / 중국산 석도강판의덤핑사실및국내산업피해 유무(원심)예비판정 / 외장형 모뎀 연결장치 원산지표시위반 불공정무역행위 여부판정; '
+    + '보고: 중국ㆍ미국및말레이시아산아크릴산 2-에틸 헥실의덤핑사실 및국내산업피해유무(원심) 조사개시결정보고' };
+  assert.deepEqual(ktcHint(meet), { who: '폴리염화비닐', terms: ['반덤핑', '무역위원회'], alts: { 반덤핑: ['반덤핑', '덤핑'] }, names: ['폴리염화비닐', '석도강판'] });
+  assert.equal(ktcHint({ ...meet, text: '의결: 외장형 모뎀 연결장치 원산지표시위반 불공정무역행위 여부판정; 보고: 정기보고' }), undefined);   // 덤핑·세이프가드 안건 없음
   // 11-11: 띄어쓰기 한 번인 품목('아크릴산 2-에틸헥실'), 제목에 '덤핑'이 없어도 누리집 조사 유형 코드 10100001이면 덤핑
   const u = (code) => ({ url: `https://www.ktc.go.kr/viewInvest.do?menuId=11&masterId=00000873&invstg_type_code=${code}` });
   const ehaText = '중국, 미국, 말레이시아산 아크릴산 2-에틸헥실 — 품목 아크릴산 2-에틸헥실, 개시 2026-11-05';
