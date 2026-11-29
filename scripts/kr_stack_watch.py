@@ -1254,7 +1254,8 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
     total_terms = sum(len(c["terms"]) for c in cfg["companies"])
     if outage:
         errors.insert(0, f"원천 자료 끊김 의심 — 검색 {ok_terms}/{total_terms} 정상 응답인데 사업장 {len(seen_sites)}곳(직전 {prev_seen}곳) — 빠짐 판단 안 함")
-    status = "failed" if ok_terms == 0 or outage else ("partial" if errors else "complete")
+    # 끊김은 '일부 실패'로 저장한다 — 전체 실패(failed)는 main이 저장하지 않아(#1197 첫 실행) 끊긴 뒤 쌓인 빠짐 표시·누락 횟수 되돌림이 안 남는다
+    status = "failed" if ok_terms == 0 else ("partial" if errors else "complete")
     checks = [{"source": "굴뚝 자동측정(CleanSYS)", "status": "failed" if outage else "ok" if not errors else ("failed" if not ok_terms else "partial"),
                "returned": len(seen_sites), "terms": f"{ok_terms}/{total_terms}", **({"error": "; ".join(errors[:5])} if errors else {})}]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks,
