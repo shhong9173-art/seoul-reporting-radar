@@ -222,10 +222,10 @@ async function requestSlots(env, when, deps) {
   }
   const doFetch = deps.fetch ?? fetch;
   const entries = [];
-  for (const workflow of due) entries.push({ at: stamp, workflow, status: await requestRun(env, workflow, doFetch) });
+  for (const workflow of due) entries.push({ at: stamp, workflow, ...await requestRun(env, workflow, doFetch, deps.sleep) });
   const toLog = [...entries];
   if (news) {
-    const e = { at: stamp, workflow: NEWS_WORKFLOW, status: await requestRun(env, NEWS_WORKFLOW, doFetch), kind: 'news' };
+    const e = { at: stamp, workflow: NEWS_WORKFLOW, ...await requestRun(env, NEWS_WORKFLOW, doFetch, deps.sleep), kind: 'news' };
     entries.push(e);
     if (e.status !== 'ok') toLog.push(e);
   }
@@ -233,7 +233,19 @@ async function requestSlots(env, when, deps) {
   return entries;
 }
 
-async function requestRun(env, workflow, doFetch) {
+// GitHub가 잠깐 5xx를 주거나 연결이 끊기면 한 번만 3초 뒤 다시 요청한다(11-29 일 21:00 보도 대조: HTTP 500 한 번에 그날 대조가 통째로
+// 빠졌다 — 주말 21:00 칸은 GitHub 예약 대비도 없다). 4xx(토큰·권한·없는 워크플로)와 429는 다시 보내지 않는다.
+// 반환 { status, retry? } — retry는 첫 요청의 실패 상태.
+async function requestRun(env, workflow, doFetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms))) {
+  const first = await requestOnce(env, workflow, doFetch);
+  const transient = first !== 'ok' && (/^HTTP 5\d\d$/.test(first) || !first.startsWith('HTTP '));
+  if (!transient) return { status: first };
+  await sleep(RETRY_MS);
+  return { status: await requestOnce(env, workflow, doFetch), retry: first };
+}
+const RETRY_MS = 3000;
+
+async function requestOnce(env, workflow, doFetch) {
   try {
     const r = await doFetch(`https://api.github.com/repos/${REPO}/actions/workflows/${workflow}/dispatches`, {
       method: 'POST',
@@ -250,9 +262,9 @@ async function requestRun(env, workflow, doFetch) {
 // One run asked outside the slots (e.g. right after the reporter's computer submitted browser-read notices). Logged like
 // the slot requests, with who asked.
 export async function dispatchNow(ctx, workflow, by) {
-  const status = ctx.env?.GITHUB_DISPATCH_TOKEN ? await requestRun(ctx.env, workflow, ctx.fetch ?? fetch) : 'no-token';
-  await appendLog(ctx, [{ at: ctx.now.toISOString(), workflow, status, by }]);
-  return status;
+  const r = ctx.env?.GITHUB_DISPATCH_TOKEN ? await requestRun(ctx.env, workflow, ctx.fetch ?? fetch, ctx.sleep) : { status: 'no-token' };
+  await appendLog(ctx, [{ at: ctx.now.toISOString(), workflow, ...r, by }]);
+  return r.status;
 }
 
 // The next KST slot after `when` (for telling the reporter when the first request will go out).
@@ -286,5 +298,5 @@ export async function dispatchHealth(ctx) {
       : `예약 요청(Cloudflare): 토큰 없음 — GitHub 예약만 사용 중(지연 가능) · ${missingNow}`;
   }
   const bad = today.filter((e) => e.status !== 'ok');
-  return bad.length ? `예약 요청(Cloudflare): 오늘 ${today.length}건 중 실패 ${bad.length}건(${bad.slice(0, 3).map((e) => `${e.workflow} ${e.status}`).join(', ')})` : null;
+  return bad.length ? `예약 요청(Cloudflare): 오늘 ${today.length}건 중 실패 ${bad.length}건(${bad.slice(0, 3).map((e) => `${e.workflow} ${e.status}${e.retry ? '(3초 뒤 다시 요청도 실패)' : ''}`).join(', ')})` : null;
 }
