@@ -1335,13 +1335,21 @@ test('단독 데스크: 같은 미국 리콜을 단독 후보 심사와 미국 �
   const recalls = { schema: 'us_recalls/v1', generatedAt: iso(1), checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok', rows: 1 }], investigations: [],
     recalls: [{ id: 'nhtsa:26V766000', campaign: '26V766000', received: day, makes: ['GENESIS'], models: 'GV80 2026', component: 'SUSPENSION:FRONT:CONTROL ARM:UPPER BALL JOINT',
       affected: 188, defect: 'The front-left upper control arm ball joint may detach from the steering knuckle.', url: 'https://www.nhtsa.gov/recalls?nhtsaId=26V766',
-      why: [{ role: '제조사(출입처 브랜드)', beat: '현대차', name: '제네시스' }], firstSeen: iso(2), isNew: true }] };
+      why: [{ role: '제조사(출입처 브랜드)', beat: '현대차', name: '제네시스' }, { role: '부품 공급사(원보고서, 한국 소재)', beat: null, name: 'Samjin Jeonggong (Upper Arm & Knuckle ti' }],
+      supplierBox: 'Samjin Jeonggong (Upper Arm & Knuckle ti (Korea, Republic Of Tier of Supplier: Tier 1 Supplier Type: O)', firstSeen: iso(2), isNew: true }] };
   for (const [name, doc] of [['scoop-screen', screen], ['us-recalls', recalls]]) {
     assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   }
   const fresh = (await call('scoop_desk', {}, { path: `/mcp/${TOKEN}`, env })).text.split('[1. 새 후보')[1].split('\n[')[0];
   assert.equal((fresh.match(/^- /gm) ?? []).length, 1, fresh);   // 한 줄로
   assert.match(fresh, /미국 리콜[^\n]*\n[^\n]*GV80 2026[\s\S]*같은 리콜을 다른 감시가 잡은 줄 1건 더\(접음\): 현대차 https:\/\/api\.nhtsa\.gov\/recalls\/campaignNumber\?campaignNumber=26V766000 · id clue:39992caf167862fe/);
+  // 원보고서 공급사 이름 칸이 40자에서 잘린 조각('… (Upper Arm & Knuckle ti')은 이름에서 뺀다 — 원보고서 원문 줄은 그대로
+  assert.match(fresh, /미국 리콜\(NHTSA 전체\) · 제네시스·Samjin Jeonggong\n/);
+  assert.match(fresh, /제네시스\(제조사\(출입처 브랜드\)\)·Samjin Jeonggong\(부품 공급사\(원보고서, 한국 소재\)\)/);
+  assert.match(fresh, /원보고서 공급사 칸: Samjin Jeonggong \(Upper Arm & Knuckle ti \(Korea/);
+  const ur = (await call('us_recalls', { company: 'GV80' }, { path: `/mcp/${TOKEN}`, env })).text;
+  assert.match(ur, /26V766000 · 제네시스\(제조사\(출입처 브랜드\)\) · Samjin Jeonggong\(부품 공급사\(원보고서, 한국 소재\)\)\n/);
+  assert.match(ur, /원보고서 공급사 칸\(원문\): Samjin Jeonggong \(Upper Arm & Knuckle ti \(Korea, Republic Of/);
 });
 
 test('scoop candidates: business-report number clues (DART_METRIC) are leads, not the filing type on top of the desk', async () => {
