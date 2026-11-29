@@ -7871,6 +7871,20 @@ test('EU 기업결합(11-21): 출입처가 당사자인 사전 신고·승인은
   assert.match((await call('radar_today', {}, opts)).text, /EU 기업결합 — 승인\(이의 없음\): M\.12449/);
 });
 
+test('조용한 0건: 굴뚝 측정 끊김 확인 조회 결과가 있으면 \'사이트 목록 확인\' 대신 적는다(11-29 CleanSYS 이름 없이도 0줄)', async () => {
+  const opts = PRIVATE();
+  const post = (at, check) => worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_stacks/v1', generatedAt: at, status: check.status === 'ok' ? 'complete' : 'partial', baselineSince: '2026-11-01T00:00:00+09:00', checks: [check], sites: [], events: [] }) }), opts.env, {});
+  const src = '굴뚝 자동측정(CleanSYS)';
+  for (const [i, n] of [64, 64, 64, 64, 0, 0].entries()) assert.equal((await post(`2026-11-2${2 + i}T06:20:00+09:00`, { source: src, status: 'ok', returned: n, terms: '30/30' })).status, 200);
+  const probe = '이름 없이 조회해도 0줄(전체 ?) — 원천 전체가 비어 있음(제공기관 장애·점검 의심)';
+  assert.equal((await post('2026-11-28T18:29:00+09:00', { source: src, status: 'failed', returned: 0, terms: '30/30',
+    error: `원천 자료 끊김 의심 — 검색 30/30 정상 응답인데 사업장 0곳(직전 64곳) — 빠짐 판단 안 함 · ${probe}` })).status, 200);
+  const h = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-11-28T10:00:00Z') })).text;
+  assert.match(h, new RegExp(`⚠ 형식 변경 의심 1곳\\(굴뚝 자동측정\\(CleanSYS\\): 정상 응답인데 0줄, 이전 64·64·64·64줄 · 확인 조회: ${probe.replace(/[()?]/g, '\\$&')}\\) — 해당 부분 0건은 미확인`));
+  assert.doesNotMatch(h, /CleanSYS[^\n]*원문 사이트 목록이 보이는지 확인/);
+});
+
 test('조용한 0건(11-21): 기간 안 줄 수만 0이고 원천 목록 total이 남아 있으면 형식 변경 의심이 아니다', () => {
   const at = '2026-11-21T09:00:00Z';
   let w = null;

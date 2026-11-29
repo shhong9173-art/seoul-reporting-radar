@@ -2152,8 +2152,13 @@ function health(ctx, docs) {
     const silent = silentAll.filter((x) => x.kind !== 'quiet');
     const quiet = silentAll.filter((x) => x.kind === 'quiet');
     if (silent.length) {
-      issues.push(`⚠ 형식 변경 의심 ${silent.length}곳(${silent.slice(0, 3).map((x) => `${x.source}: ${x.kind === 'zero' ? '정상 응답인데 0줄' : `${x.now}줄로 급감`}`
-        + `, 이전 ${(x.before ?? []).join('·')}줄`).join(' / ')}) — 원문 사이트 목록이 보이는지 확인`);
+      // 11-29: 굴뚝 측정은 끊김 의심 실행에서 이름 없이 한 번 확인 조회한다(#1216·#1218) — 그 결과가 있으면 '사이트 목록 확인' 대신 적는다
+      // (11-29 18:29 실행: '이름 없이 조회해도 0줄 — 원천 전체가 비어 있음(제공기관 장애·점검 의심)')
+      const probeOf = (src) => (/이름 없이 (?:조회해도 0줄|조회하면 줄이 온다)[^;]*/.exec(String((d.checks ?? []).find((c) => c.source === src)?.error ?? '')) ?? [])[0] ?? null;
+      const probes = silent.slice(0, 3).map((x) => probeOf(x.source));
+      issues.push(`⚠ 형식 변경 의심 ${silent.length}곳(${silent.slice(0, 3).map((x, i) => `${x.source}: ${x.kind === 'zero' ? '정상 응답인데 0줄' : `${x.now}줄로 급감`}`
+        + `, 이전 ${(x.before ?? []).join('·')}줄${probes[i] ? ` · 확인 조회: ${probes[i]}` : ''}`).join(' / ')})`
+        + (probes.every(Boolean) ? '' : ' — 원문 사이트 목록이 보이는지 확인'));
     }
     // 11-21: 기간 안 새 글만 0이고 목록 전체(total)는 응답 — 한산한 기간일 수 있다(공고가 다른 번호로 옮겨 간 경우도 total은 남는다)
     if (quiet.length) {
