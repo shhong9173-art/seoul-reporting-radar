@@ -80,9 +80,14 @@ FINDING_TYPE = re.compile(r"Opinion|Views|Determination|ID/RD - Final", re.I)
 STARTS = re.compile(r"^(?:Petition|Complaint)\b", re.I)
 SUBSTANTIVE = re.compile(r"Complaint|Petition|Motion|Brief|Response|Reply|Comments|Submission|Request|Statement|Answer|Opposition|"
                          r"Correspondence", re.I)
+# 판정 결론 절(11-29): 701-525 용접 강관 일몰재심 판정(EDIS 901574)은 첫 문장이 'determines, pursu …'에서 280자로 잘려 결론(지속 여부)이 안 보였다
+OUTCOME = re.compile(r"would (?:not )?be likely to lead to (?:the )?continuation or recurrence of (?:material )?injury|"
+                     r"(?:is|are) (?:not )?(?:materially injured|threatened with material injury)|"
+                     r"(?:no )?reasonable indication|(?:is|are) negligible", re.I)
+SNIP_V = 1   # 발췌 규칙 판(바뀌면 저장된 결정 문서를 한 번 다시 읽어 발췌를 고친다)
 SNIP = re.compile(r"with(?:out)? prejudice|relief|respectfully (?:request|submit|move)|should (?:be )?(?:deni|grant|revers|review)|"
                   r"refil|terminat|exclusion order|cease and desist|public interest|settle|(?:has|have) determined|determines? to|"
-                  r"extend(?:s|ed|ing)? the (?:date|deadline|target)", re.I)
+                  r"extend(?:s|ed|ing)? the (?:date|deadline|target)|" + OUTCOME.pattern, re.I)
 
 
 def beat_names():
@@ -140,7 +145,28 @@ def snippets(text, names):
     if len(pick) < 3:
         pick += [s for s in good if s not in pick and any(re.search(rx, s, re.I) for rx in want)][:3 - len(pick)]
     order = {s: i for i, s in enumerate(good)}
-    return [s[:280] + (" …" if len(s) > 280 else "") for s in sorted(pick, key=order.get)]
+    return [clip(s) for s in sorted(pick, key=order.get)]
+
+
+def clip(s, n=280):
+    """280자로 자르되, 판정 결론 절이 뒤에 있으면 '판정 주체 … 결론 절'로 줄인다(머리 표제·법 조항 인용을 건너뜀)."""
+    if len(s) <= n:
+        return s
+    m = OUTCOME.search(s)
+    if not m or m.end() <= n - 2:
+        return s[:n] + " …"
+    start = s.rfind(" that ", 0, m.start())
+    start = start + 1 if start >= 0 and m.start() - start <= 300 else s.rfind(" ", 0, max(0, m.start() - 200)) + 1
+    stop = re.compile(r"\.\d{0,2}(?=\s|$)").search(s, m.end())   # 문장 끝(각주 번호가 붙은 'time.2'도)
+    end = stop.start() + 1 if stop else len(s)
+    tail = s[start:min(end, start + 420)]
+    tail = tail + (" …" if start + len(tail) < len(s) else "")
+    d = re.search(r"\b(?:determines?|determined|finds?|found)\b", s[:start])
+    if not d:
+        return "… " + tail
+    head = s[max(0, d.start() - 70):d.end()]
+    head = head if d.start() <= 70 else "… " + head.split(" ", 1)[-1]
+    return f"{head} … {tail}"
 
 
 # 본문 속 기한(11-21): 337-1494 위원회 재검토 결정(11-20 접수, EDIS 901438)처럼 위원회 공고는 서면 제출 기한·목표일을 본문에 적는다.
@@ -408,13 +434,13 @@ def collect(prev, now, *, get, token="", watch=SEED_WATCH, sleep=time.sleep):
         if err:
             rec["bodyError"] = err
             continue
-        rec["pages"], rec["snippets"] = n, snippets(" ".join(pages_text), rec["companies"])
+        rec["pages"], rec["snippets"], rec["snipV"] = n, snippets(" ".join(pages_text), rec["companies"]), SNIP_V
         rec["schedule"], rec["schedV"] = schedule_from(" ".join(pages_text), rec["officialReceivedDate"]), SCHED_V
         read += 1
     # 저장된 결정 문서(지켜보는 337·한국 조사 판정) 중 기한을 아직 안 본 것: 남은 한도 안에서 한 번 다시 읽는다(최근 45일 접수)
     redo_floor = (now - dt.timedelta(days=45)).strftime("%Y/%m/%d %H:%M:%S")
     redo = [x for x in out.values() if x.get("tier") in ("A", "B") and x.get("why") in ("지켜보는 조사의 위원회·판사 결정·공고", "한국 조사 위원회 판정")
-            and "pages" in x and x.get("schedV") != SCHED_V and str(x.get("securityLevel", "")).lower() == "public"
+            and "pages" in x and (x.get("schedV") != SCHED_V or x.get("snipV") != SNIP_V) and str(x.get("securityLevel", "")).lower() == "public"
             and x.get("officialReceivedDate", "") >= redo_floor and x.get("firstSeen") != stamp]
     left = max(0, budget - min(len(todo), budget))
     for rec in sorted(redo, key=lambda x: x["officialReceivedDate"], reverse=True)[:left] if auth and not token_note else []:
@@ -428,6 +454,7 @@ def collect(prev, now, *, get, token="", watch=SEED_WATCH, sleep=time.sleep):
             break
         if not err:
             rec["schedule"], rec["schedV"] = schedule_from(" ".join(pages_text), rec["officialReceivedDate"]), SCHED_V
+            rec["snippets"], rec["snipV"] = snippets(" ".join(pages_text), rec["companies"]), SNIP_V
     events = [{"id": f"edis:unread:{d['id']}", "pageId": "edis", "country": "미국", "tier": "B",
                "label": f"USITC {d['investigationNumber']} {d['documentType']}"[:120],
                "text": (f"새 337 제소장 — 피제소인 미확인(토큰이 꺼져 표지를 못 읽음): {d['investigationTitle'] or d['documentTitle']} — 제출 {d['firmOrganization'] or d['filedBy']}"
