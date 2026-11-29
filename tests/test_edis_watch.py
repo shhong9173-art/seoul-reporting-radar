@@ -201,6 +201,24 @@ class Snippets(unittest.TestCase):
         self.assertTrue(s[0].startswith("Respondents Hanwha"))
         self.assertFalse(any("....." in x for x in s))
 
+    def test_determination_outcome_clause_is_kept(self):
+        # 11-29 운영: 701-525 용접 강관 일몰재심 판정(EDIS 901574) 첫 문장이 'determines, pursu …'에서 잘려 결론이 안 보였다
+        s = w.snippets(WELDED_TEXT, [])
+        self.assertTrue(s[0].startswith("… the United States International Trade Commission (“Commission”) determines … that revocation of the countervailing duty order"))
+        self.assertIn("would be likely to lead to continuation or recurrence of material injury to an industry in the United States within a reasonably foreseeable time.", s[0])
+        self.assertNotIn("BACKGROUND", s[0])
+        self.assertLess(len(s[0]), 460)
+        self.assertEqual(w.clip("x" * 300), "x" * 280 + " …")   # 결론 절이 없으면 예전처럼 280자
+
+
+WELDED_TEXT = ("Investigation Nos. 701-TA-525 and 731-TA-1260-1261 (Second Review) Welded Line Pipe from South Korea and Turkey DETERMINATIONS "
+               "On the basis of the record1 developed in the subject five-year reviews, the United States International Trade Commission (“Commission”) determines, "
+               "pursuant to section 751(c) of the Tariff Act of 1930 (19 U.S.C. 1675(c)), that revocation of the countervailing duty order on welded line pipe from "
+               "South Korea and the antidumping duty orders on welded line pipe from South Korea and Turkey would be likely to lead to continuation or recurrence of "
+               "material injury to an industry in the United States within a reasonably foreseeable time.2 BACKGROUND The Commission instituted these reviews on "
+               "July 1, 2025 (90 F.R. 28000) and determined on October 6, 2025 that it would conduct full reviews. "
+               "It completed and filed its determinations in these reviews on November 23, 2026.")
+
 
 def first_run(**k):
     pages = [[doc(898800, "Response", "2026/10/31 06:00:00", firm="Alston & Bird", by="First Solar, Inc."),
@@ -244,6 +262,19 @@ class Schedule(unittest.TestCase):
         self.assertEqual(by["899140"]["schedule"], [{"date": "2026-11-23", "quote": "The Commission has determined to extend the due date until November 23, 2026."}])
         self.assertEqual(by["899140"]["schedV"], w.SCHED_V)
         self.assertNotIn("schedV", by["898408"])   # 당사자 서면은 다시 읽지 않는다
+
+    def test_stored_decision_is_reread_once_when_excerpt_rule_changes(self):
+        (ed, _, _), _ = first_run()
+        later = NOW + dt.timedelta(days=19)
+        old = next(x for x in ed["docs"] if x["id"] == "899140")
+        old.pop("snipV")
+        old["snippets"] = ["the Commission determines, pursu …"]   # 발췌 규칙 전에 읽어 둔 결정 문서
+        get = fake([[]], {}, attach={"899140": att(899140)}, files={dl(899140): (200, pdf([[WELDED_TEXT.replace("“", '"').replace("”", '"')]]))})
+        ed2, events, _ = w.collect(ed, later, get=get, token=jwt(later + dt.timedelta(days=7)), sleep=NOSLEEP)
+        by = {x["id"]: x for x in ed2["docs"]}
+        self.assertIn("would be likely to lead to continuation or recurrence of material injury", by["899140"]["snippets"][0])
+        self.assertEqual(by["899140"]["snipV"], w.SNIP_V)
+        self.assertEqual(events, [])   # 다시 읽기는 알림을 새로 만들지 않는다
 
 
 class Collect(unittest.TestCase):
