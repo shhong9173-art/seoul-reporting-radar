@@ -7,7 +7,7 @@
 //  ④ 기자가 실제로 단독을 쓴 유형부터 보여 준다.
 // 유형 표(DESK_TYPES)의 근거는 기자의 판정 기록이다 — 바꾸는 건 기자가 정한다.
 import { MAX_TEXT, clampInt, textResult } from './common.mjs';
-import { clipAt, kstStamp, ledgerMark, pressLines, radarTodayData, rivalPaceLine } from './digest.mjs';
+import { clipAt, kstStamp, ktcHint, ledgerMark, motirTradeHint, pressLines, radarTodayData, rivalPaceLine } from './digest.mjs';
 import { EXCLUDING, companiesIn, entryLabel } from './handled.mjs';
 import { AHEAD_NOTE, aheadLine, foreignAhead } from './ahead.mjs';
 
@@ -122,7 +122,18 @@ export function sameItcKey(x) {
   const key = m ? m[1].toLowerCase().replace(/[^a-z]/g, '') : '';
   return key.length > 8 ? `itc|${key}` : null;
 }
-const SAME_LABEL = { recall: '같은 리콜을 다른 감시가 잡은 줄', itc: '같은 판정을 먼저 잡은 ITC 문서(EDIS) 줄' };
+// 같은 무역위 사건 열쇠(11-29): 무역위 회의 안내(안건)·무역위 보도자료·산업부 보도자료가 같은 품목 묶음을 다룬다 —
+// 「무역위, 중국산 폴리염화비닐 서스펜션 수지, 석도강판 덤핑조사 예비판정」은 무역위 보도자료 줄이 '관련 보도 있음'인데
+// 같은 내용의 산업부 보도자료 줄·제479차 회의 안내 줄이 단독 데스크 후보에 남았다. 품목 첫 낱말 묶음이 같을 때만 같은 사건
+export function sameKtcKey(x) {
+  const id = String(x?.id ?? ''), f = String(x?.fact ?? '');
+  const h = id.startsWith('motir:') ? motirTradeHint(f.replace(/^산업통상부 [^:]+: /, '').split(' (엠바고')[0])
+    : id.startsWith('ktc:news:') ? motirTradeHint(f.replace(/^무역위 보도자료: /, '').split(' (등록')[0])
+      : id.startsWith('ktc:meeting:') ? ktcHint({ ktcKind: 'meeting', text: f }) : null;
+  return h?.names?.length ? `ktc|${[...h.names].sort().join('|')}` : null;
+}
+const sameEventKey = (x) => sameFilingKey(x) ?? sameRecallKey(x) ?? sameItcKey(x) ?? sameKtcKey(x);
+const SAME_LABEL = { recall: '같은 리콜을 다른 감시가 잡은 줄', itc: '같은 판정을 먼저 잡은 ITC 문서(EDIS) 줄', ktc: '같은 무역위 사건(같은 품목)의 다른 줄' };
 // 접을 때 남길 줄: 리콜은 원천(미국 리콜 감시 — 대상 대수·부품·공급사) 줄, ITC 판정은 관보 줄(판정 풀이·보도 대조가 붙는다)
 const keepsOver = (bk, prim, r) => (bk.startsWith('recall|') && String(prim.x.id).startsWith('clue:') && !String(r.x.id).startsWith('clue:'))
   || (bk.startsWith('itc|') && !String(prim.x.id).startsWith('fr:') && String(r.x.id).startsWith('fr:'));
@@ -170,7 +181,11 @@ export async function scoopDesk(ctx, args) {
   // 2-EHA 무역위 조사가 그대로 떴다(패키지를 남기지 않은 기사라 처리 장부에는 없었다). 자동 대조라 숨기지 않고 4구역에 기사 제목과 함께 적는다.
   const wroteOf = (x) => d.wrote?.get(String(x.id)) ?? null;
   const written = rows.filter((r) => wroteOf(r.x));
-  const isCovered = (r) => !wroteOf(r.x) && (r.press === '관련 보도 있음' || r.press === '같은 수치 선행');
+  const pressCovered = (r) => !wroteOf(r.x) && (r.press === '관련 보도 있음' || r.press === '같은 수치 선행');
+  // 같은 사건(같은 리콜·같은 ITC 판정·같은 무역위 사건)의 다른 줄이 '관련 보도 있음'이면 이 줄도 이미 보도로 본다(대조 기록이 없거나 범위를 지난 줄)
+  const coveredKeys = new Set(rows.filter(pressCovered).map((r) => sameEventKey(r.x)).filter(Boolean));
+  const sameCovered = (r) => !wroteOf(r.x) && !pressCovered(r) && r.press !== '미보도 후보' && coveredKeys.has(sameEventKey(r.x));
+  const isCovered = (r) => pressCovered(r) || sameCovered(r);
   const covered = rows.filter(isCovered);
   const open = rows.filter((r) => !isCovered(r) && !wroteOf(r.x));
   const weak = open.filter((r) => r.type.strength === 'weak');
@@ -193,7 +208,7 @@ export async function scoopDesk(ctx, args) {
   // 같은 날 '주요내용' 글이 같은 공시는 한 줄로 접고 다른 회사 공시는 그 줄 아래에 적는다
   const byBody = new Map();
   for (const r of main) {
-    const bk = sameFilingKey(r.x) ?? sameRecallKey(r.x) ?? sameItcKey(r.x);
+    const bk = sameEventKey(r.x);
     const found = bk && byBody.get(bk);
     const prim = found && (!bk.startsWith('itc|') || nearDays(found.x, r.x, 10)) ? found : null;
     // 같은 리콜이면 원천 줄을 남기고 단독 후보 심사 줄(clue:)을 접는다(#1201 첫 화면은 clue 줄이 남았다) — ITC 판정은 관보 줄을 남긴다
@@ -363,7 +378,8 @@ export async function scoopDesk(ctx, args) {
     out.push(`- 기자가 이미 쓴 기사(아이뉴스24 자동 대조): ${written.length}건`);
     for (const r of written.slice(0, 8)) { const w = wroteOf(r.x); out.push(`   ${String(w.published ?? '').slice(5, 10)} 「${clipAt(w.title, 50)}」 ← ${r.x.watch}${r.x.company ? ` · ${r.x.company}` : ''} · id ${r.x.id}`); }
   }
-  out.push(`- 이미 보도(자동 대조 '관련 보도 있음'): ${covered.length}건`);
+  const viaSame = covered.filter(sameCovered).length;
+  out.push(`- 이미 보도(자동 대조 '관련 보도 있음'): ${covered.length}건${viaSame ? `(그중 ${viaSame}건은 같은 사건의 다른 줄이 '관련 보도 있음' — 같은 리콜·같은 판정·같은 무역위 품목)` : ''}`);
   const byType = new Map();
   for (const r of weak) byType.set(r.type.key, [...(byType.get(r.type.key) ?? []), r]);
   out.push(`- 약한 유형: ${weak.length}건${weak.length ? ` — ${[...byType].map(([, rs]) => `${rs[0].type.label} ${rs.length}`).join(' · ')}${showWeak ? '' : ' (include_weak=true로 펼침)'}` : ''}`);

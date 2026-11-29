@@ -1405,6 +1405,30 @@ test('단독 데스크: 같은 ITC 판정을 EDIS 문서와 관보 고시가 따
   assert.match(both, /id fr:2026-24047\n   같은 판정을 먼저 잡은 ITC 문서\(EDIS\) 줄 1건 더\(접음\): 한국산 \d\d-\d\d \d\d:\d\d https:\/\/edis\.usitc\.gov\/data\/document\/901574 · id edis:901574/);
 });
 
+test('단독 데스크: 같은 무역위 사건(같은 품목)의 무역위 보도자료가 이미 보도면 산업부 보도자료·회의 안내 줄도 이미 보도로 걷는다(11-29 PVC·석도강판)', async () => {
+  const env = PRIVATE().env;
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  const day = (h) => new Date(now + 9 * 3600000 - h * 3600000).toISOString().slice(0, 10);
+  const title = '무역위, 중국산 폴리염화비닐 서스펜션 수지, 석도강판 덤핑조사 예비판정';
+  const post = (name, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal((await post('trade-remedy', { schema: 'trade_remedy/v1', generatedAt: iso(1), checks: [], quotas: [], federalRegister: [], events: [
+    { id: 'ktc:news:00002305', pageId: 'ktc', ktcKind: 'news', tier: 'B', company: '한화솔루션·LG화학', label: '무역위 보도자료', detectedAt: iso(50), url: 'https://www.ktc.go.kr/boardView.do?bbs_id=00002305',
+      text: `${title} (등록 ${day(50)}) · 첨부(PDF)의 신청인 — 중국산 폴리염화비닐 서스펜션 수지: 한화솔루션; 중국산 석도강판: 티씨씨스틸, 신화다이나믹스` },
+    { id: 'ktc:meeting:00000312', pageId: 'ktc', ktcKind: 'meeting', tier: 'B', label: '무역위원회 회의 안내(개최 2026-11-26)', detectedAt: iso(120), url: 'https://www.ktc.go.kr/noticeScheduleView.do?dltnc_id=00000312',
+      text: '제479차 11월 무역위원회 개최 안내 (개최 2026-11-26) 안건 5건(정기보고1, 일반보고1, 의결3) — 의결: 중국산 폴리염화비닐 서스펜션 수지의 덤핑 사실 및국내산업피해유무(원심) 예비판정 / 중국산 석도강판의덤핑사실및국내산업피해 유무(원심)예비판정 / 외장형 모뎀 연결장치 원산지표시위반 불공정무역행위 여부판정; 보고: 정기보고' }] })).status, 200);
+  assert.equal((await post('kr-signals', { schema: 'kr_signals/v1', generatedAt: iso(1), checks: [], ftc: [], prices: [], kepco: [], events: [],
+    motir: [{ id: 'motir:172460', title, kind: '보도자료', dept: '무역구제정책과', date: day(72), companies: [], embargo: '27조간, 26일(목) 13시30분엠바고', url: 'https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/172460/view' }] })).status, 200);
+  assert.equal((await post('radar-check', { schema: 'radar_check/v1', generatedAt: iso(1), items: [
+    { id: 'ktc:news:00002305', verdict: '관련 보도 있음', checkedAt: iso(40), queries: ['한화솔루션 반덤핑'], evidence: [], channels: { naver: { status: 'ok' } } }] })).status, 200);
+  const d = (await call('scoop_desk', { company: '폴리염화비닐', days: 7 }, { path: `/mcp/${TOKEN}`, env })).text;
+  assert.match(d, /\[1\. 새 후보 — 실적 있는 유형부터\] 0건/, d);
+  assert.match(d, /- 이미 보도\(자동 대조 '관련 보도 있음'\): 3건\(그중 2건은 같은 사건의 다른 줄이 '관련 보도 있음' — 같은 리콜·같은 판정·같은 무역위 품목\)/);
+  const { sameKtcKey } = await import('../cloudflare/desk.mjs');
+  assert.equal(sameKtcKey({ id: 'motir:1', fact: `산업통상부 보도자료: ${title} (엠바고: 27조간)` }), 'ktc|석도강판|폴리염화비닐');
+  assert.equal(sameKtcKey({ id: 'motir:2', fact: '산업통상부 보도자료: 무역위, 중국산 석도강판 덤핑조사 최종판정' }), 'ktc|석도강판');   // 품목 묶음이 다르면 다른 사건
+});
+
 test('scoop candidates: business-report number clues (DART_METRIC) are leads, not the filing type on top of the desk', async () => {
   // 11-22 운영: SK이노베이션 '해외판매'(SK온 3분기 누적 5,643,930→5,090,699백만원)·금호석유화학 '하 역/서비스'가 공시 주소만으로
   // 단독 데스크 '공시(정정 중 큰 변경·소송·계약)' 실적 유형 맨 위에 6일째 떴다 — 정기보고서 표 숫자 비교라 취재 단서(11-18 기자 결정)
