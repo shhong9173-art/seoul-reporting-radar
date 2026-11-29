@@ -1,16 +1,16 @@
 {
-  "generatedAt": "2026-11-27T06:57:33+09:00",
-  "digestGeneratedAt": "2026-11-27T06:57:27+09:00",
-  "numericGeneratedAt": "2026-11-26T21:44:08.223433+00:00",
+  "generatedAt": "2026-11-30T06:57:09+09:00",
+  "digestGeneratedAt": "2026-11-30T06:57:05+09:00",
+  "numericGeneratedAt": "2026-11-29T21:43:20.261445+00:00",
   "assessment": "공개 원자료·수치·정정표·관련 기사 검색, 자동 단독 확정 불가",
   "counts": {
     "원공시 독립 대조 확인": 0,
-    "정정표 변경 검토": 0,
-    "원문·변경 사실 확인": 3,
-    "공개자료 추적": 16,
-    "정례 공개·후순위": 4
+    "정정표 변경 검토": 1,
+    "원문·변경 사실 확인": 1,
+    "공개자료 추적": 29,
+    "정례 공개·후순위": 0
   },
-  "total": 23,
+  "total": 31,
   "missingCompanies": [
     "한국GM",
     "LS엠앤엠",
@@ -18,13 +18,102 @@
   ],
   "items": [
     {
+      "receiptNo": "20261127800709",
+      "company": "고려아연",
+      "group": "비철",
+      "report": "[기재정정]유상증자결정(종속회사의주요경영사항)",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127800709",
+      "isNew": true,
+      "tag": "★증자",
+      "lane": "정정표 변경 검토",
+      "reason": "발행인 정정표의 전후 문구가 확인됨. 최초 원공시와 독립 대조한 사실은 아님",
+      "evidenceStatus": "발행인 정정표 확인(원공시 대조 미완료)",
+      "changeStatus": "발행인 정정표 문구 변화 확인",
+      "changes": [
+        {
+          "field": "9. 납입일",
+          "before": "2026-11-30",
+          "after": "2027-06-30",
+          "category": "text_review",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127800709",
+          "basis": "발행인 정정표 기재",
+          "originalDocumentVerified": false
+        },
+        {
+          "field": "17. 기타 투자판단과 관련한 중요사항",
+          "before": "3) Sun Metals Holdings Pty Ltd 는 호주 내 재생에너지 발전소 개발, 건설 및 운영 사업을 영위하는 Ark Energy Corporation Pty Ltd의 지분 95.96%를 보유하고 있으며, Richmond Valley Energy Reserve Holdings Pty Ltd는 Ark Energy Corporation Pty Ltd의 완전자회사로서 금년 11월 착공, 2029년 1월 상업발전 개시 예정인 호주 Richmond Valley Solar Farm & BESS 발전소 프로젝트의 지주회사입니다.",
+          "after": "3) Sun Metals Holdings Pty Ltd 는 호주 내 재생에너지 발전소 개발, 건설 및 운영 사업을 영위하는 Ark Energy Corporation Pty Ltd의 지분 95.96%를 보유하고 있으며, Richmond Valley Energy Reserve Holdings Pty Ltd는 Ark Energy Corporation Pty Ltd의 완전자회사로서 '27년 중 착공, '29년 중 상업발전 개시 예정인 호주 Richmond Valley Solar Farm & BESS 발전소 프로젝트의 지주회사입니다.",
+          "category": "text_review",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127800709",
+          "basis": "발행인 정정표 기재",
+          "originalDocumentVerified": false
+        },
+        {
+          "field": "17. 기타 투자판단과 관련한 중요사항",
+          "before": "8) 상기 9. '납입일'은 관련 일정 등을 고려하여 2026년 11월 30일로 잠정 기재하였으며, 기한 내 일괄 납입 예정입니다.",
+          "after": "8) 상기 9. '납입일'은 관련 일정 등을 고려하여 2027년 6월 30일로 잠정 기재하였으며, 기한 내 일괄 납입 예정입니다.",
+          "category": "text_review",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127800709",
+          "basis": "발행인 정정표 기재",
+          "originalDocumentVerified": false
+        },
+        {
+          "field": "[제3자배정 조달자금의 구체적 사용목적 - 시설자금의 경우]",
+          "before": "투자 기간 2026년 10월 ~ 2028년 12월",
+          "after": "투자 기간 '27년 중 ~ '29년 중",
+          "category": "text_review",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127800709",
+          "basis": "발행인 정정표 기재",
+          "originalDocumentVerified": false
+        }
+      ],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
+        "results": [
+          {
+            "title": "고려아연 호주 자회사 증자 납입일 내년 6월로 잠정 변경",
+            "url": "https://www.vegannews.co.kr/news/article.html?no=412326",
+            "published": ""
+          },
+          {
+            "title": "고려아연 vs MBK·영풍, 치열한 '법적 공방'…최근 주요 소송서 3대 1",
+            "url": "https://www.newsis.com/view/NISX20261126_0003884215",
+            "published": ""
+          },
+          {
+            "title": "최윤범 고려아연 수천억원대 펀드 '투자 실패' 공방전 가열",
+            "url": "http://www.4th.kr/news/articleView.html?idxno=2122738",
+            "published": ""
+          }
+        ]
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "정정 공시 표의 변경사항을 최초 공시 원문과 독립 대조",
+        "수정된 일정·계약 조건이 실제 사업에 미치는 영향 회사에 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
       "receiptNo": "20261126800663",
       "company": "태광산업",
       "group": "화학·소재",
       "report": "[기재정정]신규시설투자등(자율공시)",
       "published": "20261126",
       "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800663",
-      "isNew": true,
+      "isNew": false,
       "tag": "★증설",
       "lane": "원문·변경 사실 확인",
       "reason": "공시 유형을 포착했지만 실제 사업 변화·대상 물량은 확인 전",
@@ -53,6 +142,11 @@
         "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
         "results": [
           {
+            "title": "11월 26일 주식시장 주요공시",
+            "url": "https://www.catchnews.kr/news/articleView.html?idxno=131058",
+            "published": ""
+          },
+          {
             "title": "SLB 거래대금 4억달러 육박…태광·성광벤드까지 번지는 유전 개발 기대",
             "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=508188",
             "published": ""
@@ -61,11 +155,6 @@
             "title": "태광산업, 가발 원료 모다크릴 생산 2배 이상…점유율 19%→33% 노린다",
             "url": "http://www.dailypop.kr/news/articleView.html?idxno=104611",
             "published": ""
-          },
-          {
-            "title": "[분석] 멈추지 않는 태광의 M&A ··· 사업 재편 가속화",
-            "url": "https://www.datasom.co.kr/news/articleView.html?idxno=210557",
-            "published": ""
           }
         ]
       },
@@ -78,116 +167,12 @@
       "originalDocumentVerified": false
     },
     {
-      "receiptNo": "20261123000211",
-      "company": "한화솔루션",
-      "group": "에너지·재생",
-      "report": "[첨부추가]주요사항보고서(회사합병결정)",
-      "published": "20261123",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261123000211",
-      "isNew": false,
-      "tag": "★합병",
-      "lane": "원문·변경 사실 확인",
-      "reason": "공시 유형을 포착했지만 실제 사업 변화·대상 물량은 확인 전",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
-        "results": [
-          {
-            "title": "재생에너지 100GW 깔겠다는 韓…중국 기업만 웃나",
-            "url": "http://www.hansbiz.co.kr/news/articleView.html?idxno=887611",
-            "published": ""
-          },
-          {
-            "title": "[Invest]SK·포스코 등 대기업들, 매각예정자산 늘리고 처분도 '속속'",
-            "url": "https://www.investchosun.com/site/data/html_dir/2026/11/26/2026112680004.html",
-            "published": ""
-          },
-          {
-            "title": "[더벨]일진홀딩스, '한화큐셀 출신' 박흥권 사장 영입 '미 대관 속도'",
-            "url": "https://www.thebell.co.kr/free/content/ArticleView.asp?key=202611241436281880104968",
-            "published": ""
-          }
-        ]
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261124800728",
-      "company": "고려아연",
-      "group": "비철",
-      "report": "소송등의제기ㆍ신청(경영권분쟁소송)",
-      "published": "20261124",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261124800728",
-      "isNew": false,
-      "tag": "★소송",
-      "lane": "원문·변경 사실 확인",
-      "reason": "공시 유형을 포착했지만 실제 사업 변화·대상 물량은 확인 전",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
-        "results": [
-          {
-            "title": "'진짜 사장' 판단 받아도 행정소송으로 교섭 회피하는 원청",
-            "url": "https://www.labortoday.co.kr/news/articleView.html?idxno=237956",
-            "published": ""
-          },
-          {
-            "title": "[기고] 대법원 결정과 엇갈린 1심, 항소심 정리해야",
-            "url": "https://www.seoul.co.kr/news/editOpinion/opinion/contribution/2026/11/27/20261127025003?wlog_tag3=naver",
-            "published": ""
-          },
-          {
-            "title": "영풍ㆍMBK “706억 유출” vs 고려아연 “억지 추정”…원아시아 펀드 공...",
-            "url": "https://www.dnews.co.kr/uhtml/view.jsp?idxno=202611261753495670875",
-            "published": ""
-          }
-        ]
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261126000459",
-      "company": "동국제강",
-      "group": "철강",
+      "receiptNo": "20261127000213",
+      "company": "KG모빌리티",
+      "group": "자동차",
       "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
-      "published": "20261126",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126000459",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127000213",
       "isNew": true,
       "tag": "",
       "lane": "공개자료 추적",
@@ -218,409 +203,13 @@
       "originalDocumentVerified": false
     },
     {
-      "receiptNo": "20261126000816",
-      "company": "엘에스일렉트릭",
-      "group": "전력기기·전선",
-      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
-      "published": "20261126",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126000816",
-      "isNew": true,
-      "tag": "",
-      "lane": "공개자료 추적",
-      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "미실행: 보도 검색 전",
-        "results": []
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261126800412",
-      "company": "태광산업",
-      "group": "화학·소재",
-      "report": "기업설명회(IR)개최(안내공시)",
-      "published": "20261126",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800412",
-      "isNew": true,
-      "tag": "",
-      "lane": "공개자료 추적",
-      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "미실행: 보도 검색 전",
-        "results": []
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261126800435",
-      "company": "GS",
-      "group": "에너지·재생",
-      "report": "현금ㆍ현물배당결정(자회사의 주요경영사항)",
-      "published": "20261126",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800435",
-      "isNew": true,
-      "tag": "",
-      "lane": "공개자료 추적",
-      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "미실행: 보도 검색 전",
-        "results": []
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261126800558",
-      "company": "현대모비스",
-      "group": "자동차",
-      "report": "대표이사(대표집행임원)변경(안내공시)",
-      "published": "20261126",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800558",
-      "isNew": true,
-      "tag": "",
-      "lane": "공개자료 추적",
-      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "미실행: 보도 검색 전",
-        "results": []
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261126800604",
-      "company": "현대모비스",
-      "group": "자동차",
-      "report": "주주총회소집결의",
-      "published": "20261126",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800604",
-      "isNew": true,
-      "tag": "",
-      "lane": "공개자료 추적",
-      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "미실행: 보도 검색 전",
-        "results": []
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261126800627",
-      "company": "현대모비스",
-      "group": "자동차",
-      "report": "주주명부폐쇄기간또는기준일설정",
-      "published": "20261126",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800627",
-      "isNew": true,
-      "tag": "",
-      "lane": "공개자료 추적",
-      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "미실행: 보도 검색 전",
-        "results": []
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261123000384",
-      "company": "POSCO홀딩스",
-      "group": "철강",
-      "report": "대규모기업집단현황공시[분기별공시(대표회사용)]",
-      "published": "20261123",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261123000384",
-      "isNew": false,
-      "tag": "",
-      "lane": "공개자료 추적",
-      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "미실행: 보도 검색 전",
-        "results": []
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261123800239",
-      "company": "기아",
-      "group": "자동차",
-      "report": "기업설명회(IR)개최(안내공시)",
-      "published": "20261123",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261123800239",
-      "isNew": false,
-      "tag": "",
-      "lane": "공개자료 추적",
-      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "미실행: 보도 검색 전",
-        "results": []
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261123800405",
-      "company": "한화솔루션",
-      "group": "에너지·재생",
-      "report": "주주명부폐쇄기간또는기준일설정",
-      "published": "20261123",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261123800405",
-      "isNew": false,
-      "tag": "",
-      "lane": "공개자료 추적",
-      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "미실행: 보도 검색 전",
-        "results": []
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261123800611",
-      "company": "POSCO홀딩스",
-      "group": "철강",
-      "report": "공정거래자율준수프로그램운영현황(안내공시)",
-      "published": "20261123",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261123800611",
-      "isNew": false,
-      "tag": "",
-      "lane": "공개자료 추적",
-      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "미실행: 보도 검색 전",
-        "results": []
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261124800504",
-      "company": "OCI",
-      "group": "에너지·재생",
-      "report": "투자판단관련주요경영사항",
-      "published": "20261124",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261124800504",
-      "isNew": false,
-      "tag": "",
-      "lane": "공개자료 추적",
-      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
-      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
-      "changeStatus": "동일 사건 전후 변화 미확인",
-      "changes": [],
-      "numericFacts": [],
-      "originalComparison": {
-        "status": "미조회",
-        "reason": "원공시 독립 조회 전",
-        "originalReceiptNo": null,
-        "originalUrl": null,
-        "verifiedChanges": [],
-        "candidateOrigins": [],
-        "originalDocumentVerified": false
-      },
-      "coverage": {
-        "status": "미실행: 보도 검색 전",
-        "results": []
-      },
-      "companyResponse": "미확인",
-      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
-      "questions": [
-        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
-        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
-      ],
-      "originalDocumentVerified": false
-    },
-    {
-      "receiptNo": "20261124800539",
+      "receiptNo": "20261127000223",
       "company": "OCI홀딩스",
       "group": "에너지·재생",
-      "report": "투자판단관련주요경영사항(자회사의 주요경영사항)",
-      "published": "20261124",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261124800539",
-      "isNew": false,
+      "report": "대규모기업집단현황공시[분기별공시(대표회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127000223",
+      "isNew": true,
       "tag": "",
       "lane": "공개자료 추적",
       "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
@@ -650,13 +239,625 @@
       "originalDocumentVerified": false
     },
     {
-      "receiptNo": "20261124800759",
+      "receiptNo": "20261127000261",
+      "company": "OCI홀딩스",
+      "group": "에너지·재생",
+      "report": "특수관계인에대한담보제공",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127000261",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127000453",
+      "company": "태광산업",
+      "group": "화학·소재",
+      "report": "대규모기업집단현황공시[분기별공시(대표회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127000453",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127000563",
+      "company": "현대자동차",
+      "group": "자동차",
+      "report": "대규모기업집단현황공시[분기별공시(대표회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127000563",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127000926",
+      "company": "OCI",
+      "group": "에너지·재생",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127000926",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127001161",
+      "company": "기아",
+      "group": "자동차",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127001161",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127001399",
+      "company": "현대제철",
+      "group": "철강",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127001399",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127001489",
+      "company": "현대위아",
+      "group": "자동차",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127001489",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127001521",
+      "company": "세아제강",
+      "group": "철강",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127001521",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127001580",
+      "company": "GS",
+      "group": "에너지·재생",
+      "report": "대규모기업집단현황공시[분기별공시(대표회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127001580",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127001620",
+      "company": "포스코",
+      "group": "철강",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127001620",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127001644",
+      "company": "HD현대일렉트릭",
+      "group": "전력기기·전선",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127001644",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127001720",
+      "company": "효성중공업",
+      "group": "전력기기·전선",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127001720",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127001739",
+      "company": "HL만도",
+      "group": "자동차",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127001739",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127001743",
+      "company": "현대자동차",
+      "group": "자동차",
+      "report": "특수관계인으로부터기타유가증권매수",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127001743",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127001747",
       "company": "현대모비스",
       "group": "자동차",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127001747",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127001759",
+      "company": "GS칼텍스",
+      "group": "에너지·재생",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127001759",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127800419",
+      "company": "동국제강",
+      "group": "철강",
+      "report": "주주명부폐쇄기간또는기준일설정",
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127800419",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261127800625",
+      "company": "현대위아",
+      "group": "자동차",
       "report": "임시주주총회결과",
-      "published": "20261124",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261124800759",
-      "isNew": false,
+      "published": "20261127",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127800625",
+      "isNew": true,
       "tag": "",
       "lane": "공개자료 추적",
       "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
@@ -758,16 +959,16 @@
       "originalDocumentVerified": false
     },
     {
-      "receiptNo": "20261124000101",
-      "company": "HD현대일렉트릭",
-      "group": "전력기기·전선",
-      "report": "임원ㆍ주요주주특정증권등소유상황보고서",
-      "published": "20261124",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261124000101",
+      "receiptNo": "20261126000459",
+      "company": "동국제강",
+      "group": "철강",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261126",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126000459",
       "isNew": false,
-      "tag": "★임원지분",
-      "lane": "정례 공개·후순위",
-      "reason": "보고서 유형만으로 실제 지분 변화·경영 영향이 확인되지 않음",
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
       "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
       "changeStatus": "동일 사건 전후 변화 미확인",
       "changes": [],
@@ -788,22 +989,22 @@
       "companyResponse": "미확인",
       "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
       "questions": [
-        "신고 대상·보유 전후 수량·비율을 원문에서 비교",
-        "경영권 등 실질적 영향 존재 여부 확인"
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
       ],
       "originalDocumentVerified": false
     },
     {
-      "receiptNo": "20261124000102",
-      "company": "HD현대일렉트릭",
+      "receiptNo": "20261126000816",
+      "company": "엘에스일렉트릭",
       "group": "전력기기·전선",
-      "report": "임원ㆍ주요주주특정증권등소유상황보고서",
-      "published": "20261124",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261124000102",
+      "report": "대규모기업집단현황공시[분기별공시(개별회사용)]",
+      "published": "20261126",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126000816",
       "isNew": false,
-      "tag": "★임원지분",
-      "lane": "정례 공개·후순위",
-      "reason": "보고서 유형만으로 실제 지분 변화·경영 영향이 확인되지 않음",
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
       "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
       "changeStatus": "동일 사건 전후 변화 미확인",
       "changes": [],
@@ -824,22 +1025,22 @@
       "companyResponse": "미확인",
       "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
       "questions": [
-        "신고 대상·보유 전후 수량·비율을 원문에서 비교",
-        "경영권 등 실질적 영향 존재 여부 확인"
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
       ],
       "originalDocumentVerified": false
     },
     {
-      "receiptNo": "20261124000242",
-      "company": "HD현대일렉트릭",
-      "group": "전력기기·전선",
-      "report": "임원ㆍ주요주주특정증권등소유상황보고서",
-      "published": "20261124",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261124000242",
+      "receiptNo": "20261126800412",
+      "company": "태광산업",
+      "group": "화학·소재",
+      "report": "기업설명회(IR)개최(안내공시)",
+      "published": "20261126",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800412",
       "isNew": false,
-      "tag": "★임원지분",
-      "lane": "정례 공개·후순위",
-      "reason": "보고서 유형만으로 실제 지분 변화·경영 영향이 확인되지 않음",
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
       "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
       "changeStatus": "동일 사건 전후 변화 미확인",
       "changes": [],
@@ -860,22 +1061,58 @@
       "companyResponse": "미확인",
       "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
       "questions": [
-        "신고 대상·보유 전후 수량·비율을 원문에서 비교",
-        "경영권 등 실질적 영향 존재 여부 확인"
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
       ],
       "originalDocumentVerified": false
     },
     {
-      "receiptNo": "20261124000343",
-      "company": "현대자동차",
+      "receiptNo": "20261126800435",
+      "company": "GS",
+      "group": "에너지·재생",
+      "report": "현금ㆍ현물배당결정(자회사의 주요경영사항)",
+      "published": "20261126",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800435",
+      "isNew": false,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261126800558",
+      "company": "현대모비스",
       "group": "자동차",
-      "report": "자기주식처분결과보고서",
-      "published": "20261124",
-      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261124000343",
+      "report": "대표이사(대표집행임원)변경(안내공시)",
+      "published": "20261126",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800558",
       "isNew": false,
-      "tag": "★자사주",
-      "lane": "정례 공개·후순위",
-      "reason": "보고서 유형만으로 실제 지분 변화·경영 영향이 확인되지 않음",
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
       "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
       "changeStatus": "동일 사건 전후 변화 미확인",
       "changes": [],
@@ -896,8 +1133,80 @@
       "companyResponse": "미확인",
       "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
       "questions": [
-        "신고 대상·보유 전후 수량·비율을 원문에서 비교",
-        "경영권 등 실질적 영향 존재 여부 확인"
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261126800604",
+      "company": "현대모비스",
+      "group": "자동차",
+      "report": "주주총회소집결의",
+      "published": "20261126",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800604",
+      "isNew": false,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261126800627",
+      "company": "현대모비스",
+      "group": "자동차",
+      "report": "주주명부폐쇄기간또는기준일설정",
+      "published": "20261126",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800627",
+      "isNew": false,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
       ],
       "originalDocumentVerified": false
     }
