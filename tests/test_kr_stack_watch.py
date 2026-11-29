@@ -25,18 +25,21 @@ def row(site, area, code, when, val):
 
 
 class Api:
-    def __init__(self, world, down=(), key_error=False):
+    def __init__(self, world, down=(), key_error=False, unfiltered=None):
         self.world, self.down, self.key_error, self.calls = world, set(down), key_error, []
+        self.unfiltered = unfiltered   # 이름 없이 조회했을 때 돌려줄 줄(없으면 world 전체)
 
     def __call__(self, url, params=None, timeout=None):
-        self.calls.append(params["factManageNm"])
-        term = params["factManageNm"]
+        term = params.get("factManageNm")
+        self.calls.append(term)
         if self.key_error:
             return R(403, '{"OpenAPI_ServiceResponse":{"cmmMsgHeader":{"returnReasonCode":"30"}}}')
         if term in self.down:
             raise type("ReadTimeout", (Exception,), {})("x")
-        items = [x for x in self.world if term in x["fact_manage_nm"]]
-        return R(200, json.dumps({"response": {"header": {"resultCode": "0", "resultMsg": "NORMAL_CODE"}, "body": {"items": items}}}, ensure_ascii=False))
+        rows = (self.world if self.unfiltered is None else self.unfiltered) if term is None else [x for x in self.world if term in x["fact_manage_nm"]]
+        items = rows[:params.get("numOfRows", 1000)]
+        return R(200, json.dumps({"response": {"header": {"resultCode": "0", "resultMsg": "NORMAL_CODE"},
+                                               "body": {"items": items, "totalCount": len(rows)}}}, ensure_ascii=False))
 
 
 class R:
@@ -1063,6 +1066,7 @@ class SourceOutage(unittest.TestCase):
         self.assertEqual([(e["tier"], w.OUTAGE_MARK in e["text"]) for e in gone], [("C", True)])   # 새 빠짐 없음, 남은 것엔 끊김 표시
         self.assertEqual((doc["status"], doc["checks"][0]["status"]), ("partial", "failed"))   # 저장은 한다(failed는 main이 안 올린다)
         self.assertIn("원천 자료 끊김 의심", doc["checks"][0]["error"])
+        self.assertIn("이름 없이 조회해도 0줄(전체 0) — 원천 전체가 비어 있음(제공기관 장애·점검 의심)", doc["checks"][0]["error"])
         self.assertTrue(all(s.get("missingRuns", 0) == 0 for s in doc["sites"]))
         self.assertTrue(all(s["lastSeen"] <= last for s in doc["sites"]))
         # 다시 들어오면 평소대로 — 빠짐이 한꺼번에 B로 뜨지 않는다
@@ -1070,6 +1074,19 @@ class SourceOutage(unittest.TestCase):
         doc = w.run(CFG_SMALL, now=t, previous=doc, key="k", get=Api(world(t)), sleep=lambda s: None)
         self.assertEqual(doc["status"], "complete")
         self.assertEqual([e for e in doc["events"] if e["id"].startswith(("stk:sitegone:", "stk:longsitegone:")) and e["tier"] != "C"], [])
+
+    def test_outage_probe_tells_a_renamed_search_field_from_an_empty_source(self):
+        # 11-29: 이름 검색은 0줄인데 이름 없이는 줄이 오면 검색 칸이 바뀐 것 — 끊김 의심 줄에 한 번만 확인 조회한 결과를 적는다(줄 수만)
+        mon = dt.datetime(2026, 11, 2, 7, 0, tzinfo=KST)
+        doc = series(8, start=mon)
+        t = mon + dt.timedelta(hours=26)
+        api = Api([], unfiltered=world(t))
+        doc = w.run(CFG_SMALL, now=t, previous=doc, key="k", get=api, sleep=lambda s: None)
+        err = doc["checks"][0]["error"]
+        self.assertIn(f"이름 없이 조회하면 줄이 온다(전체 {len(world(t))}줄) — 사업장 이름 검색 칸(factManageNm)이 바뀐 것으로 의심", err)
+        self.assertNotIn("포스코", err)   # 사업장 이름은 안 남긴다
+        self.assertEqual(api.calls.count(None), 1)   # 확인 조회는 한 번
+        self.assertEqual(w.probe_total("k", get=lambda *a, **k: (_ for _ in ()).throw(type("ConnectTimeout", (Exception,), {})("x"))), "이름 없이 확인 조회 실패(ConnectTimeout)")
 
     def test_one_site_missing_is_still_counted(self):
         # 사업장 하나만 빠진 것은 끊김이 아니다(4곳 중 3곳 보임)
