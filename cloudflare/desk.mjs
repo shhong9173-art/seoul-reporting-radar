@@ -116,8 +116,9 @@ export function sameRecallKey(x) {
 // (701-525 용접 강관: edis:901574 11-24 · fr:2026-24047 11-27). 품목·나라 이름(대소문자·띄어쓰기·기호 무시)으로 맞추고, 날짜가 10일 안일 때만 접는다
 export function sameItcKey(x) {
   const id = String(x?.id ?? ''), f = String(x?.fact ?? '');
-  const m = id.startsWith('fr:') ? /판정: (.+?); Determinations?\b/i.exec(f)
-    : id.startsWith('edis:') && /Notice: Determinations?\b/i.test(f) ? /사건 「(.+?);/.exec(f) : null;
+  // EDIS 판정 공고에 한국산 결과가 붙으면(11-29) 관보 줄과 같은 꼴('판정: <품목>; Determinations')로 적힌다
+  const m = (id.startsWith('fr:') || id.startsWith('edis:')) && /판정: (.+?); Determinations?\b/i.exec(f)
+    || (id.startsWith('edis:') && /Notice: Determinations?\b/i.test(f) ? /사건 「(.+?);/.exec(f) : null);
   const key = m ? m[1].toLowerCase().replace(/[^a-z]/g, '') : '';
   return key.length > 8 ? `itc|${key}` : null;
 }

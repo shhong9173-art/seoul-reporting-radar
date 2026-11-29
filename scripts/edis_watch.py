@@ -84,7 +84,8 @@ SUBSTANTIVE = re.compile(r"Complaint|Petition|Motion|Brief|Response|Reply|Commen
 OUTCOME = re.compile(r"would (?:not )?be likely to lead to (?:the )?continuation or recurrence of (?:material )?injury|"
                      r"(?:is|are) (?:not )?(?:materially injured|threatened with material injury)|"
                      r"(?:no )?reasonable indication|(?:is|are) negligible", re.I)
-SNIP_V = 1   # 발췌 규칙 판(바뀌면 저장된 결정 문서를 한 번 다시 읽어 발췌를 고친다)
+SNIP_V = 2   # 발췌·판정 풀이 규칙 판(바뀌면 저장된 결정 문서를 한 번 다시 읽어 고친다) — 2: 한국 조사 판정 공고의 한국산 결과(itcOutcome)
+DETERMINATION_NOTICE = re.compile(r"^\s*Determinations?\s*$", re.I)
 SNIP = re.compile(r"with(?:out)? prejudice|relief|respectfully (?:request|submit|move)|should (?:be )?(?:deni|grant|revers|review)|"
                   r"refil|terminat|exclusion order|cease and desist|public interest|settle|(?:has|have) determined|determines? to|"
                   r"extend(?:s|ed|ing)? the (?:date|deadline|target)|" + OUTCOME.pattern, re.I)
@@ -167,6 +168,20 @@ def clip(s, n=280):
     head = s[max(0, d.start() - 70):d.end()]
     head = head if d.start() <= 70 else "… " + head.split(" ", 1)[-1]
     return f"{head} … {tail}"
+
+
+def outcome_of(rec, text):
+    """한국 조사 판정 공고(문서 제목 'Determinations')의 한국산 결과 — 관보 판정 고시와 같은 규칙(trade_remedy_watch.itc_outcome).
+    11-29: 701-525 용접 강관 2차 일몰재심 판정은 EDIS에 11-23(판정 날) 올라왔고 관보 고시는 11-27이었다 — 그 사이 11-26에
+    「美, 세아제강·휴스틸 용접 라인파이프 반덤핑 5년 연장」 기사가 나왔다(자동 보도 대조 기록).
+    판정 공고가 아닌 문서(의견서 등)·한국 조사가 아닌 문서는 None."""
+    if rec.get("why") != "한국 조사 위원회 판정" or not DETERMINATION_NOTICE.match(rec.get("documentTitle") or ""):
+        return None
+    from trade_remedy_watch import itc_outcome
+    # 관보 고시 표기('(``Commission'')')로 맞춘다 — EDIS 공개본은 굽은 따옴표(“Commission”), 곧은 따옴표도 받는다
+    flat = re.sub(r"\(?\s*[\u201c\"`]+\s*Commission\s*[\u201d\"']+\s*\)?", " (``Commission'')", re.sub(r"\s+", " ", text or ""))
+    cut = re.search(r"\bBACKGROUND\b", flat)   # 판정 문단 뒤 경위(대문자 제목)는 읽지 않는다
+    return itc_outcome(flat[:cut.start()] if cut else flat, rec.get("investigationTitle") or "")
 
 
 # 본문 속 기한(11-21): 337-1494 위원회 재검토 결정(11-20 접수, EDIS 901438)처럼 위원회 공고는 서면 제출 기한·목표일을 본문에 적는다.
@@ -436,6 +451,8 @@ def collect(prev, now, *, get, token="", watch=SEED_WATCH, sleep=time.sleep):
             continue
         rec["pages"], rec["snippets"], rec["snipV"] = n, snippets(" ".join(pages_text), rec["companies"]), SNIP_V
         rec["schedule"], rec["schedV"] = schedule_from(" ".join(pages_text), rec["officialReceivedDate"]), SCHED_V
+        if (o := outcome_of(rec, " ".join(pages_text))) is not None:
+            rec["itcOutcome"] = o
         read += 1
     # 저장된 결정 문서(지켜보는 337·한국 조사 판정) 중 기한을 아직 안 본 것: 남은 한도 안에서 한 번 다시 읽는다(최근 45일 접수)
     redo_floor = (now - dt.timedelta(days=45)).strftime("%Y/%m/%d %H:%M:%S")
@@ -455,6 +472,8 @@ def collect(prev, now, *, get, token="", watch=SEED_WATCH, sleep=time.sleep):
         if not err:
             rec["schedule"], rec["schedV"] = schedule_from(" ".join(pages_text), rec["officialReceivedDate"]), SCHED_V
             rec["snippets"], rec["snipV"] = snippets(" ".join(pages_text), rec["companies"]), SNIP_V
+            if (o := outcome_of(rec, " ".join(pages_text))) is not None:
+                rec["itcOutcome"] = o
     events = [{"id": f"edis:unread:{d['id']}", "pageId": "edis", "country": "미국", "tier": "B",
                "label": f"USITC {d['investigationNumber']} {d['documentType']}"[:120],
                "text": (f"새 337 제소장 — 피제소인 미확인(토큰이 꺼져 표지를 못 읽음): {d['investigationTitle'] or d['documentTitle']} — 제출 {d['firmOrganization'] or d['filedBy']}"
@@ -474,7 +493,8 @@ def collect(prev, now, *, get, token="", watch=SEED_WATCH, sleep=time.sleep):
                        "text": (f"{rec['documentTitle']} — 제출 {rec['firmOrganization'] or rec['filedBy']}"
                                 f"{'(당사자 ' + party[:200] + ')' if party else ''} · 접수 {rec['officialReceivedDate']}"
                                 f" · 사건 「{rec['investigationTitle'][:120]}」 · {rec['why']}{body}")[:1100],
-                       "companies": rec["companies"], "url": rec["url"], "detectedAt": stamp})
+                       "companies": rec["companies"], "url": rec["url"], "detectedAt": stamp,
+                       **({"itcOutcome": rec["itcOutcome"]} if rec.get("itcOutcome") else {})})
     keep = (now - dt.timedelta(days=KEEP_DAYS)).isoformat()
     docs = sorted((x for x in out.values() if str(x.get("firstSeen")) >= keep), key=lambda x: x["officialReceivedDate"], reverse=True)[:500]
     idle = (now - dt.timedelta(days=WATCH_IDLE_DAYS)).strftime("%Y/%m/%d")

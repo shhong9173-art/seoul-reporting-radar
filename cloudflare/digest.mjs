@@ -822,6 +822,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
 
   const tr = docs['trade-remedy'];
   const listing = mergeListingLines(tr?.events ?? []);
+  // EDIS 문서 저장본(판정 공고의 한국산 결과 itcOutcome은 문서를 다시 읽으면 붙는다 — 먼저 만든 이벤트에도 쓴다)
+  const edisDoc = new Map((tr?.edis?.docs ?? []).map((d) => [String(d.id), d]));
   // 인도 DGTR: 사건 페이지를 읽었고(ok) 갈래가 절차 공지면 그 줄은 C. 같은 실행에 잡힌 나라 줄('Country: …', 주소가 목록 쪽)은
   // 그 실행의 사건 줄이 전부 절차 공지일 때만 같이 내린다(어느 사건의 나라 줄인지 알 수 없어서).
   const dgKind = (e) => { const c = /^in-dgtr/.test(e.pageId ?? '') ? tr?.dgtrCases?.[e.url] : null; return c?.status === 'ok' ? c.kind : null; };
@@ -870,6 +872,19 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       // 미국 ITC 문서(EDIS): 한국산 청원·표지에 출입처가 든 337 제소장(A), 출입처 서면·지켜보는 337 결정·한국 조사 판정(B). 등급은 수집기.
       const firms = e.companies ?? [];
       const is337 = /^337-/.test(String(e.label).replace(/^USITC\s+/, ''));
+      // 한국 조사 판정 공고(11-29): 위원회가 판정 날 EDIS에 올린 'Determinations' — 관보 고시(며칠 뒤)와 같은 판정 풀이·등급·보도 대조.
+      // 701-525 용접 강관은 EDIS 11-23 · 관보 11-27이었고 그 사이 11-26 기사가 나왔다. 출입 업종 품목(한국어 이름이 있는 것)만
+      const d0 = edisDoc.get(String(e.id).replace(/^edis:/, ''));
+      const itcE = e.itcOutcome ?? d0?.itcOutcome;
+      const caseTitle = String(d0?.investigationTitle ?? /사건 「([^」]+)」/.exec(String(e.text ?? ''))?.[1] ?? '').split(';')[0].trim();
+      if (!is337 && itcE?.korea && caseTitle && productKo(caseTitle)) {
+        const tierE = itcE.korea === '부정' || (itcE.korea === '긍정' && itcE.phase === '최종') ? 'A' : 'B';
+        const filed = String(d0?.officialReceivedDate ?? /접수 (\d{4}\/\d{2}\/\d{2})/.exec(String(e.text ?? ''))?.[1] ?? '').slice(5, 10).replace('/', '-');
+        push(tierE, W['trade-remedy'], { kind: '미국 ITC 피해 판정', ruling: true, id: e.id, date: e.detectedAt, company: firms.join('·') || '한국산',
+          fact: `미국 ITC ${itcE.phase} 판정: ${caseTitle}; Determinations(EDIS 판정 공고${filed ? ` ${filed} 접수` : ''} — 관보 고시는 보통 며칠 뒤) — ${itcText(itcE)} · 원문 "${itcQuote(itcE.quote, 200)}"`,
+          url: e.url, check: itcHint(firms[0], `${caseTitle}; Determinations`, itcE) });
+        continue;
+      }
       push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['trade-remedy'], { kind: is337 ? '미국 ITC 337(특허) 문서' : '미국 ITC 무역구제 문서', id: e.id, date: e.detectedAt,
         company: firms.join('·') || '미국 ITC', fact: `${e.label}: ${e.text}`, url: e.url,
         check: firms.length ? hint(firms[0], is337 ? ['ITC', '특허'] : ['ITC', '반덤핑']) : undefined });

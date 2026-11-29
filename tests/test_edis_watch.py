@@ -208,13 +208,22 @@ class Snippets(unittest.TestCase):
         self.assertIn("would be likely to lead to continuation or recurrence of material injury to an industry in the United States within a reasonably foreseeable time.", s[0])
         self.assertNotIn("BACKGROUND", s[0])
         self.assertLess(len(s[0]), 460)
+        # 한국 조사 판정 공고는 한국산 결과도 읽는다(관보 고시와 같은 규칙) — 의견서·한국 조사 아닌 문서는 안 읽는다
+        rec = {"why": "한국 조사 위원회 판정", "documentTitle": "Determinations",
+               "investigationTitle": "Welded Line Pipe from South Korea and Turkey; Inv. No. 701-TA-525 and 731-TA-1260-1261 (Review 2)"}
+        o = w.outcome_of(rec, WELDED_TEXT)
+        self.assertEqual((o["phase"], o["korea"]), ("일몰 재심", "긍정"))
+        self.assertTrue(o["quote"].startswith("Commission (``Commission'') determines, pursuant to section 751(c)"))
+        self.assertEqual(w.outcome_of(rec, WELDED_TEXT.replace("“", '"').replace("”", '"'))["korea"], "긍정")
+        self.assertIsNone(w.outcome_of({**rec, "documentTitle": "Opinion"}, WELDED_TEXT))
+        self.assertIsNone(w.outcome_of({**rec, "why": "관련 일상 문서"}, WELDED_TEXT))
         self.assertEqual(w.clip("x" * 300), "x" * 280 + " …")   # 결론 절이 없으면 예전처럼 280자
 
 
 WELDED_TEXT = ("Investigation Nos. 701-TA-525 and 731-TA-1260-1261 (Second Review) Welded Line Pipe from South Korea and Turkey DETERMINATIONS "
                "On the basis of the record1 developed in the subject five-year reviews, the United States International Trade Commission (“Commission”) determines, "
                "pursuant to section 751(c) of the Tariff Act of 1930 (19 U.S.C. 1675(c)), that revocation of the countervailing duty order on welded line pipe from "
-               "South Korea and the antidumping duty orders on welded line pipe from South Korea and Turkey would be likely to lead to continuation or recurrence of "
+               "Turkey and antidumping duty orders on welded line pipe from South Korea and Turkey would be likely to lead to continuation or recurrence of "
                "material injury to an industry in the United States within a reasonably foreseeable time.2 BACKGROUND The Commission instituted these reviews on "
                "July 1, 2025 (90 F.R. 28000) and determined on October 6, 2025 that it would conduct full reviews. "
                "It completed and filed its determinations in these reviews on November 23, 2026.")
@@ -275,6 +284,19 @@ class Schedule(unittest.TestCase):
         self.assertIn("would be likely to lead to continuation or recurrence of material injury", by["899140"]["snippets"][0])
         self.assertEqual(by["899140"]["snipV"], w.SNIP_V)
         self.assertEqual(events, [])   # 다시 읽기는 알림을 새로 만들지 않는다
+
+    def test_new_korea_determination_notice_carries_outcome_on_event(self):
+        (ed, _, _), _ = first_run()
+        later = NOW + dt.timedelta(days=19)
+        notice = doc(901574, "Notice", "2026/11/23 12:31:00", inv="701-525", itype="Import Injury", firm="USITC", title="Determinations",
+                     ititle="Welded Line Pipe from South Korea and Turkey; Inv. No. 701-TA-525 and 731-TA-1260-1261 (Review 2)")
+        get = fake([[notice]], {}, attach={"901574": att(901574)},
+                   files={dl(901574): (200, pdf([[WELDED_TEXT.replace("“", '"').replace("”", '"')]]))})
+        ed2, events, _ = w.collect(ed, later, get=get, token=jwt(later + dt.timedelta(days=7)), sleep=NOSLEEP)
+        rec = next(x for x in ed2["docs"] if x["id"] == "901574")
+        self.assertEqual((rec["tier"], rec["why"], rec["itcOutcome"]["korea"]), ("B", "한국 조사 위원회 판정", "긍정"))
+        ev = next(e for e in events if e["id"] == "edis:901574")
+        self.assertEqual((ev["itcOutcome"]["phase"], ev["itcOutcome"]["korea"]), ("일몰 재심", "긍정"))
 
 
 class Collect(unittest.TestCase):
