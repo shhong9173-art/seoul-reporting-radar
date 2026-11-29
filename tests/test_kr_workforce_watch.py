@@ -208,6 +208,32 @@ class WorkforceTest(unittest.TestCase):
         self.assertEqual(again["scanStatus"], "complete")
         self.assertTrue(any(e["company"] == "기아" and e["kind"] == "새 공사 현장" for e in again["events"]))
 
+    def test_company_wide_disappearance_is_held_once_then_reported(self):
+        # 11-29: 한 회사 자사 사업장이 새 달 검색에 한꺼번에 안 보이면(원천이 그 회사 줄을 덜 냈을 수 있음) 처음 한 번은 빠짐을 미룬다
+        cfg = {**CFG, "sentinel": "기아(주)"}
+        r, d, p = world()
+        first = w.run(cfg, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        r2, d2, p2 = world(oct_data=True)
+        hole = [x for x in r2 if not (x["dataCrtYm"] == "202610" and x["wkplNm"].startswith("현대제철"))]
+        doc = w.run(cfg, now=NOW + dt.timedelta(days=20), previous=first, api=FakeApi(hole, d2, p2), clock=Clock())
+        self.assertEqual(doc["month"], "202610")
+        self.assertFalse(any(e["kind"] == "자사 사업장 목록에서 빠짐" for e in doc["events"]))
+        self.assertEqual((doc["status"], doc["scanStatus"], doc["goneHeld"]), ("partial", "partial", {"현대제철": "202610"}))
+        self.assertIn("현대제철 자사 사업장 2곳이 2026-10 검색에 없음(보인 곳 0) — 원천 반영 전일 수 있어 빠짐 판단 미룸", doc["checks"][0]["error"])
+        self.assertTrue(any(e["company"] == "기아" and e["kind"] == "인력 변동" for e in doc["events"]))
+        # 다음 실행(같은 달 다시 전체 읽기)에서도 없으면 그때 알린다 — 비교 달은 그 앞 달(9월)
+        again = w.run(cfg, now=NOW + dt.timedelta(days=21), previous=doc, api=FakeApi(hole, d2, p2), clock=Clock())
+        gone = [e for e in again["events"] if e["kind"] == "자사 사업장 목록에서 빠짐"]
+        self.assertEqual(len(gone), 2)
+        self.assertTrue(all("2026-09에 있던 사업장이 2026-10 검색 결과에 없음" in e["text"] and "한 번 미뤘다가 다시 읽어도 없음" in e["text"] for e in gone))
+        self.assertEqual(again["scanStatus"], "complete")
+        self.assertNotIn("goneHeld", again)
+        # 다시 읽었을 때 사업장이 돌아오면 미룬 표시를 지우고, 실제로 빠진 한 곳(당진 이름 바뀜)만 평소대로 알린다
+        back = w.run(cfg, now=NOW + dt.timedelta(days=21), previous=doc, api=FakeApi(r2, d2, p2), clock=Clock())
+        gone = [e for e in back["events"] if e["kind"] == "자사 사업장 목록에서 빠짐"]
+        self.assertEqual([("당진공장" in e["text"], "미뤘다가" in e["text"]) for e in gone], [(True, False)])
+        self.assertNotIn("goneHeld", back)
+
     def test_time_budget_leaves_history_for_later(self):
         r, d, p = world()
         clock = Clock()

@@ -231,6 +231,7 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                     month, scan_status, sites, projects, seen_projects, events, api)
 
     scanned_companies = set()
+    held = {k: v for k, v in (prev.get("goneHeld") or {}).items() if v == latest}   # 한꺼번에 빠져 판단을 미룬 회사 → 그 달
     full = latest != month or scan_status != "complete"
     if full or new_set:
         # 2) 새 달 전체 읽기: 출입처별 검색어로 최신 달 줄만(최신 달이 먼저 나오고, 앞 달 줄이 섞이면 멈춘다)
@@ -328,11 +329,31 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                 elif s.get("_was") == "1" and s.get("status") == "2":
                     emit(f"wf:quit:{sid}:{latest}", "사업장 탈퇴", "A", s["company"], latest,
                          f"{s['name']}({region_label(s['region'], s.get('addr'))}) 국민연금 사업장 탈퇴로 바뀜(탈퇴일 {s.get('scsnDt') or '미상'}) — {ym_label(latest)} 자료")
-            # 지난달 있던 자사 사업장이 이번 달 목록에 없음(그 회사 검색을 다 읽었을 때만)
+            # 지난달 있던 자사 사업장이 이번 달 목록에 없음(그 회사 검색을 다 읽었을 때만).
+            # 다시 읽는 실행(검색 일부 실패 뒤)은 저장된 달이 이미 이번 달이라 그 앞 달과 비교한다.
+            gone_month = prior_month if prior_month and prior_month != latest else month_before(latest)
+            missing, seen_n = {}, {}
             for sid, s in sites.items():
-                if s.get("lastMonth") == prior_month and sid not in seen_now and s["company"] in scanned_companies and prior_month:
+                if sid in seen_now:
+                    seen_n[s["company"]] = seen_n.get(s["company"], 0) + 1
+                elif s.get("lastMonth") == gone_month and s["company"] in scanned_companies:
+                    missing.setdefault(s["company"], []).append(sid)
+            for co, sids in missing.items():
+                n, k = len(sids), seen_n.get(co, 0)
+                # 11-29: 한 회사 자사 사업장이 한꺼번에(전부 또는 4곳 중 3곳 넘게) 안 보이면 원천이 그 회사 이번 달 줄을 아직 덜 낸 것일 수 있다
+                # (굴뚝 측정 11-28 원천 끊김에 71곳 '빠짐'). 처음 한 번은 판단을 미루고 다음 실행에서 다시 읽는다 — 그때도 없으면 알린다.
+                if n >= 2 and k * 4 < n + k and held.get(co) != latest:
+                    held[co] = latest
+                    failed_terms.append(f"{co} 자사 사업장 {n}곳이 {ym_label(latest)} 검색에 없음(보인 곳 {k}) — 원천 반영 전일 수 있어 빠짐 판단 미룸·다음 실행에서 다시 읽음")
+                    continue
+                again = held.pop(co, None) == latest and n >= 2
+                for sid in sids:
+                    s = sites[sid]
                     emit(f"wf:gone:{sid}:{latest}", "자사 사업장 목록에서 빠짐", "B", s["company"], latest,
-                         f"{s['name']}({region_label(s['region'], s.get('addr'))}) — {ym_label(prior_month)}에 있던 사업장이 {ym_label(latest)} 검색 결과에 없음(이름 변경·통합·탈퇴 확인)")
+                         f"{s['name']}({region_label(s['region'], s.get('addr'))}) — {ym_label(gone_month)}에 있던 사업장이 {ym_label(latest)} 검색 결과에 없음(이름 변경·통합·탈퇴 확인)"
+                         + (f" · 이 회사 {n}곳이 한꺼번에 안 보여 한 번 미뤘다가 다시 읽어도 없음" if again else ""))
+            for co in [c for c in held if c in scanned_companies and c not in missing]:
+                held.pop(co)   # 미뤘던 회사 사업장이 다시 보임
 
             # 새 공사·용역 현장: 상세(적용일·가입자·업종)를 붙여 A는 하나씩, B는 출입처별로 묶어서
             reads = 0
@@ -418,7 +439,7 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
     events = fresh_events + events
     status = "failed" if checks[0]["status"] == "failed" else ("partial" if any(c["status"] != "ok" for c in checks) else "complete")
     return _doc(prev, stamp, status, checks, month, scan_status, sites, projects, seen_projects, events, api,
-                companies=sorted(prev_companies | scanned_companies))
+                companies=sorted(prev_companies | scanned_companies), held=held)
 
 
 def _project_line(r, short=False):
@@ -432,7 +453,7 @@ def _project_line(r, short=False):
             f" — {ym_label(r.get('month'))} 자료, 시공사가 붙인 현장 이름만 확인(사업 규모·발주 내용은 회사 확인)")
 
 
-def _doc(prev, stamp, status, checks, month, scan_status, sites, projects, seen_projects, events, api, companies=None):
+def _doc(prev, stamp, status, checks, month, scan_status, sites, projects, seen_projects, events, api, companies=None, held=None):
     keep = sorted(projects.values(), key=lambda p: (p.get("month") or "", p.get("firstSeen") or ""), reverse=True)[:KEEP_PROJECTS]
     for p in keep:
         p["names"] = (p.get("names") or [])[:10]
@@ -441,6 +462,7 @@ def _doc(prev, stamp, status, checks, month, scan_status, sites, projects, seen_
             "companies": companies if companies is not None else prev.get("companies") or [],
             "sites": sorted(sites.values(), key=lambda s: (s["company"], s["name"])), "projects": keep,
             "projectSeen": sorted(seen_projects)[-SEEN_MAX:], "events": events[:400],
+            **({"goneHeld": held} if held else {} if held is not None else {"goneHeld": prev["goneHeld"]} if prev.get("goneHeld") else {}),
             "rules": ["국민연금 가입자 수는 사업장 전체 직원 수가 아니다(만 60세 이상·일부 외국인·단시간 근로자 등 빠질 수 있음). 본사 일괄 신고 사업장은 공장별 숫자가 아니다.",
                       "월 자료(자료생성년월)다. 지난달 대비 증감 이유(희망퇴직·전환배치·분할·신규 채용)는 회사 확인 전 미확인.",
                       "공사·용역 현장 이름은 시공사가 국민연금 사업장으로 붙인 이름이다. 사업 규모·발주 금액·착공 여부는 회사·지자체 확인이 필요하다.",
