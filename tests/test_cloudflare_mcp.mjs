@@ -6440,6 +6440,20 @@ test('GitHub 연속 실패(11-24 Auto Desk 19회): 남긴 8번이 전부 실패�
   assert.doesNotMatch(fixed, /GitHub/);
 });
 
+test('radar_health(기자 전용): 감시 수집 상태도 싣는다(11-29 CleanSYS 0줄인데 radar_health는 \'문제 0곳\')', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() + 3600000);
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'kr_stacks/v1', generatedAt: NOW.toISOString(), status: 'failed', baselineSince: '2026-10-01T00:00:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'failed', returned: 0, error: '원천 자료 끊김 의심' }], sites: [], events: [] }) }), opts.env, {});
+  const fetch = fakeFetch();
+  const h = (await call('radar_health', {}, { ...opts, fetch, now })).text;
+  assert.match(h, /\n\[기자 전용\] 감시 \d+곳 수집 상태: 확인할 곳 \d+곳\(radar_today 맨 위와 같음 — 실패·오래됨은 0건이 아니라 미확인\)\n/);
+  assert.match(h, /\n\[기자 전용\] ⚠ 굴뚝 측정\(공장 가동 신호\): 일부 실패 1건\(굴뚝 자동측정\(CleanSYS\)\)/);
+  assert.equal(h.split('\n')[2].startsWith('[기자 전용] 감시'), true);   // 첫 줄·규칙 바로 아래
+  assert.doesNotMatch((await call('radar_health', {}, { fetch, now })).text, /감시 \d+곳 수집 상태|CleanSYS/);   // 공개 연결에는 없음
+});
+
 test('radar_today 수집 상태: 기자 컴퓨터(Aside) 수집이 예정 시각 뒤 안 올라오거나 이 길뿐인 시·군을 못 읽으면 알린다', async () => {
   const slot = (iso) => new Date(lastBrowserSlot(Date.parse(iso))).toISOString();
   assert.equal(slot('2026-11-09T00:00:00Z'), '2026-11-06T07:00:00.000Z');  // 월 09:00 KST → 금 16:00(월 09:00은 여유 45분 안) — 11-11부터 09:00·16:00
