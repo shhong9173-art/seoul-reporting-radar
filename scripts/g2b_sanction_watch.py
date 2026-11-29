@@ -50,9 +50,10 @@ RELATED = ("효성중공업", "일진전기", "세아씨엠")
 CODE_KEY = {"현대차": "현대자동차", "한국타이어": "한국타이어앤테크놀로지", "LS일렉트릭": "엘에스일렉트릭", "LS지주": "LS",
             "S-OIL": "S-Oil", "태광": "태광산업"}
 # dart_corp_codes.json에 없는 출입처 → DART 회사 목록의 법인 이름 후보(앞에서부터; 정확히 하나로 맞거나, 같은 이름이 여럿이면
-# 상장 법인이 하나일 때만 쓴다 — 11-29 첫 실행: 디엘케미칼·동성케미칼을 못 정했다)
+# 상장 법인이 하나일 때만 쓴다 — 11-29 첫 실행: 디엘케미칼·동성케미칼을 못 정했다. DART 법인 이름은 'DL케미칼'·'동성케미컬'
+# — governance_watch.DART_SPELLINGS와 같다)
 LEGAL = {"BMW코리아": ("비엠더블유코리아",), "아우디코리아": ("폭스바겐그룹코리아",), "폭스바겐코리아": ("폭스바겐그룹코리아",),
-         "DL케미칼": ("디엘케미칼", "DL케미칼"), "동성케미칼": ("동성케미칼",), "세아씨엠": ("세아씨엠",)}
+         "DL케미칼": ("디엘케미칼", "DL케미칼"), "동성케미칼": ("동성케미컬", "동성케미칼"), "세아씨엠": ("세아씨엠",)}
 REJECTED = re.compile(r"(?:code|resultCode) \d+|HTTP 40[13]")
 TRANSIENT = ("ReadTimeout", "ConnectTimeout", "ConnectionError", "Timeout", "ChunkedEncodingError")
 END_KEY = re.compile(r"end|종료|만료", re.I)
