@@ -361,6 +361,8 @@ export const PRODUCT_KO = [
   [/hybrid (?:electric )?vehicles?/i, '하이브리드차', ['하이브리드']],
   [/ferro-?alloy/i, '합금철', ['합금철']],
   [/oil country tubular|\bOCTG\b/i, '유정용 강관', ['유정용', '강관']],
+  // 11-29: 송유관용 강관(line pipe) 판정 기사는 「…반덤핑 명령은 5년 더…美 송유관…」처럼 '송유관'으로 쓴다(the-today 11-27)
+  [/line pipe/i, '강관', ['강관', '송유관', '라인파이프']],
   [/line pipe|pipe|tubular|tube/i, '강관', ['강관']],
   [/tin mill|tinplate/i, '석도강판', ['석도강판', '석도']],
   [/corrosion-resistant|galvaniz|coated/i, '도금강판', ['도금강판', '도금']],

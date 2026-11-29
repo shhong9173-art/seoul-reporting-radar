@@ -3411,6 +3411,8 @@ test('무역구제 기사 포인트(11-08): 결정문 쟁점 한국어 풀이·�
   assert.equal(memoGloss('Comment 4: Whether a Particular Market Situation Exists in Korea'), '특별시장상황(PMS) 적용 여부');
   assert.equal(memoGloss('Comment 9: Something Else Entirely'), null);
   assert.deepEqual(productKo('Circular Welded Non-Alloy Steel Pipe From the Republic of Korea: Final Results'), { ko: '강관', words: ['강관'] });
+  // 11-29: line pipe 판정 기사는 '송유관'으로 쓴다(「…반덤핑 명령은 5년 더…美 송유관…」)
+  assert.deepEqual(productKo('Welded Line Pipe From South Korea and Turkey; Determinations'), { ko: '강관', words: ['강관', '송유관', '라인파이프'] });
   assert.deepEqual(productKo('Certain Cut-To-Length Carbon-Quality Steel Plate From the Republic of Korea: Final Results').ko, '후판');
   assert.deepEqual(productKo('Certain Corrosion-Resistant Steel Products From the Republic of Korea').words, ['도금강판', '도금']);
   assert.equal(productKo('Large Power Transformers From the Republic of Korea').ko, '변압기');
@@ -3565,6 +3567,7 @@ test('trade remedies: ITC votes on Korean beat products show the outcome; revoca
   // 11-27: 출입처 이름이 없는 판정도 품목 한국어 이름으로 대조한다(예전엔 '검색 낱말을 정할 수 없어' 대조 안 함)
   const tr = items.items.find((x) => x.id === 'fr:itc2').check;
   assert.deepEqual([tr.who, tr.terms, tr.must, tr.names, tr.alts['철폐'], tr.alts['한국']], ['변압기', ['ITC', '철폐'], ['한국'], ['변압기'], ['철폐', '종료', '폐지'], ['한국', '韓']]);
+  assert.deepEqual(items.items.find((x) => x.id === 'fr:itc1').check.alts['유지'], ['유지', '연장', '계속 부과', '5년 더']);
   const t = await call('trade_remedies', { section: 'us' }, opts);
   assert.match(t.text, /ITC 일몰 재심 판정: 한국산 관세 철폐\(피해 재발 가능성 없음\) — 원문 "determines that revocation/);
 });
