@@ -324,6 +324,21 @@ const ITC_LABEL = {
   예비: { 긍정: '피해 가능성 있음 — 조사 계속(상무부 판정으로)', 부정: '피해 가능성 없음 — 한국산 조사 종결' },
   최종: { 긍정: '피해 있음 — 관세 부과 확정', 부정: '피해 없음 — 관세 부과 안 함' },
 };
+// ITC 판정 원문 인용(11-29): 첫 판정 문장은 결론 절('would be likely to lead to continuation or recurrence of material injury')이 200자 뒤에 온다
+// (701-525 용접 강관 관보 인용이 'antidumping duty orders o'에서 잘렸다) — 길면 '판정 주체 determines … that 결론 절'로 줄인다
+const ITC_OUTCOME = /would (?:not )?be likely to lead to (?:the )?continuation or recurrence of (?:material )?injury|(?:is|are) (?:not )?(?:materially injured|threatened with material injury)|(?:no )?reasonable indication|(?:is|are) negligible/i;
+export function itcQuote(q, n) {
+  const s = String(q ?? '');
+  if (s.length <= n) return s;
+  const m = ITC_OUTCOME.exec(s);
+  if (!m || m.index + m[0].length <= n) return s.slice(0, n);
+  const at = s.lastIndexOf(' that ', m.index);
+  const from = at >= 0 && m.index - at <= 300 ? at + 1 : Math.max(0, m.index - 200);
+  const d = /\b(?:determines?|determined|finds?|found)\b/i.exec(s.slice(0, from));
+  const upto = d ? s.slice(0, d.index + d[0].length) : '';
+  const head = !d ? '…' : upto.length > 80 ? `… ${upto.slice(-80).replace(/^\S*\s/, '')} …` : `${upto} …`;
+  return `${head} ${s.slice(from, m.index + m[0].length)} …`;
+}
 export function itcText(o) {
   if (!o?.korea) return '';
   const label = o.korea === '섞임' ? '한국 관련 결과가 둘 이상(긍정·부정) — 원문 확인' : ITC_LABEL[o.phase]?.[o.korea] ?? o.korea;
@@ -989,7 +1004,7 @@ export async function tradeRemedies(ctx, args) {
     out.push(`\n[미국 상무부·ITC 고시 · 최근 45일] ${fr.length}건 · 본문에 출입처 이름 ${fr.filter((x) => (x.named ?? []).length).length}건`);
     for (const x of sorted.slice(0, limit)) {
       out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date} · ${x.stage}${x.section337 ? ' · 337조' : ''} · ${x.title}`);
-      if (x.itcOutcome?.korea) out.push(`   ITC ${x.itcOutcome.phase} 판정: ${itcText(x.itcOutcome)} — 원문 "${String(x.itcOutcome.quote ?? '').slice(0, 220)}"`);
+      if (x.itcOutcome?.korea) out.push(`   ITC ${x.itcOutcome.phase} 판정: ${itcText(x.itcOutcome)} — 원문 "${itcQuote(x.itcOutcome.quote, 220)}"`);
       if (x.rateChange?.length) out.push(`   세율 크게 바뀜: ${rateChangeText(x)}`);
       if (x.rateTable) out.push(`   세율${rateText(x).replace(/^ · /, ' — ')}`);
       for (const n of (x.named ?? []).slice(0, 5)) out.push(`   본문의 ${n.company}(${n.mentions}곳): ${n.lines.map((l) => `"${l}"`).join(' / ')}`);

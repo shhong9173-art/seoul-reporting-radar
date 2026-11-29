@@ -11,7 +11,7 @@ import { handleMcp, TOOLS } from '../cloudflare/mcp.mjs';
 import { LINK_LINE, RadarStore, packageLinks } from '../cloudflare/store.mjs';
 import { annotateHandled, codesOf, companiesIn, companiesInSlow, ledgerEntries, matchHandled } from '../cloudflare/handled.mjs';
 import { watchByPrefix, watchFromPackage } from '../cloudflare/review.mjs';
-import { alertAge, deskType, sameFilingKey, sameRecallKey } from '../cloudflare/desk.mjs';
+import { alertAge, deskType, sameFilingKey, sameItcKey, sameRecallKey } from '../cloudflare/desk.mjs';
 import { browserFileUpload, browserFiles, browserUpload, lastBrowserSlot } from '../cloudflare/local_browser.mjs';
 import { checkCandidate } from '../cloudflare/scoring.mjs';
 import { readZip } from '../cloudflare/zip.mjs';
@@ -1350,6 +1350,34 @@ test('단독 데스크: 같은 미국 리콜을 단독 후보 심사와 미국 �
   const ur = (await call('us_recalls', { company: 'GV80' }, { path: `/mcp/${TOKEN}`, env })).text;
   assert.match(ur, /26V766000 · 제네시스\(제조사\(출입처 브랜드\)\) · Samjin Jeonggong\(부품 공급사\(원보고서, 한국 소재\)\)\n/);
   assert.match(ur, /원보고서 공급사 칸\(원문\): Samjin Jeonggong \(Upper Arm & Knuckle ti \(Korea, Republic Of/);
+});
+
+test('단독 데스크: 같은 ITC 판정을 EDIS 문서와 관보 고시가 따로 잡으면 관보 줄을 남기고, 인용은 결론 절까지(11-29 701-525 용접 강관)', async () => {
+  const { itcQuote } = await import('../cloudflare/overseas.mjs');
+  const q = "Commission (``Commission'') determines, pursuant to the Tariff Act of 1930 (``the Act''), that revocation of the countervailing duty order on welded line pipe from Turkey and antidumping duty orders on welded line pipe from South Korea and Turkey would be likely to lead to continuation or recurrence of material injury to an industry in the United States within a reasonably foreseeable time.";
+  assert.equal(itcQuote(q, 200), "Commission (``Commission'') determines … that revocation of the countervailing duty order on welded line pipe from Turkey and antidumping duty orders on welded line pipe from South Korea and Turkey would be likely to lead to continuation or recurrence of material injury …");
+  assert.equal(itcQuote('determines that revocation of the order on X from Korea would not be likely to lead to continuation', 200), 'determines that revocation of the order on X from Korea would not be likely to lead to continuation');
+  assert.equal(itcQuote('x'.repeat(250), 200), 'x'.repeat(200));   // 결론 절이 없으면 예전처럼 자른다
+  assert.equal(sameItcKey({ id: 'edis:1', fact: 'USITC 701-525 Notice: Determinations — 제출 USITC · 사건 「Welded Line Pipe from South Korea and Turkey; Inv. No. 701-TA-525」' }),
+    sameItcKey({ id: 'fr:2026-24047', fact: '미국 ITC 일몰 재심 판정: Welded Line Pipe From South Korea and Turkey; Determinations — 한국산 관세 유지' }));
+  assert.equal(sameItcKey({ id: 'edis:2', fact: 'USITC 701-525 Opinion, Commission: — 제출 USITC · 사건 「Welded Line Pipe from South Korea and Turkey; Inv.」' }), null);   // 판정 공고만
+  const env = PRIVATE().env;
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  const day = new Date(now + 9 * 3600000 - 86400000).toISOString().slice(0, 10);
+  const fr = { id: 'fr:2026-24047', date: day, stage: '기타', agency: 'International Trade Commission', beatProduct: true, named: [], firstSeen: iso(2),
+    title: 'Welded Line Pipe From South Korea and Turkey; Determinations', url: 'https://www.federalregister.gov/documents/2026/11/27/2026-24047/welded-line-pipe-from-south-korea-and-turkey-determinations',
+    itcOutcome: { phase: '일몰 재심', korea: '긍정', quote: q, dissent: [] } };
+  const edis = { id: 'edis:901574', pageId: 'edis', country: '미국', tier: 'B', label: 'USITC 701-525 Notice', url: 'https://edis.usitc.gov/data/document/901574', detectedAt: iso(80),
+    text: 'Determinations — 제출 USITC · 접수 2026/11/23 12:31:00 · 사건 「Welded Line Pipe from South Korea and Turkey; Inv. No. 701-TA-525 and 731-TA-1260-1261 (Review 2)」 · 한국 조사 위원회 판정' };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: iso(1), checks: [], quotas: [], federalRegister: [fr], events: [edis] }) }), env, {})).status, 200);
+  const fresh = (await call('scoop_desk', { company: 'Welded', days: 14 }, { path: `/mcp/${TOKEN}`, env })).text.split('[1. 새 후보')[1].split('\n[')[0];
+  assert.equal((fresh.match(/^- /gm) ?? []).length, 1, fresh);
+  assert.match(fresh, /미국 ITC[^\n]* 일몰 재심 판정: Welded Line Pipe From South Korea and Turkey; Determinations — 한국산 관세 유지[^\n]* · 원문 "Commission \(``Commission''\) determines … that revocation[^\n]*would be likely to lead to continuation or recurrence of material injury …"/);
+  assert.match(fresh, /같은 판정을 먼저 잡은 ITC 문서\(EDIS\) 줄 1건 더\(접음\): 미국 ITC \d\d-\d\d \d\d:\d\d https:\/\/edis\.usitc\.gov\/data\/document\/901574 · id edis:901574/);
+  const t = await call('trade_remedies', { section: 'us', company: 'Welded' }, { path: `/mcp/${TOKEN}`, env });
+  assert.match(t.text, /ITC 일몰 재심 판정: [^\n]* — 원문 "Commission \(``Commission''\) determines … that revocation[^\n]*material injury …"/);
 });
 
 test('scoop candidates: business-report number clues (DART_METRIC) are leads, not the filing type on top of the desk', async () => {

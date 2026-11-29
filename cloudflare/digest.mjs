@@ -15,7 +15,7 @@ import { peerLines } from './radar_tools.mjs';
 import { basisNote, classLabel, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { complaintCatchallOnly, complaintTier, dgtrCaseNote, dgtrDocNote, staleNoticeLine, staleNoticeNote, attachmentOutline, buildingLine, retierPermit, factoryEventText, identityNote, itcText, mediationPast, memoGloss, dedupePermits, plantGone, productKo, productOf, rateChangeText, rateText, reverseClip, reverseNumbersNote, tradePoint } from './overseas.mjs';
+import { complaintCatchallOnly, complaintTier, dgtrCaseNote, dgtrDocNote, staleNoticeLine, staleNoticeNote, attachmentOutline, buildingLine, retierPermit, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, dedupePermits, plantGone, productKo, productOf, rateChangeText, rateText, reverseClip, reverseNumbersNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -975,7 +975,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       const who = linked.length ? linked : byProduct.get(productOf(x.title)) ?? [];
       const tierI = itc.korea === '부정' || (itc.korea === '긍정' && itc.phase === '최종') ? 'A' : 'B';
       push(tierI, W['trade-remedy'], { kind: '미국 ITC 피해 판정', ruling: true, id: x.id, date: x.date, company: who.join('·') || '한국산',
-        fact: `미국 ITC${aheadOf(x)} ${itc.phase} 판정: ${x.title} — ${itcText(itc)}${who.length && !linked.length ? ` · 같은 품목 상무부 고시의 출입처: ${who.join('·')}` : ''} · 원문 "${String(itc.quote ?? '').slice(0, 200)}"`,
+        fact: `미국 ITC${aheadOf(x)} ${itc.phase} 판정: ${x.title} — ${itcText(itc)}${who.length && !linked.length ? ` · 같은 품목 상무부 고시의 출입처: ${who.join('·')}` : ''} · 원문 "${itcQuote(itc.quote, 200)}"`,
         // 11-27: 출입처 이름이 없는 판정(「Welded Line Pipe From South Korea and Turkey; Determinations」 일몰 재심 유지)은 '검색 낱말을 정할 수 없어'
         // 자동 대조를 안 했다 — 품목 한국어 이름(강관)을 주어로, 기사 제목의 '한국'(韓)을 필수로 찾는다(일본·태국 무역구제 공고와 같은 꼴)
         url: x.url, check: itcHint(who[0], x.title, itc) });
