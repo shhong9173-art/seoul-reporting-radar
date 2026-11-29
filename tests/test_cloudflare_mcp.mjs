@@ -1321,7 +1321,7 @@ test('단독 데스크: 자회사·지주가 같은 날 같은 내용으로 따�
   assert.equal((fresh.match(/전자급 과산화수소/g) ?? []).length, 1);
   assert.match(fresh, /\n   같은 날 같은 내용 공시 1건 더\(접음\): OCI(홀딩스)? https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=202611248005(04|39) · id clue:oci(h)?/);
   assert.match(fresh, /반도체용 인산/);                                // 내용이 다른 공시는 그대로
-  assert.match(desk, /같은 날 같은 종류·같은 원문 1건 접음/);
+  assert.match(desk, /\] \d+건 \(같은 사건의 다른 줄 1건 접음\)/);   // 같은 날 같은 '주요내용' 공시(11-29부터 접은 까닭을 나눠 적음)
   assert.equal(sameFilingKey({ date: day, fact: '제목 X · 주요내용 짧음' }), null);
   // 11-29: 같은 미국 리콜(GV80 26V766000)이 단독 후보 심사 줄과 미국 리콜 줄로 두 줄 — 캠페인 번호가 같으면 한 줄
   assert.equal(sameRecallKey({ id: 'nhtsa:26V766000', url: 'https://www.nhtsa.gov/recalls?nhtsaId=26V766' }), 'recall|26V766');
@@ -1348,6 +1348,7 @@ test('단독 데스크: 같은 미국 리콜을 단독 후보 심사와 미국 �
   }
   const fresh = (await call('scoop_desk', {}, { path: `/mcp/${TOKEN}`, env })).text.split('[1. 새 후보')[1].split('\n[')[0];
   assert.equal((fresh.match(/^- /gm) ?? []).length, 1, fresh);   // 한 줄로
+  assert.match(fresh, /^ — 실적 있는 유형부터\] 1건 \(같은 사건의 다른 줄 1건 접음\)/);
   assert.match(fresh, /미국 리콜[^\n]*\n[^\n]*GV80 2026[\s\S]*같은 리콜을 다른 감시가 잡은 줄 1건 더\(접음\): 현대차 https:\/\/api\.nhtsa\.gov\/recalls\/campaignNumber\?campaignNumber=26V766000 · id clue:39992caf167862fe/);
   // 원보고서 공급사 이름 칸이 40자에서 잘린 조각('… (Upper Arm & Knuckle ti')은 이름에서 뺀다 — 원보고서 원문 줄은 그대로
   assert.match(fresh, /미국 리콜\(NHTSA 전체\) · 제네시스·Samjin Jeonggong\n/);
