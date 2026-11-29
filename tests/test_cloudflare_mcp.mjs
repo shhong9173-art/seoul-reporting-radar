@@ -1324,6 +1324,26 @@ test('단독 데스크: 자회사·지주가 같은 날 같은 내용으로 따�
   assert.equal(sameRecallKey({ id: 'x', fact: 'DART 공시' }), null);
 });
 
+test('단독 데스크: 같은 미국 리콜을 단독 후보 심사와 미국 리콜 감시가 따로 잡으면 미국 리콜 줄을 남긴다(11-29 GV80 26V766000)', async () => {
+  const env = PRIVATE().env;
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  const day = new Date(now + 9 * 3600000 - 86400000).toISOString().slice(0, 10);
+  const screen = { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: [
+    { id: 'clue:39992caf167862fe', kind: '리콜', source: '해외 원자료', company: '현대차', title: '미국 리콜 26V766000 · GV80 · 국내 동일 부품/시정조치 대조 필요',
+      verdict: '미보도 후보', published: day, firstSeen: iso(3), url: 'https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V766000' }] };
+  const recalls = { schema: 'us_recalls/v1', generatedAt: iso(1), checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok', rows: 1 }], investigations: [],
+    recalls: [{ id: 'nhtsa:26V766000', campaign: '26V766000', received: day, makes: ['GENESIS'], models: 'GV80 2026', component: 'SUSPENSION:FRONT:CONTROL ARM:UPPER BALL JOINT',
+      affected: 188, defect: 'The front-left upper control arm ball joint may detach from the steering knuckle.', url: 'https://www.nhtsa.gov/recalls?nhtsaId=26V766',
+      why: [{ role: '제조사(출입처 브랜드)', beat: '현대차', name: '제네시스' }], firstSeen: iso(2), isNew: true }] };
+  for (const [name, doc] of [['scoop-screen', screen], ['us-recalls', recalls]]) {
+    assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  }
+  const fresh = (await call('scoop_desk', {}, { path: `/mcp/${TOKEN}`, env })).text.split('[1. 새 후보')[1].split('\n[')[0];
+  assert.equal((fresh.match(/^- /gm) ?? []).length, 1, fresh);   // 한 줄로
+  assert.match(fresh, /미국 리콜[^\n]*\n[^\n]*GV80 2026[\s\S]*같은 리콜을 다른 감시가 잡은 줄 1건 더\(접음\): 현대차 https:\/\/api\.nhtsa\.gov\/recalls\/campaignNumber\?campaignNumber=26V766000 · id clue:39992caf167862fe/);
+});
+
 test('scoop candidates: business-report number clues (DART_METRIC) are leads, not the filing type on top of the desk', async () => {
   // 11-22 운영: SK이노베이션 '해외판매'(SK온 3분기 누적 5,643,930→5,090,699백만원)·금호석유화학 '하 역/서비스'가 공시 주소만으로
   // 단독 데스크 '공시(정정 중 큰 변경·소송·계약)' 실적 유형 맨 위에 6일째 떴다 — 정기보고서 표 숫자 비교라 취재 단서(11-18 기자 결정)

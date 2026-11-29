@@ -178,7 +178,18 @@ export async function scoopDesk(ctx, args) {
   const byBody = new Map();
   for (const r of main) {
     const bk = sameFilingKey(r.x) ?? sameRecallKey(r.x);
-    if (bk && byBody.has(bk)) { (byBody.get(bk).same ??= []).push(r); folded += 1; continue; }
+    // 같은 리콜이면 원천 줄(미국 리콜 감시 — 대상 대수·부품·공급사)을 남기고 단독 후보 심사 줄(clue:)을 접는다(#1201 첫 화면은 clue 줄이 남았다)
+    const prim = bk && byBody.get(bk);
+    if (prim && bk.startsWith('recall|') && String(prim.x.id).startsWith('clue:') && !String(r.x.id).startsWith('clue:')) {
+      const at = shown.indexOf(prim);
+      r.same = [...(prim.same ?? []), prim];
+      delete prim.same;
+      if (at >= 0) shown[at] = r;
+      byBody.set(bk, r);
+      folded += 1;
+      continue;
+    }
+    if (prim) { (prim.same ??= []).push(r); folded += 1; continue; }
     if (bk) byBody.set(bk, r);
     // 해외 목록 줄은 같은 조사가 제목 줄·상태 줄·나라 줄로 따로 잡힌다 — 같은 원문 주소는 한 줄만
     const listRow = r.type.key === 'foreignlist' && r.x.url;
