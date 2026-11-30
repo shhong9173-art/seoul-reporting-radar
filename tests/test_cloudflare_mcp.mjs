@@ -6528,7 +6528,10 @@ test('kr local notices: a beat plant notice in a city is A, a city baseline is h
     tier: 'A', url: 'http://eminwon.ulju.ulsan.kr/emwp/gov/mogaha/ntis/web/ofr/action/OfrAction.do?method=selectOfrNotAncmt&not_ancmt_mgt_no=68118',
     firstSeen: '2026-10-25T06:30:00+09:00', baseline: false, isNew: true, ...extra });
   const doc = { schema: 'kr_local/v1', generatedAt: '2026-10-25T06:30:00+09:00', status: 'partial', rules: ['제목만 본다.'],
-    checks: [{ source: '울주군', status: 'ok', returned: 60 }, { source: '포항시', status: 'failed', error: 'ReadTimeout' }],
+    checks: [{ source: '울주군', status: 'ok', returned: 60 }, { source: '포항시', status: 'failed', error: 'ReadTimeout' },
+      // 11-30: '일부'에도 수집기가 적은 이유를 붙인다(양산·구미·청주·순천 '일부'만 보여 왜인지 몰랐다)
+      { source: '순천시', status: 'partial', returned: 10, error: '최신 10건 안에 지난 실행 공고가 없음 — 그 사이 공고 일부 미확인', via: '기자 컴퓨터 브라우저 수집 2026-10-25T06:00 KST' },
+      { source: '구미시', status: 'partial', returned: 10 }],
     items: [it('local:울주군:68118'),
       it('local:당진시:1', { city: '당진시', title: '현대제철 옛 공고', company: '현대제철', companies: ['현대제철'], baseline: true, isNew: false }),
       it('local:여수시:2', { city: '여수시', title: '여수국가산업단지 계획 변경 승인 고시', company: null, companies: [], tier: 'C' }),
@@ -6540,9 +6543,9 @@ test('kr local notices: a beat plant notice in a city is A, a city baseline is h
   assert.doesNotMatch(r.text, /현대제철 옛 공고/);
   assert.match(r.text, /지자체 고시·공고: 일부 실패 1건\(포항시\)|지자체 고시·공고: 일부/);
   const t = await call('kr_official', { section: 'local' }, opts);
-  assert.match(t.text, /\[지자체 고시·공고 · 출입처 공장 시·군 2곳 새올 목록 · 처음 본 날 최근 30일\] 출입처 관련 2건 · 참고\(제철소·산업단지 계획 등\) 1건/);
+  assert.match(t.text, /\[지자체 고시·공고 · 출입처 공장 시·군 4곳 새올 목록 · 처음 본 날 최근 30일\] 출입처 관련 2건 · 참고\(제철소·산업단지 계획 등\) 1건/);
   assert.match(t.text, /- \[첫 조회 기준선\] 2026-10-25 · 당진시 · 현대제철 · A/);
-  assert.match(t.text, /미확인\(0건 아님\): 포항시\(ReadTimeout\)/);
+  assert.match(t.text, /미확인\(0건 아님\): 포항시\(ReadTimeout\), 순천시\(일부 — 최신 10건 안에 지난 실행 공고가 없음 — 그 사이 공고 일부 미확인\), 구미시\(일부\)/);
   assert.match(t.text, /이 시·군의 출입처 공장: 고려아연·LS MnM·현대차/);
   assert.doesNotMatch((await call('kr_official', { section: 'local', company: '예산' }, opts)).text, /양수인가/);
   assert.doesNotMatch((await call('radar_today', { hours: 72, include_minor: true }, opts)).text, /양수인가/);
