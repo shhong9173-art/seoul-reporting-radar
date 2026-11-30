@@ -255,7 +255,7 @@ export async function scoopDesk(ctx, args) {
     const pace = /^fr:/.test(String(x.id)) ? rivalPaceLine(d.rev, nowMs) : '';
     if (pace) out.push(`   ${pace}`);
     if (x.ask) out.push(`   물을 것: ${x.ask}`);
-    const press = pressLines(r.rec, kstStamp(d.press?.generatedAt), d.press?.generatedAt);
+    const press = pressLines(r.rec, kstStamp(d.press?.generatedAt), d.press?.generatedAt, x.fact);
     // 11-22: 자동 대조 기록이 없는 까닭이 셋이다 — 단독 후보 심사가 따로 대조한 것(줄에 그 판정이 있다), 대조 낱말을 정할 수 없는 종류
     // (해외 페이지 '+ Coming Soon' 같은 판매 상태 문구 — 기아 텔루라이드 11-18 A가 나흘째 '아직 대조 전'), 낱말은 있는데 다음 실행 전인 것.
     // 셋 다 '아직 대조 전'으로 적어 곧 자동 대조가 될 것처럼 읽혔다.

@@ -2055,7 +2055,7 @@ export async function radarItems(request, env, deps = {}) {
 const PRESS_RANK = { '미보도 후보': 0, 미확인: 1, '관련 보도 있음': 2, '같은 수치 선행': 2 };
 // 항목마다 자기 대조 시각을 쓴다(11-09: 11-05 강관·후판 관보 항목은 72시간 대조 범위를 벗어나 08:50에 다시 대조되지 않았는데,
 // 이전 결과(바뀌기 전 낱말 '현대제철 관세 보조금')가 '자동 11-09 08:50'으로 보였다).
-export function pressLines(r, stamp, docAt) {
+export function pressLines(r, stamp, docAt, fact = '') {
   if (!r) return [];
   const at = Date.parse(r.checkedAt ?? '');
   const own = Number.isFinite(at) ? kstStamp(r.checkedAt) : stamp;
@@ -2084,12 +2084,25 @@ export function pressLines(r, stamp, docAt) {
   const sameNum = ev.filter((e) => !e.before && e.numbers?.found?.length).length;
   const numSum = r.verdict === '관련 보도 있음' && sameNum ? ` · 제목 숫자까지 항목과 같은 기사 ${sameNum}건 — 같은 사건일 가능성 높음` : '';
   return [`   보도 대조(자동 ${own}): ${r.verdict}${tail}${was}${numSum}${again}${stale}`,
-    ...shown.map((e) => `     ↳ ${e.date ?? '날짜?'} [${e.channel}] ${e.title}${e.url ? ` ${e.url}` : ''}${evidenceNote(e, r.verdict)}${numberNote(e)}`)];
+    ...shown.map((e) => `     ↳ ${e.date ?? '날짜?'} [${e.channel}] ${e.title}${e.url ? ` ${e.url}` : ''}${evidenceNote(e, r.verdict)}${numberNote(e, fact)}`)];
 }
-function numberNote(e) {
+// 11-30: 항목은 세율을 범위로 적는데(일본 BPA '세율 2.4~8.7%') 기사 제목은 업체 하나의 세율('7% 반덤핑 관세')을 쓴다 — 범위 안이면
+// '다름'이 아니다. 제목의 % 숫자가 모두 항목에 적힌 범위 안에 들 때만 그렇게 적는다(다른 숫자가 섞이면 그대로 '다름').
+const PCT_RANGE = /(\d+(?:\.\d+)?)\s*%?\s*[~∼～–-]\s*(\d+(?:\.\d+)?)\s*%/g;
+export function pctRanges(text) {
+  return [...String(text ?? '').matchAll(PCT_RANGE)].map((m) => [Number(m[1]), Number(m[2])]).filter(([lo, hi]) => lo < hi);
+}
+function numberNote(e, fact = '') {
   const n = e.numbers;
   if (!n?.article?.length) return '';
-  return n.found?.length ? ` (숫자 ${n.found.join('·')} 항목과 같음)` : ` (숫자 ${n.article.join('·')} — 항목 숫자와 다름, 다른 건일 수 있음)`;
+  if (n.found?.length) return ` (숫자 ${n.found.join('·')} 항목과 같음)`;
+  const ranges = pctRanges(fact);
+  const inRange = (a) => { const m = /^(\d+(?:\.\d+)?)\s*[%％]$/.exec(String(a).trim()); return m && ranges.some(([lo, hi]) => Number(m[1]) >= lo && Number(m[1]) <= hi); };
+  if (ranges.length && n.article.every(inRange)) {
+    const hit = ranges.filter(([lo, hi]) => n.article.some((a) => { const v = Number(String(a).replace(/[^\d.]/g, '')); return v >= lo && v <= hi; }));
+    return ` (숫자 ${n.article.join('·')} — 항목 세율 범위 ${hit.map(([lo, hi]) => `${lo}~${hi}%`).join('·')} 안, 업체 하나의 세율일 수 있음 — 원문 업체별 표로 확인)`;
+  }
+  return ` (숫자 ${n.article.join('·')} — 항목 숫자와 다름, 다른 건일 수 있음)`;
 }
 // 근거 줄 꼬리표. 미보도 후보에 붙은 근거는 모두 판정에 안 센 약한 근거다 — 꼬리표가 없으면 뒷받침 기사로 읽힌다
 // (10-31 운영: 퍼스트솔라 10-Q 항목에 「한화솔루션, ESS·태양전지 특허 폭증」이 꼬리표 없이 붙었다 — 퍼스트솔라 없음).
@@ -2709,7 +2722,7 @@ export async function radarTodayText(ctx, args) {
       if (/^fr:/.test(String(x.id)) && (x.tier === 'A' || x.tier === 'B') && rivalPaceLine(rev, d.now.getTime())) block.push(`   ${rivalPaceLine(rev, d.now.getTime())}`);
       if (x.next) block.push(`   〔기사 준비〕 다음 절차: ${x.next}`);
       if (x.ask) block.push(`   물을 것: ${x.ask}`);
-      block.push(...pressLines(checked.get(String(x.id)), kstStamp(press?.generatedAt), press?.generatedAt));
+      block.push(...pressLines(checked.get(String(x.id)), kstStamp(press?.generatedAt), press?.generatedAt, x.fact));
       const w = d.wrote?.get(String(x.id));
       block.push(`   ${x.url ? `원문: ${x.url} · ` : ''}자세히: ${x.tool} · id ${x.id}${judged.get(x.id) ? ` 〔판정: ${judged.get(x.id)}〕` : ''}${ledgerMark(x)}${w ? ` 〔기자 기사(자동 대조) ${String(w.published).slice(5, 10)} 「${String(w.title).slice(0, 40)}」〕` : ''}${x.alert ? ` 〔즉시 알림 대상: ${x.alert}〕` : ''}${x.leadFrom ? ' 〔취재 단서 — 감시 등급 A였지만 단독 후보에서 내림(11-18)〕' : ''}`);
       const size = block.reduce((a, l) => a + l.length + 1, 0);
