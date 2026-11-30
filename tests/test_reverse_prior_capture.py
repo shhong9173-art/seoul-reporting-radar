@@ -308,6 +308,18 @@ class Capture(unittest.TestCase):
         verdict, best, _ = v("[단독] LS전선, 영국에 해저케이블 법인 세운다", "LS전선", "2026-11-03T09:00:00+09:00")
         self.assertEqual((verdict, best["id"]), ("먼저 잡은 후보", "ch:ls"))
 
+    def test_ai_and_latin_words_inside_other_words_are_not_event_words_11_30(self):
+        # 11-30: 「[단독분석] 철강 4사 AI 전환 투자, 현대제철·포스코가 택한 길」 ↔ ROZE AI INC. F-1/A가 '먼저 잡은 후보'(겹친 낱말 공장·생산·AI)
+        items = [r.mem("partner-filings", "edgar:roze", ["포스코"], "EDGAR ROZE AI INC. (RZAI) F-1/A AMENDMENT — factory production plans with POSCO steel",
+                       "2026-11-26T07:00:00+09:00"),
+                 r.mem("partner-filings", "edgar:main", ["현대제철"], "EDGAR MAINSTREET CORP 8-K — HYUNDAI STEEL supply", "2026-11-26T07:00:00+09:00")]
+        verdict, best, _ = r.match({"title": "[단독분석] 철강 4사 AI 전환 투자, 현대제철·포스코가 택한 길", "companies": ["현대제철", "포스코"],
+                                    "published": "2026-11-28T06:00:00+09:00"}, items)
+        self.assertEqual(verdict, "같은 회사 항목만")
+        self.assertTrue(r.has_word("HVDC", "LS Cable HVDC order"))
+        self.assertFalse(r.has_word("EV", "EVENT DEVELOPMENT"))
+        self.assertTrue(r.has_word("해저케이블", "해저케이블법인"))
+
     def test_article_numbers_are_checked_against_the_radar_text(self):
         # 11-09: '먼저 잡은 후보'에 같은 분야 다른 사실이 섞인다 — 기사 제목 숫자가 레이더 원문(관보 표 세율)에도 있는지 붙인다
         docs = {"trade-remedy": {"federalRegister": [
