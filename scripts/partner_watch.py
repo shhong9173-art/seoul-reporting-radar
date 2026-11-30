@@ -342,6 +342,13 @@ def hkex(partner, start, end, *, get=None):
 
 # ---------- EDGAR ----------
 
+def own_filer(filer, beat_names):
+    """제출자 이름이 출입처 영문명(질의 문구) 중 하나와 낱말 단위로 맞으면 출입처 자신의 공시다.
+    12-01 partner_filings: 포스코홀딩스 6-K(11-30 분기 보고서 주석의 현대차그룹 루이지애나 제철소 투자)가 'Hyundai Motor'·'Hyundai Steel'·'SeAH'
+    질의로 잡혀 [신규]로 떴다 — 예전엔 잡힌 질의 문구로만 자기 공시를 걸렀다. 국문 원문은 DART 감시가 본다."""
+    return any(re.search(rf"\b{re.escape(ph)}\b", str(filer or ""), re.I) for ph in beat_names)
+
+
 def edgar_search(phrase, start, end, *, get=None):
     return get_json("https://efts.sec.gov/LATEST/search-index",
                     params={"q": f'"{phrase}"', "dateRange": "custom", "startdt": start, "enddt": end, "forms": FORMS},
@@ -429,6 +436,11 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, snippet_budget=2
                           "relation": p["relation"], "relationEvidence": p["evidence"], "date": a["date"], "time": a["time"],
                           "title": a["title"], "category": a["category"], "url": a["url"], "flags": flags,
                           **({"routine": routine} if routine else {}), "firstSeen": old.get("firstSeen") or stamp}
+    beat_names = [ph for _, ph in cfg.get("edgarPhrases", [])]
+    # 저장분 중 출입처 자신의 공시(이 규칙 전에 다른 출입처 이름으로 잡힌 것)는 화면에서 뺀다
+    for it in items.values():
+        if it.get("source") == "EDGAR" and own_filer(it.get("filer"), beat_names):
+            it["noise"] = "출입처 자신의 공시 — 국문 원문은 DART 감시가 본다"
     # 감시 도중 더한 문구(11-01 석유화학·정유 6곳): 그 문구로만 처음 잡힌, NEW_DAYS보다 오래된 공시는 기준선
     known = {c.get("target") for c in (previous or {}).get("checks") or [] if c.get("source") == "EDGAR" and c.get("status") == "ok"}
     new_from = (now - dt.timedelta(days=NEW_DAYS)).strftime("%Y-%m-%d")
@@ -445,8 +457,8 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, snippet_budget=2
         hits = edgar_hits(body, phrase)
         kept = 0
         for h in hits:
-            if re.search(rf"\b{re.escape(phrase)}\b", h["filer"], re.I):
-                continue  # the beat company's own filing (e.g. POSCO Holdings 6-K); whole-phrase match only
+            if own_filer(h["filer"], beat_names):
+                continue  # a beat company's own filing (e.g. POSCO Holdings 6-K) — 다른 출입처 이름으로 잡혀도; whole-phrase match only
             kept += 1
             old = items.get(h["id"], {})
             beats = sorted(set(old.get("beat", [])) | {beat})
