@@ -638,6 +638,13 @@ test('MS949 pages decode through the built-in CP949 table', async () => {
   const meta = new TextEncoder().encode('<meta charset="euc-kr">');
   const mixed = new Uint8Array([...meta, 0xb0, 0xa1]);
   assert.ok(decodeBytes(mixed, 'text/html').text.endsWith('가'));
+  // 11-30: euc-kr이라 적혔지만 실제 UTF-8인 문서(OpenDART 거래소 공시 원문)는 UTF-8로
+  const lie = new TextEncoder().encode('<meta content="text/html; charset=euc-kr">변경전 최영일(각자 대표이사)');
+  const got = decodeBytes(lie, '');
+  assert.ok(got.text.endsWith('변경전 최영일(각자 대표이사)'));
+  assert.match(got.charset, /실제 UTF-8/);
+  assert.match(decodeBytes(lie, 'text/html; charset=EUC-KR').charset, /실제 UTF-8/);
+  assert.equal(decodeBytes(new TextEncoder().encode('<meta charset="euc-kr">ascii only'), '').charset, 'euc-kr (CP949 표)');
 });
 
 test('zip reader handles stored and deflated entries', async () => {
