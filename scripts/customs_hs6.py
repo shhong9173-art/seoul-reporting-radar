@@ -39,7 +39,9 @@ TEAMS={"85":"전력·에너지","87":"자동차","40":"자동차","79":"철강·
 COUNTRIES={"":"전체국가","US":"미국","CN":"중국"}
 SOURCE="https://apis.data.go.kr/1220000/nitemtrade/getNitemtradeList"
 
-def verify_dataset(key,start,end,year,fetch=customs.fetch):
+def verify_dataset(key,start,end,year,fetch=customs.fetch,sleep=None):
+    import time
+    sleep=sleep or time.sleep
     if not key:raise ValueError("CUSTOMS_API_KEY missing")
     data=[]
     failed=[]
@@ -47,11 +49,22 @@ def verify_dataset(key,start,end,year,fetch=customs.fetch):
         # Split into 12-month windows. The official API's 6-digit code may
         # itself represent several finer national subheadings.
         # 12-01: 품목 하나가 실패해도 나머지는 남긴다(전에는 하나만 실패해도 전체 결과를 버렸다) — 실패한 품목은 failed에 적어 미확인으로
-        try:
-            months=fetch_category(key,code,start,end,fetch=fetch)
-            comparison=compare_years(months,target_year=year)
-            if not comparison.get("totals"):raise ValueError("Missing comparable period HS6 "+code)
-        except (RuntimeError,ValueError,OSError,TimeoutError) as exc:
+        # 12-01 첫 실행: 18개 중 2개(853720·390120)가 RuntimeError(HTTP·네트워크 또는 API 오류 코드) — 일시 오류는 잠깐 쉬고 한 번만 다시
+        exc=None
+        for attempt in (1,2):
+            try:
+                months=fetch_category(key,code,start,end,fetch=fetch)
+                comparison=compare_years(months,target_year=year)
+                if not comparison.get("totals"):raise ValueError("Missing comparable period HS6 "+code)
+                exc=None
+                break
+            except RuntimeError as e:
+                exc=e
+                if attempt==1:sleep(3)
+            except (ValueError,OSError,TimeoutError) as e:
+                exc=e
+                break
+        if exc is not None:
             failed.append({"hs6":code,"label":label,"errorType":type(exc).__name__})
             continue
         monthly={m:{"exportUsd":str(v.get("수출금액(달러)",0)),"exportKg":str(v.get("수출중량(kg)",0)),
