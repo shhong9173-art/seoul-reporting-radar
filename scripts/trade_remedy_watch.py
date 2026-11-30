@@ -1147,6 +1147,47 @@ def ca_gazette(now, *, get=None, sleep=time.sleep):
     return lines, errors, len(issues), read
 
 
+# 미국 관보의 232조(11-30): 대통령 포고문('Adjusting Imports of …' — 11-02 로봇·산업기계, 10-28 풍력터빈)·상무부 BIS 규칙·고시(09-24 폴리실리콘
+# 비축 제한)·ITA 고시(11-27 USMCA 자동차 원산지). 한국이라는 낱말이 없어도 출입 업종(철강·자동차·전선·변압기·폴리실리콘)에 바로 걸린다.
+# 'Section 232' 검색(공개 API)에서 FTZ 생산 신고·정보수집(OMB) 고시는 뺀다 — 11-30 탐침: 최근 3개월 42건 중 FTZ 26건.
+FR232_AGENCY = re.compile(r"Executive Office of the President|Industry and Security Bureau|International Trade Administration", re.I)
+FR232_SKIP = re.compile(r"^Agency Information Collection|Foreign-Trade Zone|Products of Canada", re.I)
+FR232_TYPE = {"Presidential Document": "대통령 포고문·명령", "Rule": "규칙", "Proposed Rule": "규칙안", "Notice": "고시"}
+FR232_PARSER = "fr-232-v1"
+
+
+def fr_232(now, *, get=None, days=45):
+    """연방관보 'Section 232' 문서 중 대통령·BIS·ITA 것 {'YYYY-MM-DD 미국 관보 종류 — 제목 (기관)': 주소}, 오류."""
+    if get is None:
+        import requests
+        get = requests.get
+    since = (now - dt.timedelta(days=days)).date().isoformat()
+    params = [("conditions[term]", '"Section 232"'), ("conditions[publication_date][gte]", since), ("order", "newest"), ("per_page", "100"),
+              ("fields[]", "title"), ("fields[]", "html_url"), ("fields[]", "publication_date"), ("fields[]", "type"), ("fields[]", "agency_names")]
+    try:
+        r = get(FR_API, params=params, headers={"User-Agent": UA, "Accept": "application/json"}, timeout=40)
+    except Exception as e:  # noqa: BLE001
+        return None, type(e).__name__
+    if r.status_code != 200:
+        return None, f"HTTP {r.status_code}"
+    try:
+        data = r.json()
+    except ValueError:
+        return None, "JSON 아님"
+    if not isinstance(data.get("results"), list):
+        return ({}, None) if data.get("count") == 0 else (None, "results 없음")
+    lines = {}
+    for d in data["results"]:
+        title = re.sub(r"\s+", " ", str(d.get("title") or "")).strip()
+        agencies = ", ".join(d.get("agency_names") or [])
+        if not title or FR232_SKIP.search(title) or FR232_SKIP.search(agencies) or not FR232_AGENCY.search(agencies):
+            continue
+        short = "대통령" if "President" in agencies else "상무부 BIS" if "Industry and Security" in agencies else "상무부 ITA"
+        kind = FR232_TYPE.get(str(d.get("type") or ""), str(d.get("type") or "문서"))
+        lines[f"{str(d.get('publication_date') or '')[:10]} 미국 관보 {kind} — {title[:300]} ({short})"] = str(d.get("html_url") or "") or None
+    return lines, None
+
+
 def foreign_pages(pages, previous, now, *, get=None, sleep=time.sleep, relay_token=None, browser=None):
     prev = {p["id"]: p for p in (previous or {}).get("pages", []) if isinstance(p, dict)}
     out, events = [], []
@@ -1179,6 +1220,19 @@ def foreign_pages(pages, previous, now, *, get=None, sleep=time.sleep, relay_tok
             rec.update(status="partial" if errs else "ok", lines=lines, docs=docs, checkedAt=now.isoformat(timespec="seconds"), parser=TR_PARSER,
                        note=f"관보 목록 {listed}일 · 새로 연 무역구제 고시 {opened}건", **({"error": "; ".join(errs[:2])} if errs else {}))
             if old.get("parser") == TR_PARSER:
+                for t in new_lines(lines, old.get("lines")):
+                    events.append({"id": f"{p['id']}:{t[:80]}", "pageId": p["id"], "country": p["country"], "label": p["label"],
+                                   "text": t, "url": lines[t] or p["url"], "detectedAt": now.isoformat(timespec="seconds")})
+            out.append(rec)
+            continue
+        if p.get("via") == "fr-232":
+            lines, err = fr_232(now, get=get)
+            if err:
+                rec.update(status="failed", error=err, lines=old.get("lines", {}), parser=old.get("parser"))
+                out.append(rec)
+                continue
+            rec.update(status="ok", lines=lines, checkedAt=now.isoformat(timespec="seconds"), parser=FR232_PARSER)
+            if old.get("parser") == FR232_PARSER:
                 for t in new_lines(lines, old.get("lines")):
                     events.append({"id": f"{p['id']}:{t[:80]}", "pageId": p["id"], "country": p["country"], "label": p["label"],
                                    "text": t, "url": lines[t] or p["url"], "detectedAt": now.isoformat(timespec="seconds")})

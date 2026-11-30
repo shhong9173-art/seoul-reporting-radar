@@ -7041,6 +7041,7 @@ test('주간 판정(11-21): 목록에서 빠진 항목도 id 앞말로 감시를
   assert.equal(watchByPrefix('mx-dof:Decreto por el que se modifica la Tarifa'), '무역구제');
   assert.equal(watchByPrefix('br-decom:Pneus de carga'), '무역구제');
   assert.equal(watchByPrefix('ca-gazette:2026-12-02 캐나다 관보 2부 — Order Amending'), '무역구제');
+  assert.equal(watchByPrefix('us-232:2026-12-03 미국 관보 대통령 포고문'), '무역구제');
   assert.equal(foreignGloss('br-decom', 'Pneus de carga Dumping (revisão) China, República da Coreia, Japão e Reino da Tailândia CGAR'),
     '포르투갈어 낱말 풀이: 재심 · 반덤핑 · 화물차·버스 타이어 · 한국 · 중국 · 일본 · 태국 (번역 아님 — 누가 거는 조치인지·문장 뜻은 원문)');
   assert.equal(foreignGloss('tw-ad-now', '碳鋼鋼板 中國大陸 巴西 韓國 5.80%～ 80.50% 105.08.22～116.09.13'),
