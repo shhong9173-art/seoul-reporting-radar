@@ -5548,6 +5548,10 @@ test('국회 회의록(assembly-minutes): 미설정은 0건 아님, A는 레이�
   const hit = items.items.find((x) => x.id === a.id);
   assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must], ['현대제철', ['중단', '국회'], undefined]);
   assert.equal(hit.check.since, '2026-11-09');   // 11-30: 회의록은 회의 날짜부터
+  const { assemblyWord: assemblyWordFor } = await import('../cloudflare/digest.mjs');
+  assert.equal(assemblyWordFor('석화계 구조조정 중인데 특히 울산 울주에 있는 S-OIL 등 몇 개 석화기업은 울주군이 지금 산업위기특별 지역이나 대응지역이 아닙니다'), '산업위기');
+  assert.equal(assemblyWordFor('석화 구조조정 일정'), '구조조정');
+  assert.equal(assemblyWordFor('현대제철 당진 공장의 가동 중단 문제'), '중단');
   assert.equal(items.items.find((x) => x.id === 'napdoc:150001')?.check?.since, undefined);   // 서면질의·답변서는 올라온 날(처음 공개) 그대로
   const k = await call('kr_official', { section: 'assembly' }, opts);
   assert.match(k.text, /\[국회 회의록 · 열린국회정보 위원회·국정감사 회의록 · 확인 [^\]]+\] 1건\n원천: 열린국회정보 회의록\(위원회·국정감사\) ok\(지켜보는 회의록 12, 새 12, 읽음 12\/12, 파일 아직 안 올라옴 3\(날마다 다시 — 0건 아님\)\) · 위원회 산업통상자원중소벤처기업·정무\(소위 포함\)\n국정감사 서면질의·답변서\(회의록 부록\): 지켜보는 국정감사 회의 29곳 중 부록 올라옴 0 — 아직 안 올라옴\(0건 아님\)\n국정감사 결과·처리결과보고서: 지켜보는 위원회 목록 61건 · 새 1 · 읽음 1 · 파일 아직 안 열림 1\(날마다 다시\)\n/);
