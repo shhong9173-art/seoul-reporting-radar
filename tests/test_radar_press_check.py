@@ -152,7 +152,8 @@ class Run(unittest.TestCase):
         never = dict(pipe, id="fr:never")
         prev = {"items": [{"id": "fr:2026-22630", "verdict": "관련 보도 있음", "queries": ["현대제철 관세", "현대제철 관세 보조금"],
                            "checkedAt": "2026-10-25T00:29:00+09:00", "firstVerdict": "미보도 후보", "firstCheckedAt": "2026-10-24T08:50:00+09:00"},
-                          {"id": "fr:same", "verdict": "미보도 후보", "queries": ["현대제철 관세", "현대제철 관세 판정"], "checkedAt": "2026-10-25T00:29:00+09:00"}]}
+                          {"id": "fr:same", "verdict": "미보도 후보", "queries": ["현대제철 관세", "현대제철 관세 판정"], "checkedAt": "2026-10-25T00:29:00+09:00",
+                           "judge": rpc.ss.JUDGE_VERSION}]}
         seen = []
         news = [article("美, 현대제철 강관 반덤핑 4.20% 확정", "2026-10-24")]
         with patch.dict(os.environ, {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}):
@@ -302,6 +303,21 @@ class Run(unittest.TestCase):
         self.assertFalse(rpc.same_rule(old_tm, r_tm))
         self.assertTrue(rpc.same_rule({k: v for k, v in old_tm.items() if k != "alts"}, r_tm))
         self.assertEqual(rows[bld["id"]]["alts"], r["alts"] if r.get("alts") else {})
+
+    def test_judge_version_rechecks_older_unreported_once_11_30(self):
+        # 11-30: 묶음 기사 규칙(scoop_screen.roundup_title)을 넣었지만 일본 수산화칼륨 항목(11-27, 미보도 후보)은 72시간을 지나 다시 안 봤다
+        koh = {"tier": "B", "watch": "일본 무역구제 공고", "id": "jptr:ka20261127-3", "date": "2026-10-23", "company": "수산화칼륨", "fact": "일본 수산화칼륨 일몰 연장",
+               "check": {"who": "수산화칼륨", "terms": ["일본", "반덤핑"]}}
+        r = rpc.candidates([koh], now=NOW)[0]
+        base = {"id": koh["id"], "queries": rpc.ss.queries(r), "since": r["since"]}
+        self.assertEqual(len(rpc.rechecks([koh], set(), {"items": [dict(base, verdict="미보도 후보")]}, now=NOW)), 1)          # 판 표시 없음 → 한 번
+        self.assertEqual(rpc.rechecks([koh], set(), {"items": [dict(base, verdict="미보도 후보", judge=rpc.ss.JUDGE_VERSION)]}, now=NOW), [])
+        self.assertEqual(rpc.rechecks([koh], set(), {"items": [dict(base, verdict="관련 보도 있음")]}, now=NOW), [])        # 보도 있음은 그대로
+        with patch.dict(os.environ, {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}):
+            doc = rpc.run([], now=NOW, previous={"items": [dict(base, verdict="미보도 후보", checkedAt="2026-10-25T00:29:00+09:00")]}, older=[koh],
+                          get=channels({}), sleep=lambda s: None)
+        self.assertEqual(doc["items"][0]["judge"], rpc.ss.JUDGE_VERSION)
+        self.assertEqual(rpc.rechecks([koh], set(), doc, now=NOW), [])                                                   # 다시 본 뒤에는 그만
 
     def test_recheck_limit(self):
         olds = [{"tier": "B", "watch": "무역구제", "id": f"fr:{i}", "date": "2026-10-20", "company": "현대제철", "fact": "x",

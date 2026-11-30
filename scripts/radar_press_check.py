@@ -100,7 +100,10 @@ def rechecks(older, recent_ids, previous, *, now, limit=RECHECK_MAX):
             if r["tier"] == "A":
                 out.append({**r, "late": True})
             continue   # 대조한 적 없는 오래된 B는 새로 보지 않는다
-        if same_rule(old, r):
+        # 판정 규칙(scoop_screen.JUDGE_VERSION)이 바뀌었고 지난 판정이 '미보도 후보'면 새 규칙으로 한 번 다시 본다(11-30) — 낱말이 같아도
+        # 판정이 달라질 수 있는 건 미보도 후보뿐이다(새 규칙은 더 많이 '관련 보도'로 잇는다). 예전 기록엔 판 표시가 없다 → 한 번 다시
+        judge_moved = old.get("verdict") == "미보도 후보" and old.get("judge") != ss.JUDGE_VERSION
+        if same_rule(old, r) and not judge_moved:
             continue   # 규칙이 같으면 결과도 같다
         out.append({**r, "recheck": True})
     return out[:limit]
@@ -126,7 +129,7 @@ def run(items, *, now, previous=None, get=None, sleep=time.sleep, older=None):
         old = prev.get(r["id"]) or {}
         out.append({"id": r["id"], "tier": r["tier"], "watch": r["watch"], "who": r["company"], "terms": r["terms"],
                     "since": r["since"], "queries": r["queries"], "must": list(r.get("must") or []), "alts": r.get("alts") or {}, "verdict": r["verdict"], "evidence": r["evidence"],
-                    "channels": r["channels"], "checkedAt": stamp,
+                    "channels": r["channels"], "checkedAt": stamp, "judge": ss.JUDGE_VERSION,
                     "firstVerdict": old.get("firstVerdict") or r["verdict"], "firstCheckedAt": old.get("firstCheckedAt") or stamp,
                     **({"recheck": True, "prevQueries": old.get("queries")} if r.get("recheck") else {}),
                     **({"late": True} if r.get("late") else {})})

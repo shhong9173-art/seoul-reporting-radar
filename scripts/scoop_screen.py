@@ -781,6 +781,9 @@ def company_in_title(company, title, text):
         and company_in_text(company, text)
 
 
+# 판정 규칙 판(11-30): judge()의 판정 규칙을 바꾸면 올린다 — 보도 대조(radar_press_check)가 72시간 지난 '미보도 후보'를 새 규칙으로 한 번 다시 본다
+# (11-30 묶음 기사 규칙: 일본 수산화칼륨 항목은 이미 범위를 지나 새 규칙으로 다시 보지 않았다)
+JUDGE_VERSION = "2026-11-30"
 ROUNDUP = re.compile(r"(?<![\d.])([2-9]|1\d)\s*건(?![가-힣])")
 
 
