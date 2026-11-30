@@ -119,7 +119,7 @@ def put(name, doc, token, *, post=None, get=None, sleep=None):
     return status
 
 
-RELAY_HOSTS = {"www.industry.gov.au", "www.dgtr.gov.in"}
+RELAY_HOSTS = {"www.industry.gov.au", "www.dgtr.gov.in", "www.gov.br"}
 
 
 def relay(url, token, *, get=None, timeout=40):
