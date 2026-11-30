@@ -80,10 +80,45 @@ export async function pollRuns(env, when, doFetch = fetch) {
       status = e?.name ?? 'error';
     }
   }
-  const doc = { checkedAt: when.toISOString(), status, ...(status === 'ok' ? { okAt: when.toISOString() } : { okAt: base.okAt ?? null }),
-    workflows: mergeRuns(base.workflows, runs, when.getTime()) };
+  const workflows = mergeRuns(base.workflows, runs, when.getTime());
+  if (status === 'ok') await addReasons(env, workflows, doFetch);
+  const doc = { checkedAt: when.toISOString(), status, ...(status === 'ok' ? { okAt: when.toISOString() } : { okAt: base.okAt ?? null }), workflows };
   await storeOp(ctx, 'blobs.put', { name: BLOB, body: JSON.stringify(doc) });
   return { status, runs: runs.length };
+}
+
+// 11-30: '2회 연속 실패'만으로는 까닭을 몰랐다(미 의견서 — 로그에는 '실패 이유 HTTP 500 ×30'). 연달아 실패한 워크플로의 마지막 실패
+// 실행마다 한 번, 그 실행의 주석(::notice·::error — 공개 로그, 감시들은 개수·상태만 찍는다)과 실패한 단계 이름을 읽어 둔다.
+// 한 번 확인에 최대 3곳, 같은 실행은 다시 읽지 않는다.
+const REASON_MAX = 3;
+const GENERIC = /Node\.js \d+ is deprecated|Process completed with exit code|The job was not acquired|^\s*$/i;
+export function pickReason(notes) {
+  const useful = (Array.isArray(notes) ? notes : []).filter((a) => a?.message && !GENERIC.test(a.message));
+  const pick = useful.find((a) => a.annotation_level === 'failure')
+    ?? useful.find((a) => /실패|오류|error|fail|timed? ?out|HTTP \d{3}|미설정|없음/i.test(a.message)) ?? useful.at(-1);
+  return pick ? `${pick.title ? `${pick.title}: ` : ''}${pick.message}`.replace(/\s+/g, ' ').trim().slice(0, 240) : null;
+}
+
+async function addReasons(env, workflows, doFetch) {
+  const headers = { Authorization: `Bearer ${env.GITHUB_DISPATCH_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'seoul-reporting-radar-cron' };
+  let n = 0;
+  for (const [file, w] of Object.entries(workflows)) {
+    const last = w.runs?.[0];
+    if (n >= REASON_MAX || !last || !FAIL.has(last.c) || failStreak(w) < (ALERT_AT[file] ?? STREAK_ALERT) || w.whyRunId === last.id) continue;
+    n += 1;
+    try {
+      const jr = await doFetch(`https://api.github.com/repos/${REPO}/actions/runs/${last.id}/jobs?per_page=20`, { headers });
+      if (jr.status !== 200) continue;
+      const jobs = (await jr.json())?.jobs ?? [];
+      const job = jobs.find((j) => FAIL.has(j?.conclusion)) ?? jobs[0];
+      if (!job?.id) continue;
+      const step = (job.steps ?? []).find((x) => FAIL.has(x?.conclusion))?.name;
+      const ar = await doFetch(`https://api.github.com/repos/${REPO}/check-runs/${job.id}/annotations?per_page=50`, { headers });
+      const why = ar.status === 200 ? pickReason(await ar.json()) : null;
+      Object.assign(w, { whyRunId: last.id, why: why ?? null, whyStep: step ? String(step).slice(0, 80) : null });
+    } catch { /* 다음 확인에서 다시 */ }
+  }
 }
 
 // radar_today 맨 위 줄들(없으면 빈 배열)
@@ -112,7 +147,8 @@ export async function runsHealth(ctx) {
     // 11-24: 워크플로마다 최근 8번만 남겨 Auto Desk 19회 연속 실패가 '8회'로 보였다 — 남긴 실행이 전부 실패면 '8회 이상'
     const more = n >= KEEP && n === w.runs.length ? ' 이상' : '';
     lines.push(`⚠ GitHub 실행 ${n}회${more} 연속 실패: ${w.name}(${file}) · 마지막 실패 ${Number.isFinite(last) ? `${kst(last)} KST` : '?'}`
-      + ` · 마지막 성공 ${Number.isFinite(ok) ? `${kst(ok)} KST` : `기록 없음(최근 ${w.runs.length}번 안)`} — 이 프로그램이 만드는 결과는 그 성공 때 것, 그 뒤 0건은 미확인`);
+      + ` · 마지막 성공 ${Number.isFinite(ok) ? `${kst(ok)} KST` : `기록 없음(최근 ${w.runs.length}번 안)`} — 이 프로그램이 만드는 결과는 그 성공 때 것, 그 뒤 0건은 미확인`
+      + (w.whyRunId === w.runs[0]?.id && (w.why || w.whyStep) ? ` · 마지막 실패${w.whyStep ? ` 단계 「${w.whyStep}」` : ''}${w.why ? ` 로그: ${w.why}` : ''}` : ''));
   }
   if (bad.length > 6) lines.push(`⚠ GitHub 실행 연속 실패 ${bad.length - 6}개 더: ${bad.slice(6).map((x) => x.file).join(', ')}`);
   return lines;
