@@ -54,7 +54,9 @@ export const WATCHES = [
   { feed: 'us-comments', label: '미 연방 의견서', tool: 'us_comments', schedule: '평일 08:20' },
   // USTR 의견서 속 한국·출입 업종(ustr_comments_watch.py, 11-15 기자 "선배가 USTR에서도 단독 나온다는데"): 미국 업계 단체·기업이 USTR에 낸
   // 의견서 첨부 본문에서 한국 + 자동차·철강·화학·전력기기 대목. 위 '미 연방 의견서'는 출입처가 직접 낸 것만 본다. 전부 B
-  { feed: 'ustr-comments', label: 'USTR 의견서 속 한국', tool: 'us_comments', schedule: '평일 07:20·23:20, 토 09:20', staleHours: 80 },
+  // 11-30: 문턱 80(평일 시간)이면 하루 두 번 도는 감시가 사흘 반 동안 끊겨도 안 보였다 — 월 07:20 목록 실패(regulations.gov HTTP 500) 뒤
+  // 머지 시험 실행(저장 안 함) 성공이 GitHub 연속 실패 줄도 끊었다. 평일 시간 20(두 번 빠지면)으로
+  { feed: 'ustr-comments', label: 'USTR 의견서 속 한국', tool: 'us_comments', schedule: '평일 07:20·23:20, 토 09:20', staleHours: 20 },
   { feed: 'page-watch', label: '해외 공식 페이지', tool: 'page_changes', schedule: '평일 06:30·18:30' },
   { feed: 'trademarks', label: '상표 출원', tool: 'trademarks', schedule: '월 07:10', staleHours: 192, retry: '화~금 07:10 재시도에서 실패·대기한 회사만 다시 조회' },
   // 11-10: 출입처 유럽(EP)·국제(WO) 특허 공개(EPO OPS) — EP 수요일·WO 목요일 공개 뒤 토요일 아침 주 1회. 약관상 기자 전용 연결에서만.

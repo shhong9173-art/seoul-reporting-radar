@@ -4544,6 +4544,17 @@ test('임원 명단 변화(kr-exec): radar_today A·B(사람 이름 필수 대�
   assert.match((await call('kr_signals', {}, opts)).text, /\[임원 명단 변화 · 2026년 3분기\(9-30 기준\) ← 2026년 반기\(6-30 기준\) · 확인 [^\]]+ · 최근 14일\] A 1/);
 });
 
+test('USTR 의견서 속 한국 오래됨(11-30): 토 09:20 결과가 월 저녁까지 그대로면(평일 20시간) 수집 상태 맨 위에', async () => {
+  const opts = PRIVATE();
+  const sat = '2026-11-28T09:20:00+09:00';
+  const doc = { schema: 'ustr_comments/v1', generatedAt: sat, startedAt: sat, status: 'ok', lookbackDays: 45, checks: [{ source: 'USTR 의견서 목록 1쪽', status: 'ok', returned: 250 }],
+    summary: { listed: 250, readNow: 0, waiting: 0, known: 302, scan: 12, nopdf: 4, failed: 0, korea: 90, items: 0, fresh: 0 }, rules: [], notices: [], items: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/ustr-comments', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const top = async (iso) => (await call('radar_today', { hours: 24 }, { ...opts, now: new Date(iso) })).text.split('\n[')[1];
+  assert.doesNotMatch(await top('2026-11-30T07:00:00+09:00'), /USTR 의견서 속 한국/);       // 주말 뒤 첫 실행 전
+  assert.match(await top('2026-11-30T21:00:00+09:00'), /- USTR 의견서 속 한국: ⚠ \d+시간 전 결과/);  // 월 07:20 실패 뒤 저녁
+});
+
 test('USTR 의견서 속 한국(ustr-comments): 새로 게시된 것만 radar_today B, 본문에 출입처 이름이면 문서 알림, us_comments 아래 구역', async () => {
   const opts = PRIVATE();
   const env = opts.env;
