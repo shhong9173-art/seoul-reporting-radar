@@ -6541,10 +6541,15 @@ test('kr local notices: a beat plant notice in a city is A, a city baseline is h
   const r = await call('radar_today', { hours: 72 }, opts);
   assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /울주군 울산광역시 울주군 공고 제2026-2727호 「건설공사 안전점검 수행기관 지정 공고\[온산 고려아연\(주\), Ga' 2차 \.\.\.」 · 건축과 · 등록 2026-10-25 — 제목만 확인/);
   assert.doesNotMatch(r.text, /현대제철 옛 공고/);
-  assert.match(r.text, /지자체 고시·공고: 일부 실패 1건\(포항시\)|지자체 고시·공고: 일부/);
+  assert.match(r.text, /지자체 고시·공고: 일부 실패 3건\(포항시, 순천시, 구미시\)/);
   const t = await call('kr_official', { section: 'local' }, opts);
   assert.match(t.text, /\[지자체 고시·공고 · 출입처 공장 시·군 4곳 새올 목록 · 처음 본 날 최근 30일\] 출입처 관련 2건 · 참고\(제철소·산업단지 계획 등\) 1건/);
   assert.match(t.text, /- \[첫 조회 기준선\] 2026-10-25 · 당진시 · 현대제철 · A/);
+  doc.checks.push({ source: '청주시', status: 'partial', returned: 10 });
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.match((await call('radar_today', { hours: 72 }, opts)).text, /지자체 고시·공고: 일부 실패 4건\(포항시, 순천시, 구미시 외 1곳\)/);
+  doc.checks.pop();
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
   assert.match(t.text, /미확인\(0건 아님\): 포항시\(ReadTimeout\), 순천시\(일부 — 최신 10건 안에 지난 실행 공고가 없음 — 그 사이 공고 일부 미확인\), 구미시\(일부\)/);
   assert.match(t.text, /이 시·군의 출입처 공장: 고려아연·LS MnM·현대차/);
   assert.doesNotMatch((await call('kr_official', { section: 'local', company: '예산' }, opts)).text, /양수인가/);
