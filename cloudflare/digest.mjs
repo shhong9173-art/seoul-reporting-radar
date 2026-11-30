@@ -2075,16 +2075,44 @@ export function pressLines(r, stamp, docAt, fact = '') {
   const why = r.firstVerdict === '관련 보도 있음' && r.verdict === '미보도 후보' && weakNow
     ? ` — 지금은 회사 이름이 든 기사 ${weakNow}건에 필수 낱말(시·군 등)이 없어 약한 근거로만 셈(아래 ↳)` : '';
   const was = r.firstVerdict && r.firstVerdict !== r.verdict ? ` · 처음(${kstStamp(r.firstCheckedAt)}) ${r.firstVerdict}${why}` : '';
-  const shown = [...ev.filter((e) => !e.before).slice(0, 2), ...ev.filter((e) => e.before).slice(0, 1)];
+  // 11-30: 같은 기사가 채널마다 주소 꼴만 달라(www·http) 두 줄을 차지했다(kpinews 비스페놀A — 네이버·빙) — 주소(호스트 www·m 뺌, 끝 / 뺌)나
+  // 날짜+제목이 같으면 한 줄로, 채널은 '네이버·빙'처럼 묶는다
+  const shown = [...uniqueEvidence(ev.filter((e) => !e.before)).slice(0, 2), ...uniqueEvidence(ev.filter((e) => e.before)).slice(0, 1)];
   // 다시 본 항목은 그 뒤 실행에서 또 보지 않는다 — 두 표시를 한 줄로(11-09 13:10: '다시 봄 · 다시 안 봄'이 함께 떠 헷갈림)
   const again = r.recheck ? (old ? ` · 대조 규칙이 바뀌어 72시간 지난 뒤 ${own}에 한 번 다시 봄(그 뒤로는 범위 밖)` : ' · 대조 규칙이 바뀌어 72시간 지난 뒤 다시 봄')
     // 11-22: 대조 낱말이 늦게 생겼거나 실행이 비어 72시간 안에 못 본 A를 그 뒤 한 번 처음 본 것(radar_press_check.rechecks late)
     : r.late ? ` · 항목 72시간 지난 뒤 ${own}에 처음 대조(대조 낱말이 늦게 생겼거나 실행이 비었음 — 그 사이 기사가 났을 수 있음)` : '';
   // 근거 기사 제목 숫자가 항목 숫자와 같은지(11-09, scoop_screen.title_numbers) — 같은 사건인지 가르는 근거, 판정은 그대로
-  const sameNum = ev.filter((e) => !e.before && e.numbers?.found?.length).length;
+  const sameNum = uniqueEvidence(ev.filter((e) => !e.before && e.numbers?.found?.length)).length;
   const numSum = r.verdict === '관련 보도 있음' && sameNum ? ` · 제목 숫자까지 항목과 같은 기사 ${sameNum}건 — 같은 사건일 가능성 높음` : '';
   return [`   보도 대조(자동 ${own}): ${r.verdict}${tail}${was}${numSum}${again}${stale}`,
     ...shown.map((e) => `     ↳ ${e.date ?? '날짜?'} [${e.channel}] ${e.title}${e.url ? ` ${e.url}` : ''}${evidenceNote(e, r.verdict)}${numberNote(e, fact)}`)];
+}
+export function evidenceKey(e) {
+  const u = String(e?.url ?? '').trim();
+  const m = /^https?:\/\/(?:www\.|m\.)?([^/?#]+)([^#]*)/i.exec(u);
+  return m ? `${m[1].toLowerCase()}${m[2].replace(/\/+$/, '')}` : `${e?.date ?? ''}|${String(e?.title ?? '').replace(/\s+/g, ' ').trim()}`;
+}
+// 네이버 제목은 끝이 잘린다('…3건 최...') — 날짜가 같고 한쪽 제목(잘린 꼬리 뺌, 열 글자 이상)이 다른 쪽의 앞부분이면 같은 기사
+const bareTitle = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().replace(/(?:\.{2,}|…)$/u, '').trim();
+function sameArticle(a, b) {
+  if (evidenceKey(a) === evidenceKey(b)) return true;
+  if (!a?.date || a.date !== b?.date) return false;
+  const [x, y] = [bareTitle(a.title), bareTitle(b.title)].sort((p, q) => p.length - q.length);
+  return x.length >= 10 && y.startsWith(x);
+}
+export function uniqueEvidence(list) {
+  const out = [];
+  for (const e of list ?? []) {
+    const same = out.find((r) => sameArticle(r, e));
+    if (same) {
+      if (e.channel && !same.channels.includes(e.channel)) same.channels.push(e.channel);
+      if (bareTitle(e.title).length > bareTitle(same.title).length) same.title = e.title;   // 안 잘린 제목으로
+      continue;
+    }
+    out.push({ ...e, channels: e.channel ? [e.channel] : [] });
+  }
+  return out.map(({ channels, ...r }) => ({ ...r, channel: channels.join('·') || r.channel }));
 }
 // 11-30: 항목은 세율을 범위로 적는데(일본 BPA '세율 2.4~8.7%') 기사 제목은 업체 하나의 세율('7% 반덤핑 관세')을 쓴다 — 범위 안이면
 // '다름'이 아니다. 제목의 % 숫자가 모두 항목에 적힌 범위 안에 들 때만 그렇게 적는다(다른 숫자가 섞이면 그대로 '다름').
