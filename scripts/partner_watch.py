@@ -191,6 +191,25 @@ def fingerprint(it):
     return hashlib.sha1(f"{(it.get('filer') or '').lower()}|{sn}".encode()).hexdigest()[:16]
 
 
+# 11-30 radar_today B: KT 3분기 6-K(11-27)의 '(12) The Group has an agreement related to a stock sale contract with HYUNDAI MOBIS
+# Co., Ltd., and HYUNDAI MOTOR COMPANY.'가 10-23 6-K/A에도 그대로 있었는데, 발췌 창(이름 앞뒤 280자)의 앞뒤 문장이 조금 달라
+# 통째 지문이 달랐다('If the Group' ↔ 'If the Company'). 출입처 이름이 든 문장만으로도 지문을 만든다 — 숫자·문장부호·'company'·'group'
+# 낱말 차이는 무시. 너무 짧은 문장('HYUNDAI MOTOR COMPANY.' 같은 표 칸)은 만들지 않는다.
+SENT_MIN = 60
+
+
+def sentence_prints(it):
+    filer = (it.get("filer") or "").lower()
+    out = []
+    for s in beat_sentences(it.get("snippet") or "", it.get("phrases") or []):
+        words = [x for x in re.findall(r"[a-z]+", s.lower()) if x not in ("company", "group")]
+        if len(s.strip()) < SENT_MIN or len(words) < 8:
+            return []  # 이름이 든 문장 하나라도 지문을 못 만들면 문장 비교를 하지 않는다
+        import hashlib
+        out.append(hashlib.sha1(f"s|{filer}|{' '.join(words)}".encode()).hexdigest()[:16])
+    return out
+
+
 FLAG = re.compile(r"offtake|supply|agreement|contract|binding|conditions? precedent|amend|variation|terminat|price|pricing|"
                   r"hyundai|kia|posco|seah|korea|korean|mou|memorandum|strategic|investment|placement|financ|partner", re.I)
 
@@ -469,17 +488,24 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, snippet_budget=2
         if it.get("source") != "EDGAR" or not it.get("snippet") or it.get("noise"):
             continue
         classify(it)
-        fp = fingerprint(it)
-        if not fp:
+        it.pop("repeatOf", None)
+        fp, sps = fingerprint(it), sentence_prints(it)
+        if not fp and not sps:
             continue
-        first = text_seen.get(fp)
+        first = text_seen.get(fp) if fp else None
+        if not (first and first.get("id") != it["id"]) and sps:
+            # 이름이 든 문장이 모두 같은 회사의 앞선 다른 문서에 있었으면 반복(그중 가장 이른 것)
+            olds = [text_seen.get(x) for x in sps]
+            if all(o and o.get("id") != it["id"] for o in olds):
+                first = min(olds, key=lambda o: (o.get("date") or "", o.get("id") or ""))
         if first and first.get("id") != it["id"]:
             same_filing = first["id"].split(":")[1:2] == it["id"].split(":")[1:2]
             it["routine"] = it.get("routine") or ("같은 제출의 다른 문서와 같은 문구" if same_filing else
                                                  f"같은 회사 이전 공시({first.get('date')})와 같은 문구 — 반복 기재")
             it["repeatOf"] = first["id"]
         else:
-            text_seen.setdefault(fp, {"id": it["id"], "date": it.get("date")})
+            for x in ([fp] if fp else []) + sps:
+                text_seen.setdefault(x, {"id": it["id"], "date": it.get("date")})
     out = sorted((x for x in items.values() if not x.get("noise")), key=lambda x: (x.get("date") or "", x["id"]), reverse=True)
     for x in out:
         x["isNew"] = (x.get("date") or "") >= new_from or (x["id"] not in prev and not x.get("baseline"))

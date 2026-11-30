@@ -398,6 +398,36 @@ class EdgarNoise(unittest.TestCase):
         other = self.run_with([q1, self.item("edgar:z-1:x.htm", "2026-10-23", self.KT, filer="OTHER CORP")])
         self.assertNotIn("routine", {x["id"]: x for x in other["items"]}["edgar:z-1:x.htm"])
 
+    def test_same_beat_sentence_with_different_window_is_repeat(self):
+        # 11-30 운영 그대로: 10-23 6-K/A 두 문서와 11-27 6-K의 발췌 창 앞뒤가 조금씩 다르다(통째 지문 불일치)
+        a = ("…100%) to provide financial support as an operating investor during the operating period with respect to K Defense Co., Ltd. "
+             "established in accordance with the Private Investment Act on Social Infrastructure. (12) The Company has an agreement related to a "
+             "stock sale contract with HYUNDAI MOBIS Co., Ltd. and HYUNDAI MOTOR COMPANY. If the Company intends to dispose of the acquired stocks to a third p…")
+        b = ("…up has an obligation of ₩ 470,160 million (100%) to provide financial support as an operating investor to K Defense Co., Ltd. "
+             "established in accordance with the Private Investment Act on Social Infrastructure. (12) The Group has an agreement related to a "
+             "stock sale contract with HYUNDAI MOBIS Co., Ltd., and HYUNDAI MOTOR COMPANY. If the Group intends to dispose of the acquired stocks to a third pa…")
+        old = self.item("edgar:0001628280-26-066957:a2q26_seperatexreviewrep.htm", "2026-10-23", a, filer="KT CORP  (KT)", form="6-K/A")
+        new = self.item("edgar:0001628280-26-076034:a3q26_ktxconsolidatedxsi.htm", "2026-11-27", b, filer="KT CORP  (KT)", form="6-K")
+        for x in (old, new):
+            x["phrases"], x["beat"] = ["HYUNDAI MOBIS", "Hyundai Motor Company"], ["현대모비스", "현대차"]
+        self.assertNotEqual(w.fingerprint(old), w.fingerprint(new))
+        by = {x["id"]: x for x in self.run_with([old, new])["items"]}
+        self.assertNotIn("routine", by[old["id"]])
+        self.assertEqual(by[new["id"]]["routine"], "같은 회사 이전 공시(2026-10-23)와 같은 문구 — 반복 기재")
+        self.assertEqual(by[new["id"]]["repeatOf"], old["id"])
+        # 이름이 든 문장이 하나라도 새것이면 반복이 아니다
+        add = b.replace("If the Group intends", "The Group also signed a new battery supply agreement with HYUNDAI MOTOR COMPANY on November 2. If the Group intends")
+        fresh = self.item("edgar:0001628280-26-076034:x2.htm", "2026-11-27", add, filer="KT CORP  (KT)", form="6-K")
+        fresh["phrases"], fresh["beat"] = old["phrases"], old["beat"]
+        by = {x["id"]: x for x in self.run_with([old, fresh])["items"]}
+        self.assertNotIn("repeatOf", by[fresh["id"]])
+        # 다른 회사의 같은 문장은 반복 아님, 짧은 표 칸 문장은 지문을 만들지 않음
+        other = self.item("edgar:9:z.htm", "2026-11-27", b, filer="OTHER CORP", form="6-K")
+        other["phrases"], other["beat"] = old["phrases"], old["beat"]
+        by = {x["id"]: x for x in self.run_with([old, other])["items"]}
+        self.assertNotIn("repeatOf", by["edgar:9:z.htm"])
+        self.assertEqual(w.sentence_prints(self.item("edgar:s:1.htm", "2026-10-01", "Customers 12 34. HYUNDAI MOTOR COMPANY. 56 78")), [])
+
     def test_same_exhibits_in_one_filing(self):
         ex1 = self.item("edgar:k-1:ex991.htm", "2026-10-23", self.DEAL, filer="KT CORP")
         ex2 = self.item("edgar:k-1:ex992.htm", "2026-10-23", self.DEAL, filer="KT CORP")
