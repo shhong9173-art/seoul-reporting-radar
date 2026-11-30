@@ -1,0 +1,30 @@
+name: CN Property Exchange Reachability Probe
+# 중국 산권거래소·한전 빅데이터 포털이 GitHub 실행(해외 IP)에서 닿는지 첫 확인(11-30) — 상태·시간·크기·robots 전부 막음 여부만 로그, 저장 안 함
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/cn_exchange_probe.py'
+      - 'tests/test_cn_exchange_probe.py'
+      - '.github/workflows/cn-exchange-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cn-exchange-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test probe
+        run: |
+          pip install -q requests
+          python -m unittest discover -s tests -p 'test_cn_exchange_probe.py' -v
+      - name: Probe reachability (status, time, size, robots only)
+        run: python scripts/cn_exchange_probe.py
