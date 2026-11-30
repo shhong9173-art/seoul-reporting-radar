@@ -299,12 +299,14 @@ def hs6_series(cfg, digest):
     12-01: 기자가 쓴 '고압 전선(HS 854460) 10월 수출 월간 최대·미국향 116%↑'(11-26 패키지) 꼴을 오늘의 레이더 '월간 통계'로 — 수출(전체·미국향),
     수입(철강재·HDPE 전체·중국산). 값은 천달러."""
     beats_by = cfg.get("hs6Beats") or {}
+    words_by = cfg.get("hs6Words") or {}
     out = []
     for x in (digest or {}).get("items") or []:
         if not isinstance(x, dict) or not x.get("hs6"):
             continue
         code = str(x["hs6"])
         beats = next((v for k, v in sorted(beats_by.items(), key=lambda kv: -len(kv[0])) if code.startswith(k)), [])
+        word = next((v for k, v in sorted(words_by.items(), key=lambda kv: -len(kv[0])) if code.startswith(k)), None)
         bc = x.get("byCountry") or {}
         variants = [("export", "all", x.get("monthly"), "수출")]
         if x.get("watchImport"):
@@ -313,7 +315,7 @@ def hs6_series(cfg, digest):
             variants.append(("export", "us", bc["US"]["monthly"], "미국향 수출"))
         if (bc.get("CN") or {}).get("monthly"):
             variants.append(("import", "cn", bc["CN"]["monthly"], "중국산 수입"))
-        for flow, cc, mon, word in variants:
+        for flow, cc, mon, word_ in variants:
             pts = []
             for m, v in sorted((mon or {}).items()):
                 val = num((v or {}).get(f"{flow}Usd"))
@@ -321,7 +323,8 @@ def hs6_series(cfg, digest):
                     pts.append({"p": ym(m), "v": round(val / 1000, 1)})
             if len(pts) < 13 or pts[-1]["v"] < HS6_MIN_KUSD:
                 continue
-            out.append(({"id": f"hs6-{code}-{cc}-{flow}", "label": f"HS{code} {x.get('label')} {word}", "beats": beats, "kind": "customs", "yoyPct": 30},
+            out.append(({"id": f"hs6-{code}-{cc}-{flow}", "label": f"HS{code} {x.get('label')} {word_}", "beats": beats, "kind": "customs", "yoyPct": 30,
+                         **({"keyword": word} if word else {})},
                         pts, "천달러", "관세청 품목별 수출입실적(HS6·월, 국가 전체)"))
     return out
 
@@ -358,7 +361,7 @@ def run(cfg, *, now, previous=None, http=None, ecos_key="", kosis_key="", census
                 eid = f"st:{s['id']}:{summary['period']}:{x['kind']}"
                 if eid not in have:
                     events.append({"id": eid, "kind": "월간 통계", "signal": x["kind"], "series": s["id"], "period": summary["period"],
-                                   "company": "·".join(s.get("beats", [])), "detectedAt": stamp,
+                                   "company": "·".join(s.get("beats", [])), "detectedAt": stamp, **({"keyword": s["keyword"]} if s.get("keyword") else {}),
                                    "text": f"{s['label']} {summary['period']} {summary['value']:,g}({unit}) · {x['text']}"})
                     have.add(eid)
 
