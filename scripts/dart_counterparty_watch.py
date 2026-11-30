@@ -43,6 +43,9 @@ SEEN_DAYS = 7
 # 11-27 운영: 후보 24건 중 16건이 실행마다 'DART 014 파일 없음' — 원문 API가 내주지 않는 공시는 다시 불러도 같다.
 # 같은 접수번호가 NO_DOC_TRIES번(다른 실행) 파일 없음이면 더 부르지 않고, 제목·링크를 '원문을 못 읽은 공시'로 남긴다(거래상대 판정 못 함 — 미확인)
 NO_DOC_TRIES = 3
+# 세 번 '파일 없음'이어도 첫 '파일 없음'에서 이만큼 지나야 그만 부른다 — 11-30 11:02~11:15 코드 머지 push 실행 네 번이 25분 안에 돌아
+# 그날 아침 새 공시 4건(현대건설·HDC·IPARK현대산업개발·디바이스)이 아직 원문이 안 나온 채 '세 번'을 채워 제목만 남았다(정규 실행은 3시간 간격)
+NO_DOC_SPAN_H = 6
 # 첨부만 고친 정정([첨부정정]·[첨부추가]): 원문 API가 본문 파일을 주지 않는다 — 11-27~11-30 '세 번 파일 없음'으로 그만 부른 공시 5건이
 # 모두 [첨부정정]이었고, 그동안 실행마다 '공시 원문 일부 실패'(5회 연속)가 수집 상태 맨 위에 떴다. 본문은 원 공시에 있으니 첫 '파일 없음'에서
 # 바로 제목만 남긴다(거래상대 판정 못 함, 미확인 — 원 공시로 확인)
@@ -222,6 +225,16 @@ def rest_window(now, holidays=None):
     return off(k) or (k.hour < 8 and off(k - dt.timedelta(days=1)))
 
 
+def _age_h(iso, now):
+    try:
+        t = dt.datetime.fromisoformat(str(iso))
+    except (TypeError, ValueError):
+        return 0.0
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=KST)
+    return (now - t).total_seconds() / 3600
+
+
 def window_start(now, holidays=None):
     """공시검색 창 시작일: 어제(DAYS-1일 전)와 바로 앞 평일 중 이른 날. 11-30(월) 10:50·11:02·11:10 실행: 창이 일·월이라 목록이
     18~23줄(금요일 실행 476줄) — '형식 변경 의심(급감)'으로 떴고, 금요일 마지막 실행(19:50) 뒤 공시는 월요일 창에 없었다.
@@ -286,6 +299,12 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
     fails = {k: v for k, v in (prev.get("docFails") or {}).items() if isinstance(v, dict) and str(v.get("date") or "") >= seen_from}
     unread_from = (now - dt.timedelta(days=UNREADABLE_DAYS)).strftime("%Y%m%d")
     unreadable = [u for u in prev.get("unreadable") or [] if isinstance(u, dict) and str(u.get("date") or "") >= unread_from]
+    # 시간 조건(NO_DOC_SPAN_H) 전 기록: 하루 안에 세 번을 채워 그만 부른 공시(첨부정정·창에서 빠짐 제외)는 한 번 되살려 다시 본다
+    revive = [u for u in unreadable if not u.get("firstAt") and not u.get("left") and not u.get("attachOnly")
+              and not ATTACH_ONLY.search(str(u.get("report") or "")) and _age_h(u.get("at"), now) < 24]
+    for u in revive:
+        unreadable.remove(u)
+        seen.pop(str(u.get("rceptNo")), None)
     first = not prev.get("baselineAt")
     rows, errors = list_filings(get, sleep, key, now, holidays)
     cand = [x for x in rows if KIND.search(x.get("report_nm") or "") and not SKIP_KIND.search(x.get("report_nm") or "")
@@ -304,12 +323,13 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
             f = fails.get(rc) or {}
             n = (f.get("n") or 0) + 1 if str(why).startswith("DART 014") else 0
             attach_only = bool(n and ATTACH_ONLY.search(x.get("report_nm") or ""))
-            if n >= NO_DOC_TRIES or attach_only:
+            first_at = (f.get("firstAt") or stamp) if n else None
+            if (n >= NO_DOC_TRIES and _age_h(first_at, now) >= NO_DOC_SPAN_H) or attach_only:
                 gave_up += 1
                 seen[rc] = x.get("rcept_dt") or now.strftime("%Y%m%d")
                 fails.pop(rc, None)
                 unreadable.append({"rceptNo": rc, "filer": x.get("corp_name"), "report": re.sub(r"\s+", " ", x.get("report_nm") or "").strip(),
-                                   "date": x.get("rcept_dt"), "reason": why, "tries": n, "at": stamp, **({"attachOnly": True} if attach_only else {}),
+                                   "date": x.get("rcept_dt"), "reason": why, "tries": n, "at": stamp, "firstAt": first_at, **({"attachOnly": True} if attach_only else {}),
                                    "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rc}"})
                 continue
             # 'DART 014 파일 없음'(세 번 전)은 실패가 아니라 대기다 — 11-30 10:50·11:02 실행: 월요일 아침 새 공시 후보 5건 중 4건이 014였고,
@@ -320,7 +340,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
             else:
                 doc_errors += 1
                 reasons[why] = reasons.get(why, 0) + 1
-            fails[rc] = {"n": n, "date": x.get("rcept_dt") or now.strftime("%Y%m%d"), "reason": why,
+            fails[rc] = {"n": n, "date": x.get("rcept_dt") or now.strftime("%Y%m%d"), "reason": why, **({"firstAt": first_at} if n else {}),
                          "filer": x.get("corp_name"), "report": re.sub(r"\s+", " ", x.get("report_nm") or "").strip()}
             continue   # 다음 실행에 다시(본 것으로 치지 않음)
         fails.pop(rc, None)
@@ -369,7 +389,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
                                      + " · ".join(f"{k} {n}" for k, n in sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0]))[:4]) + ")"} if doc_errors else {}),
                         **({"pending": pending + not_ready} if (pending or not_ready) else {}),
                         **({"notReady": not_ready, "pendingWhy": "DART 원문 API가 아직 파일을 안 줌(파일 없음 — 다음 실행에서 다시, "
-                                                                   f"{NO_DOC_TRIES}번째면 제목만 남김)" + (" · 실행당 읽기 한도" if pending else "")}
+                                                                   f"{NO_DOC_TRIES}번째이고 첫 '파일 없음'에서 {NO_DOC_SPAN_H}시간 지나면 제목만 남김)" + (" · 실행당 읽기 한도" if pending else "")}
                            if not_ready else {}),
                         **({"unreadable": gave_up, "note": f"원문 API가 {NO_DOC_TRIES}번(다른 실행) '파일 없음'이거나 그대로 공시검색 창에서 빠진 공시, 첨부만 고친 정정([첨부정정]·[첨부추가] — 본문 파일 없음) {gave_up}건은 더 부르지 않음 — 제목만 남김(거래상대 판정 못 함, 미확인)"}
                            if gave_up else {})}],
