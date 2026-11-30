@@ -77,7 +77,7 @@ class Hs6MonthlyDataset(unittest.TestCase):
                 y, m = int(cur[:4]), int(cur[4:]) + 1
                 cur = f"{y + (m > 12)}{(m - 1) % 12 + 1:02d}"
             return rows
-        d = hs.verify_dataset("k", "202401", "202610", 2026, fetch=fetch)
+        d = hs.verify_dataset("k", "202401", "202610", 2026, fetch=fetch, sleep=lambda s: None)
         codes = [x["hs6"] for x in d["items"]]
         self.assertNotIn("290243", codes)
         self.assertEqual(d["failed"], [{"hs6": "290243", "label": "파라자일렌", "errorType": "ValueError"}])
@@ -86,6 +86,21 @@ class Hs6MonthlyDataset(unittest.TestCase):
         self.assertEqual(x["team"], "철강·비철")
         self.assertEqual(x["monthly"]["202610"], {"exportUsd": "1000", "exportKg": "10", "importUsd": "200", "importKg": "2"})
         self.assertEqual(len(x["monthly"]), 34)
+
+    def test_transient_runtime_error_is_retried_once(self):
+        calls = {}
+        def fetch(key, code, begin, finish, country):
+            calls[code] = calls.get(code, 0) + 1
+            if code == "853720" and calls[code] == 1:
+                raise RuntimeError("관세청 통계 HTTP/네트워크 요청 실패")
+            if code == "390120":
+                raise RuntimeError("관세청 API 오류")
+            return [{"year": f"{y}.{m:02d}", "expDlr": "1", "expWgt": "1", "impDlr": "1", "impWgt": "1"} for y in (2025, 2026) for m in range(1, 11)
+                    if begin <= f"{y}{m:02d}" <= finish]
+        d = hs.verify_dataset("k", "202501", "202610", 2026, fetch=fetch, sleep=lambda s: None)
+        self.assertIn("853720", [x["hs6"] for x in d["items"]])          # 두 번째에 읽힘
+        self.assertEqual([f["hs6"] for f in d["failed"]], ["390120"])     # 두 번 다 실패
+        self.assertEqual(calls["390120"], 2)                              # 첫 조각에서 실패 × 두 번
 
     def test_all_codes_failing_is_an_error(self):
         def fetch(*a):
