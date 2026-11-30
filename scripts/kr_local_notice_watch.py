@@ -645,8 +645,15 @@ def run(*, now, previous=None, post=None, sleep=time.sleep, cities=CITIES, brows
         order = [r["mgt"] for r in rows] + [m for m in seen.get(city) or [] if m not in {r["mgt"] for r in rows}]
         seen[city] = order[:SEEN_MAX]
         oldest_seen_reached = any(r["mgt"] in set(prev.get("seen", {}).get(city) or []) for r in rows) or baseline
-        notes = [n for n in (err, None if oldest_seen_reached else f"최신 {len(rows)}건 안에 지난 실행 공고가 없음 — 그 사이 공고 일부 미확인") if n]
-        checks.append({"source": city, "status": "partial" if notes else "ok", "returned": len(rows), "matched": new,
+        # 11-30: 기자 컴퓨터로 읽는 양산·구미·청주·순천이 '최신 30건(청주 60건) 안에 지난 실행 공고가 없음'으로 함께 '일부'였다 — 공고가
+        # 정말 많아서인지(이번 줄이 모두 오늘 게시) 지난 실행 기억과 번호가 안 맞아서인지(이번 줄이 며칠에 걸침) 가릴 수 있게 게시일 범위·기억 수를 남긴다
+        gap = None
+        if not oldest_seen_reached:
+            ds = sorted(str(r.get("date") or "")[:10] for r in rows if re.match(r"\d{4}-\d\d-\d\d", str(r.get("date") or "")))
+            gap = {"rows": len(rows), "known": len(prev.get("seen", {}).get(city) or []), **({"from": ds[0], "to": ds[-1]} if ds else {})}
+        span = f"(게시 {gap['from'][5:]}~{gap['to'][5:]})" if gap and gap.get("from") else ""
+        notes = [n for n in (err, None if oldest_seen_reached else f"최신 {len(rows)}건{span} 안에 지난 실행 공고가 없음 — 그 사이 공고 일부 미확인") if n]
+        checks.append({"source": city, "status": "partial" if notes else "ok", "returned": len(rows), "matched": new, **({"gap": gap} if gap else {}),
                        **({"via": sources[city]} if city in sources else {}), **({"error": "; ".join(notes)} if notes else {})})
     for iid, x in out.items():
         if iid in old and x is old[iid]:
@@ -700,7 +707,13 @@ def main():
     new = [x for x in doc["items"] if x.get("isNew")]
     tiers = {t: sum(1 for x in new if x["tier"] == t) for t in "ABC"}
     ok = [c["source"] for c in doc["checks"] if c["status"] == "ok"]
-    bad = [f"{c['source']}({c.get('error') if c['status'] == 'failed' else '일부'})" for c in doc["checks"] if c["status"] != "ok"]
+    def why(c):
+        if c["status"] == "failed":
+            return c.get("error")
+        g = c.get("gap")  # 건수·게시일·기억 수만(공고 제목은 찍지 않음)
+        return (f"일부 — 최신 {g['rows']}건{' ' + g['from'][5:] + '~' + g['to'][5:] if g.get('from') else ''}·지난 기억 {g['known']}건에 겹침 없음"
+                if g else "일부")
+    bad = [f"{c['source']}({why(c)})" for c in doc["checks"] if c["status"] != "ok"]
     det = doc.get("details") or {}
     print(f"::notice title=kr-local::상태 {doc['status']} · 시·군 {len(ok)}/{len(doc['checks'])} 정상 · 새 고시·공고 {tiers} · 보관 {len(doc['items'])}"
           + (f" · 상세 읽음 {det.get('read', 0)}·실패 {det.get('failed', 0)}" if det else "")
