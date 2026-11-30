@@ -212,6 +212,33 @@ class Run(unittest.TestCase):
         self.assertEqual((doc["docFails"], doc["checks"][1]["status"]), ({}, "ok"))
         self.assertEqual(len(doc["unreadable"]), 1)                # 남긴 제목은 보관 기간 동안 그대로
 
+    def test_quick_push_runs_do_not_use_up_no_doc_tries_11_30(self):
+        # 11-30 11:02~11:15: push 실행 네 번이 25분 안에 돌아 새 공시 4건이 '세 번 파일 없음'으로 제목만 남았다
+        rows = ROWS[:2]
+        no_doc = R(content="<result><status>014</status></result>".encode())
+        ready = {"v": False}
+        def get(url, params=None, headers=None, timeout=None):
+            if url == w.LIST_API:
+                return R({"status": "000", "total_page": 1, "list": rows} if params["pblntf_ty"] == "I" else {"status": "013"})
+            if params["rcept_no"] == rows[0]["rcept_no"] and not ready["v"]:
+                return no_doc
+            return R(content=z(DOCS[params["rcept_no"]]))
+        doc = None
+        for i in range(4):                                   # 5분 간격 네 번
+            doc = w.run(NOW + dt.timedelta(minutes=5 * i), doc, key="k", get=get, sleep=lambda s: None)
+        self.assertEqual((doc["docFails"][rows[0]["rcept_no"]]["n"], doc.get("unreadable")), (4, []))
+        self.assertNotIn(rows[0]["rcept_no"], doc["seen"])
+        later = w.run(NOW + dt.timedelta(hours=6), doc, key="k", get=get, sleep=lambda s: None)   # 첫 '파일 없음'에서 6시간
+        self.assertEqual([u["rceptNo"] for u in later["unreadable"]], [rows[0]["rcept_no"]])
+        # 시간 조건 전 기록(firstAt 없음)으로 하루 안에 그만 부른 공시는 한 번 되살려 다시 본다 — 첨부정정·창에서 빠진 것은 그대로
+        old = {**later, "unreadable": [{k: v for k, v in later["unreadable"][0].items() if k != "firstAt"},
+                                       {"rceptNo": "x1", "report": "[첨부정정]주요사항보고서", "date": rows[0]["rcept_dt"], "tries": 3, "at": later["generatedAt"]}]}
+        ready["v"] = True
+        back = w.run(NOW + dt.timedelta(hours=7), old, key="k", get=get, sleep=lambda s: None)
+        self.assertIn(rows[0]["rcept_no"], back["seen"])
+        self.assertEqual([u["rceptNo"] for u in back["unreadable"]], ["x1"])
+        self.assertGreaterEqual(back["counts"]["opened"], 1)
+
     def test_window_reaches_back_to_the_last_weekday_11_30(self):
         # 11-30(월) 10:50: 창이 일·월이라 목록 18줄(금요일 476줄) — '형식 변경 의심(급감)', 금요일 19:50 뒤 공시도 창 밖이었다
         mon = dt.datetime(2026, 11, 30, 10, 50, tzinfo=KST)
