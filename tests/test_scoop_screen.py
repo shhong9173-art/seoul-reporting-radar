@@ -534,6 +534,28 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.judge(c, channels([other]), now=now)[0], "미보도 후보")
         self.assertFalse(s.company_in_title("현대제철", "현대차, 국제무역법원 제소", "현대제철도"))  # '현대차'의 '현대'는 줄임이 아님
 
+    def test_roundup_headline_counts_when_the_body_names_the_item(self):
+        # 11-30 운영: 일본 수산화칼륨 일몰 연장 항목에 묶음 기사 「…日 반덤핑 3건 최종 결정」이 '본문에만'으로 붙어 미보도 후보
+        art = {"title": "LG화학은 제외, 포스코·KG스틸·유니드는 관세 유지…日 반덤핑 3건 최종 결정", "url": "https://sateconomy.co.kr/news/view/1",
+               "date": "2026-11-29", "text": "일본 재무성이 한국산 수산화칼륨에 대한 반덤핑 관세 부과 기간을 연장했다."}
+        now = dt.datetime(2026, 11, 30, 8, 50, tzinfo=KST)
+        c = {"id": "jptr:ka20261127-3", "company": "수산화칼륨", "terms": ["일본", "반덤핑"], "alts": {"일본": ["일본", "日"], "반덤핑": ["반덤핑", "덤핑"]},
+             "numbers": [], "unit": "", "strict": True, "generic": [], "since": "2026-11-24", "title": "x"}
+        verdict, ev = s.judge(c, channels([art]), now=now)
+        self.assertEqual(verdict, "관련 보도 있음")
+        self.assertTrue(ev[0]["why"].startswith("묶음 기사(제목 '3건')"))
+        # 'N건'이 없는 제목은 예전처럼 약한 근거
+        plain = {**art, "title": "LG화학은 제외, 포스코·KG스틸·유니드는 관세 유지…日 반덤핑 최종 결정"}
+        verdict, ev = s.judge(c, channels([plain]), now=now)
+        self.assertEqual((verdict, ev[0]["why"][:4]), ("미보도 후보", "본문에만"))
+        self.assertEqual(s.roundup_title("리콜 12만3000건"), "")      # 큰 수·숫자 뒤 낱말은 묶음이 아님
+        self.assertEqual(s.roundup_title("수출 2.5건"), "")
+        self.assertEqual(s.roundup_title("반덤핑 3건 확정"), "3건")
+        # 조사 '에'·'로'·'에도'(11-30: 본문 '한국산 수산화칼륨에 대한'을 이름으로 못 봤다) — 이름 뒤에 다른 글자가 붙으면 여전히 아님
+        self.assertTrue(s.company_in_text("수산화칼륨", "한국산 수산화칼륨에 대한 관세"))
+        self.assertTrue(s.company_in_text("현대제철", "현대제철로 넘어간"))
+        self.assertFalse(s.company_in_text("LS", "LS에코에너지가"))
+
     def test_business_report_number_clue_takes_its_numbers_from_the_note(self):
         # 11-22 운영 단서(clues.json a2a371769b1f77c0): 제목 'SK이노베이션 · 해외판매'에 숫자가 없어 숫자 대조 없이 '미보도 후보'
         clue = {"id": "a2a371769b1f77c0", "team": "전력·에너지", "published": "2026-11-16", "source": "DART_METRIC",
