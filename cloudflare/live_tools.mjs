@@ -562,8 +562,15 @@ export async function dartFilings(ctx, args) {
   return textResult(out.join('\n'));
 }
 
+// OpenDART 원문(ZIP 안 파일): 거래소 공시(접수번호 80 계열)는 머리에 'charset=euc-kr'이라고 적혀 있지만 실제 글자는 UTF-8이다
+// (11-30 GitHub 탐침: 현대차 대표이사 변경 안내 20261130800361·한전기술 공급계약 정정 20261124800429 모두 UTF-8로 깨짐 없이 풀림).
+// 적힌 대로 CP949로 풀면 한글이 깨져 dart_find_text가 '대표'·'변경' 같은 낱말을 0곳으로 냈다. 먼저 UTF-8을 엄격히 시도하고, 깨지면 적힌 문자셋으로
 function decodeXml(bytes) {
-  return decodeBytes(bytes, '').text;
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return decodeBytes(bytes, '').text;
+  }
 }
 
 export async function dartFindText(ctx, args) {
