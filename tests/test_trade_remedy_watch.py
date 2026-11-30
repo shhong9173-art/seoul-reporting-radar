@@ -734,6 +734,42 @@ class TaiwanTables(unittest.TestCase):
         self.assertEqual([e["url"] for e in ev if "115.12.1" in e["text"]], [page["url"]])
 
 
+class FederalRegister232(unittest.TestCase):
+    PAGE = {"id": "us-232", "country": "미국", "label": "미국 관보 232조", "via": "fr-232", "url": "https://www.federalregister.gov/documents/search"}
+
+    @staticmethod
+    def get(docs):
+        def g(url, params=None, **k):
+            assert ("conditions[term]", '"Section 232"') in params
+            return type("R", (), {"status_code": 200, "json": lambda self=None: {"count": len(docs), "results": docs}})()
+        return g
+
+    DOCS = [  # 11-30 탐침에서 본 모양
+        {"title": "Adjusting Imports of Robotics, Industrial Machinery, and Their Parts and Components Into the United States", "type": "Presidential Document",
+         "publication_date": "2026-11-02", "agency_names": ["Executive Office of the President"], "html_url": "https://www.federalregister.gov/d/2026-1"},
+        {"title": "Measures To Restrict Stockpiling of Polysilicon and Polysilicon Derivatives Under Proclamation 11052", "type": "Rule",
+         "publication_date": "2026-09-24", "agency_names": ["Commerce Department", "Industry and Security Bureau"], "html_url": "https://www.federalregister.gov/d/2026-2"},
+        {"title": "Foreign-Trade Zone (FTZ) 62, Notification of Proposed Production Activity; Penn Aluminum International, LLC", "type": "Notice",
+         "publication_date": "2026-11-13", "agency_names": ["Commerce Department", "Foreign-Trade Zones Board"], "html_url": "https://www.federalregister.gov/d/2026-3"},
+        {"title": "Agency Information Collection Activities; Submission to the Office of Management and Budget (OMB)", "type": "Notice",
+         "publication_date": "2026-11-06", "agency_names": ["Commerce Department", "Industry and Security Bureau"], "html_url": "https://www.federalregister.gov/d/2026-4"},
+        {"title": "Low-Value Shipments", "type": "Proposed Rule", "publication_date": "2026-10-08",
+         "agency_names": ["Homeland Security Department", "U.S. Customs and Border Protection"], "html_url": "https://www.federalregister.gov/d/2026-5"},
+    ]
+
+    def test_presidential_and_bis_documents_only_and_first_run_baseline(self):
+        now = dt.datetime(2026, 11, 30, 15, tzinfo=dt.timezone.utc)
+        pages, ev = w.foreign_pages([self.PAGE], None, now, get=self.get(self.DOCS), sleep=lambda s: None)
+        self.assertEqual(ev, [])
+        self.assertEqual(sorted(pages[0]["lines"]), [
+            "2026-09-24 미국 관보 규칙 — Measures To Restrict Stockpiling of Polysilicon and Polysilicon Derivatives Under Proclamation 11052 (상무부 BIS)",
+            "2026-11-02 미국 관보 대통령 포고문·명령 — Adjusting Imports of Robotics, Industrial Machinery, and Their Parts and Components Into the United States (대통령)"])
+        new = {"title": "Adjusting Imports of Electrical Transformers and Their Parts Into the United States", "type": "Presidential Document",
+               "publication_date": "2026-12-03", "agency_names": ["Executive Office of the President"], "html_url": "https://www.federalregister.gov/d/2026-9"}
+        _, ev2 = w.foreign_pages([self.PAGE], {"pages": pages}, now + dt.timedelta(days=3), get=self.get([new] + self.DOCS), sleep=lambda s: None)
+        self.assertEqual([(e["url"], e["text"][:38]) for e in ev2], [("https://www.federalregister.gov/d/2026-9", "2026-12-03 미국 관보 대통령 포고문·명령 — Adjusting ")])
+
+
 class CanadaGazette(unittest.TestCase):
     PAGE = {"id": "ca-gazette", "country": "캐나다", "label": "캐나다 관보 2부", "via": "ca-gazette", "url": "https://gazette.gc.ca/rp-pr/p2/index-eng.html"}
 
