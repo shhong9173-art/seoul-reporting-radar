@@ -421,6 +421,24 @@ export function lastBrowserSlot(nowMs) {
   return null;
 }
 
+// 11-30: 수집 상태가 '마지막 11-27 16:14 KST(67시간 전)'만 적어 사흘 끊긴 것처럼 읽혔다 — 금요일 16:14 뒤 빠진 예정 수집은 월요일 09:00 한 번뿐(주말엔 예정 없음).
+// 마지막 수집 뒤 빠진 평일 예정 수집(09:00·16:00)을 센다(공휴일은 모름 — 평일이면 센다)
+export function missedBrowserSlots(fromMs, nowMs) {
+  if (!Number.isFinite(fromMs) || !Number.isFinite(nowMs)) return [];
+  const out = [];
+  const end = nowMs - SLOT_GRACE_MIN * 60000;
+  const day0 = Math.floor((fromMs + KST_MS) / 86400000) * 86400000 - KST_MS;
+  for (let base = day0; base <= end && out.length < 40; base += 86400000) {
+    const dow = new Date(base + KST_MS).getUTCDay();
+    if (dow === 0 || dow === 6) continue;
+    for (const [h, m] of BROWSER_SLOTS) {
+      const s = base + (h * 60 + m) * 60000;
+      if (s > fromMs + SLOT_EARLY_MIN * 60000 && s <= end) out.push(s);
+    }
+  }
+  return out;
+}
+
 export async function browserHealth(ctx) {
   const nowMs = ctx.now.getTime();
   const slot = lastBrowserSlot(nowMs);
@@ -438,7 +456,9 @@ export async function browserHealth(ctx) {
   const short = (c) => c.replace(/^(.+?)(?:시|군)$/, '$1');
   const issues = [];
   if (missed(at)) {
-    issues.push(`⚠ 마지막 ${Number.isFinite(at) ? `${kstStamp(at)}(${Math.round((nowMs - at) / 3600000)}시간 전)` : '시각 없음'} — ${kstStamp(slot)} 예정 수집이 안 올라옴`
+    const gaps = missedBrowserSlots(at, nowMs);
+    const gapNote = gaps.length > 1 ? ` · 빠진 예정 수집 ${gaps.length}번 — ${kstStamp(gaps[0])}부터` : gaps.length === 1 ? ' · 빠진 예정 수집 1번(주말 빼고)' : '';
+    issues.push(`⚠ 마지막 ${Number.isFinite(at) ? `${kstStamp(at)}(${Math.round((nowMs - at) / 3600000)}시간 전${gapNote})` : '시각 없음'} — ${kstStamp(slot)} 예정 수집이 안 올라옴`
       + `(기자 컴퓨터·Claude 앱·Aside가 켜져 있는지 확인. 예정 시각에 컴퓨터 연결이 없으면 예약 작업이 저절로 꺼질 수 있다 — Claude 앱 예약 작업 목록에서 '새올 고시·공고 브라우저 수집'이 켜져 있는지도 확인)`
       + `. 그 뒤 ${BROWSER_ONLY.map(short).join('·')} 고시·공고는 미확인`);
   } else {
