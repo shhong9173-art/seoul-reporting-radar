@@ -2363,7 +2363,7 @@ async function counterpartySection(ctx, q, days, limit, includeMinor = false) {
     for (const u of unread.slice(0, 5)) {
       const d = String(u.date ?? '');
       // 수집기가 이름을 적기 전(11-27 첫 실행) 기록은 이름이 없다 — 접수번호 링크만
-      out.push(`   ${u.filer ?? '회사 이름 미기록'} 「${u.report ?? '제목 미기록'}」(${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}${u.left ? ' · 창에서 빠질 때까지 파일 없음' : ''}) ${u.url}`);
+      out.push(`   ${u.filer ?? '회사 이름 미기록'} 「${u.report ?? '제목 미기록'}」(${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}${u.left ? ' · 창에서 빠질 때까지 파일 없음' : ''}${u.attachOnly ? ' · 첨부만 고친 정정 — 본문은 원 공시' : ''}) ${u.url}`);
     }
     if (unread.length > 5) out.push(`   … ${unread.length - 5}건 더(company로 좁히기)`);
   }

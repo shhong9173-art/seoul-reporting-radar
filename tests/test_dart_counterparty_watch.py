@@ -209,6 +209,27 @@ class Run(unittest.TestCase):
         self.assertEqual((doc["docFails"], doc["checks"][1]["status"]), ({}, "ok"))
         self.assertEqual(len(doc["unreadable"]), 1)                # 남긴 제목은 보관 기간 동안 그대로
 
+    def test_attachment_only_corrections_stop_at_first_no_doc_11_30(self):
+        # 11-30 운영: 세 번 '파일 없음'으로 그만 부른 공시 5건이 모두 [첨부정정] — 그동안 실행마다 '공시 원문 일부 실패'가 이어졌다
+        rows = [dict(ROWS[0], report_nm="[첨부정정]주요사항보고서(유형자산양도결정)"), ROWS[1]]
+        no_doc = R(content="<result><status>014</status></result>".encode())
+        def get(url, params=None, headers=None, timeout=None):
+            if url == w.LIST_API:
+                return R({"status": "000", "total_page": 1, "list": rows} if params["pblntf_ty"] == "I" else {"status": "013"})
+            return no_doc if params["rcept_no"] == rows[0]["rcept_no"] else R(content=z(DOCS[params["rcept_no"]]))
+        doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None)
+        self.assertEqual((doc["checks"][1]["status"], doc["checks"][1]["unreadable"], doc["docFails"]), ("ok", 1, {}))
+        self.assertEqual([(u["rceptNo"], u["tries"], u.get("attachOnly")) for u in doc["unreadable"]], [(rows[0]["rcept_no"], 1, True)])
+        self.assertIn(rows[0]["rcept_no"], doc["seen"])
+        self.assertIn("[첨부정정]", doc["checks"][1]["note"])
+        # 다른 실패(HTTP 503)는 첨부정정이어도 횟수에 안 들고 다시 본다
+        flaky = lambda url, params=None, headers=None, timeout=None: (get(url, params) if url == w.LIST_API else R(content=b"", status=503))
+        doc2 = w.run(NOW, None, key="k", get=flaky, sleep=lambda s: None)
+        self.assertEqual((doc2["checks"][1]["status"], doc2.get("unreadable")), ("partial", []))
+        self.assertIsNone(w.ATTACH_ONLY.search("단일판매ㆍ공급계약체결(첨부정정 안내)"))
+        self.assertTrue(w.ATTACH_ONLY.search("[첨부추가]단일판매ㆍ공급계약체결"))
+        self.assertIsNone(w.ATTACH_ONLY.search("[기재정정]단일판매ㆍ공급계약체결"))
+
     def test_no_doc_filings_that_leave_the_list_window_are_kept_as_titles(self):
         # 금요일 오후 공시: 두 번 '파일 없음' 뒤 월요일 공시검색 창(어제·오늘)에 없어 세 번을 못 채운다
         no_doc = R(content="<result><status>014</status></result>".encode())

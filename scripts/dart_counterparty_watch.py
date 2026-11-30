@@ -43,6 +43,10 @@ SEEN_DAYS = 7
 # 11-27 운영: 후보 24건 중 16건이 실행마다 'DART 014 파일 없음' — 원문 API가 내주지 않는 공시는 다시 불러도 같다.
 # 같은 접수번호가 NO_DOC_TRIES번(다른 실행) 파일 없음이면 더 부르지 않고, 제목·링크를 '원문을 못 읽은 공시'로 남긴다(거래상대 판정 못 함 — 미확인)
 NO_DOC_TRIES = 3
+# 첨부만 고친 정정([첨부정정]·[첨부추가]): 원문 API가 본문 파일을 주지 않는다 — 11-27~11-30 '세 번 파일 없음'으로 그만 부른 공시 5건이
+# 모두 [첨부정정]이었고, 그동안 실행마다 '공시 원문 일부 실패'(5회 연속)가 수집 상태 맨 위에 떴다. 본문은 원 공시에 있으니 첫 '파일 없음'에서
+# 바로 제목만 남긴다(거래상대 판정 못 함, 미확인 — 원 공시로 확인)
+ATTACH_ONLY = re.compile(r"^\s*\[\s*첨부(?:정정|추가)\s*\]")
 UNREADABLE_DAYS = 14
 HEAD = 4000            # 서식 본문(앞부분)
 BIG_CONTRACT = 50_000_000_000
@@ -281,12 +285,13 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
             why = getattr(e, "reason", None) or type(e).__name__
             f = fails.get(rc) or {}
             n = (f.get("n") or 0) + 1 if str(why).startswith("DART 014") else 0
-            if n >= NO_DOC_TRIES:
+            attach_only = bool(n and ATTACH_ONLY.search(x.get("report_nm") or ""))
+            if n >= NO_DOC_TRIES or attach_only:
                 gave_up += 1
                 seen[rc] = x.get("rcept_dt") or now.strftime("%Y%m%d")
                 fails.pop(rc, None)
                 unreadable.append({"rceptNo": rc, "filer": x.get("corp_name"), "report": re.sub(r"\s+", " ", x.get("report_nm") or "").strip(),
-                                   "date": x.get("rcept_dt"), "reason": why, "tries": n, "at": stamp,
+                                   "date": x.get("rcept_dt"), "reason": why, "tries": n, "at": stamp, **({"attachOnly": True} if attach_only else {}),
                                    "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rc}"})
                 continue
             doc_errors += 1
@@ -339,7 +344,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
                         **({"error": f"원문 읽기 실패 {doc_errors}건("
                                      + " · ".join(f"{k} {n}" for k, n in sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0]))[:4]) + ")"} if doc_errors else {}),
                         **({"pending": pending} if pending else {}),
-                        **({"unreadable": gave_up, "note": f"원문 API가 {NO_DOC_TRIES}번(다른 실행) '파일 없음'이거나 그대로 공시검색 창에서 빠진 공시 {gave_up}건은 더 부르지 않음 — 제목만 남김(거래상대 판정 못 함, 미확인)"}
+                        **({"unreadable": gave_up, "note": f"원문 API가 {NO_DOC_TRIES}번(다른 실행) '파일 없음'이거나 그대로 공시검색 창에서 빠진 공시, 첨부만 고친 정정([첨부정정]·[첨부추가] — 본문 파일 없음) {gave_up}건은 더 부르지 않음 — 제목만 남김(거래상대 판정 못 함, 미확인)"}
                            if gave_up else {})}],
             "counts": {"listed": len(rows), "candidates": len(cand), "opened": opened, "matched": sum(1 for x in known.values() if x["firstSeen"] == stamp)},
             "seen": seen,
