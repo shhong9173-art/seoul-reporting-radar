@@ -316,6 +316,21 @@ const VAGUE_ITEM = /^(?:기타|특정|일부|모든|각종|일반)$/;
 // 무역협회 DB 항목의 대조 시작일(11-30): 항목 날짜는 DB가 갱신을 올린 날(감지 시각)이라 실제 단계보다 늦다 — EU 망간·실리콘 합금 세이프가드는
 // 재검토 개시가 11-13인데 감지는 11-27이라 '11-24 이후'만 찾았다. 단계 날짜(id 끝 |YYYY-MM-DD, 없으면 '조사개시' 날짜)부터 찾는다
 // 회의록 문장의 회의 날짜 — 지방의회 '(20261123) 회의록', 국회 '(2026-11-20) · '
+// 지방의회 이름 → 기사가 쓰는 지명(11-30): 필수 낱말이 '경상북도 포항시'·'강원특별자치도' 그대로라 '포항시의회'·'강원도' 기사와 안 맞았다.
+// 가장 작은 단위(시·군·구)를 줄여 쓰고, 도·광역시는 기사 줄임(충남·경북·강원·울산)으로. 필수 낱말은 글자 포함으로 맞춘다
+const PROVINCE_SHORT = { 충청남도: '충남', 충청북도: '충북', 전라남도: '전남', 전라북도: '전북', 전북특별자치도: '전북', 경상남도: '경남', 경상북도: '경북',
+  강원도: '강원', 강원특별자치도: '강원', 제주특별자치도: '제주', 경기도: '경기', 세종특별자치시: '세종' };
+export function councilPlace(name) {
+  const parts = String(name ?? '').replace(/의회$/, '').trim().split(/\s+/).filter(Boolean);
+  let last = parts[parts.length - 1] ?? '';
+  if (!last) return '';
+  if (/구$/.test(last) && parts.length > 1) last = parts[parts.length - 2];   // 울산광역시 북구 → 울산('북구'는 여러 도시에 있다)
+  if (PROVINCE_SHORT[last]) return PROVINCE_SHORT[last];
+  const m = /^(.+?)(?:광역시|특별시|통합특별시|특별자치시)$/.exec(last);
+  if (m) return m[1];
+  const g = /^(.{2,})(?:시|군)$/.exec(last);   // 포항시 → 포항, 울주군 → 울주(한 글자 이름은 그대로)
+  return g ? g[1] : last;
+}
 export function minutesDay(text) {
   const t = String(text ?? '');
   const m = /\((\d{4})(\d{2})(\d{2})\) 회의록/.exec(t) ?? /\((\d{4})-(\d{2})-(\d{2})\) · /.exec(t);
@@ -1670,9 +1685,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const e of docs['council-minutes']?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
     const t = String(e.text ?? '');
-    const word = /야적|불법|위반|행정처분/.test(t) ? '불법' : /오염|유출|악취/.test(t) ? '오염' : /감면|보조금|특혜|지방세|체납/.test(t) ? '감면'
-      : /증설|신설/.test(t) ? '증설' : /이전|폐쇄|철수/.test(t) ? '폐쇄' : '의회';
-    const council = String(e.council ?? '').replace(/의회$/, '');
+    // 11-30: 강원도의회 LS전선 대목은 '지방투자촉진보조금'인데 '감면'으로 찾았다 — 보조금이면 보조금으로
+    const word = /야적|불법|위반|행정처분/.test(t) ? '불법' : /오염|유출|악취/.test(t) ? '오염' : /보조금/.test(t) && !/감면|지방세/.test(t) ? '보조금'
+      : /감면|특혜|지방세|체납/.test(t) ? '감면' : /증설|신설/.test(t) ? '증설' : /이전|폐쇄|철수/.test(t) ? '폐쇄' : '의회';
+    const council = councilPlace(e.council);
     // 11-13 기자 결정: 한 단계 내림(A→B, B→C). 그날 A 16건 중 7건이 포항시의회 회의록 발언이었고 단독감이 없었다(11-12 한정어업 건은 접음).
     push(e.tier === 'A' ? 'B' : 'C', W['council-minutes'], { kind: e.kind ?? '지방의회 회의록', id: e.id, date: e.detectedAt, company: e.company,
       // 대조 시작일은 회의 날짜(11-30): 강원도의회 11-23 회의록이 11-28에 감지돼 '11-25 이후'만 찾았다 — 지역 기사는 회의 당일·이튿날 나온다

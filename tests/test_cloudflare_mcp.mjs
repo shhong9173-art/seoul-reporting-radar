@@ -5490,8 +5490,18 @@ test('지방의회 회의록(council-minutes): 키 없으면 미설정(0건 아�
   assert.match(r.text.split('[B · ')[1].split('[C · ')[0], /지방의회 회의록 · 기아\n   화성시의회 제300회 본회의\(20261020\) 회의록 · 기아 대목/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hit = items.items.find((x) => x.id === 'clik:CLIKC1');
-  assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must], ['기아', ['불법'], ['화성시']]);
+  assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must], ['기아', ['불법'], ['화성']]);
   assert.equal(hit.check.since, '2026-10-20');   // 11-30: 대조 시작일은 회의 날짜(감지 시각 아님)
+  // 11-30: 필수 지명은 기사가 쓰는 줄임(화성시의회 → 화성), 보조금 대목은 '보조금'으로
+  const { councilPlace } = await import('../cloudflare/digest.mjs');
+  assert.deepEqual(['강원특별자치도의회', '경상북도 포항시의회', '강원특별자치도 동해시의회', '울산광역시의회', '충청남도의회', '울산광역시 북구의회'].map(councilPlace),
+    ['강원', '포항', '동해', '울산', '충남', '울산']);
+  const sub = { ...doc, events: [{ id: 'clik:CLIKC9:LS전선', tier: 'A', kind: '지방의회 회의록', company: 'LS전선', council: '강원특별자치도의회', detectedAt: now,
+    text: '강원특별자치도의회 기타(20261023) 회의록 · LS전선 대목 「지방투자촉진보조금 부분이 있는데 … 예, LS전선입니다.」' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/council-minutes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(sub) }), env, {})).status, 200);
+  const items2 = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const ls = items2.items.find((x) => x.id === 'clik:CLIKC9:LS전선');
+  assert.deepEqual([ls.check.terms, ls.check.must], [['보조금'], ['강원']]);
   const k = await call('kr_official', { section: 'council' }, opts);
   assert.match(k.text, /- A · 2026-10-20 · 화성시의회 제300회 본회의 · 기아 · 안건 1\. 시정에 관한 질문\n   대목: 「김의원: 화성시 우정읍 기아 오토랜드/);
   assert.match(k.text, /원문: 회의록 번호 CLIKC1\(국회도서관 지방의정포털 검색\)/);
