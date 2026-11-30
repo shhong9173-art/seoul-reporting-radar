@@ -188,6 +188,22 @@ class Partners(unittest.TestCase):
                     sleep=lambda s: None)
         self.assertEqual(len(doc["items"]), 1)
 
+    def test_beat_companys_own_filing_found_by_another_beat_name(self):
+        # 12-01: 포스코홀딩스 6-K가 'Hyundai Motor' 질의로 잡혀 [신규]로 떴다 — 출입처 자신의 공시는 어느 질의로 잡혀도 뺀다
+        cfg = {"asx": [], "edgarPhrases": [["현대차", "Hyundai Motor"], ["포스코", "POSCO"]]}
+        def get(url, params=None, headers=None, timeout=None):
+            return R(200, EFTS_POSCO) if "efts" in url else R(404)
+        doc = w.run(cfg, now=NOW, get=get, sleep=lambda s: None)
+        self.assertEqual(doc["items"], [])
+        # 저장분도 화면에서 빠진다(지우지 않고 noise 표시)
+        stored = {"id": "edgar:0001193125-26-480734:d166728dex991.htm", "source": "EDGAR", "date": "2026-10-26", "firstSeen": "2026-10-26T07:00:00+09:00",
+                  "filer": "POSCO HOLDINGS INC.  (PKX)", "form": "6-K", "phrases": ["Hyundai Motor"], "beat": ["현대차"],
+                  "snippet": "The Company has participated in an investment to jointly construct an electric arc furnace-based integrated steel mill with Hyundai Motor Group in the State of Louisiana."}
+        doc = w.run(cfg, now=NOW, previous={"items": [stored]}, get=lambda *a, **k: R(404), sleep=lambda s: None)
+        self.assertEqual(doc["items"], [])
+        # 출입처 영문명과 낱말 단위로 맞을 때만(POSCO ≠ POSCOX)
+        self.assertFalse(w.own_filer("POSCOX Inc", ["POSCO"]))
+
     def test_building_name_only_mentions_are_dropped(self):
         body = {"hits": {"hits": [{"_id": "x-1:p.htm", "_source": {"ciks": ["1509646"], "display_names": ["Phoenix New Media Ltd  (FENG)  (CIK 0001509646)"],
                                                                   "form": "6-K", "file_date": "2026-10-20", "adsh": "x-1"}}]}}
