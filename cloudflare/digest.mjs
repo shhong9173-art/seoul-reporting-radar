@@ -319,6 +319,15 @@ export function kitaHint(e) {
   if (!word || !country || !item || VAGUE_ITEM.test(item) || !/[가-힣]/.test(item)) return undefined;
   return hint(item, [word, country], [country]);
 }
+// 관세 부과 규칙(11-30): 법제처 확정 발령 「중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙」(재정경제부령 제정)이 B인데
+// 자동 대조가 없었다 — 기사는 'H형강 반덤핑 관세 5년'으로 난다. '…에 대한 덤핑방지관세·상계관세·긴급관세' 규칙만, 품목 첫 낱말로
+export function tariffRuleHint(title) {
+  const m = /^(.+?)에\s*대한\s*(덤핑방지관세|상계관세|긴급관세)/.exec(String(title ?? ''));
+  if (!m) return undefined;
+  const item = tradeItem(m[1].replace(/[가-힣]+\(([A-Za-z0-9]+)\)\s*/g, '$1'));   // '에이치(H) 형강' → 'H형강'
+  const word = m[2] === '덤핑방지관세' ? '반덤핑' : m[2] === '상계관세' ? '상계관세' : '세이프가드';
+  return item && !VAGUE_ITEM.test(item) ? hint(item, [word, '관세']) : undefined;
+}
 export function motirTradeHint(title) {
   const t = String(title ?? '');
   if (!/무역위/.test(t)) return undefined;
@@ -721,7 +730,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const x of lawItems) {
     if (x.grouped || !fresh(x, lawBase, 'date')) continue;
     push(x.tier === 'B' ? 'B' : 'C', W['kr-official'], { kind: `법제처 ${x.kind}`, id: x.id, date: x.date, company: (x.teams ?? []).join('·'),
-      fact: `${x.kind}${x.type ? `(${x.type})` : ''} ${x.change ?? ''} · ${x.org}: ${x.title}${x.siblings ? ` 외 같은 번호 ${x.siblings}건` : ''} — ${x.kind === '법령해석례' ? '회신' : '발령'} ${x.date}`, url: x.url });
+      fact: `${x.kind}${x.type ? `(${x.type})` : ''} ${x.change ?? ''} · ${x.org}: ${x.title}${x.siblings ? ` 외 같은 번호 ${x.siblings}건` : ''} — ${x.kind === '법령해석례' ? '회신' : '발령'} ${x.date}`, url: x.url,
+      check: tariffRuleHint(x.title) });
   }
 
   const ks = docs['kr-signals'];

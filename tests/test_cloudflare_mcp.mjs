@@ -6151,6 +6151,18 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   assert.match(sec('B'), /행정규칙\(고시\) 일부개정 · 산업통상부: 전기설비기술기준/);
   assert.match(sec('B'), /법령해석례/);
   assert.match(sec('C'), /관세법 시행세칙/);
+  // 11-30: 관세 부과 규칙(재정경제부령 「중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙」 제정)은 품목 낱말로 보도 대조
+  const { tariffRuleHint } = await import('../cloudflare/digest.mjs');
+  assert.deepEqual([tariffRuleHint('중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙').who, tariffRuleHint('중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙').terms],
+    ['H형강', ['반덤핑', '관세']]);
+  assert.equal(tariffRuleHint('일본산 스테인리스스틸 후판에 대한 상계관세의 부과에 관한 규칙').terms[0], '상계관세');
+  assert.equal(tariffRuleHint('전기설비기술기준'), undefined);
+  assert.equal(tariffRuleHint('중국산 기타 강관에 대한 덤핑방지관세의 부과에 관한 규칙'), undefined);
+  const tariff = { ...doc, lawRules: { ...doc.lawRules, items: [it('law:292327', '법령', 'B', '중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙',
+    { org: '재정경제부', type: '재정경제부령', change: '제정', teams: ['공통'] })] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(tariff) }), env, {})).status, 200);
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, {})).json();
+  assert.equal(radar.items.find((x) => x.id === 'law:292327').check.who, 'H형강');
 });
 
 test('us_litigation osha: OSHA inspections ranked fatality first, routine hidden, dropped names listed, radar_today tiers', async () => {
