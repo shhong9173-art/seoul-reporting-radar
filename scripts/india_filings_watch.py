@@ -105,11 +105,17 @@ def pdf_head(content, n=600):
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
 
-def weekend_only(last, oldest):
+FULL_DAY_MAX = 1200   # RSS(최신 약 1,400건)가 이보다 적으면 인도 자정부터 지금까지 하루치를 다 담은 것으로 본다
+
+
+def weekend_only(last, oldest, day_start=None):
     """직전 실행~이번 RSS의 가장 오래된 공시 사이(못 본 구간)가 인도 토·일에만 걸치면 True. 03:10 칸(인도 자정 전 마지막 실행)은 화~토만이라
     일·월요일 첫 실행은 늘 앞 구간을 못 본다 — 11-22(일) 18:40 '일부 실패 1건(NSE 공시 RSS)'이 수집 상태 맨 위에 떴다(인도 토요일 저녁 몇 시간).
     자정 직후 첫 공시까지 몇 분은 새 날로 치지 않는다."""
-    a, b = last.astimezone(IST), oldest.astimezone(IST) - dt.timedelta(hours=1)
+    # day_start(11-30): RSS가 그날 인도 자정부터 다 담았으면(줄 수가 상한보다 적음) 자정~가장 오래된 공시 사이엔 공시가 없었던 것 —
+    # 11-30(월) 13:10 실행: 가장 오래된 공시가 인도 07:01이라 월요일 새벽 7시간이 '못 본 구간'으로 잡혀 '일부 실패'가 됐다
+    a = last.astimezone(IST)
+    b = (day_start.astimezone(IST) - dt.timedelta(minutes=1)) if day_start else oldest.astimezone(IST) - dt.timedelta(hours=1)
     d = a.date()
     while d <= max(a, b).date():
         if d.weekday() < 5:
@@ -161,7 +167,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
             if oldest >= reset and (reset - last) <= dt.timedelta(minutes=60):
                 gap = False
                 reset_note = f"RSS가 인도 자정(03:30 KST)에 새로 시작 — 직전 실행({last.astimezone(KST):%H:%M}) 뒤 {int((reset - last).total_seconds() // 60)}분은 못 봄"
-            elif weekend_only(last, oldest):
+            elif weekend_only(last, oldest, oldest.astimezone(IST).replace(hour=0, minute=0, second=0, microsecond=0) if len(rows) < FULL_DAY_MAX else None):
                 gap = False
                 reset_note = (f"RSS가 인도 자정(03:30 KST)에 새로 시작 — 직전 실행({last.astimezone(KST):%m-%d %H:%M}) 뒤 인도 토·일 구간만 못 봄"
                               "(03:10 칸은 화~토만 — 주말엔 공시가 드물어 '일부'로 올리지 않음)")
