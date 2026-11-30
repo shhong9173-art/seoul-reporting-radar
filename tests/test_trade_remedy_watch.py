@@ -723,6 +723,16 @@ class TaiwanTables(unittest.TestCase):
         pages2, ev2 = w.foreign_pages([self.PAGE], {"pages": pages}, now + dt.timedelta(days=1), get=mk(nxt), sleep=lambda s: None)
         self.assertEqual([e["text"] for e in ev2], ["冷軋扁軋非方向性電磁鋼品 — 韓國 中國大陸 115.12.1 經濟部產業損害調查認定"])
 
+    def test_robots_blocked_attachment_link_is_not_the_event_link(self):
+        now = dt.datetime(2026, 11, 30, 15, tzinfo=dt.timezone.utc)
+        mk = lambda raw: (lambda url, **k: type("R", (), {"status_code": 200, "text": raw, "content": raw.encode(), "headers": {}, "url": url})())  # noqa: E731
+        page = dict(self.PAGE, skipHref=r"^https?://web\.customs\.gov\.tw/download/")
+        first = self.RAW.format(top="115.9.15", what="x")
+        pages, _ = w.foreign_pages([page], None, now, get=mk(first), sleep=lambda s: None)
+        nxt = self.RAW.format(top="115.12.1", what='<a href="/download/abc">台財關字第1151099999號公告</a>')
+        _, ev = w.foreign_pages([page], {"pages": pages}, now + dt.timedelta(days=1), get=mk(nxt), sleep=lambda s: None)
+        self.assertEqual([e["url"] for e in ev if "115.12.1" in e["text"]], [page["url"]])
+
 
 class RelayPages(unittest.TestCase):
     def test_every_relay_page_host_is_allowed_on_both_sides(self):

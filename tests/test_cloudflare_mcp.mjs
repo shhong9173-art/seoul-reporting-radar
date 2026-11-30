@@ -468,6 +468,11 @@ test('source_document only opens allowlisted hosts and returns a content hash', 
   assert.equal(allowedUrl('https://evil.example/x'), null);
   assert.equal(allowedUrl('https://user:pw@dart.fss.or.kr/'), null);
   assert.equal(allowedUrl('https://dart.fss.or.kr.evil.example/'), null);
+  for (const u of ['https://traderemedies.miti.gov.my/public/investigation', 'https://gaft.gov.sa/en/trade-remedies/follow-up-trade-remedies-investigations/',
+    'https://web.customs.gov.tw/singlehtml/717?cntId=cus1_79267_717', 'https://sidof.segob.gob.mx/notas/5805623',
+    'https://www.gov.br/mdic/pt-br/assuntos/comercio-exterior/defesa-comercial-e-interesse-publico/investigacoes/investigacoes-de-defesa-comercial']) assert.ok(allowedUrl(u), u);
+  assert.equal(allowedUrl('https://web.customs.gov.tw/download/bc0c54d580f142feaba495e421ede58a'), null);  // robots.txt Disallow: /download/
+  for (const u of ['https://www.moea.gov.tw/', 'https://www.gob.mx/', 'https://www.mof.gov.my/', 'https://evil.gov.br.example/']) assert.equal(allowedUrl(u), null, u);
   assert.ok(allowedUrl('https://www.motie.go.kr/a'));
   // 11-14: 감시 중인 해외 무역구제 기관(정부 도메인)
   for (const u of ['https://www.dgtr.gov.in/en/anti-dumping-cases/x', 'https://www.cbsa-asfc.gc.ca/sima-lmsi/i-e/menu-eng.html', 'https://www.trade-remedies.service.gov.uk/public/cases/',

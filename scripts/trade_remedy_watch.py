@@ -1177,6 +1177,9 @@ def foreign_pages(pages, previous, now, *, get=None, sleep=time.sleep, relay_tok
                 if t in fresh_cap:
                     continue
                 href = urljoin(p["url"], lines[t]) if lines[t] else None
+                # robots.txt가 막은 첨부 경로(대만 관무서 /download/)는 링크로 주지 않고 목록 쪽 주소로
+                if href and p.get("skipHref") and re.search(p["skipHref"], href):
+                    href = None
                 events.append({"id": f"{p['id']}:{t[:80]}", "pageId": p["id"], "country": p["country"], "label": p["label"],
                                "text": t, "url": href or p["url"], "detectedAt": now.isoformat(timespec="seconds")})
         out.append(rec)
