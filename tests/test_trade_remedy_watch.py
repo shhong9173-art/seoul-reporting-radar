@@ -734,6 +734,38 @@ class TaiwanTables(unittest.TestCase):
         self.assertEqual([e["url"] for e in ev if "115.12.1" in e["text"]], [page["url"]])
 
 
+class CanadaGazette(unittest.TestCase):
+    PAGE = {"id": "ca-gazette", "country": "캐나다", "label": "캐나다 관보 2부", "via": "ca-gazette", "url": "https://gazette.gc.ca/rp-pr/p2/index-eng.html"}
+
+    @staticmethod
+    def site(issues):
+        # 11-30 확인한 모양: 연도 목록 = 호 링크, 호 목차 = 명령 제목 링크(sor-dors###-eng.html)
+        year = "<ul>" + "".join(f'<li><a href="https://gazette.gc.ca/rp-pr/p2/2026/{d}/html/index-eng.html">Part II, volume 160</a></li>' for d in issues) + "</ul>"
+        def get(url, **k):
+            if url.endswith("/p2/2026/index-eng.html"):
+                body = year
+            else:
+                d = url.split("/p2/2026/")[1][:10]
+                body = "<nav><a href='/x'>Steel industry news</a></nav><main><ul>" + "".join(
+                    f'<li><a href="sor-dors{n}-eng.html">{t}</a> — SOR/2026-{n}</li>' for n, t in issues[d]) + "</ul></main>"
+            return type("R", (), {"status_code": 200, "text": body, "content": body.encode(), "headers": {}, "url": url})()
+        return get
+
+    def test_steel_orders_in_the_latest_issues(self):
+        now = dt.datetime(2026, 11, 30, 15, tzinfo=dt.timezone.utc)
+        issues = {"2026-11-18": [(235, "United States Surtax Remission Order (2025) — Order Amending the Customs Tariff"), (234, "Regulations Amending the Special Economic Measures (Iran) Regulations")],
+                  "2026-11-04": [(220, "Order Amending the Steel Derivative Goods Surtax Order")],
+                  "2026-07-01": [(119, "Order Amending the Order Imposing a Surtax on the Importation of Certain Steel Goods")]}
+        pages, ev = w.foreign_pages([self.PAGE], None, now, get=self.site(issues), sleep=lambda s: None)
+        self.assertEqual(ev, [])                                  # 첫 실행은 기준선
+        self.assertEqual(list(pages[0]["lines"]), ["2026-11-04 캐나다 관보 2부 — Order Amending the Steel Derivative Goods Surtax Order — SOR/2026-220"])  # 최근 두 호만, 미국 보복관세·제재는 뺌
+        self.assertEqual(pages[0]["lines"][list(pages[0]["lines"])[0]], "https://gazette.gc.ca/rp-pr/p2/2026/2026-11-04/html/sor-dors220-eng.html")
+        issues["2026-12-02"] = [(240, "Order Amending the Order Imposing a Surtax on the Importation of Certain Steel Goods (Korea quota)")]
+        pages2, ev2 = w.foreign_pages([self.PAGE], {"pages": pages}, now + dt.timedelta(days=3), get=self.site(issues), sleep=lambda s: None)
+        self.assertEqual([e["url"] for e in ev2], ["https://gazette.gc.ca/rp-pr/p2/2026/2026-12-02/html/sor-dors240-eng.html"])
+        self.assertTrue(ev2[0]["text"].startswith("2026-12-02 캐나다 관보 2부 — Order Amending the Order Imposing a Surtax"))
+
+
 class RelayPages(unittest.TestCase):
     def test_every_relay_page_host_is_allowed_on_both_sides(self):
         import json
