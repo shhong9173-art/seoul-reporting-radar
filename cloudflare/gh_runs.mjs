@@ -10,7 +10,10 @@ const BLOB = 'gh_runs';
 const KEEP = 8;                          // 워크플로마다 남기는 최근 실행 수
 const DROP_DAYS = 30;                    // 30일 넘게 안 돈 워크플로(지운 것 등)는 잊는다
 export const FAIL = new Set(['failure', 'timed_out', 'startup_failure']);
-const IGNORE = new Set(['cancelled', 'skipped', 'neutral', 'action_required', 'stale']);  // 세지 않음(성공도 실패도 아님)
+const IGNORE = new Set(['cancelled', 'skipped', 'neutral', 'action_required', 'stale', 'dry']);  // 세지 않음(성공도 실패도 아님)
+// 11-30: push 실행은 시험만 하고 결과를 저장하지 않는 워크플로(PUBLISH가 예약·수동 실행일 때만) — 그 성공은 수집 성공이 아니다.
+// USTR 의견서: 07:20 예약 실패(regulations.gov HTTP 500) 뒤 09:12 머지 push 성공이 '연속 실패'를 끊었다. 이런 성공은 'dry'로 적고 세지 않는다
+export const DRY_ON_PUSH = new Set(['us-ustr.yml', 'kr-exec.yml', 'kr-exec-market.yml', 'kr-exec-check.yml', 'kr-report-notes.yml', 'earnings-compare.yml']);
 export const STREAK_ALERT = 2;
 // 한 번만 실패해도 알리는 워크플로: 배포 뒤 운영 점검(worker-smoke.yml)은 실패 = 운영 도구가 끊겼을 수 있다는 뜻이다(11-13 오류 1102).
 const ALERT_AT = { 'worker-smoke.yml': 1 };
@@ -32,7 +35,8 @@ export function mergeRuns(prev, runs, nowMs) {
     const key = String(r.path).replace(/^\.github\/workflows\//, '').replace(/@.*$/, '');
     const w = out[key] ?? { name: r.name, runs: [] };
     w.name = String(r.name ?? key).slice(0, 80);
-    const run = { id: r.id, at: r.run_started_at ?? r.created_at, c: r.conclusion ?? null, e: r.event ?? null };
+    const dry = DRY_ON_PUSH.has(key) && r.event === 'push' && r.conclusion === 'success';
+    const run = { id: r.id, at: r.run_started_at ?? r.created_at, c: dry ? 'dry' : r.conclusion ?? null, e: r.event ?? null };
     w.runs = [run, ...w.runs.filter((x) => x.id !== r.id)].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, KEEP);
     if (run.c === 'success' && !(Date.parse(w.lastSuccessAt ?? '') >= Date.parse(run.at))) w.lastSuccessAt = run.at;
     out[key] = w;

@@ -6624,6 +6624,17 @@ test('GitHub 실행 실패 감시: 매시 00·30분에 main 실행을 읽어 쌓
   assert.match((await call('radar_today', {}, { ...none, now: new Date('2026-11-07T16:05:00Z') })).text, /GitHub 실행 상태\(30분마다 확인\): 워커에 GITHUB_DISPATCH_TOKEN 없음/);
 });
 
+test('GitHub 연속 실패(11-30): 저장 안 하는 push 시험 실행의 성공은 연속 실패를 끊지 않는다(USTR 의견서)', () => {
+  const run = (id, file, at, c, e) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: e });
+  const wf = mergeRuns({}, [run(1, 'us-ustr.yml', '2026-11-28T00:20:00Z', 'success', 'workflow_dispatch'), run(2, 'us-ustr.yml', '2026-11-29T22:20:00Z', 'failure', 'schedule'),
+    run(3, 'us-ustr.yml', '2026-11-30T00:12:00Z', 'success', 'push'), run(4, 'us-ustr.yml', '2026-11-30T14:20:00Z', 'failure', 'workflow_dispatch'),
+    run(10, 'kr-official.yml', '2026-11-29T23:10:00Z', 'failure', 'schedule'), run(11, 'kr-official.yml', '2026-11-30T00:16:00Z', 'success', 'push')], Date.parse('2026-11-30T15:00:00Z'));
+  assert.equal(failStreak(wf['us-ustr.yml']), 2);
+  assert.equal(wf['us-ustr.yml'].lastSuccessAt, '2026-11-28T00:20:00Z');   // 시험 실행은 마지막 성공이 아니다
+  assert.equal(wf['us-ustr.yml'].runs.find((r) => r.id === 3).c, 'dry');
+  assert.equal(failStreak(wf['kr-official.yml']), 0);                       // push에서도 저장하는 감시는 그대로
+});
+
 test('GitHub 연속 실패 까닭(11-30 미 의견서 HTTP 500 ×30): 마지막 실패 실행의 주석·실패 단계를 한 번 읽어 radar_today 줄에', async () => {
   assert.equal(pickReason([{ annotation_level: 'warning', message: 'Node.js 20 is deprecated. The following actions …' },
     { annotation_level: 'failure', message: 'Process completed with exit code 1.' },
