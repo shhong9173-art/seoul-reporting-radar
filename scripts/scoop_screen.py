@@ -812,6 +812,17 @@ def event_text(s):
     return NOT_EVENT.sub("·", str(s or ""))
 
 
+# 스포츠 기사(11-30): 출입처 이름이 프로 구단 이름이기도 하다(현대모비스 피버스·KT 소닉붐·GS칼텍스 KIXX·기아 타이거즈·포항 스틸러스) —
+# KT 6-K 재무제표 주석 항목에 「…지명권 승자는 KT·현대모비스」(한겨레 스포츠, 프로농구 드래프트)가 '항목 날짜 전 기사'로 붙었다.
+# 기사 주소가 스포츠 꼭지이거나 제목에 프로 리그 낱말이 있으면 보도 대조에서 뺀다
+SPORTS_URL = re.compile(r"/(?:sports?|spo)/|//sports?\.|//spo\.|[?&](?:sc|section)=sports?\b", re.I)
+SPORTS_TITLE = re.compile(r"프로농구|프로야구|프로배구|프로축구|KBL|KBO|V-?리그|K리그|WKBL|드래프트|지명권|구단")
+
+
+def sports_article(a):
+    return bool(SPORTS_URL.search(str(a.get("url") or "")) or SPORTS_TITLE.search(str(a.get("title") or "")))
+
+
 def judge(c, channels, *, now):
     since = (now - dt.timedelta(days=WINDOW_DAYS)).date()
     if article_day(c.get("since")):
@@ -833,6 +844,8 @@ def judge(c, channels, *, now):
         if res.get("status") != "ok":
             continue  # partial/failed channel items cannot certify absence or precedence
         for a in res.get("items", []):
+            if sports_article(a):
+                continue
             day = article_day(a.get("date"))
             if not day or day > now.date():
                 invalid_dates = True

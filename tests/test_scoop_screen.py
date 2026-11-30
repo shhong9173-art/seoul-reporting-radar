@@ -534,6 +534,21 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.judge(c, channels([other]), now=now)[0], "미보도 후보")
         self.assertFalse(s.company_in_title("현대제철", "현대차, 국제무역법원 제소", "현대제철도"))  # '현대차'의 '현대'는 줄임이 아님
 
+    def test_sports_articles_are_not_coverage_11_30(self):
+        # 11-30: KT 6-K 항목에 「…지명권 승자는 KT·현대모비스」(한겨레 스포츠 — 프로농구 드래프트)가 앞선 기사로 붙었다
+        now = dt.datetime(2026, 11, 30, 12, 50, tzinfo=KST)
+        c = {"id": "edgar:x", "company": "현대모비스", "terms": ["KT", "계약"], "alts": {}, "numbers": [], "unit": "", "strict": True, "generic": [],
+             "since": "2026-11-24", "title": "x"}
+        ball = {"title": "“절에 가고” “부적 달고”…간절했던 지명권 승자는 KT·현대모비스", "url": "https://www.hani.co.kr/arti/sports/basketball/1286438.html",
+                "date": "2026-11-25", "text": "프로농구 신인 드래프트에서 KT와 현대모비스가…"}
+        verdict, ev = s.judge(c, channels([ball]), now=now)
+        self.assertEqual((verdict, ev), ("미보도 후보", []))
+        biz = {**ball, "title": "현대모비스, KT와 지분 맞교환 계약 정리", "url": "https://www.hani.co.kr/arti/economy/car/1.html", "text": "현대모비스와 KT가 계약…"}
+        self.assertEqual(s.judge(c, channels([biz]), now=now)[0], "관련 보도 있음")
+        self.assertTrue(s.sports_article({"url": "https://sports.donga.com/article/1", "title": "x"}))
+        self.assertTrue(s.sports_article({"url": "https://n.news.naver.com/x", "title": "KBL 현대모비스 3연승"}))
+        self.assertFalse(s.sports_article({"url": "https://www.etnews.com/2026/1", "title": "현대차 노조, 파업 시즌 돌입"}))
+
     def test_roundup_headline_counts_when_the_body_names_the_item(self):
         # 11-30 운영: 일본 수산화칼륨 일몰 연장 항목에 묶음 기사 「…日 반덤핑 3건 최종 결정」이 '본문에만'으로 붙어 미보도 후보
         art = {"title": "LG화학은 제외, 포스코·KG스틸·유니드는 관세 유지…日 반덤핑 3건 최종 결정", "url": "https://sateconomy.co.kr/news/view/1",
