@@ -324,6 +324,24 @@ def deadlines(kind, start):
     return []
 
 
+# 세이프가드 재심(11-30): 규정에 정한 기한이 없어 '다음 시한'이 비었다 — 11-13 개시 ferro-alloying elements 재심 공고는
+# 'The Commission will normally conclude the review investigation within 6 months of the date of publication'이라 적었다.
+# 개시 공고 문장(읽어 둔 일정 문장)에 적힌 달 수로만 계산한다(문장이 없으면 비움)
+WORD_MONTHS = {"three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12}
+
+
+def review_deadline(kind, start, schedule):
+    if kind != "sgr":
+        return []
+    for sent in schedule or []:
+        m = re.search(r"conclude the review(?: investigation)? within (\d{1,2}|[a-z]+) months", str(sent), re.I)
+        n = (int(m.group(1)) if m.group(1).isdigit() else WORD_MONTHS.get(m.group(1).lower())) if m else None
+        if n:
+            return [{"key": "final", "label": f"재심 보통 종료({n}개월 — 개시 공고 문장)", "date": add_months(dt.date.fromisoformat(start), n).isoformat(),
+                     "basis": "개시 공고('normally conclude the review investigation within … months' — 보통 시점, 시한 아님)"}]
+    return []
+
+
 def step_kind(title):
     k, _ = kind_of(title)
     if k in ("수입 등록",):
@@ -374,10 +392,10 @@ def proceedings(rows, prev_procs, now):
         last = steps[-1]["date"] if steps else d["date"]
         if stage == "done" and last < (now.date() - dt.timedelta(days=DONE_KEEP_DAYS)).isoformat():
             continue
-        dl = deadlines(pt[0], d["date"])
+        prev = old.get(d["celex"]) or {}
+        dl = deadlines(pt[0], d["date"]) or review_deadline(pt[0], d["date"], prev.get("schedule"))
         if stage == "provisional":
             dl = [x for x in dl if x["key"] not in ("pre", "prov", "provMax")]
-        prev = old.get(d["celex"]) or {}
         out.append({"id": f"euproc:{d['celex']}", "celex": d["celex"], "date": d["date"], "title": d["title"][:400], "product": prod, "type": pt[0], "typeKo": pt[1],
                     "korea": korea, "beat": beat, "stage": stage, "steps": steps[-4:], "deadlines": [] if stage == "done" else dl,
                     "schedule": prev.get("schedule"), **({"scheduleError": prev["scheduleError"]} if prev.get("scheduleError") else {}),
