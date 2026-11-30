@@ -482,6 +482,9 @@ test('source_document only opens allowlisted hosts and returns a content hash', 
   assert.equal(allowedUrl('https://evilgov.in/x'), null);
   const refused = await call('source_document', { url: 'https://evil.example/x' });
   assert.ok(refused.isError);
+  const robots = await call('source_document', { url: 'https://web.customs.gov.tw/download/bc0c54d580f142feaba495e421ede58a' });
+  assert.ok(robots.isError);
+  assert.match(robots.text, /robots\.txt가 막은 경로/);
   const html = '<html><head><meta charset="utf-8"><script>x()</script></head><body><p>계약금액 1,812억원</p></body></html>';
   const fetch = fakeFetch({
     'https://www.motie.go.kr/redirect': new Response(null, { status: 302, headers: { Location: 'https://evil.example/' } }),
