@@ -6624,6 +6624,27 @@ test('GitHub 실행 실패 감시: 매시 00·30분에 main 실행을 읽어 쌓
   assert.match((await call('radar_today', {}, { ...none, now: new Date('2026-11-07T16:05:00Z') })).text, /GitHub 실행 상태\(30분마다 확인\): 워커에 GITHUB_DISPATCH_TOKEN 없음/);
 });
 
+test('us_comments 머리(11-30): 저장된 결과 뒤 GitHub 실행이 실패했으면 그 줄 — 11-27 결과의 \'질의 30/30 정상\'만 보이던 것', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const fri = '2026-11-27T08:20:00+09:00';
+  const uc = { schema: 'us_comments/v1', generatedAt: fri, lookbackDays: 180, keyType: 'api.data.gov', checks: [{ company: '현대차', phrase: 'Hyundai Motor', status: 'ok', returned: 3 }], items: [], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-comments', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(uc) }), opts.env, {})).status, 200);
+  const sat = '2026-11-28T09:20:00+09:00';
+  const ustr = { schema: 'ustr_comments/v1', generatedAt: sat, startedAt: sat, status: 'ok', lookbackDays: 45, checks: [{ source: 'USTR 의견서 목록 1쪽', status: 'ok', returned: 250 }],
+    summary: { listed: 250, known: 302, korea: 90, items: 0 }, rules: [], notices: [], items: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/ustr-comments', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ustr) }), opts.env, {})).status, 200);
+  // 실패 기록 전에는 아무 줄도 없다
+  assert.doesNotMatch((await call('us_comments', {}, { ...opts, now: new Date('2026-11-30T10:00:00+09:00') })).text, /이 결과 뒤 GitHub 실행/);
+  const run = (id, file, at, c, e) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: e });
+  const list = [run(1, 'us-comments.yml', '2026-11-26T23:20:00Z', 'success', 'schedule'), run(2, 'us-comments.yml', '2026-11-29T11:37:00Z', 'failure', 'push'),
+    run(3, 'us-comments.yml', '2026-11-29T23:20:00Z', 'failure', 'schedule'), run(4, 'us-ustr.yml', '2026-11-28T00:20:00Z', 'success', 'workflow_dispatch'),
+    run(5, 'us-ustr.yml', '2026-11-29T22:20:00Z', 'failure', 'schedule'), run(6, 'us-ustr.yml', '2026-11-30T00:12:00Z', 'success', 'push')];
+  await runSchedule(opts.env, new Date('2026-11-30T01:30:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const t = (await call('us_comments', {}, { ...opts, now: new Date('2026-11-30T10:40:00+09:00') })).text;
+  assert.match(t, /수집 2026-11-27T08:20\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 11-30 08:20 KST\) — 아래는 11-27 08:20 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n/);
+  assert.match(t, /\[USTR 의견서 속 한국·출입 업종 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 11-30 07:20 KST\) — 아래는 11-28 09:20 결과/);
+});
+
 test('GitHub 연속 실패(11-30): 저장 안 하는 push 시험 실행의 성공은 연속 실패를 끊지 않는다(USTR 의견서)', () => {
   const run = (id, file, at, c, e) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: e });
   const wf = mergeRuns({}, [run(1, 'us-ustr.yml', '2026-11-28T00:20:00Z', 'success', 'workflow_dispatch'), run(2, 'us-ustr.yml', '2026-11-29T22:20:00Z', 'failure', 'schedule'),

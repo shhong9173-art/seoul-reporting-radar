@@ -125,6 +125,21 @@ async function addReasons(env, workflows, doFetch) {
   }
 }
 
+// 구역 도구 머리 한 줄(11-30): 저장된 결과 뒤로 그 워크플로가 실패했으면 알린다. us_comments 머리에 11-27 결과의 '질의 30/30 정상'이
+// 그대로 보였는데 그 뒤 세 번 실패(regulations.gov HTTP 500)였다 — 문턱(평일 36시간) 안이라 '오래됨' 표시도 없었다.
+// 실패가 한 번이라도 결과 뒤에 있으면 쓴다(연속 실패 알림 문턱과 따로). 확인 기록이 없으면 빈 글.
+export async function runFailNote(ctx, file, sinceIso) {
+  const doc = await readState(ctx).catch(() => null);
+  const w = doc && !doc.broken ? doc.workflows?.[file] : null;
+  if (!w) return '';
+  const n = failStreak(w);
+  const last = (w.runs ?? []).find((r) => FAIL.has(r.c));
+  const since = Date.parse(sinceIso ?? '');
+  if (!n || !last || !(Date.parse(last.at) > since)) return '';
+  const why = w.whyRunId === last.id && w.why ? ` · 로그: ${w.why}` : '';
+  return `⚠ 이 결과 뒤 GitHub 실행 ${n}회 연속 실패(마지막 ${kst(Date.parse(last.at))} KST${why}) — 아래는 ${kst(since)} 결과, 그 뒤 새 항목은 미확인(0건 아님)`;
+}
+
 // radar_today 맨 위 줄들(없으면 빈 배열)
 export async function runsHealth(ctx) {
   const doc = await readState(ctx);
