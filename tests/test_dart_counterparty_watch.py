@@ -237,6 +237,15 @@ class Run(unittest.TestCase):
         back = w.run(NOW + dt.timedelta(hours=7), old, key="k", get=get, sleep=lambda s: None)
         self.assertIn(rows[0]["rcept_no"], back["seen"])
         self.assertEqual([u["rceptNo"] for u in back["unreadable"]], ["x1"])
+        # 11-30: '파일 없음' 뒤 읽힌 공시의 걸린 시간을 센다(6시간 기준을 맞추는 근거)
+        doc2 = None
+        ready["v"] = False
+        doc2 = w.run(NOW, None, key="k", get=get, sleep=lambda s: None)
+        doc2 = w.run(NOW + dt.timedelta(hours=1), {**doc2, "baselineAt": doc2["generatedAt"]}, key="k", get=get, sleep=lambda s: None)
+        self.assertNotIn("lateRead", doc2["counts"])
+        ready["v"] = True
+        doc3 = w.run(NOW + dt.timedelta(hours=4), doc2, key="k", get=get, sleep=lambda s: None)
+        self.assertEqual((doc3["counts"]["lateRead"], doc3["counts"]["lateReadMaxH"]), (1, 4.0))
         self.assertGreaterEqual(back["counts"]["opened"], 1)
 
     def test_window_reaches_back_to_the_last_weekday_11_30(self):
