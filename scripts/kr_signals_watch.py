@@ -314,16 +314,18 @@ def kepco(cfg, key, now, previous, http):
     events, kept = [], dict(prev)
     # 11-29: 11-24부터 ConnectTimeout인데 화면은 예전 목록(입찰진행·신청 마감 11-10 등)을 그대로 보였다 — 마지막 성공 조회 시각을 남긴다
     last_ok = (previous or {}).get("kepcoAt")
+    # 11-30: 국내에서도 포털 전체가 503 — 실패 사유 뒤에 확인한 사정(설정 outageNote)을 붙인다. 성공하면 붙지 않는다
+    note = f" · {kc['outageNote']}" if kc.get("outageNote") else ""
     if err:
         return sorted(prev.values(), key=lambda x: x.get("noticeDate") or "", reverse=True), [], \
-            {"source": "한전 전자입찰", "status": "failed", "error": err, **({"lastOk": last_ok} if last_ok else {})}
+            {"source": "한전 전자입찰", "status": "failed", "error": err + note, **({"lastOk": last_ok} if last_ok else {})}
     try:
         body = r.json()
         data = body.get("data") if isinstance(body, dict) else None
     except ValueError:
         data = None
     if not isinstance(data, list):
-        return list(prev.values()), [], {"source": "한전 전자입찰", "status": "failed", "error": "응답 형식(data 목록 없음)", **({"lastOk": last_ok} if last_ok else {})}
+        return list(prev.values()), [], {"source": "한전 전자입찰", "status": "failed", "error": "응답 형식(data 목록 없음)" + note, **({"lastOk": last_ok} if last_ok else {})}
     for d in data:
         name = re.sub(r"\s+", " ", str(d.get("name") or "")).strip()
         if not wanted(d):
