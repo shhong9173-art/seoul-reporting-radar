@@ -223,6 +223,19 @@ class Proceedings(unittest.TestCase):
         self.assertTrue(any("no later than nine months from the date of initiation" in t for t in p2["52026XC05780"]["schedule"]))
         self.assertTrue(any("200 days" in t for t in p2["52026XC05780"]["schedule"]))
 
+    def test_safeguard_review_end_from_initiation_sentence_11_30(self):
+        # 11-30: ferro-alloying elements 세이프가드 재심(11-13 개시)의 '다음 시한'이 비었다 — 공고 문장의 '6 months'로 계산
+        title = "Notice of initiation concerning the review of the safeguard measures applicable to imports of certain ferro-alloying elements"
+        rows = [{"celex": "52026XC05959", "date": "2026-11-13", "title": title}]
+        sched = ["The Commission will normally conclude the review investigation within 6 months of the date of publication of this Notice in the Official Journal of the European Union . 7."]
+        first = w.proceedings(rows, [], NOW)
+        self.assertEqual((first[0]["type"], first[0]["deadlines"]), ("sgr", []))                 # 문장을 읽기 전엔 비움
+        again = w.proceedings(rows, [{**first[0], "schedule": sched}], NOW)
+        self.assertEqual([(x["key"], x["date"]) for x in again[0]["deadlines"]], [("final", "2027-05-13")])
+        self.assertIn("6개월", again[0]["deadlines"][0]["label"])
+        self.assertEqual(w.review_deadline("sgr", "2026-11-13", ["… shall conclude the review within six months …"])[0]["date"], "2027-05-13")
+        self.assertEqual(w.review_deadline("sg", "2026-11-13", sched), [])
+
     def test_list_5xx_is_retried_once(self):
         state, waits = {"n": 0}, []
 
