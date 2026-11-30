@@ -160,6 +160,12 @@ class Run(unittest.TestCase):
         get3, _ = fake(rss(mon))
         doc3 = w.run(dt.datetime(2026, 11, 23, 13, 10, tzinfo=KST), dict(doc2, generatedAt="2026-11-22T22:10:00+09:00"), get=get3, sleep=lambda s: None)
         self.assertEqual(doc3["status"], "complete")
+        # 11-30: 월요일 첫 공시가 인도 07:01이어도(RSS가 그날 자정부터 다 담음) 못 본 건 토·일뿐 — 토 10:25 실행 뒤 월 13:10
+        mon7 = item("Amanta Healthcare Limited", "AMANTA_30112026070100_X.pdf", "Amanta Healthcare Limited has informed the Exchange", "Updates", "30-Nov-2026 07:01:00")
+        get6, _ = fake(rss(mon7))
+        doc6 = w.run(dt.datetime(2026, 11, 30, 13, 10, tzinfo=KST), dict(doc2, generatedAt="2026-11-28T10:25:00+09:00",
+                     span={"oldest": "2026-11-28T03:30:00+09:00", "newest": "2026-11-28T10:20:00+09:00"}), get=get6, sleep=lambda s: None)
+        self.assertEqual(doc6["status"], "complete")
         # 평일(인도 금요일 저녁)을 못 봤으면 그대로 '일부'
         fri = item("Amanta Healthcare Limited", "AMANTA_20112026180000_X.pdf", "Amanta Healthcare Limited has informed the Exchange", "Updates", "20-Nov-2026 18:00:00")
         get4, _ = fake(rss(fri))
