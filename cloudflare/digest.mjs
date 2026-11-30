@@ -89,9 +89,10 @@ export const WATCHES = [
   // 국회 회의록(assembly_minutes_watch.py): 열린국회정보 위원회·국정감사 회의록 PDF — 출입 업종 상임위 회의록의 출입처 이름 대목에 불법·과징금·사고·폐쇄·감산 등 + 14일 안이면 A
   { feed: 'assembly-minutes', label: '국회 회의록', tool: 'kr_official', schedule: '매일 09:50', staleHours: 60 },
   // 인도 상장 법인 공시(india_filings_watch.py): NSE 공시 RSS의 현대차 인도법인 공시 — 인수·설비·로열티 A, 이사회 결과·보도자료 B
-  { feed: 'india-filings', label: '인도 법인 공시(현대차 인도)', tool: 'partner_filings', schedule: '평일 13:10·16:10·19:10·22:10', staleHours: 80 },
+  // 11-30: 평일 네 번 도는 감시(인도 법인 공시·타사 공시 속 출입처)의 문턱 80(평일 시간)은 나흘 가까이 끊겨도 조용했다 — 평일 하루 넘게(30) 끊기면 표시
+  { feed: 'india-filings', label: '인도 법인 공시(현대차 인도)', tool: 'partner_filings', schedule: '평일 13:10·16:10·19:10·22:10', staleHours: 30 },
   // 타사 공시 속 출입처(dart_counterparty_watch.py): 출입처 아닌 회사의 양수도·공급계약·생산중단 공시에 출입처가 거래상대로 적힌 것
-  { feed: 'dart-counterparty', label: '타사 공시 속 출입처(거래상대)', tool: 'kr_signals', schedule: '평일 10:50·13:50·16:50·19:50', staleHours: 80 },
+  { feed: 'dart-counterparty', label: '타사 공시 속 출입처(거래상대)', tool: 'kr_signals', schedule: '평일 10:50·13:50·16:50·19:50', staleHours: 30 },
   // 지분·자사주 변동(governance_watch.py, OpenDART 지분공시·자기주식 처분 결정): 임원 집단 보고·보유분 절반 넘는 임직원 보상 자사주 처분·매각 목적 처분 B
   { feed: 'governance', label: '지분·자사주 변동', tool: 'governance_changes', schedule: '평일 07:40' },
   // 임원 명단 변화(kr_exec_watch.py, 11-05 기자 요청 — 선배 매의눈이 보고서 속 한 회사 전 대표 이사 등재를 잡은 것처럼, 출입처 회사에):

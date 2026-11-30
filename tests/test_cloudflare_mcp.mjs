@@ -4555,6 +4555,16 @@ test('USTR 의견서 속 한국 오래됨(11-30): 토 09:20 결과가 월 저녁
   assert.match(await top('2026-11-30T21:00:00+09:00'), /- USTR 의견서 속 한국: ⚠ \d+시간 전 결과/);  // 월 07:20 실패 뒤 저녁
 });
 
+test('평일 네 번 도는 감시 오래됨(11-30): 타사 공시 속 출입처 금 10:50 결과가 월 저녁까지 그대로면(평일 30시간) 표시', async () => {
+  const opts = PRIVATE();
+  const fri = '2026-11-27T10:50:00+09:00';
+  const doc = { schema: 'dart_counterparty/v1', generatedAt: fri, checks: [{ source: 'OpenDART 공시검색(시장 전체 B·I)', status: 'ok', returned: 257 }], items: [], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/dart-counterparty', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const top = async (iso) => (await call('radar_today', { hours: 24 }, { ...opts, now: new Date(iso) })).text.split('\n[')[1];
+  assert.doesNotMatch(await top('2026-11-30T10:00:00+09:00'), /타사 공시 속 출입처\(거래상대\): ⚠/);
+  assert.match(await top('2026-11-30T19:00:00+09:00'), /- 타사 공시 속 출입처\(거래상대\): ⚠ \d+시간 전 결과/);
+});
+
 test('USTR 의견서 속 한국(ustr-comments): 새로 게시된 것만 radar_today B, 본문에 출입처 이름이면 문서 알림, us_comments 아래 구역', async () => {
   const opts = PRIVATE();
   const env = opts.env;
