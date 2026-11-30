@@ -22,6 +22,10 @@ def variants(today):
         ("날짜만", "/comments", {"filter[postedDate][ge]": since, "page[size]": 5}),
         ("낱말만", "/comments", {"filter[searchTerm]": "Hyundai", "page[size]": 5}),
         ("견줌: 문서 목록", "/documents", {"filter[searchTerm]": "Hyundai", "page[size]": 5}),
+        # 11-30 16:30: /comments는 그대로 500. 게시된 의견서는 문서 목록에도 '공개 제출물'로 잡히는지(대체 경로 후보)
+        ("문서 목록: 공개 제출물(Public Submission)", "/documents", {"filter[searchTerm]": "Hyundai", "filter[documentType]": "Public Submission", "page[size]": 5}),
+        ("문서 목록: 공개 제출물+날짜+정렬", "/documents", {"filter[searchTerm]": '"Hyundai"', "filter[documentType]": "Public Submission",
+                                                  "filter[postedDate][ge]": since, "page[size]": 5, "sort": "-postedDate"}),
     )
 
 
