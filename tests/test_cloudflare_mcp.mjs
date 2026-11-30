@@ -5083,7 +5083,8 @@ test('문제 임원 점검(kr-exec-check): radar_today A·B(단서 표시), kr_s
   const flag6 = { kind: '법정 한도: 재직 6년 초과 가능', tier: 'A', text: '재직기간 칸 「7년 2개월」 → 7년 2개월(2026년 반기(6-30 기준) 기준) — 상법 시행령 제34조⑤7호' };
   const news = { kind: '과거 논란 기사', tier: 'B', evidenceVersion: 'executive_article/v1', text: '「한빛카드, 소송 휘말려」(2025-01-02, \'소송\') — 같은 이름의 다른 사람일 수 있음, 기사 원문 확인' };
   const doc = { schema: 'kr_exec_check/v1', generatedAt: now, status: 'complete', checks: [{ source: '현대차', status: 'ok', returned: 12 },
-    { source: '개인정보위 결과의 공표', status: 'ok', posts: 26, images: 3, note: '그림 첨부 글 3건(글자 못 읽음 — 원문 열람)' }],
+    { source: '개인정보위 결과의 공표', status: 'ok', posts: 26, images: 3, note: '그림 첨부 글 3건(글자 못 읽음 — 원문 열람)' },
+    { source: '기사 본문', status: 'partial', returned: 0, pending: 1, pendingWhy: '본문 파서 없는 언론사 1 — 제목만 대조, 다음 실행에서 다시' }],
     counts: { people: 420, outside: 180, flagged: 2, A: 1, newEvents: 2, newsChecked: 250 },
     people: [
       { id: '현대자동차|김오래|195501', company: '현대차', name: '김오래', birth: '1955', ofcps: '이사', reg: '사외이사', report: '2026년 반기(6-30 기준)', url: 'https://dart.fss.or.kr/x1', flags: [flag6], news: [] },
@@ -5098,6 +5099,8 @@ test('문제 임원 점검(kr-exec-check): radar_today A·B(단서 표시), kr_s
     rules: ['표시는 확인할 단서지 판정이 아니다.'] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-exec-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', {}, opts);
+  // 11-30: 못 읽은 본문의 까닭 — 한도 탓이 아니면 그 까닭을 적는다('기사 본문 원문' 겹말 없이)
+  assert.match(r.text, /- 문제 임원 점검: 기사 본문 대기 1건\(본문 파서 없는 언론사 1 — 제목만 대조, 다음 실행에서 다시\) — 해당 부분 0건은 미확인/);
   assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /문제 임원 점검 · 현대차\n   현대차 이사\(사외이사\) 김오래 1955년생 — 법정 한도: 재직 6년 초과 가능: 재직기간 칸 「7년 2개월」[^\n]*\(확인할 단서 — 결격·비위 단정 아님, 회사·당사자 확인\)/);
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   assert.deepEqual(radar.items.find((x) => x.id === 'execc:aaaa').check.terms, ['김오래', '사외이사']);

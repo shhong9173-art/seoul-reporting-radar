@@ -200,6 +200,10 @@ def news_hits(items, name, anchors, *, skip_in_title=()):
 
 
 REUSABLE_BODY = ("context_linked", "context_mentioned", "context_unconfirmed", "outcome_requires_review")
+# 못 읽은 본문의 까닭(11-30): 수집 상태가 '기사 본문 원문 대기 1건(실행당 읽기 한도, 다음 실행에서 읽음)'으로만 떠, 본문 파서가 없는 언론사처럼
+# 다음 실행에도 못 읽을 것까지 한도 탓으로 읽혔다 — 까닭을 pendingWhy로 남긴다(한도뿐이면 기존 문구)
+BODY_WHY = {"budget_exhausted": "실행당 읽기 한도", "unsupported_source": "본문 파서 없는 언론사", "unsupported_content": "읽을 수 없는 형식",
+            "body_missing": "본문 없음", "http_error": "HTTP 오류", "fetch_failed": "접속 실패", "too_large": "너무 큰 문서", "redirect_limit": "주소 되돌림 반복"}
 
 
 def body_url(hit):
@@ -878,9 +882,12 @@ def run(key, *, now=None, previous=None, exec_doc=None, market_doc=None, get=Non
     if article_counts:
         # 본문을 읽고 내린 판정(연결·언급·미연결·처분 문맥)은 실패가 아니다 — 못 읽은 것만 '미확인'
         unresolved = sum(v for k, v in article_counts.items() if k not in REUSABLE_BODY)
+        unread = {k: v for k, v in article_counts.items() if k not in REUSABLE_BODY and v}
+        why = (" · ".join(f"{BODY_WHY.get(k, k)} {v}" for k, v in sorted(unread.items(), key=lambda kv: (-kv[1], kv[0])))
+               + " — 제목만 대조, 다음 실행에서 다시") if set(unread) - {"budget_exhausted"} else None
         checks.append({"source": "기사 본문", "status": "partial" if unresolved else "ok",
                        "returned": article_counts.get("context_linked", 0), "outcomes": article_counts,
-                       "pending": unresolved, "note": "본문 문맥 연결은 동일 인물·비위 사실 확정이 아님",
+                       "pending": unresolved, **({"pendingWhy": why} if why else {}), "note": "본문 문맥 연결은 동일 인물·비위 사실 확정이 아님",
                        **({"hosts": dict(sorted(article_hosts.items(), key=lambda kv: -kv[1])[:20])} if article_hosts else {})})
     events = {k: dict(v) for k, v in old_events.items()}
     fresh = 0
