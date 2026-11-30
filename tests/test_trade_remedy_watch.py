@@ -652,6 +652,45 @@ class KoreaLines(unittest.TestCase):
         self.assertEqual(doc["pages"][0]["status"], "ok")
 
 
+class LongRows(unittest.TestCase):
+    PAGE = {"id": "my-miti", "country": "말레이시아", "label": "말레이시아 MITI 무역구제 사건 목록", "url": "https://traderemedies.miti.gov.my/public/investigation"}
+
+    @staticmethod
+    def page(*rows):
+        return "<table>" + "".join(f"<tr><td>{p}</td><td>{c}</td><td>{d}</td><td><a href='/case/{i}'>View</a></td></tr>"
+                                   for i, (p, c, d) in enumerate(rows)) + "</table>"
+
+    LONG = ("Flat-Rolled Products of Iron or Non-Alloy Steel, of A Width of 600mm or More, Clad, Plated or Coated with Tin " * 4,
+            "People's Republic of China; Republic of India; Japan; Republic of Korea", "11 May 2025 - 10 May 2030")
+    SHORT = ("Cold Rolled Stainless Steel in Coils", "People's Republic of China; Republic of Korean; Chinese Taipei", "27 Jul 2023 - 26 Jul 2028")
+
+    def test_long_row_is_kept_cut_and_marked(self):
+        capped = set()
+        lines = w.korea_lines(self.page(self.LONG, self.SHORT), capped=capped)
+        self.assertEqual(len(lines), 2)  # 11-30 전에는 긴 줄(400자 넘음)이 통째로 빠졌다
+        long_key = [k for k in lines if k.startswith("Flat-Rolled")][0]
+        self.assertLessEqual(len(long_key), w.ROW_CAP)
+        self.assertTrue(long_key.endswith("…"))
+        self.assertEqual(capped, {long_key})
+        self.assertEqual(lines[long_key], "/case/0")
+
+    def test_old_baseline_without_long_rows_gives_no_false_new_line(self):
+        now = dt.datetime(2026, 11, 30, 15, tzinfo=dt.timezone.utc)
+        get = lambda raw: (lambda url, **k: type("R", (), {"status_code": 200, "text": raw, "content": raw.encode(), "headers": {}, "url": url})())  # noqa: E731
+        short_only = {k: v for k, v in w.korea_lines(self.page(self.SHORT)).items()}
+        prev = {"pages": [dict(self.PAGE, status="ok", lines=short_only, parser=w.LINE_PARSER)]}  # 긴 줄을 버리던 때의 기준선
+        pages, ev = w.foreign_pages([self.PAGE], prev, now, get=get(self.page(self.LONG, self.SHORT)), sleep=lambda s: None)
+        self.assertEqual(ev, [])
+        self.assertEqual(pages[0]["rowCap"], w.ROW_CAP)
+        self.assertEqual(len(pages[0]["lines"]), 2)
+        # 다음 실행에서 진짜 새 긴 줄은 잡는다
+        new_long = ("Hot Rolled Steel Plates " * 20, "Republic of Korea; Japan", "1 Dec 2026 - 30 Nov 2031")
+        pages2, ev2 = w.foreign_pages([self.PAGE], {"pages": pages}, now + dt.timedelta(days=1),
+                                      get=get(self.page(self.LONG, self.SHORT, new_long)), sleep=lambda s: None)
+        self.assertEqual([e["text"][:24] for e in ev2], ["Hot Rolled Steel Plates "])
+        self.assertTrue(ev2[0]["url"].endswith("/case/2"))
+
+
 class PagePattern(unittest.TestCase):
     def test_vietnamese_word_for_korea(self):
         import re

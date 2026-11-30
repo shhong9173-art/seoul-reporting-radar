@@ -945,9 +945,13 @@ def keyed(lines):
 BLOCK_END = re.compile(r"(?i)<br\s*/?>|</(?:p|tr|li|div|h\d|dt|dd|td|th|summary|section|article)>")
 
 
-def korea_lines(raw, rx=None):
+ROW_CAP = 400
+
+
+def korea_lines(raw, rx=None, capped=None):
     """Lines that mention Korea — table rows, list items, headings, paragraphs, link texts — with the first link inside.
-    rx: the page's own word for Korea (베트남 'Hàn Quốc' 등); default 'korea'."""
+    rx: the page's own word for Korea (베트남 'Hàn Quốc' 등); default 'korea'.
+    capped: a set that collects the keys of table rows longer than ROW_CAP (kept cut to ROW_CAP)."""
     rx = rx or KOREA_RX
     raw = re.sub(r"(?is)<(script|style|noscript|nav|header|footer)[^>]*>.*?</\1>", " ", raw)
     out = {}
@@ -958,7 +962,12 @@ def korea_lines(raw, rx=None):
     # rows first so a table row keeps its link; then any other block-level line
     for row in re.findall(r"(?is)<tr[^>]*>(.*?)</tr>", raw):
         t = plain(row)
-        if rx.search(t) and 8 <= len(t) <= 400:
+        if rx.search(t) and len(t) >= 8:
+            # 긴 표 줄(품목명 긴 조치 — 말레이시아 MITI 525자·사우디 GAFT 424·524자, 11-30 탐침)은 버리지 않고 앞부분을 열쇠로
+            if len(t) > ROW_CAP:
+                t = t[:ROW_CAP - 1].rstrip() + "…"
+                if capped is not None:
+                    capped.add(t)
             m = re.search(r"""href=["']([^"']+)["']""", row)
             out.setdefault(t, m.group(1) if m else None)
     prev_text = ""
@@ -1134,14 +1143,20 @@ def foreign_pages(pages, previous, now, *, get=None, sleep=time.sleep, relay_tok
                 raw, err = get_text(p["url"], get=get, timeout=60)
         sleep(1.0)
         if err:
-            rec.update(status="failed", error=err, lines=old.get("lines", {}), parser=old.get("parser"))
+            rec.update(status="failed", error=err, lines=old.get("lines", {}), parser=old.get("parser"),
+                       **({"rowCap": old["rowCap"]} if old.get("rowCap") else {}))
             out.append(rec)
             continue
-        lines = dict(list(keyed(korea_lines(raw, re.compile(p["pattern"], re.I) if p.get("pattern") else None)).items())[:200])
-        rec.update(status="ok", lines=lines, checkedAt=now.isoformat(timespec="seconds"), parser=LINE_PARSER)
+        capped = set()
+        lines = dict(list(keyed(korea_lines(raw, re.compile(p["pattern"], re.I) if p.get("pattern") else None, capped)).items())[:200])
+        rec.update(status="ok", lines=lines, checkedAt=now.isoformat(timespec="seconds"), parser=LINE_PARSER, rowCap=ROW_CAP)
+        # 긴 줄을 버리던 때 찍은 기준선에는 긴 줄이 없다 — 그 줄들은 이번엔 새 줄로 치지 않는다(옛 줄 '새 줄' 오보 방지)
+        fresh_cap = {serial_free(t) for t in capped} if old.get("rowCap") != ROW_CAP else set()
         # a baseline taken by another version of the line reader is not compared (its keys differ)
         if old.get("parser") == LINE_PARSER and (old.get("status") == "ok" or old.get("lines")):
             for t in new_lines(lines, old.get("lines")):
+                if t in fresh_cap:
+                    continue
                 href = urljoin(p["url"], lines[t]) if lines[t] else None
                 events.append({"id": f"{p['id']}:{t[:80]}", "pageId": p["id"], "country": p["country"], "label": p["label"],
                                "text": t, "url": href or p["url"], "detectedAt": now.isoformat(timespec="seconds")})
