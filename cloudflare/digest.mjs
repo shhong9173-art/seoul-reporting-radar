@@ -313,6 +313,11 @@ const tradeItem = (p) => { const w = String(p ?? '').replace(ORIGIN_RE, ' ').tri
 // 무역협회 대한 수입규제DB(11-30): 출입처 업체 이름이 없는 새 사건(출입 업종 품목 B)은 '검색 낱말을 정할 수 없어 대조 안 함'이었다
 // (EU 세이프가드 「망간 및 실리콘 합금 원소」 재심 개시). 품목 첫 낱말 + 조치 이름·규제국으로 찾는다 — 기사 제목에 규제국이 있어야 한다
 const VAGUE_ITEM = /^(?:기타|특정|일부|모든|각종|일반)$/;
+// 무역협회 DB 항목의 대조 시작일(11-30): 항목 날짜는 DB가 갱신을 올린 날(감지 시각)이라 실제 단계보다 늦다 — EU 망간·실리콘 합금 세이프가드는
+// 재검토 개시가 11-13인데 감지는 11-27이라 '11-24 이후'만 찾았다. 단계 날짜(id 끝 |YYYY-MM-DD, 없으면 '조사개시' 날짜)부터 찾는다
+export function kitaDay(e) {
+  return (/\|(\d{4}-\d{2}-\d{2})$/.exec(String(e?.id ?? '')) ?? /조사개시\s+(\d{4}-\d{2}-\d{2})/.exec(String(e?.text ?? '')) ?? [])[1] ?? null;
+}
 export function kitaHint(e) {
   const m = /^(\S+)\s+(\S+)\s+·\s+(.+?)\s+—\s+조사개시/.exec(String(e?.text ?? ''));
   if (!m) return undefined;
@@ -322,7 +327,7 @@ export function kitaHint(e) {
   // 한국어 이름이 없는 영문 품목(Alloy Steel)은 빼되, 화학 품목 약칭(PET·PVC·ABS·BPA — 11-30 EU 세이프가드 「PET 및 원재료」가 '대조 안 함')은
   // 기사도 그 약칭으로 쓴다 — 대문자 2~6자만(낱말 경계로 맞추니 'PET병'은 안 맞는다)
   if (!word || !country || !item || VAGUE_ITEM.test(item) || !(/[가-힣]/.test(item) || /^[A-Z][A-Z0-9]{1,5}$/.test(item))) return undefined;
-  return hint(item, [word, country], [country]);
+  return withSince(hint(item, [word, country], [country]), kitaDay(e));
 }
 // 관세 부과 규칙(11-30): 법제처 확정 발령 「중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙」(재정경제부령 제정)이 B인데
 // 자동 대조가 없었다 — 기사는 'H형강 반덤핑 관세 5년'으로 난다. '…에 대한 덤핑방지관세·상계관세·긴급관세' 규칙만, 품목 첫 낱말로
@@ -927,7 +932,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       const firms = e.companies ?? [];
       push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['trade-remedy'], { kind: e.kitaKind ?? '대한 수입규제', id: e.id, date: e.detectedAt,
         company: firms.join('·') || e.country, fact: `${e.kitaKind ?? '대한 수입규제'}(무역협회 DB): ${e.text}`, url: e.url,
-        check: firms.length ? hint(firms[0], [e.country, '관세'], [e.country]) : kitaHint(e) });
+        check: firms.length ? withSince(hint(firms[0], [e.country, '관세'], [e.country]), kitaDay(e)) : kitaHint(e) });
       continue;
     }
     if (e.pageId === 'edis') {
