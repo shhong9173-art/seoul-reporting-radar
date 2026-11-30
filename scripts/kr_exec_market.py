@@ -51,6 +51,7 @@ KEEP_DAYS = 120
 SEEN_DAYS = 30
 NOT_FILED_RETRY_DAYS = 30
 PAUSE = 0.3
+NO_FILE = re.compile(r"<status>\s*014|\"status\"\s*:\s*\"014\"")   # DART 원문 API '파일 없음'(막 접수된 공시는 잠시 뒤 나온다)
 
 DIRECTOR_FILING = re.compile(r"(독립|사외)이사의\s*선임.{0,4}해임\s*또는\s*중도퇴임")
 CEO_FILING = re.compile(r"대표이사\s*(\(대표집행임원\))?\s*변경")
@@ -554,7 +555,11 @@ def filings_part(key, now, beat_codes, watch, state, *, get, sleep, doc_budget, 
             picked.append(("ceo", x, beat))
         elif AGM_FILING.search(nm) and beat:
             picked.append(("agm", x, beat))
-    opened = failed = waiting = 0
+    opened = failed = waiting = not_ready = 0
+    # 11-30: 'DART 014 파일 없음'은 막 접수된 공시의 원문을 API가 아직 안 준 것(타사 공시 속 출입처 #1245와 같은 꼴) — 하루까지는 대기로 센다.
+    # 그날 12:20 실행 '고른 1 · 원문 0'이 '수시 임원 공시 원문 일부 실패'로 수집 상태에 떴다. 하루 넘게 '파일 없음'이면 실패로 센다
+    prev_nr = state.get("notReady") if isinstance(state.get("notReady"), dict) else {}
+    next_nr = {}
     for kind, x, beat in picked:
         rc, corp, code = x["rcept_no"], x.get("corp_name") or "", x.get("corp_code")
         if doc_budget[0] <= 0:
@@ -564,7 +569,13 @@ def filings_part(key, now, beat_codes, watch, state, *, get, sleep, doc_budget, 
         texts, err = kx.fetch_document(key, rc, get=get, sleep=sleep, want=None)
         sleep(PAUSE)
         if not texts:
-            failed += 1
+            first = prev_nr.get(rc) or now.isoformat(timespec="seconds")
+            young = (now - dt.datetime.fromisoformat(first)).total_seconds() < 86400 if first else True
+            if NO_FILE.search(str(err or "")) and young:
+                not_ready += 1
+                next_nr[rc] = first
+            else:
+                failed += 1
             continue
         opened += 1
         seen[rc] = now.date().isoformat()
@@ -648,9 +659,12 @@ def filings_part(key, now, beat_codes, watch, state, *, get, sleep, doc_budget, 
                                   extra={"filed": filed, **({"baseline": True} if x.get("_backfill") else {})}))
     # 열어 볼 새 임원 공시(안 본 독립이사 신고·대표이사 변경·출입처 소집공고)가 없으면 원문 0줄이 정상(주말 등) — 사유를 적어 조용한 0건
     # '형식 변경 의심'에서 빼게 한다(11-23 타사 공시 속 출입처 '공시 원문 0줄' 경보와 같은 꼴)
-    checks.append({"source": "수시 임원 공시 원문", "status": "ok" if not failed else "partial", "returned": opened,
+    state["notReady"] = next_nr
+    checks.append({"source": "수시 임원 공시 원문", "status": "ok" if not (failed or not_ready) else "partial", "returned": opened,
                    **({"note": f"새로 열어 볼 임원 공시 없음(공시 목록 {len(rows)}건 중 안 본 해당 공시 0건)"} if not picked else {}),
-                   **({"error": f"원문 못 읽음 {failed}건"} if failed else {}), **({"pending": waiting} if waiting else {})})
+                   **({"error": f"원문 못 읽음 {failed}건"} if failed else {}), **({"pending": waiting + not_ready} if (waiting or not_ready) else {}),
+                   **({"notReady": not_ready, "pendingWhy": "DART 원문 API가 아직 파일을 안 줌(파일 없음 — 다음 실행에서 다시, 하루 넘으면 실패로 셈)"
+                                                            + (" · 실행당 읽기 한도" if waiting else "")} if not_ready else {})})
     cut = (now - dt.timedelta(days=SEEN_DAYS)).date().isoformat()
     state["seen"] = {k: v for k, v in seen.items() if v >= cut}
     return checks, events, {"listed": len(rows), "picked": len(picked), "opened": opened}
@@ -758,7 +772,8 @@ def run(key, *, now=None, previous=None, get=None, sleep=time.sleep, registry=No
     watch = kx.load_watch() if watch is None else watch
     prev = previous if isinstance(previous, dict) and previous.get("schema") == SCHEMA else {}
     state = {"seen": dict(prev.get("seen") or {}), "industry": dict(prev.get("industry") or {}),
-             "companies": dict(prev.get("companies") or {}), "cursor": prev.get("cursor") or 0, "alumni": dict(prev.get("alumni") or {})}
+             "companies": dict(prev.get("companies") or {}), "cursor": prev.get("cursor") or 0, "alumni": dict(prev.get("alumni") or {}),
+             "notReady": dict(prev.get("notReady") or {})}
     names = [n for n, _, _ in kx.BEATS]
     codes, missing = gw.resolve_codes(names, registry, table)
     codes.pop("_spellings", None)
@@ -812,6 +827,7 @@ def run(key, *, now=None, previous=None, get=None, sleep=time.sleep, registry=No
     return {
         "schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "events": events,
         "seen": state["seen"], "industry": state["industry"], "companies": state["companies"], "cursor": state["cursor"], "alumni": state["alumni"],
+        "notReady": state.get("notReady") or {},
         "agmParse": AGM_PARSE_VERSION,
         "counts": {**fcount, "newEvents": len(new), **{t: sum(1 for e in new if e["tier"] == t) for t in ("A", "B", "C")},
                    "rosterCovered": sum(1 for c in state["companies"].values() if c.get("p")), "rosterUniverse": None},

@@ -233,6 +233,27 @@ class Runs(unittest.TestCase):
         self.assertEqual(chk["returned"], 0)
         self.assertRegex(chk["note"], r"^새로 열어 볼 임원 공시 없음\(공시 목록 \d+건 중 안 본 해당 공시 0건\)$")
 
+    def test_fresh_filing_no_file_is_waiting_not_failure_for_a_day_11_30(self):
+        # 11-30 12:20: '고른 1 · 원문 0' — 막 접수된 공시를 원문 API가 아직 안 줌('014 파일 없음')이 '원문 못 읽음' 실패로 셌다
+        no_file = R(content="<result><status>014</status><message>파일이 존재하지 않습니다.</message></result>".encode())
+        class NoFile(Fake):
+            def __call__(self, url, params=None, **kw):
+                if url.endswith("document.xml"):
+                    self.calls.append(("document.xml", params["rcept_no"], None))
+                    return no_file
+                return super().__call__(url, params, **kw)
+        base = self.fake()
+        nf = NoFile.__new__(NoFile); nf.__dict__.update(base.__dict__)
+        doc = run(nf, skip_roster=True)
+        chk = {c["source"]: c for c in doc["checks"]}["수시 임원 공시 원문"]
+        self.assertEqual((chk["status"], chk.get("error"), chk["pending"] == chk["notReady"] > 0), ("partial", None, True))
+        self.assertIn("아직 파일을 안 줌", chk["pendingWhy"])
+        self.assertTrue(doc["notReady"])
+        # 하루 넘게 '파일 없음'이면 실패로 센다
+        later = km.run("k", now=NOW + dt.timedelta(hours=25), previous=doc, get=nf, sleep=lambda s: None, registry=REGISTRY, table={}, watch=WATCH, skip_roster=True)
+        chk2 = {c["source"]: c for c in later["checks"]}["수시 임원 공시 원문"]
+        self.assertTrue(chk2["error"].startswith("원문 못 읽음"))
+
     def test_agm_backfill_reads_older_beat_notices_as_baseline(self):
         class Dated(Fake):   # 목록이 기간·회사로 거른다(실제 OpenDART처럼)
             def __call__(self, url, params=None, **kw):
