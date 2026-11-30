@@ -428,6 +428,33 @@ class EdgarNoise(unittest.TestCase):
         self.assertNotIn("repeatOf", by["edgar:9:z.htm"])
         self.assertEqual(w.sentence_prints(self.item("edgar:s:1.htm", "2026-10-01", "Customers 12 34. HYUNDAI MOTOR COMPANY. 56 78")), [])
 
+    def test_beat_name_in_cut_tail_still_repeat(self):
+        # 11-30 #1286 뒤 운영: 발췌 끝에서 잘린 다음 문장에도 이름이 있어 잘린 자리가 2자 어긋났다 — 발췌는 수집기와 같은 snippet()으로 만든다
+        def doc(subj, comma):
+            return ("Other notes about leases follow here. The Group has an obligation of 470,160 million to provide financial support as an "
+                    "operating investor to K Defense Co., Ltd. established in accordance with the Private Investment Act on Social Infrastructure. "
+                    f"(12) The {subj} has an agreement related to a stock sale contract with HYUNDAI MOBIS Co., Ltd.{comma} and HYUNDAI MOTOR COMPANY. "
+                    f"If the {subj} intends to dispose of the acquired stocks to a third party, the {subj} shall give HYUNDAI MOBIS Co., Ltd. and "
+                    "HYUNDAI MOTOR COMPANY a right of first refusal at the price offered by that third party and on the same terms and conditions "
+                    "as those agreed with that third party under the stock sale contract signed between the parties in 2022. (13) Other "
+                    "commitments are described in Note 16.")
+        olds, news = w.snippet(doc("Company", ""), "HYUNDAI MOBIS"), w.snippet(doc("Group", ","), "HYUNDAI MOBIS")
+        self.assertFalse(olds.rstrip().endswith("."))  # 둘 다 이름 든 다음 문장 중간에서 잘림
+        self.assertNotEqual(w.SENTENCE.split(olds)[-1], w.SENTENCE.split(news)[-1])
+        a = self.item("edgar:0001628280-26-066957:a.htm", "2026-10-23", olds, filer="KT CORP  (KT)", form="6-K/A")
+        b = self.item("edgar:0001628280-26-076034:b.htm", "2026-11-27", news, filer="KT CORP  (KT)", form="6-K")
+        for x in (a, b):
+            x["phrases"], x["beat"] = ["Hyundai Mobis", "Hyundai Motor"], ["현대모비스", "현대차"]
+        by = {x["id"]: x for x in self.run_with([a, b])["items"]}
+        self.assertEqual(by[b["id"]].get("repeatOf"), a["id"])
+        # 잘린 꼬리가 새 문장이면(앞 12낱말이 다름) 반복이 아니다
+        c = self.item("edgar:0001628280-26-076034:c.htm", "2026-11-27",
+                      w.snippet(doc("Group", ",").replace("If the Group intends to dispose", "On November 2 the Group signed a new supply deal with HYUNDAI MOBIS to dispose"),
+                                "HYUNDAI MOBIS"), filer="KT CORP  (KT)", form="6-K")
+        c["phrases"], c["beat"] = a["phrases"], a["beat"]
+        by = {x["id"]: x for x in self.run_with([a, c])["items"]}
+        self.assertNotIn("repeatOf", by[c["id"]])
+
     def test_same_exhibits_in_one_filing(self):
         ex1 = self.item("edgar:k-1:ex991.htm", "2026-10-23", self.DEAL, filer="KT CORP")
         ex2 = self.item("edgar:k-1:ex992.htm", "2026-10-23", self.DEAL, filer="KT CORP")

@@ -195,18 +195,43 @@ def fingerprint(it):
 # Co., Ltd., and HYUNDAI MOTOR COMPANY.'가 10-23 6-K/A에도 그대로 있었는데, 발췌 창(이름 앞뒤 280자)의 앞뒤 문장이 조금 달라
 # 통째 지문이 달랐다('If the Group' ↔ 'If the Company'). 출입처 이름이 든 문장만으로도 지문을 만든다 — 숫자·문장부호·'company'·'group'
 # 낱말 차이는 무시. 너무 짧은 문장('HYUNDAI MOTOR COMPANY.' 같은 표 칸)은 만들지 않는다.
+# 11-30 #1286 뒤 운영: 그래도 안 접혔다 — 발췌 끝(이름 뒤 280자)에서 잘린 다음 문장에도 이름이 있었고, 앞 글자 수가 2자 달라('Group'↔
+# 'Company') 잘린 자리가 달랐다. 발췌 끝에서 잘린 조각은 앞 12낱말, 발췌 첫 조각(문장 중간에서 시작)은 끝 12낱말로 비교한다.
 SENT_MIN = 60
+EDGE_WORDS = 12
 
 
-def sentence_prints(it):
+def _sent_words(s):
+    return [x for x in re.findall(r"[a-z]+", s.lower()) if x not in ("company", "group")]
+
+
+def sentence_prints(it, *, store=False):
+    """출입처 이름이 든 문장(조각)마다 지문. store=True면 온전한 문장의 앞·끝 12낱말 지문도 더한다(뒤 공시의 잘린 조각과 맞추려고).
+    이름 든 조각 하나라도 지문을 못 만들면(짧음·앞뒤 모두 잘림) 빈 목록 — 문장 비교를 하지 않는다."""
+    import hashlib
     filer = (it.get("filer") or "").lower()
+    phrases = [ph.lower() for ph in it.get("phrases") or []]
+    segs = SENTENCE.split(it.get("snippet") or "")
+    h = lambda tag, ws: hashlib.sha1(f"{tag}|{filer}|{' '.join(ws)}".encode()).hexdigest()[:16]  # noqa: E731
     out = []
-    for s in beat_sentences(it.get("snippet") or "", it.get("phrases") or []):
-        words = [x for x in re.findall(r"[a-z]+", s.lower()) if x not in ("company", "group")]
-        if len(s.strip()) < SENT_MIN or len(words) < 8:
-            return []  # 이름이 든 문장 하나라도 지문을 못 만들면 문장 비교를 하지 않는다
-        import hashlib
-        out.append(hashlib.sha1(f"s|{filer}|{' '.join(words)}".encode()).hexdigest()[:16])
+    for k, seg in enumerate(segs):
+        if not any(ph in seg.lower() for ph in phrases):
+            continue
+        ws = _sent_words(seg)
+        start_cut = k == 0
+        end_cut = k == len(segs) - 1 and not re.search(r"[.;!?][\"'”)]?\s*$", seg)
+        if start_cut and end_cut:
+            return []
+        if end_cut or start_cut:
+            if len(ws) < EDGE_WORDS:
+                return []
+            out.append(h("p", ws[:EDGE_WORDS]) if end_cut else h("q", ws[-EDGE_WORDS:]))
+            continue
+        if len(seg.strip()) < SENT_MIN or len(ws) < 8:
+            return []
+        out.append(h("s", ws))
+        if store and len(ws) >= EDGE_WORDS:
+            out += [h("p", ws[:EDGE_WORDS]), h("q", ws[-EDGE_WORDS:])]
     return out
 
 
@@ -504,7 +529,7 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, snippet_budget=2
                                                  f"같은 회사 이전 공시({first.get('date')})와 같은 문구 — 반복 기재")
             it["repeatOf"] = first["id"]
         else:
-            for x in ([fp] if fp else []) + sps:
+            for x in ([fp] if fp else []) + (sentence_prints(it, store=True) if sps else []):
                 text_seen.setdefault(x, {"id": it["id"], "date": it.get("date")})
     out = sorted((x for x in items.values() if not x.get("noise")), key=lambda x: (x.get("date") or "", x["id"]), reverse=True)
     for x in out:
