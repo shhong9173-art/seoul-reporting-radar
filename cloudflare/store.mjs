@@ -255,6 +255,9 @@ export class RadarStore {
       }
       case 'blobs.get':
         return { row: this.all('SELECT name, body, updated_at FROM blobs WHERE name = ?', args.name)[0] ?? null };
+      // 저장 크기 상위(11-30): 배포 뒤 운영 점검이 Cloudflare 1102(자원 한도)로 가끔 실패한다(11-22·24·26·30) — 도구마다 통째로 읽는 큰 저장분을 본다. 본문은 안 돌려준다
+      case 'blobs.sizes':
+        return { rows: this.all('SELECT name, length(body) AS n, updated_at FROM blobs ORDER BY n DESC LIMIT ?', Math.min(10, Math.max(1, Number(args.limit) || 5))) };
       case 'blobs.delete':   // 기자 컴퓨터가 올린 파일 조각 비우기(local_browser.mjs) — 이름을 정확히 준 한 줄만
         this.sql.exec('DELETE FROM blobs WHERE name = ?', args.name);
         return { deleted: true };
