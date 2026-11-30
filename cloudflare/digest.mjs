@@ -727,10 +727,18 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   // 법제처 확정 발령: 출입 업종 부처의 행정규칙(고시·훈령·예규) 새 제정·개정은 B, 관세청 통관 사무처럼 공통 낱말만 걸린 것·법령 일부개정은 C(수집기 등급).
   const lawItems = kr?.lawRules?.items ?? [];
   const lawBase = baselineOf(lawItems);
-  for (const x of lawItems) {
-    if (x.grouped || !fresh(x, lawBase, 'date')) continue;
+  // 11-30: 같은 날 같은 제목의 법령해석례 3건(민원인 - 환경친화적 자동차의 전용주차구역…)이 B에 세 줄 — 한 줄로, '외 같은 제목 n건'
+  const lawKey = (x) => `${x.kind}|${String(x.title ?? '').replace(/\s+/g, ' ').trim()}|${x.date}`;
+  const lawLive = lawItems.filter((x) => !x.grouped && fresh(x, lawBase, 'date'));
+  const lawSame = new Map();
+  for (const x of lawLive) lawSame.set(lawKey(x), (lawSame.get(lawKey(x)) ?? 0) + 1);
+  const lawShown = new Set();
+  for (const x of lawLive) {
+    if (lawShown.has(lawKey(x))) continue;
+    lawShown.add(lawKey(x));
+    const more = (lawSame.get(lawKey(x)) ?? 1) - 1;
     push(x.tier === 'B' ? 'B' : 'C', W['kr-official'], { kind: `법제처 ${x.kind}`, id: x.id, date: x.date, company: (x.teams ?? []).join('·'),
-      fact: `${x.kind}${x.type ? `(${x.type})` : ''} ${x.change ?? ''} · ${x.org}: ${x.title}${x.siblings ? ` 외 같은 번호 ${x.siblings}건` : ''} — ${x.kind === '법령해석례' ? '회신' : '발령'} ${x.date}`, url: x.url,
+      fact: `${x.kind}${x.type ? `(${x.type})` : ''} ${x.change ?? ''} · ${x.org}: ${x.title}${x.siblings ? ` 외 같은 번호 ${x.siblings}건` : ''}${more ? ` 외 같은 제목 ${more}건` : ''} — ${x.kind === '법령해석례' ? '회신' : '발령'} ${x.date}`, url: x.url,
       check: tariffRuleHint(x.title) });
   }
 

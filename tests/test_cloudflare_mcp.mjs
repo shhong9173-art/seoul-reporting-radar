@@ -6163,6 +6163,13 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(tariff) }), env, {})).status, 200);
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, {})).json();
   assert.equal(radar.items.find((x) => x.id === 'law:292327').check.who, 'H형강');
+  // 같은 날 같은 제목 해석례 셋은 한 줄
+  const ev = (id) => it(id, '법령해석례', 'B', '민원인 - 환경친화적 자동차의 전용주차구역에 주차할 수 있는 자동차의 범위', { org: '법제처', type: null, change: null });
+  const triple = { ...doc, lawRules: { ...doc.lawRules, items: [ev('expc:344397'), ev('expc:344379'), ev('expc:344355')] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(triple) }), env, {})).status, 200);
+  const rt = (await call('radar_today', {}, opts)).text;
+  assert.equal(rt.match(/환경친화적 자동차의 전용주차구역/g).length, 1);
+  assert.match(rt, /전용주차구역에 주차할 수 있는 자동차의 범위 외 같은 제목 2건 — 회신/);
 });
 
 test('us_litigation osha: OSHA inspections ranked fatality first, routine hidden, dropped names listed, radar_today tiers', async () => {
