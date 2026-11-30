@@ -5,6 +5,7 @@
 // 날짜는 누리집 표기이거나 규정상 시한이다 — 발표 예정일이 아니다. 새로 지어낸 날짜는 없다(호주 장관 결정 시한만 '최종 권고 기한+30일' 추정이라고 적는다).
 
 import { foreignGloss } from './gloss.mjs';
+import { weekdayHours } from './screen.mjs';
 
 const CBSA_KIND = { 'i-e': '조사', 'er-rre': '종료재심', 'ar-ra': '행정재심' };
 const AU_KIND = { investigation: '조사', continuation: '종료재심', review: '재심', 'accelerated review': '신속 재심', 'anti-circumvention': '우회 조사',
@@ -68,10 +69,15 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
     }
   }
   // 호주 ATRC — 진행 사건의 PAD·SEF·최종 권고 기한, 그리고 최종 권고 기한이 지났는데 진행 목록에 남은 사건(장관 결정 대기)
+  // 11-30: 호주 공개기록은 기자 컴퓨터 수집(평일 09:00·16:00)이 올린다 — 그 수집이 11-27 16:14 뒤 멈췄는데 698(KG스틸) 장관 결정 시한(~12-16)이
+  // 그대로 떠 결정 공고가 나와도 못 볼 수 있다는 게 안 보였다. 평일 24시간 넘게 안 올라왔으면 줄마다 적는다
+  const auAt = Date.parse(tr.auEpr?.fetchedAt ?? '');
+  const auStale = Number.isFinite(auAt) && weekdayHours(auAt, nowMs) > 24
+    ? `⚠ 호주 공개기록은 기자 컴퓨터 수집 — 마지막 ${new Date(auAt + 9 * 3600000).toISOString().slice(5, 16).replace('T', ' ')} KST, 그 뒤 결정 공고·일정 변경 미확인` : '';
   for (const [no, c] of Object.entries(tr.auEpr?.cases ?? {})) {
     if (!c || c.archived || c.missing || c.gone) continue;
     const base = { country: '호주', agency: 'ATRC', src: 'au', beat: true, title: `사건 ${no} · ${c.title ?? c.commodity ?? ''}`, who: c.companies ?? [],
-      whoNote: (c.companies ?? []).length ? '문서 제목에 나온 출입처 이름' : '', url: c.url ?? '' };
+      whoNote: (c.companies ?? []).length ? '문서 제목에 나온 출입처 이름' : '', url: c.url ?? '', ...(auStale ? { stale: auStale } : {}) };
     const kind = AU_KIND[String(c.kind ?? '').toLowerCase()] ?? c.kind ?? '사건';
     for (const [key, ko] of AU_STEPS) {
       const d = dmyIso(auDate(c.dates, key));
@@ -269,7 +275,7 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
 
 export function aheadLine(a) {
   const who = (a.who ?? []).length ? ` · 출입처 ${a.who.join('·')}${a.whoNote ? `(${a.whoNote})` : ''}` : a.whoNote ? ` · ${a.whoNote}` : '';
-  return [`- ${a.approx ? '~' : ''}${a.date} · ${a.country} ${a.agency} · ${a.what} · ${a.title}${who}${a.note ? ` · ${a.note}` : ''}`,
+  return [`- ${a.approx ? '~' : ''}${a.date} · ${a.country} ${a.agency} · ${a.what} · ${a.title}${who}${a.note ? ` · ${a.note}` : ''}${a.stale ? ` · ${a.stale}` : ''}`,
     `   근거: ${a.basis}${a.url ? ` · 원문: ${a.url}` : ''}`];
 }
 
