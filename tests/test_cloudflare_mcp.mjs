@@ -8497,3 +8497,17 @@ test('공정위 심의안건(12-01): kr_signals section=ftc에 심의 예정 출
     ['하도급', '조사방해', '기업결합', '제재']);
   assert.doesNotMatch(r, /2026경제0102/);   // 첫 실행 기준선
 });
+
+test('kr_stats section=customs(12-01): 관세청 HS6 월별 계열은 US Census 칸이 아니라 따로', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'kr_stats/v1', generatedAt: '2026-10-26T07:30:00+09:00', status: 'complete', checks: [{ source: '관세청 HS6 월별(저장소)', status: 'ok' }], events: [],
+    series: [{ id: 'hs6-854460-us-export', source: 'HS6', label: 'HS854460 1,000V 초과 전기 도체(HS6) 미국향 수출', unit: '천달러', kind: 'customs', beats: ['LS전선', '대한전선'],
+      summary: { period: '2026-10', value: 81653.2, mom: 10, yoy: 116.1, high: { p: '2026-10', v: 81653.2 }, low: { p: '2024-02', v: 20000 }, span: ['2024-01', '2026-10'] },
+      signals: [{ kind: '조회 범위 최고', text: '2024-01 이후 최고(조회 범위 안)' }] },
+      { id: 'census-8504', source: 'CENSUS', label: '미국 수입 변압기', unit: '백만달러', kind: 'trade', beats: ['HD현대일렉트릭'], summary: { period: '2026-08', value: 120 }, signals: [] }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('kr_stats', { section: 'customs' }, opts)).text;
+  assert.match(t, /\[관세청 HS6 월별 수출입 · 국가 전체·미국향 수출·중국산 수입\(기업 귀속 미확인\)\] 1개 계열/);
+  assert.match(t, /- HS854460 1,000V 초과 전기 도체\(HS6\) 미국향 수출 · 2026-10 81,653\.2\(천달러\)[^\n]*전년 같은 달 \+116\.1%/);
+  assert.doesNotMatch(t, /미국 수입 변압기/);
+});

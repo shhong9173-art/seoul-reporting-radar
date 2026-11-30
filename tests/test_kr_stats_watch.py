@@ -51,7 +51,7 @@ def kaida_html(rows, total):
 
 def run(*a, **k):
     # 완성차 판매 엑셀은 test_carsales에서 따로 본다(여기 가짜 HTTP는 통계 원천만 흉내 낸다)
-    return w.run(*a, car_sales=False, **k)
+    return w.run(*a, car_sales=False, **{"hs6": False, **k})   # HS6 월별은 저장소 파일을 읽으니 여기서는 끄고 HS6 시험에서 따로 넣는다
 
 
 class Resp:
@@ -321,3 +321,43 @@ class CarEventTier(unittest.TestCase):
         self.assertEqual(by[sid]["tier"], "A")
         self.assertTrue(by[sid]["text"].endswith("평소의 40% 아래 (IR 엑셀)"))
         self.assertEqual((by["cs:kia:model:x"]["tier"], by["cs:kia:model:x"]["text"]), ("B", "그대로"))
+
+
+class Hs6Monthly(unittest.TestCase):
+    """12-01: 저장소 HS6 월별(customs_hs6.py) → '월간 통계' 계열·이벤트(API 호출 없음)."""
+
+    def digest(self, last=173513.542, us_last=81653.153, through="2026-10"):
+        def mon(v_last, base):
+            out = {}
+            y, m = 2024, 1
+            while f"{y}-{m:02d}" <= through:
+                out[f"{y}{m:02d}"] = {"exportUsd": str(base * 1000), "importUsd": "1000"}
+                m += 1
+                if m > 12:
+                    y, m = y + 1, 1
+            out[through.replace("-", "")]["exportUsd"] = str(v_last * 1000)
+            return out
+        return {"generatedAt": "2026-12-01T03:32:54+09:00", "items": [
+            {"hs6": "854460", "label": "1,000V 초과 전기 도체(HS6)", "monthly": mon(last, 100000), "byCountry": {"US": {"monthly": mon(us_last, 30000)}}},
+            {"hs6": "850434", "label": "기타 변압기", "monthly": mon(3000, 2000)}]}
+
+    def test_series_baseline_then_record_event_next_month(self):
+        cfg = json.loads(json.dumps(CFG))
+        cfg["ecos"], cfg["kosis"], cfg["census"] = [], [], []
+        h = http(lambda m, u, kw: Resp("", 503))   # KAIDA는 이 시험 밖(실패해도 HS6와 무관)
+        d1 = w.run(cfg, now=NOW, previous=None, http=h, car_sales=False, hs6=self.digest())
+        ids = sorted(x["id"] for x in d1["series"] if x["id"].startswith("hs6-"))
+        self.assertEqual(ids, ["hs6-854460-all-export", "hs6-854460-us-export"])    # 500만달러 미만 계열(850434)은 뺌
+        self.assertEqual([c["source"] for c in d1["checks"] if "HS6" in c["source"]], ["관세청 HS6 월별(저장소)"])
+        self.assertFalse([e for e in d1["events"] if e["series"].startswith("hs6-")])   # 첫 실행은 기준선
+        d2 = w.run(cfg, now=NOW + dt.timedelta(days=30), previous=d1, http=h, car_sales=False, hs6=self.digest(190000, 90000, through="2026-11"))
+        ev = [e for e in d2["events"] if e["series"] == "hs6-854460-all-export"]
+        self.assertTrue(any(e["signal"] == "조회 범위 최고" for e in ev))
+        self.assertEqual(ev[0]["company"], "LS전선·대한전선")
+        self.assertTrue(ev[0]["text"].startswith("HS854460 1,000V 초과 전기 도체(HS6) 수출 2026-11 190,000(천달러)"))
+        self.assertTrue(any(e["series"] == "hs6-854460-us-export" for e in d2["events"]))
+        # 파일이 없으면 지난 계열을 그대로 두고 미확인
+        d3 = w.run(cfg, now=NOW + dt.timedelta(days=31), previous=d2, http=h, car_sales=False, hs6={})
+        c = next(c for c in d3["checks"] if "HS6" in c["source"])
+        self.assertEqual(c["status"], "failed")
+        self.assertTrue(all(x.get("stale") for x in d3["series"] if x["id"].startswith("hs6-")))

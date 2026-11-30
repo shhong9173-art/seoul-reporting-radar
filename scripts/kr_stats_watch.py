@@ -23,6 +23,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 KST = dt.timezone(dt.timedelta(hours=9))
 SCHEMA = "kr_stats/v1"
 CONFIG = ROOT / "data" / "kr_stats.json"
+HS6_DIGEST = ROOT / "digests" / "customs_hs6_latest.json"   # customs_hs6.py(평일 09:10)가 저장소에 남기는 HS6 월별 — 여기서는 API를 다시 부르지 않는다
+HS6_MIN_KUSD = 5000   # 마지막 달 500만달러 미만 계열은 신호를 만들지 않는다(작은 품목의 '최고'는 잡음)
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 ECOS_API = "https://ecos.bok.or.kr/api/StatisticSearch"
 KOSIS_API = "https://kosis.kr/openapi/Param/statisticsParameterData.do"
@@ -292,7 +294,46 @@ def kaida_signals(months, cfg, rules):
 
 # ---------- run ----------
 
-def run(cfg, *, now, previous=None, http=None, ecos_key="", kosis_key="", census_key="", car_sales=True):
+def hs6_series(cfg, digest):
+    """관세청 HS6 월별(저장소 digests/customs_hs6_latest.json) → [(계열 설정, 점들, 단위, 이름)].
+    12-01: 기자가 쓴 '고압 전선(HS 854460) 10월 수출 월간 최대·미국향 116%↑'(11-26 패키지) 꼴을 오늘의 레이더 '월간 통계'로 — 수출(전체·미국향),
+    수입(철강재·HDPE 전체·중국산). 값은 천달러."""
+    beats_by = cfg.get("hs6Beats") or {}
+    out = []
+    for x in (digest or {}).get("items") or []:
+        if not isinstance(x, dict) or not x.get("hs6"):
+            continue
+        code = str(x["hs6"])
+        beats = next((v for k, v in sorted(beats_by.items(), key=lambda kv: -len(kv[0])) if code.startswith(k)), [])
+        bc = x.get("byCountry") or {}
+        variants = [("export", "all", x.get("monthly"), "수출")]
+        if x.get("watchImport"):
+            variants.append(("import", "all", x.get("monthly"), "수입"))
+        if (bc.get("US") or {}).get("monthly"):
+            variants.append(("export", "us", bc["US"]["monthly"], "미국향 수출"))
+        if (bc.get("CN") or {}).get("monthly"):
+            variants.append(("import", "cn", bc["CN"]["monthly"], "중국산 수입"))
+        for flow, cc, mon, word in variants:
+            pts = []
+            for m, v in sorted((mon or {}).items()):
+                val = num((v or {}).get(f"{flow}Usd"))
+                if val is not None and ym(m):
+                    pts.append({"p": ym(m), "v": round(val / 1000, 1)})
+            if len(pts) < 13 or pts[-1]["v"] < HS6_MIN_KUSD:
+                continue
+            out.append(({"id": f"hs6-{code}-{cc}-{flow}", "label": f"HS{code} {x.get('label')} {word}", "beats": beats, "kind": "customs", "yoyPct": 30},
+                        pts, "천달러", "관세청 품목별 수출입실적(HS6·월, 국가 전체)"))
+    return out
+
+
+def load_hs6(path=None):
+    try:
+        return json.loads(Path(path or HS6_DIGEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def run(cfg, *, now, previous=None, http=None, ecos_key="", kosis_key="", census_key="", car_sales=True, hs6=None):
     http = http or Http()
     stamp = now.isoformat(timespec="seconds")
     rules = cfg.get("signals", {})
@@ -303,6 +344,24 @@ def run(cfg, *, now, previous=None, http=None, ecos_key="", kosis_key="", census
     have = {e.get("id") for e in events}
     baseline = previous is None
     series, checks = [], []
+    def take(src, s, pts, unit, name):
+        pts.sort(key=lambda p: p["p"])
+        summary, sig = series_signals(pts, rules, s.get("yoyPct", 10))
+        old = prev_series.get(s["id"])
+        fresh = not old or (old.get("summary") or {}).get("period") != summary.get("period")
+        row = {"id": s["id"], "source": src, "label": s["label"], "officialName": name, "unit": unit, "kind": s.get("kind") or ("trade" if src == "CENSUS" else None),
+               "beats": s.get("beats", []), "summary": summary, "signals": sig, "points": pts[-KEEP_POINTS:],
+               "updatedAt": stamp if fresh else (old or {}).get("updatedAt", stamp)}
+        series.append(row)
+        if fresh and not baseline and old is not None:
+            for x in sig:
+                eid = f"st:{s['id']}:{summary['period']}:{x['kind']}"
+                if eid not in have:
+                    events.append({"id": eid, "kind": "월간 통계", "signal": x["kind"], "series": s["id"], "period": summary["period"],
+                                   "company": "·".join(s.get("beats", [])), "detectedAt": stamp,
+                                   "text": f"{s['label']} {summary['period']} {summary['value']:,g}({unit}) · {x['text']}"})
+                    have.add(eid)
+
     for src, items, key, fetch in (("ECOS", cfg.get("ecos", []), ecos_key, ecos_series), ("KOSIS", cfg.get("kosis", []), kosis_key, kosis_series),
                                    ("CENSUS", cfg.get("census", []), census_key, census_series)):
         if not key:
@@ -323,24 +382,21 @@ def run(cfg, *, now, previous=None, http=None, ecos_key="", kosis_key="", census
                     series.append({**prev_series[s["id"]], "stale": True})
                 continue
             ok += 1
-            pts.sort(key=lambda p: p["p"])
-            summary, sig = series_signals(pts, rules, s.get("yoyPct", 10))
-            old = prev_series.get(s["id"])
-            fresh = not old or (old.get("summary") or {}).get("period") != summary.get("period")
-            row = {"id": s["id"], "source": src, "label": s["label"], "officialName": name, "unit": unit, "kind": s.get("kind") or ("trade" if src == "CENSUS" else None),
-                   "beats": s.get("beats", []), "summary": summary, "signals": sig, "points": pts[-KEEP_POINTS:],
-                   "updatedAt": stamp if fresh else (old or {}).get("updatedAt", stamp)}
-            series.append(row)
-            if fresh and not baseline and old is not None:
-                for x in sig:
-                    eid = f"st:{s['id']}:{summary['period']}:{x['kind']}"
-                    if eid not in have:
-                        events.append({"id": eid, "kind": "월간 통계", "signal": x["kind"], "series": s["id"], "period": summary["period"],
-                                       "company": "·".join(s.get("beats", [])), "detectedAt": stamp,
-                                       "text": f"{s['label']} {summary['period']} {summary['value']:,g}({unit}) · {x['text']}"})
-                        have.add(eid)
+            take(src, s, pts, unit, name)
         checks.append({"source": f"{src} 통계", "status": "ok" if not fails else ("failed" if not ok else "partial"), "ok": ok, "failed": fails,
                        **({"error": "; ".join(errs[:3])} if errs else {})})
+    # 관세청 HS6 월별(12-01) — 저장소 파일을 읽을 뿐 API 호출 없음. 파일이 없거나 깨지면 지난 계열을 그대로 두고 미확인
+    digest = load_hs6() if hs6 is None else hs6
+    hs = hs6_series(cfg, digest) if digest else []
+    if hs6 is False:
+        pass   # 시험에서 끔
+    elif not hs:
+        checks.append({"source": "관세청 HS6 월별(저장소)", "status": "failed", "ok": 0, "failed": 1, "error": "저장소 HS6 파일 없음·형식 오류"})
+        series += [{**v, "stale": True} for k, v in prev_series.items() if k.startswith("hs6-")]
+    else:
+        for s, pts, unit, name in hs:
+            take("HS6", s, pts, unit, name)
+        checks.append({"source": "관세청 HS6 월별(저장소)", "status": "ok", "ok": len(hs), "failed": 0, "asOf": digest.get("generatedAt")})
     months, kcheck = kaida(cfg, now, previous, http)
     checks.append(kcheck)
     brands, ksig = kaida_signals(months, cfg, rules)

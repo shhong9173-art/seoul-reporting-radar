@@ -2803,7 +2803,7 @@ export async function krStats(ctx, args) {
   const doc = await readFeed(ctx, 'kr-stats');
   if (!doc) return missing('국내 월간 통계(ECOS·KOSIS·KAIDA)', '평일 07:30');
   if (doc.broken) return textResult('저장된 국내 월간 통계 형식 오류 — 미확인.', true);
-  const section = ['kaida', 'price', 'production', 'us_imports', 'carsales'].includes(args.section) ? args.section : null;
+  const section = ['kaida', 'price', 'production', 'us_imports', 'customs', 'carsales'].includes(args.section) ? args.section : null;
   const q = String(args.company ?? '').trim();
   const limit = clampInt(args.limit, 1, 60, 12);
   const onlySignals = !(args.show_all === true || args.show_all === 'true');
@@ -2845,6 +2845,8 @@ export async function krStats(ctx, args) {
   if (!section || section === 'price') showSeries('price', '물가지수 · 한국은행 ECOS 품목별(생산자·수출·수입물가)');
   if (!section || section === 'production') showSeries('volume', '생산·재고 · KOSIS(철강협회·광공업동향)');
   if (!section || section === 'us_imports') showSeries('trade', '미국 수입(한국산) · US Census 품목별 월간 일반수입액');
+  // 12-01: 관세청 HS6 월별(저장소 customs_hs6 — 수출 전체·미국향, 철강재·HDPE 수입 전체·중국산). 국가 전체 품목군 — 기업 귀속 미확인
+  if (!section || section === 'customs') showSeries('customs', '관세청 HS6 월별 수출입 · 국가 전체·미국향 수출·중국산 수입(기업 귀속 미확인)');
   if (!section || section === 'carsales') {
     const cs = doc.carSales ?? {};
     const name = { 'hmc:model': '현대차 모델별(국내 판매·국내 공장 수출)', 'hmc:plant': '현대차 해외 공장별', 'kia:model': '기아 모델별(국내 판매·국내 공장 수출)', 'kia:plant': '기아 해외 공장별 출고' };
