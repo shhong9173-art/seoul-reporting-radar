@@ -5213,6 +5213,14 @@ test('타사 공시 속 출입처(dart-counterparty): radar_today A·대조 낱�
   assert.match(k.text, /원문을 못 읽은 공시 3건\(DART 원문 API가 여러 실행 '파일 없음' — 거래상대를 못 봄, 미확인 · 제목만, 필요하면 원문 직접\):\n   어떤부품 「단일판매ㆍ공급계약체결」\(2026-10-26\) https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=20261026900999/);
   assert.doesNotMatch((await call('kr_signals', { section: 'counterparty', company: 'LG화학' }, opts)).text, /원문을 못 읽은 공시/);   // 회사로 좁히면 그 회사 제목만
   assert.match((await call('kr_signals', { section: 'counterparty', include_mentions: true }, opts)).text, /현대글로비스 「단일판매ㆍ공급계약체결」 → 현대차 · 공급계약 상대 · 같은 그룹 계열사 공시/);
+  // 11-30: 원문 API가 아직 파일을 안 준 공시(파일 없음, 세 번 전)는 실패가 아니라 대기 — 수집 상태에 이유를 적고 '일부 실패'로 안 센다
+  const why = 'DART 원문 API가 아직 파일을 안 줌(파일 없음 — 다음 실행에서 다시, 3번째면 제목만 남김)';
+  const waitDoc = { ...doc, status: 'partial', checks: [doc.checks[0], { source: '공시 원문', status: 'partial', returned: 5, pending: 4, notReady: 4, pendingWhy: why }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/dart-counterparty', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(waitDoc) }), env, {})).status, 200);
+  const h = (await call('radar_today', {}, opts)).text;
+  assert.match(h, /- 타사 공시 속 출입처\(거래상대\): 공시 원문 대기 4건\(DART 원문 API가 아직 파일을 안 줌\(파일 없음 — 다음 실행에서 다시, 3번째면 제목만 남김\)\) — 해당 부분 0건은 미확인/);
+  assert.doesNotMatch(h, /타사 공시 속 출입처\(거래상대\): 일부 실패/);
+  assert.match((await call('kr_signals', { section: 'counterparty' }, opts)).text, /공시 원문 partial\(5, 남은 4건 — DART 원문 API가 아직 파일을 안 줌/);
 });
 
 test('노조 성명·보도자료(union-notices): radar_today A·대조 낱말, kr_official labor 구역에 노동위와 함께', async () => {

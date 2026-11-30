@@ -2345,7 +2345,7 @@ async function counterpartySection(ctx, q, days, limit, includeMinor = false) {
   const rows = base.filter((x) => includeMinor || x.tier !== 'C');
   const c = doc.counts ?? {};
   const out = [`\n[타사 공시 속 출입처(거래상대) · DART 시장 전체 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)} · 접수 최근 ${days}일] ${rows.length}건`,
-    `원천: ${(doc.checks ?? []).map((k) => `${k.source} ${k.status}(${k.returned ?? 0}${k.error ? `, ${k.error}` : ''}${k.pending ? `, 남은 ${k.pending}건` : ''})`).join(' · ')}`
+    `원천: ${(doc.checks ?? []).map((k) => `${k.source} ${k.status}(${k.returned ?? 0}${k.error ? `, ${k.error}` : ''}${k.pending ? `, 남은 ${k.pending}건${k.pendingWhy ? ` — ${k.pendingWhy}` : ''}` : ''})`).join(' · ')}`
       + (c.listed != null ? ` · 이번 실행 목록 ${c.listed} · 종류로 거른 후보 ${c.candidates} · 원문 ${c.opened}` : '')];
   for (const x of rows.slice(0, limit)) {
     const d = String(x.date ?? '');
