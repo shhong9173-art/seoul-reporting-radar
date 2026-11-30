@@ -69,7 +69,7 @@ class Tests(unittest.TestCase):
             return [{"year":month,"expDlr":"1000","expWgt":"200",
                      "impDlr":"100","impWgt":"20"}]
         report=hs.verify_dataset("secret","202501","202609",2026,fetch=fake)
-        self.assertEqual(len(report["items"]),6)
+        self.assertEqual(len(report["items"]),len(hs.CODES))   # 12-01 출입 품목 12개 추가(6→18)
         self.assertEqual(report["items"][2]["hs6"],"850423")
         self.assertEqual(report["items"][2]["country"],"ALL")
         self.assertEqual(report["confirmedScoops"],0)
