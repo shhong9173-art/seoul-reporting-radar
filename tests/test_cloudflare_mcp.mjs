@@ -6764,9 +6764,12 @@ test('GitHub 연속 실패(11-24 Auto Desk 19회): 남긴 8번이 전부 실패�
   const h = (await call('radar_health', {}, { ...opts, fetch, now })).text;
   assert.match(h.split('\n')[0], / · \[기자 전용\] GitHub 연속 실패 1개$/);
   assert.match(h, /\n\[기자 전용\] ⚠ GitHub 실행 8회 이상 연속 실패: Auto Desk News Update/);
+  // 11-30: 저장 크기 상위(크기만) — 기자 전용
+  assert.match(h, /\n\[기자 전용\] · 저장 크기 상위\(워커 자원 한도 점검용\): [a-z0-9_-]+ \d+\.\dM자/);
   // 공개 연결에는 없음
   const pub = (await call('radar_health', {}, { fetch, now })).text;
   assert.doesNotMatch(pub, /GitHub/);
+  assert.doesNotMatch(pub, /저장 크기/);
   // 실패가 남긴 수보다 적으면 '이상'을 붙이지 않는다
   assert.equal(failStreak(mergeRuns({}, list.slice(0, 4), now.getTime())['auto-desk.yml']), 3);
   await runSchedule(opts.env, new Date('2026-11-24T02:30:00Z'), { fetch: async (url) => (url.includes('/actions/runs?')

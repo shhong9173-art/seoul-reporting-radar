@@ -5,6 +5,7 @@ import {
 import { alertHealth, taskHealth } from './alert_health.mjs';
 import { browserHealth, lastBrowserSlot } from './local_browser.mjs';
 import { runsHealth } from './gh_runs.mjs';
+import { storeOp } from './store.mjs';
 
 const COVERAGE_ORDER = { none_in_index: 0, not_compared: 1, index_unavailable: 1, similar_headlines: 2 };
 const SHORT_COVERAGE = {
@@ -157,6 +158,9 @@ export async function health(ctx) {
     out.push(`[기자 전용] ${bh ? `⚠ ${bh}` : `· 기자 컴퓨터 수집: 가장 최근 예정 수집${slot != null ? `(${kstStamp(new Date(slot)).slice(5, 16)})` : ''} 올라옴`}`);
     if (ah) out.push(`[기자 전용] ⚠ ${ah}`);
     for (const x of th) out.push(`[기자 전용] ⚠ ${x}`);
+    // 11-30: 배포 뒤 운영 점검의 Cloudflare 1102(자원 한도) 가끔 실패 — 어느 저장분이 큰지(도구마다 통째로 읽는다). 크기만, 본문 없음
+    const sz = await storeOp(ctx, 'blobs.sizes', { limit: 4 }).catch(() => null);
+    if (sz?.rows?.length) out.push(`[기자 전용] · 저장 크기 상위(워커 자원 한도 점검용): ${sz.rows.map((r) => `${r.name} ${(Number(r.n) / 1e6).toFixed(1)}M자`).join(' · ')}`);
   }
   return textResult(out.join('\n'));
 }
