@@ -196,7 +196,7 @@ class Run(unittest.TestCase):
             return R(content=z(DOCS[rc]))
         doc = None
         for i in range(w.NO_DOC_TRIES):
-            doc = w.run(NOW + dt.timedelta(hours=3 * i), doc, key="k", get=get, sleep=lambda s: None)
+            doc = w.run(NOW + dt.timedelta(hours=12 * i), doc, key="k", get=get, sleep=lambda s: None)   # 11-30: 첫 '파일 없음'에서 하루(NO_DOC_SPAN_H)
             if i < w.NO_DOC_TRIES - 1:
                 self.assertEqual((doc["docFails"]["20261029000111"]["n"], doc["checks"][1]["status"]), (i + 1, "partial"))
                 self.assertNotIn("20261029000111", doc["seen"])
@@ -207,7 +207,7 @@ class Run(unittest.TestCase):
         self.assertIn("더 부르지 않음", doc["checks"][1]["note"])
         # 다른 실패(HTTP 503)는 횟수에 안 들고 계속 다시 본다 — 세 번째 실행까지 실패, 네 번째에 읽힘
         self.assertNotIn("20261027900001", doc["seen"])
-        doc = w.run(NOW + dt.timedelta(hours=12), doc, key="k", get=get, sleep=lambda s: None)
+        doc = w.run(NOW + dt.timedelta(hours=36), doc, key="k", get=get, sleep=lambda s: None)
         self.assertIn("20261027900001", doc["seen"])
         self.assertEqual((doc["docFails"], doc["checks"][1]["status"]), ({}, "ok"))
         self.assertEqual(len(doc["unreadable"]), 1)                # 남긴 제목은 보관 기간 동안 그대로
@@ -228,8 +228,17 @@ class Run(unittest.TestCase):
             doc = w.run(NOW + dt.timedelta(minutes=5 * i), doc, key="k", get=get, sleep=lambda s: None)
         self.assertEqual((doc["docFails"][rows[0]["rcept_no"]]["n"], doc.get("unreadable")), (4, []))
         self.assertNotIn(rows[0]["rcept_no"], doc["seen"])
-        later = w.run(NOW + dt.timedelta(hours=6), doc, key="k", get=get, sleep=lambda s: None)   # 첫 '파일 없음'에서 6시간
+        mid = w.run(NOW + dt.timedelta(hours=6), doc, key="k", get=get, sleep=lambda s: None)   # 6시간(11-30 전 기준)으로는 아직 대기
+        self.assertEqual((mid.get("unreadable"), mid["docFails"][rows[0]["rcept_no"]]["n"]), ([], 5))
+        later = w.run(NOW + dt.timedelta(hours=24), mid, key="k", get=get, sleep=lambda s: None)   # 첫 '파일 없음'에서 하루
         self.assertEqual([u["rceptNo"] for u in later["unreadable"]], [rows[0]["rcept_no"]])
+        # 11-30 6시간 규칙으로 일찍 그만 부른 기록(firstAt에서 6시간 뒤 at)은 한 번 되살린다
+        early = {**mid, "unreadable": [{"rceptNo": rows[0]["rcept_no"], "report": rows[0]["report_nm"], "date": rows[0]["rcept_dt"], "tries": 3,
+                                        "firstAt": NOW.isoformat(timespec="seconds"), "at": (NOW + dt.timedelta(hours=6)).isoformat(timespec="seconds")}],
+                 "docFails": {}, "seen": {k: v for k, v in mid["seen"].items() if k != rows[0]["rcept_no"]}}
+        again = w.run(NOW + dt.timedelta(hours=9), early, key="k", get=get, sleep=lambda s: None)
+        self.assertEqual(again.get("unreadable"), [])
+        self.assertIn(rows[0]["rcept_no"], again["docFails"])
         # 시간 조건 전 기록(firstAt 없음)으로 하루 안에 그만 부른 공시는 한 번 되살려 다시 본다 — 첨부정정·창에서 빠진 것은 그대로
         old = {**later, "unreadable": [{k: v for k, v in later["unreadable"][0].items() if k != "firstAt"},
                                        {"rceptNo": "x1", "report": "[첨부정정]주요사항보고서", "date": rows[0]["rcept_dt"], "tries": 3, "at": later["generatedAt"]}]}
@@ -237,7 +246,7 @@ class Run(unittest.TestCase):
         back = w.run(NOW + dt.timedelta(hours=7), old, key="k", get=get, sleep=lambda s: None)
         self.assertIn(rows[0]["rcept_no"], back["seen"])
         self.assertEqual([u["rceptNo"] for u in back["unreadable"]], ["x1"])
-        # 11-30: '파일 없음' 뒤 읽힌 공시의 걸린 시간을 센다(6시간 기준을 맞추는 근거)
+        # 11-30: '파일 없음' 뒤 읽힌 공시의 걸린 시간을 센다(기준 시간을 맞추는 근거)
         doc2 = None
         ready["v"] = False
         doc2 = w.run(NOW, None, key="k", get=get, sleep=lambda s: None)

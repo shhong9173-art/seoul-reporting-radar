@@ -45,7 +45,10 @@ SEEN_DAYS = 7
 NO_DOC_TRIES = 3
 # 세 번 '파일 없음'이어도 첫 '파일 없음'에서 이만큼 지나야 그만 부른다 — 11-30 11:02~11:15 코드 머지 push 실행 네 번이 25분 안에 돌아
 # 그날 아침 새 공시 4건(현대건설·HDC·IPARK현대산업개발·디바이스)이 아직 원문이 안 나온 채 '세 번'을 채워 제목만 남았다(정규 실행은 3시간 간격)
-NO_DOC_SPAN_H = 6
+# 11-30 20:15 GitHub 탐침: 그날 접수한 DART 전자공시(00 계열, 예: 현대모비스 대량보유 20261130001504)는 저녁에도 'DART 014 파일 없음',
+# 거래소 공시(80 계열)는 받힘. 16:50 원문 대기 55건 → 19:50 71건, 그사이 읽힌 것 0건(#1277 lateRead) — 6시간이면 오전 접수분이 그날 오후
+# 세 번째 실행(10:50→13:50→16:50)에 제목만 남는다. 수시 임원 공시(kr_exec_market)와 같게 하루
+NO_DOC_SPAN_H = 24
 # 첨부만 고친 정정([첨부정정]·[첨부추가]): 원문 API가 본문 파일을 주지 않는다 — 11-27~11-30 '세 번 파일 없음'으로 그만 부른 공시 5건이
 # 모두 [첨부정정]이었고, 그동안 실행마다 '공시 원문 일부 실패'(5회 연속)가 수집 상태 맨 위에 떴다. 본문은 원 공시에 있으니 첫 '파일 없음'에서
 # 바로 제목만 남긴다(거래상대 판정 못 함, 미확인 — 원 공시로 확인)
@@ -235,6 +238,14 @@ def _age_h(iso, now):
     return (now - t).total_seconds() / 3600
 
 
+def _when(iso):
+    try:
+        t = dt.datetime.fromisoformat(str(iso))
+    except (TypeError, ValueError):
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=KST)
+
+
 def window_start(now, holidays=None):
     """공시검색 창 시작일: 어제(DAYS-1일 전)와 바로 앞 평일 중 이른 날. 11-30(월) 10:50·11:02·11:10 실행: 창이 일·월이라 목록이
     18~23줄(금요일 실행 476줄) — '형식 변경 의심(급감)'으로 떴고, 금요일 마지막 실행(19:50) 뒤 공시는 월요일 창에 없었다.
@@ -299,9 +310,10 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
     fails = {k: v for k, v in (prev.get("docFails") or {}).items() if isinstance(v, dict) and str(v.get("date") or "") >= seen_from}
     unread_from = (now - dt.timedelta(days=UNREADABLE_DAYS)).strftime("%Y%m%d")
     unreadable = [u for u in prev.get("unreadable") or [] if isinstance(u, dict) and str(u.get("date") or "") >= unread_from]
-    # 시간 조건(NO_DOC_SPAN_H) 전 기록: 하루 안에 세 번을 채워 그만 부른 공시(첨부정정·창에서 빠짐 제외)는 한 번 되살려 다시 본다
-    revive = [u for u in unreadable if not u.get("firstAt") and not u.get("left") and not u.get("attachOnly")
-              and not ATTACH_ONLY.search(str(u.get("report") or "")) and _age_h(u.get("at"), now) < 24]
+    # 시간 조건 전 기록(firstAt 없음)이나 지금 기준(NO_DOC_SPAN_H)보다 일찍 그만 부른 기록(11-30 6시간 규칙): 하루 안이면
+    # (첨부정정·창에서 빠짐 제외) 한 번 되살려 다시 본다
+    revive = [u for u in unreadable if not u.get("left") and not u.get("attachOnly") and not ATTACH_ONLY.search(str(u.get("report") or ""))
+              and (_age_h(u.get("at"), now) < 24 if not u.get("firstAt") else _age_h(u.get("firstAt"), _when(u.get("at")) or now) < NO_DOC_SPAN_H)]
     for u in revive:
         unreadable.remove(u)
         seen.pop(str(u.get("rceptNo")), None)
@@ -312,7 +324,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
     cand.sort(key=lambda x: (0 if DEAL.search(x["report_nm"]) else 1, x["rcept_no"]), reverse=False)
     opened, doc_errors, pending, gave_up, not_ready = 0, 0, max(0, len(cand) - DOC_BUDGET), 0, 0
     reasons = {}
-    # '파일 없음' 뒤 이번에 읽힌 공시의 걸린 시간(첫 '파일 없음'부터, 시간) — NO_DOC_SPAN_H(6시간)를 맞추는 근거(11-30 16:50: 원문 대기 55건)
+    # '파일 없음' 뒤 이번에 읽힌 공시의 걸린 시간(첫 '파일 없음'부터, 시간) — NO_DOC_SPAN_H를 맞추는 근거(11-30 16:50: 원문 대기 55건)
     lags = []
     for x in cand[:DOC_BUDGET]:
         sleep(PAUSE)
