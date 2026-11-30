@@ -5185,6 +5185,22 @@ test('wonEok: 원 금액을 억·조로(수집기 eok와 같이 억 아래는 �
   assert.equal(wonEok(0), '금액 미상');
 });
 
+test('다가오는 해외 판정(11-30): 호주 공개기록(기자 컴퓨터 수집)이 평일 24시간 넘게 안 올라왔으면 호주 줄마다 미확인 표시', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const nowMs = NOW.getTime();
+  const dmy = (ms) => { const d = new Date(ms + 9 * 3600000); return `${d.getUTCDate()} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+  const post = (fetchedAt) => worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: new Date(nowMs - 3600000).toISOString(), quarter: '2026-10-01', rules: [], quotas: [], federalRegister: [], notices: [], checks: [], events: [],
+      auEpr: { status: 'ok', fetchedAt, cases: { 698: { title: '698 - Aluminium zinc coated steel (≥600mm) from Korea, Vietnam', kind: 'Continuation', milestone: 'Final Report', companies: ['KG스틸'],
+        dates: { 'Final recommendation due no later than': dmy(nowMs - 14 * 86400000) }, url: 'https://www.industry.gov.au/epr/698' } } } }) }), env, {});
+  assert.equal((await post(new Date(nowMs - 6 * 86400000).toISOString())).status, 200);
+  const t = (await call('trade_remedies', { section: 'ahead' }, opts)).text;
+  assert.match(t, /호주 ATRC · 종료재심 장관 결정 시한\(추정[^\n]*출입처 KG스틸[^\n]* · ⚠ 호주 공개기록은 기자 컴퓨터 수집 — 마지막 \d\d-\d\d \d\d:\d\d KST, 그 뒤 결정 공고·일정 변경 미확인/);
+  assert.equal((await post(new Date(nowMs - 2 * 3600000).toISOString())).status, 200);   // 방금 올라온 수집이면 표시 없음
+  assert.doesNotMatch((await call('trade_remedies', { section: 'ahead' }, opts)).text, /호주 공개기록은 기자 컴퓨터 수집/);
+});
+
 test('EU 세이프가드 재심(11-30): 개시 공고 문장의 보통 종료 — 재심 겹말 없이, 근거는 규정상 시한이 아니라 공고 문장', async () => {
   const opts = PRIVATE();
   const env = opts.env;
