@@ -759,7 +759,7 @@ def company_in_text(company, text):
     # Legal entity boundaries: 포스코 != 포스코인터내셔널; LS != LS전선.
     # Permit Korean particles only at a token end, not arbitrary suffixes.
     for name in aliases(company):
-        pattern = r"(?<![A-Za-z0-9가-힣])" + re.escape(name) + r"(?:(?:에서는|으로|에서|에게|까지|부터|은|는|이|가|의|을|를|와|과|도))?(?![A-Za-z0-9가-힣])"
+        pattern = r"(?<![A-Za-z0-9가-힣])" + re.escape(name) + r"(?:(?:에서는|으로|에서|에게|에도|까지|부터|은|는|이|가|의|을|를|와|과|도|에|로))?(?![A-Za-z0-9가-힣])"
         if re.search(pattern, text, re.I):
             return True
     return False
@@ -779,6 +779,15 @@ def company_in_title(company, title, text):
     shorts = SHORT_NAMES.get(company) or []
     return any(re.search(r"(?<![A-Za-z0-9가-힣])" + re.escape(x) + r"(?![A-Za-z0-9가-힣])", title) for x in shorts) \
         and company_in_text(company, text)
+
+
+ROUNDUP = re.compile(r"(?<![\d.])([2-9]|1\d)\s*건(?![가-힣])")
+
+
+def roundup_title(title):
+    """여러 사건을 묶은 제목의 'N건'(2~19건) — '반덤핑 3건 최종 결정'. 없으면 ''."""
+    m = ROUNDUP.search(str(title or ""))
+    return m.group(0) if m else ""
 
 
 def article_day(value):
@@ -854,6 +863,11 @@ def judge(c, channels, *, now):
                     why, rank = f"제목에 회사·낱말({', '.join((t_hits or x_hits)[:3])})이 있으나 {'·'.join(must)} 없음 — 다른 사업장·다른 건 기사일 수 있음", 0
                 elif in_title and (t_hits or len(x_hits) >= 2):
                     why, rank = f"제목에 회사·낱말({', '.join((t_hits or x_hits)[:3])}) — 동일 사건 미확정", 1
+                elif roundup_title(title) and t_hits and len(x_hits) >= 2:
+                    # 11-30: 「LG화학은 제외, 포스코·KG스틸·유니드는 관세 유지…日 반덤핑 3건 최종 결정」 — 일본 반덤핑 3건을 묶은 기사가
+                    # 수산화칼륨 일몰 연장 항목에 '본문에만'(약한 근거)으로 붙어 미보도 후보에 남았다. 제목이 여러 건을 묶었다고 밝히고
+                    # (… N건) 사건 낱말이 제목에, 품목·회사와 낱말이 본문에 있으면 관련 보도로 센다
+                    why, rank = f"묶음 기사(제목 '{roundup_title(title)}') — 품목·회사는 본문에, 사건 낱말({', '.join(t_hits[:3])})은 제목에 — 동일 사건 미확정", 1
                 elif len(x_hits) >= 2:
                     why, rank = f"본문에만 회사·낱말({', '.join(x_hits[:3])}) — 제목 불일치, 같은 사건 가능성 낮음", 0
                 else:
