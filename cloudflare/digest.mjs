@@ -1712,8 +1712,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const word = /해지/.test(rep) ? '해지' : /생산중단/.test(rep) ? '감산' : /공급계약|단일판매/.test(rep) ? '공급' : /합병/.test(rep) ? '합병'
       : /분할/.test(rep) ? '분할' : /양수|양도|영업|취득|처분/.test(rep) ? '인수' : '거래';
     const filer = String(e.filer ?? '').replace(/주식회사|㈜|\(주\)/g, '').trim();
+    // 대조 시작일은 접수일(11-30): 접수번호 앞 8자리 — 원문 API가 늦게 파일을 주면(파일 없음 대기, 최대 6시간+) 감지가 하루 넘게 늦을 수 있다
+    const filed = /^dcp:(\d{4})(\d{2})(\d{2})\d{6}$/.exec(String(e.id ?? ''));
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['dart-counterparty'], { kind: e.kind ?? '타사 공시', id: e.id, date: e.detectedAt, company: e.company,
-      fact: e.text, url: e.url, check: hint(e.company, [word], [], filer ? [filer] : []) });
+      fact: e.text, url: e.url, check: withSince(hint(e.company, [word], [], filer ? [filer] : []), filed ? `${filed[1]}-${filed[2]}-${filed[3]}` : null) });
   }
 
   // 인도 법인 공시(NSE): 현대차 인도법인 — 인수·설비·로열티 A, 이사회 결과·보도자료·임원 변경 B. 기사 제목엔 '인도'가 있어야 같은 건
