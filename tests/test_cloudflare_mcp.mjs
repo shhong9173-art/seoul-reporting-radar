@@ -748,6 +748,16 @@ test('DART frame failures issue no source proof; document ZIP gives full hash an
   const doc = await call('dart_find_text', { rcp_no: '20261024000001', word: '전기로' }, opts);
   assert.match(doc.text, /sha256:[0-9a-f]{64}/);
   assert.match(doc.text, /검증 기록 ID: [0-9a-f-]{36}/);
+  // 11-30: 거래소 공시 원문은 머리에 euc-kr이라 적혀 있어도 글자는 UTF-8 — 적힌 대로 풀면 한글이 깨져 0곳이 됐다
+  const kind = '<html><head><meta content="text/html; charset=euc-kr" http-equiv="Content-Type"></head><body>변경전 | 최영일(각자 대표이사) | 변경후 | 이승조(각자 대표이사)</body></html>';
+  opts.fetch = fakeFetch({ 'https://opendart.fss.or.kr/api/document.xml': new Response(makeZip('20261130800361.xml', Buffer.from(kind))) });
+  const k = await call('dart_find_text', { rcp_no: '20261130800361', word: '대표이사' }, opts);
+  assert.match(k.text, /· 2곳 ·/);
+  assert.match(k.text, /이승조\(각자 대표이사\)/);
+  // 진짜 EUC-KR 원문은 그대로 CP949로 푼다
+  const euc = Buffer.from([0x3c, 0x6d, 0x65, 0x74, 0x61, 0x20, 0x63, 0x68, 0x61, 0x72, 0x73, 0x65, 0x74, 0x3d, 0x22, 0x65, 0x75, 0x63, 0x2d, 0x6b, 0x72, 0x22, 0x3e, 0xb4, 0xeb, 0xc7, 0xa5]);  // <meta charset="euc-kr">대표
+  opts.fetch = fakeFetch({ 'https://opendart.fss.or.kr/api/document.xml': new Response(makeZip('b.xml', euc)) });
+  assert.match((await call('dart_find_text', { rcp_no: '20261130800362', word: '대표' }, opts)).text, /· 1곳 ·/);
 });
 
 test('packages, daily limit and feedback live in the private store', async () => {
