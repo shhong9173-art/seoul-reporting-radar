@@ -440,3 +440,12 @@ class Hs6Monthly(unittest.TestCase):
         self.assertNotIn("HS850423 변압기 수출 2026.10", by)              # 전년 대비 +23.8%·최대 아님 → 없음
         self.assertNotIn("HS721633 H형강 수출 2026.10", by)
         self.assertEqual(v.from_hs6_monthly({"items": [{"hs6": "1", "monthly": {"202601": {"exportUsd": "9"}}}]}), [])   # 13달 미만
+        # 12-01: 미국향(byCountry.US)도 같은 규칙으로 한 줄
+        us = self.series(60000000)
+        us["202510"]["exportUsd"] = "27700000"
+        data["items"][0]["byCountry"] = {"US": {"monthly": us}}
+        by = {r["label"]: r for r in v.from_hs6_monthly(data)}
+        self.assertAlmostEqual(by["HS854460 1,000V 초과 전기 도체(HS6) 미국향 수출 2026.10"]["changePercent"], 116.6, places=1)
+        self.assertNotEqual(by["HS854460 1,000V 초과 전기 도체(HS6) 미국향 수출 2026.10"]["id"], rec["id"])
+        data["items"][2]["byCountry"] = {"CN": {"monthly": self.series(1, 25000000)}}
+        self.assertIn("HS721633 H형강 중국산 수입 2026.10", {r["label"] for r in v.from_hs6_monthly(data)})

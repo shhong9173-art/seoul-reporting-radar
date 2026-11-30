@@ -789,13 +789,23 @@ def from_hs6_monthly(data):
     """HS6 월별 수출(철강재 등은 수입도) — 마지막 달이 가진 기간 안 최대이거나 전년 같은 달보다 30% 넘게 변하면 한 줄(12-01).
     기자가 쓴 '고압 전선(HS 854460) 10월 수출 1억7351만달러 월간 최대'(11-26 패키지) 꼴을 수집기가 먼저 짚는다. 500만달러 미만 달은 뺀다."""
     out = []
+    series = []
     for x in (data or {}).get("items", []) or []:
-        mon = x.get("monthly") if isinstance(x, dict) else None
+        if not isinstance(x, dict):
+            continue
+        series.append((x, x.get("monthly"), "", [("export", "수출")] + ([("import", "수입")] if x.get("watchImport") else [])))
+        us = ((x.get("byCountry") or {}).get("US") or {}).get("monthly")
+        if us:
+            series.append((x, us, "미국향 ", [("export", "수출")]))   # 12-01: 기자 기사 '… 미국향 116%↑' 꼴
+        cn = ((x.get("byCountry") or {}).get("CN") or {}).get("monthly")
+        if cn:
+            series.append((x, cn, "중국산 ", [("import", "수입")]))   # 12-01: 중국산 철강재·HDPE 수입(반덤핑 맥락)
+    for x, mon, where, flows in series:
         if not isinstance(mon, dict) or len(mon) < 13:
             continue
         months = sorted(mon)
         last = months[-1]
-        for flow, name in [("export", "수출")] + ([("import", "수입")] if x.get("watchImport") else []):
+        for flow, name in flows:
             try:
                 vals = {m: float((mon[m] or {}).get(f"{flow}Usd") or 0) for m in months}
             except (TypeError, ValueError):
@@ -809,11 +819,11 @@ def from_hs6_monthly(data):
             tags = [f"[관측 구간 최대: {months[0][:4]}.{months[0][4:]}~]"] if len(before) >= 12 and cur > max(before) else []
             if not tags and (change is None or abs(change) < 30):
                 continue
-            out.append(stat(kind="customs_hs6_month", label=f"HS{x.get('hs6')} {x.get('label')} {name} {last[:4]}.{last[4:]}",
+            out.append(stat(kind="customs_hs6_month", label=f"HS{x.get('hs6')} {x.get('label')} {where}{name} {last[:4]}.{last[4:]}",
                             team=x.get("team") or "그 외", period=last, current=f"{cur:.0f}", prior=f"{prior:.0f}" if prior else None,
                             unit="달러", change=change, source="관세청 품목별 수출입실적(HS6·월, 국가 전체)", urls=[x.get("sourceUrl")],
                             generated=stamp(data), caveat="국가 전체 HS6 품목군(기업 귀속 미확인). 전년 같은 달 대비", tags=tags,
-                            key=f"{x.get('hs6')}|{flow}"))
+                            key=f"{x.get('hs6')}|{where.strip() or 'ALL'}|{flow}"))
     return out
 
 

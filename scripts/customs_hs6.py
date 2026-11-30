@@ -9,7 +9,7 @@ from datetime import datetime,timedelta,timezone
 from decimal import Decimal
 from pathlib import Path
 import customs
-from customs_watch import fetch_category,last_complete_month
+from customs_watch import aggregate,fetch_category,last_complete_month
 from trade_trends import compare_years
 KST=timezone(timedelta(hours=9))
 CODES={
@@ -33,11 +33,28 @@ CODES={
  "290243":"파라자일렌",
  "271019":"경유·중질유 등 석유제품",
 }
-# 수입 급증이 기사거리인 품목(중국산 철강재 등 — 반덤핑·세이프가드 맥락)
+# 미국향 수출을 따로 보는 품목(전력기기·전선 — 기자 기사 '고압 전선 10월 수출 … 미국향 116%↑' 꼴, 12-01)
+US_WATCH={"850422","850423","850434","854460","853720"}
+# 수입 급증이 기사거리인 품목(중국산 철강재 등 — 반덤핑·세이프가드 맥락) — 중국산 수입은 따로(byCountry.CN, 12-01)
 WATCH_IMPORT={"720851","721633","721049","390120"}
 TEAMS={"85":"전력·에너지","87":"자동차","40":"자동차","79":"철강·비철","74":"철강·비철","72":"철강·비철","39":"화학·소재","29":"화학·소재","27":"화학·소재"}
 COUNTRIES={"":"전체국가","US":"미국","CN":"중국"}
 SOURCE="https://apis.data.go.kr/1220000/nitemtrade/getNitemtradeList"
+
+def fetch_country(key,code,start,end,country,fetch=customs.fetch):
+    items=[]
+    for begin,finish in customs.chunks(start,end):
+        chunk=fetch(key,code,begin,finish,country)
+        if not isinstance(chunk,list):
+            raise ValueError("관세청 XML item 파싱 결과가 목록 아님")
+        items.extend(chunk)
+    return aggregate(items,start,end)
+
+
+def monthly_of(months):
+    return {m:{"exportUsd":str(v.get("수출금액(달러)",0)),"exportKg":str(v.get("수출중량(kg)",0)),
+               "importUsd":str(v.get("수입금액(달러)",0)),"importKg":str(v.get("수입중량(kg)",0))} for m,v in sorted(months.items())}
+
 
 def verify_dataset(key,start,end,year,fetch=customs.fetch,sleep=None):
     import time
@@ -67,11 +84,18 @@ def verify_dataset(key,start,end,year,fetch=customs.fetch,sleep=None):
         if exc is not None:
             failed.append({"hs6":code,"label":label,"errorType":type(exc).__name__})
             continue
-        monthly={m:{"exportUsd":str(v.get("수출금액(달러)",0)),"exportKg":str(v.get("수출중량(kg)",0)),
-                    "importUsd":str(v.get("수입금액(달러)",0)),"importKg":str(v.get("수입중량(kg)",0))} for m,v in sorted(months.items())}
+        by_country={}
+        for cc,watch in (("US",US_WATCH),("CN",WATCH_IMPORT)):
+            if code not in watch:
+                continue
+            try:
+                by_country[cc]={"monthly":monthly_of(fetch_country(key,code,start,end,cc,fetch=fetch))}
+            except (RuntimeError,ValueError,OSError,TimeoutError) as e:
+                by_country[cc]={"errorType":type(e).__name__}   # 그 나라만 미확인 — 전체 값은 그대로
         data.append({"hs6":code,"label":label,"country":"ALL","team":TEAMS.get(code[:2],"그 외"),
           "watchImport":code in WATCH_IMPORT,
-          "observedMonths":sorted(months),"comparison":comparison,"monthly":monthly,
+          "observedMonths":sorted(months),"comparison":comparison,"monthly":monthly_of(months),
+          **({"byCountry":by_country} if by_country else {}),
           "sourceUrl":SOURCE,
           "claimScope":"공식 국가 전체 HS6 수출입. 기업별 수출·해당 사업 납품/기술별 가격이 아님"})
     if not data:
