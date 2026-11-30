@@ -184,6 +184,10 @@ class Local(unittest.TestCase):
                     sleep=lambda s: None, cities=CITIES[:1], browser_cities=())
         self.assertIn("지난 실행 공고가 없음", doc["checks"][0]["error"])
         self.assertEqual((doc["checks"][0]["status"], doc["status"]), ("partial", "partial"))
+        # 11-30: 게시일 범위·지난 기억 수(공고가 정말 많은지, 번호가 안 맞는지 가르는 단서)
+        self.assertIn("최신 3건(게시 11-05~11-05) 안에", doc["checks"][0]["error"])
+        self.assertEqual(doc["checks"][0]["gap"], {"rows": 3, "known": len(first["seen"][CITIES[0][0]]), "from": "2026-11-05", "to": "2026-11-05"})
+        self.assertNotIn("gap", first["checks"][0])
 
     def test_gap_reads_more_pages_until_last_runs_notice(self):
         # 11-02 운영: 천안 '최신 60건 안에 지난 실행 공고가 없음'(주말 사이 공고가 많음) — 지난 실행 공고가 보일 때까지 더 읽는다
