@@ -261,7 +261,11 @@ def factories(cfg, key, now, previous, *, get=None, sleep=time.sleep, deadline=N
     rule_counts = {}
     companies = list(cfg["companies"])
     if deadline is not None and companies:  # 시간 상한에 걸려도 매일 같은 회사가 빠지지 않게 시작점을 돌린다
-        k = now.toordinal() % len(companies)
+        # 11-30: 날짜로만 돌리면 하루 1칸씩 밀려 뒤쪽 절반이 며칠씩 이어서 빠졌다(08:10·13:10 두 실행도 같은 시작점) —
+        # 지난 실행이 시간 상한으로 멈춘 회사(factoryResume)부터 시작한다. 없으면 날짜로.
+        names = [c["company"] for c in companies]
+        resume = (previous or {}).get("factoryResume") or resume_from((previous or {}).get("checks") or [])   # 커서 저장 전 결과는 점검 줄로
+        k = names.index(resume) if resume in names else now.toordinal() % len(companies)
         companies = companies[k:] + companies[:k]
     for c in companies:
         if deadline is not None and time.monotonic() > deadline:
@@ -570,11 +574,17 @@ def eia(cfg, now, previous, *, post=None, get=None, sleep=time.sleep, deadline=N
     return kept[:200], sorted(seen | ids_now), checks
 
 
+def resume_from(checks):
+    """시간 상한으로 못 읽은 첫 회사(다음 실행의 시작점). 다 읽었으면 None."""
+    return next((c["company"] for c in checks if c.get("company") and str(c.get("error") or "").startswith("실행 시간 상한")), None)
+
+
 def run(cfg, key, *, now, previous=None, get=None, sleep=time.sleep, post=None, budget=False, law_key=None, law_get=None):
     stamp = now.isoformat(timespec="seconds")
     t0 = time.monotonic()
     facs, checks, fac_events, sigs, rule_counts = factories(cfg, key, now, previous, get=get, sleep=sleep,
                                                             deadline=t0 + FACTORY_BUDGET if budget else None)
+    resume = resume_from(checks)
     gz, gcheck = gazette(key, now, previous, get=get, sleep=sleep)
     checks.append(gcheck)
     if get is None or post is not None:  # 시험에서 get만 넘기면 EIASS는 건드리지 않는다
@@ -603,7 +613,7 @@ def run(cfg, key, *, now, previous=None, get=None, sleep=time.sleep, post=None, 
     failed = [c for c in checks if c["status"] != "ok"]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,
             "baselineSince": (previous or {}).get("baselineSince") or ((previous or {}).get("generatedAt") if previous else None) or stamp,
-            "factories": facs, "ruleSigs": sigs, "ruleCounts": rule_counts, "gazette": gz, "events": events[:400],
+            "factories": facs, "ruleSigs": sigs, "ruleCounts": rule_counts, **({"factoryResume": resume} if resume else {}), "gazette": gz, "events": events[:400],
             "eia": eia_items, "eiaSeen": eia_seen, **({"lawRules": law_rules} if law_rules else {}),
             "rules": ["공장등록 정보는 지자체 등록 기준이다. 등록일·고용인원은 신고값이라 실제 가동·채용과 다를 수 있다.",
                       "회사명 검색은 이름 규칙으로 계열사를 거른다. 이름이 비슷한 다른 회사가 섞일 수 있으니 주소·대표자로 확인한다.",

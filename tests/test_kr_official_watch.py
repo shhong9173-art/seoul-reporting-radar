@@ -5,6 +5,7 @@ import json
 import re
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -489,6 +490,45 @@ class Deadline(unittest.TestCase):
         self.assertEqual([f["id"] for f in facs], ["fac:9"])  # 조회 못 한 회사의 이전 기록 유지
         self.assertTrue(facs[0]["stale"])
         self.assertEqual(events, [])  # '목록에서 빠짐'으로 오판하지 않음
+
+
+class ResumeCursor(unittest.TestCase):
+    """11-30: 공장등록 56개 질의 중 28개가 시간 상한 — 날짜 회전은 하루 1칸이라 뒤쪽 절반이 며칠씩 빠졌다."""
+    CFG = {"companies": [{"company": n, "queries": [n], "accept": f"^{n}"} for n in ("가", "나", "다", "라")]}
+
+    def test_starts_where_the_last_run_stopped(self):
+        now = w.dt.datetime(2026, 11, 30, 8, 10, tzinfo=w.KST)
+        calls = []
+        ticks = iter([0, 0, 999, 999])
+        with mock.patch.object(w.time, "monotonic", lambda: next(ticks)):
+            _, checks, *_ = w.factories(self.CFG, "k", now, {"factoryResume": "다", "ruleSigs": {}}, get=self.ok_get(calls), sleep=lambda s: None, deadline=100)
+        self.assertEqual(calls, ["다", "라"])                    # 다·라부터 읽고 가·나는 시간 상한
+        self.assertEqual(w.resume_from(checks), "가")
+
+    def test_old_result_without_cursor_resumes_from_its_deferred_checks(self):
+        now = w.dt.datetime(2026, 11, 30, 10, 0, tzinfo=w.KST)
+        calls = []
+        prev = {"ruleSigs": {}, "checks": [{"source": "공장등록 가", "company": "가", "status": "ok"},
+                                           {"source": "공장등록 라", "company": "라", "status": "partial", "error": "실행 시간 상한 — 다음 실행에서 조회"}]}
+        w.factories(self.CFG, "k", now, prev, get=self.ok_get(calls), sleep=lambda s: None, deadline=w.time.monotonic() + 600)
+        self.assertEqual(calls, ["라", "가", "나", "다"])
+
+    def test_unknown_or_missing_cursor_falls_back_to_date_rotation(self):
+        now = w.dt.datetime(2026, 11, 30, 8, 10, tzinfo=w.KST)
+        calls = []
+        _, checks, *_ = w.factories(self.CFG, "k", now, {"factoryResume": "없는회사", "ruleSigs": {}}, get=self.ok_get(calls), sleep=lambda s: None,
+                                     deadline=w.time.monotonic() + 600)
+        k = now.toordinal() % 4
+        self.assertEqual(calls, ["가", "나", "다", "라"][k:] + ["가", "나", "다", "라"][:k])
+        self.assertIsNone(w.resume_from(checks))
+
+    @staticmethod
+    def ok_get(calls):
+        def get(url, params=None, **kw):
+            calls.append(params["cmpnyNm"])
+            return type("R", (), {"status_code": 200, "text": '{"response":{"header":{"resultCode":"00"},"body":{"totalCount":0,"items":[]}}}',
+                                  "content": b"", "headers": {}})()
+        return get
 
 
 class AfternoonRetry(unittest.TestCase):
