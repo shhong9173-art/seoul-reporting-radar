@@ -8488,5 +8488,12 @@ test('공정위 심의안건(12-01): kr_signals section=ftc에 심의 예정 출
   const a = r.split('[A · ')[1].split('[B · ')[0];
   assert.match(a, /공정위 전원회의 심의 2026-12-04\(의안 게시 2026-11-30\): 2026서감0777 현 대제철\(주\)의 부당한 공동행위에 대한 건 — 심의 전\(제재 여부·과징금 미정\) · 공정위 기자단 엠바고 여부 대변인실 확인/);
   assert.match(a, /id ftcagenda:2174:2026서감0777/);
+  // 보도 대조 낱말: 사건 종류를 필수로(같은 회사의 다른 공정위 기사로 '관련 보도 있음'이 되지 않게)
+  const its = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=336', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const ck = its.items.find((x) => x.id === 'ftcagenda:2174:2026서감0777')?.check;
+  assert.deepEqual([ck?.who, ck?.terms, ck?.must], ['현대제철', ['공정위', '담합'], ['담합']]);
+  const { agendaWord } = await import('../cloudflare/digest.mjs');
+  assert.deepEqual(['현대자동차(주)의 하도급법 위반행위에 대한 건', '대한항공 및 소속 직원들의 조사방해행위에 대한 건', '㈜OO의 기업결합 제한규정위반행위에 대한 건', '○○의 시정조치불이행에 대한 건'].map(agendaWord),
+    ['하도급', '조사방해', '기업결합', '제재']);
   assert.doesNotMatch(r, /2026경제0102/);   // 첫 실행 기준선
 });

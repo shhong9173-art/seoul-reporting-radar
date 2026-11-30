@@ -347,6 +347,14 @@ export function minutesDay(text) {
 export function kitaDay(e) {
   return (/\|(\d{4}-\d{2}-\d{2})$/.exec(String(e?.id ?? '')) ?? /조사개시\s+(\d{4}-\d{2}-\d{2})/.exec(String(e?.text ?? '')) ?? [])[1] ?? null;
 }
+// 공정위 심의안건 사건명 → 기사 제목 낱말(12-01). '공정위'만으로 대조하면 같은 회사의 다른 공정위 기사(다른 사건)로 '관련 보도 있음'이 되어
+// 단독 데스크에서 걸러진다 — 사건 종류 낱말을 필수로 넣는다
+export function agendaWord(name) {
+  const t = String(name ?? '').replace(/\s+/g, '');
+  return /공동행위|담합/.test(t) ? '담합' : /하도급/.test(t) ? '하도급' : /기업결합/.test(t) ? '기업결합' : /조사방해|조사를?거부/.test(t) ? '조사방해'
+    : /표시광고|광고/.test(t) ? '광고' : /가맹/.test(t) ? '가맹' : /대리점/.test(t) ? '대리점' : /부당지원|부당내부거래|일감/.test(t) ? '부당지원'
+      : /시장지배|지위남용|거래상지위|불공정거래/.test(t) ? '갑질' : /동의의결/.test(t) ? '동의의결' : '제재';
+}
 export function kitaHint(e) {
   const m = /^(\S+)\s+(\S+)\s+·\s+(.+?)\s+—\s+조사개시/.exec(String(e?.text ?? ''));
   if (!m) return undefined;
@@ -854,7 +862,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       if (!named && !(c.related ?? []).length) continue;
       push(named ? 'A' : 'C', W['kr-signals'], { kind: '공정위 심의 예정', id: `${a.id}:${c.no}`, date: a.firstSeen, company: [...(c.companies ?? []), ...(c.related ?? [])].join('·'),
         fact: `공정위 ${a.kind} 심의 ${a.date}(의안 게시 ${a.posted}): ${c.no} ${c.name} — 심의 전(제재 여부·과징금 미정) · 공정위 기자단 엠바고 여부 대변인실 확인`,
-        url: a.url, check: named ? hint(c.companies[0], ['공정위']) : undefined });
+        url: a.url, check: named ? hint(c.companies[0], ['공정위', agendaWord(c.name)], [], [agendaWord(c.name)]) : undefined });
     }
   }
   // 국민연금 의결권 행사(12-01): 출입처 안건에 반대가 있으면 A, 기권·중립·불행사가 있으면 B, 모두 찬성은 C(처음 본 날 기준)
