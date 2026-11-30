@@ -312,6 +312,8 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
     cand.sort(key=lambda x: (0 if DEAL.search(x["report_nm"]) else 1, x["rcept_no"]), reverse=False)
     opened, doc_errors, pending, gave_up, not_ready = 0, 0, max(0, len(cand) - DOC_BUDGET), 0, 0
     reasons = {}
+    # '파일 없음' 뒤 이번에 읽힌 공시의 걸린 시간(첫 '파일 없음'부터, 시간) — NO_DOC_SPAN_H(6시간)를 맞추는 근거(11-30 16:50: 원문 대기 55건)
+    lags = []
     for x in cand[:DOC_BUDGET]:
         sleep(PAUSE)
         opened += 1
@@ -343,7 +345,9 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
             fails[rc] = {"n": n, "date": x.get("rcept_dt") or now.strftime("%Y%m%d"), "reason": why, **({"firstAt": first_at} if n else {}),
                          "filer": x.get("corp_name"), "report": re.sub(r"\s+", " ", x.get("report_nm") or "").strip()}
             continue   # 다음 실행에 다시(본 것으로 치지 않음)
-        fails.pop(rc, None)
+        was = fails.pop(rc, None)
+        if isinstance(was, dict) and was.get("firstAt") and str(was.get("reason") or "").startswith("DART 014"):
+            lags.append(round(_age_h(was["firstAt"], now), 1))
         seen[x["rcept_no"]] = x.get("rcept_dt") or now.strftime("%Y%m%d")
         res = judge(x, docs)
         if not res:
@@ -393,7 +397,8 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
                            if not_ready else {}),
                         **({"unreadable": gave_up, "note": f"원문 API가 {NO_DOC_TRIES}번(다른 실행) '파일 없음'이거나 그대로 공시검색 창에서 빠진 공시, 첨부만 고친 정정([첨부정정]·[첨부추가] — 본문 파일 없음) {gave_up}건은 더 부르지 않음 — 제목만 남김(거래상대 판정 못 함, 미확인)"}
                            if gave_up else {})}],
-            "counts": {"listed": len(rows), "candidates": len(cand), "opened": opened, "matched": sum(1 for x in known.values() if x["firstSeen"] == stamp)},
+            "counts": {"listed": len(rows), "candidates": len(cand), "opened": opened, "matched": sum(1 for x in known.values() if x["firstSeen"] == stamp),
+                       **({"lateRead": len(lags), "lateReadMaxH": max(lags), "lateReadH": sorted(lags)[:20]} if lags else {})},
             "seen": seen,
             "docFails": fails,
             "unreadable": sorted(unreadable, key=lambda u: (str(u.get("date") or ""), str(u.get("rceptNo") or "")), reverse=True)[:60],
@@ -422,7 +427,8 @@ def main():
     c = doc.get("counts") or {}
     new = [e for e in doc.get("events") or [] if e["detectedAt"] == doc["generatedAt"]]
     print(f"::notice title=dart-counterparty::상태 {doc['status']} · 목록 {c.get('listed', 0)} · 후보 {c.get('candidates', 0)} · 원문 {c.get('opened', 0)}"
-          f" · 출입처 거래상대 {c.get('matched', 0)} · 이번 새 이벤트 {len(new)}")
+          f" · 출입처 거래상대 {c.get('matched', 0)} · 이번 새 이벤트 {len(new)}"
+          + (f" · '파일 없음' 뒤 이번에 읽힘 {c['lateRead']}건(첫 '파일 없음'부터 최대 {c['lateReadMaxH']}시간)" if c.get("lateRead") else ""))
     if not token:
         print("::warning title=dart-counterparty-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return
