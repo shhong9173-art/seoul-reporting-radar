@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T07:48:39+09:00",
+  "generatedAt": "2026-12-01T08:24:41+09:00",
   "status": "official_date_triage",
   "windowStart": "2026-11-29",
   "windowEnd": "2026-12-01",
@@ -8,9 +8,9 @@
     {
       "name": "recent_contracts",
       "status": "checked_source",
-      "sourceAt": "2026-11-30T08:13:01+09:00",
-      "sourceAgeHours": 23.6,
-      "records": 1,
+      "sourceAt": "2026-12-01T08:14:11+09:00",
+      "sourceAgeHours": 0.2,
+      "records": 3,
       "checkedQueries": 13,
       "failedQueries": 0,
       "scopeWarning": "snapshot timestamp is not the filing or event date"
@@ -18,8 +18,8 @@
     {
       "name": "overseas_official",
       "status": "checked_source",
-      "sourceAt": "2026-11-30T08:12:22+09:00",
-      "sourceAgeHours": 23.6,
+      "sourceAt": "2026-12-01T08:12:46+09:00",
+      "sourceAgeHours": 0.2,
       "records": 7,
       "checkedQueries": 16,
       "failedQueries": 0,
@@ -29,7 +29,7 @@
       "name": "investigation_hunt",
       "status": "checked_source",
       "sourceAt": "2026-11-30T13:33:51+09:00",
-      "sourceAgeHours": 18.2,
+      "sourceAgeHours": 18.8,
       "records": 1,
       "checkedQueries": null,
       "failedQueries": null,
@@ -39,7 +39,7 @@
       "name": "recent_metric_changes",
       "status": "checked_source",
       "sourceAt": "2026-12-01T05:10:23+09:00",
-      "sourceAgeHours": 2.6,
+      "sourceAgeHours": 3.2,
       "records": 42,
       "checkedQueries": null,
       "failedQueries": null,
@@ -48,8 +48,8 @@
     {
       "name": "nhtsa_official",
       "status": "partial_collection",
-      "sourceAt": "2026-11-30T18:09:55.438946+09:00",
-      "sourceAgeHours": 13.6,
+      "sourceAt": "2026-12-01T08:24:41.047707+09:00",
+      "sourceAgeHours": 0.0,
       "records": 82,
       "checkedQueries": 7,
       "failedQueries": 1,
@@ -75,12 +75,13 @@
   "freshOfficialReviewCount": 1,
   "backgroundReferenceCount": 158,
   "excluded": {
-    "correction_without_original": 1,
+    "correction_without_original": 2,
     "unverified_foreign_search_hit": 4,
     "source_without_official_identity": 50,
     "duplicate_event_id": 8
   },
   "seen": {
+    "DART_FILING:20261130800764": "2026-11-30",
     "FOREIGN_NOTICE:US Federal Register:2026-23802": "2026-11-23",
     "FOREIGN_NOTICE:US Federal Register:2026-22706": "2026-11-09",
     "FOREIGN_NOTICE:US Federal Register:2026-22630": "2026-11-06",
@@ -356,37 +357,35 @@
     "DART_FILING:20261124000487": "2026-11-24",
     "DART_FILING:20261125800544": "2026-11-25",
     "DART_FILING:20261125000599": "2026-11-25",
-    "DART_FILING:20261127800709": "2026-11-27",
-    "DART_FILING:20261130800764": "2026-11-30"
+    "DART_FILING:20261127800709": "2026-11-27"
   },
   "freshOfficialReview": [
     {
       "id": "DART_FILING:20261130800764",
       "source": "DART_FILING",
       "officialDate": "2026-11-30",
-      "company": "두산에너빌리티",
       "headline": "두산에너빌리티 · 공급계약 · 단일판매ㆍ공급계약체결",
-      "officialFact": "공식 DART 공시 접수 확인. 계약 이행·실제 산업 영향 및 단독 여부 미확인",
+      "company": "두산에너빌리티",
+      "officialFact": "DART 공식 접수번호와 공시 제목 확인 · 계약금액·거래 상대방·기간은 별도 원문 확인",
       "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800764",
-      "officialReceiptNo": "20261130800764",
-      "verification": "공시 원문·첨부자료·국내 선행보도 전문·회사 공개 사실 답변 대조",
+      "verification": "공시 원문 필드, 원·정정 공시, 기보도 및 해당 회사 영향·상대방 확인",
       "classification": "public_official_document_not_a_scoop",
-      "evidenceClass": "beat_wide_official_receipt",
-      "originalEvidenceStage": "official_table_filing_fields_checked",
-      "sourceSnapshotAt": "2026-12-01T07:42:57+09:00",
-      "originalDocumentFieldsVerified": true,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
       "priorMediaCoverageVerified": false,
       "exclusiveConfirmed": false,
       "approvedForPitch": false,
-      "freshArticleConfirmed": false,
+      "officialReceiptNo": "20261130800764",
       "correction": false,
+      "originalDocumentFieldsVerified": true,
+      "evidenceClass": "official_filing_receipt",
       "firstObservedAt": "2026-11-30",
       "firstObservedThisRun": false,
       "publicDocumentAgeDays": 1,
       "officialDateInRecentWindow": true,
-      "editorialBucket": "recent_official_filing_review"
+      "editorialBucket": "recent_official_filing_review",
+      "freshArticleConfirmed": false,
+      "sourceSnapshotAt": "2026-12-01T08:14:11+09:00"
     }
   ],
   "backgroundReference": [
@@ -524,7 +523,7 @@
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-11-30T08:12:22+09:00"
+      "sourceSnapshotAt": "2026-12-01T08:12:46+09:00"
     },
     {
       "id": "DART_FILING:20261123000308",
@@ -1031,7 +1030,7 @@
   "confirmedScoops": 0,
   "approvedArticles": 0,
   "warning": "공개 원문 확인 후 기보도·해당 회사 실제 영향·직접 답변 검증 필요. 단독 미확정. 지난 데이터 수집시각은 공시/고시 발생일과 다름; 원천 미수집/부분수집을 0건으로 해석하지 말 것.",
-  "beatWideDartAdded": 87,
+  "beatWideDartAdded": 86,
   "beatMergeAlreadyApplied": true,
   "beatAttachedReceiptIds": [
     "DART_FILING:20261102800014",
@@ -1119,10 +1118,9 @@
     "DART_FILING:20261124000487",
     "DART_FILING:20261125000599",
     "DART_FILING:20261125800544",
-    "DART_FILING:20261127800709",
-    "DART_FILING:20261130800764"
+    "DART_FILING:20261127800709"
   ],
   "beatWideDartExcluded": 8,
   "beatWideDartSourceAt": "2026-12-01T07:42:57+09:00",
-  "baseTriageGeneratedAt": "2026-12-01T07:48:39+09:00"
+  "baseTriageGeneratedAt": "2026-12-01T08:24:41+09:00"
 }
