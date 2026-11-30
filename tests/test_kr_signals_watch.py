@@ -940,14 +940,91 @@ class NpsVotes(unittest.TestCase):
         self.assertEqual([x["companies"] for x in items], [["LS지주"]])
 
 
+def agenda_row(no, kind, sn, title, date, posted):
+    return (f'<tr> <td>{no}</td> <td>{kind}</td> <td class="p-subject"> <!-- 의안 클릭시 상세화면으로 이동 --> <a href="./selectDlbrMtrView.do?pageUnit=10&amp;pageIndex=1'
+            f'&amp;searchCnd=all&amp;key=9&amp;dlbrMtrSn={sn}"> <span class="p-table__text">{title}</span> </a> </td> <td>{date}</td> <td>심판총괄담당관</td> <td>{posted}</td> <td>215</td> </tr>')
+
+
+def hwpx(text):
+    import io as _io
+    import zipfile as _zf
+    buf = _io.BytesIO()
+    with _zf.ZipFile(buf, "w") as z:
+        z.writestr("Contents/section0.xml", f"<hs:sec><hp:p><hp:t>{text}</hp:t></hp:p></hs:sec>")
+    return buf.getvalue()
+
+
+class FileResp(Resp):
+    def __init__(self, content):
+        super().__init__("", 200)
+        self.content = content
+
+
+# 12-01 운영 글자 꼴(제33회 제3소회의 의안 — 한글 파일 배분 정렬 빈칸·제어 문자 찌꺼기 포함)
+AGENDA_TEXT = ("捤獥 汤捯 제33회 제3소회의 의안 1. 회의일시: 2026. 11. 30.(월) 10:00 ~ 3. 의결사항 번호 사건번호 안건명 담당부서 시간 1 2026하도0981 "
+               "(주)OO의 하 도 급 거래행위 관련 동의의결 절차 개시 신청의 건 제조하도급조사과 10:00 2 2026신하1422 우 람종합건설(주)의 시정조치불이행에 대한 건 "
+               "신산업하도급조사과 10:30 3 2026서감0777 [구술] 현 대제철(주)의 부당한 공동행위에 대한 건 카르텔조사과 11:00 4 2026경제0102 포스코이앤씨(주)의 "
+               "하도급법 위반행위에 대한 건 건설하도급과 ※ 위 의안은 공정거래위원회 기자단 규약에 따라 엠바고가 설정되어 있을 수 있으므로")
+
+
+def agenda_routes(rows, text=AGENDA_TEXT, fail=False):
+    def lst(method, url, kw):
+        return Resp("", 503) if fail else Resp("<table>" + "".join(rows) + "</table>")
+
+    def view(method, url, kw):
+        sn = (kw.get("params") or {}).get("dlbrMtrSn")
+        return Resp(f'<a href="/downloadPrgrmAtflFile.do?atflNo=1&amp;atflSeCd=DLBR&amp;atflMnno=DLBR_000000{sn}&amp;atflTyCd=IN" class="p-attach__link">의안.hwpx</a>')
+
+    def file(method, url, kw):
+        return FileResp(hwpx(text))
+    return {w.FTC_AGENDA_LIST: lst, w.FTC_AGENDA_VIEW: view, "https://www.ftc.go.kr/downloadPrgrmAtflFile.do": file}
+
+
+class FtcAgenda(unittest.TestCase):
+    ROWS = [agenda_row(2161, "제3소회의", "2173", "제33회 제3소회의 의안", "2026-11-30", "2026-11-27")]
+
+    def test_list_cases_and_spaced_names(self):
+        rows = w.parse_agenda_list("".join(self.ROWS))
+        self.assertEqual(rows, [{"no": 2161, "kind": "제3소회의", "sn": "2173", "title": "제33회 제3소회의 의안", "date": "2026-11-30", "posted": "2026-11-27"}])
+        cases = w.agenda_cases(AGENDA_TEXT)
+        self.assertEqual([c["no"] for c in cases], ["2026하도0981", "2026신하1422", "2026서감0777", "2026경제0102"])
+        self.assertEqual(cases[1]["name"], "우 람종합건설(주)의 시정조치불이행에 대한 건")
+        self.assertEqual(cases[2]["name"], "현 대제철(주)의 부당한 공동행위에 대한 건")   # '[구술]' 머리표는 뗌
+
+    def test_beat_cases_baseline_then_new(self):
+        cfg = json.loads(json.dumps(CFG))
+        items, chk = w.ftc_agenda(cfg, NOW, None, http(agenda_routes(self.ROWS)))
+        self.assertEqual((chk["status"], chk["listed"], chk["read"], chk["kept"]), ("ok", 1, 1, 1))
+        a = items[0]
+        self.assertFalse(a["isNew"])                                         # 첫 실행은 기준선
+        named = [c for c in a["cases"] if c["companies"]]
+        self.assertEqual([(c["no"], c["companies"]) for c in named], [("2026서감0777", ["현대제철"])])   # 포스코이앤씨는 계열사 — 포스코 아님
+        self.assertIn("dlbrMtrSn=2173", a["url"])
+        rows = [agenda_row(2162, "전원회의", "2174", "제34회 전원회의 의안", "2026-12-04", "2026-11-30")] + self.ROWS
+        sess = FakeSession(agenda_routes(rows))
+        items2, chk2 = w.ftc_agenda(cfg, NOW, {"ftcAgenda": items}, w.Http(sess, sleep=lambda s: None, gap=0))
+        self.assertEqual([x["sn"] for x in items2 if x["isNew"]], ["2174"])
+        self.assertEqual(chk2["read"], 1)                                    # 읽은 의안은 다시 안 읽음
+
+    def test_failures_are_unconfirmed_and_retried(self):
+        cfg = json.loads(json.dumps(CFG))
+        items, chk = w.ftc_agenda(cfg, NOW, {"ftcAgenda": []}, http(agenda_routes(self.ROWS, fail=True)))
+        self.assertEqual((chk["status"], items), ("failed", []))
+        items, chk = w.ftc_agenda(cfg, NOW, {"ftcAgenda": []}, http(agenda_routes(self.ROWS, text="")))
+        self.assertEqual(chk["status"], "partial")
+        self.assertIn("파일 형식 미상", items[0]["fileError"])
+        items2, chk2 = w.ftc_agenda(cfg, NOW, {"ftcAgenda": items}, http(agenda_routes(self.ROWS)))
+        self.assertEqual((chk2["read"], "fileError" in items2[0], items2[0]["isNew"]), (1, False, True))   # 다음 실행에 다시 읽고, 신규 표시는 처음 잡힌 때 것
+
+
 class RunDoc(unittest.TestCase):
     def test_document_shape_and_unset_kepco_not_partial(self):
         routes = {**ftc_routes([KUMHO]), **komis_routes({"MNRL0023": komis_series("2026-01-01", "2026-10-26")}), **motir_routes(), **ftc_press_routes(), **briefing_routes(), **province_routes(),
-                  **nps_routes({1: NpsVotes.PAGE1})}
+                  **nps_routes({1: NpsVotes.PAGE1}), **agenda_routes(FtcAgenda.ROWS)}
         doc = w.run(flat_cfg(), now=NOW, previous=None, http=http(routes), kepco_key="")
         self.assertEqual(doc["schema"], "kr_signals/v1")
         self.assertEqual(doc["status"], "complete")
-        self.assertEqual([c["source"] for c in doc["checks"]], ["공정위 의결서", "한전 전자입찰", "산업통상부 보도자료", "공정위 보도자료", "정책브리핑 부처 보도자료", "시·도 보도자료", "나라장터 낙찰", "국민연금 의결권 행사", "KOMIS 아연"])
+        self.assertEqual([c["source"] for c in doc["checks"]], ["공정위 의결서", "한전 전자입찰", "산업통상부 보도자료", "공정위 보도자료", "정책브리핑 부처 보도자료", "시·도 보도자료", "나라장터 낙찰", "국민연금 의결권 행사", "공정위 심의안건", "KOMIS 아연"])
         self.assertEqual(doc["confirmedScoops"], 0)
         self.assertTrue(isinstance(doc["prices"], list) and doc["prices"])
 

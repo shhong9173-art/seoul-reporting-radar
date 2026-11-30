@@ -8462,3 +8462,31 @@ test('정책브리핑 보건복지부(12-01): 국민연금 의결권 행사 방�
   assert.equal(x?.tier, 'B');
   assert.deepEqual([x?.check?.who, x?.check?.terms], ['고려아연', ['국민연금']]);
 });
+
+test('공정위 심의안건(12-01): kr_signals section=ftc에 심의 예정 출입처 사건, radar_today A(엠바고 확인), 기준선은 새 항목 아님', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const recent = new Date(Date.now() - 2 * 3600000).toISOString();
+  const url = 'https://www.ftc.go.kr/www/selectDlbrMtrView.do?key=9&dlbrMtrSn=2174';
+  const doc = { schema: 'kr_signals/v1', generatedAt: recent, status: 'complete', prices: [], events: [], decisions: [],
+    checks: [{ source: '공정위 심의안건', status: 'ok', listed: 10, read: 2, kept: 1 }],
+    ftcAgenda: [
+      { id: 'ftcagenda:2174', no: 2162, kind: '전원회의', sn: '2174', title: '제34회 전원회의 의안', date: '2026-12-04', posted: '2026-11-30', url, firstSeen: recent, isNew: true,
+        cases: [{ no: '2026서감0777', name: '현 대제철(주)의 부당한 공동행위에 대한 건', companies: ['현대제철'], related: [] },
+          { no: '2026기결0154', name: '㈜대한항공 등 5개 항공운송사업자의 기업결합 제한규정위반행위에 대한 건', companies: [], related: [] }] },
+      { id: 'ftcagenda:2173', no: 2161, kind: '제3소회의', sn: '2173', title: '제33회 제3소회의 의안', date: '2026-11-30', posted: '2026-11-27', url, firstSeen: recent, isNew: false,
+        cases: [{ no: '2026경제0102', name: '현대자동차(주)의 하도급법 위반행위에 대한 건', companies: ['현대차'], related: [] }] },
+      { id: 'ftcagenda:2172', no: 2160, kind: '전원회의', sn: '2172', title: '제33회 전원회의 의안', date: '2026-12-02', posted: '2026-11-27', url, firstSeen: recent, isNew: true,
+        cases: [{ no: '2026기결0154', name: '㈜대한항공 등 5개 항공운송사업자 건', companies: [], related: [] }] }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('kr_signals', { section: 'ftc' }, opts)).text;
+  assert.match(t, /\[공정위 심의안건 · 전원회의·소회의 의안\(심의 전 사건명\) · 출입처 사건 있는 회의 · 최근 60일\] 2건/);
+  assert.match(t, /- \[신규\] 심의 2026-12-04\(예정\) · 전원회의 · 제34회 전원회의 의안 · 게시 2026-11-30 · 사건 2건\n   2026서감0777 현 대제철\(주\)의 부당한 공동행위에 대한 건 — 출입처 현대제철\n   원문: https:\/\/www\.ftc\.go\.kr/);
+  assert.doesNotMatch(t, /제33회 전원회의 의안/);   // 출입처 사건 없는 회의는 뺌
+  assert.match(t, /엠바고가 있을 수 있음 — 기사화 전 대변인실 확인/);
+  const r = (await call('radar_today', { hours: 72 }, opts)).text;
+  const a = r.split('[A · ')[1].split('[B · ')[0];
+  assert.match(a, /공정위 전원회의 심의 2026-12-04\(의안 게시 2026-11-30\): 2026서감0777 현 대제철\(주\)의 부당한 공동행위에 대한 건 — 심의 전\(제재 여부·과징금 미정\) · 공정위 기자단 엠바고 여부 대변인실 확인/);
+  assert.match(a, /id ftcagenda:2174:2026서감0777/);
+  assert.doesNotMatch(r, /2026경제0102/);   // 첫 실행 기준선
+});
