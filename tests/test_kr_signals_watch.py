@@ -279,6 +279,12 @@ class KepcoWatch(unittest.TestCase):
         prev = {"kepco": [], "kepcoAt": ok["lastOk"]}
         _, _, bad = w.kepco(CFG, "k" * 40, NOW + dt.timedelta(days=1), prev, http({w.KEPCO_API: lambda m, u, kw: Resp(payload={"errCd": 401})}))
         self.assertEqual((bad["status"], bad["lastOk"]), ("failed", ok["lastOk"]))
+        # 11-30: 확인한 사정(outageNote)은 실패 때만 사유 뒤에
+        cfg = {**CFG, "kepco": {**CFG["kepco"], "outageNote": "국내에서도 포털 503"}}
+        _, _, bad2 = w.kepco(cfg, "k" * 40, NOW, prev, http({w.KEPCO_API: lambda m, u, kw: Resp(payload={"errCd": 401})}))
+        self.assertTrue(bad2["error"].endswith(" · 국내에서도 포털 503"))
+        _, _, ok2 = w.kepco(cfg, "k" * 40, NOW, None, http({w.KEPCO_API: lambda m, u, kw: Resp(payload=self.data())}))
+        self.assertNotIn("error", ok2)
 
 
 class PriceSignals(unittest.TestCase):
