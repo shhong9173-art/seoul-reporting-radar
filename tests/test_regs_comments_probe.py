@@ -27,6 +27,8 @@ class Probe(unittest.TestCase):
         self.assertEqual(rows[2], ("정렬 없이", "HTTP 200", 7))
         self.assertEqual(set(keys), {"DEMO_KEY"})                      # 공용 시험 열쇠만
         self.assertTrue(all("비밀" not in x for x in lines))
+        self.assertEqual(len(rows), 8)  # 11-30: 문서 목록 '공개 제출물' 꼴 두 개 더함
+        self.assertTrue(any("Public Submission" in r[0] for r in rows))
 
 
 if __name__ == "__main__":
