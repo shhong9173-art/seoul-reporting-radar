@@ -137,7 +137,16 @@ SPECIFIC_RX = [(name, re.compile(ko), re.compile(en, re.I)) for name, ko, en in 
 EN_COMPANY = re.compile(r"LS\s*Cable(?:\s*&\s*System)?|Taihan\s*Cable|(?:Kumho|Hankook|Nexen)\s*Tires?", re.I)
 NOT_COMPANY = [("제네시스", re.compile(r"제네시스\s*(?:PE|프라이빗|자산운용|랩)"))]   # 사모펀드 제네시스PE는 제네시스(현대차) 아님
 # 11-27: '자동차'는 현대차·기아 항목 거의 모두에 든다('현대자동차(주)'·'자동차용') — 영국 아마존 판매 기사가 공장등록 항목과 이 낱말로 이어졌다
-GENERIC_WORDS = {"공장", "배터리", "미국", "생산", "가격", "투자", "계약", "중국", "한국", "글로벌", "사업", "신규", "자동차"}
+GENERIC_WORDS = {"공장", "배터리", "미국", "생산", "가격", "투자", "계약", "중국", "한국", "글로벌", "사업", "신규", "자동차",
+                 # 11-30: 「[단독분석] 철강 4사 AI 전환 투자」 ↔ 미국 상장사 ROZE AI F-1/A(회사 이름 'AI')가 '먼저 잡은 후보'로 떴다
+                 "AI", "전환"}
+
+
+def has_word(w, text):
+    """기사 제목 낱말이 항목 글에 있는지 — 로마자 낱말은 낱말 경계로(11-30: 'AI' ↔ 'MAIN'·'AIRBAG'), 한글은 그대로 포함."""
+    if re.fullmatch(r"[A-Za-z0-9]+", w):
+        return re.search(r"(?<![A-Za-z0-9])" + re.escape(w) + r"(?![A-Za-z0-9])", str(text or "")) is not None
+    return w in str(text or "")
 # 장소가 있는 항목(건축허가·굴뚝·지자체 공고·국민연금 현장·공장등록·지방의회·미국 주 환경·OSHA)은 기사 제목에 같은 지역 이름이
 # 있어야 사건 대조에 넣는다. 11-04 기자 기사 대조: 구미 진평동 공장 건축허가가 'LS전선·LS마린솔루션, 504MW 태안해상풍력 해저케이블
 # 일정 확보'와, 광양 태인동 공장 건축허가가 'OCI그룹, 반도체소재사업본부·AX조직 신설'과 '허가·건축·신설' 낱말만으로 묶였다.
@@ -581,7 +590,7 @@ def match(article, items):
               and DONE_RULING_ITEM.search(m["text"])):
             hit_c.remove("소송·판결")   # 새 소송 기사 ↔ 끝난 판결 항목(11-27)
         # 사건 낱말로 이미 센 단어·흔한 단어는 따로 세지 않는다
-        hit_w = sorted(w for w in words - concept_words - GENERIC_WORDS if w in m["text"])
+        hit_w = sorted(w for w in words - concept_words - GENERIC_WORDS if has_word(w, m["text"]))
         hit_s = sorted(name for name, ko, en in SPECIFIC_RX if ko.search(bare) and en.search(EN_COMPANY.sub(" ", m["text"])) and name not in hit_w)
         score = sum(1 if c in WEAK_CONCEPTS else 2 for c in hit_c) + len(hit_w) + len(hit_s)
         art_nums, same_nums, comparable = same_numbers(title, " ".join(pool.get(doc_key(m.get("url")), []) + [m["text"]]) if m.get("url") else m["text"])
@@ -594,7 +603,7 @@ def match(article, items):
             hit_c = [c for c in hit_c if c != "소송·판결"]
         # 한국어 항목 본문에 기사 제목의 세 글자 넘는 낱말이 그대로 있으면(사건 낱말이라도: '임직원') 같은 사건 근거 — 두 글자 개념 낱말
         # ('법원'·'소송'·'관세')은 너무 흔해 뺀다
-        literal = [w for w in words - GENERIC_WORDS - PLACE_WORDS if len(w) >= 3 and w in m["text"]]
+        literal = [w for w in words - GENERIC_WORDS - PLACE_WORDS if len(w) >= 3 and has_word(w, m["text"])]
         specific = sorted({*[w for w in hit_w if w not in PLACE_WORDS], *literal, *hit_s, *(["판결"] if ruling else [])})
         if not specific and sum(1 if c in WEAK_CONCEPTS else 2 for c in hit_c) < 3:
             continue   # 사건 개념 하나(+지명)만 겹침 — 같은 회사 항목으로만 센다
