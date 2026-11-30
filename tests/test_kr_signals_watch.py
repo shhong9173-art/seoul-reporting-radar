@@ -566,6 +566,11 @@ MOEL_PAGE = brief_page([
     brief_row("156790104", "건설근로자공제회, SK 용인 반도체 클러스터 건설현장 방문", "2026-11-18", "고용노동부", "A00001"),
     brief_row("156790105", "㈜아워홈 산업안전·근로기준 합동 감독·점검 결과 발표", "2026-11-09", "고용노동부", "A00001"),
     brief_row("156790106", "(참고) 노동부 장관-전국 지방노동관서장, 중대재해 취약현장 일제 불시점검", "2026-11-12", "고용노동부", "A00001")])
+# 11-30: 정책브리핑 재정경제부(A00041) — 관세·세제와 출입 업종 낱말만
+MOF_PAGE = brief_page([
+    brief_row("156791001", "중국산 석도강판 덤핑방지관세 부과 규칙 입법예고", "2026-11-27", "재정경제부", "A00041"),
+    brief_row("156791002", "유류세 인하 2개월 연장", "2026-11-28", "재정경제부", "A00041"),
+    brief_row("156791003", "11월 최근 경제동향(그린북)", "2026-11-14", "재정경제부", "A00041")])
 MIXED_PAGE = brief_page([brief_row("156787418", "[연구행정 혁신+-⑨] 협력의 문은 넓게", "2026.11.01", "과학기술정보통신부")])
 
 
@@ -578,7 +583,7 @@ def briefing_routes(fail=None, mixed=None):
             return Resp(brief_page([]))
         if p.get("repCode") == mixed:
             return Resp(MIXED_PAGE)
-        return Resp({"A00019": ME_PAGE, "A00006": MOLIT_PAGE, "B00003": CUSTOMS_PAGE, "B00013": PPS_PAGE, "A00001": MOEL_PAGE}[p.get("repCode")])
+        return Resp({"A00019": ME_PAGE, "A00006": MOLIT_PAGE, "B00003": CUSTOMS_PAGE, "B00013": PPS_PAGE, "A00001": MOEL_PAGE, "A00041": MOF_PAGE}[p.get("repCode")])
     return {w.BRIEFING_LIST: lst}
 
 
@@ -599,8 +604,12 @@ class BriefingWatch(unittest.TestCase):
             self.assertNotIn(dropped, by)
         self.assertIn("briefing:156786754", by)  # 조달청 공공비축
         self.assertNotIn("briefing:156787106", by)  # 관세청 마약 단속
-        self.assertEqual((check["status"], check["listed"], check["kept"]), ("ok", 16, 8))
+        self.assertEqual((check["status"], check["listed"], check["kept"]), ("ok", 19, 10))
         self.assertFalse(any(x["isNew"] for x in items))
+        # 11-30 재정경제부: 덤핑방지관세 부과 규칙·유류세는 남기고 경제동향은 뺀다
+        self.assertIn("briefing:156791001", by)
+        self.assertIn("briefing:156791002", by)
+        self.assertNotIn("briefing:156791003", by)
 
     def test_unfiltered_page_and_failure_are_unconfirmed(self):
         items, check = w.briefing(CFG, NOW, None, http(briefing_routes(mixed="A00006")))
@@ -683,8 +692,9 @@ class BriefingNewMinistryBaseline(unittest.TestCase):
         new = {x["id"]: x["ministry"] for x in items if x["isNew"]}
         self.assertNotIn("조달청", new.values())  # 처음 읽은 청은 기준선
         self.assertNotIn("고용노동부", new.values())  # 11-21 더한 고용노동부도 첫 읽기는 기준선
+        self.assertNotIn("재정경제부", new.values())  # 11-30 더한 재정경제부도 첫 읽기는 기준선
         self.assertIn("briefing:156787100", new)  # 이미 읽던 국토부의 새 줄은 신규
-        self.assertEqual(check["read"], ["고용노동부", "관세청", "국토교통부", "기후에너지환경부", "조달청"])
+        self.assertEqual(check["read"], ["고용노동부", "관세청", "국토교통부", "기후에너지환경부", "재정경제부", "조달청"])
         sale = brief_page([brief_row("156786670", "자동차·가전부터 한우·수산물까지...최대 50% 할인 정부, 「제2회 코리아 그랜드 페스티벌」 시작(10.29~11.15)",
                                      "2026-10-27", "관세청", "B00003")])
         routes = briefing_routes()
