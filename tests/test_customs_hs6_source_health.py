@@ -86,6 +86,9 @@ class Hs6MonthlyDataset(unittest.TestCase):
         self.assertEqual(x["team"], "철강·비철")
         self.assertEqual(x["monthly"]["202610"], {"exportUsd": "1000", "exportKg": "10", "importUsd": "200", "importKg": "2"})
         self.assertEqual(len(x["monthly"]), 34)
+        self.assertNotIn("byCountry", x)
+        e = next(i for i in d["items"] if i["hs6"] == "854460")              # 미국향 따로(12-01)
+        self.assertEqual(e["byCountry"]["US"]["monthly"]["202610"]["exportUsd"], "1000")
 
     def test_transient_runtime_error_is_retried_once(self):
         calls = {}
