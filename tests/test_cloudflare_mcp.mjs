@@ -8450,3 +8450,15 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
   assert.doesNotMatch(r, /국민연금 의결권 행사: 현대모비스/);   // 첫 실행 기준선
   assert.doesNotMatch(r, /국민연금 의결권 행사: 포스코홀딩스/);  // 처음 본 날이 범위 밖
 });
+
+test('정책브리핑 보건복지부(12-01): 국민연금 의결권 행사 방향 결정은 출입처 이름이면 B, 보도 대조 낱말은 국민연금', async () => {
+  const env = PRIVATE().env;
+  const doc = { schema: 'kr_signals/v1', generatedAt: '2026-10-25T23:30:00Z', status: 'complete', prices: [], events: [], checks: [],
+    briefing: [{ id: 'briefing:156789700', title: '국민연금, 고려아연 임시주주총회에 대한 의결권 행사 방향 결정', date: '2026-10-25', ministry: '보건복지부',
+      companies: ['고려아연'], isNew: true, url: 'https://www.korea.kr/briefing/pressReleaseView.do?newsId=156789700' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const its = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=336', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-10-26T00:00:00Z') })).json();
+  const x = its.items.find((i) => i.id === 'briefing:156789700');
+  assert.equal(x?.tier, 'B');
+  assert.deepEqual([x?.check?.who, x?.check?.terms], ['고려아연', ['국민연금']]);
+});

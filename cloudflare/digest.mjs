@@ -833,7 +833,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const x of ks?.briefing ?? []) {
     if (!(all || String(x.date ?? '') >= cutDay)) continue;
     const named = (x.companies ?? []).length;
-    const word = x.ministry === '고용노동부' ? '노동부' : x.ministry === '재정경제부' ? '재경부' : String(x.ministry ?? '').replace(/부$/, '');
+    // 12-01: 보건복지부 발표는 국민연금 의결권 행사 방향 결정 — 기사는 '국민연금'으로 쓴다
+    const word = x.ministry === '고용노동부' ? '노동부' : x.ministry === '재정경제부' ? '재경부' : x.ministry === '보건복지부' ? '국민연금' : String(x.ministry ?? '').replace(/부$/, '');
     push(named ? 'B' : 'C', W['kr-signals'], { kind: `${x.ministry} 발표`, id: x.id, date: x.date, company: (x.companies ?? []).join('·') || x.ministry,
       fact: `${x.ministry} 보도자료: ${x.title}`, url: x.url, check: named ? hint(x.companies[0], [word]) : undefined });
   }

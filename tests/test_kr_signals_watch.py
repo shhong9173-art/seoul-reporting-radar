@@ -571,6 +571,9 @@ MOF_PAGE = brief_page([
     brief_row("156791001", "중국산 석도강판 덤핑방지관세 부과 규칙 입법예고", "2026-11-27", "재정경제부", "A00041"),
     brief_row("156791002", "유류세 인하 2개월 연장", "2026-11-28", "재정경제부", "A00041"),
     brief_row("156791003", "11월 최근 경제동향(그린북)", "2026-11-14", "재정경제부", "A00041")])
+MOHW_PAGE = brief_page([
+    brief_row("156789634", "국민연금, KB금융지주 주주총회에 대한 의결권 행사 방향 결정", "2026-11-17", "보건복지부", "A00012"),
+    brief_row("156789635", "2027년 기초연금 선정기준액 고시", "2026-11-16", "보건복지부", "A00012")])
 MIXED_PAGE = brief_page([brief_row("156787418", "[연구행정 혁신+-⑨] 협력의 문은 넓게", "2026.11.01", "과학기술정보통신부")])
 
 
@@ -583,7 +586,7 @@ def briefing_routes(fail=None, mixed=None):
             return Resp(brief_page([]))
         if p.get("repCode") == mixed:
             return Resp(MIXED_PAGE)
-        return Resp({"A00019": ME_PAGE, "A00006": MOLIT_PAGE, "B00003": CUSTOMS_PAGE, "B00013": PPS_PAGE, "A00001": MOEL_PAGE, "A00041": MOF_PAGE}[p.get("repCode")])
+        return Resp({"A00019": ME_PAGE, "A00006": MOLIT_PAGE, "B00003": CUSTOMS_PAGE, "B00013": PPS_PAGE, "A00001": MOEL_PAGE, "A00041": MOF_PAGE, "A00012": MOHW_PAGE}[p.get("repCode")])
     return {w.BRIEFING_LIST: lst}
 
 
@@ -604,7 +607,9 @@ class BriefingWatch(unittest.TestCase):
             self.assertNotIn(dropped, by)
         self.assertIn("briefing:156786754", by)  # 조달청 공공비축
         self.assertNotIn("briefing:156787106", by)  # 관세청 마약 단속
-        self.assertEqual((check["status"], check["listed"], check["kept"]), ("ok", 19, 10))
+        self.assertEqual((check["status"], check["listed"], check["kept"]), ("ok", 21, 11))   # 12-01 보건복지부 2줄 중 의결권 1줄
+        self.assertIn("briefing:156789634", by)
+        self.assertNotIn("briefing:156789635", by)   # 기초연금 고시
         self.assertFalse(any(x["isNew"] for x in items))
         # 11-30 재정경제부: 덤핑방지관세 부과 규칙·유류세는 남기고 경제동향은 뺀다
         self.assertIn("briefing:156791001", by)
@@ -682,6 +687,17 @@ class BriefingAgencies(unittest.TestCase):
             self.assertIsNone(topic["조달청"].search(title), title)
 
 
+class BriefingWelfare(unittest.TestCase):
+    def test_nps_voting_decisions_only(self):
+        # 12-01: 보건복지부 발표 중 국민연금 의결권 행사 방향 결정(주총 전)만 — 11-17 운영 제목 그대로
+        topic = {m["name"]: re.compile(m["topic"]) for m in CFG["briefing"]["ministries"]}
+        self.assertIn("A00012", {m["code"] for m in CFG["briefing"]["ministries"]})
+        for title in ("국민연금, KB금융지주 주주총회에 대한 의결권 행사 방향 결정", "국민연금기금 수탁자책임전문위원회 개최 결과"):
+            self.assertIsNotNone(topic["보건복지부"].search(title), title)
+        for title in ("2027년 기초연금 선정기준액 고시", "의료개혁 추진 상황 브리핑", "국민연금 2026년 3분기 기금적립금 1,664조원"):
+            self.assertIsNone(topic["보건복지부"].search(title), title)
+
+
 class BriefingNewMinistryBaseline(unittest.TestCase):
     def test_added_ministry_first_read_is_baseline_and_sale_campaign_dropped(self):
         # 11-01 운영: 관세청·조달청을 더한 첫 실행 줄이 [신규]로 떴고, 관세청이 함께 낸 할인 행사 보도자료가 '자동차'로 잡혔다
@@ -693,8 +709,9 @@ class BriefingNewMinistryBaseline(unittest.TestCase):
         self.assertNotIn("조달청", new.values())  # 처음 읽은 청은 기준선
         self.assertNotIn("고용노동부", new.values())  # 11-21 더한 고용노동부도 첫 읽기는 기준선
         self.assertNotIn("재정경제부", new.values())  # 11-30 더한 재정경제부도 첫 읽기는 기준선
+        self.assertNotIn("보건복지부", new.values())  # 12-01 더한 보건복지부도
         self.assertIn("briefing:156787100", new)  # 이미 읽던 국토부의 새 줄은 신규
-        self.assertEqual(check["read"], ["고용노동부", "관세청", "국토교통부", "기후에너지환경부", "재정경제부", "조달청"])
+        self.assertEqual(check["read"], ["고용노동부", "관세청", "국토교통부", "기후에너지환경부", "보건복지부", "재정경제부", "조달청"])
         sale = brief_page([brief_row("156786670", "자동차·가전부터 한우·수산물까지...최대 50% 할인 정부, 「제2회 코리아 그랜드 페스티벌」 시작(10.29~11.15)",
                                      "2026-10-27", "관세청", "B00003")])
         routes = briefing_routes()
