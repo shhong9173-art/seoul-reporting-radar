@@ -410,3 +410,33 @@ class Views(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Hs6Monthly(unittest.TestCase):
+    def series(self, last_export, last_import=1e6):
+        mon = {}
+        for y in (2024, 2025, 2026):
+            for m in range(1, 13):
+                if y == 2026 and m > 10:
+                    break
+                mon[f"{y}{m:02d}"] = {"exportUsd": "100000000", "exportKg": "1", "importUsd": "10000000", "importKg": "1"}
+        mon["202510"]["exportUsd"] = "80000000"
+        mon["202610"]["exportUsd"] = str(last_export)
+        mon["202610"]["importUsd"] = str(last_import)
+        return mon
+
+    def test_record_month_and_big_yoy_only(self):
+        data = {"generatedAt": "2026-11-30T16:59:34+09:00", "items": [
+            {"hs6": "854460", "label": "1,000V 초과 전기 도체(HS6)", "team": "전력·에너지", "monthly": self.series(173510000), "sourceUrl": "https://apis.data.go.kr/x"},
+            {"hs6": "850423", "label": "변압기", "team": "전력·에너지", "monthly": self.series(99000000), "sourceUrl": "https://apis.data.go.kr/x"},
+            {"hs6": "721633", "label": "H형강", "team": "철강·비철", "watchImport": True, "monthly": self.series(99000000, 30000000), "sourceUrl": "https://apis.data.go.kr/x"}]}
+        rows = v.from_hs6_monthly(data)
+        by = {r["label"]: r for r in rows}
+        rec = by["HS854460 1,000V 초과 전기 도체(HS6) 수출 2026.10"]
+        self.assertIn("[관측 구간 최대: 2024.01~]", rec["tags"])
+        self.assertAlmostEqual(rec["changePercent"], 116.9, places=1)   # 전년 같은 달(8천만 달러) 대비
+        self.assertEqual((rec["period"], rec["current"], rec["prior"], rec["unit"]), ("202610", "173510000", "80000000", "달러"))
+        self.assertIn("HS721633 H형강 수입 2026.10", by)                  # 수입 지켜보는 품목: 1천만→3천만 달러, 최대
+        self.assertNotIn("HS850423 변압기 수출 2026.10", by)              # 전년 대비 +23.8%·최대 아님 → 없음
+        self.assertNotIn("HS721633 H형강 수출 2026.10", by)
+        self.assertEqual(v.from_hs6_monthly({"items": [{"hs6": "1", "monthly": {"202601": {"exportUsd": "9"}}}]}), [])   # 13달 미만
