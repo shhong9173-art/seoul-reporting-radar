@@ -171,7 +171,7 @@ const PREFIX = { stk: 'kr-stacks', stkmaint: 'kr-stacks', stkgone: 'kr-stacks', 
   ga: 'us-state-env', gap: 'us-state-env', adem: 'us-state-env', ldeq: 'us-state-env', laci: 'us-state-env', lasbc: 'us-state-env', kf: 'kr-fuel',
   ted: 'overseas-awards', fts: 'overseas-awards', wb: 'overseas-awards', bh: 'overseas-awards', bhopen: 'overseas-awards', pcc: 'overseas-awards', tm: 'trademarks',
   bill: 'assembly-bills', korec: 'kr-energy', ledger: 'kr-energy', nssc: 'kr-energy', briefing: 'kr-signals', ftcpress: 'kr-signals', ftc: 'kr-signals',
-  motir: 'kr-signals', province: 'kr-signals', px: 'kr-signals', kepco: 'kr-signals', g2baward: 'kr-signals', sales: 'kr-stats', site: 'page-watch',
+  motir: 'kr-signals', nps: 'kr-signals', province: 'kr-signals', px: 'kr-signals', kepco: 'kr-signals', g2baward: 'kr-signals', sales: 'kr-stats', site: 'page-watch',
   // 11-23: 즉시 알림 성적의 '감시 미상 2'(타사 공시 속 출입처 'dcp:' 등) — 수집기 id 앞말을 맞춰 더함
   dcp: 'dart-counterparty', st: 'kr-stats', cs: 'kr-stats', kaida: 'kr-stats', eia: 'kr-official', admrul: 'kr-official', ma: 'kr-insolvency', nap: 'assembly-minutes',
   nar: 'assembly-minutes', odi: 'us-recalls', uspto: 'trademarks', euipo: 'trademarks', bills: 'assembly-bills', fss: 'kr-exec-check', pipc: 'kr-exec-check', pipcd: 'kr-exec-check',
