@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-30T17:43:08+09:00",
+  "generatedAt": "2026-12-01T06:41:50+09:00",
   "status": "industry_beat_official_receipt_review",
-  "windowStart": "20261101",
-  "windowEnd": "20261130",
+  "windowStart": "20261102",
+  "windowEnd": "20261201",
   "scopeCompanyCount": 54,
   "companiesCodeVerified": 51,
   "companiesUnresolved": 3,
@@ -25,8 +25,8 @@
   "detailBacklogQueued": 4,
   "detailNotAttemptedThisRun": 0,
   "unsupportedOriginalDetailTypes": 76,
-  "uninspectedListedDetails": 77,
-  "uninspectedRelevantDetails": 4,
+  "uninspectedListedDetails": 76,
+  "uninspectedRelevantDetails": 0,
   "firstRunBaseline": false,
   "sourceChecks": [
     {
@@ -479,13 +479,45 @@
       "originalSourceUrl": null,
       "changes": [],
       "issuerCorrectionTable": {
-        "status": "not_examined",
-        "changes": [],
-        "independentOriginalDocumentCompared": false
+        "status": "issuer_table_material_changes_for_review",
+        "changes": [
+          {
+            "fieldLabel": "3. 계약상대",
+            "before": "기아 주식회사",
+            "after": "HMG AI 팩토리",
+            "category": "contract_party",
+            "basis": "issuer_reported_amendment_table_only",
+            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800894",
+            "originalReceiptIndependentlyVerified": false,
+            "commercialEffectVerified": false,
+            "sameEventPriorCoverageVerified": false,
+            "oneSideUnspecified": false
+          }
+        ],
+        "totalMaterialRows": 1,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800894"
       },
-      "unverifiedSameDateCandidates": [],
-      "evidenceStatus": "원문·공시 목록 조회 실패: ValueError",
-      "sourceError": true,
+      "unverifiedSameDateCandidates": [
+        {
+          "receiptNo": "20260805800316",
+          "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+          "date": "20260805",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260805800316",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        },
+        {
+          "receiptNo": "20260805800315",
+          "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+          "date": "20260805",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260805800315",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "evidenceStatus": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지",
+      "sourceError": false,
       "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
       "questions": [
         "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
@@ -493,7 +525,7 @@
         "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
       ],
       "firstObservedAt": "2026-11-30T17:43:08+09:00",
-      "firstObservedThisRun": true,
+      "firstObservedThisRun": false,
       "detailTypeSupported": true,
       "detailStatus": "original_not_verified",
       "independentContractComparisonVerified": false,
@@ -518,13 +550,45 @@
       "originalSourceUrl": null,
       "changes": [],
       "issuerCorrectionTable": {
-        "status": "not_examined",
-        "changes": [],
-        "independentOriginalDocumentCompared": false
+        "status": "issuer_table_material_changes_for_review",
+        "changes": [
+          {
+            "fieldLabel": "3. 계약상대",
+            "before": "현대자동차 주식회사",
+            "after": "HMG AI 팩토리",
+            "category": "contract_party",
+            "basis": "issuer_reported_amendment_table_only",
+            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800879",
+            "originalReceiptIndependentlyVerified": false,
+            "commercialEffectVerified": false,
+            "sameEventPriorCoverageVerified": false,
+            "oneSideUnspecified": false
+          }
+        ],
+        "totalMaterialRows": 1,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800879"
       },
-      "unverifiedSameDateCandidates": [],
-      "evidenceStatus": "원문·공시 목록 조회 실패: ValueError",
-      "sourceError": true,
+      "unverifiedSameDateCandidates": [
+        {
+          "receiptNo": "20260805800316",
+          "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+          "date": "20260805",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260805800316",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        },
+        {
+          "receiptNo": "20260805800315",
+          "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+          "date": "20260805",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260805800315",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "evidenceStatus": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지",
+      "sourceError": false,
       "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
       "questions": [
         "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
@@ -532,7 +596,7 @@
         "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
       ],
       "firstObservedAt": "2026-11-30T17:43:08+09:00",
-      "firstObservedThisRun": true,
+      "firstObservedThisRun": false,
       "detailTypeSupported": true,
       "detailStatus": "original_not_verified",
       "independentContractComparisonVerified": false,
@@ -552,10 +616,79 @@
       "originalDocumentVerified": false,
       "companyImpactVerified": false,
       "scoopConfirmed": false,
-      "status": "document_unavailable",
-      "sourceError": true,
-      "errorType": "ValueError",
-      "evidenceStatus": "원문 읽기 실패: 공시 목록 정보만 확인",
+      "status": "official_document_read",
+      "observedFields": {
+        "contract_subject": "고양창릉복합 발전소 일괄 설치조건부 구매",
+        "contract_amount": "541,818,181,819",
+        "recent_sales": "17,057,876,465,803",
+        "sales_ratio": "3.17",
+        "counterparty": "한국남부발전(주)",
+        "supply_region": "경기도 고양시",
+        "contract_start": "2027-01-02",
+        "contract_end": "2029-12-31"
+      },
+      "observedFieldEvidence": {
+        "contract_subject": {
+          "sourceLabel": "- 체결계약명",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "contract_amount": {
+          "sourceLabel": "계약금액(원)",
+          "rowPattern": "three_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "recent_sales": {
+          "sourceLabel": "최근매출액(원)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "sales_ratio": {
+          "sourceLabel": "매출액대비(%)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "counterparty": {
+          "sourceLabel": "3. 계약상대",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "supply_region": {
+          "sourceLabel": "4. 판매ㆍ공급지역",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "contract_start": {
+          "sourceLabel": "시작일",
+          "rowPattern": "three_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 2
+        },
+        "contract_end": {
+          "sourceLabel": "종료일",
+          "rowPattern": "contract_period_rowspan",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        }
+      },
+      "conflictingDocumentFields": [],
+      "documentTablesExamined": 1,
+      "documentFieldExtractionStatus": "official_table_terms_not_business_effect",
+      "evidenceStatus": "공식 DART 원문 표의 동일 행 필드만 수집. 공시상 기재값이며 실제 납품·매출·효력 확인 아님",
       "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
       "questions": [
         "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
@@ -563,9 +696,9 @@
         "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
       ],
       "firstObservedAt": "2026-11-30T17:43:08+09:00",
-      "firstObservedThisRun": true,
+      "firstObservedThisRun": false,
       "detailTypeSupported": true,
-      "detailStatus": "document_unavailable",
+      "detailStatus": "official_document_read",
       "independentContractComparisonVerified": false,
       "approvedForPitch": false
     },
@@ -588,13 +721,38 @@
       "originalSourceUrl": null,
       "changes": [],
       "issuerCorrectionTable": {
-        "status": "not_examined",
-        "changes": [],
-        "independentOriginalDocumentCompared": false
+        "status": "issuer_table_material_changes_for_review",
+        "changes": [
+          {
+            "fieldLabel": "5. 계약기간 종료일",
+            "before": "2026-11-30",
+            "after": "2026-12-31",
+            "category": "contract_period",
+            "basis": "issuer_reported_amendment_table_only",
+            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800749",
+            "originalReceiptIndependentlyVerified": false,
+            "commercialEffectVerified": false,
+            "sameEventPriorCoverageVerified": false,
+            "oneSideUnspecified": false
+          }
+        ],
+        "totalMaterialRows": 1,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800749"
       },
-      "unverifiedSameDateCandidates": [],
-      "evidenceStatus": "원문·공시 목록 조회 실패: ValueError",
-      "sourceError": true,
+      "unverifiedSameDateCandidates": [
+        {
+          "receiptNo": "20251223800497",
+          "report": "단일판매ㆍ공급계약체결              ",
+          "date": "20251223",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251223800497",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "evidenceStatus": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지",
+      "sourceError": false,
       "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
       "questions": [
         "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
@@ -602,7 +760,7 @@
         "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
       ],
       "firstObservedAt": "2026-11-30T17:43:08+09:00",
-      "firstObservedThisRun": true,
+      "firstObservedThisRun": false,
       "detailTypeSupported": true,
       "detailStatus": "original_not_verified",
       "independentContractComparisonVerified": false,
