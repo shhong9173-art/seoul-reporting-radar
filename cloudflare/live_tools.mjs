@@ -348,8 +348,15 @@ export function allowedUrl(raw) {
   const host = u.hostname.toLowerCase();
   if (/^[\d.]+$/.test(host) || host.includes(':')) return null;
   const ok = ALLOWED_SUFFIXES.some((s) => (s.startsWith('.') ? host.endsWith(s) : host === s || host.endsWith('.' + s)));
-  if (ok && ROBOTS_BLOCKED.some(([h, rx]) => host === h && rx.test(u.pathname))) return null;
+  if (ok && robotsBlocked(u)) return null;
   return ok ? u : null;
+}
+
+export function robotsBlocked(raw) {
+  let u;
+  try { u = raw instanceof URL ? raw : new URL(String(raw ?? '')); } catch { return false; }
+  const host = u.hostname.toLowerCase();
+  return ROBOTS_BLOCKED.some(([h, rx]) => host === h && rx.test(u.pathname));
 }
 
 // DART main.do is a frame page; the filing body lives in report/viewer.do.
@@ -420,6 +427,7 @@ export function binaryKind(bytes) {
 
 export async function sourceDocument(ctx, args) {
   let url = allowedUrl(args.url);
+  if (!url && robotsBlocked(args.url)) return textResult('이 사이트의 robots.txt가 막은 경로(첨부 내려받기)라 열지 않는다 — 첨부는 기자가 브라우저로 직접 연다. 사건 목록 쪽 주소는 열 수 있다.', true);
   if (!url) return textResult('허용된 공식·출입처 도메인(go.kr·DART·KIND·KIPRIS·.gov·EU·해외 무역구제 기관(인도·캐나다·영국·인도네시아·베트남·태국·일본·말레이시아·사우디·대만·멕시코·브라질 정부)·출입처 홈페이지 등)의 http(s) 주소만 연다.', true);
   const offset = clampInt(args.offset, 0, 5_000_000, 0);
   const limit = clampInt(args.limit, 500, 16000, 16000);
