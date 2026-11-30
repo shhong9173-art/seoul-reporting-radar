@@ -2633,6 +2633,23 @@ export async function krSignals(ctx, args) {
     }
     if (!rows.length) out.push('없음(전문 대기·목록 실패분은 미확인)');
     out.push('   검증 상태: 공정위 공개 의결서(자동 대조). 보도자료·선행 기사 여부는 news_check, 금액·감경은 원문에서 확인');
+    // 12-01: 심의안건(전원회의·소회의 의안) — 의결서·보도자료보다 먼저 사건명이 공개된다
+    const gc = checks.find((c) => c.source === '공정위 심의안건');
+    if (!Array.isArray(doc.ftcAgenda)) out.push('\n[공정위 심의안건] 아직 수집 전 — 미확인(0건 아님)');
+    else {
+      const today = new Date(ctx.now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+      const ag = doc.ftcAgenda.map((a) => ({ a, hit: (a.cases ?? []).filter((c) => (c.companies ?? []).length || (args.include_mentions === true && (c.related ?? []).length)) }))
+        .filter(({ a, hit }) => (hit.length || q) && matches(q, a.title, ...(a.cases ?? []).flatMap((c) => [c.name, ...(c.companies ?? [])])));
+      out.push(`\n[공정위 심의안건 · 전원회의·소회의 의안(심의 전 사건명) · 출입처 사건 있는 회의 · 최근 60일] ${ag.length}건${gc?.error ? ` · 미확인(0건 아님): ${gc.error}` : ''}`);
+      for (const { a, hit } of ag.slice(0, limit)) {
+        out.push(`- ${a.isNew ? '[신규] ' : ''}심의 ${a.date}${a.date >= today ? '(예정)' : ''} · ${a.kind} · ${a.title} · 게시 ${a.posted} · 사건 ${(a.cases ?? []).length}건`);
+        for (const c of (hit.length ? hit : a.cases ?? []).slice(0, 5)) out.push(`   ${c.no} ${c.name}${(c.companies ?? []).length ? ` — 출입처 ${c.companies.join('·')}` : (c.related ?? []).length ? ` — 관련 기업 ${c.related.join('·')}` : ''}`);
+        if (a.fileError) out.push(`   ⚠ 의안 파일 못 읽음(${a.fileError}) — 원문에서 확인`);
+        out.push(`   원문: ${a.url}`);
+      }
+      if (!ag.length) out.push('없음(의안 파일을 못 읽은 회의는 미확인)');
+      out.push('   검증 상태: 공정위 심의안건 게시판(의안 한글 파일 자동 판독). 심의 전이라 결과 미정. 공정위 기자단 규약상 엠바고가 있을 수 있음 — 기사화 전 대변인실 확인');
+    }
   }
   if (!section || section === 'ftc_press') {
     const from = new Date(ctx.now.getTime() + 9 * 3600000 - Math.min(days, 60) * 86400000).toISOString().slice(0, 10);

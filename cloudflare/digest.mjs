@@ -846,6 +846,17 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       fact: `나라장터 ${x.kind} 낙찰: ${x.winner} · 「${x.title}」 · ${eokW(x.amount)} · 수요기관 ${x.buyer} · 공고 ${x.noticeNo} — 낙찰은 계약 체결이 아님`,
       check: x.big ? hint((x.companies ?? [])[0], ['수주', '납품'].filter(Boolean)) : undefined });
   }
+  // 공정위 심의안건(12-01): 출입처가 사건명에 든 의안이면 A(심의 전 — 결과 미정·엠바고 확인), 관련 기업만이면 C
+  for (const a of ks?.ftcAgenda ?? []) {
+    if (!a.isNew || !recent(a.firstSeen)) continue;
+    for (const c of a.cases ?? []) {
+      const named = (c.companies ?? []).length > 0;
+      if (!named && !(c.related ?? []).length) continue;
+      push(named ? 'A' : 'C', W['kr-signals'], { kind: '공정위 심의 예정', id: `${a.id}:${c.no}`, date: a.firstSeen, company: [...(c.companies ?? []), ...(c.related ?? [])].join('·'),
+        fact: `공정위 ${a.kind} 심의 ${a.date}(의안 게시 ${a.posted}): ${c.no} ${c.name} — 심의 전(제재 여부·과징금 미정) · 공정위 기자단 엠바고 여부 대변인실 확인`,
+        url: a.url, check: named ? hint(c.companies[0], ['공정위']) : undefined });
+    }
+  }
   // 국민연금 의결권 행사(12-01): 출입처 안건에 반대가 있으면 A, 기권·중립·불행사가 있으면 B, 모두 찬성은 C(처음 본 날 기준)
   for (const x of ks?.npsVotes ?? []) {
     if (!x.isNew || !recent(x.firstSeen)) continue;   // 첫 실행(기준선)에 잡힌 옛 기록은 새 항목이 아니다

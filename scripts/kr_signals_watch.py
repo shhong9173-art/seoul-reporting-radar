@@ -902,6 +902,108 @@ def g2b_awards(cfg, key, now, previous, http):
 
 # ---------- run ----------
 
+# ---------- 공정위 심의안건(전원회의·소회의 의안 게시판 — 심의 전에 사건명이 공개된다) ----------
+# 12-01: 공정위 누리집 '심의안건'(www.ftc.go.kr/www/selectDlbrMtrList.do?key=9, robots.txt는 검색만 막음)은 전원회의·소회의 며칠 전
+# 의안(사건번호·사건명·담당부서)을 한글 파일로 올린다 — 의결서·보도자료보다 먼저다(12-01 확인: 제33회 제3소회의 11-30 의안 11-27 등록,
+# '2026신하1422 우람종합건설㈜의 시정조치불이행에 대한 건'). 한글 파일은 글자 사이에 빈칸이 끼어(배분 정렬) 이름을 글자마다 빈칸 허용으로 맞춘다.
+# 의안 안내문: '공정위 기자단 규약에 따라 엠바고가 설정되어 있을 수 있음 — 기사화 전 대변인실 문의'.
+FTC_AGENDA_LIST = FTC_HOME + "selectDlbrMtrList.do"
+FTC_AGENDA_VIEW = FTC_HOME + "selectDlbrMtrView.do"
+FTC_AGENDA_KEEP_DAYS = 60
+FTC_AGENDA_BUDGET = 10
+_AGENDA_ROW = re.compile(r'<tr>\s*<td>\s*(\d+)\s*</td>\s*<td>\s*([^<]+?)\s*</td>\s*<td class="p-subject">.*?dlbrMtrSn=(\d+)[^>]*>\s*<span[^>]*>\s*([^<]+?)\s*</span>'
+                         r'.*?</td>\s*<td>\s*(\d{4}-\d\d-\d\d)\s*</td>\s*<td>[^<]*</td>\s*<td>\s*(\d{4}-\d\d-\d\d)\s*</td>', re.S)
+_CASE_NO = re.compile(r"(?<![0-9])(20\d{2}\s?[가-힣]{2,3}\s?\d{4})(?![0-9])")
+_CASE_END = re.compile(r"에\s?대\s?한\s?건|관련\s?동\s?의\s?의\s?결.{0,20}?건|신\s?청\s?의\s?건|요\s?청\s?에\s?대\s?한\s?건")
+
+
+def parse_agenda_list(text):
+    return [{"no": int(m.group(1)), "kind": _norm(m.group(2)), "sn": m.group(3), "title": _norm(m.group(4)), "date": m.group(5), "posted": m.group(6)}
+            for m in _AGENDA_ROW.finditer(text or "")]
+
+
+def spaced_rx(names):
+    """한글 파일 글자 사이 빈칸(배분 정렬: '우 람종합건설')을 허용한 법인명 정규식 — 앞뒤 경계는 name_rx와 같다."""
+    alts = sorted({re.sub(r"\s+", "", _norm(n)) for n in names}, key=len, reverse=True)
+    body = "|".join(r"\s?".join(re.escape(ch) for ch in a) for a in alts)
+    return re.compile(rf"(?<![가-힣A-Za-z0-9])(?:{body}){PARTICLE}{EDGE}")
+
+
+def agenda_cases(text):
+    """의안 글자 → [{no, name}] — 사건번호부터 '…에 대한 건'까지(없으면 다음 사건번호 전 120자)."""
+    t = re.sub(r"[\u3400-\u4dbf\u4e00-\u9fff]{2,}", " ", text or "")   # 한글 파일 제어 문자 찌꺼기(한자처럼 보임)
+    t = re.sub(r"\s+", " ", t)
+    marks = list(_CASE_NO.finditer(t))
+    out = []
+    for i, m in enumerate(marks):
+        chunk = t[m.end(): marks[i + 1].start() if i + 1 < len(marks) else len(t)]
+        chunk = re.sub(r"^\s*(?:\[[^\]]{1,6}\]\s*|\([^)]{1,8}\)\s*)*", "", chunk)
+        end = _CASE_END.search(chunk)
+        name = (chunk[:end.end()] if end else chunk[:120]).strip(" ,")
+        out.append({"no": re.sub(r"\s", "", m.group(1)), "name": name})
+    return out
+
+
+def agenda_text(raw):
+    import kr_local_notice_watch as kl
+    if raw[:2] == b"PK":
+        return kl.hwpx_text(raw)
+    if raw[:4] == b"\xd0\xcf\x11\xe0":
+        return kl.hwp_text(raw)
+    return None
+
+
+def ftc_agenda(cfg, now, previous, http):
+    had = isinstance((previous or {}).get("ftcAgenda"), list)   # 이 구역 첫 실행은 모두 기준선(신규 표시 없음)
+    prev = {x["id"]: x for x in (previous or {}).get("ftcAgenda", []) if isinstance(x, dict) and x.get("id")}
+    stamp = now.isoformat(timespec="seconds")
+    f = cfg["ftc"]
+    beat = [(c, spaced_rx(n)) for c, n in {**f["companies"], **f.get("legalOnly", {})}.items()]
+    rel = [(c, spaced_rx(n)) for c, n in f.get("related", {}).items()]
+    r, err = http.call("GET", FTC_AGENDA_LIST, params={"key": "9"})
+    if err:
+        return list(prev.values()), {"source": "공정위 심의안건", "status": "failed", "error": f"목록 {err}"}
+    rows = parse_agenda_list(r.text)
+    if not rows:
+        return list(prev.values()), {"source": "공정위 심의안건", "status": "failed", "error": "목록 형식(행 없음)"}
+    kept, read, errs = dict(prev), 0, []
+    for x in rows:
+        iid = f"ftcagenda:{x['sn']}"
+        old = prev.get(iid)
+        if old and not old.get("fileError"):
+            continue
+        if read >= FTC_AGENDA_BUDGET:
+            errs.append("읽기 한도 — 다음 실행에서")
+            break
+        read += 1
+        url = f"{FTC_AGENDA_VIEW}?key=9&dlbrMtrSn={x['sn']}"
+        v, verr = http.call("GET", FTC_AGENDA_VIEW, params={"key": "9", "dlbrMtrSn": x["sn"]})
+        link = re.search(r'href="(/downloadPrgrmAtflFile\.do\?[^"]+)"', v.text) if v is not None else None
+        cases, ferr = [], verr or (None if link else "첨부 없음")
+        if link:
+            fr, ferr = http.call("GET", "https://www.ftc.go.kr" + htmllib.unescape(link.group(1)), headers={**UA, "Referer": url}, timeout=60)
+            if fr is not None:
+                try:
+                    text = agenda_text(fr.content)
+                    ferr = None if text else "파일 형식 미상(hwp·hwpx 아님)"
+                    cases = agenda_cases(text or "")
+                except Exception as e:  # noqa: BLE001 — 판독 실패는 그 의안만 미확인
+                    ferr = f"파일 판독 실패({type(e).__name__})"
+        for c in cases:
+            c["companies"] = sorted({n for n, rx in beat if rx.search(_norm(c["name"]))})
+            c["related"] = sorted({n for n, rx in rel if rx.search(_norm(c["name"]))} - set(c["companies"]))
+        if ferr:
+            errs.append(f"{x['title']} {ferr}")
+        kept[iid] = {"id": iid, **x, "cases": cases, "url": url, **({"fileError": ferr} if ferr else {}),
+                     "tries": int((old or {}).get("tries") or 0) + (1 if ferr else 0),
+                     "firstSeen": (old or {}).get("firstSeen") or stamp, "isNew": (old or {}).get("isNew", had and old is None)}
+    keep_from = (now.date() - dt.timedelta(days=FTC_AGENDA_KEEP_DAYS)).isoformat()
+    items = sorted((v for v in kept.values() if str(v.get("date") or "") >= keep_from), key=lambda v: (v.get("date") or "", v.get("sn") or ""), reverse=True)
+    status = "partial" if errs else "ok"
+    return items, {"source": "공정위 심의안건", "status": status, "listed": len(rows), "read": read,
+                   "kept": sum(1 for v in items if any(c.get("companies") for c in v.get("cases") or [])), **({"error": "; ".join(errs[:3])} if errs else {})}
+
+
 # ---------- 국민연금 의결권 행사내역(기금운용본부 '주주권 행사내역' 국내 목록) ----------
 # 12-01 경쟁지 단독 역추적: 「[단독] 노르웨이 국부펀드, 현대모비스 램프 분할에 '반대'」(11-23)를 놓쳤다 — 큰 투자자의 의결권 행사는 공개
 # 기록이다. 국민연금은 출입처 주총 안건마다 찬성·반대·기권과 반대 사유를 누리집 목록(서버가 그린 표, robots.txt 없음)에 올린다
@@ -1012,7 +1114,8 @@ def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
     provs, rcheck = province(cfg, now, previous, http)
     awards, acheck = g2b_awards(cfg, g2b_key, now, previous, http)
     nps, nps_top, ncheck = nps_votes(cfg, now, previous, http)
-    checks = [fcheck, kcheck, mcheck, pcheck, bcheck, rcheck, acheck, ncheck, *pchecks]
+    agenda, gcheck = ftc_agenda(cfg, now, previous, http)
+    checks = [fcheck, kcheck, mcheck, pcheck, bcheck, rcheck, acheck, ncheck, gcheck, *pchecks]
     keep_from = (now - dt.timedelta(days=EVENT_KEEP_DAYS)).isoformat()
     events = [e for e in (previous or {}).get("events", []) if isinstance(e, dict) and e.get("detectedAt", "") >= keep_from]
     have = {e.get("id") for e in events}
@@ -1022,7 +1125,7 @@ def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,
             "baselineSince": (previous or {}).get("baselineSince") or stamp,
             "decisions": decisions, "ftcSeen": seen, "kepco": bids, **({"kepcoAt": kcheck["lastOk"]} if kcheck.get("lastOk") else {}), "motir": releases, "ftcPress": press, "briefing": briefs, "briefingRead": bcheck.get("read", []),
-            "province": provs, "provinceRead": rcheck.get("read", []), "g2bAwards": awards, "npsVotes": nps, "npsTopNo": nps_top, "prices": prices, "events": events[:400],
+            "province": provs, "provinceRead": rcheck.get("read", []), "g2bAwards": awards, "npsVotes": nps, "npsTopNo": nps_top, "ftcAgenda": agenda, "prices": prices, "events": events[:400],
             "rules": ["공정위 의결서는 의결일과 파일 등록(파일번호 앞자리)이 다르다. 보도자료는 보통 의결 전후에 먼저 나오니 news_check로 선행 보도를 본다.",
                       "'발주처'는 출입처가 입찰을 낸 쪽(피해·구매자)이라는 뜻이다. 제재 대상(피심인)과 섞어 쓰지 않는다.",
                       "주문 발췌의 금액은 의결서에 적힌 그대로다. 합계·감경 전후는 원문에서 확인한다.",
@@ -1032,6 +1135,7 @@ def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
                       "시·도 보도자료(울산·충남·전남광주)는 지자체 발표다. 투자 규모·일정은 회사 확인 전 지자체 주장으로 쓴다.",
                       "나라장터 낙찰은 계약 체결이 아니다. 낙찰자 이름이 같아도 사업자번호로 같은 회사인지 확인한다. 한전 자체 조달·수의계약은 이 목록에 없다.",
                       "산업통상부 보도자료는 공개 발표다. 단독 근거가 아니라 확인할 공식 변화이며, 첨부 파일명의 엠바고(조간·석간)를 지킨다.",
+                      "공정위 심의안건은 심의 전 의안(사건명)이다 — 결과(제재 여부·과징금)는 미정. 공정위 기자단 규약상 엠바고가 걸려 있을 수 있어 기사화 전 대변인실 확인이 필요하다.",
                       "국민연금 의결권 행사내역은 기금운용본부 공개 기록이다(주총 뒤 올라오는 것이 많다 — 사전 공개인지는 게시 시점과 주총일로 본다). 반대 사유·근거 조항은 표에 적힌 그대로다.",
                       "원자재 가격은 KOMIS 게시값(같은 가격 기준·단위)이다. '이후 최고'는 조회 범위 안의 사실이고, 역대 최고가 아니다.",
                       "조회 실패는 0건이 아니라 미확인."],
@@ -1063,10 +1167,11 @@ def main():
     rp = next(c for c in doc["checks"] if c["source"] == "시·도 보도자료")
     ga = next(c for c in doc["checks"] if c["source"] == "나라장터 낙찰")
     nv = next(c for c in doc["checks"] if c["source"] == "국민연금 의결권 행사")
+    gv = next(c for c in doc["checks"] if c["source"] == "공정위 심의안건")
     new_ev = sum(1 for e in doc["events"] if e["detectedAt"] == doc["generatedAt"])
     print(f"::notice title=kr-signals::공정위 의결서 {f['status']} 목록 {f.get('listed', 0)}건·의결 {f.get('decisions', 0)}건·전문 {f.get('read', 0)}건 읽음·"
           f"대기 {f.get('pending', 0)}·출입처 관련 {f.get('kept', 0)}건 · 한전 {k['status']} {k.get('kept', 0)}/{k.get('returned', 0)} · "
-          f"산업부 {m['status']} {m.get('kept', 0)}/{m.get('listed', 0)} · 공정위 보도 {fp['status']} {fp.get('kept', 0)}/{fp.get('listed', 0)} · 부처 보도 {bp['status']} {bp.get('kept', 0)}/{bp.get('listed', 0)} · 시·도 보도 {rp['status']} {rp.get('kept', 0)}/{rp.get('listed', 0)} · 나라장터 낙찰 {ga['status']} {ga.get('kept', 0)}/{ga.get('read', 0)} · 국민연금 의결권 {nv['status']} 목록 {nv.get('listed', 0)}·출입처 상세 {nv.get('read', 0)}·신규 {nv.get('kept', 0)} · 원자재 {sum(1 for c in p if c['status'] == 'ok')}/{len(p)} · 새 이벤트 {new_ev}")
+          f"산업부 {m['status']} {m.get('kept', 0)}/{m.get('listed', 0)} · 공정위 보도 {fp['status']} {fp.get('kept', 0)}/{fp.get('listed', 0)} · 부처 보도 {bp['status']} {bp.get('kept', 0)}/{bp.get('listed', 0)} · 시·도 보도 {rp['status']} {rp.get('kept', 0)}/{rp.get('listed', 0)} · 나라장터 낙찰 {ga['status']} {ga.get('kept', 0)}/{ga.get('read', 0)} · 공정위 심의안건 {gv['status']} 목록 {gv.get('listed', 0)}·읽음 {gv.get('read', 0)}·출입처 의안 {gv.get('kept', 0)} · 국민연금 의결권 {nv['status']} 목록 {nv.get('listed', 0)}·출입처 상세 {nv.get('read', 0)}·신규 {nv.get('kept', 0)} · 원자재 {sum(1 for c in p if c['status'] == 'ok')}/{len(p)} · 새 이벤트 {new_ev}")
     errors = sorted({c.get("error") for c in doc["checks"] if c.get("error")})
     if errors:
         print(f"::notice title=kr-signals-errors::{', '.join(errors)[:400]}")
