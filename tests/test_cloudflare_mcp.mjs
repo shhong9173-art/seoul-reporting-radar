@@ -2822,6 +2822,15 @@ test('trade_remedies kita: KITA import-regulation events A/B/C in radar_today, r
   assert.match(sec('A'), /새 대한 수입규제[\s\S]*튀르키예 반덤핑 · 열연강판\(Hot-rolled\) — 조사개시 2026-10-20 · 출입처: 포스코·현대제철/);
   assert.match(sec('B'), /EAEU 세이프가드 · 폴리머코팅 평판압연/);
   assert.match(sec('C'), /마다가스카르 세이프가드 · 현미/);
+  // 11-30: 업체 이름 없는 B도 품목 첫 낱말 + 조치·규제국으로 보도 대조(망간 및 실리콘 합금 원소 → '망간')
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, {})).json();
+  const b = radar.items.find((x) => x.id === 'kita:ROIL2026100002:new');
+  assert.deepEqual([b.check.who, b.check.terms, b.check.places], ['폴리머코팅', ['세이프가드', 'EAEU'], ['EAEU']]);
+  const { kitaHint } = await import('../cloudflare/digest.mjs');
+  assert.deepEqual(kitaHint({ country: 'EU', text: 'EU 세이프가드 · 망간 및 실리콘 합금 원소(Manganese and Silicon-based Alloying Elements) — 조사개시 2024-12-19 · 상태 규제중' }).alts.EU, ['EU', '유럽', '유럽연합', '歐']);
+  assert.equal(kitaHint({ country: '인도', text: '인도 반덤핑 · 중국산 기타 합금강 — 조사개시 2026-11-01' }), undefined);    // 원산지 뺀 첫 낱말이 '기타'
+  assert.equal(kitaHint({ country: '인도', text: '인도 반덤핑 · Alloy Steel — 조사개시 2026-11-01' }), undefined);           // 한국어 품목 이름 없음
+  assert.equal(kitaHint({ country: 'EU', text: 'EU 원산지 · 강판 — 조사개시 2026-11-01' }), undefined);                     // 조치 이름 모름
   const t = await call('trade_remedies', { section: 'kita' }, opts);
   assert.match(t.text, /\[대한 수입규제 · 무역협회 수입규제DB · 확인 [^\]]*\] 아는 사건 4건 · 감지 3건\(기준선 2026-10-30 이후\)\n- A · /);
   assert.match(t.text, /최근 갱신 사건\(갱신순 · 출입 업종 분류 철강\/금속·화학·플라스틱\/고무·전기전자·기계\) 2\/2 · 그 밖 업종 2건\(company 낱말로 보기\):\n  2026-10-27 · EAEU 세이프가드 · 폴리머코팅 평판압연\(Flat Steel Products with Polymer Coating\) · 조사중 · 철강\/금속 · 최신 조사개시 2026-09-07\n  2026-10-28 · 인도 반덤핑 · 냉연강판/);
