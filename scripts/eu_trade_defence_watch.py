@@ -337,7 +337,7 @@ def review_deadline(kind, start, schedule):
         m = re.search(r"conclude the review(?: investigation)? within (\d{1,2}|[a-z]+) months", str(sent), re.I)
         n = (int(m.group(1)) if m.group(1).isdigit() else WORD_MONTHS.get(m.group(1).lower())) if m else None
         if n:
-            return [{"key": "final", "label": f"재심 보통 종료({n}개월 — 개시 공고 문장)", "date": add_months(dt.date.fromisoformat(start), n).isoformat(),
+            return [{"key": "final", "label": f"보통 종료({n}개월 — 개시 공고 문장)", "date": add_months(dt.date.fromisoformat(start), n).isoformat(),
                      "basis": "개시 공고('normally conclude the review investigation within … months' — 보통 시점, 시한 아님)"}]
     return []
 

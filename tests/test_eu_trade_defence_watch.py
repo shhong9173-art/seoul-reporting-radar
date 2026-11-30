@@ -232,7 +232,7 @@ class Proceedings(unittest.TestCase):
         self.assertEqual((first[0]["type"], first[0]["deadlines"]), ("sgr", []))                 # 문장을 읽기 전엔 비움
         again = w.proceedings(rows, [{**first[0], "schedule": sched}], NOW)
         self.assertEqual([(x["key"], x["date"]) for x in again[0]["deadlines"]], [("final", "2027-05-13")])
-        self.assertIn("6개월", again[0]["deadlines"][0]["label"])
+        self.assertEqual(again[0]["deadlines"][0]["label"], "보통 종료(6개월 — 개시 공고 문장)")   # 화면은 '세이프가드 재심 보통 종료…'(재심 겹말 없이)
         self.assertEqual(w.review_deadline("sgr", "2026-11-13", ["… shall conclude the review within six months …"])[0]["date"], "2027-05-13")
         self.assertEqual(w.review_deadline("sg", "2026-11-13", sched), [])
 

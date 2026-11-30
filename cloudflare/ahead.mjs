@@ -261,7 +261,7 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
       if (!inWin(x.date)) continue;
       out.push({ date: x.date, country: 'EU', agency: '집행위', what: `${p.typeKo} ${x.label}`, src: 'eu', beat: Boolean(p.beat), safeguard: ['sg', 'sgr'].includes(p.type),
         title: `${p.product || p.title}(개시 ${p.date}${p.stage === 'provisional' ? ` · ${['sg', 'sgr'].includes(p.type) ? '잠정 조치' : '잠정 관세'} 나옴` : ''})`, who: [],
-        whoNote: ['sg', 'sgr'].includes(p.type) ? '세이프가드 — 모든 나라산(한국 포함)' : p.korea ? '제목에 한국' : '', basis: `규정상 시한 — ${x.basis}`, url: p.url });
+        whoNote: ['sg', 'sgr'].includes(p.type) ? '세이프가드 — 모든 나라산(한국 포함)' : p.korea ? '제목에 한국' : '', basis: /시한 아님/.test(String(x.basis ?? '')) ? `개시 공고 문장 — ${x.basis}` : `규정상 시한 — ${x.basis}`, url: p.url });
     }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.country.localeCompare(b.country));

@@ -5185,6 +5185,25 @@ test('wonEok: 원 금액을 억·조로(수집기 eok와 같이 억 아래는 �
   assert.equal(wonEok(0), '금액 미상');
 });
 
+test('EU 세이프가드 재심(11-30): 개시 공고 문장의 보통 종료 — 재심 겹말 없이, 근거는 규정상 시한이 아니라 공고 문장', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const eurl = 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:';
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: now, quarter: '2026-10-01', rules: [], quotas: [], federalRegister: [], notices: [], checks: [], events: [] }) }), env, {})).status, 200);
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-trade-defence', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'eu_trade_defence/v1', generatedAt: now, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 3 }], records: [], historyAt: now, events: [],
+    proceedings: [{ id: 'euproc:52026XC05959', celex: '52026XC05959', date: '2026-11-13', product: 'ferro-alloying elements', type: 'sgr', typeKo: '세이프가드 재심', korea: false, beat: true, stage: 'open',
+      title: 'Notice of initiation concerning the review of the safeguard measures applicable to imports of certain ferro-alloying elements', url: `${eurl}52026XC05959`, steps: [],
+      deadlines: [{ key: 'final', label: '보통 종료(6개월 — 개시 공고 문장)', date: '2027-05-13', basis: "개시 공고('normally conclude the review investigation within … months' — 보통 시점, 시한 아님)" }],
+      schedule: ['The Commission will normally conclude the review investigation within 6 months of the date of publication of this Notice'] }] }) }), env, {})).status, 200);
+  const t = (await call('trade_remedies', { section: 'ahead', days: 200 }, opts)).text;
+  assert.match(t, /- 2027-05-13 · EU 집행위 · 세이프가드 재심 보통 종료\(6개월 — 개시 공고 문장\) · ferro-alloying elements\(개시 2026-11-13\)/);
+  assert.match(t, /근거: 개시 공고 문장 — 개시 공고\('normally conclude/);
+  assert.doesNotMatch(t, /규정상 시한 — 개시 공고\('normally/);
+});
+
 test('타사 공시 속 출입처(dart-counterparty): radar_today A·대조 낱말(상대 회사 필수), kr_signals counterparty 구역·같은 그룹 접음', async () => {
   const opts = PRIVATE();
   const env = opts.env;
