@@ -3477,7 +3477,7 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
   assert.doesNotMatch(lsLine, /임원 명단·정기보고서류/);
   // 앞 실행에서 규칙이 바뀌어 다시 본 항목이 이번 실행엔 안 보임: 한 줄로
   {
-    const { pressLines } = await import('../cloudflare/digest.mjs');
+    const { pressLines, pctRanges } = await import('../cloudflare/digest.mjs');
     const line = pressLines({ verdict: '관련 보도 있음', queries: ['현대제철 강관 관세'], evidence: [], checkedAt: '2026-11-09T11:02:00+09:00', recheck: true },
       '11-09 12:50', '2026-11-09T12:50:00+09:00')[0];
     assert.match(line, /보도 대조\(자동 11-09 11:02\): 관련 보도 있음 — "현대제철 강관 관세" · 대조 규칙이 바뀌어 72시간 지난 뒤 11-09 11:02에 한 번 다시 봄\(그 뒤로는 범위 밖\)$/);
@@ -3503,6 +3503,20 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
     assert.match(lines[0], / · 제목 숫자까지 항목과 같은 기사 1건 — 같은 사건일 가능성 높음$/);
     assert.match(lines[1], /4\.20% 확정 https:\/\/a \(숫자 4\.20% 항목과 같음\)$/);
     assert.match(lines[2], /예비 4\.19% https:\/\/b \(숫자 4\.19% — 항목 숫자와 다름, 다른 건일 수 있음\)$/);
+    // 11-30: 항목이 세율을 범위로 적었고(일본 BPA '세율 2.4~8.7%') 기사 제목 숫자가 그 안이면 '다름'이 아니다
+    const bpa = '일본 재무성 무역구제 공고(반덤핑) — 확정 관세 결정 · 품목 비스페놀A · 세율 2.4~8.7%(보도자료 본문 — 업체별 세율은 정령·보고서 원문)';
+    const ranged = pressLines({ verdict: '관련 보도 있음', queries: ['LG화학 일본'], checkedAt: '2026-11-30T08:50:00+09:00', evidence: [
+      { date: '2026-11-28', channel: 'naver', title: '일본, 한국산 비스페놀A에 7% 반덤핑 관세…LG화학 제품 제외', url: 'https://k', numbers: { article: ['7%'], found: [] } },
+      { date: '2026-11-28', channel: 'bing', title: '일본, 한국산 비스페놀A에 12% 관세', url: 'https://x', numbers: { article: ['12%'], found: [] } },
+      { date: '2026-11-28', channel: 'google', title: '7% 관세·3000억원 손실', url: 'https://y', numbers: { article: ['7%', '3000억원'], found: [] } }] },
+    '11-30 08:50', '2026-11-30T08:50:00+09:00', bpa);
+    assert.match(ranged[1], /LG화학 제품 제외 https:\/\/k \(숫자 7% — 항목 세율 범위 2\.4~8\.7% 안, 업체 하나의 세율일 수 있음 — 원문 업체별 표로 확인\)$/);
+    assert.match(ranged[2], /12% 관세 https:\/\/x \(숫자 12% — 항목 숫자와 다름, 다른 건일 수 있음\)$/);
+    assert.match(pressLines({ verdict: '관련 보도 있음', queries: ['q'], checkedAt: '2026-11-30T08:50:00+09:00', evidence: [
+      { date: '2026-11-28', channel: 'google', title: '7% 관세·3000억원 손실', url: 'https://y', numbers: { article: ['7%', '3000억원'], found: [] } }] },
+    '11-30 08:50', '2026-11-30T08:50:00+09:00', bpa)[1], /\(숫자 7%·3000억원 — 항목 숫자와 다름/);     // 다른 숫자가 섞이면 그대로
+    assert.deepEqual(pctRanges('세율 29.2~55.3% · 기간 2026-12-03~2031-12-02 · 4.0-6.5%'), [[29.2, 55.3], [4, 6.5]]);
+    assert.match(lines[2], /항목 숫자와 다름/);                                         // 항목 글이 없으면(기본값) 예전과 같다
   }
   // 이번 실행에서 다시 대조하지 않은 항목(11-09 강관 관보): 자기 대조 시각과 '다시 안 봄'
   assert.match(a, /보도 대조\(자동 10-23 12:50\): 미확인 — 채널 naver failed\(ConnectTimeout\)\(0건 아님\) · 그 뒤 대조에서는 다시 안 봄\(72시간 대조 범위를 지났거나, 대조 규칙이 그대로라 실행 상한 40건에서 처음 보는 항목에 밀림\) — 질의·판정은 10-23 12:50 것/);
