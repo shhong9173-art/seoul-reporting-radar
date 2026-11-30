@@ -1641,9 +1641,9 @@
       "sourceUrl": "https://www.nhtsa.gov/nhtsa-datasets-and-apis",
       "sourceDataset": "https://static.nhtsa.gov/odi/ffdd/inv/FLAT_INV.zip",
       "recallLinked": false,
-      "longRunningOpenReferenceOnly": false,
+      "longRunningOpenReferenceOnly": true,
       "publicationDateForSourceChangeVerified": false,
-      "discoveryType": "official_us_investigation_opened",
+      "discoveryType": "historical_still_open_investigation_source_watch",
       "officialEventDate": "20260821",
       "caution": "미국 NHTSA 조사 기록. 종결은 결함 없음 판정이 아니며 결함 확정·국내 판매 모델 동일성·국내 리콜/단독 아님",
       "vehicles": [
@@ -1808,132 +1808,6 @@
       "substantiveChangeDetails": null
     },
     {
-      "actionNumber": "RQ26001",
-      "make": "CHEVROLET",
-      "model": "SILVERADO 1500",
-      "modelYear": "2021",
-      "component": "ENGINE",
-      "manufacturer": "General Motors, LLC",
-      "openedDate": "20260116",
-      "closedDate": "20260820",
-      "recallCampaign": "",
-      "subject": "Loss of motive power due to engine failure post recall remedy",
-      "summary": "On January 16, 2026, the Office of Defects Investigation (ODI) opened Recall Query RQ26001.  This investigation was opened to assess the remedy effectiveness of Recall 25V-274. ODI has received complaints alleging engine failure in vehicles after the recall remedy had been completed, whether that remedy involved an oil viscosity change or a complete engine replacement. General Motors (GM) issued Recall 25V-274 to address concerns of engine failure in the L87 engines produced between March 1, 2021 and May 31, 2024. GM cited the root cause as a supplier manufacturing and quality issue. GM’s recall remedy for Recall 25V-274 consisted of two different repairs, either an oil viscosity change or an engine replacement, based on the results of the remedy inspection procedure. ODI continues to receive reports of engine failures after the completion of the recall remedy. To date, ODI has received ",
-      "coveredIssuerRelation": "한국GM 관련 가능성(미국 GM)",
-      "sourceUrl": "https://www.nhtsa.gov/nhtsa-datasets-and-apis",
-      "sourceDataset": "https://static.nhtsa.gov/odi/ffdd/inv/FLAT_INV.zip",
-      "recallLinked": false,
-      "longRunningOpenReferenceOnly": false,
-      "publicationDateForSourceChangeVerified": false,
-      "discoveryType": "official_us_investigation_closed",
-      "officialEventDate": "20260820",
-      "caution": "미국 NHTSA 조사 기록. 종결은 결함 없음 판정이 아니며 결함 확정·국내 판매 모델 동일성·국내 리콜/단독 아님",
-      "vehicles": [
-        {
-          "make": "CHEVROLET",
-          "model": "SILVERADO 1500",
-          "modelYear": "2021",
-          "manufacturer": "General Motors, LLC",
-          "component": "ENGINE"
-        },
-        {
-          "make": "CHEVROLET",
-          "model": "SILVERADO 1500",
-          "modelYear": "2022",
-          "manufacturer": "General Motors, LLC",
-          "component": "ENGINE"
-        },
-        {
-          "make": "CHEVROLET",
-          "model": "SILVERADO 1500",
-          "modelYear": "2023",
-          "manufacturer": "General Motors, LLC",
-          "component": "ENGINE"
-        },
-        {
-          "make": "CHEVROLET",
-          "model": "SILVERADO 1500",
-          "modelYear": "2024",
-          "manufacturer": "General Motors, LLC",
-          "component": "ENGINE"
-        },
-        {
-          "make": "CHEVROLET",
-          "model": "SUBURBAN",
-          "modelYear": "2021",
-          "manufacturer": "General Motors, LLC",
-          "component": "ENGINE"
-        },
-        {
-          "make": "CHEVROLET",
-          "model": "SUBURBAN",
-          "modelYear": "2022",
-          "manufacturer": "General Motors, LLC",
-          "component": "ENGINE"
-        },
-        {
-          "make": "CHEVROLET",
-          "model": "SUBURBAN",
-          "modelYear": "2023",
-          "manufacturer": "General Motors, LLC",
-          "component": "ENGINE"
-        },
-        {
-          "make": "CHEVROLET",
-          "model": "SUBURBAN",
-          "modelYear": "2024",
-          "manufacturer": "General Motors, LLC",
-          "component": "ENGINE"
-        },
-        {
-          "make": "CHEVROLET",
-          "model": "TAHOE",
-          "modelYear": "2021",
-          "manufacturer": "General Motors, LLC",
-          "component": "ENGINE"
-        },
-        {
-          "make": "CHEVROLET",
-          "model": "TAHOE",
-          "modelYear": "2022",
-          "manufacturer": "General Motors, LLC",
-          "component": "ENGINE"
-        },
-        {
-          "make": "CHEVROLET",
-          "model": "TAHOE",
-          "modelYear": "2023",
-          "manufacturer": "General Motors, LLC",
-          "component": "ENGINE"
-        },
-        {
-          "make": "CHEVROLET",
-          "model": "TAHOE",
-          "modelYear": "2024",
-          "manufacturer": "General Motors, LLC",
-          "component": "ENGINE"
-        }
-      ],
-      "officialEventDates": [
-        {
-          "openedDate": "20260116",
-          "closedDate": "20260820"
-        }
-      ],
-      "recallCampaigns": [],
-      "eventDateConflict": false,
-      "sourceFingerprintVersion": 1,
-      "sourceFingerprint": "61cd1ca37d797327929ce0c82eb06af74262004bc00a3c3c08d1fb484745e0d3",
-      "firstSeenInRadar": "2026-10-17T17:08:38+09:00",
-      "observationState": "previously_observed",
-      "sourceContentChanged": false,
-      "changeComparisonStatus": "compared",
-      "changeIsNewPublicationVerified": false,
-      "changeVerifiedFromTwoOfficialSnapshots": false,
-      "changeEvidenceIsNotNewPublicAnnouncement": true,
-      "substantiveChangeDetails": null
-    },
-    {
       "actionNumber": "EA26005",
       "make": "CHEVROLET",
       "model": "SILVERADO 1500",
@@ -1949,9 +1823,9 @@
       "sourceUrl": "https://www.nhtsa.gov/nhtsa-datasets-and-apis",
       "sourceDataset": "https://static.nhtsa.gov/odi/ffdd/inv/FLAT_INV.zip",
       "recallLinked": false,
-      "longRunningOpenReferenceOnly": false,
+      "longRunningOpenReferenceOnly": true,
       "publicationDateForSourceChangeVerified": false,
-      "discoveryType": "official_us_investigation_opened",
+      "discoveryType": "historical_still_open_investigation_source_watch",
       "officialEventDate": "20260820",
       "caution": "미국 NHTSA 조사 기록. 종결은 결함 없음 판정이 아니며 결함 확정·국내 판매 모델 동일성·국내 리콜/단독 아님",
       "vehicles": [
@@ -5569,7 +5443,7 @@
       "substantiveChangeDetails": null
     }
   ],
-  "generatedAt": "2026-11-27T17:11:54+09:00",
+  "generatedAt": "2026-11-30T17:00:14+09:00",
   "sourceUrl": "https://static.nhtsa.gov/odi/ffdd/inv/FLAT_INV.zip",
   "scope": "US ODI formal opened investigations among matched marques, not recalls or complaint allegation totals",
   "lookbackDays": 100,
@@ -5579,7 +5453,7 @@
   "historicalOpenFirstSeenIsNotNewInvestigation": true,
   "newlyObserved": 0,
   "changedObserved": 0,
-  "longRunningOpenBackgroundCount": 11,
+  "longRunningOpenBackgroundCount": 13,
   "historicalOpenSubstantiveDeltaCount": 0,
   "olderBaselineIsNotNewPublication": true
 }
