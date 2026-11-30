@@ -327,6 +327,8 @@ const ALLOWED_SUFFIXES = [
   'thaitr.dft.go.th',
   // 11-21: 일본 재무성(jp-trade-remedy 감시 원천)만 — '.go.jp' 전체는 열지 않는다
   'www.mof.go.jp',
+  // 11-30: 이날 더한 무역구제 감시 원천(말레이시아 MITI·사우디 GAFT·대만 관무서·멕시코 관보 SIDOF·브라질 정부 누리집)만 — 나라 도메인 전체는 열지 않는다
+  'traderemedies.miti.gov.my', 'gaft.gov.sa', 'web.customs.gov.tw', 'sidof.segob.gob.mx', 'www.gov.br',
   // direct-beat company and IR sites
   'hyundai.com', 'kia.com', 'mobis.com', 'hyundai-wia.com', 'hlmando.com', 'gm-korea.co.kr', 'kg-mobility.com',
   'renault.co.kr', 'mercedes-benz.co.kr', 'bmw.co.kr', 'volkswagen.co.kr', 'audi.co.kr', 'honda.co.kr',
@@ -337,6 +339,8 @@ const ALLOWED_SUFFIXES = [
   'oci-holdings.co.kr', 'taekwang.com', 'dongsungchemical.com', 'dlchem.com',
 ];
 
+// 허용 호스트 안에서도 robots.txt가 막은 경로는 열지 않는다(11-30 대만 관무서 robots: 'Disallow: /download/')
+const ROBOTS_BLOCKED = [['web.customs.gov.tw', /^\/download\//]];
 export function allowedUrl(raw) {
   let u;
   try { u = new URL(String(raw ?? '')); } catch { return null; }
@@ -344,6 +348,7 @@ export function allowedUrl(raw) {
   const host = u.hostname.toLowerCase();
   if (/^[\d.]+$/.test(host) || host.includes(':')) return null;
   const ok = ALLOWED_SUFFIXES.some((s) => (s.startsWith('.') ? host.endsWith(s) : host === s || host.endsWith('.' + s)));
+  if (ok && ROBOTS_BLOCKED.some(([h, rx]) => host === h && rx.test(u.pathname))) return null;
   return ok ? u : null;
 }
 
@@ -415,7 +420,7 @@ export function binaryKind(bytes) {
 
 export async function sourceDocument(ctx, args) {
   let url = allowedUrl(args.url);
-  if (!url) return textResult('허용된 공식·출입처 도메인(go.kr·DART·KIND·KIPRIS·.gov·EU·해외 무역구제 기관(인도·캐나다·영국·인도네시아·베트남 정부)·출입처 홈페이지 등)의 http(s) 주소만 연다.', true);
+  if (!url) return textResult('허용된 공식·출입처 도메인(go.kr·DART·KIND·KIPRIS·.gov·EU·해외 무역구제 기관(인도·캐나다·영국·인도네시아·베트남·태국·일본·말레이시아·사우디·대만·멕시코·브라질 정부)·출입처 홈페이지 등)의 http(s) 주소만 연다.', true);
   const offset = clampInt(args.offset, 0, 5_000_000, 0);
   const limit = clampInt(args.limit, 500, 16000, 16000);
   let response;

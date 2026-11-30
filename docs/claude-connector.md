@@ -1069,6 +1069,7 @@
 - 11-30 멕시코 관보: SIDOF(sidof.segob.gob.mx) 첫 화면 = 그날 목차. 제목에 Corea가 든 고시 + 일반수입세 관세표(LIGIE) 개정 고시(한국은 멕시코와 FTA 없음). www.dof.gob.mx는 GitHub에서 SSL 오류(탐침). 스페인어 낱말 풀이(cuotas compensatorias = 반덤핑·상계 관세)
 - 11-30 말레이시아 MITI·사우디 GAFT·대만·멕시코 쪽 id를 판정 기록의 감시 이름 짐작(PREFIX)에 더함
 - 11-30 브라질 경제부(MDIC·DECOM) 무역구제 조사 목록 추가 — 원산지 칸에 Coreia가 든 줄. GitHub에서 ConnectionError(탐침)라 워커 중계 허용 목록에 www.gov.br(호주·인도와 같은 고정 호스트·GET·크기 제한). 포르투갈어 낱말 풀이. 워커에서도 못 열면 그 쪽은 끈다(더 돌아가지 않음)
+- 11-30 source_document 허용 호스트에 이날 더한 무역구제 원천(traderemedies.miti.gov.my·gaft.gov.sa·web.customs.gov.tw·sidof.segob.gob.mx·www.gov.br)만 더함. 허용 호스트 안에서도 robots.txt가 막은 경로(대만 관무서 /download/)는 열지 않고, 대만 쪽 새 줄 링크도 그 첨부 대신 목록 주소(`skipHref`)
 - 11-23 OCI테라서스는 출입처(기자 결정): 「[단독] OCI테라서스, 말련 사말라주 산단…」처럼 OCI홀딩스의 말레이시아 폴리실리콘 자회사 기사는 계열사로 빼지 않고 OCI 기사로 센다(지금도 제목의 'OCI'로 OCI에 붙는다 — AGENTS.md 출입처 목록에 적어 둠).
 - 11-22 매체 꼬리가 둘인 제목: #1101 뒤 역추적에 「… 90억 배상 판결 - 조선비즈」가 남았다(원제목 ' - 조선비즈 - Chosunbiz'). 마지막 꼬리가 영문·주소('Chosunbiz'·'www.ebn.co.kr')이거나 앞 꼬리가 '경제 | 기사' 꼴이면 앞 꼬리도 뗀다. 제목 속 ' - '('포스코 - 현대제철 합작')는 그대로.
 - 11-22 경쟁지 역추적 제목 꼬리·제목만 바꾼 재게시: scoop_reverse에 ' - 머니투데이'·' By EBN'·' By The Guru' 꼬리가 남고, 전기신문 SK온 기사가 '입찰 도전'·'입찰 참여' 두 줄로 떴다. 역추적 화면 제목도 dandok과 같은 규칙으로 꼬리를 떼고(규칙은 exclusive_reverse_trace.strip_publisher 하나로), 같은 회사·3일 안 거의 같은 제목(유사도 0.9 이상)은 같은 기사로 접는다(로컬 실행: 접힌 줄 326→328 — SK온·아시아경제 두 주소). 사람 검토 id는 그대로 대표.
