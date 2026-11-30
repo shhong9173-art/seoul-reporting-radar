@@ -1,0 +1,30 @@
+name: Regulations.gov Comments Probe
+# us-comments HTTP 500(11-27 14:03 뒤) — 어떤 질의 꼴이 500인지 공용 DEMO_KEY로 한 번씩(11-30). 상태·건수만 로그, 저장 안 함
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/regs_comments_probe.py'
+      - 'tests/test_regs_comments_probe.py'
+      - '.github/workflows/regs-comments-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: regs-comments-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test probe
+        run: |
+          pip install -q requests
+          python -m unittest discover -s tests -p 'test_regs_comments_probe.py' -v
+      - name: Probe query shapes (status and totals only)
+        run: python scripts/regs_comments_probe.py
