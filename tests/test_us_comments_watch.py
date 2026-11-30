@@ -111,5 +111,27 @@ class Comments(unittest.TestCase):
         self.assertIsNone(w.submitter_of("Hyundai Motor Group comments"))
 
 
+
+class FailureReason(unittest.TestCase):
+    """11-29: 30개 질의가 모두 실패했는데 로그에 이유가 없었다 — api.data.gov 오류 코드만 붙이고 실패 이유를 묶어 찍는다."""
+    def test_error_code_from_api_data_gov_body_only(self):
+        bad = R(403, {"error": {"code": "API_KEY_INVALID", "message": "An invalid api_key was supplied. Get one at https://api.data.gov/signup"}})
+        self.assertEqual(w.call("/comments", {}, "k", get=lambda *a, **k: bad, sleep=lambda s: None), ("failed", "HTTP 403 API_KEY_INVALID"))
+        slow = R(429, {"error": {"code": "OVER_RATE_LIMIT", "message": "x"}})
+        self.assertEqual(w.call("/comments", {}, "k", get=lambda *a, **k: slow, sleep=lambda s: None), ("failed", "HTTP 429 호출 한도 OVER_RATE_LIMIT"))
+        odd = R(503, {"error": {"code": "not a code; key=abc"}})
+        self.assertEqual(w.call("/comments", {}, "k", get=lambda *a, **k: odd, sleep=lambda s: None), ("failed", "HTTP 503"))
+
+        class Text(R):
+            def json(self):
+                raise ValueError
+        self.assertEqual(w.call("/comments", {}, "k", get=lambda *a, **k: Text(502), sleep=lambda s: None), ("failed", "HTTP 502"))
+
+    def test_failure_tally_counts_status_strings_only(self):
+        checks = [{"company": "현대자동차", "phrase": "Hyundai", "status": "failed", "error": "HTTP 403 API_KEY_INVALID"}] * 3 + [
+            {"company": "포스코", "status": "failed", "error": "ReadTimeout"}, {"company": "LS", "status": "ok"}]
+        self.assertEqual(w.failure_tally(checks), "HTTP 403 API_KEY_INVALID ×3, ReadTimeout ×1")
+        self.assertEqual(w.failure_tally([{"status": "ok"}]), "")
+
 if __name__ == "__main__":
     unittest.main()

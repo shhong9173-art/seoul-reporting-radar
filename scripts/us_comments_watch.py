@@ -86,13 +86,32 @@ def call(path, params, key, *, get=None, budget=None, sleep=time.sleep):
     finally:
         sleep(1.2)
     if r.status_code == 429:
-        return "failed", "HTTP 429 호출 한도"
+        return "failed", "HTTP 429 호출 한도" + error_code(r)
     if r.status_code != 200:
-        return "failed", f"HTTP {r.status_code}"
+        return "failed", f"HTTP {r.status_code}" + error_code(r)
     try:
         return "ok", r.json()
     except ValueError:
         return "failed", "JSON 아님"
+
+
+def error_code(r):
+    """api.data.gov 오류 본문의 code(API_KEY_INVALID·API_KEY_DISABLED·OVER_RATE_LIMIT 등) — 대문자 식별자만, 메시지는 버린다."""
+    try:
+        code = ((r.json() or {}).get("error") or {}).get("code")
+    except Exception:  # noqa: BLE001
+        return ""
+    return f" {code}" if isinstance(code, str) and re.fullmatch(r"[A-Z_]{3,40}", code) else ""
+
+
+def failure_tally(checks):
+    """공개 로그용 실패 이유 묶음('HTTP 403 API_KEY_INVALID ×30') — 상태 문자열만, 회사·질의는 없다."""
+    n = {}
+    for c in checks:
+        if c.get("status") == "failed":
+            e = str(c.get("error") or "?")[:60]
+            n[e] = n.get(e, 0) + 1
+    return ", ".join(f"{e} ×{k}" for e, k in sorted(n.items(), key=lambda kv: -kv[1])[:4])
 
 
 def submitter_of(title):
@@ -205,7 +224,9 @@ def main():
     doc = collect(key, now=now, previous=previous)
     ok = sum(1 for c in doc["checks"] if c["status"] == "ok")
     new = sum(1 for x in doc["items"] if x["isNew"])
-    print(f"::notice title=us-comments::질의 정상 {ok}/{len(doc['checks'])} · 출입처 의견서 {len(doc['items'])}건(신규 {new}) · 키 {doc['keyType']}")
+    why = failure_tally(doc["checks"])
+    print(f"::notice title=us-comments::질의 정상 {ok}/{len(doc['checks'])} · 출입처 의견서 {len(doc['items'])}건(신규 {new}) · 키 {doc['keyType']}"
+          + (f" · 실패 이유 {why}" if why else ""))
     if not token:
         print("::warning title=us-comments-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음(공개 저장소에도 쓰지 않음)")
         return

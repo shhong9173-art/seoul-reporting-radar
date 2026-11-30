@@ -311,7 +311,8 @@ def main():
     # 공개 로그에는 건수만(제출자·발췌는 찍지 않는다)
     print(f"::notice title=ustr-comments::목록 {s['listed']}건 · 이번에 본문 읽음 {s['readNow']} · 대기 {s['waiting']} · 누적 읽음 {s['known']}(스캔본 {s['scan']}·첨부 없음 {s['nopdf']}·실패 {s['failed']}) · "
           f"한국 언급 {s['korea']}건 · 출입 업종 대목 {s['items']}건(이번 새 항목 {s['fresh']}) · 관보 고시 {len(doc['notices'])}건 · 키 {doc['keyType']}"
-          f" · 목록에서 빠짐(철회 추정) {s['dropped']}건" + (f" · 대량 게시 — 이번 실행 읽기 한도 {s['burst']}" if s["burst"] else ""))
+          f" · 목록에서 빠짐(철회 추정) {s['dropped']}건" + (f" · 대량 게시 — 이번 실행 읽기 한도 {s['burst']}" if s["burst"] else "")
+          + (f" · 실패 이유 {uc.failure_tally(doc['checks'])}" if uc.failure_tally(doc["checks"]) else ""))
     if a.dry_run or not token:
         return 0
     if doc["status"] == "failed":
