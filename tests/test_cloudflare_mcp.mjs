@@ -2189,10 +2189,11 @@ test('relay fetches only fixed trade-remedy hosts, only with the bearer token', 
   assert.equal(ok.headers.get('X-Relay-Status'), '200');
   assert.match(await ok.text(), /China, Korea/);
   assert.equal((await handleIngest(req('https://www.industry.gov.au/x', { Authorization: 'Bearer wrong-token-0123456789' }), env, { fetch: fetchMock })).status, 404);
+  assert.equal((await handleIngest(req('https://www.gov.br/mdic/pt-br/assuntos/comercio-exterior/defesa-comercial-e-interesse-publico/investigacoes/investigacoes-de-defesa-comercial'), env, { fetch: fetchMock })).status, 200);
   assert.equal((await handleIngest(req('https://evil.example.com/'), env, { fetch: fetchMock })).status, 403);
   assert.equal((await handleIngest(req('http://www.industry.gov.au/x'), env, { fetch: fetchMock })).status, 403);
   assert.equal((await handleIngest(req('https://www.industry.gov.au/x', undefined, 'POST'), env, { fetch: fetchMock })).status, 405);
-  assert.equal(seen.length, 1);
+  assert.equal(seen.length, 2);
   const down = await handleIngest(req('https://www.dgtr.gov.in/en/x'), env, { fetch: async () => { throw Object.assign(new Error('t'), { name: 'TimeoutError' }); } });
   assert.equal(down.status, 504);
 });
@@ -7013,6 +7014,9 @@ test('주간 판정(11-21): 목록에서 빠진 항목도 id 앞말로 감시를
   assert.equal(foreignGloss('mx-dof', 'Resolución por la que se declara el inicio del procedimiento administrativo de examen de vigencia de las cuotas compensatorias impuestas a las importaciones de lámina rolada en frío originarias de la República de Corea y Japón'),
     '스페인어 낱말 풀이: 일몰(효력) 재심 · 조사 개시 · 반덤핑·상계 관세(멕시코 용어) · 냉연 · 한국 · 일본 (번역 아님 — 누가 거는 조치인지·문장 뜻은 원문)');
   assert.equal(watchByPrefix('mx-dof:Decreto por el que se modifica la Tarifa'), '무역구제');
+  assert.equal(watchByPrefix('br-decom:Pneus de carga'), '무역구제');
+  assert.equal(foreignGloss('br-decom', 'Pneus de carga Dumping (revisão) China, República da Coreia, Japão e Reino da Tailândia CGAR'),
+    '포르투갈어 낱말 풀이: 재심 · 반덤핑 · 화물차·버스 타이어 · 한국 · 중국 · 일본 · 태국 (번역 아님 — 누가 거는 조치인지·문장 뜻은 원문)');
   assert.equal(foreignGloss('tw-ad-now', '碳鋼鋼板 中國大陸 巴西 韓國 5.80%～ 80.50% 105.08.22～116.09.13'),
     '대만 중국어 낱말 풀이: 탄소강 강판 · 한국 · 중국 · 브라질 · 105.08.22 = 2016-08-22(민국 연도) (번역 아님 — 누가 거는 조치인지·문장 뜻은 원문)');
   assert.equal(watchByPrefix('tsb:HMA:doc:26-EM-019G'), '미국 리콜(NHTSA 전체)');

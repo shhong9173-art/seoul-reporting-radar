@@ -80,7 +80,8 @@ export const FEEDS = {
 
 // Official trade-remedy listing pages that do not answer GitHub runners (ReadTimeout). Collectors fetch them through
 // this bearer-only relay: fixed hosts, GET, https, size-capped. Not a general proxy.
-export const RELAY_HOSTS = new Set(['www.industry.gov.au', 'www.dgtr.gov.in']);
+// 11-30 브라질 경제부(MDIC) 무역구제 조사 목록: GitHub에서 ConnectionError(탐침) — 같은 중계로
+export const RELAY_HOSTS = new Set(['www.industry.gov.au', 'www.dgtr.gov.in', 'www.gov.br']);
 const RELAY_MAX = 3_000_000;
 const RELAY_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',

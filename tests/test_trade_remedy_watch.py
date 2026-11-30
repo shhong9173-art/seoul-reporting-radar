@@ -724,6 +724,22 @@ class TaiwanTables(unittest.TestCase):
         self.assertEqual([e["text"] for e in ev2], ["冷軋扁軋非方向性電磁鋼品 — 韓國 中國大陸 115.12.1 經濟部產業損害調查認定"])
 
 
+class RelayPages(unittest.TestCase):
+    def test_every_relay_page_host_is_allowed_on_both_sides(self):
+        import json
+        import re
+        from urllib.parse import urlparse
+        import private_store
+        root = Path(__file__).resolve().parents[1]
+        pages = json.loads((root / "data" / "trade_remedy_pages.json").read_text())["pages"]
+        worker = set(re.findall(r"'([a-z0-9.-]+)'", re.search(r"RELAY_HOSTS = new Set\(\[(.*?)\]\)", (root / "cloudflare" / "screen.mjs").read_text()).group(1)))
+        relay = [urlparse(p["url"]).hostname for p in pages if p.get("via") == "relay"]
+        self.assertIn("www.gov.br", relay)  # 11-30 브라질 경제부 목록
+        for host in relay:
+            self.assertIn(host, private_store.RELAY_HOSTS)
+            self.assertIn(host, worker)
+
+
 class MexicoGazette(unittest.TestCase):
     def test_index_lines_korea_and_tariff_schedule_only(self):
         import json

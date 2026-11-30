@@ -87,7 +87,15 @@ const ES = [
   [/placa/i, '후판'], [/alambr[oó]n/i, '선재'], [/acero/i, '철강'], [/veh[ií]culos?|autom[oó]vil/i, '자동차'], [/neum[aá]tic|llantas?\b/i, '타이어'],
   [/Corea/i, '한국'], [/China/i, '중국'], [/Jap[oó]n/i, '일본'], [/Vietnam/i, '베트남'], [/Estados Unidos/i, '미국'], [/Taip[eé]i|Taiw[aá]n/i, '대만'],
 ];
-const LANG = { 'mx-dof': ['스페인어', ES], 'tw-ad-cases': ['대만 중국어', TW], 'tw-ad-now': ['대만 중국어', TW], 'vn-trav': ['베트남어', VI], 'id-kadi': ['인도네시아어', ID], 'th-trade': ['태국어', TH], 'tr-rg': ['튀르키예어', TR], 'eu-merger': ['영어', EUM] };
+// 브라질 경제부(MDIC·DECOM) 무역구제 조사 목록 — 품목 · 조사 종류 · 원산지 · 담당 과
+const PT = [
+  [/revis[aã]o/i, '재심'], [/circunven/i, '우회 조사'], [/interesse p[uú]blico/i, '공익 평가'], [/dumping/i, '반덤핑'], [/subs[ií]dios?/i, '상계관세(보조금)'],
+  [/salvaguarda/i, '세이프가드'], [/pneus de carga/i, '화물차·버스 타이어'], [/pneus?\b(?! de carga)/i, '타이어'], [/plastificante/i, '가소제'],
+  [/laminad[oa]s? a frio/i, '냉연'], [/laminad[oa]s? a quente/i, '열연'], [/inoxid[aá]ve/i, '스테인리스'], [/\ba[cç]os?\b/i, '철강'], [/resinas?\b/i, '수지'],
+  [/Coreia/i, '한국'], [/China/i, '중국'], [/Jap[aã]o/i, '일본'], [/Tail[aâ]ndia/i, '태국'], [/Taiwan|Taip[eé]/i, '대만'], [/[ÍI]ndia\b/i, '인도'],
+  [/Vietn[aã]/i, '베트남'], [/Estados Unidos/i, '미국'], [/Alemanha/i, '독일'], [/Chile\b/i, '칠레'], [/Col[oô]mbia/i, '콜롬비아'],
+];
+const LANG = { 'br-decom': ['포르투갈어', PT], 'mx-dof': ['스페인어', ES], 'tw-ad-cases': ['대만 중국어', TW], 'tw-ad-now': ['대만 중국어', TW], 'vn-trav': ['베트남어', VI], 'id-kadi': ['인도네시아어', ID], 'th-trade': ['태국어', TH], 'tr-rg': ['튀르키예어', TR], 'eu-merger': ['영어', EUM] };
 
 // pageId·글 → '베트남어 낱말 풀이: 범위 재심(대상 품목 범위) · 신청서 접수 · 반덤핑 · 도금강판 · 한국 · 중국' (없으면 '')
 export function foreignGloss(pageId, text) {
