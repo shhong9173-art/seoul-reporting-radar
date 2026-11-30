@@ -1,6 +1,6 @@
 // Scoop screening results: written by GitHub Actions through a bearer-token ingest,
 // read only through the private connector path. Never in the public repo or Pages.
-import { storeOp, storeRaw } from './store.mjs';
+import { storeOp, storeRaw, storeRawPut } from './store.mjs';
 import { clampInt, kstStamp, safeEqual, textResult } from './common.mjs';
 
 const MAX_BODY = 2_000_000;
@@ -116,7 +116,7 @@ export async function handleIngest(request, env, deps = {}) {
   if (name === 'relay') return relay(request, deps);
   const ctx = { env, now: deps.now ?? new Date() };
   if (request.method === 'GET') {
-    const { row } = await storeOp(ctx, 'blobs.get', { name: feed.blob });
+    const row = await storeRaw(ctx, feed.blob);   // 11-30: 본문 그대로(사본 없이)
     if (!row) return new Response(null, { status: 204 });
     return new Response(row.body, { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
   }
@@ -130,12 +130,12 @@ export async function handleIngest(request, env, deps = {}) {
   }
   // 조용한 0건 감시(11-08): 원천별 '받아 온 줄 수(returned)' 이력을 이 문서 끝에 붙여 둔다(원래 글자는 그대로 두고 덧붙임 —
   // 파이썬 감시가 이전 문서를 다시 읽을 때 숫자 모양(1.0 → 1 등)이 바뀌지 않게)
-  const prevRw = await storeOp(ctx, 'blobs.get', { name: feed.blob }).then(({ row }) => lastReturnedWatch(row?.body)).catch(() => null);
+  const prevRw = await storeRaw(ctx, feed.blob).then((row) => lastReturnedWatch(row?.body)).catch(() => null);
   const rw = returnedWatch(prevRw, doc, ctx.now.toISOString());
   // 실패한 실행에서 이전 문서를 통째로 이어 쓰는 감시(council·dart 거래상대·인도: {**prev, …})는 옛 이력 키를 그대로 들고 온다.
   // 그래도 다시 직렬화하지 않고 끝에 새 키를 덧붙인다 — 같은 키가 두 번이면 자바스크립트·파이썬 JSON 모두 마지막 것을 쓴다.
   const body = !rw ? text : text.replace(/\}\s*$/, () => `,"${RW_KEY}":${JSON.stringify(rw)}}`);  // 함수로 — 글자 속 $ 기호가 치환 문법으로 읽히지 않게
-  await storeOp(ctx, 'blobs.put', { name: feed.blob, body });
+  await storeRawPut(ctx, feed.blob, body);
   return Response.json({ saved: true, items: doc[feed.list].length });
 }
 
