@@ -1,6 +1,6 @@
 // Scoop screening results: written by GitHub Actions through a bearer-token ingest,
 // read only through the private connector path. Never in the public repo or Pages.
-import { storeOp } from './store.mjs';
+import { storeOp, storeRaw } from './store.mjs';
 import { clampInt, kstStamp, safeEqual, textResult } from './common.mjs';
 
 const MAX_BODY = 2_000_000;
@@ -226,9 +226,18 @@ export function returnedWatch(prev, doc, nowIso) {
     ? { hist, ...(silent.length ? { silent: silent.slice(0, 20) } : {}), ...(fail ? { fail } : {}) } : null;
 }
 
+// 감시 여러 곳을 한 번에 읽을 때 동시에 8곳까지만(11-30): 44곳을 한꺼번에 부르면 저장소·워커에 본문 글자가 한꺼번에 쌓인다
+export async function readFeeds(ctx, names, limit = 8) {
+  const out = new Array(names.length);
+  let next = 0;
+  const worker = async () => { while (next < names.length) { const i = next++; out[i] = [names[i], await readFeed(ctx, names[i])]; } };
+  await Promise.all(Array.from({ length: Math.min(limit, names.length) }, worker));
+  return Object.fromEntries(out);
+}
+
 export async function readFeed(ctx, name) {
   const feed = FEEDS[name];
-  const { row } = await storeOp(ctx, 'blobs.get', { name: feed.blob });
+  const row = await storeRaw(ctx, feed.blob);   // 11-30: 본문을 그대로 받아 한 번만 푼다(저장소 1102 자원 한도)
   if (!row) return null;
   try { return JSON.parse(row.body); } catch { return { broken: true }; }
 }
