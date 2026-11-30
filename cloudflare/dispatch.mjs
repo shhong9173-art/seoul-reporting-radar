@@ -209,11 +209,37 @@ export async function runSchedule(env, when, deps = {}) {
   return entries;
 }
 
+// 11-30: 놓친 칸 메우기 — 3초 뒤 다시 요청도 실패한 칸(5xx·연결 끊김)을 다음 10분 칸에서 한 번 더 요청한다(GitHub 장애가 몇 분 이어질 때).
+// 5~25분 전 기록만 본다. 그 뒤 같은 워크플로가 성공했거나 이미 메우기를 했으면 안 한다. 뉴스(20분마다)·기자 컴퓨터 요청은 빼고, 4xx·429는 안 한다.
+const CATCHUP_MIN_MS = 5 * 60000;
+const CATCHUP_MAX_MS = 25 * 60000;
+const transientStatus = (st) => Boolean(st) && st !== 'ok' && st !== 'no-token' && (/^HTTP 5\d\d$/.test(st) || !String(st).startsWith('HTTP '));
+export function catchUpDue(log, when, due = []) {
+  const now = when.getTime();
+  const settled = new Set();
+  const out = [];
+  for (const e of Array.isArray(log) ? log : []) {          // 새것부터
+    const t = Date.parse(e?.at ?? '');
+    if (!Number.isFinite(t) || t < now - CATCHUP_MAX_MS || t > now || e.kind === 'news' || e.by) continue;
+    if (e.catchup || e.status === 'ok') { settled.add(e.workflow); continue; }
+    if (t > now - CATCHUP_MIN_MS) continue;
+    if (transientStatus(e.status) && !settled.has(e.workflow) && !due.includes(e.workflow) && !out.includes(e.workflow)) out.push(e.workflow);
+  }
+  return out;
+}
+
 async function requestSlots(env, when, deps) {
   const ctx = { env, now: when };
   const due = dueAt(when);
   const news = newsDue(when);
-  if (!due.length && !news) return [];
+  let catchups = [];
+  if (env?.GITHUB_DISPATCH_TOKEN) {
+    try {
+      const { row } = await storeOp(ctx, 'blobs.get', { name: LOG_BLOB });
+      catchups = catchUpDue(row ? JSON.parse(row.body) : [], when, due);
+    } catch { /* 기록을 못 읽으면 메우기 없이 */ }
+  }
+  if (!due.length && !news && !catchups.length) return [];
   const stamp = when.toISOString();
   if (!env?.GITHUB_DISPATCH_TOKEN) {
     const entries = due.map((workflow) => ({ at: stamp, workflow, status: 'no-token' }));
@@ -223,6 +249,7 @@ async function requestSlots(env, when, deps) {
   const doFetch = deps.fetch ?? fetch;
   const entries = [];
   for (const workflow of due) entries.push({ at: stamp, workflow, ...await requestRun(env, workflow, doFetch, deps.sleep) });
+  for (const workflow of catchups) entries.push({ at: stamp, workflow, ...await requestRun(env, workflow, doFetch, deps.sleep), catchup: true });
   const toLog = [...entries];
   if (news) {
     const e = { at: stamp, workflow: NEWS_WORKFLOW, ...await requestRun(env, NEWS_WORKFLOW, doFetch, deps.sleep), kind: 'news' };
@@ -297,6 +324,8 @@ export async function dispatchHealth(ctx) {
       ? `예약 요청(Cloudflare): 오늘 앞선 칸은 토큰 없이 지나감 · 지금은 토큰 보임 — 다음 칸(${nextSlot(ctx.now) ?? '?'})부터 요청`
       : `예약 요청(Cloudflare): 토큰 없음 — GitHub 예약만 사용 중(지연 가능) · ${missingNow}`;
   }
-  const bad = today.filter((e) => e.status !== 'ok');
-  return bad.length ? `예약 요청(Cloudflare): 오늘 ${today.length}건 중 실패 ${bad.length}건(${bad.slice(0, 3).map((e) => `${e.workflow} ${e.status}${e.retry ? '(3초 뒤 다시 요청도 실패)' : ''}`).join(', ')})` : null;
+  // 놓친 칸 메우기로 그 뒤 성공한 실패는 세지 않는다(메우기 줄은 그 실패보다 앞에 — 새것부터 쌓인다)
+  const saved = (e, i) => today.slice(0, i).some((x) => x.catchup && x.status === 'ok' && x.workflow === e.workflow);
+  const bad = today.filter((e, i) => e.status !== 'ok' && !saved(e, i));
+  return bad.length ? `예약 요청(Cloudflare): 오늘 ${today.length}건 중 실패 ${bad.length}건(${bad.slice(0, 3).map((e) => `${e.workflow} ${e.status}${e.catchup ? '(놓친 칸 메우기도 실패)' : e.retry ? '(3초 뒤 다시 요청도 실패)' : ''}`).join(', ')})` : null;
 }

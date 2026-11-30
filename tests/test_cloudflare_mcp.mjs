@@ -19,7 +19,7 @@ import { publicationDate, verifyEvidence } from '../cloudflare/evidence.mjs';
 import { allowedUrl, binaryKind, dartViewerDocs, relayKey } from '../cloudflare/live_tools.mjs';
 import { foreignGloss } from '../cloudflare/gloss.mjs';
 import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, weekdayHours } from '../cloudflare/screen.mjs';
-import { dueAt, newsDue, nextSlot, runSchedule } from '../cloudflare/dispatch.mjs';
+import { catchUpDue, dueAt, newsDue, nextSlot, runSchedule } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
@@ -3549,6 +3549,26 @@ test('예약 요청(11-29): GitHub 5xx·연결 끊김은 3초 뒤 한 번만 다
   assert.deepEqual(res.map((e) => [e.status, e.retry]), [['HTTP 502', 'TypeError']]);
   const today = await call('radar_today', {}, { ...opts, now: new Date('2026-11-29T12:20:00Z') });
   assert.match(today.text, /예약 요청\(Cloudflare\): 오늘 \d+건 중 실패 \d+건\([^)]*radar-press-check\.yml HTTP 502\(3초 뒤 다시 요청도 실패\)/);
+  // 놓친 칸 메우기(11-30): 다음 10분 칸에서 한 번 더 — 성공하면 수집 상태에서 빠지고, 그다음 칸에서는 또 하지 않는다
+  const ok = answers(Array(20).fill(204));
+  const next = await runSchedule(opts.env, new Date('2026-11-29T12:10:00Z'), { fetch: ok.fetch, sleep });
+  assert.deepEqual(next.filter((e) => e.catchup).map((e) => [e.workflow, e.status]), [['radar-press-check.yml', 'ok']]);
+  const third = await runSchedule(opts.env, new Date('2026-11-29T12:20:00Z'), { fetch: ok.fetch, sleep });
+  assert.equal(third.filter((e) => e.catchup).length, 0);
+  assert.doesNotMatch((await call('radar_today', {}, { ...opts, now: new Date('2026-11-29T12:25:00Z') })).text, /radar-press-check\.yml HTTP/);
+  // 메우기 규칙: 5~25분 전 실패만, 4xx·뉴스·기자 컴퓨터 요청은 빼고, 그 뒤 성공했으면 안 함
+  const at = (m) => new Date(Date.parse('2026-11-30T03:00:00Z') - m * 60000).toISOString();
+  const when = new Date('2026-11-30T03:00:00Z');
+  assert.deepEqual(catchUpDue([{ at: at(10), workflow: 'a.yml', status: 'HTTP 500', retry: 'HTTP 500' }, { at: at(10), workflow: 'b.yml', status: 'HTTP 404' },
+    { at: at(10), workflow: 'auto-desk.yml', status: 'HTTP 502', kind: 'news' }, { at: at(10), workflow: 'c.yml', status: 'TypeError', by: 'browser' },
+    { at: at(2), workflow: 'd.yml', status: 'HTTP 503' }, { at: at(40), workflow: 'e.yml', status: 'HTTP 503' }, { at: at(15), workflow: 'f.yml', status: 'error' }], when), ['a.yml', 'f.yml']);
+  assert.deepEqual(catchUpDue([{ at: at(5), workflow: 'a.yml', status: 'ok' }, { at: at(15), workflow: 'a.yml', status: 'HTTP 500' }], when), []);
+  assert.deepEqual(catchUpDue([{ at: at(15), workflow: 'a.yml', status: 'HTTP 500' }], when, ['a.yml']), []);   // 이번 칸에 원래 요청이 있으면 그걸로
+  // 메우기도 실패하면 그렇게 적는다
+  const opts2 = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  await runSchedule(opts2.env, sun2100, { fetch: answers([500, 500]).fetch, sleep });
+  await runSchedule(opts2.env, new Date('2026-11-29T12:10:00Z'), { fetch: answers(Array(10).fill(502)).fetch, sleep });
+  assert.match((await call('radar_today', {}, { ...opts2, now: new Date('2026-11-29T12:15:00Z') })).text, /radar-press-check\.yml HTTP 502\(놓친 칸 메우기도 실패\)/);
 });
 
 test('press check is dispatched after the morning watches and after the evening page watch', () => {
