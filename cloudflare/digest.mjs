@@ -315,6 +315,12 @@ const tradeItem = (p) => { const w = String(p ?? '').replace(ORIGIN_RE, ' ').tri
 const VAGUE_ITEM = /^(?:기타|특정|일부|모든|각종|일반)$/;
 // 무역협회 DB 항목의 대조 시작일(11-30): 항목 날짜는 DB가 갱신을 올린 날(감지 시각)이라 실제 단계보다 늦다 — EU 망간·실리콘 합금 세이프가드는
 // 재검토 개시가 11-13인데 감지는 11-27이라 '11-24 이후'만 찾았다. 단계 날짜(id 끝 |YYYY-MM-DD, 없으면 '조사개시' 날짜)부터 찾는다
+// 회의록 문장의 회의 날짜 — 지방의회 '(20261123) 회의록', 국회 '(2026-11-20) · '
+export function minutesDay(text) {
+  const t = String(text ?? '');
+  const m = /\((\d{4})(\d{2})(\d{2})\) 회의록/.exec(t) ?? /\((\d{4})-(\d{2})-(\d{2})\) · /.exec(t);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+}
 export function kitaDay(e) {
   return (/\|(\d{4}-\d{2}-\d{2})$/.exec(String(e?.id ?? '')) ?? /조사개시\s+(\d{4}-\d{2}-\d{2})/.exec(String(e?.text ?? '')) ?? [])[1] ?? null;
 }
@@ -1669,7 +1675,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const council = String(e.council ?? '').replace(/의회$/, '');
     // 11-13 기자 결정: 한 단계 내림(A→B, B→C). 그날 A 16건 중 7건이 포항시의회 회의록 발언이었고 단독감이 없었다(11-12 한정어업 건은 접음).
     push(e.tier === 'A' ? 'B' : 'C', W['council-minutes'], { kind: e.kind ?? '지방의회 회의록', id: e.id, date: e.detectedAt, company: e.company,
-      fact: e.text, url: e.url ?? undefined, check: hint(e.company, [word], [], council ? [council] : []) });
+      // 대조 시작일은 회의 날짜(11-30): 강원도의회 11-23 회의록이 11-28에 감지돼 '11-25 이후'만 찾았다 — 지역 기사는 회의 당일·이튿날 나온다
+      fact: e.text, url: e.url ?? undefined, check: withSince(hint(e.company, [word], [], council ? [council] : []), minutesDay(e.text)) });
   }
 
   // 국회 회의록: 수집기 A(사건 낱말 + 회의일 14일 안)를 B로(지방의회 회의록과 같이 한 단계 내림 — 새 감시라 기자 판정이 쌓일 때까지). 의원 질의는 주장
@@ -1681,7 +1688,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // 기사는 위원회 이름을 안 쓸 때가 많아 대조 필수 낱말로 넣지 않는다(지방의회는 의회 이름 필수)
     // B: 국정감사 서면질의·답변서가 올라온 날 한 줄(11-18) — 그대로 B
     push(['A', 'B'].includes(e.tier) ? 'B' : 'C', W['assembly-minutes'], { kind: e.kind ?? '국회 회의록', id: e.id, date: e.detectedAt, company: e.company || undefined,
-      fact: e.text, url: e.url ?? undefined, check: hint(e.company, [word, '국회']) });
+      // 회의록은 회의 날짜부터(11-30, 지방의회와 같다). 서면질의·답변서·보고서는 올라온 날 처음 공개라 감지 시각 그대로
+      fact: e.text, url: e.url ?? undefined, check: e.kind === '국회 회의록' ? withSince(hint(e.company, [word, '국회']), minutesDay(e.text)) : hint(e.company, [word, '국회']) });
   }
 
   // 노조 성명·보도자료: 사망·사고·파업·매각·분할·가처분 등 A, 그 밖 B(이름이 본문에만 있으면 한 단계 내림). 노조 발표는 한쪽 주장

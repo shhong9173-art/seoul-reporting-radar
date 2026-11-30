@@ -5452,6 +5452,7 @@ test('지방의회 회의록(council-minutes): 키 없으면 미설정(0건 아�
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hit = items.items.find((x) => x.id === 'clik:CLIKC1');
   assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must], ['기아', ['불법'], ['화성시']]);
+  assert.equal(hit.check.since, '2026-10-20');   // 11-30: 대조 시작일은 회의 날짜(감지 시각 아님)
   const k = await call('kr_official', { section: 'council' }, opts);
   assert.match(k.text, /- A · 2026-10-20 · 화성시의회 제300회 본회의 · 기아 · 안건 1\. 시정에 관한 질문\n   대목: 「김의원: 화성시 우정읍 기아 오토랜드/);
   assert.match(k.text, /원문: 회의록 번호 CLIKC1\(국회도서관 지방의정포털 검색\)/);
@@ -5485,6 +5486,8 @@ test('국회 회의록(assembly-minutes): 미설정은 0건 아님, A는 레이�
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hit = items.items.find((x) => x.id === a.id);
   assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must], ['현대제철', ['중단', '국회'], undefined]);
+  assert.equal(hit.check.since, '2026-11-09');   // 11-30: 회의록은 회의 날짜부터
+  assert.equal(items.items.find((x) => x.id === 'napdoc:150001')?.check?.since, undefined);   // 서면질의·답변서는 올라온 날(처음 공개) 그대로
   const k = await call('kr_official', { section: 'assembly' }, opts);
   assert.match(k.text, /\[국회 회의록 · 열린국회정보 위원회·국정감사 회의록 · 확인 [^\]]+\] 1건\n원천: 열린국회정보 회의록\(위원회·국정감사\) ok\(지켜보는 회의록 12, 새 12, 읽음 12\/12, 파일 아직 안 올라옴 3\(날마다 다시 — 0건 아님\)\) · 위원회 산업통상자원중소벤처기업·정무\(소위 포함\)\n국정감사 서면질의·답변서\(회의록 부록\): 지켜보는 국정감사 회의 29곳 중 부록 올라옴 0 — 아직 안 올라옴\(0건 아님\)\n국정감사 결과·처리결과보고서: 지켜보는 위원회 목록 61건 · 새 1 · 읽음 1 · 파일 아직 안 열림 1\(날마다 다시\)\n/);
   assert.match(k.text, /- A · 2026-11-09 · 산업통상자원중소벤처기업위원회 위원회 회의록 · 현대제철 · 안건 1\. 2027년도 예산안\n   대목: 「62쪽 · 산업통상부장관 김정관 · 현대제철 당진/);
