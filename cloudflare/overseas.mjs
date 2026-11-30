@@ -2,6 +2,7 @@
 // and domestic official sources (factory registry, gazette legislative notices).
 // Data arrives through the bearer ingest; tools read it only on the private connector path.
 import { ageNote, readFeed } from './screen.mjs';
+import { runFailNote } from './gh_runs.mjs';
 import { storeOp } from './store.mjs';
 import { kstMD, maintenanceMemo } from './stack_memo.mjs';
 import { clampInt, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
@@ -26,7 +27,9 @@ export async function usComments(ctx, args) {
   }
   const failed = (doc.checks ?? []).filter((c) => c.status !== 'ok');
   const rows = (doc.items ?? []).filter((x) => matches(q, x.company, x.submitter, x.docketTitle) && (!onlyNew || x.isNew));
+  const runNote = await runFailNote(ctx, 'us-comments.yml', doc.generatedAt);
   const out = [`미 연방 규제 의견서(regulations.gov) · 최근 ${doc.lookbackDays}일 · 출입처 명의 ${rows.length}건 · 수집 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `질의 ${(doc.checks ?? []).length - failed.length}/${(doc.checks ?? []).length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.map((c) => `${c.company}(${c.error ?? c.status})`).join(', ')}` : ''} · 키 ${doc.keyType}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
@@ -58,7 +61,9 @@ async function ustrSection(ctx, q, onlyNew, limit) {
   const bad = (doc.checks ?? []).filter((c) => c.status === 'failed');
   const gaps = [s.waiting ? `본문 대기 ${s.waiting}건(다음 실행)` : '', s.scan ? `스캔본이라 글자를 못 뽑은 것 ${s.scan}건` : '', s.failed ? `읽기 실패 ${s.failed}건` : '',
     ...bad.map((c) => `${c.source} 실패(${c.error ?? ''})`)].filter(Boolean);
+  const runNote = await runFailNote(ctx, 'us-ustr.yml', doc.generatedAt);
   const out = [`\n[${name} · 최근 ${doc.lookbackDays ?? 45}일 게시분 · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)}] ${rows.length}건(감시 시작 뒤 새로 게시 ${fresh}건)`,
+    ...(runNote ? [runNote] : []),
     `원천: regulations.gov의 USTR 의견서 ${s.known ?? '?'}건 첨부 본문 · 한국 언급 ${s.korea ?? '?'}건 · 그중 출입 업종 대목 ${s.items ?? '?'}건${gaps.length ? ` · 미확인(0건 아님): ${gaps.join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
