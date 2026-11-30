@@ -267,6 +267,8 @@ class Runs(unittest.TestCase):
         first = self.go()
         self.assertEqual(first["counts"]["articleReview"], {"unsupported_source": 1})
         self.assertTrue(any(c["source"] == "기사 본문" and c.get("hosts") for c in first["checks"]))
+        body = next(c for c in first["checks"] if c["source"] == "기사 본문")
+        self.assertEqual(body["pendingWhy"], "본문 파서 없는 언론사 1 — 제목만 대조, 다음 실행에서 다시")   # 11-30: 한도 탓이 아님
         self.article = base
         doc = self.go(previous=first)                                  # 하루 안이라도 못 읽은 것은 다시 읽는다
         self.assertEqual(doc["counts"]["articleReview"], {"context_linked": 1})
