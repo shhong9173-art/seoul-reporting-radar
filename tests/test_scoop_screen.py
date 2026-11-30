@@ -548,6 +548,12 @@ class Screen(unittest.TestCase):
         plain = {**art, "title": "LG화학은 제외, 포스코·KG스틸·유니드는 관세 유지…日 반덤핑 최종 결정"}
         verdict, ev = s.judge(c, channels([plain]), now=now)
         self.assertEqual((verdict, ev[0]["why"][:4]), ("미보도 후보", "본문에만"))
+        # 필수 낱말이 있는 항목(사업장 지명 등)은 묶음 기사도 본문에 그 낱말이 있어야 관련 보도(11-30)
+        c_must = {**c, "must": ["울산"]}
+        verdict, ev = s.judge(c_must, channels([art]), now=now)
+        self.assertEqual((verdict, ev[0]["why"][:4]), ("미보도 후보", "본문에만"))
+        verdict, _ = s.judge(c_must, channels([{**art, "text": art["text"] + " 울산 공장 제품이다."}]), now=now)
+        self.assertEqual(verdict, "관련 보도 있음")
         self.assertEqual(s.roundup_title("리콜 12만3000건"), "")      # 큰 수·숫자 뒤 낱말은 묶음이 아님
         self.assertEqual(s.roundup_title("수출 2.5건"), "")
         self.assertEqual(s.roundup_title("반덤핑 3건 확정"), "3건")
