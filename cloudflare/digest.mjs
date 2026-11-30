@@ -1,7 +1,7 @@
 // radar_today: one private digest over the eleven private watches. It reads what the collectors already stored
 // (no new fetching), keeps what is new since a cutoff, and ranks it. Failed or stale watches are listed first:
 // their silence is "미확인", not "nothing new".
-import { FAIL_TRACK_START, readFeed, weekdayHours } from './screen.mjs';
+import { FAIL_TRACK_START, readFeed, readFeeds, weekdayHours } from './screen.mjs';
 import { storeOp } from './store.mjs';
 import { EXCLUDING, alertBeforeArticle, entryLabel, loadLedger, matchHandled } from './handled.mjs';
 import { dispatchHealth } from './dispatch.mjs';
@@ -2109,7 +2109,7 @@ export async function radarItems(request, env, deps = {}) {
   const nowMs = ctx.now.getTime();
   const hours = clampInt(new URL(request.url).searchParams.get('hours'), 1, 168, 72);
   const cut = nowMs - hours * 3600000;
-  const docs = Object.fromEntries(await Promise.all(WATCHES.map(async (w) => [w.feed, await readFeed(ctx, w.feed)])));
+  const docs = await readFeeds(ctx, WATCHES.map((w) => w.feed));
   const { rows: fb } = await storeOp(ctx, 'feedback.latest', {});
   const judged = new Map(fb.map((r) => [r.item_id, r.verdict]));
   const items = collect(docs, cut, kstDate(cut), { now: nowMs, maint: maintenanceMemo(fb) })
@@ -2211,7 +2211,7 @@ export function evidenceNote(e, verdict) {
 
 // id → how radar_today would show it now (watch, kind, tier, short title). Used to label judgments.
 export async function itemIndex(ctx) {
-  const docs = Object.fromEntries(await Promise.all(WATCHES.map(async (w) => [w.feed, await readFeed(ctx, w.feed)])));
+  const docs = await readFeeds(ctx, WATCHES.map((w) => w.feed));
   const index = new Map();
   for (const x of collect(docs, 0, '', { all: true })) {
     if (!x.id || index.has(x.id)) continue;
@@ -2225,7 +2225,7 @@ export async function itemIndex(ctx) {
 // radar_health(기자 전용)에도 감시의 수집 상태를 싣는다 — 11-29: 굴뚝 측정(CleanSYS 0줄)·한전 전자입찰(접속 시간 초과)·태국 무역구제 실패 동안
 // radar_health 첫 줄은 '문제 0곳'(공개 원천만 센다)이었고, 감시 상태는 radar_today 맨 위에만 있었다
 export async function watchHealthLines(ctx) {
-  const docs = Object.fromEntries(await Promise.all(WATCHES.map(async (w) => [w.feed, await readFeed(ctx, w.feed)])));
+  const docs = await readFeeds(ctx, WATCHES.map((w) => w.feed));
   return { lines: health(ctx, docs), total: WATCHES.length };
 }
 
@@ -2634,7 +2634,7 @@ export async function radarTodayData(ctx, args) {
   const q = String(args.company ?? '').trim();
   const limit = clampInt(args.limit, 1, 60, 15);
   const showC = args.include_minor === true || args.include_minor === 'true';
-  const docs = Object.fromEntries(await Promise.all(WATCHES.map(async (w) => [w.feed, await readFeed(ctx, w.feed)])));
+  const docs = await readFeeds(ctx, WATCHES.map((w) => w.feed));
   const { rows: fb } = await storeOp(ctx, 'feedback.latest', {});
   const judged = new Map(fb.map((r) => [r.item_id, r.verdict]));
   const maint = maintenanceMemo(fb);

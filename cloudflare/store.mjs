@@ -98,6 +98,14 @@ export class RadarStore {
   async fetch(request) {
     let op;
     try { op = await request.json(); } catch { return Response.json({ error: 'bad request' }, { status: 400 }); }
+    // 큰 저장분 읽기(11-30): 본문을 JSON 안의 문자열로 감싸 보내면 저장소 쪽에서 본문을 한 번 더(이스케이프해) 만들고, 워커 쪽에서도
+    // 겉 JSON을 풀며 본문을 한 번 더 만든다 — radar_today가 감시 44곳(전체 1,020만 자)을 한꺼번에 읽을 때 사본이 겹친다.
+    // 배포 뒤 운영 점검의 Cloudflare 1102(자원 한도, 11-22·24·26·30)를 줄이려고 본문을 그대로 돌려준다(없으면 404)
+    if (op?.action === 'blobs.raw') {
+      const row = this.all('SELECT body, updated_at FROM blobs WHERE name = ?', op.args?.name)[0];
+      return row ? new Response(row.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'x-updated-at': String(row.updated_at) } })
+        : new Response(null, { status: 404 });
+    }
     try {
       return Response.json(await this.run(op));
     } catch (e) {
@@ -286,6 +294,16 @@ export class RadarStore {
 
 export async function storeOp(ctx, action, args) {
   return call(ctx, action, args);
+}
+
+// 저장분 본문을 그대로(글자) 받는다 — { body, updated_at } 또는 null. blobs.get과 같은 결과를 사본 없이(11-30)
+export async function storeRaw(ctx, name) {
+  if (!ctx.env?.STORE) throw new Error('저장소(Durable Object) 바인딩 없음');
+  const stub = ctx.env.STORE.get(ctx.env.STORE.idFromName('reporter'));
+  const r = await stub.fetch('https://store.internal/op', { method: 'POST', body: JSON.stringify({ action: 'blobs.raw', args: { name }, now: ctx.now.toISOString() }) });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`store HTTP ${r.status}`);
+  return { body: await r.text(), updated_at: r.headers.get('x-updated-at') };
 }
 
 async function call(ctx, action, args) {

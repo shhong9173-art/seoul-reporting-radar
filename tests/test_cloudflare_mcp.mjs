@@ -5201,6 +5201,18 @@ test('다가오는 해외 판정(11-30): 호주 공개기록(기자 컴퓨터 �
   assert.doesNotMatch((await call('trade_remedies', { section: 'ahead' }, opts)).text, /호주 공개기록은 기자 컴퓨터 수집/);
 });
 
+test('저장소 blobs.raw(11-30): 본문을 JSON 문자열로 감싸지 않고 그대로 — blobs.get과 같은 글자, 없으면 null', async () => {
+  const { storeRaw, storeOp } = await import('../cloudflare/store.mjs');
+  const ctx = { env: { STORE: storeBinding() }, now: NOW };
+  assert.equal(await storeRaw(ctx, 'nothing'), null);
+  const body = JSON.stringify({ schema: 'x/v1', text: '따옴표 " 와 역슬래시 \\ 그리고 줄바꿈\n', n: [1, 2, 3] });
+  await storeOp(ctx, 'blobs.put', { name: 'raw-test', body });
+  const got = await storeRaw(ctx, 'raw-test');
+  assert.equal(got.body, body);
+  assert.equal(got.body, (await storeOp(ctx, 'blobs.get', { name: 'raw-test' })).row.body);
+  assert.ok(got.updated_at);
+});
+
 test('EU 세이프가드 재심(11-30): 개시 공고 문장의 보통 종료 — 재심 겹말 없이, 근거는 규정상 시한이 아니라 공고 문장', async () => {
   const opts = PRIVATE();
   const env = opts.env;
