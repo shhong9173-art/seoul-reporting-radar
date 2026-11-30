@@ -316,6 +316,12 @@ class Capture(unittest.TestCase):
         verdict, best, _ = r.match({"title": "[단독분석] 철강 4사 AI 전환 투자, 현대제철·포스코가 택한 길", "companies": ["현대제철", "포스코"],
                                     "published": "2026-11-28T06:00:00+09:00"}, items)
         self.assertEqual(verdict, "같은 회사 항목만")
+        # 분석 기사는 사건 낱말이 겹쳐도 '먼저 잡은 후보'로 잇지 않는다(포스코 공장등록 '철강재·열연' ↔ '철강 4사')
+        fac = items + [r.mem("kr-official", "fac:1", ["포스코"], "공장 새 등록 (주)포스코 철강재, 열연, 후판 생산 공장", "2026-10-26T22:18:00+09:00")]
+        v2, best2, n2 = r.match({"title": "[단독분석] 철강 4사 AI 전환 투자, 현대제철·포스코가 택한 길", "companies": ["현대제철", "포스코"],
+                                 "published": "2026-11-28T06:00:00+09:00"}, fac)
+        self.assertEqual((v2, best2["why"], n2), ("같은 회사 항목만", [], 3))
+        self.assertEqual(r.match({"title": "[단독] 포스코, 열연 공장 새로 짓는다", "companies": ["포스코"], "published": "2026-11-28T06:00:00+09:00"}, fac)[0], "먼저 잡은 후보")
         self.assertTrue(r.has_word("HVDC", "LS Cable HVDC order"))
         self.assertFalse(r.has_word("EV", "EVENT DEVELOPMENT"))
         self.assertTrue(r.has_word("해저케이블", "해저케이블법인"))
