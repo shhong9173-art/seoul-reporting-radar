@@ -933,6 +933,17 @@ class NpsVotes(unittest.TestCase):
         self.assertEqual((chk["status"], top, len(items)), ("failed", 800, 1))   # 실패는 미확인 — 저장분 그대로
         self.assertIn("HTTP 503", chk["error"])
 
+    def test_numbering_reset_reads_more_and_remembers_new_top(self):
+        cfg = flat_cfg()
+        pages = {p: [nps_row(40 - (p - 1) * 10 - i, f"회사{p}{i}(주)", "99999", "2027/01/10") for i in range(10)] for p in range(1, 5)}
+        pages[3][2] = nps_row(18, "현대제철(주)", "00402", "2027/01/09")
+        sess = FakeSession(nps_routes(pages))
+        items, top, chk = w.nps_votes(cfg, NOW, {"npsVotes": [], "npsTopNo": 812}, w.Http(sess, sleep=lambda s: None, gap=0))
+        self.assertEqual([c[2]["pageIndex"] for c in sess.calls if c[1] == w.NPS_LIST], [1, 2, 3, 4, 5])   # 5쪽은 빈 쪽(끝)
+        self.assertEqual((top, [x["companies"] for x in items]), (40, [["현대제철"]]))
+        self.assertEqual(chk["status"], "partial")
+        self.assertIn("번호가 다시 매겨짐", chk["error"])
+
     def test_holding_companies_by_code(self):
         cfg = json.loads(json.dumps(CFG))
         items, _, _ = w.nps_votes(cfg, NOW, None, http(nps_routes({1: [nps_row(10, "(주)엘에스", "00626", "2026/03/20", "정기주총"),
