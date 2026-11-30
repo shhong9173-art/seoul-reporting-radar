@@ -77,7 +77,17 @@ const TW = [
   [/韓國|南韓/, '한국'], [/中國大陸/, '중국'], [/越南/, '베트남'], [/印尼/, '인도네시아'], [/印度/, '인도'], [/馬來西亞/, '말레이시아'],
   [/泰國/, '태국'], [/巴西/, '브라질'], [/烏克蘭/, '우크라이나'],
 ];
-const LANG = { 'tw-ad-cases': ['대만 중국어', TW], 'tw-ad-now': ['대만 중국어', TW], 'vn-trav': ['베트남어', VI], 'id-kadi': ['인도네시아어', ID], 'th-trade': ['태국어', TH], 'tr-rg': ['튀르키예어', TR], 'eu-merger': ['영어', EUM] };
+// 멕시코 관보(DOF) 제목 — 'cuotas compensatorias'는 멕시코 법에서 반덤핑·상계 관세를 함께 이르는 말
+const ES = [
+  [/examen de vigencia/i, '일몰(효력) 재심'], [/elusi[oó]n/i, '우회 조사'], [/revisi[oó]n/i, '재심'], [/declara el inicio|resoluci[oó]n de inicio|se acepta la solicitud/i, '조사 개시'],
+  [/preliminar/i, '예비 판정'], [/resoluci[oó]n final/i, '최종 판정'], [/conclu(?:ye|si[oó]n)/i, '종결'], [/cuotas? compensatorias?/i, '반덤핑·상계 관세(멕시코 용어)'],
+  [/antidumping|discriminaci[oó]n de precios/i, '반덤핑'], [/subvenci/i, '보조금'], [/salvaguarda/i, '세이프가드'],
+  [/Impuestos Generales de Importaci/i, '일반수입세 관세표(LIGIE) 개정 고시'], [/arancel/i, '관세율'], [/cupo/i, '할당(쿼터)'],
+  [/recubiert/i, '도금 강판'], [/rolad[ao] en fr[ií]o/i, '냉연'], [/rolad[ao] en caliente/i, '열연'], [/inoxidable/i, '스테인리스'], [/tuber[ií]a|tubos?\b/i, '강관'],
+  [/placa/i, '후판'], [/alambr[oó]n/i, '선재'], [/acero/i, '철강'], [/veh[ií]culos?|autom[oó]vil/i, '자동차'], [/neum[aá]tic|llantas?\b/i, '타이어'],
+  [/Corea/i, '한국'], [/China/i, '중국'], [/Jap[oó]n/i, '일본'], [/Vietnam/i, '베트남'], [/Estados Unidos/i, '미국'], [/Taip[eé]i|Taiw[aá]n/i, '대만'],
+];
+const LANG = { 'mx-dof': ['스페인어', ES], 'tw-ad-cases': ['대만 중국어', TW], 'tw-ad-now': ['대만 중국어', TW], 'vn-trav': ['베트남어', VI], 'id-kadi': ['인도네시아어', ID], 'th-trade': ['태국어', TH], 'tr-rg': ['튀르키예어', TR], 'eu-merger': ['영어', EUM] };
 
 // pageId·글 → '베트남어 낱말 풀이: 범위 재심(대상 품목 범위) · 신청서 접수 · 반덤핑 · 도금강판 · 한국 · 중국' (없으면 '')
 export function foreignGloss(pageId, text) {

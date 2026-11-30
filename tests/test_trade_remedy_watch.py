@@ -724,6 +724,22 @@ class TaiwanTables(unittest.TestCase):
         self.assertEqual([e["text"] for e in ev2], ["冷軋扁軋非方向性電磁鋼品 — 韓國 中國大陸 115.12.1 經濟部產業損害調查認定"])
 
 
+class MexicoGazette(unittest.TestCase):
+    def test_index_lines_korea_and_tariff_schedule_only(self):
+        import json
+        import re
+        page = next(p for p in json.loads((Path(__file__).resolve().parents[1] / "data" / "trade_remedy_pages.json").read_text())["pages"] if p["id"] == "mx-dof")
+        # 11-30 탐침: SIDOF 첫 화면 = 그날 목차, 같은 제목이 링크 두 개로
+        raw = ('<div><h3>SECRETARIA DE ECONOMIA</h3><ul>'
+               '<li><a href="/notas/5805623">Resolución final del procedimiento administrativo de revisión de las cuotas compensatorias impuestas a las importaciones de aceros planos recubiertos originarias de la República Socialista de Vietnam</a></li>'
+               '<li><a href="/notas/5805815">Resolución final del procedimiento administrativo de revisión de las cuotas compensatorias impuestas a las importaciones de aceros planos recubiertos originarias de la República Socialista de Vietnam</a></li>'
+               '<li><a href="/notas/5806001">Resolución preliminar del procedimiento administrativo de investigación antidumping sobre las importaciones de placa de acero originarias de la República de Corea</a></li>'
+               '<li><a href="/notas/5806002">Decreto por el que se modifica la Tarifa de la Ley de los Impuestos Generales de Importación y de Exportación</a></li>'
+               '</ul></div>')
+        lines = w.keyed(w.korea_lines(raw, re.compile(page["pattern"], re.I)))
+        self.assertEqual(sorted(lines.values()), ["/notas/5806001", "/notas/5806002"])
+
+
 class PagePattern(unittest.TestCase):
     def test_vietnamese_word_for_korea(self):
         import re
