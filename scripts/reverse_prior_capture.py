@@ -548,6 +548,9 @@ def nouns(title):
     return {w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", t) if w not in STOP and not re.fullmatch(r"\d+", w)}
 
 
+NOT_A_FACT_SCOOP = re.compile(r"[\[(【]\s*단독\s*(?:분석|인터뷰|기고|칼럼|대담|르포|기획|진단|해설)\s*[\])】]")
+
+
 def match(article, items):
     """Best radar item for an article: same group company first seen before publication, ranked by event overlap."""
     pub = parse_time(article.get("published"))
@@ -564,6 +567,9 @@ def match(article, items):
     names = {c for c in comps | set(article.get("companies") or []) if len(c) >= 2}
     words = {w for w in nouns(title) - comps if not any(n in w for n in names)}
     same = [m for m in items if comps & set(m["companies"]) and pub - dt.timedelta(days=LOOKBACK_DAYS) <= m["seen"] < pub]
+    # 11-30: 「[단독분석] 철강 4사 AI 전환 투자…」가 낱말(공장·생산·철강)만 겹친 ROZE AI 공시·포스코 공장등록(32일 앞)과 '먼저 잡은 후보'가
+    # 됐다. 분석·인터뷰·기고는 새 사실을 처음 알린 기사가 아니라 레이더가 먼저 잡을 사건이 없다 — 같은 회사 항목만 센다
+    not_fact = bool(NOT_A_FACT_SCOOP.search(title))
     tplaces = places_in(title)
     best, best_score = None, 0
     concept_words = {w for w in words if any(name in concepts and re.search(ko, w) for name, ko, _ in CONCEPTS)}
@@ -574,7 +580,7 @@ def match(article, items):
         if m.get("url"):
             pool.setdefault(doc_key(m["url"]), []).append(m["text"])
     foreign_site = bool(FOREIGN_SITE.search(title)) and not places_in(title) & set(KR_PLACES)
-    for m in same:
+    for m in ([] if not_fact else same):
         if foreign_site and m["source"] in DOMESTIC_SOURCES:
             continue   # 해외 공장·법인 기사 ↔ 국내 장소 항목(11-21 ①) — 같은 회사 항목으로만 센다
         if m["source"] in AWARD_SOURCES and (not ABROAD.search(title) or DOMESTIC_BUYER.search(title)):
@@ -613,7 +619,7 @@ def match(article, items):
     # 품목 항목(11-11): 무역위 조사처럼 회사 이름이 없는 항목은 기사 제목·첫 문단(lead)에 그 품목 이름이 그대로 있고 제목이 무역구제
     # 기사일 때만 같은 사건으로 본다. 11-06 「[단독] LG화학, 수입산 점착제 원료 반덤핑 조사 신청」(첫 문단 '아크릴산 2-에틸헥실') ↔
     # 11-05 무역위 새 조사 '아크릴산 2-에틸헥실'이 '같은 회사 항목만'으로 남았다(Claude가 이 항목으로 발제를 추천해 쓴 기사).
-    if not (best and best_score >= 2) and "관세·무역구제" in concepts:
+    if not not_fact and not (best and best_score >= 2) and "관세·무역구제" in concepts:
         body = f"{title} {article.get('lead') or ''}"
         prods = [m for m in items if m.get("products") and pub - dt.timedelta(days=LOOKBACK_DAYS) <= m["seen"] < pub
                  and any(p in body for p in m["products"])]
