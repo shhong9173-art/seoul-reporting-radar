@@ -13,7 +13,9 @@ on:
       - '.github/workflows/customs-tenday.yml'
   schedule:
     # Published on Korean 1st/11th/21st; 11:30 KST = 02:30 UTC
-    - cron: '30 2 1,11,21 * *'
+    # 12-01: 11-21 19:08 실행은 11월 1~10일까지만 받았다 — 공공데이터포털 API가 관세청 발표(21일)보다 늦게 1~20일을 올려, 다음 정기 실행(12-01)까지
+    # 열흘 동안 한 구간 늦은 값이 남았다. 발표 다음 두 날(주말 발표 밀림 포함)에도 다시 받는다.
+    - cron: '30 2 1,2,3,11,12,13,21,22,23 * *'
   workflow_dispatch:
 
 permissions:
