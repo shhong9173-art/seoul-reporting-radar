@@ -20,7 +20,7 @@ import { allowedUrl, binaryKind, dartViewerDocs, relayKey } from '../cloudflare/
 import { foreignGloss } from '../cloudflare/gloss.mjs';
 import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, weekdayHours } from '../cloudflare/screen.mjs';
 import { dueAt, newsDue, nextSlot, runSchedule } from '../cloudflare/dispatch.mjs';
-import { failStreak, mergeRuns, pollDue } from '../cloudflare/gh_runs.mjs';
+import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { cleanOutput, cleanSummary, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
@@ -6542,6 +6542,40 @@ test('GitHub 실행 실패 감시: 매시 00·30분에 main 실행을 읽어 쌓
   const none = PRIVATE();
   await runSchedule(none.env, new Date('2026-11-07T16:00:00Z'), { fetch: async () => { throw new Error('must not call'); } });
   assert.match((await call('radar_today', {}, { ...none, now: new Date('2026-11-07T16:05:00Z') })).text, /GitHub 실행 상태\(30분마다 확인\): 워커에 GITHUB_DISPATCH_TOKEN 없음/);
+});
+
+test('GitHub 연속 실패 까닭(11-30 미 의견서 HTTP 500 ×30): 마지막 실패 실행의 주석·실패 단계를 한 번 읽어 radar_today 줄에', async () => {
+  assert.equal(pickReason([{ annotation_level: 'warning', message: 'Node.js 20 is deprecated. The following actions …' },
+    { annotation_level: 'failure', message: 'Process completed with exit code 1.' },
+    { annotation_level: 'notice', title: 'us-comments', message: '질의 정상 0/30 · 출입처 의견서 0건(신규 0) · 키 api.data.gov · 실패 이유 HTTP 500 ×30' }]),
+  'us-comments: 질의 정상 0/30 · 출입처 의견서 0건(신규 0) · 키 api.data.gov · 실패 이유 HTTP 500 ×30');
+  assert.equal(pickReason([{ annotation_level: 'failure', message: 'Process completed with exit code 1.' }]), null);
+  assert.equal(pickReason(null), null);
+  const run = (id, at, c) => ({ id, path: '.github/workflows/us-comments.yml', name: 'US Regulatory Comments Watch', run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, '2026-11-27T05:03:00Z', 'success'), run(2, '2026-11-29T11:37:00Z', 'failure'), run(3, '2026-11-29T23:20:00Z', 'failure')];
+  const seen = [];
+  const fetch = async (url) => {
+    seen.push(url);
+    if (url.includes('/actions/runs?')) return Response.json({ workflow_runs: list });
+    if (url.includes('/actions/runs/3/jobs')) return Response.json({ jobs: [{ id: 77, conclusion: 'failure', steps: [{ name: 'Set up job', conclusion: 'success' }, { name: 'Collect (counts-only log)', conclusion: 'failure' }] }] });
+    if (url.includes('/check-runs/77/annotations')) return Response.json([{ annotation_level: 'failure', message: 'Process completed with exit code 1.' },
+      { annotation_level: 'notice', title: 'us-comments', message: '질의 정상 0/30 · 실패 이유 HTTP 500 ×30' }]);
+    return new Response(null, { status: 204 });
+  };
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  await runSchedule(opts.env, new Date('2026-11-30T00:00:00Z'), { fetch });
+  const t = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-11-30T00:05:00Z') })).text;
+  assert.match(t, /⚠ GitHub 실행 2회 연속 실패: US Regulatory Comments Watch\(us-comments\.yml\) [^\n]* — 이 프로그램이 만드는 결과는 그 성공 때 것, 그 뒤 0건은 미확인 · 마지막 실패 단계 「Collect \(counts-only log\)」 로그: us-comments: 질의 정상 0\/30 · 실패 이유 HTTP 500 ×30/);
+  // 같은 실행은 다시 읽지 않는다
+  const before = seen.filter((u) => u.includes('/jobs') || u.includes('/annotations')).length;
+  await runSchedule(opts.env, new Date('2026-11-30T00:30:00Z'), { fetch });
+  assert.equal(seen.filter((u) => u.includes('/jobs') || u.includes('/annotations')).length, before);
+  // 새 실패 실행이면 그 실행 것으로(읽기 실패면 까닭 없이 줄만)
+  list.push(run(4, '2026-11-30T00:20:00Z', 'failure'));
+  await runSchedule(opts.env, new Date('2026-11-30T01:00:00Z'), { fetch });
+  const t2 = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-11-30T01:05:00Z') })).text;
+  assert.match(t2, /3회 연속 실패: US Regulatory Comments Watch/);
+  assert.doesNotMatch(t2, /마지막 실패 단계/);
 });
 
 test('GitHub 연속 실패(11-24 Auto Desk 19회): 남긴 8번이 전부 실패면 "8회 이상", 기자 전용 radar_health에도 싣고 문제 수에 센다', async () => {
