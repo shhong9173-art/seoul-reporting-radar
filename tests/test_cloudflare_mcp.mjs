@@ -7005,6 +7005,13 @@ test('주간 판정(11-21): 목록에서 빠진 항목도 id 앞말로 감시를
   assert.equal(watchByPrefix('fr:2026-23802'), '무역구제');
   assert.equal(watchByPrefix('trafile:AD0071:1272'), '무역구제');
   assert.equal(watchByPrefix('uk-tra:No. AD0071 Case Hot-rolled'), '무역구제');
+  assert.equal(watchByPrefix('my-miti:Cold Rolled Stainless Steel'), '무역구제');
+  assert.equal(watchByPrefix('sa-gaft:Epoxy'), '무역구제');
+  assert.equal(watchByPrefix('tw-ad-cases:冷軋扁軋非方向性電磁鋼品 — 韓國'), '무역구제');
+  assert.equal(foreignGloss('tw-ad-cases', '特定聚醯胺薄膜 — 中國大陸 115.11.24 延長傾銷最後認定期間至116.1.11'),
+    '대만 중국어 낱말 풀이: 최종 판정 기한 연장 · 폴리아미드 필름 · 중국 · 115.11.24 = 2026-11-24(민국 연도) (번역 아님 — 누가 거는 조치인지·문장 뜻은 원문)');
+  assert.equal(foreignGloss('tw-ad-now', '碳鋼鋼板 中國大陸 巴西 韓國 5.80%～ 80.50% 105.08.22～116.09.13'),
+    '대만 중국어 낱말 풀이: 탄소강 강판 · 한국 · 중국 · 브라질 · 105.08.22 = 2016-08-22(민국 연도) (번역 아님 — 누가 거는 조치인지·문장 뜻은 원문)');
   assert.equal(watchByPrefix('tsb:HMA:doc:26-EM-019G'), '미국 리콜(NHTSA 전체)');
   assert.equal(watchByPrefix('cl:75138653'), '미국 소송·ITC');
   assert.equal(watchByPrefix('ted:655836-2026'), '해외 발주처 낙찰');

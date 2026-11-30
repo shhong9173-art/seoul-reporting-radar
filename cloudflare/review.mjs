@@ -176,7 +176,8 @@ const PREFIX = { stk: 'kr-stacks', stkmaint: 'kr-stacks', stkgone: 'kr-stacks', 
   dcp: 'dart-counterparty', st: 'kr-stats', cs: 'kr-stats', kaida: 'kr-stats', eia: 'kr-official', admrul: 'kr-official', ma: 'kr-insolvency', nap: 'assembly-minutes',
   nar: 'assembly-minutes', odi: 'us-recalls', uspto: 'trademarks', euipo: 'trademarks', bills: 'assembly-bills', fss: 'kr-exec-check', pipc: 'kr-exec-check', pipcd: 'kr-exec-check',
   tra: 'trade-remedy', 'au-trn': 'trade-remedy', 'au-epr': 'trade-remedy', cbsa: 'trade-remedy', citt: 'trade-remedy', 'in-dgtr': 'trade-remedy', 'in-dgtr-cvd': 'trade-remedy',
-  'vn-trav': 'trade-remedy', 'id-kadi': 'trade-remedy', 'tr-rg': 'trade-remedy' };
+  'vn-trav': 'trade-remedy', 'id-kadi': 'trade-remedy', 'tr-rg': 'trade-remedy', 'my-miti': 'trade-remedy', 'sa-gaft': 'trade-remedy',
+  'tw-ad-cases': 'trade-remedy', 'tw-ad-now': 'trade-remedy' };
 // 감시 목록(WATCHES) 밖 이름으로 화면에 뜨는 갈래 — 자동차리콜센터 무상점검·수리는 kr_fuel 문서 안의 따로 이름(digest FREE_REPAIR)
 const PREFIX_LABEL = { grts: '국내 무상점검·수리' };
 export function watchByPrefix(id) {

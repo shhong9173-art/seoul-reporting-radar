@@ -948,6 +948,23 @@ BLOCK_END = re.compile(r"(?i)<br\s*/?>|</(?:p|tr|li|div|h\d|dt|dd|td|th|summary|
 ROW_CAP = 400
 
 
+def titled_tables(raw):
+    """사건마다 표 하나, 품목 이름은 표 바로 앞 문단인 목록(대만 관무서 近年調查案件 — 11-30 탐침: 표 21개, 품목명이 표 앞 <p>).
+    표의 각 줄 앞에 그 품목 이름 칸을 끼워, 한국이 든 줄이 어느 사건인지 줄 글자만으로 알게 한다."""
+    out, pos = [], 0
+    for m in re.finditer(r"(?is)<table\b.*?</table>", raw):
+        before = raw[max(pos, m.start() - 1500):m.start()]
+        chunks = [plain(c) for c in BLOCK_END.split(before)]
+        title = next((c for c in reversed(chunks) if c), "")
+        body = m.group(0)
+        if title and len(title) <= 60:
+            cell = "<td>" + html.escape(title) + " —</td>"
+            body = re.sub(r"(?i)(<tr\b[^>]*>)", lambda t: t.group(1) + cell, body)
+        out.append(raw[pos:m.start()] + body)
+        pos = m.end()
+    return "".join(out) + raw[pos:]
+
+
 def korea_lines(raw, rx=None, capped=None):
     """Lines that mention Korea — table rows, list items, headings, paragraphs, link texts — with the first link inside.
     rx: the page's own word for Korea (베트남 'Hàn Quốc' 등); default 'korea'.
@@ -1147,6 +1164,8 @@ def foreign_pages(pages, previous, now, *, get=None, sleep=time.sleep, relay_tok
                        **({"rowCap": old["rowCap"]} if old.get("rowCap") else {}))
             out.append(rec)
             continue
+        if p.get("tableTitle"):
+            raw = titled_tables(raw)
         capped = set()
         lines = dict(list(keyed(korea_lines(raw, re.compile(p["pattern"], re.I) if p.get("pattern") else None, capped)).items())[:200])
         rec.update(status="ok", lines=lines, checkedAt=now.isoformat(timespec="seconds"), parser=LINE_PARSER, rowCap=ROW_CAP)

@@ -691,6 +691,39 @@ class LongRows(unittest.TestCase):
         self.assertTrue(ev2[0]["url"].endswith("/case/2"))
 
 
+class TaiwanTables(unittest.TestCase):
+    # 11-30 탐침(대만 관무서 近年調查案件) 모양 그대로: 품목명 <p> 다음 사건 표, 국가 칸은 rowspan으로 맨 윗줄에만
+    RAW = ('<div><p>特定聚醯胺薄膜</p></div><table><tr><th>涉案國家</th><th>公告日期</th><th>摘要</th></tr>'
+           '<tr><td rowspan="2"><p>中國大陸</p></td><td>115.11.24</td><td>延長傾銷最後認定期間至116.1.11</td></tr>'
+           '<tr><td>115.6.1</td><td>傾銷初步調查認定</td></tr></table>'
+           '<p>應訴申請表 odt檔案</p><p>冷軋扁軋非方向性電磁鋼品</p><table><tr><th>涉案國家</th><th>公告日期</th><th>摘要</th></tr>'
+           '<tr><td rowspan="3"><p>韓國</p> <p>中國大陸</p></td><td>{top}</td><td>{what}</td></tr>'
+           '<tr><td>115.9.15</td><td>傾銷最後調查認定</td></tr>'
+           '<tr><td>115.1.19</td><td>傾銷問卷</td><td><a href="/x/q">韓國出口商問卷(中文版)</a></td></tr></table>')
+    PAGE = {"id": "tw-ad-cases", "country": "대만", "label": "대만 관무서 반덤핑 조사 사건(近年調查案件)", "tableTitle": True,
+            "url": "https://web.customs.gov.tw/singlehtml/717?cntId=cus1_79267_717", "pattern": "韓國|南韓|大韓民國|korea"}
+
+    def test_rows_carry_the_case_title(self):
+        import re
+        raw = w.titled_tables(self.RAW.format(top="115.9.15", what="不接受涉案出口商所提具結"))
+        lines = w.korea_lines(raw, re.compile(self.PAGE["pattern"], re.I))
+        self.assertIn("冷軋扁軋非方向性電磁鋼品 — 韓國 中國大陸 115.9.15 不接受涉案出口商所提具結", lines)
+        self.assertFalse(any("聚醯胺" in k for k in lines))  # 한국 없는 사건
+        self.assertEqual(w.korea_lines(self.RAW.format(top="115.9.15", what="x"), re.compile("韓國")).get("冷軋扁軋非方向性電磁鋼品 — 韓國 中國大陸 115.9.15 x"), None)
+
+    def test_a_new_step_on_a_korea_case_is_a_new_line(self):
+        now = dt.datetime(2026, 11, 30, 15, tzinfo=dt.timezone.utc)
+        mk = lambda raw: (lambda url, **k: type("R", (), {"status_code": 200, "text": raw, "content": raw.encode(), "headers": {}, "url": url})())  # noqa: E731
+        first = self.RAW.format(top="115.9.15", what="不接受涉案出口商所提具結")
+        pages, ev = w.foreign_pages([self.PAGE], None, now, get=mk(first), sleep=lambda s: None)
+        self.assertEqual(ev, [])  # 첫 실행은 기준선
+        nxt = first.replace('<tr><td rowspan="3"><p>韓國</p> <p>中國大陸</p></td><td>{}</td>'.format("115.9.15"),
+                            '<tr><td rowspan="4"><p>韓國</p> <p>中國大陸</p></td><td>115.12.1</td><td>經濟部產業損害調查認定</td></tr><tr><td>115.9.15</td>')
+        self.assertNotEqual(nxt, first)
+        pages2, ev2 = w.foreign_pages([self.PAGE], {"pages": pages}, now + dt.timedelta(days=1), get=mk(nxt), sleep=lambda s: None)
+        self.assertEqual([e["text"] for e in ev2], ["冷軋扁軋非方向性電磁鋼品 — 韓國 中國大陸 115.12.1 經濟部產業損害調查認定"])
+
+
 class PagePattern(unittest.TestCase):
     def test_vietnamese_word_for_korea(self):
         import re
