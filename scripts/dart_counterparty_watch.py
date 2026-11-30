@@ -222,8 +222,26 @@ def rest_window(now, holidays=None):
     return off(k) or (k.hour < 8 and off(k - dt.timedelta(days=1)))
 
 
-def list_filings(get, sleep, key, now):
-    bgn = (now.date() - dt.timedelta(days=DAYS - 1)).strftime("%Y%m%d")
+def window_start(now, holidays=None):
+    """공시검색 창 시작일: 어제(DAYS-1일 전)와 바로 앞 평일 중 이른 날. 11-30(월) 10:50·11:02·11:10 실행: 창이 일·월이라 목록이
+    18~23줄(금요일 실행 476줄) — '형식 변경 의심(급감)'으로 떴고, 금요일 마지막 실행(19:50) 뒤 공시는 월요일 창에 없었다.
+    이미 연 공시는 seen으로 다시 열지 않는다."""
+    if holidays is None:
+        try:
+            holidays = frozenset(json.loads(HOLIDAYS_FILE.read_text(encoding="utf-8")).get("dates") or [])
+        except (OSError, ValueError):
+            holidays = frozenset()
+    k = (now.astimezone(KST) if now.tzinfo else now).date()
+    day = k - dt.timedelta(days=1)
+    for _ in range(14):
+        if not (day.weekday() >= 5 or day.isoformat() in holidays):
+            break
+        day -= dt.timedelta(days=1)
+    return min(k - dt.timedelta(days=DAYS - 1), day)
+
+
+def list_filings(get, sleep, key, now, holidays=None):
+    bgn = window_start(now, holidays).strftime("%Y%m%d")
     end = now.date().strftime("%Y%m%d")
     rows, errors = [], []
     for ty in ("B", "I"):
@@ -269,7 +287,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
     unread_from = (now - dt.timedelta(days=UNREADABLE_DAYS)).strftime("%Y%m%d")
     unreadable = [u for u in prev.get("unreadable") or [] if isinstance(u, dict) and str(u.get("date") or "") >= unread_from]
     first = not prev.get("baselineAt")
-    rows, errors = list_filings(get, sleep, key, now)
+    rows, errors = list_filings(get, sleep, key, now, holidays)
     cand = [x for x in rows if KIND.search(x.get("report_nm") or "") and not SKIP_KIND.search(x.get("report_nm") or "")
             and not beats_in(x.get("corp_name") or "") and x.get("rcept_no") not in seen]
     cand.sort(key=lambda x: (0 if DEAL.search(x["report_nm"]) else 1, x["rcept_no"]), reverse=False)
@@ -339,7 +357,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
     keep = (now - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
     failed_list = bool(errors) and not rows
     rest = {"restDay": True} if rest_window(now, holidays) else {}
-    status = "failed" if failed_list else "partial" if (errors or doc_errors or pending) else "complete"
+    status = "failed" if failed_list else "partial" if (errors or doc_errors or pending or not_ready) else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "baselineAt": prev.get("baselineAt") or stamp,
             "checks": [{"source": "OpenDART 공시검색(시장 전체 B·I)", "status": "failed" if failed_list else "partial" if errors else "ok",
                         "returned": len(rows), **rest, **({"error": "; ".join(errors[:4])} if errors else {})},

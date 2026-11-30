@@ -212,6 +212,20 @@ class Run(unittest.TestCase):
         self.assertEqual((doc["docFails"], doc["checks"][1]["status"]), ({}, "ok"))
         self.assertEqual(len(doc["unreadable"]), 1)                # 남긴 제목은 보관 기간 동안 그대로
 
+    def test_window_reaches_back_to_the_last_weekday_11_30(self):
+        # 11-30(월) 10:50: 창이 일·월이라 목록 18줄(금요일 476줄) — '형식 변경 의심(급감)', 금요일 19:50 뒤 공시도 창 밖이었다
+        mon = dt.datetime(2026, 11, 30, 10, 50, tzinfo=KST)
+        self.assertEqual(w.window_start(mon, frozenset()), dt.date(2026, 11, 27))                       # 금요일부터
+        self.assertEqual(w.window_start(mon + dt.timedelta(days=1), frozenset()), dt.date(2026, 11, 30))   # 화요일은 어제부터
+        self.assertEqual(w.window_start(mon + dt.timedelta(days=1), frozenset({"2026-11-30"})), dt.date(2026, 11, 27))   # 월요일 공휴일
+        get, calls = fake(ROWS[:1])
+        w.run(mon, None, key="k", get=get, sleep=lambda s: None, holidays=frozenset())
+        self.assertEqual({c[1]["bgn_de"] for c in calls if c[0] == w.LIST_API}, {"20261127"})
+        # 원문 대기(파일 없음, 세 번 전)만 남은 실행도 전체 상태는 partial
+        no_doc = R(content="<result><status>014</status></result>".encode())
+        g2 = lambda url, params=None, headers=None, timeout=None: (get(url, params) if url == w.LIST_API else no_doc)
+        self.assertEqual(w.run(NOW, None, key="k", get=g2, sleep=lambda s: None)["status"], "partial")
+
     def test_attachment_only_corrections_stop_at_first_no_doc_11_30(self):
         # 11-30 운영: 세 번 '파일 없음'으로 그만 부른 공시 5건이 모두 [첨부정정] — 그동안 실행마다 '공시 원문 일부 실패'가 이어졌다
         rows = [dict(ROWS[0], report_nm="[첨부정정]주요사항보고서(유형자산양도결정)"), ROWS[1]]
