@@ -1,18 +1,111 @@
 {
-  "generatedAt": "2026-11-30T08:13:12+09:00",
-  "dartSourceGeneratedAt": "2026-11-30T08:13:01+09:00",
-  "newsIndexSourceGeneratedAt": "2026-11-30T08:13:11+09:00",
+  "generatedAt": "2026-12-01T08:14:29+09:00",
+  "dartSourceGeneratedAt": "2026-12-01T08:14:11+09:00",
+  "newsIndexSourceGeneratedAt": "2026-12-01T08:14:28+09:00",
   "status": "bounded_unlinked_correction_history_for_reporter_review",
-  "corrections": 1,
-  "totalHistoricalCandidateDocs": 1,
-  "historicalDocumentsRetrieved": 1,
+  "corrections": 2,
+  "totalHistoricalCandidateDocs": 2,
+  "historicalDocumentsRetrieved": 2,
   "requestBound": 8,
-  "requestsAttempted": 1,
+  "requestsAttempted": 2,
   "verifiedSameContractHistory": 0,
   "confirmedScoops": 0,
   "approvedArticles": 0,
   "limitations": "Past same-company/type/date filings are UNLINKED candidates, not contract continuity. Matching amounts are not legal identity. Google News indexes do not constitute article fulltext/same-revision prior reporting proof. All past corrections remain published, not current scoops.",
   "items": [
+    {
+      "id": "DART:20261130800749",
+      "receiptNo": "20261130800749",
+      "company": "세아제강",
+      "officialDate": "20261130",
+      "category": "공급계약",
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800749",
+      "referenceDateFromCorrection": "20251223",
+      "historyScope": "official_same_issuer_event_type_on_filing_reference_date_ONLY",
+      "linkageVerified": false,
+      "olderOfficialCandidateCount": 1,
+      "candidateCountInvalidOrRejected": 0,
+      "retrievalsAttempted": 1,
+      "priorOfficialCandidateDocuments": [
+        {
+          "receiptNo": "20251223800497",
+          "officialDate": "20251223",
+          "reportTitle": "단일판매ㆍ공급계약체결              ",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251223800497",
+          "relationshipStatus": "UNLINKED_same_company_category_reference_date",
+          "sameContractVerified": false,
+          "priorDocumentRetrieved": true,
+          "matchingTextRows": 0,
+          "conflictingTextRows": 1,
+          "unlinkedComparisons": [
+            {
+              "field": "contract_end",
+              "currentAmendmentField": "5. 계약기간 종료일",
+              "currentIssuerSaidBefore": "2026-11-30",
+              "priorCandidatePublishedValue": "2026-09-30",
+              "priorCandidateSaidBefore": null,
+              "currentIssuerSaidAfter": "2026-12-31",
+              "priorCandidateField": "contract_end",
+              "literalValuesMatch": false,
+              "sameContractVerified": false,
+              "previouslyReportedInMediaVerified": false,
+              "contractEffectVerified": false,
+              "basis": "unlinked_same_issuer_event_type_date_candidate_only"
+            }
+          ],
+          "priorCandidateKind": "prior_filing_official_terms",
+          "priorCandidateTableStatus": "historical_full_document_terms",
+          "priorCandidateExplicitOriginReferenceStatus": "not_an_amendment",
+          "priorCandidateExplicitOriginReceipt": null,
+          "priorCandidateExplicitOriginVerifiedInIssuerList": false,
+          "currentAmendmentLinkedToThisOrigin": false,
+          "priorIssuerDeclaredRevisions": [],
+          "status": "previous_candidate_official_document_inspected"
+        }
+      ],
+      "pressEvidence": {
+        "status": "index_checked_not_fulltext",
+        "olderIndexedArticles": [
+          {
+            "title": "세아제강지주, 세아윈드 풍력 계약에 숨통…출자 부담 덜까 - IB토마토",
+            "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE1xSi1HdHpXRF9qSjBrMHBWRjF2dnRlV2txOEE5UU9teW9ydHJ6dmVkaVlSaWpmR2MxVy1waFltUTZpUi1MLVVuczRTR2l4UXJYRExsZ0lxX2J0WnFKYjVUUm43ZXZuTXJmQVE?oc=5",
+            "indexedPublishedAt": "2026-11-23T14:58:00+09:00",
+            "sameRevisionVerified": false,
+            "sameContractVerified": false,
+            "originalArticleFulltextRead": false
+          },
+          {
+            "title": "세아제강 STS강관, 공장 생산량 개선·신시장 개척도 속도↑ - 철강금속신문",
+            "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE5nNlctZ2oySnpxQTFxenZaUG9JYmhjMmlSVzdTb1NPcHpwb3RlREdDTVlSQWZfNElDc0hSN0tORUF4NTllU3FYNUFoVEM5OEJSRkNadXBqWEIySC00NGxHbGRqVVNsa1pPdFE?oc=5",
+            "indexedPublishedAt": "2026-11-19T17:00:00+09:00",
+            "sameRevisionVerified": false,
+            "sameContractVerified": false,
+            "originalArticleFulltextRead": false
+          },
+          {
+            "title": "세아제강, 캐나다 천연가스 프로젝트 강관 공급계약 2개월 연장 - 페로타임즈",
+            "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE05TkgtWTNQaWwwaUpFamhpQzlkSmp2SWdRZGV4Sy1xU0pNMGJhY0ZVLXhMNW1tc3ZmM2EwejFqWVVZY19KS3hJd2hadVY4aUp0Q2hEMDlZd2ltNUVwR0VfbjB6VDJEU2JONlg5Ug?oc=5",
+            "indexedPublishedAt": "2026-09-29T16:00:00+09:00",
+            "sameRevisionVerified": false,
+            "sameContractVerified": false,
+            "originalArticleFulltextRead": false
+          }
+        ],
+        "coverageOfSameRevisionVerified": false,
+        "articleFulltextRead": false
+      },
+      "editorialStatus": "previous_candidate_values_review_only",
+      "revisionFirstReportedAfterPreviousCoverageVerified": false,
+      "realCommercialImpactVerified": false,
+      "confirmedExclusive": false,
+      "approvedForPitch": false,
+      "nextVerification": [
+        "해당 회사·공시 유형의 다른 문서는 동일 계약이 아닐 수 있으므로 원공시 접수번호·동일 계약명·정정 근거를 먼저 확인",
+        "정정문이 밝힌 전후 금액·기간이 과거 어느 정정 시점의 기재인지 공시 이력 원문으로 검증",
+        "색인 기사 후보의 전문을 읽어 이번 변경 내용까지 기보도됐는지 확인",
+        "실제 발생한 계약조건·납품 실적·기업 영향에 대해 홍보팀이 확인 가능한 공개 사실만 질문"
+      ]
+    },
     {
       "id": "DART:20261116802608",
       "receiptNo": "20261116802608",
@@ -65,24 +158,7 @@
       ],
       "pressEvidence": {
         "status": "index_checked_not_fulltext",
-        "olderIndexedArticles": [
-          {
-            "title": "범한메카텍, 두산에너빌리티와 고정자 장기공급 계약 - 경남일보",
-            "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTE9lU0lNUzRKUlI0TS1sZ2tIQWx0MVpHTml0c0lraWVkZUt5WTl6cVliZU9BTnA1Ni1PTEgyR21tWjBTMzFsaUJTcVZNMUVVbU8tUUgwNFJCV05CZDhOYU5hNjBfa2ZvSF9WVEZF?oc=5",
-            "indexedPublishedAt": "2026-09-27T16:00:00+09:00",
-            "sameRevisionVerified": false,
-            "sameContractVerified": false,
-            "originalArticleFulltextRead": false
-          },
-          {
-            "title": "두산에너빌 “체코 원전 기자재 공급 계약은 유지, 대우건설이 논의 없이 입장문 배포” - Chosunbiz",
-            "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxQUVpmLUNLSkJDajlTZGkyYWJ1cU9rbUMtalQ2eHlKRGViYTY0WjRRaVpPT0RPcl9Dcmt4T3hhNnloU19fQkJQMzU4LTlYMkhhMUxCZE5RTWZVZlFNWWhSTFczRW5PTE5wM3dNZVFKaWV5c1Q3U1NtOU1tdHlhRFdISl9SbkbSAZgBQVVfeXFMTUtaYVQtQk5wWVpuVndpV0NXT3AzV3J3WjktVEZhWThybzNsN0V2R1VjSkdJZXJrbktDRWVVS2VBVEttLVVTTlh4a3F2cWhabEFzQTcwZkdoSXU3X3lndUJDWllmcnNSQ0dqV3FwdkZHaWJIay1JREI2NjRBWGxtTS1wbS16N2NrUEx3cTF5WkZLRVQ5ZVdHd3g?oc=5",
-            "indexedPublishedAt": "2026-10-29T16:00:00+09:00",
-            "sameRevisionVerified": false,
-            "sameContractVerified": false,
-            "originalArticleFulltextRead": false
-          }
-        ],
+        "olderIndexedArticles": [],
         "coverageOfSameRevisionVerified": false,
         "articleFulltextRead": false
       },
