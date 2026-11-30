@@ -1110,6 +1110,43 @@ def turkey_gazette(old, now, *, get=None, sleep=time.sleep, days=3):
     return dict(list(lines.items())[-200:]), errors, seen[-400:], listed, opened
 
 
+# 캐나다 관보 2부(Canada Gazette Part II, 11-30 기자 '새 원천은 언제든지 환영'): 철강 품목관세(surtax)·쿼터(TRQ) 명령은 관세위원회 판정이 아니라
+# 내각 명령(Order)으로 관보 2부에 나온다 — 'Order Amending the Order Imposing a Surtax on the Importation of Certain Steel Goods'(SOR/2026-119:
+# 비CUSMA FTA 상대(한국 포함) 2024년 물량 75% 쿼터·초과분 50%). 격주 수요일 호 목차에서 제목에 철강·알루미늄·한국·쿼터가 든 줄만.
+CA_YEAR = "https://gazette.gc.ca/rp-pr/p2/{y}/index-eng.html"
+CA_ISSUE = re.compile(r"""href=["']((?:https://gazette\.gc\.ca)?/rp-pr/p2/\d{4}/(\d{4}-\d{2}-\d{2})/html/index-eng\.html)["']""", re.I)
+CA_TITLE = re.compile(r"\bsteel\b|\balumin(?:i)?um\b|\bKorea|tariff rate quota", re.I)
+CA_PARSER = "ca-gazette-v1"
+CA_ISSUES = 2   # 격주 발행 — 최근 두 호(약 4주)
+
+
+def ca_gazette(now, *, get=None, sleep=time.sleep):
+    """올해(1월 초면 작년도) 관보 2부 호 목록 → 최근 CA_ISSUES호 목차에서 CA_TITLE이 든 줄 {'YYYY-MM-DD 캐나다 관보 2부 — 줄': 주소}."""
+    errors, issues = [], {}
+    for y in (now.year, now.year - 1) if now.month == 1 else (now.year,):
+        raw, err = get_text(CA_YEAR.format(y=y), get=get, timeout=40)
+        if err:
+            errors.append(f"{y} 호 목록 {err}")
+            continue
+        for href, day in CA_ISSUE.findall(raw):
+            issues.setdefault(day, urljoin("https://gazette.gc.ca/", href))
+    lines, read = {}, 0
+    for day in sorted(issues, reverse=True)[:CA_ISSUES]:
+        sleep(1.0)
+        raw, err = get_text(issues[day], get=get, timeout=40)
+        if err:
+            errors.append(f"{day} 목차 {err}")
+            continue
+        read += 1
+        got = korea_lines(raw, CA_TITLE)
+        for t, href in got.items():
+            if any(t != k and t in k for k in got):   # 링크 글자만 든 줄은 번호(SOR/…)까지 든 같은 줄에 맡긴다
+                continue
+            href = href or next((h for k, h in got.items() if k != t and k in t and h), None)
+            lines[f"{day} 캐나다 관보 2부 — {t}"] = urljoin(issues[day], href) if href else issues[day]
+    return lines, errors, len(issues), read
+
+
 def foreign_pages(pages, previous, now, *, get=None, sleep=time.sleep, relay_token=None, browser=None):
     prev = {p["id"]: p for p in (previous or {}).get("pages", []) if isinstance(p, dict)}
     out, events = [], []
@@ -1142,6 +1179,20 @@ def foreign_pages(pages, previous, now, *, get=None, sleep=time.sleep, relay_tok
             rec.update(status="partial" if errs else "ok", lines=lines, docs=docs, checkedAt=now.isoformat(timespec="seconds"), parser=TR_PARSER,
                        note=f"관보 목록 {listed}일 · 새로 연 무역구제 고시 {opened}건", **({"error": "; ".join(errs[:2])} if errs else {}))
             if old.get("parser") == TR_PARSER:
+                for t in new_lines(lines, old.get("lines")):
+                    events.append({"id": f"{p['id']}:{t[:80]}", "pageId": p["id"], "country": p["country"], "label": p["label"],
+                                   "text": t, "url": lines[t] or p["url"], "detectedAt": now.isoformat(timespec="seconds")})
+            out.append(rec)
+            continue
+        if p.get("via") == "ca-gazette":
+            lines, errs, listed, read = ca_gazette(now, get=get, sleep=sleep)
+            if not read:
+                rec.update(status="failed", error="; ".join(errs[:2]) or "관보 목차 못 읽음", lines=old.get("lines", {}), parser=old.get("parser"))
+                out.append(rec)
+                continue
+            rec.update(status="partial" if errs else "ok", lines=lines, checkedAt=now.isoformat(timespec="seconds"), parser=CA_PARSER,
+                       note=f"관보 2부 호 {listed}개 중 최근 {read}호 목차", **({"error": "; ".join(errs[:2])} if errs else {}))
+            if old.get("parser") == CA_PARSER:
                 for t in new_lines(lines, old.get("lines")):
                     events.append({"id": f"{p['id']}:{t[:80]}", "pageId": p["id"], "country": p["country"], "label": p["label"],
                                    "text": t, "url": lines[t] or p["url"], "detectedAt": now.isoformat(timespec="seconds")})
