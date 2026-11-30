@@ -170,7 +170,10 @@ class Run(unittest.TestCase):
             return answers.get(params["rcept_no"]) or R(content=z(DOCS[params["rcept_no"]]))
         doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None)
         check = doc["checks"][1]
-        self.assertEqual((check["status"], check["error"]), ("partial", "원문 읽기 실패 4건(DART 014 파일 없음 2 · DART 020 요청 제한 초과 1 · HTTP 503 1)"))
+        # 11-30: 'DART 014 파일 없음'(세 번 전)은 실패가 아니라 대기(pending·pendingWhy) — 다른 실패만 '원문 읽기 실패'
+        self.assertEqual((check["status"], check["error"]), ("partial", "원문 읽기 실패 2건(DART 020 요청 제한 초과 1 · HTTP 503 1)"))
+        self.assertEqual((check["pending"], check["notReady"]), (2, 2))
+        self.assertIn("아직 파일을 안 줌", check["pendingWhy"])
         self.assertEqual(sorted(doc["seen"]), ["20261026800562"])       # 실패한 공시는 다음 실행에 다시
         self.assertEqual(w.doc_error_reason(200, b"<html>oops</html>"), "ZIP 아닌 응답")
         self.assertEqual(w.doc_error_reason(200, b""), "빈 응답")
@@ -222,6 +225,12 @@ class Run(unittest.TestCase):
         self.assertEqual([(u["rceptNo"], u["tries"], u.get("attachOnly")) for u in doc["unreadable"]], [(rows[0]["rcept_no"], 1, True)])
         self.assertIn(rows[0]["rcept_no"], doc["seen"])
         self.assertIn("[첨부정정]", doc["checks"][1]["note"])
+        # 11-30: 다른 공시의 '파일 없음'만 남은 실행은 실패가 아니라 대기 — 오류 없이 pending(수집 상태 '원문 대기', 연속 실패에 안 셈)
+        rows2 = [dict(ROWS[0], report_nm="단일판매ㆍ공급계약체결"), ROWS[1]]
+        get2 = lambda url, params=None, headers=None, timeout=None: (R({"status": "000", "total_page": 1, "list": rows2} if params["pblntf_ty"] == "I" else {"status": "013"})
+                                                                    if url == w.LIST_API else no_doc if params["rcept_no"] == rows2[0]["rcept_no"] else R(content=z(DOCS[params["rcept_no"]])))
+        c = w.run(NOW, None, key="k", get=get2, sleep=lambda s: None)["checks"][1]
+        self.assertEqual((c["status"], c.get("error"), c["pending"], c["notReady"]), ("partial", None, 1, 1))
         # 다른 실패(HTTP 503)는 첨부정정이어도 횟수에 안 들고 다시 본다
         flaky = lambda url, params=None, headers=None, timeout=None: (get(url, params) if url == w.LIST_API else R(content=b"", status=503))
         doc2 = w.run(NOW, None, key="k", get=flaky, sleep=lambda s: None)

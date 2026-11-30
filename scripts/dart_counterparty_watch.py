@@ -273,7 +273,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
     cand = [x for x in rows if KIND.search(x.get("report_nm") or "") and not SKIP_KIND.search(x.get("report_nm") or "")
             and not beats_in(x.get("corp_name") or "") and x.get("rcept_no") not in seen]
     cand.sort(key=lambda x: (0 if DEAL.search(x["report_nm"]) else 1, x["rcept_no"]), reverse=False)
-    opened, doc_errors, pending, gave_up = 0, 0, max(0, len(cand) - DOC_BUDGET), 0
+    opened, doc_errors, pending, gave_up, not_ready = 0, 0, max(0, len(cand) - DOC_BUDGET), 0, 0
     reasons = {}
     for x in cand[:DOC_BUDGET]:
         sleep(PAUSE)
@@ -294,8 +294,14 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
                                    "date": x.get("rcept_dt"), "reason": why, "tries": n, "at": stamp, **({"attachOnly": True} if attach_only else {}),
                                    "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rc}"})
                 continue
-            doc_errors += 1
-            reasons[why] = reasons.get(why, 0) + 1
+            # 'DART 014 파일 없음'(세 번 전)은 실패가 아니라 대기다 — 11-30 10:50·11:02 실행: 월요일 아침 새 공시 후보 5건 중 4건이 014였고,
+            # 11-27부터 세 번 '파일 없음'으로 그만 부른 공시는 첨부정정 5건뿐(나머지 014는 뒤 실행에서 읽혔다). 실패로 세면 '공시 원문 —
+            # 5회 연속 실패'가 수집 상태 맨 위에 남는다. 다른 실패(HTTP 503·DART 020 등)는 그대로 실패
+            if n:
+                not_ready += 1
+            else:
+                doc_errors += 1
+                reasons[why] = reasons.get(why, 0) + 1
             fails[rc] = {"n": n, "date": x.get("rcept_dt") or now.strftime("%Y%m%d"), "reason": why,
                          "filer": x.get("corp_name"), "report": re.sub(r"\s+", " ", x.get("report_nm") or "").strip()}
             continue   # 다음 실행에 다시(본 것으로 치지 않음)
@@ -339,11 +345,14 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
                         "returned": len(rows), **rest, **({"error": "; ".join(errors[:4])} if errors else {})},
                        # 열어 볼 새 후보 공시(종류가 맞고 아직 안 본 것)가 없으면 0줄이 정상이다 — 사유를 적어 '형식 변경 의심'(조용한 0건 감시)에서 빼게 한다
                        # (11-23 radar_today: '공시 원문: 정상 응답인데 0줄, 이전 19·9·20·3줄' — 공시검색 목록은 정상이고 새 후보만 없던 실행)
-                       {"source": "공시 원문", "status": "partial" if (doc_errors or pending) else "ok", "returned": opened, **rest,
+                       {"source": "공시 원문", "status": "partial" if (doc_errors or pending or not_ready) else "ok", "returned": opened, **rest,
                         **({"note": f"새로 열어 볼 후보 공시 없음(공시검색 {len(rows)}건 중 거래·계약 종류의 새 공시 0건)"} if not cand and not errors else {}),
                         **({"error": f"원문 읽기 실패 {doc_errors}건("
                                      + " · ".join(f"{k} {n}" for k, n in sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0]))[:4]) + ")"} if doc_errors else {}),
-                        **({"pending": pending} if pending else {}),
+                        **({"pending": pending + not_ready} if (pending or not_ready) else {}),
+                        **({"notReady": not_ready, "pendingWhy": "DART 원문 API가 아직 파일을 안 줌(파일 없음 — 다음 실행에서 다시, "
+                                                                   f"{NO_DOC_TRIES}번째면 제목만 남김)" + (" · 실행당 읽기 한도" if pending else "")}
+                           if not_ready else {}),
                         **({"unreadable": gave_up, "note": f"원문 API가 {NO_DOC_TRIES}번(다른 실행) '파일 없음'이거나 그대로 공시검색 창에서 빠진 공시, 첨부만 고친 정정([첨부정정]·[첨부추가] — 본문 파일 없음) {gave_up}건은 더 부르지 않음 — 제목만 남김(거래상대 판정 못 함, 미확인)"}
                            if gave_up else {})}],
             "counts": {"listed": len(rows), "candidates": len(cand), "opened": opened, "matched": sum(1 for x in known.values() if x["firstSeen"] == stamp)},
