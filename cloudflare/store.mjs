@@ -96,6 +96,14 @@ export class RadarStore {
   all(query, ...params) { return this.sql.exec(query, ...params).toArray(); }
 
   async fetch(request) {
+    // 큰 저장분 쓰기(11-30): 본문을 JSON 안에 감싸지 않고 그대로 받는다(이름은 머리말) — 읽기 blobs.raw와 같은 까닭
+    const rawName = request.headers.get('x-blob-put');
+    if (rawName) {
+      const body = await request.text();
+      this.sql.exec(`INSERT INTO blobs (name, body, updated_at) VALUES (?, ?, ?)
+        ON CONFLICT(name) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`, rawName, body, request.headers.get('x-now') || new Date().toISOString());
+      return Response.json({ saved: true });
+    }
     let op;
     try { op = await request.json(); } catch { return Response.json({ error: 'bad request' }, { status: 400 }); }
     // 큰 저장분 읽기(11-30): 본문을 JSON 안의 문자열로 감싸 보내면 저장소 쪽에서 본문을 한 번 더(이스케이프해) 만들고, 워커 쪽에서도
@@ -294,6 +302,15 @@ export class RadarStore {
 
 export async function storeOp(ctx, action, args) {
   return call(ctx, action, args);
+}
+
+// 저장분 본문을 그대로 쓴다(11-30) — blobs.put과 같은 결과를 사본 없이
+export async function storeRawPut(ctx, name, body) {
+  if (!ctx.env?.STORE) throw new Error('저장소(Durable Object) 바인딩 없음');
+  const stub = ctx.env.STORE.get(ctx.env.STORE.idFromName('reporter'));
+  const r = await stub.fetch('https://store.internal/op', { method: 'POST', headers: { 'x-blob-put': name, 'x-now': ctx.now.toISOString() }, body });
+  if (!r.ok) throw new Error(`store HTTP ${r.status}`);
+  return { saved: true };
 }
 
 // 저장분 본문을 그대로(글자) 받는다 — { body, updated_at } 또는 null. blobs.get과 같은 결과를 사본 없이(11-30)

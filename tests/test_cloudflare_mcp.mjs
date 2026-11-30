@@ -5211,6 +5211,11 @@ test('저장소 blobs.raw(11-30): 본문을 JSON 문자열로 감싸지 않고 �
   assert.equal(got.body, body);
   assert.equal(got.body, (await storeOp(ctx, 'blobs.get', { name: 'raw-test' })).row.body);
   assert.ok(got.updated_at);
+  // 11-30: 쓰기도 본문 그대로(storeRawPut) — 읽으면 같은 글자, 갱신 시각은 ctx.now
+  const { storeRawPut } = await import('../cloudflare/store.mjs');
+  await storeRawPut(ctx, 'raw-test', body + ' ');
+  const again = await storeRaw(ctx, 'raw-test');
+  assert.deepEqual([again.body, again.updated_at], [body + ' ', NOW.toISOString()]);
 });
 
 test('EU 세이프가드 재심(11-30): 개시 공고 문장의 보통 종료 — 재심 겹말 없이, 근거는 규정상 시한이 아니라 공고 문장', async () => {
