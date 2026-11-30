@@ -160,7 +160,8 @@ export async function health(ctx) {
     for (const x of th) out.push(`[기자 전용] ⚠ ${x}`);
     // 11-30: 배포 뒤 운영 점검의 Cloudflare 1102(자원 한도) 가끔 실패 — 어느 저장분이 큰지(도구마다 통째로 읽는다). 크기만, 본문 없음
     const sz = await storeOp(ctx, 'blobs.sizes', { limit: 4 }).catch(() => null);
-    if (sz?.rows?.length) out.push(`[기자 전용] · 저장 크기 상위(워커 자원 한도 점검용): ${sz.rows.map((r) => `${r.name} ${(Number(r.n) / 1e6).toFixed(1)}M자`).join(' · ')}`);
+    if (sz?.rows?.length) out.push(`[기자 전용] · 저장 크기 상위(워커 자원 한도 점검용): ${sz.rows.map((r) => `${r.name} ${(Number(r.n) / 1e6).toFixed(1)}M자`).join(' · ')}`
+      + (sz.total ? ` · 전체 ${sz.total.count}개 ${(Number(sz.total.n) / 1e6).toFixed(1)}M자` : ''));
   }
   return textResult(out.join('\n'));
 }
