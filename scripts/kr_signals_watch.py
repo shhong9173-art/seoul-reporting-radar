@@ -902,6 +902,104 @@ def g2b_awards(cfg, key, now, previous, http):
 
 # ---------- run ----------
 
+# ---------- 국민연금 의결권 행사내역(기금운용본부 '주주권 행사내역' 국내 목록) ----------
+# 12-01 경쟁지 단독 역추적: 「[단독] 노르웨이 국부펀드, 현대모비스 램프 분할에 '반대'」(11-23)를 놓쳤다 — 큰 투자자의 의결권 행사는 공개
+# 기록이다. 국민연금은 출입처 주총 안건마다 찬성·반대·기권과 반대 사유를 누리집 목록(서버가 그린 표, robots.txt 없음)에 올린다
+# (12-01 확인: 현대모비스 11-24 임시주총 '분할계획서 승인' 기권·현대위아 11-27 '영업양도 승인' 기권 — 사유 '주식매수청구권 확보').
+# 목록 한 쪽 10건, 번호가 내림차순 — 지난 실행에서 본 번호가 나올 때까지 몇 쪽 더 읽는다(3월 정기주총 철에는 하루 수십 건).
+NPS = "https://fund.nps.or.kr"
+NPS_LIST = NPS + "/impa/edwmpblnt/getOHEF0007M0.do"
+NPS_DETAIL = NPS + "/impa/edwmpblnt/getOHEF0010M0.do"
+NPS_PAGES = 2            # 처음·평소
+NPS_GAP_PAGES = 15       # 지난 실행 번호가 안 보이면 여기까지
+NPS_KEEP_DAYS = 120
+_NPS_ROW = re.compile(r'<td class="no">\s*(\d+)\s*</td>\s*<td class="title">\s*<a href="javascript:fnc_goDetail\(([^)]*)\);?">(.*?)</a>\s*</td>'
+                      r'\s*<td>\s*([^<]*?)\s*</td>\s*<td>\s*([^<]*?)\s*</td>\s*<td>\s*([^<]*?)\s*</td>', re.S)
+_NPS_AGENDA = re.compile(r"^제\s*\d+(?:\s*-\s*\d+)*\s*호")
+
+
+def parse_nps_list(text):
+    rows = []
+    for m in _NPS_ROW.finditer(text or ""):
+        args = re.findall(r"'([^']*)'", m.group(2))
+        if len(args) != 5:
+            continue
+        day = re.sub(r"\D", "", m.group(5))
+        rows.append({"no": int(m.group(1)), "name": _cell(m.group(3)), "code": m.group(4).strip(), "kind": m.group(6).strip(),
+                     "meetingDate": f"{day[:4]}-{day[4:6]}-{day[6:8]}" if len(day) == 8 else m.group(5).strip(),
+                     "args": dict(zip(("edwmVtrtUseSn", "dataPvsnInstCdVl", "pblcnInstCdVl", "gmosYmd", "gmosKindCd"), args))})
+    return rows
+
+
+def parse_nps_detail(text):
+    """의결권 행사내역 표 → [{no, title, vote, reason, basis}] (의안번호 칸이 '제n호'인 줄만)."""
+    out = []
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", text or "", re.S):
+        cells = [_cell(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
+        if len(cells) >= 3 and _NPS_AGENDA.match(cells[0]):
+            out.append({"no": cells[0], "title": cells[1], "vote": cells[2], "reason": cells[3] if len(cells) > 3 else "",
+                        "basis": cells[4] if len(cells) > 4 else ""})
+    return out
+
+
+def nps_url(args):
+    from urllib.parse import urlencode
+    return f"{NPS_DETAIL}?{urlencode({**args, 'menuId': 'MN24000636'})}"
+
+
+def nps_votes(cfg, now, previous, http):
+    had = isinstance((previous or {}).get("npsVotes"), list)  # 이 구역 첫 실행은 모두 기준선(신규 표시 없음)
+    prev = {x["id"]: x for x in (previous or {}).get("npsVotes", []) if isinstance(x, dict) and x.get("id")}
+    seen_no = int((previous or {}).get("npsTopNo") or 0)
+    stamp = now.isoformat(timespec="seconds")
+    patterns = [(c, rx) for c, rx, rel in company_patterns(cfg) if not rel]
+    codes = (cfg.get("nps") or {}).get("codes") or {}
+    rows, errs = [], []
+    last = NPS_GAP_PAGES if seen_no else NPS_PAGES
+    for page in range(1, last + 1):
+        if page > NPS_PAGES and any(r["no"] <= seen_no for r in rows):
+            break
+        r, err = http.call("GET", NPS_LIST, params={"menuId": "MN24000636", "pageIndex": page})
+        if err:
+            errs.append(f"목록 {page}쪽 {err}")
+            break
+        got = parse_nps_list(r.text)
+        if not got:
+            if page == 1:
+                errs.append("목록 형식(행 없음)")
+            break
+        rows += got
+    gap = bool(seen_no) and bool(rows) and not errs and min(r["no"] for r in rows) > seen_no + 1 and len(rows) >= NPS_GAP_PAGES * 10
+    kept, read, detail_errs = dict(prev), 0, []
+    for x in rows:
+        names = sorted({c for c, rx in patterns if rx.search(_norm(x["name"]))} | {c for c, code in codes.items() if x["code"] == code})
+        if not names:
+            continue
+        iid = f"nps:{x['code']}:{x['meetingDate']}:{x['kind']}"
+        old = prev.get(iid)
+        if old and old.get("agenda"):
+            continue
+        d, err = http.call("GET", NPS_DETAIL, params={**x["args"], "menuId": "MN24000636"})
+        agenda = parse_nps_detail(d.text) if d is not None else []
+        read += 1
+        if err or not agenda:
+            detail_errs.append(f"{x['name']} {err or '표 없음'}")
+        kept[iid] = {"id": iid, "no": x["no"], "name": x["name"], "companies": names, "code": x["code"], "meetingDate": x["meetingDate"],
+                     "kind": x["kind"], "agenda": agenda, **({"detailError": err or "표 없음"} if (err or not agenda) else {}),
+                     "votes": sorted({a["vote"] for a in agenda}), "url": nps_url(x["args"]),
+                     "firstSeen": (old or {}).get("firstSeen") or stamp, "isNew": had and old is None}
+    keep_from = (now.date() - dt.timedelta(days=NPS_KEEP_DAYS)).isoformat()
+    items = sorted((v for v in kept.values() if str(v.get("firstSeen") or "")[:10] >= keep_from or str(v.get("meetingDate") or "") >= keep_from),
+                   key=lambda v: (v.get("firstSeen") or "", v.get("no") or 0), reverse=True)
+    errs += detail_errs[:3]
+    if gap:
+        errs.append(f"최신 {len(rows)}건 안에 지난 실행 번호가 없음 — 그 사이 일부 미확인")
+    status = "failed" if errs and not rows else ("partial" if errs else "ok")
+    top = max([r["no"] for r in rows] + [seen_no])
+    return items, top, {"source": "국민연금 의결권 행사", "status": status, "listed": len(rows), "read": read,
+                        "kept": sum(1 for v in items if v.get("isNew")), **({"error": "; ".join(errs)} if errs else {})}
+
+
 def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
     http = http or Http()
     stamp = now.isoformat(timespec="seconds")
@@ -913,7 +1011,8 @@ def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
     briefs, bcheck = briefing(cfg, now, previous, http)
     provs, rcheck = province(cfg, now, previous, http)
     awards, acheck = g2b_awards(cfg, g2b_key, now, previous, http)
-    checks = [fcheck, kcheck, mcheck, pcheck, bcheck, rcheck, acheck, *pchecks]
+    nps, nps_top, ncheck = nps_votes(cfg, now, previous, http)
+    checks = [fcheck, kcheck, mcheck, pcheck, bcheck, rcheck, acheck, ncheck, *pchecks]
     keep_from = (now - dt.timedelta(days=EVENT_KEEP_DAYS)).isoformat()
     events = [e for e in (previous or {}).get("events", []) if isinstance(e, dict) and e.get("detectedAt", "") >= keep_from]
     have = {e.get("id") for e in events}
@@ -923,7 +1022,7 @@ def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,
             "baselineSince": (previous or {}).get("baselineSince") or stamp,
             "decisions": decisions, "ftcSeen": seen, "kepco": bids, **({"kepcoAt": kcheck["lastOk"]} if kcheck.get("lastOk") else {}), "motir": releases, "ftcPress": press, "briefing": briefs, "briefingRead": bcheck.get("read", []),
-            "province": provs, "provinceRead": rcheck.get("read", []), "g2bAwards": awards, "prices": prices, "events": events[:400],
+            "province": provs, "provinceRead": rcheck.get("read", []), "g2bAwards": awards, "npsVotes": nps, "npsTopNo": nps_top, "prices": prices, "events": events[:400],
             "rules": ["공정위 의결서는 의결일과 파일 등록(파일번호 앞자리)이 다르다. 보도자료는 보통 의결 전후에 먼저 나오니 news_check로 선행 보도를 본다.",
                       "'발주처'는 출입처가 입찰을 낸 쪽(피해·구매자)이라는 뜻이다. 제재 대상(피심인)과 섞어 쓰지 않는다.",
                       "주문 발췌의 금액은 의결서에 적힌 그대로다. 합계·감경 전후는 원문에서 확인한다.",
@@ -933,6 +1032,7 @@ def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
                       "시·도 보도자료(울산·충남·전남광주)는 지자체 발표다. 투자 규모·일정은 회사 확인 전 지자체 주장으로 쓴다.",
                       "나라장터 낙찰은 계약 체결이 아니다. 낙찰자 이름이 같아도 사업자번호로 같은 회사인지 확인한다. 한전 자체 조달·수의계약은 이 목록에 없다.",
                       "산업통상부 보도자료는 공개 발표다. 단독 근거가 아니라 확인할 공식 변화이며, 첨부 파일명의 엠바고(조간·석간)를 지킨다.",
+                      "국민연금 의결권 행사내역은 기금운용본부 공개 기록이다(주총 뒤 올라오는 것이 많다 — 사전 공개인지는 게시 시점과 주총일로 본다). 반대 사유·근거 조항은 표에 적힌 그대로다.",
                       "원자재 가격은 KOMIS 게시값(같은 가격 기준·단위)이다. '이후 최고'는 조회 범위 안의 사실이고, 역대 최고가 아니다.",
                       "조회 실패는 0건이 아니라 미확인."],
             "confirmedScoops": 0}
@@ -962,10 +1062,11 @@ def main():
     bp = next(c for c in doc["checks"] if c["source"] == "정책브리핑 부처 보도자료")
     rp = next(c for c in doc["checks"] if c["source"] == "시·도 보도자료")
     ga = next(c for c in doc["checks"] if c["source"] == "나라장터 낙찰")
+    nv = next(c for c in doc["checks"] if c["source"] == "국민연금 의결권 행사")
     new_ev = sum(1 for e in doc["events"] if e["detectedAt"] == doc["generatedAt"])
     print(f"::notice title=kr-signals::공정위 의결서 {f['status']} 목록 {f.get('listed', 0)}건·의결 {f.get('decisions', 0)}건·전문 {f.get('read', 0)}건 읽음·"
           f"대기 {f.get('pending', 0)}·출입처 관련 {f.get('kept', 0)}건 · 한전 {k['status']} {k.get('kept', 0)}/{k.get('returned', 0)} · "
-          f"산업부 {m['status']} {m.get('kept', 0)}/{m.get('listed', 0)} · 공정위 보도 {fp['status']} {fp.get('kept', 0)}/{fp.get('listed', 0)} · 부처 보도 {bp['status']} {bp.get('kept', 0)}/{bp.get('listed', 0)} · 시·도 보도 {rp['status']} {rp.get('kept', 0)}/{rp.get('listed', 0)} · 나라장터 낙찰 {ga['status']} {ga.get('kept', 0)}/{ga.get('read', 0)} · 원자재 {sum(1 for c in p if c['status'] == 'ok')}/{len(p)} · 새 이벤트 {new_ev}")
+          f"산업부 {m['status']} {m.get('kept', 0)}/{m.get('listed', 0)} · 공정위 보도 {fp['status']} {fp.get('kept', 0)}/{fp.get('listed', 0)} · 부처 보도 {bp['status']} {bp.get('kept', 0)}/{bp.get('listed', 0)} · 시·도 보도 {rp['status']} {rp.get('kept', 0)}/{rp.get('listed', 0)} · 나라장터 낙찰 {ga['status']} {ga.get('kept', 0)}/{ga.get('read', 0)} · 국민연금 의결권 {nv['status']} 목록 {nv.get('listed', 0)}·출입처 상세 {nv.get('read', 0)}·신규 {nv.get('kept', 0)} · 원자재 {sum(1 for c in p if c['status'] == 'ok')}/{len(p)} · 새 이벤트 {new_ev}")
     errors = sorted({c.get("error") for c in doc["checks"] if c.get("error")})
     if errors:
         print(f"::notice title=kr-signals-errors::{', '.join(errors)[:400]}")

@@ -2603,7 +2603,7 @@ export async function krSignals(ctx, args) {
   const doc = await readFeed(ctx, 'kr-signals');
   if (!doc) return energy.length ? textResult([missing('공정위 의결서·한전 입찰·원자재 가격', '평일 08:30·15:20').content[0].text, ...energy].join('\n'), true) : missing('공정위 의결서·한전 입찰·원자재 가격', '평일 08:30·15:20');
   if (doc.broken) return textResult(['저장된 국내 신호 결과 형식 오류 — 미확인.', ...energy].join('\n'), true);
-  const section = ['ftc', 'ftc_press', 'kepco', 'g2b', 'motir', 'briefing', 'province', 'price'].includes(args.section) ? args.section : null;
+  const section = ['ftc', 'ftc_press', 'kepco', 'g2b', 'motir', 'briefing', 'province', 'price', 'nps'].includes(args.section) ? args.section : null;
   const q = String(args.company ?? '').trim();
   const days = clampInt(args.days, 1, 365, 60);
   const limit = clampInt(args.limit, 1, 60, 15);
@@ -2717,6 +2717,30 @@ export async function krSignals(ctx, args) {
       }
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 조달청 낙찰정보(자동). 낙찰은 계약 체결이 아니다 — 계약·납품은 나라장터 계약정보·회사로 확인. 한전 자체 조달·수의계약은 없음');
+    }
+  }
+  // 12-01: 국민연금 의결권 행사내역(기금운용본부 공개 목록) — 출입처 주총 안건별 찬성·반대·기권과 반대 사유
+  if (!section || section === 'nps') {
+    const nc = checks.find((c) => c.source === '국민연금 의결권 행사');
+    if (!Array.isArray(doc.npsVotes)) out.push('\n[국민연금 의결권 행사] 아직 수집 전 — 미확인(0건 아님)');
+    else {
+      const ndays = Math.min(days, 120);
+      const from = new Date(ctx.now.getTime() + 9 * 3600000 - ndays * 86400000).toISOString().slice(0, 10);
+      const rank = (x) => ((x.votes ?? []).includes('반대') ? 0 : (x.votes ?? []).some((v) => v !== '찬성') ? 1 : 2);
+      const rows = doc.npsVotes.filter((x) => (String(x.firstSeen ?? '').slice(0, 10) >= from || String(x.meetingDate ?? '') >= from)
+        && matches(q, x.name, ...(x.companies ?? []), ...(x.agenda ?? []).map((a) => a.title)))
+        .sort((a, b) => (section ? 0 : rank(a) - rank(b)) || String(b.firstSeen ?? '').localeCompare(String(a.firstSeen ?? '')) || (b.no ?? 0) - (a.no ?? 0));
+      out.push(`\n[국민연금 의결권 행사 · 출입처 주총 · 기금운용본부 공개 목록 · 최근 ${ndays}일 · 반대·기권 먼저] ${rows.length}건${nc?.error ? ` · 미확인(0건 아님): ${nc.error}` : ''}`);
+      for (const x of rows.slice(0, section ? limit : Math.min(limit, 5))) {
+        const odd = (x.agenda ?? []).filter((a) => a.vote !== '찬성');
+        out.push(`- ${x.isNew ? '[신규] ' : ''}${x.meetingDate} ${x.kind} · ${(x.companies ?? []).join('·')} (${x.name}) · 안건 ${(x.agenda ?? []).length}건 — ${(x.votes ?? []).join('·') || '표 미확인'} · 처음 본 날 ${String(x.firstSeen ?? '').slice(0, 10)}`);
+        for (const a of (odd.length ? odd : (x.agenda ?? [])).slice(0, 4)) out.push(`   ${a.no} ${a.title}: ${a.vote}${a.reason ? ` — 사유 「${a.reason}」` : ''}${a.basis ? ` (${a.basis})` : ''}`);
+        if (odd.length && (x.agenda ?? []).length > odd.length) out.push(`   그 밖 ${(x.agenda ?? []).length - odd.length}건 찬성`);
+        if (x.detailError) out.push(`   ⚠ 상세 표 못 읽음(${x.detailError}) — 원문에서 확인`);
+        out.push(`   원문: ${x.url}`);
+      }
+      if (!rows.length) out.push('없음');
+      out.push('   검증 상태: 국민연금 기금운용본부 공개 기록(자동). 주총 뒤 올라오는 것이 많다 — 사전 공개인지는 게시 시점·주총일로 본다. 반대 사유는 표 그대로, 같은 날 기사는 news_check');
     }
   }
   if (!section || section === 'province') {

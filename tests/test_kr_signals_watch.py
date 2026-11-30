@@ -846,13 +846,91 @@ class G2bAwards(unittest.TestCase):
         self.assertIn("결과코드 22", check["error"])
 
 
+def nps_row(no, name, code, day, kind="임시주총", sn=""):
+    return (f'<tr> <td class="no">{no}</td> <td class="title"><a href="javascript:fnc_goDetail(\'{sn}\',\'0095000\',\'{code}\',\'{day.replace("/", "")}\',\'2\');">{name}</a></td>'
+            f' <td>{code}</td> <td>{day}</td> <td>{kind}</td> </tr>')
+
+
+# 12-01 운영 그대로(목록 첫 쪽 일부·현대위아 상세 표)
+NPS_HEAD = '<table><tr><th>번호</th><th>회사명</th><th>코드</th><th>주총일자</th><th>구분</th></tr><tr> <td class="no">공지</td> <td class="title"><a href="#">(주)크리스에프엔씨 N</a></td> <td>11079</td> <td>2023-09-22</td> <td>임시주총</td> </tr>'
+NPS_DETAIL = ('<table> <caption>의결권행사내역 표</caption> <thead> <tr> <th scope="col">의안번호</th> <th scope="col">의안내용</th> <th scope="col">행사내용</th>'
+              ' <th scope="col">반대시 사유</th> <th scope="col">근거조항</th> </tr> </thead> <tbody> <tr> <td>제1호</td><!-- 의안번호 --> <td>영업양도 승인의 건</td>'
+              '<!-- 의안내용 --> <td>기권</td><!-- 행사내용 --> <td>주식매수청구권 확보</td><!-- 반대시사유 --> <td>세부기준 39조</td><!-- 근거조항 --> </tr> </tbody> </table>')
+
+
+def nps_routes(pages, details=None, fail_list=False):
+    def lst(method, url, kw):
+        if fail_list:
+            return Resp("", 503)
+        p = int((kw.get("params") or {}).get("pageIndex", 1))
+        return Resp(NPS_HEAD + "".join(pages.get(p, [])) + "</table>")
+
+    def det(method, url, kw):
+        code = (kw.get("params") or {}).get("pblcnInstCdVl")
+        return Resp((details or {}).get(code, NPS_DETAIL))
+    return {w.NPS_LIST: lst, w.NPS_DETAIL: det}
+
+
+class NpsVotes(unittest.TestCase):
+    PAGE1 = [nps_row(705, "현대위아(주)", "01121", "2026/11/27"), nps_row(704, "에이치엠엠(주)", "01120", "2026/11/25"),
+             nps_row(703, "현대로템(주)", "06435", "2026/11/25"), nps_row(702, "현대모비스(주)", "01233", "2026/11/24")]
+
+    def test_parse_list_and_detail(self):
+        rows = w.parse_nps_list(NPS_HEAD + "".join(self.PAGE1))
+        self.assertEqual([r["no"] for r in rows], [705, 704, 703, 702])   # '공지' 줄은 뺌
+        self.assertEqual(rows[0], {"no": 705, "name": "현대위아 (주)", "code": "01121", "kind": "임시주총", "meetingDate": "2026-11-27",
+                                   "args": {"edwmVtrtUseSn": "", "dataPvsnInstCdVl": "0095000", "pblcnInstCdVl": "01121", "gmosYmd": "20261127", "gmosKindCd": "2"}})
+        self.assertEqual(w.parse_nps_detail(NPS_DETAIL), [{"no": "제1호", "title": "영업양도 승인의 건", "vote": "기권", "reason": "주식매수청구권 확보", "basis": "세부기준 39조"}])
+
+    def test_beat_rows_only_baseline_then_new(self):
+        cfg = flat_cfg()
+        first = http(nps_routes({1: self.PAGE1}))
+        items, top, chk = w.nps_votes(cfg, NOW, None, first)
+        self.assertEqual(sorted(x["companies"][0] for x in items), ["현대모비스", "현대위아"])   # 현대로템(계열사)·HMM은 출입처 아님
+        self.assertEqual((top, chk["status"], chk["read"]), (705, "ok", 2))
+        self.assertFalse(any(x["isNew"] for x in items))                    # 첫 실행은 기준선
+        mob = next(x for x in items if x["companies"] == ["현대모비스"])
+        self.assertEqual((mob["meetingDate"], mob["votes"], mob["agenda"][0]["reason"]), ("2026-11-24", ["기권"], "주식매수청구권 확보"))
+        self.assertIn("getOHEF0010M0.do?", mob["url"])
+        self.assertIn("pblcnInstCdVl=01233", mob["url"])
+        prev = {"npsVotes": items, "npsTopNo": top}
+        page = [nps_row(706, "엘지화학(주)", "05191", "2026/12/03", "정기주총")] + self.PAGE1
+        det = {"05191": NPS_DETAIL.replace("영업양도 승인의 건", "사외이사 선임의 건").replace("<td>기권</td>", "<td>반대</td>").replace("주식매수청구권 확보", "독립성 훼손 우려")}
+        h = http(nps_routes({1: page}, det))
+        items2, top2, chk2 = w.nps_votes(cfg, NOW + dt.timedelta(hours=8), prev, h)
+        new = [x for x in items2 if x["isNew"]]
+        self.assertEqual([x["companies"] for x in new], [["LG화학"]])
+        self.assertEqual((new[0]["votes"], new[0]["agenda"][0]["reason"], top2, chk2["read"]), (["반대"], "독립성 훼손 우려", 706, 1))   # 이미 읽은 상세는 다시 안 읽음
+
+    def test_more_pages_until_seen_and_failures_unconfirmed(self):
+        cfg = flat_cfg()
+        pages = {p: [nps_row(800 - (p - 1) * 10 - i, f"회사{p}{i}(주)", "99999", "2026/11/20") for i in range(10)] for p in range(1, 5)}
+        pages[4][3] = nps_row(767, "포스코홀딩스(주)", "00549", "2026/11/20")
+        sess = FakeSession(nps_routes(pages))
+        items, top, chk = w.nps_votes(cfg, NOW, {"npsVotes": [], "npsTopNo": 765}, w.Http(sess, sleep=lambda s: None, gap=0))
+        asked = [c[2]["pageIndex"] for c in sess.calls if c[1] == w.NPS_LIST]
+        self.assertEqual(asked, [1, 2, 3, 4])   # 765가 4쪽(770~761)에 나올 때까지
+        self.assertEqual([x["companies"] for x in items], [["포스코홀딩스"]])
+        self.assertEqual(chk["status"], "ok")
+        items, top, chk = w.nps_votes(cfg, NOW, {"npsVotes": items, "npsTopNo": 800}, http(nps_routes({}, fail_list=True)))
+        self.assertEqual((chk["status"], top, len(items)), ("failed", 800, 1))   # 실패는 미확인 — 저장분 그대로
+        self.assertIn("HTTP 503", chk["error"])
+
+    def test_holding_companies_by_code(self):
+        cfg = json.loads(json.dumps(CFG))
+        items, _, _ = w.nps_votes(cfg, NOW, None, http(nps_routes({1: [nps_row(10, "(주)엘에스", "00626", "2026/03/20", "정기주총"),
+                                                                        nps_row(9, "엘에스바이오(주)", "12345", "2026/03/20", "정기주총")]})))
+        self.assertEqual([x["companies"] for x in items], [["LS지주"]])
+
+
 class RunDoc(unittest.TestCase):
     def test_document_shape_and_unset_kepco_not_partial(self):
-        routes = {**ftc_routes([KUMHO]), **komis_routes({"MNRL0023": komis_series("2026-01-01", "2026-10-26")}), **motir_routes(), **ftc_press_routes(), **briefing_routes(), **province_routes()}
+        routes = {**ftc_routes([KUMHO]), **komis_routes({"MNRL0023": komis_series("2026-01-01", "2026-10-26")}), **motir_routes(), **ftc_press_routes(), **briefing_routes(), **province_routes(),
+                  **nps_routes({1: NpsVotes.PAGE1})}
         doc = w.run(flat_cfg(), now=NOW, previous=None, http=http(routes), kepco_key="")
         self.assertEqual(doc["schema"], "kr_signals/v1")
         self.assertEqual(doc["status"], "complete")
-        self.assertEqual([c["source"] for c in doc["checks"]], ["공정위 의결서", "한전 전자입찰", "산업통상부 보도자료", "공정위 보도자료", "정책브리핑 부처 보도자료", "시·도 보도자료", "나라장터 낙찰", "KOMIS 아연"])
+        self.assertEqual([c["source"] for c in doc["checks"]], ["공정위 의결서", "한전 전자입찰", "산업통상부 보도자료", "공정위 보도자료", "정책브리핑 부처 보도자료", "시·도 보도자료", "나라장터 낙찰", "국민연금 의결권 행사", "KOMIS 아연"])
         self.assertEqual(doc["confirmedScoops"], 0)
         self.assertTrue(isinstance(doc["prices"], list) and doc["prices"])
 

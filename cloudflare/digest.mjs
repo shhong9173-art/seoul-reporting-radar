@@ -845,6 +845,18 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       fact: `나라장터 ${x.kind} 낙찰: ${x.winner} · 「${x.title}」 · ${eokW(x.amount)} · 수요기관 ${x.buyer} · 공고 ${x.noticeNo} — 낙찰은 계약 체결이 아님`,
       check: x.big ? hint((x.companies ?? [])[0], ['수주', '납품'].filter(Boolean)) : undefined });
   }
+  // 국민연금 의결권 행사(12-01): 출입처 안건에 반대가 있으면 A, 기권·중립·불행사가 있으면 B, 모두 찬성은 C(처음 본 날 기준)
+  for (const x of ks?.npsVotes ?? []) {
+    if (!x.isNew || !recent(x.firstSeen)) continue;   // 첫 실행(기준선)에 잡힌 옛 기록은 새 항목이 아니다
+    const votes = x.votes ?? [];
+    const against = votes.includes('반대');
+    const odd = (x.agenda ?? []).filter((a) => a.vote !== '찬성');
+    const tier = against ? 'A' : odd.length ? 'B' : 'C';
+    const lead = odd[0];
+    push(tier, W['kr-signals'], { kind: '국민연금 의결권', id: x.id, date: x.firstSeen, company: (x.companies ?? []).join('·'),
+      fact: `국민연금 의결권 행사: ${(x.companies ?? []).join('·')} ${x.meetingDate} ${x.kind} — ${lead ? `${lead.no} 「${lead.title}」 ${lead.vote}${lead.reason ? `(사유 '${lead.reason}')` : ''}${odd.length > 1 ? ` 외 ${odd.length - 1}건` : ''}` : `안건 ${(x.agenda ?? []).length}건 모두 찬성`} · 기금운용본부 공개 기록(주총 뒤 게시가 많음)`,
+      url: x.url, check: tier !== 'C' ? hint((x.companies ?? [])[0], ['국민연금', lead?.vote === '반대' ? '반대' : '의결권']) : undefined });
+  }
   // 시·도 보도자료(울산·충남): 제목에 출입처 이름이면 B(지자체 발표 — 투자 규모는 회사 확인 전 지자체 주장), 투자·위기+업종 낱말만이면 C
   for (const x of ks?.province ?? []) {
     if (!(all || String(x.date ?? '') >= cutDay)) continue;
