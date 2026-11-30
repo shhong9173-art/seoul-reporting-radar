@@ -319,7 +319,9 @@ export function kitaHint(e) {
   const country = String(e?.country ?? m[1]).trim();
   const word = /세이프가드/.test(m[2]) ? '세이프가드' : /상계/.test(m[2]) ? '상계관세' : /덤핑/.test(m[2]) ? '반덤핑' : null;
   const item = tradeItem(m[3].replace(/\(.*$/, ''));
-  if (!word || !country || !item || VAGUE_ITEM.test(item) || !/[가-힣]/.test(item)) return undefined;
+  // 한국어 이름이 없는 영문 품목(Alloy Steel)은 빼되, 화학 품목 약칭(PET·PVC·ABS·BPA — 11-30 EU 세이프가드 「PET 및 원재료」가 '대조 안 함')은
+  // 기사도 그 약칭으로 쓴다 — 대문자 2~6자만(낱말 경계로 맞추니 'PET병'은 안 맞는다)
+  if (!word || !country || !item || VAGUE_ITEM.test(item) || !(/[가-힣]/.test(item) || /^[A-Z][A-Z0-9]{1,5}$/.test(item))) return undefined;
   return hint(item, [word, country], [country]);
 }
 // 관세 부과 규칙(11-30): 법제처 확정 발령 「중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙」(재정경제부령 제정)이 B인데

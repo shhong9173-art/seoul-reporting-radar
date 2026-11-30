@@ -2831,6 +2831,10 @@ test('trade_remedies kita: KITA import-regulation events A/B/C in radar_today, r
   assert.equal(kitaHint({ country: '인도', text: '인도 반덤핑 · 중국산 기타 합금강 — 조사개시 2026-11-01' }), undefined);    // 원산지 뺀 첫 낱말이 '기타'
   assert.equal(kitaHint({ country: '인도', text: '인도 반덤핑 · Alloy Steel — 조사개시 2026-11-01' }), undefined);           // 한국어 품목 이름 없음
   assert.equal(kitaHint({ country: 'EU', text: 'EU 원산지 · 강판 — 조사개시 2026-11-01' }), undefined);                     // 조치 이름 모름
+  // 11-30: 화학 품목 약칭(PET)은 기사도 약칭으로 쓴다 — 대문자 약칭만, 'Certain' 같은 영문 낱말은 그대로 뺀다
+  assert.deepEqual(['who', 'terms', 'places'].map((k) => kitaHint({ country: 'EU', text: 'EU 세이프가드 · PET 및 원재료(Certain Polyethylene Terephthalate Resin Chemicals ) — 조사개시 2026-11-06 · 상태 조사중' })[k]),
+    ['PET', ['세이프가드', 'EU'], ['EU']]);
+  assert.equal(kitaHint({ country: 'EU', text: 'EU 세이프가드 · Certain Resin — 조사개시 2026-11-06' }), undefined);
   const t = await call('trade_remedies', { section: 'kita' }, opts);
   assert.match(t.text, /\[대한 수입규제 · 무역협회 수입규제DB · 확인 [^\]]*\] 아는 사건 4건 · 감지 3건\(기준선 2026-10-30 이후\)\n- A · /);
   assert.match(t.text, /최근 갱신 사건\(갱신순 · 출입 업종 분류 철강\/금속·화학·플라스틱\/고무·전기전자·기계\) 2\/2 · 그 밖 업종 2건\(company 낱말로 보기\):\n  2026-10-27 · EAEU 세이프가드 · 폴리머코팅 평판압연\(Flat Steel Products with Polymer Coating\) · 조사중 · 철강\/금속 · 최신 조사개시 2026-09-07\n  2026-10-28 · 인도 반덤핑 · 냉연강판/);
