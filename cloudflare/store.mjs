@@ -307,6 +307,7 @@ export async function storeOp(ctx, action, args) {
 // 저장분 본문을 그대로 쓴다(11-30) — blobs.put과 같은 결과를 사본 없이
 export async function storeRawPut(ctx, name, body) {
   if (!ctx.env?.STORE) throw new Error('저장소(Durable Object) 바인딩 없음');
+  forget(ctx, name);
   const stub = ctx.env.STORE.get(ctx.env.STORE.idFromName('reporter'));
   const r = await stub.fetch('https://store.internal/op', { method: 'POST', headers: { 'x-blob-put': name, 'x-now': ctx.now.toISOString() }, body });
   if (!r.ok) throw new Error(`store HTTP ${r.status}`);
@@ -323,8 +324,42 @@ export async function storeRaw(ctx, name) {
   return { body: await r.text(), updated_at: r.headers.get('x-updated-at') };
 }
 
+// 같은 작업자(isolate) 안에서 20초 동안 같은 저장분을 한 번만 풀어 함께 쓴다(11-30). 운영 점검의 1102(자원 한도)가 radar_today·scoop_desk 같은
+// 무거운 도구만이 아니라 us_litigation·partner_filings 같은 가벼운 도구에서도 났다 — 같은 작업자에서 무거운 요청이 겹치면 감시 44곳 문서를
+// 요청마다 따로 풀어 메모리가 두 배가 된다. 이 작업자가 쓰면(blobs.put·blobs.delete·storeRawPut) 바로 지운다. 다른 작업자가 쓴 것은 최대 20초 늦게 보인다.
+const SHARE_MS = 20000;
+const shared = new WeakMap();   // 저장소 바인딩마다(시험에서 저장소가 다르면 섞이지 않게)
+function shareBox(ctx) {
+  const s = ctx?.env?.STORE;
+  if (!s || typeof s !== 'object') return null;
+  let m = shared.get(s);
+  if (!m) { m = new Map(); shared.set(s, m); }
+  return m;
+}
+const forget = (ctx, name) => { if (name) shareBox(ctx)?.delete(String(name)); };
+
+export function storeParsed(ctx, name) {
+  const box = shareBox(ctx);
+  const now = Date.now();
+  if (box) {
+    for (const [k, v] of box) if (now - v.at > SHARE_MS || now < v.at) box.delete(k);
+    const hit = box.get(name);
+    if (hit) return hit.p;
+  }
+  const p = storeRaw(ctx, name).then((row) => {
+    if (!row) return null;
+    try { return JSON.parse(row.body); } catch { return { broken: true }; }
+  });
+  if (box) {
+    box.set(name, { at: now, p });
+    p.catch(() => { if (box.get(name)?.p === p) box.delete(name); });
+  }
+  return p;
+}
+
 async function call(ctx, action, args) {
   if (!ctx.env?.STORE) throw new Error('저장소(Durable Object) 바인딩 없음');
+  if (action === 'blobs.put' || action === 'blobs.delete') forget(ctx, args?.name);
   const stub = ctx.env.STORE.get(ctx.env.STORE.idFromName('reporter'));
   const r = await stub.fetch('https://store.internal/op', { method: 'POST',
     body: JSON.stringify({ action, args, now: ctx.now.toISOString() }) });

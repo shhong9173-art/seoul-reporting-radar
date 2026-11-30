@@ -8370,3 +8370,27 @@ test('무역위 사건 상세 칸이 원문부터 빈 사건(11-20): 목록 제�
   assert.match(t, /- 구제23-2026-10호 · 중국, 미국, 말레이시아산 아크릴산 2-에틸헥실 · 중국·미국·말레이시아\(목록 제목에서 — 상세 칸 비어 있음\) · 유형 칸 비어 있음\(원문\) · 개시 2026-10-05/);
   assert.match(t, /- 구제23-2026-11호 · 중국산 테스트 품목 · 대상국 미기재 · 유형 미상 · 개시 2026-10-06/);   // 상세를 아직 못 읽은 사건은 그대로
 });
+
+test('같은 작업자 안 겹친 요청은 푼 저장분을 20초 함께 쓴다(11-30 1102) — 이 작업자가 쓰면 바로 새로', async () => {
+  const { storeParsed, storeRawPut, storeOp } = await import('../cloudflare/store.mjs');
+  const inner = storeBinding();
+  let raws = 0;
+  const STORE = { idFromName: inner.idFromName, get: (id) => { const s = inner.get(id); return { fetch: async (url, init) => {
+    if (String(init?.body ?? '').includes('"blobs.raw"')) raws += 1;
+    return s.fetch(url, init);
+  } }; } };
+  const ctx = { env: { STORE }, now: NOW };
+  await storeRawPut(ctx, 'kr_stacks', JSON.stringify({ v: 1 }));
+  const [a, b] = await Promise.all([storeParsed(ctx, 'kr_stacks'), storeParsed(ctx, 'kr_stacks')]);
+  assert.equal(raws, 1);                      // 겹친 두 요청이 한 번만 읽고 푼다
+  assert.equal(a, b);
+  assert.equal(a.v, 1);
+  await storeRawPut(ctx, 'kr_stacks', JSON.stringify({ v: 2 }));
+  assert.equal((await storeParsed(ctx, 'kr_stacks')).v, 2);   // 이 작업자가 쓴 뒤엔 바로 새로
+  assert.equal(raws, 2);
+  await storeOp(ctx, 'blobs.put', { name: 'kr_stacks', body: JSON.stringify({ v: 3 }) });
+  assert.equal((await storeParsed(ctx, 'kr_stacks')).v, 3);
+  assert.equal(await storeParsed(ctx, 'no_such_blob'), null);
+  const other = { env: { STORE: storeBinding() }, now: NOW };   // 다른 저장소 바인딩과 섞이지 않는다
+  assert.equal(await storeParsed(other, 'kr_stacks'), null);
+});
