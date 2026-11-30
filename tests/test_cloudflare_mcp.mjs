@@ -3517,6 +3517,17 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
     '11-30 08:50', '2026-11-30T08:50:00+09:00', bpa)[1], /\(숫자 7%·3000억원 — 항목 숫자와 다름/);     // 다른 숫자가 섞이면 그대로
     assert.deepEqual(pctRanges('세율 29.2~55.3% · 기간 2026-12-03~2031-12-02 · 4.0-6.5%'), [[29.2, 55.3], [4, 6.5]]);
     assert.match(lines[2], /항목 숫자와 다름/);                                         // 항목 글이 없으면(기본값) 예전과 같다
+    // 11-30: 같은 기사가 채널마다 주소 꼴만 다르면(www·http, 네이버 잘린 제목) 한 줄로, 채널은 묶는다
+    const dup = pressLines({ verdict: '관련 보도 있음', queries: ['용융아연도금강판 일본'], checkedAt: '2026-11-30T08:50:00+09:00', evidence: [
+      { date: '2026-11-28', channel: 'naver', title: '일본 정부, 한국·중국산 용융아연도금강판에 최대 55.3% 반덤핑 관세 5...', url: 'https://www.g-enews.com/view.php?ud=1', numbers: { article: ['55.3%'], found: ['55.3%'] } },
+      { date: '2026-11-28', channel: 'bing', title: '일본 정부, 한국·중국산 용융아연도금강판에 최대 55.3% 반덤핑 관세 5년 부과 결정', url: 'https://www.g-enews.com/article/Global-Biz/1', numbers: { article: ['55.3%'], found: ['55.3%'] } },
+      { date: '2026-11-28', channel: 'bing', title: '일본, 한국산 비스페놀A에 7% 반덤핑 관세', url: 'http://kpinews.kr/newsView/2/', numbers: { article: ['7%'], found: [] } },
+      { date: '2026-11-28', channel: 'naver', title: '다른 기사', url: 'https://www.kpinews.kr/newsView/2' }] },
+    '11-30 08:50', '2026-11-30T08:50:00+09:00', '세율 29.2~55.3%');
+    assert.match(dup[0], / · 제목 숫자까지 항목과 같은 기사 1건 — 같은 사건일 가능성 높음$/);
+    assert.equal(dup.length, 3);
+    assert.match(dup[1], /\[naver·bing\] 일본 정부, 한국·중국산 용융아연도금강판에 최대 55\.3% 반덤핑 관세 5년 부과 결정 https:\/\/www\.g-enews\.com\/view\.php\?ud=1/);
+    assert.match(dup[2], /\[bing·naver\] 일본, 한국산 비스페놀A에 7% 반덤핑 관세 http:\/\/kpinews\.kr\/newsView\/2\//);
   }
   // 이번 실행에서 다시 대조하지 않은 항목(11-09 강관 관보): 자기 대조 시각과 '다시 안 봄'
   assert.match(a, /보도 대조\(자동 10-23 12:50\): 미확인 — 채널 naver failed\(ConnectTimeout\)\(0건 아님\) · 그 뒤 대조에서는 다시 안 봄\(72시간 대조 범위를 지났거나, 대조 규칙이 그대로라 실행 상한 40건에서 처음 보는 항목에 밀림\) — 질의·판정은 10-23 12:50 것/);
