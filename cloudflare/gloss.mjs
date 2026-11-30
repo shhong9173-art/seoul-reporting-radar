@@ -63,7 +63,31 @@ const EUM = [
   [/\bPoland\b/, '폴란드'], [/\bHungary\b/, '헝가리'], [/Czech/, '체코'], [/United Kingdom|\(UK\)/, '영국'], [/Indonesia/, '인도네시아'],
   [/Viet ?Nam/i, '베트남'], [/\bMexico\b/, '멕시코'],
 ];
-const LANG = { 'vn-trav': ['베트남어', VI], 'id-kadi': ['인도네시아어', ID], 'th-trade': ['태국어', TH], 'tr-rg': ['튀르키예어', TR], 'eu-merger': ['영어', EUM] };
+// 대만 관무서(財政部關務署) 반덤핑 표 — 정체자 낱말. 날짜는 민국 연도(115.9.15 = 2026-09-15)
+const TW = [
+  [/不進行調查/, '조사 안 함'], [/進行調查|展開調查/, '조사 개시'],
+  [/延長.{0,8}初步(?:調查)?認定期/, '예비 판정 기한 연장'], [/延長.{0,8}最後(?:調查)?認定期/, '최종 판정 기한 연장'],
+  [/初步(?:調查)?認定(?!期)/, '덤핑 예비 판정'], [/最後(?:調查)?認定(?!期)|完成傾銷調查認定/, '덤핑 최종 판정'], [/產業損害/, '산업 피해 조사(경제부)'],
+  [/延長(?!.{0,8}認定期)/, '기한 연장'],
+  [/臨時課徵/, '잠정 부과'], [/繼續課徵/, '부과 연장'], [/落日調查|屆滿5年/, '일몰 재심'], [/起落日|停止課徵/, '부과 종료'],
+  [/不接受.{0,10}具結/, '가격 약속 거부'], [/不課徵/, '부과 안 함'], [/暫停.{0,8}課徵/, '부과 유예'], [/期中調查/, '중간 재심'],
+  [/傾銷問卷/, '덤핑 질의서'], [/反傾銷稅/, '반덤핑 관세'], [/平衡稅/, '상계관세'], [/稅率/, '세율'],
+  [/電磁鋼品/, '전기강판'], [/不銹鋼/, '스테인리스'], [/鍍鋅|鋅合金/, '아연도금'], [/冷軋/, '냉연'], [/熱軋/, '열연'], [/碳鋼鋼板/, '탄소강 강판'],
+  [/鋁箔/, '알루미늄박'], [/聚醯胺薄膜/, '폴리아미드 필름'], [/己內醯胺/, '카프로락탐'], [/平板玻璃/, '판유리'], [/水泥/, '시멘트'],
+  [/韓國|南韓/, '한국'], [/中國大陸/, '중국'], [/越南/, '베트남'], [/印尼/, '인도네시아'], [/印度/, '인도'], [/馬來西亞/, '말레이시아'],
+  [/泰國/, '태국'], [/巴西/, '브라질'], [/烏克蘭/, '우크라이나'],
+];
+// 멕시코 관보(DOF) 제목 — 'cuotas compensatorias'는 멕시코 법에서 반덤핑·상계 관세를 함께 이르는 말
+const ES = [
+  [/examen de vigencia/i, '일몰(효력) 재심'], [/elusi[oó]n/i, '우회 조사'], [/revisi[oó]n/i, '재심'], [/declara el inicio|resoluci[oó]n de inicio|se acepta la solicitud/i, '조사 개시'],
+  [/preliminar/i, '예비 판정'], [/resoluci[oó]n final/i, '최종 판정'], [/conclu(?:ye|si[oó]n)/i, '종결'], [/cuotas? compensatorias?/i, '반덤핑·상계 관세(멕시코 용어)'],
+  [/antidumping|discriminaci[oó]n de precios/i, '반덤핑'], [/subvenci/i, '보조금'], [/salvaguarda/i, '세이프가드'],
+  [/Impuestos Generales de Importaci/i, '일반수입세 관세표(LIGIE) 개정 고시'], [/arancel/i, '관세율'], [/cupo/i, '할당(쿼터)'],
+  [/recubiert/i, '도금 강판'], [/rolad[ao] en fr[ií]o/i, '냉연'], [/rolad[ao] en caliente/i, '열연'], [/inoxidable/i, '스테인리스'], [/tuber[ií]a|tubos?\b/i, '강관'],
+  [/placa/i, '후판'], [/alambr[oó]n/i, '선재'], [/acero/i, '철강'], [/veh[ií]culos?|autom[oó]vil/i, '자동차'], [/neum[aá]tic|llantas?\b/i, '타이어'],
+  [/Corea/i, '한국'], [/China/i, '중국'], [/Jap[oó]n/i, '일본'], [/Vietnam/i, '베트남'], [/Estados Unidos/i, '미국'], [/Taip[eé]i|Taiw[aá]n/i, '대만'],
+];
+const LANG = { 'mx-dof': ['스페인어', ES], 'tw-ad-cases': ['대만 중국어', TW], 'tw-ad-now': ['대만 중국어', TW], 'vn-trav': ['베트남어', VI], 'id-kadi': ['인도네시아어', ID], 'th-trade': ['태국어', TH], 'tr-rg': ['튀르키예어', TR], 'eu-merger': ['영어', EUM] };
 
 // pageId·글 → '베트남어 낱말 풀이: 범위 재심(대상 품목 범위) · 신청서 접수 · 반덤핑 · 도금강판 · 한국 · 중국' (없으면 '')
 export function foreignGloss(pageId, text) {
@@ -76,6 +100,9 @@ export function foreignGloss(pageId, text) {
   const steel = /도금|냉연|열연|스테인리스|강연선|형강|컬러강판/;
   const words = got.filter((w) => !(w === '재심' && got.some((x) => /재심/.test(x) && x !== '재심')) && !(w === '철강' && got.some((x) => steel.test(x)))
     && !(w === '덤핑' && got.includes('반덤핑 관세')));
+  // 민국 연도(115.9.15) → 서기 — 처음 나온 날짜 하나만
+  const roc = lang[1] === TW ? t.match(/(?<!\d)(1[01]\d)\.(\d{1,2})\.(\d{1,2})(?!\d)/) : null;
+  if (roc) words.push(`${roc[0]} = ${Number(roc[1]) + 1911}-${roc[2].padStart(2, '0')}-${roc[3].padStart(2, '0')}(민국 연도)`);
   const note = pageId === 'eu-merger' ? '번역 아님 — 누가 무엇을 얼마에 사는지·지분율은 원문과 회사' : '번역 아님 — 누가 거는 조치인지·문장 뜻은 원문';
   return words.length ? `${lang[0]} 낱말 풀이: ${words.join(' · ')} (${note})` : '';
 }
