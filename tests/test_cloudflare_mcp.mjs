@@ -6780,6 +6780,19 @@ test('GitHub 연속 실패(11-30): 저장 안 하는 push 시험 실행의 성�
   assert.equal(wf['us-ustr.yml'].lastSuccessAt, '2026-11-28T00:20:00Z');   // 시험 실행은 마지막 성공이 아니다
   assert.equal(wf['us-ustr.yml'].runs.find((r) => r.id === 3).c, 'dry');
   assert.equal(failStreak(wf['kr-official.yml']), 0);                       // push에서도 저장하는 감시는 그대로
+  // 12-01: #1240 전에 시험 실행이 '마지막 성공'으로 기억된 상태(운영 그대로)를 다시 읽으면 고친다
+  const before = { 'us-ustr.yml': { name: 'USTR', lastSuccessAt: '2026-11-30T00:12:00Z', runs: [
+    { id: 4, at: '2026-11-30T14:20:00Z', c: 'failure', e: 'workflow_dispatch' }, { id: 3, at: '2026-11-30T00:12:00Z', c: 'success', e: 'push' },
+    { id: 2, at: '2026-11-29T22:20:00Z', c: 'failure', e: 'schedule' }, { id: 1, at: '2026-11-28T00:20:00Z', c: 'success', e: 'workflow_dispatch' }] } };
+  const fixed = mergeRuns(before, [run(3, 'us-ustr.yml', '2026-11-30T00:12:00Z', 'success', 'push')], Date.parse('2026-12-01T00:00:00Z'));
+  assert.equal(fixed['us-ustr.yml'].lastSuccessAt, '2026-11-28T00:20:00Z');
+  // 남은 실행에 진짜 성공이 없으면 비운다
+  const none = mergeRuns({ 'us-ustr.yml': { ...before['us-ustr.yml'], runs: before['us-ustr.yml'].runs.slice(0, 3) } },
+    [run(3, 'us-ustr.yml', '2026-11-30T00:12:00Z', 'success', 'push')], Date.parse('2026-12-01T00:00:00Z'));
+  assert.equal(none['us-ustr.yml'].lastSuccessAt, undefined);
+  // 기억한 마지막 성공이 진짜 성공이면 그대로(남은 실행 밖으로 밀려났어도)
+  const keep = mergeRuns({ 'p.yml': { name: 'p', lastSuccessAt: '2026-11-01T00:00:00Z', runs: [{ id: 9, at: '2026-11-30T00:00:00Z', c: 'failure', e: 'schedule' }] } }, [], Date.parse('2026-12-01T00:00:00Z'));
+  assert.equal(keep['p.yml'].lastSuccessAt, '2026-11-01T00:00:00Z');
 });
 
 test('GitHub 연속 실패 까닭(11-30 미 의견서 HTTP 500 ×30): 마지막 실패 실행의 주석·실패 단계를 한 번 읽어 radar_today 줄에', async () => {
