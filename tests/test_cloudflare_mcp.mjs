@@ -6810,8 +6810,14 @@ test('radar_today 수집 상태: 기자 컴퓨터(Aside) 수집이 예정 시각
   // 월 09:00: 가장 최근 예정(금 16:00)은 올라옴 — 이 길뿐인 시·군 중 못 읽은 곳만(양산은 GitHub 직접 조회가 있어 뺌)
   assert.equal(await line('2026-11-09T00:00:00Z'), '- 기자 컴퓨터 수집(Aside 예약 작업, 평일 09:00·16:00 — 해외 IP 차단 시·군 고시·공고·노동위 회의·호주 TRN·사건 공개기록): '
     + '시·군 못 읽음 1곳(구미: ReadTimeout) — 해당 부분 0건은 미확인');
+  // 11-30: 빠진 평일 예정 수집 수 — 금 16:42 뒤 월 09:00 한 번(주말 없음), 화 17:00이면 월 09:00·16:00·화 09:00·16:00 네 번
+  const { missedBrowserSlots } = await import('../cloudflare/local_browser.mjs');
+  const fri = Date.parse('2026-11-06T07:42:00Z');
+  assert.equal(missedBrowserSlots(fri, Date.parse('2026-11-09T01:00:00Z')).length, 1);
+  assert.equal(missedBrowserSlots(fri, Date.parse('2026-11-10T08:00:00Z')).length, 4);
+  assert.equal(missedBrowserSlots(fri, Date.parse('2026-11-08T12:00:00Z')).length, 0);   // 일요일 — 빠진 예정 없음
   // 월 10:00: 09:00 예정 수집이 안 올라옴(컴퓨터 꺼짐 등)
-  assert.match(await line('2026-11-09T01:00:00Z'), /: ⚠ 마지막 11-06 16:42 KST\(65시간 전\) — 11-09 09:00 KST 예정 수집이 안 올라옴\(기자 컴퓨터·Claude 앱·Aside가 켜져 있는지 확인\. 예정 시각에 컴퓨터 연결이 없으면 예약 작업이 저절로 꺼질 수 있다 — Claude 앱 예약 작업 목록에서 '새올 고시·공고 브라우저 수집'이 켜져 있는지도 확인\)\. 그 뒤 인천 부평구·구미·청주·순천·함평 고시·공고는 미확인 — /);
+  assert.match(await line('2026-11-09T01:00:00Z'), /: ⚠ 마지막 11-06 16:42 KST\(65시간 전 · 빠진 예정 수집 1번\(주말 빼고\)\) — 11-09 09:00 KST 예정 수집이 안 올라옴\(기자 컴퓨터·Claude 앱·Aside가 켜져 있는지 확인\. 예정 시각에 컴퓨터 연결이 없으면 예약 작업이 저절로 꺼질 수 있다 — Claude 앱 예약 작업 목록에서 '새올 고시·공고 브라우저 수집'이 켜져 있는지도 확인\)\. 그 뒤 인천 부평구·구미·청주·순천·함평 고시·공고는 미확인 — /);
   // 직접 올리기 열쇠가 있는데 대화로 옮겨 올린 경우, 내장 브라우저로 대신한 경우
   const sha = createHash('sha256').update('k'.repeat(43)).digest('hex');
   await call('browser_upload_key', { sha256: sha }, { ...opts, now: new Date('2026-11-09T00:00:00Z') });
