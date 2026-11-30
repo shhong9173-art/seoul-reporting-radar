@@ -447,3 +447,5 @@ class Hs6Monthly(unittest.TestCase):
         by = {r["label"]: r for r in v.from_hs6_monthly(data)}
         self.assertAlmostEqual(by["HS854460 1,000V 초과 전기 도체(HS6) 미국향 수출 2026.10"]["changePercent"], 116.6, places=1)
         self.assertNotEqual(by["HS854460 1,000V 초과 전기 도체(HS6) 미국향 수출 2026.10"]["id"], rec["id"])
+        data["items"][2]["byCountry"] = {"CN": {"monthly": self.series(1, 25000000)}}
+        self.assertIn("HS721633 H형강 중국산 수입 2026.10", {r["label"] for r in v.from_hs6_monthly(data)})

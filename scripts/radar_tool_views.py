@@ -797,6 +797,9 @@ def from_hs6_monthly(data):
         us = ((x.get("byCountry") or {}).get("US") or {}).get("monthly")
         if us:
             series.append((x, us, "미국향 ", [("export", "수출")]))   # 12-01: 기자 기사 '… 미국향 116%↑' 꼴
+        cn = ((x.get("byCountry") or {}).get("CN") or {}).get("monthly")
+        if cn:
+            series.append((x, cn, "중국산 ", [("import", "수입")]))   # 12-01: 중국산 철강재·HDPE 수입(반덤핑 맥락)
     for x, mon, where, flows in series:
         if not isinstance(mon, dict) or len(mon) < 13:
             continue
