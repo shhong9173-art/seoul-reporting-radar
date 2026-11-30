@@ -32,6 +32,8 @@ class Probe(unittest.TestCase):
         self.assertTrue(rows[0]["robotsBlocksAll"])
         self.assertEqual(rows[0]["home"], "robots.txt가 막아 안 엶")      # robots.txt가 전부 막으면 첫 화면을 열지 않는다
         self.assertTrue(all("본문" not in x for x in lines))          # 응답 본문은 로그에 안 남긴다
+        rows2 = p.probe(get=get, out=lines.append, clock=iter(range(100)).__next__, sites=p.TRADE_SITES)
+        self.assertEqual(len(rows2), len(p.TRADE_SITES))
 
 
 if __name__ == "__main__":

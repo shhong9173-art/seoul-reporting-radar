@@ -23,6 +23,19 @@ SITES = (
     ("전국 공공자원거래 플랫폼(ggzy)", "http://deal.ggzy.gov.cn"),
     ("한전 빅데이터 포털(kepco)", "https://bigdata.kepco.co.kr"),
 )
+# 11-30(기자 '새 원천은 언제든지 환영'): 각국 무역구제 기관 — 무역협회 DB(2차 정리, 며칠 늦음)보다 원문 공고를 먼저 보려고 닿는지부터
+TRADE_SITES = (
+    ("중국 상무부 무역구제조사국(trb.mofcom)", "http://trb.mofcom.gov.cn"),
+    ("중국 상무부(mofcom)", "http://www.mofcom.gov.cn"),
+    ("브라질 관보(in.gov.br)", "https://www.in.gov.br"),
+    ("브라질 정부(gov.br)", "https://www.gov.br"),
+    ("멕시코 관보(dof.gob.mx)", "https://www.dof.gob.mx"),
+    ("남아공 ITAC(itac.org.za)", "http://www.itac.org.za"),
+    ("말레이시아 MITI(miti.gov.my)", "https://www.miti.gov.my"),
+    ("걸프 GCC 사무국(gcc-sg.org)", "https://www.gcc-sg.org"),
+    ("대만 무역조사위(moeaitc)", "https://www.moeaitc.gov.tw"),
+    ("필리핀 관세위원회(tariffcommission)", "https://tariffcommission.gov.ph"),
+)
 UA = {"User-Agent": "seoul-reporting-radar (newsroom research; reachability probe)"}
 TIMEOUT = 20
 
@@ -52,12 +65,12 @@ def blocks_all(robots):
     return out
 
 
-def probe(get=None, out=print, clock=time.monotonic):
+def probe(get=None, out=print, clock=time.monotonic, sites=SITES):
     if get is None:
         import requests
         get = requests.get
     rows = []
-    for label, base in SITES:
+    for label, base in sites:
         row = {"site": label}
         for part, path in (("robots", "/robots.txt"), ("home", "/")):
             if part == "home" and row.get("robotsBlocksAll"):
@@ -82,5 +95,5 @@ def probe(get=None, out=print, clock=time.monotonic):
 
 
 if __name__ == "__main__":
-    probe()
+    probe(sites=TRADE_SITES if "--trade" in sys.argv else SITES)
     sys.exit(0)

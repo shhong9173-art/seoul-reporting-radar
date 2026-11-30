@@ -27,4 +27,4 @@ jobs:
           pip install -q requests
           python -m unittest discover -s tests -p 'test_cn_exchange_probe.py' -v
       - name: Probe reachability (status, time, size, robots only)
-        run: python scripts/cn_exchange_probe.py
+        run: python scripts/cn_exchange_probe.py --trade
