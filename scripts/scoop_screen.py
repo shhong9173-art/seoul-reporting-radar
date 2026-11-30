@@ -783,6 +783,7 @@ def company_in_title(company, title, text):
 
 # 판정 규칙 판(11-30): judge()의 판정 규칙을 바꾸면 올린다 — 보도 대조(radar_press_check)가 72시간 지난 '미보도 후보'를 새 규칙으로 한 번 다시 본다
 # (11-30 묶음 기사 규칙: 일본 수산화칼륨 항목은 이미 범위를 지나 새 규칙으로 다시 보지 않았다)
+# 더 엄격하게만 바꾼 경우(관련 보도 → 미보도 쪽, 11-30 묶음 기사 필수 낱말)는 올리지 않는다 — 다시 보는 건 미보도 후보뿐이라 바뀔 게 없다
 JUDGE_VERSION = "2026-11-30"
 ROUNDUP = re.compile(r"(?<![\d.])([2-9]|1\d)\s*건(?![가-힣])")
 
@@ -866,7 +867,9 @@ def judge(c, channels, *, now):
                     why, rank = f"제목에 회사·낱말({', '.join((t_hits or x_hits)[:3])})이 있으나 {'·'.join(must)} 없음 — 다른 사업장·다른 건 기사일 수 있음", 0
                 elif in_title and (t_hits or len(x_hits) >= 2):
                     why, rank = f"제목에 회사·낱말({', '.join((t_hits or x_hits)[:3])}) — 동일 사건 미확정", 1
-                elif roundup_title(title) and t_hits and len(x_hits) >= 2:
+                elif roundup_title(title) and t_hits and len(x_hits) >= 2 \
+                        and not (must and not all(any(w in text for w in alts.get(m, [m])) for m in must)):
+                    # 필수 낱말(사업장 지명·공시 회사 등)이 있는 항목은 묶음 기사도 그 낱말이 본문에 있어야 한다(11-30 — 제목에 회사가 있는 길은 위에서 거른다)
                     # 11-30: 「LG화학은 제외, 포스코·KG스틸·유니드는 관세 유지…日 반덤핑 3건 최종 결정」 — 일본 반덤핑 3건을 묶은 기사가
                     # 수산화칼륨 일몰 연장 항목에 '본문에만'(약한 근거)으로 붙어 미보도 후보에 남았다. 제목이 여러 건을 묶었다고 밝히고
                     # (… N건) 사건 낱말이 제목에, 품목·회사와 낱말이 본문에 있으면 관련 보도로 센다
