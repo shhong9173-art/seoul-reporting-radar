@@ -188,7 +188,14 @@ export function decodeBytes(bytes, contentType = '') {
     charset = (/<meta[^>]+charset=["']?([\w-]+)/i.exec(head) || /encoding=["']([\w-]+)["']/i.exec(head) || [])[1];
   }
   const label = (charset || 'utf-8').toLowerCase();
-  if (KOREAN_LEGACY.has(label)) return { text: decodeCp949(bytes), charset: `${label} (CP949 표)` };
+  if (KOREAN_LEGACY.has(label)) {
+    // 11-30: 'euc-kr'이라 적고 실제로는 UTF-8인 문서가 있다(OpenDART 거래소 공시 원문 — #1280). 한글 EUC-KR 바이트(B0~C8 + A1~FE)는
+    // UTF-8로는 거의 늘 깨지므로, 0x80 넘는 바이트가 있고 UTF-8로 깨짐 없이 풀리면 UTF-8로 본다
+    if (bytes.some((b) => b >= 0x80)) {
+      try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), charset: `utf-8 (${label}로 적혔으나 실제 UTF-8)` }; } catch { /* 진짜 EUC-KR */ }
+    }
+    return { text: decodeCp949(bytes), charset: `${label} (CP949 표)` };
+  }
   try {
     return { text: new TextDecoder(label).decode(bytes), charset: label };
   } catch {
