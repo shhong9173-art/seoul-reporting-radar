@@ -1,34 +1,16 @@
 {
-  "generatedAt": "2026-11-30T08:33:14+09:00",
+  "generatedAt": "2026-12-01T08:32:51+09:00",
   "source": "KIPRISPlus Patent/Utility Publication official Open API",
   "status": "official_search_completed",
-  "reportingWindow": "20261026~20261130",
-  "actualApiRequestWindow": "20261125~20261130",
+  "reportingWindow": "20261027~20261201",
+  "actualApiRequestWindow": "20261128~20261201",
   "windowMode": "verified_snapshot_plus_overlap_delta",
-  "retainedPriorVerifiedDocuments": 700,
+  "retainedPriorVerifiedDocuments": 775,
   "priorVerifiedSnapshotUsed": true,
   "applicantCount": 24,
   "companyChecks": [
     {
       "company": "현대자동차",
-      "status": "checked",
-      "matched": 42,
-      "rawTotal": 42,
-      "rawRetrieved": 42,
-      "requests": 1,
-      "windows": 1
-    },
-    {
-      "company": "기아",
-      "status": "checked",
-      "matched": 42,
-      "rawTotal": 42,
-      "rawRetrieved": 42,
-      "requests": 1,
-      "windows": 1
-    },
-    {
-      "company": "현대모비스",
       "status": "checked",
       "matched": 8,
       "rawTotal": 8,
@@ -37,11 +19,29 @@
       "windows": 1
     },
     {
+      "company": "기아",
+      "status": "checked",
+      "matched": 8,
+      "rawTotal": 8,
+      "rawRetrieved": 8,
+      "requests": 1,
+      "windows": 1
+    },
+    {
+      "company": "현대모비스",
+      "status": "checked",
+      "matched": 7,
+      "rawTotal": 7,
+      "rawRetrieved": 7,
+      "requests": 1,
+      "windows": 1
+    },
+    {
       "company": "현대위아",
       "status": "checked",
-      "matched": 1,
-      "rawTotal": 1,
-      "rawRetrieved": 1,
+      "matched": 0,
+      "rawTotal": 0,
+      "rawRetrieved": 0,
       "requests": 1,
       "windows": 1
     },
@@ -49,17 +49,17 @@
       "company": "HL만도",
       "status": "checked",
       "matched": 0,
-      "rawTotal": 1,
-      "rawRetrieved": 1,
+      "rawTotal": 0,
+      "rawRetrieved": 0,
       "requests": 1,
       "windows": 1
     },
     {
       "company": "한국타이어앤테크놀로지",
       "status": "checked",
-      "matched": 0,
-      "rawTotal": 0,
-      "rawRetrieved": 0,
+      "matched": 3,
+      "rawTotal": 3,
+      "rawRetrieved": 3,
       "requests": 1,
       "windows": 1
     },
@@ -84,9 +84,9 @@
     {
       "company": "현대제철",
       "status": "checked",
-      "matched": 1,
-      "rawTotal": 1,
-      "rawRetrieved": 1,
+      "matched": 3,
+      "rawTotal": 3,
+      "rawRetrieved": 3,
       "requests": 1,
       "windows": 1
     },
@@ -94,8 +94,8 @@
       "company": "포스코",
       "status": "checked",
       "matched": 1,
-      "rawTotal": 3,
-      "rawRetrieved": 3,
+      "rawTotal": 5,
+      "rawRetrieved": 5,
       "requests": 1,
       "windows": 1
     },
@@ -103,8 +103,8 @@
       "company": "포스코홀딩스",
       "status": "checked",
       "matched": 0,
-      "rawTotal": 1,
-      "rawRetrieved": 1,
+      "rawTotal": 0,
+      "rawRetrieved": 0,
       "requests": 1,
       "windows": 1
     },
@@ -192,9 +192,9 @@
     {
       "company": "LS전선",
       "status": "checked",
-      "matched": 0,
-      "rawTotal": 0,
-      "rawRetrieved": 0,
+      "matched": 1,
+      "rawTotal": 1,
+      "rawRetrieved": 1,
       "requests": 1,
       "windows": 1
     },
@@ -210,9 +210,9 @@
     {
       "company": "한화솔루션",
       "status": "checked",
-      "matched": 6,
-      "rawTotal": 6,
-      "rawRetrieved": 6,
+      "matched": 0,
+      "rawTotal": 0,
+      "rawRetrieved": 0,
       "requests": 1,
       "windows": 1
     },
@@ -226,15 +226,259 @@
       "windows": 1
     }
   ],
-  "candidateCount": 903,
-  "topicMatchedCount": 293,
-  "unclassifiedCount": 508,
+  "candidateCount": 907,
+  "topicMatchedCount": 285,
+  "unclassifiedCount": 521,
   "capturePolicy": "35일 공개공보에서 공식 출입처 법인명·공개번호·공개일 검증; 기술 키워드 제외 없음",
   "completelyCheckedCompanies": 24,
   "baselineInitialized": false,
-  "alertCount": 20,
-  "historicalBackfillCount": 56,
+  "alertCount": 0,
+  "historicalBackfillCount": 31,
   "items": [
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사"
+      ],
+      "applicationNumber": "1020250066081",
+      "publicationNumber": "1020260169576",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량 제어 장치 및 그 방법",
+      "abstract": "본 발명은 차량 제어 장치 및 그 방법에 관한 것으로, 본 발명의 일 실시 예에 따른 차량 제어 장치는, 프로세서; 및 메모리;를 포함하고, 프로세서는, 차량의 주행 이력마다 기록되는 상기 차량 배터리의 SOC(state of charge) 정보에 기초하여, 상기 주행 이력에 기록된 상기 SOC 정보가 기설정된 정상(normal) 범위를 벗어나는 이상 구간인 이벤트 발생 구간을 판단하고, 상기 차량의 제1 주행 이력에서 결정된 제1 이벤트 발생 구간 및 제2 주행 이력에서 결정된 제2 이벤트 발생 구간에 대하여, 각각의 이벤트 발생 구간에 대응되는 SOC 정보 및 위치 정보를 기록하고, 상기 위치 정보에 기초하여, 제1 이벤트 발생 구간 및 제2 이벤트 발생 구간이 중복되는 중복 이벤트 발생 구간을 도출하고, 상기 중복 이벤트 발생 구간에 대응하여 기록된 SOC 정보인 기록 SOC 정보와 상기 중복 이벤트 발생 구간에 대응하여 모델링되는 SOC 정보인 모델링 SOC 정보를 비교한 SOC 비교 결과를 산출하고, 상기 SOC 비교 결과를 기초로 HEV(hybrid electric vehicle) 모드에 기반한 상기 차량의 주행 시간 사이의 비율 정보를 획득하고, 상기 차량의 주행 시간 사이의 비율 정보에 기초하여, EV(electric vehicle) 모드 또는 상기 HEV 모드에 따른 상기 차량의 주...(이하생략)",
+      "ipc": "B60W 20/10|B60W 40/06|B60W 40/10|B60W 10/26|B60W 50/00",
+      "themes": [
+        {
+          "theme": "자율주행·SDV",
+          "titleHits": [
+            "차량제어",
+            "차량 제어"
+          ],
+          "abstractHits": [
+            "차량제어",
+            "차량 제어"
+          ]
+        },
+        {
+          "theme": "전기차·배터리",
+          "titleHits": [],
+          "abstractHits": [
+            "배터리"
+          ]
+        }
+      ],
+      "priorityScore": 65,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169576",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169576의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260169576\" \"기아\"",
+        "articles": []
+      }
+    },
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사"
+      ],
+      "applicationNumber": "1020250065194",
+      "publicationNumber": "1020260169438",
+      "applicationDate": "20250520",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "연료전지 스택의 웨이크업 제어 시스템 및 방법",
+      "abstract": "본 발명의 실시예에 따른 연료전지 스택의 웨이크업 제어 시스템을 제공한다. 연료전지 스택의 웨이크업 제어 시스템은 연료전지 스택에 유입되는 냉각수의 온도를 승온시키는 COD 히터, 상기 연료전지 스택으로 공기를 주입하기 위해 공기를 압축하는 공기압축기, 상기 COD 히터로 전력을 공급하는 고전압 배터리 및 상기 COD 히터 및 상기 고전압 배터리를 제어하는 프로세서를 포함하고, 상기 프로세서는 웨이크업 시에 상기 COD 히터를 동작시키는 웜업(warm up) 동작이 수행가능한 횟수에 따라 결정되는 제어 유지 기간과 운전자가 입력한 장기 주차 기간을 비교하여, 상기 연료전지 스택의 웨이크업 시에 상기 공기압축기와 상기 COD 히터 중 적어도 하나를 동작시킨다.",
+      "ipc": "H01M 8/04302|H01M 8/04225|H01M 8/04223|H01M 8/04111|H01M 8/04007|H01M 8/04029|H01M 16/00|H01M 8/04992|B60L 58/30|B60L 58/12|B60L 58/40",
+      "themes": [
+        {
+          "theme": "전기차·배터리",
+          "titleHits": [],
+          "abstractHits": [
+            "배터리"
+          ]
+        },
+        {
+          "theme": "수소·연료전지",
+          "titleHits": [
+            "연료전지"
+          ],
+          "abstractHits": [
+            "연료전지"
+          ]
+        }
+      ],
+      "priorityScore": 65,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169438",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169438의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260169438\" \"기아\"",
+        "articles": []
+      }
+    },
+    {
+      "company": "현대자동차",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사"
+      ],
+      "applicationNumber": "1020250066081",
+      "publicationNumber": "1020260169576",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량 제어 장치 및 그 방법",
+      "abstract": "본 발명은 차량 제어 장치 및 그 방법에 관한 것으로, 본 발명의 일 실시 예에 따른 차량 제어 장치는, 프로세서; 및 메모리;를 포함하고, 프로세서는, 차량의 주행 이력마다 기록되는 상기 차량 배터리의 SOC(state of charge) 정보에 기초하여, 상기 주행 이력에 기록된 상기 SOC 정보가 기설정된 정상(normal) 범위를 벗어나는 이상 구간인 이벤트 발생 구간을 판단하고, 상기 차량의 제1 주행 이력에서 결정된 제1 이벤트 발생 구간 및 제2 주행 이력에서 결정된 제2 이벤트 발생 구간에 대하여, 각각의 이벤트 발생 구간에 대응되는 SOC 정보 및 위치 정보를 기록하고, 상기 위치 정보에 기초하여, 제1 이벤트 발생 구간 및 제2 이벤트 발생 구간이 중복되는 중복 이벤트 발생 구간을 도출하고, 상기 중복 이벤트 발생 구간에 대응하여 기록된 SOC 정보인 기록 SOC 정보와 상기 중복 이벤트 발생 구간에 대응하여 모델링되는 SOC 정보인 모델링 SOC 정보를 비교한 SOC 비교 결과를 산출하고, 상기 SOC 비교 결과를 기초로 HEV(hybrid electric vehicle) 모드에 기반한 상기 차량의 주행 시간 사이의 비율 정보를 획득하고, 상기 차량의 주행 시간 사이의 비율 정보에 기초하여, EV(electric vehicle) 모드 또는 상기 HEV 모드에 따른 상기 차량의 주...(이하생략)",
+      "ipc": "B60W 20/10|B60W 40/06|B60W 40/10|B60W 10/26|B60W 50/00",
+      "themes": [
+        {
+          "theme": "자율주행·SDV",
+          "titleHits": [
+            "차량제어",
+            "차량 제어"
+          ],
+          "abstractHits": [
+            "차량제어",
+            "차량 제어"
+          ]
+        },
+        {
+          "theme": "전기차·배터리",
+          "titleHits": [],
+          "abstractHits": [
+            "배터리"
+          ]
+        }
+      ],
+      "priorityScore": 65,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169576",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169576의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260169576\" \"현대자동차\"",
+        "articles": []
+      }
+    },
+    {
+      "company": "현대자동차",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사"
+      ],
+      "applicationNumber": "1020250065194",
+      "publicationNumber": "1020260169438",
+      "applicationDate": "20250520",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "연료전지 스택의 웨이크업 제어 시스템 및 방법",
+      "abstract": "본 발명의 실시예에 따른 연료전지 스택의 웨이크업 제어 시스템을 제공한다. 연료전지 스택의 웨이크업 제어 시스템은 연료전지 스택에 유입되는 냉각수의 온도를 승온시키는 COD 히터, 상기 연료전지 스택으로 공기를 주입하기 위해 공기를 압축하는 공기압축기, 상기 COD 히터로 전력을 공급하는 고전압 배터리 및 상기 COD 히터 및 상기 고전압 배터리를 제어하는 프로세서를 포함하고, 상기 프로세서는 웨이크업 시에 상기 COD 히터를 동작시키는 웜업(warm up) 동작이 수행가능한 횟수에 따라 결정되는 제어 유지 기간과 운전자가 입력한 장기 주차 기간을 비교하여, 상기 연료전지 스택의 웨이크업 시에 상기 공기압축기와 상기 COD 히터 중 적어도 하나를 동작시킨다.",
+      "ipc": "H01M 8/04302|H01M 8/04225|H01M 8/04223|H01M 8/04111|H01M 8/04007|H01M 8/04029|H01M 16/00|H01M 8/04992|B60L 58/30|B60L 58/12|B60L 58/40",
+      "themes": [
+        {
+          "theme": "전기차·배터리",
+          "titleHits": [],
+          "abstractHits": [
+            "배터리"
+          ]
+        },
+        {
+          "theme": "수소·연료전지",
+          "titleHits": [
+            "연료전지"
+          ],
+          "abstractHits": [
+            "연료전지"
+          ]
+        }
+      ],
+      "priorityScore": 65,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169438",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169438의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260169438\" \"현대자동차\"",
+        "articles": []
+      }
+    },
     {
       "company": "기아",
       "applicants": [
@@ -937,7 +1181,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260164463\" \"SK이노베이션\"",
@@ -998,7 +1242,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260161353\" \"LG화학\"",
@@ -1231,7 +1475,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260157651\" \"SK이노베이션\"",
@@ -1309,62 +1553,52 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250050386",
-      "publicationNumber": "1020260154630",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
+      "applicationNumber": "1020250065071",
+      "publicationNumber": "1020260169433",
+      "applicationDate": "20250520",
+      "publicationDate": "20261130",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "수소저장시스템 및 연료전지시스템을 구비한 수소전기 차량의 제어 방법 및 그를 위한 장치",
-      "abstract": "본 발명은 수소전기 차량의 제어 방법 및 그를 위한 장치에 관한 것으로, 본 개시의 일 측면에 따른 수소저장시스템 및 연료전지시스템을 구비한 수소전기 차량의 제어 방법은 차량 시동 정지 명령이 입력된 것을 기반으로 상기 연료전지시스템의 가동을 통해 상기 수소 연료를 소모하여 배터리 충전을 수행하고, 상기 배터리의 충전이 완료된 것에 기반하여 상기 차량의 시동 정지 제어를 수행하는 것을 포함할 수 있다.",
-      "ipc": "B60L 58/31|B60L 58/40|B60L 58/13|B60L 53/54",
+      "title": "차량의 배터리 제어 장치 및 방법",
+      "abstract": "보조배터리에 연결된 직류변환장치; 및 상기 보조배터리의 SOC(state of charge)를 기초로 상기 직류변환장치의 작동을 제어하는 프로세서를 포함하고, 상기 프로세서는, 상기 보조배터리가 연결된 상기 직류변환장치의 출력측 전압을 상기 보조배터리의 전압보다 높게 제어하여 상기 보조배터리의 충전이 수행될 수 있도록 한 충전 지향 모드에서, 상기 보조배터리의 SOC가 설정된 상 임계값에 도달한 경우, 상기 직류변환장치의 출력측 전압을 상기 보조배터리의 전압에 비해 낮게 제어하여 상기 보조배터리의 방전이 수행될 수 있도록 한 방전 지향 모드로 전환하도록 설정되는 차량의 배터리 제어 장치, 및 이를 이용한 배터리 제어 방법이 개시된다.",
+      "ipc": "B60L 53/24|B60L 58/20|B60L 58/12|H02J 7/00|H02M 1/42",
       "themes": [
         {
           "theme": "전기차·배터리",
-          "titleHits": [],
+          "titleHits": [
+            "배터리"
+          ],
           "abstractHits": [
             "배터리"
           ]
-        },
-        {
-          "theme": "수소·연료전지",
-          "titleHits": [
-            "수소 저장",
-            "연료전지"
-          ],
-          "abstractHits": [
-            "수소 저장",
-            "연료전지"
-          ]
         }
       ],
-      "priorityScore": 65,
+      "priorityScore": 60,
       "themeMatched": true,
       "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154630",
+      "lookupNumber": "1020260169433",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260154630의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260169433의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
       "initialBaseline": false,
-      "historicalBackfill": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
-        "query": "\"1020260154630\" \"기아\"",
+        "query": "\"1020260169433\" \"기아\"",
         "articles": []
-      },
-      "reusedFromPriorVerifiedSnapshot": true
+      }
     },
     {
       "company": "현대자동차",
@@ -1372,62 +1606,47 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250050386",
-      "publicationNumber": "1020260154630",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
+      "applicationNumber": "1020250065071",
+      "publicationNumber": "1020260169433",
+      "applicationDate": "20250520",
+      "publicationDate": "20261130",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "수소저장시스템 및 연료전지시스템을 구비한 수소전기 차량의 제어 방법 및 그를 위한 장치",
-      "abstract": "본 발명은 수소전기 차량의 제어 방법 및 그를 위한 장치에 관한 것으로, 본 개시의 일 측면에 따른 수소저장시스템 및 연료전지시스템을 구비한 수소전기 차량의 제어 방법은 차량 시동 정지 명령이 입력된 것을 기반으로 상기 연료전지시스템의 가동을 통해 상기 수소 연료를 소모하여 배터리 충전을 수행하고, 상기 배터리의 충전이 완료된 것에 기반하여 상기 차량의 시동 정지 제어를 수행하는 것을 포함할 수 있다.",
-      "ipc": "B60L 58/31|B60L 58/40|B60L 58/13|B60L 53/54",
+      "title": "차량의 배터리 제어 장치 및 방법",
+      "abstract": "보조배터리에 연결된 직류변환장치; 및 상기 보조배터리의 SOC(state of charge)를 기초로 상기 직류변환장치의 작동을 제어하는 프로세서를 포함하고, 상기 프로세서는, 상기 보조배터리가 연결된 상기 직류변환장치의 출력측 전압을 상기 보조배터리의 전압보다 높게 제어하여 상기 보조배터리의 충전이 수행될 수 있도록 한 충전 지향 모드에서, 상기 보조배터리의 SOC가 설정된 상 임계값에 도달한 경우, 상기 직류변환장치의 출력측 전압을 상기 보조배터리의 전압에 비해 낮게 제어하여 상기 보조배터리의 방전이 수행될 수 있도록 한 방전 지향 모드로 전환하도록 설정되는 차량의 배터리 제어 장치, 및 이를 이용한 배터리 제어 방법이 개시된다.",
+      "ipc": "B60L 53/24|B60L 58/20|B60L 58/12|H02J 7/00|H02M 1/42",
       "themes": [
         {
           "theme": "전기차·배터리",
-          "titleHits": [],
+          "titleHits": [
+            "배터리"
+          ],
           "abstractHits": [
             "배터리"
           ]
-        },
-        {
-          "theme": "수소·연료전지",
-          "titleHits": [
-            "수소 저장",
-            "연료전지"
-          ],
-          "abstractHits": [
-            "수소 저장",
-            "연료전지"
-          ]
         }
       ],
-      "priorityScore": 65,
+      "priorityScore": 60,
       "themeMatched": true,
       "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154630",
+      "lookupNumber": "1020260169433",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260154630의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260169433의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
       "initialBaseline": false,
-      "historicalBackfill": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "pressCoverage": {
-        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
-        "query": "\"1020260154630\" \"현대자동차\"",
-        "articles": []
-      },
-      "reusedFromPriorVerifiedSnapshot": true
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
       "company": "LG화학",
@@ -1473,14 +1692,15 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260169153\" \"LG화학\"",
         "articles": []
       },
-      "weeklyGroup": true
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -1523,17 +1743,18 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260168987\" \"기아\"",
         "articles": []
-      }
+      },
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -1576,17 +1797,18 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260168810\" \"기아\"",
         "articles": []
-      }
+      },
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -1629,17 +1851,18 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260168983\" \"기아\"",
         "articles": []
-      }
+      },
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -1684,17 +1907,18 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260168734\" \"기아\"",
         "articles": []
-      }
+      },
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -1737,17 +1961,18 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260168811\" \"기아\"",
         "articles": []
-      }
+      },
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -1790,12 +2015,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -1838,12 +2064,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대모비스",
@@ -1887,12 +2114,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -1935,12 +2163,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -1983,12 +2212,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -2031,12 +2261,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -2081,12 +2312,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -2129,12 +2361,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -2177,12 +2410,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -2225,12 +2459,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -2278,7 +2513,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -2328,7 +2564,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -2378,7 +2615,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -2426,7 +2664,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -2476,7 +2715,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -2524,7 +2764,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -2572,7 +2813,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -2620,7 +2862,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -2668,7 +2911,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -2718,7 +2962,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -2768,7 +3013,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -2816,7 +3062,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -2866,7 +3113,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -2914,7 +3162,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -2962,7 +3211,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -3010,7 +3260,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -3058,7 +3309,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -3108,7 +3360,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -3158,7 +3411,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -3212,7 +3466,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -3266,7 +3521,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -3314,7 +3570,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -3364,7 +3621,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -3414,7 +3672,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -3468,7 +3727,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -3522,7 +3782,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -5805,7 +6066,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260164506\" \"LG화학\"",
@@ -7055,7 +7316,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -7155,7 +7416,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -7256,7 +7517,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -7834,7 +8095,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -8881,7 +9142,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -8932,7 +9193,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -9079,7 +9340,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -10038,310 +10299,6 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250050389",
-      "publicationNumber": "1020260154633",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "자율 주행 센서 및 측각 정보를 활용한 트랙 형상 보정 시스템 및 방법",
-      "abstract": "본 발명은 자율 주행 센서에 의해 오브젝트를 인식하는 측각 정보를 활용한 트랙 형상 보정 시스템 및 방법에 관한 것이다. 본 발명에 따른 시스템은 상기 자율 주행 센서로부터 입력된 데이터로부터 주변 환경에 존재하는 오브젝트를 인식하는 오브젝트 인식 모듈을 탑재하고 있는 프로세서; 및 상기 입력된 데이터를 저장하는 메모리를 구비하고, 상기 오브젝트 인식 모듈은, 상기 오브젝트에 대한 현재 시점의 형상 측정치를 구하는 제1 단계; 상기 오브젝트에 대한 이전 시점의 형상 추정치를 구하는 제2 단계; 및 상기 오브젝트에 관한 현재 시점의 측각 크기에 따라 차등적으로, 상기 현재 시점의 형상 측정치에 적용할 제1 가중 계수와 상기 이전 시점의 형상 추정치에 적용할 제2 가중 계수를 결정하고 상기 오브젝트에 대한 트랙 형상을 보정하는 제3 단계를 실행하는 것을 특징으로 한다.",
-      "ipc": "B60W 40/02|B60W 50/00|B60W 60/00|G01S 7/497",
-      "themes": [
-        {
-          "theme": "자율주행·SDV",
-          "titleHits": [
-            "자율주행",
-            "자율 주행"
-          ],
-          "abstractHits": [
-            "자율주행",
-            "자율 주행"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154633",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154633의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
-      "applicationNumber": "1020250050390",
-      "publicationNumber": "1020260154634",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "차량 배터리 용량 추정 장치 및 방법",
-      "abstract": "본 발명은 배터리 용량 추정에 대한 정확도를 높여 SOH(State Of Health) 진단 오차를 개선할 수 있는 기술에 관한 것으로, 배터리의 각 셀에 대한 전압을 측정하는 전압 측정부, 배터리에 인가되는 전류를 측정하는 전류 측정부, 그리고 측정된 전압 및 전류를 기반으로 배터리 용량을 산출하는 프로세서를 포함하고, 프로세서는, 배터리의 충/방전이 1차 완료된 시점 이후에 측정된 제1 배터리 셀 전압을 제1 SOC로 변환하고, 제1 배터리 셀 전압이 측정된 시점 이후에 측정된 배터리 충/방전 전류, 셀 밸런싱 전류, 그리고 CMA(Cell Module Assamble) 소비 전류를 합산하여 누적 전류량을 산출하며, 배터리의 충/방전이 2차 완료된 시점 이후에 측정된 제2 배터리 셀 전압을 제2 SOC로 변환하고, 제1 SOC 및 제2 SOC에 상응하는 SOC 변화량과 상기 누적 전류량을 기반으로 배터리 용량을 산출할 수 있다.",
-      "ipc": "G01R 31/392|G01R 31/3828|G01R 31/367|G01R 19/00|G01R 27/02|G01R 31/396|B60L 58/12|B60L 58/16",
-      "themes": [
-        {
-          "theme": "전기차·배터리",
-          "titleHits": [
-            "배터리"
-          ],
-          "abstractHits": [
-            "배터리",
-            "셀밸런싱"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154634",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154634의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
-      "applicationNumber": "1020250050388",
-      "publicationNumber": "1020260154632",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "차량 제어 장치 및 그 방법",
-      "abstract": "본 발명은 차량 제어 장치 및 그 방법에 관한 것으로, 본 발명의 실시 예에 따른 차량 제어 장치는, 카메라 센서를 포함하여 다수의 센서로부터 입력되는 센서 데이터를 인지하는 인지부와, 상기 센서 데이터를 고려하여 차선 중앙을 기준으로 적어도 하나의 지점의 곡률(k)을 계산하고, 계산된 곡률을 이용하여 일정 거리까지의 평균 곡률(k_mean)을 계산하며, 상기 평균 곡률과 정해진 지점의 곡률의 크기를 비교하여 경로점을 생성하는 경로 생성부를 포함하며, 여기서 상기 경로 생성부는 차량의 주행 모드를 고려하여 이득(Gain, K)을 가변적으로 설정하여 상기 경로점에 적용하여 최종 주행 경로를 생성함;을 포함할 수 있다.",
-      "ipc": "G01C 21/34|G01C 21/36|B60W 60/00|B60W 40/06",
-      "themes": [
-        {
-          "theme": "자율주행·SDV",
-          "titleHits": [
-            "차량제어",
-            "차량 제어"
-          ],
-          "abstractHits": [
-            "차량제어",
-            "차량 제어"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154632",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154632의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "현대자동차",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
-      "applicationNumber": "1020250050389",
-      "publicationNumber": "1020260154633",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "자율 주행 센서 및 측각 정보를 활용한 트랙 형상 보정 시스템 및 방법",
-      "abstract": "본 발명은 자율 주행 센서에 의해 오브젝트를 인식하는 측각 정보를 활용한 트랙 형상 보정 시스템 및 방법에 관한 것이다. 본 발명에 따른 시스템은 상기 자율 주행 센서로부터 입력된 데이터로부터 주변 환경에 존재하는 오브젝트를 인식하는 오브젝트 인식 모듈을 탑재하고 있는 프로세서; 및 상기 입력된 데이터를 저장하는 메모리를 구비하고, 상기 오브젝트 인식 모듈은, 상기 오브젝트에 대한 현재 시점의 형상 측정치를 구하는 제1 단계; 상기 오브젝트에 대한 이전 시점의 형상 추정치를 구하는 제2 단계; 및 상기 오브젝트에 관한 현재 시점의 측각 크기에 따라 차등적으로, 상기 현재 시점의 형상 측정치에 적용할 제1 가중 계수와 상기 이전 시점의 형상 추정치에 적용할 제2 가중 계수를 결정하고 상기 오브젝트에 대한 트랙 형상을 보정하는 제3 단계를 실행하는 것을 특징으로 한다.",
-      "ipc": "B60W 40/02|B60W 50/00|B60W 60/00|G01S 7/497",
-      "themes": [
-        {
-          "theme": "자율주행·SDV",
-          "titleHits": [
-            "자율주행",
-            "자율 주행"
-          ],
-          "abstractHits": [
-            "자율주행",
-            "자율 주행"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154633",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154633의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "현대자동차",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
-      "applicationNumber": "1020250050390",
-      "publicationNumber": "1020260154634",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "차량 배터리 용량 추정 장치 및 방법",
-      "abstract": "본 발명은 배터리 용량 추정에 대한 정확도를 높여 SOH(State Of Health) 진단 오차를 개선할 수 있는 기술에 관한 것으로, 배터리의 각 셀에 대한 전압을 측정하는 전압 측정부, 배터리에 인가되는 전류를 측정하는 전류 측정부, 그리고 측정된 전압 및 전류를 기반으로 배터리 용량을 산출하는 프로세서를 포함하고, 프로세서는, 배터리의 충/방전이 1차 완료된 시점 이후에 측정된 제1 배터리 셀 전압을 제1 SOC로 변환하고, 제1 배터리 셀 전압이 측정된 시점 이후에 측정된 배터리 충/방전 전류, 셀 밸런싱 전류, 그리고 CMA(Cell Module Assamble) 소비 전류를 합산하여 누적 전류량을 산출하며, 배터리의 충/방전이 2차 완료된 시점 이후에 측정된 제2 배터리 셀 전압을 제2 SOC로 변환하고, 제1 SOC 및 제2 SOC에 상응하는 SOC 변화량과 상기 누적 전류량을 기반으로 배터리 용량을 산출할 수 있다.",
-      "ipc": "G01R 31/392|G01R 31/3828|G01R 31/367|G01R 19/00|G01R 27/02|G01R 31/396|B60L 58/12|B60L 58/16",
-      "themes": [
-        {
-          "theme": "전기차·배터리",
-          "titleHits": [
-            "배터리"
-          ],
-          "abstractHits": [
-            "배터리",
-            "셀밸런싱"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154634",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154634의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "현대자동차",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
-      "applicationNumber": "1020250050388",
-      "publicationNumber": "1020260154632",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "차량 제어 장치 및 그 방법",
-      "abstract": "본 발명은 차량 제어 장치 및 그 방법에 관한 것으로, 본 발명의 실시 예에 따른 차량 제어 장치는, 카메라 센서를 포함하여 다수의 센서로부터 입력되는 센서 데이터를 인지하는 인지부와, 상기 센서 데이터를 고려하여 차선 중앙을 기준으로 적어도 하나의 지점의 곡률(k)을 계산하고, 계산된 곡률을 이용하여 일정 거리까지의 평균 곡률(k_mean)을 계산하며, 상기 평균 곡률과 정해진 지점의 곡률의 크기를 비교하여 경로점을 생성하는 경로 생성부를 포함하며, 여기서 상기 경로 생성부는 차량의 주행 모드를 고려하여 이득(Gain, K)을 가변적으로 설정하여 상기 경로점에 적용하여 최종 주행 경로를 생성함;을 포함할 수 있다.",
-      "ipc": "G01C 21/34|G01C 21/36|B60W 60/00|B60W 40/06",
-      "themes": [
-        {
-          "theme": "자율주행·SDV",
-          "titleHits": [
-            "차량제어",
-            "차량 제어"
-          ],
-          "abstractHits": [
-            "차량제어",
-            "차량 제어"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154632",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154632의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
       "applicationNumber": "1020250065656",
       "publicationNumber": "1020260168986",
       "applicationDate": "20250520",
@@ -10382,12 +10339,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -10435,12 +10393,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -10488,12 +10447,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -10541,12 +10501,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "동국제강",
@@ -11099,6 +11060,196 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
+      "applicationNumber": "1020250065026",
+      "publicationNumber": "1020260169431",
+      "applicationDate": "20250520",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량 및 그 제어 방법",
+      "abstract": "본 개시의 일 실시예에 따른 자율주행 차량 제어 장치는 메모리; 및 상기 메모리와 전기적으로 또는 적응적으로 연결된 프로세서를 포함하고, 상기 프로세서는, 시스템에 의한 차량의 주행 제어 중, 운전자의 반응이 필요한 이벤트가 발생한 경우, 상기 이벤트에 대한 운전자의 반응 시간을 확인하고, 상기 반응 시간이 미리 설정된 임계 값 이상인 경우 선행 차량과의 차간 거리를 더 늘리도록 상기 시스템에 의한 주행 제어 상태를 결정하고, 결정된 주행 제어 상태를 차량의 입출력 인터페이스를 통해 출력하도록 설정될 수 있다.",
+      "ipc": "B60W 60/00|B60W 50/12|B60W 30/16|B60W 40/02|B60W 40/08|B60W 50/14",
+      "themes": [
+        {
+          "theme": "자율주행·SDV",
+          "titleHits": [],
+          "abstractHits": [
+            "자율주행",
+            "자율 주행",
+            "차량제어",
+            "차량 제어"
+          ]
+        }
+      ],
+      "priorityScore": 46,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169431",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169431의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "현대자동차",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사"
+      ],
+      "applicationNumber": "1020250065026",
+      "publicationNumber": "1020260169431",
+      "applicationDate": "20250520",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량 및 그 제어 방법",
+      "abstract": "본 개시의 일 실시예에 따른 자율주행 차량 제어 장치는 메모리; 및 상기 메모리와 전기적으로 또는 적응적으로 연결된 프로세서를 포함하고, 상기 프로세서는, 시스템에 의한 차량의 주행 제어 중, 운전자의 반응이 필요한 이벤트가 발생한 경우, 상기 이벤트에 대한 운전자의 반응 시간을 확인하고, 상기 반응 시간이 미리 설정된 임계 값 이상인 경우 선행 차량과의 차간 거리를 더 늘리도록 상기 시스템에 의한 주행 제어 상태를 결정하고, 결정된 주행 제어 상태를 차량의 입출력 인터페이스를 통해 출력하도록 설정될 수 있다.",
+      "ipc": "B60W 60/00|B60W 50/12|B60W 30/16|B60W 40/02|B60W 40/08|B60W 50/14",
+      "themes": [
+        {
+          "theme": "자율주행·SDV",
+          "titleHits": [],
+          "abstractHits": [
+            "자율주행",
+            "자율 주행",
+            "차량제어",
+            "차량 제어"
+          ]
+        }
+      ],
+      "priorityScore": 46,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169431",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169431의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "현대제철",
+      "applicants": [
+        "현대제철 주식회사"
+      ],
+      "applicationNumber": "1020250066167",
+      "publicationNumber": "1020260169614",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "환원분화성 평가 방법 및 환원분화성 평가 설비",
+      "abstract": "본 발명에 따라 직접환원철의 환원분화성을 평가하는 환원분화성 평가 방법은 (a) 사전 설정된 입도 규격을 만족하는 원료를 준비하는 단계, (b) 상기 원료 및 반응가스를 평가 설비에 공급하여 상기 원료를 환원시키는 단계 및 (c) 상기 원료에 대한 환원율을 산출하는 단계를 포함하되, 상기 평가 설비는 내부에 원료와 반응가스가 수용되는 수용부 및 상기 수용부의 중심축을 기준으로 상기 수용부를 회전시키는 구동부재를 포함하고, 상기 구동부에 의해 회전하는 수용부의 분당 회전속도는 0.5 ~ 1회이다.",
+      "ipc": "G01N 17/00|G01N 33/202",
+      "themes": [
+        {
+          "theme": "저탄소 제철",
+          "titleHits": [],
+          "abstractHits": [
+            "직접환원",
+            "환원철"
+          ]
+        }
+      ],
+      "priorityScore": 46,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169614",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169614의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "현대제철",
+      "applicants": [
+        "현대제철 주식회사"
+      ],
+      "applicationNumber": "1020250065820",
+      "publicationNumber": "1020260169481",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "환원성 평가 방법 및 환원성 평가 설비",
+      "abstract": "본 발명에 따라 직접환원철의 환원성을 평가하는 원료 환원성 평가 방법은 (a) 사전 설정된 입도 규격을 만족하는 원료를 준비하는 단계 및 (b) 상기 원료 및 반응가스를 평가 설비에 공급하여 상기 원료를 환원시키는 단계 및 (c) 상기 원료에 대한 환원율을 산출하는 단계를 포함하되, 상기 (b)단계의 반응 시간은 상기 반응가스의 종류에 따라 114분 이상 252분 이하로 설정된다.",
+      "ipc": "G01N 17/00|G01N 5/04|G01N 33/202",
+      "themes": [
+        {
+          "theme": "저탄소 제철",
+          "titleHits": [],
+          "abstractHits": [
+            "직접환원",
+            "환원철"
+          ]
+        }
+      ],
+      "priorityScore": 46,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169481",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169481의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사"
+      ],
       "applicationNumber": "1020250065647",
       "publicationNumber": "1020260168977",
       "applicationDate": "20250520",
@@ -11132,12 +11283,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -11178,12 +11330,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -11226,12 +11379,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -11272,12 +11426,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -11320,12 +11475,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -11366,12 +11522,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -11412,12 +11569,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -11458,12 +11616,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -11504,12 +11663,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -11552,12 +11712,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -11598,12 +11759,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -11646,12 +11808,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -11692,12 +11855,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -11738,12 +11902,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "롯데케미칼",
@@ -11787,14 +11952,15 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260168360\" \"롯데케미칼\"",
         "articles": []
       },
-      "weeklyGroup": true
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -11838,9 +12004,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "포스코",
@@ -14630,7 +14797,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -14678,7 +14845,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -15015,7 +15182,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -15312,52 +15479,41 @@
       "reusedFromPriorVerifiedSnapshot": true
     },
     {
-      "company": "기아",
+      "company": "LS전선",
       "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사",
-        "주식회사 한솔케미칼"
+        "엘에스전선 주식회사"
       ],
-      "applicationNumber": "1020250050255",
-      "publicationNumber": "1020260154570",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
+      "applicationNumber": "1020250065929",
+      "publicationNumber": "1020260169519",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "음극 슬러리 제조방법 및 이를 포함하는 음극",
-      "abstract": "본 개시는 음극 슬러리 제조방법 및 이를 포함하는 음극에 관한 것이다.  본 개시의 음극 슬러리 제조방법에 따르면, 동일한 음극 슬러리 고형분 조건에서, 상대적으로 낮은 음극 슬러리 점도를 확보할 수 있고, 음극 슬러리의 분상성을 향상시킬 수 있으며, 바인더의 들뜸 현상을 개선할 수 있다. 또한, 전극 접착력 및 음극 슬러리 분산성 향상으로 인해, 배터리 셀의 용량 유지율이 향상될 수 있다.",
-      "ipc": "H01M 4/139|H01M 4/36|H01M 4/587|H01M 4/38|H01M 4/48|H01M 4/62|H01M 4/13|H01M 4/02",
-      "themes": [
-        {
-          "theme": "전기차·배터리",
-          "titleHits": [],
-          "abstractHits": [
-            "배터리"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "저손실 굴곡 강화 광섬유",
+      "abstract": "본 발명은 저손실 굴곡 강화 광섬유에 관한 것이다. 구체적으로, 본 발명은 포설 환경에 따라 모드 필드 직경(Mode Field Diameter; MFD)가 상이한 광섬유들 사이의 접속시 접속 손실을 최소화하도록 증가된 모드 필드 직경(MFD)을 보유하는 동시에 이와 상충관계에 있는 굴곡 특성이 향상되어 포설성이 우수하고 굴곡시 광손실을 최소화할 수 있는 저손실 굴곡 강화 광섬유에 관한 것이다.",
+      "ipc": "G02B 6/036|G02B 6/02",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154570",
+      "lookupNumber": "1020260169519",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260154570의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260169519의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
       "initialBaseline": false,
-      "historicalBackfill": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
       "company": "기아",
@@ -15365,46 +15521,37 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250049710",
-      "publicationNumber": "1020260154391",
-      "applicationDate": "20250416",
-      "publicationDate": "20261026",
+      "applicationNumber": "1020250066082",
+      "publicationNumber": "1020260169577",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "가속 페달 위치 센서를 제어하는 차량 및 이의 제어 방법",
-      "abstract": "본 개시는 차량의 주행 에너지를 절약하기 위해 가속 페달 위치 센서를 제어하는 차량 및 이의 제어 방법에 관한 것이다. 일 실시예에 따른 차량은, 구동 모터; 배터리; 가속 페달 위치 센서; 및 주행 중 상기 구동 모터의 구동을 위한 방전으로 상기 배터리의 충전 상태(State Of Charge, SOC)가 기 설정된 양만큼 감소하는데 소요된 시간동안 상기 가속 페달 위치 센서의 출력 신호 변화량을 복수의 충전 상태 구간에 대하여 결정하고, 상기 복수의 충전 상태 구간에 대한 출력 신호 변화량을 기반으로 결정된 단위 시간당 출력 신호 변화율 범위 내에서 현재 절전 모드에 대응되는 변화율을 결정하고, 상기 결정된 변화율 이내로 상기 가속 페달 위치 센서의 출력 신호의 변화율을 제한하여 상기 구동 모터를 구동하는 제어기를 포함할 수 있다.",
-      "ipc": "B60W 20/14|B60W 20/15|B60W 10/08|B60W 30/18|B60W 40/06|B60W 40/105",
-      "themes": [
-        {
-          "theme": "전기차·배터리",
-          "titleHits": [],
-          "abstractHits": [
-            "배터리"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "차량 잔존 가치 산출 시스템 및 그 방법",
+      "abstract": "본 발명은 차량 잔존 가치 산출 시스템 및 그 방법에 관한 것으로, 차량 잔존 가치 산출 시스템은 메모리 및 프로세서를 포함하고, 프로세서는, 차량의 잔존 가치와 관련된 학습 데이터에 포함된 내부 데이터의 차량 출고 데이터에 포함된 가격 데이터를 기반으로 제1 파생변수를 생성하고, 학습 데이터에 포함된 중고 차량의 거래 이력 데이터에 포함된 실거래 시점 데이터에 따라 다르게 부여한 가중치를 기반으로 제2 파생변수를 생성하고, 제1 파생변수 및 제2 파생변수를 기반으로 학습 데이터를 전처리하고, 전처리된 학습 데이터를 머신러닝 모델(Machine Learning Model)에 기반하여 학습하여 결과 데이터를 산출하고, 결과 데이터를 국소 가중 학습 모델(Locally Weighted Learning Model)에 기반하여 차량의 주행거리에 따른 잔존 가치가 단조 감소되도록 후처리할 수 있다.",
+      "ipc": "G06Q 30/02|G06Q 30/0201|G06Q 50/40|G06N 20/00",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154391",
+      "lookupNumber": "1020260169577",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260154391의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260169577의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
       "initialBaseline": false,
-      "historicalBackfill": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
       "company": "기아",
@@ -15412,47 +15559,37 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250049397",
-      "publicationNumber": "1020260154370",
-      "applicationDate": "20250416",
-      "publicationDate": "20261026",
+      "applicationNumber": "1020250066010",
+      "publicationNumber": "1020260169547",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "차량 및 그 제어 방법",
-      "abstract": "자율주행 차량 및 그 제어 방법이 개시된다. 본 발명의 일 실시예에 따른 자율주행 차량은, 메모리; 및 상기 메모리와 전기적으로 또는 적응적으로 연결되는 프로세서를 포함하고, 상기 프로세서는, 자동 차로변경이 예정된 목표 차로의 교통량 및 자율주행 차량의 EOR(Eyes On Request)의 발생 시점을 확인하고, 상기 목표 차로의 교통량 조건 및 상기 EOR 발생 시점이 미리 설정된 조건을 충족하는지에 따라 예정된 자동 차로변경 시점을 판단하도록 구성될 수 있다.",
-      "ipc": "B60W 30/18|B60W 40/02|B60W 40/105|B60W 50/14|B60W 60/00",
-      "themes": [
-        {
-          "theme": "자율주행·SDV",
-          "titleHits": [],
-          "abstractHits": [
-            "자율주행",
-            "자율 주행"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "운전자 신체상 영상 투영 방법",
+      "abstract": "운전자의 직접적인 체감이 가능한 영상 투영 방법이 개시된다. 상기 영상 투영 방법의 경우, 센싱부가 차량내 운전자의 상태를 센싱하여 운전자 상태 정보를 생성하고, 영역 판정부가 상기 운전자 상태 정보를 이용하여 상기 운전자의 신체상에 보조 정보를 투사할 투사영역을 설정한다. 또한, 투사 제어부가 상기 투사영역에 따라 투사 디바이스에 대한 제어를 수행한다.",
+      "ipc": "B60K 35/233|B60K 35/235|B60K 35/60|B60K 35/29",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154370",
+      "lookupNumber": "1020260169547",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260154370의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260169547의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
       "initialBaseline": false,
-      "historicalBackfill": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
       "company": "기아",
@@ -15460,49 +15597,37 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250049464",
-      "publicationNumber": "1020260154374",
-      "applicationDate": "20250416",
-      "publicationDate": "20261026",
+      "applicationNumber": "1020250065809",
+      "publicationNumber": "1020260169478",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "차량 및 그 제어 방법",
-      "abstract": "차량 및 그 제어방법이 개시된다. 본 발명의 일 실시예에 따른 자율주행 차량 제어 장치는, 메모리; 및 상기 메모리와 전기적으로 또는 적응적으로 연결된 프로세서를 포함하고, 상기 프로세서는, 자율 주행 시스템에 의한 주행 제어 중 차량의 스티어링 휠에 대한 사용자의 핸즈 오프(Hands off)를 감지하고, 상기 핸즈 오프 상태에서 운전자의 시선 또는 운전자 신체의 움직임 중 적어도 하나가 미리 설정된 조건을 충족하는 경우, 운전자가 상기 스티어링 휠을 파지하기 전 미리 상기 차량의 조향 토크를 감소시키도록 설정될 수 있다.",
-      "ipc": "B60W 50/08|B60W 10/20|B60W 40/08|B60W 40/02|B60W 60/00|B60N 2/00",
-      "themes": [
-        {
-          "theme": "자율주행·SDV",
-          "titleHits": [],
-          "abstractHits": [
-            "자율주행",
-            "자율 주행",
-            "차량제어",
-            "차량 제어"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "모바일 로봇 제어 장치, 시스템 및 방법",
+      "abstract": "본 개시는 미리 설정된 운행 구역 내에서 동작하는 복수 대의 모바일 로봇(Mobile Robot)을 제어하는 프로세서를 포함하는 모바일 로봇 제어 장치에 관한 것으로서, 프로세서는 운행 구역 내에서 복수의 모바일 로봇 간 동선이 중첩되거나 교착 상태가 발생할 우려가 있는 영역을 트래픽(Traffic) 영역으로 설정하고, 트래픽 영역 내에서 운행 중인 모바일 로봇의 대수를 모니터링한 결과에 기초하여 트래픽 영역의 경계로부터 외측 방향으로 소정 거리만큼 확장된 영역인 진입 차단 영역의 활성화 여부를 결정하고, 진입 차단 영역 외부에 위치한 모바일 로봇의 진입 차단 영역으로의 진입을 제한하는 제어를 수행하는 것을 특징으로 한다.",
+      "ipc": "G05D 1/693|G05D 1/229|G05D 1/617|G05D 1/698|G05D 1/226|B25J 9/16|G05D 109/10",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154374",
+      "lookupNumber": "1020260169478",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260154374의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260169478의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
       "initialBaseline": false,
-      "historicalBackfill": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
       "company": "기아",
@@ -15510,95 +15635,444 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250050387",
-      "publicationNumber": "1020260154631",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
+      "applicationNumber": "1020250065808",
+      "publicationNumber": "1020260169477",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "누적 시퀀스 데이터 기반의 3차원 오브젝트 인식을 위한 인공 신경망 시스템 및 이를 구현하는 방법",
-      "abstract": "본 발명은 국소적 시공간 특징 정보 연산 및 증강 동작을 실행하여 오브젝트를 인식하는 방법 및 시스템에 관한 것이다. 본 시스템은 프로세서 및 메모리를 구비하고, AI 모듈은, 증강 동작을 수행할 국소 공간 인덱스를 소정의 국소 공간 구성 방식에 기반하여 지정하되 누적 시퀀스 데이터 포인트의 시공간 등록 정보를 초기화한 후 국소 공간 인덱스를 기반으로 등록하는 단계; 지정된 국소 공간 인덱스에 대응하는 포인트를 탐색하는 단계; 3차원 자율 주행 센서로부터 입력되어 시간별로 프레임이 누적된 복수의 시퀀스 데이터 중 증강 동작을 수행할 프레임 인덱스를 소정의 국소 시간 구성 방식에 따른 국소 시간 종류에 기반하여 지정하는 단계; 지정된 프레임 인덱스에 대응하는 포인트를 탐색하여 포인트 인덱스를 설정하는 단계; 지정된 프레임 인덱스에 지정된 국소 공간 인덱스에 기초하여 국소 시공간을 정의하고, 지정된 프레임 인덱스에 지정된 국소 공간 인덱스에 탐색한 뒤 포인트의 국소 시공간 특징을 연산하는 단계; 및 연산된 국소 시공간 특징에 기반하여 국소 시공간 특징에 관련된 포인트 클러스터의 특징 벡터를 증강하는 단계를 실행한다.",
-      "ipc": "G06V 20/56|G06V 10/82|G06V 10/46|G01S 17/894|G01S 17/931|G06T 5/60",
-      "themes": [
-        {
-          "theme": "자율주행·SDV",
-          "titleHits": [],
-          "abstractHits": [
-            "자율주행",
-            "자율 주행"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "전기자동차의 충전서비스 시스템 및 방법",
+      "abstract": "본 발명은 표준화된 IoT(Internet of Things) 통신 프로토콜의 일종인 매터(Matter)를 이용하여, 차량 컨트롤러, 플러그 앤 차지 서버, 충전사업자 서버 및 사용자 소지의 스마트기기 등을 통신 가능하게 연결하여 안전한 보안이 보장될 수 있고, 사용자가 편리하면서도 쉽게 사용할 수 있는 플러그 앤 차지 방식의 충전서비스를 용이하게 구현할 수 있도록 한 전기자동차의 충전서비스 시스템 및 방법을 제공하고자 한 것이다.",
+      "ipc": "G06Q 50/40|B60L 53/66|B60L 53/30|H04L 9/32|H04W 4/24|G06K 19/06|G06Q 20/32",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154631",
+      "lookupNumber": "1020260169477",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260154631의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260169477의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
       "initialBaseline": false,
-      "historicalBackfill": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
-      "company": "현대자동차",
+      "company": "포스코",
       "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사",
-        "주식회사 한솔케미칼"
+        "주식회사 포스코"
       ],
-      "applicationNumber": "1020250050255",
-      "publicationNumber": "1020260154570",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
+      "applicationNumber": "1020250065914",
+      "publicationNumber": "1020260169515",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "음극 슬러리 제조방법 및 이를 포함하는 음극",
-      "abstract": "본 개시는 음극 슬러리 제조방법 및 이를 포함하는 음극에 관한 것이다.  본 개시의 음극 슬러리 제조방법에 따르면, 동일한 음극 슬러리 고형분 조건에서, 상대적으로 낮은 음극 슬러리 점도를 확보할 수 있고, 음극 슬러리의 분상성을 향상시킬 수 있으며, 바인더의 들뜸 현상을 개선할 수 있다. 또한, 전극 접착력 및 음극 슬러리 분산성 향상으로 인해, 배터리 셀의 용량 유지율이 향상될 수 있다.",
-      "ipc": "H01M 4/139|H01M 4/36|H01M 4/587|H01M 4/38|H01M 4/48|H01M 4/62|H01M 4/13|H01M 4/02",
-      "themes": [
-        {
-          "theme": "전기차·배터리",
-          "titleHits": [],
-          "abstractHits": [
-            "배터리"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "탄성 회전 라이너 장치 및 정량공급장치",
+      "abstract": "탄성 회전 라이너 장치 및 정량공급장치에 관하여 개시한다. 일 실시예에 따르는 탄성 회전 라이너 장치는 슈트 내부에서 회전하며 탄성 재질을 갖는 탄성 회전 라이너, 탄성 회전 라이너를 감아 설정 속도로 회전시키는 라이너 회전 유닛, 및 라이너 회전 유닛에 감긴 탄성 회전 라이너를 풀어 탄성 회전 라이너를 교환하는 퀵 릴리즈 유닛을 포함하며, 충격 흡수 능력을 향상시켜 손상을 최소화하고 마모를 고르게 분산시켜 내구수명을 연장시키고 유지보수 비용을 줄이고 작업 안전성을 향상시킬 수 있다.",
+      "ipc": "B65G 11/02|B65G 11/16|B65G 23/04|B65G 47/44",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154570",
+      "lookupNumber": "1020260169515",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260154570의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260169515의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
       "initialBaseline": false,
-      "historicalBackfill": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "한국타이어앤테크놀로지",
+      "applicants": [
+        "한국타이어앤테크놀로지 주식회사"
+      ],
+      "applicationNumber": "1020250066361",
+      "publicationNumber": "1020260169695",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "타이어",
+      "abstract": "타이어가 개시된다. 본 발명의 실시예에 따른 타이어는 트레드, 트레드의 폭 방향에 대하여 기설정된 간격으로 배치되어 트레드의 원주 방향을 따라 연장 형성되는 하나 이상의 메인 그루브 및 트레드의 폭 방향 양측에서 메인 그루브에 의하여 구획되는 숄더 블록을 포함하고, 숄더 블록은 메인 그루브의 최외곽과 숄더 블록의 가장자리 사이에서 원주 방향을 따라 형성되는 숄더 그루브 또는 숄더 커프를 적어도 하나 포함할 수 있다.",
+      "ipc": "B60C 11/03|B60C 11/12",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169695",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169695의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "한국타이어앤테크놀로지",
+      "applicants": [
+        "한국타이어앤테크놀로지 주식회사"
+      ],
+      "applicationNumber": "1020250066219",
+      "publicationNumber": "1020260169637",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "공기입 타이어",
+      "abstract": "공기입 타이어가 개시된다. 본 실시 예에 의한 공기입 타이어는 트레드, 트레드의 폭 방향에 대하여 기 설정된 간격으로 배치되어 트레드의 원주 방향을 따라 연장 형성되는 메인 그루브, 트레드의 폭 방향 중심 측에서 메인 그루브에 의하여 구획되어 트레드의 원주 방향을 따라 기 설정된 간격으로 형성되는 피치 마다 마련되는 센터 커프를 포함하는 센터 블록 및 트레드의 폭 방향 양측에서 메인 그루브에 의하여 구획되는 숄더 블록을 포함하고, 센터 커프는 트레드의 폭 방향에 대한 일측 단부로부터 타측 단부까지 이루는 가상의 직선과 트레드의 폭 방향에 대한 일측 단부로부터 트레드의 폭 방향과 평행한 가상의 직선이 이루는 센터 커프 각도가 상이하게 형성되는 적어도 2종 이상으로 마련되어 제공될 수 있다.",
+      "ipc": "B60C 11/03|B60C 11/12|B60C 11/13",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169637",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169637의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "한국타이어앤테크놀로지",
+      "applicants": [
+        "한국타이어앤테크놀로지 주식회사"
+      ],
+      "applicationNumber": "1020250066195",
+      "publicationNumber": "1020260169627",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "공기입 타이어",
+      "abstract": "공기입 타이어가 개시된다. 개시된 공기입 타이어는 타이어의 내측면에 형성되는 실란트층; 실란트층 하부에 형성된 흡음재층; 및 실란트층 및 흡음재층 사이에 위치하는 베리어층을 포함하며, 흡음재층은 상기 베리어층 하부에 적층된 제1 흡음재층 및 제1 흡음재층 하부에 적층된 제2 흡음재층을 포함하고, 제1 흡음재층 및 제2 흡음재층은 서로 다른 기공 특성을 갖는다.",
+      "ipc": "B60C 19/00|B60C 19/12|B29C 73/16",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169627",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169627의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "현대모비스",
+      "applicants": [
+        "현대모비스 주식회사"
+      ],
+      "applicationNumber": "1020250066091",
+      "publicationNumber": "1020260169581",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "전동식 브레이크 시스템 제어 장치 및 방법",
+      "abstract": "전동식 브레이크 시스템 제어 장치 및 방법이 개시된다. 본 발명의 실시 예에 따른 전동식 브레이크 시스템 제어 장치는, 제동력 빌드업 구간에서 차량의 전동식 브레이크 시스템을 제어하기 위한 전동식 브레이크 시스템 제어 장치로서, 적어도 하나의 명령이 저장된 메모리, 및 메모리에 저장된 적어도 하나의 명령을 실행하는 프로세서를 포함하고, 프로세서는 차량이 위치한 노면의 상태를 추정하고, 추정된 노면의 상태에 따라 기준 제동력을 설정하고, 차량의 제동력이 기준 제동력을 초과하는 경우 ABS(Anti-lock Braking System) 제어가 시작되기 전까지 차량의 제동력 가압 속도를 제한하는 것을 특징으로 한다.",
+      "ipc": "B60T 8/176|B60T 8/172|B60T 17/22",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169581",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169581의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "현대모비스",
+      "applicants": [
+        "현대모비스 주식회사"
+      ],
+      "applicationNumber": "1020250066142",
+      "publicationNumber": "1020260169603",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량의 제어를 위한 장치 및 방법",
+      "abstract": "일실시예에 따른 차량의 제어를 위한 장치는, 차량의 시트 상의 사용자의 신체의 적어도 일부에 대한 체압을 센싱하는 체압 센싱부; 상기 차량의 브레이크 또는 악셀의 동작을 확인하는 브레이크 악셀 확인부; 및 상기 센싱된 체압 및 상기 확인된 동작에 따라 상기 차량의 적어도 일부를 제어하는 제어부를 포함할 수 있다.",
+      "ipc": "B60W 50/08|B60W 50/14|B60W 40/08|B60W 40/105|B60K 28/02|B60N 2/02",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169603",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169603의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "현대모비스",
+      "applicants": [
+        "현대모비스 주식회사"
+      ],
+      "applicationNumber": "1020250066131",
+      "publicationNumber": "1020260169597",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량의 제어를 위한 방법 및 장치",
+      "abstract": "일실시예에 따른 차량의 제어를 위한 방법은, 주행 모드에 따라 로테이션 센터를 계산하는 단계; 상기 로테이션 센터를 기초로 차량의 조향각을 계산하는 단계; 및 상기 계산된 조향각을 기초로 상기 차량의 적어도 일부를 제어하는 단계를 포함할 수 있다.",
+      "ipc": "B62D 6/00|B62D 15/02",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169597",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169597의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "현대모비스",
+      "applicants": [
+        "현대모비스 주식회사"
+      ],
+      "applicationNumber": "1020250066070",
+      "publicationNumber": "1020260169570",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량 제동 장치",
+      "abstract": "본 발명의 차량 제동 장치는 전좌륜에 설치되어 전좌륜에 마찰 제동력을 발생시키는 전좌륜 제동모듈; 전우륜에 설치되어 전우륜에 마찰 제동력을 발생시키는 전우륜 제동모듈; 회생 제동으로 후륜에 회생 제동력을 발생시키는 후륜 구동 모터; 및 요구 제동력에 따라 전좌륜 제동모듈과 전우륜 제동모듈 중 적어도 하나를 통해 마찰 제동력을 발생시키거나, 또는 후륜 구동 모터를 통해 회생 제동력을 발생시켜 차량을 제동시키는 프로세서를 포함하는 것을 특징으로 한다.",
+      "ipc": "B60T 8/26|B60T 8/176|B60T 13/74|F16H 63/34|B60T 7/04",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169570",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169570의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "현대모비스",
+      "applicants": [
+        "현대모비스 주식회사"
+      ],
+      "applicationNumber": "1020250066069",
+      "publicationNumber": "1020260169569",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량 범퍼용 부품결합장치",
+      "abstract": "본 발명은 차량 범퍼용 부품결합장치에 관한 것으로, 차량용 범퍼에 홀을 형성하기 위한 제1공간과, 제1공간에 배치되고, 범퍼가 로딩되는 제1홀더와, 범퍼 상의 설정지점에 홀을 형성하는 제1가공장치와, 제1홀더를 제1가공장치로 이송하는 제1이송로봇과, 범퍼에 부품을 결합하기 위한 제2공간과, 제2공간에 배치되고, 홀이 형성된 범퍼가 로딩되는 제2홀더와, 범퍼에 부품을 결합하는 제2가공장치와, 제2홀더를 제2가공장치로 이송하는 제2이송로봇을 포함하는 것을 특징으로 한다.",
+      "ipc": "B62D 65/02|B62D 65/16|B21D 53/88|B60R 19/02",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169569",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169569의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "현대모비스",
+      "applicants": [
+        "현대모비스 주식회사"
+      ],
+      "applicationNumber": "1020250066079",
+      "publicationNumber": "1020260169574",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량용 조명장치",
+      "abstract": "본 발명은 차량용 조명 장치에 관한 것이다.  본 발명의 일 실시예에 따른 차량용 조명 장치는 광을 생성하는 광원; 상기 광원 전방에 배치되어, 상기 광원에서 조사되는 광의 경로를 차단하고, 농도가 다르게 형성되는 농도변화부를 포함하는 마스킹층; 상기 광원에서 조사된 광을 반사, 굴절 및 산란 중 적어도 어느 하나로 변화시키는 광학층; 및 상기 광학층을 통과한 광이 투과되는 아우터렌즈를 포함할 수 있다.",
+      "ipc": "F21S 41/20|F21S 41/25|F21S 41/64|F21K 9/60|F21V 5/04|F21K 9/237",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169574",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169574의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "현대모비스",
+      "applicants": [
+        "현대모비스 주식회사"
+      ],
+      "applicationNumber": "1020250066105",
+      "publicationNumber": "1020260169586",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량용 조명장치",
+      "abstract": "본 발명은 차량용 조명 장치에 관한 것이다.  본 발명의 일 실시예에 따른 차량용 조명 장치는 광을 생성하는 광원; 상기 광원 전방에 배치되어, 상기 광원에서 조사되는 광의 경로를 차단하는 마스킹층; 상기 광원에서 조사된 광을 반사, 굴절 및 산란 중 적어도 어느 하나로 변화시키는 광학층; 및 상기 광학층을 통과한 광이 투과되는 아우터렌즈를 포함할 수 있다.",
+      "ipc": "F21S 41/20|F21S 41/265|F21S 41/40|F21V 5/04",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169586",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169586의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
       "company": "현대자동차",
@@ -15606,46 +16080,37 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250049710",
-      "publicationNumber": "1020260154391",
-      "applicationDate": "20250416",
-      "publicationDate": "20261026",
+      "applicationNumber": "1020250066082",
+      "publicationNumber": "1020260169577",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "가속 페달 위치 센서를 제어하는 차량 및 이의 제어 방법",
-      "abstract": "본 개시는 차량의 주행 에너지를 절약하기 위해 가속 페달 위치 센서를 제어하는 차량 및 이의 제어 방법에 관한 것이다. 일 실시예에 따른 차량은, 구동 모터; 배터리; 가속 페달 위치 센서; 및 주행 중 상기 구동 모터의 구동을 위한 방전으로 상기 배터리의 충전 상태(State Of Charge, SOC)가 기 설정된 양만큼 감소하는데 소요된 시간동안 상기 가속 페달 위치 센서의 출력 신호 변화량을 복수의 충전 상태 구간에 대하여 결정하고, 상기 복수의 충전 상태 구간에 대한 출력 신호 변화량을 기반으로 결정된 단위 시간당 출력 신호 변화율 범위 내에서 현재 절전 모드에 대응되는 변화율을 결정하고, 상기 결정된 변화율 이내로 상기 가속 페달 위치 센서의 출력 신호의 변화율을 제한하여 상기 구동 모터를 구동하는 제어기를 포함할 수 있다.",
-      "ipc": "B60W 20/14|B60W 20/15|B60W 10/08|B60W 30/18|B60W 40/06|B60W 40/105",
-      "themes": [
-        {
-          "theme": "전기차·배터리",
-          "titleHits": [],
-          "abstractHits": [
-            "배터리"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "차량 잔존 가치 산출 시스템 및 그 방법",
+      "abstract": "본 발명은 차량 잔존 가치 산출 시스템 및 그 방법에 관한 것으로, 차량 잔존 가치 산출 시스템은 메모리 및 프로세서를 포함하고, 프로세서는, 차량의 잔존 가치와 관련된 학습 데이터에 포함된 내부 데이터의 차량 출고 데이터에 포함된 가격 데이터를 기반으로 제1 파생변수를 생성하고, 학습 데이터에 포함된 중고 차량의 거래 이력 데이터에 포함된 실거래 시점 데이터에 따라 다르게 부여한 가중치를 기반으로 제2 파생변수를 생성하고, 제1 파생변수 및 제2 파생변수를 기반으로 학습 데이터를 전처리하고, 전처리된 학습 데이터를 머신러닝 모델(Machine Learning Model)에 기반하여 학습하여 결과 데이터를 산출하고, 결과 데이터를 국소 가중 학습 모델(Locally Weighted Learning Model)에 기반하여 차량의 주행거리에 따른 잔존 가치가 단조 감소되도록 후처리할 수 있다.",
+      "ipc": "G06Q 30/02|G06Q 30/0201|G06Q 50/40|G06N 20/00",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154391",
+      "lookupNumber": "1020260169577",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260154391의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260169577의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
       "initialBaseline": false,
-      "historicalBackfill": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
       "company": "현대자동차",
@@ -15653,47 +16118,37 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250049397",
-      "publicationNumber": "1020260154370",
-      "applicationDate": "20250416",
-      "publicationDate": "20261026",
+      "applicationNumber": "1020250066010",
+      "publicationNumber": "1020260169547",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "차량 및 그 제어 방법",
-      "abstract": "자율주행 차량 및 그 제어 방법이 개시된다. 본 발명의 일 실시예에 따른 자율주행 차량은, 메모리; 및 상기 메모리와 전기적으로 또는 적응적으로 연결되는 프로세서를 포함하고, 상기 프로세서는, 자동 차로변경이 예정된 목표 차로의 교통량 및 자율주행 차량의 EOR(Eyes On Request)의 발생 시점을 확인하고, 상기 목표 차로의 교통량 조건 및 상기 EOR 발생 시점이 미리 설정된 조건을 충족하는지에 따라 예정된 자동 차로변경 시점을 판단하도록 구성될 수 있다.",
-      "ipc": "B60W 30/18|B60W 40/02|B60W 40/105|B60W 50/14|B60W 60/00",
-      "themes": [
-        {
-          "theme": "자율주행·SDV",
-          "titleHits": [],
-          "abstractHits": [
-            "자율주행",
-            "자율 주행"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "운전자 신체상 영상 투영 방법",
+      "abstract": "운전자의 직접적인 체감이 가능한 영상 투영 방법이 개시된다. 상기 영상 투영 방법의 경우, 센싱부가 차량내 운전자의 상태를 센싱하여 운전자 상태 정보를 생성하고, 영역 판정부가 상기 운전자 상태 정보를 이용하여 상기 운전자의 신체상에 보조 정보를 투사할 투사영역을 설정한다. 또한, 투사 제어부가 상기 투사영역에 따라 투사 디바이스에 대한 제어를 수행한다.",
+      "ipc": "B60K 35/233|B60K 35/235|B60K 35/60|B60K 35/29",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154370",
+      "lookupNumber": "1020260169547",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260154370의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260169547의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
       "initialBaseline": false,
-      "historicalBackfill": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
       "company": "현대자동차",
@@ -15701,49 +16156,37 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250049464",
-      "publicationNumber": "1020260154374",
-      "applicationDate": "20250416",
-      "publicationDate": "20261026",
+      "applicationNumber": "1020250065809",
+      "publicationNumber": "1020260169478",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "차량 및 그 제어 방법",
-      "abstract": "차량 및 그 제어방법이 개시된다. 본 발명의 일 실시예에 따른 자율주행 차량 제어 장치는, 메모리; 및 상기 메모리와 전기적으로 또는 적응적으로 연결된 프로세서를 포함하고, 상기 프로세서는, 자율 주행 시스템에 의한 주행 제어 중 차량의 스티어링 휠에 대한 사용자의 핸즈 오프(Hands off)를 감지하고, 상기 핸즈 오프 상태에서 운전자의 시선 또는 운전자 신체의 움직임 중 적어도 하나가 미리 설정된 조건을 충족하는 경우, 운전자가 상기 스티어링 휠을 파지하기 전 미리 상기 차량의 조향 토크를 감소시키도록 설정될 수 있다.",
-      "ipc": "B60W 50/08|B60W 10/20|B60W 40/08|B60W 40/02|B60W 60/00|B60N 2/00",
-      "themes": [
-        {
-          "theme": "자율주행·SDV",
-          "titleHits": [],
-          "abstractHits": [
-            "자율주행",
-            "자율 주행",
-            "차량제어",
-            "차량 제어"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "모바일 로봇 제어 장치, 시스템 및 방법",
+      "abstract": "본 개시는 미리 설정된 운행 구역 내에서 동작하는 복수 대의 모바일 로봇(Mobile Robot)을 제어하는 프로세서를 포함하는 모바일 로봇 제어 장치에 관한 것으로서, 프로세서는 운행 구역 내에서 복수의 모바일 로봇 간 동선이 중첩되거나 교착 상태가 발생할 우려가 있는 영역을 트래픽(Traffic) 영역으로 설정하고, 트래픽 영역 내에서 운행 중인 모바일 로봇의 대수를 모니터링한 결과에 기초하여 트래픽 영역의 경계로부터 외측 방향으로 소정 거리만큼 확장된 영역인 진입 차단 영역의 활성화 여부를 결정하고, 진입 차단 영역 외부에 위치한 모바일 로봇의 진입 차단 영역으로의 진입을 제한하는 제어를 수행하는 것을 특징으로 한다.",
+      "ipc": "G05D 1/693|G05D 1/229|G05D 1/617|G05D 1/698|G05D 1/226|B25J 9/16|G05D 109/10",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154374",
+      "lookupNumber": "1020260169478",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260154374의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260169478의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
       "initialBaseline": false,
-      "historicalBackfill": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
       "company": "현대자동차",
@@ -15751,47 +16194,74 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250050387",
-      "publicationNumber": "1020260154631",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
+      "applicationNumber": "1020250065808",
+      "publicationNumber": "1020260169477",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "누적 시퀀스 데이터 기반의 3차원 오브젝트 인식을 위한 인공 신경망 시스템 및 이를 구현하는 방법",
-      "abstract": "본 발명은 국소적 시공간 특징 정보 연산 및 증강 동작을 실행하여 오브젝트를 인식하는 방법 및 시스템에 관한 것이다. 본 시스템은 프로세서 및 메모리를 구비하고, AI 모듈은, 증강 동작을 수행할 국소 공간 인덱스를 소정의 국소 공간 구성 방식에 기반하여 지정하되 누적 시퀀스 데이터 포인트의 시공간 등록 정보를 초기화한 후 국소 공간 인덱스를 기반으로 등록하는 단계; 지정된 국소 공간 인덱스에 대응하는 포인트를 탐색하는 단계; 3차원 자율 주행 센서로부터 입력되어 시간별로 프레임이 누적된 복수의 시퀀스 데이터 중 증강 동작을 수행할 프레임 인덱스를 소정의 국소 시간 구성 방식에 따른 국소 시간 종류에 기반하여 지정하는 단계; 지정된 프레임 인덱스에 대응하는 포인트를 탐색하여 포인트 인덱스를 설정하는 단계; 지정된 프레임 인덱스에 지정된 국소 공간 인덱스에 기초하여 국소 시공간을 정의하고, 지정된 프레임 인덱스에 지정된 국소 공간 인덱스에 탐색한 뒤 포인트의 국소 시공간 특징을 연산하는 단계; 및 연산된 국소 시공간 특징에 기반하여 국소 시공간 특징에 관련된 포인트 클러스터의 특징 벡터를 증강하는 단계를 실행한다.",
-      "ipc": "G06V 20/56|G06V 10/82|G06V 10/46|G01S 17/894|G01S 17/931|G06T 5/60",
-      "themes": [
-        {
-          "theme": "자율주행·SDV",
-          "titleHits": [],
-          "abstractHits": [
-            "자율주행",
-            "자율 주행"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "전기자동차의 충전서비스 시스템 및 방법",
+      "abstract": "본 발명은 표준화된 IoT(Internet of Things) 통신 프로토콜의 일종인 매터(Matter)를 이용하여, 차량 컨트롤러, 플러그 앤 차지 서버, 충전사업자 서버 및 사용자 소지의 스마트기기 등을 통신 가능하게 연결하여 안전한 보안이 보장될 수 있고, 사용자가 편리하면서도 쉽게 사용할 수 있는 플러그 앤 차지 방식의 충전서비스를 용이하게 구현할 수 있도록 한 전기자동차의 충전서비스 시스템 및 방법을 제공하고자 한 것이다.",
+      "ipc": "G06Q 50/40|B60L 53/66|B60L 53/30|H04L 9/32|H04W 4/24|G06K 19/06|G06Q 20/32",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154631",
+      "lookupNumber": "1020260169477",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260154631의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260169477의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
       "initialBaseline": false,
-      "historicalBackfill": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "현대제철",
+      "applicants": [
+        "현대제철 주식회사"
+      ],
+      "applicationNumber": "1020250065960",
+      "publicationNumber": "1020260169532",
+      "applicationDate": "20250521",
+      "publicationDate": "20261130",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "용해로 버너용 노즐 및 이를 포함하는 용해로",
+      "abstract": "본 발명에 따른 용해로 버너용 노즐은, 내부에 중공이 형성되며, 전방에 화염이 분사되는 분사구가 형성된 외관, 내부에 산소를 상기 분사구 측으로 유동시키는 제1유로가 형성되며, 상기 중공 내에 구비되어 외주면과 상기 외관의 내주면 사이에 가연성 기체를 상기 분사구 측으로 유동시키는 제2유로를 형성하는 내관, 그리고 상기 제2유로의 가연성 기체 토출부에 구비되며, 상기 제2유로를 통해 토출되는 가연성 기체를 상기 제1유로에서 토출되는 산소 방향 측으로 편향시키도록 단면이 익형으로 형성된 편향 블레이드를 포함할 수 있다.",
+      "ipc": "F23D 14/58|C21C 5/52|F23D 14/22|F23D 14/62",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260169532",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260169532의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-01",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
       "company": "LG화학",
@@ -15827,9 +16297,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -15865,9 +16336,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -15903,9 +16375,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -15938,12 +16411,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -15976,12 +16450,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -16015,12 +16490,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -16054,12 +16530,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -16092,12 +16569,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -16131,12 +16609,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -16170,12 +16649,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -16209,12 +16689,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "포스코",
@@ -16246,12 +16727,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대모비스",
@@ -16283,12 +16765,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대모비스",
@@ -16320,12 +16803,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대모비스",
@@ -16357,12 +16841,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대모비스",
@@ -16394,12 +16879,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대모비스",
@@ -16431,12 +16917,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대위아",
@@ -16468,12 +16955,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -16506,12 +16994,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -16544,12 +17033,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -16583,12 +17073,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -16622,12 +17113,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -16660,12 +17152,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -16699,12 +17192,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -16738,12 +17232,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -16777,12 +17272,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -16818,9 +17314,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -16856,9 +17353,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -16894,9 +17392,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "SK이노베이션",
@@ -16933,9 +17432,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -16973,7 +17473,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -17012,7 +17513,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -17050,7 +17552,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -17090,7 +17593,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -17128,7 +17632,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "한화솔루션",
@@ -17165,7 +17670,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "한화솔루션",
@@ -17202,7 +17708,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "한화솔루션",
@@ -17239,7 +17746,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "한화솔루션",
@@ -17276,7 +17784,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "한화솔루션",
@@ -17313,7 +17822,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "한화솔루션",
@@ -17350,7 +17860,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대모비스",
@@ -17387,7 +17898,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대모비스",
@@ -17424,7 +17936,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -17462,7 +17975,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -17501,7 +18015,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -17539,7 +18054,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -17579,7 +18095,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대자동차",
@@ -17617,7 +18134,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -17653,9 +18171,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "현대제철",
@@ -17692,7 +18211,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -17728,9 +18248,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -17766,9 +18287,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -17804,9 +18326,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -17842,9 +18365,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -17880,9 +18404,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -17918,9 +18443,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -17956,9 +18482,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "SK이노베이션",
@@ -17995,9 +18522,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "SK이노베이션",
@@ -18034,9 +18562,10 @@
       "firstObservedAt": "2026-11-30",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "weeklyGroup": true
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -19590,8 +20119,9 @@
       "initialBaseline": false,
       "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
-      "weeklyGroup": true
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
+      "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "기아",
@@ -20955,7 +21485,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -22118,7 +22648,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -22157,7 +22687,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -22235,7 +22765,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -23480,7 +24010,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -23519,7 +24049,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -23867,7 +24397,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -23906,7 +24436,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -23945,7 +24475,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -25570,7 +26100,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -25609,7 +26139,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -25648,7 +26178,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -25726,7 +26256,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -25766,7 +26296,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -26425,7 +26955,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -26465,7 +26995,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -26505,7 +27035,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -26622,7 +27152,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -26661,7 +27191,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -26700,7 +27230,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -26778,7 +27308,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -27361,7 +27891,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -27400,7 +27930,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -27440,7 +27970,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -27634,7 +28164,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -27674,7 +28204,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -27714,7 +28244,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -27754,7 +28284,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -27794,7 +28324,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -27834,7 +28364,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -27874,7 +28404,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -27914,7 +28444,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -27954,7 +28484,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -29276,7 +29806,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -29353,7 +29883,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -29392,7 +29922,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -29431,7 +29961,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -30681,7 +31211,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -30720,7 +31250,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -30759,7 +31289,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -30799,7 +31329,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -30839,7 +31369,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -31858,7 +32388,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -31897,7 +32427,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -31937,7 +32467,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -33182,7 +33712,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -33221,7 +33751,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -33260,7 +33790,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -33299,7 +33829,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -33338,7 +33868,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -33377,7 +33907,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -33417,7 +33947,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -34613,7 +35143,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -34652,7 +35182,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -35941,7 +36471,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -35980,7 +36510,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -36020,7 +36550,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -36060,7 +36590,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -36333,7 +36863,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -36373,7 +36903,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -36836,7 +37366,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -36875,7 +37405,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -37454,7 +37984,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -37493,7 +38023,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -37532,7 +38062,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -37571,7 +38101,7 @@
       "initialBaseline": true,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true
     },
@@ -38464,355 +38994,6 @@
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
         "공개번호 1020260155055의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250050403",
-      "publicationNumber": "1020260154637",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "양극 활물질 전구체의 제조방법",
-      "abstract": "본 발명은 양극 활물질 전구체의 제조방법에 관한 것이다.",
-      "ipc": "C01G 53/82|H01M 4/525|H01M 4/505|H01M 4/02",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154637",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154637의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true,
-      "weeklyGroup": true
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사",
-        "한양대학교 산학협력단"
-      ],
-      "applicationNumber": "1020250050305",
-      "publicationNumber": "1020260154593",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "이산화황 기반의 무기 전해질, 이를 포함하는 리튬이차전지용 음극 및 상기 음극을 포함하는 리튬이차전지",
-      "abstract": "본 발명의 일 실시예는 무기 혼합물에 이산화황(SO  2  )  가스를 주입하여 제조한 이산화황 기반의 무기 전해질을 포함하되, 상기 무기 혼합물은 염화리튬(LiCl) 파우더, 염화알루미늄(AlCl  3  ) 파우더 및 불화비스무트(BiF  3  ) 파우더를 포함하는, 이산화황 기반의 무기 전해질, 이를 포함하는 리튬이차전지용 음극 및 리튬이차전지를 제공할 수 있다.",
-      "ipc": "H01M 10/0561|H01M 4/13|H01M 10/052|H01M 10/42|H01M 4/02",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154593",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154593의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
-      "applicationNumber": "1020250050114",
-      "publicationNumber": "1020260154509",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "전기 차량용 플로어 구조체",
-      "abstract": "전기 차량용 플로어 구조체가 개시된다. 개시된 예시적인 일 실시 예에 따른 전기 차량용 플로어 구조체는, i)차체 전후 방향을 따라 배치된 터널 멤버를 사이에 두고 사이드 실들과 터널 멤버에 연결되는 센터 플로어 패널과, ii)센터 플로어 패널의 상부에 차폭 방향을 따라 결합되며, 터널 멤버의 양측 및 사이드 실들에 연결되는 시트 크로스 멤버들과, iii)시트 크로스 멤버들에 대응하는 위치에서 터널 멤버의 내부에 결합되는 적어도 하나의 브레이스 보강 멤버와, 적어도 하나의 브레이스 보강 멤버와 결합되는 인버터 어셈블리를 포함할 수 있다.",
-      "ipc": "B62D 25/20|B60K 1/04|B62D 25/02|B62D 21/15",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154509",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154509의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "현대모비스",
-      "applicants": [
-        "현대모비스 주식회사"
-      ],
-      "applicationNumber": "1020250050304",
-      "publicationNumber": "1020260154592",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "룸미러를 포함하는 차량 및 이의 제어방법",
-      "abstract": "본 개시는 룸미러를 포함하는 차량 및 이의 제어방법에 관한 것이다.  본 개시의 일 실시예에 의하면, 룸미러를 포함하는 차량에 있어서, 탑승자의 동작을 감지하여 센서신호를 생성하는 하나 이상의 센서, 센서신호 및 차량의 외부에 설치된 외부카메라에 의해 생성되는 영상데이터를 전송하는 통신부, 영상데이터의 유효성 및 센서신호에 기초하여 패널부의 모드를 제어하도록 구성되는 제어부 및 제어부의 제어에 따라, 영상데이터를 송출하는 디스플레이 모드 및 외부로부터 입사되는 광을 반사하는 거울 모드 중 적어도 하나의 모드가 되도록 구성되는 패널부를 포함하는 차량에 관한 것이다.  본 개시의 일 실시예에 의한 룸미러를 포함하는 차량 및 이의 제어방법은, 탑승자와 룸미러가 직접 접촉하지 않고, 탑승자의 동작에 기초하여, 패널부를 제어하는 효과를 제공한다.",
-      "ipc": "B60R 1/12|B60R 1/26|B60R 1/04|B60R 16/037|B60R 16/023|G06V 20/59|G06V 10/77",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154592",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154592의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "현대모비스",
-      "applicants": [
-        "현대모비스 주식회사"
-      ],
-      "applicationNumber": "1020250050377",
-      "publicationNumber": "1020260154626",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "전동식 브레이크 및 그 제어방법",
-      "abstract": "전동식 브레이크 및 그 제어방법을 개시한다.  본 개시의 일 실시예에 의하면, 모터에 의해 피스톤이 전진하여 제동력이 발생되는 전동식 브레이크를 제어하는 방법에 있어서, 브레이크 페달 스트로크에 기초하여 목표제동력을 계산하고, 상기 목표제동력에 기초하여 상기 피스톤의 목표위치를 계산하는 과정; 상기 피스톤이 컨택포인트에 도달할 때까지, RPM명령을 생성하여 상기 모터의 RPM을 제어하는 과정; 및 상기 피스톤이 컨택포인트로부터 상기 목표위치에 도달할 때까지, 상기 모터를 제어하는 과정을 포함하되, 상기 RPM명령은, 상기 모터의 목표RPM이 선형적으로 증가하는 명령인 램프업 RPM명령, 상기 목표RPM이 선형적으로 감소하는 명령인 램프다운 RPM명령 및 상기 목표RPM이 일정한 값으로 유지되는 명령인 유지 RPM명령 중 적어도 하나를 포함하는, 방법을 제공한다.",
-      "ipc": "B60T 13/74|B60T 8/40|B60T 8/172|B60T 7/04",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154626",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154626의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "현대모비스",
-      "applicants": [
-        "현대모비스 주식회사"
-      ],
-      "applicationNumber": "1020260201439",
-      "publicationNumber": "1020260154815",
-      "applicationDate": "20261019",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "이동체에 구비되는 전자기파 센서의 가려짐 판단 시스템 및 방법",
-      "abstract": "본 발명에 따르면 이동체에 구비되는 전자기파 센서의 가려짐 판단 시스템으로서, 전자기파를 송신하고, 타겟에서 반사된 전자기파를 수신하는 송수신부; 상기 송수신부에서 수신한 전자기파를 통해 복수 개의 타겟의 타겟 정보를 확인하는 확인부; 상기 확인부에서 확인한 상기 복수 개의 타겟의 타겟 정보의 동일성 여부를 판단하고, 판단한 동일성 여부를 기반으로 상기 복수 개의 타겟이 동일한 타겟인지 여부를 판단하고, 동일 타겟이라고 결정함에 근거하여 상기 송수신부가 가려졌다고 판단하는 판단부; 상기 판단부에서 상기 복수 개의 타겟을 동일한 타겟으로 판단하면, 상기 타겟이 상기 복수 개의 타겟의 위치의 평균 지점에 위치되는 것으로 추정하는 추정부; 및 상기 판단부에서 상기 송수신부가 가려진 것으로 판단된 경우, 상기 송수신부의 가려짐 신호를 발생시키는 제어부;를 포함하고, 상기 타겟 정보는 상기 복수 개의 타겟의 상대 위치, 상대 속도 및 상대 가속도 중 적어도 하나를 포함하며, 상기 확인부에서 확인한 상기 복수 개의 타겟의 타겟 정보가 기 설정된 범위 이내에서 기 설정된 제1시간 이상 동일할 경우 상기 판단부는 상기 복수 개의 타겟을 동일한 타겟으로 판단하고, 상기 확인부에서 확인한 상기 복수 개의 타겟의 타겟 정보가 상기 기 설정된 범위 이외에서 기 설정된 제2시간 이상 동일할 경우 상기 추정부는 상기 복수 ...(이하생략)",
-      "ipc": "G01S 7/40|G01S 13/931|G01S 13/32|G01S 13/536|G01S 13/58",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154815",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154815의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "현대자동차",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사",
-        "한양대학교 산학협력단"
-      ],
-      "applicationNumber": "1020250050305",
-      "publicationNumber": "1020260154593",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "이산화황 기반의 무기 전해질, 이를 포함하는 리튬이차전지용 음극 및 상기 음극을 포함하는 리튬이차전지",
-      "abstract": "본 발명의 일 실시예는 무기 혼합물에 이산화황(SO  2  )  가스를 주입하여 제조한 이산화황 기반의 무기 전해질을 포함하되, 상기 무기 혼합물은 염화리튬(LiCl) 파우더, 염화알루미늄(AlCl  3  ) 파우더 및 불화비스무트(BiF  3  ) 파우더를 포함하는, 이산화황 기반의 무기 전해질, 이를 포함하는 리튬이차전지용 음극 및 리튬이차전지를 제공할 수 있다.",
-      "ipc": "H01M 10/0561|H01M 4/13|H01M 10/052|H01M 10/42|H01M 4/02",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154593",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154593의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "현대자동차",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
-      "applicationNumber": "1020250050114",
-      "publicationNumber": "1020260154509",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "전기 차량용 플로어 구조체",
-      "abstract": "전기 차량용 플로어 구조체가 개시된다. 개시된 예시적인 일 실시 예에 따른 전기 차량용 플로어 구조체는, i)차체 전후 방향을 따라 배치된 터널 멤버를 사이에 두고 사이드 실들과 터널 멤버에 연결되는 센터 플로어 패널과, ii)센터 플로어 패널의 상부에 차폭 방향을 따라 결합되며, 터널 멤버의 양측 및 사이드 실들에 연결되는 시트 크로스 멤버들과, iii)시트 크로스 멤버들에 대응하는 위치에서 터널 멤버의 내부에 결합되는 적어도 하나의 브레이스 보강 멤버와, 적어도 하나의 브레이스 보강 멤버와 결합되는 인버터 어셈블리를 포함할 수 있다.",
-      "ipc": "B62D 25/20|B60K 1/04|B62D 25/02|B62D 21/15",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154509",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154509의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-02",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "현대제철",
-      "applicants": [
-        "현대제철 주식회사"
-      ],
-      "applicationNumber": "1020250050421",
-      "publicationNumber": "1020260154645",
-      "applicationDate": "20250417",
-      "publicationDate": "20261026",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "전기강판 분석 방법 및 이를 수행하기 위한 컴퓨팅 장치",
-      "abstract": "본 발명은 전기강판의 시편을 현미경으로 촬영하여 생성된 이미지의 이미지 데이터를 획득하는 단계; 상기 이미지 데이터를 미리 학습된 인공지능 분석 모델에 입력하여, 상기 이미지에서 자화 용이 결정면과 잔부 영역을 분류하고, 상기 자화 용이 결정면의 면적 비율을 산출하는 단계; 및 상기 자화 용이 결정면 내의 자구들의 평균 폭을 산출하는 단계를 포함하고, 상기 자화 용이 결정면은 {100} 결정면과 {110} 결정면을 포함하는, 전기강판 분석 방법을 제공한다.",
-      "ipc": "G01N 27/72|G01N 21/84|G01N 1/32|G06T 7/00|G06N 3/08",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260154645",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260154645의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
@@ -40766,17 +40947,48 @@
     "현대모비스|1020260168883": "2026-11-30",
     "현대모비스|1020260168882": "2026-11-30",
     "현대위아|1020260168989": "2026-11-30",
-    "포스코|1020260168752": "2026-11-30"
+    "포스코|1020260168752": "2026-11-30",
+    "현대자동차|1020260169577": "2026-12-01",
+    "현대자동차|1020260169576": "2026-12-01",
+    "현대자동차|1020260169433": "2026-12-01",
+    "현대자동차|1020260169547": "2026-12-01",
+    "현대자동차|1020260169478": "2026-12-01",
+    "현대자동차|1020260169431": "2026-12-01",
+    "현대자동차|1020260169438": "2026-12-01",
+    "현대자동차|1020260169477": "2026-12-01",
+    "기아|1020260169577": "2026-12-01",
+    "기아|1020260169576": "2026-12-01",
+    "기아|1020260169433": "2026-12-01",
+    "기아|1020260169547": "2026-12-01",
+    "기아|1020260169478": "2026-12-01",
+    "기아|1020260169431": "2026-12-01",
+    "기아|1020260169438": "2026-12-01",
+    "기아|1020260169477": "2026-12-01",
+    "현대모비스|1020260169581": "2026-12-01",
+    "현대모비스|1020260169603": "2026-12-01",
+    "현대모비스|1020260169597": "2026-12-01",
+    "현대모비스|1020260169570": "2026-12-01",
+    "현대모비스|1020260169569": "2026-12-01",
+    "현대모비스|1020260169574": "2026-12-01",
+    "현대모비스|1020260169586": "2026-12-01",
+    "한국타이어앤테크놀로지|1020260169695": "2026-12-01",
+    "한국타이어앤테크놀로지|1020260169637": "2026-12-01",
+    "한국타이어앤테크놀로지|1020260169627": "2026-12-01",
+    "현대제철|1020260169614": "2026-12-01",
+    "현대제철|1020260169481": "2026-12-01",
+    "현대제철|1020260169532": "2026-12-01",
+    "포스코|1020260169515": "2026-12-01",
+    "LS전선|1020260169519": "2026-12-01"
   },
   "confirmedScoops": 0,
-  "displayedCount": 903,
+  "displayedCount": 907,
   "unshownCount": 0,
   "sourceWindowComplete": true,
   "coverageWarning": "첫 조회는 과거 35일 공개공보의 기준선. 출원일과 공개일이 다르고 특허 공개는 출시/양산·단독 확정이 아님. API 미지원/절단/장애는 회사 0건 아님",
   "providerDiagnostics": {
-    "month": "2026-11",
+    "month": "2026-12",
     "status": "source_request_counted_not_account_quota",
-    "sourceRequestsCounted": 499,
+    "sourceRequestsCounted": 24,
     "thisRunAttempted": 24,
     "runLimit": 28,
     "monthlySourceLimit": 650,
@@ -40791,15 +41003,15 @@
     "note": "Source endpoint attempt ledger only; this is NOT actual account remaining calls or API error-code interpretation."
   },
   "kiprisAccountLedger": {
-    "month": "2026-11",
+    "month": "2026-12",
     "status": "repository_requests_counted_not_account_quota",
-    "counted": 879,
+    "counted": 56,
     "monthlyLimit": 900,
     "byPurpose": {
-      "patent_source": 499,
-      "patent_deep": 80,
-      "patent_claims": 120,
-      "trademark": 180,
+      "patent_source": 24,
+      "patent_deep": 0,
+      "patent_claims": 0,
+      "trademark": 32,
       "diagnostic": 0
     },
     "groupLimits": {
@@ -40808,8 +41020,8 @@
       "diagnostic": 20
     },
     "groupUsed": {
-      "patent": 699,
-      "trademark": 180,
+      "patent": 24,
+      "trademark": 32,
       "diagnostic": 0
     },
     "thisRunAttempted": 24,
@@ -40817,8 +41029,8 @@
     "effectiveNextProbeAt": {},
     "providerCodeMeaningVerified": false,
     "lastSuccessAt": {
-      "trademark": "2026-11-30T07:13:23+09:00",
-      "patent": "2026-11-30T08:33:14+09:00"
+      "trademark": "2026-12-01T07:13:42+09:00",
+      "patent": "2026-12-01T08:32:51+09:00"
     },
     "officialAccountUsageVerified": false,
     "freeTierNote": "KIPRIS Plus 무료: 매월 1,000회, 매월 1일 초기화(서비스 수수료 안내). 900에서 멈춤.",
@@ -40827,7 +41039,7 @@
   "weeklyGroup": {
     "file": "digests/patent_hunt_weekly_latest.json",
     "companies": 13,
-    "merged": 102,
+    "merged": 101,
     "generatedAt": "2026-11-30T08:32:54+09:00",
     "checked": 13,
     "status": "완료"
