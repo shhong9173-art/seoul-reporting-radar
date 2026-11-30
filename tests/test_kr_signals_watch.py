@@ -990,6 +990,11 @@ class FtcAgenda(unittest.TestCase):
         self.assertEqual([c["no"] for c in cases], ["2026하도0981", "2026신하1422", "2026서감0777", "2026경제0102"])
         self.assertEqual(cases[1]["name"], "우 람종합건설(주)의 시정조치불이행에 대한 건")
         self.assertEqual(cases[2]["name"], "현 대제철(주)의 부당한 공동행위에 대한 건")   # '[구술]' 머리표는 뗌
+        # 12-01 운영: 병합 심리는 사건번호만 잇달아 나오고 이름은 마지막에 한 번
+        merged = w.agenda_cases("번호 사건번호 안건명 1 2026기결0601 2026기결0152 2026기결0153 2026기결0154 [구술] (병합심리) ㈜대한항공 등 5개 항공운송사업자의 "
+                                "기업결합 제한규정위반행위에 대한 건 기업결합과 2 2026기결0572 대한항공 및 소속 직원들의 조사방해행위에 대한 건")
+        self.assertEqual([c["name"][:9] for c in merged], ["㈜대한항공 등 5"] * 4 + ["대한항공 및 소속"])
+        self.assertEqual([c.get("merged", False) for c in merged], [True, True, True, False, False])
 
     def test_beat_cases_baseline_then_new(self):
         cfg = json.loads(json.dumps(CFG))

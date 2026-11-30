@@ -941,6 +941,11 @@ def agenda_cases(text):
         end = _CASE_END.search(chunk)
         name = (chunk[:end.end()] if end else chunk[:120]).strip(" ,")
         out.append({"no": re.sub(r"\s", "", m.group(1)), "name": name})
+    # 병합 심리(12-01 제33회 전원회의: '2026기결0601 2026기결0152 2026기결0153 2026기결0154 ㈜대한항공 등 5개 …에 대한 건')는 사건번호만
+    # 잇달아 나오고 이름은 마지막에 한 번 — 이름 빈 사건은 뒤 사건의 이름을 함께 쓴다
+    for i in range(len(out) - 2, -1, -1):
+        if len(re.sub(r"[\s,·및]", "", out[i]["name"])) < 4 and out[i + 1]["name"]:
+            out[i]["name"], out[i]["merged"] = out[i + 1]["name"], True
     return out
 
 
