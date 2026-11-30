@@ -8511,3 +8511,15 @@ test('kr_stats section=customs(12-01): 관세청 HS6 월별 계열은 US Census 
   assert.match(t, /- HS854460 1,000V 초과 전기 도체\(HS6\) 미국향 수출 · 2026-10 81,653\.2\(천달러\)[^\n]*전년 같은 달 \+116\.1%/);
   assert.doesNotMatch(t, /미국 수입 변압기/);
 });
+
+test('관세청 HS6 월간 기록(12-01): radar_today B, 보도 대조는 품목 낱말+수출', async () => {
+  const env = PRIVATE().env;
+  const doc = { schema: 'kr_stats/v1', generatedAt: '2026-10-26T07:30:00+09:00', status: 'complete', checks: [], series: [],
+    events: [{ id: 'st:hs6-854460-us-export:2026-11:조회 범위 최고', kind: '월간 통계', signal: '조회 범위 최고', series: 'hs6-854460-us-export', period: '2026-11',
+      company: 'LS전선·대한전선', keyword: '전선', detectedAt: '2026-10-25T23:00:00Z', text: 'HS854460 1,000V 초과 전기 도체(HS6) 미국향 수출 2026-11 90,000(천달러) · 2024-01 이후 최고(조회 범위 안)' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const its = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=336', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const x = its.items.find((i) => i.id === 'st:hs6-854460-us-export:2026-11:조회 범위 최고');
+  assert.equal(x?.tier, 'B');
+  assert.deepEqual([x?.check?.who, x?.check?.terms], ['전선', ['수출']]);
+});

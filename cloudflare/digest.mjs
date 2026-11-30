@@ -926,8 +926,11 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const sorted = [...list].sort((a, b) => (a.tier === 'B' ? 0 : 1) - (b.tier === 'B' ? 0 : 1));
     const [{ e, tier }] = sorted;
     const tails = sorted.slice(1).map((v) => String(v.e.text ?? '').split(' · ').slice(1).join(' · ')).filter(Boolean);
+    // 12-01: 관세청 HS6 월별(kr_stats hs6-*) 기록은 품목 낱말로 자동 보도 대조 — 기사는 회사보다 품목('변압기 수출 사상 최대')으로 난다
+    const hs6 = /^hs6-/.test(String(e.series)) && e.keyword;
     const row = { kind: `통계 ${e.signal}`, id: e.id, date: e.detectedAt, company: e.company,
-      fact: `${e.kind}: ${e.text}${tails.length ? ` · 같은 달 다른 신호: ${tails.join(' · ')}` : ''}` };
+      fact: `${e.kind}: ${e.text}${tails.length ? ` · 같은 달 다른 신호: ${tails.join(' · ')}` : ''}`,
+      ...(hs6 ? { check: hint(e.keyword, [/-import$/.test(e.series) ? '수입' : '수출']) } : {}) };
     const fam = `${String(e.series).split('-')[0]}|${e.period}`;
     if (tier === 'C') { if (!statC.has(fam)) statC.set(fam, []); statC.get(fam).push({ e, row, tails }); } else push(tier, W['kr-stats'], row);
   }
@@ -938,7 +941,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const words = list.map(({ e }) => String(e.text ?? '').split(` ${e.period}`)[0].split(' '));
     let k = 0;
     while (k < words[0].length - 1 && words.every((w) => w.length > k + 1 && w[k] === words[0][k])) k += 1;
-    const FAM = { ppi: '생산자물가', xp: '수출물가(원화)', mp: '수입물가(원화)', steel: '철강 생산', mm: '광공업동향', us: '미국 수입(한국산)' };
+    const FAM = { ppi: '생산자물가', xp: '수출물가(원화)', mp: '수입물가(원화)', steel: '철강 생산', mm: '광공업동향', us: '미국 수입(한국산)', hs6: '관세청 HS6 수출입' };
     const label = k ? words[0].slice(0, k).join(' ') : (FAM[String(head.series).split('-')[0]] ?? '같은 발표');
     const clean = (t) => String(t ?? '').replace(/전년 같은 달\([^)]*\) 대비 /, '전년비 ').replace(/^전년 같은 달 대비 /, '전년비 ');
     const bits = ({ e, tails }) => [String(e.text ?? '').split(' · ').slice(1).join(' · ') || e.signal, ...tails].map(clean).filter(Boolean).join(' / ');

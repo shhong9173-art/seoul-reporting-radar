@@ -354,6 +354,7 @@ class Hs6Monthly(unittest.TestCase):
         ev = [e for e in d2["events"] if e["series"] == "hs6-854460-all-export"]
         self.assertTrue(any(e["signal"] == "조회 범위 최고" for e in ev))
         self.assertEqual(ev[0]["company"], "LS전선·대한전선")
+        self.assertEqual(ev[0]["keyword"], "전선")   # 보도 대조 품목 낱말(hs6Words)
         self.assertTrue(ev[0]["text"].startswith("HS854460 1,000V 초과 전기 도체(HS6) 수출 2026-11 190,000(천달러)"))
         self.assertTrue(any(e["series"] == "hs6-854460-us-export" for e in d2["events"]))
         # 파일이 없으면 지난 계열을 그대로 두고 미확인
