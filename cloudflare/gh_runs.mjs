@@ -41,6 +41,15 @@ export function mergeRuns(prev, runs, nowMs) {
     if (run.c === 'success' && !(Date.parse(w.lastSuccessAt ?? '') >= Date.parse(run.at))) w.lastSuccessAt = run.at;
     out[key] = w;
   }
+  // 12-01: #1240(시험 실행 성공은 세지 않음) 전에 기록된 USTR push 시험 실행(11-30 09:12)이 '마지막 성공'으로 남아, 결과는 63시간 전 것인데
+  // radar_today가 '마지막 성공 11-30 09:12 KST — 결과는 그 성공 때 것'이라고 적었다. 기억한 마지막 성공이 지금 보면 성공이 아닌 실행이면
+  // 남은 실행 중 가장 늦은 성공으로 고친다(없으면 비움 — 화면은 '기록 없음(최근 n번 안)')
+  for (const w of Object.values(out)) {
+    const at = Date.parse(w.lastSuccessAt ?? '');
+    if (!Number.isFinite(at) || !w.runs.some((x) => Date.parse(x.at) === at && x.c !== 'success')) continue;
+    const ok = w.runs.find((x) => x.c === 'success');
+    if (ok) w.lastSuccessAt = ok.at; else delete w.lastSuccessAt;
+  }
   for (const [k, w] of Object.entries(out)) if (!(Date.parse(w.runs[0]?.at ?? '') > nowMs - DROP_DAYS * 86400000)) delete out[k];
   return out;
 }
