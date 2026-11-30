@@ -165,7 +165,7 @@ const ALT = {
   계약: ['계약', '협약', '합의', '공급', '합작', 'MOU'], 의견서: ['의견서', '의견', '제출', '요청'], 상표: ['상표', '출원', '명칭'],   // 11-22: '브랜드'는 뺌 — 「현대차, 美 US뉴스 선정 '2027 최고의 전기차 브랜드'」가 'ESSENTIAL BY HYUNDAI' 상표 출원의 '관련 보도'가 됐다
   개정안: ['개정안', '발의', '법안', '개정', '대표발의'], BAIC: ['BAIC', '베이징자동차', '베이징기차', '北汽'],
   합작: ['합작', '지분', '매각', '정리', '철수', '계약', '합작사'], 보조금: ['보조금', '상계관세', '어린이집', '직장', '지원'],
-  리콜: ['리콜', '결함', '시정조치', '화재 위험'], 무상수리: ['무상수리', '무상 수리', '보증 연장', '보증기간', '서비스 캠페인', '무상 교체', '무상 점검'], 가격: ['가격', '판매가', '출고가', 'MSRP', '값'], 미국: ['미국', '美'],
+  리콜: ['리콜', '결함', '시정조치', '화재 위험'], 무상수리: ['무상수리', '무상 수리', '보증 연장', '보증기간', '서비스 캠페인', '무상 교체', '무상 점검'], 가격: ['가격', '판매가', '출고가', 'MSRP', '값'], 미국: ['미국', '美'], EU: ['EU', '유럽', '유럽연합', '歐'], 세이프가드: ['세이프가드', '긴급수입제한', '수입 제한', '수입제한'],
   EPA: ['EPA', '환경보호청', '인증', '주행거리', '연비'],
   // 미국 소비자 결함 신고 급증의 부품 낱말(NHTSA 부품 분류 → 기사 낱말, 11-23)
   와이퍼: ['와이퍼', '시야', '앞유리'], 시야: ['시야', '와이퍼', '앞유리', '김서림'], 앞유리: ['앞유리', '유리', '윈드실드', '깨짐', '파손'], 엔진오일: ['엔진오일', '엔진 오일', '오일 소모', '오일 감소', '오일 과다'], ICCU: ['ICCU', '통합충전제어장치', '충전제어'], 선루프: ['선루프', '썬루프', '파노라마', '유리'], 에어백: ['에어백'], 엔진: ['엔진'], 전기장치: ['전기', '배선', '배터리', '전장', '퓨즈'],
@@ -307,6 +307,18 @@ const ORIGINS = '중국|일본|미국|베트남|인도|대만|러시아|인도�
 const ORIGIN_RE = new RegExp(`(?:(?:${ORIGINS})[ㆍ·])*(?:${ORIGINS})산\\s*`, 'g');
 // 품목 한 줄 → 기사가 쓸 첫 낱말('중국산 폴리염화비닐 서스펜션 수지' → '폴리염화비닐'), 쓸 수 없으면 ''
 const tradeItem = (p) => { const w = String(p ?? '').replace(ORIGIN_RE, ' ').trim().split(/\s+/)[0] ?? ''; return w.length >= 2 && !/^(?:등|외)$/.test(w) ? w : ''; };
+// 무역협회 대한 수입규제DB(11-30): 출입처 업체 이름이 없는 새 사건(출입 업종 품목 B)은 '검색 낱말을 정할 수 없어 대조 안 함'이었다
+// (EU 세이프가드 「망간 및 실리콘 합금 원소」 재심 개시). 품목 첫 낱말 + 조치 이름·규제국으로 찾는다 — 기사 제목에 규제국이 있어야 한다
+const VAGUE_ITEM = /^(?:기타|특정|일부|모든|각종|일반)$/;
+export function kitaHint(e) {
+  const m = /^(\S+)\s+(\S+)\s+·\s+(.+?)\s+—\s+조사개시/.exec(String(e?.text ?? ''));
+  if (!m) return undefined;
+  const country = String(e?.country ?? m[1]).trim();
+  const word = /세이프가드/.test(m[2]) ? '세이프가드' : /상계/.test(m[2]) ? '상계관세' : /덤핑/.test(m[2]) ? '반덤핑' : null;
+  const item = tradeItem(m[3].replace(/\(.*$/, ''));
+  if (!word || !country || !item || VAGUE_ITEM.test(item) || !/[가-힣]/.test(item)) return undefined;
+  return hint(item, [word, country], [country]);
+}
 export function motirTradeHint(title) {
   const t = String(title ?? '');
   if (!/무역위/.test(t)) return undefined;
@@ -892,7 +904,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       const firms = e.companies ?? [];
       push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['trade-remedy'], { kind: e.kitaKind ?? '대한 수입규제', id: e.id, date: e.detectedAt,
         company: firms.join('·') || e.country, fact: `${e.kitaKind ?? '대한 수입규제'}(무역협회 DB): ${e.text}`, url: e.url,
-        check: firms.length ? hint(firms[0], [e.country, '관세'], [e.country]) : undefined });
+        check: firms.length ? hint(firms[0], [e.country, '관세'], [e.country]) : kitaHint(e) });
       continue;
     }
     if (e.pageId === 'edis') {
