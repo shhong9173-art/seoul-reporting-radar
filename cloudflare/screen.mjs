@@ -1,6 +1,6 @@
 // Scoop screening results: written by GitHub Actions through a bearer-token ingest,
 // read only through the private connector path. Never in the public repo or Pages.
-import { storeOp, storeRaw, storeRawPut } from './store.mjs';
+import { storeOp, storeParsed, storeRaw, storeRawPut } from './store.mjs';
 import { clampInt, kstStamp, safeEqual, textResult } from './common.mjs';
 
 const MAX_BODY = 2_000_000;
@@ -237,10 +237,8 @@ export async function readFeeds(ctx, names, limit = 8) {
 }
 
 export async function readFeed(ctx, name) {
-  const feed = FEEDS[name];
-  const row = await storeRaw(ctx, feed.blob);   // 11-30: 본문을 그대로 받아 한 번만 푼다(저장소 1102 자원 한도)
-  if (!row) return null;
-  try { return JSON.parse(row.body); } catch { return { broken: true }; }
+  // 11-30: 본문을 그대로 받아 한 번만 풀고(저장소 1102 자원 한도), 같은 작업자 안 겹친 요청은 푼 문서를 20초 함께 쓴다(store.mjs storeParsed)
+  return storeParsed(ctx, FEEDS[name].blob);
 }
 
 // 평일에만 도는 감시의 '오래됨'은 토·일(KST)을 빼고 잰다. 금요일 오후 결과가 일요일에 '37시간 전 — 실행 실패 가능'으로 뜨면

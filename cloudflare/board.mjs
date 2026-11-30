@@ -269,6 +269,8 @@ export async function boardPart(request, env, deps = {}) {
   const { hours, q, minor } = args(url);
   const ck = `${hours ?? ''}|${q}|${minor ? 1 : 0}`;
   const cache = env?.STORE && typeof env.STORE === 'object' ? (fragCache.get(env.STORE) ?? fragCache.set(env.STORE, new Map()).get(env.STORE)) : null;
+  // 11-30: 지난 조각은 쓰지 않아도 20개까지 남아 작업자 메모리를 잡았다 — 60초 지난 것은 먼저 비운다
+  if (cache) for (const [k, v] of cache) if (now.getTime() - v.at >= OPEN_TTL_MS || v.at > now.getTime()) cache.delete(k);
   const hit = cache && !deps.noCache ? cache.get(ck) : null;
   if (hit && now.getTime() - hit.at < OPEN_TTL_MS && hit.at <= now.getTime()) return new Response(hit.body, { status: 200, headers });
   try {
