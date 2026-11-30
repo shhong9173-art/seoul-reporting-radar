@@ -767,7 +767,8 @@ class FederalRegister232(unittest.TestCase):
         new = {"title": "Adjusting Imports of Electrical Transformers and Their Parts Into the United States", "type": "Presidential Document",
                "publication_date": "2026-12-03", "agency_names": ["Executive Office of the President"], "html_url": "https://www.federalregister.gov/d/2026-9"}
         _, ev2 = w.foreign_pages([self.PAGE], {"pages": pages}, now + dt.timedelta(days=3), get=self.get([new] + self.DOCS), sleep=lambda s: None)
-        self.assertEqual([(e["url"], e["text"][:38]) for e in ev2], [("https://www.federalregister.gov/d/2026-9", "2026-12-03 미국 관보 대통령 포고문·명령 — Adjusting ")])
+        self.assertEqual([e["url"] for e in ev2], ["https://www.federalregister.gov/d/2026-9"])
+        self.assertTrue(ev2[0]["text"].startswith("2026-12-03 미국 관보 대통령 포고문·명령 — Adjusting Imports of Electrical Transformers"))
 
 
 class CanadaGazette(unittest.TestCase):
