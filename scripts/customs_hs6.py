@@ -19,27 +19,54 @@ CODES={
  "850434":"기타 변압기(500kVA 초과)",
  "854460":"1,000V 초과 전기 도체(HS6)",
  "870380":"전기 구동 승용자동차(HS6)",
+ # 12-01: 월별 값과 '관측 구간 최대' 신호(radar_stats)용으로 출입 품목을 더함 — 기자가 쓴 '고압 전선(HS 854460) 10월 수출 월간 최대'(11-26 패키지) 꼴
+ "853720":"1,000V 초과 배전·제어반(GIS 등)",
+ "850440":"정지형 변환기(인버터·충전기 등)",
+ "870340":"하이브리드 승용차(플러그인 제외)",
+ "401110":"승용차용 신품 공기타이어",
+ "790111":"아연괴(순도 99.99% 이상)",
+ "740311":"정제구리 음극(캐소드)",
+ "721049":"아연도금 평판압연 강재(600mm 이상)",
+ "720851":"열연 후판(두께 10mm 초과, 코일 아닌 것)",
+ "721633":"H형강(열간, 높이 80mm 이상)",
+ "390120":"고밀도 폴리에틸렌(비중 0.94 이상)",
+ "290243":"파라자일렌",
+ "271019":"경유·중질유 등 석유제품",
 }
+# 수입 급증이 기사거리인 품목(중국산 철강재 등 — 반덤핑·세이프가드 맥락)
+WATCH_IMPORT={"720851","721633","721049","390120"}
+TEAMS={"85":"전력·에너지","87":"자동차","40":"자동차","79":"철강·비철","74":"철강·비철","72":"철강·비철","39":"화학·소재","29":"화학·소재","27":"화학·소재"}
 COUNTRIES={"":"전체국가","US":"미국","CN":"중국"}
 SOURCE="https://apis.data.go.kr/1220000/nitemtrade/getNitemtradeList"
 
 def verify_dataset(key,start,end,year,fetch=customs.fetch):
     if not key:raise ValueError("CUSTOMS_API_KEY missing")
     data=[]
+    failed=[]
     for code,label in CODES.items():
         # Split into 12-month windows. The official API's 6-digit code may
         # itself represent several finer national subheadings.
-        months=fetch_category(key,code,start,end,fetch=fetch)
-        comparison=compare_years(months,target_year=year)
-        if not comparison.get("totals"):raise ValueError("Missing comparable period HS6 "+code)
-        data.append({"hs6":code,"label":label,"country":"ALL",
-          "observedMonths":sorted(months),"comparison":comparison,
+        # 12-01: 품목 하나가 실패해도 나머지는 남긴다(전에는 하나만 실패해도 전체 결과를 버렸다) — 실패한 품목은 failed에 적어 미확인으로
+        try:
+            months=fetch_category(key,code,start,end,fetch=fetch)
+            comparison=compare_years(months,target_year=year)
+            if not comparison.get("totals"):raise ValueError("Missing comparable period HS6 "+code)
+        except (RuntimeError,ValueError,OSError,TimeoutError) as exc:
+            failed.append({"hs6":code,"label":label,"errorType":type(exc).__name__})
+            continue
+        monthly={m:{"exportUsd":str(v.get("수출금액(달러)",0)),"exportKg":str(v.get("수출중량(kg)",0)),
+                    "importUsd":str(v.get("수입금액(달러)",0)),"importKg":str(v.get("수입중량(kg)",0))} for m,v in sorted(months.items())}
+        data.append({"hs6":code,"label":label,"country":"ALL","team":TEAMS.get(code[:2],"그 외"),
+          "watchImport":code in WATCH_IMPORT,
+          "observedMonths":sorted(months),"comparison":comparison,"monthly":monthly,
           "sourceUrl":SOURCE,
           "claimScope":"공식 국가 전체 HS6 수출입. 기업별 수출·해당 사업 납품/기술별 가격이 아님"})
+    if not data:
+        raise ValueError("HS6 all codes failed")
     return {"generatedAt":datetime.now(KST).isoformat(timespec="seconds"),
        "periodStart":start,"periodEnd":end,"year":year,
        "status":"verified_hs6_country_trade_only",
-       "items":data,"confirmedScoops":0,
+       "items":data,"failed":failed,"confirmedScoops":0,
        "notes":"관세청 현행 코드/세분 HSK 10단위 분류표 대조 필요. 중량(kg) 기반 단가는 품목 믹스에 따라 달라짐"}
 
 def source_health(*,at,attempted,success,error=None):

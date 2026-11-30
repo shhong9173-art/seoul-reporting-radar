@@ -785,6 +785,38 @@ def from_hs_trends(data):
     return out
 
 
+def from_hs6_monthly(data):
+    """HS6 월별 수출(철강재 등은 수입도) — 마지막 달이 가진 기간 안 최대이거나 전년 같은 달보다 30% 넘게 변하면 한 줄(12-01).
+    기자가 쓴 '고압 전선(HS 854460) 10월 수출 1억7351만달러 월간 최대'(11-26 패키지) 꼴을 수집기가 먼저 짚는다. 500만달러 미만 달은 뺀다."""
+    out = []
+    for x in (data or {}).get("items", []) or []:
+        mon = x.get("monthly") if isinstance(x, dict) else None
+        if not isinstance(mon, dict) or len(mon) < 13:
+            continue
+        months = sorted(mon)
+        last = months[-1]
+        for flow, name in [("export", "수출")] + ([("import", "수입")] if x.get("watchImport") else []):
+            try:
+                vals = {m: float((mon[m] or {}).get(f"{flow}Usd") or 0) for m in months}
+            except (TypeError, ValueError):
+                continue
+            cur = vals[last]
+            if cur < 5_000_000:
+                continue
+            prior = vals.get(f"{int(last[:4]) - 1}{last[4:]}")
+            change = pct((cur / prior - 1) * 100) if prior else None
+            before = [vals[m] for m in months[:-1]]
+            tags = [f"[관측 구간 최대: {months[0][:4]}.{months[0][4:]}~]"] if len(before) >= 12 and cur > max(before) else []
+            if not tags and (change is None or abs(change) < 30):
+                continue
+            out.append(stat(kind="customs_hs6_month", label=f"HS{x.get('hs6')} {x.get('label')} {name} {last[:4]}.{last[4:]}",
+                            team=x.get("team") or "그 외", period=last, current=f"{cur:.0f}", prior=f"{prior:.0f}" if prior else None,
+                            unit="달러", change=change, source="관세청 품목별 수출입실적(HS6·월, 국가 전체)", urls=[x.get("sourceUrl")],
+                            generated=stamp(data), caveat="국가 전체 HS6 품목군(기업 귀속 미확인). 전년 같은 달 대비", tags=tags,
+                            key=f"{x.get('hs6')}|{flow}"))
+    return out
+
+
 # 공시 표 줄 이름 다듬기(화면만 — 비교 열쇠는 그대로). 11-23 radar_stats: 'HL만도 부문 매출 (자산항목:비품 / 인도 / …)' — 수집기가 표 앞
 # 대괄호 글을 회사(보고 주체)로 읽는데, 앞 구역 유형자산 표의 '[자산항목 : 비품]'·'[산출근거]'·'[주요시설현황]' 같은 표 제목이 매출 표까지 이어졌다.
 # '운 송'·'하 역'처럼 정렬용 공백이 낀 두 글자 낱말은 붙인다.
@@ -845,6 +877,7 @@ def build_stats(root: Path, now: datetime):
     rows += from_tenday(load(root / "digests/customs_tenday_latest.json"))
     rows += from_customs_five(load(root / "digests/customs_five_latest.json"))
     rows += from_hs_trends(load(root / "digests/hs_trends_latest.json"))
+    rows += from_hs6_monthly(load(root / "digests/customs_hs6_latest.json"))
     rows += from_metric_changes(load(root / "digests/recent_metric_changes_latest.json"),
                                 "dart_business_recent", "DART 분기·반기 사업의 내용", "items")
     rows += from_metric_changes(load(root / "digests/business_metrics_latest.json"),

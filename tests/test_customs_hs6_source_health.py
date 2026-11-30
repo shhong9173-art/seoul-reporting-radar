@@ -64,3 +64,31 @@ class CustomsHealthTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+class Hs6MonthlyDataset(unittest.TestCase):
+    def test_monthly_values_kept_and_one_failed_code_does_not_drop_others(self):
+        def fetch(key, code, begin, finish, country):
+            if code == "290243":
+                raise ValueError("provider error")
+            rows, cur = [], begin
+            while cur <= finish:
+                rows.append({"year": f"{cur[:4]}.{cur[4:]}", "expDlr": "1000", "expWgt": "10", "impDlr": "200", "impWgt": "2"})
+                y, m = int(cur[:4]), int(cur[4:]) + 1
+                cur = f"{y + (m > 12)}{(m - 1) % 12 + 1:02d}"
+            return rows
+        d = hs.verify_dataset("k", "202401", "202610", 2026, fetch=fetch)
+        codes = [x["hs6"] for x in d["items"]]
+        self.assertNotIn("290243", codes)
+        self.assertEqual(d["failed"], [{"hs6": "290243", "label": "파라자일렌", "errorType": "ValueError"}])
+        x = next(i for i in d["items"] if i["hs6"] == "721633")
+        self.assertTrue(x["watchImport"])
+        self.assertEqual(x["team"], "철강·비철")
+        self.assertEqual(x["monthly"]["202610"], {"exportUsd": "1000", "exportKg": "10", "importUsd": "200", "importKg": "2"})
+        self.assertEqual(len(x["monthly"]), 34)
+
+    def test_all_codes_failing_is_an_error(self):
+        def fetch(*a):
+            raise ValueError("down")
+        with self.assertRaises(ValueError):
+            hs.verify_dataset("k", "202401", "202610", 2026, fetch=fetch)
