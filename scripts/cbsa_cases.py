@@ -283,7 +283,7 @@ def named_tier(companies, fallback="B"):
     return "A" if direct(companies) else fallback
 
 
-NEW_DOC_DATE = re.compile(r"새 문서 「.*」\((\d{4}-\d{2}-\d{2})\)\s*$")
+NEW_DOC_DATE = re.compile(r"새 문서 「[^」]*」\((\d{4}-\d{2}-\d{2})\)(?:\s*$| · )")   # 12-01: 뒤에 '사건 머리 바뀜'·수출자 표가 붙어도
 STATE_DATE = re.compile(r"사건 머리 바뀜: .* → \w[\w ]*? (\d{4}-\d{2}-\d{2})\s*$")
 TITLE_END = re.compile(r"Conclud\w* on (\d{4}-\d{2}-\d{2})")
 
@@ -364,16 +364,25 @@ def collect(previous, now, *, get, sleep=time.sleep):
                       (first or {}).get("url") or url, named_tier(firms), firms)
                 counts["newCases"] += 1
             elif o is not None:
+                doc_events = []
                 for d in c["docs"]:
                     if d["key"] in seen or SILENT.match(d["title"]) or (d["date"] and d["date"] < fresh_from):   # 옛 날짜 문서가 새로 걸린 것(보관 쪽 정리)은 알리지 않는다
                         continue
                     both = sorted(set(firms + beat_in(d["title"])))
                     event(f"{c['key']}:{d['key']}", f"캐나다 CBSA {kind}", f"{c['title']} — 새 문서 「{d['title']}」({d['date'] or '날짜 없음'})", d["url"] or url, tier_of(d["title"], both), both)
+                    doc_events.append((events[-1], d["title"]))
                     counts["newDocs"] += 1
                 # 상태 바뀜도 진행 중이거나 바뀐 날짜가 최근일 때만(옛 사건의 머리가 달라 보이는 것은 소식이 아니다)
                 if (o.get("state"), o.get("stateDate")) != (c["state"], c["stateDate"]) and c["state"] and (c["state"] == "Concludes" or (c["stateDate"] or "9999") >= fresh_from):
-                    event(f"{c['key']}:state:{c['state']}:{c['stateDate']}", f"캐나다 CBSA {kind}",
-                          f"{c['title']} — 사건 머리 바뀜: {o.get('state') or '표시 없음'} {o.get('stateDate') or ''} → {c['state']} {c['stateDate'] or '날짜 미정'}".replace("  ", " "), url, named_tier(firms), firms)
+                    change = f"사건 머리 바뀜: {o.get('state') or '표시 없음'} {o.get('stateDate') or ''} → {c['state']} {c['stateDate'] or '날짜 미정'}".replace("  ", " ")
+                    if doc_events:
+                        # 12-01 운영: 구리 관이음쇠 행정재심 종결이 '새 문서(Notice of conclusion)'와 '사건 머리 바뀜(Concludes → Concluded)' 두 줄로
+                        # 떴다 — 같은 실행의 새 문서 줄(일정 같은 절차 문서보다 내용 문서 먼저)에 붙인다(등급은 둘 중 높은 쪽)
+                        last = next((e for e, t in doc_events if not PROCEDURAL.search(t)), doc_events[-1][0])
+                        last["text"] += f" · {change}"
+                        last["tier"] = min(last["tier"], named_tier(firms), key=lambda t: "ABC".find(t) if t in "ABC" else 9)
+                    else:
+                        event(f"{c['key']}:state:{c['state']}:{c['stateDate']}", f"캐나다 CBSA {kind}", f"{c['title']} — {change}", url, named_tier(firms), firms)
                     counts["stateChanges"] += 1
             dates = [d["date"] for d in c["docs"] if d["date"]]
             ongoing = c["state"] == "Concludes"
