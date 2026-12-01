@@ -2598,9 +2598,13 @@ export function beatBizMap(sanctions) {
   }
   return m;
 }
+// 가운데 두 자리 01~79·90~99는 개인사업자(과세·면세) — 출입처 법인이 아니다(12-01 운영: '한국타이어 파주 봉일천점' 321-04-… 정비 용역 낙찰은 대리점)
+const PERSONAL = (b) => { const m = Number(b.slice(3, 5)); return (m >= 1 && m <= 79) || m >= 90; };
 export function otherCorp(companies, bizno, beatBiz) {
   const nos = String(bizno ?? '').split(',').map((b) => b.replace(/\D/g, '')).filter((b) => b.length === 10);
-  if (!nos.length || !beatBiz?.size) return null;
+  if (!nos.length || !(companies ?? []).length) return null;
+  if (nos.every(PERSONAL)) return { company: companies[0], bizno: nos[0], personal: true };
+  if (!beatBiz?.size) return null;
   for (const c of companies ?? []) {
     const hq = beatBiz.get(c);
     if (!hq) continue;
@@ -2612,7 +2616,9 @@ export function otherCorp(companies, bizno, beatBiz) {
 }
 const bizFmt = (b) => `${b.slice(0, 3)}-${b.slice(3, 5)}-${b.slice(5)}`;
 export function otherCorpNote(o) {
-  return o ? ` · ⚠ 사업자번호 ${bizFmt(o.bizno)}가 출입처 ${o.company} 본사 번호와 다름 — 이름만 같은 다른 법인일 가능성(본점 번호끼리 비교)` : '';
+  if (!o) return '';
+  return o.personal ? ` · ⚠ 사업자번호 ${bizFmt(o.bizno)}는 개인사업자 번호 — 출입처 ${o.company} 법인이 아니라 대리점·판매점일 가능성`
+    : ` · ⚠ 사업자번호 ${bizFmt(o.bizno)}가 출입처 ${o.company} 본사 번호와 다름 — 이름만 같은 다른 법인일 가능성(본점 번호끼리 비교)`;
 }
 
 export async function krSignals(ctx, args) {

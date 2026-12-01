@@ -2657,6 +2657,10 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.equal(otherCorp(['영풍'], '4088509918', bm), null);                    // 가운데 85 = 지점(공장) — 견주지 않는다
   assert.equal(otherCorp(['기아'], '4088109918', bm), null);                    // 본사 번호 모름
   assert.equal(otherCorp(['영풍'], '1111111111,1048100999', bm), null);        // 공동계약 중 하나라도 본사 번호면 같은 회사
+  // 개인사업자 번호(가운데 01~79·90~99)는 출입처 법인이 아니다 — 본사 번호를 몰라도(12-01 '한국타이어 파주 봉일천점')
+  assert.deepEqual(otherCorp(['한국타이어'], '3210403222', bm), { company: '한국타이어', bizno: '3210403222', personal: true });
+  assert.deepEqual(otherCorp(['한국타이어'], '3219003222', new Map()), { company: '한국타이어', bizno: '3219003222', personal: true });
+  assert.equal(otherCorp(['한국타이어'], '3218503222', new Map()), null);
   const k = await call('kr_signals', {}, opts);
   assert.match(k.text, /질의 1\/3 정상 · 미확인\(0건 아님\): 공정위 의결서\(partial, 전문 대기 24건\), 한전 전자입찰\(KEPCO_API_KEY 미설정\)/);
   assert.match(k.text, /\[공정위 의결서 · 의결일 또는 파일 등록 최근 60일 · 출입처가 피심인·발주처·사건명에 있는 것\] 3건/);
