@@ -13,31 +13,20 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install "requests>=2.31,<3"
-      - name: NBIM voting API shapes (status/field names/counts only)
-        env:
-          NB: ${{ secrets.NBIM_API_KEY }}
+      - name: NBIM exclusion list page shape (public page; structure only)
         run: |
           python - <<'PY'
-          import os, json, re, time, requests, collections
-          key = os.environ["NB"].strip()
-          B = "https://vd.a.nbim.no"
-          H = {"x-api-key": key, "Accept": "application/json"}
-          codes = {"현대차": "005380", "고려아연": "010130", "포스코홀딩스": "005490", "효성중공업": "298040", "동국제강": "460860", "KG스틸": "016380"}
-          for beat, code in codes.items():
-              r = requests.get(B + "/v1/query/ticker/" + code, headers=H, timeout=60)
-              j = r.json()
-              cs = j.get("companies") if isinstance(j.get("companies"), list) else []
-              if not cs:
-                  print("TK", beat, code, r.status_code, str(j.get("message"))[:50], str(j.get("companies"))[:40]); time.sleep(0.8); continue
-              c = cs[0]; ms = sorted(c.get("meetings") or [], key=lambda m: m["meetingDate"])
-              print("TK", beat, code, "->", repr(c.get("name")), "id", c.get("id"), "n", len(cs), "meetings", len(ms), [(m["meetingDate"][:10], m["meetingType"]) for m in ms[-4:]])
-              time.sleep(0.8)
-              if beat == "고려아연" and ms:
-                  for m in ms[-3:]:
-                      v = requests.get(B + f"/v1/query/meeting/{m['meetingId']}", headers=H, timeout=60).json()["meeting"]["meetingVotes"]
-                      cnt = collections.Counter((x.get("managementRec"), x.get("voteInstruction")) for x in v)
-                      print("   MV", m["meetingDate"][:10], m["meetingType"], len(v), dict(cnt), "rationale", sum(1 for x in v if x.get("voterRationale")), "proponents", dict(collections.Counter(x.get("proponent") for x in v)))
-                      time.sleep(0.8)
-          r = requests.get(B + "/v1/query/companyid/74383", headers=H, timeout=60).json()
-          print("CID", type(r.get("companies")).__name__, str(r.get("message"))[:40])
+          import re, requests, collections
+          u = "https://www.nbim.no/en/responsible-investment/ethical-exclusions/exclusion-of-companies/"
+          r = requests.get(u, headers={"User-Agent": "seoul-reporting-radar (newsroom research)"}, timeout=60)
+          h = r.text
+          print("HTTP", r.status_code, "len", len(h), "ctype", r.headers.get("content-type"))
+          print("tables", h.count("<table"), "tr", h.count("<tr"), "td", h.count("<td"), "th", h.count("<th"))
+          m = re.search(r"(?i)last updated[^<]{0,80}", h); print("UPD", m.group(0) if m else None)
+          i = h.find("<table"); print("TABLE_OPEN", h[i:i+300].replace("\n", " ") if i >= 0 else None)
+          rows = re.findall(r"(?is)<tr\b.*?</tr>", h)
+          print("ROWS", len(rows))
+          for x in rows[:3] + [y for y in rows if re.search(r"(?i)posco|korea electric", y)][:2]:
+              print("ROW", re.sub(r"\s+", " ", x)[:700])
+          print("JSON-ish", len(re.findall(r"(?i)application/json|__NEXT_DATA__|data-props", h)))
           PY
