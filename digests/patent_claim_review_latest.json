@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-01T08:33:43+09:00",
-  "patentDatasetGeneratedAt": "2026-12-01T08:32:51+09:00",
-  "deepDatasetGeneratedAt": "2026-12-01T08:33:29+09:00",
+  "generatedAt": "2026-12-01T19:08:19+09:00",
+  "patentDatasetGeneratedAt": "2026-12-01T19:07:28+09:00",
+  "deepDatasetGeneratedAt": "2026-12-01T19:08:09+09:00",
   "source": "KIPRISPlus getBibliographyDetailInfoSearch official claimInfoArray",
   "scope": "기본 후보 6개 출원서 제1항; 2023년 이후 동일 제목·동일 출원인 일부와 제한 대조",
   "reviewCount": 6,
-  "reusedReviews": 1,
-  "currentClaimsVerified": 2,
+  "reusedReviews": 2,
+  "currentClaimsVerified": 3,
   "pairedClaimsCompared": 0,
   "confirmedScoops": 0,
   "warning": "청구항 문구 차이≠법적 신규성·진보성. 공개 청구항은 보정·등록 후 권리범위 아님. 기업 사업화·기보도 미확인.",
@@ -73,9 +73,9 @@
       "currentApplication": "1020250053571",
       "published": "20261102",
       "sourceDataset": "KIPRISPlus 최근 공식 공개공보 및 2023년 이후 동일 제목 이력",
-      "status": "current_claim_unavailable",
+      "status": "current_claim_only_prior_unverified",
       "priorComparisons": [],
-      "claimVerified": false,
+      "claimVerified": true,
       "scoopConfirmed": false,
       "desk": {
         "applicationHypothesis": "실증 시설·운송 장비·기술 상용화 진행을 확인",
@@ -90,10 +90,31 @@
         "candidateAngle": "공보 청구항의 구성 차이 및 제품 적용 여부 확인 후 야마 결정(기사 발제 미확정)"
       },
       "relatedPress": {
-        "status": "미확인"
+        "status": "자동 검색은 잠정 근거; 전문지·회사 발표 추가 확인 필수",
+        "queries": [
+          {
+            "query": "\"1020260157703\"",
+            "articles": [],
+            "status": "검색 미발견: 미보도 확정 불가"
+          },
+          {
+            "query": "(\"롯데케미칼\") \"음이온 교환막 수전해용 촉매 및 이의 제조방법\"",
+            "articles": [],
+            "status": "검색 미발견: 미보도 확정 불가"
+          }
+        ],
+        "claimAlreadyReported": "미확인"
       },
       "sourceLink": "https://www.kipris.or.kr/",
-      "errorType": "KiprisBudgetStop"
+      "errorType": null,
+      "claim1Length": 98,
+      "claim1Sha256": "58cd030f915253fbee8a75c854af3261d6e058cf526972e1c80dadfc96ea4953",
+      "claim1Excerpt": "1. 탄소 결함 영역을 가지는 다공성 탄소 나노 시트; 및 Ru-C 본딩으로 상기 다공성 탄소 나노 시트와 결합된 Ru 나노클러스터;를 포함하는, 음이온 교환막 수전해용 촉매.",
+      "claimsParsed": 11,
+      "claimSourceVerified": true,
+      "claimContext": "공식 KIPRIS 서지상세 공보에 기재된 제1항(심사 중 보정/등록후 권리범위는 별도)",
+      "historyError": "KiprisBudgetStop",
+      "priorCandidateCount": 0
     },
     {
       "publicationNumber": "1020260164544",
