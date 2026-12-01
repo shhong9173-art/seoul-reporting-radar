@@ -2618,7 +2618,10 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
     g2bAwards: [{ id: 'g2baward:R26BK01-000-1-0', kind: '물품', noticeNo: 'R26BK01-000', title: '다목적 방사광가속기 전력인입공사 관급자재(전력케이블 부속재) 구입', winner: '엘에스전선 주식회사',
         bizno: '1388147634', companies: ['LS전선'], related: [], amount: 2073720000, rate: '87.745', buyer: '충청북도', date: '2026-10-24', bidders: '5', big: true, isNew: true },
       { id: 'g2baward:R26BK02-000-1-0', kind: '물품', noticeNo: 'R26BK02-000', title: '수원시 장안구청 대형버스 교체 구입', winner: '현대자동차 주식회사', bizno: '1018109147',
-        companies: ['현대차'], related: [], amount: 228480000, rate: '', buyer: '경기도 수원시 장안구', date: '2026-10-24', bidders: '', big: false }],
+        companies: ['현대차'], related: [], amount: 228480000, rate: '', buyer: '경기도 수원시 장안구', date: '2026-10-24', bidders: '', big: false },
+      // 12-01: 이름만 같은 다른 법인('주식회사 영풍' — 본점 번호가 출입처 영풍 본사와 다름)
+      { id: 'g2baward:R26BK09-000-1-0', kind: '공사', noticeNo: 'R26BK09-000', title: '공영주차타워 조성사업 건물철거 공사', winner: '주식회사 영풍', bizno: '4088109918',
+        companies: ['영풍'], related: [], amount: 3100000000, rate: '90.506', buyer: '전남 장흥군', date: '2026-10-24', bidders: '12', big: true, isNew: true }],
     // 12-01 나라장터 계약(조달청 계약정보서비스)
     g2bContracts: [{ id: 'g2bcntrct:R26TA0000001', kind: '물품', contractNo: 'R26TA0000001', title: '철근 단가계약(2026년 하반기)', corp: '현대제철 주식회사', bizno: '6108111111',
         partners: 1, companies: ['현대제철'], related: [], amount: 52300000000, total: 52300000000, method: '제한경쟁', buyer: '조달청', agency: '조달청 서울지방조달청',
@@ -2643,6 +2646,17 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
       { id: 'px:lead:최저(기간):2026-10-23', kind: '원자재 가격', signal: '최저(기간)', commodity: 'lead', company: '고려아연·영풍', detectedAt: '2026-10-25T15:20:00+09:00', text: '연(납)(LME CASH, USD/ton) 1,822.00 · 2026-07-04(1,821.00) 이후 최저 — 111일 만' }],
     confirmedScoops: 0 };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  // 12-01: 출입처 본사 사업자번호는 나라장터 부정당제재 감시 문서에서(영풍 본사 번호는 낙찰자 번호와 다름, 현대제철은 같음)
+  const sanc = { schema: 'procurement_sanctions/v1', generatedAt: '2026-10-25T11:20:00+09:00', status: 'complete', checks: [{ source: '부정당제재', status: 'ok' }], events: [],
+    companies: [{ name: '영풍', names: ['영풍'], bizno: '1048100999', status: 'ok', rows: [] }, { name: '현대제철', names: ['현대제철'], bizno: '6108111111', status: 'ok', rows: [] }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/procurement-sanctions', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(sanc) }), env, {})).status, 200);
+  const { otherCorp, beatBizMap } = await import('../cloudflare/overseas.mjs');
+  const bm = beatBizMap(sanc);
+  assert.deepEqual(otherCorp(['영풍'], '4088109918', bm), { company: '영풍', bizno: '4088109918' });
+  assert.equal(otherCorp(['영풍'], '1048100999', bm), null);                    // 본사 번호 같음
+  assert.equal(otherCorp(['영풍'], '4088509918', bm), null);                    // 가운데 85 = 지점(공장) — 견주지 않는다
+  assert.equal(otherCorp(['기아'], '4088109918', bm), null);                    // 본사 번호 모름
+  assert.equal(otherCorp(['영풍'], '1111111111,1048100999', bm), null);        // 공동계약 중 하나라도 본사 번호면 같은 회사
   const k = await call('kr_signals', {}, opts);
   assert.match(k.text, /질의 1\/3 정상 · 미확인\(0건 아님\): 공정위 의결서\(partial, 전문 대기 24건\), 한전 전자입찰\(KEPCO_API_KEY 미설정\)/);
   assert.match(k.text, /\[공정위 의결서 · 의결일 또는 파일 등록 최근 60일 · 출입처가 피심인·발주처·사건명에 있는 것\] 3건/);
@@ -2680,7 +2694,8 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(bf.text, /\[부처 보도자료\(정책브리핑 목록: 기후부·국토부·관세청·조달청·노동부\) · 제목에 출입처 이름·업종 낱말 · 최근 60일\] 2건/);
   assert.match(bf.text, /\[신규\] 2026-10-24 · 국토교통부\n   제목: 기아 등 5개사 12개 차종 3만 2천여 대 자발적 시정조치\(리콜\) · 출입처 이름: 기아/);
   const g2 = await call('kr_signals', { section: 'g2b' }, opts);
-  assert.match(g2.text, /\[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 60일 · 금액 큰 순\] 2건/);
+  assert.match(g2.text, /\[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 60일 · 금액 큰 순\] 3건/);
+  assert.match(g2.text, /2026-10-24 · 공사 · 주식회사 영풍 · 3,100,000,000원\(약 31억원\) · 낙찰률 90\.506% · ⚠ 사업자번호 408-81-09918가 출입처 영풍 본사 번호와 다름/);
   assert.match(g2.text, /\[신규\] 2026-10-24 · 물품 · 엘에스전선 주식회사 · 큰 낙찰 · 2,073,720,000원\(약 20\.7억원\) · 낙찰률 87\.745%\n   공고: 「다목적 방사광가속기/);
   assert.match(g2.text, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순\] 4건/);
   assert.match(g2.text, /\[신규\] 2026-10-24 · 물품 · 현대제철 주식회사 · 큰 계약 · 52,300,000,000원\(약 523억원\) · 제한경쟁\n   계약: 「철근 단가계약\(2026년 하반기\)」 · 수요기관 조달청/);
@@ -2708,6 +2723,7 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(b, /울산광역시 보도자료\(투자유치과\): 울산시, 고려아연과 온산제련소/);
   assert.match(b, /나라장터 물품 낙찰: 엘에스전선 주식회사 · 「다목적 방사광가속기/);  // 출입처 10억원 이상 → B
   assert.doesNotMatch(a + b, /대형버스 교체/);  // 관용차 소액 → C  // province release naming a beat company → B
+  assert.doesNotMatch(a + b, /건물철거 공사/);   // 12-01: 이름만 같은 다른 법인(본점 번호 다름) → C
   // 12-01 나라장터 계약: 출입처 10억원 이상 B · 소액 관용차 C · 앞서 낙찰로 잡힌 공고의 계약 C · 금액 바뀐 계약은 바뀐 날 B
   assert.match(b, /나라장터 물품 계약: 현대제철 주식회사 · 「철근 단가계약\(2026년 하반기\)」 · 약 523억원 · 제한경쟁 · 수요기관 조달청 · 계약일 2026-10-24/);
   assert.doesNotMatch(a + b, /관용차\(전기 승용\)|부속재\)」 · 약 21억원/);
