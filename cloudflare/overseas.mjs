@@ -2834,7 +2834,8 @@ export async function krSignals(ctx, args) {
         .sort((a, b) => Math.max(b.amount ?? 0, b.total ?? 0) - Math.max(a.amount ?? 0, a.total ?? 0));
       // 12-01: 같은 업체·계약명·금액·계약일인데 계약번호만 다른 줄(효성중공업 광주환경공단 DCS 공사 R26TE20390721·R26TE20431170)은 한 줄로 —
       // 재등록·정정일 수 있어 계약번호를 모두 적는다(같은 계약인지는 나라장터에서 확인)
-      const twinKey = (x) => [x.bizno || x.corp, x.title, x.amount ?? x.total, x.date].join('|');
+      // 12-01 17:10 운영: 날짜까지 넣은 열쇠로는 실제 두 줄이 안 합쳐졌다(한쪽 계약일 칸이 비어 처음 본 날로 보였을 가능성) — 사업자번호 숫자·계약명(공백·전각 무시)·금액만
+      const twinKey = (x) => [String(x.bizno ?? '').replace(/\D/g, '') || x.corp, String(x.title ?? '').normalize('NFKC').replace(/[\s\u200b-\u200d\ufeff]+/g, ''), Number(x.amount ?? x.total ?? 0)].join('|');
       const twins = new Map();
       for (const x of rows) twins.set(twinKey(x), [...(twins.get(twinKey(x)) ?? []), x]);
       const shown = rows.filter((x) => twins.get(twinKey(x))[0] === x);
@@ -2851,7 +2852,7 @@ export async function krSignals(ctx, args) {
         out.push(`   계약: 「${x.title}」 · 수요기관 ${x.buyer || '?'} · 계약기관 ${x.agency || '?'}${x.period ? ` · 기간 ${x.period}` : ''}${x.longTerm ? ` · ${x.longTerm}` : ''}`
           + ` · 계약번호 ${x.contractNo}${x.noticeNo ? ` · 공고 ${x.noticeNo}` : ''} · 사업자번호 ${x.bizno || '?'} (원문: 나라장터에서 계약번호로)`
           + (lateDays(x) > 7 ? ` · 등록 ${String(x.registered).slice(0, 10)}(계약일보다 ${lateDays(x)}일 늦게 — 계약 자체는 새 일이 아닐 수 있음)` : ''));
-        if (tw.length) out.push(`   같은 업체·계약명·금액·계약일 줄이 계약번호만 달리 ${tw.length + 1}건(${[x, ...tw].map((t) => t.contractNo).join('·')}) — 재등록·정정일 수 있음, 같은 계약인지 나라장터에서 확인`);
+        if (tw.length) out.push(`   같은 업체·계약명·금액 줄이 계약번호만 달리 ${tw.length + 1}건(${[x, ...tw].map((t) => `${t.contractNo}${t.date ? ` 계약일 ${t.date}` : ' 계약일 칸 비어 있음'}`).join(' · ')}) — 재등록·정정일 수 있음, 같은 계약인지 나라장터에서 확인`);
       }
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 조달청 계약정보(자동, 지난 실행 이후 등록분). 업체 칸 이름 규칙 일치 — 같은 이름 다른 회사는 사업자번호로 확인. 한전 자체 조달은 없음');
