@@ -159,6 +159,7 @@ const ALT = {
   // 지분·자사주 변동(governance)
   자사주: ['자사주', '자기주식'], 임원: ['임원', '지분', '주식 보상'],
   // 노조 성명·보도자료(union-notices): 사고·고발 낱말 묶음
+  불법파견: ['불법파견', '불법 파견', '직접고용', '직접 고용', '비정규직', '하청'],
   불법: ['불법', '위반', '야적', '행정처분'], 오염: ['오염', '유출', '악취', '배출'], 의회: ['의회', '시의회', '도의회', '군의회', '의원'],
   고발: ['고발', '고소', '가처분', '소송'],
   // 미국 주 상공위원회 안건(us-state-env): 세제 감면·인센티브
@@ -1760,8 +1761,11 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const e of docs['union-notices']?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
     const t = String(e.title ?? '');
+    // 12-01: 「현대차비정규직지회 직접고용·해고자복직 촉구 결의대회」가 '해고'로 "현대차 감원" 대조가 됐다 — 불법파견·직접고용·비정규직은
+    // 따로 찾는다(해고자 복직은 감원이 아니다)
     const word = /사망|숨|중대재해|끼임|추락|폭발|화재|사고/.test(t) ? '사고' : /파업|쟁의|결렬/.test(t) ? '파업' : /매각|분할/.test(t) ? '인수'
-      : /구조조정|희망퇴직|해고/.test(t) ? '감원' : /가처분|고발|고소/.test(t) ? '고발' : /교섭/.test(t) ? '교섭' : '노조';
+      : /불법\s*파견|직접\s*고용|비정규직|하청/.test(t) ? '불법파견'
+      : /구조조정|희망퇴직|해고(?!자\s*복직)/.test(t) ? '감원' : /가처분|고발|고소/.test(t) ? '고발' : /교섭/.test(t) ? '교섭' : '노조';
     const own = unionPosts.find((y) => y.id === e.id);
     const cases = near(laborNotices, e.company, own ? postDay(own) : e.detectedAt, meetingDay).slice(0, 2);
     const link = cases.length ? ` · 노동위 같은 회사 회의(7일 안): ${cases.map((y) => `${y.commissionName ?? ''} ${String(y.day).slice(5)} ${y.caseNo} 「${String(y.caseName).slice(0, 40)}」`).join(' / ')}` : '';
@@ -2869,6 +2873,14 @@ export const ledgerMark = (x) => `${x.handled ? ` 〔이미 처리: ${entryLabel
   + `${x.prior ? ` 〔앞서 추천: ${x.prior.subject || x.prior.key}(패키지 ${x.prior.key})〕` : ''}`
   + `${x.priorSimilar ? ` 〔앞서 추천한 비슷한 건: ${x.priorSimilar.subject || x.priorSimilar.key}(패키지 ${x.priorSimilar.key}${x.priorSimilar.at ? `, ${kstMD(x.priorSimilar.at)}` : ''}) — 그 뒤 새로 잡힘, 이어지는 새 사실인지 확인〕` : ''}${x.alerted ? ` 〔즉시 알림 보냄 ${x.alerted}〕` : ''}${x.alertSkip ? ` 〔알림 검토 ${x.alertSkip}: 이미 기사 있어 안 보냄〕` : ''}`;
 
+// '…로/으로' — 끝 글자에 받침이 있으면(ㄹ 받침은 빼고) '으로'(12-01 화면: 'company=고려아연로')
+export const roJosa = (word) => {
+  const c = String(word ?? '').trim().slice(-1).charCodeAt(0);
+  if (!(c >= 0xac00 && c <= 0xd7a3)) return '로';
+  const jong = (c - 0xac00) % 28;
+  return jong === 0 || jong === 8 ? '로' : '으로';
+};
+
 export async function radarTodayText(ctx, args) {
   const d = await radarTodayData(ctx, args);
   const { hours, monday, limit, showC, judged, hiddenBy, press, checked, pressOf, conv, coveredGroup, rev, firsts } = d;
@@ -2885,7 +2897,7 @@ export async function radarTodayText(ctx, args) {
       const rows = brief ? all.filter((x) => !x.background).slice(0, 1) : all;
       const folded = all.length - rows.length + (brief ? more : 0);
       for (const x of rows) out.push(`   ${x.background ? '(배경) ' : `${x.tier} · ${pressOf(x) ? `[${pressOf(x)}] ` : ''}`}${x.date ? `${String(x.date).length > 10 ? kstStamp(x.date) : x.date} · ` : ''}${x.watch}: ${clipAt(x.fact, 110)} · id ${x.id}${x.idMore ? ` 외 ${x.idMore}` : ''}`);
-      if (brief && folded) out.push(`   … 새 항목 없는 지난 신호 — ${folded}줄 접음(company=${g.company}로 펼치기)`);
+      if (brief && folded) out.push(`   … 새 항목 없는 지난 신호 — ${folded}줄 접음(company=${g.company}${roJosa(g.company)} 펼치기)`);
       else if (more) out.push(`   … 같은 묶음 ${more}줄 더`);
     }
     if (conv.length > 5) out.push(`… 남은 ${conv.length - 5}곳(company로 좁히기)`);
