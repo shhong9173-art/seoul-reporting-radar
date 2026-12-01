@@ -6,7 +6,7 @@
 - 항목: 회사 이름(title)·첨부 PDF 주소(link)·설명('… |SUBJECT: 공시 종류')·게시 시각(IST, '03-Nov-2026 17:30:45').
   11-03 실제 항목: 「Hyundai Motor India Limited has informed the Exchange about Transcript |SUBJECT: Analysts/Institutional Investor Meet…」.
 - 등급: 인수·합병·설비·공장·생산능력·로열티·특수관계 거래 낱말 A, 이사회 결과·보도자료·임원 변경·신용등급·규정 30조 공시 등 B,
-  녹취록·거래 제한 기간·신문 공고·애널리스트 미팅 안내 등 C. A·B는 첨부 PDF 첫머리 글자(600자)를 붙인다(하루 몇 건).
+  녹취록·거래 제한 기간·신문 공고·애널리스트 미팅 안내·매달 판매 보도자료(12-01) 등 C. A·B는 첨부 PDF 첫머리 글자(600자)를 붙인다(하루 몇 건).
 - 첫 실행은 기준선(목록에만, 이벤트 없음). RSS는 최신 약 1,400건뿐이라 실행 사이에 밀려난 공시는 못 볼 수 있다(덮는 시간 폭을 기록).
 - 현대차 인도법인은 현대차 자회사(별도 상장사)다 — 레이더에는 '현대차(인도 법인)'으로 적고, 기사에는 인도법인으로 구분해 쓴다.
 - 결과는 기자 전용 저장소로만. 공개 로그는 건수만. 조회 실패는 0건이 아니라 미확인.
@@ -41,7 +41,10 @@ C_WORDS = re.compile(r"transcript|trading window|newspaper|analysts?/institution
                      r"shareholders? meeting|postal ballot|book closure|record date|esop|esos|"
                      # 11-21: '…Change In the address of the Corporate Office of the RTA'(명의개서 대리인 주소 변경)가 B — 주주 사무 대리인 공지는 일상
                      r"\bRTA\b|registrar (?:and|&) (?:share )?transfer agent|share transfer agent|investor complaints?|compliance certificate|"
-                     r"reg(?:ulation)?\.? ?40\s*\(\s*9\s*\)|reg(?:ulation)?\.? ?7\s*\(\s*3\s*\)", re.I)
+                     r"reg(?:ulation)?\.? ?40\s*\(\s*9\s*\)|reg(?:ulation)?\.? ?7\s*\(\s*3\s*\)|"
+                     # 12-01: 「…Achieves Total Monthly Sales of 70,550 units in November 2026」(매달 1일 판매 보도자료)가 B·단독 데스크 후보로 떴다 —
+                     # 같은 시각 모든 매체에 배포되는 정기 판매 실적이라 참고(C). 공장·설비 낱말이 같이 있으면 A가 먼저다
+                     r"monthly sales|sales of [\d,]+\s*units|\bsales (?:figures|numbers|update)\b", re.I)
 
 
 def ist_time(s):
@@ -219,7 +222,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
                         **({"reset": reset_note} if reset_note else {})}],
             "filings": filings[:300], "events": sorted((e for e in events if str(e.get("detectedAt")) >= keep), key=lambda e: e["detectedAt"], reverse=True)[:200],
             "rules": ["NSE(인도 국립증권거래소) 공시 RSS에서 현대차 인도법인(Hyundai Motor India Limited) 공시만. 현대차 자회사(별도 상장사)라 기사에는 인도법인으로 구분한다.",
-                      "인수·합병·설비·생산능력·로열티·특수관계 거래 낱말 A, 이사회 결과·보도자료·임원 변경 등 B, 녹취록·거래 제한·신문 공고·애널리스트 미팅 안내 C. 낱말 분류일 뿐 — 내용은 첨부 PDF 원문.",
+                      "인수·합병·설비·생산능력·로열티·특수관계 거래 낱말 A, 이사회 결과·보도자료·임원 변경 등 B, 녹취록·거래 제한·신문 공고·애널리스트 미팅 안내·매달 판매 보도자료 C. 낱말 분류일 뿐 — 내용은 첨부 PDF 원문.",
                       "첫 실행은 기준선. RSS는 인도 자정(03:30 KST)에 하루치를 새로 시작한다 — 평일 22:10 실행 뒤 인도 저녁 공시는 화~토 03:10 실행이 읽는다. 실행 사이 공시가 밀려나면 못 볼 수 있다(그때는 '일부'로 표시). 조회 실패는 0건이 아니라 미확인."]}
 
 
