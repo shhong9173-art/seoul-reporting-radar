@@ -1493,7 +1493,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // 미국 NHTSA 리콜 자동 대조(free_repair_us.py, 11-22): 같은 차종·연식·부품 낱말 리콜 첫 건 — 같은 결함인지는 미확인
     const um = (x.us?.matches ?? [])[0];
     const ut = (x.usTsb ?? [])[0];
-    const usBit = um ? ` · 미국 같은 차종·부품 낱말 리콜 ${um.campaign}(접수 ${um.received ?? '?'}${Number.isFinite(um.leadDays) && um.leadDays > 0 ? `, 국내 공지보다 ${um.leadDays}일 앞` : ''} — 같은 결함인지 미확인)`
+    // 12-01: 맞은 낱말도 적는다 — 4895 무선충전 유닛 공지가 '12V 배터리'(방전 증상) 한 낱말로 2024 ICCU 리콜과 맞아 '743일 앞'으로 보였다
+    const umParts = (um?.parts ?? []).length ? ` · 맞은 낱말 ${um.parts.join('·')}${um.parts.every((w) => w === '12V 배터리') ? '(증상 낱말 — 부품이 다를 수 있음)' : ''}` : '';
+    const usBit = um ? ` · 미국 같은 차종·부품 낱말 리콜 ${um.campaign}(접수 ${um.received ?? '?'}${Number.isFinite(um.leadDays) && um.leadDays > 0 ? `, 국내 공지보다 ${um.leadDays}일 앞` : ''}${umParts} — 같은 결함인지 미확인)`
       : ut ? ` · 미국 같은 차종·부품 낱말 제조사 통신 ${ut.campaign || ut.doc}(${ut.kind} ${ut.date}${Number.isFinite(ut.leadDays) && ut.leadDays > 0 ? `, 국내 공지보다 ${ut.leadDays}일 앞` : ''} — 리콜 아님·같은 결함인지 미확인)` : '';
     push(tier, FREE_REPAIR, { kind: '무상점검·수리 공지', id: x.id, date: x.date || x.firstSeen, company: x.company,
       fact: `자동차리콜센터 무상점검·수리 공지(글 번호 ${x.no}): ${x.title}${body}${usBit}${few ? ` · 대상 100대 미만 — 등급 한 단계 내림(수집기 ${x.tier})` : ''} — 리콜(시정조치) 아님 · 해외 조치 시점·대상 차이와 원인은 미확인(us_recalls·회사 확인)`,
