@@ -707,9 +707,17 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   const W = Object.fromEntries(WATCHES.map((w) => [w.feed, w]));
   // 취재 단서(11-18 기자 결정): 이 감시들의 A는 B로 내리고 lead 표시 — 단독 후보·즉시 알림·아침 발제 단독 칸에 안 나온다(화면에는 남는다)
   const LEAD = new Set(LEAD_FEEDS.map((f) => W[f]?.label).filter(Boolean));
-  const push = (tier, w, x) => items.push(LEAD.has(w.label)
-    ? { tier: tier === 'A' ? 'B' : tier, watch: w.label, tool: w.tool, lead: true, ...(tier === 'A' ? { leadFrom: 'A' } : {}), ...x }
-    : { tier, watch: w.label, tool: w.tool, ...x });
+  // 12-01: 항목 날짜가 앞날(다가오는 주총·회의일)이면 보도 대조 시작을 오늘로. 대조기는 '항목 날짜 3일 전'부터 세므로
+  // 열흘 뒤 주총이면 오늘 기사를 못 보고 늘 '미보도 후보'가 된다(NBIM 투표 의사는 회의 며칠 전 공개 — 블로터 11-23 [단독]은 주총 전날).
+  const today = kstDate(Number(now) || Date.now());
+  const ahead = (x) => (x?.check && !x.check.since && !x.check.after && /^\d{4}-\d{2}-\d{2}/.test(String(x.date ?? '')) && String(x.date).slice(0, 10) > today
+    ? { ...x, check: { ...x.check, since: today } } : x);
+  const push = (tier, w, x0) => {
+    const x = ahead(x0);
+    return items.push(LEAD.has(w.label)
+      ? { tier: tier === 'A' ? 'B' : tier, watch: w.label, tool: w.tool, lead: true, ...(tier === 'A' ? { leadFrom: 'A' } : {}), ...x }
+      : { tier, watch: w.label, tool: w.tool, ...x });
+  };
   const fresh = (x, base, key) => all || isFresh(x, cut, cutDay, base, key);
   const recent = (at) => all || !(Date.parse(at) < cut);  // same as before: an unreadable date is not dropped
 
