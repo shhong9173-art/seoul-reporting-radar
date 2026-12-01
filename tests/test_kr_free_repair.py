@@ -125,6 +125,22 @@ class Parsers(unittest.TestCase):
 
 
 class Collect(unittest.TestCase):
+    def test_board_brand_slip_and_pedal_action_12_01(self):
+        # 12-01 운영 4902: 머리말·제작사 칸은 기아인데 차명 ODYSSEY·PILOT, 첨부 '혼다_…' — 혼다로 고치고 어긋남을 남긴다.
+        # '브레이크 페달을 떼어도 재시동이 되지 않을 수 있음'은 제동 결함 낱말이 아니다(대상 258대 → B)
+        x = {"company": "기아", "detail": "ok", "title": "[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리", "maker": "기아 주식회사", "model": "ODYSSEY, PILOT",
+             "units": 258, "attach": ["혼다_스타터 모터 무상수리 고객통지문.pdf"],
+             "reason": "스타터 모터 출력이 저하되어 아이들 스탑(공회전 제한) 상태에서 브레이크 페달을 떼어도 차량 재시동이 되지 않을 수 있음이 확인됨에 따른 무상수리"}
+        f.fix_brand(x)
+        self.assertEqual((x["company"], x["brandConflict"]), ("혼다코리아", {"board": "기아", "found": "혼다코리아", "by": "첨부·차명"}))
+        self.assertEqual(f.classify(x), ("B", "출입처 브랜드 무상수리 공지"))
+        f.fix_brand(x)                                               # 다음 실행에도 같은 결과
+        self.assertEqual(x["company"], "혼다코리아")
+        ok = {"company": "기아", "detail": "ok", "title": "[기아] K8 - 계기판", "model": "K8", "attach": ["기아_안내문.pdf"], "units": 300, "reason": "브레이크 경고등 오작동"}
+        f.fix_brand(ok)
+        self.assertNotIn("brandConflict", ok)
+        self.assertEqual(f.classify(ok)[0], "A")                     # 제동 결함 낱말은 그대로
+
     def test_first_run_is_baseline_except_last_two_days(self):
         site = Site([K8, TASMAN, OLD_HYUNDAI] + OLD, DETAILS)
         sec, check = f.collect(None, NOW, site, sleep=nosleep)

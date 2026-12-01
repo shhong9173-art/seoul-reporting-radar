@@ -1498,7 +1498,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const usBit = um ? ` · 미국 같은 차종·부품 낱말 리콜 ${um.campaign}(접수 ${um.received ?? '?'}${Number.isFinite(um.leadDays) && um.leadDays > 0 ? `, 국내 공지보다 ${um.leadDays}일 앞` : ''}${umParts} — 같은 결함인지 미확인)`
       : ut ? ` · 미국 같은 차종·부품 낱말 제조사 통신 ${ut.campaign || ut.doc}(${ut.kind} ${ut.date}${Number.isFinite(ut.leadDays) && ut.leadDays > 0 ? `, 국내 공지보다 ${ut.leadDays}일 앞` : ''} — 리콜 아님·같은 결함인지 미확인)` : '';
     push(tier, FREE_REPAIR, { kind: '무상점검·수리 공지', id: x.id, date: x.date || x.firstSeen, company: x.company,
-      fact: `자동차리콜센터 무상점검·수리 공지(글 번호 ${x.no}): ${x.title}${body}${usBit}${few ? ` · 대상 100대 미만 — 등급 한 단계 내림(수집기 ${x.tier})` : ''} — 리콜(시정조치) 아님 · 해외 조치 시점·대상 차이와 원인은 미확인(us_recalls·회사 확인)`,
+      fact: `자동차리콜센터 무상점검·수리 공지(글 번호 ${x.no}): ${x.title}${x.brandConflict ? ` · ⚠ 게시판 머리말·제작사 칸은 ${x.brandConflict.board}인데 ${x.brandConflict.by}은(는) ${x.brandConflict.found}(공지 오기일 수 있음)` : ''}${body}${usBit}${few ? ` · 대상 100대 미만 — 등급 한 단계 내림(수집기 ${x.tier})` : ''} — 리콜(시정조치) 아님 · 해외 조치 시점·대상 차이와 원인은 미확인(us_recalls·회사 확인)`,
       url: x.url, check: hint(x.company, [model, '무상수리'], [model], model ? [model] : []) });
   }
 
