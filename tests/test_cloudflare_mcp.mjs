@@ -8700,6 +8700,8 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
   const recent = new Date(Date.now() - 2 * 3600000).toISOString();
   const old = new Date(NOW.getTime() - 20 * 86400000).toISOString();   // radar_today는 시험 시계(NOW) 기준
   const url = 'https://fund.nps.or.kr/impa/edwmpblnt/getOHEF0010M0.do?pblcnInstCdVl=01121';
+  const aheadDay = new Date(Date.now() + 9 * 3600000 + 5 * 86400000).toISOString().slice(0, 10);
+  const seenDay = new Date(Date.parse(recent) + 9 * 3600000).toISOString().slice(0, 10);
   const doc = { schema: 'kr_signals/v1', generatedAt: recent, status: 'complete', prices: [], events: [],
     checks: [{ source: '국민연금 의결권 행사', status: 'ok', listed: 20, read: 3, kept: 2 }],
     npsVotes: [
@@ -8711,10 +8713,15 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
       { id: 'nps:01233:2026-11-24:임시주총', no: 702, name: '현대모비스 (주)', companies: ['현대모비스'], code: '01233', meetingDate: '2026-11-24', kind: '임시주총',
         agenda: [{ no: '제1호', title: '분할계획서 승인의 건', vote: '기권', reason: '주식매수청구권 확보', basis: '세부기준 40조' }], votes: ['기권'], url, firstSeen: recent, isNew: false },
       { id: 'nps:00549:2026-11-01:임시주총', no: 650, name: '포스코홀딩스 (주)', companies: ['포스코홀딩스'], code: '00549', meetingDate: '2026-11-01', kind: '임시주총',
-        agenda: [{ no: '제1호', title: '정관 변경의 건', vote: '찬성', reason: '', basis: '' }], votes: ['찬성'], url, firstSeen: old, isNew: true }] };
+        agenda: [{ no: '제1호', title: '정관 변경의 건', vote: '찬성', reason: '', basis: '' }], votes: ['찬성'], url, firstSeen: old, isNew: true },
+      // 12-01: 처음 본 날이 주총일보다 앞 — 주총 전 공개(사전공시)
+      { id: `nps:00270:${aheadDay}:임시주총`, no: 707, name: '기아 (주)', companies: ['기아'], code: '00270', meetingDate: aheadDay, kind: '임시주총',
+        agenda: [{ no: '제1호', title: '분할계획서 승인의 건', vote: '기권', reason: '주식매수청구권 확보', basis: '세부기준 40조' }], votes: ['기권'], url, firstSeen: recent, isNew: true }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = (await call('kr_signals', { section: 'nps' }, opts)).text;
-  assert.match(t, /\[국민연금 의결권 행사 · 출입처 주총 · 기금운용본부 공개 목록 · 최근 60일 · 반대·기권 먼저\] 4건/);
+  assert.match(t, /\[국민연금 의결권 행사 · 출입처 주총 · 기금운용본부 공개 목록 · 최근 60일 · 반대·기권 먼저\] 5건/);
+  assert.match(t, new RegExp(`${aheadDay} 임시주총 · 기아 \\(기아 \\(주\\)\\) · 안건 1건 — 기권 · 처음 본 날 \\d{4}-\\d{2}-\\d{2}\\(주총 전 공개\\)`));
+  assert.doesNotMatch(t, /2026-11-27 임시주총 · 현대위아[^\n]*주총 전 공개/);
   assert.match(t, /- \[신규\] 2026-12-03 정기주총 · LG화학 \(엘지화학 \(주\)\) · 안건 2건 — 반대·찬성[^\n]*\n   제2-1호 사외이사 선임의 건: 반대 — 사유 「독립성 훼손 우려」 \(세부기준 31조\)\n   그 밖 1건 찬성/);
   assert.match(t, /현대위아[^\n]*\n   제1호 영업양도 승인의 건: 기권 — 사유 「주식매수청구권 확보」 \(세부기준 39조\)\n   원문: https:\/\/fund\.nps\.or\.kr/);
   assert.match(t, /검증 상태: 국민연금 기금운용본부 공개 기록/);
@@ -8724,6 +8731,8 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
   assert.match(a, /공정위·한전·원자재 · LG화학\n   국민연금 의결권 행사: LG화학 2026-12-03 정기주총 — 제2-1호 「사외이사 선임의 건」 반대\(사유 '독립성 훼손 우려'\) · 기금운용본부 공개 기록/);
   assert.match(a, /자세히: kr_signals · id nps:05191:2026-12-03:정기주총/);
   assert.match(b, /국민연금 의결권 행사: 현대위아 2026-11-27 임시주총 — 제1호 「영업양도 승인의 건」 기권\(사유 '주식매수청구권 확보'\)/);
+  assert.match(b, new RegExp(`국민연금 의결권 행사: 기아 ${aheadDay} 임시주총 — [^\\n]* · 기금운용본부 공개 기록\\(주총 전 공개 — 처음 본 날 ${seenDay}, 주총 ${aheadDay}\\)`));
+  assert.match(b, /국민연금 의결권 행사: 현대위아 2026-11-27[^\n]*기금운용본부 공개 기록\(주총 뒤 게시가 많음\)/);
   assert.doesNotMatch(r, /국민연금 의결권 행사: 현대모비스/);   // 첫 실행 기준선
   assert.doesNotMatch(r, /국민연금 의결권 행사: 포스코홀딩스/);  // 처음 본 날이 범위 밖
 });

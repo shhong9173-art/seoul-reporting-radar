@@ -932,8 +932,11 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const odd = (x.agenda ?? []).filter((a) => a.vote !== '찬성');
     const tier = against ? 'A' : odd.length ? 'B' : 'C';
     const lead = odd[0];
+    // 12-01: 처음 본 날이 주총일보다 앞이면 주총 전 공개(사전공시) — 표결 전에 알려진 표라 기사 가치가 다르다
+    const seen = String(x.firstSeen ?? '').slice(0, 10);
+    const pre = seen && seen < String(x.meetingDate ?? '');
     push(tier, W['kr-signals'], { kind: '국민연금 의결권', id: x.id, date: x.firstSeen, company: (x.companies ?? []).join('·'),
-      fact: `국민연금 의결권 행사: ${(x.companies ?? []).join('·')} ${x.meetingDate} ${x.kind} — ${lead ? `${lead.no} 「${lead.title}」 ${lead.vote}${lead.reason ? `(사유 '${lead.reason}')` : ''}${odd.length > 1 ? ` 외 ${odd.length - 1}건` : ''}` : `안건 ${(x.agenda ?? []).length}건 모두 찬성`} · 기금운용본부 공개 기록(주총 뒤 게시가 많음)`,
+      fact: `국민연금 의결권 행사: ${(x.companies ?? []).join('·')} ${x.meetingDate} ${x.kind} — ${lead ? `${lead.no} 「${lead.title}」 ${lead.vote}${lead.reason ? `(사유 '${lead.reason}')` : ''}${odd.length > 1 ? ` 외 ${odd.length - 1}건` : ''}` : `안건 ${(x.agenda ?? []).length}건 모두 찬성`} · 기금운용본부 공개 기록${pre ? `(주총 전 공개 — 처음 본 날 ${seen}, 주총 ${x.meetingDate})` : '(주총 뒤 게시가 많음)'}`,
       url: x.url, check: tier !== 'C' ? hint((x.companies ?? [])[0], ['국민연금', lead?.vote === '반대' ? '반대' : '의결권']) : undefined });
   }
   // 시·도 보도자료(울산·충남): 제목에 출입처 이름이면 B(지자체 발표 — 투자 규모는 회사 확인 전 지자체 주장), 투자·위기+업종 낱말만이면 C
