@@ -5982,7 +5982,10 @@ test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 
           tier: 'B', why: '출입처 브랜드 무상수리 공지' }),
         it(4873, '[기아] 쏘렌토 - 계기판 관련 무상수리', { detail: 'pending', units: undefined, reason: undefined, maker: undefined, model: undefined, produced: undefined, tier: 'B', why: '출입처 브랜드 무상수리 공지' }),
         it(4871, '[현대] 아반떼 - 계기판 관련 무상수리', { company: '현대차', date: '2026-10-10', baseline: true, isNew: false, units: 3300, maker: '현대자동차(주)', model: '아반떼(CN7)', tier: 'B', why: '출입처 브랜드 무상수리 공지' }),
-        it(4870, '[포르쉐] 카이엔 - 부품 관련 무상수리', { company: null, detail: undefined, units: undefined, reason: undefined, tier: 'C', why: '출입처 브랜드 아님' })] } };
+        it(4870, '[포르쉐] 카이엔 - 부품 관련 무상수리', { company: null, detail: undefined, units: undefined, reason: undefined, tier: 'C', why: '출입처 브랜드 아님' }),
+        // 12-01 운영 꼴: 대상 100대 미만은 한 단계 내림(B→C, A→B)
+        it(4899, '[비엠더블유] BMW 523d - V 벨트 관련 무상수리', { company: 'BMW코리아', maker: '비엠더블유코리아(주)', model: 'BMW 523d', units: 2, reason: 'V 벨트 균열 가능성', tier: 'B', why: '출입처 브랜드 무상수리 공지' }),
+        it(4902, '[비엠더블유] BMW X5 - 연료 호스 관련 무상수리', { company: 'BMW코리아', maker: '비엠더블유코리아(주)', model: 'BMW X5', units: 30, reason: '연료 누유로 화재 가능성', tier: 'A', why: '안전 관련 낱말(화재)' })] } };
   const put = async (d) => (await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(d) }), env, {})).status;
   assert.equal(await put(doc), 200);
   const r = await call('radar_today', { hours: 72, include_minor: true }, opts);
@@ -5997,7 +6000,11 @@ test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 
   assert.equal(k8.url, 'https://www.car.go.kr/ri/grts/list.do#4874');
   assert.equal(deskType(k8).strength, 'normal');                  // 단독 데스크: 실적 유형도 약한 유형도 아님(기자 판정이 쌓이면 정한다)
   const t = await call('kr_fuel', {}, opts);
-  assert.match(t.text, /\[국내 무상점검·수리 공지\(자동차리콜센터 게시판\)\] 출입처 브랜드 4건 · 확인 2026-10-26T06:10/);
+  assert.match(t.text, /\[국내 무상점검·수리 공지\(자동차리콜센터 게시판\)\] 출입처 브랜드 6건 · 확인 2026-10-26T06:10/);
+  assert.match(sec('C'), /글 번호 4899\): \[비엠더블유\] BMW 523d - V 벨트 관련 무상수리 · 대상 2대[^\n]* · 대상 100대 미만 — 등급 한 단계 내림\(수집기 B\)/);
+  assert.match(sec('B'), /글 번호 4902\): \[비엠더블유\] BMW X5 - 연료 호스 관련 무상수리 · 대상 30대[^\n]* · 대상 100대 미만 — 등급 한 단계 내림\(수집기 A\)/);
+  assert.doesNotMatch(sec('B'), /글 번호 4899/);
+  assert.deepEqual(items.items.find((x) => x.id === 'grts:4902').check.terms, ['X5', '무상수리']);   // 브랜드 낱말(BMW) 다음 차명
   assert.match(t.text, /목록 정상 · 이번 실행 4쪽 20건\(게시판 전체 4177건\) · 새 글 3건\(출입처 3\) · 상세 읽기 대기 1건\(다음 실행\) · 상세 읽기 멈춤\(HTTP 429\)/);
   // 상세 읽기 대기는 실패가 아니다 — 원천 상태에는 '원문 대기'로 뜬다
   assert.match(r.text, /· 국내 연비 신고: 자동차리콜센터 무상점검·수리 게시판 원문 대기 1건\(실행당 읽기 한도, 다음 실행에서 읽음\) — 그 부분은 아직 안 읽음\(0건 아님\)/);
