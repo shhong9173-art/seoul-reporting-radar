@@ -163,14 +163,17 @@ class Collect(unittest.TestCase):
         s = site(pages={AR: page([ended, COPPER, OTHER]), ER: page([SPT, new_er]), IE: page([OLD, new_ie])})
         sec, events, check = run(prev, s, NOW + dt.timedelta(days=31))
         texts = {e["id"]: (e["tier"], e["text"]) for e in events}
+        # 12-01: 같은 실행의 상태 바뀜은 새 문서 줄(절차 문서가 아닌 쪽)에 붙인다 — 따로 한 줄 내지 않는다
         self.assertEqual(texts["cbsa:ar-ra/lp22026/lp2202601:lp2202601-nc"],
-                         ("B", "Carbon and alloy steel line pipe 2: Dumping (South Korea)—Concluded on December 14, 2026 — 새 문서 「Notice of conclusion of administrative review」(2026-12-14)"))
+                         ("B", "Carbon and alloy steel line pipe 2: Dumping (South Korea)—Concluded on December 14, 2026 — 새 문서 「Notice of conclusion of administrative review」(2026-12-14)"
+                               " · 사건 머리 바뀜: Concludes 2026-12-14 → Concluded 2026-12-14"))
         self.assertEqual(texts["cbsa:ar-ra/lp22026/lp2202601:lp2202601-su"][0], "C")                                            # 일정 문서는 C
         self.assertFalse(any("Exhibit list" in t for _, t in texts.values()))                                                  # 증거 목록은 알리지 않는다
-        self.assertIn("사건 머리 바뀜: Concludes 2026-12-14 → Concluded 2026-12-14", texts["cbsa:ar-ra/lp22026/lp2202601:state:Concluded:2026-12-14"][1])
+        self.assertNotIn("cbsa:ar-ra/lp22026/lp2202601:state:Concluded:2026-12-14", texts)
+        self.assertNotIn("사건 머리 바뀜", texts["cbsa:ar-ra/lp22026/lp2202601:lp2202601-su"][1])
         self.assertEqual(texts["cbsa:er-rre/octg22026/octg22026"], ("B", "새 사건 — Oil Country Tubular Goods 2: Dumping (South Korea)—Concludes on May 1, 2027 · 문서 1건(「Notice of initiation of expiry review investigation」 2026-12-10)"))
         self.assertFalse(any(e["id"].startswith("cbsa:i-e/sw2026") for e in events))                                            # '조사' 목록의 새 사건은 기존 목록 줄 감시가 낸다
-        self.assertEqual((check["newDocs"], check["stateChanges"], check["newCases"], len(events)), (2, 1, 1, 4))
+        self.assertEqual((check["newDocs"], check["stateChanges"], check["newCases"], len(events)), (2, 1, 1, 3))
         self.assertTrue(all(e["pageId"] == "cbsa" and e["country"] == "캐나다" and e["url"].startswith("https://www.cbsa-asfc.gc.ca/") for e in events))
         # 다음 실행: 같은 것을 다시 알리지 않는다
         _, again, _ = run(sec, s, NOW + dt.timedelta(days=32))
@@ -240,6 +243,12 @@ class Collect(unittest.TestCase):
         prev2["lists"]["ar-ra"]["cases"][key]["stateDate"] = "2007-07-16"
         _, ev2, chk2 = run(prev2, site(pages={AR: page([LINE_PIPE, old])}), NOW + dt.timedelta(days=1))
         self.assertEqual((ev2, chk2["stateChanges"]), ([], 0))
+
+    def test_retract_reads_doc_date_when_more_text_follows_12_01(self):
+        at = "2026-12-01T07:41:00+09:00"
+        ev = [{"id": "cbsa:x:nc", "pageId": "cbsa", "detectedAt": at,
+               "text": "Copper … — 새 문서 「(Archived) - Notice of Conclusion」(2016-02-05) · 판정 이유서의 한국 수출자: …"}]
+        self.assertEqual(c.retract_stale(ev, {}, dt.datetime(2026, 12, 1, 7, 41, tzinfo=KST)), 1)
 
     def test_affiliate_names_are_not_beat_companies(self):
         self.assertEqual(c.beat_in("Hyundai Steel Pipe Co., Ltd."), [])                                                            # 현대스틸파이프는 현대제철이 아니다
