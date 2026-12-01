@@ -252,7 +252,10 @@ export const gbNames = (koTitle) => [...new Set((String(koTitle ?? '').match(/[A
 // 회사 이름과 함께 쓰면 거의 모든 기사에 걸리는 낱말. 나라·고유어 없이 이 낱말뿐인 외신은 자동 대조하지 않는다(대조 안 함 — news_check로 직접).
 // 11-22 운영: Nikkei 「현대차·혼다, 하이브리드차 출격…전기차 투자 확대세」가 "현대차 투자"로 대조돼 「312조 영남권 메가프로젝트…현대차 투자 점검」·
 // 「완주군 '수소산업'…현대차 투자연계」로 '관련 보도 있음' — 단독 데스크에서 '이미 보도'로 걷혔다.
-const GB_BROAD = new Set(['투자', '관세']);
+// 12-01 운영: InsideEVs 「현대차, 배터리 교체형 전기차 공개했지만 국내 출시 계획 없어」(현대 머큐리 콘셉트)가 "현대차 배터리"로 대조돼
+// 「삼성·현대차, 배터리 협력에 이어…」·「현대차 배터리부터 AI까지 현지화」로 '관련 보도 있음' — 업종 낱말(배터리·철강·타이어·태양광)은
+// 그 업종 회사 이름과 함께면 거의 모든 기사에 걸린다
+const GB_BROAD = new Set(['투자', '관세', '배터리', '철강', '타이어', '태양광']);
 export const gbHint = (who, terms, country, published, koTitle = '') => {
   const names = country ? [] : gbNames(koTitle);
   if (!country && !names.length && terms.every((t) => GB_BROAD.has(t))) return undefined;

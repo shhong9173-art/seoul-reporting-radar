@@ -24,7 +24,7 @@ import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_run
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { cleanOutput, cleanSummary, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
-import { background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
+import { gbHint, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -4300,6 +4300,10 @@ test('출입처 외신 (global-beat): event words → B with press-check hint, n
   assert.deepEqual(items.items.find((x) => x.id === 'gl:id').check.must, ['인도네시아']);
   // 11-22: 나라·고유어 없이 넓은 낱말('투자')뿐이면 자동 대조하지 않는다(Nikkei '현대차 투자'가 영남권 메가프로젝트 기사로 '관련 보도 있음')
   assert.ok(!items.items.find((x) => x.id === 'gl:dl'));          // 대조 목록에 없다
+  // 12-01: 업종 낱말(배터리 등)뿐이어도 같다(InsideEVs 현대 머큐리 콘셉트가 "현대차 배터리"로 다른 기사를 잡음). 고유어(CATL)가 있으면 그걸 필수로 대조
+  assert.equal(gbHint('현대차', ['배터리'], undefined, '2026-12-01T07:28:00+09:00', '현대차, 배터리 교체형 전기차 공개했지만 국내 출시 계획 없어'), undefined);
+  assert.deepEqual(gbHint('현대차', ['배터리'], undefined, '2026-12-01T07:28:00+09:00', '현대차, CATL 배터리 교체형 전기차 공개')?.must, ['CATL']);
+  assert.deepEqual(gbHint('현대차', ['배터리', '공장'], undefined, '2026-12-01T07:28:00+09:00', '현대차, 배터리 공장 신설')?.terms, ['배터리', '공장']);
   assert.match(b, /출입처 외신 · 기아\n   외신 World Nuclear News 「기아, 3분기 인도량 늘려 투자」/);   // 화면에는 B 그대로
   // 규칙이 바뀌기 전 대조 결과('관련 보도 있음')는 쓰지 않는다 — 대조 낱말이 있는 항목의 결과는 그대로
   await worker.fetch(new Request(ORIGIN + '/ingest/radar-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ schema: 'radar_check/v1', generatedAt: now, items: [
