@@ -2750,7 +2750,7 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(minor.text, /「\(연간단가\)고효율주상변압기,50KVA\(광유\)-2,338대-0\d\(일반\)」 외 같은 공고 2건\(합계 약 149억원\) · 추정가격 약 50억원/);
   assert.equal((minor.text.match(/고효율주상변압기/g) ?? []).length, 1);  // three lots, one line
   assert.match(minor.text, /나라장터 물품 계약: 엘에스전선 주식회사 · 「다목적 방사광가속기 관급자재\(전력케이블 부속재\)」[\s\S]*앞서 낙찰로 잡힌 공고\(R26BK01\)의 계약/);
-  assert.match(r.text, /기자 전용 감시 44개/);
+  assert.match(r.text, /기자 전용 감시 45개/);
   assert.deepEqual(dueAt(new Date('2026-10-26T23:30:00Z')), ['kr-signals.yml', 'kipris-patent-hunt.yml']);  // Tue 08:30 KST
   assert.deepEqual(dueAt(new Date('2026-10-27T06:20:00Z')), ['kr-signals.yml', 'kr-stacks.yml']);  // Tue 15:20 KST
 });
@@ -3230,7 +3230,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   assert.equal(g.length, 2);
   assert.deepEqual([g[0].tier, g[0].titleNew, g[0].classes, g[0].applicationNumber, g[0].moreNumbers], ['B', true, ['03', '12', '24'], '50223372', ['50223371', '50223373']]);
   const r = await call('radar_today', {}, opts);
-  assert.match(r.text, /기자 전용 감시 44개/);
+  assert.match(r.text, /기자 전용 감시 45개/);
   assert.match(r.text, /- 상표 출원: 대기 1곳\(제공기관 응답 22 뒤 72시간 대기\) — 해당 부분 0건은 미확인/);
   assert.doesNotMatch(r.text, /상표 출원: [^\n]*시간 전 결과/);
   const b = r.text.split('[B · ')[1].split('[C · ')[0];
@@ -3333,7 +3333,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   }
   const list = await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env });
   assert.ok(list.body.result.tools.some((x) => x.name === 'trademarks'));
-  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 44개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 해외 법인 등기, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
+  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 45개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'trademarks'));  // private only
 });
 
@@ -4564,6 +4564,45 @@ test('통합환경허가 정보공개(ieps-permits, 11-21): 변경허가 B·통�
   assert.match((await call('kr_official', { section: 'ieps', days: 730 }, opts)).text, /- B · 게시 2025-12-02 · 변경허가\(철강\) · 현대제철 · 현대제철\(주\)당진제철소 · 허가번호 제0520-03호 \[기준선·검색 채움\]/);
   assert.match((await call('kr_official', {}, opts)).text, /\[통합환경허가 정보공개 · /);     // section 없이도 붙는다
   assert.doesNotMatch((await call('kr_official', { section: 'ieps', company: '금호' }, opts)).text, /에쓰-오일/);
+});
+
+test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 다른 반대 A·투표 의사 표시·관련 기업 B, kr_signals section=nps 아래 NBIM 칸', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const day = (d) => new Date(Date.now() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const contrary = [{ no: '1', text: 'Elect Director A', proponent: 'Management', mgmt: 'For', vote: 'Against', why: 'Board independence concerns' },
+    { no: '2', text: 'Amend Articles of Incorporation', proponent: 'Management', mgmt: 'For', vote: 'Against', why: '' }];
+  const meetings = [
+    { id: '9002', beat: '고려아연', related: false, company: 'Korea Zinc Co., Ltd.', date: day(4), type: 'Special', items: 5, against: 2, soft: 0, ahead: true, tier: 'A', contrary, firstSeen: now, readAt: now, sig: '5:2:0' },
+    { id: '7001', beat: '효성중공업', related: true, company: 'Hyosung Heavy Industries Corp.', date: day(-6), type: 'Annual', items: 1, against: 0, soft: 1, ahead: false, tier: 'B',
+      contrary: [{ no: '1', text: 'Elect Outside Director', proponent: 'Management', mgmt: 'For', vote: 'Abstain', why: '' }], firstSeen: now, readAt: now, sig: '1:0:1' },
+    { id: '8001', beat: '현대차', related: false, company: 'Hyundai Motor Co.', date: day(-250), type: 'Annual', items: 9, against: 0, soft: 0, ahead: false, tier: 'C', contrary: [], firstSeen: now, readAt: now, sig: '9:0:0' }];
+  const events = [
+    { id: 'nbim:9002:5:2:0', tier: 'A', kind: 'NBIM 의결권', company: '고려아연', related: false, date: day(4), ahead: true, detectedAt: now, url: 'https://www.nbim.no/en/responsible-investment/voting/our-voting-records/',
+      text: `노르웨이 국부펀드(NBIM) 의결권 — 고려아연 임시주총 ${day(4)}: 안건 5건 중 회사 권고와 다른 표 2건(반대 2·기권 등 0) · 「1 Elect Director A」(회사 안건, 회사 For → NBIM Against; 사유 「Board independence concerns」) · 회의일 전 공개된 투표 의사(표결 결과 아님)` },
+    { id: 'nbim:7001:1:0:1', tier: 'B', kind: 'NBIM 의결권', company: '효성중공업', related: true, date: day(-6), ahead: false, detectedAt: now, url: 'https://www.nbim.no/',
+      text: `노르웨이 국부펀드(NBIM) 의결권 — 효성중공업(관련 기업) 정기주총 ${day(-6)}: 안건 1건 중 회사 권고와 다른 표 1건(반대 0·기권 등 1)` }];
+  const doc = { schema: 'nbim_votes/v1', generatedAt: now, status: 'ok', baselineAt: '2026-12-01T18:40:00+09:00',
+    checks: [{ source: 'NBIM 의결권 API', status: 'ok', companies: 34, found: 31, meetingsRead: 3, notInNbim: ['동국제강', '동국씨엠'] }],
+    companies: [], meetings, events, rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/nbim-votes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = (await call('radar_today', { include_minor: true }, opts)).text;
+  const a = r.split('[A · ')[1].split('[B · ')[0];
+  const b = r.split('[B · ')[1].split('[C · ')[0];
+  assert.match(a, /노르웨이 국부펀드 의결권 · 고려아연[\s\S]*회의일 전 공개된 투표 의사\(표결 결과 아님\)/);
+  assert.match(b, /노르웨이 국부펀드 의결권 · 효성중공업[\s\S]*관련 기업/);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, {})).json();
+  const chk = items.items.find((x) => x.id === 'nbim:9002:5:2:0').check;
+  assert.deepEqual([chk.who, chk.terms], ['고려아연', ['국부펀드', '노르웨이']]);
+  assert.deepEqual(chk.alts['국부펀드'], ['국부펀드', '연기금', 'NBIM']);
+  const ks = { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '국민연금 의결권 행사', status: 'ok' }], npsVotes: [], decisions: [], prices: [], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
+  const k = (await call('kr_signals', { section: 'nps' }, opts)).text;
+  assert.match(k, /\[노르웨이 국부펀드\(NBIM\) 의결권 · 출입처 주총 · 최근 120일 · 확인 [^\]]*\] 2건 · 원천 NBIM 의결권 API ok\(출입처 34곳 중 NBIM 기록 31곳\)/);
+  assert.match(k, new RegExp(`- ${day(4)} 임시주총\\(회의일 전 — 투표 의사\\) · 고려아연 \\(Korea Zinc Co\\., Ltd\\.\\) · 안건 5건 — 회사 권고와 다른 표 2건\\(반대 2·기권 등 0\\)\\n   1 Elect Director A: 회사 For → NBIM Against — 사유 「Board independence concerns」`));
+  assert.match(k, /NBIM 기록 없음\(보유 안 함·상장 전 등 — 조회 실패 아님\): 동국제강·동국씨엠/);
+  assert.doesNotMatch(k, /Hyundai Motor Co\./);                     // 250일 전 정기주총은 120일 창 밖
 });
 
 test('나라장터 부정당제재(procurement-sanctions, 11-29): 새 줄 A·바뀜 B·관련 기업 C, 받은 칸 그대로, 미확인 곳, kr_official section=sanction', async () => {

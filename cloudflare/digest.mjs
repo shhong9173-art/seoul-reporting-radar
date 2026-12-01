@@ -77,6 +77,8 @@ export const WATCHES = [
   { feed: 'ieps-permits', label: '통합환경허가 공개', tool: 'kr_official', schedule: '평일 13:40', staleHours: 80 },
   // 나라장터 부정당제재(g2b_sanction_watch.py, 11-29): 출입처 사업자번호로 '지금 유효한' 입찰참가자격 제한 — 새 줄 A(관련 기업 C), 바뀜·종료일 전 사라짐 B
   { feed: 'procurement-sanctions', label: '나라장터 부정당제재', tool: 'kr_official', schedule: '평일 11:20', staleHours: 80 },
+  // 노르웨이 국부펀드(NBIM) 의결권(nbim_votes_watch.py, 12-01): 출입처 주총에서 회사 권고와 다른 반대 A(회의일 전이면 투표 의사), 기권·관련 기업 B, 모두 권고대로 C
+  { feed: 'nbim-votes', label: '노르웨이 국부펀드 의결권', tool: 'kr_signals', schedule: '매일 18:40', staleHours: 36 },
   { feed: 'overseas-registry', label: '해외 법인 등기(영국)', tool: 'partner_filings', schedule: '평일 06:00' },
   { feed: 'kr-local', label: '지자체 고시·공고', tool: 'kr_official', schedule: '평일 06:30·16:20' },
   { feed: 'kr-workforce', label: '사업장 인력(국민연금)', tool: 'kr_official', schedule: '평일 15:50', staleHours: 80 },
@@ -135,6 +137,8 @@ const ALT = {
   // 출입처 외신 사건 낱말(global_collector.py KO_EVENTS)
   원자로: ['원자로', '원전', 'SMR', '소형모듈원전', '소형원전', '원자로 용기'], 해상풍력: ['해상풍력', '풍력'], 해저케이블: ['해저케이블', '해저 케이블', 'HVDC', '케이블'], 변압기: ['변압기', '전력기기'], 모노파일: ['모노파일', '하부구조물'], 제련소: ['제련소', '제련'], 투자: ['투자', '증설', '건설'], MOU: ['MOU', '양해각서', '협약', '협력'], 입찰: ['입찰', '경쟁입찰'], 인수: ['인수', '매각', 'M&A'], 파업: ['파업', '노조', '쟁의'], 감산: ['감산', '생산 중단', '가동 중단'], ESS: ['ESS', '에너지저장'], 전고체: ['전고체', '고체 배터리', '고체배터리', '고체전지'], 태양광: ['태양광', '폴리실리콘', '모듈'], 철강: ['철강', '강판', '열연', '냉연'], 배터리: ['배터리', '이차전지'], 타이어: ['타이어'],
   한국: ['한국', '韓'],
+  // 12-01 NBIM 의결권: 기사는 '노르웨이 국부펀드'·'노르웨이연기금'·'NBIM'으로 쓴다
+  국부펀드: ['국부펀드', '연기금', 'NBIM'], 노르웨이: ['노르웨이', 'NBIM'],
   소송: ['소송', '제소', '판결', '항소', '불복'], 국제무역법원: ['국제무역법원', '무역법원', 'CIT'], 항소: ['항소', '불복', '소송', '항소법원'],
   특허: ['특허', '특허심판원', 'PTAB', '무효'], 판결: ['판결', '패소', '승소', '기각', '판정', '결정'], 상계관세: ['상계관세', '보조금'],
   반덤핑: ['반덤핑', '덤핑'], ITC: ['ITC', '무역위원회'], 유지: ['유지', '연장', '계속 부과', '5년 더'], 철폐: ['철폐', '종료', '폐지'], 특허침해: ['특허', '침해', '337조', '수입 금지', '제소'],
@@ -1647,6 +1651,12 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       fact: e.text, url: e.url, check: e.tier === 'C' ? undefined : hint(e.company, [place, '환경', '허가'].filter(Boolean), place ? [place] : []) });
   }
 
+  // 노르웨이 국부펀드(NBIM) 의결권(12-01): 등급은 수집기. 보도 대조는 회사 + 국부펀드·노르웨이(기사는 '노르웨이 국부펀드, ○○ 이사 선임 반대')
+  for (const e of docs['nbim-votes']?.events ?? []) {
+    if (!recent(e.detectedAt)) continue;
+    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['nbim-votes'], { kind: e.kind ?? 'NBIM 의결권', id: e.id, date: e.date || e.detectedAt, company: e.company, fact: e.text, url: e.url,
+      check: e.tier === 'C' ? undefined : hint(e.company, ['국부펀드', '노르웨이'], [], [], [], []) });
+  }
   // 나라장터 부정당제재(11-29): 등급은 수집기(새 줄 A, 바뀜·종료일 전 사라짐 B, 관련 기업·기간 끝남 C). 보도 대조는 회사 + 부정당·입찰 제한(제재 기관 칸이 있으면 '기관 부정당' 질의도)
   for (const e of docs['procurement-sanctions']?.events ?? []) {
     if (!recent(e.detectedAt)) continue;

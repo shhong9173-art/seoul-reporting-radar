@@ -1,0 +1,51 @@
+name: NBIM Voting Records (beat companies)
+# 노르웨이 국부펀드(NBIM) 의결권 — 출입처 주총 안건별 찬성·반대·기권과 반대 사유(12-01, 기자 API 키 NBIM_API_KEY).
+# NBIM 자료는 보통 매일 오전 10시 CET(한국 18시 무렵) 갱신 — 매일 18:40 KST 한 번. 요청 사이 0.6초, 주총 표결 읽기는 실행당 25건까지.
+# 결과는 기자 전용 저장소(nbim-votes)로만. 공개 로그에는 건수만(회사·안건·표는 찍지 않는다).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/nbim_votes_watch.py'
+      - 'tests/test_nbim_votes_watch.py'
+      - 'data/nbim_votes.json'
+      - '.github/workflows/nbim-votes.yml'
+  schedule:
+    - cron: '40 9 * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'true면 기자 전용 저장소 갱신, false면 건수만'
+        required: false
+        default: 'true'
+permissions:
+  contents: read
+concurrency:
+  group: nbim-votes
+  cancel-in-progress: false
+jobs:
+  votes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "requests>=2.31,<3"
+      - name: Test NBIM vote reading
+        run: python -m unittest tests.test_nbim_votes_watch tests.test_private_store -v
+      - name: Read NBIM voting records for beat companies (counts-only log)
+        env:
+          MCP_ACCESS_TOKEN: ${{ secrets.MCP_ACCESS_TOKEN }}
+          NBIM_API_KEY: ${{ secrets.NBIM_API_KEY }}
+          PUBLISH: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.publish != 'false' }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            python scripts/nbim_votes_watch.py
+          else
+            python scripts/nbim_votes_watch.py --dry-run
+          fi
