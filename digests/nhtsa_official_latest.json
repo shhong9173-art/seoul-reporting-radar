@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T08:24:41.047707+09:00",
+  "generatedAt": "2026-12-02T01:45:58.305036+09:00",
   "source": "US NHTSA official recalls and complaints",
   "checks": [
     {
@@ -64,7 +64,7 @@
       "year": 2026,
       "kind": "complaints",
       "status": "checked",
-      "rows": 8
+      "rows": 10
     }
   ],
   "records": [
@@ -879,6 +879,28 @@
       "id": "26V046000",
       "officialApi": "https://api.nhtsa.gov/recalls/recallsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
       "reportDate": "27/01/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "complaints",
+      "id": "11780580",
+      "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "11/27/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "complaints",
+      "id": "11780514",
+      "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "11/26/2026",
       "alreadyPublic": true,
       "confirmedScoop": false
     },
