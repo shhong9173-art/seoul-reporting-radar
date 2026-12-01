@@ -4596,12 +4596,18 @@ test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 �
   const chk = items.items.find((x) => x.id === 'nbim:9002:5:2:0').check;
   assert.deepEqual([chk.who, chk.terms], ['고려아연', ['국부펀드', '노르웨이']]);
   assert.deepEqual(chk.alts['국부펀드'], ['국부펀드', '연기금', 'NBIM']);
-  const ks = { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '국민연금 의결권 행사', status: 'ok' }], npsVotes: [], decisions: [], prices: [], events: [] };
+  const npsVotes = [{ no: 1, meetingDate: day(-6), kind: '정기주총', name: '효성중공업 (주)', companies: ['효성중공업'], votes: ['찬성', '기권'], firstSeen: now,
+    agenda: [{ no: '제1호', title: '재무제표 승인의 건', vote: '찬성' }, { no: '제2호', title: '사외이사 선임의 건', vote: '기권', reason: '독립성 판단 유보', basis: '세부기준 31조' }],
+    url: 'https://fund.nps.or.kr/x' }];
+  const ks = { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '국민연금 의결권 행사', status: 'ok' }], npsVotes, decisions: [], prices: [], events: [] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
   const k = (await call('kr_signals', { section: 'nps' }, opts)).text;
   assert.match(k, /\[노르웨이 국부펀드\(NBIM\) 의결권 · 출입처 주총 · 최근 120일 · 확인 [^\]]*\] 2건 · 원천 NBIM 의결권 API ok\(출입처 34곳 중 NBIM 기록 31곳\)/);
   assert.match(k, new RegExp(`- ${day(4)} 임시주총\\(회의일 전 — 투표 의사\\) · 고려아연 \\(Korea Zinc Co\\., Ltd\\.\\) · 안건 5건 — 회사 권고와 다른 표 2건\\(반대 2·기권 등 0\\)\\n   1 Elect Director A: 회사 For → NBIM Against — 사유 「Board independence concerns」`));
   assert.match(k, /NBIM 기록 없음\(보유 안 함·상장 전 등 — 조회 실패 아님\): 동국제강·동국씨엠/);
+  // 같은 주총 국민연금 표를 옆에(12-01 — '국부펀드 반대·국민연금 기권' 묶음 기사 각도)
+  assert.match(k, /1 Elect Outside Director: 회사 For → NBIM Abstain\n   같은 주총 국민연금\(기금운용본부 공개\): 찬성·기권 — 제2호 사외이사 선임의 건: 기권 「독립성 판단 유보」/);
+  assert.match(k, /Amend Articles of Incorporation: 회사 For → NBIM Against\n   같은 주총 국민연금 공개 기록: 아직 없음\(주총 뒤 게시가 많음 — 미확인, 0건 아님\)/);
   assert.doesNotMatch(k, /Hyundai Motor Co\./);                     // 250일 전 정기주총은 120일 창 밖
 });
 
