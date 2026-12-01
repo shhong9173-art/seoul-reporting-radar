@@ -4628,6 +4628,29 @@ test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 �
   assert.doesNotMatch(k, /Hyundai Motor Co\./);                     // 250일 전 정기주총은 120일 창 밖
 });
 
+test('나라장터 계약 표시(12-01 운영): 계약번호만 다른 같은 줄은 한 줄로, 계약일보다 한참 늦은 등록은 표시', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const day = (d) => new Date(Date.now() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const base = { kind: '공사', title: '광주제1하수처리장 총인처리시설 DCS 부품 개량 공사', corp: '효성중공업 주식회사', bizno: '5788700896', partners: 1, companies: [], related: ['효성중공업'],
+    amount: 62958500, total: 62958500, method: '수의계약', buyer: '광주환경공단', agency: '광주환경공단', date: day(0), big: false, firstSeen: now };
+  const g2bContracts = [
+    { ...base, id: 'g2bcntrct:R26TE20431170', contractNo: 'R26TE20431170', isNew: true },
+    { ...base, id: 'g2bcntrct:R26TE20390721', contractNo: 'R26TE20390721', isNew: false },
+    { id: 'g2bcntrct:R26TE20423387', kind: '물품', contractNo: 'R26TE20423387', title: '26년~27년 함정유류(경유) 구매', corp: '지에스칼텍스 주식회사', bizno: '1168119123', partners: 1,
+      companies: ['GS칼텍스'], related: [], amount: 164868570000, total: 164868570000, method: '일반경쟁', buyer: '해양경찰청', agency: '조달청', date: day(-127),
+      registered: `${day(-1)} 10:12:00`, big: true, firstSeen: now, isNew: true }];
+  const ks = { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '나라장터 계약', status: 'ok' }], g2bContracts, npsVotes: [], decisions: [], prices: [], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
+  const k = (await call('kr_signals', { section: 'g2b' }, opts)).text;
+  assert.match(k, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순\] 2건\(계약번호만 다른 같은 줄 1건 합침\)/);
+  assert.equal((k.match(/DCS 부품 개량 공사/g) ?? []).length, 1);
+  assert.match(k, /같은 업체·계약명·금액·계약일 줄이 계약번호만 달리 2건\(R26TE20431170·R26TE20390721\) — 재등록·정정일 수 있음/);
+  assert.match(k, new RegExp(`계약번호 R26TE20423387[^\\n]* · 등록 ${day(-1)}\\(계약일보다 126일 늦게 — 계약 자체는 새 일이 아닐 수 있음\\)`));
+  assert.doesNotMatch(k, /R26TE20431170[^\n]*등록 /);                       // 같은 날 등록은 표시 안 함
+});
+
 test('나라장터 부정당제재(procurement-sanctions, 11-29): 새 줄 A·바뀜 B·관련 기업 C, 받은 칸 그대로, 미확인 곳, kr_official section=sanction', async () => {
   const opts = PRIVATE();
   const env = opts.env;
