@@ -16,6 +16,8 @@ export const FEEDS = {
   // 영국 정부 무역구제 고시(uk_trade_notices_watch.py, 11-19): gov.uk 모음의 한국산 고시 — 국무장관 결정·업체별 세율
   'uk-trade-notices': { blob: 'uk_trade_notices', schema: 'uk_trade_notices/v1', list: 'notices' },
   'th-trade-remedy': { blob: 'th_trade_remedy', schema: 'th_trade_remedy/v1', list: 'cases' },
+  // 노르웨이 국부펀드(NBIM) 의결권(nbim_votes_watch.py, 12-01): 출입처 주총 안건별 회사 권고와 다른 표·반대 사유
+  'nbim-votes': { blob: 'nbim_votes', schema: 'nbim_votes/v1', list: 'meetings' },
   // 일본 무역구제 공고(jp_trade_remedy_watch.py, 11-21): 재무성 반덤핑·상계관세·긴급관세 결정 목록의 한국산 공고
   'jp-trade-remedy': { blob: 'jp_trade_remedy', schema: 'jp_trade_remedy/v1', list: 'entries' },
   // 통합환경허가 정보공개(ieps_permit_watch.py, 11-21): 국립환경과학원 게시판의 출입처 사업장 통합허가·변경허가 공개

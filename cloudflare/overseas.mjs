@@ -2621,6 +2621,30 @@ export function otherCorpNote(o) {
     : ` · ⚠ 사업자번호 ${bizFmt(o.bizno)}가 출입처 ${o.company} 본사 번호와 다름 — 이름만 같은 다른 법인일 가능성(본점 번호끼리 비교)`;
 }
 
+// 12-01: 노르웨이 국부펀드(NBIM) 의결권(nbim-votes, nbim_votes_watch.py) — 출입처 주총 안건별 회사 권고와 다른 표·반대 사유(영문 원문).
+// NBIM은 주총 전에 투표 의사를 공개한다. kr_signals section=nps(국민연금 의결권) 아래에 붙인다
+export function nbimSection(doc, q = '', limit = 4, ctx = null, days = 120) {
+  if (!doc) return ['\n[노르웨이 국부펀드(NBIM) 의결권] 아직 수집 전 — 미확인(0건 아님)'];
+  const c = (doc.checks ?? [])[0] ?? {};
+  const span = Math.max(Math.min(days, 400), 120);
+  const from = new Date((ctx?.now ?? new Date()).getTime() + 9 * 3600000 - span * 86400000).toISOString().slice(0, 10);
+  const rank = (m) => (m.against ? 0 : m.soft ? 1 : 2);
+  const rows = (doc.meetings ?? []).filter((m) => String(m.date ?? '') >= from && matches(q, m.beat, m.company, ...(m.contrary ?? []).map((x) => x.text)))
+    .sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')) || rank(a) - rank(b));
+  const kind = (t) => ({ Annual: '정기주총', Special: '임시주총' }[t] ?? t ?? '주총');
+  const out = [`\n[노르웨이 국부펀드(NBIM) 의결권 · 출입처 주총 · 최근 ${span}일 · 확인 ${String(doc.generatedAt ?? '').slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt) : ''}] ${rows.length}건`
+    + ` · 원천 ${c.source ?? 'NBIM'} ${c.status ?? '?'}(출입처 ${c.companies ?? '?'}곳 중 NBIM 기록 ${c.found ?? '?'}곳${c.error ? `, ${c.error}` : ''})`];
+  for (const m of rows.slice(0, limit)) {
+    out.push(`- ${m.date} ${kind(m.type)}${m.ahead ? '(회의일 전 — 투표 의사)' : ''} · ${m.beat}${m.related ? '(관련 기업)' : ''} (${m.company}) · 안건 ${m.items}건 — 회사 권고와 다른 표 ${m.against + m.soft}건(반대 ${m.against}·기권 등 ${m.soft})`);
+    for (const x of (m.contrary ?? []).slice(0, 4)) out.push(`   ${x.no} ${x.text}: 회사 ${x.mgmt} → NBIM ${x.vote}${x.proponent && /^share/i.test(x.proponent) ? ' (주주 제안)' : ''}${x.why ? ` — 사유 「${x.why}」` : ''}`);
+    if ((m.contrary ?? []).length > 4) out.push(`   … 회사 권고와 다른 표 ${(m.contrary ?? []).length - 4}건 더`);
+  }
+  if (!rows.length) out.push('없음');
+  if ((c.notInNbim ?? []).length) out.push(`   NBIM 기록 없음(보유 안 함·상장 전 등 — 조회 실패 아님): ${c.notInNbim.join('·')}`);
+  out.push('   검증 상태: NBIM 공개 의결권 기록(자동, 영문 원문 그대로). 회의일 전 기록은 투표 의사(표결 결과 아님). 지분율은 이 기록에 없다 — 회사·NBIM 확인, 같은 날 기사는 news_check');
+  return out;
+}
+
 export async function krSignals(ctx, args) {
   const energyQ = String(args.company ?? '').trim();
   const counterparty = !args.section || args.section === 'counterparty'
@@ -2821,6 +2845,7 @@ export async function krSignals(ctx, args) {
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 국민연금 기금운용본부 공개 기록(자동). 주총 뒤 올라오는 것이 많다 — 사전 공개인지는 게시 시점·주총일로 본다. 반대 사유는 표 그대로, 같은 날 기사는 news_check');
     }
+    out.push(...nbimSection(await readFeed(ctx, 'nbim-votes'), q, section ? limit : Math.min(limit, 4), ctx, days));
   }
   if (!section || section === 'province') {
     const from = new Date(ctx.now.getTime() + 9 * 3600000 - Math.min(days, 60) * 86400000).toISOString().slice(0, 10);
