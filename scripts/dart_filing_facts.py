@@ -122,6 +122,15 @@ def pairs(documents):
     return out, related
 
 
+VALUE_LINE = re.compile(r"-|[-+]?[\d,]+(?:\.\d+)?\s*(?:%|원|주|배)?|\d{4}[-.]\d{1,2}[-.]\d{1,2}\.?")
+
+
+def numbered(label):
+    """정정 표 항목 이름: 띄어쓰기는 살리고 앞 번호(5. · 9-1. · 가.)만 뗀다."""
+    item = re.sub(r"^(?:\d{1,2}(?:-\d{1,2})?|[가-하])[.)]\s*", "", re.sub(r"\s+", " ", label).strip())
+    return re.sub(r"\s*-\s*", " - ", item).strip()
+
+
 def correction(documents):
     """정정신고 표: 정정사유와 (항목, 정정전, 정정후). '정정항목 | 정정전 | 정정후' 머리 줄 다음의 3칸 줄만 읽는다
     (2026-10-31 실제 공시로 형식 확인: 효성중공업 20261027800518 — 정정사유 '계약 사양 일부 변경에 따른 계약금액 조정',
@@ -154,9 +163,25 @@ def correction(documents):
                 if len(cells) != width:
                     width = 0
                     continue
+                # 12-01: 한 칸에 <br>로 쌓은 항목·값(SGC E&C 20261130901061 계약금액 정정: 항목 칸 '2. 계약내역 / 확정 계약금액 /
+                # 계약금액 총액(원) / 매출액 대비(%)', 전·후 칸 각 3줄) — 줄마다 한 항목으로 나눈다. 첫 항목 줄은 묶음 이름이라 항목 줄이 값보다
+                # 하나 많고, 값 줄은 모두 숫자·비율·날짜일 때만(현대차 정정의 '5.정보제공내역<br>- 행사명(장소)'·'… 발표<br>(Conference Call)'은
+                # 한 항목·한 문구를 줄바꿈한 것이다)
+                if width == 3 and not any(c.get("nested") for c in row):
+                    labels, bl, al = (row[0].get("lines") or []), (row[1].get("lines") or []), (row[2].get("lines") or [])
+                    n = len(bl)
+                    if n >= 2 and len(al) == n and len(labels) == n + 1 and all(VALUE_LINE.fullmatch(v) for v in bl + al):
+                        group = numbered(labels[0])
+                        for label, before, after in zip(labels[1:], bl, al):
+                            if before == after:
+                                continue
+                            item = f"{group} - {numbered(label)}"
+                            changes.append([item[:60], before, after])
+                            afters.append(after)
+                            numbers.append([[k, b, a, None if pct is None else round(pct, 1)] for k, b, a, pct in number_changes(before, after) or []] or None)
+                        continue
                 # 항목 이름은 띄어쓰기를 살린다('공정거래위원회 신고대상 여부'); 앞 번호(5. · 9-1.)만 뗀다
-                item = re.sub(r"^(?:\d{1,2}(?:-\d{1,2})?|[가-하])[.)]\s*", "", re.sub(r"\s+", " ", plain(cells[0])).strip())
-                item = re.sub(r"\s*-\s*", " - ", item).strip()
+                item = numbered(plain(cells[0]))
                 if any(c.get("nested") for c in row):
                     before, after = "(표)", "(표 바뀜)"  # 칸 안 표(교환청구기간 시작·종료일 등)는 바뀌었다는 것만
                 else:
@@ -416,12 +441,23 @@ def correction_short(fix):
     if not fix:
         return None
     parts, text_changes = [], 0
+    # 12-01: 같은 금액 변경을 여러 칸이 되풀이한다(SGC E&C 정정: '확정 계약금액'·'계약금액 총액(원)'·기타 칸 '본사 계약분'이 모두
+    # 1,014억→1,288억) — 원 단위 금액 칸에 나온 전·후 쌍은 다른 칸에서 다시 적지 않는다(세 칸 한도에 말레이시아 법인 계약분이 밀렸다)
+    digits = lambda v: re.sub(r"[^\d]", "", str(v))  # noqa: E731
+    won_pairs = {(digits(b), digits(a)) for item, b, a in fix.get("changes") or []
+                 if item.split(" - ")[-1].endswith("(원)") and re.fullmatch(r"[\d,\s]+", b) and re.fullmatch(r"[\d,\s]+", a)}
     for i, (item, before, after) in enumerate(fix.get("changes") or []):
         name = item.split(" - ")[-1]
         b, a = re.sub(r"[,\s]", "", before), re.sub(r"[,\s]", "", after)
         k1, k2 = korean_amount(before), korean_amount(after)
         d1, d2 = as_date(before), as_date(after)
         nums = None if (d1 and d2) or (k1 and k2) else numbers_of(fix, i, before, after)
+        if not name.endswith("(원)") and (digits(before), digits(after)) in won_pairs:
+            continue
+        if nums:
+            nums = [x for x in nums if (digits(x[1]), digits(x[2])) not in won_pairs] or None
+            if nums is None and not (d1 and d2) and not (k1 and k2):
+                continue
         if name.endswith("(원)") and re.fullmatch(r"\d+", b) and re.fullmatch(r"\d+", a) and int(b):
             pct = (int(a) - int(b)) / int(b) * 100
             parts.append((item, f"{name[:-3]} {eok(int(b))}→{eok(int(a))}({pct:+.1f}%)"))

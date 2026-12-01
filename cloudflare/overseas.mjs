@@ -2352,6 +2352,8 @@ async function counterpartySection(ctx, q, days, limit, includeMinor = false) {
     out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.filer} 「${x.report}」 → ${x.company}${(x.others ?? []).length ? `(외 ${x.others.join('·')})` : ''} · ${x.role}${x.sameGroup ? ' · 같은 그룹 계열사 공시' : ''}`);
     // 11-22: radar_today 줄(수집기 글)엔 '(약 654억원)'이 붙는데 이 구역엔 원 단위 숫자만 떴다 — 같은 환산을 붙인다
     out.push(`   원문 발췌: 「${x.context}」${x.amount ? ` · 금액 ${Number(x.amount).toLocaleString('en-US')}원(${wonEok(Number(x.amount))})` : ''}`);
+    // 12-01: 정정 공시는 정정 표의 바뀐 항목(전→후)과 큰 변경 여부 — 금액만으로는 원 계약 재탕인지 증액인지 안 보였다(SGC E&C·OCI 토쿠야마)
+    if (x.correction) out.push(`   ${String(x.correction).slice(0, 300)}`);
     out.push(`   원문: ${x.url}`);
   }
   if (base.length > rows.length) out.push(`(같은 그룹 계열사 공시 ${base.length - rows.length}건 접음 — include_mentions=true)`);
