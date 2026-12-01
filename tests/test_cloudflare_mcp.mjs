@@ -6413,7 +6413,11 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   assert.match(sec('B'), /법령해석례/);
   assert.match(sec('C'), /관세법 시행세칙/);
   // 11-30: 관세 부과 규칙(재정경제부령 「중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙」 제정)은 품목 낱말로 보도 대조
-  const { tariffRuleHint } = await import('../cloudflare/digest.mjs');
+  const { tariffRuleHint, domesticSlip } = await import('../cloudflare/digest.mjs');
+  // 12-01: 번역 제목의 '국내'가 원제에 없는 말이면 표시(InsideEVs 'But You Can't Have It')
+  assert.equal(domesticSlip('현대차, 배터리 교체형 전기차 공개했지만 국내 출시 계획 없어', "Hyundai Revealed A Battery-Swapping EV, But You Can't Have It"), true);
+  assert.equal(domesticSlip('현대차, 국내 공장 증설', 'Hyundai to expand Korean plants'), false);
+  assert.equal(domesticSlip('포스코, 미국 제철소 착공', 'POSCO breaks ground on US mill'), false);
   assert.deepEqual([tariffRuleHint('중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙').who, tariffRuleHint('중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙').terms],
     ['H형강', ['반덤핑', '관세']]);
   assert.equal(tariffRuleHint('일본산 스테인리스스틸 후판에 대한 상계관세의 부과에 관한 규칙').terms[0], '상계관세');
