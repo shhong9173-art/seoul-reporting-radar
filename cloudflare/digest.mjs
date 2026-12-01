@@ -398,6 +398,11 @@ export function motirTradeHint(title) {
 export function domesticSlip(ko, en) {
   return /국내/.test(String(ko ?? '')) && !/\b(?:korea|korean|seoul|domestic|home market|local market)\b/i.test(String(en ?? ''));
 }
+// 월간 통계 글 머리 '에틸렌 재고량(광공업동향) 2026-10 …' → { item: '에틸렌', measure: '재고' }. 못 읽으면 null(12-01)
+export function statQty(text) {
+  const m = /^([가-힣A-Za-z0-9·]{2,20}?)\s?(재고|생산|수출|출하|내수|수입|판매)량/.exec(String(text ?? '').trim());
+  return m ? { item: m[1], measure: m[2] } : null;
+}
 export function hint(who, terms, places = [], must = [], names = [], either = []) {
   const subject = String(who ?? '').split('·')[0].replace(/\(.*?\)/g, '').trim();
   const t = [...new Set(terms.filter(Boolean).map(String))];
@@ -970,9 +975,12 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const tails = sorted.slice(1).map((v) => String(v.e.text ?? '').split(' · ').slice(1).join(' · ')).filter(Boolean);
     // 12-01: 관세청 HS6 월별(kr_stats hs6-*) 기록은 품목 낱말로 자동 보도 대조 — 기사는 회사보다 품목('변압기 수출 사상 최대')으로 난다
     const hs6 = /^hs6-/.test(String(e.series)) && e.keyword;
+    // 12-01: 광공업동향·철강 생산 '품목 + 재고량·생산량·수출량…' 기록(B)도 품목 낱말로 자동 보도 대조 — 「에틸렌 재고량 2016-01 이후 최고」·
+    // 「나동선 재고량 37개월 만 최저」가 '대조 안 함'이었다(기사는 '에틸렌 재고 최대'처럼 품목 + 재고로 난다)
+    const qty = !hs6 && tier === 'B' ? statQty(e.text) : null;
     const row = { kind: `통계 ${e.signal}`, id: e.id, date: e.detectedAt, company: e.company,
       fact: `${e.kind}: ${e.text}${tails.length ? ` · 같은 달 다른 신호: ${tails.join(' · ')}` : ''}`,
-      ...(hs6 ? { check: hint(e.keyword, [/-import$/.test(e.series) ? '수입' : '수출']) } : {}) };
+      ...(hs6 ? { check: hint(e.keyword, [/-import$/.test(e.series) ? '수입' : '수출']) } : qty ? { check: hint(qty.item, [qty.measure]) } : {}) };
     const fam = `${String(e.series).split('-')[0]}|${e.period}`;
     if (tier === 'C') { if (!statC.has(fam)) statC.set(fam, []); statC.get(fam).push({ e, row, tails }); } else push(tier, W['kr-stats'], row);
   }
