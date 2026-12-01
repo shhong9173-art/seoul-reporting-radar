@@ -1,6 +1,6 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-01T07:44:39+09:00",
+ "generatedAt": "2026-12-01T20:12:39+09:00",
  "windowStart": "2026-11-01",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
@@ -31,8 +31,8 @@
    "company": "기아",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 3,
-   "rowsInWindow": 0
+   "rowsReturned": 4,
+   "rowsInWindow": 1
   },
   {
    "company": "기아",
@@ -346,8 +346,8 @@
    "company": "고려아연",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 28,
-   "rowsInWindow": 0
+   "rowsReturned": 29,
+   "rowsInWindow": 1
   },
   {
    "company": "고려아연",
@@ -619,15 +619,15 @@
    "company": "태광",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 9,
-   "rowsInWindow": 0
+   "rowsReturned": 10,
+   "rowsInWindow": 1
   },
   {
    "company": "태광",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 2,
-   "rowsInWindow": 0
+   "rowsReturned": 3,
+   "rowsInWindow": 1
   },
   {
    "company": "태광",
@@ -726,8 +726,85 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 33,
+ "count": 37,
  "items": [
+  {
+   "company": "기아",
+   "team": "자동차",
+   "kind": "대량보유(5%)",
+   "date": "2026-12-01",
+   "receiptNo": "20261201000318",
+   "reporter": "현대자동차",
+   "reportType": "일반",
+   "shares": 144387679.0,
+   "sharesChange": -19940.0,
+   "ratio": 36.98,
+   "ratioChange": -0.01,
+   "reason": "특별관계자 제외",
+   "tags": [
+    "[사유: 특별관계자]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261201000318"
+  },
+  {
+   "company": "고려아연",
+   "team": "철강·비철",
+   "kind": "대량보유(5%)",
+   "date": "2026-12-01",
+   "receiptNo": "20261201000431",
+   "reporter": "최윤범",
+   "reportType": "일반",
+   "shares": 3707604.0,
+   "sharesChange": 9707.0,
+   "ratio": 17.76,
+   "ratioChange": 0.04,
+   "reason": "- 보유주식 수 변동 - 보유주식 등에 관한 계약의 변경",
+   "tags": [
+    "[사유: 계약]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261201000431"
+  },
+  {
+   "company": "태광",
+   "team": "화학·소재",
+   "kind": "대량보유(5%)",
+   "date": "2026-12-01",
+   "receiptNo": "20261201000066",
+   "reporter": "대신인터내셔날",
+   "reportType": "일반",
+   "shares": 12011119.0,
+   "sharesChange": 83652.0,
+   "ratio": 47.18,
+   "ratioChange": 1.07,
+   "reason": "장내매수 및 자기주식 소각으로 인한 지분율 변동 특수관계인 장내매도",
+   "tags": [
+    "[지분율 +1.07%p]",
+    "[사유: 특수관계]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261201000066"
+  },
+  {
+   "company": "태광",
+   "team": "화학·소재",
+   "kind": "임원·주요주주",
+   "date": "2026-12-01",
+   "receiptNo": "20261201000067",
+   "reporter": "대신인터내셔날",
+   "role": "10%이상주주",
+   "shares": 7328725.0,
+   "sharesChange": 89152.0,
+   "ratio": 28.78,
+   "ratioChange": 0.79,
+   "tags": [
+    "[지분율 +0.79%p]",
+    "[주요주주]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261201000067"
+  },
   {
    "company": "현대자동차",
    "team": "자동차",
