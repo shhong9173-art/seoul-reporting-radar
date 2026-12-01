@@ -96,11 +96,17 @@ def parse_factories(text):
     text = text.strip()
     if text.startswith("{"):
         body = json.loads(text)
-        resp = body.get("response", body)
-        header, b = resp.get("header", {}), resp.get("body", {})
-        items = (b.get("items") or {}).get("item") or []
+        resp = body.get("response", body) if isinstance(body, dict) else {}
+        header, b = resp.get("header") or {}, resp.get("body") or {}
+        items = (b.get("items") or {}).get("item") or [] if isinstance(b, dict) else []
         items = items if isinstance(items, list) else [items]
-        return str(header.get("resultCode")), int(b.get("totalCount") or 0), [{k: str(x.get(k) or "").strip() for k in FACTORY_FIELDS} for x in items]
+        # 12-01 아침 28개 질의가 '결과코드 None' — JSON인데 response.header가 없었다. 최상위 resultCode·resultMsg(게이트웨이 오류 형식)를 읽고,
+        # 그것도 없으면 응답 모양(최상위 키 이름만)을 적는다 — 값·주소는 적지 않는다
+        code = header.get("resultCode") or resp.get("resultCode") or (body.get("resultCode") if isinstance(body, dict) else None)
+        if code is None:
+            keys = ",".join(sorted(str(k) for k in (body.keys() if isinstance(body, dict) else []))[:4]) or "없음"
+            return f"형식 미상(JSON 최상위 키 {keys})", 0, []
+        return str(code), int(b.get("totalCount") or 0) if isinstance(b, dict) else 0, [{k: str(x.get(k) or "").strip() for k in FACTORY_FIELDS} for x in items]
     root = ET.fromstring(text)
     code = (root.findtext(".//resultCode") or root.findtext(".//returnReasonCode") or "").strip()
     total = int((root.findtext(".//totalCount") or "0").strip() or 0)
@@ -294,9 +300,9 @@ def factories(cfg, key, now, previous, *, get=None, sleep=time.sleep, deadline=N
                     ok = False
                     break
                 if code not in ("00", "0", "NORMAL_SERVICE"):
-                    msg = re.search(r"<(?:resultMsg|returnAuthMsg)>([^<]+)", text)
+                    msg = re.search(r"<(?:resultMsg|returnAuthMsg)>([^<]+)|\"resultMsg\"\s*:\s*\"([^\"]{1,60})", text)
                     checks.append({"source": f"공장등록 {q}", "company": c["company"], "status": "failed",
-                                   "error": f"결과코드 {code or '?'} {msg.group(1) if msg else ''}".strip()})
+                                   "error": f"결과코드 {code or '?'} {(msg.group(1) or msg.group(2)) if msg else ''}".strip()})
                     ok = False
                     break
                 for it in items:
