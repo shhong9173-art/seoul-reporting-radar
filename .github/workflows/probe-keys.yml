@@ -18,15 +18,33 @@ jobs:
           python - <<'PY'
           import re, time, requests
           UA = {"User-Agent": "Mozilla/5.0 seoul-reporting-radar (reporter research)"}
-          for u in ("https://traderemedies.miti.gov.my/robots.txt", "https://traderemedies.miti.gov.my/public/investigation",
-                    "https://traderemedies.miti.gov.my/public/publication", "https://traderemedies.miti.gov.my/public/article/GI-PRC-VN-ROK"):
-              t = time.time()
+          B = "https://traderemedies.miti.gov.my"
+          def squeeze(t): return re.sub(r"\s+", " ", t)
+          r = requests.get(B + "/public/investigation", headers=UA, timeout=30); t = squeeze(r.text)
+          for m in re.finditer(r"<table", t):
+              print("TABLE@", m.start(), "| before:", t[max(0, m.start()-300):m.start()][-300:])
+          rows = re.findall(r"<tr.*?</tr>", t)
+          for x in rows[:3] + rows[6:9]: print("ROW:", x[:900])
+          time.sleep(2)
+          r = requests.get(B + "/public/publication", headers=UA, timeout=30); t = squeeze(r.text)
+          rows = re.findall(r"<tr.*?</tr>", t)
+          for x in rows[:3]: print("PUBROW:", x[:1200])
+          link = re.search(r'href="([^"]*publication/detail/[^"]+)"', t)
+          time.sleep(2)
+          if link:
+              u = link.group(1) if link.group(1).startswith("http") else B + link.group(1)
+              r = requests.get(u, headers=UA, timeout=40); t = squeeze(r.text)
+              print("DETAIL", r.status_code, len(t), "rows", t.count("<tr"), "pdf", len(re.findall(r"\.pdf", t, re.I)))
+              body = t[t.find("<main") if "<main" in t else 0:]
+              for x in re.findall(r"<tr.*?</tr>", body)[:6]: print("DROW:", x[:700])
+              hrefs = re.findall(r'href="([^"]+)"', body)
+              print("HREFS:", [h for h in hrefs if "download" in h or "pdf" in h.lower() or "file" in h.lower()][:8])
+          time.sleep(2)
+          for slug in ("GI-PRC-VN-ROK",):
               try:
-                  r = requests.get(u, headers=UA, timeout=30)
-                  tx = r.text
-                  print(u.split("my", 1)[1], r.status_code, len(tx), round(time.time() - t, 1), "tables", tx.count("<table"), "rows", tx.count("<tr"),
-                        "korea", len(re.findall(r"Korea", tx)), "pdf", len(re.findall(r"\.pdf", tx, re.I)), "detail", len(re.findall(r"publication/detail/", tx)))
+                  r = requests.get(B + "/public/article/" + slug, headers=UA, timeout=60); t = squeeze(r.text)
+                  print("ARTICLE", r.status_code, len(t), "pdf", len(re.findall(r"\.pdf", t, re.I)))
+                  for x in re.findall(r'<a [^>]*href="([^"]+\.pdf)"[^>]*>(.*?)</a>', t, re.I)[:8]: print("APDF:", x[0][:150], "|", re.sub(r"<[^>]+>", "", x[1])[:120])
               except Exception as e:
-                  print(u, "ERR", type(e).__name__)
-              time.sleep(2)
+                  print("ARTICLE ERR", type(e).__name__)
           PY
