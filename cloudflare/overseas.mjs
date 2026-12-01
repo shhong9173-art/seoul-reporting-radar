@@ -828,7 +828,10 @@ export function cbsaSection(cbsa, events, q = '', limit = 12, showAll = false, f
     out.push(`   원문: ${m.url}`);
   }
   if (!named.length) out.push('없음');
-  const live = (events ?? []).filter((e) => e.pageId === 'cbsa' && !e.retracted);
+  // 12-01: 같은 사건·같은 실행에 문서 줄이 있으면 '사건 머리 바뀜' 줄은 따로 세지 않는다(radar_today와 같음)
+  const caseRun = (e) => `${String(e.id ?? '').split(':').slice(0, 2).join(':')}|${e.detectedAt}`;
+  const docRuns = new Set((events ?? []).filter((e) => e.pageId === 'cbsa' && !e.retracted && !String(e.id ?? '').includes(':state:')).map(caseRun));
+  const live = (events ?? []).filter((e) => e.pageId === 'cbsa' && !e.retracted && !(String(e.id ?? '').includes(':state:') && docRuns.has(caseRun(e))));
   const pulled = (events ?? []).filter((e) => e.pageId === 'cbsa' && e.retracted).length;
   const ev = live.filter((e) => String(e.detectedAt) >= String(fromIso) && (showAll || e.tier !== 'C') && matches(q, e.label, e.text, (e.companies ?? []).join(' ')));
   out.push(`기준선 뒤 새로 잡힌 것(감지일 기준): ${ev.length}건${showAll ? '' : '(절차 문서 C는 show_all=true)'}${pulled ? ` · 수집기가 잘못 낸 것으로 표시해 뺀 ${pulled}건(오래전 일을 새 일처럼 알린 것)` : ''}`);

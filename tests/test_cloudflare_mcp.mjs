@@ -7972,6 +7972,9 @@ test('캐나다 CBSA 사건 문서·시행 중 조치(11-14): 진행 중 사건�
   const events = [
     { id: 'cbsa:ar-ra/lp22026/lp2202601:lp2202601-nc', pageId: 'cbsa', country: '캐나다', label: '캐나다 CBSA 행정재심', tier: 'B', detectedAt: at, url: 'https://www.cbsa-asfc.gc.ca/sima-lmsi/ar-ra/lp22026/lp2202601-nc-eng.html',
       text: 'Carbon and alloy steel line pipe 2: Dumping (South Korea)—Concluded on December 14, 2026 — 새 문서 「Notice of conclusion of administrative review」(2026-12-14)' },
+    // 12-01 운영 꼴: 같은 사건·같은 실행의 '사건 머리 바뀜'은 문서 줄에 붙고 따로 안 나온다
+    { id: 'cbsa:ar-ra/lp22026/lp2202601:state:Concluded:2026-12-14', pageId: 'cbsa', country: '캐나다', label: '캐나다 CBSA 행정재심', tier: 'B', detectedAt: at, url: 'https://www.cbsa-asfc.gc.ca/sima-lmsi/ar-ra/menu-eng.html',
+      text: 'Carbon and alloy steel line pipe 2: Dumping (South Korea)—Concluded on December 14, 2026 — 사건 머리 바뀜: Concludes → Concluded 2026-12-14' },
     { id: 'cbsa:ar-ra/lp22026/lp2202601:lp2202601-su', pageId: 'cbsa', country: '캐나다', label: '캐나다 CBSA 행정재심', tier: 'C', detectedAt: at, url: 'https://www.cbsa-asfc.gc.ca/x',
       text: 'Carbon and alloy steel line pipe 2: Dumping (South Korea) — 새 문서 「Updated schedule」(2026-12-01)' },
     { id: 'cbsa:mif:TR:rev:HD Hyundai Electric Co., Ltd.:2026-12', pageId: 'cbsa', country: '캐나다', label: '캐나다 CBSA 시행 중 조치 TR(Large power transformers)', tier: 'A', companies: ['HD현대일렉트릭'], detectedAt: at,
@@ -8008,6 +8011,8 @@ test('캐나다 CBSA 사건 문서·시행 중 조치(11-14): 진행 중 사건�
   assert.match(r, /HD현대일렉트릭[^\n]*\n   캐나다 CBSA 시행 중 조치 TR\(Large power transformers\): 한국 수출자 「HD Hyundai Electric Co\., Ltd\.」의 정상가격 마지막 개정 2025-07 → 2026-12 — 문서 제목·날짜만 읽음\(판정 내용·세율은 원문\)/);
   assert.match(r.split('[B · 확인할 공식 변화]')[0], /HD현대일렉트릭[^\n]*\n   캐나다 CBSA 시행 중 조치 TR/);          // A 칸에 있다
   assert.doesNotMatch(r.split('[B · 확인할 공식 변화]')[0], /line pipe 2/);                           // 출입처 이름 없는 종결 문서는 B
+  assert.match(r, /새 문서 「Notice of conclusion of administrative review」\(2026-12-14\) · 같은 실행 사건 머리 바뀜: Concludes → Concluded 2026-12-14 — 문서 제목·날짜만 읽음/);
+  assert.doesNotMatch(r, /lp2202601:state:/);                                                        // 머리 바뀜 줄은 따로 안 나옴
   assert.doesNotMatch(r, /Updated schedule/);
   assert.doesNotMatch((await call('radar_today', { include_minor: true }, o)).text, /Concluded on 2016-02-05/);   // 표시된 이벤트는 참고 칸에도 없다
   assert.match((await call('radar_today', { include_minor: true }, o)).text, /Updated schedule/);
