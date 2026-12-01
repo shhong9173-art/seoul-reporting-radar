@@ -3738,6 +3738,10 @@ test('press check is dispatched after the morning watches and after the evening 
   assert.ok(dueAt(new Date('2026-11-16T09:10:00Z')).includes('kr-report-notes.yml'));               // Mon 18:10 KST — 18:43 알림 전
   assert.ok(dueAt(new Date('2026-11-16T12:10:00Z')).includes('kr-report-notes.yml'));               // Mon 21:10 KST — 저녁 제출분(원문 파일이 늦게 올라온다), 21:43 알림 전
   assert.ok(!dueAt(new Date('2026-11-21T12:10:00Z')).includes('kr-report-notes.yml'));              // Sat 21:10 KST는 아니다
+  // 12-01 NBIM 의결권: 매일 18:20·21:20(즉시 알림 :43 전), 주말도
+  assert.ok(dueAt(new Date('2026-11-16T09:20:00Z')).includes('nbim-votes.yml'));                     // Mon 18:20 KST
+  assert.ok(dueAt(new Date('2026-11-21T12:20:00Z')).includes('nbim-votes.yml'));                     // Sat 21:20 KST
+  assert.ok(!dueAt(new Date('2026-11-16T09:40:00Z')).includes('nbim-votes.yml'));
   assert.ok(dueAt(new Date('2026-11-21T00:40:00Z')).includes('kr-report-notes.yml'));               // Sat 09:40 KST — 금요일 늦은 제출분
   assert.ok(!dueAt(new Date('2026-11-21T10:40:00Z')).includes('kr-report-notes.yml'));              // Sat 19:40 KST는 아니다
   assert.deepEqual(dueAt(new Date('2026-10-28T23:00:00Z')), ['scoop-radar.yml']);  // Thu 08:00 KST

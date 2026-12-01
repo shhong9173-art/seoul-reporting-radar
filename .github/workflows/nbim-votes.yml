@@ -1,6 +1,8 @@
 name: NBIM Voting Records (beat companies)
 # 노르웨이 국부펀드(NBIM) 의결권 — 출입처 주총 안건별 찬성·반대·기권과 반대 사유(12-01, 기자 API 키 NBIM_API_KEY).
-# NBIM 자료는 보통 매일 오전 10시 CET(한국 18시 무렵) 갱신 — 매일 18:40 KST 한 번. 요청 사이 0.6초, 주총 표결 읽기는 실행당 25건까지.
+# NBIM 자료는 보통 매일 오전 10시 CET(한국 18시 무렵) 갱신 — 워커 예약(cloudflare/dispatch.mjs)이 매일 18:20·21:20 KST에 부른다
+# (12-01: 단독 후보 즉시 알림이 18:43·21:43에 나가므로 그 전에 들어오게. 18:40 한 번이면 회의 전 투표 의사가 21:43 알림까지 늦었다).
+# GitHub 예약(22:50 KST)은 워커 예약이 빠진 날 대비. 요청 사이 0.6초, 주총 표결 읽기는 실행당 40건까지.
 # 결과는 기자 전용 저장소(nbim-votes)로만. 공개 로그에는 건수만(회사·안건·표는 찍지 않는다).
 on:
   push:
@@ -11,7 +13,7 @@ on:
       - 'data/nbim_votes.json'
       - '.github/workflows/nbim-votes.yml'
   schedule:
-    - cron: '40 9 * * *'
+    - cron: '50 13 * * *'
   workflow_dispatch:
     inputs:
       publish:
