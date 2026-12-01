@@ -6491,7 +6491,17 @@ test('조용한 0건: 정상 응답인데 원천이 두 번 연달아 0줄·급�
     body: `{"schema": "kr_local/v1", "generatedAt": "${at}", "status": "ok", "checks": [{"source": "울주군", "status": "ok", "returned": ${n}, "total": 812, "since": "2026-11-28", "latest": "${latest}"}], "items": []}` }), opts.env, {});
   await postL(0, '2026-11-16T06:30:00+09:00', '2026-11-27');
   const hl = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-11-16T22:00:00Z') })).text;
-  assert.match(hl, /^- 지자체 고시·공고: 새 글 0건이 이어지는 곳 1곳\(울주군: 기간 안 새 글 0건이 두 번 이상 연달아, .*목록 자체는 812건 응답, 목록 맨 위 게시 11-27\(조회 시작 11-28보다 앞\)\) — 그 뒤 새 공고가 없는 한산한 기간\(목록은 정상 응답\)$/m);
+  // 설명되는 0건 연속만 있으면 '확인할 곳'이 아니다 — 수집 상태에 싣지 않는다
+  assert.doesNotMatch(hl, /지자체 고시·공고: 새 글 0건/);
+  // 맨 위 게시일이 시작일보다 3주 넘게 앞이면(옛 글부터 주는 목록 등) 설명으로 치지 않는다
+  await postL(0, '2026-11-16T12:30:00+09:00', '2026-10-01');
+  const hk = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-11-16T22:00:00Z') })).text;
+  assert.match(hk, /목록 맨 위 게시 10-01 — 조회 시작 11-28보다 58일 앞\(목록 정렬·위치 확인\)\) — 한산한 기간이거나 공고 위치가 바뀌었을 수 있음 — 해당 부분 0건은 미확인$/m);
+  // 다른 문제(실패)와 같이 있으면 설명된 0건 연속도 그 줄에 남긴다
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: '{"schema": "kr_local/v1", "generatedAt": "2026-11-16T13:30:00+09:00", "status": "ok", "checks": [{"source": "울주군", "status": "ok", "returned": 0, "total": 812, "since": "2026-11-28", "latest": "2026-11-27"}, {"source": "양산시", "status": "failed", "error": "timeout"}], "items": []}' }), opts.env, {});
+  assert.match((await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-11-16T22:00:00Z') })).text,
+    /^- 지자체 고시·공고: 일부 실패 1건\(양산시\) · 새 글 0건이 이어지는 곳 1곳\(울주군: .*목록 맨 위 게시 11-27\(조회 시작 11-28보다 앞\)\) — 그 뒤 새 공고가 없는 한산한 기간\(목록은 정상 응답\) — 해당 부분 0건은 미확인$/m);
   await postL(0, '2026-11-17T06:30:00+09:00', '2026-11-29');
   const hm = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-11-17T22:00:00Z') })).text;
   assert.match(hm, /목록 맨 위 게시 11-29 — 조회 시작 11-28 뒤 게시가 있는데 0건\(거르기 확인 필요\)\) — 한산한 기간이거나 공고 위치가 바뀌었을 수 있음 — 해당 부분 0건은 미확인$/m);

@@ -2333,6 +2333,9 @@ function health(ctx, docs) {
         const c = (d.checks ?? []).find((k) => k?.source === x.source) ?? {};
         const l = String(c.latest ?? ''); const s = String(c.since ?? '');
         if (!dayRx.test(l)) return { note: '', quietOk: false };
+        // 맨 위 게시일이 시작일보다 3주 넘게 앞이면 한산함보다 목록 정렬·위치가 바뀐 쪽을 의심한다(옛 글부터 주면 맨 위가 몇 달 전)
+        const gapD = (Date.parse(s) - Date.parse(l)) / 86400000;
+        if (dayRx.test(s) && l < s && gapD > 21) return { note: `, 목록 맨 위 게시 ${l.slice(5)} — 조회 시작 ${s.slice(5)}보다 ${Math.round(gapD)}일 앞(목록 정렬·위치 확인)`, quietOk: false };
         if (dayRx.test(s) && l < s) return { note: `, 목록 맨 위 게시 ${l.slice(5)}(조회 시작 ${s.slice(5)}보다 앞)`, quietOk: true };
         return { note: `, 목록 맨 위 게시 ${l.slice(5)}${dayRx.test(s) ? ` — 조회 시작 ${s.slice(5)} 뒤 게시가 있는데 0건(거르기 확인 필요)` : ''}`, quietOk: false };
       };
@@ -2342,8 +2345,9 @@ function health(ctx, docs) {
       issues.push(`새 글 0건이 이어지는 곳 ${quiet.length}곳(${shownQ.map(({ x, note }) => `${x.source}: 기간 안 새 글 0건이 두 번 이상 연달아${sinceOf(x)} — 0건 전 실행(최근부터) ${(x.before ?? []).join('·')}건, 목록 자체는 ${Number(x.total).toLocaleString('en-US')}건 응답${note}`).join(' / ')}) — ${tail}`);
     }
     const onlyQuiet = issues.length === 1 && quiet.length && issues[0].startsWith('새 글 0건이 이어지는 곳');
-    // 12-01: 0건 연속이 모두 '목록 맨 위 게시일이 조회 시작 앞'으로 설명되고 다른 문제가 없으면 '미확인'을 붙이지 않는다(목록을 읽었고 새 공고가 없다)
-    if (issues.length) (onlyQuiet ? low : lines).push(`- ${w.label}: ${issues.join(' · ')}${onlyQuiet && quietExplained ? '' : ' — 해당 부분 0건은 미확인'}`);
+    // 12-01: 0건 연속이 모두 '목록 맨 위 게시일이 조회 시작 앞(3주 안)'으로 설명되고 다른 문제가 없으면 수집 상태에 싣지 않는다 —
+    // 목록을 읽었고 새 공고가 없는 것이라 '확인할 곳'이 아니다(radar_health가 부산·창원·광주 법인파산을 ⚠ 확인할 곳으로 셌다)
+    if (issues.length && !(onlyQuiet && quietExplained)) (onlyQuiet ? low : lines).push(`- ${w.label}: ${issues.join(' · ')} — 해당 부분 0건은 미확인`);
     // 감시가 남긴 운영 제안(11-08 지자체: 직접 조회 실패가 잦은 시·군 → 기자 컴퓨터 대신 수집 후보)은 실패 줄과 따로
     if (typeof d.healthNote === 'string' && d.healthNote) lines.push(`- ${w.label}: ${d.healthNote.slice(0, 300)}`);
     // 11-17 기자 결정('전부 추천대로'): EDIS 첨부 본문 토큰 만료 7일 전부터 한 줄. 고장이 아니다 — 만료돼도 목록·제목·당사자는 계속 읽는다(11-15 기자: 필요할 때만 갱신)
