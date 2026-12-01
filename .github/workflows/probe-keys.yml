@@ -7,28 +7,32 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: g2b-contracts
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install "requests>=2.31,<3"
-      - name: Contract info service reachability (status/codes/field names only)
+      - name: Dry run g2b_contracts (counts only, nothing saved)
         env:
-          K1: ${{ secrets.DATA_GO_KR_KEY }}
-          K2: ${{ secrets.G2B_API_KEY }}
-          NB: ${{ secrets.NBIM_API_KEY }}
+          G2B_API_KEY: ${{ secrets.G2B_API_KEY }}
         run: |
           python - <<'PY'
-          import os, re, requests
-          key = os.environ.get("NB","").strip()
-          for path in ("/", ):
-              for hdr in ("x-api-key", "Ocp-Apim-Subscription-Key"):
-                  try:
-                      r = requests.get("https://vd.a.nbim.no" + path, headers={hdr: key, "Accept": "application/json"}, timeout=30)
-                      body = re.sub(r"\s+", " ", r.text)[:300]
-                      body = body.replace(key, "***") if key else body
-                      print("NBIM", path, hdr, r.status_code, r.headers.get("content-type","")[:40], len(r.text), "|", body)
-                  except Exception as e:
-                      print("NBIM", path, hdr, "ERR", type(e).__name__)
+          import json, sys, collections, datetime as dt
+          sys.path.insert(0, "scripts")
+          import kr_signals_watch as w
+          cfg = json.load(open("data/kr_signals.json", encoding="utf-8"))
+          now = dt.datetime.now(w.KST)
+          items, cur, check = w.g2b_contracts(cfg, __import__("os").environ["G2B_API_KEY"].strip(), now, None, w.Http())
+          print("check", {k: v for k, v in check.items()})
+          print("cursor kinds", sorted(cur))
+          print("kept", len(items), "big", sum(1 for x in items if x["big"]), "named", sum(1 for x in items if x["companies"]), "related-only", sum(1 for x in items if not x["companies"]))
+          print("by kind", dict(collections.Counter(x["kind"] for x in items)))
+          print("by company", dict(collections.Counter(c for x in items for c in x["companies"] + x["related"])))
+          print("methods", dict(collections.Counter(x["method"] for x in items)))
+          print("amount>=1e9 per company", dict(collections.Counter(c for x in items if x["big"] for c in x["companies"])))
+          print("with bizno", sum(1 for x in items if x["bizno"]), "with date", sum(1 for x in items if x["date"]))
           PY
