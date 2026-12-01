@@ -259,6 +259,30 @@ class Factory(unittest.TestCase):
         self.assertFalse(any(e["kind"] == "목록에서 빠짐" for e in doc["events"]))
         self.assertEqual(doc["status"], "partial")
 
+    def test_provider_down_stops_after_three_companies_12_01(self):
+        # 12-01 08:10: 팩토리온 응답 이상(결과코드 None·ReadTimeout) — 앞 세 곳이 연달아 하나도 안 읽히면 나머지는 묻지 않고 다음 실행으로
+        cfg = {"companies": [{"company": f"회사{i}", "queries": [f"회사{i}"], "accept": f"^회사{i}"} for i in range(6)]}
+        calls = []
+
+        def get(url, params=None, headers=None, timeout=None):
+            calls.append(params["cmpnyNm"])
+            return R(text='{"error": {"x": 1}}')
+        out, checks, events, sigs, counts = w.factories(cfg, "k", NOW, None, get=get, sleep=lambda s: None)
+        self.assertEqual(calls, ["회사0", "회사1", "회사2"])
+        by = {c["company"]: c for c in checks}
+        self.assertEqual(by["회사3"]["error"], "제공기관 응답 이상(앞 3곳 연속 실패) — 다음 실행에서 조회")
+        self.assertEqual((by["회사3"]["status"], by["회사0"]["status"]), ("partial", "failed"))
+        self.assertEqual(w.resume_from(checks), "회사3")
+        # 하나라도 읽히면 세기를 다시 한다
+        calls.clear()
+        ok = {"회사1"}
+
+        def get2(url, params=None, headers=None, timeout=None):
+            calls.append(params["cmpnyNm"])
+            return R(text=xml([fac("1", params["cmpnyNm"])])) if params["cmpnyNm"] in ok else R(500)
+        w.factories(cfg, "k", NOW, None, get=get2, sleep=lambda s: None)
+        self.assertEqual(calls, ["회사0", "회사1", "회사2", "회사3", "회사4"])
+
     def test_paging(self):
         calls = []
         many = [fac(str(100 + i), f"(주)포스코 제{i}공장") for i in range(100)]
