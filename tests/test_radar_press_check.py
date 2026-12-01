@@ -1,5 +1,6 @@
 """Radar press check: hint → candidate, item-date window, verdict history, failures not zero."""
 import datetime as dt
+import hashlib
 import os
 import sys
 import unittest
@@ -44,7 +45,8 @@ class R:
 
 def article(title, day):
     d = dt.date.fromisoformat(day)
-    return {"title": title, "description": "", "originallink": f"https://n/{abs(hash(title)) % 1000}",
+    # 12-01: abs(hash(title)) % 1000은 실행마다 바뀌는 해시라 제목 셋 중 둘이 같은 주소로 겹치면(약 0.3%) 근거 하나가 합쳐져 사라졌다
+    return {"title": title, "description": "", "originallink": f"https://n/{hashlib.sha1(title.encode()).hexdigest()[:12]}",
             "pubDate": d.strftime("%a, %d %b %Y 09:00:00 +0900")}
 
 
