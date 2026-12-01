@@ -2587,6 +2587,34 @@ async function execMarketSection(ctx, q, days, limit, showAll = false) {
   return out;
 }
 
+// 12-01: 나라장터 낙찰·계약 업체가 이름만 같은 다른 법인인지 — 출입처 본사 사업자번호(나라장터 부정당제재 감시가 DART 회사 정보에서
+// 받아 둔 것)와 견준다. 사업자번호 가운데 두 자리 81·86·87·88은 영리법인 본점(85는 지점 — 공장·지사 번호가 따로 있어 견주지 않는다).
+// 운영: 「장흥읍 공영주차타워 … 건물철거 공사」 낙찰자 '주식회사 영풍'(408-81-…)은 고려아연 대주주 영풍(본사 번호 다름)이 아니었다.
+export function beatBizMap(sanctions) {
+  const m = new Map();
+  for (const c of sanctions?.companies ?? []) {
+    if (!c?.bizno) continue;
+    for (const n of c.names ?? [c.name]) if (n) m.set(n, String(c.bizno).replace(/\D/g, ''));
+  }
+  return m;
+}
+export function otherCorp(companies, bizno, beatBiz) {
+  const nos = String(bizno ?? '').split(',').map((b) => b.replace(/\D/g, '')).filter((b) => b.length === 10);
+  if (!nos.length || !beatBiz?.size) return null;
+  for (const c of companies ?? []) {
+    const hq = beatBiz.get(c);
+    if (!hq) continue;
+    if (nos.includes(hq)) return null;
+    const head = nos.filter((b) => /^(?:81|86|87|88)$/.test(b.slice(3, 5)));
+    if (head.length === nos.length) return { company: c, bizno: head[0] };
+  }
+  return null;
+}
+const bizFmt = (b) => `${b.slice(0, 3)}-${b.slice(3, 5)}-${b.slice(5)}`;
+export function otherCorpNote(o) {
+  return o ? ` · ⚠ 사업자번호 ${bizFmt(o.bizno)}가 출입처 ${o.company} 본사 번호와 다름 — 이름만 같은 다른 법인일 가능성(본점 번호끼리 비교)` : '';
+}
+
 export async function krSignals(ctx, args) {
   const energyQ = String(args.company ?? '').trim();
   const counterparty = !args.section || args.section === 'counterparty'
@@ -2722,6 +2750,7 @@ export async function krSignals(ctx, args) {
     }
   }
   if (!section || section === 'g2b') {
+    const bizMap = beatBizMap(await readFeed(ctx, 'procurement-sanctions'));
     const ga = checks.find((c) => c.source === '나라장터 낙찰');
     if (!Array.isArray(doc.g2bAwards)) out.push('\n[나라장터 낙찰 · 출입처가 낙찰자] 아직 수집 전 — 미확인(0건 아님)');
     else if (ga?.status === 'unset') out.push('\n[나라장터 낙찰] 미설정 — G2B_API_KEY 또는 CUSTOMS_API_KEY 필요. 0건이 아니라 미확인.');
@@ -2731,7 +2760,8 @@ export async function krSignals(ctx, args) {
         .sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0));
       out.push(`\n[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 ${Math.min(days, 60)}일 · 금액 큰 순] ${rows.length}건${ga?.error ? ` · 미확인(0건 아님): ${ga.error}` : ''}`);
       for (const x of rows.slice(0, limit)) {
-        out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date} · ${x.kind} · ${x.winner}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}${x.big ? ' · 큰 낙찰' : ''} · ${eok(x.amount)}${x.rate ? ` · 낙찰률 ${x.rate}%` : ''}`);
+        const oc = otherCorp(x.companies, x.bizno, bizMap);
+        out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date} · ${x.kind} · ${x.winner}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}${x.big && !oc ? ' · 큰 낙찰' : ''} · ${eok(x.amount)}${x.rate ? ` · 낙찰률 ${x.rate}%` : ''}${otherCorpNote(oc)}`);
         out.push(`   공고: 「${x.title}」 · 수요기관 ${x.buyer} · 공고번호 ${x.noticeNo}${x.bidders ? ` · 참가 ${x.bidders}곳` : ''} · 사업자번호 ${x.bizno || '?'} (원문: 나라장터에서 공고번호로)`);
       }
       if (!rows.length) out.push('없음');
@@ -2750,9 +2780,10 @@ export async function krSignals(ctx, args) {
       out.push(`\n[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 ${cdays}일 · 금액 큰 순] ${rows.length}건${gk?.error ? ` · 일부 미확인: ${gk.error}` : ''}`);
       for (const x of rows.slice(0, limit)) {
         const amt = x.total && x.total !== x.amount ? `금회 ${eok(x.amount)}·총 ${eok(x.total)}` : eok(x.amount ?? x.total);
+        const oc = otherCorp(x.companies, x.bizno, bizMap);
         out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date || String(x.firstSeen ?? '').slice(0, 10)} · ${x.kind} · ${x.corp}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}`
-          + `${x.partners > 1 ? `(공동계약 ${x.partners}곳)` : ''}${x.big ? ' · 큰 계약' : ''} · ${amt} · ${x.method || '계약방법 미기재'}`
-          + `${x.prevAmount != null ? ` · 금액 바뀜 ${eok(x.prevAmount)}→${eok(x.amount)}` : ''}`);
+          + `${x.partners > 1 ? `(공동계약 ${x.partners}곳)` : ''}${x.big && !oc ? ' · 큰 계약' : ''} · ${amt} · ${x.method || '계약방법 미기재'}`
+          + `${x.prevAmount != null ? ` · 금액 바뀜 ${eok(x.prevAmount)}→${eok(x.amount)}` : ''}${otherCorpNote(oc)}`);
         out.push(`   계약: 「${x.title}」 · 수요기관 ${x.buyer || '?'} · 계약기관 ${x.agency || '?'}${x.period ? ` · 기간 ${x.period}` : ''}${x.longTerm ? ` · ${x.longTerm}` : ''}`
           + ` · 계약번호 ${x.contractNo}${x.noticeNo ? ` · 공고 ${x.noticeNo}` : ''} · 사업자번호 ${x.bizno || '?'} (원문: 나라장터에서 계약번호로)`);
       }

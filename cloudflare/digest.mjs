@@ -15,7 +15,7 @@ import { peerLines } from './radar_tools.mjs';
 import { basisNote, classLabel, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { STACK_STALE_MS, complaintCatchallOnly, complaintTier, dgtrCaseNote, dgtrDocNote, staleNoticeLine, staleNoticeNote, attachmentOutline, buildingLine, retierPermit, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, dedupePermits, plantGone, productKo, productOf, rateChangeText, rateText, reverseClip, reverseNumbersNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, beatBizMap, otherCorp, otherCorpNote, complaintCatchallOnly, complaintTier, dgtrCaseNote, dgtrDocNote, staleNoticeLine, staleNoticeNote, attachmentOutline, buildingLine, retierPermit, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, dedupePermits, plantGone, productKo, productOf, rateChangeText, rateText, reverseClip, reverseNumbersNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -854,13 +854,16 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     push(named ? 'B' : 'C', W['kr-signals'], { kind: `${x.ministry} 발표`, id: x.id, date: x.date, company: (x.companies ?? []).join('·') || x.ministry,
       fact: `${x.ministry} 보도자료: ${x.title}`, url: x.url, check: named ? hint(x.companies[0], [word]) : undefined });
   }
-  // 나라장터 낙찰: 출입처가 낙찰자이고 10억원 이상이면 B(낙찰 ≠ 계약), 그 밖(관용차 등 소액·관련 기업)은 C
+  // 나라장터 낙찰: 출입처가 낙찰자이고 10억원 이상이면 B(낙찰 ≠ 계약), 그 밖(관용차 등 소액·관련 기업)은 C.
+  // 12-01: 낙찰자 사업자번호(본점)가 출입처 본사 번호와 다르면 이름만 같은 다른 법인 — C(overseas.otherCorp)
+  const beatBiz = beatBizMap(docs['procurement-sanctions']);
   for (const x of ks?.g2bAwards ?? []) {
     if (!(all || String(x.date ?? '') >= cutDay)) continue;
     const eokW = (v) => (v ? `약 ${Math.round(v / 1e8).toLocaleString('en-US')}억원` : '금액 미기재');
-    push(x.big ? 'B' : 'C', W['kr-signals'], { kind: `나라장터 낙찰(${x.kind})`, id: x.id, date: x.date, company: [...(x.companies ?? []), ...(x.related ?? [])].join('·'),
-      fact: `나라장터 ${x.kind} 낙찰: ${x.winner} · 「${x.title}」 · ${eokW(x.amount)} · 수요기관 ${x.buyer} · 공고 ${x.noticeNo} — 낙찰은 계약 체결이 아님`,
-      check: x.big ? hint((x.companies ?? [])[0], ['수주', '납품'].filter(Boolean)) : undefined });
+    const oc = otherCorp(x.companies, x.bizno, beatBiz);
+    push(x.big && !oc ? 'B' : 'C', W['kr-signals'], { kind: `나라장터 낙찰(${x.kind})`, id: x.id, date: x.date, company: [...(x.companies ?? []), ...(x.related ?? [])].join('·'),
+      fact: `나라장터 ${x.kind} 낙찰: ${x.winner} · 「${x.title}」 · ${eokW(x.amount)} · 수요기관 ${x.buyer} · 공고 ${x.noticeNo} — 낙찰은 계약 체결이 아님${otherCorpNote(oc)}`,
+      check: x.big && !oc ? hint((x.companies ?? [])[0], ['수주', '납품'].filter(Boolean)) : undefined });
   }
   // 나라장터 계약(12-01, 조달청 계약정보서비스): 출입처가 계약 업체(공동계약 포함)이고 10억원 이상이면 B, 그 밖(관용차 등 소액·관련 기업)은 C.
   // 처음 본 날 기준(계약일이 오래된 변경계약도 등록된 날 잡힌다). 앞서 낙찰로 올린 공고와 공고번호가 같으면 C(낙찰 줄에서 이미 봄).
@@ -871,14 +874,15 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (!changed && !(x.isNew && recent(x.firstSeen))) continue;
     const eokC = (v) => (v ? `약 ${Math.round(v / 1e8).toLocaleString('en-US')}억원` : '금액 미기재');
     const viaAward = x.noticeNo && awarded.has(String(x.noticeNo).split('-')[0]);
+    const oc = otherCorp(x.companies, x.bizno, beatBiz);
     const amt = x.total && x.total !== x.amount ? `금회 ${eokC(x.amount)}·총 ${eokC(x.total)}` : eokC(x.amount ?? x.total);
-    push(x.big && !viaAward ? 'B' : 'C', W['kr-signals'], { kind: `나라장터 계약(${x.kind})`, id: changed ? `${x.id}:chg:${x.amount}` : x.id,
+    push(x.big && !viaAward && !oc ? 'B' : 'C', W['kr-signals'], { kind: `나라장터 계약(${x.kind})`, id: changed ? `${x.id}:chg:${x.amount}` : x.id,
       date: changed ? x.changedAt : x.firstSeen, company: [...(x.companies ?? []), ...(x.related ?? [])].join('·'),
       fact: `나라장터 ${x.kind} 계약: ${x.corp}${x.partners > 1 ? `(공동계약 ${x.partners}곳)` : ''} · 「${x.title}」 · ${amt} · ${x.method || '계약방법 미기재'}`
         + ` · 수요기관 ${x.buyer || '?'} · 계약일 ${x.date || '미기재'}${x.period ? ` · 기간 ${x.period}` : ''} · 계약번호 ${x.contractNo}`
         + (changed ? ` · 계약금액 바뀜 ${eokC(x.prevAmount)}→${eokC(x.amount)}` : '')
-        + (viaAward ? ` · 앞서 낙찰로 잡힌 공고(${x.noticeNo})의 계약` : '') + ' — 조달청 계약정보(원문: 나라장터 계약번호 조회)',
-      check: x.big && !viaAward ? hint((x.companies ?? [])[0], ['납품', '계약']) : undefined });
+        + (viaAward ? ` · 앞서 낙찰로 잡힌 공고(${x.noticeNo})의 계약` : '') + otherCorpNote(oc) + ' — 조달청 계약정보(원문: 나라장터 계약번호 조회)',
+      check: x.big && !viaAward && !oc ? hint((x.companies ?? [])[0], ['납품', '계약']) : undefined });
   }
   // 공정위 심의안건(12-01): 출입처가 사건명에 든 의안이면 A(심의 전 — 결과 미정·엠바고 확인), 관련 기업만이면 C
   for (const a of ks?.ftcAgenda ?? []) {
