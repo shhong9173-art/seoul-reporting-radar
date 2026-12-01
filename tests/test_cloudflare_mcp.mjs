@@ -5154,7 +5154,7 @@ test('문제 임원 점검(kr-exec-check): radar_today A·B(단서 표시), kr_s
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-exec-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', {}, opts);
   // 11-30: 못 읽은 본문의 까닭 — 한도 탓이 아니면 그 까닭을 적는다('기사 본문 원문' 겹말 없이)
-  assert.match(r.text, /- 문제 임원 점검: 기사 본문 대기 1건\(본문 파서 없는 언론사 1 — 제목만 대조, 다음 실행에서 다시\) — 해당 부분 0건은 미확인/);
+  assert.match(r.text, /· 문제 임원 점검: 기사 본문 대기 1건\(본문 파서 없는 언론사 1 — 제목만 대조, 다음 실행에서 다시\) — 그 부분은 아직 안 읽음\(0건 아님\)/);
   assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /문제 임원 점검 · 현대차\n   현대차 이사\(사외이사\) 김오래 1955년생 — 법정 한도: 재직 6년 초과 가능: 재직기간 칸 「7년 2개월」[^\n]*\(확인할 단서 — 결격·비위 단정 아님, 회사·당사자 확인\)/);
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   assert.deepEqual(radar.items.find((x) => x.id === 'execc:aaaa').check.terms, ['김오래', '사외이사']);
@@ -5336,8 +5336,12 @@ test('타사 공시 속 출입처(dart-counterparty): radar_today A·대조 낱�
   const waitDoc = { ...doc, status: 'partial', checks: [doc.checks[0], { source: '공시 원문', status: 'partial', returned: 5, pending: 4, notReady: 4, pendingWhy: why }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/dart-counterparty', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(waitDoc) }), env, {})).status, 200);
   const h = (await call('radar_today', {}, opts)).text;
-  assert.match(h, /- 타사 공시 속 출입처\(거래상대\): 공시 원문 대기 4건\(DART 원문 API가 아직 파일을 안 줌\(파일 없음 — 다음 실행에서 다시, 3번째면 제목만 남김\)\) — 해당 부분 0건은 미확인/);
+  assert.match(h, /· 타사 공시 속 출입처\(거래상대\): 공시 원문 대기 4건\(DART 원문 API가 아직 파일을 안 줌\(파일 없음 — 다음 실행에서 다시, 3번째면 제목만 남김\)\) — 그 부분은 아직 안 읽음\(0건 아님\)/);
   assert.doesNotMatch(h, /타사 공시 속 출입처\(거래상대\): 일부 실패/);
+  // 12-01: 읽기 대기만 있는 감시는 radar_health '확인할 곳'(⚠)으로 세지 않고 안내 줄로
+  const rh = (await call('radar_health', {}, opts)).text;
+  assert.match(rh, /\[기자 전용\] · 타사 공시 속 출입처\(거래상대\): 공시 원문 대기 4건/);
+  assert.doesNotMatch(rh, /⚠ 타사 공시 속 출입처/);
   assert.match((await call('kr_signals', { section: 'counterparty' }, opts)).text, /공시 원문 partial\(5, 남은 4건 — DART 원문 API가 아직 파일을 안 줌/);
 });
 
@@ -5815,7 +5819,7 @@ test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 
   assert.match(t.text, /\[국내 무상점검·수리 공지\(자동차리콜센터 게시판\)\] 출입처 브랜드 4건 · 확인 2026-10-26T06:10/);
   assert.match(t.text, /목록 정상 · 이번 실행 4쪽 20건\(게시판 전체 4177건\) · 새 글 3건\(출입처 3\) · 상세 읽기 대기 1건\(다음 실행\) · 상세 읽기 멈춤\(HTTP 429\)/);
   // 상세 읽기 대기는 실패가 아니다 — 원천 상태에는 '원문 대기'로 뜬다
-  assert.match(r.text, /- 국내 연비 신고: 자동차리콜센터 무상점검·수리 게시판 원문 대기 1건\(실행당 읽기 한도, 다음 실행에서 읽음\)/);
+  assert.match(r.text, /· 국내 연비 신고: 자동차리콜센터 무상점검·수리 게시판 원문 대기 1건\(실행당 읽기 한도, 다음 실행에서 읽음\) — 그 부분은 아직 안 읽음\(0건 아님\)/);
   assert.match(t.text, /- \[신규\] 2026-10-25 · A · 기아 · \[기아\] K8 HEV - HPCU 관련 무상수리 · 글 번호 4874\n   잡힌 사실: 기아\(주\) · K8\(GL3\) HEV · 대상 77,043대 · 생산기간 2021-04-23 ~ 2024-08-12 · 무상수리 기간 2026-10-26 ~\n   내용\(공지 원문\): 「HPCU/);
   assert.match(t.text, /조치: 「소프트웨어 업데이트」 · 첨부 안내문\.pdf\n   등급 이유: 대상 77,043대\(1만 대 이상\)/);
   assert.match(t.text, /타스만[^\n]*\n[^\n]*\n   원인\(공지의 조치 칸 원문 — 공지가 두 칸을 바꿔 적어 바꿔 읽음\): 「BDC 소프트웨어 오류[^\n]*\n   조치\(공지의 내용 칸\): 「BDC 소프트웨어 업데이트」/);

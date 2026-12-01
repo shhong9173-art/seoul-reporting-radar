@@ -2280,6 +2280,7 @@ function health(ctx, docs) {
   // 11-21: 알림·아침 화면은 수집 상태를 4줄까지만 옮긴다 — 실패가 아닌 안내(토큰 만료 예고·'새 글 없음 연속'만 있는 감시)는 맨 뒤로
   // (11-21 22:11 알림 화면: 토큰 예고·인천 파산 '새 글 없음'이 4줄 중 2줄, 문제 임원 점검 일부 실패는 '그 밖 1줄'로 밀림)
   const low = [];
+  const info = [];   // 고장이 아닌 안내(읽기 대기만) — '· '로 시작, 맨 끝
   for (const w of WATCHES) {
     const d = docs[w.feed];
     if (!d) { lines.push(`- ${w.label}: 결과 없음 — 미확인(${w.schedule} 실행 확인)`); continue; }
@@ -2312,6 +2313,7 @@ function health(ctx, docs) {
     if (failed.length) issues.push(`일부 실패 ${failed.length}건(${shown.slice(0, 3).map((c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}`).join(', ')}${failed.length > 3 ? ` 외 ${failed.length - 3}곳` : ''})${w.retry ? ` — ${w.retry}` : ''}`);
     if (unset.length) issues.push(`미설정 ${unset.map((c) => `${c.source}(${c.error ?? '열쇠 없음'})`).join(', ')}`);
     // 11-30: 대기 이유가 읽기 한도가 아닌 곳(타사 공시 원문 — DART가 아직 파일을 안 줌)은 그 이유(pendingWhy)를 적는다
+    const waitAt = issues.length;
     if (waiting.length) issues.push(waiting.map((c) => `${c.source}${/(?:원문|본문)$/.test(String(c.source ?? '')) ? '' : ' 원문'} 대기 ${c.pending}건(${c.pendingWhy ?? '실행당 읽기 한도, 다음 실행에서 읽음'})`).join(', '));
     if (paused.length) issues.push(`대기 ${paused.length}곳(${[...new Set(paused.map((c) => waitReason(c.reason)))].join(', ')})`);
     // 조용한 0건(screen.mjs returnedWatch): 감시는 '정상'인데 원천이 두 번 연달아 0줄·급감 — 사이트 형식이 바뀌었을 수 있다
@@ -2352,6 +2354,12 @@ function health(ctx, docs) {
       issues.push(`새 글 0건이 이어지는 곳 ${quiet.length}곳(${shownQ.map(({ x, note }) => `${x.source}: 기간 안 새 글 0건이 두 번 이상 연달아${sinceOf(x)} — 0건 전 실행(최근부터) ${(x.before ?? []).join('·')}건, 목록 자체는 ${Number(x.total).toLocaleString('en-US')}건 응답${note}`).join(' / ')}) — ${tail}`);
     }
     const onlyQuiet = issues.length === 1 && quiet.length && issues[0].startsWith('새 글 0건이 이어지는 곳');
+    // 12-01: 읽기 대기(실행당 한도·DART 원문 아직 없음)만 있는 감시는 고장이 아니다 — '확인할 곳'(⚠)이 아니라 맨 끝 안내 줄(· )로
+    // (radar_health가 '타사 공시 속 출입처: 공시 원문 대기 1건'을 ⚠ 확인할 곳으로 셌다 — 다음 실행에서 읽힌다)
+    if (waiting.length && issues.length === 1 && waitAt === 0) {
+      info.push(`· ${w.label}: ${issues[0]} — 그 부분은 아직 안 읽음(0건 아님)`);
+      continue;
+    }
     // 12-01: 0건 연속이 모두 '목록 맨 위 게시일이 조회 시작 앞(3주 안)'으로 설명되고 다른 문제가 없으면 수집 상태에 싣지 않는다 —
     // 목록을 읽었고 새 공고가 없는 것이라 '확인할 곳'이 아니다(radar_health가 부산·창원·광주 법인파산을 ⚠ 확인할 곳으로 셌다)
     if (issues.length && !(onlyQuiet && quietExplained)) (onlyQuiet ? low : lines).push(`- ${w.label}: ${issues.join(' · ')} — 해당 부분 0건은 미확인`);
@@ -2364,7 +2372,7 @@ function health(ctx, docs) {
       if (left <= 7) (left > 2 ? low : lines).push(`- ${w.label}: 미국 ITC 문서(EDIS) 첨부 본문 토큰 ${left > 0 ? `만료 D-${left}(${String(d.edis.tokenExpires).slice(0, 10)})` : '만료'} — 만료돼도 목록·제목·당사자는 계속 읽는다. 337 본문이 필요하면 EDIS에서 새로 받아 EDIS_API_TOKEN 비밀값을 바꾼다`);
     }
   }
-  return [...lines, ...low];
+  return [...lines, ...low, ...info];
 }
 
 // 겹친 신호: 공장·부지에 닿는 감시(공장등록·건축허가·지자체 고시·국민연금 사업장·굴뚝 측정·단독 후보·전기위)가 14일 안에
