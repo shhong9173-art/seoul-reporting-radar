@@ -102,6 +102,49 @@ class Judge(unittest.TestCase):
         self.assertFalse(w.KIND.search("영업(잠정)실적(공정공시)") and not w.SKIP_KIND.search("영업(잠정)실적(공정공시)"))
 
 
+def sgc(before, after, mys_before="108,152,530,696", mys_after="189,474,534,587"):
+    """SGC E&C 20261130901061 [기재정정]단일판매ㆍ공급계약(12-01 source_document·탐침으로 본 구조): 정정 표 항목 칸이 <br>로 쌓인 4줄,
+    전·후 칸 각 3줄, 기타 칸에 말레이시아 법인 계약분. 그 뒤 본문 표(계약상대방 OCI TOKUYAMA …)."""
+    fix = ("<table><tr><td>정정일자</td><td>2026-11-30</td></tr><tr><td>3. 정정사유</td><td>계약금액 변경</td></tr>"
+           "<tr><td>4. 정정사항</td></tr><tr><td>정정항목</td><td>정정전</td><td>정정후</td></tr>"
+           f"<tr><td><span>2. 계약내역<br/>확정 계약금액<br/>계약금액 총액(원)<br/>매출액 대비(%)</span></td><td><span>{before}<br/>{before}<br/>8.4%</span></td>"
+           f"<td><span>{after}<br/>{after}<br/>10.6%</span></td></tr>"
+           f"<tr><td>9. 기타 투자판단에 참고할 사항</td><td>2.본 건은 …<br/>- 본사 계약분 : {before}원<br/>- 말레이시아 법인 계약분 : {mys_before}원</td>"
+           f"<td>2.본 건은 …<br/>- 본사 계약분 : {after}원<br/>- 말레이시아 법인 계약분 : {mys_after}원</td></tr></table>")
+    body = ("<table><tr><td>1. 판매ㆍ공급계약 내용</td><td>OTSM OT1 (반도체 Grade 폴리실리콘 생산공장 건설)</td></tr>"
+            f"<tr><td>2. 계약내역</td><td>확정 계약금액</td><td>{after}</td></tr><tr><td>계약금액 총액(원)</td><td>{after}</td></tr>"
+            "<tr><td>3. 계약상대방</td><td>OCI TOKUYAMA SEMICONDUCTOR MATERIALS Sdn. Bhd.</td></tr>"
+            "<tr><td>- 주요사업</td><td>반도체용 폴리실리콘 생산</td></tr></table>")
+    return f"<html><body>단일판매ㆍ공급계약체결(자율공시) 정정신고(보고) {fix}{body}</body></html>"
+
+
+class Correction(unittest.TestCase):
+    def test_correction_rows_and_tier_12_01(self):
+        row = {"corp_name": "SGC E&C", "report_nm": "[기재정정]단일판매ㆍ공급계약체결(자율공시)", "rcept_no": "20261130901061", "rcept_dt": "20261130"}
+        small = dict(row, rcept_no="20261130901062")
+        docs = {"20261130901061": sgc("101,433,466,057", "128,764,176,527"),
+                "20261130901062": sgc("101,433,466,057", "103,000,000,000", "108,152,530,696", "108,152,530,696")}
+        get, _ = fake([], docs=docs)
+        doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None)
+        get2, _ = fake([row, small], docs=docs)
+        doc2 = w.run(NOW + dt.timedelta(hours=3), doc, key="k", get=get2, sleep=lambda s: None)
+        ev = {e["id"]: e for e in doc2["events"]}
+        big = ev["dcp:20261130901061"]
+        self.assertEqual((big["company"], big["tier"]), ("OCI", "A"))   # 큰 변경(+26.9%)이라 A 그대로
+        self.assertIn("금액 128,764,176,527원(약 1,287억원) · 정정: 계약금액 총액 1,014억→1,288억(+26.9%) · 매출액 대비 8.4%→10.6% · "
+                      "말레이시아 법인 계약분 108,152,530,696원→189,474,534,587원 · 큰 변경: 계약금액 총액 +27%", big["text"])
+        low = ev["dcp:20261130901062"]
+        self.assertEqual(low["tier"], "B")   # 1,030억(≥500억 A)이지만 정정 +1.5%뿐 — B로
+        self.assertIn("큰 변경 없음(금액 ±10%·기간 90일 미만)", low["text"])
+        items = {x["id"]: x for x in doc2["items"]}
+        self.assertTrue(items["dcp:20261130901061"]["correction"].startswith("정정: 계약금액 총액 1,014억→1,288억"))
+
+    def test_correction_without_table_keeps_tier(self):
+        note, fix = w.correction_of({"report_nm": "[기재정정]주요사항보고서(영업양수결정)"}, [STRAFFIC])
+        self.assertEqual((note, fix), ("정정 — 바뀐 항목 표 못 읽음(원문 확인)", None))
+        self.assertEqual(w.correction_of({"report_nm": "단일판매ㆍ공급계약체결"}, [SUPPLY]), (None, None))
+
+
 class Run(unittest.TestCase):
     def test_baseline_then_events_and_seen(self):
         get, calls = fake(ROWS[:1])

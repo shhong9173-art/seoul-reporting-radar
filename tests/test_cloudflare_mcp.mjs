@@ -5279,7 +5279,10 @@ test('타사 공시 속 출입처(dart-counterparty): radar_today A·대조 낱�
   const item = (id, filer, report, company, role, tier, extra = {}) => ({ id, company, others: [], filer, report, rceptNo: id.slice(4), date: '20261026', role,
     context: '1. 양수영업 ㈜LG화학 대산 BPA 생산 및 판매 사업일체', amount: 78437000000, tier, sameGroup: false, url: `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${id.slice(4)}`, firstSeen: now, ...extra });
   const items = [item('dcp:20261026800562', '국도화학', '영업양수결정(종속회사의주요경영사항)', 'LG화학', '자산·영업·지분 거래 상대', 'A'),
-    item('dcp:20261027900002', '현대글로비스', '단일판매ㆍ공급계약체결', '현대차', '공급계약 상대', 'C', { sameGroup: true, context: '계약상대 현대자동차 주식회사' })];
+    item('dcp:20261027900002', '현대글로비스', '단일판매ㆍ공급계약체결', '현대차', '공급계약 상대', 'C', { sameGroup: true, context: '계약상대 현대자동차 주식회사' }),
+    // 12-01: 정정 공시는 정정 표의 바뀐 항목을 붙인다(SGC E&C → OCI TOKUYAMA)
+    item('dcp:20261130901061', 'SGC E&C', '[기재정정]단일판매ㆍ공급계약체결(자율공시)', 'OCI', '공급계약 상대', 'A', { date: '20261026', amount: 128764176527,
+      context: '계약상대 OCI TOKUYAMA SEMICONDUCTOR MATERIALS Sdn. Bhd.', correction: '정정: 계약금액 총액 1,014억→1,288억(+26.9%) · 큰 변경: 계약금액 총액 +27%' })];
   const doc = { schema: 'dart_counterparty/v1', generatedAt: now, status: 'complete',
     checks: [{ source: 'OpenDART 공시검색(시장 전체 B·I)', status: 'ok', returned: 812 }, { source: '공시 원문', status: 'ok', returned: 41 }],
     counts: { listed: 812, candidates: 41, opened: 41, matched: 2 }, seen: {}, items,
@@ -5299,9 +5302,10 @@ test('타사 공시 속 출입처(dart-counterparty): radar_today A·대조 낱�
   assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must, hit.check.alts['인수']], ['LG화학', ['인수'], ['국도화학'], ['인수', '매각', 'M&A']]);
   assert.equal(hit.check.since, '2026-10-26');   // 11-30: 대조 시작일은 접수일(접수번호 앞 8자리)
   const k = await call('kr_signals', { section: 'counterparty' }, opts);
-  assert.match(k.text, /\[타사 공시 속 출입처\(거래상대\) · DART 시장 전체 · 확인 [^\]]+ · 접수 최근 30일\] 1건/);
+  assert.match(k.text, /\[타사 공시 속 출입처\(거래상대\) · DART 시장 전체 · 확인 [^\]]+ · 접수 최근 30일\] 2건/);
   assert.match(k.text, /원천: OpenDART 공시검색\(시장 전체 B·I\) ok\(812\) · 공시 원문 ok\(41\) · 이번 실행 목록 812 · 종류로 거른 후보 41 · 원문 41/);
   assert.match(k.text, /- \[신규\] A · 2026-10-26 · 국도화학 「영업양수결정\(종속회사의주요경영사항\)」 → LG화학 · 자산·영업·지분 거래 상대\n   원문 발췌: 「1\. 양수영업 ㈜LG화학 대산 BPA 생산 및 판매 사업일체」 · 금액 78,437,000,000원\(약 784억원\)\n   원문: https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=20261026800562/);
+  assert.match(k.text, /SGC E&C 「\[기재정정\]단일판매ㆍ공급계약체결\(자율공시\)」 → OCI · 공급계약 상대\n   원문 발췌: 「계약상대 OCI TOKUYAMA SEMICONDUCTOR MATERIALS Sdn\. Bhd\.」 · 금액 128,764,176,527원\([^)]+\)\n   정정: 계약금액 총액 1,014억→1,288억\(\+26\.9%\) · 큰 변경: 계약금액 총액 \+27%\n   원문: /);
   assert.match(k.text, /같은 그룹 계열사 공시 1건 접음 — include_mentions=true/);
   assert.match(k.text, /   회사 이름 미기록 「제목 미기록」\(2026-10-26 · 창에서 빠질 때까지 파일 없음\) https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=20261026900998/);
   assert.match(k.text, /   케스피온 「\[첨부정정\]주요사항보고서\(유형자산양도결정\)」\(2026-10-26 · 첨부만 고친 정정 — 본문은 원 공시\) https:/);   // 11-30

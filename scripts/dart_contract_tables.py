@@ -103,7 +103,7 @@ class CellTableParser(HTMLParser):
             table["cell"]={"value":[],"colspan":count("colspan"),
                            "rowspan":count("rowspan"),"nested":False}
         if tag in ("br","p","div") and table["cell"] is not None:
-            table["cell"]["value"].append(" ")
+            table["cell"]["value"].append("\x00")  # 줄바꿈 — text에서는 띄어쓰기, lines에서는 줄 나눔
 
     def handle_data(self,data):
         if self.stack and not self.blocked and self.stack[-1]["cell"] is not None:
@@ -117,7 +117,10 @@ class CellTableParser(HTMLParser):
         table=self.stack[-1]
         if tag in ("td","th") and table["row"] is not None and table["cell"] is not None:
             x=table["cell"]
-            x["text"]=plain("".join(x.pop("value")))
+            raw="".join(x.pop("value"))
+            x["text"]=plain(raw.replace("\x00"," "))
+            # 12-01: 한 칸에 <br>로 쌓은 값(정정 표 '2. 계약내역<br>확정 계약금액<br>계약금액 총액(원)<br>매출액 대비(%)' — SGC E&C 20261130901061)
+            x["lines"]=[v for v in (plain(seg) for seg in raw.split("\x00")) if v]
             table["row"].append(x)
             table["cell"]=None
         elif tag=="tr" and table["row"] is not None:

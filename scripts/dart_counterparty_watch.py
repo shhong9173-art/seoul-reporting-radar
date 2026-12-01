@@ -194,6 +194,26 @@ def judge(filing, docs):
     return found, role, ctx, int(amt.group(1).replace(",", "")) if amt else None
 
 
+CORRECTION = re.compile(r"정정")
+
+
+def correction_of(filing, docs):
+    """정정 공시면 (한 줄, 정정 표) — 정정 표를 못 읽으면 ('정정 — 바뀐 항목 표 못 읽음(원문 확인)', None). 정정이 아니면 (None, None).
+    12-01 운영: SGC E&C [기재정정]단일판매ㆍ공급계약(20261130901061, 계약상대 OCI TOKUYAMA SEMICONDUCTOR MATERIALS)이 '금액 약 1,287억원'으로만
+    A에 떴다 — 정정 표에는 계약금액 총액 101,433,466,057 → 128,764,176,527(+26.9%), 말레이시아 법인 계약분 1,082억 → 1,895억이 있었다."""
+    if not CORRECTION.search(filing.get("report_nm") or ""):
+        return None, None
+    from dart_filing_facts import correction, correction_short
+    try:
+        fix = correction(docs)
+    except Exception:  # noqa: BLE001 — 정정 표를 못 읽어도 거래상대 판정은 그대로
+        fix = None
+    if not fix:
+        return "정정 — 바뀐 항목 표 못 읽음(원문 확인)", None
+    big = fix.get("material") or []
+    return (correction_short(fix) + (f" · 큰 변경: {', '.join(big)}" if big else " · 큰 변경 없음(금액 ±10%·기간 90일 미만)"))[:300], fix
+
+
 def tier_of(role, amount, same_group):
     if same_group:
         return "C"
@@ -368,17 +388,21 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
         beat = found[0]
         same = bool(GROUP.get(beat) and re.search(GROUP[beat], re.sub(r"^(?:주식회사|㈜|\(주\))\s*", "", x["corp_name"])))
         tier = tier_of(role, amount, same)
+        fix_note, fix = correction_of(x, docs)
+        if fix is not None and not fix.get("material") and tier in ("A", "B"):
+            tier = {"A": "B", "B": "C"}[tier]   # 이미 낸 계약·거래를 고친 공시인데 큰 변경(금액 ±10%·기간 90일·해지)이 없다
         fid = f"dcp:{x['rcept_no']}"
         rec = {"id": fid, "company": beat, "others": found[1:], "filer": x["corp_name"], "report": re.sub(r"\s+", " ", x["report_nm"]).strip(),
                "rceptNo": x["rcept_no"], "date": x.get("rcept_dt"), "role": role, "context": re.sub(r"\s+", " ", ctx)[:260],
                "amount": amount, "tier": tier, "sameGroup": same, "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={x['rcept_no']}",
-               "firstSeen": stamp, **({"baseline": True} if first else {})}
+               **({"correction": fix_note} if fix_note else {}), "firstSeen": stamp, **({"baseline": True} if first else {})}
         known[fid] = rec
         if not first and tier in ("A", "B"):
             events.append({"id": fid, "tier": tier, "kind": f"타사 공시 · {role}", "company": beat, "filer": x["corp_name"], "report": rec["report"],
                            "detectedAt": stamp, "url": rec["url"],
                            "text": (f"{x['corp_name']} 공시 「{rec['report']}」({x.get('rcept_dt')}) — {subject_josa(beat)} {role}"
-                                    + (f" · 금액 {amount:,}원({eok(amount)})" if amount else "") + f" · 원문 「{rec['context'][:200]}」"
+                                    + (f" · 금액 {amount:,}원({eok(amount)})" if amount else "") + (f" · {fix_note}" if fix_note else "")
+                                    + f" · 원문 「{rec['context'][:200]}」"
                                     + " · 상대 회사 공시(출입처 공시 아님) — 거래 조건·시점은 원문과 출입처 확인")})
     # 공시검색 창(어제·오늘)에서 빠질 때까지 '파일 없음'이던 공시도 제목만 남긴다 — 금요일 오후 공시는 월요일 창에 없어 세 번을 못 채운다.
     # 목록을 온전히 읽은 실행에서만(목록 실패로 안 보인 공시를 빠졌다고 치지 않는다)
