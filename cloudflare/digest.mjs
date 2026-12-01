@@ -1461,7 +1461,12 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const x of docs['kr-fuel']?.freeRepair?.items ?? []) {
     if (!x.company || !['A', 'B'].includes(x.tier) || (x.baseline && !all)) continue;
     if (!recent(x.firstSeen) && !(all || String(x.date ?? '') >= cutDay)) continue;
-    const model = String(x.title ?? '').replace(/^\s*\[[^\]]*\]\s*/, '').split(/\s+-\s+|\s+/)[0];
+    // 차명 낱말: 첫 낱말이 브랜드 이름이면 다음 낱말(12-01 '[비엠더블유] BMW 523d - V 벨트' → 'BMW코리아 BMW 무상수리'로 찾던 것 → 523d)
+    const toks = String(x.title ?? '').replace(/^\s*\[[^\]]*\]\s*/, '').split(/\s+-\s+/)[0].split(/\s+/).filter(Boolean);
+    const model = toks.find((t) => !/^(BMW|MINI|벤츠|메르세데스-벤츠|Mercedes-Benz|아우디|Audi|폭스바겐|Volkswagen|혼다|Honda|현대|기아|제네시스)$/i.test(t)) ?? toks[0] ?? '';
+    // 대상 100대 미만은 한 단계 내림(A→B, B→C) — 12-01 운영: BMW 523d V 벨트 2대·740i 2대·330i 8대 무상수리가 B '미보도 후보'로 올랐다
+    const few = Number.isFinite(x.units) && x.units < 100;
+    const tier = few ? (x.tier === 'A' ? 'B' : 'C') : x.tier;
     const units = Number.isFinite(x.units) ? ` · 대상 ${x.units.toLocaleString('en-US')}대` : '';
     const body = x.detail === 'ok'
       ? `${units}${x.produced ? ` · 생산기간 ${x.produced}` : ''}${x.reason ? ` · ${x.swapped ? '원인(공지 조치 칸)' : '내용'} 「${clipAt(x.reason, 160)}」` : ''}`
@@ -1471,8 +1476,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const ut = (x.usTsb ?? [])[0];
     const usBit = um ? ` · 미국 같은 차종·부품 낱말 리콜 ${um.campaign}(접수 ${um.received ?? '?'}${Number.isFinite(um.leadDays) && um.leadDays > 0 ? `, 국내 공지보다 ${um.leadDays}일 앞` : ''} — 같은 결함인지 미확인)`
       : ut ? ` · 미국 같은 차종·부품 낱말 제조사 통신 ${ut.campaign || ut.doc}(${ut.kind} ${ut.date}${Number.isFinite(ut.leadDays) && ut.leadDays > 0 ? `, 국내 공지보다 ${ut.leadDays}일 앞` : ''} — 리콜 아님·같은 결함인지 미확인)` : '';
-    push(x.tier, FREE_REPAIR, { kind: '무상점검·수리 공지', id: x.id, date: x.date || x.firstSeen, company: x.company,
-      fact: `자동차리콜센터 무상점검·수리 공지(글 번호 ${x.no}): ${x.title}${body}${usBit} — 리콜(시정조치) 아님 · 해외 조치 시점·대상 차이와 원인은 미확인(us_recalls·회사 확인)`,
+    push(tier, FREE_REPAIR, { kind: '무상점검·수리 공지', id: x.id, date: x.date || x.firstSeen, company: x.company,
+      fact: `자동차리콜센터 무상점검·수리 공지(글 번호 ${x.no}): ${x.title}${body}${usBit}${few ? ` · 대상 100대 미만 — 등급 한 단계 내림(수집기 ${x.tier})` : ''} — 리콜(시정조치) 아님 · 해외 조치 시점·대상 차이와 원인은 미확인(us_recalls·회사 확인)`,
       url: x.url, check: hint(x.company, [model, '무상수리'], [model], model ? [model] : []) });
   }
 
