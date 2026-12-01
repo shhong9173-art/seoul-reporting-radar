@@ -233,6 +233,18 @@ MATERIAL_DAYS = 90
 CANCEL = re.compile(r"해지|해제|취소|중단|철회|파기")
 
 
+def won_item(name, before, after):
+    """원 단위 금액 칸이면 (전, 후) 정수 — 칸 이름이 '(원)'로 끝나거나 '금액'이 든 칸에 숫자만 있을 때.
+    12-01: 비에이치아이 20261118900419 정정 '확정 계약금액 70,590,720,000 → 65,413,768,000'(-7.3%)이 이름에 '(원)'이 없어
+    억·백분율 없이 숫자만 나왔고, 큰 변경(±10%) 판정에서도 빠졌다."""
+    b, a = re.sub(r"[,\s]", "", before), re.sub(r"[,\s]", "", after)
+    if not (re.fullmatch(r"\d+", b) and re.fullmatch(r"\d+", a) and int(b)):
+        return None
+    if name.endswith("(원)") or (re.search(r"금액|대금|가액", name) and int(b) >= 1_000_000 and not re.search(r"USD|달러|외화|EUR|JPY|CNY", name, re.I)):
+        return int(b), int(a)
+    return None
+
+
 def material(fix):
     """정정 중 큰 변경: 금액 ±10% 이상, 기간·종료일·예정일 90일 이상 이동, 사유에 해지·취소. 원 계약 기사가 이미 있어도
     이 변경은 새 사실일 수 있다(10-31 두산에너빌리티 영광 야월 해상풍력 EPC 정정: 계약기간 종료일 2029-07-01 → 2030-01-28)."""
@@ -241,13 +253,18 @@ def material(fix):
         out.append("사유에 소송·판결")   # '처분취소 소송'의 '취소'를 계약 해지로 읽지 않는다
     elif CANCEL.search(fix.get("reason") or ""):
         out.append("사유에 해지·취소")
+    # 같은 금액 쌍은 '(원)' 칸 하나로만 센다(SGC E&C: '확정 계약금액'·'계약금액 총액(원)'이 같은 1,014억→1,288억)
+    won_seen = {won_item(i.split(" - ")[-1], b, a) for i, b, a in fix.get("changes") or [] if i.split(" - ")[-1].endswith("(원)")} - {None}
     for item, before, after in fix.get("changes") or []:
         name = item.split(" - ")[-1]
-        b, a = re.sub(r"[,\s]", "", before), re.sub(r"[,\s]", "", after)
-        if name.endswith("(원)") and re.fullmatch(r"\d+", b) and re.fullmatch(r"\d+", a) and int(b):
-            pct = (int(a) - int(b)) / int(b) * 100
+        wi = won_item(name, before, after)
+        if wi:
+            if not name.endswith("(원)") and wi in won_seen:
+                continue
+            won_seen.add(wi)
+            pct = (wi[1] - wi[0]) / wi[0] * 100
             if abs(pct) >= MATERIAL_PCT:
-                out.append(f"{name[:-3]} {pct:+.0f}%")
+                out.append(f"{re.sub(r'[(]원[)]$', '', name)} {pct:+.0f}%")
             continue
         k1, k2 = korean_amount(before), korean_amount(after)
         if k1 and k2:  # 글로 적은 금액(10-29 현대차 가이던스 정정: 예상투자금액 17.8조원 → 16조원)
@@ -497,6 +514,7 @@ def correction_short(fix):
         k1, k2 = korean_amount(before), korean_amount(after)
         d1, d2 = as_date(before), as_date(after)
         nums = None if (d1 and d2) or (k1 and k2) else numbers_of(fix, i, before, after)
+        wi = won_item(name, before, after)
         if not name.endswith("(원)") and (digits(before), digits(after)) in won_pairs:
             continue
         if nums:
@@ -506,9 +524,10 @@ def correction_short(fix):
         rc = range_change(name, before, after)
         if rc:
             parts.append((item, rc[0]))
-        elif name.endswith("(원)") and re.fullmatch(r"\d+", b) and re.fullmatch(r"\d+", a) and int(b):
-            pct = (int(a) - int(b)) / int(b) * 100
-            parts.append((item, f"{name[:-3]} {eok(int(b))}→{eok(int(a))}({pct:+.1f}%)"))
+        elif wi:
+            pct = (wi[1] - wi[0]) / wi[0] * 100
+            won_pairs.add((digits(before), digits(after)))   # 같은 금액 쌍을 다른 '금액' 칸이 되풀이하면 한 번만
+            parts.append((item, f"{re.sub(r'[(]원[)]$', '', name)} {eok(wi[0])}→{eok(wi[1])}({pct:+.1f}%)"))
         elif k1 and k2:
             parts.append((item, f"{name} {before}→{after}({(k2 - k1) / k1 * 100:+.1f}%)"))
         elif nums:
