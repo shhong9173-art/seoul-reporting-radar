@@ -67,7 +67,7 @@ export const WATCHES = [
   { feed: 'us-epa', label: '미국 EPA 인증', tool: 'us_epa', schedule: '매일 06:20', staleHours: 60 },
   { feed: 'us-osha', label: '미국 OSHA 점검·위반', tool: 'us_litigation', schedule: '매일 06:40', staleHours: 60, retry: '매일 12:40 재시도(아침 결과가 정상이면 건너뜀)' },
   // 미국 주 환경청 허가·공고(us_state_env_watch.py): 조지아 EPD 주간 공고 PDF·앨라배마 ADEM·루이지애나 LDEQ — 출입처 미국 공장의 대기 허가 신청·제재
-  { feed: 'us-state-env', label: '미국 주 환경 허가·공고', tool: 'us_litigation', schedule: '매일 07:05', staleHours: 60 },
+  { feed: 'us-state-env', label: '미국 주 환경 허가·공고', tool: 'us_litigation', schedule: '매일 07:00', staleHours: 60 },
   { feed: 'kr-fuel', label: '국내 연비 신고', tool: 'kr_fuel', schedule: '매일 06:10', staleHours: 60 },
   { feed: 'overseas-awards', label: '해외 발주처 낙찰', tool: 'partner_filings', schedule: '평일 06:50·17:30' },
   { feed: 'kr-insolvency', label: '협력사 회생·파산', tool: 'kr_official', schedule: '평일 07:20·17:20' },
