@@ -2053,6 +2053,25 @@ test('converging signals: the new item comes first and background from one watch
   assert.equal(r3.more, 0);
 });
 
+test('겹친 신호(12-01): 새 항목 없는 지난 묶음은 대표 한 줄만, company로 좁히면 전부', async () => {
+  const env = PRIVATE().env;
+  const recent = new Date(Date.now() - 2 * 3600000).toISOString();
+  const older = new Date(Date.now() - 5 * 86400000).toISOString();
+  const post = (feed, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  await post('kr-local', { schema: 'kr_local/v1', generatedAt: recent, checks: [], items: [
+    { id: 'local:화성시:1', city: '화성시', company: '기아', tier: 'A', title: '기아 오토랜드 화성 공장 증설 관련 도시관리계획 결정', date: older.slice(0, 10), firstSeen: older, url: 'https://e/1' }] });
+  await post('kr-workforce', { schema: 'kr_workforce/v1', generatedAt: recent, month: '202610', sites: [], projects: [], checks: [], events: [
+    { id: 'wf:proj:x', kind: '새 공사 현장', tier: 'A', company: '기아', month: '202610', detectedAt: older, text: '「AutoLand 화성 기아 LW 프로젝트」 · 첫 현장 적용 2026-10-05' }] });
+  const conv = (await call('radar_today', {}, { path: `/mcp/${TOKEN}`, env, now: new Date() })).text.split('[겹친 신호')[1].split('[A · ')[0];
+  assert.match(conv, /- 기아 · 화성 — 감시 2곳/);
+  assert.doesNotMatch(conv, /새 항목 포함/);
+  assert.equal((conv.match(/ · id /g) ?? []).length, 1);   // 대표 한 줄
+  assert.match(conv, /… 새 항목 없는 지난 신호 — 1줄 접음\(company=기아로 펼치기\)/);
+  const full = (await call('radar_today', { company: '기아' }, { path: `/mcp/${TOKEN}`, env, now: new Date() })).text.split('[겹친 신호')[1].split('[A · ')[0];
+  assert.equal((full.match(/ · id /g) ?? []).length, 2);
+  assert.doesNotMatch(full, /접음/);
+});
+
 test('radar_today shows converging signals above the tiers', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 2 * 3600000).toISOString();
