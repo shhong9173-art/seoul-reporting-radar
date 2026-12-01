@@ -299,6 +299,31 @@ class Schedule(unittest.TestCase):
         self.assertEqual((ev["itcOutcome"]["phase"], ev["itcOutcome"]["korea"]), ("일몰 재심", "긍정"))
 
 
+    def test_federal_register_copy_of_a_determination_is_c_12_01(self):
+        # 12-01 운영: 701-525 판정 공고(11-23, 901574) 뒤 관보 게재본(11-30, 901988)이 다시 B로 — 앞선 공고가 있으면 C, 본문도 다시 안 읽는다
+        (ed, _, _), _ = first_run()
+        later = NOW + dt.timedelta(days=19)
+        title = "Welded Line Pipe from South Korea and Turkey; Inv. No. 701-TA-525 and 731-TA-1260-1261 (Review 2)"
+        notice = doc(901574, "Notice", "2026/11/23 12:31:00", inv="701-525", itype="Import Injury", firm="USITC", title="Determinations", ititle=title)
+        get = fake([[notice]], {}, attach={"901574": att(901574)},
+                   files={dl(901574): (200, pdf([[WELDED_TEXT.replace("“", '"').replace("”", '"')]]))})
+        ed2, _, _ = w.collect(ed, later, get=get, token=jwt(later + dt.timedelta(days=7)), sleep=NOSLEEP)
+        fr = doc(901988, "Notice", "2026/11/30 09:08:00", inv="701-525", itype="Import Injury", firm="USITC", title="F.R. Notice of Determinations", ititle=title)
+        calls = []
+        get = fake([[fr]], {}, attach={"901988": att(901988)}, files={dl(901988): (200, pdf([["x"]]))}, calls=calls)
+        ed3, events, _ = w.collect(ed2, later + dt.timedelta(days=7), get=get, token=jwt(later + dt.timedelta(days=14)), sleep=NOSLEEP)
+        rec = next(x for x in ed3["docs"] if x["id"] == "901988")
+        self.assertEqual((rec["tier"], rec["why"]), ("C", "관보 게재본 — 앞선 판정 공고(11-23 접수, 문서 901574)와 같은 판정"))
+        self.assertFalse([e for e in events if e["id"] == "edis:901988"])
+        self.assertFalse([c for c in calls if "/attachment/901988" in c[0]])
+        # 앞선 공고가 없으면(관보 게재본이 처음) 판정 공고로 읽고 B
+        ed4, events4, _ = w.collect(ed, later + dt.timedelta(days=7), get=fake([[fr]], {}, attach={"901988": att(901988)},
+                                    files={dl(901988): (200, pdf([[WELDED_TEXT.replace("“", '"').replace("”", '"')]]))}),
+                                    token=jwt(later + dt.timedelta(days=14)), sleep=NOSLEEP)
+        ev = next(e for e in events4 if e["id"] == "edis:901988")
+        self.assertEqual((ev["tier"], ev["itcOutcome"]["korea"]), ("B", "긍정"))
+
+
 class Collect(unittest.TestCase):
     def test_first_run_is_a_baseline_with_bodies_but_no_events(self):
         (ed, events, check), calls = first_run()

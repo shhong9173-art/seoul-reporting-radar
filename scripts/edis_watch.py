@@ -85,7 +85,11 @@ OUTCOME = re.compile(r"would (?:not )?be likely to lead to (?:the )?continuation
                      r"(?:is|are) (?:not )?(?:materially injured|threatened with material injury)|"
                      r"(?:no )?reasonable indication|(?:is|are) negligible", re.I)
 SNIP_V = 2   # 발췌·판정 풀이 규칙 판(바뀌면 저장된 결정 문서를 한 번 다시 읽어 고친다) — 2: 한국 조사 판정 공고의 한국산 결과(itcOutcome)
-DETERMINATION_NOTICE = re.compile(r"^\s*Determinations?\s*$", re.I)
+DETERMINATION_NOTICE = re.compile(r"^\s*(?:F\.?\s*R\.?\s+Notice\s+of\s+)?Determinations?\s*$", re.I)
+# 관보(Federal Register) 게재본: 판정 날 올라온 'Determinations' 공고를 관보에 실은 뒤 같은 조사에 다시 올린다(12-01 운영: 701-525 용접 강관
+# 2차 일몰재심 — 11-23 'Determinations'(901574), 11-30 'F.R. Notice of Determinations'(901988)가 다시 B로 떴다)
+FR_COPY = re.compile(r"^\s*F\.?\s*R\.?\s+Notice\b", re.I)
+FR_COPY_DAYS = 60
 SNIP = re.compile(r"with(?:out)? prejudice|relief|respectfully (?:request|submit|move)|should (?:be )?(?:deni|grant|revers|review)|"
                   r"refil|terminat|exclusion order|cease and desist|public interest|settle|(?:has|have) determined|determines? to|"
                   r"extend(?:s|ed|ing)? the (?:date|deadline|target)|" + OUTCOME.pattern, re.I)
@@ -168,6 +172,19 @@ def clip(s, n=280):
     head = s[max(0, d.start() - 70):d.end()]
     head = head if d.start() <= 70 else "… " + head.split(" ", 1)[-1]
     return f"{head} … {tail}"
+
+
+def fr_original(rec, docs):
+    """관보 게재본(F.R. Notice …)보다 앞서 같은 조사에 올라온 위원회 판정 공고('Determinations') — 없으면 None."""
+    try:
+        at = dt.datetime.strptime(str(rec.get("officialReceivedDate"))[:10], "%Y/%m/%d")
+    except ValueError:
+        return None
+    floor = (at - dt.timedelta(days=FR_COPY_DAYS)).strftime("%Y/%m/%d")
+    same = [x for x in docs if x.get("investigationNumber") == rec.get("investigationNumber") and x.get("id") != rec.get("id")
+            and not FR_COPY.match(x.get("documentTitle") or "") and DETERMINATION_NOTICE.match(x.get("documentTitle") or "")
+            and floor <= str(x.get("officialReceivedDate") or "")[:10] <= str(rec.get("officialReceivedDate"))[:10]]
+    return max(same, key=lambda x: x["officialReceivedDate"]) if same else None
 
 
 def outcome_of(rec, text):
@@ -384,6 +401,10 @@ def collect(prev, now, *, get, token="", watch=SEED_WATCH, sleep=time.sleep):
             continue
         seen.add(d["id"])
         inv = d["investigationNumber"]
+        if why == "한국 조사 위원회 판정" and FR_COPY.match(d["documentTitle"] or ""):
+            first = fr_original(d, out.values())
+            if first:
+                tier, why = "C", f"관보 게재본 — 앞선 판정 공고({first['officialReceivedDate'][5:10].replace('/', '-')} 접수, 문서 {first['id']})와 같은 판정"
         if tier == "A" and inv in a_invs:
             tier, why = "C", "같은 조사의 추가 제소 서류"
         if tier == "A":
