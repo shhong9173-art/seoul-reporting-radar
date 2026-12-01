@@ -114,6 +114,26 @@ class Run(unittest.TestCase):
         self.assertEqual(doc["status"], "partial")
         self.assertIn("고려아연 주총 HTTP 502", doc["checks"][0]["error"])
 
+    def test_rationale_list_shape_and_old_records(self):
+        # 12-01 첫 실행: voterRationale이 [{'publicRationaleOutgoing': '…'}] 꼴 목록으로 왔다 — 글만 남긴다
+        why = [{"publicRationaleOutgoing": "Mergers, acquisitions and other corporate transactions should maximise\u202fshareholder returns."}]
+        votes = {"9001": [vote("1", "Approve Split-Off Agreement", "For", "Against", why=why)], "9002": [], "8001": HM_ANNUAL}
+        get, _ = routes(votes=votes)
+        doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None, config=CFG)
+        rec = next(m for m in doc["meetings"] if str(m["id"]) == "9001")
+        self.assertEqual(rec["contrary"][0]["why"], "Mergers, acquisitions and other corporate transactions should maximise shareholder returns.")
+        # 앞선 실행이 str(목록)으로 저장한 사유(잘린 것)와 항목 글도 고친다
+        old = {"schema": w.SCHEMA, "baselineAt": "2026-12-01T16:06:00+09:00",
+               "meetings": [{"id": "6001", "date": "2026-09-09", "items": 1, "against": 1, "soft": 0, "sig": "1:1:0",
+                             "contrary": [{"no": "1", "why": str(why)[:60]}]}],
+               "events": [{"id": "nbim:6001:1:1:0", "text": "… 사유 「[{'publicRationaleOutgoing': 'Mergers, acq」 …"}]}
+        doc2 = w.run(NOW, old, key="k", get=get, sleep=lambda s: None, config=CFG)
+        rec2 = next(m for m in doc2["meetings"] if str(m["id"]) == "6001")
+        self.assertEqual(rec2["contrary"][0]["why"], "Mergers, acquisitions and othe")
+        self.assertNotIn("publicRationale", next(e for e in doc2["events"] if e["id"] == "nbim:6001:1:1:0")["text"])
+        self.assertEqual(w.rationale(None), "")
+        self.assertEqual(w.rationale("Board independence concerns"), "Board independence concerns")
+
 
 if __name__ == "__main__":
     unittest.main()

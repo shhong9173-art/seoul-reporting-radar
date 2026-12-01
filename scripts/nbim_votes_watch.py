@@ -70,6 +70,46 @@ def contrary(vote):
     return None
 
 
+def rationale(raw):
+    """voterRationale은 글이 아니라 [{'publicRationaleOutgoing': '…'}] 꼴 목록으로 온다(12-01 첫 실행에서 확인) — 글만 꺼낸다.
+    예전 실행이 목록을 그대로 str()로 저장한 값('[{'publicRationaleOutgoing': '…' 꼴, 잘린 것 포함)도 글로 되돌린다."""
+    out = []
+
+    def walk(x):
+        if isinstance(x, dict):
+            for k in ("publicRationaleOutgoing", "publicRationale", "rationale", "text"):
+                if x.get(k):
+                    walk(x[k])
+                    return
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, (list, tuple)):
+            for v in x:
+                walk(v)
+        elif x is not None:
+            text = str(x)
+            m = re.match(r"^\s*\[\s*\{\s*'[A-Za-z]+'\s*:\s*['\"](.*?)(?:['\"]\s*\}\s*\])?\s*$", text, re.S)
+            parts = re.split(r"['\"]\s*\}\s*,\s*\{\s*'[A-Za-z]+'\s*:\s*['\"]", m.group(1)) if m else [text]
+            for t in parts:
+                t = re.sub(r"\s+", " ", t.replace("\\u202f", " ").replace("\\xa0", " ").replace("\u202f", " ")).strip()
+                if t and t not in out:
+                    out.append(t)
+
+    walk(raw)
+    return " / ".join(out)
+
+
+def _clean_old(meetings, events):
+    """앞선 실행이 남긴 목록 꼴 사유를 글로 고친다(저장소의 지난 기록 — 다시 읽지 않는 주총도)."""
+    for m in meetings.values():
+        for c in m.get("contrary") or []:
+            if isinstance(c, dict) and c.get("why"):
+                c["why"] = rationale(c["why"])[:400]
+    for e in events:
+        if isinstance(e, dict) and "[{'" in str(e.get("text") or ""):
+            e["text"] = re.sub(r"\[\{'[A-Za-z]+':\s*['\"]", "", e["text"]).replace("\\u202f", " ")
+
+
 def get_json(get, path, key):
     r = get(BASE + path, headers={"x-api-key": key, "Accept": "application/json", "User-Agent": UA}, timeout=60)
     if r.status_code != 200:
@@ -92,7 +132,7 @@ def summarize(meeting, votes, beat, related, *, now):
     return {"against": len(against), "soft": len(soft), "items": len(votes), "ahead": ahead, "tier": tier,
             "contrary": [{"no": str(v.get("proposalNumber") or v.get("proposalSequence") or ""), "text": str(v.get("proposalText") or "")[:200],
                           "proponent": str(v.get("proponent") or ""), "mgmt": str(v.get("managementRec") or ""), "vote": str(v.get("voteInstruction") or ""),
-                          "why": str(v.get("voterRationale") or "")[:300]} for v in against + soft][:12]}
+                          "why": rationale(v.get("voterRationale"))[:400]} for v in against + soft][:12]}
 
 
 def event_text(rec):
@@ -124,6 +164,7 @@ def run(now, previous=None, *, key, get=None, sleep=time.sleep, config=None):
     errors, missing = [], []
     meetings = {str(m["id"]): m for m in prev.get("meetings") or [] if isinstance(m, dict) and m.get("id")}
     events = list(prev.get("events") or [])
+    _clean_old(meetings, events)
     have = {e.get("id") for e in events}
     companies = []
     targets = [(b, c, False) for b, c in (cfg.get("companies") or {}).items()] + [(b, c, True) for b, c in (cfg.get("related") or {}).items()]
