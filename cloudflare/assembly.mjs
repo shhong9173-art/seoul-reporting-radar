@@ -6,23 +6,28 @@ const KST_MS = 9 * 3600000;
 const has = (q, ...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q.toLowerCase()));
 
 // Same law, same day, same kind → one line (several lawmakers often file amendments to one law together).
+// 12-01: 소관위가 같은 법 개정안 여럿을 위원장 대안으로 합친 날('소관위 처리(대안반영폐기)')도 한 줄 — radar_today B에 관세법 개정안
+// 대안반영폐기가 문진석·최기상 두 줄로 떴다(같은 대안). 한 건뿐이면 예전 id(bills:종류|의안ID)를 그대로 쓴다(처리 장부와 이어지게).
+const ALT_MERGED = /대안반영폐기/;
 export function groupBillEvents(doc, { since = '', all = false } = {}) {
   const bills = new Map((doc?.bills ?? []).map((b) => [b.id, b]));
   const groups = new Map();
   for (const e of doc?.events ?? []) {
     if (!all && String(e.detectedAt ?? '') < since) continue;
     const b = bills.get(e.billId) ?? {};
-    const key = e.kind === '발의' ? `발의|${e.law}|${e.date}` : `${e.kind}|${e.billId}`;
-    const g = groups.get(key) ?? { id: `bills:${key}`, kind: e.kind, law: e.law, date: e.date, core: e.core ?? null, detectedAt: e.detectedAt,
+    const byLaw = e.kind === '발의' || ALT_MERGED.test(String(e.kind ?? ''));
+    const key = byLaw ? `${e.kind}|${e.law}|${e.date}` : `${e.kind}|${e.billId}`;
+    const g = groups.get(key) ?? { id: `bills:${key}`, single: `bills:${e.kind}|${e.billId}`, kind: e.kind, law: e.law, date: e.date, core: e.core ?? null, detectedAt: e.detectedAt,
       leads: [], names: new Set(), urls: [], committee: b.committee ?? null, from: e.from ?? null, count: 0 };
     g.count += 1;
+    if (g.count > 1 && (e.from ?? null) !== g.from) g.from = null;   // 직전 단계가 법안마다 다르면 적지 않는다
     if (e.lead && !g.leads.includes(e.lead)) g.leads.push(e.lead);
     if (b.name) g.names.add(b.name);
     if (b.url) g.urls.push(b.url);
     if (String(e.detectedAt) > String(g.detectedAt)) g.detectedAt = e.detectedAt;
     groups.set(key, g);
   }
-  return [...groups.values()].map((g) => ({ ...g, names: [...g.names] }));
+  return [...groups.values()].map(({ single, ...g }) => ({ ...g, id: g.kind !== '발의' && g.count === 1 ? single : g.id, names: [...g.names] }));
 }
 
 // 행정 명칭·체제 정비만 하는 법안(11-27 B: 「전남광주통합특별시 설치에 따른 지방행정체제 개편 반영을 위한 원자력안전위원회 소관
@@ -35,7 +40,8 @@ export function adminCleanupBill(g) {
 export function billLine(g) {
   const who = g.leads.length ? ` — ${g.leads.slice(0, 4).join('·')}${g.leads.length > 4 ? ` 외 ${g.leads.length - 4}` : ''} 대표발의` : '';
   if (g.kind === '발의') return `법안 발의: ${g.names[0] ?? g.law}${g.count > 1 ? ` 등 ${g.count}건` : ''}${who}`;
-  return `법안 ${g.kind}: ${g.names[0] ?? g.law}${g.from ? ` (직전 ${g.from})` : ''}${who}`;
+  const merged = ALT_MERGED.test(String(g.kind ?? '')) ? ' · 위원장 대안에 합쳐짐(대안이 법사위로 — 내용은 대안 원문)' : '';
+  return `법안 ${g.kind}: ${g.names[0] ?? g.law}${g.count > 1 ? ` 등 ${g.count}건` : ''}${g.from ? ` (직전 ${g.from})` : ''}${who}${merged}`;
 }
 
 export async function assemblyBills(ctx, args) {

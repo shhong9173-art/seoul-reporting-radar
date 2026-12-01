@@ -3052,6 +3052,21 @@ test('assembly bills: same-law same-day filings are one line, core laws are B, s
   assert.equal(bill.check.names, undefined);  // 줄임말 없는 법은 그대로
   const steel = items.items.find((x) => x.id.startsWith('bills:') && x.fact.includes('철강산업'));
   assert.deepEqual([steel.check.who, steel.check.names.at(-1)], ['K-스틸법', '철강산업 경쟁력 강화 및 탄소중립 전환을 위한 특별법']);
+  // 12-01: 같은 법 개정안 여럿이 같은 날 위원장 대안에 합쳐지면(대안반영폐기) 한 줄. 한 건이면 예전 id 그대로
+  const alt = { ...doc, bills: [...doc.bills, b('PRC_T1', '관세법 일부개정법률안', '관세법', '2026-09-01', { core: '통상·산업', lead: '문진석', stageIndex: 3, stage: '소관위 처리(대안반영폐기)' }),
+    b('PRC_T2', '관세법 일부개정법률안', '관세법', '2026-09-10', { core: '통상·산업', lead: '최기상', stageIndex: 3, stage: '소관위 처리(대안반영폐기)' }),
+    b('PRC_U1', '대외무역법 일부개정법률안', '대외무역법', '2026-09-10', { core: '통상·산업', lead: '김무역', stageIndex: 3, stage: '소관위 처리(대안반영폐기)' })],
+  events: [...doc.events, { id: 'bill:PRC_T1:소관위 처리(대안반영폐기)', billId: 'PRC_T1', kind: '소관위 처리(대안반영폐기)', detectedAt: '2026-10-26T08:40:00+09:00', date: '2026-10-26', core: '통상·산업', law: '관세법', lead: '문진석', from: '소관위 상정' },
+    { id: 'bill:PRC_T2:소관위 처리(대안반영폐기)', billId: 'PRC_T2', kind: '소관위 처리(대안반영폐기)', detectedAt: '2026-10-26T08:40:00+09:00', date: '2026-10-26', core: '통상·산업', law: '관세법', lead: '최기상', from: '소관위 회부' },
+    { id: 'bill:PRC_U1:소관위 처리(대안반영폐기)', billId: 'PRC_U1', kind: '소관위 처리(대안반영폐기)', detectedAt: '2026-10-26T08:40:00+09:00', date: '2026-10-26', core: '통상·산업', law: '대외무역법', lead: '김무역', from: '소관위 상정' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/assembly-bills', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(alt) }), env, {})).status, 200);
+  const ra = (await call('radar_today', { include_minor: true }, opts)).text.split('[B · ')[1].split('[C · ')[0];
+  assert.match(ra, /법안 소관위 처리\(대안반영폐기\): 관세법 일부개정법률안 등 2건 — 문진석·최기상 대표발의 · 위원장 대안에 합쳐짐\(대안이 법사위로 — 내용은 대안 원문\)/);
+  assert.equal((ra.match(/관세법 일부개정법률안/g) ?? []).length, 1);
+  assert.match(ra, /법안 소관위 처리\(대안반영폐기\): 대외무역법 일부개정법률안 \(직전 소관위 상정\) — 김무역 대표발의/);
+  const altItems = (await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=168', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-10-26T01:00:00Z') })).json()).items;
+  assert.ok(altItems.find((x) => x.id === 'bills:소관위 처리(대안반영폐기)|관세법|2026-10-26'));
+  assert.ok(altItems.find((x) => x.id === 'bills:소관위 처리(대안반영폐기)|PRC_U1'));   // 한 건은 예전 id
   assert.deepEqual(dueAt(new Date('2026-10-27T23:40:00Z')), ['assembly-bills.yml']);  // Wed 08:40 KST
   assert.deepEqual(dueAt(new Date('2026-10-28T08:40:00Z')), ['earnings-compare.yml', 'assembly-bills.yml', 'dart-beat-monitor.yml']);  // Wed 17:40 KST(실적 업종 비교 11-04 추가)
 });
