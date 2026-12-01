@@ -128,8 +128,10 @@ BEAT_RE = [(re.compile(r"(?<![a-z0-9])" + p, re.I), ko) for p, ko in BEAT_EN]
 # (11-03 운영: Just Auto — 실제는 포스코퓨처엠·LG에너지솔루션 예비 계약인데 '포스코' 외신 B로 떴다). 본문 첫 400자에 계열사 이름이 나오면
 # 그 계열사를 적어 둔다 — 레이더는 참고(C)로 내리고 '출입처 외일 수 있음'을 붙인다(빼지는 않는다: 그룹 기사일 수도 있다).
 AFFILIATE_LEAD = {
+    # 12-01 운영: electrive·Automotive World 「Altilium … POSCO HY Clean Metal」(포스코홀딩스·화유 합작 재활용 법인)이 '포스코' B로 떴다
+    # — 셋째 칸은 한국어 요약에서 찾을 낱말(요약은 「포스코(POSCO) HY클린메탈」처럼 띄어 적는다)
     "포스코": [(r"posco\s+future\s*m", "포스코퓨처엠"), (r"posco\s+international", "포스코인터내셔널"), (r"posco\s+e&c", "포스코이앤씨"),
-             (r"posco\s+dx", "포스코DX")],
+             (r"posco\s+dx", "포스코DX"), (r"posco\s+hy\s*clean\s*metal", "포스코HY클린메탈", r"HY\s?클린\s?메탈")],
     "LG화학": [(r"lg energy solution|\blges\b", "LG에너지솔루션")],
     "SK이노베이션": [(r"\bsk on\b", "SK온"), (r"\bsk energy\b", "SK에너지"), (r"sk geo\s?centric", "SK지오센트릭"), (r"\bsk e&s\b", "SK E&S")],
     "현대차": [(r"hyundai rotem", "현대로템"), (r"hyundai glovis", "현대글로비스"), (r"hyundai transys", "현대트랜시스"),
@@ -146,8 +148,9 @@ def affiliate_lead(companies: list[str], text: str, ko_summary: str = "") -> lis
     ko = (ko_summary or "")[:150]
     out = []
     for c in companies or []:
-        for rx, name in AFFILIATE_LEAD.get(c, []):
-            if (re.search(rx, lead) or any(n and n in ko for n in name.split("·"))) and name not in out:
+        for rx, name, *ko_rx in AFFILIATE_LEAD.get(c, []):
+            in_ko = re.search(ko_rx[0], ko) if ko_rx else any(n and n in ko for n in name.split("·"))
+            if (re.search(rx, lead) or in_ko) and name not in out:
                 out.append(name)
                 break
     return out

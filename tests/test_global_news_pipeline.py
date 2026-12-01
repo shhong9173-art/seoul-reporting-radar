@@ -199,6 +199,10 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         ko = "포스코그룹의 화학소재 전문기업 포스코퓨처엠이 LG에너지솔루션과 7년간 72만t의 배터리 소재를 공급하는 예비 계약을 체결했다."
         self.assertEqual(gc.affiliate_lead(["포스코"], "", ko), ["포스코퓨처엠"])
         self.assertEqual(gc.affiliate_lead(["현대차"], "", "현대차는 인도 푸네 공장에서 ... " + "가" * 200 + " 현대글로비스"), [])   # 150자 밖
+        # 12-01 운영: 포스코홀딩스·화유 합작 재활용 법인(영어 본문·한국어 요약 둘 다)
+        self.assertEqual(gc.affiliate_lead(["포스코"], "Altilium and Marubeni line up POSCO HY Clean Metal deal for UK recycled black mass"), ["포스코HY클린메탈"])
+        self.assertEqual(gc.affiliate_lead(["포스코"], "", "영국 배터리 재활용업체 알틸리움이 일본의 마루베니와 한국의 포스코(POSCO) HY클린메탈과 의향서를 체결했다."),
+                         ["포스코HY클린메탈"])
 
     def test_check_terms_from_korean_title(self):
         self.assertEqual(gc.check_terms("두산, 뉴스케일 소형모듈원전 상부 원자로 용기 제작",["두산에너빌리티"]),["원자로"])
