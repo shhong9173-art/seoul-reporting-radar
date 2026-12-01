@@ -18,39 +18,23 @@ jobs:
           NB: ${{ secrets.NBIM_API_KEY }}
         run: |
           python - <<'PY'
-          import os, json, re, time, requests
+          import os, json, re, time, requests, urllib.parse as up
           key = os.environ["NB"].strip()
           B = "https://vd.a.nbim.no"
           H = {"x-api-key": key, "Accept": "application/json"}
-          def shape(v, depth=0):
-              if isinstance(v, dict):
-                  return {k: shape(x, depth + 1) if depth < 4 else type(x).__name__ for k, x in list(v.items())[:30]}
-              if isinstance(v, list):
-                  return [f"list[{len(v)}]", shape(v[0], depth + 1) if v else None]
-              return type(v).__name__
-          names = [c["n"] for c in requests.get(B + "/v1/ds/companies", headers=H, timeout=60).json()["dscompanies"]["companies"]]
-          pat = re.compile(r"hyundai|kia corp|posco|korea zinc|lg chem|lotte chem|s-oil|sk innovation|ls electric|ls corp|ls cable|hd hyundai|hyosung|doosan|hankook tire|kumho|nexen|oci |oci$|hanwha sol|gs holdings|gs engineering|seah|dongkuk|korea electric|kepco|young ?poong|hl mando|kg steel|ecopro|lg energy|sk on|samsung sdi|taekwang|dl chem|hyundai wia|mobis", re.I)
-          hits = sorted(n for n in names if pat.search(n))
-          print("NAMES", len(names), "matched", len(hits))
-          for n in hits: print("  N:", n)
-          time.sleep(1)
-          r = requests.get(B + "/v1/query/company/POSCO%20Holdings", headers=H, timeout=60).json()
-          mid = r["companies"][0]["meetings"][0]["meetingId"]
-          print("MEETINGS", [(m["meetingDate"], m["meetingType"]) for m in r["companies"][0]["meetings"]])
-          time.sleep(1)
-          m = requests.get(B + f"/v1/query/meeting/{mid}", headers=H, timeout=60)
-          print("MEETING", m.status_code, len(m.content))
-          j = m.json()
-          print("  shape:", json.dumps(shape(j), ensure_ascii=False)[:2500])
-          # first proposal sample values (public NBIM voting record)
-          def first_list(o):
-              if isinstance(o, list): return o
-              if isinstance(o, dict):
-                  for v in o.values():
-                      x = first_list(v)
-                      if x: return x
-              return None
-          time.sleep(1)
-          r2 = requests.get(B + "/v1/query/isin/KR7005490008", headers=H, timeout=60).json()
-          print("ISIN POSCO", json.dumps(shape(r2), ensure_ascii=False)[:300], str(r2.get("message"))[:80])
+          for name in ["POSCO Holdings, Inc.", "Hyundai Motor Co.", "Korea Zinc Co., Ltd.", "LG Chem Ltd.", "S-Oil Corp.", "Young Poong Corp."]:
+              r = requests.get(B + "/v1/query/company/" + up.quote(name, safe=""), headers=H, timeout=60)
+              j = r.json()
+              cs = j.get("companies") if isinstance(j.get("companies"), list) else []
+              for c in cs:
+                  ms = c.get("meetings") or []
+                  dates = sorted(m["meetingDate"][:10] for m in ms)
+                  print("CO", repr(name), "->", repr(c.get("name")), c.get("country"), "id", c.get("id"), "ticker", c.get("Ticker"), "isin?", bool(c.get("isin")), "meetings", len(ms), "first", dates[:1], "last", dates[-3:])
+              if not cs: print("CO", repr(name), r.status_code, str(j.get("message"))[:60])
+              time.sleep(0.8)
+          t = requests.get(B + "/v1/ds/tickers", headers=H, timeout=60).json()["dstickers"]["companies"]
+          ks = [x["t"] for x in t if re.search(r"KS|KP|KQ|\.KS", x["t"])][:8]
+          print("TICKER SAMPLE", ks, "total", len(t))
+          r = requests.get(B + "/v1/query/ticker/" + up.quote("005380 KS", safe=""), headers=H, timeout=60).json()
+          print("TICKER 005380 KS", str(r.get("message"))[:60], type(r.get("companies")).__name__)
           PY
