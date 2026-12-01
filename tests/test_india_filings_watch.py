@@ -184,6 +184,12 @@ class RoutineNotices(unittest.TestCase):
         self.assertEqual(t("Statement of Investor Complaints for the quarter"), "C")
         self.assertEqual(t("Hyundai Motor India Limited has informed the Exchange regarding capacity expansion at Talegaon plant."), "A")
         self.assertEqual(t("Outcome of Board Meeting held on November 04, 2026", "Outcome of Board Meeting"), "B")
+        # 12-01: 매달 1일 판매 보도자료는 참고(C) — 보도자료라도 판매 실적이 아닌 것은 그대로 B
+        sales = ('Hyundai Motor India Limited has informed the Exchange regarding a press release dated December 01, 2026, titled '
+                 '"Hyundai Motor India Limited Achieves Total Monthly Sales of 70,550 units in November 20')
+        self.assertEqual(t(sales, "Press Release"), "C")
+        self.assertEqual(t("Hyundai Motor India Limited has informed the Exchange regarding a press release titled \"HMIL launches new Venue\"",
+                           "Press Release"), "B")
         # 규칙 전에 B로 저장된 공시(11-20)는 다음 실행에서 C로 다시 매긴다(이벤트 등급도)
         fid = "nse:HMILNSE_20112026100624_ChangeRTAOFFICE.pdf"
         desc = "Hyundai Motor India Limited has informed the Exchange regarding 'Intimation Regarding The Change In the address of the Corporate Office of the RTA"
