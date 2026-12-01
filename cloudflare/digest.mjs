@@ -394,6 +394,10 @@ export function motirTradeHint(title) {
   return items.length ? hint(items[0], [word, '무역위원회'], [], [], [...new Set(items)]) : undefined;
 }
 // either: 같은 품목의 다른 이름(11-19 '열연'·'후판') — 보도 대조가 이름마다 따로 찾는다(scoop_screen.queries). 기사 제목에는 must 중 하나만 있으면 된다
+// 번역 제목에 '국내'가 있는데 원제에 한국·국내를 뜻하는 말이 없으면 true(12-01)
+export function domesticSlip(ko, en) {
+  return /국내/.test(String(ko ?? '')) && !/\b(?:korea|korean|seoul|domestic|home market|local market)\b/i.test(String(en ?? ''));
+}
 export function hint(who, terms, places = [], must = [], names = [], either = []) {
   const subject = String(who ?? '').split('·')[0].replace(/\(.*?\)/g, '').trim();
   const t = [...new Set(terms.filter(Boolean).map(String))];
@@ -1348,6 +1352,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         + `외신 ${x.source ?? ''} 「${x.koTitle || x.title}」${x.koSummary ? ` — ${clipAt(x.koSummary, 220)}` : ''} · 원제 "${clipAt(x.title ?? '', 140)}" (AI 번역·요약 — 원문 확인)`
         // AI가 받은 영어(제목·RSS 발췌)에서 같은 값을 못 찾은 숫자 — 지어냈거나 환산했거나 표기가 달라 못 맞춘 것(global_news_pipeline.check_numbers)
         + (Array.isArray(x.numbersNotInSource) && x.numbersNotInSource.length ? ` · ⚠ 원문 발췌에 없는 숫자: ${x.numbersNotInSource.slice(0, 4).join(', ')} — 기사에 쓰기 전 원문 대조` : '')
+        // 12-01: 번역 제목의 '국내'가 원문의 한국이 아닐 수 있다(InsideEVs 'But You Can't Have It' → '국내 출시 계획 없어' — 미국 독자 기준)
+        + (domesticSlip(x.koTitle, x.title) ? " · ⚠ 번역 제목의 '국내'는 원문에 없는 말 — 외신 독자 기준(미국 등)일 수 있음, 한국 얘기인지 원문 확인" : '')
         // 외화 금액의 원화(11-11): 한국은행 매매기준율로 코드가 계산(달러·유로·엔·파운드·위안). 기사에 쓸 땐 작성일 환율로 다시
         + gbKrw(x.krw)
         // 게재 사흘 넘게 뒤에 처음 잡힌 기사(출입처 이름 검색은 7일 전 기사까지 읽는다) — 11-22 운영: upi 11-17 고려아연 기사가 11-21 이후 '새 항목' B
