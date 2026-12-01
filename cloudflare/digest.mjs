@@ -1308,7 +1308,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const at = (c) => (ko.includes(c) ? ko.indexOf(c) : (x.titleCompanies ?? []).includes(c) ? 5000 : 9999);
     const ordered = [...companies].sort((a, b) => at(a) - at(b));
     const terms = affiliate.length || bodyOnly ? [] : (x.checkTerms ?? []).slice(0, 2);
-    push(terms.length ? 'B' : 'C', W['global-beat'], { kind: '출입처 외신', id: x.id, date: x.published, company: ordered.join('·'),
+    // 12-01: 게재 닷새 넘게 뒤에 처음 잡힌 외신은 참고(C) — upi·Quantum 11-25 '포스코 셰일가스 인수 완료'가 12-01 B로 떴고(국내 11-24 보도),
+    // B 34건 가운데 늦게 잡힌 외신이 셋이었다. 사흘~닷새는 그대로 B(늦게 잡힘 표시)
+    const lateDays = (Date.parse(x.firstSeen) - Date.parse(x.published)) / 86400000;
+    push(terms.length && !(lateDays > 5) ? 'B' : 'C', W['global-beat'], { kind: '출입처 외신', id: x.id, date: x.published, company: ordered.join('·'),
       fact: (affiliate.length ? `⚠ 본문 첫머리 주체가 계열사(${affiliate.join('·')}) — 출입처 외일 수 있음 · ` : '')
         + (bodyOnly ? `⚠ 출입처 이름(${companies.join('·')})이 제목엔 없고 본문에만 — 다른 회사 기사일 수 있음 · ` : '')
         + `외신 ${x.source ?? ''} 「${x.koTitle || x.title}」${x.koSummary ? ` — ${clipAt(x.koSummary, 220)}` : ''} · 원제 "${clipAt(x.title ?? '', 140)}" (AI 번역·요약 — 원문 확인)`

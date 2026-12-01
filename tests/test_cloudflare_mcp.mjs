@@ -4316,7 +4316,10 @@ test('출입처 외신 (global-beat): event words → B with press-check hint, n
       beatCompanies: ['금호타이어'], titleCompanies: ['금호타이어'], checkTerms: ['보조금', '공장'] }),
     // 11-22 운영: 게재 나흘 뒤에 처음 잡힌 기사(출입처 이름 검색은 7일 전까지 읽음)
     it('gl:late', { title: 'Korea Zinc secures U.S. power supply for smelter', koTitle: '고려아연, 제련소 미국 전력 공급 확보', beatCompanies: ['고려아연'], titleCompanies: ['고려아연'],
-      checkTerms: ['제련소'], published: new Date(Date.parse(now) - 4.5 * 86400000).toISOString() })] };
+      checkTerms: ['제련소'], published: new Date(Date.parse(now) - 4.5 * 86400000).toISOString() }),
+    // 12-01 운영: 게재 엿새 뒤에 처음 잡힌 기사는 참고(C) — upi '포스코 셰일가스 인수 완료'(11-25 → 12-01)
+    it('gl:later', { title: 'POSCO completes $550M U.S. shale gas deal', koTitle: '포스코, 5억5000만달러 규모 미국 셰일가스 사업 인수 완료', beatCompanies: ['포스코'], titleCompanies: ['포스코'],
+      checkTerms: ['인수'], published: new Date(Date.parse(now) - 6.2 * 86400000).toISOString() })] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/global-beat', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', { include_minor: true }, opts);
   const b = r.text.split('[B · ')[1].split('[C · ')[0];
@@ -4327,6 +4330,8 @@ test('출입처 외신 (global-beat): event words → B with press-check hint, n
   assert.doesNotMatch(r.text, /출입처 외신: /);   // 수집 상태 정상
   assert.match(b, /고려아연, 제련소 미국 전력 공급 확보[^\n]*\(AI 번역·요약 — 원문 확인\) · 레이더가 처음 본 날 \d\d-\d\d\(게재 4일 뒤 — 외신 검색에 늦게 잡힘\)/);
   assert.equal((b.match(/외신 검색에 늦게 잡힘/g) ?? []).length, 1);   // 같은 날 잡힌 기사엔 없음
+  assert.doesNotMatch(b, /셰일가스/);
+  assert.match(r.text.split('[C · ')[1], /포스코, 5억5000만달러 규모 미국 셰일가스 사업 인수 완료[^\n]*게재 6일 뒤 — 외신 검색에 늦게 잡힘/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hit = items.items.find((x) => x.id === 'gl:a');
   assert.deepEqual([hit.tier, hit.check.who, hit.check.terms, hit.check.alts['원자로'].includes('SMR')], ['B', '두산에너빌리티', ['원자로'], true]);
