@@ -1,0 +1,64 @@
+name: Probe contract info (temporary)
+on:
+  push:
+    branches: [probe/keys]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "requests>=2.31,<3"
+      - name: Contract info service reachability (status/codes/field names only)
+        env:
+          K1: ${{ secrets.DATA_GO_KR_KEY }}
+          K2: ${{ secrets.G2B_API_KEY }}
+          NB: ${{ secrets.NBIM_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os, json, time, requests
+          print("NBIM key present:", bool(os.environ.get("NB","").strip()))
+          keys = [("DATA_GO_KR_KEY", os.environ.get("K1","").strip()), ("G2B_API_KEY", os.environ.get("K2","").strip())]
+          print("keys present:", [(n, bool(k)) for n, k in keys])
+          ops = {
+            "getCntrctInfoListThng": {"inqryDiv": "1", "inqryBgnDt": "202611300000", "inqryEndDt": "202611302359"},
+            "getCntrctInfoListThngPPSSrch": {"inqryDiv": "1", "inqryBgnDate": "20261124", "inqryEndDate": "20261130"},
+            "getCntrctInfoListCnstwk": {"inqryDiv": "1", "inqryBgnDt": "202611300000", "inqryEndDt": "202611302359"},
+            "getCntrctInfoListServc": {"inqryDiv": "1", "inqryBgnDt": "202611300000", "inqryEndDt": "202611302359"},
+          }
+          def show(tag, r):
+              ct = r.headers.get("content-type", "")
+              code = msg = total = None; fields = []
+              try:
+                  d = r.json()
+                  h = (d.get("response") or {}).get("header") or d.get("header") or {}
+                  b = (d.get("response") or {}).get("body") or {}
+                  code, msg, total = h.get("resultCode"), str(h.get("resultMsg",""))[:80], b.get("totalCount")
+                  items = b.get("items")
+                  if isinstance(items, dict): items = items.get("item")
+                  if isinstance(items, dict): items = [items]
+                  if items: fields = sorted(items[0].keys())
+              except Exception:
+                  import re
+                  m = re.search(r"<returnAuthMsg>([^<]*)|<resultMsg>([^<]*)", r.text)
+                  msg = (m.group(1) or m.group(2))[:80] if m else r.text[:60].replace("\n"," ")
+              print(tag, r.status_code, ct[:30], "code", code, "msg", msg, "total", total, "fields", fields)
+          for base in ("CntrctInfoService", "CntrctInfoService01"):
+              for name, key in keys:
+                  if not key: continue
+                  ok = False
+                  for op, p in ops.items():
+                      url = f"https://apis.data.go.kr/1230000/ao/{base}/{op}"
+                      try:
+                          r = requests.get(url, params={"serviceKey": key, "pageNo": 1, "numOfRows": 2, "type": "json", **p}, timeout=30)
+                          show(f"{base}/{op} [{name}]", r)
+                          ok = ok or r.status_code == 200
+                      except Exception as e:
+                          print(f"{base}/{op} [{name}] ERR", type(e).__name__)
+                      time.sleep(1.5)
+                      if not ok: break
+          PY
