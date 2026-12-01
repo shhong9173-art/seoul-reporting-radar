@@ -2611,7 +2611,7 @@ export async function krSignals(ctx, args) {
   const limit = clampInt(args.limit, 1, 60, 15);
   const checks = doc.checks ?? [];
   const bad = checks.filter((c) => c.status !== 'ok');
-  const out = [`국내 신호(공정위 의결서·심의안건·보도자료·한전 전자입찰·나라장터 낙찰·국민연금 의결권·부처 보도자료·원자재 가격) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+  const out = [`국내 신호(공정위 의결서·심의안건·보도자료·한전 전자입찰·나라장터 낙찰·계약·국민연금 의결권·부처 보도자료·원자재 가격) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
     `질의 ${checks.length - bad.length}/${checks.length} 정상${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.source}(${c.error ?? c.status}${c.pending ? `, 전문 대기 ${c.pending}건` : ''})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   if (!section || section === 'ftc') {
