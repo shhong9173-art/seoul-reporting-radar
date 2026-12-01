@@ -2623,7 +2623,17 @@ export function otherCorpNote(o) {
 
 // 12-01: 노르웨이 국부펀드(NBIM) 의결권(nbim-votes, nbim_votes_watch.py) — 출입처 주총 안건별 회사 권고와 다른 표·반대 사유(영문 원문).
 // NBIM은 주총 전에 투표 의사를 공개한다. kr_signals section=nps(국민연금 의결권) 아래에 붙인다
-export function nbimSection(doc, q = '', limit = 4, ctx = null, days = 120) {
+// 12-01: 같은 주총의 국민연금 표를 옆에 붙인다(블로터 11-23 [단독] 'NBIM 현대모비스 분할 반대', 뒤이은 기사들이 '국부펀드 반대·국민연금 기권'으로 묶었다)
+export function npsBeside(m, nps) {
+  if (!Array.isArray(nps) || !(m.against || m.soft)) return [];
+  const x = nps.find((v) => String(v.meetingDate ?? '') === String(m.date ?? '') && (v.companies ?? []).includes(m.beat));
+  if (!x) return [`   같은 주총 국민연금 공개 기록: 아직 없음(주총 뒤 게시가 많음 — 미확인, 0건 아님)`];
+  const odd = (x.agenda ?? []).filter((a) => a.vote !== '찬성');
+  const a = odd[0];
+  return [`   같은 주총 국민연금(기금운용본부 공개): ${(x.votes ?? []).join('·') || '표 미확인'}${a ? ` — ${a.no} ${a.title}: ${a.vote}${a.reason ? ` 「${a.reason}」` : ''}` : ''}${odd.length > 1 ? ` 외 ${odd.length - 1}건` : ''}`];
+}
+
+export function nbimSection(doc, q = '', limit = 4, ctx = null, days = 120, nps = null) {
   if (!doc) return ['\n[노르웨이 국부펀드(NBIM) 의결권] 아직 수집 전 — 미확인(0건 아님)'];
   const c = (doc.checks ?? [])[0] ?? {};
   const span = Math.max(Math.min(days, 400), 120);
@@ -2638,6 +2648,7 @@ export function nbimSection(doc, q = '', limit = 4, ctx = null, days = 120) {
     out.push(`- ${m.date} ${kind(m.type)}${m.ahead ? '(회의일 전 — 투표 의사)' : ''} · ${m.beat}${m.related ? '(관련 기업)' : ''} (${m.company}) · 안건 ${m.items}건 — 회사 권고와 다른 표 ${m.against + m.soft}건(반대 ${m.against}·기권 등 ${m.soft})`);
     for (const x of (m.contrary ?? []).slice(0, 4)) out.push(`   ${x.no} ${x.text}: 회사 ${x.mgmt} → NBIM ${x.vote}${x.proponent && /^share/i.test(x.proponent) ? ' (주주 제안)' : ''}${x.why ? ` — 사유 「${x.why}」` : ''}`);
     if ((m.contrary ?? []).length > 4) out.push(`   … 회사 권고와 다른 표 ${(m.contrary ?? []).length - 4}건 더`);
+    out.push(...npsBeside(m, nps));
   }
   if (!rows.length) out.push('없음');
   if ((c.notInNbim ?? []).length) out.push(`   NBIM 기록 없음(보유 안 함·상장 전 등 — 조회 실패 아님): ${c.notInNbim.join('·')}`);
@@ -2845,7 +2856,7 @@ export async function krSignals(ctx, args) {
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 국민연금 기금운용본부 공개 기록(자동). 주총 뒤 올라오는 것이 많다 — 사전 공개인지는 게시 시점·주총일로 본다. 반대 사유는 표 그대로, 같은 날 기사는 news_check');
     }
-    out.push(...nbimSection(await readFeed(ctx, 'nbim-votes'), q, section ? limit : Math.min(limit, 4), ctx, days));
+    out.push(...nbimSection(await readFeed(ctx, 'nbim-votes'), q, section ? limit : Math.min(limit, 4), ctx, days, doc.npsVotes));
   }
   if (!section || section === 'province') {
     const from = new Date(ctx.now.getTime() + 9 * 3600000 - Math.min(days, 60) * 86400000).toISOString().slice(0, 10);
