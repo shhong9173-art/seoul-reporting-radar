@@ -1066,8 +1066,12 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
           url: e.url, check: itcHint(firms[0], `${caseTitle}; Determinations`, itcE) });
         continue;
       }
-      push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['trade-remedy'], { kind: is337 ? '미국 ITC 337(특허) 문서' : '미국 ITC 무역구제 문서', id: e.id, date: e.detectedAt,
-        company: firms.join('·') || '미국 ITC', fact: `${e.label}: ${e.text}`, url: e.url,
+      // 12-01: 관보 게재본(F.R. Notice of Determinations)인데 같은 조사의 판정 공고(Determinations)가 앞서 있으면 참고(C) — 수집기(#1314)는
+      // 새 문서만 다시 매긴다. 701-525 용접 강관 관보 게재본(11-30 접수, 901988)이 #1314 전에 B로 저장돼 오늘의 레이더 B에 남았다(판정 공고 11-23, 기사 11-26)
+      const frFirst = /^\s*F\.?\s*R\.?\s+Notice\b/i.test(String(d0?.documentTitle ?? '')) && [...edisDoc.values()].find((d) => d.investigationNumber === d0.investigationNumber
+        && d.id !== d0.id && /^\s*Determinations?\s*$/i.test(String(d.documentTitle ?? '')) && String(d.officialReceivedDate ?? '') <= String(d0.officialReceivedDate ?? ''));
+      push(frFirst ? 'C' : ['A', 'B'].includes(e.tier) ? e.tier : 'C', W['trade-remedy'], { kind: is337 ? '미국 ITC 337(특허) 문서' : '미국 ITC 무역구제 문서', id: e.id, date: e.detectedAt,
+        company: firms.join('·') || '미국 ITC', fact: `${e.label}: ${e.text}${frFirst ? ` · 관보 게재본 — 앞선 판정 공고(${String(frFirst.officialReceivedDate).slice(5, 10).replace('/', '-')} 접수, 문서 ${frFirst.id})와 같은 판정` : ''}`, url: e.url,
         check: firms.length ? hint(firms[0], is337 ? ['ITC', '특허'] : ['ITC', '반덤핑']) : undefined });
       continue;
     }

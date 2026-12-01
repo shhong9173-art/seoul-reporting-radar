@@ -1441,6 +1441,16 @@ test('단독 데스크: 같은 ITC 판정을 EDIS 문서와 관보 고시가 따
   const both = (await call('scoop_desk', { company: 'Welded', days: 14 }, { path: `/mcp/${TOKEN}`, env })).text.split('[1. 새 후보')[1].split('\n[')[0];
   assert.equal((both.match(/^- /gm) ?? []).length, 1, both);
   assert.match(both, /id fr:2026-24047\n   같은 판정을 먼저 잡은 ITC 문서\(EDIS\) 줄 1건 더\(접음\): 한국산 \d\d-\d\d \d\d:\d\d https:\/\/edis\.usitc\.gov\/data\/document\/901574 · id edis:901574/);
+  // 12-01: #1314 전에 B로 저장된 관보 게재본(F.R. Notice of Determinations, 901988)은 앞선 판정 공고가 있으면 참고(C) — Worker가 다시 매긴다
+  const frDoc = { ...edisDoc, id: '901988', documentTitle: 'F.R. Notice of Determinations', officialReceivedDate: '2026/11/30 09:08:00', itcOutcome: undefined, url: 'https://edis.usitc.gov/data/document/901988' };
+  const frEv = { id: 'edis:901988', pageId: 'edis', country: '미국', tier: 'B', label: 'USITC 701-525 Notice', url: frDoc.url, detectedAt: iso(2),
+    text: "F.R. Notice of Determinations — 제출 USITC · 접수 2026/11/30 09:08:00 · 사건 「Welded Line Pipe from South Korea and Turkey; Inv. No. 701-TA-525 and 731-TA-1260-1261 (Review 2)」 · 한국 조사 위원회 판정" };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: iso(1), checks: [], quotas: [], federalRegister: [], events: [edis, frEv], edis: { checkedAt: iso(1), docs: [edisDoc, frDoc], watched: {} } }) }), env, {})).status, 200);
+  const frText = (await call('radar_today', { include_minor: true, hours: 336, company: 'Welded' }, { path: `/mcp/${TOKEN}`, env })).text;
+  const frB = frText.split('[B · ')[1].split('[C · ')[0];
+  assert.doesNotMatch(frB, /F\.R\. Notice of Determinations/);
+  assert.match(frText.split('[C · ')[1], /F\.R\. Notice of Determinations[^\n]*관보 게재본 — 앞선 판정 공고\(11-23 접수, 문서 901574\)와 같은 판정/);
 });
 
 test('단독 데스크: 같은 무역위 사건(같은 품목)의 무역위 보도자료가 이미 보도면 산업부 보도자료·회의 안내 줄도 이미 보도로 걷는다(11-29 PVC·석도강판)', async () => {
