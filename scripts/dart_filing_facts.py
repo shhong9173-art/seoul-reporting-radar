@@ -255,6 +255,11 @@ def material(fix):
             if abs(pct) >= MATERIAL_PCT:
                 out.append(f"{name} {pct:+.0f}%")
             continue
+        rc = range_change(name, before, after)
+        if rc:
+            if rc[1]:
+                out.append(rc[1])
+            continue
         d1, d2 = as_date(before), as_date(after)
         if d1 and d2 and re.search(r"종료일|기간|예정일|완료|만기일|납입일", name):
             days = (d2 - d1).days
@@ -385,6 +390,46 @@ DATE_FORMS = (re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})"), re.compile(r"(\d{4})\s
               re.compile(r"(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.?"))
 
 
+# 기간 칸 하나에 '시작 ~ 끝'(12-01 한전기술 20261124800429 정정: 계약기간 '2014.08.28 ~ 2026.11.30' → '2014.08.28 ~ 미정').
+# 20자를 넘어 '문구 1곳'으로만 셌고, 끝 날짜가 '미정'이 된 것(기한 없는 연장 — 발주처와 기간·금액 협의 중)을 못 보였다
+RANGE = re.compile(r"^\s*(\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}\s*[.일]?)\s*[~∼～]\s*(.*?)\s*$")
+OPEN_END = re.compile(r"^(?:미정|미확정|추후\s*(?:확정|결정)|-|)$")
+
+
+def date_range(v):
+    """'2014.08.28 ~ 2026.11.30' → (시작, 끝 날짜 또는 None, 끝 글자). 기간 꼴이 아니면 None."""
+    m = RANGE.match(str(v or ""))
+    if not m:
+        return None
+    start = as_date(re.sub(r"\s+", "", m.group(1)).replace("년", "-").replace("월", "-").replace("일", "").rstrip(".-"))
+    end_raw = m.group(2).strip()
+    end = as_date(re.sub(r"\s+", "", end_raw).rstrip("."))
+    return (start, end, end_raw) if start else None
+
+
+def range_change(name, before, after):
+    """기간 칸 전·후가 둘 다 '시작 ~ 끝'이면 (짧은 글, 큰 변경 글 또는 None). 아니면 None."""
+    r1, r2 = date_range(before), date_range(after)
+    if not (r1 and r2) or not re.search(r"기간", name):
+        return None
+    (s1, e1, raw1), (s2, e2, raw2) = r1, r2
+    label = re.sub(r"\s*[(].*?[)]$", "", name)
+    bits, big = [], None
+    if s1 != s2:
+        bits.append(f"시작 {s1.isoformat()}→{s2.isoformat()}")
+    if e1 and e2 and e1 != e2:
+        bits.append(f"끝 {e1.isoformat()}→{e2.isoformat()}")
+        days = (e2 - e1).days
+        if abs(days) >= MATERIAL_DAYS:
+            big = f"{label} 끝 {'+' if days > 0 else '-'}{round(abs(days) / 30.4)}개월"
+    elif e1 and not e2 and OPEN_END.match(raw2):
+        bits.append(f"끝 {e1.isoformat()}→{raw2 or '미기재'}")
+        big = f"{label} 끝 {raw2 or '미기재'}(연장 폭 모름)"
+    elif e1 != e2 or raw1 != raw2:
+        bits.append(f"끝 {raw1 or '-'}→{raw2 or '-'}")
+    return (f"{label} " + " · ".join(bits), big) if bits else None
+
+
 def as_date(v):
     for rx in DATE_FORMS:
         m = rx.fullmatch(str(v or "").strip())
@@ -458,7 +503,10 @@ def correction_short(fix):
             nums = [x for x in nums if (digits(x[1]), digits(x[2])) not in won_pairs] or None
             if nums is None and not (d1 and d2) and not (k1 and k2):
                 continue
-        if name.endswith("(원)") and re.fullmatch(r"\d+", b) and re.fullmatch(r"\d+", a) and int(b):
+        rc = range_change(name, before, after)
+        if rc:
+            parts.append((item, rc[0]))
+        elif name.endswith("(원)") and re.fullmatch(r"\d+", b) and re.fullmatch(r"\d+", a) and int(b):
             pct = (int(a) - int(b)) / int(b) * 100
             parts.append((item, f"{name[:-3]} {eok(int(b))}→{eok(int(a))}({pct:+.1f}%)"))
         elif k1 and k2:

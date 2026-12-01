@@ -160,6 +160,26 @@ class Correction(unittest.TestCase):
         w.run(now + dt.timedelta(hours=3), doc, key="k", get=get2, sleep=lambda s: None)
         self.assertFalse([p for u, p in calls2 if u == w.DOC_API])
 
+    def test_old_correction_is_reread_and_retiered_12_01(self):
+        # 12-01: 사흘 넘은 정정(레이더 창은 지났고 kr_signals 거래상대 목록에만 남은 것)도 30일 안이면 정정 줄을 붙이고,
+        # 큰 변경이 없으면 새 항목과 같은 규칙으로 한 단계 내린다(이벤트 등급도). 사흘 안 항목은 등급 그대로(위 시험)
+        rec = {"id": "dcp:20261124901061", "company": "OCI", "filer": "SGC E&C", "report": "[기재정정]단일판매ㆍ공급계약체결(자율공시)", "rceptNo": "20261124901061",
+               "date": "20261124", "role": "공급계약 상대", "tier": "A", "context": "계약상대 OCI TOKUYAMA", "amount": 103000000000, "firstSeen": "2026-11-24T18:45:00+09:00"}
+        ev = {"id": rec["id"], "tier": "A", "detectedAt": "2026-11-24T18:45:00+09:00", "text": "SGC E&C 공시 … · 원문 「계약상대 OCI TOKUYAMA」"}
+        prev = {"schema": w.SCHEMA, "baselineAt": "2026-11-01T00:00:00+09:00", "items": [rec], "events": [ev], "seen": {rec["rceptNo"]: "20261124"}}
+        now = dt.datetime(2026, 12, 1, 13, 50, tzinfo=KST)
+        get, _ = fake([], docs={"20261124901061": sgc("101,433,466,057", "103,000,000,000", "108,152,530,696", "108,152,530,696")})
+        doc = w.run(now, prev, key="k", get=get, sleep=lambda s: None)
+        item = {x["id"]: x for x in doc["items"]}[rec["id"]]
+        self.assertEqual((item["tier"], item["retiered"]), ("B", "A"))
+        self.assertIn("큰 변경 없음", item["correction"])
+        self.assertEqual({e["id"]: e for e in doc["events"]}[rec["id"]]["tier"], "B")
+        # 30일보다 오래된 정정은 다시 열지 않는다
+        old = dict(rec, id="dcp:20261020901061", rceptNo="20261020901061", date="20261020")
+        get2, calls2 = fake([], docs={"20261020901061": sgc("1", "2")})
+        w.run(now, dict(prev, items=[old], events=[], seen={old["rceptNo"]: "20261020"}), key="k", get=get2, sleep=lambda s: None)
+        self.assertFalse([p for u, p in calls2 if u == w.DOC_API])
+
     def test_correction_without_table_keeps_tier(self):
         note, fix = w.correction_of({"report_nm": "[기재정정]주요사항보고서(영업양수결정)"}, [STRAFFIC])
         self.assertEqual((note, fix), ("정정 — 바뀐 항목 표 못 읽음(원문 확인)", None))
