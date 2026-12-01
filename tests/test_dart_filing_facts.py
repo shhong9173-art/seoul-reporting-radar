@@ -180,6 +180,18 @@ class Facts(unittest.TestCase):
         small = table([["정정항목", "정정전", "정정후"], ["5. 계약기간 - 종료일", "2029-07-01", "2029-08-15"]])
         self.assertNotIn("material", f.correction([small]))
 
+    def test_amount_cell_without_won_suffix_12_01(self):
+        # 비에이치아이 20261118900419(→ 두산에너빌리티): '확정 계약금액' 칸에 '(원)'이 없어 숫자만 나왔고 큰 변경 판정에서도 빠졌다
+        bhi = table([["3. 정정사유", "계약금액 변경"], ["정정항목", "정정전", "정정후"], ["2. 계약내역 - 확정 계약금액", "70,590,720,000", "65,413,768,000"],
+                     ["2. 계약내역 - 계약금액(USD)", "49,600,000", "48,860,000"]])
+        fix = f.correction([bhi])
+        self.assertNotIn("material", fix)                                     # -7.3%
+        self.assertTrue(f.correction_short(fix).startswith("정정: 확정 계약금액 706억→654억(-7.3%)"))
+        cut = table([["정정항목", "정정전", "정정후"], ["2. 계약내역 - 확정 계약금액", "70,590,720,000", "49,000,000,000"]])
+        self.assertEqual(f.correction([cut])["material"], ["확정 계약금액 -31%"])
+        self.assertIsNone(f.won_item("계약금액(USD)", "49,600,000", "48,860,000"))
+        self.assertIsNone(f.won_item("확정 계약금액", "70,590,720,000", "미정"))
+
     def test_period_range_in_one_cell_12_01(self):
         # 한전기술 20261124800429(→ 두산에너빌리티, 신고리 5·6호기 원자로계통설계): 계약기간 '2014.08.28 ~ 2026.11.30' → '2014.08.28 ~ 미정'
         # — 20자를 넘어 '문구 1곳'으로만 셌다. 끝 날짜가 미정이 되면 큰 변경(연장 폭 모름)
