@@ -139,6 +139,27 @@ class Correction(unittest.TestCase):
         items = {x["id"]: x for x in doc2["items"]}
         self.assertTrue(items["dcp:20261130901061"]["correction"].startswith("정정: 계약금액 총액 1,014억→1,288억"))
 
+    def test_stored_correction_is_reread_once_12_01(self):
+        # #1308 전에 저장된 정정 공시(12-01 08:45 SGC E&C → OCI, 정정 줄 없음): 한 번 다시 읽어 항목·알림 글에 정정 줄, 등급은 그대로
+        rec = {"id": "dcp:20261130901061", "company": "OCI", "filer": "SGC E&C", "report": "[기재정정]단일판매ㆍ공급계약체결(자율공시)", "rceptNo": "20261130901061",
+               "date": "20261130", "role": "공급계약 상대", "tier": "A", "context": "계약상대 OCI TOKUYAMA", "amount": 128764176527, "firstSeen": "2026-12-01T08:45:00+09:00"}
+        ev = {"id": rec["id"], "tier": "A", "detectedAt": "2026-12-01T08:45:00+09:00",
+              "text": "SGC E&C 공시 「[기재정정]단일판매ㆍ공급계약체결(자율공시)」(20261130) — OCI이(가) 공급계약 상대 · 금액 128,764,176,527원(약 1,287억원) · 원문 「계약상대 OCI TOKUYAMA」 · 상대 회사 공시"}
+        prev = {"schema": w.SCHEMA, "baselineAt": "2026-11-01T00:00:00+09:00", "items": [rec], "events": [ev], "seen": {rec["rceptNo"]: "20261130"}}
+        now = dt.datetime(2026, 12, 1, 12, 20, tzinfo=KST)
+        get, calls = fake([], docs={"20261130901061": sgc("101,433,466,057", "128,764,176,527")})
+        doc = w.run(now, prev, key="k", get=get, sleep=lambda s: None)
+        item = {x["id"]: x for x in doc["items"]}["dcp:20261130901061"]
+        self.assertTrue(item["correction"].startswith("정정: 계약금액 총액 1,014억→1,288억(+26.9%)"))
+        self.assertEqual(item["tier"], "A")
+        text = {e["id"]: e for e in doc["events"]}["dcp:20261130901061"]["text"]
+        self.assertIn("금액 128,764,176,527원(약 1,287억원) · 정정: 계약금액 총액 1,014억→1,288억(+26.9%)", text)
+        self.assertIn("큰 변경: 계약금액 총액 +27% · 원문 「계약상대 OCI TOKUYAMA」", text)
+        # 한 번만 — 다음 실행은 다시 열지 않는다
+        get2, calls2 = fake([], docs={})
+        w.run(now + dt.timedelta(hours=3), doc, key="k", get=get2, sleep=lambda s: None)
+        self.assertFalse([p for u, p in calls2 if u == w.DOC_API])
+
     def test_correction_without_table_keeps_tier(self):
         note, fix = w.correction_of({"report_nm": "[기재정정]주요사항보고서(영업양수결정)"}, [STRAFFIC])
         self.assertEqual((note, fix), ("정정 — 바뀐 항목 표 못 읽음(원문 확인)", None))

@@ -214,6 +214,35 @@ def correction_of(filing, docs):
     return (correction_short(fix) + (f" · 큰 변경: {', '.join(big)}" if big else " · 큰 변경 없음(금액 ±10%·기간 90일 미만)"))[:300], fix
 
 
+REDO_DAYS = 3
+REDO_MAX = 4
+
+
+def redo_corrections(known, events, now, *, get, key, sleep):
+    """정정 줄(12-01 #1308)을 붙이기 전에 저장된 정정 공시 — 접수 사흘 안 A·B면 원문을 한 번 다시 읽어 정정 줄을 붙인다(알림 글에도).
+    등급은 다시 매기지 않는다(이미 나간 항목). 원문을 못 받으면 다음 실행에 다시. 고친 수를 돌려준다."""
+    since = (now - dt.timedelta(days=REDO_DAYS)).strftime("%Y%m%d")
+    todo = [r for r in known.values() if r.get("tier") in ("A", "B") and "correction" not in r and not r.get("correctionTried")
+            and CORRECTION.search(r.get("report") or "") and not ATTACH_ONLY.search(r.get("report") or "") and str(r.get("date") or "") >= since]
+    n = 0
+    for r in todo[:REDO_MAX]:
+        sleep(PAUSE)
+        try:
+            docs = documents(get, key, r["rceptNo"])
+        except Exception:  # noqa: BLE001 — 다음 실행에 다시
+            continue
+        note, _ = correction_of({"report_nm": r["report"]}, docs)
+        r["correctionTried"] = True
+        if not note:
+            continue
+        r["correction"] = note
+        for e in events:
+            if e.get("id") == r["id"] and note not in str(e.get("text") or ""):
+                e["text"] = str(e["text"]).replace(" · 원문 「", f" · {note} · 원문 「", 1)
+        n += 1
+    return n
+
+
 def tier_of(role, amount, same_group):
     if same_group:
         return "C"
@@ -339,6 +368,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
         seen.pop(str(u.get("rceptNo")), None)
     first = not prev.get("baselineAt")
     rows, errors = list_filings(get, sleep, key, now, holidays)
+    redone = redo_corrections(known, events, now, get=get, key=key, sleep=sleep)
     cand = [x for x in rows if KIND.search(x.get("report_nm") or "") and not SKIP_KIND.search(x.get("report_nm") or "")
             and not beats_in(x.get("corp_name") or "") and x.get("rcept_no") not in seen]
     cand.sort(key=lambda x: (0 if DEAL.search(x["report_nm"]) else 1, x["rcept_no"]), reverse=False)
