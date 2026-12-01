@@ -20,23 +20,15 @@ jobs:
           NB: ${{ secrets.NBIM_API_KEY }}
         run: |
           python - <<'PY'
-          import os, re, time, requests
-          key = os.environ.get("K2","").strip()
-          def mask(v):
-              v = re.sub(r"[가-힣]", "가", str(v)); v = re.sub(r"[0-9]", "9", v); return re.sub(r"[A-Za-z]", "a", v)
-          base = "https://apis.data.go.kr/1230000/ao/CntrctInfoService/"
-          for op, p in (("getCntrctInfoListThng", {"inqryDiv": "1", "inqryBgnDt": "202611270000", "inqryEndDt": "202611302359"}),
-                        ("getCntrctInfoListCnstwk", {"inqryDiv": "1", "inqryBgnDt": "202611300000", "inqryEndDt": "202611302359"})):
-              r = requests.get(base + op, params={"serviceKey": key, "pageNo": 1, "numOfRows": 999, "type": "json", **p}, timeout=60)
-              b = r.json()["response"]["body"]; items = b["items"]
-              items = items if isinstance(items, list) else items.get("item", [])
-              print(op, "status", r.status_code, "total", b.get("totalCount"), "rows", len(items))
-              for x in items[:3]:
-                  for k in ("corpList", "dminsttList", "cntrctPrd", "cntrctCnclsDate", "rgstDt", "chgDt", "cntrctDate", "thtmCntrctAmt", "totCntrctAmt", "cntrctCnclsMthdNm", "baseDtls", "untyCntrctNo", "dcsnCntrctNo", "cntrctInfoUrl"):
-                      print("  ", k, "=", mask(x.get(k))[:220])
-                  print("  --")
-              n_multi = sum(1 for x in items if str(x.get("corpList","")).count("[") > 1)
-              n_chg = sum(1 for x in items if x.get("chgDt"))
-              print(op, "multi-corp rows", n_multi, "with chgDt", n_chg)
-              time.sleep(1.5)
+          import os, re, requests
+          key = os.environ.get("NB","").strip()
+          for path in ("/", ):
+              for hdr in ("x-api-key", "Ocp-Apim-Subscription-Key"):
+                  try:
+                      r = requests.get("https://vd.a.nbim.no" + path, headers={hdr: key, "Accept": "application/json"}, timeout=30)
+                      body = re.sub(r"\s+", " ", r.text)[:300]
+                      body = body.replace(key, "***") if key else body
+                      print("NBIM", path, hdr, r.status_code, r.headers.get("content-type","")[:40], len(r.text), "|", body)
+                  except Exception as e:
+                      print("NBIM", path, hdr, "ERR", type(e).__name__)
           PY
