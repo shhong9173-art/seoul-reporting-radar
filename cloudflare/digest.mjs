@@ -792,8 +792,13 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (lawShown.has(lawKey(x))) continue;
     lawShown.add(lawKey(x));
     const more = (lawSame.get(lawKey(x)) ?? 1) - 1;
-    push(x.tier === 'B' ? 'B' : 'C', W['kr-official'], { kind: `법제처 ${x.kind}`, id: x.id, date: x.date, company: (x.teams ?? []).join('·'),
-      fact: `${x.kind}${x.type ? `(${x.type})` : ''} ${x.change ?? ''} · ${x.org}: ${x.title}${x.siblings ? ` 외 같은 번호 ${x.siblings}건` : ''}${more ? ` 외 같은 제목 ${more}건` : ''} — ${x.kind === '법령해석례' ? '회신' : '발령'} ${x.date}`, url: x.url,
+    // 12-01: 법제처 목록에 늦게 올라온 발령(「석유제품 수출물량 한도 조정 업무처리지침」 11-17 발령 → 레이더 12-01 처음 봄, 11-18 에너지데일리 보도)이
+    // 오늘의 새 B로 떴다 — 발령 이레 넘게 뒤 처음 본 것은 참고(C), 사흘 넘으면 늦게 올라왔다고 적는다(출입처 외신 늦게 잡힘과 같은 꼴)
+    const verb = x.kind === '법령해석례' ? '회신' : '발령';
+    const late = Math.floor((Date.parse(x.firstSeen) - Date.parse(`${x.date}T00:00:00+09:00`)) / 86400000);
+    push(x.tier === 'B' && !(late > 7) ? 'B' : 'C', W['kr-official'], { kind: `법제처 ${x.kind}`, id: x.id, date: x.date, company: (x.teams ?? []).join('·'),
+      fact: `${x.kind}${x.type ? `(${x.type})` : ''} ${x.change ?? ''} · ${x.org}: ${x.title}${x.siblings ? ` 외 같은 번호 ${x.siblings}건` : ''}${more ? ` 외 같은 제목 ${more}건` : ''} — ${verb} ${x.date}`
+        + (late > 3 ? ` · 레이더가 처음 본 날 ${kstDate(Date.parse(x.firstSeen)).slice(5)}(${verb} ${late}일 뒤 — 법제처 목록에 늦게 올라옴)` : ''), url: x.url,
       check: tariffRuleHint(x.title) });
   }
 

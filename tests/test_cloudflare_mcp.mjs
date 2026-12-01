@@ -6431,6 +6431,16 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   const rt = (await call('radar_today', {}, opts)).text;
   assert.equal(rt.match(/환경친화적 자동차의 전용주차구역/g).length, 1);
   assert.match(rt, /전용주차구역에 주차할 수 있는 자동차의 범위 외 같은 제목 2건 — 회신/);
+  // 12-01: 법제처 목록에 늦게 올라온 발령 — 이레 넘으면 참고(C), 사흘 넘으면 '늦게 올라옴' 표시
+  const ago = (d) => new Date(Date.parse(recent) - d * 86400000).toISOString().slice(0, 10);
+  const lateDoc = { ...doc, lawRules: { ...doc.lawRules, items: [it('admrul:2100000288772', '행정규칙', 'B', '석유제품 수출물량 한도 조정 업무처리지침', { date: ago(14), change: '제정' }),
+    it('admrul:2100000288773', '행정규칙', 'B', '전력시장운영규칙', { date: ago(5) })] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(lateDoc) }), env, {})).status, 200);
+  const lt = (await call('radar_today', { include_minor: true, hours: 336 }, opts)).text;
+  const secL = (x) => lt.split(`[${x} · `)[1].split(/\n\[[ABC] · /)[0];
+  assert.doesNotMatch(secL('B'), /석유제품 수출물량/);
+  assert.match(secL('C'), /석유제품 수출물량 한도 조정 업무처리지침/);
+  assert.match(secL('B'), /전력시장운영규칙 — 발령 [\d-]+ · 레이더가 처음 본 날 \d\d-\d\d\(발령 5일 뒤 — 법제처 목록에 늦게 올라옴\)/);
 });
 
 test('us_litigation osha: OSHA inspections ranked fatality first, routine hidden, dropped names listed, radar_today tiers', async () => {
