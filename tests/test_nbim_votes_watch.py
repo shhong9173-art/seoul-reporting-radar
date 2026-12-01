@@ -158,6 +158,22 @@ class Run(unittest.TestCase):
         self.assertEqual(w.rationale(None), "")
         self.assertEqual(w.rationale("Board independence concerns"), "Board independence concerns")
 
+    def test_read_order_soon_first(self):
+        # 예산이 모자라면 코앞 주총 → 지난 10일 → 먼 주총 → 처음 보는 지난 주총 순으로 읽는다
+        ms = {"010130": [{"meetingId": 1, "meetingDate": "2027-01-20 00:00:00", "meetingType": "Special"},   # +50일
+                         {"meetingId": 2, "meetingDate": "2026-12-04 00:00:00", "meetingType": "Special"},   # +3일
+                         {"meetingId": 3, "meetingDate": "2026-11-29 00:00:00", "meetingType": "Special"},   # -2일
+                         {"meetingId": 4, "meetingDate": "2026-05-15 00:00:00", "meetingType": "Annual"}]}  # 처음 보는 지난 주총
+        get, calls = routes(meetings=ms, votes={"1": HM_ANNUAL, "2": HM_ANNUAL, "3": HM_ANNUAL, "4": HM_ANNUAL})
+        old = w.MEETING_BUDGET
+        try:
+            w.MEETING_BUDGET = 3
+            doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None, config={"companies": {"고려아연": "010130"}})
+        finally:
+            w.MEETING_BUDGET = old
+        self.assertEqual([u.rsplit("/", 1)[-1] for u in calls if "/meeting/" in u], ["2", "3", "1"])
+        self.assertEqual(doc["checks"][0]["pending"], 1)
+
     def test_exclusion_list(self):
         cfg = dict(CFG, english={"고려아연": ["Korea Zinc Co., Ltd."], "포스코홀딩스": ["POSCO Holdings Inc."]})
         page1 = xpage([xrow("POSCO Holdings Inc", "Exclusion", "Severe environmental damage", "17.08.2015", "/en/x/"),

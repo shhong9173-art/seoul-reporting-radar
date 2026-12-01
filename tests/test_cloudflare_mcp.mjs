@@ -4577,7 +4577,8 @@ test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 �
     { id: '9002', beat: '고려아연', related: false, company: 'Korea Zinc Co., Ltd.', date: day(4), type: 'Special', items: 5, against: 2, soft: 0, ahead: true, tier: 'A', contrary, firstSeen: now, readAt: now, sig: '5:2:0' },
     { id: '7001', beat: '효성중공업', related: true, company: 'Hyosung Heavy Industries Corp.', date: day(-6), type: 'Annual', items: 1, against: 0, soft: 1, ahead: false, tier: 'B',
       contrary: [{ no: '1', text: 'Elect Outside Director', proponent: 'Management', mgmt: 'For', vote: 'Abstain', why: '' }], firstSeen: now, readAt: now, sig: '1:0:1' },
-    { id: '8001', beat: '현대차', related: false, company: 'Hyundai Motor Co.', date: day(-250), type: 'Annual', items: 9, against: 0, soft: 0, ahead: false, tier: 'C', contrary: [], firstSeen: now, readAt: now, sig: '9:0:0' }];
+    { id: '8001', beat: '현대차', related: false, company: 'Hyundai Motor Co.', date: day(-250), type: 'Annual', items: 9, against: 0, soft: 0, ahead: false, tier: 'C', contrary: [], firstSeen: now, readAt: now, sig: '9:0:0' },
+    { id: '6001', beat: '영풍', related: false, company: 'Young Poong Corp.', date: day(9), type: 'Special', items: 0, against: 0, soft: 0, ahead: true, tier: 'C', contrary: [], firstSeen: now, readAt: now, sig: '0:0:0' }];
   const events = [
     { id: 'nbim:9002:5:2:0', tier: 'A', kind: 'NBIM 의결권', company: '고려아연', related: false, date: day(4), ahead: true, detectedAt: now, url: 'https://www.nbim.no/en/responsible-investment/voting/our-voting-records/',
       text: `노르웨이 국부펀드(NBIM) 의결권 — 고려아연 임시주총 ${day(4)}: 안건 5건 중 회사 권고와 다른 표 2건(반대 2·기권 등 0) · 「1 Elect Director A」(회사 안건, 회사 For → NBIM Against; 사유 「Board independence concerns」) · 회의일 전 공개된 투표 의사(표결 결과 아님)` },
@@ -4614,7 +4615,9 @@ test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 �
   const ks = { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '국민연금 의결권 행사', status: 'ok' }], npsVotes, decisions: [], prices: [], events: [] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
   const k = (await call('kr_signals', { section: 'nps' }, opts)).text;
-  assert.match(k, /\[노르웨이 국부펀드\(NBIM\) 의결권 · 출입처 주총 · 최근 120일 · 확인 [^\]]*\] 2건 · 원천 NBIM 의결권 API ok\(출입처 34곳 중 NBIM 기록 31곳\)/);
+  assert.match(k, /\[노르웨이 국부펀드\(NBIM\) 의결권 · 출입처 주총 · 최근 120일 · 확인 [^\]]*\] 3건 · 원천 NBIM 의결권 API ok\(출입처 34곳 중 NBIM 기록 31곳\)/);
+  assert.match(k, new RegExp(`- ${day(9)} 임시주총 · 영풍 \\(Young Poong Corp\\.\\) — NBIM 투표 기록 아직 없음\\(회의일 전 — 실행마다 다시 보고, 올라오면 A·B로 올림\\)`));
+  assert.doesNotMatch(k, /영풍 \(Young Poong Corp\.\) · 안건 0건/);
   assert.match(k, new RegExp(`- ${day(4)} 임시주총\\(회의일 전 — 투표 의사\\) · 고려아연 \\(Korea Zinc Co\\., Ltd\\.\\) · 안건 5건 — 회사 권고와 다른 표 2건\\(반대 2·기권 등 0\\)\\n   1 Elect Director A: 회사 For → NBIM Against — 사유 「Board independence concerns」`));
   assert.match(k, /NBIM 기록 없음\(보유 안 함·상장 전 등 — 조회 실패 아님\): 동국제강·동국씨엠/);
   // 같은 주총 국민연금 표를 옆에(12-01 — '국부펀드 반대·국민연금 기권' 묶음 기사 각도)

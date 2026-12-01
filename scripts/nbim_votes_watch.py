@@ -45,7 +45,7 @@ BASE = "https://vd.a.nbim.no"
 CONFIG = Path(__file__).resolve().parent.parent / "data" / "nbim_votes.json"
 UA = "seoul-reporting-radar (newsroom research; NBIM voting API)"
 PAUSE = 0.6
-MEETING_BUDGET = 25
+MEETING_BUDGET = 40    # 12-01 첫 실행 25건으로 2건 남음 — 3월 정기주총 철에는 출입처 30여 곳이 한꺼번에 몰린다
 RECHECK_DAYS = 10      # 회의일 앞뒤 이만큼은 실행마다 다시 읽는다(투표 의사가 늦게 올라오거나 바뀔 수 있다)
 FIRST_RUN_DAYS = 14    # 첫 실행이라도 회의일이 앞으로거나 이 안이면 올린다
 KEEP_DAYS = 400
@@ -292,7 +292,26 @@ def run(now, previous=None, *, key, get=None, sleep=time.sleep, config=None):
             old = meetings.get(mid)
             if old is None or lo <= day <= hi:
                 todo.append((beat, related, m, old))
-    todo.sort(key=lambda t: str(t[2].get("meetingDate")), reverse=True)
+    # 읽는 순서(12-01): 2주 안 다가오는 주총(가까운 날부터 — 투표 의사가 먼저 올라오고 단독이 나는 곳, 블로터 11-23 현대모비스) →
+    # 지난 10일(늦게 올라오거나 바뀐 표) → 더 먼 다가오는 주총 → 처음 보는 지난 주총(최근부터). 예전에는 날짜 내림차순이라
+    # 두 달 뒤 주총을 먼저 읽고, 정기주총 철에 예산이 모자라면 코앞 주총을 남길 수 있었다.
+    today = now.date().isoformat()
+    soon = (now + dt.timedelta(days=14)).date().isoformat()
+
+    def order(t):
+        day = str(t[2].get("meetingDate") or "")[:10]
+        try:
+            o = dt.date.fromisoformat(day).toordinal()
+        except ValueError:
+            o = 0
+        if today <= day <= soon:
+            return (0, o)
+        if lo <= day < today:
+            return (1, -o)
+        if day > soon:
+            return (2, o)
+        return (3, -o)
+    todo.sort(key=order)
     for beat, related, m, old in todo[:MEETING_BUDGET]:
         mid = str(m["meetingId"])
         try:

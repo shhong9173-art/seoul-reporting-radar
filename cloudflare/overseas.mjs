@@ -2644,7 +2644,13 @@ export function nbimSection(doc, q = '', limit = 4, ctx = null, days = 120, nps 
   const kind = (t) => ({ Annual: '정기주총', Special: '임시주총' }[t] ?? t ?? '주총');
   const out = [`\n[노르웨이 국부펀드(NBIM) 의결권 · 출입처 주총 · 최근 ${span}일 · 확인 ${String(doc.generatedAt ?? '').slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt) : ''}] ${rows.length}건`
     + ` · 원천 ${c.source ?? 'NBIM'} ${c.status ?? '?'}(출입처 ${c.companies ?? '?'}곳 중 NBIM 기록 ${c.found ?? '?'}곳${c.error ? `, ${c.error}` : ''})`];
+  const today = new Date((ctx?.now ?? new Date()).getTime() + 9 * 3600000).toISOString().slice(0, 10);
   for (const m of rows.slice(0, limit)) {
+    // 12-01: 표결 기록이 아직 없는 주총(회의 목록에만 있음) — '다른 표 0건'으로 보이지 않게
+    if (!m.items) {
+      out.push(`- ${m.date} ${kind(m.type)} · ${m.beat}${m.related ? '(관련 기업)' : ''} (${m.company}) — NBIM 투표 기록 아직 없음(${String(m.date ?? '') >= today ? '회의일 전 — 실행마다 다시 보고, 올라오면 A·B로 올림' : '회의 뒤에도 없음 — 미공개·불행사일 수 있음, 미확인'})`);
+      continue;
+    }
     out.push(`- ${m.date} ${kind(m.type)}${m.ahead ? '(회의일 전 — 투표 의사)' : ''} · ${m.beat}${m.related ? '(관련 기업)' : ''} (${m.company}) · 안건 ${m.items}건 — 회사 권고와 다른 표 ${m.against + m.soft}건(반대 ${m.against}·기권 등 ${m.soft})`);
     for (const x of (m.contrary ?? []).slice(0, 4)) out.push(`   ${x.no} ${x.text}: 회사 ${x.mgmt} → NBIM ${x.vote}${x.proponent && /^share/i.test(x.proponent) ? ' (주주 제안)' : ''}${x.why ? ` — 사유 「${x.why}」` : ''}`);
     if ((m.contrary ?? []).length > 4) out.push(`   … 회사 권고와 다른 표 ${(m.contrary ?? []).length - 4}건 더`);
