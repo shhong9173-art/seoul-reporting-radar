@@ -214,16 +214,20 @@ def correction_of(filing, docs):
     return (correction_short(fix) + (f" · 큰 변경: {', '.join(big)}" if big else " · 큰 변경 없음(금액 ±10%·기간 90일 미만)"))[:300], fix
 
 
-REDO_DAYS = 3
-REDO_MAX = 4
+REDO_DAYS = 30        # 12-01: 사흘 → 30일 — kr_signals 거래상대 목록(30일)의 옛 정정(11-24 한전기술 → 두산에너빌리티 '계약기간 연장')도 정정 줄을
+REDO_MAX = 4          # 한 실행 원문 다시 읽기 한도(가장 최근 접수부터)
+REDO_KEEP_TIER_DAYS = 3   # 접수 사흘 안 항목은 이미 오늘의 레이더·알림에 나갔다 — 등급은 그대로, 그보다 오래된 항목만 다시 매긴다
 
 
 def redo_corrections(known, events, now, *, get, key, sleep):
-    """정정 줄(12-01 #1308)을 붙이기 전에 저장된 정정 공시 — 접수 사흘 안 A·B면 원문을 한 번 다시 읽어 정정 줄을 붙인다(알림 글에도).
-    등급은 다시 매기지 않는다(이미 나간 항목). 원문을 못 받으면 다음 실행에 다시. 고친 수를 돌려준다."""
+    """정정 줄(12-01 #1308)을 붙이기 전에 저장된 정정 공시 — 접수 30일 안 A·B면 원문을 한 번 다시 읽어 정정 줄을 붙인다(알림 글에도).
+    접수 사흘 안 항목은 등급을 다시 매기지 않는다(이미 나간 항목). 그보다 오래된 항목은 새 항목과 같은 규칙(큰 변경 없는 정정은
+    한 단계 내림)으로 다시 매긴다 — 레이더 창은 지났고 kr_signals 거래상대 목록에만 남아 있다. 원문을 못 받으면 다음 실행에 다시. 고친 수를 돌려준다."""
     since = (now - dt.timedelta(days=REDO_DAYS)).strftime("%Y%m%d")
-    todo = [r for r in known.values() if r.get("tier") in ("A", "B") and "correction" not in r and not r.get("correctionTried")
-            and CORRECTION.search(r.get("report") or "") and not ATTACH_ONLY.search(r.get("report") or "") and str(r.get("date") or "") >= since]
+    keep_tier = (now - dt.timedelta(days=REDO_KEEP_TIER_DAYS)).strftime("%Y%m%d")
+    todo = sorted((r for r in known.values() if r.get("tier") in ("A", "B") and "correction" not in r and not r.get("correctionTried")
+                   and CORRECTION.search(r.get("report") or "") and not ATTACH_ONLY.search(r.get("report") or "") and str(r.get("date") or "") >= since),
+                  key=lambda r: str(r.get("date") or ""), reverse=True)
     n = 0
     for r in todo[:REDO_MAX]:
         sleep(PAUSE)
@@ -231,14 +235,20 @@ def redo_corrections(known, events, now, *, get, key, sleep):
             docs = documents(get, key, r["rceptNo"])
         except Exception:  # noqa: BLE001 — 다음 실행에 다시
             continue
-        note, _ = correction_of({"report_nm": r["report"]}, docs)
+        note, fix = correction_of({"report_nm": r["report"]}, docs)
         r["correctionTried"] = True
         if not note:
             continue
         r["correction"] = note
+        lower = None
+        if fix is not None and not fix.get("material") and str(r.get("date") or "") < keep_tier:
+            lower = {"A": "B", "B": "C"}[r["tier"]]
+            r.update(retiered=r["tier"], tier=lower)
         for e in events:
             if e.get("id") == r["id"] and note not in str(e.get("text") or ""):
                 e["text"] = str(e["text"]).replace(" · 원문 「", f" · {note} · 원문 「", 1)
+            if e.get("id") == r["id"] and lower:
+                e["tier"] = lower
         n += 1
     return n
 
