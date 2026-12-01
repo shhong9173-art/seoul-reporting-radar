@@ -162,11 +162,14 @@ def court_notices(since_day, *, post=None, sleep=time.sleep, deadline=None):
             if len(checks) >= DOWN_AFTER and all(c["status"] == "failed" for c in checks):
                 checks.append({"source": source, "status": "failed", "error": f"대법원 사이트 접속 불가(앞 {DOWN_AFTER}곳 연속 실패) — 다음 실행에서 조회"})
                 continue
-            got, pages, total = 0, 0, None
+            got, pages, total, latest = 0, 0, None, None
             try:
                 for page in range(1, MAX_PAGES + 1):
                     rows, t = fetch_page(task, cort, page, post=post, sleep=sleep)
                     total = t if page == 1 else total
+                    if page == 1:
+                        # 12-01: '새 글 0건 연속'(부산·창원·광주 법인파산)이 한산한 것인지 목록이 바뀐 것인지 — 목록 맨 위(가장 최근) 게시일을 남긴다
+                        latest = max((d for d in (ymd(x.get("pbancBgngYmd")) for x in rows) if d), default=None)
                     pages += 1
                     for x in rows:
                         day = ymd(x.get("pbancBgngYmd"))
@@ -177,7 +180,8 @@ def court_notices(since_day, *, post=None, sleep=time.sleep, deadline=None):
                     if len(rows) < PAGE_SIZE or oldest < since_day:
                         break
                     sleep(0.8)
-                checks.append({"source": source, "status": "ok", "returned": got, "pages": pages, "total": total, "since": since_day})
+                checks.append({"source": source, "status": "ok", "returned": got, "pages": pages, "total": total, "since": since_day,
+                               **({"latest": latest} if latest else {})})
             except Exception as e:  # noqa: BLE001
                 checks.append({"source": source, "status": "failed", "error": str(e)[:80] or type(e).__name__})
             sleep(0.8)

@@ -138,6 +138,15 @@ class Insolvency(unittest.TestCase):
         self.assertGreater(n_calls, 0)
         self.assertEqual(second["windowStart"], "2026-10-27")
 
+    def test_court_check_keeps_newest_posting_day_12_01(self):
+        # 12-01 부산·창원·광주 법인파산 '새 글 0건 연속': 목록 맨 위 게시일(11-27)이 조회 시작일 앞이면 한산한 기간이다
+        post, get, calls = fakes(rows_by_court={"000221/4": SEOUL, "000443/5": [notice("000443", "20262920009001", "주식회사 갑", "파산선고 공고", "26", day="20261027")]})
+        doc = k.run("key", now=NOW, previous=None, post=post, get=get, sleep=lambda s: None, watchlist={})
+        by = {c["source"]: c for c in doc["checks"]}
+        self.assertEqual(by["서울회생법원 법인회생"]["latest"], "2026-10-28")
+        self.assertEqual(by["부산회생법원 법인파산"]["latest"], "2026-10-27")
+        self.assertNotIn("latest", by["창원지방법원 법인파산"])  # 빈 목록은 적지 않는다
+
     def test_weekend_and_holiday_court_checks_are_rest_days(self):
         # 11-22: 토요일 실행의 '기간 안 새 글 0'이 조용한 0 감시('새 글 없음 연속')에 걸렸다 — 쉬는 날 실행은 restDay로 적는다
         self.assertTrue(k.rest_day(dt.datetime(2026, 11, 21, 7, 20, tzinfo=KST), frozenset()))      # 토
