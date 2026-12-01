@@ -286,6 +286,14 @@ class Capture(unittest.TestCase):
         self.assertTrue(r.FOREIGN_SITE.search("현대차 인도 공장 증설"))
         self.assertFalse(r.FOREIGN_SITE.search("인도네시아"))
 
+    def test_placeless_domestic_item_needs_two_event_words_12_01(self):
+        # 12-01 역추적(실제 제목·항목 글): 주소 칸이 빈 공장등록 항목이 리튬 한 낱말로 아르헨티나 광산 로열티 기사와 묶였다
+        items = [r.mem("kr-official", "fac:174611000074100:new", ["포스코"], "공장 목록에 다시 나옴 주식회사 포스코 · · 주생산품 고순도니켈 제조, 산업용가스, 리튬분말 니켈 산화물, 아연도금 강판, 후판, 냉.열연코일",
+                       "2026-11-05T13:10:00+09:00")]
+        v = lambda title: r.match({"title": title, "companies": ["포스코"], "published": "2026-12-01T11:08:00+09:00"}, items)[0]  # noqa: E731
+        self.assertEqual(v("[단독] 포스코 리튬, 살타주 생산 2위인데 로열티 263분의 1"), "같은 회사 항목만")
+        self.assertEqual(v("[단독] 포스코, 리튬분말 공장 새로 짓는다"), "먼저 잡은 후보")         # 제목이 공장 기사면 그대로
+
     def test_overseas_award_needs_abroad_title_11_21(self):
         # 11-21 기자 기사 대조(실제 제목·항목 글): 국내 한전 해저케이블 수주 기사 ↔ EU TED 덴마크 Energinet 낙찰
         items = [r.mem("overseas-awards", "ted:655836-2026", ["LS전선"], "해외 낙찰 award EU TED Energinet Eltransmission A/S DNK 220 kV Submarine cable systems for offshore wind — 낙찰자 LS Cable & System 수주 입찰",

@@ -182,6 +182,7 @@ ABROAD = re.compile(FOREIGN + r"|덴마크|네덜란드|스웨덴|노르웨이|�
                     r"크로아티아|에스토니아|라트비아|리투아니아|대만|바레인|쿠웨이트|카타르|오만|이집트|모로코|남아공|칠레|페루|콜롬비아|아르헨티나|"
                     r"뉴질랜드|싱가포르|방글라데시|파키스탄|해외|유럽|중동|북해|발트해|세계은행")
 DOMESTIC_BUYER = re.compile(r"한전|한국전력|국내|발전사|한수원|LH|국가철도|조달청")
+PLANT_TITLE = re.compile(r"공장|(?<![온프드])라인|설비|증설|착공|준공|가동|부지|짓는|짓기|신설")
 US_COURT_ITEM = re.compile(r"v\.\s*United States|United States v\.|Court of International Trade|국제무역법원|연방(?:순회)?항소법원|Federal Circuit", re.I)
 
 
@@ -585,10 +586,12 @@ def match(article, items):
             continue   # 해외 공장·법인 기사 ↔ 국내 장소 항목(11-21 ①) — 같은 회사 항목으로만 센다
         if m["source"] in AWARD_SOURCES and (not ABROAD.search(title) or DOMESTIC_BUYER.search(title)):
             continue   # 국내 발주 기사 ↔ 해외 발주처 낙찰 항목 — 같은 회사 항목으로만 센다
+        no_place = False
         if m["source"] in PLACE_SOURCES:
             mp = places_in(m["text"])
             if mp and not (mp & tplaces):
                 continue   # 다른 지역(또는 기사에 지역 없음) — 같은 회사 항목으로만 센다
+            no_place = not mp
         hit_c = sorted(name for name, _, rx in CONCEPTS if name in concepts and re.search(rx, m["text"], re.I))
         if "소송·판결" in hit_c and RULING_TITLE.search(title) and not RULING_ITEM.search(m["text"]):
             hit_c.remove("소송·판결")
@@ -613,6 +616,12 @@ def match(article, items):
         specific = sorted({*[w for w in hit_w if w not in PLACE_WORDS], *literal, *hit_s, *(["판결"] if ruling else [])})
         if not specific and sum(1 if c in WEAK_CONCEPTS else 2 for c in hit_c) < 3:
             continue   # 사건 개념 하나(+지명)만 겹침 — 같은 회사 항목으로만 센다
+        # 12-01: 주소(지명)를 못 읽은 국내 장소 항목은 사건 낱말이 하나뿐이면 기사 제목이 공장·설비 기사일 때만 잇는다 —
+        # 「[단독] 포스코 리튬, 살타주 생산 2위인데 로열티 263분의 1」(아르헨티나 광산 로열티)이 11-05 공장등록 '주식회사 포스코 · ·
+        # 주생산품 … 리튬분말 …'(주소 칸 빈 항목)과 리튬 한 낱말로 '먼저 잡은 후보'가 됐다('생산'은 흔한 낱말). '배터리셀 생산라인 갖춘다'·
+        # '열연 공장 새로 짓는다'처럼 제목이 공장 기사면 그대로 잇는다.
+        if no_place and m["source"] in DOMESTIC_SOURCES and len(specific) < 2 and not ruling and not PLANT_TITLE.search(title):
+            continue
         score += 1 if same_nums else 0   # 사건 낱말이 겹친 항목끼리는 숫자까지 같은 쪽을 고른다
         if score > best_score or (score == best_score and best and m["seen"] > best["seen"]):
             best, best_score = {**m, "why": hit_c + hit_s + hit_w, **({"numbers": {"article": art_nums, "found": same_nums, "comparable": comparable}} if art_nums else {})}, score
