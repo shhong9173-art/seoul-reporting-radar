@@ -20,45 +20,23 @@ jobs:
           NB: ${{ secrets.NBIM_API_KEY }}
         run: |
           python - <<'PY'
-          import os, json, time, requests
-          print("NBIM key present:", bool(os.environ.get("NB","").strip()))
-          keys = [("DATA_GO_KR_KEY", os.environ.get("K1","").strip()), ("G2B_API_KEY", os.environ.get("K2","").strip())]
-          print("keys present:", [(n, bool(k)) for n, k in keys])
-          ops = {
-            "getCntrctInfoListThng": {"inqryDiv": "1", "inqryBgnDt": "202611300000", "inqryEndDt": "202611302359"},
-            "getCntrctInfoListThngPPSSrch": {"inqryDiv": "1", "inqryBgnDate": "20261124", "inqryEndDate": "20261130"},
-            "getCntrctInfoListCnstwk": {"inqryDiv": "1", "inqryBgnDt": "202611300000", "inqryEndDt": "202611302359"},
-            "getCntrctInfoListServc": {"inqryDiv": "1", "inqryBgnDt": "202611300000", "inqryEndDt": "202611302359"},
-          }
-          def show(tag, r):
-              ct = r.headers.get("content-type", "")
-              code = msg = total = None; fields = []
-              try:
-                  d = r.json()
-                  h = (d.get("response") or {}).get("header") or d.get("header") or {}
-                  b = (d.get("response") or {}).get("body") or {}
-                  code, msg, total = h.get("resultCode"), str(h.get("resultMsg",""))[:80], b.get("totalCount")
-                  items = b.get("items")
-                  if isinstance(items, dict): items = items.get("item")
-                  if isinstance(items, dict): items = [items]
-                  if items: fields = sorted(items[0].keys())
-              except Exception:
-                  import re
-                  m = re.search(r"<returnAuthMsg>([^<]*)|<resultMsg>([^<]*)", r.text)
-                  msg = (m.group(1) or m.group(2))[:80] if m else r.text[:60].replace("\n"," ")
-              print(tag, r.status_code, ct[:30], "code", code, "msg", msg, "total", total, "fields", fields)
-          for base in ("CntrctInfoService", "CntrctInfoService01"):
-              for name, key in keys:
-                  if not key: continue
-                  ok = False
-                  for op, p in ops.items():
-                      url = f"https://apis.data.go.kr/1230000/ao/{base}/{op}"
-                      try:
-                          r = requests.get(url, params={"serviceKey": key, "pageNo": 1, "numOfRows": 2, "type": "json", **p}, timeout=30)
-                          show(f"{base}/{op} [{name}]", r)
-                          ok = ok or r.status_code == 200
-                      except Exception as e:
-                          print(f"{base}/{op} [{name}] ERR", type(e).__name__)
-                      time.sleep(1.5)
-                      if not ok: break
+          import os, re, time, requests
+          key = os.environ.get("K2","").strip()
+          def mask(v):
+              v = re.sub(r"[가-힣]", "가", str(v)); v = re.sub(r"[0-9]", "9", v); return re.sub(r"[A-Za-z]", "a", v)
+          base = "https://apis.data.go.kr/1230000/ao/CntrctInfoService/"
+          for op, p in (("getCntrctInfoListThng", {"inqryDiv": "1", "inqryBgnDt": "202611270000", "inqryEndDt": "202611302359"}),
+                        ("getCntrctInfoListCnstwk", {"inqryDiv": "1", "inqryBgnDt": "202611300000", "inqryEndDt": "202611302359"})):
+              r = requests.get(base + op, params={"serviceKey": key, "pageNo": 1, "numOfRows": 999, "type": "json", **p}, timeout=60)
+              b = r.json()["response"]["body"]; items = b["items"]
+              items = items if isinstance(items, list) else items.get("item", [])
+              print(op, "status", r.status_code, "total", b.get("totalCount"), "rows", len(items))
+              for x in items[:3]:
+                  for k in ("corpList", "dminsttList", "cntrctPrd", "cntrctCnclsDate", "rgstDt", "chgDt", "cntrctDate", "thtmCntrctAmt", "totCntrctAmt", "cntrctCnclsMthdNm", "baseDtls", "untyCntrctNo", "dcsnCntrctNo", "cntrctInfoUrl"):
+                      print("  ", k, "=", mask(x.get(k))[:220])
+                  print("  --")
+              n_multi = sum(1 for x in items if str(x.get("corpList","")).count("[") > 1)
+              n_chg = sum(1 for x in items if x.get("chgDt"))
+              print(op, "multi-corp rows", n_multi, "with chgDt", n_chg)
+              time.sleep(1.5)
           PY
