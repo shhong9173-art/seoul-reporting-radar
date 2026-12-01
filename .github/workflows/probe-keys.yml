@@ -18,43 +18,39 @@ jobs:
           NB: ${{ secrets.NBIM_API_KEY }}
         run: |
           python - <<'PY'
-          import os, json, time, requests
+          import os, json, re, time, requests
           key = os.environ["NB"].strip()
           B = "https://vd.a.nbim.no"
+          H = {"x-api-key": key, "Accept": "application/json"}
           def shape(v, depth=0):
               if isinstance(v, dict):
-                  return {k: shape(x, depth + 1) if depth < 3 else type(x).__name__ for k, x in list(v.items())[:25]}
+                  return {k: shape(x, depth + 1) if depth < 4 else type(x).__name__ for k, x in list(v.items())[:30]}
               if isinstance(v, list):
                   return [f"list[{len(v)}]", shape(v[0], depth + 1) if v else None]
               return type(v).__name__
-          def go(path, hdr="x-api-key"):
-              t = time.time()
-              try:
-                  r = requests.get(B + path, headers={hdr: key, "Accept": "application/json"}, timeout=60)
-              except Exception as e:
-                  print(path, "ERR", type(e).__name__); return None
-              ct = r.headers.get("content-type", "")
-              print(path, hdr, r.status_code, ct[:30], len(r.content), round(time.time() - t, 1))
-              try:
-                  j = r.json()
-              except Exception:
-                  print("  not json:", r.text[:120].replace(key, "***")); return None
-              print("  shape:", json.dumps(shape(j), ensure_ascii=False)[:1500])
-              return j
-          j = go("/v1/query/isin/KR7005380001")
-          if j is None or (isinstance(j, dict) and j.get("message") == "Forbidden"):
-              go("/v1/query/isin/KR7005380001", "Ocp-Apim-Subscription-Key")
+          names = [c["n"] for c in requests.get(B + "/v1/ds/companies", headers=H, timeout=60).json()["dscompanies"]["companies"]]
+          pat = re.compile(r"hyundai|kia corp|posco|korea zinc|lg chem|lotte chem|s-oil|sk innovation|ls electric|ls corp|ls cable|hd hyundai|hyosung|doosan|hankook tire|kumho|nexen|oci |oci$|hanwha sol|gs holdings|gs engineering|seah|dongkuk|korea electric|kepco|young ?poong|hl mando|kg steel|ecopro|lg energy|sk on|samsung sdi|taekwang|dl chem|hyundai wia|mobis", re.I)
+          hits = sorted(n for n in names if pat.search(n))
+          print("NAMES", len(names), "matched", len(hits))
+          for n in hits: print("  N:", n)
           time.sleep(1)
-          comp = go("/v1/ds/companies")
-          if isinstance(comp, list):
-              kr = [c for c in comp if isinstance(c, dict) and any(str(v).startswith("KR") for v in c.values())]
-              print("  companies", len(comp), "with KR-like values", len(kr), "sample keys", list(comp[0].keys()) if comp and isinstance(comp[0], dict) else type(comp[0]).__name__)
-          elif isinstance(comp, dict):
-              print("  companies dict keys", list(comp.keys())[:10])
+          r = requests.get(B + "/v1/query/company/POSCO%20Holdings", headers=H, timeout=60).json()
+          mid = r["companies"][0]["meetings"][0]["meetingId"]
+          print("MEETINGS", [(m["meetingDate"], m["meetingType"]) for m in r["companies"][0]["meetings"]])
           time.sleep(1)
-          tick = go("/v1/ds/tickers")
-          if isinstance(tick, list):
-              print("  tickers", len(tick), "sample type", type(tick[0]).__name__ if tick else None, "KS/KQ-like", sum(1 for t in tick if isinstance(t, str) and (t.endswith(" KS") or t.endswith(".KS") or t.endswith(" KP"))))
+          m = requests.get(B + f"/v1/query/meeting/{mid}", headers=H, timeout=60)
+          print("MEETING", m.status_code, len(m.content))
+          j = m.json()
+          print("  shape:", json.dumps(shape(j), ensure_ascii=False)[:2500])
+          # first proposal sample values (public NBIM voting record)
+          def first_list(o):
+              if isinstance(o, list): return o
+              if isinstance(o, dict):
+                  for v in o.values():
+                      x = first_list(v)
+                      if x: return x
+              return None
           time.sleep(1)
-          go("/v1/query/company/POSCO%20Holdings")
+          r2 = requests.get(B + "/v1/query/isin/KR7005490008", headers=H, timeout=60).json()
+          print("ISIN POSCO", json.dumps(shape(r2), ensure_ascii=False)[:300], str(r2.get("message"))[:80])
           PY
