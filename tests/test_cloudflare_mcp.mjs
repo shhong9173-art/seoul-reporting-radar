@@ -4612,7 +4612,7 @@ test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 �
   assert.deepEqual([chk.who, chk.terms], ['고려아연', ['국부펀드', '노르웨이']]);
   assert.equal(chk.since, day(0));                                   // 4일 뒤 주총 — 대조 시작은 오늘(항목 날짜 3일 전이면 내일부터라 오늘 기사를 못 봄)
   assert.equal(items.items.find((x) => x.id === 'nbim:7001:1:0:1').check.since, undefined);   // 지난 날짜 항목은 그대로
-  assert.deepEqual(chk.alts['국부펀드'], ['국부펀드', '연기금', 'NBIM']);
+  assert.deepEqual(chk.alts['국부펀드'], ['국부펀드', '연기금', 'NBIM', '큰손']);
   const npsVotes = [{ no: 1, meetingDate: day(-6), kind: '정기주총', name: '효성중공업 (주)', companies: ['효성중공업'], votes: ['찬성', '기권'], firstSeen: now,
     agenda: [{ no: '제1호', title: '재무제표 승인의 건', vote: '찬성' }, { no: '제2호', title: '사외이사 선임의 건', vote: '기권', reason: '독립성 판단 유보', basis: '세부기준 31조' }],
     url: 'https://fund.nps.or.kr/x' }];
