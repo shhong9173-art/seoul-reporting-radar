@@ -51,6 +51,7 @@ EIA_KINDS = [  # (분류, urlString, viewName) — 누리집 검색 화면이 �
 # 평일 08:10 실행이 10-28·10-29 연속 워크플로 20분 제한에 걸려 취소됐다(결과 저장 전). 같은 날 새벽 push 실행은 4분.
 # 아침에 공장등록 API가 느린 것으로 본다(가설). 시간 상한을 넘으면 남은 회사는 건너뛰고(이전 기록 유지) 저장한다.
 FACTORY_BUDGET = 12 * 60
+FACTORY_DOWN_AFTER = 3   # 연달아 하나도 안 읽힌 회사가 이만큼이면 나머지 공장등록 질의는 다음 실행으로
 EIA_BUDGET = 16 * 60
 LAW_BUDGET = 20 * 60  # 법제처 질의는 EIASS 뒤에, 시작부터 20분까지만(작업 시간 상한 25분)
 EIA_DAYS = 400       # 접수일이 이보다 오래된 행은 새 단계로 세지 않는다
@@ -273,10 +274,19 @@ def factories(cfg, key, now, previous, *, get=None, sleep=time.sleep, deadline=N
         resume = (previous or {}).get("factoryResume") or resume_from((previous or {}).get("checks") or [])   # 커서 저장 전 결과는 점검 줄로
         k = names.index(resume) if resume in names else now.toordinal() % len(companies)
         companies = companies[k:] + companies[:k]
+    down = 0   # 질의가 하나도 안 읽힌 회사가 연달아 몇 곳인지(제공기관 응답 이상)
     for c in companies:
         if deadline is not None and time.monotonic() > deadline:
             for q in c["queries"]:
                 checks.append({"source": f"공장등록 {q}", "company": c["company"], "status": "partial", "error": "실행 시간 상한 — 다음 실행에서 조회"})
+            rule_counts[c["company"]] = {"kept": 0, "dropped": 0}
+            continue
+        # 12-01 08:10: 팩토리온이 응답을 못 하는 동안(결과코드 None 28·ReadTimeout) 53개 질의를 차례로 기다리다 공장등록 몫 12분을 다 썼다 —
+        # 앞 FACTORY_DOWN_AFTER곳이 연달아 하나도 안 읽히면 나머지는 묻지 않고 다음 실행(낮 재시도)에 넘긴다(환경영향평가·법제처 몫 시간을 지킨다)
+        if down >= FACTORY_DOWN_AFTER:
+            for q in c["queries"]:
+                checks.append({"source": f"공장등록 {q}", "company": c["company"], "status": "partial",
+                               "error": f"제공기관 응답 이상(앞 {FACTORY_DOWN_AFTER}곳 연속 실패) — 다음 실행에서 조회"})
             rule_counts[c["company"]] = {"kept": 0, "dropped": 0}
             continue
         accept = re.compile(c["accept"])
@@ -325,6 +335,8 @@ def factories(cfg, key, now, previous, *, get=None, sleep=time.sleep, deadline=N
                 checks.append({"source": f"공장등록 {q}", "company": c["company"], "status": "ok", "returned": got})
         if ok:
             complete_companies.add(c["company"])
+        mine = [x for x in checks if x.get("company") == c["company"]]
+        down = down + 1 if mine and not any(x["status"] == "ok" for x in mine) and any(x["status"] == "failed" for x in mine) else 0
         rule_counts[c["company"]] = {"kept": kept, "dropped": dropped}
     # changes against the previous private state
     for fid, f in out.items():
@@ -581,8 +593,8 @@ def eia(cfg, now, previous, *, post=None, get=None, sleep=time.sleep, deadline=N
 
 
 def resume_from(checks):
-    """시간 상한으로 못 읽은 첫 회사(다음 실행의 시작점). 다 읽었으면 None."""
-    return next((c["company"] for c in checks if c.get("company") and str(c.get("error") or "").startswith("실행 시간 상한")), None)
+    """시간 상한·제공기관 응답 이상으로 못 읽은 첫 회사(다음 실행의 시작점). 다 읽었으면 None."""
+    return next((c["company"] for c in checks if c.get("company") and str(c.get("error") or "").startswith(("실행 시간 상한", "제공기관 응답 이상"))), None)
 
 
 def run(cfg, key, *, now, previous=None, get=None, sleep=time.sleep, post=None, budget=False, law_key=None, law_get=None):
