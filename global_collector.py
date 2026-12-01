@@ -141,11 +141,13 @@ AFFILIATE_LEAD = {
 }
 
 
-def affiliate_lead(companies: list[str], text: str, ko_summary: str = "") -> list[str]:
-    """본문 첫 400자(영어) 또는 한국어 요약 첫 150자에 나온 출입처 계열사 이름(출입처별 하나).
-    11-03 운영: 매체 RSS 창에서 빠진 뒤엔 본문(articleText) 없이 번역 캐시로만 다시 올라와 영어 본문을 못 본다 — 한국어 요약도 본다."""
-    lead = (text or "")[:400].lower()
-    ko = (ko_summary or "")[:150]
+def affiliate_lead(companies: list[str], text: str, ko_summary: str = "", title: str = "", ko_title: str = "") -> list[str]:
+    """제목(영어·한국어), 본문 첫 400자(영어) 또는 한국어 요약 첫 150자에 나온 출입처 계열사 이름(출입처별 하나).
+    11-03 운영: 매체 RSS 창에서 빠진 뒤엔 본문(articleText) 없이 번역 캐시로만 다시 올라와 영어 본문을 못 본다 — 한국어 요약도 본다.
+    12-01 운영: Automotive World 「Altilium and Marubeni line up POSCO HY Clean Metal deal」은 본문·요약 없이 제목만 들어와
+    계열사 이름이 제목에 있는데도 '포스코' B로 떴다 — 제목도 본다."""
+    lead = ((title or "") + "\n" + (text or "")[:400]).lower()
+    ko = (ko_title or "") + "\n" + (ko_summary or "")[:150]
     out = []
     for c in companies or []:
         for rx, name, *ko_rx in AFFILIATE_LEAD.get(c, []):
@@ -771,7 +773,8 @@ def main() -> None:
     for x in unique:
         x["firstSeen"]=seen_at.get(x.get("url")) or stamp
         x["checkTerms"]=check_terms(x.get("koTitle",""),x.get("beatCompanies") or []) if x.get("beatCompanies") else []
-        x["affiliateLead"]=affiliate_lead(x.get("beatCompanies") or [], x.get("articleText") or x.get("summary") or "", x.get("koSummary") or "")
+        x["affiliateLead"]=affiliate_lead(x.get("beatCompanies") or [], x.get("articleText") or x.get("summary") or "", x.get("koSummary") or "",
+                                         x.get("title") or "", x.get("koTitle") or "")
         # 영어 제목에 나온 출입처(11-10 운영: Automotive News '혼다 오하이오 30억달러 공장' — 본문에 Hyundai가 나와 '현대차' B로 떴다)
         x["titleCompanies"]=beat_companies(x.get("title",""))
         x["krw"]=krw_notes(x,fx)
