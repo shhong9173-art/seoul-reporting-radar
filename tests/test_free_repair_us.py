@@ -119,6 +119,19 @@ class Link(unittest.TestCase):
         old = {**wpc, "units": 8065, "us": {"matches": [{"campaign": "24V868000", "leadDays": 743, "parts": ["12V 배터리"]}]}}
         self.assertEqual(f.classify(old)[0], "B")                                            # 넓은 낱말만 맞은 대조는 A로 올리지 않는다
 
+    def test_starter_part_and_pedal_action_and_relink_on_part_change_12_01(self):
+        x = item("4902", "[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리", "ODYSSEY, PILOT", "2017-06-24 ~ 2026-02-19",
+                 "스타터 모터 출력이 저하되어 아이들 스탑 상태에서 브레이크 페달을 떼어도 차량 재시동이 되지 않을 수 있음", date="2026-12-01", company="혼다코리아")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(x)], ["스타터"])
+        y = item("4999", "[현대] 쏘나타 - 관련 무상수리", "쏘나타", "2024-01-01 ~ 2025-01-01", "브레이크 페달을 밟아도 경고등이 켜질 수 있음")
+        self.assertEqual(u.domestic_parts(y), [])                                              # 운전 동작 대목만 — 부품 낱말 없음
+        # 앞 판(pv 2)에서 '브레이크'로 맞춘 공지는 지금 낱말(스타터)이 달라 한 번 다시 본다
+        x["us"] = {"status": "ok", "company": "혼다코리아", "parts": ["브레이크"], "pv": 2, "matches": [{"campaign": "23V458000", "parts": ["브레이크"]}]}
+        api = Api({"model=PILOT": []})
+        self.assertGreater(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)
+        self.assertEqual((x["us"]["parts"], x["us"]["matches"]), (["스타터"], []))
+        self.assertEqual(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)
+
     def test_rebranded_notice_is_linked_again_once_12_01(self):
         # 4902: 게시판 머리말 '[기아]'로 기아 차종만 찾아 'no-model' — fix_brand가 혼다로 고친 뒤 혼다 차종(ODYSSEY·PILOT)으로 한 번 다시
         x = item("4902", "[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리", "ODYSSEY, PILOT", "2017-06-24 ~ 2026-02-19",
