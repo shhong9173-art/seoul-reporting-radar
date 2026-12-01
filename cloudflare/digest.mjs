@@ -33,7 +33,8 @@ const KTC_KIND = { case: '무역위 새 조사', step: '무역위 진행일정',
 
 export const WATCHES = [
   { feed: 'scoop-screen', label: '단독 후보 심사', tool: 'scoop_screen', schedule: '평일 07:10·15:10' },
-  { feed: 'kr-official', label: '공장등록·관보', tool: 'kr_official', schedule: '평일 08:10' },
+  // 12-01: 아침 공장등록 0/53(팩토리온 응답 없음 06:30~08:30)이 13:10 재시도 칸으로 저절로 메워진다는 걸 수집 상태에 적는다
+  { feed: 'kr-official', label: '공장등록·관보', tool: 'kr_official', schedule: '평일 08:10', retry: '평일 13:10 재시도에서 못 읽은 질의만 다시 조회(그것도 실패하면 다음 평일 08:10)' },
   { feed: 'kr-signals', label: '공정위·한전·원자재', tool: 'kr_signals', schedule: '평일 08:30·15:20' },
   { feed: 'kr-stats', label: '월간 통계(물가·생산·수입차·완성차 판매)', tool: 'kr_stats', schedule: '평일 07:30' },
   { feed: 'trade-remedy', label: '무역구제', tool: 'trade_remedies', schedule: '평일 07:40·23:00, 토 09:30' },
@@ -64,7 +65,7 @@ export const WATCHES = [
   { feed: 'assembly-bills', label: '국회 법안', tool: 'assembly_bills', schedule: '평일 08:40·17:40' },
   { feed: 'us-recalls', label: '미국 리콜(NHTSA 전체)', tool: 'us_recalls', schedule: '매일 17:10' },
   { feed: 'us-epa', label: '미국 EPA 인증', tool: 'us_epa', schedule: '매일 06:20', staleHours: 60 },
-  { feed: 'us-osha', label: '미국 OSHA 점검·위반', tool: 'us_litigation', schedule: '매일 06:40', staleHours: 60 },
+  { feed: 'us-osha', label: '미국 OSHA 점검·위반', tool: 'us_litigation', schedule: '매일 06:40', staleHours: 60, retry: '매일 12:40 재시도(아침 결과가 정상이면 건너뜀)' },
   // 미국 주 환경청 허가·공고(us_state_env_watch.py): 조지아 EPD 주간 공고 PDF·앨라배마 ADEM·루이지애나 LDEQ — 출입처 미국 공장의 대기 허가 신청·제재
   { feed: 'us-state-env', label: '미국 주 환경 허가·공고', tool: 'us_litigation', schedule: '매일 07:05', staleHours: 60 },
   { feed: 'kr-fuel', label: '국내 연비 신고', tool: 'kr_fuel', schedule: '매일 06:10', staleHours: 60 },

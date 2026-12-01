@@ -3422,6 +3422,15 @@ test('공장등록 주소 빈 칸이 채워지기만 한 줄(11-27 현대차 HMG
   assert.match(b, /id fac:b\b/);
 });
 
+test('공장등록 아침 실패(12-01 팩토리온 0/53)는 수집 상태에 13:10 재시도 칸을 적는다', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'kr_official/v1', generatedAt: '2026-12-01T08:27:00+09:00', gazette: [], factories: [], events: [],
+    checks: [{ source: '공장등록 HL만도', company: 'HL만도', status: 'failed', error: 'ReadTimeout' }, { source: '관보 입법예고', status: 'ok', returned: 66 }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-01T01:30:00Z') })).text;
+  assert.match(t, /^- 공장등록·관보: 일부 실패 1건\(공장등록 HL만도\) — 평일 13:10 재시도에서 못 읽은 질의만 다시 조회\(그것도 실패하면 다음 평일 08:10\) — 해당 부분 0건은 미확인$/m);
+});
+
 test('공장 목록에서 빠짐 보도 대조: 읍 이름이 공장 이름인 곳(대산·온산·오창)은 그 이름으로, 사업 재편 낱말도 같은 사건(11-27 롯데케미칼 대산)', async () => {
   const opts = PRIVATE();
   const ev = (id, company, text, kind = '목록에서 빠짐') => ({ id, kind, company, factoryId: id, text, detectedAt: '2026-11-27T08:10:00+09:00' });
