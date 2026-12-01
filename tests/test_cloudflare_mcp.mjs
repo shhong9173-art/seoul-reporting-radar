@@ -4637,7 +4637,7 @@ test('나라장터 계약 표시(12-01 운영): 계약번호만 다른 같은 �
     amount: 62958500, total: 62958500, method: '수의계약', buyer: '광주환경공단', agency: '광주환경공단', date: day(0), big: false, firstSeen: now };
   const g2bContracts = [
     { ...base, id: 'g2bcntrct:R26TE20431170', contractNo: 'R26TE20431170', isNew: true },
-    { ...base, id: 'g2bcntrct:R26TE20390721', contractNo: 'R26TE20390721', isNew: false },
+    { ...base, id: 'g2bcntrct:R26TE20390721', contractNo: 'R26TE20390721', isNew: false, date: '', title: ` ${base.title}  ` },   // 계약일 칸 비고 계약명 공백만 다름
     { id: 'g2bcntrct:R26TE20423387', kind: '물품', contractNo: 'R26TE20423387', title: '26년~27년 함정유류(경유) 구매', corp: '지에스칼텍스 주식회사', bizno: '1168119123', partners: 1,
       companies: ['GS칼텍스'], related: [], amount: 164868570000, total: 164868570000, method: '일반경쟁', buyer: '해양경찰청', agency: '조달청', date: day(-127),
       registered: `${day(-1)} 10:12:00`, big: true, firstSeen: now, isNew: true }];
@@ -4646,7 +4646,7 @@ test('나라장터 계약 표시(12-01 운영): 계약번호만 다른 같은 �
   const k = (await call('kr_signals', { section: 'g2b' }, opts)).text;
   assert.match(k, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순\] 2건\(계약번호만 다른 같은 줄 1건 합침\)/);
   assert.equal((k.match(/DCS 부품 개량 공사/g) ?? []).length, 1);
-  assert.match(k, /같은 업체·계약명·금액·계약일 줄이 계약번호만 달리 2건\(R26TE20431170·R26TE20390721\) — 재등록·정정일 수 있음/);
+  assert.match(k, new RegExp(`같은 업체·계약명·금액 줄이 계약번호만 달리 2건\\(R26TE20431170 계약일 ${day(0)} · R26TE20390721 계약일 칸 비어 있음\\) — 재등록·정정일 수 있음`));
   assert.match(k, new RegExp(`계약번호 R26TE20423387[^\\n]* · 등록 ${day(-1)}\\(계약일보다 126일 늦게 — 계약 자체는 새 일이 아닐 수 있음\\)`));
   assert.doesNotMatch(k, /R26TE20431170[^\n]*등록 /);                       // 같은 날 등록은 표시 안 함
 });
