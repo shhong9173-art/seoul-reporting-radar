@@ -662,9 +662,15 @@ def run(trace, docs, clues, *, now):
             continue
         # 같은 기사가 색인에 두 번 들어온 경우(같은 제목·같은 날) 한 번만 센다
         tkey = (re.sub(r"\s+", "", re.sub(r"\s+-\s+[^-]{1,40}$", "", a.get("title") or "")), pub.date().isoformat())
-        if tkey in seen_titles:
+        # 12-01: 같은 기사의 다른 제목판(뉴스핌 「[단독] 정유사 44조원 담합 심의, 내년으로 미뤄져…SK·HD현대오일뱅크 기한 연장 요청」과
+        # newspim.com 「…미뤄져…HD현대오일뱅크 기...」)이 두 줄로 '먼저 잡은 후보'를 부풀렸다 — [단독] 뗀 앞 20글자(공백 빼고)가 같은 날 같으면 한 번
+        head = re.sub(r"^[\[(【][^\])】]*단독[^\])】]*[\])】]", "", tkey[0])[:20]
+        pkey = ("head", head, tkey[1]) if len(head) >= 12 else None
+        if tkey in seen_titles or (pkey and pkey in seen_titles):
             continue
         seen_titles.add(tkey)
+        if pkey:
+            seen_titles.add(pkey)
         verdict, best, n = match(a, items)
         clean_title = re.sub(r"\s+-\s+[^-]{1,40}$", "", a.get("title") or "")
         rows.append({"articleId": a.get("articleId"), "title": clean_title[:200], "published": a.get("published"),

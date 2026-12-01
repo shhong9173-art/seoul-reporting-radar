@@ -286,6 +286,16 @@ class Capture(unittest.TestCase):
         self.assertTrue(r.FOREIGN_SITE.search("현대차 인도 공장 증설"))
         self.assertFalse(r.FOREIGN_SITE.search("인도네시아"))
 
+    def test_same_article_other_headline_counts_once_12_01(self):
+        trace = {"items": [
+            {"articleId": "n1", "title": "[단독] 정유사 44조원 담합 심의, 내년으로 미뤄져…SK·HD현대오일뱅크 기한 연장 요청", "published": "2026-10-28T09:34:00+09:00",
+             "sourceName": "뉴스핌", "companies": ["SK이노베이션"]},
+            {"articleId": "n2", "title": "[단독] 정유사 44조원 담합 심의, 내년으로 미뤄져…HD현대오일뱅크 기...", "published": "2026-10-28T09:34:00+09:00",
+             "sourceName": "newspim.com", "companies": ["SK이노베이션"]},
+            {"articleId": "n3", "title": "[단독] 정유사 담합 과징금 결정", "published": "2026-10-28T11:00:00+09:00", "sourceName": "X", "companies": ["SK이노베이션"]}]}
+        doc = r.run(trace, {}, {"items": []}, now=NOW)
+        self.assertEqual([a["articleId"] for a in doc["articles"]], ["n3", "n1"])
+
     def test_placeless_domestic_item_needs_two_event_words_12_01(self):
         # 12-01 역추적(실제 제목·항목 글): 주소 칸이 빈 공장등록 항목이 리튬 한 낱말로 아르헨티나 광산 로열티 기사와 묶였다
         items = [r.mem("kr-official", "fac:174611000074100:new", ["포스코"], "공장 목록에 다시 나옴 주식회사 포스코 · · 주생산품 고순도니켈 제조, 산업용가스, 리튬분말 니켈 산화물, 아연도금 강판, 후판, 냉.열연코일",
