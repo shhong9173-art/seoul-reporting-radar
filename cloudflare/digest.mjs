@@ -1020,6 +1020,16 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   // 인도 DGTR: 사건 페이지를 읽었고(ok) 갈래가 절차 공지면 그 줄은 C. 같은 실행에 잡힌 나라 줄('Country: …', 주소가 목록 쪽)은
   // 그 실행의 사건 줄이 전부 절차 공지일 때만 같이 내린다(어느 사건의 나라 줄인지 알 수 없어서).
   const dgKind = (e) => { const c = /^in-dgtr/.test(e.pageId ?? '') ? tr?.dgtrCases?.[e.url] : null; return c?.status === 'ok' ? c.kind : null; };
+  // 캐나다 CBSA(12-01 운영): 같은 사건·같은 실행에서 '새 문서'와 '사건 머리 바뀜'(Concludes → Concluded)이 두 줄로 나왔다 —
+  // 같은 사건·같은 실행에 문서 이벤트가 있으면 머리 바뀜은 그 줄에 붙이고 따로 내지 않는다
+  const cbsaCase = (e) => String(e.id ?? '').split(':').slice(0, 2).join(':');
+  const cbsaState = new Map();
+  const cbsaDoc = new Set();
+  for (const e of tr?.events ?? []) {
+    if (e?.pageId !== 'cbsa') continue;
+    const k = `${cbsaCase(e)}|${e.detectedAt}`;
+    if (String(e.id ?? '').includes(':state:')) cbsaState.set(k, e); else cbsaDoc.add(k);
+  }
   const dgGroups = new Map();
   for (const e of tr?.events ?? []) {
     if (!/^in-dgtr/.test(e?.pageId ?? '')) continue;
@@ -1102,8 +1112,13 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       // 캐나다 CBSA 사건 문서·시행 중 조치(11-14, cbsa_cases.py): 판정·개시·종결 문서와 출입처 이름이 든 것은 B, 일정·연장 같은 절차 문서는 C. 등급은 수집기.
       // 기자 11-14 22:36: 출입처 이름이 든 문서·수출자 표 변화는 A·'실적 있는 유형'으로. 직접 출입처만(효성중공업·일진전기 같은 '(관련)' 이름만 있으면 B), 일정·연장 문서는 출입처 이름이 있어도 B.
       const firms = e.companies ?? [];
+      const ck = `${cbsaCase(e)}|${e.detectedAt}`;
+      if (String(e.id ?? '').includes(':state:') && cbsaDoc.has(ck)) continue;
+      const st = !String(e.id ?? '').includes(':state:') ? cbsaState.get(ck) : null;
+      const stWhat = st ? ((String(st.text ?? '').match(/사건 머리 바뀜[^—]*/) ?? [])[0] ?? '').trim() : '';
+      const stBit = stWhat ? ` · 같은 실행 ${stWhat}` : '';
       push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['trade-remedy'], { kind: '캐나다 CBSA 사건 문서', id: e.id, date: e.detectedAt,
-        company: firms.join('·') || '캐나다', fact: `${e.label}: ${e.text} — 문서 제목·날짜만 읽음(판정 내용·세율은 원문)`, url: e.url,
+        company: firms.join('·') || '캐나다', fact: `${e.label}: ${e.text}${stBit} — 문서 제목·날짜만 읽음(판정 내용·세율은 원문)`, url: e.url,
         check: firms.length ? hint(firms[0], ['캐나다', '반덤핑']) : undefined });
       continue;
     }
