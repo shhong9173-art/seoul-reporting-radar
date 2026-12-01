@@ -13,15 +13,36 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install "requests>=2.31,<3"
-      - name: Malaysia trade remedies reachability (status/size/row counts only)
+      - name: Contract ref/no shapes (counts only)
+        env:
+          K2: ${{ secrets.G2B_API_KEY }}
         run: |
           python - <<'PY'
-          import re, requests
-          UA = {"User-Agent": "Mozilla/5.0 seoul-reporting-radar (reporter research)"}
-          r = requests.get("https://traderemedies.miti.gov.my/public/publication/detail/01m1e64s3trnvt66n413qs38yh", headers=UA, timeout=40)
-          t = re.sub(r"\s+", " ", r.text)
-          rows = re.findall(r"<tr.*?</tr>", t)
-          for x in rows[6:26]: print("DROW:", x[:600])
-          for x in re.findall(r'href="([^"]+)"', t):
-              if "detail" in x or "download" in x or "storage" in x or "file" in x.lower(): print("HREF:", x[:160])
+          import os, re, time, collections, requests
+          key = os.environ["K2"].strip()
+          base = "https://apis.data.go.kr/1230000/ao/CntrctInfoService/"
+          mask = lambda v: re.sub(r"[A-Za-z]", "a", re.sub(r"[0-9]", "9", re.sub(r"[가-힣]", "가", str(v))))
+          for op in ("getCntrctInfoListCnstwk", "getCntrctInfoListThng"):
+              rows = []
+              for page in (1, 2, 3):
+                  r = requests.get(base + op, params={"serviceKey": key, "pageNo": page, "numOfRows": 999, "type": "json", "inqryDiv": "1",
+                                                     "inqryBgnDt": "202611300000", "inqryEndDt": "202611302359"}, timeout=60)
+                  b = r.json()["response"]["body"]; it = b["items"]; it = it if isinstance(it, list) else it.get("item", [])
+                  rows += it
+                  time.sleep(1.2)
+              ref = collections.Counter(x.get("cntrctRefNo") for x in rows if x.get("cntrctRefNo"))
+              unty = collections.Counter(x.get("untyCntrctNo") for x in rows)
+              dcsn = collections.Counter(x.get("dcsnCntrctNo") for x in rows if x.get("dcsnCntrctNo"))
+              print(op, "rows", len(rows), "unique unty", len(unty), "dup unty", sum(1 for v in unty.values() if v > 1),
+                    "with ref", sum(ref.values()), "refs shared by >1 rows", sum(1 for v in ref.values() if v > 1),
+                    "with dcsn", sum(dcsn.values()), "with chgDt", sum(1 for x in rows if x.get("chgDt")))
+              shapes = collections.Counter(mask(x.get("cntrctRefNo")) for x in rows)
+              print(op, "ref shapes", shapes.most_common(5))
+              print(op, "unty shapes", collections.Counter(mask(x.get("untyCntrctNo")) for x in rows).most_common(3))
+              print(op, "dcsn shapes", collections.Counter(mask(x.get("dcsnCntrctNo")) for x in rows).most_common(3))
+              # same title+corp+buyer under different unty numbers
+              key3 = collections.Counter((x.get("cntrctNm") or x.get("cnstwkNm"), x.get("corpList"), x.get("dminsttList")) for x in rows)
+              print(op, "same title/corp/buyer groups >1", sum(1 for v in key3.values() if v > 1))
+              grp = [x for x in rows if key3[(x.get("cntrctNm") or x.get("cnstwkNm"), x.get("corpList"), x.get("dminsttList"))] > 1][:4]
+              for x in grp: print("  ", mask(x.get("untyCntrctNo")), mask(x.get("cntrctRefNo")), mask(x.get("dcsnCntrctNo")), x.get("thtmCntrctAmt"), x.get("totCntrctAmt"), mask(x.get("cntrctCnclsMthdNm")), x.get("rgstDt"), "chg", x.get("chgDt"))
           PY
