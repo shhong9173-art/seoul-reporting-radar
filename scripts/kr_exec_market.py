@@ -619,6 +619,12 @@ def filings_part(key, now, beat_codes, watch, state, *, get, sleep, doc_budget, 
                 print(f"[kr-exec-market] 대표이사 변경 {corp} 전 {bool(c['before'])} 후 {bool(c['after'])} 사유 {bool(c['reason'])} 경력표 {len(c['people'])}",
                       file=sys.stderr, flush=True)
             people = c["people"] or [{"name": c["after"], "career": "", "rel": ""}]
+            # 12-01 운영: 현대차 대표이사 변경(20261130800361, 최영일 사임·이승조 선임)이 경력표의 세 사람(정의선·무뇨스·이승조)마다 한 줄씩
+            # B 세 줄로 떴다 — 변경 전에도 있던 대표는 바뀐 게 없다. 새로 오른 사람이 있으면 그 사람만 남긴다(없으면 — 공동→단독 등 — 그대로)
+            before_key = kx.name_key(c["before"])
+            fresh = [p for p in people if not (kx.name_key(p.get("name")) and kx.name_key(p.get("name")) in before_key)]
+            if before_key and fresh and len(fresh) < len(people):
+                people = fresh
             for p in people:
                 career = p.get("career", "")
                 if beat:
