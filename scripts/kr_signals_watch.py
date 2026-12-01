@@ -1281,6 +1281,7 @@ def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
                       "정책브리핑 부처 보도자료(기후에너지환경부·국토교통부·관세청·조달청·고용노동부)도 공개 발표다. 제목만 남긴다 — 내용·수치는 원문에서 확인한다.",
                       "시·도 보도자료(울산·충남·전남광주)는 지자체 발표다. 투자 규모·일정은 회사 확인 전 지자체 주장으로 쓴다.",
                       "나라장터 낙찰은 계약 체결이 아니다. 낙찰자 이름이 같아도 사업자번호로 같은 회사인지 확인한다. 한전 자체 조달·수의계약은 이 목록에 없다.",
+                      "나라장터 계약은 조달청 계약정보(지난 실행 이후 등록분)다. 업체 칸 이름이 같아도 사업자번호로 같은 회사인지 확인한다. 단가계약의 금액은 계약 한도일 수 있어 실제 납품액이 아니다.",
                       "산업통상부 보도자료는 공개 발표다. 단독 근거가 아니라 확인할 공식 변화이며, 첨부 파일명의 엠바고(조간·석간)를 지킨다.",
                       "공정위 심의안건은 심의 전 의안(사건명)이다 — 결과(제재 여부·과징금)는 미정. 공정위 기자단 규약상 엠바고가 걸려 있을 수 있어 기사화 전 대변인실 확인이 필요하다.",
                       "국민연금 의결권 행사내역은 기금운용본부 공개 기록이다(주총 뒤 올라오는 것이 많다 — 사전 공개인지는 게시 시점과 주총일로 본다). 반대 사유·근거 조항은 표에 적힌 그대로다.",
@@ -1313,12 +1314,13 @@ def main():
     bp = next(c for c in doc["checks"] if c["source"] == "정책브리핑 부처 보도자료")
     rp = next(c for c in doc["checks"] if c["source"] == "시·도 보도자료")
     ga = next(c for c in doc["checks"] if c["source"] == "나라장터 낙찰")
+    gk = next(c for c in doc["checks"] if c["source"] == "나라장터 계약")
     nv = next(c for c in doc["checks"] if c["source"] == "국민연금 의결권 행사")
     gv = next(c for c in doc["checks"] if c["source"] == "공정위 심의안건")
     new_ev = sum(1 for e in doc["events"] if e["detectedAt"] == doc["generatedAt"])
     print(f"::notice title=kr-signals::공정위 의결서 {f['status']} 목록 {f.get('listed', 0)}건·의결 {f.get('decisions', 0)}건·전문 {f.get('read', 0)}건 읽음·"
           f"대기 {f.get('pending', 0)}·출입처 관련 {f.get('kept', 0)}건 · 한전 {k['status']} {k.get('kept', 0)}/{k.get('returned', 0)} · "
-          f"산업부 {m['status']} {m.get('kept', 0)}/{m.get('listed', 0)} · 공정위 보도 {fp['status']} {fp.get('kept', 0)}/{fp.get('listed', 0)} · 부처 보도 {bp['status']} {bp.get('kept', 0)}/{bp.get('listed', 0)} · 시·도 보도 {rp['status']} {rp.get('kept', 0)}/{rp.get('listed', 0)} · 나라장터 낙찰 {ga['status']} {ga.get('kept', 0)}/{ga.get('read', 0)} · 공정위 심의안건 {gv['status']} 목록 {gv.get('listed', 0)}·읽음 {gv.get('read', 0)}·출입처 의안 {gv.get('kept', 0)} · 국민연금 의결권 {nv['status']} 목록 {nv.get('listed', 0)}·출입처 상세 {nv.get('read', 0)}·신규 {nv.get('kept', 0)} · 원자재 {sum(1 for c in p if c['status'] == 'ok')}/{len(p)} · 새 이벤트 {new_ev}")
+          f"산업부 {m['status']} {m.get('kept', 0)}/{m.get('listed', 0)} · 공정위 보도 {fp['status']} {fp.get('kept', 0)}/{fp.get('listed', 0)} · 부처 보도 {bp['status']} {bp.get('kept', 0)}/{bp.get('listed', 0)} · 시·도 보도 {rp['status']} {rp.get('kept', 0)}/{rp.get('listed', 0)} · 나라장터 낙찰 {ga['status']} {ga.get('kept', 0)}/{ga.get('read', 0)} · 나라장터 계약 {gk['status']} {gk.get('kept', 0)}/{gk.get('read', 0)} · 공정위 심의안건 {gv['status']} 목록 {gv.get('listed', 0)}·읽음 {gv.get('read', 0)}·출입처 의안 {gv.get('kept', 0)} · 국민연금 의결권 {nv['status']} 목록 {nv.get('listed', 0)}·출입처 상세 {nv.get('read', 0)}·신규 {nv.get('kept', 0)} · 원자재 {sum(1 for c in p if c['status'] == 'ok')}/{len(p)} · 새 이벤트 {new_ev}")
     errors = sorted({c.get("error") for c in doc["checks"] if c.get("error")})
     if errors:
         print(f"::notice title=kr-signals-errors::{', '.join(errors)[:400]}")
