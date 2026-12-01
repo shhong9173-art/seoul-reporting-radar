@@ -174,6 +174,35 @@ class Run(unittest.TestCase):
         self.assertEqual([u.rsplit("/", 1)[-1] for u in calls if "/meeting/" in u], ["2", "3", "1"])
         self.assertEqual(doc["checks"][0]["pending"], 1)
 
+    def test_backlog_after_first_run_is_not_new(self):
+        # 첫 실행 예산 밖이던 지난 주총을 다음 실행에서 읽어도 새 항목이 아니다(12-01 16:38 실행: 2026-03 정기주총 2건이 올라옴)
+        ms = {"010130": [{"meetingId": 11, "meetingDate": "2026-11-28 00:00:00", "meetingType": "Special"},
+                         {"meetingId": 12, "meetingDate": "2026-03-19 00:00:00", "meetingType": "Annual"}]}
+        votes = {"11": KZ_SPECIAL[:2], "12": KZ_SPECIAL[:3]}
+        get, _ = routes(meetings=ms, votes=votes)
+        old = w.MEETING_BUDGET
+        try:
+            w.MEETING_BUDGET = 1
+            doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None, config={"companies": {"고려아연": "010130"}})
+            self.assertEqual(doc["checks"][0]["pending"], 1)
+            w.MEETING_BUDGET = 2                                                              # 다음 실행에서 남은 지난 주총까지 읽음
+            doc2 = w.run(NOW + dt.timedelta(days=1), doc, key="k", get=get, sleep=lambda s: None, config={"companies": {"고려아연": "010130"}})
+        finally:
+            w.MEETING_BUDGET = old
+        self.assertIn("12", [str(m["id"]) for m in doc2["meetings"]])                      # 읽어서 저장은 한다
+        self.assertFalse([e for e in doc2["events"] if e["id"].startswith("nbim:12:")])      # 항목은 아님
+        # 수정 전 실행이 이미 올린 지난 주총 항목은 C(지난 기록)로 내린다(지우지 않음)
+        bad = {"id": "nbim:2044888:9:2:0", "tier": "B", "kind": "NBIM 의결권", "company": "효성중공업", "date": "2026-03-19",
+               "detectedAt": "2026-12-01T16:38:00+09:00", "text": "노르웨이 국부펀드(NBIM) 의결권 — 효성중공업(관련 기업) 정기주총 2026-03-19"}
+        fresh = {"id": "nbim:2125275:1:1:0", "tier": "A", "kind": "NBIM 의결권", "company": "현대위아", "date": "2026-11-27",
+                 "detectedAt": "2026-12-01T16:06:00+09:00", "text": "현대위아"}
+        doc3 = w.run(NOW + dt.timedelta(days=2), dict(doc2, events=doc2["events"] + [bad, fresh]), key="k", get=get, sleep=lambda s: None,
+                     config={"companies": {"고려아연": "010130"}})
+        got = {e["id"]: e for e in doc3["events"]}
+        self.assertEqual((got[bad["id"]]["tier"], got[bad["id"]]["kind"]), ("C", "NBIM 의결권(지난 기록)"))
+        self.assertIn("새 변화 아님", got[bad["id"]]["text"])
+        self.assertEqual(got[fresh["id"]]["tier"], "A")
+
     def test_exclusion_list(self):
         cfg = dict(CFG, english={"고려아연": ["Korea Zinc Co., Ltd."], "포스코홀딩스": ["POSCO Holdings Inc."]})
         page1 = xpage([xrow("POSCO Holdings Inc", "Exclusion", "Severe environmental damage", "17.08.2015", "/en/x/"),

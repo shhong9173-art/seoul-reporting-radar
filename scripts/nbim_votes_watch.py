@@ -117,6 +117,18 @@ def _clean_old(meetings, events):
     for e in events:
         if isinstance(e, dict) and "[{'" in str(e.get("text") or ""):
             e["text"] = re.sub(r"\[\{'[A-Za-z]+':\s*['\"]", "", e["text"]).replace("\\u202f", " ")
+        # 12-01 16:38 실행이 지난 주총(예산 밖 기준선)을 새 항목으로 올린 것 — 지우지 않고 C(지난 기록)로 내린다
+        if (isinstance(e, dict) and str(e.get("id", "")).startswith("nbim:") and e.get("kind") == "NBIM 의결권" and e.get("tier") != "C"
+                and str(e.get("date") or "") < _days_before(e.get("detectedAt"), FIRST_RUN_DAYS)):
+            e.update(tier="C", kind="NBIM 의결권(지난 기록)",
+                     text=str(e.get("text") or "") + " · 지난 주총을 첫 실행 뒤 늦게 읽은 기록 — 새 변화 아님(12-01 수정 전 실행이 새 항목으로 올림)")
+
+
+def _days_before(stamp, days):
+    try:
+        return (dt.datetime.fromisoformat(str(stamp)) - dt.timedelta(days=days)).date().isoformat()
+    except ValueError:
+        return ""
 
 
 def _cell(raw):
@@ -334,7 +346,10 @@ def run(now, previous=None, *, key, get=None, sleep=time.sleep, config=None):
         recent = rec["date"] >= (now - dt.timedelta(days=FIRST_RUN_DAYS)).date().isoformat()
         if not rec["items"]:
             continue   # 표결 기록이 아직 없는 주총(회의 목록에만 있음) — 다음 실행에서 다시
-        if (first and not recent) or (old is not None and not changed):
+        # 처음 보는 주총은 회의일이 앞으로거나 지난 14일 안일 때만 올린다 — 첫 실행뿐 아니라 그 뒤에도.
+        # 12-01 16:38 두 번째 실행: 첫 실행 예산(25건) 밖이던 2026-03 정기주총 2건(효성중공업·현대모비스)이 '처음 봄'이라 새 항목으로 올라왔다.
+        # 새로 생긴 주총은 회의 전에 목록에 오르므로 이 조건으로 놓치지 않는다.
+        if (old is None and not recent) or (old is not None and not changed):
             continue
         eid = f"nbim:{mid}:{sig}"
         if eid in have:
