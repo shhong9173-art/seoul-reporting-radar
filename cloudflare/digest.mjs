@@ -886,7 +886,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       fact: `나라장터 ${x.kind} 계약: ${x.corp}${x.partners > 1 ? `(공동계약 ${x.partners}곳)` : ''} · 「${x.title}」 · ${amt} · ${x.method || '계약방법 미기재'}`
         + ` · 수요기관 ${x.buyer || '?'} · 계약일 ${x.date || '미기재'}${x.period ? ` · 기간 ${x.period}` : ''} · 계약번호 ${x.contractNo}`
         + (changed ? ` · 계약금액 바뀜 ${eokC(x.prevAmount)}→${eokC(x.amount)}` : '')
-        + (viaAward ? ` · 앞서 낙찰로 잡힌 공고(${x.noticeNo})의 계약` : '') + otherCorpNote(oc) + ' — 조달청 계약정보(원문: 나라장터 계약번호 조회)',
+        + (viaAward ? ` · 앞서 낙찰로 잡힌 공고(${x.noticeNo})의 계약` : '') + otherCorpNote(oc)
+        // 단가계약(관급 철근·전선 등 제3자단가)의 금액은 계약 기간 동안의 한도·추정일 수 있다 — 실제 납품액이 아니다
+        + (/단가/.test(`${x.title ?? ''} ${x.method ?? ''}`) ? ' · 단가계약 — 금액은 한도·추정일 수 있음(실제 납품액 아님)' : '')
+        + ' — 조달청 계약정보(원문: 나라장터 계약번호 조회)',
       check: x.big && !viaAward && !oc ? hint((x.companies ?? [])[0], ['납품', '계약']) : undefined });
   }
   // 공정위 심의안건(12-01): 출입처가 사건명에 든 의안이면 A(심의 전 — 결과 미정·엠바고 확인), 관련 기업만이면 C
