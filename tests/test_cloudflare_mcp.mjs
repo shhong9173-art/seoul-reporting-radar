@@ -6569,6 +6569,14 @@ test('연속 실패(11-27 한전 전자입찰 나흘째): 원천마다 몇 번�
   assert.equal(lastReturnedWatch(await first.text()).fail[K].since, '2026-11-27T11:20:00.000Z');   // 그 실행의 생성 시각
   const h2 = (await call('radar_today', { hours: 24 }, { ...opts2, now: new Date('2026-11-28T07:00:00Z') })).text;
   assert.match(h2, /한전 전자입찰 — 3회 연속 실패, 11-27 20:20\(기록 시작\) 전부터/);
+  assert.doesNotMatch(h2, /확인된 사정/);   // 오류 뒤 확인 사정이 없으면 붙지 않는다
+  // 12-01: 수집기가 오류 뒤 ' · '로 붙인 확인 사정(한전 포털 전체 503)은 짧게 붙인다
+  const note = '11-30 기자 컴퓨터(국내)에서도 전력데이터개방포털 전체가 /503.html(서비스 일시 중단)로 넘어감 — 해외 IP 차단이 아니라 포털 중단';
+  await post2('2026-11-28T16:20:00+09:00');
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: '2026-11-28T17:20:00+09:00', status: 'partial', checks: [{ source: K, status: 'failed', error: `ConnectTimeout · ${note}` }], decisions: [], events: [], prices: [] }) }), opts2.env, {});
+  const h3 = (await call('radar_today', { hours: 24 }, { ...opts2, now: new Date('2026-11-28T09:00:00Z') })).text;
+  assert.match(h3, /한전 전자입찰 — 5회 연속 실패, 11-27 20:20\(기록 시작\) 전부터 · 확인된 사정: 11-30 기자 컴퓨터\(국내\)에서도 전력데이터개방포털 전체가 \/503\.html\(서비스 일시 중단\)로 넘어감\) — 해당 부분 0건은 미확인/);
 });
 
 test('kr local notices: a beat plant notice in a city is A, a city baseline is hidden, kr_official section=local lists it', async () => {
