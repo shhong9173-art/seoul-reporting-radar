@@ -6396,6 +6396,8 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
     ['H형강', ['반덤핑', '관세']]);
   assert.equal(tariffRuleHint('일본산 스테인리스스틸 후판에 대한 상계관세의 부과에 관한 규칙').terms[0], '상계관세');
   assert.equal(tariffRuleHint('전기설비기술기준'), undefined);
+  // 12-01: 잠정 조치 고시도 같은 대조(재경부 '중국산 봉강에 대한 잠정덤핑방지관세 부과')
+  assert.deepEqual([tariffRuleHint('중국산 봉강에 대한 잠정덤핑방지관세 부과').who, tariffRuleHint('중국산 봉강에 대한 잠정덤핑방지관세 부과').terms], ['봉강', ['반덤핑', '관세']]);
   assert.equal(tariffRuleHint('중국산 기타 강관에 대한 덤핑방지관세의 부과에 관한 규칙'), undefined);
   const tariff = { ...doc, lawRules: { ...doc.lawRules, items: [it('law:292327', '법령', 'B', '중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙',
     { org: '재정경제부', type: '재정경제부령', change: '제정', teams: ['공통'] })] } };
