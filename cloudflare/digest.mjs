@@ -78,7 +78,7 @@ export const WATCHES = [
   // 나라장터 부정당제재(g2b_sanction_watch.py, 11-29): 출입처 사업자번호로 '지금 유효한' 입찰참가자격 제한 — 새 줄 A(관련 기업 C), 바뀜·종료일 전 사라짐 B
   { feed: 'procurement-sanctions', label: '나라장터 부정당제재', tool: 'kr_official', schedule: '평일 11:20', staleHours: 80 },
   // 노르웨이 국부펀드(NBIM) 의결권(nbim_votes_watch.py, 12-01): 출입처 주총에서 회사 권고와 다른 반대 A(회의일 전이면 투표 의사), 기권·관련 기업 B, 모두 권고대로 C
-  { feed: 'nbim-votes', label: '노르웨이 국부펀드 의결권', tool: 'kr_signals', schedule: '매일 18:40', staleHours: 36 },
+  { feed: 'nbim-votes', label: '노르웨이 국부펀드 의결권', tool: 'kr_signals', schedule: '매일 18:20·21:20', staleHours: 30 },
   { feed: 'overseas-registry', label: '해외 법인 등기(영국)', tool: 'partner_filings', schedule: '평일 06:00' },
   { feed: 'kr-local', label: '지자체 고시·공고', tool: 'kr_official', schedule: '평일 06:30·16:20' },
   { feed: 'kr-workforce', label: '사업장 인력(국민연금)', tool: 'kr_official', schedule: '평일 15:50', staleHours: 80 },

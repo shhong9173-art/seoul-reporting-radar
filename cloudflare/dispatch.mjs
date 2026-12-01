@@ -103,6 +103,9 @@ export const SLOTS = [
   // 11-05: 수시 임원 공시(독립이사 신고·대표이사 변경·소집공고) + 상장사 등기임원 명단 순환 — 매일 세 번(주말에도 정정·수시 공시가 있다)
   { at: '06:20', workflow: 'kr-exec-market.yml', daily: true }, { at: '12:20', workflow: 'kr-exec-market.yml', daily: true },
   { at: '18:20', workflow: 'kr-exec-market.yml', daily: true },
+  // 12-01 노르웨이 국부펀드(NBIM) 의결권: 자료가 매일 10시 CET(한국 18시 무렵) 갱신 — 회의 전 투표 의사가 단독이 된다(블로터 11-23 현대모비스).
+  // 즉시 알림(:43) 전에 들어오게 18:20, NBIM 갱신이 늦은 날 대비 21:20. GitHub 예약(22:50)은 대비용.
+  { at: '18:20', workflow: 'nbim-votes.yml', daily: true }, { at: '21:20', workflow: 'nbim-votes.yml', daily: true },
   // 11-05: 문제 임원 점검(법정 결격·과거 논란 기사) — 아침 발제(08:57) 전, 매일(사람마다 기사 점검은 14일 간격)
   { at: '05:50', workflow: 'kr-exec-check.yml', daily: true },
   { at: '07:50', workflow: 'kr-building.yml', days: [1] },
