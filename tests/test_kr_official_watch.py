@@ -86,6 +86,14 @@ class Factory(unittest.TestCase):
         self.assertEqual((f["employees"], f["registeredOn"]), (4000, "1973-07-03"))
         self.assertEqual(doc["events"], [])  # first run is a baseline
 
+    def test_json_answers_without_header_are_named_12_01(self):
+        # 12-01 아침 '결과코드 None' 28건: JSON인데 response.header가 없었다 — 최상위 resultCode·resultMsg를 읽고, 없으면 최상위 키 이름만
+        self.assertEqual(w.parse_factories('{"resultCode": "22", "resultMsg": "LIMITED NUMBER OF SERVICE REQUESTS EXCEEDS ERROR"}')[0], "22")
+        self.assertEqual(w.parse_factories('{"error": {"x": 1}, "status": 500}'), ("형식 미상(JSON 최상위 키 error,status)", 0, []))
+        ok = '{"response": {"header": {"resultCode": "00"}, "body": {"totalCount": 1, "items": {"item": {"fctryManageNo": "9", "cmpnyNm": "(주)포스코"}}}}}'
+        code, total, items = w.parse_factories(ok)
+        self.assertEqual((code, total, items[0]["fctryManageNo"]), ("00", 1, "9"))
+
     def test_recent_registration_is_tagged_even_on_first_run(self):
         doc = run(hyundai=[fac("12", "현대자동차(주)울산EV공장", reg="20260915", product="전기자동차")])
         f = next(x for x in doc["factories"] if x["id"] == "fac:12")
