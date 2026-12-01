@@ -3444,6 +3444,13 @@ test('공장등록 아침 실패(12-01 팩토리온 0/53)는 수집 상태에 13
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
   const t = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-01T01:30:00Z') })).text;
   assert.match(t, /^- 공장등록·관보: 일부 실패 1건\(공장등록 HL만도\) — 평일 13:10 재시도에서 못 읽은 질의만 다시 조회\(그것도 실패하면 다음 평일 08:10\) — 해당 부분 0건은 미확인$/m);
+  // 같은 질의 묶음이 셋 넘게 실패하면 한 덩어리로, 오류 종류별 수(12-01 아침: ReadTimeout·결과코드 None·실행 시간 상한)
+  const many = [['HL만도', 'ReadTimeout'], ['한국지엠', 'ReadTimeout'], ['현대제철', 'ReadTimeout'], ['GS칼텍스', '실행 시간 상한 — 다음 실행에서 조회'],
+    ['LG화학', '실행 시간 상한 — 다음 실행에서 조회'], ['포스코', '결과코드 None']].map(([co, err]) => ({ source: `공장등록 ${co}`, company: co, status: err.startsWith('실행') ? 'partial' : 'failed', error: err }));
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ ...doc, generatedAt: '2026-12-01T08:28:00+09:00', checks: [...many, { source: '관보 입법예고', status: 'ok', returned: 66 }] }) }), opts.env, {});
+  const t2 = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-01T01:30:00Z') })).text;
+  assert.match(t2, /^- 공장등록·관보: 일부 실패 6건\(공장등록 6건\(ReadTimeout 3·실행 시간 상한 2·결과코드 None 1\)\) — 평일 13:10 재시도/m);
 });
 
 test('공장 목록에서 빠짐 보도 대조: 읍 이름이 공장 이름인 곳(대산·온산·오창)은 그 이름으로, 사업 재편 낱말도 같은 사건(11-27 롯데케미칼 대산)', async () => {

@@ -2310,7 +2310,27 @@ function health(ctx, docs) {
     };
     const shown = [...failed].sort((a, b) => (streak(b)?.n ?? 0) - (streak(a)?.n ?? 0));
     // 11-30: 3곳만 이름을 적고 나머지는 '외 n곳'(화면이 '일부 실패 4건(양산시, 구미시, 청주시)'로 한 곳이 말없이 빠졌다)
-    if (failed.length) issues.push(`일부 실패 ${failed.length}건(${shown.slice(0, 3).map((c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}`).join(', ')}${failed.length > 3 ? ` 외 ${failed.length - 3}곳` : ''})${w.retry ? ` — ${w.retry}` : ''}`);
+    // 12-01: 같은 질의 묶음(원천 이름 첫 낱말이 같은 것 — '공장등록 HL만도'·'공장등록 한국지엠' …)이 셋 넘게 실패하면 한 덩어리로 세고
+    // 오류 종류별 수를 적는다(아침 '일부 실패 54건(공장등록 에이치엘만도, 공장등록 HL만도, 공장등록 한국지엠 외 51곳)'은 제공기관 응답 없음
+    // ReadTimeout 31·실행 시간 상한 23이었는데 이름 세 개만 보였다). 연속 실패 표시가 붙는 원천은 따로 둔다
+    const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}`;
+    const head = (c) => String(c.source ?? '').split(' ')[0];
+    const bunch = new Map();
+    for (const c of shown) if (!streakNote(c) && String(c.source ?? '').includes(' ')) bunch.set(head(c), [...(bunch.get(head(c)) ?? []), c]);
+    const kindOf = (c) => String(c.error ?? '오류 미기록').replace(/\s*—.*$/, '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    const parts = [];
+    const done = new Set();
+    for (const c of shown) {
+      const g = bunch.get(head(c));
+      if (g && g.length > 3) {
+        if (done.has(head(c))) continue;
+        done.add(head(c));
+        const kinds = {};
+        for (const x of g) kinds[kindOf(x)] = (kinds[kindOf(x)] ?? 0) + 1;
+        parts.push(`${head(c)} ${g.length}건(${Object.entries(kinds).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} ${n}`).join('·')})`);
+      } else parts.push(label(c));
+    }
+    if (failed.length) issues.push(`일부 실패 ${failed.length}건(${parts.slice(0, 3).join(', ')}${parts.length > 3 ? ` 외 ${parts.length - 3}곳` : ''})${w.retry ? ` — ${w.retry}` : ''}`);
     if (unset.length) issues.push(`미설정 ${unset.map((c) => `${c.source}(${c.error ?? '열쇠 없음'})`).join(', ')}`);
     // 11-30: 대기 이유가 읽기 한도가 아닌 곳(타사 공시 원문 — DART가 아직 파일을 안 줌)은 그 이유(pendingWhy)를 적는다
     const waitAt = issues.length;
