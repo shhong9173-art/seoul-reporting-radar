@@ -177,6 +177,27 @@ class TextRules(unittest.TestCase):
         self.assertEqual(kx.owner_flag({"rel": "특수관계인\n(친인척)"})["kind"], "오너 일가")
         self.assertIsNone(kx.owner_flag({"rel": "계열회사 임원"}))
         self.assertIsNone(kx.owner_flag({"rel": "-"}))
+        # 12-01 운영: 임원도 최대주주의 특수관계인이다 — '특수관계인'만으로는 오너 일가가 아니다(현대차 대표이사 변경의 무뇨스·이승조)
+        self.assertIsNone(kx.owner_flag({"rel": "최대주주의 특수관계인"}))
+        self.assertIsNone(kx.owner_flag({"rel": "특수관계인"}))
+        self.assertEqual(kx.owner_flag({"rel": "본인"})["kind"], "오너 일가")
+
+    def test_stored_owner_flag_from_bare_related_party_is_dropped(self):
+        # 12-01: 규칙을 고치기 전에 저장된 '오너 일가'(관계 칸 '특수관계인'뿐)는 표시를 빼고 등급을 다시 매긴다
+        stored = {"id": "exec:x:새 임원|홍길동|197001", "kind": "새 임원", "tier": "A", "season": "mid",
+                  "person": {"name": "홍길동", "birth": "1970.01", "ofcps": "상무", "reg": "미등기", "rel": "특수관계인"},
+                  "flags": [{"kind": "오너 일가", "text": "최대주주와의 관계 '특수관계인'(원문 그대로)"}], "text": "t"}
+        got = kx.rejudge_owner(stored)
+        self.assertEqual((got["flags"], got["tier"]), ([], "C"))
+        # 친족 낱말이 있으면 그대로
+        kin = dict(stored, flags=[{"kind": "오너 일가", "text": "최대주주와의 관계 '특수관계인(친인척)'(원문 그대로)"}])
+        self.assertIs(kx.rejudge_owner(kin), kin)
+        # 표시 글에서 관계 칸을 못 읽고 사람 칸에도 없으면 건드리지 않는다
+        bare = dict(stored, person={"name": "홍길동"}, flags=[{"kind": "오너 일가", "text": "x"}])
+        self.assertIs(kx.rejudge_owner(bare), bare)
+        # 사장급 새 임원(수시 인사 철)은 표시가 빠져도 A
+        top = dict(stored, person=dict(stored["person"], ofcps="사장"))
+        self.assertEqual(kx.rejudge_owner(top)["tier"], "A")
 
     def test_same_name_birth_year_one_apart_is_the_same_person(self):
         # 11-17 포스코 정석모: 반기 1967년생(등기 기타비상무) → 3분기 1966년생(등기 기타비상무) — 빠짐 A·새 임원 B로 갈렸다

@@ -149,6 +149,17 @@ class Parsers(unittest.TestCase):
         out = run(g, skip_roster=True)
         names = [e["person"].get("name") for e in out["events"] if e["source"] == "대표이사 변경"]
         self.assertEqual(names, ["이승조"])
+        # 관계 칸 '최대주주의 특수관계인'은 임원도 해당 — 오너 일가 표시 없음(12-01 운영)
+        self.assertEqual([f["kind"] for e in out["events"] for f in e.get("flags") or [] if f["kind"] == "오너 일가"], [])
+
+    def test_stored_owner_flag_refreshed_12_01(self):
+        stored = {"id": "execm:20261130800361|무뇨스바르셀로호세안토니오", "kind": "대표이사 변경", "tier": "B", "source": "대표이사 변경",
+                  "person": {"name": "무뇨스 바르셀로 호세 안토니오", "rel": "최대주주의 특수관계인"},
+                  "flags": [{"kind": "오너 일가", "text": "최대주주와의 관계 '최대주주의 특수관계인'(원문 그대로)"}]}
+        got = km.refresh_owner_flags(stored)
+        self.assertEqual((got["flags"], got["tier"]), ([], "B"))      # 대표이사 변경 등급은 오너 표시와 상관없다
+        cand = dict(stored, kind="이사 후보", tier="B")
+        self.assertEqual(km.refresh_owner_flags(cand)["tier"], "C")
 
     def test_ceo_change_second_form(self):
         doc = (table(td("1. 변경내용", "변경전 대표이사", "이다현, 최용인 (공동대표)"), td("변경후 대표이사", "최용인 (단독대표)"),
