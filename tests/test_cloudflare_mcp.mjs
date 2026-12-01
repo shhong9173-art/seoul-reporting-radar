@@ -6413,7 +6413,12 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   assert.match(sec('B'), /법령해석례/);
   assert.match(sec('C'), /관세법 시행세칙/);
   // 11-30: 관세 부과 규칙(재정경제부령 「중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙」 제정)은 품목 낱말로 보도 대조
-  const { tariffRuleHint, domesticSlip } = await import('../cloudflare/digest.mjs');
+  const { tariffRuleHint, domesticSlip, statQty } = await import('../cloudflare/digest.mjs');
+  // 12-01: 월간 통계 기록 줄의 품목·지표 낱말(자동 보도 대조)
+  assert.deepEqual(statQty('에틸렌 재고량(광공업동향) 2026-10 92,656(M/T) · 2016-01 이후 최고(조회 범위 안)'), { item: '에틸렌', measure: '재고' });
+  assert.deepEqual(statQty('합성고무 수출량(광공업동향) 2026-10 132,383(M/T)'), { item: '합성고무', measure: '수출' });
+  assert.deepEqual(statQty('나동선 재고량(광공업동향) 2026-10 7,281(M/T)'), { item: '나동선', measure: '재고' });
+  assert.equal(statQty('생산자물가지수 열연강판 2026-10 112.3'), null);
   // 12-01: 번역 제목의 '국내'가 원제에 없는 말이면 표시(InsideEVs 'But You Can't Have It')
   assert.equal(domesticSlip('현대차, 배터리 교체형 전기차 공개했지만 국내 출시 계획 없어', "Hyundai Revealed A Battery-Swapping EV, But You Can't Have It"), true);
   assert.equal(domesticSlip('현대차, 국내 공장 증설', 'Hyundai to expand Korean plants'), false);
