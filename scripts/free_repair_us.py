@@ -258,17 +258,19 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
             and (not x.get("us") or (x["us"].get("status") == "failed" and (x["us"].get("tries") or 0) < TRIES)
                  or (x["us"].get("status") == "no-model" and x["us"].get("v") != MODEL_VERSION)
                  or (x["us"].get("status") in ("ok", "partial") and x["us"].get("parts") == []
-                     and x["us"].get("pv") != PARTS_VERSION and domestic_parts(x)))]
+                     and x["us"].get("pv") != PARTS_VERSION and domestic_parts(x))
+                 # 12-01: 게시판 브랜드 오기를 고친 공지(kr_free_repair.fix_brand — 4902 '[기아] ODYSSEY'→혼다)는 고친 브랜드 차종으로 한 번 다시 본다
+                 or (x.get("brandConflict") and x["us"].get("company") != x.get("company")))]
     todo.sort(key=lambda x: (x.get("date") or "", int(x.get("no") or 0)), reverse=True)
     calls = checked = linked = failed = waiting = 0
     for x in todo:
         found = us_models(x)
         if not found:
-            x["us"] = {"at": stamp, "status": "no-model", "v": MODEL_VERSION}
+            x["us"] = {"at": stamp, "status": "no-model", "v": MODEL_VERSION, "company": x.get("company")}
             continue
         years = model_years(x.get("produced"))
         if not years:
-            x["us"] = {"at": stamp, "status": "no-years", "models": found[1]}
+            x["us"] = {"at": stamp, "status": "no-years", "models": found[1], "company": x.get("company")}
             continue
         make, names = found
         pairs = [(m, y) for m in names for y in years]
@@ -289,7 +291,7 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
         parts = domestic_parts(x)
         status = "failed" if len(errors) == len(pairs) else "partial" if errors else "ok"
         prev_tries = (x.get("us") or {}).get("tries") or 0
-        x["us"] = {"at": stamp, "status": status, "make": make, "models": names, "years": years,
+        x["us"] = {"at": stamp, "status": status, "company": x.get("company"), "make": make, "models": names, "years": years,
                    "parts": [label for label, _, _ in parts], "pv": PARTS_VERSION, "campaigns": len({r.get("NHTSACampaignNumber") for r in rows if r.get("NHTSACampaignNumber")}),
                    "matches": match_rows(rows, parts, x.get("date")) if parts else [],
                    **({"unknown": unknown} if unknown else {}),
