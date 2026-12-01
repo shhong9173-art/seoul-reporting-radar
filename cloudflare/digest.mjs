@@ -1660,10 +1660,12 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   }
 
   // 노르웨이 국부펀드(NBIM) 의결권(12-01): 등급은 수집기. 보도 대조는 회사 + 국부펀드·노르웨이(기사는 '노르웨이 국부펀드, ○○ 이사 선임 반대')
+  // 투자 제외·관찰 목록(nbimx:, 12-01): 출입처 A만 보도 대조 — 출입처 아닌 한국 회사(B)는 이름이 영문이라 질의가 맞지 않는다(대조 없음 = 미확인)
   for (const e of docs['nbim-votes']?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
+    const off = e.tier === 'C' || (String(e.id ?? '').startsWith('nbimx:') && e.related);
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['nbim-votes'], { kind: e.kind ?? 'NBIM 의결권', id: e.id, date: e.date || e.detectedAt, company: e.company, fact: e.text, url: e.url,
-      check: e.tier === 'C' ? undefined : hint(e.company, ['국부펀드', '노르웨이'], [], [], [], []) });
+      check: off ? undefined : hint(e.company, ['국부펀드', '노르웨이'], [], [], [], []) });
   }
   // 나라장터 부정당제재(11-29): 등급은 수집기(새 줄 A, 바뀜·종료일 전 사라짐 B, 관련 기업·기간 끝남 C). 보도 대조는 회사 + 부정당·입찰 제한(제재 기관 칸이 있으면 '기관 부정당' 질의도)
   for (const e of docs['procurement-sanctions']?.events ?? []) {

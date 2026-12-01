@@ -19,12 +19,17 @@ API(기자가 받은 안내, 12-01): https://vd.a.nbim.no — 머리 x-api-key. 
       B = 기권·불행사만 다르거나, 관련 기업(효성중공업 등)의 회사 권고와 다른 표
       C = 모두 회사 권고대로
 첫 실행은 기준선 — 다만 회의일이 앞으로거나 지난 14일 안인 주총은 올린다(12-01 EU 기업결합 교훈: 첫 실행 기준선이 최근 결정을 가렸다).
+투자 제외·관찰 목록(12-01 추가): NBIM 누리집의 '제외 기업' 표(서버가 그린 표 하나, 회사·분류·기준·결정·공개일 — robots 허용)를
+실행마다 한 번 읽어 앞 실행과 비교한다. 출입처 이름이면 A(새로 오름·빠짐·결정 바뀜), 한국 회사로 보이는 영문 이름이면 B.
+빠짐은 재편입일 수도, 상장폐지·합병·이름 변경일 수도 있다(확인 필요). 12-01 현재 출입처 중 포스코홀딩스가 2015-08-17부터
+'심각한 환경 피해'로 제외돼 있다 — 이 회사의 NBIM 의결권 기록이 끊긴 까닭.
 결과는 기자 전용 저장소(nbim-votes)로만. 공개 로그에는 건수만(회사·안건·표는 찍지 않는다).
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html as htmllib
 import json
 import os
 import re
@@ -44,6 +49,10 @@ MEETING_BUDGET = 25
 RECHECK_DAYS = 10      # 회의일 앞뒤 이만큼은 실행마다 다시 읽는다(투표 의사가 늦게 올라오거나 바뀔 수 있다)
 FIRST_RUN_DAYS = 14    # 첫 실행이라도 회의일이 앞으로거나 이 안이면 올린다
 KEEP_DAYS = 400
+EXCLUSION_URL = "https://www.nbim.no/en/responsible-investment/ethical-exclusions/exclusion-of-companies/"
+KOREAN_NAME = re.compile(r"^(?:Korea|Korean|Hyundai|Kia\b|POSCO|Posco|LG\b|SK\b|Samsung|Hanwha|Lotte|Doosan|GS\b|Kumho|Hankook|KT&G|KT\b|"
+                         r"Pan Ocean|Hyosung|HD\b|HL\b|SeAH|Seah|Dongkuk|Young ?Poong|KEPCO|Kepco|S-Oil|S-OIL|Daewoo|CJ\b|Shinsegae|"
+                         r"Kakao|Naver|Celltrion|Ecopro|EcoPro|Hanjin|Hanon|Taihan|Taekwang|Nexen|Mando|OCI\b|KG\b|Halla|Kolon|Hanssem|Ssangyong|SsangYong)")
 AGAINST = {"against", "withhold"}
 SOFT = {"abstain", "do not vote", "none", "take no action", ""}
 
@@ -108,6 +117,92 @@ def _clean_old(meetings, events):
     for e in events:
         if isinstance(e, dict) and "[{'" in str(e.get("text") or ""):
             e["text"] = re.sub(r"\[\{'[A-Za-z]+':\s*['\"]", "", e["text"]).replace("\\u202f", " ")
+
+
+def _cell(raw):
+    t = htmllib.unescape(re.sub(r"(?s)<[^>]+>", " ", raw or "")).replace("\xa0", " ")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def parse_exclusions(page):
+    """NBIM '제외 기업' 표 → [{company, note, category, criterion, decision, date, url}] + 갱신 문구."""
+    rows = []
+    for tr in re.findall(r"(?is)<tr\b.*?</tr>", page or ""):
+        tds = re.findall(r"(?is)<td\b[^>]*>(.*?)</td>", tr)
+        if len(tds) < 6:
+            continue
+        name = _cell(tds[0])
+        if not name:
+            continue
+        href = re.search(r'href="([^"]+)"', tds[0])
+        day = _cell(tds[5])
+        m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", day)
+        rows.append({"company": name, "note": _cell(tds[1])[:120], "category": _cell(tds[2]), "criterion": _cell(tds[3])[:160],
+                     "decision": _cell(tds[4]), "date": f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}" if m else day,
+                     "url": ("https://www.nbim.no" + href.group(1)) if href and href.group(1).startswith("/") else (href.group(1) if href else "")})
+    upd = re.search(r"(?i)last updated on\s*([^<.]{3,40})", page or "")
+    return rows, (_cell(upd.group(1)) if upd else "")
+
+
+def name_key(name):
+    t = re.sub(r"\(.*?\)", " ", str(name or "")).lower()
+    words = [w for w in re.sub(r"[^a-z0-9&]+", " ", t).split() if w not in {"inc", "corp", "corporation", "co", "ltd", "limited", "plc", "company", "the"}]
+    return " ".join(words)
+
+
+def exclusion_events(rows, old_rows, beat_names, *, stamp, now, first, have):
+    """앞 실행 표와 비교 — 새로 오름·빠짐·결정 바뀜. 출입처 A, 한국 회사로 보이는 이름 B, 나머지는 항목 없이 표만."""
+    def who(name):
+        k = name_key(name)
+        for beat, keys in beat_names.items():
+            if k and k in keys:
+                return beat, "A"
+        return (name, "B") if KOREAN_NAME.match(name or "") else (None, None)
+
+    cur = {r["company"]: r for r in rows}
+    old = {r["company"]: r for r in old_rows or []}
+    recent = (now - dt.timedelta(days=FIRST_RUN_DAYS)).date().isoformat()
+    out = []
+    for name, r in cur.items():
+        o = old.get(name)
+        if first or not old_rows:
+            if not (r.get("date", "") >= recent):
+                continue
+            kind = "NBIM 투자 " + ("관찰" if r["decision"].lower().startswith("obs") else "제외")
+        elif o is None:
+            kind = "NBIM 투자 " + ("관찰" if r["decision"].lower().startswith("obs") else "제외") + " 새로"
+        elif (o.get("decision"), o.get("criterion")) != (r.get("decision"), r.get("criterion")):
+            kind = "NBIM 투자 제외·관찰 바뀜"
+        else:
+            continue
+        beat, tier = who(name)
+        if not beat:
+            continue
+        eid = f"nbimx:{name_key(name)}:{r.get('decision')}:{r.get('date')}"
+        if eid in have:
+            continue
+        was = f" · 앞서 {o.get('decision')}({o.get('criterion')}, {o.get('date')})" if o and kind.endswith("바뀜") else ""
+        out.append({"id": eid, "tier": tier, "kind": kind, "company": beat, "related": tier != "A", "date": r.get("date") or stamp[:10], "ahead": False,
+                    "detectedAt": stamp, "url": r.get("url") or EXCLUSION_URL,
+                    "text": (f"노르웨이 국부펀드(NBIM) {kind.replace('NBIM ', '', 1)} — {r['company']}{'' if tier == 'A' else '(출입처 아님 — 한국 회사로 보이는 이름)'}: "
+                             f"{r.get('decision')} · {r.get('category')} · 기준 「{r.get('criterion')}」 · 공개일 {r.get('date')}{was}"
+                             f" · NBIM 제외 기업 표(누리집) — 결정 보도자료·윤리위원회 권고문 확인")[:900]})
+    if old_rows and not first:
+        for name, o in old.items():
+            if name in cur:
+                continue
+            beat, tier = who(name)
+            if not beat:
+                continue
+            eid = f"nbimx:{name_key(name)}:removed:{stamp[:10]}"
+            if eid in have:
+                continue
+            out.append({"id": eid, "tier": tier, "kind": "NBIM 투자 제외 목록에서 빠짐", "company": beat, "related": tier != "A", "date": stamp[:10], "ahead": False,
+                        "detectedAt": stamp, "url": EXCLUSION_URL,
+                        "text": (f"노르웨이 국부펀드(NBIM) 제외·관찰 목록에서 빠짐 — {name}{'' if tier == 'A' else '(출입처 아님 — 한국 회사로 보이는 이름)'}: "
+                                 f"앞서 {o.get('decision')} · 기준 「{o.get('criterion')}」 · 공개일 {o.get('date')} · 재편입일 수도, 상장폐지·합병·이름 변경일 수도 있다 — "
+                                 f"NBIM 보도자료·목록 머리말 확인")[:900]})
+    return out
 
 
 def get_json(get, path, key):
@@ -229,6 +324,31 @@ def run(now, previous=None, *, key, get=None, sleep=time.sleep, config=None):
                        "date": rec["date"], "ahead": rec["ahead"], "detectedAt": stamp, "url": "https://www.nbim.no/en/responsible-investment/voting/our-voting-records/",
                        "text": event_text(rec) + (f" · 앞서 본 기록과 달라짐(안건 {old.get('items')}·반대 {old.get('against')}·기권 등 {old.get('soft')} → 지금 {sig.replace(':', '·')})" if changed else "")})
         have.add(eid)
+    # 투자 제외·관찰 목록(누리집 표 한 장) — 의결권 API와 따로 센다
+    xcheck = {"source": "NBIM 투자 제외 목록", "status": "ok", "rows": 0}
+    exclusions = list(prev.get("exclusions") or [])
+    beat_names = {}
+    for c in companies + [c for c in prev.get("companies") or [] if isinstance(c, dict)]:
+        beat_names.setdefault(c.get("beat"), set()).add(name_key(c.get("name")))
+    for beat, names in (cfg.get("english") or {}).items():
+        beat_names.setdefault(beat, set()).update(name_key(n) for n in names)
+    beat_names = {b: {k for k in ks if k} for b, ks in beat_names.items() if b}
+    try:
+        r = get(EXCLUSION_URL, headers={"User-Agent": UA, "Accept": "text/html"}, timeout=60)
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        rows, updated = parse_exclusions(r.text)
+        if len(rows) < 50:
+            raise RuntimeError(f"표 {len(rows)}줄(모양 바뀜?)")
+        for e in exclusion_events(rows, prev.get("exclusions"), beat_names, stamp=stamp, now=now, first=first or "exclusions" not in prev, have=have):
+            events.append(e)
+            have.add(e["id"])
+        exclusions = rows
+        xcheck.update(rows=len(rows), updated=updated)
+    except Exception as e:  # noqa: BLE001
+        xcheck.update(status="failed", error=f"제외 목록 {str(e)[:40] or type(e).__name__}")   # 앞 실행 표 유지(비교하지 않음)
+    xcheck["beatListed"] = [{"beat": b, "company": r["company"], "decision": r["decision"], "criterion": r["criterion"], "date": r["date"]}
+                            for r in exclusions for b, ks in beat_names.items() if name_key(r["company"]) in ks]
     if len(todo) > MEETING_BUDGET:
         check["pending"] = len(todo) - MEETING_BUDGET
     if errors:
@@ -236,11 +356,13 @@ def run(now, previous=None, *, key, get=None, sleep=time.sleep, config=None):
     if missing:
         check["notInNbim"] = missing
     kept = sorted((m for m in meetings.values() if str(m.get("date")) >= keep), key=lambda m: m.get("date") or "", reverse=True)
-    return {"schema": SCHEMA, "generatedAt": stamp, "status": check["status"], "checks": [check], "baselineAt": prev.get("baselineAt") or stamp,
-            "companies": companies, "meetings": kept[:300], "events": events[-120:],
+    status = check["status"] if check["status"] != "ok" or xcheck["status"] == "ok" else "partial"
+    return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": [check, xcheck], "baselineAt": prev.get("baselineAt") or stamp,
+            "companies": companies, "meetings": kept[:300], "events": events[-120:], "exclusions": exclusions,
             "rules": ["NBIM(노르웨이 국부펀드) 공개 의결권 기록이다 — 회의일 전에 올라온 것은 투표 의사(표결 결과 아님).",
                       "안건·사유는 영문 원문 그대로다. 회사 권고(managementRec)와 다른 표만 짚는다. 지분율·보유 여부는 이 기록에 없다.",
-                      "NBIM 기록에 없는 출입처는 조회 실패가 아니라 기록 없음(보유 안 함·상장 전 등)이다."]}
+                      "NBIM 기록에 없는 출입처는 조회 실패가 아니라 기록 없음(보유 안 함·상장 전 등)이다.",
+                      "투자 제외·관찰은 NBIM 누리집 표다. 목록에서 빠짐은 재편입일 수도, 상장폐지·합병·이름 변경일 수도 있다."]}
 
 
 def main():
@@ -262,12 +384,13 @@ def main():
             print(f"::warning title=nbim-votes-state::이전 상태 조회 실패({e}) — 이번에는 저장하지 않는다(기준선을 다시 잡지 않으려고)")
             return 0
     doc = run(now, previous, key=key)
-    c = doc["checks"][0]
+    c, x = doc["checks"][0], doc["checks"][1]
     fresh = sum(1 for e in doc["events"] if e.get("detectedAt") == doc["generatedAt"])
     # 공개 로그에는 건수만(회사·안건·표는 찍지 않는다)
     print(f"::notice title=nbim-votes::상태 {doc['status']} · 출입처 {c['companies']}곳 중 NBIM 기록 {c['found']}곳 · 주총 읽음 {c['meetingsRead']}"
           f" · 저장 주총 {len(doc['meetings'])} · 이번 새 항목 {fresh}" + (f" · 못 읽은 주총 {c['pending']}" if c.get("pending") else "")
-          + (f" · {c['error']}" if c.get("error") else ""))
+          + (f" · {c['error']}" if c.get("error") else "") + f" · 제외 목록 {x['status']} {x.get('rows', 0)}줄"
+          + (f"(출입처 {len(x.get('beatListed') or [])}곳)" if x.get("beatListed") is not None else "") + (f" · {x['error']}" if x.get("error") else ""))
     if a.dry_run or not token:
         if not token and not a.dry_run:
             print("::warning title=nbim-votes-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")

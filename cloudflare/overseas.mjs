@@ -2652,6 +2652,14 @@ export function nbimSection(doc, q = '', limit = 4, ctx = null, days = 120, nps 
   }
   if (!rows.length) out.push('없음');
   if ((c.notInNbim ?? []).length) out.push(`   NBIM 기록 없음(보유 안 함·상장 전 등 — 조회 실패 아님): ${c.notInNbim.join('·')}`);
+  // 12-01: 투자 제외·관찰 목록(누리집 표) — 출입처가 올라 있으면 그 회사 의결권 기록이 끊긴 까닭
+  const xc = (doc.checks ?? []).find((k) => k.source === 'NBIM 투자 제외 목록');
+  if (xc) {
+    const listed = (xc.beatListed ?? []).map((b) => `${b.beat} ${b.decision}(「${b.criterion}」, ${b.date})`).join(' · ');
+    out.push(`   NBIM 투자 제외·관찰 목록(누리집${xc.updated ? `, 갱신 ${xc.updated}` : ''}): ${xc.status === 'ok' ? `${xc.rows}줄` : `미확인(${xc.error ?? '실패'}) — 0건 아님, 앞 실행 표 기준`} · 출입처 ${listed || '없음'}`);
+    const xs = (doc.events ?? []).filter((e) => String(e.id ?? '').startsWith('nbimx:') && String(e.detectedAt ?? '').slice(0, 10) >= from).slice(-3).reverse();
+    for (const e of xs) out.push(`   ${e.tier} ${e.kind} · ${e.text}`);
+  }
   out.push('   검증 상태: NBIM 공개 의결권 기록(자동, 영문 원문 그대로). 회의일 전 기록은 투표 의사(표결 결과 아님). 지분율은 이 기록에 없다 — 회사·NBIM 확인, 같은 날 기사는 news_check');
   return out;
 }

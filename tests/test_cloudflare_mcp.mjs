@@ -4582,9 +4582,15 @@ test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 �
     { id: 'nbim:9002:5:2:0', tier: 'A', kind: 'NBIM 의결권', company: '고려아연', related: false, date: day(4), ahead: true, detectedAt: now, url: 'https://www.nbim.no/en/responsible-investment/voting/our-voting-records/',
       text: `노르웨이 국부펀드(NBIM) 의결권 — 고려아연 임시주총 ${day(4)}: 안건 5건 중 회사 권고와 다른 표 2건(반대 2·기권 등 0) · 「1 Elect Director A」(회사 안건, 회사 For → NBIM Against; 사유 「Board independence concerns」) · 회의일 전 공개된 투표 의사(표결 결과 아님)` },
     { id: 'nbim:7001:1:0:1', tier: 'B', kind: 'NBIM 의결권', company: '효성중공업', related: true, date: day(-6), ahead: false, detectedAt: now, url: 'https://www.nbim.no/',
-      text: `노르웨이 국부펀드(NBIM) 의결권 — 효성중공업(관련 기업) 정기주총 ${day(-6)}: 안건 1건 중 회사 권고와 다른 표 1건(반대 0·기권 등 1)` }];
+      text: `노르웨이 국부펀드(NBIM) 의결권 — 효성중공업(관련 기업) 정기주총 ${day(-6)}: 안건 1건 중 회사 권고와 다른 표 1건(반대 0·기권 등 1)` },
+    { id: 'nbimx:korea zinc:Observation:' + day(-1), tier: 'A', kind: 'NBIM 투자 관찰', company: '고려아연', related: false, date: day(-1), ahead: false, detectedAt: now, url: 'https://www.nbim.no/en/x/',
+      text: `노르웨이 국부펀드(NBIM) 투자 관찰 — Korea Zinc Co Ltd: Observation · Conduct-based · 기준 「Severe environmental damage」 · 공개일 ${day(-1)}` },
+    { id: 'nbimx:hanwha solutions:Exclusion:' + day(-1), tier: 'B', kind: 'NBIM 투자 제외 새로', company: 'Hanwha Solutions Corp', related: true, date: day(-1), ahead: false, detectedAt: now, url: 'https://www.nbim.no/en/x/',
+      text: '노르웨이 국부펀드(NBIM) 투자 제외 새로 — Hanwha Solutions Corp(출입처 아님 — 한국 회사로 보이는 이름): Exclusion' }];
   const doc = { schema: 'nbim_votes/v1', generatedAt: now, status: 'ok', baselineAt: '2026-12-01T18:40:00+09:00',
-    checks: [{ source: 'NBIM 의결권 API', status: 'ok', companies: 34, found: 31, meetingsRead: 3, notInNbim: ['동국제강', '동국씨엠'] }],
+    checks: [{ source: 'NBIM 의결권 API', status: 'ok', companies: 34, found: 31, meetingsRead: 3, notInNbim: ['동국제강', '동국씨엠'] },
+      { source: 'NBIM 투자 제외 목록', status: 'ok', rows: 201, updated: '11 August 2026',
+        beatListed: [{ beat: '포스코홀딩스', company: 'POSCO Holdings Inc', decision: 'Exclusion', criterion: 'Severe environmental damage', date: '2015-08-17' }] }],
     companies: [], meetings, events, rules: [] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/nbim-votes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = (await call('radar_today', { include_minor: true }, opts)).text;
@@ -4593,7 +4599,11 @@ test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 �
   assert.match(a, /노르웨이 국부펀드 의결권 · 고려아연[\s\S]*회의일 전 공개된 투표 의사\(표결 결과 아님\)/);
   assert.match(b, /노르웨이 국부펀드 의결권 · 효성중공업[\s\S]*관련 기업/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, {})).json();
+  assert.match(a, /· 고려아연\n   노르웨이 국부펀드\(NBIM\) 투자 관찰 — Korea Zinc Co Ltd: Observation/);
+  assert.match(b, /노르웨이 국부펀드\(NBIM\) 투자 제외 새로 — Hanwha Solutions Corp\(출입처 아님/);
   const chk = items.items.find((x) => x.id === 'nbim:9002:5:2:0').check;
+  assert.equal(items.items.filter((x) => x.id.startsWith('nbimx:hanwha')).length, 0);   // 출입처 아닌 영문 이름 B는 보도 대조 없음
+  assert.equal(items.items.find((x) => x.id.startsWith('nbimx:korea zinc')).check.who, '고려아연');
   assert.deepEqual([chk.who, chk.terms], ['고려아연', ['국부펀드', '노르웨이']]);
   assert.equal(chk.since, day(0));                                   // 4일 뒤 주총 — 대조 시작은 오늘(항목 날짜 3일 전이면 내일부터라 오늘 기사를 못 봄)
   assert.equal(items.items.find((x) => x.id === 'nbim:7001:1:0:1').check.since, undefined);   // 지난 날짜 항목은 그대로
@@ -4610,6 +4620,8 @@ test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 �
   // 같은 주총 국민연금 표를 옆에(12-01 — '국부펀드 반대·국민연금 기권' 묶음 기사 각도)
   assert.match(k, /1 Elect Outside Director: 회사 For → NBIM Abstain\n   같은 주총 국민연금\(기금운용본부 공개\): 찬성·기권 — 제2호 사외이사 선임의 건: 기권 「독립성 판단 유보」/);
   assert.match(k, /Amend Articles of Incorporation: 회사 For → NBIM Against\n   같은 주총 국민연금 공개 기록: 아직 없음\(주총 뒤 게시가 많음 — 미확인, 0건 아님\)/);
+  assert.match(k, /NBIM 투자 제외·관찰 목록\(누리집, 갱신 11 August 2026\): 201줄 · 출입처 포스코홀딩스 Exclusion\(「Severe environmental damage」, 2015-08-17\)/);
+  assert.match(k, /   A NBIM 투자 관찰 · 노르웨이 국부펀드\(NBIM\) 투자 관찰 — Korea Zinc Co Ltd/);
   assert.doesNotMatch(k, /Hyundai Motor Co\./);                     // 250일 전 정기주총은 120일 창 밖
 });
 

@@ -12,8 +12,8 @@ CFG = {"companies": {"고려아연": "010130", "현대차": "005380", "동국제
 
 
 class R:
-    def __init__(self, payload, code=200):
-        self.payload, self.status_code = payload, code
+    def __init__(self, payload, code=200, text=""):
+        self.payload, self.status_code, self.text = payload, code, text
 
     def json(self):
         return self.payload
@@ -33,7 +33,26 @@ HM_ANNUAL = [vote("1", "Approve Financial Statements", "For", "For"), vote("2", 
 HY_ANNUAL = [vote("1", "Elect Outside Director", "For", "Abstain")]
 
 
-def routes(meetings=None, fail=(), votes=None):
+def xrow(name, decision, criterion, day, href=""):
+    a = f'<a href="{href}"><span>{name}</span></a>' if href else name
+    return (f'<tr> <td style="text-align: left">{a}</td> <td style="text-align: left">&nbsp;</td> <td style="text-align: left">Conduct-based&nbsp;</td>'
+            f' <td style="text-align: left"><span>{criterion}</span></td> <td style="text-align: left">{decision}</td> <td style="text-align: left">{day}</td> </tr>')
+
+
+def xpage(rows, filler=60):
+    head = ('<p>The list was last updated on 11 August 2026.&nbsp; In this update…</p><table> <thead> <tr> <th>&nbsp;Company</th> <th>&nbsp;</th> <th>Category</th>'
+            ' <th>Criterion</th> <th>Decision</th> <th>Publishing date</th> </tr></thead><tbody>')
+    pad = [xrow(f"Foreign Filler {i} Plc", "Exclusion", "Production of tobacco", "19.01.2010") for i in range(filler)]
+    return head + "".join(rows + pad) + "</tbody></table>"
+
+
+XDAY = lambda d: (NOW + dt.timedelta(days=d)).strftime("%d.%m.%Y")  # noqa: E731
+XPAGE = xpage([xrow("POSCO Holdings Inc", "Exclusion", "Severe environmental damage", "17.08.2015",
+                    "/en/news-and-insights/the-press/press-releases/2015/decision-on-exclusion-of-companies-from-the-government-pension-fund-global/"),
+               xrow("Korea Electric Power Corp", "Exclusion", "Production of coal or coal-based energy", "07.03.2017")])
+
+
+def routes(meetings=None, fail=(), votes=None, page=None):
     meetings = meetings or {
         "010130": [{"meetingId": 9001, "meetingDate": "2026-09-09 00:00:00", "meetingType": "Special"},
                    {"meetingId": 9002, "meetingDate": "2026-12-05 00:00:00", "meetingType": "Special"}],
@@ -44,6 +63,11 @@ def routes(meetings=None, fail=(), votes=None):
 
     def get(url, headers=None, timeout=None):
         calls.append(url)
+        if url == w.EXCLUSION_URL:
+            assert "x-api-key" not in headers                     # API 키를 누리집에 보내지 않는다
+            if "exclusion" in fail:
+                return R(None, 503, "")
+            return R(None, 200, XPAGE if page is None else page)
         assert headers["x-api-key"] == "k"
         path = url.replace(w.BASE, "")
         if any(f in path for f in fail):
@@ -133,6 +157,50 @@ class Run(unittest.TestCase):
         self.assertNotIn("publicRationale", next(e for e in doc2["events"] if e["id"] == "nbim:6001:1:1:0")["text"])
         self.assertEqual(w.rationale(None), "")
         self.assertEqual(w.rationale("Board independence concerns"), "Board independence concerns")
+
+    def test_exclusion_list(self):
+        cfg = dict(CFG, english={"고려아연": ["Korea Zinc Co., Ltd."], "포스코홀딩스": ["POSCO Holdings Inc."]})
+        page1 = xpage([xrow("POSCO Holdings Inc", "Exclusion", "Severe environmental damage", "17.08.2015", "/en/x/"),
+                       xrow("Korea Zinc Co Ltd", "Observation", "Severe environmental damage", XDAY(-3)),
+                       xrow("Korea Line Corp", "Exclusion", "Severe environmental damage", "01.01.2020")])
+        get, _ = routes(page=page1)
+        doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None, config=cfg)
+        x = doc["checks"][1]
+        self.assertEqual((x["source"], x["status"], x["rows"], x["updated"]), ("NBIM 투자 제외 목록", "ok", 63, "11 August 2026"))
+        self.assertEqual(sorted(b["beat"] for b in x["beatListed"]), ["고려아연", "포스코홀딩스"])
+        self.assertEqual(doc["exclusions"][0]["url"], "https://www.nbim.no/en/x/")
+        xs = [e for e in doc["events"] if e["id"].startswith("nbimx:")]
+        # 첫 실행은 기준선 — 지난 14일 안 공개분(고려아연 관찰)만 올린다. 2015 포스코·2020 대한해운은 안 올림
+        self.assertEqual([(e["company"], e["tier"], e["kind"]) for e in xs], [("고려아연", "A", "NBIM 투자 관찰")])
+        self.assertIn("기준 「Severe environmental damage」", xs[0]["text"])
+        # 다음 실행: 포스코 빠짐(A), 고려아연 관찰 → 제외(A 바뀜), 한화솔루션 새로(출입처 설정에 영문 이름 없음 — 한국 이름 B), 외국 회사 새로(항목 없음)
+        page2 = xpage([xrow("Korea Zinc Co Ltd", "Exclusion", "Severe environmental damage", XDAY(0)),
+                       xrow("Korea Line Corp", "Exclusion", "Severe environmental damage", "01.01.2020"),
+                       xrow("Hanwha Solutions Corp", "Exclusion", "Serious violations of individuals' rights in situations of war or conflict", XDAY(0)),
+                       xrow("Acme Mining Plc", "Exclusion", "Severe environmental damage", XDAY(0))])
+        get2, _ = routes(page=page2)
+        doc2 = w.run(NOW + dt.timedelta(days=1), doc, key="k", get=get2, sleep=lambda s: None, config=cfg)
+        new = [e for e in doc2["events"] if e["id"].startswith("nbimx:") and e["detectedAt"] == doc2["generatedAt"]]
+        got = sorted((e["company"], e["tier"], e["kind"]) for e in new)
+        self.assertEqual(got, [("Hanwha Solutions Corp", "B", "NBIM 투자 제외 새로"), ("고려아연", "A", "NBIM 투자 제외·관찰 바뀜"),
+                               ("포스코홀딩스", "A", "NBIM 투자 제외 목록에서 빠짐")])
+        kz = next(e for e in new if e["company"] == "고려아연")
+        self.assertIn("앞서 Observation(Severe environmental damage", kz["text"])
+        self.assertIn("재편입일 수도, 상장폐지·합병·이름 변경일 수도", next(e for e in new if e["company"] == "포스코홀딩스")["text"])
+        # 같은 표로 한 번 더 — 새 항목 없음
+        doc3 = w.run(NOW + dt.timedelta(days=2), doc2, key="k", get=get2, sleep=lambda s: None, config=cfg)
+        self.assertFalse([e for e in doc3["events"] if e["id"].startswith("nbimx:") and e["detectedAt"] == doc3["generatedAt"]])
+        # 누리집 실패: 미확인, 앞 표 유지, 비교 안 함, 의결권은 그대로라 상태 partial
+        get4, _ = routes(page=page1, fail=("exclusion",))
+        doc4 = w.run(NOW + dt.timedelta(days=3), doc3, key="k", get=get4, sleep=lambda s: None, config=cfg)
+        self.assertEqual((doc4["status"], doc4["checks"][1]["status"]), ("partial", "failed"))
+        self.assertIn("HTTP 503", doc4["checks"][1]["error"])
+        self.assertEqual(len(doc4["exclusions"]), len(doc3["exclusions"]))
+        self.assertFalse([e for e in doc4["events"] if e["id"].startswith("nbimx:") and e["detectedAt"] == doc4["generatedAt"]])
+        # 모양이 바뀐 표(줄이 너무 적음)는 실패로
+        get5, _ = routes(page="<table><tr><td>x</td></tr></table>")
+        doc5 = w.run(NOW + dt.timedelta(days=4), doc3, key="k", get=get5, sleep=lambda s: None, config=cfg)
+        self.assertIn("모양 바뀜", doc5["checks"][1]["error"])
 
 
 if __name__ == "__main__":
