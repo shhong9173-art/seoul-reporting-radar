@@ -134,6 +134,21 @@ def refresh_agm_flags(e):
     return True
 
 
+def refresh_owner_flags(e):
+    """저장된 항목의 '오너 일가' 표시를 지금 규칙으로 다시(관계 칸 '특수관계인'뿐이면 뺀다 — kx.rejudge_owner). 대표이사 변경·독립이사
+    등급은 오너 표시와 상관없고, 이사 후보는 표시가 남았는지로 B·C가 갈린다. 12-01 운영: 현대차 대표이사 변경 무뇨스·이승조."""
+    if not any(f.get("kind") == "오너 일가" for f in e.get("flags") or []):
+        return e
+    flags = kx.rejudge_owner({"flags": e.get("flags"), "person": e.get("person"), "kind": "-"})["flags"]
+    if len(flags) == len(e.get("flags") or []):
+        return e
+    out = {**e, "flags": flags}
+    if e.get("kind") == "이사 후보":
+        kinds = {f["kind"] for f in flags}
+        out["tier"] = "A" if kinds & {"결격·부실 칸", "주의 회사 출신"} else "B" if kinds else "C"
+    return out
+
+
 # ---------- career rules ----------
 
 def segments(text):
@@ -784,7 +799,7 @@ def run(key, *, now=None, previous=None, get=None, sleep=time.sleep, registry=No
     codes, missing = gw.resolve_codes(names, registry, table)
     codes.pop("_spellings", None)
     beat_codes = {n: c for n, c in codes.items()}
-    old = {e["id"]: e for e in prev.get("events") or [] if isinstance(e, dict) and e.get("id")}
+    old = {e["id"]: refresh_owner_flags(e) for e in prev.get("events") or [] if isinstance(e, dict) and e.get("id")}
     if prev and prev.get("agmParse") != AGM_PARSE_VERSION:
         # 경력 칸 읽는 법이 바뀌면 저장된 이사 후보의 소집공고를 다시 읽을 수 있게 '본 접수번호'에서 뺀다(되짚기·3일 목록에 다시 오르면 읽힘)
         for e in old.values():

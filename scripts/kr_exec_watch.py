@@ -11,7 +11,9 @@
   포스코홀딩스·한국타이어·금호타이어·두산에너빌리티·SK이노베이션도 API는 등기만).
 
 표시(판정이 아니라 읽을 거리 — 기자가 판단한다)
-- 오너 일가: '최대주주와의 관계' 칸의 본인·친인척·특수관계인 등(원문 글자 그대로). 이름·성으로 추정하지 않는다.
+- 오너 일가: '최대주주와의 관계' 칸의 본인·친인척 등 친족 낱말(원문 글자 그대로). 이름·성으로 추정하지 않는다.
+  '특수관계인'만 적힌 칸은 오너 일가로 보지 않는다 — 임원도 최대주주의 특수관계인이다(12-01 운영: 현대차 대표이사 변경 공시에서
+  정의선·무뇨스·이승조 세 사람 모두 '최대주주의 특수관계인' — 무뇨스·이승조에게 '오너 일가'가 붙었다).
 - 주의 회사 출신: 경력 칸에 data/kr_exec_watch.json의 회사(기자가 따로 정한 곳만 — 11-05 기준 비어 있음)
 - 경쟁사 출신: 경력 칸에 다른 출입처(같은 그룹 계열은 뺌) 또는 해외 경쟁사 이름
 - 전관: 경력 칸에 정부 부처·규제기관·검찰·법원·국회·대통령실
@@ -130,7 +132,7 @@ GOV = re.compile(r"산업통상자원부|산업통상부|산업자원부|지식�
                  r"지방법원|고등법원|대법원|법원장|판사|대법관|헌법재판|환경부|기후에너지환경부|국토교통부|국토해양부|고용노동부|노동부|감사원|"
                  r"청와대|대통령실|대통령비서실|국무조정실|국무총리|국회의원|국가정보원|국정원|경찰청|조달청|특허청|방위사업청|외교부|외교통상부|"
                  r"중소벤처기업부|장관|차관")
-OWNER_REL = re.compile(r"본인|친인척|친족|자녀|배우자|형제|자매|부친|모친|장남|차남|삼남|장녀|차녀|사위|며느리|혈족|인척|특수관계(인|자)")
+OWNER_REL = re.compile(r"본인|친인척|친족|자녀|배우자|형제|자매|부친|모친|장남|차남|삼남|장녀|차녀|사위|며느리|혈족|인척")
 TOP = re.compile(r"(?<!부)사장|회장|대표이사|대표집행|\bC[EFOTS]O\b")
 RANK = ["이사대우", "상무보", "이사", "상무", "전무", "부사장", "사장", "부회장", "회장"]
 REGISTERED = re.compile(r"사내이사|사외이사|독립이사|기타비상무|비상무이사|감사")
@@ -662,6 +664,38 @@ def _event(kind, tier, company, code, p, flags, url, text, extra=None):
             "flags": flags, "url": url, "text": text, **(extra or {})}
 
 
+def rejudge_owner(e):
+    """저장해 둔 항목의 '오너 일가' 표시를 지금 규칙으로 다시 본다(관계 칸이 '특수관계인'뿐이면 표시 안 함). 등급도 다시.
+    관계 칸 글자는 표시 글('최대주주와의 관계 '…'(원문 그대로)')에서 읽는다 — 수시 임원 공시(kr_exec_market)도 같은 꼴이다.
+    12-01 운영: 현대차 대표이사 변경 공시의 무뇨스·이승조(관계 칸 '최대주주의 특수관계인')에 '오너 일가'가 붙어 있었다."""
+    flags = list(e.get("flags") or [])
+
+    def rel_of(f):
+        m = re.search(r"관계 '(.*)'\(원문", str(f.get("text") or ""))
+        return m.group(1) if m else (e.get("person") or {}).get("rel")
+
+    stale = [f for f in flags if f.get("kind") == "오너 일가" and rel_of(f) is not None and not owner_flag({"rel": rel_of(f)})]
+    if not stale:
+        return e
+    keep = [f for f in flags if f not in stale]
+    kinds = {f.get("kind") for f in keep}
+    p, x = e.get("person") or {}, e.get("before") or {}
+    mid = e.get("season") == "mid"
+    top = bool(TOP.search(norm_ofcps(p.get("ofcps"))))
+    kind, tier = e.get("kind"), e.get("tier")
+    if kind == "새 임원":
+        tier = "A" if "주의 회사 출신" in kinds or (mid and (top or "경쟁사 출신" in kinds)) else "B" if p.get("reg") != "미등기" or top or kinds else "C"
+    elif kind == "명단에서 빠짐":
+        tier = "A" if "임기 중 빠짐" in kinds or (mid and top) else "B" if p.get("reg") != "미등기" or top else "C"
+    elif kind in ("등기임원 됨", "등기임원에서 내려옴", "직위 변경") and tier != "C":
+        top = top and not TOP.search(norm_ofcps(x.get("ofcps")))
+        tier = "A" if keep or (mid and top) else "B" if kind != "직위 변경" or top else "C"
+    elif kind == "제출일까지 변동":
+        leaving = bool(re.search(r"퇴임|사임|해임|사직|퇴직|면직|임기만료", str(e.get("text") or "")))
+        tier = "A" if "주의 회사 출신" in kinds or (top and leaving and mid) else "B" if top or kinds else "C"
+    return {**e, "flags": keep, "tier": tier}
+
+
 def rejudge_wording(e):
     """저장해 둔 '직위 변경'에 지금 규칙(직위 표기만 바뀐 줄은 C — #864)을 다시 적용한다. 보고서를 다시 받지 않는다.
     11-22: LS일렉트릭 구소희 '연구위원(이사)' → '이사'(미등기·오너 일가)는 #864 배포(11-17 09:02) 전 07:54에 A로 저장돼 그대로 A였다."""
@@ -713,7 +747,7 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
     # 회사별 마지막으로 읽은 명단(기간·접수번호·사람 줄) — 다음 분기의 '앞 보고서'로 다시 쓴다(원문을 또 받지 않음)
     rosters = {k: v for k, v in ((previous or {}).get("rosters") or {}).items() if isinstance(v, dict) and v.get("people")}
     keys = {k: {person_key(p) for p in unpack(v["people"])} for k, v in rosters.items()}
-    old = {e["id"]: rejudge_wording(e) for e in (previous or {}).get("events") or [] if isinstance(e, dict) and e.get("id")}
+    old = {e["id"]: rejudge_owner(rejudge_wording(e)) for e in (previous or {}).get("events") or [] if isinstance(e, dict) and e.get("id")}
     budget = [DOC_BUDGET]
     names = [n for n, _, _ in BEATS]
     codes, missing = gw.resolve_codes(names, registry, table)
@@ -807,7 +841,7 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
         "rules": [
             "분기·반기·사업보고서 '임원 현황'을 바로 앞 보고서와 비교한다(3분기←반기←1분기←전년 사업보고서). '새로 보임'은 두 기준일 사이 변화일 뿐 선임일·사유가 아니다 — 회사 확인.",
             "같은 사람은 이름과 출생년월이 같을 때만. 한쪽 보고서에 미등기 임원이 없으면 등기임원끼리만 비교한다.",
-            "오너 일가는 '최대주주와의 관계' 칸 글자(본인·친인척·특수관계인 등) 그대로다. 이름·성으로 추정하지 않는다.",
+            "오너 일가는 '최대주주와의 관계' 칸 글자(본인·친인척 등 친족 낱말) 그대로다. 이름·성으로 추정하지 않는다. '특수관계인'만 적힌 칸은 임원도 해당돼 오너 일가로 보지 않는다.",
             "경쟁사·해외 경쟁사·전관·주의 회사 표시는 경력 칸 낱말이다. 같은 이름의 다른 회사·직책일 수 있어 원문 확인. 주의 회사 목록은 기자가 정한다(data/kr_exec_watch.json).",
             "3분기·반기(수시 인사 철)의 사장급 변동·경쟁사 출신 영입은 A, 1분기·사업보고서(정기 주총·연말 인사 철)는 B. 오너 일가·주의 회사·임기 중 빠짐은 늘 A.",
             "'보고서 제출일 현재 변동사항'은 기준일 뒤 제출일까지 회사가 적은 변동이다(가장 새 정보).",
