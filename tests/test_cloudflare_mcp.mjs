@@ -24,7 +24,7 @@ import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_run
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { cleanOutput, cleanSummary, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
-import { gbHint, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
+import { roJosa, gbHint, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -2067,6 +2067,7 @@ test('겹친 신호(12-01): 새 항목 없는 지난 묶음은 대표 한 줄만
   assert.doesNotMatch(conv, /새 항목 포함/);
   assert.equal((conv.match(/ · id /g) ?? []).length, 1);   // 대표 한 줄
   assert.match(conv, /… 새 항목 없는 지난 신호 — 1줄 접음\(company=기아로 펼치기\)/);
+  assert.deepEqual(['고려아연', '기아', 'LG화학', '현대제철', '세아홀딩스', 'OCI'].map((w) => w + roJosa(w)), ['고려아연으로', '기아로', 'LG화학으로', '현대제철로', '세아홀딩스로', 'OCI로']);
   const full = (await call('radar_today', { company: '기아' }, { path: `/mcp/${TOKEN}`, env, now: new Date() })).text.split('[겹친 신호')[1].split('[A · ')[0];
   assert.equal((full.match(/ · id /g) ?? []).length, 2);
   assert.doesNotMatch(full, /접음/);
@@ -5396,6 +5397,12 @@ test('노조 성명·보도자료(union-notices): radar_today A·대조 낱말, 
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hit = items.items.find((x) => x.id === posts[0].id);
   assert.deepEqual([hit.check.who, hit.check.terms, hit.check.alts['사고'].includes('끼임')], ['금호타이어', ['사고'], true]);
+  // 12-01: 직접고용·해고자 복직 결의대회는 '감원'이 아니라 불법파견·비정규직 낱말로
+  const dh = { ...doc, events: [...doc.events, { id: 'un:ce_B12:220939', tier: 'A', kind: '노조 성명·보도자료', company: '현대차', board: posts[0].board, detectedAt: now, url: posts[0].url,
+    title: '[취재요청] 현대차비정규직지회 직접고용·해고자복직 촉구 결의대회', text: '금속노조 보도자료/성명 「[취재요청] 현대차비정규직지회 직접고용·해고자복직 촉구 결의대회」' }] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/union-notices', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(dh) }), env, {});
+  const hit2 = (await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json()).items.find((x) => x.id === 'un:ce_B12:220939');
+  assert.deepEqual([hit2.check.terms, hit2.check.alts['불법파견'].includes('직접고용')], [['불법파견'], true]);
   const k = await call('kr_official', { section: 'labor' }, opts);
   assert.match(k.text, /\[노동위 회의\(조정·심판\)\] 결과 없음 — 미확인/);
   assert.match(k.text, /\[노조 성명·보도자료 · 금속노조·화섬식품노조 공개 게시판 · 확인 [^\]]+ · 최근 14일\] 1건\n원천: 금속노조 보도자료\/성명 ok · 화섬식품노조 보도자료\/성명 ok/);
