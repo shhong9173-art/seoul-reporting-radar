@@ -948,6 +948,13 @@ def g2b_contracts(cfg, key, now, previous, http):
     end = now.strftime("%Y%m%d%H%M")
     floor = now - dt.timedelta(days=int(gc.get("maxDays", 2)))
     kept, errs, read, found = dict(prev), [], 0, set()
+    # 계약참조번호(cntrctRefNo)가 같은 줄은 같은 계약의 차수·변경이다(12-01 탐침: 하루 공사 2,997줄 중 참조번호를 나눠 쓰는 묶음 351 —
+    # '같은 제목·업체·수요기관' 묶음 377과 거의 같다. 운영: 효성중공업 「광주제1하수처리장 … DCS 부품 개량 공사」가 R26TE20390721(약 0.6억)
+    # 뒤 R26TE20431170(약 1억)으로 다시 올라왔다). 새 계약번호라도 참조번호가 앞 줄과 같으면 새 항목이 아니라 그 계약의 변경으로 본다
+    by_ref = {}
+    for r in sorted(prev.values(), key=lambda r: str(r.get("firstSeen") or "")):
+        if r.get("ref"):
+            by_ref[r["ref"]] = r
     for kind, op in (gc.get("ops") or {}).items():
         try:
             since = dt.datetime.strptime(cursor[kind], "%Y%m%d%H%M").replace(tzinfo=KST) - dt.timedelta(minutes=30)
@@ -1015,11 +1022,23 @@ def g2b_contracts(cfg, key, now, previous, http):
                    "period": _norm(x.get("cntrctPrd"))[:40], "noticeNo": str(x.get("ntceNo") or ""), "longTerm": _norm(x.get("lngtrmCtnuDivNm"))[:20],
                    "registered": str(x.get("rgstDt") or "")[:19], "big": bool(names and top >= big),
                    "firstSeen": (old or {}).get("firstSeen") or stamp, "isNew": (old or {}).get("isNew", had and old is None)}
-            if old and old.get("amount") not in (None, amount) and amount is not None:
+            ref = str(x.get("cntrctRefNo") or "").strip()
+            if ref:
+                rec["ref"] = ref
+            twin = by_ref.get(ref) if ref and old is None else None
+            if twin is not None and twin.get("id") != iid and (set(twin.get("companies") or []) | set(twin.get("related") or [])) & set(names + related):
+                rec.update(isNew=False, sameRef=twin.get("contractNo"))
+                if twin.get("amount") not in (None, amount) and amount is not None:
+                    rec.update(prevAmount=twin.get("amount"), changedAt=stamp)
+            elif old and old.get("amount") not in (None, amount) and amount is not None:
                 rec.update(prevAmount=old.get("amount"), changedAt=stamp)
             elif old and old.get("prevAmount") is not None:
                 rec.update(prevAmount=old["prevAmount"], changedAt=old.get("changedAt"))
+            if old and old.get("sameRef"):
+                rec["sameRef"] = old["sameRef"]
             kept[iid] = rec
+            if ref:
+                by_ref[ref] = rec
     keep_from = (now.date() - dt.timedelta(days=G2B_CONTRACT_KEEP_DAYS)).isoformat()
     # 계약일이 오래돼도 이번에 등록된 줄(변경계약 등 — 12-01 탐침: 하루치 4건 중 1건)은 처음 본 날로 남긴다
     items = sorted((x for x in kept.values() if max(str(x.get("date") or ""), str(x.get("firstSeen") or "")[:10]) >= keep_from),

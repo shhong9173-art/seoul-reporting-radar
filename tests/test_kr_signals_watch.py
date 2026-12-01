@@ -917,6 +917,22 @@ class G2bContracts(unittest.TestCase):
         self.assertEqual({b for op, b, _ in seen}, {start})           # 지난 실행 끝 − 30분부터
         self.assertEqual(cur2["물품"], later.strftime("%Y%m%d%H%M"))
 
+    def test_same_reference_number_is_a_change_not_a_new_contract_12_01(self):
+        # 12-01 운영: 효성중공업 「광주제1하수처리장 … DCS 부품 개량 공사」가 R26TE20390721(약 0.6억) 뒤 R26TE20431170(약 1억)으로 다시 —
+        # 계약참조번호(cntrctRefNo)가 같으면 새 계약이 아니라 그 계약의 변경(앞 금액을 남김)
+        first = [dict(cntrct("R26TE20390721", "하수처리장 DCS 부품 개량 공사", [("현대제철 주식회사", "6108111111")], 62_958_500), cntrctRefNo="R26BK01800001")]
+        items, cur, _ = w.g2b_contracts(CFG, "k", NOW, None, http(contract_routes(first)))
+        later = NOW + dt.timedelta(hours=7)
+        rows = [dict(cntrct("R26TE20431170", "하수처리장 DCS 부품 개량 공사", [("현대제철 주식회사", "6108111111")], 100_000_000), cntrctRefNo="R26BK01800001"),
+                dict(cntrct("R26TE20431171", "철근 구매", [("현대제철 주식회사", "6108111111")], 2_000_000_000), cntrctRefNo="R26BK01800002")]
+        again, _, _ = w.g2b_contracts(CFG, "k", later, {"g2bContracts": items, "g2bContractsCursor": cur}, http(contract_routes(rows)))
+        by = {x["contractNo"]: x for x in again}
+        nxt = by["R26TE20431170"]
+        self.assertEqual((nxt["isNew"], nxt["sameRef"], nxt["prevAmount"], nxt["amount"]), (False, "R26TE20390721", 62_958_500, 100_000_000))
+        self.assertTrue(nxt["changedAt"])
+        self.assertTrue(by["R26TE20431171"]["isNew"])                     # 참조번호가 다르면 새 계약
+        self.assertNotIn("sameRef", by["R26TE20431171"])
+
     def test_page_cap_keeps_cursor_and_failures(self):
         prev_cur = {"물품": "202610270800"}
         items, cur, check = w.g2b_contracts(CFG, "k", NOW, {"g2bContracts": [], "g2bContractsCursor": prev_cur}, http(contract_routes(total=99_999)))
