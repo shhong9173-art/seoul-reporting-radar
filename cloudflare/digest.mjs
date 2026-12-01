@@ -2302,7 +2302,10 @@ function health(ctx, docs) {
       const f = streak(c);
       if (!f || !(f.n >= 3) || !Number.isFinite(Date.parse(f.since))) return '';
       const at = kstStamp(f.since);
-      return ` — ${f.n}회 연속 실패, ${Date.parse(f.since) < Date.parse(FAIL_TRACK_START) + 6 * 3600000 ? `${at}(기록 시작) 전부터` : `${at}부터`}`;
+      // 12-01: 원인을 확인해 둔 실패(수집기가 오류 뒤 ' · '로 붙인 확인 사정 — 한전 포털 전체 503)는 짧게 붙인다(우리 쪽 고장인지 바로 보이게)
+      const cause = String(c.error ?? '').split(' · ').slice(1).join(' · ').replace(/\s+/g, ' ').trim().split(' — ')[0];
+      return ` — ${f.n}회 연속 실패, ${Date.parse(f.since) < Date.parse(FAIL_TRACK_START) + 6 * 3600000 ? `${at}(기록 시작) 전부터` : `${at}부터`}`
+        + (cause ? ` · 확인된 사정: ${cause.length > 90 ? `${cause.slice(0, 89)}…` : cause}` : '');
     };
     const shown = [...failed].sort((a, b) => (streak(b)?.n ?? 0) - (streak(a)?.n ?? 0));
     // 11-30: 3곳만 이름을 적고 나머지는 '외 n곳'(화면이 '일부 실패 4건(양산시, 구미시, 청주시)'로 한 곳이 말없이 빠졌다)
