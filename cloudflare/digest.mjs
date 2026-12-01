@@ -861,6 +861,24 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       fact: `나라장터 ${x.kind} 낙찰: ${x.winner} · 「${x.title}」 · ${eokW(x.amount)} · 수요기관 ${x.buyer} · 공고 ${x.noticeNo} — 낙찰은 계약 체결이 아님`,
       check: x.big ? hint((x.companies ?? [])[0], ['수주', '납품'].filter(Boolean)) : undefined });
   }
+  // 나라장터 계약(12-01, 조달청 계약정보서비스): 출입처가 계약 업체(공동계약 포함)이고 10억원 이상이면 B, 그 밖(관용차 등 소액·관련 기업)은 C.
+  // 처음 본 날 기준(계약일이 오래된 변경계약도 등록된 날 잡힌다). 앞서 낙찰로 올린 공고와 공고번호가 같으면 C(낙찰 줄에서 이미 봄).
+  // 같은 계약번호의 금액이 바뀌면(prevAmount) 바뀐 날 다시 올린다
+  const awarded = new Set((ks?.g2bAwards ?? []).map((a) => String(a.noticeNo ?? '').split('-')[0]).filter(Boolean));
+  for (const x of ks?.g2bContracts ?? []) {
+    const changed = x.prevAmount != null && x.changedAt && recent(x.changedAt);
+    if (!changed && !(x.isNew && recent(x.firstSeen))) continue;
+    const eokC = (v) => (v ? `약 ${Math.round(v / 1e8).toLocaleString('en-US')}억원` : '금액 미기재');
+    const viaAward = x.noticeNo && awarded.has(String(x.noticeNo).split('-')[0]);
+    const amt = x.total && x.total !== x.amount ? `금회 ${eokC(x.amount)}·총 ${eokC(x.total)}` : eokC(x.amount ?? x.total);
+    push(x.big && !viaAward ? 'B' : 'C', W['kr-signals'], { kind: `나라장터 계약(${x.kind})`, id: changed ? `${x.id}:chg:${x.amount}` : x.id,
+      date: changed ? x.changedAt : x.firstSeen, company: [...(x.companies ?? []), ...(x.related ?? [])].join('·'),
+      fact: `나라장터 ${x.kind} 계약: ${x.corp}${x.partners > 1 ? `(공동계약 ${x.partners}곳)` : ''} · 「${x.title}」 · ${amt} · ${x.method || '계약방법 미기재'}`
+        + ` · 수요기관 ${x.buyer || '?'} · 계약일 ${x.date || '미기재'}${x.period ? ` · 기간 ${x.period}` : ''} · 계약번호 ${x.contractNo}`
+        + (changed ? ` · 계약금액 바뀜 ${eokC(x.prevAmount)}→${eokC(x.amount)}` : '')
+        + (viaAward ? ` · 앞서 낙찰로 잡힌 공고(${x.noticeNo})의 계약` : '') + ' — 조달청 계약정보(원문: 나라장터 계약번호 조회)',
+      check: x.big && !viaAward ? hint((x.companies ?? [])[0], ['납품', '계약']) : undefined });
+  }
   // 공정위 심의안건(12-01): 출입처가 사건명에 든 의안이면 A(심의 전 — 결과 미정·엠바고 확인), 관련 기업만이면 C
   for (const a of ks?.ftcAgenda ?? []) {
     if (!a.isNew || !recent(a.firstSeen)) continue;
