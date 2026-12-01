@@ -42,7 +42,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 12-01: 레이더 코드 머지(워커·문서만 바뀐 push)마다 이 수집이 돌아 30분에 여섯 번 — 구글 뉴스가 HTTP 429·503을 냈다
+  # (11:40 검색 22개 모두 503, 12:10 429 ×5). 워커(cloudflare/)·문서·JS 시험·다른 워크플로만 바뀐 push는 건너뛰고 20분 예약(워커 요청)에 맡긴다.
+  # 파이썬·데이터가 바뀐 push는 그대로 돈다(수집 코드가 바뀌었을 수 있다).
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      skip: ${{ steps.g.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: g
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          skip=false
+          if [ "$EVENT" = "push" ]; then
+            files=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)
+            other=$(printf '%s\n' "$files" | grep -vE '^(cloudflare/|docs/|tests/[^/]+\.(mjs|cjs)$|\.github/workflows/)' | grep -v '^$' || true)
+            if [ -n "$files" ] && [ -z "$other" ]; then
+              skip=true
+              echo "::notice title=auto-desk-gate::워커·문서만 바뀐 push — 뉴스 수집은 20분 예약에 맡김(구글 뉴스 429 방지)"
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
   collect:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
