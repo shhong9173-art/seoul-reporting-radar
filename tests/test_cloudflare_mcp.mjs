@@ -19,7 +19,7 @@ import { publicationDate, verifyEvidence } from '../cloudflare/evidence.mjs';
 import { allowedUrl, binaryKind, dartViewerDocs, relayKey } from '../cloudflare/live_tools.mjs';
 import { foreignGloss } from '../cloudflare/gloss.mjs';
 import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, weekdayHours } from '../cloudflare/screen.mjs';
-import { catchUpDue, dueAt, newsDue, nextSlot, runSchedule } from '../cloudflare/dispatch.mjs';
+import { catchUpDue, dueAt, newsDue, nextSlot, runSchedule, SLOTS } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
@@ -3738,6 +3738,9 @@ test('press check is dispatched after the morning watches and after the evening 
   assert.ok(dueAt(new Date('2026-11-16T09:10:00Z')).includes('kr-report-notes.yml'));               // Mon 18:10 KST — 18:43 알림 전
   assert.ok(dueAt(new Date('2026-11-16T12:10:00Z')).includes('kr-report-notes.yml'));               // Mon 21:10 KST — 저녁 제출분(원문 파일이 늦게 올라온다), 21:43 알림 전
   assert.ok(!dueAt(new Date('2026-11-21T12:10:00Z')).includes('kr-report-notes.yml'));              // Sat 21:10 KST는 아니다
+  // 12-01: 모든 칸은 10분 단위여야 한다 — dueAt이 분을 10분으로 내려 '07:05'(미국 주 환경청) 칸은 한 번도 요청되지 않았다
+  assert.deepEqual(SLOTS.filter((s) => !/^\d{2}:\d0$/.test(s.at)).map((s) => `${s.at} ${s.workflow}`), []);
+  assert.ok(dueAt(new Date('2026-11-16T22:00:00Z')).includes('us-state-env.yml'));                    // Tue 07:00 KST
   // 12-01 NBIM 의결권: 매일 18:20·21:20(즉시 알림 :43 전), 주말도
   assert.ok(dueAt(new Date('2026-11-16T09:20:00Z')).includes('nbim-votes.yml'));                     // Mon 18:20 KST
   assert.ok(dueAt(new Date('2026-11-21T12:20:00Z')).includes('nbim-votes.yml'));                     // Sat 21:20 KST
