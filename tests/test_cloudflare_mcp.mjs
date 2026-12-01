@@ -6018,6 +6018,7 @@ test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 
   assert.match(sec('B'), /글 번호 4902\): \[비엠더블유\] BMW X5 - 연료 호스 관련 무상수리 · 대상 30대[^\n]* · 대상 100대 미만 — 등급 한 단계 내림\(수집기 A\)/);
   assert.doesNotMatch(sec('B'), /글 번호 4899/);
   assert.deepEqual(items.items.find((x) => x.id === 'grts:4902').check.terms, ['X5', '무상수리']);   // 브랜드 낱말(BMW) 다음 차명
+  assert.deepEqual(items.items.find((x) => x.id === 'grts:4903').check.alts.ODYSSEY, ['ODYSSEY', '오딧세이', '오디세이']);   // 영문 차명은 한글 표기도
   assert.match(t.text, /목록 정상 · 이번 실행 4쪽 20건\(게시판 전체 4177건\) · 새 글 3건\(출입처 3\) · 상세 읽기 대기 1건\(다음 실행\) · 상세 읽기 멈춤\(HTTP 429\)/);
   // 상세 읽기 대기는 실패가 아니다 — 원천 상태에는 '원문 대기'로 뜬다
   assert.match(r.text, /· 국내 연비 신고: 자동차리콜센터 무상점검·수리 게시판 원문 대기 1건\(실행당 읽기 한도, 다음 실행에서 읽음\) — 그 부분은 아직 안 읽음\(0건 아님\)/);
