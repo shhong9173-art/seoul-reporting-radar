@@ -885,7 +885,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       date: changed ? x.changedAt : x.firstSeen, company: [...(x.companies ?? []), ...(x.related ?? [])].join('·'),
       fact: `나라장터 ${x.kind} 계약: ${x.corp}${x.partners > 1 ? `(공동계약 ${x.partners}곳)` : ''} · 「${x.title}」 · ${amt} · ${x.method || '계약방법 미기재'}`
         + ` · 수요기관 ${x.buyer || '?'} · 계약일 ${x.date || '미기재'}${x.period ? ` · 기간 ${x.period}` : ''} · 계약번호 ${x.contractNo}`
-        + (changed ? ` · 계약금액 바뀜 ${eokC(x.prevAmount)}→${eokC(x.amount)}` : '')
+        + (changed ? ` · 계약금액 바뀜 ${eokC(x.prevAmount)}→${eokC(x.amount)}${x.sameRef ? `(같은 계약참조번호 앞 계약 ${x.sameRef}의 변경·차수)` : ''}` : '')
         + (viaAward ? ` · 앞서 낙찰로 잡힌 공고(${x.noticeNo})의 계약` : '') + otherCorpNote(oc)
         // 단가계약(관급 철근·전선 등 제3자단가)의 금액은 계약 기간 동안의 한도·추정일 수 있다 — 실제 납품액이 아니다
         + (/단가/.test(`${x.title ?? ''} ${x.method ?? ''}`) ? ' · 단가계약 — 금액은 한도·추정일 수 있음(실제 납품액 아님)' : '')

@@ -2789,7 +2789,7 @@ export async function krSignals(ctx, args) {
         const oc = otherCorp(x.companies, x.bizno, bizMap);
         out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date || String(x.firstSeen ?? '').slice(0, 10)} · ${x.kind} · ${x.corp}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}`
           + `${x.partners > 1 ? `(공동계약 ${x.partners}곳)` : ''}${x.big && !oc ? ' · 큰 계약' : ''} · ${amt} · ${x.method || '계약방법 미기재'}`
-          + `${x.prevAmount != null ? ` · 금액 바뀜 ${eok(x.prevAmount)}→${eok(x.amount)}` : ''}${otherCorpNote(oc)}`
+          + `${x.prevAmount != null ? ` · 금액 바뀜 ${eok(x.prevAmount)}→${eok(x.amount)}` : ''}${x.sameRef ? ` · 같은 계약참조번호 앞 계약 ${x.sameRef}의 변경·차수` : ''}${otherCorpNote(oc)}`
           + (/단가/.test(`${x.title ?? ''} ${x.method ?? ''}`) ? ' · 단가계약(금액은 한도·추정일 수 있음)' : ''));
         out.push(`   계약: 「${x.title}」 · 수요기관 ${x.buyer || '?'} · 계약기관 ${x.agency || '?'}${x.period ? ` · 기간 ${x.period}` : ''}${x.longTerm ? ` · ${x.longTerm}` : ''}`
           + ` · 계약번호 ${x.contractNo}${x.noticeNo ? ` · 공고 ${x.noticeNo}` : ''} · 사업자번호 ${x.bizno || '?'} (원문: 나라장터에서 계약번호로)`);

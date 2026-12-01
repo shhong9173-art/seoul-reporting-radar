@@ -2633,7 +2633,7 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
         firstSeen: '2026-10-25T15:20:00+09:00', isNew: true },
       { id: 'g2bcntrct:R25TA0000777', kind: '공사', contractNo: 'R25TA0000777', title: '변전소 전기설비 공사', corp: '효성중공업 주식회사·(주) 대한전기', partners: 2, companies: ['효성중공업'],
         related: [], amount: 3100000000, total: 9800000000, method: '제한경쟁', buyer: '한국철도공사', date: '2025-05-02', big: true, firstSeen: '2026-10-01T08:30:00+09:00', isNew: false,
-        prevAmount: 2500000000, changedAt: '2026-10-25T08:30:00+09:00' }],
+        prevAmount: 2500000000, changedAt: '2026-10-25T08:30:00+09:00', sameRef: 'R25TA0000700' }],
     province: [{ id: 'province:울산광역시:184850', site: '울산광역시', title: '울산시, 고려아연과 온산제련소 이차전지 소재 증설 투자협약', dept: '투자유치과',
         date: '2026-10-24', companies: ['고려아연'], isNew: true, url: 'https://www.ulsan.go.kr/u/rep/bbs/view.do?mId=001004003001000000&bbsId=BBS_0000000000000027&dataId=184850' }],
     prices: [{ id: 'zinc', name: '아연', basis: 'LME CASH', unit: 'USD/ton', beats: ['고려아연', '영풍'], since: '2024-01-01',
@@ -2733,7 +2733,7 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(b, /「철근 단가계약\(2026년 하반기\)」[^\n]*단가계약 — 금액은 한도·추정일 수 있음\(실제 납품액 아님\)/);
   assert.match(g2.text, /현대제철 주식회사 · 큰 계약 · 52,300,000,000원\(약 523억원\) · 제한경쟁 · 단가계약\(금액은 한도·추정일 수 있음\)/);
   assert.doesNotMatch(a + b, /관용차\(전기 승용\)|부속재\)」 · 약 21억원/);
-  assert.match(b, /나라장터 공사 계약: 효성중공업 주식회사·\(주\) 대한전기\(공동계약 2곳\) · 「변전소 전기설비 공사」 · 금회 약 31억원·총 약 98억원[\s\S]*계약금액 바뀜 약 25억원→약 31억원/);
+  assert.match(b, /나라장터 공사 계약: 효성중공업 주식회사·\(주\) 대한전기\(공동계약 2곳\) · 「변전소 전기설비 공사」 · 금회 약 31억원·총 약 98억원[\s\S]*계약금액 바뀜 약 25억원→약 31억원\(같은 계약참조번호 앞 계약 R25TA0000700의 변경·차수\)/);
   assert.doesNotMatch(a + b, /수소발전 입찰시장/);  // ministry topic word only → C
   assert.doesNotMatch(a + b, /롯데케미칼|배전용 변압기|재고 \+37\.3%/);  // body mention, small bid, stock move → C
   const minor = await call('radar_today', { include_minor: true }, opts);
