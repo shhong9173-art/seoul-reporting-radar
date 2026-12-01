@@ -58,6 +58,11 @@ BRANDS = [
 NOT_BEAT = re.compile(r"볼보|포르쉐|테슬라|BYD|비와이디|만트럭|스카니아|다임러트럭|타타대우|에프엘오토|포드|토요타|렉서스|닛산|재규어|랜드로버|스텔란티스|지프|푸조|"
                       r"폴스타|이스즈|이베코|현대건설기계|HD현대|현대에버다임|기아대책", re.I)
 SAFETY = re.compile(r"화재|발화|시동\s*꺼|주행\s*중\s*(?:정지|멈|시동)|동력\s*(?:상실|손실)|제동|브레이크|조향|에어백|가속\s*불|안전벨트|좌석안전띠|연료\s*누|누유|전복|이탈")
+# 12-01: '브레이크 페달을 떼어도 재시동이 되지 않을 수 있음'(4902 스타터 모터)처럼 운전 동작을 적은 대목은 제동 결함 낱말이 아니다
+PEDAL_ACTION = re.compile(r"브레이크\s*페달\s*(?:을|를)?\s*(?:떼|밟|놓)\w*")
+# 12-01: 4902 공지는 머리말·제작사 칸이 '[기아]'·'기아 주식회사'인데 차명은 ODYSSEY·PILOT, 첨부는 '혼다_스타터 모터 무상수리 고객통지문.pdf'였다
+# (게시판 오기로 보임). 첨부 파일 이름·차명이 다른 출입처 브랜드를 가리키면 그쪽으로 고치고 어긋남을 적는다.
+MODEL_BRANDS = [("혼다코리아", re.compile(r"\b(?:ODYSSEY|PILOT|ACCORD|CIVIC|CR-?V|HR-?V|PASSPORT|PROLOGUE)\b|오딧세이|어코드|파일럿", re.I))]
 
 
 def plain(raw):
@@ -111,12 +116,40 @@ def parse_detail(page):
             "attach": [a[:120] for a in attach if a][:4], **({"swapped": True} if swapped else {})}
 
 
+def fix_brand(item):
+    """첨부 파일 이름·차명이 가리키는 출입처 브랜드가 머리말·제작사 칸과 다르면 그쪽으로 고치고 brandConflict를 남긴다(실행마다 다시 본다)."""
+    board = item.get("brandConflict", {}).get("board") or item.get("company")
+    if not board:
+        return item
+    seen = []
+    for a in item.get("attach") or []:
+        if NOT_BEAT.search(a):
+            continue
+        hit = next((name for name, rx in BRANDS if rx.search(a)), None)
+        if hit:
+            seen.append(("첨부", hit))
+            break
+    model = str(item.get("model") or "")
+    hit = next((name for name, rx in MODEL_BRANDS if rx.search(model)), None)
+    if hit:
+        seen.append(("차명", hit))
+    other = [(k, b) for k, b in seen if b != board]
+    if other:
+        item["brandConflict"] = {"board": board, "found": other[0][1], "by": "·".join(k for k, b in other)}
+        item["company"] = other[0][1]
+    elif item.get("brandConflict"):
+        item.pop("brandConflict")
+        item["company"] = board
+    return item
+
+
 def classify(item):
     """(등급, 이유). 출입처 브랜드가 아니면 C."""
     if not item.get("company"):
         return "C", "출입처 브랜드 아님"
     units = item.get("units") or 0
-    words = sorted({m.group(0).replace(" ", "") for m in SAFETY.finditer(f"{item.get('title', '')} {item.get('reason', '')}")})
+    body = PEDAL_ACTION.sub(" ", f"{item.get('title', '')} {item.get('reason', '')}")
+    words = sorted({m.group(0).replace(" ", "") for m in SAFETY.finditer(body)})
     # 미국 같은 차종·부품 낱말 리콜이 두 달 넘게 앞섬(free_repair_us.py, 11-22) — 11-04 「팰리세이드 ABS 무상수리⋯美보다 11개월 늦어」 꼴
     import free_repair_us
     us = free_repair_us.lead_note(item)
@@ -248,6 +281,8 @@ def collect(prev, now, session, *, sleep=time.sleep):
             rec["detailTries"] = (rec.get("detailTries") or 0) + 1
             rec["detailError"] = msg
     for rec in items.values():
+        if rec.get("detail") == "ok":
+            fix_brand(rec)
         rec["tier"], rec["why"] = classify(rec)
     keep_from = (now - dt.timedelta(days=KEEP_DAYS)).date().isoformat()
     kept = sorted((x for x in items.values() if (x.get("date") or x["firstSeen"][:10]) >= keep_from), key=lambda x: (x.get("date") or "", int(x["no"])), reverse=True)[:300]

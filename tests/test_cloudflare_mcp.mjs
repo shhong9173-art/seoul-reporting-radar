@@ -5992,6 +5992,8 @@ test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 
         it(4895, '[현대] 아이오닉6 - 무선충전 유닛(WPC) 관련 무상수리', { company: '현대차', maker: '현대자동차(주)', model: '아이오닉6', units: 8065, reason: '12V 배터리 방전 가능성', tier: 'B', why: '출입처 브랜드 무상수리 공지',
           us: { status: 'ok', make: 'HYUNDAI', models: ['IONIQ 6'], years: [2025, 2026], parts: ['12V 배터리'], campaigns: 2,
             matches: [{ campaign: '24V868000', received: '2024-11-18', leadDays: 743, models: ['IONIQ 6'], years: ['2025'], parts: ['12V 배터리'], summary: 'ICCU', url: 'https://www.nhtsa.gov/recalls?nhtsaId=24V868' }] } }),
+        it(4903, '[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리', { company: '혼다코리아', maker: '기아 주식회사', model: 'ODYSSEY, PILOT', units: 258, reason: '재시동이 되지 않을 수 있음',
+          tier: 'B', why: '출입처 브랜드 무상수리 공지', brandConflict: { board: '기아', found: '혼다코리아', by: '첨부·차명' } }),
         it(4902, '[비엠더블유] BMW X5 - 연료 호스 관련 무상수리', { company: 'BMW코리아', maker: '비엠더블유코리아(주)', model: 'BMW X5', units: 30, reason: '연료 누유로 화재 가능성', tier: 'A', why: '안전 관련 낱말(화재)' })] } };
   const put = async (d) => (await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(d) }), env, {})).status;
   assert.equal(await put(doc), 200);
@@ -6007,7 +6009,10 @@ test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 
   assert.equal(k8.url, 'https://www.car.go.kr/ri/grts/list.do#4874');
   assert.equal(deskType(k8).strength, 'normal');                  // 단독 데스크: 실적 유형도 약한 유형도 아님(기자 판정이 쌓이면 정한다)
   const t = await call('kr_fuel', {}, opts);
-  assert.match(t.text, /\[국내 무상점검·수리 공지\(자동차리콜센터 게시판\)\] 출입처 브랜드 7건 · 확인 2026-10-26T06:10/);
+  assert.match(t.text, /\[국내 무상점검·수리 공지\(자동차리콜센터 게시판\)\] 출입처 브랜드 8건 · 확인 2026-10-26T06:10/);
+  // 12-01 운영 꼴: 게시판 머리말·제작사 칸(기아)과 첨부·차명(혼다)이 어긋나면 적는다
+  assert.match(sec('B'), /혼다코리아[^\n]*\n   자동차리콜센터 무상점검·수리 공지\(글 번호 4903\): \[기아\] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리 · ⚠ 게시판 머리말·제작사 칸은 기아인데 첨부·차명은\(는\) 혼다코리아\(공지 오기일 수 있음\)/);
+  assert.match(t.text, /ODYSSEY, PILOT[^\n]*\n   ⚠ 게시판 머리말·제작사 칸은 기아 — 첨부·차명은\(는\) 혼다코리아\(공지 오기일 수 있음, 원문·회사 확인\)/);
   assert.match(sec('B'), /글 번호 4895\)[^\n]*리콜 24V868000\(접수 2024-11-18, 국내 공지보다 743일 앞 · 맞은 낱말 12V 배터리\(증상 낱말 — 부품이 다를 수 있음\) — 같은 결함인지 미확인\)/);
   assert.match(sec('C'), /글 번호 4899\): \[비엠더블유\] BMW 523d - V 벨트 관련 무상수리 · 대상 2대[^\n]* · 대상 100대 미만 — 등급 한 단계 내림\(수집기 B\)/);
   assert.match(sec('B'), /글 번호 4902\): \[비엠더블유\] BMW X5 - 연료 호스 관련 무상수리 · 대상 30대[^\n]* · 대상 100대 미만 — 등급 한 단계 내림\(수집기 A\)/);
