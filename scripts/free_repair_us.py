@@ -26,7 +26,7 @@ GAP = 1.0            # 조회 사이 간격(초)
 TRIES = 3            # 실패한 공지는 이 횟수까지 다음 실행이 다시
 MAX_MODELS, MAX_YEARS, MAX_MATCHES = 2, 3, 3
 LEAD_DAYS = 60       # 미국 리콜이 국내 공지보다 이만큼 앞서면 A(kr_free_repair.classify)
-PARTS_VERSION = 2     # 부품 낱말 판: 바뀌면 낱말 없음으로 맞춰 보지 않은(parts 빈) 공지 중 새 판에서 낱말이 잡히는 것만 다시 본다(2: 11-27 주행·주차 보조·스프링)
+PARTS_VERSION = 3     # 부품 낱말 판: 바뀌면 지금 낱말이 저장된 낱말과 다른 공지만 다시 본다(2: 11-27 주행·주차 보조·스프링, 3: 12-01 무선충전·스타터, 제목 부품 우선, '브레이크 페달을 떼어도' 뺌)
 MODEL_VERSION = 2    # 차종 목록 판: 바뀌면 '조회 안 함'(no-model)으로 적은 공지를 다시 본다(2: 11-22 혼다·한국GM·폭스바겐·아우디)
 
 # (국내 차명 규칙, 미국 제조사, 미국 차명, 하이브리드 차명, 전기차 차명). 국내 전용 차종(그랜저·캐스퍼·스타리아·레이·모닝·K8·K9·타스만 등)은 없다.
@@ -115,6 +115,8 @@ PARTS = [
     ("고전압 배터리", r"고전압\s*배터리", r"HIGH\s*-?\s*VOLTAGE BATTERY", True),
     ("12V 배터리", r"12\s*V(?![0-9])|12\s*볼트|보조\s*배터리", r"12\s*-?\s*V(?:OLT)?\b", True),
     ("스마트키", r"스마트\s*키|UWB|\bFOB\b", r"SMART KEY|KEY FOB|\bFOB\b|\bUWB\b|ULTRA\s*-?\s*WIDE", True),
+    # 12-01: 4902 혼다 ODYSSEY·PILOT '스타터 모터' — 부품 낱말이 없어 원인 문장의 '브레이크 페달을 떼어도'로 브레이크 리콜(23V458000)과 맞았다
+    ("스타터", r"스타터(?:\s*모터)?|시동\s*모터", r"\bSTARTER\b", True),
     # 12-01: 4895 '무선충전 유닛(WPC)' — 제목의 부품 이름이 낱말 표에 없어 원인 문장의 증상('12V 배터리 방전')으로만 맞췄다
     ("무선충전", r"무선\s*충전|(?<![A-Z])WPC(?![A-Z])", r"WIRELESS (?:PHONE |DEVICE )?CHARG|(?<![A-Z])WPC(?![A-Z])", True),
     ("연료 누유", r"연료\s*누|누유", r"FUEL LEAK", True),
@@ -127,6 +129,7 @@ PARTS = [
     ("도어", r"도어", r"\bDOORS?\b", False),
 ]
 _PARTS = [(label, re.compile(ko, re.I), re.compile(en, re.I), strong) for label, ko, en, strong in PARTS]
+PEDAL_ACTION = re.compile(r"브레이크\s*페달\s*(?:을|를)?\s*(?:떼|밟|놓)\w*")
 _MODELS = [(re.compile(p, re.I), make, base, hyb, ev) for p, make, base, hyb, ev in US_MODELS]
 SEGMENT = re.compile(r"\s-\s(.+?)(?:\s관련)?\s*무상(?:수리|점검)")
 
@@ -175,6 +178,7 @@ def domestic_parts(item):
         if any(strong for _, _, strong in head):
             return head
     text = f"{seg.group(1) if seg else ''} {item.get('reason') or ''}"
+    text = PEDAL_ACTION.sub(" ", text)    # '브레이크 페달을 떼어도 재시동이 안 됨'은 운전 동작이지 제동 부품이 아니다(12-01 4902)
     return [(label, en, strong) for label, ko, en, strong in _PARTS if ko.search(text)]
 
 
@@ -257,8 +261,8 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
     todo = [x for x in items if x.get("company") and x.get("detail") == "ok"
             and (not x.get("us") or (x["us"].get("status") == "failed" and (x["us"].get("tries") or 0) < TRIES)
                  or (x["us"].get("status") == "no-model" and x["us"].get("v") != MODEL_VERSION)
-                 or (x["us"].get("status") in ("ok", "partial") and x["us"].get("parts") == []
-                     and x["us"].get("pv") != PARTS_VERSION and domestic_parts(x))
+                 or (x["us"].get("status") in ("ok", "partial") and "parts" in x["us"] and x["us"].get("pv") != PARTS_VERSION
+                     and sorted(label for label, _, _ in domestic_parts(x)) != sorted(x["us"].get("parts") or []))
                  # 12-01: 게시판 브랜드 오기를 고친 공지(kr_free_repair.fix_brand — 4902 '[기아] ODYSSEY'→혼다)는 고친 브랜드 차종으로 한 번 다시 본다
                  or (x.get("brandConflict") and x["us"].get("company") != x.get("company")))]
     todo.sort(key=lambda x: (x.get("date") or "", int(x.get("no") or 0)), reverse=True)
