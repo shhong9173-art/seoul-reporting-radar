@@ -6486,6 +6486,15 @@ test('조용한 0건: 정상 응답인데 원천이 두 번 연달아 0줄·급�
   // 11-23 문구: 언제부터·어느 쪽이 최근인지 적는다
   assert.match(hq, /^- 지자체 고시·공고: 새 글 0건이 이어지는 곳 1곳\(울주군: 기간 안 새 글 0건이 두 번 이상 연달아, \d\d-\d\d \d\d:\d\d 실행에서 처음 표시 — 0건 전 실행\(최근부터\) 5·5·6·7건, 목록 자체는 812건 응답\) — 한산한 기간이거나 공고 위치가 바뀌었을 수 있음 — 해당 부분 0건은 미확인$/m);
   assert.doesNotMatch(hq, /형식 변경 의심/);
+  // 12-01: 목록 맨 위 게시일(latest)이 조회 시작일(since)보다 앞이면 '그 뒤 새 공고 없음'으로 가른다(부산·창원·광주 법인파산 11-26~27 뒤 게시 없음)
+  const postL = async (n, at, latest) => worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: `{"schema": "kr_local/v1", "generatedAt": "${at}", "status": "ok", "checks": [{"source": "울주군", "status": "ok", "returned": ${n}, "total": 812, "since": "2026-11-28", "latest": "${latest}"}], "items": []}` }), opts.env, {});
+  await postL(0, '2026-11-16T06:30:00+09:00', '2026-11-27');
+  const hl = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-11-16T22:00:00Z') })).text;
+  assert.match(hl, /^- 지자체 고시·공고: 새 글 0건이 이어지는 곳 1곳\(울주군: 기간 안 새 글 0건이 두 번 이상 연달아, .*목록 자체는 812건 응답, 목록 맨 위 게시 11-27\(조회 시작 11-28보다 앞\)\) — 그 뒤 새 공고가 없는 한산한 기간\(목록은 정상 응답\)$/m);
+  await postL(0, '2026-11-17T06:30:00+09:00', '2026-11-29');
+  const hm = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-11-17T22:00:00Z') })).text;
+  assert.match(hm, /목록 맨 위 게시 11-29 — 조회 시작 11-28 뒤 게시가 있는데 0건\(거르기 확인 필요\)\) — 한산한 기간이거나 공고 위치가 바뀌었을 수 있음 — 해당 부분 0건은 미확인$/m);
 });
 
 test('연속 실패(11-27 한전 전자입찰 나흘째): 원천마다 몇 번째·언제부터를 쌓고, 3번 넘으면 수집 상태 줄에 붙여 앞에 둔다', async () => {

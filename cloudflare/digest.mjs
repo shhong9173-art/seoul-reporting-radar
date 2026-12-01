@@ -2321,14 +2321,29 @@ function health(ctx, docs) {
         + (probes.every(Boolean) ? '' : ' — 원문 사이트 목록이 보이는지 확인'));
     }
     // 11-21: 기간 안 새 글만 0이고 목록 전체(total)는 응답 — 한산한 기간일 수 있다(공고가 다른 번호로 옮겨 간 경우도 total은 남는다)
+    let quietExplained = false;
     if (quiet.length) {
       // 11-23 문구: '새 글 없음 연속 1곳 … 이전 5·5·5·5줄 → 0'이 무슨 뜻인지(언제부터·어느 쪽이 최근인지) 바로 읽히지 않았다
       // since는 '두 번째 0건'을 받은 시각(screen.mjs returnedWatch) — 0건이 시작된 시각이 아니므로 '처음 표시'로 적는다
       const sinceOf = (x) => { const t = Date.parse(x.since ?? ''); return Number.isFinite(t) ? `, ${kstStamp(new Date(t).toISOString())} 실행에서 처음 표시` : ''; };
-      issues.push(`새 글 0건이 이어지는 곳 ${quiet.length}곳(${quiet.slice(0, 3).map((x) => `${x.source}: 기간 안 새 글 0건이 두 번 이상 연달아${sinceOf(x)} — 0건 전 실행(최근부터) ${(x.before ?? []).join('·')}건, 목록 자체는 ${Number(x.total).toLocaleString('en-US')}건 응답`).join(' / ')}) — 한산한 기간이거나 공고 위치가 바뀌었을 수 있음`);
+      // 12-01: 감시가 목록 맨 위(가장 최근) 게시일(latest)을 남기면 그것으로 가른다 — 조회 시작일(since)보다 앞이면 그 뒤 새 공고가 없는 것(부산·창원·광주
+      // 법인파산: 맨 위 11-26~27, 조회 시작 11-28), 시작일 뒤인데 0건이면 거르기가 잘못됐을 수 있다
+      const dayRx = /^\d{4}-\d\d-\d\d$/;
+      const listDay = (x) => {
+        const c = (d.checks ?? []).find((k) => k?.source === x.source) ?? {};
+        const l = String(c.latest ?? ''); const s = String(c.since ?? '');
+        if (!dayRx.test(l)) return { note: '', quietOk: false };
+        if (dayRx.test(s) && l < s) return { note: `, 목록 맨 위 게시 ${l.slice(5)}(조회 시작 ${s.slice(5)}보다 앞)`, quietOk: true };
+        return { note: `, 목록 맨 위 게시 ${l.slice(5)}${dayRx.test(s) ? ` — 조회 시작 ${s.slice(5)} 뒤 게시가 있는데 0건(거르기 확인 필요)` : ''}`, quietOk: false };
+      };
+      const shownQ = quiet.slice(0, 3).map((x) => ({ x, ...listDay(x) }));
+      quietExplained = quiet.every((x) => listDay(x).quietOk);
+      const tail = quietExplained ? '그 뒤 새 공고가 없는 한산한 기간(목록은 정상 응답)' : '한산한 기간이거나 공고 위치가 바뀌었을 수 있음';
+      issues.push(`새 글 0건이 이어지는 곳 ${quiet.length}곳(${shownQ.map(({ x, note }) => `${x.source}: 기간 안 새 글 0건이 두 번 이상 연달아${sinceOf(x)} — 0건 전 실행(최근부터) ${(x.before ?? []).join('·')}건, 목록 자체는 ${Number(x.total).toLocaleString('en-US')}건 응답${note}`).join(' / ')}) — ${tail}`);
     }
     const onlyQuiet = issues.length === 1 && quiet.length && issues[0].startsWith('새 글 0건이 이어지는 곳');
-    if (issues.length) (onlyQuiet ? low : lines).push(`- ${w.label}: ${issues.join(' · ')} — 해당 부분 0건은 미확인`);
+    // 12-01: 0건 연속이 모두 '목록 맨 위 게시일이 조회 시작 앞'으로 설명되고 다른 문제가 없으면 '미확인'을 붙이지 않는다(목록을 읽었고 새 공고가 없다)
+    if (issues.length) (onlyQuiet ? low : lines).push(`- ${w.label}: ${issues.join(' · ')}${onlyQuiet && quietExplained ? '' : ' — 해당 부분 0건은 미확인'}`);
     // 감시가 남긴 운영 제안(11-08 지자체: 직접 조회 실패가 잦은 시·군 → 기자 컴퓨터 대신 수집 후보)은 실패 줄과 따로
     if (typeof d.healthNote === 'string' && d.healthNote) lines.push(`- ${w.label}: ${d.healthNote.slice(0, 300)}`);
     // 11-17 기자 결정('전부 추천대로'): EDIS 첨부 본문 토큰 만료 7일 전부터 한 줄. 고장이 아니다 — 만료돼도 목록·제목·당사자는 계속 읽는다(11-15 기자: 필요할 때만 갱신)
