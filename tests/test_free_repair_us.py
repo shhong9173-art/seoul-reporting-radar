@@ -109,6 +109,16 @@ class Link(unittest.TestCase):
         # 다음 실행은 다시 조회하지 않는다
         self.assertEqual(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)
 
+    def test_symptom_word_12v_is_broad_and_title_part_wins_12_01(self):
+        # 12-01 운영: 4895 아이오닉6 무선충전 유닛(WPC) 무상수리 ↔ 2024-11 ICCU 리콜(12V 배터리)이 '743일 앞'으로 A가 됐다
+        wpc = item("4895", "[현대] 아이오닉6 등 4차종 - 무선충전 유닛(WPC) 관련 무상수리", "아이오닉6(CE PE)", "2025-06-11 ~ 2026-09-07",
+                   "무선충전 유닛(WPC) 소프트웨어 로직 설정 미흡으로 인해 12V 배터리 방전 가능성이 확인됨에 따른 무상수리", date="2026-12-01")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(wpc)], ["무선충전"])          # 제목의 부품 이름만 — 증상 낱말(12V)은 안 씀
+        nophone = item("4896", "[현대] 아이오닉6 - 관련 무상수리", "아이오닉6", "2025-02-20 ~ 2026-06-30", "12V 배터리 방전 가능성이 확인됨에 따른 무상수리")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(nophone)], ["12V 배터리"])     # 제목에 부품이 없으면 원인 문장 그대로
+        old = {**wpc, "units": 8065, "us": {"matches": [{"campaign": "24V868000", "leadDays": 743, "parts": ["12V 배터리"]}]}}
+        self.assertEqual(f.classify(old)[0], "B")                                            # 넓은 낱말만 맞은 대조는 A로 올리지 않는다
+
     def test_no_model_budget_and_failures(self):
         k8 = item("4874", "[기아] K8 HEV - HPCU 관련 무상수리", "K8(GL3) HEV", "2021-04-23 ~ 2024-08-12", "HPCU 소프트웨어 설계 오류", company="기아")
         other = {**item("4870", "[포르쉐] 카이엔 - 무상수리", "Cayenne", "2024-01-01 ~ 2024-12-31", "x"), "company": None}

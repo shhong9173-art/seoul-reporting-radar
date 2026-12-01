@@ -115,6 +115,8 @@ PARTS = [
     ("고전압 배터리", r"고전압\s*배터리", r"HIGH\s*-?\s*VOLTAGE BATTERY", True),
     ("12V 배터리", r"12\s*V(?![0-9])|12\s*볼트|보조\s*배터리", r"12\s*-?\s*V(?:OLT)?\b", True),
     ("스마트키", r"스마트\s*키|UWB|\bFOB\b", r"SMART KEY|KEY FOB|\bFOB\b|\bUWB\b|ULTRA\s*-?\s*WIDE", True),
+    # 12-01: 4895 '무선충전 유닛(WPC)' — 제목의 부품 이름이 낱말 표에 없어 원인 문장의 증상('12V 배터리 방전')으로만 맞췄다
+    ("무선충전", r"무선\s*충전|(?<![A-Z])WPC(?![A-Z])", r"WIRELESS (?:PHONE |DEVICE )?CHARG|(?<![A-Z])WPC(?![A-Z])", True),
     ("연료 누유", r"연료\s*누|누유", r"FUEL LEAK", True),
     # 11-27: GV60 '운전자 주행 보조 제어기'·'운전자 주차 보조 제어기'(4891·4890), 니로 '리어 스프링'(4894)이 부품 낱말 없음으로 대조를 건너뛰었다
     # 주행 보조의 미국 낱말은 뒤 30자 안에 PARK·PRK가 오면 아님 — 'Advanced Driver Assistance System Parking (ADAS PRK)'는 주차 보조(11-27 GV60 통신 L10G)
@@ -165,8 +167,13 @@ def model_years(produced):
 
 
 def domestic_parts(item):
-    """국내 공지의 부품 낱말 — 제목의 부품 이름(' - … 관련 무상수리')과 원인 문장(조치 칸은 안 본다)."""
+    """국내 공지의 부품 낱말 — 제목의 부품 이름(' - … 관련 무상수리')에서 잡히면 그것만, 아니면 원인 문장(조치 칸은 안 본다).
+    12-01: 제목이 부품을 밝히면(무선충전 유닛) 원인 문장의 증상 낱말(12V 배터리 방전)로 다른 부품 리콜과 맞추지 않는다."""
     seg = SEGMENT.search(str(item.get("title") or ""))
+    if seg:
+        head = [(label, en, strong) for label, ko, en, strong in _PARTS if ko.search(seg.group(1))]
+        if any(strong for _, _, strong in head):
+            return head
     text = f"{seg.group(1) if seg else ''} {item.get('reason') or ''}"
     return [(label, en, strong) for label, ko, en, strong in _PARTS if ko.search(text)]
 
@@ -337,7 +344,9 @@ def link_tsbs(items, tsbs):
 
 # 넓은 부품 낱말: 같은 차종의 다른 결함 리콜에도 흔히 나온다(제동 계통·배선·변속기·조향) — 화면엔 보이되 이 낱말만 맞은 대조로는 A로 올리지 않는다
 # 11-27 '주행 보조'도 넓다(전방 충돌·차로 유지·적응형 크루즈를 한데 묶은 낱말)
-BROAD = {"브레이크", "와이어링", "변속기", "조향", "주행 보조"}
+# 12-01: '12V 배터리'는 방전 증상 낱말이라 원인 부품이 달라도 겹친다 — 4895 아이오닉6 무선충전 유닛(WPC) 무상수리(12V 배터리 방전)가
+# 2024-11 ICCU 리콜(24V868000, 12V 배터리 충전 안 됨)과 '743일 앞'으로 맞아 A가 됐다. 넓은 낱말로 둔다(화면에는 남고 A로 올리지 않음).
+BROAD = {"브레이크", "와이어링", "변속기", "조향", "주행 보조", "12V 배터리"}
 
 
 def lead_note(item):
