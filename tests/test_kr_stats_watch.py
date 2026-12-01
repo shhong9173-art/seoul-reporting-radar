@@ -166,6 +166,19 @@ class KaidaWatch(unittest.TestCase):
         self.assertTrue(any(t.startswith("Honda 신규등록 24대 · 2022-10 이후 최저(조회 범위 안)") for t in texts), texts)
         self.assertFalse(any(s["brand"] == "Volvo" for s in sig))  # not a beat brand: only context for beat brands
 
+    def test_many_overtakes_fold_into_one_line_12_01(self):
+        # 12-01 운영: Honda 15위 → 25위(11월 4대)에 '순위 역전' 줄이 브랜드마다 하나씩 11개 — 셋 넘으면 한 줄
+        t = {}
+        small = [("Jeep", 150), ("Lincoln", 140), ("Peugeot", 130), ("Ford", 120)]
+        for p_ in months("2022-10", "2026-08"):
+            t[p_] = [("Mercedes-Benz", 7000), ("BMW", 6500), ("Audi", 1500), ("Volkswagen", 1200), ("Honda", 300), ("BYD", 200), *small]
+        t["2026-09"] = [("Mercedes-Benz", 6000), ("BMW", 6066), ("Audi", 900), ("Volkswagen", 1100), ("Honda", 4), ("BYD", 250), *small]
+        cfg = json.loads(json.dumps(CFG))
+        months_, _ = w.kaida(cfg, NOW, None, http(kaida_months(t)))
+        _, sig = w.kaida_signals(months_, cfg, cfg["signals"])
+        honda = [s["text"] for s in sig if s["brand"] == "Honda" and s["kind"] == "순위 역전"]
+        self.assertEqual(honda, ["순위 역전: Honda 5위 → 10위(2026-09) — 직전 달 Honda보다 아래였던 5곳(BYD 5위·Jeep 6위·Lincoln 7위 외 2곳)이 앞섬"])
+
     def test_next_runs_read_only_the_newest_two_months(self):
         cfg = json.loads(json.dumps(CFG))
         m1, _ = w.kaida(cfg, NOW, None, http(kaida_months(self.table())))
