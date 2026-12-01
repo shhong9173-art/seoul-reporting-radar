@@ -435,6 +435,17 @@
     "days": 3,
     "bigWon": 1000000000
   },
+  "g2bContracts": {
+    "note": "나라장터 계약정보서비스(data.go.kr 15129427, /1230000/ao/CntrctInfoService — 12-01 활용신청·승인 확인). 업체 칸(corpList)에 출입처 법인명이 있는 계약만(공정위 이름표와 같은 규칙). 수의계약·단가계약 포함. 12-01 탐침: 하루 물품 약 4천~8천·공사·용역 각 약 8천 건.",
+    "ops": {
+      "물품": "getCntrctInfoListThng",
+      "공사": "getCntrctInfoListCnstwk",
+      "용역": "getCntrctInfoListServc",
+      "외자": "getCntrctInfoListFrgcpt"
+    },
+    "maxDays": 2,
+    "bigWon": 1000000000
+  },
   "nps": {
     "note": "국민연금 의결권 행사내역 목록의 '코드'는 종목코드 앞 5자리다. 법인명만으로 못 가르는 지주사(㈜LS·㈜GS)는 코드로도 맞춘다.",
     "codes": {

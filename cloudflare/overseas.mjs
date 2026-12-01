@@ -2737,6 +2737,28 @@ export async function krSignals(ctx, args) {
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 조달청 낙찰정보(자동). 낙찰은 계약 체결이 아니다 — 계약·납품은 나라장터 계약정보·회사로 확인. 한전 자체 조달·수의계약은 없음');
     }
+    // 12-01: 나라장터 계약(조달청 계약정보서비스) — 출입처가 계약 업체. 수의계약·단가계약 포함
+    const gk = checks.find((c) => c.source === '나라장터 계약');
+    if (!Array.isArray(doc.g2bContracts)) out.push('\n[나라장터 계약 · 출입처가 계약 업체] 아직 수집 전 — 미확인(0건 아님)');
+    else if (gk?.status === 'unset') out.push('\n[나라장터 계약] 미설정 — G2B_API_KEY 필요. 0건이 아니라 미확인.');
+    else {
+      const cdays = Math.min(days, 90);
+      const from = new Date(ctx.now.getTime() + 9 * 3600000 - cdays * 86400000).toISOString().slice(0, 10);
+      const rows = doc.g2bContracts.filter((x) => (String(x.date ?? '') >= from || String(x.firstSeen ?? '').slice(0, 10) >= from)
+        && matches(q, x.title, x.corp, x.buyer, x.agency, ...(x.companies ?? []), ...(x.related ?? [])))
+        .sort((a, b) => Math.max(b.amount ?? 0, b.total ?? 0) - Math.max(a.amount ?? 0, a.total ?? 0));
+      out.push(`\n[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 ${cdays}일 · 금액 큰 순] ${rows.length}건${gk?.error ? ` · 일부 미확인: ${gk.error}` : ''}`);
+      for (const x of rows.slice(0, limit)) {
+        const amt = x.total && x.total !== x.amount ? `금회 ${eok(x.amount)}·총 ${eok(x.total)}` : eok(x.amount ?? x.total);
+        out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date || String(x.firstSeen ?? '').slice(0, 10)} · ${x.kind} · ${x.corp}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}`
+          + `${x.partners > 1 ? `(공동계약 ${x.partners}곳)` : ''}${x.big ? ' · 큰 계약' : ''} · ${amt} · ${x.method || '계약방법 미기재'}`
+          + `${x.prevAmount != null ? ` · 금액 바뀜 ${eok(x.prevAmount)}→${eok(x.amount)}` : ''}`);
+        out.push(`   계약: 「${x.title}」 · 수요기관 ${x.buyer || '?'} · 계약기관 ${x.agency || '?'}${x.period ? ` · 기간 ${x.period}` : ''}${x.longTerm ? ` · ${x.longTerm}` : ''}`
+          + ` · 계약번호 ${x.contractNo}${x.noticeNo ? ` · 공고 ${x.noticeNo}` : ''} · 사업자번호 ${x.bizno || '?'} (원문: 나라장터에서 계약번호로)`);
+      }
+      if (!rows.length) out.push('없음');
+      out.push('   검증 상태: 조달청 계약정보(자동, 지난 실행 이후 등록분). 업체 칸 이름 규칙 일치 — 같은 이름 다른 회사는 사업자번호로 확인. 한전 자체 조달은 없음');
+    }
   }
   // 12-01: 국민연금 의결권 행사내역(기금운용본부 공개 목록) — 출입처 주총 안건별 찬성·반대·기권과 반대 사유
   if (!section || section === 'nps') {

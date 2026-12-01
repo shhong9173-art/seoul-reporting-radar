@@ -2619,6 +2619,18 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
         bizno: '1388147634', companies: ['LS전선'], related: [], amount: 2073720000, rate: '87.745', buyer: '충청북도', date: '2026-10-24', bidders: '5', big: true, isNew: true },
       { id: 'g2baward:R26BK02-000-1-0', kind: '물품', noticeNo: 'R26BK02-000', title: '수원시 장안구청 대형버스 교체 구입', winner: '현대자동차 주식회사', bizno: '1018109147',
         companies: ['현대차'], related: [], amount: 228480000, rate: '', buyer: '경기도 수원시 장안구', date: '2026-10-24', bidders: '', big: false }],
+    // 12-01 나라장터 계약(조달청 계약정보서비스)
+    g2bContracts: [{ id: 'g2bcntrct:R26TA0000001', kind: '물품', contractNo: 'R26TA0000001', title: '철근 단가계약(2026년 하반기)', corp: '현대제철 주식회사', bizno: '6108111111',
+        partners: 1, companies: ['현대제철'], related: [], amount: 52300000000, total: 52300000000, method: '제한경쟁', buyer: '조달청', agency: '조달청 서울지방조달청',
+        date: '2026-10-24', period: '2026.10.24~2027.04.23', noticeNo: '', big: true, firstSeen: '2026-10-25T15:20:00+09:00', isNew: true },
+      { id: 'g2bcntrct:R26TA0000002', kind: '물품', contractNo: 'R26TA0000002', title: '관용차(전기 승용) 구매', corp: '현대자동차 주식회사', partners: 1, companies: ['현대차'], related: [],
+        amount: 45000000, total: 0, method: '수의계약', buyer: '경기도 수원시', date: '2026-10-24', big: false, firstSeen: '2026-10-25T15:20:00+09:00', isNew: true },
+      { id: 'g2bcntrct:R26TA0000003', kind: '물품', contractNo: 'R26TA0000003', title: '다목적 방사광가속기 관급자재(전력케이블 부속재)', corp: '엘에스전선 주식회사', partners: 1,
+        companies: ['LS전선'], related: [], amount: 2073720000, total: 2073720000, method: '일반경쟁', buyer: '충청북도', date: '2026-10-25', noticeNo: 'R26BK01', big: true,
+        firstSeen: '2026-10-25T15:20:00+09:00', isNew: true },
+      { id: 'g2bcntrct:R25TA0000777', kind: '공사', contractNo: 'R25TA0000777', title: '변전소 전기설비 공사', corp: '효성중공업 주식회사·(주) 대한전기', partners: 2, companies: ['효성중공업'],
+        related: [], amount: 3100000000, total: 9800000000, method: '제한경쟁', buyer: '한국철도공사', date: '2025-05-02', big: true, firstSeen: '2026-10-01T08:30:00+09:00', isNew: false,
+        prevAmount: 2500000000, changedAt: '2026-10-25T08:30:00+09:00' }],
     province: [{ id: 'province:울산광역시:184850', site: '울산광역시', title: '울산시, 고려아연과 온산제련소 이차전지 소재 증설 투자협약', dept: '투자유치과',
         date: '2026-10-24', companies: ['고려아연'], isNew: true, url: 'https://www.ulsan.go.kr/u/rep/bbs/view.do?mId=001004003001000000&bbsId=BBS_0000000000000027&dataId=184850' }],
     prices: [{ id: 'zinc', name: '아연', basis: 'LME CASH', unit: 'USD/ton', beats: ['고려아연', '영풍'], since: '2024-01-01',
@@ -2670,6 +2682,9 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   const g2 = await call('kr_signals', { section: 'g2b' }, opts);
   assert.match(g2.text, /\[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 60일 · 금액 큰 순\] 2건/);
   assert.match(g2.text, /\[신규\] 2026-10-24 · 물품 · 엘에스전선 주식회사 · 큰 낙찰 · 2,073,720,000원\(약 20\.7억원\) · 낙찰률 87\.745%\n   공고: 「다목적 방사광가속기/);
+  assert.match(g2.text, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순\] 4건/);
+  assert.match(g2.text, /\[신규\] 2026-10-24 · 물품 · 현대제철 주식회사 · 큰 계약 · 52,300,000,000원\(약 523억원\) · 제한경쟁\n   계약: 「철근 단가계약\(2026년 하반기\)」 · 수요기관 조달청/);
+  assert.match(g2.text, /2025-05-02 · 공사 · 효성중공업 주식회사·\(주\) 대한전기\(공동계약 2곳\) · 큰 계약 · 금회 3,100,000,000원\(약 31억원\)·총 9,800,000,000원\(약 98억원\) · 제한경쟁 · 금액 바뀜 2,500,000,000원\(약 25억원\)→3,100,000,000원\(약 31억원\)/);
   const pv = await call('kr_signals', { section: 'province' }, opts);
   assert.match(pv.text, /\[시·도 보도자료\(울산·충남·전남광주\) · 제목에 출입처 이름, 또는 투자협약·증설·위기\+업종 낱말 · 최근 60일\] 1건/);
   assert.match(pv.text, /\[신규\] 2026-10-24 · 울산광역시 · 투자유치과\n   제목: 울산시, 고려아연과 온산제련소 이차전지 소재 증설 투자협약 · 출입처 이름: 고려아연/);
@@ -2693,11 +2708,16 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(b, /울산광역시 보도자료\(투자유치과\): 울산시, 고려아연과 온산제련소/);
   assert.match(b, /나라장터 물품 낙찰: 엘에스전선 주식회사 · 「다목적 방사광가속기/);  // 출입처 10억원 이상 → B
   assert.doesNotMatch(a + b, /대형버스 교체/);  // 관용차 소액 → C  // province release naming a beat company → B
+  // 12-01 나라장터 계약: 출입처 10억원 이상 B · 소액 관용차 C · 앞서 낙찰로 잡힌 공고의 계약 C · 금액 바뀐 계약은 바뀐 날 B
+  assert.match(b, /나라장터 물품 계약: 현대제철 주식회사 · 「철근 단가계약\(2026년 하반기\)」 · 약 523억원 · 제한경쟁 · 수요기관 조달청 · 계약일 2026-10-24/);
+  assert.doesNotMatch(a + b, /관용차\(전기 승용\)|부속재\)」 · 약 21억원/);
+  assert.match(b, /나라장터 공사 계약: 효성중공업 주식회사·\(주\) 대한전기\(공동계약 2곳\) · 「변전소 전기설비 공사」 · 금회 약 31억원·총 약 98억원[\s\S]*계약금액 바뀜 약 25억원→약 31억원/);
   assert.doesNotMatch(a + b, /수소발전 입찰시장/);  // ministry topic word only → C
   assert.doesNotMatch(a + b, /롯데케미칼|배전용 변압기|재고 \+37\.3%/);  // body mention, small bid, stock move → C
   const minor = await call('radar_today', { include_minor: true }, opts);
   assert.match(minor.text, /「\(연간단가\)고효율주상변압기,50KVA\(광유\)-2,338대-0\d\(일반\)」 외 같은 공고 2건\(합계 약 149억원\) · 추정가격 약 50억원/);
   assert.equal((minor.text.match(/고효율주상변압기/g) ?? []).length, 1);  // three lots, one line
+  assert.match(minor.text, /나라장터 물품 계약: 엘에스전선 주식회사 · 「다목적 방사광가속기 관급자재\(전력케이블 부속재\)」[\s\S]*앞서 낙찰로 잡힌 공고\(R26BK01\)의 계약/);
   assert.match(r.text, /기자 전용 감시 44개/);
   assert.deepEqual(dueAt(new Date('2026-10-26T23:30:00Z')), ['kr-signals.yml', 'kipris-patent-hunt.yml']);  // Tue 08:30 KST
   assert.deepEqual(dueAt(new Date('2026-10-27T06:20:00Z')), ['kr-signals.yml', 'kr-stacks.yml']);  // Tue 15:20 KST

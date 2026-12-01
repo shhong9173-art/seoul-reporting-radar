@@ -11,6 +11,8 @@
   고용노동부(11-21): 노사·안전 갈래 경쟁지 단독 20건 중 레이더가 먼저 잡은 것 0 — 출입처 공장 지역 지청의 감독·압수수색·중대재해·부당노동행위, 고용·산업위기 지역.
   제목·날짜·부처·주소만 남긴다(정책브리핑이 7-1 RSS를 권리 보호로 끊음 — 요약·본문은 남기지 않음).
 - 나라장터 낙찰(조달청 낙찰정보 서비스, G2B_API_KEY 또는 CUSTOMS_API_KEY): 최근 3일 물품·공사·용역·외자 낙찰 중 낙찰자 칸에 출입처 법인명이 있는 것.
+- 나라장터 계약(조달청 계약정보 서비스, G2B_API_KEY — 12-01): 지난 실행 이후 등록된 물품·공사·용역·외자 계약 중 업체 칸에 출입처 법인명이 있는 것
+  (수의계약·단가계약 포함, 금회·총 계약금액, 같은 계약번호의 금액이 바뀌면 앞 금액을 남김).
   10억원 이상이면 큰 낙찰. 낙찰은 계약 체결이 아니다.
 - 시·도 보도자료(울산광역시 세 쪽·충청남도 30줄·전남광주통합특별시 임시 누리집 30줄씩 두 쪽): 제목에 출입처 이름, 또는 투자협약·증설·산업위기 낱말과 출입 업종 낱말이 함께 있는 것.
   러너에 따라 접속이 막히는 날이 있어 실패는 미확인(이전 줄 유지).
@@ -900,6 +902,133 @@ def g2b_awards(cfg, key, now, previous, http):
                    **({"error": "; ".join(errs)} if errs else {})}
 
 
+# ---------- 나라장터 계약(출입처가 계약 상대 업체) ----------
+# 12-01: 조달청 나라장터 계약정보서비스(data.go.kr 15129427, /1230000/ao/CntrctInfoService — 기자 활용신청 12-01, G2B_API_KEY로 승인 확인).
+# 낙찰 목록에 없는 수의계약·단가계약(관급 철근·전선 등)과 실제 계약 금액이 나온다. 업체 칸(corpList)은
+# '[순번^주계약업체^국내^업체명^대표자^업체구분^코드^업체명^^사업자번호]'(공동계약이면 여러 묶음) — 이름 규칙(공정위 이름표)으로 출입처를 고른다.
+# 12-01 탐침: 등록일시 기준 하루 물품 약 4천~8천·공사 약 8천·용역 약 8천 건(999줄씩 쪽). 개발 계정 하루 1,000회 — 실행마다
+# 지난 실행 이후(겹침 30분)만 읽고, 업무마다 끝까지 읽은 때만 다음 시작점을 옮긴다.
+G2B_CONTRACT = "https://apis.data.go.kr/1230000/ao/CntrctInfoService"
+G2B_CONTRACT_MAX_PAGES = 15
+G2B_CONTRACT_KEEP_DAYS = 90
+_CORP = re.compile(r"\[([^\[\]]*)\]")
+
+
+def corp_entries(text):
+    """업체 칸 → [{name, bizno, role}] (빈 이름은 뺀다)."""
+    out = []
+    for m in _CORP.finditer(str(text or "")):
+        parts = m.group(1).split("^")
+        name = _norm(parts[3] if len(parts) > 3 and parts[3] else (parts[7] if len(parts) > 7 else ""))
+        if name:
+            out.append({"name": name, "bizno": re.sub(r"\D", "", parts[9]) if len(parts) > 9 else "", "role": parts[1] if len(parts) > 1 else ""})
+    return out
+
+
+def buyer_names(text):
+    names = []
+    for m in _CORP.finditer(str(text or "")):
+        parts = m.group(1).split("^")
+        n = _norm(parts[2]) if len(parts) > 2 else ""
+        if n and n not in names:
+            names.append(n)
+    return names
+
+
+def g2b_contracts(cfg, key, now, previous, http):
+    gc = cfg.get("g2bContracts") or {}
+    had = isinstance((previous or {}).get("g2bContracts"), list)  # 이 구역 첫 실행은 기준선
+    prev = {x["id"]: x for x in (previous or {}).get("g2bContracts", []) if isinstance(x, dict) and x.get("id")}
+    cursor = dict((previous or {}).get("g2bContractsCursor") or {})
+    if not key:
+        return list(prev.values()), cursor, {"source": "나라장터 계약", "status": "unset", "error": "G2B_API_KEY 미설정"}
+    stamp = now.isoformat(timespec="seconds")
+    patterns = company_patterns(cfg)
+    big = int(gc.get("bigWon", 1_000_000_000))
+    end = now.strftime("%Y%m%d%H%M")
+    floor = now - dt.timedelta(days=int(gc.get("maxDays", 2)))
+    kept, errs, read, found = dict(prev), [], 0, set()
+    for kind, op in (gc.get("ops") or {}).items():
+        try:
+            since = dt.datetime.strptime(cursor[kind], "%Y%m%d%H%M").replace(tzinfo=KST) - dt.timedelta(minutes=30)
+        except (KeyError, TypeError, ValueError):
+            since = now - dt.timedelta(days=1)
+        start = max(since, floor).strftime("%Y%m%d%H%M")
+        got, total, broke = [], None, False
+        for page in range(1, G2B_CONTRACT_MAX_PAGES + 1):
+            r, err = http.call("GET", f"{G2B_CONTRACT}/{op}", params={"serviceKey": key, "numOfRows": G2B_ROWS, "pageNo": page, "inqryDiv": "1",
+                                                                     "inqryBgnDt": start, "inqryEndDt": end, "type": "json"}, timeout=60)
+            if err:
+                errs.append(f"{kind} {err}")
+                broke = True
+                break
+            try:
+                j = r.json()
+            except ValueError:
+                errs.append(f"{kind} 응답 형식(JSON 아님)")
+                broke = True
+                break
+            head = (j.get("response") or {}).get("header") or {}
+            body = (j.get("response") or {}).get("body") or {}
+            if str(head.get("resultCode")) not in ("00", "0"):
+                errs.append(f"{kind} 결과코드 {head.get('resultCode')}")
+                broke = True
+                break
+            items = body.get("items") or []
+            if isinstance(items, dict):
+                items = items.get("item") or []
+            if isinstance(items, dict):
+                items = [items]
+            total = int(body.get("totalCount") or 0)
+            got += items
+            if len(got) >= total or not items:
+                break
+        else:
+            if total is not None and len(got) < total:
+                errs.append(f"{kind} {total}건 중 {len(got)}건만 읽음(쪽 한도 — 다음 실행에서 이어 읽음)")
+                broke = True
+        if not broke:
+            cursor[kind] = end
+        read += len(got)
+        for x in got:
+            corps = corp_entries(x.get("corpList"))
+            hit = []
+            for c in corps:
+                names = sorted({co for co, rx, rel in patterns if not rel and rx.search(c["name"])})
+                related = sorted({co for co, rx, rel in patterns if rel and rx.search(c["name"])} - set(names))
+                if names or related:
+                    hit.append((c, names, related))
+            if not hit or not x.get("untyCntrctNo"):
+                continue
+            iid = f"g2bcntrct:{x.get('untyCntrctNo')}"
+            amount, total_amt = _won(x.get("thtmCntrctAmt")), _won(x.get("totCntrctAmt"))
+            top = max(v for v in (amount or 0, total_amt or 0))
+            names = sorted({n for _, ns, _ in hit for n in ns})
+            related = sorted({n for _, _, rs in hit for n in rs} - set(names))
+            found.add(iid)
+            old = prev.get(iid)
+            rec = {"id": iid, "kind": kind, "contractNo": str(x.get("untyCntrctNo")), "title": _norm(x.get("cntrctNm") or x.get("cnstwkNm"))[:160],
+                   "corp": "·".join(c["name"] for c, _, _ in hit)[:120], "bizno": ",".join(c["bizno"] for c, _, _ in hit if c["bizno"]),
+                   "partners": len(corps), "companies": names, "related": related, "amount": amount, "total": total_amt,
+                   "method": _norm(x.get("cntrctCnclsMthdNm"))[:30], "buyer": "·".join(buyer_names(x.get("dminsttList")))[:120],
+                   "agency": _norm(x.get("cntrctInsttNm"))[:60], "date": str(x.get("cntrctCnclsDate") or x.get("cntrctDate") or "")[:10],
+                   "period": _norm(x.get("cntrctPrd"))[:40], "noticeNo": str(x.get("ntceNo") or ""), "longTerm": _norm(x.get("lngtrmCtnuDivNm"))[:20],
+                   "registered": str(x.get("rgstDt") or "")[:19], "big": bool(names and top >= big),
+                   "firstSeen": (old or {}).get("firstSeen") or stamp, "isNew": (old or {}).get("isNew", had and old is None)}
+            if old and old.get("amount") not in (None, amount) and amount is not None:
+                rec.update(prevAmount=old.get("amount"), changedAt=stamp)
+            elif old and old.get("prevAmount") is not None:
+                rec.update(prevAmount=old["prevAmount"], changedAt=old.get("changedAt"))
+            kept[iid] = rec
+    keep_from = (now.date() - dt.timedelta(days=G2B_CONTRACT_KEEP_DAYS)).isoformat()
+    # 계약일이 오래돼도 이번에 등록된 줄(변경계약 등 — 12-01 탐침: 하루치 4건 중 1건)은 처음 본 날로 남긴다
+    items = sorted((x for x in kept.values() if max(str(x.get("date") or ""), str(x.get("firstSeen") or "")[:10]) >= keep_from),
+                   key=lambda x: (x.get("date") or "", x["id"]), reverse=True)
+    status = "failed" if errs and not read else ("partial" if errs else "ok")
+    return items, cursor, {"source": "나라장터 계약", "status": status, "read": read, "kept": len(found),
+                           **({"error": "; ".join(errs)} if errs else {})}
+
+
 # ---------- run ----------
 
 # ---------- 공정위 심의안건(전원회의·소회의 의안 게시판 — 심의 전에 사건명이 공개된다) ----------
@@ -1130,9 +1259,10 @@ def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
     briefs, bcheck = briefing(cfg, now, previous, http)
     provs, rcheck = province(cfg, now, previous, http)
     awards, acheck = g2b_awards(cfg, g2b_key, now, previous, http)
+    contracts, ccursor, ccheck = g2b_contracts(cfg, g2b_key, now, previous, http)
     nps, nps_top, ncheck = nps_votes(cfg, now, previous, http)
     agenda, gcheck = ftc_agenda(cfg, now, previous, http)
-    checks = [fcheck, kcheck, mcheck, pcheck, bcheck, rcheck, acheck, ncheck, gcheck, *pchecks]
+    checks = [fcheck, kcheck, mcheck, pcheck, bcheck, rcheck, acheck, ccheck, ncheck, gcheck, *pchecks]
     keep_from = (now - dt.timedelta(days=EVENT_KEEP_DAYS)).isoformat()
     events = [e for e in (previous or {}).get("events", []) if isinstance(e, dict) and e.get("detectedAt", "") >= keep_from]
     have = {e.get("id") for e in events}
@@ -1142,7 +1272,7 @@ def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,
             "baselineSince": (previous or {}).get("baselineSince") or stamp,
             "decisions": decisions, "ftcSeen": seen, "kepco": bids, **({"kepcoAt": kcheck["lastOk"]} if kcheck.get("lastOk") else {}), "motir": releases, "ftcPress": press, "briefing": briefs, "briefingRead": bcheck.get("read", []),
-            "province": provs, "provinceRead": rcheck.get("read", []), "g2bAwards": awards, "npsVotes": nps, "npsTopNo": nps_top, "ftcAgenda": agenda, "prices": prices, "events": events[:400],
+            "province": provs, "provinceRead": rcheck.get("read", []), "g2bAwards": awards, "g2bContracts": contracts, "g2bContractsCursor": ccursor, "npsVotes": nps, "npsTopNo": nps_top, "ftcAgenda": agenda, "prices": prices, "events": events[:400],
             "rules": ["공정위 의결서는 의결일과 파일 등록(파일번호 앞자리)이 다르다. 보도자료는 보통 의결 전후에 먼저 나오니 news_check로 선행 보도를 본다.",
                       "'발주처'는 출입처가 입찰을 낸 쪽(피해·구매자)이라는 뜻이다. 제재 대상(피심인)과 섞어 쓰지 않는다.",
                       "주문 발췌의 금액은 의결서에 적힌 그대로다. 합계·감경 전후는 원문에서 확인한다.",

@@ -863,6 +863,88 @@ class G2bAwards(unittest.TestCase):
         self.assertIn("결과코드 22", check["error"])
 
 
+def cntrct(no, title, corps, amount, total="0", method="수의계약", buyer="조달청", date="2026-10-27"):
+    corp = ",".join(f"[{i + 1}^주계약업체^국내^{n}^홍길동^대기업^999^{n}^^{b}]" for i, (n, b) in enumerate(corps))
+    return {"untyCntrctNo": no, "cntrctNm": title, "corpList": corp, "thtmCntrctAmt": str(amount), "totCntrctAmt": total,
+            "cntrctCnclsMthdNm": method, "dminsttList": f"[1^1234567^{buyer}^중앙행정기관^^^]", "cntrctInsttNm": "조달청 서울지방조달청",
+            "cntrctCnclsDate": date, "cntrctDate": date, "cntrctPrd": "2026.10.27~2027.10.26", "ntceNo": "", "rgstDt": f"{date} 10:00:00"}
+
+
+# 12-01 탐침(계약정보서비스) 업체 칸 꼴: '[1^주계약업체^국내^업체명^대표자^업체구분^999^업체명^^사업자번호]'
+CNTRCT_THNG = [cntrct("R26TA0000001", "철근 단가계약(2026년 하반기)", [("현대제철 주식회사", "6108111111")], 52_300_000_000, "52300000000", "제한경쟁"),
+               cntrct("R26TA0000002", "관용차 구매", [("현대자동차 주식회사", "1018109147")], 45_000_000),
+               cntrct("R26TA0000003", "탈취제 구매", [("세아화학", "5034870161")], 85_840_170),
+               cntrct("R26TA0000004", "배전반 공동구매", [("(주)대한전기", "1111111111"), ("효성중공업 주식회사", "1234567890")], 1_500_000_000)]
+
+
+def contract_routes(items=None, code="00", fail=False, total=None, seen=None):
+    def fn(method, url, kw):
+        if seen is not None:
+            seen.append((url.rsplit("/", 1)[-1], kw["params"]["inqryBgnDt"], kw["params"]["pageNo"]))
+        if fail:
+            return Resp("", 503)
+        rows = (CNTRCT_THNG if items is None else items) if url.endswith("getCntrctInfoListThng") else []
+        return Resp(payload={"response": {"header": {"resultCode": code, "resultMsg": "정상"},
+                                          "body": {"items": rows, "totalCount": total if total is not None else len(rows), "numOfRows": 999, "pageNo": 1}}})
+    return {w.G2B_CONTRACT: fn}
+
+
+class G2bContracts(unittest.TestCase):
+    def test_beat_contractors_amounts_and_baseline(self):
+        items, cur, check = w.g2b_contracts(CFG, "k", NOW, None, http(contract_routes()))
+        by = {x["contractNo"]: x for x in items}
+        self.assertEqual(set(by), {"R26TA0000001", "R26TA0000002", "R26TA0000004"})   # 세아화학은 이름 규칙 밖
+        hs = by["R26TA0000001"]
+        self.assertEqual((hs["companies"], hs["amount"], hs["total"], hs["big"], hs["method"], hs["buyer"], hs["kind"]),
+                         (["현대제철"], 52_300_000_000, 52_300_000_000, True, "제한경쟁", "조달청", "물품"))
+        self.assertFalse(by["R26TA0000002"]["big"])                    # 4,500만원 관용차
+        joint = by["R26TA0000004"]
+        self.assertEqual((joint["companies"], joint["related"], joint["big"], joint["partners"], joint["corp"]),
+                         ([], ["효성중공업"], False, 2, "효성중공업 주식회사"))    # 공동계약 — 관련 기업은 큰 계약으로 안 올림
+        self.assertFalse(any(x["isNew"] for x in items))               # 첫 실행은 기준선
+        self.assertEqual((check["status"], check["read"], check["kept"]), ("ok", 4, 3))
+        self.assertEqual(cur["물품"], NOW.strftime("%Y%m%d%H%M"))
+        # 다음 실행: 새 계약은 isNew, 같은 계약번호의 금액이 바뀌면 앞 금액을 남긴다
+        later = NOW + dt.timedelta(hours=7)
+        rows = [cntrct("R26TA0000001", "철근 단가계약(2026년 하반기)", [("현대제철 주식회사", "6108111111")], 60_100_000_000, "60100000000", "제한경쟁"),
+                cntrct("R26TA0000009", "전력케이블 구매", [("엘에스전선 주식회사", "1388147634")], 2_073_720_000)]
+        seen = []
+        again, cur2, _ = w.g2b_contracts(CFG, "k", later, {"g2bContracts": items, "g2bContractsCursor": cur}, http(contract_routes(rows, seen=seen)))
+        by = {x["contractNo"]: x for x in again}
+        self.assertTrue(by["R26TA0000009"]["isNew"] and by["R26TA0000009"]["big"])
+        self.assertEqual((by["R26TA0000001"]["prevAmount"], by["R26TA0000001"]["amount"], by["R26TA0000001"]["isNew"]), (52_300_000_000, 60_100_000_000, False))
+        start = (NOW - dt.timedelta(minutes=30)).strftime("%Y%m%d%H%M")
+        self.assertEqual({b for op, b, _ in seen}, {start})           # 지난 실행 끝 − 30분부터
+        self.assertEqual(cur2["물품"], later.strftime("%Y%m%d%H%M"))
+
+    def test_page_cap_keeps_cursor_and_failures(self):
+        prev_cur = {"물품": "202610270800"}
+        items, cur, check = w.g2b_contracts(CFG, "k", NOW, {"g2bContracts": [], "g2bContractsCursor": prev_cur}, http(contract_routes(total=99_999)))
+        self.assertEqual(cur["물품"], "202610270800")                 # 다 못 읽으면 시작점을 옮기지 않는다
+        self.assertIn("물품 99999건 중", check["error"])
+        _, _, check = w.g2b_contracts(CFG, "", NOW, None, http(contract_routes()))
+        self.assertEqual(check["status"], "unset")
+        prev = {"g2bContracts": [{"id": "g2bcntrct:x", "date": "2026-10-27", "corp": "엘에스전선 주식회사"}]}
+        items, _, check = w.g2b_contracts(CFG, "k", NOW, prev, http(contract_routes(fail=True)))
+        self.assertEqual((check["status"], [x["id"] for x in items]), ("failed", ["g2bcntrct:x"]))
+        _, _, check = w.g2b_contracts(CFG, "k", NOW, None, http(contract_routes(code="22")))
+        self.assertIn("결과코드 22", check["error"])
+        # 계약일이 90일보다 오래됐어도 이번에 등록된 줄은 남긴다(변경계약 — 12-01 탐침)
+        old_row = [cntrct("R26TA0000010", "전선 단가계약 변경", [("대한전선 주식회사", "1")], 300_000_000, date="2026-03-02")]
+        items, _, _ = w.g2b_contracts(CFG, "k", NOW, None, http(contract_routes(old_row)))
+        self.assertEqual([x["contractNo"] for x in items], ["R26TA0000010"])
+        # 오래 쉬었어도 이틀 전보다 앞은 읽지 않는다
+        seen = []
+        w.g2b_contracts(CFG, "k", NOW, {"g2bContracts": [], "g2bContractsCursor": {"물품": "202609010000"}}, http(contract_routes(seen=seen)))
+        self.assertEqual(seen[0][1], (NOW - dt.timedelta(days=2)).strftime("%Y%m%d%H%M"))
+
+    def test_corp_entries(self):
+        self.assertEqual(w.corp_entries("[1^주계약업체^국내^(주)동국제강^홍^대기업^999^(주)동국제강^^104-81-12345]"),
+                         [{"name": "(주) 동국제강", "bizno": "1048112345", "role": "주계약업체"}])
+        self.assertEqual(w.corp_entries(""), [])
+        self.assertEqual(w.buyer_names("[1^1234567^조달청^중앙^^^],[2^7654321^국방부^중앙^^^]"), ["조달청", "국방부"])
+
+
 def nps_row(no, name, code, day, kind="임시주총", sn=""):
     return (f'<tr> <td class="no">{no}</td> <td class="title"><a href="javascript:fnc_goDetail(\'{sn}\',\'0095000\',\'{code}\',\'{day.replace("/", "")}\',\'2\');">{name}</a></td>'
             f' <td>{code}</td> <td>{day}</td> <td>{kind}</td> </tr>')
@@ -1040,7 +1122,7 @@ class RunDoc(unittest.TestCase):
         doc = w.run(flat_cfg(), now=NOW, previous=None, http=http(routes), kepco_key="")
         self.assertEqual(doc["schema"], "kr_signals/v1")
         self.assertEqual(doc["status"], "complete")
-        self.assertEqual([c["source"] for c in doc["checks"]], ["공정위 의결서", "한전 전자입찰", "산업통상부 보도자료", "공정위 보도자료", "정책브리핑 부처 보도자료", "시·도 보도자료", "나라장터 낙찰", "국민연금 의결권 행사", "공정위 심의안건", "KOMIS 아연"])
+        self.assertEqual([c["source"] for c in doc["checks"]], ["공정위 의결서", "한전 전자입찰", "산업통상부 보도자료", "공정위 보도자료", "정책브리핑 부처 보도자료", "시·도 보도자료", "나라장터 낙찰", "나라장터 계약", "국민연금 의결권 행사", "공정위 심의안건", "KOMIS 아연"])
         self.assertEqual(doc["confirmedScoops"], 0)
         self.assertTrue(isinstance(doc["prices"], list) and doc["prices"])
 
