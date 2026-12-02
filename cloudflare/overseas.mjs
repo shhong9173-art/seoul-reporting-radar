@@ -5,7 +5,7 @@ import { ageNote, readFeed } from './screen.mjs';
 import { runFailNote } from './gh_runs.mjs';
 import { storeOp } from './store.mjs';
 import { kstMD, maintenanceMemo } from './stack_memo.mjs';
-import { clampInt, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
+import { clampInt, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { lastBrowserSlot } from './local_browser.mjs';
 import { AHEAD_NOTE, aheadLine, euProceedingLines, foreignAhead } from './ahead.mjs';
 import { foreignGloss } from './gloss.mjs';
@@ -2877,8 +2877,9 @@ export async function krSignals(ctx, args) {
       for (const x of rows.slice(0, section ? limit : Math.min(limit, 5))) {
         const odd = (x.agenda ?? []).filter((a) => a.vote !== '찬성');
         // 12-01: 처음 본 날이 주총일보다 앞이면 '주총 전 공개'(사전공시) — NBIM처럼 주총 전에 표가 알려지는 경우가 단독이 난다(블로터 11-23)
-        const pre = String(x.firstSeen ?? '').slice(0, 10) && String(x.firstSeen ?? '').slice(0, 10) < String(x.meetingDate ?? '');
-        out.push(`- ${x.isNew ? '[신규] ' : ''}${x.meetingDate} ${x.kind} · ${(x.companies ?? []).join('·')} (${x.name}) · 안건 ${(x.agenda ?? []).length}건 — ${(x.votes ?? []).join('·') || '표 미확인'} · 처음 본 날 ${String(x.firstSeen ?? '').slice(0, 10)}${pre ? '(주총 전 공개)' : ''}`);
+        const seen = kstSeenDay(x.firstSeen);   // 12-02: 한국 날짜(UTC 앞 10자는 09시 전에 본 것을 하루 앞으로 찍었다)
+        const pre = seen && seen < String(x.meetingDate ?? '');
+        out.push(`- ${x.isNew ? '[신규] ' : ''}${x.meetingDate} ${x.kind} · ${(x.companies ?? []).join('·')} (${x.name}) · 안건 ${(x.agenda ?? []).length}건 — ${(x.votes ?? []).join('·') || '표 미확인'} · 처음 본 날 ${seen}${pre ? '(주총 전 공개)' : ''}`);
         for (const a of (odd.length ? odd : (x.agenda ?? [])).slice(0, 4)) out.push(`   ${a.no} ${a.title}: ${a.vote}${a.reason ? ` — 사유 「${a.reason}」` : ''}${a.basis ? ` (${a.basis})` : ''}`);
         if (odd.length && (x.agenda ?? []).length > odd.length) out.push(`   그 밖 ${(x.agenda ?? []).length - odd.length}건 찬성`);
         if (x.detailError) out.push(`   ⚠ 상세 표 못 읽음(${x.detailError}) — 원문에서 확인`);

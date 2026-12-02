@@ -6562,7 +6562,8 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   assert.equal(rt.match(/환경친화적 자동차의 전용주차구역/g).length, 1);
   assert.match(rt, /전용주차구역에 주차할 수 있는 자동차의 범위 외 같은 제목 2건 — 회신/);
   // 12-01: 법제처 목록에 늦게 올라온 발령 — 이레 넘으면 참고(C), 사흘 넘으면 '늦게 올라옴' 표시
-  const ago = (d) => new Date(Date.parse(recent) - d * 86400000).toISOString().slice(0, 10);
+  // 12-02: 발령일은 한국 날짜로 뺀다(레이더가 처음 본 날도 한국 날짜) — UTC로 빼면 09~10시 KST에 '발령 6일 뒤'가 돼 시험이 깨졌다
+  const ago = (d) => new Date(Date.parse(recent) + 9 * 3600000 - d * 86400000).toISOString().slice(0, 10);
   const lateDoc = { ...doc, lawRules: { ...doc.lawRules, items: [it('admrul:2100000288772', '행정규칙', 'B', '석유제품 수출물량 한도 조정 업무처리지침', { date: ago(14), change: '제정' }),
     it('admrul:2100000288773', '행정규칙', 'B', '전력시장운영규칙', { date: ago(5) })] } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(lateDoc) }), env, {})).status, 200);
@@ -8752,6 +8753,17 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
   assert.match(b, /국민연금 의결권 행사: 현대위아 2026-11-27[^\n]*기금운용본부 공개 기록\(주총 뒤 게시가 많음\)/);
   assert.doesNotMatch(r, /국민연금 의결권 행사: 현대모비스/);   // 첫 실행 기준선
   assert.doesNotMatch(r, /국민연금 의결권 행사: 포스코홀딩스/);  // 처음 본 날이 범위 밖
+  // 12-02: 처음 본 날은 한국 날짜 — 주총 당일 01시(KST, UTC로는 전날)에 본 표는 '주총 전 공개'가 아니다
+  const kstMidnight = Date.parse(`${seenDay}T00:00:00+09:00`);
+  const sameDay = { ...doc, npsVotes: [{ id: `nps:00270:${seenDay}:임시주총`, no: 708, name: '기아 (주)', companies: ['기아'], code: '00270', meetingDate: seenDay, kind: '임시주총',
+    agenda: [{ no: '제1호', title: '정관 변경의 건', vote: '기권', reason: '', basis: '' }], votes: ['기권'], url, firstSeen: new Date(kstMidnight + 3600000).toISOString(), isNew: true }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(sameDay) }), env, {})).status, 200);
+  const t2 = (await call('kr_signals', { section: 'nps' }, opts)).text;
+  assert.match(t2, new RegExp(`${seenDay} 임시주총 · 기아 [^\n]* · 처음 본 날 ${seenDay}(?!\(주총 전 공개\))`));
+  const { kstSeenDay } = await import('../cloudflare/common.mjs');
+  assert.equal(kstSeenDay('2026-12-01T22:39:00Z'), '2026-12-02');
+  assert.equal(kstSeenDay('2026-12-02T07:39:00+09:00'), '2026-12-02');
+  assert.equal(kstSeenDay(''), '');
 });
 
 test('정책브리핑 보건복지부(12-01): 국민연금 의결권 행사 방향 결정은 출입처 이름이면 B, 보도 대조 낱말은 국민연금', async () => {
