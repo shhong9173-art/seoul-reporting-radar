@@ -201,6 +201,11 @@ export function returnedWatch(prev, doc, nowIso) {
       if (old && !(dow === 0 || dow === 6)) silent.push(old);
       continue;
     }
+    // 12-02: 감시가 다른 원천으로 0줄이 맞다고 확인한 실행(quietOk — 노동위 첫 화면 0줄인데 달력에도 그날 회의 없음)은 이력에 안 넣고 의심도 내린다
+    if (c.quietOk && n === 0) {
+      if (before.length) hist[source] = before.slice(0, RW_KEEP);
+      continue;
+    }
     if (n === null || c.status !== 'ok' || c.note) {          // 실패·일부·사유 있는 0은 이력에 넣지 않고 지난 이력만 이어 간다
       if (before.length) hist[source] = before.slice(0, RW_KEEP);
       if (was.has(source)) silent.push(was.get(source));

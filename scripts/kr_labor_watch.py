@@ -326,12 +326,18 @@ def run(now, previous=None, get=None, sleep=time.sleep, rules=None, browser=None
                                "url": n["url"], "detectedAt": stamp, **({"prior": prior[-5:]} if prior else {}), **({"ahead": ahead} if ahead > 0 else {})})
         covered = cal_state.get(cname, {}).get("status") in ("ok", "stale")
         capped = widget >= WIDGET_CAP and not covered
+        # 12-02 운영: 인천·전북 첫 화면이 평일 아침 두 실행 연달아 0줄 → '형식 변경 의심'. 그 위원회에 그날 회의가 없으면 0줄이 맞다 —
+        # 신선한(30시간 안) 달력에도 오늘 회의가 0건이면 형식 감시에 안 센다(quietOk, screen.mjs returnedWatch). 달력엔 오늘 회의가 있는데
+        # 첫 화면이 0줄이면 calendarToday로 남겨 그대로 의심으로 센다
+        cal_today = sum(1 for m in cal.get(cname, []) if m["mtgYmd"] == today)
+        quiet_ok = (not widget and not widget_error and not rest and cal_state.get(cname, {}).get("status") == "ok" and not cal_today)
         if widget_error:
             bad_note = f"첫 화면 조회 실패({widget_error}) — 달력 회의만 읽음" + (f", 회의 상세 {bad}건 읽기 실패" if bad else "")
         checks.append({"source": cname, "status": "ok" if not bad and not widget_error else "partial", "returned": widget,
                        # 11-21 토요일 push 실행: 첫 화면 0줄이 '형식 변경 의심 6곳'으로 떴다 — 쉬는 날 0줄은 형식 감시에 안 센다(screen.mjs returnedWatch)
                        **({"restDay": True} if rest else {}),
-                       **({"calendar": len(cal.get(cname, []))} if covered else {}),
+                       **({"calendar": len(cal.get(cname, [])), "calendarToday": cal_today} if covered else {}),
+                       **({"quietOk": "달력에도 오늘 회의 없음"} if quiet_ok else {}),
                        **({"calendarOnly": True} if widget_error and covered else {}),
                        **({"note": f"첫 화면 {WIDGET_CAP}건 상한 — 뒤 회의가 빠졌을 수 있음"} if capped else {}),
                        **({"error": bad_note} if widget_error else {"error": f"회의 상세 {bad}건 읽기 실패"} if bad else {})})
