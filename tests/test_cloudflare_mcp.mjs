@@ -4846,7 +4846,7 @@ test('USTR 의견서 속 한국(ustr-comments): 새로 게시된 것만 radar_to
   assert.match((await call('us_comments', {}, PRIVATE())).text, /아직 수집 전|미 연방 의견서/);   // 저장본이 없으면 미확인
 });
 
-test('정기보고서 숨은 대목(kr-report-notes): radar_today B(11-18 취재 단서 — 문서 알림 없음), kr_signals report 구역·생략 대목 미확인', async () => {
+test('정기보고서 숨은 대목(kr-report-notes): radar_today B — 매각·철수 줄만 문서 알림(12-02), 제재·소송은 취재 단서, kr_signals report 구역·생략 대목 미확인', async () => {
   const opts = PRIVATE();
   const env = opts.env;
   const now = new Date(NOW.getTime() - 3600000).toISOString();
@@ -4874,7 +4874,7 @@ test('정기보고서 숨은 대목(kr-report-notes): radar_today B(11-18 취재
   assert.match(b, /정기보고서 숨은 대목\(보고기간 후 사건·제재·소송\) · 현대제철\n   현대제철 2026년 3분기\(9-30 기준\) 보고서\(접수 11-16\)에 앞 보고서에 없던 제재 1줄: 「2026\.09\.03 \| 고용노동부 포항지청 \| 당사 \| 과태료 1,500만원 \| 퇴직연금 최소적립금 미달」 \(자동 비교 — 서식이 바뀌면 옛 줄이 새 줄로 보일 수 있고, 사건 자체는 앞서 보도됐을 수 있다\. 시점·금액·사유는 원문·회사 확인\)/);
   const block = (name) => b.split('\n- ').find((x) => x.includes(`${name} 2026년 3분기`));
   const hs = b.split('\n- ').filter((x) => x.includes('한화솔루션 2026년 3분기'));
-  assert.doesNotMatch(b, /즉시 알림 대상/);   // 11-18 기자 결정: 정기보고서 숨은 대목은 취재 단서 — 제재·소송·보고기간 후 사건 줄도 알림 없음
+  // 12-02 기자 결정('숨은대목 다시 올려줘'): 보고기간 후 사건·매각예정·중단영업의 매각·철수 줄만 문서 알림. 제재·소송은 11-18 그대로 취재 단서
   assert.doesNotMatch(block('현대제철'), /즉시 알림 대상/);
   assert.match(block('포스코홀딩스'), /앞 보고서에 없던 소송 8줄\(그 밖 27줄 더\)/);
   assert.doesNotMatch(block('포스코홀딩스'), /즉시 알림 대상/);      // 수십 줄이 한꺼번에 — 서식 변경일 수 있어 화면에만
@@ -4883,17 +4883,26 @@ test('정기보고서 숨은 대목(kr-report-notes): radar_today B(11-18 취재
   assert.doesNotMatch(block('두산에너빌리티'), /즉시 알림 대상/);    // 연결 범위는 화면에만
   assert.doesNotMatch(block('롯데케미칼'), /즉시 알림 대상/);        // 기일만 더해진 진행 상황
   assert.match(hs.find((x) => /보고기간 후 사건 1줄/.test(x)), /Hanwha Cimarron LLC \(지분율 100%\)의 지분 전부를 HANWHA DEFENSE USA,INC\.에 매각하였습니다\(매각대금 58,962백만원\)/);
-  assert.doesNotMatch(hs.find((x) => /매각예정·중단영업 1줄/.test(x)), /즉시 알림 대상/);   // 매각예정·중단영업은 화면에만
+  // 12-02: 조선비즈 [단독] 한화솔루션 수소탱크 철수를 이 두 줄로 396시간 앞서 잡았다 — 문서 알림
+  assert.match(hs.find((x) => /보고기간 후 사건 1줄/.test(x)), /〔즉시 알림 대상: 문서 알림 — 정기보고서 보고기간 후 사건\(앞 보고서에 없던 줄\)에 한화솔루션\(B여도 보냄 · 12-02 기자 결정\)〕/);
+  assert.match(hs.find((x) => /매각예정·중단영업 1줄/.test(x)), /〔즉시 알림 대상: 문서 알림 — 정기보고서 매각예정·중단영업\(앞 보고서에 없던 줄\)에 한화솔루션/);
   const items = b.split('\n- ');
   assert.doesNotMatch(items.find((x) => /포스코홀딩스 2026년 3분기[^\n]+보고기간 후 사건 1줄/.test(x)), /즉시 알림 대상/);   // 배당 결정뿐 — 따로 공시되는 일
-  assert.ok(items.find((x) => /롯데케미칼 2026년 3분기[^\n]+보고기간 후 사건 2줄/.test(x)));   // 계약조건 재협의 — 화면에는 남는다
+  assert.match(items.find((x) => /롯데케미칼 2026년 3분기[^\n]+보고기간 후 사건 2줄/.test(x)), /즉시 알림 대상: 문서 알림 — 정기보고서 보고기간 후 사건/);   // 계약조건 재협의 줄(11-15 규칙)
   assert.match(block('LG화학'), /1심 판결 선고/);
+  assert.doesNotMatch(block('LG화학'), /즉시 알림 대상/);   // 소송은 판결이어도 취재 단서(11-18 그대로)
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hit = radar.items.find((x) => x.id === 'rptnote:00164779:202611014:sanction');
   assert.deepEqual([hit.check.who, hit.check.terms], ['현대제철', ['과태료', '퇴직연금', '고용노동부']]);   // 대조 낱말은 새 줄에 적힌 것
-  assert.match((await call('scoop_desk', {}, opts)).text, /약한 유형: \d+건 — [^\n]*취재 단서\(단독 추천 안 함\) \d+/);   // 단독 데스크에서는 약한 유형
+  const desk = (await call('scoop_desk', {}, opts)).text;
+  assert.match(desk, /약한 유형: \d+건 — [^\n]*취재 단서\(단독 추천 안 함\) \d+/);   // 제재·소송 등은 단독 데스크에서 약한 유형
+  assert.match(desk.split('〈그 밖')[0], /정기보고서 매각·철수 새 줄\(보고기간 후 사건·매각예정·중단영업\)[\s\S]*한화솔루션/);   // 매각·철수 줄은 강한 유형(12-02)
   const note = { tier: 'B', watch: '정기보고서 숨은 대목(보고기간 후 사건·제재·소송)', company: '현대제철', note: '제재', noteLines: 2, late: false, lead: true };
   for (const n of [note, { ...note, lead: undefined }, { ...note, note: '보고기간 후 사건', noteLines: 1 }, { ...note, note: '소송' }]) assert.equal(docAlert(n, '미보도 후보'), null);
+  const sale = { ...note, company: '한화솔루션', note: '매각예정·중단영업', noteLines: 1, lead: false };
+  assert.match(docAlert(sale, '미보도 후보'), /^문서 알림 — 정기보고서 매각예정·중단영업\(앞 보고서에 없던 줄\)에 한화솔루션\(B여도 보냄 · 12-02 기자 결정\)$/);
+  for (const n of [{ ...sale, late: true }, { ...sale, noteRoutine: true }, { ...sale, noteLines: 6 }, { ...sale, noteLines: 0 }, { ...sale, tier: 'C' }]) assert.equal(docAlert(n, '미보도 후보'), null);
+  assert.equal(docAlert(sale, '관련 보도 있음'), null);
   const k = await call('kr_signals', { section: 'report' }, opts);
   assert.match(k.text, /\[정기보고서 숨은 대목 · 2026년 3분기\(9-30 기준\) 보고서 ← 앞 보고서 · 확인 [^\]]+ · 최근 45일\] 새 줄이 있는 대목 10건/);
   assert.match(k.text, /원천: OpenDART 정기보고서 원문 · 읽음 2\/39곳 · 미제출 1곳\(기아\) — 0건이 아니라 아직 안 냄 · 원문 대기 1곳\(LG화학\) — 다음 실행/);
@@ -4910,7 +4919,7 @@ test('정기보고서 숨은 대목(kr-report-notes): radar_today B(11-18 취재
   assert.match((await call('kr_signals', { section: 'report' }, none)).text, /\[정기보고서 숨은 대목\(보고기간 후 사건·제재·소송\)\] 아직 수집 전 — 미확인\(평일 06:40·13:10·18:10·19:40·21:10, 토 09:40\)/);
 });
 
-test('정기보고서 숨은 대목 11-17 넓힘: 보증·이해관계자 거래·수주·작성기준일 이후 모두 화면(B)에만(11-18 취재 단서), 표 줄 칸 이름 그대로', async () => {
+test('정기보고서 숨은 대목 11-17 넓힘: 보증·이해관계자 거래·수주는 화면(B)에만(11-18 취재 단서), 작성기준일 이후 매각 줄은 문서 알림(12-02), 표 줄 칸 이름 그대로', async () => {
   const opts = PRIVATE();
   const env = opts.env;
   const now = new Date(NOW.getTime() - 3600000).toISOString();
@@ -4928,7 +4937,8 @@ test('정기보고서 숨은 대목 11-17 넓힘: 보증·이해관계자 거래
   const b = (await call('radar_today', {}, opts)).text.split('[B · ')[1];
   const item = (name) => b.split('\n- ').find((x) => x.includes(`${name} 2026년 3분기`));
   assert.match(item('한화솔루션'), /앞 보고서에 없던 이행보증·자금보충 1줄: 「〔구분〕Hanwha Q CELLS America Inc\.의 모듈 매각 거래/);
-  for (const name of ['한화솔루션', '롯데케미칼', 'OCI홀딩스']) assert.doesNotMatch(item(name), /즉시 알림 대상/);   // 11-18: 작성기준일 이후 주요사항도 취재 단서
+  for (const name of ['한화솔루션', '롯데케미칼']) assert.doesNotMatch(item(name), /즉시 알림 대상/);   // 보증·이해관계자 거래는 취재 단서
+  assert.match(item('OCI홀딩스'), /〔즉시 알림 대상: 문서 알림 — 정기보고서 작성기준일 이후 주요사항\(앞 보고서에 없던 줄\)에 OCI홀딩스\(B여도 보냄 · 12-02 기자 결정\)〕/);   // 12-02
   assert.match(item('OCI홀딩스'), /OCI Alabama LLC가 매각됨에 따라/);
   const note = { tier: 'B', watch: '정기보고서 숨은 대목(보고기간 후 사건·제재·소송)', company: '한화솔루션', noteLines: 1, late: false, lead: true };
   for (const kind of ['이행보증·자금보충', '이해관계자 거래(출자·처분)', '수주', '작성기준일 이후 주요사항']) assert.equal(docAlert({ ...note, note: kind }, undefined), null);

@@ -1782,6 +1782,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   }
 
   // 정기보고서 숨은 대목(kr-report-notes, 11-15): 앞 보고서에 없던 제재·소송·연결 범위 줄. 전부 B. 대조 낱말은 새 줄에 적힌 제재 종류·기관 낱말(없으면 대목 이름).
+  // 12-02 기자 결정: 매각예정·중단영업·보고기간 후 사건·작성기준일 이후 주요사항의 매각·철수 줄은 취재 단서 표시를 떼고 문서 알림(noteAlertable·docAlert)
   // late(감시 첫 실행·접수 이틀 뒤에 읽음)와 noteLines(새 줄 수)는 문서 알림 판단에 쓴다(docAlert).
   for (const e of docs['kr-report-notes']?.events ?? []) {
     if (e.tier !== 'B' || !recent(e.detectedAt)) continue;
@@ -1791,7 +1792,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const body = lines.join(' ').replace(/공정거래위원회/g, '공정위').replace(/금융감독원/g, '금감원').replace(/금융위원회/g, '금융위');
     const words = NOTE_WORDS.filter((w) => body.includes(w)).slice(0, 3);
     const filed = String(e.filed ?? '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$2-$3');
-    push('B', W['kr-report-notes'], { kind: `정기보고서 ${e.kind}`, id: e.id, date: e.detectedAt, company: e.company, url: e.url ?? undefined,
+    const y = { kind: `정기보고서 ${e.kind}`, id: e.id, date: e.detectedAt, company: e.company, url: e.url ?? undefined,
       note: e.kind, noteLines: lines.length + (more ? NOTE_ALERT_MAX : 0), late: Boolean(e.late),
       // 기일만 더해진 진행 상황(앞 보고서에도 있던 사건의 바뀐 줄인데 끝에 판결·합의 같은 결과 낱말이 없음)뿐이면 알림을 걸지 않는다
       // 보고기간 후 사건 중 배당·사채·자사주·차입·지급보증만 있는 것(대개 따로 공시된다)도 알림을 걸지 않는다 — 매각·인수·양도·청산·중단·재협의 같은 낱말이 든 줄이 있어야 한다
@@ -1803,7 +1804,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         + `${lines.slice(0, 2).map((l) => `「${l.slice(0, 220)}」`).join(' / ')}${lines.length > 2 ? ' …' : ''}`
         + ` (자동 비교 — 서식이 바뀌면 옛 줄이 새 줄로 보일 수 있고, 사건 자체는 앞서 보도됐을 수 있다. 시점·금액·사유는 원문·회사 확인${e.late ? ' · 접수 뒤 늦게 읽음' : ''})`,
       check: hint(e.company, words.length ? words : ({ 제재: ['제재'], 소송: ['소송'], '보고기간 후 사건': ['매각'], '작성기준일 이후 주요사항': ['매각'], '매각예정·중단영업': ['매각'],
-        '이행보증·자금보충': ['보증'], '이해관계자 거래(출자·처분)': ['출자'], 수주: ['수주'] }[e.kind] ?? ['자회사'])) });
+        '이행보증·자금보충': ['보증'], '이해관계자 거래(출자·처분)': ['출자'], 수주: ['수주'] }[e.kind] ?? ['자회사'])) };
+    push('B', W['kr-report-notes'], noteAlertable(y) ? { ...y, lead: false } : y);   // push는 x의 lead가 앞선다
   }
 
   // 수시 임원 공시·타사 임원 명단(kr-exec-market): A·B만. 회사는 공시 낸 회사(타사면 그 회사) — 기사엔 그 사람 이름이 있어야 같은 건
@@ -2576,6 +2578,14 @@ export const NOTE_ALERT_MAX = 5;
 // 실제 단독(기자 3건, 경쟁지 단독을 레이더가 먼저 잡은 9건 중 5건)은 무역구제 문서·미국 관보 판정·법원 문서에서 나왔다.
 // 아래 감시는 단독 후보(A)·즉시 알림·아침 발제 단독 칸에서 빼고 B(취재 단서)로 화면에만 둔다 — 등급을 다시 올리는 건 기자가 정한다.
 export const LEAD_FEEDS = ['kr-report-notes', 'kr-exec', 'kr-exec-market', 'kr-stacks', 'union-notices', 'kr-labor', 'council-minutes', 'assembly-minutes', 'kr-workforce'];
+// 12-02 기자 결정('숨은대목 다시 올려줘'): 정기보고서 숨은 대목 가운데 사업 매각·철수 줄은 취재 단서에서 다시 올린다 — 12-02 06:00 조선비즈 [단독]
+// 「美시마론 팔고 공장도 매물로… 한화솔루션, 수소탱크 사업 손뗀다」를 11-15 18:08 한화솔루션 3분기 보고서 새 줄(보고기간 후 사건: Hanwha Cimarron LLC 지분
+// 전부 매각 / 매각예정·중단영업: 오펠라이카 공장 운영 중단)로 396시간 앞서 잡았는데, 취재 단서라 알림이 없었다.
+// 올리는 대목: 매각예정·중단영업·보고기간 후 사건·작성기준일 이후 주요사항(11-17 OCI Alabama 매각이 여기 한 줄) — 이 줄은 취재 단서 표시를 떼고(lead:false) 문서 알림.
+// 그대로 취재 단서: 제재·소송·연결 범위·이행보증·이해관계자 거래·수주·보고서 전체 새 낱말(11-18 킬 30건의 대부분), 그리고 위 대목이라도
+// 늦게 읽은 것·한꺼번에 NOTE_ALERT_MAX줄 넘게 바뀐 것(서식 변경일 수 있음)·매각·인수·청산·중단·재협의 같은 낱말 없이 배당·사채·자사주·보증뿐인 것(noteRoutine).
+export const NOTE_ALERT_KINDS = new Set(['매각예정·중단영업', '보고기간 후 사건', '작성기준일 이후 주요사항']);
+export const noteAlertable = (x) => NOTE_ALERT_KINDS.has(x.note) && !x.late && !x.noteRoutine && Number(x.noteLines ?? 0) > 0 && Number(x.noteLines) <= NOTE_ALERT_MAX;
 const NOTE_DEAL = /매각|처분|인수|취득|양도|양수|합병|분할|청산|해산|폐쇄|중단|철수|소송|제재|과징금|벌금|화재|폭발|사고|재협의|해지|파업|매입|출자/;
 const NOTE_OUTCOME = /판결|선고|승소|패소|기각|인용|화해|조정\s*성립|합의|취하|확정|종결|결정/;
 export function docAlert(x, verdict) {
@@ -2584,6 +2594,7 @@ export function docAlert(x, verdict) {
   if (!names.length) return null;
   const trade = WATCHES.find((w) => w.feed === 'trade-remedy')?.label, screen = WATCHES.find((w) => w.feed === 'scoop-screen')?.label;
   const ustr = WATCHES.find((w) => w.feed === 'ustr-comments')?.label;
+  const notes = WATCHES.find((w) => w.feed === 'kr-report-notes')?.label;
   const covered = verdict === '관련 보도 있음';
   let what = null;
   if (x.watch === trade && !covered) {
@@ -2596,8 +2607,10 @@ export function docAlert(x, verdict) {
   } else if (x.watch === ustr) {
     // USTR 의견서 본문에 출입처 이름(11-15 감시와 함께 넣음 — 영국 TRA '다른 당사자 문서 본문'과 같은 갈래, 기자가 뺄 수 있다)
     if (!covered && x.named) what = 'USTR 의견서 — 다른 단체·기업 문서 본문';
+  } else if (x.watch === notes && !covered && noteAlertable(x)) {
+    // 12-02 기자 결정: 숨은 대목 중 사업 매각·철수 줄(NOTE_ALERT_KINDS)만 다시 알림 — 그 밖 대목은 취재 단서라 위 x.lead에서 걸러진다
+    return `문서 알림 — 정기보고서 ${x.note}(앞 보고서에 없던 줄)에 ${names.join('·')}(B여도 보냄 · 12-02 기자 결정)`;
   }
-  // 정기보고서 숨은 대목(11-15·11-17·11-18에 넣었던 문서 알림)은 11-18 기자 결정으로 취재 단서 — 알림 없음(위 x.lead)
   return what ? `문서 알림 — ${what}에 ${names.join('·')}(B여도 보냄 · 11-15 기자 결정)` : null;
 }
 
