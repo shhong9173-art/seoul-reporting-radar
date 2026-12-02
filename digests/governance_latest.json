@@ -1,7 +1,7 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-02T07:44:07+09:00",
- "windowStart": "2026-11-02",
+ "generatedAt": "2026-12-03T02:54:35+09:00",
+ "windowStart": "2026-11-03",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
  "status": "complete",
@@ -52,8 +52,8 @@
    "company": "현대모비스",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 6,
-   "rowsInWindow": 0
+   "rowsReturned": 7,
+   "rowsInWindow": 1
   },
   {
    "company": "현대모비스",
@@ -206,7 +206,7 @@
    "company": "포스코홀딩스",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 43,
+   "rowsReturned": 41,
    "rowsInWindow": 1
   },
   {
@@ -227,8 +227,8 @@
    "company": "현대제철",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 17,
-   "rowsInWindow": 1
+   "rowsReturned": 18,
+   "rowsInWindow": 2
   },
   {
    "company": "현대제철",
@@ -374,8 +374,8 @@
    "company": "영풍",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 23,
-   "rowsInWindow": 0
+   "rowsReturned": 24,
+   "rowsInWindow": 1
   },
   {
    "company": "영풍",
@@ -711,7 +711,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 62,
-   "rowsInWindow": 6
+   "rowsInWindow": 5
   },
   {
    "company": "금호석유화학",
@@ -726,8 +726,46 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 37,
+ "count": 39,
  "items": [
+  {
+   "company": "현대모비스",
+   "team": "자동차",
+   "kind": "대량보유(5%)",
+   "date": "2026-12-02",
+   "receiptNo": "20261202000150",
+   "reporter": "기아",
+   "reportType": "일반",
+   "shares": 29671438.0,
+   "sharesChange": -880.0,
+   "ratio": 33.03,
+   "ratioChange": 0.33,
+   "reason": "특별관계자 변동",
+   "tags": [
+    "[사유: 특별관계자]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261202000150"
+  },
+  {
+   "company": "영풍",
+   "team": "철강·비철",
+   "kind": "임원·주요주주",
+   "date": "2026-12-02",
+   "receiptNo": "20261202000296",
+   "reporter": "장세환",
+   "role": "10%이상주주",
+   "shares": 2578676.0,
+   "sharesChange": 243646.0,
+   "ratio": 14.01,
+   "ratioChange": 1.47,
+   "tags": [
+    "[지분율 +1.47%p]",
+    "[주요주주]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261202000296"
+  },
   {
    "company": "기아",
    "team": "자동차",
@@ -1097,22 +1135,20 @@
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261104000253"
   },
   {
-   "company": "금호석유화학",
-   "team": "화학·소재",
+   "company": "현대제철",
+   "team": "철강·비철",
    "kind": "임원·주요주주",
-   "date": "2026-11-02",
-   "receiptNo": "20261102000111",
-   "reporter": "박주형",
-   "role": "비등기임원 부사장 사실상지배주주",
-   "shares": 334380.0,
-   "sharesChange": 2400.0,
-   "ratio": 1.2,
-   "ratioChange": 0.01,
-   "tags": [
-    "[최고경영진]"
-   ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261102000111"
+   "date": "2026-12-02",
+   "receiptNo": "20261202000400",
+   "reporter": "국민연금공단",
+   "role": "10%이상주주",
+   "shares": 13260247.0,
+   "sharesChange": -87959.0,
+   "ratio": 9.94,
+   "ratioChange": -0.06,
+   "tags": [],
+   "routine": true,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261202000400"
   },
   {
    "company": "HD현대일렉트릭",
