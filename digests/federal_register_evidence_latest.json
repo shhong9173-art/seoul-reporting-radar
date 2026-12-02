@@ -1,38 +1,62 @@
 {
-  "generatedAt": "2026-12-03T03:17:28+09:00",
-  "sourceGeneratedAt": "2026-12-03T03:17:16+09:00",
-  "status": "checked",
+  "generatedAt": "2026-12-03T08:13:15+09:00",
+  "sourceGeneratedAt": "2026-12-03T08:13:10+09:00",
+  "status": "incomplete",
   "checks": [
     {
       "sourceId": "2026-24140",
-      "status": "body_checked"
+      "status": "source_error",
+      "errorType": "ValueError",
+      "reason": "unexpected redirect"
     },
     {
       "sourceId": "2026-23942",
-      "status": "body_checked"
+      "status": "source_error",
+      "errorType": "ValueError",
+      "reason": "unexpected redirect"
     },
     {
       "sourceId": "2026-23802",
-      "status": "body_checked"
+      "status": "source_error",
+      "errorType": "ValueError",
+      "reason": "unexpected redirect"
     },
     {
       "sourceId": "2026-22706",
-      "status": "body_checked"
+      "status": "source_error",
+      "errorType": "ValueError",
+      "reason": "unexpected redirect"
     },
     {
       "sourceId": "2026-22630",
-      "status": "body_checked"
+      "status": "source_error",
+      "errorType": "ValueError",
+      "reason": "unexpected redirect"
     },
     {
       "sourceId": "2026-22629",
-      "status": "body_checked"
+      "status": "source_error",
+      "errorType": "ValueError",
+      "reason": "unexpected redirect"
     },
     {
       "sourceId": "2026-22626",
-      "status": "body_checked"
+      "status": "source_error",
+      "errorType": "ValueError",
+      "reason": "unexpected redirect"
     }
   ],
-  "items": [
+  "items": [],
+  "sourceSearchIncomplete": false,
+  "heldDocuments": [],
+  "unpublishedDocumentCount": 0,
+  "failedDocuments": 7,
+  "unqueriedDocuments": 0,
+  "verifiedDocumentCount": 0,
+  "companyMentionDocumentCount": null,
+  "confirmedScoops": 0,
+  "warning": "검색 목록 안의 제한된 문서 본문 대조. 원천 오류·미조회는 0건이 아니며 수집일은 발표일이 아님",
+  "retainedEvidence": [
     {
       "sourceId": "2026-24140",
       "published": "2026-11-27",
@@ -330,13 +354,5 @@
       "warning": "본문 기업명과 짧은 문맥만 확인. 세율·계약·효력·국내 영향·미보도는 별도 검증"
     }
   ],
-  "sourceSearchIncomplete": false,
-  "heldDocuments": [],
-  "unpublishedDocumentCount": 0,
-  "failedDocuments": 0,
-  "unqueriedDocuments": 0,
-  "verifiedDocumentCount": 7,
-  "companyMentionDocumentCount": 6,
-  "confirmedScoops": 0,
-  "warning": "검색 목록 안의 제한된 문서 본문 대조. 원천 오류·미조회는 0건이 아니며 수집일은 발표일이 아님"
+  "retainedEvidenceIsCurrent": false
 }
