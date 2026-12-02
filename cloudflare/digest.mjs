@@ -10,7 +10,7 @@ import { alertHealth, taskHealth } from './alert_health.mjs';
 import { runsHealth } from './gh_runs.mjs';
 import { MAINT_KINDS, MAINT_RE, kstMD, maintFolded, maintenanceMemo, stackSiteKey } from './stack_memo.mjs';
 export { MAINT_KINDS, MAINT_RE, maintFolded, maintenanceMemo, stackSiteKey };
-import { MAX_TEXT, beatName, clampInt, fetchJson, partyLabel, safeEqual, subjectJosa, supplierBoxText, textResult, uniqueList } from './common.mjs';
+import { MAX_TEXT, beatName, clampInt, fetchJson, kstSeenDay, partyLabel, safeEqual, subjectJosa, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { peerLines } from './radar_tools.mjs';
 import { basisNote, classLabel, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
@@ -936,7 +936,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const tier = against ? 'A' : odd.length ? 'B' : 'C';
     const lead = odd[0];
     // 12-01: 처음 본 날이 주총일보다 앞이면 주총 전 공개(사전공시) — 표결 전에 알려진 표라 기사 가치가 다르다
-    const seen = String(x.firstSeen ?? '').slice(0, 10);
+    // 12-02: 처음 본 날은 한국 날짜 — UTC 앞 10자를 쓰면 09시 전에 본 것이 하루 앞으로 찍히고, 주총 당일 아침에 본 것이 '주총 전 공개'가 됐다
+    const seen = kstSeenDay(x.firstSeen);
     const pre = seen && seen < String(x.meetingDate ?? '');
     push(tier, W['kr-signals'], { kind: '국민연금 의결권', id: x.id, date: x.firstSeen, company: (x.companies ?? []).join('·'),
       fact: `국민연금 의결권 행사: ${(x.companies ?? []).join('·')} ${x.meetingDate} ${x.kind} — ${lead ? `${lead.no} 「${lead.title}」 ${lead.vote}${lead.reason ? `(사유 '${lead.reason}')` : ''}${odd.length > 1 ? ` 외 ${odd.length - 1}건` : ''}` : `안건 ${(x.agenda ?? []).length}건 모두 찬성`} · 기금운용본부 공개 기록${pre ? `(주총 전 공개 — 처음 본 날 ${seen}, 주총 ${x.meetingDate})` : '(주총 뒤 게시가 많음)'}`,

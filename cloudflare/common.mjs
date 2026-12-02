@@ -79,6 +79,8 @@ export function supplierBoxText(box) {
 export function kstNow(now = new Date()) {
   return new Date(now.getTime() + KST_OFFSET_MS);
 }
+// 한국 날짜(YYYY-MM-DD) — '+09:00'이든 'Z'든 같은 한국 날짜. 못 읽으면 빈 글자(12-02: 국민연금 '처음 본 날'이 UTC 앞 10자라 09시 전 것이 하루 앞으로 찍혔다)
+export const kstSeenDay = (iso) => { const t = Date.parse(String(iso ?? '')); return Number.isFinite(t) ? new Date(t + 9 * 3600000).toISOString().slice(0, 10) : ''; };
 export function kstDate(now = new Date(), minusDays = 0) {
   return new Date(kstNow(now).getTime() - minusDays * 86400000).toISOString().slice(0, 10);
 }
