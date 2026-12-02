@@ -24,7 +24,7 @@ import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_run
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { cleanOutput, cleanSummary, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
-import { roJosa, gbHint, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
+import { roJosa, g2bLateDays, gbHint, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -4647,15 +4647,27 @@ test('나라장터 계약 표시(12-01 운영): 계약번호만 다른 같은 �
     { ...base, id: 'g2bcntrct:R26TE20390721', contractNo: 'R26TE20390721', isNew: false, date: '', title: ` ${base.title}  ` },   // 계약일 칸 비고 계약명 공백만 다름
     { id: 'g2bcntrct:R26TE20423387', kind: '물품', contractNo: 'R26TE20423387', title: '26년~27년 함정유류(경유) 구매', corp: '지에스칼텍스 주식회사', bizno: '1168119123', partners: 1,
       companies: ['GS칼텍스'], related: [], amount: 164868570000, total: 164868570000, method: '일반경쟁', buyer: '해양경찰청', agency: '조달청', date: day(-127),
-      registered: `${day(-1)} 10:12:00`, big: true, firstSeen: now, isNew: true }];
+      registered: `${day(-1)} 10:12:00`, big: true, firstSeen: now, isNew: true },
+    // 12-02: 계약일보다 20일 늦은 등록 — B는 그대로, 늦은 등록 표시
+    { id: 'g2bcntrct:R26TE20437026', kind: '물품', contractNo: 'R26TE20437026', title: '2026년 각군 JP-8(차량) 구매', corp: '에쓰-오일(S-OIL) 주식회사', bizno: '1168100999', partners: 1,
+      companies: ['S-OIL'], related: [], amount: 295300000000, total: 295300000000, method: '수의계약', buyer: '공군군수사령부', agency: '조달청', date: day(-21),
+      registered: `${day(-1)} 09:00:00`, big: true, firstSeen: now, isNew: true }];
   const ks = { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '나라장터 계약', status: 'ok' }], g2bContracts, npsVotes: [], decisions: [], prices: [], events: [] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
   const k = (await call('kr_signals', { section: 'g2b' }, opts)).text;
-  assert.match(k, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순\] 2건\(계약번호만 다른 같은 줄 1건 합침\)/);
+  assert.match(k, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순\] 3건\(계약번호만 다른 같은 줄 1건 합침\)/);
   assert.equal((k.match(/DCS 부품 개량 공사/g) ?? []).length, 1);
   assert.match(k, new RegExp(`같은 업체·계약명·금액 줄이 계약번호만 달리 2건\\(R26TE20431170 계약일 ${day(0)} · R26TE20390721 계약일 칸 비어 있음\\) — 재등록·정정일 수 있음`));
   assert.match(k, new RegExp(`계약번호 R26TE20423387[^\\n]* · 등록 ${day(-1)}\\(계약일보다 126일 늦게 — 계약 자체는 새 일이 아닐 수 있음\\)`));
   assert.doesNotMatch(k, /R26TE20431170[^\n]*등록 /);                       // 같은 날 등록은 표시 안 함
+  // 12-02 운영(에쓰오일 항공유 1조1,325억원 계약일 2025-10-01이 12-02 B로): radar_today에도 늦은 등록을 적고, 60일 넘게 늦은 새 줄은 C
+  const r = (await call('radar_today', { include_minor: true }, opts)).text;
+  const tierOf = (no) => ['A', 'B', 'C'].find((t) => (r.split(`[${t} · `)[1] ?? '').split(/\n\[[ABC] · /)[0].includes(no));
+  assert.equal(tierOf('R26TE20423387'), 'C');
+  assert.match(r, new RegExp(`계약번호 R26TE20423387[^\\n]* · 등록 ${day(-1)}\\(계약일보다 126일 늦게 — 계약 자체는 새 일이 아닐 수 있음\\)`));
+  assert.equal(tierOf('R26TE20437026'), 'B');
+  assert.match(r, /계약번호 R26TE20437026[^\n]* · 등록 [\d-]+\(계약일보다 20일 늦게/);
+  assert.deepEqual([g2bLateDays({ date: '2025-10-01', registered: '2026-12-01 10:00:00' }), g2bLateDays({ date: '', registered: '2026-12-01' })], [426, 0]);
 });
 
 test('나라장터 부정당제재(procurement-sanctions, 11-29): 새 줄 A·바뀜 B·관련 기업 C, 받은 칸 그대로, 미확인 곳, kr_official section=sanction', async () => {

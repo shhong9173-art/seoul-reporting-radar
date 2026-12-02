@@ -905,16 +905,22 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const viaAward = x.noticeNo && awarded.has(String(x.noticeNo).split('-')[0]);
     const oc = otherCorp(x.companies, x.bizno, beatBiz);
     const amt = x.total && x.total !== x.amount ? `금회 ${eokC(x.amount)}·총 ${eokC(x.total)}` : eokC(x.amount ?? x.total);
-    push(x.big && !viaAward && !oc ? 'B' : 'C', W['kr-signals'], { kind: `나라장터 계약(${x.kind})`, id: changed ? `${x.id}:chg:${x.amount}` : x.id,
+    // 12-02 운영: 에쓰오일 「25년~28년(3년) 항공유 구매」 1조1,325억원(계약일 2025-10-01)·HD현대오일뱅크 군 경유 3건(계약일 07-01·09-28)이
+    // 12-02 '미보도 후보' B로 떴다 — 계약일보다 두세 달~1년 넘게 늦게 등록된 줄이다(kr_signals g2b 구역은 '계약일보다 n일 늦게'를 이미 적었다).
+    // 등록이 계약일보다 G2B_LATE_NOTE일 넘게 늦으면 radar_today에도 적고, G2B_LATE_C일 넘게 늦은 새 줄(금액 바뀜 아님)은 C로
+    const late = g2bLateDays(x);
+    const tier = x.big && !viaAward && !oc && !(late > G2B_LATE_C && !changed) ? 'B' : 'C';
+    push(tier, W['kr-signals'], { kind: `나라장터 계약(${x.kind})`, id: changed ? `${x.id}:chg:${x.amount}` : x.id,
       date: changed ? x.changedAt : x.firstSeen, company: [...(x.companies ?? []), ...(x.related ?? [])].join('·'),
       fact: `나라장터 ${x.kind} 계약: ${x.corp}${x.partners > 1 ? `(공동계약 ${x.partners}곳)` : ''} · 「${x.title}」 · ${amt} · ${x.method || '계약방법 미기재'}`
         + ` · 수요기관 ${x.buyer || '?'} · 계약일 ${x.date || '미기재'}${x.period ? ` · 기간 ${x.period}` : ''} · 계약번호 ${x.contractNo}`
         + (changed ? ` · 계약금액 바뀜 ${eokC(x.prevAmount)}→${eokC(x.amount)}${x.sameRef ? `(같은 계약참조번호 앞 계약 ${x.sameRef}의 변경·차수)` : ''}` : '')
         + (viaAward ? ` · 앞서 낙찰로 잡힌 공고(${x.noticeNo})의 계약` : '') + otherCorpNote(oc)
+        + (late > G2B_LATE_NOTE ? ` · 등록 ${String(x.registered).slice(0, 10)}(계약일보다 ${late}일 늦게 — 계약 자체는 새 일이 아닐 수 있음)` : '')
         // 단가계약(관급 철근·전선 등 제3자단가)의 금액은 계약 기간 동안의 한도·추정일 수 있다 — 실제 납품액이 아니다
         + (/단가/.test(`${x.title ?? ''} ${x.method ?? ''}`) ? ' · 단가계약 — 금액은 한도·추정일 수 있음(실제 납품액 아님)' : '')
         + ' — 조달청 계약정보(원문: 나라장터 계약번호 조회)',
-      check: x.big && !viaAward && !oc ? hint((x.companies ?? [])[0], ['납품', '계약']) : undefined });
+      check: tier === 'B' ? hint((x.companies ?? [])[0], ['납품', '계약']) : undefined });
   }
   // 공정위 심의안건(12-01): 출입처가 사건명에 든 의안이면 A(심의 전 — 결과 미정·엠바고 확인), 관련 기업만이면 C
   for (const a of ks?.ftcAgenda ?? []) {
@@ -2574,6 +2580,12 @@ export function background(docs, nowMs) {
 const NOTE_WORDS = ['과징금', '과태료', '벌금', '추징', '시정명령', '영업정지', '조업정지', '입찰참가자격', '기소', '담합', '하도급', '중대재해', '산업안전', '퇴직연금', '통상임금',
   '손해배상', '가처분', '특허', '세무조사', '화학물질', '공정위', '국세청', '관세청', '고용노동부', '금감원', '금융위', '환경부', '검찰',
   '매각', '인수', '합병', '분할', '청산', '폐쇄', '중단', '양도', '유상증자', '출자', '사채', '차입', '설립'];
+// 나라장터 계약의 늦은 등록(12-02): 등록일 − 계약일(일). 날짜를 못 읽으면 0
+export const G2B_LATE_NOTE = 7, G2B_LATE_C = 60;
+export function g2bLateDays(x) {
+  const a = Date.parse(String(x?.date ?? '').slice(0, 10)), b = Date.parse(String(x?.registered ?? '').slice(0, 10));
+  return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86400000) : 0;
+}
 export const NOTE_ALERT_MAX = 5;
 // 취재 단서 감시(11-18 기자 '추천대로'): 최근 30일 레이더 판정 85건 중 씀 1·킬 80 — 킬 59건이 정기보고서 숨은 대목(30)·굴뚝(16)·임원 명단(13).
 // 실제 단독(기자 3건, 경쟁지 단독을 레이더가 먼저 잡은 9건 중 5건)은 무역구제 문서·미국 관보 판정·법원 문서에서 나왔다.
