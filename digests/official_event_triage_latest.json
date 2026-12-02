@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-02T17:44:36+09:00",
+  "generatedAt": "2026-12-03T02:57:47+09:00",
   "status": "official_date_triage",
-  "windowStart": "2026-11-30",
-  "windowEnd": "2026-12-02",
+  "windowStart": "2026-12-01",
+  "windowEnd": "2026-12-03",
   "firstRunBaseline": false,
   "feedHealth": [
     {
       "name": "recent_contracts",
       "status": "checked_source",
       "sourceAt": "2026-12-02T08:13:10+09:00",
-      "sourceAgeHours": 9.5,
+      "sourceAgeHours": 18.7,
       "records": 3,
       "checkedQueries": 13,
       "failedQueries": 0,
@@ -19,7 +19,7 @@
       "name": "overseas_official",
       "status": "checked_source",
       "sourceAt": "2026-12-02T08:13:47+09:00",
-      "sourceAgeHours": 9.5,
+      "sourceAgeHours": 18.7,
       "records": 7,
       "checkedQueries": 16,
       "failedQueries": 0,
@@ -27,9 +27,9 @@
     },
     {
       "name": "investigation_hunt",
-      "status": "checked_source",
+      "status": "snapshot_older_than_24h",
       "sourceAt": "2026-12-01T21:20:56+09:00",
-      "sourceAgeHours": 20.4,
+      "sourceAgeHours": 29.6,
       "records": 1,
       "checkedQueries": null,
       "failedQueries": null,
@@ -38,8 +38,8 @@
     {
       "name": "recent_metric_changes",
       "status": "checked_source",
-      "sourceAt": "2026-12-02T13:17:52+09:00",
-      "sourceAgeHours": 4.4,
+      "sourceAt": "2026-12-03T02:54:48+09:00",
+      "sourceAgeHours": 0.0,
       "records": 42,
       "checkedQueries": null,
       "failedQueries": null,
@@ -49,7 +49,7 @@
       "name": "nhtsa_official",
       "status": "partial_collection",
       "sourceAt": "2026-12-02T16:58:05.484028+09:00",
-      "sourceAgeHours": 0.8,
+      "sourceAgeHours": 10.0,
       "records": 84,
       "checkedQueries": 7,
       "failedQueries": 1,
@@ -58,8 +58,8 @@
     {
       "name": "dart_beat_monitor",
       "status": "partial_issuer_coverage",
-      "sourceAt": "2026-12-02T17:43:47+09:00",
-      "records": 93,
+      "sourceAt": "2026-12-03T02:53:26+09:00",
+      "records": 90,
       "scopeCompanies": 54,
       "checkedCompanies": 51,
       "unresolvedCompanies": 3,
@@ -68,12 +68,13 @@
     }
   ],
   "incompleteOrStaleFeeds": [
+    "investigation_hunt",
     "nhtsa_official",
     "dart_beat_monitor"
   ],
   "sourceCompletenessVerified": false,
-  "freshOfficialReviewCount": 9,
-  "backgroundReferenceCount": 149,
+  "freshOfficialReviewCount": 8,
+  "backgroundReferenceCount": 147,
   "excluded": {
     "correction_without_original": 2,
     "unverified_foreign_search_hit": 4,
@@ -381,7 +382,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_table_filing_fields_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": true,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -392,7 +393,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-02",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 0,
+      "publicDocumentAgeDays": 1,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -409,7 +410,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_table_filing_fields_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": true,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -420,7 +421,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-02",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 0,
+      "publicDocumentAgeDays": 1,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -437,7 +438,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -448,7 +449,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 1,
+      "publicDocumentAgeDays": 2,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -465,7 +466,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -476,7 +477,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 1,
+      "publicDocumentAgeDays": 2,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -493,7 +494,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -504,7 +505,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 1,
+      "publicDocumentAgeDays": 2,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -521,7 +522,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -532,7 +533,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 1,
+      "publicDocumentAgeDays": 2,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -549,7 +550,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -560,7 +561,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 1,
+      "publicDocumentAgeDays": 2,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -577,7 +578,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -588,10 +589,12 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 1,
+      "publicDocumentAgeDays": 2,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
-    },
+    }
+  ],
+  "backgroundReference": [
     {
       "id": "DART_FILING:20261130800764",
       "source": "DART_FILING",
@@ -613,14 +616,12 @@
       "evidenceClass": "official_filing_receipt",
       "firstObservedAt": "2026-11-30",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 2,
-      "officialDateInRecentWindow": true,
-      "editorialBucket": "recent_official_filing_review",
+      "publicDocumentAgeDays": 3,
+      "officialDateInRecentWindow": false,
+      "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
       "sourceSnapshotAt": "2026-12-02T08:13:10+09:00"
-    }
-  ],
-  "backgroundReference": [
+    },
     {
       "id": "DART_FILING:20261127800709",
       "source": "DART_FILING",
@@ -634,7 +635,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -645,7 +646,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-27",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 5,
+      "publicDocumentAgeDays": 6,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -662,7 +663,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -673,7 +674,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-25",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 7,
+      "publicDocumentAgeDays": 8,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -690,7 +691,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -701,7 +702,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-25",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 7,
+      "publicDocumentAgeDays": 8,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -718,7 +719,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -729,7 +730,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-24",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 8,
+      "publicDocumentAgeDays": 9,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -751,7 +752,7 @@
       "evidenceClass": "named_company_in_official_notice",
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 9,
+      "publicDocumentAgeDays": 10,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
@@ -770,7 +771,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -781,7 +782,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 9,
+      "publicDocumentAgeDays": 10,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -798,7 +799,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -809,7 +810,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 9,
+      "publicDocumentAgeDays": 10,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -826,7 +827,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_valueup_text_only_attachment_unverified",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": false,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -837,7 +838,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-20",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 12,
+      "publicDocumentAgeDays": 13,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -854,7 +855,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_table_filing_fields_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": true,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -865,7 +866,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-19",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 13,
+      "publicDocumentAgeDays": 14,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -882,7 +883,7 @@
       "classification": "public_official_document_not_a_scoop",
       "evidenceClass": "beat_wide_official_receipt",
       "originalEvidenceStage": "official_table_filing_fields_checked",
-      "sourceSnapshotAt": "2026-12-02T17:43:47+09:00",
+      "sourceSnapshotAt": "2026-12-03T02:53:26+09:00",
       "originalDocumentFieldsVerified": true,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
@@ -893,33 +894,9 @@
       "correction": false,
       "firstObservedAt": "2026-11-19",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 13,
+      "publicDocumentAgeDays": 14,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
-    },
-    {
-      "id": "DART_METRIC:20261116002011:전력/청주",
-      "source": "DART_METRIC",
-      "officialDate": "2026-11-16",
-      "headline": "엘에스일렉트릭 · 전력/청주 (LS이모빌리티솔루션)",
-      "company": "엘에스일렉트릭",
-      "officialFact": "동일 회계기간·단위 DART 기재 수치 26132 → 37935 (백만원), 실제 제품 출하량·사업 확정 아님",
-      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011",
-      "verification": "공시의 기간·단위·모수와 기보도 대조(생산·출하량은 공표 수치만 확인)",
-      "classification": "public_official_document_not_a_scoop",
-      "companyImpactVerified": false,
-      "contractTermsVerified": false,
-      "priorMediaCoverageVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "evidenceClass": "historical_official_numeric_comparison",
-      "firstObservedAt": "2026-11-23",
-      "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
-      "officialDateInRecentWindow": false,
-      "editorialBucket": "published_background",
-      "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
     },
     {
       "id": "DART_METRIC:20261116002011:전력/베트남",
@@ -939,11 +916,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116002011:전력/무석",
@@ -963,11 +940,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116002011:장항/부산/STS관",
@@ -987,11 +964,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116002011:자동화/천안",
@@ -1011,11 +988,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116002011:부산/초고압변압기, 배전변압기, HVDC Valve, FACTS",
@@ -1035,11 +1012,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-17",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116001529:완 성 차/인도공장",
@@ -1059,11 +1036,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116001529:완 성 차/멕시코공장",
@@ -1083,11 +1060,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116001188:하 역/서비스",
@@ -1107,11 +1084,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-17",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116001188:운 송/서비스",
@@ -1131,11 +1108,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-17",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116001188:용 역/서비스",
@@ -1155,11 +1132,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-17",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116001188:부산물",
@@ -1179,11 +1156,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-17",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116001028:제 품",
@@ -1203,11 +1180,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-17",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116001028:전기전자 부문/변압기 外",
@@ -1227,11 +1204,11 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-17",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     },
     {
       "id": "DART_METRIC:20261116000994:황산",
@@ -1251,23 +1228,20 @@
       "evidenceClass": "historical_official_numeric_comparison",
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-02T13:17:52+09:00"
+      "sourceSnapshotAt": "2026-12-03T02:54:48+09:00"
     }
   ],
-  "truncatedBackgroundReference": 124,
+  "truncatedBackgroundReference": 122,
   "confirmedScoops": 0,
   "approvedArticles": 0,
   "warning": "공개 원문 확인 후 기보도·해당 회사 실제 영향·직접 답변 검증 필요. 단독 미확정. 지난 데이터 수집시각은 공시/고시 발생일과 다름; 원천 미수집/부분수집을 0건으로 해석하지 말 것.",
-  "beatWideDartAdded": 85,
+  "beatWideDartAdded": 82,
   "beatMergeAlreadyApplied": true,
   "beatAttachedReceiptIds": [
-    "DART_FILING:20261103000294",
-    "DART_FILING:20261103800249",
-    "DART_FILING:20261103800261",
     "DART_FILING:20261104800215",
     "DART_FILING:20261104800265",
     "DART_FILING:20261104800349",
@@ -1352,6 +1326,6 @@
     "DART_FILING:20261202800215"
   ],
   "beatWideDartExcluded": 7,
-  "beatWideDartSourceAt": "2026-12-02T17:43:47+09:00",
-  "baseTriageGeneratedAt": "2026-12-02T17:44:36+09:00"
+  "beatWideDartSourceAt": "2026-12-03T02:53:26+09:00",
+  "baseTriageGeneratedAt": "2026-12-03T02:57:47+09:00"
 }
