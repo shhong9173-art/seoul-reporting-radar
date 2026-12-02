@@ -2628,6 +2628,16 @@ export function otherCorpNote(o) {
 // 12-01: 노르웨이 국부펀드(NBIM) 의결권(nbim-votes, nbim_votes_watch.py) — 출입처 주총 안건별 회사 권고와 다른 표·반대 사유(영문 원문).
 // NBIM은 주총 전에 투표 의사를 공개한다. kr_signals section=nps(국민연금 의결권) 아래에 붙인다
 // 12-01: 같은 주총의 국민연금 표를 옆에 붙인다(블로터 11-23 [단독] 'NBIM 현대모비스 분할 반대', 뒤이은 기사들이 '국부펀드 반대·국민연금 기권'으로 묶었다)
+// 국민연금 의결권 늦게 처음 본 옛 기록(12-02 운영): 목록 번호가 다시 매겨진 날 수집기가 15쪽까지 더 읽어 09-03~09-09 주총 기록 3건을
+// '처음 본 날 12-02 · [신규]'로 올렸다 — 새 공개가 아니라 전에 안 읽은 쪽의 옛 기록이다. 처음 본 날이 주총일보다 NPS_LATE_DAYS일 넘게 뒤면
+// 레이더 새 항목으로 올리지 않고(digest), 구역에서는 [신규] 대신 '늦게 처음 봄'으로 적는다
+export const NPS_LATE_DAYS = 30;
+export function npsLateDays(x) {
+  const seen = kstSeenDay(x?.firstSeen), m = String(x?.meetingDate ?? '');
+  if (!seen || !/^\d{4}-\d{2}-\d{2}$/.test(m)) return 0;
+  const d = Math.round((Date.parse(`${seen}T00:00:00Z`) - Date.parse(`${m}T00:00:00Z`)) / 86400000);
+  return d > NPS_LATE_DAYS ? d : 0;
+}
 export function npsBeside(m, nps) {
   if (!Array.isArray(nps) || !(m.against || m.soft)) return [];
   const x = nps.find((v) => String(v.meetingDate ?? '') === String(m.date ?? '') && (v.companies ?? []).includes(m.beat));
@@ -2879,7 +2889,8 @@ export async function krSignals(ctx, args) {
         // 12-01: 처음 본 날이 주총일보다 앞이면 '주총 전 공개'(사전공시) — NBIM처럼 주총 전에 표가 알려지는 경우가 단독이 난다(블로터 11-23)
         const seen = kstSeenDay(x.firstSeen);   // 12-02: 한국 날짜(UTC 앞 10자는 09시 전에 본 것을 하루 앞으로 찍었다)
         const pre = seen && seen < String(x.meetingDate ?? '');
-        out.push(`- ${x.isNew ? '[신규] ' : ''}${x.meetingDate} ${x.kind} · ${(x.companies ?? []).join('·')} (${x.name}) · 안건 ${(x.agenda ?? []).length}건 — ${(x.votes ?? []).join('·') || '표 미확인'} · 처음 본 날 ${seen}${pre ? '(주총 전 공개)' : ''}`);
+        const late = npsLateDays(x);
+        out.push(`- ${x.isNew ? (late ? `[늦게 처음 봄 — 주총 ${late}일 뒤, 새 공개 아닐 수 있음] ` : '[신규] ') : ''}${x.meetingDate} ${x.kind} · ${(x.companies ?? []).join('·')} (${x.name}) · 안건 ${(x.agenda ?? []).length}건 — ${(x.votes ?? []).join('·') || '표 미확인'} · 처음 본 날 ${seen}${pre ? '(주총 전 공개)' : ''}`);
         for (const a of (odd.length ? odd : (x.agenda ?? [])).slice(0, 4)) out.push(`   ${a.no} ${a.title}: ${a.vote}${a.reason ? ` — 사유 「${a.reason}」` : ''}${a.basis ? ` (${a.basis})` : ''}`);
         if (odd.length && (x.agenda ?? []).length > odd.length) out.push(`   그 밖 ${(x.agenda ?? []).length - odd.length}건 찬성`);
         if (x.detailError) out.push(`   ⚠ 상세 표 못 읽음(${x.detailError}) — 원문에서 확인`);

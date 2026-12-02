@@ -15,7 +15,7 @@ import { peerLines } from './radar_tools.mjs';
 import { basisNote, classLabel, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { STACK_STALE_MS, beatBizMap, otherCorp, otherCorpNote, complaintCatchallOnly, complaintTier, dgtrCaseNote, dgtrDocNote, staleNoticeLine, staleNoticeNote, attachmentOutline, buildingLine, retierPermit, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, dedupePermits, plantGone, productKo, productOf, rateChangeText, rateText, reverseClip, reverseNumbersNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, attachmentOutline, beatBizMap, buildingLine, complaintCatchallOnly, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -930,6 +930,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   // 국민연금 의결권 행사(12-01): 출입처 안건에 반대가 있으면 A, 기권·중립·불행사가 있으면 B, 모두 찬성은 C(처음 본 날 기준)
   for (const x of ks?.npsVotes ?? []) {
     if (!x.isNew || !recent(x.firstSeen)) continue;   // 첫 실행(기준선)에 잡힌 옛 기록은 새 항목이 아니다
+    if (npsLateDays(x)) continue;   // 12-02: 주총 30일 넘게 뒤 처음 본 옛 기록(목록 번호 재정렬로 더 읽은 쪽) — 새 항목 아님(overseas.mjs NPS_LATE_DAYS)
     const votes = x.votes ?? [];
     const against = votes.includes('반대');
     const odd = (x.agenda ?? []).filter((a) => a.vote !== '찬성');
