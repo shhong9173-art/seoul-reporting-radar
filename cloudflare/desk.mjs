@@ -7,7 +7,7 @@
 //  ④ 기자가 실제로 단독을 쓴 유형부터 보여 준다.
 // 유형 표(DESK_TYPES)의 근거는 기자의 판정 기록이다 — 바꾸는 건 기자가 정한다.
 import { MAX_TEXT, clampInt, textResult } from './common.mjs';
-import { clipAt, kstStamp, ktcHint, ledgerMark, motirTradeHint, pressLines, radarTodayData, rivalPaceLine } from './digest.mjs';
+import { clipAt, kstStamp, ktcHint, ledgerMark, motirTradeHint, noteAlertable, pressLines, radarTodayData, rivalPaceLine } from './digest.mjs';
 import { EXCLUDING, companiesIn, entryLabel } from './handled.mjs';
 import { AHEAD_NOTE, aheadLine, foreignAhead } from './ahead.mjs';
 
@@ -18,6 +18,7 @@ const W = { screen: '단독 후보 심사', official: '공장등록·관보', si
   workforce: '사업장 인력(국민연금)', stacks: '굴뚝 측정(공장 가동 신호)', labor: '노동위 회의(조정·심판)', union: '노조 성명·보도자료', council: '지방의회 회의록',
   india: '인도 법인 공시(현대차 인도)', counter: '타사 공시 속 출입처(거래상대)', gov: '지분·자사주 변동', exec: '임원 명단 변화(정기보고서)',
   execm: '수시 임원 공시·타사 임원 명단', execc: '문제 임원 점검', global: '출입처 외신', uknotice: '영국 무역구제 고시', euoj: 'EU 관보 무역구제',
+  notes: '정기보고서 숨은 대목(보고기간 후 사건·제재·소송)',
   thtr: '태국 무역구제 공고', jptr: '일본 무역구제 공고' };
 
 const foreignDoc = (x) => (x.watch === W.remedy && x.tier !== 'C' && /^(?:미국 ITC|해외 조사|대한 수입규제|영국 TRA)/.test(x.kind ?? '')) || (x.watch === W.comments && x.tier !== 'C')
@@ -54,6 +55,10 @@ export const DESK_TYPES = [
     // 공시(DART)에서 나온 단서만 — 조달청 입찰공고 같은 다른 공개 단서는 '그 밖'(11-15 운영: LS일렉트릭 워크스테이션 구매 입찰공고가 이 유형 맨 위에 떴다)
     // 사업보고서 수치 단서(x.metric — 정기보고서 표 숫자 비교)는 사건 공시가 아니다(11-22 SK이노 '해외판매'가 이 유형 맨 위에 6일)
     test: (x) => x.watch === W.screen && x.tier === 'A' && !x.metric && /dart\.fss\.or\.kr/.test(x.url ?? '') },
+  // 12-02 기자 결정('숨은대목 다시 올려줘'): 문서 알림이 걸리는 숨은 대목 새 줄(매각예정·중단영업·보고기간 후 사건·작성기준일 이후 주요사항의 매각·철수 줄)
+  { key: 'reportnote', strength: 'strong', label: '정기보고서 매각·철수 새 줄(보고기간 후 사건·매각예정·중단영업)',
+    why: '12-02 경쟁지 단독(조선비즈 한화솔루션 수소탱크 사업 철수)을 11-15 3분기 보고서 새 줄로 396시간 앞서 잡음 — 12-02 기자 결정',
+    test: (x) => x.watch === W.notes && noteAlertable(x) },
   { key: 'building', strength: 'strong', label: '공장 부지 건축허가(신축 1,000㎡ 이상)', why: '10-30 기사(LS전선 구미 희토류 영구자석 공장) 18시간 앞 — 자동 대조',
     test: (x) => x.watch === W.building && x.tier === 'A' },
   // --- 약한 유형: 기자가 여러 번 킬·접음 ---
@@ -84,6 +89,7 @@ export const DESK_TYPES = [
 // 취재 단서(11-18 기자 결정 '추천대로'): 정기보고서 숨은 대목·임원 명단·굴뚝·노조 성명·노동위·지방의회·국회 회의록·국민연금(digest.mjs LEAD_FEEDS) —
 // 감시 등급과 상관없이 단독 추천 유형으로 올리지 않는다. 최근 30일 판정 85건 중 킬 80, 그중 59건이 정기보고서 숨은 대목·굴뚝·임원 명단이었다.
 // 이미 약한 유형(굴뚝·지방의회·국민연금 등)에 맞으면 그 유형 이름과 킬 근거를 그대로 쓰고, 아니면 '취재 단서' 한 유형으로 묶는다(강한·보통 유형으로는 안 감)
+// 12-02 기자 결정: 숨은 대목 중 사업 매각·철수 줄(noteAlertable)은 수집 단계에서 취재 단서 표시를 떼므로 위 'reportnote' 강한 유형으로 간다
 // 단계가 나뉘어 나오는 사건(무역위·미국 법원·관보 판정·해외 무역구제): 항목 날짜 전 기사는 '늦게 나온 옛 사건'이 아니라 같은 사건의 앞선 단계일 때가 많다
 // (11-22 운영: 일본 특수관세부회 도금강판 부과 '적당'(11-20)에 10-13 「포스코, 일본 반덤핑 관세에 반박 의견서」가 붙어 '옛 사건일 수 있음(임원 명단·정기보고서류)' 경고).
 // 경고 문구를 단계에 맞추고, 같은 유형 안에서 뒤로 미루지 않는다.
