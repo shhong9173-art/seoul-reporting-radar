@@ -2251,13 +2251,18 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const e of pw?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
     // 가격 줄에는 페이지에서 그 앞 차명(배치로 추정)을 붙인다(10-31: 현대차 미국 차종 목록 가격만 바뀌어 어느 차인지 몰랐다)
-    const added = Object.entries(e.added ?? {}).flatMap(([cat, list]) => list.map((x) => (cat === 'price' && e.priceModels?.[String(x).toLowerCase()]
+    const lines = (obj) => Object.entries(obj ?? {}).flatMap(([cat, list]) => list.map((x) => (cat === 'price' && e.priceModels?.[String(x).toLowerCase()]
       ? `${x}(근처 차명 ${e.priceModels[String(x).toLowerCase()]})` : x))).slice(0, 3).join(' / ');
+    const added = lines(e.added);
+    // 12-02 운영: 제네시스 미국 홈에서 '2026 Genesis GV80'·'Starting MSRP $57,700' 줄이 빠지기만 했는데 radar_today에는 '제네시스 미국 홈 문구 변화'만
+    // A로 떴다(무엇이 빠졌는지 없음). 빠진 줄도 적고, 새로 생긴 문구 없이 빠지기만 한 변화는 B(홈 배너 교체일 때가 많다 — 차종 페이지 내림은 '페이지 넘어감')
+    const removed = lines(e.removed);
+    const onlyRemoved = !added && Boolean(removed) && !e.kind;
     // 다른 주소로 넘어가던 페이지의 예전 '변경'은 넘어간 곳의 문구(10-31: kia.com/us/en/ev4 → 기아 미국 홈페이지) — C
-    const tier = e.redirectNote ? 'C' : e.scope === 'page' ? 'A' : 'C';
+    const tier = e.redirectNote ? 'C' : e.scope === 'page' ? (onlyRemoved ? 'B' : 'A') : 'C';
     const what = e.kind === 'moved' ? ` 페이지 넘어감 → ${e.movedTo}(차종 페이지 내림·판매 중단·개편 가능성)`
       : e.kind === 'opened' ? ` 페이지 열림(전에는 ${e.openedFrom}(으)로 넘어가던 주소 — 출시 준비 신호일 수 있음)${added ? `: ${added}` : ''}`
-      : ` 문구 변화${added ? `: + ${added}` : ''}${e.redirectNote ? ` — ${e.redirectNote}` : ''}`;
+      : ` 문구 변화${added || removed ? `: ${[added && `+ ${added}`, removed && `− ${removed}`].filter(Boolean).join(' · ')}` : ''}${onlyRemoved ? '(빠지기만 함 — 배너 교체·연식 변경일 수 있음)' : ''}${e.redirectNote ? ` — ${e.redirectNote}` : ''}`;
     push(tier, W['page-watch'], { kind: e.scope === 'site' ? '사이트 공통 문구' : e.kind === 'moved' ? '페이지 넘어감' : e.kind === 'opened' ? '페이지 열림' : '페이지 문구',
       id: `${e.pageId}:${e.detectedAt}`, date: e.detectedAt, company: e.company, fact: `${e.label ?? e.pageId}${e.scope === 'site' ? ' [사이트 공통]' : ''}${what}`, url: e.url,
       check: e.scope === 'page' && tier === 'A' && !e.kind ? pageHint(e, added) : undefined });
