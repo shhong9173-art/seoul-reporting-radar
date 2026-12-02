@@ -881,7 +881,7 @@ test('page_changes shows before/after lines from the private page-watch feed', a
   assert.match(r.text, /− 가격: \$26,900 \* Starting MSRP\(근처 차명 ELANTRA\)/);  // 가격 줄에 페이지에서 그 앞 차명(10-31)
   assert.match(r.text, /\+ 가격: \$27,600 \* Starting MSRP\(근처 차명 ELANTRA\)/);
   const rt = await call('radar_today', { hours: 336 }, { path: `/mcp/${TOKEN}`, env });
-  assert.match(rt.text, /현대차 미국 아이오닉6 N 문구 변화: \+ Coming Spring 2027 \/ extremely limited availability \/ \$27,600 \* Starting MSRP\(근처 차명 ELANTRA\)/);
+  assert.match(rt.text, /현대차 미국 아이오닉6 N 문구 변화: \+ Coming Spring 2027 \/ extremely limited availability \/ \$27,600 \* Starting MSRP\(근처 차명 ELANTRA\) · − Coming 2026 \/ \$26,900 \* Starting MSRP\(근처 차명 ELANTRA\)\n/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=336', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-10-27T00:00:00Z') })).json();
   assert.deepEqual(items.items.find((x) => x.watch === '해외 공식 페이지')?.check?.terms, ['아반떼', '가격', '미국']);  // 근처 차명으로 질의
   assert.match(r.text, /현대차 미국 아이오닉6 N: Coming Spring 2027 · extremely limited availability/);
@@ -900,7 +900,10 @@ test('page_changes: a redirected page is not a failure, moved/opened are events,
       { pageId: 'kia-us-ev9', scope: 'page', kind: 'moved', company: '기아', label: '기아 미국 EV9', url: 'https://www.kia.com/us/en/ev9', detectedAt: now, baselineSource: '직전 확인',
         movedTo: 'https://www.kia.com/us/en/vehicles', added: {}, removed: { price: ['$54,900'] } },
       { pageId: 'genesis-gv90', scope: 'page', kind: 'opened', company: '제네시스', label: '제네시스 미국 GV90', url: 'https://www.genesis.com/us/en/gv90', detectedAt: now,
-        baselineSource: 'x', openedFrom: 'https://www.genesis.com/us/en/home', added: { timing: ['Coming Spring 2027'] }, removed: {} }] };
+        baselineSource: 'x', openedFrom: 'https://www.genesis.com/us/en/home', added: { timing: ['Coming Spring 2027'] }, removed: {} },
+      // 12-02 운영: 빠지기만 한 변화(제네시스 미국 홈 '2026 Genesis GV80'·'Starting MSRP $57,700') — 빠진 줄을 적고 B
+      { pageId: 'genesis-us-home', scope: 'page', company: '현대차(제네시스)', label: '제네시스 미국 홈', url: 'https://www.genesis.com/us/en/home', detectedAt: now,
+        baselineSource: '직전 확인', added: {}, removed: { price: ['Starting MSRP $57,700'], model: ['2026 Genesis GV80'] }, priceModels: { 'starting msrp $57,700': 'GV80' } }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/page-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = await call('page_changes', {}, opts);
   assert.match(t.text, /페이지 2\/2 열림/);
@@ -914,6 +917,8 @@ test('page_changes: a redirected page is not a failure, moved/opened are events,
   assert.match(a, /제네시스 미국 GV90 페이지 열림\(전에는 https:\/\/www\.genesis\.com\/us\/en\/home\(으\)로 넘어가던 주소 — 출시 준비 신호일 수 있음\): Coming Spring 2027/);
   assert.doesNotMatch(a, /기아 미국 EV4/);
   assert.match(r.text.split('[C · ')[1], /기아 미국 EV4 문구 변화: \+ STARTING AT \$ 22,390 — 이 주소는/);
+  assert.doesNotMatch(a, /제네시스 미국 홈/);
+  assert.match(r.text.split('[B · ')[1].split('[C · ')[0], /제네시스 미국 홈 문구 변화: − Starting MSRP \$57,700\(근처 차명 GV80\) \/ 2026 Genesis GV80\(빠지기만 함 — 배너 교체·연식 변경일 수 있음\)/);
 });
 
 test('partner_filings reads ASX and EDGAR items from the private feed', async () => {
