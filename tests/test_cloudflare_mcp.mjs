@@ -6725,6 +6725,12 @@ test('조용한 0건: 정상 응답인데 원천이 두 번 연달아 0줄·급�
   assert.equal(run(sat, [{ source: C, status: 'ok', returned: 0, restDay: true }]).silent, undefined);      // 토요일에 잡힌 의심은 내림
   const weekday = seq(C, [5, 5, 5, 5, 0, 0]);
   assert.equal(run(weekday, [{ source: C, status: 'ok', returned: 0, restDay: true }]).silent.length, 1);  // 평일에 잡힌 의심은 이어 감
+  // 12-02: 감시가 0줄이 맞다고 확인한 실행(노동위 달력에도 그날 회의 없음 — quietOk)은 이력에 안 넣고 의심을 내린다
+  const quiet = run(weekday, [{ source: C, status: 'ok', returned: 0, quietOk: '달력에도 오늘 회의 없음' }]);
+  assert.equal(quiet.silent, undefined);
+  assert.deepEqual(quiet.hist[C], [0, 0, 5, 5, 5, 5]);
+  assert.equal([0, 0].reduce((rw) => run(rw, [{ source: C, status: 'ok', returned: 0, quietOk: 'x' }]), seq(C, [5, 5, 5, 5])).silent, undefined);
+  assert.equal(run(seq(C, [5, 5, 5, 5, 0]), [{ source: C, status: 'ok', returned: 0, calendarToday: 3 }]).silent.length, 1);   // 달력엔 회의가 있는데 0줄 — 의심
   // 저장: 원래 글자는 그대로 두고 끝에 덧붙인다(파이썬 감시가 다시 읽을 때 1.0 → 1처럼 바뀌지 않게) → radar_today 수집 상태
   const opts = PRIVATE();
   const post = async (n, at) => {

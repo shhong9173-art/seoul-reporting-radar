@@ -207,6 +207,7 @@ class Run(unittest.TestCase):
         self.assertEqual(doc["seen"]["06:2611101000000000001:1"], "20261110@20261103")
         gb = next(c for c in doc["checks"] if c["source"] == "경북지방노동위원회")
         self.assertEqual((gb["returned"], gb["calendar"], "note" in gb), (1, 4, False))
+        self.assertEqual((gb["calendarToday"], "quietOk" in gb), (2, False))   # 달력 오늘 회의 2건(첫 화면 칸과 같은 회의 포함)
         self.assertEqual(doc["counts"]["ahead"], 1)
         # 다음 날: 남은 회의(11-05)를 읽고, 미리 읽은 회의는 회의일 전이라 다시 안 읽는다
         calls.clear()
@@ -300,6 +301,27 @@ class Run(unittest.TestCase):
         doc = w.run(NOW, None, get=site()[0], sleep=lambda s: None, holidays=frozenset())
         self.assertFalse(any(c.get("restDay") for c in doc["checks"]))
         self.assertTrue(w.rest_day(dt.datetime(2026, 12, 25, 9, 0, tzinfo=KST)))  # 저장소 공휴일 파일(성탄절)
+
+    def test_quiet_widget_confirmed_by_calendar(self):
+        # 12-02 운영: 인천·전북 첫 화면이 평일 아침 두 번 0줄 → '형식 변경 의심'. 신선한 달력에도 그날 회의가 없으면 quietOk(형식 감시에 안 셈)
+        stamp = NOW.isoformat()
+        row = lambda mid, ymd, cmit: {"mtgId": mid, "mtgSn": "1", "mtgYmd": ymd, "cmitCd": cmit, "title": "심판회의"}  # noqa: E731
+        browser = {"schema": "kr_labor_browser/v1", "commissions": [
+            {"commission": "인천지방노동위원회", "fetchedAt": stamp, "rows": [row("2611051000000000002", "20261105", "08")]},   # 이틀 뒤 회의만
+            {"commission": "전북지방노동위원회", "fetchedAt": stamp, "rows": [row("2611031000000000003", "20261103", "11")]},   # 오늘 회의 있음
+            {"commission": "강원지방노동위원회", "fetchedAt": (NOW - dt.timedelta(hours=40)).isoformat(), "rows": []}]}       # 오래된 달력
+        doc = w.run(NOW, None, get=site()[0], sleep=lambda s: None, browser=browser, holidays=frozenset())
+        by = {c["source"]: c for c in doc["checks"]}
+        self.assertEqual((by["인천지방노동위원회"]["returned"], by["인천지방노동위원회"]["calendarToday"], by["인천지방노동위원회"].get("quietOk")),
+                         (0, 0, "달력에도 오늘 회의 없음"))
+        self.assertEqual((by["전북지방노동위원회"]["calendarToday"], "quietOk" in by["전북지방노동위원회"]), (1, False))   # 달력엔 있는데 0줄 — 의심 그대로
+        self.assertNotIn("quietOk", by["강원지방노동위원회"])        # 오래된 달력으로는 판단 안 함
+        self.assertNotIn("quietOk", by["충북지방노동위원회"])        # 달력 없음
+        self.assertNotIn("note", by["인천지방노동위원회"])            # '5건 상한' 표시(note)와 섞지 않는다
+        sat = dt.datetime(2026, 11, 7, 9, 0, tzinfo=KST)
+        doc = w.run(sat, None, get=site()[0], sleep=lambda s: None, browser={**browser, "commissions": [dict(browser["commissions"][0], fetchedAt=sat.isoformat())]},
+                    holidays=frozenset())
+        self.assertNotIn("quietOk", next(c for c in doc["checks"] if c["source"] == "인천지방노동위원회"))   # 쉬는 날은 restDay가 맡는다
 
     def test_cap_and_failures_are_marked(self):
         get, _ = site(five=True, fail=("/nlrc/seoul/main.do",))
