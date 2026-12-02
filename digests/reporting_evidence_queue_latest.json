@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-02T17:44:33+09:00",
+  "generatedAt": "2026-12-03T02:57:44+09:00",
   "status": "reporter_evidence_queue_not_exclusive",
   "sourceCoverage": "partial_source_coverage_not_zero_news",
   "sourceHealth": {
     "officialEvents": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-02T16:58:05+09:00",
+      "generatedAt": "2026-12-02T17:44:36+09:00",
       "rows": 9,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
@@ -16,8 +16,8 @@
     },
     "dartBeat": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-02T17:43:47+09:00",
-      "rows": 93,
+      "generatedAt": "2026-12-03T02:53:26+09:00",
+      "rows": 90,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
       "uninspectedRelevantDetails": 0
@@ -31,7 +31,7 @@
     },
     "metrics": {
       "status": "source_snapshot_checked",
-      "generatedAt": "2026-12-02T13:17:52+09:00",
+      "generatedAt": "2026-12-03T02:54:48+09:00",
       "rows": 42,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
@@ -59,30 +59,30 @@
     }
   },
   "countsByEvidenceTier": {
-    "new_official_receipt_review": 9,
+    "new_official_receipt_review": 8,
     "new_official_list_heading_review": 0,
     "verified_historical_investment_delta": 3,
     "verified_historical_numeric_delta": 42,
     "issuer_only_correction_unverified_original": 2,
-    "older_public_contract_reference": 0,
+    "older_public_contract_reference": 1,
     "unlinked_correction_text_followup": 0
   },
   "sourceDateWindow": {
-    "recentFrom": "2026-11-30",
-    "through": "2026-12-02"
+    "recentFrom": "2026-12-01",
+    "through": "2026-12-03"
   },
-  "checkedOfficialRecentCandidates": 9,
+  "checkedOfficialRecentCandidates": 8,
   "recentOfficialTitleOnlyCount": 0,
-  "todayOnlyCount": 9,
-  "historicalResearchCount": 47,
+  "todayOnlyCount": 8,
+  "historicalResearchCount": 48,
   "unlinkedHistoryTextMatchCount": 0,
   "correctionHistorySourceGate": "reviewed_unlinked_candidates_only",
   "totalRows": 56,
   "excluded": {
     "invalid_original_identity": 0,
-    "old_and_not_relevant": 0,
+    "old_and_not_relevant": 1,
     "unverified_correction": 0,
-    "same_receipt_merged": 4
+    "same_receipt_merged": 2
   },
   "confirmedScoops": 0,
   "approvedArticles": 0,
@@ -309,45 +309,6 @@
         "같은 사안의 기존 보도 전문 및 최초 공표 시각 확인",
         "기업의 이미 발표한 실적·판매·공시 사실과 실제 영향 확인"
       ]
-    },
-    {
-      "id": "new_official_receipt_review:DART:20261130800764",
-      "tier": "new_official_receipt_review",
-      "tierLabel": "최근 공식 접수 확인·본문 검증 전",
-      "company": "두산에너빌리티",
-      "title": "두산에너빌리티 · 고양창릉복합 발전소 일괄 설치조건부 구매 (공시 원문)",
-      "officialDocumentDate": "2026-11-30",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "공식 DART 원문 표 확인: 고양창릉복합 발전소 일괄 설치조건부 구매 · 계약금액 541,818,181,819원 · 상대 한국남부발전(주). 실제 외부 신규고객 수주·출하·매출 실현은 미확인.",
-      "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800764"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "동일 계약 보도 기사 전문·첫 공시 날짜 확인",
-        "공시 표상 계약상대·관계·금액·기간 확인",
-        "공개된 최종 고객 자료와 발행법인 구분",
-        "내부 공급망 변경·장래 매출은 추정하지 않음"
-      ],
-      "officialTableTermsRetrieved": true,
-      "verifiedOfficialTableFields": {
-        "contract_subject": "고양창릉복합 발전소 일괄 설치조건부 구매",
-        "contract_amount": "541,818,181,819",
-        "counterparty": "한국남부발전(주)",
-        "supply_region": "경기도 고양시",
-        "contract_start": "2027-01-02",
-        "contract_end": "2029-12-31"
-      },
-      "inGroupCounterpartyPerIssuerFiling": false,
-      "externalNewCustomerVerified": false,
-      "actualShipmentsVerified": false,
-      "pressIndexNoHitsIsNotNoCoverage": true,
-      "editorialPriority": "new_official_filing_manual_review"
     },
     {
       "id": "verified_historical_investment_delta:20261116001028:변압기 철심공장",
@@ -1520,6 +1481,30 @@
         "최초 원공시 번호·정정 이력의 같은 계약 여부",
         "원공시/직전 정정문의 계약조건 전후 실제 비교",
         "동일 사건 기존 기사 전문·기업 공개 답변 확인"
+      ]
+    },
+    {
+      "id": "older_public_contract_reference:DART:20261130800764",
+      "tier": "older_public_contract_reference",
+      "tierLabel": "이전 공식 계약 공시 참고자료",
+      "company": "두산에너빌리티",
+      "title": "두산에너빌리티 · 단일판매ㆍ공급계약체결",
+      "officialDocumentDate": "2026-11-30",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "이미 접수된 공식 계약 공시. 상세 상대방·계약금액·현지 출하·기업 영향과 기존 보도는 별도 확인.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800764"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "원 공시 계약 상대방·계약금액·기간 확인",
+        "기존 언론 기사와 같은 계약인지 기사 전문 검증",
+        "해당 기업의 공개 사업부 자료 중 실제 실적 반영 확인"
       ]
     }
   ]
