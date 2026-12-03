@@ -1,7 +1,7 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-03T07:45:04+09:00",
- "windowStart": "2026-11-03",
+ "generatedAt": "2026-12-04T06:51:55+09:00",
+ "windowStart": "2026-11-04",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
  "status": "complete",
@@ -367,8 +367,8 @@
    "company": "영풍",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 12,
-   "rowsInWindow": 0
+   "rowsReturned": 13,
+   "rowsInWindow": 1
   },
   {
    "company": "영풍",
@@ -584,8 +584,8 @@
    "company": "OCI",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 4,
-   "rowsInWindow": 2
+   "rowsReturned": 3,
+   "rowsInWindow": 0
   },
   {
    "company": "OCI",
@@ -726,8 +726,27 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 39,
+ "count": 38,
  "items": [
+  {
+   "company": "영풍",
+   "team": "철강·비철",
+   "kind": "대량보유(5%)",
+   "date": "2026-12-03",
+   "receiptNo": "20261203000018",
+   "reporter": "영풍개발",
+   "reportType": "일반",
+   "shares": 10387237.0,
+   "sharesChange": 23180.0,
+   "ratio": 56.42,
+   "ratioChange": 0.13,
+   "reason": "특별관계자 제외",
+   "tags": [
+    "[사유: 특별관계자]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261203000018"
+  },
   {
    "company": "현대모비스",
    "team": "자동차",
@@ -1373,38 +1392,6 @@
    "tags": [],
    "routine": true,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261105000483"
-  },
-  {
-   "company": "OCI",
-   "team": "화학·소재",
-   "kind": "임원·주요주주",
-   "date": "2026-11-03",
-   "receiptNo": "20261103000224",
-   "reporter": "이상미",
-   "role": "비등기임원 상무보",
-   "shares": 6.0,
-   "sharesChange": 6.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261103000224"
-  },
-  {
-   "company": "OCI",
-   "team": "화학·소재",
-   "kind": "임원·주요주주",
-   "date": "2026-11-03",
-   "receiptNo": "20261103000230",
-   "reporter": "문상식",
-   "role": "비등기임원 상무보",
-   "shares": 93.0,
-   "sharesChange": 93.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261103000230"
   }
  ],
  "rules": [
