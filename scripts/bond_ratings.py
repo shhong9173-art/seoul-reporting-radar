@@ -32,8 +32,8 @@ SCHEMA = "bond_ratings/v1"
 OUT = ROOT / "digests" / "bond_ratings_latest.json"
 LOOKBACK_DAYS = 400
 DOC_BUDGET = 20
-# 읽기 규칙이 바뀌면 올린다 — 앞 결과의 parser가 다르면 원문을 다시 읽는다(12-04 v2: 보증기관 칸·'회사명 | 평정등급' 표 머리·영문 전망)
-PARSER = 2
+# 읽기 규칙이 바뀌면 올린다 — 앞 결과의 parser가 다르면 원문을 다시 읽는다(12-04 v2: 보증기관 칸·'회사명 | 평정등급' 표 머리·영문 전망, v3: 원문 전체 보증 문구)
+PARSER = 3
 HEAD = 60000          # '평가의 결과' 칸을 못 찾을 때만 앞부분을 본다
 # 12-04 확인(dart_find_text): 제1부 '다. 평가의 결과' 표가 '평 정 사 | 평정등급 | 등급의 정의 | 등급전망(Rating Outlook) | NICE신용평가㈜ | AAA | …'
 # (롯데케미칼 20260722000570·20260420000489), '평정사 | 평정등급 | 등급의 정의 | Outlook | 한국신용평가(주) | AA0 | …'(현대제철 20260112000464) 꼴이다.
@@ -48,6 +48,9 @@ GUARANTEE = re.compile(r"지급보증을\s*제공|(?<!무)보증\s*사채|자체
 # 12-04 첫 운영: 금호타이어 제16-1·16-2회(20260413002809)를 보증 사채로 잘못 걸렀다 — 요약정보 '보증을 받은 경우 | 보증기관 | -'(보증 없음)가
 # 신고서가 직접 적은 칸이다. 이 칸이 있으면 이것으로 정하고(값이 '-'면 무보증), 없을 때만 평정 사유 글로 본다
 GUARANTOR = re.compile(r"보증을\s*받은\s*경우\s*\|?\s*보증\s*기관\s*\|?\s*([^\s|]+)")
+# 12-04 셋째 실행: 롯데케미칼 64회 원문에는 '보증기관' 칸이 없고(dart_find_text 23개 장 전부), 평정등급을 표 머리로 넓힌 뒤 앞쪽 '평가의 결과'를
+# 집으면서 평정 사유 2000자 안에서 보증 문구를 놓쳤다 — 이 사채 자체의 보증을 말하는 문구는 원문 전체에서 찾는다
+GUARANTEE_DOC = re.compile(r"사채\s*보증\s*약정에\s*근거하여\s*발행|원리금\s*상환에\s*대한\s*지급보증을\s*제공함에\s*따라|자체적인\s*신용등급으로\s*보기는?\s*어려")
 SERIES = re.compile(r"제\s*(\d+(?:-\d+)?)\s*회")
 BOND_SERIES = re.compile(r"제\s*(\d+(?:-\d+)?)\s*회(?:\s*및\s*제\s*[\d-]+\s*회)?\s*(?:무보증|보증)?\s*(?:공모|사모)?\s*(?:회사채|사채)")
 PAUSE = 0.5
@@ -100,12 +103,12 @@ def bond_meta(text):
     a = locate(text)
     f = GUARANTOR.search(text)
     if a is None:
-        return {"guaranteed": bool(f and f.group(1) not in ("-", "－", "해당사항없음")), "series": ""}
+        return {"guaranteed": bool(f.group(1) not in ("-", "－", "해당사항없음")) if f else bool(GUARANTEE_DOC.search(text)), "series": ""}
     m = SERIES.search(text[a: a + 200]) or BOND_SERIES.search(text[max(0, a - 1500): a])
     if f:
         guaranteed = f.group(1) not in ("-", "－", "해당사항없음")
     else:
-        guaranteed = bool(GUARANTEE.search(text[max(0, a - 2000): a]))
+        guaranteed = bool(GUARANTEE.search(text[max(0, a - 2000): a]) or GUARANTEE_DOC.search(text))
     return {"guaranteed": guaranteed, "series": m.group(1) if m else ""}
 
 
