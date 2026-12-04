@@ -33,6 +33,10 @@ OUT = ROOT / "digests" / "beat_calendar_latest.json"
 LIST_API = "https://opendart.fss.or.kr/api/list.json"
 UA = {"User-Agent": "seoul-reporting-radar (newsroom research; beat calendar)"}
 LOOKBACK_DAYS = 45     # 이 기간에 낸 공시의 앞날 일정
+# 12-04 첫 실행(push, 건수만): 일정 공시 대부분이 지난 IR(3분기 실적 설명회)이라 원문 예산 30건이 지난 일정에 쓰였고, 지난 일정은 결과에서
+# 빠져 다음 실행에 또 읽혔다(날짜 못 읽은 공시 27건 = 대부분 '아직 안 읽음'). 이제 읽은 공시는 날짜가 지났어도 접수번호 캐시에 남기고,
+# 원문은 새 접수부터 읽는다. 파서가 바뀌면(PARSER) 날짜 못 읽은 것만 다시 읽는다
+PARSER = 2
 AHEAD_DAYS = 400       # 고정 일정을 펼치는 범위(다가오는 5·10단위 주년을 1년 넘게 본다)
 DOC_BUDGET = 30        # 한 실행에 여는 원문 수(앞서 읽은 접수번호는 다시 안 연다)
 PAUSE = 0.4
@@ -231,6 +235,8 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
             base = {"rcept": rcept, "company": show_name(name), "kind": k, "report": r.get("report_nm", ""),
                     "filed": filed.isoformat(), "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}"}
             old = prev.get(rcept)
+            if old and old.get("parser") != PARSER and not old.get("date"):
+                old = None                      # 파서가 바뀌었으면 날짜 못 읽은 공시는 다시 읽는다
             if old and (old.get("date") or old.get("triesLeft", 1) <= 0):
                 out_f.append({**old, **{k2: base[k2] for k2 in ("company", "kind", "report", "filed", "url")}})
                 cached += 1
@@ -250,25 +256,26 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
             got = parse_event_date(text, k, filed)
             if got:
                 d, hhmm, quote = got
-                out_f.append({**base, "date": d, "time": hhmm, "quote": quote, "purpose": purpose_of(text) if k == "IR" else ""})
+                out_f.append({**base, "date": d, "time": hhmm, "quote": quote, "purpose": purpose_of(text) if k == "IR" else "", "parser": PARSER})
             else:
                 unparsed += 1
-                out_f.append({**base, "date": None, "note": "원문에서 일정 날짜를 못 읽음 — 원문 확인", "triesLeft": 0})
+                out_f.append({**base, "date": None, "note": "원문에서 일정 날짜를 못 읽음 — 원문 확인", "triesLeft": 0, "parser": PARSER})
             sleep(PAUSE)
+        pending = sum(1 for f in out_f if f.get("note", "").startswith("원문 아직 안 읽음"))
         checks.append({"source": "DART 공시 원문(일정 날짜)", "status": "partial" if docfail else "ok",
-                       "read": read, "cached": cached, "unparsed": unparsed, "failed": docfail})
+                       "read": read, "cached": cached, "unparsed": unparsed, "failed": docfail, "pending": pending})
         filings_out = out_f
     else:
         checks.append({"source": "DART 출입처 공시 목록", "status": "unset" if not key else "failed",
                        "error": "DART_API_KEY 없음" if not key else "고유번호 없음"})
         filings_out = list((previous or {}).get("filingEvents", []))
     keep_from = add_days(today, -KEEP_PAST_DAYS).isoformat()
-    filings_out = [f for f in filings_out if (f.get("date") or f.get("filed", "")) >= keep_from or not f.get("date")]
+    # 접수번호 캐시: 날짜가 지난 일정 공시도 LOOKBACK 동안 남긴다(빼면 다음 실행에 또 읽는다) — 화면 일정에서만 뺀다
     filings_out = [f for f in filings_out if f.get("filed", "") >= add_days(today, -LOOKBACK_DAYS).isoformat()]
     seen = set()
     for f in sorted(filings_out, key=lambda x: x.get("rcept", ""), reverse=True):
         # 같은 회의를 소집결의·소집공고·정정으로 여러 번 낸다 — 회사·종류·날짜가 같으면 가장 새 공시 하나만
-        if f.get("date") and (f["company"], f["kind"], f["date"]) not in seen:
+        if f.get("date") and f["date"] >= keep_from and (f["company"], f["kind"], f["date"]) not in seen:
             seen.add((f["company"], f["kind"], f["date"]))
             title = {"IR": "기업설명회(IR)", "실적 발표 예정": "실적 발표 예정(공시 예고)", "주총": "주주총회"}[f["kind"]]
             if f["kind"] == "주총" and "임시" in f.get("report", ""):
@@ -283,7 +290,10 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
     return {"schema": SCHEMA, "generatedAt": now.isoformat(timespec="seconds"), "status": status,
             "window": {"from": keep_from, "to": add_days(today, AHEAD_DAYS).isoformat()},
             "counts": {"events": len(events), "fixed": sum(1 for e in events if e["source"] in ("고정 일정(출처 확인)", "법령 계산")),
-                       "filings": sum(1 for f in filings_out if f.get("date")), "undated": sum(1 for f in filings_out if not f.get("date"))},
+                       "filings": sum(1 for f in filings_out if f.get("date") and f["date"] >= keep_from),
+                       "past": sum(1 for f in filings_out if f.get("date") and f["date"] < keep_from),
+                       "undated": sum(1 for f in filings_out if not f.get("date") and not f.get("note", "").startswith("원문 아직 안 읽음")),
+                       "pending": sum(1 for f in filings_out if f.get("note", "").startswith("원문 아직 안 읽음"))},
             "checks": checks, "events": events, "filingEvents": filings_out,
             "excluded": spec.get("excluded", []),
             "rules": ["회사 일정은 바뀔 수 있다(IR·주총 연기) — 공시에 적힌 날짜만 쓴다.",
@@ -329,7 +339,8 @@ def main():
     if missing:
         doc["unresolvedCompanies"] = missing
     c = doc["counts"]
-    print(f"::notice title=beat-calendar::일정 {c['events']}건(고정 {c['fixed']} · 공시 {c['filings']} · 날짜 못 읽은 공시 {c['undated']}) · "
+    print(f"::notice title=beat-calendar::일정 {c['events']}건(고정 {c['fixed']} · 앞날 공시 {c['filings']}) · 지난 일정 공시 {c['past']} · "
+          f"날짜 못 읽은 공시 {c['undated']} · 원문 아직 안 읽음 {c['pending']} · "
           + " · ".join(f"{x['source']} {x['status']}" for x in doc["checks"]))
     if a.annotate_only:
         return 0

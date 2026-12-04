@@ -325,7 +325,9 @@ test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로
       { id: 'old', date: '2026-10-20', kind: '주총', company: '기아', title: '주주총회', url: 'https://x', source: 'DART' },
     ],
     filingEvents: [{ rcept: '20261020800999', company: 'LG화학', kind: 'IR', report: '기업설명회(IR)개최(안내공시)', filed: '2026-10-20', date: null,
-      url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261020800999', note: '원문에서 일정 날짜를 못 읽음 — 원문 확인' }] };
+      url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261020800999', note: '원문에서 일정 날짜를 못 읽음 — 원문 확인' },
+      { rcept: '20261023800888', company: '기아', kind: 'IR', report: '기업설명회(IR)개최(안내공시)', filed: '2026-10-23', date: null,
+        url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261023800888', note: '원문 아직 안 읽음(다음 실행)', triesLeft: 3 }] };
   const labor = { notices: [{ day: '2026-10-29', time: '14:00', tier: 'A', company: 'SK이노베이션', commissionName: '중앙노동위원회', meeting: '2차조정회의',
     caseNo: '2026조정138', caseName: '에스케이이노베이션 노동쟁의 조정신청사건', url: 'https://www.nlrc.go.kr/x' }] };
   const c = calendarRows(cal, labor, NOW.getTime());
@@ -338,7 +340,8 @@ test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로
   assert.match(t, /- 10-29\(목\) 14:00 · 노동위 · SK이노베이션 · 중앙노동위원회 2차조정회의 · 사건 2026조정138/);
   assert.match(t, /- 11-05\(목\) · 기일 · 포스코홀딩스·포스코 · 어느 명예회장 기일 15주기〔5·10단위〕/);
   assert.match(t, /다가오는 5·10단위: 2027-03-27 LG그룹 창립기념일 80주년/);
-  assert.match(t, /날짜를 못 읽은 일정 공시 1건\(원문 확인\): LG화학 「기업설명회\(IR\)개최\(안내공시\)」/);
+  assert.match(t, /날짜를 못 읽은 일정 공시 1건\(원문 확인\): LG화학 「기업설명회\(IR\)개최\(안내공시\)」/);   // '아직 안 읽음'은 따로(12-04)
+  assert.match(t, /원문 아직 안 읽은 일정 공시 1건 — 다음 실행에 읽는다/);
   assert.equal(calendarRows(cal, labor, NOW.getTime(), 'LG화학').rows.length, 0);
   // 오래된 달력·일부 실패·못 읽음
   const stale = calendarLines(calendarRows({ ...cal, generatedAt: '2026-10-24T07:20:00+09:00',

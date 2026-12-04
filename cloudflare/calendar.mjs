@@ -36,8 +36,11 @@ export function calendarRows(cal, labor, nowMs, q = '') {
   // 다가오는 5·10단위 주년(달력 범위 밖, 1년 안) — 기획 기사 준비용
   const yearEnd = addDays(today, 365);
   const big = missing ? [] : cal.events.filter((e) => e.round && e.date > last && e.date <= yearEnd && has(q, e.company, e.title)).slice(0, 4);
-  const undated = missing ? [] : (cal.filingEvents ?? []).filter((f) => !f.date && has(q, f.company, f.report));
-  return { rows, big, undated, missing, ageH, today, last, checks: missing ? [] : cal.checks ?? [] };
+  // 12-04: '원문 아직 안 읽음'(실행당 원문 예산)은 날짜를 못 읽은 것과 따로 센다
+  const waiting = (f) => String(f.note ?? '').startsWith('원문 아직 안 읽음');
+  const undated = missing ? [] : (cal.filingEvents ?? []).filter((f) => !f.date && !waiting(f) && has(q, f.company, f.report));
+  const pending = missing ? 0 : (cal.filingEvents ?? []).filter((f) => !f.date && waiting(f) && has(q, f.company, f.report)).length;
+  return { rows, big, undated, pending, missing, ageH, today, last, checks: missing ? [] : cal.checks ?? [] };
 }
 
 function rowLine(r) {
@@ -59,6 +62,7 @@ export function calendarLines(c, { limit = 12 } = {}) {
   for (const r of c.rows.slice(0, limit)) out.push(rowLine(r));
   if (c.rows.length > limit) out.push(`… 남은 ${c.rows.length - limit}건(company로 좁히기)`);
   if (c.big.length) out.push(`   다가오는 5·10단위: ${c.big.map((e) => `${e.date} ${e.title} ${e.nLabel}`).join(' · ')}`);
+  if (c.pending) out.push(`   원문 아직 안 읽은 일정 공시 ${c.pending}건 — 다음 실행에 읽는다(그 일정은 아직 이 칸에 없을 수 있음)`);
   if (c.undated.length) out.push(`   날짜를 못 읽은 일정 공시 ${c.undated.length}건(원문 확인): ${c.undated.slice(0, 3).map((f) => `${f.company} 「${f.report}」(${f.filed}) ${f.url}`).join(' · ')}`);
   return out;
 }
