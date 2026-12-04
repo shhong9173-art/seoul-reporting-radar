@@ -161,6 +161,37 @@ class Doc2026(unittest.TestCase):
         self.assertEqual(read, ["20260901000001"])
         self.assertEqual([p["name"] for p in doc2["companies"][0]["current"]["people"]], ["신학철", "김동춘", "성 김"])
 
+    def test_none_stated_in_report(self):
+        # 12-04 둘째 실행: 현대위아 반기보고서는 '라. 보수지급금액 5억원 이상 보수현황 | 당반기 중 개인별 보수로 5억원 이상을 지급받은 이사는 없습니다.'
+        text = ("라. 보수지급금액 5억원 이상 보수현황 | 당반기 중 개인별 보수로 5억원 이상을 지급받은 이사는 없습니다. | (단위 : 백만원, 천주) | 이름 | "
+                "사업연도 | 직위 | 보수총액 | 보수총액 중주식기준보상 지급액 | 마. 산정기준 및 방법")
+        self.assertEqual(ep.doc_people(text), [])
+        self.assertTrue(ep.doc_none(text))
+        self.assertFalse(ep.doc_none(DOC26))
+        self.assertTrue(ep.doc_none("라. 보수지급금액 5억원 이상 보수현황 | - 해당사항 없음 |"))
+        self.assertFalse(ep.doc_none("주식매수선택권 행사가격이 5억원 이상인 경우는 없습니다"))   # 이사·임원 말이 없으면 '없음'으로 보지 않는다
+
+        def get(url, params=None, **kw):
+            if url.endswith("list.json"):
+                return ok([{"rcept_no": "20260814002618", "report_nm": "반기보고서 (2026.06)"}])
+            if params["bsns_year"] == "2026" and ("Pay" in url or "Indvdl" in url):
+                return NONE
+            return DATA.get((url.rsplit("/", 1)[-1], params["bsns_year"]), NONE)
+        read = []
+
+        def documents(_get, _key, rcept):
+            read.append(rcept)
+            return [text]
+        doc = ep.build("k", year=2026, report="11012", get=get, sleep=lambda s: None, codes=[("자동차", "현대위아", "1")], documents=documents)
+        c = doc["companies"][0]
+        self.assertTrue(c["current"]["noneStated"])
+        self.assertEqual((c["current"]["tablesRead"], c["current"]["people"]), (["원문 표(당기)"], []))
+        self.assertEqual([p["name"] for p in c["diff"]["gone"]], ["갑", "을", "정"])
+        self.assertEqual(doc["leads"], [])
+        doc2 = ep.build("k", year=2026, report="11012", get=get, sleep=lambda s: None, codes=[("자동차", "현대위아", "1")], documents=documents, previous=doc)
+        self.assertEqual(read, ["20260814002618"])           # 다음 실행은 저장된 '없음'을 쓴다
+        self.assertTrue(doc2["companies"][0]["current"]["noneStated"])
+
     def test_table_unreadable_is_recorded(self):
         def get(url, params=None, **kw):
             if url.endswith("list.json"):

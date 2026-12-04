@@ -45,7 +45,11 @@ UA = {"User-Agent": "seoul-reporting-radar (newsroom research; exec pay)"}
 # 2026년 반기보고서 원문 표는 서식이 바뀌었다(LG화학 20260814002655: '1. 개인별 보수지급금액 (단위 : 백만원, 주) 이름 | 사업연도 | 직위 |
 # 보수총액 | 보수총액 중 주식기준보상 지급액 | …' — 한 사람마다 당기·전기·전전기 줄). API가 새 서식을 아직 안 담는 것으로 보인다(가설) —
 # API가 비면 보고서 원문 표의 '당기' 줄을 읽는다. '전기'·'전전기'는 연간이라 반기와 비교하지 않는다(전년 같은 보고서는 API로)
-PAY_HEAD = re.compile(r"개인별\s*보수\s*지급\s*금액")
+# 12-04 둘째 실행: 현대위아(20260814002618)는 '라. 보수지급금액 5억원 이상 보수현황 | 당반기 중 개인별 보수로 5억원 이상을 지급받은 이사는 없습니다.'
+# — 표 이름이 달랐고 '없다'를 원문이 직접 적었다. 이런 회사를 '표 못 읽음'으로 두지 않고 '5억 이상 없음(원문 명시)'으로 적는다
+PAY_HEAD = re.compile(r"개인별\s*보수\s*지급\s*금액|보수\s*지급\s*금액\s*5\s*억\s*원?\s*이상")
+PAY_NONE = re.compile(r"5\s*억\s*원?\s*이상[^.|]{0,30}?(?:이사|임원|감사)[^.|]{0,10}?(?:없습니다|없음)"
+                      r"|5\s*억\s*원?\s*이상\s*(?:보수\s*)?현황\s*\|?\s*(?:-\s*)?(?:해당\s*사항\s*(?:이\s*)?없|없음)")
 PAY_END = re.compile(r"산정\s*기준\s*및\s*방법")
 UNIT = re.compile(r"단위\s*:\s*(백만원|천원|원)")
 MULT = {"백만원": 1_000_000, "천원": 1_000, "원": 1}
@@ -100,6 +104,11 @@ def doc_people(text):
     return out
 
 
+def doc_none(text):
+    """보고서가 '5억원 이상 받은 이사(임원)는 없다'고 직접 적었는가."""
+    return bool(PAY_NONE.search(text or ""))
+
+
 def report_rcept(get, code, year, report, *, sleep):
     """그 보고서(반기 YYYY.06·사업보고서 YYYY.12)의 접수번호 — 정정본이 있으면 가장 늦은 것. 못 찾으면 None."""
     tag = f"({year}.06)" if report == "11012" else f"({year}.12)"
@@ -146,7 +155,10 @@ def year_record(code, year, report, *, get, sleep, doc_reader=None):
             except Exception as e:  # noqa: BLE001
                 errs.append(f"원문 표 {getattr(e, 'reason', type(e).__name__)}")
                 got = None
-            if got:
+            if got == "none":
+                tables.append(("원문 표(당기)", []))
+                rec["noneStated"] = True
+            elif got:
                 tables.append(("원문 표(당기)", got))
             elif got is not None:
                 errs.append("원문 표 '개인별 보수지급금액' 당기 줄 못 읽음")
@@ -225,7 +237,8 @@ def build(key, *, year, report, now=None, get=None, sleep=time.sleep, codes=None
         for c in previous.get("companies") or []:
             cur = c.get("current") or {}
             if cur.get("rcept") and "원문 표(당기)" in (cur.get("tablesRead") or []):
-                cache[cur["rcept"]] = [{"nm": p["name"], "ofcps": p["position"], "amount": p["amount"]} for p in cur.get("people") or []]
+                cache[cur["rcept"]] = "none" if cur.get("noneStated") else [
+                    {"nm": p["name"], "ofcps": p["position"], "amount": p["amount"]} for p in cur.get("people") or []]
     if doc_reader is None:
         from dart_counterparty_watch import plain  # noqa: E402
         if documents is None:
@@ -236,7 +249,8 @@ def build(key, *, year, report, now=None, get=None, sleep=time.sleep, codes=None
                 return cache[rcept]
             text = " ".join(plain(d) for d in documents(base, key, rcept))
             sleep(0.5)
-            return doc_people(text)
+            rows = doc_people(text)
+            return rows if rows else ("none" if doc_none(text) else [])
     rows = []
     for team, name, code in codes:
         rows.append(company(name, team, code, year, report, get=keyed, sleep=sleep, doc_reader=doc_reader))
@@ -292,10 +306,11 @@ def main():
     doc = build(key, year=year, report=report, codes=codes, previous=previous)
     doc["unresolvedCompanies"] = unresolved
     c = doc["counts"]
-    src = sum(1 for x in doc["companies"] if "원문 표(당기)" in (x["current"].get("tablesRead") or []))
+    src = sum(1 for x in doc["companies"] if "원문 표(당기)" in (x["current"].get("tablesRead") or []) and not x["current"].get("noneStated"))
+    none = sum(1 for x in doc["companies"] if x["current"].get("noneStated"))
     api = sum(1 for x in doc["companies"] if x["current"].get("tablesRead") and "원문 표(당기)" not in x["current"]["tablesRead"])
     print(f"::notice title=exec-pay::{doc['period']['label']} · 제출 {c['filed']} · 미제출 {c['not_filed']} · 실패 {c['failed']} · 후보 {len(doc['leads'])}"
-          f" · 보수 표 API {api}곳 · 원문 표 {src}곳 · 표 없음 {len(doc['companies']) - api - src}곳")
+          f" · 보수 표 API {api}곳 · 원문 표 {src}곳 · 원문에 '5억 이상 없음' {none}곳 · 표 못 읽음 {len(doc['companies']) - api - src - none}곳")
     if a.annotate_only:
         return 0
     if c["failed"] * 2 > max(1, len(codes)):
