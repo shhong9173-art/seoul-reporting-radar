@@ -40,6 +40,22 @@ class Parse(unittest.TestCase):
         # '무보증사채'는 보증 사채가 아니다
         self.assertFalse(br.bond_meta("본 사채는 무보증사채입니다. " + UNSECURED)["guaranteed"])
 
+    def test_first_live_run_cases(self):
+        # 12-04 첫 운영(18:12): 고려아연 — 표 머리 '회사명 | 평정등급', 금호타이어 — 보증기관 칸 '-'인데 평정 사유 글 때문에 보증 사채로 걸림
+        korea_zinc = ("마. 본사채의 신용등급 … 제14회 무보증 공모사채에 대한 신용등급을 결정하기 위해 2개 신용평가기관으로부터 평정을 실시했습니다. "
+                      "신용평가의 결과 및 정의는 다음과 같습니다. 회사명 | 평정등급 | 등급의 정의 | 전망(Outlook) | 한국신용평가(주) | AA0 | "
+                      "원리금 지급확실성이 매우 높지만 상위등급에 비해 다소 열위한 요소가 있음 | Stable | NICE신용평가(주) | AA0 | 같은 정의 | 안정적 | ")
+        self.assertEqual(br.ratings_in(korea_zinc), {"한신평": {"grade": "AA", "outlook": "안정적"}, "NICE": {"grade": "AA", "outlook": "안정적"}})
+        self.assertEqual(br.bond_meta(korea_zinc)["series"], "14")
+        kumho = ("보증을 받은 경우 | 보증기관 | - | 지분증권과 연계된 경우 | 행사대상증권 | - | … 계열회사에 지급보증을 제공하고 있어 … "
+                 "제16-1회 및 제16-2회 보증 공모사채에 대하여 … 다. 평가의 결과 평정사 | 평정등급 | 등급의 정의 | 평정요지 | 한국신용평가(주) | A+(안정적) | "
+                 "원리금 지급확실성이 높지만 | - 글로벌 사업기반 | NICE신용평가(주) | A0(긍정적) | 원리금 지급확실성이 높지만 |")
+        self.assertFalse(br.bond_meta(kumho)["guaranteed"])
+        self.assertEqual(br.ratings_in(kumho), {"한신평": {"grade": "A+", "outlook": "안정적"}, "NICE": {"grade": "A", "outlook": "긍정적"}})
+        lotte = "보증을 받은 경우 | 보증기관 | (주)국민은행 외 3 | 지분증권과 연계된 경우 | " + GUARANTEED
+        self.assertTrue(br.bond_meta(lotte)["guaranteed"])
+        self.assertTrue(br.bond_meta(lotte.replace(" | ", " "))["guaranteed"])
+
     def test_no_table_means_unread_not_zero(self):
         self.assertEqual(br.ratings_in("신용평가 관련 내용 없음"), {})
 
@@ -123,13 +139,16 @@ class Build(unittest.TestCase):
         self.assertEqual(doc["status"], "partial")
         # 다음 실행: 읽은 것은 다시 읽지 않는다
         seen = []
-        prev = {"filings": [{"rcept": "20260101000001", "company": "현대제철", "ratings": {"한신평": {"grade": "AA", "outlook": ""}}}]}
+        prev = {"filings": [{"rcept": "20260101000001", "parser": br.PARSER, "company": "현대제철", "ratings": {"한신평": {"grade": "AA", "outlook": ""}}},
+                            {"rcept": "20260102000002", "parser": 1, "company": "현대제철", "guaranteed": True, "ratings": {"한신평": {"grade": "AAA", "outlook": ""}}}]}
 
         def documents2(_get, _key, rcept):
             seen.append(rcept)
             return [UNSECURED]
         doc2 = br.build("k", now=NOW, get=get, sleep=lambda *_: None, codes={"현대제철": "1"}, previous=prev, documents=documents2)
         self.assertNotIn("20260101000001", seen)
+        self.assertIn("20260102000002", seen)        # 옛 읽기 규칙(parser 1)으로 읽은 것은 다시 읽는다
+        self.assertNotIn("guaranteed", {x["rcept"]: x for x in doc2["filings"]}["20260102000002"])
         self.assertEqual(len(doc2["filings"]), 3)
 
     def test_no_key_keeps_previous_and_says_unset(self):
