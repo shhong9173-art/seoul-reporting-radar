@@ -149,6 +149,34 @@ class Build(unittest.TestCase):
         self.assertTrue(any(e["id"] == "dart:20261203800111" for e in doc["events"]))
         self.assertEqual(doc["status"], "partial")
 
+    def test_past_filings_stay_in_cache_and_are_not_reread(self):
+        # 12-04 첫 실행: 지난 IR이 결과에서 빠져 다음 실행에 또 읽혔다 — 접수번호 캐시에 남기고 화면 일정에서만 뺀다
+        get, documents, opened = self.fake()
+        later = dt.datetime(2026, 12, 13, 9, 0, tzinfo=KST)
+        first = bc.build("k", now=later, get=get, sleep=lambda s: None, codes={"현대자동차": "001"}, spec=SPEC, documents=documents)
+        self.assertIn("20261203800111", [f["rcept"] for f in first["filingEvents"]])
+        self.assertEqual(first["counts"]["past"], 1)
+        get2, documents2, opened2 = self.fake()
+        bc.build("k", now=later, get=get2, sleep=lambda s: None, codes={"현대자동차": "001"}, spec=SPEC, documents=documents2, previous=first)
+        self.assertEqual(opened2, [])
+
+    def test_budget_pending_is_counted_apart_and_parser_change_rereads(self):
+        get, documents, opened = self.fake()
+        old_budget = bc.DOC_BUDGET
+        bc.DOC_BUDGET = 1
+        try:
+            doc = bc.build("k", now=NOW, get=get, sleep=lambda s: None, codes={"현대자동차": "001", "LG화학": "002"}, spec=SPEC, documents=documents)
+        finally:
+            bc.DOC_BUDGET = old_budget
+        self.assertEqual(len(opened), 1)
+        self.assertEqual(doc["counts"]["pending"], 3)
+        self.assertEqual(doc["counts"]["undated"], 0)
+        full = bc.build("k", now=NOW, get=get, sleep=lambda s: None, codes={"현대자동차": "001", "LG화학": "002"}, spec=SPEC, documents=documents)
+        stale = {**full, "filingEvents": [{**f, "parser": 1} for f in full["filingEvents"]]}
+        get3, documents3, opened3 = self.fake()
+        bc.build("k", now=NOW, get=get3, sleep=lambda s: None, codes={"현대자동차": "001", "LG화학": "002"}, spec=SPEC, documents=documents3, previous=stale)
+        self.assertEqual(opened3, ["20261128800555"])        # 옛 파서로 날짜 못 읽은 것만 다시 연다
+
     def test_past_events_drop_after_two_days(self):
         get, documents, _ = self.fake()
         later = dt.datetime(2026, 12, 13, 9, 0, tzinfo=KST)
