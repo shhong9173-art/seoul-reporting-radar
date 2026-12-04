@@ -1,6 +1,6 @@
 {
  "schema": "exec_pay/v1",
- "generatedAt": "2026-12-04T18:23:57+09:00",
+ "generatedAt": "2026-12-04T18:51:55+09:00",
  "period": {
   "year": 2026,
   "report": "11012",
@@ -405,8 +405,11 @@
    "current": {
     "year": 2026,
     "rcept": "20260814002618",
+    "noneStated": true,
     "people": [],
-    "tablesRead": [],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 28,
      "total": 4546000000,
@@ -415,10 +418,7 @@
     "employees": {
      "count": 2878,
      "avg": 46443363
-    },
-    "errors": [
-     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
-    ]
+    }
    },
    "prior": {
     "year": 2025,
@@ -469,7 +469,44 @@
      "avg": 43713782
     }
    },
-   "diff": {},
+   "diff": {
+    "new": [],
+    "gone": [
+     {
+      "name": "정재욱",
+      "position": "사장",
+      "amount": 1937000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "이도진",
+      "position": "상무",
+      "amount": 1123000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "이준녕",
+      "position": "상무",
+      "amount": 910000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "김종혁",
+      "position": "상무",
+      "amount": 649000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "이정욱",
+      "position": "상무",
+      "amount": 548000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [],
+    "gap": 3.4,
+    "gapPrior": 6.1
+   },
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814002618"
   },
   {
@@ -1619,8 +1656,11 @@
    "current": {
     "year": 2026,
     "rcept": "20260814003722",
+    "noneStated": true,
     "people": [],
-    "tablesRead": [],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 41,
      "total": 3320000000,
@@ -1629,10 +1669,7 @@
     "employees": {
      "count": null,
      "avg": null
-    },
-    "errors": [
-     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
-    ]
+    }
    },
    "prior": {
     "year": 2025,
@@ -1652,7 +1689,11 @@
      "avg": null
     }
    },
-   "diff": {},
+   "diff": {
+    "new": [],
+    "gone": [],
+    "bigChange": []
+   },
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003722"
   },
   {
