@@ -1,6 +1,6 @@
 {
  "schema": "bond_ratings/v1",
- "generatedAt": "2026-12-04T18:12:31+09:00",
+ "generatedAt": "2026-12-04T18:39:28+09:00",
  "status": "complete",
  "checks": [
   {
@@ -20,6 +20,7 @@
  "filings": [
   {
    "rcept": "20261008000679",
+   "parser": 2,
    "company": "GS",
    "report": "증권신고서(채무증권)",
    "filed": "2026-10-08",
@@ -34,23 +35,36 @@
      "outlook": "안정적"
     }
    },
+   "series": "21-2",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
    "changeText": ""
   },
   {
    "rcept": "20260929000558",
+   "parser": 2,
    "company": "고려아연",
    "report": "증권신고서(채무증권)",
    "filed": "2026-09-29",
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260929000558",
-   "ratings": {},
+   "ratings": {
+    "한신평": {
+     "grade": "AA",
+     "outlook": "안정적"
+    },
+    "NICE": {
+     "grade": "AA",
+     "outlook": "안정적"
+    }
+   },
+   "series": "14",
    "firstSeen": "2026-12-04T18:12:31+09:00",
-   "note": "원문 '평가의 결과' 표에서 등급을 못 읽음 — 원문 확인",
-   "triesLeft": 0
+   "change": "first",
+   "changeText": ""
   },
   {
    "rcept": "20260910000506",
+   "parser": 2,
    "company": "대한전선",
    "report": "증권신고서(채무증권)",
    "filed": "2026-09-10",
@@ -69,12 +83,14 @@
      "outlook": "안정적"
     }
    },
+   "series": "155-1",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
    "changeText": ""
   },
   {
    "rcept": "20260722000570",
+   "parser": 2,
    "company": "롯데케미칼",
    "report": "증권신고서(채무증권)",
    "filed": "2026-07-22",
@@ -89,14 +105,24 @@
      "outlook": "안정적"
     }
    },
-   "guaranteed": true,
    "series": "64",
    "firstSeen": "2026-12-04T18:12:31+09:00",
-   "change": "guaranteed",
-   "changeText": "지급보증 사채 — 보증 기관 신용도로 받은 등급(회사 자체 등급 아님), 비교 안 함"
+   "change": "same",
+   "changeText": "",
+   "prevRatings": {
+    "한기평": {
+     "grade": "AAA",
+     "outlook": "안정적"
+    },
+    "NICE": {
+     "grade": "AAA",
+     "outlook": "안정적"
+    }
+   }
   },
   {
    "rcept": "20260615000382",
+   "parser": 2,
    "company": "세아제강",
    "report": "증권신고서(채무증권)",
    "filed": "2026-06-15",
@@ -104,19 +130,21 @@
    "ratings": {
     "한신평": {
      "grade": "A+",
-     "outlook": ""
+     "outlook": "안정적"
     },
     "NICE": {
      "grade": "A+",
-     "outlook": ""
+     "outlook": "안정적"
     }
    },
+   "series": "9",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
    "changeText": ""
   },
   {
    "rcept": "20260420000489",
+   "parser": 2,
    "company": "롯데케미칼",
    "report": "증권신고서(채무증권)",
    "filed": "2026-04-20",
@@ -131,14 +159,14 @@
      "outlook": "안정적"
     }
    },
-   "guaranteed": true,
    "series": "63",
    "firstSeen": "2026-12-04T18:12:31+09:00",
-   "change": "guaranteed",
-   "changeText": "지급보증 사채 — 보증 기관 신용도로 받은 등급(회사 자체 등급 아님), 비교 안 함"
+   "change": "first",
+   "changeText": ""
   },
   {
    "rcept": "20260417000676",
+   "parser": 2,
    "company": "HL만도",
    "report": "증권신고서(채무증권)",
    "filed": "2026-04-17",
@@ -157,12 +185,14 @@
      "outlook": "안정적"
     }
    },
+   "series": "17-1",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
    "changeText": ""
   },
   {
    "rcept": "20260413002809",
+   "parser": 2,
    "company": "금호타이어",
    "report": "증권신고서(채무증권)",
    "filed": "2026-04-13",
@@ -177,13 +207,14 @@
      "outlook": "긍정적"
     }
    },
-   "guaranteed": true,
+   "series": "16-1",
    "firstSeen": "2026-12-04T18:12:31+09:00",
-   "change": "guaranteed",
-   "changeText": "지급보증 사채 — 보증 기관 신용도로 받은 등급(회사 자체 등급 아님), 비교 안 함"
+   "change": "first",
+   "changeText": ""
   },
   {
    "rcept": "20260223003530",
+   "parser": 2,
    "company": "세아홀딩스",
    "report": "증권신고서(채무증권)",
    "filed": "2026-02-23",
@@ -191,19 +222,21 @@
    "ratings": {
     "한기평": {
      "grade": "A",
-     "outlook": ""
+     "outlook": "안정적"
     },
     "NICE": {
      "grade": "A",
-     "outlook": ""
+     "outlook": "안정적"
     }
    },
+   "series": "23-1",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
    "changeText": ""
   },
   {
    "rcept": "20260130000723",
+   "parser": 2,
    "company": "HD현대오일뱅크",
    "report": "증권신고서(채무증권)",
    "filed": "2026-01-30",
@@ -222,12 +255,14 @@
      "outlook": ""
     }
    },
+   "series": "132-1",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
    "changeText": ""
   },
   {
    "rcept": "20260112000464",
+   "parser": 2,
    "company": "현대제철",
    "report": "증권신고서(채무증권)",
    "filed": "2026-01-12",
@@ -242,6 +277,7 @@
      "outlook": "안정적"
     }
    },
+   "series": "142-2",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
    "changeText": ""
@@ -286,6 +322,26 @@
     "outlook": "안정적"
    }
   },
+  "고려아연": {
+   "한신평": {
+    "grade": "AA",
+    "outlook": "안정적"
+   },
+   "NICE": {
+    "grade": "AA",
+    "outlook": "안정적"
+   }
+  },
+  "금호타이어": {
+   "한신평": {
+    "grade": "A+",
+    "outlook": "안정적"
+   },
+   "NICE": {
+    "grade": "A",
+    "outlook": "긍정적"
+   }
+  },
   "대한전선": {
    "한기평": {
     "grade": "A",
@@ -300,24 +356,34 @@
     "outlook": "안정적"
    }
   },
+  "롯데케미칼": {
+   "한신평": {
+    "grade": "AAA",
+    "outlook": "안정적"
+   },
+   "NICE": {
+    "grade": "AAA",
+    "outlook": "안정적"
+   }
+  },
   "세아제강": {
    "한신평": {
     "grade": "A+",
-    "outlook": ""
+    "outlook": "안정적"
    },
    "NICE": {
     "grade": "A+",
-    "outlook": ""
+    "outlook": "안정적"
    }
   },
   "세아홀딩스": {
    "한기평": {
     "grade": "A",
-    "outlook": ""
+    "outlook": "안정적"
    },
    "NICE": {
     "grade": "A",
-    "outlook": ""
+    "outlook": "안정적"
    }
   },
   "현대제철": {
