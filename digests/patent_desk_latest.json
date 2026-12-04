@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-04T08:34:51+09:00",
-  "officialSourceGeneratedAt": "2026-12-04T08:34:02+09:00",
-  "deepSourceGeneratedAt": "2026-12-04T08:34:39+09:00",
-  "storySourceGeneratedAt": "2026-12-04T08:34:43+09:00",
-  "claimSourceGeneratedAt": "2026-12-04T08:34:51+09:00",
+  "generatedAt": "2026-12-04T19:47:29+09:00",
+  "officialSourceGeneratedAt": "2026-12-04T19:46:39+09:00",
+  "deepSourceGeneratedAt": "2026-12-04T19:47:19+09:00",
+  "storySourceGeneratedAt": "2026-12-04T19:47:22+09:00",
+  "claimSourceGeneratedAt": "2026-12-04T19:47:29+09:00",
   "claimSnapshotConsistent": true,
-  "candidateCount": 157,
-  "newsSearched": 118,
-  "newsAttempted": 118,
-  "newsIncomplete": 0,
-  "newsNotAttempted": 39,
+  "candidateCount": 185,
+  "newsSearched": 129,
+  "newsAttempted": 130,
+  "newsIncomplete": 1,
+  "newsNotAttempted": 55,
   "claim1Checked": 1,
-  "historyTitleSearched": 26,
+  "historyTitleSearched": 30,
   "replayExcluded": 0,
   "shortlistCount": 5,
   "shortlist": [
@@ -1130,12 +1130,12 @@
       "priorWithin35Days": [],
       "olderSameTitle": {
         "state": "searched_same_title_only",
-        "queryComplete": true,
+        "queryComplete": false,
         "matches": [],
-        "status": "동일 제목 공보 미확인(다른 명칭의 선행기술은 검증 전)"
+        "status": "미검색"
       },
       "claim1Review": {
-        "state": "official_claim1_lookup_incomplete",
+        "state": "not_checked",
         "verified": false,
         "claim1Excerpt": null,
         "comparisons": [],
@@ -2713,67 +2713,6 @@
       "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
     },
     {
-      "publicationNumber": "1020260161121",
-      "publicationDate": "20261106",
-      "reportingTitleDraft": "기아·현대자동차·전남대학교산학협력단, '스위칭 제어 커패시터를 이용하는 양방향 무선 충전 시스템 및 방법' 공동출원",
-      "title": "스위칭 제어 커패시터를 이용하는 양방향 무선 충전 시스템 및 방법",
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "outsideBeatCoApplicants": [
-        "전남대학교산학협력단"
-      ],
-      "topic": "배터리·전동화",
-      "sourceAbstractExcerpt": "전기차의 충전을 위한 전력 송신/수신 장치가 개시된다. 장치는 일차 코일 또는 이차 코일을 포함하고, 인덕터-커패시터-커패시터 보상 회로를 포함하고, 인덕터-커패시터-커패시터 보상 회로는 적어도 하나 이상의 스위칭 제어 커패시터 보상 회로를 포함할 수 있다.",
-      "sourceRank": 56,
-      "evidencePriorityScore": 65,
-      "priorWithin35Days": [],
-      "olderSameTitle": {
-        "state": "searched_same_title_only",
-        "queryComplete": false,
-        "matches": [],
-        "status": "미검색"
-      },
-      "claim1Review": {
-        "state": "not_checked",
-        "verified": false,
-        "claim1Excerpt": null,
-        "comparisons": [],
-        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
-      },
-      "mediaReview": {
-        "state": "index_no_hits_not_proof",
-        "attempted": true,
-        "checked": true,
-        "searchComplete": true,
-        "queryCount": 3,
-        "hits": 0,
-        "articleEvidence": [],
-        "searchErrors": 0,
-        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
-      },
-      "humanEditorialDecision": "not_reviewed",
-      "retrospectiveKnownCase": false,
-      "cautionFlags": [],
-      "deskStatus": "research_first_company_reply_missing",
-      "questions": [
-        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
-        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
-        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
-        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
-      ],
-      "pitchOutlineDraft": [
-        "공식 공개공보 1020260161121 / 공개일 20261106 / 출원인 현대자동차주식회사, 기아 주식회사, 전남대학교산학협력단",
-        "발명명칭 '스위칭 제어 커패시터를 이용하는 양방향 무선 충전 시스템 및 방법' 및 공식 초록(청구항 별도 검증)",
-        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
-      ],
-      "scoopConfirmed": false,
-      "companyResponsesVerified": false,
-      "publicationNoveltyConfirmed": false,
-      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
-    },
-    {
       "publicationNumber": "1020260168745",
       "publicationDate": "20261127",
       "reportingTitleDraft": "기아·현대자동차·주식회사 케이씨씨글라스, '접합 글라스' 공동출원",
@@ -3674,6 +3613,67 @@
       "pitchOutlineDraft": [
         "공식 공개공보 1020260160503 / 공개일 20261106 / 출원인 현대자동차주식회사, 기아 주식회사, 광성기업 주식회사",
         "발명명칭 '패널 및 이를 포함하는 리튬이차전지용 배터리 팩' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260161121",
+      "publicationDate": "20261106",
+      "reportingTitleDraft": "기아·현대자동차·전남대학교산학협력단, '스위칭 제어 커패시터를 이용하는 양방향 무선 충전 시스템 및 방법' 공동출원",
+      "title": "스위칭 제어 커패시터를 이용하는 양방향 무선 충전 시스템 및 방법",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [
+        "전남대학교산학협력단"
+      ],
+      "topic": "배터리·전동화",
+      "sourceAbstractExcerpt": "전기차의 충전을 위한 전력 송신/수신 장치가 개시된다. 장치는 일차 코일 또는 이차 코일을 포함하고, 인덕터-커패시터-커패시터 보상 회로를 포함하고, 인덕터-커패시터-커패시터 보상 회로는 적어도 하나 이상의 스위칭 제어 커패시터 보상 회로를 포함할 수 있다.",
+      "sourceRank": 56,
+      "evidencePriorityScore": 60,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "index_no_hits_not_proof",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 3,
+        "hits": 0,
+        "articleEvidence": [],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_company_reply_missing",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260161121 / 공개일 20261106 / 출원인 현대자동차주식회사, 기아 주식회사, 전남대학교산학협력단",
+        "발명명칭 '스위칭 제어 커패시터를 이용하는 양방향 무선 충전 시스템 및 방법' 및 공식 초록(청구항 별도 검증)",
         "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
       ],
       "scoopConfirmed": false,
@@ -6961,6 +6961,301 @@
       "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
     },
     {
+      "publicationNumber": "1020260170244",
+      "publicationDate": "20261201",
+      "reportingTitleDraft": "기아·현대자동차, '차량 중량 추정 장치 및 이를 이용한 차량 중량 추정 방법' 공동출원",
+      "title": "차량 중량 추정 장치 및 이를 이용한 차량 중량 추정 방법",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "자율주행·차량제어",
+      "sourceAbstractExcerpt": "본 발명은 차량에서 부수적 추가 센서를 사용하지 않고, CAN 데이터 중 토크 정보와 가속도 데이터를 이용하여 현재의 차량 무게를 추정할 수 있는 장치 및 방법에 관한 것이다. 본 발명에 따른 차량 중량 추정 장치는 부정확한 매개 변수를 산출하는 대신 실제 차량 시험을 통해 획득한 CAN 데이터 중 중량 변화와 상관성이 높은 구동…",
+      "sourceRank": 47,
+      "evidencePriorityScore": 51,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "index_no_hits_not_proof",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 2,
+        "hits": 0,
+        "articleEvidence": [],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_company_reply_missing",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260170244 / 공개일 20261201 / 출원인 현대자동차주식회사, 기아 주식회사",
+        "발명명칭 '차량 중량 추정 장치 및 이를 이용한 차량 중량 추정 방법' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260170487",
+      "publicationDate": "20261201",
+      "reportingTitleDraft": "기아·현대자동차, '이젝터 노즐 구조' 공동출원",
+      "title": "이젝터 노즐 구조",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "차체·교통약자 접근성",
+      "sourceAbstractExcerpt": "본 개시는 이젝터 노즐구조에 관한 것으로서, 본 개시의 일 실시 예에 따른 이젝터 노즐구조는 하우징, 상기 하우징에 위치되는 제1 유로, 상기 제1 유로에 인접하여 위치되는 제2 유로, 상기 제1 유로와 상기 제2 유로 사이에 위치되는 도어를 포함하고, 상기 도어는 상기 제1 유로 및 상기 제2 유로를 선택적으로 유체연결시키는 특…",
+      "sourceRank": 47,
+      "evidencePriorityScore": 51,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "index_no_hits_not_proof",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 2,
+        "hits": 0,
+        "articleEvidence": [],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_company_reply_missing",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260170487 / 공개일 20261201 / 출원인 현대자동차주식회사, 기아 주식회사",
+        "발명명칭 '이젝터 노즐 구조' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260171145",
+      "publicationDate": "20261201",
+      "reportingTitleDraft": "기아·현대자동차, '착좌 위치 제안 방법 및 장치' 공동출원",
+      "title": "착좌 위치 제안 방법 및 장치",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "자율주행·차량제어",
+      "sourceAbstractExcerpt": "착좌 위치 제안을 위한 방법 및 장치를 개시한다. 본 개시의 일 측면에 의하면, 차량에 탑재된 장치에 의해 수행되는 방법으로서, 상기 차량의 주행경로에 대한 정보를 인식하고; 상기 차량의 하나 이상의 미점유 좌석을 인식하고; 상기 주행경로에 대한 정보를 기초로 각 미점유 좌석의 승차감 저해 요소를 인식하고; 상기 승차감 저해 요소…",
+      "sourceRank": 47,
+      "evidencePriorityScore": 51,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "index_no_hits_not_proof",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 2,
+        "hits": 0,
+        "articleEvidence": [],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_company_reply_missing",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260171145 / 공개일 20261201 / 출원인 현대자동차주식회사, 기아 주식회사",
+        "발명명칭 '착좌 위치 제안 방법 및 장치' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260171146",
+      "publicationDate": "20261201",
+      "reportingTitleDraft": "기아·현대자동차, '후진보조 방법 및 장치' 공동출원",
+      "title": "후진보조 방법 및 장치",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "자율주행·차량제어",
+      "sourceAbstractExcerpt": "후진보조 방법 및 장치를 개시한다. 본 개시의 일 측면에 의하면, 후진보조 방법에 있어서, 차량의 주행환경 정보 및 주행경로 정보 중 적어도 하나에 기초하여, 후진보조 기능의 활성화가 필요한지 여부를 판단하는 과정; 상기 후진보조 기능의 활성화가 필요하다고 판단된 경우, 상기 후진보조 기능의 활성화 여부를 선택할 수 있는 인터페이…",
+      "sourceRank": 47,
+      "evidencePriorityScore": 51,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "index_no_hits_not_proof",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 2,
+        "hits": 0,
+        "articleEvidence": [],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_company_reply_missing",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260171146 / 공개일 20261201 / 출원인 현대자동차주식회사, 기아 주식회사",
+        "발명명칭 '후진보조 방법 및 장치' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260171147",
+      "publicationDate": "20261201",
+      "reportingTitleDraft": "기아·현대자동차, '기억주차에 기반한 자율주차 방법 및 장치' 공동출원",
+      "title": "기억주차에 기반한 자율주차 방법 및 장치",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "자율주행·차량제어",
+      "sourceAbstractExcerpt": "기억주차에 기반한 자율주차 방법 및 장치에 관한 것이다. 본 개시의 일 측면에 의하면, 차량의 자율주차를 위한 방법에 있어서, 저장된 기억경로에 차량이 진입한 것이라고 판단하면, 기억주차를 개시하는 과정; 차량이 저장된 기억경로를 추종하는 중에, 저장된 기억경로 상에 존재하는 장애물을 탐지하는 과정; 탐지된 장애물을 회피하기 위한…",
+      "sourceRank": 47,
+      "evidencePriorityScore": 51,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "index_no_hits_not_proof",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 2,
+        "hits": 0,
+        "articleEvidence": [],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_company_reply_missing",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260171147 / 공개일 20261201 / 출원인 현대자동차주식회사, 기아 주식회사",
+        "발명명칭 '기억주차에 기반한 자율주차 방법 및 장치' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
       "publicationNumber": "1020260163673",
       "publicationDate": "20261117",
       "reportingTitleDraft": "현대모비스·한국과학기술원, '가상 영상 실사화 방법 및 장치' 공동출원",
@@ -8124,6 +8419,209 @@
       "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
     },
     {
+      "publicationNumber": "1020260171431",
+      "publicationDate": "20261203",
+      "reportingTitleDraft": "포스코, '강 제품의 제조방법 및 강 제조 시스템' 특허 공개",
+      "title": "강 제품의 제조방법 및 강 제조 시스템",
+      "coveredCompanies": [
+        "포스코"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "제조공정·자동화",
+      "sourceAbstractExcerpt": "본 발명에 따르면, 아크로로 제조된 저탄소 용탕을 래들에서 탈황제 또는 가탄제로 1차 처리하고 기계적으로 교반한 후, 전로에서 탈탄하여 용강을 제조하고, 2차 처리 후 주조 및 압연하여 강 제품을 제조하는 방법 및 시스템을 제공할 수 있다.",
+      "sourceRank": 44,
+      "evidencePriorityScore": 48,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "index_no_hits_not_proof",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 2,
+        "hits": 0,
+        "articleEvidence": [],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_company_reply_missing",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260171431 / 공개일 20261203 / 출원인 주식회사 포스코",
+        "발명명칭 '강 제품의 제조방법 및 강 제조 시스템' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260170644",
+      "publicationDate": "20261201",
+      "reportingTitleDraft": "기아·현대자동차, '차량의 열 관리 시스템' 공동출원",
+      "title": "차량의 열 관리 시스템",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "배터리·전동화",
+      "sourceAbstractExcerpt": "차량의 열 관리 시스템이 개시된다. 차량의 열 관리 시스템은 배터리 냉각수 라인을 통해 연결된 배터리, 제1 히터 및 제1 펌프를 포함하는 배터리 냉각수 회로; 전장품 냉각수 라인을 통해 연결된 전장품, 라디에이터 및 제2 펌프를 포함하는 전장품 냉각수 회로; 냉매 라인을 통해 연결된 압축기, 내부 응축기, 제1 팽창 밸브 및 증…",
+      "sourceRank": 47,
+      "evidencePriorityScore": 47,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "indexed_articles_need_review",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 3,
+        "hits": 3,
+        "articleEvidence": [
+          {
+            "headline": "현대차 '美냉각 특허'…전기차 화재 잡는다 - 매일경제",
+            "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE1SMWpqZXQ2R3R3Y3EwTXV0UFVid0VqR0tHeWxkTjdDZEJwT3JablhyMENjRjVjUURXRDhJTTlwcnlWaE1YckstZ09SaURsbXdmVzMtQjB3?oc=5",
+            "publishedAt": "Mon, 12 Jan 2026 08:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          },
+          {
+            "headline": "현대자동차·기아 ‘2026 발명의 날’ 행사 개최 | 뉴스 | 현대자동차그룹 - Hyundai Motor Group",
+            "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxPYkFZQ0hINUVhQmVnM0dWb2MwZmpMcWpoNXFaOVU5RDRHOFl3aW95ZXRkd3hac0VPRHcteXBfcGNzcDRqT1Y5V01uOFBMbG1uUnVwN2pSN21MQXEwUVk3YjhWdXYwMkNHZzNrY3pTNnZNX1lCVUI4UGdoN3E4dnl4T21Eakh4Y2dENmNsbUlhdE5LV0RZN0lF?oc=5",
+            "publishedAt": "Tue, 19 May 2026 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          },
+          {
+            "headline": "현대차·기아, '사내 특허 경연장' 발명의날 행사 개최 - 연합뉴스",
+            "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE9qcWxTQ0dzck9OWDloYlRBbnctQnNaRW5TaW41RDlyNDBXTm1oM25tTmJoYjZYQWVCeloyeW1lTHJINXZ5ZWJJU0lDVmNHODAyUlhrYldDMENFaTDSAWBBVV95cUxOeFUzZTY2TmtheWRiNnFsY0o0QkZZZFFGWUZEVi1pcVM0Y1FLX0NWU2x3ZWJ2RWk4RDY0Nk9qVXhER2x3UGQ4dnRvMmV5ZklKZXdhcVJVUjh5ejYwVkpDcFQ?oc=5",
+            "publishedAt": "Tue, 19 May 2026 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          }
+        ],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_company_reply_missing",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260170644 / 공개일 20261201 / 출원인 현대자동차주식회사, 기아 주식회사",
+        "발명명칭 '차량의 열 관리 시스템' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172191",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "기아·현대자동차·국립공주대학교 산학협력단, '차량의 보상각 산출방법, 차량의 조향 동작 방법 및 차량의 제어 시스템' 공동출원",
+      "title": "차량의 보상각 산출방법, 차량의 조향 동작 방법 및 차량의 제어 시스템",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [
+        "국립공주대학교 산학협력단"
+      ],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "일 실시예에 따르면, 제어장치가 휠을 가지는 차량의 목표 요 모멘트 및 조향 제어의 대상이 되는 복수개의 조향휠의 각 그립마진에 기초하여 상기 복수개의 조향휠의 보상각을 결정하는 보상각결정단계;를 포함하고 상기 보상각은 상기 목표 요 모멘트를 달성하는데 기여되는 제어량으로서, 상기 그립마진의 크기를 고려하여 상기 조향휠에 할당되는…",
+      "sourceRank": 57,
+      "evidencePriorityScore": 46,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "searched_same_title_only",
+        "queryComplete": false,
+        "matches": [],
+        "status": "미검색"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "index_no_hits_not_proof",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 3,
+        "hits": 0,
+        "articleEvidence": [],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_company_reply_missing",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172191 / 공개일 20261204 / 출원인 현대자동차주식회사, 기아 주식회사, 국립공주대학교 산학협력단",
+        "발명명칭 '차량의 보상각 산출방법, 차량의 조향 동작 방법 및 차량의 제어 시스템' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
       "publicationNumber": "1020260165211",
       "publicationDate": "20261119",
       "reportingTitleDraft": "기아·현대자동차·엘에스오토모티브테크놀로지스, '차량용 주행 조작장치' 공동출원",
@@ -9236,20 +9734,41 @@
       "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
     },
     {
-      "publicationNumber": "1020260170244",
-      "publicationDate": "20261201",
-      "reportingTitleDraft": "기아·현대자동차, '차량 중량 추정 장치 및 이를 이용한 차량 중량 추정 방법' 공동출원",
-      "title": "차량 중량 추정 장치 및 이를 이용한 차량 중량 추정 방법",
+      "publicationNumber": "1020260171505",
+      "publicationDate": "20261203",
+      "reportingTitleDraft": "포스코, '전기로 설비 및 전기로 운용 방법' 특허 공개",
+      "title": "전기로 설비 및 전기로 운용 방법",
       "coveredCompanies": [
-        "기아",
-        "현대자동차"
+        "포스코"
       ],
       "outsideBeatCoApplicants": [],
-      "topic": "자율주행·차량제어",
-      "sourceAbstractExcerpt": "본 발명은 차량에서 부수적 추가 센서를 사용하지 않고, CAN 데이터 중 토크 정보와 가속도 데이터를 이용하여 현재의 차량 무게를 추정할 수 있는 장치 및 방법에 관한 것이다. 본 발명에 따른 차량 중량 추정 장치는 부정확한 매개 변수를 산출하는 대신 실제 차량 시험을 통해 획득한 CAN 데이터 중 중량 변화와 상관성이 높은 구동…",
-      "sourceRank": 47,
-      "evidencePriorityScore": 22,
-      "priorWithin35Days": [],
+      "topic": "철강·비철 소재",
+      "sourceAbstractExcerpt": "본 발명은 원료를 용해시킬 수 있는 전기로, 원료를 공급할 수 있도록, 전기로에 연결되는 공급부, 전기로의 배출가스를 공급받고 원료를 예열할 수 있도록, 공급부 상에 배치되고 전기로에 연결되는 예열부, 배출가스를 공급부 측으로 유도할 수 있도록, 예열부의 내부에 배치되며 복수개의 홀을 가지는 유동유도부, 및 홀에 교체장착될 수 있…",
+      "sourceRank": 44,
+      "evidencePriorityScore": 44,
+      "priorWithin35Days": [
+        {
+          "publicationNumber": "1020260164186",
+          "publicationDate": "20261117",
+          "title": "전기로 설비 및 전기로 운용 방법",
+          "titleSimilarity": 1.0,
+          "comparisonScope": "동일 35일 공보 내 발명명칭 문자열 유사: 청구항·우선권/동일패밀리 미확인"
+        },
+        {
+          "publicationNumber": "1020260170090",
+          "publicationDate": "20261201",
+          "title": "전기로 설비 및 전기로 조업방법",
+          "titleSimilarity": 0.846,
+          "comparisonScope": "동일 35일 공보 내 발명명칭 문자열 유사: 청구항·우선권/동일패밀리 미확인"
+        },
+        {
+          "publicationNumber": "1020260166272",
+          "publicationDate": "20261123",
+          "title": "전기로 설비 및 전기로 조업 방법",
+          "titleSimilarity": 0.846,
+          "comparisonScope": "동일 35일 공보 내 발명명칭 문자열 유사: 청구항·우선권/동일패밀리 미확인"
+        }
+      ],
       "olderSameTitle": {
         "state": "not_checked",
         "queryComplete": false,
@@ -9264,16 +9783,45 @@
         "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
       },
       "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
-        "hits": 0,
-        "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+        "state": "indexed_articles_need_review",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 3,
+        "hits": 3,
+        "articleEvidence": [
+          {
+            "headline": "포스코 전기로 준공 '수소·배터리'로 향한다 [특허로 읽는 미래전략②] - MTN 머니투데이방송",
+            "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE1lLWV5UlFZQm1jX2R2Vlhjc0dzcTAxNjRfZ0lpUzJ2SEZHejNpVjNReXRvOERXV21MNmtleHlWQUU3Q1RKcjJpRjJqeGc1NlFSRGRhT3hsalNadlJqZ0tZUzUtX1o?oc=5",
+            "publishedAt": "Mon, 13 Jul 2026 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.33,
+            "samePatentConfirmed": false
+          },
+          {
+            "headline": "포스코, 광양제철소 전기로 가동 초읽기…전기요금 우려는 기우 - 전자신문",
+            "url": "https://news.google.com/rss/articles/CBMiTkFVX3lxTE9VZmg4UmlsbnlBNE9fWkhLa1hxUDJVdGppTzMyVC1IYU1famdtT2RfX3JVSzU4bXhIdS1CcDd3eW94YVdLRHdUZjhacFRxUQ?oc=5",
+            "publishedAt": "Fri, 08 May 2026 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.33,
+            "samePatentConfirmed": false
+          },
+          {
+            "headline": "[이슈] 포스코, 글로벌 자동차강판 특허전서 잇단 성과…아르셀로미탈 독주에 균열 - 철강금속신문",
+            "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE1tMERwTTk4dVZseVVMUHFpdkNwcDVtbUVtWlpzZlZTNXd5VHpsNm9Cc2tLemdvM1lnS0VFZGY1dmIzZEZpN0p3MklDempvZ0dmUTRMSkg1bVEzSE92dzVPNVJqeWQzOWp4UXc?oc=5",
+            "publishedAt": "Thu, 06 Aug 2026 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          }
+        ],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
       },
       "humanEditorialDecision": "not_reviewed",
       "retrospectiveKnownCase": false,
       "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
+      "deskStatus": "research_first_company_reply_missing",
       "questions": [
         "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
         "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
@@ -9281,8 +9829,8 @@
         "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
       ],
       "pitchOutlineDraft": [
-        "공식 공개공보 1020260170244 / 공개일 20261201 / 출원인 현대자동차주식회사, 기아 주식회사",
-        "발명명칭 '차량 중량 추정 장치 및 이를 이용한 차량 중량 추정 방법' 및 공식 초록(청구항 별도 검증)",
+        "공식 공개공보 1020260171505 / 공개일 20261203 / 출원인 주식회사 포스코",
+        "발명명칭 '전기로 설비 및 전기로 운용 방법' 및 공식 초록(청구항 별도 검증)",
         "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
       ],
       "scoopConfirmed": false,
@@ -9291,19 +9839,107 @@
       "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
     },
     {
-      "publicationNumber": "1020260170487",
-      "publicationDate": "20261201",
-      "reportingTitleDraft": "기아·현대자동차, '이젝터 노즐 구조' 공동출원",
-      "title": "이젝터 노즐 구조",
+      "publicationNumber": "1020260172161",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "기아·현대자동차·에스엘, '노면 프로젝션 램프 어셈블리 및 이의 제어 방법' 공동출원",
+      "title": "노면 프로젝션 램프 어셈블리 및 이의 제어 방법",
       "coveredCompanies": [
         "기아",
         "현대자동차"
       ],
-      "outsideBeatCoApplicants": [],
-      "topic": "차체·교통약자 접근성",
-      "sourceAbstractExcerpt": "본 개시는 이젝터 노즐구조에 관한 것으로서, 본 개시의 일 실시 예에 따른 이젝터 노즐구조는 하우징, 상기 하우징에 위치되는 제1 유로, 상기 제1 유로에 인접하여 위치되는 제2 유로, 상기 제1 유로와 상기 제2 유로 사이에 위치되는 도어를 포함하고, 상기 도어는 상기 제1 유로 및 상기 제2 유로를 선택적으로 유체연결시키는 특…",
-      "sourceRank": 47,
-      "evidencePriorityScore": 22,
+      "outsideBeatCoApplicants": [
+        "에스엘 주식회사"
+      ],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "개시된 실시예에 따른 노면 프로젝션 램프 어셈블리는 관통홀이 구비된 브라켓; 일측이 상기 브라켓에 회전 가능하게 구비되고, 상기 관통홀을 통해 빛을 조사하는 광학 모듈; 및 상기 광학 모듈의 타측에 결합되고, 상기 광학 모듈의 타측을 승강시켜 상기 광학 모듈이 빛을 조사하는 에이밍 각도를 조절하는 에이밍 볼트부;를 포함할 수 있다…",
+      "sourceRank": 57,
+      "evidencePriorityScore": 42,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "searched_same_title_only",
+        "queryComplete": false,
+        "matches": [],
+        "status": "미검색"
+      },
+      "claim1Review": {
+        "state": "official_claim1_lookup_incomplete",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "indexed_articles_need_review",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 3,
+        "hits": 3,
+        "articleEvidence": [
+          {
+            "headline": "현대차·기아 5월 중국 특허 170건 확보…한온시스템·ZKW 등 전방위 '기술 동맹' - 더구루",
+            "url": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE9oWjhQRi1OeDk0TjQwVEZnMkZkd2Z1WWE3Rm5VcjVVVGxqeFhVWFJqUDZNT3Y3YVVhR0FSYUZmbVlxRUlXTGlvcXVHMW1jWnZEbkZ3cXpDbUQySW80VFE?oc=5",
+            "publishedAt": "Sat, 06 Jun 2026 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          },
+          {
+            "headline": "에스엘, 아틀라스 바디 모듈 수주 협의 진행... 현대차 로봇 밸류체인 핵심 부상 - 마켓잉크",
+            "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE1OTVllQlBLNExJMEpLNTBXMTJGX2JCOFZuSVhONFktdTM1ZmRtVkNuTGpRMml2eFZpQmFFemZDVFhMd3NtbGRfN2dpOFRvUjZmUFJHcGFZQUtyRlNhajBsMmxMMnZPLW9YYmRKdjZn?oc=5",
+            "publishedAt": "Fri, 22 May 2026 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          },
+          {
+            "headline": "[오늘, 우리 기업은?] 현대차와 함께한 50년...글로벌 기업도 인정한 車부품 회사들 - 반론보도닷컴",
+            "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE5lbFUzZF9pNW5SSmZXZzM2aWRaMzdZcHdUa0Etc2NsdWQ3SktXY3oyQ2RqMHRaS2tTQ0ZycDIwamVhanJvZUFoQkRSU0ZmZ28tTE5sVmFhWjFiVGRYQkNaU0ctWjJMeHBiRzczUtIBcEFVX3lxTE9FYkpCQjctMS1DRVhqTkYxX19rQjQ1bkdTakdUZl9QR3Y2bURNZTBtQ0ItOHdwTXRvbjl1Ry0zLWRhbms0QThxM3JQT05Hc08tUm15X19vZWUtd3hWOWkyUDJjQy1tZnFaSURnbmlhQXc?oc=5",
+            "publishedAt": "Mon, 30 Mar 2026 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          }
+        ],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_company_reply_missing",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172161 / 공개일 20261204 / 출원인 현대자동차주식회사, 기아 주식회사, 에스엘 주식회사",
+        "발명명칭 '노면 프로젝션 램프 어셈블리 및 이의 제어 방법' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260171987",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "기아·현대자동차·피에이치에이, '후드 액추에이터' 공동출원",
+      "title": "후드 액추에이터",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [
+        "피에이치에이 주식회사"
+      ],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "개시된 실시예는 차량의 후드 전단부를 상승시키는 후드 액츄에이터로서, 상기 차량의 차체에 고정 설치되고 내부에 수용공간이 마련된 하우징; 상기 수용공간의 일측에 설치되어 전원이 인가되면 회전 구동하는 웜기어가 구비된 구동모터; 상기 웜기어와 맞물리어 상기 웜기어의 회전 구동에 따라 상기 하우징의 판면 방향을 따라 회전 구동하는 웜…",
+      "sourceRank": 57,
+      "evidencePriorityScore": 37,
       "priorWithin35Days": [],
       "olderSameTitle": {
         "state": "not_checked",
@@ -9319,16 +9955,37 @@
         "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
       },
       "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
-        "hits": 0,
-        "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+        "state": "indexed_articles_need_review",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 3,
+        "hits": 2,
+        "articleEvidence": [
+          {
+            "headline": "피에이치에이(옛 평화정공), 美 부품 공장 설립…'5호' 현대차 조지아 동반진출 - 더구루",
+            "url": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE51dTZNWEJWZ0ZjMlRKd3NtUDhiQW95S0liSTV3MWJHUERSR3JzVXgzZXQ4SkgwM1lrc3BHRGh4OXRiSlB4Rk9BS2taNktRTm84R0p3QWJHUlg1NjIyTVlVdDh3?oc=5",
+            "publishedAt": "Tue, 07 Mar 2023 08:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          },
+          {
+            "headline": "[코스닥 종목 분석] 자동차 도어무빙 시스템 전문 피에이치에이, 가치주 평가에 힘입어 주가 '상승곡선 예고' - 데일리인베스트",
+            "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTE1LU2JaMDE3eVZvakZrQm5YVkxuTEE4MHQtbFk2X3c5aU80QzFMdlBEdEVUTnJqbUpsR2hHdTVnYTktdVY0d0JFbjlGX3NlcFhhTm5Zb0hpX2lVbUgtSmgxa1FhSHJHZWFvRVQ00gFvQVVfeXFMTzhiZWhpelV1S1VKM2FWcUVfX3ZMNlpXVF9GMkJfZW16YTl2S2EyU2pVZ3gwR0RYVVZqR2Q3WUVCU01RR2NoTnhUVTlweXVTeUlIbE9YVVplWXJ0bzFqdUFvRWtDOWlJNk1mamdiUUc0?oc=5",
+            "publishedAt": "Wed, 28 Jul 2021 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          }
+        ],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
       },
       "humanEditorialDecision": "not_reviewed",
       "retrospectiveKnownCase": false,
       "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
+      "deskStatus": "research_first_company_reply_missing",
       "questions": [
         "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
         "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
@@ -9336,8 +9993,8 @@
         "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
       ],
       "pitchOutlineDraft": [
-        "공식 공개공보 1020260170487 / 공개일 20261201 / 출원인 현대자동차주식회사, 기아 주식회사",
-        "발명명칭 '이젝터 노즐 구조' 및 공식 초록(청구항 별도 검증)",
+        "공식 공개공보 1020260171987 / 공개일 20261204 / 출원인 현대자동차주식회사, 기아 주식회사, 피에이치에이 주식회사",
+        "발명명칭 '후드 액추에이터' 및 공식 초록(청구항 별도 검증)",
         "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
       ],
       "scoopConfirmed": false,
@@ -9393,356 +10050,6 @@
       "pitchOutlineDraft": [
         "공식 공개공보 1020260170519 / 공개일 20261201 / 출원인 현대위아 주식회사, 현대모비스 주식회사",
         "발명명칭 '모터 헤어핀 클램프 장치' 및 공식 초록(청구항 별도 검증)",
-        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
-      ],
-      "scoopConfirmed": false,
-      "companyResponsesVerified": false,
-      "publicationNoveltyConfirmed": false,
-      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
-    },
-    {
-      "publicationNumber": "1020260170644",
-      "publicationDate": "20261201",
-      "reportingTitleDraft": "기아·현대자동차, '차량의 열 관리 시스템' 공동출원",
-      "title": "차량의 열 관리 시스템",
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "outsideBeatCoApplicants": [],
-      "topic": "배터리·전동화",
-      "sourceAbstractExcerpt": "차량의 열 관리 시스템이 개시된다. 차량의 열 관리 시스템은 배터리 냉각수 라인을 통해 연결된 배터리, 제1 히터 및 제1 펌프를 포함하는 배터리 냉각수 회로; 전장품 냉각수 라인을 통해 연결된 전장품, 라디에이터 및 제2 펌프를 포함하는 전장품 냉각수 회로; 냉매 라인을 통해 연결된 압축기, 내부 응축기, 제1 팽창 밸브 및 증…",
-      "sourceRank": 47,
-      "evidencePriorityScore": 22,
-      "priorWithin35Days": [],
-      "olderSameTitle": {
-        "state": "not_checked",
-        "queryComplete": false,
-        "matches": [],
-        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
-      },
-      "claim1Review": {
-        "state": "not_checked",
-        "verified": false,
-        "claim1Excerpt": null,
-        "comparisons": [],
-        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
-      },
-      "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
-        "hits": 0,
-        "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
-      },
-      "humanEditorialDecision": "not_reviewed",
-      "retrospectiveKnownCase": false,
-      "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
-      "questions": [
-        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
-        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
-        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
-        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
-      ],
-      "pitchOutlineDraft": [
-        "공식 공개공보 1020260170644 / 공개일 20261201 / 출원인 현대자동차주식회사, 기아 주식회사",
-        "발명명칭 '차량의 열 관리 시스템' 및 공식 초록(청구항 별도 검증)",
-        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
-      ],
-      "scoopConfirmed": false,
-      "companyResponsesVerified": false,
-      "publicationNoveltyConfirmed": false,
-      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
-    },
-    {
-      "publicationNumber": "1020260171145",
-      "publicationDate": "20261201",
-      "reportingTitleDraft": "기아·현대자동차, '착좌 위치 제안 방법 및 장치' 공동출원",
-      "title": "착좌 위치 제안 방법 및 장치",
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "outsideBeatCoApplicants": [],
-      "topic": "자율주행·차량제어",
-      "sourceAbstractExcerpt": "착좌 위치 제안을 위한 방법 및 장치를 개시한다. 본 개시의 일 측면에 의하면, 차량에 탑재된 장치에 의해 수행되는 방법으로서, 상기 차량의 주행경로에 대한 정보를 인식하고; 상기 차량의 하나 이상의 미점유 좌석을 인식하고; 상기 주행경로에 대한 정보를 기초로 각 미점유 좌석의 승차감 저해 요소를 인식하고; 상기 승차감 저해 요소…",
-      "sourceRank": 47,
-      "evidencePriorityScore": 22,
-      "priorWithin35Days": [],
-      "olderSameTitle": {
-        "state": "not_checked",
-        "queryComplete": false,
-        "matches": [],
-        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
-      },
-      "claim1Review": {
-        "state": "not_checked",
-        "verified": false,
-        "claim1Excerpt": null,
-        "comparisons": [],
-        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
-      },
-      "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
-        "hits": 0,
-        "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
-      },
-      "humanEditorialDecision": "not_reviewed",
-      "retrospectiveKnownCase": false,
-      "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
-      "questions": [
-        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
-        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
-        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
-        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
-      ],
-      "pitchOutlineDraft": [
-        "공식 공개공보 1020260171145 / 공개일 20261201 / 출원인 현대자동차주식회사, 기아 주식회사",
-        "발명명칭 '착좌 위치 제안 방법 및 장치' 및 공식 초록(청구항 별도 검증)",
-        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
-      ],
-      "scoopConfirmed": false,
-      "companyResponsesVerified": false,
-      "publicationNoveltyConfirmed": false,
-      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
-    },
-    {
-      "publicationNumber": "1020260171146",
-      "publicationDate": "20261201",
-      "reportingTitleDraft": "기아·현대자동차, '후진보조 방법 및 장치' 공동출원",
-      "title": "후진보조 방법 및 장치",
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "outsideBeatCoApplicants": [],
-      "topic": "자율주행·차량제어",
-      "sourceAbstractExcerpt": "후진보조 방법 및 장치를 개시한다. 본 개시의 일 측면에 의하면, 후진보조 방법에 있어서, 차량의 주행환경 정보 및 주행경로 정보 중 적어도 하나에 기초하여, 후진보조 기능의 활성화가 필요한지 여부를 판단하는 과정; 상기 후진보조 기능의 활성화가 필요하다고 판단된 경우, 상기 후진보조 기능의 활성화 여부를 선택할 수 있는 인터페이…",
-      "sourceRank": 47,
-      "evidencePriorityScore": 22,
-      "priorWithin35Days": [],
-      "olderSameTitle": {
-        "state": "not_checked",
-        "queryComplete": false,
-        "matches": [],
-        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
-      },
-      "claim1Review": {
-        "state": "not_checked",
-        "verified": false,
-        "claim1Excerpt": null,
-        "comparisons": [],
-        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
-      },
-      "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
-        "hits": 0,
-        "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
-      },
-      "humanEditorialDecision": "not_reviewed",
-      "retrospectiveKnownCase": false,
-      "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
-      "questions": [
-        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
-        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
-        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
-        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
-      ],
-      "pitchOutlineDraft": [
-        "공식 공개공보 1020260171146 / 공개일 20261201 / 출원인 현대자동차주식회사, 기아 주식회사",
-        "발명명칭 '후진보조 방법 및 장치' 및 공식 초록(청구항 별도 검증)",
-        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
-      ],
-      "scoopConfirmed": false,
-      "companyResponsesVerified": false,
-      "publicationNoveltyConfirmed": false,
-      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
-    },
-    {
-      "publicationNumber": "1020260171147",
-      "publicationDate": "20261201",
-      "reportingTitleDraft": "기아·현대자동차, '기억주차에 기반한 자율주차 방법 및 장치' 공동출원",
-      "title": "기억주차에 기반한 자율주차 방법 및 장치",
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "outsideBeatCoApplicants": [],
-      "topic": "자율주행·차량제어",
-      "sourceAbstractExcerpt": "기억주차에 기반한 자율주차 방법 및 장치에 관한 것이다. 본 개시의 일 측면에 의하면, 차량의 자율주차를 위한 방법에 있어서, 저장된 기억경로에 차량이 진입한 것이라고 판단하면, 기억주차를 개시하는 과정; 차량이 저장된 기억경로를 추종하는 중에, 저장된 기억경로 상에 존재하는 장애물을 탐지하는 과정; 탐지된 장애물을 회피하기 위한…",
-      "sourceRank": 47,
-      "evidencePriorityScore": 22,
-      "priorWithin35Days": [],
-      "olderSameTitle": {
-        "state": "not_checked",
-        "queryComplete": false,
-        "matches": [],
-        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
-      },
-      "claim1Review": {
-        "state": "not_checked",
-        "verified": false,
-        "claim1Excerpt": null,
-        "comparisons": [],
-        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
-      },
-      "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
-        "hits": 0,
-        "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
-      },
-      "humanEditorialDecision": "not_reviewed",
-      "retrospectiveKnownCase": false,
-      "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
-      "questions": [
-        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
-        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
-        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
-        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
-      ],
-      "pitchOutlineDraft": [
-        "공식 공개공보 1020260171147 / 공개일 20261201 / 출원인 현대자동차주식회사, 기아 주식회사",
-        "발명명칭 '기억주차에 기반한 자율주차 방법 및 장치' 및 공식 초록(청구항 별도 검증)",
-        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
-      ],
-      "scoopConfirmed": false,
-      "companyResponsesVerified": false,
-      "publicationNoveltyConfirmed": false,
-      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
-    },
-    {
-      "publicationNumber": "1020260171431",
-      "publicationDate": "20261203",
-      "reportingTitleDraft": "포스코, '강 제품의 제조방법 및 강 제조 시스템' 특허 공개",
-      "title": "강 제품의 제조방법 및 강 제조 시스템",
-      "coveredCompanies": [
-        "포스코"
-      ],
-      "outsideBeatCoApplicants": [],
-      "topic": "제조공정·자동화",
-      "sourceAbstractExcerpt": "본 발명에 따르면, 아크로로 제조된 저탄소 용탕을 래들에서 탈황제 또는 가탄제로 1차 처리하고 기계적으로 교반한 후, 전로에서 탈탄하여 용강을 제조하고, 2차 처리 후 주조 및 압연하여 강 제품을 제조하는 방법 및 시스템을 제공할 수 있다.",
-      "sourceRank": 44,
-      "evidencePriorityScore": 19,
-      "priorWithin35Days": [],
-      "olderSameTitle": {
-        "state": "not_checked",
-        "queryComplete": false,
-        "matches": [],
-        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
-      },
-      "claim1Review": {
-        "state": "not_checked",
-        "verified": false,
-        "claim1Excerpt": null,
-        "comparisons": [],
-        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
-      },
-      "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
-        "hits": 0,
-        "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
-      },
-      "humanEditorialDecision": "not_reviewed",
-      "retrospectiveKnownCase": false,
-      "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
-      "questions": [
-        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
-        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
-        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
-        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
-      ],
-      "pitchOutlineDraft": [
-        "공식 공개공보 1020260171431 / 공개일 20261203 / 출원인 주식회사 포스코",
-        "발명명칭 '강 제품의 제조방법 및 강 제조 시스템' 및 공식 초록(청구항 별도 검증)",
-        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
-      ],
-      "scoopConfirmed": false,
-      "companyResponsesVerified": false,
-      "publicationNoveltyConfirmed": false,
-      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
-    },
-    {
-      "publicationNumber": "1020260171505",
-      "publicationDate": "20261203",
-      "reportingTitleDraft": "포스코, '전기로 설비 및 전기로 운용 방법' 특허 공개",
-      "title": "전기로 설비 및 전기로 운용 방법",
-      "coveredCompanies": [
-        "포스코"
-      ],
-      "outsideBeatCoApplicants": [],
-      "topic": "철강·비철 소재",
-      "sourceAbstractExcerpt": "본 발명은 원료를 용해시킬 수 있는 전기로, 원료를 공급할 수 있도록, 전기로에 연결되는 공급부, 전기로의 배출가스를 공급받고 원료를 예열할 수 있도록, 공급부 상에 배치되고 전기로에 연결되는 예열부, 배출가스를 공급부 측으로 유도할 수 있도록, 예열부의 내부에 배치되며 복수개의 홀을 가지는 유동유도부, 및 홀에 교체장착될 수 있…",
-      "sourceRank": 44,
-      "evidencePriorityScore": 19,
-      "priorWithin35Days": [
-        {
-          "publicationNumber": "1020260164186",
-          "publicationDate": "20261117",
-          "title": "전기로 설비 및 전기로 운용 방법",
-          "titleSimilarity": 1.0,
-          "comparisonScope": "동일 35일 공보 내 발명명칭 문자열 유사: 청구항·우선권/동일패밀리 미확인"
-        },
-        {
-          "publicationNumber": "1020260170090",
-          "publicationDate": "20261201",
-          "title": "전기로 설비 및 전기로 조업방법",
-          "titleSimilarity": 0.846,
-          "comparisonScope": "동일 35일 공보 내 발명명칭 문자열 유사: 청구항·우선권/동일패밀리 미확인"
-        },
-        {
-          "publicationNumber": "1020260166272",
-          "publicationDate": "20261123",
-          "title": "전기로 설비 및 전기로 조업 방법",
-          "titleSimilarity": 0.846,
-          "comparisonScope": "동일 35일 공보 내 발명명칭 문자열 유사: 청구항·우선권/동일패밀리 미확인"
-        }
-      ],
-      "olderSameTitle": {
-        "state": "not_checked",
-        "queryComplete": false,
-        "matches": [],
-        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
-      },
-      "claim1Review": {
-        "state": "not_checked",
-        "verified": false,
-        "claim1Excerpt": null,
-        "comparisons": [],
-        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
-      },
-      "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
-        "hits": 0,
-        "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
-      },
-      "humanEditorialDecision": "not_reviewed",
-      "retrospectiveKnownCase": false,
-      "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
-      "questions": [
-        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
-        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
-        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
-        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
-      ],
-      "pitchOutlineDraft": [
-        "공식 공개공보 1020260171505 / 공개일 20261203 / 출원인 주식회사 포스코",
-        "발명명칭 '전기로 설비 및 전기로 운용 방법' 및 공식 초록(청구항 별도 검증)",
         "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
       ],
       "scoopConfirmed": false,
@@ -10700,60 +11007,6 @@
       "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
     },
     {
-      "publicationNumber": "1020260170518",
-      "publicationDate": "20261201",
-      "reportingTitleDraft": "현대위아, '스크롤 압축기' 특허 공개",
-      "title": "스크롤 압축기",
-      "coveredCompanies": [
-        "현대위아"
-      ],
-      "outsideBeatCoApplicants": [],
-      "topic": "미분류·이종산업 탐색",
-      "sourceAbstractExcerpt": "냉매를 압축하는 선회스크롤 및 고정스크롤을 포함하는 스크롤유닛; 상기 스크롤유닛을 커버하며, 상기 스크롤유닛에서 토출된 냉매가 경유하는 토출실이 형성되며, 상기 토출실의 단부에는 오일챔버와 연통된 리턴유로가 형성된 헤드커버; 및 상기 토출실에 마련되며, 임계치를 초과하는 압력에 반응하여 상기 토출실 내측과 상기 리턴유로를 선택적으…",
-      "sourceRank": 34,
-      "evidencePriorityScore": 14,
-      "priorWithin35Days": [],
-      "olderSameTitle": {
-        "state": "searched_same_title_only",
-        "queryComplete": false,
-        "matches": [],
-        "status": "미검색"
-      },
-      "claim1Review": {
-        "state": "not_checked",
-        "verified": false,
-        "claim1Excerpt": null,
-        "comparisons": [],
-        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
-      },
-      "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
-        "hits": 0,
-        "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
-      },
-      "humanEditorialDecision": "not_reviewed",
-      "retrospectiveKnownCase": false,
-      "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
-      "questions": [
-        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
-        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
-        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
-        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
-      ],
-      "pitchOutlineDraft": [
-        "공식 공개공보 1020260170518 / 공개일 20261201 / 출원인 현대위아 주식회사",
-        "발명명칭 '스크롤 압축기' 및 공식 초록(청구항 별도 검증)",
-        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
-      ],
-      "scoopConfirmed": false,
-      "companyResponsesVerified": false,
-      "publicationNoveltyConfirmed": false,
-      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
-    },
-    {
       "publicationNumber": "1020260170520",
       "publicationDate": "20261201",
       "reportingTitleDraft": "현대위아, '냉매량 판단 시스템 및 방법' 특허 공개",
@@ -10854,6 +11107,92 @@
       "pitchOutlineDraft": [
         "공식 공개공보 1020260170646 / 공개일 20261201 / 출원인 현대모비스 주식회사",
         "발명명칭 '신호등 상태 정보의 RDS/RDS2 ODA 표준 메시지 기반 전송 방법 및 장치' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172177",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "기아·현대자동차·주식회사화신, '차량의 로워암' 공동출원",
+      "title": "차량의 로워암",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [
+        "주식회사화신"
+      ],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "일측이 서브프레임과 연결되고 타측이 차량의 휠과 연결된 베이스부; 일측이 상기 서브프레임과 연결되고 타측이 상기 베이스부를 향해 연장되며 복수의 가지로 분할되어 상기 베이스부에 연결된 지지부; 및 상기 베이스부에서 상기 지지부의 상기 복수의 가지가 연결되는 지점의 사이에 형성되며, 쇽업소버가 체결되는 마운팅부;를 포함하는, 차량의…",
+      "sourceRank": 57,
+      "evidencePriorityScore": 12,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "indexed_articles_need_review",
+        "attempted": true,
+        "checked": false,
+        "searchComplete": false,
+        "queryCount": 3,
+        "hits": 3,
+        "articleEvidence": [
+          {
+            "headline": "[Who Is ?] 정서진 화신 대표이사 사장 - 비즈니스포스트",
+            "url": "https://news.google.com/rss/articles/CBMic0FVX3lxTE1BMDZkMHJmRVR2THpvRHR2UEtzQ21rQUFPZFhRS1AwdFR3eFNQdTVzcXpkS2ZOeW4yTG1TMkRoYVhPUkhmdWpHLUc3LXU4ZXBKeklBLXY5SFdRdDFQU2ZLek9DUUZ5SUxhQVVQZlk1V3JmZjA?oc=5",
+            "publishedAt": "Fri, 26 Jun 2026 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          },
+          {
+            "headline": "[오늘, 우리 기업은?] 현대차와 함께한 50년...글로벌 기업도 인정한 車부품 회사들 - 반론보도닷컴",
+            "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE5lbFUzZF9pNW5SSmZXZzM2aWRaMzdZcHdUa0Etc2NsdWQ3SktXY3oyQ2RqMHRaS2tTQ0ZycDIwamVhanJvZUFoQkRSU0ZmZ28tTE5sVmFhWjFiVGRYQkNaU0ctWjJMeHBiRzczUtIBcEFVX3lxTE9FYkpCQjctMS1DRVhqTkYxX19rQjQ1bkdTakdUZl9QR3Y2bURNZTBtQ0ItOHdwTXRvbjl1Ry0zLWRhbms0QThxM3JQT05Hc08tUm15X19vZWUtd3hWOWkyUDJjQy1tZnFaSURnbmlhQXc?oc=5",
+            "publishedAt": "Mon, 30 Mar 2026 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          },
+          {
+            "headline": "'현대차 협력사' 화신, 美 조지아에 전기차용 섀시 부품 제조 시설 건설 - 더구루",
+            "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE45RzlEYVBMLXhDUU16Y0hrUjJJLWZHYTVrUFJ2U2R2QjZ2UEpBY2hFQXI0Q2V1VVVQbThYQm9zSUR6YXdnOWF1Q2p4d2tvcFFEcDV2eFNQeFFycjla?oc=5",
+            "publishedAt": "Wed, 01 Nov 2023 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          }
+        ],
+        "searchErrors": 1,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172177 / 공개일 20261204 / 출원인 현대자동차주식회사, 기아 주식회사, 주식회사화신",
+        "발명명칭 '차량의 로워암' 및 공식 초록(청구항 별도 검증)",
         "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
       ],
       "scoopConfirmed": false,
@@ -11085,6 +11424,60 @@
       "pitchOutlineDraft": [
         "공식 공개공보 1020260170114 / 공개일 20261201 / 출원인 현대모비스 주식회사",
         "발명명칭 '차량용 캐리어' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260170518",
+      "publicationDate": "20261201",
+      "reportingTitleDraft": "현대위아, '스크롤 압축기' 특허 공개",
+      "title": "스크롤 압축기",
+      "coveredCompanies": [
+        "현대위아"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "냉매를 압축하는 선회스크롤 및 고정스크롤을 포함하는 스크롤유닛; 상기 스크롤유닛을 커버하며, 상기 스크롤유닛에서 토출된 냉매가 경유하는 토출실이 형성되며, 상기 토출실의 단부에는 오일챔버와 연통된 리턴유로가 형성된 헤드커버; 및 상기 토출실에 마련되며, 임계치를 초과하는 압력에 반응하여 상기 토출실 내측과 상기 리턴유로를 선택적으…",
+      "sourceRank": 34,
+      "evidencePriorityScore": 9,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260170518 / 공개일 20261201 / 출원인 현대위아 주식회사",
+        "발명명칭 '스크롤 압축기' 및 공식 초록(청구항 별도 검증)",
         "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
       ],
       "scoopConfirmed": false,
@@ -11417,6 +11810,1346 @@
       "pitchOutlineDraft": [
         "공식 공개공보 1020260171208 / 공개일 20261201 / 출원인 현대모비스 주식회사",
         "발명명칭 'ISAC을 지원하는 이동통신 시스템에서 멀티스태틱 모드 동작' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172151",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "기아·현대자동차, '차량 제어 방법 및 차량 제어 시스템' 공동출원",
+      "title": "차량 제어 방법 및 차량 제어 시스템",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "자율주행·차량제어",
+      "sourceAbstractExcerpt": "개시된 실시예에 따르면 외란관측부가 차량의 파워트레인을 공유하는 복수개의 휠에 작용하는 외란을 관측하는 외란관측단계; 제어부가 상기 외란에 기초하여 상기 파워트레인의 출력 제한 여부를 결정하는 제한여부결정단계; 상기 제어부가 제한량을 결정하는 제한량결정단계; 및 상기 제어부가 상기 제한량에 기초하여 상기 파워트레인을 제어하는 제어…",
+      "sourceRank": 37,
+      "evidencePriorityScore": -8,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172151 / 공개일 20261204 / 출원인 현대자동차주식회사, 기아 주식회사",
+        "발명명칭 '차량 제어 방법 및 차량 제어 시스템' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172176",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "기아·현대자동차, '배터리 관리 장치, 이의 동작 방법, 및 이를 포함하는 차량' 공동출원",
+      "title": "배터리 관리 장치, 이의 동작 방법, 및 이를 포함하는 차량",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "배터리·전동화",
+      "sourceAbstractExcerpt": "본 개시는 배터리 셀별 내부저항 상대지표를 기반으로 배터리를 관리할 수 있도록 구현된 배터리 관리 장치를 제공할 수 있다. 본 개시의 실시 예에 따른 배터리 관리 장치는, 다수의 배터리 셀을 포함하는 배터리를 모니터링하는 센서 모듈; 및 상기 센서 모듈에 의해 모니터링된 배터리 상태 데이터를 기반으로 배터리 셀별 내부 저항 값을 …",
+      "sourceRank": 37,
+      "evidencePriorityScore": -8,
+      "priorWithin35Days": [
+        {
+          "publicationNumber": "1020260168298",
+          "publicationDate": "20261126",
+          "title": "배터리 관리 장치, 방법 및 이를 포함하는 차량",
+          "titleSimilarity": 0.884,
+          "comparisonScope": "동일 35일 공보 내 발명명칭 문자열 유사: 청구항·우선권/동일패밀리 미확인"
+        },
+        {
+          "publicationNumber": "1020260170249",
+          "publicationDate": "20261201",
+          "title": "전력변환장치, 이의 동작 방법, 및 이를 포함하는 전동화 차량",
+          "titleSimilarity": 0.76,
+          "comparisonScope": "동일 35일 공보 내 발명명칭 문자열 유사: 청구항·우선권/동일패밀리 미확인"
+        }
+      ],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172176 / 공개일 20261204 / 출원인 현대자동차주식회사, 기아 주식회사",
+        "발명명칭 '배터리 관리 장치, 이의 동작 방법, 및 이를 포함하는 차량' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172138",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "HD현대일렉트릭, '차단기용 소호장치 및 이를 포함하는 차단기' 특허 공개",
+      "title": "차단기용 소호장치 및 이를 포함하는 차단기",
+      "coveredCompanies": [
+        "HD현대일렉트릭"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "전력망·전력기기",
+      "sourceAbstractExcerpt": "차단기용 소호장치 및 이를 포함하는 차단기가 개시된다. 본 발명에 따른 차단기용 소호장치는 금속 재질로 형성되며, 차단 시 발생하는 아크가 분할되도록 유도하는 복수의 금속그리드 및, 절연 재질로 형성되며, 상기 아크가 신장되도록 유도하는 적어도 하나 이상의 절연그리드를 포함한다.",
+      "sourceRank": 29,
+      "evidencePriorityScore": -11,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "searched_same_title_only",
+        "queryComplete": false,
+        "matches": [],
+        "status": "미검색"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172138 / 공개일 20261204 / 출원인 에이치디현대일렉트릭 주식회사",
+        "발명명칭 '차단기용 소호장치 및 이를 포함하는 차단기' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172139",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "HD현대일렉트릭, '차단기' 특허 공개",
+      "title": "차단기",
+      "coveredCompanies": [
+        "HD현대일렉트릭"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "전력망·전력기기",
+      "sourceAbstractExcerpt": "본 발명에 따른 차단기는 고정 설치되는 고정전극과, 상기 고정전극과 접촉 또는 분리할 수 있도록 이동 가능하게 설치되는 가동전극과, 상기 가동전극을 구동시키기 위한 가동부와, 상기 고정전극과 가동전극이 설치되는 영역에 구비되며 아크를 소호하기 위한 소호부 및, 상기 가동부의 이동에 연동되어 상기 소호부의 내측 또는 외측으로 이동 …",
+      "sourceRank": 29,
+      "evidencePriorityScore": -11,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "searched_same_title_only",
+        "queryComplete": false,
+        "matches": [],
+        "status": "미검색"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172139 / 공개일 20261204 / 출원인 에이치디현대일렉트릭 주식회사",
+        "발명명칭 '차단기' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260171919",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "기아·현대자동차, '복수의 차량 간의 화재 확산을 방지하기 위한 방법 및 장치' 공동출원",
+      "title": "복수의 차량 간의 화재 확산을 방지하기 위한 방법 및 장치",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "자율주행·차량제어",
+      "sourceAbstractExcerpt": "복수의 주차된 차량 간의 화재 확산을 방지하기 위한 방법 및 장치를 개시한다. 본 개시의 일 측면에 의하면, 복수의 차량 간의 화재 확산을 방지하기 위한 방법으로서, 제1 주차구역에 주차된 자차량 주변에 발생한 화재를 감지하는 과정; 상기 자차량이 상기 화재의 열적 영향을 받는지 판단하는 과정; 및 상기 자차량이 상기 화재의 열적…",
+      "sourceRank": 32,
+      "evidencePriorityScore": -13,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260171919 / 공개일 20261204 / 출원인 현대자동차주식회사, 기아 주식회사",
+        "발명명칭 '복수의 차량 간의 화재 확산을 방지하기 위한 방법 및 장치' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172038",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "기아·현대모비스, '프론트엔드모듈 및 이를 포함하는 차량 및 차량의 결합방법' 공동출원",
+      "title": "프론트엔드모듈 및 이를 포함하는 차량 및 차량의 결합방법",
+      "coveredCompanies": [
+        "기아",
+        "현대모비스",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "일 실시예에 따르면, 장형의 프론트빔; 및 상기 프론트빔에 결합되는 캐리어;를 포함하고, 상기 프론트빔은 장형의 빔부재;및 일단이 상기 빔부재에 결합되어 후방으로 연장되는 적어도 하나의 완충부재;를 포함하고, 상기 완충부재는 연장 방향으로 돌출되어 측면에 장착면을 가지는 프론트엔드모듈이 제공된다.",
+      "sourceRank": 27,
+      "evidencePriorityScore": -13,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "searched_same_title_only",
+        "queryComplete": false,
+        "matches": [],
+        "status": "미검색"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172038 / 공개일 20261204 / 출원인 현대자동차주식회사, 기아 주식회사, 현대모비스 주식회사",
+        "발명명칭 '프론트엔드모듈 및 이를 포함하는 차량 및 차량의 결합방법' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172110",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "기아·현대자동차, '수동변속기의 변속 시기 안내 시스템 및 방법' 공동출원",
+      "title": "수동변속기의 변속 시기 안내 시스템 및 방법",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "자율주행·차량제어",
+      "sourceAbstractExcerpt": "본 발명은 수동변속기가 장착된 차량에서 기어 변속이 필요한 엔진 회전수를 표시하여 운전자가 시각적으로 정확한 변속 시기에 변속할 수 있도록 한 수동변속기의 변속 시기 안내 시스템 및 방법에 관한 것이다 본 발명에 따른 수동변속기의 변속 시기 안내 시스템은, 엔진 회전수(rpm)를 출력하는 ECU(11); 수동변속기의 현재 변속단을…",
+      "sourceRank": 32,
+      "evidencePriorityScore": -13,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172110 / 공개일 20261204 / 출원인 현대자동차주식회사, 기아 주식회사",
+        "발명명칭 '수동변속기의 변속 시기 안내 시스템 및 방법' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260171943",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "현대모비스, '차량용 램프' 특허 공개",
+      "title": "차량용 램프",
+      "coveredCompanies": [
+        "현대모비스"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "차체·교통약자 접근성",
+      "sourceAbstractExcerpt": "실시예는 램프 하우징에 장착되는 램프 모듈을 포함하고, 상기 램프 모듈은 광원이 장착되는 기판, 상기 광원에서 발생된 광의 경로를 조정하는 콜리메이터, 상기 콜리메이터에서 출사된 광을 차량 전방으로 조사하여 빔 패턴을 형성하도록 하는 커버 렌즈, 상기 콜리메이터에서 출사된 광의 일부를 상기 커버 렌즈와 상이한 방향으로 조사하는 사…",
+      "sourceRank": 29,
+      "evidencePriorityScore": -16,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260171943 / 공개일 20261204 / 출원인 현대모비스 주식회사",
+        "발명명칭 '차량용 램프' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172037",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "포스코, '전기로 설비 및 전기로 운용 방법' 특허 공개",
+      "title": "전기로 설비 및 전기로 운용 방법",
+      "coveredCompanies": [
+        "포스코"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "철강·비철 소재",
+      "sourceAbstractExcerpt": "본 발명은, 원료를 용해할 수 있고, 내부공간으로 원료를 장입할 수 있는 장입구를 가지는 전기로, 원료를 공급할 수 있도록 장입구를 향하여 연장되는 공급부, 전후진할 수 있고, 장입구와 공급부 사이에 배치되는 연결부, 원료의 장입 상태 및 특성 중 어느 하나에 따라, 연결부의 위치를 조절할 수 있는 제어부를 포함하는 전기로 설비와…",
+      "sourceRank": 29,
+      "evidencePriorityScore": -16,
+      "priorWithin35Days": [
+        {
+          "publicationNumber": "1020260171505",
+          "publicationDate": "20261203",
+          "title": "전기로 설비 및 전기로 운용 방법",
+          "titleSimilarity": 1.0,
+          "comparisonScope": "동일 35일 공보 내 발명명칭 문자열 유사: 청구항·우선권/동일패밀리 미확인"
+        },
+        {
+          "publicationNumber": "1020260164186",
+          "publicationDate": "20261117",
+          "title": "전기로 설비 및 전기로 운용 방법",
+          "titleSimilarity": 1.0,
+          "comparisonScope": "동일 35일 공보 내 발명명칭 문자열 유사: 청구항·우선권/동일패밀리 미확인"
+        },
+        {
+          "publicationNumber": "1020260170090",
+          "publicationDate": "20261201",
+          "title": "전기로 설비 및 전기로 조업방법",
+          "titleSimilarity": 0.846,
+          "comparisonScope": "동일 35일 공보 내 발명명칭 문자열 유사: 청구항·우선권/동일패밀리 미확인"
+        }
+      ],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172037 / 공개일 20261204 / 출원인 주식회사 포스코",
+        "발명명칭 '전기로 설비 및 전기로 운용 방법' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172058",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "현대모비스, '모빌리티용 인스트루먼트 패널 장치' 특허 공개",
+      "title": "모빌리티용 인스트루먼트 패널 장치",
+      "coveredCompanies": [
+        "현대모비스"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "자율주행·차량제어",
+      "sourceAbstractExcerpt": "본 발명에 따른 모빌리티용 인스트루먼트 패널 장치는: 탑승자가 안착되는 시트부와 이격되게 배치되는 프레임부와, 프레임부에 승강 가능하게 장착되는 베이스부와, 베이스부에 베이스부의 길이방향을 따라 이동 가능하게 장착되고, 모빌리티의 진행을 조정하는 스티어링 휠부; 프레임부에 장착되고, 베이스부의 승강에 따라 프레임부에서 노출되어 탑…",
+      "sourceRank": 29,
+      "evidencePriorityScore": -16,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172058 / 공개일 20261204 / 출원인 현대모비스 주식회사",
+        "발명명칭 '모빌리티용 인스트루먼트 패널 장치' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172059",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "현대모비스, '배터리 하부 케이스' 특허 공개",
+      "title": "배터리 하부 케이스",
+      "coveredCompanies": [
+        "현대모비스"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "배터리·전동화",
+      "sourceAbstractExcerpt": "본 발명은 배터리 하부 케이스에 관한 것이다. 한 구체예에서 상기 배터리 하부 케이스는 플라스틱 복합소재를 포함하는 매트릭스; 및 상기 매트릭스에 함침되며, 다수 개의 홀이 형성된 다공성 금속판;을 포함한다.",
+      "sourceRank": 29,
+      "evidencePriorityScore": -16,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172059 / 공개일 20261204 / 출원인 현대모비스 주식회사",
+        "발명명칭 '배터리 하부 케이스' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172140",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "HD현대일렉트릭, '차단기' 특허 공개",
+      "title": "차단기",
+      "coveredCompanies": [
+        "HD현대일렉트릭"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "전력망·전력기기",
+      "sourceAbstractExcerpt": "본 발명에 따른 차단기는 고정 설치되는 고정전극과, 상기 고정전극과 접촉 또는 분리할 수 있도록 이동 가능하게 설치되는 가동전극과, 상기 가동전극을 구동시키기 위한 가동부와, 상기 고정전극과 가동전극이 설치되는 영역에 구비되며 아크를 소호하기 위한 소호부 및, 차단 동작 시 상기 고정전극과 가동전극 사이에서 발생하는 아크를 분리 …",
+      "sourceRank": 29,
+      "evidencePriorityScore": -16,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172140 / 공개일 20261204 / 출원인 에이치디현대일렉트릭 주식회사",
+        "발명명칭 '차단기' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172141",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "HD현대일렉트릭, '차단기용 소호장치 및 이를 포함하는 차단기' 특허 공개",
+      "title": "차단기용 소호장치 및 이를 포함하는 차단기",
+      "coveredCompanies": [
+        "HD현대일렉트릭"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "전력망·전력기기",
+      "sourceAbstractExcerpt": "차단기용 소호장치 및 이를 포함하는 차단기가 개시된다. 본 발명에 따른 차단기용 소호장치는 절연 재질과 자성체 재질을 모두 구비하는 적어도 하나의 복합그리드를 포함하며, 상기 복합그리드는, 외형을 이루는 절연 재질의 그리드본체와, 상기 그리드본체 내부에 배치되는 자성체판재를 포함한다.",
+      "sourceRank": 29,
+      "evidencePriorityScore": -16,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172141 / 공개일 20261204 / 출원인 에이치디현대일렉트릭 주식회사",
+        "발명명칭 '차단기용 소호장치 및 이를 포함하는 차단기' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172296",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "현대제철, '고강도 열연강재, 그 제조 방법 및 이를 이용한 전기저항용접 강관' 특허 공개",
+      "title": "고강도 열연강재, 그 제조 방법 및 이를 이용한 전기저항용접 강관",
+      "coveredCompanies": [
+        "현대제철"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "제조공정·자동화",
+      "sourceAbstractExcerpt": "본 발명은, �칭 및 템퍼링 열처리를 통하여 피로 특성이 우수하고 고강도를 가지는 고강도 열연강재, 그 제조 방법 및 이를 이용한 전기저항용접 강관을 제공한다. 본 발명의 일실시예에 따른 고강도 열연강재는, 중량%로, 탄소(C): 0.22% ~ 0.28%, 실리콘(Si): 0.10% ~ 0.30%, 망간(Mn): 0.8% ~ 1.…",
+      "sourceRank": 29,
+      "evidencePriorityScore": -16,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172296 / 공개일 20261204 / 출원인 현대제철 주식회사",
+        "발명명칭 '고강도 열연강재, 그 제조 방법 및 이를 이용한 전기저항용접 강관' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172178",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "기아·현대자동차, '휠베이스 가변 차량' 공동출원",
+      "title": "휠베이스 가변 차량",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "본 개시는 리어휠이 장착된 바디프레임; 프론트휠이 장착되고, 상기 바디프레임에 대해 전후방향으로 슬라이딩 가능하게 설치된 가변프레임; 동력원으로부터 제공되는 힘에 의해 상기 바디프레임에 대해 상기 가변프레임을 직선 슬라이딩시키도록 구비된 슬라이딩기구; 상기 바디프레임에 구비된 조향핸들; 상기 바디프레임에 대한 가변프레임의 슬라이딩…",
+      "sourceRank": 27,
+      "evidencePriorityScore": -18,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172178 / 공개일 20261204 / 출원인 현대자동차주식회사, 기아 주식회사",
+        "발명명칭 '휠베이스 가변 차량' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172013",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "금호타이어, '중 하중 용 공기입 레디얼 타이어' 특허 공개",
+      "title": "중 하중 용 공기입 레디얼 타이어",
+      "coveredCompanies": [
+        "금호타이어"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "본 발명은 큰 하중의 승차 중량을 가지는 차량에 사용 가능한 강성을 가지는 공기입 레디얼 타이어에 관한 것으로서, 트레드에는 타이어의 원주 방향을 따라 동일한 지그재그 형태로 형성된 복수의 메인 그루브가 일정 간격으로 배치되며, 메인 그루브는 지그재그 형상의 방향이 전환되는 모서리인 각 꼭지점 마다 꼭지점을 이루는 두 변의 일정 …",
+      "sourceRank": 19,
+      "evidencePriorityScore": -21,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "searched_same_title_only",
+        "queryComplete": false,
+        "matches": [],
+        "status": "미검색"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172013 / 공개일 20261204 / 출원인 금호타이어 주식회사",
+        "발명명칭 '중 하중 용 공기입 레디얼 타이어' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172046",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "현대모비스, '차량을 위한 제어 방법 및 장치' 특허 공개",
+      "title": "차량을 위한 제어 방법 및 장치",
+      "coveredCompanies": [
+        "현대모비스"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "자율주행·차량제어",
+      "sourceAbstractExcerpt": "일실시예에 따른 차량의 제어를 위한 방법은, 센서 퓨전 또는 깊이 맵을 이용하여 구성된 데이터를 기초로 생성된 모델을 관리하는 단계; 상기 모델을 이용하여 차량의 사용자의 상태를 모니터링하는 단계; 및 상기 모니터링한 사용자의 상태를 기초로 상기 차량의 적어도 일부를 제어하는 단계를 포함할 수 있다.",
+      "sourceRank": 24,
+      "evidencePriorityScore": -21,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172046 / 공개일 20261204 / 출원인 현대모비스 주식회사",
+        "발명명칭 '차량을 위한 제어 방법 및 장치' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260171958",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "현대모비스, '차량용 조명 장치' 특허 공개",
+      "title": "차량용 조명 장치",
+      "coveredCompanies": [
+        "현대모비스"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "본 발명은 보석이 반짝이는 듯한 광 패턴 구현을 위해 개선된 차량용 조명 장치에 관한 것이다. 차량에 사용되는 차량용 조명 장치에 있어서, 광을 생성하는 광원부, 광원부의 전방에 배치되는 제1 확산부 및 제1 확산부의 전방에 배치되는 제2 확산부를 포함하고, 제2 확산부는 제1 확산부에서 제2 확산부를 향하는 방향을 따라 순차적으…",
+      "sourceRank": 19,
+      "evidencePriorityScore": -26,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260171958 / 공개일 20261204 / 출원인 현대모비스 주식회사",
+        "발명명칭 '차량용 조명 장치' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260171976",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "현대모비스, '비동기 통신 방법 및 장치' 특허 공개",
+      "title": "비동기 통신 방법 및 장치",
+      "coveredCompanies": [
+        "현대모비스"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "본 발명의 수신기의 동작 방법에 있어서, 송신기에서 송신하는 동기화 바이트로 시작되는 커맨드신호를 수신하는 커맨드 수신 동작, 내부 클럭에 기초하여 상기 동기화 바이트의 시간 길이를 측정하고, 측정한 길이 측정값을 저장하는 길이 측정 동작, 상기 길이 측정값에 근거하여 비트(bit) 시간 길이를 계산하는 비트 길이 계산 동작, 계…",
+      "sourceRank": 19,
+      "evidencePriorityScore": -26,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260171976 / 공개일 20261204 / 출원인 현대모비스 주식회사",
+        "발명명칭 '비동기 통신 방법 및 장치' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172060",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "현대모비스, '자동차 램프 장치' 특허 공개",
+      "title": "자동차 램프 장치",
+      "coveredCompanies": [
+        "현대모비스"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "본 발명은 자동차 램프 장치에 관한 것으로, 차체에 결합되는 램프 프레임부와, 상기 램프 프레임부에 결합되고, 광을 조사하는 주광학계부와, 상기 램프 프레임부에 탈부착 가능하게 장착되며, 렌티큘러 패턴이 구비되는 렌티큘러 램프부를 포함하는 것을 특징으로 한다.",
+      "sourceRank": 19,
+      "evidencePriorityScore": -26,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172060 / 공개일 20261204 / 출원인 현대모비스 주식회사",
+        "발명명칭 '자동차 램프 장치' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172077",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "현대제철, '환원로 및 이를 이용한 원료의 환원 방법' 특허 공개",
+      "title": "환원로 및 이를 이용한 원료의 환원 방법",
+      "coveredCompanies": [
+        "현대제철"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "본 발명의 일 실시예에 따른 환원로는 내부에 원료를 수용하는 수용 공간이 정의된 환원로 본체 및 상기 환원로 본체의 측부에 연결되어 상기 수용 공간에 가스를 공급하는 가스공급부를 포함하고, 상기 가스공급부는 상기 수용 공간에 배치되어 각도 조절이 가능한 노즐부재를 포함한다.",
+      "sourceRank": 19,
+      "evidencePriorityScore": -26,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172077 / 공개일 20261204 / 출원인 현대제철 주식회사",
+        "발명명칭 '환원로 및 이를 이용한 원료의 환원 방법' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172107",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "현대모비스, '오디오 시스템 및 그 제어 방법' 특허 공개",
+      "title": "오디오 시스템 및 그 제어 방법",
+      "coveredCompanies": [
+        "현대모비스"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "오디오 시스템 및 그 제어 방법이 개시된다. 본 개시에 따른 오디오 시스템은 차량 내 복수의 공간에 설치되는 스피커 시스템, 상기 차량 내 적어도 하나의 좌석에서 독립 음장을 실행하는 독립 음장 실시부, 복수의 마이크로폰으로 구성되어 상기 차량에서 발생되는 음성을 수신하는 마이크로폰 어레이, 상기 마이크로폰 어레이로 수신된 음성이…",
+      "sourceRank": 19,
+      "evidencePriorityScore": -26,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172107 / 공개일 20261204 / 출원인 현대모비스 주식회사",
+        "발명명칭 '오디오 시스템 및 그 제어 방법' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172180",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "현대위아, '스크롤 압축기' 특허 공개",
+      "title": "스크롤 압축기",
+      "coveredCompanies": [
+        "현대위아"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "고정스크롤; 및 상기 고정스크롤이 삽입되어 안착되는 내부공간이 형성된 헤드커버;를 포함하며, 상기 헤드커버의 내측에는, 단부가 상기 내부공간에 삽입된 상기 고정스크롤의 일면과 접촉하는 접촉부; 및 단부가 상기 내부공간에 삽입된 상기 고정스크롤의 일면과 접촉이 회피되는 비접촉부;가 형성된, 스크롤 압축기가 소개된다.",
+      "sourceRank": 19,
+      "evidencePriorityScore": -26,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172180 / 공개일 20261204 / 출원인 현대위아 주식회사",
+        "발명명칭 '스크롤 압축기' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260172282",
+      "publicationDate": "20261204",
+      "reportingTitleDraft": "현대모비스, '차량 비상 대응 및 안전 모니터링 시스템 및 그 방법' 특허 공개",
+      "title": "차량 비상 대응 및 안전 모니터링 시스템 및 그 방법",
+      "coveredCompanies": [
+        "현대모비스"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "본 발명은 비상 상황 동안 탑승자의 안전을 향상시키도록 구성된 차량 비상 대응 및 안전 모니터링 시스템(100) 및 방법(200)을 제공한다. 상기 시스템(100)은 자동 긴급 제동(AEB) 시스템, 인포테인먼트 유닛(102), 제어 모듈(106), 비상등, 안전벨트 모니터링 시스템(108), 데이터 로깅 모듈(116), 클라우드…",
+      "sourceRank": 19,
+      "evidencePriorityScore": -26,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "not_searched",
+        "checked": false,
+        "hits": 0,
+        "articleEvidence": [],
+        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_media_not_checked",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260172282 / 공개일 20261204 / 출원인 현대모비스 주식회사",
+        "발명명칭 '차량 비상 대응 및 안전 모니터링 시스템 및 그 방법' 및 공식 초록(청구항 별도 검증)",
         "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
       ],
       "scoopConfirmed": false,
