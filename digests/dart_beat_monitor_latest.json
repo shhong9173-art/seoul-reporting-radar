@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T10:43:09+09:00",
+  "generatedAt": "2026-12-04T17:44:41+09:00",
   "status": "industry_beat_official_receipt_review",
   "windowStart": "20261105",
   "windowEnd": "20261204",
@@ -8,9 +8,9 @@
   "companiesUnresolved": 3,
   "companiesWithSourceErrors": 0,
   "sourceComplete": false,
-  "relevantFilings": 84,
+  "relevantFilings": 88,
   "detailBound": 12,
-  "detailsAttempted": 0,
+  "detailsAttempted": 2,
   "valueupOfficialDocumentAttempts": 0,
   "shareCancellationDocumentAttempts": 0,
   "businessCessationDocumentAttempts": 0,
@@ -22,10 +22,10 @@
   "shareCancellationDocumentUnavailable": 0,
   "valueupOfficialDocumentReads": 2,
   "valueupOfficialDocumentUnavailable": 0,
-  "detailBacklogQueued": 0,
+  "detailBacklogQueued": 2,
   "detailNotAttemptedThisRun": 0,
-  "unsupportedOriginalDetailTypes": 67,
-  "uninspectedListedDetails": 67,
+  "unsupportedOriginalDetailTypes": 69,
+  "uninspectedListedDetails": 69,
   "uninspectedRelevantDetails": 0,
   "firstRunBaseline": false,
   "sourceChecks": [
@@ -286,8 +286,8 @@
       "company": "엘에스일렉트릭",
       "beat": "전력기기·전선",
       "status": "checked",
-      "officialRows": 7,
-      "relevantRows": 1,
+      "officialRows": 9,
+      "relevantRows": 3,
       "pagesRead": 1
     },
     {
@@ -334,8 +334,8 @@
       "company": "LS",
       "beat": "전력기기·전선",
       "status": "checked",
-      "officialRows": 10,
-      "relevantRows": 3,
+      "officialRows": 12,
+      "relevantRows": 5,
       "pagesRead": 1
     },
     {
@@ -406,7 +406,7 @@
       "company": "씨에스윈드",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 11,
+      "officialRows": 12,
       "relevantRows": 4,
       "pagesRead": 1
     },
@@ -414,7 +414,7 @@
       "company": "LG화학",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 13,
+      "officialRows": 14,
       "relevantRows": 6,
       "pagesRead": 1
     },
@@ -460,6 +460,176 @@
     }
   ],
   "records": [
+    {
+      "company": "LS",
+      "beat": "전력기기·전선",
+      "corpCode": "00105952",
+      "receiptNo": "20261204800728",
+      "published": "20261204",
+      "report": "타법인주식및출자증권취득결정(자회사의 주요경영사항)              ",
+      "category": "정기·주요공시",
+      "isCorrection": false,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800728",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "firstObservedAt": "2026-12-04T17:44:41+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": false,
+      "detailStatus": "original_detail_type_unsupported",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
+    {
+      "company": "엘에스일렉트릭",
+      "beat": "전력기기·전선",
+      "corpCode": "00105855",
+      "receiptNo": "20261204800711",
+      "published": "20261204",
+      "report": "타법인주식및출자증권취득결정              ",
+      "category": "정기·주요공시",
+      "isCorrection": false,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800711",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "firstObservedAt": "2026-12-04T17:44:41+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": false,
+      "detailStatus": "original_detail_type_unsupported",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
+    {
+      "company": "LS",
+      "beat": "전력기기·전선",
+      "corpCode": "00105952",
+      "receiptNo": "20261204800666",
+      "published": "20261204",
+      "report": "[기재정정]단일판매ㆍ공급계약체결(자회사의 주요경영사항)              ",
+      "category": "공급계약",
+      "isCorrection": true,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800666",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "status": "original_not_verified",
+      "originalReceiptNo": null,
+      "originalSourceUrl": null,
+      "changes": [],
+      "issuerCorrectionTable": {
+        "status": "issuer_table_material_changes_for_review",
+        "changes": [
+          {
+            "fieldLabel": "계약금액(원)",
+            "before": "170,289,134,809",
+            "after": "189,234,767,645",
+            "category": "amount",
+            "basis": "issuer_reported_amendment_table_only",
+            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800666",
+            "originalReceiptIndependentlyVerified": false,
+            "commercialEffectVerified": false,
+            "sameEventPriorCoverageVerified": false,
+            "oneSideUnspecified": false
+          }
+        ],
+        "totalMaterialRows": 1,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800666"
+      },
+      "unverifiedSameDateCandidates": [
+        {
+          "receiptNo": "20260413800757",
+          "report": "단일판매ㆍ공급계약체결(자회사의 주요경영사항)              ",
+          "date": "20260413",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260413800757",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "evidenceStatus": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지",
+      "sourceError": false,
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ],
+      "firstObservedAt": "2026-12-04T17:44:41+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": true,
+      "detailStatus": "original_not_verified",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
+    {
+      "company": "엘에스일렉트릭",
+      "beat": "전력기기·전선",
+      "corpCode": "00105855",
+      "receiptNo": "20261204800643",
+      "published": "20261204",
+      "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+      "category": "공급계약",
+      "isCorrection": true,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800643",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "status": "original_not_verified",
+      "originalReceiptNo": null,
+      "originalSourceUrl": null,
+      "changes": [],
+      "issuerCorrectionTable": {
+        "status": "issuer_table_material_changes_for_review",
+        "changes": [
+          {
+            "fieldLabel": "계약금액(원)",
+            "before": "170,289,134,809",
+            "after": "189,234,767,645",
+            "category": "amount",
+            "basis": "issuer_reported_amendment_table_only",
+            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800643",
+            "originalReceiptIndependentlyVerified": false,
+            "commercialEffectVerified": false,
+            "sameEventPriorCoverageVerified": false,
+            "oneSideUnspecified": false
+          }
+        ],
+        "totalMaterialRows": 1,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800643"
+      },
+      "unverifiedSameDateCandidates": [
+        {
+          "receiptNo": "20260413800743",
+          "report": "단일판매ㆍ공급계약체결              ",
+          "date": "20260413",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260413800743",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "evidenceStatus": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지",
+      "sourceError": false,
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ],
+      "firstObservedAt": "2026-12-04T17:44:41+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": true,
+      "detailStatus": "original_not_verified",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
     {
       "company": "OCI홀딩스",
       "beat": "에너지·화학",
@@ -3314,7 +3484,11 @@
     "20261201800476": "2026-12-01T17:42:32+09:00",
     "20261201000223": "2026-12-01T17:42:32+09:00",
     "20261202800215": "2026-12-02T15:09:49+09:00",
-    "20261202800197": "2026-12-02T15:09:49+09:00"
+    "20261202800197": "2026-12-02T15:09:49+09:00",
+    "20261204800728": "2026-12-04T17:44:41+09:00",
+    "20261204800711": "2026-12-04T17:44:41+09:00",
+    "20261204800666": "2026-12-04T17:44:41+09:00",
+    "20261204800643": "2026-12-04T17:44:41+09:00"
   },
   "confirmedScoops": 0,
   "approvedArticles": 0,
