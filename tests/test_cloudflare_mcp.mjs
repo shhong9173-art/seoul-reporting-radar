@@ -242,6 +242,8 @@ test('earnings_compare 임원 보수(12-04): 5억 이상·새로 넘은 사람·
           unregistered: { count: 120, avg: 300000000 }, employees: { count: 10000, avg: 50000000 } },
         diff: { new: [{ name: '병' }], gone: [{ name: '정' }], bigChange: [], gap: 6, gapPrior: 5.8 } },
       { company: '기아', team: '자동차', status: 'not_filed', current: {} },
+      { company: '현대모비스', team: '자동차', status: 'filed', current: { tablesRead: [], people: [], employees: { count: 1, avg: 1 }, errors: ["원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"] } },
+      { company: '현대위아', team: '자동차', status: 'filed', current: { tablesRead: ['원문 표(당기)'], people: [{ name: '무', position: '대표이사', amount: 600000000 }] } },
       { company: '포스코홀딩스', team: '철강·비철', status: 'failed', current: { errors: ['상위 5인 DART 100'] } }],
     leads: [{ company: '현대자동차', kind: '보수 크게 바뀜', name: '갑', position: '대표이사', amount: 2400000000, prior: 1200000000, pct: 100 },
       { company: '현대자동차', kind: '새로 5억 넘음', name: '병', position: '부사장', amount: 520000000 }],
@@ -254,6 +256,10 @@ test('earnings_compare 임원 보수(12-04): 5억 이상·새로 넘은 사람·
     assert.match(t, /현대자동차 — 5억 이상 2명: 갑\(대표이사\) 24\.0억원 · 병\(부사장\) 5\.2억원 · 전년 명단에서 빠짐 정/);
     assert.match(t, /미등기임원 120명 평균 3\.0억원 · 직원 10,000명 평균 0\.5억원 → 미등기임원 평균이 직원 평균의 6배\(전년 5\.8배\)/);
     assert.match(t, /기아 — 2026년 반기 보수 자료 없음\(미제출·미공시\)/);
+    // 12-04 운영: 표를 못 읽은 회사를 '5억 이상 0명'으로 쓰지 않는다
+    assert.match(t, /현대모비스 — 개인별 보수 표 못 읽음\(API 자료 없음·원문 표도 못 읽음\) — 0명이 아니라 미확인: 원문 표 '개인별 보수지급금액' 당기 줄 못 읽음/);
+    assert.doesNotMatch(t, /현대모비스 — 5억 이상 0명/);
+    assert.match(t, /현대위아 — 5억 이상 1명: 무\(대표이사\) 6\.0억원 〔보고서 원문 표 — API 미제공〕/);
     assert.match(t, /포스코홀딩스 — 조회 실패\(0 아님\): 상위 5인 DART 100/);
     const k = (await call('earnings_compare', { team: '철강·비철' })).text;
     assert.doesNotMatch(k.split('[임원 보수')[1], /현대자동차/);
