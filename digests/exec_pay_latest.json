@@ -1,6 +1,6 @@
 {
  "schema": "exec_pay/v1",
- "generatedAt": "2026-12-04T18:51:55+09:00",
+ "generatedAt": "2026-12-04T19:21:10+09:00",
  "period": {
   "year": 2026,
   "report": "11012",
@@ -1021,8 +1021,11 @@
    "current": {
     "year": 2026,
     "rcept": "20260814004122",
+    "noneStated": true,
     "people": [],
-    "tablesRead": [],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 14,
      "total": 1231000000,
@@ -1031,10 +1034,7 @@
     "employees": {
      "count": 1686,
      "avg": 35231317
-    },
-    "errors": [
-     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
-    ]
+    }
    },
    "prior": {
     "year": 2025,
@@ -1054,7 +1054,13 @@
      "avg": 41273124
     }
    },
-   "diff": {},
+   "diff": {
+    "new": [],
+    "gone": [],
+    "bigChange": [],
+    "gap": 2.5,
+    "gapPrior": 2.3
+   },
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814004122"
   },
   {
@@ -1450,8 +1456,11 @@
    "current": {
     "year": 2026,
     "rcept": "20260814003228",
+    "noneStated": true,
     "people": [],
-    "tablesRead": [],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 25,
      "total": 3280000000,
@@ -1460,10 +1469,7 @@
     "employees": {
      "count": 2207,
      "avg": 21259628
-    },
-    "errors": [
-     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
-    ]
+    }
    },
    "prior": {
     "year": 2025,
@@ -1483,7 +1489,13 @@
      "avg": 41966923
     }
    },
-   "diff": {},
+   "diff": {
+    "new": [],
+    "gone": [],
+    "bigChange": [],
+    "gap": 6.2,
+    "gapPrior": 3.2
+   },
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003228"
   },
   {
