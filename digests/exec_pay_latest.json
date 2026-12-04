@@ -1,6 +1,6 @@
 {
  "schema": "exec_pay/v1",
- "generatedAt": "2026-12-04T18:02:09+09:00",
+ "generatedAt": "2026-12-04T18:23:57+09:00",
  "period": {
   "year": 2026,
   "report": "11012",
@@ -21,8 +21,30 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814003521",
+    "people": [
+     {
+      "name": "정의선",
+      "position": "대표이사",
+      "amount": 2250000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "하러",
+      "position": "사장",
+      "amount": 1416000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "진은숙",
+      "position": "사내이사",
+      "amount": 631000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 382,
      "total": 98738000000,
@@ -39,15 +61,9 @@
     "people": [
      {
       "name": "정의선",
-      "position": "회장",
+      "position": "회장·대표이사",
       "amount": 2250000000,
       "table": "상위 5인"
-     },
-     {
-      "name": "정의선",
-      "position": "대표이사",
-      "amount": 2250000000,
-      "table": "이사·감사 5억 이상"
      },
      {
       "name": "장재훈",
@@ -100,7 +116,64 @@
      "avg": 44677126
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "하러",
+      "position": "사장",
+      "amount": 1416000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "진은숙",
+      "position": "사내이사",
+      "amount": 631000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "장재훈",
+      "position": "부회장",
+      "amount": 1360000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "성 김",
+      "position": "사장",
+      "amount": 1164000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "이윤규",
+      "position": "전)상무",
+      "amount": 1067000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "성낙섭",
+      "position": "전)전무",
+      "amount": 952000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "무뇨스 바르셀로 \n호세 안토니오",
+      "position": "대표이사",
+      "amount": 935000000,
+      "table": "이사·감사 5억 이상"
+     },
+     {
+      "name": "이동석",
+      "position": "대표이사",
+      "amount": 559000000,
+      "table": "이사·감사 5억 이상"
+     }
+    ],
+    "bigChange": [],
+    "gap": 5.6,
+    "gapPrior": 4.5
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003521"
   },
   {
    "company": "기아",
@@ -109,8 +182,42 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260916000427",
+    "people": [
+     {
+      "name": "정의선",
+      "position": "회장",
+      "amount": 1350000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "송호성",
+      "position": "사장",
+      "amount": 1151000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "김태진",
+      "position": "상무",
+      "amount": 926000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "김진성",
+      "position": "상무",
+      "amount": 741000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "최준영",
+      "position": "사장",
+      "amount": 711000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 165,
      "total": 31265000000,
@@ -164,7 +271,43 @@
      "avg": 44778725
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "김태진",
+      "position": "상무",
+      "amount": 926000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "김진성",
+      "position": "상무",
+      "amount": 741000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "요한페이즌",
+      "position": "상무",
+      "amount": 539000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [
+     {
+      "name": "송호성",
+      "position": "사장",
+      "amount": 1151000000,
+      "table": "원문 표(당기)",
+      "prior": 764000000,
+      "pct": 50.7
+     }
+    ],
+    "gap": 4.0,
+    "gapPrior": 3.5
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260916000427"
   },
   {
    "company": "현대모비스",
@@ -173,8 +316,30 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814004065",
+    "people": [
+     {
+      "name": "장재호",
+      "position": "연구위원",
+      "amount": 1113000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "정의선",
+      "position": "대표이사",
+      "amount": 900000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이규석",
+      "position": "대표이사",
+      "amount": 516000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 92,
      "total": 13246000000,
@@ -216,7 +381,21 @@
      "avg": 44074539
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "장재호",
+      "position": "연구위원",
+      "amount": 1113000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [],
+    "bigChange": [],
+    "gap": 3.8,
+    "gapPrior": 4.0
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814004065"
   },
   {
    "company": "현대위아",
@@ -225,6 +404,7 @@
    "status": "filed",
    "current": {
     "year": 2026,
+    "rcept": "20260814002618",
     "people": [],
     "tablesRead": [],
     "unregistered": {
@@ -235,7 +415,10 @@
     "employees": {
      "count": 2878,
      "avg": 46443363
-    }
+    },
+    "errors": [
+     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
+    ]
    },
    "prior": {
     "year": 2025,
@@ -286,7 +469,8 @@
      "avg": 43713782
     }
    },
-   "diff": {}
+   "diff": {},
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814002618"
   },
   {
    "company": "HL만도",
@@ -295,8 +479,18 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814004041",
+    "people": [
+     {
+      "name": "정몽원",
+      "position": "회장",
+      "amount": 1350000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 99,
      "total": 8028000000,
@@ -332,7 +526,14 @@
      "avg": 45501572
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [],
+    "gone": [],
+    "bigChange": [],
+    "gap": 1.7,
+    "gapPrior": 1.8
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814004041"
   },
   {
    "company": "KG모빌리티",
@@ -341,6 +542,7 @@
    "status": "filed",
    "current": {
     "year": 2026,
+    "rcept": "20260814001969",
     "people": [],
     "tablesRead": [],
     "unregistered": {
@@ -351,7 +553,10 @@
     "employees": {
      "count": 4059,
      "avg": 51807342
-    }
+    },
+    "errors": [
+     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
+    ]
    },
    "prior": {
     "year": 2025,
@@ -371,7 +576,8 @@
      "avg": 48365222
     }
    },
-   "diff": {}
+   "diff": {},
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814001969"
   },
   {
    "company": "한국타이어앤테크놀로지",
@@ -380,8 +586,18 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814003878",
+    "people": [
+     {
+      "name": "조현범",
+      "position": "회장",
+      "amount": 553000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 90,
      "total": 12149000000,
@@ -423,7 +639,21 @@
      "avg": 39490075
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [],
+    "gone": [
+     {
+      "name": "이수일",
+      "position": "부회장",
+      "amount": 6047000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [],
+    "gap": 3.0,
+    "gapPrior": 3.0
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003878"
   },
   {
    "company": "넥센타이어",
@@ -432,8 +662,18 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814003268",
+    "people": [
+     {
+      "name": "강호찬",
+      "position": "대표이사 부회장",
+      "amount": 534000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 35,
      "total": 2926000000,
@@ -469,7 +709,14 @@
      "avg": 36023267
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [],
+    "gone": [],
+    "bigChange": [],
+    "gap": 2.1,
+    "gapPrior": 2.2
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003268"
   },
   {
    "company": "금호타이어",
@@ -478,6 +725,7 @@
    "status": "filed",
    "current": {
     "year": 2026,
+    "rcept": "20260813001743",
     "people": [],
     "tablesRead": [],
     "unregistered": {
@@ -488,7 +736,10 @@
     "employees": {
      "count": 5339,
      "avg": 43098333
-    }
+    },
+    "errors": [
+     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
+    ]
    },
    "prior": {
     "year": 2025,
@@ -508,7 +759,8 @@
      "avg": 44249459
     }
    },
-   "diff": {}
+   "diff": {},
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260813001743"
   },
   {
    "company": "포스코홀딩스",
@@ -517,8 +769,30 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814000957",
+    "people": [
+     {
+      "name": "장인화",
+      "position": "대표이사 회장",
+      "amount": 1038000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "천성래",
+      "position": "前 사내이사부사장 *",
+      "amount": 982000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이주태",
+      "position": "대표이사 사장",
+      "amount": 669000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 32,
      "total": 8864000000,
@@ -572,7 +846,46 @@
      "avg": 74261950
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "천성래",
+      "position": "前 사내이사부사장 *",
+      "amount": 982000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이주태",
+      "position": "대표이사 사장",
+      "amount": 669000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "정기섭*",
+      "position": "前 대표이사 사장",
+      "amount": 933000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "김지용**",
+      "position": "前 사장",
+      "amount": 680000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "김기수",
+      "position": "사내이사 부사장",
+      "amount": 509000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [],
+    "gap": 3.7,
+    "gapPrior": 3.2
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814000957"
   },
   {
    "company": "현대제철",
@@ -581,8 +894,24 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814003379",
+    "people": [
+     {
+      "name": "김판근",
+      "position": "상무",
+      "amount": 582000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이보룡",
+      "position": "사장",
+      "amount": 551000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 59,
      "total": 10581000000,
@@ -618,7 +947,34 @@
      "avg": 47166453
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "김판근",
+      "position": "상무",
+      "amount": 582000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이보룡",
+      "position": "사장",
+      "amount": 551000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "이명구",
+      "position": "전무",
+      "amount": 1191000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [],
+    "gap": 3.6,
+    "gapPrior": 3.4
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003379"
   },
   {
    "company": "KG스틸",
@@ -627,6 +983,7 @@
    "status": "filed",
    "current": {
     "year": 2026,
+    "rcept": "20260814004122",
     "people": [],
     "tablesRead": [],
     "unregistered": {
@@ -637,7 +994,10 @@
     "employees": {
      "count": 1686,
      "avg": 35231317
-    }
+    },
+    "errors": [
+     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
+    ]
    },
    "prior": {
     "year": 2025,
@@ -657,7 +1017,8 @@
      "avg": 41273124
     }
    },
-   "diff": {}
+   "diff": {},
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814004122"
   },
   {
    "company": "세아홀딩스",
@@ -666,6 +1027,7 @@
    "status": "filed",
    "current": {
     "year": 2026,
+    "rcept": "20260814003711",
     "people": [],
     "tablesRead": [],
     "unregistered": {
@@ -676,7 +1038,10 @@
     "employees": {
      "count": 62,
      "avg": 49780194
-    }
+    },
+    "errors": [
+     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
+    ]
    },
    "prior": {
     "year": 2025,
@@ -696,7 +1061,8 @@
      "avg": 51606016
     }
    },
-   "diff": {}
+   "diff": {},
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003711"
   },
   {
    "company": "세아제강",
@@ -705,6 +1071,7 @@
    "status": "filed",
    "current": {
     "year": 2026,
+    "rcept": "20260814003277",
     "people": [],
     "tablesRead": [],
     "unregistered": {
@@ -715,7 +1082,10 @@
     "employees": {
      "count": 792,
      "avg": 41180556
-    }
+    },
+    "errors": [
+     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
+    ]
    },
    "prior": {
     "year": 2025,
@@ -735,7 +1105,8 @@
      "avg": 36149808
     }
    },
-   "diff": {}
+   "diff": {},
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003277"
   },
   {
    "company": "동국제강",
@@ -744,6 +1115,7 @@
    "status": "filed",
    "current": {
     "year": 2026,
+    "rcept": "20260814001702",
     "people": [],
     "tablesRead": [],
     "unregistered": {
@@ -754,7 +1126,10 @@
     "employees": {
      "count": 2067,
      "avg": 41981132
-    }
+    },
+    "errors": [
+     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
+    ]
    },
    "prior": {
     "year": 2025,
@@ -774,7 +1149,8 @@
      "avg": 41678872
     }
    },
-   "diff": {}
+   "diff": {},
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814001702"
   },
   {
    "company": "동국씨엠",
@@ -783,6 +1159,7 @@
    "status": "filed",
    "current": {
     "year": 2026,
+    "rcept": "20260814003237",
     "people": [],
     "tablesRead": [],
     "unregistered": {
@@ -793,7 +1170,10 @@
     "employees": {
      "count": 1366,
      "avg": 39192533
-    }
+    },
+    "errors": [
+     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
+    ]
    },
    "prior": {
     "year": 2025,
@@ -820,7 +1200,8 @@
      "avg": 37596087
     }
    },
-   "diff": {}
+   "diff": {},
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003237"
   },
   {
    "company": "고려아연",
@@ -829,8 +1210,42 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814003958",
+    "people": [
+     {
+      "name": "최창영",
+      "position": "명예회장",
+      "amount": 27454000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "최창근",
+      "position": "명예회장",
+      "amount": 19861000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "최윤범",
+      "position": "회장",
+      "amount": 2804000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이제중",
+      "position": "부회장",
+      "amount": 1461000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "박기덕",
+      "position": "사장",
+      "amount": 1062000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 53,
      "total": 13205000000,
@@ -890,7 +1305,61 @@
      "avg": 53386296
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "박기덕",
+      "position": "사장",
+      "amount": 1062000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "노진수",
+      "position": "고문",
+      "amount": 5918000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [
+     {
+      "name": "최창영",
+      "position": "명예회장",
+      "amount": 27454000000,
+      "table": "원문 표(당기)",
+      "prior": 1230000000,
+      "pct": 2132.0
+     },
+     {
+      "name": "최창근",
+      "position": "명예회장",
+      "amount": 19861000000,
+      "table": "원문 표(당기)",
+      "prior": 1235000000,
+      "pct": 1508.2
+     },
+     {
+      "name": "최윤범",
+      "position": "회장",
+      "amount": 2804000000,
+      "table": "원문 표(당기)",
+      "prior": 1772000000,
+      "pct": 58.2
+     },
+     {
+      "name": "이제중",
+      "position": "부회장",
+      "amount": 1461000000,
+      "table": "원문 표(당기)",
+      "prior": 923000000,
+      "pct": 58.3
+     }
+    ],
+    "gap": 4.4,
+    "gapPrior": 5.2
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003958"
   },
   {
    "company": "영풍",
@@ -899,6 +1368,7 @@
    "status": "filed",
    "current": {
     "year": 2026,
+    "rcept": "20260814002751",
     "people": [],
     "tablesRead": [],
     "unregistered": {
@@ -909,7 +1379,10 @@
     "employees": {
      "count": 795,
      "avg": 32836004
-    }
+    },
+    "errors": [
+     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
+    ]
    },
    "prior": {
     "year": 2025,
@@ -929,7 +1402,8 @@
      "avg": 29481189
     }
    },
-   "diff": {}
+   "diff": {},
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814002751"
   },
   {
    "company": "HD현대일렉트릭",
@@ -938,6 +1412,7 @@
    "status": "filed",
    "current": {
     "year": 2026,
+    "rcept": "20260814003228",
     "people": [],
     "tablesRead": [],
     "unregistered": {
@@ -948,7 +1423,10 @@
     "employees": {
      "count": 2207,
      "avg": 21259628
-    }
+    },
+    "errors": [
+     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
+    ]
    },
    "prior": {
     "year": 2025,
@@ -968,7 +1446,8 @@
      "avg": 41966923
     }
    },
-   "diff": {}
+   "diff": {},
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003228"
   },
   {
    "company": "엘에스일렉트릭",
@@ -977,8 +1456,48 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814003088",
+    "people": [
+     {
+      "name": "구자균",
+      "position": "회장",
+      "amount": 10589000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "오재석",
+      "position": "고문",
+      "amount": 3927000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "김종우",
+      "position": "고문",
+      "amount": 2682000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "안길영",
+      "position": "부사장",
+      "amount": 1676000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "박우범",
+      "position": "전무",
+      "amount": 1416000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "채대석",
+      "position": "부사장",
+      "amount": 966000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 28,
      "total": 15696000000,
@@ -1032,7 +1551,65 @@
      "avg": 50710386
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "안길영",
+      "position": "부사장",
+      "amount": 1676000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "박우범",
+      "position": "전무",
+      "amount": 1416000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "채대석",
+      "position": "부사장",
+      "amount": 966000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "김동현",
+      "position": "고문",
+      "amount": 1342000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [
+     {
+      "name": "구자균",
+      "position": "회장",
+      "amount": 10589000000,
+      "table": "원문 표(당기)",
+      "prior": 5763000000,
+      "pct": 83.7
+     },
+     {
+      "name": "오재석",
+      "position": "고문",
+      "amount": 3927000000,
+      "table": "원문 표(당기)",
+      "prior": 630000000,
+      "pct": 523.3
+     },
+     {
+      "name": "김종우",
+      "position": "고문",
+      "amount": 2682000000,
+      "table": "원문 표(당기)",
+      "prior": 646000000,
+      "pct": 315.2
+     }
+    ],
+    "gap": 10.4,
+    "gapPrior": 5.5
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003088"
   },
   {
    "company": "대한전선",
@@ -1041,6 +1618,7 @@
    "status": "filed",
    "current": {
     "year": 2026,
+    "rcept": "20260814003722",
     "people": [],
     "tablesRead": [],
     "unregistered": {
@@ -1051,7 +1629,10 @@
     "employees": {
      "count": null,
      "avg": null
-    }
+    },
+    "errors": [
+     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
+    ]
    },
    "prior": {
     "year": 2025,
@@ -1071,7 +1652,8 @@
      "avg": null
     }
    },
-   "diff": {}
+   "diff": {},
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003722"
   },
   {
    "company": "LS",
@@ -1080,8 +1662,30 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814001888",
+    "people": [
+     {
+      "name": "구자은",
+      "position": "회장",
+      "amount": 13303000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "구자열",
+      "position": "이사회의장",
+      "amount": 7270000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "명노현",
+      "position": "부회장",
+      "amount": 5470000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 9,
      "total": 4932000000,
@@ -1135,7 +1739,46 @@
      "avg": 73936170
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [],
+    "gone": [
+     {
+      "name": "안원형",
+      "position": "사장",
+      "amount": 917000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [
+     {
+      "name": "구자은",
+      "position": "회장",
+      "amount": 13303000000,
+      "table": "원문 표(당기)",
+      "prior": 5319000000,
+      "pct": 150.1
+     },
+     {
+      "name": "구자열",
+      "position": "이사회의장",
+      "amount": 7270000000,
+      "table": "원문 표(당기)",
+      "prior": 4137000000,
+      "pct": 75.7
+     },
+     {
+      "name": "명노현",
+      "position": "부회장",
+      "amount": 5470000000,
+      "table": "원문 표(당기)",
+      "prior": 2285000000,
+      "pct": 139.4
+     }
+    ],
+    "gap": 5.6,
+    "gapPrior": 4.5
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814001888"
   },
   {
    "company": "두산에너빌리티",
@@ -1144,8 +1787,42 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814003782",
+    "people": [
+     {
+      "name": "박지원",
+      "position": "회장",
+      "amount": 7738000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "정연인",
+      "position": "부회장",
+      "amount": 2821000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "박상현",
+      "position": "사장",
+      "amount": 1842000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "송용진",
+      "position": "사장",
+      "amount": 1634000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "김종두",
+      "position": "사장",
+      "amount": 1345000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 77,
      "total": 35035000000,
@@ -1205,7 +1882,45 @@
      "avg": 64745252
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "송용진",
+      "position": "사장",
+      "amount": 1634000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "김정관",
+      "position": "사장",
+      "amount": 1591000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [
+     {
+      "name": "박지원",
+      "position": "회장",
+      "amount": 7738000000,
+      "table": "원문 표(당기)",
+      "prior": 5182000000,
+      "pct": 49.3
+     },
+     {
+      "name": "정연인",
+      "position": "부회장",
+      "amount": 2821000000,
+      "table": "원문 표(당기)",
+      "prior": 2004000000,
+      "pct": 40.8
+     }
+    ],
+    "gap": 6.4,
+    "gapPrior": 6.0
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003782"
   },
   {
    "company": "GS",
@@ -1214,8 +1929,30 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814003779",
+    "people": [
+     {
+      "name": "허태수",
+      "position": "회장",
+      "amount": 3617000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "홍순기",
+      "position": "부회장",
+      "amount": 1798000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "허창수",
+      "position": "명예회장",
+      "amount": 832000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 7,
      "total": 2664000000,
@@ -1263,7 +2000,14 @@
      "avg": 87263736
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [],
+    "gone": [],
+    "bigChange": [],
+    "gap": 4.0,
+    "gapPrior": 4.0
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003779"
   },
   {
    "company": "S-Oil",
@@ -1272,8 +2016,36 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814000827",
+    "people": [
+     {
+      "name": "서경섭",
+      "position": "VP",
+      "amount": 996179000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "신종철",
+      "position": "VP",
+      "amount": 917343000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "김승후",
+      "position": "VP",
+      "amount": 837722000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이욱용",
+      "position": "VP",
+      "amount": 785595000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 56,
      "total": 17486960000,
@@ -1339,7 +2111,76 @@
      "avg": 73289853
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "서경섭",
+      "position": "VP",
+      "amount": 996179000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "신종철",
+      "position": "VP",
+      "amount": 917343000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "김승후",
+      "position": "VP",
+      "amount": 837722000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이욱용",
+      "position": "VP",
+      "amount": 785595000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "김형배",
+      "position": "Special Assignee (현)\n VP (전)",
+      "amount": 1862978000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "양휘태",
+      "position": "Contract Staff (현)\n VP (전)",
+      "amount": 1023079000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "김일권",
+      "position": "VP (현)\n Director (전)",
+      "amount": 901313000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "정영섭",
+      "position": "VP (현)\n Director (전)",
+      "amount": 896964000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "김태기",
+      "position": "VP (전)",
+      "amount": 893861000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "Anwar A. Al-Hejazi",
+      "position": "사내이사",
+      "amount": 537601000,
+      "table": "이사·감사 5억 이상"
+     }
+    ],
+    "bigChange": [],
+    "gap": 3.6,
+    "gapPrior": 2.8
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814000827"
   },
   {
    "company": "SK이노베이션",
@@ -1348,8 +2189,42 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814002500",
+    "people": [
+     {
+      "name": "추형욱",
+      "position": "대표이사",
+      "amount": 2733000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "윤진원",
+      "position": "비상근고문",
+      "amount": 1856000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "박상규",
+      "position": "mySUNI 총장",
+      "amount": 910000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "장용호",
+      "position": "대표이사",
+      "amount": 900000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "김준",
+      "position": "비상근고문",
+      "amount": 800000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 85,
      "total": 23008000000,
@@ -1390,15 +2265,9 @@
      },
      {
       "name": "박상규",
-      "position": "사장",
+      "position": "사장·사내이사",
       "amount": 630000000,
       "table": "상위 5인"
-     },
-     {
-      "name": "박상규",
-      "position": "사내이사",
-      "amount": 540000000,
-      "table": "이사·감사 5억 이상"
      }
     ],
     "tablesRead": [
@@ -1415,7 +2284,57 @@
      "avg": 85194932
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "윤진원",
+      "position": "비상근고문",
+      "amount": 1856000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "장용호",
+      "position": "대표이사",
+      "amount": 900000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "최재원",
+      "position": "수석부회장",
+      "amount": 2468000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "표문수",
+      "position": "고문",
+      "amount": 720000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [
+     {
+      "name": "추형욱",
+      "position": "대표이사",
+      "amount": 2733000000,
+      "table": "원문 표(당기)",
+      "prior": 1271000000,
+      "pct": 115.0
+     },
+     {
+      "name": "박상규",
+      "position": "mySUNI 총장",
+      "amount": 910000000,
+      "table": "원문 표(당기)",
+      "prior": 630000000,
+      "pct": 44.4
+     }
+    ],
+    "gap": 3.4,
+    "gapPrior": 3.2
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814002500"
   },
   {
    "company": "한화솔루션",
@@ -1424,8 +2343,36 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814003076",
+    "people": [
+     {
+      "name": "김승연",
+      "position": "회장",
+      "amount": 1680000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "김동관",
+      "position": "대표이사",
+      "amount": 1175000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "김영진",
+      "position": "직원",
+      "amount": 780000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "범진배",
+      "position": "직원",
+      "amount": 708000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 74,
      "total": 11245000000,
@@ -1473,7 +2420,43 @@
      "avg": 45360967
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "김영진",
+      "position": "직원",
+      "amount": 780000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "범진배",
+      "position": "직원",
+      "amount": 708000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "김창범",
+      "position": "부회장",
+      "amount": 1677000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [
+     {
+      "name": "김승연",
+      "position": "회장",
+      "amount": 1680000000,
+      "table": "원문 표(당기)",
+      "prior": 2521000000,
+      "pct": -33.4
+     }
+    ],
+    "gap": 3.2,
+    "gapPrior": 3.5
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003076"
   },
   {
    "company": "OCI",
@@ -1482,8 +2465,24 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260813000822",
+    "people": [
+     {
+      "name": "김창열",
+      "position": "(前)Fellow",
+      "amount": 2255913000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "김유신",
+      "position": "부회장",
+      "amount": 525155000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 29,
      "total": 4171000000,
@@ -1519,7 +2518,19 @@
      "avg": null
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "김창열",
+      "position": "(前)Fellow",
+      "amount": 2255913000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [],
+    "bigChange": []
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260813000822"
   },
   {
    "company": "OCI홀딩스",
@@ -1528,8 +2539,30 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260813000901",
+    "people": [
+     {
+      "name": "이우현",
+      "position": "대표이사 회장",
+      "amount": 833857000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "김택중",
+      "position": "이사회 의장",
+      "amount": 642000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "황영민",
+      "position": "(前)부사장",
+      "amount": 580994000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 9,
      "total": 939000000,
@@ -1577,7 +2610,40 @@
      "avg": 58453125
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "김택중",
+      "position": "이사회 의장",
+      "amount": 642000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "황영민",
+      "position": "(前)부사장",
+      "amount": 580994000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "서진석",
+      "position": "前 대표이사 사장, 現 고문",
+      "amount": 1768167000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "이제영",
+      "position": "前 전무",
+      "amount": 956671000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [],
+    "gap": 2.2,
+    "gapPrior": 2.8
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260813000901"
   },
   {
    "company": "태광",
@@ -1586,6 +2652,7 @@
    "status": "filed",
    "current": {
     "year": 2026,
+    "rcept": "20261001000037",
     "people": [],
     "tablesRead": [],
     "unregistered": {
@@ -1596,7 +2663,10 @@
     "employees": {
      "count": null,
      "avg": null
-    }
+    },
+    "errors": [
+     "원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"
+    ]
    },
    "prior": {
     "year": 2025,
@@ -1616,7 +2686,8 @@
      "avg": null
     }
    },
-   "diff": {}
+   "diff": {},
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261001000037"
   },
   {
    "company": "동성케미칼",
@@ -1625,8 +2696,18 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20261116001387",
+    "people": [
+     {
+      "name": "백정호",
+      "position": "회장",
+      "amount": 1151000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 21,
      "total": 2098000000,
@@ -1662,7 +2743,14 @@
      "avg": 38990244
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [],
+    "gone": [],
+    "bigChange": [],
+    "gap": 2.5,
+    "gapPrior": 2.4
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001387"
   },
   {
    "company": "LG화학",
@@ -1671,8 +2759,42 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814002655",
+    "people": [
+     {
+      "name": "신학철",
+      "position": "고문",
+      "amount": 2943000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이종구",
+      "position": "자문",
+      "amount": 2116000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이향목",
+      "position": "상근자문",
+      "amount": 1710000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "선우지홍",
+      "position": "자문",
+      "amount": 956000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "장도기",
+      "position": "-",
+      "amount": 911000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 97,
      "total": 21350000000,
@@ -1738,7 +2860,79 @@
      "avg": 55363317
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "이종구",
+      "position": "자문",
+      "amount": 2116000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이향목",
+      "position": "상근자문",
+      "amount": 1710000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "선우지홍",
+      "position": "자문",
+      "amount": 956000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "장도기",
+      "position": "-",
+      "amount": 911000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "김정대",
+      "position": "자문",
+      "amount": 2142000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "남철",
+      "position": "자문",
+      "amount": 1916000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "노국래",
+      "position": "자문",
+      "amount": 1765000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "김성현",
+      "position": "자문",
+      "amount": 1161000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "이현",
+      "position": "자문",
+      "amount": 1113000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [
+     {
+      "name": "신학철",
+      "position": "고문",
+      "amount": 2943000000,
+      "table": "원문 표(당기)",
+      "prior": 936000000,
+      "pct": 214.4
+     }
+    ],
+    "gap": 4.2,
+    "gapPrior": 3.9
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814002655"
   },
   {
    "company": "롯데케미칼",
@@ -1747,8 +2941,18 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814004167",
+    "people": [
+     {
+      "name": "신동빈",
+      "position": "회장",
+      "amount": 1087000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 70,
      "total": 8774000000,
@@ -1784,7 +2988,14 @@
      "avg": 49346432
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [],
+    "gone": [],
+    "bigChange": [],
+    "gap": 2.2,
+    "gapPrior": 2.0
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814004167"
   },
   {
    "company": "금호석유화학",
@@ -1793,8 +3004,24 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814002302",
+    "people": [
+     {
+      "name": "박찬구",
+      "position": "회장",
+      "amount": 1499000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "박준경",
+      "position": "사장",
+      "amount": 696000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 39,
      "total": 7353000000,
@@ -1836,7 +3063,14 @@
      "avg": 43263619
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [],
+    "gone": [],
+    "bigChange": [],
+    "gap": 3.7,
+    "gapPrior": 3.6
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814002302"
   },
   {
    "company": "HD현대오일뱅크",
@@ -1845,8 +3079,42 @@
    "status": "filed",
    "current": {
     "year": 2026,
-    "people": [],
-    "tablesRead": [],
+    "rcept": "20260814001979",
+    "people": [
+     {
+      "name": "고영규",
+      "position": "부사장",
+      "amount": 1449000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "박치웅",
+      "position": "전무",
+      "amount": 1255000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "유제홍",
+      "position": "전문차장",
+      "amount": 887000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이인철",
+      "position": "전문과장(을)",
+      "amount": 877000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "조재연",
+      "position": "전문과장(갑)",
+      "amount": 824000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "tablesRead": [
+     "원문 표(당기)"
+    ],
     "unregistered": {
      "count": 38,
      "total": 5359000000,
@@ -1906,15 +3174,477 @@
      "avg": 60057222
     }
    },
-   "diff": {}
+   "diff": {
+    "new": [
+     {
+      "name": "고영규",
+      "position": "부사장",
+      "amount": 1449000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "박치웅",
+      "position": "전무",
+      "amount": 1255000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "유제홍",
+      "position": "전문차장",
+      "amount": 887000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "이인철",
+      "position": "전문과장(을)",
+      "amount": 877000000,
+      "table": "원문 표(당기)"
+     },
+     {
+      "name": "조재연",
+      "position": "전문과장(갑)",
+      "amount": 824000000,
+      "table": "원문 표(당기)"
+     }
+    ],
+    "gone": [
+     {
+      "name": "곽현철",
+      "position": "전문과장(갑)",
+      "amount": 942000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "이강훈",
+      "position": "전문과장(갑)",
+      "amount": 926000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "신상현",
+      "position": "이사",
+      "amount": 686000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "신상철",
+      "position": "전문과장(갑)",
+      "amount": 674000000,
+      "table": "상위 5인"
+     },
+     {
+      "name": "서영우",
+      "position": "전문과장(을)",
+      "amount": 666000000,
+      "table": "상위 5인"
+     }
+    ],
+    "bigChange": [],
+    "gap": 2.2,
+    "gapPrior": 2.4
+   },
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814001979"
   }
  ],
- "leads": [],
+ "leads": [
+  {
+   "company": "현대자동차",
+   "kind": "새로 5억 넘음",
+   "name": "하러",
+   "position": "사장",
+   "amount": 1416000000
+  },
+  {
+   "company": "현대자동차",
+   "kind": "새로 5억 넘음",
+   "name": "진은숙",
+   "position": "사내이사",
+   "amount": 631000000
+  },
+  {
+   "company": "기아",
+   "kind": "새로 5억 넘음",
+   "name": "김태진",
+   "position": "상무",
+   "amount": 926000000
+  },
+  {
+   "company": "기아",
+   "kind": "새로 5억 넘음",
+   "name": "김진성",
+   "position": "상무",
+   "amount": 741000000
+  },
+  {
+   "company": "기아",
+   "kind": "보수 크게 바뀜",
+   "name": "송호성",
+   "position": "사장",
+   "amount": 1151000000,
+   "prior": 764000000,
+   "pct": 50.7
+  },
+  {
+   "company": "현대모비스",
+   "kind": "새로 5억 넘음",
+   "name": "장재호",
+   "position": "연구위원",
+   "amount": 1113000000
+  },
+  {
+   "company": "포스코홀딩스",
+   "kind": "새로 5억 넘음",
+   "name": "천성래",
+   "position": "前 사내이사부사장 *",
+   "amount": 982000000
+  },
+  {
+   "company": "포스코홀딩스",
+   "kind": "새로 5억 넘음",
+   "name": "이주태",
+   "position": "대표이사 사장",
+   "amount": 669000000
+  },
+  {
+   "company": "현대제철",
+   "kind": "새로 5억 넘음",
+   "name": "김판근",
+   "position": "상무",
+   "amount": 582000000
+  },
+  {
+   "company": "현대제철",
+   "kind": "새로 5억 넘음",
+   "name": "이보룡",
+   "position": "사장",
+   "amount": 551000000
+  },
+  {
+   "company": "고려아연",
+   "kind": "새로 5억 넘음",
+   "name": "박기덕",
+   "position": "사장",
+   "amount": 1062000000
+  },
+  {
+   "company": "고려아연",
+   "kind": "보수 크게 바뀜",
+   "name": "최창영",
+   "position": "명예회장",
+   "amount": 27454000000,
+   "prior": 1230000000,
+   "pct": 2132.0
+  },
+  {
+   "company": "고려아연",
+   "kind": "보수 크게 바뀜",
+   "name": "최창근",
+   "position": "명예회장",
+   "amount": 19861000000,
+   "prior": 1235000000,
+   "pct": 1508.2
+  },
+  {
+   "company": "고려아연",
+   "kind": "보수 크게 바뀜",
+   "name": "최윤범",
+   "position": "회장",
+   "amount": 2804000000,
+   "prior": 1772000000,
+   "pct": 58.2
+  },
+  {
+   "company": "고려아연",
+   "kind": "보수 크게 바뀜",
+   "name": "이제중",
+   "position": "부회장",
+   "amount": 1461000000,
+   "prior": 923000000,
+   "pct": 58.3
+  },
+  {
+   "company": "엘에스일렉트릭",
+   "kind": "새로 5억 넘음",
+   "name": "안길영",
+   "position": "부사장",
+   "amount": 1676000000
+  },
+  {
+   "company": "엘에스일렉트릭",
+   "kind": "새로 5억 넘음",
+   "name": "박우범",
+   "position": "전무",
+   "amount": 1416000000
+  },
+  {
+   "company": "엘에스일렉트릭",
+   "kind": "새로 5억 넘음",
+   "name": "채대석",
+   "position": "부사장",
+   "amount": 966000000
+  },
+  {
+   "company": "엘에스일렉트릭",
+   "kind": "보수 크게 바뀜",
+   "name": "구자균",
+   "position": "회장",
+   "amount": 10589000000,
+   "prior": 5763000000,
+   "pct": 83.7
+  },
+  {
+   "company": "엘에스일렉트릭",
+   "kind": "보수 크게 바뀜",
+   "name": "오재석",
+   "position": "고문",
+   "amount": 3927000000,
+   "prior": 630000000,
+   "pct": 523.3
+  },
+  {
+   "company": "엘에스일렉트릭",
+   "kind": "보수 크게 바뀜",
+   "name": "김종우",
+   "position": "고문",
+   "amount": 2682000000,
+   "prior": 646000000,
+   "pct": 315.2
+  },
+  {
+   "company": "LS",
+   "kind": "보수 크게 바뀜",
+   "name": "구자은",
+   "position": "회장",
+   "amount": 13303000000,
+   "prior": 5319000000,
+   "pct": 150.1
+  },
+  {
+   "company": "LS",
+   "kind": "보수 크게 바뀜",
+   "name": "구자열",
+   "position": "이사회의장",
+   "amount": 7270000000,
+   "prior": 4137000000,
+   "pct": 75.7
+  },
+  {
+   "company": "LS",
+   "kind": "보수 크게 바뀜",
+   "name": "명노현",
+   "position": "부회장",
+   "amount": 5470000000,
+   "prior": 2285000000,
+   "pct": 139.4
+  },
+  {
+   "company": "두산에너빌리티",
+   "kind": "새로 5억 넘음",
+   "name": "송용진",
+   "position": "사장",
+   "amount": 1634000000
+  },
+  {
+   "company": "두산에너빌리티",
+   "kind": "보수 크게 바뀜",
+   "name": "박지원",
+   "position": "회장",
+   "amount": 7738000000,
+   "prior": 5182000000,
+   "pct": 49.3
+  },
+  {
+   "company": "두산에너빌리티",
+   "kind": "보수 크게 바뀜",
+   "name": "정연인",
+   "position": "부회장",
+   "amount": 2821000000,
+   "prior": 2004000000,
+   "pct": 40.8
+  },
+  {
+   "company": "S-Oil",
+   "kind": "새로 5억 넘음",
+   "name": "서경섭",
+   "position": "VP",
+   "amount": 996179000
+  },
+  {
+   "company": "S-Oil",
+   "kind": "새로 5억 넘음",
+   "name": "신종철",
+   "position": "VP",
+   "amount": 917343000
+  },
+  {
+   "company": "S-Oil",
+   "kind": "새로 5억 넘음",
+   "name": "김승후",
+   "position": "VP",
+   "amount": 837722000
+  },
+  {
+   "company": "S-Oil",
+   "kind": "새로 5억 넘음",
+   "name": "이욱용",
+   "position": "VP",
+   "amount": 785595000
+  },
+  {
+   "company": "SK이노베이션",
+   "kind": "새로 5억 넘음",
+   "name": "윤진원",
+   "position": "비상근고문",
+   "amount": 1856000000
+  },
+  {
+   "company": "SK이노베이션",
+   "kind": "새로 5억 넘음",
+   "name": "장용호",
+   "position": "대표이사",
+   "amount": 900000000
+  },
+  {
+   "company": "SK이노베이션",
+   "kind": "보수 크게 바뀜",
+   "name": "추형욱",
+   "position": "대표이사",
+   "amount": 2733000000,
+   "prior": 1271000000,
+   "pct": 115.0
+  },
+  {
+   "company": "SK이노베이션",
+   "kind": "보수 크게 바뀜",
+   "name": "박상규",
+   "position": "mySUNI 총장",
+   "amount": 910000000,
+   "prior": 630000000,
+   "pct": 44.4
+  },
+  {
+   "company": "한화솔루션",
+   "kind": "새로 5억 넘음",
+   "name": "김영진",
+   "position": "직원",
+   "amount": 780000000
+  },
+  {
+   "company": "한화솔루션",
+   "kind": "새로 5억 넘음",
+   "name": "범진배",
+   "position": "직원",
+   "amount": 708000000
+  },
+  {
+   "company": "한화솔루션",
+   "kind": "보수 크게 바뀜",
+   "name": "김승연",
+   "position": "회장",
+   "amount": 1680000000,
+   "prior": 2521000000,
+   "pct": -33.4
+  },
+  {
+   "company": "OCI",
+   "kind": "새로 5억 넘음",
+   "name": "김창열",
+   "position": "(前)Fellow",
+   "amount": 2255913000
+  },
+  {
+   "company": "OCI홀딩스",
+   "kind": "새로 5억 넘음",
+   "name": "김택중",
+   "position": "이사회 의장",
+   "amount": 642000000
+  },
+  {
+   "company": "OCI홀딩스",
+   "kind": "새로 5억 넘음",
+   "name": "황영민",
+   "position": "(前)부사장",
+   "amount": 580994000
+  },
+  {
+   "company": "LG화학",
+   "kind": "새로 5억 넘음",
+   "name": "이종구",
+   "position": "자문",
+   "amount": 2116000000
+  },
+  {
+   "company": "LG화학",
+   "kind": "새로 5억 넘음",
+   "name": "이향목",
+   "position": "상근자문",
+   "amount": 1710000000
+  },
+  {
+   "company": "LG화학",
+   "kind": "새로 5억 넘음",
+   "name": "선우지홍",
+   "position": "자문",
+   "amount": 956000000
+  },
+  {
+   "company": "LG화학",
+   "kind": "새로 5억 넘음",
+   "name": "장도기",
+   "position": "-",
+   "amount": 911000000
+  },
+  {
+   "company": "LG화학",
+   "kind": "보수 크게 바뀜",
+   "name": "신학철",
+   "position": "고문",
+   "amount": 2943000000,
+   "prior": 936000000,
+   "pct": 214.4
+  },
+  {
+   "company": "HD현대오일뱅크",
+   "kind": "새로 5억 넘음",
+   "name": "고영규",
+   "position": "부사장",
+   "amount": 1449000000
+  },
+  {
+   "company": "HD현대오일뱅크",
+   "kind": "새로 5억 넘음",
+   "name": "박치웅",
+   "position": "전무",
+   "amount": 1255000000
+  },
+  {
+   "company": "HD현대오일뱅크",
+   "kind": "새로 5억 넘음",
+   "name": "유제홍",
+   "position": "전문차장",
+   "amount": 887000000
+  },
+  {
+   "company": "HD현대오일뱅크",
+   "kind": "새로 5억 넘음",
+   "name": "이인철",
+   "position": "전문과장(을)",
+   "amount": 877000000
+  },
+  {
+   "company": "HD현대오일뱅크",
+   "kind": "새로 5억 넘음",
+   "name": "조재연",
+   "position": "전문과장(갑)",
+   "amount": 824000000
+  }
+ ],
  "rules": [
   "같은 보고서 종류의 전년과만 비교(반기는 1~6월 누적 — 사업보고서와 섞지 않는다).",
   "보수 총액은 공시 값 그대로 — 퇴직금·성과급이 한 해에 몰리면 크게 뛴다(산정기준은 보고서 원문).",
   "5억 미만은 공시 의무가 없어 '빠짐'이 보수 감소인지 퇴임인지는 원문·회사 확인.",
-  "미제출·조회 실패는 0이 아니다."
+  "미제출·조회 실패는 0이 아니다.",
+  "OpenDART 보수 API가 비면(2026년 반기 — 서식 개정 뒤) 보고서 원문 '개인별 보수지급금액' 표의 당기 줄을 읽는다(백만원 단위 → 원)."
  ],
  "unresolvedCompanies": []
 }
