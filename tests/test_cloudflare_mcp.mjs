@@ -1,5 +1,6 @@
 import { irNote } from '../cloudflare/trademarks.mjs';
 import { CAL_PATH, calendarLines, calendarRows, dayLabel } from '../cloudflare/calendar.mjs';
+import { RATING_PATH, ratingLines, ratingRecent, ratingTodayLines } from '../cloudflare/ratings.mjs';
 import { DAILY_TASKS, alertGaps, alertRuns, taskGap } from '../cloudflare/alert_health.mjs';
 import { chunkText } from '../cloudflare/dart_text.mjs';
 import test from 'node:test';
@@ -257,6 +258,49 @@ test('earnings_compare 임원 보수(12-04): 5억 이상·새로 넘은 사람·
     const k = (await call('earnings_compare', { team: '철강·비철' })).text;
     assert.doesNotMatch(k.split('[임원 보수')[1], /현대자동차/);
   } finally { delete VIEWS['digests/exec_pay_latest.json']; }
+});
+
+test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 최근 14일 것만, 지급보증 사채는 비교 안 함, earnings_compare에 회사별 최신', async () => {
+  // NOW = 2026-10-26 09:00 KST
+  const v = { schema: 'bond_ratings/v1', generatedAt: '2026-10-26T07:40:00+09:00', status: 'complete',
+    checks: [{ source: 'DART 출입처 발행공시 목록', status: 'ok' }, { source: 'DART 신고서 원문(신용평가 칸)', status: 'ok' }],
+    filings: [
+      { rcept: '20261020000111', company: '현대제철', filed: '2026-10-20', series: '302', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261020000111',
+        ratings: { '한신평': { grade: 'AA-', outlook: '안정적' }, '한기평': { grade: 'AA', outlook: '부정적' } }, change: 'down', changeText: '한신평 AA→AA-' },
+      { rcept: '20260722000570', company: '롯데케미칼', filed: '2026-07-22', series: '64', guaranteed: true, url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260722000570',
+        ratings: { NICE: { grade: 'AAA', outlook: '' } }, change: 'guaranteed', changeText: '지급보증 사채 — 비교 안 함' },
+      { rcept: '20260301000222', company: 'LS', filed: '2026-03-01', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260301000222',
+        ratings: { NICE: { grade: 'AA-', outlook: '긍정적' } }, change: 'outlook', changeText: 'NICE 전망 안정적→긍정적' },
+      { rcept: '20260112000464', company: '현대제철', filed: '2026-01-12', series: '301', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260112000464',
+        ratings: { '한신평': { grade: 'AA', outlook: '안정적' } }, change: 'first', changeText: '' },
+      { rcept: '20261023000333', company: '포스코홀딩스', filed: '2026-10-23', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261023000333',
+        ratings: {}, note: '원문 아직 안 읽음(다음 실행)' }],
+    latest: { LS: { NICE: { grade: 'AA-', outlook: '긍정적' } }, '현대제철': { '한신평': { grade: 'AA-', outlook: '안정적' }, '한기평': { grade: 'AA', outlook: '부정적' } } },
+    rules: ['은행 등 지급보증 사채의 등급(예: AAA)은 회사 자체 등급이 아니라 비교에서 뺀다.'] };
+  const r = ratingRecent(v, NOW.getTime());
+  assert.deepEqual(r.rows.map((f) => f.rcept), ['20261020000111']);   // LS 전망 변경은 3월 — 14일 밖, 보증 사채·첫 기록은 변동 아님
+  const t = ratingTodayLines(r).join('\n');
+  assert.match(t, /\[신용등급 변동 · 출입처 회사채 증권신고서 · 최근 14일 접수\] 1건/);
+  assert.match(t, /- 10-20 현대제철 제302회 — 한신평 AA→AA-\(하향\) · 이번 한신평 AA-\(안정적\) · 한기평 AA\(부정적\)/);
+  assert.deepEqual(ratingTodayLines(ratingRecent(null, NOW.getTime())), []);   // 결과 없으면 radar_today는 조용히(earnings_compare가 미확인 표시)
+  assert.deepEqual(ratingTodayLines(ratingRecent(v, NOW.getTime(), '롯데')), []);
+  const e = ratingLines(v).join('\n');
+  assert.match(e, /신고서 5건 · 등급 읽음 4 · 지급보증 사채 1 · 못 읽음·대기 1/);
+  assert.match(e, /- 앞 신고서와 등급·전망이 다른 것 2건/);
+  assert.match(e, /현대제철 — 한신평 AA-\(안정적\) · 한기평 AA\(부정적\) · 2026-10-20 제302회 신고서\(하향\)/);
+  assert.match(e, /지급보증 사채\(비교 안 함\): 롯데케미칼 제64회 NICE AAA/);
+  assert.doesNotMatch(e, /롯데케미칼 — /);   // 보증 사채 AAA를 회사 등급으로 쓰지 않는다
+  assert.match(e, /등급 못 읽음·대기 1건: 포스코홀딩스 2026-10-23 원문 아직 안 읽음\(다음 실행\)/);
+  assert.match(ratingLines(null).join(''), /\[신용등급 · 회사채 증권신고서\] 결과 없음\(첫 수집 전 또는 실패\) — 0이 아니라 미확인/);
+  VIEWS[RATING_PATH] = v;
+  try {
+    const rt = (await call('radar_today', {}, PRIVATE())).text;
+    assert.match(rt, /\[신용등급 변동 · 출입처 회사채 증권신고서 · 최근 14일 접수\] 1건/);
+    assert.ok(rt.indexOf('[신용등급 변동') < rt.indexOf('[A · '));
+    assert.match((await call('earnings_compare', {})).text, /지급보증 사채\(비교 안 함\): 롯데케미칼 제64회 NICE AAA/);
+  } finally { delete VIEWS[RATING_PATH]; }
+  assert.doesNotMatch((await call('radar_today', {}, PRIVATE())).text, /신용등급 변동/);
+  assert.match((await call('earnings_compare', {})).text, /\[신용등급 · 회사채 증권신고서\] 결과 없음/);
 });
 
 test('radar_today: 실적 업종 비교 후보는 최근 72시간 안에 처음 본 것만', async () => {

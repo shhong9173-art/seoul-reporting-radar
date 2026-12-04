@@ -6,6 +6,7 @@ import { alertHealth, taskHealth } from './alert_health.mjs';
 import { browserHealth, lastBrowserSlot } from './local_browser.mjs';
 import { runsHealth } from './gh_runs.mjs';
 import { storeOp } from './store.mjs';
+import { RATING_PATH, ratingLines } from './ratings.mjs';
 
 const COVERAGE_ORDER = { none_in_index: 0, not_compared: 1, index_unavailable: 1, similar_headlines: 2 };
 const SHORT_COVERAGE = {
@@ -284,6 +285,10 @@ export async function earnings(ctx, args) {
   if (rows.length > shown) out.push(`… 남은 ${rows.length - shown}곳`);
   if (!rows.length) out.push('조건에 맞는 회사 없음.');
   out.push(...(await payLines(ctx, { teams, q: args.company ?? args.q, limit })));
+  // 12-04: 회사채 증권신고서 신용등급(bond_ratings.py 공개 결과) — ratings.mjs
+  let rv = null;
+  try { rv = await fetchJson(ctx, RATING_PATH); } catch { rv = null; }
+  out.push(...ratingLines(rv, { q: args.company ?? args.q ?? '', limit }));
   return textResult(out.join('\n'));
 }
 

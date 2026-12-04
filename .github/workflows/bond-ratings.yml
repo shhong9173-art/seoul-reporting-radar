@@ -1,0 +1,60 @@
+name: Bond Ratings
+# 출입처 신용등급(12-04 기자 '전부 다 바로 시작해' — 체크리스트 '분기별 신용등급 조정'): DART 회사채 증권신고서(채무증권) 원본의
+# 제1부 '평가의 결과' 표에서 평가사별 등급을 읽어 같은 회사 앞 무보증 신고서와 비교. 평가사 누리집은 읽지 않는다(한국신용평가 robots.txt 자동 수집 금지).
+# 평일 18:30 KST. 결과는 공시에 적힌 등급만 담은 공개 digests/bond_ratings_latest.json. 코드가 바뀐 push는 운영 JSON을 쓰지 않고 건수만 남긴다.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/bond_ratings.py'
+      - 'tests/test_bond_ratings.py'
+      - '.github/workflows/bond-ratings.yml'
+  schedule:
+    - cron: '30 9 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: bond-ratings
+  cancel-in-progress: false
+jobs:
+  ratings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install API client
+        run: python -m pip install "requests>=2.31,<3"
+      - name: Test rating parser
+        run: python -m unittest discover -s tests -p 'test_bond_ratings.py' -v
+      - name: Read bond filings
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          PUBLISH: ${{ github.event_name != 'push' }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            python scripts/bond_ratings.py
+          else
+            python scripts/bond_ratings.py --annotate-only
+          fi
+      - name: Publish
+        if: github.event_name != 'push'
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f digests/bond_ratings_latest.json ] || { echo "no output"; exit 0; }
+          git add digests/bond_ratings_latest.json
+          if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
+          git commit -m "data: refresh bond ratings [skip ci]"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((attempt * 4))
+          done
+          exit 1
