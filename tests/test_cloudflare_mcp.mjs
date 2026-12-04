@@ -245,6 +245,7 @@ test('earnings_compare 임원 보수(12-04): 5억 이상·새로 넘은 사람·
       { company: '현대모비스', team: '자동차', status: 'filed', current: { tablesRead: [], people: [], employees: { count: 1, avg: 1 }, errors: ["원문 표 '개인별 보수지급금액' 당기 줄 못 읽음"] } },
       { company: '현대위아', team: '자동차', status: 'filed', current: { tablesRead: ['원문 표(당기)'], people: [{ name: '무', position: '대표이사', amount: 600000000 }] } },
       { company: 'HL만도', team: '자동차', status: 'filed', current: { tablesRead: ['원문 표(당기)'], people: [], noneStated: true }, diff: { gone: [{ name: '기' }] } },
+      { company: '현대제철', team: '자동차', status: 'filed', current: { tablesRead: ['원문 표(당기)'], people: [], emptyTable: true } },
       { company: '포스코홀딩스', team: '철강·비철', status: 'failed', current: { errors: ['상위 5인 DART 100'] } }],
     leads: [{ company: '현대자동차', kind: '보수 크게 바뀜', name: '갑', position: '대표이사', amount: 2400000000, prior: 1200000000, pct: 100 },
       { company: '현대자동차', kind: '새로 5억 넘음', name: '병', position: '부사장', amount: 520000000 }],
@@ -261,6 +262,7 @@ test('earnings_compare 임원 보수(12-04): 5억 이상·새로 넘은 사람·
     assert.match(t, /현대모비스 — 개인별 보수 표 못 읽음\(API 자료 없음·원문 표도 못 읽음\) — 0명이 아니라 미확인: 원문 표 '개인별 보수지급금액' 당기 줄 못 읽음/);
     assert.doesNotMatch(t, /현대모비스 — 5억 이상 0명/);
     assert.match(t, /현대위아 — 5억 이상 1명: 무\(대표이사\) 6\.0억원 〔보고서 원문 표 — API 미제공〕/);
+    assert.match(t, /현대제철 — 개인별 보수 표에 이름 없이 '-'만\(빈 표 — 5억 이상 받은 사람이 없는 것으로 보임, '없다'는 문장은 없음 — 원문 확인\)/);
     assert.match(t, /HL만도 — 5억 이상 받은 이사 없음\(보고서 원문에 명시\) · 전년 명단 기은 이번엔 5억 미만이거나 퇴임\(원문 확인\)/);
     assert.match(t, /포스코홀딩스 — 조회 실패\(0 아님\): 상위 5인 DART 100/);
     const k = (await call('earnings_compare', { team: '철강·비철' })).text;

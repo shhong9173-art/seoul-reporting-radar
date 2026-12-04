@@ -196,6 +196,27 @@ class Doc2026(unittest.TestCase):
         self.assertEqual(read, ["20260814002618"])           # 다음 실행은 저장된 '없음'을 쓴다
         self.assertTrue(doc2["companies"][0]["current"]["noneStated"])
 
+    def test_empty_table_is_not_none_stated(self):
+        # 12-04 다섯째 실행: 동국제강 20260814001702 — 표는 있고 당기 줄이 '-'뿐, '없다'는 문장은 없음
+        text = (HEAD26.replace("1. 개인별", "가. 개인별") + "당기 | - | - | - | - | - | - | 전기 | - | - | - | 전전기 | - | - | - | "
+                "(*) 잔여금액 = 각 사업연도말 및 공시서류작성기준일 개인별 보수가 5억원 이상인 이사ㆍ감사를 대상으로 … | 2. 산정기준 및 방법")
+        self.assertEqual(ep.doc_people(text), [])
+        self.assertFalse(ep.doc_none(text))
+        self.assertTrue(ep.doc_empty_table(text))
+        self.assertFalse(ep.doc_empty_table(DOC26))
+
+        def get(url, params=None, **kw):
+            if url.endswith("list.json"):
+                return ok([{"rcept_no": "20260814001702", "report_nm": "반기보고서 (2026.06)"}])
+            if params["bsns_year"] == "2026" and ("Pay" in url or "Indvdl" in url):
+                return NONE
+            return DATA.get((url.rsplit("/", 1)[-1], params["bsns_year"]), NONE)
+        doc = ep.build("k", year=2026, report="11012", get=get, sleep=lambda s: None, codes=[("철강", "동국제강", "1")], documents=lambda *_: [text])
+        cur = doc["companies"][0]["current"]
+        self.assertTrue(cur["emptyTable"])
+        self.assertNotIn("noneStated", cur)
+        self.assertEqual(cur["tablesRead"], ["원문 표(당기)"])
+
     def test_table_unreadable_is_recorded(self):
         def get(url, params=None, **kw):
             if url.endswith("list.json"):
