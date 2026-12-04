@@ -82,7 +82,7 @@ export const TOOLS = [
     inputSchema: obj({ company: str('기업·보고자 낱말'), team: str('팀'), days: int('최근 N일(기본 14, 최대 30)', 1, 30),
       include_routine: bool('기관 약식·단순 보고까지'), limit: int('줄 수', 1, 100) }) },
   { name: 'earnings_compare', access: 'public', handler: earnings,
-    description: '공시 시즌 비교표: 출입처별 원가율·판관비율·영업이익률(3개월·누적)과 직원 수를 같은 보고기간 전년 동기와 비교. 제출·미제출·조회 실패를 구분. 실적 시즌 기사 재료 찾기.',
+    description: '공시 시즌 비교표: 출입처별 원가율·판관비율·영업이익률(3개월·누적)과 직원 수를 같은 보고기간 전년 동기와 비교. 아래에 임원 보수(사업·반기보고서 5억 이상 개인별 보수·미등기임원 평균·직원 평균, 같은 보고서 전년 비교 — 새로 5억 넘은 사람·크게 바뀐 사람, 12-04 추가). 제출·미제출·조회 실패를 구분. 실적 시즌 기사 재료 찾기.',
     inputSchema: obj({ company: str('기업 낱말'), team: str('팀'), flagged_only: bool('기준선(원가율 ±3%p·판관비율 ±2%p·영업이익률 ±3%p·직원 ±5%)을 넘은 회사만'),
       limit: int('회사 수', 1, 60) }) },
   { name: 'radar_health', access: 'public', handler: health,

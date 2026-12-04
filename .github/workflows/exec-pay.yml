@@ -1,0 +1,76 @@
+name: Exec Pay Compare
+# 임원 보수 5억 이상·미등기임원·직원 평균 급여(12-04 기자 '전부 다 바로 시작해'): 사업·반기보고서 같은 보고서끼리 전년 비교.
+# 보수는 반기(8월 14일 마감)·사업보고서(3월 말 마감)에만 나온다 — 월요일 18:20 KST 한 번 + 제출 마감 주간(3월 25일~4월 10일·8월 10~25일) 매일 18:20.
+# 결과는 공개 자료(공시 수치)만 담은 digests/exec_pay_latest.json. 코드가 바뀐 push는 운영 JSON을 쓰지 않고 건수만 남긴다.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/exec_pay.py'
+      - 'tests/test_exec_pay.py'
+      - '.github/workflows/exec-pay.yml'
+  schedule:
+    - cron: '20 9 * * 1'
+    - cron: '20 9 25-31 3 *'
+    - cron: '20 9 1-10 4 *'
+    - cron: '20 9 10-25 8 *'
+  workflow_dispatch:
+    inputs:
+      year:
+        description: '사업연도(비우면 시즌에 맞춰 자동)'
+        required: false
+        default: ''
+      report:
+        description: '11012 반기 / 11011 사업보고서 (비우면 자동)'
+        required: false
+        default: ''
+permissions:
+  contents: write
+concurrency:
+  group: exec-pay
+  cancel-in-progress: false
+jobs:
+  pay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install API client
+        run: python -m pip install "requests>=2.31,<3"
+      - name: Test pay comparison
+        run: python -m unittest discover -s tests -p 'test_exec_pay.py' -v
+      - name: Collect OpenDART pay tables
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          YEAR: ${{ github.event.inputs.year }}
+          REPORT: ${{ github.event.inputs.report }}
+          PUBLISH: ${{ github.event_name != 'push' }}
+        run: |
+          args=()
+          [ -n "$YEAR" ] && args+=(--year "$YEAR")
+          [ -n "$REPORT" ] && args+=(--report "$REPORT")
+          if [ "$PUBLISH" = "true" ]; then
+            python scripts/exec_pay.py "${args[@]}"
+          else
+            python scripts/exec_pay.py "${args[@]}" --annotate-only
+          fi
+      - name: Publish
+        if: github.event_name != 'push'
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add digests/exec_pay_latest.json
+          if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
+          git commit -m "data: refresh exec pay comparison [skip ci]"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((attempt * 4))
+          done
+          exit 1
