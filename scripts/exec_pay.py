@@ -105,6 +105,17 @@ def doc_people(text):
     return out
 
 
+def doc_empty_table(text):
+    """'개인별 보수지급금액' 표는 있는데 당기 줄에 이름 없이 '-'만 있는가(12-04 다섯째 실행: 동국제강 20260814001702 —
+    '없다'는 문장 없이 '당기 | - | - | …'만). 원문이 '없다'고 적은 것과 구분해 '빈 표'로 적는다."""
+    for h in PAY_HEAD.finditer(text or ""):
+        end = PAY_END.search(text, h.end())
+        sec = text[h.end(): end.start() if end else h.end() + 20000]
+        if re.search(r"당기\s*\|?\s*-\s*\|?\s*-", sec) and not DOC_ROW.search(sec):
+            return True
+    return False
+
+
 def doc_none(text):
     """보고서가 '5억원 이상 받은 이사(임원)는 없다'고 직접 적었는가."""
     return bool(PAY_NONE.search(text or ""))
@@ -159,6 +170,9 @@ def year_record(code, year, report, *, get, sleep, doc_reader=None):
             if got == "none":
                 tables.append(("원문 표(당기)", []))
                 rec["noneStated"] = True
+            elif got == "empty":
+                tables.append(("원문 표(당기)", []))
+                rec["emptyTable"] = True
             elif got:
                 tables.append(("원문 표(당기)", got))
             elif got is not None:
@@ -238,7 +252,7 @@ def build(key, *, year, report, now=None, get=None, sleep=time.sleep, codes=None
         for c in previous.get("companies") or []:
             cur = c.get("current") or {}
             if cur.get("rcept") and "원문 표(당기)" in (cur.get("tablesRead") or []):
-                cache[cur["rcept"]] = "none" if cur.get("noneStated") else [
+                cache[cur["rcept"]] = "none" if cur.get("noneStated") else "empty" if cur.get("emptyTable") else [
                     {"nm": p["name"], "ofcps": p["position"], "amount": p["amount"]} for p in cur.get("people") or []]
     if doc_reader is None:
         from dart_counterparty_watch import plain  # noqa: E402
@@ -251,7 +265,7 @@ def build(key, *, year, report, now=None, get=None, sleep=time.sleep, codes=None
             text = " ".join(plain(d) for d in documents(base, key, rcept))
             sleep(0.5)
             rows = doc_people(text)
-            return rows if rows else ("none" if doc_none(text) else [])
+            return rows if rows else ("none" if doc_none(text) else "empty" if doc_empty_table(text) else [])
     rows = []
     for team, name, code in codes:
         rows.append(company(name, team, code, year, report, get=keyed, sleep=sleep, doc_reader=doc_reader))
@@ -307,11 +321,13 @@ def main():
     doc = build(key, year=year, report=report, codes=codes, previous=previous)
     doc["unresolvedCompanies"] = unresolved
     c = doc["counts"]
-    src = sum(1 for x in doc["companies"] if "원문 표(당기)" in (x["current"].get("tablesRead") or []) and not x["current"].get("noneStated"))
+    src = sum(1 for x in doc["companies"] if "원문 표(당기)" in (x["current"].get("tablesRead") or [])
+              and not x["current"].get("noneStated") and not x["current"].get("emptyTable"))
     none = sum(1 for x in doc["companies"] if x["current"].get("noneStated"))
+    empty = sum(1 for x in doc["companies"] if x["current"].get("emptyTable"))
     api = sum(1 for x in doc["companies"] if x["current"].get("tablesRead") and "원문 표(당기)" not in x["current"]["tablesRead"])
     print(f"::notice title=exec-pay::{doc['period']['label']} · 제출 {c['filed']} · 미제출 {c['not_filed']} · 실패 {c['failed']} · 후보 {len(doc['leads'])}"
-          f" · 보수 표 API {api}곳 · 원문 표 {src}곳 · 원문에 '5억 이상 없음' {none}곳 · 표 못 읽음 {len(doc['companies']) - api - src - none}곳")
+          f" · 보수 표 API {api}곳 · 원문 표 {src}곳 · 원문에 '5억 이상 없음' {none}곳 · 빈 표 {empty}곳 · 표 못 읽음 {len(doc['companies']) - api - src - none - empty}곳")
     if a.annotate_only:
         return 0
     if c["failed"] * 2 > max(1, len(codes)):
