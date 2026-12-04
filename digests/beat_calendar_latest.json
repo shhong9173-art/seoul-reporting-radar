@@ -1,16 +1,16 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-04T19:05:42+09:00",
+ "generatedAt": "2026-12-05T07:24:23+09:00",
  "status": "complete",
  "window": {
-  "from": "2026-12-02",
-  "to": "2028-01-08"
+  "from": "2026-12-03",
+  "to": "2028-01-09"
  },
  "counts": {
   "events": 27,
   "fixed": 25,
   "filings": 2,
-  "past": 55,
+  "past": 52,
   "undated": 0,
   "pending": 0
  },
@@ -20,13 +20,13 @@
    "status": "ok",
    "companies": 35,
    "failed": [],
-   "matched": 57
+   "matched": 54
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
-   "read": 27,
-   "cached": 30,
+   "read": 0,
+   "cached": 54,
    "unparsed": 0,
    "failed": 0,
    "pending": 0
@@ -1115,45 +1115,6 @@
    "time": "16:00",
    "quote": "일시 및 장소 일시 2026-10-21 16:00 장소 - 2. 참가 대상자",
    "purpose": "2026년 3분기 경영실적 발표",
-   "parser": 2
-  },
-  {
-   "rcept": "20261020800731",
-   "company": "HD현대일렉트릭",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-20",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261020800731",
-   "date": "2026-10-27",
-   "time": "14:00",
-   "quote": "일시 및 장소 일시 2026-10-27 14:00 장소 - 2. 참가 대상자",
-   "purpose": "2026년 3분기 경영실적 발표",
-   "parser": 2
-  },
-  {
-   "rcept": "20261020800158",
-   "company": "대한전선",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-20",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261020800158",
-   "date": "2026-10-29",
-   "time": "15:00",
-   "quote": "일시 및 장소 일시 2026-10-29 15:00 장소 하나증권 본사 대회의",
-   "purpose": "'26.3분기 실적 발표",
-   "parser": 2
-  },
-  {
-   "rcept": "20261020800155",
-   "company": "대한전선",
-   "kind": "실적 발표 예정",
-   "report": "결산실적공시예고(안내공시)",
-   "filed": "2026-10-20",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261020800155",
-   "date": "2026-10-29",
-   "time": "",
-   "quote": "공시예정일 2026-10-29 4. 기타 투자판단과 관련한 중요사항",
-   "purpose": "",
    "parser": 2
   }
  ],
