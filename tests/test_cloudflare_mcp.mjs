@@ -323,7 +323,7 @@ test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로
     checks: [{ source: 'DART 출입처 공시 목록', status: 'ok' }, { source: 'DART 공시 원문(일정 날짜)', status: 'ok' }],
     events: [
       { id: 'dart:1', date: '2026-10-28', time: '16:00', kind: 'IR', company: '현대차', title: '기업설명회(IR)', detail: '2026년 3분기 경영실적 설명',
-        url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261021800111', source: 'DART 공시 2026-10-21 접수 「기업설명회(IR)개최(안내공시)」' },
+        url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261021800111', source: 'DART 공시 2026-10-21 접수 「기업설명회(IR)개최(안내공시)              」' },
       { id: 'mem:x:2026', date: '2026-11-05', time: '', kind: '기일', company: '포스코홀딩스·포스코', title: '어느 명예회장 기일', nLabel: '15주기', round: true,
         detail: '', url: 'https://newsroom.posco.com/kr/?p=1', source: '고정 일정(출처 확인)' },
       { id: 'law:q3:2026-09-30', date: '2026-11-16', time: '', kind: '공시 기한', company: '출입처 전체', title: '3분기보고서 제출 기한', detail: '자본시장법 제160조', url: 'https://www.law.go.kr/x', source: '법령 계산' },
@@ -342,7 +342,7 @@ test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로
   assert.equal(dayLabel('2026-10-28'), '10-28(수)');
   const t = calendarLines(c).join('\n');
   assert.match(t, /\[앞으로 14일 · 출입처 일정 · 10-26\(월\)~11-08\(일\)\] 3건/);
-  assert.match(t, /- 10-28\(수\) 16:00 · IR · 현대차 · 기업설명회\(IR\) — 2026년 3분기 경영실적 설명 · DART 공시 2026-10-21 접수/);
+  assert.match(t, /- 10-28\(수\) 16:00 · IR · 현대차 · 기업설명회\(IR\) — 2026년 3분기 경영실적 설명 · DART 공시 2026-10-21 접수 「기업설명회\(IR\)개최\(안내공시\)」 · /);   // 보고서명 뒤 빈칸은 줄인다(12-04 화면)
   assert.match(t, /- 10-29\(목\) 14:00 · 노동위 · SK이노베이션 · 중앙노동위원회 2차조정회의 · 사건 2026조정138/);
   assert.match(t, /- 11-05\(목\) · 기일 · 포스코홀딩스·포스코 · 어느 명예회장 기일 15주기〔5·10단위〕/);
   assert.match(t, /다가오는 5·10단위: 2027-03-27 LG그룹 창립기념일 80주년/);

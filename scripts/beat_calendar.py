@@ -232,7 +232,8 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
         for name, k, r in sorted(filings, key=lambda t: t[2].get("rcept_no", ""), reverse=True):
             rcept = str(r.get("rcept_no") or "")
             filed = dt.datetime.strptime(str(r.get("rcept_dt") or today.strftime("%Y%m%d")), "%Y%m%d").date()
-            base = {"rcept": rcept, "company": show_name(name), "kind": k, "report": r.get("report_nm", ""),
+            # DART 보고서명은 뒤에 빈칸이 붙어 온다(12-04 화면: 「기업설명회(IR)개최(안내공시)              」) — 빈칸을 줄인다
+            base = {"rcept": rcept, "company": show_name(name), "kind": k, "report": re.sub(r"\s+", " ", r.get("report_nm") or "").strip(),
                     "filed": filed.isoformat(), "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}"}
             old = prev.get(rcept)
             if old and old.get("parser") != PARSER and not old.get("date"):

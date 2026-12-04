@@ -47,7 +47,7 @@ function rowLine(r) {
   const n = r.nLabel ? ` ${r.nLabel}${r.round ? '〔5·10단위〕' : ''}` : '';
   const src = r.from === 'labor' ? `노동위 ${r.tier ?? ''}`.trim()
     : r.kind === '공시 기한' ? r.detail
-    : r.source ?? '';
+    : String(r.source ?? '').replace(/\s+」/g, '」').replace(/\s{2,}/g, ' ');   // 12-04: DART 보고서명 뒤 빈칸(이미 저장된 달력도)
   const detail = r.from === 'labor' || r.kind === '공시 기한' ? '' : r.detail ? ` — ${r.detail}` : '';
   return `- ${dayLabel(r.date)}${r.time ? ` ${r.time}` : ''} · ${r.kind} · ${r.company} · ${r.title}${n}${detail}${src ? ` · ${src}` : ''}${r.url ? ` · ${r.url}` : ''}`;
 }
