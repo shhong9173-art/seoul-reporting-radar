@@ -12,6 +12,7 @@ import { MAINT_KINDS, MAINT_RE, kstMD, maintFolded, maintenanceMemo, stackSiteKe
 export { MAINT_KINDS, MAINT_RE, maintFolded, maintenanceMemo, stackSiteKey };
 import { MAX_TEXT, beatName, clampInt, fetchJson, kstSeenDay, partyLabel, safeEqual, subjectJosa, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { peerLines } from './radar_tools.mjs';
+import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
 import { basisNote, classLabel, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
@@ -2962,6 +2963,9 @@ export async function radarTodayData(ctx, args) {
   // 실적 업종 비교(11-04, earnings_compare 공개 결과): 최근 72시간 안에 처음 본 데이터 기사 후보만 radar_today에 올린다.
   let peerV = null;
   try { peerV = await fetchJson(ctx, 'digests/earnings_compare_latest.json'); } catch { peerV = null; }
+  // 출입처 일정 달력(12-04, beat_calendar.py 공개 결과 + 노동위 회의): 앞으로 14일 — calendar.mjs
+  let calV = null;
+  try { calV = await fetchJson(ctx, CAL_PATH); } catch { calV = null; }
   // Competitor exclusives the radar had first (reverse_prior_capture.py). Shown here too, so the reporter can prepare Y/P/N
   // judgments even when the chat's connector list is stale and scoop_reverse is not offered.
   const rev = await readFeed(ctx, 'reverse-check');
@@ -2980,7 +2984,7 @@ export async function radarTodayData(ctx, args) {
   }
   return { now: ctx.now, hours, monday, defaultHours: !args.hours, q, limit, showC, judged, hiddenBy, press, checked, pressOf, rank,
     tiers: byTierRows, health: h, conv, coveredGroup, rev, firsts, wrote, ledger, ledgerHidden, docs,
-    peers: recentPeers(peerV, q, nowMs) };
+    peers: recentPeers(peerV, q, nowMs), calendar: calendarRows(calV, docs['kr-labor'], nowMs, q) };
 }
 
 // 처리 장부 표시(줄 끝): 숨기지 않고 보여 줄 때의 처리 상태, 처리한 뒤 새로 잡힌 비슷한 항목, 앞서 추천한 패키지, 즉시 알림으로 이미 보낸 것
@@ -3019,6 +3023,8 @@ export async function radarTodayText(ctx, args) {
   const h = d.health;
   const out = [`오늘의 레이더 · ${kstStamp(d.now.toISOString())} KST 기준 최근 ${hours}시간${monday && d.defaultHours ? '(월요일: 주말 포함)' : ''} · 기자 전용 감시 ${WATCHES.length}개`];
   out.push(h.length ? `\n[먼저 볼 것: 수집 상태]\n${h.join('\n')}` : `\n[수집 상태] ${WATCHES.length}개 감시 모두 최근 정상`);
+  // 12-04 기자 결정('전부 다 바로 시작해'): 출입처 일정 달력 — 수집 상태 바로 아래
+  out.push(...calendarLines(d.calendar));
   if (conv.length) {
     out.push(`\n[겹친 신호 · 최근 14일 같은 출입처·같은 시군을 감시 여러 곳이 가리킴] ${conv.length}곳 — 하나씩은 공개 자료, 함께 보면 투자·가동 변화 단서(배경: 국민연금 공사 현장·120일 안 건축허가·지금 멈춘 굴뚝)`);
     for (const g of conv.slice(0, 5)) {

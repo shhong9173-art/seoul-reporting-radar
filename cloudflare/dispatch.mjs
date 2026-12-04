@@ -48,6 +48,8 @@ export const SLOTS = [
   // 기자 기사 자동 대조(아이뉴스24 사이트맵·작성자 메타): 점심·저녁 기사 출고 뒤.
   // 11-04: 실적 업종 비교 — 공시 마감 주간에 하루 두 번(GitHub 예약 18:40은 새벽까지 밀려 대비용)
   { at: '17:40', workflow: 'earnings-compare.yml' }, { at: '21:40', workflow: 'earnings-compare.yml' },
+  // 12-04: 출입처 일정 달력(고정 일정 + DART IR·실적 발표 예고·주총 일정) — 아침 레이더 전과 오후 공시 뒤
+  { at: '07:20', workflow: 'beat-calendar.yml', daily: true }, { at: '16:50', workflow: 'beat-calendar.yml', daily: true },
   { at: '13:00', workflow: 'my-articles.yml', daily: true },
   { at: '19:40', workflow: 'my-articles.yml', daily: true },
   // 지자체 고시·공고(새올): 아침·오후 한 번씩.

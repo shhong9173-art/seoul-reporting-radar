@@ -1,0 +1,60 @@
+name: Beat Calendar
+# 출입처 일정 달력(12-04 기자 '전부 다 바로 시작해'): 창업주 기일·창립 n주년·공시 기한(고정 일정, 출처 확인)과
+# DART 출입처 공시의 기업설명회(IR)·결산실적공시 예고·주주총회 소집 일정. 매일 07:10·16:50 KST(Cloudflare 요청) + GitHub 예약 17:40(대비용).
+# 결과는 공개 자료(공시·연혁·법령)만 담은 digests/beat_calendar_latest.json. 코드가 바뀐 push는 운영 JSON을 쓰지 않고 건수만 남긴다.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/beat_calendar.py'
+      - 'tests/test_beat_calendar.py'
+      - 'data/beat_calendar.json'
+      - '.github/workflows/beat-calendar.yml'
+  schedule:
+    - cron: '40 8 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: beat-calendar
+  cancel-in-progress: false
+jobs:
+  calendar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install API client
+        run: python -m pip install "requests>=2.31,<3"
+      - name: Test calendar rules
+        run: python -m unittest discover -s tests -p 'test_beat_calendar.py' -v
+      - name: Collect calendar
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          PUBLISH: ${{ github.event_name != 'push' }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            python scripts/beat_calendar.py
+          else
+            python scripts/beat_calendar.py --annotate-only
+          fi
+      - name: Publish
+        if: github.event_name != 'push'
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add digests/beat_calendar_latest.json
+          if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
+          git commit -m "data: refresh beat calendar [skip ci]"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((attempt * 4))
+          done
+          exit 1

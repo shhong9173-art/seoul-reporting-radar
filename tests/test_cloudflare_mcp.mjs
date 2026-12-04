@@ -1,4 +1,5 @@
 import { irNote } from '../cloudflare/trademarks.mjs';
+import { CAL_PATH, calendarLines, calendarRows, dayLabel } from '../cloudflare/calendar.mjs';
 import { DAILY_TASKS, alertGaps, alertRuns, taskGap } from '../cloudflare/alert_health.mjs';
 import { chunkText } from '../cloudflare/dart_text.mjs';
 import test from 'node:test';
@@ -236,6 +237,51 @@ test('radar_today: 실적 업종 비교 후보는 최근 72시간 안에 처음 
   assert.match(r, /금호석유화학 \+2\.1%p/);
   assert.doesNotMatch(r, /한화솔루션 \+95\.0%/);   // 10-20에 처음 본 후보는 radar_today에서 뺀다(earnings_compare에는 남음)
   assert.ok(r.indexOf('[업종 비교') < r.indexOf('[A · '));
+});
+
+test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로 14일 — 고정 일정·공시 일정·노동위 회의, 5·10단위, 못 읽은 공시', async () => {
+  // NOW = 2026-10-26 09:00 KST(월)
+  const cal = { schema: 'beat_calendar/v1', generatedAt: '2026-10-26T07:20:00+09:00', status: 'complete',
+    checks: [{ source: 'DART 출입처 공시 목록', status: 'ok' }, { source: 'DART 공시 원문(일정 날짜)', status: 'ok' }],
+    events: [
+      { id: 'dart:1', date: '2026-10-28', time: '16:00', kind: 'IR', company: '현대차', title: '기업설명회(IR)', detail: '2026년 3분기 경영실적 설명',
+        url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261021800111', source: 'DART 공시 2026-10-21 접수 「기업설명회(IR)개최(안내공시)」' },
+      { id: 'mem:x:2026', date: '2026-11-05', time: '', kind: '기일', company: '포스코홀딩스·포스코', title: '어느 명예회장 기일', nLabel: '15주기', round: true,
+        detail: '', url: 'https://newsroom.posco.com/kr/?p=1', source: '고정 일정(출처 확인)' },
+      { id: 'law:q3:2026-09-30', date: '2026-11-16', time: '', kind: '공시 기한', company: '출입처 전체', title: '3분기보고서 제출 기한', detail: '자본시장법 제160조', url: 'https://www.law.go.kr/x', source: '법령 계산' },
+      { id: 'fnd:lg:2027', date: '2027-03-27', time: '', kind: '창립', company: 'LG화학', title: 'LG그룹 창립기념일', nLabel: '80주년', round: true, url: 'https://x', source: '고정 일정(출처 확인)' },
+      { id: 'old', date: '2026-10-20', kind: '주총', company: '기아', title: '주주총회', url: 'https://x', source: 'DART' },
+    ],
+    filingEvents: [{ rcept: '20261020800999', company: 'LG화학', kind: 'IR', report: '기업설명회(IR)개최(안내공시)', filed: '2026-10-20', date: null,
+      url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261020800999', note: '원문에서 일정 날짜를 못 읽음 — 원문 확인' }] };
+  const labor = { notices: [{ day: '2026-10-29', time: '14:00', tier: 'A', company: 'SK이노베이션', commissionName: '중앙노동위원회', meeting: '2차조정회의',
+    caseNo: '2026조정138', caseName: '에스케이이노베이션 노동쟁의 조정신청사건', url: 'https://www.nlrc.go.kr/x' }] };
+  const c = calendarRows(cal, labor, NOW.getTime());
+  assert.deepEqual(c.rows.map((r) => r.id), ['dart:1', 'labor:2026조정138:2026-10-29', 'mem:x:2026']);   // 지난 일정·14일 밖은 빼고 날짜순
+  assert.deepEqual(c.big.map((e) => e.id), ['fnd:lg:2027']);
+  assert.equal(dayLabel('2026-10-28'), '10-28(수)');
+  const t = calendarLines(c).join('\n');
+  assert.match(t, /\[앞으로 14일 · 출입처 일정 · 10-26\(월\)~11-08\(일\)\] 3건/);
+  assert.match(t, /- 10-28\(수\) 16:00 · IR · 현대차 · 기업설명회\(IR\) — 2026년 3분기 경영실적 설명 · DART 공시 2026-10-21 접수/);
+  assert.match(t, /- 10-29\(목\) 14:00 · 노동위 · SK이노베이션 · 중앙노동위원회 2차조정회의 · 사건 2026조정138/);
+  assert.match(t, /- 11-05\(목\) · 기일 · 포스코홀딩스·포스코 · 어느 명예회장 기일 15주기〔5·10단위〕/);
+  assert.match(t, /다가오는 5·10단위: 2027-03-27 LG그룹 창립기념일 80주년/);
+  assert.match(t, /날짜를 못 읽은 일정 공시 1건\(원문 확인\): LG화학 「기업설명회\(IR\)개최\(안내공시\)」/);
+  assert.equal(calendarRows(cal, labor, NOW.getTime(), 'LG화학').rows.length, 0);
+  // 오래된 달력·일부 실패·못 읽음
+  const stale = calendarLines(calendarRows({ ...cal, generatedAt: '2026-10-24T07:20:00+09:00',
+    checks: [{ source: 'DART 출입처 공시 목록', status: 'partial', failed: ['기아(OSError)'] }] }, null, NOW.getTime())).join('\n');
+  assert.match(stale, /⚠ 달력 수집 50시간 전/);
+  assert.match(stale, /미확인\(0건 아님\): DART 출입처 공시 목록 partial\(기아\(OSError\)\)/);
+  assert.match(calendarLines(calendarRows(null, labor, NOW.getTime())).join(''), /달력 자료 없음\(첫 수집 전이거나 읽기 실패\) — 일정이 없다는 뜻이 아니라 미확인/);
+  // radar_today: 수집 상태 바로 아래(A 위)
+  VIEWS[CAL_PATH] = cal;
+  try {
+    const r = (await call('radar_today', {}, PRIVATE())).text;
+    assert.match(r, /\[앞으로 14일 · 출입처 일정 · 10-26\(월\)~11-08\(일\)\] 2건/);   // 노동위 자료 없는 화면은 공시·고정 일정만
+    assert.ok(r.indexOf('[앞으로 14일') < r.indexOf('[A · '));
+  } finally { delete VIEWS[CAL_PATH]; }
+  assert.match((await call('radar_today', {}, PRIVATE())).text, /\[앞으로 14일 · 출입처 일정\] 달력 자료 없음/);
 });
 
 test('news_check: public naver is unavailable so the verdict stays 미확인', async () => {
@@ -6205,7 +6251,7 @@ test('kr insolvency: a beat-industry manufacturer entering court proceedings is 
   // 파산 선고는 '파산'으로, M&A 매각 공고는 '매각'으로 찾는다(10-31 운영: 케이아이씨 파산 선고를 "케이아이씨 회생"으로 대조)
   assert.deepEqual([insolvencyWord('파산 선고'), insolvencyWord('파산 폐지'), insolvencyWord('M&A 매각 공고'), insolvencyWord('포괄적 금지명령'), insolvencyWord('회생 개시')],
     ['파산', '파산', '매각', '회생', '회생']);
-  assert.deepEqual(dueAt(new Date('2026-10-28T22:20:00Z')), ['kr-insolvency.yml', 'reverse-check.yml', 'us-ustr.yml']);  // Thu 07:20 KST(+ 경쟁지 단독 역추적 11-03, USTR 의견서 11-15)
+  assert.deepEqual(dueAt(new Date('2026-10-28T22:20:00Z')), ['beat-calendar.yml', 'kr-insolvency.yml', 'reverse-check.yml', 'us-ustr.yml']);  // Thu 07:20 KST(+ 경쟁지 단독 역추적 11-03, USTR 의견서 11-15, 출입처 일정 달력 12-04)
   assert.deepEqual(dueAt(new Date('2026-10-29T08:20:00Z')), ['kr-insolvency.yml']);  // Thu 17:20 KST
 });
 
