@@ -56,6 +56,15 @@ class Parse(unittest.TestCase):
         self.assertTrue(br.bond_meta(lotte)["guaranteed"])
         self.assertTrue(br.bond_meta(lotte.replace(" | ", " "))["guaranteed"])
 
+    def test_guarantee_phrase_far_from_table(self):
+        # 12-04 셋째 실행: 롯데케미칼 64회 — 보증기관 칸이 없고, 앞쪽(요약정보 등)에 '평가의 결과 … 평정등급' 표가 먼저 나와 평정 사유와 멀었다
+        early = "신용평가의 결과 및 정의는 다음과 같습니다. 회사명 | 평정등급 | 등급의 정의 | 한국신용평가(주) | AAA | 최고 수준 | "
+        risk = ("(3-2) 원리금 상환 및 보증기관에 관한위험 본 사채는 당사와 (주)국민은행, (주)신한은행, (주)하나은행, (주)우리은행 사이의 "
+                "사채보증약정에 근거하여 발행되며, 상기 금융기관들이 사채의 원금상환과 이자지급 등 지급의무에 대하여 … ")
+        text = early + "가" * 3000 + risk + "나" * 3000 + GUARANTEED
+        self.assertTrue(br.bond_meta(text)["guaranteed"])
+        self.assertFalse(br.bond_meta(early + "가" * 3000 + UNSECURED)["guaranteed"])
+
     def test_no_table_means_unread_not_zero(self):
         self.assertEqual(br.ratings_in("신용평가 관련 내용 없음"), {})
 
