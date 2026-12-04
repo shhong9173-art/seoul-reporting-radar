@@ -85,7 +85,7 @@ class ParseDates(unittest.TestCase):
 class Build(unittest.TestCase):
     def fake(self, fail_code=None):
         rows = {
-            "001": [{"rcept_no": "20261203800111", "rcept_dt": "20261203", "report_nm": "기업설명회(IR)개최(안내공시)"},
+            "001": [{"rcept_no": "20261203800111", "rcept_dt": "20261203", "report_nm": "기업설명회(IR)개최(안내공시)              "},
                     {"rcept_no": "20261201800222", "rcept_dt": "20261201", "report_nm": "주주총회소집결의"},
                     {"rcept_no": "20261202000333", "rcept_dt": "20261202", "report_nm": "주주총회소집공고"},
                     {"rcept_no": "20261130800444", "rcept_dt": "20261130", "report_nm": "단일판매ㆍ공급계약체결"}],
@@ -119,6 +119,7 @@ class Build(unittest.TestCase):
         dart = [e for e in doc["events"] if e["id"].startswith("dart:")]
         ir = next(e for e in dart if e["kind"] == "IR")
         self.assertEqual((ir["company"], ir["date"], ir["time"], ir["detail"]), ("현대차", "2026-12-10", "16:00", "2026년 3분기 실적 설명"))
+        self.assertTrue(ir["source"].endswith("접수 「기업설명회(IR)개최(안내공시)」"))     # DART 보고서명 뒤 빈칸은 줄인다(12-04 화면)
         meetings = [e for e in dart if e["kind"] == "주총"]
         self.assertEqual(len(meetings), 1)                                  # 소집결의·소집공고 같은 회의 → 하나
         self.assertEqual(meetings[0]["id"], "dart:20261202000333")          # 가장 새 공시
