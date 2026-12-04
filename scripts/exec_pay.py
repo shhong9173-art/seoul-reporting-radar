@@ -13,6 +13,7 @@
 비교: 같은 보고서 종류의 전년(반기는 전년 반기, 사업보고서는 전년 사업보고서) — 새로 5억 넘은 사람·빠진 사람·보수 크게 바뀐 사람,
 미등기임원 평균 ÷ 직원 평균(배수). 반기 보수는 1~6월 누적이라 사업보고서(연간)와 섞지 않는다.
 원칙: 공시 수치 그대로. 퇴직금·성과급이 한 해에 몰리면 크게 뛴다 — 원인은 보고서 '산정기준'과 회사 확인. 미제출·실패는 0이 아니다.
+2026년 반기부터 보수 API가 비어(서식 개정 뒤로 보임) 보고서 원문 '개인별 보수지급금액' 표의 당기 줄을 읽는다 — PAY_HEAD·doc_people 주석.
 결과: digests/exec_pay_latest.json(공개). 워커 earnings_compare 도구 아래 '임원 보수' 구역.
 """
 from __future__ import annotations
@@ -21,6 +22,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -37,6 +39,18 @@ SCHEMA = "exec_pay/v1"
 BIG_CHANGE = 0.3          # 보수 30% 넘게 바뀜
 BIG_CHANGE_MIN = 100_000_000   # 그리고 1억원 넘게
 REPORTS = {"11012": "반기", "11011": "사업보고서"}
+LIST_API = "https://opendart.fss.or.kr/api/list.json"
+UA = {"User-Agent": "seoul-reporting-radar (newsroom research; exec pay)"}
+# 12-04 운영: 2026년 반기는 출입처 35곳 모두 indvdlByPay·hmvAuditIndvdlBySttus가 '자료 없음'인데 2025년 반기는 35곳 다 나왔다.
+# 2026년 반기보고서 원문 표는 서식이 바뀌었다(LG화학 20260814002655: '1. 개인별 보수지급금액 (단위 : 백만원, 주) 이름 | 사업연도 | 직위 |
+# 보수총액 | 보수총액 중 주식기준보상 지급액 | …' — 한 사람마다 당기·전기·전전기 줄). API가 새 서식을 아직 안 담는 것으로 보인다(가설) —
+# API가 비면 보고서 원문 표의 '당기' 줄을 읽는다. '전기'·'전전기'는 연간이라 반기와 비교하지 않는다(전년 같은 보고서는 API로)
+PAY_HEAD = re.compile(r"개인별\s*보수\s*지급\s*금액")
+PAY_END = re.compile(r"산정\s*기준\s*및\s*방법")
+UNIT = re.compile(r"단위\s*:\s*(백만원|천원|원)")
+MULT = {"백만원": 1_000_000, "천원": 1_000, "원": 1}
+DOC_ROW = re.compile(r"(?:(?<=\s)(?P<pre>[가-힣])\s)?(?<![가-힣])(?P<name>[가-힣]{1,4})\s*\|?\s+당기\s*\|?\s+"
+                     r"(?P<pos>[^\d\s|][^\s|]*(?:\s[^\d\s|-][^\s|]*){0,2}?)\s*\|?\s+(?P<amt>[\d,]+)(?=[\s|]|$)")
 
 
 def target(now):
@@ -49,19 +63,56 @@ def target(now):
 
 
 def people(rows):
-    """두 표(상위 5인·이사감사 5억 이상)를 이름+직위로 합친다. 같은 사람이 두 표에 있으면 한 번만."""
+    """두 표(상위 5인·이사감사 5억 이상)를 이름으로 합친다. 같은 사람이 두 표에 직위를 달리 적어도 한 번만
+    (12-04 운영: 현대차 2025 반기 정의선이 '회장'(상위 5인)·'대표이사'(이사·감사)로 두 번 나왔다) — 직위는 둘 다 적는다."""
     out = {}
     for src, rs in rows:
         for r in rs:
             nm = str(r.get("nm") or "").strip()
             if not nm or nm in ("-", "합계"):
                 continue
-            amt = ec.amount(r.get("mendng_totamt"))
-            key = (nm, str(r.get("ofcps") or "").strip())
-            cur = out.get(key)
-            if cur is None or (amt or 0) > (cur["amount"] or 0):
-                out[key] = {"name": nm, "position": key[1], "amount": amt, "table": src}
+            amt = r["amount"] if "amount" in r else ec.amount(r.get("mendng_totamt"))
+            pos = str(r.get("ofcps") or "").strip()
+            cur = out.get(nm)
+            if cur is None:
+                out[nm] = {"name": nm, "position": pos, "amount": amt, "table": src}
+                continue
+            if pos and pos not in cur["position"].split("·"):
+                cur["position"] = "·".join(x for x in (cur["position"], pos) if x)
+            if (amt or 0) > (cur["amount"] or 0):
+                cur["amount"], cur["table"] = amt, src
     return sorted(out.values(), key=lambda x: -(x["amount"] or 0))
+
+
+def doc_people(text):
+    """보고서 원문 '개인별 보수지급금액' 표(2026년 서식)의 '당기' 줄 → [{'nm','ofcps','amount'(원)}]. 표마다(이사·감사 / 상위 5명) 읽어 합친다."""
+    out = []
+    for h in PAY_HEAD.finditer(text or ""):
+        end = PAY_END.search(text, h.end())
+        sec = text[h.end(): end.start() if end else h.end() + 20000]
+        u = UNIT.search(sec[:200])
+        mult = MULT[u.group(1)] if u else MULT["백만원"]
+        for m in DOC_ROW.finditer(sec):
+            name = f"{m.group('pre')} {m.group('name')}" if m.group("pre") else m.group("name")
+            if name in ("합계", "이름"):
+                continue
+            out.append({"nm": name, "ofcps": m.group("pos"), "amount": int(m.group("amt").replace(",", "")) * mult})
+    return out
+
+
+def report_rcept(get, code, year, report, *, sleep):
+    """그 보고서(반기 YYYY.06·사업보고서 YYYY.12)의 접수번호 — 정정본이 있으면 가장 늦은 것. 못 찾으면 None."""
+    tag = f"({year}.06)" if report == "11012" else f"({year}.12)"
+    word = "반기보고서" if report == "11012" else "사업보고서"
+    start, end = (f"{year}0701", f"{year}1231") if report == "11012" else (f"{year + 1}0101", f"{year + 1}0630")
+    try:
+        body = get(LIST_API, params={"corp_code": code, "bgn_de": start, "end_de": end, "pblntf_ty": "A", "page_count": 100},
+                   headers=UA, timeout=30).json()
+    except Exception:  # noqa: BLE001
+        return None
+    sleep(0.15)
+    hits = [r for r in body.get("list") or [] if word in str(r.get("report_nm")) and tag in str(r.get("report_nm"))]
+    return max((str(r.get("rcept_no")) for r in hits), default=None)
 
 
 def unregistered(body):
@@ -72,7 +123,7 @@ def unregistered(body):
     return {"count": ec.amount(r.get("nmpr")), "total": ec.amount(r.get("fyer_salary_totamt")), "avg": ec.amount(r.get("jan_salary_am"))}
 
 
-def year_record(code, year, report, *, get, sleep):
+def year_record(code, year, report, *, get, sleep, doc_reader=None):
     rec, errs = {"year": year}, []
     tables = []
     for ep, label in (("indvdlByPay.json", "상위 5인"), ("hmvAuditIndvdlBySttus.json", "이사·감사 5억 이상")):
@@ -85,6 +136,20 @@ def year_record(code, year, report, *, get, sleep):
         if st == "ok":
             tables.append((label, b.get("list") or []))
             rec.setdefault("rcept", next((str(r.get("rcept_no")) for r in b.get("list") or [] if r.get("rcept_no")), None))
+    if not tables and doc_reader is not None:
+        # API가 비었을 때만 원문 표(2026년 서식) — 접수번호가 앞 결과와 같으면 다시 읽지 않는다
+        rcept = report_rcept(get, code, year, report, sleep=sleep)
+        if rcept:
+            rec["rcept"] = rcept
+            try:
+                got = doc_reader(rcept)
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"원문 표 {getattr(e, 'reason', type(e).__name__)}")
+                got = None
+            if got:
+                tables.append(("원문 표(당기)", got))
+            elif got is not None:
+                errs.append("원문 표 '개인별 보수지급금액' 당기 줄 못 읽음")
     rec["people"] = people(tables)
     rec["tablesRead"] = [t for t, _ in tables]
     sleep(0.15)
@@ -135,8 +200,8 @@ def compare(cur, pri):
     return out
 
 
-def company(name, team, code, year, report, *, get, sleep):
-    cur = year_record(code, year, report, get=get, sleep=sleep)
+def company(name, team, code, year, report, *, get, sleep, doc_reader=None):
+    cur = year_record(code, year, report, get=get, sleep=sleep, doc_reader=doc_reader)
     pri = year_record(code, year - 1, report, get=get, sleep=sleep)
     status = "filed" if cur.get("tablesRead") or cur.get("employees") else ("failed" if cur.get("errors") else "not_filed")
     rec = {"company": name, "team": team, "corpCode": code, "status": status, "current": cur, "prior": pri, "diff": compare(cur, pri)}
@@ -145,7 +210,7 @@ def company(name, team, code, year, report, *, get, sleep):
     return rec
 
 
-def build(key, *, year, report, now=None, get=None, sleep=time.sleep, codes=None):
+def build(key, *, year, report, now=None, get=None, sleep=time.sleep, codes=None, previous=None, doc_reader=None, documents=None):
     now = now or dt.datetime.now(KST)
     if get is None:
         import requests
@@ -155,9 +220,26 @@ def build(key, *, year, report, now=None, get=None, sleep=time.sleep, codes=None
 
     def keyed(url, params, **kw):
         return base(url, params={"crtfc_key": key, **params}, **kw)
+    cache = {}
+    if previous and (previous.get("period") or {}).get("year") == year and (previous.get("period") or {}).get("report") == report:
+        for c in previous.get("companies") or []:
+            cur = c.get("current") or {}
+            if cur.get("rcept") and "원문 표(당기)" in (cur.get("tablesRead") or []):
+                cache[cur["rcept"]] = [{"nm": p["name"], "ofcps": p["position"], "amount": p["amount"]} for p in cur.get("people") or []]
+    if doc_reader is None:
+        from dart_counterparty_watch import plain  # noqa: E402
+        if documents is None:
+            from dart_counterparty_watch import documents  # noqa: E402
+
+        def doc_reader(rcept):
+            if rcept in cache:
+                return cache[rcept]
+            text = " ".join(plain(d) for d in documents(base, key, rcept))
+            sleep(0.5)
+            return doc_people(text)
     rows = []
     for team, name, code in codes:
-        rows.append(company(name, team, code, year, report, get=keyed, sleep=sleep))
+        rows.append(company(name, team, code, year, report, get=keyed, sleep=sleep, doc_reader=doc_reader))
     counts = {s: sum(1 for c in rows if c["status"] == s) for s in ("filed", "not_filed", "failed")}
     leads = []
     for c in rows:
@@ -173,7 +255,8 @@ def build(key, *, year, report, now=None, get=None, sleep=time.sleep, codes=None
             "rules": ["같은 보고서 종류의 전년과만 비교(반기는 1~6월 누적 — 사업보고서와 섞지 않는다).",
                       "보수 총액은 공시 값 그대로 — 퇴직금·성과급이 한 해에 몰리면 크게 뛴다(산정기준은 보고서 원문).",
                       "5억 미만은 공시 의무가 없어 '빠짐'이 보수 감소인지 퇴임인지는 원문·회사 확인.",
-                      "미제출·조회 실패는 0이 아니다."]}
+                      "미제출·조회 실패는 0이 아니다.",
+                      "OpenDART 보수 API가 비면(2026년 반기 — 서식 개정 뒤) 보고서 원문 '개인별 보수지급금액' 표의 당기 줄을 읽는다(백만원 단위 → 원)."]}
 
 
 def main():
@@ -201,10 +284,18 @@ def main():
         got.pop("_spellings", None)
         unresolved += missing
         codes += [(team, n, got[n]) for n in names if n in got]
-    doc = build(key, year=year, report=report, codes=codes)
+    previous = None
+    try:
+        previous = json.loads(Path(a.out).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        previous = None
+    doc = build(key, year=year, report=report, codes=codes, previous=previous)
     doc["unresolvedCompanies"] = unresolved
     c = doc["counts"]
-    print(f"::notice title=exec-pay::{doc['period']['label']} · 제출 {c['filed']} · 미제출 {c['not_filed']} · 실패 {c['failed']} · 후보 {len(doc['leads'])}")
+    src = sum(1 for x in doc["companies"] if "원문 표(당기)" in (x["current"].get("tablesRead") or []))
+    api = sum(1 for x in doc["companies"] if x["current"].get("tablesRead") and "원문 표(당기)" not in x["current"]["tablesRead"])
+    print(f"::notice title=exec-pay::{doc['period']['label']} · 제출 {c['filed']} · 미제출 {c['not_filed']} · 실패 {c['failed']} · 후보 {len(doc['leads'])}"
+          f" · 보수 표 API {api}곳 · 원문 표 {src}곳 · 표 없음 {len(doc['companies']) - api - src}곳")
     if a.annotate_only:
         return 0
     if c["failed"] * 2 > max(1, len(codes)):
