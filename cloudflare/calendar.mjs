@@ -1,0 +1,64 @@
+// 출입처 일정 달력(12-04 기자 '전부 다 바로 시작해 너가 추천한대로'): beat_calendar.py가 만든 공개 결과(digests/beat_calendar_latest.json)와
+// 노동위 회의(기자 전용 kr-labor)를 합쳐 radar_today 맨 위 '앞으로 14일 · 출입처 일정' 칸으로 보인다.
+// 고정 일정(창업주 기일·창립 n주년 — 출처 확인한 것만, 엇갈리면 뺌)·공시 기한(자본시장법 계산)·DART 공시에 적힌 IR·실적 발표 예고·주총 날짜.
+// 일정은 바뀔 수 있다 — 원문(공시·출처)을 열어 본다. 달력을 못 읽으면 0건이 아니라 미확인.
+
+export const CAL_DAYS = 14;
+export const CAL_PATH = 'digests/beat_calendar_latest.json';
+const KST = 9 * 3600000;
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+
+const kstDay = (ms) => new Date(ms + KST).toISOString().slice(0, 10);
+const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+export const dayLabel = (day) => `${String(day).slice(5)}(${WEEK[new Date(`${day}T00:00:00Z`).getUTCDay()] ?? '?'})`;
+const has = (q, ...f) => !q || f.some((x) => String(x ?? '').toLowerCase().includes(String(q).toLowerCase()));
+
+// 달력 줄 고르기: 오늘부터 CAL_DAYS일(오늘 포함) 안. 노동위 회의는 kr-labor notices(day·time·회사·사건)에서 같은 범위를 더한다.
+export function calendarRows(cal, labor, nowMs, q = '') {
+  const today = kstDay(nowMs);
+  const last = addDays(today, CAL_DAYS - 1);
+  const missing = !cal || cal.broken || !Array.isArray(cal.events);
+  const ageH = missing ? null : (nowMs - Date.parse(cal.generatedAt)) / 3600000;
+  const rows = [];
+  if (!missing) {
+    for (const e of cal.events) {
+      if (e.date < today || e.date > last || !has(q, e.company, e.title, e.kind)) continue;
+      rows.push({ ...e, from: 'calendar' });
+    }
+  }
+  for (const n of (labor && !labor.broken ? labor.notices ?? [] : [])) {
+    if (!n.day || n.day < today || n.day > last || !has(q, n.company, n.caseName, n.commissionName)) continue;
+    rows.push({ id: `labor:${n.caseNo}:${n.day}`, date: n.day, time: n.time ?? '', kind: '노동위', company: n.company,
+      title: `${n.commissionName} ${n.meeting ?? ''} · 사건 ${n.caseNo} 「${n.caseName}」`.replace(/\s+/g, ' '), tier: n.tier,
+      detail: '', url: n.url ?? '', source: '노동위원회 공개 회의 일정', from: 'labor' });
+  }
+  rows.sort((a, b) => `${a.date} ${a.time || '99:99'}`.localeCompare(`${b.date} ${b.time || '99:99'}`) || String(a.kind).localeCompare(String(b.kind)));
+  // 다가오는 5·10단위 주년(달력 범위 밖, 1년 안) — 기획 기사 준비용
+  const yearEnd = addDays(today, 365);
+  const big = missing ? [] : cal.events.filter((e) => e.round && e.date > last && e.date <= yearEnd && has(q, e.company, e.title)).slice(0, 4);
+  const undated = missing ? [] : (cal.filingEvents ?? []).filter((f) => !f.date && has(q, f.company, f.report));
+  return { rows, big, undated, missing, ageH, today, last, checks: missing ? [] : cal.checks ?? [] };
+}
+
+function rowLine(r) {
+  const n = r.nLabel ? ` ${r.nLabel}${r.round ? '〔5·10단위〕' : ''}` : '';
+  const src = r.from === 'labor' ? `노동위 ${r.tier ?? ''}`.trim()
+    : r.kind === '공시 기한' ? r.detail
+    : r.source ?? '';
+  const detail = r.from === 'labor' || r.kind === '공시 기한' ? '' : r.detail ? ` — ${r.detail}` : '';
+  return `- ${dayLabel(r.date)}${r.time ? ` ${r.time}` : ''} · ${r.kind} · ${r.company} · ${r.title}${n}${detail}${src ? ` · ${src}` : ''}${r.url ? ` · ${r.url}` : ''}`;
+}
+
+export function calendarLines(c, { limit = 12 } = {}) {
+  if (c.missing) return [`\n[앞으로 ${CAL_DAYS}일 · 출입처 일정] 달력 자료 없음(첫 수집 전이거나 읽기 실패) — 일정이 없다는 뜻이 아니라 미확인`];
+  const stale = Number.isFinite(c.ageH) && c.ageH > 36 ? ` · ⚠ 달력 수집 ${Math.round(c.ageH)}시간 전 — 그 뒤 낸 공시 일정은 빠졌을 수 있음` : '';
+  const bad = c.checks.filter((x) => x.status !== 'ok');
+  const out = [`\n[앞으로 ${CAL_DAYS}일 · 출입처 일정 · ${dayLabel(c.today)}~${dayLabel(c.last)}] ${c.rows.length}건 — 기일·창립 n주년·공시 기한·공시에 적힌 IR·실적 발표·주총·노동위 회의(바뀌거나 미뤄질 수 있음)${stale}`];
+  if (bad.length) out.push(`   미확인(0건 아님): ${bad.map((x) => `${x.source} ${x.status}${(x.failed ?? []).length && Array.isArray(x.failed) ? `(${x.failed.slice(0, 4).join(', ')})` : ''}${x.error ? `(${x.error})` : ''}`).join(' · ')}`);
+  if (!c.rows.length) out.push('없음');
+  for (const r of c.rows.slice(0, limit)) out.push(rowLine(r));
+  if (c.rows.length > limit) out.push(`… 남은 ${c.rows.length - limit}건(company로 좁히기)`);
+  if (c.big.length) out.push(`   다가오는 5·10단위: ${c.big.map((e) => `${e.date} ${e.title} ${e.nLabel}`).join(' · ')}`);
+  if (c.undated.length) out.push(`   날짜를 못 읽은 일정 공시 ${c.undated.length}건(원문 확인): ${c.undated.slice(0, 3).map((f) => `${f.company} 「${f.report}」(${f.filed}) ${f.url}`).join(' · ')}`);
+  return out;
+}

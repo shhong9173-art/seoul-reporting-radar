@@ -1,0 +1,161 @@
+import datetime as dt
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import beat_calendar as bc  # noqa: E402
+
+KST = dt.timezone(dt.timedelta(hours=9))
+NOW = dt.datetime(2026, 12, 4, 17, 30, tzinfo=KST)
+SPEC = json.loads((ROOT / "data" / "beat_calendar.json").read_text(encoding="utf-8"))
+
+
+class Resp:
+    def __init__(self, body):
+        self.body = body
+
+    def json(self):
+        return self.body
+
+
+class FixedEvents(unittest.TestCase):
+    def test_spec_rows_have_sources_and_no_conflicting_dates(self):
+        for e in SPEC["events"]:
+            self.assertTrue(e["source"].startswith("https://"), e["id"])
+            self.assertIn(e["kind"], ("기일", "창립"))
+            dt.date(e["year"], e["month"], e["day"])
+        titles = {e["title"] for e in SPEC["events"]}
+        for x in SPEC["excluded"]:      # 출처가 엇갈린 날짜(현대차·기아 창립)는 넣지 않는다
+            self.assertNotIn(x["title"], titles)
+            self.assertTrue(x["why"])
+
+    def test_anniversaries_and_round_numbers(self):
+        ev = {e["id"]: e for e in bc.fixed_events(SPEC, NOW.date())}
+        park = ev["mem:park-taejoon:2026"]
+        self.assertEqual((park["date"], park["nLabel"], park["round"]), ("2026-12-13", "15주기", True))
+        self.assertEqual((ev["mem:koo-jakyung:2026"]["nLabel"], ev["mem:koo-jakyung:2026"]["round"]), ("7주기", False))
+        self.assertEqual((ev["fnd:lg:2027"]["date"], ev["fnd:lg:2027"]["nLabel"], ev["fnd:lg:2027"]["round"]), ("2027-03-27", "80주년", True))
+        self.assertNotIn("fnd:posco:2026", ev)          # 지난 날짜(4월 1일)는 다음 해로
+        self.assertEqual(ev["fnd:posco:2027"]["nLabel"], "59주년")
+        self.assertNotIn("mem:choi-changgeol:2025", ev)  # 별세한 해 자체는 주기가 아니다
+        self.assertEqual((ev["mem:choi-changgeol:2027"]["date"], ev["mem:choi-changgeol:2027"]["nLabel"]), ("2027-10-06", "2주기"))
+
+    def test_statutory_deadlines_roll_to_next_business_day(self):
+        ev = {e["id"]: e for e in bc.fixed_events(SPEC, NOW.date())}
+        annual = ev["law:annual:2026-12-31"]
+        self.assertEqual((annual["date"], annual["kind"]), ("2027-03-31", "공시 기한"))   # 2026-12-31 + 90일, 수요일
+        q1 = ev["law:q1:2027-03-31"]
+        self.assertEqual(q1["date"], "2027-05-17")    # 5월 15일이 토요일 → 월요일
+        self.assertIn("법정 말일 2027-05-15", q1["detail"])
+        hol = bc.fixed_events(SPEC, NOW.date(), holidays=frozenset({"2027-03-31"}))
+        self.assertEqual({e["id"]: e for e in hol}["law:annual:2026-12-31"]["date"], "2027-04-01")
+
+
+class ParseDates(unittest.TestCase):
+    filed = dt.date(2026, 12, 3)
+
+    def test_ir_date_and_afternoon_time(self):
+        t = "기업설명회(IR) 개최 1. 일시 2026-12-10 오후 4시 2. 장소 여의도 3. 개최목적 2026년 3분기 경영실적 설명 4. 참가대상 기관투자자"
+        self.assertEqual(bc.parse_event_date(t, "IR", self.filed)[:2], ("2026-12-10", "16:00"))
+        self.assertEqual(bc.purpose_of(t), "2026년 3분기 경영실적 설명")
+
+    def test_earnings_notice_and_meeting(self):
+        t = "결산실적공시 예고 1. 공시예정일 2027년 1월 28일 2. 공시예정내용 2026년 연결 실적"
+        self.assertEqual(bc.parse_event_date(t, "실적 발표 예정", self.filed)[:2], ("2027-01-28", ""))
+        m = "주주총회소집결의 1. 일시 : 2026년 12월 22일(화) 오전 9시 30분 2. 장소 본사 강당"
+        self.assertEqual(bc.parse_event_date(m, "주총", self.filed)[:2], ("2026-12-22", "09:30"))
+
+    def test_out_of_range_dates_and_missing_labels(self):
+        old = "작성일자 2025-01-01 1. 일시 2025-01-02 오전 10시"      # 접수일 30일 전보다 이르면 버린다
+        self.assertIsNone(bc.parse_event_date(old, "IR", self.filed))
+        self.assertIsNone(bc.parse_event_date("기업설명회 개최 안내 — 일정 추후 공지", "IR", self.filed))
+
+    def test_kind_of_report_names(self):
+        self.assertEqual(bc.kind_of("기업설명회(IR)개최(안내공시)"), "IR")
+        self.assertEqual(bc.kind_of("[기재정정]주주총회소집결의"), "주총")
+        self.assertEqual(bc.kind_of("결산실적공시예고(안내공시)"), "실적 발표 예정")
+        self.assertIsNone(bc.kind_of("주주총회결과"))
+        self.assertIsNone(bc.kind_of("단일판매ㆍ공급계약체결"))
+
+
+class Build(unittest.TestCase):
+    def fake(self, fail_code=None):
+        rows = {
+            "001": [{"rcept_no": "20261203800111", "rcept_dt": "20261203", "report_nm": "기업설명회(IR)개최(안내공시)"},
+                    {"rcept_no": "20261201800222", "rcept_dt": "20261201", "report_nm": "주주총회소집결의"},
+                    {"rcept_no": "20261202000333", "rcept_dt": "20261202", "report_nm": "주주총회소집공고"},
+                    {"rcept_no": "20261130800444", "rcept_dt": "20261130", "report_nm": "단일판매ㆍ공급계약체결"}],
+            "002": [{"rcept_no": "20261128800555", "rcept_dt": "20261128", "report_nm": "기업설명회(IR)개최(안내공시)"}],
+        }
+        docs = {
+            "20261203800111": "<p>1. 일시</p><p>2026-12-10 오후 4시</p><p>3. 개최목적 2026년 3분기 실적 설명</p><p>4. 참가대상 기관투자자</p>",
+            "20261201800222": "<td>일시</td><td>2026년 12월 22일 오전 9시</td>",
+            "20261202000333": "<td>주주총회 일시</td><td>2026년 12월 22일 오전 9시</td>",
+            "20261128800555": "<td>개최 안내</td><td>추후 공지</td>",
+        }
+        calls = []
+
+        def get(url, params=None, **kw):
+            calls.append(params.get("corp_code"))
+            if params.get("corp_code") == fail_code:
+                raise OSError("down")
+            return Resp({"status": "000", "total_page": 1, "list": rows.get(params["corp_code"], [])})
+
+        opened = []
+
+        def documents(get_, key, rcept):
+            opened.append(rcept)
+            return [docs[rcept]]
+        return get, documents, opened
+
+    def test_dart_events_dedupe_and_undated(self):
+        get, documents, opened = self.fake()
+        doc = bc.build("k", now=NOW, get=get, sleep=lambda s: None, codes={"현대자동차": "001", "LG화학": "002"},
+                       spec=SPEC, documents=documents)
+        dart = [e for e in doc["events"] if e["id"].startswith("dart:")]
+        ir = next(e for e in dart if e["kind"] == "IR")
+        self.assertEqual((ir["company"], ir["date"], ir["time"], ir["detail"]), ("현대차", "2026-12-10", "16:00", "2026년 3분기 실적 설명"))
+        meetings = [e for e in dart if e["kind"] == "주총"]
+        self.assertEqual(len(meetings), 1)                                  # 소집결의·소집공고 같은 회의 → 하나
+        self.assertEqual(meetings[0]["id"], "dart:20261202000333")          # 가장 새 공시
+        undated = [f for f in doc["filingEvents"] if not f.get("date")]
+        self.assertEqual([f["rcept"] for f in undated], ["20261128800555"])  # 날짜 못 읽음 — 원문 확인
+        self.assertIn("원문 확인", undated[0]["note"])
+        self.assertNotIn("20261130800444", opened)                          # 일정 공시가 아니면 안 연다
+        self.assertEqual(doc["status"], "complete")
+        self.assertEqual(doc["counts"]["undated"], 1)
+
+    def test_cache_reuse_and_partial_list(self):
+        get, documents, opened = self.fake()
+        first = bc.build("k", now=NOW, get=get, sleep=lambda s: None, codes={"현대자동차": "001", "LG화학": "002"},
+                         spec=SPEC, documents=documents)
+        get2, documents2, opened2 = self.fake(fail_code="002")
+        second = bc.build("k", now=NOW, get=get2, sleep=lambda s: None, codes={"현대자동차": "001", "LG화학": "002"},
+                          spec=SPEC, documents=documents2, previous=first)
+        self.assertEqual(opened2, [])                      # 앞서 읽은 접수번호(날짜 읽음·못 읽음 확정)는 다시 안 연다
+        self.assertEqual(second["status"], "partial")
+        self.assertEqual(second["checks"][0]["failed"], ["LG화학(OSError)"])
+        self.assertTrue(any(e["id"] == "dart:20261203800111" for e in second["events"]))
+
+    def test_no_key_keeps_previous_and_marks_unset(self):
+        get, documents, _ = self.fake()
+        first = bc.build("k", now=NOW, get=get, sleep=lambda s: None, codes={"현대자동차": "001"}, spec=SPEC, documents=documents)
+        doc = bc.build("", now=NOW, spec=SPEC, previous=first, documents=documents)
+        self.assertEqual(doc["checks"][0]["status"], "unset")
+        self.assertTrue(any(e["id"] == "dart:20261203800111" for e in doc["events"]))
+        self.assertEqual(doc["status"], "partial")
+
+    def test_past_events_drop_after_two_days(self):
+        get, documents, _ = self.fake()
+        later = dt.datetime(2026, 12, 13, 9, 0, tzinfo=KST)
+        doc = bc.build("k", now=later, get=get, sleep=lambda s: None, codes={"현대자동차": "001"}, spec=SPEC, documents=documents)
+        self.assertFalse(any(e["id"] == "dart:20261203800111" for e in doc["events"]))   # 12-10 IR은 12-13에 빠진다
+        self.assertTrue(any(e["id"] == "mem:park-taejoon:2026" for e in doc["events"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
