@@ -283,5 +283,49 @@ export async function earnings(ctx, args) {
   }
   if (rows.length > shown) out.push(`… 남은 ${rows.length - shown}곳`);
   if (!rows.length) out.push('조건에 맞는 회사 없음.');
+  out.push(...(await payLines(ctx, { teams, q: args.company ?? args.q, limit })));
   return textResult(out.join('\n'));
+}
+
+// 임원 보수(12-04 기자 '전부 다 바로 시작해', exec_pay.py 공개 결과): 사업·반기보고서 5억 이상 개인별 보수·미등기임원 평균·직원 평균 —
+// 같은 보고서 종류의 전년과 비교(반기는 1~6월 누적). 새로 5억 넘은 사람·크게 바뀐 사람을 먼저.
+const eok = (v) => (typeof v === 'number' ? `${(v / 1e8).toFixed(1)}억원` : '?');
+export async function payLines(ctx, { teams = new Set(), q = '', limit = 40 } = {}) {
+  let v;
+  try { v = await fetchJson(ctx, 'digests/exec_pay_latest.json'); } catch {
+    return ['\n[임원 보수 · 5억 이상·미등기임원·직원 평균] 결과 없음(첫 수집 전 또는 실패) — 0이 아니라 미확인'];
+  }
+  const p = v.period ?? {};
+  const c = v.counts ?? {};
+  const half = p.report === '11012';
+  const keep = (name, team) => (!teams.size || teams.has(team)) && matchesQuery(q, name);
+  const out = [`\n[임원 보수 · ${p.label ?? ''}${half ? '(1~6월 누적)' : '(연간)'} — ${p.compareTo ?? '전년 같은 보고서'}와 비교 · 수집 ${String(v.generatedAt ?? '').slice(0, 16)}] 제출 ${c.filed ?? 0} · 미제출 ${c.not_filed ?? 0} · 조회 실패 ${c.failed ?? 0}`];
+  const teamOf = new Map((v.companies ?? []).map((x) => [x.company, x.team]));
+  const leads = (v.leads ?? []).filter((x) => keep(x.company, teamOf.get(x.company)));
+  if (leads.length) {
+    out.push(`- 새로 5억 넘은 사람·보수 크게 바뀐 사람 ${leads.length}명(공시 값 — 퇴직금·성과급 포함 여부는 원문 산정기준)`);
+    for (const x of leads.slice(0, 10)) {
+      out.push(`  · ${x.company} ${x.name}(${x.position || '직위 미기재'}) ${eok(x.amount)} — ${x.kind}${x.prior ? `(전년 ${eok(x.prior)}, ${x.pct > 0 ? '+' : ''}${x.pct}%)` : ''}`);
+    }
+  }
+  let shown = 0;
+  for (const x of (v.companies ?? []).filter((r) => keep(r.company, r.team))) {
+    if (shown >= limit) break;
+    shown++;
+    if (x.status === 'not_filed') { out.push(`${x.company} — ${p.label ?? ''} 보수 자료 없음(미제출·미공시)`); continue; }
+    if (x.status === 'failed') { out.push(`${x.company} — 조회 실패(0 아님): ${(x.current?.errors ?? []).join(' / ')}`); continue; }
+    const cur = x.current ?? {};
+    const ppl = cur.people ?? [];
+    const top = ppl.slice(0, 4).map((r) => `${r.name}(${r.position || '?'}) ${eok(r.amount)}`).join(' · ');
+    const u = cur.unregistered ?? {};
+    const e = cur.employees ?? {};
+    const d = x.diff ?? {};
+    const gap = typeof d.gap === 'number' ? ` → 미등기임원 평균이 직원 평균의 ${d.gap}배${typeof d.gapPrior === 'number' ? `(전년 ${d.gapPrior}배)` : ''}` : '';
+    out.push(`${x.company} — 5억 이상 ${ppl.length}명${top ? `: ${top}` : ''}${(cur.tablesRead ?? []).length ? '' : '(보수 표 미확인)'}`
+      + `${(d.gone ?? []).length ? ` · 전년 명단에서 빠짐 ${d.gone.map((r) => r.name).join('·')}` : ''}`);
+    if (u.avg || e.avg) out.push(`   미등기임원 ${typeof u.count === 'number' ? `${u.count}명 ` : ''}평균 ${eok(u.avg)} · 직원 ${typeof e.count === 'number' ? `${e.count.toLocaleString('en-US')}명 ` : ''}평균 ${eok(e.avg)}${gap}`);
+    if (x.url) out.push(`   ${x.url}`);
+  }
+  out.push(...(v.rules ?? []).map((r) => `규칙: ${r}`));
+  return out;
 }

@@ -229,6 +229,34 @@ test('earnings_compare shows same-period deltas and keeps not-filed and failed a
   assert.match(r.text, /- 석유화학 4곳 2026년 3분기 누적 영업이익률 변화: 금호석유화학 \+2\.1%p[^\n]*혼자 반대 방향 · 2026-11-13 제출\n   질문: 왜 석유화학에서 금호석유화학만/);
   assert.ok(r.text.indexOf('[업종 비교') < r.text.indexOf('■ 철강·비철'));
   assert.doesNotMatch((await call('earnings_compare', { team: '자동차' })).text, /금호석유화학 \+2\.1%p/);
+  assert.match(r.text, /\[임원 보수 · 5억 이상·미등기임원·직원 평균\] 결과 없음\(첫 수집 전 또는 실패\) — 0이 아니라 미확인/);
+});
+
+test('earnings_compare 임원 보수(12-04): 5억 이상·새로 넘은 사람·크게 바뀐 사람·미등기임원/직원 배수, 미제출·실패 구분', async () => {
+  VIEWS['digests/exec_pay_latest.json'] = { schema: 'exec_pay/v1', generatedAt: '2026-12-04T18:10:00+09:00', status: 'partial',
+    period: { year: 2026, report: '11012', label: '2026년 반기', compareTo: '2025년 반기' }, counts: { filed: 1, not_filed: 1, failed: 1 },
+    companies: [
+      { company: '현대자동차', team: '자동차', status: 'filed', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814000111',
+        current: { tablesRead: ['상위 5인'], people: [{ name: '갑', position: '대표이사', amount: 2400000000 }, { name: '병', position: '부사장', amount: 520000000 }],
+          unregistered: { count: 120, avg: 300000000 }, employees: { count: 10000, avg: 50000000 } },
+        diff: { new: [{ name: '병' }], gone: [{ name: '정' }], bigChange: [], gap: 6, gapPrior: 5.8 } },
+      { company: '기아', team: '자동차', status: 'not_filed', current: {} },
+      { company: '포스코홀딩스', team: '철강·비철', status: 'failed', current: { errors: ['상위 5인 DART 100'] } }],
+    leads: [{ company: '현대자동차', kind: '보수 크게 바뀜', name: '갑', position: '대표이사', amount: 2400000000, prior: 1200000000, pct: 100 },
+      { company: '현대자동차', kind: '새로 5억 넘음', name: '병', position: '부사장', amount: 520000000 }],
+    rules: ['같은 보고서 종류의 전년과만 비교(반기는 1~6월 누적 — 사업보고서와 섞지 않는다).'] };
+  try {
+    const t = (await call('earnings_compare', {})).text;
+    assert.match(t, /\[임원 보수 · 2026년 반기\(1~6월 누적\) — 2025년 반기와 비교 · 수집 2026-12-04T18:10\] 제출 1 · 미제출 1 · 조회 실패 1/);
+    assert.match(t, /· 현대자동차 갑\(대표이사\) 24\.0억원 — 보수 크게 바뀜\(전년 12\.0억원, \+100%\)/);
+    assert.match(t, /· 현대자동차 병\(부사장\) 5\.2억원 — 새로 5억 넘음\n/);
+    assert.match(t, /현대자동차 — 5억 이상 2명: 갑\(대표이사\) 24\.0억원 · 병\(부사장\) 5\.2억원 · 전년 명단에서 빠짐 정/);
+    assert.match(t, /미등기임원 120명 평균 3\.0억원 · 직원 10,000명 평균 0\.5억원 → 미등기임원 평균이 직원 평균의 6배\(전년 5\.8배\)/);
+    assert.match(t, /기아 — 2026년 반기 보수 자료 없음\(미제출·미공시\)/);
+    assert.match(t, /포스코홀딩스 — 조회 실패\(0 아님\): 상위 5인 DART 100/);
+    const k = (await call('earnings_compare', { team: '철강·비철' })).text;
+    assert.doesNotMatch(k.split('[임원 보수')[1], /현대자동차/);
+  } finally { delete VIEWS['digests/exec_pay_latest.json']; }
 });
 
 test('radar_today: 실적 업종 비교 후보는 최근 72시간 안에 처음 본 것만', async () => {
