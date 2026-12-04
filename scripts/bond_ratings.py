@@ -32,8 +32,8 @@ SCHEMA = "bond_ratings/v1"
 OUT = ROOT / "digests" / "bond_ratings_latest.json"
 LOOKBACK_DAYS = 400
 DOC_BUDGET = 20
-# 읽기 규칙이 바뀌면 올린다 — 앞 결과의 parser가 다르면 원문을 다시 읽는다(12-04 v2: 보증기관 칸·'회사명 | 평정등급' 표 머리·영문 전망, v3: 원문 전체 보증 문구)
-PARSER = 3
+# 읽기 규칙이 바뀌면 올린다 — 앞 결과의 parser가 다르면 원문을 다시 읽는다(12-04 v2: 보증기관 칸·'회사명 | 평정등급' 표 머리·영문 전망, v3: 원문 전체 보증 문구, v4: 강한 문구를 보증기관 칸보다 먼저·판정 근거 기록)
+PARSER = 4
 HEAD = 60000          # '평가의 결과' 칸을 못 찾을 때만 앞부분을 본다
 # 12-04 확인(dart_find_text): 제1부 '다. 평가의 결과' 표가 '평 정 사 | 평정등급 | 등급의 정의 | 등급전망(Rating Outlook) | NICE신용평가㈜ | AAA | …'
 # (롯데케미칼 20260722000570·20260420000489), '평정사 | 평정등급 | 등급의 정의 | Outlook | 한국신용평가(주) | AA0 | …'(현대제철 20260112000464) 꼴이다.
@@ -97,19 +97,24 @@ def ratings_in(text):
 
 
 def bond_meta(text):
-    """{'guaranteed': 은행 등 지급보증 사채인가, 'series': '64'|''} — 요약정보 '보증기관' 칸(있으면 이것), 없으면 표 앞 2000자(평정 사유).
-    회차는 표 첫 200자, 없으면 표 앞 1500자의 '제N회 무보증 공모사채'."""
+    """{'guaranteed': 은행 등 지급보증 사채인가, 'series': '64'|'', 'basis': 판정 근거} —
+    1) 이 사채의 보증을 말하는 강한 문구(원문 전체) → 보증, 2) 요약정보 '보증기관' 칸 값이 있으면 그것('-'이면 무보증),
+    3) 칸이 없으면 표 앞 2000자(평정 사유)의 약한 문구. 회차는 표 첫 200자, 없으면 표 앞 1500자의 '제N회 무보증 공모사채'.
+    12-04 넷째 실행: 롯데케미칼 63·64회가 v3에서도 무보증으로 나왔다 — '보증기관' 칸이 '-'로 먼저 걸린 것으로 보여(가설) 강한 문구를 칸보다 앞에 둔다.
+    판정 근거(basis)를 결과에 남겨 다음에 원문과 대조한다."""
     text = text or ""
     a = locate(text)
+    m = (SERIES.search(text[a: a + 200]) or BOND_SERIES.search(text[max(0, a - 1500): a])) if a is not None else None
+    series = m.group(1) if m else ""
+    strong = GUARANTEE_DOC.search(text)
+    if strong:
+        return {"guaranteed": True, "series": series, "basis": f"문구 「{strong.group(0)[:30]}」"}
     f = GUARANTOR.search(text)
-    if a is None:
-        return {"guaranteed": bool(f.group(1) not in ("-", "－", "해당사항없음")) if f else bool(GUARANTEE_DOC.search(text)), "series": ""}
-    m = SERIES.search(text[a: a + 200]) or BOND_SERIES.search(text[max(0, a - 1500): a])
     if f:
-        guaranteed = f.group(1) not in ("-", "－", "해당사항없음")
-    else:
-        guaranteed = bool(GUARANTEE.search(text[max(0, a - 2000): a]) or GUARANTEE_DOC.search(text))
-    return {"guaranteed": guaranteed, "series": m.group(1) if m else ""}
+        val = f.group(1)
+        return {"guaranteed": val not in ("-", "－", "해당사항없음"), "series": series, "basis": f"보증기관 칸 「{val[:20]}」"}
+    weak = GUARANTEE.search(text[max(0, a - 2000): a]) if a is not None else None
+    return {"guaranteed": bool(weak), "series": series, "basis": f"평정 사유 문구 「{weak.group(0)[:30]}」" if weak else "보증 문구·칸 없음"}
 
 
 def list_bond_filings(get, key, code, start, end, *, sleep=time.sleep):
@@ -220,7 +225,7 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, previous=Non
             sleep(PAUSE)
             continue
         got, meta = ratings_in(text), bond_meta(text)
-        filings.append({**base, "ratings": got, **({"guaranteed": True} if meta["guaranteed"] else {}),
+        filings.append({**base, "ratings": got, **({"guaranteed": True} if meta["guaranteed"] else {}), "guaranteeBasis": meta["basis"],
                         **({"series": meta["series"]} if meta["series"] else {}),
                         "firstSeen": (old or {}).get("firstSeen") or now.isoformat(timespec="seconds"),
                         **({} if got else {"note": "원문 '평가의 결과' 표에서 등급을 못 읽음 — 원문 확인", "triesLeft": 0})})
