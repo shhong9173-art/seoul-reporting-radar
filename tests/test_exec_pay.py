@@ -169,6 +169,10 @@ class Doc2026(unittest.TestCase):
         self.assertTrue(ep.doc_none(text))
         self.assertFalse(ep.doc_none(DOC26))
         self.assertTrue(ep.doc_none("라. 보수지급금액 5억원 이상 보수현황 | - 해당사항 없음 |"))
+        # 12-04 넷째 실행에서 본 실제 문구(HD현대일렉트릭 20260814003228, KG스틸 20260814004122)
+        self.assertTrue(ep.doc_none("※ 해당사항 없음 2. 산정기준 및 방법※ 2026년 공시대상기간동안 5억원 이상 보수를 지급받은 인원은 없습니다. |"))
+        self.assertTrue(ep.doc_none("1. 개인별 보수지급금액- 당사는 개인별 보수가 5억원 이상에 해당하는 이사. 감사가 없습니다. | (단위 : 원, 주)"))
+        self.assertTrue(ep.doc_none("1. 개인별 보수지급금액- 당사는 개인별 보수가 5억원 이상에 해당하는 개인이 없습니다. |"))
         self.assertFalse(ep.doc_none("주식매수선택권 행사가격이 5억원 이상인 경우는 없습니다"))   # 이사·임원 말이 없으면 '없음'으로 보지 않는다
 
         def get(url, params=None, **kw):
