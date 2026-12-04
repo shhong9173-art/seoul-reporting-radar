@@ -1,8 +1,12 @@
 {
-  "generatedAt": "2026-12-04T08:13:57+09:00",
-  "sourceGeneratedAt": "2026-12-04T08:13:53+09:00",
-  "status": "checked",
+  "generatedAt": "2026-12-04T20:34:24+09:00",
+  "sourceGeneratedAt": "2026-12-04T20:34:14+09:00",
+  "status": "incomplete",
   "checks": [
+    {
+      "sourceId": "2026-24664",
+      "status": "body_checked"
+    },
     {
       "sourceId": "2026-24453",
       "status": "body_checked"
@@ -30,13 +34,46 @@
     {
       "sourceId": "2026-22629",
       "status": "body_checked"
-    },
-    {
-      "sourceId": "2026-22626",
-      "status": "body_checked"
     }
   ],
   "items": [
+    {
+      "sourceId": "2026-24664",
+      "published": "2026-12-04",
+      "sourceUrl": "https://www.federalregister.gov/documents/2026/12/04/2026-24664/certain-hot-rolled-steel-flat-products-from-the-republic-of-korea-preliminary-results-and-rescission",
+      "bodyUrl": "https://www.federalregister.gov/documents/full_text/html/2026/12/04/2026-24664.html",
+      "title": "Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results and Rescission, in Part, of Antidumping Duty Administrative Review; 2024-2025",
+      "status": "body_checked",
+      "bodySha256": "11377afb6101a355c03aaff2fbfa448b0df4d4b3ca4297e4bf019f9cd5191670",
+      "companiesMentioned": [
+        "포스코",
+        "현대제철"
+      ],
+      "evidence": [
+        {
+          "companies": [
+            "현대제철"
+          ],
+          "text": "Hyundai Steel Company 2.95",
+          "truncated": false
+        },
+        {
+          "companies": [
+            "포스코"
+          ],
+          "text": "POSCO; POSCO International Corporation 12 1.95",
+          "truncated": false
+        }
+      ],
+      "evidenceBlocksTotal": 2,
+      "bodyCompanyMentionVerified": true,
+      "sameEventPressCoverage": "not_checked",
+      "priorCoverageReview": null,
+      "confirmedScoop": false,
+      "companyImpactVerified": false,
+      "publicFactQuestion": "이 공식 공보에서 귀사가 명시된 항목과 적용 대상에 관해 이미 공개한 설명·정정 자료가 있습니까?",
+      "warning": "본문 기업명과 짧은 문맥만 확인. 세율·계약·효력·국내 영향·미보도는 별도 검증"
+    },
     {
       "sourceId": "2026-24453",
       "published": "2026-12-03",
@@ -340,58 +377,17 @@
       "companyImpactVerified": false,
       "publicFactQuestion": "이 공식 공보에서 귀사가 명시된 항목과 적용 대상에 관해 이미 공개한 설명·정정 자료가 있습니까?",
       "warning": "본문 기업명과 짧은 문맥만 확인. 세율·계약·효력·국내 영향·미보도는 별도 검증"
-    },
-    {
-      "sourceId": "2026-22626",
-      "published": "2026-11-05",
-      "sourceUrl": "https://www.federalregister.gov/documents/2026/11/05/2026-22626/certain-cut-to-length-carbon-quality-steel-plate-from-the-republic-of-korea-final-results-of",
-      "bodyUrl": "https://www.federalregister.gov/documents/full_text/html/2026/11/05/2026-22626.html",
-      "title": "Certain Cut-To-Length Carbon-Quality Steel Plate From the Republic of Korea: Final Results of Countervailing Duty Administrative Review; 2024",
-      "status": "body_checked",
-      "bodySha256": "7529f6c60b51c845c90dfc7bf4f8d435a123e290b7feb75fda567b37f333eac6",
-      "companiesMentioned": [
-        "현대제철"
-      ],
-      "evidence": [
-        {
-          "companies": [
-            "현대제철"
-          ],
-          "text": "Hyundai Steel Company 7 1.39",
-          "truncated": false
-        },
-        {
-          "companies": [
-            "현대제철"
-          ],
-          "text": "Commerce has not made any changes to the calculations or analysis performed for Dongkuk Steel Mill Co., Ltd. or Hyundai Steel Company in these final results. Therefore, we will not be disclosing final results calculations to interested parties under 19 CFR 351.224(b).",
-          "truncated": false
-        },
-        {
-          "companies": [
-            "현대제철"
-          ],
-          "text": "7. Commerce finds the following companies to be cross-owned with Hyundai Steel: Hyundai Green Power Co., Ltd. and Hyundai ITC Co., Ltd.",
-          "truncated": false
-        }
-      ],
-      "evidenceBlocksTotal": 3,
-      "bodyCompanyMentionVerified": true,
-      "sameEventPressCoverage": "not_checked",
-      "priorCoverageReview": null,
-      "confirmedScoop": false,
-      "companyImpactVerified": false,
-      "publicFactQuestion": "이 공식 공보에서 귀사가 명시된 항목과 적용 대상에 관해 이미 공개한 설명·정정 자료가 있습니까?",
-      "warning": "본문 기업명과 짧은 문맥만 확인. 세율·계약·효력·국내 영향·미보도는 별도 검증"
     }
   ],
   "sourceSearchIncomplete": false,
   "heldDocuments": [],
   "unpublishedDocumentCount": 0,
   "failedDocuments": 0,
-  "unqueriedDocuments": 0,
+  "unqueriedDocuments": 1,
   "verifiedDocumentCount": 8,
-  "companyMentionDocumentCount": 7,
+  "companyMentionDocumentCount": null,
   "confirmedScoops": 0,
-  "warning": "검색 목록 안의 제한된 문서 본문 대조. 원천 오류·미조회는 0건이 아니며 수집일은 발표일이 아님"
+  "warning": "검색 목록 안의 제한된 문서 본문 대조. 원천 오류·미조회는 0건이 아니며 수집일은 발표일이 아님",
+  "retainedEvidence": [],
+  "retainedEvidenceIsCurrent": false
 }
