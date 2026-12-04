@@ -1,6 +1,6 @@
 {
  "schema": "bond_ratings/v1",
- "generatedAt": "2026-12-04T19:02:54+09:00",
+ "generatedAt": "2026-12-04T19:31:22+09:00",
  "status": "complete",
  "checks": [
   {
@@ -20,7 +20,7 @@
  "filings": [
   {
    "rcept": "20261008000679",
-   "parser": 3,
+   "parser": 4,
    "company": "GS",
    "report": "증권신고서(채무증권)",
    "filed": "2026-10-08",
@@ -35,6 +35,7 @@
      "outlook": "안정적"
     }
    },
+   "guaranteeBasis": "보증기관 칸 「-」",
    "series": "21-2",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
@@ -42,7 +43,7 @@
   },
   {
    "rcept": "20260929000558",
-   "parser": 3,
+   "parser": 4,
    "company": "고려아연",
    "report": "증권신고서(채무증권)",
    "filed": "2026-09-29",
@@ -57,6 +58,7 @@
      "outlook": "안정적"
     }
    },
+   "guaranteeBasis": "보증기관 칸 「-」",
    "series": "14",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
@@ -64,7 +66,7 @@
   },
   {
    "rcept": "20260910000506",
-   "parser": 3,
+   "parser": 4,
    "company": "대한전선",
    "report": "증권신고서(채무증권)",
    "filed": "2026-09-10",
@@ -83,6 +85,7 @@
      "outlook": "안정적"
     }
    },
+   "guaranteeBasis": "보증기관 칸 「-」",
    "series": "155-1",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
@@ -90,7 +93,7 @@
   },
   {
    "rcept": "20260722000570",
-   "parser": 3,
+   "parser": 4,
    "company": "롯데케미칼",
    "report": "증권신고서(채무증권)",
    "filed": "2026-07-22",
@@ -105,24 +108,16 @@
      "outlook": "안정적"
     }
    },
+   "guaranteed": true,
+   "guaranteeBasis": "문구 「사채보증약정에 근거하여 발행」",
    "series": "64",
    "firstSeen": "2026-12-04T18:12:31+09:00",
-   "change": "same",
-   "changeText": "",
-   "prevRatings": {
-    "한기평": {
-     "grade": "AAA",
-     "outlook": "안정적"
-    },
-    "NICE": {
-     "grade": "AAA",
-     "outlook": "안정적"
-    }
-   }
+   "change": "guaranteed",
+   "changeText": "지급보증 사채 — 보증 기관 신용도로 받은 등급(회사 자체 등급 아님), 비교 안 함"
   },
   {
    "rcept": "20260615000382",
-   "parser": 3,
+   "parser": 4,
    "company": "세아제강",
    "report": "증권신고서(채무증권)",
    "filed": "2026-06-15",
@@ -137,6 +132,7 @@
      "outlook": "안정적"
     }
    },
+   "guaranteeBasis": "보증기관 칸 「-」",
    "series": "9",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
@@ -144,7 +140,7 @@
   },
   {
    "rcept": "20260420000489",
-   "parser": 3,
+   "parser": 4,
    "company": "롯데케미칼",
    "report": "증권신고서(채무증권)",
    "filed": "2026-04-20",
@@ -159,14 +155,16 @@
      "outlook": "안정적"
     }
    },
+   "guaranteed": true,
+   "guaranteeBasis": "문구 「사채보증약정에 근거하여 발행」",
    "series": "63",
    "firstSeen": "2026-12-04T18:12:31+09:00",
-   "change": "first",
-   "changeText": ""
+   "change": "guaranteed",
+   "changeText": "지급보증 사채 — 보증 기관 신용도로 받은 등급(회사 자체 등급 아님), 비교 안 함"
   },
   {
    "rcept": "20260417000676",
-   "parser": 3,
+   "parser": 4,
    "company": "HL만도",
    "report": "증권신고서(채무증권)",
    "filed": "2026-04-17",
@@ -185,6 +183,7 @@
      "outlook": "안정적"
     }
    },
+   "guaranteeBasis": "보증기관 칸 「-」",
    "series": "17-1",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
@@ -192,7 +191,7 @@
   },
   {
    "rcept": "20260413002809",
-   "parser": 3,
+   "parser": 4,
    "company": "금호타이어",
    "report": "증권신고서(채무증권)",
    "filed": "2026-04-13",
@@ -207,6 +206,7 @@
      "outlook": "긍정적"
     }
    },
+   "guaranteeBasis": "보증기관 칸 「-」",
    "series": "16-1",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
@@ -214,7 +214,7 @@
   },
   {
    "rcept": "20260223003530",
-   "parser": 3,
+   "parser": 4,
    "company": "세아홀딩스",
    "report": "증권신고서(채무증권)",
    "filed": "2026-02-23",
@@ -229,6 +229,7 @@
      "outlook": "안정적"
     }
    },
+   "guaranteeBasis": "보증기관 칸 「-」",
    "series": "23-1",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
@@ -236,7 +237,7 @@
   },
   {
    "rcept": "20260130000723",
-   "parser": 3,
+   "parser": 4,
    "company": "HD현대오일뱅크",
    "report": "증권신고서(채무증권)",
    "filed": "2026-01-30",
@@ -255,6 +256,7 @@
      "outlook": ""
     }
    },
+   "guaranteeBasis": "보증기관 칸 「-」",
    "series": "132-1",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
@@ -262,7 +264,7 @@
   },
   {
    "rcept": "20260112000464",
-   "parser": 3,
+   "parser": 4,
    "company": "현대제철",
    "report": "증권신고서(채무증권)",
    "filed": "2026-01-12",
@@ -277,6 +279,7 @@
      "outlook": "안정적"
     }
    },
+   "guaranteeBasis": "보증기관 칸 「-」",
    "series": "142-2",
    "firstSeen": "2026-12-04T18:12:31+09:00",
    "change": "first",
@@ -353,16 +356,6 @@
    },
    "NICE": {
     "grade": "A",
-    "outlook": "안정적"
-   }
-  },
-  "롯데케미칼": {
-   "한신평": {
-    "grade": "AAA",
-    "outlook": "안정적"
-   },
-   "NICE": {
-    "grade": "AAA",
     "outlook": "안정적"
    }
   },
