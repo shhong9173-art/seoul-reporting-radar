@@ -32,17 +32,24 @@ SCHEMA = "bond_ratings/v1"
 OUT = ROOT / "digests" / "bond_ratings_latest.json"
 LOOKBACK_DAYS = 400
 DOC_BUDGET = 20
+# 읽기 규칙이 바뀌면 올린다 — 앞 결과의 parser가 다르면 원문을 다시 읽는다(12-04 v2: 보증기관 칸·'회사명 | 평정등급' 표 머리·영문 전망)
+PARSER = 2
 HEAD = 60000          # '평가의 결과' 칸을 못 찾을 때만 앞부분을 본다
 # 12-04 확인(dart_find_text): 제1부 '다. 평가의 결과' 표가 '평 정 사 | 평정등급 | 등급의 정의 | 등급전망(Rating Outlook) | NICE신용평가㈜ | AAA | …'
 # (롯데케미칼 20260722000570·20260420000489), '평정사 | 평정등급 | 등급의 정의 | Outlook | 한국신용평가(주) | AA0 | …'(현대제철 20260112000464) 꼴이다.
 # '평가의 결과'라는 말은 재무제표 주석(필라2 법인세 '수행한 평가의 결과')에도 나와서, 뒤 400자 안에 평정사·평가회사 칸이 붙은 곳만 쓴다
 RESULT = re.compile(r"평가의\s*결과")
-TABLE = re.compile(r"평\s*정\s*사|평가\s*회사|신용평가\s*기관")
+# 12-04 첫 운영: 고려아연 제14회(20260929000558)는 표 머리가 '회사명 | 평정등급 | 등급의 정의 | 전망(Outlook)'이라 평정사 칸 이름이 없었다 — 평정등급도 표 머리로 본다
+TABLE = re.compile(r"평\s*정\s*사|평가\s*회사|신용평가\s*기관|평\s*정\s*등\s*급")
 REGION = 2500
 # 롯데케미칼 63·64회는 은행 지급보증 사채라 AAA — 신고서가 '동사의 자체적인 신용등급으로 보기는 어려우니'라고 적는다.
 # 이런 등급을 회사 등급으로 읽어 'AA- → AAA 상향'으로 내면 오보다 — 보증 사채는 비교에서 뺀다
 GUARANTEE = re.compile(r"지급보증을\s*제공|(?<!무)보증\s*사채|자체적인\s*신용등급으로\s*보기는?\s*어려")
+# 12-04 첫 운영: 금호타이어 제16-1·16-2회(20260413002809)를 보증 사채로 잘못 걸렀다 — 요약정보 '보증을 받은 경우 | 보증기관 | -'(보증 없음)가
+# 신고서가 직접 적은 칸이다. 이 칸이 있으면 이것으로 정하고(값이 '-'면 무보증), 없을 때만 평정 사유 글로 본다
+GUARANTOR = re.compile(r"보증을\s*받은\s*경우\s*\|?\s*보증\s*기관\s*\|?\s*([^\s|]+)")
 SERIES = re.compile(r"제\s*(\d+(?:-\d+)?)\s*회")
+BOND_SERIES = re.compile(r"제\s*(\d+(?:-\d+)?)\s*회(?:\s*및\s*제\s*[\d-]+\s*회)?\s*(?:무보증|보증)?\s*(?:공모|사모)?\s*(?:회사채|사채)")
 PAUSE = 0.5
 BOND = re.compile(r"증권신고서\s*\(\s*채무증권\s*\)|일괄신고추가서류\s*\(\s*채무증권\s*\)")
 # 같은 발행의 정정·발행조건확정 신고서는 등급이 같다 — 원본만 읽는다(정정은 원문이 수 MB라 예산만 쓴다)
@@ -50,7 +57,8 @@ AMEND = re.compile(r"^\s*\[(?:기재정정|발행조건확정|첨부정정|첨�
 AGENCIES = [("한기평", r"한국기업평가|한기평"), ("한신평", r"한국신용평가|한신평"), ("NICE", r"NICE\s*신용평가|나이스\s*신용평가|NICE신평")]
 GRADE = r"(AAA|AA[+0-]?|A[+0-]?|BBB[+0-]?|BB[+0-]?|B[+0-]?|CCC|CC|C|D)(?![0-9A-Za-z+])"
 ORDER = ["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB", "BBB-", "BB+", "BB", "BB-", "B+", "B", "B-", "CCC", "CC", "C", "D"]
-OUTLOOK = re.compile(r"(안정적|긍정적|부정적|유동적)")
+OUTLOOK = re.compile(r"(안정적|긍정적|부정적|유동적|Stable|Positive|Negative|Developing)", re.I)
+OUTLOOK_KO = {"stable": "안정적", "positive": "긍정적", "negative": "부정적", "developing": "유동적"}
 
 
 def locate(text):
@@ -80,19 +88,25 @@ def ratings_in(text):
             rest = head[m.end() + g.end(): m.end() + g.end() + 200]
             nxt = re.search("|".join(p for _, p in AGENCIES), rest)
             o = OUTLOOK.search(rest[: nxt.start()] if nxt else rest)
-            out[short] = {"grade": grade, "outlook": o.group(1) if o else ""}
+            out[short] = {"grade": grade, "outlook": OUTLOOK_KO.get(o.group(1).lower(), o.group(1)) if o else ""}
             break
     return out
 
 
 def bond_meta(text):
-    """{'guaranteed': 은행 등 지급보증 사채인가, 'series': '64'|''} — 표 앞 2000자(평정 사유)와 표 첫 200자에서."""
+    """{'guaranteed': 은행 등 지급보증 사채인가, 'series': '64'|''} — 요약정보 '보증기관' 칸(있으면 이것), 없으면 표 앞 2000자(평정 사유).
+    회차는 표 첫 200자, 없으면 표 앞 1500자의 '제N회 무보증 공모사채'."""
     text = text or ""
     a = locate(text)
+    f = GUARANTOR.search(text)
     if a is None:
-        return {"guaranteed": False, "series": ""}
-    m = SERIES.search(text[a: a + 200])
-    return {"guaranteed": bool(GUARANTEE.search(text[max(0, a - 2000): a])), "series": m.group(1) if m else ""}
+        return {"guaranteed": bool(f and f.group(1) not in ("-", "－", "해당사항없음")), "series": ""}
+    m = SERIES.search(text[a: a + 200]) or BOND_SERIES.search(text[max(0, a - 1500): a])
+    if f:
+        guaranteed = f.group(1) not in ("-", "－", "해당사항없음")
+    else:
+        guaranteed = bool(GUARANTEE.search(text[max(0, a - 2000): a]))
+    return {"guaranteed": guaranteed, "series": m.group(1) if m else ""}
 
 
 def list_bond_filings(get, key, code, start, end, *, sleep=time.sleep):
@@ -182,12 +196,12 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, previous=Non
     for name, r in sorted(found, key=lambda t: str(t[1].get("rcept_no")), reverse=False):
         rcept = str(r.get("rcept_no"))
         old = prev.get(rcept) or r.get("_prev")
-        if old and (old.get("ratings") or old.get("triesLeft", 1) <= 0):
+        if old and (old.get("parser") == PARSER or name is None) and (old.get("ratings") or old.get("triesLeft", 1) <= 0):
             filings.append(old)
             continue
         if name is None:
             continue
-        base = {"rcept": rcept, "company": bc.show_name(name), "report": r.get("report_nm", ""),
+        base = {"rcept": rcept, "parser": PARSER, "company": bc.show_name(name), "report": r.get("report_nm", ""),
                 "filed": dt.datetime.strptime(str(r.get("rcept_dt")), "%Y%m%d").date().isoformat(),
                 "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}"}
         if read >= DOC_BUDGET:
