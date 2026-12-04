@@ -8,6 +8,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import bond_ratings as br  # noqa: E402
 
+
+def meta(text):
+    return {k: v for k, v in br.bond_meta(text).items() if k != "basis"}
+
 KST = dt.timezone(dt.timedelta(hours=9))
 NOW = dt.datetime(2026, 12, 4, 18, 0, tzinfo=KST)
 
@@ -28,17 +32,17 @@ class Parse(unittest.TestCase):
     def test_reads_result_table_not_notes_or_history(self):
         text = NOTES_FIRST + UNSECURED + HISTORY
         self.assertEqual(br.ratings_in(text), {"한기평": {"grade": "AA", "outlook": "부정적"}, "한신평": {"grade": "AA", "outlook": "안정적"}})
-        self.assertEqual(br.bond_meta(text), {"guaranteed": False, "series": "301-1"})
+        self.assertEqual(meta(text), {"guaranteed": False, "series": "301-1"})
         # 수집기의 원문 글(plain)은 표 칸 사이에 '|'가 없다 — 칸 구분 없이도 같게 읽는다
         flat = text.replace(" | ", " ")
         self.assertEqual(br.ratings_in(flat), br.ratings_in(text))
-        self.assertEqual(br.bond_meta(GUARANTEED.replace(" | ", " ")), {"guaranteed": True, "series": "64"})
+        self.assertEqual(meta(GUARANTEED.replace(" | ", " ")), {"guaranteed": True, "series": "64"})
 
     def test_bank_guaranteed_bond_is_flagged(self):
         self.assertEqual(br.ratings_in(GUARANTEED), {"NICE": {"grade": "AAA", "outlook": ""}})
-        self.assertEqual(br.bond_meta(GUARANTEED), {"guaranteed": True, "series": "64"})
+        self.assertEqual(meta(GUARANTEED), {"guaranteed": True, "series": "64"})
         # '무보증사채'는 보증 사채가 아니다
-        self.assertFalse(br.bond_meta("본 사채는 무보증사채입니다. " + UNSECURED)["guaranteed"])
+        self.assertFalse(meta("본 사채는 무보증사채입니다. " + UNSECURED)["guaranteed"])
 
     def test_first_live_run_cases(self):
         # 12-04 첫 운영(18:12): 고려아연 — 표 머리 '회사명 | 평정등급', 금호타이어 — 보증기관 칸 '-'인데 평정 사유 글 때문에 보증 사채로 걸림
@@ -46,15 +50,15 @@ class Parse(unittest.TestCase):
                       "신용평가의 결과 및 정의는 다음과 같습니다. 회사명 | 평정등급 | 등급의 정의 | 전망(Outlook) | 한국신용평가(주) | AA0 | "
                       "원리금 지급확실성이 매우 높지만 상위등급에 비해 다소 열위한 요소가 있음 | Stable | NICE신용평가(주) | AA0 | 같은 정의 | 안정적 | ")
         self.assertEqual(br.ratings_in(korea_zinc), {"한신평": {"grade": "AA", "outlook": "안정적"}, "NICE": {"grade": "AA", "outlook": "안정적"}})
-        self.assertEqual(br.bond_meta(korea_zinc)["series"], "14")
+        self.assertEqual(meta(korea_zinc)["series"], "14")
         kumho = ("보증을 받은 경우 | 보증기관 | - | 지분증권과 연계된 경우 | 행사대상증권 | - | … 계열회사에 지급보증을 제공하고 있어 … "
                  "제16-1회 및 제16-2회 보증 공모사채에 대하여 … 다. 평가의 결과 평정사 | 평정등급 | 등급의 정의 | 평정요지 | 한국신용평가(주) | A+(안정적) | "
                  "원리금 지급확실성이 높지만 | - 글로벌 사업기반 | NICE신용평가(주) | A0(긍정적) | 원리금 지급확실성이 높지만 |")
-        self.assertFalse(br.bond_meta(kumho)["guaranteed"])
+        self.assertFalse(meta(kumho)["guaranteed"])
         self.assertEqual(br.ratings_in(kumho), {"한신평": {"grade": "A+", "outlook": "안정적"}, "NICE": {"grade": "A", "outlook": "긍정적"}})
         lotte = "보증을 받은 경우 | 보증기관 | (주)국민은행 외 3 | 지분증권과 연계된 경우 | " + GUARANTEED
-        self.assertTrue(br.bond_meta(lotte)["guaranteed"])
-        self.assertTrue(br.bond_meta(lotte.replace(" | ", " "))["guaranteed"])
+        self.assertTrue(meta(lotte)["guaranteed"])
+        self.assertTrue(meta(lotte.replace(" | ", " "))["guaranteed"])
 
     def test_guarantee_phrase_far_from_table(self):
         # 12-04 셋째 실행: 롯데케미칼 64회 — 보증기관 칸이 없고, 앞쪽(요약정보 등)에 '평가의 결과 … 평정등급' 표가 먼저 나와 평정 사유와 멀었다
@@ -62,8 +66,17 @@ class Parse(unittest.TestCase):
         risk = ("(3-2) 원리금 상환 및 보증기관에 관한위험 본 사채는 당사와 (주)국민은행, (주)신한은행, (주)하나은행, (주)우리은행 사이의 "
                 "사채보증약정에 근거하여 발행되며, 상기 금융기관들이 사채의 원금상환과 이자지급 등 지급의무에 대하여 … ")
         text = early + "가" * 3000 + risk + "나" * 3000 + GUARANTEED
-        self.assertTrue(br.bond_meta(text)["guaranteed"])
-        self.assertFalse(br.bond_meta(early + "가" * 3000 + UNSECURED)["guaranteed"])
+        self.assertTrue(meta(text)["guaranteed"])
+        self.assertFalse(meta(early + "가" * 3000 + UNSECURED)["guaranteed"])
+
+    def test_strong_phrase_beats_dash_guarantor_cell_and_basis_is_kept(self):
+        # 12-04 넷째 실행: 롯데케미칼 63·64회가 v3에서도 무보증 — 보증기관 칸 '-'가 먼저 걸린 것으로 보인다(가설). 강한 문구가 있으면 보증
+        text = "보증을 받은 경우 | 보증기관 | - | " + "가" * 500 + "사채보증약정에 근거하여 발행되며, " + GUARANTEED
+        got = br.bond_meta(text)
+        self.assertTrue(got["guaranteed"])
+        self.assertTrue(got["basis"].startswith("문구 「사채보증약정에 근거하여 발행"))
+        self.assertEqual(br.bond_meta("보증을 받은 경우 | 보증기관 | - | " + UNSECURED)["basis"], "보증기관 칸 「-」")
+        self.assertEqual(br.bond_meta(UNSECURED)["basis"], "보증 문구·칸 없음")
 
     def test_no_table_means_unread_not_zero(self):
         self.assertEqual(br.ratings_in("신용평가 관련 내용 없음"), {})
