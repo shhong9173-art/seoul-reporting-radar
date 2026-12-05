@@ -1121,7 +1121,8 @@ test('page price change (12-06): model from the page name is required, no model 
   await worker.fetch(new Request(ORIGIN + '/ingest/page-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ ...doc, events: [up] }) }), env2, {});
   const its2 = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env2, { now: new Date('2026-12-04T00:00:00Z') })).json();
   const sf = its2.items.find((x) => String(x.id).startsWith('santa-fe:'))?.check;
-  assert.deepEqual([sf?.terms, sf?.alts?.['가격 인상']?.includes('인상')], [['싼타페', '가격 인상', '미국'], true]);
+  assert.deepEqual([sf?.terms, sf?.alts?.['가격 인상']?.includes('달러 인상')], [['싼타페', '가격 인상', '미국'], true]);
+  assert.ok(!sf?.alts?.['가격 인상']?.includes('인상'));   // 12-06: 맨 '인상'(모습)은 「더 뉴 싼타페…인상 바꿨다」에 걸렸다
 });
 
 test('page_changes: a redirected page is not a failure, moved/opened are events, old changes of a redirected address are C', async () => {
