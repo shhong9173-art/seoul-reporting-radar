@@ -19,7 +19,8 @@ import time
 LIST_API = "https://opendart.fss.or.kr/api/list.json"
 UA = {"User-Agent": "seoul-reporting-radar (newsroom research; rating history)"}
 DOC_BUDGET = 45          # 한 실행에 여는 반기·사업보고서 원문(접수번호가 같으면 다시 안 연다) — 첫 실행 35곳+표 없는 곳 몇 개
-PARSER = 1
+PARSER = 2   # 2(12-05): 표 머리로 칸 순서 읽기·평가사 목록·평정·'24.05·평가월·보증 사채 등급 빼기·원문 명시 없음. 현대차 꼴 — '사. 신용등급 내역 … (1) 신용평가 평가일 | 평가대상유가증권 등 | 신용등급 | 평가회사 | 평가구분 | 2024-01-25 | 기업신용등급(ICR) | BBB+(Positive) | S&P(미국) | 수시평가 | … 2024-04-01 | AAA(안정적) | NICE신용평가 | 정기평가'
+             # (20260814003521) — 표 이름이 다르고, 같은 대상이 이어지면 대상 칸을 비워 둔다(합친 칸) → 앞 줄 대상을 이어받는다
 # 12-05 첫 수동 실행(47514239629)이 원문을 받다 25분 시간 제한에 걸려 아무것도 못 남겼다(바로 앞 push 실행은 같은 일을 3분 30초에 끝냄) —
 # 원문 하나에 DOC_SECONDS, 전체에 TOTAL_SECONDS를 넘기면 그 회사는 '대기'로 두고 다음 실행에 읽는다
 DOC_SECONDS = 90
@@ -42,15 +43,73 @@ def _with_alarm(seconds, fn):
     finally:
         signal.alarm(0)
         signal.signal(signal.SIGALRM, old)
-SECTION = re.compile(r"신용\s*평가에\s*관한\s*사항")
-DATE = r"(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*[.일]?"
-KIND = r"(?P<kind>본\s*평가|정기\s*평가|수시\s*평가|예비\s*평가|정기|수시|본)(?![가-힣])"
-ROW = re.compile(DATE + r"\s*\|?\s*(?P<obj>[가-힣()·\s]{2,24}?)\s*\|?\s*"
-                 r"(?P<grade>[A-Da-d][A-Za-z]{0,3}[0-9]?[+\-0]?(?:\s*/\s*[A-Za-z]{1,3})?(?:\s*\(\s*[가-힣A-Za-z]{2,10}\s*\))?)\s*\|?\s*"
-                 r"(?P<agency>[^|]{2,40}?)\s*\|?\s*" + KIND)
+SECTION = re.compile(r"신용\s*평가에\s*관한\s*사항|신용\s*등급\s*(?:내역|현황|에\s*관한\s*사항)")
+# 12-05 둘째 실행(47517428892)에서 본 표 꼴 — 칸 순서가 회사마다 다르다:
+#   평가일·대상·등급·평가회사·평가구분(LG화학·롯데케미칼·현대차), 대상·평가일·평가회사·등급·평가구분(고려아연),
+#   평가일·평가회사·등급·대상·평가구분(현대모비스로 보임), 구분(대상)·평가일·등급·평가기관·비고(영풍), 평가월(포스코홀딩스), ''24.05'(금호타이어),
+#   '본평정·정기평정'(HD현대오일뱅크·SK이노베이션), 'A / Stable'(금호타이어), '(U) AA-'(영풍)
+# → 표 머리에서 칸 순서를 읽어 그 순서대로 줄을 맞춘다. 평가사 이름은 정해진 목록으로 찾는다(칸 경계가 없는 글에서도 끊기게).
+DATE = r"(?:(?P<y>20\d{2})|['’‘`](?P<yy>\d{2}))\s*[.\-/년]\s*(?P<m>\d{1,2})(?:\s*[.\-/월]\s*(?P<d>\d{1,2}))?\s*[.일월]?"
+KIND = r"(?P<kind>본\s*평[가정]|정기\s*평[가정]|수시\s*평[가정]|예비\s*평[가정]|정기|수시|본)(?![가-힣])"
+OBJ = r"(?P<obj>[가-힣][가-힣()·A-Za-z\s]{1,30}?)"
+GRADE = r"(?<![A-Za-z0-9(])(?P<grade>(?:\(\s*[A-Z]\s*\)\s*)?[A-Da-d][A-Za-z]{0,3}[0-9]?[+\-0]?(?:\s*/\s*[A-Za-z]{1,10})?(?:\s*\(\s*[가-힣A-Za-z]{2,10}\s*\))?)(?![A-Za-z0-9+\-])"
+AGENCY_RX = (r"(?P<agency>(?:한국기업평가|한국신용평가|NICE\s*신용평가|나이스\s*신용평가|NICE|S\s*&\s*P|Standard\s*&\s*Poor'?s|Moody'?s|무디스|Fitch|피치|한기평|한신평)"
+             r"(?:\s*(?:㈜|\(주\)|주식회사))?(?:\s*\(\s*[^)]{1,15}\))?)")
+SEP = r"\s*\|?\s*"
+HEAD_ROLES = [("date", r"평\s*가\s*[일월]|평\s*정\s*일"), ("grade", r"(?:평가\s*대상\s*(?:유가\s*증권\s*)?의\s*)?신\s*용\s*등\s*급(?!\s*범위)|평가\s*등급"),
+              ("agency", r"평\s*가\s*(?:회\s*사|기\s*관)|신용\s*평가\s*(?:회사|기관)"), ("obj", r"평\s*가\s*대\s*상(?!\s*(?:유가\s*증권\s*)?의\s*신용)"),
+              ("kind", r"평\s*가\s*구\s*분|구\s*분|비\s*고")]
+DEFAULT_ORDER = ["date", "obj", "grade", "agency", "kind"]
+# 대목 이름이 '사. 신용평가'뿐인 보고서(두산에너빌리티 20260814003782 '사. 신용평가 당 반기말 현재 …') — 표 머리 자체로 찾는다
+FALLBACK = re.compile(r"평\s*가\s*일\s*\|?\s*평\s*가\s*대\s*상[^|]{0,20}?\|?\s*[^|]{0,25}?신\s*용\s*등\s*급[^|]{0,5}\|?\s*평\s*가\s*(?:회\s*사|기\s*관)")
+
+
+def header_order(head):
+    """표 머리 글(첫 날짜 앞)에서 칸 순서. '평가대상'이 있으면 '구분'은 평가구분, 없으면 맨 앞 '구분'은 대상(영풍)."""
+    # 표 머리는 첫 칸 이름(평가일·평가월·평가대상·구분)부터 — 그 앞 제목('(1) 국내 신용평가 기관' — SK이노베이션)은 칸 이름이 아니다
+    # 같은 대목에 '등급의 정의' 표가 먼저 오기도 한다(넥센타이어 — '평가회사 평가대상유가증권 신용등급 등급의 정의 비고' 뒤에 실제 표) —
+    # 날짜 앞 마지막 '평가일' 칸 이름부터, 바로 앞(30자 안)에 '평가대상 …'·'구 분' 칸이 있으면 거기부터(고려아연·영풍)
+    ds = list(re.finditer(r"평\s*가\s*[일월]|평\s*정\s*일", head))
+    if ds:
+        st = ds[-1].start()
+        back = re.search(r"(?:평\s*가\s*대\s*상[^|]{0,15}?|구\s*분)\s*\|?\s*$", head[max(0, st - 30): st])
+        head = head[max(0, st - 30) + back.start() if back else st:]
+    else:
+        st = re.search(r"평\s*가\s*대\s*상|구\s*분", head)
+        head = head[st.start():] if st else head
+    found = []
+    taken = []
+    for role, rx in HEAD_ROLES:
+        for m in re.finditer(rx, head):
+            if any(a <= m.start() < b for a, b in taken):
+                continue
+            found.append((m.start(), role, m.group(0)))
+            taken.append((m.start(), m.end()))
+            break
+    found.sort()
+    roles = [r for _, r, _ in found]
+    if "obj" not in roles and roles and roles[0] == "kind":     # 영풍: '구 분 | 평가일 | 신용등급 | 평가기관 | 비고'
+        roles[0] = "obj"
+        k = re.search(r"비\s*고", head)
+        if k:
+            roles.append("kind")
+    if not {"date", "grade", "agency"} <= set(roles):
+        return DEFAULT_ORDER
+    return list(dict.fromkeys(roles))
+
+
+def row_regex(order):
+    piece = {"date": DATE, "obj": f"(?:{OBJ}{SEP})?", "grade": GRADE, "agency": AGENCY_RX,
+             "kind": f"(?:{KIND}|[^0-9|]{{0,30}}?)"}
+    parts = []
+    for r in order:
+        parts.append(piece[r] if r == "obj" else piece[r] + SEP)
+    return re.compile("".join(parts))
+
+
 AGENCY = [("한기평", r"한국기업평가|한기평"), ("한신평", r"한국신용평가|한신평"), ("NICE", r"NICE|나이스"),
           ("S&P", r"S\s*&\s*P|스탠더드|Standard"), ("무디스", r"Moody|무디스"), ("피치", r"Fitch|피치")]
-OUT_LETTER = {"S": "안정적", "P": "긍정적", "N": "부정적", "D": "유동적", "STABLE": "안정적", "POSITIVE": "긍정적", "NEGATIVE": "부정적"}
+OUT_LETTER = {"S": "안정적", "P": "긍정적", "N": "부정적", "D": "유동적", "STABLE": "안정적", "POSITIVE": "긍정적", "NEGATIVE": "부정적", "DEVELOPING": "유동적"}
 ORDER = ["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB", "BBB-", "BB+", "BB", "BB-", "B+", "B", "B-", "CCC", "CC", "C", "D"]
 MOODY = {"Aaa": "AAA", "Aa1": "AA+", "Aa2": "AA", "Aa3": "AA-", "A1": "A+", "A2": "A", "A3": "A-", "Baa1": "BBB+", "Baa2": "BBB", "Baa3": "BBB-",
          "Ba1": "BB+", "Ba2": "BB", "Ba3": "BB-"}
@@ -61,15 +120,6 @@ def agency_of(s):
         if re.search(pat, s or "", re.I):
             return short
     return re.sub(r"\(.*", "", s or "").strip()[:12] or "기타"
-
-
-def kind_of_obj(obj):
-    o = re.sub(r"\s", "", obj or "")
-    if re.search(r"기업어음|전자단기|단기사채|CP", o):
-        return "단기"
-    if re.search(r"해외|외화|기업신용|발행자|Issuer|장기", o):
-        return "기업·해외"
-    return "회사채" if re.search(r"회사채|사채|채권", o) else o[:10] or "기타"
 
 
 def split_grade(g):
@@ -89,23 +139,67 @@ def split_grade(g):
     return g, out
 
 
+def kind_of_obj(obj):
+    o = re.sub(r"\s", "", obj or "")
+    if re.search(r"후순위|신종|영구|하이브리드|자본증권", o):
+        return "후순위·신종"
+    if re.search(r"기업어음|전자단기|단기사채|CP", o):
+        return "단기"
+    if re.search(r"해외|외화|기업신용|발행자|Issuer|ICR|장기", o, re.I):
+        return "기업·해외"
+    return "회사채" if re.search(r"회사채|사채|채권", o) else o[:10] or "기타"
+
+
+NONE_STATED = re.compile(r"평가를\s*받은\s*(?:사실|내역)이\s*없|신용\s*평가\s*(?:를\s*)?받은\s*내역이\s*없|내역이\s*없습니다|해당\s*사항\s*(?:이\s*)?없|기재를\s*생략")
+
+
 def parse_rows(text):
-    """'신용평가에 관한 사항' 표 줄 → [{'date','obj','cat','grade','outlook','agency','kind'}] (표가 없으면 None)."""
-    m = SECTION.search(text or "")
+    """'신용평가에 관한 사항' 표 줄 → [{'date','obj','cat','grade','outlook','agency','kind'}].
+    표 이름이 없으면 None, 이름은 있는데 줄이 없으면 []."""
+    m = SECTION.search(text or "") or FALLBACK.search(text or "")
     if not m:
         return None
-    sec = text[m.end(): m.end() + 15000]
-    rows = []
-    for r in ROW.finditer(sec):
+    sec = text[m.end() if m.re is SECTION else m.start(): (m.end() if m.re is SECTION else m.start()) + 25000]
+    first = re.search(DATE, sec)
+    order = header_order(sec[: first.start()] if first else sec[:600])
+    rx = row_regex(order)
+    rows, last_obj, prev_end = [], "", 0
+    caption = re.compile(r"\(\s*\d\s*\)\s*(회사채|기업어음|전자단기사채|단기사채|기업신용(?:등급|평가)?|해외\s*신용\s*등급|신종자본증권|후순위[가-힣]*)")
+    for r in rx.finditer(sec):
+        cap = caption.findall(sec[prev_end: r.start()])   # '(1) 회사채 | 평가일 …', '(2) 기업어음 …'(기아) — 대상 칸 대신 표 제목
+        if cap:
+            last_obj = cap[-1]
+        prev_end = r.end()
         try:
-            d = dt.date(int(r.group(1)), int(r.group(2)), int(r.group(3)))
-        except ValueError:
+            y = int(r.group("y")) if r.group("y") else 2000 + int(r.group("yy"))
+            mo, d = int(r.group("m")), int(r.group("d") or 1)
+            day = dt.date(y, mo, d)
+        except (ValueError, TypeError):
             continue
-        grade, outlook = split_grade(r.group("grade"))
-        obj = re.sub(r"\s+", " ", r.group("obj")).strip()
-        rows.append({"date": d.isoformat(), "obj": obj, "cat": kind_of_obj(obj), "grade": grade, "outlook": outlook,
-                     "agency": agency_of(r.group("agency")), "kind": re.sub(r"\s", "", r.group("kind"))})
+        date = day.isoformat() if r.group("d") else day.isoformat()[:7]
+        grade, outlook = split_grade(re.sub(r"^\(\s*[A-Z]\s*\)\s*", "", r.group("grade")))
+        g = r.groupdict()
+        obj = re.sub(r"\s+", " ", g.get("obj") or "").strip() or last_obj   # 대상 칸이 비면(합친 칸) 앞 줄 대상
+        last_obj = obj
+        kind = re.sub(r"\s", "", g.get("kind") or "").replace("평정", "평가")
+        rows.append({"date": date, "obj": obj, "cat": kind_of_obj(obj), "grade": grade, "outlook": outlook,
+                     "agency": agency_of(r.group("agency")), "kind": kind})
     return rows
+
+
+def drop_guaranteed(rows):
+    """같은 평가사·같은 날 회사채 등급이 둘 이상이면 높은 쪽은 보증 사채 등급(12-05: 롯데케미칼 2026-06-12 한신평 AAA와 AA-) —
+    그 등급의 회사채 줄을 모든 평가사에서 뺀다. (줄, 뺀 등급들)."""
+    by = {}
+    for r in rows:
+        if r["cat"] == "회사채":
+            by.setdefault((r["agency"], r["date"]), set()).add(r["grade"])
+    g = set()
+    for grades in by.values():
+        if len(grades) > 1:
+            ranked = sorted(grades, key=lambda x: scale(x) if scale(x) is not None else 99)
+            g.update(ranked[:-1])
+    return [r for r in rows if not (r["cat"] == "회사채" and r["grade"] in g)], sorted(g)
 
 
 def scale(g):
@@ -198,14 +292,19 @@ def build_history(key, *, codes, get, documents, plain, now, previous=None, slee
                 tried.add(rcept)
                 continue
             if not rows:
-                # 12-05 push 실행: 표 읽음 14·표 없음 14 — 표 이름은 있는데 줄 모양이 달라 못 읽은 곳을 '표 없음'과 섞지 않는다(앞부분을 남겨 원문과 대조)
+                # 12-05 push 실행: 표 읽음 14·표 없음 14 — 표 이름은 있는데 줄 모양이 달라 못 읽은 곳을 '표 없음'과 섞지 않는다(앞부분을 남겨 원문과 대조).
+                # '평가 받은 내역이 없습니다'·'해당사항 없음'(KG스틸·동국씨엠·동국제강·동성케미칼)은 원문 명시 없음으로
                 m = SECTION.search(text)
+                head = re.sub(r"\s+", " ", text[m.end(): m.end() + 400]).strip()
                 rec = {"rcept": rcept, "report": nm, "parser": PARSER, "rows": [], "changes": [], "latest": {},
-                       "unparsed": re.sub(r"\s+", " ", text[m.end(): m.end() + 400]).strip(), "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
-                       "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}"}
+                       "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}",
+                       **({"noneStated": True, "note": "신용평가 받은 내역 없음(원문 명시)"} if NONE_STATED.search(head[:300])
+                          else {"unparsed": head, "note": "표는 있는데 줄을 못 읽음 — 원문 확인"})}
                 break
-            rec = {"rcept": rcept, "report": nm, "parser": PARSER, "rows": rows[:80], "changes": changes_of(rows)[:20],
-                   "latest": latest_of(rows), "firstSeen": old.get("firstSeen") if old.get("rcept") == rcept else now.isoformat(timespec="seconds"),
+            kept, gg = drop_guaranteed(rows)
+            rec = {"rcept": rcept, "report": nm, "parser": PARSER, "rows": rows[:80], "changes": changes_of(kept)[:20],
+                   "latest": latest_of(kept), **({"guaranteedGrades": gg} if gg else {}),
+                   "firstSeen": old.get("firstSeen") if old.get("rcept") == rcept else now.isoformat(timespec="seconds"),
                    "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}"}
             break
         if rec:

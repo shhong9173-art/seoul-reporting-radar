@@ -23,7 +23,101 @@ LOTTE = ("(7) 신용평가에 관한 사항 평가일 | 평가대상 유가증�
          "2023. 6. 19. | 회사채 | AA/S | 한국신용평가(AAA ~ D) | 수시평가 | 2024. 12. 20. | 회사채 | AA-(부정적) | 한국신용평가(AAA ~ D) | 수시평가 | ")
 
 
+# 현대차 반기 20260814003521(12-05 dart_find_text) — 표 이름 '신용등급 내역', 대상 칸을 합쳐 비운 줄. 앞 4줄·회사채 줄은 원문 그대로, 가운데는 시험용
+HMC = ("사. 신용등급 내역 당사는 회사채 및 기업어음 발행 등의 목적에 의하여 … 신용평가 현황은 다음과 같습니다. (1) 신용평가 평가일 | 평가대상유가증권 등 | 신용등급 | 평가회사 | 평가구분 | "
+       "2024-01-25 | 기업신용등급(ICR) | BBB+(Positive) | S&P(미국) | 수시평가 | 2026-01-22 | A-(Stable) | S&P(미국) | 수시평가 | "
+       "2024-03-18 | 회사채 | AA+(긍정적) | 한국신용평가 | 정기평가 | 2024-04-01 | AAA(안정적) | NICE신용평가 | 정기평가 | "
+       "2024-09-10 | AAA(안정적) | 한국신용평가 | 수시평가 | 2026-06-10 | AAA(안정적) | 한국신용평가 | 정기평가 |")
+
+
+# 12-05 둘째 실행 digest의 unparsed·dart_find_text로 본 실제 꼴(앞부분은 원문 그대로, 뒤 줄은 시험용)
+KOREA_ZINC = ("사. 신용평가에 관한 사항 (1) 신용평가 내용 평가대상 유가증권 등 | 평가일 | 평가회사 | 신용등급 | 평가구분 | 기업신용등급(ICR) | 2024.09.09 | "
+              "한국기업평가 | AA+(안정적) | 수시평가 | 2024.09.20 | NICE신용평가 | AA+(안정적) | 수시평가 | 2026.05.12 | NICE신용평가 | AA(안정적) | 수시평가 |")
+OILBANK = ("신용평가에 관한 사항 (1) 신용평가 평가일 평가대상 유가증권 신용등급 평가회사 비 고 2026. 06. 24 기업어음(CP) A1 NICE신용평가 본평정 "
+           "2026. 06. 24 회사채 AA- NICE신용평가 정기평정 2026. 06. 18 기업어음(CP) A1 한국기업평가 본평정")
+KUMHO = ("신용평가에 관한 사항 평가일 평가대상유가증권 등 신용등급 평가회사 구분 '24.05 기업신용등급(ICR) A / Stable 한국기업평가 본평가 "
+         "'24.05 기업신용등급(ICR) A / Stable 한국신용평가 본평가 '24.05 기업신용등급(ICR) A / Stable NICE신용평가 본평가 '26.05 기업신용등급(ICR) A+ / Stable 한국기업평가 정기평가")
+SKI = ("신용평가에 관한 사항 (1) 국내 신용평가 기관 평가일 평가대상유가증권 평가대상의 신용등급 평가회사 (신용평가등급범위) 평가구분 2024.05.10 회사채 AA(Stable) 한국기업평가 정기평정 "
+       "2024.05.13 회사채 AA(Stable) 한국신용평가 정기평정 2025.11.20 회사채 AA-(Stable) 한국기업평가 수시평정")
+KIA = ("신용평가에 관한 사항 당사는 회사채 및 기업어음을 발행의 목적, 기타 수시평가에 의하여 신용평가 전문기관으로부터 평가 받고 있으며, 공시대상기간 동안의 평가내역은 다음과 같습니다."
+       "(1) 회사채 평 가 일 신용등급 평가회사 평가구분 2024.01.24 BBB+ (Positive) S&P 정기평가 2025.03.10 A- (Stable) S&P 수시평가 "
+       "(2) 기업어음 평 가 일 신용등급 평가회사 평가구분 2025.06.01 A1 한국기업평가 본평가")
+YOUNGPOONG = ("신용평가에 관한 사항 당사는 신용평가 전문기관으로부터 다음과 같이 신용평가 등급을 받았습니다. 구 분 평가일 신용등급 평가기관 비고 기업신용평가(Issuer Rating) "
+              "2023.12.28 (U) AA- 한국신용평가 원화 및 외화기준 기업신용평가(Issuer Rating) 2024.07.10 (U) A+ 한국신용평가 원화 및 외화기준")
+LOTTE_G = ("나. 신용평가에 관한 사항 평가일 | 평가대상 | 신용등급 | 평가회사 | 평가구분 | 2024.06.26 | 회사채 | AA/N | 한국신용평가 | 정기평가 | "
+           "2025.01.22 | AAA | 한국신용평가 | 수시평가 | 2026.06.12 | AAA | 한국신용평가 | 정기평가 | 2026.06.12 | AA- | 한국신용평가 | 정기평가 | "
+           "2025.01.23 | AAA | 한국기업평가 | 수시평가 |")
+
+
+DOOSAN = ("사. 신용평가 당 반기말 현재 당사는 NICE신용평가 등으로부터 A- 등급을 받고 있습니다. 최근 3개 사업연도의 신용평가 내역은 아래와 같습니다. 평가일 | 평가대상 | "
+          "평가대상 신용등급 | 평가회사(신용평가등급범위) | 평가구분 | 2024년 02월 15일 | 회사채 | BBB+ | 한국기업평가 | 본평가 | 2024년 02월 15일 | 회사채 | BBB+ | "
+          "NICE 신용평가 | 본평가 | 2024년 02월 15일 | 기업어음 | A3+ | NICE 신용평가 | 수시평가 |")
+NEXEN = ("신용평가에 관한 사항 ■신용등급 체계 및 등급정의 평가회사 평가대상유가증권 신용등급 등급의 정의 비 고 한국신용평가 회사채 AAA 원리금 지급능력이 최상급임 "
+         "| B | 적기상환능력은 인정되지만 투기적 요소가 내재되어있음. | D | 지급불능상태에 있음. | ■넥센타이어 신용등급(최근 3년) 평가일 | 평가대상유가증권 등 | "
+         "평가대상 유가증권의신용등급 | 평가회사(신용평가등급범위) | 평가구분 | 2026.05.15 | 회사채 | A | NICE신용평가 (AAA~D) | 정기평정 | 2026.05.15 | 기업어음 | A2 | "
+         "NICE신용평가 (A1～D) | 본평정 | 2026.05.13 | 회사채 | A | 한국신용평가 (AAA~D) | 정기평정 |")
+
+
+class Formats(unittest.TestCase):
+    def test_section_named_only_credit_and_definitions_table_first(self):
+        rows = [(r["date"], r["cat"], r["grade"], r["agency"], r["kind"]) for r in rh.parse_rows(DOOSAN)]
+        self.assertEqual(rows, [("2024-02-15", "회사채", "BBB+", "한기평", "본평가"), ("2024-02-15", "회사채", "BBB+", "NICE", "본평가"),
+                                ("2024-02-15", "단기", "A3+", "NICE", "수시평가")])
+        rows = [(r["date"], r["cat"], r["grade"], r["agency"], r["kind"]) for r in rh.parse_rows(NEXEN)]
+        self.assertEqual(rows, [("2026-05-15", "회사채", "A", "NICE", "정기평가"), ("2026-05-15", "단기", "A2", "NICE", "본평가"),
+                                ("2026-05-13", "회사채", "A", "한신평", "정기평가")])
+
+
+class Formats2(unittest.TestCase):
+    def rows(self, text):
+        return [(r["date"], r["cat"], r["grade"], r["outlook"], r["agency"], r["kind"]) for r in rh.parse_rows(text)]
+
+    def test_column_orders_and_variants(self):
+        self.assertEqual(self.rows(KOREA_ZINC)[:3], [("2024-09-09", "기업·해외", "AA+", "안정적", "한기평", "수시평가"),
+                                                     ("2024-09-20", "기업·해외", "AA+", "안정적", "NICE", "수시평가"),
+                                                     ("2026-05-12", "기업·해외", "AA", "안정적", "NICE", "수시평가")])
+        self.assertEqual(self.rows(OILBANK), [("2026-06-24", "단기", "A1", "", "NICE", "본평가"), ("2026-06-24", "회사채", "AA-", "", "NICE", "정기평가"),
+                                              ("2026-06-18", "단기", "A1", "", "한기평", "본평가")])
+        self.assertEqual(self.rows(KUMHO)[0], ("2024-05", "기업·해외", "A", "안정적", "한기평", "본평가"))
+        self.assertEqual(self.rows(KUMHO)[3], ("2026-05", "기업·해외", "A+", "안정적", "한기평", "정기평가"))
+        self.assertEqual(self.rows(SKI), [("2024-05-10", "회사채", "AA", "안정적", "한기평", "정기평가"), ("2024-05-13", "회사채", "AA", "안정적", "한신평", "정기평가"),
+                                          ("2025-11-20", "회사채", "AA-", "안정적", "한기평", "수시평가")])
+        self.assertEqual(self.rows(KIA), [("2024-01-24", "회사채", "BBB+", "긍정적", "S&P", "정기평가"), ("2025-03-10", "회사채", "A-", "안정적", "S&P", "수시평가"),
+                                          ("2025-06-01", "단기", "A1", "", "한기평", "본평가")])
+        self.assertEqual(self.rows(YOUNGPOONG), [("2023-12-28", "기업·해외", "AA-", "", "한신평", ""), ("2024-07-10", "기업·해외", "A+", "", "한신평", "")])
+        for t in (KOREA_ZINC, OILBANK, KUMHO, SKI, KIA, YOUNGPOONG):     # '|' 없는 글도 같게
+            self.assertEqual(self.rows(t.replace(" | ", " ")), self.rows(t))
+
+    def test_guaranteed_bond_grade_dropped(self):
+        kept, gg = rh.drop_guaranteed(rh.parse_rows(LOTTE_G))
+        self.assertEqual(gg, ["AAA"])
+        self.assertEqual([(r["date"], r["grade"], r["agency"]) for r in kept if r["cat"] == "회사채"],
+                         [("2024-06-26", "AA", "한신평"), ("2026-06-12", "AA-", "한신평")])
+        self.assertEqual([(c["agency"], c["from"], c["to"], c["dir"]) for c in rh.changes_of(kept)], [("한신평", "AA(부정적)", "AA-", "down")])
+
+    def test_none_stated(self):
+        def get(url, params=None, **kw):
+            return Resp({"status": "000", "list": [{"rcept_no": "20260814004122", "report_nm": "반기보고서 (2026.06)"}]})
+        kg = ("신용평가에 관한 사항 당사는 회사채 및 기업어음 발행의 목적에 의하여 또는 기타 수시평가에 의하여 신용평가 전문기관으로부터 평가를 받고 있으나, "
+              "최근 3년간 회사채 및 기업어음 발행의 목적으로 신용평가 전문기관으로부터 평가를 받은 내역이 없습니다. 아. 회사의 주권상장")
+        h = rh.build_history("k", codes={"KG스틸": "1"}, get=get, documents=lambda *_: [kg], plain=lambda t: t, now=NOW, sleep=lambda *_: None)
+        x = h["companies"]["KG스틸"]
+        self.assertEqual((x["noneStated"], x["note"]), (True, "신용평가 받은 내역 없음(원문 명시)"))
+        self.assertNotIn("unparsed", x)
+
+
 class Parse(unittest.TestCase):
+    def test_hyundai_format_merged_object_cells(self):
+        for text in (HMC, HMC.replace(" | ", " ")):
+            rows = rh.parse_rows(text)
+            self.assertEqual([(r["date"], r["cat"], r["grade"], r["outlook"], r["agency"], r["kind"]) for r in rows],
+                             [("2024-01-25", "기업·해외", "BBB+", "긍정적", "S&P", "수시평가"), ("2026-01-22", "기업·해외", "A-", "안정적", "S&P", "수시평가"),
+                              ("2024-03-18", "회사채", "AA+", "긍정적", "한신평", "정기평가"), ("2024-04-01", "회사채", "AAA", "안정적", "NICE", "정기평가"),
+                              ("2024-09-10", "회사채", "AAA", "안정적", "한신평", "수시평가"), ("2026-06-10", "회사채", "AAA", "안정적", "한신평", "정기평가")])
+        ch = rh.changes_of(rh.parse_rows(HMC))
+        self.assertEqual([(c["date"], c["agency"], c["cat"], c["from"], c["to"], c["dir"]) for c in ch],
+                         [("2026-01-22", "S&P", "기업·해외", "BBB+(긍정적)", "A-(안정적)", "up"), ("2024-09-10", "한신평", "회사채", "AA+(긍정적)", "AAA(안정적)", "up")])
+
     def test_rows_both_formats_plain_and_pipes(self):
         for text in (LG, LG.replace(" | ", " ")):
             rows = rh.parse_rows(text)

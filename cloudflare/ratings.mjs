@@ -83,17 +83,21 @@ export function historyLines(h, { q = '', limit = 40, nowMs = Date.now() } = {})
   let shown = 0;
   for (const [c, x] of withRows) {
     if (shown >= limit) break;
-    const bond = x.latest?.['회사채'];
-    if (!bond) continue;
+    // 회사채 등급이 없으면 기업신용등급, 그것도 없으면 단기(기업어음·전단채) 등급(12-05: LS·세아홀딩스는 기업어음만)
+    const catName = ['회사채', '기업·해외', '단기'].find((k) => x.latest?.[k]);
+    if (!catName) continue;
+    const bond = x.latest[catName];
     shown++;
     const dom = Object.entries(bond).filter(([ag]) => DOMESTIC.has(ag));
     const split = new Set(dom.map(([, r]) => r.grade)).size > 1;
-    out.push(`${c} — 회사채 ${Object.entries(bond).map(([ag, r]) => `${ag} ${r.grade}${r.outlook ? `(${r.outlook})` : ''}`).join(' · ')}`
-      + `${split ? ' 〔국내 평가사마다 등급 다름〕' : ''} · ${x.report} 기준`);
+    out.push(`${c} — ${catName === '기업·해외' ? '기업신용' : catName} ${Object.entries(bond).map(([ag, r]) => `${ag} ${r.grade}${r.outlook ? `(${r.outlook})` : ''}`).join(' · ')}`
+      + `${split ? ' 〔국내 평가사마다 등급 다름〕' : ''}${(x.guaranteedGrades ?? []).length ? ` · 보증 사채로 보이는 ${x.guaranteedGrades.join('·')} 줄은 뺌` : ''} · ${x.report} 기준`);
   }
+  const stated = cs.filter(([, x]) => x.noneStated).map(([c]) => c);
+  if (stated.length) out.push(`신용평가 받은 내역 없음(보고서 원문에 명시): ${stated.join('·')}`);
   const unread = cs.filter(([, x]) => !(x.rows ?? []).length && x.unparsed !== undefined).map(([c, x]) => `${c} ${x.url ?? ''}`.trim());
   if (unread.length) out.push(`표는 있는데 줄을 못 읽음(0건 아님 — 원문 확인): ${unread.slice(0, 8).join(' · ')}`);
-  const none = cs.filter(([, x]) => !(x.rows ?? []).length && x.unparsed === undefined).map(([c]) => c);
+  const none = cs.filter(([, x]) => !(x.rows ?? []).length && x.unparsed === undefined && !x.noneStated).map(([c]) => c);
   if (none.length) out.push(`표 없음(최근 반기·사업보고서 — 등급이 없는 회사일 수 있음): ${none.slice(0, 12).join('·')}`);
   return out;
 }
