@@ -506,6 +506,37 @@ class Governance(unittest.TestCase):
         self.assertEqual(r.canon("에쓰오일"), "S-OIL")
         self.assertEqual(r.canon("금호석화"), "금호석유화학")
 
+    def test_trade_remedy_article_skips_other_country_items_12_06(self):
+        # 12-06 운영: 12-04 「[단독] LG화학, 英 PVC 반덤핑 조사에 뿔났다…」(영국 조사)가 11-27 일본 재무성 확정 관세 공고와 '먼저 잡은 후보'
+        jp = {"id": "jptr:ka20261127-2", "tier": "B", "companies": ["LG화학"], "kind": "일본 무역구제 공고",
+              "text": "일본 재무성 무역구제 공고(반덤핑(不当廉売関税)) — 확정 관세 결정: 「大韓民国産水酸化カリウムに対する不当廉売関税」 "
+                      "(일본 재무성·경제산업성 공표 — 세율·대상 업체는 원문 확인)", "detectedAt": "2026-11-27T16:40:00+09:00"}
+        uk = {"id": "uk:pvc", "tier": "B", "companies": ["LG화학"], "kind": "영국 정부 무역구제 고시(조사 개시)",
+              "text": "영국 정부 무역구제 고시 — 조사 개시: 「Suspension PVC from Korea and Mexico: anti-dumping investigation」",
+              "detectedAt": "2026-11-20T09:00:00+09:00"}
+        art = {"title": "[단독] LG화학, 英 PVC 반덤핑 조사에 뿔났다… \u201c멕시코 단일기업 기준 부당\u201d", "companies": ["LG화학"],
+               "published": "2026-12-04T16:24:00+09:00"}
+        only_jp = r.memory({"jp-trade-remedy": {"events": [jp]}}, {})
+        self.assertEqual(r.match(art, only_jp)[0], "같은 회사 항목만")
+        both = r.memory({"jp-trade-remedy": {"events": [jp]}, "uk-trade-notices": {"events": [uk]}}, {})
+        v, best, _ = r.match(art, both)
+        self.assertEqual((v, best["id"]), ("먼저 잡은 후보", "uk:pvc"))
+        # 일본 기사는 일본 공고와 그대로 잇는다
+        jart = dict(art, title="[단독] LG화학, 日 반덤핑 확정 관세에 수출선 바꾼다")
+        self.assertEqual(r.match(jart, only_jp)[1]["id"], "jptr:ka20261127-2")
+        # 제목에 우회국만 있어도 미국 관보 글에 그 나라가 있으면 잇는다(원산지·우회국)
+        fr = [r.mem("trade-remedy", "fr:2026-23001", ["현대제철"], "Corrosion-Resistant Steel Products From the Socialist Republic of Vietnam: "
+                    "Affirmative Final Determination of Circumvention duty", "2026-11-25T05:00:00+09:00")]
+        v3, b3, _ = r.match({"title": "[단독] 현대제철, 베트남 우회수출 반덤핑 판정에 수출 물량 조정", "companies": ["현대제철"],
+                             "published": "2026-12-01T09:00:00+09:00"}, fr)
+        self.assertEqual(r.trade_item_countries(fr[0]), {"미국", "베트남"})
+        self.assertEqual((v3, b3["id"], b3["why"]), ("먼저 잡은 후보", "fr:2026-23001", ["관세·무역구제", "우회수출"]))
+        # 같은 관보 글도 제목 나라가 다르면(영국 조사 기사) 잇지 않는다
+        self.assertEqual(r.match({"title": "[단독] 현대제철, 英 우회수출 반덤핑 조사 대응", "companies": ["현대제철"],
+                                  "published": "2026-12-01T09:00:00+09:00"}, fr)[0], "같은 회사 항목만")
+        self.assertEqual(r.trade_countries("[단독] 포스코, 中 상무부 반덤핑"), {"중국"})
+        self.assertEqual(r.trade_countries("[단독] LG화학, 반덤핑 조사 검토 中"), set())
+
     def test_merger_completion_article_matches_completion_report_11_11(self):
         clues = {"items": [{"id": "c-kumho", "companies": ["금호석유화학"], "title": "금호석유화학 · 합병등종료보고서(합병)", "published": "2026-11-10"}]}
         items = r.memory({}, clues)

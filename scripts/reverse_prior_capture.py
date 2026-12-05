@@ -134,7 +134,9 @@ SPECIFICS = [("강관", r"강관", r"\bpipe|tube|tubular"), ("후판", r"후판"
              # '합병' 개념 하나만 겹쳐 '같은 회사 항목만'이었다. 합병을 끝냈다는 기사 ↔ 합병 종료 보고서는 같은 사건.
              ("합병 종료", r"합병.{0,12}(?:마무리|완료|종료|마쳐|마친|매듭)", r"합병등\s*종료\s*보고서|합병\s*종료"),
              # 11-27: 「[단독] 제네시스, 엔진오일 6회 무상교환이라더니…」 ↔ 미국 제조사 통신 26-EM-019G 'higher-than-expected engine oil consumption'
-             ("엔진오일", r"엔진\s*오일|오일\s*소모", r"engine oil|oil consumption|엔진\s*오일")]
+             ("엔진오일", r"엔진\s*오일|오일\s*소모", r"engine oil|oil consumption|엔진\s*오일"),
+             # 12-06: 우회수출 판정 기사 ↔ 미국 관보 'Circumvention' 결정(같은 사건 쟁점)
+             ("우회수출", r"우회\s*(?:수출|덤핑|판정|조사|수입)", r"circumvent|우회\s*(?:수출|덤핑|판정|조사)")]
 SPECIFIC_RX = [(name, re.compile(ko), re.compile(en, re.I)) for name, ko, en in SPECIFICS]
 # 회사 이름 속 품목 낱말은 사건 낱말이 아니다(11-09: 기사 'LS전선'의 전선 ↔ 항목 'LS Cable & System'의 cable로 '먼저'가 됨).
 # 기사 쪽은 그 기사의 회사 이름을 지운 제목, 항목 쪽은 아래 영문 회사 이름을 지운 글로 품목을 맞춘다.
@@ -187,6 +189,43 @@ ABROAD = re.compile(FOREIGN + r"|덴마크|네덜란드|스웨덴|노르웨이|�
                     r"뉴질랜드|싱가포르|방글라데시|파키스탄|해외|유럽|중동|북해|발트해|세계은행")
 DOMESTIC_BUYER = re.compile(r"한전|한국전력|국내|발전사|한수원|LH|국가철도|조달청")
 PLANT_TITLE = re.compile(r"공장|(?<![온프드])라인|설비|증설|착공|준공|가동|부지|짓는|짓기|신설")
+# 12-06: 무역구제 기사 ↔ 다른 나라 무역구제 항목. 「[단독] LG화학, 英 PVC 반덤핑 조사에 뿔났다… "멕시코 단일기업 기준 부당"」(영국 조사)이
+# 11-27 일본 재무성 확정 관세 공고와 '반덤핑' 낱말로 '먼저 잡은 후보'가 됐다. 제목에 나라가 있고, 항목의 나라(감시 원천의 나라 + 항목 글에
+# 나온 나라 — 미국 관보의 'Vietnam' 우회수출처럼 원산지·우회국도 센다)와 하나도 안 겹치면 같은 회사 항목으로만 센다. 제목에 나라가 없거나
+# 국내 무역위 품목 항목은 그대로 둔다(국내 조사 기사는 원산지 나라만 쓰기 때문).
+TRADE_SOURCE_COUNTRY = {"trade-remedy": "미국", "us-litigation": "미국", "jp-trade-remedy": "일본", "eu-trade-defence": "EU",
+                        "uk-trade-notices": "영국", "th-trade-remedy": "태국"}
+TRADE_COUNTRIES = [
+    ("미국", r"美|미국|(?<!中)(?<!中\s)(?<!중국)(?<!중국\s)상무부|국제무역(?:위원회|법원)|(?<![A-Za-z])ITC(?![A-Za-z])|관세국경보호청",
+     r"미국|United States|U\.S\.|USITC|Department of Commerce|米国"),
+    ("일본", r"(?<!\d)日|일본|재무성|경제산업성", r"일본|日本|Japan|財務省"),
+    ("EU", r"(?<![A-Za-z])EU(?![A-Za-z])|유럽|집행위", r"(?<![A-Za-z])EU(?![A-Za-z])|유럽|European|欧州"),
+    ("영국", r"英|영국|무역구제청|(?<![A-Za-z])TRA(?![A-Za-z])", r"영국|United Kingdom|(?<![A-Za-z])UK(?![A-Za-z])|Trade Remedies Authority|英国"),
+    ("태국", r"泰|태국", r"태국|Thailand"),
+    ("인도", r"印|인도(?!네|양)", r"인도(?!네|양)|India(?!n Ocean)|インド"),
+    ("호주", r"濠|豪|호주", r"호주|Australia|豪州|オーストラリア"),
+    ("캐나다", r"加|캐나다", r"캐나다|Canada|カナダ"),
+    ("중국", r"中(?!\s*$)|중국", r"중국|China|中国|中華人民共和国"),
+    ("베트남", r"越|베트남", r"베트남|Vietnam|Viet Nam|ベトナム"),
+    ("인도네시아", r"인니|인도네시아", r"인도네시아|Indonesia|インドネシア"),
+    ("말레이시아", r"말레이시아", r"말레이시아|Malaysia|マレーシア"),
+    ("대만", r"台|대만", r"대만|Taiwan|台湾"),
+    ("튀르키예", r"튀르키예|터키", r"튀르키예|터키|T[üu]rkiye|Turkey"),
+    ("브라질", r"브라질", r"브라질|Brazil|ブラジル"),
+    ("멕시코", r"멕시코", r"멕시코|Mexico|メキシコ"),
+]
+TRADE_COUNTRIES = [(n, re.compile(t), re.compile(i)) for n, t, i in TRADE_COUNTRIES]
+
+
+def trade_countries(title):
+    return {n for n, t, _ in TRADE_COUNTRIES if t.search(title)}
+
+
+def trade_item_countries(m):
+    own = TRADE_SOURCE_COUNTRY.get(m["source"])
+    return ({own} if own else set()) | {n for n, _, i in TRADE_COUNTRIES if i.search(m["text"])}
+
+
 US_COURT_ITEM = re.compile(r"v\.\s*United States|United States v\.|Court of International Trade|국제무역법원|연방(?:순회)?항소법원|Federal Circuit", re.I)
 
 
@@ -585,11 +624,14 @@ def match(article, items):
         if m.get("url"):
             pool.setdefault(doc_key(m["url"]), []).append(m["text"])
     foreign_site = bool(FOREIGN_SITE.search(title)) and not places_in(title) & set(KR_PLACES)
+    tcountries = trade_countries(title) if "관세·무역구제" in concepts else set()
     for m in ([] if not_fact else same):
         if foreign_site and m["source"] in DOMESTIC_SOURCES:
             continue   # 해외 공장·법인 기사 ↔ 국내 장소 항목(11-21 ①) — 같은 회사 항목으로만 센다
         if m["source"] in AWARD_SOURCES and (not ABROAD.search(title) or DOMESTIC_BUYER.search(title)):
             continue   # 국내 발주 기사 ↔ 해외 발주처 낙찰 항목 — 같은 회사 항목으로만 센다
+        if tcountries and m["source"] in TRADE_SOURCE_COUNTRY and not (tcountries & trade_item_countries(m)):
+            continue   # 다른 나라 무역구제 항목(12-06) — 같은 회사 항목으로만 센다
         no_place = False
         if m["source"] in PLACE_SOURCES:
             mp = places_in(m["text"])
