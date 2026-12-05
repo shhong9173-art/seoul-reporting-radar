@@ -1003,7 +1003,7 @@ test('packages, daily limit and feedback live in the private store', async () =>
 test('scoop screening arrives only through the bearer ingest and is read on the private path', async () => {
   const env = PRIVATE().env;
   const doc = { schema: 'scoop_screen/v1', generatedAt: '2026-10-26T07:10:00+09:00',
-    counts: { '미보도 후보': 1, '관련 보도 있음': 1, '같은 수치 선행': 0, '미확인': 1 },
+    counts: { '미보도 후보': 1, '관련 보도 있음': 1, '같은 수치 선행': 0, '미확인': 1 }, earlierOnly: 1,
     rules: ['미보도 후보는 검색 범위 안에서 못 찾았다는 뜻이다.'],
     candidates: [
       { id: 'clue:a1', kind: '단서', team: '자동차', company: '현대차', title: '현대자동차 · HMTR/튀르키예 117600 → 95900 (대)',
@@ -1012,7 +1012,8 @@ test('scoop screening arrives only through the bearer ingest and is read on the 
         evidence: [] },
       { id: 'clue:a2', kind: '단서', team: '자동차', company: '현대위아', title: '현대위아 · 영업양도결정', verdict: '관련 보도 있음',
         queries: ['현대위아 영업양도'], firstQueries: ['현대위아 영업양도결정'], firstVerdict: '미보도 후보', channels: {},
-        evidence: [{ date: '2026-10-20', channel: 'naver', title: '현대위아 영업양도', why: '낱말(영업양도)', url: 'https://n/1' }] },
+        evidence: [{ date: '2026-10-20', channel: 'naver', title: '현대위아 영업양도', why: '낱말(영업양도)', url: 'https://n/1' }],
+        earlierOnly: { anchor: '2026-10-25', latest: '2026-10-20' } },
       { id: 'stat:s9', kind: '수치', team: '철강·비철', company: '고려아연', title: '고려아연 황산', verdict: '미확인', queries: ['고려아연 황산'], channels: {}, evidence: [] }] };
   const post = (headers, body = JSON.stringify(doc)) => worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers, body }), env, {});
   assert.equal((await post({})).status, 404);
@@ -1023,7 +1024,9 @@ test('scoop screening arrives only through the bearer ingest and is read on the 
   assert.match(JSON.stringify(pub.body), /Unknown tool/);
   const opts = { path: `/mcp/${TOKEN}`, env };
   const r = await call('scoop_screen', {}, opts);
-  assert.match(r.text, /후보 3 · 미보도 후보 1 · 관련 보도 있음 1/);
+  assert.match(r.text, /후보 3 · 미보도 후보 1 · 관련 보도 있음 1\(그중 문서 날짜보다 앞선 기사만 1\)/);
+  // 12-06: 겹친 기사가 모두 문서보다 한참 앞선 것이면 그렇다고 적는다(판정은 그대로)
+  assert.match(r.text, /주의: 겹친 기사는 모두 이 문서 날짜\(2026-10-25\)보다 앞선 기사\(가장 늦은 2026-10-20\)/);
   assert.match(r.text, /■ 미보도 후보 \(1\)\n1\. \[자동차\] 현대차\n   잡힌 사실: 현대자동차 · HMTR/);
   assert.match(r.text, /검증 상태: 자동 심사\(원문 본문·회사 확인 전\)/);
   assert.match(r.text, /네이버\(API HUB\) ok 12건 · 빙 ok 3건 · 구글 failed\(HTTP 503\)/);

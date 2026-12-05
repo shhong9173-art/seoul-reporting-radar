@@ -825,6 +825,25 @@ def sports_article(a):
     return bool(SPORTS_URL.search(str(a.get("url") or "")) or SPORTS_TITLE.search(str(a.get("title") or "")))
 
 
+def anchor_day(c):
+    """항목·문서 날짜(레이더 항목 since, 공시 게시·접수일)."""
+    return article_day(c.get("since")) or article_day(c.get("published")) or article_day(filed_on(c.get("url")))
+
+
+# 12-06 운영: 단서 심사 39건이 모두 '관련 보도 있음'이었는데, 12-01~12-03 접수 대량보유 보고서 다섯 건의 근거는 3~4월 다른 지분 공시
+# 기사였다(365일 창). 판정 규칙(문턱)은 그대로 두고, 겹친 기사가 모두 이 문서 날짜보다 EARLIER_ONLY_DAYS일 넘게 앞서면 그렇다고 적는다.
+EARLIER_ONLY_DAYS = 3
+
+
+def earlier_only(c, evidence):
+    """'관련 보도 있음'의 근거 기사가 모두 문서 날짜보다 한참 앞선 기사인가 → {anchor, latest} 또는 None."""
+    anchor = anchor_day(c)
+    days = [article_day(e.get("date")) for e in evidence]
+    if not anchor or not days or any(d is None or d >= anchor - dt.timedelta(days=EARLIER_ONLY_DAYS) for d in days):
+        return None
+    return {"anchor": anchor.isoformat(), "latest": max(days).isoformat()}
+
+
 def judge(c, channels, *, now):
     since = (now - dt.timedelta(days=WINDOW_DAYS)).date()
     if article_day(c.get("since")):
@@ -946,7 +965,7 @@ def judge(c, channels, *, now):
     # 같은 등급 안에서는 항목 날짜(레이더 항목 since, 공시 게시·접수일) 이후 기사를 먼저(먼저 난 순), 그 전 기사는 최근 순.
     # 365일 창의 단서 심사에서 몇 달 전 다른 사건 기사가 앞을 채워 이번 공시 기사가 잘리던 것(10-31 운영: 영풍 장세환 거래계획 —
     # 10-29 페로타임즈 기사 대신 3~4월 지분 공시 기사 3건이 보였다).
-    anchor = article_day(c.get("since")) or article_day(c.get("published")) or article_day(filed_on(c.get("url")))
+    anchor = anchor_day(c)
 
     def order(e):
         d = article_day(e.get("date"))
@@ -1058,7 +1077,8 @@ def screen(cands, *, now, get=None, sleep=time.sleep):
         channels["google"] = merge_channel([google(q, get=get) for q in web])
         sleep(0.3)
         verdict, evidence = judge(c, channels, now=now)
-        out.append({**c, "queries": qs, "verdict": verdict, "evidence": evidence,
+        early = earlier_only(c, evidence) if verdict == "관련 보도 있음" else None
+        out.append({**c, "queries": qs, "verdict": verdict, "evidence": evidence, **({"earlierOnly": early} if early else {}),
                     "channels": {k: {"status": v.get("status"), "returned": len(v.get("items", [])),
                                      "invalidDates": sum(article_day(a.get("date")) is None or article_day(a.get("date")) > now.date() for a in v.get("items", [])),
                                      **({"via": v["via"]} if v.get("via") else {}),
@@ -1174,7 +1194,7 @@ def carry_first_seen(rows, previous, now):
 def report(rows, *, now, inputs):
     counts = {v: sum(1 for r in rows if r["verdict"] == v) for v in ("미보도 후보", "관련 보도 있음", "같은 수치 선행", "미확인")}
     return {"schema": SCHEMA, "generatedAt": now.isoformat(timespec="seconds"), "inputs": inputs,
-            "counts": counts, "windowDays": WINDOW_DAYS, "candidates": rows,
+            "counts": counts, "earlierOnly": sum(1 for r in rows if r.get("earlierOnly")), "windowDays": WINDOW_DAYS, "candidates": rows,
             "rules": ["미보도 후보는 검색 범위(네이버 뉴스 API·빙·구글 최근 365일, 질의 2개) 안에서 못 찾았다는 뜻이다. 단독 판정이 아니다.",
                       "관련 보도 있음은 회사명+낱말이 겹친 기사. 같은 사건·같은 각도인지는 열어 봐야 한다.",
                       "같은 수치 선행은 기업·사건 낱말·수치 단위·기간이 함께 일치한 기사. 동일 사건인지는 원문 확인 전 미확정이다.",
