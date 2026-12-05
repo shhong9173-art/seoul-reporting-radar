@@ -70,7 +70,9 @@ export function calendarLines(c, { limit = 12 } = {}) {
   if (!c.rows.length) out.push('없음');
   for (const r of c.rows.slice(0, limit)) out.push(rowLine(r));
   if (c.rows.length > limit) out.push(`… 남은 ${c.rows.length - limit}건(company로 좁히기)`);
-  if (c.big.length) out.push(`   다가오는 5·10단위: ${c.big.map((e) => `${e.date} ${e.title} ${e.nLabel}`).join(' · ')}${c.bigMore ? ` 외 ${c.bigMore}건(company로 좁히기)` : ''}`);
+  // 12-06: 회사 정기보고서 '설립일자'와 DART 기업개황이 다른 곳(현대모비스 06-25 ↔ 07-01)은 이 줄에서도 표시 — 14일 칸에 들어오기 전에 기획을 잡으니까
+  const odd = (e) => (/두 날짜가 다름/.test(String(e.detail ?? '')) ? '(설립일 자료끼리 엇갈림 — 회사 확인)' : '');
+  if (c.big.length) out.push(`   다가오는 5·10단위: ${c.big.map((e) => `${e.date} ${e.title} ${e.nLabel}${odd(e)}`).join(' · ')}${c.bigMore ? ` 외 ${c.bigMore}건(company로 좁히기)` : ''}`);
   if (c.pending) out.push(`   원문 아직 안 읽은 일정 공시 ${c.pending}건 — 다음 실행에 읽는다(그 일정은 아직 이 칸에 없을 수 있음)`);
   if (c.undated.length) out.push(`   날짜를 못 읽은 일정 공시 ${c.undated.length}건(원문 확인): ${c.undated.slice(0, 3).map((f) => `${f.company} 「${f.report}」(${f.filed}) ${f.url}`).join(' · ')}`);
   return out;
