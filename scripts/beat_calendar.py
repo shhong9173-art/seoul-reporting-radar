@@ -288,9 +288,11 @@ def establishment_events(table, spec, today, *, ahead=AHEAD_DAYS):
     """법인 설립 n주년 — 5·10단위만(해마다 넣으면 달력이 붐빈다). 손으로 넣은 창립기념일과 같은 해 설립이면 뺀다(같은 일을 두 번 적지 않는다)."""
     start, end = add_days(today, -KEEP_PAST_DAYS), add_days(today, ahead)
     manual = {(c, int(e["year"])) for e in spec.get("events", []) if e.get("kind") == "창립" and e.get("year") for c in e.get("companies", [])}
+    # 12-06: 회사가 다른 해를 창립으로 치는 곳(금호석유화학 1970 ↔ 법인 1976-12-10 '50주년')은 법인 설립 n주년을 만들지 않는다 — 기획 기사에 잘못 쓰인다
+    elsewhere = {x.get("company") for x in spec.get("foundedElsewhere", [])}
     out = []
     for code, t in sorted(table.items()):
-        if not t.get("estDt"):
+        if not t.get("estDt") or t.get("company") in elsewhere:
             continue
         rep_ = t.get("report") or {}
         # 회사 정기보고서의 '설립일자'가 있으면 그 날짜(회사가 공시한 날), 없으면 기업개황
@@ -489,7 +491,8 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
                        "undated": sum(1 for f in filings_out if not f.get("date") and not f.get("note", "").startswith("원문 아직 안 읽음")),
                        "pending": sum(1 for f in filings_out if f.get("note", "").startswith("원문 아직 안 읽음"))},
             "checks": checks, "events": events, "filingEvents": filings_out, "established": est_table,
-            "excluded": spec.get("excluded", []),
+            "excluded": spec.get("excluded", []) + [{"title": f"{x['company']} 법인 설립 n주년(자동)", "why": x["why"], "source": x.get("source", "")}
+                                                     for x in spec.get("foundedElsewhere", [])],
             "rules": ["회사 일정은 바뀔 수 있다(IR·주총 연기) — 공시에 적힌 날짜만 쓴다.",
                       "기일·창립일은 출처를 확인한 것만, 출처끼리 엇갈리면 뺀다(excluded).",
                       "법인 설립 n주년은 5·10단위만 — 회사 정기보고서 '설립일자'(못 읽으면 DART 기업개황 설립일)로, 둘이 다르면 둘 다 적는다. 회사가 기념하는 창립기념일과 다를 수 있다.",
@@ -536,7 +539,10 @@ def main():
     c = doc["counts"]
     print(f"::notice title=beat-calendar::일정 {c['events']}건(고정 {c['fixed']} · 앞날 공시 {c['filings']}) · 지난 일정 공시 {c['past']} · "
           f"날짜 못 읽은 공시 {c['undated']} · 원문 아직 안 읽음 {c['pending']} · "
-          + " · ".join(f"{x['source']} {x['status']}" for x in doc["checks"]))
+          + " · ".join(f"{x['source']} {x['status']}" for x in doc["checks"])
+          # 12-06: 설립일자 대조 결과(공개 공시 자료) — 읽은 수·찾은 수·기업개황과 다른 회사·못 찾은 회사
+          + "".join(f" · 설립일자 대조 읽음 {x['read']}·찾음 {x['found']}·남음 {x['left']}·기업개황과 다름 {','.join(x['differs']) or '없음'}"
+                    f"·못 찾음 {','.join(x['notFound']) or '없음'}" for x in doc["checks"] if x["source"].startswith("DART 정기보고서 설립일자")))
     if a.annotate_only:
         return 0
     if key and doc["checks"] and doc["checks"][0]["status"] != "ok" and len(doc["checks"][0].get("failed", [])) * 2 > len(codes or {1: 1}):

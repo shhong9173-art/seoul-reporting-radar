@@ -307,10 +307,23 @@ class Establishment(unittest.TestCase):
                  documents=documents2, previous=doc)
         self.assertEqual([a for a in asked2 if a[0] == "periodic"], [])   # 30일 안엔 목록도 다시 안 묻는다
 
+    def test_company_that_counts_another_founding_year_gets_no_legal_anniversary_12_06(self):
+        # 12-06 첫 운영: 금호석유화학 법인 설립일 1976-12-10 → '50주년'(12-10)이 떴는데 회사는 1970년을 창립으로 쳐 2020년에 '창립 50주년'
+        bodies = {"00106368": {"status": "000", "est_dt": "19761210"}, "00164788": {"status": "000", "est_dt": "19770625"}}
+        get, _ = self.fake(bodies)
+        doc = bc.build("k", now=NOW, get=get, sleep=lambda s: None, codes={"금호석유화학": "00106368", "현대모비스": "00164788"}, spec=SPEC,
+                       documents=lambda *a: [])
+        self.assertEqual([e["company"] for e in doc["events"] if e["id"].startswith("est:")], ["현대모비스"])
+        self.assertTrue(any(x["title"] == "금호석유화학 법인 설립 n주년(자동)" and "1970" in x["why"] for x in doc["excluded"]))
+        for x in SPEC["foundedElsewhere"]:
+            self.assertTrue(x["source"].startswith("https://") and x["why"], x["company"])
+
     def test_gscaltex_founding_day(self):
         ev = {e["id"]: e for e in bc.fixed_events(SPEC, NOW.date())}
         g = ev["fnd:gscaltex:2027"]
         self.assertEqual((g["date"], g["nLabel"], g["round"], g["company"]), ("2027-05-19", "60주년", True, "GS칼텍스"))
+        sk = ev["fnd:skinnovation:2027"]
+        self.assertEqual((sk["date"], sk["nLabel"], sk["round"]), ("2027-10-13", "65주년", True))
 
 
 if __name__ == "__main__":
