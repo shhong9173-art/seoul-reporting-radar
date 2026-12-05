@@ -333,6 +333,10 @@ test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 �
   assert.match(hl, /표 없음\(최근 반기·사업보고서 — 등급이 없는 회사일 수 있음\): 영풍$/m);
   assert.match(hl, /표는 있는데 줄을 못 읽음\(0건 아님 — 원문 확인\): 태광 https:\/\/dart/);
   assert.match(historyLines(null).join(''), /\[신용평가 내역 · 정기보고서\] 결과 없음/);
+  // 회사로 거르면 다른 회사의 실패·대기는 안 보인다
+  const hq = historyLines({ ...hist, checks: [{ source: '원문', status: 'partial', failed: ['태광산업(DART 014 파일 없음)'], pending: ['영풍'] }] }, { q: 'LG화학', nowMs: NOW.getTime() }).join('\n');
+  assert.doesNotMatch(hq, /태광산업|대기 1곳/);
+  assert.match(historyLines({ ...hist, checks: [{ source: '원문', status: 'partial', failed: ['태광산업(DART 014 파일 없음)'] }] }, { q: '태광', nowMs: NOW.getTime() }).join(''), /미확인\(0건 아님\): 원문 partial 태광산업/);
   assert.match(ratingLines({ ...v, history: hist }).join('\n'), /LG화학 — 회사채 NICE AA\+/);
   // 12-05: 새 반기·사업보고서에 처음 적힌 평가(newChanges) — 처음 본 지 14일 안, 회사채·기업신용만 radar_today 칸
   const histNew = { ...hist, companies: { ...hist.companies, LG화학: { ...hist.companies.LG화학,
