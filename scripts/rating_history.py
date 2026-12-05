@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import html
 import re
 import signal
 import time
@@ -19,7 +20,7 @@ import time
 LIST_API = "https://opendart.fss.or.kr/api/list.json"
 UA = {"User-Agent": "seoul-reporting-radar (newsroom research; rating history)"}
 DOC_BUDGET = 45          # 한 실행에 여는 반기·사업보고서 원문(접수번호가 같으면 다시 안 연다) — 첫 실행 35곳+표 없는 곳 몇 개
-PARSER = 2   # 2(12-05): 표 머리로 칸 순서 읽기·평가사 목록·평정·'24.05·평가월·보증 사채 등급 빼기·원문 명시 없음. 현대차 꼴 — '사. 신용등급 내역 … (1) 신용평가 평가일 | 평가대상유가증권 등 | 신용등급 | 평가회사 | 평가구분 | 2024-01-25 | 기업신용등급(ICR) | BBB+(Positive) | S&P(미국) | 수시평가 | … 2024-04-01 | AAA(안정적) | NICE신용평가 | 정기평가'
+PARSER = 3   # 3(12-05 셋째 실행): 원문 XML 표 칸으로 읽기(칸 안 &cr; 줄을 줄별로 — 현대제철·HL만도), 칸 내용으로 역할 나누기. 2(12-05): 표 머리로 칸 순서 읽기·평가사 목록·평정·'24.05·평가월·보증 사채 등급 빼기·원문 명시 없음. 현대차 꼴 — '사. 신용등급 내역 … (1) 신용평가 평가일 | 평가대상유가증권 등 | 신용등급 | 평가회사 | 평가구분 | 2024-01-25 | 기업신용등급(ICR) | BBB+(Positive) | S&P(미국) | 수시평가 | … 2024-04-01 | AAA(안정적) | NICE신용평가 | 정기평가'
              # (20260814003521) — 표 이름이 다르고, 같은 대상이 이어지면 대상 칸을 비워 둔다(합친 칸) → 앞 줄 대상을 이어받는다
 # 12-05 첫 수동 실행(47514239629)이 원문을 받다 25분 시간 제한에 걸려 아무것도 못 남겼다(바로 앞 push 실행은 같은 일을 3분 30초에 끝냄) —
 # 원문 하나에 DOC_SECONDS, 전체에 TOTAL_SECONDS를 넘기면 그 회사는 '대기'로 두고 다음 실행에 읽는다
@@ -130,7 +131,7 @@ def split_grade(g):
     if m:
         out = OUT_LETTER.get(m.group(1).upper(), m.group(1))
         g = g[: m.start()].strip()
-    m = re.search(r"\(\s*([가-힣A-Za-z]+)\s*\)\s*$", g)
+    m = re.search(r"\(\s*([가-힣A-Za-z]+)\s*\)\s*$", g) or re.search(r"\s+(안정적|긍정적|부정적|유동적|Stable|Positive|Negative|Developing)\s*$", g, re.I)
     if m:
         out = OUT_LETTER.get(m.group(1).upper(), m.group(1))
         g = g[: m.start()].strip()
@@ -185,6 +186,89 @@ def parse_rows(text):
         rows.append({"date": date, "obj": obj, "cat": kind_of_obj(obj), "grade": grade, "outlook": outlook,
                      "agency": agency_of(r.group("agency")), "kind": kind})
     return rows
+
+
+# 12-05 셋째 실행(PARSER 2, 표 읽음 25·표 없음 10): 현대제철(20260814003379)은 한 칸에 여러 줄이 &cr;로 들어 있어
+# 글로 풀면 '2024.01.092024.06.27…' 처럼 붙고, 현대모비스(20260814004065)는 '평가일 | 신용평가전문기관명 | 신용등급 | 평가대상 | 평가구분' 꼴이었다 —
+# 원문 XML의 표 칸(<TD>·<TE>·<TU>·<TH>)을 그대로 읽고, 칸 안 줄(&cr;·<BR>)은 같은 수끼리 줄별로 맞춘다. 칸이 무엇인지는 내용으로 가린다
+# (날짜·평가사 이름·평가구분·등급 꼴, 나머지는 대상). 빠진 칸(합친 칸)은 앞 줄 값을 이어받는다.
+XTABLE = re.compile(r"(?is)<TABLE\b.*?</TABLE>")
+XROW = re.compile(r"(?is)<TR\b.*?</TR>")
+XCELL = re.compile(r"(?is)<(TD|TE|TU|TH)\b[^>]*>(.*?)</\1>")
+H_DATE = re.compile(r"평\s*가\s*[일월]|평\s*정\s*일")
+H_GRADE = re.compile(r"신\s*용\s*등\s*급|평가\s*등급|등\s*급")
+H_AGENCY = re.compile(r"평\s*가\s*(?:회\s*사|기\s*관)|전문\s*기관|신용\s*평가\s*사")
+F_DATE = re.compile(r"\s*" + DATE.replace("(?P<y>", "(?:").replace("(?P<yy>", "(?:").replace("(?P<m>", "(?:").replace("(?P<d>", "(?:") + r"\s*")
+F_GRADE = re.compile(r"\s*(?:\(\s*[A-Z]\s*\)\s*)?[A-Da-d][A-Za-z]{0,3}[0-9]?[+\-0]?(?:\s*/\s*[A-Za-z]{1,10}|\s*\(\s*[가-힣A-Za-z]{2,10}\s*\)"
+                     r"|\s+(?:안정적|긍정적|부정적|유동적|Stable|Positive|Negative|Developing))?\s*", re.I)
+F_KIND = re.compile(r"\s*(?:본|정기|수시|예비)\s*평[가정]\s*|\s*(?:정기|수시|본)\s*")
+
+
+def _items(cell):
+    c = re.sub(r"(?i)<br\s*/?>|</?P\b[^>]*>", "&cr;", cell)
+    c = re.sub(r"<[^>]+>", " ", c)
+    return [x for x in (re.sub(r"\s+", " ", html.unescape(t)).strip() for t in c.split("&cr;")) if x]
+
+
+def _role(v):
+    if F_DATE.fullmatch(v):
+        return "date"
+    if re.search(AGENCY_RX, v):
+        return "agency"
+    if F_KIND.fullmatch(v):
+        return "kind"
+    if re.fullmatch(r"\s*(?:CP|ABCP|ICR|STB|ABSTB|MTN|FRN)\s*", v, re.I):   # 대상 약어가 등급 꼴로 보이지 않게
+        return "obj"
+    if F_GRADE.fullmatch(v):
+        return "grade"
+    return "obj" if re.search(r"[가-힣A-Za-z]", v) else None
+
+
+def parse_rows_markup(markup):
+    """원문 XML에서 '신용평가에 관한 사항'(또는 표 머리로 찾은) 표 → 줄 목록. 표를 못 찾으면 None."""
+    if not markup or "<" not in markup:
+        return None
+    m = SECTION.search(re.sub(r"<[^>]+>", "", markup[:3_000_000]))
+    # 태그를 뺀 글에서 찾은 위치는 원문 위치와 다르다 — 대목 이름 앞뒤로 표를 찾되, 머리가 맞는 표만 쓴다
+    tables = XTABLE.findall(markup)
+    for t in tables:
+        rows = [[_items(c[1]) for c in XCELL.findall(r)] for r in XROW.findall(t)]
+        head_i = next((i for i, cells in enumerate(rows) if (lambda h: H_DATE.search(h) and H_GRADE.search(h) and H_AGENCY.search(h) and not re.search(r"등급의\s*정의", h))(
+            " ".join(" ".join(c) for c in cells))), None)
+        if head_i is None:
+            continue
+        out, last = [], {}
+        for cells in rows[head_i + 1:]:
+            n = max((len(c) for c in cells), default=0)
+            stacked = n > 1 and sum(1 for c in cells if len(c) == n) >= 2
+            lines = [[(c[i] if len(c) == n else (c[0] if len(c) == 1 else "")) for c in cells] for i in range(n)] if stacked else [[" ".join(c) for c in cells]]
+            for vals in lines:
+                rec = {}
+                for v in vals:
+                    r = _role(v) if v else None
+                    if r and r not in rec:
+                        rec[r] = v
+                if "grade" not in rec or ("agency" not in rec and "agency" not in last):
+                    continue
+                for k in ("date", "obj", "agency", "kind"):
+                    if k not in rec and k in last:
+                        rec[k] = last[k]
+                if "date" not in rec:
+                    continue
+                last = dict(rec)
+                dm = re.match(DATE, rec["date"].strip())
+                try:
+                    y = int(dm.group("y")) if dm.group("y") else 2000 + int(dm.group("yy"))
+                    day = dt.date(y, int(dm.group("m")), int(dm.group("d") or 1))
+                except (ValueError, TypeError, AttributeError):
+                    continue
+                grade, outlook = split_grade(re.sub(r"^\(\s*[A-Z]\s*\)\s*", "", rec["grade"]))
+                obj = rec.get("obj", "")
+                out.append({"date": day.isoformat() if dm.group("d") else day.isoformat()[:7], "obj": obj, "cat": kind_of_obj(obj), "grade": grade,
+                            "outlook": outlook, "agency": agency_of(rec["agency"]), "kind": re.sub(r"\s", "", rec.get("kind", "")).replace("평정", "평가")})
+        if out:
+            return out
+    return None if not m else []
 
 
 def drop_guaranteed(rows):
@@ -267,7 +351,7 @@ def build_history(key, *, codes, get, documents, plain, now, previous=None, slee
                 out[show] = prev[show]
             continue
         old = prev.get(show) or {}
-        tried = set(old.get("noTable") or [])
+        tried = set(old.get("noTable") or []) if old.get("parser") == PARSER else set()   # 읽기 규칙이 바뀌면 '표 없음'도 다시 본다(12-05: 현대차가 1판 기억에 막힘)
         rec = None
         for rcept, nm in reps[:3]:
             if old.get("rcept") == rcept and old.get("parser") == PARSER:
@@ -281,13 +365,16 @@ def build_history(key, *, codes, get, documents, plain, now, previous=None, slee
                 break
             budget -= 1
             try:
-                text = _with_alarm(DOC_SECONDS, lambda: " ".join(plain(d) for d in documents(get, key, rcept)))
+                markup = _with_alarm(DOC_SECONDS, lambda: " ".join(d for d in documents(get, key, rcept) if isinstance(d, str)))
+                text = plain(markup)
             except Exception as e:  # noqa: BLE001
                 docfail.append(f"{show}({getattr(e, 'reason', type(e).__name__)})")
                 rec = old or None
                 break
             sleep(0.5)
-            rows = parse_rows(text)
+            rows = parse_rows_markup(markup)
+            if not rows:
+                rows = parse_rows(text)
             if rows is None:
                 tried.add(rcept)
                 continue
