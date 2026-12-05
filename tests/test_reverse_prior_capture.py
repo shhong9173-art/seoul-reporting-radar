@@ -537,6 +537,28 @@ class Governance(unittest.TestCase):
         self.assertEqual(r.trade_countries("[단독] 포스코, 中 상무부 반덤핑"), {"중국"})
         self.assertEqual(r.trade_countries("[단독] LG화학, 반덤핑 조사 검토 中"), set())
 
+    def test_number_words_and_verb_pieces_are_not_event_words_12_06(self):
+        # 12-06 운영 '먼저 잡은 후보' 7건 중 2건이 엉뚱한 연결
+        note = r.mem("kr-report-notes", "rptnote:00164788:202611014:dated", ["현대모비스"],
+                     "작성기준일 이후 주요사항 현대모비스 2026년 3분기 보고서 — 처분예정주식수: 보통주 96,136주 ▸ 처분 대상 주식가격: 1주당 353,000원",
+                     "2026-11-17T04:06:00+09:00")
+        art = {"title": "[단독] 현대모비스, 6년 베팅한 英 '엔비직스' 법정관리…'장부가 969억→0원 위기'", "companies": ["현대모비스"],
+               "published": "2026-12-04T16:14:00+09:00"}
+        self.assertEqual(r.match(art, [note])[0], "같은 회사 항목만")
+        self.assertFalse(r.has_word("6년", "2026년 3분기"))
+        self.assertTrue(r.has_word("65세", "65세 정년연장 입법 촉구"))
+        self.assertTrue(r.has_word("0원", "처분 대상 0원"))
+        union = r.mem("union-notices", "un:ce_B12:220921", ["현대차"], "노조 성명·보도자료 금속노조 「[성명] 현대글로비스 하청 노동자 집단해고, 원청이 "
+                      "책임져라」 · 앞부분 「KCC글라스는 하청 대표 뒤에 숨지 말고 교섭에 나서라. 본사 로비 농성」", "2026-11-18T12:30:00+09:00")
+        lobby = {"title": "[단독] 현대차, 美 워싱턴 로비 등록 주체 추가…커넥티드카 보안법·USMCA 대응 나서", "companies": ["현대차"],
+                 "published": "2026-12-03T14:24:00+09:00"}
+        self.assertEqual(r.match(lobby, [union])[0], "같은 회사 항목만")
+        # 같은 낱말(65세·정년)이 겹친 노조 기자회견 ↔ 정년 기사는 그대로 잇는다
+        pc = r.mem("union-notices", "un:ce_B12:220909", ["현대차"], "노조 성명·보도자료 금속노조 「[취재요청] 현대차그룹사 3대 핵심 요구안 공표 및 "
+                   "65세 정년연장 입법 촉구 기자회견」", "2026-11-16T12:30:00+09:00")
+        self.assertEqual(r.match({"title": "[단독]현대차 ‘65세 정년’ 청구서 … 퇴직 앞둔 4073명에 8810년치 급여 1.15조", "companies": ["현대차"],
+                                  "published": "2026-12-03T10:33:00+09:00"}, [pc])[0], "먼저 잡은 후보")
+
     def test_merger_completion_article_matches_completion_report_11_11(self):
         clues = {"items": [{"id": "c-kumho", "companies": ["금호석유화학"], "title": "금호석유화학 · 합병등종료보고서(합병)", "published": "2026-11-10"}]}
         items = r.memory({}, clues)
