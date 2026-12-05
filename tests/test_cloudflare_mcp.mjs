@@ -9049,6 +9049,18 @@ test('정책브리핑 보건복지부(12-01): 국민연금 의결권 행사 방�
   assert.deepEqual([x?.check?.who, x?.check?.terms], ['고려아연', ['국민연금']]);
 });
 
+test('정책브리핑 리콜(12-06): 제목의 사건 낱말(리콜)을 보도 대조 첫 낱말로 — 기사는 부처 이름 없이 쓴다', async () => {
+  // 12-06 운영: 국토교통부 「현대·기아 등 자발적 시정조치(리콜)」가 "기아 국토교통"으로 대조돼 미보도 후보(같은 기간 기사 62건)
+  const env = PRIVATE().env;
+  const doc = { schema: 'kr_signals/v1', generatedAt: '2026-12-03T03:00:00Z', status: 'complete', prices: [], events: [], checks: [],
+    briefing: [{ id: 'briefing:156792045', title: '현대·기아 등 자발적 시정조치(리콜)', date: '2026-12-03', ministry: '국토교통부',
+      companies: ['기아'], isNew: true, url: 'https://www.korea.kr/briefing/pressReleaseView.do?newsId=156792045' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const its = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=336', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-12-04T00:00:00Z') })).json();
+  const x = its.items.find((i) => i.id === 'briefing:156792045');
+  assert.deepEqual([x?.check?.who, x?.check?.terms, x?.check?.alts?.['리콜']?.includes('시정조치')], ['기아', ['리콜', '국토교통'], true]);
+});
+
 test('공정위 심의안건(12-01): kr_signals section=ftc에 심의 예정 출입처 사건, radar_today A(엠바고 확인), 기준선은 새 항목 아님', async () => {
   const opts = PRIVATE();
   const env = opts.env;
