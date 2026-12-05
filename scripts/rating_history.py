@@ -13,12 +13,35 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import signal
 import time
 
 LIST_API = "https://opendart.fss.or.kr/api/list.json"
 UA = {"User-Agent": "seoul-reporting-radar (newsroom research; rating history)"}
 DOC_BUDGET = 45          # 한 실행에 여는 반기·사업보고서 원문(접수번호가 같으면 다시 안 연다) — 첫 실행 35곳+표 없는 곳 몇 개
 PARSER = 1
+# 12-05 첫 수동 실행(47514239629)이 원문을 받다 25분 시간 제한에 걸려 아무것도 못 남겼다(바로 앞 push 실행은 같은 일을 3분 30초에 끝냄) —
+# 원문 하나에 DOC_SECONDS, 전체에 TOTAL_SECONDS를 넘기면 그 회사는 '대기'로 두고 다음 실행에 읽는다
+DOC_SECONDS = 90
+TOTAL_SECONDS = 600
+
+
+class _Late(Exception):
+    reason = "시간 초과"
+
+
+def _with_alarm(seconds, fn):
+    """메인 스레드면 SIGALRM으로 seconds 뒤 _Late를 던진다(요청이 조금씩 받아 timeout=40이 안 걸리는 경우까지)."""
+    try:
+        old = signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(_Late()))
+    except ValueError:   # 메인 스레드가 아니면 그냥
+        return fn()
+    signal.alarm(int(seconds))
+    try:
+        return fn()
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)
 SECTION = re.compile(r"신용\s*평가에\s*관한\s*사항")
 DATE = r"(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*[.일]?"
 KIND = r"(?P<kind>본\s*평가|정기\s*평가|수시\s*평가|예비\s*평가|정기|수시|본)(?![가-힣])"
@@ -135,10 +158,11 @@ def periodic_reports(get, key, code, today, *, sleep):
     return "ok", sorted(rows, reverse=True)
 
 
-def build_history(key, *, codes, get, documents, plain, now, previous=None, sleep=time.sleep, show_name=lambda x: x):
+def build_history(key, *, codes, get, documents, plain, now, previous=None, sleep=time.sleep, show_name=lambda x: x, clock=time.monotonic):
     """{'companies': {회사: {...}}, 'checks': [...]} — 회사마다 표가 있는 가장 최근 정기보고서 하나."""
     prev = {c: v for c, v in ((previous or {}).get("companies") or {}).items()}
     budget = DOC_BUDGET
+    deadline = clock() + TOTAL_SECONDS
     out, failed, docfail, pending = {}, [], [], []
     for name, code in codes.items():
         show = show_name(name)
@@ -157,22 +181,29 @@ def build_history(key, *, codes, get, documents, plain, now, previous=None, slee
                 break
             if rcept in tried:
                 continue
-            if budget <= 0:
+            if budget <= 0 or clock() > deadline:
                 pending.append(show)
                 rec = old or None
                 break
             budget -= 1
             try:
-                text = " ".join(plain(d) for d in documents(get, key, rcept))
+                text = _with_alarm(DOC_SECONDS, lambda: " ".join(plain(d) for d in documents(get, key, rcept)))
             except Exception as e:  # noqa: BLE001
                 docfail.append(f"{show}({getattr(e, 'reason', type(e).__name__)})")
                 rec = old or None
                 break
             sleep(0.5)
             rows = parse_rows(text)
-            if not rows:
+            if rows is None:
                 tried.add(rcept)
                 continue
+            if not rows:
+                # 12-05 push 실행: 표 읽음 14·표 없음 14 — 표 이름은 있는데 줄 모양이 달라 못 읽은 곳을 '표 없음'과 섞지 않는다(앞부분을 남겨 원문과 대조)
+                m = SECTION.search(text)
+                rec = {"rcept": rcept, "report": nm, "parser": PARSER, "rows": [], "changes": [], "latest": {},
+                       "unparsed": re.sub(r"\s+", " ", text[m.end(): m.end() + 400]).strip(), "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+                       "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}"}
+                break
             rec = {"rcept": rcept, "report": nm, "parser": PARSER, "rows": rows[:80], "changes": changes_of(rows)[:20],
                    "latest": latest_of(rows), "firstSeen": old.get("firstSeen") if old.get("rcept") == rcept else now.isoformat(timespec="seconds"),
                    "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}"}
