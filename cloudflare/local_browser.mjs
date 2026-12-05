@@ -21,6 +21,7 @@ export const BROWSER_CITIES = {
   천안시: 'https://eminwon.cheonan.go.kr',    // 11-07 LS일렉트릭 — GitHub에서 ReadTimeout이 잦음
   평택시: 'https://eminwon.pyeongtaek.go.kr',  // 11-08 KG모빌리티 — 11-03~07 직접 조회 24번 중 3번 실패
   원주시: 'https://eminwon.wonju.go.kr',       // 11-08 HL만도 — 같은 기간 3번 실패
+  진천군: 'https://eminwon.jincheon.go.kr',    // 12-05 한화 진천 — 12-04 06:05부터 GitHub에서 연속 시간 초과(ConnectTimeout), 기자 승인
 };
 const BLOB = 'kr_local_browser';
 const SCHEMA = 'kr_local_browser/v1';
