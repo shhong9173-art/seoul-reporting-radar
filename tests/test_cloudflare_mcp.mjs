@@ -4040,6 +4040,8 @@ test('trade remedies: an unusual decision-memo topic in a notice naming a beat c
   assert.match(t.text, /결정문 목차 — 출입처 이름\(관보 부록 원문\): "Comment 6: Whether to Modify POSCO's KEXIM OICP Loan Benchmark"/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   assert.deepEqual(items.items.find((x) => x.id === 'fr:2026-20778').check.terms, ['관세', '보조금']);
+  // 관보 보조금 쟁점은 넓은 묶음(직장어린이집·지원)으로 맞춘다 — 다른 감시의 '보조금'은 좁은 묶음(12-06)
+  assert.deepEqual(items.items.find((x) => x.id === 'fr:2026-20778').check.alts.보조금, ['보조금', '상계관세', '어린이집', '직장', '지원']);
   // 11-21 경쟁 속도: 최근 30일 경쟁지가 미국 관보 판정으로 쓴 단독(역추적 '먼저 잡은 후보')이 레이더 뒤 몇 시간에 나왔는지 — 관보 항목 줄에
   const cap = (id, src, lead, pub, bid, text) => ({ articleId: id, title: `[단독] ${id}`, published: pub, source: src, companies: ['포스코'], verdict: '먼저 잡은 후보',
     best: { source: 'trade-remedy', label: '무역구제·미국 관보', id: bid, text, seen: '2026-10-20T00:00:00+09:00', leadHours: lead, why: [] } });
@@ -6048,6 +6050,8 @@ test('지방의회 회의록(council-minutes): 키 없으면 미설정(0건 아�
   const items2 = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const ls = items2.items.find((x) => x.id === 'clik:CLIKC9:LS전선');
   assert.deepEqual([ls.check.terms, ls.check.must], [['보조금'], ['강원']]);
+  // 12-06 운영: 전북도의회 회의록 보조금이 「현대차, 전북대병원과 새만금 의료지원 체계 구축」(맨 '지원')으로 '관련 보도 있음' — 맨 '지원'은 같은 뜻으로 안 셈
+  assert.ok(!ls.check.alts.보조금.includes('지원') && ls.check.alts.보조금.includes('지원금'));
   const k = await call('kr_official', { section: 'council' }, opts);
   assert.match(k.text, /- A · 2026-10-20 · 화성시의회 제300회 본회의 · 기아 · 안건 1\. 시정에 관한 질문\n   대목: 「김의원: 화성시 우정읍 기아 오토랜드/);
   assert.match(k.text, /원문: 회의록 번호 CLIKC1\(국회도서관 지방의정포털 검색\)/);
