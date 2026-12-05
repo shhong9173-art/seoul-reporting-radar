@@ -192,6 +192,29 @@ class PermitsAndIncentives(unittest.TestCase):
     def tearDown(self):
         w.pdf_text = self.orig
 
+    def test_ga_permit_connect_timeout_retries_once_then_skips_the_rest_12_06(self):
+        class ConnectTimeout(Exception):
+            pass
+        calls, waits = [], []
+
+        def down(url, params=None, headers=None, timeout=None):
+            calls.append(params["Name"])
+            raise ConnectTimeout()
+        rows, check = w.ga_permits(down, waits.append)
+        self.assertEqual((rows, check["status"], calls, waits), ([], "failed", ["Hanwha", "Hanwha"], [30]))
+        self.assertEqual(check["error"], f"Hanwha:ConnectTimeout; 나머지 {len(w.GAP_NAMES) - 1}곳 건너뜀(연결 안 됨)")
+        # 다시 묻기에서 붙으면 그대로 모두 읽는다
+        state, calls2 = {"n": 0}, []
+
+        def flaky(url, params=None, headers=None, timeout=None):
+            calls2.append(params["Name"])
+            state["n"] += 1
+            if state["n"] == 1:
+                raise ConnectTimeout()
+            return type("R", (), {"status_code": 200, "text": GAP_HYUNDAI if params["Name"] == "Hyundai" else "<table></table>"})()
+        rows2, check2 = w.ga_permits(flaky, lambda s: None)
+        self.assertEqual((check2["status"], len(calls2), {r["company"] for r in rows2}), ("ok", len(w.GAP_NAMES) + 1, {"현대차"}))
+
     def test_gap_rows_parse_real_layout_and_beat_rule(self):
         rows = w.gap_rows(GAP_HYUNDAI)
         self.assertEqual([(r["fid"], r["permit"], r["issued"], r["type"]) for r in rows][:2],

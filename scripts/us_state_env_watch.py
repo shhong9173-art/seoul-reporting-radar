@@ -283,15 +283,34 @@ def gap_rows(page):
     return out
 
 
+# 12-06: 조지아 대기 허가 발급 목록이 최근 여섯 번 중 세 번 'failed' — 이름 일곱 개가 모두 ConnectTimeout(12-05: Hanwha·Hyundai·KIA·Kumho …)이라
+# 실행마다 40초씩 일곱 번을 기다렸다. 첫 이름이 연결 실패면 30초 쉬고 한 번만 다시, 그래도 안 되면 나머지 이름은 건너뛴다(같은 실행에서 같은 곳).
+GAP_CONNECT_ERRORS = ("ConnectTimeout", "ConnectionError")
+GAP_RETRY_SECONDS = 30
+
+
 def ga_permits(get, sleep):
-    rows, got, failed, seen = [], 0, [], set()
+    rows, got, failed, seen, retried = [], 0, [], set(), False
     for i, name in enumerate(GAP_NAMES):
         if i:
             sleep(PAUSE)
-        try:
-            r = get(GAP_SEARCH, params={"Name": name}, headers=UA, timeout=40)
-        except Exception as e:  # noqa: BLE001
-            failed.append(f"{name}:{type(e).__name__}")
+        r, err = None, None
+        while True:
+            try:
+                r, err = get(GAP_SEARCH, params={"Name": name}, headers=UA, timeout=40), None
+            except Exception as e:  # noqa: BLE001
+                err = type(e).__name__
+            if err in GAP_CONNECT_ERRORS and not got and not retried:
+                retried = True
+                sleep(GAP_RETRY_SECONDS)
+                continue
+            break
+        if err:
+            failed.append(f"{name}:{err}")
+            rest = len(GAP_NAMES) - i - 1
+            if err in GAP_CONNECT_ERRORS and not got and rest:
+                failed.append(f"나머지 {rest}곳 건너뜀(연결 안 됨)")
+                break
             continue
         if r.status_code != 200:
             failed.append(f"{name}:HTTP {r.status_code}")
