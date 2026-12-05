@@ -413,6 +413,11 @@ test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로
   assert.equal(cm.big.length, 6);
   assert.match(calendarLines(cm).join('\n'), /다가오는 5·10단위: 2027-01-15 회사1 법인 설립 5주년 · .* 외 1건\(company로 좁히기\)/);
   assert.match(calendarLines(cm).join('\n'), /기일·창립·법인 설립 n주년·공시 기한/);
+  // 12-06: 보고서 '설립일자'와 기업개황이 다른 곳은 다가오는 5·10단위 줄에도 표시
+  const odd = { ...cal, events: [...cal.events, { id: 'est:00164788:2027', date: '2027-06-25', kind: '설립', company: '현대모비스', title: '현대모비스 법인 설립',
+    nLabel: '50주년', round: true, source: "DART 정기보고서 '설립일자'·기업개황 설립일",
+    detail: "반기보고서 (2026.06) '설립일자' 1977-06-25 · DART 기업개황 설립일 1977-07-01 — 두 날짜가 다름(회사 확인)" }] };
+  assert.match(calendarLines(calendarRows(odd, labor, NOW.getTime())).join('\n'), /2027-06-25 현대모비스 법인 설립 50주년\(설립일 자료끼리 엇갈림 — 회사 확인\)/);
   assert.match(t, /날짜를 못 읽은 일정 공시 1건\(원문 확인\): LG화학 「기업설명회\(IR\)개최\(안내공시\)」/);   // '아직 안 읽음'은 따로(12-04)
   assert.match(t, /원문 아직 안 읽은 일정 공시 1건 — 다음 실행에 읽는다/);
   assert.equal(calendarRows(cal, labor, NOW.getTime(), 'LG화학').rows.length, 0);
