@@ -5916,7 +5916,8 @@ test('노동위 조정 결과 확인: A 조정 회의 다음 날 B로 다시 올
   assert.doesNotMatch(r, /2026조정64[^\n]*회의 지남/);   // 오래된 회의는 창 밖
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hit = items.items.find((x) => x.id === `${notices[0].id}:result`);
-  assert.deepEqual([hit.tier, hit.check.who, hit.check.terms, hit.check.after, hit.check.alts['조정 결과'].includes('쟁의권')], ['B', 'LG화학', ['조정 결과'], day(-1), true]);
+  assert.deepEqual([hit.tier, hit.check.who, hit.check.terms, hit.check.after, hit.check.alts['조정 결과'].includes('쟁의권')], ['B', 'LG화학', ['노사 교섭', '조정 결과'], day(-1), true]);
+  assert.ok(hit.check.alts['노사 교섭'].includes('임금교섭') && hit.check.alts['조정 결과'].includes('타결'));   // 12-06 결과 기사는 교섭·타결로 쓴다
   assert.ok(!items.items.some((x) => x.id === `${notices[1].id}:result`));
   const k = (await call('kr_official', { section: 'labor' }, opts)).text;
   assert.match(k, new RegExp(`- 앞으로 열릴 출입처 회의\\(오늘 포함, 달력·첫 화면\\) 2건 — 미뤄지거나 취소될 수 있음\\n  ${day(0)} 15:00 · A · 포스코 · 충남지방노동위원회 조정회의 · 사건 2026조정62[^\\n]*\\n  ${day(6)} 15:00 · A · 현대제철`));
