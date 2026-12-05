@@ -441,6 +441,29 @@ class HeadlineRule(unittest.TestCase):
         self.assertEqual(self.one(item, [art("한전, 원전 공급망 점검…경주 SMR 포럼", "2026-10-27")])["verdict"], "미보도 후보")
         self.assertEqual(self.one(item, [art("한국전력, 765㎸ 신안성 변압기 발주…효성·HD현대 경쟁", "2026-10-28")])["verdict"], "관련 보도 있음")
 
+    def test_items_with_only_common_words_are_not_checked_12_06(self):
+        # 12-06 운영: 외신 「현대차, 울산 전기차 공장 준공」의 대조 낱말이 '공장' 하나 — 제목 판정에 쓸 낱말이 없어 국내 기사 수백 건에도 '미보도 후보'
+        only = {"tier": "B", "watch": "출입처 외신", "id": "gl:only", "date": "2026-10-27", "company": "현대차",
+                "check": {"who": "현대차", "terms": ["공장"], "alts": {"공장": ["공장", "사업장", "생산기지"]}}}
+        place = {"tier": "B", "watch": "출입처 외신", "id": "gl:cz", "date": "2026-10-27", "company": "현대차",
+                 "check": {"who": "현대차", "terms": ["공장", "체코"], "places": ["체코"], "must": ["체코"], "alts": {}}}
+        opened = {"tier": "B", "watch": "출입처 외신", "id": "gl:open", "date": "2026-10-27", "company": "현대차",
+                  "check": {"who": "현대차", "terms": ["공장", "신설"], "alts": {"신설": ["신설", "준공", "가동"], "공장": ["공장"]}}}
+        self.assertEqual([c["id"] for c in rpc.candidates([only, place, opened], now=NOW)], ["gl:open"])
+        self.assertEqual(rpc.event_words(place["check"]), [])
+        stale = {"schema": rpc.SCHEMA, "items": [{"id": "gl:only", "verdict": "미보도 후보", "checkedAt": NOW.isoformat(), "queries": ["현대차 공장"],
+                                                  "channels": {}, "evidence": []}]}
+        with patch.dict(os.environ, {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}):
+            doc = rpc.run([only, opened], now=NOW, previous=stale, get=channels({"현대차 공장": [article("현대차, 30년 만에 국내 신공장 '울산EV공장' 준공", "2026-10-27")]}),
+                          sleep=lambda s: None)
+        by = {r["id"]: r for r in doc["items"]}
+        self.assertNotIn("gl:only", by)                          # 예전 거짓 '미보도 후보'도 버린다
+        self.assertEqual(by["gl:open"]["verdict"], "관련 보도 있음")  # 준공 → '신설'로 제목 판정
+        self.assertEqual(doc["noEventWord"], 1)
+        bill = {"tier": "B", "watch": "국회 법안", "id": "bills:x", "date": "2026-10-27", "company": "통상·산업",
+                "check": {"who": "대외무역법", "terms": ["미국"], "alts": {}}}
+        self.assertEqual([c["id"] for c in rpc.candidates([bill], now=NOW)], ["bills:x"])   # 법안은 본문의 법 이름으로 맞춘다(느슨한 감시)
+
     def test_places_join_the_generic_words_per_item(self):
         rows = rpc.candidates([{"tier": "B", "watch": "해외 발주처 낙찰", "id": "bhopen:1:LS전선", "date": "2026-10-30", "company": "LS전선",
                                 "check": {"who": "LS전선", "terms": ["바레인", "입찰"], "alts": {}, "places": ["바레인", "공장"]}}], now=NOW)

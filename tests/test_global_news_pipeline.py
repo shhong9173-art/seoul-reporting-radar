@@ -220,6 +220,12 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertEqual(gc.check_terms("서울 법원, LG화학의 론베이 단위 양극재 생산 중단 신청 기각한 것으로 알려져",["LG화학"]),["법원","양극재"])
         self.assertEqual(gc.check_terms("LG화학, 中 업체 상대 특허 가처분 신청",["LG화학"]),["가처분"])
         self.assertEqual(gc.check_terms("포스코, 광양 고로 가동 중단",["포스코"]),["감산"])          # 법원 사건이 아니면 그대로
+        # 12-06 운영: 공장 준공·개설·오픈 외신은 '공장'(대조기의 흔한 말)만으로는 제목 판정이 안 돼 늘 '미보도 후보'였다 — '신설'을 붙인다
+        self.assertEqual(gc.check_terms("현대차, 울산 전기차 공장 준공",["현대차"]),["공장","신설"])
+        self.assertEqual(gc.check_terms("현대차, 20억달러 전기차 공장 한국에 오픈",["현대차"]),["공장","신설"])
+        self.assertEqual(gc.check_terms("현대차, 판매 부진 속 한국에 신규 전기차 공장 개설",["현대차"]),["공장","신설"])
+        self.assertEqual(gc.check_terms("현대차, 오픈AI와 공장 자동화 협력",["현대차"]),["공장"])          # 오픈AI는 개장이 아니다
+        self.assertEqual(gc.check_terms("현대차 울산 전기차 공장, 수출 수요에 대한 위험한 베팅?",["현대차"]),["공장"])
         self.assertEqual(gc.check_terms("금호타이어, 함평공장 100억원 보조금 신청",["금호타이어"]),["보조금","공장"])   # 11-23
 
     def test_push_beat_sends_only_beat_items(self):
