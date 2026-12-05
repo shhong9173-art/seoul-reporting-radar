@@ -1,6 +1,6 @@
 {
  "schema": "bond_ratings/v1",
- "generatedAt": "2026-12-05T03:20:26+09:00",
+ "generatedAt": "2026-12-05T21:01:50+09:00",
  "status": "complete",
  "checks": [
   {
@@ -396,6 +396,3188 @@
   "정정·발행조건확정 신고서는 원본과 등급이 같아 읽지 않는다.",
   "앞 신고서와 다르면 '바뀜'으로만 적는다 — 이유는 평가사 보고서·회사 확인.",
   "평가사 누리집은 읽지 않는다(한국신용평가 robots.txt가 자동 수집 금지, 12-04).",
-  "조회 실패·원문 미확인은 0건이 아니다."
- ]
+  "조회 실패·원문 미확인은 0건이 아니다.",
+  "정기보고서 '신용평가에 관한 사항' 표(최근 3년, 반기·사업보고서 — 분기보고서는 빼기도 함)로 회사채를 안 낸 사이 평가도 본다(history)."
+ ],
+ "history": {
+  "companies": {
+   "GS": {
+    "rcept": "20260814003779",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2026-06-19",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-06-19",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-06-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-06-18",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-12-19",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-12-11",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-18",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-06-17",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-17",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-12-16",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-12-16",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-18",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-06-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-18",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "단기": {
+      "NICE": {
+       "grade": "A1",
+       "outlook": "",
+       "date": "2026-06-19",
+       "kind": "본평가"
+      },
+      "한신평": {
+       "grade": "A1",
+       "outlook": "",
+       "date": "2026-06-18",
+       "kind": "본평가"
+      }
+     },
+     "회사채": {
+      "NICE": {
+       "grade": "AA",
+       "outlook": "",
+       "date": "2026-06-19",
+       "kind": "정기평가"
+      },
+      "한신평": {
+       "grade": "AA",
+       "outlook": "",
+       "date": "2026-06-18",
+       "kind": "정기평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003779",
+    "noTable": []
+   },
+   "HD현대오일뱅크": {
+    "rcept": "20260814001979",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "(1) 신용평가 평가일 평가대상 유가증권 신용등급 평가회사 비 고 2026. 06. 24 기업어음(CP) A1 NICE신용평가 본평정 2026. 06. 24 회사채 AA- NICE신용평가 정기평정 2026. 06. 18 기업어음(CP) A1 한국기업평가 본평정 2026. 06. 16 회사채 AA- 한국신용평가 정기평정 2026. 05. 14 회사채 AA- 한국기업평가 정기평정 2026. 01 .28 회사채 AA- NICE신용평가 본평정 2026. 01 .28 회사채 AA- 한국기업평가 본평정 2026. 01 .27 회사채 AA- 한국신용평가 본평정 2025. 12. 16 기업어음(CP) A1 한국신용평가 정기평정 2025. 12. 19 기업어음(CP) A1 NICE신용평가 정기평정 2025. 09. 11",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814001979",
+    "noTable": []
+   },
+   "HD현대일렉트릭": {
+    "rcept": "20260814003228",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2023-04-21",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A-",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2023-04-21",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A-",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2023-04-21",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A-",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2023-04-21",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A-",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2023-04-24",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A-",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2023-04-24",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A-",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2023-09-27",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A-",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2023-10-05",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A-",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2023-10-05",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A-",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2024-03-27",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A-",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-03-27",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A-",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-03-28",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-03-28",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2024-03-28",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-03-28",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-08-27",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2024-11-21",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2024-12-06",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-04-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-05-13",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-05-28",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-11-13",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-11-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-11-21",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2026-03-23",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-03-23",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-03-25",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     }
+    ],
+    "changes": [
+     {
+      "date": "2026-03-25",
+      "agency": "한기평",
+      "cat": "회사채",
+      "from": "A+",
+      "to": "AA-",
+      "kind": "정기평가",
+      "dir": "up"
+     },
+     {
+      "date": "2026-03-23",
+      "agency": "NICE",
+      "cat": "회사채",
+      "from": "A+",
+      "to": "AA-",
+      "kind": "정기평가",
+      "dir": "up"
+     },
+     {
+      "date": "2026-03-23",
+      "agency": "한신평",
+      "cat": "회사채",
+      "from": "A+",
+      "to": "AA-",
+      "kind": "정기평가",
+      "dir": "up"
+     },
+     {
+      "date": "2025-05-28",
+      "agency": "NICE",
+      "cat": "회사채",
+      "from": "A",
+      "to": "A+",
+      "kind": "정기평가",
+      "dir": "up"
+     },
+     {
+      "date": "2025-05-13",
+      "agency": "한신평",
+      "cat": "회사채",
+      "from": "A",
+      "to": "A+",
+      "kind": "정기평가",
+      "dir": "up"
+     },
+     {
+      "date": "2025-04-18",
+      "agency": "한기평",
+      "cat": "회사채",
+      "from": "A",
+      "to": "A+",
+      "kind": "정기평가",
+      "dir": "up"
+     },
+     {
+      "date": "2024-08-27",
+      "agency": "한신평",
+      "cat": "회사채",
+      "from": "A-",
+      "to": "A",
+      "kind": "수시평가",
+      "dir": "up"
+     },
+     {
+      "date": "2024-03-28",
+      "agency": "한기평",
+      "cat": "회사채",
+      "from": "A-",
+      "to": "A",
+      "kind": "본평가",
+      "dir": "up"
+     },
+     {
+      "date": "2024-03-28",
+      "agency": "NICE",
+      "cat": "회사채",
+      "from": "A-",
+      "to": "A",
+      "kind": "본평가",
+      "dir": "up"
+     }
+    ],
+    "latest": {
+     "회사채": {
+      "한기평": {
+       "grade": "AA-",
+       "outlook": "",
+       "date": "2026-03-25",
+       "kind": "정기평가"
+      },
+      "NICE": {
+       "grade": "AA-",
+       "outlook": "",
+       "date": "2026-03-23",
+       "kind": "정기평가"
+      },
+      "한신평": {
+       "grade": "AA-",
+       "outlook": "",
+       "date": "2026-03-23",
+       "kind": "정기평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003228",
+    "noTable": []
+   },
+   "HL만도": {
+    "rcept": "20260814004041",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2024-01-03",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-01-05",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-01-04",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-06-05",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-21",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-11",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-02-17",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-02-17",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-02-17",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-06-12",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-17",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-25",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-04-14",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-04-15",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-04-17",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "회사채": {
+      "NICE": {
+       "grade": "AA-",
+       "outlook": "",
+       "date": "2026-04-17",
+       "kind": "본평가"
+      },
+      "한신평": {
+       "grade": "AA-",
+       "outlook": "",
+       "date": "2026-04-15",
+       "kind": "본평가"
+      },
+      "한기평": {
+       "grade": "AA-",
+       "outlook": "",
+       "date": "2026-04-14",
+       "kind": "본평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814004041",
+    "noTable": []
+   },
+   "KG모빌리티": {
+    "rcept": "20260814001969",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2023-10-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "BB",
+      "outlook": "안정적",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2023-10-19",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "BB",
+      "outlook": "안정적",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-06-17",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "BB",
+      "outlook": "안정적",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-17",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "BB",
+      "outlook": "안정적",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-23",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "BB",
+      "outlook": "안정적",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-25",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "BB",
+      "outlook": "안정적",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-06-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "BB",
+      "outlook": "안정적",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-06-23",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "BB",
+      "outlook": "안정적",
+      "agency": "한기평",
+      "kind": "정기평가"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "회사채": {
+      "한기평": {
+       "grade": "BB",
+       "outlook": "안정적",
+       "date": "2026-06-23",
+       "kind": "정기평가"
+      },
+      "한신평": {
+       "grade": "BB",
+       "outlook": "안정적",
+       "date": "2026-06-18",
+       "kind": "정기평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814001969",
+    "noTable": []
+   },
+   "KG스틸": {
+    "rcept": "20260814004122",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "당사는 회사채 및 기업어음 발행의 목적에 의하여 또는 기타 수시평가에 의하여 신용평가 전문기관으로부터 평가를 받고 있으나, 최근 3년간 회사채 및 기업어음 발행의 목적으로 신용평가 전문기관으로부터 평가를 받은 내역이 없습니다. 아. 회사의 주권상장(또는 등록ㆍ지정) 및 특례상장에 관한 사항 주권상장(또는 등록ㆍ지정)현황 주권상장(또는 등록ㆍ지정)일자 특례상장 유형 유가증권시장 상장 1986년 02월 03일 해당사항 없음 2. 회사의 연혁 최근 5사업연도(2022.01.01 ~ 2026.06.30) 중 주요 변동상황은 다음과 같습니다. 가. 지배회사의 본점소재지 및 그 변경 지배회사의 본점 소재지는 서울특별시 중구 통일로 92 KG타워 5층입니다. 변 경 일 본점 소재지 2018년 9월 ~ 2023년 7월",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814004122",
+    "noTable": []
+   },
+   "LG화학": {
+    "rcept": "20260814002655",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2026-06-23",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-06-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-04-23",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-03-05",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "BBB",
+      "outlook": "",
+      "agency": "S&P",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-11-17",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "Baa2",
+      "outlook": "",
+      "agency": "무디스",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-06-20",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-19",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-19",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-05-15",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "BBB",
+      "outlook": "",
+      "agency": "S&P",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-03-04",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "BBB",
+      "outlook": "",
+      "agency": "S&P",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-01-10",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-01-09",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2024-12-16",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "Baa1",
+      "outlook": "",
+      "agency": "무디스",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2024-06-27",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-25",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-25",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "BBB+",
+      "outlook": "",
+      "agency": "S&P",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2024-06-24",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-02-28",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A3",
+      "outlook": "",
+      "agency": "무디스",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2024-02-19",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2024-02-19",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "수시평가"
+     }
+    ],
+    "changes": [
+     {
+      "date": "2026-06-18",
+      "agency": "한기평",
+      "cat": "회사채",
+      "from": "AA+",
+      "to": "AA",
+      "kind": "정기평가",
+      "dir": "down"
+     },
+     {
+      "date": "2025-11-17",
+      "agency": "무디스",
+      "cat": "회사채",
+      "from": "Baa1",
+      "to": "Baa2",
+      "kind": "수시평가",
+      "dir": "down"
+     },
+     {
+      "date": "2025-03-04",
+      "agency": "S&P",
+      "cat": "회사채",
+      "from": "BBB+",
+      "to": "BBB",
+      "kind": "수시평가",
+      "dir": "down"
+     },
+     {
+      "date": "2024-12-16",
+      "agency": "무디스",
+      "cat": "회사채",
+      "from": "A3",
+      "to": "Baa1",
+      "kind": "수시평가",
+      "dir": "down"
+     }
+    ],
+    "latest": {
+     "회사채": {
+      "한기평": {
+       "grade": "AA",
+       "outlook": "",
+       "date": "2026-06-18",
+       "kind": "정기평가"
+      },
+      "한신평": {
+       "grade": "AA+",
+       "outlook": "",
+       "date": "2026-04-23",
+       "kind": "정기평가"
+      },
+      "무디스": {
+       "grade": "Baa2",
+       "outlook": "",
+       "date": "2025-11-17",
+       "kind": "수시평가"
+      },
+      "NICE": {
+       "grade": "AA+",
+       "outlook": "",
+       "date": "2026-06-23",
+       "kind": "정기평가"
+      },
+      "S&P": {
+       "grade": "BBB",
+       "outlook": "",
+       "date": "2026-03-05",
+       "kind": "수시평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814002655",
+    "noTable": []
+   },
+   "LS": {
+    "rcept": "20260814001888",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2026-06-29",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-06-26",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-12-30",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-12-23",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-30",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-06-19",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-11-13",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-10-08",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-05-31",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-05-29",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "단기": {
+      "한신평": {
+       "grade": "A2+",
+       "outlook": "",
+       "date": "2026-06-29",
+       "kind": "본평가"
+      },
+      "NICE": {
+       "grade": "A2+",
+       "outlook": "",
+       "date": "2025-12-30",
+       "kind": "정기평가"
+      },
+      "한기평": {
+       "grade": "A2+",
+       "outlook": "",
+       "date": "2026-06-26",
+       "kind": "본평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814001888",
+    "noTable": []
+   },
+   "LS일렉트릭": {
+    "rcept": "20260814003088",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2024-12-20",
+      "obj": "단기사채",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "단기": {
+      "한신평": {
+       "grade": "A1",
+       "outlook": "",
+       "date": "2024-12-20",
+       "kind": "정기평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003088",
+    "noTable": []
+   },
+   "OCI": {
+    "rcept": "20260813000822",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2026-05-28",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기"
+     },
+     {
+      "date": "2026-05-27",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기"
+     },
+     {
+      "date": "2026-05-27",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기"
+     },
+     {
+      "date": "2025-06-02",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기"
+     },
+     {
+      "date": "2025-05-12",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기"
+     },
+     {
+      "date": "2025-05-12",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기"
+     },
+     {
+      "date": "2025-03-25",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본"
+     },
+     {
+      "date": "2025-03-20",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본"
+     },
+     {
+      "date": "2025-03-20",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본"
+     },
+     {
+      "date": "2025-03-20",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본"
+     },
+     {
+      "date": "2024-06-20",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기"
+     },
+     {
+      "date": "2024-05-03",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기"
+     },
+     {
+      "date": "2024-05-02",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기"
+     },
+     {
+      "date": "2024-03-22",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본"
+     },
+     {
+      "date": "2024-03-22",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본"
+     },
+     {
+      "date": "2024-03-21",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본"
+     },
+     {
+      "date": "2023-05-30",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "수시"
+     },
+     {
+      "date": "2023-05-26",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "수시"
+     },
+     {
+      "date": "2023-05-10",
+      "obj": "무보증회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "수시"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "회사채": {
+      "한기평": {
+       "grade": "A+",
+       "outlook": "",
+       "date": "2026-05-27",
+       "kind": "정기"
+      },
+      "한신평": {
+       "grade": "A+",
+       "outlook": "",
+       "date": "2026-05-28",
+       "kind": "정기"
+      },
+      "NICE": {
+       "grade": "A+",
+       "outlook": "",
+       "date": "2026-05-27",
+       "kind": "정기"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260813000822",
+    "noTable": []
+   },
+   "OCI홀딩스": {
+    "rcept": "20260813000901",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2026-05-12",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본"
+     },
+     {
+      "date": "2026-05-12",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본"
+     },
+     {
+      "date": "2026-05-12",
+      "obj": "기업신용평가",
+      "cat": "기업·해외",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본"
+     },
+     {
+      "date": "2026-05-12",
+      "obj": "기업신용평가",
+      "cat": "기업·해외",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본"
+     },
+     {
+      "date": "2025-12-11",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기"
+     },
+     {
+      "date": "2025-12-11",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기"
+     },
+     {
+      "date": "2025-07-18",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본"
+     },
+     {
+      "date": "2025-07-18",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본"
+     },
+     {
+      "date": "2025-05-12",
+      "obj": "기업신용평가",
+      "cat": "기업·해외",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본"
+     },
+     {
+      "date": "2025-05-12",
+      "obj": "기업신용평가",
+      "cat": "기업·해외",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본"
+     },
+     {
+      "date": "2024-09-11",
+      "obj": "기업신용평가",
+      "cat": "기업·해외",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본"
+     },
+     {
+      "date": "2024-09-05",
+      "obj": "기업신용평가",
+      "cat": "기업·해외",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본"
+     },
+     {
+      "date": "2024-05-02",
+      "obj": "기업신용평가",
+      "cat": "기업·해외",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기"
+     },
+     {
+      "date": "2024-05-02",
+      "obj": "기업신용평가",
+      "cat": "기업·해외",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "기업·해외": {
+      "NICE": {
+       "grade": "A+",
+       "outlook": "",
+       "date": "2026-05-12",
+       "kind": "본"
+      },
+      "한기평": {
+       "grade": "A+",
+       "outlook": "",
+       "date": "2026-05-12",
+       "kind": "본"
+      }
+     },
+     "단기": {
+      "한기평": {
+       "grade": "A2+",
+       "outlook": "",
+       "date": "2026-05-12",
+       "kind": "본"
+      },
+      "한신평": {
+       "grade": "A2+",
+       "outlook": "",
+       "date": "2025-12-11",
+       "kind": "정기"
+      },
+      "NICE": {
+       "grade": "A2+",
+       "outlook": "",
+       "date": "2026-05-12",
+       "kind": "본"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260813000901",
+    "noTable": []
+   },
+   "S-OIL": {
+    "rcept": "20260814000827",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2024-01-12",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-01-12",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-01-12",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-06-27",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-28",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-28",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-08-20",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-08-21",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-08-21",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-10-17",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-10-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-10-21",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-02-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-02-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-02-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-06-10",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-06-10",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-06-11",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-10-14",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-10-15",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-10-15",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "긍정적",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-02-09",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-03-25",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-05-14",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-06-25",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "NICE",
+      "kind": "정기평가"
+     }
+    ],
+    "changes": [
+     {
+      "date": "2026-03-25",
+      "agency": "한신평",
+      "cat": "회사채",
+      "from": "AA(긍정적)",
+      "to": "AA+(안정적)",
+      "kind": "정기평가",
+      "dir": "up"
+     },
+     {
+      "date": "2026-02-09",
+      "agency": "NICE",
+      "cat": "회사채",
+      "from": "AA(긍정적)",
+      "to": "AA+(안정적)",
+      "kind": "본평가",
+      "dir": "up"
+     },
+     {
+      "date": "2024-08-21",
+      "agency": "한기평",
+      "cat": "회사채",
+      "from": "AA(긍정적)",
+      "to": "AA+(안정적)",
+      "kind": "본평가",
+      "dir": "up"
+     }
+    ],
+    "latest": {
+     "회사채": {
+      "한기평": {
+       "grade": "AA+",
+       "outlook": "안정적",
+       "date": "2026-05-14",
+       "kind": "정기평가"
+      },
+      "한신평": {
+       "grade": "AA+",
+       "outlook": "안정적",
+       "date": "2026-03-25",
+       "kind": "정기평가"
+      },
+      "NICE": {
+       "grade": "AA+",
+       "outlook": "안정적",
+       "date": "2026-06-25",
+       "kind": "정기평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814000827",
+    "noTable": []
+   },
+   "SK이노베이션": {
+    "rcept": "20260814002500",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "(1) 국내 신용평가 기관 평가일 평가대상유가증권 평가대상의 신용등급 평가회사 (신용평가등급범위) 평가구분 2024.05.10 회사채 AA(Stable) 한국기업평가 정기평정 2024.05.13 회사채 AA(Stable) 한국신용평가 정기평정 2024.05.13 회사채 AA(Stable) 나이스신용평가 정기평정 2024.10.07 기업어음 A1 한국기업평가 본평정 2024.10.08 기업어음 A1 나이스신용평가 본평정 2024.10.10 기업어음 A1 한국신용평가 본평정 2025.04.16 기업어음 A1 나이스신용평가 본평정 2025.04.15 기업어음 A1 한국기업평가 본평정 2025.04.17 기업어음 A1 한국신용평가 본평정 2025.04.15 회사채 AA(Stable) 한국기업평가 본평정 2025.",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814002500",
+    "noTable": []
+   },
+   "고려아연": {
+    "rcept": "20260814003958",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2024-09-09",
+      "obj": "한국기업평가",
+      "cat": "한국기업평가",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "NICE",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2024-11-19",
+      "obj": "한국기업평가",
+      "cat": "한국기업평가",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "기타",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2024-09-23",
+      "obj": "한국기업평가",
+      "cat": "한국기업평가",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-06-27",
+      "obj": "한국신용평가",
+      "cat": "한국신용평가",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-05-08",
+      "obj": "한국기업평가",
+      "cat": "한국기업평가",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-09-30",
+      "obj": "한국기업평가",
+      "cat": "한국기업평가",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-11-19",
+      "obj": "한국기업평가",
+      "cat": "한국기업평가",
+      "grade": "AA+",
+      "outlook": "",
+      "agency": "기타",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-02-04",
+      "obj": "한국신용평가",
+      "cat": "한국신용평가",
+      "grade": "AA+",
+      "outlook": "부정적",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-06-27",
+      "obj": "한국신용평가",
+      "cat": "한국신용평가",
+      "grade": "AA+",
+      "outlook": "부정적",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-05-12",
+      "obj": "한국신용평가",
+      "cat": "한국신용평가",
+      "grade": "AA",
+      "outlook": "안정적",
+      "agency": "NICE",
+      "kind": "정기평가"
+     }
+    ],
+    "changes": [
+     {
+      "date": "2026-05-12",
+      "agency": "NICE",
+      "cat": "한국신용평가",
+      "from": "AA+(부정적)",
+      "to": "AA(안정적)",
+      "kind": "정기평가",
+      "dir": "down"
+     },
+     {
+      "date": "2025-06-27",
+      "agency": "한신평",
+      "cat": "한국신용평가",
+      "from": "A1",
+      "to": "AA+(부정적)",
+      "kind": "본평가",
+      "dir": "up"
+     }
+    ],
+    "latest": {
+     "한국기업평가": {
+      "NICE": {
+       "grade": "AA+",
+       "outlook": "안정적",
+       "date": "2024-09-30",
+       "kind": "본평가"
+      },
+      "한기평": {
+       "grade": "A1",
+       "outlook": "",
+       "date": "2024-09-23",
+       "kind": "본평가"
+      },
+      "기타": {
+       "grade": "AA+",
+       "outlook": "",
+       "date": "2024-11-19",
+       "kind": "수시평가"
+      },
+      "한신평": {
+       "grade": "A1",
+       "outlook": "",
+       "date": "2026-05-08",
+       "kind": "본평가"
+      }
+     },
+     "한국신용평가": {
+      "NICE": {
+       "grade": "AA",
+       "outlook": "안정적",
+       "date": "2026-05-12",
+       "kind": "정기평가"
+      },
+      "한신평": {
+       "grade": "AA+",
+       "outlook": "부정적",
+       "date": "2025-06-27",
+       "kind": "본평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003958",
+    "noTable": []
+   },
+   "금호석유화학": {
+    "rcept": "20260814002302",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2024-03-18",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본"
+     },
+     {
+      "date": "2024-03-21",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본"
+     },
+     {
+      "date": "2024-03-21",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본"
+     },
+     {
+      "date": "2025-05-22",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본"
+     },
+     {
+      "date": "2025-05-22",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본"
+     },
+     {
+      "date": "2025-05-23",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본"
+     },
+     {
+      "date": "2026-06-17",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기"
+     },
+     {
+      "date": "2026-06-19",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기"
+     },
+     {
+      "date": "2026-06-23",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "회사채": {
+      "한기평": {
+       "grade": "A+",
+       "outlook": "",
+       "date": "2026-06-19",
+       "kind": "정기"
+      },
+      "NICE": {
+       "grade": "A+",
+       "outlook": "",
+       "date": "2026-06-23",
+       "kind": "정기"
+      },
+      "한신평": {
+       "grade": "A+",
+       "outlook": "",
+       "date": "2026-06-17",
+       "kind": "정기"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814002302",
+    "noTable": []
+   },
+   "금호타이어": {
+    "rcept": "20260813001743",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "평가일 평가대상유가증권 등 신용등급 평가회사 구분 '24.05 기업신용등급(ICR) A / Stable 한국기업평가 본평가 '24.05 기업신용등급(ICR) A / Stable 한국신용평가 본평가 '24.05 기업신용등급(ICR) A / Stable NICE신용평가 본평가 '25.04 회사채 A / Stable 한국기업평가 본평가 '25.04 회사채 A / Stable NICE신용평가 본평가 '26.04 회사채 A / Positive NICE신용평가 본/정기평가 '26.04 회사채 A+ / Stable 한국신용평가 본평가 '26.06 회사채 A / Positive 한국기업평가 정기평가 - 신용등급 정의 (회사채 기준) 평정사 평정등급 등급의 정의 한국신용평가 AAA 원리금 지급능력이 최상급임 AA 원리금",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260813001743",
+    "noTable": []
+   },
+   "기아": {
+    "rcept": "20260916000427",
+    "report": "[기재정정]반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "당사는 회사채 및 기업어음을 발행의 목적, 기타 수시평가에 의하여 신용평가 전문기관으로부터 평가 받고 있으며, 공시대상기간 동안의 평가내역은 다음과 같습니다.(1) 회사채 평 가 일 신용등급 평가회사 평가구분 2024.01.24 BBB+ (Positive) S&P 정기 2024.02.06 A3 (Stable) Moody's 정기 2024.03.18 AA+ (긍정적) 한국신용평가 정기 2024.04.02 AA+ (긍정적) NICE신용평가 정기 2024.04.19 AA+ (긍정적) 한국기업평가 정기 2024.08.21 A- (Stable) S&P 수시 2024.09.10 AAA (안정적) 한국신용평가 수시 2024.10.31 AAA (안정적) 한국기업평가 수시 2024.11.01 AAA (안정적) NICE신용",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260916000427",
+    "noTable": []
+   },
+   "넥센타이어": {
+    "rcept": "20260814003268",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "■신용등급 체계 및 등급정의 평가회사 평가대상유가증권 신용등급 등급의 정의 비 고 한국신용평가 회사채 AAA 원리금 지급능력이 최상급임 AA부터 B등급까지는 +, - 부호를 부가하여 동일등급내에서의 우열을 나타냄 AA 원리금 지급능력이 매우 우수하지만 AAA의 채권보다는 다소 열위임 A 원리금 지급능력은 우수하지만 상위등급보다 경제여건 및 환경악화에 따른 영향을 받기 쉬운 면이 있음 BBB 원리금 지급능력은 양호하지만 상위등급에 비해서 경제여건 및 환경악화에 따라 장래 원리금의 지급능력이 저하될 가능성을 내포하고 있음. BB 원리금 지급능력이 당장은 문제가 되지 않으나 장래 안전에 대해서는 단언할 수 없는 투기적인 요소를 내포하고 있음 B 원리금 지급능력이 결핍되어 투기적이며 불황시에 이자지급이 확실하지",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003268",
+    "noTable": []
+   },
+   "대한전선": {
+    "noTable": [
+     "20260318001418",
+     "20260814003722"
+    ],
+    "note": "최근 정기보고서 3개에 '신용평가에 관한 사항' 표 없음(등급이 없는 회사일 수 있음)"
+   },
+   "동국씨엠": {
+    "rcept": "20260814003237",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "당사는 2023년 6월 1일에 신설된 법인으로 작성기준일 현재 신용평가를 받은 내역이없습니다. 자. 회사의 주권상장(또는 등록ㆍ지정) 및 특례상장에 관한 사항 주권상장(또는 등록ㆍ지정)현황 주권상장(또는 등록ㆍ지정)일자 특례상장 유형 유가증권시장 상장 2023년 06월 16일 해당사항 없음 2. 회사의 연혁 가. 회사의 본점소재지 및 그 변경 본점 소재지 : 서울특별시 중구 을지로 5길 19(수하동, 페럼타워) 나. 경영진 및 감사의 중요한 변동 변동일자 주총종류 선임 임기만료또는 해임 신규 재선임 2023년 06월 01일 - 대표이사 박상훈사내이사 김도연독립이사 박진우독립이사 류재영독립이사 최정환 - - 2025년 03월 25일 정기주총 - 대표이사 박상훈사내이사 김도연독립이사 박진우독립이사 류재영독립이",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003237",
+    "noTable": []
+   },
+   "동국제강": {
+    "rcept": "20260814001702",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "해당사항이 없어 기재를 생략합니다. 아. 회사의 주권상장(또는 등록ㆍ지정) 및 특례상장에 관한 사항 주권상장(또는 등록ㆍ지정)현황 주권상장(또는 등록ㆍ지정)일자 특례상장 유형 유가증권시장 상장 2023년 06월 16일 해당사항 없음 2. 회사의 연혁 가. 회사의 본점 소재지 및 그 변경 본점 소재지 : 서울특별시 중구 을지로5길 19(수하동, 페럼타워)등 기 일 : 2023년 6월 1일 나. 경영진 및 감사의 중요한 변동 변동일자 주총종류 선임 임기만료또는 해임 신규 재선임 2023년 06월 01일 - 대표이사 최삼영사내이사 이대식독립이사 남태연독립이사 민동준독립이사 남동국 - - 2024년 03월 20일 정기주총 사내이사 최우일 - 사내이사 이대식('24.03) 2025년 03월 24일 정기주총 사내이사",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814001702",
+    "noTable": []
+   },
+   "동성케미칼": {
+    "rcept": "20261116001387",
+    "report": "[기재정정]반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "- 해당사항 없습니다. 회사의 주권상장(또는 등록ㆍ지정) 및 특례상장에 관한 사항 주권상장(또는 등록ㆍ지정)현황 주권상장(또는 등록ㆍ지정)일자 특례상장 유형 유가증권시장 상장 2008년 06월 23일 해당사항 없음 2. 회사의 연혁 가. 회사의 본점소재지 및 그 변경 당사의 본점은 \"부산광역시 사하구 신산로 99\"에 소재하며, 2008년 5월 1일 (주)동성화학으로부터 회사를 분할 신설하여, 동년 5월 14일 설립등기를 완료하였습니다. 당시부터 현재까지 회사의 본점소재지는 동일합니다. 나. 경영진 및 감사의 중요한 변동 변동일자 주총종류 선임 임기만료또는 해임 신규 재선임 2022.01.11 - - - 사내이사 박영빈 2022.03.30 정기주총 독립이사 설도원 대표이사 백진우독립이사 정철길 독립이사 옥승",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001387",
+    "noTable": []
+   },
+   "두산에너빌리티": {
+    "noTable": [
+     "20260320001246",
+     "20260814003782"
+    ],
+    "note": "최근 정기보고서 3개에 '신용평가에 관한 사항' 표 없음(등급이 없는 회사일 수 있음)"
+   },
+   "롯데케미칼": {
+    "rcept": "20260814004167",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2024-06-26",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "부정적",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-26",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-06-27",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "부정적",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-27",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-06-28",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "부정적",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-28",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-12-20",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-12-23",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-12-26",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-01-06",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "부정적",
+      "agency": "NICE",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-01-22",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AAA",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-01-22",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AAA",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-01-23",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AAA",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "수시평가"
+     },
+     {
+      "date": "2025-06-30",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-06-27",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AAA",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-30",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-06-30",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-04-15",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AAA",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-04-15",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AAA",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-04-20",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AAA",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-06-12",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AAA",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-06-12",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-06-12",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-06-18",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-06-22",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AAA",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-06-22",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2026-06-22",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     }
+    ],
+    "changes": [
+     {
+      "date": "2026-06-22",
+      "agency": "NICE",
+      "cat": "회사채",
+      "from": "AAA",
+      "to": "AA-",
+      "kind": "정기평가",
+      "dir": "down"
+     },
+     {
+      "date": "2026-06-12",
+      "agency": "한신평",
+      "cat": "회사채",
+      "from": "AAA",
+      "to": "AA-",
+      "kind": "정기평가",
+      "dir": "down"
+     },
+     {
+      "date": "2025-01-23",
+      "agency": "한기평",
+      "cat": "회사채",
+      "from": "AA(부정적)",
+      "to": "AAA",
+      "kind": "수시평가",
+      "dir": "up"
+     },
+     {
+      "date": "2025-01-22",
+      "agency": "한신평",
+      "cat": "회사채",
+      "from": "AA(부정적)",
+      "to": "AAA",
+      "kind": "수시평가",
+      "dir": "up"
+     },
+     {
+      "date": "2025-01-22",
+      "agency": "NICE",
+      "cat": "회사채",
+      "from": "AA(부정적)",
+      "to": "AAA",
+      "kind": "수시평가",
+      "dir": "up"
+     }
+    ],
+    "latest": {
+     "회사채": {
+      "한신평": {
+       "grade": "AA-",
+       "outlook": "",
+       "date": "2026-06-12",
+       "kind": "정기평가"
+      },
+      "NICE": {
+       "grade": "AA-",
+       "outlook": "",
+       "date": "2026-06-22",
+       "kind": "정기평가"
+      },
+      "한기평": {
+       "grade": "AAA",
+       "outlook": "",
+       "date": "2026-04-15",
+       "kind": "본평가"
+      }
+     },
+     "단기": {
+      "한신평": {
+       "grade": "A1",
+       "outlook": "",
+       "date": "2026-06-12",
+       "kind": "본평가"
+      },
+      "NICE": {
+       "grade": "A1",
+       "outlook": "",
+       "date": "2026-06-22",
+       "kind": "본평가"
+      },
+      "한기평": {
+       "grade": "A1",
+       "outlook": "",
+       "date": "2026-06-18",
+       "kind": "본평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814004167",
+    "noTable": []
+   },
+   "세아제강": {
+    "rcept": "20260814003277",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2024-06-14",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-17",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-09-30",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-10-04",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-03-27",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-03-28",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-06-10",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-06-10",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "A+",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "회사채": {
+      "NICE": {
+       "grade": "A+",
+       "outlook": "",
+       "date": "2026-06-10",
+       "kind": "본평가"
+      },
+      "한신평": {
+       "grade": "A+",
+       "outlook": "",
+       "date": "2026-06-10",
+       "kind": "본평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003277",
+    "noTable": []
+   },
+   "세아홀딩스": {
+    "rcept": "20260814003711",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2026-06-19",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2026-06-22",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-12-17",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-13",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2025-06-12",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-12-18",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-12-23",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-17",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본평가"
+     },
+     {
+      "date": "2024-06-14",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A2",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본평가"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "단기": {
+      "NICE": {
+       "grade": "A2",
+       "outlook": "",
+       "date": "2026-06-22",
+       "kind": "본평가"
+      },
+      "한신평": {
+       "grade": "A2",
+       "outlook": "",
+       "date": "2026-06-19",
+       "kind": "본평가"
+      },
+      "한기평": {
+       "grade": "A2",
+       "outlook": "",
+       "date": "2025-06-12",
+       "kind": "본평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003711",
+    "noTable": []
+   },
+   "영풍": {
+    "rcept": "20260814002751",
+    "report": "[첨부추가]반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "당사는 신용평가 전문기관으로부터 다음과 같이 신용평가 등급을 받았습니다. 구 분 평가일 신용등급 평가기관 비고 기업신용평가(Issuer Rating) 2023.12.28 (U) AA- 한국신용평가 원화 및 외화기준 기업신용평가(Issuer Rating) 2024.07.29 (U) AA- 한국신용평가 원화 및 외화기준 기업신용평가(Issuer Rating) 2025.08.06 (U) A+ 한국신용평가 원화 및 외화기준 기업신용평가(Issuer Rating) 2026.07.24 (U) A+ 한국신용평가 원화 및 외화기준 ※ 신용평가 등급 및 등급정의 신용평가 등급 등급정의 AAA 금융채무의 전반적인 상환가능성이 최고 수준이다. AA 금융채무의 전반적인 상환가능성이 매우 높지만, 상위등급(AAA)에 비해 다소",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814002751",
+    "noTable": []
+   },
+   "태광산업": {
+    "noTable": [
+     "20260814001257",
+     "20261001000037"
+    ],
+    "note": "최근 정기보고서 3개에 '신용평가에 관한 사항' 표 없음(등급이 없는 회사일 수 있음)"
+   },
+   "포스코홀딩스": {
+    "rcept": "20260814000957",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "회사는 보고서 제출일 현재 해외 신용평가기관인 S&P로부터 BBB+(Stable), Moody's로부터 Baa1(Negative)의 신용등급을 받고 있습니다. 회사가 최근 3사업연도 동안 신용평가 전문기관으로부터 받은 신용등급은 다음과 같습니다. 평가월 평가대상 유가증권 등 신용등급 평가회사 평가 구분 2026. 3 외화표시채권신용등급 BBB+(Stable) S&P 정기평가 2026. 2 외화표시채권신용등급 Baa1(Negative) Moody's 정기평가 2025. 3 외화표시채권신용등급 A-(Negative) S&P 정기평가 2025. 3 외화표시채권신용등급 Baa1(Stable) Moody's 정기평가 2024. 7 외화표시채권신용등급 A-(Stable) S&P 정기평가 2024. 6 외화표시채권신용",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814000957",
+    "noTable": []
+   },
+   "한국타이어": {
+    "rcept": "20260814003878",
+    "report": "[기재정정]반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2024-04-16",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본"
+     },
+     {
+      "date": "2024-04-16",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기"
+     },
+     {
+      "date": "2024-12-10",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기"
+     },
+     {
+      "date": "2025-02-07",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "본"
+     },
+     {
+      "date": "2025-06-26",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기"
+     },
+     {
+      "date": "2026-06-24",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "한기평",
+      "kind": "정기"
+     },
+     {
+      "date": "2024-06-28",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기"
+     },
+     {
+      "date": "2025-02-07",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "본"
+     },
+     {
+      "date": "2025-06-26",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기"
+     },
+     {
+      "date": "2026-06-29",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "한신평",
+      "kind": "정기"
+     },
+     {
+      "date": "2024-04-18",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본"
+     },
+     {
+      "date": "2024-12-31",
+      "obj": "기업어음",
+      "cat": "단기",
+      "grade": "A1",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기"
+     },
+     {
+      "date": "2025-02-07",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "본"
+     },
+     {
+      "date": "2025-06-30",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기"
+     },
+     {
+      "date": "2026-06-30",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA",
+      "outlook": "",
+      "agency": "NICE",
+      "kind": "정기"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "단기": {
+      "한기평": {
+       "grade": "A1",
+       "outlook": "",
+       "date": "2024-12-10",
+       "kind": "정기"
+      },
+      "NICE": {
+       "grade": "A1",
+       "outlook": "",
+       "date": "2024-12-31",
+       "kind": "정기"
+      }
+     },
+     "회사채": {
+      "한기평": {
+       "grade": "AA",
+       "outlook": "",
+       "date": "2026-06-24",
+       "kind": "정기"
+      },
+      "한신평": {
+       "grade": "AA",
+       "outlook": "",
+       "date": "2026-06-29",
+       "kind": "정기"
+      },
+      "NICE": {
+       "grade": "AA",
+       "outlook": "",
+       "date": "2026-06-30",
+       "kind": "정기"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003878",
+    "noTable": []
+   },
+   "한화솔루션": {
+    "rcept": "20261112000461",
+    "report": "[기재정정]사업보고서 (2025.12)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "당사는 회사채 및 기업어음 발행 등을 위하여 신용평가 전문기관으로부터 평가를 받고 있습니다. 당사는 NICE신용평가(주)로부터 각각 2025년 5월 회사채등급 AA-등급을 받았으며, 위 평가사로부터 2025년 12월에 기업어음등급 A1등급으로 평가 받은 바 있습니다. 또한 당사는 한국기업평가㈜로부터 2025년 5월 회사채등급 AA-등급을 받았으며, 위 평가사로부터 2025년 12월에 기업어음등급 A1등급으로 평가 받은 바 있습니다.[ 회사채 ]○ 공시대상기간 동안의 신용등급 내역 평가일 평가대상유가증권등 평가대상 유가증권의 신용등급 평가회사(신용평가등급범위) 평가구분 2025.05.13 회사채 AA- NICE신용평가(주) (AAA~D) 정기평정 2025.02.06 회사채 AA- NICE신용평가(주) (AAA",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261112000461",
+    "noTable": []
+   },
+   "현대모비스": {
+    "rcept": "20260814004065",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2026-06-23",
+      "obj": "한국신용평가",
+      "cat": "한국신용평가",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "회사채",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2025-06-18",
+      "obj": "한국신용평가",
+      "cat": "한국신용평가",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "회사채",
+      "kind": "정기평가"
+     },
+     {
+      "date": "2024-06-03",
+      "obj": "한국신용평가",
+      "cat": "한국신용평가",
+      "grade": "AA+",
+      "outlook": "안정적",
+      "agency": "회사채",
+      "kind": "정기평가"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "한국신용평가": {
+      "회사채": {
+       "grade": "AA+",
+       "outlook": "안정적",
+       "date": "2026-06-23",
+       "kind": "정기평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814004065",
+    "noTable": []
+   },
+   "현대위아": {
+    "rcept": "20260814002618",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [
+     {
+      "date": "2026-06-16",
+      "obj": "회사채",
+      "cat": "회사채",
+      "grade": "AA-",
+      "outlook": "안정적",
+      "agency": "한기평",
+      "kind": "정기평가"
+     }
+    ],
+    "changes": [],
+    "latest": {
+     "회사채": {
+      "한기평": {
+       "grade": "AA-",
+       "outlook": "안정적",
+       "date": "2026-06-16",
+       "kind": "정기평가"
+      }
+     }
+    },
+    "firstSeen": "2026-12-05T21:02:31+09:00",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814002618",
+    "noTable": []
+   },
+   "현대제철": {
+    "rcept": "20260814003379",
+    "report": "반기보고서 (2026.06)",
+    "parser": 1,
+    "rows": [],
+    "changes": [],
+    "latest": {},
+    "unparsed": "당사는 회사채 및 기업어음 발행의 목적에 의하여 신용평가 전문기관으로부터 평가를 받고 있으며 공시대상기간 동안의 신용평가 현황은 다음과 같습니다. (1) 최근 3년간 신용평가 내역 평가일 평가대상유가증권 등 평가대상 유가증권의신용등급 평가회사(신용평가등급범위) 평가구분 2024.01.092024.06.272025.01.082025.06.202025.08.272026.06.19 회사채기업어음회사채회사채회사채회사채 AA 안정적A1AA 안정적AA 안정적AA 안정적AA 안정적 한국기업평가(AAA ~ D) 본평가본평가본평가정기평가본평가정기평가 2024.06.212025.01.082025.06.192025.08.272026.01.082026.06.16 회사채회사채회사채회사채회사채회사채 AA 안정적AA 안정적AA 안정",
+    "note": "표는 있는데 줄을 못 읽음 — 원문 확인",
+    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003379",
+    "noTable": []
+   },
+   "현대차": {
+    "noTable": [
+     "20260318001394",
+     "20260814003521"
+    ],
+    "note": "최근 정기보고서 3개에 '신용평가에 관한 사항' 표 없음(등급이 없는 회사일 수 있음)"
+   }
+  },
+  "checks": [
+   {
+    "source": "DART 정기보고서 목록(신용평가 내역)",
+    "status": "ok",
+    "failed": []
+   },
+   {
+    "source": "DART 정기보고서 원문(신용평가에 관한 사항)",
+    "status": "partial",
+    "failed": [
+     "태광산업(DART 014 파일 없음)"
+    ]
+   }
+  ]
+ }
 }
