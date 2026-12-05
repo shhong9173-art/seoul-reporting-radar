@@ -1094,7 +1094,26 @@ test('page_changes shows before/after lines from the private page-watch feed', a
   assert.match(rt.text, /현대차 미국 아이오닉6 N 문구 변화: \+ Coming Spring 2027 \/ extremely limited availability \/ \$27,600 \* Starting MSRP\(근처 차명 ELANTRA\) · − Coming 2026 \/ \$26,900 \* Starting MSRP\(근처 차명 ELANTRA\)\n/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=336', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-10-27T00:00:00Z') })).json();
   assert.deepEqual(items.items.find((x) => x.watch === '해외 공식 페이지')?.check?.terms, ['아반떼', '가격', '미국']);  // 근처 차명으로 질의
+  assert.deepEqual(items.items.find((x) => x.watch === '해외 공식 페이지')?.check?.must, ['아반떼']);   // 12-06: 차명이 기사에 있어야 같은 건
   assert.match(r.text, /현대차 미국 아이오닉6 N: Coming Spring 2027 · extremely limited availability/);
+});
+
+test('page price change (12-06): model from the page name is required, no model → no press check', async () => {
+  // 12-06 운영: 팰리세이드·싼타페·아이오닉5 페이지 가격 +100달러가 "현대차 가격 미국"으로 대조돼 「무뇨스 현대차 사장 "아반떼 가격 인하…"」로 '관련 보도 있음'
+  const env = PRIVATE().env;
+  const ev = (pageId, label, price) => ({ pageId, scope: 'page', company: '현대차', label, url: `https://www.hyundaiusa.com/us/en/vehicles/${pageId}`,
+    detectedAt: '2026-12-04T06:07:35+09:00', baselineSource: '직전 확인', added: { price: [price] }, removed: {} });
+  const doc = { schema: 'page_watch/v1', generatedAt: '2026-12-04T06:07:35+09:00', status: 'complete', rules: [], pages: [],
+    events: [ev('palisade', '현대차 미국 팰리세이드', '$39,835 MSRP'), ev('ioniq-5', '현대차 미국 아이오닉5', '$35,350 MSRP'),
+      ev('ioniq-5-n', '현대차 미국 아이오닉5 N', '$66,300 MSRP'), ev('lineup', '현대차 미국 차종 목록', '$25,600 * Starting MSRP')] };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/page-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-12-04T00:00:00Z') })).json();
+  const by = (id) => items.items.find((x) => String(x.id).startsWith(`${id}:`))?.check;
+  assert.deepEqual([by('palisade')?.terms, by('palisade')?.must], [['팰리세이드', '가격', '미국'], ['팰리세이드']]);
+  assert.deepEqual([by('ioniq-5')?.terms[0], by('ioniq-5')?.alts['아이오닉5']], ['아이오닉5', ['아이오닉5', '아이오닉 5']]);
+  assert.equal(by('ioniq-5-n')?.terms[0], '아이오닉5');
+  assert.equal(by('lineup'), undefined);                       // 근처 차명도 페이지 차명도 없으면 대조하지 않는다(대조 안 함)
 });
 
 test('page_changes: a redirected page is not a failure, moved/opened are events, old changes of a redirected address are C', async () => {
