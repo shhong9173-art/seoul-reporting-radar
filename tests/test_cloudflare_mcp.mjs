@@ -2576,13 +2576,18 @@ test('해외 페이지 연식·차명 줄(11-21)도 보도 대조 낱말 — 제
       { pageId: 'kia-us-ev9', scope: 'page', company: '기아', label: '기아 미국 EV9', detectedAt: recent, url: 'https://www.kia.com/us/en/ev9',
         added: { models: ['2027 EV9', '2027 Kia EV9'] } },
       { pageId: 'kia-us-ev6', scope: 'page', company: '기아', label: '기아 미국 EV6', detectedAt: recent, url: 'https://www.kia.com/us/en/ev6',
-        added: { timing: ['Coming Soon'] } }] }) }), opts.env, {});
+        added: { timing: ['Coming Soon'] } },
+      { pageId: 'hyundai-us-ioniq-5-n', scope: 'page', company: '현대차', label: '현대차 미국 아이오닉5 N', detectedAt: recent, url: 'https://www.hyundaiusa.com/us/en/vehicles/ioniq-5-n',
+        added: { models: ['2027 IONIQ 5 N'], status: ['sold out'] } }] }) }), opts.env, {});
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: at })).json();
   const g = items.items.find((x) => String(x.id).startsWith('genesis-us-home:'));
   assert.deepEqual([g.tier, g.check.who, g.check.terms], ['A', '제네시스', ['G80', 'GV80']]);
   const k = items.items.find((x) => String(x.id).startsWith('kia-us-ev9:'));
   assert.deepEqual([k.check.who, k.check.terms], ['기아', ['EV9']]);
   assert.equal(items.items.find((x) => String(x.id).startsWith('kia-us-ev6:'))?.check, undefined);   // 출시 시점 문구만은 대조 낱말 없음
+  // 12-06: 아이오닉은 번호까지('아이오닉' 하나면 다른 아이오닉 기사가 붙는다), 띄어 쓴 꼴도 같은 차명
+  const n = items.items.find((x) => String(x.id).startsWith('hyundai-us-ioniq-5-n:'));
+  assert.deepEqual([n.check.terms, n.check.alts['아이오닉5 N']], [['아이오닉5 N'], ['아이오닉5 N', '아이오닉 5 N', '아이오닉5N', '아이오닉 5N']]);
 });
 
 test('radar_today ranks EDGAR mentions by deal words and hides items the reporter already judged', async () => {
