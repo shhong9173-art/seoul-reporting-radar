@@ -36,6 +36,14 @@ GENERIC = ["미국", "공장", "계약"]
 LOOSE_WATCHES = {"국회 법안"}
 
 
+def event_words(hint):
+    """제목 판정에 쓸 사건 낱말 — 흔한 말(GENERIC)과 지명(places)을 뺀 것. 12-06 운영: 외신 「현대차, 울산 전기차 공장 준공」의 대조 낱말이
+    '공장' 하나뿐이라 제목 판정에 쓸 낱말이 없어(어떤 기사도 못 맞춤) 국내 기사가 수백 건인데 '미보도 후보'로 떴다. 이런 항목은 대조하지 않는다
+    (대조 안 함 — news_check로 직접). '미보도 후보'는 찾아봤는데 없다는 뜻이어야 한다."""
+    places = {str(p) for p in hint.get("places") or []}
+    return [str(t) for t in hint.get("terms") or [] if str(t).strip() and str(t) not in GENERIC and str(t) not in places]
+
+
 def subject(who):
     name = re.sub(r"\(.*?\)", "", str(who or "").split("·")[0]).strip()
     return ss.canon(name)
@@ -61,6 +69,8 @@ def candidates(items, *, now, limit=MAX_ITEMS):
         day = item_day({"date": hint.get("since")}) or item_day(x) or now.date()
         if not who or not terms:
             continue
+        if not event_words(hint) and x.get("watch") not in LOOSE_WATCHES:
+            continue       # 흔한 말·지명뿐 — 제목 판정을 할 수 없다(대조 안 함)
         rows.append({"id": str(x["id"]), "tier": x.get("tier"), "watch": x.get("watch"), "company": who, "terms": terms,
                      # 필수 낱말의 다른 표기도(11-27: 일본 공고 '한국' ↔ 기사 제목 '韓')
                      "alts": {k: list(v) for k, v in (hint.get("alts") or {}).items() if k in terms or k in (hint.get("must") or [])},
@@ -134,14 +144,18 @@ def run(items, *, now, previous=None, get=None, sleep=time.sleep, older=None):
                     **({"recheck": True, "prevQueries": old.get("queries")} if r.get("recheck") else {}),
                     **({"late": True} if r.get("late") else {})})
     have = {r["id"] for r in out}
+    # 지금 받은 항목 중 사건 낱말이 없어 대조하지 않는 것은 예전 판정(규칙이 바뀌기 전 '미보도 후보')도 버린다 — 남기면 화면에 그대로 뜬다
+    blind = {str(x.get("id")) for x in list(items or []) + list(older or [])
+             if isinstance(x.get("check"), dict) and not event_words(x["check"]) and x.get("watch") not in LOOSE_WATCHES}
     keep_from = (now - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
-    out += [r for i, r in prev.items() if i not in have and str(r.get("checkedAt") or "") >= keep_from]
+    out += [r for i, r in prev.items() if i not in have and i not in blind and str(r.get("checkedAt") or "") >= keep_from]
     counts = {v: sum(1 for r in out if r.get("checkedAt") == stamp and r["verdict"] == v)
               for v in ("미보도 후보", "관련 보도 있음", "같은 수치 선행", "미확인")}
-    return {"schema": SCHEMA, "generatedAt": stamp, "hours": HOURS, "leadDays": LEAD_DAYS, "received": len(items),
+    return {"schema": SCHEMA, "generatedAt": stamp, "hours": HOURS, "leadDays": LEAD_DAYS, "received": len(items), "noEventWord": len(blind & {str(x.get("id")) for x in items or []}),
             "screened": len(rows), "rechecked": sum(1 for r in rows if r.get("recheck")), "late": sum(1 for r in rows if r.get("late")), "counts": counts, "items": out,
             "rules": ["오늘의 레이더 A·B 항목 중 대조 낱말이 있는 것만(회사·법안 이름 + 사건 낱말). 낱말은 검색어일 뿐 사실이 아니다.",
                       "관련 보도 있음은 기사 제목에 회사와 사건 낱말이 함께 있을 때(법안은 본문의 법 이름). 본문에만 있으면 약한 근거로만 붙이고 판정은 바꾸지 않는다.",
+                      "대조 낱말이 흔한 말(공장·미국·계약)과 지명뿐인 항목은 대조하지 않는다(대조 안 함 — 제목 판정을 할 수 없어 '미보도 후보'가 늘 거짓이 된다).",
                       "시·군·나라 이름은 검색을 좁히는 낱말일 뿐, 회사+지명만 겹친 제목은 같은 사건으로 치지 않는다(사건 낱말이 있어야 함).",
                       "사업장이 여럿인 회사의 굴뚝 측정 항목은 그 사업장 지명(광양·포항 등)이 기사에 있어야 관련 보도로 친다(없으면 약한 근거).",
                       "해외 파트너 공시 항목은 그 공시 회사 이름(퍼스트솔라 등)이 기사에 있어야 관련 보도로 친다(없으면 약한 근거).",
@@ -192,7 +206,7 @@ def main():
     ch = {k: sum(1 for r in doc["items"] if r.get("checkedAt") == doc["generatedAt"] and r["channels"].get(k, {}).get("status") == "ok")
           for k in ("naver", "bing", "google")}
     # Public log: counts only — never companies, titles or queries.
-    print(f"::notice title=radar-check::항목 {doc['received']} · 대조 {doc['screened']}(규칙 바뀌어 다시 {doc['rechecked']} · 늦게 처음 {doc['late']}) · "
+    print(f"::notice title=radar-check::항목 {doc['received']}(사건 낱말 없어 대조 안 함 {doc['noEventWord']}) · 대조 {doc['screened']}(규칙 바뀌어 다시 {doc['rechecked']} · 늦게 처음 {doc['late']}) · "
           + " · ".join(f"{k} {v}" for k, v in doc["counts"].items())
           + f" · 채널 정상 naver {ch['naver']} bing {ch['bing']} google {ch['google']}")
     if doc["screened"] and not any(ch.values()):

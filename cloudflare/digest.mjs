@@ -257,7 +257,9 @@ const GB_LATIN_SKIP = new Set(['MOU', 'EV', 'EVS', 'SUV', 'SUVS', 'AI', 'ESS', '
   'HVDC', 'SMR', 'LNG', 'LPG', 'GW', 'MW', 'GWH', 'MWH', 'KWH', 'KW', 'CO2', 'ESG', 'IT', 'SW', 'SDV', 'HEV', 'PHEV', 'BEV', 'FCEV', 'ICE', 'NCC', 'KRW',
   'USD', 'EUR', 'JV', 'B2B', 'B2C', 'Q1', 'Q2', 'Q3', 'Q4', 'PE', 'PP', 'ABS', 'NEV', 'LFP', 'NCM', 'NCA', 'RE100', 'H2', 'R&D', 'M&A', 'TV', 'PR', 'VS',
   'HYUNDAI', 'KIA', 'POSCO', 'LG', 'SK', 'LS', 'HD', 'GS', 'OCI', 'KG', 'HL', 'DL', 'S-OIL', 'MOBIS', 'MANDO', 'HANKOOK', 'NEXEN', 'KUMHO', 'HANWHA',
-  'DOOSAN', 'HYOSUNG', 'TAIHAN', 'LOTTE', 'GENESIS']);
+  'DOOSAN', 'HYOSUNG', 'TAIHAN', 'LOTTE', 'GENESIS',
+  // 12-06 운영: Electrek 「…전기차 가격 최대 하락 TOP 10…」의 'TOP'이 고유어로 잡혀 "현대차 TOP 보조금"으로 대조·필수어 — 기사에 TOP이 없어 미보도 후보
+  'TOP', 'BEST', 'NEW', 'NO']);
 export const gbNames = (koTitle) => [...new Set((String(koTitle ?? '').match(/[A-Za-z][A-Za-z0-9&-]*[A-Za-z0-9]/g) ?? [])
   .filter((w) => !GB_LATIN_SKIP.has(w.toUpperCase())))].slice(0, 3);
 

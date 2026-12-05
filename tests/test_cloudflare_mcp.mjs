@@ -4620,6 +4620,9 @@ test('출입처 외신 (global-beat): event words → B with press-check hint, n
   assert.equal(gbHint('현대차', ['배터리'], undefined, '2026-12-01T07:28:00+09:00', '현대차, 배터리 교체형 전기차 공개했지만 국내 출시 계획 없어'), undefined);
   assert.deepEqual(gbHint('현대차', ['배터리'], undefined, '2026-12-01T07:28:00+09:00', '현대차, CATL 배터리 교체형 전기차 공개')?.must, ['CATL']);
   assert.deepEqual(gbHint('현대차', ['배터리', '공장'], undefined, '2026-12-01T07:28:00+09:00', '현대차, 배터리 공장 신설')?.terms, ['배터리', '공장']);
+  // 12-06 운영: 「…전기차 가격 최대 하락 TOP 10…현대차 아이오닉 5」의 'TOP'을 고유어(필수어)로 잡아 "현대차 TOP 보조금" — 기사에 없어 늘 미보도
+  assert.equal(gbHint('현대차', ['보조금'], undefined, '2026-12-05T06:58:00+09:00', '세액공제 종료 이후 전기차 가격 최대 하락 TOP 10…현대차 아이오닉 5, 7350달러 절약 1위')?.must, undefined);
+  assert.deepEqual(gbHint('현대차', ['MOU'], undefined, '2026-12-05T06:58:00+09:00', '현대차 HTWO 광저우, 수소 모빌리티 MOU 체결')?.must, ['HTWO']);
   assert.match(b, /출입처 외신 · 기아\n   외신 World Nuclear News 「기아, 3분기 인도량 늘려 투자」/);   // 화면에는 B 그대로
   // 규칙이 바뀌기 전 대조 결과('관련 보도 있음')는 쓰지 않는다 — 대조 낱말이 있는 항목의 결과는 그대로
   await worker.fetch(new Request(ORIGIN + '/ingest/radar-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ schema: 'radar_check/v1', generatedAt: now, items: [
