@@ -20,7 +20,7 @@ import time
 LIST_API = "https://opendart.fss.or.kr/api/list.json"
 UA = {"User-Agent": "seoul-reporting-radar (newsroom research; rating history)"}
 DOC_BUDGET = 45          # 한 실행에 여는 반기·사업보고서 원문(접수번호가 같으면 다시 안 연다) — 첫 실행 35곳+표 없는 곳 몇 개
-PARSER = 3   # 3(12-05 셋째 실행): 원문 XML 표 칸으로 읽기(칸 안 &cr; 줄을 줄별로 — 현대제철·HL만도), 칸 내용으로 역할 나누기. 2(12-05): 표 머리로 칸 순서 읽기·평가사 목록·평정·'24.05·평가월·보증 사채 등급 빼기·원문 명시 없음. 현대차 꼴 — '사. 신용등급 내역 … (1) 신용평가 평가일 | 평가대상유가증권 등 | 신용등급 | 평가회사 | 평가구분 | 2024-01-25 | 기업신용등급(ICR) | BBB+(Positive) | S&P(미국) | 수시평가 | … 2024-04-01 | AAA(안정적) | NICE신용평가 | 정기평가'
+PARSER = 4   # 4(12-05 넷째 실행): 'AA-/안정적'(HL만도), 표 여러 개 모두, 표 앞 제목 '(1) 회사채'(기아), 칸 안 줄바꿈·붙은 값 풀기(현대제철). 3(12-05 셋째 실행): 원문 XML 표 칸으로 읽기(칸 안 &cr; 줄을 줄별로 — 현대제철·HL만도), 칸 내용으로 역할 나누기. 2(12-05): 표 머리로 칸 순서 읽기·평가사 목록·평정·'24.05·평가월·보증 사채 등급 빼기·원문 명시 없음. 현대차 꼴 — '사. 신용등급 내역 … (1) 신용평가 평가일 | 평가대상유가증권 등 | 신용등급 | 평가회사 | 평가구분 | 2024-01-25 | 기업신용등급(ICR) | BBB+(Positive) | S&P(미국) | 수시평가 | … 2024-04-01 | AAA(안정적) | NICE신용평가 | 정기평가'
              # (20260814003521) — 표 이름이 다르고, 같은 대상이 이어지면 대상 칸을 비워 둔다(합친 칸) → 앞 줄 대상을 이어받는다
 # 12-05 첫 수동 실행(47514239629)이 원문을 받다 25분 시간 제한에 걸려 아무것도 못 남겼다(바로 앞 push 실행은 같은 일을 3분 30초에 끝냄) —
 # 원문 하나에 DOC_SECONDS, 전체에 TOTAL_SECONDS를 넘기면 그 회사는 '대기'로 두고 다음 실행에 읽는다
@@ -53,7 +53,7 @@ SECTION = re.compile(r"신용\s*평가에\s*관한\s*사항|신용\s*등급\s*(?
 DATE = r"(?:(?P<y>20\d{2})|['’‘`](?P<yy>\d{2}))\s*[.\-/년]\s*(?P<m>\d{1,2})(?:\s*[.\-/월]\s*(?P<d>\d{1,2}))?\s*[.일월]?"
 KIND = r"(?P<kind>본\s*평[가정]|정기\s*평[가정]|수시\s*평[가정]|예비\s*평[가정]|정기|수시|본)(?![가-힣])"
 OBJ = r"(?P<obj>[가-힣][가-힣()·A-Za-z\s]{1,30}?)"
-GRADE = r"(?<![A-Za-z0-9(])(?P<grade>(?:\(\s*[A-Z]\s*\)\s*)?[A-Da-d][A-Za-z]{0,3}[0-9]?[+\-0]?(?:\s*/\s*[A-Za-z]{1,10})?(?:\s*\(\s*[가-힣A-Za-z]{2,10}\s*\))?)(?![A-Za-z0-9+\-])"
+GRADE = r"(?<![A-Za-z0-9(])(?P<grade>(?:\(\s*[A-Z]\s*\)\s*)?[A-Da-d][A-Za-z]{0,3}[0-9]?[+\-0]?(?:\s*/\s*(?:[A-Za-z]{1,10}|안정적|긍정적|부정적|유동적))?(?:\s*\(\s*[가-힣A-Za-z]{2,10}\s*\))?)(?![A-Za-z0-9+\-])"
 AGENCY_RX = (r"(?P<agency>(?:한국기업평가|한국신용평가|NICE\s*신용평가|나이스\s*신용평가|NICE|S\s*&\s*P|Standard\s*&\s*Poor'?s|Moody'?s|무디스|Fitch|피치|한기평|한신평)"
              r"(?:\s*(?:㈜|\(주\)|주식회사))?(?:\s*\(\s*[^)]{1,15}\))?)")
 SEP = r"\s*\|?\s*"
@@ -127,7 +127,7 @@ def split_grade(g):
     """'AA+/N' → ('AA+', '부정적'), 'AA0(안정적)' → ('AA', '안정적'), 'Baa1' → ('Baa1', '')."""
     g = (g or "").strip()
     out = ""
-    m = re.search(r"/\s*([A-Za-z]+)\s*$", g)
+    m = re.search(r"/\s*([A-Za-z가-힣]+)\s*$", g)
     if m:
         out = OUT_LETTER.get(m.group(1).upper(), m.group(1))
         g = g[: m.start()].strip()
@@ -199,15 +199,37 @@ H_DATE = re.compile(r"평\s*가\s*[일월]|평\s*정\s*일")
 H_GRADE = re.compile(r"신\s*용\s*등\s*급|평가\s*등급|등\s*급")
 H_AGENCY = re.compile(r"평\s*가\s*(?:회\s*사|기\s*관)|전문\s*기관|신용\s*평가\s*사")
 F_DATE = re.compile(r"\s*" + DATE.replace("(?P<y>", "(?:").replace("(?P<yy>", "(?:").replace("(?P<m>", "(?:").replace("(?P<d>", "(?:") + r"\s*")
-F_GRADE = re.compile(r"\s*(?:\(\s*[A-Z]\s*\)\s*)?[A-Da-d][A-Za-z]{0,3}[0-9]?[+\-0]?(?:\s*/\s*[A-Za-z]{1,10}|\s*\(\s*[가-힣A-Za-z]{2,10}\s*\)"
+F_GRADE = re.compile(r"\s*(?:\(\s*[A-Z]\s*\)\s*)?[A-Da-d][A-Za-z]{0,3}[0-9]?[+\-0]?(?:\s*/\s*(?:[A-Za-z]{1,10}|안정적|긍정적|부정적|유동적)|\s*\(\s*[가-힣A-Za-z]{2,10}\s*\)"
                      r"|\s+(?:안정적|긍정적|부정적|유동적|Stable|Positive|Negative|Developing))?\s*", re.I)
 F_KIND = re.compile(r"\s*(?:본|정기|수시|예비)\s*평[가정]\s*|\s*(?:정기|수시|본)\s*")
 
 
+OBJ_WORDS = re.compile(r"전자단기사채|단기사채|기업어음|회사채|기업신용등급|기업신용평가|신종자본증권|후순위사채")
+G_ANY = re.compile(r"(?:\(\s*[A-Z]\s*\)\s*)?(?<![A-Za-z])[A-Da-d][A-Za-z]{0,3}[0-9]?[+\-0]?(?:\s*/\s*(?:[A-Za-z]{1,10}|안정적|긍정적|부정적|유동적)"
+                   r"|\s*\(\s*[가-힣A-Za-z]{2,10}\s*\)|\s+(?:안정적|긍정적|부정적|유동적))?(?![a-z0-9])")
+
+
+def _explode(v):
+    """칸 안 줄이 붙어 버린 값(현대제철 '2024.01.092024.06.27…', '회사채기업어음회사채…', 'AA 안정적A1AA 안정적…')을 같은 종류끼리 나눈다."""
+    for rx in (re.compile(DATE), re.compile(AGENCY_RX), re.compile(r"(?:본|정기|수시|예비)\s*평[가정]"), OBJ_WORDS):
+        got = [m.group(0).strip() for m in rx.finditer(v)]
+        if len(got) >= 2 and len("".join(got).replace(" ", "")) >= len(v.replace(" ", "")) * 0.8:
+            return got
+    got = [m.group(0).strip() for m in G_ANY.finditer(v)]
+    if len(got) >= 2 and len("".join(got).replace(" ", "")) >= len(v.replace(" ", "")) * 0.9:
+        return got
+    return [v]
+
+
 def _items(cell):
-    c = re.sub(r"(?i)<br\s*/?>|</?P\b[^>]*>", "&cr;", cell)
+    c = re.sub(r"(?i)<br\s*/?>|</?P\b[^>]*>|[\r\n]+", "&cr;", cell)
     c = re.sub(r"<[^>]+>", " ", c)
-    return [x for x in (re.sub(r"\s+", " ", html.unescape(t)).strip() for t in c.split("&cr;")) if x]
+    out = []
+    for t in c.split("&cr;"):
+        t = re.sub(r"\s+", " ", html.unescape(t)).strip()
+        if t:
+            out.extend(_explode(t))
+    return out
 
 
 def _role(v):
@@ -230,14 +252,18 @@ def parse_rows_markup(markup):
         return None
     m = SECTION.search(re.sub(r"<[^>]+>", "", markup[:3_000_000]))
     # 태그를 뺀 글에서 찾은 위치는 원문 위치와 다르다 — 대목 이름 앞뒤로 표를 찾되, 머리가 맞는 표만 쓴다
-    tables = XTABLE.findall(markup)
-    for t in tables:
+    found = []
+    for tm in XTABLE.finditer(markup):
+        t = tm.group(0)
+        # 표 바로 앞 제목 '(1) 회사채'·'(2) 기업어음'(기아 — 대상 칸 없이 표마다 대상)
+        before = re.sub(r"<[^>]+>", " ", markup[max(0, tm.start() - 300): tm.start()])
+        cap = re.findall(r"\(\s*\d\s*\)\s*(회사채|기업어음|전자단기사채|단기사채|기업신용(?:등급|평가)?|신종자본증권|후순위[가-힣]*)", before)
         rows = [[_items(c[1]) for c in XCELL.findall(r)] for r in XROW.findall(t)]
         head_i = next((i for i, cells in enumerate(rows) if (lambda h: H_DATE.search(h) and H_GRADE.search(h) and H_AGENCY.search(h) and not re.search(r"등급의\s*정의", h))(
             " ".join(" ".join(c) for c in cells))), None)
         if head_i is None:
             continue
-        out, last = [], {}
+        out, last = [], ({"obj": cap[-1]} if cap else {})
         for cells in rows[head_i + 1:]:
             n = max((len(c) for c in cells), default=0)
             stacked = n > 1 and sum(1 for c in cells if len(c) == n) >= 2
@@ -266,8 +292,9 @@ def parse_rows_markup(markup):
                 obj = rec.get("obj", "")
                 out.append({"date": day.isoformat() if dm.group("d") else day.isoformat()[:7], "obj": obj, "cat": kind_of_obj(obj), "grade": grade,
                             "outlook": outlook, "agency": agency_of(rec["agency"]), "kind": re.sub(r"\s", "", rec.get("kind", "")).replace("평정", "평가")})
-        if out:
-            return out
+        found.extend(out)     # 12-05: 회사채·기업어음 표가 따로인 회사(한국타이어·한화솔루션) — 머리가 맞는 표는 모두
+    if found:
+        return found
     return None if not m else []
 
 

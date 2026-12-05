@@ -76,6 +76,32 @@ MOBIS_XML = ("<P>사. 신용평가에 관한 사항</P><TABLE><TR><TD>평가일<
              "<TR><TE>한국기업평가</TE><TE>AA</TE><TE>정기평가</TE></TR></TABLE>")   # 날짜·대상 칸을 합친 줄 — 앞 줄 값을 이어받음
 
 
+# 넷째 실행에서 본 꼴: HL만도 20260814004041 '2024.01.03 | 회사채 | AA-/안정적 | NICE신용평가 (AAA ~ D) | 본평가'(원문 그대로),
+# 현대제철처럼 칸 안 줄이 붙어 버린 칸, 기아처럼 표 앞 제목 '(1) 회사채'·'(2) 기업어음'과 표가 따로(값은 시험용)
+HLMANDO_XML = ("<P>7. 신용평가에 관한 사항</P><P>(1) 최근 3년간 신용평가 내역</P><TABLE><TR><TH>평가일</TH><TH>평가대상유가증권 등</TH><TH>평가대상 유가증권의신용등급</TH>"
+               "<TH>평가회사(신용평가등급범위)</TH><TH>평가구분</TH></TR><TR><TE>2024.01.03</TE><TE>회사채</TE><TE>AA-/안정적</TE><TE>NICE신용평가 (AAA ~ D)</TE><TE>본평가</TE></TR>"
+               "<TR><TE>2026.06.10</TE><TE>회사채</TE><TE>AA-/부정적</TE><TE>NICE신용평가 (AAA ~ D)</TE><TE>정기평가</TE></TR></TABLE>")
+GLUED_XML = ("<P>사. 신용평가에 관한 사항</P><TABLE><TR><TH>평가일</TH><TH>평가대상유가증권 등</TH><TH>평가대상 유가증권의신용등급</TH><TH>평가회사(신용평가등급범위)</TH><TH>평가구분</TH></TR>"
+             "<TR><TE>2024.01.092024.06.272025.01.08</TE><TE>회사채기업어음회사채</TE><TE>AA 안정적A1AA 안정적</TE>"
+             "<TE>한국신용평가(AAA~D)한국신용평가(A1~D)NICE신용평가(AAA~D)</TE><TE>정기평가본평가본평가</TE></TR></TABLE>")
+KIA_XML = ("<P>사. 신용평가에 관한 사항</P><P>(1) 회사채</P><TABLE><TR><TH>평 가 일</TH><TH>신용등급</TH><TH>평가회사</TH><TH>평가구분</TH></TR>"
+           "<TR><TE>2025.06.10</TE><TE>AAA</TE><TE>한국신용평가</TE><TE>정기평가</TE></TR></TABLE>"
+           "<P>(2) 기업어음</P><TABLE><TR><TH>평 가 일</TH><TH>신용등급</TH><TH>평가회사</TH><TH>평가구분</TH></TR>"
+           "<TR><TE>2025.06.11</TE><TE>A1</TE><TE>한국기업평가</TE><TE>본평가</TE></TR></TABLE>")
+
+
+class Markup2(unittest.TestCase):
+    def rows(self, x):
+        return [(r["date"], r["cat"], r["grade"], r["outlook"], r["agency"], r["kind"]) for r in rh.parse_rows_markup(x)]
+
+    def test_slash_korean_outlook_glued_cells_captions_and_all_tables(self):
+        self.assertEqual(self.rows(HLMANDO_XML), [("2024-01-03", "회사채", "AA-", "안정적", "NICE", "본평가"), ("2026-06-10", "회사채", "AA-", "부정적", "NICE", "정기평가")])
+        self.assertEqual(self.rows(GLUED_XML), [("2024-01-09", "회사채", "AA", "안정적", "한신평", "정기평가"), ("2024-06-27", "단기", "A1", "", "한신평", "본평가"),
+                                                ("2025-01-08", "회사채", "AA", "안정적", "NICE", "본평가")])
+        self.assertEqual(self.rows(KIA_XML), [("2025-06-10", "회사채", "AAA", "", "한신평", "정기평가"), ("2025-06-11", "단기", "A1", "", "한기평", "본평가")])
+        self.assertEqual(rh.split_grade("AA-/안정적"), ("AA-", "안정적"))
+
+
 class Markup(unittest.TestCase):
     def rows(self, x):
         return [(r["date"], r["cat"], r["grade"], r["outlook"], r["agency"], r["kind"]) for r in rh.parse_rows_markup(x)]
