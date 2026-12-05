@@ -711,7 +711,9 @@ function pageHint(e, added) {
   const usd = (s) => Number((/\$\s?([\d,]+)/.exec(String(s ?? '')) ?? [])[1]?.replace(/,/g, ''));
   const up = usd((e.added?.price ?? [])[0]), was = usd((e.removed?.price ?? [])[0]);
   const move = Number.isFinite(up) && Number.isFinite(was) && up !== was ? (up > was ? '가격 인상' : '가격 인하') : '가격';
-  const h = hint(e.company, [model, move, '미국'], [], [model]);
+  // 12-06: 차명은 검색어·필수어일 뿐 사건 낱말이 아니다(places — 대조기 흔한 말) — 「현대차 팰리세이드, 11월 소비자 관심도 1위」·「팰리세이드 블랙 잉크 출시」가
+  // 제목에 회사·차명이 있다고 '관련 보도 있음'이 됐다. 제목에 인상·인하(가격) 낱말이 있어야 같은 건으로 친다
+  const h = hint(e.company, [model, move, '미국'], [model], [model]);
   const spaced = model.replace(/([가-힣])(\d)/, '$1 $2');   // 기사는 '아이오닉 5'로도 쓴다
   return spaced !== model ? { ...h, alts: { ...h.alts, [model]: [model, spaced] } } : h;
 }

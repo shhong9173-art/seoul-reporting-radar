@@ -1111,6 +1111,7 @@ test('page price change (12-06): model from the page name is required, no model 
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-12-04T00:00:00Z') })).json();
   const by = (id) => items.items.find((x) => String(x.id).startsWith(`${id}:`))?.check;
   assert.deepEqual([by('palisade')?.terms, by('palisade')?.must], [['팰리세이드', '가격', '미국'], ['팰리세이드']]);   // 빠진 가격 줄이 없으면 '가격'
+  assert.deepEqual(by('palisade')?.places, ['팰리세이드']);   // 12-06: 차명은 사건 낱말이 아니다(제목에 차명만 있는 신차·관심도 기사는 같은 건이 아님)
   assert.deepEqual([by('ioniq-5')?.terms[0], by('ioniq-5')?.alts['아이오닉5']], ['아이오닉5', ['아이오닉5', '아이오닉 5']]);
   assert.equal(by('ioniq-5-n')?.terms[0], '아이오닉5');
   assert.equal(by('lineup'), undefined);                       // 근처 차명도 페이지 차명도 없으면 대조하지 않는다(대조 안 함)
