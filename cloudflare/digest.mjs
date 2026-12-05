@@ -244,6 +244,8 @@ export function insolvencyLine(e) {
 // must: an article has to name one of these (title or text) to count — for a site of a company with several (포스코 광양·포항).
 // 회생·파산 공고의 보도 대조 낱말은 절차대로: 파산 선고를 '회생'으로 찾으면 '○○ 파산' 기사를 못 찾는다
 // (10-31 운영: 케이아이씨·남양테크 파산 선고가 "케이아이씨 회생"으로 대조돼 '미보도 후보').
+// 부처 보도자료 제목의 사건 낱말(12-06) — 기사 제목은 부처 이름보다 이 낱말을 쓴다
+const BRIEF_EVENTS = [['리콜', /리콜|시정조치/], ['무상수리', /무상\s?수리/], ['과징금', /과징금/], ['반덤핑', /반덤핑|덤핑방지/]];
 export const insolvencyWord = (kind) => (/파산/.test(String(kind ?? '')) ? '파산' : /M&A|매각/.test(String(kind ?? '')) ? '매각' : '회생');
 
 // 출입처 외신 대조 낱말: 나라·주 이름이 있으면 검색어 둘째 낱말로 넣고(places — 사건 낱말로는 안 셈) 기사 본문에 있어야 같은 건(must).
@@ -891,8 +893,11 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const named = (x.companies ?? []).length;
     // 12-01: 보건복지부 발표는 국민연금 의결권 행사 방향 결정 — 기사는 '국민연금'으로 쓴다
     const word = x.ministry === '고용노동부' ? '노동부' : x.ministry === '재정경제부' ? '재경부' : x.ministry === '보건복지부' ? '국민연금' : String(x.ministry ?? '').replace(/부$/, '');
+    // 12-06 운영: 국토교통부 「현대·기아 등 자발적 시정조치(리콜)」가 "기아 국토교통"으로 대조돼 '미보도 후보' — 기사는 「현대·기아·KG모빌리티 등
+    // 9만4584대 시정조치(리콜)」처럼 부처 이름 없이 쓴다(같은 기간 기사 62건). 제목에 사건 낱말이 있으면 그 낱말을 앞에(부처 낱말은 둘째)
+    const ev = BRIEF_EVENTS.find(([, rx]) => rx.test(String(x.title ?? '')))?.[0];
     push(named ? 'B' : 'C', W['kr-signals'], { kind: `${x.ministry} 발표`, id: x.id, date: x.date, company: (x.companies ?? []).join('·') || x.ministry,
-      fact: `${x.ministry} 보도자료: ${x.title}`, url: x.url, check: named ? hint(x.companies[0], [word]) : undefined });
+      fact: `${x.ministry} 보도자료: ${x.title}`, url: x.url, check: named ? hint(x.companies[0], ev ? [ev, word] : [word]) : undefined });
   }
   // 나라장터 낙찰: 출입처가 낙찰자이고 10억원 이상이면 B(낙찰 ≠ 계약), 그 밖(관용차 등 소액·관련 기업)은 C.
   // 12-01: 낙찰자 사업자번호(본점)가 출입처 본사 번호와 다르면 이름만 같은 다른 법인 — C(overseas.otherCorp)
