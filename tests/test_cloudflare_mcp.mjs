@@ -310,15 +310,20 @@ test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 �
         changes: [{ date: '2026-06-18', agency: '한기평', cat: '회사채', from: 'AA+', to: 'AA', kind: '정기평가', dir: 'down' },
           { date: '2024-01-02', agency: '한신평', cat: '회사채', from: 'AAA', to: 'AA+', kind: '수시평가', dir: 'down' },
           { date: '2026-05-01', agency: '한기평', cat: '단기', from: 'A1', to: 'A2+', kind: '수시평가', dir: 'other' }] },
-      롯데케미칼: { rcept: '20260313000001', report: '사업보고서 (2025.12)', url: 'https://x', rows: [{}], latest: { 회사채: { 한신평: { grade: 'AA-', outlook: '부정적' } } }, changes: [] },
+      롯데케미칼: { rcept: '20260313000001', report: '사업보고서 (2025.12)', url: 'https://x', rows: [{}], latest: { 회사채: { 한신평: { grade: 'AA-', outlook: '부정적' } } }, changes: [], guaranteedGrades: ['AAA'] },
+      LS: { rcept: '20260814001888', report: '반기보고서 (2026.06)', url: 'https://x', rows: [{}], latest: { 단기: { 한신평: { grade: 'A2+', outlook: '' } } }, changes: [] },
+      KG스틸: { rcept: '20260814004122', rows: [], noneStated: true, note: '신용평가 받은 내역 없음(원문 명시)' },
       영풍: { noTable: ['20260814000009'], note: '표 없음' },
       태광: { rcept: '20260814000010', rows: [], unparsed: '당사는…', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814000010', note: '표는 있는데 줄을 못 읽음 — 원문 확인' } } };
   const hl = historyLines(hist, { nowMs: NOW.getTime() }).join('\n');
-  assert.match(hl, /\[신용평가 내역 · 출입처 반기·사업보고서 '신용평가에 관한 사항'\(최근 3년\)\] 표 읽음 2곳 · 표 못 읽음·없음 2곳 · 미확인\(0건 아님\): DART 정기보고서 원문\(신용평가에 관한 사항\) partial 대기 1곳/);
+  assert.match(hl, /\[신용평가 내역 · 출입처 반기·사업보고서 '신용평가에 관한 사항'\(최근 3년\)\] 표 읽음 3곳 · 표 못 읽음·없음 3곳 · 미확인\(0건 아님\): DART 정기보고서 원문\(신용평가에 관한 사항\) partial 대기 1곳/);
   assert.match(hl, /- 최근 1년 회사채 등급·전망 변동 1건/);   // 1년 밖·단기(기업어음)는 빼고
   assert.match(hl, /  · 2026-06-18 LG화학 한기평 AA\+→AA\(하향, 정기평가\) — 반기보고서 \(2026\.06\)/);
   assert.match(hl, /LG화학 — 회사채 NICE AA\+ · 한기평 AA · 한신평 AA\+ · S&P BBB 〔국내 평가사마다 등급 다름〕 · 반기보고서 \(2026\.06\) 기준/);
-  assert.match(hl, /롯데케미칼 — 회사채 한신평 AA-\(부정적\) · 사업보고서 \(2025\.12\) 기준/);
+  assert.match(hl, /롯데케미칼 — 회사채 한신평 AA-\(부정적\) · 보증 사채로 보이는 AAA 줄은 뺌 · 사업보고서 \(2025\.12\) 기준/);
+  assert.match(hl, /LS — 단기 한신평 A2\+ · 반기보고서/);
+  assert.match(hl, /신용평가 받은 내역 없음\(보고서 원문에 명시\): KG스틸/);
+  assert.doesNotMatch(hl, /표 없음.*KG스틸/);
   assert.doesNotMatch(hl, /롯데케미칼 — .*국내 평가사마다/);
   assert.match(hl, /표 없음\(최근 반기·사업보고서 — 등급이 없는 회사일 수 있음\): 영풍$/m);
   assert.match(hl, /표는 있는데 줄을 못 읽음\(0건 아님 — 원문 확인\): 태광 https:\/\/dart/);
