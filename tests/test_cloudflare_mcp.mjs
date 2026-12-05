@@ -1093,7 +1093,7 @@ test('page_changes shows before/after lines from the private page-watch feed', a
   const rt = await call('radar_today', { hours: 336 }, { path: `/mcp/${TOKEN}`, env });
   assert.match(rt.text, /현대차 미국 아이오닉6 N 문구 변화: \+ Coming Spring 2027 \/ extremely limited availability \/ \$27,600 \* Starting MSRP\(근처 차명 ELANTRA\) · − Coming 2026 \/ \$26,900 \* Starting MSRP\(근처 차명 ELANTRA\)\n/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=336', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-10-27T00:00:00Z') })).json();
-  assert.deepEqual(items.items.find((x) => x.watch === '해외 공식 페이지')?.check?.terms, ['아반떼', '가격', '미국']);  // 근처 차명으로 질의
+  assert.deepEqual(items.items.find((x) => x.watch === '해외 공식 페이지')?.check?.terms, ['아반떼', '가격 인상', '미국']);  // 근처 차명으로 질의(12-06: 26,900 → 27,600 인상)
   assert.deepEqual(items.items.find((x) => x.watch === '해외 공식 페이지')?.check?.must, ['아반떼']);   // 12-06: 차명이 기사에 있어야 같은 건
   assert.match(r.text, /현대차 미국 아이오닉6 N: Coming Spring 2027 · extremely limited availability/);
 });
@@ -1110,10 +1110,17 @@ test('page price change (12-06): model from the page name is required, no model 
   assert.equal(post.status, 200);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-12-04T00:00:00Z') })).json();
   const by = (id) => items.items.find((x) => String(x.id).startsWith(`${id}:`))?.check;
-  assert.deepEqual([by('palisade')?.terms, by('palisade')?.must], [['팰리세이드', '가격', '미국'], ['팰리세이드']]);
+  assert.deepEqual([by('palisade')?.terms, by('palisade')?.must], [['팰리세이드', '가격', '미국'], ['팰리세이드']]);   // 빠진 가격 줄이 없으면 '가격'
   assert.deepEqual([by('ioniq-5')?.terms[0], by('ioniq-5')?.alts['아이오닉5']], ['아이오닉5', ['아이오닉5', '아이오닉 5']]);
   assert.equal(by('ioniq-5-n')?.terms[0], '아이오닉5');
   assert.equal(by('lineup'), undefined);                       // 근처 차명도 페이지 차명도 없으면 대조하지 않는다(대조 안 함)
+  // 12-06: 가격이 오르면 '가격 인상'(판매 실적 기사 본문의 '값'·'가격'으로는 같은 건이 아니다)
+  const env2 = PRIVATE().env;
+  const up = { ...ev('santa-fe', '현대차 미국 싼타페', '$35,400 MSRP'), removed: { price: ['$35,300 MSRP'] } };
+  await worker.fetch(new Request(ORIGIN + '/ingest/page-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ ...doc, events: [up] }) }), env2, {});
+  const its2 = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env2, { now: new Date('2026-12-04T00:00:00Z') })).json();
+  const sf = its2.items.find((x) => String(x.id).startsWith('santa-fe:'))?.check;
+  assert.deepEqual([sf?.terms, sf?.alts?.['가격 인상']?.includes('인상')], [['싼타페', '가격 인상', '미국'], true]);
 });
 
 test('page_changes: a redirected page is not a failure, moved/opened are events, old changes of a redirected address are C', async () => {
