@@ -14,20 +14,37 @@ const series = (f) => (f.series ? ` 제${f.series}회` : '');
 
 // 최근 RATING_DAYS일(한국 날짜, 오늘 포함) 안에 접수된 신고서 중 등급·전망이 바뀐 것
 export function ratingRecent(v, nowMs, q = '') {
-  if (!v || v.broken || !Array.isArray(v.filings)) return { missing: true, rows: [] };
+  if (!v || v.broken || !Array.isArray(v.filings)) return { missing: true, rows: [], fresh: [] };
   const from = new Date(nowMs + KST - (RATING_DAYS - 1) * 86400000).toISOString().slice(0, 10);
   const rows = v.filings.filter((f) => MOVED.has(f.change) && String(f.filed ?? '') >= from && has(q, f.company, f.changeText))
     .sort((a, b) => String(b.rcept).localeCompare(String(a.rcept)));
-  return { missing: false, rows, generatedAt: v.generatedAt };
+  // 12-05: 새 반기·사업보고서 '신용평가에 관한 사항'에 처음 적힌 등급·전망 변동(rating_history.py newChanges) — 처음 본 지 RATING_DAYS일 안, 회사채·기업신용만
+  const sinceMs = nowMs - RATING_DAYS * 86400000;
+  const fresh = [];
+  for (const [c, x] of Object.entries(v.history?.companies ?? {})) {
+    if (!has(q, c)) continue;
+    for (const ch of x.newChanges ?? []) {
+      if (['회사채', '기업·해외'].includes(ch.cat) && Date.parse(ch.detectedAt ?? '') >= sinceMs) fresh.push({ company: c, ch, x });
+    }
+  }
+  fresh.sort((a, b) => String(b.ch.date).localeCompare(String(a.ch.date)));
+  return { missing: false, rows, fresh, generatedAt: v.generatedAt };
 }
 
 // radar_today 칸: 바뀐 것이 있을 때만(없으면 조용히 — 전체·실패는 earnings_compare에서 본다)
 export function ratingTodayLines(r) {
-  if (!r || r.missing || !r.rows.length) return [];
-  const out = [`\n[신용등급 변동 · 출입처 회사채 증권신고서 · 최근 ${RATING_DAYS}일 접수] ${r.rows.length}건 — 신고서에 적힌 등급(평가일 기준)을 같은 회사 앞 무보증 신고서와 비교, 이유는 평가사 보고서·회사 확인`];
-  for (const f of r.rows.slice(0, 6)) {
-    out.push(`- ${String(f.filed).slice(5)} ${f.company}${series(f)} — ${f.changeText}(${LABEL[f.change] ?? f.change}) · 이번 ${grades(f.ratings)}`);
-    out.push(`   ${f.url}`);
+  if (!r || r.missing || (!r.rows.length && !(r.fresh ?? []).length)) return [];
+  const out = [];
+  if (r.rows.length) {
+    out.push(`\n[신용등급 변동 · 출입처 회사채 증권신고서 · 최근 ${RATING_DAYS}일 접수] ${r.rows.length}건 — 신고서에 적힌 등급(평가일 기준)을 같은 회사 앞 무보증 신고서와 비교, 이유는 평가사 보고서·회사 확인`);
+    for (const f of r.rows.slice(0, 6)) {
+      out.push(`- ${String(f.filed).slice(5)} ${f.company}${series(f)} — ${f.changeText}(${LABEL[f.change] ?? f.change}) · 이번 ${grades(f.ratings)}`);
+      out.push(`   ${f.url}`);
+    }
+  }
+  if ((r.fresh ?? []).length) {
+    out.push(`\n[신용등급 변동 · 새 반기·사업보고서 '신용평가에 관한 사항'에 처음 적힌 평가] ${r.fresh.length}건 — 평가일은 보고서보다 앞이라 이미 보도됐을 수 있음, 이유는 평가사 보고서·회사 확인`);
+    for (const { company, ch, x } of r.fresh.slice(0, 6)) out.push(`- ${ch.date} ${company} ${ch.agency} ${ch.from}→${ch.to}(${DIR[ch.dir] ?? ch.dir}, ${ch.kind}) · ${x.report} ${x.url}`);
   }
   return out;
 }

@@ -363,6 +363,16 @@ def periodic_reports(get, key, code, today, *, sleep):
     return "ok", sorted(rows, reverse=True)
 
 
+def new_changes(changes, old, rcept, now):
+    """새 정기보고서에 처음 적힌 등급·전망 변동 — 앞 보고서 결과가 있을 때만(첫 실행은 기준선, AGENTS.md 12-01 규칙).
+    앞 보고서 줄에 같은 날짜·평가사·대상 줄이 없던 변동만. 같은 보고서를 다시 읽은 것(파서 판 올림)은 새 보고서가 아니다."""
+    if not old.get("rows") or not old.get("rcept") or old.get("rcept") == rcept:
+        return []
+    seen = {(r.get("date"), r.get("agency"), r.get("cat")) for r in old["rows"]}
+    stamp = now.isoformat(timespec="seconds")
+    return [{**c, "detectedAt": stamp, "prevRcept": old["rcept"]} for c in changes if (c["date"], c["agency"], c["cat"]) not in seen][:10]
+
+
 def build_history(key, *, codes, get, documents, plain, now, previous=None, sleep=time.sleep, show_name=lambda x: x, clock=time.monotonic):
     """{'companies': {회사: {...}}, 'checks': [...]} — 회사마다 표가 있는 가장 최근 정기보고서 하나."""
     prev = {c: v for c, v in ((previous or {}).get("companies") or {}).items()}
@@ -416,10 +426,16 @@ def build_history(key, *, codes, get, documents, plain, now, previous=None, slee
                           else {"unparsed": head, "note": "표는 있는데 줄을 못 읽음 — 원문 확인"})}
                 break
             kept, gg = drop_guaranteed(rows)
-            rec = {"rcept": rcept, "report": nm, "parser": PARSER, "rows": rows[:80], "changes": changes_of(kept)[:20],
+            changes = changes_of(kept)
+            rec = {"rcept": rcept, "report": nm, "parser": PARSER, "rows": rows[:80], "changes": changes[:20],
                    "latest": latest_of(kept), **({"guaranteedGrades": gg} if gg else {}),
                    "firstSeen": old.get("firstSeen") if old.get("rcept") == rcept else now.isoformat(timespec="seconds"),
                    "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}"}
+            fresh = new_changes(changes, old, rcept, now)
+            if fresh:
+                rec["newChanges"] = fresh
+            elif old.get("rcept") == rcept and old.get("newChanges"):
+                rec["newChanges"] = old["newChanges"]      # 같은 보고서를 다시 읽어도(파서 판 올림) 처음 본 시각은 그대로
             break
         if rec:
             out[show] = {**rec, "noTable": sorted(tried)[-6:]}

@@ -90,6 +90,32 @@ KIA_XML = ("<P>사. 신용평가에 관한 사항</P><P>(1) 회사채</P><TABLE>
            "<TR><TE>2025.06.11</TE><TE>A1</TE><TE>한국기업평가</TE><TE>본평가</TE></TR></TABLE>")
 
 
+class NewChanges(unittest.TestCase):
+    def test_only_new_report_rows_and_baseline(self):
+        lists = {"r": "20260814000001"}
+
+        def get(url, params=None, **kw):
+            return Resp({"status": "000", "list": [{"rcept_no": lists["r"], "report_nm": "반기보고서 (2026.06)"}]})
+        old_rows = rh.parse_rows(LOTTE)[:3]          # 앞 보고서: 2023년 줄 3개
+        docs = {"20260814000001": LOTTE}
+        # 첫 실행(앞 결과 없음)은 기준선 — newChanges 없음
+        h = rh.build_history("k", codes={"롯데케미칼": "2"}, get=get, documents=lambda _g, _k, r: [docs[r]], plain=lambda t: t, now=NOW, sleep=lambda *_: None)
+        self.assertNotIn("newChanges", h["companies"]["롯데케미칼"])
+        # 앞 보고서(다른 접수번호)에 2023년 줄만 있었다면 2024-12-20 수시평가 하향만 새로 적힌 것
+        prev = {"companies": {"롯데케미칼": {"rcept": "20260313000001", "parser": rh.PARSER, "rows": old_rows, "changes": [], "latest": {}}}}
+        h = rh.build_history("k", codes={"롯데케미칼": "2"}, get=get, documents=lambda _g, _k, r: [docs[r]], plain=lambda t: t, now=NOW, previous=prev,
+                             sleep=lambda *_: None)
+        nc = h["companies"]["롯데케미칼"]["newChanges"]
+        self.assertEqual([(c["date"], c["agency"], c["from"], c["to"], c["prevRcept"]) for c in nc], [("2024-12-20", "한신평", "AA(안정적)", "AA-(부정적)", "20260313000001")])
+        self.assertEqual(nc[0]["detectedAt"], NOW.isoformat(timespec="seconds"))
+        # 같은 보고서를 파서 판만 올려 다시 읽으면 처음 본 시각을 지킨다
+        prev2 = {"companies": {"롯데케미칼": {**h["companies"]["롯데케미칼"], "parser": rh.PARSER - 1}}}
+        later = NOW + dt.timedelta(days=3)
+        h2 = rh.build_history("k", codes={"롯데케미칼": "2"}, get=get, documents=lambda _g, _k, r: [docs[r]], plain=lambda t: t, now=later, previous=prev2,
+                              sleep=lambda *_: None)
+        self.assertEqual(h2["companies"]["롯데케미칼"]["newChanges"][0]["detectedAt"], NOW.isoformat(timespec="seconds"))
+
+
 class Markup2(unittest.TestCase):
     def rows(self, x):
         return [(r["date"], r["cat"], r["grade"], r["outlook"], r["agency"], r["kind"]) for r in rh.parse_rows_markup(x)]

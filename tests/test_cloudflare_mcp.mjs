@@ -329,6 +329,17 @@ test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 �
   assert.match(hl, /표는 있는데 줄을 못 읽음\(0건 아님 — 원문 확인\): 태광 https:\/\/dart/);
   assert.match(historyLines(null).join(''), /\[신용평가 내역 · 정기보고서\] 결과 없음/);
   assert.match(ratingLines({ ...v, history: hist }).join('\n'), /LG화학 — 회사채 NICE AA\+/);
+  // 12-05: 새 반기·사업보고서에 처음 적힌 평가(newChanges) — 처음 본 지 14일 안, 회사채·기업신용만 radar_today 칸
+  const histNew = { ...hist, companies: { ...hist.companies, LG화학: { ...hist.companies.LG화학,
+    newChanges: [{ date: '2026-06-18', agency: '한기평', cat: '회사채', from: 'AA+', to: 'AA', kind: '정기평가', dir: 'down', detectedAt: '2026-10-25T18:40:00+09:00' },
+      { date: '2026-05-01', agency: '한기평', cat: '단기', from: 'A1', to: 'A2+', kind: '수시평가', dir: 'other', detectedAt: '2026-10-25T18:40:00+09:00' },
+      { date: '2026-01-02', agency: 'NICE', cat: '회사채', from: 'AA+', to: 'AA', kind: '수시평가', dir: 'down', detectedAt: '2026-09-01T18:40:00+09:00' }] } } };
+  const rn = ratingRecent({ ...v, history: histNew }, NOW.getTime());
+  assert.deepEqual(rn.fresh.map((f) => f.ch.date), ['2026-06-18']);
+  const tn = ratingTodayLines(rn).join('\n');
+  assert.match(tn, /\[신용등급 변동 · 새 반기·사업보고서 '신용평가에 관한 사항'에 처음 적힌 평가\] 1건/);
+  assert.match(tn, /- 2026-06-18 LG화학 한기평 AA\+→AA\(하향, 정기평가\) · 반기보고서 \(2026\.06\)/);
+  assert.equal(ratingTodayLines(ratingRecent({ ...v, filings: [], history: hist }, NOW.getTime())).length, 0);
   VIEWS[RATING_PATH] = v;
   try {
     const rt = (await call('radar_today', {}, PRIVATE())).text;
