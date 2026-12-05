@@ -8,6 +8,8 @@
    공시 기한은 자본시장법(사업보고서 90일·분기·반기 45일)으로 계산한다(주말·공휴일이면 다음 영업일 — 민법 제161조).
 2) DART 출입처 공시(list.json, 최근 LOOKBACK_DAYS일): 기업설명회(IR)개최·결산실적공시 예고·주주총회 소집(결의·공고) —
    원문(document.xml) 앞부분의 '일시·예정일' 칸에서 날짜를 읽는다. 못 읽으면 날짜 없이 '원문 확인'으로 남긴다(0건 아님).
+3) DART 기업개황(company.json est_dt, 12-06): 출입처 법인 설립일 → 5·10단위 '법인 설립 n주년'만(기획 기사 준비용).
+   회사가 기념하는 창립기념일과 다를 수 있다(분할 신설 법인은 분할일) — 줄마다 그렇게 적는다. 고유번호별 캐시, 석 달에 한 번만 다시 묻는다.
 
 결과: digests/beat_calendar_latest.json(공개 저장소 — 공시·연혁·법령만 담는다). 워커 radar_today '앞으로 14일 · 출입처 일정' 칸.
 규칙: 회사 일정은 바뀔 수 있다(IR·주총 연기). 공시에 적힌 날짜만 쓰고, 날짜를 만들지 않는다. 조회 실패는 0건이 아니라 미확인.
@@ -31,6 +33,7 @@ SCHEMA = "beat_calendar/v1"
 FIXED = ROOT / "data" / "beat_calendar.json"
 OUT = ROOT / "digests" / "beat_calendar_latest.json"
 LIST_API = "https://opendart.fss.or.kr/api/list.json"
+COMPANY_API = "https://opendart.fss.or.kr/api/company.json"
 UA = {"User-Agent": "seoul-reporting-radar (newsroom research; beat calendar)"}
 LOOKBACK_DAYS = 45     # 이 기간에 낸 공시의 앞날 일정
 # 12-04 첫 실행(push, 건수만): 일정 공시 대부분이 지난 IR(3분기 실적 설명회)이라 원문 예산 30건이 지난 일정에 쓰였고, 지난 일정은 결과에서
@@ -41,6 +44,11 @@ AHEAD_DAYS = 400       # 고정 일정을 펼치는 범위(다가오는 5·10단
 DOC_BUDGET = 30        # 한 실행에 여는 원문 수(앞서 읽은 접수번호는 다시 안 연다)
 PAUSE = 0.4
 KEEP_PAST_DAYS = 2     # 지난 일정은 이틀 뒤 뺀다
+# 12-06: 법인 설립일(DART 기업개황). 현대모비스 2025 사업보고서 '설립일자: 법인 등기부등본 상 1977년 6월 25일'(20260309001878) → 2027-06-25 50주년.
+# 손으로 넣는 창립기념일(data/beat_calendar.json)은 출처가 엇갈리면 뺐다(현대차·기아) — 설립일은 공식 등기일이라 '법인 설립'으로 따로 적는다
+EST_REFRESH_DAYS = 90  # 설립일은 안 바뀐다 — 석 달에 한 번만 다시 묻는다
+EST_BUDGET = 40        # 한 실행에 묻는 기업개황 수
+EST_SOURCE = "DART 기업개황 설립일(법인 등기)"
 
 # 출입처(지분공시 감시와 같은 목록 + 비상장 공모채 발행사) — DART 법인명
 try:
@@ -130,6 +138,85 @@ def fixed_events(spec, today, *, ahead=AHEAD_DAYS, holidays=frozenset()):
                         "company": "출입처 전체", "title": e.get("title", ""), "n": None, "nLabel": "", "round": False,
                         "detail": e.get("basis", "") + ("" if shown == due else f" · 법정 말일 {due.isoformat()}이 주말·공휴일이라 다음 영업일"),
                         "url": "https://www.law.go.kr/법령/자본시장과금융투자업에관한법률", "source": "법령 계산"})
+    return out
+
+
+def establishments(get, key, codes, previous, today, *, sleep=time.sleep):
+    """출입처 법인 설립일(OpenDART 기업개황 est_dt) → ({고유번호: {company, estDt, checked}}, 점검 줄). 실패는 앞서 받은 값을 지킨다."""
+    old = dict((previous or {}).get("established") or {})
+    if not codes:
+        return old, {"source": "DART 기업개황(법인 설립일)", "status": "unset" if not key else "failed",
+                     "error": "DART_API_KEY 없음" if not key else "고유번호 없음", "kept": len(old)}
+    fresh_from = add_days(today, -EST_REFRESH_DAYS).isoformat()
+    table, failed, nodate = {}, [], []
+    asked = cached = 0
+    for name, code in codes.items():
+        o = old.get(code)
+        if o and (o.get("checked", "") >= fresh_from or not key or asked >= EST_BUDGET):
+            table[code] = {**o, "company": show_name(name)}
+            cached += 1
+            continue
+        if not key or asked >= EST_BUDGET:
+            continue
+        asked += 1
+        try:
+            body = get(COMPANY_API, params={"crtfc_key": key, "corp_code": code}, headers=UA, timeout=20).json()
+        except Exception as e:  # noqa: BLE001
+            failed.append(f"{show_name(name)}({type(e).__name__})")
+            if o:
+                table[code] = o
+            sleep(PAUSE)
+            continue
+        st = str(body.get("status") or "")
+        raw = re.sub(r"\D", "", str(body.get("est_dt") or ""))
+        est = None
+        if len(raw) == 8:
+            try:
+                est = dt.date(int(raw[:4]), int(raw[4:6]), int(raw[6:])).isoformat()
+            except ValueError:
+                est = None
+        if st != "000":
+            failed.append(f"{show_name(name)}(DART {st})")
+            if o:
+                table[code] = o
+        else:
+            if not est:
+                nodate.append(show_name(name))
+            table[code] = {"company": show_name(name), "estDt": est, "checked": today.isoformat()}
+        sleep(PAUSE)
+    check = {"source": "DART 기업개황(법인 설립일)", "status": "unset" if not key else ("partial" if failed else "ok"),
+             "companies": len(codes), "asked": asked, "cached": cached, "failed": failed, "noDate": nodate,
+             "left": sum(1 for c in codes.values() if c not in table)}
+    if not key:
+        check["error"] = "DART_API_KEY 없음 — 앞서 받은 설립일만"
+    return table, check
+
+
+def establishment_events(table, spec, today, *, ahead=AHEAD_DAYS):
+    """법인 설립 n주년 — 5·10단위만(해마다 넣으면 달력이 붐빈다). 손으로 넣은 창립기념일과 같은 해 설립이면 뺀다(같은 일을 두 번 적지 않는다)."""
+    start, end = add_days(today, -KEEP_PAST_DAYS), add_days(today, ahead)
+    manual = {(c, int(e["year"])) for e in spec.get("events", []) if e.get("kind") == "창립" and e.get("year") for c in e.get("companies", [])}
+    out = []
+    for code, t in sorted(table.items()):
+        if not t.get("estDt"):
+            continue
+        est = dt.date.fromisoformat(t["estDt"])
+        if (t.get("company"), est.year) in manual:
+            continue
+        for y in range(start.year, end.year + 1):
+            n = y - est.year
+            if n <= 0 or n % 5:
+                continue
+            try:
+                d = dt.date(y, est.month, est.day)
+            except ValueError:          # 2월 29일 설립
+                d = dt.date(y, 2, 28)
+            if not (start <= d <= end):
+                continue
+            out.append({"id": f"est:{code}:{y}", "date": d.isoformat(), "time": "", "kind": "설립", "company": t["company"],
+                        "title": f"{t['company']} 법인 설립", "n": n, "nLabel": f"{n}주년", "round": True,
+                        "detail": f"법인 설립일 {t['estDt']} — 회사가 기념하는 창립기념일과 다를 수 있음(분할 신설 법인은 분할일)",
+                        "url": "", "source": EST_SOURCE})
     return out
 
 
@@ -270,6 +357,9 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
         checks.append({"source": "DART 출입처 공시 목록", "status": "unset" if not key else "failed",
                        "error": "DART_API_KEY 없음" if not key else "고유번호 없음"})
         filings_out = list((previous or {}).get("filingEvents", []))
+    est_table, est_check = establishments(get, key, codes, previous, today, sleep=sleep)
+    checks.append(est_check)
+    events += establishment_events(est_table, spec, today)
     keep_from = add_days(today, -KEEP_PAST_DAYS).isoformat()
     # 접수번호 캐시: 날짜가 지난 일정 공시도 LOOKBACK 동안 남긴다(빼면 다음 실행에 또 읽는다) — 화면 일정에서만 뺀다
     filings_out = [f for f in filings_out if f.get("filed", "") >= add_days(today, -LOOKBACK_DAYS).isoformat()]
@@ -290,15 +380,16 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
     status = "complete" if all(c["status"] == "ok" for c in checks) else "partial"
     return {"schema": SCHEMA, "generatedAt": now.isoformat(timespec="seconds"), "status": status,
             "window": {"from": keep_from, "to": add_days(today, AHEAD_DAYS).isoformat()},
-            "counts": {"events": len(events), "fixed": sum(1 for e in events if e["source"] in ("고정 일정(출처 확인)", "법령 계산")),
+            "counts": {"events": len(events), "fixed": sum(1 for e in events if e["source"] in ("고정 일정(출처 확인)", "법령 계산", EST_SOURCE)),
                        "filings": sum(1 for f in filings_out if f.get("date") and f["date"] >= keep_from),
                        "past": sum(1 for f in filings_out if f.get("date") and f["date"] < keep_from),
                        "undated": sum(1 for f in filings_out if not f.get("date") and not f.get("note", "").startswith("원문 아직 안 읽음")),
                        "pending": sum(1 for f in filings_out if f.get("note", "").startswith("원문 아직 안 읽음"))},
-            "checks": checks, "events": events, "filingEvents": filings_out,
+            "checks": checks, "events": events, "filingEvents": filings_out, "established": est_table,
             "excluded": spec.get("excluded", []),
             "rules": ["회사 일정은 바뀔 수 있다(IR·주총 연기) — 공시에 적힌 날짜만 쓴다.",
                       "기일·창립일은 출처를 확인한 것만, 출처끼리 엇갈리면 뺀다(excluded).",
+                      "법인 설립 n주년은 DART 기업개황 설립일(등기)로 5·10단위만 — 회사가 기념하는 창립기념일과 다를 수 있다.",
                       "공시 기한은 법정 말일(주말·공휴일이면 다음 영업일)이다 — 실제 제출일은 회사마다 다르다.",
                       "조회 실패·원문 미확인은 0건이 아니다."]}
 
