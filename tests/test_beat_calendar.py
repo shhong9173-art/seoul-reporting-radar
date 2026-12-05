@@ -246,6 +246,67 @@ class Establishment(unittest.TestCase):
         self.assertNotIn("현대모비스", chk["noDate"])
         self.assertNotIn("00164788", doc["established"])
 
+    def test_founding_date_in_periodic_report_text(self):
+        mobis = "I. 회사의 개요 … 다. 설립일자 및 존속기간 법인 등기부등본 상 당사의 설립일자는 '1977년 6월 25일' 입니다. 라. 본사의 주소"
+        self.assertEqual(bc.founding_in([mobis])[0], "1977-06-25")
+        kumho = "1. 회사의 개요 다. 설립 일자 - 당사는 1976년 12월 10일에 설립되었으며,1988년 1월 22일 한국거래소 유가증권시장에 상장"
+        self.assertEqual(bc.founding_in([kumho])[0], "1976-12-10")
+        # 감사보고서(첨부)가 먼저 와도 본문('회사의 개요')부터, 종속회사 표의 '설립일' 칸은 잡지 않는다
+        audit = "종속기업 금호피앤비화학㈜는 2000년 7월 10일 설립되었으며 … 상호 | 설립일 | 주소 | 주요사업 | 금호피앤비화학㈜ 2000.07.10"
+        self.assertEqual(bc.founding_in([audit, kumho])[0], "1976-12-10")
+        self.assertEqual(bc.founding_in(["상호 | 설립일 | 주소 | 금호피앤비화학㈜ 2000.07.10"]), None)
+        self.assertEqual(bc.founding_in(["당사는 1970년 설립되었으며"]), None)      # 날짜(일)까지 없으면 쓰지 않는다
+
+    def verify_fake(self, text):
+        asked, opened = [], []
+
+        def get(url, params=None, **kw):
+            if url == bc.COMPANY_API:
+                asked.append(("company", params["corp_code"]))
+                return Resp({"status": "000", "est_dt": "19770701"})
+            if params.get("pblntf_ty") == "A":
+                asked.append(("periodic", params["corp_code"]))
+                return Resp({"status": "000", "list": [{"rcept_no": "20260309001878", "report_nm": "사업보고서 (2025.12)"},
+                                                        {"rcept_no": "20250311001111", "report_nm": "사업보고서 (2024.12)"}]})
+            return Resp({"status": "013"})
+
+        def documents(get_, key, rcept):
+            opened.append(rcept)
+            return [text]
+        return get, documents, asked, opened
+
+    def test_report_founding_date_wins_and_conflict_is_shown_12_06(self):
+        # 12-06 첫 운영 실행: 기업개황 1977-07-01 ↔ 사업보고서 '설립일자 1977년 6월 25일'(현대모비스)
+        text = "I. 회사의 개요 다. 설립일자 및 존속기간 법인 등기부등본 상 당사의 설립일자는 '1977년 6월 25일' 입니다."
+        get, documents, asked, opened = self.verify_fake(text)
+        doc = bc.build("k", now=NOW, get=get, sleep=lambda s: None, codes={"현대모비스": "00164788"}, spec=SPEC, documents=documents)
+        ev = next(e for e in doc["events"] if e["id"].startswith("est:"))
+        self.assertEqual((ev["date"], ev["nLabel"]), ("2027-06-25", "50주년"))
+        self.assertIn("사업보고서 (2025.12) '설립일자' 1977-06-25 · DART 기업개황 설립일 1977-07-01 — 두 날짜가 다름", ev["detail"])
+        self.assertEqual(ev["url"], "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260309001878")
+        self.assertIn("1977년 6월 25일", ev["quote"])
+        chk = next(c for c in doc["checks"] if c["source"].startswith("DART 정기보고서 설립일자"))
+        self.assertEqual((chk["read"], chk["found"], chk["differs"]), (1, 1, ["현대모비스"]))
+        self.assertEqual(opened, ["20260309001878"])                     # 가장 새 정기보고서
+        get2, documents2, asked2, opened2 = self.verify_fake(text)
+        later = NOW + dt.timedelta(days=bc.EST_REFRESH_DAYS + 1)
+        again = bc.build("k", now=later, get=get2, sleep=lambda s: None, codes={"현대모비스": "00164788"}, spec=SPEC, documents=documents2, previous=doc)
+        self.assertEqual(opened2, [])                                    # 찾은 설립일자는 다시 안 읽는다(기업개황을 다시 물어도 남김)
+        self.assertEqual(again["established"]["00164788"]["report"]["date"], "1977-06-25")
+
+    def test_report_without_founding_date_keeps_company_registry_date(self):
+        get, documents, asked, opened = self.verify_fake("I. 회사의 개요 가. 연결대상 종속회사 개황 …")
+        doc = bc.build("k", now=NOW, get=get, sleep=lambda s: None, codes={"현대모비스": "00164788"}, spec=SPEC, documents=documents)
+        ev = next(e for e in doc["events"] if e["id"].startswith("est:"))
+        self.assertEqual(ev["date"], "2027-07-01")
+        self.assertIn("'설립일자'는 아직 못 맞춰 봄", ev["detail"])
+        chk = next(c for c in doc["checks"] if c["source"].startswith("DART 정기보고서 설립일자"))
+        self.assertEqual(chk["notFound"], ["현대모비스"])
+        get2, documents2, asked2, opened2 = self.verify_fake("")
+        bc.build("k", now=NOW + dt.timedelta(days=1), get=get2, sleep=lambda s: None, codes={"현대모비스": "00164788"}, spec=SPEC,
+                 documents=documents2, previous=doc)
+        self.assertEqual([a for a in asked2 if a[0] == "periodic"], [])   # 30일 안엔 목록도 다시 안 묻는다
+
     def test_gscaltex_founding_day(self):
         ev = {e["id"]: e for e in bc.fixed_events(SPEC, NOW.date())}
         g = ev["fnd:gscaltex:2027"]

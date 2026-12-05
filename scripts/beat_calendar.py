@@ -8,7 +8,8 @@
    공시 기한은 자본시장법(사업보고서 90일·분기·반기 45일)으로 계산한다(주말·공휴일이면 다음 영업일 — 민법 제161조).
 2) DART 출입처 공시(list.json, 최근 LOOKBACK_DAYS일): 기업설명회(IR)개최·결산실적공시 예고·주주총회 소집(결의·공고) —
    원문(document.xml) 앞부분의 '일시·예정일' 칸에서 날짜를 읽는다. 못 읽으면 날짜 없이 '원문 확인'으로 남긴다(0건 아님).
-3) DART 기업개황(company.json est_dt, 12-06): 출입처 법인 설립일 → 5·10단위 '법인 설립 n주년'만(기획 기사 준비용).
+3) DART 기업개황(company.json est_dt, 12-06) + 정기보고서(사업·반기) I. 회사의 개요 '설립일자': 출입처 법인 설립일 → 5·10단위 '법인 설립 n주년'만(기획 기사 준비용).
+   기업개황과 보고서가 다르면(현대모비스 07-01 ↔ 06-25) 보고서 날짜를 쓰고 둘 다 적는다.
    회사가 기념하는 창립기념일과 다를 수 있다(분할 신설 법인은 분할일) — 줄마다 그렇게 적는다. 고유번호별 캐시, 석 달에 한 번만 다시 묻는다.
 
 결과: digests/beat_calendar_latest.json(공개 저장소 — 공시·연혁·법령만 담는다). 워커 radar_today '앞으로 14일 · 출입처 일정' 칸.
@@ -48,7 +49,18 @@ KEEP_PAST_DAYS = 2     # 지난 일정은 이틀 뒤 뺀다
 # 손으로 넣는 창립기념일(data/beat_calendar.json)은 출처가 엇갈리면 뺐다(현대차·기아) — 설립일은 공식 등기일이라 '법인 설립'으로 따로 적는다
 EST_REFRESH_DAYS = 90  # 설립일은 안 바뀐다 — 석 달에 한 번만 다시 묻는다
 EST_BUDGET = 40        # 한 실행에 묻는 기업개황 수
-EST_SOURCE = "DART 기업개황 설립일(법인 등기)"
+EST_SOURCE = "DART 정기보고서 '설립일자'·기업개황 설립일"
+# 12-06 첫 운영 실행: DART 기업개황(est_dt)이 현대모비스를 1977-07-01로 줬는데 사업보고서는 '법인 등기부등본 상 설립일자 1977년 6월 25일'.
+# 기업개황만 믿으면 안 된다 — 회사가 낸 정기보고서(사업·반기) I. 회사의 개요 '설립일자'를 읽어 맞춰 보고, 보고서 날짜를 쓴다(다르면 둘 다 적음).
+# 한 번 읽으면 접수번호와 함께 남긴다(설립일자는 안 바뀜). 못 찾으면 더 새 보고서가 나왔을 때만 다시 본다.
+EST_DOC_BUDGET = 12     # 한 실행에 여는 정기보고서 원문 수(다가오는 5·10단위 회사 먼저)
+EST_DOC_SECONDS = 90
+EST_TOTAL_SECONDS = 300
+FOUND_RX = [
+    # '다. 설립일자 및 존속기간 법인 등기부등본 상 당사의 설립일자는 '1977년 6월 25일''(현대모비스)·'다. 설립 일자 - 당사는 1976년 12월 10일에'(금호석유화학)
+    re.compile(r"설립\s*일\s*자[^0-9]{0,60}?(\d{4})\s*[.\-년]\s*(\d{1,2})\s*[.\-월]\s*(\d{1,2})"),
+    re.compile(r"(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*(?:에\s*)?설립되"),
+]
 
 # 출입처(지분공시 감시와 같은 목록 + 비상장 공모채 발행사) — DART 법인명
 try:
@@ -182,7 +194,8 @@ def establishments(get, key, codes, previous, today, *, sleep=time.sleep):
         else:
             if not est:
                 nodate.append(show_name(name))
-            table[code] = {"company": show_name(name), "estDt": est, "checked": today.isoformat()}
+            keep = {"report": o["report"]} if o and o.get("report") and o.get("estDt") == est else {}   # 보고서 대조 결과는 기업개황이 그대로면 남긴다
+            table[code] = {"company": show_name(name), "estDt": est, "checked": today.isoformat(), **keep}
         sleep(PAUSE)
     check = {"source": "DART 기업개황(법인 설립일)", "status": "unset" if not key else ("partial" if failed else "ok"),
              "companies": len(codes), "asked": asked, "cached": cached, "failed": failed, "noDate": nodate,
@@ -190,6 +203,85 @@ def establishments(get, key, codes, previous, today, *, sleep=time.sleep):
     if not key:
         check["error"] = "DART_API_KEY 없음 — 앞서 받은 설립일만"
     return table, check
+
+
+def founding_in(texts):
+    """정기보고서 글(여러 파일) → ('YYYY-MM-DD', 인용) 또는 None. '회사의 개요'가 든 본문 파일부터, '설립일자' 꼴 → '…에 설립되었' 꼴 순.
+    종속회사 표의 '설립일' 칸(XII. 상세표 — '설립일 | 주소 | …')은 '설립일자'가 아니라 안 잡힌다."""
+    order = sorted(texts, key=lambda t: "회사의 개요" not in t)
+    for rx in FOUND_RX:
+        for t in order:
+            for m in rx.finditer(t):
+                try:
+                    d = dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+                except ValueError:
+                    continue
+                if 1880 <= d.year <= dt.date.today().year:
+                    return d.isoformat(), re.sub(r"\s+", " ", t[max(0, m.start() - 10): m.end() + 4]).strip()[:100]
+    return None
+
+
+def due_for_report(t, today, ahead=AHEAD_DAYS):
+    """기업개황 설립일로 보아 달력 범위 안에 5·10단위 주년이 있는가(보고서 대조를 먼저 할 곳)."""
+    if not t.get("estDt"):
+        return False
+    est = dt.date.fromisoformat(t["estDt"])
+    start, end = add_days(today, -KEEP_PAST_DAYS), add_days(today, ahead)
+    return any((y - est.year) > 0 and (y - est.year) % 5 == 0 and start <= dt.date(y, est.month, min(est.day, 28 if est.month == 2 else est.day)) <= end
+               for y in range(start.year, end.year + 1))
+
+
+def verify_founding(table, codes, get, key, today, *, documents, plain, sleep=time.sleep, clock=time.monotonic):
+    """정기보고서(사업·반기) '설립일자'를 읽어 table[code]['report']에 남긴다 → 점검 줄. 다가오는 5·10단위 회사 먼저, 실행당 EST_DOC_BUDGET건."""
+    import rating_history as rh   # 정기보고서 목록(최근 400일 사업·반기)·시간 제한을 같이 쓴다
+    show = {c: show_name(n) for n, c in (codes or {}).items()}
+    todo = []
+    for code, t in table.items():
+        r = t.get("report") or {}
+        if r.get("readAt") and r["readAt"] >= add_days(today, -30).isoformat():
+            continue            # 30일 안에 읽어 봤다(찾았든 못 찾았든) — 목록도 다시 안 묻는다
+        if t.get("estDt") and code in show and not r.get("date"):
+            todo.append(code)
+    todo.sort(key=lambda c: (not due_for_report(table[c], today), c))
+    read = found = conflict = 0
+    failed, notfound = [], []
+    began = clock()
+    seen = set()
+    for code in todo:
+        if read >= EST_DOC_BUDGET or clock() - began > EST_TOTAL_SECONDS:
+            break
+        seen.add(code)
+        st, reps = rh.periodic_reports(get, key, code, today, sleep=sleep)
+        if st != "ok":
+            failed.append(f"{show[code]}({reps})")
+            continue
+        if not reps:
+            notfound.append(f"{show[code]}(정기보고서 없음)")
+            continue
+        rcept, report = reps[0]
+        if (table[code].get("report") or {}).get("rcept") == rcept:
+            continue            # 이 보고서에선 이미 못 찾았다 — 새 보고서가 나오면 다시
+        read += 1
+        try:
+            texts = [plain(d) for d in rh._with_alarm(EST_DOC_SECONDS, lambda: documents(get, key, rcept))]
+        except Exception as e:  # noqa: BLE001
+            failed.append(f"{show[code]}({getattr(e, 'reason', type(e).__name__)})")
+            sleep(PAUSE)
+            continue
+        got = founding_in(texts)
+        rec = {"rcept": rcept, "reportName": report, "readAt": today.isoformat(), "date": None, "quote": ""}
+        if got:
+            rec["date"], rec["quote"] = got
+            found += 1
+            conflict += rec["date"] != table[code]["estDt"]
+        else:
+            notfound.append(show[code])
+        table[code]["report"] = rec
+        sleep(PAUSE)
+    left = len([c for c in todo if c not in seen])
+    return {"source": "DART 정기보고서 설립일자(기업개황 대조)", "status": "partial" if failed else "ok", "read": read, "found": found,
+            "differs": sorted(show[c] for c, t in table.items() if c in show and (t.get("report") or {}).get("date") not in (None, t.get("estDt"))),
+            "notFound": notfound, "failed": failed, "left": left}
 
 
 def establishment_events(table, spec, today, *, ahead=AHEAD_DAYS):
@@ -200,9 +292,19 @@ def establishment_events(table, spec, today, *, ahead=AHEAD_DAYS):
     for code, t in sorted(table.items()):
         if not t.get("estDt"):
             continue
-        est = dt.date.fromisoformat(t["estDt"])
+        rep_ = t.get("report") or {}
+        # 회사 정기보고서의 '설립일자'가 있으면 그 날짜(회사가 공시한 날), 없으면 기업개황
+        est = dt.date.fromisoformat(rep_.get("date") or t["estDt"])
         if (t.get("company"), est.year) in manual:
             continue
+        url = f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rep_['rcept']}" if rep_.get("date") else ""
+        if not rep_.get("date"):
+            detail = f"DART 기업개황 설립일 {t['estDt']} — 회사 정기보고서 '설립일자'는 아직 못 맞춰 봄"
+        elif rep_["date"] == t["estDt"]:
+            detail = f"설립일 {rep_['date']} — {rep_.get('reportName', '정기보고서')} '설립일자'와 DART 기업개황이 같음"
+        else:
+            detail = (f"{rep_.get('reportName', '정기보고서')} '설립일자' {rep_['date']} · DART 기업개황 설립일 {t['estDt']} — 두 날짜가 다름(회사 확인)")
+        detail += " · 회사가 기념하는 창립기념일과 다를 수 있음(분할 신설 법인은 분할일)"
         for y in range(start.year, end.year + 1):
             n = y - est.year
             if n <= 0 or n % 5:
@@ -215,8 +317,7 @@ def establishment_events(table, spec, today, *, ahead=AHEAD_DAYS):
                 continue
             out.append({"id": f"est:{code}:{y}", "date": d.isoformat(), "time": "", "kind": "설립", "company": t["company"],
                         "title": f"{t['company']} 법인 설립", "n": n, "nLabel": f"{n}주년", "round": True,
-                        "detail": f"법인 설립일 {t['estDt']} — 회사가 기념하는 창립기념일과 다를 수 있음(분할 신설 법인은 분할일)",
-                        "url": "", "source": EST_SOURCE})
+                        "detail": detail, "quote": rep_.get("quote", ""), "url": url, "source": EST_SOURCE})
     return out
 
 
@@ -359,6 +460,8 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
         filings_out = list((previous or {}).get("filingEvents", []))
     est_table, est_check = establishments(get, key, codes, previous, today, sleep=sleep)
     checks.append(est_check)
+    if key and codes and est_table:
+        checks.append(verify_founding(est_table, codes, get, key, today, documents=documents, plain=plain, sleep=sleep))
     events += establishment_events(est_table, spec, today)
     keep_from = add_days(today, -KEEP_PAST_DAYS).isoformat()
     # 접수번호 캐시: 날짜가 지난 일정 공시도 LOOKBACK 동안 남긴다(빼면 다음 실행에 또 읽는다) — 화면 일정에서만 뺀다
@@ -389,7 +492,7 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
             "excluded": spec.get("excluded", []),
             "rules": ["회사 일정은 바뀔 수 있다(IR·주총 연기) — 공시에 적힌 날짜만 쓴다.",
                       "기일·창립일은 출처를 확인한 것만, 출처끼리 엇갈리면 뺀다(excluded).",
-                      "법인 설립 n주년은 DART 기업개황 설립일(등기)로 5·10단위만 — 회사가 기념하는 창립기념일과 다를 수 있다.",
+                      "법인 설립 n주년은 5·10단위만 — 회사 정기보고서 '설립일자'(못 읽으면 DART 기업개황 설립일)로, 둘이 다르면 둘 다 적는다. 회사가 기념하는 창립기념일과 다를 수 있다.",
                       "공시 기한은 법정 말일(주말·공휴일이면 다음 영업일)이다 — 실제 제출일은 회사마다 다르다.",
                       "조회 실패·원문 미확인은 0건이 아니다."]}
 
