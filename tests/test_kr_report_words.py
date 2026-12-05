@@ -72,6 +72,23 @@ class Words(unittest.TestCase):
         self.assertTrue(any(e["id"] == "rptword:20261113001597" for e in out["events"]))   # 옛 이벤트는 그대로
         self.assertEqual(out["wordScan"]["scanned"], 1)
 
+    def test_covenant_words_kept_and_ranked_before_fines(self):
+        # 12-05: 재무약정(Waiver·기한이익·약정 위반) 낱말 — 이번 보고 기간 표시가 있는 새 줄만, 과징금·매각보다 앞
+        def post(url, data=None, **kw):
+            a = json.loads(data)
+            self.assertIn("Waiver", a["words"])
+            if a["rcp"] == "20261116000765":
+                return Resp(200, {"status": "ok", "lines": [
+                    {"word": "과징금", "line": "당분기 중 공정위로부터 과징금 3억원을 부과받았습니다"},
+                    {"word": "Waiver", "line": "당분기 중 대주단으로부터 부채비율 유지 약정에 대한 Waiver를 취득하였습니다"},
+                    {"word": "기한의 이익", "line": "재무비율을 유지하지 못하는 경우 기한의 이익을 상실할 수 있습니다"}]})   # 일반 조항
+            return Resp(200, {"status": "missing"})
+        out, c = w.run(doc(), "t" * 43, post=post, now=NOW)
+        ev = [e for e in out["events"] if e["id"] == "rptword:20261116000765"][0]
+        self.assertEqual(ev["lines"], ["〔Waiver〕 당분기 중 대주단으로부터 부채비율 유지 약정에 대한 Waiver를 취득하였습니다",
+                                       "〔과징금〕 당분기 중 공정위로부터 과징금 3억원을 부과받았습니다"])
+        self.assertEqual(w.VERSION, 5)   # 이미 비교한 보고서를 다시 비교하지 않는다(옛 줄이 새 항목으로 다시 뜨지 않게)
+
     def test_rescan_replaces_event_and_marks_late_reports(self):
         d = doc()
         d["companies"] = {"현대차": {**d["companies"]["현대차"], "filed": "20261113"}}
