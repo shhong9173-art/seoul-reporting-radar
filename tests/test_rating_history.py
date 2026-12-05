@@ -116,6 +116,21 @@ class NewChanges(unittest.TestCase):
         self.assertEqual(h2["companies"]["롯데케미칼"]["newChanges"][0]["detectedAt"], NOW.isoformat(timespec="seconds"))
 
 
+# 한국타이어 20260814003878 꼴(12-05 dart_find_text: '2024-06-28 | 회사채 | AA | 한국신용평가 | (AAA ~ D) | 정기' — 평가사와 등급 범위가 다른 칸).
+# 둘째 표가 머리 없이 이어지는 것은 가설이라 시험용으로 만든 꼴
+HANKOOK_XML = ("<P>사. 신용평가에 관한 사항</P><TABLE><TR><TH>평가일</TH><TH>평가대상</TH><TH>신용등급</TH><TH>평가회사</TH><TH>등급범위</TH><TH>평가구분</TH></TR>"
+               "<TR><TE>2026-06-24</TE><TE>회사채</TE><TE>AA</TE><TE>한국기업평가</TE><TE>(AAA ~ D)</TE><TE>정기</TE></TR></TABLE>"
+               "<TABLE><TR><TE>2024-06-28</TE><TE>회사채</TE><TE>AA</TE><TE>한국신용평가</TE><TE>(AAA ~ D)</TE><TE>정기</TE></TR>"
+               "<TR><TE>2026-06-29</TE><TE>회사채</TE><TE>AA</TE><TE>한국신용평가</TE><TE>(AAA~D)</TE><TE>정기</TE></TR></TABLE>"
+               "<P>III. 재무에 관한 사항</P><TABLE><TR><TE>2026-03-01</TE><TE>회사채</TE><TE>AA</TE><TE>한국기업평가</TE></TR></TABLE>")   # 떨어진 다른 표는 안 읽음
+
+
+class Markup3(unittest.TestCase):
+    def test_headless_continuation_table(self):
+        rows = [(r["date"], r["grade"], r["agency"], r["kind"]) for r in rh.parse_rows_markup(HANKOOK_XML)]
+        self.assertEqual(rows, [("2026-06-24", "AA", "한기평", "정기"), ("2024-06-28", "AA", "한신평", "정기"), ("2026-06-29", "AA", "한신평", "정기")])
+
+
 class Markup2(unittest.TestCase):
     def rows(self, x):
         return [(r["date"], r["cat"], r["grade"], r["outlook"], r["agency"], r["kind"]) for r in rh.parse_rows_markup(x)]
