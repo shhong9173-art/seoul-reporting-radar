@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T12:51:43.554061+00:00",
+  "generatedAt": "2026-12-05T13:15:26.448572+00:00",
   "items": [
     {
       "kind": "공시 미보도 숫자",
@@ -49,9 +49,9 @@
           "globalBeat": false,
           "beatCompanies": [],
           "globalPitch": false,
-          "translationVersion": 4,
           "summaryTranslationStatus": "no_summary",
-          "translationCacheUsed": false,
+          "translationVersion": 4,
+          "translationCacheUsed": true,
           "numbersNotInSource": [],
           "firstSeen": "2026-12-05T21:51:20+09:00",
           "checkTerms": [],
@@ -101,12 +101,43 @@
       ],
       "qualityGate": "pass",
       "qualityReason": "숫자·복수 근거·사업 변화·제목의 주장까지 모두 근거로 확인된 후보"
+    },
+    {
+      "kind": "전략 변화",
+      "score": 90,
+      "headline": "포스코, 수주 늘자 57% 투자…생산능력 확충이 관건",
+      "why": "한 회사에서 서로 다른 사업 신호가 동시에 움직여 단일 뉴스보다 전략 변화로 볼 근거가 있는 후보.",
+      "lines": [
+        "최근 30일 가격·원가, 생산 신호가 동시에 확인됨",
+        "토요경제: [단독] 현대제철·포스코, 美 열연강판 덤핑마진율 상승…현대제철 두 배 육박 - 토요경제",
+        "아이뉴스24: 리튬값 5월 고점서 57% 하락⋯포스코, 아르헨 2공장에 거는 기대 - 아이뉴스24",
+        "기존 사업계획·공시 수치와 실제 투자·생산·수주 흐름을 대조",
+        "경쟁사 현대제철와 투자·생산·수주 속도를 비교"
+      ],
+      "questions": [
+        "기존 중장기 계획에서 무엇이 실제로 달라졌나?",
+        "경쟁사와 비교해 무엇이 다른가?",
+        "투자 확대가 매출·생산능력·수익성으로 이어지는가?"
+      ],
+      "company": "포스코",
+      "category": "철강",
+      "numbers": [],
+      "sources": [
+        "토요경제",
+        "아이뉴스24"
+      ],
+      "competitors": [
+        "현대제철"
+      ],
+      "global": [],
+      "qualityGate": "pass",
+      "qualityReason": "숫자·복수 근거·사업 변화·제목의 주장까지 모두 근거로 확인된 후보"
     }
   ],
   "note": "오늘 파볼 것: 공시 미보도 숫자·전략 변화·글로벌→국내 연결을 우선 선별. 기사화 전 원문 확인 필요.",
   "qualityGate": {
     "input": 5,
-    "output": 1,
+    "output": 2,
     "rule": "구체적 숫자+복수 근거+사업 변화+제목 주장과 근거의 일치성+인과관계 검증"
   }
 }
