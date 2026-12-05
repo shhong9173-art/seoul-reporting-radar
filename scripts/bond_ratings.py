@@ -255,7 +255,8 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, previous=Non
                       "정정·발행조건확정 신고서는 원본과 등급이 같아 읽지 않는다.",
                       "앞 신고서와 다르면 '바뀜'으로만 적는다 — 이유는 평가사 보고서·회사 확인.",
                       "평가사 누리집은 읽지 않는다(한국신용평가 robots.txt가 자동 수집 금지, 12-04).",
-                      "조회 실패·원문 미확인은 0건이 아니다."]}
+                      "조회 실패·원문 미확인은 0건이 아니다.",
+                      "정기보고서 '신용평가에 관한 사항' 표(최근 3년, 반기·사업보고서 — 분기보고서는 빼기도 함)로 회사채를 안 낸 사이 평가도 본다(history)."]}
 
 
 def main():
@@ -273,9 +274,23 @@ def main():
     doc = build(key, codes=codes, previous=previous)
     if missing:
         doc["unresolvedCompanies"] = missing
+    # 12-05: 정기보고서 '신용평가에 관한 사항' 표(최근 3년 평가 내역 — 회사채를 안 낸 사이의 정기·수시 평가까지) — rating_history.py
+    if key and codes:
+        import requests
+        import rating_history as rh
+        from dart_counterparty_watch import documents, plain
+        doc["history"] = rh.build_history(key, codes=codes, get=requests.get, documents=documents, plain=plain, now=dt.datetime.now(KST),
+                                          previous=(previous or {}).get("history"), show_name=bc.show_name)
+    elif (previous or {}).get("history"):
+        doc["history"] = previous["history"]
     moved = [f for f in doc["filings"] if f.get("change") in ("down", "up", "mixed", "outlook")]
     print(f"::notice title=bond-ratings::신고서 {len(doc['filings'])}건 · 등급 읽음 {sum(1 for f in doc['filings'] if f.get('ratings'))} · 바뀜 {len(moved)} · "
           + " · ".join(f"{c['source']} {c['status']}" for c in doc["checks"]))
+    if doc.get("history"):
+        hc = doc["history"]["companies"]
+        print(f"::notice title=rating-history::정기보고서 신용평가 표 {sum(1 for x in hc.values() if x.get('rows'))}곳 · 표 없음 {sum(1 for x in hc.values() if not x.get('rows'))}곳"
+              f" · 1년 안 변동 {sum(1 for x in hc.values() for c in x.get('changes') or [] if c['date'] >= (dt.date.today() - dt.timedelta(days=365)).isoformat())}건 · "
+              + " · ".join(f"{c['source']} {c['status']}" for c in doc["history"]["checks"]))
     if a.annotate_only:
         return 0
     if key and doc["checks"][0]["status"] != "ok" and len(doc["checks"][0].get("failed", [])) * 2 > max(1, len(codes)):
