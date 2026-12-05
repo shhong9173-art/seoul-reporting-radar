@@ -241,6 +241,16 @@ export function peerLines(v, { teams = new Set(), q = '', limit = 10, since = nu
 }
 
 export async function earnings(ctx, args) {
+  // 12-05: 표가 길어져(실적 비교 + 임원 보수 + 신용등급·신용평가 내역) 칸 하나만 볼 수 있게 — section=earnings|pay|ratings, 없으면 전부
+  const section = ['earnings', 'pay', 'ratings'].includes(args.section) ? args.section : '';
+  if (section === 'pay' || section === 'ratings') {
+    const limit = clampInt(args.limit, 1, 60, 40);
+    const q = args.company ?? args.q;
+    if (section === 'pay') return textResult(['공시 시즌 비교표 · 임원 보수 칸만(section=pay)', ...(await payLines(ctx, { teams: teamsFromParam(args.team), q, limit }))].join('\n'));
+    let rv = null;
+    try { rv = await fetchJson(ctx, RATING_PATH); } catch { rv = null; }
+    return textResult(['공시 시즌 비교표 · 신용등급·신용평가 내역 칸만(section=ratings)', ...ratingLines(rv, { q: q ?? '', limit })].join('\n'));
+  }
   let v;
   try { v = await fetchJson(ctx, 'digests/earnings_compare_latest.json'); } catch {
     return textResult('공시 시즌 비교표가 아직 없음(첫 수집 전 또는 실패) — 0이 아니라 미확인.', true);
@@ -284,6 +294,7 @@ export async function earnings(ctx, args) {
   }
   if (rows.length > shown) out.push(`… 남은 ${rows.length - shown}곳`);
   if (!rows.length) out.push('조건에 맞는 회사 없음.');
+  if (section === 'earnings') return textResult(out.join('\n'));
   out.push(...(await payLines(ctx, { teams, q: args.company ?? args.q, limit })));
   // 12-04: 회사채 증권신고서 신용등급(bond_ratings.py 공개 결과) — ratings.mjs
   let rv = null;

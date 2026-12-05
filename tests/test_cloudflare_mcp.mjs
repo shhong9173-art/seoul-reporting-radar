@@ -335,6 +335,14 @@ test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 �
     assert.match(rt, /\[신용등급 변동 · 출입처 회사채 증권신고서 · 최근 14일 접수\] 1건/);
     assert.ok(rt.indexOf('[신용등급 변동') < rt.indexOf('[A · '));
     assert.match((await call('earnings_compare', {})).text, /지급보증 사채\(비교 안 함\): 롯데케미칼 제64회 NICE AAA/);
+    // 12-05: 칸 하나만 — section=ratings는 실적 비교·임원 보수 없이, section=earnings는 신용등급 없이
+    const onlyR = (await call('earnings_compare', { section: 'ratings' })).text;
+    assert.match(onlyR, /^공시 시즌 비교표 · 신용등급·신용평가 내역 칸만\(section=ratings\)/);
+    assert.match(onlyR, /지급보증 사채\(비교 안 함\): 롯데케미칼 제64회 NICE AAA/);
+    assert.doesNotMatch(onlyR, /\[임원 보수|■ /);
+    const onlyE = (await call('earnings_compare', { section: 'earnings' })).text;
+    assert.doesNotMatch(onlyE, /\[신용등급|\[임원 보수/);
+    assert.match((await call('earnings_compare', { section: 'pay' })).text, /^공시 시즌 비교표 · 임원 보수 칸만\(section=pay\)\n+\[임원 보수/);
   } finally { delete VIEWS[RATING_PATH]; }
   assert.doesNotMatch((await call('radar_today', {}, PRIVATE())).text, /신용등급 변동/);
   assert.match((await call('earnings_compare', {})).text, /\[신용등급 · 회사채 증권신고서\] 결과 없음/);
