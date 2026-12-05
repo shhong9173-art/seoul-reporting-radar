@@ -87,9 +87,12 @@ export function historyLines(h, { q = '', limit = 40, nowMs = Date.now() } = {})
   const yearAgo = new Date(nowMs + KST - 365 * 86400000).toISOString().slice(0, 10);
   const cs = Object.entries(h.companies).filter(([c]) => has(q, c));
   const withRows = cs.filter(([, x]) => (x.rows ?? []).length);
-  const bad = (h.checks ?? []).filter((c) => c.status !== 'ok');
+  // 12-05: 회사로 거르면 그 회사의 실패·대기만(고려아연만 봤는데 '태광산업 파일 없음'이 함께 보였다)
+  const mine = (list) => (list ?? []).filter((f) => has(q, String(f).replace(/\(.*$/, '')));
+  const bad = (h.checks ?? []).filter((c) => c.status !== 'ok').map((c) => ({ ...c, failed: mine(c.failed), pending: mine(c.pending) }))
+    .filter((c) => !q || c.failed.length || c.pending.length);
   const out = [`\n[신용평가 내역 · 출입처 반기·사업보고서 '신용평가에 관한 사항'(최근 3년)] 표 읽음 ${withRows.length}곳 · 표 못 읽음·없음 ${cs.length - withRows.length}곳`
-    + `${bad.length ? ` · 미확인(0건 아님): ${bad.map((c) => `${c.source} ${c.status}${(c.failed ?? []).length ? ` ${c.failed.slice(0, 4).join(', ')}` : ''}${(c.pending ?? []).length ? ` 대기 ${c.pending.length}곳` : ''}`).join(' / ')}` : ''}`];
+    + `${bad.length ? ` · 미확인(0건 아님): ${bad.map((c) => `${c.source} ${c.status}${c.failed.length ? ` ${c.failed.slice(0, 4).join(', ')}` : ''}${c.pending.length ? ` 대기 ${c.pending.length}곳` : ''}`).join(' / ')}` : ''}`];
   const moved = [];
   for (const [c, x] of withRows) for (const ch of x.changes ?? []) if (ch.date >= yearAgo && ch.cat === '회사채') moved.push({ c, ch, x });
   moved.sort((a, b) => String(b.ch.date).localeCompare(String(a.ch.date)));
