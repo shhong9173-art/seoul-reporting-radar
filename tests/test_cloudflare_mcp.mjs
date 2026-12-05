@@ -1,6 +1,6 @@
 import { irNote } from '../cloudflare/trademarks.mjs';
 import { CAL_PATH, calendarLines, calendarRows, dayLabel } from '../cloudflare/calendar.mjs';
-import { RATING_PATH, ratingLines, ratingRecent, ratingTodayLines } from '../cloudflare/ratings.mjs';
+import { RATING_PATH, historyLines, ratingLines, ratingRecent, ratingTodayLines } from '../cloudflare/ratings.mjs';
 import { DAILY_TASKS, alertGaps, alertRuns, taskGap } from '../cloudflare/alert_health.mjs';
 import { chunkText } from '../cloudflare/dart_text.mjs';
 import test from 'node:test';
@@ -302,6 +302,26 @@ test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 �
   assert.doesNotMatch(e, /롯데케미칼 — /);   // 보증 사채 AAA를 회사 등급으로 쓰지 않는다
   assert.match(e, /등급 못 읽음·대기 1건: 포스코홀딩스 2026-10-23 원문 아직 안 읽음\(다음 실행\)/);
   assert.match(ratingLines(null).join(''), /\[신용등급 · 회사채 증권신고서\] 결과 없음\(첫 수집 전 또는 실패\) — 0이 아니라 미확인/);
+  // 12-05: 정기보고서 '신용평가에 관한 사항' 표(history)
+  const hist = { checks: [{ source: 'DART 정기보고서 목록(신용평가 내역)', status: 'ok', failed: [] }, { source: 'DART 정기보고서 원문(신용평가에 관한 사항)', status: 'partial', failed: [], pending: ['영풍'] }],
+    companies: {
+      LG화학: { rcept: '20260814002655', report: '반기보고서 (2026.06)', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814002655', rows: [{}],
+        latest: { 회사채: { NICE: { grade: 'AA+', outlook: '' }, 한기평: { grade: 'AA', outlook: '' }, 한신평: { grade: 'AA+', outlook: '' }, 'S&P': { grade: 'BBB', outlook: '' } } },
+        changes: [{ date: '2026-06-18', agency: '한기평', cat: '회사채', from: 'AA+', to: 'AA', kind: '정기평가', dir: 'down' },
+          { date: '2024-01-02', agency: '한신평', cat: '회사채', from: 'AAA', to: 'AA+', kind: '수시평가', dir: 'down' },
+          { date: '2026-05-01', agency: '한기평', cat: '단기', from: 'A1', to: 'A2+', kind: '수시평가', dir: 'other' }] },
+      롯데케미칼: { rcept: '20260313000001', report: '사업보고서 (2025.12)', url: 'https://x', rows: [{}], latest: { 회사채: { 한신평: { grade: 'AA-', outlook: '부정적' } } }, changes: [] },
+      영풍: { noTable: ['20260814000009'], note: '표 없음' } } };
+  const hl = historyLines(hist, { nowMs: NOW.getTime() }).join('\n');
+  assert.match(hl, /\[신용평가 내역 · 출입처 반기·사업보고서 '신용평가에 관한 사항'\(최근 3년\)\] 표 읽음 2곳 · 표 없음 1곳 · 미확인\(0건 아님\): DART 정기보고서 원문\(신용평가에 관한 사항\) partial 대기 1곳/);
+  assert.match(hl, /- 최근 1년 회사채 등급·전망 변동 1건/);   // 1년 밖·단기(기업어음)는 빼고
+  assert.match(hl, /  · 2026-06-18 LG화학 한기평 AA\+→AA\(하향, 정기평가\) — 반기보고서 \(2026\.06\)/);
+  assert.match(hl, /LG화학 — 회사채 NICE AA\+ · 한기평 AA · 한신평 AA\+ · S&P BBB 〔국내 평가사마다 등급 다름〕 · 반기보고서 \(2026\.06\) 기준/);
+  assert.match(hl, /롯데케미칼 — 회사채 한신평 AA-\(부정적\) · 사업보고서 \(2025\.12\) 기준/);
+  assert.doesNotMatch(hl, /롯데케미칼 — .*국내 평가사마다/);
+  assert.match(hl, /표 없음\(최근 정기보고서 3개 — 등급이 없는 회사일 수 있음\): 영풍/);
+  assert.match(historyLines(null).join(''), /\[신용평가 내역 · 정기보고서\] 결과 없음/);
+  assert.match(ratingLines({ ...v, history: hist }).join('\n'), /LG화학 — 회사채 NICE AA\+/);
   VIEWS[RATING_PATH] = v;
   try {
     const rt = (await call('radar_today', {}, PRIVATE())).text;

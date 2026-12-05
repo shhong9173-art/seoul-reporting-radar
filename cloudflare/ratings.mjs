@@ -57,6 +57,41 @@ export function ratingLines(v, { q = '', limit = 40 } = {}) {
   const left = fs.filter((f) => !Object.keys(f.ratings ?? {}).length);
   if (left.length) out.push(`등급 못 읽음·대기 ${left.length}건: ${left.slice(0, 5).map((f) => `${f.company} ${f.filed} ${f.note ?? ''}`.trim()).join(' / ')}`);
   if (!fs.length) out.push('조건에 맞는 신고서 없음(최근 400일 회사채 증권신고서 없음 또는 목록 미확인).');
+  out.push(...historyLines(v.history, { q, limit }));
   out.push(...(v.rules ?? []).map((r) => `규칙: ${r}`));
+  return out;
+}
+
+// 12-05: 정기보고서 '신용평가에 관한 사항' 표(rating_history.py) — 회사별 최근 회사채 등급(평가사별)과 1년 안 등급·전망 변동
+const DOMESTIC = new Set(['한기평', '한신평', 'NICE']);
+const DIR = { down: '하향', up: '상향', outlook: '전망 변경', other: '변경' };
+export function historyLines(h, { q = '', limit = 40, nowMs = Date.now() } = {}) {
+  if (!h || !h.companies) return ['\n[신용평가 내역 · 정기보고서] 결과 없음(첫 수집 전 또는 실패) — 0이 아니라 미확인'];
+  const yearAgo = new Date(nowMs + KST - 365 * 86400000).toISOString().slice(0, 10);
+  const cs = Object.entries(h.companies).filter(([c]) => has(q, c));
+  const withRows = cs.filter(([, x]) => (x.rows ?? []).length);
+  const bad = (h.checks ?? []).filter((c) => c.status !== 'ok');
+  const out = [`\n[신용평가 내역 · 출입처 반기·사업보고서 '신용평가에 관한 사항'(최근 3년)] 표 읽음 ${withRows.length}곳 · 표 없음 ${cs.length - withRows.length}곳`
+    + `${bad.length ? ` · 미확인(0건 아님): ${bad.map((c) => `${c.source} ${c.status}${(c.failed ?? []).length ? ` ${c.failed.slice(0, 4).join(', ')}` : ''}${(c.pending ?? []).length ? ` 대기 ${c.pending.length}곳` : ''}`).join(' / ')}` : ''}`];
+  const moved = [];
+  for (const [c, x] of withRows) for (const ch of x.changes ?? []) if (ch.date >= yearAgo && ch.cat === '회사채') moved.push({ c, ch, x });
+  moved.sort((a, b) => String(b.ch.date).localeCompare(String(a.ch.date)));
+  if (moved.length) {
+    out.push(`- 최근 1년 회사채 등급·전망 변동 ${moved.length}건(보고서에 적힌 평가 — 이유는 평가사 보고서·회사 확인)`);
+    for (const { c, ch, x } of moved.slice(0, 12)) out.push(`  · ${ch.date} ${c} ${ch.agency} ${ch.from}→${ch.to}(${DIR[ch.dir] ?? ch.dir}, ${ch.kind}) — ${x.report} ${x.url}`);
+  }
+  let shown = 0;
+  for (const [c, x] of withRows) {
+    if (shown >= limit) break;
+    const bond = x.latest?.['회사채'];
+    if (!bond) continue;
+    shown++;
+    const dom = Object.entries(bond).filter(([ag]) => DOMESTIC.has(ag));
+    const split = new Set(dom.map(([, r]) => r.grade)).size > 1;
+    out.push(`${c} — 회사채 ${Object.entries(bond).map(([ag, r]) => `${ag} ${r.grade}${r.outlook ? `(${r.outlook})` : ''}`).join(' · ')}`
+      + `${split ? ' 〔국내 평가사마다 등급 다름〕' : ''} · ${x.report} 기준`);
+  }
+  const none = cs.filter(([, x]) => !(x.rows ?? []).length).map(([c]) => c);
+  if (none.length) out.push(`표 없음(최근 정기보고서 3개 — 등급이 없는 회사일 수 있음): ${none.slice(0, 12).join('·')}`);
   return out;
 }
