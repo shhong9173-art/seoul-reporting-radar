@@ -26,7 +26,7 @@ import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_run
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { cleanOutput, cleanSummary, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
-import { roJosa, g2bLateDays, gbHint, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
+import { roJosa, g2bLateDays, gbHint, gbKoModels, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -4659,7 +4659,12 @@ test('출입처 외신 (global-beat): event words → B with press-check hint, n
   assert.deepEqual(gbHint('현대차', ['배터리'], undefined, '2026-12-01T07:28:00+09:00', '현대차, CATL 배터리 교체형 전기차 공개')?.must, ['CATL']);
   assert.deepEqual(gbHint('현대차', ['배터리', '공장'], undefined, '2026-12-01T07:28:00+09:00', '현대차, 배터리 공장 신설')?.terms, ['배터리', '공장']);
   // 12-06 운영: 「…전기차 가격 최대 하락 TOP 10…현대차 아이오닉 5」의 'TOP'을 고유어(필수어)로 잡아 "현대차 TOP 보조금" — 기사에 없어 늘 미보도
-  assert.equal(gbHint('현대차', ['보조금'], undefined, '2026-12-05T06:58:00+09:00', '세액공제 종료 이후 전기차 가격 최대 하락 TOP 10…현대차 아이오닉 5, 7350달러 절약 1위')?.must, undefined);
+  // 같은 항목이 'TOP' 대신 한국어 차명(아이오닉)을 필수어로 — "현대차 보조금"만으로는 국내 보조금 소진 기사가 붙었다(12-06 운영)
+  assert.deepEqual(gbHint('현대차', ['보조금'], undefined, '2026-12-05T06:58:00+09:00', '세액공제 종료 이후 전기차 가격 최대 하락 TOP 10…현대차 아이오닉 5, 7350달러 절약 1위')?.must, ['아이오닉']);
+  assert.deepEqual(gbKoModels('기아, 레이더 센서 단 쏘렌토·카니발 하이브리드 美 출시'), ['쏘렌토', '카니발']);
+  assert.deepEqual(gbKoModels('현대차 아틀라스 로봇, 포터 공장 투입'), []);
+  // 차명만 있고 넓은 낱말(배터리)뿐이어도 차명을 필수어로 대조한다
+  assert.deepEqual(gbHint('현대차', ['배터리'], undefined, '2026-12-01T07:28:00+09:00', '현대차, 코나 일렉트릭 배터리 교체 확대')?.must, ['코나']);
   assert.deepEqual(gbHint('현대차', ['MOU'], undefined, '2026-12-05T06:58:00+09:00', '현대차 HTWO 광저우, 수소 모빌리티 MOU 체결')?.must, ['HTWO']);
   assert.match(b, /출입처 외신 · 기아\n   외신 World Nuclear News 「기아, 3분기 인도량 늘려 투자」/);   // 화면에는 B 그대로
   // 규칙이 바뀌기 전 대조 결과('관련 보도 있음')는 쓰지 않는다 — 대조 낱말이 있는 항목의 결과는 그대로

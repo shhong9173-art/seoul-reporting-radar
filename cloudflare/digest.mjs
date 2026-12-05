@@ -271,6 +271,13 @@ const GB_LATIN_SKIP = new Set(['MOU', 'EV', 'EVS', 'SUV', 'SUVS', 'AI', 'ESS', '
   'TOP', 'BEST', 'NEW', 'NO']);
 export const gbNames = (koTitle) => [...new Set((String(koTitle ?? '').match(/[A-Za-z][A-Za-z0-9&-]*[A-Za-z0-9]/g) ?? [])
   .filter((w) => !GB_LATIN_SKIP.has(w.toUpperCase())))].slice(0, 3);
+// 한국어 제목의 차명도 고유어처럼 필수어(하나만 있으면 됨)로 쓴다. 12-06 운영: Electrek 「세액공제 종료 이후 전기차 가격 최대 하락 TOP 10…
+// 현대차 아이오닉 5, 7350달러 절약 1위」가 "현대차 보조금"으로 대조돼 「보조금 기다리나?…현대차·기아 11월 전기차 판매 '뚝'」(국내 보조금 소진)으로
+// '관련 보도 있음'. 흔한 낱말과 겹치는 차명(레이·포터·골프·파일럿·앙코르, 로봇 이름 아틀라스)은 뺀다.
+const GB_KO_MODELS = ['아이오닉', '코나', '팰리세이드', '싼타페', '싼타크루즈', '투싼', '쏘나타', '아반떼', '그랜저', '캐스퍼', '스타리아', '넥쏘', '베뉴',
+  '쏘렌토', '스포티지', '카니발', '셀토스', '니로', '텔루라이드', '모하비', '쏘울', '토레스', '액티언', '렉스턴', '코란도', '티볼리', '무쏘', '콜레오스',
+  '아르카나', '트랙스', '트레일블레이저'];
+export const gbKoModels = (koTitle) => GB_KO_MODELS.filter((m) => String(koTitle ?? '').includes(m)).slice(0, 2);
 
 // 회사 이름과 함께 쓰면 거의 모든 기사에 걸리는 낱말. 나라·고유어 없이 이 낱말뿐인 외신은 자동 대조하지 않는다(대조 안 함 — news_check로 직접).
 // 11-22 운영: Nikkei 「현대차·혼다, 하이브리드차 출격…전기차 투자 확대세」가 "현대차 투자"로 대조돼 「312조 영남권 메가프로젝트…현대차 투자 점검」·
@@ -280,7 +287,7 @@ export const gbNames = (koTitle) => [...new Set((String(koTitle ?? '').match(/[A
 // 그 업종 회사 이름과 함께면 거의 모든 기사에 걸린다
 const GB_BROAD = new Set(['투자', '관세', '배터리', '철강', '타이어', '태양광']);
 export const gbHint = (who, terms, country, published, koTitle = '') => {
-  const names = country ? [] : gbNames(koTitle);
+  const names = country ? [] : [...gbNames(koTitle), ...gbKoModels(koTitle)];
   if (!country && !names.length && terms.every((t) => GB_BROAD.has(t))) return undefined;
   const h = country ? hint(who, [terms[0], country, ...terms.slice(1)], [country], [country])
     : names.length ? hint(who, terms, [], names) : hint(who, terms);
