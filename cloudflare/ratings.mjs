@@ -71,7 +71,7 @@ export function historyLines(h, { q = '', limit = 40, nowMs = Date.now() } = {})
   const cs = Object.entries(h.companies).filter(([c]) => has(q, c));
   const withRows = cs.filter(([, x]) => (x.rows ?? []).length);
   const bad = (h.checks ?? []).filter((c) => c.status !== 'ok');
-  const out = [`\n[신용평가 내역 · 출입처 반기·사업보고서 '신용평가에 관한 사항'(최근 3년)] 표 읽음 ${withRows.length}곳 · 표 없음 ${cs.length - withRows.length}곳`
+  const out = [`\n[신용평가 내역 · 출입처 반기·사업보고서 '신용평가에 관한 사항'(최근 3년)] 표 읽음 ${withRows.length}곳 · 표 못 읽음·없음 ${cs.length - withRows.length}곳`
     + `${bad.length ? ` · 미확인(0건 아님): ${bad.map((c) => `${c.source} ${c.status}${(c.failed ?? []).length ? ` ${c.failed.slice(0, 4).join(', ')}` : ''}${(c.pending ?? []).length ? ` 대기 ${c.pending.length}곳` : ''}`).join(' / ')}` : ''}`];
   const moved = [];
   for (const [c, x] of withRows) for (const ch of x.changes ?? []) if (ch.date >= yearAgo && ch.cat === '회사채') moved.push({ c, ch, x });
@@ -91,7 +91,9 @@ export function historyLines(h, { q = '', limit = 40, nowMs = Date.now() } = {})
     out.push(`${c} — 회사채 ${Object.entries(bond).map(([ag, r]) => `${ag} ${r.grade}${r.outlook ? `(${r.outlook})` : ''}`).join(' · ')}`
       + `${split ? ' 〔국내 평가사마다 등급 다름〕' : ''} · ${x.report} 기준`);
   }
-  const none = cs.filter(([, x]) => !(x.rows ?? []).length).map(([c]) => c);
-  if (none.length) out.push(`표 없음(최근 정기보고서 3개 — 등급이 없는 회사일 수 있음): ${none.slice(0, 12).join('·')}`);
+  const unread = cs.filter(([, x]) => !(x.rows ?? []).length && x.unparsed !== undefined).map(([c, x]) => `${c} ${x.url ?? ''}`.trim());
+  if (unread.length) out.push(`표는 있는데 줄을 못 읽음(0건 아님 — 원문 확인): ${unread.slice(0, 8).join(' · ')}`);
+  const none = cs.filter(([, x]) => !(x.rows ?? []).length && x.unparsed === undefined).map(([c]) => c);
+  if (none.length) out.push(`표 없음(최근 반기·사업보고서 — 등급이 없는 회사일 수 있음): ${none.slice(0, 12).join('·')}`);
   return out;
 }

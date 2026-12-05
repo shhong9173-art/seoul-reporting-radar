@@ -1,5 +1,6 @@
 import datetime as dt
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -95,6 +96,38 @@ class Build(unittest.TestCase):
                              sleep=lambda *_: None)
         x = h["companies"]["롯데케미칼"]
         self.assertEqual((x["rcept"], x["noTable"]), ("20260313000003", ["20260814000003"]))
+
+    def test_slow_document_and_total_deadline(self):
+        # 12-05 첫 수동 실행이 원문 받다 25분 제한에 걸림 — 원문 하나는 DOC_SECONDS, 전체는 TOTAL_SECONDS
+        def get(url, params=None, **kw):
+            return Resp({"status": "000", "list": [{"rcept_no": f"2026081400000{params['corp_code']}", "report_nm": "반기보고서 (2026.06)"}]})
+        old = rh.DOC_SECONDS
+        rh.DOC_SECONDS = 1
+
+        def documents(_g, _k, rcept):
+            if rcept.endswith("1"):
+                time.sleep(3)          # 느린 원문 → 1초에 끊김
+            return [LG]
+        try:
+            h = rh.build_history("k", codes={"A": "1", "B": "2"}, get=get, documents=documents, plain=lambda t: t, now=NOW, sleep=lambda *_: None)
+        finally:
+            rh.DOC_SECONDS = old
+        self.assertEqual(h["checks"][1]["failed"], ["A(시간 초과)"])
+        self.assertEqual(h["companies"]["B"]["rcept"], "20260814000002")
+        ticks = iter([0, 0, rh.TOTAL_SECONDS + 1, rh.TOTAL_SECONDS + 2])
+        h = rh.build_history("k", codes={"A": "1", "B": "2"}, get=get, documents=lambda *_: [LG], plain=lambda t: t, now=NOW, sleep=lambda *_: None,
+                             clock=lambda: next(ticks))
+        self.assertEqual(h["checks"][1]["pending"], ["B"])
+        self.assertIn("A", h["companies"])
+
+    def test_section_without_readable_rows_is_not_no_table(self):
+        def get(url, params=None, **kw):
+            return Resp({"status": "000", "list": [{"rcept_no": "20260814000004", "report_nm": "반기보고서 (2026.06)"}]})
+        odd = "다. 신용평가에 관한 사항 당사는 최근 3년간 신용평가를 받은 사실이 있으며 내역은 별첨과 같습니다."
+        h = rh.build_history("k", codes={"X": "4"}, get=get, documents=lambda *_: [odd], plain=lambda t: t, now=NOW, sleep=lambda *_: None)
+        x = h["companies"]["X"]
+        self.assertEqual((x["rows"], x["note"]), ([], "표는 있는데 줄을 못 읽음 — 원문 확인"))
+        self.assertTrue(x["unparsed"].startswith("당사는 최근 3년간"))
 
     def test_budget_pending_keeps_previous(self):
         def get(url, params=None, **kw):
