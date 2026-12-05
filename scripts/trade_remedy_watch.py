@@ -1192,14 +1192,47 @@ FR232_TYPE = {"Presidential Document": "대통령 포고문·명령", "Rule": "�
 FR232_PARSER = "fr-232-v1"
 
 
-def fr_232(now, *, get=None, days=45):
-    """연방관보 'Section 232' 문서 중 대통령·BIS·ITA 것 {'YYYY-MM-DD 미국 관보 종류 — 제목 (기관)': 주소}, 오류."""
+# 12-06: 폴리실리콘 232조 HTSUS 정정 고시(2026-24712, 12-07 게재 — 온쇼어링 계획 승인 업체용 9903.45.51 신설)는 12-02 17:10(미 동부)
+# 사전 공개본에 올랐는데 레이더는 문서 API 목록에 뜬 12-06 02:53에야 봤다. 그 사이 토요경제가 「[단독] 한화큐셀·OCI홀딩스, 美 관세 면제
+# 구체화」(12-03)·「…美, 폴리실리콘 관세 면제 8일 접수」(12-05)를 썼다. 사전 공개본 목록(current.json — 게재 전 문서가 며칠씩 남는다)에서
+# 대통령·BIS·ITA 문서 중 제목이 232조 꼴인 것도 줄로 넣는다. 게재되면 문서 API 줄이 같은 문서 번호의 사전 공개본 줄 이름을 이어 받는다(알림 한 번).
+FR232_PI_AGENCIES = {"executive-office-of-the-president", "industry-and-security-bureau", "international-trade-administration"}
+FR232_PI_TITLE = re.compile(r"Section\s+232|Adjusting Imports|Harmonized Tariff Schedule|Proclamation\s+\d{4,5}|Inclusions?\s+(?:Process|Requests?)", re.I)
+FR_DOC_NO = re.compile(r"/(\d{4}-\d{4,6})(?:/|$|\.)")
+
+
+def fr232_pi(get):
+    """사전 공개본 목록의 232조 꼴 문서 → ([{번호·제목·종류·게재일·제출·주소·기관}], 오류)."""
+    try:
+        r = get(PI_API, headers={"User-Agent": UA, "Accept": "application/json"}, timeout=40)
+        if r.status_code != 200:
+            return [], f"사전 공개본 HTTP {r.status_code}"
+        res = r.json().get("results") or []
+    except Exception as e:  # noqa: BLE001
+        return [], f"사전 공개본 {type(e).__name__}"
+    out = []
+    for x in res:
+        slugs = {a.get("slug") for a in x.get("agencies") or [] if isinstance(a, dict)}
+        title = re.sub(r"\s+", " ", str(x.get("title") or x.get("toc_doc") or "")).strip()
+        if not x.get("document_number") or not (slugs & FR232_PI_AGENCIES) or not FR232_PI_TITLE.search(title) or FR232_SKIP.search(title):
+            continue
+        short = ("대통령" if "executive-office-of-the-president" in slugs else "상무부 BIS" if "industry-and-security-bureau" in slugs else "상무부 ITA")
+        out.append({"no": str(x["document_number"]), "title": title, "type": str(x.get("type") or ""), "pub": str(x.get("publication_date") or "")[:10],
+                    "filed": str(x.get("filed_at") or ""), "url": str(x.get("html_url") or "") or None, "short": short})
+    return out, None
+
+
+def fr_232(now, *, get=None, days=45, old=None):
+    """연방관보 'Section 232' 문서 중 대통령·BIS·ITA 것 {'YYYY-MM-DD 미국 관보 종류 — 제목 (기관)': 주소}, 오류.
+    사전 공개본 목록의 232조 꼴 문서도 넣는다(fr_232.pi_error: 사전 공개본만 못 읽음)."""
     if get is None:
         import requests
         get = requests.get
+    fr_232.pi_error = None
     since = (now - dt.timedelta(days=days)).date().isoformat()
     params = [("conditions[term]", '"Section 232"'), ("conditions[publication_date][gte]", since), ("order", "newest"), ("per_page", "100"),
-              ("fields[]", "title"), ("fields[]", "html_url"), ("fields[]", "publication_date"), ("fields[]", "type"), ("fields[]", "agency_names")]
+              ("fields[]", "title"), ("fields[]", "html_url"), ("fields[]", "publication_date"), ("fields[]", "type"), ("fields[]", "agency_names"),
+              ("fields[]", "document_number")]
     try:
         r = get(FR_API, params=params, headers={"User-Agent": UA, "Accept": "application/json"}, timeout=40)
     except Exception as e:  # noqa: BLE001
@@ -1212,7 +1245,13 @@ def fr_232(now, *, get=None, days=45):
         return None, "JSON 아님"
     if not isinstance(data.get("results"), list):
         return ({}, None) if data.get("count") == 0 else (None, "results 없음")
-    lines = {}
+    # 지난 실행의 사전 공개본 줄: 문서 번호 → 줄 이름
+    pi_keys = {}
+    for k, u in (old or {}).items():
+        m = FR_DOC_NO.search(str(u or ""))
+        if m and "사전 공개본" in k:
+            pi_keys[m.group(1)] = k
+    lines, seen = {}, set()
     for d in data["results"]:
         title = re.sub(r"\s+", " ", str(d.get("title") or "")).strip()
         agencies = ", ".join(d.get("agency_names") or [])
@@ -1220,7 +1259,17 @@ def fr_232(now, *, get=None, days=45):
             continue
         short = "대통령" if "President" in agencies else "상무부 BIS" if "Industry and Security" in agencies else "상무부 ITA"
         kind = FR232_TYPE.get(str(d.get("type") or ""), str(d.get("type") or "문서"))
-        lines[f"{str(d.get('publication_date') or '')[:10]} 미국 관보 {kind} — {title[:300]} ({short})"] = str(d.get("html_url") or "") or None
+        no = str(d.get("document_number") or "") or (FR_DOC_NO.search(str(d.get("html_url") or "")) or [None, ""])[1]
+        seen.add(no)
+        key = pi_keys.get(no) or f"{str(d.get('publication_date') or '')[:10]} 미국 관보 {kind} — {title[:300]} ({short})"
+        lines[key] = str(d.get("html_url") or "") or None
+    pi, fr_232.pi_error = fr232_pi(get)
+    for x in pi:
+        if x["no"] in seen:
+            continue
+        kind = FR232_TYPE.get(x["type"], x["type"] or "문서")
+        filed = re.sub(r"T(\d{2}:\d{2}).*", r" \1", x["filed"])[5:] if x["filed"] else "?"
+        lines[pi_keys.get(x["no"]) or f"{x['pub']} 미국 관보 {kind} — {x['title'][:300]} ({x['short']} · 사전 공개본 {filed} 미 동부 제출)"] = x["url"]
     return lines, None
 
 
@@ -1262,12 +1311,14 @@ def foreign_pages(pages, previous, now, *, get=None, sleep=time.sleep, relay_tok
             out.append(rec)
             continue
         if p.get("via") == "fr-232":
-            lines, err = fr_232(now, get=get)
+            lines, err = fr_232(now, get=get, old=old.get("lines"))
             if err:
                 rec.update(status="failed", error=err, lines=old.get("lines", {}), parser=old.get("parser"))
                 out.append(rec)
                 continue
-            rec.update(status="ok", lines=lines, checkedAt=now.isoformat(timespec="seconds"), parser=FR232_PARSER)
+            pi_err = getattr(fr_232, "pi_error", None)
+            rec.update(status="partial" if pi_err else "ok", lines=lines, checkedAt=now.isoformat(timespec="seconds"), parser=FR232_PARSER,
+                       **({"error": pi_err} if pi_err else {}))
             if old.get("parser") == FR232_PARSER:
                 for t in new_lines(lines, old.get("lines")):
                     events.append({"id": f"{p['id']}:{t[:80]}", "pageId": p["id"], "country": p["country"], "label": p["label"],
