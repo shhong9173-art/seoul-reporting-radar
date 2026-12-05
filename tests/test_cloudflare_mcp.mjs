@@ -353,6 +353,17 @@ test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로
   assert.match(t, /날짜를 못 읽은 일정 공시 1건\(원문 확인\): LG화학 「기업설명회\(IR\)개최\(안내공시\)」/);   // '아직 안 읽음'은 따로(12-04)
   assert.match(t, /원문 아직 안 읽은 일정 공시 1건 — 다음 실행에 읽는다/);
   assert.equal(calendarRows(cal, labor, NOW.getTime(), 'LG화학').rows.length, 0);
+  // 12-05: 노조 취재요청·기자회견 글의 일시·장소 — 이름이 제목에 있는 글만, 14일 안만
+  const union = { posts: [
+    { id: 'un:ce_B12:220909', board: '금속노조 보도자료/성명', title: '[취재요청] 현대차그룹사 3대 요구안 공표 기자회견', company: '현대차', companies: ['현대차', '기아'],
+      inTitle: true, url: 'https://www.kmwu.kr/bbs/board.php?bo_table=ce_B12&wr_id=220909', event: { date: '2026-10-27', time: '13:00 이후', place: '국회 본관 앞 계단' } },
+    { id: 'un:b:1', board: '금속노조 보도자료/성명', title: '[취재요청] 결의대회', company: '기아', inTitle: false, url: 'https://x', event: { date: '2026-10-28', time: '', place: '' } },
+    { id: 'un:b:2', board: '금속노조 보도자료/성명', title: '[취재요청] 현대차 기자회견', company: '현대차', inTitle: true, url: 'https://x', event: { date: '2026-11-20', time: '', place: '' } },
+    { id: 'un:b:3', board: '금속노조 보도자료/성명', title: '[성명] 현대차', company: '현대차', inTitle: true, url: 'https://x' }] };
+  const cu = calendarRows(cal, labor, NOW.getTime(), '', union);
+  assert.deepEqual(cu.rows.map((r) => r.id), ['union:un:ce_B12:220909', 'dart:1', 'labor:2026조정138:2026-10-29', 'mem:x:2026']);
+  assert.match(calendarLines(cu).join('\n'), /- 10-27\(화\) 13:00 이후 · 노조 일정 · 현대차·기아 · 금속노조 보도자료\/성명 「\[취재요청\] 현대차그룹사 3대 요구안 공표 기자회견」 · 장소 국회 본관 앞 계단 · 노조 발표 — 바뀔 수 있음 · https:\/\/www\.kmwu\.kr/);
+  assert.equal(calendarRows(cal, labor, NOW.getTime(), '기아', union).rows.map((r) => r.id).join(), 'union:un:ce_B12:220909');
   // 오래된 달력·일부 실패·못 읽음
   const stale = calendarLines(calendarRows({ ...cal, generatedAt: '2026-10-24T07:20:00+09:00',
     checks: [{ source: 'DART 출입처 공시 목록', status: 'partial', failed: ['기아(OSError)'] }] }, null, NOW.getTime())).join('\n');

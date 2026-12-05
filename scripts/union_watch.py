@@ -111,6 +111,48 @@ def parse_post(page):
 NEAR = 80   # 이름이 본문 앞부분(600자) 밖에만 있을 때 사건 낱말이 이 거리(앞뒤 글자 수) 안에 있어야 B
 HEAD = 600  # 사건 낱말을 찾는 본문 앞부분(tier_of) — 이름이 여기 안에 있으면 글의 주제로 본다
 
+# 12-05 일정 달력: 취재요청·기자회견·결의대회 글의 '■ 일시 : 2026년 11월 17일(화) 13시 이후 …', '■ 장소 : 국회 본관 앞 계단'
+# (금속노조 ce_B12 220909 실제 글, 12-05 열람)을 읽어 출입처 일정 달력에 노조 일정으로 넣는다. 노조 발표 일정이라 바뀔 수 있다
+MEETING = re.compile(r"취재\s*요청|기자\s*회견|결의\s*대회|집회|출정식|선포식|토론회|간담회|추모제|문화제")
+WHEN = re.compile(r"일\s*시\s*[:：]\s*(?:(\d{4})\s*[년.]\s*)?(\d{1,2})\s*[월.]\s*(\d{1,2})\s*일?\s*(?:\(\s*[월화수목금토일]\s*\))?\s*"
+                  r"(?:(오전|오후)\s*)?(?:(\d{1,2})\s*(?:시|:)\s*(?:(\d{1,2})\s*분?|(반))?)?")
+WHERE = re.compile(r"장\s*소\s*[:：]\s*([^■○□▶◆●※\n]{2,80})")
+WHERE_STOP = re.compile(r"\s(?:주\s*최|주\s*관|참\s*석|내\s*용|문\s*의|순\s*서|사\s*회)\s*[:：]|\s-\s")
+
+
+def event_of(title, body, posted):
+    """취재요청·기자회견 등 글이면 {'date','time','place'} — 일시를 못 읽으면 None. 연도가 없으면 게시일 연도(게시 달보다 6달 넘게 앞이면 다음 해)."""
+    if not MEETING.search(title or "") and not MEETING.search((body or "")[:200]):
+        return None
+    m = WHEN.search(body or "")
+    if not m:
+        return None
+    try:
+        py = int(str(posted or "")[:4])
+    except ValueError:
+        py = None
+    year = int(m.group(1)) if m.group(1) else py
+    if year is None:
+        return None
+    mon, day = int(m.group(2)), int(m.group(3))
+    if not m.group(1) and py and posted and mon < int(str(posted)[5:7] or 0) - 6:
+        year += 1
+    try:
+        d = dt.date(year, mon, day)
+    except ValueError:
+        return None
+    t = ""
+    if m.group(5):
+        h = int(m.group(5)) + (12 if m.group(4) == "오후" and int(m.group(5)) < 12 else 0)
+        mi = 30 if m.group(7) else int(m.group(6) or 0)
+        if 0 <= h < 24 and 0 <= mi < 60:
+            t = f"{h:02d}:{mi:02d}" + (" 이후" if re.match(r"\s*이후", (body or "")[m.end(): m.end() + 6]) else "")
+    pl = WHERE.search(body or "")
+    place = ""
+    if pl:
+        place = WHERE_STOP.split(pl.group(1))[0].strip(" ,·")[:40]
+    return {"date": d.isoformat(), "time": t, "place": place}
+
 
 def near_event(text, companies):
     """출입처 이름(본문 속 어느 자리든) 앞뒤 NEAR자 안에 사건 낱말이 있나."""
@@ -234,6 +276,9 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
             rec = {"id": pid, "board": label, "title": post["title"][:200], "date": post["date"], "companies": comps, "company": comps[0],
                    "tier": tier, "inTitle": bool(in_title), "excerpt": excerpt[:260], "url": f"{base}/bbs/board.php?bo_table={bo}&wr_id={wid}",
                    "firstSeen": stamp}
+            ev = event_of(post["title"], post["body"], post["date"])
+            if ev:
+                rec["event"] = ev
             known[pid] = rec
             if tier in ("A", "B"):
                 events.append({"id": pid, "tier": tier, "kind": "노조 성명·보도자료", "company": comps[0], "board": label, "title": rec["title"],
