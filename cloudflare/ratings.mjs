@@ -105,9 +105,14 @@ export function historyLines(h, { q = '', limit = 40, nowMs = Date.now() } = {})
     if (!catName) continue;
     const bond = x.latest[catName];
     shown++;
-    const dom = Object.entries(bond).filter(([ag]) => DOMESTIC.has(ag));
+    // 12-05: 고려아연 한기평 AA+는 2024-09-30 본평가가 마지막(그 뒤 한신평·NICE는 AA) — 1년 넘게 새 평가가 없는 평가사 등급은 날짜를 붙이고
+    // '평가사마다 다름' 판정에서 뺀다(오래된 등급과 새 등급을 견주면 엇갈림이 아니라 시차다)
+    const newest = Object.values(bond).map((r) => String(r.date ?? '')).sort().pop() ?? '';
+    const cut = newest ? new Date(Date.parse(newest.length === 7 ? `${newest}-01` : newest) - 365 * 86400000).toISOString().slice(0, 10) : '';
+    const stale = (r) => Boolean(cut && r.date && String(r.date) < cut);
+    const dom = Object.entries(bond).filter(([ag, r]) => DOMESTIC.has(ag) && !stale(r));
     const split = new Set(dom.map(([, r]) => r.grade)).size > 1;
-    out.push(`${c} — ${catName === '기업·해외' ? '기업신용' : catName} ${Object.entries(bond).map(([ag, r]) => `${ag} ${r.grade}${r.outlook ? `(${r.outlook})` : ''}`).join(' · ')}`
+    out.push(`${c} — ${catName === '기업·해외' ? '기업신용' : catName} ${Object.entries(bond).map(([ag, r]) => `${ag} ${r.grade}${r.outlook ? `(${r.outlook})` : ''}${stale(r) ? `(${String(r.date).slice(0, 7)} 뒤 평가 없음)` : ''}`).join(' · ')}`
       + `${split ? ' 〔국내 평가사마다 등급 다름〕' : ''}${(x.guaranteedGrades ?? []).length ? ` · 보증 사채로 보이는 ${x.guaranteedGrades.join('·')} 줄은 뺌` : ''} · ${x.report} 기준`);
   }
   const stated = cs.filter(([, x]) => x.noneStated).map(([c]) => c);
