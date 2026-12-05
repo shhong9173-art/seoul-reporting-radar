@@ -96,6 +96,19 @@ def tracked_industry_companies(title):
 
 
 
+# 12-06: 제목 줄임 이름은 색인 행에 정식 이름으로 적는다(SK이노 → SK이노베이션) — 회사별로 세는 화면이 둘로 나뉘지 않게
+INDEX_CANON={"SK이노":"SK이노베이션"}
+
+
+def index_companies(title):
+    out=[]
+    for c in tracked_industry_companies(title):
+        c=INDEX_CANON.get(c,c)
+        if c not in out:
+            out.append(c)
+    return out
+
+
 def _aware(value):
     if not isinstance(value,str) or len(value)>55:
         return None
@@ -263,7 +276,7 @@ def parse_observed_headlines(raw,window,*,now):
             continue
         # Only the original title can establish an industrial entity.
         # Avoid KIA hunger records, POSCO E&C construction and sports.
-        companies=tracked_industry_companies(title)
+        companies=index_companies(title)
         if not companies:
             stats["offBeatOrSport"]+=1
             continue
@@ -329,7 +342,7 @@ def parse_naver_headlines(items,*,now,known_titles=()):
         if not SCOOP_MARKER.search(title):
             stats["nonExclusive"]+=1
             continue
-        companies=tracked_industry_companies(title)
+        companies=index_companies(title)
         url=urllib.parse.urlsplit(link)
         if not companies or url.scheme not in ("https","http") or not url.hostname or len(title)>300 or len(link)>1200:
             stats["offBeatOrSport"]+=1

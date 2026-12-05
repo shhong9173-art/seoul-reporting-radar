@@ -319,6 +319,13 @@ class HistoricalExclusiveIndexTests(unittest.TestCase):
         self.assertEqual(tracked_industry_companies("[단독] T1 떠난 '도란' 최현준, 차기 행선지는 디플러스 기아 유력"),[])
         self.assertEqual(tracked_industry_companies("[단독] [2027대입] 대기업 계약학과 2026정시 입결.. 고대 스마트모빌리티(현대차)/한대 반도체(닉스)"),[])
         self.assertEqual(tracked_industry_companies("[단독] 기아, 美 조지아 공장 증설"),["기아"])
+        # 12-06 운영: 머니투데이 「[단독] SK이노, 연말 격려금 200% 쏜다…정유사 중 첫 임금교섭 타결」이 색인에 없었다(줄임 이름)
+        self.assertEqual(tracked_industry_companies("[단독] SK이노, 연말 격려금 200% 쏜다…정유사 중 첫 임금교섭 타결"),["SK이노"])
+        self.assertIn("롯데케미칼",tracked_industry_companies("[단독]SK이노·롯데케미칼 외부 해킹 피해…임직원 정보 유출"))
+        self.assertIn("SK이노",tracked_industry_companies("[단독]SK이노·롯데케미칼 외부 해킹 피해…임직원 정보 유출"))
+        from scripts.historical_exclusive_press_collector import index_companies
+        self.assertEqual(index_companies("[단독] SK이노베이션 업무 시스템 해킹"),["SK이노베이션"])     # 줄임 이름과 겹쳐도 한 번
+        self.assertEqual(index_companies("[단독] SK이노, 임금교섭 타결"),["SK이노베이션"])
 
     def test_corrupt_or_malicious_prior_history_never_overwritten_as_zero(self):
         a=parse_observed_headlines(rss(article()),WIN,now=NOW)[0][0]
