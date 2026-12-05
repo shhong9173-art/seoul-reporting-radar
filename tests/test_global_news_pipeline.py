@@ -225,6 +225,9 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertEqual(gc.check_terms("현대차, 20억달러 전기차 공장 한국에 오픈",["현대차"]),["공장","신설"])
         self.assertEqual(gc.check_terms("현대차, 판매 부진 속 한국에 신규 전기차 공장 개설",["현대차"]),["공장","신설"])
         self.assertEqual(gc.check_terms("현대차, 오픈AI와 공장 자동화 협력",["현대차"]),["공장"])          # 오픈AI는 개장이 아니다
+        self.assertEqual(gc.check_terms("현대차, 판매 부진 속 한국에 새 전기차 공장 열어",["현대차"]),["공장","신설"])
+        self.assertEqual(gc.check_terms("기아, 광주 공장 열고 EV5 생산",["기아"]),["공장","신설"])
+        self.assertEqual(gc.check_terms("현대차, 공장 노조와 새해 임금 협상 열어",["현대차"]),["공장","파업"])   # '공장 … 열어'가 붙어 있지 않으면 아니다
         self.assertEqual(gc.check_terms("현대차 울산 전기차 공장, 수출 수요에 대한 위험한 베팅?",["현대차"]),["공장"])
         self.assertEqual(gc.check_terms("금호타이어, 함평공장 100억원 보조금 신청",["금호타이어"]),["보조금","공장"])   # 11-23
 
