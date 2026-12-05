@@ -622,15 +622,51 @@ def pi_head(lines):
     return None, []
 
 
-def pi_documents(get, have):
+# 12-06: 12-03(목) 23:00 실행(미 동부 09:00)이 사전 공개본을 0건으로 봤다 — 그날 08:45 정규 제출된 「Certain Hot-Rolled Steel Flat
+# Products from the Republic of Korea」 예비 판정(2026-24664, 현대제철 2.95%·포스코 1.95%)은 이튿날 06:47 실행에야 잡혔고, 토요경제는
+# 12-03 23:27 「[단독] 현대제철·포스코, 美 열연강판 덤핑마진율 상승」을 썼다. 목록의 가장 늦은 제출 시각이 그날(평일) 08:45 정규 제출보다
+# 앞이면 아직 지난 호 목록이다 — 3분 뒤 다시(최대 세 번). 연방 공휴일엔 정규 제출이 없어 세 번 묻고 그대로 간다(오류로 적지 않는다).
+PI_RETRIES = 3
+PI_RETRY_SECONDS = 180
+
+
+def pi_regular_due(now):
+    """지금이 미 동부 평일 08:45(정규 사전 공개) 뒤면 그 시각, 아니면 None."""
+    from zoneinfo import ZoneInfo
+    et = now.astimezone(ZoneInfo("America/New_York"))
+    due = et.replace(hour=8, minute=45, second=0, microsecond=0)
+    return due if et.weekday() < 5 and et >= due else None
+
+
+def pi_newest(res):
+    times = []
+    for x in res:
+        try:
+            t = dt.datetime.fromisoformat(str(x.get("filed_at") or ""))
+        except ValueError:
+            continue
+        if t.tzinfo:
+            times.append(t)
+    return max(times) if times else None
+
+
+def pi_documents(get, have, now=None, sleep=None):
     """사전 공개본 가운데 무역 기관 문서이고 줄인 제목에 Korea가 든 것(문서 API에 아직 없는 번호만) → (문서 API와 같은 꼴의 줄, 오류)."""
-    try:
-        r = get(PI_API, headers={"User-Agent": UA, "Accept": "application/json"}, timeout=40)
-        if r.status_code != 200:
-            return [], f"사전 공개본 HTTP {r.status_code}"
-        res = r.json().get("results") or []
-    except Exception as e:  # noqa: BLE001
-        return [], f"사전 공개본 {type(e).__name__}"
+    due = pi_regular_due(now) if now and sleep else None
+    for attempt in range(PI_RETRIES + 1):
+        try:
+            r = get(PI_API, headers={"User-Agent": UA, "Accept": "application/json"}, timeout=40)
+            if r.status_code != 200:
+                return [], f"사전 공개본 HTTP {r.status_code}"
+            res = r.json().get("results") or []
+        except Exception as e:  # noqa: BLE001
+            return [], f"사전 공개본 {type(e).__name__}"
+        newest = pi_newest(res)
+        if not due or (newest and newest >= due) or attempt == PI_RETRIES:
+            break
+        print(f"사전 공개본 목록이 아직 지난 호(가장 늦은 제출 {newest.isoformat() if newest else '없음'}) — "
+              f"{PI_RETRY_SECONDS // 60}분 뒤 다시({attempt + 1}/{PI_RETRIES})")
+        sleep(PI_RETRY_SECONDS)
     out = []
     for x in res:
         no = x.get("document_number")
@@ -667,7 +703,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep):
     prev = {x["id"]: x for x in (previous or {}).get("federalRegister", []) if isinstance(x, dict) and x.get("id")}
     rows, budget, prior_budget, throttled = [], BODY_BUDGET, PRIOR_BUDGET, False
     listed = list(data.get("results") or [])
-    early, pi_err = pi_documents(get, {x.get("document_number") for x in listed})
+    early, pi_err = pi_documents(get, {x.get("document_number") for x in listed}, now=now, sleep=sleep)
     for x in listed + early:
         title = x.get("title") or ""
         pre = None   # 사전 공개본: 제목을 알려고 먼저 읽은 본문(아래에서 다시 받지 않는다)
