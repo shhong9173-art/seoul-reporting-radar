@@ -738,8 +738,10 @@ class FederalRegister232(unittest.TestCase):
     PAGE = {"id": "us-232", "country": "미국", "label": "미국 관보 232조", "via": "fr-232", "url": "https://www.federalregister.gov/documents/search"}
 
     @staticmethod
-    def get(docs):
+    def get(docs, pi=()):
         def g(url, params=None, **k):
+            if url == w.PI_API:
+                return type("R", (), {"status_code": 200, "json": lambda self=None: {"count": len(pi), "results": list(pi)}})()
             assert ("conditions[term]", '"Section 232"') in params
             return type("R", (), {"status_code": 200, "json": lambda self=None: {"count": len(docs), "results": docs}})()
         return g
@@ -769,6 +771,38 @@ class FederalRegister232(unittest.TestCase):
         _, ev2 = w.foreign_pages([self.PAGE], {"pages": pages}, now + dt.timedelta(days=3), get=self.get([new] + self.DOCS), sleep=lambda s: None)
         self.assertEqual([e["url"] for e in ev2], ["https://www.federalregister.gov/d/2026-9"])
         self.assertTrue(ev2[0]["text"].startswith("2026-12-03 미국 관보 대통령 포고문·명령 — Adjusting Imports of Electrical Transformers"))
+
+
+    def test_public_inspection_232_documents_come_early_and_alert_once_12_06(self):
+        # 12-06: 폴리실리콘 232조 HTSUS 정정 고시(2026-24712)는 12-02 17:10(미 동부) 사전 공개본에 올랐는데 문서 API 목록에는 12-06에야 떴다
+        now = dt.datetime(2026, 12, 2, 23, 0, tzinfo=dt.timezone.utc)
+        pages, _ = w.foreign_pages([self.PAGE], None, now, get=self.get(self.DOCS), sleep=lambda s: None)   # 기준선
+        poly = {"document_number": "2026-24712", "type": "Notice", "publication_date": "2026-12-07", "filed_at": "2026-12-02T17:10:00.000-05:00",
+                "title": "Harmonized Tariff Schedule of the United States: Clarifications for Duties Imposed by Presidential Proclamation 11052",
+                "html_url": "https://www.federalregister.gov/public-inspection/2026-24712/clarifications",
+                "agencies": [{"name": "Industry and Security Bureau", "slug": "industry-and-security-bureau"}]}
+        entity = {**poly, "document_number": "2026-24713", "title": "Additions to the Entity List"}                  # 수출 통제 — 232조 아님
+        hrs = {**poly, "document_number": "2026-24664", "title": "Antidumping or Countervailing Duty Investigations, Orders, or Reviews: Hot-Rolled Steel",
+               "agencies": [{"slug": "international-trade-administration"}]}                                         # 반덤핑 — 다른 감시
+        pages2, ev = w.foreign_pages([self.PAGE], {"pages": pages}, now + dt.timedelta(hours=1), get=self.get(self.DOCS, [poly, entity, hrs]), sleep=lambda s: None)
+        self.assertEqual([e["text"] for e in ev], ["2026-12-07 미국 관보 고시 — Harmonized Tariff Schedule of the United States: Clarifications for Duties "
+                                                   "Imposed by Presidential Proclamation 11052 (상무부 BIS · 사전 공개본 12-02 17:10 미 동부 제출)"])
+        self.assertEqual(pages2[0]["status"], "ok")
+        # 게재: 문서 API에 다른 제목으로 뜨면 사전 공개본 줄 이름을 이어 받는다 — 알림은 다시 안 나고 주소만 게재본으로
+        pub = {"title": "Notice of Clarifications to the Harmonized Tariff Schedule of the United States for Duties Imposed by Presidential Proclamation 11052",
+               "type": "Notice", "publication_date": "2026-12-07", "agency_names": ["Commerce Department", "Industry and Security Bureau"],
+               "html_url": "https://www.federalregister.gov/documents/2026/12/07/2026-24712/notice-of-clarifications", "document_number": "2026-24712"}
+        pages3, ev3 = w.foreign_pages([self.PAGE], {"pages": pages2}, now + dt.timedelta(days=4), get=self.get([pub] + self.DOCS, [poly]), sleep=lambda s: None)
+        self.assertEqual(ev3, [])
+        self.assertIn("https://www.federalregister.gov/documents/2026/12/07/2026-24712/notice-of-clarifications", pages3[0]["lines"].values())
+        self.assertEqual(sum("2026-24712" in str(u) for u in pages3[0]["lines"].values()), 1)
+        # 사전 공개본만 못 읽으면 '일부'(문서 API 줄은 그대로)
+        def bad(url, params=None, **k):
+            if url == w.PI_API:
+                return type("R", (), {"status_code": 503})()
+            return self.get(self.DOCS)(url, params)
+        pages4, _ = w.foreign_pages([self.PAGE], {"pages": pages3}, now + dt.timedelta(days=5), get=bad, sleep=lambda s: None)
+        self.assertEqual((pages4[0]["status"], pages4[0]["error"]), ("partial", "사전 공개본 HTTP 503"))
 
 
 class CanadaGazette(unittest.TestCase):
