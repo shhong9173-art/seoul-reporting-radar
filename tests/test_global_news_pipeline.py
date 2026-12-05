@@ -213,6 +213,12 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertEqual(gc.check_terms("현대차, 4억5천만달러 앨라배마 공장 투자해 신형 투싼 생산",["현대차"]),["공장","투자"])
         self.assertEqual(gc.check_terms("넥센타이어, 에코바디스 골드 3년 연속",["넥센타이어"]),[])          # 회사 이름에 든 '타이어'는 안 씀
         self.assertEqual(gc.check_terms("현대차, 영국서 신형 아이오닉 6 가격 공개",["현대차"]),[])
+        # 12-06: 회사 가격 조정은 사건 낱말 — 시장 가격 하락·가격 공개는 아님, 가격 기사에 붙은 보조금·세액공제는 배경이라 뺀다
+        self.assertEqual(gc.check_terms("현대차, 미국서 차값 올렸다…보조금 끊기자",["현대차"]),["가격 인상"])
+        self.assertEqual(gc.check_terms("포스코, 열연 가격 톤당 3만원 인상",["포스코"]),["가격 인상","철강"])
+        self.assertEqual(gc.check_terms("기아, 미국서 EV9 판매가 1000달러 내려",["기아"]),["가격 인하"])
+        self.assertEqual(gc.check_terms("세액공제 종료 이후 전기차 가격 최대 하락 TOP 10…현대차 아이오닉 5, 7350달러 절약 1위",["현대차"]),["보조금"])
+        self.assertEqual(gc.check_terms("중국산 철강 가격 하락에 포스코 실적 부진",["포스코"]),["철강"])
         # 11-23: 전고체가 잡히면 '배터리'는 빼고 전고체만 — "현대차 배터리"로 찾으면 다른 배터리 기사가 붙는다
         self.assertEqual(gc.check_terms("\"포기할 수 없다\" 현대차 R&D 수장, 전고체 배터리 베팅에 대해 언급하다",["현대차"]),["전고체"])
         self.assertEqual(gc.check_terms("현대차, 美 공장 배터리 조달 다변화",["현대차"]),["공장","배터리"])
