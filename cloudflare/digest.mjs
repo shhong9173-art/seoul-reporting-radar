@@ -692,10 +692,17 @@ function pageHint(e, added) {
     return names.length ? hint(who, names) : undefined;
   }
   if (!/\$\s?\d/.test(added)) return undefined;  // price lines; other wording changes (출시 시점·판매 상태) have no reliable search words
-  // 차종 목록 페이지는 가격 줄 근처 차명(국문으로)으로 찾는다 — 없으면 페이지 이름의 차명(아이오닉6 N 등)
+  // 차종 목록 페이지는 가격 줄 근처 차명(국문으로)으로 찾는다 — 없으면 페이지 이름의 차명(EV9 같은 영문, '현대차 미국 팰리세이드'의 국문)
+  // 12-06 운영: 아이오닉5·팰리세이드·싼타페 페이지 가격(+100달러)이 차명 없이 "현대차 가격 미국"으로 대조돼 「무뇨스 현대차 사장 "아반떼 가격 인하…"」로
+  // '관련 보도 있음' — 미국 전 차종 가격 변화가 다른 기사에 묻혔다. 차명을 필수어로 하고, 차명을 못 정하면 대조하지 않는다
   const near = Object.values(e.priceModels ?? {})[0];
-  const model = (near ? usRecallModels(near)[0] : undefined) ?? (/\b([A-Z]{1,4}\d{1,2}[A-Za-z]?)\b/.exec(String(e.label ?? '')) ?? [])[1];
-  return hint(e.company, [model, '가격', '미국']);
+  const labelKo = /미국\s+(.+)$/.exec(String(e.label ?? ''))?.[1]?.trim().replace(/\s+N$/, '');
+  const model = (near ? usRecallModels(near)[0] : undefined) ?? (/\b([A-Z]{1,4}\d{1,2}[A-Za-z]?)\b/.exec(String(e.label ?? '')) ?? [])[1]
+    ?? (labelKo && /^[가-힣]+\d{0,2}$/.test(labelKo) ? labelKo : undefined);
+  if (!model) return undefined;
+  const h = hint(e.company, [model, '가격', '미국'], [], [model]);
+  const spaced = model.replace(/([가-힣])(\d)/, '$1 $2');   // 기사는 '아이오닉 5'로도 쓴다
+  return spaced !== model ? { ...h, alts: { ...h.alts, [model]: [model, spaced] } } : h;
 }
 
 // DART report name as filed, without '[기재정정]' style prefixes — the review groups unsupported types by it.
