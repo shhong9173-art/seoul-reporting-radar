@@ -372,6 +372,20 @@ class BingNewest(unittest.TestCase):
         self.assertEqual((r["status"], len(calls)), ("failed", 1))   # 기본이 실패하면 최신순은 묻지 않는다
 
 
+class EarlierOnly(unittest.TestCase):
+    def test_evidence_all_well_before_the_filing_is_flagged_not_rejudged_12_06(self):
+        # 12-06 운영: 12-02 접수 현대모비스 대량보유(일반) 단서의 '관련 보도' 근거가 3월·2월 다른 지분 공시 기사뿐이었다
+        c = {"company": "현대모비스", "terms": ["주식등의대량보유상황", "일반"], "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261202000150"}
+        ev = [{"date": "2026-03-18", "title": "현대모비스 최대주주 기아, 현대모비스 주식등의 수 40주 감소"}, {"date": "2026-02-23", "title": "…"}]
+        self.assertEqual(s.earlier_only(c, ev), {"anchor": "2026-12-02", "latest": "2026-03-18"})
+        self.assertIsNone(s.earlier_only(c, ev + [{"date": "2026-11-30"}]))          # 문서 사흘 안 기사가 하나라도 있으면 아님
+        self.assertIsNone(s.earlier_only({**c, "url": None}, ev))                     # 문서 날짜를 모르면 아님
+        self.assertIsNone(s.earlier_only(c, []))
+        rows = [{"verdict": "관련 보도 있음", "earlierOnly": {"anchor": "2026-12-02", "latest": "2026-03-18"}}, {"verdict": "관련 보도 있음"}]
+        doc = s.report(rows, now=NOW, inputs={})
+        self.assertEqual((doc["counts"]["관련 보도 있음"], doc["earlierOnly"]), (2, 1))   # 판정 수는 그대로, 따로 센다
+
+
 class Screen(unittest.TestCase):
     def test_end_to_end_with_fake_channels_and_counts_only_log(self):
         rss_empty = b"<rss><channel></channel></rss>"
