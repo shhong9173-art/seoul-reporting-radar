@@ -186,5 +186,71 @@ class Build(unittest.TestCase):
         self.assertTrue(any(e["id"] == "mem:park-taejoon:2026" for e in doc["events"]))
 
 
+class Establishment(unittest.TestCase):
+    # 12-06: DART 기업개황 설립일 → 5·10단위 '법인 설립 n주년'만. 현대모비스 사업보고서(20260309001878) '설립일자 1977년 6월 25일'
+    def fake(self, bodies, fail=()):
+        asked = []
+
+        def get(url, params=None, **kw):
+            if url == bc.COMPANY_API:
+                asked.append(params["corp_code"])
+                if params["corp_code"] in fail:
+                    raise OSError("down")
+                return Resp(bodies[params["corp_code"]])
+            return Resp({"status": "013"})
+        return get, asked
+
+    BODIES = {"00164788": {"status": "000", "corp_name": "현대모비스", "est_dt": "19770625"},
+              "00126380": {"status": "000", "corp_name": "롯데케미칼", "est_dt": "19760316"},   # 손으로 넣은 창립(1976)과 같은 해 → 겹쳐 적지 않음
+              "00111111": {"status": "000", "corp_name": "어느회사", "est_dt": "19840101"},     # 2027년 43·2028년 44주년 — 5·10단위 아님
+              "00222222": {"status": "000", "corp_name": "빈회사", "est_dt": ""}}
+    CODES = {"현대모비스": "00164788", "롯데케미칼": "00126380", "어느회사": "00111111", "빈회사": "00222222"}
+
+    def test_round_establishment_only_and_manual_same_year_skipped(self):
+        get, asked = self.fake(self.BODIES)
+        doc = bc.build("k", now=NOW, get=get, sleep=lambda s: None, codes=self.CODES, spec=SPEC, documents=lambda *a: [])
+        est = [e for e in doc["events"] if e["id"].startswith("est:")]
+        self.assertEqual([(e["id"], e["date"], e["title"], e["nLabel"], e["round"]) for e in est],
+                         [("est:00164788:2027", "2027-06-25", "현대모비스 법인 설립", "50주년", True)])
+        self.assertIn("창립기념일과 다를 수 있음", est[0]["detail"])
+        self.assertEqual(est[0]["source"], bc.EST_SOURCE)
+        chk = next(c for c in doc["checks"] if c["source"] == "DART 기업개황(법인 설립일)")
+        self.assertEqual((chk["status"], chk["asked"], chk["noDate"]), ("ok", 4, ["빈회사"]))
+        self.assertEqual(doc["established"]["00164788"]["estDt"], "1977-06-25")
+        self.assertEqual(doc["status"], "complete")
+        self.assertIn("est:00164788:2027", {e["id"] for e in doc["events"]})
+        self.assertEqual(doc["checks"][0]["source"], "DART 출입처 공시 목록")   # main()이 보는 첫 점검 줄은 그대로
+
+    def test_cache_failure_and_no_key(self):
+        get, asked = self.fake(self.BODIES)
+        first = bc.build("k", now=NOW, get=get, sleep=lambda s: None, codes=self.CODES, spec=SPEC, documents=lambda *a: [])
+        get2, asked2 = self.fake(self.BODIES)
+        bc.build("k", now=NOW, get=get2, sleep=lambda s: None, codes=self.CODES, spec=SPEC, documents=lambda *a: [], previous=first)
+        self.assertEqual(asked2, [])                                         # 석 달 안엔 다시 안 묻는다
+        later = NOW + dt.timedelta(days=bc.EST_REFRESH_DAYS + 1)
+        get3, asked3 = self.fake(self.BODIES, fail=("00164788",))
+        third = bc.build("k", now=later, get=get3, sleep=lambda s: None, codes=self.CODES, spec=SPEC, documents=lambda *a: [], previous=first)
+        chk = next(c for c in third["checks"] if c["source"] == "DART 기업개황(법인 설립일)")
+        self.assertEqual((chk["status"], chk["failed"]), ("partial", ["현대모비스(OSError)"]))
+        self.assertEqual(third["established"]["00164788"]["estDt"], "1977-06-25")   # 실패해도 앞서 받은 설립일은 지킨다
+        self.assertEqual(third["status"], "partial")
+        nokey = bc.build("", now=NOW, spec=SPEC, previous=first, codes=self.CODES, documents=lambda *a: [])
+        self.assertIn("est:00164788:2027", {e["id"] for e in nokey["events"]})
+        self.assertEqual(next(c for c in nokey["checks"] if c["source"] == "DART 기업개황(법인 설립일)")["status"], "unset")
+
+    def test_dart_error_status_is_failure_not_missing_date(self):
+        get, _ = self.fake({**self.BODIES, "00164788": {"status": "020", "message": "요청 제한 초과"}})
+        doc = bc.build("k", now=NOW, get=get, sleep=lambda s: None, codes=self.CODES, spec=SPEC, documents=lambda *a: [])
+        chk = next(c for c in doc["checks"] if c["source"] == "DART 기업개황(법인 설립일)")
+        self.assertEqual(chk["failed"], ["현대모비스(DART 020)"])
+        self.assertNotIn("현대모비스", chk["noDate"])
+        self.assertNotIn("00164788", doc["established"])
+
+    def test_gscaltex_founding_day(self):
+        ev = {e["id"]: e for e in bc.fixed_events(SPEC, NOW.date())}
+        g = ev["fnd:gscaltex:2027"]
+        self.assertEqual((g["date"], g["nLabel"], g["round"], g["company"]), ("2027-05-19", "60주년", True, "GS칼텍스"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -405,6 +405,14 @@ test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로
   assert.match(t, /- 10-29\(목\) 14:00 · 노동위 · SK이노베이션 · 중앙노동위원회 2차조정회의 · 사건 2026조정138/);
   assert.match(t, /- 11-05\(목\) · 기일 · 포스코홀딩스·포스코 · 어느 명예회장 기일 15주기〔5·10단위〕/);
   assert.match(t, /다가오는 5·10단위: 2027-03-27 LG그룹 창립기념일 80주년/);
+  // 12-06: DART 설립일의 '법인 설립 n주년' — 다가오는 5·10단위는 6개까지, 넘치면 '외 n건'
+  const many = { ...cal, events: [...cal.events, ...[1, 2, 3, 4, 5, 6].map((i) => ({ id: `est:0000000${i}:2027`, date: `2027-0${i}-15`, kind: '설립',
+    company: `회사${i}`, title: `회사${i} 법인 설립`, nLabel: `${i * 5}주년`, round: true, url: '', source: 'DART 기업개황 설립일(법인 등기)',
+    detail: '법인 설립일 1977-06-25 — 회사가 기념하는 창립기념일과 다를 수 있음(분할 신설 법인은 분할일)' }))] };
+  const cm = calendarRows(many, labor, NOW.getTime());
+  assert.equal(cm.big.length, 6);
+  assert.match(calendarLines(cm).join('\n'), /다가오는 5·10단위: 2027-01-15 회사1 법인 설립 5주년 · .* 외 1건\(company로 좁히기\)/);
+  assert.match(calendarLines(cm).join('\n'), /기일·창립·법인 설립 n주년·공시 기한/);
   assert.match(t, /날짜를 못 읽은 일정 공시 1건\(원문 확인\): LG화학 「기업설명회\(IR\)개최\(안내공시\)」/);   // '아직 안 읽음'은 따로(12-04)
   assert.match(t, /원문 아직 안 읽은 일정 공시 1건 — 다음 실행에 읽는다/);
   assert.equal(calendarRows(cal, labor, NOW.getTime(), 'LG화학').rows.length, 0);

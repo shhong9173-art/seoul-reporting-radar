@@ -1,11 +1,12 @@
 {
  "schema": "beat_calendar_fixed/v1",
- "updated": "2026-12-04",
+ "updated": "2026-12-06",
  "rules": [
   "줄마다 출처(source)가 있다 — 회사 누리집·보도자료·기사에서 날짜를 확인한 것만 넣는다.",
   "출처끼리 날짜가 엇갈리면 넣지 않고 excluded에 이유를 적는다(회사 확인 뒤 넣는다).",
   "기일은 고인이 세상을 떠난 날, 창립은 회사가 기념하는 창립기념일이다(법인 등기일과 다를 수 있다).",
-  "year가 있으면 n주기·n주년을 계산하고, 5·10단위는 표시한다."
+  "year가 있으면 n주기·n주년을 계산하고, 5·10단위는 표시한다.",
+  "법인 설립 n주년(5·10단위)은 beat_calendar.py가 DART 기업개황 설립일에서 따로 만든다 — 여기 적은 창립기념일과 같은 해 설립이면 겹쳐 적지 않는다."
  ],
  "events": [
   {"id": "mem:jung-juyung", "kind": "기일", "month": 3, "day": 21, "year": 2001, "title": "정주영 현대 창업회장 기일",
@@ -50,7 +51,10 @@
    "companies": ["LS", "LS전선", "LS일렉트릭", "LS MnM"], "note": "2003년 출범, 창립기념일은 공정위 계열 분리 승인일(11월 11일)로 정했다",
    "source": "https://www.inews24.com/view/1538001"},
   {"id": "fnd:hanwha", "kind": "창립", "month": 10, "day": 9, "year": 1952, "title": "한화그룹 창립기념일",
-   "companies": ["한화솔루션"], "source": "https://biz.newdaily.co.kr/site/data/html/2023/10/10/2023101000069.amp.html"}
+   "companies": ["한화솔루션"], "source": "https://biz.newdaily.co.kr/site/data/html/2023/10/10/2023101000069.amp.html"},
+  {"id": "fnd:gscaltex", "kind": "창립", "month": 5, "day": 19, "year": 1967, "title": "GS칼텍스 창립기념일",
+   "companies": ["GS칼텍스"], "note": "1967년 5월 19일 호남정유(Honam Oil Refinery)로 설립",
+   "source": "https://gscaltex.com/en/Company/History"}
  ],
  "deadlines": [
   {"id": "law:annual", "periodEnd": "12-31", "days": 90, "title": "사업보고서 제출 기한(12월 결산)",

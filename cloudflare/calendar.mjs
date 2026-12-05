@@ -40,14 +40,16 @@ export function calendarRows(cal, labor, nowMs, q = '', union = null) {
       title: `${y.board} 「${y.title}」${ev.place ? ` · 장소 ${ev.place}` : ''}`, detail: '', url: y.url ?? '', source: '노조 발표 — 바뀔 수 있음', from: 'union' });
   }
   rows.sort((a, b) => `${a.date} ${a.time || '99:99'}`.localeCompare(`${b.date} ${b.time || '99:99'}`) || String(a.kind).localeCompare(String(b.kind)));
-  // 다가오는 5·10단위 주년(달력 범위 밖, 1년 안) — 기획 기사 준비용
+  // 다가오는 5·10단위 주년(달력 범위 밖, 1년 안) — 기획 기사 준비용. 12-06: DART 설립일의 '법인 설립 n주년'(5·10단위만)이 더해져 6개까지
   const yearEnd = addDays(today, 365);
-  const big = missing ? [] : cal.events.filter((e) => e.round && e.date > last && e.date <= yearEnd && has(q, e.company, e.title)).slice(0, 4);
+  const bigAll = missing ? [] : cal.events.filter((e) => e.round && e.date > last && e.date <= yearEnd && has(q, e.company, e.title))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));   // 날짜순(앞의 6개만 보이므로)
+  const big = bigAll.slice(0, 6);
   // 12-04: '원문 아직 안 읽음'(실행당 원문 예산)은 날짜를 못 읽은 것과 따로 센다
   const waiting = (f) => String(f.note ?? '').startsWith('원문 아직 안 읽음');
   const undated = missing ? [] : (cal.filingEvents ?? []).filter((f) => !f.date && !waiting(f) && has(q, f.company, f.report));
   const pending = missing ? 0 : (cal.filingEvents ?? []).filter((f) => !f.date && waiting(f) && has(q, f.company, f.report)).length;
-  return { rows, big, undated, pending, missing, ageH, today, last, checks: missing ? [] : cal.checks ?? [] };
+  return { rows, big, bigMore: bigAll.length - big.length, undated, pending, missing, ageH, today, last, checks: missing ? [] : cal.checks ?? [] };
 }
 
 function rowLine(r) {
@@ -63,12 +65,12 @@ export function calendarLines(c, { limit = 12 } = {}) {
   if (c.missing) return [`\n[앞으로 ${CAL_DAYS}일 · 출입처 일정] 달력 자료 없음(첫 수집 전이거나 읽기 실패) — 일정이 없다는 뜻이 아니라 미확인`];
   const stale = Number.isFinite(c.ageH) && c.ageH > 36 ? ` · ⚠ 달력 수집 ${Math.round(c.ageH)}시간 전 — 그 뒤 낸 공시 일정은 빠졌을 수 있음` : '';
   const bad = c.checks.filter((x) => x.status !== 'ok');
-  const out = [`\n[앞으로 ${CAL_DAYS}일 · 출입처 일정 · ${dayLabel(c.today)}~${dayLabel(c.last)}] ${c.rows.length}건 — 기일·창립 n주년·공시 기한·공시에 적힌 IR·실적 발표·주총·노동위 회의·노조 기자회견(바뀌거나 미뤄질 수 있음)${stale}`];
+  const out = [`\n[앞으로 ${CAL_DAYS}일 · 출입처 일정 · ${dayLabel(c.today)}~${dayLabel(c.last)}] ${c.rows.length}건 — 기일·창립·법인 설립 n주년·공시 기한·공시에 적힌 IR·실적 발표·주총·노동위 회의·노조 기자회견(바뀌거나 미뤄질 수 있음)${stale}`];
   if (bad.length) out.push(`   미확인(0건 아님): ${bad.map((x) => `${x.source} ${x.status}${(x.failed ?? []).length && Array.isArray(x.failed) ? `(${x.failed.slice(0, 4).join(', ')})` : ''}${x.error ? `(${x.error})` : ''}`).join(' · ')}`);
   if (!c.rows.length) out.push('없음');
   for (const r of c.rows.slice(0, limit)) out.push(rowLine(r));
   if (c.rows.length > limit) out.push(`… 남은 ${c.rows.length - limit}건(company로 좁히기)`);
-  if (c.big.length) out.push(`   다가오는 5·10단위: ${c.big.map((e) => `${e.date} ${e.title} ${e.nLabel}`).join(' · ')}`);
+  if (c.big.length) out.push(`   다가오는 5·10단위: ${c.big.map((e) => `${e.date} ${e.title} ${e.nLabel}`).join(' · ')}${c.bigMore ? ` 외 ${c.bigMore}건(company로 좁히기)` : ''}`);
   if (c.pending) out.push(`   원문 아직 안 읽은 일정 공시 ${c.pending}건 — 다음 실행에 읽는다(그 일정은 아직 이 칸에 없을 수 있음)`);
   if (c.undated.length) out.push(`   날짜를 못 읽은 일정 공시 ${c.undated.length}건(원문 확인): ${c.undated.slice(0, 3).map((f) => `${f.company} 「${f.report}」(${f.filed}) ${f.url}`).join(' · ')}`);
   return out;
