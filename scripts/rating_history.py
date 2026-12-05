@@ -20,12 +20,12 @@ import time
 LIST_API = "https://opendart.fss.or.kr/api/list.json"
 UA = {"User-Agent": "seoul-reporting-radar (newsroom research; rating history)"}
 DOC_BUDGET = 45          # 한 실행에 여는 반기·사업보고서 원문(접수번호가 같으면 다시 안 연다) — 첫 실행 35곳+표 없는 곳 몇 개
-PARSER = 4   # 4(12-05 넷째 실행): 'AA-/안정적'(HL만도), 표 여러 개 모두, 표 앞 제목 '(1) 회사채'(기아), 칸 안 줄바꿈·붙은 값 풀기(현대제철). 3(12-05 셋째 실행): 원문 XML 표 칸으로 읽기(칸 안 &cr; 줄을 줄별로 — 현대제철·HL만도), 칸 내용으로 역할 나누기. 2(12-05): 표 머리로 칸 순서 읽기·평가사 목록·평정·'24.05·평가월·보증 사채 등급 빼기·원문 명시 없음. 현대차 꼴 — '사. 신용등급 내역 … (1) 신용평가 평가일 | 평가대상유가증권 등 | 신용등급 | 평가회사 | 평가구분 | 2024-01-25 | 기업신용등급(ICR) | BBB+(Positive) | S&P(미국) | 수시평가 | … 2024-04-01 | AAA(안정적) | NICE신용평가 | 정기평가'
+PARSER = 5   # 5(12-05 다섯째): 머리 없이 이어지는 표(바로 앞이 평가 표일 때 — 한국타이어 한신평·NICE 줄). 4(12-05 넷째 실행): 'AA-/안정적'(HL만도), 표 여러 개 모두, 표 앞 제목 '(1) 회사채'(기아), 칸 안 줄바꿈·붙은 값 풀기(현대제철). 3(12-05 셋째 실행): 원문 XML 표 칸으로 읽기(칸 안 &cr; 줄을 줄별로 — 현대제철·HL만도), 칸 내용으로 역할 나누기. 2(12-05): 표 머리로 칸 순서 읽기·평가사 목록·평정·'24.05·평가월·보증 사채 등급 빼기·원문 명시 없음. 현대차 꼴 — '사. 신용등급 내역 … (1) 신용평가 평가일 | 평가대상유가증권 등 | 신용등급 | 평가회사 | 평가구분 | 2024-01-25 | 기업신용등급(ICR) | BBB+(Positive) | S&P(미국) | 수시평가 | … 2024-04-01 | AAA(안정적) | NICE신용평가 | 정기평가'
              # (20260814003521) — 표 이름이 다르고, 같은 대상이 이어지면 대상 칸을 비워 둔다(합친 칸) → 앞 줄 대상을 이어받는다
 # 12-05 첫 수동 실행(47514239629)이 원문을 받다 25분 시간 제한에 걸려 아무것도 못 남겼다(바로 앞 push 실행은 같은 일을 3분 30초에 끝냄) —
 # 원문 하나에 DOC_SECONDS, 전체에 TOTAL_SECONDS를 넘기면 그 회사는 '대기'로 두고 다음 실행에 읽는다
 DOC_SECONDS = 90
-TOTAL_SECONDS = 600
+TOTAL_SECONDS = 900   # 12-05: 파서 판을 올리면 35곳을 다시 읽는데 600초로는 23곳쯤에서 끊겼다(워크플로 제한 25분 안)
 
 
 class _Late(Exception):
@@ -253,7 +253,11 @@ def parse_rows_markup(markup):
     m = SECTION.search(re.sub(r"<[^>]+>", "", markup[:3_000_000]))
     # 태그를 뺀 글에서 찾은 위치는 원문 위치와 다르다 — 대목 이름 앞뒤로 표를 찾되, 머리가 맞는 표만 쓴다
     found = []
+    prev_hit, prev_end = False, 0
     for tm in XTABLE.finditer(markup):
+        gap = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", markup[prev_end: tm.start()])).strip() if prev_hit else ""
+        near = prev_hit and len(gap) <= 60 and not re.search(r"[IVX]+\.|[가-하]\.\s|\d+\.\s", gap)   # 바로 붙은 표만(사이에 새 대목 제목이 없음)
+        prev_end = tm.end()
         t = tm.group(0)
         # 표 바로 앞 제목 '(1) 회사채'·'(2) 기업어음'(기아 — 대상 칸 없이 표마다 대상)
         before = re.sub(r"<[^>]+>", " ", markup[max(0, tm.start() - 300): tm.start()])
@@ -262,7 +266,12 @@ def parse_rows_markup(markup):
         head_i = next((i for i, cells in enumerate(rows) if (lambda h: H_DATE.search(h) and H_GRADE.search(h) and H_AGENCY.search(h) and not re.search(r"등급의\s*정의", h))(
             " ".join(" ".join(c) for c in cells))), None)
         if head_i is None:
-            continue
+            # 12-05 다섯째 실행: 한국타이어(20260814003878)는 한기평 줄만 읽혔다 — 한신평·NICE 줄이 머리 없는 다음 표로 이어지는 것으로 보인다(가설).
+            # 바로 앞 표가 평가 표였을 때만 머리 없는 표도 줄 단위로 읽는다(날짜·등급·평가사가 다 있는 줄만 남으므로 엉뚱한 표는 거의 안 걸린다)
+            if not near:
+                prev_hit = False
+                continue
+            head_i = -1
         out, last = [], ({"obj": cap[-1]} if cap else {})
         for cells in rows[head_i + 1:]:
             n = max((len(c) for c in cells), default=0)
@@ -292,6 +301,7 @@ def parse_rows_markup(markup):
                 obj = rec.get("obj", "")
                 out.append({"date": day.isoformat() if dm.group("d") else day.isoformat()[:7], "obj": obj, "cat": kind_of_obj(obj), "grade": grade,
                             "outlook": outlook, "agency": agency_of(rec["agency"]), "kind": re.sub(r"\s", "", rec.get("kind", "")).replace("평정", "평가")})
+        prev_hit = bool(out)
         found.extend(out)     # 12-05: 회사채·기업어음 표가 따로인 회사(한국타이어·한화솔루션) — 머리가 맞는 표는 모두
     if found:
         return found
