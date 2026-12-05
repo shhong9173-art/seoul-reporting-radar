@@ -167,6 +167,33 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class Events(unittest.TestCase):
+    # 12-05: 금속노조 ce_B12 220909 실제 글(12-05 열람)의 '■ 일시 : 2026년 11월 17일(화) 13시 이후 (…)', '■ 장소 : 국회 본관 앞 계단'
+    REAL = ("■ 제목 : 현대차그룹사 그룹사 3대 핵심 요구안 공표 및 65세 정년연장 입법 촉구 기자회견 ■ 일시 : 2026년 11월 17일(화) 13시 이후 "
+            "(금속노조 기자회견 종료 후) ■ 장소 : 국회 본관 앞 계단 ■ 주최 : 현대차그룹사 노조")
+
+    def test_event_of(self):
+        self.assertEqual(w.event_of("[취재요청] 현대차그룹사 그룹사 3대 핵심 요구안 공표 및 65세 정년연장 입법 촉구 기자회견", self.REAL, "2026-11-16T10:00:00+09:00"),
+                         {"date": "2026-11-17", "time": "13:00 이후", "place": "국회 본관 앞 계단"})
+        # 연도 없음·오후·반·해 넘김·장소 뒤 '- 주최'
+        self.assertEqual(w.event_of("[취재요청] 결의대회", "일시: 1월 8일(목) 오후 2시 반 장소: 울산공장 본관 앞 - 주최 지부", "2026-12-28T10:00"),
+                         {"date": "2027-01-08", "time": "14:30", "place": "울산공장 본관 앞"})
+        self.assertIsNone(w.event_of("[성명] 파업 지지", "일시 : 2026년 11월 17일", "2026-11-16"))      # 행사 글이 아니면 안 읽음
+        self.assertIsNone(w.event_of("[취재요청] 기자회견", "장소만 있음 ■ 장소 : 국회", "2026-11-16"))   # 일시 없으면 None
+        self.assertEqual(w.event_of("[취재요청] 기자회견", "■ 일시 : 11월 31일", "2026-11-16"), None)    # 없는 날짜
+
+    def test_run_stores_event(self):
+        lists = {"ce_B12": kmwu_list(["220884"]), "bodo": kctfu_list("bodo", ["468"]), "news": kctfu_list("news", ["972"]),
+                 "ce_B13": kmwu_list(["217654"], "ce_B13")}
+        get, _ = fake(lists)
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        posts = {**POSTS, ("ce_B12", "220909"): kmwu_post("[취재요청] 현대자동차 65세 정년연장 촉구 기자회견", self.REAL, "26-11-03 10:00")}
+        get2, _ = fake(dict(lists, ce_B12=kmwu_list(["220909", "220884"])), posts)
+        doc2 = w.run(NOW + dt.timedelta(hours=3), doc, get=get2, sleep=lambda s: None)
+        post = next(x for x in doc2["posts"] if x["id"] == "un:ce_B12:220909")
+        self.assertEqual(post["event"], {"date": "2026-11-17", "time": "13:00 이후", "place": "국회 본관 앞 계단"})
+
+
 class FollowUps(unittest.TestCase):
     def test_press_release_after_a_press_call_for_the_same_event_is_c(self):
         # 11-15~11-19 운영(금속노조 보도자료/성명, 제목 그대로): 같은 기자회견이 [취재요청]·[보도자료] 두 줄씩 B
