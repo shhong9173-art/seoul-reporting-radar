@@ -352,6 +352,21 @@ class HeadlineRule(unittest.TestCase):
         self.assertEqual(r["verdict"], "미보도 후보")
         self.assertTrue(r["evidence"][0]["why"].startswith("본문에만"))
 
+    def test_labor_result_story_uses_short_name_and_bargaining_words_12_06(self):
+        # 12-06 운영: 중노위 2차 조정(12-03) 다음 날 「[단독] SK이노, 연말 격려금 200% 쏜다…정유사 중 첫 임금교섭 타결」 — "SK이노베이션 조정 결과"로는 미보도 후보
+        alts = {"노사 교섭": ["노조", "노사", "임금교섭", "임단협", "단체교섭", "임금협상", "임협"],
+                "조정 결과": ["조정 중지", "조정중지", "조정 성립", "쟁의권", "파업", "타결", "잠정합의"]}
+        item = {"tier": "B", "watch": "노동위 회의(조정·심판)", "id": "labor:00:2026조정138:2026-12-03:result", "date": "2026-10-28T09:00:00+09:00",
+                "company": "SK이노베이션", "check": {"who": "SK이노베이션", "terms": ["노사 교섭", "조정 결과"], "alts": alts, "after": "2026-10-27"}}
+        story = art("[단독] SK이노, 연말 격려금 200% 쏜다…정유사 중 첫 임금교섭 타결", "2026-10-28",
+                    "SK이노베이션 노사가 2026년 임금교섭을 마무리했다.")
+        r = self.one(item, [story])
+        self.assertEqual(r["verdict"], "관련 보도 있음")
+        self.assertEqual(r["queries"][0], "SK이노베이션 노사 교섭")
+        # 줄임 이름만 있고 본문에 정식 이름이 없으면(다른 'SK이노…'일 수 있음) 제목 근거로 치지 않는다
+        r2 = self.one(item, [art("SK이노, 임금교섭 타결", "2026-10-28", "정유사 노사가 교섭을 마무리했다.")])
+        self.assertEqual(r2["verdict"], "미보도 후보")
+
     def test_generic_words_do_not_mark_a_price_change_covered(self):
         item = {"tier": "A", "watch": "해외 공식 페이지", "id": "p1", "date": "2026-10-28T06:31:10+09:00", "company": "현대차",
                 "check": {"who": "현대차", "terms": ["가격", "미국"], "alts": {"가격": ["가격", "판매가", "MSRP"], "미국": ["미국", "美"]}}}
