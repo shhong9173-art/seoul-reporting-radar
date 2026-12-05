@@ -490,6 +490,22 @@ class Governance(unittest.TestCase):
         v, best, _ = r.match({"title": "주주가치 높인다며 산 자사주…KG스틸, 임직원 보상에 쓴다", "companies": ["KG스틸"], "published": "2026-10-24T09:00:00+09:00"}, items)
         self.assertEqual((v, best["label"]), ("먼저 잡은 후보", "지분·자사주 변동"))
 
+    def test_labor_mediation_then_bargaining_scoop_12_06(self):
+        # 12-06 운영: 중노위 'SK이노베이션 등 7개사 노동쟁의 조정신청사건' 2차 조정(12-03) → 12-04 머니투데이 [단독] 임금교섭 타결(제목 'SK이노')
+        docs = {"kr-labor": {"events": [
+            {"id": "labor:00:2026조정138:2026-12-03", "tier": "A", "company": "SK이노베이션", "kind": "노동위 조정회의",
+             "text": "중앙노동위원회 2차조정회의 2026-12-03 14:00 · 사건 2026조정138 「에스케이이노베이션 주식회사 등 7개사 노동쟁의 조정신청사건」",
+             "detectedAt": "2026-11-27T17:50:00+09:00"}]}}
+        items = r.memory(docs, {})
+        art = {"title": "[단독] SK이노, 연말 격려금 200% 쏜다…정유사 중 첫 임금교섭 타결", "companies": ["SK이노"], "published": "2026-12-04T14:30:00+09:00"}
+        v, best, _ = r.match(art, items)
+        self.assertEqual((v, best["source"]), ("먼저 잡은 후보", "kr-labor"))
+        self.assertIn("노사·쟁의", best["why"])
+        late = dict(art, published="2026-12-20T14:30:00+09:00")                       # 회의 뒤 3주 — 개념 하나로는 잇지 않는다
+        self.assertEqual(r.match(late, items)[0], "같은 회사 항목만")
+        self.assertEqual(r.canon("에쓰오일"), "S-OIL")
+        self.assertEqual(r.canon("금호석화"), "금호석유화학")
+
     def test_merger_completion_article_matches_completion_report_11_11(self):
         clues = {"items": [{"id": "c-kumho", "companies": ["금호석유화학"], "title": "금호석유화학 · 합병등종료보고서(합병)", "published": "2026-11-10"}]}
         items = r.memory({}, clues)
