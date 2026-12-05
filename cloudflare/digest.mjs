@@ -696,9 +696,14 @@ function pageHint(e, added) {
   // 레이더가 말해 주지 못했다. 차명으로 찾는다(연식은 국내 기사 제목에 잘 안 쓴다). 제네시스 페이지는 '제네시스'로(제목에 현대차가 없다)
   const models = e.added?.models ?? [];
   if (!/\$\s?\d/.test(added) && models.length) {
-    const names = [...new Set(models.flatMap((m) => usRecallModels(String(m).replace(/\b20[2-3]\d\b/g, ' '))))].slice(0, 3);
+    // 12-06 운영: '2027 IONIQ 5 N'이 '아이오닉' 하나로 대조돼 「현대차, 중국 전략 아이오닉 NEV 5종」으로 '관련 보도 있음' — 아이오닉은 번호(5·6·9·N)까지
+    const ioniq = (m) => { const x = /IONIQ\s*(\d)(\s*N\b)?/i.exec(String(m)); return x ? `아이오닉${x[1]}${x[2] ? ' N' : ''}` : null; };
+    const names = [...new Set(models.flatMap((m) => (ioniq(m) ? [ioniq(m)] : usRecallModels(String(m).replace(/\b20[2-3]\d\b/g, ' ')))))].slice(0, 3);
     const who = /제네시스|genesis/i.test(`${e.company ?? ''} ${e.label ?? ''} ${e.pageId ?? ''}`) ? '제네시스' : e.company;
-    return names.length ? hint(who, names) : undefined;
+    const h = names.length ? hint(who, names) : undefined;
+    const forms = (n) => { const sp = n.replace(/([가-힣])(\d)/, '$1 $2'); return [...new Set([n, sp, n.replace(' N', 'N'), sp.replace(' N', 'N')])]; };   // 아이오닉5 N·아이오닉 5 N·아이오닉5N
+    const spaced = Object.fromEntries(names.filter((n) => /[가-힣]\d/.test(n)).map((n) => [n, forms(n)]));
+    return h && Object.keys(spaced).length ? { ...h, alts: { ...h.alts, ...spaced } } : h;
   }
   if (!/\$\s?\d/.test(added)) return undefined;  // price lines; other wording changes (출시 시점·판매 상태) have no reliable search words
   // 차종 목록 페이지는 가격 줄 근처 차명(국문으로)으로 찾는다 — 없으면 페이지 이름의 차명(EV9 같은 영문, '현대차 미국 팰리세이드'의 국문)
