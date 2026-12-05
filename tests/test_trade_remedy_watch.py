@@ -13,7 +13,7 @@ NOW = dt.datetime(2026, 10, 27, 7, 0, tzinfo=KST)
 
 # 사전 공개본(11-15): 기존 테스트의 가짜 get은 이 주소를 모른다 — 빈 목록으로 두고, 사전 공개본 테스트만 진짜 함수를 쓴다
 REAL_PI = w.pi_documents
-w.pi_documents = lambda get, have: ([], None)
+w.pi_documents = lambda get, have, **_: ([], None)
 
 
 def detail_html(order, start, end, origins, initial, balance, exhausted="", awaiting="0", codes=("7210 70 80 00", "7212 40 80 00"), critical="Yes"):
@@ -1079,6 +1079,28 @@ class DutyRates(unittest.TestCase):
         again, _, read2 = w.federal_register(NOW, {"federalRegister": rows}, get=get, sleep=lambda s: None)
         self.assertEqual((read2, len(calls) - n, again[0]["rateTable"]["rates"]["현대제철"]["rate"]), (0, 1, 19.49))   # 다시 읽지 않는다
 
+    def test_public_inspection_list_from_before_todays_regular_filing_is_fetched_again_12_06(self):
+        # 12-03(목) 23:00 KST(미 동부 09:00) 실행이 사전 공개본 0건 — 08:45 정규 제출분(열연 예비 2026-24664)은 이튿날 아침에야 잡혔다
+        now = dt.datetime(2026, 12, 3, 23, 0, tzinfo=KST)
+        self.assertEqual(w.pi_regular_due(now).isoformat(), "2026-12-03T08:45:00-05:00")
+        self.assertIsNone(w.pi_regular_due(dt.datetime(2026, 12, 3, 22, 30, tzinfo=KST)))     # 08:30 ET — 아직 제출 전
+        self.assertIsNone(w.pi_regular_due(dt.datetime(2026, 12, 6, 9, 30, tzinfo=KST)))      # 토요일 ET
+        old = {"document_number": "2026-24500", "toc_doc": "Paper File Folders from India", "filed_at": "2026-12-02T16:15:00.000-05:00",
+               "raw_text_url": "https://x/old.txt", "agencies": [{"slug": "international-trade-administration"}]}
+        hr = {"document_number": "2026-24664", "toc_doc": "Certain Hot-Rolled Steel Flat Products from the Republic of Korea",
+              "filed_at": "2026-12-03T08:45:00.000-05:00", "publication_date": "2026-12-04", "raw_text_url": "https://x/hr.txt",
+              "agencies": [{"slug": "international-trade-administration"}]}
+        answers, slept = [[old], [old], [old, hr]], []
+        get = lambda url, headers=None, timeout=None: R(body={"results": answers.pop(0) if len(answers) > 1 else answers[0]})  # noqa: E731
+        rows, err = REAL_PI(get, set(), now=now, sleep=slept.append)
+        self.assertEqual(([x["document_number"] for x in rows], err, slept), (["2026-24664"], None, [180, 180]))
+        # 공휴일처럼 끝까지 지난 호면 세 번만 더 묻고 그대로(오류 아님)
+        slept2 = []
+        rows2, err2 = REAL_PI(lambda url, headers=None, timeout=None: R(body={"results": [old]}), set(), now=now, sleep=slept2.append)
+        self.assertEqual((rows2, err2, len(slept2)), ([], None, 3))
+        # 시각을 모르면(now 없음) 예전처럼 한 번만
+        self.assertEqual(REAL_PI(lambda url, headers=None, timeout=None: R(body={"results": [old]}), set())[1], None)
+
     def test_public_inspection_documents_come_early_and_are_reread_when_published(self):
         # 탐침 245·246(11-15): current.json의 toc_doc은 줄인 제목이다 — 진짜 제목·사건 번호는 본문 머리에서 읽는다
         pi_text = ("BILLING CODE: 3510-DS-P\nDEPARTMENT OF COMMERCE\nInternational Trade Administration\n[A-580-867]\n"
@@ -1127,11 +1149,11 @@ class DutyRates(unittest.TestCase):
             third, _, read3 = w.federal_register(NOW, {"federalRegister": again}, get=get, sleep=lambda s: None)
             self.assertEqual((len(third), read3, "pi" in third[0], third[0]["url"]), (1, 1, False, "https://www.federalregister.gov/d/2026-23999"))
             # 사전 공개본 목록만 못 읽으면 목록 오류가 아니라 따로 적힌다(run()이 '일부'로 적는다)
-            w.pi_documents = lambda g, have: ([], "사전 공개본 HTTP 503")
+            w.pi_documents = lambda g, have, **_: ([], "사전 공개본 HTTP 503")
             _, err4, _ = w.federal_register(NOW, {"federalRegister": third}, get=get, sleep=lambda s: None)
             self.assertEqual((err4, w.federal_register.pi_error), (None, "사전 공개본 HTTP 503"))
         finally:
-            w.pi_documents = lambda get, have: ([], None)
+            w.pi_documents = lambda get, have, **_: ([], None)
 
     def test_rate_limited_reads_keep_stored_rates_and_stop_for_the_run(self):
         # 11-01 14:00 운영: 규칙을 올린 직후 실행에서 관보 본문이 HTTP 429 — 13:55에 읽은 세율이 모두 빠졌다
