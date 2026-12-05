@@ -1,4 +1,5 @@
 import datetime as dt
+import re
 import sys
 import time
 import unittest
@@ -56,6 +57,55 @@ NEXEN = ("신용평가에 관한 사항 ■신용등급 체계 및 등급정의 
          "| B | 적기상환능력은 인정되지만 투기적 요소가 내재되어있음. | D | 지급불능상태에 있음. | ■넥센타이어 신용등급(최근 3년) 평가일 | 평가대상유가증권 등 | "
          "평가대상 유가증권의신용등급 | 평가회사(신용평가등급범위) | 평가구분 | 2026.05.15 | 회사채 | A | NICE신용평가 (AAA~D) | 정기평정 | 2026.05.15 | 기업어음 | A2 | "
          "NICE신용평가 (A1～D) | 본평정 | 2026.05.13 | 회사채 | A | 한국신용평가 (AAA~D) | 정기평정 |")
+
+
+# 원문 XML 꼴(dart4.xsd: 칸 <TE>·<TH>, 칸 안 줄바꿈 &cr;). 현대제철 20260814003379의 날짜 6개·대상 6개·'AA 안정적', 현대모비스 20260814004065의
+# 칸 순서와 앞 2줄은 12-05 dart_find_text 그대로, 나머지 칸 값은 시험용
+HSTEEL_XML = ("<P>사. 신용평가에 관한 사항</P><P>(1) 최근 3년간 신용평가 내역</P><TABLE><TBODY><TR><TH>평가일</TH><TH>평가대상유가증권 등</TH>"
+              "<TH>평가대상 유가증권의신용등급</TH><TH>평가회사(신용평가등급범위)</TH><TH>평가구분</TH></TR>"
+              "<TR><TE>2024.01.09&cr;2024.06.27&cr;2025.01.08&cr;2025.06.20&cr;2025.08.27&cr;2026.06.19</TE>"
+              "<TE>회사채&cr;기업어음&cr;회사채&cr;회사채&cr;회사채&cr;회사채</TE><TE>AA 안정적&cr;A1&cr;AA 안정적&cr;AA 안정적&cr;AA 부정적&cr;AA 부정적</TE>"
+              "<TE>한국신용평가(AAA~D)&cr;한국신용평가(A1~D)&cr;NICE신용평가(AAA~D)&cr;한국기업평가(AAA~D)&cr;한국기업평가(AAA~D)&cr;한국신용평가(AAA~D)</TE>"
+              "<TE>정기평가&cr;본평가&cr;본평가&cr;정기평가&cr;수시평가&cr;정기평가</TE></TR></TBODY></TABLE>")
+MOBIS_XML = ("<P>사. 신용평가에 관한 사항</P><TABLE><TR><TD>평가일</TD><TD>평가회사</TD><TD>신용등급</TD><TD>등급의 정의</TD></TR>"
+             "<TR><TE>-</TE><TE>한국신용평가</TE><TE>AAA</TE><TE>원리금 지급능력이 최상급</TE></TR></TABLE>"   # 등급 체계 표 — 건너뜀
+             "<TABLE><TR><TH>평가일</TH><TH>신용평가전문기관명</TH><TH>신용등급</TH><TH>평가대상</TH><TH>평가구분</TH></TR>"
+             "<TR><TE>2026.06.26</TE><TE>NICE신용평가</TE><TE>AA+ (안정적)</TE><TE>회사채</TE><TE>정기평가</TE></TR>"
+             "<TR><TE>2026.06.23</TE><TE>한국신용평가</TE><TE>AA+ (안정적)</TE><TE>회사채</TE><TE>정기평가</TE></TR>"
+             "<TR><TE>2026.06.20</TE><TE>CP</TE><TE>한국기업평가</TE><TE>A1</TE><TE>본평가</TE></TR>"
+             "<TR><TE>한국기업평가</TE><TE>AA</TE><TE>정기평가</TE></TR></TABLE>")   # 날짜·대상 칸을 합친 줄 — 앞 줄 값을 이어받음
+
+
+class Markup(unittest.TestCase):
+    def rows(self, x):
+        return [(r["date"], r["cat"], r["grade"], r["outlook"], r["agency"], r["kind"]) for r in rh.parse_rows_markup(x)]
+
+    def test_stacked_cells_zip_into_rows(self):
+        self.assertEqual(self.rows(HSTEEL_XML), [
+            ("2024-01-09", "회사채", "AA", "안정적", "한신평", "정기평가"), ("2024-06-27", "단기", "A1", "", "한신평", "본평가"),
+            ("2025-01-08", "회사채", "AA", "안정적", "NICE", "본평가"), ("2025-06-20", "회사채", "AA", "안정적", "한기평", "정기평가"),
+            ("2025-08-27", "회사채", "AA", "부정적", "한기평", "수시평가"), ("2026-06-19", "회사채", "AA", "부정적", "한신평", "정기평가")])
+        ch = rh.changes_of(rh.parse_rows_markup(HSTEEL_XML))
+        self.assertEqual([(c["date"], c["agency"], c["from"], c["to"], c["dir"]) for c in ch], [("2026-06-19", "한신평", "AA(안정적)", "AA(부정적)", "outlook"),
+                                                                                         ("2025-08-27", "한기평", "AA(안정적)", "AA(부정적)", "outlook")])
+
+    def test_cells_by_content_definitions_table_skipped_merged_cells(self):
+        self.assertEqual(self.rows(MOBIS_XML), [
+            ("2026-06-26", "회사채", "AA+", "안정적", "NICE", "정기평가"), ("2026-06-23", "회사채", "AA+", "안정적", "한신평", "정기평가"),
+            ("2026-06-20", "단기", "A1", "", "한기평", "본평가"), ("2026-06-20", "단기", "AA", "", "한기평", "정기평가")])
+
+    def test_no_table_falls_back_to_text(self):
+        self.assertIsNone(rh.parse_rows_markup(LG))               # 태그 없는 글 — build_history가 글 파서로 넘어간다
+        self.assertEqual(rh.parse_rows_markup("<P>사. 신용평가에 관한 사항</P><P>해당사항 없음</P>"), [])
+
+    def test_build_uses_markup_and_rereads_old_no_table(self):
+        def get(url, params=None, **kw):
+            return Resp({"status": "000", "list": [{"rcept_no": "20260814003379", "report_nm": "반기보고서 (2026.06)"}]})
+        prev = {"companies": {"현대제철": {"noTable": ["20260814003379"], "parser": 2}}}
+        h = rh.build_history("k", codes={"현대제철": "1"}, get=get, documents=lambda *_: [HSTEEL_XML], now=NOW, previous=prev, sleep=lambda *_: None,
+                             plain=lambda m: re.sub(r"<[^>]+>", " ", m))
+        x = h["companies"]["현대제철"]
+        self.assertEqual((x["rcept"], len(x["rows"])), ("20260814003379", 6))   # 옛 판의 '표 없음' 기억은 버리고 다시 읽음
 
 
 class Formats(unittest.TestCase):
