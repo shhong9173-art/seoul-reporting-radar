@@ -1170,6 +1170,23 @@ test('미국 관보 232조 줄(12-06): 품목이 사업보고서에 가장 많�
   assert.equal(its2.items.find((x) => x.id === 'taric:1')?.check, undefined);
 });
 
+test('무역구제 목록 줄(12-07): 출입처 업종 밖 품목(백판지 등)은 참고(C), 철강·타이어 품목이 함께 적힌 줄은 B', async () => {
+  const opts = PRIVATE();
+  const kadi = { id: 'id-kadi:Kertas', pageId: 'id-kadi', country: '인도네시아', label: '인도네시아 반덤핑위원회(KADI) 소식', detectedAt: '2026-12-06T03:18:00+09:00',
+    text: 'Pemerintah Menetapkan Pengenaan Bea Masuk Antidumping Terhadap Impor Produk Kertas Karton Dupleks Asal Republik Korea, Malaysia, dan Taiwan', url: 'https://kadi.kemendag.go.id/x' };
+  const kadiSteel = { ...kadi, id: 'id-kadi:Baja', text: 'Penyelidikan Antidumping Impor Produk Baja Lembaran Canai Dingin dan Kemasan Kertas Asal Republik Korea', url: 'https://kadi.kemendag.go.id/y' };
+  const kadiTyre = { ...kadi, id: 'id-kadi:Ban', text: 'Penyelidikan Antidumping Impor Ban Truk Asal Republik Korea', url: 'https://kadi.kemendag.go.id/z' };
+  const doc = { schema: 'trade_remedy/v1', generatedAt: '2026-12-06T03:18:00+09:00', quotas: [], notices: [], checks: [{ source: '인도네시아 KADI', status: 'ok' }],
+    events: [kadi, kadiSteel, kadiTyre], listingProducers: {} };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const rt = (await call('radar_today', { hours: 72, include_minor: true, limit: 30 }, { ...opts, now: new Date('2026-12-06T00:00:00Z') })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  assert.match(sec('B'), /Baja Lembaran Canai Dingin/);
+  assert.match(sec('B'), /Impor Ban Truk/);
+  assert.doesNotMatch(sec('B'), /Kertas Karton Dupleks/);
+  assert.match(sec('C'), /Kertas Karton Dupleks[^\n]*출입처 업종 밖 품목\(종이·세라믹·목재·식품\)이라 참고/);
+});
+
 test('page_changes: a redirected page is not a failure, moved/opened are events, old changes of a redirected address are C', async () => {
   const opts = PRIVATE();
   const env = opts.env;

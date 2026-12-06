@@ -122,6 +122,10 @@ function baselineOf(rows, key = 'firstSeen') {
   return times.length ? Math.min(...times) : null;
 }
 
+// 12-07 무역구제 목록 줄: 출입처 업종 밖이 분명한 품목(영어·인도네시아어·베트남어 낱말)과, 그래도 출입처 품목이 함께 적힌 줄을 가르는 낱말
+const NON_BEAT_PRODUCT = /\b(?:paper(?:board)?|kraft|tissue|kertas|karton|giấy|ceramic|keramik|porcelain|ubin|gạch|tiles?|plywood|kayu|wood(?:en)?|gỗ|sugar|gula|flour|tepung|bột mì)\b/i;
+const BEAT_PRODUCT = /\b(?:steel|baja|besi|thép|iron|alumin(?:i)?um|zinc|seng|copper|tembaga|đồng|nickel|cable|kabel|wire|tyres?|tires?|ban|polymer|poly\w+|resin|chemical|kimia|acid|asam|glycol|glikol|styrene|stirena|plastic|plastik|PVC|PET|transformer|turbine|solar)\b/i;
+
 function isFresh(x, cut, cutDay, base, dateKey) {
   const seen = Date.parse(x.firstSeen);
   const own = String(x[dateKey] ?? '').slice(0, 10);
@@ -1218,7 +1222,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // EU 쿼터(TARIC) 소진은 참고(C): 기자가 'EU 철강 쿼터 소진 같은 일반 통상 통계 발제는 패스'라고 여러 번 말했다(11-21까지 한국 전용 소진이 A로 떴다)
     // 호주 TRN 줄 끝 공지 날짜가 감지보다 30일 넘게 앞(11-23: 5월 공지가 11-17 '새 줄'로 B) → C, 날짜를 적는다
     const staleLine = staleNoticeLine(e);
-    push(e.repeats || dgtrProcedural(e) || e.pageId === 'taric' || staleLine ? 'C' : 'B', W['trade-remedy'], { kind: e.pageId === 'taric' ? 'EU 쿼터(TARIC)' : `해외 조사 ${e.pageId}`, id: e.id, date: e.detectedAt, company: e.country,
+    // 12-07: 출입처 업종(자동차·타이어·철강·비철·전력기기·전선·에너지·화학) 밖이 분명한 품목 — 종이·판지·세라믹 타일·목재·합판·설탕·밀가루 —
+    // 은 참고(C). 12-07 월요일 화면: 인도네시아 KADI 「…Kertas Karton Dupleks(백판지)…한국산 반덤핑 부과」가 B에 올랐다
+    const nonBeat = NON_BEAT_PRODUCT.test(String(e.text ?? '')) && !BEAT_PRODUCT.test(String(e.text ?? ''));
+    push(e.repeats || dgtrProcedural(e) || e.pageId === 'taric' || staleLine || nonBeat ? 'C' : 'B', W['trade-remedy'], { kind: e.pageId === 'taric' ? 'EU 쿼터(TARIC)' : `해외 조사 ${e.pageId}`, id: e.id, date: e.detectedAt, company: e.country,
       // 해외 조사 목록(인도 DGTR 등)의 '새 줄'은 새 조사가 아닐 수 있다 — 11-14 확인: '페놀' 줄은 3-19 개시 조사에 절차 공지가 붙어 다시 뜬 것
       fact: `${e.label}: ${e.text}${e.repeats ? ` — 목록 일련번호만 바뀌어 ${e.repeats}번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음(원문 개시일 확인)` : e.pageId === 'taric' || tr?.dgtrCases?.[e.url]?.latest ? '' : ' — 목록에 새로 보인 줄(새 조사인지는 원문의 개시일 확인)'}`
         // 인도 DGTR: 사건 페이지 일정표에서 읽은 개시일·가장 최근 문서(dgtr_cases.py) — 읽었으면 위 '확인하라' 문구 대신 이것을 적는다
@@ -1228,7 +1235,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         + (tr?.listingProducers?.[e.id]?.line ? ` · ${tr.listingProducers[e.id].line}` : '')
         // 베트남어·인도네시아어 줄은 아는 낱말만 짚는다(11-21, gloss.mjs) — 번역 아님
         + (foreignGloss(e.pageId, e.text) ? ` · ${foreignGloss(e.pageId, e.text)}` : '')
-        + (staleLine ? ` · ${staleNoticeNote(staleLine)}` : ''), url: e.url,
+        + (staleLine ? ` · ${staleNoticeNote(staleLine)}` : '')
+        + (nonBeat ? ' · 출입처 업종 밖 품목(종이·세라믹·목재·식품)이라 참고' : ''), url: e.url,
       // 12-06: 미국 관보 232조 줄은 보도 대조가 없었다('대조 안 함') — 폴리실리콘 온쇼어링 협정 신청 절차(12-08 게재, 사전 공개 12-04)는
       // 토요경제가 12-05 「…美, 폴리실리콘 관세 면제 8일 접수」로 썼다. 품목 낱말이 사업보고서에 나온 출입처(가장 많이 나온 곳)와 품목으로 대조한다
       // 12-06 오후: 다른 나라 무역구제 목록 줄(인도 DGTR·인도네시아 KADI 등)도 같은 출입처 단서가 붙으면 같은 방식으로 대조한다
