@@ -132,12 +132,55 @@ ASC_TEXTS = {"IDB-Agenda-12.10.26": ("9. A Resolution authorizing the Industrial
              "IDB-Agenda-10.1.26": "8. Current Agreements Report 9. Adjourn"}
 
 
+# 12-06 브라우저로 본 테네시 감사원 일정 달력·기금위 회의 화면 HTML 모양
+TN_DAM = "/content/dam/cot/tsfb/documents/"
+
+
+def tn_cal(days):
+    return "".join(f'<article aria-label="State Funding Board Meeting Event"><div class="padded"><h2>'
+                   f'<a href="/office-functions/sgf/sgf-calendar/{d}/state-funding-board-meeting.html">State Funding Board Meeting</a></h2>'
+                   f'<a href="/office-functions/sgf/sgf-calendar/{d}/state-funding-board-meeting.html">View Event</a></div></article>' for d in days)
+
+
+def tn_event(stamp):
+    return (f'<p><a href="{TN_DAM}agendas/2026/SFBAgenda{stamp}.pdf" class="button" target="_blank">Agenda</a></p>'
+            f'<p><a href="{TN_DAM}agendas/2026/SFBNoticeofMeeting{stamp}.pdf" class="button" target="_blank">Meeting Notice</a></p>'
+            f'<p><a href="{TN_DAM}meeting-packets/2026/SFBMeetingPacket{stamp}.pdf" class="button" target="_blank">Meeting Packet</a></p>')
+
+
+# 2026-02-23 회의 공고(검색 색인 글자) 모양 — 사업 줄 머리 '•'
+TN_KZ = ("3. Report from the Department of Economic and Community Development for consideration and approval of funding for the following "
+         "FastTrack projects: • Alu Materials America Inc and Alutec Co LTD – Halls (Lauderdale County) FastTrack Job Training Assistance Grant $1,000,000 "
+         "• Korea Zinc Company, Limited and CRUCIBLE METALS, LLC – Clarksville (Montgomery County) FastTrack Job Training Assistance Grant $2,400,000 "
+         "• Korea Zinc Company, Limited and CRUCIBLE METALS, LLC – Clarksville (Montgomery County) and Gordonsville (Smith County) FastTrack "
+         "Economic Development Grant $45,000,000 • Consideration and approval of revisions to State Funding Board Guidelines")
+TN_TEXTS = {"SFBAgenda2026.11.23": "Company Location FastTrack Grant Type Amount Durable Products LLC Crossville Economic Development $900,000",
+            "SFBNoticeofMeeting2026.11.23": "Company Location FastTrack Grant Type Amount Durable Products LLC Crossville Economic Development $900,000",
+            "SFBAgenda2026.12.14": TN_KZ, "SFBNoticeofMeeting2026.12.14": TN_KZ}
+
+
+# 12-06 브라우저로 본 TDEC 공고 화면 HTML 모양(날짜 머리 + 목록, 수질은 하위 목록에 링크)
+TDEC_AIR = ('<div class="tn-rte"><p><strong>December 3, 2026</strong></p><ul><li>Air Pollution Control Construction Permit Application for the '
+            'following facility: The applicant is Jones Bros. Contractors, LLC with a mailing address of 1010 Pleasant Grove Place, Mount Juliet, TN 37122. '
+            '<a title="View the Jones Bros. Contractors, LLC Public Notice." href="/content/dam/tn/environment/air/documents/publicnotices/'
+            'apc_ppo-jones-bros-contractors-600194-20261203.pdf" target="_blank"><span class="icon-link-ext">View the Jones Bros. Contractors, LLC</span> '
+            'Public Notice.</a></li></ul></div>')
+TDEC_WATER = ('<p><strong>October 13, 2026</strong></p><ul><li><a title="Notice Requesting Public Comments on Draft Permit Actions" '
+              'href="/content/dam/tn/environment/water/water-public-notices/ppo_water_2026-10-13-npdes-mmxxvi-041.pdf">MMXXVI-041</a> -Notice Requesting '
+              'Public Comments on Draft Permit Actions</li><li>NRS26.194 – Crucible Metals, LLC proposes unavoidable permanent impacts to 21.5 linear feet '
+              'of stream (encapsulation) and fill of 2.08 acres of  wetlands for the constructing of new smelting and refining facility in Montgomery County, '
+              'Lake Barkley Watershed.<ul><li><a title="Notice of Public Hearing for Draft Aquatic Resource Alteration Permit NRS26.194 Crucible Metals LLC" '
+              'href="/content/dam/tn/environment/water/water-public-notices/ppo_water_2026-10-13-nru-arap-nrs26.194-noph.pdf">NRS26.194 Notice of Public '
+              'Hearing</a></li></ul></li></ul>')
+
+
 def bc_pdf_text(content):
     return BC_TEXTS.get(content.decode().split("bc:", 1)[1], "")
 
 
 def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
-         posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES, asc=ASC_HTML):
+         posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES, asc=ASC_HTML, tn_days=("2026/11/9", "2026/11/23"),
+         tdec_air=TDEC_AIR, tdec_water=TDEC_WATER):
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -163,6 +206,18 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, bc_folder(bc_agendas))
         if url.endswith("/minutes/-folder-329"):
             return R(200, bc_folder(bc_minutes))
+        if url == w.TDEC_PAGES[0][2]:
+            return R(200, tdec_air)
+        if url == w.TDEC_PAGES[1][2]:
+            return R(200, tdec_water)
+        if url.startswith(w.TN_SITE + "/office-functions/sgf/sgf-calendar."):
+            ym = url.rsplit("calendar.", 1)[1][:7].replace("-", "/")
+            return R(200, tn_cal([d for d in tn_days if d.startswith(ym.split("/")[0] + "/" + str(int(ym.split("/")[1])) + "/")]))
+        if "/state-funding-board-meeting.html" in url:
+            y, mo, d = url.split("/sgf-calendar/")[1].split("/")[:3]
+            return R(200, tn_event(f"{y}.{int(mo):02d}.{int(d):02d}"))
+        if url.startswith(w.TN_SITE + TN_DAM):
+            return R(200, content=("%PDF-tn:" + url.rsplit("/", 1)[1].rsplit(".", 1)[0]).encode(), ctype="application/pdf")
         if url == w.ASC_PAGE:
             return R(200, asc)
         if url.startswith(ASC_UP):
@@ -241,13 +296,13 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok"])
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
-        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com"))
+        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -613,3 +668,94 @@ class AscensionIdb(unittest.TestCase):
         ac = next(c for c in doc["checks"] if c["source"].startswith("루이지애나 어센션"))
         self.assertEqual((ac["status"], ac["error"]), ("failed", "안건 링크 없음(화면 바뀜?)"))
         self.assertNotIn("ascidb", doc["seen"])
+
+
+class TennesseeFundingBoard(unittest.TestCase):
+    """테네시 주 기금위원회 안건·회의 공고(12-06 — 고려아연 미국 제련소 FastTrack 보조금 4500만 달러가 실린 기관)."""
+    def setUp(self):
+        self.orig = w.pdf_text
+        w.pdf_text = lambda content: TN_TEXTS.get(content.decode()[8:], "") if content.startswith(b"%PDF-tn:") else ""
+
+    def tearDown(self):
+        w.pdf_text = self.orig
+
+    def test_project_lines_grants_and_months(self):
+        rows = w.tn_rows(TN_KZ)
+        self.assertEqual([(r["company"], r["amount"]) for r in rows],
+                         [("고려아연", "FastTrack Job Training Assistance Grant $2,400,000 · FastTrack Economic Development Grant $45,000,000")])
+        self.assertNotIn("$1,000,000", rows[0]["snippet"])                 # 앞 사업(알루 머티리얼즈) 금액이 섞이지 않는다
+        self.assertTrue(rows[0]["snippet"].startswith("Korea Zinc Company, Limited and CRUCIBLE METALS"))
+        table = ("Company Location FastTrack Grant Type Amount Durable Products LLC Crossville Economic Development $900,000 LG Chem Tennessee, Inc. "
+                 "Clarksville Job Training Assistance $3,000,000 Acme Corp Nashville Economic Development $500,000")
+        self.assertEqual([(r["company"], r["snippet"], r["amount"]) for r in w.tn_rows(table)],
+                         [("LG화학", "LG Chem Tennessee, Inc. Clarksville Job Training Assistance $3,000,000", "Job Training Assistance $3,000,000")])
+        self.assertEqual(w.tn_rows("Crucible Metals, LLC – Clarksville Site Development Grant $5,000,000")[0]["company"], "고려아연")
+        self.assertEqual(w.tn_months(dt.datetime(2026, 12, 6, tzinfo=KST)), ["2026-11", "2026-12", "2027-01"])
+        self.assertEqual(w.tn_months(dt.datetime(2026, 1, 31, tzinfo=KST)), ["2025-12", "2026-01", "2026-02"])
+
+    def test_first_run_baseline_then_new_meeting_notice_and_agenda_make_one_event_per_company(self):
+        now = dt.datetime(2026, 12, 6, 7, 0, tzinfo=KST)
+        get, calls = fake({"pa1026-1"})
+        doc = w.run(now, None, get=get, sleep=lambda s: None)
+        tc = next(c for c in doc["checks"] if c["source"].startswith("테네시 주 기금"))
+        self.assertEqual((tc["status"], tc["returned"]), ("ok", 1))
+        self.assertFalse([c for c in calls if "meeting-packets" in c])                # 회의 자료집(수백 쪽)은 받지 않는다
+        self.assertEqual(len(doc["seen"]["tnsfb"]), 4)                                 # 11-09·11-23 안건·공고 — 기준선
+        self.assertFalse([e for e in doc["events"] if e["id"].startswith("tnsfb:")])
+        get2, calls2 = fake({"pa1026-1"}, tn_days=("2026/11/9", "2026/11/23", "2026/12/14"))
+        doc2 = w.run(now + dt.timedelta(days=1), doc, get=get2, sleep=lambda s: None)
+        ev = [e for e in doc2["events"] if e["id"].startswith("tnsfb:")]
+        self.assertEqual([(e["id"], e["tier"], e["kind"], e["company"], e["state"]) for e in ev],
+                         [("tnsfb:2026-12-14:고려아연", "B", "주 기금위원회 안건(보조금)", "고려아연", "테네시")])
+        self.assertIn("테네시 주 기금위원회 안건(2026-12-14 회의) · 보조금 FastTrack Job Training Assistance Grant $2,400,000 · "
+                      "FastTrack Economic Development Grant $45,000,000 · 사업 줄 「Korea Zinc Company", ev[0]["text"])
+        self.assertIn("보조금은 일자리·투자 조건부", ev[0]["text"])
+        self.assertEqual(sorted(c.rsplit("/", 1)[1] for c in calls2 if "/tsfb/documents/" in c), ["SFBAgenda2026.12.14.pdf", "SFBNoticeofMeeting2026.12.14.pdf"])
+
+    def test_calendar_failures_are_unconfirmed(self):
+        now = dt.datetime(2026, 12, 6, 7, 0, tzinfo=KST)
+        get, _ = fake({"pa1026-1"}, fail=("sgf-calendar.",))
+        doc = w.run(now, None, get=get, sleep=lambda s: None)
+        tc = next(c for c in doc["checks"] if c["source"].startswith("테네시 주 기금"))
+        self.assertEqual(tc["status"], "failed")
+        self.assertNotIn("tnsfb", doc["seen"])
+
+
+class TennesseeTdec(unittest.TestCase):
+    """테네시 환경보존부(TDEC) 대기·수질 공고(12-06 — 고려아연 미국 제련소 하천 변경 허가 공청회가 실린 화면)."""
+    def test_items_take_dated_heads_and_child_links(self):
+        items = w.tdec_items(TDEC_WATER)
+        crucible = [x for x in items if "Crucible" in x[1]]
+        self.assertEqual(len(crucible), 1)                                     # 상위 항목 글(더 긴 글)과 하위 링크가 한 줄로
+        day, text, u = crucible[0]
+        self.assertEqual(day, "2026-10-13")
+        self.assertTrue(text.startswith("NRS26.194 – Crucible Metals, LLC proposes unavoidable permanent impacts"))
+        self.assertEqual(u, "https://www.tn.gov/content/dam/tn/environment/water/water-public-notices/ppo_water_2026-10-13-nru-arap-nrs26.194-noph.pdf")
+        self.assertEqual([x[0] for x in w.tdec_items(TDEC_AIR)], ["2026-12-03"])
+
+    def test_baseline_then_new_beat_notice_is_event_and_old_one_is_list_only(self):
+        now = dt.datetime(2026, 12, 6, 7, 0, tzinfo=KST)
+        get, _ = fake({"pa1026-1"}, tdec_water="<p>x</p>")
+        doc = w.run(now, None, get=get, sleep=lambda s: None)
+        self.assertEqual(next(c for c in doc["checks"] if c["source"].startswith("테네시 환경"))["status"], "partial")
+        self.assertNotIn("tdec", doc["seen"])                                    # 한쪽 화면이 실패한 실행은 기준선이 아니다
+        get, _ = fake({"pa1026-1"})
+        doc = w.run(now, doc, get=get, sleep=lambda s: None)
+        self.assertTrue(doc["seen"]["tdec"])
+        base = [x for x in doc["notices"] if x["source"] == "tdec"]
+        self.assertEqual([(x["company"], x.get("baseline")) for x in base], [("고려아연", True)])
+        self.assertFalse([e for e in doc["events"] if e["id"].startswith("tdec:")])
+        air = TDEC_AIR.replace("<p><strong>December 3, 2026</strong></p><ul>", (
+            "<p><strong>December 5, 2026</strong></p><ul><li>Air Pollution Control Construction Permit Application for the following facility: "
+            "The applicant is Crucible Metals, LLC with a mailing address of 1800 Zinc Plant Road, Clarksville, TN 37040. The applicant seeks to obtain an "
+            "air contaminant permit for construction of a new zinc smelter. <a title=\"View\" href=\"/content/dam/tn/environment/air/documents/publicnotices/"
+            "apc_ppo-crucible-metals-631234.pdf\">View</a></li></ul><p><strong>December 3, 2026</strong></p><ul>"))
+        old_water = (TDEC_WATER.replace("NRS26.194", "NRS25.100").replace("nrs26.194", "nrs25.100").replace("October 13, 2026", "June 2, 2026")
+                     .replace("2026-10-13", "2026-06-02"))
+        get2, _ = fake({"pa1026-1"}, tdec_air=air, tdec_water=TDEC_WATER + old_water)
+        doc2 = w.run(now + dt.timedelta(days=1), doc, get=get2, sleep=lambda s: None)
+        ev = [e for e in doc2["events"] if e["id"].startswith("tdec:")]
+        self.assertEqual([(e["id"], e["tier"], e["company"], e["state"]) for e in ev], [("tdec:air:apc_ppo-crucible-metals-631234", "A", "고려아연", "테네시")])
+        self.assertIn("테네시 환경보존부(TDEC) 대기 공고(2026-12-05) · 「Air Pollution Control Construction Permit Application", ev[0]["text"])
+        old = next(x for x in doc2["notices"] if x["id"] == "tdec:water:ppo_water_2026-06-02-nru-arap-nrs25.100-noph")   # 6월 게시 공고 — 목록에만
+        self.assertEqual((old["posted"], old["company"]), ("2026-06-02", "고려아연"))
