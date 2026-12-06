@@ -224,13 +224,69 @@ TN_ECD_HTML = ("<html>" + tn_ecd_item("c-wood-lumber-to-expand-wood-drying-prese
                + tn_ecd_item("lg-chem-to-expand-clarksville-cathode-plant", "September 30, 2026", "LG Chem to Expand Clarksville Cathode Plant") + "</html>")
 
 
+# 12-06 브라우저로 본 루이지애나 연안관리국(DCE) 공고 화면 모양(접힌 칸 단추·단락·링크 속성 순서 그대로)
+def lacup_p(no, applicant, did, title, parish, day, until, kind="P"):
+    head = (f'<a href="https://sonlite.dnr.state.la.us/ords/f?p=129:570:::::P570_CUP_NUM,P570_SHOW_APPL_EMAIL:{no},N" target="_blank" rel="noopener noreferrer">'
+            f'<strong>{no}</strong></a><strong>, </strong>{applicant}, ') if kind == "P" else (
+            f'<a href="https://sonlite.dnr.state.la.us/ords/apex/r/sonris_pub/permittrak/consistency-information?p20_consistency_num={no}" target="_blank" '
+            f'rel="noopener noreferrer"><strong>{no}</strong></a> {applicant}<strong>, </strong>')
+    return (f'<p>{head}<a href="https://sonlite.dnr.state.la.us/dnrservices/redirectUrl.jsp?dID={did}" target="_blank" rel="noopener noreferrer">{title}</a>, '
+            f'<strong>{parish}</strong>, Notice Date <strong>{day}</strong>, <a href="mailto:x@la.gov">submit comments</a> until <strong>{until}</strong>.</p>\n')
+
+
+def lacup_sec(head, body):
+    return (f'<div class="clps" data-cui>\r\n  <button class="clps-trigger chevron">{head}</button>\r\n  <div class="clps-body">\r\n    {body or "<p>None</p>"}\r\n'
+            '  </div>\r\n</div>\r\n')
+
+
+LACUP_CUP = (lacup_p("P20260983", "Warren Paving, Inc.", 23531582, "Warren Paving Houma 2 Yard Maintenance Dredging", "Terrebonne Parish", "12/02/2026", "12/27/2026")
+             + lacup_p("P20260990", "Port of South Louisiana", 23533001, "Ascension RiverPlex Megadoc - Construct Deep-Water Dock", "Ascension Parish", "12/04/2026", "12/29/2026")
+             + lacup_p("P20260901", "Hyundai of Houma", 23500001, "Dealership Parking Lot Fill", "Terrebonne Parish", "11/20/2026", "12/15/2026")
+             + lacup_p("P20260700", "Lotte Chemical Louisiana LLC", 23400001, "Westlake Pipeline Maintenance", "Calcasieu Parish", "10/01/2026", "10/26/2026"))
+LACUP_HTML = ('<div class="inner wysi">' + lacup_sec("Coastal Use Permit", LACUP_CUP)
+              + lacup_sec("Consistency", lacup_p("C20260180", "NOAA", 23525590, "Raccoon Island Restoration Project", "Terrebonne Parish", "11/23/2026", "12/08/2026", kind="C"))
+              + lacup_sec("Compliance", "") + lacup_sec("Public Hearings", "") + "</div>")
+
+
+# 12-06 브라우저로 본 미 공병대 뉴올리언스 지구 공고 목록·공고 글 모양
+MVN_ART_URL = "https://www.mvn.usace.army.mil/Missions/Regulatory/Public-Notices/Article/{aid}/{slug}/"
+
+
+def mvn_li(aid, no, day, exp, summary):
+    return (f'<li>\r\n<div class="row"><div class="col-md-12"><div class="desc">\r\n<time class="calendar" pubdate datetime="{day}">\r\n'
+            f'<strong class="day"> 1</strong></time>\r\n<h3>\r\n<a class="title" href=\'{MVN_ART_URL.format(aid=aid, slug=no.lower())}\' >{no}</a> \r\n</h3>\r\n'
+            f'<p class="standout">Expiration date: {exp}</p>\r\n\r\n{summary}\r\n<p>\r\n<div class="attachments">\r\n<div class="attachment">'
+            f"<a href='https://usace.contentdm.oclc.org/utils/getfile/collection/p16021coll15/id/1' target=\"_blank\">Public notice and drawings</a></div></div>\r\n</p>"
+            '</div></div></div>\r\n</li>')
+
+
+MVN_LIST_HTML = ('<div class="pagination"><ul><li class="page-item"><a href="?Page=2">2</a></li></ul></div><ul>'
+                 + mvn_li(4661000, "MVN-2025-00371-CF", "12/1/2026", "12/31/2026", "Construct a multi-use deep-water dock on the Mississippi River.")
+                 + mvn_li(4655987, "MVN-2015-01826-CF", "11/30/2026", "12/20/2026", "Dredge the Amite River near the confluence of Lake Maurepas.")
+                 + mvn_li(4600000, "MVN-2024-00100-EPP", "9/1/2026", "10/1/2026", "Fill wetlands for a warehouse.") + "</ul>")
+MVN_BODIES = {
+    4661000: ("APPLICANT: Port of South Louisiana<br />1720 LA-44<br />Reserve, LA 70084</p>\r\n<p>LOCATION OF WORK: Mississippi River near mile 185, "
+              "westbank, Ascension Parish, Louisiana.</p>\r\n<p>DESCRIPTION OF WORK: The applicant requests authorization to construct the Ascension "
+              "RiverPlex Megadoc, a multi-use deep-water dock to accommodate steel and materials shipments to the Hyundai-POSCO Louisiana Steel "
+              "facility.</p>"),
+    4655987: ("APPLICANT: Randy Delatte<br />Livingston Parish<br />Livingston, LA 70754</p>\r\n<p>LOCATION OF WORK: Amite River and Lake Maurepas."
+              "</p>\r\n<p>DESCRIPTION OF WORK: The applicant requests authorization to dredge the Amite River.</p>"),
+}
+
+
+def mvn_article(aid):
+    return (f'<div class="body">\r\n<div class="da_black" itemprop="articleBody">\r\n<p>{MVN_BODIES[aid]}\r\n<p>&nbsp;</p>\r\n<br />\r\n</div>\r\n'
+            '<div class="related"><span class="subtitle">Related Story:</span></div></div>')
+
+
 def bc_pdf_text(content):
     return BC_TEXTS.get(content.decode().split("bc:", 1)[1], "")
 
 
 def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
          posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES, asc=ASC_HTML, tn_days=("2026/11/9", "2026/11/23"),
-         tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML, tnecd=TN_ECD_HTML):
+         tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML, tnecd=TN_ECD_HTML,
+         lacup=LACUP_HTML, mvn=MVN_LIST_HTML, mvn_fail=()):
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -258,6 +314,13 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, bc_folder(bc_minutes))
         if url == w.TN_ECD:
             return R(200, tnecd)
+        if url == w.LACUP_PAGE:
+            return lacup if isinstance(lacup, R) else R(200, lacup)
+        if url == w.MVN_LIST:
+            return mvn if isinstance(mvn, R) else R(200, mvn)
+        if "/Public-Notices/Article/" in url:
+            aid = int(url.split("/Article/")[1].split("/")[0])
+            return R(500) if aid in mvn_fail else R(200, mvn_article(aid)) if aid in MVN_BODIES else R(404)
         if url.startswith("https://gov.georgia.gov/press-releases/"):
             return R(200, ga)
         if url == w.AL_NEWS:
@@ -335,7 +398,8 @@ class Run(unittest.TestCase):
         get, calls = fake({"pa1026-1"}, adem=ADEM_HTML.replace('<li><a href="/sites/default/files/2026-11/11-26hpt.html">Hyundai Power Transformers USA, Inc.</a></li>', ""))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
         # 12-06 AGENTS.md: 첫 실행이라도 자기 날짜가 14일 안인 항목은 새 항목 — 앨라배마 10-28 글(실행 11-03)만 올라오고 날짜 없는 공고는 기준선
-        self.assertEqual([e["id"] for e in doc["events"]], ["alcom:hyundai-motor-manufacturing-officials-celebrate-major-expansion"])
+        self.assertEqual([e["id"] for e in doc["events"] if not e["id"].startswith(("lacup:", "mvn:"))],   # 연안·공병대 가짜 공고는 12월(앞날)
+                         ["alcom:hyundai-motor-manufacturing-officials-celebrate-major-expansion"])
         self.assertEqual(sorted((x["company"], x["source"], x.get("baseline")) for x in doc["notices"] if x["source"] in ("ga", "ldeq")),
                          [("한화솔루션", "ga", True), ("현대제철", "ldeq", True)])
         self.assertEqual(doc["seen"]["ga"], ["pa1026-1"])
@@ -379,13 +443,13 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
-        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov", "tnecd.com"))
+        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov", "tnecd.com", "dce.louisiana.gov", "mvn.usace.army.mil"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -1004,3 +1068,92 @@ class TennesseeEcdNews(unittest.TestCase):
         ev = [e for e in doc2["events"] if e["id"].startswith("tnecd:")]
         self.assertEqual([(e["id"], e["company"], e["tier"]) for e in ev], [("tnecd:crucible-metals-breaks-ground-in-clarksville", "고려아연", "B")])
         self.assertIn("테네시 경제개발부(TNECD) 소식(2026-12-05) 「Crucible Metals Breaks Ground in Clarksville」", ev[0]["text"])
+
+
+class LouisianaCoastal(unittest.TestCase):
+    """루이지애나 연안관리국(DCE) 공고(12-06)."""
+    NOW = dt.datetime(2026, 12, 6, 22, 0, tzinfo=KST)
+
+    def test_items_fields_and_beat_rule(self):
+        items, sections = w.lacup_items(LACUP_HTML)
+        self.assertEqual(sections, 4)
+        self.assertEqual([(x["no"], x["applicant"], x["parish"], x["posted"], x["deadline"]) for x in items][:2],
+                         [("P20260983", "Warren Paving, Inc.", "Terrebonne Parish", "2026-12-02", "2026-12-27"),
+                          ("P20260990", "Port of South Louisiana", "Ascension Parish", "2026-12-04", "2026-12-29")])
+        self.assertEqual((items[-1]["no"], items[-1]["applicant"], items[-1]["title"], items[-1]["kind"]),
+                         ("C20260180", "NOAA", "Raccoon Island Restoration Project", "연방 사업 일치성 검토 공고"))
+        rows, check = w.la_coastal(lambda url, headers=None, timeout=None: R(200, LACUP_HTML))
+        self.assertEqual((check["status"], check["returned"]), ("ok", 5))
+        # RiverPlex 부두 → 현대제철, 롯데케미칼 루이지애나 → 롯데케미칼, 현대차 딜러('Hyundai of Houma')는 뺀다
+        self.assertEqual([(x["id"], x["company"]) for x in rows], [("lacup:P20260990", "현대제철"), ("lacup:P20260700", "롯데케미칼")])
+        self.assertEqual(rows[0]["url"], "https://sonlite.dnr.state.la.us/dnrservices/redirectUrl.jsp?dID=23533001")
+
+    def test_first_run_recent_beat_notice_is_new_old_one_list_only_then_new_notice(self):
+        get, _ = fake({"pa1026-1"})
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        ev = [e for e in doc["events"] if e["id"].startswith("lacup:")]
+        self.assertEqual([(e["id"], e["company"], e["tier"], e["kind"]) for e in ev], [("lacup:P20260990", "현대제철", "A", "주 연안 이용 허가 공고")])
+        self.assertIn("루이지애나 연안관리국(DCE) 연안 이용 허가(CUP) 신청 공고(2026-12-04) · P20260990 · 신청 Port of South Louisiana · "
+                      "사업 「Ascension RiverPlex Megadoc - Construct Deep-Water Dock」 · Ascension Parish · 의견 마감 2026-12-29", ev[0]["text"])
+        self.assertTrue({x["id"]: x for x in doc["notices"]}["lacup:P20260700"]["baseline"])   # 10-01 공고는 14일 밖 — 기준선
+        self.assertTrue(doc["seen"]["lacup"])
+        page = LACUP_HTML.replace(LACUP_CUP, lacup_p("P20261001", "LOTTE CHEMICAL LOUISIANA, LLC", 23540000, "Ethane Cracker Expansion Fill", "Calcasieu Parish",
+                                                     "12/06/2026", "12/31/2026") + LACUP_CUP)
+        get2, _ = fake({"pa1026-1"}, lacup=page)
+        doc2 = w.run(self.NOW + dt.timedelta(days=1), doc, get=get2, sleep=lambda s: None)
+        ev2 = [e for e in doc2["events"] if e["id"].startswith("lacup:") and e["detectedAt"] == doc2["generatedAt"]]
+        self.assertEqual([(e["id"], e["company"], e["tier"]) for e in ev2], [("lacup:P20261001", "롯데케미칼", "A")])
+
+    def test_http_403_is_probe_not_failure_and_no_baseline(self):
+        get, _ = fake({"pa1026-1"}, lacup=R(403, "blocked"), mvn=R(403, "blocked"))
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        self.assertEqual({k: v["result"] for k, v in doc["probes"].items() if k in ("lacup", "mvn")}, {"lacup": "HTTP 403", "mvn": "HTTP 403"})
+        self.assertEqual(doc["probes"]["mvn"]["label"], "미 육군 공병대 뉴올리언스 지구 허가 공고")
+        self.assertFalse([c for c in doc["checks"] if c["source"].startswith(("루이지애나 연안", "미 육군"))])
+        self.assertNotIn("lacup", doc["seen"])
+        self.assertNotIn("mvn", doc["seen"])
+
+
+class UsaceMvn(unittest.TestCase):
+    """미 육군 공병대 뉴올리언스 지구 허가 신청 공고(12-06)."""
+    NOW = dt.datetime(2026, 12, 6, 22, 0, tzinfo=KST)
+
+    def test_list_and_article_fields(self):
+        items = w.mvn_list(MVN_LIST_HTML)
+        self.assertEqual([(x["aid"], x["no"], x["posted"], x["deadline"]) for x in items],
+                         [("4661000", "MVN-2025-00371-CF", "2026-12-01", "2026-12-31"), ("4655987", "MVN-2015-01826-CF", "2026-11-30", "2026-12-20"),
+                          ("4600000", "MVN-2024-00100-EPP", "2026-09-01", "2026-10-01")])
+        self.assertEqual(items[0]["summary"], "Construct a multi-use deep-water dock on the Mississippi River.")
+        text, applicant, work = w.mvn_fields(mvn_article(4661000))
+        self.assertEqual(applicant, "Port of South Louisiana 1720 LA-44 Reserve, LA 70084")
+        self.assertTrue(work.startswith("The applicant requests authorization to construct the Ascension RiverPlex Megadoc"))
+
+    def test_first_run_opens_only_recent_new_notices_with_delay_then_skips_seen(self):
+        get, calls = fake({"pa1026-1"})
+        waits = []
+        doc = w.run(self.NOW, None, get=get, sleep=waits.append)
+        opened = [c for c in calls if "/Public-Notices/Article/" in c]
+        self.assertEqual(opened, [MVN_ART_URL.format(aid=4661000, slug="mvn-2025-00371-cf"), MVN_ART_URL.format(aid=4655987, slug="mvn-2015-01826-cf")])
+        self.assertEqual(waits.count(w.MVN_DELAY), 2)
+        ev = [e for e in doc["events"] if e["id"].startswith("mvn:")]
+        self.assertEqual([(e["id"], e["company"], e["tier"], e["kind"]) for e in ev], [("mvn:4661000", "현대제철", "A", "미 공병대 허가 신청 공고")])
+        self.assertIn("미 육군 공병대 뉴올리언스 지구 허가 신청 공고(2026-12-01) · MVN-2025-00371-CF · 신청인 Port of South Louisiana", ev[0]["text"])
+        self.assertIn("의견 마감 2026-12-31", ev[0]["text"])
+        self.assertEqual(sorted(doc["seen"]["mvn"]), ["4600000", "4655987", "4661000"])   # 9-01 공고는 열지 않고 본 것으로
+        get2, calls2 = fake({"pa1026-1"})
+        w.run(self.NOW + dt.timedelta(hours=12), doc, get=get2, sleep=lambda s: None)
+        self.assertFalse([c for c in calls2 if "/Public-Notices/Article/" in c])
+
+    def test_failed_article_is_retried_next_run_and_cap(self):
+        get, _ = fake({"pa1026-1"}, mvn_fail=(4661000,))
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        c = next(c for c in doc["checks"] if c["source"].startswith("미 육군"))
+        self.assertEqual((c["status"], c["read"]), ("partial", 1))
+        self.assertNotIn("4661000", doc["seen"]["mvn"])
+        get2, calls2 = fake({"pa1026-1"})
+        doc2 = w.run(self.NOW + dt.timedelta(hours=12), doc, get=get2, sleep=lambda s: None)
+        self.assertEqual([c for c in calls2 if "/Public-Notices/Article/" in c], [MVN_ART_URL.format(aid=4661000, slug="mvn-2025-00371-cf")])
+        self.assertEqual([e["id"] for e in doc2["events"] if e["id"].startswith("mvn:")], ["mvn:4661000"])
+        many = "<ul>" + "".join(mvn_li(4670000 + i, f"MVN-2026-0090{i}-CF", "12/5/2026", "12/30/2026", "Fill.") for i in range(6)) + "</ul>"
+        rows, got, check = w.usace_mvn(self.NOW, set(), fake({"pa1026-1"}, mvn=many)[0], lambda s: None, False)
+        self.assertEqual((check["read"], check["pending"]), (0, 2))   # 본문 없는 공고(404)는 실패로 다음에 — 넷까지만 연다
