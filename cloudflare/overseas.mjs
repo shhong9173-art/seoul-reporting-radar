@@ -1600,13 +1600,13 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
     if (x.operation) out.push(`   작업: ${x.operation}`);
     if (x.title) out.push(`   ${x.source === 'mvn' ? '요약' : x.source === 'lacup' ? '사업' : '문서'}: 「${x.title}」`);
     if (x.parish) out.push(`   위치: ${x.parish}`);
-    if (x.reason) out.push(`   ${x.source === 'ga' ? '신청 이유' : ['laci', 'lasbc'].includes(x.source) ? '안건 줄' : ['posl', 'bcboc', 'ascidb'].includes(x.source) ? '대목' : x.source === 'tnsfb' ? '사업 줄' : x.source === 'mvn' ? '공사 설명' : x.source === 'lacup' ? '공고 단락' : '공고 본문 앞부분'}: 「${String(x.reason).slice(0, ['bcboc', 'ascidb', 'tnsfb'].includes(x.source) ? 420 : 300)}」`);
+    if (x.reason) out.push(`   ${x.source === 'ga' ? '신청 이유' : ['laci', 'lasbc'].includes(x.source) ? '안건 줄' : ['posl', 'bcboc', 'ascidb', 'vamrc'].includes(x.source) ? '대목' : x.source === 'tnsfb' ? '사업 줄' : x.source === 'mvn' ? '공사 설명' : x.source === 'lacup' ? '공고 단락' : '공고 본문 앞부분'}: 「${String(x.reason).slice(0, ['bcboc', 'ascidb', 'tnsfb', 'vamrc'].includes(x.source) ? 420 : 300)}」`);
     out.push(`   원문: ${x.url}${x.code ? ` (${x.code})` : ''}`);
     if ((x.docs ?? []).length) out.push(`   문서: ${x.docs.map((d) => `${d.label} ${d.url}`).join(' · ')}`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('조건에 맞는 공고 없음(첫 실행은 기준선, 조회 실패면 미확인).');
-  out.push('   검증 상태: 주 정부 공개 공고·허가 발급 목록·상공위원회·채권위원회 안건·항만청 이사회 안건·공고·카운티 의회 안건·회의록·패리시 산업개발위원회·주 기금위원회 안건·주 연안관리국·미 공병대 허가 신청 공고·주 대량 해고 신고(WARN) 표(자동). WARN 인원·시행일은 회사 신고값(일시 휴직·계획 변경 가능). 허가 신청·허가안·발급은 착공·투자 확정이 아니고, 상공위·채권위·항만청·카운티 의회·산업개발위·기금위 안건은 심의 대상(승인·발행·계약 아님, 채권 금액은 상한, 보조금은 일자리·투자 조건부 — 카운티 의결은 회의록) — 규모·일정·금액 뜻은 원문(PDF·설명서)과 회사 확인. 계열사(현대트랜시스 등)는 출입처가 아니라 뺀다');
+  out.push('   검증 상태: 주 정부 공개 공고·허가 발급 목록·상공위원회·채권위원회 안건·항만청 이사회 안건·공고·카운티 의회 안건·회의록·패리시 산업개발위원회·주 기금위원회 안건·주 연안관리국·미 공병대 허가 신청 공고·버지니아 해양자원위원회 허가 공고·안건·주 대량 해고 신고(WARN) 표(자동). WARN 인원·시행일은 회사 신고값(일시 휴직·계획 변경 가능). 허가 신청·허가안·발급은 착공·투자 확정이 아니고, 상공위·채권위·항만청·카운티 의회·산업개발위·기금위 안건은 심의 대상(승인·발행·계약 아님, 채권 금액은 상한, 보조금은 일자리·투자 조건부 — 카운티 의결은 회의록) — 규모·일정·금액 뜻은 원문(PDF·설명서)과 회사 확인. 계열사(현대트랜시스 등)는 출입처가 아니라 뺀다');
   return out;
 }
 

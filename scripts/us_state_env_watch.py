@@ -60,6 +60,11 @@
   이름이 나온 것. 항만청의 RiverPlex 부두 허가 신청(MVN-2025-00371-CF, 2026-05 신청서)처럼 제철소 부지·부두 공사의 습지·수로 허가가 여기
   공고된다. 실행당 4건·요청 사이 3초. 조지아(사바나 지구)·앨라배마(모바일 지구)는 공병대 통합 시스템(RRS — 이용 약관 동의 화면 뒤 앱)으로
   옮겨 넣지 않는다.
+- 버지니아 해양자원위원회(VMRC) 습지·수면 허가 공고·위원회 안건(12-07): LS전선 미국 법인 LS GreenLink USA가 체서피크(엘리자베스강 남쪽 지류)에
+  해저케이블 공장과 전용 부두를 짓고, 2025-12 두 번째 사업(약 6.9억달러)을 발표했다. 강·습지에 부두를 놓으려면 VMRC 수면(Subaqueous)·습지 허가가
+  필요하고, 신청은 달마다 공청회 공고(Habitat Notice)와 위원회 안건(VMRC Final Agenda)에 신청인 이름으로 오른다. 일정 화면(calendar.shtm)의
+  링크에서 최근 공고·안건(HTML)을 한 실행에 3개까지 열어 출입처 이름이 나온 단락(신청인·VMRC 번호·공사 설명)만. robots.txt는 실행마다 다시 읽어
+  이 수집기와 AI 수집기(ClaudeBot·anthropic-ai·Claude-Web 등)를 막으면 읽지 않는다(probes에만). 허가 신청은 착공 확정이 아니다.
 - 미국 주 대량 해고 신고(WARN) 목록(12-07): 앨라배마(workforce.alabama.gov/warn-list — robots.txt는 /wp-content/uploads/만 막음)·
   테네시(tn.gov WARN and Closure/Layoff Reports 표)·캘리포니아(EDD 'Latest WARN report' 엑셀 — 현대차·기아 미국 법인과 한화큐셀 미국 본사가
   있다, zipfile로 읽음). 표의 머리 칸(회사·신고일·도시/카운티·대상 인원·시행일·종류)으로
@@ -80,6 +85,7 @@ import re
 import sys
 import time
 import urllib.parse
+import urllib.robotparser
 import zipfile
 from pathlib import Path
 
@@ -1120,6 +1126,134 @@ def la_coastal(get):
     return rows, {"source": src, "status": "ok", "returned": len(items)}
 
 
+# ---------- 버지니아 해양자원위원회(VMRC) 습지·수면 허가 공고·안건(12-07) ----------
+VMRC_SITE = "https://mrc.virginia.gov"
+VMRC_CAL = VMRC_SITE + "/calendar.shtm"
+# 일정 화면 링크는 '\\Notices\\2026\\HM_PN_09-22-2026.shtm'·'%5CCommission_Agendas%5Cca20261027.shtm'처럼 역슬래시로 적혀 있다
+VMRC_LINK = re.compile(r'href=["\']([^"\']*?(?:Notices(?:%5C|\\|/)+\d{4}(?:%5C|\\|/)+HM_PN_(\d{2})-(\d{2})-(\d{4})|'
+                       r'Commission_Agendas(?:%5C|\\|/)+ca(\d{4})(\d{2})(\d{2}))\.shtm)["\']', re.I)
+VMRC_NO = re.compile(r"#\s*(\d{2}(?:\d{2})?-\d{3,4})\b")
+VMRC_MAX = 3
+VMRC_RECENT_DAYS = 120
+VMRC_SEEN_MAX = 200
+AGENT = "seoul-reporting-radar"
+# 이 레이더 자료는 Claude가 읽는다 — robots.txt가 AI 수집기를 막으면 그 뜻을 따른다(버지니아 WARN을 뺀 것과 같은 원칙, 12-07)
+AI_AGENTS = ("ClaudeBot", "anthropic-ai", "Claude-Web", "Claude-User", "Claude-SearchBot")
+
+
+def robots_allows(get, site, paths):
+    """(True|False|None, 메모, 요청 간격 초). robots.txt가 없으면(4xx·HTML 안내문) 허용, 이 수집기·AI 수집기 가운데 하나라도
+    경로를 막으면 False, 서버 오류·접속 실패는 None(판단 보류 — 이번 실행은 읽지 않는다)."""
+    try:
+        r = get(site + "/robots.txt", headers=UA, timeout=30)
+    except Exception as e:  # noqa: BLE001
+        return None, f"robots.txt 확인 실패({type(e).__name__})", 0
+    body = getattr(r, "text", "") or ""
+    if 400 <= r.status_code < 500 or (r.status_code == 200 and "<html" in body[:400].lower()):
+        return True, "robots.txt 없음", 0
+    if r.status_code != 200:
+        return None, f"robots.txt 확인 실패(HTTP {r.status_code})", 0
+    rp = urllib.robotparser.RobotFileParser()
+    rp.parse(body.splitlines())
+    for agent in (AGENT, *AI_AGENTS):
+        for path in paths:
+            if not rp.can_fetch(agent, site + path):
+                return False, f"robots.txt가 {agent}에게 {path}를 막음", 0
+    delay = max(float(rp.crawl_delay(a) or 0) for a in (AGENT, *AI_AGENTS))
+    return True, "robots.txt 허용", delay
+
+
+def vmrc_links(page):
+    """일정 화면 → [(주소, 종류, 날짜)] 최근 것부터. 습지 공청회 공고(HM_PN)와 위원회 최종 안건(caYYYYMMDD)만."""
+    out = {}
+    for href, m1, d1, y1, y2, m2, d2 in VMRC_LINK.findall(page or ""):
+        path = re.sub(r"/{2,}", "/", "/" + html.unescape(href).replace("%5C", "/").replace("%5c", "/").replace("\\", "/").split("mrc.virginia.gov", 1)[-1].lstrip("/"))
+        day, kind = (f"{y1}-{m1}-{d1}", "습지·수면 허가 공청회 공고") if y1 else (f"{y2}-{m2}-{d2}", "위원회 안건")
+        out.setdefault(VMRC_SITE + path, (kind, day))
+    return sorted(((u, k, d) for u, (k, d) in out.items()), key=lambda x: x[2], reverse=True)
+
+
+def vmrc_paras(page):
+    t = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", page or "")
+    t = re.sub(r"(?i)<br\s*/?>|</(?:p|div|li|h\d|tr|td|strong|b|font)>", "\n", t)
+    t = html.unescape(re.sub(r"<[^>]+>", " ", t))
+    return [p for p in (re.sub(r"[ \t\xa0]+", " ", x).strip() for x in t.split("\n")) if p]
+
+
+def vmrc_rows(page):
+    """공고·안건 HTML → (출입처 단락들, 문서 안 VMRC 번호 수). 신청인 머리('VMRC #2026-0957, …')와 본문이 나뉜 공고는 짧은 머리에 다음 단락을 붙인다."""
+    paras = vmrc_paras(page)
+    numbers = {m for p in paras for m in VMRC_NO.findall(p)}
+    out, used = [], set()
+    for i, p in enumerate(paras):
+        hit = next(((ko, m) for ko, rx in BEAT for m in [rx.search(p)] if m), None)
+        if not hit:
+            continue
+        block = p if len(p) > 200 or i + 1 >= len(paras) else f"{p} {paras[i + 1]}"
+        no = VMRC_NO.search(block) or (VMRC_NO.search(paras[i - 1]) if i else None)
+        key = no.group(1) if no else block[:80]
+        if key in used:
+            continue
+        used.add(key)
+        out.append({"company": hit[0], "no": no.group(1) if no else None, "text": block[:900],
+                    "applicant": block[hit[1].start(): hit[1].start() + 80].split(",")[0].strip()})
+    return out, len(numbers)
+
+
+def va_mrc(now, seen, get, sleep, first):
+    """새 공고·안건을 한 실행에 3개까지. 첫 실행은 보이는 링크를 모두 본 것으로(기준선) 두고 최근 2개만 목록용으로 읽는다.
+    robots.txt가 막으면 status 'blocked'(probes에만 — 우회 안 함)."""
+    src = "버지니아 해양자원위원회(VMRC) 습지·수면 허가 공고·안건"
+    ok, why, delay = robots_allows(get, VMRC_SITE, ("/calendar.shtm", "/Notices/2026/HM_PN_01-01-2026.shtm", "/Commission_Agendas/ca20260101.shtm"))
+    if ok is False:
+        return [], [], {"source": src, "status": "blocked", "returned": 0, "error": why}
+    if ok is None:
+        return [], [], {"source": src, "status": "failed", "returned": 0, "error": why}
+    if delay > 20:
+        return [], [], {"source": src, "status": "blocked", "returned": 0, "error": f"robots.txt 요청 간격 {delay:g}초 — 한 실행에 여러 쪽을 읽을 수 없음"}
+    try:
+        sleep(max(PAUSE, delay))
+        r = get(VMRC_CAL, headers=UA, timeout=40)
+        if r.status_code == 403:
+            return [], [], {"source": src, "status": "blocked", "returned": 0, "error": "HTTP 403"}
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        links = vmrc_links(r.text)
+        if not links:
+            raise RuntimeError("공고·안건 링크 0개 — 형식 바뀜일 수 있음")
+    except Exception as e:  # noqa: BLE001
+        return [], [], {"source": src, "status": "failed", "returned": 0, "error": type(e).__name__ if not isinstance(e, RuntimeError) else str(e)}
+    cutoff = (now.date() - dt.timedelta(days=VMRC_RECENT_DAYS)).isoformat()
+    todo = [x for x in links if x[0] not in seen and x[2] >= cutoff]
+    old = [x[0] for x in links if x[0] not in seen and x[2] < cutoff]
+    pick = todo[:2] if first else todo[:VMRC_MAX]
+    got = old + [x[0] for x in todo] if first else old + [x[0] for x in pick]
+    rows, failed, numbers, shapeless = [], [], 0, []
+    for u, kind, day in pick:
+        sleep(max(PAUSE, delay))
+        try:
+            d = get(u, headers=UA, timeout=60)
+            if d.status_code != 200:
+                raise RuntimeError(f"HTTP {d.status_code}")
+            found, n = vmrc_rows(d.text)
+            numbers += n
+            if not n:
+                shapeless.append(u.rsplit("/", 1)[-1])
+            for x in found:
+                rows.append({"id": f"vamrc:{x['no'] or u.rsplit('/', 1)[-1]}:{day}", "source": "vamrc", "state": "버지니아", "company": x["company"],
+                             "facility": x["applicant"][:160], "appNo": f"VMRC #{x['no']}" if x["no"] else None, "meeting": day, "agenda": kind,
+                             "noticeType": "해양자원위원회 허가 공고·안건", "operation": "", "reason": x["text"], "url": u})
+        except Exception as e:  # noqa: BLE001
+            failed.append(f"{u.rsplit('/', 1)[-1][:40]}:{type(e).__name__ if not isinstance(e, RuntimeError) else e}")
+            if not first:
+                got = [g for g in got if g != u]     # 못 읽은 문서는 다음 실행에 다시
+    check = {"source": src, "status": "partial" if failed else "ok", "returned": numbers, "documents": len(pick),
+             "pending": 0 if first else max(0, len(todo) - VMRC_MAX), **({"error": "; ".join(failed[:3])} if failed else {})}
+    if shapeless:   # 문서는 열렸는데 VMRC 번호를 하나도 못 읽음 — 화면 모양 확인(실패로 치지 않는다)
+        check["hint"] = f"VMRC 번호 0개 문서 {len(shapeless)}개({', '.join(shapeless[:3])})"
+    return rows, got, check
+
+
 # ---------- 미국 주 대량 해고 신고(WARN) 목록(12-07) ----------
 # 대량 해고·공장 폐쇄 60일 전 신고(연방 WARN Act). 주 정부가 공개 표로 올린다 — SK배터리 조지아 958명 감원(2026-03)도 WARN 신고로 알려졌다.
 # 출입처 미국 법인 이름(us_osha_watch.RULES + 크루서블 메탈스)이 '회사' 칸에 있는 줄만. 앨라배마는 2009년 이후 목록에 출입처 이름이 없었다(12-07 확인).
@@ -1545,6 +1679,9 @@ def line(x):
         return (f"루이지애나 연안관리국(DCE) {x.get('noticeType') or '공고'}({x.get('posted') or '공고일 미확인'}) · {x.get('appNo') or ''} · 신청 {x['facility']}"
                 + (f" · 사업 「{x['title']}」" if x.get("title") else "") + (f" · {x['parish']}" if x.get("parish") else "")
                 + (f" · 의견 마감 {x['deadline']}" if x.get("deadline") else ""))
+    if x["source"] == "vamrc":
+        return (f"버지니아 해양자원위원회(VMRC) {x.get('agenda') or '공고·안건'}({x.get('meeting') or '날짜 미확인'} 회의)"
+                + (f" · {x['appNo']}" if x.get("appNo") else "") + f" · 신청 {x['facility']} · 대목 「{x['reason'][:420]}」")
     if x["source"] == "mvn":
         return (f"미 육군 공병대 뉴올리언스 지구 허가 신청 공고({x.get('posted') or '게시일 미확인'}) · {x.get('appNo') or ''} · 신청인 {x['facility']}"
                 + (f" · 요약 「{x['title']}」" if x.get("title") else "") + f" · 공사 설명 「{x['reason'][:360]}」"
@@ -1575,7 +1712,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     prev = previous or {}
     stamp = now.isoformat(timespec="seconds")
     seen = prev.get("seen") or {}
-    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "tdec", "ledn", "alcom", "gagov", "tnecd", "lacup", "mvn", *WARN_KEYS)}
+    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "tdec", "ledn", "alcom", "gagov", "tnecd", "lacup", "mvn", "vamrc", *WARN_KEYS)}
     ga_rows, ga_got, ga_check = georgia(now, set(seen.get("ga") or []), get, sleep)
     sleep(PAUSE)
     ad_rows, ad_check = adem(get, sleep)
@@ -1626,12 +1763,14 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     sleep(PAUSE)
     mv_rows, mv_got, mv_check = usace_mvn(now, set(seen.get("mvn") or []), get, sleep, first["mvn"])
     sleep(PAUSE)
+    va_rows, va_got, va_check = va_mrc(now, set(seen.get("vamrc") or []), get, sleep, first["vamrc"])
+    sleep(PAUSE)
     wn_rows, wn_checks, wn_probes = warn_notices(now, get, sleep)
     for k, v in wn_probes.items():
         probes[k] = {"at": stamp, **v}
     wn_ok = {k for k, *_ in WARN_PAGES if any(c.get("key") == k and c["status"] == "ok" for c in wn_checks)}
     # 12-06: 새 원천이 GitHub 실행기에서 막히면(HTTP 403) 원천 상태 경고 대신 probes에 남긴다(우회 안 함, 열리는 날 수집)
-    for key, c in (("lacup", lu_check), ("mvn", mv_check)):
+    for key, c in (("lacup", lu_check), ("mvn", mv_check), ("vamrc", va_check)):
         if c["status"] == "blocked":
             probes[key] = {"at": stamp, "result": c.get("error") or "막힘", "label": c["source"]}
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and x.get("id")}
@@ -1654,7 +1793,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
         stale = stale or (src == "lacup" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=LACUP_RECENT_DAYS)).isoformat())
         stale = stale or (src in WARN_KEYS and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=WARN_RECENT_DAYS)).isoformat())
         stale = stale or (src == "mvn" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=MVN_RECENT_DAYS)).isoformat())
-        stale = stale or (src in ("lasbc", "posl", "ascidb", "tnsfb") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
+        stale = stale or (src in ("lasbc", "posl", "ascidb", "tnsfb", "vamrc") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
         return stale
 
     def event_of(x, src):
@@ -1665,6 +1804,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                 else "패리시 산업개발위원회 안건" if src == "ascidb" else "주 기금위원회 안건(보조금)" if src == "tnsfb"
                 else "주 경제개발청 보도자료" if src in ("ledn", "alcom", "gagov", "tnecd")
                 else "주 연안 이용 허가 공고" if src == "lacup" else "미 공병대 허가 신청 공고" if src == "mvn"
+                else "주 해양자원위원회 허가 공고·안건" if src == "vamrc"
                 else "미국 주 대량 해고 신고(WARN)" if src in WARN_KEYS
                 else "주 환경청 허가·공고")
         return {"id": x["id"], "kind": kind,
@@ -1681,6 +1821,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                    else " · 주 정부 보도자료(공식 발표 — 국내 보도 여부는 보도 대조로)" if src in ("ledn", "alcom", "gagov", "tnecd")
                    else " · 주 연안관리국 공개 공고(연안 이용 허가 신청 — 허가·착공 확정 아님, 의견 마감 뒤 결정)" if src == "lacup"
                    else " · 미 육군 공병대 공개 공고(습지·수로 공사 허가 신청 — 허가·착공 확정 아님, 의견 마감 뒤 결정)" if src == "mvn"
+                   else " · 주 해양자원위원회 공개 공고·안건(습지·수면 이용 허가 신청 — 허가·착공 확정 아님, 위원회 결정은 회의록)" if src == "vamrc"
                    else " · 주 정부 WARN 공개 목록(감원·폐쇄 60일 전 신고 — 인원·날짜는 회사 신고값, 일시 휴직·하청 인력 포함 여부와 사유는 원문·회사 확인)" if src in WARN_KEYS
                    else " · 주 정부 공개 공고(허가 신청≠착공·투자 확정)")}
 
@@ -1692,7 +1833,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                           ("tdec", td_rows, td_check["status"] != "failed"), ("ledn", le_rows, le_check["status"] == "ok"),
                           ("alcom", al_rows, al_check["status"] == "ok"), ("gagov", gg_rows, gg_check["status"] == "ok"),
                           ("tnecd", te_rows, te_check["status"] == "ok"), ("lacup", lu_rows, lu_check["status"] == "ok"),
-                          ("mvn", mv_rows, mv_check["status"] in ("ok", "partial")),
+                          ("mvn", mv_rows, mv_check["status"] in ("ok", "partial")), ("vamrc", va_rows, va_check["status"] in ("ok", "partial")),
                           *((k, [x for x in wn_rows if x["source"] == k], k in wn_ok) for k in WARN_KEYS)):
         for x in rows:
             if x["id"] in known:
@@ -1738,6 +1879,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
             new_seen[k] = True
     if seen.get("mvn") or mv_got:
         new_seen["mvn"] = list(dict.fromkeys(list(seen.get("mvn") or []) + mv_got))[-MVN_SEEN_MAX:]
+    if seen.get("vamrc") or va_got:
+        new_seen["vamrc"] = list(dict.fromkeys(list(seen.get("vamrc") or []) + va_got))[-VMRC_SEEN_MAX:]
     if seen.get("tnsfb") or tn_got:
         new_seen["tnsfb"] = list(dict.fromkeys(list(seen.get("tnsfb") or []) + tn_got))[-TN_SEEN_MAX:]
     if not ga_got and not seen.get("ga") and ga_check["status"] == "failed":
@@ -1747,7 +1890,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                      key=lambda x: str(x.get("firstSeen")), reverse=True)[:300]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
     checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, td_check if td_check["status"] != "blocked" else None, le_check, al_check, gg_check, te_check, tn_check,
-                                  *(c for c in (lu_check, mv_check) if c["status"] != "blocked"), *wn_checks) if c]
+                                  *(c for c in (lu_check, mv_check, va_check) if c["status"] != "blocked"), *wn_checks) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
             "notices": notices, "events": events, **({"probes": probes} if probes else {}),
@@ -1766,6 +1909,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                       "테네시 주 기금위원회 안건·회의 공고(12-06): 주 경제개발부 FastTrack 보조금 사업 줄에 출입처 이름(고려아연 미국 법인 크루서블 메탈스 포함)이 나온 것. 안건은 심의 대상이고 보조금은 일자리·투자 조건부.",
                       "루이지애나 연안관리국(DCE) 공고(12-06): 연안 이용 허가(CUP)·연방 사업 일치성·준수·공청회 공고 단락에 출입처 이름(루이지애나 문서의 'Hyundai'·'HPLS'·'RiverPlex' 포함)이 나온 것. 허가 신청은 착공 확정이 아니다. 공고일 45일 넘은 것은 목록에만.",
                       "미 육군 공병대 뉴올리언스 지구(USACE MVN) 허가 신청 공고(12-06): 새 공고 본문(신청인·위치·공사 설명)에 출입처 이름(위와 같은 루이지애나 낱말 포함)이 나온 것. 습지 매립·준설·부두(Section 404·10) 허가 신청 — 허가·착공 확정 아님. 게시 45일 넘은 것은 목록에만. GitHub 실행기에서 막히는 날(HTTP 403)은 probes에만 남긴다(우회 안 함).",
+                      "버지니아 해양자원위원회(VMRC) 습지·수면 허가 공고·위원회 안건(12-07): LS전선 미국 법인(LS GreenLink USA) 체서피크 해저케이블 공장·부두처럼 강·습지 공사 허가 신청 단락에 출입처 이름이 나온 것. 허가 신청은 착공 확정이 아니고 위원회 결정은 회의록. robots.txt가 이 수집기·AI 수집기를 막으면 읽지 않는다(probes에만). 회의일 30일 넘은 것은 목록에만.",
                       "미국 주 대량 해고 신고(WARN, 12-07): 앨라배마·테네시 주 정부 WARN 공개 표와 캘리포니아 WARN 엑셀(조지아는 표 대부분을 화면이 나중에 불러와 뺌, 버지니아는 robots.txt가 AI 수집기를 막아 뺌)의 '회사' 칸에 출입처 미국 법인 이름이 있는 줄. 신고일 60일 안만 새 항목(A). 인원·시행일은 회사 신고값이고 일시 휴직·계획 변경이 있을 수 있다.",
                       "허가 신청·허가안은 착공·투자 확정이 아니다. 신청 이유에 신설·증설 낱말이 있으면 A, 나머지 허가 공고·제재 공고는 B. 규모·일정은 공고 원문과 회사로 확인.",
                       "첫 실행은 기준선(목록에만 남김) — 다만 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 첫 실행이라도 새 항목(12-06, AGENTS.md). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}
@@ -1786,6 +1930,8 @@ def main():
     for c in doc["checks"]:   # 12-07: 줄이 적게 읽힌 화면의 페이지 나눔·불러오기 링크(공개 화면 주소만 — 회사 이름·날짜는 로그에 안 찍는다)
         if c.get("hint") and " · 링크 " in c["hint"]:
             print(f"::notice title=us-state-env-hint::{c['source']} {c.get('returned')}줄 · 링크 {c['hint'].split(' · 링크 ', 1)[1][:240]}")
+        elif c.get("hint") and c["source"].startswith("버지니아 해양"):   # 문서 파일 이름뿐(회사 이름 없음)
+            print(f"::notice title=us-state-env-hint::{c['source']} · {c['hint'][:240]}")
     # 12-07: 실패·일부 실패는 까닭(예외 이름·HTTP 상태)을 같이 찍는다 — 앨라배마·테네시 WARN이 failed(0)로만 찍혀 까닭을 몰랐다
     print(f"::notice title=us-state-env::상태 {doc['status']} · 출입처 공고 {len(doc['notices'])}건 · 이번 새 이벤트 {len(new)} · "
           + " / ".join(f"{c['source']} {c['status']}({c.get('returned', 0)}{', ' + str(c['error'])[:60] if c['status'] != 'ok' and c.get('error') else ''})"

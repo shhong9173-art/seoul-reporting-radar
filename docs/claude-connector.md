@@ -1245,6 +1245,7 @@
 - 12-07 WARN에 캘리포니아 추가: EDD 'Latest WARN report' 엑셀(화·목 갱신, robots.txt 허용)의 'Detailed WARN Report' 시트를 표준 라이브러리(zipfile)로 읽는다 — 현대차·기아 미국 법인(파운틴밸리·어바인)과 한화큐셀 미국 본사(어바인). 엑셀 날짜 일련번호를 날짜로 바꾼다.
 - 12-07 태국 무역구제과 목록·사건·PDF 실패 이유는 예외 이름(ConnectTimeout·ReadTimeout·ConnectionError)으로 적는다 — 12-05 실행에서 'HTTPSConnectionPool(…): Max'에서 잘려 원인이 안 보였다
 - 12-07 미국 232조 줄에 품목 이름 없이 포고문 번호만 있으면(「… Imposed by Presidential Proclamation 11052」) 같은 목록 다른 줄(「… Polysilicon … under Proclamation 11052」)에서 번호의 품목을 배워 출입처 사업보고서 단서를 붙인다 — 번호가 하나만 적힌 줄에서만 배운다
+- 12-07 미국 주 환경 공고에 버지니아 해양자원위원회(VMRC) 습지·수면 허가 공청회 공고·위원회 안건을 더함 — LS전선 미국 법인(LS GreenLink USA) 체서피크 해저케이블 공장·부두. robots.txt를 실행마다 읽어 이 수집기·AI 수집기를 막으면 읽지 않는다(probes)
 - 11-23 OCI테라서스는 출입처(기자 결정): 「[단독] OCI테라서스, 말련 사말라주 산단…」처럼 OCI홀딩스의 말레이시아 폴리실리콘 자회사 기사는 계열사로 빼지 않고 OCI 기사로 센다(지금도 제목의 'OCI'로 OCI에 붙는다 — AGENTS.md 출입처 목록에 적어 둠).
 - 11-22 매체 꼬리가 둘인 제목: #1101 뒤 역추적에 「… 90억 배상 판결 - 조선비즈」가 남았다(원제목 ' - 조선비즈 - Chosunbiz'). 마지막 꼬리가 영문·주소('Chosunbiz'·'www.ebn.co.kr')이거나 앞 꼬리가 '경제 | 기사' 꼴이면 앞 꼬리도 뗀다. 제목 속 ' - '('포스코 - 현대제철 합작')는 그대로.
 - 11-22 경쟁지 역추적 제목 꼬리·제목만 바꾼 재게시: scoop_reverse에 ' - 머니투데이'·' By EBN'·' By The Guru' 꼬리가 남고, 전기신문 SK온 기사가 '입찰 도전'·'입찰 참여' 두 줄로 떴다. 역추적 화면 제목도 dandok과 같은 규칙으로 꼬리를 떼고(규칙은 exclusive_reverse_trace.strip_publisher 하나로), 같은 회사·3일 안 거의 같은 제목(유사도 0.9 이상)은 같은 기사로 접는다(로컬 실행: 접힌 줄 326→328 — SK온·아시아경제 두 주소). 사람 검토 id는 그대로 대표.
