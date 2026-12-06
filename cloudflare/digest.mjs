@@ -257,7 +257,7 @@ export function insolvencyLine(e) {
 // 미국 관보 결정문 목차의 흔치 않은 보조금 쟁점(11-27 경쟁지 [단독] '애들 보육비가 철강 보조금?…포스코·현대제철 직장어린이집까지 겨눈 美')
 const TRADE_SUBSIDY_ALT = ['보조금', '상계관세', '어린이집', '직장', '지원'];
 const frCheck = (h) => (h?.terms?.includes('보조금') ? { ...h, alts: { ...h.alts, 보조금: TRADE_SUBSIDY_ALT } } : h);
-// 미국 관보 232조 줄의 보도 대조(12-06): 품목 낱말이 2025 사업보고서에 가장 많이 나온 출입처 + 품목(필수어) + '관세'
+// 미국 관보 232조·해외 무역구제 목록 줄의 보도 대조(12-06): 품목 낱말이 사업보고서에 가장 많이 나온 출입처 + 품목(필수어) + '관세'(반덤핑·상계관세 포함)
 export const us232Check = (lp) => {
   const p = (lp?.products ?? []).map((x) => ({ label: x.label, top: (x.companies ?? []).filter((c) => c.status === 'found').sort((a, b) => b.hits - a.hits)[0] }))
     .find((x) => x.top);
@@ -1225,7 +1225,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         + (staleLine ? ` · ${staleNoticeNote(staleLine)}` : ''), url: e.url,
       // 12-06: 미국 관보 232조 줄은 보도 대조가 없었다('대조 안 함') — 폴리실리콘 온쇼어링 협정 신청 절차(12-08 게재, 사전 공개 12-04)는
       // 토요경제가 12-05 「…美, 폴리실리콘 관세 면제 8일 접수」로 썼다. 품목 낱말이 사업보고서에 나온 출입처(가장 많이 나온 곳)와 품목으로 대조한다
-      check: e.pageId === 'us-232' ? us232Check(tr?.listingProducers?.[e.id]) : undefined });
+      // 12-06 오후: 다른 나라 무역구제 목록 줄(인도 DGTR·인도네시아 KADI 등)도 같은 출입처 단서가 붙으면 같은 방식으로 대조한다
+      // (단독 데스크에 '안 함 — 검색 낱말을 정할 수 없어'로 남던 줄). EU 쿼터(TARIC)는 통계라 빼고, 단서가 없으면 예전처럼 대조하지 않는다
+      check: e.pageId === 'taric' ? undefined : us232Check(tr?.listingProducers?.[e.id]) });
   }
   // 기사 준비(11-04): 레이더가 먼저 잡은 경쟁지 [단독] 5건 중 4건이 무역구제(철강금속신문) — 판정이 뜬 날 바로 쓸 수 있게
   // 다음 절차(미국 법정 기한)와 회사에 물을 것을 붙인다. 기한은 관보 게재일 기준 법정 기한이고, 관보 본문 날짜가 있으면 그 날짜가 우선.
