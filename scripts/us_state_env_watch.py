@@ -93,6 +93,10 @@ POSL_PDF = re.compile(r'href=["\'](https://portsl\.com/wp-content/uploads/\d{4}/
 POSL_MAX = 3
 POSL_RECENT_DAYS = 45
 POSL_SEEN_MAX = 400
+# 항만청 문서는 현대제철 제철소 부두를 'Ascension Riverplex Megadoc'·'HPLS'로만 적기도 한다(12-06 검색 색인: 2026-07-22 「AdForBids Riverplex
+# Megapark Heavy Haul Road and Construction USACE Permit Application」 — 부두 공병대 허가 신청서·진입로 입찰 공고, 본문에 Hyundai 없음).
+# 메가독은 제철소 전용 부두(임대 — 항만청 공청회 공고)라 현대제철로 본다. 'RiverPlex MegaPark' 자체는 다른 공장(CF 등)도 들어서는 단지라 안 본다.
+POSL_EXTRA = [("현대제철", r"\bRIVERPLEX\s+MEGA\s?DOC|\bHPLS\b")]
 # 조지아 브라이언 카운티 의회 안건·회의록(12-06)
 BC_SITE = "https://www.bryancountyga.gov"
 BC_ROOT = BC_SITE + "/government/board-of-commissioners/{kind}"
@@ -144,6 +148,7 @@ KEEP_DAYS = 180
 BEAT = [(ko, re.compile(rx, re.I)) for ko, rx in RULES]
 BC_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in BC_EXTRA]
 ASC_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in ASC_EXTRA]
+POSL_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in POSL_EXTRA]
 TN_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in TN_EXTRA]
 # 신청 이유에 신설·증설 낱말이 있으면 A(공장·라인 신설·생산 능력 확대 신호), 나머지 허가 공고는 B, 제재(동의명령)는 B
 A_WORDS = re.compile(r"\bconstruct\w*|\bexpan\w*|\bnew (?:facility|plant|line|building|production)|"
@@ -581,13 +586,13 @@ def posl_rows(text, name, url, meeting):
     """안건·공고 PDF 글에서 출입처 미국 법인 이름이 나온 첫 대목(앞뒤 200자). 글을 못 읽었는데 파일 이름에 'Hyundai'와 채권·제철이
     있으면(항만청의 현대 관련 사업은 현대제철 루이지애나 제철소 부두뿐) 파일 이름만으로 현대제철 줄."""
     t = re.sub(r"\s+", " ", text or "")
-    for ko, rx in BEAT:
+    for ko, rx in POSL_BEAT:
         m = rx.search(t)
         if m:
             snip = t[max(0, m.start() - 200): m.end() + 200].strip()
             cap = re.search(r"(?:not exceeding|up to)\s+[^$]{0,40}\$[\d,]{4,}(?:\.\d+)?", snip, re.I) or re.search(r"\$[\d,]{7,}", snip)
             return [{"company": ko, "snippet": snip, "amount": cap.group(0) if cap else None}]
-    if not t and re.search(r"hyundai", name, re.I) and re.search(r"bond|steel|hpls", name, re.I):
+    if not t and (re.search(r"hyundai", name, re.I) and re.search(r"bond|steel|hpls", name, re.I) or re.search(r"megadoc", name, re.I)):
         return [{"company": "현대제철", "snippet": f"(PDF 글 못 읽음 — 파일 이름 {name})", "amount": None}]
     return []
 

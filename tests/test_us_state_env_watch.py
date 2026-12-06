@@ -447,6 +447,13 @@ class BondCommission(unittest.TestCase):
         # PDF 글을 못 읽어도 파일 이름에 Hyundai·Bonds가 있으면 현대제철 줄
         self.assertEqual(w.posl_rows("", "2026_11_24_PortSL_Notice_Public_Hearing_Hyundai_Bonds.pdf", "u", "2026-11-24")[0]["company"], "현대제철")
         self.assertEqual(w.posl_rows("", "2026_10_27_PortSL_Regular_Cmsn_Meeting_Agenda.pdf", "u", "2026-10-27"), [])
+        # 12-06: 부두를 'Riverplex Megadoc'·'HPLS'로만 적은 항만청 문서(공병대 허가 신청서·진입로 입찰 공고)도 현대제철, 단지 이름만은 아님
+        doc = ("On behalf of the Port of South Louisiana, please see enclosed the USACE permit application for the proposed Ascension Riverplex Megadoc, "
+               "a multi-use, deep-water dock on the Westbank of Ascension Parish (MVN-2025-00371-CF).")
+        self.assertEqual(w.posl_rows(doc, "2026_07_22_PortSL_AdForBids_Riverplex_Megapark_Heavy_Haul_Road.pdf", "u", "2026-07-22")[0]["company"], "현대제철")
+        self.assertEqual(w.posl_rows("lease for the HPLS dock", "x.pdf", "u", "2026-07-22")[0]["company"], "현대제철")
+        self.assertEqual(w.posl_rows("Riverplex MegaPark roadway lighting", "x.pdf", "u", "2026-07-22"), [])
+        self.assertEqual(w.posl_rows("", "2026_08_01_PortSL_Megadoc_Bid_Tab.pdf", "u", "2026-08-01")[0]["company"], "현대제철")
 
     def test_sbc_rows_real_items_beat_names_and_cap(self):
         rows = w.sbc_rows(SBC_0917, "u")
