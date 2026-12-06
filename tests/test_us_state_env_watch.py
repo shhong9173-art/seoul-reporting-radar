@@ -95,8 +95,36 @@ POSL_TEXT = ("NOTICE OF PUBLIC HEARING The Board of Commissioners of the Port of
              "to be leased to Hyundai-POSCO Louisiana Steel, LLC in Ascension Parish.")
 
 
+# 12-06 브라우저로 본 브라이언 카운티 군청 문서 목록 HTML 모양(연도 폴더 링크·문서 링크 속성 순서 그대로)
+def bc_root(kind, folders):
+    return "<ul>" + "".join(f'<li><span class="doc_folder_img default"></span><a id="docfold_321_442_169_{n}" class="content_link" '
+                            f'title="Click to open {y} folder" href="/government/board-of-commissioners/{kind}/-folder-{n}#docfold_321_442_169_{n}">{y}</a></li>'
+                            for y, n in folders) + "</ul>"
+
+
+def bc_folder(docs):
+    return "<ul>" + "".join(f'<li><img class="thumb_img" alt="application/pdf" src="/DefaultContent/Default/_gfx/document_icons/pdf.png">'
+                            f'<a class="content_link" aria-label="Click to download {t} PDF file" title="Click to download {t} PDF file" target="_blank" '
+                            f'rel="noopener" href="/home/showpublisheddocument/{i}{v}">{t}</a></li>' for i, v, t in docs) + "</ul>"
+
+
+BC_AGENDAS = [("16014", "/639316428253670000", "December 1, 2026 Agenda"), ("15960", "/639299205754470000", "November 10, 2026 Agenda "),
+              ("15948", "/639293978574330000", "November 17-18, 2026 Workshop Agenda"), ("15401", "/639106355227170000", "April 2, 2026 Agenda - Special Called Meeting")]
+BC_MINUTES = [("16000", "", "October 13, 2026 Regular Meeting Minutes"), ("15998", "", "October 6, 2026 Pre-Agenda Meeting Minutes")]
+# 2025-08-12 안건(검색 색인 글자)·2024-06-25 특별 회의록·2025 하수 협약 기사 모양의 줄
+BC_TEXTS = {"16058": ("TENTATIVE AGENDA December 8, 2026 Aaron Kappler – County Attorney 1. Execute HMGMA Indemnification Agreement and Monitoring "
+                      "Station MOU 2. Execute GDOT Genesis Drive Lighting Agreement"),
+            "16014": "Approval of Consent Agenda 1. Jernigan Road Improvements CO #3 2. Senior Management 401 A Plan Funding",
+            "16000": ("the project has agreed to the creation of Division IIA to accelerate the delivery date of the 2.0 MG Elevated Storage Tank. "
+                      "Hyundai Motor Group Metaplant America (HMGMA) has agreed to pay for half of the cost, $1,250,000.")}
+
+
+def bc_pdf_text(content):
+    return BC_TEXTS.get(content.decode().split("bc:", 1)[1], "")
+
+
 def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
-         posl=POSL_HTML):
+         posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES):
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -114,6 +142,16 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, sbc_tr)
         if url == w.POSL_PAGE:
             return R(200, posl)
+        if url == w.BC_ROOT.format(kind="agendas"):
+            return R(200, bc_root("agendas", [("2026", 323), ("2025", 306)]))
+        if url == w.BC_ROOT.format(kind="minutes"):
+            return R(200, bc_root("minutes", [("2026", 329), ("2025", 315)]))
+        if url.endswith("/agendas/-folder-323"):
+            return R(200, bc_folder(bc_agendas))
+        if url.endswith("/minutes/-folder-329"):
+            return R(200, bc_folder(bc_minutes))
+        if "/home/showpublisheddocument/" in url:
+            return R(200, content=("%PDF-bc:" + url.split("/home/showpublisheddocument/")[1].split("/")[0]).encode(), ctype="application/pdf")
         if url.startswith(POSL_UP):
             return R(200, content=("%PDF-posl:" + url).encode(), ctype="application/pdf")
         if "MeetingNotices/422_" in url or "usrfiles.com" in url:
@@ -157,7 +195,7 @@ class Run(unittest.TestCase):
         self.texts = {"pa1026-1": GA_1026_1, "pa0126-1": GA_0126_1, "pa1126-1": GA_0126_1.replace("Week of January 5, 2026", "Week of November 2, 2026")}
         self.orig = w.pdf_text
         w.pdf_text = lambda content: LACI_TEXT if content.startswith(b"laci:") else sbc_pdf_text(content) if content.startswith(b"%PDF-lasbc:") \
-            else self.texts[content.decode()]
+            else bc_pdf_text(content) if content.startswith(b"%PDF-bc:") else self.texts[content.decode()]
 
     def tearDown(self):
         w.pdf_text = self.orig
@@ -185,13 +223,13 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok"])
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok"])
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
-        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com"))
+        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -413,3 +451,90 @@ class BondCommission(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BryanCounty(unittest.TestCase):
+    """조지아 브라이언 카운티 의회 안건·회의록(12-06 기자 '추천대로 계속' — 현대차 메타플랜트 부지 군)."""
+    def setUp(self):
+        self.orig = w.pdf_text
+        w.pdf_text = lambda content: bc_pdf_text(content) if content.startswith(b"%PDF-bc:") else ""
+
+    def tearDown(self):
+        w.pdf_text = self.orig
+
+    def test_dates_kinds_and_beat_snippets(self):
+        self.assertEqual([w.bc_date(t) for t in ("December 1, 2026 Agenda", "November 17-18, 2026 Workshop Agenda", "10-12-2021 Agenda", "Agenda")],
+                         ["2026-12-01", "2026-11-17", "2021-10-12", None])
+        self.assertEqual([w.bc_kind(t, "안건") for t in ("November 19, 2026 BCPFA Agenda", "April 2, 2026 Agenda - Special Called Meeting",
+                                                         "November 17-18, 2026 Workshop Agenda", "December 1, 2026 Agenda")],
+                         ["공공시설청(BCPFA) 안건", "특별 회의 안건", "워크숍 안건", "정기 회의 안건"])
+        self.assertEqual(w.bc_kind("October 6, 2026 Pre-Agenda Meeting Minutes", "회의록"), "사전 회의 회의록")
+        row = w.bc_rows(BC_TEXTS["16058"])[0]
+        self.assertEqual((row["company"], row["amount"]), ("현대차", None))
+        self.assertIn("Execute HMGMA Indemnification Agreement and Monitoring Station MOU", row["snippet"])
+        row = w.bc_rows(BC_TEXTS["16000"])[0]          # 법인 이름과 (HMGMA)가 붙어 있으면 한 대목
+        self.assertEqual((row["company"], row["amount"], row["snippet"].count(" … ")), ("현대차", "$1,250,000", 0))
+        # 군 문서 낱말: 'Hyundai Megasite'·'Megasite'·홀로 쓴 'Hyundai'는 현대차, 합작 배터리는 규칙대로, 다른 법인·길 이름은 뺀다
+        self.assertEqual(w.bc_rows("Portions of the Hyundai Megasite are in the floodplain")[0]["company"], "현대차")
+        self.assertEqual(w.bc_rows("Water and Sewer Agreement with Hyundai, as presented")[0]["company"], "현대차")
+        self.assertEqual(w.bc_rows("service agreement with HL-GA Battery Company, LLC")[0]["company"], "현대차(관련 합작)")
+        self.assertEqual(w.bc_rows("Hyundai Mobis Georgia water connection")[0]["company"], "현대모비스")
+        self.assertEqual([w.bc_rows(t) for t in ("Hyundai Transys Georgia Seating System", "resurfacing of Hyundai Way", "Hyundai Glovis yard",
+                                                 "Jernigan Road Improvements")], [[], [], [], []])
+        far = "Megasite water tank. " + "x " * 400 + "HL-GA Battery Company sewer agreement."
+        self.assertEqual(w.bc_rows(far)[0]["snippet"].count(" … "), 1)      # 멀리 떨어진 두 대목은 둘 다
+
+    def test_first_run_baseline_then_new_agenda_is_b_event_and_seen_docs_are_not_downloaded(self):
+        now = dt.datetime(2026, 12, 4, 7, 0, tzinfo=KST)
+        get, calls = fake({"pa1026-1"})
+        doc = w.run(now, None, get=get, sleep=lambda s: None)
+        bc = next(c for c in doc["checks"] if c["source"].startswith("조지아 브라이언"))
+        self.assertEqual((bc["status"], bc["returned"]), ("ok", 2))
+        self.assertFalse([e for e in doc["events"] if e["id"].startswith("bcboc:")])                       # 첫 실행은 기준선
+        self.assertEqual([c.rsplit("/showpublisheddocument/", 1)[1] for c in calls if "showpublisheddocument" in c],
+                         ["16014/639316428253670000", "15948/639293978574330000"])                      # 최근 2개만 목록용으로 읽음
+        base = [x for x in doc["notices"] if x["source"] == "bcboc"]
+        self.assertEqual(base, [])                                                                          # 12-01 안건엔 출입처 줄 없음
+        self.assertEqual(sorted(doc["seen"]["bcboc"]), ["15401", "15948", "15960", "15998", "16000", "16014"])
+        # 다음 실행: 12-08 안건이 새로 올라옴(HMGMA 배상 협약) → B 이벤트, 본 PDF는 다시 안 받음
+        agendas = [("16058", "", "December 8, 2026 Agenda")] + BC_AGENDAS
+        get2, calls2 = fake({"pa1026-1"}, bc_agendas=agendas)
+        doc2 = w.run(now + dt.timedelta(days=2), doc, get=get2, sleep=lambda s: None)
+        ev = [e for e in doc2["events"] if e["id"].startswith("bcboc:")]
+        self.assertEqual([(e["id"], e["tier"], e["kind"], e["company"], e["state"]) for e in ev],
+                         [("bcboc:16058", "B", "카운티 의회 안건·회의록", "현대차", "조지아")])
+        self.assertIn("조지아 브라이언 카운티 의회 정기 회의 안건(2026-12-08) 「December 8, 2026 Agenda」 · 대목 「", ev[0]["text"])
+        self.assertIn("HMGMA Indemnification Agreement", ev[0]["text"])
+        self.assertIn("안건은 심의 대상 — 의결·계약 확정은 회의록", ev[0]["text"])
+        self.assertEqual(ev[0]["url"], "https://www.bryancountyga.gov/home/showpublisheddocument/16058")
+        self.assertEqual([c for c in calls2 if "showpublisheddocument" in c], ["https://www.bryancountyga.gov/home/showpublisheddocument/16058"])
+        # 그다음 실행: 새 문서 없음 → 안 받음
+        get3, calls3 = fake({"pa1026-1"}, bc_agendas=agendas)
+        doc3 = w.run(now + dt.timedelta(days=3), doc2, get=get3, sleep=lambda s: None)
+        self.assertFalse([c for c in calls3 if "showpublisheddocument" in c])
+        self.assertEqual(len([e for e in doc3["events"] if e["id"].startswith("bcboc:")]), 1)
+
+    def test_new_minutes_with_cost_share_and_old_documents_are_seen_without_download(self):
+        now = dt.datetime(2026, 12, 4, 7, 0, tzinfo=KST)
+        prev = {"seen": {"bcboc": ["16014", "15960", "15948", "15998"]}}
+        minutes = BC_MINUTES + [("12000", "", "June 25, 2024 Special Called Meeting Minutes")]
+        get, calls = fake({"pa1026-1"}, bc_minutes=minutes)
+        doc = w.run(now, prev, get=get, sleep=lambda s: None)
+        ev = [e for e in doc["events"] if e["id"].startswith("bcboc:")]
+        self.assertEqual([(e["id"], e["company"]) for e in ev], [("bcboc:16000", "현대차")])
+        self.assertIn("정기 회의 회의록(2026-10-13)", ev[0]["text"])
+        self.assertIn("금액 $1,250,000", ev[0]["text"])
+        got = [c.rsplit("/", 1)[1] for c in calls if "showpublisheddocument" in c]
+        self.assertEqual(got, ["16000"])
+        self.assertTrue({"12000", "15401"} <= set(doc["seen"]["bcboc"]))   # 회의일이 100일 넘은 문서(4월 특별 회의 안건·2024 회의록)는 받지 않고 본 것으로
+
+    def test_list_failures_are_unconfirmed(self):
+        now = dt.datetime(2026, 12, 4, 7, 0, tzinfo=KST)
+        get, _ = fake({"pa1026-1"}, fail=("bryancountyga.gov",))
+        doc = w.run(now, None, get=get, sleep=lambda s: None)
+        bc = next(c for c in doc["checks"] if c["source"].startswith("조지아 브라이언"))
+        self.assertEqual(bc["status"], "failed")
+        self.assertNotIn("bcboc", doc["seen"])                     # 실패한 실행은 기준선이 아니다
+        get2, _ = fake({"pa1026-1"}, fail=("board-of-commissioners/minutes",))
+        bc2 = next(c for c in w.run(now, None, get=get2, sleep=lambda s: None)["checks"] if c["source"].startswith("조지아 브라이언"))
+        self.assertEqual((bc2["status"], bc2["error"]), ("partial", "minutes:ConnectTimeout"))
