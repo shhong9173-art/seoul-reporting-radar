@@ -784,6 +784,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const cmp = (fix ? ` · ${fix}` : '') + (fl && (fl.compare ?? []).length ? ` · ${fl.compare[0]}` : '');
     const kind = scoopKind(c);
     const flag = fl?.routine ? '일상' : '';
+    // 12-06 기자 결정: 앞선 기사만 겹쳐 '미보도 후보'로 올린 공식 문서는 그렇다고 적는다(같은 사안 지난 기사일 수 있음)
+    const early = c.earlierOnly?.promoted ? ` · 앞선 기사만 있음(가장 늦은 ${c.earlierOnly.latest} — 문서 날짜 뒤 기사 못 찾음)` : '';
     if (c.verdict === '미보도 후보' && fl?.routine) push('B', W['scoop-screen'], { kind, flag, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company, fact: `${title} — 일상 공시로 보임(${fl.routine})${brief}`, url: c.url });
     // 특허 공개는 거의 기사가 안 나므로 '미보도 후보'가 늘 나온다 — 그 자체로 단독이 아니고 사업화·생산·수주 연결을 확인할 B
     // (10-31 운영: 10-07·10-12 공개특허 두 건이 A에 남아 A 3건 중 2건)
@@ -801,7 +803,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // (11-02 운영: 11-01 출입처에 더한 금호석유화학의 08-14 반기보고서 '운송/서비스 4426→5577'이 첫 심사에서 A로 떴다)
     else if (c.verdict === '미보도 후보' && c.staleDays) push('C', W['scoop-screen'], { kind, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company,
       fact: `${title} (${c.kind ?? ''}) — 보도 대조 '미보도 후보' · 오래된 자료(접수 ${c.staleDays}일 전 — 새 시점 고리 필요)`, url: c.url });
-    else if (c.verdict === '미보도 후보') push('A', W['scoop-screen'], { kind, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company, fact: `${title} (${c.kind ?? ''}) — 보도 대조 '미보도 후보'${brief}${cmp}`, url: c.url });
+    else if (c.verdict === '미보도 후보') push('A', W['scoop-screen'], { kind, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company, fact: `${title} (${c.kind ?? ''}) — 보도 대조 '미보도 후보'${early}${brief}${cmp}`, url: c.url });
     else if (c.verdict === '미확인') push('B', W['scoop-screen'], { kind, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company, fact: `${title} — 보도 대조 미확인(채널 실패)`, url: c.url });
     // 정정 중 큰 변경(금액 ±10%·기간 90일+·해지): '관련 보도 있음'이어도 그 기사는 원 계약 기사일 수 있다 — B로 올린다
     // (10-31 두산에너빌리티 영광 야월 해상풍력 EPC 정정: 계약기간 종료일 2029-07-01 → 2030-01-28, 보도 대조는 다른 기사)

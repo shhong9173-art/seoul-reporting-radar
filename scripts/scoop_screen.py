@@ -844,6 +844,19 @@ def earlier_only(c, evidence):
     return {"anchor": anchor.isoformat(), "latest": max(days).isoformat()}
 
 
+# 12-06 기자 결정(추천대로): 앞선 기사만 겹친 '관련 보도 있음' 중 공식 문서(DART 공시·미국 관보·정부 누리집)는 '미보도 후보'로 올린다 —
+# 그 문서 날짜 뒤 기사를 검색에서 못 찾았다는 뜻이다. 대량보유·임원 소유 보고서(지분 공시 자동 기사가 늘 따라붙는 일상 공시)와
+# 소비자 불만 신고 같은 비공식 단서는 그대로 '관련 보도 있음'(주의 표시만).
+PROMOTE_DOC = re.compile(r"dart\.fss\.or\.kr|federalregister\.gov|\.go\.kr(?:/|$)|\.gov\.kr(?:/|$)")
+HOLDING_FILING = re.compile(r"대량보유|소유상황|임원[·ㆍ]\s*주요주주|특정증권등|지분\s*공시")
+
+
+def promote_earlier(c, early):
+    """앞선 기사만 겹친 공식 문서 단서인가(대량보유·임원 소유 보고서 제외)."""
+    return bool(early) and bool(PROMOTE_DOC.search(str(c.get("url") or ""))) \
+        and not HOLDING_FILING.search(f"{c.get('title') or ''} {c.get('source') or ''}")
+
+
 def judge(c, channels, *, now):
     since = (now - dt.timedelta(days=WINDOW_DAYS)).date()
     if article_day(c.get("since")):
@@ -1078,6 +1091,9 @@ def screen(cands, *, now, get=None, sleep=time.sleep):
         sleep(0.3)
         verdict, evidence = judge(c, channels, now=now)
         early = earlier_only(c, evidence) if verdict == "관련 보도 있음" else None
+        if promote_earlier(c, early):
+            verdict, early = "미보도 후보", {**early, "promoted": True}
+            evidence = [{**e, "before": True} for e in evidence]
         out.append({**c, "queries": qs, "verdict": verdict, "evidence": evidence, **({"earlierOnly": early} if early else {}),
                     "channels": {k: {"status": v.get("status"), "returned": len(v.get("items", [])),
                                      "invalidDates": sum(article_day(a.get("date")) is None or article_day(a.get("date")) > now.date() for a in v.get("items", [])),
@@ -1194,7 +1210,8 @@ def carry_first_seen(rows, previous, now):
 def report(rows, *, now, inputs):
     counts = {v: sum(1 for r in rows if r["verdict"] == v) for v in ("미보도 후보", "관련 보도 있음", "같은 수치 선행", "미확인")}
     return {"schema": SCHEMA, "generatedAt": now.isoformat(timespec="seconds"), "inputs": inputs,
-            "counts": counts, "earlierOnly": sum(1 for r in rows if r.get("earlierOnly")), "windowDays": WINDOW_DAYS, "candidates": rows,
+            "counts": counts, "earlierOnly": sum(1 for r in rows if r.get("earlierOnly") and not r["earlierOnly"].get("promoted")),
+            "promotedEarlier": sum(1 for r in rows if (r.get("earlierOnly") or {}).get("promoted")), "windowDays": WINDOW_DAYS, "candidates": rows,
             "rules": ["미보도 후보는 검색 범위(네이버 뉴스 API·빙·구글 최근 365일, 질의 2개) 안에서 못 찾았다는 뜻이다. 단독 판정이 아니다.",
                       "관련 보도 있음은 회사명+낱말이 겹친 기사. 같은 사건·같은 각도인지는 열어 봐야 한다.",
                       "같은 수치 선행은 기업·사건 낱말·수치 단위·기간이 함께 일치한 기사. 동일 사건인지는 원문 확인 전 미확정이다.",

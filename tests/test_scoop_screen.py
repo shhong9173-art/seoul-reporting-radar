@@ -386,6 +386,35 @@ class EarlierOnly(unittest.TestCase):
         self.assertEqual((doc["counts"]["관련 보도 있음"], doc["earlierOnly"]), (2, 1))   # 판정 수는 그대로, 따로 센다
 
 
+    def test_official_filing_with_only_earlier_articles_is_promoted_holdings_are_not_12_06(self):
+        # 12-06 기자 결정(추천대로): 앞선 기사만 겹친 공식 문서는 '미보도 후보', 대량보유·임원 소유 보고서·소비자 신고는 그대로
+        early = {"anchor": "2026-12-02", "latest": "2026-03-18"}
+        dart = {"url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261202000150"}
+        self.assertTrue(s.promote_earlier({**dart, "title": "OCI홀딩스 · [기재정정]투자판단관련주요경영사항"}, early))
+        self.assertFalse(s.promote_earlier({**dart, "title": "현대모비스 · 주식등의대량보유상황보고서(일반)"}, early))
+        self.assertFalse(s.promote_earlier({**dart, "title": "넥센타이어 · 임원·주요주주 · 넥센(사실상지배주주) +0.31%p"}, early))
+        self.assertFalse(s.promote_earlier({"url": "https://api.nhtsa.gov/complaints/x", "title": "Hyundai IONIQ 5 · 11730691"}, early))
+        self.assertTrue(s.promote_earlier({"url": "https://www.federalregister.gov/documents/2026/11/23/x", "title": "Cold-Rolled"}, early))
+        self.assertFalse(s.promote_earlier({**dart, "title": "OCI홀딩스"}, None))
+        rows = [{"verdict": "미보도 후보", "earlierOnly": {**early, "promoted": True}},
+                {"verdict": "관련 보도 있음", "earlierOnly": early}, {"verdict": "관련 보도 있음"}]
+        doc = s.report(rows, now=NOW, inputs={})
+        self.assertEqual((doc["counts"]["미보도 후보"], doc["earlierOnly"], doc["promotedEarlier"]), (1, 1, 1))
+
+    def test_screen_promotes_dart_clue_whose_articles_all_predate_it(self):
+        def get(url, params=None, headers=None, timeout=None):
+            if "naverapihub" in url:
+                items = [{"title": "<b>현대위아</b> 영업양도 추진", "description": "", "originallink": "https://n/old",
+                          "pubDate": "Mon, 01 Sep 2026 09:00:00 +0900"}] if "현대위아" in params["query"] else []
+                return R(200, {"items": items})
+            return R(200, content=b"<rss><channel></channel></rss>")
+        cands = [c for c in s.select(CLUES, STATS, now=NOW) if c["id"] == "clue:a2"]
+        with patch.dict(os.environ, {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}):
+            row = s.screen(cands, now=NOW, get=get, sleep=lambda x: None)[0]
+        self.assertEqual((row["verdict"], row["earlierOnly"]), ("미보도 후보", {"anchor": "2026-10-19", "latest": "2026-09-01", "promoted": True}))
+        self.assertTrue(all(e["before"] for e in row["evidence"]))
+
+
 class Screen(unittest.TestCase):
     def test_end_to_end_with_fake_channels_and_counts_only_log(self):
         rss_empty = b"<rss><channel></channel></rss>"

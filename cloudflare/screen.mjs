@@ -291,7 +291,7 @@ export async function scoopScreen(ctx, args) {
   const team = String(args.team ?? '').trim();
   const c = doc.counts ?? {};
   const out = [`단독 후보 심사 · ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`
-    + ` · 후보 ${doc.candidates.length} · ${VERDICTS.map((v) => `${v} ${c[v] ?? 0}${v === '관련 보도 있음' && doc.earlierOnly ? `(그중 문서 날짜보다 앞선 기사만 ${doc.earlierOnly})` : ''}`).join(' · ')}`,
+    + ` · 후보 ${doc.candidates.length} · ${VERDICTS.map((v) => `${v} ${c[v] ?? 0}${v === '관련 보도 있음' && doc.earlierOnly ? `(그중 문서 날짜보다 앞선 기사만 ${doc.earlierOnly})` : ''}${v === '미보도 후보' && doc.promotedEarlier ? `(그중 앞선 기사만 있던 공식 문서 ${doc.promotedEarlier})` : ''}`).join(' · ')}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   let shown = 0; let hidden = 0;
   for (const v of want) {
@@ -321,7 +321,8 @@ export async function scoopScreen(ctx, args) {
       if (x.firstQueries) out.push(`   재대조: 처음 질의 ${x.firstQueries.map((s) => `"${s}"`).join(', ')}(→ ${x.firstVerdict}) 대신 원문 사건명·결과로 다시 찾음`);
       for (const e of (x.evidence ?? []).slice(0, 3)) out.push(`     ↳ ${e.date ?? '날짜?'} [${e.channel}] ${e.title} — ${e.why} ${e.url ?? ''}`);
       // 12-06: 겹친 기사가 모두 이 문서보다 한참 앞선 것 — 같은 회사·같은 유형의 앞선 기사이지 이번 문서 보도가 아닐 수 있다(판정은 그대로)
-      if (x.earlierOnly) out.push(`   주의: 겹친 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 기사(가장 늦은 ${x.earlierOnly.latest}) — 이번 문서를 다룬 기사는 검색에서 못 찾음. 같은 회사·같은 유형의 지난 기사일 수 있어 열어 볼 것`);
+      if (x.earlierOnly?.promoted) out.push(`   앞선 기사만 있음: 위 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 것(가장 늦은 ${x.earlierOnly.latest}) — 판정에 안 셈(12-06 기자 결정). 같은 사안을 이미 다룬 기사인지 열어 볼 것`);
+      else if (x.earlierOnly) out.push(`   주의: 겹친 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 기사(가장 늦은 ${x.earlierOnly.latest}) — 이번 문서를 다룬 기사는 검색에서 못 찾음. 같은 회사·같은 유형의 지난 기사일 수 있어 열어 볼 것`);
       const cc = x.correctionCheck;
       if (cc) {
         out.push(`   정정 내용 보도 대조(정정 중 큰 변경 → '${cc.word}' 낱말): ${cc.verdict} — 질의 ${(cc.queries ?? []).map((q) => `"${q}"`).join(', ')} · ${cc.since} 이후 · 제목에 회사·'${cc.word}', 제목·요약에 ${(cc.subject ?? []).join('·')}`);
