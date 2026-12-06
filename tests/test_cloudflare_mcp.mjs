@@ -4820,9 +4820,16 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
       { id: 'lacup:P20260700', source: 'lacup', state: '루이지애나', company: '롯데케미칼', facility: 'Lotte Chemical Louisiana LLC', title: 'Westlake Pipeline Maintenance', parish: 'Calcasieu Parish',
         appNo: 'P20260700', posted: '2026-10-01', deadline: '2026-10-26', noticeType: '연안 이용 허가(CUP) 신청 공고', operation: '',
         reason: 'P20260700, Lotte Chemical Louisiana LLC, Westlake Pipeline Maintenance, Calcasieu Parish, Notice Date 10/01/2026, submit comments until 10/26/2026.',
-        url: 'https://sonlite.dnr.state.la.us/dnrservices/redirectUrl.jsp?dID=23400001', firstSeen: old, baseline: true }],
+        url: 'https://sonlite.dnr.state.la.us/dnrservices/redirectUrl.jsp?dID=23400001', firstSeen: old, baseline: true },
+      { id: 'tnwarn:2026-11-30:hankook-tire-manufacturing-tennessee-lp', source: 'tnwarn', state: '테네시', company: '한국타이어', facility: 'Hankook Tire Manufacturing Tennessee, LP',
+        address: '', county: 'Montgomery', posted: '2026-11-30', workers: '210', effective: '1-31-2027', noticeType: '대량 해고 신고(WARN) · #202600016', operation: '',
+        reason: '#202600016 · Hankook Tire Manufacturing Tennessee, LP · Montgomery · 210명 · 1-31-2027',
+        url: 'https://www.tn.gov/workforce/general-resources/major-publications0/major-publications-redirect/reports.html', firstSeen: now }],
     probes: { bcboc: { at: now, result: 'HTTP 403' }, tdec: { at: now, result: 'HTTP 403 · 대기' }, mvn: { at: now, result: 'HTTP 403', label: '미 육군 공병대 뉴올리언스 지구 허가 공고' } },
     events: [
+      { id: 'tnwarn:2026-11-30:hankook-tire-manufacturing-tennessee-lp', kind: '미국 주 대량 해고 신고(WARN)', tier: 'A', company: '한국타이어', state: '테네시', detectedAt: now,
+        url: 'https://www.tn.gov/workforce/general-resources/major-publications0/major-publications-redirect/reports.html',
+        text: '테네시 대량 해고 신고(WARN) · 신고 2026-11-30 · 회사 Hankook Tire Manufacturing Tennessee, LP · Montgomery County · 대상 210명 · 시행 예정 1-31-2027 · #202600016 — 신설·증설 낱말 없음 · 주 정부 WARN 공개 목록(감원·폐쇄 60일 전 신고 — 인원·날짜는 회사 신고값, 일시 휴직·하청 인력 포함 여부와 사유는 원문·회사 확인)' },
       { id: 'mvn:4661000', kind: '미 공병대 허가 신청 공고', tier: 'A', company: '현대제철', state: '루이지애나', detectedAt: now,
         url: 'https://www.mvn.usace.army.mil/Missions/Regulatory/Public-Notices/Article/4661000/mvn-2025-00371-cf/',
         text: '미 육군 공병대 뉴올리언스 지구 허가 신청 공고(2026-12-01) · MVN-2025-00371-CF · 신청인 Port of South Louisiana — 신설·증설 낱말이 있는 신청(회사 확인) · 미 육군 공병대 공개 공고(습지·수로 공사 허가 신청 — 허가·착공 확정 아님, 의견 마감 뒤 결정)' },
@@ -4855,7 +4862,7 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   const bond = items.items.find((x) => x.id === 'lasbc:L26-302:2026-11-19');
   assert.deepEqual([bond.check.who, bond.check.terms, bond.check.alts.채권[0]], ['현대제철', ['루이지애나', '채권'], '채권']);
   const u = await call('us_litigation', {}, opts);
-  assert.match(u.text, /\[미국 주 환경 허가·공고 · 출입처 미국 공장 · 확인 [^\]]+\] 11건 · 원천 조지아 EPD 주간 공고 ok · 앨라배마 ADEM 공고 ok · 루이지애나 LDEQ 공고 ok/);
+  assert.match(u.text, /\[미국 주 환경 허가·공고 · 출입처 미국 공장 · 확인 [^\]]+\] 12건 · 원천 조지아 EPD 주간 공고 ok · 앨라배마 ADEM 공고 ok · 루이지애나 LDEQ 공고 ok/);
   assert.match(u.text, /- \[기준선\] 조지아 · 한화솔루션 · Hanwha Q Cells Georgia, Inc\.\(Bartow County · 100 Qcells Pkwy, White, 30184\) · Permit Application · 신청 30376 · 공고 주 2026-10-05 · 의견 마감 2026-11-06/);
   assert.match(u.text, /- \[신규\] 조지아 · 현대차 · Hyundai Motor Group Metaplant America LLC/);
   assert.match(u.text, /신청 이유: 「The addition of a rotary concentrator/);
@@ -4863,7 +4870,12 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   assert.match(u.text, /- 루이지애나 · 롯데케미칼 · Lotte Chemical Louisiana LLC Calcasieu · 상공위원회 안건\(세제 감면·고용 인센티브\) · 신청 20240515-A-ITE · 회의 2026-12-10 · 금액 칸 첫 값 \$3,902,899\n   안건 줄: 「20240515-A-ITE Lotte/);
   assert.match(u.text, /- \[신규\] 루이지애나 · 현대제철 · Port of South Louisiana \(Hyundai Steel Project\/FastSites Program\) · 채권위원회 안건\(채권 발행 심의\) · 안건 L26-302 · 예비 안건 · 회의 2026-11-19 · 금액 상한 \$400,000,000\n   안건 줄: 「61\. L26-302/);
   assert.match(u.text, /상공위·채권위·항만청·카운티 의회·산업개발위·기금위 안건은 심의 대상\(승인·발행·계약 아님, 채권 금액은 상한, 보조금은 일자리·투자 조건부 — 카운티 의결은 회의록\)/);
-  assert.match(u.text, /\] 11건 · 원천/);
+  assert.match(u.text, /\] 12건 · 원천/);
+  // 12-07 WARN: 줄에 대상 인원·시행 예정, 보도 대조는 '감원'
+  assert.match(u.text, /- \[신규\] 테네시 · 한국타이어 · Hankook Tire Manufacturing Tennessee, LP\(Montgomery County\) · 대량 해고 신고\(WARN\) · #202600016 · 게시 2026-11-30 · 대상 210명 · 시행 예정 1-31-2027/);
+  const warn = items.items.find((x) => x.id === 'tnwarn:2026-11-30:hankook-tire-manufacturing-tennessee-lp');
+  assert.deepEqual([warn.tier, warn.check.who, warn.check.terms], ['A', '한국타이어', ['테네시', '감원']]);
+  assert.equal(watchByPrefix('tnwarn:x'), watchByPrefix('posl:x'));
   // 12-06 루이지애나 연안관리국·미 공병대 공고: 막힌 원천은 저장된 이름으로 한 줄, 공고 줄은 요약·위치·공사 설명, 보도 대조 '허가'
   assert.match(u.text, /미 육군 공병대 뉴올리언스 지구 허가 공고: 이번 실행 수집 안 함 — HTTP 403\(GitHub 실행기 접속 차단으로 보고 우회 안 함, 열리는 날 자동 수집\) · 미확인/);
   assert.match(u.text, /- \[신규\] 루이지애나 · 현대제철 · Port of South Louisiana 1720 LA-44 Reserve, LA 70084 · 미 공병대 허가 신청 공고\(Section 404·10\) · 신청 MVN-2025-00371-CF · 게시 2026-12-01 · 의견 마감 2026-12-31\n   요약: 「Construct a multi-use deep-water dock on the Mississippi River\.」\n   공사 설명: 「The applicant requests authorization to construct the Ascension RiverPlex Megadoc/);

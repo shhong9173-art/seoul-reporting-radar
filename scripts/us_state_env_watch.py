@@ -60,6 +60,10 @@
   이름이 나온 것. 항만청의 RiverPlex 부두 허가 신청(MVN-2025-00371-CF, 2026-05 신청서)처럼 제철소 부지·부두 공사의 습지·수로 허가가 여기
   공고된다. 실행당 4건·요청 사이 3초. 조지아(사바나 지구)·앨라배마(모바일 지구)는 공병대 통합 시스템(RRS — 이용 약관 동의 화면 뒤 앱)으로
   옮겨 넣지 않는다.
+- 미국 주 대량 해고 신고(WARN) 목록(12-07): 앨라배마(workforce.alabama.gov/warn-list — robots.txt는 /wp-content/uploads/만 막음)·
+  테네시(tn.gov WARN and Closure/Layoff Reports 표)·조지아(tcsg.edu)·버지니아(vec.virginia.gov). 표의 머리 칸(회사·신고일·도시/카운티·
+  대상 인원·시행일·종류)으로 열을 맞춰 '회사' 칸에 출입처 미국 법인 이름이 있는 줄만. 조지아·버지니아는 한국에서 지역 차단이라 표 모양을
+  못 봤다 — 못 읽으면 probes에 머리 칸을 남긴다.
 - 출입처 이름 규칙은 미국 OSHA 감시(us_osha_watch.RULES)와 같다 — 현대트랜시스 같은 계열사는 출입처가 아니다.
 - 첫 실행은 기준선(이벤트 없음, 목록에는 남김) — 단 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 새 항목(AGENTS.md, 12-06 적용).
   그 전에 기준선에 들어간 항목도 자기 날짜가 아직 14일 안이면 한 번 올린다(항만청 12-02 특별 회의 안건 등). 공고는 공개 문서라 그 자체로 단독이 아니다 — 허가 신청은 증설·신설 신호일 수 있어 회사 확인.
@@ -214,6 +218,7 @@ AL_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in AL_EXTRA]
 GA_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in GA_EXTRA]
 TN_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in TN_EXTRA]
 LA_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in LA_EXTRA]
+WARN_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in TN_EXTRA]
 # 신청 이유에 신설·증설 낱말이 있으면 A(공장·라인 신설·생산 능력 확대 신호), 나머지 허가 공고는 B, 제재(동의명령)는 B
 A_WORDS = re.compile(r"\bconstruct\w*|\bexpan\w*|\bnew (?:facility|plant|line|building|production)|"
                      r"\bincreas\w* (?:in )?(?:capacity|production|throughput)|\bcapacity (?:increase|expansion)|\bgreenfield", re.I)
@@ -1113,6 +1118,117 @@ def la_coastal(get):
     return rows, {"source": src, "status": "ok", "returned": len(items)}
 
 
+# ---------- 미국 주 대량 해고 신고(WARN) 목록(12-07) ----------
+# 대량 해고·공장 폐쇄 60일 전 신고(연방 WARN Act). 주 정부가 공개 표로 올린다 — SK배터리 조지아 958명 감원(2026-03)도 WARN 신고로 알려졌다.
+# 출입처 미국 법인 이름(us_osha_watch.RULES + 크루서블 메탈스)이 '회사' 칸에 있는 줄만. 앨라배마는 2009년 이후 목록에 출입처 이름이 없었다(12-07 확인).
+# 조지아(tcsg.edu)·버지니아(vec.virginia.gov)는 한국에서 접속이 막혀(지역 차단) 표 모양을 못 봤다 — 표를 못 읽으면 실패가 아니라 probes에
+# '표 모양 미확인(머리 칸)'으로 남기고, GitHub 실행 기록의 머리 칸을 보고 맞춘다. HTTP 403도 probes(우회 안 함).
+WARN_PAGES = (
+    ("alwarn", "앨라배마", "https://workforce.alabama.gov/warn-list/", True),
+    ("tnwarn", "테네시", "https://www.tn.gov/workforce/general-resources/major-publications0/major-publications-redirect/reports.html", True),
+    ("gawarn", "조지아", "https://www.tcsg.edu/warn-public-view/", False),
+    ("vawarn", "버지니아", "https://www.vec.virginia.gov/warn-notices", False),
+)
+WARN_KEYS = tuple(k for k, *_ in WARN_PAGES)
+WARN_COLS = {
+    "date": r"initial report date|date of posting|date notice|notice date|date received|received date|^date$|warn date",
+    "company": r"company|employer|business name",
+    "place": r"city|county|location|address|locality",
+    "workers": r"affected|# of|number of|employees|workers|total",
+    "effective": r"planned starting|closure/layoff date|layoff date|effective|closing date|separation",
+    "type": r"closing or layoff|notice/type|type",
+}
+WARN_RECENT_DAYS = 60
+
+
+def any_date(s):
+    """'11/06/2026'·'2026/11/06'·'2026-11-06'·'November 6, 2026' → ISO. 못 읽으면 None."""
+    s = (s or "").strip()
+    m = re.match(r"(\d{1,2})[/-](\d{1,2})[/-](\d{4})", s)
+    try:
+        if m:
+            return dt.date(int(m.group(3)), int(m.group(1)), int(m.group(2))).isoformat()
+        m = re.match(r"(\d{4})[/-](\d{1,2})[/-](\d{1,2})", s)
+        if m:
+            return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()
+    except ValueError:
+        return None
+    return us_date(s)
+
+
+def warn_tables(html_text):
+    """페이지의 표마다 머리 칸으로 열을 맞춰 줄을 읽는다. (줄 목록, 처음 본 머리 칸) — 회사·날짜 열이 없는 표는 건너뛴다."""
+    rows, heads = [], []
+    for table in re.findall(r"<table\b[\s\S]*?</table>", html_text, re.I):
+        trs = [[tidy(re.sub(r"<[^>]+>", " ", c)) for c in re.findall(r"<t[dh]\b[^>]*>([\s\S]*?)</t[dh]>", tr, re.I)]
+               for tr in re.findall(r"<tr\b[^>]*>([\s\S]*?)</tr>", table, re.I)]
+        trs = [r for r in trs if any(r)]
+        if not trs:
+            continue
+        head = [h.lower() for h in trs[0]]
+        heads = heads or trs[0]
+        col = {}
+        for key, rx in WARN_COLS.items():
+            for i, h in enumerate(head):
+                if i not in col.values() and re.search(rx, h):
+                    col[key] = i
+                    break
+        if "company" not in col or "date" not in col:
+            continue
+        for r in trs[1:]:
+            get_ = lambda k: r[col[k]] if k in col and col[k] < len(r) else ""  # noqa: E731
+            if get_("company"):
+                rows.append({k: get_(k) for k in WARN_COLS})
+    return rows, heads
+
+
+def warn_notices(now, get, sleep):
+    """주 WARN 표 네 곳 — (줄, 확인 목록, probes). 날짜 60일 안 줄만 남기고 출입처 이름은 회사 칸에서만 찾는다."""
+    rows, checks, probes = [], [], {}
+    old_from = (now.date() - dt.timedelta(days=WARN_RECENT_DAYS)).isoformat()
+    for i, (key, state, url, known) in enumerate(WARN_PAGES):
+        if i:
+            sleep(PAUSE)
+        src = f"{state} 대량 해고 신고(WARN) 목록"
+        try:
+            r = get(url, headers=UA, timeout=40)
+            if r.status_code == 403:
+                probes[key] = {"result": "HTTP 403", "label": src}
+                continue
+            if r.status_code != 200:
+                raise RuntimeError(f"HTTP {r.status_code}")
+            got, heads = warn_tables(r.text)
+            if not got:
+                if known:
+                    raise RuntimeError("표 0줄 — 형식 바뀜일 수 있음")
+                probes[key] = {"result": "표 모양 미확인(머리 칸: " + (" | ".join(heads[:8])[:160] or "표 없음") + ")", "label": src}
+                continue
+        except Exception as e:  # noqa: BLE001
+            if known:
+                checks.append({"source": src, "key": key, "status": "failed", "returned": 0, "error": type(e).__name__ if not isinstance(e, RuntimeError) else str(e)})
+            else:
+                probes[key] = {"result": f"조회 실패({type(e).__name__ if not isinstance(e, RuntimeError) else e})", "label": src}
+            continue
+        recent = 0
+        for x in got:
+            day = any_date(x["date"])
+            if not day or day < old_from:
+                continue
+            recent += 1
+            company = next((k for k, rx in WARN_BEAT if rx.search(x["company"])), None)
+            if not company:
+                continue
+            slug = re.sub(r"[^a-z0-9]+", "-", x["company"].lower()).strip("-")[:60]
+            rows.append({"id": f"{key}:{day}:{slug}", "source": key, "state": state, "company": company, "facility": x["company"][:160],
+                         "address": x["place"][:80] if key != "tnwarn" else "", "county": x["place"][:40] if key == "tnwarn" else "",
+                         "posted": day, "workers": re.sub(r"[^\d,]", "", x["workers"])[:8] or None, "effective": x["effective"][:40] or None,
+                         "noticeType": "대량 해고 신고(WARN)" + (f" · {x['type'][:30]}" if x.get("type") else ""), "operation": "",
+                         "reason": " · ".join(v for v in (x["type"], x["company"], x["place"], x["workers"] and f"{x['workers']}명", x["effective"]) if v)[:300],
+                         "url": url})
+        checks.append({"source": src, "key": key, "status": "ok", "returned": len(got), "recent": recent})
+    return rows, checks, probes
+
+
 # ---------- 미 육군 공병대 뉴올리언스 지구(USACE MVN) 허가 신청 공고(12-06) ----------
 
 def mvn_list(html_text):
@@ -1299,6 +1415,8 @@ def tier_of(x):
         return "A" if re.search(r"PSD|NSR", x.get("permitType") or "") else "B"
     if x["source"] in ("laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "ledn", "alcom", "gagov", "tnecd"):
         return "B"
+    if x["source"] in WARN_KEYS:   # 출입처 미국 공장 감원·폐쇄 신고 — 직접 변화
+        return "A"
     return "A" if A_WORDS.search(f"{x.get('reason') or ''} {x.get('noticeType') or ''}") else "B"
 
 
@@ -1324,6 +1442,11 @@ def line(x):
     if x["source"] == "laci":
         return (f"루이지애나 상공위원회 안건({x.get('meeting') or '회의일 미확인'}) · 신청 {x['appNo']}"
                 + (f" · 금액 칸 첫 값 {x['amount']}" if x.get("amount") else "") + f" · 줄 「{x['reason'][:200]}」")
+    if x["source"] in WARN_KEYS:
+        return (f"{x['state']} 대량 해고 신고(WARN) · 신고 {x.get('posted') or '날짜 미확인'} · 회사 {x['facility']}"
+                + (f" · {x['county']} County" if x.get("county") else f" · {x['address']}" if x.get("address") else "")
+                + (f" · 대상 {x['workers']}명" if x.get("workers") else "") + (f" · 시행 예정 {x['effective']}" if x.get("effective") else "")
+                + (f" · {x['noticeType'].split(' · ', 1)[1]}" if " · " in (x.get("noticeType") or "") else ""))
     if x["source"] == "lacup":
         return (f"루이지애나 연안관리국(DCE) {x.get('noticeType') or '공고'}({x.get('posted') or '공고일 미확인'}) · {x.get('appNo') or ''} · 신청 {x['facility']}"
                 + (f" · 사업 「{x['title']}」" if x.get("title") else "") + (f" · {x['parish']}" if x.get("parish") else "")
@@ -1358,7 +1481,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     prev = previous or {}
     stamp = now.isoformat(timespec="seconds")
     seen = prev.get("seen") or {}
-    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "tdec", "ledn", "alcom", "gagov", "tnecd", "lacup", "mvn")}
+    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "tdec", "ledn", "alcom", "gagov", "tnecd", "lacup", "mvn", *WARN_KEYS)}
     ga_rows, ga_got, ga_check = georgia(now, set(seen.get("ga") or []), get, sleep)
     sleep(PAUSE)
     ad_rows, ad_check = adem(get, sleep)
@@ -1408,6 +1531,11 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     lu_rows, lu_check = la_coastal(get)
     sleep(PAUSE)
     mv_rows, mv_got, mv_check = usace_mvn(now, set(seen.get("mvn") or []), get, sleep, first["mvn"])
+    sleep(PAUSE)
+    wn_rows, wn_checks, wn_probes = warn_notices(now, get, sleep)
+    for k, v in wn_probes.items():
+        probes[k] = {"at": stamp, **v}
+    wn_ok = {k for k, *_ in WARN_PAGES if any(c.get("key") == k and c["status"] == "ok" for c in wn_checks)}
     # 12-06: 새 원천이 GitHub 실행기에서 막히면(HTTP 403) 원천 상태 경고 대신 probes에 남긴다(우회 안 함, 열리는 날 수집)
     for key, c in (("lacup", lu_check), ("mvn", mv_check)):
         if c["status"] == "blocked":
@@ -1430,6 +1558,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
         stale = stale or (src == "ledn" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=LED_RECENT_DAYS)).isoformat())
         stale = stale or (src == "tdec" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=TDEC_RECENT_DAYS)).isoformat())
         stale = stale or (src == "lacup" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=LACUP_RECENT_DAYS)).isoformat())
+        stale = stale or (src in WARN_KEYS and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=WARN_RECENT_DAYS)).isoformat())
         stale = stale or (src == "mvn" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=MVN_RECENT_DAYS)).isoformat())
         stale = stale or (src in ("lasbc", "posl", "ascidb", "tnsfb") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
         return stale
@@ -1442,6 +1571,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                 else "패리시 산업개발위원회 안건" if src == "ascidb" else "주 기금위원회 안건(보조금)" if src == "tnsfb"
                 else "주 경제개발청 보도자료" if src in ("ledn", "alcom", "gagov", "tnecd")
                 else "주 연안 이용 허가 공고" if src == "lacup" else "미 공병대 허가 신청 공고" if src == "mvn"
+                else "미국 주 대량 해고 신고(WARN)" if src in WARN_KEYS
                 else "주 환경청 허가·공고")
         return {"id": x["id"], "kind": kind,
                 "tier": tier, "company": x["company"], "state": x["state"], "detectedAt": stamp, "url": x["url"],
@@ -1457,6 +1587,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                    else " · 주 정부 보도자료(공식 발표 — 국내 보도 여부는 보도 대조로)" if src in ("ledn", "alcom", "gagov", "tnecd")
                    else " · 주 연안관리국 공개 공고(연안 이용 허가 신청 — 허가·착공 확정 아님, 의견 마감 뒤 결정)" if src == "lacup"
                    else " · 미 육군 공병대 공개 공고(습지·수로 공사 허가 신청 — 허가·착공 확정 아님, 의견 마감 뒤 결정)" if src == "mvn"
+                   else " · 주 정부 WARN 공개 목록(감원·폐쇄 60일 전 신고 — 인원·날짜는 회사 신고값, 일시 휴직·하청 인력 포함 여부와 사유는 원문·회사 확인)" if src in WARN_KEYS
                    else " · 주 정부 공개 공고(허가 신청≠착공·투자 확정)")}
 
     for src, rows, ok in (("ga", ga_rows, ga_check["status"] != "failed"), ("adem", ad_rows, ad_check["status"] == "ok"),
@@ -1467,7 +1598,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                           ("tdec", td_rows, td_check["status"] != "failed"), ("ledn", le_rows, le_check["status"] == "ok"),
                           ("alcom", al_rows, al_check["status"] == "ok"), ("gagov", gg_rows, gg_check["status"] == "ok"),
                           ("tnecd", te_rows, te_check["status"] == "ok"), ("lacup", lu_rows, lu_check["status"] == "ok"),
-                          ("mvn", mv_rows, mv_check["status"] in ("ok", "partial"))):
+                          ("mvn", mv_rows, mv_check["status"] in ("ok", "partial")),
+                          *((k, [x for x in wn_rows if x["source"] == k], k in wn_ok) for k in WARN_KEYS)):
         for x in rows:
             if x["id"] in known:
                 known[x["id"]]["lastSeen"] = stamp
@@ -1507,6 +1639,9 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
         new_seen["bcboc"] = list(dict.fromkeys(list(seen.get("bcboc") or []) + bc_got))[-BC_SEEN_MAX:]
     if seen.get("ascidb") or as_got:
         new_seen["ascidb"] = list(dict.fromkeys(list(seen.get("ascidb") or []) + as_got))[-ASC_SEEN_MAX:]
+    for k in WARN_KEYS:
+        if seen.get(k) or k in wn_ok:
+            new_seen[k] = True
     if seen.get("mvn") or mv_got:
         new_seen["mvn"] = list(dict.fromkeys(list(seen.get("mvn") or []) + mv_got))[-MVN_SEEN_MAX:]
     if seen.get("tnsfb") or tn_got:
@@ -1518,7 +1653,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                      key=lambda x: str(x.get("firstSeen")), reverse=True)[:300]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
     checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, td_check if td_check["status"] != "blocked" else None, le_check, al_check, gg_check, te_check, tn_check,
-                                  *(c for c in (lu_check, mv_check) if c["status"] != "blocked")) if c]
+                                  *(c for c in (lu_check, mv_check) if c["status"] != "blocked"), *wn_checks) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
             "notices": notices, "events": events, **({"probes": probes} if probes else {}),
@@ -1537,6 +1672,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                       "테네시 주 기금위원회 안건·회의 공고(12-06): 주 경제개발부 FastTrack 보조금 사업 줄에 출입처 이름(고려아연 미국 법인 크루서블 메탈스 포함)이 나온 것. 안건은 심의 대상이고 보조금은 일자리·투자 조건부.",
                       "루이지애나 연안관리국(DCE) 공고(12-06): 연안 이용 허가(CUP)·연방 사업 일치성·준수·공청회 공고 단락에 출입처 이름(루이지애나 문서의 'Hyundai'·'HPLS'·'RiverPlex' 포함)이 나온 것. 허가 신청은 착공 확정이 아니다. 공고일 45일 넘은 것은 목록에만.",
                       "미 육군 공병대 뉴올리언스 지구(USACE MVN) 허가 신청 공고(12-06): 새 공고 본문(신청인·위치·공사 설명)에 출입처 이름(위와 같은 루이지애나 낱말 포함)이 나온 것. 습지 매립·준설·부두(Section 404·10) 허가 신청 — 허가·착공 확정 아님. 게시 45일 넘은 것은 목록에만. GitHub 실행기에서 막히는 날(HTTP 403)은 probes에만 남긴다(우회 안 함).",
+                      "미국 주 대량 해고 신고(WARN, 12-07): 앨라배마·테네시 주 정부 WARN 공개 표(조지아·버지니아는 표를 읽은 날만 — 못 읽으면 probes)의 '회사' 칸에 출입처 미국 법인 이름이 있는 줄. 신고일 60일 안만 새 항목(A). 인원·시행일은 회사 신고값이고 일시 휴직·계획 변경이 있을 수 있다.",
                       "허가 신청·허가안은 착공·투자 확정이 아니다. 신청 이유에 신설·증설 낱말이 있으면 A, 나머지 허가 공고·제재 공고는 B. 규모·일정은 공고 원문과 회사로 확인.",
                       "첫 실행은 기준선(목록에만 남김) — 다만 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 첫 실행이라도 새 항목(12-06, AGENTS.md). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}
 

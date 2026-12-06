@@ -279,6 +279,25 @@ def mvn_article(aid):
             '<div class="related"><span class="subtitle">Related Story:</span></div></div>')
 
 
+# 12-07 브라우저로 본 앨라배마·테네시 WARN 표 모양(머리 칸 그대로). 조지아는 한국에서 막혀 모양 미확인 — 가짜 머리 칸
+def warn_table(head, rows):
+    th = "".join(f"<th>{h}</th>" for h in head)
+    return ("<table class=\"warn\"><thead><tr>" + th + "</tr></thead><tbody>"
+            + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows) + "</tbody></table>")
+
+
+AL_WARN_HTML = "<h1>WARN List</h1>" + warn_table(
+    ["Closing or Layoff", "Initial Report Date", "Planned Starting Date", "Company", "City", "Planned # of Affected Employees"],
+    [["Layoff", "11/20/2026", "01/19/2027", "Hyundai Mobis Alabama, LLC", "Montgomery", "120"],
+     ["Closure", "11/06/2026", "01/05/2027", "Children&#8217;s Place Distribution", "Fort Payne", "593"],
+     ["Layoff", "06/01/2026", "08/01/2026", "Hyundai WIA Alabama", "Montgomery", "80"]])
+TN_WARN_HTML = ("<h2>2026 WARN Notices</h2>" + warn_table(
+    ["Date of Posting", "Company", "County", "Affected Workers", "Closure/Layoff Date", "Notice/Type"],
+    [["12/1/2026", "Genera Energy INC", "Monroe", "177", "Conditional", "#202600015"],
+     ["11/30/2026", "Hankook Tire Manufacturing Tennessee, LP", "Montgomery", "210", "1-31-2027", "#202600016"]])
+    + "<p><strong>Date Notice Posted:</strong> 1/2/2024 | <strong>Company:</strong> GH Armor Systems | <strong>County:</strong> Stewart</p>")
+
+
 def bc_pdf_text(content):
     return BC_TEXTS.get(content.decode().split("bc:", 1)[1], "")
 
@@ -286,7 +305,8 @@ def bc_pdf_text(content):
 def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
          posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES, asc=ASC_HTML, tn_days=("2026/11/9", "2026/11/23"),
          tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML, tnecd=TN_ECD_HTML,
-         lacup=LACUP_HTML, mvn=MVN_LIST_HTML, mvn_fail=()):
+         lacup=LACUP_HTML, mvn=MVN_LIST_HTML, mvn_fail=(), alwarn=AL_WARN_HTML, tnwarn=TN_WARN_HTML, gawarn="<div>WARN</div>",
+         vawarn=None):
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -314,6 +334,10 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, bc_folder(bc_minutes))
         if url == w.TN_ECD:
             return R(200, tnecd)
+        for k, _, u, _ in w.WARN_PAGES:
+            if url == u:
+                page = {"alwarn": alwarn, "tnwarn": tnwarn, "gawarn": gawarn, "vawarn": vawarn}[k]
+                return R(403, "denied") if page is None else page if isinstance(page, R) else R(200, page)
         if url == w.LACUP_PAGE:
             return lacup if isinstance(lacup, R) else R(200, lacup)
         if url == w.MVN_LIST:
@@ -398,7 +422,7 @@ class Run(unittest.TestCase):
         get, calls = fake({"pa1026-1"}, adem=ADEM_HTML.replace('<li><a href="/sites/default/files/2026-11/11-26hpt.html">Hyundai Power Transformers USA, Inc.</a></li>', ""))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
         # 12-06 AGENTS.md: 첫 실행이라도 자기 날짜가 14일 안인 항목은 새 항목 — 앨라배마 10-28 글(실행 11-03)만 올라오고 날짜 없는 공고는 기준선
-        self.assertEqual([e["id"] for e in doc["events"] if not e["id"].startswith(("lacup:", "mvn:"))],   # 연안·공병대 가짜 공고는 12월(앞날)
+        self.assertEqual([e["id"] for e in doc["events"] if not e["id"].startswith(("lacup:", "mvn:", "alwarn:", "tnwarn:"))],   # 연안·공병대·WARN 가짜 공고는 11월 말·12월(앞날)
                          ["alcom:hyundai-motor-manufacturing-officials-celebrate-major-expansion"])
         self.assertEqual(sorted((x["company"], x["source"], x.get("baseline")) for x in doc["notices"] if x["source"] in ("ga", "ldeq")),
                          [("한화솔루션", "ga", True), ("현대제철", "ldeq", True)])
@@ -443,13 +467,14 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
-        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov", "tnecd.com", "dce.louisiana.gov", "mvn.usace.army.mil"))
+        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov", "tnecd.com", "dce.louisiana.gov", "mvn.usace.army.mil",
+                                    "workforce.alabama.gov", "www.tn.gov/workforce", "tcsg.edu", "vec.virginia.gov"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -1157,3 +1182,54 @@ class UsaceMvn(unittest.TestCase):
         many = "<ul>" + "".join(mvn_li(4670000 + i, f"MVN-2026-0090{i}-CF", "12/5/2026", "12/30/2026", "Fill.") for i in range(6)) + "</ul>"
         rows, got, check = w.usace_mvn(self.NOW, set(), fake({"pa1026-1"}, mvn=many)[0], lambda s: None, False)
         self.assertEqual((check["read"], check["pending"]), (0, 2))   # 본문 없는 공고(404)는 실패로 다음에 — 넷까지만 연다
+
+
+class UsWarn(unittest.TestCase):
+    """미국 주 대량 해고 신고(WARN) 목록(12-07)."""
+    NOW = dt.datetime(2026, 12, 6, 22, 0, tzinfo=KST)
+
+    def test_tables_map_columns_by_header(self):
+        rows, heads = w.warn_tables(AL_WARN_HTML)
+        self.assertEqual(heads[:2], ["Closing or Layoff", "Initial Report Date"])
+        self.assertEqual(rows[0], {"date": "11/20/2026", "company": "Hyundai Mobis Alabama, LLC", "place": "Montgomery", "workers": "120",
+                                   "effective": "01/19/2027", "type": "Layoff"})
+        rows, _ = w.warn_tables(TN_WARN_HTML)
+        self.assertEqual([(r["date"], r["company"], r["place"], r["workers"], r["effective"], r["type"]) for r in rows][1],
+                         ("11/30/2026", "Hankook Tire Manufacturing Tennessee, LP", "Montgomery", "210", "1-31-2027", "#202600016"))
+        self.assertEqual(w.any_date("2026/11/06"), "2026-11-06")
+        self.assertEqual(w.any_date("November 6, 2026"), "2026-11-06")
+
+    def test_first_run_recent_beat_rows_are_new_a_and_unknown_pages_are_probes(self):
+        get, calls = fake({"pa1026-1"})
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        ev = [e for e in doc["events"] if e["id"].split(":")[0] in w.WARN_KEYS]
+        # 첫 실행: 11-30 테네시 신고(14일 안)는 새 항목, 11-20 앨라배마 신고(16일 전)는 기준선(목록에만)
+        self.assertEqual([(e["id"], e["company"], e["tier"], e["kind"]) for e in ev],
+                         [("tnwarn:2026-11-30:hankook-tire-manufacturing-tennessee-lp", "한국타이어", "A", "미국 주 대량 해고 신고(WARN)")])
+        mobis = {x["id"]: x for x in doc["notices"]}["alwarn:2026-11-20:hyundai-mobis-alabama-llc"]
+        self.assertTrue(mobis["baseline"])
+        self.assertIn("앨라배마 대량 해고 신고(WARN) · 신고 2026-11-20 · 회사 Hyundai Mobis Alabama, LLC · Montgomery · 대상 120명 · 시행 예정 01/19/2027 · Layoff",
+                      w.line(mobis))
+        self.assertIn("테네시 대량 해고 신고(WARN) · 신고 2026-11-30 · 회사 Hankook Tire Manufacturing Tennessee, LP · Montgomery County · 대상 210명 · "
+                      "시행 예정 1-31-2027 · #202600016", ev[0]["text"])
+        self.assertIn("주 정부 WARN 공개 목록", ev[0]["text"])
+        self.assertFalse([x for x in doc["notices"] if "wia" in x["id"]])   # 06-01 신고는 60일 밖
+        self.assertEqual({k: v["result"] for k, v in doc["probes"].items() if k in ("gawarn", "vawarn")},
+                         {"gawarn": "표 모양 미확인(머리 칸: 표 없음)", "vawarn": "HTTP 403"})
+        c = {x["source"]: x for x in doc["checks"] if "WARN" in x["source"]}
+        self.assertEqual(sorted(c), ["앨라배마 대량 해고 신고(WARN) 목록", "테네시 대량 해고 신고(WARN) 목록"])
+        self.assertEqual((c["앨라배마 대량 해고 신고(WARN) 목록"]["returned"], c["앨라배마 대량 해고 신고(WARN) 목록"]["recent"]), (3, 2))
+        self.assertTrue(doc["seen"]["alwarn"] and doc["seen"]["tnwarn"])
+        self.assertNotIn("gawarn", doc["seen"])
+
+    def test_georgia_table_read_when_it_appears_and_failed_page_sets_no_baseline(self):
+        ga = warn_table(["Company Name", "Date Received", "City", "Employees Affected", "Layoff Date"],
+                        [["Hanwha Q CELLS Georgia, Inc.", "12/02/2026", "Dalton", "300", "02/01/2027"]])
+        get, _ = fake({"pa1026-1"}, gawarn=ga, alwarn=R(500))
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        ev = [e for e in doc["events"] if e["id"].startswith("gawarn:")]
+        self.assertEqual([(e["company"], e["tier"]) for e in ev], [("한화솔루션", "A")])
+        c = next(x for x in doc["checks"] if x["source"].startswith("앨라배마 대량"))
+        self.assertEqual((c["status"], c["error"]), ("failed", "HTTP 500"))
+        self.assertNotIn("alwarn", doc["seen"])
+        self.assertNotIn("gawarn", doc["probes"])
