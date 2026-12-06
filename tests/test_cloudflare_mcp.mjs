@@ -3877,6 +3877,8 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
     cases: [
       { id: 'cl:4', beat: ['세아제강'], caseName: 'SeAH Steel Corporation v. United States', court: 'CIT', courtId: 'cit', category: '국제무역법원(무역구제 소송)',
         priority: 0, role: '원고', dateFiled: '2026-10-25', firstSeen: '2026-10-25T10:00:00+09:00', url: 'https://cl/4' },
+      { id: 'cl:6', beat: ['현대제철'], caseName: 'Hyundai Steel Pipe Co., Ltd. v. United States', court: 'CIT', courtId: 'cit', category: '국제무역법원(무역구제 소송)',
+        priority: 0, role: '원고', dateFiled: '2026-10-24', firstSeen: '2026-10-25T10:00:00+09:00', url: 'https://cl/6' },
       { id: 'cl:5', beat: ['포스코'], caseName: 'POSCO v. United States', court: 'CIT', courtId: 'cit', category: '국제무역법원(무역구제 소송)',
         priority: 0, role: '원고', dateFiled: '2026-10-24', firstSeen: '2026-10-25T10:00:00+09:00', url: 'https://cl/5' },
       { id: 'cl:7', beat: ['LS일렉트릭'], caseName: 'In re: LS Electric Co., Ltd.', court: 'CAFC', courtId: 'cafc', category: '연방순회항소법원', priority: 0,
@@ -3903,6 +3905,8 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
   const by = Object.fromEntries(body.items.map((x) => [x.id, x]));
   // 12-06: 국제무역법원 사건은 기사에 국제무역법원(무역법원·CIT)이 있어야 같은 건(환경단체 '추가소송' 기사로 '관련 보도 있음' 막음)
   assert.deepEqual(by['cl:4'].check, { who: '세아제강', terms: ['국제무역법원', '소송'], must: ['국제무역법원'], alts: { 국제무역법원: ['국제무역법원', '무역법원', 'CIT'], 소송: ['소송', '제소', '판결', '항소', '불복'] } });
+  // 12-07: 강관 회사 사건은 기사에 강관(파이프·유정관·송유관) 필수 — 열연 판정 기사의 절차 설명 한 문장('국제무역법원에 소송이 제기되면')으로 '관련 보도 있음' 막음
+  assert.deepEqual([by['cl:6'].check.terms, by['cl:6'].check.must, by['cl:6'].check.alts.강관], [['국제무역법원', '소송'], ['강관'], ['강관', '파이프', '유정관', '송유관']]);
   assert.deepEqual(by['cl:7'].check.terms, ['항소', '특허']);
   assert.deepEqual([by['fac:1:x'].check.terms, by['fac:1:x'].check.must], [['당진', '감원'], ['당진']]);  // 공장 시·군 없는 감원 기사는 다른 공장일 수 있다
   assert.equal(by['fac:1:x'].fact, '등록 내용 변경: KG스틸(주)당진공장 · 충청남도 당진시 송악읍 북부산업로 1 — 고용 856→690명');
@@ -3931,7 +3935,7 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
       channels: { naver: { status: 'failed', error: 'ConnectTimeout' }, bing: { status: 'ok', returned: 0 } } }] });
   const r = await call('radar_today', {}, opts);
   const a = r.text.split('[A · ')[1].split('[B · ')[0];
-  assert.match(a, /\(보도 대조 자동 10-26 08:50: 미보도 후보 1 · 관련 보도 있음 1 · 미확인 1 · 대조 안 함 1 — 미보도 후보부터\)/);
+  assert.match(a, /\(보도 대조 자동 10-26 08:50: 미보도 후보 1 · 관련 보도 있음 1 · 미확인 1 · 대조 안 함 2 — 미보도 후보부터\)/);   // 12-07 cl:6(강관 사건)이 더해짐
   const order = ['In re: LS Electric', 'KG스틸', 'SeAH Steel'].map((w) => a.indexOf(w));
   assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2], a);
   assert.match(a, /보도 대조\(자동 10-26 08:50\): 미보도 후보 — "LS일렉트릭 항소", "LS일렉트릭 항소 특허"로 2026-10-20 이후 관련 기사 못 찾음\(검색 범위 결과, 단독 판정 아님\)/);
