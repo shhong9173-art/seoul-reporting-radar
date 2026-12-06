@@ -51,6 +51,15 @@
   Cloudflare 확인 화면이라 넣지 않는다. 조지아 문서의 홀로 쓴 'Hyundai'는 현대차, 홀로 쓴 'Kia'는 기아로 본다.
 - 테네시 경제개발부(TNECD) 소식(12-06): tnecd.com/newsroom/(워드프레스·엘리멘터, robots.txt 전체 허용·Crawl-delay 10 — 요청은 한 번) 목록 글
   (loop-item마다 제목·날짜·주소)의 제목에 출입처 이름(테네시 규칙 — 고려아연 미국 법인 Crucible 포함)이 나온 것. tn.gov/ecd/news는 여기로 넘어간다.
+- 루이지애나 연안관리국(DCE Office of Coastal Management) 공고(12-06): dce.louisiana.gov/page/coastal-management-public-notices
+  (robots.txt는 /admin만 막음) 한 화면의 연안 이용 허가(CUP)·연방 사업 일치성(Consistency)·준수·공청회 단락 — 번호(P2026xxxx)·신청인·사업
+  이름(문서 링크)·패리시·공고일·의견 마감. 현대제철·포스코 제철소(HPLS)가 있는 어센션 패리시와 롯데케미칼 레이크찰스(캘커슈 패리시)가 연안
+  구역이다. 루이지애나 문서의 홀로 쓴 'Hyundai'·'HPLS'·'RiverPlex'(제철소 부지 RiverPlex MegaPark·전용 부두 Ascension RiverPlex Megadoc)는 현대제철.
+- 미 육군 공병대 뉴올리언스 지구(USACE MVN) 허가 신청 공고(12-06): mvn.usace.army.mil/Missions/Regulatory/Public-Notices/ 목록 첫 화면
+  (10건 ≈ 한 달, robots.txt는 목록·공고 글을 막지 않음)의 새 공고만 열어 본문(APPLICANT·LOCATION OF WORK·DESCRIPTION OF WORK)에 출입처
+  이름이 나온 것. 항만청의 RiverPlex 부두 허가 신청(MVN-2025-00371-CF, 2026-05 신청서)처럼 제철소 부지·부두 공사의 습지·수로 허가가 여기
+  공고된다. 실행당 4건·요청 사이 3초. 조지아(사바나 지구)·앨라배마(모바일 지구)는 공병대 통합 시스템(RRS — 이용 약관 동의 화면 뒤 앱)으로
+  옮겨 넣지 않는다.
 - 출입처 이름 규칙은 미국 OSHA 감시(us_osha_watch.RULES)와 같다 — 현대트랜시스 같은 계열사는 출입처가 아니다.
 - 첫 실행은 기준선(이벤트 없음, 목록에는 남김) — 단 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 새 항목(AGENTS.md, 12-06 적용).
   그 전에 기준선에 들어간 항목도 자기 날짜가 아직 14일 안이면 한 번 올린다(항만청 12-02 특별 회의 안건 등). 공고는 공개 문서라 그 자체로 단독이 아니다 — 허가 신청은 증설·신설 신호일 수 있어 회사 확인.
@@ -159,6 +168,24 @@ LED_POST = re.compile(r'\\?"dateGmt\\?"\s*:\s*\\?"(\d{4}-\d{2}-\d{2})[0-9T:]*\\?
                       r'\s*,\s*\\?"title\\?"\s*:\s*\\?"(.{1,300}?)\\?"\s*[,}]', re.S)
 LED_RECENT_DAYS = 30
 # 테네시 경제개발부(TNECD) 소식(12-06)
+LACUP_PAGE = "https://www.dce.louisiana.gov/page/coastal-management-public-notices"
+LACUP_SECTIONS = {"coastal use permit": "연안 이용 허가(CUP) 신청 공고", "consistency": "연방 사업 일치성 검토 공고",
+                  "compliance": "연안 이용 준수 공고", "public hearings": "연안 이용 공청회 공고"}
+LACUP_SEC = re.compile(r'<button\b[^>]*class="clps-trigger[^"]*"[^>]*>\s*([^<]+?)\s*</button>\s*<div\b[^>]*class="clps-body"[^>]*>([\s\S]*?)</div>', re.I)
+LACUP_NO = re.compile(r"\b([PC]\d{8}|[A-Z]{1,2}\d{4}-?\d{3,5})\b")
+LACUP_DOC = re.compile(r'<a\b[^>]*href="(https://sonlite\.dnr\.state\.la\.us/dnrservices/redirectUrl\.jsp\?[^"]+)"[^>]*>([\s\S]*?)</a>', re.I)
+LACUP_RECENT_DAYS = 45
+MVN_SITE = "https://www.mvn.usace.army.mil"
+MVN_LIST = MVN_SITE + "/Missions/Regulatory/Public-Notices/"
+MVN_ART = re.compile(r"""href=['"](https://www\.mvn\.usace\.army\.mil/Missions/Regulatory/Public-Notices/Article/(\d+)/[^'"]*)['"][^>]*>\s*([^<]{3,200}?)\s*</a>""", re.I)
+MVN_MAX = 4          # 한 실행에 여는 새 공고 수(목록 한 화면 10건 ≈ 한 달 치)
+MVN_DELAY = 3.0
+MVN_RECENT_DAYS = 45
+MVN_SEEN_MAX = 300
+# 12-06: 루이지애나 연안·공병대 공고에서는 홀로 쓴 'Hyundai'·'HPLS'·'RiverPlex'(현대제철·포스코 제철소 부지 RiverPlex MegaPark와
+# 전용 부두 Ascension RiverPlex Megadoc — 포트 오브 사우스 루이지애나 USACE 허가 신청서 MVN-2025-00371-CF)를 현대제철로 본다.
+# 현대차 딜러('Hyundai of …')·다른 계열사 이름이 붙으면 빼거나 그 규칙대로.
+LA_EXTRA = [("현대제철", r"\bRIVER\s?PLEX\b|\bHPLS\b|\bHYUNDAI\b(?!\s*[-–]?\s*(?:TRANSYS|GLOVIS|MOBIS|WIA\b|POWER|ENGINEERING|E\s?&\s?C|CAPITAL|ROTEM|AUTOEVER|MOTOR|OF\b|DEALER))")]
 TN_ECD = "https://tnecd.com/newsroom/"
 TN_ECD_SLUG = re.compile(r'href="https://tnecd\.com/news/([a-z0-9-]+)/?"', re.I)
 TN_ECD_TITLE = re.compile(r'theme-post-title\.default"[^>]*>([\s\S]{0,600}?)</h\d>', re.I)
@@ -186,6 +213,7 @@ POSL_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in POSL_EXTRA]
 AL_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in AL_EXTRA]
 GA_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in GA_EXTRA]
 TN_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in TN_EXTRA]
+LA_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in LA_EXTRA]
 # 신청 이유에 신설·증설 낱말이 있으면 A(공장·라인 신설·생산 능력 확대 신호), 나머지 허가 공고는 B, 제재(동의명령)는 B
 A_WORDS = re.compile(r"\bconstruct\w*|\bexpan\w*|\bnew (?:facility|plant|line|building|production)|"
                      r"\bincreas\w* (?:in )?(?:capacity|production|throughput)|\bcapacity (?:increase|expansion)|\bgreenfield", re.I)
@@ -1022,6 +1050,144 @@ def tdec(get, sleep):
                   **({"error": "; ".join(failed)} if failed else {})}
 
 
+# ---------- 루이지애나 연안관리국(DCE Office of Coastal Management) 공고(12-06) ----------
+
+def mdy(s):
+    m = re.fullmatch(r"\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*", s or "")
+    if not m:
+        return None
+    try:
+        return dt.date(int(m.group(3)), int(m.group(1)), int(m.group(2))).isoformat()
+    except ValueError:
+        return None
+
+
+def lacup_items(html_text):
+    """접힌 칸(연안 이용 허가·일치성·준수·공청회)마다 'Notice Date'가 있는 단락 — 번호·신청인·사업 이름(문서 링크)·패리시·공고일·의견 마감."""
+    out, sections = [], 0
+    for head, body in LACUP_SEC.findall(html_text):
+        kind = LACUP_SECTIONS.get(tidy(head).lower())
+        if not kind:
+            continue
+        sections += 1
+        for para in re.findall(r"<p\b[^>]*>([\s\S]*?)</p>", body, re.I):
+            text = tidy(re.sub(r"<[^>]+>", " ", para))
+            day = re.search(r"Notice Date\s*(\d{1,2}/\d{1,2}/\d{4})", text, re.I)
+            no = LACUP_NO.search(text)
+            if not day or not no:
+                continue
+            doc = LACUP_DOC.search(para)
+            title = tidy(re.sub(r"<[^>]+>", " ", doc.group(2))) if doc else ""
+            rest = text[no.end():]
+            cut = rest.find(title) if title else -1
+            applicant = (rest[:cut] if cut > 0 else rest.split(",")[0]).strip(" ,")
+            parish = re.search(r"([A-Z][A-Za-z.'& ]{2,60}?\s+Parish(?:es)?)\b", rest[cut + len(title):] if cut > 0 else rest)
+            until = re.search(r"until\s*(\d{1,2}/\d{1,2}/\d{4})", text, re.I)
+            out.append({"no": no.group(1), "kind": kind, "applicant": applicant, "title": title, "parish": tidy(parish.group(1)) if parish else "",
+                        "posted": mdy(day.group(1)), "deadline": mdy(until.group(1)) if until else None, "text": text,
+                        "url": html.unescape(doc.group(1)) if doc else LACUP_PAGE})
+    return out, sections
+
+
+def la_coastal(get):
+    """목록 원천(한 화면) — 출입처 이름(루이지애나 문서의 'Hyundai'·'HPLS'·'RiverPlex' 포함)이 나온 공고만. HTTP 403은 막힘(우회 안 함)."""
+    src = "루이지애나 연안관리국(DCE) 공고"
+    try:
+        r = get(LACUP_PAGE, headers=UA, timeout=40)
+        if r.status_code == 403:
+            return [], {"source": src, "status": "blocked", "returned": 0, "error": "HTTP 403"}
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        items, sections = lacup_items(r.text)
+        if not sections:
+            raise RuntimeError("공고 칸 0개 — 형식 바뀜일 수 있음")
+    except Exception as e:  # noqa: BLE001
+        return [], {"source": src, "status": "failed", "returned": 0, "error": type(e).__name__ if not isinstance(e, RuntimeError) else str(e)}
+    rows = []
+    for x in items:
+        company = next((k for k, rx in LA_BEAT if rx.search(x["text"])), None)
+        if company:
+            rows.append({"id": f"lacup:{x['no']}", "source": "lacup", "state": "루이지애나", "company": company, "facility": (x["applicant"] or x["title"])[:160],
+                         "title": x["title"], "parish": x["parish"], "appNo": x["no"], "posted": x["posted"], "deadline": x["deadline"],
+                         "noticeType": x["kind"], "operation": "", "reason": x["text"][:600], "url": x["url"]})
+    return rows, {"source": src, "status": "ok", "returned": len(items)}
+
+
+# ---------- 미 육군 공병대 뉴올리언스 지구(USACE MVN) 허가 신청 공고(12-06) ----------
+
+def mvn_list(html_text):
+    """공고 목록 한 화면: (게시일, 공고 id, 주소, 신청 번호, 의견 마감, 요약)."""
+    out = []
+    for block in re.split(r"<li\b[^>]*>", html_text)[1:]:
+        art = MVN_ART.search(block)
+        day = re.search(r'datetime="(\d{1,2}/\d{1,2}/\d{4})"', block)
+        if not art or not day:
+            continue
+        exp = re.search(r"Expiration date:\s*(\d{1,2}/\d{1,2}/\d{4})", block, re.I)
+        tail = block[exp.end():] if exp else block[art.end():]
+        summary = tidy(re.sub(r"<[^>]+>", " ", re.split(r'<div\b[^>]*class="attachments"|<p>\s*<div', tail, maxsplit=1)[0]))
+        out.append({"posted": mdy(day.group(1)), "aid": art.group(2), "url": art.group(1), "no": tidy(art.group(3)),
+                    "deadline": mdy(exp.group(1)) if exp else None, "summary": summary[:300]})
+    return out
+
+
+def mvn_fields(html_text):
+    """공고 본문(articleBody) 글과 신청인·공사 설명 칸."""
+    m = re.search(r'itemprop="articleBody"[^>]*>([\s\S]*?)</div>', html_text, re.I)
+    text = tidy(re.sub(r"<[^>]+>", " ", m.group(1) if m else ""))
+    nxt = r"(?=\s+(?:AGENT|LOCATION OF WORK|CHARACTER OF WORK|DESCRIPTION OF WORK|PROJECT PURPOSE|MITIGATION|SPECIAL TOPIC)\s*:|$)"
+    app = re.search(r"APPLICANT\s*:\s*(.+?)" + nxt, text)
+    work = re.search(r"(?:CHARACTER|DESCRIPTION) OF WORK\s*:\s*(.+?)(?=\s+[A-Z][A-Z /]{6,40}:\s|$)", text)
+    return text, tidy(app.group(1))[:200] if app else "", tidy(work.group(1)) if work else ""
+
+
+def usace_mvn(now, seen, get, sleep, first):
+    """목록 첫 화면의 새 공고만 열어(실행당 MVN_MAX, 요청 사이 MVN_DELAY초) 본문에 출입처 이름이 나온 것. 게시 45일 넘은 공고와 첫 실행의
+    14일 밖 공고는 열지 않고 본 것으로(첫 실행 기준선). 연 공고가 실패하면 다음 실행에 다시. HTTP 403은 막힘(우회 안 함)."""
+    src = "미 육군 공병대 뉴올리언스 지구 허가 공고"
+    try:
+        r = get(MVN_LIST, headers=UA, timeout=40)
+        if r.status_code == 403:
+            return [], [], {"source": src, "status": "blocked", "returned": 0, "error": "HTTP 403"}
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        items = mvn_list(r.text)
+        if not items:
+            raise RuntimeError("공고 목록 0줄 — 형식 바뀜일 수 있음")
+    except Exception as e:  # noqa: BLE001
+        return [], [], {"source": src, "status": "failed", "returned": 0, "error": type(e).__name__ if not isinstance(e, RuntimeError) else str(e)}
+    old_from = (now.date() - dt.timedelta(days=MVN_RECENT_DAYS if not first else FIRST_FRESH_DAYS)).isoformat()
+    got, todo = [], []
+    for x in items:
+        if x["aid"] in seen:
+            continue
+        if not x["posted"] or x["posted"] < old_from:
+            got.append(x["aid"])
+        else:
+            todo.append(x)
+    rows, failed = [], []
+    for x in todo[:MVN_MAX]:
+        sleep(MVN_DELAY)
+        try:
+            d = get(x["url"], headers=UA, timeout=40)
+            if d.status_code != 200:
+                raise RuntimeError(f"HTTP {d.status_code}")
+            text, applicant, work = mvn_fields(d.text)
+            if not text:
+                raise RuntimeError("본문 0자")
+        except Exception as e:  # noqa: BLE001
+            failed.append(f"{x['no']}:{type(e).__name__ if not isinstance(e, RuntimeError) else e}")
+            continue
+        got.append(x["aid"])
+        company = next((k for k, rx in LA_BEAT if rx.search(f"{applicant} {text[:8000]}")), None)
+        if company:
+            rows.append({"id": f"mvn:{x['aid']}", "source": "mvn", "state": "루이지애나", "company": company, "facility": (applicant or x["no"])[:160],
+                         "title": x["summary"], "appNo": x["no"], "posted": x["posted"], "deadline": x["deadline"],
+                         "noticeType": "미 공병대 허가 신청 공고(Section 404·10)", "operation": "", "reason": (work or text)[:600], "url": x["url"]})
+    return rows, got, {"source": src, "status": "partial" if failed else "ok", "returned": len(items), "read": len(todo[:MVN_MAX]) - len(failed),
+                       "pending": max(0, len(todo) - MVN_MAX), **({"error": "; ".join(failed[:3])} if failed else {})}
+
+
 # ---------- 테네시 주 기금위원회(FastTrack 보조금) 안건·회의 공고(12-06) ----------
 
 def tn_rows(text):
@@ -1158,6 +1324,14 @@ def line(x):
     if x["source"] == "laci":
         return (f"루이지애나 상공위원회 안건({x.get('meeting') or '회의일 미확인'}) · 신청 {x['appNo']}"
                 + (f" · 금액 칸 첫 값 {x['amount']}" if x.get("amount") else "") + f" · 줄 「{x['reason'][:200]}」")
+    if x["source"] == "lacup":
+        return (f"루이지애나 연안관리국(DCE) {x.get('noticeType') or '공고'}({x.get('posted') or '공고일 미확인'}) · {x.get('appNo') or ''} · 신청 {x['facility']}"
+                + (f" · 사업 「{x['title']}」" if x.get("title") else "") + (f" · {x['parish']}" if x.get("parish") else "")
+                + (f" · 의견 마감 {x['deadline']}" if x.get("deadline") else ""))
+    if x["source"] == "mvn":
+        return (f"미 육군 공병대 뉴올리언스 지구 허가 신청 공고({x.get('posted') or '게시일 미확인'}) · {x.get('appNo') or ''} · 신청인 {x['facility']}"
+                + (f" · 요약 「{x['title']}」" if x.get("title") else "") + f" · 공사 설명 「{x['reason'][:360]}」"
+                + (f" · 의견 마감 {x['deadline']}" if x.get("deadline") else ""))
     if x["source"] == "tnecd":
         return f"테네시 경제개발부(TNECD) 소식({x.get('posted') or '게시일 미확인'}) 「{x['reason'][:300]}」"
     if x["source"] == "gagov":
@@ -1184,7 +1358,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     prev = previous or {}
     stamp = now.isoformat(timespec="seconds")
     seen = prev.get("seen") or {}
-    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "tdec", "ledn", "alcom", "gagov", "tnecd")}
+    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "tdec", "ledn", "alcom", "gagov", "tnecd", "lacup", "mvn")}
     ga_rows, ga_got, ga_check = georgia(now, set(seen.get("ga") or []), get, sleep)
     sleep(PAUSE)
     ad_rows, ad_check = adem(get, sleep)
@@ -1230,6 +1404,14 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
         probes["tdec"] = {"at": stamp, "result": "HTTP 403 · " + "·".join({"air": "대기", "water": "수질"}.get(k, k) for k in td_check["blocked"])}
     sleep(PAUSE)
     tn_rows_, tn_got, tn_check = tn_funding_board(now, set(seen.get("tnsfb") or []), get, sleep, first["tnsfb"])
+    sleep(PAUSE)
+    lu_rows, lu_check = la_coastal(get)
+    sleep(PAUSE)
+    mv_rows, mv_got, mv_check = usace_mvn(now, set(seen.get("mvn") or []), get, sleep, first["mvn"])
+    # 12-06: 새 원천이 GitHub 실행기에서 막히면(HTTP 403) 원천 상태 경고 대신 probes에 남긴다(우회 안 함, 열리는 날 수집)
+    for key, c in (("lacup", lu_check), ("mvn", mv_check)):
+        if c["status"] == "blocked":
+            probes[key] = {"at": stamp, "result": c.get("error") or "막힘", "label": c["source"]}
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and x.get("id")}
     events = [e for e in prev.get("events") or [] if isinstance(e, dict)]
     have = {e["id"] for e in events}
@@ -1247,6 +1429,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
         stale = stale or (src == "alcom" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=40)).isoformat())
         stale = stale or (src == "ledn" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=LED_RECENT_DAYS)).isoformat())
         stale = stale or (src == "tdec" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=TDEC_RECENT_DAYS)).isoformat())
+        stale = stale or (src == "lacup" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=LACUP_RECENT_DAYS)).isoformat())
+        stale = stale or (src == "mvn" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=MVN_RECENT_DAYS)).isoformat())
         stale = stale or (src in ("lasbc", "posl", "ascidb", "tnsfb") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
         return stale
 
@@ -1257,6 +1441,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                 else "항만청 이사회 안건·공고" if src == "posl" else "카운티 의회 안건·회의록" if src == "bcboc"
                 else "패리시 산업개발위원회 안건" if src == "ascidb" else "주 기금위원회 안건(보조금)" if src == "tnsfb"
                 else "주 경제개발청 보도자료" if src in ("ledn", "alcom", "gagov", "tnecd")
+                else "주 연안 이용 허가 공고" if src == "lacup" else "미 공병대 허가 신청 공고" if src == "mvn"
                 else "주 환경청 허가·공고")
         return {"id": x["id"], "kind": kind,
                 "tier": tier, "company": x["company"], "state": x["state"], "detectedAt": stamp, "url": x["url"],
@@ -1270,6 +1455,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                    else " · 패리시 산업개발위원회 공개 안건(심의 대상 — PILOT·채권 승인·발행 확정 아님, 금액은 상한·원문 문맥으로)" if src == "ascidb"
                    else " · 주 기금위원회 공개 안건(심의 대상 — 승인은 회의 뒤 회의록, 보조금은 일자리·투자 조건부)" if src == "tnsfb"
                    else " · 주 정부 보도자료(공식 발표 — 국내 보도 여부는 보도 대조로)" if src in ("ledn", "alcom", "gagov", "tnecd")
+                   else " · 주 연안관리국 공개 공고(연안 이용 허가 신청 — 허가·착공 확정 아님, 의견 마감 뒤 결정)" if src == "lacup"
+                   else " · 미 육군 공병대 공개 공고(습지·수로 공사 허가 신청 — 허가·착공 확정 아님, 의견 마감 뒤 결정)" if src == "mvn"
                    else " · 주 정부 공개 공고(허가 신청≠착공·투자 확정)")}
 
     for src, rows, ok in (("ga", ga_rows, ga_check["status"] != "failed"), ("adem", ad_rows, ad_check["status"] == "ok"),
@@ -1279,7 +1466,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                           ("ascidb", as_rows, as_check["status"] != "failed"), ("tnsfb", tn_rows_, tn_check["status"] != "failed"),
                           ("tdec", td_rows, td_check["status"] != "failed"), ("ledn", le_rows, le_check["status"] == "ok"),
                           ("alcom", al_rows, al_check["status"] == "ok"), ("gagov", gg_rows, gg_check["status"] == "ok"),
-                          ("tnecd", te_rows, te_check["status"] == "ok")):
+                          ("tnecd", te_rows, te_check["status"] == "ok"), ("lacup", lu_rows, lu_check["status"] == "ok"),
+                          ("mvn", mv_rows, mv_check["status"] in ("ok", "partial"))):
         for x in rows:
             if x["id"] in known:
                 known[x["id"]]["lastSeen"] = stamp
@@ -1305,7 +1493,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     new_seen = {"ga": sorted(set(seen.get("ga") or []) | set(ga_got))[-60:]}
     if td_prev or td_check.get("okPages"):
         new_seen["tdec"] = sorted(td_prev | set(td_check.get("okPages") or []))
-    for k, c in (("adem", ad_check), ("ldeq", ld_check), ("gap", gp_check), ("ledn", le_check), ("alcom", al_check), ("gagov", gg_check), ("tnecd", te_check)):
+    for k, c in (("adem", ad_check), ("ldeq", ld_check), ("gap", gp_check), ("ledn", le_check), ("alcom", al_check), ("gagov", gg_check), ("tnecd", te_check),
+                 ("lacup", lu_check)):
         if seen.get(k) or c["status"] == "ok":
             new_seen[k] = True
     if seen.get("laci") or lc_got:
@@ -1318,6 +1507,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
         new_seen["bcboc"] = list(dict.fromkeys(list(seen.get("bcboc") or []) + bc_got))[-BC_SEEN_MAX:]
     if seen.get("ascidb") or as_got:
         new_seen["ascidb"] = list(dict.fromkeys(list(seen.get("ascidb") or []) + as_got))[-ASC_SEEN_MAX:]
+    if seen.get("mvn") or mv_got:
+        new_seen["mvn"] = list(dict.fromkeys(list(seen.get("mvn") or []) + mv_got))[-MVN_SEEN_MAX:]
     if seen.get("tnsfb") or tn_got:
         new_seen["tnsfb"] = list(dict.fromkeys(list(seen.get("tnsfb") or []) + tn_got))[-TN_SEEN_MAX:]
     if not ga_got and not seen.get("ga") and ga_check["status"] == "failed":
@@ -1326,7 +1517,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     notices = sorted((x for x in known.values() if str(x.get("lastSeen") or x.get("firstSeen")) >= keep_from),
                      key=lambda x: str(x.get("firstSeen")), reverse=True)[:300]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
-    checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, td_check if td_check["status"] != "blocked" else None, le_check, al_check, gg_check, te_check, tn_check) if c]
+    checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, td_check if td_check["status"] != "blocked" else None, le_check, al_check, gg_check, te_check, tn_check,
+                                  *(c for c in (lu_check, mv_check) if c["status"] != "blocked")) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
             "notices": notices, "events": events, **({"probes": probes} if probes else {}),
@@ -1343,6 +1535,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                       "앨라배마 상무부(Made in Alabama) 소식(12-06): 목록 글 제목에 출입처 이름(홀로 쓴 'Hyundai'는 현대차)이 나온 것. 게시 달이 40일 넘게 지난 글은 목록에만.",
                       "테네시 환경보존부(TDEC) 대기·수질 공고(12-06): 날짜 머리 아래 공고 항목 글에 출입처 이름(고려아연 미국 법인 크루서블 메탈스 포함)이 나온 것. 허가 신청·허가안은 착공·투자 확정이 아니다. 게시일 45일 넘은 공고는 목록에만.",
                       "테네시 주 기금위원회 안건·회의 공고(12-06): 주 경제개발부 FastTrack 보조금 사업 줄에 출입처 이름(고려아연 미국 법인 크루서블 메탈스 포함)이 나온 것. 안건은 심의 대상이고 보조금은 일자리·투자 조건부.",
+                      "루이지애나 연안관리국(DCE) 공고(12-06): 연안 이용 허가(CUP)·연방 사업 일치성·준수·공청회 공고 단락에 출입처 이름(루이지애나 문서의 'Hyundai'·'HPLS'·'RiverPlex' 포함)이 나온 것. 허가 신청은 착공 확정이 아니다. 공고일 45일 넘은 것은 목록에만.",
+                      "미 육군 공병대 뉴올리언스 지구(USACE MVN) 허가 신청 공고(12-06): 새 공고 본문(신청인·위치·공사 설명)에 출입처 이름(위와 같은 루이지애나 낱말 포함)이 나온 것. 습지 매립·준설·부두(Section 404·10) 허가 신청 — 허가·착공 확정 아님. 게시 45일 넘은 것은 목록에만. GitHub 실행기에서 막히는 날(HTTP 403)은 probes에만 남긴다(우회 안 함).",
                       "허가 신청·허가안은 착공·투자 확정이 아니다. 신청 이유에 신설·증설 낱말이 있으면 A, 나머지 허가 공고·제재 공고는 B. 규모·일정은 공고 원문과 회사로 확인.",
                       "첫 실행은 기준선(목록에만 남김) — 다만 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 첫 실행이라도 새 항목(12-06, AGENTS.md). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}
 
