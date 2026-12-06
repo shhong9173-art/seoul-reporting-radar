@@ -199,13 +199,24 @@ AL_HTML = (al_item("niron-magnetics-announces-1-8b-investment", "2026/11", "Niro
            + al_item("hyundai-motor-manufacturing-officials-celebrate-major-expansion", "2026/10", "Hyundai Motor Manufacturing, officials celebrate major expansion", "October 28, 2026"))
 
 
+# 12-06 브라우저로 본 조지아 주지사 보도자료 목록 HTML 모양(teaser 링크 안 h2 제목)
+def ga_item(day, slug, title, desc):
+    return (f'<div class="contextual-region news-teaser"> <a href="/press-releases/{day}/{slug}" class="global-teaser global-teaser--no-image news-teaser--no-image">'
+            f' <span class="global-teaser__content"> <h2 class="global-teaser__title"> {title} </h2> <div class="global-teaser__description">{desc}</div></span></a></div>')
+
+
+GA_HTML = ('<script type="application/ld+json">{"@type": "ListItem", "position": 5, "url": "https://gov.georgia.gov/press-releases/2026-11-17/gov-kemp-hdi"}</script>'
+           + ga_item("2026-11-17", "gov-kemp-hdi-america-invests-47-million-candler-county", "Gov. Kemp: HDI America Invests $47 Million in Candler County", "November 17, 2026")
+           + ga_item("2026-10-02", "gov-kemp-hanwha-qcells-expands-cartersville", "Gov. Kemp: Hanwha Qcells Expands Cartersville Solar Campus", "October 2, 2026"))
+
+
 def bc_pdf_text(content):
     return BC_TEXTS.get(content.decode().split("bc:", 1)[1], "")
 
 
 def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
          posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES, asc=ASC_HTML, tn_days=("2026/11/9", "2026/11/23"),
-         tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML):
+         tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML):
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -231,6 +242,8 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, bc_folder(bc_agendas))
         if url.endswith("/minutes/-folder-329"):
             return R(200, bc_folder(bc_minutes))
+        if url.startswith("https://gov.georgia.gov/press-releases/"):
+            return R(200, ga)
         if url == w.AL_NEWS:
             return R(200, al)
         if url == w.LED_NEWS:
@@ -325,13 +338,13 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
-        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com"))
+        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -906,3 +919,29 @@ class AlabamaCommerceNews(unittest.TestCase):
         self.assertFalse([c for c in doc2["checks"] if c["source"].startswith("테네시 환경")])   # 원천 상태 경고에 안 넣음
         self.assertEqual(doc2["probes"]["tdec"]["result"], "HTTP 403 · 대기·수질")
         self.assertEqual(doc2["seen"]["tdec"], ["water"])
+
+
+class GeorgiaGovernorNews(unittest.TestCase):
+    """조지아 주지사 보도자료(12-06)."""
+    def test_posts_and_beat_words(self):
+        posts = w.ga_gov_posts(GA_HTML)
+        self.assertEqual([(d, t) for d, _, t in posts], [("2026-11-17", "Gov. Kemp: HDI America Invests $47 Million in Candler County"),
+                                                       ("2026-10-02", "Gov. Kemp: Hanwha Qcells Expands Cartersville Solar Campus")])
+        co = lambda t: next((k for k, rx in w.GA_BEAT if rx.search(t)), None)    # noqa: E731
+        self.assertEqual([co(t) for t in ("Gov. Kemp: Hanwha Qcells Expands Cartersville Solar Campus", "Kia Celebrates 20 Years in West Point",
+                                          "Hyundai Mobis to Build Second Plant in Richmond Hill", "Hyundai Metaplant supplier Seoyon E-Hwa adds jobs",
+                                          "Hyundai Transys expands in West Point", "HDI America Invests $47 Million")],
+                         ["한화솔루션", "기아", "현대모비스", "현대차", None, None])
+
+    def test_baseline_then_new_beat_release_and_old_list_only(self):
+        now = dt.datetime(2026, 12, 6, 7, 0, tzinfo=KST)
+        get, _ = fake({"pa1026-1"})
+        doc = w.run(now, None, get=get, sleep=lambda s: None)
+        self.assertTrue(doc["seen"]["gagov"])
+        self.assertEqual([(x["company"], x.get("baseline")) for x in doc["notices"] if x["source"] == "gagov"], [("한화솔루션", True)])
+        page = ga_item("2026-12-05", "gov-kemp-kumho-tire-georgia-expands-macon", "Gov. Kemp: Kumho Tire Georgia Expands Macon Plant", "December 5, 2026") + GA_HTML
+        get2, _ = fake({"pa1026-1"}, ga=page)
+        doc2 = w.run(now + dt.timedelta(days=1), doc, get=get2, sleep=lambda s: None)
+        ev = [e for e in doc2["events"] if e["id"].startswith("gagov:")]
+        self.assertEqual([(e["id"], e["company"], e["tier"]) for e in ev], [("gagov:gov-kemp-kumho-tire-georgia-expands-macon", "금호타이어", "B")])
+        self.assertIn("조지아 주지사 보도자료(2026-12-05) 「Gov. Kemp: Kumho Tire Georgia Expands Macon Plant」", ev[0]["text"])
