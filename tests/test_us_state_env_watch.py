@@ -187,13 +187,25 @@ LED_HTML = ('<script id="__NEXT_DATA__" type="application/json">{"props":{"pageP
             + '"}}}</script>')
 
 
+# 12-06 브라우저로 본 Made in Alabama 소식 목록 HTML 모양(제목 h2 링크 뒤 날짜 p)
+def al_item(slug, ym, title, day):
+    return (f'<div class="fw-recent-news__item is-layout-constrained"><p class="fw-recent-news__category"> <a href="https://www.madeinalabama.com/category/manufacturing/">'
+            f'Manufacturing</a></p><h2 class="wp-block-heading"> <a href="https://www.madeinalabama.com/{ym}/{slug}/"> {title} </a></h2>'
+            f'<p class="has-tiny-font-size" style="text-transform: uppercase">{day}</p></div>'
+            f'<a href="https://www.madeinalabama.com/{ym}/{slug}/">Read story</a>')
+
+
+AL_HTML = (al_item("niron-magnetics-announces-1-8b-investment", "2026/11", "Niron Magnetics announces $1.8B investment in Alabama, creating 700 jobs", "November 18, 2026")
+           + al_item("hyundai-motor-manufacturing-officials-celebrate-major-expansion", "2026/10", "Hyundai Motor Manufacturing, officials celebrate major expansion", "October 28, 2026"))
+
+
 def bc_pdf_text(content):
     return BC_TEXTS.get(content.decode().split("bc:", 1)[1], "")
 
 
 def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
          posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES, asc=ASC_HTML, tn_days=("2026/11/9", "2026/11/23"),
-         tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML):
+         tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML):
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -219,6 +231,8 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, bc_folder(bc_agendas))
         if url.endswith("/minutes/-folder-329"):
             return R(200, bc_folder(bc_minutes))
+        if url == w.AL_NEWS:
+            return R(200, al)
         if url == w.LED_NEWS:
             return R(200, led)
         if url == w.TDEC_PAGES[0][2]:
@@ -311,13 +325,13 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
-        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov"))
+        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -828,3 +842,28 @@ class LouisianaLedNews(unittest.TestCase):
         self.assertEqual([(e["id"], e["tier"], e["kind"], e["company"]) for e in ev],
                          [("ledn:lotte-chemical-louisiana-expands-lake-charles", "B", "주 경제개발청 보도자료", "롯데케미칼")])   # 8월 글은 목록에만
         self.assertIn("루이지애나 경제개발청(LED) 보도자료(2026-12-05) 「Lotte Chemical Louisiana Expands Lake Charles Complex」", ev[0]["text"])
+
+
+class AlabamaCommerceNews(unittest.TestCase):
+    """앨라배마 상무부(Made in Alabama) 소식(12-06)."""
+    def test_posts_dates_and_beat_titles(self):
+        posts = w.al_posts(AL_HTML)
+        self.assertEqual([(d, t) for d, _, t in posts], [("2026-11-18", "Niron Magnetics announces $1.8B investment in Alabama, creating 700 jobs"),
+                                                       ("2026-10-28", "Hyundai Motor Manufacturing, officials celebrate major expansion")])
+        self.assertEqual(next(k for k, rx in w.AL_BEAT if rx.search("Hyundai Motor Manufacturing, officials celebrate major expansion")), "현대차")
+        self.assertEqual(next(k for k, rx in w.AL_BEAT if rx.search("Hyundai Power Transformers adds Montgomery line")), "HD현대일렉트릭")
+        self.assertEqual(next(k for k, rx in w.AL_BEAT if rx.search("Hyundai to build new parts center in Montgomery")), "현대차")
+        self.assertIsNone(next((k for k, rx in w.AL_BEAT if rx.search("Hyundai Glovis opens yard")), None))
+
+    def test_baseline_then_new_beat_post_is_event(self):
+        now = dt.datetime(2026, 12, 6, 7, 0, tzinfo=KST)
+        get, _ = fake({"pa1026-1"})
+        doc = w.run(now, None, get=get, sleep=lambda s: None)
+        self.assertTrue(doc["seen"]["alcom"])
+        self.assertEqual([(x["company"], x.get("baseline")) for x in doc["notices"] if x["source"] == "alcom"], [("현대차", True)])
+        page = al_item("hl-mando-expands-opelika-plant", "2026/12", "HL Mando expands Opelika plant, adding 120 jobs", "December 5, 2026") + AL_HTML
+        get2, _ = fake({"pa1026-1"}, al=page)
+        doc2 = w.run(now + dt.timedelta(days=1), doc, get=get2, sleep=lambda s: None)
+        ev = [e for e in doc2["events"] if e["id"].startswith("alcom:")]
+        self.assertEqual([(e["id"], e["tier"], e["kind"], e["company"]) for e in ev], [("alcom:hl-mando-expands-opelika-plant", "B", "주 경제개발청 보도자료", "HL만도")])
+        self.assertIn("앨라배마 상무부(Made in Alabama) 소식(2026-12-05) 「HL Mando expands Opelika plant, adding 120 jobs」", ev[0]["text"])
