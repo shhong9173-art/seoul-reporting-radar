@@ -864,6 +864,8 @@ class MexicoGazette(unittest.TestCase):
                '<li><a href="/notas/5805815">Resolución final del procedimiento administrativo de revisión de las cuotas compensatorias impuestas a las importaciones de aceros planos recubiertos originarias de la República Socialista de Vietnam</a></li>'
                '<li><a href="/notas/5806001">Resolución preliminar del procedimiento administrativo de investigación antidumping sobre las importaciones de placa de acero originarias de la República de Corea</a></li>'
                '<li><a href="/notas/5806002">Decreto por el que se modifica la Tarifa de la Ley de los Impuestos Generales de Importación y de Exportación</a></li>'
+               # 12-06: 종교 단체 등록 공고(단독 데스크 B로 떴다)
+               '<li><a href="/notas/5806327">Aviso por el que se da a conocer el extracto de la solicitud de registro constitutivo como asociación religiosa que presentó el C. Yong Jin Park y firmantes de la agrupación denominada Iglesia Presbiteriana Coreana de Monterrey.</a></li>'
                '</ul></div>')
         lines = w.keyed(w.korea_lines(raw, re.compile(page["pattern"], re.I)))
         self.assertEqual(sorted(lines.values()), ["/notas/5806001", "/notas/5806002"])
