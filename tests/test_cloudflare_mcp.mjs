@@ -432,6 +432,15 @@ test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로
   assert.deepEqual(cu.rows.map((r) => r.id), ['union:un:ce_B12:220909', 'dart:1', 'labor:2026조정138:2026-10-29', 'mem:x:2026']);
   assert.match(calendarLines(cu).join('\n'), /- 10-27\(화\) 13:00 이후 · 노조 일정 · 현대차·기아 · 금속노조 보도자료\/성명 「\[취재요청\] 현대차그룹사 3대 요구안 공표 기자회견」 · 장소 국회 본관 앞 계단 · 노조 발표 — 바뀔 수 있음 · https:\/\/www\.kmwu\.kr/);
   assert.equal(calendarRows(cal, labor, NOW.getTime(), '기아', union).rows.map((r) => r.id).join(), 'union:un:ce_B12:220909');
+  // 12-06: 미국 현지 공공기관 회의 — 출입처 안건이 실린 회의 날짜(항만청 문서 게시일은 회의일이 아니라 뺌)
+  const se = { notices: [
+    { id: 'tnsfb:2026-10-28:고려아연', source: 'tnsfb', company: '고려아연', facility: 'Tennessee State Funding Board', meeting: '2026-10-28', agenda: '안건',
+      amount: 'FastTrack Economic Development Grant $45,000,000', reason: 'Korea Zinc Company', url: 'https://comptroller.tn.gov/x.pdf' },
+    { id: 'posl:2026_10_27_PortSL_Notice', source: 'posl', company: '현대제철', facility: 'Port of South Louisiana', meeting: '2026-10-27', url: 'https://portsl.com/x.pdf' },
+    { id: 'lasbc:L26-302:2026-12-19', source: 'lasbc', company: '현대제철', facility: 'Port', meeting: '2026-12-19', url: 'https://x' }] };
+  const cs = calendarRows(cal, labor, NOW.getTime(), '', null, se);
+  assert.deepEqual(cs.rows.filter((r) => r.from === 'usmeet').map((r) => r.id), ['usmeet:tnsfb:2026-10-28:고려아연']);
+  assert.match(calendarLines(cs).join('\n'), /- 10-28\(수\) · 미국 공공기관 회의 · 고려아연 · 테네시 주 기금위원회 안건 · 금액 FastTrack Economic Development Grant \$45,000,000 · 공개 안건 — 심의 대상\(승인·발행 확정 아님\) · https:\/\/comptroller\.tn\.gov\/x\.pdf/);
   // 오래된 달력·일부 실패·못 읽음
   const stale = calendarLines(calendarRows({ ...cal, generatedAt: '2026-10-24T07:20:00+09:00',
     checks: [{ source: 'DART 출입처 공시 목록', status: 'partial', failed: ['기아(OSError)'] }] }, null, NOW.getTime())).join('\n');
