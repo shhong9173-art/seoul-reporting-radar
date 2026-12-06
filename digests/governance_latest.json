@@ -1,7 +1,7 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-04T20:19:53+09:00",
- "windowStart": "2026-11-04",
+ "generatedAt": "2026-12-07T07:41:08+09:00",
+ "windowStart": "2026-11-07",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
  "status": "complete",
@@ -102,7 +102,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 25,
-   "rowsInWindow": 1
+   "rowsInWindow": 0
   },
   {
    "company": "HL만도",
@@ -142,8 +142,8 @@
   {
    "company": "한국타이어앤테크놀로지",
    "endpoint": "elestock.json",
-   "status": "checked",
-   "rowsReturned": 1,
+   "status": "no_data",
+   "rowsReturned": 0,
    "rowsInWindow": 0
   },
   {
@@ -207,7 +207,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 41,
-   "rowsInWindow": 1
+   "rowsInWindow": 0
   },
   {
    "company": "포스코홀딩스",
@@ -242,7 +242,7 @@
    "endpoint": "majorstock.json",
    "status": "checked",
    "rowsReturned": 11,
-   "rowsInWindow": 2
+   "rowsInWindow": 1
   },
   {
    "company": "KG스틸",
@@ -291,7 +291,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 3,
-   "rowsInWindow": 1
+   "rowsInWindow": 0
   },
   {
    "company": "세아제강",
@@ -311,7 +311,7 @@
    "company": "동국제강",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 11,
+   "rowsReturned": 10,
    "rowsInWindow": 0
   },
   {
@@ -396,7 +396,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 40,
-   "rowsInWindow": 6
+   "rowsInWindow": 4
   },
   {
    "company": "HD현대일렉트릭",
@@ -556,7 +556,7 @@
    "company": "한화솔루션",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 10,
+   "rowsReturned": 9,
    "rowsInWindow": 0
   },
   {
@@ -689,7 +689,7 @@
    "company": "롯데케미칼",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 8,
+   "rowsReturned": 4,
    "rowsInWindow": 0
   },
   {
@@ -710,7 +710,7 @@
    "company": "금호석유화학",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 62,
+   "rowsReturned": 60,
    "rowsInWindow": 5
   },
   {
@@ -726,7 +726,7 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 38,
+ "count": 32,
  "items": [
   {
    "company": "영풍",
@@ -1099,61 +1099,6 @@
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261109000113"
   },
   {
-   "company": "HL만도",
-   "team": "자동차",
-   "kind": "임원·주요주주",
-   "date": "2026-11-06",
-   "receiptNo": "20261106000134",
-   "reporter": "박영문",
-   "role": "비등기임원 사장",
-   "shares": 2975.0,
-   "sharesChange": 1100.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [
-    "[최고경영진]"
-   ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261106000134"
-  },
-  {
-   "company": "KG스틸",
-   "team": "철강·비철",
-   "kind": "대량보유(5%)",
-   "date": "2026-11-06",
-   "receiptNo": "20261106000028",
-   "reporter": "KG에코솔루션",
-   "reportType": "일반",
-   "shares": 45368536.0,
-   "sharesChange": 0.0,
-   "ratio": 45.36,
-   "ratioChange": 0.0,
-   "reason": "- 보유주식등에 관한 계약의 변경",
-   "tags": [
-    "[사유: 계약]"
-   ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261106000028"
-  },
-  {
-   "company": "세아제강",
-   "team": "철강·비철",
-   "kind": "임원·주요주주",
-   "date": "2026-11-04",
-   "receiptNo": "20261104000253",
-   "reporter": "이주성",
-   "role": "등기임원 사장 사실상지배주주",
-   "shares": 15000.0,
-   "sharesChange": 1704.0,
-   "ratio": 0.52,
-   "ratioChange": 0.06,
-   "tags": [
-    "[최고경영진]"
-   ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261104000253"
-  },
-  {
    "company": "현대제철",
    "team": "철강·비철",
    "kind": "임원·주요주주",
@@ -1344,54 +1289,6 @@
    "tags": [],
    "routine": true,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261109000132"
-  },
-  {
-   "company": "포스코홀딩스",
-   "team": "철강·비철",
-   "kind": "임원·주요주주",
-   "date": "2026-11-05",
-   "receiptNo": "20261105000168",
-   "reporter": "김준기",
-   "role": "등기임원 독립이사",
-   "shares": 510.0,
-   "sharesChange": 41.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261105000168"
-  },
-  {
-   "company": "HD현대일렉트릭",
-   "team": "전력·에너지",
-   "kind": "임원·주요주주",
-   "date": "2026-11-05",
-   "receiptNo": "20261105000139",
-   "reporter": "김선길",
-   "role": "비등기임원 상무",
-   "shares": 4000.0,
-   "sharesChange": 4000.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261105000139"
-  },
-  {
-   "company": "HD현대일렉트릭",
-   "team": "전력·에너지",
-   "kind": "임원·주요주주",
-   "date": "2026-11-05",
-   "receiptNo": "20261105000483",
-   "reporter": "김지홍",
-   "role": "비등기임원 상무",
-   "shares": 253.0,
-   "sharesChange": 253.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261105000483"
   }
  ],
  "rules": [
