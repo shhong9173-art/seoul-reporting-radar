@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-04T10:07:37+09:00",
+  "generatedAt": "2026-12-06T12:45:26+09:00",
   "status": "crossborder_reporter_evidence_gap_not_exclusive",
   "officialSourceGeneratedAt": {
-    "nhtsa": "2026-12-04T06:11:23.124051+09:00",
-    "dartDividend": "2026-12-04T06:11:26.029189+09:00",
-    "slovakGovernmentRegistry": "2026-12-04T10:07:16+09:00",
-    "czechAresRegistry": "2026-12-04T10:07:36+09:00"
+    "nhtsa": "2026-12-05T01:21:56.835642+09:00",
+    "dartDividend": "2026-12-05T01:21:59.686441+09:00",
+    "slovakGovernmentRegistry": "2026-12-06T12:45:01+09:00",
+    "czechAresRegistry": "2026-12-06T12:45:25+09:00"
   },
   "sourceHealth": {
     "nhtsaOfficial": "checked",
@@ -17,7 +17,7 @@
     "sameAngleNewsFulltext": "not_verified"
   },
   "sourceStale48h": false,
-  "slovakPdfOriginalEvidenceGeneratedAt": "2026-12-04T10:07:27+09:00",
+  "slovakPdfOriginalEvidenceGeneratedAt": "2026-12-06T12:45:15+09:00",
   "foreignLegalEntityLinks": {
     "kiaSlovakia": {
       "company": "Kia Slovakia s. r. o.",
@@ -37,8 +37,8 @@
       "dividendsPaidVerified": false
     }
   },
-  "dossierCount": 4,
-  "usSafetyDossiers": 4,
+  "dossierCount": 2,
+  "usSafetyDossiers": 2,
   "issuerExactDividendDossiers": 0,
   "domesticRecallAbsenceVerified": false,
   "foreignParentCashTransferVerified": false,
@@ -47,206 +47,12 @@
   "warning": "US recall ≠ Korea recall absence. DART dividend income recognition ≠ cash transferred; original record already public, press same angle unknown. New first-monitor observation ≠ scoop.",
   "items": [
     {
-      "id": "usrecall:26V692000",
-      "type": "overseas_safety_domestic_comparison",
-      "companyGroup": "현대차·기아·제네시스",
-      "headline": "미국 리콜 26V692000 · 국내 동일 부품/시정조치 대조 필요",
-      "officialPublicationDate": "2026-10-20",
-      "publicationAgeDays": 45,
-      "reportingWindowStatus": "older_public_record_background_only",
-      "reporterPriority": "background_followup",
-      "sourceEvidence": [
-        {
-          "system": "NHTSA",
-          "scope": "US vehicle recall campaign",
-          "identifier": "26V692000",
-          "url": "https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V692000",
-          "verifiedFact": "U.S. campaign officially published",
-          "originalDocumentRead": "archive_flat_record_only_not_Part573_chronology"
-        }
-      ],
-      "officialFact": {
-        "usCampaign": "26V692000",
-        "usModelYears": [
-          {
-            "model": "ELANTRA",
-            "year": "2026"
-          },
-          {
-            "model": "TUCSON HYBRID",
-            "year": "2026"
-          }
-        ],
-        "usDefectSummary": "Hyundai Motor America (Hyundai) is recalling certain 2026 Tucson Hybrid and Elantra vehicles. The front strut assembly fasteners may not be tightened properly, which can result in a loss of vehicle steering control.",
-        "riskWordingFlagged": false
-      },
-      "criticalEvidenceNotYetVerified": [
-        "NHTSA Part 573 chronology, exact component and U.S. affected part/specification",
-        "Korea-sold variant actual part number/production range; cannot infer it from U.S. model name",
-        "Korean MOLIT/KATRI official recall and free-repair records for those exact parts",
-        "Domestic incident report or absence of recall NOT established",
-        "Previous publication of this precise Korea-US discrepancy by Korean/overseas press"
-      ],
-      "sourceAvailability": {
-        "nhtsaArchive": "available",
-        "part573Attachments": "not_collected",
-        "koreanOfficialRecall": "api_not_connected_requires_authorization",
-        "pressFulltext": "not_collected",
-        "domesticIdenticalPart": "not_verified"
-      },
-      "officialComparisonLinks": [
-        "https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V692000",
-        "https://www.car.go.kr/ri/stat/list.do"
-      ],
-      "koreanModelSearchLinks": [],
-      "domesticRecallSearchPageIsNotEvidenceOfNoRecall": true,
-      "pitchGate": {
-        "primaryUSRecord": true,
-        "domesticOfficialChecked": false,
-        "exactComponentMatch": false,
-        "domesticIncidentVerified": false,
-        "sameAnglePriorPressChecked": false,
-        "companyImpactVerified": false,
-        "approvedForPitch": false,
-        "exclusiveConfirmed": false
-      },
-      "questionsForPublicSources": [
-        "자동차리콜센터에서 해당 차종·연식과 실제 부품의 국내 리콜·무상수리 기록 확인",
-        "NHTSA 제조사 Part 573 보고서에서 해당 부품·제작기간과 위험 설명 확인",
-        "현대차·기아 홍보팀에 국내 판매 사양의 동일 부품 적용 여부 및 공개된 시정조치만 질의",
-        "국내외 기보도 기사 전문에서 동일한 국내 적용 쟁점이 보도됐는지 확인"
-      ],
-      "publicationAloneIsNotScoop": true,
-      "nhtsaPart573Original": {
-        "status": "official_us_original_pdf_unavailable",
-        "originalReportsRead": 0,
-        "passages": [],
-        "koreanMarketSourceClaims": [],
-        "koreanMarketIncidentIndependentlyVerified": false,
-        "usManufacturerReportedAffectedCount": null,
-        "usVehicleCountScope": "official_us_market_not_korean_sales",
-        "differentPdfVersionsAffectedCountConflict": false,
-        "koreanSameComponentVerified": false,
-        "koreanRecallAbsenceVerified": false,
-        "priorSameAngleNewsChecked": false
-      },
-      "domesticPublicScreen": {
-        "status": "not_connected_or_snapshot_mismatch",
-        "officialQueries": [],
-        "press": null,
-        "domesticRecallAbsenceVerified": false,
-        "domesticIdenticalPartVerified": false,
-        "sameAnglePressFulltextVerified": false
-      }
-    },
-    {
-      "id": "usrecall:26V693000",
-      "type": "overseas_safety_domestic_comparison",
-      "companyGroup": "현대차·기아·제네시스",
-      "headline": "미국 리콜 26V693000 · 국내 동일 부품/시정조치 대조 필요",
-      "officialPublicationDate": "2026-10-20",
-      "publicationAgeDays": 45,
-      "reportingWindowStatus": "older_public_record_background_only",
-      "reporterPriority": "background_followup",
-      "sourceEvidence": [
-        {
-          "system": "NHTSA",
-          "scope": "US vehicle recall campaign",
-          "identifier": "26V693000",
-          "url": "https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V693000",
-          "verifiedFact": "U.S. campaign officially published",
-          "originalDocumentRead": "archive_flat_record_only_not_Part573_chronology"
-        }
-      ],
-      "officialFact": {
-        "usCampaign": "26V693000",
-        "usModelYears": [
-          {
-            "model": "ELANTRA",
-            "year": "2026"
-          },
-          {
-            "model": "ELANTRA HYBRID",
-            "year": "2026"
-          },
-          {
-            "model": "ELANTRA N",
-            "year": "2026"
-          },
-          {
-            "model": "VENUE",
-            "year": "2026"
-          }
-        ],
-        "usDefectSummary": "Hyundai Motor America (Hyundai) is recalling certain 2026 Venue, Elantra N, Elantra Hybrid, and Elantra vehicles. The wheel lug nuts may loosen and allow the wheel to detach.",
-        "riskWordingFlagged": false
-      },
-      "criticalEvidenceNotYetVerified": [
-        "NHTSA Part 573 chronology, exact component and U.S. affected part/specification",
-        "Korea-sold variant actual part number/production range; cannot infer it from U.S. model name",
-        "Korean MOLIT/KATRI official recall and free-repair records for those exact parts",
-        "Domestic incident report or absence of recall NOT established",
-        "Previous publication of this precise Korea-US discrepancy by Korean/overseas press"
-      ],
-      "sourceAvailability": {
-        "nhtsaArchive": "available",
-        "part573Attachments": "not_collected",
-        "koreanOfficialRecall": "api_not_connected_requires_authorization",
-        "pressFulltext": "not_collected",
-        "domesticIdenticalPart": "not_verified"
-      },
-      "officialComparisonLinks": [
-        "https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V693000",
-        "https://www.car.go.kr/ri/stat/list.do"
-      ],
-      "koreanModelSearchLinks": [],
-      "domesticRecallSearchPageIsNotEvidenceOfNoRecall": true,
-      "pitchGate": {
-        "primaryUSRecord": true,
-        "domesticOfficialChecked": false,
-        "exactComponentMatch": false,
-        "domesticIncidentVerified": false,
-        "sameAnglePriorPressChecked": false,
-        "companyImpactVerified": false,
-        "approvedForPitch": false,
-        "exclusiveConfirmed": false
-      },
-      "questionsForPublicSources": [
-        "자동차리콜센터에서 해당 차종·연식과 실제 부품의 국내 리콜·무상수리 기록 확인",
-        "NHTSA 제조사 Part 573 보고서에서 해당 부품·제작기간과 위험 설명 확인",
-        "현대차·기아 홍보팀에 국내 판매 사양의 동일 부품 적용 여부 및 공개된 시정조치만 질의",
-        "국내외 기보도 기사 전문에서 동일한 국내 적용 쟁점이 보도됐는지 확인"
-      ],
-      "publicationAloneIsNotScoop": true,
-      "nhtsaPart573Original": {
-        "status": "official_us_original_pdf_unavailable",
-        "originalReportsRead": 0,
-        "passages": [],
-        "koreanMarketSourceClaims": [],
-        "koreanMarketIncidentIndependentlyVerified": false,
-        "usManufacturerReportedAffectedCount": null,
-        "usVehicleCountScope": "official_us_market_not_korean_sales",
-        "differentPdfVersionsAffectedCountConflict": false,
-        "koreanSameComponentVerified": false,
-        "koreanRecallAbsenceVerified": false,
-        "priorSameAngleNewsChecked": false
-      },
-      "domesticPublicScreen": {
-        "status": "not_connected_or_snapshot_mismatch",
-        "officialQueries": [],
-        "press": null,
-        "domesticRecallAbsenceVerified": false,
-        "domesticIdenticalPartVerified": false,
-        "sameAnglePressFulltextVerified": false
-      }
-    },
-    {
       "id": "usrecall:26V728000",
       "type": "overseas_safety_domestic_comparison",
       "companyGroup": "현대차·기아·제네시스",
       "headline": "미국 리콜 26V728000 · 국내 동일 부품/시정조치 대조 필요",
       "officialPublicationDate": "2026-11-02",
-      "publicationAgeDays": 32,
+      "publicationAgeDays": 34,
       "reportingWindowStatus": "older_public_record_background_only",
       "reporterPriority": "background_followup",
       "sourceEvidence": [
@@ -367,7 +173,7 @@
       "companyGroup": "현대차·기아·제네시스",
       "headline": "미국 리콜 26V766000 · 국내 동일 부품/시정조치 대조 필요",
       "officialPublicationDate": "2026-11-19",
-      "publicationAgeDays": 15,
+      "publicationAgeDays": 17,
       "reportingWindowStatus": "older_public_record_background_only",
       "reporterPriority": "background_followup",
       "sourceEvidence": [
