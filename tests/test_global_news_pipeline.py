@@ -240,6 +240,21 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         finally:
             gc.get=orig
         self.assertEqual([(r["sourceName"],r["beatCompanies"]) for r in rows],[("Clarksville Now",["고려아연"])])
+        # 12-07: 지역 행사·기부 기사는 뺀다(공장 소식 아님) — 'investment' 낱말로 B에 오를 수 있었다
+        xml2=("<rss><channel>"
+              f"<item><title>HMGMA honors Veterans Day with $10,000 investment in Heroes MAKE America Program - Bryan County News</title><link>https://news.google.com/rss/articles/e</link><pubDate>{now}</pubDate>"
+              "<description>HMGMA veterans</description><source url=\"https://www.bryancountynews.com\">Bryan County News</source></item>"
+              f"<item><title>Hyundai Metaplant donates $150K to United Way chapters - WTOC</title><link>https://news.google.com/rss/articles/f</link><pubDate>{now}</pubDate>"
+              "<description>Hyundai Metaplant donation</description><source url=\"https://www.wtoc.com\">WTOC</source></item>"
+              f"<item><title>Hyundai Metaplant to add third shift, 800 jobs - Savannah Morning News</title><link>https://news.google.com/rss/articles/g</link><pubDate>{now}</pubDate>"
+              "<description>Hyundai Metaplant expansion</description><source url=\"https://www.savannahnow.com\">Savannah Morning News</source></item>"
+              "</channel></rss>").encode()
+        try:
+            gc.get=lambda url,timeout=15: xml2
+            rows2=gc.parse("출입처·미국 공장(루이지애나·조지아)",plant[0])
+        finally:
+            gc.get=orig
+        self.assertEqual([r["sourceName"] for r in rows2],["Savannah Morning News"])
 
     def test_title_only_google_news_description(self):
         t = "Korea Zinc starts US smelter study - Reuters"
