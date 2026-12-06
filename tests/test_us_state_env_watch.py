@@ -359,13 +359,20 @@ VMRC_NOTICE = ('<p><strong>VMRC #2026-1580, LS GreenLink USA, Inc.</strong></p><
 VMRC_AGENDA = ('<ol><li>2C. LS GREENLINK USA, INC., #26-1580, requests authorization to construct a 1,200-foot by 80-foot open-pile pier along the Southern '
                'Branch of the Elizabeth River in Chesapeake. This project requires a VMRC Subaqueous permit.</li>'
                '<li>2D. KINDER MORGAN, #24-1931, requests authorization to dredge in Chesapeake.</li></ol>')
+# 버지니아 경제개발청(VEDP) 보도자료 목록(12-07) — 첫 두 줄은 2025-12 실제 발표 제목(vedp.org/news-releases), 링크 모양은 실제 주소(press-release/2025-12/…)
+VAEDP_HTML = ('<div class="views-row"><span class="date">12.12.2025</span><a href="/press-release/2025-12/ls-cable-system-chesapeake">'
+              '<h3>LS Cable &amp; System USA Announces $689 Million Investment in Chesapeake</h3></a>'
+              '<p>Project is expected to be the largest capital investment in the history of the Hampton Roads region</p></div>'
+              '<div class="views-row"><span class="date">12.10.2025</span><a href="https://www.vedp.org/press-release/2025-12/eaton-henrico">'
+              '<h3>Eaton Expands with Over $50 Million Investment in Henrico County</h3></a></div>')
 
 
 def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
          posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES, asc=ASC_HTML, tn_days=("2026/11/9", "2026/11/23"),
          tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML, tnecd=TN_ECD_HTML,
          lacup=LACUP_HTML, mvn=MVN_LIST_HTML, mvn_fail=(), alwarn=AL_WARN_HTML, tnwarn=TN_WARN_HTML, gawarn="<div>WARN</div>", cawarn=CA_WARN_XLSX,
-         vawarn=None, vmrc_robots=VMRC_ROBOTS, vmrc_cal=VMRC_CAL_HTML, vmrc_docs=None):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
+         vawarn=None, vmrc_robots=VMRC_ROBOTS, vmrc_cal=VMRC_CAL_HTML, vmrc_docs=None,
+         vaedp_robots=VMRC_ROBOTS, vaedp=VAEDP_HTML):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -393,6 +400,10 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, bc_folder(bc_minutes))
         if url == w.TN_ECD:
             return R(200, tnecd)
+        if url == w.VAEDP_SITE + "/robots.txt":
+            return vaedp_robots if isinstance(vaedp_robots, R) else R(200, vaedp_robots)
+        if url == w.VAEDP_LIST:
+            return R(200, vaedp)
         if url == w.VMRC_SITE + "/robots.txt":
             return vmrc_robots if isinstance(vmrc_robots, R) else R(200, vmrc_robots)
         if url == w.VMRC_CAL:
@@ -534,14 +545,14 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
         get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov", "tnecd.com", "dce.louisiana.gov", "mvn.usace.army.mil",
-                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov", "mrc.virginia.gov"))
+                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov", "mrc.virginia.gov", "vedp.org"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -1314,6 +1325,41 @@ class VirginiaMrc(unittest.TestCase):
         get, _ = fake({"pa1026-1"}, vmrc_docs={"HM_PN_11-17-2026.shtm": "<html><body>moved</body></html>", "ca20261117.shtm": VMRC_AGENDA})
         rows, got, check = w.va_mrc(self.NOW, set(), get, lambda s: None, False)
         self.assertEqual((check["status"], check["hint"]), ("ok", "VMRC 번호 0개 문서 1개(HM_PN_11-17-2026.shtm)"))
+
+
+class VirginiaEdpNews(unittest.TestCase):
+    """버지니아 경제개발청(VEDP) 보도자료(12-07)."""
+    NOW = dt.datetime(2026, 12, 7, 7, 0, tzinfo=KST)
+
+    def test_posts_rows_and_events(self):
+        self.assertEqual(w.vaedp_posts(VAEDP_HTML), [
+            ("2025-12-12", "2025-12/ls-cable-system-chesapeake", "LS Cable & System USA Announces $689 Million Investment in Chesapeake"),
+            ("2025-12-10", "2025-12/eaton-henrico", "Eaton Expands with Over $50 Million Investment in Henrico County")])
+        self.assertEqual(w.vaedp_posts('<a href="/press-release/2026-11/ls-greenlink-pier"><img src="x.jpg"></a>'),
+                         [("2026-11-01", "2026-11/ls-greenlink-pier", "ls greenlink pier")])   # 제목·날짜가 없으면 주소 이름·달 첫날
+        after = ('<div><a href="/press-release/2025-12/ls-cable-system-chesapeake"><h3>LS Cable</h3></a><span>12.12.2025</span></div>'
+                 '<div><a href="/press-release/2025-12/eaton-henrico"><h3>Eaton</h3></a><span>12.10.2025</span></div>')
+        self.assertEqual([d for d, *_ in w.vaedp_posts(after)], ["2025-12-12", "2025-12-10"])   # 날짜가 제목 뒤에 오는 화면도 앞 글 날짜를 안 잡는다
+        get, _ = fake({"pa1026-1"})
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        rows = [x for x in doc["notices"] if x["source"] == "vaedp"]
+        self.assertEqual([(x["id"], x["company"], x.get("baseline")) for x in rows], [("vaedp:2025-12/ls-cable-system-chesapeake", "LS전선", True)])
+        self.assertTrue(doc["seen"]["vaedp"])
+        # 다음 실행에 새 글(게시 30일 안)은 B 이벤트 — 형식 예시(실제 발표 아님)
+        new = '<div><span>12.01.2026</span><a href="/press-release/2026-12/ls-greenlink-expansion"><h3>LS GreenLink USA Expands Chesapeake Pier Complex</h3></a></div>'
+        get2, _ = fake({"pa1026-1"}, vaedp=new + VAEDP_HTML)
+        doc2 = w.run(self.NOW + dt.timedelta(hours=6), doc, get=get2, sleep=lambda s: None)
+        ev = [e for e in doc2["events"] if e["id"].startswith("vaedp:")]
+        self.assertEqual([(e["id"], e["tier"], e["kind"], e["company"]) for e in ev],
+                         [("vaedp:2026-12/ls-greenlink-expansion", "B", "주 경제개발청 보도자료", "LS전선")])
+        self.assertIn("버지니아 경제개발청(VEDP) 보도자료(2026-12-01) 「LS GreenLink USA Expands Chesapeake Pier Complex」", ev[0]["text"])
+
+    def test_robots_block_goes_to_probes(self):
+        get, calls = fake({"pa1026-1"}, vaedp_robots="User-agent: Claude-Web\nDisallow: /press-release/\n")
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        self.assertNotIn(w.VAEDP_LIST, calls)
+        self.assertEqual(doc["probes"]["vaedp"]["label"], "버지니아 경제개발청(VEDP) 보도자료")
+        self.assertFalse([c for c in doc["checks"] if c["source"].startswith("버지니아 경제")])
 
 
 class UsWarn(unittest.TestCase):
