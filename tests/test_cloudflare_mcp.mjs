@@ -1003,13 +1003,14 @@ test('packages, daily limit and feedback live in the private store', async () =>
 test('scoop screening arrives only through the bearer ingest and is read on the private path', async () => {
   const env = PRIVATE().env;
   const doc = { schema: 'scoop_screen/v1', generatedAt: '2026-10-26T07:10:00+09:00',
-    counts: { '미보도 후보': 1, '관련 보도 있음': 1, '같은 수치 선행': 0, '미확인': 1 }, earlierOnly: 1,
+    counts: { '미보도 후보': 1, '관련 보도 있음': 1, '같은 수치 선행': 0, '미확인': 1 }, earlierOnly: 1, promotedEarlier: 1,
     rules: ['미보도 후보는 검색 범위 안에서 못 찾았다는 뜻이다.'],
     candidates: [
       { id: 'clue:a1', kind: '단서', team: '자동차', company: '현대차', title: '현대자동차 · HMTR/튀르키예 117600 → 95900 (대)',
         url: 'https://dart.fss.or.kr/x', source: 'DART_METRIC', queries: ['현대차 HMTR', '현대차 HMTR 튀르키예'], verdict: '미보도 후보',
         channels: { naver: { status: 'ok', returned: 12, via: 'API HUB' }, bing: { status: 'ok', returned: 3 }, google: { status: 'failed', returned: 0, error: 'HTTP 503' } },
-        evidence: [] },
+        evidence: [{ date: '2026-05-02', channel: 'naver', title: '현대차 튀르키예 공장 증설', why: '낱말(HMTR)', url: 'https://n/0', before: true }],
+        earlierOnly: { anchor: '2026-10-24', latest: '2026-05-02', promoted: true } },
       { id: 'clue:a2', kind: '단서', team: '자동차', company: '현대위아', title: '현대위아 · 영업양도결정', verdict: '관련 보도 있음',
         queries: ['현대위아 영업양도'], firstQueries: ['현대위아 영업양도결정'], firstVerdict: '미보도 후보', channels: {},
         evidence: [{ date: '2026-10-20', channel: 'naver', title: '현대위아 영업양도', why: '낱말(영업양도)', url: 'https://n/1' }],
@@ -1024,7 +1025,9 @@ test('scoop screening arrives only through the bearer ingest and is read on the 
   assert.match(JSON.stringify(pub.body), /Unknown tool/);
   const opts = { path: `/mcp/${TOKEN}`, env };
   const r = await call('scoop_screen', {}, opts);
-  assert.match(r.text, /후보 3 · 미보도 후보 1 · 관련 보도 있음 1\(그중 문서 날짜보다 앞선 기사만 1\)/);
+  assert.match(r.text, /후보 3 · 미보도 후보 1\(그중 앞선 기사만 있던 공식 문서 1\) · 관련 보도 있음 1\(그중 문서 날짜보다 앞선 기사만 1\)/);
+  // 12-06 기자 결정: 앞선 기사만 있던 공식 문서는 미보도 후보로 — 그 기사들은 판정에 안 셌다고 적는다
+  assert.match(r.text, /앞선 기사만 있음: 위 기사는 모두 이 문서 날짜\(2026-10-24\)보다 앞선 것\(가장 늦은 2026-05-02\) — 판정에 안 셈/);
   // 12-06: 겹친 기사가 모두 문서보다 한참 앞선 것이면 그렇다고 적는다(판정은 그대로)
   assert.match(r.text, /주의: 겹친 기사는 모두 이 문서 날짜\(2026-10-25\)보다 앞선 기사\(가장 늦은 2026-10-20\)/);
   assert.match(r.text, /■ 미보도 후보 \(1\)\n1\. \[자동차\] 현대차\n   잡힌 사실: 현대자동차 · HMTR/);
@@ -1599,6 +1602,21 @@ test('단독 데스크: 자회사·지주가 같은 날 같은 내용으로 따�
   assert.equal(sameRecallKey({ id: 'clue:39992caf167862fe', url: 'https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V766000', fact: '미국 리콜 26V766000 · GV80' }), 'recall|26V766');
   assert.equal(sameRecallKey({ id: 'tsb:HMA:doc:26-BE-031H', url: 'https://static.nhtsa.gov/odi/tsbs/2026/MC-11040199-0001.pdf' }), null);
   assert.equal(sameRecallKey({ id: 'x', fact: 'DART 공시' }), null);
+});
+
+test('오늘의 레이더: 앞선 기사만 있어 미보도 후보로 올린 공식 문서는 그렇다고 적는다(12-06 기자 결정)', async () => {
+  const env = PRIVATE().env;
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  const day = new Date(now + 9 * 3600000 - 86400000).toISOString().slice(0, 10);
+  const screen = { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, promotedEarlier: 1, candidates: [
+    { id: 'clue:ocip', kind: '단서', source: 'DART', company: 'OCI홀딩스', title: 'OCI홀딩스 · [기재정정]투자판단관련주요경영사항', verdict: '미보도 후보',
+      published: day, firstSeen: iso(3), url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261203000001',
+      evidence: [{ before: true, date: '2026-03-18', channel: 'naver', title: 'OCI홀딩스 투자', url: 'https://n/o' }],
+      earlierOnly: { anchor: day, latest: '2026-03-18', promoted: true } }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(screen) }), env, {})).status, 200);
+  const r = (await call('radar_today', { company: 'OCI' }, { path: `/mcp/${TOKEN}`, env })).text;
+  assert.match(r, /OCI홀딩스 · \[기재정정\]투자판단관련주요경영사항 \(단서\) — 보도 대조 '미보도 후보' · 앞선 기사만 있음\(가장 늦은 2026-03-18 — 문서 날짜 뒤 기사 못 찾음\)/);
 });
 
 test('단독 데스크: 같은 미국 리콜을 단독 후보 심사와 미국 리콜 감시가 따로 잡으면 미국 리콜 줄을 남긴다(11-29 GV80 26V766000)', async () => {
