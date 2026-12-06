@@ -191,7 +191,7 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         orig=gc.get
         try:
             gc.get=lambda url,timeout=15: xml
-            plant=gc.parse("출입처·미국 공장",'"Hyundai-POSCO"')
+            plant=gc.parse("출입처·미국 공장(루이지애나·조지아)",'"Hyundai-POSCO"')
             steel=gc.parse("출입처·철강비철",'"Hyundai Steel"')
         finally:
             gc.get=orig
@@ -199,7 +199,7 @@ class GlobalCollectorBeatTests(unittest.TestCase):
                          [("WBRZ",["포스코","현대제철"]),("Louisiana Illuminator",["현대제철"])])   # 주가·포털 모음(Yahoo)은 여기서도 뺀다
         self.assertTrue(all(r["globalBeat"] for r in plant))
         self.assertEqual(steel,[])
-        self.assertIn('"Hyundai Metaplant"', dict(gc.QUERIES)["출입처·미국 공장"])
+        self.assertIn('"Hyundai Metaplant"', dict(gc.QUERIES)["출입처·미국 공장(루이지애나·조지아)"])
         self.assertFalse(gc.FOREIGN_OK.search("WBRZ"))
 
     def test_hyundai_posco_joint_venture_is_hyundai_steel_not_hyundai_motor_12_06(self):
@@ -207,6 +207,33 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertEqual(gc.beat_companies("Hyundai Posco Louisiana Steel signs power deal"),["포스코","현대제철"])
         self.assertEqual(gc.beat_companies("Crucible Metals breaks ground in Clarksville"),["고려아연"])
         self.assertEqual(gc.beat_companies("Hyundai Metaplant adds third shift"),["현대차"])
+        self.assertEqual(gc.beat_companies("HMGMA named best for vets employer"),["현대차"])
+        # 12-06 #1450 회귀: 동국 규칙이 주석에 묻혀 빠졌던 것
+        self.assertEqual(gc.beat_companies("Dongkuk Steel to idle Incheon rebar line"),["동국제강"])
+        self.assertEqual(gc.beat_companies("Dongkuk CM color steel exports rise"),["동국씨엠"])
+        names=[ko for _,ko in gc.BEAT_EN]
+        for ko in ("포스코","현대제철","동국씨엠","동국제강","세아제강","고려아연","LS전선","대한전선","한화솔루션","LG화학","롯데케미칼","한국타이어","현대모비스","현대차","기아"):
+            self.assertIn(ko,names)
+
+    def test_us_plant_searches_are_short_and_need_beat_names_12_06(self):
+        plant=[q for n,q in gc.QUERIES if n.startswith("출입처·미국 공장")]
+        self.assertEqual(len(plant),3)
+        self.assertTrue(all(q.count(" OR ")<=3 for q in plant))   # 넷 넘게 묶으면 구글이 관련도 순 옛 기사만 준다(12-06)
+        import datetime as _dt
+        now=_dt.datetime.now(gc.KST).strftime("%a, %d %b %Y %H:%M:%S +0900")
+        xml=("<rss><channel>"
+             f"<item><title>Christmas spirit fills Yamacraw Square - WSAV-TV</title><link>https://news.google.com/rss/articles/c</link><pubDate>{now}</pubDate>"
+             "<description>Holiday celebration downtown</description><source url=\"https://www.wsav.com\">WSAV-TV</source></item>"
+             f"<item><title>Crucible Metals tackles questions on environment - Clarksville Now</title><link>https://news.google.com/rss/articles/d</link><pubDate>{now}</pubDate>"
+             "<description>Crucible Metals session</description><source url=\"https://clarksvillenow.com\">Clarksville Now</source></item>"
+             "</channel></rss>").encode()
+        orig=gc.get
+        try:
+            gc.get=lambda url,timeout=15: xml
+            rows=gc.parse("출입처·미국 공장(테네시·버지니아)",plant[2])
+        finally:
+            gc.get=orig
+        self.assertEqual([(r["sourceName"],r["beatCompanies"]) for r in rows],[("Clarksville Now",["고려아연"])])
 
     def test_title_only_google_news_description(self):
         t = "Korea Zinc starts US smelter study - Reuters"

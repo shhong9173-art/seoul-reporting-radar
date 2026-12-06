@@ -43,8 +43,11 @@ QUERIES = [
     # 12-06: 출입처 미국 공장 현지 보도 — 이 검색만 미국 현지 매체(US_LOCAL_OK)도 받는다. 12-06 브라우저 확인(구글 뉴스 100건): 루이지애나
     # 제철소 대기 허가 '승인'은 WBRZ 10-28 보도가 국내 경쟁지 [단독](10-29)보다 하루 빨랐고, 부두 채권 소송·법원 결정(Louisiana Illuminator
     # 11-16·11-18, WBRZ 10-21)과 시에라클럽 등의 대기 허가 취소 소송(11-20)도 현지 매체가 먼저 썼다.
-    ("출입처·미국 공장", '"Hyundai Metaplant" OR "Hyundai steel mill" OR "Hyundai-POSCO" OR "Kia Georgia" OR "Hyundai Motor Manufacturing Alabama" '
-                       'OR "Qcells Cartersville" OR "Qcells Dalton" OR "LG Chem Clarksville" OR "Hankook Tire Clarksville" OR "Crucible Metals" OR "LS GreenLink"'),
+    # 12-06 첫 실행: 낱말 11개를 한 검색에 넣으니 구글이 관련도 순 옛 기사 78건만 줘서(12-02 부두 채권 기사들이 빠짐) 최근 7일 0건 — 넷씩 나눈다
+    # (넷 이하 검색은 최근 기사부터 온다, 12-06 브라우저 확인). 이 검색은 출입처 이름이 제목·요약에 없는 현지 기사는 받지 않는다.
+    ("출입처·미국 공장(루이지애나·조지아)", '"Hyundai steel mill" OR "Hyundai-POSCO" OR "Hyundai Metaplant" OR "HMGMA"'),
+    ("출입처·미국 공장(조지아·앨라배마)", '"Kia Georgia" OR "Hyundai Motor Manufacturing Alabama" OR "Qcells Cartersville" OR "Qcells Dalton"'),
+    ("출입처·미국 공장(테네시·버지니아)", '"LG Chem Clarksville" OR "Hankook Tire Clarksville" OR "Crucible Metals" OR "LS GreenLink"'),
 ]
 
 # 출입처 검색(매체 제한 없음)은 이 외신 매체만 받는다 — 11-01 탐침 63: 매체 제한 없이 찾으니 48건 중 국내 한글 기사(헤럴드경제·매일경제·조선일보 등)와
@@ -72,7 +75,7 @@ US_LOCAL_OK = re.compile(r"louisiana illuminator|the advocate|nola\.com|times-pi
                          r"atlanta journal|\bajc\b|savannah morning news|bryan county news|coastal courier|statesboro herald|\bwtoc\b|\bwsav\b|\bwjcl\b|"
                          r"georgia recorder|\bthe current\b|atlanta business chronicle|daily citizen-news|daily tribune news|lagrange daily news|\bwrbl\b|capitol beat|"
                          r"\bal\.com\b|montgomery advertiser|\bwsfa\b|alabama daily news|alabama reflector|yellowhammer|opelika-auburn news|birmingham business journal|"
-                         r"tennessean|leaf-chronicle|clarksville ?now|clarksville online|tennessee lookout|\bwkrn\b|\bwsmv\b|daily memphian|commercial appeal|"
+                         r"tennessean|leaf-chronicle|clarksville ?now|clarksville online|tennessee lookout|\bwkrn\b|\bwaka\b|\bwsmv\b|daily memphian|commercial appeal|"
                          r"virginian-pilot|\bwavy\b|\bwtkr\b|houston chronicle|"
                          r"steel market update|assembly magazine|bond buyer|inside climate news|insideclimate|\bgrist\b|e&e news", re.I)
 
@@ -125,7 +128,9 @@ BEAT_EN = [
     (r"posco holdings", "포스코홀딩스"),
     (r"posco(?!\s+(?:holdings|future\s*m|international|e&c|dx|steeleon|m-tech|eco))", "포스코"),
     (r"hyundai steel", "현대제철"), (r"hyundai[\s-]*posco", "현대제철"),   # 12-06 현대제철·포스코 루이지애나 합작(HPLS)
-    (r"crucible metals", "고려아연"), (r"ls greenlink", "LS전선"),   # 12-06 미국 법인 — us_osha_watch.RULES와 같게 (r"dongkuk\s+(?:cm|coated)", "동국씨엠"), (r"dongkuk(?!\s+(?:cm|coated))", "동국제강"),
+    (r"crucible metals", "고려아연"), (r"ls greenlink", "LS전선"), (r"\bhmgma\b|\bhmma\b", "현대차"),   # 12-06 미국 법인 — us_osha_watch.RULES와 같게
+    # 12-06 #1450이 위 줄 끝 주석에 동국 두 규칙을 붙여 넣어 출입처 외신에서 동국제강·동국씨엠이 빠졌다(약 30분) — 따로 줄로 되돌림
+    (r"dongkuk\s+(?:cm|coated)", "동국씨엠"), (r"dongkuk(?!\s+(?:cm|coated))", "동국제강"),
     (r"seah steel", "세아제강"), (r"seah holdings", "세아홀딩스"), (r"kg steel", "KG스틸"),
     (r"korea zinc", "고려아연"), (r"young\s?poong", "영풍"), (r"ls\s?mnm", "LS MnM"),
     (r"hd hyundai electric", "HD현대일렉트릭"), (r"ls electric", "LS일렉트릭"), (r"ls cable", "LS전선"), (r"taihan", "대한전선"),
@@ -661,7 +666,7 @@ def parse(source: str, query: str) -> list[dict]:
             dropped["domestic"] += 1
             continue   # 외신만: 국내 매체 영문판·한글 기사는 뺀다
         if source.startswith("출입처") and not FOREIGN_OK.search(actual_source or "") and not (
-                source == "출입처·미국 공장" and US_LOCAL_OK.search(actual_source or "")):
+                source.startswith("출입처·미국 공장") and US_LOCAL_OK.search(actual_source or "")):
             dropped["outlet"] += 1
             continue   # 매체 제한 없는 출입처 검색은 믿을 만한 외신만
         try:
@@ -672,6 +677,9 @@ def parse(source: str, query: str) -> list[dict]:
             dropped["old"] += 1
             continue
         scored = score_text((title + " " + desc).lower())
+        if source.startswith("출입처·미국 공장") and not beat_companies(title + " " + desc):
+            dropped["unscored"] += 1
+            continue   # 현지 매체 기사는 출입처 이름이 제목·요약에 있어야 받는다(지역 소식 모음·행사 기사 거르기)
         if not scored and source.startswith("출입처") and beat_companies(title + " " + desc):
             # 출입처 이름 검색: 업종 낱말 목록에 없는 사업(11-01 석유화학·정유 6곳이 그랬다)이어도 출입처 이름이 있으면 둔다
             scored = (55, 1)
