@@ -4783,8 +4783,15 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
       { id: 'bcboc:16058', source: 'bcboc', state: '조지아', company: '현대차', facility: 'Bryan County Board of Commissioners', meeting: '2026-12-08', agenda: '정기 회의 안건',
         title: 'December 8, 2026 Agenda', amount: null, noticeType: '카운티 의회 안건·회의록', operation: '',
         reason: 'Aaron Kappler – County Attorney 1. Execute HMGMA Indemnification Agreement and Monitoring Station MOU 2. Execute GDOT Genesis Drive Lighting Agreement',
-        url: 'https://www.bryancountyga.gov/home/showpublisheddocument/16058', firstSeen: now }],
+        url: 'https://www.bryancountyga.gov/home/showpublisheddocument/16058', firstSeen: now },
+      { id: 'ascidb:IDB-Agenda-12.10.26', source: 'ascidb', state: '루이지애나', company: '현대제철', facility: 'Industrial Development Board of the Parish of Ascension', meeting: '2026-12-10',
+        agenda: '산업개발위원회 안건', title: 'IDB Meeting December 10, 2026', amount: '$5,800,000,000', noticeType: '패리시 산업개발위원회 안건(PILOT·채권)', operation: '',
+        reason: 'with (i) a payment in lieu of tax agreement, and agreement to issue bonds in an amount not to exceed $5,800,000,000 for the HPLS project',
+        url: 'https://ascensionedc.com/wp-content/uploads/2026/12/IDB-Agenda-12.10.26.pdf', firstSeen: now }],
     events: [
+      { id: 'ascidb:IDB-Agenda-12.10.26', kind: '패리시 산업개발위원회 안건', tier: 'B', company: '현대제철', state: '루이지애나', detectedAt: now,
+        url: 'https://ascensionedc.com/wp-content/uploads/2026/12/IDB-Agenda-12.10.26.pdf',
+        text: '루이지애나 어센션 패리시 산업개발위원회(IDB) 안건(2026-12-10) 「IDB Meeting December 10, 2026」 · 금액 $5,800,000,000 · 대목 「…HPLS project…」 · 패리시 산업개발위원회 공개 안건(심의 대상 — PILOT·채권 승인·발행 확정 아님, 금액은 상한·원문 문맥으로)' },
       { id: 'bcboc:16058', kind: '카운티 의회 안건·회의록', tier: 'B', company: '현대차', state: '조지아', detectedAt: now, url: 'https://www.bryancountyga.gov/home/showpublisheddocument/16058',
         text: '조지아 브라이언 카운티 의회 정기 회의 안건(2026-12-08) 「December 8, 2026 Agenda」 · 대목 「… Execute HMGMA Indemnification Agreement and Monitoring Station MOU …」 · 카운티 의회 공개 안건·회의록(안건은 심의 대상 — 의결·계약 확정은 회의록, 금액 뜻은 원문 문맥으로)' },
       { id: 'posl:2026_11_24_PortSL_Notice_Public_Hearing_Hyundai_Bonds', kind: '항만청 이사회 안건·공고', tier: 'B', company: '현대제철', state: '루이지애나', detectedAt: now,
@@ -4808,15 +4815,15 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   const bond = items.items.find((x) => x.id === 'lasbc:L26-302:2026-11-19');
   assert.deepEqual([bond.check.who, bond.check.terms, bond.check.alts.채권[0]], ['현대제철', ['루이지애나', '채권'], '채권']);
   const u = await call('us_litigation', {}, opts);
-  assert.match(u.text, /\[미국 주 환경 허가·공고 · 출입처 미국 공장 · 확인 [^\]]+\] 7건 · 원천 조지아 EPD 주간 공고 ok · 앨라배마 ADEM 공고 ok · 루이지애나 LDEQ 공고 ok/);
+  assert.match(u.text, /\[미국 주 환경 허가·공고 · 출입처 미국 공장 · 확인 [^\]]+\] 8건 · 원천 조지아 EPD 주간 공고 ok · 앨라배마 ADEM 공고 ok · 루이지애나 LDEQ 공고 ok/);
   assert.match(u.text, /- \[기준선\] 조지아 · 한화솔루션 · Hanwha Q Cells Georgia, Inc\.\(Bartow County · 100 Qcells Pkwy, White, 30184\) · Permit Application · 신청 30376 · 공고 주 2026-10-05 · 의견 마감 2026-11-06/);
   assert.match(u.text, /- \[신규\] 조지아 · 현대차 · Hyundai Motor Group Metaplant America LLC/);
   assert.match(u.text, /신청 이유: 「The addition of a rotary concentrator/);
   assert.match(u.text, /- 조지아 · 현대차 · Hyundai Motor Group Metaplant America LLC · 대기 허가 발급\(PSD\/NSR\) · 허가 3711-029-0015-P-02-0\(시설 029-00015\) · 발급 2026-10-20\n   원문: https:\/\/air\.gaepd\.org\/Permits\/View\/OP-31000\n   문서: Narrative https:\/\/air\.gaepd\.org\/Permits\/View\/ON-31000/);
   assert.match(u.text, /- 루이지애나 · 롯데케미칼 · Lotte Chemical Louisiana LLC Calcasieu · 상공위원회 안건\(세제 감면·고용 인센티브\) · 신청 20240515-A-ITE · 회의 2026-12-10 · 금액 칸 첫 값 \$3,902,899\n   안건 줄: 「20240515-A-ITE Lotte/);
   assert.match(u.text, /- \[신규\] 루이지애나 · 현대제철 · Port of South Louisiana \(Hyundai Steel Project\/FastSites Program\) · 채권위원회 안건\(채권 발행 심의\) · 안건 L26-302 · 예비 안건 · 회의 2026-11-19 · 금액 상한 \$400,000,000\n   안건 줄: 「61\. L26-302/);
-  assert.match(u.text, /상공위·채권위·항만청·카운티 의회 안건은 심의 대상\(승인·발행·계약 아님, 채권 금액은 상한 — 카운티 의결은 회의록\)/);
-  assert.match(u.text, /\] 7건 · 원천/);
+  assert.match(u.text, /상공위·채권위·항만청·카운티 의회·산업개발위 안건은 심의 대상\(승인·발행·계약 아님, 채권 금액은 상한 — 카운티 의결은 회의록\)/);
+  assert.match(u.text, /\] 8건 · 원천/);
   // 12-06 항만청 이사회 공고: 금액·대목, 보도 대조 '채권'
   assert.match(u.text, /- \[신규\] 루이지애나 · 현대제철 · Port of South Louisiana · 항만청 이사회 안건·공고 · 공청회 공고 · 회의 2026-11-24 · 금액 not exceeding Four Hundred Million Dollars \(\$400,000,000\n   대목: 「public hearing on December 2, 2026/);
   const port = items.items.find((x) => x.id === 'posl:2026_11_24_PortSL_Notice_Public_Hearing_Hyundai_Bonds');
@@ -4828,6 +4835,11 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   assert.deepEqual([county.check.who, county.check.terms, county.check.must], ['현대차', ['조지아', '카운티'], ['조지아']]);
   assert.match(r.text.split('[B · ')[1].split('[C · ')[0], /미국 주 환경 허가·공고 · 현대차\n   조지아 브라이언 카운티 의회 정기 회의 안건\(2026-12-08\) 「December 8, 2026 Agenda」/);
   assert.equal(watchByPrefix('bcboc:16058'), watchByPrefix('posl:x'));
+  assert.equal(watchByPrefix('ascidb:IDB-Agenda-12.10.26'), watchByPrefix('posl:x'));
+  // 12-06 어센션 패리시 산업개발위원회(현대제철 제철소 PILOT·채권): 대목·금액, 보도 대조 '채권'
+  assert.match(u.text, /- \[신규\] 루이지애나 · 현대제철 · Industrial Development Board of the Parish of Ascension · 패리시 산업개발위원회 안건\(PILOT·채권\) · 산업개발위원회 안건 · 회의 2026-12-10 · 금액 \$5,800,000,000\n   문서: 「IDB Meeting December 10, 2026」\n   대목: 「with \(i\) a payment in lieu of tax/);
+  const idb = items.items.find((x) => x.id === 'ascidb:IDB-Agenda-12.10.26');
+  assert.deepEqual([idb.check.who, idb.check.terms], ['현대제철', ['루이지애나', '채권']]);
   assert.equal(watchByPrefix('posl:x'), watchByPrefix('lasbc:L26-302:2026-11-19'));
 });
 

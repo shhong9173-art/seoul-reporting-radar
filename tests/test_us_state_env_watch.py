@@ -119,12 +119,25 @@ BC_TEXTS = {"16058": ("TENTATIVE AGENDA December 8, 2026 Aaron Kappler – Count
                       "Hyundai Motor Group Metaplant America (HMGMA) has agreed to pay for half of the cost, $1,250,000.")}
 
 
+# 12-06 브라우저로 본 어센션 IDB 회의 화면 줄 모양(취소된 회의는 링크 없음)
+ASC_UP = "https://ascensionedc.com/wp-content/uploads/"
+ASC_HTML = ("<ul>\n<li>IDB Meeting March 5, 2026 (CANCELLED)</li>\n"
+            f'<li><a href="{ASC_UP}2026/03/IDB-Agenda-3.24.26.pdf">IDB Meeting March 24, 2026</a></li>\n'
+            f'<li><a href="{ASC_UP}2026/09/IDB-Agenda-10.1.26.pdf" target="_blank" rel="noopener">IDB Meeting October 1, 2026</a></li>\n'
+            "<li>IDB Meeting November 5, 2026 (CANCELLED)</li>\n</ul>")
+# 2026-03-24 안건 9번 줄(검색 색인 글자)에 사업 이름을 붙인 모양 — 회사 이름·금액 부분은 시험용으로 만든 줄
+ASC_TEXTS = {"IDB-Agenda-12.10.26": ("9. A Resolution authorizing the Industrial Development Board of the Parish of Ascension, Louisiana, Inc. to proceed, "
+                                     "subject to certain conditions, with (i) a payment in lieu of tax agreement, and agreement to issue bonds in an amount "
+                                     "not to exceed $5,800,000,000 for the HPLS project and (ii) a Cooperative Endeavor Agreement"),
+             "IDB-Agenda-10.1.26": "8. Current Agreements Report 9. Adjourn"}
+
+
 def bc_pdf_text(content):
     return BC_TEXTS.get(content.decode().split("bc:", 1)[1], "")
 
 
 def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
-         posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES):
+         posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES, asc=ASC_HTML):
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -150,6 +163,10 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, bc_folder(bc_agendas))
         if url.endswith("/minutes/-folder-329"):
             return R(200, bc_folder(bc_minutes))
+        if url == w.ASC_PAGE:
+            return R(200, asc)
+        if url.startswith(ASC_UP):
+            return R(200, content=("%PDF-asc:" + url.rsplit("/", 1)[1].rsplit(".", 1)[0]).encode(), ctype="application/pdf")
         if "/home/showpublisheddocument/" in url:
             return R(200, content=("%PDF-bc:" + url.split("/home/showpublisheddocument/")[1].split("/")[0]).encode(), ctype="application/pdf")
         if url.startswith(POSL_UP):
@@ -195,7 +212,8 @@ class Run(unittest.TestCase):
         self.texts = {"pa1026-1": GA_1026_1, "pa0126-1": GA_0126_1, "pa1126-1": GA_0126_1.replace("Week of January 5, 2026", "Week of November 2, 2026")}
         self.orig = w.pdf_text
         w.pdf_text = lambda content: LACI_TEXT if content.startswith(b"laci:") else sbc_pdf_text(content) if content.startswith(b"%PDF-lasbc:") \
-            else bc_pdf_text(content) if content.startswith(b"%PDF-bc:") else self.texts[content.decode()]
+            else bc_pdf_text(content) if content.startswith(b"%PDF-bc:") else ASC_TEXTS.get(content.decode()[9:], "") if content.startswith(b"%PDF-asc:") \
+            else self.texts[content.decode()]
 
     def tearDown(self):
         w.pdf_text = self.orig
@@ -223,13 +241,13 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok"])
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok"])
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
-        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov"))
+        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -538,3 +556,51 @@ class BryanCounty(unittest.TestCase):
         get2, _ = fake({"pa1026-1"}, fail=("board-of-commissioners/minutes",))
         bc2 = next(c for c in w.run(now, None, get=get2, sleep=lambda s: None)["checks"] if c["source"].startswith("조지아 브라이언"))
         self.assertEqual((bc2["status"], bc2["error"]), ("partial", "minutes:ConnectTimeout"))
+
+
+class AscensionIdb(unittest.TestCase):
+    """루이지애나 어센션 패리시 산업개발위원회(IDB) 안건(12-06 — 현대제철·포스코 루이지애나 제철소 PILOT·채권)."""
+    def setUp(self):
+        self.orig = w.pdf_text
+        w.pdf_text = lambda content: ASC_TEXTS.get(content.decode()[9:], "") if content.startswith(b"%PDF-asc:") else ""
+
+    def tearDown(self):
+        w.pdf_text = self.orig
+
+    def test_beat_words_in_parish_documents(self):
+        self.assertEqual(w.bc_rows("PILOT agreement with Hyundai Steel Company", w.ASC_BEAT)[0]["company"], "현대제철")
+        self.assertEqual(w.bc_rows("Hyundai-POSCO Louisiana Steel, LLC", w.ASC_BEAT)[0]["company"], "현대제철")
+        self.assertEqual(w.bc_rows("bonds for the HPLS project", w.ASC_BEAT)[0]["company"], "현대제철")
+        self.assertEqual(w.bc_rows("the Hyundai project on the West Bank", w.ASC_BEAT)[0]["company"], "현대제철")
+        self.assertEqual(w.bc_rows("Hyundai Glovis logistics yard", w.ASC_BEAT), [])
+        self.assertEqual(w.bc_rows("CF Industries Blue Point ammonia PILOT", w.ASC_BEAT), [])
+        self.assertEqual(w.bc_rows("bonds for the HPLS project"), [])          # 'HPLS'는 패리시 문서 규칙에만
+
+    def test_first_run_baseline_then_new_agenda_with_crawl_delay(self):
+        now = dt.datetime(2026, 10, 20, 7, 0, tzinfo=KST)
+        waits = []
+        get, calls = fake({"pa1026-1"})
+        doc = w.run(now, None, get=get, sleep=waits.append)
+        ac = next(c for c in doc["checks"] if c["source"].startswith("루이지애나 어센션"))
+        self.assertEqual((ac["status"], ac["returned"]), ("ok", 1))
+        self.assertEqual([c for c in calls if c.startswith(ASC_UP)], [f"{ASC_UP}2026/09/IDB-Agenda-10.1.26.pdf"])   # 최근 1개만 목록용
+        self.assertIn(w.ASC_DELAY, waits)
+        self.assertEqual(sorted(doc["seen"]["ascidb"]), [f"{ASC_UP}2026/03/IDB-Agenda-3.24.26.pdf", f"{ASC_UP}2026/09/IDB-Agenda-10.1.26.pdf"])
+        self.assertFalse([e for e in doc["events"] if e["id"].startswith("ascidb:")])
+        page = ASC_HTML.replace("</ul>", f'<li><a href="{ASC_UP}2026/12/IDB-Agenda-12.10.26.pdf">IDB Meeting December 10, 2026</a></li>\n</ul>')
+        get2, calls2 = fake({"pa1026-1"}, asc=page)
+        doc2 = w.run(now + dt.timedelta(days=2), doc, get=get2, sleep=lambda s: None)
+        ev = [e for e in doc2["events"] if e["id"].startswith("ascidb:")]
+        self.assertEqual([(e["id"], e["tier"], e["kind"], e["company"], e["state"]) for e in ev],
+                         [("ascidb:IDB-Agenda-12.10.26", "B", "패리시 산업개발위원회 안건", "현대제철", "루이지애나")])
+        self.assertIn("루이지애나 어센션 패리시 산업개발위원회(IDB) 안건(2026-12-10) 「IDB Meeting December 10, 2026」 · 금액 $5,800,000,000 · 대목 「", ev[0]["text"])
+        self.assertIn("PILOT·채권 승인·발행 확정 아님", ev[0]["text"])
+        self.assertEqual([c for c in calls2 if c.startswith(ASC_UP)], [f"{ASC_UP}2026/12/IDB-Agenda-12.10.26.pdf"])
+
+    def test_page_without_links_or_error_is_unconfirmed(self):
+        now = dt.datetime(2026, 12, 4, 7, 0, tzinfo=KST)
+        get, _ = fake({"pa1026-1"}, asc="<p>maintenance</p>")
+        doc = w.run(now, None, get=get, sleep=lambda s: None)
+        ac = next(c for c in doc["checks"] if c["source"].startswith("루이지애나 어센션"))
+        self.assertEqual((ac["status"], ac["error"]), ("failed", "안건 링크 없음(화면 바뀜?)"))
+        self.assertNotIn("ascidb", doc["seen"])
