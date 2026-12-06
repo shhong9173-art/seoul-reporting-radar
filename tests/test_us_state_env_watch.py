@@ -2,6 +2,7 @@
 의견 마감·군), 출입처 이름 규칙(현대트랜시스는 계열사라 뺌), 앨라배마 ADEM·루이지애나 LDEQ 목록, 첫 실행 기준선, 새 PDF 이벤트(신설 낱말 A),
 조회 실패는 0이 아니라 미확인."""
 import datetime as dt
+import html
 import sys
 import unittest
 from unittest import mock
@@ -299,6 +300,46 @@ TN_WARN_HTML = ("<h2>2026 WARN Notices</h2>" + warn_table(
     + "<p><strong>Date Notice Posted:</strong> 1/2/2024 | <strong>Company:</strong> GH Armor Systems | <strong>County:</strong> Stewart</p>")
 
 
+# 12-07 브라우저로 본 캘리포니아 EDD 'Latest WARN report' 엑셀 모양: 시트1 안내, 시트3 'Detailed WARN Report' — 1행 설명, 2행 머리 칸(줄바꿈 들어감),
+# 날짜는 엑셀 일련번호, 글은 공유 문자열(sharedStrings)
+def ca_xlsx(rows):
+    import io as _io, zipfile as _zf
+    strs, idx = [], {}
+
+    def sid(v):
+        if v not in idx:
+            idx[v] = len(strs)
+            strs.append(v)
+        return idx[v]
+
+    def cell(ref, v):
+        if isinstance(v, (int, float)):
+            return f'<c r="{ref}"><v>{v}</v></c>'
+        return f'<c r="{ref}" t="s"><v>{sid(v)}</v></c>'
+
+    def sheet(table):
+        out = []
+        for i, r in enumerate(table, 1):
+            out.append(f'<row r="{i}">' + "".join(cell(f"{chr(65 + j)}{i}", v) for j, v in enumerate(r) if v != "") + "</row>")
+        return '<worksheet xmlns="x"><sheetData>' + "".join(out) + "</sheetData></worksheet>"
+
+    head = ["County/Parish", "Notice\r\nDate", "Processed\r\nDate", "Effective \r\nDate", "Company", "Layoff/\r\nClosure", "No. Of\r\nEmployees", "Address", "Related Industry"]
+    s1 = sheet([["This worksheet contains 5 sheets."], ["WARN Report Index"]])
+    s3 = sheet([["WARN REPORT - 07/01/26 to 12/02/2026"], head] + rows)
+    buf = _io.BytesIO()
+    with _zf.ZipFile(buf, "w", _zf.ZIP_DEFLATED) as z:
+        z.writestr("xl/worksheets/sheet1.xml", s1)
+        z.writestr("xl/worksheets/sheet3.xml", s3)
+        z.writestr("xl/sharedStrings.xml", '<sst xmlns="x">' + "".join(f"<si><t>{html.escape(v)}</t></si>" for v in strs) + "</sst>")
+    return buf.getvalue()
+
+
+CA_WARN_XLSX = ca_xlsx([
+    ["Orange County", 46355, 46356, 46416, "Hanwha Q CELLS America Inc.", "Layoff Permanent", 64, "400 Spectrum Center Dr  Irvine CA 92618", "33 Manufacturing"],
+    ["San Mateo County", 46199, 46204, 46232, "Genentech, Inc.", "Layoff Permanent", 103, "1 DNA Way  South San Francisco CA 94080", "54 Professional"],
+    ["Orange County", 46203, 46204, 46266, "Kia America, Inc.", "Layoff Permanent", 52, "111 Peters Canyon Rd  Irvine CA 92606", "42 Wholesale"]])
+
+
 def bc_pdf_text(content):
     return BC_TEXTS.get(content.decode().split("bc:", 1)[1], "")
 
@@ -306,7 +347,7 @@ def bc_pdf_text(content):
 def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
          posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES, asc=ASC_HTML, tn_days=("2026/11/9", "2026/11/23"),
          tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML, tnecd=TN_ECD_HTML,
-         lacup=LACUP_HTML, mvn=MVN_LIST_HTML, mvn_fail=(), alwarn=AL_WARN_HTML, tnwarn=TN_WARN_HTML, gawarn="<div>WARN</div>",
+         lacup=LACUP_HTML, mvn=MVN_LIST_HTML, mvn_fail=(), alwarn=AL_WARN_HTML, tnwarn=TN_WARN_HTML, gawarn="<div>WARN</div>", cawarn=CA_WARN_XLSX,
          vawarn=None):   # vawarn: 12-07 버지니아는 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
@@ -337,7 +378,9 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, tnecd)
         for k, _, u, _ in w.WARN_PAGES:
             if url == u:
-                page = {"alwarn": alwarn, "tnwarn": tnwarn}.get(k, gawarn)   # 탐색 원천(12-07 테스트에서 붙이는 가상 주)은 gawarn 인자
+                page = {"alwarn": alwarn, "tnwarn": tnwarn, "cawarn": cawarn}.get(k, gawarn)   # 탐색 원천(12-07 테스트에서 붙이는 가상 주)은 gawarn 인자
+                if isinstance(page, bytes):
+                    return R(200, "", page, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                 return R(403, "denied") if page is None else page if isinstance(page, R) else R(200, page)
         if url == w.LACUP_PAGE:
             return lacup if isinstance(lacup, R) else R(200, lacup)
@@ -423,7 +466,7 @@ class Run(unittest.TestCase):
         get, calls = fake({"pa1026-1"}, adem=ADEM_HTML.replace('<li><a href="/sites/default/files/2026-11/11-26hpt.html">Hyundai Power Transformers USA, Inc.</a></li>', ""))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
         # 12-06 AGENTS.md: 첫 실행이라도 자기 날짜가 14일 안인 항목은 새 항목 — 앨라배마 10-28 글(실행 11-03)만 올라오고 날짜 없는 공고는 기준선
-        self.assertEqual([e["id"] for e in doc["events"] if not e["id"].startswith(("lacup:", "mvn:", "alwarn:", "tnwarn:"))],   # 연안·공병대·WARN 가짜 공고는 11월 말·12월(앞날)
+        self.assertEqual([e["id"] for e in doc["events"] if not e["id"].startswith(("lacup:", "mvn:", "alwarn:", "tnwarn:", "cawarn:"))],   # 연안·공병대·WARN 가짜 공고는 11월 말·12월(앞날)
                          ["alcom:hyundai-motor-manufacturing-officials-celebrate-major-expansion"])
         self.assertEqual(sorted((x["company"], x["source"], x.get("baseline")) for x in doc["notices"] if x["source"] in ("ga", "ldeq")),
                          [("한화솔루션", "ga", True), ("현대제철", "ldeq", True)])
@@ -468,14 +511,14 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
         get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov", "tnecd.com", "dce.louisiana.gov", "mvn.usace.army.mil",
-                                    "workforce.alabama.gov", "www.tn.gov/workforce", "tcsg.edu", "vec.virginia.gov"))
+                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -1194,6 +1237,22 @@ class UsWarn(unittest.TestCase):
     def probe_pages(self):
         return mock.patch.multiple(w, WARN_PAGES=w.WARN_PAGES + self.PROBE, WARN_KEYS=w.WARN_KEYS + ("xxwarn",))
 
+    def test_california_xlsx_detailed_sheet(self):
+        """캘리포니아 EDD WARN 엑셀: 시트3 2행 머리 칸(줄바꿈), 엑셀 날짜 일련번호, 공유 문자열."""
+        rows, heads = w.warn_xlsx(CA_WARN_XLSX)
+        self.assertEqual(heads[:2], ["County/Parish", "Notice Date"])
+        self.assertEqual(rows[0], {"date": "46355", "company": "Hanwha Q CELLS America Inc.", "place": "Orange County", "workers": "64",
+                                   "effective": "46416", "type": "Layoff Permanent"})
+        self.assertEqual((w.any_date("46355"), w.any_date("46416")), ("2026-11-29", "2027-01-29"))
+        get, _ = fake({"pa1026-1"})
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        ev = [e for e in doc["events"] if e["id"].startswith("cawarn:")]
+        # 11-29 한화큐셀 미국 본사(14일 안)는 새 항목 A, 6-30 기아 미국 법인은 60일 밖이라 목록에도 없음
+        self.assertEqual([(e["company"], e["tier"]) for e in ev], [("한화솔루션", "A")])
+        self.assertIn("캘리포니아 대량 해고 신고(WARN) · 신고 2026-11-29 · 회사 Hanwha Q CELLS America Inc. · Orange County · 대상 64명 · 시행 예정 46416", ev[0]["text"])
+        c = next(x for x in doc["checks"] if x["source"].startswith("캘리포니아"))
+        self.assertEqual((c["status"], c["returned"], c["recent"]), ("ok", 3, 1))
+
     def test_tables_map_columns_by_header(self):
         rows, heads = w.warn_tables(AL_WARN_HTML)
         self.assertEqual(heads[:2], ["Closing or Layoff", "Initial Report Date"])
@@ -1208,7 +1267,7 @@ class UsWarn(unittest.TestCase):
     def test_first_run_recent_beat_rows_are_new_a_and_unknown_pages_are_probes(self):
         get, calls = fake({"pa1026-1"})
         doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
-        ev = [e for e in doc["events"] if e["id"].split(":")[0] in w.WARN_KEYS]
+        ev = [e for e in doc["events"] if e["id"].split(":")[0] in ("alwarn", "tnwarn")]   # 캘리포니아 엑셀은 따로 시험
         # 첫 실행: 11-30 테네시 신고(14일 안)는 새 항목, 11-20 앨라배마 신고(16일 전)는 기준선(목록에만)
         self.assertEqual([(e["id"], e["company"], e["tier"], e["kind"]) for e in ev],
                          [("tnwarn:2026-11-30:hankook-tire-manufacturing-tennessee-lp", "한국타이어", "A", "미국 주 대량 해고 신고(WARN)")])
@@ -1220,14 +1279,14 @@ class UsWarn(unittest.TestCase):
                       "시행 예정 1-31-2027 · #202600016", ev[0]["text"])
         self.assertIn("주 정부 WARN 공개 목록", ev[0]["text"])
         self.assertFalse([x for x in doc["notices"] if "wia" in x["id"]])   # 06-01 신고는 60일 밖
-        self.assertEqual(w.WARN_KEYS, ("alwarn", "tnwarn"))   # 조지아(표 대부분을 화면이 나중에 불러옴)·버지니아(robots.txt가 AI 수집기를 막음)는 뺐다
+        self.assertEqual(w.WARN_KEYS, ("alwarn", "tnwarn", "cawarn"))   # 조지아(표 대부분을 화면이 나중에 불러옴)·버지니아(robots.txt가 AI 수집기를 막음)는 뺐다
         # 표 모양을 모르는 탐색 원천: 표가 없으면 제목·자료 링크를 probes에 남긴다
         page = "<html><head><title>WARN Notices | TEST</title></head><body><a href=\"/files/warn-2026.xlsx\">2026</a></body></html>"
         with self.probe_pages():
             _, _, probes = w.warn_notices(self.NOW, fake({"pa1026-1"}, gawarn=page)[0], lambda s: None)
         self.assertEqual(probes["xxwarn"]["result"], "표 모양 미확인(머리 칸: 표 없음 · 제목 WARN Notices | TEST · 링크 /files/warn-2026.xlsx)")
         c = {x["source"]: x for x in doc["checks"] if "WARN" in x["source"]}
-        self.assertEqual(sorted(c), ["앨라배마 대량 해고 신고(WARN) 목록", "테네시 대량 해고 신고(WARN) 목록"])
+        self.assertEqual(sorted(c), ["앨라배마 대량 해고 신고(WARN) 목록", "캘리포니아 대량 해고 신고(WARN) 목록", "테네시 대량 해고 신고(WARN) 목록"])
         self.assertEqual((c["앨라배마 대량 해고 신고(WARN) 목록"]["returned"], c["앨라배마 대량 해고 신고(WARN) 목록"]["recent"]), (3, 2))
         self.assertTrue(doc["seen"]["alwarn"] and doc["seen"]["tnwarn"])
 

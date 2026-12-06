@@ -1242,6 +1242,7 @@
 - 12-07 WARN 운영 결과: 앨라배마 1081줄·테네시 104줄(tn.gov는 GitHub에서 403일 때가 있음 — probes)·조지아 1줄(페이지 나눔·불러오기 의심 — 줄이 다섯 줄 안이면 확인 기록에 단서, 로그엔 링크만). 버지니아는 virginiaworks.gov로 옮겼고 robots.txt가 AI 수집기(anthropic-ai·ClaudeBot 등)를 막아 뺐다.
 - 12-07 WARN 조지아도 뺌: GitHub에서 열리지만 표가 1줄만 오고 나머지는 화면이 나중에 불러온다(실행 기록의 링크가 wp-json·oembed뿐 — 페이지 나눔 주소 없음). 불러오기 요청(admin-ajax POST)은 문서화된 API가 아니라 쓰지 않는다. WARN은 앨라배마·테네시 둘. us-state-env 실행 로그의 원천 상태 줄에 실패 까닭(예외 이름·HTTP 상태)을 같이 찍는다.
 - 12-07 출입처 외신 미국 공장 검색: 지역 행사·기부 기사(donation·United Way·Veterans Day·softball·scholarship 등)는 뺀다 — 'HMGMA honors Veterans Day with $10,000 investment…'가 'investment'로 B(투자)에 오를 수 있었다.
+- 12-07 WARN에 캘리포니아 추가: EDD 'Latest WARN report' 엑셀(화·목 갱신, robots.txt 허용)의 'Detailed WARN Report' 시트를 표준 라이브러리(zipfile)로 읽는다 — 현대차·기아 미국 법인(파운틴밸리·어바인)과 한화큐셀 미국 본사(어바인). 엑셀 날짜 일련번호를 날짜로 바꾼다.
 - 11-23 OCI테라서스는 출입처(기자 결정): 「[단독] OCI테라서스, 말련 사말라주 산단…」처럼 OCI홀딩스의 말레이시아 폴리실리콘 자회사 기사는 계열사로 빼지 않고 OCI 기사로 센다(지금도 제목의 'OCI'로 OCI에 붙는다 — AGENTS.md 출입처 목록에 적어 둠).
 - 11-22 매체 꼬리가 둘인 제목: #1101 뒤 역추적에 「… 90억 배상 판결 - 조선비즈」가 남았다(원제목 ' - 조선비즈 - Chosunbiz'). 마지막 꼬리가 영문·주소('Chosunbiz'·'www.ebn.co.kr')이거나 앞 꼬리가 '경제 | 기사' 꼴이면 앞 꼬리도 뗀다. 제목 속 ' - '('포스코 - 현대제철 합작')는 그대로.
 - 11-22 경쟁지 역추적 제목 꼬리·제목만 바꾼 재게시: scoop_reverse에 ' - 머니투데이'·' By EBN'·' By The Guru' 꼬리가 남고, 전기신문 SK온 기사가 '입찰 도전'·'입찰 참여' 두 줄로 떴다. 역추적 화면 제목도 dandok과 같은 규칙으로 꼬리를 떼고(규칙은 exclusive_reverse_trace.strip_publisher 하나로), 같은 회사·3일 안 거의 같은 제목(유사도 0.9 이상)은 같은 기사로 접는다(로컬 실행: 접힌 줄 326→328 — SK온·아시아경제 두 주소). 사람 검토 id는 그대로 대표.
