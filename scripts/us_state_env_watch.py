@@ -901,7 +901,7 @@ def tdec(get, sleep):
     """대기·수질 공고 화면 둘. 목록 원천 — 화면마다 처음 정상으로 읽은 실행이 그 화면의 기준선(12-06 첫 실행: 수질 화면은 읽고 대기 화면만
     ConnectionError — 한 화면 실패로 다른 화면 기준선까지 미루지 않는다). 연결 오류는 30초 뒤 한 번 더. 출입처 이름이 나온 항목만."""
     src = "테네시 환경보존부(TDEC) 대기·수질 공고"
-    rows, failed, total, ok_pages = [], [], 0, []
+    rows, failed, total, ok_pages, blocked = [], [], 0, [], []
     for kind, ko, url in TDEC_PAGES:
         try:
             try:
@@ -911,6 +911,10 @@ def tdec(get, sleep):
                     raise
                 sleep(TDEC_RETRY_SECONDS)
                 r = get(url, headers=UA, timeout=60)
+            if r.status_code == 403:      # 12-06: 실행기에 따라 200·403이 번갈아(6번 중 3번) — 막힌 화면은 실패가 아니라 이번 실행 수집 안 함
+                blocked.append(kind)
+                sleep(PAUSE)
+                continue
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}")
             items = tdec_items(r.text)
@@ -926,8 +930,9 @@ def tdec(get, sleep):
         except Exception as e:  # noqa: BLE001
             failed.append(f"{kind}:{type(e).__name__ if not isinstance(e, RuntimeError) else e}")
         sleep(PAUSE)
-    status = "failed" if len(failed) == len(TDEC_PAGES) else "partial" if failed else "ok"
-    return rows, {"source": src, "status": status, "returned": total, "okPages": ok_pages, **({"error": "; ".join(failed)} if failed else {})}
+    status = ("blocked" if len(blocked) == len(TDEC_PAGES) else "failed" if failed and not ok_pages else "partial" if failed else "ok")
+    return rows, {"source": src, "status": status, "returned": total, "okPages": ok_pages, **({"blocked": blocked} if blocked else {}),
+                  **({"error": "; ".join(failed)} if failed else {})}
 
 
 # ---------- 테네시 주 기금위원회(FastTrack 보조금) 안건·회의 공고(12-06) ----------
@@ -1116,6 +1121,9 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     sleep(PAUSE)
     al_rows, al_check = al_news(get)
     td_prev = set(TDEC_KINDS if seen.get("tdec") is True else seen.get("tdec") or [])
+    # 12-06: 막힌(HTTP 403) 화면은 원천 상태 경고에 넣지 않고 probes에 남긴다(브라이언 카운티와 같은 원칙 — 우회 안 함, 열리는 날 수집)
+    if td_check.get("blocked"):
+        probes["tdec"] = {"at": stamp, "result": "HTTP 403 · " + "·".join({"air": "대기", "water": "수질"}.get(k, k) for k in td_check["blocked"])}
     sleep(PAUSE)
     tn_rows_, tn_got, tn_check = tn_funding_board(now, set(seen.get("tnsfb") or []), get, sleep, first["tnsfb"])
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and x.get("id")}
@@ -1191,7 +1199,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     notices = sorted((x for x in known.values() if str(x.get("lastSeen") or x.get("firstSeen")) >= keep_from),
                      key=lambda x: str(x.get("firstSeen")), reverse=True)[:300]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
-    checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, td_check, le_check, al_check, tn_check) if c]
+    checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, td_check if td_check["status"] != "blocked" else None, le_check, al_check, tn_check) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
             "notices": notices, "events": events, **({"probes": probes} if probes else {}),

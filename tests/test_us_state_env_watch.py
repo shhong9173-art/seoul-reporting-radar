@@ -888,3 +888,21 @@ class AlabamaCommerceNews(unittest.TestCase):
         ev = [e for e in doc2["events"] if e["id"].startswith("alcom:")]
         self.assertEqual([(e["id"], e["tier"], e["kind"], e["company"]) for e in ev], [("alcom:hl-mando-expands-opelika-plant", "B", "주 경제개발청 보도자료", "HL만도")])
         self.assertIn("앨라배마 상무부(Made in Alabama) 소식(2026-12-05) 「HL Mando expands Opelika plant, adding 120 jobs」", ev[0]["text"])
+
+    def test_http_403_pages_are_probes_not_failures_12_06(self):
+        now = dt.datetime(2026, 12, 6, 7, 0, tzinfo=KST)
+        base, _ = fake({"pa1026-1"})
+
+        def air_blocked(url, headers=None, timeout=None, params=None):
+            return R(403, "denied") if url == w.TDEC_PAGES[0][2] else base(url, headers=headers, timeout=timeout, params=params)
+        doc = w.run(now, None, get=air_blocked, sleep=lambda s: None)
+        tc = next(c for c in doc["checks"] if c["source"].startswith("테네시 환경"))
+        self.assertEqual((tc["status"], tc["blocked"], doc["probes"]["tdec"]["result"]), ("ok", ["air"], "HTTP 403 · 대기"))
+        self.assertEqual(doc["seen"]["tdec"], ["water"])                       # 읽은 화면만 기준선
+
+        def all_blocked(url, headers=None, timeout=None, params=None):
+            return R(403, "denied") if "www.tn.gov/environment" in url else base(url, headers=headers, timeout=timeout, params=params)
+        doc2 = w.run(now, doc, get=all_blocked, sleep=lambda s: None)
+        self.assertFalse([c for c in doc2["checks"] if c["source"].startswith("테네시 환경")])   # 원천 상태 경고에 안 넣음
+        self.assertEqual(doc2["probes"]["tdec"]["result"], "HTTP 403 · 대기·수질")
+        self.assertEqual(doc2["seen"]["tdec"], ["water"])
