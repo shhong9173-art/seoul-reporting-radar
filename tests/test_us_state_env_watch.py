@@ -87,7 +87,16 @@ class R:
         self.status_code, self.text, self.content, self.headers = status, text, content, {"content-type": ctype}
 
 
-def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML):
+POSL_UP = "https://portsl.com/wp-content/uploads/"
+POSL_HTML = (f'<a href="{POSL_UP}2026/10/2026_10_27_PortSL_Regular_Cmsn_Meeting_Agenda.pdf">Agenda</a>'
+             f'<a href="{POSL_UP}2026/11/2026_11_16_PortSL_Airport_Comm_Meeting_Agenda.pdf">Agenda</a>')
+POSL_TEXT = ("NOTICE OF PUBLIC HEARING The Board of Commissioners of the Port of South Louisiana will hold a public hearing on December 2, 2026 "
+             "regarding the issuance of not exceeding Four Hundred Million Dollars ($400,000,000) of Revenue Bonds to finance a deepwater dock "
+             "to be leased to Hyundai-POSCO Louisiana Steel, LLC in Ascension Parish.")
+
+
+def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
+         posl=POSL_HTML):
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -103,6 +112,10 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, sbc_doa)
         if url == w.LASBC_TREASURY:
             return R(200, sbc_tr)
+        if url == w.POSL_PAGE:
+            return R(200, posl)
+        if url.startswith(POSL_UP):
+            return R(200, content=("%PDF-posl:" + url).encode(), ctype="application/pdf")
         if "MeetingNotices/422_" in url or "usrfiles.com" in url:
             return R(200, content=("%PDF-lasbc:" + url).encode(), ctype="application/pdf")
         if "admin.opportunitylouisiana.gov" in url:
@@ -172,13 +185,13 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok"])
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok"])
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
-        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov"))
+        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -187,7 +200,8 @@ class PermitsAndIncentives(unittest.TestCase):
     def setUp(self):
         self.orig = w.pdf_text
         w.pdf_text = lambda content: (LACI_TEXT.replace("April 22, 2026", "December 10, 2026") if b"DEC-10" in content else LACI_TEXT) \
-            if content.startswith(b"laci:") else sbc_pdf_text(content) if content.startswith(b"%PDF-lasbc:") else ""
+            if content.startswith(b"laci:") else sbc_pdf_text(content) if content.startswith(b"%PDF-lasbc:") \
+            else POSL_TEXT if content.startswith(b"%PDF-posl:") and b"Hyundai" in content else ""
 
     def tearDown(self):
         w.pdf_text = self.orig
@@ -272,10 +286,36 @@ class BondCommission(unittest.TestCase):
     """루이지애나 채권위원회 안건(11-18 기자 '추천대로' — 해외 현지 공공문서)."""
     def setUp(self):
         self.orig = w.pdf_text
-        w.pdf_text = lambda content: sbc_pdf_text(content) if content.startswith(b"%PDF-lasbc:") else (LACI_TEXT if content.startswith(b"laci:") else "")
+        w.pdf_text = lambda content: sbc_pdf_text(content) if content.startswith(b"%PDF-lasbc:") else (LACI_TEXT if content.startswith(b"laci:") else
+                                                                                                   POSL_TEXT if content.startswith(b"%PDF-posl:") and b"Hyundai" in content else "")
 
     def tearDown(self):
         w.pdf_text = self.orig
+
+    def test_port_south_louisiana_public_hearing_notice_is_new_b_line_12_06(self):
+        # 12-06: 11-24 게시 「Notice Public Hearing Hyundai Bonds」(12-02 공청회 — 부두용 상한 4억 달러 수익채권)를 못 봤고 12-03 경쟁지 [단독]
+        now = dt.datetime(2026, 11, 20, 7, 0, tzinfo=KST)
+        get, calls = fake({"pa1026-1"})
+        doc = w.run(now, None, get=get, sleep=lambda s: None)
+        self.assertFalse([e for e in doc["events"] if e["id"].startswith("posl:")])                       # 첫 실행은 기준선
+        self.assertNotIn("Airport", " ".join(c for c in calls if "portsl.com/wp-content" in c))        # 공항 위원회 안건은 안 받음
+        page = POSL_HTML + f'<a href="{POSL_UP}2026/11/2026_11_24_PortSL_Notice_Public_Hearing_Hyundai_Bonds.pdf">NOTICE OF PUBLIC HEARING</a>'
+        get2, calls2 = fake({"pa1026-1"}, posl=page)
+        doc2 = w.run(now + dt.timedelta(days=5), doc, get=get2, sleep=lambda s: None)
+        ev = [e for e in doc2["events"] if e["id"].startswith("posl:")]
+        self.assertEqual([(e["id"], e["tier"], e["kind"], e["company"]) for e in ev],
+                         [("posl:2026_11_24_PortSL_Notice_Public_Hearing_Hyundai_Bonds", "B", "항만청 이사회 안건·공고", "현대제철")])
+        self.assertIn("포트 오브 사우스 루이지애나(항만청) 공청회 공고(2026-11-24) · 금액 not exceeding Four Hundred Million Dollars ($400,000,000", ev[0]["text"])
+        self.assertIn("Hyundai-POSCO Louisiana Steel", ev[0]["text"])
+        self.assertIn("채권 승인·발행 확정 아님", ev[0]["text"])
+        self.assertEqual([c for c in calls2 if "portsl.com/wp-content" in c], [f"{POSL_UP}2026/11/2026_11_24_PortSL_Notice_Public_Hearing_Hyundai_Bonds.pdf"])
+        # 다음 실행: 새 링크 없음 → 안 받음
+        get3, calls3 = fake({"pa1026-1"}, posl=page)
+        w.run(now + dt.timedelta(days=6), doc2, get=get3, sleep=lambda s: None)
+        self.assertFalse([c for c in calls3 if "portsl.com/wp-content" in c])
+        # PDF 글을 못 읽어도 파일 이름에 Hyundai·Bonds가 있으면 현대제철 줄
+        self.assertEqual(w.posl_rows("", "2026_11_24_PortSL_Notice_Public_Hearing_Hyundai_Bonds.pdf", "u", "2026-11-24")[0]["company"], "현대제철")
+        self.assertEqual(w.posl_rows("", "2026_10_27_PortSL_Regular_Cmsn_Meeting_Agenda.pdf", "u", "2026-10-27"), [])
 
     def test_sbc_rows_real_items_beat_names_and_cap(self):
         rows = w.sbc_rows(SBC_0917, "u")
