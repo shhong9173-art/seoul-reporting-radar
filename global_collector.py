@@ -79,6 +79,12 @@ US_LOCAL_OK = re.compile(r"louisiana illuminator|the advocate|nola\.com|times-pi
                          r"virginian-pilot|\bwavy\b|\bwtkr\b|houston chronicle|"
                          r"steel market update|assembly magazine|bond buyer|inside climate news|insideclimate|\bgrist\b|e&e news", re.I)
 
+# 12-07: 미국 공장 현지 보도 가운데 지역 행사·기부 기사(공장 소식이 아님) — 'HMGMA honors Veterans Day with $10,000 investment in …'처럼
+# 'investment' 낱말로 B(투자)에 오를 수 있었다. '출입처·미국 공장' 검색에서만 뺀다
+US_COMMUNITY = re.compile(r"\bdonat(?:es|ed|ion|ions)\b|\bcharit|\bscholarships?\b|\bunited way\b|\bvolunteer|\btoy drive\b|\bfood bank\b|"
+                          r"\bsoftball\b|\bgolf (?:tournament|classic)\b|\bholiday (?:parade|celebration|party)\b|\bveterans day\b|"
+                          r"\bbest for vets\b|\bheroes make america\b|\bschool supplies\b|\bblood drive\b|\b5k\b", re.I)
+
 DOMESTIC_EN = re.compile(r"korea herald|korea times|joongang|yonhap|korea economic daily|ked global|businesskorea|business korea|pulse by maeil|maeil|"
                          r"chosun|donga|hankyoreh|aju|seoul economic|the investor|korea bizwire|korea\.net|arirang|kbs|mbc|sbs|kpop|asiae|"
                          r"etnews|thelec|the elec|biz\.chosun|koreatechtoday|koreaittimes|newsis|news1|edaily|businesspost|mk\.co\.kr|hankyung", re.I)
@@ -680,6 +686,9 @@ def parse(source: str, query: str) -> list[dict]:
             dropped["old"] += 1
             continue
         scored = score_text((title + " " + desc).lower())
+        if source.startswith("출입처·미국 공장") and US_COMMUNITY.search(title):
+            dropped["notNews"] += 1
+            continue
         if source.startswith("출입처·미국 공장") and not beat_companies(title + " " + desc):
             dropped["unscored"] += 1
             continue   # 현지 매체 기사는 출입처 이름이 제목·요약에 있어야 받는다(지역 소식 모음·행사 기사 거르기)
