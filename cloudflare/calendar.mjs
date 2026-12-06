@@ -14,7 +14,10 @@ export const dayLabel = (day) => `${String(day).slice(5)}(${WEEK[new Date(`${day
 const has = (q, ...f) => !q || f.some((x) => String(x ?? '').toLowerCase().includes(String(q).toLowerCase()));
 
 // 달력 줄 고르기: 오늘부터 CAL_DAYS일(오늘 포함) 안. 노동위 회의는 kr-labor notices(day·time·회사·사건)에서 같은 범위를 더한다.
-export function calendarRows(cal, labor, nowMs, q = '', union = null) {
+// 12-06: 미국 현지 공공기관 회의(us-state-env) — 출입처 안건이 실린 회의 날짜. 항만청(posl) 'meeting'은 문서 게시일(파일 이름 날짜)이라 뺀다.
+const US_MEETING = { lasbc: '루이지애나 채권위원회', laci: '루이지애나 상공위원회', ascidb: '어센션 패리시 산업개발위원회', tnsfb: '테네시 주 기금위원회' };
+
+export function calendarRows(cal, labor, nowMs, q = '', union = null, stateEnv = null) {
   const today = kstDay(nowMs);
   const last = addDays(today, CAL_DAYS - 1);
   const missing = !cal || cal.broken || !Array.isArray(cal.events);
@@ -38,6 +41,13 @@ export function calendarRows(cal, labor, nowMs, q = '', union = null) {
     if (!ev?.date || ev.date < today || ev.date > last || !has(q, y.company, y.title, ...(y.companies ?? []))) continue;
     rows.push({ id: `union:${y.id}`, date: ev.date, time: ev.time ?? '', kind: '노조 일정', company: (y.companies ?? [y.company]).join('·'),
       title: `${y.board} 「${y.title}」${ev.place ? ` · 장소 ${ev.place}` : ''}`, detail: '', url: y.url ?? '', source: '노조 발표 — 바뀔 수 있음', from: 'union' });
+  }
+  for (const x of (stateEnv && !stateEnv.broken ? stateEnv.notices ?? [] : [])) {
+    const body = US_MEETING[x.source];
+    if (!body || !x.meeting || x.meeting < today || x.meeting > last || !has(q, x.company, x.facility, x.reason)) continue;
+    rows.push({ id: `usmeet:${x.id}`, date: x.meeting, time: '', kind: '미국 공공기관 회의', company: x.company,
+      title: `${body} ${x.agenda ?? '안건'}${x.amount ? ` · 금액 ${x.amount}` : ''}`, detail: '', url: x.url ?? '',
+      source: '공개 안건 — 심의 대상(승인·발행 확정 아님)', from: 'usmeet' });
   }
   rows.sort((a, b) => `${a.date} ${a.time || '99:99'}`.localeCompare(`${b.date} ${b.time || '99:99'}`) || String(a.kind).localeCompare(String(b.kind)));
   // 다가오는 5·10단위 주년(달력 범위 밖, 1년 안) — 기획 기사 준비용. 12-06: DART 설립일의 '법인 설립 n주년'(5·10단위만)이 더해져 6개까지
@@ -65,7 +75,7 @@ export function calendarLines(c, { limit = 12 } = {}) {
   if (c.missing) return [`\n[앞으로 ${CAL_DAYS}일 · 출입처 일정] 달력 자료 없음(첫 수집 전이거나 읽기 실패) — 일정이 없다는 뜻이 아니라 미확인`];
   const stale = Number.isFinite(c.ageH) && c.ageH > 36 ? ` · ⚠ 달력 수집 ${Math.round(c.ageH)}시간 전 — 그 뒤 낸 공시 일정은 빠졌을 수 있음` : '';
   const bad = c.checks.filter((x) => x.status !== 'ok');
-  const out = [`\n[앞으로 ${CAL_DAYS}일 · 출입처 일정 · ${dayLabel(c.today)}~${dayLabel(c.last)}] ${c.rows.length}건 — 기일·창립·법인 설립 n주년·공시 기한·공시에 적힌 IR·실적 발표·주총·노동위 회의·노조 기자회견(바뀌거나 미뤄질 수 있음)${stale}`];
+  const out = [`\n[앞으로 ${CAL_DAYS}일 · 출입처 일정 · ${dayLabel(c.today)}~${dayLabel(c.last)}] ${c.rows.length}건 — 기일·창립·법인 설립 n주년·공시 기한·공시에 적힌 IR·실적 발표·주총·노동위 회의·노조 기자회견·미국 공공기관 회의(바뀌거나 미뤄질 수 있음)${stale}`];
   if (bad.length) out.push(`   미확인(0건 아님): ${bad.map((x) => `${x.source} ${x.status}${(x.failed ?? []).length && Array.isArray(x.failed) ? `(${x.failed.slice(0, 4).join(', ')})` : ''}${x.error ? `(${x.error})` : ''}`).join(' · ')}`);
   if (!c.rows.length) out.push('없음');
   for (const r of c.rows.slice(0, limit)) out.push(rowLine(r));
