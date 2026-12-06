@@ -61,7 +61,8 @@
   공고된다. 실행당 4건·요청 사이 3초. 조지아(사바나 지구)·앨라배마(모바일 지구)는 공병대 통합 시스템(RRS — 이용 약관 동의 화면 뒤 앱)으로
   옮겨 넣지 않는다.
 - 미국 주 대량 해고 신고(WARN) 목록(12-07): 앨라배마(workforce.alabama.gov/warn-list — robots.txt는 /wp-content/uploads/만 막음)·
-  테네시(tn.gov WARN and Closure/Layoff Reports 표)·조지아(tcsg.edu). 표의 머리 칸(회사·신고일·도시/카운티·대상 인원·시행일·종류)으로
+  테네시(tn.gov WARN and Closure/Layoff Reports 표)·캘리포니아(EDD 'Latest WARN report' 엑셀 — 현대차·기아 미국 법인과 한화큐셀 미국 본사가
+  있다, zipfile로 읽음). 표의 머리 칸(회사·신고일·도시/카운티·대상 인원·시행일·종류)으로
   열을 맞춰 '회사' 칸에 출입처 미국 법인 이름이 있는 줄만. 조지아는 표가 1줄만 오고 나머지를 화면이 나중에 불러와(문서화 안 된 요청) 뺐고,
   버지니아는 robots.txt가 AI 수집기를 막아(virginiaworks.gov) 넣지 않는다. 표를 못 읽는 탐색 원천을 다시 넣으면 probes에 머리 칸·링크를 남긴다.
 - 출입처 이름 규칙은 미국 OSHA 감시(us_osha_watch.RULES)와 같다 — 현대트랜시스 같은 계열사는 출입처가 아니다.
@@ -79,6 +80,7 @@ import re
 import sys
 import time
 import urllib.parse
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1127,6 +1129,8 @@ def la_coastal(get):
 WARN_PAGES = (
     ("alwarn", "앨라배마", "https://workforce.alabama.gov/warn-list/", True),
     ("tnwarn", "테네시", "https://www.tn.gov/workforce/general-resources/major-publications0/major-publications-redirect/reports.html", True),
+    # 12-07: 캘리포니아 EDD 'Latest WARN report (XLSX)'(화·목 갱신, robots.txt는 /EPiServer/ 등만 막음) — 현대차·기아 미국 법인·한화큐셀 미국 본사(어바인)
+    ("cawarn", "캘리포니아", "https://edd.ca.gov/siteassets/files/jobs_and_training/warn/warn_report1.xlsx", True),
 )
 # 12-07: 조지아(tcsg.edu/warn-public-view)는 GitHub에서 열리지만 표가 1줄만 오고 나머지는 화면이 나중에 불러온다(링크는 wp-json·oembed뿐 —
 # 페이지 나눔 주소 없음). 불러오기 요청(admin-ajax POST)은 문서화된 API가 아니라 쓰지 않는다 → 뺐다. 버지니아도 아래 까닭으로 뺐다.
@@ -1135,19 +1139,21 @@ WARN_PAGES = (
 WARN_KEYS = tuple(k for k, *_ in WARN_PAGES)
 WARN_COLS = {
     # 12-07 운영: 조지아 표 머리 칸은 'GA WARN ID | Company Name | Submitted Date | Total Number of Affected Employees'
-    "date": r"initial report date|date of posting|date notice|notice date|date received|received date|submitted date|^date$|warn date",
+    "date": r"initial report date|date of posting|date notice|notice\s*date|date received|received date|submitted date|^date$|warn date",
     "company": r"company|employer|business name",
     "place": r"city|county|location|address|locality",
-    "workers": r"affected|# of|number of|employees|workers|total",
+    "workers": r"affected|# of|number of|no\.\s*of\s*employees|employees|workers|total",
     "effective": r"planned starting|closure/layoff date|layoff date|effective|closing date|separation",
-    "type": r"closing or layoff|notice/type|type",
+    "type": r"closing or layoff|notice/type|layoff/\s*closure|type",
 }
 WARN_RECENT_DAYS = 60
 
 
 def any_date(s):
-    """'11/06/2026'·'2026/11/06'·'2026-11-06'·'November 6, 2026' → ISO. 못 읽으면 None."""
+    """'11/06/2026'·'2026/11/06'·'2026-11-06'·'November 6, 2026'·엑셀 날짜 일련번호('46203') → ISO. 못 읽으면 None."""
     s = (s or "").strip()
+    if re.fullmatch(r"[3-5]\d{4}(?:\.\d+)?", s):   # 엑셀 일련번호(1982~2173년)
+        return (dt.date(1899, 12, 30) + dt.timedelta(days=int(float(s)))).isoformat()
     m = re.match(r"(\d{1,2})[/-](\d{1,2})[/-](\d{4})", s)
     try:
         if m:
@@ -1184,6 +1190,48 @@ def warn_tables(html_text):
             if get_("company"):
                 rows.append({k: get_(k) for k in WARN_COLS})
     return rows, heads
+
+
+def warn_xlsx(content):
+    """엑셀(xlsx) WARN 보고서 — 표준 라이브러리(zipfile)로 읽는다. 'Company' 머리 칸이 있는 시트의 줄을 머리 칸으로 맞춘다(캘리포니아
+    'Detailed WARN Report': County/Parish · Notice Date · Processed Date · Effective Date · Company · Layoff/Closure · No. Of Employees · Address)."""
+    z = zipfile.ZipFile(io.BytesIO(content))
+    names = set(z.namelist())
+    strs = []
+    if "xl/sharedStrings.xml" in names:
+        for si in re.findall(r"<si>([\s\S]*?)</si>", z.read("xl/sharedStrings.xml").decode("utf-8")):
+            strs.append(html.unescape(re.sub(r"<[^>]+>", "", si)))
+    rows, heads = [], []
+    for name in sorted(n for n in names if re.match(r"xl/worksheets/sheet\d+\.xml$", n)):
+        xml = z.read(name).decode("utf-8")
+        table = []
+        for row in re.findall(r"<row\b[^>]*>([\s\S]*?)</row>", xml):
+            cells = {}
+            for col, attrs, body in re.findall(r'<c r="([A-Z]+)\d+"([^>]*?)(?:/>|>([\s\S]*?)</c>)', row):
+                v = re.search(r"<v>([^<]*)</v>", body or "")
+                t = re.search(r"<t[^>]*>([^<]*)</t>", body or "")
+                val = (strs[int(v.group(1))] if v and 't="s"' in attrs and int(v.group(1)) < len(strs)
+                       else v.group(1) if v else html.unescape(t.group(1)) if t else "")
+                cells[col] = tidy(val)
+            if cells:
+                width = max(sum((ord(ch) - 64) * 26 ** i for i, ch in enumerate(reversed(c))) for c in cells)
+                table.append([cells.get(_col_name(i), "") for i in range(1, width + 1)])
+        head_i = next((i for i, r in enumerate(table[:10]) if any(re.search(WARN_COLS["company"], c, re.I) for c in r)
+                       and any(re.search(WARN_COLS["date"], c, re.I) for c in r)), None)
+        if head_i is None:
+            continue
+        got, hd = warn_tables("<table>" + "".join("<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in r) + "</tr>" for r in table[head_i:]) + "</table>")
+        rows += got
+        heads = heads or hd
+    return rows, heads
+
+
+def _col_name(i):
+    out = ""
+    while i:
+        i, r = divmod(i - 1, 26)
+        out = chr(65 + r) + out
+    return out
 
 
 def warn_blocks(html_text):
@@ -1229,8 +1277,11 @@ def warn_notices(now, get, sleep):
                 continue
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}")
-            got, heads = warn_tables(r.text)
-            got = got or warn_blocks(r.text)
+            if url.endswith(".xlsx"):
+                got, heads = warn_xlsx(r.content)
+            else:
+                got, heads = warn_tables(r.text)
+                got = got or warn_blocks(r.text)
             if not got:
                 if known:
                     raise RuntimeError("표 0줄 — 형식 바뀜일 수 있음")
@@ -1715,7 +1766,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                       "테네시 주 기금위원회 안건·회의 공고(12-06): 주 경제개발부 FastTrack 보조금 사업 줄에 출입처 이름(고려아연 미국 법인 크루서블 메탈스 포함)이 나온 것. 안건은 심의 대상이고 보조금은 일자리·투자 조건부.",
                       "루이지애나 연안관리국(DCE) 공고(12-06): 연안 이용 허가(CUP)·연방 사업 일치성·준수·공청회 공고 단락에 출입처 이름(루이지애나 문서의 'Hyundai'·'HPLS'·'RiverPlex' 포함)이 나온 것. 허가 신청은 착공 확정이 아니다. 공고일 45일 넘은 것은 목록에만.",
                       "미 육군 공병대 뉴올리언스 지구(USACE MVN) 허가 신청 공고(12-06): 새 공고 본문(신청인·위치·공사 설명)에 출입처 이름(위와 같은 루이지애나 낱말 포함)이 나온 것. 습지 매립·준설·부두(Section 404·10) 허가 신청 — 허가·착공 확정 아님. 게시 45일 넘은 것은 목록에만. GitHub 실행기에서 막히는 날(HTTP 403)은 probes에만 남긴다(우회 안 함).",
-                      "미국 주 대량 해고 신고(WARN, 12-07): 앨라배마·테네시 주 정부 WARN 공개 표(조지아는 표 대부분을 화면이 나중에 불러와 뺌, 버지니아는 robots.txt가 AI 수집기를 막아 뺌)의 '회사' 칸에 출입처 미국 법인 이름이 있는 줄. 신고일 60일 안만 새 항목(A). 인원·시행일은 회사 신고값이고 일시 휴직·계획 변경이 있을 수 있다.",
+                      "미국 주 대량 해고 신고(WARN, 12-07): 앨라배마·테네시 주 정부 WARN 공개 표와 캘리포니아 WARN 엑셀(조지아는 표 대부분을 화면이 나중에 불러와 뺌, 버지니아는 robots.txt가 AI 수집기를 막아 뺌)의 '회사' 칸에 출입처 미국 법인 이름이 있는 줄. 신고일 60일 안만 새 항목(A). 인원·시행일은 회사 신고값이고 일시 휴직·계획 변경이 있을 수 있다.",
                       "허가 신청·허가안은 착공·투자 확정이 아니다. 신청 이유에 신설·증설 낱말이 있으면 A, 나머지 허가 공고·제재 공고는 B. 규모·일정은 공고 원문과 회사로 확인.",
                       "첫 실행은 기준선(목록에만 남김) — 다만 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 첫 실행이라도 새 항목(12-06, AGENTS.md). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}
 
