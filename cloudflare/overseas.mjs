@@ -1580,6 +1580,9 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
   const newIds = new Set((doc.events ?? []).map((e) => e.id));
   const rows = (doc.notices ?? []).filter((x) => (!onlyNew || newIds.has(x.id)) && matches(q, x.company, x.facility, x.state, x.noticeType, x.reason));
   const out = [`\n[미국 주 환경 허가·공고 · 출입처 미국 공장 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt, 60, true) : ''}] ${rows.length}건 · 원천 ${checks}`];
+  // 12-06: 막힌 원천(브라이언 카운티 — GitHub 실행기 403)은 원천 상태에 안 넣고 목록 첫 화면 응답만 남긴다
+  const probe = doc.probes?.bcboc;
+  if (probe && !(doc.checks ?? []).some((c) => String(c.source).startsWith('조지아 브라이언'))) out.push(`   조지아 브라이언 카운티 의회 안건·회의록: 이번 실행 수집 안 함 — 목록 첫 화면 ${probe.result}(GitHub 실행기 접속 차단으로 보고 우회 안 함, 열리는 날 자동 수집) · 미확인`);
   for (const x of rows.slice(0, limit)) {
     const where = [x.county ? `${x.county} County` : '', x.address ?? ''].filter(Boolean).join(' · ');
     out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.state} · ${x.company} · ${x.facility}${where ? `(${where})` : ''} · ${x.noticeType ?? '공고'}`

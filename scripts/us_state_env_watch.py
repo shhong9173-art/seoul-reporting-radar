@@ -114,7 +114,10 @@ BC_SEEN_MAX = 400
 # 12-06 첫 실행(병합 직후 push 실행): GitHub 실행기에서 안건·회의록 목록 둘 다 HTTP 403(같은 주소를 Cloudflare Worker·기자 컴퓨터
 # 브라우저에서는 200) — 군청 사이트가 데이터센터 접속을 막는다. 막힘을 중계·다른 사용자 에이전트로 돌아가지 않는다(운영 원칙):
 # 매일 '실패'로 원천 상태만 어지럽히지 않게 꺼 둔다. 기자 컴퓨터 수집(local_browser)으로 옮길지는 기자 결정.
-BC_ENABLED = False
+# 12-06 기자 '추천대로': 기자 컴퓨터 수집은 PDF 글을 못 읽어(브라우저 PDF 화면) 안건 대목을 못 뽑는다 — 꺼 둔 채로 실행마다 안건 목록 첫 화면을
+# 한 번만 열어 본다(평소 수집과 같은 요청 하나, 재시도·중계 없음). 200이면 그 실행은 정상 수집(처음이면 기준선), 막혀 있으면 점검 목록에 넣지
+# 않고(원천 상태를 어지럽히지 않게) 'probes'에 응답만 남긴다. True면 항상 켬, False면 항상 끔, None이면 이 자동 확인.
+BC_ENABLED = None
 # 군 문서는 법인 이름 없이 'Hyundai Metaplant'·'Megasite'·'Hyundai'로 적는 일이 많다(2024-05 회의록 'Hyundai Megasite', 2024-06 'Hyundai Metasite').
 # 다른 법인 이름이 붙은 'Hyundai'(트랜시스·글로비스·모비스·제철 등)와 길 이름은 뺀다 — 출입처 법인은 앞선 규칙(RULES)이 먼저 잡는다.
 BC_EXTRA = [("현대차", r"\bHYUNDAI\s+(?:META\s?PLANT|MEGA\s?SITE|META\s?SITE)\b|\bMEGA\s?SITE\b|\bHYUNDAI\b(?!\s*[-–]?\s*(?:TRANSYS|GLOVIS|MOBIS|STEEL|"
@@ -1090,10 +1093,20 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     sb_rows, sb_got, sb_check = louisiana_sbc(now, set(seen.get("lasbc") or []), get, sleep, first["lasbc"])
     sleep(PAUSE)
     ps_rows, ps_got, ps_check = port_south_louisiana(now, set(seen.get("posl") or []), get, sleep, first["posl"])
-    bc_rows_, bc_got, bc_check = [], [], None
-    if BC_ENABLED:
+    bc_rows_, bc_got, bc_check, probes = [], [], None, {}
+    if BC_ENABLED is not False:
         sleep(PAUSE)
-        bc_rows_, bc_got, bc_check = bryan_county(now, set(seen.get("bcboc") or []), get, sleep, first["bcboc"])
+        open_ = BC_ENABLED is True
+        if not open_:
+            try:
+                pr = get(BC_ROOT.format(kind="agendas"), headers=UA, timeout=40)
+                open_ = pr.status_code == 200
+                probes["bcboc"] = {"at": stamp, "result": f"HTTP {pr.status_code}"}
+            except Exception as e:  # noqa: BLE001
+                probes["bcboc"] = {"at": stamp, "result": type(e).__name__}
+        if open_:
+            sleep(PAUSE)
+            bc_rows_, bc_got, bc_check = bryan_county(now, set(seen.get("bcboc") or []), get, sleep, first["bcboc"])
     sleep(PAUSE)
     as_rows, as_got, as_check = ascension_idb(now, set(seen.get("ascidb") or []), get, sleep, first["ascidb"])
     sleep(PAUSE)
@@ -1181,13 +1194,13 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, td_check, le_check, al_check, tn_check) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
-            "notices": notices, "events": events,
+            "notices": notices, "events": events, **({"probes": probes} if probes else {}),
             "rules": ["주 환경청 공개 공고(조지아 EPD 주간 공고 PDF·앨라배마 ADEM 공고·루이지애나 LDEQ 공고)에서 출입처 미국 공장 이름이 나온 것만(이름 규칙은 미국 OSHA 감시와 같다).",
                       "조지아 대기 허가 발급 목록: 기준선 뒤 새 허가 번호이고 발급일이 60일 안인 것만 알린다. PSD/NSR(대형 신·증설)은 A, 그 밖의 발급·변경은 B. 발급≠착공·가동 — 무엇을 허가했는지는 설명서(Narrative) 원문.",
                       "루이지애나 상공위원회 안건: 세제 감면(ITEP)·고용 인센티브 신청·변경 줄에 출입처 미국 법인 이름이 나온 것. 안건은 심의 대상이지 승인·투자 확정이 아니다. 금액 칸의 뜻(투자액·감면액)은 원문 표 머리로 확인.",
                       "루이지애나 채권위원회 안건(11-18): 번호 붙은 안건 줄에 출입처 미국 법인 이름(현대제철 루이지애나 등)이 나온 것. 안건은 심의 대상이고 금액은 상한(Not exceeding) — 승인·발행 여부는 회의 뒤 결과·회의록, 발행 주체는 주·항만 등 공공기관.",
                       "포트 오브 사우스 루이지애나(항만청) 이사회 안건·공고(12-06): 새 PDF에 출입처 미국 법인 이름이 나온 대목. 공청회·안건은 심의 대상이고 금액은 상한 — 승인·발행 여부는 회의 뒤 회의록·결과.",
-                      *(["조지아 브라이언 카운티 의회 안건·회의록(12-06): 현대차 메타플랜트 부지 군의 새 안건·회의록 PDF에 출입처 이름(군 문서의 'Hyundai Metaplant'·'Megasite' 포함)이 나온 대목. 안건은 심의 대상 — 의결·계약 확정은 회의록."] if BC_ENABLED else []),
+                      "조지아 브라이언 카운티 의회 안건·회의록(12-06): 현대차 메타플랜트 부지 군의 새 안건·회의록 PDF에 출입처 이름(군 문서의 'Hyundai Metaplant'·'Megasite' 포함)이 나온 대목. 안건은 심의 대상 — 의결·계약 확정은 회의록. GitHub 실행기에서 막히는 날(HTTP 403)은 목록 첫 화면 응답만 probes에 남기고 수집하지 않는다(우회 안 함).",
                       "루이지애나 어센션 패리시 산업개발위원회(IDB) 안건(12-06): 현대제철·포스코 루이지애나 제철소 PILOT·채권을 맡는 공공 법인의 새 안건 PDF에 출입처 이름(패리시 문서의 'Hyundai'·'HPLS' 포함)이 나온 대목. 안건은 심의 대상이고 금액은 상한.",
                       "루이지애나 경제개발청(LED) 보도자료(12-06): 화면에 실린 최근 글 제목에 출입처 이름(루이지애나 문서의 'Hyundai'·'HPLS' 포함)이 나온 것. 게시 30일 넘은 글은 목록에만.",
                       "앨라배마 상무부(Made in Alabama) 소식(12-06): 목록 글 제목에 출입처 이름(홀로 쓴 'Hyundai'는 현대차)이 나온 것. 게시 달이 40일 넘게 지난 글은 목록에만.",
