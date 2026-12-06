@@ -4,6 +4,7 @@
 import datetime as dt
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -336,7 +337,7 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, tnecd)
         for k, _, u, _ in w.WARN_PAGES:
             if url == u:
-                page = {"alwarn": alwarn, "tnwarn": tnwarn, "gawarn": gawarn}[k]
+                page = {"alwarn": alwarn, "tnwarn": tnwarn}.get(k, gawarn)   # 탐색 원천(12-07 테스트에서 붙이는 가상 주)은 gawarn 인자
                 return R(403, "denied") if page is None else page if isinstance(page, R) else R(200, page)
         if url == w.LACUP_PAGE:
             return lacup if isinstance(lacup, R) else R(200, lacup)
@@ -1187,6 +1188,11 @@ class UsaceMvn(unittest.TestCase):
 class UsWarn(unittest.TestCase):
     """미국 주 대량 해고 신고(WARN) 목록(12-07)."""
     NOW = dt.datetime(2026, 12, 6, 22, 0, tzinfo=KST)
+    # 표 모양을 모르는 탐색 원천(조지아·버지니아는 12-07에 뺐다) — 가상 주로 probes·단서·칸 나열 읽기를 시험한다
+    PROBE = (("xxwarn", "가상주", "https://warn.example.test/list", False),)
+
+    def probe_pages(self):
+        return mock.patch.multiple(w, WARN_PAGES=w.WARN_PAGES + self.PROBE, WARN_KEYS=w.WARN_KEYS + ("xxwarn",))
 
     def test_tables_map_columns_by_header(self):
         rows, heads = w.warn_tables(AL_WARN_HTML)
@@ -1214,18 +1220,16 @@ class UsWarn(unittest.TestCase):
                       "시행 예정 1-31-2027 · #202600016", ev[0]["text"])
         self.assertIn("주 정부 WARN 공개 목록", ev[0]["text"])
         self.assertFalse([x for x in doc["notices"] if "wia" in x["id"]])   # 06-01 신고는 60일 밖
-        self.assertEqual({k: v["result"] for k, v in doc["probes"].items() if k in ("gawarn", "vawarn")},
-                         {"gawarn": "표 모양 미확인(머리 칸: 표 없음)"})
-        self.assertNotIn("vawarn", w.WARN_KEYS)   # 버지니아는 robots.txt가 AI 수집기를 막아 뺐다
-        # 표가 없으면 제목·자료 링크를 남긴다
-        page = "<html><head><title>WARN Notices | TCSG</title></head><body><a href=\"/files/warn-2026.xlsx\">2026</a></body></html>"
-        _, _, probes = w.warn_notices(self.NOW, fake({"pa1026-1"}, gawarn=page)[0], lambda s: None)
-        self.assertEqual(probes["gawarn"]["result"], "표 모양 미확인(머리 칸: 표 없음 · 제목 WARN Notices | TCSG · 링크 /files/warn-2026.xlsx)")
+        self.assertEqual(w.WARN_KEYS, ("alwarn", "tnwarn"))   # 조지아(표 대부분을 화면이 나중에 불러옴)·버지니아(robots.txt가 AI 수집기를 막음)는 뺐다
+        # 표 모양을 모르는 탐색 원천: 표가 없으면 제목·자료 링크를 probes에 남긴다
+        page = "<html><head><title>WARN Notices | TEST</title></head><body><a href=\"/files/warn-2026.xlsx\">2026</a></body></html>"
+        with self.probe_pages():
+            _, _, probes = w.warn_notices(self.NOW, fake({"pa1026-1"}, gawarn=page)[0], lambda s: None)
+        self.assertEqual(probes["xxwarn"]["result"], "표 모양 미확인(머리 칸: 표 없음 · 제목 WARN Notices | TEST · 링크 /files/warn-2026.xlsx)")
         c = {x["source"]: x for x in doc["checks"] if "WARN" in x["source"]}
         self.assertEqual(sorted(c), ["앨라배마 대량 해고 신고(WARN) 목록", "테네시 대량 해고 신고(WARN) 목록"])
         self.assertEqual((c["앨라배마 대량 해고 신고(WARN) 목록"]["returned"], c["앨라배마 대량 해고 신고(WARN) 목록"]["recent"]), (3, 2))
         self.assertTrue(doc["seen"]["alwarn"] and doc["seen"]["tnwarn"])
-        self.assertNotIn("gawarn", doc["seen"])
 
     def test_field_blocks_without_table(self):
         """표가 아닌 칸 나열 화면(12-07 검색 결과로 본 VEC 옛 화면 모양): 'Notice Date: … Company / 이름 … Location / …'."""
@@ -1238,23 +1242,25 @@ class UsWarn(unittest.TestCase):
         rows = w.warn_blocks(page)
         self.assertEqual(rows[0], {"date": "11/25/2026", "company": "LS GreenLink USA Inc.", "place": "Chesapeake, VA", "workers": "85",
                                    "effective": "01/30/2027", "type": "Layoff"})
-        get, _ = fake({"pa1026-1"}, gawarn=page)   # 칸 나열 모양은 다른 주 화면에도 쓴다
-        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
-        ev = [e for e in doc["events"] if e["id"].startswith("gawarn:")]
+        get, _ = fake({"pa1026-1"}, gawarn=page)   # 칸 나열 모양은 탐색 원천 화면에 쓴다
+        with self.probe_pages():
+            doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        ev = [e for e in doc["events"] if e["id"].startswith("xxwarn:")]
         self.assertEqual([(e["company"], e["tier"]) for e in ev], [("LS전선", "A")])
-        self.assertIn("조지아 대량 해고 신고(WARN) · 신고 2026-11-25 · 회사 LS GreenLink USA Inc. · Chesapeake, VA · 대상 85명 · 시행 예정 01/30/2027 · Layoff", ev[0]["text"])
+        self.assertIn("가상주 대량 해고 신고(WARN) · 신고 2026-11-25 · 회사 LS GreenLink USA Inc. · Chesapeake, VA · 대상 85명 · 시행 예정 01/30/2027 · Layoff", ev[0]["text"])
 
-    def test_georgia_table_read_when_it_appears_and_failed_page_sets_no_baseline(self):
+    def test_probe_table_read_when_it_appears_and_failed_page_sets_no_baseline(self):
         # 12-07 운영 Actions 기록의 조지아 머리 칸 그대로
         ga = warn_table(["GA WARN ID", "Company Name", "Submitted Date", "Total Number of Affected Employees", ""],
                         [["WARN-2026-0412", "Hanwha Q CELLS Georgia, Inc.", "12/02/2026", "300", "<a href=\"/warn/412\">View</a>"]])
         get, _ = fake({"pa1026-1"}, gawarn=ga, alwarn=R(500))
-        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
-        ev = [e for e in doc["events"] if e["id"].startswith("gawarn:")]
+        with self.probe_pages():
+            doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        ev = [e for e in doc["events"] if e["id"].startswith("xxwarn:")]
         self.assertEqual([(e["company"], e["tier"]) for e in ev], [("한화솔루션", "A")])
         c = next(x for x in doc["checks"] if x["source"].startswith("앨라배마 대량"))
         self.assertEqual((c["status"], c["error"]), ("failed", "HTTP 500"))
-        g = next(x for x in doc["checks"] if x["source"].startswith("조지아 대량"))
+        g = next(x for x in doc["checks"] if x["source"].startswith("가상주 대량"))
         self.assertEqual(g["hint"], "1줄뿐 · 첫 줄 12/02/2026 Hanwha Q CELLS Georgia, Inc.")   # 줄이 적으면 다음 고침에 쓸 단서
         self.assertNotIn("alwarn", doc["seen"])
-        self.assertNotIn("gawarn", doc["probes"])
+        self.assertNotIn("xxwarn", doc["probes"])
