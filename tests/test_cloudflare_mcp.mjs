@@ -1148,6 +1148,17 @@ test('미국 관보 232조 줄(12-06): 품목이 사업보고서에 가장 많�
   assert.deepEqual([chk?.who, chk?.terms, chk?.must], ['OCI홀딩스', ['관세'], ['폴리실리콘']]);
   assert.equal(items.items.find((x) => x.id === 'us-232:other')?.check, undefined);   // 품목 낱말이 나온 출입처가 없으면 대조하지 않는다
   assert.equal(us232Check({ products: [{ label: '구리', companies: [{ company: 'LS MnM', status: 'none' }] }] }), undefined);
+  // 12-06 오후: 인도 DGTR 같은 다른 목록 줄도 출입처 단서가 있으면 대조(단독 데스크의 '안 함' 줄), EU 쿼터는 빼고
+  const env2 = PRIVATE().env;
+  const dg = { id: 'in-dgtr:TDI', pageId: 'in-dgtr', country: '인도', label: '인도 DGTR 반덤핑 조사', detectedAt: '2026-12-06T03:18:00+09:00',
+    text: 'Sunset Review Investigation concerning imports of Toluene DiIsocyanate from Korea RP', url: 'https://www.dgtr.gov.in/x' };
+  const tq = { ...dg, id: 'taric:1', pageId: 'taric', country: 'EU', label: 'EU TARIC' };
+  const tdi = { v: 1, line: 'TDI — 한화솔루션 4곳', products: [{ label: 'TDI', companies: [{ company: '한화솔루션', status: 'found', hits: 4 }] }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ ...doc, events: [dg, tq], listingProducers: { 'in-dgtr:TDI': tdi, 'taric:1': tdi } }) }), env2, {})).status, 200);
+  const its2 = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env2, { now: new Date('2026-12-06T00:00:00Z') })).json();
+  assert.deepEqual(its2.items.find((x) => x.id === 'in-dgtr:TDI')?.check?.must, ['TDI']);
+  assert.equal(its2.items.find((x) => x.id === 'taric:1')?.check, undefined);
 });
 
 test('page_changes: a redirected page is not a failure, moved/opened are events, old changes of a redirected address are C', async () => {
