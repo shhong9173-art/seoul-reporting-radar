@@ -3884,7 +3884,8 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
   const body = await res.json();
   assert.equal(body.hours, 72);
   const by = Object.fromEntries(body.items.map((x) => [x.id, x]));
-  assert.deepEqual(by['cl:4'].check, { who: '세아제강', terms: ['국제무역법원', '소송'], alts: { 국제무역법원: ['국제무역법원', '무역법원', 'CIT'], 소송: ['소송', '제소', '판결', '항소', '불복'] } });
+  // 12-06: 국제무역법원 사건은 기사에 국제무역법원(무역법원·CIT)이 있어야 같은 건(환경단체 '추가소송' 기사로 '관련 보도 있음' 막음)
+  assert.deepEqual(by['cl:4'].check, { who: '세아제강', terms: ['국제무역법원', '소송'], must: ['국제무역법원'], alts: { 국제무역법원: ['국제무역법원', '무역법원', 'CIT'], 소송: ['소송', '제소', '판결', '항소', '불복'] } });
   assert.deepEqual(by['cl:7'].check.terms, ['항소', '특허']);
   assert.deepEqual([by['fac:1:x'].check.terms, by['fac:1:x'].check.must], [['당진', '감원'], ['당진']]);  // 공장 시·군 없는 감원 기사는 다른 공장일 수 있다
   assert.equal(by['fac:1:x'].fact, '등록 내용 변경: KG스틸(주)당진공장 · 충청남도 당진시 송악읍 북부산업로 1 — 고용 856→690명');

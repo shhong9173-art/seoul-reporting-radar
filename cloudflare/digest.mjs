@@ -684,12 +684,14 @@ function factoryHint(company, kind, text) {
 function caseHint(x) {
   const who = (x.beat ?? [])[0];
   if (x.courtId === 'cafc') return hint(who, ['항소', /Patent/i.test(`${x.appealFrom ?? ''} ${x.caseType ?? ''}`) ? '특허' : '소송']);
-  if (x.courtId === 'cit') return hint(who, ['국제무역법원', '소송']);
+  // 12-06 21:00 보도 대조: 「Hyundai Steel Pipe Co., Ltd. v. United States」(CIT 접수)가 '소송' 낱말만으로 「현대제철·포스코 美제철소 항만시설…
+  // 환경단체 추가소송」(루이지애나 부두 소송)과 '관련 보도 있음' — 국제무역법원 사건은 기사에 국제무역법원(무역법원·CIT)이 있어야 같은 건
+  if (x.courtId === 'cit') return hint(who, ['국제무역법원', '소송'], [], ['국제무역법원']);
   return hint(who, ['소송', /특허/.test(x.category ?? '') ? '특허' : null]);
 }
 function opinionHint(x) {
   const duty = /countervailing/i.test(x.holding ?? '') ? '상계관세' : /anti-?dumping/i.test(x.holding ?? '') ? '반덤핑' : null;
-  return hint((x.beat ?? [])[0], [x.courtId === 'cit' ? '국제무역법원' : '항소', '판결', duty]);
+  return hint((x.beat ?? [])[0], [x.courtId === 'cit' ? '국제무역법원' : '항소', '판결', duty], [], x.courtId === 'cit' ? ['국제무역법원'] : []);
 }
 // 건물명이 번지뿐인가: '상개동 427-3'·'옥산면 남촌리 1114-1'·'용제동 601'(대지위치 끝과 같음) — 동 번호('48번동')·회사·시설 이름은 아님
 // 허가 한참 뒤에 자료에 올라온 허가(11-22 운영: 건축HUB 월간 갱신으로 08-19 허가가 11-22에 처음 잡힘) — 처음 본 날을 밝힌다.
