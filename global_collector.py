@@ -141,7 +141,10 @@ BEAT_EN = [
     (r"hankook tire", "한국타이어"), (r"kumho tire", "금호타이어"), (r"nexen tire", "넥센타이어"),
     (r"hyundai mobis", "현대모비스"), (r"hl mando|\bmando\b", "HL만도"), (r"hyundai wia", "현대위아"),
     (r"kg mobility", "KG모빌리티"), (r"gm korea", "한국GM"), (r"renault korea", "르노코리아"),
-    (r"(?<!hd )hyundai(?:\s+motor)?(?![\s-]*posco)(?!\s+(?:steel|mobis|wia|engineering|e&c|heavy|rotem|glovis|marine|merchant|card|capital|department|hope|transys|elevator|electric|oil\s?bank))", "현대차"),
+    # 12-06: 'Hyundai Power Transformers'(HD현대일렉트릭 미국 법인, 앨라배마)가 현대차로, 'Hyundai electric SUV'가 아무 출입처도 아닌 것으로 읽혔다 —
+    # 'electric'은 옛 회사 이름(Hyundai Electric & Energy)일 때만 빼고, 트레일러 회사 Hyundai Translead(출입처 아님)도 뺀다
+    (r"hyundai power transformers", "HD현대일렉트릭"),
+    (r"(?<!hd )hyundai(?:\s+motor)?(?![\s-]*posco)(?!\s+(?:steel|mobis|wia|engineering|e&c|heavy|rotem|glovis|marine|merchant|card|capital|department|hope|transys|elevator|electric\s+(?:&|and)\s+energy|power\s+transformers|translead|oil\s?bank))", "현대차"),
     (r"\bkia\b", "기아"),
 ]
 BEAT_RE = [(re.compile(r"(?<![a-z0-9])" + p, re.I), ko) for p, ko in BEAT_EN]

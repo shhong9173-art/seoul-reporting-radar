@@ -208,6 +208,12 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertEqual(gc.beat_companies("Crucible Metals breaks ground in Clarksville"),["고려아연"])
         self.assertEqual(gc.beat_companies("Hyundai Metaplant adds third shift"),["현대차"])
         self.assertEqual(gc.beat_companies("HMGMA named best for vets employer"),["현대차"])
+        # 12-06: HD현대일렉트릭 미국 법인·전기차 제목·트레일러 회사
+        self.assertEqual(gc.beat_companies("Hyundai Power Transformers expands Alabama plant"),["HD현대일렉트릭"])
+        self.assertEqual(gc.beat_companies("HD Hyundai Electric unit Hyundai Power Transformers USA adds line"),["HD현대일렉트릭"])
+        self.assertEqual(gc.beat_companies("Hyundai electric SUV sales jump in November"),["현대차"])
+        self.assertEqual(gc.beat_companies("Hyundai Electric & Energy Systems wins order"),[])
+        self.assertEqual(gc.beat_companies("Hyundai Translead opens trailer plant"),[])
         # 12-06 #1450 회귀: 동국 규칙이 주석에 묻혀 빠졌던 것
         self.assertEqual(gc.beat_companies("Dongkuk Steel to idle Incheon rebar line"),["동국제강"])
         self.assertEqual(gc.beat_companies("Dongkuk CM color steel exports rise"),["동국씨엠"])
