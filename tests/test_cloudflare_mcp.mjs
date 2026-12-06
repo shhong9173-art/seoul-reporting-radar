@@ -4806,7 +4806,7 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
         amount: 'FastTrack Economic Development Grant $45,000,000', noticeType: '주 기금위원회 안건(FastTrack 보조금)', operation: '',
         reason: 'Korea Zinc Company, Limited and CRUCIBLE METALS, LLC – Clarksville (Montgomery County) FastTrack Economic Development Grant $45,000,000',
         url: 'https://comptroller.tn.gov/content/dam/cot/tsfb/documents/agendas/2026/SFBAgenda2026.12.14.pdf', firstSeen: now }],
-    probes: { bcboc: { at: now, result: 'HTTP 403' } },
+    probes: { bcboc: { at: now, result: 'HTTP 403' }, tdec: { at: now, result: 'HTTP 403 · 대기' } },
     events: [
       { id: 'tnsfb:2026-12-14:고려아연', kind: '주 기금위원회 안건(보조금)', tier: 'B', company: '고려아연', state: '테네시', detectedAt: now,
         url: 'https://comptroller.tn.gov/content/dam/cot/tsfb/documents/agendas/2026/SFBAgenda2026.12.14.pdf',
@@ -4857,6 +4857,7 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   assert.deepEqual([county.check.who, county.check.terms, county.check.must], ['현대차', ['조지아', '카운티'], ['조지아']]);
   assert.match(r.text.split('[B · ')[1].split('[C · ')[0], /미국 주 환경 허가·공고 · 현대차\n   조지아 브라이언 카운티 의회 정기 회의 안건\(2026-12-08\) 「December 8, 2026 Agenda」/);
   assert.equal(watchByPrefix('bcboc:16058'), watchByPrefix('posl:x'));
+  assert.match(u.text, /테네시 환경보존부\(TDEC\) 공고: 이번 실행 수집 안 한 화면 — HTTP 403 · 대기\(실행기에 따라 막힘, 우회 안 함, 열리는 날 수집\) · 그 화면은 미확인/);
   assert.match(u.text, /조지아 브라이언 카운티 의회 안건·회의록: 이번 실행 수집 안 함 — 목록 첫 화면 HTTP 403\(GitHub 실행기 접속 차단으로 보고 우회 안 함, 열리는 날 자동 수집\) · 미확인/);
   assert.equal(watchByPrefix('ascidb:IDB-Agenda-12.10.26'), watchByPrefix('posl:x'));
   // 12-06 어센션 패리시 산업개발위원회(현대제철 제철소 PILOT·채권): 대목·금액, 보도 대조 '채권'
