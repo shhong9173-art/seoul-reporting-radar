@@ -325,7 +325,7 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
@@ -571,6 +571,27 @@ class BryanCounty(unittest.TestCase):
 
     def tearDown(self):
         w.pdf_text, w.BC_ENABLED = self.orig, self.enabled
+
+    def test_auto_mode_probes_once_and_collects_only_when_open_12_06(self):
+        w.BC_ENABLED = None
+        now = dt.datetime(2026, 12, 4, 7, 0, tzinfo=KST)
+        get, calls = fake({"pa1026-1"}, fail=("bryancountyga.gov/government",))
+        doc = w.run(now, None, get=get, sleep=lambda s: None)
+        self.assertEqual(len([c for c in calls if "bryancountyga" in c]), 1)                       # 막힌 날: 목록 첫 화면 한 번뿐
+        self.assertFalse([c for c in doc["checks"] if c["source"].startswith("조지아 브라이언")])    # 원천 상태엔 안 넣음
+        self.assertEqual(doc["probes"]["bcboc"]["result"], "ConnectTimeout")
+        self.assertNotIn("bcboc", doc["seen"])
+
+        def blocked(url, headers=None, timeout=None, params=None):
+            return R(403, "denied") if "bryancountyga" in url else get(url, headers=headers, timeout=timeout, params=params)
+        doc = w.run(now, None, get=blocked, sleep=lambda s: None)
+        self.assertEqual(doc["probes"]["bcboc"]["result"], "HTTP 403")
+        get2, calls2 = fake({"pa1026-1"})                                                           # 열린 날: 평소 수집(처음이면 기준선)
+        doc2 = w.run(now, doc, get=get2, sleep=lambda s: None)
+        bc = next(c for c in doc2["checks"] if c["source"].startswith("조지아 브라이언"))
+        self.assertEqual((bc["status"], doc2["probes"]["bcboc"]["result"]), ("ok", "HTTP 200"))
+        self.assertTrue(doc2["seen"]["bcboc"])
+        self.assertFalse([e for e in doc2["events"] if e["id"].startswith("bcboc:")])
 
     def test_disabled_source_is_not_fetched_or_listed_12_06(self):
         w.BC_ENABLED = False
