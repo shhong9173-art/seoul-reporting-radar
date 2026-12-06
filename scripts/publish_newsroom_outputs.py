@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 # Only these fixed paths may be published by this script. One file, one owner.
 OUTPUTS = {
     "news": (
-        "dart_refresh_status.json", "data.js", "data.json", "global.json",
+        "dart_refresh_status.json", "data.js", "data.json", "global.json", "digests/global_first_seen.json",
         "archive.json", "digests/press_coverage_index_latest.json",
         "digests/historical_exclusive_press_index_latest.json",
         "digests/recent_exclusive_recall_audit_latest.json",
@@ -54,7 +54,7 @@ OUTPUTS = {
     "primary_dossiers": ("digests/primary_research_dossiers_latest.json",),
     "primary_discovery": ("digests/primary_original_discovery_latest.json",),
 }
-OPTIONAL = set()  # A shared corporate registry has exactly one official writer.
+OPTIONAL = {"digests/global_first_seen.json"}  # 12-06 외신 처음 본 시각 기억표 — 첫 실행 전에는 없다
 # Existing verified archive.json is ~16.2MB (2026-10-17). A blanket 12MiB
 # cap blocked already-validated news from publication. Give ONLY the long-lived
 # 90-day news archive a bounded 32MiB allowance, never all output files.
