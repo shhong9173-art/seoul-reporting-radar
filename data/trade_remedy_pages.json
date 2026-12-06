@@ -93,8 +93,8 @@
    "country": "멕시코",
    "label": "멕시코 관보(DOF) 그날 목차 — 한국·일반수입세 관세표",
    "url": "https://sidof.segob.gob.mx/",
-   "pattern": "corea|coreana|Impuestos Generales de Importaci",
-   "note": "관보 정보 시스템(SIDOF) 첫 화면 = 그날 관보 목차(제목+링크). 제목에 한국(Corea)이 든 고시(반덤핑·상계 '쿠오타 콤펜사토리아' 판정·재심 등)와 일반수입세 관세표(LIGIE) 개정 고시 — 한국은 FTA가 없어 관세표 개정이 한국산 차·철강에 바로 걸린다. 그날 목차만 보이므로 실행 사이에 나온 판은 다음 실행에서. www.dof.gob.mx는 GitHub에서 SSL 오류(11-30 탐침)라 SIDOF. 11-30 기자 '새 원천은 언제든지 환영'"
+   "pattern": "^(?!.*(?:asociaci[oó]n religiosa|iglesia|naturalizaci[oó]n)).*(?:corea|coreana|Impuestos Generales de Importaci)",
+   "note": "관보 정보 시스템(SIDOF) 첫 화면 = 그날 관보 목차(제목+링크). 제목에 한국(Corea)이 든 고시(반덤핑·상계 '쿠오타 콤펜사토리아' 판정·재심 등)와 일반수입세 관세표(LIGIE) 개정 고시 — 한국은 FTA가 없어 관세표 개정이 한국산 차·철강에 바로 걸린다. 그날 목차만 보이므로 실행 사이에 나온 판은 다음 실행에서. www.dof.gob.mx는 GitHub에서 SSL 오류(11-30 탐침)라 SIDOF. 11-30 기자 '새 원천은 언제든지 환영'. 12-06: 「…asociación religiosa…Iglesia Presbiteriana Coreana de Monterrey」(종교 단체 등록 공고)가 단독 데스크 B로 떴다 — 종교 단체·귀화 공고는 뺀다"
   },
   {
    "id": "br-decom",
