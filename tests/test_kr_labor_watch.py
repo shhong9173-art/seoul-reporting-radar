@@ -114,6 +114,12 @@ class Run(unittest.TestCase):
         self.assertEqual((ev["2026부노41"]["tier"], ev["2026부노41"]["kind"]), ("A", "노동위 심판 회의"))
         self.assertEqual(ev["2026부해900"]["tier"], "B")
         self.assertEqual([ev[k]["word"] for k in ("2026조정88", "2026부노41", "2026부해900")], ["노동쟁의", "부당노동행위", "부당해고"])
+        # 12-06: '부해' 사건이라도 사건명이 감봉·전보 등이면 부당징계, 차별은 차별시정
+        self.assertEqual([w.word_of(n, no) for n, no in (("한국지엠 주식회사 (GM Korea Company) 부당감봉 구제신청", "2026부해908"),
+                                                          ("현대자동차 주식회사 부당해고 구제 재심신청", "2026부해1087"),
+                                                          ("기아 주식회사 부당전보 구제신청", "2026부해12"), ("포스코 차별시정 신청", "2026차별3"),
+                                                          ("○○ 구제신청", "2026부해5"))],
+                         ["부당징계", "부당해고", "부당징계", "차별시정", "부당해고"])
         self.assertIn("경북지방노동위원회 1차조정회의 2026-11-03 15:00 · 사건 2026조정88 「주식회사 포스코 노동쟁의 조정신청사건」", ev["2026조정88"]["text"])
         self.assertIn("사건명은 신청 주장", ev["2026조정88"]["text"])
         self.assertTrue(ev["2026조정88"]["url"].startswith("https://www.nlrc.go.kr/nlrc/gyeongbuk/meetingSche/detail.do?mtgId="))
