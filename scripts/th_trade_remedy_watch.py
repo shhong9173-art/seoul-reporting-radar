@@ -212,6 +212,14 @@ def event_of(case, ann, stamp, names, pdf_error=None):
 LIST_RETRY_WAIT = 15
 
 
+def why(e, n=60):
+    """실패 이유 한 토막. requests 예외는 'HTTPSConnectionPool(host=…): Max'에서 잘려 원인(연결 시간 초과·끊김)이 안 보였다
+    (12-05 실행 기록) — 예외 이름(ConnectTimeout·ReadTimeout·ConnectionError)만 적는다. 우리가 만든 RuntimeError는 문구 그대로."""
+    if isinstance(e, RuntimeError):
+        return str(e)[:n] or type(e).__name__
+    return type(e).__name__
+
+
 def get_list(get, sleep):
     for attempt in (1, 2):
         try:
@@ -245,7 +253,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
         if not listed:
             raise RuntimeError("목록 0줄(형식 변경 의심)")
     except Exception as e:  # noqa: BLE001
-        check.update(status="failed", error=f"목록 {str(e)[:60] or type(e).__name__}")
+        check.update(status="failed", error=f"목록 {why(e)}")
         return {**prev, "schema": SCHEMA, "generatedAt": stamp, "status": "failed", "checks": [check], "stale": True} if prev else \
             {"schema": SCHEMA, "generatedAt": stamp, "status": "failed", "checks": [check], "cases": [], "events": []}
     want = [c for c in listed if wanted(c)]
@@ -277,7 +285,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
                 raise RuntimeError(f"HTTP {r.status_code}")
             page = parse_case(r.text)
         except Exception as e:  # noqa: BLE001
-            errors.append(f"{c['code']} {str(e)[:30] or type(e).__name__}")
+            errors.append(f"{c['code']} {why(e, 30)}")
             cases[c["code"]] = {**(old or {}), **c, "read": bool(old and old.get("read")), "date": (old or {}).get("date") if old and old.get("read") else c["date"],
                                 "newCase": bool((old or {}).get("newCase")) or (old is None and not baseline)}
             continue
@@ -305,7 +313,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
                     try:
                         names, _ = pdf_names(get, a["url"])
                     except Exception as e:  # noqa: BLE001
-                        err = str(e)[:30] or type(e).__name__
+                        err = why(e, 30)
                 else:
                     err = "실행 한도 — 원문 열기"
                 events.append(event_of(rec, a, stamp, names, err))
