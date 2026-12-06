@@ -1226,6 +1226,23 @@ class UsWarn(unittest.TestCase):
         self.assertTrue(doc["seen"]["alwarn"] and doc["seen"]["tnwarn"])
         self.assertNotIn("gawarn", doc["seen"])
 
+    def test_virginia_field_blocks_without_table(self):
+        """버지니아 VEC 상세 화면(칸 나열, 12-07 검색 결과 글 모양): 'Notice Date: … Company / 이름 … Location / …'."""
+        page = ("<div class=\"views-row\"><div><span>Notice Date: 11/25/2026</span></div><div><span>Impact Date: 01/30/2027</span></div>"
+                "<div><span>Employees Affected: 85</span></div><div><strong>Company</strong></div><div>LS GreenLink USA Inc.</div>"
+                "<div>4001 Bainbridge Blvd</div><div>Chesapeake, VA 23324</div><div><strong>Type of Reduction</strong></div><div>Layoff</div>"
+                "<div><strong>Location</strong></div><div>Chesapeake, VA</div><div>Eastern Region</div><a href=\"/warn-notices\">View All Warn Notices</a></div>"
+                "<div class=\"views-row\"><div><span>Notice Date: 11/20/2026</span></div><div><span>Employees Affected: 40</span></div>"
+                "<div><strong>Company</strong></div><div>Kaleo</div></div>")
+        rows = w.warn_blocks(page)
+        self.assertEqual(rows[0], {"date": "11/25/2026", "company": "LS GreenLink USA Inc.", "place": "Chesapeake, VA", "workers": "85",
+                                   "effective": "01/30/2027", "type": "Layoff"})
+        get, _ = fake({"pa1026-1"}, vawarn=page)
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        ev = [e for e in doc["events"] if e["id"].startswith("vawarn:")]
+        self.assertEqual([(e["company"], e["tier"]) for e in ev], [("LS전선", "A")])
+        self.assertIn("버지니아 대량 해고 신고(WARN) · 신고 2026-11-25 · 회사 LS GreenLink USA Inc. · Chesapeake, VA · 대상 85명 · 시행 예정 01/30/2027 · Layoff", ev[0]["text"])
+
     def test_georgia_table_read_when_it_appears_and_failed_page_sets_no_baseline(self):
         # 12-07 운영 Actions 기록의 조지아 머리 칸 그대로
         ga = warn_table(["GA WARN ID", "Company Name", "Submitted Date", "Total Number of Affected Employees", ""],

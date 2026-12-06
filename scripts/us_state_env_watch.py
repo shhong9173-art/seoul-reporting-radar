@@ -1183,6 +1183,34 @@ def warn_tables(html_text):
     return rows, heads
 
 
+def warn_blocks(html_text):
+    """표가 아닌 칸 나열(버지니아 VEC: 'Notice Date: … Impact Date: … Employees Affected: … Company / 이름 / … Type of Reduction / … Location / …')."""
+    text = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<(?:br|/div|/p|/li|/h\d|/span|/td|/dd|/dt)\b[^>]*>", "\n", html_text, flags=re.I)))
+    lines = [tidy(l) for l in text.split("\n")]
+    lines = [l for l in lines if l]
+    rows, cur = [], None
+    for i, l in enumerate(lines):
+        m = re.match(r"Notice Date:\s*(\S+)", l, re.I)
+        if m:
+            cur = {"date": m.group(1), "company": "", "place": "", "workers": "", "effective": "", "type": ""}
+            rows.append(cur)
+            continue
+        if cur is None:
+            continue
+        nxt = lines[i + 1] if i + 1 < len(lines) else ""
+        if (m := re.match(r"Impact Date:\s*(\S+)", l, re.I)):
+            cur["effective"] = m.group(1)
+        elif (m := re.match(r"Employees Affected:\s*([\d,]+)", l, re.I)):
+            cur["workers"] = m.group(1)
+        elif l.lower() == "company" and not cur["company"]:
+            cur["company"] = nxt
+        elif l.lower() == "location" and not cur["place"]:
+            cur["place"] = nxt
+        elif l.lower() == "type of reduction" and not cur["type"]:
+            cur["type"] = nxt
+    return [r for r in rows if r["company"]]
+
+
 def warn_notices(now, get, sleep):
     """주 WARN 표 네 곳 — (줄, 확인 목록, probes). 날짜 60일 안 줄만 남기고 출입처 이름은 회사 칸에서만 찾는다."""
     rows, checks, probes = [], [], {}
@@ -1199,6 +1227,7 @@ def warn_notices(now, get, sleep):
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}")
             got, heads = warn_tables(r.text)
+            got = got or warn_blocks(r.text)
             if not got:
                 if known:
                     raise RuntimeError("표 0줄 — 형식 바뀜일 수 있음")
