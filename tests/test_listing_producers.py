@@ -200,5 +200,31 @@ class Attach(unittest.TestCase):
         self.assertEqual(lp.line({"products": []}), "")
 
 
+    def test_proclamation_number_borrows_the_product_from_another_line(self):
+        """12-07 운영: 「Notice of Clarifications … Imposed by Presidential Proclamation 11052」에 품목 이름이 없어 출입처 단서가 안 붙었다.
+        같은 목록 「… for Polysilicon … under Proclamation 11052」 줄에서 번호의 품목을 배운다."""
+        poly = ("2026-12-08 미국 관보 고시 — Procedures to Apply for Company-Specific Onshoring Agreements to Obtain Tariff Adjustments "
+                "for Polysilicon and Polysilicon Derivatives under Proclamation 11052 (상무부 BIS)")
+        clar = ("2026-12-07 미국 관보 고시 — Notice of Clarifications to the Harmonized Tariff Schedule of the United States for Duties "
+                "Imposed by Presidential Proclamation 11052 (상무부 BIS)")
+        mixed = "Adjusting Imports of Polysilicon and Amending Proclamation 9705 and Proclamation 11052"   # 두 번호 — 어느 번호 품목인지 모름
+        other = "Notice of Inclusions Process under Proclamation 9980 (상무부 BIS)"                         # 배운 줄 없는 번호
+
+        def docf(url):
+            self.docs.append(url)
+            return report_zip("신재생에너지 부문 태양광용 폴리실리콘 및 Slim Rod 등 관련 제품")
+        doc = {"events": [ev("p1", poly, page="us-232"), ev("c1", clar, page="us-232"), ev("o1", other, page="us-232")]}
+        lp.attach(doc, None, "KEY", NOW, list_fetch=self.list_fetch, doc_fetch=docf)
+        got = doc["listingProducers"]
+        self.assertNotIn("o1", got)
+        self.assertNotIn("proclamation", got["p1"])
+        self.assertEqual(got["c1"]["proclamation"], "11052")
+        self.assertEqual(got["c1"]["products"][0]["label"], "폴리실리콘")
+        self.assertTrue(got["c1"]["line"].startswith("이 줄엔 품목 이름이 없음 — 포고문 11052 품목은 같은 목록 다른 줄에서(폴리실리콘) · 품목 낱말이 나온 출입처"))
+        self.assertTrue(got["p1"]["line"].startswith("품목 낱말이 나온 출입처"))
+        self.assertEqual(lp.proclamation_products([ev("m1", mixed)]), {})
+        self.assertEqual(lp.products_of(ev("o1", other), lp.proclamation_products(doc["events"])), ([], None))
+
+
 if __name__ == "__main__":
     unittest.main()
