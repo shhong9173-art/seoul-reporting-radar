@@ -559,6 +559,21 @@ class Governance(unittest.TestCase):
         self.assertEqual(r.match({"title": "[단독]현대차 ‘65세 정년’ 청구서 … 퇴직 앞둔 4073명에 8810년치 급여 1.15조", "companies": ["현대차"],
                                   "published": "2026-12-03T10:33:00+09:00"}, [pc])[0], "먼저 잡은 후보")
 
+    def test_us_state_item_matches_country_only_title_with_two_event_words_12_06(self):
+        # 12-03 thetracker 「[단독]현대제철·포스코 美 제철소, 부두 건설 탄력...항만청 5300억 채권 발행 승인」 ↔ 11-24 항만청 공청회 공고(제목에 '루이지애나' 없음)
+        port = r.mem("us-state-env", "posl:2026_11_24_PortSL_Notice_Public_Hearing_Hyundai_Bonds", ["현대제철"],
+                     "항만청 이사회 안건·공고 포트 오브 사우스 루이지애나(항만청) 공청회 공고(2026-11-24) · 금액 not exceeding Four Hundred Million Dollars "
+                     "($400,000,000 · 대목 「…Hyundai-POSCO Louisiana Steel, LLC…」 · 항만청 이사회 공개 안건·공고(심의 대상 — 채권 승인·발행 확정 아님, "
+                     "금액은 상한, 발행 주체는 항만청)", "2026-11-25T07:00:00+09:00")
+        art = {"title": "[단독]현대제철·포스코 美 제철소, 부두 건설 탄력...항만청 5300억 채권 발행 승인", "companies": ["현대제철"],
+               "published": "2026-12-03T06:33:00+09:00"}
+        v, best, _ = r.match(art, [port])
+        self.assertEqual((v, best["id"]), ("먼저 잡은 후보", "posl:2026_11_24_PortSL_Notice_Public_Hearing_Hyundai_Bonds"))
+        # 다른 주 이름이 제목에 있으면 잇지 않는다
+        self.assertEqual(r.match({**art, "title": "[단독]현대제철, 美 조지아 공장 채권 발행 승인"}, [port])[0], "같은 회사 항목만")
+        # 사건 낱말이 하나뿐이면 잇지 않는다
+        self.assertEqual(r.match({**art, "title": "[단독]현대제철 美 제철소 채권 여파"}, [port])[0], "같은 회사 항목만")
+
     def test_merger_completion_article_matches_completion_report_11_11(self):
         clues = {"items": [{"id": "c-kumho", "companies": ["금호석유화학"], "title": "금호석유화학 · 합병등종료보고서(합병)", "published": "2026-11-10"}]}
         items = r.memory({}, clues)
