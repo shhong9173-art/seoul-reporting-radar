@@ -61,9 +61,9 @@
   공고된다. 실행당 4건·요청 사이 3초. 조지아(사바나 지구)·앨라배마(모바일 지구)는 공병대 통합 시스템(RRS — 이용 약관 동의 화면 뒤 앱)으로
   옮겨 넣지 않는다.
 - 미국 주 대량 해고 신고(WARN) 목록(12-07): 앨라배마(workforce.alabama.gov/warn-list — robots.txt는 /wp-content/uploads/만 막음)·
-  테네시(tn.gov WARN and Closure/Layoff Reports 표)·조지아(tcsg.edu)·버지니아(vec.virginia.gov). 표의 머리 칸(회사·신고일·도시/카운티·
-  대상 인원·시행일·종류)으로 열을 맞춰 '회사' 칸에 출입처 미국 법인 이름이 있는 줄만. 조지아·버지니아는 한국에서 지역 차단이라 표 모양을
-  못 봤다 — 못 읽으면 probes에 머리 칸을 남긴다.
+  테네시(tn.gov WARN and Closure/Layoff Reports 표)·조지아(tcsg.edu). 표의 머리 칸(회사·신고일·도시/카운티·대상 인원·시행일·종류)으로
+  열을 맞춰 '회사' 칸에 출입처 미국 법인 이름이 있는 줄만. 조지아는 한국에서 지역 차단이라 표 모양을 못 봤다 — 못 읽으면 probes에 머리 칸을
+  남긴다. 버지니아는 robots.txt가 AI 수집기를 막아(virginiaworks.gov) 넣지 않는다.
 - 출입처 이름 규칙은 미국 OSHA 감시(us_osha_watch.RULES)와 같다 — 현대트랜시스 같은 계열사는 출입처가 아니다.
 - 첫 실행은 기준선(이벤트 없음, 목록에는 남김) — 단 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 새 항목(AGENTS.md, 12-06 적용).
   그 전에 기준선에 들어간 항목도 자기 날짜가 아직 14일 안이면 한 번 올린다(항만청 12-02 특별 회의 안건 등). 공고는 공개 문서라 그 자체로 단독이 아니다 — 허가 신청은 증설·신설 신호일 수 있어 회사 확인.
@@ -1121,14 +1121,16 @@ def la_coastal(get):
 # ---------- 미국 주 대량 해고 신고(WARN) 목록(12-07) ----------
 # 대량 해고·공장 폐쇄 60일 전 신고(연방 WARN Act). 주 정부가 공개 표로 올린다 — SK배터리 조지아 958명 감원(2026-03)도 WARN 신고로 알려졌다.
 # 출입처 미국 법인 이름(us_osha_watch.RULES + 크루서블 메탈스)이 '회사' 칸에 있는 줄만. 앨라배마는 2009년 이후 목록에 출입처 이름이 없었다(12-07 확인).
-# 조지아(tcsg.edu)·버지니아(vec.virginia.gov)는 한국에서 접속이 막혀(지역 차단) 표 모양을 못 봤다 — 표를 못 읽으면 실패가 아니라 probes에
+# 조지아(tcsg.edu)는 한국에서 접속이 막혀(지역 차단) 표 모양을 못 봤다 — 표를 못 읽으면 실패가 아니라 probes에
 # '표 모양 미확인(머리 칸)'으로 남기고, GitHub 실행 기록의 머리 칸을 보고 맞춘다. HTTP 403도 probes(우회 안 함).
+# 12-07 운영: 조지아 표는 1줄만 읽혔다 — 줄이 다섯 줄 안이면 확인 기록에 제목·페이지 나눔/불러오기 링크(hint)를 남겨 다음 고침에 쓴다.
 WARN_PAGES = (
     ("alwarn", "앨라배마", "https://workforce.alabama.gov/warn-list/", True),
     ("tnwarn", "테네시", "https://www.tn.gov/workforce/general-resources/major-publications0/major-publications-redirect/reports.html", True),
     ("gawarn", "조지아", "https://www.tcsg.edu/warn-public-view/", False),
-    ("vawarn", "버지니아", "https://www.vec.virginia.gov/warn-notices", False),
 )
+# 12-07: 버지니아는 vec.virginia.gov가 virginiaworks.gov/warn-notices로 옮겼고, 그 robots.txt가 AI 수집기(anthropic-ai·ClaudeBot·Claude-Web·
+# ChatGPT-User 등)를 전부 막는다 — 이 레이더 자료는 Claude가 읽으므로 넣지 않는다(뜻을 존중).
 WARN_KEYS = tuple(k for k, *_ in WARN_PAGES)
 WARN_COLS = {
     # 12-07 운영: 조지아 표 머리 칸은 'GA WARN ID | Company Name | Submitted Date | Total Number of Affected Employees'
@@ -1260,7 +1262,12 @@ def warn_notices(now, get, sleep):
                          "noticeType": "대량 해고 신고(WARN)" + (f" · {x['type'][:30]}" if x.get("type") else ""), "operation": "",
                          "reason": " · ".join(v for v in (x["type"], x["company"], x["place"], x["workers"] and f"{x['workers']}명", x["effective"]) if v)[:300],
                          "url": url})
-        checks.append({"source": src, "key": key, "status": "ok", "returned": len(got), "recent": recent})
+        hint = {}
+        if not known and len(got) < 5:   # 페이지 나눔·나중 불러오기일 수 있다 — 공개 화면의 링크만 남긴다
+            links = list(dict.fromkeys(re.findall(r'(?:href|src|data-url|data-ajax)="([^"]*(?:page|pg=|paged|offset|ajax|wp-json|\.csv|\.xlsx?|export)[^"]*)"', r.text, re.I)))[:4]
+            first = got[0] if got else {}
+            hint = {"hint": (f"{len(got)}줄뿐 · 첫 줄 {first.get('date', '')} {first.get('company', '')[:40]}" + (f" · 링크 {' '.join(l[:80] for l in links)}" if links else ""))[:300]}
+        checks.append({"source": src, "key": key, "status": "ok", "returned": len(got), "recent": recent, **hint})
     return rows, checks, probes
 
 
@@ -1707,7 +1714,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                       "테네시 주 기금위원회 안건·회의 공고(12-06): 주 경제개발부 FastTrack 보조금 사업 줄에 출입처 이름(고려아연 미국 법인 크루서블 메탈스 포함)이 나온 것. 안건은 심의 대상이고 보조금은 일자리·투자 조건부.",
                       "루이지애나 연안관리국(DCE) 공고(12-06): 연안 이용 허가(CUP)·연방 사업 일치성·준수·공청회 공고 단락에 출입처 이름(루이지애나 문서의 'Hyundai'·'HPLS'·'RiverPlex' 포함)이 나온 것. 허가 신청은 착공 확정이 아니다. 공고일 45일 넘은 것은 목록에만.",
                       "미 육군 공병대 뉴올리언스 지구(USACE MVN) 허가 신청 공고(12-06): 새 공고 본문(신청인·위치·공사 설명)에 출입처 이름(위와 같은 루이지애나 낱말 포함)이 나온 것. 습지 매립·준설·부두(Section 404·10) 허가 신청 — 허가·착공 확정 아님. 게시 45일 넘은 것은 목록에만. GitHub 실행기에서 막히는 날(HTTP 403)은 probes에만 남긴다(우회 안 함).",
-                      "미국 주 대량 해고 신고(WARN, 12-07): 앨라배마·테네시 주 정부 WARN 공개 표(조지아·버지니아는 표를 읽은 날만 — 못 읽으면 probes)의 '회사' 칸에 출입처 미국 법인 이름이 있는 줄. 신고일 60일 안만 새 항목(A). 인원·시행일은 회사 신고값이고 일시 휴직·계획 변경이 있을 수 있다.",
+                      "미국 주 대량 해고 신고(WARN, 12-07): 앨라배마·테네시·조지아 주 정부 WARN 공개 표(조지아는 표를 읽은 날만 — 못 읽으면 probes, 버지니아는 robots.txt가 AI 수집기를 막아 뺌)의 '회사' 칸에 출입처 미국 법인 이름이 있는 줄. 신고일 60일 안만 새 항목(A). 인원·시행일은 회사 신고값이고 일시 휴직·계획 변경이 있을 수 있다.",
                       "허가 신청·허가안은 착공·투자 확정이 아니다. 신청 이유에 신설·증설 낱말이 있으면 A, 나머지 허가 공고·제재 공고는 B. 규모·일정은 공고 원문과 회사로 확인.",
                       "첫 실행은 기준선(목록에만 남김) — 다만 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 첫 실행이라도 새 항목(12-06, AGENTS.md). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}
 
@@ -1724,6 +1731,9 @@ def main():
             print(f"::warning title=us-state-env-state::이전 상태 조회 실패({e}) — 이번 실행은 기준선")
     doc = run(now, previous, relay=(lambda url: private_store.relay(url, token)) if token else None)
     new = [e for e in doc["events"] if e["detectedAt"] == doc["generatedAt"]]
+    for c in doc["checks"]:   # 12-07: 줄이 적게 읽힌 화면의 페이지 나눔·불러오기 링크(공개 화면 주소만 — 회사 이름·날짜는 로그에 안 찍는다)
+        if c.get("hint") and " · 링크 " in c["hint"]:
+            print(f"::notice title=us-state-env-hint::{c['source']} {c.get('returned')}줄 · 링크 {c['hint'].split(' · 링크 ', 1)[1][:240]}")
     print(f"::notice title=us-state-env::상태 {doc['status']} · 출입처 공고 {len(doc['notices'])}건 · 이번 새 이벤트 {len(new)} · "
           + " / ".join(f"{c['source']} {c['status']}({c.get('returned', 0)})" for c in doc["checks"]))
     if not token:
