@@ -4852,6 +4852,7 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   const tn = items.items.find((x) => x.id === 'tnsfb:2026-12-14:고려아연');
   assert.deepEqual([tn.check.who, tn.check.terms], ['고려아연', ['테네시', '보조금']]);
   assert.equal(watchByPrefix('tnsfb:2026-12-14:고려아연'), watchByPrefix('posl:x'));
+  assert.equal(watchByPrefix('tdec:water:ppo_water_2026-10-13-nru-arap-nrs26.194-noph'), watchByPrefix('posl:x'));
   assert.equal(watchByPrefix('posl:x'), watchByPrefix('lasbc:L26-302:2026-11-19'));
 });
 
