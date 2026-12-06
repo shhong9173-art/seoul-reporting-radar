@@ -178,6 +178,36 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         for name in ("Business Wire", "PR Newswire", "GlobeNewswire", "www.marketscreener.com", "Investing.com", "Stock Titan", "Groupie"):
             self.assertFalse(gc.FOREIGN_OK.search(name), name)
 
+    def test_us_plant_search_alone_takes_us_local_outlets_12_06(self):
+        """12-06: 출입처 미국 공장 검색은 현지 매체(WBRZ·Louisiana Illuminator 등)도 받고, 일반 출입처 이름 검색은 여전히 외신만."""
+        import datetime as _dt
+        now=_dt.datetime.now(gc.KST).strftime("%a, %d %b %Y %H:%M:%S +0900")
+        def it(title,src):
+            return (f"<item><title>{title} - {src}</title><link>https://news.google.com/rss/articles/{abs(hash(title))}</link><pubDate>{now}</pubDate>"
+                    f"<description>{title}</description><source url=\"https://x.example\">{src}</source></item>")
+        xml=("<rss><channel>"+it("Hyundai-POSCO gets air permit for $5.8 billion Ascension Parish steel mill","WBRZ")
+             +it("Judge stops meeting to approve $400M for Hyundai steel mill dock","Louisiana Illuminator")
+             +it("Hyundai Metaplant hiring event draws crowd","Yahoo")+"</channel></rss>").encode()
+        orig=gc.get
+        try:
+            gc.get=lambda url,timeout=15: xml
+            plant=gc.parse("출입처·미국 공장",'"Hyundai-POSCO"')
+            steel=gc.parse("출입처·철강비철",'"Hyundai Steel"')
+        finally:
+            gc.get=orig
+        self.assertEqual([(r["sourceName"],r["beatCompanies"]) for r in plant],
+                         [("WBRZ",["포스코","현대제철"]),("Louisiana Illuminator",["현대제철"])])   # 주가·포털 모음(Yahoo)은 여기서도 뺀다
+        self.assertTrue(all(r["globalBeat"] for r in plant))
+        self.assertEqual(steel,[])
+        self.assertIn('"Hyundai Metaplant"', dict(gc.QUERIES)["출입처·미국 공장"])
+        self.assertFalse(gc.FOREIGN_OK.search("WBRZ"))
+
+    def test_hyundai_posco_joint_venture_is_hyundai_steel_not_hyundai_motor_12_06(self):
+        self.assertEqual(gc.beat_companies("Port approves $400M dock financing for Hyundai-POSCO mill"),["포스코","현대제철"])
+        self.assertEqual(gc.beat_companies("Hyundai Posco Louisiana Steel signs power deal"),["포스코","현대제철"])
+        self.assertEqual(gc.beat_companies("Crucible Metals breaks ground in Clarksville"),["고려아연"])
+        self.assertEqual(gc.beat_companies("Hyundai Metaplant adds third shift"),["현대차"])
+
     def test_title_only_google_news_description(self):
         t = "Korea Zinc starts US smelter study - Reuters"
         self.assertTrue(gc.title_only("Korea Zinc starts US smelter study Reuters", t))
