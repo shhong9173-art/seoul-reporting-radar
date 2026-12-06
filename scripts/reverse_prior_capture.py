@@ -176,6 +176,9 @@ US_PLACES = [("조지아", r"Georgia|조지아"), ("앨라배마", r"Alabama|앨
              ("노스캐롤라이나", r"North Carolina|노스캐롤라이나"), ("애리조나", r"Arizona|애리조나"), ("일리노이", r"Illinois|일리노이"),
              ("펜실베이니아", r"Pennsylvania|펜실베이니아"), ("미시시피", r"Mississippi|미시시피"), ("버지니아", r"(?<!West )Virginia|(?<!웨스트)버지니아")]
 US_PLACE_RX = [(name, re.compile(rx, re.I)) for name, rx in US_PLACES]
+US_STATE_NAMES = {name for name, _ in US_PLACES}
+US_STATE_SOURCES = {"us-state-env", "us-osha"}
+US_TITLE = re.compile(r"美|미국")
 PLACE_WORDS = set(KR_PLACES) | {name for name, _ in US_PLACES}   # 지명만 겹친 것은 같은 사건 낱말로 치지 않는다(11-08)
 # 11-21 역추적 '먼저 잡은 후보' 4건 중 2건이 엉뚱한 연결:
 #  ① 「[단독] AI發 변압기 수요 급증…효성중공업, 中 공장 연산 250대로」 ↔ 10-26 공장등록 '효성중공업(주) 팔용공장 변압기'(창원) — 해외 공장 기사 ↔ 국내 공장 항목
@@ -641,10 +644,15 @@ def match(article, items):
             continue   # 국내 발주 기사 ↔ 해외 발주처 낙찰 항목 — 같은 회사 항목으로만 센다
         if tcountries and m["source"] in TRADE_SOURCE_COUNTRY and not (tcountries & trade_item_countries(m)):
             continue   # 다른 나라 무역구제 항목(12-06) — 같은 회사 항목으로만 센다
-        no_place = False
+        no_place, us_loose = False, False
         if m["source"] in PLACE_SOURCES:
             mp = places_in(m["text"])
-            if mp and not (mp & tplaces):
+            # 12-06: 미국 주 정부·항만청 항목은 기사 제목이 주 이름 없이 '美'만 쓰면(다른 주 이름도 없으면) 사건 낱말 둘 이상일 때 잇는다 —
+            # 「[단독]현대제철·포스코 美 제철소, 부두 건설 탄력...항만청 5300억 채권 발행 승인」(12-03)은 11-24 항만청 공청회 공고(현대제철 제철소
+            # 부두용 상한 4억 달러 수익채권)와 같은 사안인데 제목에 '루이지애나'가 없다
+            us_loose = (m["source"] in US_STATE_SOURCES and bool(mp) and not (mp & tplaces) and bool(US_TITLE.search(title))
+                        and not (tplaces & US_STATE_NAMES))
+            if mp and not (mp & tplaces) and not us_loose:
                 continue   # 다른 지역(또는 기사에 지역 없음) — 같은 회사 항목으로만 센다
             no_place = not mp
         hit_c = sorted(name for name, _, rx in CONCEPTS if name in concepts and re.search(rx, m["text"], re.I))
@@ -679,6 +687,8 @@ def match(article, items):
         # '열연 공장 새로 짓는다'처럼 제목이 공장 기사면 그대로 잇는다.
         if no_place and m["source"] in DOMESTIC_SOURCES and len(specific) < 2 and not ruling and not PLANT_TITLE.search(title):
             continue
+        if us_loose and len(specific) < 2:
+            continue   # 주 이름 없는 '美' 기사 ↔ 주 정부·항만청 항목은 사건 낱말 둘 이상일 때만(12-06)
         score += 1 if same_nums else 0   # 사건 낱말이 겹친 항목끼리는 숫자까지 같은 쪽을 고른다
         if score > best_score or (score == best_score and best and m["seen"] > best["seen"]):
             best, best_score = {**m, "why": hit_c + hit_s + hit_w, **({"numbers": {"article": art_nums, "found": same_nums, "comparable": comparable}} if art_nums else {})}, score
