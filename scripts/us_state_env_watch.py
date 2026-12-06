@@ -64,6 +64,9 @@ LASBC_TR_LINK = re.compile(r'<a\b[^>]*href=["\']([^"\']+\.pdf)["\'][^>]*>(.*?)</
 LASBC_TR_LAST = 4      # 재무부 화면 맨 아래(최근 회의) Preliminary·Posted 링크 몇 개를 보나
 LASBC_MAX = 2          # 한 실행에 받는 새 안건 PDF 수(안건 PDF는 1~2MB, 자본 지출 표가 붙으면 수십만 자)
 LASBC_RECENT_DAYS = 45
+# 12-06: 본 안건 주소를 80개만 남겼는데 행정청 게시판에는 2019년부터 회의 공고가 그보다 많다 — 밀려난 옛 공고가 실행마다 다시 '본 것'으로
+# 들어오며 재무부 안건 주소를 밀어내 같은 안건 PDF를 다시 받았다(최근 여덟 번 실행에 0~2개씩). 넉넉히 남긴다.
+LASBC_SEEN_MAX = 600
 LASBC_ITEM = re.compile(r"(?<![\d.])(\d{1,3})\.\s+([A-Z]\d{2}-\d{3})\s*-\s*")
 PAUSE = 2.0
 WEEKS = 5            # 조지아 주간 공고는 달마다 -1 ~ -5
@@ -566,7 +569,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
     if seen.get("laci") or lc_got:
         new_seen["laci"] = sorted(set(seen.get("laci") or []) | set(lc_got))[-40:]
     if seen.get("lasbc") or sb_got:
-        new_seen["lasbc"] = list(dict.fromkeys(list(seen.get("lasbc") or []) + sb_got))[-80:]
+        new_seen["lasbc"] = list(dict.fromkeys(list(seen.get("lasbc") or []) + sb_got))[-LASBC_SEEN_MAX:]
     if not ga_got and not seen.get("ga") and ga_check["status"] == "failed":
         new_seen.pop("ga", None)
     keep_from = (now - dt.timedelta(days=KEEP_DAYS)).isoformat()
