@@ -40,6 +40,11 @@ QUERIES = [
     # 11-01 기자 명시: 석유화학·정유 6곳(자회사 SK Energy·SK Geo Centric·LG Energy Solution은 출입처 아님)
     ("출입처·석유화학정유", '"LG Chem" OR "Lotte Chemical" OR "Kumho Petrochemical" OR "S-Oil" OR "SK Innovation" OR "Hyundai Oilbank"'),
     ("출입처·타이어부품", '"Hankook Tire" OR "Kumho Tire" OR "Nexen Tire" OR "Hyundai Mobis" OR "HL Mando" OR "Hyundai Wia" OR "KG Mobility" OR "GM Korea"'),
+    # 12-06: 출입처 미국 공장 현지 보도 — 이 검색만 미국 현지 매체(US_LOCAL_OK)도 받는다. 12-06 브라우저 확인(구글 뉴스 100건): 루이지애나
+    # 제철소 대기 허가 '승인'은 WBRZ 10-28 보도가 국내 경쟁지 [단독](10-29)보다 하루 빨랐고, 부두 채권 소송·법원 결정(Louisiana Illuminator
+    # 11-16·11-18, WBRZ 10-21)과 시에라클럽 등의 대기 허가 취소 소송(11-20)도 현지 매체가 먼저 썼다.
+    ("출입처·미국 공장", '"Hyundai Metaplant" OR "Hyundai steel mill" OR "Hyundai-POSCO" OR "Kia Georgia" OR "Hyundai Motor Manufacturing Alabama" '
+                       'OR "Qcells Cartersville" OR "Qcells Dalton" OR "LG Chem Clarksville" OR "Hankook Tire Clarksville" OR "Crucible Metals" OR "LS GreenLink"'),
 ]
 
 # 출입처 검색(매체 제한 없음)은 이 외신 매체만 받는다 — 11-01 탐침 63: 매체 제한 없이 찾으니 48건 중 국내 한글 기사(헤럴드경제·매일경제·조선일보 등)와
@@ -59,6 +64,18 @@ FOREIGN_OK = re.compile(r"reuters|bloomberg|nikkei|financial times|\bft\b|wall s
                         r"industrial info resources|\bec&m\b|\bupi\b|united press international", re.I)
 
 # 국내 매체 영문판·국내 통신 — 외신 화면에서 뺀다(이미 국내 보도).
+# 12-06: '출입처·미국 공장' 검색에서만 받는 미국 현지 매체(출입처 공장이 있는 루이지애나·조지아·앨라배마·테네시·버지니아의 신문·방송·
+# 지역 경제지)와 철강·제조·지방채 전문지. 일반 출입처 이름 검색(차 도난·사고 기사가 많다)에는 그대로 받지 않는다(11-02 원칙 유지).
+US_LOCAL_OK = re.compile(r"louisiana illuminator|the advocate|nola\.com|times-picayune|\bwbrz\b|\bwafb\b|\bwgno\b|\bwwl\b|\bwdsu\b|\bkplc\b|american press|"
+                         r"baton rouge business report|10/12 industry report|biz new orleans|new orleans citybusiness|gonzales weekly citizen|donaldsonville chief|"
+                         r"louisiana ?radio ?network|the center square|"
+                         r"atlanta journal|\bajc\b|savannah morning news|bryan county news|coastal courier|statesboro herald|\bwtoc\b|\bwsav\b|\bwjcl\b|"
+                         r"georgia recorder|\bthe current\b|atlanta business chronicle|daily citizen-news|daily tribune news|lagrange daily news|\bwrbl\b|capitol beat|"
+                         r"\bal\.com\b|montgomery advertiser|\bwsfa\b|alabama daily news|alabama reflector|yellowhammer|opelika-auburn news|birmingham business journal|"
+                         r"tennessean|leaf-chronicle|clarksville ?now|clarksville online|tennessee lookout|\bwkrn\b|\bwsmv\b|daily memphian|commercial appeal|"
+                         r"virginian-pilot|\bwavy\b|\bwtkr\b|houston chronicle|"
+                         r"steel market update|assembly magazine|bond buyer|inside climate news|insideclimate|\bgrist\b|e&e news", re.I)
+
 DOMESTIC_EN = re.compile(r"korea herald|korea times|joongang|yonhap|korea economic daily|ked global|businesskorea|business korea|pulse by maeil|maeil|"
                          r"chosun|donga|hankyoreh|aju|seoul economic|the investor|korea bizwire|korea\.net|arirang|kbs|mbc|sbs|kpop|asiae|"
                          r"etnews|thelec|the elec|biz\.chosun|koreatechtoday|koreaittimes|newsis|news1|edaily|businesspost|mk\.co\.kr|hankyung", re.I)
@@ -107,7 +124,8 @@ def hits(patterns, text: str) -> int:
 BEAT_EN = [
     (r"posco holdings", "포스코홀딩스"),
     (r"posco(?!\s+(?:holdings|future\s*m|international|e&c|dx|steeleon|m-tech|eco))", "포스코"),
-    (r"hyundai steel", "현대제철"), (r"dongkuk\s+(?:cm|coated)", "동국씨엠"), (r"dongkuk(?!\s+(?:cm|coated))", "동국제강"),
+    (r"hyundai steel", "현대제철"), (r"hyundai[\s-]*posco", "현대제철"),   # 12-06 현대제철·포스코 루이지애나 합작(HPLS)
+    (r"crucible metals", "고려아연"), (r"ls greenlink", "LS전선"),   # 12-06 미국 법인 — us_osha_watch.RULES와 같게 (r"dongkuk\s+(?:cm|coated)", "동국씨엠"), (r"dongkuk(?!\s+(?:cm|coated))", "동국제강"),
     (r"seah steel", "세아제강"), (r"seah holdings", "세아홀딩스"), (r"kg steel", "KG스틸"),
     (r"korea zinc", "고려아연"), (r"young\s?poong", "영풍"), (r"ls\s?mnm", "LS MnM"),
     (r"hd hyundai electric", "HD현대일렉트릭"), (r"ls electric", "LS일렉트릭"), (r"ls cable", "LS전선"), (r"taihan", "대한전선"),
@@ -118,7 +136,7 @@ BEAT_EN = [
     (r"hankook tire", "한국타이어"), (r"kumho tire", "금호타이어"), (r"nexen tire", "넥센타이어"),
     (r"hyundai mobis", "현대모비스"), (r"hl mando|\bmando\b", "HL만도"), (r"hyundai wia", "현대위아"),
     (r"kg mobility", "KG모빌리티"), (r"gm korea", "한국GM"), (r"renault korea", "르노코리아"),
-    (r"(?<!hd )hyundai(?:\s+motor)?(?!\s+(?:steel|mobis|wia|engineering|e&c|heavy|rotem|glovis|marine|merchant|card|capital|department|hope|transys|elevator|electric|oil\s?bank))", "현대차"),
+    (r"(?<!hd )hyundai(?:\s+motor)?(?![\s-]*posco)(?!\s+(?:steel|mobis|wia|engineering|e&c|heavy|rotem|glovis|marine|merchant|card|capital|department|hope|transys|elevator|electric|oil\s?bank))", "현대차"),
     (r"\bkia\b", "기아"),
 ]
 BEAT_RE = [(re.compile(r"(?<![a-z0-9])" + p, re.I), ko) for p, ko in BEAT_EN]
@@ -642,7 +660,8 @@ def parse(source: str, query: str) -> list[dict]:
         if DOMESTIC_EN.search(actual_source or "") or looks_korean(title) or looks_korean(actual_source or ""):
             dropped["domestic"] += 1
             continue   # 외신만: 국내 매체 영문판·한글 기사는 뺀다
-        if source.startswith("출입처") and not FOREIGN_OK.search(actual_source or ""):
+        if source.startswith("출입처") and not FOREIGN_OK.search(actual_source or "") and not (
+                source == "출입처·미국 공장" and US_LOCAL_OK.search(actual_source or "")):
             dropped["outlet"] += 1
             continue   # 매체 제한 없는 출입처 검색은 믿을 만한 외신만
         try:
