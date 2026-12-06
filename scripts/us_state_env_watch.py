@@ -52,7 +52,8 @@
 - 테네시 경제개발부(TNECD) 소식(12-06): tnecd.com/newsroom/(워드프레스·엘리멘터, robots.txt 전체 허용·Crawl-delay 10 — 요청은 한 번) 목록 글
   (loop-item마다 제목·날짜·주소)의 제목에 출입처 이름(테네시 규칙 — 고려아연 미국 법인 Crucible 포함)이 나온 것. tn.gov/ecd/news는 여기로 넘어간다.
 - 출입처 이름 규칙은 미국 OSHA 감시(us_osha_watch.RULES)와 같다 — 현대트랜시스 같은 계열사는 출입처가 아니다.
-- 첫 실행은 기준선(이벤트 없음, 목록에는 남김). 공고는 공개 문서라 그 자체로 단독이 아니다 — 허가 신청은 증설·신설 신호일 수 있어 회사 확인.
+- 첫 실행은 기준선(이벤트 없음, 목록에는 남김) — 단 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 새 항목(AGENTS.md, 12-06 적용).
+  그 전에 기준선에 들어간 항목도 자기 날짜가 아직 14일 안이면 한 번 올린다(항만청 12-02 특별 회의 안건 등). 공고는 공개 문서라 그 자체로 단독이 아니다 — 허가 신청은 증설·신설 신호일 수 있어 회사 확인.
 - 결과는 기자 전용 저장소로만. 공개 로그는 건수만. 조회 실패는 0건이 아니라 미확인.
 """
 from __future__ import annotations
@@ -177,6 +178,7 @@ LASBC_ITEM = re.compile(r"(?<![\d.])(\d{1,3})\.\s+([A-Z]\d{2}-\d{3})\s*-\s*")
 PAUSE = 2.0
 WEEKS = 5            # 조지아 주간 공고는 달마다 -1 ~ -5
 KEEP_DAYS = 180
+FIRST_FRESH_DAYS = 14   # AGENTS.md: 새 감시 첫 실행도 자기 날짜(회의·게시·발급일)가 이 안이거나 앞날이면 새 항목
 BEAT = [(ko, re.compile(rx, re.I)) for ko, rx in RULES]
 BC_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in BC_EXTRA]
 ASC_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in ASC_EXTRA]
@@ -1115,6 +1117,15 @@ def tn_funding_board(now, seen, get, sleep, first):
 
 # ---------- 합치기 ----------
 
+def own_day(x):
+    """항목 자기 날짜(회의일·게시일·발급일, YYYY-MM-DD). 날짜를 못 읽은 항목은 None — 14일 예외를 걸지 않는다."""
+    for k in ("meeting", "posted", "issued"):
+        v = x.get(k)
+        if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+            return v
+    return None
+
+
 def tier_of(x):
     if x["source"] == "adem" and x.get("noticeType") == "동의명령(제재)":
         return "B"
@@ -1223,6 +1234,44 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     events = [e for e in prev.get("events") or [] if isinstance(e, dict)]
     have = {e["id"] for e in events}
     recent_from = (now.date() - dt.timedelta(days=GAP_RECENT_DAYS)).isoformat()
+    fresh_from = (now.date() - dt.timedelta(days=FIRST_FRESH_DAYS)).isoformat()
+
+    def is_stale(x, src):
+        # 발급 허가는 기준선 뒤 처음 보인 번호라도 발급일이 오래됐으면(목록 정리·검색 낱말 변경) 목록에만 남긴다
+        stale = src == "gap" and not (x.get("issued") and x["issued"] >= recent_from)
+        # 채권위 안건은 회의일이 30일 넘게 지난 것(늦게 올라온 옛 안건)은 목록에만
+        # 테네시 TDEC 화면에는 몇 달 지난 공고도 남는다 — 게시일이 45일 넘은 것(보관 기간이 지나 다시 보인 옛 공고)은 목록에만
+        # 앨라배마 글 날짜는 목록의 날짜 줄(없으면 주소 달의 첫날) — 넉넉히 40일
+        stale = stale or (src == "tnecd" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=30)).isoformat())
+        stale = stale or (src == "gagov" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=30)).isoformat())
+        stale = stale or (src == "alcom" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=40)).isoformat())
+        stale = stale or (src == "ledn" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=LED_RECENT_DAYS)).isoformat())
+        stale = stale or (src == "tdec" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=TDEC_RECENT_DAYS)).isoformat())
+        stale = stale or (src in ("lasbc", "posl", "ascidb", "tnsfb") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
+        return stale
+
+    def event_of(x, src):
+        tier = tier_of(x)
+        kind = ("주 환경청 제재 공고" if x.get("noticeType") == "동의명령(제재)" else "주 대기 허가 발급" if src == "gap"
+                else "주 상공위원회 안건" if src == "laci" else "주 채권위원회 안건" if src == "lasbc"
+                else "항만청 이사회 안건·공고" if src == "posl" else "카운티 의회 안건·회의록" if src == "bcboc"
+                else "패리시 산업개발위원회 안건" if src == "ascidb" else "주 기금위원회 안건(보조금)" if src == "tnsfb"
+                else "주 경제개발청 보도자료" if src in ("ledn", "alcom", "gagov", "tnecd")
+                else "주 환경청 허가·공고")
+        return {"id": x["id"], "kind": kind,
+                "tier": tier, "company": x["company"], "state": x["state"], "detectedAt": stamp, "url": x["url"],
+                "text": line(x) + (" — 대형 신·증설 허가(PSD/NSR)" if src == "gap" and tier == "A"
+                                   else " — 신설·증설 낱말이 있는 신청(회사 확인)" if tier == "A" else "")
+                + (" · 주 정부 허가 발급 목록(발급≠착공·가동, 허가 내용은 설명서 원문)" if src == "gap"
+                   else " · 주 상공위원회 공개 안건(심의 대상 — 승인·투자 확정 아님, 금액 칸 뜻은 원문 표 머리로 확인)" if src == "laci"
+                   else " · 주 채권위원회 공개 안건(심의 대상 — 채권 승인·발행 확정 아님, 금액은 상한, 발행 주체는 주·항만 등 공공기관)" if src == "lasbc"
+                   else " · 항만청 이사회 공개 안건·공고(심의 대상 — 채권 승인·발행 확정 아님, 금액은 상한, 발행 주체는 항만청)" if src == "posl"
+                   else " · 카운티 의회 공개 안건·회의록(안건은 심의 대상 — 의결·계약 확정은 회의록, 금액 뜻은 원문 문맥으로)" if src == "bcboc"
+                   else " · 패리시 산업개발위원회 공개 안건(심의 대상 — PILOT·채권 승인·발행 확정 아님, 금액은 상한·원문 문맥으로)" if src == "ascidb"
+                   else " · 주 기금위원회 공개 안건(심의 대상 — 승인은 회의 뒤 회의록, 보조금은 일자리·투자 조건부)" if src == "tnsfb"
+                   else " · 주 정부 보도자료(공식 발표 — 국내 보도 여부는 보도 대조로)" if src in ("ledn", "alcom", "gagov", "tnecd")
+                   else " · 주 정부 공개 공고(허가 신청≠착공·투자 확정)")}
+
     for src, rows, ok in (("ga", ga_rows, ga_check["status"] != "failed"), ("adem", ad_rows, ad_check["status"] == "ok"),
                           ("ldeq", ld_rows, ld_check["status"] == "ok"), ("gap", gp_rows, gp_check["status"] == "ok"),
                           ("laci", lc_rows, lc_check["status"] != "failed"), ("lasbc", sb_rows, sb_check["status"] != "failed"),
@@ -1236,40 +1285,22 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                 known[x["id"]]["lastSeen"] = stamp
                 continue
             base = first[src] if src != "tdec" else x["id"].split(":")[1] not in td_prev   # TDEC는 화면별 기준선
+            if base and (own_day(x) or "") >= fresh_from:   # AGENTS.md: 새 감시 첫 실행이라도 자기 날짜가 14일 안·앞날이면 새 항목
+                base = False
             known[x["id"]] = {**x, "firstSeen": stamp, "lastSeen": stamp, **({"baseline": True} if base else {})}
-            # 발급 허가는 기준선 뒤 처음 보인 번호라도 발급일이 오래됐으면(목록 정리·검색 낱말 변경) 목록에만 남긴다
-            stale = src == "gap" and not (x.get("issued") and x["issued"] >= recent_from)
-            # 채권위 안건은 회의일이 30일 넘게 지난 것(늦게 올라온 옛 안건)은 목록에만
-            # 테네시 TDEC 화면에는 몇 달 지난 공고도 남는다 — 게시일이 45일 넘은 것(보관 기간이 지나 다시 보인 옛 공고)은 목록에만
-            # 앨라배마 글 날짜는 목록의 날짜 줄(없으면 주소 달의 첫날) — 넉넉히 40일
-            stale = stale or (src == "tnecd" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=30)).isoformat())
-            stale = stale or (src == "gagov" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=30)).isoformat())
-            stale = stale or (src == "alcom" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=40)).isoformat())
-            stale = stale or (src == "ledn" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=LED_RECENT_DAYS)).isoformat())
-            stale = stale or (src == "tdec" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=TDEC_RECENT_DAYS)).isoformat())
-            stale = stale or (src in ("lasbc", "posl", "ascidb", "tnsfb") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
-            if not base and ok and not stale and x["id"] not in have:
-                tier = tier_of(x)
-                kind = ("주 환경청 제재 공고" if x.get("noticeType") == "동의명령(제재)" else "주 대기 허가 발급" if src == "gap"
-                        else "주 상공위원회 안건" if src == "laci" else "주 채권위원회 안건" if src == "lasbc"
-                        else "항만청 이사회 안건·공고" if src == "posl" else "카운티 의회 안건·회의록" if src == "bcboc"
-                        else "패리시 산업개발위원회 안건" if src == "ascidb" else "주 기금위원회 안건(보조금)" if src == "tnsfb"
-                        else "주 경제개발청 보도자료" if src in ("ledn", "alcom", "gagov", "tnecd")
-                        else "주 환경청 허가·공고")
-                events.append({"id": x["id"], "kind": kind,
-                               "tier": tier, "company": x["company"], "state": x["state"], "detectedAt": stamp, "url": x["url"],
-                               "text": line(x) + (" — 대형 신·증설 허가(PSD/NSR)" if src == "gap" and tier == "A"
-                                                  else " — 신설·증설 낱말이 있는 신청(회사 확인)" if tier == "A" else "")
-                               + (" · 주 정부 허가 발급 목록(발급≠착공·가동, 허가 내용은 설명서 원문)" if src == "gap"
-                                  else " · 주 상공위원회 공개 안건(심의 대상 — 승인·투자 확정 아님, 금액 칸 뜻은 원문 표 머리로 확인)" if src == "laci"
-                                  else " · 주 채권위원회 공개 안건(심의 대상 — 채권 승인·발행 확정 아님, 금액은 상한, 발행 주체는 주·항만 등 공공기관)" if src == "lasbc"
-                                  else " · 항만청 이사회 공개 안건·공고(심의 대상 — 채권 승인·발행 확정 아님, 금액은 상한, 발행 주체는 항만청)" if src == "posl"
-                                  else " · 카운티 의회 공개 안건·회의록(안건은 심의 대상 — 의결·계약 확정은 회의록, 금액 뜻은 원문 문맥으로)" if src == "bcboc"
-                                  else " · 패리시 산업개발위원회 공개 안건(심의 대상 — PILOT·채권 승인·발행 확정 아님, 금액은 상한·원문 문맥으로)" if src == "ascidb"
-                                  else " · 주 기금위원회 공개 안건(심의 대상 — 승인은 회의 뒤 회의록, 보조금은 일자리·투자 조건부)" if src == "tnsfb"
-                                  else " · 주 정부 보도자료(공식 발표 — 국내 보도 여부는 보도 대조로)" if src in ("ledn", "alcom", "gagov", "tnecd")
-                                  else " · 주 정부 공개 공고(허가 신청≠착공·투자 확정)")})
+            if not base and ok and not is_stale(x, src) and x["id"] not in have:
+                events.append(event_of(x, src))
                 have.add(x["id"])
+    # 12-06: 14일 예외가 없던 때 첫 실행 기준선에 들어간 최근 항목(포트 오브 사우스 루이지애나 12-02 특별 회의 안건·11-24 공청회 공고 등) —
+    # 자기 날짜가 아직 14일 안이면 기준선을 풀고 한 번 올린다(같은 규칙을 뒤늦게 적용, 이미 알린 id는 다시 안 냄)
+    for x in known.values():
+        if x.get("baseline") and (own_day(x) or "") >= fresh_from and x.get("source") and x["id"] not in have and not is_stale(x, x["source"]):
+            x.pop("baseline", None)
+            x["baselineLifted"] = stamp
+            ev = event_of(x, x["source"])
+            ev["text"] += " · 첫 실행 기준선에 가려졌던 최근 항목(자기 날짜 14일 안) — 뒤늦게 올림"
+            events.append(ev)
+            have.add(x["id"])
     # 목록 원천은 처음 정상으로 읽은 실행이 기준선 — 실패한 실행으로 기준선을 잡으면 다음 실행에 기존 공고가 모두 새것으로 뜬다
     new_seen = {"ga": sorted(set(seen.get("ga") or []) | set(ga_got))[-60:]}
     if td_prev or td_check.get("okPages"):
@@ -1313,7 +1344,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                       "테네시 환경보존부(TDEC) 대기·수질 공고(12-06): 날짜 머리 아래 공고 항목 글에 출입처 이름(고려아연 미국 법인 크루서블 메탈스 포함)이 나온 것. 허가 신청·허가안은 착공·투자 확정이 아니다. 게시일 45일 넘은 공고는 목록에만.",
                       "테네시 주 기금위원회 안건·회의 공고(12-06): 주 경제개발부 FastTrack 보조금 사업 줄에 출입처 이름(고려아연 미국 법인 크루서블 메탈스 포함)이 나온 것. 안건은 심의 대상이고 보조금은 일자리·투자 조건부.",
                       "허가 신청·허가안은 착공·투자 확정이 아니다. 신청 이유에 신설·증설 낱말이 있으면 A, 나머지 허가 공고·제재 공고는 B. 규모·일정은 공고 원문과 회사로 확인.",
-                      "첫 실행은 기준선(목록에만 남김). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}
+                      "첫 실행은 기준선(목록에만 남김) — 다만 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 첫 실행이라도 새 항목(12-06, AGENTS.md). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}
 
 
 def main():

@@ -334,7 +334,8 @@ class Run(unittest.TestCase):
     def test_first_run_is_baseline_then_new_pdf_and_notice_are_events(self):
         get, calls = fake({"pa1026-1"}, adem=ADEM_HTML.replace('<li><a href="/sites/default/files/2026-11/11-26hpt.html">Hyundai Power Transformers USA, Inc.</a></li>', ""))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual(doc["events"], [])
+        # 12-06 AGENTS.md: 첫 실행이라도 자기 날짜가 14일 안인 항목은 새 항목 — 앨라배마 10-28 글(실행 11-03)만 올라오고 날짜 없는 공고는 기준선
+        self.assertEqual([e["id"] for e in doc["events"]], ["alcom:hyundai-motor-manufacturing-officials-celebrate-major-expansion"])
         self.assertEqual(sorted((x["company"], x["source"], x.get("baseline")) for x in doc["notices"] if x["source"] in ("ga", "ldeq")),
                          [("한화솔루션", "ga", True), ("현대제철", "ldeq", True)])
         self.assertEqual(doc["seen"]["ga"], ["pa1026-1"])
@@ -343,13 +344,37 @@ class Run(unittest.TestCase):
         get2, calls2 = fake({"pa1026-1", "pa1126-1"})
         doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=get2, sleep=lambda s: None)
         self.assertNotIn(w.GA_PDF.format(code="pa1026-1"), calls2)
-        ev = {e["company"]: e for e in doc2["events"]}
+        ev = {e["company"]: e for e in doc2["events"] if e["id"].startswith(("ga:", "adem:"))}
         self.assertEqual((ev["현대차"]["tier"], ev["현대차"]["kind"]), ("A", "주 환경청 허가·공고"))
         self.assertIn("조지아 주간 공고 pa1126-1 · Hyundai Motor Group Metaplant America LLC(Bryan County · 9728 Hwy 280 E., Ellabell, 31308) · Proposed Permit · 신청 29866", ev["현대차"]["text"])
         self.assertIn("의견 마감 2026-02-04", ev["현대차"]["text"])
         self.assertIn("허가 신청≠착공·투자 확정", ev["현대차"]["text"])
         self.assertEqual((ev["HD현대일렉트릭"]["tier"], ev["HD현대일렉트릭"]["kind"]), ("B", "주 환경청 제재 공고"))
         self.assertEqual(len([e for e in doc2["events"] if e["id"].startswith(("ga:", "adem:"))]), 2)
+
+    def test_recent_baseline_items_are_lifted_once_and_old_ones_stay_12_06(self):
+        """12-06: 14일 예외가 없던 때 첫 실행 기준선에 들어간 최근 항목(항만청 12-02 특별 회의 안건)은 다음 실행에서 한 번 올린다."""
+        get, _ = fake({"pa1026-1"})
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        stamp = "2026-11-02T07:00:00+09:00"
+        recent = {"id": "posl:2026_10_30_PortSL_Special_Meeting_Agenda.pdf:현대제철", "source": "posl", "state": "루이지애나", "company": "현대제철",
+                  "facility": "Port of South Louisiana", "meeting": "2026-10-30", "agenda": "특별 회의 안건", "amount": None, "noticeType": "항만청 이사회 안건",
+                  "operation": "", "reason": "Agreement to construct and lease facilities … Hyundai-Posco Louisiana Steel, LLC", "url": "https://portsl.com/x.pdf",
+                  "firstSeen": stamp, "lastSeen": stamp, "baseline": True}
+        old = {**recent, "id": "posl:2026_09_01_PortSL_Agenda.pdf:현대제철", "meeting": "2026-09-01"}
+        doc["notices"] = [recent, old] + doc["notices"]
+        get2, _ = fake({"pa1026-1"})
+        doc2 = w.run(NOW, doc, get=get2, sleep=lambda s: None)
+        ev = [e for e in doc2["events"] if e["id"].startswith("posl:2026_")]
+        self.assertEqual([e["id"] for e in ev], [recent["id"]])
+        self.assertEqual((ev[0]["kind"], ev[0]["tier"]), ("항만청 이사회 안건·공고", "B"))
+        self.assertIn("첫 실행 기준선에 가려졌던 최근 항목", ev[0]["text"])
+        notes = {x["id"]: x for x in doc2["notices"]}
+        self.assertNotIn("baseline", notes[recent["id"]])
+        self.assertTrue(notes[old["id"]]["baseline"])      # 9-01 회의는 14일 밖 — 기준선 그대로
+        get3, _ = fake({"pa1026-1"})
+        doc3 = w.run(NOW + dt.timedelta(hours=6), doc2, get=get3, sleep=lambda s: None)
+        self.assertEqual(len([e for e in doc3["events"] if e["id"] == recent["id"]]), 1)   # 한 번만
 
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
