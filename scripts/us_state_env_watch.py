@@ -17,6 +17,11 @@
   Port of South Louisiana (Hyundai Steel Project/FastSites Program) - Not exceeding $400,000,000 …'처럼 번호 붙은 안건 줄에 출입처 미국 법인
   이름이 나온 것. 11-18 탐침 15: 09-17 회의 안건에 현대제철 루이지애나 제철소 채권 두 건(항만 리스 수익채권 상한 4억 달러, LPFA 면세 시설채권
   상한 9억 달러) — WWNO 09-18 '13억 달러 채권' 기사보다 안건 게시가 먼저였다. 안건 = 심의 대상(승인·발행 확정 아님), 금액은 상한.
+- 포트 오브 사우스 루이지애나(Port of South Louisiana, 항만청) 이사회 안건·공고(12-06 기자 '추천대로 계속'): portsl.com/meeting-agendas/
+  의 'YYYY_MM_DD_PortSL_….pdf' 새 링크(공항 위원회 안건 제외)를 받아 출입처 미국 법인 이름이 나온 대목. 12-06 확인: 11-24 게시 「Notice Public
+  Hearing Hyundai Bonds」(12-02 특별 회의 공청회 — 현대제철 루이지애나 제철소 부두용 상한 4억 달러 수익채권)를 레이더가 못 봤고, 12-03
+  경쟁지 [단독] 「현대제철·포스코 美 제철소, 부두 건설 탄력…항만청 5300억 채권 발행 승인」이 나왔다. robots.txt는 uploads를 막지 않는다
+  (물음표 주소만 금지). 안건·공고 = 심의 대상(승인·발행 확정 아님), 금액은 상한.
 - 출입처 이름 규칙은 미국 OSHA 감시(us_osha_watch.RULES)와 같다 — 현대트랜시스 같은 계열사는 출입처가 아니다.
 - 첫 실행은 기준선(이벤트 없음, 목록에는 남김). 공고는 공개 문서라 그 자체로 단독이 아니다 — 허가 신청은 증설·신설 신호일 수 있어 회사 확인.
 - 결과는 기자 전용 저장소로만. 공개 로그는 건수만. 조회 실패는 0건이 아니라 미확인.
@@ -64,6 +69,12 @@ LASBC_TR_LINK = re.compile(r'<a\b[^>]*href=["\']([^"\']+\.pdf)["\'][^>]*>(.*?)</
 LASBC_TR_LAST = 4      # 재무부 화면 맨 아래(최근 회의) Preliminary·Posted 링크 몇 개를 보나
 LASBC_MAX = 2          # 한 실행에 받는 새 안건 PDF 수(안건 PDF는 1~2MB, 자본 지출 표가 붙으면 수십만 자)
 LASBC_RECENT_DAYS = 45
+# 포트 오브 사우스 루이지애나 이사회 안건·공고(12-06)
+POSL_PAGE = "https://portsl.com/meeting-agendas/"
+POSL_PDF = re.compile(r'href=["\'](https://portsl\.com/wp-content/uploads/\d{4}/\d{2}/((\d{4})_(\d{2})_(\d{2})_PortSL_[^"\'/?]*?\.pdf))["\']', re.I)
+POSL_MAX = 3
+POSL_RECENT_DAYS = 45
+POSL_SEEN_MAX = 400
 # 12-06: 본 안건 주소를 80개만 남겼는데 행정청 게시판에는 2019년부터 회의 공고가 그보다 많다 — 밀려난 옛 공고가 실행마다 다시 '본 것'으로
 # 들어오며 재무부 안건 주소를 밀어내 같은 안건 PDF를 다시 받았다(최근 여덟 번 실행에 0~2개씩). 넉넉히 남긴다.
 LASBC_SEEN_MAX = 600
@@ -481,6 +492,71 @@ def louisiana_sbc(now, seen, get, sleep, first):
                        **({"error": "; ".join(failed[:3])} if failed else {})}
 
 
+# ---------- 포트 오브 사우스 루이지애나 이사회 안건·공고(12-06) ----------
+
+def posl_kind(name):
+    n = name.lower()
+    return ("공청회 공고" if "public_hearing" in n or "notice" in n else "회의록" if "minutes" in n else "첨부 자료" if "exhibit" in n
+            else "특별 회의 안건" if "special" in n else "정기 회의 안건" if "regular" in n else "위원회 안건")
+
+
+def posl_rows(text, name, url, meeting):
+    """안건·공고 PDF 글에서 출입처 미국 법인 이름이 나온 첫 대목(앞뒤 200자). 글을 못 읽었는데 파일 이름에 'Hyundai'와 채권·제철이
+    있으면(항만청의 현대 관련 사업은 현대제철 루이지애나 제철소 부두뿐) 파일 이름만으로 현대제철 줄."""
+    t = re.sub(r"\s+", " ", text or "")
+    for ko, rx in BEAT:
+        m = rx.search(t)
+        if m:
+            snip = t[max(0, m.start() - 200): m.end() + 200].strip()
+            cap = re.search(r"(?:not exceeding|up to)\s+[^$]{0,40}\$[\d,]{4,}(?:\.\d+)?", snip, re.I) or re.search(r"\$[\d,]{7,}", snip)
+            return [{"company": ko, "snippet": snip, "amount": cap.group(0) if cap else None}]
+    if not t and re.search(r"hyundai", name, re.I) and re.search(r"bond|steel|hpls", name, re.I):
+        return [{"company": "현대제철", "snippet": f"(PDF 글 못 읽음 — 파일 이름 {name})", "amount": None}]
+    return []
+
+
+def port_south_louisiana(now, seen, get, sleep, first):
+    """새 안건·공고 PDF를 한 실행에 3개까지. 첫 실행은 지금 보이는 링크를 모두 본 것으로(기준선) 두고 최근 2개만 목록용으로 읽는다."""
+    src = "포트 오브 사우스 루이지애나 이사회 안건·공고"
+    try:
+        r = get(POSL_PAGE, headers=UA, timeout=40)
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        links = []
+        for u, name, y, mo, d in POSL_PDF.findall(r.text):
+            if "airport" in name.lower() or u in [x[0] for x in links]:
+                continue
+            links.append((u, name, f"{y}-{mo}-{d}"))
+    except Exception as e:  # noqa: BLE001
+        return [], [], {"source": src, "status": "failed", "returned": 0, "error": type(e).__name__ if not isinstance(e, RuntimeError) else str(e)}
+    cutoff = (now.date() - dt.timedelta(days=POSL_RECENT_DAYS)).isoformat()
+    todo = sorted([x for x in links if x[0] not in seen and x[2] >= cutoff], key=lambda x: x[2], reverse=True)
+    old = [x[0] for x in links if x[0] not in seen and x[2] < cutoff]
+    pick = todo[:2] if first else todo[:POSL_MAX]
+    got = old + [x[0] for x in todo] if first else old + [x[0] for x in pick]
+    rows, failed = [], []
+    for u, name, day in pick:
+        sleep(PAUSE)
+        try:
+            d = get(u, headers=UA, timeout=90)
+            if d.status_code != 200 or not d.content[:5].startswith(b"%PDF"):
+                raise RuntimeError(f"HTTP {d.status_code}")
+            try:
+                text = pdf_text(d.content)
+            except Exception:  # noqa: BLE001
+                text = ""
+            for x in posl_rows(text, name, u, day):
+                rows.append({"id": f"posl:{name.rsplit('.', 1)[0]}", "source": "posl", "state": "루이지애나", "company": x["company"],
+                             "facility": "Port of South Louisiana", "meeting": day, "agenda": posl_kind(name), "amount": x["amount"],
+                             "noticeType": "항만청 이사회 안건·공고", "operation": "", "reason": x["snippet"], "url": u})
+        except Exception as e:  # noqa: BLE001
+            failed.append(f"{name[:40]}:{type(e).__name__ if not isinstance(e, RuntimeError) else e}")
+            if not first:
+                got = [g for g in got if g != u]     # 못 읽은 PDF는 다음 실행에 다시
+    return rows, got, {"source": src, "status": "partial" if failed else "ok", "returned": len(pick),
+                       "pending": 0 if first else max(0, len(todo) - POSL_MAX), **({"error": "; ".join(failed[:3])} if failed else {})}
+
+
 # ---------- 합치기 ----------
 
 def tier_of(x):
@@ -488,7 +564,7 @@ def tier_of(x):
         return "B"
     if x["source"] == "gap":   # 대형 신·증설 허가(PSD/NSR)는 A, 그 밖의 발급·변경은 B
         return "A" if re.search(r"PSD|NSR", x.get("permitType") or "") else "B"
-    if x["source"] in ("laci", "lasbc"):
+    if x["source"] in ("laci", "lasbc", "posl"):
         return "B"
     return "A" if A_WORDS.search(f"{x.get('reason') or ''} {x.get('noticeType') or ''}") else "B"
 
@@ -500,6 +576,9 @@ def line(x):
     if x["source"] == "lasbc":
         return (f"루이지애나 채권위원회 {x.get('agenda') or '안건'}({x.get('meeting') or '회의일 미확인'} 회의) · {x['appNo']}"
                 + (f" · 금액 {x['amount']}" if x.get("amount") else "") + f" · 안건 줄 「{x['reason'][:300]}」")
+    if x["source"] == "posl":
+        return (f"포트 오브 사우스 루이지애나(항만청) {x.get('agenda') or '안건·공고'}({x.get('meeting') or '날짜 미확인'})"
+                + (f" · 금액 {x['amount']}" if x.get("amount") else "") + f" · 대목 「{x['reason'][:360]}」")
     if x["source"] == "laci":
         return (f"루이지애나 상공위원회 안건({x.get('meeting') or '회의일 미확인'}) · 신청 {x['appNo']}"
                 + (f" · 금액 칸 첫 값 {x['amount']}" if x.get("amount") else "") + f" · 줄 「{x['reason'][:200]}」")
@@ -519,7 +598,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
     prev = previous or {}
     stamp = now.isoformat(timespec="seconds")
     seen = prev.get("seen") or {}
-    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc")}
+    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl")}
     ga_rows, ga_got, ga_check = georgia(now, set(seen.get("ga") or []), get, sleep)
     sleep(PAUSE)
     ad_rows, ad_check = adem(get, sleep)
@@ -531,13 +610,16 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
     lc_rows, lc_got, lc_check = louisiana_ci(now, set(seen.get("laci") or []), get, sleep)
     sleep(PAUSE)
     sb_rows, sb_got, sb_check = louisiana_sbc(now, set(seen.get("lasbc") or []), get, sleep, first["lasbc"])
+    sleep(PAUSE)
+    ps_rows, ps_got, ps_check = port_south_louisiana(now, set(seen.get("posl") or []), get, sleep, first["posl"])
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and x.get("id")}
     events = [e for e in prev.get("events") or [] if isinstance(e, dict)]
     have = {e["id"] for e in events}
     recent_from = (now.date() - dt.timedelta(days=GAP_RECENT_DAYS)).isoformat()
     for src, rows, ok in (("ga", ga_rows, ga_check["status"] != "failed"), ("adem", ad_rows, ad_check["status"] == "ok"),
                           ("ldeq", ld_rows, ld_check["status"] == "ok"), ("gap", gp_rows, gp_check["status"] == "ok"),
-                          ("laci", lc_rows, lc_check["status"] != "failed"), ("lasbc", sb_rows, sb_check["status"] != "failed")):
+                          ("laci", lc_rows, lc_check["status"] != "failed"), ("lasbc", sb_rows, sb_check["status"] != "failed"),
+                          ("posl", ps_rows, ps_check["status"] != "failed")):
         for x in rows:
             if x["id"] in known:
                 known[x["id"]]["lastSeen"] = stamp
@@ -547,11 +629,12 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
             # 발급 허가는 기준선 뒤 처음 보인 번호라도 발급일이 오래됐으면(목록 정리·검색 낱말 변경) 목록에만 남긴다
             stale = src == "gap" and not (x.get("issued") and x["issued"] >= recent_from)
             # 채권위 안건은 회의일이 30일 넘게 지난 것(늦게 올라온 옛 안건)은 목록에만
-            stale = stale or (src == "lasbc" and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
+            stale = stale or (src in ("lasbc", "posl") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
             if not base and ok and not stale and x["id"] not in have:
                 tier = tier_of(x)
                 kind = ("주 환경청 제재 공고" if x.get("noticeType") == "동의명령(제재)" else "주 대기 허가 발급" if src == "gap"
-                        else "주 상공위원회 안건" if src == "laci" else "주 채권위원회 안건" if src == "lasbc" else "주 환경청 허가·공고")
+                        else "주 상공위원회 안건" if src == "laci" else "주 채권위원회 안건" if src == "lasbc"
+                        else "항만청 이사회 안건·공고" if src == "posl" else "주 환경청 허가·공고")
                 events.append({"id": x["id"], "kind": kind,
                                "tier": tier, "company": x["company"], "state": x["state"], "detectedAt": stamp, "url": x["url"],
                                "text": line(x) + (" — 대형 신·증설 허가(PSD/NSR)" if src == "gap" and tier == "A"
@@ -559,6 +642,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
                                + (" · 주 정부 허가 발급 목록(발급≠착공·가동, 허가 내용은 설명서 원문)" if src == "gap"
                                   else " · 주 상공위원회 공개 안건(심의 대상 — 승인·투자 확정 아님, 금액 칸 뜻은 원문 표 머리로 확인)" if src == "laci"
                                   else " · 주 채권위원회 공개 안건(심의 대상 — 채권 승인·발행 확정 아님, 금액은 상한, 발행 주체는 주·항만 등 공공기관)" if src == "lasbc"
+                                  else " · 항만청 이사회 공개 안건·공고(심의 대상 — 채권 승인·발행 확정 아님, 금액은 상한, 발행 주체는 항만청)" if src == "posl"
                                   else " · 주 정부 공개 공고(허가 신청≠착공·투자 확정)")})
                 have.add(x["id"])
     # 목록 원천은 처음 정상으로 읽은 실행이 기준선 — 실패한 실행으로 기준선을 잡으면 다음 실행에 기존 공고가 모두 새것으로 뜬다
@@ -570,13 +654,15 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
         new_seen["laci"] = sorted(set(seen.get("laci") or []) | set(lc_got))[-40:]
     if seen.get("lasbc") or sb_got:
         new_seen["lasbc"] = list(dict.fromkeys(list(seen.get("lasbc") or []) + sb_got))[-LASBC_SEEN_MAX:]
+    if seen.get("posl") or ps_got:
+        new_seen["posl"] = list(dict.fromkeys(list(seen.get("posl") or []) + ps_got))[-POSL_SEEN_MAX:]
     if not ga_got and not seen.get("ga") and ga_check["status"] == "failed":
         new_seen.pop("ga", None)
     keep_from = (now - dt.timedelta(days=KEEP_DAYS)).isoformat()
     notices = sorted((x for x in known.values() if str(x.get("lastSeen") or x.get("firstSeen")) >= keep_from),
                      key=lambda x: str(x.get("firstSeen")), reverse=True)[:300]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
-    checks = [ga_check, ad_check, ld_check, gp_check, lc_check, sb_check]
+    checks = [ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
             "notices": notices, "events": events,
@@ -584,6 +670,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
                       "조지아 대기 허가 발급 목록: 기준선 뒤 새 허가 번호이고 발급일이 60일 안인 것만 알린다. PSD/NSR(대형 신·증설)은 A, 그 밖의 발급·변경은 B. 발급≠착공·가동 — 무엇을 허가했는지는 설명서(Narrative) 원문.",
                       "루이지애나 상공위원회 안건: 세제 감면(ITEP)·고용 인센티브 신청·변경 줄에 출입처 미국 법인 이름이 나온 것. 안건은 심의 대상이지 승인·투자 확정이 아니다. 금액 칸의 뜻(투자액·감면액)은 원문 표 머리로 확인.",
                       "루이지애나 채권위원회 안건(11-18): 번호 붙은 안건 줄에 출입처 미국 법인 이름(현대제철 루이지애나 등)이 나온 것. 안건은 심의 대상이고 금액은 상한(Not exceeding) — 승인·발행 여부는 회의 뒤 결과·회의록, 발행 주체는 주·항만 등 공공기관.",
+                      "포트 오브 사우스 루이지애나(항만청) 이사회 안건·공고(12-06): 새 PDF에 출입처 미국 법인 이름이 나온 대목. 공청회·안건은 심의 대상이고 금액은 상한 — 승인·발행 여부는 회의 뒤 회의록·결과.",
                       "허가 신청·허가안은 착공·투자 확정이 아니다. 신청 이유에 신설·증설 낱말이 있으면 A, 나머지 허가 공고·제재 공고는 B. 규모·일정은 공고 원문과 회사로 확인.",
                       "첫 실행은 기준선(목록에만 남김). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}
 
