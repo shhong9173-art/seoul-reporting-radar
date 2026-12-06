@@ -174,6 +174,11 @@ class Run(unittest.TestCase):
         agenda = "2027년도 한국지방세연구원 출연안 등 3건을 원안 가결하였다는 보고가 있었으며, 10월 15일 경제산업위원장으로부터 경북-포스코 혁신성장 벤처펀드 출연안 등 8건을 원안 가결"
         self.assertFalse(w.hits(agenda, rx["포스코"])[1])
         self.assertTrue(w.hits("포스코 지방세 감면 연장 문제를 질의합니다", rx["포스코"])[1])
+        # 12-06 운영(울산시의회 11-23): 장소 이름 '자재야적장'은 사건이 아니다 — '야적되고·불법 야적'은 그대로
+        soil = "세입 추경에 보면 온산매립장에 임대 수입이 9400만 원 발생하는데요. 지금 임대를 어디에 주고 있죠? ○자원순환과장 권기태 S-OIL 샤힌프로젝트에 참여하는 현대건설에 자재야적장입니다."
+        self.assertFalse(w.hits(soil, rx["S-OIL"])[1])
+        self.assertTrue(w.hits("기아 오토랜드 인근 부지에 신차 2000대가 야적되고 있습니다", rx["기아"])[1])
+        self.assertTrue(w.hits("현대제철 당진제철소 슬래그 불법 야적장 문제", rx["현대제철"])[1])
         get, _ = fake({})
         doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None)
         body = "<p>세아제강을 저희가 2023년도에 시설보조금을 줬거든요. 그때는 MOU가 안 됐었습니까?</p>"

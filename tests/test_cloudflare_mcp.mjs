@@ -6151,6 +6151,9 @@ test('지방의회 회의록(council-minutes): 키 없으면 미설정(0건 아�
     checks: [{ source: '국회도서관 지방의회 회의록(CLIK)', status: 'ok', returned: 3, opened: 3 }],
     events: [{ id: it.id, tier: 'A', kind: '지방의회 회의록', company: '기아', council: '화성시의회', detectedAt: now,
       text: '화성시의회 제300회 본회의(20261020) 회의록 · 기아 대목 「…신차 2000대가 공장 시설로 허가받은 땅에 야적되고 있습니다. 불법 아닙니까?」 · 회의록 번호 CLIKC1(국회도서관 지방의정포털) · 의원 질의는 주장' }] };
+  // 12-06 운영: 장소 이름 '자재야적장'(울산시의회 S-OIL 매립장 임대 대목)은 '불법'이 아니다
+  doc.events.push({ id: 'clik:CLIKSOIL:S-OIL', tier: 'A', kind: '지방의회 회의록', company: 'S-OIL', council: '울산광역시의회', detectedAt: now,
+    text: '울산광역시의회 문화복지환경위원회(20261123) 회의록 · S-OIL 대목 「온산매립장에 임대 수입이 9400만 원 발생하는데요. ○자원순환과장 S-OIL 샤힌프로젝트에 참여하는 현대건설에 자재야적장입니다.」' });
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/council-minutes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', {}, opts);
   // 11-13 기자 결정: 지방의회 회의록은 한 단계 내려 B(수집기 등급 A는 kr_official council 구역에 그대로 보인다)
@@ -6159,6 +6162,7 @@ test('지방의회 회의록(council-minutes): 키 없으면 미설정(0건 아�
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hit = items.items.find((x) => x.id === 'clik:CLIKC1');
   assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must], ['기아', ['불법'], ['화성']]);
+  assert.deepEqual(items.items.find((x) => x.id === 'clik:CLIKSOIL:S-OIL').check.terms, ['의회']);
   assert.equal(hit.check.since, '2026-10-20');   // 11-30: 대조 시작일은 회의 날짜(감지 시각 아님)
   // 11-30: 필수 지명은 기사가 쓰는 줄임(화성시의회 → 화성), 보조금 대목은 '보조금'으로
   const { councilPlace } = await import('../cloudflare/digest.mjs');

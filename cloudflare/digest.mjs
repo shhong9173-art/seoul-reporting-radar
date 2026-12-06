@@ -1910,7 +1910,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (!recent(e.detectedAt)) continue;
     const t = String(e.text ?? '');
     // 11-30: 강원도의회 LS전선 대목은 '지방투자촉진보조금'인데 '감면'으로 찾았다 — 보조금이면 보조금으로
-    const word = /야적|불법|위반|행정처분/.test(t) ? '불법' : /오염|유출|악취/.test(t) ? '오염' : /보조금/.test(t) && !/감면|지방세/.test(t) ? '보조금'
+    // 12-06: '자재야적장'(장소 이름 — 울산시의회 S-OIL 매립장 임대 대목)은 불법이 아니다 — 야적 뒤에 '장'이 붙은 것은 뺀다
+    const word = /야적(?!장)|불법|위반|행정처분/.test(t) ? '불법' : /오염|유출|악취/.test(t) ? '오염' : /보조금/.test(t) && !/감면|지방세/.test(t) ? '보조금'
       : /감면|특혜|지방세|체납/.test(t) ? '감면' : /증설|신설/.test(t) ? '증설' : /이전|폐쇄|철수/.test(t) ? '폐쇄' : '의회';
     const council = councilPlace(e.council);
     // 11-13 기자 결정: 한 단계 내림(A→B, B→C). 그날 A 16건 중 7건이 포항시의회 회의록 발언이었고 단독감이 없었다(11-12 한정어업 건은 접음).
