@@ -317,6 +317,19 @@ class BondCommission(unittest.TestCase):
         w.run(now + dt.timedelta(days=2), doc2, get=get3, sleep=lambda s: None)
         self.assertFalse([c for c in calls3 if "usrfiles" in c or "MeetingNotices/422_" in c])
 
+    def test_many_old_doa_notices_do_not_push_out_seen_agendas_12_06(self):
+        # 12-06: 본 주소 80개 한도 — 행정청 옛 공고가 많으면 재무부 안건 주소가 밀려나 같은 PDF를 다시 받았다
+        old = "".join(f'<a href="MeetingNotices/422_{m:02d}-15-{y} SBC Meeting Posted Agenda.pdf">View Notice</a>'
+                      for y in range(2015, 2025) for m in range(1, 13))           # 120개
+        now = dt.datetime(2026, 10, 10, 7, 0, tzinfo=KST)
+        doc, pdfs = None, []
+        for day in range(6):
+            get, calls = fake({"pa1026-1"}, sbc_doa=old + SBC_DOA_HTML)
+            doc = w.run(now + dt.timedelta(days=day), doc, get=get, sleep=lambda s: None)
+            pdfs.append([c for c in calls if "usrfiles" in c or "MeetingNotices/422_" in c])
+        self.assertTrue(pdfs[0])                       # 첫 실행은 최근 2개를 목록용으로 읽는다
+        self.assertEqual(pdfs[2:], [[], [], [], []])   # 그 뒤로는 새 링크가 없으면 PDF를 다시 받지 않는다
+
     def test_old_meeting_agenda_is_list_only_and_old_doa_notice_not_downloaded(self):
         now = dt.datetime(2026, 11, 18, 7, 0, tzinfo=KST)
         prev = {"seen": {"lasbc": ["x"]}, "notices": [], "events": []}
