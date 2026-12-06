@@ -743,6 +743,35 @@ def feed_error_summary(checks):
             f"거절로 쉬는 매체 RSS {backoff}")
 
 
+# 12-06: 외신은 실행마다 점수 상위 60건만 남겨(global.json) 처음 본 시각을 그 60건에서만 이어 받았다 — 한 번 밖으로 밀렸다 돌아오면
+# 처음 본 시각이 새로 찍혀 pv magazine 「OCI Holdings signs long-term polysilicon supply deal」(12-02 게재)이 12-06에 처음 본 것으로,
+# 'S-Oil inaugurates €6.5-billion petrochemical complex'(12-01)가 12-05로 '게재 n일 뒤 — 외신 검색에 늦게 잡힘'이 붙고 레이더 새 항목이 됐다.
+# 주소·제목 글자 열쇠 → 처음 본 시각을 14일 남긴다(주소·제목은 이미 공개 global.json에 있는 값).
+FIRST_SEEN = Path("digests/global_first_seen.json")
+FIRST_SEEN_DAYS = 14
+
+
+def first_seen_keys(x):
+    """주소·제목 글자의 짧은 해시(기억표가 커지지 않게)."""
+    import hashlib
+    raw=[("u:",x.get("url") or ""),("t:",title_key(x.get("title","")))]
+    return [p+hashlib.sha1(v.encode()).hexdigest()[:16] for p,v in raw if v]
+
+
+def remember_first_seen(rows,previous,memory,stamp,now,*,keep_days=FIRST_SEEN_DAYS):
+    """rows에 firstSeen을 붙이고(지난 60건 → 기억표 → 이번) 새 기억표를 돌려준다."""
+    memory=memory if isinstance(memory,dict) else {}
+    seen_at={x.get("url"):x.get("firstSeen") for x in previous or [] if isinstance(x,dict) and x.get("firstSeen")}
+    for x in rows:
+        keys=first_seen_keys(x)
+        old=[t for t in [seen_at.get(x.get("url"))]+[memory.get(k) for k in keys] if isinstance(t,str) and t]
+        x["firstSeen"]=min(old) if old else stamp
+        for k in keys:
+            memory[k]=min(x["firstSeen"],memory.get(k) or x["firstSeen"])
+    cutoff=(now-timedelta(days=keep_days)).isoformat(timespec="seconds")
+    return {k:t for k,t in memory.items() if isinstance(t,str) and t>=cutoff}
+
+
 def unexpected_feed_error(category,is_global,error_type):
     GLOBAL_FEED_CHECKS.append({
         "category":category[:40],"globalFeed":True,
@@ -789,11 +818,15 @@ def main() -> None:
     if not unique:
         raise SystemExit("No translated global stories: previous news dataset preserved")
 
-    # 처음 본 시각(주소 기준)과 자동 보도 대조 낱말
+    # 처음 본 시각(주소·제목 기준 — 60건 밖으로 밀렸다 돌아와도 처음 본 때를 지킨다)과 자동 보도 대조 낱말
     stamp=datetime.now(KST).isoformat(timespec="seconds")
-    seen_at={x.get("url"):x.get("firstSeen") for x in previous_global if isinstance(x,dict) and x.get("firstSeen")}
+    try:
+        memory=json.loads(FIRST_SEEN.read_text(encoding="utf-8"))
+    except (OSError,ValueError):
+        memory={}
+    memory=remember_first_seen(unique,previous_global,memory,stamp,datetime.now(KST))
+    FIRST_SEEN.write_text(json.dumps(memory,ensure_ascii=False,indent=0,sort_keys=True),encoding="utf-8")
     for x in unique:
-        x["firstSeen"]=seen_at.get(x.get("url")) or stamp
         x["checkTerms"]=check_terms(x.get("koTitle",""),x.get("beatCompanies") or []) if x.get("beatCompanies") else []
         x["affiliateLead"]=affiliate_lead(x.get("beatCompanies") or [], x.get("articleText") or x.get("summary") or "", x.get("koSummary") or "",
                                          x.get("title") or "", x.get("koTitle") or "")

@@ -10,6 +10,28 @@ def item(title,url,score=70,published="2026-10-16T09:00:00+09:00",summary="Origi
     return {"title":title,"url":url,"globalScore":score,"published":published,"summary":summary}
 
 
+class FirstSeenMemory(unittest.TestCase):
+    def test_item_pushed_out_of_top60_keeps_its_first_seen_12_06(self):
+        from datetime import datetime, timedelta
+        now = datetime(2026, 12, 6, 5, 51, tzinfo=gc.KST)
+        oci = {"url": "https://www.pv-magazine.com/2026/12/02/oci", "title": "OCI Holdings signs long-term polysilicon supply deal"}
+        # 12-02 21:00 처음 봄 → 다음 실행에 60건 밖(지난 global.json에 없음) → 12-06에 다시 들어옴
+        mem = gc.remember_first_seen([dict(oci)], [], {}, "2026-12-02T21:00:00+09:00", now - timedelta(days=3))
+        rows = [dict(oci, url="https://news.google.com/rss/articles/x")]           # 다시 들어올 때 구글 뉴스 주소여도 제목으로
+        mem2 = gc.remember_first_seen(rows, [], mem, "2026-12-06T05:51:28+09:00", now)
+        self.assertEqual(rows[0]["firstSeen"], "2026-12-02T21:00:00+09:00")
+        self.assertEqual(len(mem2), 3)                                               # 주소 둘 + 제목 하나(해시 열쇠)
+        self.assertTrue(all(len(k) == 18 for k in mem2))
+        # 지난 60건에 있던 시각이 기억표보다 이르면 그것을 쓴다, 처음 보는 것은 지금
+        new = [{"url": "https://e/1", "title": "New"}]
+        gc.remember_first_seen(new, [{"url": "https://e/1", "firstSeen": "2026-12-05T00:00:00+09:00"}], {}, "2026-12-06T05:51:28+09:00", now)
+        self.assertEqual(new[0]["firstSeen"], "2026-12-05T00:00:00+09:00")
+        fresh = [{"url": "https://e/2", "title": "Fresh"}]
+        gc.remember_first_seen(fresh, [], mem2, "2026-12-06T05:51:28+09:00", now)
+        self.assertEqual(fresh[0]["firstSeen"], "2026-12-06T05:51:28+09:00")
+        # 14일 지난 기억은 지운다
+        self.assertEqual(gc.remember_first_seen([], [], {"u:0123456789abcdef": "2026-11-01T00:00:00+09:00"}, "x", now), {})
+
 class FeedErrorSummary(unittest.TestCase):
     def test_backoff_feeds_are_not_counted_as_search_errors_12_06(self):
         checks = [{"category": "Automotive News", "status": "transport_or_xml_error", "errorType": "BackoffAfterRefusal"},
