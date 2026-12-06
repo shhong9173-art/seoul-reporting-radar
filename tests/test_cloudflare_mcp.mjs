@@ -4630,6 +4630,13 @@ test('foreign-news translation /ingest/translate: bearer only, Workers AI langua
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: '{"texts":["a"]}' }), { MCP_ACCESS_TOKEN: TOKEN }, {})).status, 503);
   assert.equal(cleanOutput('제목: 「현대차, 美 공장 증설」\n설명'), '현대차, 美 공장 증설');
   assert.equal(cleanOutput('English only'), '');
+  // 12-06: 루이지애나 합작 제철소(Hyundai-POSCO)는 현대차가 아니라 현대제철 — 제목·요약 지시문 둘 다
+  const prompts = [];
+  const env2 = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding(), AI: { run: async (model, input) => { prompts.push(input.messages?.[0]?.content ?? ''); return { response: '현대제철·포스코 루이지애나 합작 제철소 부두에 4억달러 채권 승인. 항만청이 승인했다.' }; } } };
+  const post2 = (body) => worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), env2, {});
+  await post2({ texts: ['Port approves $400M dock financing for Hyundai-POSCO mill'] });
+  await post2({ kind: 'summary', texts: ['Hyundai-POSCO dock\n\nThe port approved $400M of bonds for a dock serving the Hyundai-POSCO Louisiana Steel mill in Ascension Parish.'] });
+  assert.ok(prompts.length >= 2 && prompts.every((p) => /Hyundai-POSCO·Hyundai-Posco Louisiana Steel→현대제철·포스코 루이지애나 합작 제철소/.test(p) && /Crucible Metals→크루서블 메탈스\(고려아연 미국 법인\)/.test(p)));
   // 요약(kind:'summary'): 언어 모델만, 번역 전용 모델로 대신하지 않는다
   const mtBefore = calls.filter((m) => m === MT_MODEL).length;
   const s1 = await (await post({ kind: 'summary', texts: ['Hyundai Alabama\n\nHyundai will invest $450m.', 'FAIL summary text'] })).json();
