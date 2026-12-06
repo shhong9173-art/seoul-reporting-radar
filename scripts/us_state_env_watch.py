@@ -22,7 +22,8 @@
   Hearing Hyundai Bonds」(12-02 특별 회의 공청회 — 현대제철 루이지애나 제철소 부두용 상한 4억 달러 수익채권)를 레이더가 못 봤고, 12-03
   경쟁지 [단독] 「현대제철·포스코 美 제철소, 부두 건설 탄력…항만청 5300억 채권 발행 승인」이 나왔다. robots.txt는 uploads를 막지 않는다
   (물음표 주소만 금지). 안건·공고 = 심의 대상(승인·발행 확정 아님), 금액은 상한.
-- 조지아 브라이언 카운티 의회(Bryan County Board of Commissioners) 안건·회의록(12-06 기자 '추천대로 계속'): 현대차 메타플랜트(HMGMA)·
+- 조지아 브라이언 카운티 의회(Bryan County Board of Commissioners) 안건·회의록(12-06 기자 '추천대로 계속' — 같은 날 GitHub에서 HTTP 403이라
+  꺼 둠, BC_ENABLED): 현대차 메타플랜트(HMGMA)·
   HL-GA 배터리 공장이 있는 메가사이트의 군. 2023~2025 안건·회의록에 메타플랜트 용수·하수 협약, 홍수터 관리 협약(JDA·HMGMA), 배상 협약
   (Indemnification Agreement)·측정소 양해각서, 고가 물탱크 비용 절반 부담 같은 줄이 실렸다. 군청 문서 목록(Granicus) 연도 폴더 화면의
   /home/showpublisheddocument/ 링크(robots.txt는 /scripts·/admin·*.asmx만 막는다). 군 문서에서는 'Hyundai Metaplant'·'Megasite'처럼
@@ -92,6 +93,10 @@ BC_DOC = re.compile(r'<a\b[^>]*href="(/home/showpublisheddocument/(\d+)(?:/\d+)?
 BC_MAX = 3
 BC_RECENT_DAYS = 100   # 회의록은 회의 한두 달 뒤 올라온다
 BC_SEEN_MAX = 400
+# 12-06 첫 실행(병합 직후 push 실행): GitHub 실행기에서 안건·회의록 목록 둘 다 HTTP 403(같은 주소를 Cloudflare Worker·기자 컴퓨터
+# 브라우저에서는 200) — 군청 사이트가 데이터센터 접속을 막는다. 막힘을 중계·다른 사용자 에이전트로 돌아가지 않는다(운영 원칙):
+# 매일 '실패'로 원천 상태만 어지럽히지 않게 꺼 둔다. 기자 컴퓨터 수집(local_browser)으로 옮길지는 기자 결정.
+BC_ENABLED = False
 # 군 문서는 법인 이름 없이 'Hyundai Metaplant'·'Megasite'·'Hyundai'로 적는 일이 많다(2024-05 회의록 'Hyundai Megasite', 2024-06 'Hyundai Metasite').
 # 다른 법인 이름이 붙은 'Hyundai'(트랜시스·글로비스·모비스·제철 등)와 길 이름은 뺀다 — 출입처 법인은 앞선 규칙(RULES)이 먼저 잡는다.
 BC_EXTRA = [("현대차", r"\bHYUNDAI\s+(?:META\s?PLANT|MEGA\s?SITE|META\s?SITE)\b|\bMEGA\s?SITE\b|\bHYUNDAI\b(?!\s*[-–]?\s*(?:TRANSYS|GLOVIS|MOBIS|STEEL|"
@@ -808,8 +813,10 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     sb_rows, sb_got, sb_check = louisiana_sbc(now, set(seen.get("lasbc") or []), get, sleep, first["lasbc"])
     sleep(PAUSE)
     ps_rows, ps_got, ps_check = port_south_louisiana(now, set(seen.get("posl") or []), get, sleep, first["posl"])
-    sleep(PAUSE)
-    bc_rows_, bc_got, bc_check = bryan_county(now, set(seen.get("bcboc") or []), get, sleep, first["bcboc"])
+    bc_rows_, bc_got, bc_check = [], [], None
+    if BC_ENABLED:
+        sleep(PAUSE)
+        bc_rows_, bc_got, bc_check = bryan_county(now, set(seen.get("bcboc") or []), get, sleep, first["bcboc"])
     sleep(PAUSE)
     as_rows, as_got, as_check = ascension_idb(now, set(seen.get("ascidb") or []), get, sleep, first["ascidb"])
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and x.get("id")}
@@ -819,7 +826,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     for src, rows, ok in (("ga", ga_rows, ga_check["status"] != "failed"), ("adem", ad_rows, ad_check["status"] == "ok"),
                           ("ldeq", ld_rows, ld_check["status"] == "ok"), ("gap", gp_rows, gp_check["status"] == "ok"),
                           ("laci", lc_rows, lc_check["status"] != "failed"), ("lasbc", sb_rows, sb_check["status"] != "failed"),
-                          ("posl", ps_rows, ps_check["status"] != "failed"), ("bcboc", bc_rows_, bc_check["status"] != "failed"),
+                          ("posl", ps_rows, ps_check["status"] != "failed"), ("bcboc", bc_rows_, bool(bc_check) and bc_check["status"] != "failed"),
                           ("ascidb", as_rows, as_check["status"] != "failed")):
         for x in rows:
             if x["id"] in known:
@@ -870,7 +877,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     notices = sorted((x for x in known.values() if str(x.get("lastSeen") or x.get("firstSeen")) >= keep_from),
                      key=lambda x: str(x.get("firstSeen")), reverse=True)[:300]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
-    checks = [ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check]
+    checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
             "notices": notices, "events": events,
@@ -879,7 +886,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                       "루이지애나 상공위원회 안건: 세제 감면(ITEP)·고용 인센티브 신청·변경 줄에 출입처 미국 법인 이름이 나온 것. 안건은 심의 대상이지 승인·투자 확정이 아니다. 금액 칸의 뜻(투자액·감면액)은 원문 표 머리로 확인.",
                       "루이지애나 채권위원회 안건(11-18): 번호 붙은 안건 줄에 출입처 미국 법인 이름(현대제철 루이지애나 등)이 나온 것. 안건은 심의 대상이고 금액은 상한(Not exceeding) — 승인·발행 여부는 회의 뒤 결과·회의록, 발행 주체는 주·항만 등 공공기관.",
                       "포트 오브 사우스 루이지애나(항만청) 이사회 안건·공고(12-06): 새 PDF에 출입처 미국 법인 이름이 나온 대목. 공청회·안건은 심의 대상이고 금액은 상한 — 승인·발행 여부는 회의 뒤 회의록·결과.",
-                      "조지아 브라이언 카운티 의회 안건·회의록(12-06): 현대차 메타플랜트 부지 군의 새 안건·회의록 PDF에 출입처 이름(군 문서의 'Hyundai Metaplant'·'Megasite' 포함)이 나온 대목. 안건은 심의 대상 — 의결·계약 확정은 회의록.",
+                      *(["조지아 브라이언 카운티 의회 안건·회의록(12-06): 현대차 메타플랜트 부지 군의 새 안건·회의록 PDF에 출입처 이름(군 문서의 'Hyundai Metaplant'·'Megasite' 포함)이 나온 대목. 안건은 심의 대상 — 의결·계약 확정은 회의록."] if BC_ENABLED else []),
                       "루이지애나 어센션 패리시 산업개발위원회(IDB) 안건(12-06): 현대제철·포스코 루이지애나 제철소 PILOT·채권을 맡는 공공 법인의 새 안건 PDF에 출입처 이름(패리시 문서의 'Hyundai'·'HPLS' 포함)이 나온 대목. 안건은 심의 대상이고 금액은 상한.",
                       "허가 신청·허가안은 착공·투자 확정이 아니다. 신청 이유에 신설·증설 낱말이 있으면 A, 나머지 허가 공고·제재 공고는 B. 규모·일정은 공고 원문과 회사로 확인.",
                       "첫 실행은 기준선(목록에만 남김). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}

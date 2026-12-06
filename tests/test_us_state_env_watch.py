@@ -241,7 +241,7 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok"])
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok"])
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
@@ -472,13 +472,22 @@ if __name__ == "__main__":
 
 
 class BryanCounty(unittest.TestCase):
-    """조지아 브라이언 카운티 의회 안건·회의록(12-06 기자 '추천대로 계속' — 현대차 메타플랜트 부지 군)."""
+    """조지아 브라이언 카운티 의회 안건·회의록(12-06 기자 '추천대로 계속' — 현대차 메타플랜트 부지 군). 같은 날 GitHub에서 403이라 운영은 꺼 둠."""
     def setUp(self):
-        self.orig = w.pdf_text
+        self.orig, self.enabled = w.pdf_text, w.BC_ENABLED
         w.pdf_text = lambda content: bc_pdf_text(content) if content.startswith(b"%PDF-bc:") else ""
+        w.BC_ENABLED = True
 
     def tearDown(self):
-        w.pdf_text = self.orig
+        w.pdf_text, w.BC_ENABLED = self.orig, self.enabled
+
+    def test_disabled_source_is_not_fetched_or_listed_12_06(self):
+        w.BC_ENABLED = False
+        get, calls = fake({"pa1026-1"})
+        doc = w.run(dt.datetime(2026, 12, 4, 7, 0, tzinfo=KST), None, get=get, sleep=lambda s: None)
+        self.assertFalse([c for c in calls if "bryancountyga" in c])
+        self.assertFalse([c for c in doc["checks"] if c["source"].startswith("조지아 브라이언")])
+        self.assertNotIn("bcboc", doc["seen"])
 
     def test_dates_kinds_and_beat_snippets(self):
         self.assertEqual([w.bc_date(t) for t in ("December 1, 2026 Agenda", "November 17-18, 2026 Workshop Agenda", "10-12-2021 Agenda", "Agenda")],
