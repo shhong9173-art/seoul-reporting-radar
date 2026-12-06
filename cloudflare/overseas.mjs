@@ -1584,16 +1584,16 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
     const where = [x.county ? `${x.county} County` : '', x.address ?? ''].filter(Boolean).join(' · ');
     out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.state} · ${x.company} · ${x.facility}${where ? `(${where})` : ''} · ${x.noticeType ?? '공고'}`
       + `${x.appNo ? ` · ${x.source === 'lasbc' ? '안건' : '신청'} ${x.appNo}` : ''}${x.week ? ` · 공고 주 ${x.week}` : x.posted ? ` · 게시 ${x.posted}` : ''}${x.deadline ? ` · 의견 마감 ${x.deadline}` : ''}`
-      + `${x.permit ? ` · 허가 ${x.permit}${x.fid ? `(시설 ${x.fid})` : ''}` : ''}${x.issued ? ` · 발급 ${x.issued}` : ''}${x.agenda ? ` · ${x.agenda}` : ''}${x.meeting ? ` · 회의 ${x.meeting}` : ''}${x.amount ? ` · ${['lasbc', 'posl', 'bcboc', 'ascidb'].includes(x.source) ? '금액' : '금액 칸 첫 값'} ${x.amount}` : ''}`);
+      + `${x.permit ? ` · 허가 ${x.permit}${x.fid ? `(시설 ${x.fid})` : ''}` : ''}${x.issued ? ` · 발급 ${x.issued}` : ''}${x.agenda ? ` · ${x.agenda}` : ''}${x.meeting ? ` · 회의 ${x.meeting}` : ''}${x.amount ? ` · ${['lasbc', 'posl', 'bcboc', 'ascidb'].includes(x.source) ? '금액' : x.source === 'tnsfb' ? '보조금' : '금액 칸 첫 값'} ${x.amount}` : ''}`);
     if (x.operation) out.push(`   작업: ${x.operation}`);
     if (x.title) out.push(`   문서: 「${x.title}」`);
-    if (x.reason) out.push(`   ${x.source === 'ga' ? '신청 이유' : ['laci', 'lasbc'].includes(x.source) ? '안건 줄' : ['posl', 'bcboc', 'ascidb'].includes(x.source) ? '대목' : '공고 본문 앞부분'}: 「${String(x.reason).slice(0, ['bcboc', 'ascidb'].includes(x.source) ? 420 : 300)}」`);
+    if (x.reason) out.push(`   ${x.source === 'ga' ? '신청 이유' : ['laci', 'lasbc'].includes(x.source) ? '안건 줄' : ['posl', 'bcboc', 'ascidb'].includes(x.source) ? '대목' : x.source === 'tnsfb' ? '사업 줄' : '공고 본문 앞부분'}: 「${String(x.reason).slice(0, ['bcboc', 'ascidb', 'tnsfb'].includes(x.source) ? 420 : 300)}」`);
     out.push(`   원문: ${x.url}${x.code ? ` (${x.code})` : ''}`);
     if ((x.docs ?? []).length) out.push(`   문서: ${x.docs.map((d) => `${d.label} ${d.url}`).join(' · ')}`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('조건에 맞는 공고 없음(첫 실행은 기준선, 조회 실패면 미확인).');
-  out.push('   검증 상태: 주 정부 공개 공고·허가 발급 목록·상공위원회·채권위원회 안건·항만청 이사회 안건·공고·카운티 의회 안건·회의록·패리시 산업개발위원회 안건(자동). 허가 신청·허가안·발급은 착공·투자 확정이 아니고, 상공위·채권위·항만청·카운티 의회·산업개발위 안건은 심의 대상(승인·발행·계약 아님, 채권 금액은 상한 — 카운티 의결은 회의록) — 규모·일정·금액 뜻은 원문(PDF·설명서)과 회사 확인. 계열사(현대트랜시스 등)는 출입처가 아니라 뺀다');
+  out.push('   검증 상태: 주 정부 공개 공고·허가 발급 목록·상공위원회·채권위원회 안건·항만청 이사회 안건·공고·카운티 의회 안건·회의록·패리시 산업개발위원회·주 기금위원회 안건(자동). 허가 신청·허가안·발급은 착공·투자 확정이 아니고, 상공위·채권위·항만청·카운티 의회·산업개발위·기금위 안건은 심의 대상(승인·발행·계약 아님, 채권 금액은 상한, 보조금은 일자리·투자 조건부 — 카운티 의결은 회의록) — 규모·일정·금액 뜻은 원문(PDF·설명서)과 회사 확인. 계열사(현대트랜시스 등)는 출입처가 아니라 뺀다');
   return out;
 }
 

@@ -32,6 +32,11 @@
   루이지애나 제철소(HPLS, 도널드슨빌 RiverPlex MegaPark)의 PILOT(재산세 대신 납부) 협약·수익채권(최대 58억 달러 승인 — 주 채권위 의견서)을
   맡는 공공 법인. 어센션 경제개발공사 사이트(ascensionedc.com, WordPress)의 IDB 회의 화면에 안건 PDF가 올라온다. robots.txt는 다 열려 있고
   Crawl-delay 10 — 요청 사이 10초. 패리시 문서에서는 'Hyundai'만 적어도 제철소 사업이라 이 원천만 홀로 쓴 'Hyundai'·'HPLS'를 현대제철로 본다.
+- 테네시 주 기금위원회(Tennessee State Funding Board) 안건·회의 공고(12-06): 주 경제개발부(ECD)의 FastTrack 보조금(직업훈련·경제개발·
+  기반시설)을 승인하는 회의. 2026-02-23 회의 공고에 「Korea Zinc Company, Limited and CRUCIBLE METALS, LLC – Clarksville … FastTrack
+  Economic Development Grant $45,000,000」(고려아연 미국 제련소)이 실렸다. 테네시에는 LG화학(클라크스빌 양극재)·한국타이어(클라크스빌)·
+  효성(멤피스 변압기) 공장도 있다. 감사원(comptroller.tn.gov, robots.txt 전체 허용) 일정 달력(지난달·이달·다음 달) → 기금위 회의 화면 →
+  /tsfb/documents/agendas/ 아래 PDF(안건·회의 공고; 수백 쪽짜리 회의 자료집은 받지 않음). 같은 회의·같은 회사는 한 줄.
 - 출입처 이름 규칙은 미국 OSHA 감시(us_osha_watch.RULES)와 같다 — 현대트랜시스 같은 계열사는 출입처가 아니다.
 - 첫 실행은 기준선(이벤트 없음, 목록에는 남김). 공고는 공개 문서라 그 자체로 단독이 아니다 — 허가 신청은 증설·신설 신호일 수 있어 회사 확인.
 - 결과는 기자 전용 저장소로만. 공개 로그는 건수만. 조회 실패는 0건이 아니라 미확인.
@@ -109,6 +114,17 @@ ASC_MAX = 2
 ASC_RECENT_DAYS = 60
 ASC_SEEN_MAX = 200
 ASC_EXTRA = [("현대제철", r"\bHPLS\b|\bHYUNDAI\b(?!\s*[-–]?\s*(?:TRANSYS|GLOVIS|MOBIS|WIA\b|POWER|ENGINEERING|E\s?&\s?C|CAPITAL|ROTEM|AUTOEVER))")]
+# 테네시 주 기금위원회(FastTrack 보조금) 안건·회의 공고(12-06)
+TN_SITE = "https://comptroller.tn.gov"
+TN_CAL = TN_SITE + "/office-functions/sgf/sgf-calendar.{ym}.html"
+TN_EVENT = re.compile(r'href="(/office-functions/sgf/sgf-calendar/(\d{4})/(\d{1,2})/(\d{1,2})/state-funding-board-meeting[^"/]*\.html)"', re.I)
+TN_PDF = re.compile(r'href="((?:https://(?:www\.)?comptroller\.tn\.gov)?/content/dam/cot/tsfb/documents/agendas/\d{4}/[^"]+?\.pdf)"', re.I)
+TN_PAST_DAYS = 45      # 회의가 이만큼 지난 회의 화면은 다시 열지 않는다
+TN_MAX = 3
+TN_SEEN_MAX = 300
+# 고려아연 미국 법인(크루서블 메탈스 — 2025-12 고려아연이 세운 미국 회사, 테네시 클라크스빌 제련소)
+TN_EXTRA = [("고려아연", r"\bCRUCIBLE\s+(?:METALS|ZINC)\b")]
+TN_GRANT = re.compile(r"((?:FastTrack\s+)?(?:Job Training Assistance|Economic Development|Infrastructure Development|Site Development)\s*(?:Grant|Loan)?)\s*\$\s?([\d,]{4,}(?:\.\d+)?)", re.I)
 # 12-06: 본 안건 주소를 80개만 남겼는데 행정청 게시판에는 2019년부터 회의 공고가 그보다 많다 — 밀려난 옛 공고가 실행마다 다시 '본 것'으로
 # 들어오며 재무부 안건 주소를 밀어내 같은 안건 PDF를 다시 받았다(최근 여덟 번 실행에 0~2개씩). 넉넉히 남긴다.
 LASBC_SEEN_MAX = 600
@@ -119,6 +135,7 @@ KEEP_DAYS = 180
 BEAT = [(ko, re.compile(rx, re.I)) for ko, rx in RULES]
 BC_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in BC_EXTRA]
 ASC_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in ASC_EXTRA]
+TN_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in TN_EXTRA]
 # 신청 이유에 신설·증설 낱말이 있으면 A(공장·라인 신설·생산 능력 확대 신호), 나머지 허가 공고는 B, 제재(동의명령)는 B
 A_WORDS = re.compile(r"\bconstruct\w*|\bexpan\w*|\bnew (?:facility|plant|line|building|production)|"
                      r"\bincreas\w* (?:in )?(?:capacity|production|throughput)|\bcapacity (?:increase|expansion)|\bgreenfield", re.I)
@@ -752,6 +769,99 @@ def ascension_idb(now, seen, get, sleep, first):
                        "pending": 0 if first else max(0, len(todo) - ASC_MAX), **({"error": "; ".join(failed[:3])} if failed else {})}
 
 
+# ---------- 테네시 주 기금위원회(FastTrack 보조금) 안건·회의 공고(12-06) ----------
+
+def tn_rows(text):
+    """안건 글에서 출입처 이름이 나온 사업 줄(줄 머리 '•'부터 다음 '•' 또는 이름 뒤 320자까지)과 그 안의 보조금 종류·금액. 회사마다 한 줄
+    (같은 회사 사업 줄이 여럿이면 세 줄까지 잇고 보조금은 모두)."""
+    t = re.sub(r"\s+", " ", text or "")
+    spans = {}
+    for ko, rx in TN_BEAT:
+        for m in rx.finditer(t):
+            if any(a <= m.start() < b for a, b in spans.get(ko, [])):
+                continue
+            bullet = t.rfind("•", max(0, m.start() - 120), m.start())     # 사업 줄 머리('•')부터 — 앞 사업의 금액이 섞이지 않게
+            st = bullet + 1 if bullet >= 0 else m.start()
+            seg = t[st: m.start() + 320]
+            cut = seg.find("•", m.start() - st + 5)
+            if bullet < 0:                      # 표 모양(회사·장소·종류·금액 칸) — 이름 뒤 첫 금액까지만(다음 회사 칸이 섞이지 않게)
+                amt = re.search(r"\$\s?[\d,]{4,}(?:\.\d+)?", seg)
+                cut = amt.end() if amt else cut
+            spans.setdefault(ko, []).append((st, st + (cut if cut > 0 else len(seg))))
+    out = []
+    for ko, sp in spans.items():
+        segs = [t[a:b].strip(" •") for a, b in sorted(sp)]
+        grants = [f"{g.strip()} ${amt}" for seg in segs for g, amt in TN_GRANT.findall(seg)]
+        out.append({"company": ko, "snippet": " … ".join(segs[:3]), "amount": " · ".join(dict.fromkeys(grants)) or None})
+    return out
+
+
+def tn_months(now):
+    first = now.date().replace(day=1)
+    prev = (first - dt.timedelta(days=1)).replace(day=1)
+    nxt = (first + dt.timedelta(days=32)).replace(day=1)
+    return [d.strftime("%Y-%m") for d in (prev, first, nxt)]
+
+
+def tn_funding_board(now, seen, get, sleep, first):
+    """일정 달력(지난달·이달·다음 달)의 기금위 회의 화면에서 안건·회의 공고 PDF. 새 PDF는 한 실행에 3개까지. 첫 실행은 기준선(최근 1개만 읽음)."""
+    src = "테네시 주 기금위원회 안건(FastTrack 보조금)"
+    events, failed = {}, []
+    for ym in tn_months(now):
+        try:
+            r = get(TN_CAL.format(ym=ym), headers=UA, timeout=40)
+            if r.status_code != 200:
+                raise RuntimeError(f"HTTP {r.status_code}")
+            for path, y, mo, d in TN_EVENT.findall(r.text):
+                events.setdefault(path, dt.date(int(y), int(mo), int(d)).isoformat())
+        except Exception as e:  # noqa: BLE001
+            failed.append(f"달력 {ym}:{type(e).__name__ if not isinstance(e, RuntimeError) else e}")
+        sleep(PAUSE)
+    if len(failed) == 3:
+        return [], [], {"source": src, "status": "failed", "returned": 0, "error": "; ".join(failed)}
+    since = (now.date() - dt.timedelta(days=TN_PAST_DAYS)).isoformat()
+    pdfs = {}
+    for path, day in sorted(events.items(), key=lambda x: x[1], reverse=True):
+        if day < since:
+            continue
+        try:
+            r = get(TN_SITE + path, headers=UA, timeout=40)
+            if r.status_code != 200:
+                raise RuntimeError(f"HTTP {r.status_code}")
+            for href in TN_PDF.findall(r.text):
+                u = href if href.startswith("http") else TN_SITE + href
+                pdfs.setdefault(u.replace("://www.", "://"), day)
+        except Exception as e:  # noqa: BLE001
+            failed.append(f"회의 {day}:{type(e).__name__ if not isinstance(e, RuntimeError) else e}")
+        sleep(PAUSE)
+    # 최근 회의부터, 같은 회의는 안건을 회의 공고보다 먼저(같은 회사 줄은 먼저 읽은 문서 이름으로 남는다)
+    todo = sorted([(u, day) for u, day in pdfs.items() if u not in seen], key=lambda x: (x[1], "notice" not in x[0].lower(), x[0]), reverse=True)
+    pick = todo[:1] if first else todo[:TN_MAX]
+    got = [u for u, _ in todo] if first else [u for u, _ in pick]
+    rows = []
+    for u, day in pick:
+        sleep(PAUSE)
+        try:
+            d = get(u, headers=UA, timeout=90)
+            if d.status_code != 200 or not d.content[:5].startswith(b"%PDF"):
+                raise RuntimeError(f"HTTP {d.status_code}")
+            try:
+                text = pdf_text(d.content)
+            except Exception:  # noqa: BLE001
+                text = ""
+            kind = "회의 공고" if re.search(r"notice", u.rsplit("/", 1)[1], re.I) else "안건"
+            for x in tn_rows(text):
+                rows.append({"id": f"tnsfb:{day}:{x['company']}", "source": "tnsfb", "state": "테네시", "company": x["company"],
+                             "facility": "Tennessee State Funding Board", "meeting": day, "agenda": kind, "amount": x["amount"],
+                             "noticeType": "주 기금위원회 안건(FastTrack 보조금)", "operation": "", "reason": x["snippet"], "url": u})
+        except Exception as e:  # noqa: BLE001
+            failed.append(f"{u.rsplit('/', 1)[1][:40]}:{type(e).__name__ if not isinstance(e, RuntimeError) else e}")
+            if not first:
+                got = [g for g in got if g != u]
+    return rows, got, {"source": src, "status": "partial" if failed else "ok", "returned": len(pick),
+                       "pending": 0 if first else max(0, len(todo) - TN_MAX), **({"error": "; ".join(failed[:3])} if failed else {})}
+
+
 # ---------- 합치기 ----------
 
 def tier_of(x):
@@ -759,7 +869,7 @@ def tier_of(x):
         return "B"
     if x["source"] == "gap":   # 대형 신·증설 허가(PSD/NSR)는 A, 그 밖의 발급·변경은 B
         return "A" if re.search(r"PSD|NSR", x.get("permitType") or "") else "B"
-    if x["source"] in ("laci", "lasbc", "posl", "bcboc", "ascidb"):
+    if x["source"] in ("laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb"):
         return "B"
     return "A" if A_WORDS.search(f"{x.get('reason') or ''} {x.get('noticeType') or ''}") else "B"
 
@@ -780,6 +890,9 @@ def line(x):
     if x["source"] == "ascidb":
         return (f"루이지애나 어센션 패리시 산업개발위원회(IDB) 안건({x.get('meeting') or '날짜 미확인'}) 「{x.get('title') or ''}」"
                 + (f" · 금액 {x['amount']}" if x.get("amount") else "") + f" · 대목 「{x['reason'][:420]}」")
+    if x["source"] == "tnsfb":
+        return (f"테네시 주 기금위원회 {x.get('agenda') or '안건'}({x.get('meeting') or '날짜 미확인'} 회의)"
+                + (f" · 보조금 {x['amount']}" if x.get("amount") else "") + f" · 사업 줄 「{x['reason'][:360]}」")
     if x["source"] == "laci":
         return (f"루이지애나 상공위원회 안건({x.get('meeting') or '회의일 미확인'}) · 신청 {x['appNo']}"
                 + (f" · 금액 칸 첫 값 {x['amount']}" if x.get("amount") else "") + f" · 줄 「{x['reason'][:200]}」")
@@ -799,7 +912,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     prev = previous or {}
     stamp = now.isoformat(timespec="seconds")
     seen = prev.get("seen") or {}
-    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl", "bcboc", "ascidb")}
+    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb")}
     ga_rows, ga_got, ga_check = georgia(now, set(seen.get("ga") or []), get, sleep)
     sleep(PAUSE)
     ad_rows, ad_check = adem(get, sleep)
@@ -819,6 +932,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
         bc_rows_, bc_got, bc_check = bryan_county(now, set(seen.get("bcboc") or []), get, sleep, first["bcboc"])
     sleep(PAUSE)
     as_rows, as_got, as_check = ascension_idb(now, set(seen.get("ascidb") or []), get, sleep, first["ascidb"])
+    sleep(PAUSE)
+    tn_rows_, tn_got, tn_check = tn_funding_board(now, set(seen.get("tnsfb") or []), get, sleep, first["tnsfb"])
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and x.get("id")}
     events = [e for e in prev.get("events") or [] if isinstance(e, dict)]
     have = {e["id"] for e in events}
@@ -827,7 +942,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                           ("ldeq", ld_rows, ld_check["status"] == "ok"), ("gap", gp_rows, gp_check["status"] == "ok"),
                           ("laci", lc_rows, lc_check["status"] != "failed"), ("lasbc", sb_rows, sb_check["status"] != "failed"),
                           ("posl", ps_rows, ps_check["status"] != "failed"), ("bcboc", bc_rows_, bool(bc_check) and bc_check["status"] != "failed"),
-                          ("ascidb", as_rows, as_check["status"] != "failed")):
+                          ("ascidb", as_rows, as_check["status"] != "failed"), ("tnsfb", tn_rows_, tn_check["status"] != "failed")):
         for x in rows:
             if x["id"] in known:
                 known[x["id"]]["lastSeen"] = stamp
@@ -837,13 +952,14 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
             # 발급 허가는 기준선 뒤 처음 보인 번호라도 발급일이 오래됐으면(목록 정리·검색 낱말 변경) 목록에만 남긴다
             stale = src == "gap" and not (x.get("issued") and x["issued"] >= recent_from)
             # 채권위 안건은 회의일이 30일 넘게 지난 것(늦게 올라온 옛 안건)은 목록에만
-            stale = stale or (src in ("lasbc", "posl", "ascidb") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
+            stale = stale or (src in ("lasbc", "posl", "ascidb", "tnsfb") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
             if not base and ok and not stale and x["id"] not in have:
                 tier = tier_of(x)
                 kind = ("주 환경청 제재 공고" if x.get("noticeType") == "동의명령(제재)" else "주 대기 허가 발급" if src == "gap"
                         else "주 상공위원회 안건" if src == "laci" else "주 채권위원회 안건" if src == "lasbc"
                         else "항만청 이사회 안건·공고" if src == "posl" else "카운티 의회 안건·회의록" if src == "bcboc"
-                        else "패리시 산업개발위원회 안건" if src == "ascidb" else "주 환경청 허가·공고")
+                        else "패리시 산업개발위원회 안건" if src == "ascidb" else "주 기금위원회 안건(보조금)" if src == "tnsfb"
+                        else "주 환경청 허가·공고")
                 events.append({"id": x["id"], "kind": kind,
                                "tier": tier, "company": x["company"], "state": x["state"], "detectedAt": stamp, "url": x["url"],
                                "text": line(x) + (" — 대형 신·증설 허가(PSD/NSR)" if src == "gap" and tier == "A"
@@ -854,6 +970,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                                   else " · 항만청 이사회 공개 안건·공고(심의 대상 — 채권 승인·발행 확정 아님, 금액은 상한, 발행 주체는 항만청)" if src == "posl"
                                   else " · 카운티 의회 공개 안건·회의록(안건은 심의 대상 — 의결·계약 확정은 회의록, 금액 뜻은 원문 문맥으로)" if src == "bcboc"
                                   else " · 패리시 산업개발위원회 공개 안건(심의 대상 — PILOT·채권 승인·발행 확정 아님, 금액은 상한·원문 문맥으로)" if src == "ascidb"
+                                  else " · 주 기금위원회 공개 안건(심의 대상 — 승인은 회의 뒤 회의록, 보조금은 일자리·투자 조건부)" if src == "tnsfb"
                                   else " · 주 정부 공개 공고(허가 신청≠착공·투자 확정)")})
                 have.add(x["id"])
     # 목록 원천은 처음 정상으로 읽은 실행이 기준선 — 실패한 실행으로 기준선을 잡으면 다음 실행에 기존 공고가 모두 새것으로 뜬다
@@ -871,13 +988,15 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
         new_seen["bcboc"] = list(dict.fromkeys(list(seen.get("bcboc") or []) + bc_got))[-BC_SEEN_MAX:]
     if seen.get("ascidb") or as_got:
         new_seen["ascidb"] = list(dict.fromkeys(list(seen.get("ascidb") or []) + as_got))[-ASC_SEEN_MAX:]
+    if seen.get("tnsfb") or tn_got:
+        new_seen["tnsfb"] = list(dict.fromkeys(list(seen.get("tnsfb") or []) + tn_got))[-TN_SEEN_MAX:]
     if not ga_got and not seen.get("ga") and ga_check["status"] == "failed":
         new_seen.pop("ga", None)
     keep_from = (now - dt.timedelta(days=KEEP_DAYS)).isoformat()
     notices = sorted((x for x in known.values() if str(x.get("lastSeen") or x.get("firstSeen")) >= keep_from),
                      key=lambda x: str(x.get("firstSeen")), reverse=True)[:300]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
-    checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check) if c]
+    checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, tn_check) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
             "notices": notices, "events": events,
@@ -888,6 +1007,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                       "포트 오브 사우스 루이지애나(항만청) 이사회 안건·공고(12-06): 새 PDF에 출입처 미국 법인 이름이 나온 대목. 공청회·안건은 심의 대상이고 금액은 상한 — 승인·발행 여부는 회의 뒤 회의록·결과.",
                       *(["조지아 브라이언 카운티 의회 안건·회의록(12-06): 현대차 메타플랜트 부지 군의 새 안건·회의록 PDF에 출입처 이름(군 문서의 'Hyundai Metaplant'·'Megasite' 포함)이 나온 대목. 안건은 심의 대상 — 의결·계약 확정은 회의록."] if BC_ENABLED else []),
                       "루이지애나 어센션 패리시 산업개발위원회(IDB) 안건(12-06): 현대제철·포스코 루이지애나 제철소 PILOT·채권을 맡는 공공 법인의 새 안건 PDF에 출입처 이름(패리시 문서의 'Hyundai'·'HPLS' 포함)이 나온 대목. 안건은 심의 대상이고 금액은 상한.",
+                      "테네시 주 기금위원회 안건·회의 공고(12-06): 주 경제개발부 FastTrack 보조금 사업 줄에 출입처 이름(고려아연 미국 법인 크루서블 메탈스 포함)이 나온 것. 안건은 심의 대상이고 보조금은 일자리·투자 조건부.",
                       "허가 신청·허가안은 착공·투자 확정이 아니다. 신청 이유에 신설·증설 낱말이 있으면 A, 나머지 허가 공고·제재 공고는 B. 규모·일정은 공고 원문과 회사로 확인.",
                       "첫 실행은 기준선(목록에만 남김). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}
 
