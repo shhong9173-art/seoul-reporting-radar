@@ -65,6 +65,8 @@
   필요하고, 신청은 달마다 공청회 공고(Habitat Notice)와 위원회 안건(VMRC Final Agenda)에 신청인 이름으로 오른다. 일정 화면(calendar.shtm)의
   링크에서 최근 공고·안건(HTML)을 한 실행에 3개까지 열어 출입처 이름이 나온 단락(신청인·VMRC 번호·공사 설명)만. robots.txt는 실행마다 다시 읽어
   이 수집기와 AI 수집기(ClaudeBot·anthropic-ai·Claude-Web 등)를 막으면 읽지 않는다(probes에만). 허가 신청은 착공 확정이 아니다.
+- 버지니아 경제개발청(VEDP) 보도자료(12-07): vedp.org/news-releases 첫 화면 글의 주소 이름(press-release/2025-12/ls-cable-system-chesapeake)·
+  제목에 출입처 이름이 나온 것 — 2025-12 LS전선 체서피크 두 번째 사업(약 6.9억달러) 발표가 여기 실렸다. robots.txt는 위와 같이 실행마다 확인.
 - 미국 주 대량 해고 신고(WARN) 목록(12-07): 앨라배마(workforce.alabama.gov/warn-list — robots.txt는 /wp-content/uploads/만 막음)·
   테네시(tn.gov WARN and Closure/Layoff Reports 표)·캘리포니아(EDD 'Latest WARN report' 엑셀 — 현대차·기아 미국 법인과 한화큐셀 미국 본사가
   있다, zipfile로 읽음). 표의 머리 칸(회사·신고일·도시/카운티·대상 인원·시행일·종류)으로
@@ -1254,6 +1256,71 @@ def va_mrc(now, seen, get, sleep, first):
     return rows, got, check
 
 
+# ---------- 버지니아 경제개발청(VEDP) 보도자료(12-07) ----------
+VAEDP_SITE = "https://www.vedp.org"
+VAEDP_LIST = VAEDP_SITE + "/news-releases"
+VAEDP_POST = re.compile(r'href=["\']((?:https?://(?:www\.)?vedp\.org)?/press-release/(\d{4})-(\d{2})/([a-z0-9-]+))/?["\']', re.I)
+VAEDP_DAY = re.compile(r"\b(\d{2})\.(\d{2})\.(\d{4})\b")
+
+
+def vaedp_posts(page):
+    """목록 → [(게시일, 'YYYY-MM/주소 이름', 제목)]. 제목은 링크 글(없으면 주소 이름). 날짜는 'MM.DD.YYYY'(주소의 해·달과 맞는 것) —
+    화면이 날짜를 제목 앞에 두는지 뒤에 두는지는 첫 글로 정하고(앞 글의 날짜를 잡지 않게), 못 찾으면 주소의 달 첫날."""
+    t = page or ""
+    found = []
+    for m in VAEDP_POST.finditer(t):
+        end = t.find("</a>", m.end())
+        found.append((m, end if 0 <= end - m.end() < 1500 else -1))
+    plain = lambda a, b: re.sub(r"<[^>]+>", " ", t[a:b])   # noqa: E731
+
+    def dates(seg, y, mo):
+        return [f"{c}-{a}-{b}" for a, b, c in VAEDP_DAY.findall(seg) if c == y and a == mo]
+    before_first = bool(found) and bool(dates(plain(max(0, found[0][0].start() - 400), found[0][0].start()), found[0][0].group(2), found[0][0].group(3)))
+    out = {}
+    for i, (m, end) in enumerate(found):
+        y, mo, slug = m.group(2), m.group(3), m.group(4).lower()
+        key = f"{y}-{mo}/{slug}"
+        inner = tidy(re.sub(r"<[^>]+>", " ", t[t.find(">", m.end()) + 1:end])) if end > 0 else ""
+        if before_first:
+            lo = max(found[i - 1][1] if i and found[i - 1][1] > 0 else 0, m.start() - 400)
+            got = dates(plain(lo, m.start()), y, mo)[-1:]
+        else:
+            hi = min(found[i + 1][0].start() if i + 1 < len(found) else len(t), (end if end > 0 else m.end()) + 800)
+            got = dates(plain(end if end > 0 else m.end(), hi), y, mo)[:1]
+        day = (got or [f"{y}-{mo}-01"])[0]
+        if key not in out or (inner and not out[key][1]):
+            out[key] = (day, inner)
+    return [(day, key, title or key.split("/", 1)[1].replace("-", " ")) for key, (day, title) in out.items()]
+
+
+def va_edp_news(get, sleep):
+    src = "버지니아 경제개발청(VEDP) 보도자료"
+    ok, why, delay = robots_allows(get, VAEDP_SITE, ("/news-releases", "/press-release/2026-01/x"))
+    if ok is False:
+        return [], {"source": src, "status": "blocked", "returned": 0, "error": why}
+    if ok is None:
+        return [], {"source": src, "status": "failed", "returned": 0, "error": why}
+    try:
+        sleep(max(PAUSE, min(delay, 20)))
+        r = get(VAEDP_LIST, headers=UA, timeout=40)
+        if r.status_code == 403:
+            return [], {"source": src, "status": "blocked", "returned": 0, "error": "HTTP 403"}
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        posts = vaedp_posts(r.text)
+        if not posts:
+            raise RuntimeError("글 목록 0줄 — 형식 바뀜일 수 있음")
+    except Exception as e:  # noqa: BLE001
+        return [], {"source": src, "status": "failed", "returned": 0, "error": type(e).__name__ if not isinstance(e, RuntimeError) else str(e)}
+    rows = []
+    for day, key, title in posts:
+        company = next((k for k, rx in BEAT if rx.search(f"{key.split('/', 1)[1].replace('-', ' ')} {title}")), None)
+        if company:
+            rows.append({"id": f"vaedp:{key}", "source": "vaedp", "state": "버지니아", "company": company, "facility": title[:160], "posted": day,
+                         "noticeType": "주 경제개발청 보도자료", "operation": "", "reason": title, "url": f"{VAEDP_SITE}/press-release/{key}"})
+    return rows, {"source": src, "status": "ok", "returned": len(posts)}
+
+
 # ---------- 미국 주 대량 해고 신고(WARN) 목록(12-07) ----------
 # 대량 해고·공장 폐쇄 60일 전 신고(연방 WARN Act). 주 정부가 공개 표로 올린다 — SK배터리 조지아 958명 감원(2026-03)도 WARN 신고로 알려졌다.
 # 출입처 미국 법인 이름(us_osha_watch.RULES + 크루서블 메탈스)이 '회사' 칸에 있는 줄만. 앨라배마는 2009년 이후 목록에 출입처 이름이 없었다(12-07 확인).
@@ -1641,7 +1708,7 @@ def tier_of(x):
         return "B"
     if x["source"] == "gap":   # 대형 신·증설 허가(PSD/NSR)는 A, 그 밖의 발급·변경은 B
         return "A" if re.search(r"PSD|NSR", x.get("permitType") or "") else "B"
-    if x["source"] in ("laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "ledn", "alcom", "gagov", "tnecd"):
+    if x["source"] in ("laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "ledn", "alcom", "gagov", "tnecd", "vaedp"):
         return "B"
     if x["source"] in WARN_KEYS:   # 출입처 미국 공장 감원·폐쇄 신고 — 직접 변화
         return "A"
@@ -1688,6 +1755,8 @@ def line(x):
                 + (f" · 의견 마감 {x['deadline']}" if x.get("deadline") else ""))
     if x["source"] == "tnecd":
         return f"테네시 경제개발부(TNECD) 소식({x.get('posted') or '게시일 미확인'}) 「{x['reason'][:300]}」"
+    if x["source"] == "vaedp":
+        return f"버지니아 경제개발청(VEDP) 보도자료({x.get('posted') or '게시일 미확인'}) 「{x['reason'][:300]}」"
     if x["source"] == "gagov":
         return f"조지아 주지사 보도자료({x.get('posted') or '게시일 미확인'}) 「{x['reason'][:300]}」"
     if x["source"] == "alcom":
@@ -1712,7 +1781,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     prev = previous or {}
     stamp = now.isoformat(timespec="seconds")
     seen = prev.get("seen") or {}
-    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "tdec", "ledn", "alcom", "gagov", "tnecd", "lacup", "mvn", "vamrc", *WARN_KEYS)}
+    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "tdec", "ledn", "alcom", "gagov", "tnecd", "lacup", "mvn", "vamrc", "vaedp", *WARN_KEYS)}
     ga_rows, ga_got, ga_check = georgia(now, set(seen.get("ga") or []), get, sleep)
     sleep(PAUSE)
     ad_rows, ad_check = adem(get, sleep)
@@ -1765,12 +1834,14 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     sleep(PAUSE)
     va_rows, va_got, va_check = va_mrc(now, set(seen.get("vamrc") or []), get, sleep, first["vamrc"])
     sleep(PAUSE)
+    ve_rows, ve_check = va_edp_news(get, sleep)
+    sleep(PAUSE)
     wn_rows, wn_checks, wn_probes = warn_notices(now, get, sleep)
     for k, v in wn_probes.items():
         probes[k] = {"at": stamp, **v}
     wn_ok = {k for k, *_ in WARN_PAGES if any(c.get("key") == k and c["status"] == "ok" for c in wn_checks)}
     # 12-06: 새 원천이 GitHub 실행기에서 막히면(HTTP 403) 원천 상태 경고 대신 probes에 남긴다(우회 안 함, 열리는 날 수집)
-    for key, c in (("lacup", lu_check), ("mvn", mv_check), ("vamrc", va_check)):
+    for key, c in (("lacup", lu_check), ("mvn", mv_check), ("vamrc", va_check), ("vaedp", ve_check)):
         if c["status"] == "blocked":
             probes[key] = {"at": stamp, "result": c.get("error") or "막힘", "label": c["source"]}
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and x.get("id")}
@@ -1786,7 +1857,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
         # 테네시 TDEC 화면에는 몇 달 지난 공고도 남는다 — 게시일이 45일 넘은 것(보관 기간이 지나 다시 보인 옛 공고)은 목록에만
         # 앨라배마 글 날짜는 목록의 날짜 줄(없으면 주소 달의 첫날) — 넉넉히 40일
         stale = stale or (src == "tnecd" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=30)).isoformat())
-        stale = stale or (src == "gagov" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=30)).isoformat())
+        stale = stale or (src in ("gagov", "vaedp") and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=30)).isoformat())
         stale = stale or (src == "alcom" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=40)).isoformat())
         stale = stale or (src == "ledn" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=LED_RECENT_DAYS)).isoformat())
         stale = stale or (src == "tdec" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=TDEC_RECENT_DAYS)).isoformat())
@@ -1802,7 +1873,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                 else "주 상공위원회 안건" if src == "laci" else "주 채권위원회 안건" if src == "lasbc"
                 else "항만청 이사회 안건·공고" if src == "posl" else "카운티 의회 안건·회의록" if src == "bcboc"
                 else "패리시 산업개발위원회 안건" if src == "ascidb" else "주 기금위원회 안건(보조금)" if src == "tnsfb"
-                else "주 경제개발청 보도자료" if src in ("ledn", "alcom", "gagov", "tnecd")
+                else "주 경제개발청 보도자료" if src in ("ledn", "alcom", "gagov", "tnecd", "vaedp")
                 else "주 연안 이용 허가 공고" if src == "lacup" else "미 공병대 허가 신청 공고" if src == "mvn"
                 else "주 해양자원위원회 허가 공고·안건" if src == "vamrc"
                 else "미국 주 대량 해고 신고(WARN)" if src in WARN_KEYS
@@ -1818,7 +1889,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                    else " · 카운티 의회 공개 안건·회의록(안건은 심의 대상 — 의결·계약 확정은 회의록, 금액 뜻은 원문 문맥으로)" if src == "bcboc"
                    else " · 패리시 산업개발위원회 공개 안건(심의 대상 — PILOT·채권 승인·발행 확정 아님, 금액은 상한·원문 문맥으로)" if src == "ascidb"
                    else " · 주 기금위원회 공개 안건(심의 대상 — 승인은 회의 뒤 회의록, 보조금은 일자리·투자 조건부)" if src == "tnsfb"
-                   else " · 주 정부 보도자료(공식 발표 — 국내 보도 여부는 보도 대조로)" if src in ("ledn", "alcom", "gagov", "tnecd")
+                   else " · 주 정부 보도자료(공식 발표 — 국내 보도 여부는 보도 대조로)" if src in ("ledn", "alcom", "gagov", "tnecd", "vaedp")
                    else " · 주 연안관리국 공개 공고(연안 이용 허가 신청 — 허가·착공 확정 아님, 의견 마감 뒤 결정)" if src == "lacup"
                    else " · 미 육군 공병대 공개 공고(습지·수로 공사 허가 신청 — 허가·착공 확정 아님, 의견 마감 뒤 결정)" if src == "mvn"
                    else " · 주 해양자원위원회 공개 공고·안건(습지·수면 이용 허가 신청 — 허가·착공 확정 아님, 위원회 결정은 회의록)" if src == "vamrc"
@@ -1834,6 +1905,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                           ("alcom", al_rows, al_check["status"] == "ok"), ("gagov", gg_rows, gg_check["status"] == "ok"),
                           ("tnecd", te_rows, te_check["status"] == "ok"), ("lacup", lu_rows, lu_check["status"] == "ok"),
                           ("mvn", mv_rows, mv_check["status"] in ("ok", "partial")), ("vamrc", va_rows, va_check["status"] in ("ok", "partial")),
+                          ("vaedp", ve_rows, ve_check["status"] == "ok"),
                           *((k, [x for x in wn_rows if x["source"] == k], k in wn_ok) for k in WARN_KEYS)):
         for x in rows:
             if x["id"] in known:
@@ -1861,7 +1933,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     if td_prev or td_check.get("okPages"):
         new_seen["tdec"] = sorted(td_prev | set(td_check.get("okPages") or []))
     for k, c in (("adem", ad_check), ("ldeq", ld_check), ("gap", gp_check), ("ledn", le_check), ("alcom", al_check), ("gagov", gg_check), ("tnecd", te_check),
-                 ("lacup", lu_check)):
+                 ("lacup", lu_check), ("vaedp", ve_check)):
         if seen.get(k) or c["status"] == "ok":
             new_seen[k] = True
     if seen.get("laci") or lc_got:
@@ -1890,7 +1962,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                      key=lambda x: str(x.get("firstSeen")), reverse=True)[:300]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
     checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, td_check if td_check["status"] != "blocked" else None, le_check, al_check, gg_check, te_check, tn_check,
-                                  *(c for c in (lu_check, mv_check, va_check) if c["status"] != "blocked"), *wn_checks) if c]
+                                  *(c for c in (lu_check, mv_check, va_check, ve_check) if c["status"] != "blocked"), *wn_checks) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
             "notices": notices, "events": events, **({"probes": probes} if probes else {}),
@@ -1910,6 +1982,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                       "루이지애나 연안관리국(DCE) 공고(12-06): 연안 이용 허가(CUP)·연방 사업 일치성·준수·공청회 공고 단락에 출입처 이름(루이지애나 문서의 'Hyundai'·'HPLS'·'RiverPlex' 포함)이 나온 것. 허가 신청은 착공 확정이 아니다. 공고일 45일 넘은 것은 목록에만.",
                       "미 육군 공병대 뉴올리언스 지구(USACE MVN) 허가 신청 공고(12-06): 새 공고 본문(신청인·위치·공사 설명)에 출입처 이름(위와 같은 루이지애나 낱말 포함)이 나온 것. 습지 매립·준설·부두(Section 404·10) 허가 신청 — 허가·착공 확정 아님. 게시 45일 넘은 것은 목록에만. GitHub 실행기에서 막히는 날(HTTP 403)은 probes에만 남긴다(우회 안 함).",
                       "버지니아 해양자원위원회(VMRC) 습지·수면 허가 공고·위원회 안건(12-07): LS전선 미국 법인(LS GreenLink USA) 체서피크 해저케이블 공장·부두처럼 강·습지 공사 허가 신청 단락에 출입처 이름이 나온 것. 허가 신청은 착공 확정이 아니고 위원회 결정은 회의록. robots.txt가 이 수집기·AI 수집기를 막으면 읽지 않는다(probes에만). 회의일 30일 넘은 것은 목록에만.",
+                      "버지니아 경제개발청(VEDP) 보도자료(12-07): 목록 첫 화면 글의 주소 이름·제목에 출입처 이름(LS전선 'LS Cable'·'LS GreenLink')이 나온 것. 게시 30일 넘은 글은 목록에만. robots.txt가 이 수집기·AI 수집기를 막으면 읽지 않는다.",
                       "미국 주 대량 해고 신고(WARN, 12-07): 앨라배마·테네시 주 정부 WARN 공개 표와 캘리포니아 WARN 엑셀(조지아는 표 대부분을 화면이 나중에 불러와 뺌, 버지니아는 robots.txt가 AI 수집기를 막아 뺌)의 '회사' 칸에 출입처 미국 법인 이름이 있는 줄. 신고일 60일 안만 새 항목(A). 인원·시행일은 회사 신고값이고 일시 휴직·계획 변경이 있을 수 있다.",
                       "허가 신청·허가안은 착공·투자 확정이 아니다. 신청 이유에 신설·증설 낱말이 있으면 A, 나머지 허가 공고·제재 공고는 B. 규모·일정은 공고 원문과 회사로 확인.",
                       "첫 실행은 기준선(목록에만 남김) — 다만 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 첫 실행이라도 새 항목(12-06, AGENTS.md). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}
