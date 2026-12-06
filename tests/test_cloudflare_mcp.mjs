@@ -4867,6 +4867,7 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   assert.equal(watchByPrefix('tnsfb:2026-12-14:고려아연'), watchByPrefix('posl:x'));
   assert.equal(watchByPrefix('tdec:water:ppo_water_2026-10-13-nru-arap-nrs26.194-noph'), watchByPrefix('posl:x'));
   assert.equal(watchByPrefix('ledn:lotte-chemical-louisiana-expands'), watchByPrefix('posl:x'));
+  assert.equal(watchByPrefix('alcom:hl-mando-expands-opelika-plant'), watchByPrefix('posl:x'));
   assert.equal(watchByPrefix('posl:x'), watchByPrefix('lasbc:L26-302:2026-11-19'));
 });
 
