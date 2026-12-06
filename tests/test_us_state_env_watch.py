@@ -210,13 +210,27 @@ GA_HTML = ('<script type="application/ld+json">{"@type": "ListItem", "position":
            + ga_item("2026-10-02", "gov-kemp-hanwha-qcells-expands-cartersville", "Gov. Kemp: Hanwha Qcells Expands Cartersville Solar Campus", "October 2, 2026"))
 
 
+# 12-06 브라우저로 본 TNECD 소식 목록 HTML 모양(엘리멘터 loop-item: 주소·지역·날짜·제목 칸·요약)
+def tn_ecd_item(slug, day, title):
+    return (f'<div data-elementor-type="loop-item" data-elementor-id="123471" class="elementor e-loop-item"> <a class="elementor-element e-con" '
+            f'href="https://tnecd.com/news/{slug}/"> <div class="e-con-inner"><a href="https://tnecd.com/news/{slug}/"><img src="x.jpg"></a>'
+            f'<div class="elementor-widget-text">General</div><div>Middle Tennessee</div><div>{day}</div>'
+            f'<div class="elementor-element elementor-page-title elementor-widget-heading" data-widget_type="theme-post-title.default"> '
+            f'<h3 class="elementor-heading-title">{title}</h3></div><p>Tennessee Gov. Bill Lee … announced today …</p> Read More </div></a></div>')
+
+
+TN_ECD_HTML = ("<html>" + tn_ecd_item("c-wood-lumber-to-expand-wood-drying-presence-in-wayne-county", "November 24, 2026",
+                                      "C-Wood Lumber to Expand Wood Drying Presence in Wayne County")
+               + tn_ecd_item("lg-chem-to-expand-clarksville-cathode-plant", "September 30, 2026", "LG Chem to Expand Clarksville Cathode Plant") + "</html>")
+
+
 def bc_pdf_text(content):
     return BC_TEXTS.get(content.decode().split("bc:", 1)[1], "")
 
 
 def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
          posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES, asc=ASC_HTML, tn_days=("2026/11/9", "2026/11/23"),
-         tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML):
+         tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML, tnecd=TN_ECD_HTML):
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -242,6 +256,8 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, bc_folder(bc_agendas))
         if url.endswith("/minutes/-folder-329"):
             return R(200, bc_folder(bc_minutes))
+        if url == w.TN_ECD:
+            return R(200, tnecd)
         if url.startswith("https://gov.georgia.gov/press-releases/"):
             return R(200, ga)
         if url == w.AL_NEWS:
@@ -338,13 +354,13 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
-        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov"))
+        get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov", "tnecd.com"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -945,3 +961,21 @@ class GeorgiaGovernorNews(unittest.TestCase):
         ev = [e for e in doc2["events"] if e["id"].startswith("gagov:")]
         self.assertEqual([(e["id"], e["company"], e["tier"]) for e in ev], [("gagov:gov-kemp-kumho-tire-georgia-expands-macon", "금호타이어", "B")])
         self.assertIn("조지아 주지사 보도자료(2026-12-05) 「Gov. Kemp: Kumho Tire Georgia Expands Macon Plant」", ev[0]["text"])
+
+
+class TennesseeEcdNews(unittest.TestCase):
+    """테네시 경제개발부(TNECD) 소식(12-06)."""
+    def test_posts_and_baseline_then_new_beat_post(self):
+        self.assertEqual([(d, s_, t) for d, s_, t in w.tn_ecd_posts(TN_ECD_HTML)],
+                         [("2026-11-24", "c-wood-lumber-to-expand-wood-drying-presence-in-wayne-county", "C-Wood Lumber to Expand Wood Drying Presence in Wayne County"),
+                          ("2026-09-30", "lg-chem-to-expand-clarksville-cathode-plant", "LG Chem to Expand Clarksville Cathode Plant")])
+        now = dt.datetime(2026, 12, 6, 7, 0, tzinfo=KST)
+        get, _ = fake({"pa1026-1"})
+        doc = w.run(now, None, get=get, sleep=lambda s: None)
+        self.assertEqual([(x["company"], x.get("baseline")) for x in doc["notices"] if x["source"] == "tnecd"], [("LG화학", True)])
+        page = tn_ecd_item("crucible-metals-breaks-ground-in-clarksville", "December 5, 2026", "Crucible Metals Breaks Ground in Clarksville") + TN_ECD_HTML
+        get2, _ = fake({"pa1026-1"}, tnecd=page)
+        doc2 = w.run(now + dt.timedelta(days=1), doc, get=get2, sleep=lambda s: None)
+        ev = [e for e in doc2["events"] if e["id"].startswith("tnecd:")]
+        self.assertEqual([(e["id"], e["company"], e["tier"]) for e in ev], [("tnecd:crucible-metals-breaks-ground-in-clarksville", "고려아연", "B")])
+        self.assertIn("테네시 경제개발부(TNECD) 소식(2026-12-05) 「Crucible Metals Breaks Ground in Clarksville」", ev[0]["text"])
