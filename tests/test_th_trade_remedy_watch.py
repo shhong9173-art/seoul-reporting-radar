@@ -201,6 +201,17 @@ class Thai(unittest.TestCase):
         with self.assertRaises(ValueError):                           # 연결 문제가 아닌 오류는 다시 받지 않는다
             w.get_list(bad, lambda s: None)
 
+    def test_failure_reason_names_the_exception_not_the_cut_pool_text(self):
+        """12-05 실행: '목록 HTTPSConnectionPool(host='thaitr.dft.go.th', port=443): Max '에서 잘려 원인이 안 보였다."""
+        class ConnectTimeout(Exception):
+            pass
+
+        def down(url, headers=None, timeout=None):
+            raise ConnectTimeout("HTTPSConnectionPool(host='thaitr.dft.go.th', port=443): Max retries exceeded with url: /th/ad")
+        doc = w.run(NOW, None, get=down, sleep=lambda s: None)
+        self.assertEqual(doc["checks"][0]["error"], "목록 ConnectTimeout")
+        self.assertEqual(w.why(RuntimeError("HTTP 503")), "HTTP 503")    # 우리가 만든 이유는 그대로
+
     def test_kinds_dates_products(self):
         self.assertEqual(w.kind_of(BOND), "담보 요구")
         self.assertEqual(w.kind_of(REVIEW), "재심 개시")
