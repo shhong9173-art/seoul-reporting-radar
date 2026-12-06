@@ -731,6 +731,18 @@ def push_beat(rows: list[dict], stamp: str, fx=None) -> None:
         print(f"::warning title=global-beat-push::기자 전용 저장소 전송 실패({type(exc).__name__}) — 레이더의 출입처 외신은 이전 결과")
 
 
+def feed_error_summary(checks):
+    """로그 한 줄: 구글 뉴스 검색 오류와 매체 RSS 오류·거절 대기를 나눠 센다.
+    12-06: 'RSS query errors 5/17'은 검색 17개 중 5개 실패처럼 읽혔지만 실제로는 GitHub 접속을 거절하는 매체 RSS 5곳이 쉬는 중이었다."""
+    pubs = {name[:40] for name, _ in PUBLISHER_FEEDS}
+    err = [c for c in checks if c.get("status") == "transport_or_xml_error"]
+    backoff = sum(1 for c in err if c.get("errorType") == "BackoffAfterRefusal")
+    pub_err = sum(1 for c in err if c.get("category") in pubs and c.get("errorType") != "BackoffAfterRefusal")
+    query_err = len(err) - backoff - pub_err
+    return (f"Google 검색 오류 {query_err}/{len(QUERIES)} · 매체 RSS 오류 {pub_err}/{len(PUBLISHER_FEEDS)} · "
+            f"거절로 쉬는 매체 RSS {backoff}")
+
+
 def unexpected_feed_error(category,is_global,error_type):
     GLOBAL_FEED_CHECKS.append({
         "category":category[:40],"globalFeed":True,
@@ -809,7 +821,7 @@ def main() -> None:
           f"publisher RSS rows {len(publisher_rows)}")
     print(f"global radar: {len(unique)} source-filtered translated records; "
           f"{reused} exact-title/URL/summary translations reused; "
-          f"RSS query errors {diagnostic['errorQueries']}/{len(QUERIES)}; "
+          f"{feed_error_summary(GLOBAL_FEED_CHECKS)}; "
           f"total feed {len(merged)}")
 
 
