@@ -344,11 +344,28 @@ def bc_pdf_text(content):
     return BC_TEXTS.get(content.decode().split("bc:", 1)[1], "")
 
 
+# 버지니아 해양자원위원회(VMRC, 12-07). 일정 화면 링크는 역슬래시·%5C로 적힌다(calendar.shtm 실제 링크 모양).
+# 공고·안건 본문은 형식 예시(신청인 머리 'VMRC #번호, 이름.' + 본문 단락, 안건 '2C. 이름, #번호, requests …') — 실제 LS GreenLink 공고가 아니다.
+VMRC_ROBOTS = "User-agent: *\nDisallow: /cgi-bin/\n"
+VMRC_CAL_HTML = ('<ul><li>Nov 2026 – <a href="\\Notices\\2026\\HM_PN_11-17-2026.shtm">Habitat Notice</a></li>'
+                 '<li><a href="https://mrc.virginia.gov/%5CCommission_Agendas%5Cca20261117.shtm">VMRC Final Agenda</a></li>'
+                 '<li><a href="\\Commission_Briefing_Packets\\2026\\2026-11-17-Briefing-Packet.pdf">VMRC Briefing Packet</a></li>'
+                 '<li>Jun 2026 – <a href="\\Notices\\2026\\HM_PN_06-23-2026.shtm">Habitat Notice</a></li></ul>')
+VMRC_PLAIN = ('<p><strong>VMRC #2025-2641, Colonial Pipeline Company.</strong></p><p>Pursuant to Chapter 12 of Title 28.2 of the Code of Virginia, '
+              'you are hereby notified that a public hearing will be held to consider an application to perform ongoing maintenance of an existing pipeline.</p>')
+VMRC_NOTICE = ('<p><strong>VMRC #2026-1580, LS GreenLink USA, Inc.</strong></p><p>Pursuant to Chapter 12 of Title 28.2 of the Code of Virginia, you are hereby '
+               'notified that a public hearing will be held to consider an application to construct a 1,200-foot by 80-foot open-pile pier and to dredge '
+               '45,000 cubic yards of state-owned submerged land along the Southern Branch of the Elizabeth River in the City of Chesapeake.</p>' + VMRC_PLAIN)
+VMRC_AGENDA = ('<ol><li>2C. LS GREENLINK USA, INC., #26-1580, requests authorization to construct a 1,200-foot by 80-foot open-pile pier along the Southern '
+               'Branch of the Elizabeth River in Chesapeake. This project requires a VMRC Subaqueous permit.</li>'
+               '<li>2D. KINDER MORGAN, #24-1931, requests authorization to dredge in Chesapeake.</li></ol>')
+
+
 def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
          posl=POSL_HTML, bc_agendas=BC_AGENDAS, bc_minutes=BC_MINUTES, asc=ASC_HTML, tn_days=("2026/11/9", "2026/11/23"),
          tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML, tnecd=TN_ECD_HTML,
          lacup=LACUP_HTML, mvn=MVN_LIST_HTML, mvn_fail=(), alwarn=AL_WARN_HTML, tnwarn=TN_WARN_HTML, gawarn="<div>WARN</div>", cawarn=CA_WARN_XLSX,
-         vawarn=None):   # vawarn: 12-07 버지니아는 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
+         vawarn=None, vmrc_robots=VMRC_ROBOTS, vmrc_cal=VMRC_CAL_HTML, vmrc_docs=None):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -376,6 +393,12 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, bc_folder(bc_minutes))
         if url == w.TN_ECD:
             return R(200, tnecd)
+        if url == w.VMRC_SITE + "/robots.txt":
+            return vmrc_robots if isinstance(vmrc_robots, R) else R(200, vmrc_robots)
+        if url == w.VMRC_CAL:
+            return R(200, vmrc_cal)
+        if url.startswith(w.VMRC_SITE + "/"):
+            return R(200, (vmrc_docs or {}).get(url.rsplit("/", 1)[1], VMRC_PLAIN))
         for k, _, u, _ in w.WARN_PAGES:
             if url == u:
                 page = {"alwarn": alwarn, "tnwarn": tnwarn, "cawarn": cawarn}.get(k, gawarn)   # 탐색 원천(12-07 테스트에서 붙이는 가상 주)은 gawarn 인자
@@ -511,14 +534,14 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
         get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov", "tnecd.com", "dce.louisiana.gov", "mvn.usace.army.mil",
-                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov"))
+                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov", "mrc.virginia.gov"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -1226,6 +1249,71 @@ class UsaceMvn(unittest.TestCase):
         many = "<ul>" + "".join(mvn_li(4670000 + i, f"MVN-2026-0090{i}-CF", "12/5/2026", "12/30/2026", "Fill.") for i in range(6)) + "</ul>"
         rows, got, check = w.usace_mvn(self.NOW, set(), fake({"pa1026-1"}, mvn=many)[0], lambda s: None, False)
         self.assertEqual((check["read"], check["pending"]), (0, 2))   # 본문 없는 공고(404)는 실패로 다음에 — 넷까지만 연다
+
+
+class VirginiaMrc(unittest.TestCase):
+    """버지니아 해양자원위원회(VMRC) 습지·수면 허가 공고·안건(12-07) — LS전선 미국 법인 체서피크 공장 부두."""
+    NOW = dt.datetime(2026, 12, 7, 7, 0, tzinfo=KST)
+    DOCS = {"HM_PN_11-17-2026.shtm": VMRC_NOTICE, "ca20261117.shtm": VMRC_AGENDA}
+
+    def test_links_paragraphs_and_rows(self):
+        links = w.vmrc_links(VMRC_CAL_HTML)
+        self.assertEqual(links, [("https://mrc.virginia.gov/Notices/2026/HM_PN_11-17-2026.shtm", "습지·수면 허가 공청회 공고", "2026-11-17"),
+                                 ("https://mrc.virginia.gov/Commission_Agendas/ca20261117.shtm", "위원회 안건", "2026-11-17"),
+                                 ("https://mrc.virginia.gov/Notices/2026/HM_PN_06-23-2026.shtm", "습지·수면 허가 공청회 공고", "2026-06-23")])
+        rows, n = w.vmrc_rows(VMRC_NOTICE)
+        self.assertEqual(n, 2)
+        self.assertEqual([(x["company"], x["no"], x["applicant"]) for x in rows], [("LS전선", "2026-1580", "LS GreenLink USA")])
+        self.assertIn("open-pile pier", rows[0]["text"])                   # 짧은 머리에 다음 단락(공사 설명)을 붙인다
+        self.assertNotIn("Colonial", rows[0]["text"])
+        rows, n = w.vmrc_rows(VMRC_AGENDA)
+        self.assertEqual((n, [(x["company"], x["no"], x["applicant"]) for x in rows]), (2, [("LS전선", "26-1580", "LS GREENLINK USA")]))
+        self.assertEqual(w.vmrc_rows(VMRC_PLAIN)[0], [])
+
+    def test_first_run_is_baseline_then_new_document_is_an_event(self):
+        get, calls = fake({"pa1026-1"}, vmrc_docs=self.DOCS)
+        waits = []
+        doc = w.run(self.NOW, None, get=get, sleep=waits.append)
+        opened = [c for c in calls if c.startswith(w.VMRC_SITE) and c.endswith(".shtm") and "calendar" not in c]
+        self.assertEqual(len(opened), 2)                                    # 첫 실행은 최근 둘만 목록용으로
+        c = next(c for c in doc["checks"] if c["source"].startswith("버지니아 해양"))
+        self.assertEqual((c["status"], c["returned"], c["documents"]), ("ok", 4, 2))
+        rows = [x for x in doc["notices"] if x["source"] == "vamrc"]
+        self.assertEqual(sorted(x["appNo"] for x in rows), ["VMRC #2026-1580", "VMRC #26-1580"])
+        self.assertTrue(all(x.get("baseline") for x in rows))               # 회의 11-17 — 14일 넘어 기준선
+        self.assertFalse([e for e in doc["events"] if e["id"].startswith("vamrc:")])
+        self.assertEqual(len(doc["seen"]["vamrc"]), 3)                      # 6-23 공고는 120일 밖 — 열지 않고 본 것으로
+        cal2 = VMRC_CAL_HTML.replace("<ul>", '<ul><li><a href="\\Notices\\2026\\HM_PN_12-01-2026.shtm">Habitat Notice</a></li>')
+        get2, calls2 = fake({"pa1026-1"}, vmrc_cal=cal2, vmrc_docs={"HM_PN_12-01-2026.shtm": VMRC_NOTICE.replace("2026-1580", "2026-1702")})
+        doc2 = w.run(self.NOW + dt.timedelta(hours=24), doc, get=get2, sleep=lambda s: None)
+        self.assertEqual([c for c in calls2 if c.endswith(".shtm") and "calendar" not in c], ["https://mrc.virginia.gov/Notices/2026/HM_PN_12-01-2026.shtm"])
+        ev = [e for e in doc2["events"] if e["id"].startswith("vamrc:")]
+        self.assertEqual([(e["id"], e["company"], e["tier"], e["kind"]) for e in ev], [("vamrc:2026-1702:2026-12-01", "LS전선", "A", "주 해양자원위원회 허가 공고·안건")])
+        self.assertIn("버지니아 해양자원위원회(VMRC) 습지·수면 허가 공청회 공고(2026-12-01 회의) · VMRC #2026-1702 · 신청 LS GreenLink USA", ev[0]["text"])
+        self.assertIn("허가·착공 확정 아님", ev[0]["text"])
+
+    def test_robots_that_block_ai_agents_stop_collection(self):
+        for robots in ("User-agent: ClaudeBot\nDisallow: /\n", "User-agent: anthropic-ai\nDisallow: /Notices/\n"):
+            get, calls = fake({"pa1026-1"}, vmrc_robots=robots)
+            rows, got, check = w.va_mrc(self.NOW, set(), get, lambda s: None, True)
+            self.assertEqual((rows, got, check["status"]), ([], [], "blocked"))
+            self.assertIn("robots.txt가", check["error"])
+            self.assertNotIn(w.VMRC_CAL, calls)                             # 일정 화면도 열지 않는다
+        get, _ = fake({"pa1026-1"}, vmrc_robots="User-agent: ClaudeBot\nDisallow: /\n")
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        self.assertFalse([c for c in doc["checks"] if c["source"].startswith("버지니아 해양")])   # 원천 경고 대신 probes
+        self.assertEqual(doc["probes"]["vamrc"]["label"], "버지니아 해양자원위원회(VMRC) 습지·수면 허가 공고·안건")
+        # robots.txt가 없으면(404) 읽고, 서버 오류면 판단 보류(이번 실행은 안 읽음 — 실패로 남김)
+        self.assertEqual(w.va_mrc(self.NOW, set(), fake({"pa1026-1"}, vmrc_robots=R(404))[0], lambda s: None, True)[2]["status"], "ok")
+        self.assertEqual(w.va_mrc(self.NOW, set(), fake({"pa1026-1"}, vmrc_robots=R(503))[0], lambda s: None, True)[2]["status"], "failed")
+        waits = []
+        w.va_mrc(self.NOW, set(), fake({"pa1026-1"}, vmrc_robots="User-agent: *\nCrawl-delay: 8\n")[0], waits.append, True)
+        self.assertIn(8.0, waits)                                           # 요청 간격을 따른다
+
+    def test_document_without_numbers_leaves_a_hint_not_a_failure(self):
+        get, _ = fake({"pa1026-1"}, vmrc_docs={"HM_PN_11-17-2026.shtm": "<html><body>moved</body></html>", "ca20261117.shtm": VMRC_AGENDA})
+        rows, got, check = w.va_mrc(self.NOW, set(), get, lambda s: None, False)
+        self.assertEqual((check["status"], check["hint"]), ("ok", "VMRC 번호 0개 문서 1개(HM_PN_11-17-2026.shtm)"))
 
 
 class UsWarn(unittest.TestCase):

@@ -4838,6 +4838,10 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
         appNo: 'P20260700', posted: '2026-10-01', deadline: '2026-10-26', noticeType: '연안 이용 허가(CUP) 신청 공고', operation: '',
         reason: 'P20260700, Lotte Chemical Louisiana LLC, Westlake Pipeline Maintenance, Calcasieu Parish, Notice Date 10/01/2026, submit comments until 10/26/2026.',
         url: 'https://sonlite.dnr.state.la.us/dnrservices/redirectUrl.jsp?dID=23400001', firstSeen: old, baseline: true },
+      { id: 'vamrc:26-1580:2026-11-17', source: 'vamrc', state: '버지니아', company: 'LS전선', facility: 'LS GREENLINK USA', appNo: 'VMRC #26-1580', meeting: '2026-11-17',
+        agenda: '위원회 안건', noticeType: '해양자원위원회 허가 공고·안건', operation: '',
+        reason: '2C. LS GREENLINK USA, INC., #26-1580, requests authorization to construct a 1,200-foot by 80-foot open-pile pier (형식 예시 — 실제 안건 아님)',
+        url: 'https://mrc.virginia.gov/Commission_Agendas/ca20261117.shtm', firstSeen: now },
       { id: 'tnwarn:2026-11-30:hankook-tire-manufacturing-tennessee-lp', source: 'tnwarn', state: '테네시', company: '한국타이어', facility: 'Hankook Tire Manufacturing Tennessee, LP',
         address: '', county: 'Montgomery', posted: '2026-11-30', workers: '210', effective: '1-31-2027', noticeType: '대량 해고 신고(WARN) · #202600016', operation: '',
         reason: '#202600016 · Hankook Tire Manufacturing Tennessee, LP · Montgomery · 210명 · 1-31-2027',
@@ -4845,6 +4849,9 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
     probes: { bcboc: { at: now, result: 'HTTP 403' }, tdec: { at: now, result: 'HTTP 403 · 대기' }, mvn: { at: now, result: 'HTTP 403', label: '미 육군 공병대 뉴올리언스 지구 허가 공고' },
       vawarn: { at: now, result: '표 모양 미확인(머리 칸: 표 없음)', label: '버지니아 대량 해고 신고(WARN) 목록' } },
     events: [
+      { id: 'vamrc:26-1580:2026-11-17', kind: '주 해양자원위원회 허가 공고·안건', tier: 'A', company: 'LS전선', state: '버지니아', detectedAt: now,
+        url: 'https://mrc.virginia.gov/Commission_Agendas/ca20261117.shtm',
+        text: '버지니아 해양자원위원회(VMRC) 위원회 안건(2026-11-17 회의) · VMRC #26-1580 · 신청 LS GREENLINK USA · 대목 「2C. LS GREENLINK USA, INC., #26-1580, requests authorization to construct …」 — 신설·증설 낱말이 있는 신청(회사 확인) · 주 해양자원위원회 공개 공고·안건(습지·수면 이용 허가 신청 — 허가·착공 확정 아님, 위원회 결정은 회의록)' },
       { id: 'tnwarn:2026-11-30:hankook-tire-manufacturing-tennessee-lp', kind: '미국 주 대량 해고 신고(WARN)', tier: 'A', company: '한국타이어', state: '테네시', detectedAt: now,
         url: 'https://www.tn.gov/workforce/general-resources/major-publications0/major-publications-redirect/reports.html',
         text: '테네시 대량 해고 신고(WARN) · 신고 2026-11-30 · 회사 Hankook Tire Manufacturing Tennessee, LP · Montgomery County · 대상 210명 · 시행 예정 1-31-2027 · #202600016 — 신설·증설 낱말 없음 · 주 정부 WARN 공개 목록(감원·폐쇄 60일 전 신고 — 인원·날짜는 회사 신고값, 일시 휴직·하청 인력 포함 여부와 사유는 원문·회사 확인)' },
@@ -4880,7 +4887,7 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   const bond = items.items.find((x) => x.id === 'lasbc:L26-302:2026-11-19');
   assert.deepEqual([bond.check.who, bond.check.terms, bond.check.alts.채권[0]], ['현대제철', ['루이지애나', '채권'], '채권']);
   const u = await call('us_litigation', {}, opts);
-  assert.match(u.text, /\[미국 주 환경 허가·공고 · 출입처 미국 공장 · 확인 [^\]]+\] 12건 · 원천 조지아 EPD 주간 공고 ok · 앨라배마 ADEM 공고 ok · 루이지애나 LDEQ 공고 ok/);
+  assert.match(u.text, /\[미국 주 환경 허가·공고 · 출입처 미국 공장 · 확인 [^\]]+\] 13건 · 원천 조지아 EPD 주간 공고 ok · 앨라배마 ADEM 공고 ok · 루이지애나 LDEQ 공고 ok/);
   assert.match(u.text, /- \[기준선\] 조지아 · 한화솔루션 · Hanwha Q Cells Georgia, Inc\.\(Bartow County · 100 Qcells Pkwy, White, 30184\) · Permit Application · 신청 30376 · 공고 주 2026-10-05 · 의견 마감 2026-11-06/);
   assert.match(u.text, /- \[신규\] 조지아 · 현대차 · Hyundai Motor Group Metaplant America LLC/);
   assert.match(u.text, /신청 이유: 「The addition of a rotary concentrator/);
@@ -4888,7 +4895,13 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   assert.match(u.text, /- 루이지애나 · 롯데케미칼 · Lotte Chemical Louisiana LLC Calcasieu · 상공위원회 안건\(세제 감면·고용 인센티브\) · 신청 20240515-A-ITE · 회의 2026-12-10 · 금액 칸 첫 값 \$3,902,899\n   안건 줄: 「20240515-A-ITE Lotte/);
   assert.match(u.text, /- \[신규\] 루이지애나 · 현대제철 · Port of South Louisiana \(Hyundai Steel Project\/FastSites Program\) · 채권위원회 안건\(채권 발행 심의\) · 안건 L26-302 · 예비 안건 · 회의 2026-11-19 · 금액 상한 \$400,000,000\n   안건 줄: 「61\. L26-302/);
   assert.match(u.text, /상공위·채권위·항만청·카운티 의회·산업개발위·기금위 안건은 심의 대상\(승인·발행·계약 아님, 채권 금액은 상한, 보조금은 일자리·투자 조건부 — 카운티 의결은 회의록\)/);
-  assert.match(u.text, /\] 12건 · 원천/);
+  assert.match(u.text, /\] 13건 · 원천/);
+  // 12-07 버지니아 해양자원위원회(VMRC): 줄은 VMRC 번호·안건 종류·회의일과 대목, 보도 대조 '버지니아 허가'
+  assert.match(u.text, /- \[신규\] 버지니아 · LS전선 · LS GREENLINK USA · 해양자원위원회 허가 공고·안건 · 신청 VMRC #26-1580 · 위원회 안건 · 회의 2026-11-17\n   대목: 「2C\. LS GREENLINK USA, INC\., #26-1580/);
+  assert.match(u.text, /버지니아 해양자원위원회 허가 공고·안건·주 대량 해고 신고\(WARN\) 표\(자동\)/);
+  const vmrc = items.items.find((x) => x.id === 'vamrc:26-1580:2026-11-17');
+  assert.deepEqual([vmrc.tier, vmrc.check.who, vmrc.check.terms, vmrc.check.must], ['A', 'LS전선', ['버지니아', '허가'], ['버지니아']]);
+  assert.equal(watchByPrefix('vamrc:x'), watchByPrefix('posl:x'));
   // 12-07 WARN: 줄에 대상 인원·시행 예정, 보도 대조는 '감원'
   assert.match(u.text, /- \[신규\] 테네시 · 한국타이어 · Hankook Tire Manufacturing Tennessee, LP\(Montgomery County\) · 대량 해고 신고\(WARN\) · #202600016 · 게시 2026-11-30 · 대상 210명 · 시행 예정 1-31-2027/);
   const warn = items.items.find((x) => x.id === 'tnwarn:2026-11-30:hankook-tire-manufacturing-tennessee-lp');
