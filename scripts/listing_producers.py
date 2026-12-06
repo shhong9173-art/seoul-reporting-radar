@@ -108,6 +108,37 @@ def products_in(text):
     return out[:3]
 
 
+# 미국 232조 포고문 번호 → 품목(12-07 운영): 「Notice of Clarifications to the Harmonized Tariff Schedule … Imposed by Presidential
+# Proclamation 11052」처럼 품목 이름 없이 포고문 번호만 적힌 줄이 있다. 같은 목록의 다른 줄(「… for Polysilicon and Polysilicon
+# Derivatives under Proclamation 11052」)에서 그 번호의 품목을 배운다 — 포고문 번호가 하나만 적힌 줄에서만(두 번호가 섞인 줄은 어느 번호의
+# 품목인지 모른다). 번호를 배운 줄이 없으면 붙이지 않는다.
+PROCL = re.compile(r"\bProclamation\s+(?:No\.\s*)?(\d{4,5})\b", re.I)
+
+
+def proclamation_products(events):
+    """{포고문 번호: (품목들, 배운 줄 글)} — 품목 낱말과 포고문 번호 하나가 함께 적힌 줄에서."""
+    out = {}
+    for e in events or []:
+        t = str(e.get("text") or "")
+        nums = set(PROCL.findall(t))
+        got = products_in(t)
+        if len(nums) == 1 and got:
+            out.setdefault(nums.pop(), (got, t))
+    return out
+
+
+def products_of(event, procl):
+    """(품목들, 포고문 번호 또는 None). 줄에 품목 이름이 있으면 그것, 없으면 줄에 적힌 포고문 번호가 배운 품목."""
+    t = str(event.get("text") or "")
+    got = products_in(t)
+    if got:
+        return got, None
+    for n in PROCL.findall(t):
+        if n in (procl or {}):
+            return procl[n][0], n
+    return [], None
+
+
 # 한글 낱말 뒤에 이 말이 이어지면 다른 품목이다: 폴리에틸렌테레프탈레이트(PET)·폴리프로필렌글리콜(PPG)·아크릴로니트릴부타디엔스티렌(ABS)
 NOT_FOLLOWED = {"폴리에틸렌": r"\s?테레프탈", "폴리프로필렌": r"\s?글리콜", "아크릴로니트릴": r"[\s·-]?부타디엔"}
 
@@ -194,9 +225,11 @@ def build_index(previous_index, needed, key, now, *, clock=time.monotonic, fetch
     return idx, fetched
 
 
-def event_evidence(event, idx, now):
-    out = {"v": EV_VERSION, "eventId": event["id"], "year": kp.report_year(now), "checkedAt": now.isoformat(timespec="seconds"), "products": []}
-    for label, terms, group in products_in(event.get("text")):
+def event_evidence(event, idx, now, procl=None):
+    products, via = products_of(event, procl)
+    out = {"v": EV_VERSION, "eventId": event["id"], "year": kp.report_year(now), "checkedAt": now.isoformat(timespec="seconds"), "products": [],
+           **({"proclamation": via} if via else {})}
+    for label, terms, group in products:
         rows = []
         for name in GROUPS.get(group, ()):
             got = idx.get(name)
@@ -228,7 +261,9 @@ def line(ev):
         parts.append(f"{p['label']} — " + " · ".join(shown + more + ([f"미확인 {bad}곳"] if bad else [])))
     if not parts:
         return ""
-    return (f"품목 낱말이 나온 출입처 {ev.get('year')} 사업보고서(II. 사업의 내용): " + " / ".join(parts)
+    via = (ev or {}).get("proclamation")
+    head = (f"이 줄엔 품목 이름이 없음 — 포고문 {via} 품목은 같은 목록 다른 줄에서({'·'.join(p['label'] for p in ev['products'])}) · " if via else "")
+    return (head + f"품목 낱말이 나온 출입처 {ev.get('year')} 사업보고서(II. 사업의 내용): " + " / ".join(parts)
             + " — 보고서에 낱말이 있다는 것뿐, 조사 대상 수출자인지·그 나라 수출 여부는 미확인(회사 확인)")
 
 
@@ -240,11 +275,12 @@ def attach(doc, previous, key, now, **kw):
     keep_from = (now - timedelta(days=KEEP_DAYS)).isoformat()
     store = {k: v for k, v in old.items() if isinstance(v, dict) and str(v.get("checkedAt") or "") >= keep_from}
     since = (now - timedelta(days=WINDOW_DAYS)).isoformat()
+    procl = proclamation_products(e for e in doc.get("events") or [] if not e.get("renumbered"))
     events = [e for e in doc.get("events") or [] if e.get("pageId") not in SKIP_PAGES and not e.get("renumbered")
-              and str(e.get("detectedAt") or "") >= since and products_in(e.get("text"))]
+              and str(e.get("detectedAt") or "") >= since and products_of(e, procl)[0]]
     needed = []
     for e in sorted(events, key=lambda e: str(e.get("detectedAt")), reverse=True):      # 새 줄의 품목 묶음부터 받는다
-        for _, _, group in products_in(e.get("text")):
+        for _, _, group in products_of(e, procl)[0]:
             for name in GROUPS.get(group, ()):
                 if name not in needed:
                     needed.append(name)
@@ -252,6 +288,6 @@ def attach(doc, previous, key, now, **kw):
     doc["producerIndex"] = idx
     if key or idx:
         for e in events:
-            store[e["id"]] = event_evidence(e, idx, now)
+            store[e["id"]] = event_evidence(e, idx, now, procl)
     doc["listingProducers"] = store
     return len(events) if (key or idx) else 0, fetched
