@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-04T19:47:29+09:00",
-  "patentDatasetGeneratedAt": "2026-12-04T19:46:39+09:00",
-  "deepDatasetGeneratedAt": "2026-12-04T19:47:19+09:00",
+  "generatedAt": "2026-12-07T08:35:19+09:00",
+  "patentDatasetGeneratedAt": "2026-12-07T08:34:35+09:00",
+  "deepDatasetGeneratedAt": "2026-12-07T08:35:08+09:00",
   "source": "KIPRISPlus getBibliographyDetailInfoSearch official claimInfoArray",
   "scope": "기본 후보 6개 출원서 제1항; 2023년 이후 동일 제목·동일 출원인 일부와 제한 대조",
   "reviewCount": 6,
@@ -12,6 +12,37 @@
   "warning": "청구항 문구 차이≠법적 신규성·진보성. 공개 청구항은 보정·등록 후 권리범위 아님. 기업 사업화·기보도 미확인.",
   "status": "source_claim_review_partial_or_complete",
   "reviews": [
+    {
+      "publicationNumber": "1020260172126",
+      "company": [
+        "SK이노베이션"
+      ],
+      "title": "액침 냉각 성능 평가 시스템 및 액침 냉각 성능 평가 시스템의 온도 제어 방법",
+      "currentApplication": "1020250069096",
+      "published": "20261204",
+      "sourceDataset": "KIPRISPlus 최근 공식 공개공보 및 2023년 이후 동일 제목 이력",
+      "status": "current_claim_unavailable",
+      "priorComparisons": [],
+      "claimVerified": false,
+      "scoopConfirmed": false,
+      "desk": {
+        "applicationHypothesis": "현 사업부 관련성·개발 단계·산업 영향을 검증",
+        "companyQuestions": [
+          "제1항의 핵심 구성요소 중 기존 기술 대비 다른 부분을 연구개발 부서가 확인할 수 있는가?",
+          "해당 출원 기술이 실제 제품·사업장에 적용됐나? 적용 시점·차종/품목·상업적 실적은?",
+          "관련 해외 특허패밀리·우선권·심사 인용 및 보정 이력이 어떻게 되나?",
+          "이 기술 관련 기보도·IR·제품 발표가 있는가? 없다면 공개 가능한 신규 사업 사실은?"
+        ],
+        "industryEffectStatus": "특허 기술의 실제 사업 적용·효과 미확인",
+        "earlierCoverageStatus": "기보도·기업 IR 본문 검증 미완료",
+        "candidateAngle": "공보 청구항의 구성 차이 및 제품 적용 여부 확인 후 야마 결정(기사 발제 미확정)"
+      },
+      "relatedPress": {
+        "status": "미확인"
+      },
+      "sourceLink": "https://www.kipris.or.kr/",
+      "errorType": "KiprisBudgetStop"
+    },
     {
       "publicationNumber": "1020260172161",
       "company": [
@@ -138,37 +169,6 @@
       "errorType": "KiprisBudgetStop"
     },
     {
-      "publicationNumber": "1020260158564",
-      "company": [
-        "SK이노베이션"
-      ],
-      "title": "액침냉각 모듈",
-      "currentApplication": "1020250054864",
-      "published": "20261103",
-      "sourceDataset": "KIPRISPlus 최근 공식 공개공보 및 2023년 이후 동일 제목 이력",
-      "status": "current_claim_unavailable",
-      "priorComparisons": [],
-      "claimVerified": false,
-      "scoopConfirmed": false,
-      "desk": {
-        "applicationHypothesis": "현 사업부 관련성·개발 단계·산업 영향을 검증",
-        "companyQuestions": [
-          "제1항의 핵심 구성요소 중 기존 기술 대비 다른 부분을 연구개발 부서가 확인할 수 있는가?",
-          "해당 출원 기술이 실제 제품·사업장에 적용됐나? 적용 시점·차종/품목·상업적 실적은?",
-          "관련 해외 특허패밀리·우선권·심사 인용 및 보정 이력이 어떻게 되나?",
-          "이 기술 관련 기보도·IR·제품 발표가 있는가? 없다면 공개 가능한 신규 사업 사실은?"
-        ],
-        "industryEffectStatus": "특허 기술의 실제 사업 적용·효과 미확인",
-        "earlierCoverageStatus": "기보도·기업 IR 본문 검증 미완료",
-        "candidateAngle": "공보 청구항의 구성 차이 및 제품 적용 여부 확인 후 야마 결정(기사 발제 미확정)"
-      },
-      "relatedPress": {
-        "status": "미확인"
-      },
-      "sourceLink": "https://www.kipris.or.kr/",
-      "errorType": "KiprisBudgetStop"
-    },
-    {
       "publicationNumber": "1020260160104",
       "company": [
         "현대위아"
@@ -198,8 +198,8 @@
         "queries": [
           {
             "query": "\"1020260160104\"",
-            "status": "검색 오류: HTTPError",
-            "articles": []
+            "articles": [],
+            "status": "검색 미발견: 미보도 확정 불가"
           },
           {
             "query": "(\"현대위아\") \"축류형 냉각홴과 이의 설계 방법\"",
