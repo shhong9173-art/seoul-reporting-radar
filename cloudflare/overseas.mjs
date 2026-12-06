@@ -1588,7 +1588,8 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
   // 12-06: 그 밖의 막힌 원천(루이지애나 연안관리국·공병대 등)은 저장된 이름(label)으로 한 줄씩
   for (const [k, p] of Object.entries(doc.probes ?? {})) {
     if (k === 'bcboc' || k === 'tdec' || !p?.label) continue;
-    out.push(`   ${p.label}: 이번 실행 수집 안 함 — ${p.result}(GitHub 실행기 접속 차단으로 보고 우회 안 함, 열리는 날 자동 수집) · 미확인`);
+    // 12-07: 막힘(HTTP 403)과 표 모양을 못 읽은 것을 나눠 적는다(WARN 조지아·버지니아가 '접속 차단'으로 읽혔다)
+    out.push(`   ${p.label}: 이번 실행 수집 안 함 — ${p.result}${/^HTTP 403/.test(p.result ?? '') ? '(GitHub 실행기 접속 차단으로 보고 우회 안 함, 열리는 날 자동 수집)' : '(접속은 됨 — 화면 모양을 아직 못 읽음, 고친 뒤 수집)'} · 미확인`);
   }
   for (const x of rows.slice(0, limit)) {
     const where = [x.county ? `${x.county} County` : '', x.address ?? ''].filter(Boolean).join(' · ');

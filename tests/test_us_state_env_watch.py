@@ -1216,15 +1216,37 @@ class UsWarn(unittest.TestCase):
         self.assertFalse([x for x in doc["notices"] if "wia" in x["id"]])   # 06-01 신고는 60일 밖
         self.assertEqual({k: v["result"] for k, v in doc["probes"].items() if k in ("gawarn", "vawarn")},
                          {"gawarn": "표 모양 미확인(머리 칸: 표 없음)", "vawarn": "HTTP 403"})
+        # 표가 없으면 제목·자료 링크를 남긴다
+        page = "<html><head><title>WARN Notices | VEC</title></head><body><a href=\"/sites/default/files/warn-2026.xlsx\">2026</a></body></html>"
+        _, _, probes = w.warn_notices(self.NOW, fake({"pa1026-1"}, vawarn=page)[0], lambda s: None)
+        self.assertEqual(probes["vawarn"]["result"], "표 모양 미확인(머리 칸: 표 없음 · 제목 WARN Notices | VEC · 링크 /sites/default/files/warn-2026.xlsx)")
         c = {x["source"]: x for x in doc["checks"] if "WARN" in x["source"]}
         self.assertEqual(sorted(c), ["앨라배마 대량 해고 신고(WARN) 목록", "테네시 대량 해고 신고(WARN) 목록"])
         self.assertEqual((c["앨라배마 대량 해고 신고(WARN) 목록"]["returned"], c["앨라배마 대량 해고 신고(WARN) 목록"]["recent"]), (3, 2))
         self.assertTrue(doc["seen"]["alwarn"] and doc["seen"]["tnwarn"])
         self.assertNotIn("gawarn", doc["seen"])
 
+    def test_virginia_field_blocks_without_table(self):
+        """버지니아 VEC 상세 화면(칸 나열, 12-07 검색 결과 글 모양): 'Notice Date: … Company / 이름 … Location / …'."""
+        page = ("<div class=\"views-row\"><div><span>Notice Date: 11/25/2026</span></div><div><span>Impact Date: 01/30/2027</span></div>"
+                "<div><span>Employees Affected: 85</span></div><div><strong>Company</strong></div><div>LS GreenLink USA Inc.</div>"
+                "<div>4001 Bainbridge Blvd</div><div>Chesapeake, VA 23324</div><div><strong>Type of Reduction</strong></div><div>Layoff</div>"
+                "<div><strong>Location</strong></div><div>Chesapeake, VA</div><div>Eastern Region</div><a href=\"/warn-notices\">View All Warn Notices</a></div>"
+                "<div class=\"views-row\"><div><span>Notice Date: 11/20/2026</span></div><div><span>Employees Affected: 40</span></div>"
+                "<div><strong>Company</strong></div><div>Kaleo</div></div>")
+        rows = w.warn_blocks(page)
+        self.assertEqual(rows[0], {"date": "11/25/2026", "company": "LS GreenLink USA Inc.", "place": "Chesapeake, VA", "workers": "85",
+                                   "effective": "01/30/2027", "type": "Layoff"})
+        get, _ = fake({"pa1026-1"}, vawarn=page)
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        ev = [e for e in doc["events"] if e["id"].startswith("vawarn:")]
+        self.assertEqual([(e["company"], e["tier"]) for e in ev], [("LS전선", "A")])
+        self.assertIn("버지니아 대량 해고 신고(WARN) · 신고 2026-11-25 · 회사 LS GreenLink USA Inc. · Chesapeake, VA · 대상 85명 · 시행 예정 01/30/2027 · Layoff", ev[0]["text"])
+
     def test_georgia_table_read_when_it_appears_and_failed_page_sets_no_baseline(self):
-        ga = warn_table(["Company Name", "Date Received", "City", "Employees Affected", "Layoff Date"],
-                        [["Hanwha Q CELLS Georgia, Inc.", "12/02/2026", "Dalton", "300", "02/01/2027"]])
+        # 12-07 운영 Actions 기록의 조지아 머리 칸 그대로
+        ga = warn_table(["GA WARN ID", "Company Name", "Submitted Date", "Total Number of Affected Employees", ""],
+                        [["WARN-2026-0412", "Hanwha Q CELLS Georgia, Inc.", "12/02/2026", "300", "<a href=\"/warn/412\">View</a>"]])
         get, _ = fake({"pa1026-1"}, gawarn=ga, alwarn=R(500))
         doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
         ev = [e for e in doc["events"] if e["id"].startswith("gawarn:")]
