@@ -130,6 +130,7 @@ TDEC_PAGES = (("air", "대기", "https://www.tn.gov/environment/ppo/air.html"), 
 TDEC_DATE = re.compile(rf"<strong>\s*((?:{'|'.join(['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'])})\s+\d{{1,2}},\s*\d{{4}})\s*</strong>")
 TDEC_PDF = re.compile(r'href="(/content/dam/tn/environment/[^"]+?\.(?:pdf|docx?))"', re.I)
 TDEC_RECENT_DAYS = 45
+TDEC_KINDS = tuple(k for k, _, _ in TDEC_PAGES)
 # 고려아연 미국 법인(크루서블 메탈스 — 2025-12 고려아연이 세운 미국 회사, 테네시 클라크스빌 제련소)
 TN_EXTRA = [("고려아연", r"\bCRUCIBLE\s+(?:METALS|ZINC)\b")]
 TN_GRANT = re.compile(r"((?:FastTrack\s+)?(?:Job Training Assistance|Economic Development|Infrastructure Development|Site Development)\s*(?:Grant|Loan)?)\s*\$\s?([\d,]{4,}(?:\.\d+)?)", re.I)
@@ -797,19 +798,31 @@ def tdec_items(html_text):
     return [(day, text, u) for u, (day, text) in out.items()]
 
 
+TDEC_RETRY_ERRORS = ("ConnectionError", "ConnectTimeout", "ReadTimeout")
+TDEC_RETRY_SECONDS = 30
+
+
 def tdec(get, sleep):
-    """대기·수질 공고 화면 둘. 목록 원천(처음 정상 실행이 기준선) — 출입처 이름(고려아연 미국 법인 이름 포함)이 나온 항목만."""
+    """대기·수질 공고 화면 둘. 목록 원천 — 화면마다 처음 정상으로 읽은 실행이 그 화면의 기준선(12-06 첫 실행: 수질 화면은 읽고 대기 화면만
+    ConnectionError — 한 화면 실패로 다른 화면 기준선까지 미루지 않는다). 연결 오류는 30초 뒤 한 번 더. 출입처 이름이 나온 항목만."""
     src = "테네시 환경보존부(TDEC) 대기·수질 공고"
-    rows, failed, total = [], [], 0
+    rows, failed, total, ok_pages = [], [], 0, []
     for kind, ko, url in TDEC_PAGES:
         try:
-            r = get(url, headers=UA, timeout=40)
+            try:
+                r = get(url, headers=UA, timeout=40)
+            except Exception as e:  # noqa: BLE001
+                if type(e).__name__ not in TDEC_RETRY_ERRORS:
+                    raise
+                sleep(TDEC_RETRY_SECONDS)
+                r = get(url, headers=UA, timeout=60)
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}")
             items = tdec_items(r.text)
             if not items:
                 raise RuntimeError("공고 0줄 — 형식 바뀜일 수 있음")
             total += len(items)
+            ok_pages.append(kind)
             for day, text, u in items:
                 company = next((k for k, rx in TN_BEAT if rx.search(text)), None)
                 if company:
@@ -819,7 +832,7 @@ def tdec(get, sleep):
             failed.append(f"{kind}:{type(e).__name__ if not isinstance(e, RuntimeError) else e}")
         sleep(PAUSE)
     status = "failed" if len(failed) == len(TDEC_PAGES) else "partial" if failed else "ok"
-    return rows, {"source": src, "status": status, "returned": total, **({"error": "; ".join(failed)} if failed else {})}
+    return rows, {"source": src, "status": status, "returned": total, "okPages": ok_pages, **({"error": "; ".join(failed)} if failed else {})}
 
 
 # ---------- 테네시 주 기금위원회(FastTrack 보조금) 안건·회의 공고(12-06) ----------
@@ -989,6 +1002,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     as_rows, as_got, as_check = ascension_idb(now, set(seen.get("ascidb") or []), get, sleep, first["ascidb"])
     sleep(PAUSE)
     td_rows, td_check = tdec(get, sleep)
+    td_prev = set(TDEC_KINDS if seen.get("tdec") is True else seen.get("tdec") or [])
     sleep(PAUSE)
     tn_rows_, tn_got, tn_check = tn_funding_board(now, set(seen.get("tnsfb") or []), get, sleep, first["tnsfb"])
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and x.get("id")}
@@ -1000,12 +1014,12 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                           ("laci", lc_rows, lc_check["status"] != "failed"), ("lasbc", sb_rows, sb_check["status"] != "failed"),
                           ("posl", ps_rows, ps_check["status"] != "failed"), ("bcboc", bc_rows_, bool(bc_check) and bc_check["status"] != "failed"),
                           ("ascidb", as_rows, as_check["status"] != "failed"), ("tnsfb", tn_rows_, tn_check["status"] != "failed"),
-                          ("tdec", td_rows, td_check["status"] == "ok")):
+                          ("tdec", td_rows, td_check["status"] != "failed")):
         for x in rows:
             if x["id"] in known:
                 known[x["id"]]["lastSeen"] = stamp
                 continue
-            base = first[src]
+            base = first[src] if src != "tdec" else x["id"].split(":")[1] not in td_prev   # TDEC는 화면별 기준선
             known[x["id"]] = {**x, "firstSeen": stamp, "lastSeen": stamp, **({"baseline": True} if base else {})}
             # 발급 허가는 기준선 뒤 처음 보인 번호라도 발급일이 오래됐으면(목록 정리·검색 낱말 변경) 목록에만 남긴다
             stale = src == "gap" and not (x.get("issued") and x["issued"] >= recent_from)
@@ -1035,7 +1049,9 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                 have.add(x["id"])
     # 목록 원천은 처음 정상으로 읽은 실행이 기준선 — 실패한 실행으로 기준선을 잡으면 다음 실행에 기존 공고가 모두 새것으로 뜬다
     new_seen = {"ga": sorted(set(seen.get("ga") or []) | set(ga_got))[-60:]}
-    for k, c in (("adem", ad_check), ("ldeq", ld_check), ("gap", gp_check), ("tdec", td_check)):
+    if td_prev or td_check.get("okPages"):
+        new_seen["tdec"] = sorted(td_prev | set(td_check.get("okPages") or []))
+    for k, c in (("adem", ad_check), ("ldeq", ld_check), ("gap", gp_check)):
         if seen.get(k) or c["status"] == "ok":
             new_seen[k] = True
     if seen.get("laci") or lc_got:

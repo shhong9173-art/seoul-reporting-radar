@@ -738,10 +738,10 @@ class TennesseeTdec(unittest.TestCase):
         get, _ = fake({"pa1026-1"}, tdec_water="<p>x</p>")
         doc = w.run(now, None, get=get, sleep=lambda s: None)
         self.assertEqual(next(c for c in doc["checks"] if c["source"].startswith("테네시 환경"))["status"], "partial")
-        self.assertNotIn("tdec", doc["seen"])                                    # 한쪽 화면이 실패한 실행은 기준선이 아니다
+        self.assertEqual(doc["seen"]["tdec"], ["air"])                           # 12-06: 읽은 화면만 기준선 — 못 읽은 수질 화면은 다음에
         get, _ = fake({"pa1026-1"})
         doc = w.run(now, doc, get=get, sleep=lambda s: None)
-        self.assertTrue(doc["seen"]["tdec"])
+        self.assertEqual(doc["seen"]["tdec"], ["air", "water"])                  # 수질 화면은 이 실행이 기준선(이벤트 없음)
         base = [x for x in doc["notices"] if x["source"] == "tdec"]
         self.assertEqual([(x["company"], x.get("baseline")) for x in base], [("고려아연", True)])
         self.assertFalse([e for e in doc["events"] if e["id"].startswith("tdec:")])
@@ -759,3 +759,20 @@ class TennesseeTdec(unittest.TestCase):
         self.assertIn("테네시 환경보존부(TDEC) 대기 공고(2026-12-05) · 「Air Pollution Control Construction Permit Application", ev[0]["text"])
         old = next(x for x in doc2["notices"] if x["id"] == "tdec:water:ppo_water_2026-06-02-nru-arap-nrs25.100-noph")   # 6월 게시 공고 — 목록에만
         self.assertEqual((old["posted"], old["company"]), ("2026-06-02", "고려아연"))
+
+    def test_connection_error_retries_once_and_old_true_seen_means_both_pages_12_06(self):
+        tries, waits = [], []
+
+        def get(url, headers=None, timeout=None, params=None):
+            tries.append(url)
+            if url == w.TDEC_PAGES[0][2] and tries.count(url) == 1:
+                raise type("ConnectionError", (Exception,), {})("reset")
+            return R(200, TDEC_AIR if url == w.TDEC_PAGES[0][2] else TDEC_WATER)
+        rows, check = w.tdec(get, waits.append)
+        self.assertEqual((check["status"], check["okPages"], waits.count(w.TDEC_RETRY_SECONDS)), ("ok", ["air", "water"], 1))
+        self.assertEqual([r["company"] for r in rows], ["고려아연"])
+        # 옛 저장 결과(seen tdec=True)는 두 화면 모두 기준선이 잡힌 것으로 — 새 공고는 이벤트
+        now = dt.datetime(2026, 12, 6, 7, 0, tzinfo=KST)
+        get2, _ = fake({"pa1026-1"})
+        doc = w.run(now, {"seen": {"tdec": True}}, get=get2, sleep=lambda s: None)
+        self.assertEqual(doc["seen"]["tdec"], ["air", "water"])
