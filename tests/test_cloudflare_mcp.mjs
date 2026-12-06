@@ -26,7 +26,7 @@ import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_run
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { cleanOutput, cleanSummary, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
-import { roJosa, g2bLateDays, gbHint, gbKoModels, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
+import { roJosa, g2bLateDays, gbHint, gbKoModels, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -1129,6 +1129,25 @@ test('page price change (12-06): model from the page name is required, no model 
   const sf = its2.items.find((x) => String(x.id).startsWith('santa-fe:'))?.check;
   assert.deepEqual([sf?.terms, sf?.alts?.['가격 인상']?.includes('달러 인상')], [['싼타페', '가격 인상', '미국'], true]);
   assert.ok(!sf?.alts?.['가격 인상']?.includes('인상'));   // 12-06: 맨 '인상'(모습)은 「더 뉴 싼타페…인상 바꿨다」에 걸렸다
+});
+
+test('미국 관보 232조 줄(12-06): 품목이 사업보고서에 가장 많이 나온 출입처 + 품목으로 보도 대조', async () => {
+  // 12-06: 폴리실리콘 온쇼어링 협정 신청 절차(사전 공개 12-04)가 '대조 안 함' — 토요경제 12-05 「…美, 폴리실리콘 관세 면제 8일 접수」
+  const env = PRIVATE().env;
+  const id = 'us-232:2026-12-08 미국 관보 고시 — Procedures to Apply for Company-Specific Onshoring Agreements';
+  const lp = { v: 1, line: '품목 낱말이 나온 출입처 …: 폴리실리콘 — OCI홀딩스 57곳', products: [{ label: '폴리실리콘', group: 'x',
+    companies: [{ company: '한화솔루션', status: 'found', hits: 12 }, { company: 'OCI홀딩스', status: 'found', hits: 57 }, { company: '롯데케미칼', status: 'none' }] }] };
+  const ev = { id, pageId: 'us-232', country: '미국', label: '미국 관보 232조 — 대통령 포고문·상무부(BIS·ITA) 규칙·고시', detectedAt: '2026-12-06T03:18:00+09:00',
+    text: '2026-12-08 미국 관보 고시 — Procedures to Apply for Company-Specific Onshoring Agreements (상무부 BIS · 사전 공개본 12-04 16:15 미 동부 제출)',
+    url: 'https://www.federalregister.gov/public-inspection/2026-24863/x' };
+  const doc = { schema: 'trade_remedy/v1', generatedAt: '2026-12-06T03:18:00+09:00', quotas: [], notices: [], checks: [{ source: '미국 관보 232조', status: 'ok' }],
+    events: [ev, { ...ev, id: 'us-232:other', text: '2026-12-09 미국 관보 고시 — Steel Inclusions (상무부 BIS)' }], listingProducers: { [id]: lp } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-12-06T00:00:00Z') })).json();
+  const chk = items.items.find((x) => x.id === id)?.check;
+  assert.deepEqual([chk?.who, chk?.terms, chk?.must], ['OCI홀딩스', ['관세'], ['폴리실리콘']]);
+  assert.equal(items.items.find((x) => x.id === 'us-232:other')?.check, undefined);   // 품목 낱말이 나온 출입처가 없으면 대조하지 않는다
+  assert.equal(us232Check({ products: [{ label: '구리', companies: [{ company: 'LS MnM', status: 'none' }] }] }), undefined);
 });
 
 test('page_changes: a redirected page is not a failure, moved/opened are events, old changes of a redirected address are C', async () => {
