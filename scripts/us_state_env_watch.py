@@ -1131,7 +1131,8 @@ WARN_PAGES = (
 )
 WARN_KEYS = tuple(k for k, *_ in WARN_PAGES)
 WARN_COLS = {
-    "date": r"initial report date|date of posting|date notice|notice date|date received|received date|^date$|warn date",
+    # 12-07 운영: 조지아 표 머리 칸은 'GA WARN ID | Company Name | Submitted Date | Total Number of Affected Employees'
+    "date": r"initial report date|date of posting|date notice|notice date|date received|received date|submitted date|^date$|warn date",
     "company": r"company|employer|business name",
     "place": r"city|county|location|address|locality",
     "workers": r"affected|# of|number of|employees|workers|total",
@@ -1201,7 +1202,12 @@ def warn_notices(now, get, sleep):
             if not got:
                 if known:
                     raise RuntimeError("표 0줄 — 형식 바뀜일 수 있음")
-                probes[key] = {"result": "표 모양 미확인(머리 칸: " + (" | ".join(heads[:8])[:160] or "표 없음") + ")", "label": src}
+                hint = " | ".join(heads[:8])[:160]
+                if not hint:   # 표가 없으면 제목·자료 링크·iframe 주소를 남겨 다음 고침에 쓴다(공개 화면 정보만)
+                    title = tidy(re.sub(r"<[^>]+>", " ", (re.search(r"<title[^>]*>([\s\S]*?)</title>", r.text, re.I) or [None, ""])[1]))[:60]
+                    links = list(dict.fromkeys(re.findall(r'(?:href|src)="([^"]*(?:\.csv|\.xlsx?|warn[^"]*|iframe[^"]*|tableau[^"]*|arcgis[^"]*))"', r.text, re.I)))[:3]
+                    hint = "표 없음" + (f" · 제목 {title}" if title else "") + (f" · 링크 {' '.join(l[:70] for l in links)}" if links else "")
+                probes[key] = {"result": f"표 모양 미확인(머리 칸: {hint[:220]})", "label": src}
                 continue
         except Exception as e:  # noqa: BLE001
             if known:

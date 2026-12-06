@@ -4825,7 +4825,8 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
         address: '', county: 'Montgomery', posted: '2026-11-30', workers: '210', effective: '1-31-2027', noticeType: '대량 해고 신고(WARN) · #202600016', operation: '',
         reason: '#202600016 · Hankook Tire Manufacturing Tennessee, LP · Montgomery · 210명 · 1-31-2027',
         url: 'https://www.tn.gov/workforce/general-resources/major-publications0/major-publications-redirect/reports.html', firstSeen: now }],
-    probes: { bcboc: { at: now, result: 'HTTP 403' }, tdec: { at: now, result: 'HTTP 403 · 대기' }, mvn: { at: now, result: 'HTTP 403', label: '미 육군 공병대 뉴올리언스 지구 허가 공고' } },
+    probes: { bcboc: { at: now, result: 'HTTP 403' }, tdec: { at: now, result: 'HTTP 403 · 대기' }, mvn: { at: now, result: 'HTTP 403', label: '미 육군 공병대 뉴올리언스 지구 허가 공고' },
+      vawarn: { at: now, result: '표 모양 미확인(머리 칸: 표 없음)', label: '버지니아 대량 해고 신고(WARN) 목록' } },
     events: [
       { id: 'tnwarn:2026-11-30:hankook-tire-manufacturing-tennessee-lp', kind: '미국 주 대량 해고 신고(WARN)', tier: 'A', company: '한국타이어', state: '테네시', detectedAt: now,
         url: 'https://www.tn.gov/workforce/general-resources/major-publications0/major-publications-redirect/reports.html',
@@ -4876,6 +4877,7 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   const warn = items.items.find((x) => x.id === 'tnwarn:2026-11-30:hankook-tire-manufacturing-tennessee-lp');
   assert.deepEqual([warn.tier, warn.check.who, warn.check.terms], ['A', '한국타이어', ['테네시', '감원']]);
   assert.equal(watchByPrefix('tnwarn:x'), watchByPrefix('posl:x'));
+  assert.match(u.text, /버지니아 대량 해고 신고\(WARN\) 목록: 이번 실행 수집 안 함 — 표 모양 미확인\(머리 칸: 표 없음\)\(접속은 됨 — 화면 모양을 아직 못 읽음, 고친 뒤 수집\) · 미확인/);
   // 12-06 루이지애나 연안관리국·미 공병대 공고: 막힌 원천은 저장된 이름으로 한 줄, 공고 줄은 요약·위치·공사 설명, 보도 대조 '허가'
   assert.match(u.text, /미 육군 공병대 뉴올리언스 지구 허가 공고: 이번 실행 수집 안 함 — HTTP 403\(GitHub 실행기 접속 차단으로 보고 우회 안 함, 열리는 날 자동 수집\) · 미확인/);
   assert.match(u.text, /- \[신규\] 루이지애나 · 현대제철 · Port of South Louisiana 1720 LA-44 Reserve, LA 70084 · 미 공병대 허가 신청 공고\(Section 404·10\) · 신청 MVN-2025-00371-CF · 게시 2026-12-01 · 의견 마감 2026-12-31\n   요약: 「Construct a multi-use deep-water dock on the Mississippi River\.」\n   공사 설명: 「The applicant requests authorization to construct the Ascension RiverPlex Megadoc/);
