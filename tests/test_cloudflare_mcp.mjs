@@ -26,7 +26,7 @@ import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_run
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { cleanOutput, cleanSummary, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
-import { roJosa, g2bLateDays, gbHint, gbKoModels, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
+import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -4715,6 +4715,10 @@ test('출입처 외신 (global-beat): event words → B with press-check hint, n
   // 같은 항목이 'TOP' 대신 한국어 차명(아이오닉)을 필수어로 — "현대차 보조금"만으로는 국내 보조금 소진 기사가 붙었다(12-06 운영)
   assert.deepEqual(gbHint('현대차', ['보조금'], undefined, '2026-12-05T06:58:00+09:00', '세액공제 종료 이후 전기차 가격 최대 하락 TOP 10…현대차 아이오닉 5, 7350달러 절약 1위')?.must, ['아이오닉']);
   assert.deepEqual(gbKoModels('기아, 레이더 센서 단 쏘렌토·카니발 하이브리드 美 출시'), ['쏘렌토', '카니발']);
+  // 12-06 운영: 「현대차, 울산 전기차 공장 준공」 — 지명과 공장 사이 낱말 하나까지 지명으로, 지명은 필수어(미국 트레일러 공장 기사로 '관련 보도 있음' 막음)
+  assert.deepEqual(['현대차, 울산 전기차 공장 준공', '현대차, 울산EV공장 준공', '금호타이어, 함평공장 100억원 보조금 신청', '기아, 광주에 새 전기차 공장', '현대차, 20억달러 전기차 공장 한국에 오픈'].map(gbDomesticPlace),
+    ['울산', '울산', '함평', undefined, undefined]);
+  assert.deepEqual(gbHint('현대차', ['공장'], gbDomesticPlace('현대차, 울산 전기차 공장 준공'), '2026-12-03T15:30:00+09:00', '현대차, 울산 전기차 공장 준공')?.must, ['울산']);
   assert.deepEqual(gbKoModels('현대차 아틀라스 로봇, 포터 공장 투입'), []);
   // 차명만 있고 넓은 낱말(배터리)뿐이어도 차명을 필수어로 대조한다
   assert.deepEqual(gbHint('현대차', ['배터리'], undefined, '2026-12-01T07:28:00+09:00', '현대차, 코나 일렉트릭 배터리 교체 확대')?.must, ['코나']);
