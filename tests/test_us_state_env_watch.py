@@ -229,6 +229,26 @@ class PermitsAndIncentives(unittest.TestCase):
         rows2, check2 = w.ga_permits(flaky, lambda s: None)
         self.assertEqual((check2["status"], len(calls2), {r["company"] for r in rows2}), ("ok", len(w.GAP_NAMES) + 1, {"현대차"}))
 
+    def test_ga_permit_goes_through_relay_when_direct_connection_keeps_failing_12_06(self):
+        class ConnectTimeout(Exception):
+            pass
+
+        def down(url, params=None, headers=None, timeout=None):
+            raise ConnectTimeout()
+        asked, waits = [], []
+
+        def relay(url):
+            asked.append(url)
+            return 200, (GAP_HYUNDAI if url.endswith("Name=Hyundai") else GAP_HEAD + "</table>"), None
+        rows, check = w.ga_permits(down, waits.append, relay)
+        self.assertEqual((check["status"], check.get("via"), waits.count(30)), ("ok", "중계", 1))
+        self.assertEqual(asked, [f"{w.GAP_SEARCH}?Name={n}" for n in w.GAP_NAMES])        # 첫 이름부터 모두 중계로
+        self.assertEqual({r["company"] for r in rows}, {"현대차"})
+        # 중계도 실패하면 실패 그대로(0건 아님)
+        rows2, check2 = w.ga_permits(down, lambda s: None, lambda url: (0, None, "중계 ReadTimeout"))
+        self.assertEqual((rows2, check2["status"]), ([], "failed"))
+        self.assertIn("Hanwha:중계 ReadTimeout", check2["error"])
+
     def test_gap_rows_parse_real_layout_and_beat_rule(self):
         rows = w.gap_rows(GAP_HYUNDAI)
         self.assertEqual([(r["fid"], r["permit"], r["issued"], r["type"]) for r in rows][:2],
