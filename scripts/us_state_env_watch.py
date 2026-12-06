@@ -303,13 +303,24 @@ GAP_CONNECT_ERRORS = ("ConnectTimeout", "ConnectionError")
 GAP_RETRY_SECONDS = 30
 
 
-def ga_permits(get, sleep):
-    rows, got, failed, seen, retried = [], 0, [], set(), False
+class _Relayed:
+    def __init__(self, status, text):
+        self.status_code, self.text = status, text or ""
+
+
+def ga_permits(get, sleep, relay=None):
+    """relay(url) → (status, text, error): 저장소 중계(Worker). 12-06 오후: 직접 연결이 다시 묻기에서도 안 되면 중계로 읽는다 —
+    다른 공식 목록(호주 ATRC·인도 DGTR·브라질 경제부)과 같은 방식. 직접 실패가 늘 그런 게 아니라(여섯 번 중 세 번 정상) 막힘이 아니라 연결 문제다."""
+    rows, got, failed, seen, retried, via_relay = [], 0, [], set(), False, False
     for i, name in enumerate(GAP_NAMES):
         if i:
             sleep(PAUSE)
         r, err = None, None
         while True:
+            if via_relay:
+                status, text, rerr = relay(f"{GAP_SEARCH}?Name={urllib.parse.quote(name)}")
+                r, err = (_Relayed(status, text), None) if not rerr else (None, rerr)
+                break
             try:
                 r, err = get(GAP_SEARCH, params={"Name": name}, headers=UA, timeout=40), None
             except Exception as e:  # noqa: BLE001
@@ -317,6 +328,9 @@ def ga_permits(get, sleep):
             if err in GAP_CONNECT_ERRORS and not got and not retried:
                 retried = True
                 sleep(GAP_RETRY_SECONDS)
+                continue
+            if err in GAP_CONNECT_ERRORS and not got and relay is not None:
+                via_relay = True
                 continue
             break
         if err:
@@ -341,7 +355,8 @@ def ga_permits(get, sleep):
                          "noticeType": f"대기 허가 발급({x['type'] or '종류 미기재'})", "operation": "", "reason": "",
                          "docs": x["docs"], "url": x["permitUrl"] or narrative or GAP_SEARCH})
     status = "failed" if failed and not got else "partial" if failed else "ok"
-    return rows, {"source": "조지아 대기 허가 발급", "status": status, "returned": len(rows), **({"error": "; ".join(failed[:4])} if failed else {})}
+    return rows, {"source": "조지아 대기 허가 발급", "status": status, "returned": len(rows), **({"via": "중계"} if via_relay else {}),
+                  **({"error": "; ".join(failed[:4])} if failed else {})}
 
 
 # ---------- 루이지애나 상공위원회 안건 ----------
@@ -591,7 +606,7 @@ def line(x):
             + (f" · 의견 마감 {x['deadline']}" if x.get("deadline") else ""))
 
 
-def run(now, previous=None, *, get=None, sleep=time.sleep):
+def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     if get is None:
         import requests
         get = requests.get
@@ -605,7 +620,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
     sleep(PAUSE)
     ld_rows, ld_check = ldeq(get)
     sleep(PAUSE)
-    gp_rows, gp_check = ga_permits(get, sleep)
+    gp_rows, gp_check = ga_permits(get, sleep, relay)
     sleep(PAUSE)
     lc_rows, lc_got, lc_check = louisiana_ci(now, set(seen.get("laci") or []), get, sleep)
     sleep(PAUSE)
@@ -685,7 +700,7 @@ def main():
             previous = private_store.get("us-state-env", token)
         except private_store.StoreError as e:
             print(f"::warning title=us-state-env-state::이전 상태 조회 실패({e}) — 이번 실행은 기준선")
-    doc = run(now, previous)
+    doc = run(now, previous, relay=(lambda url: private_store.relay(url, token)) if token else None)
     new = [e for e in doc["events"] if e["detectedAt"] == doc["generatedAt"]]
     print(f"::notice title=us-state-env::상태 {doc['status']} · 출입처 공고 {len(doc['notices'])}건 · 이번 새 이벤트 {len(new)} · "
           + " / ".join(f"{c['source']} {c['status']}({c.get('returned', 0)})" for c in doc["checks"]))
