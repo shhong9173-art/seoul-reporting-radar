@@ -383,7 +383,10 @@ def step_kind(title):
 
 # 12-08: 다른 나라산 신규 조사(반덤핑·상계관세 개시)도 출입처 해외 공장이 만드는 품목이면 일정에 — 12-04 관보 중국산 승용차 타이어 상계관세 확정
 # (한국타이어 중국 공장)을 출판청 적재가 멈춰 못 봤고, 11-13 베트남 등 냉연 반덤핑 확정(포스코 베트남 16%)은 경쟁지가 썼다. 시한을 미리 보인다.
-THIRD_PRODUCT = re.compile(r"tyre|tire|steel|stainless|cable|solar|photovoltaic|polysilicon|alumin", re.I)
+# 12-08 둘째: 'steel'만 보면 강철 선반·용접 철망·규소망간 강선(중국산) 같은 하공정 제품이 들어왔다 — 출입처가 해외 공장에서 만드는 품목만
+# (타이어, 열연·냉연·도금·주석도금·전기강판·스테인리스 판재 — 포스코 베트남·인도네시아·인도·태국·멕시코, 태양광·폴리실리콘 — 한화큐셀·OCI테라서스 말레이시아, 전력 케이블)
+THIRD_PRODUCT = re.compile(r"tyre|tire|flat[- ]rolled|flat products|hot[- ]rolled|cold[- ]rolled|coated steel|galvani[sz]ed|organic[- ]coated|tinplate|tin mill|"
+                           r"electrical steel|grain[- ]oriented|stainless steel (?:flat|cold|hot)|solar|photovoltaic|polysilicon|power cables?", re.I)
 ORIGINS = [("중국", r"China"), ("베트남", r"Viet ?Nam"), ("인도", r"\bIndia\b"), ("인도네시아", r"Indonesia"), ("튀르키예", r"T[üu]rkiye|Turkey"),
            ("일본", r"\bJapan\b"), ("대만", r"Taiwan"), ("말레이시아", r"Malaysia"), ("태국", r"Thailand"), ("이집트", r"Egypt"), ("멕시코", r"Mexic"),
            ("브라질", r"Brazil"), ("러시아", r"Russia"), ("우크라이나", r"Ukraine"), ("사우디", r"Saudi"), ("UAE", r"United Arab Emirates")]
