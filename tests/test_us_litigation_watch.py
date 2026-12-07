@@ -554,6 +554,17 @@ class Bankruptcy(unittest.TestCase):
         self.assertIn("Hanwha Q CELLS America Inc. Module supply $41,200,000", got[0]["quotes"][0]["text"])
         self.assertEqual(w.classify({"court_id": "vaeb", "caseName": "Hanwha Philly Shipyard Inc."})[0], "미국 파산 사건 채권자·이해관계인")
 
+    def test_one_backfill_run_reads_45_days_then_narrows_and_counts_highlights(self):
+        prev = {"coveredThrough": "2026-10-26T07:50:00+09:00", "bankruptcy": [], "cases": [],
+                "checks": [{"source": f"CourtListener {g}", "status": "ok"} for g, _ in w.GROUPS]}
+        self.assertEqual(w.window_start(NOW, prev), "2026-09-12")                 # #1508 뒤 저장본: 한 번은 45일
+        doc = w.run("t", now=NOW, previous=prev, get=fake(pages=bk_pages()), sleep=lambda s: None)
+        self.assertEqual(doc["bankruptcyBackfill"], w.BK_BACKFILL_V)
+        self.assertEqual(w.window_start(NOW + dt.timedelta(days=1), doc), "2026-10-20")   # 그 뒤로는 1주 겹쳐 읽기
+        cl = {c["source"]: c for c in doc["checks"]}
+        self.assertEqual((cl["CourtListener 자동차"]["marked"], cl["CourtListener 자동차"]["bankruptcyRows"]), (3, 5))
+        self.assertEqual(w.window_start(NOW, {"coveredThrough": "2026-10-26T07:50:00+09:00"}), "2026-10-19")   # 예전 저장본은 예전대로
+
     def test_highlight_tags_and_entities_are_removed_from_case_fields(self):
         x = case(910, "<mark>Hankook</mark> Tire America Corp. v. Smith &amp; Sons <mark>Tire</mark>", ["Hankook Tire America Corp.", "Smith & Sons Tire"],
                  nos="190 Contract: Other")
