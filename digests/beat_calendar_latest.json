@@ -1,16 +1,16 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-07T16:50:54+09:00",
+ "generatedAt": "2026-12-08T07:09:35+09:00",
  "status": "complete",
  "window": {
-  "from": "2026-12-05",
-  "to": "2028-01-11"
+  "from": "2026-12-06",
+  "to": "2028-01-12"
  },
  "counts": {
   "events": 37,
   "fixed": 35,
   "filings": 2,
-  "past": 45,
+  "past": 43,
   "undated": 0,
   "pending": 0
  },
@@ -20,13 +20,13 @@
    "status": "ok",
    "companies": 35,
    "failed": [],
-   "matched": 47
+   "matched": 45
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
    "read": 0,
-   "cached": 47,
+   "cached": 45,
    "unparsed": 0,
    "failed": 0,
    "pending": 0
@@ -1174,32 +1174,6 @@
    "time": "14:00",
    "quote": "일시 및 장소 일시 2026-11-02 14:00 장소 - 2. 참가 대상자",
    "purpose": "2026년 3분기 잠정실적에 대한 투자자 이해 제고",
-   "parser": 2
-  },
-  {
-   "rcept": "20261023800449",
-   "company": "현대제철",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-23",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261023800449",
-   "date": "2026-11-03",
-   "time": "09:00",
-   "quote": "일시 및 장소 일시 2026-11-03 09:00 장소 국내 2. 참가 대상",
-   "purpose": "국내 NDR 실시",
-   "parser": 2
-  },
-  {
-   "rcept": "20261023800445",
-   "company": "현대제철",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-23",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261023800445",
-   "date": "2026-10-30",
-   "time": "14:00",
-   "quote": "일시 및 장소 일시 2026-10-30 14:00 장소 - 2. 참가 대상자",
-   "purpose": "2026년 3분기 경영실적 발표",
    "parser": 2
   }
  ],
