@@ -2078,6 +2078,37 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
             known[x["id"]] = {**x, "firstSeen": stamp, "lastSeen": stamp}
             events.append(event_of(x, "echo"))
             have.add(x["id"])
+    # 12-08 EPA ECHO 상세 보고서(법령별 요약·위반 출처): 이번 새 알림 시설과 지금 위반 표시 시설 — 7일마다, 한 실행 DFR_MAX곳.
+    # 429면 그 실행은 상세 보고서를 멈춘다(호출 제한을 넘지 않음). 새 알림 글에는 법령별 요약을 붙인다.
+    ec_prev = {c["rid"]: c for c in (prev.get("echoFacilities") or []) if isinstance(c, dict) and c.get("rid")}
+    ec_now = {c["rid"]: c for c in map(us_echo.compact, ec_facs)}
+    for rid, c in ec_now.items():
+        if (ec_prev.get(rid) or {}).get("dfr") is not None:
+            c["dfr"], c["dfrAt"], c["dfrLine"] = ec_prev[rid]["dfr"], ec_prev[rid].get("dfrAt"), us_echo.dfr_line(ec_prev[rid]["dfr"])
+    if ec_ok:
+        new_rids = [e["id"].split(":")[1] for e in events if str(e.get("id", "")).startswith("echo:") and e.get("detectedAt") == stamp
+                    and e.get("tier") in ("A", "B")]   # 점검(C) 알림은 상세 보고서까지 안 읽는다
+        old_from = (now - dt.timedelta(days=us_echo.DFR_EVERY_DAYS)).isoformat()
+        due = [rid for rid in dict.fromkeys(new_rids + [r for r, c in ec_now.items() if us_echo.flagged(c)])
+               if rid in ec_now and (rid in new_rids or str(ec_now[rid].get("dfrAt") or "") < old_from)]
+        dfr_err = None
+        for rid in due[:us_echo.DFR_MAX]:
+            sleep(us_echo.PAUSE)
+            try:
+                ec_now[rid]["dfr"], ec_now[rid]["dfrAt"] = us_echo.dfr(get, sleep, rid), stamp
+                ec_now[rid]["dfrLine"] = us_echo.dfr_line(ec_now[rid]["dfr"])
+            except us_echo.Throttled:
+                dfr_err = "상세 보고서 호출 제한(HTTP 429) — 다음 실행"
+                break
+            except Exception as e:  # noqa: BLE001
+                dfr_err = f"상세 보고서 {str(e)[:30] or type(e).__name__}"
+        if dfr_err:
+            ec_check["error"] = "; ".join(x for x in (ec_check.get("error"), dfr_err) if x)
+        for e in events:
+            if str(e.get("id", "")).startswith("echo:") and e.get("detectedAt") == stamp:
+                line_ = us_echo.dfr_line(ec_now.get(e["id"].split(":")[1], {}).get("dfr"))
+                if line_:
+                    e["text"] += f" · 법령별(상세 보고서): {line_[:400]}"
     # 목록 원천은 처음 정상으로 읽은 실행이 기준선 — 실패한 실행으로 기준선을 잡으면 다음 실행에 기존 공고가 모두 새것으로 뜬다
     new_seen = {"ga": sorted(set(seen.get("ga") or []) | set(ga_got))[-60:]}
     if ec_ok:
@@ -2122,8 +2153,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                                   *(c for c in (lu_check, mv_check, va_check, ve_check, tm_check) if c["status"] != "blocked"), *wn_checks, ec_check) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     # 12-08 EPA ECHO 시설 목록(지금 위반 표시를 화면에) — 이번에 못 읽은 시설은 직전 줄을 둔다(일부 실패·호출 제한)
-    ec_prev = {c["rid"]: c for c in (prev.get("echoFacilities") or []) if isinstance(c, dict) and c.get("rid")}
-    ec_list = {**ec_prev, **{c["rid"]: {**c, "checkedAt": stamp} for c in map(us_echo.compact, ec_facs)}} if ec_ok else ec_prev
+    ec_list = {**ec_prev, **{rid: {**c, "checkedAt": stamp} for rid, c in ec_now.items()}} if ec_ok else ec_prev
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
             "notices": notices, "events": events, **({"probes": probes} if probes else {}),
             **({"echoFacilities": sorted(ec_list.values(), key=lambda c: (not us_echo.flagged(c), c.get("company") or "", c.get("facility") or ""))[:400]} if ec_list else {}),

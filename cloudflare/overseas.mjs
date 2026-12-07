@@ -1978,9 +1978,15 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
     const flags = (c) => [c.snc ? '중대 위반(SNC)' : '', bad(c.caa) ? `대기 「${c.caa}」` : '', bad(c.cwa) ? `수질 「${c.cwa}」` : '', bad(c.rcra) ? `폐기물 「${c.rcra}」` : '',
       !bad(c.caa) && !bad(c.cwa) && !bad(c.rcra) && bad(c.status) ? `「${c.status}」` : ''].filter(Boolean);
     const flagged = ef.filter((c) => flags(c).length);
-    out.push(`   EPA ECHO 출입처 미국 시설 ${ef.length}곳 · 지금 위반 표시 ${flagged.length}곳${flagged.length ? ': ' + flagged.slice(0, 6).map((c) => `${c.company} ${c.facility}(${c.state}${c.city ? ` ${c.city}` : ''}) — ${flags(c).join('·')}`
-      + `${c.lastPenalty ? ` · 최근 벌금일 ${c.lastPenalty}${c.penalties ? `(5년 합 $${Number(c.penalties).toLocaleString('en-US')})` : ''}` : ''}`).join(' / ') + (flagged.length > 6 ? ` … 외 ${flagged.length - 6}곳` : '') : ''}`
-      + ' (배경 — ECHO 칸 그대로, 새로 바뀐 것은 아래 [신규] 줄 · 시설 상세는 echo.epa.gov 상세 보고서)');
+    out.push(`   EPA ECHO 출입처 미국 시설 ${ef.length}곳 · 지금 위반 표시 ${flagged.length}곳 (배경 — ECHO 칸 그대로, 새로 바뀐 것은 아래 [신규] 줄)`);
+    // 12-08: 시설마다 한 줄 — 법령별 요약(상세 보고서, 7일마다)과 상세 보고서 주소
+    const cap = q ? 20 : 6;
+    for (const c of flagged.slice(0, cap)) {
+      out.push(`   · ${c.company} ${c.facility}(${c.state}${c.city ? ` ${c.city}` : ''}) — ${flags(c).join('·')}`
+        + `${c.lastPenalty ? ` · 최근 벌금일 ${c.lastPenalty}${c.penalties ? `(5년 합 $${Number(c.penalties).toLocaleString('en-US')})` : ''}` : ''}`
+        + `${c.dfrLine ? ` · 법령별: ${String(c.dfrLine).slice(0, 300)}${c.dfrAt ? `(${String(c.dfrAt).slice(5, 10)} 읽음)` : ''}` : ''}${c.rid ? ` · 상세 https://echo.epa.gov/detailed-facility-report?fid=${c.rid}` : ''}`);
+    }
+    if (flagged.length > cap) out.push(`   · … 외 ${flagged.length - cap}곳(company로 좁히기)`);
   }
   for (const x of rows.slice(0, limit)) {
     const where = [x.county ? `${x.county} County` : '', x.address ?? ''].filter(Boolean).join(' · ');
