@@ -110,6 +110,20 @@ class Capture(unittest.TestCase):
         self.assertIn("저장 결과 없음 ['trademarks']", buf.getvalue())
         self.assertIn("감시 읽음 38/40", buf.getvalue())   # 11-03: 새 감시 7개, 11-04: 지분·자사주 변동, 11-22: 무역구제·환경허가·정기보고서·국회 7개, 11-29: 나라장터 부정당제재, 12-01: NBIM 의결권, 12-07: 중국 무역구제·미국 로비 공개
 
+    def test_url_tail_in_an_index_title_is_not_an_event_word_12_07(self):
+        # 12-07 운영: 색인 제목 끝 매체 주소('- https://www.the-today.')의 https·www가 일본 특수관세부회 항목 글(주소 포함)과 겹쳐 '먼저 잡은 후보'
+        trace = {"generatedAt": "2026-12-07T15:02:00+09:00", "items": [
+            {"articleId": "c3", "title": "[단독] 포스코, UAE·일본 3사와 저탄소 철원 합작 추진…간접 지분 2% 참여 - https://www.the-today.",
+             "published": "2026-12-07T11:14:00+09:00", "sourceName": "the-today.com", "companies": ["포스코"]}]}
+        docs = {"jp-trade-remedy": {"events": [
+            {"id": "jpcouncil:20261120", "kind": "일본 무역구제(특수관세부회 자료)", "tier": "A", "company": "포스코·KG스틸·LG화학", "companies": ["포스코", "KG스틸", "LG화학"],
+             "text": "일본 재무성 특수관세부회 회의 자료(2026-11-20 개최) — 한국산 안건 3건: ① 용융아연도금강판 관세 부과(확정) https://www.mof.go.jp/x/kanb20261120.html",
+             "detectedAt": "2026-11-21T03:42:00+09:00", "url": "https://www.mof.go.jp/x/kanb20261120.html"}]}}
+        doc = r.run(trace, docs, {"items": []}, now=dt.datetime(2026, 12, 7, 15, 2, tzinfo=r.KST))
+        self.assertNotEqual(doc["articles"][0]["verdict"], "먼저 잡은 후보")
+        self.assertEqual(r.nouns("[단독] 포스코, 철원 합작 - https://www.the-today."), {"포스코", "철원", "합작"})
+        self.assertEqual(r.nouns("현대차 美 로비 - 토요경제"), {"현대차", "로비"})   # 매체 이름 꼬리는 그대로 지운다
+
     def test_japan_council_item_counts_for_a_bpa_exclusive(self):
         # 11-22 운영: 토요경제 [단독](11-21 22:12)이 '같은 회사 항목만' — 레이더는 11-20 일본 특수관세부회 자료를 A로 잡고 11-21 18:43 알림까지 보냈다
         trace = {"generatedAt": "2026-11-22T07:20:00+09:00", "items": [

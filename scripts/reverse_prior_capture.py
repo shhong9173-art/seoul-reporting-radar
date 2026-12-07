@@ -621,8 +621,14 @@ def doc_key(url):
     return f"fr:{m.group(1)}" if m else re.sub(r"^https?://|/+$", "", u.split("#")[0])
 
 
+# 12-07 운영: 「[단독] 포스코, UAE·일본 3사와 저탄소 철원 합작 추진…간접 지분 2% 참여 - https://www.the-today.」(제목 끝에 매체 주소가 붙은 색인 제목)이
+# 일본 특수관세부회 항목과 'https·www·일본'으로 '먼저 잡은 후보'가 됐다 — 주소 조각은 낱말이 아니다(매체 이름 꼬리 ' - 매체'는 주소에 '-'가 있어 안 지워졌다)
+URLISH = re.compile(r"https?://\S*|\bwww\.\S*|\b[\w-]+\.(?:co\.kr|com|net|org|kr)\b\S*", re.I)
+
+
 def nouns(title):
-    t = re.sub(r"\[[^\]]*\]|\([^)]*\)|\s+-\s+[^-]{1,40}$", " ", title)
+    t = URLISH.sub(" ", title)
+    t = re.sub(r"\[[^\]]*\]|\([^)]*\)|\s+-\s+[^-]{0,40}$", " ", t)
     return {w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", t) if w not in STOP and not re.fullmatch(r"\d+", w)}
 
 
