@@ -281,6 +281,22 @@ export function investeeSection(ctx, doc, q, onlyNew, limit) {
   }
   if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건`);
   if (!ev.length) out.push('최근 120일 법정관리·청산·해산 서류·상태 변화 없음(위 미확인 원천은 0건 아님).');
+  // 12-07 3판 운영: 이름 일치 8곳이 어디인지 화면에서 알 수 없었다(엔비직스를 지켜보는지 확인하려면 저장소를 열어야 했다) — 지켜보는 법인을 적고,
+  // 낱말로 좁히면 지켜보지 않는 이름의 찾기 결과(못 찾음·동명 여럿·동명 남의 회사·찾기 대기)도 적는다
+  const holderOf = (r) => [...new Set((r.holders ?? []).map((h) => h.company))].join('·');
+  const watched = inv.filter((r) => r.match === 'exact' && r.number && matches(q, holderOf(r), r.title, r.name));
+  if (watched.length) {
+    out.push(`지켜보는 법인 ${watched.length}곳${q ? `('${q}')` : ''}: ${watched.slice(0, 12).map((r) => `${r.title ?? r.name}(${r.number}) ${INVESTEE_STATUS_KO[r.status] ?? r.status ?? '상태 미확인'}`
+      + ` · 출자 ${holderOf(r) || '?'}${r.mode === 'base' ? ` · 본이름 일치(출자 법인 ${r.name})` : ''}${r.pscUnchecked ? ' · 지배 주주 미확인' : ''}`).join(' / ')}${watched.length > 12 ? ` … 남은 ${watched.length - 12}곳` : ''}`);
+  }
+  if (q) {
+    const KO = { none: '못 찾음', ambiguous: '동명 여럿', namesake: '동명 남의 회사(지배 주주가 다른 계열)' };
+    const rest = inv.filter((r) => !(r.match === 'exact' && r.number) && matches(q, holderOf(r), r.title, r.name));
+    if (rest.length) {
+      out.push(`'${q}' 출자 법인 중 지켜보지 않는 이름 ${rest.length}곳: ${rest.slice(0, 12).map((r) => `${r.name}${r.mode === 'base' ? '(본이름)' : ''} — ${r.match ? KO[r.match] ?? r.match : '찾기 대기'}`
+        + `${r.match === 'namesake' && r.title ? ` ${r.title}(${r.number})` : ''}${r.match === 'ambiguous' && r.candidates ? ` ${r.candidates}곳` : ''}`).join(' / ')}${rest.length > 12 ? ` … 남은 ${rest.length - 12}곳` : ''}`);
+    }
+  }
   const odd = inv.filter((r) => r.match === 'exact' && r.status && !['active', 'open'].includes(r.status)
     && matches(q, (r.holders ?? []).map((h) => h.company).join(' '), r.title, r.name));
   if (odd.length) {
