@@ -3088,7 +3088,7 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(minor.text, /「\(연간단가\)고효율주상변압기,50KVA\(광유\)-2,338대-0\d\(일반\)」 외 같은 공고 2건\(합계 약 149억원\) · 추정가격 약 50억원/);
   assert.equal((minor.text.match(/고효율주상변압기/g) ?? []).length, 1);  // three lots, one line
   assert.match(minor.text, /나라장터 물품 계약: 엘에스전선 주식회사 · 「다목적 방사광가속기 관급자재\(전력케이블 부속재\)」[\s\S]*앞서 낙찰로 잡힌 공고\(R26BK01\)의 계약/);
-  assert.match(r.text, /기자 전용 감시 46개/);
+  assert.match(r.text, /기자 전용 감시 47개/);
   assert.deepEqual(dueAt(new Date('2026-10-26T23:30:00Z')), ['kr-signals.yml', 'kipris-patent-hunt.yml']);  // Tue 08:30 KST
   assert.deepEqual(dueAt(new Date('2026-10-27T06:20:00Z')), ['kr-signals.yml', 'kr-stacks.yml']);  // Tue 15:20 KST
 });
@@ -3568,7 +3568,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   assert.equal(g.length, 2);
   assert.deepEqual([g[0].tier, g[0].titleNew, g[0].classes, g[0].applicationNumber, g[0].moreNumbers], ['B', true, ['03', '12', '24'], '50223372', ['50223371', '50223373']]);
   const r = await call('radar_today', {}, opts);
-  assert.match(r.text, /기자 전용 감시 46개/);
+  assert.match(r.text, /기자 전용 감시 47개/);
   assert.match(r.text, /- 상표 출원: 대기 1곳\(제공기관 응답 22 뒤 72시간 대기\) — 해당 부분 0건은 미확인/);
   assert.doesNotMatch(r.text, /상표 출원: [^\n]*시간 전 결과/);
   const b = r.text.split('[B · ')[1].split('[C · ')[0];
@@ -3671,7 +3671,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   }
   const list = await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env });
   assert.ok(list.body.result.tools.some((x) => x.name === 'trademarks'));
-  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 46개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
+  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 47개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'trademarks'));  // private only
 });
 
@@ -9445,4 +9445,34 @@ test('중국 무역구제 공고(12-07): 출입처 이름이 든 예비 판정�
   assert.ok(allowedUrl('https://trb.mofcom.gov.cn/myjjdc/art/2026/art_64ee.html'));
   assert.ok(!allowedUrl('https://www.mofcom.gov.cn/zcfb/blgg/index.html'));   // robots.txt가 모든 로봇을 막는 호스트
   assert.match((await call('radar_today', {}, opts)).text, /중국 무역구제 공고 · LG화학·금호석유화학\n   중국 상무부 무역구제 공고\(반덤핑\) — 예비 판정: /);
+});
+
+test('미국 로비 공개(LDA, 12-07): 출입처 새 등록(LD-1)은 A(회사+로비+등록, 필수 로비), 기준선은 안 올림, us_comments 구역', async () => {
+  const at = new Date('2026-12-08T00:00:00Z');   // 09:00 KST
+  const opts = { ...PRIVATE(), now: at };
+  const recent = new Date(at.getTime() - 3 * 3600000).toISOString();
+  const post = (feed, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {});
+  const hma = '미국 로비 공개(LDA) 새 등록(LD-1): HYUNDAI MOTOR AMERICA ← 로비 회사 CAPITOL COUNSEL LLC · 쟁점 무역 · 구체 쟁점 «Issues related to the Department of Commerce connected vehicle rule (ICTS)» · 접촉 기관 U.S. SENATE · 효력일 2026-11-20 · 게시 2026-12-01 (연방 로비공개법 신고 — 금액은 신고 구간값, 쟁점은 신고자 기재. 실제 로비 내용·목적은 회사 확인)';
+  const kia = '미국 로비 공개(LDA) 분기 보고(LD-2): KIA AMERICA, INC. · 자체 로비(회사가 직접 등록) · 2026 3rd Quarter (Jul 1 - Sep 30) · 보고 금액 $420,000(자체 지출) · 쟁점 자동차 · 게시 2026-10-20 (연방 로비공개법 신고 — 금액은 신고 구간값, 쟁점은 신고자 기재. 실제 로비 내용·목적은 회사 확인)';
+  assert.equal((await post('us-lobbying', { schema: 'us_lobbying/v1', generatedAt: recent, status: 'ok', windowDays: 60, fresh: 1,
+    checks: [{ source: 'LDA client_name=Hyundai', status: 'ok', returned: 20, beat: 2 }, { source: 'LDA client_name=Hanwha', status: 'failed', error: 'HTTP 429' }],
+    items: [
+      { id: 'lda:aaa-1', kind: '새 등록(LD-1)', tier: 'A', company: '현대차', client: 'HYUNDAI MOTOR AMERICA', registrant: 'CAPITOL COUNSEL LLC', issues: ['무역'],
+        descriptions: ['Issues related to the Department of Commerce connected vehicle rule (ICTS)'], posted: '2026-12-01', baseline: false, firstSeen: recent, text: hma,
+        url: 'https://lda.gov/filings/public/filing/aaa-1/print/' },
+      { id: 'lda:bbb-2', kind: '분기 보고(LD-2)', tier: 'B', company: '기아', client: 'KIA AMERICA, INC.', registrant: 'KIA AMERICA, INC.', issues: ['자동차'],
+        posted: '2026-10-20', baseline: true, firstSeen: recent, text: kia, url: 'https://lda.gov/filings/public/filing/bbb-2/print/' }],
+    seen: [], rules: [] })).status, 200);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: at })).json();
+  const it = items.items.find((x) => x.id === 'lda:aaa-1');
+  assert.deepEqual([it.tier, it.watch, it.company, it.check.who, it.check.terms, it.check.must, it.check.alts['로비']],
+    ['A', '미국 로비 공개(LDA)', '현대차', '현대차', ['로비', '등록'], ['로비'], ['로비', '로비스트', '대관']]);
+  assert.equal(items.items.find((x) => x.id === 'lda:bbb-2'), undefined);   // 기준선(첫 실행 14일 밖)은 안 올림
+  assert.equal(watchByPrefix('lda:aaa-1'), '미국 로비 공개(LDA)');
+  const t = (await call('us_comments', {}, opts)).text;
+  assert.match(t, /\[미국 로비 공개\(LDA\) · 출입처가 고객·등록자인 신고 · 최근 60일 게시분 · 확인 [^\]]+\] 2건\(감시 시작 뒤 새로 1건\) · 질의 1\/2 정상 · 미확인\(0건 아님\): Hanwha\(HTTP 429\)/);
+  assert.match(t, /- \[신규\] A · 게시 2026-12-01 · 현대차 · 새 등록\(LD-1\)\n   미국 로비 공개\(LDA\) 새 등록\(LD-1\): HYUNDAI MOTOR AMERICA ← 로비 회사 CAPITOL COUNSEL LLC · [^\n]*효력일 2026-11-20 · 게시 2026-12-01\n   원문: https:\/\/lda\.gov\/filings\/public\/filing\/aaa-1\/print\/ · id lda:aaa-1/);
+  assert.match(t, /- B · 게시 2026-10-20 · 기아 · 분기 보고\(LD-2\)/);
+  assert.doesNotMatch((await call('us_comments', { only_new: true }, opts)).text, /기아 · 분기 보고/);
+  assert.match((await call('radar_today', {}, opts)).text, /미국 로비 공개\(LDA\) · 현대차\n   미국 로비 공개\(LDA\) 새 등록\(LD-1\): /);
 });

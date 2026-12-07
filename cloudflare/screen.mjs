@@ -21,6 +21,7 @@ export const FEEDS = {
   // 일본 무역구제 공고(jp_trade_remedy_watch.py, 11-21): 재무성 반덤핑·상계관세·긴급관세 결정 목록의 한국산 공고
   'jp-trade-remedy': { blob: 'jp_trade_remedy', schema: 'jp_trade_remedy/v1', list: 'entries' },
   'cn-trade-remedy': { blob: 'cn_trade_remedy', schema: 'cn_trade_remedy/v1', list: 'entries' },
+  'us-lobbying': { blob: 'us_lobbying', schema: 'us_lobbying/v1', list: 'items' },
   // 통합환경허가 정보공개(ieps_permit_watch.py, 11-21): 국립환경과학원 게시판의 출입처 사업장 통합허가·변경허가 공개
   'ieps-permits': { blob: 'ieps_permits', schema: 'ieps_permits/v1', list: 'items' },
   // 나라장터 부정당제재(g2b_sanction_watch.py, 11-29): 출입처 사업자번호로 조회한 '지금 유효한' 입찰참가자격 제한 줄(받은 칸 그대로)

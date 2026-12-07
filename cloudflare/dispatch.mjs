@@ -133,6 +133,8 @@ export const SLOTS = [
   { at: '19:20', workflow: 'jp-trade-remedy.yml' },
   // 중국 무역구제 공고(12-07): 상무부 공고는 베이징 근무 시간(한국 10~19시)·저녁 늦게도 — 12:43·18:43·21:43 알림 전(17:20은 다른 실행 칸이라 16:50)
   { at: '12:20', workflow: 'cn-trade-remedy.yml' }, { at: '16:50', workflow: 'cn-trade-remedy.yml' }, { at: '21:20', workflow: 'cn-trade-remedy.yml' },
+  // 미국 로비 공개(LDA, 12-07): 신고는 미국 업무시간(한국 밤~아침)에 게시된다 — 아침 알림(08:43) 전 매일(토·일 아침은 금요일 게시분), 저녁은 평일
+  { at: '05:40', workflow: 'us-lobbying.yml', daily: true }, { at: '19:50', workflow: 'us-lobbying.yml' },
   // 통합환경허가 정보공개(11-21): 국립환경과학원 게시판은 묶어서 올린다(주 20건 안팎) — 평일 한 번
   // 나라장터 부정당제재(11-29): 지금 유효한 제재만 주는 API라 하루 한 번 다시 부른다. 보도 대조 12:50 전에 끝나게.
   { at: '11:20', workflow: 'g2b-sanctions.yml' },

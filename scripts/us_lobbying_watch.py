@@ -1,0 +1,293 @@
+"""미국 로비 공개(LDA.gov — 연방 로비공개법 등록·분기 보고) — 출입처(미국 법인 포함)가 고객(client)·등록자(registrant)인 새 신고.
+
+근거(12-07 기자 "새 원천은 언제든지 환영"): 12-03 경쟁지 단독 「[단독] 현대차, 美 워싱턴 로비 등록 주체 추가…커넥티드카 보안법…」의 원천은
+연방 로비공개법(LDA) 등록(LD-1)이었다 — 레이더에 없던 원천(역추적은 노조 성명과 '로비' 낱말로만 엮였다). 분기 보고(LD-2)는
+로비 금액·쟁점(관세·IRA·커넥티드카 등)·접촉 기관을 적는다(1월 20일·4월 20일·7월 20일·10월 20일 마감 — 그 무렵 몰린다).
+
+원천: 상원·하원 공동 LDA.gov 공개 REST API(https://lda.gov/api/v1/filings/ — 문서화된 공개 API, 익명 분당 15회. lda.senate.gov는 2026-06-30 뒤
+LDA.gov로 옮김). 회사 낱말마다 client_name(부분 일치)으로 최근 게시순 한 쪽(25건)만 묻는다. 질의 사이 PAUSE초.
+12-07 기자 컴퓨터(한국)에서는 lda.gov가 Akamai 'Access Denied'(403) — GitHub 실행기(미국)에서 읽는다. 403·챌린지는 우회하지 않는다.
+
+하는 일: 고객·등록자 이름이 출입처(미국 법인 포함, 계열사 제외) 규칙에 맞는 신고 중 처음 보는 것을 이벤트로.
+등급: 새 등록(LD-1, 새 로비 회사·자체 로비 시작) A · 종료 B · 분기 보고 B(금액·쟁점·접촉 기관) · 정정 C.
+첫 실행은 기준선이지만 게시일이 14일 안이면 새 항목(AGENTS.md). 결과는 기자 전용 저장소(us-lobbying)로만 — 공개 로그에는 건수만.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+SCHEMA = "us_lobbying/v1"
+KST = dt.timezone(dt.timedelta(hours=9))
+API = "https://lda.gov/api/v1/filings/"
+UA = {"User-Agent": "seoul-reporting-radar (newsroom research; LDA public API)", "Accept": "application/json"}
+PAUSE = 5.0            # 익명 분당 15회
+WINDOW_DAYS = 60       # 이 기간 안에 게시된 신고만 본다
+RECENT_DAYS = 14       # 첫 실행 기준선 예외(AGENTS.md)
+KEEP_DAYS = 180
+# 고객 이름 부분 일치 질의(LDA client_name). 결과는 아래 규칙으로 다시 거른다(Hyundai Rotem·Hanwha Aerospace 같은 계열사·남의 회사는 버림)
+# 짧은 낱말은 남의 이름 속에 든다('Kia' ⊂ NOKIA·SLOVAKIA, 'OCI' ⊂ ASSOCIATION) — 첫 쪽이 남의 신고로 차지 않게 긴 이름으로 묻는다
+QUERIES = ["Hyundai", "Kia America", "Kia Georgia", "Kia Motors", "Hanwha", "POSCO", "LG Chem", "Korea Zinc", "Crucible Metals", "LS Cable",
+           "LS Electric", "LS GreenLink", "Doosan", "Lotte Chemical", "SK Innovation", "Hankook", "Kumho", "Nexen", "SeAH", "Dongkuk", "Mobis"]
+MAX_PAGES = 3          # 한 낱말 최근 게시순 25건 × 최대 3쪽(분기 보고 마감 무렵 'Hyundai'·'Hanwha'는 한 쪽을 넘는다)
+# 출입처 규칙(미국 법인 포함). 위에서부터 첫 일치. 계열사(현대로템·현대건설·현대글로비스·HD현대중공업·한화에어로스페이스·한화오션·SK온·SK배터리·
+# 포스코인터내셔널·포스코퓨처엠 등)는 출입처가 아니다.
+BEAT_RULES = [
+    ("현대모비스", r"Hyundai Mobis|Mobis (?:North America|Alabama|Parts)"),
+    ("현대제철", r"Hyundai Steel"),
+    ("HD현대일렉트릭", r"HD Hyundai Electric|Hyundai Power Transformers|Hyundai Electric (?:&|and) Energy"),
+    ("HD현대오일뱅크", r"Hyundai Oil ?bank"),
+    ("현대위아", r"Hyundai WIA"),
+    ("현대차", r"Hyundai Motor|HMG Metaplant|Hyundai Metaplant|Genesis Motor|Hyundai Motor Group"),
+    ("기아", r"\bKia\b(?! ?Industrial)"),
+    ("한화솔루션", r"Hanwha (?:Solutions|Q ?CELLS|Qcells|Advanced Materials)|\bQcells\b|Q CELLS"),
+    ("포스코", r"\bPOSCO\b(?!\s*(?:International|Future|E&C|DX|Holdings))"),
+    ("포스코홀딩스", r"POSCO Holdings"),
+    ("LG화학", r"\bLG Chem(?:ical)?\b"),
+    ("고려아연", r"Korea Zinc|Crucible Metals"),
+    ("LS전선", r"\bLS Cable|LS GreenLink"),
+    ("LS일렉트릭", r"\bLS Electric"),
+    ("두산에너빌리티", r"Doosan Enerbility|Doosan Heavy"),
+    ("롯데케미칼", r"Lotte Chemical(?!\s*Titan)"),
+    ("SK이노베이션", r"\bSK Innovation"),
+    ("한국타이어", r"Hankook Tire"),
+    ("금호타이어", r"Kumho Tire"),
+    ("금호석유화학", r"Kumho Petrochemical"),
+    ("넥센타이어", r"Nexen Tire"),
+    ("세아제강", r"SeAH Steel(?! Holdings)"),
+    ("OCI", r"\bOCI\b(?!\s*(?:N\.?\s?V\b|Global|Nitrogen|Methanol|Partners|Fertili[sz]er|Agro|Beaumont|Iowa))"),
+    ("동국제강", r"Dongkuk Steel"),
+]
+# 쟁점 코드(LDA general_issue_code) 한국어 — 자주 나오는 것만. 없으면 영문 그대로
+ISSUE_KO = {"TRD": "무역", "TAX": "세제", "AUT": "자동차", "ENG": "에너지", "TRA": "교통", "ENV": "환경", "MAN": "제조업", "HOM": "국토안보",
+            "DEF": "국방", "IMM": "이민", "LBR": "노동", "CSP": "소비자 안전", "SCI": "과학기술", "BUD": "예산", "FUE": "연료", "CHM": "화학",
+            "FOR": "외교", "CPI": "컴퓨터·정보", "TEC": "통신", "ECN": "경제", "FIN": "금융", "GOV": "정부", "INT": "정보", "TAR": "관세",
+            "CAW": "청정 대기·수질", "NAT": "천연자원", "SMB": "중소기업", "UTI": "전력·공공요금", "ROD": "도로", "CDT": "상품"}
+
+
+def now_kst():
+    return dt.datetime.now(KST)
+
+
+def beat_of(*names):
+    for n in names:
+        for ko, rx in BEAT_RULES:
+            if n and re.search(rx, n, re.I):
+                return ko
+    return None
+
+
+def kind_of(f):
+    t = f"{f.get('filing_type_display') or ''} {f.get('filing_type') or ''}"
+    if re.search(r"amendment", t, re.I):
+        return "정정", "C"
+    if re.search(r"termination", t, re.I):
+        return "종료", "B"
+    if re.search(r"registration", t, re.I) or (f.get("filing_type") or "").upper() == "RR":
+        return "새 등록(LD-1)", "A"
+    if re.search(r"report|quarter", t, re.I):
+        return "분기 보고(LD-2)", "B"
+    return (f.get("filing_type_display") or f.get("filing_type") or "신고"), "C"
+
+
+def posted_day(f):
+    s = str(f.get("dt_posted") or "")
+    m = re.match(r"(\d{4}-\d{2}-\d{2})", s)
+    return m.group(1) if m else ""
+
+
+def money(v):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return int(round(x))
+
+
+def row_of(f):
+    reg = f.get("registrant") or {}
+    cli = f.get("client") or {}
+    acts = [a for a in f.get("lobbying_activities") or [] if isinstance(a, dict)]
+    issues = []
+    for a in acts:
+        code = a.get("general_issue_code") or ""
+        label = ISSUE_KO.get(code) or a.get("general_issue_code_display") or code
+        if label and label not in issues:
+            issues.append(label)
+    descs = [re.sub(r"\s+", " ", str(a.get("description") or "")).strip()[:300] for a in acts if a.get("description")]
+    ents = []
+    for a in acts:
+        for g in a.get("government_entities") or []:
+            n = (g or {}).get("name") if isinstance(g, dict) else None
+            if n and n not in ents:
+                ents.append(n)
+    foreign = [str((x or {}).get("name") or "") for x in f.get("foreign_entities") or [] if isinstance(x, dict) and x.get("name")]
+    kind, tier = kind_of(f)
+    return {"id": f"lda:{f.get('filing_uuid')}", "uuid": f.get("filing_uuid"), "kind": kind, "tier": tier,
+            "filingType": f.get("filing_type"), "filingTypeDisplay": f.get("filing_type_display"), "year": f.get("filing_year"),
+            "period": f.get("filing_period_display") or f.get("filing_period"), "registrant": reg.get("name") or "", "client": cli.get("name") or "",
+            "clientDesc": (cli.get("general_description") or "")[:160], "selfFiled": bool(reg.get("name")) and (reg.get("name") or "").strip().lower() == (cli.get("name") or "").strip().lower(),
+            "income": money(f.get("income")), "expenses": money(f.get("expenses")), "issues": issues[:8], "descriptions": descs[:4], "entities": ents[:8],
+            "foreign": foreign[:4], "posted": posted_day(f), "effective": f.get("effective_date") or f.get("termination_date") or "",
+            "url": f.get("filing_document_url") or f"https://lda.gov/filings/public/filing/{f.get('filing_uuid')}/print/"}
+
+
+def usd(n):
+    return f"${n:,}" if isinstance(n, int) else None
+
+
+def event_text(r):
+    who = r["client"] if r["selfFiled"] else f"{r['client']} ← 로비 회사 {r['registrant']}"
+    bits = [f"미국 로비 공개(LDA) {r['kind']}: {who}"]
+    if r["selfFiled"]:
+        bits.append("자체 로비(회사가 직접 등록)")
+    if r.get("period") and r["kind"].startswith("분기"):
+        bits.append(f"{r.get('year')} {r['period']}")
+    amt = usd(r.get("income")) or usd(r.get("expenses"))
+    if amt:
+        bits.append(f"보고 금액 {amt}({'로비 회사 수입' if r.get('income') is not None else '자체 지출'})")
+    if r.get("issues"):
+        bits.append("쟁점 " + "·".join(r["issues"][:6]))
+    if r.get("descriptions"):
+        bits.append(f"구체 쟁점 «{r['descriptions'][0][:220]}»")
+    if r.get("entities"):
+        bits.append("접촉 기관 " + ", ".join(r["entities"][:4]))
+    if r.get("foreign"):
+        bits.append("외국 지배 법인 " + ", ".join(r["foreign"][:2]))
+    if r.get("effective") and r["kind"] in ("새 등록(LD-1)", "종료"):
+        bits.append(f"{'효력' if r['kind'].startswith('새') else '종료'}일 {r['effective']}")
+    bits.append(f"게시 {r['posted']}")
+    return " · ".join(bits) + " (연방 로비공개법 신고 — 금액은 신고 구간값, 쟁점은 신고자 기재. 실제 로비 내용·목적은 회사 확인)"
+
+
+def fetch(get, q, since, key=None, sleep=time.sleep):
+    """한 낱말의 최근 게시순 신고 — 다음 쪽은 마지막 신고가 창 안일 때만(MAX_PAGES까지). 반환 (신고 목록, 읽은 쪽 수)."""
+    params = {"client_name": q, "ordering": "-dt_posted", "filing_dt_posted_after": since, "page_size": 25}
+    headers = dict(UA)
+    if key:
+        headers["Authorization"] = f"Token {key}"
+    out, url, pages = [], API, 0
+    while url and pages < MAX_PAGES:
+        if pages:
+            sleep(PAUSE)
+        r = get(url, params=params if pages == 0 else None, headers=headers, timeout=60)
+        pages += 1
+        if r.status_code != 200:
+            if out:
+                break   # 다음 쪽 실패 — 읽은 쪽까지만
+            raise RuntimeError(f"HTTP {r.status_code}")
+        data = r.json()
+        if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+            raise RuntimeError("응답 모양 다름(results 없음)")
+        res = [f for f in data["results"] if isinstance(f, dict)]
+        out += res
+        last = posted_day(res[-1]) if res else ""
+        url = data.get("next") if (res and last >= since and str(data.get("next") or "").startswith("https://lda.gov/")) else None
+    return out, pages
+
+
+def run(now, previous=None, *, get=None, sleep=time.sleep, key=None):
+    if get is None:
+        import requests
+        get = requests.get
+    stamp = now.isoformat(timespec="seconds")
+    prev = previous or {}
+    first = "seen" not in prev
+    seen = set(prev.get("seen") or [])
+    keep_from = (now - dt.timedelta(days=KEEP_DAYS)).isoformat()
+    items = {x["id"]: x for x in prev.get("items") or [] if isinstance(x, dict) and x.get("id") and str(x.get("firstSeen", "")) >= keep_from}
+    since = (now.date() - dt.timedelta(days=WINDOW_DAYS)).isoformat()
+    recent_from = (now.date() - dt.timedelta(days=RECENT_DAYS)).isoformat()
+    checks, fresh, unordered = [], 0, 0
+    for i, q in enumerate(QUERIES):
+        if i:
+            sleep(PAUSE)
+        c = {"source": f"LDA client_name={q}", "status": "ok", "returned": 0, "beat": 0}
+        try:
+            res, pages = fetch(get, q, since, key, sleep)
+        except Exception as ex:  # noqa: BLE001
+            c.update(status="failed", error=str(ex)[:60] if isinstance(ex, RuntimeError) else type(ex).__name__)
+            checks.append(c)
+            if "HTTP 429" in c["error"]:
+                break   # 호출 제한 — 이번 실행은 멈춘다(다음 실행에 다시)
+            continue
+        c["returned"], c["pages"] = len(res), pages
+        days = [posted_day(f) for f in res]
+        if days != sorted(days, reverse=True):
+            unordered += 1   # ordering이 안 먹으면(형식 변경) 알 수 있게 — 공개 로그엔 건수만
+        for f in res:
+            r = row_of(f)
+            if not r["uuid"] or not r["posted"] or r["posted"] < since:
+                continue
+            beat = beat_of(r["client"], r["registrant"] if r["selfFiled"] else "")
+            if not beat:
+                continue
+            c["beat"] += 1
+            if r["id"] in seen:
+                continue
+            seen.add(r["id"])
+            r["company"] = beat
+            r["baseline"] = first and r["posted"] < recent_from
+            r["firstSeen"] = stamp
+            r["text"] = event_text(r)
+            items[r["id"]] = r
+            if not r["baseline"]:
+                fresh += 1
+        checks.append(c)
+    ok = [c for c in checks if c["status"] == "ok"]
+    status = "ok" if len(ok) == len(QUERIES) else ("partial" if ok else "failed")
+    if not ok and prev:
+        return {**prev, "schema": SCHEMA, "generatedAt": stamp, "status": "failed", "checks": checks, "stale": True, "fresh": 0}
+    kept = sorted(items.values(), key=lambda x: (x.get("posted") or "", x["id"]), reverse=True)[:300]
+    return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "baselineAt": prev.get("baselineAt") or stamp,
+            "windowDays": WINDOW_DAYS, "items": kept, "seen": sorted(seen)[-3000:], "fresh": fresh, "unordered": unordered,
+            "rules": ["연방 로비공개법(LDA) 공개 신고(LDA.gov API). 새 등록(LD-1)은 로비 회사 고용·자체 로비 시작, 분기 보고(LD-2)는 금액·쟁점·접촉 기관.",
+                      "금액은 신고 구간값(로비 회사 수입 또는 자체 지출) — 실제 지출 총액과 다를 수 있다. 쟁점 설명은 신고자가 쓴 글.",
+                      "고객·등록자 이름이 출입처(미국 법인 포함) 규칙에 맞는 것만 — 계열사(현대로템·한화에어로스페이스·SK온 등)는 뺀다.",
+                      "첫 실행은 기준선(게시일 14일 안은 새 항목). 조회 실패는 0건이 아니라 미확인."]}
+
+
+def main():
+    ap = argparse.ArgumentParser(description="미국 로비 공개(LDA) 감시(기자 전용 저장소로)")
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args()
+    import private_store
+    now = now_kst()
+    token = os.environ.get("MCP_ACCESS_TOKEN", "").strip()
+    key = os.environ.get("LDA_API_KEY", "").strip() or None
+    previous = None
+    if token and not a.dry_run:
+        try:
+            previous = private_store.get("us-lobbying", token)
+        except private_store.StoreError as e:
+            print(f"::warning title=us-lobbying-state::이전 상태 조회 실패({e}) — 이번에는 저장하지 않는다(기준선을 다시 잡지 않으려고)")
+            return 0
+    doc = run(now, previous, key=key)
+    ok = sum(1 for c in doc["checks"] if c["status"] == "ok")
+    errs = sorted({c.get("error", "") for c in doc["checks"] if c["status"] != "ok"})
+    # 공개 로그에는 건수만(회사·금액·쟁점은 찍지 않는다)
+    print(f"::notice title=us-lobbying::상태 {doc['status']} · 질의 {ok}/{len(doc['checks'])} · 받은 신고 {sum(c.get('returned', 0) for c in doc['checks'])}"
+          f" · 출입처 규칙 {sum(c.get('beat', 0) for c in doc['checks'])} · 저장 {len(doc.get('items') or [])} · 이번 새 신고 {doc.get('fresh', 0)}"
+          f"{' · 게시순 아님 ' + str(doc.get('unordered')) if doc.get('unordered') else ''}{' · 오류 ' + ', '.join(errs)[:120] if errs else ''}"
+          f" · 키 {'있음' if key else '없음(익명)'}")
+    if a.dry_run or not token:
+        if not token and not a.dry_run:
+            print("::warning title=us-lobbying-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
+        return 0
+    if doc["status"] == "failed" and not previous:
+        print("::warning title=us-lobbying::첫 실행 조회 실패 — 저장하지 않음(기준선을 실패로 잡지 않으려고)")
+        return 0
+    status = private_store.put("us-lobbying", doc, token)
+    print(f"::notice title=us-lobbying-push::기자 전용 저장소 전송 HTTP {status}")
+    return 0 if status == 200 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
