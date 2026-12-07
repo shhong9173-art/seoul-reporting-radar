@@ -1971,6 +1971,17 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
     // 12-07: 막힘(HTTP 403)과 표 모양을 못 읽은 것을 나눠 적는다(WARN 조지아·버지니아가 '접속 차단'으로 읽혔다)
     out.push(`   ${p.label}: 이번 실행 수집 안 함 — ${p.result}${/^HTTP 403/.test(p.result ?? '') ? '(GitHub 실행기 접속 차단으로 보고 우회 안 함, 열리는 날 자동 수집)' : '(접속은 됨 — 화면 모양을 아직 못 읽음, 고친 뒤 수집)'} · 미확인`);
   }
+  // 12-08 EPA ECHO: 출입처 미국 시설 가운데 지금 위반 표시(SNC·대기 고위험 위반·위반 확인 상태)가 있는 곳 — 새 일이 아니어도 배경으로
+  const ef = (doc.echoFacilities ?? []).filter((c) => matches(q, c.company, c.facility, c.state, c.city));
+  if (ef.length) {
+    const bad = (v) => /violation|noncomplian|significant|high priority/i.test(v ?? '') && !/no violation|no significant/i.test(v ?? '');
+    const flags = (c) => [c.snc ? '중대 위반(SNC)' : '', bad(c.caa) ? `대기 「${c.caa}」` : '', bad(c.cwa) ? `수질 「${c.cwa}」` : '', bad(c.rcra) ? `폐기물 「${c.rcra}」` : '',
+      !bad(c.caa) && !bad(c.cwa) && !bad(c.rcra) && bad(c.status) ? `「${c.status}」` : ''].filter(Boolean);
+    const flagged = ef.filter((c) => flags(c).length);
+    out.push(`   EPA ECHO 출입처 미국 시설 ${ef.length}곳 · 지금 위반 표시 ${flagged.length}곳${flagged.length ? ': ' + flagged.slice(0, 6).map((c) => `${c.company} ${c.facility}(${c.state}${c.city ? ` ${c.city}` : ''}) — ${flags(c).join('·')}`
+      + `${c.lastPenalty ? ` · 최근 벌금일 ${c.lastPenalty}${c.penalties ? `(5년 합 $${Number(c.penalties).toLocaleString('en-US')})` : ''}` : ''}`).join(' / ') + (flagged.length > 6 ? ` … 외 ${flagged.length - 6}곳` : '') : ''}`
+      + ' (배경 — ECHO 칸 그대로, 새로 바뀐 것은 아래 [신규] 줄 · 시설 상세는 echo.epa.gov 상세 보고서)');
+  }
   for (const x of rows.slice(0, limit)) {
     const where = [x.county ? `${x.county} County` : '', x.address ?? ''].filter(Boolean).join(' · ');
     out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.state} · ${x.company} · ${x.facility}${where ? `(${where})` : ''} · ${x.noticeType ?? '공고'}`

@@ -567,6 +567,34 @@ class Echo(unittest.TestCase):
         doc4 = w.run(NOW + dt.timedelta(days=3), doc3, get=fake({"pa1026-1"}, echo=echo2)[0], sleep=lambda s: None)
         self.assertFalse([e for e in doc4["events"] if e["id"].startswith("echo:") and e["detectedAt"] == doc4["generatedAt"]])
 
+    def test_429_waits_once_then_stops_and_rotates_12_08(self):
+        base_get, _ = fake(set(), echo={"HANKOOK": [HK], "KIA": [KD, KG], "SEAH": []})
+        hits, waits, order = {"n": 0}, [], []
+
+        def get(url, headers=None, timeout=None, params=None):
+            if url == us_echo.FACILITIES:
+                order.append(params["p_fn"])
+            if url == us_echo.FACILITIES and params["p_fn"] == "KIA":
+                hits["n"] += 1
+                if hits["n"] <= 1:
+                    return R(429, "slow down")                    # 한 번 429 → 60초 쉬고 다시(성공)
+            if url == us_echo.FACILITIES and params["p_fn"] == "SEAH":
+                return R(429, "slow down")                        # 두 번 다 429 → 거기서 멈춤
+            return base_get(url, headers=headers, timeout=timeout, params=params)
+        facs, check = us_echo.facilities(get, waits.append, w.beat_of, term_list=["HANKOOK", "KIA", "SEAH", "POSCO"], start=1)
+        self.assertEqual(order, ["KIA", "KIA", "SEAH", "SEAH"])   # 돌린 순서(KIA부터) · 429면 한 번만 다시 · SEAH 두 번 429 뒤 멈춤
+        self.assertIn(us_echo.WAIT_429, waits)
+        self.assertEqual(({f["company"] for f in facs}, check["status"]), ({"기아"}, "partial"))
+        self.assertTrue(check["error"].startswith("호출 제한(HTTP 429) — SEAH부터 낱말 3개는 다음 실행"))   # POSCO·HANKOOK은 부르지 않음
+
+    def test_facility_list_keeps_flagged_first_and_survives_failure_12_08(self):
+        doc = w.run(NOW, None, get=fake({"pa1026-1"}, echo={"HANKOOK": [HK], "KIA": [KD, KG]})[0], sleep=lambda s: None)
+        self.assertEqual([(c["company"], c["snc"], c["caa"], us_echo.flagged(c)) for c in doc["echoFacilities"]],
+                         [("기아", True, "High Priority Violation", True), ("한국타이어", False, "", False)])
+        self.assertEqual((doc["echoFacilities"][1]["lastPenalty"], doc["echoFacilities"][1]["penalties"]), ("2026-03-10", 45000))
+        doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=fake({"pa1026-1"}, echo={}, fail=("echodata.epa.gov",))[0], sleep=lambda s: None)
+        self.assertEqual(doc2["echoFacilities"], doc["echoFacilities"])            # 실패한 실행은 직전 목록을 둔다
+
     def test_robots_block_reads_nothing_12_08(self):
         get, calls = fake(set(), echo={"HANKOOK": [HK]}, echo_robots="User-agent: *\nDisallow: /echo/\n")
         facs, check = us_echo.facilities(get, lambda s: None, w.beat_of, term_list=["HANKOOK"])

@@ -1963,7 +1963,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     for k, v in wn_probes.items():
         probes[k] = {"at": stamp, **v}
     sleep(PAUSE)
-    ec_facs, ec_check = us_echo.facilities(get, sleep, beat_of)   # 12-08 EPA ECHO 집행·준수 이력
+    ec_facs, ec_check = us_echo.facilities(get, sleep, beat_of, start=now.toordinal())   # 12-08 EPA ECHO 집행·준수 이력(낱말 순서는 날마다 돌림)
     ec_rows = us_echo.fact_rows(ec_facs)
     wn_ok = {k for k, *_ in WARN_PAGES if any(c.get("key") == k and c["status"] == "ok" for c in wn_checks)}
     # 12-06: 새 원천이 GitHub 실행기에서 막히면(HTTP 403) 원천 상태 경고 대신 probes에 남긴다(우회 안 함, 열리는 날 수집)
@@ -2121,8 +2121,12 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, td_check if td_check["status"] != "blocked" else None, le_check, al_check, gg_check, te_check, tn_check,
                                   *(c for c in (lu_check, mv_check, va_check, ve_check, tm_check) if c["status"] != "blocked"), *wn_checks, ec_check) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
+    # 12-08 EPA ECHO 시설 목록(지금 위반 표시를 화면에) — 이번에 못 읽은 시설은 직전 줄을 둔다(일부 실패·호출 제한)
+    ec_prev = {c["rid"]: c for c in (prev.get("echoFacilities") or []) if isinstance(c, dict) and c.get("rid")}
+    ec_list = {**ec_prev, **{c["rid"]: {**c, "checkedAt": stamp} for c in map(us_echo.compact, ec_facs)}} if ec_ok else ec_prev
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
             "notices": notices, "events": events, **({"probes": probes} if probes else {}),
+            **({"echoFacilities": sorted(ec_list.values(), key=lambda c: (not us_echo.flagged(c), c.get("company") or "", c.get("facility") or ""))[:400]} if ec_list else {}),
             "rules": ["주 환경청 공개 공고(조지아 EPD 주간 공고 PDF·앨라배마 ADEM 공고·루이지애나 LDEQ 공고)에서 출입처 미국 공장 이름이 나온 것만(이름 규칙은 미국 OSHA 감시와 같다).",
                       "조지아 대기 허가 발급 목록: 기준선 뒤 새 허가 번호이고 발급일이 60일 안인 것만 알린다. PSD/NSR(대형 신·증설)은 A, 그 밖의 발급·변경은 B. 발급≠착공·가동 — 무엇을 허가했는지는 설명서(Narrative) 원문.",
                       "루이지애나 상공위원회 안건: 세제 감면(ITEP)·고용 인센티브 신청·변경 줄에 출입처 미국 법인 이름이 나온 것. 안건은 심의 대상이지 승인·투자 확정이 아니다. 금액 칸의 뜻(투자액·감면액)은 원문 표 머리로 확인.",
