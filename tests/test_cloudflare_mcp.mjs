@@ -5077,10 +5077,17 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
       developer: 'Hyundai Motor Manufacturing Czech s.r.o., Průmyslová zóna Nošovice 7, 739 51 Nošovice', cin: '27773035', places: ['Nošovice', 'Nižní Lhoty'], categorization: 'II/34',
       state: 'Notification', kindKo: '사업 신고서(Oznámení) 공개', tier: 'A', company: '현대차', matchedBy: '신청인', lastChange: '2026-12-07T09:12', posted: '2026-12-07',
       docs: [{ label: 'Notification text', file: 'MSK2510_oznameni.zip', url: 'https://portal.cenia.cz/eiasea/download/x/MSK2510_oznameni.zip', size: '9120 kB', at: '2026-12-07T09:12' }],
-      url: 'https://portal.cenia.cz/eiasea/detail/EIA_MSK2510?lang=en', firstSeen: now }];
+      url: 'https://portal.cenia.cz/eiasea/detail/EIA_MSK2510?lang=en', firstSeen: now },
+    // 12-07 3판: 헝가리 정부 기관 문서고 — 한국타이어 라찰마시 공장 대기 배출 시설 운영 허가 절차
+    { id: 'huk:207590', media: '207590', country: '헝가리', company: '한국타이어', tier: 'A', kindKo: '환경 허가 절차 시작(대기 배출·통합 환경 허가 등)', posted: '2026-11-30',
+      title: 'FE/KTF/12115/2026.sz.Hankook Tire Magyarország Kft. által kérelmezett Rácalmás Hankook tér 1.sz.053/9 hrsz.telephely helyhez kötött légszennyező pontforrások működtetési engedélyezési eljárása',
+      summary: 'Rácalmás Hankook tér 1. telephelyén lévő helyhez kötött légszennyező pontforrások működtetési engedélyezés tárgyában eljárás indult.',
+      category: 'Hirdetmény - környezetvédelmi', source: 'Fejér Megyei Kormányhivatal, Főosztályok', gloss: 'légszennyező pontforrások=대기 배출 시설(점오염원) · működtetési engedélyezési=운영 허가',
+      docs: [{ label: 'Tájékoztatás', url: 'https://kormanyhivatalok.hu/system/files/dokumentum/fejer/2026-11/fe_ktf_12115_2_2026_honlap_taj_alairt.pdf', size: '1.12 MB' }], firstSeen: now }];
   const doc = { schema: 'eu_site_permits/v1', generatedAt: now, status: 'ok', baselineAt: '2026-12-01T06:50:00+09:00', list: 'https://www.minv.sk/?EIA_za_oszp',
     checks: [{ source: '슬로바키아 질리나 지방청 환경영향평가 게시 목록', status: 'ok', listed: 81, new: 2, read: 2, beat: 1, mention: 1, unread: 0, deferred: 0, table: 2, proposer: 1, textless: 0 },
-      { source: '체코 환경영향평가 정보시스템(CENIA) 최근 변경 목록', status: 'ok', pages: 2, listed: 20, new: 12, read: 12, beat: 1, deferred: 0, errors: 0 }],
+      { source: '체코 환경영향평가 정보시스템(CENIA) 최근 변경 목록', status: 'ok', pages: 2, listed: 20, new: 12, read: 12, beat: 1, deferred: 0, errors: 0 },
+      { source: '헝가리 정부 기관 문서고 공고(한국타이어 라찰마시)', status: 'ok', pages: 4, listed: 31, new: 31, beat: 29 }],
     probe: { status: 'ok', tries: 1, at: '2026-12-08T07:00:30+09:00', chars: 3120, table: true, name: 'EPP (Výroba elektronických súčiastok)', proposer: 'MOBIS Slovakia s. r. o., MOBIS ulica 1, 013 02 Gbeľany',
       company: '현대모비스', matchedBy: '신청인', want: '현대모비스', pass: true },
     seen: [], retry: {}, notices,
@@ -5089,7 +5096,9 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
         detectedAt: now, url: notices[2].url, text: '출입처는 본문에만 나옴' },
       { id: 'czeia:MSK2510:2026-12-07T09:12', notice: 'czeia:MSK2510', kind: '체코 공장 환경영향평가 사업 신고서(Oznámení) 공개', tier: 'A', company: '현대차', country: '체코',
         date: '2026-12-07', detectedAt: now, url: notices[3].url,
-        text: '체코 환경영향평가 정보시스템 사업 신고서(Oznámení) 공개(2026-12-07 09:12 갱신) · 사업 「Rozšíření svařovny – výrobní závod Nošovice」(MSK2510) · 신청인(Developer) Hyundai Motor Manufacturing Czech s.r.o.' }],
+        text: '체코 환경영향평가 정보시스템 사업 신고서(Oznámení) 공개(2026-12-07 09:12 갱신) · 사업 「Rozšíření svařovny – výrobní závod Nošovice」(MSK2510) · 신청인(Developer) Hyundai Motor Manufacturing Czech s.r.o.' },
+      { id: 'huk:207590', kind: '헝가리 공장 환경 허가 절차 시작(대기 배출·통합 환경 허가 등)', tier: 'A', company: '한국타이어', country: '헝가리', date: '2026-11-30', detectedAt: now,
+        url: notices[4].docs[0].url, text: '헝가리 Fejér Megyei Kormányhivatal, Főosztályok 환경 허가 절차 시작(대기 배출·통합 환경 허가 등)(2026-11-30 게시) · 「FE/KTF/12115/2026.sz.Hankook Tire Magyarország Kft.」' }],
     rules: ['출입처 이름이 신청인 칸이나 사업 이름에 있으면 출입처 공고'] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-site-permits', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', {}, opts);
@@ -5101,8 +5110,11 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
   assert.equal(radar.items.find((x) => x.id === 'skza:ccc')?.check, undefined);   // 본문 언급(C)은 보도 대조 안 함
   const cz = radar.items.find((x) => x.id === 'czeia:MSK2510:2026-12-07T09:12').check;
   assert.deepEqual([cz.who, cz.terms, cz.must], ['현대차', ['체코', '공장'], ['체코']]);
+  const hu = radar.items.find((x) => x.id === 'huk:207590').check;
+  assert.deepEqual([hu.who, hu.terms, hu.must], ['한국타이어', ['헝가리', '공장'], ['헝가리']]);
   const p = (await call('partner_filings', { source: 'EIA' }, opts)).text;
-  assert.match(p, /\[유럽 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록\(기아·현대모비스 공장 부지\) · 체코 환경영향평가 정보시스템\(현대차·현대모비스·넥센타이어 등\) · 확인 [^\]]+\] 출입처 공고 3건\n {3}슬로바키아: 원천 ok · 목록 81줄 · 이번 새 공고 2 · PDF 읽음 2\(표 칸 2 · 신청인 칸 1\)\n {3}체코: 원천 ok · 최근 변경 20건\(2쪽\) · 새 변경 12 · 상세 읽음 12\n/);
+  assert.match(p, /\[유럽 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록\(기아·현대모비스 공장 부지\) · 체코 환경영향평가 정보시스템\(현대차·현대모비스·넥센타이어 등\) · 헝가리 정부 기관 문서고\(한국타이어 라찰마시\) · 확인 [^\]]+\] 출입처 공고 4건\n {3}슬로바키아: 원천 ok · 목록 81줄 · 이번 새 공고 2 · PDF 읽음 2\(표 칸 2 · 신청인 칸 1\)\n {3}체코: 원천 ok · 최근 변경 20건\(2쪽\) · 새 변경 12 · 상세 읽음 12\n {3}헝가리: 원천 ok · 결과 31건\(4쪽\) · 새 공고 31\n/);
+  assert.match(p, /- \[신규\] 2026-11-30 · A · 한국타이어 · 헝가리 · 환경 허가 절차 시작\(대기 배출·통합 환경 허가 등\) · 「FE\/KTF\/12115\/2026\.sz\.Hankook Tire[^」]*」\n {3}안내 「[^」]*eljárás indult\.」 · 분류 Hirdetmény - környezetvédelmi · 기관 Fejér Megyei Kormányhivatal, Főosztályok\n {3}낱말 풀이\(번역 아님\): légszennyező pontforrások=대기 배출 시설\(점오염원\)[^\n]*\n {3}문서: Tájékoztatás\(1\.12 MB\) https:\/\/kormanyhivatalok\.hu\/system\/files\/dokumentum\/fejer\/2026-11\/fe_ktf_12115_2_2026_honlap_taj_alairt\.pdf · 문서고 번호 207590/);
   assert.match(p, /- \[신규\] 2026-12-07 · A · 현대차 · 체코 · 사업 신고서\(Oznámení\) 공개 · 「Rozšíření svařovny – výrobní závod Nošovice」\(MSK2510\)\n {3}신청인\(Developer\) Hyundai Motor Manufacturing Czech s\.r\.o\., Průmyslová zóna Nošovice 7, 739 51 Nošovice\(사업자 번호 27773035\) · 장소 Nošovice, Nižní Lhoty · 관할 Krajský úřad Moravskoslezského kraje · 분류 II\/34\n {3}문서\(새것부터\): Notification text MSK2510_oznameni\.zip\(2026-12-07 09:12\)\n {3}갱신 2026-12-07 09:12 · 원문: https:\/\/portal\.cenia\.cz\/eiasea\/detail\/EIA_MSK2510\?lang=en/);
   assert.match(p, /\n {3}칸 읽기 시험\(2026-02-03 EPP 주민 알림 PDF, 2026-12-08\): 통과 · 글자 3120자 · 표 칸 읽음 · 사업 이름 「EPP \(Výroba elektronických súčiastok\)」 · 신청인 MOBIS Slovakia s\. r\. o\., MOBIS ulica 1, 013 02 Gbeľany → 현대모비스\(신청인\)/);
   assert.match(p, /- \[신규\] 2026-12-07 · A · 현대모비스 · 슬로바키아 · 변경 신고 접수 · 「EPP – rozšírenie výroby」\n   신청인 MOBIS Slovakia s\. r\. o\., MOBIS ulica 1, 013 02 Gbeľany · 장소 k\.ú\. Gbeľany parc\. č\. 851\/40 · 사업 종류 8\. Strojársky/);
@@ -5113,7 +5125,9 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
   const all = (await call('partner_filings', { source: 'EIA', include_routine: true }, opts)).text;
   assert.match(all, /- \[신규\] 2026-12-05 · C · 현대모비스\(본문 언급\) · 슬로바키아 · 선별 절차 구속 의견[^\n]*\n {3}신청인 CTP Invest[^\n]*\n {3}본문 대목\(출입처는 신청인이 아님\): 「nadväzujúcej/);
   assert.match((await call('partner_filings', {}, opts)).text, /\[유럽 공장 환경영향평가 · /);     // source 없이도 붙는다
-  assert.doesNotMatch((await call('partner_filings', { source: 'EIA', company: '기아' }, opts)).text, /MOBIS|Hyundai Motor Manufacturing/);
+  assert.doesNotMatch((await call('partner_filings', { source: 'EIA', company: '기아' }, opts)).text, /MOBIS|Hyundai Motor Manufacturing|Hankook/);
+  assert.equal(watchByPrefix('huk:207590'), '유럽 공장 환경영향평가');
+  assert.equal(watchByPrefix('czeia:MSK2510:2026-12-07T09:12'), '유럽 공장 환경영향평가');
   assert.match((await call('partner_filings', { source: 'EIA', company: 'Nošovice' }, opts)).text, /출입처 공고 1건[\s\S]*MSK2510/);   // 마을 이름으로도 좁힌다
 });
 

@@ -309,17 +309,20 @@ export function investeeSection(ctx, doc, q, onlyNew, limit) {
 // 제목에 회사 이름이 없는 공고가 많아 수집기가 새 PDF 표의 신청인(Navrhovateľ)·사업 이름을 읽는다. 본문 언급(이웃 공장 등, C)은 include_routine으로.
 export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = null, all = false) {
   // 12-07 2판: 체코 환경영향평가 정보시스템(CENIA IS EIA) 최근 변경 목록도 — 현대차 체코(노쇼비체)·현대모비스·넥센타이어(자테츠)·현대제철 체코·두산스코다파워
-  const head = '[유럽 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록(기아·현대모비스 공장 부지) · 체코 환경영향평가 정보시스템(현대차·현대모비스·넥센타이어 등)]';
+  // 12-07 3판: 헝가리 정부 기관 문서고의 한국타이어 공고(라찰마시 공장 — 환경·소방·용수·건축 허가)
+  const head = '[유럽 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록(기아·현대모비스 공장 부지) · 체코 환경영향평가 정보시스템(현대차·현대모비스·넥센타이어 등) · 헝가리 정부 기관 문서고(한국타이어 라찰마시)]';
   if (!doc) return [`\n${head} 아직 수집 전 — 미확인(화~토 07:00)`];
   if (doc.broken) return [`\n${head} 저장 결과 형식 오류 — 미확인`];
   const newIds = new Set((doc.events ?? []).map((e) => e.notice ?? e.id));
   const base = (doc.notices ?? []).filter((x) => (!onlyNew || newIds.has(x.id))
-    && matches(q, x.company, x.name, x.title, x.proposer, x.place, x.subject, x.developer, x.code, (x.places ?? []).join(' '), x.country));
+    && matches(q, x.company, x.name, x.title, x.proposer, x.place, x.subject, x.developer, x.code, (x.places ?? []).join(' '), x.country, x.summary));
   const rows = base.filter((x) => all || x.tier !== 'C');
   const out = [`\n${head.slice(0, -1)} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt, 80, true) : ''}] 출입처 공고 ${rows.length}건`];
   for (const c of doc.checks ?? []) {
     const err = c.error ? `(${c.error} — 미확인, 0건 아님)` : '';
-    if (String(c.source ?? '').startsWith('체코')) {
+    if (String(c.source ?? '').startsWith('헝가리')) {
+      out.push(`   헝가리: 원천 ${c.status ?? '?'}${err} · 결과 ${c.listed ?? '?'}건(${c.pages ?? '?'}쪽) · 새 공고 ${c.new ?? 0}`);
+    } else if (String(c.source ?? '').startsWith('체코')) {
       out.push(`   체코: 원천 ${c.status ?? '?'}${err} · 최근 변경 ${c.listed ?? '?'}건(${c.pages ?? '?'}쪽) · 새 변경 ${c.new ?? 0} · 상세 읽음 ${c.read ?? 0}`
         + `${c.deferred ? ` · 다음 실행으로 넘김 ${c.deferred}` : ''}${c.errors ? ` · 상세 실패 ${c.errors}` : ''}`);
     } else {
@@ -338,6 +341,15 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   for (const x of rows.slice(0, limit)) {
     const tag = newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : '';
     const how = x.matchedBy && x.matchedBy !== '신청인' ? `(${x.matchedBy})` : '';
+    if (x.country === '헝가리') {
+      out.push(`- ${tag}${x.posted ?? '게시일 미기재'} · ${x.tier} · ${x.company} · 헝가리 · ${x.kindKo ?? '공고'} · 「${String(x.title ?? '').slice(0, 300)}」`);
+      const facts = [x.summary && x.summary !== x.title && `안내 「${String(x.summary).slice(0, 300)}」`, x.category && `분류 ${x.category}`, x.source && `기관 ${x.source}`].filter(Boolean);
+      if (facts.length) out.push(`   ${facts.join(' · ')}`);
+      if (x.gloss) out.push(`   낱말 풀이(번역 아님): ${x.gloss}`);
+      if (x.stale) out.push('   게시 14일 넘어 처음 보인 공고 — 목록에만(레이더에 안 올림)');
+      out.push(`   문서: ${(x.docs ?? []).map((d) => `${d.label}(${d.size}) ${d.url}`).join(' · ') || '없음'}${x.media ? ` · 문서고 번호 ${x.media}` : ''}`);
+      continue;
+    }
     if (x.country === '체코') {
       out.push(`- ${tag}${x.posted ?? '날짜 미기재'} · ${x.tier} · ${x.company}${how} · 체코 · ${x.kindKo ?? x.state ?? '단계'} · 「${x.name}」(${x.code})`);
       const facts = [x.developer && `신청인(Developer) ${x.developer}${x.cin ? `(사업자 번호 ${x.cin})` : ''}`, (x.places ?? []).length && `장소 ${x.places.slice(0, 4).join(', ')}`,

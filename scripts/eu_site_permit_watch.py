@@ -1,5 +1,5 @@
-"""유럽 출입처 공장 부지 환경영향평가(EIA) 공고 — 슬로바키아 질리나 지방청(Okresný úrad Žilina) 환경과 게시 목록과
-체코 환경영향평가 정보시스템(CENIA IS EIA) 최근 변경 목록(12-07 2판 — 아래 CZ_* 설명).
+"""유럽 출입처 공장 부지 환경영향평가(EIA) 공고 — 슬로바키아 질리나 지방청(Okresný úrad Žilina) 환경과 게시 목록,
+체코 환경영향평가 정보시스템(CENIA IS EIA) 최근 변경 목록(12-07 2판 — 아래 CZ_* 설명), 헝가리 정부 기관 문서고의 한국타이어 공고(아래 HU_* 설명).
 
 12-07 기자 "새 원천은 언제든지 환영이야". 기아 슬로바키아 공장(Teplička nad Váhom)과 현대모비스 슬로바키아 공장(Gbeľany)이 있는
 질리나의 환경영향평가(슬로바키아 법 24/2006) 공고·결정은 내무부 누리집 한 화면(https://www.minv.sk/?EIA_za_oszp)에
@@ -46,7 +46,7 @@ RETRY_MAX = 3
 FRESH_DAYS = 14
 STALE_DAYS = 45
 SEEN_MAX = 600
-KEEP_NOTICES = 200
+KEEP_NOTICES = 300
 KEEP_EVENTS_DAYS = 400
 # 12-07 첫 실행 뒤: 실제 PDF에서 표 칸이 읽히는지 한 번 시험한다 — 2026-02-03 주민 알림(EPP, 표 신청인 칸 MOBIS Slovakia, 문단엔 앞 공고 이름).
 # 첫 실행에서 읽은 PDF 2건은 출입처가 아니라 저장하지 않아, 실제 문서로 칸 읽기가 맞는지 알 길이 없었다. 시험은 한 번(실패면 3번까지).
@@ -70,7 +70,43 @@ CZ_ROW_START = re.compile(r'<td style="font-weight: bold;">\s*(' + CZ_CODE + r")
 # 상세를 먼저 읽을 줄(출입처 공장이 있는 마을·지역·부처) — 순서만 바꾸고 거르지는 않는다
 CZ_HINT = re.compile(r"Nošovic|Mošnov|Žatec|Hyundai|Mobis|Nexen|Doosan|Škoda\s+Power", re.I)
 CZ_REGION = re.compile(r"Moravskoslezsk|Ústeck|Plzeňsk|Ministerstvo\s+životního", re.I)
+# 12-07 헝가리: 정부 기관 문서고(kormanyhivatalok.hu/dokumentumtar — 누리집 메뉴 'Hirdetmények'·'Dokumentumok'의 GET 거르기 화면, robots.txt는 /search/·/admin/ 등만 막음)에서
+# 'Hankook'으로 거른 공고(12-07: 31건 — 페이에르주 환경·소방·용수·건축 공고와 부다페스트 소방). 한국타이어 라찰마시 공장 4단계(TBR) 증설의 허가 절차가 건물별로 올라온다
+# (예: 2026-11-17 대기 배출 시설 운영 허가 절차, 2026-03-16 '4. ütem' 30동 TBR 건물 소화 설비). 정렬이 날짜순이 아니라 결과 쪽을 모두 읽는다(8쪽까지).
+HU_SITE = "https://kormanyhivatalok.hu"
+HU_LIST = HU_SITE + "/dokumentumtar?combine={q}&kozzeteve=All&page={p}"
+HU_QUERIES = (("Hankook", "한국타이어"),)
+HU_LABEL = "헝가리 정부 기관 문서고 공고(한국타이어 라찰마시)"
+HU_PAGES = 8
+HU_PAUSE = 2.0
+HU_CARD = re.compile(r'<button class="btn btn-link"[^>]*>(.*?)</button>(.*?)(?=<button class="btn btn-link"|<nav class="pager|<h4 id="pagination-heading"|$)', re.S)
+HU_ENV = re.compile(r"környezet|légszennyez|kibocsát|hatásvizsgálat|előzetes vizsgálat|IPPC|hulladék", re.I)
+HU_START = re.compile(r"eljárás(?:a)?\s+indult|megindul|engedélyezési eljárás|kérelme(?:zett)?|kérelmére", re.I)
+HU_DECISION = re.compile(r"határozat|döntés", re.I)
+HU_BUILD = re.compile(r"építési engedély|használatbavétel|vízjogi|építés", re.I)
+HU_FIRE = re.compile(r"tűzolt|tűzjelz|tűzvédelm|füst", re.I)
+HU_PHASE = re.compile(r"\d+\.\s*ütem|bővít|gyártósor", re.I)
+HU_GLOSS = [
+    (r"környezethasználati engedély", "통합 환경 사용 허가"), (r"légszennyező pontforrás\w*", "대기 배출 시설(점오염원)"),
+    (r"működtetési engedély\w*", "운영 허가"), (r"létesítési engedély\w*", "설치 허가"), (r"használatbavétel\w*", "사용 승인"),
+    (r"\d+\.\s*ütem", "단계(증설 공정)"), (r"bővítés\w*", "확장"), (r"gyártósor\w*", "생산 라인"), (r"beépített tűzoltó berendezés\w*", "고정식 소화 설비"),
+    (r"tűzjelző berendezés\w*", "화재 감지 설비"), (r"előzetes vizsgálat\w*", "사전 검토(환경영향 선별)"), (r"hatásvizsgálat\w*", "영향평가"),
+    (r"vízjogi", "용수(물) 법"), (r"csapadékvíz", "빗물"), (r"Hirdetmény", "공고"), (r"Tájékoztatás", "안내"), (r"határozat", "결정"),
+    (r"\bTBR\b", "트럭·버스용 타이어"), (r"épület\w*", "건물"), (r"telephely\w*", "사업장"),
+]
+# 12-07 첫 실행 뒤: 목록·상세 칸 이름(영어 화면·체코어 화면 — 실행기에 따라 언어가 다를 수 있다)
+CZ_LIST_LABELS = {"authority": ("Competent authority:", "Příslušný úřad:"), "categorization": ("Categorization:", "Zařazení:"),
+                  "lastChange": ("Last change:", "Změněno:"), "state": ("State of the project:", "Stav:")}
+CZ_DETAIL_LABELS = {"name": ("Name of the project:", "Název záměru:"), "state": ("State of the project:", "Stav:"),
+                    "categorization": ("Categorization:", "Zařazení:"), "authority": ("Competent authority:", "Příslušný úřad:"),
+                    "developer": ("Developer:", "Oznamovatel:"), "cin": ("CIN of the developer:", "IČO oznamovatele:"),
+                    "lastChange": ("Date and time of last modifications:", "Datum a čas posledních úprav:")}
 CZ_STATES = {
+    "záznam založen": ("접수(Record filed)", "A"), "oznámení": ("사업 신고서(Oznámení) 공개", "A"),
+    "závěry zjišťovacího řízení": ("선별·범위 결론(Závěr zjišťovacího řízení)", "B"), "dokumentace": ("환경영향평가서(Dokumentace) 제출", "B"),
+    "posudek": ("전문가 검토서(Posudek)", "B"), "veřejné projednání": ("공청회", "B"), "stanovisko": ("최종 의견(Stanovisko)", "B"),
+    "nepodléhá dalšímu posuzování": ("전면 평가 안 함(선별 결론)", "B"), "prodloužení platnosti stanoviska": ("최종 의견 유효기간 연장", "B"),
+    "ukončeno z jiných důvodů": ("절차 종료(다른 사유)", "B"), "dokončeno pod jiným kódem (viz. poznámka)": ("다른 번호로 이어짐(비고)", "C"),
     "record filed": ("접수(Record filed)", "A"),
     "notification": ("사업 신고서(Oznámení) 공개", "A"),
     "screening and scoping procedure": ("선별·범위 결론(Závěr zjišťovacího řízení)", "B"),
@@ -422,28 +458,57 @@ def czech_rows(page):
     starts = list(CZ_ROW_START.finditer(page or ""))
     for i, m in enumerate(starts):
         chunk = page[m.start(): starts[i + 1].start() if i + 1 < len(starts) else len(page)]
-        a = re.search(r'<a href="/eiasea/detail/EIA_(' + CZ_CODE + r')\?lang=en"[^>]*>(.*?)</a>', chunk, re.S)
+        a = re.search(r'<a href="/eiasea/detail/EIA_(' + CZ_CODE + r')(?:\?lang=\w+)?"[^>]*>(.*?)</a>', chunk, re.S)
         if not a:
             continue
 
-        def cell(label):
-            x = re.search(r"<i>\s*" + re.escape(label) + r"\s*</i>\s*</td>\s*<td[^>]*>(.*?)</td>", chunk, re.S)
-            return tidy(x.group(1)) if x else None
-        lc = re.fullmatch(r"(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})", cell("Last change:") or "")
-        out.append({"code": a.group(1), "name": tidy(a.group(2)), "authority": cell("Competent authority:"),
-                    "categorization": cell("Categorization:"), "state": cell("State of the project:"),
-                    "lastChange": f"{lc.group(3)}-{lc.group(2)}-{lc.group(1)}T{lc.group(4)}:{lc.group(5)}" if lc else None})
+        def cell(key):
+            for label in CZ_LIST_LABELS[key]:
+                x = re.search(r"<i>\s*" + re.escape(label) + r"\s*</i>\s*</td>\s*<td[^>]*>(.*?)</td>", chunk, re.S)
+                if x:
+                    return tidy(x.group(1))
+            return None
+        raw = cell("lastChange")
+        out.append({"code": a.group(1), "name": tidy(a.group(2)), "authority": cell("authority"),
+                    "categorization": cell("categorization"), "state": cell("state"), "lastChange": cz_when(raw), "lastRaw": raw})
     return out
+
+
+def cz_when(s):
+    """체코 화면의 변경 시각 → 'YYYY-MM-DDTHH:MM'. 12-07 첫 실행: GitHub 실행기에서 받은 목록은 10줄인데 변경 시각을 하나도 못 읽었다
+    (기자 브라우저에서는 '04.12.2026 14:05') — 언어·지역 설정에 따라 꼴이 다를 수 있어 몇 가지 꼴을 받는다. 못 읽으면 None(원문 글자로 변경을 가린다)."""
+    s = (s or "").strip()
+    m = re.match(r"(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\s+(\d{1,2}):(\d{2})", s)
+    if m:
+        d, mo, y, h, mi = m.groups()
+        return f"{y}-{int(mo):02d}-{int(d):02d}T{int(h):02d}:{mi}"
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})", s)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}-{m.group(3)}T{m.group(4)}:{m.group(5)}"
+    m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?", s, re.I)
+    if m:
+        mo, d, y, h, mi, ap = m.groups()
+        y = int(y) + (2000 if len(y) == 2 else 0)
+        h = int(h) % 12 + (12 if (ap or "").upper() == "PM" else 0) if ap else int(h)
+        return f"{y}-{int(mo):02d}-{int(d):02d}T{h:02d}:{mi}"
+    return None
 
 
 def czech_detail(page):
     """상세 화면 → 사업 이름·신청인(Developer)·사업자 번호·장소(마을)·관할·단계·문서(최근 5개)."""
     page = page or ""
 
-    def val(label):
-        m = re.search(r'<td class="label">\s*' + re.escape(label) + r'\s*</td>\s*<td class="value"[^>]*>(.*?)</td>', page, re.S)
-        return tidy(m.group(1)) if m else None
-    loc = page.split("Location:", 1)[1].split("Competent authority:", 1)[0] if "Location:" in page else ""
+    def val(key):
+        for label in CZ_DETAIL_LABELS[key]:
+            m = re.search(r'<td class="label">\s*' + re.escape(label) + r'\s*</td>\s*<td class="value"[^>]*>(.*?)</td>', page, re.S)
+            if m:
+                return tidy(m.group(1))
+        return None
+    loc = ""
+    for start, end in (("Location:", "Competent authority:"), ("Umístění:", "Příslušný úřad:")):
+        if start in page:
+            loc = page.split(start, 1)[1].split(end, 1)[0]
+            break
     places = []
     for row in re.findall(r"<tr>(.*?)</tr>", loc, re.S):
         cells = [tidy(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
@@ -452,13 +517,12 @@ def czech_detail(page):
     docs = []
     for label, href, file, size, when in re.findall(
             r'<td class="label">\s*([^<]{3,90}?):\s*</td>\s*<td class="value"[^>]*>\s*<a[^>]*href="(/eiasea/download/[^"]+)"[^>]*>([^<]+)</a>'
-            r"\s*\(([^)]*)\)\s*-\s*(\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}):\d{2}", page):
-        d, mo, y = when[:10].split(".")
-        docs.append({"label": tidy(label), "file": file.strip(), "url": CZ_SITE + href, "size": size.strip(), "at": f"{y}-{mo}-{d}T{when[11:16]}"})
+            r"\s*\(([^)]*)\)\s*-\s*([^<]{6,30})</td>", page):
+        docs.append({"label": tidy(label), "file": file.strip(), "url": CZ_SITE + href, "size": size.strip(), "at": cz_when(when) or tidy(when)})
     docs.sort(key=lambda x: x["at"], reverse=True)
-    return {"name": val("Name of the project:"), "state": val("State of the project:"), "categorization": val("Categorization:"),
-            "authority": val("Competent authority:"), "developer": val("Developer:"), "cin": val("CIN of the developer:"),
-            "places": list(dict.fromkeys(places)), "docs": docs[:5]}
+    return {"name": val("name"), "state": val("state"), "categorization": val("categorization"),
+            "authority": val("authority"), "developer": val("developer"), "cin": val("cin"),
+            "lastChange": cz_when(val("lastChange")), "places": list(dict.fromkeys(places)), "docs": docs[:5]}
 
 
 def czech_assess(row, det):
@@ -514,7 +578,7 @@ def czechia(now, prev, get, sleep, stamp):
             break
         rows += got
         check["pages"] = p
-        if all(seen.get(x["code"]) == x["lastChange"] for x in got):   # 이 쪽은 모두 본 변경 — 더 옛 쪽은 안 읽는다
+        if all(seen.get(x["code"]) == (x.get("lastChange") or (f"raw:{x['lastRaw']}" if x.get("lastRaw") else "?")) for x in got):   # 이 쪽은 모두 본 변경 — 더 옛 쪽은 안 읽는다
             break
     if not rows:
         check.update(status="failed", error=err or "목록 0줄")
@@ -523,7 +587,12 @@ def czechia(now, prev, get, sleep, stamp):
         check.update(status="partial", error=f"{check['pages'] + 1}쪽 {err}")
     check["listed"] = len(rows)
     fresh_from = (now - dt.timedelta(days=FRESH_DAYS)).isoformat()[:16]
-    todo = [x for x in rows if x.get("lastChange") and seen.get(x["code"]) != x["lastChange"]]
+    for x in rows:   # 변경을 가리는 열쇠: 읽은 시각, 못 읽었으면 원문 글자
+        x["changeKey"] = x.get("lastChange") or (f"raw:{x['lastRaw']}" if x.get("lastRaw") else None)
+    check["dated"] = sum(1 for x in rows if x.get("lastChange"))
+    if rows and not check["dated"]:
+        check["dateSample"] = (rows[0].get("lastRaw") or "(칸 없음)")[:40]   # 꼴 진단(날짜 글자뿐)
+    todo = [x for x in rows if x.get("changeKey") and seen.get(x["code"]) != x["changeKey"]]
     check["new"] = len(todo)
     todo.sort(key=lambda x: 0 if (beat_of(x["name"]) or CZ_HINT.search(x["name"] or "") or CZ_REGION.search(x.get("authority") or "")) else 1)
     read = 0
@@ -541,15 +610,18 @@ def czechia(now, prev, get, sleep, stamp):
             check["errors"] += 1   # 다음 실행에 다시(본 것으로 적지 않는다)
             continue
         check["read"] += 1
-        seen[x["code"]] = x["lastChange"]
-        rec = czech_assess(x, czech_detail(d.text))
+        seen[x["code"]] = x["changeKey"]
+        det = czech_detail(d.text)
+        if not x.get("lastChange") and det.get("lastChange"):
+            x["lastChange"] = det["lastChange"]   # 목록 시각을 못 읽었으면 상세의 '마지막 수정 시각'으로
+        rec = czech_assess(x, det)
         if rec is None:
             continue
         old = known.get(rec["id"]) or {}
         known[rec["id"]] = {**rec, "firstSeen": old.get("firstSeen") or stamp, "lastSeen": stamp}
         check["beat"] += 1
-        eid = f"{rec['id']}:{x['lastChange']}"
-        if x["lastChange"] < fresh_from:
+        eid = f"{rec['id']}:{x.get('lastChange') or x['changeKey']}"
+        if x.get("lastChange") and x["lastChange"] < fresh_from:
             known[rec["id"]]["stale"] = True   # 14일 넘게 지난 변경이 처음 보임 — 목록에만
         elif eid not in have:
             events.append({"id": eid, "notice": rec["id"], "kind": f"체코 공장 환경영향평가 {rec['kindKo']}", "tier": rec["tier"],
@@ -562,6 +634,127 @@ def czechia(now, prev, get, sleep, stamp):
     return {"check": check, "czSeen": seen, "notices": list(known.values()), "events": events, "czBaselineAt": prev.get("czBaselineAt") or stamp}
 
 
+def hu_cards(page):
+    """문서고 결과 한 쪽 → [{id, title, posted, summary, category, source, docs}] (화면 순서 그대로)."""
+    out = []
+    for head, body in HU_CARD.findall(page or ""):
+        mid = re.search(r"Rendszeren belüli azonosító:\s*</b>\s*(\d+)", body)
+        if not mid:
+            continue
+        posted = re.search(r"Közzététel ideje:\s*</b>\s*(\d{4})\.(\d{2})\.(\d{2})", head + body)
+        title = re.sub(r"\s*-\s*Közzététel ideje:.*$", "", tidy(head)).strip(" -")
+        summ = re.search(r'views-label-field-tajekoztato">[^<]*</span>\s*<span class="field-content">(.*?)</span>\s*</div>', body, re.S)
+        cat = re.search(r"Kategória, típus:\s*</b>(.*?)</p>", body, re.S)
+        src = re.search(r"Dokumentum forrása:\s*</b>(.*?)</p>", body, re.S)
+        docs = [{"label": tidy(lab), "url": HU_SITE + html.unescape(href), "size": tidy(size)}
+                for href, lab, size in re.findall(r'<a href="(/system/files/dokumentum/[^"]+)"[^>]*>(.*?)</a>\s*</span>\s*</td>\s*<td>([^<]*)</td>', body, re.S)]
+        out.append({"id": f"huk:{mid.group(1)}", "media": mid.group(1), "title": title, "posted": iso(posted.group(3), posted.group(2), posted.group(1)) if posted else None,
+                    "summary": tidy(summ.group(1)) if summ else None, "category": tidy(cat.group(1)) if cat else None,
+                    "source": tidy(src.group(1)) if src else None, "docs": docs[:4]})
+    return out
+
+
+def hu_kind(x):
+    """제목·안내·분류로 단계와 등급. 환경 허가 절차 시작 A, 환경 결정·건축·용수 허가·증설 단계 건물 소방 B, 그 밖의 소방·안내 C."""
+    t = " ".join(v for v in (x.get("title"), x.get("summary"), x.get("category")) if v)
+    if HU_ENV.search(t):
+        if HU_DECISION.search(x.get("title") or "") and not HU_START.search(x.get("title") or ""):
+            return "환경 허가 결정", "B"
+        if HU_START.search(t):
+            return "환경 허가 절차 시작(대기 배출·통합 환경 허가 등)", "A"
+        return "환경 공고", "B"
+    if HU_BUILD.search(t):
+        return "건축·용수 허가 공고", "B"
+    if HU_FIRE.search(t):
+        return ("증설 단계 건물 소방 설비 허가" if HU_PHASE.search(t) else "소방 설비 허가"), ("B" if HU_PHASE.search(t) else "C")
+    return "기타 공고·안내", "C"
+
+
+def hu_gloss(*texts):
+    s = " ".join(t for t in texts if t)
+    out = []
+    for rx, ko in HU_GLOSS:
+        m = re.search(rx, s, re.I)
+        if m and ko not in [k for _, k in out]:
+            out.append((m.group(0), ko))
+    return " · ".join(f"{w}={ko}" for w, ko in out[:8])
+
+
+def hu_line(x):
+    doc = (x.get("docs") or [None])[0]
+    return " · ".join(p for p in (
+        f"헝가리 {x.get('source') or '정부 기관'} {x.get('kindKo') or '공고'}({x.get('posted') or '게시일 미기재'} 게시) · 「{(x.get('title') or '')[:300]}」",
+        x.get("summary") and x["summary"] != x.get("title") and f"안내 「{x['summary'][:300]}」",
+        x.get("category") and f"분류 {x['category'][:120]}",
+        doc and f"문서 {doc['label']}({doc['size']})",
+        x.get("gloss") and f"낱말 풀이 {x['gloss']}") if p)
+
+
+def hungary(now, prev, get, sleep, stamp):
+    """헝가리 정부 기관 문서고(GET 거르기 화면)에서 출입처 이름으로 거른 공고 → 부분 결과(check·notices·events·huBaselineAt)."""
+    check = {"source": HU_LABEL, "status": "ok", "pages": 0, "listed": 0, "new": 0, "beat": 0}
+    known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and str(x.get("id") or "").startswith("huk:")}
+    events = [e for e in prev.get("events") or [] if isinstance(e, dict) and str(e.get("id") or "").startswith("huk:")]
+    have = {e["id"] for e in events}
+    first = not prev.get("huBaselineAt")
+    fresh_from = (now.date() - dt.timedelta(days=FRESH_DAYS)).isoformat()
+    cards, err = [], None
+    for q, company in HU_QUERIES:
+        for p in range(HU_PAGES):
+            if p or cards:
+                sleep(HU_PAUSE)
+            try:
+                r = get(HU_LIST.format(q=q, p=p), headers=UA, timeout=40)
+            except Exception as e:  # noqa: BLE001
+                err = type(e).__name__
+                break
+            if r.status_code != 200:
+                err = f"HTTP {r.status_code}"
+                break
+            got = hu_cards(r.text)
+            if not got:
+                break
+            cards += [(c, company) for c in got]
+            check["pages"] += 1
+            if f"page={p + 1}" not in r.text:   # 다음 쪽 링크가 없으면 끝
+                break
+    if not cards:
+        check.update(status="failed", error=err or "결과 0건(화면 모양 바뀜?)")
+        return {"check": check, "notices": list(known.values()), "events": events, "huBaselineAt": prev.get("huBaselineAt")}
+    if err:
+        check.update(status="partial", error=f"{check['pages'] + 1}쪽 {err}")
+    check["listed"] = len(cards)
+    for c, company in cards:
+        if c["id"] in known:
+            known[c["id"]]["lastSeen"] = stamp
+            continue
+        t = " ".join(v for v in (c["title"], c.get("summary")) if v)
+        if not re.search(r"Hankook\s+Tir|Hankook\s+tér", t, re.I):
+            continue   # 이름만 비슷한 문서(출입처 법인·공장 주소가 없는 것)는 뺀다
+        check["new"] += 1
+        ko, tier = hu_kind(c)
+        rec = {**c, "country": "헝가리", "company": company, "kindKo": ko, "tier": tier, "matchedBy": "공고 제목·안내",
+               "firstSeen": stamp, "lastSeen": stamp}
+        g = hu_gloss(c["title"], c.get("summary"))
+        if g:
+            rec["gloss"] = g
+        recent = (c.get("posted") or "") >= fresh_from
+        if first and not recent:
+            rec["baseline"] = True   # 첫 실행 기준선(게시 14일 안·앞날은 새 항목)
+        known[rec["id"]] = rec
+        check["beat"] += 1
+        if rec.get("baseline") or rec["id"] in have:
+            continue
+        if not recent:
+            rec["stale"] = True   # 기준선 뒤 처음 보인 옛 공고 — 목록에만
+            continue
+        events.append({"id": rec["id"], "kind": f"헝가리 공장 {ko}", "tier": tier, "company": company, "country": "헝가리", "date": rec.get("posted"),
+                       "detectedAt": stamp, "url": (rec["docs"][0]["url"] if rec.get("docs") else HU_SITE + f"/medianezet/{rec['media']}"),
+                       "text": hu_line(rec) + " · 헝가리 정부 공개 공고(허가 절차 — 가동·투자 확정 아님, 규모·일정은 원문 PDF·회사 확인)"})
+        have.add(rec["id"])
+    return {"check": check, "notices": list(known.values()), "events": events, "huBaselineAt": prev.get("huBaselineAt") or stamp}
+
+
 def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
     if get is None:
         import requests
@@ -571,11 +764,13 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
     sk = slovakia(now, prev, get, sleep, pdf, stamp)
     sleep(PAUSE)
     cz = czechia(now, prev, get, sleep, stamp)
-    checks = [sk["check"], cz["check"]]
+    sleep(PAUSE)
+    hu = hungary(now, prev, get, sleep, stamp)
+    checks = [sk["check"], cz["check"], hu["check"]]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "ok"
     keep_from = (now - dt.timedelta(days=KEEP_EVENTS_DAYS)).isoformat()
-    notices = sorted(sk["notices"] + cz["notices"], key=lambda x: (x.get("posted") or "", x.get("firstSeen") or ""), reverse=True)[:KEEP_NOTICES]
-    events = sorted((e for e in sk["events"] + cz["events"] if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:150]
+    notices = sorted(sk["notices"] + cz["notices"] + hu["notices"], key=lambda x: (x.get("posted") or "", x.get("firstSeen") or ""), reverse=True)[:KEEP_NOTICES]
+    events = sorted((e for e in sk["events"] + cz["events"] + hu["events"] if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:150]
     doc = {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": sk["seen"], "retry": sk["retry"],
            "czSeen": cz["czSeen"], "notices": notices, "events": events, "list": SK_LIST, "czList": CZ_LIST.format(p=1), "rules": RULES}
     for k in ("baselineAt", "probe"):
@@ -583,6 +778,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
             doc[k] = sk[k]
     if cz.get("czBaselineAt"):
         doc["czBaselineAt"] = cz["czBaselineAt"]
+    if hu.get("huBaselineAt"):
+        doc["huBaselineAt"] = hu["huBaselineAt"]
     return doc
 
 
@@ -618,6 +815,8 @@ RULES = [
     "체코 환경영향평가 정보시스템(CENIA IS EIA): '최근 변경순' 목록 4쪽(GET)과 새로 바뀐 사업의 상세(신청인 Developer·사업자 번호·마을·관할·단계·문서)를 읽는다. "
     "검색은 POST 양식이라 쓰지 않는다. 신청인 칸이나 사업 이름에 출입처 이름(현대차 체코 HMMC·현대모비스·넥센타이어·현대제철 체코·두산스코다파워)이 있으면 "
     "사업 신고서 공개·접수 A, 선별 결론·평가서·공청회·최종 의견 B. 변경이 14일 넘게 지나 처음 보이면 목록에만. 마을 이름만으로는 잡지 않는다.",
+    "헝가리 정부 기관 문서고(kormanyhivatalok.hu): 'Hankook'으로 거른 공고(GET 거르기 화면, 결과 쪽 모두) 중 출입처 법인 이름·공장 주소(Hankook tér)가 든 것 — "
+    "환경 허가 절차 시작(대기 배출·통합 환경 허가 등) A, 환경 결정·건축·용수 허가·증설 단계 건물 소방 설비 B, 그 밖의 소방·안내 C. 첫 실행은 기준선(게시 14일 안은 새 항목).",
 ]
 
 
@@ -638,8 +837,12 @@ def main():
           f"(표 칸 {c.get('table', 0)} · 신청인 칸 {c.get('proposer', 0)} · 글자 없음 {c.get('textless', 0)})"
           f" · 출입처 {c['beat']} · 본문 언급 {c['mention']} · 못 읽음 {c['unread']} · 다음 실행으로 {c['deferred']}"
           + (f" · {c['error']}" if c.get("error") else ""))
-    print(f"::notice title=eu-site-permits-cz::{z['source']} {z['status']} · 최근 변경 {z['listed']}건({z['pages']}쪽) · 새 변경 {z['new']} · 상세 읽음 {z['read']}"
+    print(f"::notice title=eu-site-permits-cz::{z['source']} {z['status']} · 최근 변경 {z['listed']}건({z['pages']}쪽) · 변경 시각 읽음 {z.get('dated', 0)}"
+          f"{' · 시각 꼴 ' + repr(z['dateSample']) if z.get('dateSample') else ''} · 새 변경 {z['new']} · 상세 읽음 {z['read']}"
           f" · 출입처 {z['beat']} · 다음 실행으로 {z['deferred']} · 상세 실패 {z['errors']}" + (f" · {z['error']}" if z.get("error") else ""))
+    hz = doc["checks"][2]
+    print(f"::notice title=eu-site-permits-hu::{hz['source']} {hz['status']} · 결과 {hz['listed']}건({hz['pages']}쪽) · 새 공고 {hz['new']}"
+          + (f" · {hz['error']}" if hz.get("error") else ""))
     pb = doc.get("probe") or {}
     if pb and pb.get("at") == doc["generatedAt"]:   # 시험한 실행에만(회사·사업 이름은 찍지 않는다)
         print(f"::notice title=eu-site-permits-probe::확인용 PDF(2026-02-03 공고) {pb['status']} · 글자 {pb.get('chars', 0)}자"

@@ -135,10 +135,44 @@ CZ_OTHER_DETAIL = cz_detail("MSK2492", "Výroba chemických přípravků Frenšt
                             [("Notification text", "MSK2492_oznameni.zip", "4514 kB", "03.12.2026 12:24:27")])
 
 
-def fake(pages, pdfs=None, fail=(), cz=None, czd=None):
+# 12-07 헝가리 정부 기관 문서고(kormanyhivatalok.hu/dokumentumtar?combine=Hankook) 결과 카드 꼴(실제 HTML을 줄인 것)
+def hu_card(mid, title, posted, summary, category, pdf="/system/files/dokumentum/fejer/2026-11/fe_ktf_12115_2_2026_honlap_taj_alairt.pdf",
+            label="Tájékoztatás", size="1.12 MB", source="Fejér Megyei Kormányhivatal, Főosztályok"):
+    y, m, d = posted.split("-")
+    return (f'<div class="card">\n<div class="class-header" id="heading0">\n<h5 class="mb-0">\n<button class="btn btn-link" data-toggle="collapse" '
+            f'data-target="#c{mid}" aria-expanded="false" aria-controls="collapseOne">\n{title} - <b>Közzététel ideje:</b> {y}.{m}.{d}.\n<i class="bi"></i>\n</button>\n</h5>\n</div>\n'
+            f'<div id="c{mid}" class="collapse"><div class="card-body">\n<div class="views-field views-field-created"><span class="field-content"><b>Közzététel ideje:</b> {y}.{m}.{d}.</span></div>'
+            f'<div class="views-field views-field-field-tajekoztato"><span class="views-label views-label-field-tajekoztato">Tájékoztató</span><span class="field-content"><p>{summary}</p></span></div>'
+            f'<div class="views-field views-field-field-dokumentum"><span class="field-content">\n<table><tbody>\n<tr class="odd">\n<td>\n'
+            f'<span class="file file--mime-application-pdf file--application-pdf"> <a href="{pdf}" type="application/pdf" title="x.pdf">{label}</a></span>\n</td>\n'
+            f'<td>{size}</td>\n</tr>\n</tbody></table>\n</span></div>'
+            f'<div class="views-field views-field-nothing-1"><span class="views-label views-label-nothing-1">Dokumentum metaadatai: </span><details class="field-content">'
+            f'<p><br><b>Dokumentum forrása: </b>{source} </p>\n<p><b>Kategória, típus: </b>{category} </p>\n'
+            f'<p><b>Rendszeren belüli azonosító: </b>{mid} </p>\n<p><b>Rendszeren belüli link: </b><a target="_blank" href="/medianezet/{mid}">/medianezet/{mid}</a> </p>'
+            f'</details></div>\n</div>\n</div>\n</div>')
+
+
+def hu_page(*cards, more=False):
+    return ('<main><p>1 – 10 / 31 megjelenítése</p>' + "".join(cards)
+            + ('<nav class="pager"><h4 id="pagination-heading" class="sr-only">Oldalszámozás</h4><a href="?combine=Hankook&amp;kozzeteve=All&amp;page=1">2</a></nav>'
+               if more else '<nav class="pager"><h4 id="pagination-heading" class="sr-only">Oldalszámozás</h4></nav>') + "</main>")
+
+
+HU_FIRE_OLD = hu_card("133987", "30407/7063-3/2025. sz. Hirdetmény || Hankook Tire Magyarország Kft., Rácalmás, Hankook tér 1. szám alatti ingatlanán létesítendő "
+                      "31-es számú épület védelmére tervezett beépített tűzoltó berendezés létesítési engedélyezési eljárása", "2025-09-30",
+                      "Hirdetmény tűzvédelmi engedélyezési eljárásról", "Hirdetmény - tűzvédelmi", pdf="/system/files/dokumentum/fejer/2025-09/30407_7063_2_2025.alt-hirdetmeny.pdf",
+                      label="Hirdetmény", size="350 KB")
+
+
+# 다른 테스트의 기본 헝가리 결과: 출입처 법인·공장 주소가 없는 카드 하나(정상 조회, 기록 없음)
+HU_NOISE = hu_card("150000", "Hirdetmény || Hankook-ház Kft. irodaépület", "2026-12-03", "Hirdetmény", "Hirdetmény - építésügyi")
+
+
+def fake(pages, pdfs=None, fail=(), cz=None, czd=None, hu=None):
     calls = []
     cz = {1: CZ_OTHER} if cz is None else cz
     czd = {"MSK2492": CZ_OTHER_DETAIL} if czd is None else czd
+    hu = {0: hu_page(HU_NOISE)} if hu is None else hu
 
     def get(url, headers=None, timeout=None):
         calls.append(url)
@@ -148,6 +182,9 @@ def fake(pages, pdfs=None, fail=(), cz=None, czd=None):
             return pages if isinstance(pages, R) else R(text=pages)
         if url.startswith(w.CZ_SITE + "/eiasea/view/"):
             got = cz.get(int(url.split("?p=", 1)[1].split("&", 1)[0]), "")
+            return got if isinstance(got, R) else R(text=got)
+        if url.startswith(w.HU_SITE + "/dokumentumtar"):
+            got = hu.get(int(url.rsplit("page=", 1)[1]), "")
             return got if isinstance(got, R) else R(text=got)
         if url.startswith(w.CZ_SITE + "/eiasea/detail/"):
             got = czd.get(url.split("EIA_", 1)[1].split("?", 1)[0])
@@ -353,11 +390,12 @@ class RunTest(unittest.TestCase):
             self.assertEqual(doc["notices"], prev["notices"])
             self.assertEqual(doc["events"], prev["events"])
             self.assertEqual(doc["baselineAt"], prev["baselineAt"])
-        get, _ = fake(PAGE, fail=(w.SK_LIST, w.CZ_SITE))
+        get, _ = fake(PAGE, fail=(w.SK_LIST, w.CZ_SITE, w.HU_SITE))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None, pdf=pdf_of)
         self.assertEqual((doc["status"], doc["checks"][0]["error"], doc["checks"][1]["error"]), ("failed", "ConnectTimeout", "ConnectTimeout"))
         self.assertNotIn("baselineAt", doc)      # 실패한 실행으로 기준선을 잡지 않는다
         self.assertNotIn("czBaselineAt", doc)
+        self.assertNotIn("huBaselineAt", doc)
 
 
 
@@ -451,6 +489,46 @@ class CzechTest(unittest.TestCase):
         self.assertEqual([e for e in doc["events"] if e["id"].startswith("czeia:")], [])
         self.assertTrue(next(x for x in doc["notices"] if x["id"] == "czeia:MSK2399")["stale"])
 
+    def test_czech_language_page_and_other_date_formats(self):
+        # 12-07 첫 실행: GitHub 실행기 목록 10줄에서 변경 시각을 하나도 못 읽었다 — 체코어 화면(칸 이름·단계·링크 ?lang=cs)·다른 시각 꼴도 받는다
+        self.assertEqual([w.cz_when(x) for x in ("04.12.2026 14:05", "4.12.2026 9:05", "2026-12-04 14:05", "12/4/26 2:05 PM", "12/4/2026, 2:05:33 AM", "Dec 4, 2026")],
+                         ["2026-12-04T14:05", "2026-12-04T09:05", "2026-12-04T14:05", "2026-12-04T14:05", "2026-12-04T02:05", None])
+        cs = (cz_row("MSK2510", "Rozšíření svařovny – výrobní závod Nošovice", "Krajský úřad Moravskoslezského kraje", "07.12.2026 09:12", "Oznámení")
+              .replace("Competent authority:", "Příslušný úřad:").replace("Categorization:", "Zařazení:").replace("Last change:", "Změněno:")
+              .replace("State of the project:", "Stav:").replace("?lang=en", "?lang=cs"))
+        odd = cz_row("JHC1261", "BYTOVÉ DOMY", "Krajský úřad Jihočeského kraje", "Dec 4, 2026 2:05 PM", "Screening and scoping procedure")
+        rows = w.czech_rows(cz_page(cs, odd))
+        self.assertEqual([(x["code"], x["authority"], x["state"], x["lastChange"]) for x in rows],
+                         [("MSK2510", "Krajský úřad Moravskoslezského kraje", "Oznámení", "2026-12-07T09:12"), ("JHC1261", "Krajský úřad Jihočeského kraje",
+                                                                                                         "Screening and scoping procedure", None)])
+        det_cs = (cz_detail("MSK2510", "Rozšíření svařovny – výrobní závod Nošovice", HMMC, "27773035", ["Nošovice"], "Krajský úřad Moravskoslezského kraje", "Oznámení",
+                            [("Text oznámení záměru", "MSK2510_oznameni.zip", "9120 kB", "07.12.2026 09:12:40")])
+                  .replace("Name of the project:", "Název záměru:").replace("State of the project:", "Stav:").replace("Categorization:", "Zařazení:")
+                  .replace("Location:", "Umístění:").replace("Competent authority:", "Příslušný úřad:").replace("Developer:", "Oznamovatel:")
+                  .replace("CIN of the developer:", "IČO oznamovatele:"))
+        det_odd = cz_detail("JHC1261", "BYTOVÉ DOMY", "Město Tábor", "1", ["Tábor"], "Krajský úřad Jihočeského kraje", "Screening and scoping procedure")
+        det_odd = det_odd.replace("</table>", '<tr>\n<td class="label">Date and time of last modifications:</td>\n<td class="value">04.12.2026 14:05</td>\n</tr>\n</table>', 1)
+        get, _ = fake(PAGE, cz={1: cz_page(cs, odd)}, czd={"MSK2510": det_cs, "JHC1261": det_odd})
+        doc = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)
+        z = doc["checks"][1]
+        self.assertEqual((z["listed"], z["dated"], z["new"], z["read"], z["beat"]), (2, 1, 2, 2, 1))
+        self.assertNotIn("dateSample", z)                     # 하나라도 읽으면 진단 글자는 안 남긴다
+        [e] = [e for e in doc["events"] if e["id"].startswith("czeia:")]
+        self.assertEqual((e["company"], e["tier"], e["kind"]), ("현대차", "A", "체코 공장 환경영향평가 사업 신고서(Oznámení) 공개"))
+        n = next(x for x in doc["notices"] if x["id"] == "czeia:MSK2510")
+        self.assertEqual((n["developer"], n["places"], n["docs"][0]["at"]), (HMMC, ["Nošovice"], "2026-12-07T09:12"))
+        self.assertEqual(doc["czSeen"]["JHC1261"], "raw:Dec 4, 2026 2:05 PM")   # 시각을 못 읽은 줄은 원문 글자로 변경을 가린다
+        # 모든 줄의 시각을 못 읽으면 진단 글자(날짜 꼴)를 남긴다 — 상세의 마지막 수정 시각으로 이벤트 날짜를 채운다
+        odd2 = cz_row("MSK2511", "Lakovna Nošovice", "Krajský úřad Moravskoslezského kraje", "Dec 6, 2026 1:00 PM", "Notification")
+        det2 = cz_detail("MSK2511", "Lakovna Nošovice", HMMC, "27773035", ["Nošovice"], "Krajský úřad Moravskoslezského kraje", "Notification").replace(
+            "</table>", '<tr>\n<td class="label">Date and time of last modifications:</td>\n<td class="value">06.12.2026 13:00</td>\n</tr>\n</table>', 1)
+        get, _ = fake(PAGE, cz={1: cz_page(odd2)}, czd={"MSK2511": det2})
+        doc = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)
+        z = doc["checks"][1]
+        self.assertEqual((z["dated"], z["dateSample"]), (0, "Dec 6, 2026 1:00 PM"))
+        [e] = [e for e in doc["events"] if e["id"].startswith("czeia:")]
+        self.assertEqual((e["id"], e["date"]), ("czeia:MSK2511:2026-12-06T13:00", "2026-12-06"))
+
     def test_budget(self):
         p1 = cz_page(*[cz_row(f"STC{i}", f"Projekt {i}", "Krajský úřad Středočeského kraje", "06.12.2026 10:00", "Notification") for i in range(10)])
         p2 = cz_page(*[cz_row(f"PLK{i}", f"Projekt {i}", "Krajský úřad Plzeňského kraje", "06.12.2026 09:00", "Notification") for i in range(10)])
@@ -462,6 +540,78 @@ class CzechTest(unittest.TestCase):
         self.assertEqual((z["pages"], z["listed"], z["read"], z["deferred"]), (3, 30, w.CZ_DETAIL_MAX, 30 - w.CZ_DETAIL_MAX))
         self.assertTrue(all(u.split("EIA_")[1].startswith("PLK") for u in [u for u in calls if "/detail/" in u][:10]))   # 플젠(두산스코다파워) 지역 먼저
         self.assertEqual(len(doc["czSeen"]), w.CZ_DETAIL_MAX)
+
+
+
+class HungaryTest(unittest.TestCase):
+    PREV = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "notices": [], "events": [], "probe": {"status": "ok"}}
+    AIR = hu_card("207590", "FE/KTF/12115/2026.sz.Hankook Tire Magyarország Kft. által kérelmezett Rácalmás Hankook tér 1.sz.053/9 hrsz.telephely helyhez kötött "
+                  "légszennyező pontforrások működtetési engedélyezési eljárása", "2026-11-30",
+                  "FE/KTF/12115/2026.sz.Hankook Tire Magyarország Gyártó Kft.által benyújtott kérelem alapján Rácalmás Hankook tér 1. sz. 053/9 hrsz telephelyén lévő "
+                  "nem egységes környezethasználati engedély köteles helyhez kötött légszennyező pontforrások működtetési engedélyezés tárgyában eljárás indult.",
+                  "Hirdetmény - környezetvédelmi, Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási")
+    TBR = hu_card("190001", "FE/TIV/00119-3/2026. sz. Hirdetmény || 2459 Rácalmás, Hankook tér 1., hrsz.: 053/9 alatti ingatlanán a 4. ütem keretében építendő 30. számú "
+                  "TBR épület tervezett beépített tűzoltó berendezéssel – gázzal oltó rendszerrel - kapcsolatos engedélyezési eljárás", "2026-12-02",
+                  "Hirdetmény", "Hirdetmény - tűzvédelmi", label="Hirdetmény", size="364.27 KB")
+    BROCHURE = hu_card("205000", "Lakossági tájékoztató kiadvány Rácalmás 2026", "2026-12-01", "Lakossági tájékoztató kiadvány", "Tájékoztató")
+    OTHER = hu_card("150000", "Hirdetmény || Hankook-ház Kft. irodaépület", "2026-12-03", "Hirdetmény", "Hirdetmény - építésügyi")
+
+    def test_cards_and_kinds(self):
+        cards = w.hu_cards(hu_page(self.AIR, HU_FIRE_OLD))
+        self.assertEqual([c["id"] for c in cards], ["huk:207590", "huk:133987"])
+        a = cards[0]
+        self.assertTrue(a["title"].startswith("FE/KTF/12115/2026.sz.Hankook Tire") and a["title"].endswith("működtetési engedélyezési eljárása"))
+        self.assertEqual((a["posted"], a["source"]), ("2026-11-30", "Fejér Megyei Kormányhivatal, Főosztályok"))
+        self.assertIn("eljárás indult", a["summary"])
+        self.assertEqual(a["docs"], [{"label": "Tájékoztatás", "url": "https://kormanyhivatalok.hu/system/files/dokumentum/fejer/2026-11/fe_ktf_12115_2_2026_honlap_taj_alairt.pdf", "size": "1.12 MB"}])
+        self.assertEqual(w.hu_kind(a), ("환경 허가 절차 시작(대기 배출·통합 환경 허가 등)", "A"))
+        self.assertEqual(w.hu_kind(w.hu_cards(hu_page(self.TBR))[0]), ("증설 단계 건물 소방 설비 허가", "B"))
+        self.assertEqual(w.hu_kind(cards[1]), ("소방 설비 허가", "C"))
+        self.assertEqual(w.hu_kind(w.hu_cards(hu_page(self.BROCHURE))[0]), ("기타 공고·안내", "C"))
+        self.assertEqual(w.hu_kind({"title": "FE/KTF/11202-14/2025 határozat egységes környezethasználati engedély", "summary": ""}), ("환경 허가 결정", "B"))
+
+    def test_run_baseline_new_and_paging(self):
+        get, calls = fake(PAGE, hu={0: hu_page(self.AIR, HU_FIRE_OLD, more=True), 1: hu_page(self.TBR, self.BROCHURE, self.OTHER)})
+        doc = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)
+        h = doc["checks"][2]
+        self.assertEqual((h["status"], h["pages"], h["listed"], h["new"], h["beat"]), ("ok", 2, 5, 3, 3))   # 'Hankook-ház'·주민 안내 책자는 출입처 법인·공장 주소가 없어 뺀다
+        self.assertEqual(len([u for u in calls if "dokumentumtar" in u]), 2)             # 다음 쪽 링크가 없으면 멈춤
+        ev = {e["id"]: e for e in doc["events"] if e["id"].startswith("huk:")}
+        self.assertEqual(sorted(ev), ["huk:190001", "huk:207590"])          # 첫 실행이라도 게시 14일 안은 새 항목, 2025-09 소방은 기준선
+        a = ev["huk:207590"]
+        self.assertEqual((a["tier"], a["company"], a["country"], a["date"]), ("A", "한국타이어", "헝가리", "2026-11-30"))
+        self.assertIn("헝가리 Fejér Megyei Kormányhivatal, Főosztályok 환경 허가 절차 시작", a["text"])
+        self.assertIn("légszennyező pontforrás", a["text"])
+        self.assertIn("대기 배출 시설(점오염원)", a["text"])
+        self.assertIn("가동·투자 확정 아님", a["text"])
+        self.assertTrue(a["url"].endswith("fe_ktf_12115_2_2026_honlap_taj_alairt.pdf"))
+        self.assertEqual(ev["huk:190001"]["tier"], "B")
+        self.assertIn("4. ütem=단계(증설 공정)", ev["huk:190001"]["text"])
+        n = {x["id"]: x for x in doc["notices"]}
+        self.assertTrue(n["huk:133987"]["baseline"])
+        self.assertNotIn("huk:150000", n)
+        # 다음 실행: 같은 결과 → 새 이벤트 없음, 새 카드 하나 → 이벤트
+        newer = hu_card("208000", "FE/KTF/12500-2/2026. Hankook Tire Magyarország Kft. egységes környezethasználati engedély módosítása — eljárás indult",
+                        "2026-12-07", "Hankook Tire Magyarország Kft. kérelmére eljárás indult", "Hirdetmény - környezetvédelmi")
+        get, _ = fake(PAGE, hu={0: hu_page(newer, self.AIR, HU_FIRE_OLD, more=True), 1: hu_page(self.TBR, self.BROCHURE, self.OTHER)})
+        doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=get, sleep=lambda s: None, pdf=pdf_of)
+        self.assertEqual(sorted(e["id"] for e in doc2["events"] if e["id"].startswith("huk:")), ["huk:190001", "huk:207590", "huk:208000"])
+        self.assertEqual(doc2["huBaselineAt"], doc["huBaselineAt"])
+        # 기준선 뒤 처음 보인 옛 공고(게시 14일 넘음) — 목록에만
+        old = hu_card("120000", "Hankook Tire Magyarország Kft. vízjogi létesítési engedély", "2026-06-01", "Hankook Tire", "Hirdetmény - vízügyi")
+        get, _ = fake(PAGE, hu={0: hu_page(old)})
+        doc3 = w.run(NOW + dt.timedelta(days=2), doc2, get=get, sleep=lambda s: None, pdf=pdf_of)
+        self.assertTrue(next(x for x in doc3["notices"] if x["id"] == "huk:120000")["stale"])
+        self.assertNotIn("huk:120000", [e["id"] for e in doc3["events"]])
+
+    def test_failure_keeps_previous(self):
+        prev = {**self.PREV, "huBaselineAt": "2026-12-01T07:00:00+09:00", "notices": [{"id": "huk:1", "company": "한국타이어", "country": "헝가리"}],
+                "events": [{"id": "huk:1", "detectedAt": "2026-12-01T07:00:00+09:00"}]}
+        get, _ = fake(PAGE, hu={0: R(status=403)})
+        doc = w.run(NOW, prev, get=get, sleep=lambda s: None, pdf=pdf_of)
+        self.assertEqual((doc["status"], doc["checks"][2]["status"], doc["checks"][2]["error"]), ("partial", "failed", "HTTP 403"))
+        self.assertIn({"id": "huk:1", "company": "한국타이어", "country": "헝가리"}, doc["notices"])
+        self.assertIn("huk:1", [e["id"] for e in doc["events"]])
 
 
 if __name__ == "__main__":
