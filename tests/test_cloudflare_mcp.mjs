@@ -5602,11 +5602,26 @@ test('정기보고서 타법인 출자 현황(kr-report-notes invdrop·invnew·i
       { id: 'rptnote:00164788:202611014:invnew', kind: '올해 새 출자', company: '현대모비스', tier: 'B', late: false,
         url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261206000777', detectedAt: now, filed: '20261206', period: '2026년 3분기(9-30 기준)', source: '타법인 출자 현황(OpenDART)',
         lines: ['〔Newco Robotics Inc.〕 장부가 기초 - → 기말 50,000 · 취득·처분 50,000 · 출자목적 단순투자 · 최초 취득 2026.07.01'],
-        text: '현대모비스 2026년 3분기(9-30 기준) 보고서 타법인 출자 현황의 올해 새 출자 1곳 — 〔Newco Robotics Inc.〕 장부가 기초 - → 기말 50,000' }] };
+        text: '현대모비스 2026년 3분기(9-30 기준) 보고서 타법인 출자 현황의 올해 새 출자 1곳 — 〔Newco Robotics Inc.〕 장부가 기초 - → 기말 50,000' },
+      { id: 'rptnote:00164788:202611014:invdrop', kind: '출자 법인 장부가 감액(평가손실)', company: '현대모비스', tier: 'B', late: false,
+        url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261206000777', detectedAt: now, filed: '20261206', period: '2026년 3분기(9-30 기준)', source: '타법인 출자 현황(OpenDART)',
+        lines: ['〔Holo Display Ltd.〕 장부가 기초 96,900 → 기말 0 · 평가손익 -96,900 · 기말 지분율 12.00% · 출자목적 단순투자'],
+        text: '현대모비스 2026년 3분기(9-30 기준) 보고서 타법인 출자 현황의 출자 법인 장부가 감액(평가손실) 1곳 — 〔Holo Display Ltd.〕 장부가 기초 96,900 → 기말 0' }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-report-notes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = (await call('radar_today', {}, opts)).text;
   assert.doesNotMatch(t, /타이드스퀘어/);                             // 기준선은 오늘의 레이더에 안 올림
   assert.match(t, /현대모비스 2026년 3분기\(9-30 기준\) 보고서\(접수 12-06\) 타법인 출자 현황의 올해 새 출자 1곳: 「〔Newco Robotics Inc\.〕 장부가 기초 - → 기말 50,000[^」]*」 \(표 값 그대로 — 단위는 보고서 표 머리/);
+  // 12-07 결정(기자 일괄 승인): 장부가 감액만 문서 알림 — 12-02·12-04 경쟁지 단독 2건이 이 표. 올해 새 출자는 그대로 취재 단서
+  const items = t.split('\n- ');
+  assert.match(items.find((x) => /장부가 감액\(평가손실\) 1곳: 「〔Holo Display Ltd\.〕/.test(x)),
+    /〔즉시 알림 대상: 문서 알림 — 정기보고서 타법인 출자 현황의 출자 법인 장부가 감액\(평가손실\)에 현대모비스\(B여도 보냄 · 12-07 결정 — 경쟁지 단독 2건이 이 표\)〕/);
+  assert.doesNotMatch(items.find((x) => /올해 새 출자 1곳/.test(x)), /즉시 알림 대상/);
+  const desk = (await call('scoop_desk', {}, opts)).text;
+  assert.match(desk.split('〈그 밖')[0], /정기보고서 매각·철수 새 줄\(보고기간 후 사건·매각예정·중단영업\)·출자 법인 장부가 감액[\s\S]*Holo Display/);
+  const inv = { tier: 'B', watch: '정기보고서 숨은 대목(보고기간 후 사건·제재·소송)', company: '현대모비스', note: '출자 법인 장부가 감액(평가손실)', noteLines: 1, late: false, lead: false };
+  assert.match(docAlert(inv, '미보도 후보'), /^문서 알림 — 정기보고서 타법인 출자 현황의 출자 법인 장부가 감액\(평가손실\)에 현대모비스\(B여도 보냄 · 12-07 결정/);
+  for (const n of [{ ...inv, late: true }, { ...inv, noteLines: 6 }, { ...inv, note: '올해 새 출자' }, { ...inv, note: '출자 전량 정리(매각·청산 등)' }]) assert.equal(docAlert(n, '미보도 후보'), null);
+  assert.equal(docAlert(inv, '관련 보도 있음'), null);
   const s = (await call('kr_signals', { section: 'report' }, opts)).text;
   assert.match(s, /범위: 타법인 출자 현황\(장부가 감액·올해 새 출자·전량 정리 — 회사 출자 장부가 합의 0\.5%·0\.3% 넘는 것만\) 이번 조회 2곳 · 표 없음\(분기보고서 생략\) 1곳/);
   assert.match(s, /- \[기준선\] B · [^\n]* · 고려아연 · 출자 법인 장부가 감액\(평가손실\) · 접수 2026-11-14 · 늦게 읽음\(알림 안 검\) · 접수 14일 지나 처음 읽음\(오늘의 레이더에 안 올림\)\n {3}표 줄: 〔타이드스퀘어\(주\)〕 장부가 기초 300,000 → 기말 3,000 · 평가손익 -297,000/);

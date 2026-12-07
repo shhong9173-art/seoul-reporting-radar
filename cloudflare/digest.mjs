@@ -2796,7 +2796,11 @@ export const LEAD_FEEDS = ['kr-report-notes', 'kr-exec', 'kr-exec-market', 'kr-s
 // 올리는 대목: 매각예정·중단영업·보고기간 후 사건·작성기준일 이후 주요사항(11-17 OCI Alabama 매각이 여기 한 줄) — 이 줄은 취재 단서 표시를 떼고(lead:false) 문서 알림.
 // 그대로 취재 단서: 제재·소송·연결 범위·이행보증·이해관계자 거래·수주·보고서 전체 새 낱말(11-18 킬 30건의 대부분), 그리고 위 대목이라도
 // 늦게 읽은 것·한꺼번에 NOTE_ALERT_MAX줄 넘게 바뀐 것(서식 변경일 수 있음)·매각·인수·청산·중단·재협의 같은 낱말 없이 배당·사채·자사주·보증뿐인 것(noteRoutine).
-export const NOTE_ALERT_KINDS = new Set(['매각예정·중단영업', '보고기간 후 사건', '작성기준일 이후 주요사항']);
+// 12-07(기자 일괄 승인 — '선택은 너가 추천하는대로'): 타법인 출자 현황의 '출자 법인 장부가 감액(평가손실)'도 올린다. 12-02 블로터 「몸값 3000억이 30억으로…
+// 고려아연, 타이드스퀘어 투자 '참패'」·12-04 블로터 「현대모비스, 6년 베팅한 英 '엔비직스' 법정관리…'장부가 969억→0원 위기'」 두 경쟁지 단독이 이 표였다.
+// 올해 새 출자·전량 정리(합병 같은 내부 정리가 섞인다)는 그대로 취재 단서. 늦게 읽은 것·한꺼번에 NOTE_ALERT_MAX곳 넘는 감액(서식 변경일 수 있음)은 알림 안 검.
+export const INV_ALERT_KIND = '출자 법인 장부가 감액(평가손실)';
+export const NOTE_ALERT_KINDS = new Set(['매각예정·중단영업', '보고기간 후 사건', '작성기준일 이후 주요사항', INV_ALERT_KIND]);
 export const noteAlertable = (x) => NOTE_ALERT_KINDS.has(x.note) && !x.late && !x.noteRoutine && Number(x.noteLines ?? 0) > 0 && Number(x.noteLines) <= NOTE_ALERT_MAX;
 const NOTE_DEAL = /매각|처분|인수|취득|양도|양수|합병|분할|청산|해산|폐쇄|중단|철수|소송|제재|과징금|벌금|화재|폭발|사고|재협의|해지|파업|매입|출자/;
 const NOTE_OUTCOME = /판결|선고|승소|패소|기각|인용|화해|조정\s*성립|합의|취하|확정|종결|결정/;
@@ -2821,6 +2825,7 @@ export function docAlert(x, verdict) {
     if (!covered && x.named) what = 'USTR 의견서 — 다른 단체·기업 문서 본문';
   } else if (x.watch === notes && !covered && noteAlertable(x)) {
     // 12-02 기자 결정: 숨은 대목 중 사업 매각·철수 줄(NOTE_ALERT_KINDS)만 다시 알림 — 그 밖 대목은 취재 단서라 위 x.lead에서 걸러진다
+    if (x.note === INV_ALERT_KIND) return `문서 알림 — 정기보고서 타법인 출자 현황의 ${x.note}에 ${names.join('·')}(B여도 보냄 · 12-07 결정 — 경쟁지 단독 2건이 이 표)`;
     return `문서 알림 — 정기보고서 ${x.note}(앞 보고서에 없던 줄)에 ${names.join('·')}(B여도 보냄 · 12-02 기자 결정)`;
   }
   return what ? `문서 알림 — ${what}에 ${names.join('·')}(B여도 보냄 · 11-15 기자 결정)` : null;
