@@ -217,6 +217,12 @@ def run(now, previous=None, get=None, sleep=time.sleep, rules=None, browser=None
     seen = {k: v for k, v in (prev.get("seen") or {}).items() if str(v) >= seen_from}
     notices = {n["id"]: n for n in prev.get("notices") or [] if isinstance(n, dict) and n.get("id")}
     events = list(prev.get("events") or [])
+    # 12-07: 낱말 규칙이 바뀌면(#1447 부당징계·차별시정) 남아 있는 이벤트의 보도 대조 낱말도 다시 매긴다 — 12-04에 잡힌 경남지노위
+    # 한국지엠 '부당감봉' 사건이 12-07 08:50 대조에서도 "한국GM 부당해고"로 찾았다(이벤트에 옛 낱말이 저장돼 있었음)
+    for e in events:
+        n = notices.get(e.get("id")) if isinstance(e, dict) else None
+        if n and e.get("caseNo") and n.get("caseName"):
+            e["word"] = word_of(n["caseName"], e["caseNo"])
     checks, counts = [], {"meetings": 0, "details": 0, "cases": 0, "조정 사건": 0}
     cal, cal_state = browser_meetings(browser, now)
     today = now.strftime("%Y%m%d")

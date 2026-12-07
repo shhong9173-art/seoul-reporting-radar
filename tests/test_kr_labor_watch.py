@@ -133,6 +133,11 @@ class Run(unittest.TestCase):
         self.assertEqual(doc2["counts"], {"meetings": 3, "details": 3, "cases": 8, "조정 사건": 2})   # 같은 날은 이어 센다
         doc3 = w.run(NOW + dt.timedelta(days=1), doc2, get=site()[0], sleep=lambda s: None)
         self.assertEqual(doc3["counts"]["cases"], 0)   # 다음 날은 새로(본 회의는 다시 안 읽음)
+        # 12-07: 옛 규칙으로 저장된 이벤트 낱말도 다음 실행에 다시 매긴다(사건명이 감봉이면 '부당해고' → '부당징계')
+        old = {**doc2, "events": [dict(e, word="부당해고") for e in doc2["events"]],
+               "notices": [dict(n, caseName="한국지엠 주식회사 부당감봉 구제신청") if n["caseNo"] == "2026부해900" else n for n in doc2["notices"]]}
+        doc4 = w.run(NOW + dt.timedelta(hours=6), old, get=site()[0], sleep=lambda s: None)
+        self.assertEqual({e["caseNo"]: e["word"] for e in doc4["events"]}, {"2026조정88": "노동쟁의", "2026부노41": "부당노동행위", "2026부해900": "부당징계"})
         self.assertEqual(len(doc2["notices"]), 3)
 
     def test_same_case_next_meeting_is_alerted_again_with_prior_dates(self):
