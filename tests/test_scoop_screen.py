@@ -577,6 +577,18 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.judge(c, channels([other]), now=now)[0], "미보도 후보")
         self.assertFalse(s.company_in_title("현대제철", "현대차, 국제무역법원 제소", "현대제철도"))  # '현대차'의 '현대'는 줄임이 아님
 
+    def test_import_brands_are_searched_and_matched_by_brand_name_12_07(self):
+        # 12-07 운영: 벤츠 E 200 AV 등 타이어 무상수리(대상 18,386대) 알림이 '메르세데스-벤츠 코리아 E'로 찾고 제목에 법인 이름이 없어 '기사 없음'
+        c = {"id": "grts:4910", "company": "메르세데스-벤츠 코리아", "terms": ["E클래스", "무상수리"],
+             "alts": {"E클래스": ["E클래스", "E-클래스", "E200", "E 200"], "무상수리": ["무상수리", "무상 수리"]}, "must": ["E클래스"],
+             "numbers": [], "unit": "", "strict": True, "generic": [], "since": "2026-12-01", "title": "x"}
+        self.assertEqual(s.queries(c)[0], "벤츠 E클래스")
+        art = {"title": "벤츠 E200 등 1만8천대 타이어 무상수리", "url": "https://www.example.co.kr/1", "date": "2026-12-06", "text": "메르세데스-벤츠 코리아가…"}
+        verdict, ev = s.judge(c, channels([art]), now=dt.datetime(2026, 12, 7, 15, 0, tzinfo=KST))
+        self.assertEqual(verdict, "관련 보도 있음")
+        self.assertTrue(s.company_in_text("BMW코리아", "BMW 523d V벨트 무상수리"))
+        self.assertEqual(s.queries({**c, "company": "현대차", "terms": ["K8", "무상수리"], "alts": {}, "must": []})[0], "현대차 K8")   # 법인 이름 그대로인 곳은 그대로
+
     def test_sports_articles_are_not_coverage_11_30(self):
         # 11-30: KT 6-K 항목에 「…지명권 승자는 KT·현대모비스」(한겨레 스포츠 — 프로농구 드래프트)가 앞선 기사로 붙었다
         now = dt.datetime(2026, 11, 30, 12, 50, tzinfo=KST)

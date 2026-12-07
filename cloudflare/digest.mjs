@@ -712,6 +712,10 @@ const CIT_PIPE = /\b(?:pipes?|tubes?|tubular|octg)\b/i;
 // 국제무역법원 원고의 기사 속 이름 — 출입처 자회사·해외 법인이 원고면 기사는 그 이름으로 쓴다(12-07: 현대스틸파이프 ↔ 사건 출입처 현대제철)
 const CIT_PLAINTIFF_KO = [[/Hyundai Steel Pipe/i, '현대스틸파이프'], [/SeAH Steel VINA/i, '세아스틸비나'], [/SeAH Steel USA/i, '세아스틸USA']];
 export const citAka = (caseName) => CIT_PLAINTIFF_KO.filter(([rx]) => rx.test(caseName ?? '')).map(([, ko]) => ko);
+// 항목마다 다른 낱말의 다른 표기(12-07 벤츠 'E클래스' ↔ 'E200')를 대조 낱말에 덧붙인다
+function withAlts(h, extra) {
+  return h && extra ? { ...h, alts: { ...(h.alts ?? {}), ...extra } } : h;
+}
 function caseHint(x) {
   const who = (x.beat ?? [])[0];
   if (x.courtId === 'cafc') return hint(who, ['항소', /Patent/i.test(`${x.appealFrom ?? ''} ${x.caseType ?? ''}`) ? '특허' : '소송']);
@@ -1599,7 +1603,12 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (!recent(x.firstSeen) && !(all || String(x.date ?? '') >= cutDay)) continue;
     // 차명 낱말: 첫 낱말이 브랜드 이름이면 다음 낱말(12-01 '[비엠더블유] BMW 523d - V 벨트' → 'BMW코리아 BMW 무상수리'로 찾던 것 → 523d)
     const toks = String(x.title ?? '').replace(/^\s*\[[^\]]*\]\s*/, '').split(/\s+-\s+/)[0].split(/\s+/).filter(Boolean);
-    const model = toks.find((t) => !/^(BMW|MINI|벤츠|메르세데스-벤츠|Mercedes-Benz|아우디|Audi|폭스바겐|Volkswagen|혼다|Honda|현대|기아|제네시스)$/i.test(t)) ?? toks[0] ?? '';
+    const mi = toks.findIndex((t) => !/^(BMW|MINI|벤츠|메르세데스-벤츠|Mercedes-Benz|아우디|Audi|폭스바겐|Volkswagen|혼다|Honda|현대|기아|제네시스)$/i.test(t));
+    // 12-07: 벤츠 등급 글자 + 숫자('E 200 AV')는 기사가 'E클래스'·'E200'으로 쓴다 — 'E' 한 글자로 찾으면 아무 기사나 걸리거나 못 찾는다
+    const cls = mi >= 0 && /^[A-Z]$/.test(toks[mi]) && /^\d{2,3}[a-z]?$/i.test(toks[mi + 1] ?? '') ? toks[mi] : null;
+    const benz = /벤츠|메르세데스/.test(`${x.company ?? ''} ${x.title ?? ''}`);
+    const model = cls ? (benz ? `${cls}클래스` : `${cls}${toks[mi + 1]}`) : (mi >= 0 ? toks[mi] : toks[0] ?? '');
+    const modelAlts = cls ? [...new Set([model, ...(benz ? [`${cls}-클래스`, `${cls} 클래스`] : []), `${cls}${toks[mi + 1]}`, `${cls} ${toks[mi + 1]}`])] : null;
     // 대상 100대 미만은 한 단계 내림(A→B, B→C) — 12-01 운영: BMW 523d V 벨트 2대·740i 2대·330i 8대 무상수리가 B '미보도 후보'로 올랐다
     const few = Number.isFinite(x.units) && x.units < 100;
     const tier = few ? (x.tier === 'A' ? 'B' : 'C') : x.tier;
@@ -1616,7 +1625,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       : ut ? ` · 미국 같은 차종·부품 낱말 제조사 통신 ${ut.campaign || ut.doc}(${ut.kind} ${ut.date}${Number.isFinite(ut.leadDays) && ut.leadDays > 0 ? `, 국내 공지보다 ${ut.leadDays}일 앞` : ''} — 리콜 아님·같은 결함인지 미확인)` : '';
     push(tier, FREE_REPAIR, { kind: '무상점검·수리 공지', id: x.id, date: x.date || x.firstSeen, company: x.company,
       fact: `자동차리콜센터 무상점검·수리 공지(글 번호 ${x.no}): ${x.title}${x.brandConflict ? ` · ⚠ 게시판 머리말·제작사 칸은 ${x.brandConflict.board}인데 ${x.brandConflict.by}은(는) ${x.brandConflict.found}(공지 오기일 수 있음)` : ''}${body}${usBit}${few ? ` · 대상 100대 미만 — 등급 한 단계 내림(수집기 ${x.tier})` : ''} — 리콜(시정조치) 아님 · 해외 조치 시점·대상 차이와 원인은 미확인(us_recalls·회사 확인)`,
-      url: x.url, check: hint(x.company, [model, '무상수리'], [model], model ? [model] : []) });
+      url: x.url, check: withAlts(hint(x.company, [model, '무상수리'], [model], model ? [model] : []), modelAlts ? { [model]: modelAlts } : null) });
   }
 
   const pf = docs['partner-filings'];
