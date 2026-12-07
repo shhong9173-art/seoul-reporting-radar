@@ -361,10 +361,18 @@ ADEM_ITEM = re.compile(r'<a[^>]+href="((?:https?://(?:www\.)?adem\.alabama\.gov)
 
 
 def adem(get, sleep):
-    try:
-        r = get(ADEM_LIST, headers=UA, timeout=40)
-    except Exception as e:  # noqa: BLE001
-        return [], {"source": "앨라배마 ADEM 공고", "status": "failed", "returned": 0, "error": type(e).__name__}
+    # 12-07: 최근 10번 실행 중 2번 ReadTimeout(나머지는 26줄 정상) — 연결 단계 실패만 한 번 더(20초 쉬고 시간 넉넉히). HTTP 응답은 그대로
+    r = None
+    for attempt in range(2):
+        try:
+            r = get(ADEM_LIST, headers=UA, timeout=40 if attempt == 0 else 75)
+            break
+        except Exception as e:  # noqa: BLE001
+            if attempt == 0 and type(e).__name__ in ("ReadTimeout", "ConnectTimeout", "ConnectionError", "Timeout"):
+                sleep(20)
+                continue
+            return [], {"source": "앨라배마 ADEM 공고", "status": "failed", "returned": 0,
+                        "error": type(e).__name__ + (" — 다시 시도도 실패" if attempt else "")}
     if r.status_code != 200:
         return [], {"source": "앨라배마 ADEM 공고", "status": "failed", "returned": 0, "error": f"HTTP {r.status_code}"}
     items, rows = ADEM_ITEM.findall(r.text), []
