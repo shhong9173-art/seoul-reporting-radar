@@ -2,6 +2,7 @@
 의견 마감·군), 출입처 이름 규칙(현대트랜시스는 계열사라 뺌), 앨라배마 ADEM·루이지애나 LDEQ 목록, 첫 실행 기준선, 새 PDF 이벤트(신설 낱말 A),
 조회 실패는 0이 아니라 미확인."""
 import datetime as dt
+import json
 import html
 import sys
 import unittest
@@ -9,6 +10,7 @@ from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import us_echo  # noqa: E402
 import us_state_env_watch as w  # noqa: E402
 
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -378,14 +380,23 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
          tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML, tnecd=TN_ECD_HTML,
          lacup=LACUP_HTML, mvn=MVN_LIST_HTML, mvn_fail=(), alwarn=AL_WARN_HTML, tnwarn=TN_WARN_HTML, gawarn="<div>WARN</div>", cawarn=CA_WARN_XLSX,
          vawarn=None, vmrc_robots=VMRC_ROBOTS, vmrc_cal=VMRC_CAL_HTML, vmrc_docs=None,
-         vaedp_robots=VMRC_ROBOTS, vaedp=VAEDP_HTML, tnmc_robots=VMRC_ROBOTS, tnmc_docs=None):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
+         vaedp_robots=VMRC_ROBOTS, vaedp=VAEDP_HTML, tnmc_robots=VMRC_ROBOTS, tnmc_docs=None, echo=None, echo_robots="User-agent: *\nDisallow: /cgi-bin/\n"):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
     def get(url, headers=None, timeout=None, params=None):
-        calls.append(url + (f"?Name={params['Name']}" if params else ""))
+        calls.append(url + (f"?Name={params['Name']}" if params and "Name" in params else f"?p_fn={params['p_fn']}" if params and "p_fn" in params else ""))
         if any(f in url for f in fail):
             raise type("ConnectTimeout", (Exception,), {})("x")
+        if url.startswith(us_echo.ECHO):   # 12-08 EPA ECHO: 낱말 → 시설 줄(가짜 질의 번호는 낱말)
+            if url.endswith("/robots.txt"):
+                return echo_robots if isinstance(echo_robots, R) else R(200, echo_robots)
+            if url == us_echo.FACILITIES:
+                facs = (echo or {}).get(params["p_fn"], [])
+                return R(200, json.dumps({"Results": {"Message": "Success", "QueryRows": str(len(facs)), "QueryID": params["p_fn"] if facs else None}}))
+            if url == us_echo.QID:
+                return R(200, json.dumps({"Results": {"Facilities": (echo or {}).get(params["qid"], [])}}))
+            return R(404)
         if url == w.GAP_SEARCH:
             return R(200, gap.get(params["Name"], GAP_HEAD + "</table>"))
         if url == w.LACI_PAGE:
@@ -502,6 +513,67 @@ class Parse(unittest.TestCase):
         self.assertEqual(w.ga_codes(dt.datetime(2026, 1, 9, tzinfo=KST))[0], "pa1225-1")
 
 
+def efac(rid, name, state="TN", **kw):
+    return {"RegistryID": rid, "FacName": name, "FacStreet": "1 MAIN ST", "FacCity": "CLARKSVILLE", "FacState": state, "FacCounty": "MONTGOMERY",
+            "FacComplianceStatus": "No Violation Identified", "FacSNCFlg": "N", **kw}
+
+
+HK = efac("110000000001", "HANKOOK TIRE MANUFACTURING TENNESSEE LP", FacDateLastPenalty="03/10/2026", FacTotalPenalties="$45,000",
+          FacDateLastInspection="10/25/2026", FacInspectionCount="4")
+KD = efac("110000000002", "KIA OF CLARKSVILLE")                                       # 딜러 — 출입처 규칙 밖
+KG = efac("110000000003", "KIA GEORGIA INC", state="GA", FacSNCFlg="Y", CAAComplianceStatus="High Priority Violation")
+TR = efac("110000000004", "HYUNDAI TRANSYS GEORGIA POWERTRAIN", state="GA")           # 계열사 — 출입처 아님
+HDE = efac("110000000005", "HD HYUNDAI ELECTRIC AMERICA CORP", state="AL", FacSNCFlg="Y", FacDateLastInformalAction="10/01/2026")
+
+
+class Echo(unittest.TestCase):
+    """12-08 EPA ECHO 집행·준수 이력: 출입처 미국 공장의 새 벌금·SNC·HPV A, 조치·위반 상태 B, 점검 C."""
+    def test_rows_rules_and_tiers_12_08(self):
+        facs, check = us_echo.facilities(fake(set(), echo={"HANKOOK": [HK], "KIA": [KD, KG], "HYUNDAI MOTOR": [TR]})[0], lambda s: None, w.beat_of,
+                                         term_list=["HANKOOK", "KIA", "HYUNDAI MOTOR"])
+        self.assertEqual(({f["company"] for f in facs}, check["returned"], check["dropped"], check["status"]), ({"한국타이어", "기아"}, 2, 2, "ok"))
+        rows = {r["id"]: r for r in us_echo.fact_rows(facs)}
+        self.assertEqual(sorted((r["echoKind"], r["tier"], r.get("posted")) for r in rows.values()),
+                         [("hpv", "A", None), ("insp", "C", "2026-10-25"), ("pen", "A", "2026-03-10"), ("snc", "A", None)])
+        pen = rows["echo:110000000001:pen:2026-03-10"]
+        self.assertEqual((pen["state"], pen["address"], pen["county"], pen["url"]),
+                         ("테네시", "1 MAIN ST, CLARKSVILLE", "Montgomery", "https://echo.epa.gov/detailed-facility-report?fid=110000000001"))
+        self.assertIn("5년 벌금 합 $45,000", pen["noticeType"])
+        self.assertIn("5년 점검 4건", pen["reason"])
+
+    def test_first_run_baseline_then_penalty_and_snc_are_a_12_08(self):
+        echo1 = {"HANKOOK": [HK], "KIA": [KD, KG], "HYUNDAI MOTOR": [TR]}
+        doc = w.run(NOW, None, get=fake({"pa1026-1"}, echo=echo1)[0], sleep=lambda s: None)
+        ev = [e for e in doc["events"] if e["id"].startswith("echo:")]
+        # 첫 실행: 자기 날짜 14일 안인 점검(10-25)만 새 항목, 3월 벌금·날짜 없는 SNC·HPV는 기준선
+        self.assertEqual([(e["id"], e["tier"], e["kind"]) for e in ev], [("echo:110000000001:insp:2026-10-25", "C", "미국 EPA 집행·준수 이력(ECHO)")])
+        self.assertIn("echo:110000000001:pen:2026-03-10", doc["seen"]["echo"])
+        hk2 = {**HK, "FacDateLastPenalty": "10/28/2026", "FacTotalPenalties": "$95,000", "FacSNCFlg": "Y"}
+        kg2 = {**KG, "FacDateLastPenalty": "01/15/2026"}                       # 290일 전 벌금이 처음 들어옴(입력 지연) — 알리지 않음
+        echo2 = {"HANKOOK": [hk2], "KIA": [KD, kg2], "HYUNDAI MOTOR": [TR], "HD HYUNDAI": [HDE]}
+        doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=fake({"pa1026-1"}, echo=echo2)[0], sleep=lambda s: None)
+        new = sorted((e["id"], e["tier"]) for e in doc2["events"] if e["id"].startswith("echo:") and e["detectedAt"] == doc2["generatedAt"])
+        self.assertEqual(new, [("echo:110000000001:pen:2026-10-28", "A"), ("echo:110000000001:snc:Y", "A")])   # 새로 잡힌 HD현대일렉트릭 시설은 기준선
+        pen = next(e for e in doc2["events"] if e["id"] == "echo:110000000001:pen:2026-10-28")
+        self.assertIn("테네시 · EPA ECHO 집행·준수 이력 · HANKOOK TIRE MANUFACTURING TENNESSEE LP(1 MAIN ST, CLARKSVILLE) · EPA ECHO 새 벌금(최근 벌금일 2026-10-28 · 5년 벌금 합 $95,000)", pen["text"])
+        self.assertIn("EPA ECHO 공개 자료", pen["text"])
+        self.assertNotIn("신설·증설", pen["text"])
+        self.assertIn("echo:110000000001:pen:2026-10-28", {x["id"] for x in doc2["notices"]})       # 알릴 줄만 목록에
+        self.assertNotIn("echo:110000000003:pen:2026-01-15", {x["id"] for x in doc2["notices"]})
+        # ECHO 조회 실패 — 기억은 그대로, 다음 정상 실행에 옛 사실을 새것으로 올리지 않는다
+        doc3 = w.run(NOW + dt.timedelta(days=2), doc2, get=fake({"pa1026-1"}, echo=echo2, fail=("echodata.epa.gov",))[0], sleep=lambda s: None)
+        self.assertEqual((doc3["checks"][-1]["source"], doc3["checks"][-1]["status"]), ("EPA ECHO 집행·준수 이력", "failed"))
+        self.assertEqual(doc3["seen"]["echo"], doc2["seen"]["echo"])
+        doc4 = w.run(NOW + dt.timedelta(days=3), doc3, get=fake({"pa1026-1"}, echo=echo2)[0], sleep=lambda s: None)
+        self.assertFalse([e for e in doc4["events"] if e["id"].startswith("echo:") and e["detectedAt"] == doc4["generatedAt"]])
+
+    def test_robots_block_reads_nothing_12_08(self):
+        get, calls = fake(set(), echo={"HANKOOK": [HK]}, echo_robots="User-agent: *\nDisallow: /echo/\n")
+        facs, check = us_echo.facilities(get, lambda s: None, w.beat_of, term_list=["HANKOOK"])
+        self.assertEqual((facs, check["status"]), ([], "blocked"))
+        self.assertFalse([c for c in calls if "get_facilities" in c])
+
+
 class Run(unittest.TestCase):
     def setUp(self):
         self.texts = {"pa1026-1": GA_1026_1, "pa0126-1": GA_0126_1, "pa1126-1": GA_0126_1.replace("Week of January 5, 2026", "Week of November 2, 2026")}
@@ -562,14 +634,14 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200) · 12-08 끝은 EPA ECHO
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
         get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov", "tnecd.com", "dce.louisiana.gov", "mvn.usace.army.mil",
-                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov", "mrc.virginia.gov", "vedp.org", "montgomerytn.gov"))
+                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov", "mrc.virginia.gov", "vedp.org", "montgomerytn.gov", "echodata.epa.gov"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 

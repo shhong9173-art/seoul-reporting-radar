@@ -1686,7 +1686,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const e of docs['us-state-env']?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['us-state-env'], { kind: e.kind, id: e.id, date: e.detectedAt, company: e.company,
-      fact: e.text, url: e.url, check: hint(e.company, [e.state, /제재/.test(e.kind ?? '') ? '과징금' : /상공위원회/.test(e.kind ?? '') ? '감면' : /채권위원회|항만청|산업개발위원회/.test(e.kind ?? '') ? '채권' : /카운티/.test(e.kind ?? '') ? '카운티' : /기금위원회/.test(e.kind ?? '') ? '보조금' : /보도자료/.test(e.kind ?? '') ? '투자' : /WARN|해고/.test(e.kind ?? '') ? '감원' : '허가'], [e.state], [e.state]) });
+      fact: e.text, url: e.url, check: hint(e.company, [e.state, /제재/.test(e.kind ?? '') ? '과징금' : /상공위원회/.test(e.kind ?? '') ? '감면' : /채권위원회|항만청|산업개발위원회/.test(e.kind ?? '') ? '채권' : /카운티/.test(e.kind ?? '') ? '카운티' : /기금위원회/.test(e.kind ?? '') ? '보조금' : /보도자료/.test(e.kind ?? '') ? '투자' : /WARN|해고/.test(e.kind ?? '') ? '감원' : /ECHO/.test(e.kind ?? '') ? (/벌금/.test(e.text ?? '') ? '벌금' : '환경') : '허가'], [e.state], [e.state]) });
   }
 
   for (const v of docs['us-epa']?.vehicles ?? []) {

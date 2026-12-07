@@ -2,12 +2,14 @@ name: US State Environmental Notices Watch
 # 미국 주 환경청 허가·공고 — 조지아 EPD 주간 공고 PDF, 앨라배마 ADEM 공고 목록, 루이지애나 LDEQ 공고에서 출입처 미국 공장 이름이 나온 것.
 # 11-03 조지아 대기 허가 발급·루이지애나 상공위원회 안건, 11-18 루이지애나 채권위원회 안건(행정청 게시판·재무부 화면)도 같은 실행.
 # 매일 07:00 KST(Cloudflare 요청 — 12-01까지 '07:05'로 적혀 한 번도 요청되지 않았다, GitHub 예약 07:05는 대비용). 요청은 원천마다 몇 번(2초 간격), 본 PDF는 다시 받지 않는다.
+# 12-08 미국 EPA ECHO 집행·준수 이력(us_echo.py — 공개 웹 서비스, 출입처 이름 낱말 34개 × 2번 안팎, 2초 간격)도 같은 실행.
 # 결과는 기자 전용 저장소로만. 공개 로그는 건수만(시설 이름·주소·서술은 찍지 않는다).
 on:
   push:
     branches: [main]
     paths:
       - 'scripts/us_state_env_watch.py'
+      - 'scripts/us_echo.py'
       - 'tests/test_us_state_env_watch.py'
       - '.github/workflows/us-state-env.yml'
   schedule:
