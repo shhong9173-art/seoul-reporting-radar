@@ -259,6 +259,8 @@ class GlobalCollectorBeatTests(unittest.TestCase):
               "<description>HMGMA veterans</description><source url=\"https://www.bryancountynews.com\">Bryan County News</source></item>"
               f"<item><title>Hyundai Metaplant donates $150K to United Way chapters - WTOC</title><link>https://news.google.com/rss/articles/f</link><pubDate>{now}</pubDate>"
               "<description>Hyundai Metaplant donation</description><source url=\"https://www.wtoc.com\">WTOC</source></item>"
+              f"<item><title>Hyundai Metaplant honored for employee-led initiative supporting veterans - Statesboro Herald</title><link>https://news.google.com/rss/articles/v</link><pubDate>{now}</pubDate>"
+              "<description>Hyundai Metaplant veterans</description><source url=\"https://www.statesboroherald.com\">Statesboro Herald</source></item>"
               f"<item><title>Hyundai Metaplant to add third shift, 800 jobs - Savannah Morning News</title><link>https://news.google.com/rss/articles/g</link><pubDate>{now}</pubDate>"
               "<description>Hyundai Metaplant expansion</description><source url=\"https://www.savannahnow.com\">Savannah Morning News</source></item>"
               "</channel></rss>").encode()
