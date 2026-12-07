@@ -62,7 +62,9 @@ export function ldaTotals(doc, q = '') {
     const qs = Object.keys(v.quarters ?? {}).sort();
     const before = prev[co] ? qs.reduce((s, k) => s + (prev[co].quarters?.[k] ?? 0), 0) : null;
     const diff = before ? ` · ${Number(y) - 1}년 같은 분기 ${usd(before)}(${v.total >= before ? '+' : ''}${(((v.total - before) / before) * 100).toFixed(0)}%)` : before === 0 ? ` · ${Number(y) - 1}년 같은 분기 신고 금액 0` : ` · ${Number(y) - 1}년 같은 분기 신고 없음(또는 미집계)`;
-    out.push(`- ${co} ${y}년 ${qs.join('·')} ${usd(v.total)}(${qs.map((k) => `${k} ${usd(v.quarters[k])}`).join(' · ')})${diff} · 신고 ${v.filings}건 · 고객 ${(v.clients ?? []).slice(0, 3).join(', ')}`);
+    // 5천 달러 미만 신고(금액 칸 비움)만 있는 분기는 '$0'이 아니라 '$5,000 미만'(12-07 HD현대일렉트릭 Q2·Q3)
+    const qv = (k) => (v.quarters[k] === 0 && v.under?.[k] ? '$5,000 미만' : `${usd(v.quarters[k])}${v.under?.[k] ? ` + 5천 달러 미만 ${v.under[k]}건` : ''}`);
+    out.push(`- ${co} ${y}년 ${qs.join('·')} ${usd(v.total)}(${qs.map((k) => `${k} ${qv(k)}`).join(' · ')})${diff} · 신고 ${v.filings}건 · 고객 ${(v.clients ?? []).slice(0, 3).join(', ')}`);
   }
   out.push('   읽는 법: 신고 금액은 구간값(1만 달러 단위 반올림 등)이고 4분기 보고는 다음 해 1월 20일 마감 — 연간 비교는 그 뒤. 계열사(현대로템 등)는 뺐다');
   return out;
