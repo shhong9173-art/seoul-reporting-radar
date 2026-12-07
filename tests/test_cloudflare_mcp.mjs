@@ -5193,6 +5193,42 @@ test('미국 파산 사건(us-litigation bankruptcy, 12-07): 당사자 아닌 �
   assert.equal(watchByPrefix('clbk:900'), '미국 소송·ITC');
 });
 
+test('출자 법인 미국 파산(us-litigation investeeBankruptcy, 12-07): 출자 법인 본이름 = 파산 법원 채무자 — 출자 줄·확인 줄, radar_today A·보도 대조 낱말', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const day = now.slice(0, 10);
+  const doc = { schema: 'us_litigation/v1', generatedAt: now, windowDays: 45, itc: [], opinions: [], cases: [], bankruptcy: [], bankruptcyDropped: {},
+    checks: [{ source: 'CourtListener 자동차', status: 'ok', returned: 3, own: 1 },
+      { source: '출자 법인 미국 파산(CourtListener 사건명)', status: 'ok', names: 212, chunks: 9, queried: 4, from: 0, since: '2026-11-07' }],
+    investeeCursor: 4,
+    investeeBankruptcy: [{ id: 'clinv:950', investee: 'Envisics', debtor: 'Envisics, Inc., et al.', court: 'United States Bankruptcy Court, D. Delaware', courtId: 'deb', chapter: '11',
+      docketNumber: '26-13001', dateFiled: day, tier: 'A', url: 'https://www.courtlistener.com/docket/950/x/', firstSeen: now, isNew: true,
+      holders: [{ company: '현대모비스', report: '2026 반기보고서', raw: 'ENVISICS, INC.', stake: '15.00', book: '96,870', purpose: '단순투자', since: '2019-07-04' }] },
+      { id: 'clinv:953', investee: 'ACME ROBOTICS', debtor: 'Acme Robotics Ltd', courtId: 'nysb', chapter: '15', docketNumber: '26-10001', dateFiled: '2026-09-01', tier: 'A',
+        url: 'https://www.courtlistener.com/docket/953/x/', firstSeen: now, baseline: true, isNew: false, holders: [{ company: '기아', raw: 'Acme Robotics Ltd', purpose: '단순투자' }] }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = (await call('us_litigation', {}, opts)).text;
+  const sec = r.split('[출자 법인 미국 파산 신청 · ')[1];
+  assert.match(sec, /^출입처 정기보고서 출자 법인과 채무자 본이름 일치\] 2건 · 본이름 212개를 9묶음으로 차례로 — 이번 4묶음\(접수 2026-11-07 이후\)\n/);
+  assert.match(sec, new RegExp(`- \\[신규\\] ${day} 접수 · 11장 · 채무자 「Envisics, Inc\\., et al\\.」 · United States Bankruptcy Court, D\\. Delaware 26-13001\\n {3}출자: 현대모비스\\(2026 반기보고서\\) — ENVISICS, INC\\. · 지분 15\\.00% · 장부가 96,870\\(보고서 표 단위\\) · 단순투자 · 최초 취득 2019-07-04\\n {3}원문\\(사건\\): https://www\\.courtlistener\\.com/docket/950/x/\\n {3}검증 상태: 본이름 일치\\(자동\\)`));
+  assert.match(sec, /- \[기준선\] 2026-09-01 접수 · 15장 · 채무자 「Acme Robotics Ltd」 · nysb 26-10001/);
+  assert.match((await call('us_litigation', { company: '현대모비스' }, opts)).text, /\[출자 법인 미국 파산 신청 · [^\]]*\] 1건/);
+  const t = (await call('radar_today', {}, opts)).text;
+  const a = t.split('[A · ')[1].split('[B · ')[0];
+  assert.match(a, /미국 소송·ITC · 현대모비스\n {3}출자 법인 「ENVISICS, INC\.」과 본이름이 같은 「Envisics, Inc\., et al\.」 11장 파산 신청\(United States Bankruptcy Court, D\. Delaware 26-13001, [^)]*접수\) · 현대모비스 출자 지분 15\.00% · 장부가 96,870\(2026 반기보고서\) — 같은 법인인지·손상 영향 미확인/);
+  assert.doesNotMatch(t, /Acme Robotics/);                     // 기준선
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const chk = radar.items.find((x) => x.id === 'clinv:950').check;
+  assert.deepEqual([chk.who, chk.terms, chk.places], ['현대모비스', ['파산', '미국'], ['미국']]);
+  assert.equal(watchByPrefix('clinv:950'), '미국 소송·ITC');
+  // 목록 조회 실패는 0건이 아니라 미확인
+  const bad = { ...doc, investeeBankruptcy: [], checks: [{ source: '출자 법인 미국 파산(CourtListener 사건명)', status: 'failed', error: '출자 법인 목록 조회 실패(HTTP 500)' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(bad) }), env, {})).status, 200);
+  const r2 = (await call('us_litigation', {}, opts)).text;
+  assert.match(r2, /\[출자 법인 미국 파산 신청 · [^\]]*\] 0건 · 미확인\(출자 법인 목록 조회 실패\(HTTP 500\)\)\n조회 실패·미설정 — 0건 아님\(미확인\)\./);
+});
+
 test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 다른 반대 A·투표 의사 표시·관련 기업 B, kr_signals section=nps 아래 NBIM 칸', async () => {
   const opts = PRIVATE();
   const env = opts.env;

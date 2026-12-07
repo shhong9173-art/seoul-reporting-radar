@@ -1388,6 +1388,17 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         + `${quote ? ` — 대목(원문) "${String(quote).slice(0, 180)}"` : ''} · 채권 금액·거래 관계 미확인`,
       url: x.url, check: x.tier === 'C' ? undefined : hint((x.beat ?? [])[0], ['파산', '미국'], ['미국']) });
   }
+  // 12-07 출자 법인 미국 파산(본이름 일치): 출입처 정기보고서 출자 법인 = 파산 법원 채무자 본이름 — A(같은 법인인지는 신청서로 확인 전).
+  // 영국 엔비직스 법정관리(현대모비스 출자)를 놓친 일의 미국판
+  const ibBase = baselineOf(lit?.investeeBankruptcy ?? []);
+  for (const x of lit?.investeeBankruptcy ?? []) {
+    if (!fresh(x, ibBase, 'dateFiled')) continue;
+    const h = (x.holders ?? [])[0] ?? {};
+    push('A', W['us-litigation'], { kind: '출자 법인 미국 파산 신청', id: x.id, date: x.dateFiled, company: [...new Set((x.holders ?? []).map((y) => y.company).filter(Boolean))].join('·'),
+      fact: `출자 법인 「${h.raw ?? x.investee}」과 본이름이 같은 「${x.debtor}」 ${x.chapter ? `${x.chapter}장 ` : ''}파산 신청(${x.court ?? x.courtId} ${x.docketNumber ?? ''}, ${x.dateFiled} 접수)`
+        + ` · ${h.company ?? '?'} 출자${h.stake ? ` 지분 ${h.stake}%` : ''}${h.book ? ` · 장부가 ${h.book}` : ''}${h.report ? `(${h.report})` : ''} — 같은 법인인지·손상 영향 미확인`,
+      url: x.url, check: hint(h.company, ['파산', '미국'], ['미국']) });
+  }
   const itcBase = baselineOf(lit?.itc ?? []);
   for (const x of lit?.itc ?? []) {
     if (fresh(x, itcBase, 'date')) push('A', W['us-litigation'], { kind: 'ITC 337조', id: x.id, date: x.date, company: (x.named ?? []).map((n) => n.company).join('·'), fact: `ITC 337조 ${x.stage}: ${x.title}`, url: x.url,

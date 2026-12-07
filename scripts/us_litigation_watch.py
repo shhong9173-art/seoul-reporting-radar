@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import trade_remedy_watch as trw  # noqa: E402  (BEAT_NAMES, named_companies, text_lines, get_text)
+import uk_investees as ukinv  # noqa: E402  (base_of, norm_co — 출자 법인 본이름)
 
 KST = dt.timezone(dt.timedelta(hours=9))
 SCHEMA = "us_litigation/v1"
@@ -86,7 +87,14 @@ PARTIES = [
     ("HD현대오일뱅크", r"Hyundai Oil ?bank"), ("SK이노베이션", r"\bSK Innovation"),
 ]
 CALL_GAP = 13.0      # seconds between CourtListener calls (5 a minute)
-MAX_CALLS = 24       # per run (daily cap 125, hourly 50)
+MAX_CALLS = 30       # per run (daily cap 125, hourly 50) — 12-07 출자 법인 파산 질의 4개 몫 6 더함
+# 12-07 출자 법인 미국 파산: 영국 법인 등기 감시(uk_investees.py)가 모은 출입처 출자 법인(DART '타법인 출자 현황')의 영문 본이름을
+# CourtListener 사건명(caseName)으로 찾는다 — 파산 법원 사건이고 채무자 이름의 본이름이 정확히 같을 때만(이름 일치 ≠ 같은 법인 확정).
+# 영국 엔비직스(현대모비스 출자) 법정관리를 레이더가 못 본 일(12-06 역추적)의 미국판 — 미국 스타트업 출자 법인은 11·7장 신청이 첫 공개 기록이다.
+INV_CHUNK = 25       # 한 질의의 본이름 수(OR가 많은 질의는 느리다 — v4 문서)
+INV_QUERIES = 4      # 실행마다 질의 수 — 나머지 본이름은 다음 실행(차례로 돈다)
+INV_DAYS = 30        # 접수 30일 안 사건(차례가 한 바퀴 도는 주기보다 길게)
+ET_AL = re.compile(r"[,\s]+(?:et\s+al\.?|\(?jointly\s+administered\)?|\(?lead\s+case\)?)\s*$", re.I)
 MAX_RETRY_AFTER = 90
 
 
@@ -758,7 +766,82 @@ def itc_337(now, previous, *, get=None, sleep=time.sleep):
     return rows, None, sorted(set(checked) | seen)[-600:]
 
 
-def run(token, *, now, previous=None, get=None, sleep=time.sleep):
+def investee_names(investees):
+    """출자 법인 기록(overseas-registry investees) → [(본이름, 정규화 열쇠, 출자 출입처 줄)]. 단순투자(스타트업 지분) 먼저."""
+    out, seen = [], set()
+    for rec in investees or []:
+        if not isinstance(rec, dict):
+            continue
+        name = rec.get("name") if rec.get("mode") == "base" else ukinv.base_of(rec.get("name"))
+        key = ukinv.norm_co(name) if name else ""
+        if not key or key in seen or '"' in name or "\\" in name:
+            continue
+        seen.add(key)
+        holders = [{k: h.get(k) for k in ("company", "stake", "book", "purpose", "report", "raw", "since") if h.get(k)}
+                   for h in rec.get("holders") or [] if isinstance(h, dict)]
+        if holders:
+            out.append((name, key, holders))
+    out.sort(key=lambda t: (not any(str(h.get("purpose") or "").startswith("단순") for h in t[2]), t[1]))
+    return out
+
+
+def debtor_key(case):
+    """파산 사건명 → 채무자 본이름의 정규화 열쇠('In re: Envisics, Inc., et al.' → 'ENVISICS')."""
+    name = ET_AL.sub("", debtor_name(case))
+    base = ukinv.base_of(name)
+    return ukinv.norm_co(base) if base else ""
+
+
+def investee_bankruptcy(token, now, previous, investees, budget, *, get=None, sleep=time.sleep):
+    """출자 법인 본이름으로 파산 법원 사건 찾기(차례로) → (기록들, 확인 줄, 다음 차례)."""
+    names = investee_names(investees)
+    prev = {x["id"]: x for x in (previous or {}).get("investeeBankruptcy", []) if isinstance(x, dict) and x.get("id")}
+    if not names:
+        return list(prev.values()), {"source": "출자 법인 미국 파산(CourtListener 사건명)", "status": "unset", "error": "출자 법인 목록 없음(영국 법인 등기 감시 결과)"}, \
+            int((previous or {}).get("investeeCursor") or 0)
+    chunks = [names[i:i + INV_CHUNK] for i in range(0, len(names), INV_CHUNK)]
+    start = int((previous or {}).get("investeeCursor") or 0) % len(chunks)
+    since = (now - dt.timedelta(days=INV_DAYS)).strftime("%Y-%m-%d")
+    recent_from = (now - dt.timedelta(days=BK_RECENT_DAYS)).strftime("%Y-%m-%d")
+    stamp = now.isoformat(timespec="seconds")
+    found, done, err = dict(prev), 0, None
+    for n in range(min(INV_QUERIES, len(chunks))):
+        if budget.stop:
+            err = f"앞 질의 중단({budget.stop})"
+            break
+        chunk = chunks[(start + n) % len(chunks)]
+        index = {key: (name, holders) for name, key, holders in chunk}
+        query = "caseName:(" + " OR ".join(f'"{name}"' for name, _, _ in chunk) + ")"
+        rows, err, _ = cl_search(query, since, token, budget, get=get, sleep=sleep)
+        if err and not rows:
+            break
+        done += 1
+        for x in rows:
+            if not is_bankruptcy(x) or ADVERSARY.search(x.get("caseName") or ""):
+                continue
+            key = debtor_key(x.get("caseName") or "")
+            if key not in index:
+                continue
+            name, holders = index[key]
+            rid = f"clinv:{x.get('docket_id')}"
+            old = prev.get(rid) or {}
+            rec = {"id": rid, "investee": name, "holders": holders[:4], "debtor": debtor_name(x.get("caseName") or "")[:160],
+                   "court": x.get("court"), "courtId": x.get("court_id"), "chapter": str(x.get("chapter") or "") or None,
+                   "docketNumber": x.get("docketNumber"), "dateFiled": x.get("dateFiled"), "tier": "A",
+                   "url": CL_SITE + (x.get("docket_absolute_url") or ""), "firstSeen": old.get("firstSeen") or stamp}
+            if old.get("baseline") or (not old and str(x.get("dateFiled") or "") < recent_from):
+                rec["baseline"] = True
+            found[rid] = rec
+        if err:
+            break
+    keep_from = (now - dt.timedelta(days=BK_KEEP_DAYS)).strftime("%Y-%m-%d")
+    rows = sorted([x for x in found.values() if str(x.get("dateFiled") or "") >= keep_from], key=lambda x: str(x.get("dateFiled") or ""), reverse=True)
+    check = {"source": "출자 법인 미국 파산(CourtListener 사건명)", "status": "failed" if err and not done else ("partial" if err else "ok"),
+             "names": len(names), "chunks": len(chunks), "queried": done, "from": start, "since": since, **({"error": err} if err else {})}
+    return rows, check, (start + done) % len(chunks)
+
+
+def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None, investee_error=None):
     stamp = now.isoformat(timespec="seconds")
     had_state = bool(previous)
     budget = Budget(MAX_CALLS)
@@ -787,6 +870,19 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep):
     for x in cases:
         x["isNew"] = had_state and x["id"] not in prev_cases
     enrich(cases, prev_cases, token, budget, get=get, sleep=sleep)
+    # 12-07 출자 법인 미국 파산(본이름 일치, 차례로) — 남은 호출 예산으로
+    # investees=None(목록을 넘기지 않음): 질의도 확인 줄도 없이 지난 기록만 잇는다. 목록 조회 실패는 investee_error로 확인 줄에
+    prev_inv = {x["id"] for x in (previous or {}).get("investeeBankruptcy", []) if isinstance(x, dict)}
+    if investees is None:
+        inv_rows = [x for x in (previous or {}).get("investeeBankruptcy", []) if isinstance(x, dict)]
+        inv_cursor = int((previous or {}).get("investeeCursor") or 0)
+        if investee_error:
+            checks.append({"source": "출자 법인 미국 파산(CourtListener 사건명)", "status": "failed", "error": investee_error})
+    else:
+        inv_rows, inv_check, inv_cursor = investee_bankruptcy(token, now, previous, investees, budget, get=get, sleep=sleep)
+        checks.append(inv_check)
+    for x in inv_rows:
+        x["isNew"] = bool(had_state and x["id"] not in prev_inv and not x.get("baseline"))
     prev_itc = {x["id"] for x in (previous or {}).get("itc", []) if isinstance(x, dict)}
     if ierr:
         itc = list((previous or {}).get("itc") or [])
@@ -807,12 +903,13 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep):
     covered = stamp if cl_ok else (previous or {}).get("coveredThrough")
     return {"schema": SCHEMA, "generatedAt": stamp, "windowDays": WINDOW_DAYS, "status": "partial" if failed else "complete",
             "coveredThrough": covered, "checks": checks, "cases": cases, "opinions": rulings, "itc": itc, "itcChecked": checked,
-            "bankruptcy": bankruptcy, "bankruptcyDropped": dropped,
+            "bankruptcy": bankruptcy, "bankruptcyDropped": dropped, "investeeBankruptcy": inv_rows, "investeeCursor": inv_cursor,
             "rules": ["당사자 목록에 출입처(미국 법인 포함)가 있는 사건만. 서류에 이름만 나온 남의 사건은 제외.",
                       "소장 접수는 주장일 뿐 사실 확정이 아니다. 청구 내용·금액은 소장 원문(PACER)으로 확인하고 회사 입장을 듣는다.",
                       "CourtListener에 아직 안 올라온 사건이 있을 수 있다. 0건은 소송 없음이 아니다.",
                       "ITC 337조 고시의 회사명은 제소인·피제소인·제3자일 수 있다. 원문에서 역할을 확인한다.",
                       "판결 요지는 판결문 첫머리 괄호 줄(원문)이다. '결정 유지'·'환송' 같은 풀이는 그 낱말의 뜻일 뿐, 승패와 세율은 판결문 본문에서 확인한다.",
+                      "출자 법인 미국 파산은 채무자 이름의 본이름이 출입처 정기보고서 출자 법인 본이름과 같다는 뜻일 뿐이다 — 같은 법인인지는 신청서의 주소·대표자로, 손상·회수 영향은 회사 확인.",
                       "파산 사건 문서에 출입처 이름이 나온 것(당사자 아님)은 채무자가 적은 채권자·계약 상대 목록 등의 한 줄일 뿐이다 — 금액·분쟁 여부·회수 전망은 문서 원문(PDF)과 회사 확인. CourtListener에 올라온 문서만 검색된다.",
                       "조회 실패는 0건이 아니라 미확인."],
             "confirmedScoops": 0}
@@ -834,7 +931,14 @@ def main():
             print(f"::warning title=us-litigation-state::이전 상태 조회 실패({e}) — 신규 표시는 이번 실행 기준")
     if private_store.late_scheduled_duplicate(previous, now):
         return
-    doc = run(cl_token, now=now, previous=previous)
+    investees, investee_error = None, None
+    if token:
+        try:
+            investees = (private_store.get("overseas-registry", token) or {}).get("investees") or []
+        except private_store.StoreError as e:
+            investee_error = f"출자 법인 목록 조회 실패({str(e)[:60]})"
+            print(f"::warning title=us-litigation-investees::{investee_error} — 출자 법인 파산 질의는 미확인")
+    doc = run(cl_token, now=now, previous=previous, investees=investees, investee_error=investee_error)
     ok = sum(1 for c in doc["checks"] if c["status"] == "ok")
     shown = sum(1 for x in doc["cases"] if x["priority"] < 3)
     errors = sorted({c.get("error") for c in doc["checks"] if c.get("error")})
@@ -844,6 +948,7 @@ def main():
           f"ITC 337조 출입처 이름 {len(doc['itc'])}건 · "
           f"파산 사건 문서 속 출입처 {len(doc['bankruptcy'])}건(신규 {sum(1 for x in doc['bankruptcy'] if x['isNew'])}, "
           f"A {sum(1 for x in doc['bankruptcy'] if x.get('tier') == 'A')}, 기준선 {sum(1 for x in doc['bankruptcy'] if x.get('baseline'))}) · "
+          f"출자 법인 파산 {len(doc['investeeBankruptcy'])}건(신규 {sum(1 for x in doc['investeeBankruptcy'] if x['isNew'])}) · "
           f"파산 법원 결과 중 뺀 것 {sum(doc['bankruptcyDropped'].values())}건"
           f"({', '.join(f'{k} {v}' for k, v in sorted(doc['bankruptcyDropped'].items())) or '없음'})"
           f"{' · 오류 ' + ', '.join(errors) if errors else ''}")

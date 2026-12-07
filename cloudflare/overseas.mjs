@@ -1778,6 +1778,7 @@ export async function usLitigation(ctx, args) {
   if (!rows.length) out.push('\n조건에 맞는 사건 없음(미확인 질의는 0건 아님, CourtListener 미수록 사건 가능).');
   if (!routine && base.length > rows.length) out.push(`(일상 사건 ${base.length - rows.length}건 숨김 — 소비자·제조물책임, 개인 고용, 위조품 단속, 딜러 파산: include_routine=true)`);
   out.push(...bankruptcySection(doc, q, limit, onlyNew, routine));
+  out.push(...investeeBankruptcySection(doc, q, limit, onlyNew));
   const itc = (doc.itc ?? []).filter((x) => (!onlyNew || x.isNew) && matches(q, x.title, (x.named ?? []).map((n) => n.company).join(' ')));
   out.push(`\n[ITC 337조 · 출입처 이름이 나온 고시] ${itc.length}건`);
   for (const x of itc.slice(0, limit)) {
@@ -1814,6 +1815,30 @@ export function bankruptcySection(doc, q = '', limit = 20, onlyNew = false, rout
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('조건에 맞는 문서 없음(CourtListener에 안 올라온 문서는 못 봄 — 0건은 채권 없음이 아님).');
   if (!routine && all.length > rows.length) out.push(`(참고(C) ${all.length - rows.length}건 숨김 — 송달 요청·기타 문서: include_routine=true)`);
+  return out;
+}
+
+// 12-07 출자 법인 미국 파산(us_litigation_watch.py investeeBankruptcy): 출입처 정기보고서 '타법인 출자 현황'의 출자 법인 본이름 =
+// 파산 법원 채무자 본이름(CourtListener 사건명, 본이름 묶음을 실행마다 차례로). 같은 법인인지는 신청서로 확인 전 — A.
+export function investeeBankruptcySection(doc, q = '', limit = 20, onlyNew = false) {
+  if (!doc?.investeeBankruptcy) return ['\n[출자 법인 미국 파산 신청] 아직 수집 전 — 다음 수집(평일 07:50) 이후'];
+  const chk = (doc.checks ?? []).find((c) => String(c.source ?? '').startsWith('출자 법인 미국 파산'));
+  const rows = doc.investeeBankruptcy.filter((x) => (!onlyNew || x.isNew) && matches(q, x.investee, x.debtor, (x.holders ?? []).map((h) => `${h.company} ${h.raw ?? ''}`).join(' ')));
+  const head = !chk ? '' : ['ok', 'partial'].includes(chk.status)
+    ? ` · 본이름 ${chk.names}개를 ${chk.chunks}묶음으로 차례로 — 이번 ${chk.queried}묶음(접수 ${chk.since} 이후)${chk.error ? ` · 일부 실패(${chk.error})` : ''}`
+    : ` · 미확인(${chk.error ?? chk.status})`;
+  const out = [`\n[출자 법인 미국 파산 신청 · 출입처 정기보고서 출자 법인과 채무자 본이름 일치] ${rows.length}건${head}`];
+  for (const x of rows.slice(0, limit)) {
+    out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.dateFiled ?? '?'} 접수${x.chapter ? ` · ${x.chapter}장` : ''} · 채무자 「${x.debtor}」 · ${x.court ?? x.courtId} ${x.docketNumber ?? ''}`.trimEnd());
+    for (const h of (x.holders ?? []).slice(0, 3)) {
+      out.push(`   출자: ${h.company}${h.report ? `(${h.report})` : ''} — ${h.raw ?? x.investee}${h.stake ? ` · 지분 ${h.stake}%` : ''}${h.book ? ` · 장부가 ${h.book}(보고서 표 단위)` : ''}${h.purpose ? ` · ${h.purpose}` : ''}${h.since ? ` · 최초 취득 ${h.since}` : ''}`);
+    }
+    out.push(`   원문(사건): ${x.url}`);
+    out.push('   검증 상태: 본이름 일치(자동) — 같은 법인인지는 신청서의 주소·대표자로, 지분 손상·회수 영향은 회사 확인');
+  }
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
+  if (!rows.length) out.push(chk && !['ok', 'partial'].includes(chk.status) ? '조회 실패·미설정 — 0건 아님(미확인).'
+    : '조건에 맞는 신청 없음(CourtListener에 안 올라온 사건·이름을 바꾼 법인은 못 봄 — 0건은 파산 없음이 아님).');
   return out;
 }
 
