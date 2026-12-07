@@ -972,7 +972,9 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         third += [{**y, "third": True} for y in pi3]
         third_info["pi"] = len(pi3)
     late_from = (now - dt.timedelta(days=THIRD_LATE_DAYS)).strftime("%Y-%m-%d")
-    for x in listed + early + third:
+    # 12-08: 사전 공개본(게재 전 — 기사 시간)부터 본다. 게재 문서부터 돌면 실행당 본문·직전 판정 한도를 옛 문서 다시 읽기가 먼저 써서
+    # 유정용 강관 예비(2026-24848)가 두 실행 내리 직전 최종(9.80%) 비교를 못 받았다
+    for x in early + listed + third:
         title = x.get("title") or ""
         pre = None   # 사전 공개본: 제목을 알려고 먼저 읽은 본문(아래에서 다시 받지 않는다)
         if x.get("pi"):

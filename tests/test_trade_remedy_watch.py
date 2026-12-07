@@ -1033,6 +1033,44 @@ Companies for which the Administrative Review is Rescinded
 """
 
 
+class PiFirst(unittest.TestCase):
+    def test_public_inspection_rows_get_the_prior_budget_first_12_08(self):
+        docs = {"A-580-878": [
+                    {"title": CORE_AD_TITLE, "publication_date": "2026-10-08", "document_number": "2026-20698", "raw_text_url": "https://x/full_text/2026-20698.txt"},
+                    {"title": "Certain Corrosion-Resistant Steel Products From the Republic of Korea: Final Results and Rescission, in Part, of Antidumping Duty Administrative Review; 2023-2024",
+                     "publication_date": "2026-05-14", "document_number": "2026-09691", "html_url": "https://g", "raw_text_url": "https://x/full_text/2026-09691.txt"}],
+                "A-580-870": [
+                    {"title": "Certain Oil Country Tubular Goods From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024",
+                     "publication_date": "2026-09-24", "document_number": "2026-19529", "html_url": "https://h", "raw_text_url": "https://x/full_text/2026-19529.txt"}]}
+        bodies = {"2026-20698": CORE_AD_PRELIM, "2026-09691": CORE_AD_FINAL, "2026-19529": OCTG_FINAL_2324, "pi-24848": PI_OCTG}
+
+        def get(url, params=None, headers=None, timeout=None):
+            if url == w.FR_API:
+                p = dict(params or [])
+                if "conditions[docket_id]" in p:
+                    return R(body={"results": docs.get(p["conditions[docket_id]"], [])})
+                return R(body={"results": [{"title": CORE_AD_TITLE, "publication_date": "2026-10-08", "html_url": "https://b", "document_number": "2026-20698",
+                                            "agencies": [{"name": "International Trade Administration"}], "raw_text_url": "https://x/full_text/2026-20698.txt",
+                                            "docket_ids": ["A-580-878"]}]})
+            key = url.rsplit("/", 1)[1].replace(".txt", "")
+            return R(text=bodies[key]) if key in bodies else R(404)
+        pi = [{"title": "Certain Oil Country Tubular Goods from the Republic of Korea", "publication_date": "2026-12-08", "html_url": "https://pi",
+               "document_number": "2026-24848", "agencies": [{"name": "International Trade Administration"}], "raw_text_url": "https://x/pi/pi-24848.txt",
+               "docket_ids": [], "pi": True, "filed_at": "2026-12-07T08:45:00.000-05:00"}]
+        saved, real_budget = w.pi_documents, w.PRIOR_BUDGET
+        try:
+            w.pi_documents = lambda get, have, **_: (pi, None)
+            w.PRIOR_BUDGET = 1
+            rows, err, _ = w.federal_register(NOW, None, get=get, sleep=lambda s: None)
+        finally:
+            w.pi_documents, w.PRIOR_BUDGET = saved, real_budget
+        octg = next(x for x in rows if x["id"] == "fr:2026-24848")
+        core = next(x for x in rows if x["id"] == "fr:2026-20698")
+        self.assertEqual((octg["dockets"], octg["prior"]["final"]["rates"].get("세아제강")), (["A-580-870"], 9.8))   # 한도 1을 사전 공개본이 먼저 썼다
+        self.assertNotIn("prior", core)
+        self.assertEqual([c["company"] for c in octg["rateChange"]], ["세아제강", "현대제철"])
+
+
 class GovinfoAfterBlock(unittest.TestCase):
     def test_published_bodies_keep_coming_from_govinfo_after_federal_register_block_12_08(self):
         a = "https://www.federalregister.gov/documents/full_text/text/2026/10/07/2026-10001.txt"
