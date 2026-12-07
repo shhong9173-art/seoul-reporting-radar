@@ -4379,6 +4379,8 @@ test('trade remedies: a beat duty rate far from the last final of the same docke
   assert.match(rateText({ rateTable: t1, priorError: '실행당 읽기 한도 — 다음 실행에 이어 읽음' }), /\[직전 판정 아직 안 읽음\(실행당 읽기 한도\) — 다음 실행에 붙음\]$/);
   assert.match(rateText({ rateTable: t1, prior: { docket: 'A', none: true }, priorError: '실행당 읽기 한도 — 다음 실행에 이어 읽음' }), /아직 안 읽음/);
   assert.match(rateText({ rateTable: t1, prior: { docket: 'A', none: true, complete: true } }), /\[같은 사건 직전 판정 세율 못 찾음\]$/);
+  assert.match(rateText({ rateTable: t1, dockets: ['A-580-870'] }), /\[직전 판정 아직 안 읽음 — 다음 실행에 붙음\]$/);   // 12-08: 사건 번호는 있는데 아직 안 찾아봄
+  assert.doesNotMatch(rateText({ rateTable: t1 }), /아직 안 읽음/);                                                    // 사건 번호가 없으면 적지 않는다
   // 문서 알림(11-15 기자 결정): 세율 표가 든 관보 판정은 B여도 출입처 이름이 있고 미보도면 즉시 알림 대상
   assert.match(b, /Large Power Transformers[\s\S]*?id fr:2026-22343 〔즉시 알림 대상: 문서 알림 — 세율 표가 든 미국 관보 판정에 LS일렉트릭·HD현대일렉트릭\(B여도 보냄 · 11-15 기자 결정\)〕/);
   assert.match(b, /id fr:x 〔즉시 알림 대상: 문서 알림 — 세율 표가 든 미국 관보 판정에 세아제강/);
