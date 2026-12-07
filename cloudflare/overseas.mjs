@@ -47,6 +47,27 @@ export async function usComments(ctx, args) {
   return textResult(out.join('\n'));
 }
 
+// 연간 로비 금액(12-07): 분기 보고 합계(수집기가 이중 계산·정정 중복을 뺐다). 가장 최근 해와 지난해 같은 분기 합을 견준다
+const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+export function ldaTotals(doc, q = '') {
+  const t = doc?.totals;
+  if (!t) return [];
+  const years = Object.keys(t).filter((y) => Object.keys(t[y] ?? {}).length).sort().reverse();
+  if (!years.length) return [];
+  const y = years[0];
+  const prev = t[String(Number(y) - 1)] ?? {};
+  const rows = Object.entries(t[y]).filter(([co, v]) => matches(q, co, ...(v.clients ?? []))).sort((a, b) => b[1].total - a[1].total);
+  const out = [`[연간 로비 금액 · ${y}년 분기 보고 합계 · 집계 ${String(doc.totalsAt ?? '').slice(0, 10)}] ${rows.length}곳 — 고객이 직접 낸 분기는 자체 지출만(외부 회사 몫 포함이라 이중 계산 뺌), 정정 보고는 마지막 게시본`];
+  for (const [co, v] of rows.slice(0, 8)) {
+    const qs = Object.keys(v.quarters ?? {}).sort();
+    const before = prev[co] ? qs.reduce((s, k) => s + (prev[co].quarters?.[k] ?? 0), 0) : null;
+    const diff = before ? ` · ${Number(y) - 1}년 같은 분기 ${usd(before)}(${v.total >= before ? '+' : ''}${(((v.total - before) / before) * 100).toFixed(0)}%)` : before === 0 ? ` · ${Number(y) - 1}년 같은 분기 신고 금액 0` : ` · ${Number(y) - 1}년 같은 분기 신고 없음(또는 미집계)`;
+    out.push(`- ${co} ${y}년 ${qs.join('·')} ${usd(v.total)}(${qs.map((k) => `${k} ${usd(v.quarters[k])}`).join(' · ')})${diff} · 신고 ${v.filings}건 · 고객 ${(v.clients ?? []).slice(0, 3).join(', ')}`);
+  }
+  out.push('   읽는 법: 신고 금액은 구간값(1만 달러 단위 반올림 등)이고 4분기 보고는 다음 해 1월 20일 마감 — 연간 비교는 그 뒤. 계열사(현대로템 등)는 뺐다');
+  return out;
+}
+
 // 미국 로비 공개(us-lobbying feed, 12-07): 연방 로비공개법(LDA.gov) 등록·분기 보고 중 출입처(미국 법인 포함)가 고객·등록자인 것.
 // 12-03 경쟁지 단독 「현대차, 美 워싱턴 로비 등록 주체 추가」의 원천
 export function ldaSection(doc, q = '', onlyNew = false, limit = 10, ctx = null) {
@@ -67,6 +88,7 @@ export function ldaSection(doc, q = '', onlyNew = false, limit = 10, ctx = null)
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(company로 좁히기)`);
   if (!rows.length) out.push(`조건에 맞는 신고 없음${bad.length ? ' — 위 미확인은 0건이 아니다' : ''}.`);
+  out.push(...ldaTotals(doc, q));
   out.push('   검증 상태: LDA.gov 공개 API(자동). 금액은 신고 구간값(로비 회사 수입 또는 자체 지출), 쟁점 설명은 신고자 기재 — 실제 로비 내용·목적은 회사 확인. 계열사(현대로템·한화에어로스페이스·SK온 등)는 뺐다');
   return out;
 }

@@ -89,6 +89,13 @@ class Rules(unittest.TestCase):
 
 
 class Run(unittest.TestCase):
+    def setUp(self):   # 연간 합계 질의는 Totals에서 따로 본다
+        self._due = w.totals_due
+        w.totals_due = lambda prev, now: False
+
+    def tearDown(self):
+        w.totals_due = self._due
+
     def test_first_run_baseline_with_14_day_rule_and_affiliates_out(self):
         by_q = {"Hyundai": [QCELLS_AMEND, ROTEM, HMA_NEW, KIA_Q3, OLD], "Hanwha": [QCELLS_AMEND, AERO], "POSCO": [POSCO_INTL], "Kia America": [KIA_Q3]}
         log = []
@@ -154,6 +161,55 @@ class Run(unittest.TestCase):
             return R(200, {"detail": "moved"})
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
         self.assertEqual((doc["status"], doc["checks"][0]["error"]), ("failed", "응답 모양 다름(results 없음)"))
+
+
+def q_report(uuid, client, registrant, q, posted, income=None, expenses=None, typ=None, year=2026):
+    period = {"Q1": "first_quarter", "Q2": "second_quarter", "Q3": "third_quarter", "Q4": "fourth_quarter"}[q]
+    f = filing(uuid, client, registrant, posted, typ=typ or q, display=f"{q[1]}th Quarter - Report", income=income, expenses=expenses, year=year)
+    f["filing_period"] = period
+    return f
+
+
+class Totals(unittest.TestCase):
+    def test_self_filed_expenses_replace_outside_income_and_amendments_supersede(self):
+        rows = [
+            q_report("a", "HYUNDAI MOTOR COMPANY", "HYUNDAI MOTOR COMPANY", "Q3", "2026-10-20", expenses="390000.00"),   # 자체 지출(외부 회사 몫 포함)
+            q_report("b", "HYUNDAI MOTOR COMPANY", "STEPTOE LLP", "Q3", "2026-10-20", income="80000.00"),                # 자체 신고가 있어 안 셈
+            q_report("c", "HYUNDAI MOTOR AMERICA", "AKIN GUMP", "Q3", "2026-10-18", income="100000.00"),
+            q_report("c2", "HYUNDAI MOTOR AMERICA", "AKIN GUMP", "Q3", "2026-11-02", income="120000.00", typ="3A"),       # 정정 — 이 값만
+            q_report("d", "HYUNDAI MOTOR COMPANY", "HYUNDAI MOTOR COMPANY", "Q2", "2026-07-20", expenses="300000.00"),
+            q_report("e", "HYUNDAI ROTEM USA", "X", "Q3", "2026-10-20", income="50000.00"),                               # 계열사 — 안 셈
+            q_report("f", "HYUNDAI STEEL COMPANY", "ARNOLD & PORTER", "Q3", "2026-10-20", income="70000.00"),
+            q_report("g", "HYUNDAI MOTOR COMPANY", "HMG WASHINGTON DC, LLC", "Q3", "2026-10-20", typ="RR", income=None),   # 등록 — 안 셈
+            q_report("h", "HYUNDAI MOTOR COMPANY", "HYUNDAI MOTOR COMPANY", "Q3", "2025-10-20", expenses="250000.00", year=2025)]
+        t = w.totals_of(rows, 2026)
+        self.assertEqual(t["현대차"]["quarters"], {"Q2": 300000, "Q3": 510000})
+        self.assertEqual(t["현대차"]["total"], 810000)
+        self.assertEqual(t["현대제철"]["total"], 70000)
+        self.assertNotIn("현대로템", str(t))
+        self.assertEqual(w.totals_of(rows, 2025)["현대차"]["total"], 250000)
+
+    def test_weekly_and_daily_in_report_season(self):
+        now = dt.datetime(2026, 12, 7, 9, 0, tzinfo=w.KST)
+        self.assertTrue(w.totals_due({}, now))
+        self.assertFalse(w.totals_due({"totals": {"2026": {}}, "totalsAt": "2026-12-05T09:00:00+09:00"}, now))
+        self.assertTrue(w.totals_due({"totals": {"2026": {}}, "totalsAt": "2026-11-30T09:00:00+09:00"}, now))
+        jan = dt.datetime(2027, 1, 22, 9, 0, tzinfo=w.KST)
+        self.assertTrue(w.totals_due({"totals": {"2026": {}}, "totalsAt": "2027-01-21T08:00:00+09:00"}, jan))
+
+    def test_run_keeps_last_totals_when_a_year_is_partial(self):
+        rows = {"Hyundai": [q_report("a", "HYUNDAI MOTOR COMPANY", "HYUNDAI MOTOR COMPANY", "Q3", "2026-10-20", expenses="390000.00")]}
+        doc = w.run(NOW, None, get=fake(rows), sleep=lambda s: None)
+        self.assertEqual((doc["totals"]["2026"]["현대차"]["total"], doc["totalsAt"][:10]), (390000, "2026-12-07"))
+        self.assertEqual([c["source"] for c in doc["checks"][-2:]], ["LDA 연간 합계 2026", "LDA 연간 합계 2025"])
+
+        def flaky(url, params=None, headers=None, timeout=None):
+            if params and params.get("filing_year") == 2025 and params["client_name"] == "Kia America":
+                raise ConnectionError("x")
+            return fake(rows)(url, params, headers, timeout)
+        later = w.run(NOW + dt.timedelta(days=7), doc, get=flaky, sleep=lambda s: None)
+        self.assertEqual(later["totalsAt"], doc["totalsAt"])   # 일부만 읽은 합계로 덮지 않음
+        self.assertEqual(later["checks"][-1]["status"], "partial")
 
 
 if __name__ == "__main__":
