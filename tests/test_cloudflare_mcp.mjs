@@ -3925,6 +3925,7 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
   assert.deepEqual(by['cl:6'].check.aka, ['현대스틸파이프']);   // 12-07 원고의 기사 속 이름(출입처 현대제철의 강관 분할 법인)
   assert.equal(by['cl:4'].check.aka, undefined);                 // 원고가 출입처 이름 그대로면 붙이지 않음
   assert.deepEqual([by['gz:zinc'].check.who, by['gz:zinc'].check.names], ['아연도금냉연', ['아연도금냉연', '아연도금 냉연', '아연 표면처리', '아연도금강판']]);   // 12-07 관보 관세 규칙
+  assert.deepEqual(by['gz:zinc'].check.unlike, { 잠정: ['확정', '5년', '최종', '본관세'] });   // 12-07 확정 관세 규칙 — '잠정 관세 연장' 기사는 다른 단계
   assert.deepEqual(by['cl:7'].check.terms, ['항소', '특허']);
   assert.deepEqual([by['fac:1:x'].check.terms, by['fac:1:x'].check.must], [['당진', '감원'], ['당진']]);  // 공장 시·군 없는 감원 기사는 다른 공장일 수 있다
   assert.equal(by['fac:1:x'].fact, '등록 내용 변경: KG스틸(주)당진공장 · 충청남도 당진시 송악읍 북부산업로 1 — 고용 856→690명');

@@ -81,6 +81,7 @@ def candidates(items, *, now, limit=MAX_ITEMS):
                      "either": [str(m) for m in hint.get("either") or [] if str(m).strip()],
                      "names": [str(n) for n in hint.get("names") or [] if str(n).strip()],
                      "aka": [str(n) for n in hint.get("aka") or [] if str(n).strip()],
+                     **({"unlike": hint["unlike"]} if isinstance(hint.get("unlike"), (dict, list)) and hint.get("unlike") else {}),
                      "title": x.get("fact") or "", "date": str(x.get("date") or ""),
                      # check.after: 그날부터만 센다(노동위 조정 결과 확인 — 회의 전 분쟁 기사는 결과 보도가 아니다)
                      "since": (item_day({"date": hint.get("after")}) or (day - dt.timedelta(days=LEAD_DAYS))).isoformat()})
@@ -96,7 +97,9 @@ def same_rule(old, r):
     same_since = not old.get("since") or old.get("since") == r.get("since")
     # 같은 뜻 낱말 묶음(alts)도 판정 규칙이다(11-22: 상표 묶음에서 '브랜드'를 뺌) — 예전 기록에 없으면 견주지 않는다
     same_alts = "alts" not in old or (old.get("alts") or {}) == (r.get("alts") or {})
-    return list(old.get("queries") or []) == ss.queries(r) and list(old.get("must") or []) == list(r.get("must") or []) and same_since and same_alts
+    # 다른 단계 낱말(unlike, 12-07)도 판정 규칙이다 — 예전 기록엔 없다(지금도 없으면 같음)
+    same_unlike = ss.unlike_of(old) == ss.unlike_of(r)
+    return list(old.get("queries") or []) == ss.queries(r) and list(old.get("must") or []) == list(r.get("must") or []) and same_since and same_alts and same_unlike
 
 
 def rechecks(older, recent_ids, previous, *, now, limit=RECHECK_MAX):
@@ -140,6 +143,7 @@ def run(items, *, now, previous=None, get=None, sleep=time.sleep, older=None):
         old = prev.get(r["id"]) or {}
         out.append({"id": r["id"], "tier": r["tier"], "watch": r["watch"], "who": r["company"], "terms": r["terms"],
                     "since": r["since"], "queries": r["queries"], "must": list(r.get("must") or []), "alts": r.get("alts") or {}, "verdict": r["verdict"], "evidence": r["evidence"],
+                    **({"unlike": ss.unlike_of(r)} if r.get("unlike") else {}),
                     "channels": r["channels"], "checkedAt": stamp, "judge": ss.JUDGE_VERSION,
                     "firstVerdict": old.get("firstVerdict") or r["verdict"], "firstCheckedAt": old.get("firstCheckedAt") or stamp,
                     **({"recheck": True, "prevQueries": old.get("queries")} if r.get("recheck") else {}),
