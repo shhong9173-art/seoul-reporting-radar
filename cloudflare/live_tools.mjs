@@ -432,7 +432,8 @@ export function binaryKind(bytes) {
 export function challengePage(url, raw) {
   const head = String(raw ?? '').slice(0, 6000);
   if (url.hostname === 'unblock.federalregister.gov' || (/(^|\.)federalregister\.gov$/.test(url.hostname) && /flagged as potentially automated|Federal Register :: Request Access/i.test(head))) {
-    return '연방관보가 이 서버 접속을 자동 접속으로 보고 확인 화면(CAPTCHA)으로 넘겼다 — 넘지 않는다. 같은 문서는 연방관보 API(https://www.federalregister.gov/api/v1/documents/문서번호.json — abstract·raw_text_url, 게재 전은 /api/v1/public-inspection-documents/문서번호.json)로 보거나 브라우저로 연다';
+    // 12-08: 게재된 문서는 GPO govinfo 공식판이 같은 글자다(2026-19529 — 관보 full_text와 내용 해시가 같음, govinfo robots.txt는 /content/를 막지 않음)
+    return '연방관보가 이 서버 접속을 자동 접속으로 보고 확인 화면(CAPTCHA)으로 넘겼다 — 넘지 않는다. 게재된 문서는 GPO 공식판(https://www.govinfo.gov/content/pkg/FR-게재일(YYYY-MM-DD)/html/문서번호.htm — 같은 글자)으로 연다. 요약·게재일·본문 주소는 연방관보 API(https://www.federalregister.gov/api/v1/documents/문서번호.json, 게재 전은 /api/v1/public-inspection-documents/문서번호.json), 아니면 브라우저로';
   }
   if (/<title>\s*(?:Just a moment\.\.\.|Attention Required! \| Cloudflare)\s*<\/title>|cf-browser-verification|challenge-platform\/h\/[bg]\/orchestrate/i.test(head)) {
     return '사이트가 봇 확인 화면(Cloudflare 등)을 띄웠다 — 넘지 않는다. 기자가 브라우저로 원문을 연다';
