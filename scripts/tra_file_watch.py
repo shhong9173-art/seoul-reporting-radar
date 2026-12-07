@@ -35,6 +35,13 @@ PDF_BUDGET = 8          # 한 번 실행에 읽는 PDF 수
 MAX_PDF_BYTES = 15_000_000
 PDF_PAGES = 40
 MAX_CASES = 8
+# 12-07: 다른 나라산 조사에 출입처 해외 법인이 당사자로 등록한 사건 — 12-02 개시한 도금강판(인도·대만·튀르키예·베트남, Tata Steel UK 신청) 같은
+# 조사에 포스코 마하라슈트라(인도)·포스코 베트남 같은 출입처 해외 법인이 등록하면 그 사건 문서도 한국산 사건처럼 본다. 출입 업종 품목 진행 조사만,
+# 실행마다 THIRD_CASES곳의 사건 페이지를 읽어(지켜보는 곳 먼저, 그다음 오래 전에 본 곳) 당사자 칸에 출입처 이름이 있을 때만 지켜본다(THIRD_MAX_WATCH곳까지).
+THIRD_CASES = 6
+THIRD_MAX_WATCH = 4
+THIRD_COMMODITY = re.compile(r"steel|iron|stainless|tyre|tire|cable|wire|transformer|alumin|zinc|copper|polyvinyl|\bPVC\b|polyethylene|polypropylene|"
+                             r"\bPET\b|resin|solar|silicon|chemical|glycol|acid", re.I)
 KOREA = re.compile(r"\bKorea\b", re.I)
 MONTHS = {m: i + 1 for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())}
 TRA_PARTY = re.compile(r"Trade Remedies Authority", re.I)
@@ -308,7 +315,7 @@ def event_of(rec, case, stamp):
     return {"id": f"trafile:{case['id']}:{rec['sid']}", "pageId": "trafile", "country": "영국", "caseId": case["id"],
             "label": f"영국 TRA 공개기록 · {case['id']} {case['commodity'] or case['title']}", "text": text, "url": rec["url"],
             "detectedAt": stamp, "tier": rec["tier"], "why": rec["why"], "companies": rec.get("companies", []), "party": rec["party"],
-            "published": rec["published"]}
+            "published": rec["published"], **({"third": True, "caseCountry": case.get("country")} if case.get("third") else {})}
 
 
 TIER_RANK = {"A": 0, "B": 1, "C": 2}
@@ -347,6 +354,25 @@ def collect(prev, now, *, get, sleep=time.sleep, extra_cases=()):
         check.update(status="failed", error=f"목록 {str(e)[:60] or type(e).__name__}")
         return (dict(prev, stale=True) if prev else None), [], check
     watch = [c for c in cases if c["active"] and (KOREA.search(c["country"]) or KOREA.search(c["title"]) or c["id"] in extra_cases)][:MAX_CASES]
+    # 다른 나라산 조사(12-07): 출입처 해외 법인이 당사자인지 사건 페이지로 본다 — 읽은 페이지는 아래에서 다시 받지 않는다
+    tprev = prev.get("third") or {}
+    tchecked, twas = dict(tprev.get("checked") or {}), set(tprev.get("watch") or [])
+    pool = [c for c in cases if c["active"] and c not in watch and THIRD_COMMODITY.search(f"{c['commodity']} {c['title']}")]
+    pages, third_ids, third_err = {}, [], []
+    for c in sorted(pool, key=lambda c: (c["id"] not in twas, tchecked.get(c["id"], "")))[:THIRD_CASES]:
+        sleep(0.5)
+        try:
+            page = _get(get, c["url"]).text
+        except Exception as e:  # noqa: BLE001
+            third_err.append(f"{c['id']} {str(e)[:30] or type(e).__name__}")
+            if c["id"] in twas and len(third_ids) < THIRD_MAX_WATCH:
+                third_ids.append(c["id"])                      # 지켜보던 곳은 못 읽어도 다음에 다시
+            continue
+        tchecked[c["id"]] = stamp
+        if any(companies_in(r["party"]) for r in parse_case_page(page, c["id"])) and len(third_ids) < THIRD_MAX_WATCH:
+            pages[c["id"]] = page
+            third_ids.append(c["id"])
+            watch.append({**c, "third": True})
     seen = {k: set(v) for k, v in (prev.get("seen") or {}).items()}
     known = {d["id"]: d for d in prev.get("docs") or [] if isinstance(d, dict) and d.get("id")}
     floor = (now - dt.timedelta(days=FIRST_DAYS)).date().isoformat()
@@ -355,7 +381,7 @@ def collect(prev, now, *, get, sleep=time.sleep, extra_cases=()):
     for case in watch:
         sleep(0.5)
         try:
-            rows = parse_case_page(_get(get, case["url"]).text, case["id"])
+            rows = parse_case_page(pages.get(case["id"]) or _get(get, case["url"]).text, case["id"])
         except Exception as e:  # noqa: BLE001
             errors.append(f"{case['id']} {str(e)[:40] or type(e).__name__}")
             old = next((c for c in prev.get("cases") or [] if c.get("id") == case["id"]), None)
@@ -396,9 +422,13 @@ def collect(prev, now, *, get, sleep=time.sleep, extra_cases=()):
         check.update(status="partial", error="; ".join(errors[:3]))
     check.update(returned=sum(c.get("rows", 0) for c in out_cases), cases=len(out_cases), newDocs=sum(1 for d in kept if d.get("firstSeen") == stamp and d.get("isNew")),
                  pagesRead=PAGE_BUDGET - budget["pages"], pdfsRead=PDF_BUDGET - budget["pdfs"])
+    pool_ids = {c["id"] for c in pool}
     section = {"checkedAt": stamp, "baselineAt": prev.get("baselineAt") or stamp, "cases": out_cases, "docs": kept,
                "seen": {k: sorted(v)[-600:] for k, v in seen.items()},
+               "third": {"checked": {k: v for k, v in tchecked.items() if k in pool_ids}, "watch": third_ids, "pool": len(pool),
+                         **({"error": "; ".join(third_err[:3])} if third_err else {})},
                "rules": ["공개기록 문서는 당사자 주장이다 — 조사기관(TRA)의 판단이 아니다. 판정·세율은 조사기관 문서로 확인한다.",
                          "본문 대목은 첫 PDF 앞 40쪽에서 자동으로 뽑았다. 인용 전 원문을 연다. 비공개본은 올라오지 않는다.",
-                         "나라 칸에 Korea가 든 진행 조사만 본다. 첫 실행은 기준선(최근 사흘 문서만 새 문서)."]}
+                         "나라 칸에 Korea가 든 진행 조사와, 다른 나라산 조사 중 당사자 칸에 출입처(해외 법인) 이름이 있는 곳(12-07 — 한국산 조치 아님)을 본다. "
+                         "첫 실행·새로 지켜보게 된 사건은 기준선(최근 사흘 문서만 새 문서)."]}
     return section, events, check

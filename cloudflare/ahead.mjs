@@ -100,7 +100,7 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
       const span = it.exact ? '' : ` — 예정표 '${it.when}'`;
       out.push({ date: it.exact ? it.from : (it.from < today ? it.to : it.from), approx: !it.exact, country: '영국', agency: 'TRA', src: 'uk', beat: true,
         what: `${ko}${span}${it.exact ? '' : '(달 단위)'}`, title: `${c.id} ${c.commodity || c.title || ''}`.trim(), who: c.beatParties ?? [],
-        whoNote: (c.beatParties ?? []).length ? '공개기록 당사자' : '', basis: `TRA 사건 예정표(구속력 없음 — ${tl.file ?? tl.title ?? '?'}, 게시 ${tl.published ?? '?'})`, url: tl.url ?? c.url ?? '' });
+        whoNote: (c.beatParties ?? []).length ? (c.third ? `공개기록 당사자(해외 법인 — 다른 나라산 ${c.country || ''} 조사, 한국산 조치 아님)` : '공개기록 당사자') : '', basis: `TRA 사건 예정표(구속력 없음 — ${tl.file ?? tl.title ?? '?'}, 게시 ${tl.published ?? '?'})`, url: tl.url ?? c.url ?? '' });
     }
   }
   // 미국 — 상무부·ITC 관보 고시에 적힌 날짜(명시·게재일+N일), 반덤핑 행정재심 예비 결과는 법정 시한(19 U.S.C. 1675(a)(3)(A), 11-20)
