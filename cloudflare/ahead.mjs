@@ -321,7 +321,9 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
       if (!inWin(x.date)) continue;
       out.push({ date: x.date, country: 'EU', agency: '집행위', what: `${p.typeKo} ${x.label}`, src: 'eu', beat: Boolean(p.beat), safeguard: ['sg', 'sgr'].includes(p.type),
         title: `${p.product || p.title}(개시 ${p.date}${p.stage === 'provisional' ? ` · ${['sg', 'sgr'].includes(p.type) ? '잠정 조치' : '잠정 관세'} 나옴` : ''})`, who: [],
-        whoNote: ['sg', 'sgr'].includes(p.type) ? '세이프가드 — 모든 나라산(한국 포함)' : p.korea ? '제목에 한국' : '', basis: /시한 아님/.test(String(x.basis ?? '')) ? `개시 공고 문장 — ${x.basis}` : `규정상 시한 — ${x.basis}`, url: p.url });
+        // 12-08: 다른 나라산 신규 조사(출입처 해외 공장 품목 — 타이어·철강·전선·태양광) — 한국산 조치가 아니다
+        whoNote: ['sg', 'sgr'].includes(p.type) ? '세이프가드 — 모든 나라산(한국 포함)' : p.korea ? '제목에 한국'
+          : p.third ? `다른 나라산(${(p.origins ?? []).join('·')}) — 한국산 조치 아님, 출입처 해외 공장이 수출자일 수 있음(규정 본문 확인)` : '', basis: /시한 아님/.test(String(x.basis ?? '')) ? `개시 공고 문장 — ${x.basis}` : `규정상 시한 — ${x.basis}`, url: p.url });
     }
   }
   // 12-07 EU 기업결합 1단계 심사 기한: 사전 신고(관보) 뒤 아직 '이의 없음'·2단계·철회가 없는 출입처 당사자 사건 — 기업결합규칙 제10조 1항
@@ -365,13 +367,13 @@ export const AHEAD_NOTE = '   날짜는 누리집 표기이거나 규정상 시�
 export function euProceedingLines(eu, todayIso, q = '', matches = () => true) {
   const procs = (eu?.proceedings ?? []).filter((p) => matches(q, p.title, p.product, p.typeKo));
   if (!eu) return ['\n[EU 진행 사건] 아직 수집 전 — 미확인'];
-  const out = [`\n[EU 진행 사건 — 제목에 한국이 든 개시 공고·출입 업종 품목 세이프가드, 최근 470일 · 목록 ${String(eu.historyAt ?? '?').slice(0, 16)}] ${procs.length}건`];
+  const out = [`\n[EU 진행 사건 — 제목에 한국이 든 개시 공고·출입 업종 품목 세이프가드·출입처 해외 공장 품목(타이어·철강·전선·태양광)의 다른 나라산 신규 조사, 최근 470일 · 목록 ${String(eu.historyAt ?? '?').slice(0, 16)}] ${procs.length}건`];
   const sg = (p) => ['sg', 'sgr'].includes(p.type);
   const stageKo = (p) => ({ open: ['ad', 'as'].includes(p.type) ? '진행(잠정 관세 전)' : sg(p) && p.type === 'sg' ? '진행(잠정 조치 전)' : '진행',
     provisional: sg(p) ? '잠정 조치 나옴' : '잠정 관세 나옴', done: '끝남(최근 60일)' })[p.stage] ?? p.stage;
   for (const p of procs) {
     const next = (p.deadlines ?? []).find((x) => x.date >= todayIso);
-    out.push(`- ${p.date} 개시 · ${p.typeKo} · ${p.product || p.title}${p.beat ? '' : ' (출입 업종 품목 아님)'}${p.korea ? '' : ' · 제목에 나라 없음(세이프가드)'} · ${stageKo(p)}`
+    out.push(`- ${p.date} 개시 · ${p.typeKo} · ${p.product || p.title}${p.beat ? '' : ' (출입 업종 품목 아님)'}${p.korea ? '' : p.third ? ` · 다른 나라산(${(p.origins ?? []).join('·')}) — 한국산 조치 아님` : ' · 제목에 나라 없음(세이프가드)'} · ${stageKo(p)}`
       + `${(p.steps ?? []).length ? ` · 지난 단계 ${p.steps.map((s) => `${s.date} ${s.kind} ${s.number}`).join(' / ')}` : ''}`
       + `${next ? ` · 다음 시한 ${next.date} ${next.label}` : ''}`);
     if ((p.schedule ?? []).length) out.push(`   개시 공고의 일정 문장: ${p.schedule.slice(0, 2).map((t) => `"${String(t).trim()}"`).join(' / ')}`);
