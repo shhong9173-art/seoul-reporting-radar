@@ -10107,6 +10107,38 @@ test('EU CBAM(12-07): 관보 CBAM 법령은 radar_today B·보도 대조 CBAM/�
   assert.doesNotMatch((await call('trade_remedies', { section: 'eu', company: '포스코' }, opts)).text, /EU 관보 CBAM/);   // 다른 낱말로 거르면 빈 CBAM 구역은 안 보인다
 });
 
+test('EU 집행위 무역총국 소식(12-08): 출입 업종 품목 소식은 radar_today B·품목으로 보도 대조, trade_remedies eu에 소식 칸', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const goes = { url: 'https://policy.trade.ec.europa.eu/news/commission-imposes-definitive-safeguard-grain-oriented-electrical-steel-2026-12-08_en',
+    title: 'Commission imposes definitive safeguard measures on imports of grain-oriented electrical steel', date: '2026-12-08', type: 'News article',
+    summary: 'The Commission today imposed definitive safeguard measures in the form of tariff-rate quotas on imports of grain-oriented electrical steel.',
+    korea: false, beat: true, safeguard: true, product: 'grain-oriented electrical steel', firstSeen: now, baseline: false };
+  const paper = { url: 'https://policy.trade.ec.europa.eu/news/commission-imposes-duties-unfairly-subsidised-imports-lightweight-thermal-paper-2026-12-04_en',
+    title: 'Commission imposes duties on unfairly subsidised imports of lightweight thermal paper', date: '2026-12-04', type: 'News article',
+    summary: 'Today the Commission imposed countervailing duties on imports into the EU of lightweight thermal paper from the People’s Republic of China.',
+    korea: false, beat: false, safeguard: false, product: 'lightweight thermal paper', firstSeen: now, baseline: true };
+  const ev = { id: 'eunews:commission-imposes-definitive-safeguard-grain-oriented-electrical-steel-2026-12-08_en', kind: 'EU 집행위 무역 소식', tier: 'B', company: '', companies: [],
+    product: goes.product, korea: false, safeguard: true, date: goes.date, url: goes.url, detectedAt: now,
+    text: `EU 집행위 무역총국 소식(News article 2026-12-08): 「${goes.title}」 — ${goes.summary} (관보 규정 본문·업체별 세율은 관보 원문 — 출판청 적재가 늦으면 이 소식이 먼저)` };
+  const doc = { schema: 'eu_trade_defence/v1', generatedAt: now, status: 'ok', records: [], dgNews: [goes, paper], events: [ev],
+    checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17, newest: '2026-12-01',
+      fast: { status: 'ok', celex: 0, titles: 0, td: 0, added: 0, maxAct: { celex: '32026D2705', num: 2705, at: '2026-10-21T01:31:00Z' } } }] };   // 시험 시계 NOW(10-26) 기준 멈춤
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-trade-defence', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('radar_today', {}, opts)).text;
+  assert.match(r.split('[B · ')[1] ?? '', /EU 집행위 무역총국 소식\(News article 2026-12-08\): 「Commission imposes definitive safeguard measures on imports of grain-oriented electrical steel」/);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: NOW })).json();
+  const chk = items.items.find((x) => x.id === ev.id)?.check;
+  assert.deepEqual([chk?.who, chk?.terms], ['전기강판', ['EU', '세이프가드']]);   // 'silicon-electrical'이 '실리콘'으로 대조되지 않는다
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [], events: [] }) }), opts.env, {})).status, 200);
+  const t = (await call('trade_remedies', { section: 'eu' }, opts)).text;
+  assert.match(t, /\[EU 집행위 무역총국 소식 · 무역구제 낱말\(반덤핑·상계관세·세이프가드·수입 쿼터\)이 든 소식 · 최근 60일 · 관보 규정보다 먼저 나오는 요약\] 2건\n- 2026-12-08 · News article · 출입 업종 품목 · 세이프가드\(모든 나라산\) · 「Commission imposes definitive safeguard/);
+  assert.match(t, /- \[기준선\] 2026-12-04 · News article · 「Commission imposes duties on unfairly subsidised imports of lightweight thermal paper」 — Today the Commission imposed countervailing duties/);
+  assert.match(t, /더 큰 번호 없음 — 그 뒤 관보 법령은 출판청에 아직 안 들어와 이 감시가 못 본다\(0건 아님, 원문은 EUR-Lex 관보\) — 그동안 나온 확정·잠정 관세·세이프가드는 아래 집행위 무역총국 소식 칸이 먼저 알림/);
+  assert.match((await call('trade_remedies', { section: 'eu', company: 'thermal paper' }, opts)).text, /무역총국 소식[^\n]*\] 1건\n- \[기준선\] 2026-12-04/);
+});
+
 test('미국 관보 다른 나라산 사건(12-07): 출입처 해외 법인이 수출자로 나온 고시는 한국산 조치가 아니라고 적는다', async () => {
   const opts = PRIVATE();
   const now = new Date(NOW.getTime() - 3600000).toISOString();
