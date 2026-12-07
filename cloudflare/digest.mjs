@@ -154,6 +154,21 @@ export function foreignInitiation(e) {
     && Date.parse(`${d}T00:00:00Z`) - seen <= 86400000);
   return day ? { product, day } : null;
 }
+// 12-07: 해외 무역구제 목록의 확정 조치 새 줄 — 대만 '自…至…課徵反傾銷稅'(관세 부과, 기간 명시)·'不課徵'(부과 안 함)이 한국산 출입 업종 품목에
+// 붙고 줄에 감지 14일 안 날짜가 있으면 A. 대만 한국·중국산 무방향성 전기강판은 115.9.15 덤핑 최종 판정(가격 약속 거부) 뒤 부과 고시 대기 —
+// 같은 표 앞선 5건은 최종 판정 뒤 62~98일에 부과 고시가 났다. 개시(foreignInitiation)처럼 B '목록 새 줄'에 묻히지 않게 한다.
+export function foreignMeasure(e) {
+  const text = String(e?.text ?? '');
+  const gloss = foreignGloss(e?.pageId, text);
+  if (!gloss || !/한국/.test(gloss)) return null;
+  const kind = /관세 부과\(기간 명시\)/.test(gloss) ? '부과' : /부과 안 함/.test(gloss) ? '부과 안 함' : null;
+  const product = kind ? (gloss.match(INIT_PRODUCT_KO) ?? [])[0] : null;
+  if (!product) return null;
+  const seen = Date.parse(e?.detectedAt ?? '');
+  const day = lineDates(text).find((d) => Number.isFinite(seen) && seen - Date.parse(`${d}T00:00:00Z`) <= INIT_MAX_DAYS * 86400000
+    && Date.parse(`${d}T00:00:00Z`) - seen <= 86400000);
+  return day ? { product, day, kind, duty: /상계관세/.test(gloss) ? '상계관세' : '반덤핑 관세' } : null;
+}
 // 줄 글자 속 날짜들(YYYY-MM-DD) — 민국 연도(1xx.m.d), ISO, 일/월/연(월이 12를 넘으면 월/일로 본다)
 export function lineDates(text) {
   const t = String(text ?? '');
@@ -1304,6 +1319,16 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const nonBeat = NON_BEAT_PRODUCT.test(String(e.text ?? '')) && !BEAT_PRODUCT.test(String(e.text ?? ''));
     const lowLine = e.repeats || dgtrProcedural(e) || e.pageId === 'taric' || staleLine || nonBeat;
     const init = lowLine ? null : foreignInitiation(e);
+    const measure = lowLine || init ? null : foreignMeasure(e);
+    if (measure) {
+      push('A', W['trade-remedy'], { kind: `해외 조치 ${e.pageId}`, measure: true, id: e.id, date: e.detectedAt, company: e.country,
+        fact: `${e.country ?? '해외'} 무역구제 기관이 한국산 ${measure.product}에 ${measure.kind === '부과' ? `${measure.duty} 부과 확정` : `${measure.duty} 부과 안 함`}(줄 날짜 ${measure.day}) — ${e.label}: ${lineText(e)}`
+          + (foreignGloss(e.pageId, e.text) ? ` · ${foreignGloss(e.pageId, e.text)}` : '')
+          + (tr?.listingProducers?.[e.id]?.line ? ` · ${tr.listingProducers[e.id].line}` : '')
+          + ` (${measure.kind === '부과' ? '세율 범위·기간은 줄 글자 — 업체별 세율은 고시·최종 판정 보고서 원문' : '부과 안 함 사유·업체는 고시 원문'})`, url: e.url,
+        check: hint(e.country, [measure.product, '반덤핑'], [], ['한국']) });
+      continue;
+    }
     if (init) {
       push('A', W['trade-remedy'], { kind: `해외 조사 ${e.pageId}`, initiation: true, id: e.id, date: e.detectedAt, company: e.country,
         fact: `${e.country ?? '해외'} 무역구제 기관이 한국산 ${init.product} 조사 개시${init.day ? `(줄 날짜 ${init.day})` : ''} — ${e.label}: ${lineText(e)}`

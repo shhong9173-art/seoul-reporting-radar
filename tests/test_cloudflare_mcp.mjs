@@ -1238,6 +1238,44 @@ test('해외 무역구제 조사 개시(12-07): 대만 한국·중국산 냉연 
   assert.deepEqual(lineDates('115.12.7 · 2026-11-02 · 31/10/2026 · 10/31/2026'), ['2026-12-07', '2026-11-02', '2026-10-31', '2026-10-31']);
 });
 
+test('해외 무역구제 확정 조치(12-07): 대만 한국산 전기강판 관세 부과·부과 안 함 새 줄은 A, 현행 부과 표 줄·한국 없는 부과 줄은 그대로', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-10T20:00:00+09:00';
+  const base = { pageId: 'tw-ad-cases', country: '대만', label: '대만 관무서 반덤핑 조사 사건(近年調查案件)', detectedAt: at, url: 'https://web.customs.gov.tw/singlehtml/717?cntId=cus1_79267_717' };
+  const impose = { ...base, id: 'tw-ad-cases:電磁 — 韓國', text: '近年調查案件-反傾銷稅案 冷軋扁軋非方向性電磁鋼品 — 韓國 中國大陸 115.12.10 自115.6.8至120.6.7課徵反傾銷稅，稅率為8.12%~35.40% 台財關字第1151033000號公告' };
+  const none = { ...base, id: 'tw-ad-cases:鍍鋅 — 韓國', text: '近年調查案件-反傾銷稅案 特定鍍鋅鋼品 — 韓國 115.12.9 不課徵反傾銷稅 台財關字第1151032999號公告' };
+  const cn = { ...base, id: 'tw-ad-cases:熱軋 — 中國', text: '近年調查案件-反傾銷稅案 特定熱軋扁軋鋼品 — 中國大陸 115.12.10 自115.12.10至120.12.9課徵反傾銷稅，稅率為16.10%~20.15%' };
+  const now = { ...base, pageId: 'tw-ad-now', id: 'tw-ad-now:電磁', label: '대만 관무서 반덤핑 현행 부과 품목(現行課徵項目)', text: '冷軋扁軋非方向性電磁鋼品 韓國 中國大陸 8.12%～35.40% 115.06.08～120.06.07' };
+  const doc = { schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [{ source: '대만 관무서', status: 'ok' }], events: [impose, none, cn, now], listingProducers: {} };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const when = new Date('2026-12-10T12:00:00Z');
+  const rt = (await call('radar_today', { hours: 24, limit: 30 }, { ...opts, now: when })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  assert.match(sec('A'), /대만 무역구제 기관이 한국산 전기강판에 반덤핑 관세 부과 확정\(줄 날짜 2026-12-10\) — 대만 관무서 반덤핑 조사 사건\(近年調查案件\): [^\n]*冷軋扁軋非方向性電磁鋼品[^\n]*관세 부과\(기간 명시\)[^\n]*\(세율 범위·기간은 줄 글자 — 업체별 세율은 고시·최종 판정 보고서 원문\)/);
+  assert.match(sec('A'), /대만 무역구제 기관이 한국산 아연도금에 반덤핑 관세 부과 안 함\(줄 날짜 2026-12-09\)/);
+  assert.doesNotMatch(sec('A'), /熱軋|現行課徵|115\.06\.08～/);                    // 한국 없는 부과 줄·현행 부과 표 줄은 A 아님
+  assert.match(sec('B'), /8\.12%～35\.40% 115\.06\.08～120\.06\.07/);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: when })).json();
+  const chk = items.items.find((x) => x.id === impose.id)?.check;
+  assert.deepEqual([chk?.who, chk?.terms, chk?.must], ['대만', ['전기강판', '반덤핑'], ['한국']]);
+  const desk = (await call('scoop_desk', {}, { ...opts, now: when })).text;
+  assert.match(desk, /해외 무역구제 확정 조치\(한국산 출입 업종 품목 관세 부과·부과 안 함\)[\s\S]*冷軋扁軋非方向性電磁鋼品/);
+  assert.equal(foreignGloss('tw-ad-cases', '自115.6.8起臨時課徵反傾銷稅').includes('관세 부과(기간 명시)'), false);   // 잠정 부과는 확정 조치 아님
+});
+
+test('대만 반덤핑 부과 고시 예상 창(12-07): 덤핑 최종 판정·가격 약속 거부가 맨 윗줄인 한국 사건 → 최종+62~98일(앞선 5건 실제 간격), 부과 줄이 있으면 뺀다', async () => {
+  const opts = PRIVATE();
+  const now = '2026-12-07T21:00:00+09:00';
+  const lines = { '近年調查案件-反傾銷稅案 冷軋扁軋非方向性電磁鋼品 — 韓國 中國大陸 115.9.15 不接受涉案出口商所提具結 台財關字第1151024783號公告': null,
+    '近年調查案件-反傾銷稅案 特定碳鋼鋼板 — 韓國 115.10.1 自115.10.1至120.9.30課徵反傾銷稅，稅率為5.80%~80.50%': null };
+  const doc = { schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [{ source: '대만 관무서', status: 'ok' }], events: [],
+    pages: [{ id: 'tw-ad-cases', label: '대만 관무서 반덤핑 조사 사건(近年調查案件)', country: '대만', status: 'ok', url: 'https://web.customs.gov.tw/singlehtml/717?cntId=cus1_79267_717', lines }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('trade_remedies', { section: 'ahead', days: 60 }, { ...opts, now: new Date('2026-12-07T12:00:00Z') })).text;
+  assert.match(t, /- ~2026-12-22 · 대만 재정부·경제부 · 반덤핑 관세 부과\(또는 부과 안 함\) 고시 예상 창 2026-11-16~2026-12-22\(지금 창 안\) — 같은 표 앞선 5건은 덤핑 최종 판정 뒤 62~98일 · 冷軋扁軋非方向性電磁鋼品\(전기강판[^)]*\) — 한국산 반덤핑\(덤핑 최종 판정 2026-09-15\)/);
+  assert.doesNotMatch(t, /碳鋼鋼板[^\n]*덤핑 최종 판정/);                          // 부과 줄이 맨 위인 사건은 대기 아님
+});
+
 test('대만 반덤핑 조사 일정(12-07): 사건 표의 한국 개시 줄 → 경제부 산업피해 예비 판정(개시+40일)·재정부 덤핑 예비 판정 최대(+110일) 추정, 판정·부과 줄이 있으면 뺀다', async () => {
   const opts = PRIVATE();
   const now = '2026-12-07T21:00:00+09:00';
