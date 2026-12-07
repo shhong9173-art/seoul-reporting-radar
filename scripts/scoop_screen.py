@@ -660,6 +660,11 @@ def queries(c):
         qs.append(f"{names[-1]} {t[0]}")
     if len(t) > 1:
         qs.append(f"{a} {t[0]} {t[1]}")
+    # 같은 사건을 기사가 다른 회사 이름으로 쓰는 경우(aka) — 12-07: 국제무역법원 「Hyundai Steel Pipe Co., Ltd. v. United States」는
+    # 기사가 '현대스틸파이프'(현대제철 강관 분할 법인)로 쓴다(10-29 「…세아·현대, 국제무역법원 제소」 본문 '현대스틸파이프·현대제철')
+    for k in [x for x in c.get("aka") or [] if x and x != a][:1]:
+        if not any(q.startswith(f"{k} ") for q in qs):
+            qs.append(f"{k} {t[0]}")
     # 필수 낱말(품목·사업장 지명·공시 회사)이 질의에 없으면 마지막 질의로 넣는다 — 빙·구글은 마지막 질의만 쓴다.
     # 11-09: 강관 관보 최종(현대제철 4.20%)은 '현대제철 관세'로만 찾아 실제 보도 「美, 현대제철 강관 반덤핑 4.20% 확정」 대신
     # 품목 없는 관세 일반 기사가 걸렸다(필수 낱말은 걸러 내기에만 쓰였다).
@@ -891,7 +896,9 @@ def judge(c, channels, *, now):
             text = f"{a.get('title', '')} {a.get('text', '')}"
             # 법안: 기사는 줄임말('산업기술보호법')·정식 이름 어느 쪽이든 쓴다(names, 법 이름이라 낱말 경계 없이 맞춘다)
             names = c.get("names") or []
-            if not (any(n in text for n in names) if names else company_in_text(c["company"], text)):
+            aka = [k for k in c.get("aka") or [] if k]
+            if not (any(n in text for n in names) if names else
+                    company_in_text(c["company"], text) or any(company_in_text(k, text) for k in aka)):
                 continue
             if c.get("strict"):
                 # Radar items (radar_press_check): the company and an event word must be in the headline. Body-only
@@ -906,7 +913,8 @@ def judge(c, channels, *, now):
                 must = [m for m in c.get("must") or [] if m]
                 # 필수 낱말도 그 낱말의 다른 표기로 맞춘다(정정 대조의 사업 낱말 '생산 중단' ↔ 기사 '조업정지' — 11-03 영풍 1심 승소 기사)
                 # 이름이 여럿인 대상(법안 줄임말·정식 이름, 11-27 일본 품목 '용융아연도금강판'·'아연도금'·'도금강판')은 제목에 그중 하나면 된다
-                in_title = any(n in title for n in names) if names else company_in_title(c["company"], title, text)
+                in_title = any(n in title for n in names) if names else (
+                    company_in_title(c["company"], title, text) or any(company_in_title(k, title, text) for k in aka))
                 if in_title and (t_hits or len(x_hits) >= 2) and must \
                         and not any(any(w in text for w in alts.get(m, [m])) for m in must):
                     # 사업장이 여럿인 회사: 그 사업장 지명이 없는 기사는 다른 사업장 이야기일 수 있다(10-31 포스코 광양 ↔ 포항 기사).

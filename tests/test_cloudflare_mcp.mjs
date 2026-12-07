@@ -3922,6 +3922,8 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
   assert.deepEqual(by['cl:4'].check, { who: '세아제강', terms: ['국제무역법원', '소송'], must: ['국제무역법원'], alts: { 국제무역법원: ['국제무역법원', '무역법원', 'CIT'], 소송: ['소송', '제소', '판결', '항소', '불복'] } });
   // 12-07: 강관 회사 사건은 기사에 강관(파이프·유정관·송유관) 필수 — 열연 판정 기사의 절차 설명 한 문장('국제무역법원에 소송이 제기되면')으로 '관련 보도 있음' 막음
   assert.deepEqual([by['cl:6'].check.terms, by['cl:6'].check.must, by['cl:6'].check.alts.강관], [['국제무역법원', '소송'], ['강관'], ['강관', '파이프', '유정관', '송유관']]);
+  assert.deepEqual(by['cl:6'].check.aka, ['현대스틸파이프']);   // 12-07 원고의 기사 속 이름(출입처 현대제철의 강관 분할 법인)
+  assert.equal(by['cl:4'].check.aka, undefined);                 // 원고가 출입처 이름 그대로면 붙이지 않음
   assert.deepEqual([by['gz:zinc'].check.who, by['gz:zinc'].check.names], ['아연도금냉연', ['아연도금냉연', '아연도금 냉연', '아연 표면처리', '아연도금강판']]);   // 12-07 관보 관세 규칙
   assert.deepEqual(by['cl:7'].check.terms, ['항소', '특허']);
   assert.deepEqual([by['fac:1:x'].check.terms, by['fac:1:x'].check.must], [['당진', '감원'], ['당진']]);  // 공장 시·군 없는 감원 기사는 다른 공장일 수 있다
