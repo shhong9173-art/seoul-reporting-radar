@@ -1,7 +1,7 @@
 // Private watches: overseas sources (regulations.gov comments, page changes, partner filings, trade remedies, US litigation)
 // and domestic official sources (factory registry, gazette legislative notices).
 // Data arrives through the bearer ingest; tools read it only on the private connector path.
-import { ageNote, readFeed } from './screen.mjs';
+import { ageNote, readFeed, weekdayHours } from './screen.mjs';
 import { runFailNote } from './gh_runs.mjs';
 import { storeOp } from './store.mjs';
 import { kstMD, maintenanceMemo } from './stack_memo.mjs';
@@ -889,6 +889,9 @@ export function cnSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
   return out;
 }
 
+// 평일 시간(screen.mjs weekdayHours — 토·일 KST 뺌)으로 잰다 — 관보는 평일에만 나와 주말 동안 적재가 없는 건 멈춘 게 아니다
+export const MAX_ACT_STALL_H = 30;
+
 // EU 관보 무역구제(eu-trade-defence feed, 11-19): 집행위원회 시행규정·공고. 출입처 해외 법인이 수출자로 나온 규정은 그 나라산 조치다.
 export function euOjSection(doc, q = '', limit = 5, ctx = null) {
   if (!doc) return ['\n[EU 관보 무역구제] 아직 수집 전 — 미확인'];
@@ -897,11 +900,19 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
   // 실패는 감시 실패가 아니다(SPARQL 목록만). 첫 시도 EUR-Lex RSS는 GitHub 러너에 확인 화면(HTTP 202)이라 뺐다
   const f = c.fast;
   const fastOk = f?.status === 'ok';
+  // 12-07 진단: 출판청(Cellar) 적재 알림에 12-04 01:31(UTC) 뒤 2026/2705보다 큰 관보 법령 번호가 사흘 넘게 안 들어왔다 — 로이터가 보도한
+  // 12-04 관보 타이어 상계관세도 출판청에 없어 빠른 목록·출판청 목록 둘 다 못 봤다. 적재된 가장 큰 번호와 그 시각을 보이고, 평일 시간으로
+  // MAX_ACT_STALL_H 넘게 더 큰 번호가 없으면 '그 뒤 관보 법령은 이 감시가 못 본다(0건 아님)'를 붙인다(관보는 평일만 나온다).
+  const ma = f?.maxAct;
+  const stallH = ma?.at ? (weekdayHours(Date.parse(ma.at), (ctx?.now ?? new Date()).getTime()) || 0) : 0;
+  const stalled = fastOk && stallH > MAX_ACT_STALL_H;
+  const maNote = ma?.num ? ` · 출판청에 적재된 올해 관보 법령 번호 최대 ${String(ma.celex ?? '').slice(1, 5)}/${ma.num}${ma.at ? `(적재 알림 ${kstAt(ma.at)})` : ''}`
+    + (stalled ? ` ⚠ 평일 ${Math.round(stallH)}시간 넘게 더 큰 번호 없음 — 그 뒤 관보 법령은 출판청에 아직 안 들어와 이 감시가 못 본다(0건 아님, 원문은 EUR-Lex 관보)` : '') : '';
   const fastNote = !f ? '' : fastOk
-    ? ` · 빠른 목록(출판청 적재 알림) ok — 새 법령·공고 ${f.celex ?? 0}건 중 제목 읽음 ${f.titles ?? 0}·무역구제 제목 ${f.td ?? 0}, 출판청 목록에 아직 없던 무역구제 문서 ${f.added ?? 0}건 더함${f.titleLater ? `(제목 아직 ${f.titleLater}건 — 다음 실행)` : ''}${f.bodyLater ? `(본문 아직 ${f.bodyLater}건 — 다음 실행)` : ''}`
+    ? ` · 빠른 목록(출판청 적재 알림) ok — 새 법령·공고 ${f.celex ?? 0}건 중 제목 읽음 ${f.titles ?? 0}·무역구제 제목 ${f.td ?? 0}, 출판청 목록에 아직 없던 무역구제 문서 ${f.added ?? 0}건 더함${f.titleLater ? `(제목 아직 ${f.titleLater}건 — 다음 실행)` : ''}${f.bodyLater ? `(본문 아직 ${f.bodyLater}건 — 다음 실행)` : ''}${maNote}`
     : ` · 빠른 목록(출판청 적재 알림) 실패${f.error ? `(${f.error})` : ''} — 출판청 목록만`;
   const all = (doc.records ?? []).filter((r) => matches(q, r.title, r.product, r.number, (r.companies ?? []).join(' '), (r.expiryRows ?? []).map((x) => x.product).join(' ')));
-  const out = [`\n[EU 관보 무역구제 · 한국산 출입 업종 품목·출입처가 수출자로 나온 규정 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt) : ''}] ${all.length}건 · 원천 ${c.source ?? 'EU 관보'} ${c.status ?? '?'}(최근 21일 무역구제 문서 ${c.returned ?? 0}건${c.error ? `, ${c.error}` : ''})${c.newest ? ` · 목록의 가장 새 문서 ${String(c.newest).slice(5, 10)}${fastOk ? '(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤는 빠른 목록으로 봄)' : '(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤 관보는 아직 못 봄, 0건 아님)'}` : ''}${fastNote}${doc.stale ? ' · ⚠ 이번 조회 실패, 직전 상태' : ''}`];
+  const out = [`\n[EU 관보 무역구제 · 한국산 출입 업종 품목·출입처가 수출자로 나온 규정 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt) : ''}] ${all.length}건 · 원천 ${c.source ?? 'EU 관보'} ${c.status ?? '?'}(최근 21일 무역구제 문서 ${c.returned ?? 0}건${c.error ? `, ${c.error}` : ''})${c.newest ? ` · 목록의 가장 새 문서 ${String(c.newest).slice(5, 10)}${fastOk && !stalled ? '(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤는 빠른 목록으로 봄)' : '(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤 관보는 아직 못 봄, 0건 아님)'}` : ''}${fastNote}${doc.stale ? ' · ⚠ 이번 조회 실패, 직전 상태' : ''}`];
   for (const r of all.slice(0, limit)) {
     out.push(`- ${r.tier}${r.isNew ? ' [신규]' : r.baseline ? ' [기준선]' : ''} · ${r.date} · ${r.kind} · ${r.number}${r.korea ? ' · 한국산' : ''} · 「${String(r.title).slice(0, 220)}」`);
     if ((r.companies ?? []).length) out.push(`   본문에 출입처: ${r.companies.join('·')}${r.korea ? '' : ' — 제목에 한국 없음(출입처 해외 법인이 수출자일 수 있다)'}`);
