@@ -427,13 +427,16 @@ export function tariffRuleHint(title) {
   // 12-01: '중국산 봉강에 대한 잠정덤핑방지관세 부과'(재경부 고시)가 '잠정' 앞말 때문에 안 맞아 대조 안 함 — 11-30 기사(snmnews)가 있었다
   // 12-07: 관보 입법예고 제목은 '재정경제부공고제2026-290호(「…에 대한 덤핑방지관세 부과에 관한 규칙」 제정안 입법예고)' — 낫표 안을 본다
   const quoted = (/「([^」]+)」/.exec(String(title ?? '')) ?? [])[1];
-  const m = /^(.+?)에\s*대한\s*(?:잠정\s*)?(덤핑방지관세|상계관세|긴급관세)/.exec(String(quoted ?? title ?? ''));
+  const m = /^(.+?)에\s*대한\s*(잠정\s*)?(덤핑방지관세|상계관세|긴급관세)/.exec(String(quoted ?? title ?? ''));
   if (!m) return undefined;
+  const word = m[3] === '덤핑방지관세' ? '반덤핑' : m[3] === '상계관세' ? '상계관세' : '세이프가드';
+  // 12-07: 확정 관세 규칙(앞말 '잠정' 없음)인데 기사 제목이 '잠정 관세 연장'이면 같은 품목의 다른 단계 — 12-04 「재경부, 중국산 아연도금강판
+  // 잠정덤핑관세 부과 3개월 연장」이 12-07 확정 관세 규칙 제정안 입법예고를 '관련 보도 있음'으로 만들었다. 제목에 확정·5년·최종이 함께 있으면 같은 건일 수 있다
+  const stage = (h) => (h && !m[2] ? { ...h, unlike: { 잠정: ['확정', '5년', '최종', '본관세'] } } : h);
   const alias = TRADE_ALIAS.find(([rx]) => rx.test(m[1]));
-  if (alias) return hint(alias[1][0], [m[2] === '덤핑방지관세' ? '반덤핑' : m[2] === '상계관세' ? '상계관세' : '세이프가드', '관세'], [], [], alias[1]);
+  if (alias) return stage(hint(alias[1][0], [word, '관세'], [], [], alias[1]));
   const item = tradeItem(m[1].replace(/[가-힣]+\(([A-Za-z0-9]+)\)\s*/g, '$1'));   // '에이치(H) 형강' → 'H형강'
-  const word = m[2] === '덤핑방지관세' ? '반덤핑' : m[2] === '상계관세' ? '상계관세' : '세이프가드';
-  return item && !VAGUE_ITEM.test(item) ? hint(item, [word, '관세']) : undefined;
+  return item && !VAGUE_ITEM.test(item) ? stage(hint(item, [word, '관세'])) : undefined;
 }
 export function motirTradeHint(title) {
   const t = String(title ?? '');

@@ -644,6 +644,12 @@ def recheck_lawsuits(rows, *, now, get=None, sleep=time.sleep):
     return out, len(redo)
 
 
+def unlike_of(c):
+    """다른 단계 낱말 → 그 낱말이 있어도 같은 건으로 볼 예외 낱말(목록이면 예외 없음)."""
+    u = c.get("unlike") or {}
+    return {str(k): [str(e) for e in v or []] for k, v in u.items()} if isinstance(u, dict) else {str(k): [] for k in u}
+
+
 def queries(c):
     a, t = c["company"], c["terms"]
     if is_lawsuit(c):
@@ -933,6 +939,11 @@ def judge(c, channels, *, now):
                     why, rank = f"본문에만 회사·낱말({', '.join(x_hits[:3])}) — 제목 불일치, 같은 사건 가능성 낮음", 0
                 else:
                     continue
+                # 같은 품목의 다른 단계 기사(unlike: 낱말 → 예외 낱말) — 12-07 관보 「중국산 아연 … 냉간압연 제품에 대한 덤핑방지관세 부과에 관한
+                # 규칙」 제정안(5년 확정 관세) 입법예고가 12-04 「재경부, 중국산 아연도금강판 잠정덤핑관세 부과 3개월 연장」으로 '관련 보도 있음'
+                odd = [u for u, unless in unlike_of(c).items() if u in title and not any(e in title for e in unless)]
+                if rank and odd:
+                    why, rank = f"제목에 회사·낱말({', '.join((t_hits or x_hits)[:3])})이 있으나 '{odd[0]}' — 같은 품목의 다른 단계 기사일 수 있음", 0
                 key = a.get("url") or a.get("title")
                 if key not in evidence or evidence[key]["rank"] < rank:
                     evidence[key] = {"title": a.get("title", "")[:160], "url": a.get("url"), "date": a.get("date"),

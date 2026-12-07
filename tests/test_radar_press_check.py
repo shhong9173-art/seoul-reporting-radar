@@ -532,6 +532,26 @@ class HeadlineRule(unittest.TestCase):
         old = dict(item, check={k: v for k, v in item["check"].items() if k != "aka"})
         self.assertEqual(self.one(old, [art("현대스틸파이프, 美 강관 반덤핑 판정 불복…국제무역법원 제소", "2026-10-28")])["verdict"], "미보도 후보")
 
+    def test_definitive_duty_rule_is_not_the_provisional_extension_story_12_07(self):
+        # 12-07 관보 「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」 제정안(확정 관세) 입법예고 ↔
+        # 12-04 「재경부, 중국산 아연도금강판 잠정덤핑관세 부과 3개월 연장」(잠정 관세 연장 — 다른 단계)
+        names = ["아연도금냉연", "아연도금 냉연", "아연 표면처리", "아연도금강판"]
+        item = {"tier": "B", "watch": "공장등록·관보", "id": "gz:I1", "date": "2026-10-27", "company": "공통·철강·비철",
+                "check": {"who": "아연도금냉연", "terms": ["반덤핑", "관세"], "alts": {"반덤핑": ["반덤핑", "덤핑"]}, "names": names,
+                          "unlike": {"잠정": ["확정", "5년", "최종", "본관세"]}}}
+        cand = rpc.candidates([item], now=NOW)[0]
+        self.assertEqual(cand["unlike"], {"잠정": ["확정", "5년", "최종", "본관세"]})
+        r = self.one(item, [art("재경부, 중국산 아연도금강판 잠정덤핑관세 부과 3개월 연장", "2026-10-28")])
+        self.assertEqual(r["verdict"], "미보도 후보")
+        self.assertIn("'잠정' — 같은 품목의 다른 단계", r["evidence"][0]["why"])
+        r = self.one(item, [art("중국산 아연도금강판에 5년간 반덤핑 관세…잠정 관세 대체", "2026-10-28")])   # 예외 낱말(5년)이 같이 있으면 같은 건일 수 있음
+        self.assertEqual(r["verdict"], "관련 보도 있음")
+        old = dict(item, check={k: v for k, v in item["check"].items() if k != "unlike"})
+        self.assertEqual(self.one(old, [art("재경부, 중국산 아연도금강판 잠정덤핑관세 부과 3개월 연장", "2026-10-28")])["verdict"], "관련 보도 있음")
+        # 다른 단계 낱말은 판정 규칙 — 예전 기록(낱말 없음)과 다르면 다시 대조
+        self.assertFalse(rpc.same_rule({"queries": rpc.ss.queries(cand), "must": [], "alts": cand["alts"]}, cand))
+        self.assertTrue(rpc.same_rule({"queries": rpc.ss.queries(cand), "must": [], "alts": cand["alts"], "unlike": cand["unlike"]}, cand))
+
     def test_partner_filing_story_must_name_the_partner(self):
         # 10-31 운영: '한화솔루션 퍼스트솔라 특허'가 「한화솔루션, ESS·태양전지 특허 폭증」으로 '관련 보도 있음'
         item = {"tier": "B", "watch": "해외 파트너 공시", "id": "edgar:fslr", "date": "2026-10-27", "company": "한화솔루션",
