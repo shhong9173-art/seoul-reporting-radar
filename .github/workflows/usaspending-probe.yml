@@ -1,0 +1,31 @@
+name: USAspending Reachability Probe
+# 미국 연방 지출(USAspending.gov) 공개 API가 GitHub 실행에서 닿는지·응답 꼴 첫 확인(12-08)
+# robots.txt가 쓸 경로를 막으면 검색은 부르지 않는다. 로그는 상태·시간·크기·키 이름·건수·날짜·금액 꼴만, 저장 안 함
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/usaspending_probe.py'
+      - 'tests/test_usaspending_probe.py'
+      - '.github/workflows/usaspending-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: usaspending-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test probe
+        run: |
+          pip install -q requests
+          python -m unittest discover -s tests -p 'test_usaspending_probe.py' -v
+      - name: Probe USAspending (status, time, size, key names, counts, shapes only)
+        run: python scripts/usaspending_probe.py
