@@ -65,6 +65,10 @@
   필요하고, 신청은 달마다 공청회 공고(Habitat Notice)와 위원회 안건(VMRC Final Agenda)에 신청인 이름으로 오른다. 일정 화면(calendar.shtm)의
   링크에서 최근 공고·안건(HTML)을 한 실행에 3개까지 열어 출입처 이름이 나온 단락(신청인·VMRC 번호·공사 설명)만. robots.txt는 실행마다 다시 읽어
   이 수집기와 AI 수집기(ClaudeBot·anthropic-ai·Claude-Web 등)를 막으면 읽지 않는다(probes에만). 허가 신청은 착공 확정이 아니다.
+- 테네시 몽고메리 카운티(클라크스빌) 의회 안건(12-07): 고려아연 미국 법인 크루서블 메탈스(66억달러 제련소)·LG화학 양극재 공장·한국타이어 공장이
+  한 카운티에 있다. 의회 안건 화면(montgomerytn.gov/commission/agenda)의 달마다 비공식·공식 회의 안건 PDF(결의안 전문이 붙음) 가운데
+  지난달·이달·다음 달 것을 열어(아직 안 올라온 달은 404 — 실패 아님) 출입처 이름이 나온 대목을 문서마다 한 줄. 같은 주소의 PDF가 바뀌면
+  (안건 수정) 다시 읽는다. robots.txt는 실행마다 확인. 안건은 심의 대상 — 의결은 회의록.
 - 버지니아 경제개발청(VEDP) 보도자료(12-07): vedp.org/news-releases 첫 화면 글의 주소 이름(press-release/2025-12/ls-cable-system-chesapeake)·
   제목에 출입처 이름이 나온 것 — 2025-12 LS전선 체서피크 두 번째 사업(약 6.9억달러) 발표가 여기 실렸다. robots.txt는 위와 같이 실행마다 확인.
 - 미국 주 대량 해고 신고(WARN) 목록(12-07): 앨라배마(workforce.alabama.gov/warn-list — robots.txt는 /wp-content/uploads/만 막음)·
@@ -1256,6 +1260,86 @@ def va_mrc(now, seen, get, sleep, first):
     return rows, got, check
 
 
+# ---------- 테네시 몽고메리 카운티(클라크스빌) 의회 안건(12-07) ----------
+TNMC_SITE = "https://montgomerytn.gov"
+TNMC_PAGE = TNMC_SITE + "/commission/agenda"
+TNMC_PDF = re.compile(r'href=["\'](https?://(?:www\.)?(?:montgomerytn\.gov|mcgtn\.org)/storage/departments/commission/agendas-and-resolutions/'
+                      r'(\d{4})/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)-(formal|informal)\.pdf)["\']', re.I)
+TNMC_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+TNMC_MAX = 4          # 한 실행에 받는 PDF 수(지난달·이달·다음 달 × 비공식·공식 = 6개까지)
+TNMC_SEEN_MAX = 120
+# 카운티 문서는 'Hankook'·'LG Chem'을 홀로 쓴다(클라크스빌에 다른 한국타이어·LG 계열 공장 없음)
+TNMC_BEAT = TN_BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in (("한국타이어", r"\bHANKOOK\b"), ("LG화학", r"\bLG CHEM"))]
+TNMC_DAY = re.compile(rf"({MONTHS.upper()}|{MONTHS})\s+(\d{{1,2}}),?\s+(\d{{4}})")
+
+
+def tnmc_day(text, year, mon):
+    """안건 머리(첫 800자)의 회의 날짜('INFORMAL COMMISSION MEETING AGENDA FEBRUARY 2, 2026'), 없으면 그달 첫날."""
+    for m in TNMC_DAY.finditer((text or "")[:800]):
+        if m.group(3) == year and m.group(1)[:3].lower() == mon:
+            return f"{year}-{TNMC_MONTHS.index(mon) + 1:02d}-{int(m.group(2)):02d}"
+    return f"{year}-{TNMC_MONTHS.index(mon) + 1:02d}-01"
+
+
+def tn_montgomery(now, seen, get, sleep, first):
+    """(줄, {주소: 지문}, 확인). 지난달·이달·다음 달 안건 PDF — 지문(sha1)이 같으면 다시 안 읽는다. 첫 실행은 기준선(읽기만)."""
+    import hashlib
+    src = "테네시 몽고메리 카운티(클라크스빌) 의회 안건"
+    ok, why, delay = robots_allows(get, TNMC_SITE, ("/commission/agenda", "/storage/departments/commission/agendas-and-resolutions/2026/jan-formal.pdf"))
+    if ok is False:
+        return [], {}, {"source": src, "status": "blocked", "returned": 0, "error": why}
+    if ok is None:
+        return [], {}, {"source": src, "status": "failed", "returned": 0, "error": why}
+    try:
+        sleep(max(PAUSE, min(delay, 20)))
+        r = get(TNMC_PAGE, headers=UA, timeout=40)
+        if r.status_code == 403:
+            return [], {}, {"source": src, "status": "blocked", "returned": 0, "error": "HTTP 403"}
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        links = {}
+        for u, y, mon, kind in TNMC_PDF.findall(r.text):
+            links.setdefault(f"{y}-{mon.lower()}-{kind.lower()}", (u, y, mon.lower(), kind.lower()))
+        if not links:
+            raise RuntimeError("안건 PDF 링크 0개 — 형식 바뀜일 수 있음")
+    except Exception as e:  # noqa: BLE001
+        return [], {}, {"source": src, "status": "failed", "returned": 0, "error": type(e).__name__ if not isinstance(e, RuntimeError) else str(e)}
+    months = set()
+    for k in (-1, 0, 1):
+        y, m = divmod(now.month - 1 + k, 12)
+        months.add((str(now.year + y), TNMC_MONTHS[m]))
+    want = sorted((key, v) for key, v in links.items() if (v[1], v[2]) in months)
+    rows, got, failed, read, missing = [], {}, [], 0, 0
+    for key, (u, y, mon, kind) in want[:TNMC_MAX]:
+        sleep(max(PAUSE, min(delay, 20)))
+        try:
+            d = get(u, headers=UA, timeout=90)
+            if d.status_code == 404:          # 아직 안 올라온 달 — 실패 아님
+                missing += 1
+                continue
+            if d.status_code != 200 or not d.content[:5].startswith(b"%PDF"):
+                raise RuntimeError(f"HTTP {d.status_code}")
+            sig = hashlib.sha1(d.content).hexdigest()[:16]
+            got[key] = sig
+            if seen.get(key) == sig:
+                continue
+            read += 1
+            try:
+                text = pdf_text(d.content)
+            except Exception:  # noqa: BLE001
+                text = ""
+            day = tnmc_day(text, y, mon)
+            for x in bc_rows(text, beat=TNMC_BEAT):
+                rows.append({"id": f"tnmc:{key}:{x['company']}", "source": "tnmc", "state": "테네시", "company": x["company"],
+                             "facility": "Montgomery County Commission (Clarksville)", "meeting": day,
+                             "agenda": ("공식 회의 안건" if kind == "formal" else "비공식 회의 안건"), "title": f"{mon.title()} {y} {kind.title()} Agenda",
+                             "amount": x["amount"], "noticeType": "카운티 의회 안건·회의록", "operation": "", "reason": x["snippet"], "url": u})
+        except Exception as e:  # noqa: BLE001
+            failed.append(f"{key}:{type(e).__name__ if not isinstance(e, RuntimeError) else e}")
+    return rows, got, {"source": src, "status": "partial" if failed else "ok", "returned": read, "documents": len(want),
+                       **({"notYet": missing} if missing else {}), **({"error": "; ".join(failed[:3])} if failed else {})}
+
+
 # ---------- 버지니아 경제개발청(VEDP) 보도자료(12-07) ----------
 VAEDP_SITE = "https://www.vedp.org"
 VAEDP_LIST = VAEDP_SITE + "/news-releases"
@@ -1708,7 +1792,7 @@ def tier_of(x):
         return "B"
     if x["source"] == "gap":   # 대형 신·증설 허가(PSD/NSR)는 A, 그 밖의 발급·변경은 B
         return "A" if re.search(r"PSD|NSR", x.get("permitType") or "") else "B"
-    if x["source"] in ("laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "ledn", "alcom", "gagov", "tnecd", "vaedp"):
+    if x["source"] in ("laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "ledn", "alcom", "gagov", "tnecd", "vaedp", "tnmc"):
         return "B"
     if x["source"] in WARN_KEYS:   # 출입처 미국 공장 감원·폐쇄 신고 — 직접 변화
         return "A"
@@ -1725,6 +1809,9 @@ def line(x):
     if x["source"] == "posl":
         return (f"포트 오브 사우스 루이지애나(항만청) {x.get('agenda') or '안건·공고'}({x.get('meeting') or '날짜 미확인'})"
                 + (f" · 금액 {x['amount']}" if x.get("amount") else "") + f" · 대목 「{x['reason'][:360]}」")
+    if x["source"] == "tnmc":
+        return (f"테네시 몽고메리 카운티(클라크스빌) 의회 {x.get('agenda') or '안건'}({x.get('meeting') or '날짜 미확인'})"
+                + (f" · 금액 {x['amount']}" if x.get("amount") else "") + f" · 대목 「{x['reason'][:420]}」")
     if x["source"] == "bcboc":
         return (f"조지아 브라이언 카운티 의회 {x.get('agenda') or '안건·회의록'}({x.get('meeting') or '날짜 미확인'}) 「{x.get('title') or ''}」"
                 + (f" · 금액 {x['amount']}" if x.get("amount") else "") + f" · 대목 「{x['reason'][:420]}」")
@@ -1781,7 +1868,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     prev = previous or {}
     stamp = now.isoformat(timespec="seconds")
     seen = prev.get("seen") or {}
-    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "tdec", "ledn", "alcom", "gagov", "tnecd", "lacup", "mvn", "vamrc", "vaedp", *WARN_KEYS)}
+    first = {k: k not in seen for k in ("ga", "adem", "ldeq", "gap", "laci", "lasbc", "posl", "bcboc", "ascidb", "tnsfb", "tdec", "ledn", "alcom", "gagov", "tnecd", "lacup", "mvn", "vamrc", "vaedp", "tnmc", *WARN_KEYS)}
     ga_rows, ga_got, ga_check = georgia(now, set(seen.get("ga") or []), get, sleep)
     sleep(PAUSE)
     ad_rows, ad_check = adem(get, sleep)
@@ -1836,12 +1923,15 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     sleep(PAUSE)
     ve_rows, ve_check = va_edp_news(get, sleep)
     sleep(PAUSE)
+    tm_seen = seen.get("tnmc") if isinstance(seen.get("tnmc"), dict) else {}
+    tm_rows, tm_got, tm_check = tn_montgomery(now, tm_seen, get, sleep, first["tnmc"])
+    sleep(PAUSE)
     wn_rows, wn_checks, wn_probes = warn_notices(now, get, sleep)
     for k, v in wn_probes.items():
         probes[k] = {"at": stamp, **v}
     wn_ok = {k for k, *_ in WARN_PAGES if any(c.get("key") == k and c["status"] == "ok" for c in wn_checks)}
     # 12-06: 새 원천이 GitHub 실행기에서 막히면(HTTP 403) 원천 상태 경고 대신 probes에 남긴다(우회 안 함, 열리는 날 수집)
-    for key, c in (("lacup", lu_check), ("mvn", mv_check), ("vamrc", va_check), ("vaedp", ve_check)):
+    for key, c in (("lacup", lu_check), ("mvn", mv_check), ("vamrc", va_check), ("vaedp", ve_check), ("tnmc", tm_check)):
         if c["status"] == "blocked":
             probes[key] = {"at": stamp, "result": c.get("error") or "막힘", "label": c["source"]}
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and x.get("id")}
@@ -1864,14 +1954,14 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
         stale = stale or (src == "lacup" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=LACUP_RECENT_DAYS)).isoformat())
         stale = stale or (src in WARN_KEYS and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=WARN_RECENT_DAYS)).isoformat())
         stale = stale or (src == "mvn" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=MVN_RECENT_DAYS)).isoformat())
-        stale = stale or (src in ("lasbc", "posl", "ascidb", "tnsfb", "vamrc") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
+        stale = stale or (src in ("lasbc", "posl", "ascidb", "tnsfb", "vamrc", "tnmc") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
         return stale
 
     def event_of(x, src):
         tier = tier_of(x)
         kind = ("주 환경청 제재 공고" if x.get("noticeType") == "동의명령(제재)" else "주 대기 허가 발급" if src == "gap"
                 else "주 상공위원회 안건" if src == "laci" else "주 채권위원회 안건" if src == "lasbc"
-                else "항만청 이사회 안건·공고" if src == "posl" else "카운티 의회 안건·회의록" if src == "bcboc"
+                else "항만청 이사회 안건·공고" if src == "posl" else "카운티 의회 안건·회의록" if src in ("bcboc", "tnmc")
                 else "패리시 산업개발위원회 안건" if src == "ascidb" else "주 기금위원회 안건(보조금)" if src == "tnsfb"
                 else "주 경제개발청 보도자료" if src in ("ledn", "alcom", "gagov", "tnecd", "vaedp")
                 else "주 연안 이용 허가 공고" if src == "lacup" else "미 공병대 허가 신청 공고" if src == "mvn"
@@ -1886,7 +1976,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                    else " · 주 상공위원회 공개 안건(심의 대상 — 승인·투자 확정 아님, 금액 칸 뜻은 원문 표 머리로 확인)" if src == "laci"
                    else " · 주 채권위원회 공개 안건(심의 대상 — 채권 승인·발행 확정 아님, 금액은 상한, 발행 주체는 주·항만 등 공공기관)" if src == "lasbc"
                    else " · 항만청 이사회 공개 안건·공고(심의 대상 — 채권 승인·발행 확정 아님, 금액은 상한, 발행 주체는 항만청)" if src == "posl"
-                   else " · 카운티 의회 공개 안건·회의록(안건은 심의 대상 — 의결·계약 확정은 회의록, 금액 뜻은 원문 문맥으로)" if src == "bcboc"
+                   else " · 카운티 의회 공개 안건·회의록(안건은 심의 대상 — 의결·계약 확정은 회의록, 금액 뜻은 원문 문맥으로)" if src in ("bcboc", "tnmc")
                    else " · 패리시 산업개발위원회 공개 안건(심의 대상 — PILOT·채권 승인·발행 확정 아님, 금액은 상한·원문 문맥으로)" if src == "ascidb"
                    else " · 주 기금위원회 공개 안건(심의 대상 — 승인은 회의 뒤 회의록, 보조금은 일자리·투자 조건부)" if src == "tnsfb"
                    else " · 주 정부 보도자료(공식 발표 — 국내 보도 여부는 보도 대조로)" if src in ("ledn", "alcom", "gagov", "tnecd", "vaedp")
@@ -1905,7 +1995,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                           ("alcom", al_rows, al_check["status"] == "ok"), ("gagov", gg_rows, gg_check["status"] == "ok"),
                           ("tnecd", te_rows, te_check["status"] == "ok"), ("lacup", lu_rows, lu_check["status"] == "ok"),
                           ("mvn", mv_rows, mv_check["status"] in ("ok", "partial")), ("vamrc", va_rows, va_check["status"] in ("ok", "partial")),
-                          ("vaedp", ve_rows, ve_check["status"] == "ok"),
+                          ("vaedp", ve_rows, ve_check["status"] == "ok"), ("tnmc", tm_rows, tm_check["status"] in ("ok", "partial")),
                           *((k, [x for x in wn_rows if x["source"] == k], k in wn_ok) for k in WARN_KEYS)):
         for x in rows:
             if x["id"] in known:
@@ -1951,6 +2041,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
             new_seen[k] = True
     if seen.get("mvn") or mv_got:
         new_seen["mvn"] = list(dict.fromkeys(list(seen.get("mvn") or []) + mv_got))[-MVN_SEEN_MAX:]
+    if tm_seen or tm_got:   # 주소별 지문 — 이번에 못 받은 문서는 예전 지문 유지
+        new_seen["tnmc"] = dict(list({**tm_seen, **tm_got}.items())[-TNMC_SEEN_MAX:])
     if seen.get("vamrc") or va_got:
         new_seen["vamrc"] = list(dict.fromkeys(list(seen.get("vamrc") or []) + va_got))[-VMRC_SEEN_MAX:]
     if seen.get("tnsfb") or tn_got:
@@ -1962,7 +2054,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                      key=lambda x: str(x.get("firstSeen")), reverse=True)[:300]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
     checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, td_check if td_check["status"] != "blocked" else None, le_check, al_check, gg_check, te_check, tn_check,
-                                  *(c for c in (lu_check, mv_check, va_check, ve_check) if c["status"] != "blocked"), *wn_checks) if c]
+                                  *(c for c in (lu_check, mv_check, va_check, ve_check, tm_check) if c["status"] != "blocked"), *wn_checks) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
             "notices": notices, "events": events, **({"probes": probes} if probes else {}),
@@ -1982,6 +2074,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                       "루이지애나 연안관리국(DCE) 공고(12-06): 연안 이용 허가(CUP)·연방 사업 일치성·준수·공청회 공고 단락에 출입처 이름(루이지애나 문서의 'Hyundai'·'HPLS'·'RiverPlex' 포함)이 나온 것. 허가 신청은 착공 확정이 아니다. 공고일 45일 넘은 것은 목록에만.",
                       "미 육군 공병대 뉴올리언스 지구(USACE MVN) 허가 신청 공고(12-06): 새 공고 본문(신청인·위치·공사 설명)에 출입처 이름(위와 같은 루이지애나 낱말 포함)이 나온 것. 습지 매립·준설·부두(Section 404·10) 허가 신청 — 허가·착공 확정 아님. 게시 45일 넘은 것은 목록에만. GitHub 실행기에서 막히는 날(HTTP 403)은 probes에만 남긴다(우회 안 함).",
                       "버지니아 해양자원위원회(VMRC) 습지·수면 허가 공고·위원회 안건(12-07): LS전선 미국 법인(LS GreenLink USA) 체서피크 해저케이블 공장·부두처럼 강·습지 공사 허가 신청 단락에 출입처 이름이 나온 것. 허가 신청은 착공 확정이 아니고 위원회 결정은 회의록. robots.txt가 이 수집기·AI 수집기를 막으면 읽지 않는다(probes에만). 회의일 30일 넘은 것은 목록에만.",
+                      "테네시 몽고메리 카운티(클라크스빌) 의회 안건(12-07): 지난달·이달·다음 달 비공식·공식 회의 안건 PDF(결의안 전문)에 출입처 이름(크루서블 메탈스·LG화학·한국타이어)이 나온 대목. 같은 주소 PDF가 바뀌면 다시 읽는다. 안건은 심의 대상 — 의결은 회의록. 회의일 30일 넘은 것은 목록에만.",
                       "버지니아 경제개발청(VEDP) 보도자료(12-07): 목록 첫 화면 글의 주소 이름·제목에 출입처 이름(LS전선 'LS Cable'·'LS GreenLink')이 나온 것. 게시 30일 넘은 글은 목록에만. robots.txt가 이 수집기·AI 수집기를 막으면 읽지 않는다.",
                       "미국 주 대량 해고 신고(WARN, 12-07): 앨라배마·테네시 주 정부 WARN 공개 표와 캘리포니아 WARN 엑셀(조지아는 표 대부분을 화면이 나중에 불러와 뺌, 버지니아는 robots.txt가 AI 수집기를 막아 뺌)의 '회사' 칸에 출입처 미국 법인 이름이 있는 줄. 신고일 60일 안만 새 항목(A). 인원·시행일은 회사 신고값이고 일시 휴직·계획 변경이 있을 수 있다.",
                       "허가 신청·허가안은 착공·투자 확정이 아니다. 신청 이유에 신설·증설 낱말이 있으면 A, 나머지 허가 공고·제재 공고는 B. 규모·일정은 공고 원문과 회사로 확인.",

@@ -365,6 +365,11 @@ VAEDP_HTML = ('<div class="views-row"><span class="date">12.12.2025</span><a hre
               '<p>Project is expected to be the largest capital investment in the history of the Hampton Roads region</p></div>'
               '<div class="views-row"><span class="date">12.10.2025</span><a href="https://www.vedp.org/press-release/2025-12/eaton-henrico">'
               '<h3>Eaton Expands with Over $50 Million Investment in Henrico County</h3></a></div>')
+# 테네시 몽고메리 카운티 의회 안건 화면(12-07) — 링크 모양은 실제(mcgtn.org·montgomerytn.gov 두 주소가 섞임). 안건 본문은 형식 예시(실제 결의안 아님)
+TNMC_HTML = "".join(f'<li>{m.title()} ( <a href="https://{"montgomerytn.gov" if m in ("apr", "may") else "mcgtn.org"}/storage/departments/commission/'
+                    f'agendas-and-resolutions/2026/{m}-informal.pdf">Informal</a> | <a href="https://mcgtn.org/storage/departments/commission/'
+                    f'agendas-and-resolutions/2026/{m}-formal.pdf">Formal</a> )</li>'
+                    for m in ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"))
 
 
 def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI_PAGE_HTML, sbc_doa=SBC_DOA_HTML, sbc_tr=SBC_TR_HTML,
@@ -372,7 +377,7 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
          tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML, tnecd=TN_ECD_HTML,
          lacup=LACUP_HTML, mvn=MVN_LIST_HTML, mvn_fail=(), alwarn=AL_WARN_HTML, tnwarn=TN_WARN_HTML, gawarn="<div>WARN</div>", cawarn=CA_WARN_XLSX,
          vawarn=None, vmrc_robots=VMRC_ROBOTS, vmrc_cal=VMRC_CAL_HTML, vmrc_docs=None,
-         vaedp_robots=VMRC_ROBOTS, vaedp=VAEDP_HTML):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
+         vaedp_robots=VMRC_ROBOTS, vaedp=VAEDP_HTML, tnmc_robots=VMRC_ROBOTS, tnmc_docs=None):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -400,6 +405,14 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             return R(200, bc_folder(bc_minutes))
         if url == w.TN_ECD:
             return R(200, tnecd)
+        if url == w.TNMC_SITE + "/robots.txt":
+            return tnmc_robots if isinstance(tnmc_robots, R) else R(200, tnmc_robots)
+        if url == w.TNMC_PAGE:
+            return R(200, TNMC_HTML)
+        if "/agendas-and-resolutions/" in url:
+            name = url.rsplit("/", 1)[1].rsplit(".", 1)[0]
+            return R(200, content=f"%PDF-tnmc:{name}:{(tnmc_docs or {}).get(name, '')[:0]}{len((tnmc_docs or {}).get(name, ''))}".encode(),
+                     ctype="application/pdf") if name in (tnmc_docs or {}) else R(404)
         if url == w.VAEDP_SITE + "/robots.txt":
             return vaedp_robots if isinstance(vaedp_robots, R) else R(200, vaedp_robots)
         if url == w.VAEDP_LIST:
@@ -545,14 +558,14 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200)
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
         get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov", "tnecd.com", "dce.louisiana.gov", "mvn.usace.army.mil",
-                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov", "mrc.virginia.gov", "vedp.org"))
+                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov", "mrc.virginia.gov", "vedp.org", "montgomerytn.gov"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 
@@ -1360,6 +1373,60 @@ class VirginiaEdpNews(unittest.TestCase):
         self.assertNotIn(w.VAEDP_LIST, calls)
         self.assertEqual(doc["probes"]["vaedp"]["label"], "버지니아 경제개발청(VEDP) 보도자료")
         self.assertFalse([c for c in doc["checks"] if c["source"].startswith("버지니아 경제")])
+
+
+class TennesseeMontgomeryCounty(unittest.TestCase):
+    """테네시 몽고메리 카운티(클라크스빌) 의회 안건(12-07) — 크루서블 메탈스·LG화학·한국타이어."""
+    NOW = dt.datetime(2026, 12, 7, 7, 0, tzinfo=KST)
+    TEXTS = {"nov-formal": "FORMAL COMMISSION MEETING AGENDA NOVEMBER 9, 2026 RESOLUTIONS 26-11-5* Resolution Approving an Agreement with "
+                           "Crucible Metals, LLC for road improvements in the amount of $40,000,000 (형식 예시)",
+             "dec-informal": "INFORMAL COMMISSION MEETING AGENDA DECEMBER 1, 2026 RESOLUTIONS 26-12-3* Resolution Approving an Amended PILOT "
+                             "Agreement among the Industrial Development Board and LG Chem Tennessee, Inc. (형식 예시)",
+             "dec-formal": "FORMAL COMMISSION MEETING AGENDA DECEMBER 8, 2026 26-12-9* Resolution regarding Hankook Tire Manufacturing Tennessee, LP (형식 예시)",
+             "oct-formal": "no beat names"}
+
+    def setUp(self):
+        self.orig = w.pdf_text
+        self.edits = {}
+        w.pdf_text = lambda content: self.edits.get(content.decode().split(":")[1], self.TEXTS.get(content.decode().split(":")[1], "")) \
+            if content.startswith(b"%PDF-tnmc:") else ""
+
+    def tearDown(self):
+        w.pdf_text = self.orig
+
+    def test_window_404_baseline_and_new_or_changed_pdfs(self):
+        self.assertEqual(w.tnmc_day("INFORMAL COMMISSION MEETING AGENDA FEBRUARY 2, 2026", "2026", "feb"), "2026-02-02")
+        self.assertEqual(w.tnmc_day("no date", "2026", "dec"), "2026-12-01")
+        docs = {k: self.TEXTS[k] for k in ("nov-formal", "dec-informal")}
+        get, calls = fake({"pa1026-1"}, tnmc_docs=docs)
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        opened = [c for c in calls if "/agendas-and-resolutions/" in c]
+        self.assertEqual(sorted(c.rsplit("/", 1)[1] for c in opened), ["dec-formal.pdf", "dec-informal.pdf", "nov-formal.pdf", "nov-informal.pdf"])  # 10월은 창 밖
+        c = next(c for c in doc["checks"] if c["source"].startswith("테네시 몽고메리"))
+        self.assertEqual((c["status"], c["returned"], c["notYet"]), ("ok", 2, 2))   # 아직 안 올라온 PDF(404)는 실패가 아니다
+        rows = {x["id"]: x for x in doc["notices"] if x["source"] == "tnmc"}
+        self.assertEqual(sorted(rows), ["tnmc:2026-dec-informal:LG화학", "tnmc:2026-nov-formal:고려아연"])
+        self.assertTrue(rows["tnmc:2026-nov-formal:고려아연"]["baseline"])           # 11-09 회의 — 14일 밖
+        self.assertEqual(rows["tnmc:2026-nov-formal:고려아연"]["amount"], "$40,000,000")
+        ev = [e for e in doc["events"] if e["id"].startswith("tnmc:")]
+        self.assertEqual([(e["id"], e["tier"], e["kind"]) for e in ev], [("tnmc:2026-dec-informal:LG화학", "B", "카운티 의회 안건·회의록")])   # 12-01 — 14일 안
+        self.assertIn("테네시 몽고메리 카운티(클라크스빌) 의회 비공식 회의 안건(2026-12-01) · 대목 「", ev[0]["text"])
+        # 다음 실행: 12월 공식 안건이 올라오고(한국타이어), 비공식 안건이 바뀌어도 같은 회사면 다시 안 냄. 그대로인 PDF는 다시 안 읽는다
+        docs2 = {**docs, "dec-formal": self.TEXTS["dec-formal"], "dec-informal": self.TEXTS["dec-informal"] + " revised"}
+        reads = []
+        orig = w.pdf_text
+        w.pdf_text = lambda content: (reads.append(content.decode().split(":")[1]), orig(content))[1]
+        get2, _ = fake({"pa1026-1"}, tnmc_docs=docs2)
+        doc2 = w.run(self.NOW + dt.timedelta(hours=6), doc, get=get2, sleep=lambda s: None)
+        self.assertEqual(sorted(r for r in reads if r in self.TEXTS), ["dec-formal", "dec-informal"])   # 11월 공식 안건은 지문이 같아 안 읽음
+        ev2 = [e["id"] for e in doc2["events"] if e["id"].startswith("tnmc:")]
+        self.assertEqual(sorted(ev2), ["tnmc:2026-dec-formal:한국타이어", "tnmc:2026-dec-informal:LG화학"])
+
+    def test_robots_block_goes_to_probes(self):
+        get, calls = fake({"pa1026-1"}, tnmc_robots="User-agent: ClaudeBot\nDisallow: /storage/\n")
+        doc = w.run(self.NOW, None, get=get, sleep=lambda s: None)
+        self.assertNotIn(w.TNMC_PAGE, calls)
+        self.assertEqual(doc["probes"]["tnmc"]["label"], "테네시 몽고메리 카운티(클라크스빌) 의회 안건")
 
 
 class UsWarn(unittest.TestCase):
