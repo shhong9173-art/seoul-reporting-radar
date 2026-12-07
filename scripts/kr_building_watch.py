@@ -489,6 +489,8 @@ def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, cloc
                 fresh["archFirst"] = p["archFirst"]  # same parcel re-resolved after the TTL: not a first look
                 if p.get("archPaged"):
                     fresh["archPaged"] = p["archPaged"]
+                if p.get("archAt"):
+                    fresh["archAt"] = p["archAt"]
             parcels[fid] = fresh
             streak = 0
             if fresh.get("error"):
@@ -536,7 +538,14 @@ def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, cloc
     # rows trimmed at KEEP_MAX were the oldest: one older than everything kept is not new when it shows up again
     trim_floor = min((str(x.get("permitted") or "") for x in old.values()), default="") if len(old) >= KEEP_MAX else ""
     show_cut = (now - dt.timedelta(days=SHOW_DAYS)).date().isoformat()
-    for (sg, bj, gb, bun), facs in by_parcel.items():
+    # 12-07: 시간 한도에 걸리면 늘 같은 뒤쪽 번지가 남았다(12-07 07:50 '시간 한도 — 남은 78개 번지 미조회', 날마다 같은 차례) —
+    # 오래 조회하지 못한 번지(archAt — 마지막 성공 조회 시각, 없으면 맨 앞)부터 묻는다. 같은 값이면 공장 목록 차례(첫 실행은 거꾸로)
+    def last_query(item):
+        return min(str((parcels.get(f["id"]) or {}).get("archAt") or "") for f in item[1])
+    items = list(by_parcel.items())
+    if not any((parcels.get(f["id"]) or {}).get("archAt") for _, fs in items for f in fs):
+        items.reverse()   # 이 규칙의 첫 실행(조회 시각이 아직 없음): 지금까지 늘 남던 뒤쪽 번지부터
+    for (sg, bj, gb, bun), facs in sorted(items, key=last_query):
         if only is not None and not any(str((parcels.get(f["id"]) or {}).get("jibun") or (parcels.get(f["id"]) or {}).get("road")) in only
                                         for f in facs):
             continue
@@ -546,6 +555,8 @@ def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, cloc
         try:
             rows = arch_rows(caller, {"sigunguCd": sg, "bjdongCd": bj, "platGbCd": gb, "bun": bun}, sleep)
             queried += 1
+            for f in facs:
+                parcels[f["id"]]["archAt"] = stamp
         except Refused as e:
             arch_refused = str(e)
             break
