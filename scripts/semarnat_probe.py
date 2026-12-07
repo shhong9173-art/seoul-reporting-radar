@@ -25,6 +25,7 @@ UA = {"User-Agent": f"{UA_NAME} (newsroom research; SEMARNAT Gaceta reachability
 TIMEOUT = 60
 PAUSE = 3.0
 GUESS = 4
+UP = 8
 GUESS_AHEAD = 6
 BEAT = re.compile(r"\bPOSCO\b|\bHYUNDAI\b|\bKIA\b|\bHANKOOK\b|\bLG CHEM\b|\bLS CABLE\b|\bSEAH\b|\bHYOSUNG\b|\bMOBIS\b|\bMANDO\b", re.I)
 PDF_LINK = re.compile(r"""href=["']([^"']*/Gacetas/archivos(\d{4})/gaceta_(\d+)-(\d{2})\.pdf)["']""", re.I)
@@ -50,12 +51,19 @@ def robots(get, host, path, out, clock):
         return None
 
 
+CLAVE = re.compile(r"\b\d{2}[A-Z]{2}\d{4}[A-Z]{1,2}\d{3,5}\b")
+
+
 def pdf_stats(content):
     from pypdf import PdfReader
     reader = PdfReader(io.BytesIO(content))
     text = "\n".join((p.extract_text() or "") for p in reader.pages)
     lines = [ln for ln in text.splitlines() if ln.strip()]
+    # 12-08 3차: 2026 관보는 'PROYECTOS INGRESADOS'가 0번 — 꼴을 보려고 표 머리 줄(PROMOVENTE가 든 줄)과 번호 붙은 절 제목 줄만(앞 160자)
+    heads = [ln.strip()[:160] for ln in lines if re.search(r"PROMOVENTE", ln, re.I)][:4]
+    sections = [ln.strip()[:160] for ln in lines if re.match(r"\s*\d\)\s+[A-ZÁÉÍÓÚÑ]", ln)][:8]
     return {"pages": len(reader.pages), "chars": len(text), "promovente": len(re.findall(r"PROMOVENTE", text, re.I)),
+            "claves": len(CLAVE.findall(text)), "heads": heads, "sections": sections,
             "ingresados": len(re.findall(r"PROYECTOS INGRESADOS", text, re.I)), "resolutivos": len(re.findall(r"RESOLUTIVOS", text, re.I)),
             "beatLines": sum(1 for ln in lines if BEAT.search(ln)), "siderurg": len(re.findall(r"sider[úu]rgic", text, re.I))}
 
@@ -118,8 +126,31 @@ def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep, year=None
         st = pdf_stats(r2.content) if r2.status_code == 200 else {}
     except Exception as e:  # noqa: BLE001
         st = {"error": type(e).__name__}
-    out(f"::notice title=semarnat-probe::{info} · {st}")
+    out(f"::notice title=semarnat-probe::{info} · { {k: v for k, v in st.items() if k not in ('heads', 'sections')} }")
+    for h in st.get("heads") or []:
+        out(f"::notice title=semarnat-probe::표 머리 줄 「{h}」")
+    for h in st.get("sections") or []:
+        out(f"::notice title=semarnat-probe::절 제목 줄 「{h}」")
     rep["pdf"] = st
+    # 가장 큰 번호 찾기: 찾은 번호 위로 이어서 최대 UP번(404 나오면 멈춤) — 있는 번호만 찍는다
+    m = re.search(r"gaceta_(\d+)-(\d{2})\.pdf$", url or "")
+    if m:
+        n0, yy, last = int(m.group(1)), m.group(2), int(m.group(1))
+        for n in range(n0 + 1, n0 + 1 + UP):
+            sleep(PAUSE)
+            try:
+                rr = get(f"{PDF_HOST}/Gacetas/archivos{year}/gaceta_{n:04d}-{yy}.pdf", headers=UA, timeout=TIMEOUT, stream=True)
+                code = rr.status_code
+                if hasattr(rr, "close"):
+                    rr.close()
+            except Exception as e:  # noqa: BLE001
+                out(f"::notice title=semarnat-probe::위 번호 {n} {type(e).__name__}")
+                break
+            if code != 200:
+                break
+            last = n
+        out(f"::notice title=semarnat-probe::올해 관보 번호 — 찾은 {n0}에서 위로 있는 가장 큰 번호 {last}(최대 {UP}번 확인)")
+        rep["last"] = last
     return rep
 
 
