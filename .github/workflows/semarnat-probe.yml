@@ -1,0 +1,31 @@
+name: SEMARNAT Gaceta Reachability Probe
+# 멕시코 환경부(SEMARNAT) 환경영향평가 주간 관보가 GitHub 실행에서 닿는지·꼴 첫 확인(12-08)
+# robots.txt가 막으면 더 부르지 않는다. 로그는 상태·시간·크기·링크 수·쪽수·글자 수·표 머리 수·출입처 이름 줄 수만, 저장 안 함
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/semarnat_probe.py'
+      - 'tests/test_semarnat_probe.py'
+      - '.github/workflows/semarnat-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: semarnat-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test probe
+        run: |
+          pip install -q requests "pypdf>=4,<6"
+          python -m unittest discover -s tests -p 'test_semarnat_probe.py' -v
+      - name: Probe SEMARNAT Gaceta (status, size, counts only)
+        run: python scripts/semarnat_probe.py
