@@ -751,6 +751,13 @@ function itcHint(who, title, itc) {
   const pk = productKo(title);
   return pk ? hint(pk.ko, ['ITC', word], [], ['한국'], [...new Set([pk.ko, ...(pk.words ?? [])])]) : undefined;
 }
+// 12-08: 상무부 일몰 재심 끝 공고(Continuation·Revocation of … Order) — 출입처 이름이 없으면 품목 한국어 이름을 주어로, 기사 제목의 '한국'을 필수로
+function sunsetHint(who, title, revoke, duty) {
+  const word = revoke ? '철폐' : '연장';
+  if (who) return hint(who, [duty, word]);
+  const pk = productKo(title);
+  return pk ? hint(pk.ko, [duty, word], [], ['한국'], [...new Set([pk.ko, ...(pk.words ?? [])])]) : undefined;
+}
 function factoryHint(company, kind, text) {
   const city = plantTown(text) ?? cityOf(text);
   if (/빠짐/.test(kind)) {
@@ -1407,6 +1414,18 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         // 11-27: 출입처 이름이 없는 판정(「Welded Line Pipe From South Korea and Turkey; Determinations」 일몰 재심 유지)은 '검색 낱말을 정할 수 없어'
         // 자동 대조를 안 했다 — 품목 한국어 이름(강관)을 주어로, 기사 제목의 '한국'(韓)을 필수로 찾는다(일본·태국 무역구제 공고와 같은 꼴)
         url: x.url, check: itcHint(who[0], x.title, itc) });
+      continue;
+    }
+    // 12-08: 상무부 일몰 재심 끝 공고 — 「Welded Line Pipe from the Republic of Korea and … Türkiye: Continuation of Antidumping Duty Orders」(12-08 게재 예정)가
+    // 출입처 이름이 없어 C '미국 관보 기타'였다. 명령 계속(5년 더)은 B, 철폐는 A. 이름은 같은 품목 상무부 고시의 출입처를 빌린다(ITC 판정과 같은 방식)
+    const sunsetEnd = /Continuation of (?:the )?(?:Antidumping|Countervailing)(?: Duty)? Orders?|Revocation of (?:the )?(?:Antidumping|Countervailing)(?: Duty)? Orders?/i.exec(String(x.title ?? ''));
+    if (sunsetEnd && x.koreaInTitle && x.beatProduct && !(x.named ?? []).length) {
+      const revoke = /Revocation/i.test(sunsetEnd[0]);
+      const duty = /Countervailing/i.test(sunsetEnd[0]) ? '상계관세' : '반덤핑';
+      const who = byProduct.get(productOf(x.title)) ?? [];
+      push(revoke ? 'A' : 'B', W['trade-remedy'], { kind: '미국 관보 일몰 재심 끝', ruling: true, id: x.id, date: x.date, company: who.join('·') || '한국산',
+        fact: `미국 관보${aheadOf(x)} 일몰 재심 끝: ${x.title} — 한국산 ${duty} 명령 ${revoke ? '철폐' : '5년 더 유지(계속)'}${who.length ? ` · 같은 품목 상무부 고시의 출입처: ${who.join('·')}` : ''}`
+          + ' (상무부·ITC 일몰 판정 뒤 공고 — 세율은 직전 판정 그대로, 대상 업체는 원문)', url: x.url, check: sunsetHint(who[0], x.title, revoke, duty) });
       continue;
     }
     // 12-07: 세율 표에 직접 줄이 있는 회사(개별 조사)를 앞에 — 유정용 강관 예비는 '현대제철·세아제강' 순이라 보도 대조가 '현대제철 관세'로 돌았다
