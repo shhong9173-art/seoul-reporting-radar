@@ -627,3 +627,15 @@ class FastList(unittest.TestCase):
         self.assertEqual(w.title_date(TTYRE), "2026-12-04")
         self.assertTrue(all(w.FAST_CELEX.match(c) for c in ("32026R2650", "32026D0087", "52026XC07001")))
         self.assertFalse(any(w.FAST_CELEX.match(c) for c in ("62025CJ0301", "32026R2547R(01)", "02023R0265-20261021")))
+
+    def test_notification_parse_is_wide_and_diagnostics_count_only(self):
+        xml = ('<rss><channel><notifReq:moreEntries>false</notifReq:moreEntries>'
+               '<item><ns2:identifier type="production">celex:32026R2650</ns2:identifier><ns2:date>2026-12-05T08:12:01+01:00</ns2:date></item>'
+               '<item><notifEntry:identifier>cellar:abc</notifEntry:identifier><notifEntry:date>2026-12-05T07:00:00+01:00</notifEntry:date></item>'
+               '<item><notifEntry:identifier>celex:62025CJ0301</notifEntry:identifier><notifEntry:date>2026-12-05T09:30:00+01:00</notifEntry:date></item>'
+               '</channel></rss>')
+        found = w.notif_items(xml)
+        self.assertEqual(found, [("32026R2650", "2026-12-05T08:12:01+01:00"), (None, "2026-12-05T07:00:00+01:00"), ("62025CJ0301", "2026-12-05T09:30:00+01:00")])
+        st = w.notif_stats(found)
+        self.assertEqual(st, {"withCelex": 2, "sectors": {"3": 1, "6": 1}, "first": "12-05T07:12", "last": "12-05T08:30",
+                              "earliest": "12-05T06:00", "latest": "12-05T08:30"})

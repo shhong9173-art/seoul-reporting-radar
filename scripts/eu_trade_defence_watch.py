@@ -668,13 +668,28 @@ def title_date(title):
 
 
 def notif_items(xml):
-    """적재 알림 RSS → [(CELEX, 알림 시각)]. 앞붙이(notifEntry: 등)는 가리지 않는다."""
+    """적재 알림 RSS → [(CELEX, 알림 시각)] — CELEX가 없는 항목은 (None, 시각). 앞붙이(notifEntry: 등)·칸 이름은 가리지 않고
+    항목 안의 'celex:…'를 모두 읽는다(12-07 첫 운영: 4,000건에서 고른 CELEX 0 — 꼴 확인용으로 넓힘)."""
     out = []
-    for item in re.findall(r"<item\b.*?</item>", xml or "", re.S | re.I):
-        when = re.search(r"<(?:[\w.-]+:)?date>\s*([^<\s]+)\s*</(?:[\w.-]+:)?date>", item)
-        for c in re.findall(r"<(?:[\w.-]+:)?identifier>\s*celex:([^<\s]+)\s*</(?:[\w.-]+:)?identifier>", item, re.I):
-            out.append((c.strip().upper(), when.group(1) if when else None))
+    for item in re.findall(r"<item\b.*?</item>|<entry\b.*?</entry>", xml or "", re.S | re.I):
+        when = re.search(r"<(?:[\w.-]+:)?(?:date|updated)>\s*([^<\s]+)\s*</", item)
+        w = when.group(1) if when else None
+        cs = list(dict.fromkeys(c.strip().upper() for c in re.findall(r"celex:([0-9A-Za-z][0-9A-Za-z()_.\-]*)", item, re.I)))
+        out += [(c, w) for c in cs] or [(None, w)]
     return out
+
+
+def notif_stats(found):
+    """진단(공개 로그용 건수·날짜만): CELEX가 있는 항목 수, CELEX 첫 글자(분야)별 수, 알림 시각 처음·끝·가장 이른·가장 늦은."""
+    cs = [c for c, _ in found if c]
+    sectors = {}
+    for c in cs:
+        sectors[c[0]] = sectors.get(c[0], 0) + 1
+    times = [w for _, w in found if w]
+    parsed = [t for t in (_utc(w) for w in times) if t]
+    fmt = lambda t: t.strftime("%m-%dT%H:%M") if t else None   # noqa: E731
+    return {"withCelex": len(cs), "sectors": dict(sorted(sectors.items())), "first": fmt(_utc(times[0])) if times else None,
+            "last": fmt(_utc(times[-1])) if times else None, "earliest": fmt(min(parsed)) if parsed else None, "latest": fmt(max(parsed)) if parsed else None}
 
 
 def notif_more(xml):
@@ -725,13 +740,14 @@ def fast_docs(get, cursor, known, checked, now, pending=()):
         if not more:
             break
     info["truncated"] = more
+    info["diag"] = notif_stats(found)
     if more:   # 쪽 한도에 걸렸다 — 받은 알림 중 가장 늦은 시각에서 한 시간 앞부터 다음 실행이 이어 받는다
         last = max((t for t in (_utc(w) for _, w in found if w) if t), default=None)
         new_cursor = (last - dt.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S") if last else start
     else:
         new_cursor = (now_utc - dt.timedelta(hours=NOTIF_OVERLAP_H)).strftime("%Y-%m-%dT%H:%M:%S")
     cands = []
-    for c in list(pending) + [c for c, _ in found]:
+    for c in list(pending) + [c for c, _ in found if c]:
         if FAST_CELEX.match(c) and c not in cands and c not in known and c not in checked:
             cands.append(c)
     info["celex"] = len(cands)
@@ -950,6 +966,9 @@ def main():
           + (f" · 빠른 목록(Cellar 적재 알림) {f.get('status')} {f.get('pages', 0)}쪽 {f.get('items', 0)}건(시작 {f.get('from')}{', 쪽 한도' if f.get('truncated') else ''})"
              f" · 새 법령·공고 CELEX {f.get('celex', 0)} · 제목 읽음 {f.get('titles', 0)} · 무역구제 제목 {f.get('td', 0)} · 출판청 목록에 없어 더함 {f.get('added', 0)}"
              f" · 제목 못 읽음 {f.get('noTitle', 0)} · 다음 실행 {f.get('titleLater', 0)} · 본문 아직 {f.get('bodyLater', 0)}"
+             f" · 진단: CELEX 있는 항목 {(f.get('diag') or {}).get('withCelex', 0)} · 분야 {(f.get('diag') or {}).get('sectors') or {}}"
+             f" · 알림 시각 처음 {(f.get('diag') or {}).get('first')} 끝 {(f.get('diag') or {}).get('last')}"
+             f" · 범위 {(f.get('diag') or {}).get('earliest')}~{(f.get('diag') or {}).get('latest')}"
              + (f"({f['error']})" if f.get("error") else "") if f else ""))
     if a.dry_run or not token:
         if not token and not a.dry_run:
