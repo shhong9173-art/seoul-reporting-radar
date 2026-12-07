@@ -736,7 +736,7 @@ test('source_document only opens allowlisted hosts and returns a content hash', 
   for (const u of [frDoc, 'https://www.federalregister.gov/x']) {
     const b = await call('source_document', { url: u }, { fetch: fr });
     assert.ok(b.isError);
-    assert.match(b.text, /^연방관보가 이 서버 접속을 자동 접속으로 보고 확인 화면\(CAPTCHA\)으로 넘겼다 — 넘지 않는다\. 같은 문서는 연방관보 API/);
+    assert.match(b.text, /^연방관보가 이 서버 접속을 자동 접속으로 보고 확인 화면\(CAPTCHA\)으로 넘겼다 — 넘지 않는다\. 게재된 문서는 GPO 공식판\(https:\/\/www\.govinfo\.gov\/content\/pkg\/FR-게재일\(YYYY-MM-DD\)\/html\/문서번호\.htm — 같은 글자\)으로 연다\. 요약·게재일·본문 주소는 연방관보 API/);
     assert.doesNotMatch(b.text, /검증 기록 ID|sha256/);
   }
   const cf = await call('source_document', { url: 'https://www.motie.go.kr/cf' }, { fetch: fr });
