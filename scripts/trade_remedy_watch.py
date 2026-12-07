@@ -680,9 +680,24 @@ def pi_documents(get, have, now=None, sleep=None):
     return out, None
 
 
-def federal_register(now, previous=None, *, get=None, sleep=time.sleep):
+# 12-07 다른 나라산 사건에 출입처 해외 법인이 수출자로 나온 상무부·ITC 고시: 관보 질의가 'Korea' 낱말 하나라 본문에 한국이 없는 고시
+# (예: 말레이시아산 태양광 셀 행정재심의 한화큐셀 말레이시아, 베트남산 승용차 타이어의 금호타이어 베트남, 베트남·멕시코산 철강의 포스코 현지 법인)를
+# 못 봤다 — EU 관보 감시는 2026/2547(포스코 베트남)처럼 본문 이름으로 잡는데 미국만 비어 있었다. 출입처 영문 이름(관보 검색 구문: 큰따옴표 구절을
+# | 로 잇는다)으로 한 번 더 묻고, 첫 질의에 없던 문서 가운데 제목에 한국이 없고 omnibus도 아닌 것은 본문에 출입처 이름이 나올 때만 남긴다
+# (이름이 없으면 문서 번호만 기억해 다시 읽지 않는다). 세율 표·결정문 목차도 같은 방식으로 읽는다. 처음 본 문서가 게재 14일보다 오래됐으면
+# 기준선(AGENTS.md — 질의를 넓혀 처음 읽은 것). 둘째 질의 실패는 목록 실패가 아니다(첫 질의로 다 봤다).
+THIRD_NAMES = ("POSCO", "Hyundai Steel", "SeAH Steel", "Dongkuk", "Kumho Tire", "Hankook Tire", "Nexen Tire", "Hanwha Q CELLS", "Hanwha Qcells",
+               "LS Cable", "Taihan", "LS Electric", "HD Hyundai Electric", "Hyundai Power Transformers", "Doosan Enerbility", "LG Chem",
+               "Lotte Chemical", "Kumho Petrochemical", "SK Innovation", "S-Oil", "Hyundai Oilbank", "GS Caltex", "Hyundai Mobis")
+THIRD_TERM = " | ".join(f'"{n}"' for n in THIRD_NAMES)
+THIRD_LATE_DAYS = 14
+THIRD_CHECKED_MAX = 400
+
+
+def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_query=False):
     """ITA·ITC notices from the last FR_DAYS that name Korea in the title, plus omnibus notices (review initiations,
-    337 complaints) — bodies are scanned once for beat company names and the result is cached by document number."""
+    337 complaints) — bodies are scanned once for beat company names and the result is cached by document number.
+    12-07: 출입처 영문 이름으로 한 번 더 물어 다른 나라산 사건에 출입처 해외 법인이 나온 고시도(thirdCountry)."""
     since = (now - dt.timedelta(days=FR_DAYS)).strftime("%Y-%m-%d")
     params = [("conditions[term]", "Korea"), ("conditions[publication_date][gte]", since),
               ("conditions[agencies][]", "international-trade-administration"),
@@ -704,7 +719,32 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep):
     rows, budget, prior_budget, throttled = [], BODY_BUDGET, PRIOR_BUDGET, False
     listed = list(data.get("results") or [])
     early, pi_err = pi_documents(get, {x.get("document_number") for x in listed}, now=now, sleep=sleep)
-    for x in listed + early:
+    # 둘째 질의: 출입처 영문 이름(다른 나라산 사건의 출입처 해외 법인)
+    third_checked = [str(d) for d in (previous or {}).get("frThirdChecked") or [] if d]
+    third, third_err, third_info = [], None, {"returned": 0, "candidates": 0, "kept": 0, "noName": 0}
+    have = {x.get("document_number") for x in listed + early}
+    if third_query:   # 끈 호출(시험·직접 호출)은 지난 기억만 잇는다
+        try:
+            p2 = [(k, THIRD_TERM if k == "conditions[term]" else v) for k, v in params]
+            r2 = get(FR_API, params=p2, headers={"User-Agent": UA, "Accept": "application/json"}, timeout=40)
+            if r2.status_code != 200:
+                third_err = f"출입처 이름 질의 HTTP {r2.status_code}"
+            else:
+                got = list(r2.json().get("results") or [])
+                third_info["returned"] = len(got)
+                for y in got:
+                    no = y.get("document_number")
+                    t2 = y.get("title") or ""
+                    if not no or no in have or re.search(r"korea", t2, re.I) or OMNIBUS.search(t2):
+                        continue
+                    if f"fr:{no}" not in prev and no in third_checked:
+                        continue   # 앞서 본문을 읽었는데 출입처 이름이 없던 문서
+                    third.append({**y, "third": True})
+                third_info["candidates"] = len(third)
+        except Exception as e:  # noqa: BLE001
+            third_err = f"출입처 이름 질의 {type(e).__name__}"
+    late_from = (now - dt.timedelta(days=THIRD_LATE_DAYS)).strftime("%Y-%m-%d")
+    for x in listed + early + third:
         title = x.get("title") or ""
         pre = None   # 사전 공개본: 제목을 알려고 먼저 읽은 본문(아래에서 다시 받지 않는다)
         if x.get("pi"):
@@ -725,14 +765,20 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep):
             else:
                 continue
         in_title = bool(re.search(r"korea", title, re.I))
-        if not in_title and not OMNIBUS.search(title):
+        is_third = bool(x.get("third")) and not in_title and not OMNIBUS.search(title)
+        if not in_title and not OMNIBUS.search(title) and not is_third:
             continue  # Korea only in the body of another country's case
         did = f"fr:{x.get('document_number')}"
         agency = ", ".join(a.get("name", "") for a in x.get("agencies") or [] if isinstance(a, dict))
         row = {"id": did, "date": x.get("publication_date"), "title": title, "agency": agency, "url": x.get("html_url"),
-               "stage": stage_of(title), "koreaInTitle": in_title, "omnibus": not in_title,
+               "stage": stage_of(title), "koreaInTitle": in_title, "omnibus": not in_title and not is_third,
                "section337": is_337(title),
                "beatProduct": bool(BEAT_PRODUCTS.search(title))}
+        if is_third:
+            row["thirdCountry"] = True
+            old3 = prev.get(did) or {}
+            if old3.get("baseline") or (not old3 and prev and str(row["date"] or "") < late_from):
+                row["baseline"] = True   # 질의를 넓혀 처음 읽은, 게재 14일보다 오래된 문서(AGENTS.md)
         if x.get("pi"):
             row["pi"], row["filedAt"] = True, x.get("filed_at")
         dockets = [d.strip() for v in x.get("docket_ids") or [] for d in str(v).split(",") if d.strip()]
@@ -749,9 +795,9 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep):
         # 예전 규칙으로 읽은 세율은 다시 읽되, 다시 읽기에 실패하면 예전 값을 그대로 둔다
         # (11-01 14:00 운영: 규칙을 올린 뒤 본문 읽기가 HTTP 429로 막혀 13:55에 읽은 세율이 모두 빠졌다)
         stale_rates = (row.get("rateTable") or {}).get("v") != RATE_RULES and "rateTable" in row
-        results = in_title and bool(RATE_TITLE.search(title))
+        results = (in_title or is_third) and bool(RATE_TITLE.search(title))
         itc_vote = in_title and bool(ITC_TITLE.search(title)) and "International Trade Commission" in agency
-        wants_memo = in_title and bool(re.search(r"Results|Determination", title)) and "memoTopics" not in row
+        wants_memo = (in_title or is_third) and bool(re.search(r"Results|Determination", title)) and "memoTopics" not in row
         wants_rates = results and ("rateTable" not in row or stale_rates)   # 세율 규칙 전에 읽은 고시도 한 번 다시 읽는다
         # 정정 고시 규칙(11-15) 전에 읽어 둔 정정 고시도 한 번 다시 읽는다
         wants_fix = results and bool(CORRECTION.search(title)) and "correction" not in row and not (row.get("rateTable") or {}).get("rates")
@@ -823,8 +869,18 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep):
             row["rateChange"] = [{"company": c, "rate": a, "before": b} for c, a, b in changed]
         if row["omnibus"] and "named" in row and not row["named"]:
             continue  # omnibus notice that names no beat company
+        if is_third:
+            if "named" not in row:
+                continue   # 본문을 아직 못 읽음(한도·호출 제한) — 다음 실행에 다시
+            if not row["named"]:
+                third_info["noName"] += 1
+                third_checked.append(x.get("document_number"))
+                continue   # 출입처 이름 없음 — 문서 번호만 기억
+            third_info["kept"] += 1
         rows.append(row)
     federal_register.pi_error = pi_err   # 사전 공개본만 못 읽은 것은 목록 실패가 아니다 — run()이 '일부'로 적는다
+    federal_register.third = {**third_info, **({"error": third_err} if third_err else {}),
+                              "checked": list(dict.fromkeys(third_checked))[-THIRD_CHECKED_MAX:]}
     return rows, ("본문 HTTP 429(관보 호출 제한) — 이번 실행은 본문 읽기 멈춤, 다음 실행에 이어 읽음" if throttled else None), BODY_BUDGET - budget
 
 
@@ -1405,9 +1461,11 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, relay_token=None
     checks.append({"source": "EU TARIC", "status": ("ok" if len(ok_q) == len(quotas) else "partial") if ok_q else "failed",
                    "returned": len(ok_q), "listed": tinfo["listed"], "listPages": tinfo["listPages"],
                    **({"error": "; ".join(terr[:3]) or "상세 조회 실패"} if terr or not ok_q else {})})
-    fr, ferr, bodies = federal_register(now, previous, get=get, sleep=sleep)
+    federal_register.third = None
+    fr, ferr, bodies = federal_register(now, previous, get=get, sleep=sleep, third_query=True)
     throttled = bool(ferr) and "429" in ferr and bool(fr)
     pi_err = getattr(federal_register, "pi_error", None)
+    third = getattr(federal_register, "third", None) or {}
     checks.append({"source": "미국 관보", "status": "partial" if throttled or (pi_err and not ferr) else "failed" if ferr else "ok", "returned": len(fr), "bodiesRead": bodies,
                    **({"error": ferr} if ferr else {"error": f"{pi_err} — 게재 전 문서는 문서 API로만 봄"} if pi_err else {})})
     if throttled:
@@ -1466,7 +1524,7 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, relay_token=None
         fr = list(prev_fr.values())
     for x in fr:
         x["firstSeen"] = prev_fr.get(x["id"], {}).get("firstSeen") or stamp
-        x["isNew"] = had_state and x["id"] not in prev_fr
+        x["isNew"] = had_state and x["id"] not in prev_fr and not x.get("baseline")
     keep_from = (now - dt.timedelta(days=KEEP_DAYS)).isoformat()
     events = [e for e in (previous or {}).get("events", []) if isinstance(e, dict) and e.get("detectedAt", "") >= keep_from]
     seen = {e.get("id") for e in events}
@@ -1489,6 +1547,8 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, relay_token=None
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,
             "baselineSince": (previous or {}).get("baselineSince") or ((previous or {}).get("generatedAt") if previous else None) or stamp,
             "quarter": tinfo["periodStart"], "quotas": quotas, "quotaHistory": history, "federalRegister": fr,
+            "frThirdChecked": third.get("checked") if "checked" in third else (previous or {}).get("frThirdChecked") or [],
+            **({"frThird": {k: v for k, v in third.items() if k != "checked"}} if third else {}),
             "usAhead": us_ahead(fr, (previous or {}).get("usAhead"), now.date()),
             "pages": pages, "events": events[:300], **({"ktc": ktc} if ktc else {}), **({"kita": kita} if kita else {}),
             **({"edis": edis} if edis else {}), **({"tra": tra} if tra else {}), **({"cbsa": cbsa} if cbsa else {}),
@@ -1594,6 +1654,10 @@ def main():
     early = sum(1 for x in doc["federalRegister"] if x.get("pi"))
     emit(f"::notice title=trade-remedy::{doc['quarter']} 분기 쿼터 {len(q)}/{len(doc['quotas'])} 조회 · 소진 {exhausted} · 표시 {hot} · "
           f"미국 관보 {len(doc['federalRegister'])}건(출입처 이름 {named} · 게재 전 다음 호 문서 {ahead}(그중 사전 공개본으로만 본 것 {early}) · 정정 고시 읽음 {fixed}) · 이번 신규 이벤트 {new_events}")
+    t3, frs_all = doc.get("frThird") or {}, doc.get("federalRegister") or []
+    emit(f"::notice title=trade-remedy-third::미국 관보 출입처 이름 질의(다른 나라산 사건) {t3.get('returned', 0)}건 · 첫 질의에 없고 제목에 한국 없음 {t3.get('candidates', 0)} · "
+         f"본문에 출입처 있어 남김 {t3.get('kept', 0)} · 이름 없음 {t3.get('noName', 0)} · 저장된 다른 나라산 고시 {sum(1 for x in frs_all if x.get('thirdCountry'))}"
+         f"(기준선 {sum(1 for x in frs_all if x.get('thirdCountry') and x.get('baseline'))})" + (f" · {t3['error']}" if t3.get("error") else ""))
     emit(f"::notice title=trade-remedy-checks::{checks}")
     frs = doc.get("federalRegister") or []
     emit(f"::notice title=trade-remedy-rates::관보 판정 세율 표 {sum(1 for x in frs if (x.get('rateTable') or {}).get('rows'))}건(출입처 줄 "

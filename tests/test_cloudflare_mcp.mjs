@@ -9828,3 +9828,23 @@ test('EU 관보 빠른 목록(12-07): 출판청 적재 알림 상태를 머리�
   t = (await call('trade_remedies', { section: 'eu' }, opts)).text;
   assert.match(t, /그 뒤 관보는 아직 못 봄, 0건 아님\) · 빠른 목록\(출판청 적재 알림\) 실패\(알림 HTTP 503\) — 출판청 목록만/);
 });
+
+test('미국 관보 다른 나라산 사건(12-07): 출입처 해외 법인이 수출자로 나온 고시는 한국산 조치가 아니라고 적는다', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const row = { id: 'fr:2026-31001', date: '2026-10-25', title: 'Crystalline Silicon Photovoltaic Cells, Whether or Not Assembled Into Modules, From Malaysia: Preliminary Results of Antidumping Duty Administrative Review; 2025-2026',
+    agency: 'International Trade Administration', url: 'https://www.federalregister.gov/d/2026-31001', stage: '예비 판정', koreaInTitle: false, omnibus: false, thirdCountry: true,
+    section337: false, beatProduct: true, named: [{ company: '한화솔루션', mentions: 1, lines: ['Hanwha Q CELLS Malaysia Sdn. Bhd 12.34'] }], firstSeen: now, isNew: true };
+  const old = { ...row, id: 'fr:2026-29001', date: '2026-09-20', title: 'Certain Corrosion-Resistant Steel Products From Mexico: Final Results of Antidumping Duty Administrative Review',
+    named: [{ company: '포스코', mentions: 1, lines: ['POSCO Mexico S.A. de C.V 3.21'] }], baseline: true, isNew: false };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [], events: [], federalRegister: [row, old],
+      frThird: { returned: 9, candidates: 2, kept: 2, noName: 0 } }) }), opts.env, {})).status, 200);
+  const r = (await call('radar_today', {}, opts)).text;
+  assert.match(r, /미국 관보 예비 판정: Crystalline Silicon Photovoltaic Cells[^\n]* — 본문에 한화솔루션 \(제목에 한국 없음 — 출입처 해외 법인이 수출자로 나온 그 나라산 사건, 한국산 조치 아님\)/);
+  assert.doesNotMatch(r, /Corrosion-Resistant Steel Products From Mexico/);          // 기준선(질의를 넓혀 처음 읽은 37일 전 문서)은 오늘 항목이 아니다
+  const t = (await call('trade_remedies', { section: 'us' }, opts)).text;
+  assert.match(t, /\[미국 상무부·ITC 고시 · 최근 45일\] 2건 · 본문에 출입처 이름 2건 · 그중 다른 나라산 사건\(출입처 해외 법인\) 2건 · 출입처 이름 질의 9건 중 새 후보 2/);
+  assert.match(t, /- \[신규\] 2026-10-25 · 예비 판정 · 다른 나라산\(출입처 해외 법인이 수출자 — 한국산 조치 아님\) · Crystalline/);
+  assert.match(t, /- \[기준선\] 2026-09-20 · 예비 판정 · 다른 나라산/);
+});
