@@ -994,6 +994,101 @@ Hyosung Heavy Industries Corporation....................... 4.32
 CORE_AD_TITLE = "Certain Corrosion-Resistant Steel Products From the Republic of Korea: Preliminary Results and Rescission, in Part, of Antidumping Duty Administrative Review; 2024-2025"
 
 
+# 12-07 운영: 유정용 강관 2024-2025 연례 재심 예비 사전 공개본(2026-24848) — 표가 세로로 풀려 '세율 표 못 읽음'이었다(세아제강 0.00%)
+PI_OCTG = """BILLING CODE: 3510-DS-P
+DEPARTMENT OF COMMERCE
+International Trade Administration
+[A-580-870]
+Certain Oil Country Tubular Goods from the Republic of Korea: Preliminary Results and
+Rescission, in Part, of Antidumping Duty Administrative Review; 2024-2025
+On July 27, 2026, Commerce selected ILJIN Steel Corporation (ILJIN) and SeAH Steel Corporation (SeAH) as the mandatory respondents in this review.
+Preliminary Results of Review
+As a result of this review, we preliminarily determine the following estimated weightedaverage dumping margins exists for the period September 1, 2024, through August 31, 2025:
+Producer/Exporter
+ILJIN Steel Corporation
+SeAH Steel Corporation
+Review-Specific Rate for Non-Examined Companies*
+
+Weighted-Average Dumping
+Margin (percent)
+1.22
+0.00
+1.22
+
+* The exporters or producers not selected for individual review are listed in Appendix II.
+Disclosure
+The cash deposit rate for all other manufacturers or exporters will continue to be 5.24 percent, the all-others rate established in the LTFV investigation.
+Appendix II
+Review-Specific Rate Applicable to Companies Not Selected for Individual Review
+1. AJU Besteel Co., Ltd.
+2. Husteel Co., Ltd.
+3. Hyundai Steel Pipe Co., Ltd.21
+4. NEXTEEL Co. Ltd.
+21 Commerce has previously found Hyundai Steel Pipe Co., Ltd. is the successor-in-interest to Hyundai Steel Company.
+Appendix III
+Companies for which the Administrative Review is Rescinded
+1. Dong-A Steel Co., Ltd.
+2. POSCO International Corporation
+[FR Doc. 2026-24848 Filed: 12/7/2026 8:45 am; Publication Date: 12/8/2026]
+"""
+
+
+class PiColumnRates(unittest.TestCase):
+    def test_vertical_table_in_public_inspection_text_12_07(self):
+        self.assertEqual(w.rate_rows(PI_OCTG), [])                                    # 점선 줄 없음 — 예전에는 여기서 끝
+        self.assertEqual(w.column_rows(PI_OCTG), [("ILJIN Steel Corporation", 1.22), ("SeAH Steel Corporation", 0.0),
+                                                  ("Review-Specific Rate for Non-Examined Companies", 1.22)])
+        t = w.rate_table(PI_OCTG, "Certain Oil Country Tubular Goods from the Republic of Korea: Preliminary Results … Antidumping Duty Administrative Review")
+        self.assertEqual((t["rows"], t["othersRate"], t["v"]), (3, 1.22, 4))
+        self.assertEqual({c: (v["rate"], v["via"]) for c, v in t["rates"].items()}, {"세아제강": (0.0, "표"), "현대제철": (1.22, "비선정")})
+        # 직전 최종(9.80%)과 견주면 크게 바뀐 세율로 잡힌다
+        row = {"id": "fr:2026-24848", "title": "Certain Oil Country Tubular Goods from the Republic of Korea: Preliminary Results and Rescission, in Part, of Antidumping Duty Administrative Review; 2024-2025",
+               "rateTable": t, "prior": {"final": {"rates": {"세아제강": 9.8}, "othersRate": 19.87}}}
+        self.assertEqual(w.rate_change(row), [("세아제강", 0.0, 9.8), ("현대제철", 1.22, 19.87)])
+
+    def test_other_vertical_shapes_and_no_guessing(self):
+        alt = "Exporter/Producer\nWeighted-Average Dumping Margin (percent)\nHyundai Steel Company; Hyundai Steel Pipe Co., Ltd.\n4.20\nSeAH Steel Corporation\n0.00\nDisclosure\n"
+        self.assertEqual(w.column_rows(alt), [("Hyundai Steel Company; Hyundai Steel Pipe Co., Ltd", 4.2), ("SeAH Steel Corporation", 0.0)])
+        cvd = "Company\nSubsidy Rate\n(percent ad valorem)\nPOSCO\nHyundai Steel Company and\nHyundai Steel Pipe Co., Ltd.\n1.23\n0.55\nDisclosure\n"
+        self.assertEqual(w.column_rows(cvd), [("POSCO", 1.23), ("Hyundai Steel Company and Hyundai Steel Pipe Co., Ltd", 0.55)])
+        # 이름 수와 숫자 수가 안 맞으면 짝짓지 않는다(어림하지 않음) · 본문 문장은 표가 아니다
+        self.assertEqual(w.column_rows("Producer/Exporter\nPOSCO\nHyundai Steel Company\nWeighted-Average Dumping\nMargin (percent)\n1.23\n"), [])
+        self.assertEqual(w.column_rows("Company\nThe company argued that the rate should be 5.00 percent.\nCommerce disagrees.\n"), [])
+
+    def test_federal_register_challenge_page_is_a_failure_not_a_body_12_07(self):
+        class Page:
+            def __init__(self, text, url):
+                self.status_code, self.text, self.url = 200, text, url
+        blocked = "Federal Register :: Request Access\nYour request has been flagged as potentially automated."
+        self.assertEqual(w.get_text("https://www.federalregister.gov/documents/full_text/text/2026/09/24/2026-19529.txt",
+                                    get=lambda *a, **k: Page(blocked, "https://unblock.federalregister.gov/")), (None, w.FR_BLOCK_ERR))
+        self.assertEqual(w.get_text("https://www.federalregister.gov/public-inspection/raw_text/202/624/848.txt",
+                                    get=lambda *a, **k: Page(blocked, "https://www.federalregister.gov/x")), (None, w.FR_BLOCK_ERR))
+        self.assertEqual(w.get_text("https://example.gov/a.txt", get=lambda *a, **k: Page("Preliminary Results", "https://example.gov/a.txt")),
+                         ("Preliminary Results", None))
+        # 관보 목록 실행: 확인 화면이면 429처럼 이번 실행 본문 읽기를 멈추고 저장된 세율을 지킨다(감시는 '일부')
+        stored = {"id": "fr:2026-20698", "rateTable": {"kind": "반덤핑", "rates": {"KG스틸": {"rate": 23.4, "via": "표"}}, "othersRate": 20.58, "rows": 3},
+                  "prior": {"final": {"rates": {"KG스틸": 0.0}, "othersRate": None, "date": "2026-05-14"}}, "named": [], "memoTopics": []}
+        calls = []
+
+        def get(url, params=None, headers=None, timeout=None):
+            calls.append(url)
+            if url == w.FR_API:
+                return R(body={"results": [{"title": CORE_AD_TITLE, "publication_date": "2026-10-08", "document_number": "2026-20698", "html_url": "https://x",
+                                            "raw_text_url": "https://www.federalregister.gov/documents/full_text/2026-20698.txt", "docket_ids": ["A-580-878"]},
+                                           {"title": CORE_AD_TITLE.replace("Corrosion-Resistant", "Cold-Rolled"), "publication_date": "2026-10-07",
+                                            "document_number": "2026-1", "html_url": "https://y", "raw_text_url": "https://www.federalregister.gov/documents/full_text/2026-1.txt"}]})
+            return Page(blocked, "https://unblock.federalregister.gov/")
+        rows, err, _ = w.federal_register(NOW, {"federalRegister": [stored]}, get=get, sleep=lambda s: None)
+        row = next(x for x in rows if x["id"] == "fr:2026-20698")
+        self.assertEqual(row["rateTable"]["rates"]["KG스틸"]["rate"], 23.4)
+        self.assertIn(w.FR_BLOCK_ERR, err)
+        self.assertEqual(sum(1 for u in calls if "full_text" in u), 1)
+        doc = w.run({"pages": [], "taricSeeds": []}, now=NOW, previous={"federalRegister": [stored]}, get=get, sleep=lambda s: None)
+        fr_check = next(c for c in doc["checks"] if c["source"] == "미국 관보")
+        self.assertEqual(fr_check["status"], "partial")
+
+
 class DutyRates(unittest.TestCase):
     def test_rate_rows_from_real_tables(self):
         t = w.rate_table(CORE_CVD_PRELIM, "Certain Corrosion-Resistant Steel Products From the Republic of Korea: Preliminary Results and Recission, In Part, of Countervailing Duty Administrative Review; 2024")

@@ -75,6 +75,13 @@ STAGE = [("일정 공고", r"\bScheduling of\b"), ("ITC 판정", r";\s*Determina
          ("철회·종료", r"\brevocation\b|\btermination\b|\brescission\b|\brescind")]
 
 
+# 12-07: 연방관보는 자동 접속으로 본 요청을 API 밖 주소(문서 본문 등)에서 확인 화면(unblock.federalregister.gov, HTTP 200)으로 넘긴다
+# (같은 날 워커에서 문서 본문 하나가 이 화면으로 넘어감). 그 화면을 본문으로 읽으면 '출입처 없음·세율 표 못 읽음'으로 잘못 남는다 —
+# 실패로 돌려주고(호출부는 429처럼 이번 실행 본문 읽기를 멈춘다) 확인 화면은 넘지 않는다.
+FR_BLOCK = re.compile(r"flagged as potentially automated|Federal Register :: Request Access", re.I)
+FR_BLOCK_ERR = "관보 자동 접속 확인 화면"
+
+
 def get_text(url, *, params=None, get=None, headers=HEADERS, timeout=40):
     if get is None:
         import requests
@@ -85,7 +92,10 @@ def get_text(url, *, params=None, get=None, headers=HEADERS, timeout=40):
         return None, type(e).__name__
     if r.status_code != 200:
         return None, f"HTTP {r.status_code}"
-    return (r.text if hasattr(r, "text") else r.content.decode("utf-8", "replace")), None
+    body = r.text if hasattr(r, "text") else r.content.decode("utf-8", "replace")
+    if "unblock.federalregister.gov" in str(getattr(r, "url", "") or "") or ("federalregister.gov" in str(url) and FR_BLOCK.search(body[:3000])):
+        return None, FR_BLOCK_ERR
+    return body, None
 
 
 def plain(raw):
@@ -399,6 +409,91 @@ def rate_rows(text):
     return out
 
 
+# 12-07: 사전 공개본(public-inspection raw_text)은 표가 세로로 풀려 온다 — '회사' 머리, 회사 이름들, '세율' 머리(두 줄일 수 있음), 숫자들.
+# 운영: 유정용 강관 2024-2025 연례 재심 예비(2026-24848, 12-07 22:45 공개) 'Producer/Exporter / ILJIN … / SeAH Steel Corporation /
+# Review-Specific Rate … / Weighted-Average Dumping / Margin (percent) / 1.22 / 0.00 / 1.22'를 못 읽어 A 줄이 '세율 표 못 읽음'이었다
+# (세아제강 0.00% — 직전 최종 9.80%). 게재본(GPO 글자)은 점선 줄이라 rate_rows가 읽는다. 이름 수와 숫자 수가 맞을 때만 짝짓는다(어림하지 않음).
+COL_NAME_HDR = re.compile(r"^(?:Producers?|Exporters?|Manufacturers?|Compan(?:y|ies)|Respondents?)"
+                          r"(?:\s*(?:/|and/or|or|and|,)\s*(?:Producers?|Exporters?|Manufacturers?))*\s*:?$", re.I)
+COL_VAL_HDR = re.compile(r"\b(?:margins?|subsid(?:y|ies)|rates?|percent|ad valorem|weighted|average|dumping|deposit)\b", re.I)
+# 이름 줄이 끝나고 세율 머리가 시작하는 줄('Weighted-Average Dumping' / 'Margin (percent)' / 'Subsidy Rate (percent ad valorem)')
+COL_HDR_START = re.compile(r"^(?:(?:Estimated\s+)?Weighted[- ]?Average|Dumping\b|Margins?\b|(?:Net |Total |Countervailable )?Subsid(?:y|ies)\b|"
+                           r"Cash Deposit|Ad Valorem|Rates?\b)|\(percent|percent\)|ad valorem", re.I)
+COL_NUM = re.compile(r"^\*?\s*(\d{1,3}(?:\.\d+)?)\s*(?:\*+|\((?:de minimis|percent)\))?$", re.I)
+COL_TAIL = re.compile(r"^(?:Ltd|Limited|Inc|Co\b|Co\.|Corp|Corporation|LLC|S\.A|GmbH|Sdn|Bhd|Pvt|JSC|[a-z(])")
+
+
+def _col_names(block):
+    """세로 표의 이름 줄 — 두 줄로 나뉜 이름을 잇는다(앞줄이 , ; and & 로 끝나거나 다음 줄이 Ltd·Co.·소문자로 시작)."""
+    out = []
+    for t in block:
+        if out and (re.search(r"(?:,|;|&|\band)$", out[-1]) or COL_TAIL.match(t)):
+            out[-1] = f"{out[-1]} {t}"
+        else:
+            out.append(t)
+    return out
+
+
+def column_rows(text):
+    """[(이름, 세율)] — 세로로 풀린 표(사전 공개본). 꼴 ①: 회사 머리 → 이름들 → 세율 머리 → 숫자들(같은 수).
+    꼴 ②: 회사 머리·세율 머리 다음 이름과 숫자가 번갈아. 둘 다 아니면 []."""
+    lines = [ln.strip() for ln in re.split(r"\r?\n", text or "")]
+    lines = [t for t in lines if t and not re.match(r"^\[\[Page \d+\]\]$", t)]
+    out = []
+    for i, s in enumerate(lines):
+        if not COL_NAME_HDR.match(s):
+            continue
+        rest = lines[i + 1:i + 120]
+        # 꼴 ②: 머리 둘 다 먼저(세율 머리 1~3줄) → 이름·숫자 번갈아
+        k, hdr = 0, []
+        while k < len(rest) and k < 3 and COL_VAL_HDR.search(rest[k]) and not COL_NUM.match(rest[k]) and len(rest[k]) < 60:
+            hdr.append(rest[k])
+            k += 1
+        if hdr and re.search(r"percent|ad valorem", " ".join(hdr), re.I):
+            pairs, k0 = [], k
+            while k + 1 < len(rest) and not COL_NUM.match(rest[k]) and COL_NUM.match(rest[k + 1]) and len(rest[k]) < 150:
+                pairs.append((rest[k], float(COL_NUM.match(rest[k + 1]).group(1))))
+                k += 2
+            if not pairs:
+                # 꼴 ③: 머리 둘 다 먼저 → 이름들 → 숫자들
+                k, names, vals = k0, [], []
+                while k < len(rest) and not COL_NUM.match(rest[k]) and len(rest[k]) <= 150 and len(names) < 40:
+                    names.append(rest[k])
+                    k += 1
+                while k < len(rest) and COL_NUM.match(rest[k]):
+                    vals.append(float(COL_NUM.match(rest[k]).group(1)))
+                    k += 1
+                if names and len(names) != len(vals):
+                    names = _col_names(names)
+                pairs = list(zip(names, vals)) if names and len(names) == len(vals) else []
+            out += pairs
+            continue
+        # 꼴 ①: 이름들 → 세율 머리 → 숫자들
+        names, k = [], 0
+        while k < len(rest) and not COL_NUM.match(rest[k]) and not (COL_HDR_START.search(rest[k]) and not OTHERS.search(rest[k])):
+            if len(rest[k]) > 150 or len(names) >= 40:
+                names = []
+                break
+            names.append(rest[k])
+            k += 1
+        hdr = []
+        while k < len(rest) and not COL_NUM.match(rest[k]) and COL_VAL_HDR.search(rest[k]) and len(rest[k]) < 60 and len(hdr) < 3:
+            hdr.append(rest[k])
+            k += 1
+        vals = []
+        while k < len(rest) and COL_NUM.match(rest[k]):
+            vals.append(float(COL_NUM.match(rest[k]).group(1)))
+            k += 1
+        if not names or not hdr or not re.search(r"percent|ad valorem", " ".join(hdr), re.I):
+            continue
+        if len(names) != len(vals):
+            names = _col_names(names)
+        if names and len(names) == len(vals):
+            out += list(zip(names, vals))
+    # 이름 끝에 붙은 각주 번호('Ltd.21')를 뗀다
+    return [(re.sub(r"\s+", " ", re.sub(r"(?<=[.)A-Za-z])\d{1,2}$", "", n)).strip(" .;:*"), v) for n, v in out]
+
+
 def nonselected_beat(text):
     """비선정 업체 세율을 받는 출입처 — 제목에 'Not Selected·Non-Selected·Non-Examined'가 든 부록의 목록.
     11-01 운영: 10-08 반덤핑 예비 부록 II 제목이 'Review-Specific Rate Applicable to Companies Not Selected for / Individual Review'
@@ -434,7 +529,7 @@ def aliases(text):
 
 def rate_table(text, title):
     """{'kind', 'rates': {출입처: {'rate', 'name', 'via'}}, 'othersRate', 'rows'} 또는 None(세율 표 없음)."""
-    rows = rate_rows(text)
+    rows = rate_rows(text) or column_rows(text)
     if not rows:
         return None
     rates, others, short = {}, None, aliases(text)
@@ -495,7 +590,7 @@ def corrected_table(base, fixes, title):
 
 
 PRIOR_BUDGET = 6   # 직전 판정 원문 읽기(실행당)
-RATE_RULES = 3     # 세율 읽는 규칙을 바꾸면 올린다 — 저장된 세율·직전 판정을 다시 읽는다(v2: 비선정 부록 제목·본문 줄임말, v3: 점선 없는 줄)
+RATE_RULES = 4     # 세율 읽는 규칙을 바꾸면 올린다 — 저장된 세율·직전 판정을 다시 읽는다(v2: 비선정 부록 제목·본문 줄임말, v3: 점선 없는 줄, v4: 사전 공개본 세로 표)
 
 
 def prior_rates(row, dockets, *, get, sleep, budget):
@@ -527,8 +622,8 @@ def prior_rates(row, dockets, *, get, sleep, budget):
             used += 1
             body, err = get_text(d["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
             sleep(0.5)
-            if err == "HTTP 429":
-                return None, used, "직전 판정 원문 HTTP 429"
+            if err in ("HTTP 429", FR_BLOCK_ERR):
+                return None, used, f"직전 판정 원문 {'HTTP 429' if err == 'HTTP 429' else err}"
             table = rate_table(text_lines(body), title) if body is not None else None
             if table is None:
                 continue
@@ -732,6 +827,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         return [], type(e).__name__, 0
     prev = {x["id"]: x for x in (previous or {}).get("federalRegister", []) if isinstance(x, dict) and x.get("id")}
     rows, budget, prior_budget, throttled = [], BODY_BUDGET, PRIOR_BUDGET, False
+    block_seen = []   # 12-07: 호출 제한 대신 확인 화면(FR_BLOCK_ERR)으로 멈췄는지 — 공지 문구용
     listed = list(data.get("results") or [])
     pi_others = [] if third_query else None
     early, pi_err = pi_documents(get, {x.get("document_number") for x in listed}, now=now, sleep=sleep, others=pi_others)
@@ -777,7 +873,8 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 budget -= 1
                 pre, perr = get_text(x["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
                 sleep(0.5)
-                throttled = throttled or perr == "HTTP 429"
+                throttled = throttled or perr in ("HTTP 429", FR_BLOCK_ERR)
+                block_seen += [1] if perr == FR_BLOCK_ERR else []
                 if pre is None:
                     continue   # 이번에는 못 읽었다 — 다음 실행에 다시(줄을 만들지 않는다)
                 head, cases = pi_head(text_lines(pre))
@@ -832,8 +929,9 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 budget -= 1
                 body, err = get_text(x["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
                 sleep(0.5)
-            if err == "HTTP 429":
+            if err in ("HTTP 429", FR_BLOCK_ERR):
                 throttled = True   # 관보가 호출을 막으면 이번 실행은 본문·직전 판정 읽기를 멈춘다(다음 실행에 이어 읽음)
+                block_seen += [1] if err == FR_BLOCK_ERR else []
             if body is not None:
                 if stale_rates:
                     row.pop("prior", None)
@@ -861,7 +959,8 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         if fix.get("fixes") and not (row.get("rateTable") or {}).get("correction") and dockets and prior_budget > 0 and not throttled:
             prior, used, perr = prior_rates(row, dockets, get=get, sleep=sleep, budget=prior_budget)
             prior_budget -= max(used, 1)
-            throttled = throttled or "429" in str(perr)
+            throttled = throttled or "429" in str(perr) or FR_BLOCK_ERR in str(perr)
+            block_seen += [1] if FR_BLOCK_ERR in str(perr) else []
             base = (prior or {}).get("final")
             if base:
                 row["prior"] = prior
@@ -879,12 +978,14 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 row["prior"] = prior
             else:
                 row["priorError"] = perr   # 다음 실행에 다시 본다
-                throttled = throttled or "429" in str(perr)
+                throttled = throttled or "429" in str(perr) or FR_BLOCK_ERR in str(perr)
+                block_seen += [1] if FR_BLOCK_ERR in str(perr) else []
         if itc_vote and "itcOutcome" not in row and x.get("raw_text_url") and budget > 0 and not throttled:
             budget -= 1
             body, err = get_text(x["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
             sleep(0.5)
-            throttled = throttled or err == "HTTP 429"
+            throttled = throttled or err in ("HTTP 429", FR_BLOCK_ERR)
+            block_seen += [1] if err == FR_BLOCK_ERR else []
             if body is not None:
                 row["itcOutcome"] = itc_outcome(text_lines(body), title) or {"phase": None, "korea": None, "quote": "", "dissent": []}
         changed = rate_change(row)
@@ -904,7 +1005,8 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
     federal_register.pi_error = pi_err   # 사전 공개본만 못 읽은 것은 목록 실패가 아니다 — run()이 '일부'로 적는다
     federal_register.third = {**third_info, **({"error": third_err} if third_err else {}),
                               "checked": list(dict.fromkeys(third_checked))[-THIRD_CHECKED_MAX:]}
-    return rows, ("본문 HTTP 429(관보 호출 제한) — 이번 실행은 본문 읽기 멈춤, 다음 실행에 이어 읽음" if throttled else None), BODY_BUDGET - budget
+    why = f"본문 {FR_BLOCK_ERR}(자동 접속으로 봄 — 넘지 않음)" if block_seen else "본문 HTTP 429(관보 호출 제한)"
+    return rows, (f"{why} — 이번 실행은 본문 읽기 멈춤, 다음 실행에 이어 읽음" if throttled else None), BODY_BUDGET - budget
 
 
 # ---------- 미국 판정 일정(11-20 기자 "다음업데이트 진행해") ----------
@@ -1488,7 +1590,7 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, relay_token=None
                    **({"error": "; ".join(terr[:3]) or "상세 조회 실패"} if terr or not ok_q else {})})
     federal_register.third = None
     fr, ferr, bodies = federal_register(now, previous, get=get, sleep=sleep, third_query=True)
-    throttled = bool(ferr) and "429" in ferr and bool(fr)
+    throttled = bool(ferr) and ("429" in ferr or FR_BLOCK_ERR in ferr) and bool(fr)
     pi_err = getattr(federal_register, "pi_error", None)
     third = getattr(federal_register, "third", None) or {}
     checks.append({"source": "미국 관보", "status": "partial" if throttled or (pi_err and not ferr) else "failed" if ferr else "ok", "returned": len(fr), "bodiesRead": bodies,
