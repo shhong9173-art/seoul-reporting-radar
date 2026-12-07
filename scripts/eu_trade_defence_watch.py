@@ -632,7 +632,8 @@ def mergers_run(get, now, prev, stamp, sleep):
 # 기자가 11-25 'EU CBAM 이행규정 2026/2498 K-ETS 공제 인정'을 다뤘는데(보류·답변 완료·발제 대기) 레이더에 CBAM 감시가 없었다. 같은 출판청 목록에서
 # 제목에 CBAM 규정 번호(2023/956)·'carbon border adjustment'·CBAM이 든 법령·공고(최근 CBAM_DAYS일)를 모아 B로 올린다 — 철강·알루미늄·비료·수소
 # 수출 업종(포스코·현대제철·동국제강·고려아연 등)에 걸리는 규칙(기본값·제3국 탄소 가격 공제·검증·신고인·간소화). 정정은 C. 첫 실행은 기준선.
-CBAM_DAYS = 30
+CBAM_DAYS = 60       # 12-07: 30일 → 60일. 날짜가 관보 게재일이 아니라 채택일(work_date_document)이라 2026/2498(11-05 채택·11-16 게재)이 첫 실행 30일 창 밖이었다
+CBAM_OLD_DAYS = 30   # cbamDays가 없는 저장본(12-07 첫 실행)의 창 — 창을 넓힌 첫 실행에서 옛 창 밖 문서는 기준선(이미 나온 문서를 새 알림으로 올리지 않는다)
 CBAM_TITLE = "2023/956|carbon border adjustment|CBAM"
 CBAM_TOPICS = [(r"carbon price (?:effectively )?paid|price paid in (?:a )?third countr", "제3국에서 낸 탄소 가격 공제"), (r"default values?", "기본값(내재 배출량)"),
                (r"free allocation", "무상 할당 조정"), (r"verif|accredit", "검증·검증기관"), (r"authori[sz]ed (?:CBAM )?declarant|declarant", "신고인(수입자) 자격"),
@@ -666,6 +667,11 @@ def cbam_run(get, now, prev, stamp, sleep):
     recs = {r["celex"]: r for r in (prev or {}).get("cbam") or [] if isinstance(r, dict) and r.get("celex")}
     since = (now.date() - dt.timedelta(days=CBAM_DAYS)).isoformat()
     try:
+        old_days = int((prev or {}).get("cbamDays") or CBAM_OLD_DAYS)
+    except (TypeError, ValueError):
+        old_days = CBAM_OLD_DAYS
+    widened_from = (now.date() - dt.timedelta(days=old_days)).isoformat() if not first and CBAM_DAYS > old_days else ""
+    try:
         r = get(SPARQL, params={"query": cbam_query(since), "format": "application/sparql-results+json"}, headers=UA, timeout=180)
         if r.status_code >= 500:
             sleep(RETRY_WAIT)
@@ -683,11 +689,12 @@ def cbam_run(get, now, prev, stamp, sleep):
         kind = cbam_kind(title)
         topics = [ko for rx, ko in CBAM_TOPICS if re.search(rx, title, re.I)]
         url = EURLEX + celex
+        base = first or bool(widened_from and date < widened_from)
         recs[celex] = {"celex": celex, "date": date, "title": title[:400], "kind": kind, "topics": topics, "url": url, "firstSeen": stamp,
-                       "number": number_of(title, celex), "baseline": first}
-        if first:
+                       "number": number_of(title, celex), "baseline": base}
+        if base:
             continue
-        text = (f"EU 관보 CBAM(탄소국경조정) {kind}: {number_of(title, celex)} 「{title[:300]}」({date})"
+        text = (f"EU 관보 CBAM(탄소국경조정) {kind}: {number_of(title, celex)} 「{title[:300]}」(문서 날짜 {date} — 채택일, 관보 게재일 아님)"
                 + (f" · 제목 낱말 풀이: {' · '.join(topics)}" if topics else "")
                 + " (철강·알루미늄 수출에 걸리는 규칙 — 적용 시점·대상 품목·한국 탄소 가격 공제 여부는 본문 확인)")
         events.append({"id": f"eucbam:{celex}", "kind": f"EU 관보 CBAM({kind})", "tier": "C" if kind == "정정" else "B", "company": "", "companies": [],
@@ -1118,7 +1125,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, fast=False):
         fast_state["fastDocs"] = [d for d in extra if d["celex"] not in set(seen)][-50:]   # 본문이 아직 없던 것 — 다음 실행에 다시 더한다
     return {"schema": SCHEMA, "generatedAt": stamp, "status": check["status"], "checks": [check], "baselineAt": prev.get("baselineAt") or stamp, "kindRules": KIND_RULES,
             **fast_state, "seen": seen[-800:], "records": kept, "events": events[-60:], "fresh": fresh, "skipped": skipped,
-            "history": history[-300:], "historyAt": history_at, "proceedings": procs, "mergers": mergers, "cbam": cbam,
+            "history": history[-300:], "historyAt": history_at, "proceedings": procs, "mergers": mergers, "cbam": cbam, "cbamDays": CBAM_DAYS,
             "rules": ["EU 관보의 무역구제 규정·공고(유럽연합 출판청 목록, 최근 21일). 제목에 Korea가 든 출입 업종 품목과, 본문에 출입처 이름이 나온 확정·잠정 관세 규정만.",
                       "출입처 해외 법인(포스코 베트남 등)이 수출자로 나온 규정은 그 나라산 조치다 — 한국산 조치가 아니다.",
                       "세율은 본문 제1조에서 출입처 이름 뒤 첫 % 값을 자동으로 읽은 것 — 기사 전 원문 표 대조. 첫 실행은 기준선.",
@@ -1159,7 +1166,8 @@ def main():
              f" · 적재된 올해 법령 번호 최대 {(f.get('maxAct') or {}).get('num')}(알림 {(f.get('maxAct') or {}).get('at')})"
              f" · 식별자 앞붙이(항목 수) {((f.get('diag') or {}).get('ids') or {}).get('prefixes')} · CELEX 없는 항목 {((f.get('diag') or {}).get('ids') or {}).get('noCelex')}"
              f" · 식별자 꼴 {((f.get('diag') or {}).get('ids') or {}).get('shapes')} · UPDATE 한 쪽 {(f.get('diag') or {}).get('update')}"
-             + (f"({f['error']})" if f.get("error") else "") if f else ""))
+             + (f"({f['error']})" if f.get("error") else "") if f else "")
+          + f" · CBAM 목록 {len(doc.get('cbam') or [])}건(채택일 최근 {doc.get('cbamDays')}일 창, 이번 새 알림 {sum(1 for e in doc.get('events') or [] if e.get('cbam') and e.get('detectedAt') == doc.get('generatedAt'))})")
     if a.dry_run or not token:
         if not token and not a.dry_run:
             print("::warning title=eu-trade-defence-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")

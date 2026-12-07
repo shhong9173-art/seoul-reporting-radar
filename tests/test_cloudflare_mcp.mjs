@@ -9931,7 +9931,7 @@ test('EU CBAM(12-07): 관보 CBAM 법령은 radar_today B·보도 대조 CBAM/�
   const title = 'Commission Delegated Regulation (EU) 2026/2700 amending Regulation (EU) 2023/956 as regards default values and verification';
   const doc = { schema: 'eu_trade_defence/v1', generatedAt: now, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17 }], records: [],
     cbam: [{ celex: '32026R2700', date: '2026-12-03', title, kind: '위임규정', topics: ['기본값(내재 배출량)', '검증·검증기관'], number: '2026/2700',
-      url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R2700', firstSeen: now, baseline: false }],
+      url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R2700', firstSeen: now, baseline: false }], cbamDays: 60,
     events: [{ id: 'eucbam:32026R2700', kind: 'EU 관보 CBAM(위임규정)', tier: 'B', company: '', companies: [], product: 'CBAM', number: '2026/2700', date: '2026-12-03',
       korea: false, cbam: true, url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R2700',
       text: `EU 관보 CBAM(탄소국경조정) 위임규정: 2026/2700 「${title}」(2026-12-03) · 제목 낱말 풀이: 기본값(내재 배출량) · 검증·검증기관`, detectedAt: now }] };
@@ -9944,7 +9944,8 @@ test('EU CBAM(12-07): 관보 CBAM 법령은 radar_today B·보도 대조 CBAM/�
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
     body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [], events: [] }) }), opts.env, {})).status, 200);
   const t = (await call('trade_remedies', { section: 'eu' }, opts)).text;
-  assert.match(t, /\[EU 관보 CBAM\(탄소국경조정\) · 제목에 CBAM 규정\(2023\/956\)이 든 법령·공고, 최근 30일 목록\] 1건\n- 2026-12-03 · 위임규정 · 2026\/2700 · 「Commission Delegated Regulation/);
+  // 12-07: 날짜는 채택일 — 수집 창(cbamDays 60)과 '관보 게재는 며칠~몇 주 뒤'를 머리줄에 적는다
+  assert.match(t, /\[EU 관보 CBAM\(탄소국경조정\) · 제목에 CBAM 규정\(2023\/956\)이 든 법령·공고 · 채택일 최근 60일 창으로 모은 목록\(날짜는 채택일, 관보 게재는 며칠~몇 주 뒤\)\] 1건\n- 2026-12-03 · 위임규정 · 2026\/2700 · 「Commission Delegated Regulation/);
   assert.match(t, /제목 낱말 풀이: 기본값\(내재 배출량\) · 검증·검증기관/);
   assert.doesNotMatch((await call('trade_remedies', { section: 'eu', company: '포스코' }, opts)).text, /EU 관보 CBAM/);   // 다른 낱말로 거르면 빈 CBAM 구역은 안 보인다
 });

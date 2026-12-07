@@ -956,7 +956,8 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
   const cbam = (doc.cbam ?? []).filter((r) => matches(q, r.title, r.kind, (r.topics ?? []).join(' '), 'CBAM 탄소국경조정 carbon border'));
   if (!('cbam' in doc) && !q) out.push('\n[EU 관보 CBAM(탄소국경조정)] 아직 수집 전 — 미확인');
   if ('cbam' in doc && (!q || cbam.length)) {
-    out.push(`\n[EU 관보 CBAM(탄소국경조정) · 제목에 CBAM 규정(2023/956)이 든 법령·공고, 최근 30일 목록] ${cbam.length}건`);
+    // 12-07: 날짜는 채택일(관보 게재일 아님) — 2026/2498은 11-05 채택·11-16 게재. 수집 창은 채택일 최근 cbamDays일(60)
+    out.push(`\n[EU 관보 CBAM(탄소국경조정) · 제목에 CBAM 규정(2023/956)이 든 법령·공고 · 채택일 최근 ${doc.cbamDays ?? 30}일 창으로 모은 목록(날짜는 채택일, 관보 게재는 며칠~몇 주 뒤)] ${cbam.length}건`);
     for (const r of cbam.slice(0, limit)) {
       out.push(`- ${r.baseline ? '[기준선] ' : ''}${r.date} · ${r.kind} · ${r.number ?? r.celex} · 「${String(r.title).slice(0, 260)}」${(r.topics ?? []).length ? ` · 제목 낱말 풀이: ${r.topics.join(' · ')}` : ''}`);
       out.push(`   원문: ${r.url}`);
