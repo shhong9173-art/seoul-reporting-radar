@@ -240,6 +240,19 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         finally:
             gc.get=orig
         self.assertEqual([(r["sourceName"],r["beatCompanies"]) for r in rows],[("Clarksville Now",["고려아연"])])
+        # 12-07: 버지니아 체서피크 현지 매체(WHRO·Virginia Business)도 받는다 — 제목은 형식 예시
+        xml_va=("<rss><channel>"
+                f"<item><title>LS GreenLink tower work continues in Chesapeake - WHRO Public Media</title><link>https://news.google.com/rss/articles/h</link><pubDate>{now}</pubDate>"
+                "<description>LS GreenLink Chesapeake</description><source url=\"https://www.whro.org\">WHRO Public Media</source></item>"
+                f"<item><title>LS GreenLink adds jobs at Chesapeake plant - Virginia Business</title><link>https://news.google.com/rss/articles/i</link><pubDate>{now}</pubDate>"
+                "<description>LS GreenLink jobs</description><source url=\"https://virginiabusiness.com\">Virginia Business</source></item>"
+                "</channel></rss>").encode()
+        try:
+            gc.get=lambda url,timeout=15: xml_va
+            rows_va=gc.parse("출입처·미국 공장(테네시·버지니아)",plant[2])
+        finally:
+            gc.get=orig
+        self.assertEqual([(r["sourceName"],r["beatCompanies"]) for r in rows_va],[("WHRO Public Media",["LS전선"]),("Virginia Business",["LS전선"])])
         # 12-07: 지역 행사·기부 기사는 뺀다(공장 소식 아님) — 'investment' 낱말로 B에 오를 수 있었다
         xml2=("<rss><channel>"
               f"<item><title>HMGMA honors Veterans Day with $10,000 investment in Heroes MAKE America Program - Bryan County News</title><link>https://news.google.com/rss/articles/e</link><pubDate>{now}</pubDate>"

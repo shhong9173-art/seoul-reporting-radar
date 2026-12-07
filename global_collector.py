@@ -76,7 +76,8 @@ US_LOCAL_OK = re.compile(r"louisiana illuminator|the advocate|nola\.com|times-pi
                          r"georgia recorder|\bthe current\b|atlanta business chronicle|daily citizen-news|daily tribune news|lagrange daily news|\bwrbl\b|capitol beat|"
                          r"\bal\.com\b|montgomery advertiser|\bwsfa\b|alabama daily news|alabama reflector|yellowhammer|opelika-auburn news|birmingham business journal|"
                          r"tennessean|leaf-chronicle|clarksville ?now|clarksville online|tennessee lookout|\bwkrn\b|\bwaka\b|\bwsmv\b|daily memphian|commercial appeal|"
-                         r"virginian-pilot|\bwavy\b|\bwtkr\b|houston chronicle|"
+                         # 12-07: 버지니아 체서피크(LS전선 LS GreenLink 공장)를 자주 쓰는 공영방송 WHRO·주 경제지·주 정책 매체·노퍽 방송 WVEC(13NewsNow)
+                         r"virginian-pilot|\bwavy\b|\bwtkr\b|\bwhro\b|virginia business|virginia mercury|13newsnow|\bwvec\b|cardinal news|houston chronicle|"
                          r"steel market update|assembly magazine|bond buyer|inside climate news|insideclimate|\bgrist\b|e&e news", re.I)
 
 # 12-07: 미국 공장 현지 보도 가운데 지역 행사·기부 기사(공장 소식이 아님) — 'HMGMA honors Veterans Day with $10,000 investment in …'처럼
