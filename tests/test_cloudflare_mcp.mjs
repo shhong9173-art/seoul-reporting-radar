@@ -5732,7 +5732,7 @@ test('EU 관보 무역구제(11-19 기자 "다음발전해"): 포스코 베트�
   const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const title = 'Commission Implementing Regulation (EU) 2026/2547 of 13 November 2026 imposing a definitive anti-dumping duty on imports of certain cold-rolled flat steel products originating in India, Japan, Taiwan, Türkiye and Vietnam';
   const url = 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R2547';
-  await post('eu-trade-defence', { schema: 'eu_trade_defence/v1', generatedAt: now, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 18 }],
+  await post('eu-trade-defence', { schema: 'eu_trade_defence/v1', generatedAt: now, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 18, newest: '2026-12-01' }],
     records: [{ id: 'euoj:32026R2547', celex: '32026R2547', number: '2026/2547', date: '2026-11-13', title, product: 'cold-rolled flat steel products', kind: '확정 관세', korea: false, companies: ['포스코'],
       rates: [{ company: '포스코', exporter: 'POSCO VIETNAM CO., LTD', rate: '16.0%', code: '88GO' }], snippets: ['(11) POSCO VIETNAM Co., Ltd, Ho Chi Minh City (‘POSVIET’) and Tatmetal … alleged that the evidence of PMS included in the complaint with respect to Vietnam was insufficient.'],
       url, tier: 'A', firstSeen: now, isNew: true, baseline: false },
@@ -5754,7 +5754,7 @@ test('EU 관보 무역구제(11-19 기자 "다음발전해"): 포스코 베트�
   assert.deepEqual([ck.who, ck.terms, ck.must], ['포스코', ['EU', '반덤핑'], ['냉연']]);
   assert.match((await call('scoop_desk', {}, opts)).text, /- A · [^\n]* · 해외 무역구제·규제 문서\(출입처·한국 정부 이름\) · 포스코\n   EU 관보 무역구제 — 확정 관세: 2026\/2547/);
   const t = (await call('trade_remedies', { section: 'eu' }, opts)).text;
-  assert.match(t, /\[EU 관보 무역구제 · 한국산 출입 업종 품목·출입처가 수출자로 나온 규정 · 확인 [^\]]+\] 2건 · 원천 EU 관보\(Cellar SPARQL\) ok\(최근 21일 무역구제 문서 18건\)\n- A \[신규\] · 2026-11-13 · 확정 관세 · 2026\/2547 · 「Commission Implementing Regulation[^\n]*」\n   본문에 출입처: 포스코 — 제목에 한국 없음\(출입처 해외 법인이 수출자일 수 있다\)\n   제1조 세율: POSCO VIETNAM CO\., LTD 16\.0%\(88GO\)\n   본문 대목: "\(11\) POSCO VIETNAM/);
+  assert.match(t, /\[EU 관보 무역구제 · 한국산 출입 업종 품목·출입처가 수출자로 나온 규정 · 확인 [^\]]+\] 2건 · 원천 EU 관보\(Cellar SPARQL\) ok\(최근 21일 무역구제 문서 18건\) · 목록의 가장 새 문서 12-01\(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤 관보는 아직 못 봄, 0건 아님\)\n- A \[신규\] · 2026-11-13 · 확정 관세 · 2026\/2547 · 「Commission Implementing Regulation[^\n]*」\n   본문에 출입처: 포스코 — 제목에 한국 없음\(출입처 해외 법인이 수출자일 수 있다\)\n   제1조 세율: POSCO VIETNAM CO\., LTD 16\.0%\(88GO\)\n   본문 대목: "\(11\) POSCO VIETNAM/);
   assert.match(t, /- B \[기준선\] · 2026-10-23 · 수입 등록 · 2026\/2345 · 한국산 · 「/);
   assert.doesNotMatch(t, /\[영국 정부 무역구제 고시/);                                       // section=eu에는 EU만
   assert.match((await call('trade_remedies', {}, opts)).text, /\[EU 관보 무역구제 · /);       // 전체 보기에도
