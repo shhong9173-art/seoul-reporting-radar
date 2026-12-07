@@ -4297,6 +4297,12 @@ test('수집 상태(12-08): 관보 확인 화면으로 일부가 된 미국 관�
     checks: [{ source: '미국 관보', status: 'partial', returned: 18, error: '본문 관보 자동 접속 확인 화면(자동 접속으로 봄 — 넘지 않음) — 이번 실행은 본문 읽기 멈춤, 다음 실행에 이어 읽음' }] }) }), opts.env, {});
   const rt = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-07T15:10:00Z') })).text;
   assert.match(rt, /무역구제: 일부 실패 1건\(미국 관보 — 관보가 자동 접속 확인 화면을 띄움\(넘지 않음 · 저장된 세율 그대로 · 다음 실행에 이어 읽음\)\)/);
+  // 12-08: 연결이 끊겨 일부만 못 읽은 것(EU 관보 01:10 'CBAM 목록 HTTPSConnectionPool(host=…')
+  await worker.fetch(new Request(ORIGIN + '/ingest/eu-trade-defence', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'eu_trade_defence/v1', generatedAt: at, status: 'partial', records: [], events: [],
+    checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'partial', returned: 15, error: "CBAM 목록 HTTPSConnectionPool(host='publication" }] }) }), opts.env, {});
+  const rt2 = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-07T15:10:00Z') })).text;
+  assert.match(rt2, /EU 관보 무역구제: 일부 실패 1건\(EU 관보\(Cellar SPARQL\) — 원천 서버 연결 끊김\(CBAM 목록\) · 다음 실행에 다시\)/);
 });
 
 test('미국 관보 판정 보도 대조(12-07): 세율 표에 직접 줄이 있는 회사(개별 조사)를 비선정 회사보다 먼저 — 유정용 강관 예비', async () => {
