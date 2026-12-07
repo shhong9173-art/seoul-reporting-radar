@@ -170,6 +170,50 @@ def q_report(uuid, client, registrant, q, posted, income=None, expenses=None, ty
     return f
 
 
+def act(desc, *ents):
+    return {"general_issue_code": "TRD", "general_issue_code_display": "Trade (domestic/foreign)", "description": desc,
+            "government_entities": [{"name": n} for n in ents]}
+
+
+class NewIssues(unittest.TestCase):
+    def test_bill_numbers(self):
+        self.assertEqual(w.bill_keys("H.R. 8730/S. 4429, Connected Vehicle Security Act of 2026; H.R.1 One Big Beautiful Bill; H. Res. 12"),
+                         {"HR 8730", "S 4429", "HR 1", "HRES 12"})
+        self.assertEqual(w.bill_keys("Section 232 tariffs; U.S. 2026 trade policy; S. 3 short"), set())
+        self.assertEqual(w.bill_label("HR 8730"), "H.R. 8730")
+
+    def test_previous_quarter_comparison(self):
+        q3 = q_report("q3", "HYUNDAI MOTOR COMPANY", "HMG WASHINGTON DC, LLC", "Q3", "2026-10-20", income="50000.00")
+        q3["lobbying_activities"] = [act("H.R. 1 tax provisions; Section 232", "U.S. SENATE", "Commerce, Dept of (DOC)")]
+        keys = w.issue_keys_of([q3], [2026])
+        self.assertEqual(keys, {"hmg washington dc llc|hyundai motor company|2026Q3": {"bills": ["HR 1"], "entities": ["Commerce, Dept of (DOC)", "U.S. SENATE"]}})
+        q4 = q_report("q4", "Hyundai Motor Company", "HMG Washington DC, LLC", "Q4", "2027-01-20", income="60000.00")
+        q4["lobbying_activities"] = [act("H.R. 1; H.R. 8730/S. 4429 Connected Vehicle Security Act", "U.S. SENATE", "Transportation, Dept of (DOT)")]
+        self.assertEqual(w.new_issues(q4, keys), {"bills": ["HR 8730", "S 4429"], "entities": ["Transportation, Dept of (DOT)"]})
+        q1 = q_report("q1", "HYUNDAI MOTOR COMPANY", "HMG WASHINGTON DC, LLC", "Q1", "2027-04-20", year=2027)
+        self.assertIsNone(w.new_issues(q1, keys))                                   # 앞 분기(2026 Q4) 열쇠 없음 — 견주지 않는다
+        self.assertEqual(w.prev_slot("a|b|2027Q1"), "a|b|2026Q4")
+
+    def test_run_marks_new_bill_reports_a(self):
+        q4 = q_report("q4", "HYUNDAI MOTOR COMPANY", "HMG WASHINGTON DC, LLC", "Q4", "2027-01-20", income="60000.00")
+        q4["lobbying_activities"] = [act("H.R. 1; H.R. 8730/S. 4429 Connected Vehicle Security Act", "U.S. SENATE")]
+        same = q_report("q4b", "HYUNDAI MOTOR COMPANY", "STEPTOE LLP", "Q4", "2027-01-20", income="20000.00")
+        same["lobbying_activities"] = [act("H.R. 1", "U.S. SENATE")]
+        prev = {"seen": ["lda:x"], "items": [], "issueKeys": {
+            "hmg washington dc llc|hyundai motor company|2026Q3": {"bills": ["HR 1"], "entities": ["U.S. SENATE"]},
+            "steptoe llp|hyundai motor company|2026Q3": {"bills": ["HR 1"], "entities": ["U.S. SENATE"]}},
+            "totals": {"2027": {}}, "totalsAt": "2027-01-21T08:00:00+09:00"}
+        now = dt.datetime(2027, 1, 21, 9, 0, tzinfo=w.KST)
+        doc = w.run(now, prev, get=fake({"Hyundai": [q4, same]}), sleep=lambda s: None)
+        it = {x["id"]: x for x in doc["items"]}
+        a, b = it["lda:q4"], it["lda:q4b"]
+        self.assertEqual((a["tier"], a["newIssues"]["bills"]), ("A", ["HR 8730", "S 4429"]))
+        self.assertIn("지난 분기 보고에 없던 법안 H.R. 8730, S. 4429", a["text"])
+        self.assertEqual(b["tier"], "B")
+        self.assertIn("지난 분기 보고와 법안·접촉 기관 같음", b["text"])
+        self.assertIn("hmg washington dc llc|hyundai motor company|2026Q3", doc["issueKeys"])   # 앞 분기 열쇠는 이어서 둔다
+
+
 class Totals(unittest.TestCase):
     def test_self_filed_expenses_replace_outside_income_and_amendments_supersede(self):
         rows = [

@@ -149,6 +149,84 @@ def usd(n):
 GROUP_REGISTRANT = re.compile(r"\bHMG\b|Hyundai|\bKia\b|Hanwha|\bPOSCO\b|\bLG\b|\bSK\b|Lotte|Doosan|\bLS\b|Korea Zinc|Hankook|Kumho|SeAH", re.I)
 
 
+# ---------- 지난 분기에 없던 쟁점(12-07, 다음 분기 보고 마감 2027-01-20용) ----------
+# 분기 보고(LD-2)의 '구체 쟁점'에 처음 적힌 법안 번호와 처음 적힌 접촉 기관은 '○○, 美 의회에 △△법 로비 착수'의 근거다(토요경제 12-03 [단독]은 새 등록).
+# 같은 등록자·고객의 바로 앞 분기 보고(연간 합계용으로 읽는 그해 분기 보고 목록)와 견준다 — 앞 분기 보고가 저장에 없으면 견주지 않는다.
+BILL = re.compile(r"(?<![\w.])(H\.?\s?J\.?\s?Res|S\.?\s?J\.?\s?Res|H\.?\s?Res|S\.?\s?Res|H\.?\s?R|S)\.?\s?(\d{1,5})\b", re.I)
+ISSUE_KEEP_YEARS = 2
+
+
+def bill_keys(text):
+    """'H.R. 8730'·'H.R.8730'·'S. 4429'·'H. Res. 12' → {'HR 8730', 'S 4429', 'HRES 12'}."""
+    out = set()
+    for m in BILL.finditer(text or ""):
+        kind = re.sub(r"[\s.]", "", m.group(1)).upper()
+        n = int(m.group(2))
+        if kind == "S" and n < 10:
+            continue   # 'S. 1'처럼 짧은 것은 문장 속 다른 뜻일 때가 많다
+        out.add(f"{kind} {n}")
+    return out
+
+
+def bill_label(k):
+    kind, n = k.split(" ")
+    return {"HR": "H.R.", "S": "S.", "HRES": "H.Res.", "SRES": "S.Res.", "HJRES": "H.J.Res.", "SJRES": "S.J.Res."}.get(kind, kind) + f" {n}"
+
+
+def norm_party(name):
+    return re.sub(r"[^a-z0-9]+", " ", str(name or "").lower()).strip()
+
+
+def issue_of(f):
+    """신고 하나의 (법안 열쇠, 접촉 기관) — 구체 쟁점 글 전체에서."""
+    acts = [a for a in f.get("lobbying_activities") or [] if isinstance(a, dict)]
+    bills = bill_keys(" ".join(str(a.get("description") or "") for a in acts))
+    ents = {str((g or {}).get("name") or "").strip() for a in acts for g in a.get("government_entities") or [] if isinstance(g, dict) and (g or {}).get("name")}
+    return bills, ents
+
+
+def issue_slot(f):
+    q = quarter_of(f)
+    reg = norm_party((f.get("registrant") or {}).get("name"))
+    cli = norm_party((f.get("client") or {}).get("name"))
+    return f"{reg}|{cli}|{f.get('filing_year')}{q}" if q and reg and cli else None
+
+
+def issue_keys_of(filings, years):
+    """그해 분기 보고들 → {등록자|고객|연도분기: {bills, entities}} (정정 보고는 합친다)."""
+    out = {}
+    for f in filings:
+        if not isinstance(f, dict) or str(f.get("filing_year")) not in {str(y) for y in years}:
+            continue
+        kind, _ = kind_of(f)
+        slot = issue_slot(f)
+        if not slot or kind.startswith("새 등록") or kind == "종료":
+            continue
+        bills, ents = issue_of(f)
+        v = out.setdefault(slot, {"bills": set(), "entities": set()})
+        v["bills"] |= bills
+        v["entities"] |= ents
+    return {k: {"bills": sorted(v["bills"]), "entities": sorted(v["entities"])} for k, v in out.items()}
+
+
+def prev_slot(slot):
+    head, yq = slot.rsplit("|", 1)
+    y, q = int(yq[:4]), int(yq[-1])
+    return f"{head}|{y - 1}Q4" if q == 1 else f"{head}|{y}Q{q - 1}"
+
+
+def new_issues(f, keys):
+    """앞 분기 보고와 견준 새 법안·새 접촉 기관. 앞 분기 보고가 없으면 None."""
+    slot = issue_slot(f)
+    if not slot or not keys:
+        return None
+    before = keys.get(prev_slot(slot))
+    if before is None:
+        return None
+    bills, ents = issue_of(f)
+    return {"bills": sorted(bills - set(before.get("bills") or [])), "entities": sorted(ents - set(before.get("entities") or []))}
+
+
 def event_text(r):
     own = not r["selfFiled"] and bool(GROUP_REGISTRANT.search(r.get("registrant") or ""))
     who = r["client"] if r["selfFiled"] else f"{r['client']} ← {'등록자(같은 그룹 대관 법인)' if own else '로비 회사'} {r['registrant']}"
@@ -168,6 +246,13 @@ def event_text(r):
         bits.append(f"구체 쟁점 «{r['descriptions'][0][:220]}»")
     if r.get("entities"):
         bits.append("접촉 기관 " + ", ".join(r["entities"][:4]))
+    ni = r.get("newIssues")
+    if ni and (ni.get("bills") or ni.get("entities")):
+        parts = ([f"법안 {', '.join(bill_label(b) for b in ni['bills'][:4])}"] if ni.get("bills") else []) + \
+                ([f"접촉 기관 {', '.join(ni['entities'][:3])}"] if ni.get("entities") else [])
+        bits.append("지난 분기 보고에 없던 " + " · ".join(parts))
+    elif ni is not None and r["kind"].startswith("분기"):
+        bits.append("지난 분기 보고와 법안·접촉 기관 같음")
     if r.get("foreign"):
         bits.append("외국 지배 법인 " + ", ".join(r["foreign"][:2]))
     if r.get("effective") and r["kind"] in ("새 등록(LD-1)", "종료"):
@@ -285,7 +370,9 @@ def totals_due(prev, now):
 
 
 def annual_totals(get, sleep, now, key=None):
-    """올해·지난해 분기 보고 금액(출입처별). 반환 (totals, checks). 질의가 하나라도 실패하면 그 해는 '일부'로 적는다."""
+    """올해·지난해 분기 보고 금액(출입처별). 반환 (totals, checks). 질의가 하나라도 실패하면 그 해는 '일부'로 적는다.
+    읽은 분기 보고의 법안·접촉 기관 열쇠는 annual_totals.issue_keys에 둔다(지난 분기 비교용)."""
+    annual_totals.issue_keys = {}
     headers = dict(UA)
     if key:
         headers["Authorization"] = f"Token {key}"
@@ -318,6 +405,7 @@ def annual_totals(get, sleep, now, key=None):
                 url = nxt if str(nxt or "").startswith("https://lda.gov/") else None
         checks.append({"source": f"LDA 연간 합계 {y}", "status": "ok" if not failed else "partial", "returned": len(got[y]),
                        **({"error": f"질의 {failed}개 실패"} if failed else {})})
+    annual_totals.issue_keys = issue_keys_of([f for y in years for f in got[y]], years)
     return {str(y): totals_of(got[y], y) for y in years}, checks
 
 
@@ -364,6 +452,13 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, key=None):
             r["company"] = beat
             r["baseline"] = first and r["posted"] < recent_from
             r["firstSeen"] = stamp
+            if r["kind"].startswith("분기"):
+                ni = new_issues(f, prev.get("issueKeys"))
+                if ni is not None:
+                    r["newIssues"] = ni
+                    if ni["bills"] and r["tier"] != "A":
+                        r["tier"] = "A"   # 처음 적힌 법안 — '△△법 로비 착수'
+                        r["tierWhy"] = "지난 분기 보고에 없던 법안"
             r["text"] = event_text(r)
             items[r["id"]] = r
             if not r["baseline"]:
@@ -378,13 +473,18 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, key=None):
         return {**prev, "schema": SCHEMA, "generatedAt": stamp, "status": "failed", "checks": checks, "stale": True, "fresh": 0}
     kept = sorted(items.values(), key=lambda x: (x.get("posted") or "", x["id"]), reverse=True)[:300]
     totals, totals_at = prev.get("totals"), prev.get("totalsAt")
+    issue_keys = dict(prev.get("issueKeys") or {})
     if ok and totals_due(prev, now) and not any("429" in str(c.get("error")) for c in checks):
         t, tchecks = annual_totals(get, sleep, now, key)
         checks += tchecks
         if t is not None and all(c["status"] == "ok" for c in tchecks):
             totals, totals_at = t, stamp   # 일부만 읽은 합계로 지난 합계를 덮지 않는다
+        # 쟁점 열쇠는 읽은 만큼 더한다(앞 분기 비교용 — 일부만 읽어도 있는 칸은 맞다)
+        issue_keys.update(annual_totals.issue_keys or {})
+        floor = str(now.year - ISSUE_KEEP_YEARS)
+        issue_keys = {k: v for k, v in issue_keys.items() if k.rsplit("|", 1)[-1][:4] >= floor}
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "baselineAt": prev.get("baselineAt") or stamp,
-            **({"totals": totals, "totalsAt": totals_at} if totals else {}),
+            **({"totals": totals, "totalsAt": totals_at} if totals else {}), **({"issueKeys": issue_keys} if issue_keys else {}),
             "windowDays": WINDOW_DAYS, "items": kept, "seen": sorted(seen)[-3000:], "fresh": fresh, "unordered": unordered,
             "rules": ["연방 로비공개법(LDA) 공개 신고(LDA.gov API). 새 등록(LD-1)은 로비 회사 고용·자체 로비 시작, 분기 보고(LD-2)는 금액·쟁점·접촉 기관.",
                       "금액은 신고 구간값(로비 회사 수입 또는 자체 지출) — 실제 지출 총액과 다를 수 있다. 쟁점 설명은 신고자가 쓴 글.",
