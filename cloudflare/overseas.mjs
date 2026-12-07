@@ -272,7 +272,7 @@ export function investeeSection(ctx, doc, q, onlyNew, limit) {
   const c = doc.investeeCounts ?? {};
   const bad = checks.filter((x) => x.status !== 'ok');
   const ev = (doc.investeeEvents ?? []).filter((e) => (!onlyNew || e.isNew) && matches(q, (e.companies ?? []).join(' '), e.name, e.text));
-  const out = [`\n[출입처 출자 영국 법인 상태 · DART 출자 현황 → Companies House · 출자 목록 ${String(doc.investeeRefreshed ?? '').slice(0, 10) || '미확인'} 기준] 찾는 이름 ${c.listed ?? inv.length}곳${c.base ? `(영국식 ${(c.listed ?? inv.length) - c.base} · 다른 나라 출자 법인의 본이름 ${c.base} — 같은 이름 영국 법인)` : ''} · 이름 일치 ${c.matched ?? 0}곳 지켜봄 · 못 찾음 ${c.none ?? 0} · 동명 여럿 ${c.ambiguous ?? 0} · 찾기 대기 ${c.pending ?? 0} · 최근 120일 사건 ${ev.length}건`,
+  const out = [`\n[출입처 출자 영국 법인 상태 · DART 출자 현황 → Companies House · 출자 목록 ${String(doc.investeeRefreshed ?? '').slice(0, 10) || '미확인'} 기준] 찾는 이름 ${c.listed ?? inv.length}곳${c.base ? `(영국식 ${(c.listed ?? inv.length) - c.base} · 다른 나라 출자 법인의 본이름 ${c.base} — 같은 이름 영국 법인)` : ''} · 이름 일치 ${c.matched ?? 0}곳 지켜봄 · 못 찾음 ${c.none ?? 0} · 동명 여럿 ${c.ambiguous ?? 0}${c.namesake ? ` · 동명 남의 회사(지배 주주가 다른 계열) ${c.namesake}` : ''} · 찾기 대기 ${c.pending ?? 0} · 최근 120일 사건 ${ev.length}건`,
     `원천: ${checks.length - bad.length}/${checks.length} 정상${bad.length ? `(미확인 — 0건 아님: ${bad.slice(0, 3).map((x) => `${x.source}(${x.error ?? x.status})`).join(', ')})` : ''}`,
     '규칙: 이름 일치로 찾은 영국 법인 — 같은 법인인지 등기 원문(주소·임원·설립일)으로 확인. 본이름 일치(예: 출자 법인 ENVISICS, INC. ↔ 영국 ENVISICS LTD)는 자회사·관계사인지 주주·임원으로 확인. 지분율·장부가액은 정기보고서 표 값(단위는 보고서 표 머리). 처음 본 법인의 지난 상태·서류는 기준선(14일 안은 새 항목).'];
   for (const e of ev.slice(0, limit)) {
