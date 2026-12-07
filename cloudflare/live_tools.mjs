@@ -329,6 +329,8 @@ const ALLOWED_SUFFIXES = [
   'www.mof.go.jp',
   // 11-30: 이날 더한 무역구제 감시 원천(말레이시아 MITI·사우디 GAFT·대만 관무서·멕시코 관보 SIDOF·브라질 정부 누리집)만 — 나라 도메인 전체는 열지 않는다
   'traderemedies.miti.gov.my', 'gaft.gov.sa', 'web.customs.gov.tw', 'sidof.segob.gob.mx', 'www.gov.br',
+  // 12-07: 중국 상무부 무역구제조사국(cn-trade-remedy 감시 원천)만 — www.mofcom.gov.cn은 robots.txt가 모든 로봇을 막아 열지 않는다
+  'trb.mofcom.gov.cn',
   // direct-beat company and IR sites
   'hyundai.com', 'kia.com', 'mobis.com', 'hyundai-wia.com', 'hlmando.com', 'gm-korea.co.kr', 'kg-mobility.com',
   'renault.co.kr', 'mercedes-benz.co.kr', 'bmw.co.kr', 'volkswagen.co.kr', 'audi.co.kr', 'honda.co.kr',
