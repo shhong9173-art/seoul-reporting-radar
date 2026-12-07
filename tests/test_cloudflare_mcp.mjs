@@ -9848,3 +9848,17 @@ test('미국 관보 다른 나라산 사건(12-07): 출입처 해외 법인이 �
   assert.match(t, /- \[신규\] 2026-10-25 · 예비 판정 · 다른 나라산\(본문에 출입처 해외 법인 — 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님\) · Crystalline/);
   assert.match(t, /- \[기준선\] 2026-09-20 · 예비 판정 · 다른 나라산/);
 });
+
+test('다가오는 미국 판정 일정(12-07): 다른 나라산 사건의 출입처 해외 법인은 한국산 조치가 아니라고 적는다', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [], events: [], federalRegister: [],
+      usAhead: [{ case: 't:crystalline silicon photovoltaic cells:2025-2026', kind: 'final', date: '2026-12-20', how: '법정 시한(게재일+120일, 연장 최대 180일)',
+        quote: '19 U.S.C. 1675(a)(3)(A) — 최종 결과는 예비 결과 게재일부터 120일 안', statutory: true, pub: '2026-08-22',
+        title: 'Crystalline Silicon Photovoltaic Cells, Whether or Not Assembled Into Modules, From Malaysia: Preliminary Results of Antidumping Duty Administrative Review; 2025-2026',
+        url: 'https://www.federalregister.gov/d/2026-31001', doc: 'fr:2026-31001', named: ['한화솔루션'], beat: true, third: true }] }) }), opts.env, {})).status, 200);
+  const t = (await call('trade_remedies', { section: 'ahead' }, opts)).text;
+  assert.match(t, /- 2026-12-20 · 미국 상무부 · 최종 판정·결과 시한\(법정 — 연장 최대 180일\) · Crystalline Silicon Photovoltaic Cells, Whether or Not[^\n]*… From Malaysia \(2025-2026\)/);   // 긴 품목 이름은 줄이고 원산지는 남긴다
+  assert.match(t, /다른 나라산 사건 본문 속 출입처\(해외 법인\) 이름 — 한국산 조치 아님, 역할은 원문 확인/);
+});

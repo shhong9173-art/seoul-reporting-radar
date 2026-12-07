@@ -805,7 +805,8 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         wants_rates = results and ("rateTable" not in row or stale_rates)   # 세율 규칙 전에 읽은 고시도 한 번 다시 읽는다
         # 정정 고시 규칙(11-15) 전에 읽어 둔 정정 고시도 한 번 다시 읽는다
         wants_fix = results and bool(CORRECTION.search(title)) and "correction" not in row and not (row.get("rateTable") or {}).get("rates")
-        wants_sched = in_title and (row.get("schedule") or {}).get("v") != SCHED_RULES   # 11-20 일정 규칙 전에 읽은 고시도 한 번 다시 읽는다
+        # 12-07: 다른 나라산 사건(출입처 해외 법인)의 판정 시한도 일정에 — 말레이시아 태양광 행정재심 최종 시한 등
+        wants_sched = (in_title or is_third) and (row.get("schedule") or {}).get("v") != SCHED_RULES   # 11-20 일정 규칙 전에 읽은 고시도 한 번 다시 읽는다
         if ("named" not in row or wants_memo or wants_rates or wants_fix or wants_sched) and x.get("raw_text_url") and (pre is not None or (budget > 0 and not throttled)):
             if pre is not None:
                 body, err = pre, None
@@ -819,7 +820,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 if stale_rates:
                     row.pop("prior", None)
                 lines = text_lines(body)
-                if in_title and row.get("date"):
+                if (in_title or is_third) and row.get("date"):
                     row["schedule"] = {"v": SCHED_RULES, "items": schedule_items(lines, str(row["date"])[:10], title, agency)}
                 row["named"] = named_companies(lines)
                 topics = memo_topics(lines)
@@ -969,7 +970,8 @@ def case_key(row):
     # 행정재심은 같은 사건 번호에 해마다 기간이 다르다('…Review; 2024-2025') — 기간까지 붙여 다른 해 판정과 섞지 않는다
     per = re.search(r";\s*(20\d\d(?:\s*[-–]\s*20\d\d)?)\s*(?:;\s*Correction)?\s*$", row.get("title") or "")
     tail = ":" + re.sub(r"\s", "", per.group(1)) if per else ""
-    ds = sorted(d for d in row.get("dockets") or [] if re.match(r"[AC]-580-\d{3}|731-TA-\d+|701-TA-\d+", d))
+    # 12-07: 다른 나라산 사건(말레이시아 A-557-…·베트남 A-552-…)도 사건 번호로 — 품목 이름만 보면 나라가 다른 같은 품목 사건이 섞인다
+    ds = sorted(d for d in row.get("dockets") or [] if re.match(r"[AC]-\d{3}-\d{3}|731-TA-\d+|701-TA-\d+", d))
     if ds:
         return ds[0] + tail
     m = re.match(r"(?:Certain\s+)?(.+?)\s+(?:From|from)\b", row.get("title") or "")
@@ -982,7 +984,7 @@ def us_ahead(rows, previous, today):
     items = {f"{x.get('case')}|{x.get('kind')}": x for x in previous or [] if isinstance(x, dict) and x.get("case")}
     done = {}
     for r in sorted(rows, key=lambda r: str(r.get("date") or "")):
-        if not r.get("koreaInTitle"):
+        if not r.get("koreaInTitle") and not r.get("thirdCountry"):
             continue
         ck = case_key(r)
         title = r.get("title") or ""
@@ -997,7 +999,8 @@ def us_ahead(rows, previous, today):
             if old and str(old.get("pub") or "") > str(r.get("date") or ""):
                 continue
             items[key] = {**it, "case": ck, "pub": r.get("date"), "title": title[:220], "url": r.get("url"), "doc": r.get("id"),
-                          "named": [n.get("company") if isinstance(n, dict) else n for n in r.get("named") or []][:6], "beat": bool(r.get("beatProduct") or r.get("named"))}
+                          "named": [n.get("company") if isinstance(n, dict) else n for n in r.get("named") or []][:6], "beat": bool(r.get("beatProduct") or r.get("named")),
+                          **({"third": True} if r.get("thirdCountry") else {})}
     out = []
     for key, it in items.items():
         if key in done and str(done[key]) >= str(it.get("pub") or ""):

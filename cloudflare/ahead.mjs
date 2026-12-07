@@ -113,10 +113,19 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
     const per = t.match(/;\s*(20\d\d(?:-20\d\d)?)\s*$/)?.[1];
     const [head, ...rest] = t.includes(':') ? t.split(':') : t.split(';');
     const stage = rest.join(':').replace(/;\s*20\d\d(?:-20\d\d)?\s*$/, '').replace(/;.*$/, '').trim();
+    // 12-07: 긴 품목 이름을 90자로 자르면 원산지('From Malaysia')가 잘렸다 — 다른 나라산 사건은 나라가 핵심이라 품목 쪽을 줄인다
+    const short = (h) => {
+      const v = h.trim();
+      const m = v.match(/^(.*?)\s+(From\s+.+)$/);
+      if (v.length <= 90 || !m) return v.slice(0, 90);
+      const room = Math.max(20, 90 - m[2].length - 2);
+      return `${m[1].slice(0, room).trimEnd()}… ${m[2]}`.slice(0, 120);
+    };
     out.push({ date: it.date, country: '미국', agency: itc ? 'ITC' : '상무부', src: 'us', beat: Boolean(it.beat),
       what: `${US_KO[it.kind] ?? it.kind}${it.extended ? `(연장 추정 — 법정 120일 ${it.first} 지나도록 판정 고시 없음, 법정 최대 180일)` : it.statutory ? '(법정 — 연장 최대 180일)' : ''}`,
-      title: `${head.trim().slice(0, 90)}${per ? ` (${per})` : ''}${stage ? ` · ${stage.slice(0, 70)}` : ''}(관보 ${it.pub})`,
-      who: it.named ?? [], whoNote: (it.named ?? []).length ? '관보 본문 속 출입처 이름' : '',
+      title: `${short(head)}${per ? ` (${per})` : ''}${stage ? ` · ${stage.slice(0, 70)}` : ''}(관보 ${it.pub})`,
+      // 12-07 다른 나라산 사건(제목에 한국 없음): 본문에 출입처 해외 법인 이름 — 한국산 조치 아님
+      who: it.named ?? [], whoNote: (it.named ?? []).length ? (it.third ? '다른 나라산 사건 본문 속 출입처(해외 법인) 이름 — 한국산 조치 아님, 역할은 원문 확인' : '관보 본문 속 출입처 이름') : '',
       basis: `${it.how} — "${String(it.quote ?? '').slice(0, 200)}"`, url: it.url ?? '' });
     // 11-21: ITC 표결 날짜는 관보에 없다(Sunshine Act 공고가 2026-06 뒤 관보에 0건, usitc.gov 일정표 403). 원심 조사(LTFV·상계 판정)의
     // 상무부 최종 시한이 있으면 ITC 최종 피해 판정의 법정 시한을 덧붙인다 — 상무부 최종 긍정 판정 뒤 45일 안(19 U.S.C. 1673d(b)(2)·1671d(b)(2)).
