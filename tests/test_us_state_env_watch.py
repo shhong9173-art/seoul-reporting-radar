@@ -350,6 +350,7 @@ VMRC_ROBOTS = "User-agent: *\nDisallow: /cgi-bin/\n"
 VMRC_CAL_HTML = ('<ul><li>Nov 2026 – <a href="\\Notices\\2026\\HM_PN_11-17-2026.shtm">Habitat Notice</a></li>'
                  '<li><a href="https://mrc.virginia.gov/%5CCommission_Agendas%5Cca20261117.shtm">VMRC Final Agenda</a></li>'
                  '<li><a href="\\Commission_Briefing_Packets\\2026\\2026-11-17-Briefing-Packet.pdf">VMRC Briefing Packet</a></li>'
+                 '<li>Oct 2026 – <a href="https://mrc.virginia.gov/%5CCommission_Minutes%5CVMRC_FINAL_minutes_10-27-2026.pdf">VMRC Final Minutes</a></li>'
                  '<li>Jun 2026 – <a href="\\Notices\\2026\\HM_PN_06-23-2026.shtm">Habitat Notice</a></li></ul>')
 VMRC_PLAIN = ('<p><strong>VMRC #2025-2641, Colonial Pipeline Company.</strong></p><p>Pursuant to Chapter 12 of Title 28.2 of the Code of Virginia, '
               'you are hereby notified that a public hearing will be held to consider an application to perform ongoing maintenance of an existing pipeline.</p>')
@@ -422,7 +423,10 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
         if url == w.VMRC_CAL:
             return R(200, vmrc_cal)
         if url.startswith(w.VMRC_SITE + "/"):
-            return R(200, (vmrc_docs or {}).get(url.rsplit("/", 1)[1], VMRC_PLAIN))
+            name = url.rsplit("/", 1)[1]
+            if name.endswith(".pdf"):
+                return R(200, content=b"%PDF-vmrc:" + name.encode(), ctype="application/pdf")
+            return R(200, (vmrc_docs or {}).get(name, VMRC_PLAIN))
         for k, _, u, _ in w.WARN_PAGES:
             if url == u:
                 page = {"alwarn": alwarn, "tnwarn": tnwarn, "cawarn": cawarn}.get(k, gawarn)   # 탐색 원천(12-07 테스트에서 붙이는 가상 주)은 gawarn 인자
@@ -1284,6 +1288,7 @@ class VirginiaMrc(unittest.TestCase):
         links = w.vmrc_links(VMRC_CAL_HTML)
         self.assertEqual(links, [("https://mrc.virginia.gov/Notices/2026/HM_PN_11-17-2026.shtm", "습지·수면 허가 공청회 공고", "2026-11-17"),
                                  ("https://mrc.virginia.gov/Commission_Agendas/ca20261117.shtm", "위원회 안건", "2026-11-17"),
+                                 ("https://mrc.virginia.gov/Commission_Minutes/VMRC_FINAL_minutes_10-27-2026.pdf", "위원회 회의록(의결)", "2026-10-27"),
                                  ("https://mrc.virginia.gov/Notices/2026/HM_PN_06-23-2026.shtm", "습지·수면 허가 공청회 공고", "2026-06-23")])
         rows, n = w.vmrc_rows(VMRC_NOTICE)
         self.assertEqual(n, 2)
@@ -1306,7 +1311,7 @@ class VirginiaMrc(unittest.TestCase):
         self.assertEqual(sorted(x["appNo"] for x in rows), ["VMRC #2026-1580", "VMRC #26-1580"])
         self.assertTrue(all(x.get("baseline") for x in rows))               # 회의 11-17 — 14일 넘어 기준선
         self.assertFalse([e for e in doc["events"] if e["id"].startswith("vamrc:")])
-        self.assertEqual(len(doc["seen"]["vamrc"]), 3)                      # 6-23 공고는 120일 밖 — 열지 않고 본 것으로
+        self.assertEqual(len(doc["seen"]["vamrc"]), 4)                      # 6-23 공고는 120일 밖 — 열지 않고 본 것으로(10-27 회의록은 기준선)
         cal2 = VMRC_CAL_HTML.replace("<ul>", '<ul><li><a href="\\Notices\\2026\\HM_PN_12-01-2026.shtm">Habitat Notice</a></li>')
         get2, calls2 = fake({"pa1026-1"}, vmrc_cal=cal2, vmrc_docs={"HM_PN_12-01-2026.shtm": VMRC_NOTICE.replace("2026-1580", "2026-1702")})
         doc2 = w.run(self.NOW + dt.timedelta(hours=24), doc, get=get2, sleep=lambda s: None)
@@ -1334,9 +1339,23 @@ class VirginiaMrc(unittest.TestCase):
         w.va_mrc(self.NOW, set(), fake({"pa1026-1"}, vmrc_robots="User-agent: *\nCrawl-delay: 8\n")[0], waits.append, True)
         self.assertIn(8.0, waits)                                           # 요청 간격을 따른다
 
+    def test_final_minutes_pdf_rows(self):
+        """12-07: 최종 회의록 PDF의 출입처 대목과 VMRC 번호(형식 예시 — 실제 회의록 아님)."""
+        minutes = ("2C. LS GREENLINK USA, INC., #26-1580, requests authorization to construct a 1,200-foot by 80-foot open-pile pier ... "
+                   "Motion to approve the project as recommended by staff carried 8-0. 2D. KINDER MORGAN, #24-1931, approved.")
+        cal = '<a href="https://mrc.virginia.gov/%5CCommission_Minutes%5CVMRC_FINAL_minutes_11-17-2026.pdf">VMRC Final Minutes</a>'
+        get, _ = fake({"pa1026-1"}, vmrc_cal=cal)
+        with mock.patch.object(w, "pdf_text", lambda content: minutes if content.startswith(b"%PDF-vmrc:") else ""):
+            rows, got, check = w.va_mrc(self.NOW, set(), get, lambda s: None, False)
+        self.assertEqual((check["status"], check["returned"]), ("ok", 2))
+        self.assertEqual([(x["id"], x["company"], x["appNo"], x["agenda"]) for x in rows],
+                         [("vamrc:26-1580:2026-11-17", "LS전선", "VMRC #26-1580", "위원회 회의록(의결)")])
+        self.assertIn("carried 8-0", rows[0]["reason"])
+
     def test_document_without_numbers_leaves_a_hint_not_a_failure(self):
         get, _ = fake({"pa1026-1"}, vmrc_docs={"HM_PN_11-17-2026.shtm": "<html><body>moved</body></html>", "ca20261117.shtm": VMRC_AGENDA})
-        rows, got, check = w.va_mrc(self.NOW, set(), get, lambda s: None, False)
+        with mock.patch.object(w, "pdf_text", lambda content: "2D. KINDER MORGAN, #24-1931, approved."):   # 10-27 회의록 PDF
+            rows, got, check = w.va_mrc(self.NOW, set(), get, lambda s: None, False)
         self.assertEqual((check["status"], check["hint"]), ("ok", "VMRC 번호 0개 문서 1개(HM_PN_11-17-2026.shtm)"))
 
 

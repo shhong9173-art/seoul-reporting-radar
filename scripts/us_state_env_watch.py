@@ -1136,8 +1136,10 @@ def la_coastal(get):
 VMRC_SITE = "https://mrc.virginia.gov"
 VMRC_CAL = VMRC_SITE + "/calendar.shtm"
 # 일정 화면 링크는 '\\Notices\\2026\\HM_PN_09-22-2026.shtm'·'%5CCommission_Agendas%5Cca20261027.shtm'처럼 역슬래시로 적혀 있다
-VMRC_LINK = re.compile(r'href=["\']([^"\']*?(?:Notices(?:%5C|\\|/)+\d{4}(?:%5C|\\|/)+HM_PN_(\d{2})-(\d{2})-(\d{4})|'
-                       r'Commission_Agendas(?:%5C|\\|/)+ca(\d{4})(\d{2})(\d{2}))\.shtm)["\']', re.I)
+# 12-07: 위원회 최종 회의록(VMRC_FINAL_minutes_MM-DD-YYYY.pdf)도 — 허가 신청이 의결(승인·조건부 승인·거부)된 기록
+VMRC_LINK = re.compile(r'href=["\']([^"\']*?(?:(?:Notices(?:%5C|\\|/)+\d{4}(?:%5C|\\|/)+HM_PN_(\d{2})-(\d{2})-(\d{4})|'
+                       r'Commission_Agendas(?:%5C|\\|/)+ca(\d{4})(\d{2})(\d{2}))\.shtm|'
+                       r'Commission_Minutes(?:%5C|\\|/)+VMRC_FINAL_minutes_(\d{2})-(\d{2})-(\d{4})\.pdf))["\']', re.I)
 VMRC_NO = re.compile(r"#\s*(\d{2}(?:\d{2})?-\d{3,4})\b")
 VMRC_MAX = 3
 VMRC_RECENT_DAYS = 120
@@ -1170,11 +1172,12 @@ def robots_allows(get, site, paths):
 
 
 def vmrc_links(page):
-    """일정 화면 → [(주소, 종류, 날짜)] 최근 것부터. 습지 공청회 공고(HM_PN)와 위원회 최종 안건(caYYYYMMDD)만."""
+    """일정 화면 → [(주소, 종류, 날짜)] 최근 것부터. 습지 공청회 공고(HM_PN)·위원회 최종 안건(caYYYYMMDD)·최종 회의록(PDF)."""
     out = {}
-    for href, m1, d1, y1, y2, m2, d2 in VMRC_LINK.findall(page or ""):
+    for href, m1, d1, y1, y2, m2, d2, m3, d3, y3 in VMRC_LINK.findall(page or ""):
         path = re.sub(r"/{2,}", "/", "/" + html.unescape(href).replace("%5C", "/").replace("%5c", "/").replace("\\", "/").split("mrc.virginia.gov", 1)[-1].lstrip("/"))
-        day, kind = (f"{y1}-{m1}-{d1}", "습지·수면 허가 공청회 공고") if y1 else (f"{y2}-{m2}-{d2}", "위원회 안건")
+        day, kind = ((f"{y1}-{m1}-{d1}", "습지·수면 허가 공청회 공고") if y1 else (f"{y2}-{m2}-{d2}", "위원회 안건") if y2
+                     else (f"{y3}-{m3}-{d3}", "위원회 회의록(의결)"))
         out.setdefault(VMRC_SITE + path, (kind, day))
     return sorted(((u, k, d) for u, (k, d) in out.items()), key=lambda x: x[2], reverse=True)
 
@@ -1241,7 +1244,18 @@ def va_mrc(now, seen, get, sleep, first):
             d = get(u, headers=UA, timeout=60)
             if d.status_code != 200:
                 raise RuntimeError(f"HTTP {d.status_code}")
-            found, n = vmrc_rows(d.text)
+            if u.lower().endswith(".pdf"):   # 회의록 PDF — 글에서 출입처 대목(앞뒤 180자)과 그 안의 VMRC 번호
+                if not d.content[:5].startswith(b"%PDF"):
+                    raise RuntimeError("PDF 아님")
+                try:
+                    text = pdf_text(d.content)
+                except Exception:  # noqa: BLE001
+                    text = ""
+                n = len(set(VMRC_NO.findall(text)))
+                found = [{"company": x["company"], "no": (VMRC_NO.search(x["snippet"]) or [None, None])[1], "text": x["snippet"][:900],
+                          "applicant": "회의록 대목"} for x in bc_rows(text, beat=BEAT)]
+            else:
+                found, n = vmrc_rows(d.text)
             numbers += n
             if not n:
                 shapeless.append(u.rsplit("/", 1)[-1])
