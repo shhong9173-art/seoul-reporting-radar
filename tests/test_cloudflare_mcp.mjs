@@ -4289,6 +4289,16 @@ test('무역구제 기사 포인트(11-08): 결정문 쟁점 한국어 풀이·�
   assert.equal(tradePoint({ title: 'Some Notice', stage: '개시' }), '');
 });
 
+test('수집 상태(12-08): 관보 확인 화면으로 일부가 된 미국 관보는 이유를 붙인다 — 우리 쪽 고장 아님', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-08T00:06:00+09:00';
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: at, quotas: [], events: [], federalRegister: [],
+    checks: [{ source: '미국 관보', status: 'partial', returned: 18, error: '본문 관보 자동 접속 확인 화면(자동 접속으로 봄 — 넘지 않음) — 이번 실행은 본문 읽기 멈춤, 다음 실행에 이어 읽음' }] }) }), opts.env, {});
+  const rt = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-07T15:10:00Z') })).text;
+  assert.match(rt, /무역구제: 일부 실패 1건\(미국 관보 — 관보가 자동 접속 확인 화면을 띄움\(넘지 않음 · 저장된 세율 그대로 · 다음 실행에 이어 읽음\)\)/);
+});
+
 test('미국 관보 판정 보도 대조(12-07): 세율 표에 직접 줄이 있는 회사(개별 조사)를 비선정 회사보다 먼저 — 유정용 강관 예비', async () => {
   const opts = PRIVATE();
   const at = '2026-12-07T23:37:00+09:00';

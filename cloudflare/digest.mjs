@@ -2709,7 +2709,10 @@ function health(ctx, docs) {
     // 12-01: 같은 질의 묶음(원천 이름 첫 낱말이 같은 것 — '공장등록 HL만도'·'공장등록 한국지엠' …)이 셋 넘게 실패하면 한 덩어리로 세고
     // 오류 종류별 수를 적는다(아침 '일부 실패 54건(공장등록 에이치엘만도, 공장등록 HL만도, 공장등록 한국지엠 외 51곳)'은 제공기관 응답 없음
     // ReadTimeout 31·실행 시간 상한 23이었는데 이름 세 개만 보였다). 연속 실패 표시가 붙는 원천은 따로 둔다
-    const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}`;
+    // 12-08: 관보 확인 화면·호출 제한으로 '일부'가 된 것은 우리 쪽 고장이 아니다 — 이유를 짧게 붙인다(00:06 '일부 실패 1건(미국 관보)'만 보였다)
+    const why = (c) => (/자동 접속 확인 화면/.test(String(c.error ?? '')) ? ' — 관보가 자동 접속 확인 화면을 띄움(넘지 않음 · 저장된 세율 그대로 · 다음 실행에 이어 읽음)'
+      : /HTTP 429/.test(String(c.error ?? '')) && c.status === 'partial' ? ' — 호출 제한(HTTP 429) · 다음 실행에 이어 읽음' : '');
+    const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? '' : why(c)}`;
     const head = (c) => String(c.source ?? '').split(' ')[0];
     const bunch = new Map();
     for (const c of shown) if (!streakNote(c) && String(c.source ?? '').includes(' ')) bunch.set(head(c), [...(bunch.get(head(c)) ?? []), c]);
