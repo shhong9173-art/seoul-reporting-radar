@@ -282,12 +282,40 @@ def event_of(e, stamp):
             "url": e["url"], "text": event_text(e), "detectedAt": stamp}
 
 
-def robots_check(get):
+class _Relayed:
+    def __init__(self, status, text):
+        self.status_code, self.text, self.encoding = status, text or "", "utf-8"
+
+
+def fetcher(get, relay_token=None, relay=None, used=None):
+    """직접 GET, 연결 자체가 안 되면(ConnectionError·시간 초과) Worker 중계(정해진 호스트만, private_store.relay)로 한 번 더.
+    12-07 첫 실행: GitHub 실행기에서 robots.txt가 ConnectionError(11-30 탐침 때도 같음) — 첫 화면은 열렸다. 403·챌린지는 중계하지 않는다(HTTP 응답은 그대로)."""
+    def fetch(url, timeout=60):
+        try:
+            return get(url, headers=UA, timeout=timeout)
+        except Exception as ex:  # noqa: BLE001
+            if not relay_token or type(ex).__name__ not in ("ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout", "SSLError", "ChunkedEncodingError"):
+                raise
+            if relay is None:
+                import private_store
+                rel = private_store.relay
+            else:
+                rel = relay
+            status, text, err = rel(url, relay_token)
+            if used is not None:
+                used.append(url)
+            if not status:
+                raise RuntimeError(f"{type(ex).__name__}·{err}") from ex
+            return _Relayed(status, text)
+    return fetch
+
+
+def robots_check(fetch):
     """(허용 여부, 오류). 4xx는 robots.txt 없음 = 허용(RFC 9309), 5xx·연결 실패는 이번 실행 건너뜀."""
     try:
-        r = get(ROBOTS, headers=UA, timeout=30)
+        r = fetch(ROBOTS, timeout=30)
     except Exception as ex:  # noqa: BLE001
-        return None, f"robots.txt {type(ex).__name__}"
+        return None, f"robots.txt {str(ex)[:40] if isinstance(ex, RuntimeError) else type(ex).__name__}"
     if 400 <= r.status_code < 500:
         return True, None
     if r.status_code != 200:
@@ -295,10 +323,12 @@ def robots_check(get):
     return robots_ok(r.text), None
 
 
-def run(now, previous=None, *, get=None, sleep=time.sleep):
+def run(now, previous=None, *, get=None, sleep=time.sleep, relay_token=None, relay=None):
     if get is None:
         import requests
         get = requests.get
+    relayed = []
+    fetch = fetcher(get, relay_token, relay, relayed)
     stamp = now.isoformat(timespec="seconds")
     prev = previous or {}
     first = "seen" not in prev
@@ -307,14 +337,14 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
     keep_from = (now - dt.timedelta(days=EVENT_DAYS)).isoformat()
     events = [e for e in prev.get("events") or [] if isinstance(e, dict) and str(e.get("detectedAt", "")) >= keep_from]
     check = {"source": "중국 상무부 무역구제조사국 공고", "url": HOME, "status": "ok", "returned": 0}
-    allowed, err = robots_check(get)
+    allowed, err = robots_check(fetch)
     if allowed is not True:
-        check.update(status="failed", error=err or "robots.txt가 막음 — 읽지 않음")
+        check.update(status="failed", error=err or "robots.txt가 막음 — 읽지 않음", **({"relayed": len(relayed)} if relayed else {}))
         base = {**prev} if prev else {"entries": [], "events": [], "seen": []}
         return {**base, "schema": SCHEMA, "generatedAt": stamp, "status": "failed", "checks": [check], "stale": bool(prev), "fresh": 0}
     sleep(PAUSE)
     try:
-        r = get(HOME, headers=UA, timeout=60)
+        r = fetch(HOME)
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
         r.encoding = "utf-8"
@@ -338,7 +368,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
         budget -= 1
         sleep(PAUSE)
         try:
-            d = get(x["url"], headers=UA, timeout=60)
+            d = fetch(x["url"])
             if d.status_code != 200:
                 raise RuntimeError(f"HTTP {d.status_code}")
             d.encoding = "utf-8"
@@ -368,6 +398,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
     if errors:
         check["detailErrors"] = errors[:3]
     check["detailPending"] = pending
+    if relayed:
+        check["relayed"] = len(relayed)   # 직접 연결이 안 돼 중계로 읽은 요청 수(robots.txt 포함)
     status = "ok" if not errors else "partial"
     kept = sorted(entries.values(), key=lambda v: (v.get("detail") or {}).get("issued") or v.get("date") or "", reverse=True)[:KEEP_ENTRIES]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": [check], "baselineAt": prev.get("baselineAt") or stamp,
@@ -392,12 +424,12 @@ def main():
         except private_store.StoreError as e:
             print(f"::warning title=cn-trade-remedy-state::이전 상태 조회 실패({e}) — 이번에는 저장하지 않는다(기준선을 다시 잡지 않으려고)")
             return 0
-    doc = run(now, previous)
+    doc = run(now, previous, relay_token=token or None)
     c = doc["checks"][0]
     # 공개 로그에는 건수만(품목·업체·세율은 찍지 않는다)
     print(f"::notice title=cn-trade-remedy::상태 {doc['status']} · 첫 화면 공고 {c.get('returned', 0)}줄"
           f"{' · 오류 ' + c['error'] if c.get('error') else ''} · 저장 {len(doc.get('entries') or [])} · 이번 새 공고 {doc.get('fresh', 0)}"
-          f" · 못 읽음 {c.get('detailPending', 0)}")
+          f" · 못 읽음 {c.get('detailPending', 0)}{' · 중계 ' + str(c['relayed']) + '건' if c.get('relayed') else ''}")
     if a.dry_run or not token:
         if not token and not a.dry_run:
             print("::warning title=cn-trade-remedy-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")

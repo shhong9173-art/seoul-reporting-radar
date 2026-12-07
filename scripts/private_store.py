@@ -119,7 +119,8 @@ def put(name, doc, token, *, post=None, get=None, sleep=None):
     return status
 
 
-RELAY_HOSTS = {"www.industry.gov.au", "www.dgtr.gov.in", "www.gov.br", "air.gaepd.org"}   # 12-06 조지아 대기 허가 발급 목록
+RELAY_HOSTS = {"www.industry.gov.au", "www.dgtr.gov.in", "www.gov.br", "air.gaepd.org",   # 12-06 조지아 대기 허가 발급 목록
+               "trb.mofcom.gov.cn"}   # 12-07 중국 상무부 무역구제조사국: GitHub에서 robots.txt ConnectionError(첫 화면은 열림) — 직접 연결 실패 때만
 
 
 def relay(url, token, *, get=None, timeout=40):

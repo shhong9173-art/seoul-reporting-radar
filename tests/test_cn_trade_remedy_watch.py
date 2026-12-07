@@ -172,6 +172,32 @@ class Run(unittest.TestCase):
         down = w.run(NOW + dt.timedelta(hours=5), first, get=fake(pages, robots=ConnectionError("x")), sleep=lambda s: None)
         self.assertEqual((down["status"], down["checks"][0]["error"], down["stale"]), ("failed", "robots.txt ConnectionError", True))
 
+    def test_connection_error_goes_through_the_worker_relay_12_07(self):
+        # 12-07 첫 실행(GitHub): robots.txt ConnectionError — 첫 화면은 직접 열린다. 연결 실패만 중계, HTTP 응답(403 등)은 그대로
+        pages = site(li("64eeb9fe1fb948c0a3c4e326421eea08", PPS_T, "2026-11-30"), details={"64eeb9fe1fb948c0a3c4e326421eea08": PPS})
+        calls = []
+
+        def relay(url, token):
+            calls.append((url, token))
+            return (404, None, "원 사이트 HTTP 404(중계)") if url == w.ROBOTS else (200, pages[url], None)
+        doc = w.run(NOW, None, get=fake(pages, robots=ConnectionError("reset")), sleep=lambda s: None, relay_token="t" * 20, relay=relay)
+        self.assertEqual((doc["status"], doc["fresh"], doc["checks"][0]["relayed"], calls), ("ok", 1, 1, [(w.ROBOTS, "t" * 20)]))
+        # 중계도 안 되면 robots.txt 확인 못 함 — 읽지 않는다
+        down = w.run(NOW, None, get=fake(pages, robots=ConnectionError("reset")), sleep=lambda s: None, relay_token="t" * 20,
+                     relay=lambda url, token: (0, None, "중계 ReadTimeout"))
+        self.assertEqual((down["status"], down["checks"][0]["error"]), ("failed", "robots.txt ConnectionError·중계 ReadTimeout"))
+        # 중계 열쇠가 없으면 예전처럼 실패만
+        self.assertEqual(w.run(NOW, None, get=fake(pages, robots=ConnectionError("reset")), sleep=lambda s: None)["checks"][0]["error"], "robots.txt ConnectionError")
+        # 403은 중계하지 않는다(우회 안 함) — robots.txt 4xx는 '없음'으로 허용이지만 첫 화면 403은 실패
+        blocked = dict(pages)
+        blocked[w.HOME] = None
+        def get403(url, headers=None, timeout=None):
+            if url == w.HOME:
+                return R(403, "Forbidden")
+            return fake(pages)(url, headers, timeout)
+        r403 = w.run(NOW, None, get=get403, sleep=lambda s: None, relay_token="t" * 20, relay=lambda u, t: self.fail("relay"))
+        self.assertEqual((r403["status"], r403["checks"][0]["error"]), ("failed", "HTTP 403"))
+
     def test_unread_notice_is_tried_again(self):
         pages = site(li("64eeb9fe1fb948c0a3c4e326421eea08", PPS_T, "2026-11-30"), details={"64eeb9fe1fb948c0a3c4e326421eea08": TimeoutError("t")})
         doc = w.run(NOW, None, get=fake(pages), sleep=lambda s: None)
