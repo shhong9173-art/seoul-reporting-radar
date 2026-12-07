@@ -64,6 +64,9 @@ CZ_LABEL = "체코 환경영향평가 정보시스템(CENIA) 최근 변경 목�
 CZ_PAGES = 4
 CZ_DETAIL_MAX = 20
 CZ_PAUSE = 2.0
+# 12-07 되찾기 실행(#1509 push): 상세 20건 중 앞 10건을 읽은 뒤 10건이 잇달아 실패했다 — 사이트가 연달아 오는 요청을 막았을 수 있다.
+# 상세가 두 번 잇달아 실패하면 그 실행에서는 더 묻지 않고(나머지는 넘긴 변경으로 다음 실행에) 실패 까닭 하나를 확인 줄에 남긴다.
+CZ_FAIL_STREAK = 2
 CZ_SEEN_MAX = 3000
 CZ_CODE = r"[A-Z]{2,4}\d{1,5}[A-Z]?"
 CZ_ROW_START = re.compile(r'<td style="font-weight: bold;">\s*(' + CZ_CODE + r")\s*</td>")
@@ -619,8 +622,9 @@ def czechia(now, prev, get, sleep, stamp):
     pending = {k: v for k, v in pending.items() if k not in {x["code"] for x in rows}}
     if catch_up:
         check["catchUp"] = True
+    streak = 0
     for x in todo:
-        if read >= CZ_DETAIL_MAX:
+        if read >= CZ_DETAIL_MAX or streak >= CZ_FAIL_STREAK:
             check["deferred"] += 1   # 다음 실행에
             pending[x["code"]] = x["changeKey"]
             continue
@@ -630,10 +634,15 @@ def czechia(now, prev, get, sleep, stamp):
             d = get(CZ_DETAIL.format(code=x["code"]), headers=UA, timeout=40)
             if d.status_code != 200:
                 raise RuntimeError(f"HTTP {d.status_code}")
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
             check["errors"] += 1   # 다음 실행에 다시(본 것으로 적지 않는다)
+            check.setdefault("errorSample", (str(e) or type(e).__name__)[:60])
             pending[x["code"]] = x["changeKey"]
+            streak += 1
+            if streak >= CZ_FAIL_STREAK:
+                check["stoppedAfterFails"] = True
             continue
+        streak = 0
         check["read"] += 1
         seen[x["code"]] = x["changeKey"]
         det = czech_detail(d.text)
@@ -869,7 +878,9 @@ def main():
     print(f"::notice title=eu-site-permits-cz::{z['source']} {z['status']} · 최근 변경 {z['listed']}건({z['pages']}쪽) · 변경 시각 읽음 {z.get('dated', 0)}"
           f"{' · 시각 꼴 ' + repr(z['dateSample']) if z.get('dateSample') else ''} · 새 변경 {z['new']} · 상세 읽음 {z['read']}"
           f" · 출입처 {z['beat']} · 다음 실행으로 {z['deferred']} · 상세 실패 {z['errors']} · 넘긴 변경 남음 {z.get('pending', 0)}"
-          + (" · 옛 저장본 되찾기(끝 쪽까지)" if z.get("catchUp") else "") + (f" · {z['error']}" if z.get("error") else ""))
+          + (" · 옛 저장본 되찾기(끝 쪽까지)" if z.get("catchUp") else "")
+          + (f" · 상세 실패 까닭 {z['errorSample']}" if z.get("errorSample") else "")
+          + (" · 잇단 실패로 이번 상세 멈춤" if z.get("stoppedAfterFails") else "") + (f" · {z['error']}" if z.get("error") else ""))
     hz = doc["checks"][2]
     print(f"::notice title=eu-site-permits-hu::{hz['source']} {hz['status']} · 결과 {hz['listed']}건({hz['pages']}쪽) · 새 공고 {hz['new']}"
           + (f" · {hz['error']}" if hz.get("error") else ""))

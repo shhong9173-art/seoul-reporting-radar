@@ -494,6 +494,19 @@ class CzechTest(unittest.TestCase):
         self.assertTrue(third["checks"][1].get("catchUp"))
         self.assertEqual(sorted(u.split("EIA_")[1].split("?")[0] for u in calls if "/detail/" in u), ["JHC3", "JHC4"])
 
+    def test_two_failed_details_in_a_row_stop_this_run_and_keep_the_rest_12_07(self):
+        # 12-07 되찾기 실행: 10건 읽은 뒤 10건이 잇달아 실패 — 두 번 잇달아 실패하면 그 실행은 더 묻지 않는다
+        row = lambda code, last: cz_row(code, f"Projekt {code}", "Krajský úřad Jihočeského kraje", last, "Notification")  # noqa: E731
+        page = cz_page(*[row(f"JHC{i}", f"07.12.2026 0{i}:00") for i in range(1, 6)])
+        det = {"JHC1": cz_detail("JHC1", "Projekt JHC1", "Obec X", "00000001", ["X"], "Krajský úřad Jihočeského kraje", "Notification"),
+               "JHC2": R(status=503), "JHC3": R(status=503), "JHC4": cz_detail("JHC4", "Projekt JHC4", "Obec X", "00000001", ["X"], "K", "Notification")}
+        get, calls = fake(PAGE, cz={1: page}, czd=det)
+        doc = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)
+        z = doc["checks"][1]
+        asked = sorted(u.split("EIA_")[1].split("?")[0] for u in calls if "/detail/" in u)
+        self.assertEqual(len(asked), 3)                                     # 1건 읽고 2건 잇달아 실패 → 나머지 2건은 안 묻는다
+        self.assertEqual((z["read"], z["errors"], z["deferred"], z["pending"], z["errorSample"], z["stoppedAfterFails"]), (1, 2, 2, 4, "HTTP 503", True))
+
     def test_paging_detail_failure_stale_and_affiliates(self):
         p1 = cz_page(*[cz_row(f"STC{i}", f"Projekt {i}", "Krajský úřad Středočeského kraje", "06.12.2026 10:00", "Notification") for i in range(10)])
         p2 = cz_page(cz_row("MSK2400", "Logistické centrum Nošovice", "Krajský úřad Moravskoslezského kraje", "05.11.2026 08:00", "Notification"),
