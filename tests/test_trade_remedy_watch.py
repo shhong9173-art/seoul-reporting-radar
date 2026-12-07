@@ -1133,6 +1133,21 @@ class PriorCorrection(unittest.TestCase):
         prior2, _, _ = w.prior_rates(row, ["A-580-870"], get=self.fake(title.replace("2023-2024", "2022-2023")), sleep=lambda s: None, budget=6)
         self.assertEqual((prior2["final"]["othersRate"], prior2["final"]["rates"]["현대제철"], "corrected" in prior2["final"]), (19.87, 19.87, False))
 
+    def test_budget_stop_is_not_recorded_as_not_found_12_08(self):
+        row = {"id": "fr:2026-24848", "date": "2026-12-08"}
+        title = "Certain Oil Country Tubular Goods From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024; Correction"
+        self.assertEqual(w.prior_rates(row, ["A-580-870"], get=self.fake(title), sleep=lambda s: None, budget=1), (None, 1, w.PRIOR_LATER))
+        none, used, err = w.prior_rates(row, ["A-580-999"], get=lambda *a, **k: R(body={"results": []}), sleep=lambda s: None, budget=6)
+        self.assertEqual((none, used, err), ({"docket": "A-580-999", "none": True, "complete": True}, 0, None))
+
+    def test_appendix_with_leading_spaces_ends_the_topic_list_12_08(self):
+        pi = ("Appendix I\nList of Topics Discussed in the Preliminary Decision Memorandum\nI.\nII.\nIII.\n\nSummary\nParticular Market Situation\nRecommendation\n\n"
+              "      Appendix II\nReview-Specific Rate Applicable to Companies Not Selected for Individual Review\n1. AJU Besteel Co., Ltd.\n2. Husteel Co., Ltd.\n")
+        self.assertEqual(w.memo_topics(pi), ["II. Particular Market Situation"])
+        stored = ["Summary Background Recommendation Appendix II Review-Specific Rate Applicable to Companies Not Selected for Individual Review",
+                  "1. AJU Besteel Co., Ltd.", "2. Husteel Co., Ltd."]
+        self.assertEqual(w.topic_flags(stored), ([], []))                                # 12-08 화면: '"1. AJU Besteel Co., Ltd." 외 5'
+
     def test_public_inspection_topic_list_is_paired_12_07(self):
         pi = ("Appendix I\nList of Topics Discussed in the Preliminary Decision Memorandum\nI.\nII.\nIII.\n\nSummary\nParticular Market Situation\nRecommendation\n"
               "Appendix II\n1. AJU Besteel Co., Ltd.\n")
@@ -1211,6 +1226,32 @@ class DutyRates(unittest.TestCase):
         again[0]["rateTable"].pop("v")   # 예전 규칙으로 저장된 세율은 다시 읽는다(직전 판정도)
         third, _, read3 = w.federal_register(NOW, {"federalRegister": again}, get=self.fr_get(docs, bodies, calls), sleep=lambda s: None)
         self.assertEqual((read3, third[0]["rateTable"]["v"], third[0]["prior"]["final"]["id"]), (1, w.RATE_RULES, "fr:2026-09691"))
+
+    def test_old_not_found_is_retried_once_and_stale_rereads_are_capped_12_08(self):
+        docs = {"A-580-878": [
+            {"title": CORE_AD_TITLE, "publication_date": "2026-10-08", "document_number": "2026-20698", "raw_text_url": "https://x/full_text/2026-20698.txt"},
+            {"title": "Certain Corrosion-Resistant Steel Products From the Republic of Korea: Final Results and Rescission, in Part, of Antidumping Duty Administrative Review; 2023-2024",
+             "publication_date": "2026-05-14", "document_number": "2026-09691", "html_url": "https://www.federalregister.gov/d/2026-09691", "raw_text_url": "https://x/full_text/2026-09691.txt"}]}
+        bodies = {"2026-20698": CORE_AD_PRELIM, "2026-09691": CORE_AD_FINAL}
+        calls = []
+        rows, _, _ = w.federal_register(NOW, None, get=self.fr_get(docs, bodies, calls), sleep=lambda s: None)
+        old = {**rows[0], "prior": {"docket": "A-580-878", "none": True}}                # 읽기 한도로 '못 찾음'이 된 예전 줄
+        again, _, _ = w.federal_register(NOW, {"federalRegister": [old]}, get=self.fr_get(docs, bodies, calls), sleep=lambda s: None)
+        self.assertEqual(again[0]["prior"]["final"]["id"], "fr:2026-09691")
+        done = {**rows[0], "prior": {"docket": "A-580-878", "none": True, "complete": True}}
+        n = len(calls)
+        kept, _, _ = w.federal_register(NOW, {"federalRegister": [done]}, get=self.fr_get(docs, bodies, calls), sleep=lambda s: None)
+        self.assertEqual((kept[0]["prior"], len(calls) - n), (done["prior"], 1))       # 끝까지 보고 못 찾은 것은 다시 안 본다(목록 한 번뿐)
+        # 세율 규칙을 올린 뒤 저장 고시 다시 읽기는 실행당 STALE_BUDGET건까지
+        stale = {**rows[0], "rateTable": {**rows[0]["rateTable"], "v": 0}}
+        real = w.STALE_BUDGET
+        try:
+            w.STALE_BUDGET = 0
+            n = len(calls)
+            same, _, read = w.federal_register(NOW, {"federalRegister": [stale]}, get=self.fr_get(docs, bodies, calls), sleep=lambda s: None)
+            self.assertEqual((read, same[0]["rateTable"]["v"], len(calls) - n), (0, 0, 1))
+        finally:
+            w.STALE_BUDGET = real
 
     def test_correction_notice_takes_names_and_rates_from_the_corrected_final(self):
         # 실제 문서(11-15 확인): 유정용 강관 2023-2024 최종(91 FR 60583, 9-24) → 정정(91 FR 73528, 게재 11-16, 사전 공개 11-13 08:45)

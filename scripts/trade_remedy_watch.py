@@ -272,6 +272,7 @@ def taric(now, seeds, previous, *, get=None, sleep=time.sleep):
 OMNIBUS = re.compile(r"Initiation of Antidumping and Countervailing Duty Administrative Reviews|Initiation of Five-Year \(Sunset\) Reviews|"
                      r"Notice of Receipt of Complaint|Notice of Institution of Investigation", re.I)
 BODY_BUDGET = 40
+STALE_BUDGET = 8   # 12-08: 세율 규칙(RATE_RULES)을 올린 뒤 저장된 고시 다시 읽기 — 실행당 이만큼만(관보 부담·자동 접속 확인 화면)
 
 
 def stage_of(title):
@@ -341,7 +342,7 @@ def _pair_bare_marks(lines):
             j += 1
         if j - i >= 2:
             k, texts = j, []
-            while k < len(lines) and not BARE_MARK.match(lines[k]) and not TOPIC_START.match(lines[k] + " "):
+            while k < len(lines) and not BARE_MARK.match(lines[k]) and not TOPIC_START.match(lines[k] + " ") and not re.match(r"Appendix\s+[IVX]+\b", lines[k]):
                 texts.append(lines[k])
                 k += 1
             if len(texts) == j - i:
@@ -360,7 +361,8 @@ def memo_topics(text):
     m = TOPICS_HEAD.search(text or "")
     if not m:
         return None
-    seg = re.split(r"\[FR Doc\.|BILLING CODE|\nAppendix I{1,3}\b", text[m.end(): m.end() + 8000])[0]
+    # 12-08: 사전 공개본은 'Appendix II' 앞에 빈칸이 붙어 와 목차 끝을 못 찾고 부록 II(비선정 업체 목록)까지 목차로 읽었다
+    seg = re.split(r"\[FR Doc\.|BILLING CODE|\n[ \t]*Appendix\s+(?:I{1,3}|IV|VI{0,3})\b", text[m.end(): m.end() + 8000])[0]
     items, cur = [], ""
     for ln in _pair_bare_marks([y for y in (re.sub(r"\s+", " ", x).strip() for x in seg.splitlines()) if y]):
         if not ln:
@@ -378,6 +380,9 @@ def memo_topics(text):
 
 def topic_flags(topics):
     """(beat-named topics, unusual topics) — word tests on the appendix text only."""
+    # 12-08: 저장된 목차에 다음 부록(비선정 업체 목록 등)이 섞였으면 'Appendix II…'가 든 항목부터 버린다(본문 다시 안 읽음)
+    cut = next((i for i, t in enumerate(topics) if re.search(r"\bAppendix\s+[IVX]+\b", t)), None)
+    topics = topics[:cut] if cut is not None else topics
     named = [t for t in topics if any(re.search(rx, t, re.I) for _, rx in BEAT_NAMES)]
     # 번호만 있는 항목('I.')은 목차 꼴이 깨진 것 — 흔치 않은 항목으로 세지 않는다(저장된 목차에도 바로 적용)
     unusual = [t for t in topics if re.match(r"(?:Comment \d|\d{1,2}\.|[A-Z]\.)", t) and not BARE_MARK.match(t.strip()) and not COMMON.search(t)]
@@ -627,9 +632,13 @@ def review_period(title):
     return m[-1].replace("–", "-") if m else None
 
 
+PRIOR_LATER = "실행당 읽기 한도 — 다음 실행에 이어 읽음"
+
+
 def prior_rates(row, dockets, *, get, sleep, budget):
-    """같은 사건(docket) 직전 판정의 세율: 최근 최종 판정 하나(그 사이 예비 판정이 있으면 그것도). (prior, 읽은 수, 오류)."""
-    used = 0
+    """같은 사건(docket) 직전 판정의 세율: 최근 최종 판정 하나(그 사이 예비 판정이 있으면 그것도). (prior, 읽은 수, 오류).
+    12-08: 읽기 한도에 걸려 끝까지 못 본 채 못 찾았으면 '못 찾음'으로 남기지 않고 (None, …, PRIOR_LATER) — 다음 실행에 다시 본다."""
+    used, stopped = 0, False
     for docket in dockets[:2]:
         params = [("conditions[docket_id]", docket), ("order", "newest"), ("per_page", "12")]
         for f in ("title", "publication_date", "html_url", "document_number", "raw_text_url"):
@@ -655,6 +664,7 @@ def prior_rates(row, dockets, *, get, sleep, budget):
             if (final and "final" in out) or (not final and ("prelim" in out or "final" in out)):
                 continue
             if used >= budget:
+                stopped = True
                 break
             used += 1
             body, err = get_text(d["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
@@ -680,7 +690,9 @@ def prior_rates(row, dockets, *, get, sleep, budget):
                 break
         if "final" in out or "prelim" in out:
             return out, used, None
-    return {"docket": dockets[0] if dockets else None, "none": True}, used, None
+        if stopped:
+            return None, used, PRIOR_LATER
+    return {"docket": dockets[0] if dockets else None, "none": True, "complete": True}, used, None
 
 
 def rate_change(row):
@@ -873,6 +885,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         return [], type(e).__name__, 0
     prev = {x["id"]: x for x in (previous or {}).get("federalRegister", []) if isinstance(x, dict) and x.get("id")}
     rows, budget, prior_budget, throttled = [], BODY_BUDGET, PRIOR_BUDGET, False
+    stale_left = STALE_BUDGET
     block_seen = []   # 12-07: 호출 제한 대신 확인 화면(FR_BLOCK_ERR)으로 멈췄는지 — 공지 문구용
     listed = list(data.get("results") or [])
     pi_others = [] if third_query else None
@@ -963,7 +976,10 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         results = (in_title or is_third) and bool(RATE_TITLE.search(title))
         itc_vote = in_title and bool(ITC_TITLE.search(title)) and "International Trade Commission" in agency
         wants_memo = (in_title or is_third) and bool(re.search(r"Results|Determination", title)) and "memoTopics" not in row
-        wants_rates = results and ("rateTable" not in row or stale_rates)   # 세율 규칙 전에 읽은 고시도 한 번 다시 읽는다
+        # 세율 규칙 전에 읽은 고시도 한 번 다시 읽는다 — 12-08: 규칙을 올리면 저장된 고시를 한꺼번에 다시 읽어(실행당 본문 40건) 관보가 자동 접속
+        # 확인 화면을 띄웠다. 다시 읽기는 실행당 STALE_BUDGET건까지(새 고시는 그대로 BODY_BUDGET)
+        stale_now = stale_rates and stale_left > 0
+        wants_rates = results and ("rateTable" not in row or stale_now)
         # 정정 고시 규칙(11-15) 전에 읽어 둔 정정 고시도 한 번 다시 읽는다
         wants_fix = results and bool(CORRECTION.search(title)) and "correction" not in row and not (row.get("rateTable") or {}).get("rates")
         # 12-07: 다른 나라산 사건(출입처 해외 법인)의 판정 시한도 일정에 — 말레이시아 태양광 행정재심 최종 시한 등
@@ -978,8 +994,10 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
             if err in ("HTTP 429", FR_BLOCK_ERR):
                 throttled = True   # 관보가 호출을 막으면 이번 실행은 본문·직전 판정 읽기를 멈춘다(다음 실행에 이어 읽음)
                 block_seen += [1] if err == FR_BLOCK_ERR else []
+            if stale_now and "rateTable" in row:
+                stale_left -= 1
             if body is not None:
-                if stale_rates:
+                if stale_now:
                     row.pop("prior", None)
                 lines = text_lines(body)
                 if (in_title or is_third) and row.get("date"):
@@ -1017,11 +1035,14 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
             else:
                 row["priorError"] = perr or "정정 대상 판정을 찾지 못함"   # 다음 실행에 다시 본다
         table = row.get("rateTable") or {}
-        if (table.get("rates") or table.get("othersRate") is not None) and "prior" not in row and dockets and prior_budget > 0 and not throttled:
+        # 12-08: 읽기 한도에 걸려 '못 찾음'으로 남은 예전 줄(complete 표시 없음)은 한 번 다시 본다
+        retry_none = (row.get("prior") or {}).get("none") and not (row.get("prior") or {}).get("complete")
+        if (table.get("rates") or table.get("othersRate") is not None) and ("prior" not in row or retry_none) and dockets and prior_budget > 0 and not throttled:
             prior, used, perr = prior_rates(row, dockets, get=get, sleep=sleep, budget=prior_budget)
             prior_budget -= max(used, 1)
             if prior is not None:
                 row["prior"] = prior
+                row.pop("priorError", None)
             else:
                 row["priorError"] = perr   # 다음 실행에 다시 본다
                 throttled = throttled or "429" in str(perr) or FR_BLOCK_ERR in str(perr)
