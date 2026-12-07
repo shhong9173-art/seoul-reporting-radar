@@ -12,6 +12,8 @@ import { EXCLUDING, companiesIn, entryLabel } from './handled.mjs';
 import { AHEAD_NOTE, aheadLine, foreignAhead } from './ahead.mjs';
 import { naverNews } from './live_tools.mjs';
 
+// 알림 직전 네이버 대조: 사건 낱말에서 뺄 흔한 말(radar_press_check.GENERIC과 같게)
+const QUICK_GENERIC = new Set(['미국', '공장', '계약']);
 // 알림 직전 네이버 대조에 쓰는 이름 — 기사 제목에 실제로 쓰는 이름(첫째가 질의). 보도 대조(scoop_screen ALIASES·PRESS_NAME)와 같게
 const PRESS_NAMES = { '메르세데스-벤츠 코리아': ['벤츠', '메르세데스-벤츠', '메르세데스벤츠', '벤츠코리아'], 메르세데스벤츠코리아: ['벤츠', '메르세데스-벤츠', '메르세데스벤츠', '벤츠코리아'],
   BMW코리아: ['BMW'], 폭스바겐코리아: ['폭스바겐'], 아우디코리아: ['아우디'], 혼다코리아: ['혼다'], 현대차: ['현대차', '현대자동차'], HL만도: ['HL만도', '만도'],
@@ -309,14 +311,23 @@ export async function scoopDesk(ctx, args) {
       // 12-07: 수입차 법인은 기사 제목에 브랜드로 쓴다 — '메르세데스-벤츠 코리아 E'로 찾고 제목에 법인 이름이 없어 '기사 없음'이 됐다
       const names = [...(PRESS_NAMES[r.x.check.who] ?? [r.x.check.who]), ...(r.x.check.aka ?? [])];
       const who = names[0];
-      const word = terms[0];
+      // 12-07 운영: '벤츠 E클래스'로 찾아 「타이어뱅크 '쏨데이' 5번째 1등 당첨자에 벤츠 E클래스」(경품 기사)를 이미 보도됐을 수 있다고 적었다 —
+      // 자동 보도 대조(radar_press_check)처럼 사건 낱말은 흔한 말·지명(차명 등 places)을 뺀 것, 필수 낱말(must)은 제목에 모두 있어야 한다
+      const places = new Set(r.x.check.places ?? []);
+      const ev = terms.filter((t) => t && !QUICK_GENERIC.has(t) && !places.has(t));
+      if (!ev.length) continue;
+      const must = (r.x.check.must ?? []).filter(Boolean);
+      const word = ev[0];
       const itemT = Date.parse(String(r.x.date ?? '').length === 10 ? `${r.x.date}T00:00:00+09:00` : r.x.date ?? '');
       const days = Number.isFinite(itemT) ? Math.min(45, Math.max(14, Math.ceil((nowMs - itemT) / 86400000) + 3)) : 14;
       const res = await naverNews(ctx, `${who} ${word}`, days).catch((e) => ({ status: 'failed', error: e.name, items: [] }));
       if (res.status === 'not_configured' || res.status === 'not_available') continue;
       if (res.status === 'failed') { quick.set(r.x.id, { failed: res.error ?? 'failed' }); continue; }
-      const ws = alts?.[word] ?? [word];
-      const hits = (res.items ?? []).filter((a) => names.some((n) => String(a.title).includes(n)) && ws.some((w) => String(a.title).includes(w)));
+      const has = (title, w0) => (alts?.[w0] ?? [w0]).some((w) => title.includes(w));
+      const hits = (res.items ?? []).filter((a) => {
+        const t = String(a.title);
+        return names.some((n) => t.includes(n)) && ev.some((w) => has(t, w)) && must.every((m) => has(t, m));
+      });
       quick.set(r.x.id, { hits, q: `${who} ${word}`, days });
     }
     const quickHit = (r) => (quick.get(r.x.id)?.hits ?? []).length > 0;
