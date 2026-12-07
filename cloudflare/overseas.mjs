@@ -952,6 +952,17 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
     out.push(`   원문: ${m.stages?.[m.latest]?.url ?? ''}`);
   }
   if (mergers.length) out.push('   검증 상태: EU 관보 공고 제목(자동). 사전 신고는 심사 시작일 뿐 승인 아님 · 승인은 \'이의 없음\' 결정. 계열사(POSCO FLOW·POSCO International 등)는 뺐다. 거래 구조·지분·금액은 회사 확인');
+  // 12-07 EU CBAM(탄소국경조정) 법령·공고 — 철강·알루미늄 수출에 걸리는 규칙(기자가 11-25 2026/2498 K-ETS 공제 인정을 다뤘다)
+  const cbam = (doc.cbam ?? []).filter((r) => matches(q, r.title, r.kind, (r.topics ?? []).join(' '), 'CBAM 탄소국경조정 carbon border'));
+  if (!('cbam' in doc) && !q) out.push('\n[EU 관보 CBAM(탄소국경조정)] 아직 수집 전 — 미확인');
+  if ('cbam' in doc && (!q || cbam.length)) {
+    out.push(`\n[EU 관보 CBAM(탄소국경조정) · 제목에 CBAM 규정(2023/956)이 든 법령·공고, 최근 30일 목록] ${cbam.length}건`);
+    for (const r of cbam.slice(0, limit)) {
+      out.push(`- ${r.baseline ? '[기준선] ' : ''}${r.date} · ${r.kind} · ${r.number ?? r.celex} · 「${String(r.title).slice(0, 260)}」${(r.topics ?? []).length ? ` · 제목 낱말 풀이: ${r.topics.join(' · ')}` : ''}`);
+      out.push(`   원문: ${r.url}`);
+    }
+    if (cbam.length) out.push('   검증 상태: EU 관보 제목(자동, 번역 아님). 적용 시점·대상 품목·한국 탄소 가격(K-ETS) 공제 여부는 본문 확인. 출판청 목록은 관보 게재보다 며칠 늦다');
+  }
   return out;
 }
 
