@@ -156,7 +156,40 @@ class Eu(unittest.TestCase):
         self.assertEqual(k("Commission Implementing Regulation (EU) 2026/2512 of 10 November 2026 imposing provisional anti-dumping duties on imports of certain acrylic esters"), "잠정 관세")
         self.assertEqual(k("Notice of the impending expiry of certain anti-dumping measures"), "만료 예정 공고")
         self.assertEqual(w.number_of(T2547, "32026R2547"), "2026/2547")
+        # 12-07: 첫 동사가 imposing이면 뒤에 'and amending …'이 붙어도 그 규정의 종류(타이어 확정 상계관세 2026/2650)
+        self.assertEqual(k(TTYRE), "확정 관세")
+        self.assertEqual(k("Commission Implementing Regulation (EU) 2026/330 of 9 February 2026 amending Implementing Regulation (EU) 2024/2754 imposing a definitive "
+                           "countervailing duty on imports of new battery electric vehicles designed for the transport of persons originating in the People’s Republic of China"), "변경·정정")
+        self.assertEqual(k("Commission Implementing Regulation (EU) 2027/9 of 5 January 2027 imposing a provisional countervailing duty on imports of X originating in China "
+                           "and amending Implementing Regulation (EU) 2026/1 imposing a definitive anti-dumping duty"), "잠정 관세")
 
+    def test_rule_change_reads_a_skipped_tyre_regulation_once_12_07(self):
+        # 12-07 운영: 2026/2650(중국산 승용차 타이어 확정 상계관세)이 '변경·정정'으로 본문 없이 '본 것'이 됐다 — 규칙 판이 바뀌면 한 번 더 본다
+        old = ("32026R2400", "2026-11-01", T2547.replace("2026/2547", "2026/2400").replace("cold-rolled flat steel", "certain hot-rolled flat steel"))
+        listed = BASE + [("32026R2650", "2026-12-04", TTYRE), old]
+        prev = {"seen": [c for c, _, _ in listed], "records": [], "events": [], "baselineAt": "2026-11-01T07:00:00+09:00"}
+        bodies = {"32026R2650": "<p>HAS ADOPTED THIS REGULATION:</p><p>Article 1</p><table><tr><td>Other cooperating companies listed in the Annex</td><td>23,94</td>"
+                                "<td>89TC</td></tr></table><p>ANNEX Hankook Tire China Co., Ltd; Jiangsu Hankook Tire Co., Ltd</p>",
+                  "32026R2400": "<p>Article 1 POSCO VIETNAM Co., Ltd 12,0 C999 Article 2</p>"}
+        get, calls = fake(listed, bodies=bodies)
+        now = dt.datetime(2026, 12, 7, 7, 0, tzinfo=KST)
+        doc = w.run(now, prev, get=get, sleep=lambda s: None)
+        self.assertIn(w.CELLAR + "32026R2650", calls)
+        [e] = doc["events"]                                                   # 14일 넘은 2026/2400은 기준선(기록만)
+        self.assertEqual((e["id"], e["tier"], e["kind"], e["companies"]), ("euoj:32026R2650", "A", "EU 관보 무역구제(확정 관세)", ["한국타이어"]))
+        self.assertTrue({r["id"]: r for r in doc["records"]}["euoj:32026R2400"]["baseline"])
+        self.assertEqual(doc["kindRules"], w.KIND_RULES)
+        self.assertEqual(doc["seen"].count("32026R2650"), 1)
+        get2, calls2 = fake(listed, bodies=bodies)
+        w.run(now + dt.timedelta(hours=3), doc, get=get2, sleep=lambda s: None)
+        self.assertNotIn(w.CELLAR + "32026R2650", calls2)                    # 같은 판에서는 다시 안 받는다
+
+
+# 12-07: 중국산 승용차·경트럭 타이어 확정 상계관세(EU 관보 2026/2650 — 제목 꼴은 같은 사건 반덤핑 규정 2026/1540과 같은 품목 문구)
+TTYRE = ("Commission Implementing Regulation (EU) 2026/2650 of 4 December 2026 imposing a definitive countervailing duty on imports of new pneumatic tyres, of rubber, "
+         "of a kind used on motor cars, buses or lorries with a load index not exceeding 121 originating in the People’s Republic of China and amending Implementing "
+         "Regulation (EU) 2026/1540 imposing a definitive anti-dumping duty on imports of new pneumatic tyres, of rubber, of a kind used on motor cars, buses or lorries "
+         "with a load index not exceeding 121 originating in the People’s Republic of China")
 
 # 탐침 22(11-19, 470일 목록)의 실제 제목
 TPTA_I = "Notice of initiation of an anti-dumping proceeding concerning imports of terephthalic acid, originating in the Republic of Korea and Mexico"

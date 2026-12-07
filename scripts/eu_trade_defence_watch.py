@@ -81,6 +81,17 @@ def kind_of(title):
         return ("세이프가드 재심 개시", "B") if has(r"review") else ("세이프가드 조사 개시", "A")
     if has(r"notice of initiation|initiation of an?\b"):
         return ("재심·우회 조사 개시", "B") if has(r"review|circumvention") else ("조사 개시", "A")
+    # 12-07 운영: 중국산 승용차·경트럭 타이어 확정 상계관세(2026/2650 「… imposing a definitive countervailing duty … and amending Implementing
+    # Regulation (EU) 2026/1540 …」)가 뒤쪽 'amending'에 먼저 걸려 '변경·정정'(본문 안 받음)이 됐다 — 본문에 한국타이어 중국 법인이 나오는 규정을
+    # 놓쳤고 토요경제가 12-06 「[단독] EU, 한국타이어 개별 심사 요청 불수용…中 생산분 상계관세 23.94% 확정」을 썼다. 제목의 첫 동사가 imposing이면
+    # 그 뒤 낱말(definitive·provisional)이 이 규정의 종류다('amending … imposing a definitive'처럼 고치는 규정 제목 속 imposing은 그대로 변경)
+    first = re.search(r"\b(imposing|amending|correcting|repealing|terminating|extending|making)\b", t, re.I)
+    if first and first.group(1).lower() == "imposing" and not SAFEGUARD.search(t):
+        m = re.match(r"imposing\s+(?:an?\s+)?(definitive|provisional)", t[first.start():], re.I)
+        if m and m.group(1).lower() == "definitive":
+            return ("확정 관세 연장(종료재심 결과)", "A") if has(r"following an expiry review") else ("확정 관세", "A")
+        if m:
+            return "잠정 관세", "A"
     if has(r"\bcorrecting\b|\bamending\b|corrigendum"):
         return "변경·정정", "B"
     if has(r"subject to registration"):
@@ -98,6 +109,19 @@ def kind_of(title):
     if has(r"review|circumvention"):
         return "재심·우회 조사", "B"
     return "고시", "B"
+
+
+# 종류 규칙 판 — 바꾸면 올린다(올리면 지난 21일 목록에서 새 규칙으로 본문을 받아야 하는 문서를 한 번 더 본다). 2: 12-07 첫 동사 imposing
+KIND_RULES = 2
+
+
+def wanted(d):
+    """본문을 받을 문서: 한국산 출입 업종 품목, 출입 업종 품목의 확정·잠정 관세(출입처 해외 법인이 수출자일 수 있다), 만료 예정 공고, 출입 업종 세이프가드."""
+    kind, _ = kind_of(d["title"])
+    korea = bool(KOREA.search(d["title"]))
+    beat_product = bool(BEAT_PRODUCT.search(d["title"]))
+    sg_beat = bool(SAFEGUARD.search(d["title"])) and beat_product
+    return (korea and beat_product) or (beat_product and kind in ("확정 관세", "잠정 관세", "확정 관세 연장(종료재심 결과)")) or kind == "만료 예정 공고" or sg_beat
 
 
 def number_of(title, celex):
@@ -638,15 +662,19 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
             {"schema": SCHEMA, "generatedAt": stamp, "status": "failed", "checks": [check], "records": [], "events": []}
     check["returned"] = len(docs)
     have = set(seen)
+    # 종류 규칙이 바뀌면(KIND_RULES) 지난 21일 목록에서 새 규칙으로 본문을 받아야 하는데 기록이 없는 문서를 한 번 더 본다(12-07 타이어 상계관세).
+    # 자기 날짜가 14일보다 오래된 문서는 기준선으로(AGENTS.md — 뒤늦게 처음 읽은 항목도 같은 날짜 조건)
+    redo = set()
+    if not first and prev.get("kindRules") != KIND_RULES:
+        redo = {d["celex"] for d in docs if d["celex"] in have and f"euoj:{d['celex']}" not in recs and wanted(d)}
+        have -= redo
+    recent_floor = (now.date() - dt.timedelta(days=14)).isoformat()
     new = sorted([d for d in docs if d["celex"] not in have], key=lambda d: d["date"], reverse=True)
     errors, budget, fresh, skipped = [], BODY_BUDGET, 0, 0
     for d in new:
-        korea = bool(KOREA.search(d["title"]))
         kind, _ = kind_of(d["title"])
-        beat_product = bool(BEAT_PRODUCT.search(d["title"]))
         # 본문을 볼 것: 한국산 출입 업종 품목, 또는 출입 업종 품목의 확정·잠정 관세(출입처 해외 법인이 수출자일 수 있다)·만료 예정 공고
-        sg_beat = bool(SAFEGUARD.search(d["title"])) and beat_product
-        want = (korea and beat_product) or (beat_product and kind in ("확정 관세", "잠정 관세", "확정 관세 연장(종료재심 결과)")) or kind == "만료 예정 공고" or sg_beat
+        want = wanted(d)
         if not want:
             skipped += 1
             seen.append(d["celex"])
@@ -660,15 +688,17 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
         except Exception as e:  # noqa: BLE001
             errors.append(f"{d['celex']} {str(e)[:30] or type(e).__name__}")
             continue
-        seen.append(d["celex"])
+        if d["celex"] not in seen:
+            seen.append(d["celex"])
         rec = record_of(d, plain(raw), stamp, raw)
         # 만료 예정 공고는 본문에 한국이 나올 때만, 제목에 한국이 없는 규정은 출입처 이름이 나올 때만 남긴다
         if not rec["korea"] and not rec["companies"] and not rec.get("safeguard") and not (kind == "만료 예정 공고" and rec.get("koreaMentions")):
             skipped += 1
             continue
-        rec["baseline"], rec["isNew"] = first, not first
+        late_old = d["celex"] in redo and str(d.get("date") or "") < recent_floor
+        rec["baseline"], rec["isNew"] = first or late_old, not (first or late_old)
         recs[rec["id"]] = rec
-        if not first:
+        if not first and not late_old:
             events.append(event_of(rec, stamp))
             fresh += 1
     # 11-22: 표의 한국 줄을 읽기 전에 저장된 만료 예정 공고는 한 번만 다시 읽어 줄을 채운다(남은 본문 한도 안에서) — 규칙이 바뀌면 저장분도 다시 본다
@@ -745,7 +775,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
     for r in kept:
         if r.get("firstSeen") != stamp:
             r["isNew"] = False
-    return {"schema": SCHEMA, "generatedAt": stamp, "status": check["status"], "checks": [check], "baselineAt": prev.get("baselineAt") or stamp,
+    return {"schema": SCHEMA, "generatedAt": stamp, "status": check["status"], "checks": [check], "baselineAt": prev.get("baselineAt") or stamp, "kindRules": KIND_RULES,
             "seen": seen[-800:], "records": kept, "events": events[-60:], "fresh": fresh, "skipped": skipped,
             "history": history[-300:], "historyAt": history_at, "proceedings": procs, "mergers": mergers,
             "rules": ["EU 관보의 무역구제 규정·공고(유럽연합 출판청 목록, 최근 21일). 제목에 Korea가 든 출입 업종 품목과, 본문에 출입처 이름이 나온 확정·잠정 관세 규정만.",
