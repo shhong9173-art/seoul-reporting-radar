@@ -478,6 +478,116 @@ def sections(text):
     return body
 
 
+# 12-07 타법인 출자 현황(OpenDART otrCprInvstmntSttus — 그 보고서의 출자 표를 구조화해 준다): 경쟁지 [단독] 둘이 이 표였다 —
+# 12-02 블로터 「몸값 3000억이 30억으로…고려아연, 타이드스퀘어 투자 '참패'」(장부가 급감), 12-04 블로터 「현대모비스, 6년 베팅한 英 '엔비직스'
+# 법정관리…'장부가 969억→0원 위기'」. 표 한 줄에 기초·기말 장부가와 그 사이 평가손익·취득처분이 있어 앞 보고서 없이도 이번 기간 변화를 본다.
+# 회사 출자 장부가 합의 몇 %인지로 걸러(단위가 회사마다 백만원·천원·원이라 절대 금액으로 자르지 않는다) 큰 것만:
+#   장부가 감액 — 평가손익이 기초 장부가의 30% 넘게 마이너스, 기초 장부가가 회사 합(기초)의 0.5% 이상
+#   올해 새 출자 — 기초 장부가 없음(0·-)·기말 장부가가 회사 합(기말)의 0.3% 이상
+#   전량 정리 — 기초 장부가가 회사 합의 0.5% 이상인데 기말 장부가 0·- (매각·청산·합병 등 — 사유는 원문)
+# 보고서 접수가 14일보다 오래된 것을 처음 읽으면 기준선(baseline — 화면에만, 오늘의 레이더에 안 올림. AGENTS.md).
+INVEST_API = "otrCprInvstmntSttus.json"
+INVEST_V = 1
+INV_DROP = 0.3
+INV_SHARE = 0.005
+INV_NEW_SHARE = 0.003
+INV_KINDS = {"invdrop": "출자 법인 장부가 감액(평가손실)", "invnew": "올해 새 출자", "invexit": "출자 전량 정리(매각·청산 등)"}
+INV_FRESH_DAYS = 14
+
+
+def inv_num(v):
+    """'1,234'·'-1,234'·'(1,234)'·'△1,234' → 수. '-'·빈칸 → None."""
+    t = str(v if v is not None else "").strip().replace(",", "")
+    if t in ("", "-", "–", "—", "−"):
+        return None
+    neg = t.startswith(("-", "△", "−", "▲")) or (t.startswith("(") and t.endswith(")"))
+    t = re.sub(r"[()\-△−▲\s]", "", t)
+    try:
+        x = float(t)
+    except ValueError:
+        return None
+    return -x if neg else x
+
+
+def invest_changes(rows):
+    """타법인 출자 현황 줄 → {종류: [줄 글자]} — 글자는 표 값 그대로(단위는 보고서 표 머리)."""
+    items = [r for r in rows or [] if isinstance(r, dict) and re.sub(r"\s+", "", str(r.get("inv_prm") or "")) not in ("", "합계", "계", "소계")]
+    base_total = sum(max(inv_num(r.get("bsis_blce_acntbk_amount")) or 0, 0) for r in items)
+    end_total = sum(max(inv_num(r.get("trmend_blce_acntbk_amount")) or 0, 0) for r in items)
+    out = {}
+    for r in items:
+        b, e = inv_num(r.get("bsis_blce_acntbk_amount")), inv_num(r.get("trmend_blce_acntbk_amount"))
+        evl = inv_num(r.get("incrs_dcrs_evl_lstmn"))
+        kind = None
+        if b and b > 0 and evl is not None and evl < 0 and -evl >= INV_DROP * b and base_total and b >= INV_SHARE * base_total:
+            kind = "invdrop"
+        elif not b and e and e > 0 and end_total and e >= INV_NEW_SHARE * end_total:
+            kind = "invnew"
+        elif b and b > 0 and base_total and b >= INV_SHARE * base_total and not e:
+            kind = "invexit"
+        if not kind:
+            continue
+        def raw(k):
+            v = re.sub(r"\s+", " ", str(r.get(k) or "")).strip()
+            return v if v and v != "-" else None
+        who = re.sub(r"\s+", " ", str(r.get("inv_prm"))).strip()[:80]
+        bits = [f"〔{who}〕 장부가 기초 {raw('bsis_blce_acntbk_amount') or '-'} → 기말 {raw('trmend_blce_acntbk_amount') or '-'}"]
+        for k, label in (("incrs_dcrs_evl_lstmn", "평가손익"), ("incrs_dcrs_acqs_dsps_amount", "취득·처분"), ("trmend_blce_qota_rt", "기말 지분율"),
+                         ("invstmnt_purps", "출자목적"), ("frst_acqs_de", "최초 취득"), ("recent_bsns_year_fnnr_sttus_thstrm_ntpf", "피출자 법인 최근 당기순손익")):
+            if raw(k):
+                bits.append(f"{label} {raw(k)}{'%' if k == 'trmend_blce_qota_rt' else ''}")
+        out.setdefault(kind, []).append((-(abs(evl or 0) if kind == "invdrop" else (e or 0) if kind == "invnew" else (b or 0)), " · ".join(bits)[:LINE_MAX]))
+    return {k: [t for _, t in sorted(v)] for k, v in out.items()}
+
+
+def invest_events(key, names, codes, notes, prev_events, *, now, stamp, year, report, get, sleep):
+    """이번 기간 보고서를 읽은(또는 앞서 읽은) 회사마다 출자 표를 한 번 받아 큰 변화만 사건으로 → (events, checks)."""
+    period = f"{year}{report}"
+    events, checks = [], []
+    old = {e["id"]: e for e in prev_events or [] if isinstance(e, dict) and str(e.get("id") or "").startswith("rptnote:") and ":inv" in e["id"]}
+    for name in names:
+        short = kx.SHORT.get(name, name)
+        code, kept = codes.get(name), notes.get(short) or {}
+        if not code or kept.get("period") != period or not kept.get("rcept"):
+            continue
+        inv = kept.get("invest") or {}
+        if inv.get("rcept") == kept["rcept"] and inv.get("v") == INVEST_V:
+            events += [old[i] for i in inv.get("ids") or [] if i in old]
+            continue
+        try:
+            st, body = ec.call(INVEST_API, {"corp_code": code, "bsns_year": str(year), "reprt_code": report},
+                               get=lambda u, params, **kw: get(u, params={"crtfc_key": key, **params}, **kw), sleep=sleep)
+        except Exception as e:  # noqa: BLE001 — 실패는 0건이 아니라 미확인(다음 실행에 다시)
+            checks.append({"source": short, "status": "failed", "error": f"{type(e).__name__}: {str(e)[:60]}"})
+            continue
+        sleep(PAUSE)
+        rows = (body or {}).get("list") or [] if st == "ok" else []
+        found = invest_changes(rows)
+        try:
+            age = (now.date() - dt.datetime.strptime(str(kept.get("filed")), "%Y%m%d").date()).days
+        except ValueError:
+            age = 0
+        ids = []
+        for kind, lines in found.items():
+            eid = f"rptnote:{code}:{period}:{kind}"
+            shown = lines[:KEEP_LINES] + ([f"… 그 밖 {len(lines) - KEEP_LINES}줄"] if len(lines) > KEEP_LINES else [])
+            prior = old.get(eid)
+            ev = {"id": eid, "kind": INV_KINDS[kind], "company": short, "tier": "B", "url": kept.get("url"), "filed": kept.get("filed"),
+                  "period": kx.period_label(year, report), "lines": shown, "source": "타법인 출자 현황(OpenDART)",
+                  "detectedAt": (prior or {}).get("detectedAt") or stamp,
+                  "text": f"{short} {kx.period_label(year, report)} 보고서 타법인 출자 현황의 {INV_KINDS[kind]} {len(lines)}곳 — {lines[0][:220]}"}
+            if age >= 2 or (prior or {}).get("late"):
+                ev["late"] = True
+            if (prior or {}).get("baseline") or (not prior and age > INV_FRESH_DAYS):
+                ev["baseline"] = True   # 접수 14일보다 오래된 보고서를 처음 읽음 — 화면에만(오늘의 레이더에 안 올림)
+            events.append(ev)
+            ids.append(eid)
+        notes[short] = {**kept, "invest": {"rcept": kept["rcept"], "v": INVEST_V, "status": st, "rows": len(rows), "ids": ids, "readAt": stamp}}
+        checks.append({"source": short, "status": "ok", "rows": len(rows), "found": {k: len(v) for k, v in found.items()},
+                       **({"note": "출자 현황 없음(분기보고서는 생략하는 회사가 많다 — 0건이 아니라 표 없음)"} if st == "no_data" else {})})
+    return events, checks
+
+
 def report_of(rows, year, report):
     """공시 목록에서 그 기간 정기보고서의 (접수번호, 접수일) — 정정이 있으면 가장 늦게 낸 것."""
     want = f"{REPORT_NAME[report]} ({year}.{MONTH[report]})"
@@ -522,7 +632,8 @@ def drop_sanction_rows(ev):
     return {**ev, "lines": lines, "text": text}
 
 
-def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep=time.sleep, registry=None, table=None, only=None):
+def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep=time.sleep, registry=None, table=None, only=None, invest=False):
+    """invest(12-07): 타법인 출자 현황(장부가 감액·올해 새 출자·전량 정리)도 본다 — main은 켠다."""
     if get is None:
         import requests
         get = requests.get
@@ -636,13 +747,19 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
                     ev["late"] = True
             events.append(ev)
         checks.append({"source": short, "status": "ok", "returned": sum(len(v) for v in new.values()), "missing": sorted(set(MUST) - set(csec)), "omitted": sorted(omitted)})
+    invest_checks = []
+    if invest:
+        inv_events, invest_checks = invest_events(key, names, codes, notes, old_events, now=now, stamp=stamp, year=year, report=report, get=get, sleep=sleep)
+        events += inv_events
     ids = {e["id"] for e in events}
     cutoff = (now - dt.timedelta(days=120)).isoformat()
-    events += [e for e in old_events if e["id"] not in ids and str(e.get("detectedAt") or "") >= cutoff]
+    events += [e for e in old_events if e["id"] not in ids and str(e.get("detectedAt") or "") >= cutoff
+               and not (invest and ":inv" in e["id"] and e["id"].split(":")[2] == period)]   # 이번 기간 출자 사건은 위에서 다시 정했다
     bad = [c for c in checks if c["status"] in ("failed", "partial")]
     waiting = [c for c in checks if c["status"] == "waiting"]
     return {"schema": SCHEMA, "generatedAt": stamp, "period": {"year": year, "report": report, "label": kx.period_label(year, report)},
             "status": "partial" if bad or waiting else "complete", "checks": checks, "companies": notes, "events": events,
+            **({"investChecks": invest_checks} if invest else {}),
             "summary": {"companies": len(names), "read": sum(1 for v in notes.values() if v.get("status") == "ok" and v.get("period") == period),
                         "waiting": len(waiting), "failed": len(bad), "docsRead": DOC_BUDGET - budget[0],
                         "newLines": {sec: sum(len([x for x in (v.get("new") or {}).get(sec, []) if not x.startswith("…")]) for v in notes.values() if v.get("period") == period) for sec in SECTIONS}}}
@@ -675,8 +792,12 @@ def main():
         table = dart_watch.load_corp_codes(key)
     except SystemExit:
         table = None
-    doc = run(key, previous=previous, registry=registry, table=table, only=a.only)
+    doc = run(key, previous=previous, registry=registry, table=table, only=a.only, invest=True)
     s = doc["summary"]
+    ic = doc.get("investChecks") or []
+    notice("kr-report-notes-invest", f"타법인 출자 현황 이번 조회 {len(ic)}곳(실패 {sum(1 for c in ic if c['status'] != 'ok')}) · "
+                                     + " · ".join(f"{INV_KINDS[k]} {sum((c.get('found') or {}).get(k, 0) for c in ic)}곳" for k in INV_KINDS)
+                                     + f" · 출자 사건 기준선 {sum(1 for e in doc['events'] if e.get('baseline') and ':inv' in e['id'])}")
     # 공개 로그에는 건수만(회사 이름·줄 글자는 찍지 않는다)
     notice("kr-report-notes", f"{doc['period']['label']} · 회사 {s['companies']}곳 중 읽음 {s['read']} · 대기 {s['waiting']} · 실패 {s['failed']} · 이번 원문 {s['docsRead']}개 · "
                               f"새 줄 {'·'.join(f'{SECTIONS[k]} {v}' for k, v in s['newLines'].items())} · 대목 못 찾은 회사 "

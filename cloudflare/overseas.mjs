@@ -2718,7 +2718,9 @@ const kstAt = (v) => { const t = Date.parse(v); return Number.isFinite(t) ? new 
 // 11-17: 작성기준일 이후 주요사항·이행보증·자금보충·이해관계자 거래(출자·처분)·수주 표 대목을 더함(3분기보고서 전수 비교에서 다섯 대목 밖에 있던 줄들)
 const NOTE_SEC = { after: '보고기간 후 사건', dated: '작성기준일 이후 주요사항', held: '매각예정·중단영업', sanction: '제재', suit: '소송', consol: '연결 범위',
   guarantee: '이행보증·자금보충', deal: '이해관계자 거래(출자·처분)', order: '수주' };
-const NOTE_RANK = { '보고기간 후 사건': 0, '작성기준일 이후 주요사항': 1, '매각예정·중단영업': 2, 제재: 3, 소송: 4, '이해관계자 거래(출자·처분)': 5, '이행보증·자금보충': 6, '연결 범위': 7, 수주: 8 };
+const NOTE_RANK = { '보고기간 후 사건': 0, '작성기준일 이후 주요사항': 1, '매각예정·중단영업': 2, 제재: 3, 소송: 4, '이해관계자 거래(출자·처분)': 5, '이행보증·자금보충': 6, '연결 범위': 7, 수주: 8,
+  // 12-07 타법인 출자 현황(OpenDART 표 — 경쟁지 단독 '고려아연 타이드스퀘어 3000억→30억'·'현대모비스 엔비직스 장부가 969억→0원 위기'의 원천)
+  '출자 법인 장부가 감액(평가손실)': 2, '출자 전량 정리(매각·청산 등)': 5, '올해 새 출자': 6 };
 async function reportNotesSection(ctx, q, days, limit) {
   const doc = await readFeed(ctx, 'kr-report-notes');
   const when = '평일 06:40·13:10·18:10·19:40·21:10, 토 09:40';
@@ -2746,13 +2748,19 @@ async function reportNotesSection(ctx, q, days, limit) {
     ...(nobase.length ? [`범위: 앞 보고서에 대목이 없거나 생략돼 이번에는 비교 못 한 곳(이번 줄이 다음 비교의 기준) ${nobase.length}곳: ${nobase.slice(0, 16).join(', ')}${nobase.length > 16 ? ' …' : ''}`] : []),
     ...(missing.length ? [`범위: 대목을 못 찾은 곳(미확인): ${missing.slice(0, 14).join(', ')}${missing.length > 14 ? ' …' : ''}`] : []),
     // 11-17: 보고서 전체 새 낱말(kr_report_words.py) — 정해진 대목 밖에서 앞 보고서에 없던 줄 중 감시 낱말이 든 줄. 비교한 곳 수를 적는다(원문 미리 넣기 전은 다음 실행)
+    ...((doc.investChecks ?? []).length ? [`범위: 타법인 출자 현황(장부가 감액·올해 새 출자·전량 정리 — 회사 출자 장부가 합의 0.5%·0.3% 넘는 것만) 이번 조회 ${(doc.investChecks ?? []).length}곳`
+      + `${(doc.investChecks ?? []).some((c) => c.status !== 'ok') ? ` · 실패 ${(doc.investChecks ?? []).filter((c) => c.status !== 'ok').map((c) => c.source).join('·')} — 미확인` : ''}`
+      + `${(doc.investChecks ?? []).some((c) => /출자 현황 없음/.test(c.note ?? '')) ? ` · 표 없음(분기보고서 생략) ${(doc.investChecks ?? []).filter((c) => /출자 현황 없음/.test(c.note ?? '')).length}곳` : ''}`] : []),
     `범위: 보고서 전체 새 낱말(회생·파산·영업정지·조업정지·가동중단·생산중단·압수수색·가압류·가처분·고발·과징금·철수·청산·매각·리콜) — 이번·앞 보고서 줄을 비교한 곳 `
       + `${comps.filter(([, v]) => v.wordScan?.rcept && v.wordScan.rcept === v.rcept).length}/${comps.length}곳(나머지는 원문 미리 넣기가 끝나면 다음 실행에 — 0건이 아니라 미확인)`,
     '읽는 법: 보고기간 후 사건(재무제표 주석)은 그 보고서 기준일 뒤의 일이라 적힌 줄 전부가 새 줄이다. 그 밖 대목은 표 한 줄·문단 하나가 한 줄이고, 숫자·기호를 뺀 글자가 앞 보고서에 없으면 새 줄(금액만 바뀐 줄은 안 잡는다). 〔처음 보는 건〕= 두 칸짜리 사건 표가 통째로 새로 생김, 〔앞 보고서에도 있던 건 · 바뀐 줄〕= 같은 당사자 사건의 진행 상황 등이 바뀜. 표 줄의 〔칸 이름〕값은 보고서 표 머리글(위 줄과 합친 칸은 줄마다 채움). 대목마다 이번 보고 기간 날짜가 적힌 줄이 먼저 나온다.'];
   for (const e of rows.slice(0, limit)) {
     const filed = String(e.filed ?? '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
-    out.push(`- ${e.detectedAt === doc.generatedAt ? '[신규] ' : ''}B · ${kstAt(e.detectedAt)} · ${e.company} · ${e.kind} · 접수 ${filed || '?'}${e.late ? ' · 늦게 읽음(알림 안 검)' : ''}`);
-    for (const l of (e.lines ?? []).slice(0, q ? 9 : 4)) out.push(`   ${String(l).startsWith('…') ? l : `새 줄: ${String(l).slice(0, q ? 600 : 300)}`}`);
+    const inv = /^rptnote:[^:]+:[^:]+:inv/.test(String(e.id ?? ''));
+    out.push(`- ${e.detectedAt === doc.generatedAt && !e.baseline ? '[신규] ' : e.baseline ? '[기준선] ' : ''}B · ${kstAt(e.detectedAt)} · ${e.company} · ${e.kind} · 접수 ${filed || '?'}`
+      + `${e.late ? ' · 늦게 읽음(알림 안 검)' : ''}${e.baseline ? ' · 접수 14일 지나 처음 읽음(오늘의 레이더에 안 올림)' : ''}`);
+    for (const l of (e.lines ?? []).slice(0, q ? 9 : 4)) out.push(`   ${String(l).startsWith('…') ? l : `${inv ? '표 줄' : '새 줄'}: ${String(l).slice(0, q ? 600 : 300)}`}`);
+    if (inv) out.push('   읽는 법: 타법인 출자 현황 표 값 그대로(단위는 보고서 표 머리 — 백만원인 회사가 많음). 평가손익은 기초→기말 사이 장부가 평가 변동, 피출자 법인 순손익은 최근 사업연도');
     if (!q && (e.lines ?? []).length > 4) out.push(`   … 나머지는 company=${e.company}로`);
     // id를 같이 적는다 — 처리 기록(package_save item_ids)을 보고서 주소가 아니라 이 대목 id로 남기게(보고서 한 편에 여러 건이 있다)
     out.push(`   원문: ${e.url ?? '링크 없음'}${e.id ? ` · id ${e.id}` : ''}`);
