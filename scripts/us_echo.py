@@ -23,6 +23,13 @@ import urllib.robotparser
 ECHO = "https://echodata.epa.gov"
 FACILITIES = ECHO + "/echo/echo_rest_services.get_facilities"
 QID = ECHO + "/echo/echo_rest_services.get_qid"
+DFR = ECHO + "/echo/dfr_rest_services.get_dfr"
+DFR_MAX = 8           # 12-08: 한 실행에 상세 보고서를 읽는 시설 수(지금 위반 표시·새 알림 시설, 7일마다 다시)
+DFR_EVERY_DAYS = 7
+# 12-08 첫 실행 화면: 'LG CHEM MICHIGAN INC'(미시간 홀랜드)는 2020년 LG에너지솔루션으로 넘어간 배터리 공장의 옛 이름 — 계열사라 출입처 아님
+EXCLUDE = [(re.compile(r"\bLG CHEM MICHIGAN\b", re.I), "LG에너지솔루션 배터리 공장 옛 이름(계열사)")]
+STATUTE_KO = {"CAA": "대기(CAA)", "CWA": "수질(CWA)", "RCRA": "폐기물(RCRA)", "SDWA": "먹는물(SDWA)", "TRI": "배출량 보고(TRI)", "EPCRA": "EPCRA",
+              "FIFRA": "농약(FIFRA)", "TSCA": "화학물질(TSCA)", "GHG": "온실가스 보고"}
 DFR_PAGE = "https://echo.epa.gov/detailed-facility-report?fid={rid}"
 UA = {"User-Agent": "seoul-reporting-radar (newsroom research; EPA ECHO public web services)"}
 UA_NAME = "seoul-reporting-radar"
@@ -93,7 +100,7 @@ def robots_ok(get):
         return None
     rp = urllib.robotparser.RobotFileParser()
     rp.parse(r.text.splitlines())
-    return rp.can_fetch(UA_NAME, "/echo/echo_rest_services.get_facilities") and rp.can_fetch(UA_NAME, "/echo/echo_rest_services.get_qid")
+    return all(rp.can_fetch(UA_NAME, p) for p in ("/echo/echo_rest_services.get_facilities", "/echo/echo_rest_services.get_qid", "/echo/dfr_rest_services.get_dfr"))
 
 
 class Throttled(RuntimeError):
@@ -176,7 +183,7 @@ def facilities(get, sleep, beat_of, term_list=None, start=0):
             company = beat_of(f.get("FacName") or "")
             if not rid:
                 continue
-            if not company:
+            if not company or any(rx.search(str(f.get("FacName") or "")) for rx, _ in EXCLUDE):
                 dropped += 1
                 continue
             out.setdefault(rid, {**{k: f.get(k) for k in KEEP}, "company": company, "terms": []})["terms"].append(term)
@@ -205,6 +212,53 @@ def compact(f):
             "qtrsNC": f.get("FacQtrsWithNC"), "penalties": money(f.get("FacTotalPenalties")), "lastPenalty": echo_date(f.get("FacDateLastPenalty")),
             "lastInspection": echo_date(f.get("FacDateLastInspection")), "lastInformal": echo_date(f.get("FacDateLastInformalAction")),
             "caaLastFormal": echo_date(f.get("CAADateLastFormalAction"))}
+
+
+def dfr_summary(res):
+    """상세 보고서(get_dfr Results) → 법령별 요약·위반 출처(허가·시설 번호) — ECHO 칸 그대로(번역 아님)."""
+    ecs = (res or {}).get("EnforcementComplianceSummaries") or {}
+    rows = []
+    for x in ecs.get("Summaries") or []:
+        if not isinstance(x, dict):
+            continue
+        rows.append({"statute": str(x.get("Statute") or "")[:12], "status": str(x.get("CurrentStatus") or "")[:80],
+                     "insp": x.get("Inspections"), "informal": x.get("InformalActions"), "formal": x.get("FormalActions"),
+                     "penalties": str(x.get("TotalPenalties") or "")[:20], "qtrsSNC": x.get("QtrsInSNC"), "qtrsNC": x.get("QtrsInNC"),
+                     "lastInspection": echo_date(x.get("LastInspection")) or (str(x.get("LastInspection"))[:20] if x.get("LastInspection") else None)})
+    cs = (res or {}).get("ComplianceSummary") or {}
+    srcs = []
+    for x in cs.get("Source") or []:
+        if not isinstance(x, dict):
+            continue
+        snc = str(x.get("CurrentSNC") or "").upper() in ("Y", "YES")
+        if snc or (VIOLATION.search(str(x.get("Description") or "")) and not NO_VIOLATION.search(str(x.get("Description") or ""))):
+            srcs.append({"statute": str(x.get("Statute") or "")[:12], "source": str(x.get("SourceID") or "")[:30], "snc": snc,
+                         "desc": str(x.get("Description") or "")[:80], "qtrsNC": x.get("QtrsInNC")})
+    return {"statutes": rows[:8], "sources": srcs[:8]}
+
+
+def dfr(get, sleep, rid):
+    """시설 하나의 상세 보고서 요약. 실패는 예외(Throttled 포함)."""
+    return dfr_summary(_json(call(get, sleep, DFR, {"output": "JSON", "p_id": rid})))
+
+
+def dfr_line(d):
+    """법령별 요약 한 줄."""
+    bits = []
+    for x in (d or {}).get("statutes") or []:
+        if not any(x.get(k) not in (None, "", "0", 0, "$0") for k in ("formal", "informal", "penalties", "qtrsSNC")) and NO_VIOLATION.search(x.get("status") or ""):
+            continue
+        part = [f"「{x['status']}」" if x.get("status") else ""]
+        for k, ko in (("formal", "정식"), ("informal", "비정식"), ("insp", "점검")):
+            if x.get(k) not in (None, "", "0", 0):
+                part.append(f"{ko} {x[k]}")
+        if x.get("penalties") not in (None, "", "$0", "0"):
+            part.append(f"벌금 {x['penalties']}")
+        if x.get("qtrsSNC") not in (None, "", "0", 0):
+            part.append(f"SNC 분기 {x['qtrsSNC']}")
+        bits.append(f"{STATUTE_KO.get(x['statute'], x['statute'])} " + " ".join(p for p in part if p))
+    src = [f"{STATUTE_KO.get(x['statute'], x['statute'])} {x['source']}{' SNC' if x['snc'] else ''}" for x in (d or {}).get("sources") or [] if x.get("source")]
+    return " / ".join(bits) + (f" · 위반 출처(허가·시설 번호) {', '.join(src[:4])}" if src else "")
 
 
 def flagged(c):

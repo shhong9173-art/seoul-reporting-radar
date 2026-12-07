@@ -5138,11 +5138,12 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-state-env', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
     body: JSON.stringify({ ...doc, checks: [...doc.checks, { source: 'EPA ECHO 집행·준수 이력', status: 'ok', returned: 12 }], notices: [...doc.notices, echoNote], events: [...doc.events, echoEv],
       echoFacilities: [{ rid: '110000000003', company: '기아', facility: 'KIA GEORGIA INC', state: '조지아', city: 'WEST POINT', status: 'Violation Identified', snc: true,
-        caa: 'High Priority Violation', cwa: 'No Violation Identified', rcra: '', penalties: 120000, lastPenalty: '2026-03-10' },
+        caa: 'High Priority Violation', cwa: 'No Violation Identified', rcra: '', penalties: 120000, lastPenalty: '2026-03-10',
+        dfrLine: '수질(CWA) 「Significant Violation」 정식 1 비정식 2 점검 3 벌금 $30,000 SNC 분기 4 · 위반 출처(허가·시설 번호) 수질(CWA) GAR100001 SNC', dfrAt: '2026-12-08T03:20:00+09:00' },
       { rid: '110000000001', company: '한국타이어', facility: 'HANKOOK TIRE MANUFACTURING TENNESSEE LP', state: '테네시', city: 'CLARKSVILLE', status: 'No Violation Identified', snc: false,
         caa: 'No Violation Identified', cwa: '', rcra: '' }] }) }), env, {})).status, 200);
   const u3 = await call('us_litigation', {}, opts);
-  assert.match(u3.text, /   EPA ECHO 출입처 미국 시설 2곳 · 지금 위반 표시 1곳: 기아 KIA GEORGIA INC\(조지아 WEST POINT\) — 중대 위반\(SNC\)·대기 「High Priority Violation」 · 최근 벌금일 2026-03-10\(5년 합 \$120,000\) \(배경 — ECHO 칸 그대로/);
+  assert.match(u3.text, /   EPA ECHO 출입처 미국 시설 2곳 · 지금 위반 표시 1곳 \(배경 — ECHO 칸 그대로, 새로 바뀐 것은 아래 \[신규\] 줄\)\n   · 기아 KIA GEORGIA INC\(조지아 WEST POINT\) — 중대 위반\(SNC\)·대기 「High Priority Violation」 · 최근 벌금일 2026-03-10\(5년 합 \$120,000\) · 법령별: 수질\(CWA\) 「Significant Violation」 정식 1 비정식 2 점검 3 벌금 \$30,000 SNC 분기 4 · 위반 출처\(허가·시설 번호\) 수질\(CWA\) GAR100001 SNC\(12-08 읽음\) · 상세 https:\/\/echo\.epa\.gov\/detailed-facility-report\?fid=110000000003\n/);
   const u2 = await call('us_litigation', { company: '한국타이어' }, opts);
   assert.match(u2.text, /- \[신규\] 테네시 · 한국타이어 · HANKOOK TIRE MANUFACTURING TENNESSEE LP\(Montgomery County · 2950 INTERNATIONAL BLVD, CLARKSVILLE\) · EPA ECHO 새 벌금\(최근 벌금일 2026-10-28 · 5년 벌금 합 \$95,000\)\n   집행·준수 요약\(ECHO 칸 그대로\): 「준수 상태 「No Violation Identified」 · 5년 벌금 합 \$95,000 · 5년 점검 4건」\n   원문: https:\/\/echo\.epa\.gov\/detailed-facility-report\?fid=110000000001/);
   assert.match(u2.text, /EPA ECHO 집행·준수 이력 ok/);

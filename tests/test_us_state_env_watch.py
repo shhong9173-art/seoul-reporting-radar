@@ -380,7 +380,7 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
          tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML, tnecd=TN_ECD_HTML,
          lacup=LACUP_HTML, mvn=MVN_LIST_HTML, mvn_fail=(), alwarn=AL_WARN_HTML, tnwarn=TN_WARN_HTML, gawarn="<div>WARN</div>", cawarn=CA_WARN_XLSX,
          vawarn=None, vmrc_robots=VMRC_ROBOTS, vmrc_cal=VMRC_CAL_HTML, vmrc_docs=None,
-         vaedp_robots=VMRC_ROBOTS, vaedp=VAEDP_HTML, tnmc_robots=VMRC_ROBOTS, tnmc_docs=None, echo=None, echo_robots="User-agent: *\nDisallow: /cgi-bin/\n"):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
+         vaedp_robots=VMRC_ROBOTS, vaedp=VAEDP_HTML, tnmc_robots=VMRC_ROBOTS, tnmc_docs=None, echo=None, echo_robots="User-agent: *\nDisallow: /cgi-bin/\n", echo_dfr=None):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -396,6 +396,8 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
                 return R(200, json.dumps({"Results": {"Message": "Success", "QueryRows": str(len(facs)), "QueryID": params["p_fn"] if facs else None}}))
             if url == us_echo.QID:
                 return R(200, json.dumps({"Results": {"Facilities": (echo or {}).get(params["qid"], [])}}))
+            if url == us_echo.DFR:
+                return R(200, json.dumps({"Results": (echo_dfr or {}).get(params["p_id"], {"Message": "Success"})}))
             return R(404)
         if url == w.GAP_SEARCH:
             return R(200, gap.get(params["Name"], GAP_HEAD + "</table>"))
@@ -526,8 +528,42 @@ TR = efac("110000000004", "HYUNDAI TRANSYS GEORGIA POWERTRAIN", state="GA")     
 HDE = efac("110000000005", "HD HYUNDAI ELECTRIC AMERICA CORP", state="AL", FacSNCFlg="Y", FacDateLastInformalAction="10/01/2026")
 
 
+DFR_KG = {"EnforcementComplianceSummaries": {"Summaries": [
+    {"Statute": "CWA", "CurrentStatus": "Significant Violation", "Inspections": "3", "InformalActions": "2", "FormalActions": "1", "TotalPenalties": "$30,000",
+     "QtrsInSNC": "4", "QtrsInNC": "6", "LastInspection": "09/12/2026", "Cases": "0", "TotalCasePenalties": "$0"},
+    {"Statute": "CAA", "CurrentStatus": "No Violation Identified", "Inspections": "1", "InformalActions": "0", "FormalActions": "0", "TotalPenalties": "$0", "QtrsInSNC": "0"}]},
+    "ComplianceSummary": {"Source": [{"Statute": "CWA", "SourceID": "GAR100001", "CurrentSNC": "Yes", "Description": "Significant Violation", "QtrsInNC": "6"},
+                                     {"Statute": "CAA", "SourceID": "GA0000001", "CurrentSNC": "No", "Description": "No Violation Identified"}]}}
+
+
 class Echo(unittest.TestCase):
     """12-08 EPA ECHO 집행·준수 이력: 출입처 미국 공장의 새 벌금·SNC·HPV A, 조치·위반 상태 B, 점검 C."""
+    def test_dfr_summary_and_exclusion_12_08(self):
+        d = us_echo.dfr_summary(DFR_KG)
+        self.assertEqual(us_echo.dfr_line(d), "수질(CWA) 「Significant Violation」 정식 1 비정식 2 점검 3 벌금 $30,000 SNC 분기 4 · 위반 출처(허가·시설 번호) 수질(CWA) GAR100001 SNC")
+        self.assertEqual(us_echo.dfr_line(us_echo.dfr_summary({})), "")
+        lgm = efac("110000000009", "LG CHEM MICHIGAN INC", state="MI", FacSNCFlg="Y")      # LG에너지솔루션 배터리 공장 옛 이름
+        facs, check = us_echo.facilities(fake(set(), echo={"LG CHEM": [lgm]})[0], lambda s: None, w.beat_of, term_list=["LG CHEM"])
+        self.assertEqual((facs, check["dropped"]), ([], 1))
+
+    def test_dfr_for_flagged_and_new_alert_weekly_12_08(self):
+        get, calls = fake({"pa1026-1"}, echo={"HANKOOK": [HK], "KIA": [KD, KG]}, echo_dfr={"110000000003": DFR_KG})
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        kg = next(c for c in doc["echoFacilities"] if c["rid"] == "110000000003")
+        self.assertEqual((kg["dfr"]["statutes"][0]["status"], kg["dfr"]["sources"][0]["source"], kg["dfrAt"]), ("Significant Violation", "GAR100001", doc["generatedAt"]))
+        self.assertNotIn("dfr", next(c for c in doc["echoFacilities"] if c["rid"] == "110000000001"))     # 위반 표시 없는 시설은 안 읽음
+        self.assertEqual(len([c for c in calls if "get_dfr" in c]), 1)
+        # 다음 날: 한국타이어 새 벌금 알림 → 그 시설 상세 보고서를 읽어 알림 글에 붙이고, 기아는 7일 안이라 다시 안 읽음
+        hk2 = {**HK, "FacDateLastPenalty": "10/28/2026", "FacTotalPenalties": "$95,000"}
+        get2, calls2 = fake({"pa1026-1"}, echo={"HANKOOK": [hk2], "KIA": [KD, KG]}, echo_dfr={"110000000001": DFR_KG, "110000000003": DFR_KG})
+        doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=get2, sleep=lambda s: None)
+        self.assertEqual(len([c for c in calls2 if "get_dfr" in c]), 1)
+        pen = next(e for e in doc2["events"] if e["id"] == "echo:110000000001:pen:2026-10-28")
+        self.assertIn(" · 법령별(상세 보고서): 수질(CWA) 「Significant Violation」 정식 1 비정식 2", pen["text"])
+        kg2 = next(c for c in doc2["echoFacilities"] if c["rid"] == "110000000003")
+        self.assertEqual(kg2["dfrAt"], doc["generatedAt"])                                         # 직전 상세 보고서를 그대로 둔다
+
+
     def test_rows_rules_and_tiers_12_08(self):
         facs, check = us_echo.facilities(fake(set(), echo={"HANKOOK": [HK], "KIA": [KD, KG], "HYUNDAI MOTOR": [TR]})[0], lambda s: None, w.beat_of,
                                          term_list=["HANKOOK", "KIA", "HYUNDAI MOTOR"])
