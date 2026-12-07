@@ -1490,3 +1490,16 @@ class ThirdCountry(unittest.TestCase):
         self.calls.clear()
         w.federal_register(NOW, None, get=self.get, sleep=lambda s: None)
         self.assertNotIn(("LIST", "third"), self.calls)                      # 기본은 끔(시험·직접 호출)
+
+
+class Stages(unittest.TestCase):
+    def test_itc_determinations_and_scheduling_are_not_termination_or_final_12_07(self):
+        # 'Determinations' 안의 'termination' — ITC 일몰 재심 '유지' 판정이 '철회·종료'로 떴다. ITC 일정 공고는 '최종 판정'으로 떴다.
+        self.assertEqual(w.stage_of("Welded Line Pipe From South Korea and Turkey; Determinations"), "ITC 판정")
+        self.assertEqual(w.stage_of("Large Power Transformers From Korea; Determination"), "ITC 판정")
+        self.assertEqual(w.stage_of("Polytetramethylene Ether Glycol (PTMEG) From China, South Korea, Taiwan, and Vietnam; Scheduling of the Final Phase of "
+                                    "Antidumping Duty Investigations"), "일정 공고")
+        self.assertEqual(w.stage_of("Certain Pipe From Korea: Revocation of Antidumping Duty Order"), "철회·종료")
+        self.assertEqual(w.stage_of("Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results and Rescission, in Part"), "예비 판정")
+        self.assertEqual(w.stage_of("Polytetramethylene Ether Glycol From the Republic of Korea: Preliminary Affirmative Determination of Sales at Less Than Fair Value"),
+                         "예비 판정")

@@ -66,9 +66,13 @@ BEAT_NAMES = [
     ("LG화학", r"\bLG Chem(?:ical)?\b"), ("롯데케미칼", r"Lotte Chemical(?!\s*Titan)"), ("금호석유화학", r"Kumho Petrochemical"),
     ("S-OIL", r"\bS-Oil\b"), ("HD현대오일뱅크", r"Hyundai Oil ?bank"), ("SK이노베이션", r"\bSK Innovation"),
 ]
-STAGE = [("개시", r"initiation|institution of|commencement"), ("예비 판정", r"preliminary"), ("최종 판정", r"final"),
+# 12-07: 'termination'이 'Determinations' 안에도 있어 ITC 판정(「Welded Line Pipe From South Korea and Turkey; Determinations」 — 일몰 재심 '유지')이
+# '철회·종료'로, ITC 「…; Scheduling of the Final Phase of Antidumping Duty Investigations」(일정 공고)가 '최종 판정'으로 떴다(최종 판정 다음 절차 안내까지 붙음).
+# 일정 공고·ITC 판정을 먼저 보고, 철회·종료는 낱말 경계로만.
+STAGE = [("일정 공고", r"\bScheduling of\b"), ("ITC 판정", r";\s*Determinations?\b"),
+         ("개시", r"initiation|institution of|commencement"), ("예비 판정", r"preliminary"), ("최종 판정", r"final"),
          ("연례 재심", r"administrative review"), ("일몰 재심", r"sunset|five-year|expiry"), ("범위 판정", r"scope"),
-         ("철회·종료", r"revocation|termination|rescission")]
+         ("철회·종료", r"\brevocation\b|\btermination\b|\brescission\b|\brescind")]
 
 
 def get_text(url, *, params=None, get=None, headers=HEADERS, timeout=40):
