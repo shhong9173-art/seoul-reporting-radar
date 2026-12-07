@@ -500,5 +500,51 @@ class Invest(unittest.TestCase):
         self.assertEqual(empty["investChecks"][0]["found"], {})
 
 
+
+class DartDown(unittest.TestCase):
+    """12-07: push 시험 실행이 OpenDART 무응답으로 13분 — 목록 조회 일시 오류가 연달아 3곳이면 이번 실행은 멈춘다."""
+    NAMES = ["현대자동차", "기아", "현대모비스", "현대위아", "HL만도"]
+    REG = {"companies": {"현대자동차": {"corp_code": "00164742"}, "기아": {"corp_code": "00106641"}, "현대모비스": {"corp_code": "00164788"},
+                         "현대위아": {"corp_code": "00106623"}, "HL만도": {"corp_code": "01042775"}}}
+
+    def run_down(self, previous=None, down=None, calls=None):
+        down = set(self.REG["companies"][x]["corp_code"] for x in self.NAMES) if down is None else down
+
+        def get(url, params=None, headers=None, timeout=None):
+            if calls is not None:
+                calls.append((url.rsplit("/", 1)[1], params.get("corp_code")))
+            if params.get("corp_code") in down:
+                raise TimeoutError("read timed out")
+            if url.endswith("/list.json"):
+                return R(body={"status": "013", "message": "조회된 데이타가 없습니다."})
+            raise AssertionError(url)
+        return n.run("k", now=dt.datetime(2026, 12, 7, 18, 41, tzinfo=KST), year=2026, report="11014", previous=previous, get=get, sleep=lambda s: None,
+                     registry=self.REG, table={}, only=self.NAMES, invest=True)
+
+    def test_three_transient_list_failures_stop_the_run_and_keep_stored_invest_events(self):
+        old_inv = {"id": "rptnote:00164788:202611014:invdrop", "kind": "출자 법인 장부가 감액(평가손실)", "company": "현대모비스", "tier": "B",
+                   "detectedAt": "2026-12-07T18:10:00+09:00", "lines": ["〔Envisics, Inc.〕 장부가 기초 96,870 → 기말 0"], "baseline": True}
+        prev = {"companies": {"현대모비스": {"v": n.VERSION, "period": "202611014", "rcept": "20261113000555", "status": "ok", "filed": "20261113",
+                                           "invest": {"rcept": "20261113000555", "v": n.INVEST_V, "status": "ok", "rows": 40, "ids": [old_inv["id"]]}}},
+                "events": [old_inv]}
+        calls = []
+        doc = self.run_down(previous=prev, calls=calls)
+        self.assertEqual(len(calls), 3 * 3)                                   # 3곳 × (첫 시도 + 다시 2번) — 넷째 회사부터는 안 부른다
+        self.assertEqual({c[1] for c in calls}, {"00164742", "00106641", "00164788"})
+        self.assertEqual([c["status"] for c in doc["checks"]], ["failed", "failed", "failed", "waiting", "waiting"])
+        self.assertIn("연달아 3곳 실패해 이번 실행은 멈춤", doc["checks"][3]["error"])
+        self.assertTrue(doc["dartStopped"])
+        self.assertEqual(doc["investChecks"], [])                              # 출자 표도 묻지 않는다
+        self.assertIn(old_inv["id"], [e["id"] for e in doc["events"]])         # 저장된 출자 사건은 지킨다
+        self.assertEqual((doc["status"], doc["summary"]["failed"], doc["summary"]["waiting"]), ("partial", 3, 2))
+
+    def test_a_success_resets_the_streak(self):
+        calls = []
+        doc = self.run_down(down={"00164742", "00106641", "00106623", "01042775"}, calls=calls)   # 셋째(현대모비스)만 응답
+        self.assertNotIn("dartStopped", doc)
+        self.assertEqual([c["status"] for c in doc["checks"]], ["failed", "failed", "ok", "failed", "failed"])
+        self.assertEqual({c[1] for c in calls}, set(self.REG["companies"][x]["corp_code"] for x in self.NAMES))
+
+
 if __name__ == "__main__":
     unittest.main()
