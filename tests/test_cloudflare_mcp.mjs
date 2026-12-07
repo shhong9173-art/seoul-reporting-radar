@@ -6488,10 +6488,11 @@ test('free repair press words: Benz class letters become E클래스 and the aler
   assert.deepEqual(benz.check.alts.E클래스, ['E클래스', 'E-클래스', 'E 클래스', 'E200', 'E 200']);
   assert.deepEqual(items.items.find((x) => x.id === 'grts:4911').check.terms, ['523d', '무상수리']);   // 숫자+글자 차명은 그대로
   const naver = (titles) => fakeFetch({ 'https://naverapihub.apigw.ntruss.com/': Response.json({ items: titles.map((title, i) => ({ title, originallink: `http://x.kr/${i}`, link: 'x', pubDate: 'Sun, 25 Oct 2026 09:00:00 +0900' })) }) });
-  const hit = (await call('scoop_desk', { alerts: true, hours: 96 }, { ...opts, fetch: naver(['<b>벤츠</b> E200 등 1만8천대 타이어 무상수리']) })).text;
-  assert.match(hit, /⚠ 알림 직전 네이버 대조\(자동 대조 전, "벤츠 E클래스" 최근 \d+일\): 제목에 회사·낱말이 든 기사 1건 — 「벤츠 E200 등 1만8천대 타이어 무상수리」/);
-  const miss = (await call('scoop_desk', { alerts: true, hours: 96 }, { ...opts, fetch: naver(['메르세데스 F1 팀, 새 시즌 준비']) })).text;
-  assert.match(miss, /알림 직전 네이버 대조\(자동 대조 전, "벤츠 E클래스" 최근 \d+일\): 제목에 회사·낱말이 든 기사 없음/);
+  const hit = (await call('scoop_desk', { alerts: true, hours: 96 }, { ...opts, fetch: naver(['<b>벤츠</b> E200 등 1만8천대 타이어 무상수리', '벤츠 GLC 무상수리 실시']) })).text;
+  assert.match(hit, /⚠ 알림 직전 네이버 대조\(자동 대조 전, "벤츠 무상수리" 최근 \d+일\): 제목에 회사·낱말이 든 기사 1건 — 「벤츠 E200 등 1만8천대 타이어 무상수리」/);   // 차명(필수) 없는 GLC 기사는 아님
+  // 12-07 운영: 경품 기사 「타이어뱅크 '쏨데이' 5번째 1등 당첨자에 벤츠 E클래스」 — 사건 낱말(무상수리)이 없다
+  const miss = (await call('scoop_desk', { alerts: true, hours: 96 }, { ...opts, fetch: naver(["타이어뱅크 '쏨데이' 5번째 1등 당첨자에 벤츠 E클래스", '메르세데스 F1 팀, 새 시즌 준비']) })).text;
+  assert.match(miss, /알림 직전 네이버 대조\(자동 대조 전, "벤츠 무상수리" 최근 \d+일\): 제목에 회사·낱말이 든 기사 없음/);
 });
 
 test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 레이더에 — 기준선·다른 브랜드는 화면에만, 실패는 미확인', async () => {
