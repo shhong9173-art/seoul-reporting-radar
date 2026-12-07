@@ -53,6 +53,7 @@ EVENT_DAYS = 60
 MAX_RECORDS = 80
 HISTORY_DAYS = 470       # 재심 15개월 + 여유
 HISTORY_EVERY_H = 20     # 긴 목록은 하루 한 번
+HISTORY_V = 2            # 12-08: 긴 목록에 다른 나라산 출입처 해외 공장 품목도 — 판이 바뀌면 긴 목록을 바로 다시 받는다
 SCHEDULE_BUDGET = 2      # 한 실행에 일정 문장을 읽을 개시 공고 수
 DONE_KEEP_DAYS = 60
 SAFEGUARD = re.compile(r"\bsafeguard", re.I)
@@ -393,6 +394,30 @@ def origins_of(title):
     return {ko for ko, rx in ORIGINS if re.search(rx, part[-1] if len(part) > 1 else "", re.I)}
 
 
+def sparql_rows(get, q, sleep):
+    """SPARQL 결과 줄 — 5xx·연결 끊김(예외)은 RETRY_WAIT 뒤 한 번 더(12-08: CBAM 목록이 'HTTPSConnectionPool(host=…'로 감시 일부 실패)."""
+    for attempt in (0, 1):
+        try:
+            r = get(SPARQL, params={"query": q, "format": "application/sparql-results+json"}, headers=UA, timeout=180)
+        except Exception as e:  # noqa: BLE001
+            if attempt == 0:
+                sleep(RETRY_WAIT)
+                continue
+            raise RuntimeError(type(e).__name__) from None
+        if r.status_code >= 500 and attempt == 0:
+            sleep(RETRY_WAIT)
+            continue
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        return r.json()["results"]["bindings"]
+    raise RuntimeError("응답 없음")
+
+
+def keep_history(title):
+    """긴 목록(판정 일정)에 남길 문서 — 제목에 한국, 세이프가드, 또는 출입처 해외 공장 품목의 다른 나라산(원산지가 적힌) 문서(12-08)."""
+    return bool(KOREA.search(title or "") or SAFEGUARD.search(title or "") or (THIRD_PRODUCT.search(title or "") and origins_of(title)))
+
+
 def proceedings(rows, prev_procs, now):
     """개시 공고(제목에 Korea, 또는 출입 업종 품목 세이프가드, 또는 출입처 해외 공장 품목의 다른 나라산 신규 조사) → 진행 사건. rows: [{celex, date, title}]"""
     old = {p["celex"]: p for p in prev_procs or [] if isinstance(p, dict) and p.get("celex")}
@@ -579,13 +604,7 @@ def mergers_run(get, now, prev, stamp, sleep):
     cases = {m["case"]: m for m in (prev or {}).get("mergers") or [] if isinstance(m, dict) and m.get("case")}
     since = (now.date() - dt.timedelta(days=MERGER_DAYS)).isoformat()
     try:
-        r = get(SPARQL, params={"query": merger_query(since), "format": "application/sparql-results+json"}, headers=UA, timeout=180)
-        if r.status_code >= 500:
-            sleep(RETRY_WAIT)
-            r = get(SPARQL, params={"query": merger_query(since), "format": "application/sparql-results+json"}, headers=UA, timeout=180)
-        if r.status_code != 200:
-            raise RuntimeError(f"HTTP {r.status_code}")
-        rows = r.json()["results"]["bindings"]
+        rows = sparql_rows(get, merger_query(since), sleep)
     except Exception as e:  # noqa: BLE001
         return list(cases.values()), [], f"기업결합 목록 {str(e)[:40] or type(e).__name__}"
     events = []
@@ -689,13 +708,7 @@ def cbam_run(get, now, prev, stamp, sleep):
         old_days = CBAM_OLD_DAYS
     widened_from = (now.date() - dt.timedelta(days=old_days)).isoformat() if not first and CBAM_DAYS > old_days else ""
     try:
-        r = get(SPARQL, params={"query": cbam_query(since), "format": "application/sparql-results+json"}, headers=UA, timeout=180)
-        if r.status_code >= 500:
-            sleep(RETRY_WAIT)
-            r = get(SPARQL, params={"query": cbam_query(since), "format": "application/sparql-results+json"}, headers=UA, timeout=180)
-        if r.status_code != 200:
-            raise RuntimeError(f"HTTP {r.status_code}")
-        rows = r.json()["results"]["bindings"]
+        rows = sparql_rows(get, cbam_query(since), sleep)
     except Exception as e:  # noqa: BLE001
         return list(recs.values()), [], f"CBAM 목록 {str(e)[:40] or type(e).__name__}"
     events = []
@@ -1093,16 +1106,16 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, fast=False):
         check.update(status="partial", error="; ".join(errors[:3]))
     # 판정 일정 — 긴 목록은 하루 한 번(실패하면 직전 목록), 진행 사건은 매번 다시 묶는다(새 21일 목록의 잠정·확정 규정을 바로 반영)
     history, history_at, history_err = list(prev.get("history") or []), prev.get("historyAt"), None
-    if not history_at or (now - dt.datetime.fromisoformat(history_at)).total_seconds() >= HISTORY_EVERY_H * 3600:
+    if not history_at or prev.get("historyV") != HISTORY_V or (now - dt.datetime.fromisoformat(history_at)).total_seconds() >= HISTORY_EVERY_H * 3600:
         try:
             got = list_docs(get, (now.date() - dt.timedelta(days=HISTORY_DAYS)).isoformat(), limit=2000)
-            history = [d for d in got if KOREA.search(d["title"]) or SAFEGUARD.search(d["title"])]
+            history = [d for d in got if keep_history(d["title"])]
             history_at = stamp
         except Exception as e:  # noqa: BLE001
             history_err = f"판정 일정 목록 {str(e)[:40] or type(e).__name__} — 직전 목록"
     rows = {d["celex"]: d for d in history}
     for d in docs:
-        if KOREA.search(d["title"]) or SAFEGUARD.search(d["title"]):
+        if keep_history(d["title"]):
             rows.setdefault(d["celex"], d)
     procs = proceedings(list(rows.values()), prev.get("proceedings"), now)
     budget = SCHEDULE_BUDGET
@@ -1142,7 +1155,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, fast=False):
         fast_state["fastDocs"] = [d for d in extra if d["celex"] not in set(seen)][-50:]   # 본문이 아직 없던 것 — 다음 실행에 다시 더한다
     return {"schema": SCHEMA, "generatedAt": stamp, "status": check["status"], "checks": [check], "baselineAt": prev.get("baselineAt") or stamp, "kindRules": KIND_RULES,
             **fast_state, "seen": seen[-800:], "records": kept, "events": events[-60:], "fresh": fresh, "skipped": skipped,
-            "history": history[-300:], "historyAt": history_at, "proceedings": procs, "mergers": mergers, "cbam": cbam, "cbamDays": CBAM_DAYS,
+            "history": history[-400:], "historyAt": history_at, "historyV": HISTORY_V, "proceedings": procs, "mergers": mergers, "cbam": cbam, "cbamDays": CBAM_DAYS,
             "rules": ["EU 관보의 무역구제 규정·공고(유럽연합 출판청 목록, 최근 21일). 제목에 Korea가 든 출입 업종 품목과, 본문에 출입처 이름이 나온 확정·잠정 관세 규정만.",
                       "출입처 해외 법인(포스코 베트남 등)이 수출자로 나온 규정은 그 나라산 조치다 — 한국산 조치가 아니다.",
                       "세율은 본문 제1조에서 출입처 이름 뒤 첫 % 값을 자동으로 읽은 것 — 기사 전 원문 표 대조. 첫 실행은 기준선.",
