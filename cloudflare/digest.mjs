@@ -17,7 +17,7 @@ import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { STACK_STALE_MS, attachmentOutline, beatBizMap, buildingLine, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, attachmentOutline, beatBizMap, buildingLine, citPriorCases, citPriorText, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -1353,7 +1353,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (!fresh(x, litBase, 'dateFiled')) continue;
     const tier = x.priority <= 1 ? 'A' : x.priority === 2 ? 'B' : 'C';
     const sus = citSuspectText(citSuspects(x, tr?.federalRegister));
-    const what = (x.summary ? `${x.summary} 「${x.caseName}」` : `${x.category} · ${x.role}: ${x.court ?? x.courtId} 「${x.caseName}」 접수`) + (sus ? ` · ${sus}` : '');
+    const prior = citPriorText(citPriorCases(x, lit.cases));
+    const what = (x.summary ? `${x.summary} 「${x.caseName}」` : `${x.category} · ${x.role}: ${x.court ?? x.courtId} 「${x.caseName}」 접수`) + (sus ? ` · ${sus}` : '') + (prior ? ` · ${prior}` : '');
     push(tier, W['us-litigation'], { kind: x.category ?? '소송', id: x.id, date: x.dateFiled, company: (x.beat ?? []).join('·'), fact: what, url: x.url, check: caseHint(x) });
   }
   // Rulings of the trade court / Federal Circuit in a beat party's case are the news itself (POSCO CIT 10-27 → [단독] 10-28).

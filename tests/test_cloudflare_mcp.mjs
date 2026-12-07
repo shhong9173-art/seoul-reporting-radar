@@ -7071,6 +7071,19 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   assert.match(citSuspectText(citSuspects(pipeCase, fr)), /^다툰 판정 후보\(가설 — 소장 확인 전, 제소 기한은 관보 게재 30일\): 11-05 게재 「Circular Welded Non-Alloy Steel Pipe/);
   assert.deepEqual(citSuspects({ courtId: 'cit', dateFiled: '2026-12-02', beat: ['포스코'], caseName: 'POSCO v. United States' }, fr).map((x) => x.date), ['2026-11-04']);   // 법원 판결 수정 고시는 뺀다
   assert.deepEqual(citSuspects({ courtId: 'cafc', dateFiled: '2026-12-03', beat: ['현대제철'] }, fr), []);
+  // 12-07: 같은 출입처가 앞서 낸 국제무역법원 접수(저장 120일 안) — 12-03 현대스틸파이프 ↔ 10-23 같은 원고 1:26-cv-04742
+  const { citPriorCases, citPriorText } = await import('../cloudflare/overseas.mjs');
+  const lit = [
+    { id: 'cl:1', courtId: 'cit', dateFiled: '2026-12-03', docketNumber: '1:26-cv-05634', beat: ['현대제철'], caseName: 'Hyundai Steel Pipe Co., Ltd. v. United States' },
+    { id: 'cl:2', courtId: 'cit', dateFiled: '2026-10-23', docketNumber: '1:26-cv-04742', beat: ['현대제철'], caseName: 'Hyundai Steel Pipe Co., Ltd. v. United States' },
+    { id: 'cl:3', courtId: 'cit', dateFiled: '2026-10-23', docketNumber: '1:26-cv-04717', beat: ['세아제강'], caseName: 'SeAH Steel Corporation v. United States' },
+    { id: 'cl:4', courtId: 'cit', dateFiled: '2026-09-01', docketNumber: '1:26-cv-03001', beat: ['현대제철'], caseName: 'Hyundai Steel Company v. United States' },
+    { id: 'cl:5', courtId: 'cafc', dateFiled: '2026-11-01', docketNumber: '26-1001', beat: ['현대제철'], caseName: 'Hyundai Steel Company v. United States' }];
+  assert.deepEqual(citPriorCases(lit[0], lit).map((x) => [x.date, x.docket, x.same]), [['2026-10-23', '1:26-cv-04742', true], ['2026-09-01', '1:26-cv-03001', false]]);   // 다른 출입처·항소법원·자기 자신은 뺀다
+  assert.deepEqual(citPriorCases(lit[1], lit).map((x) => x.docket), ['1:26-cv-03001']);   // 뒤에 낸 사건은 앞선 사건이 아니다
+  assert.deepEqual(citPriorCases(lit[2], lit), []);
+  assert.match(citPriorText(citPriorCases(lit[0], lit)), /^같은 출입처의 앞선 국제무역법원 접수\(저장 120일 안\): 10-23 1:26-cv-04742 「Hyundai Steel Pipe Co\., Ltd\. v\. United States」\(같은 원고\) · 09-01 1:26-cv-03001 「Hyundai Steel Company v\. United States」 — 다른 판정을 다투는 별건인지/);
+  assert.equal(citPriorText([]), '');
   // 12-07: 관보 입법예고 제목(낫표 안)과 긴 정식 품목명의 기사 이름('아연도금냉연' — 첫 낱말 '아연'은 고려아연 기사에도 걸린다)
   const zinc = tariffRuleHint('재정경제부공고제2026-290호(「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」 제정안 입법예고)');
   assert.deepEqual([zinc.who, zinc.terms, zinc.names], ['아연도금냉연', ['반덤핑', '관세'], ['아연도금냉연', '아연도금 냉연', '아연 표면처리', '아연도금강판']]);
@@ -7144,6 +7157,24 @@ test('us_litigation osha: OSHA inspections ranked fatality first, routine hidden
   const sec = (k) => r.text.split(`[${k} · `)[1].split(/\n\[[ABC] · /)[0];
   assert.match(sec('A'), /OSHA 위반 통지 2026-10-30 · 1건\(반복\)[^\n]*회사 책임 확정 아님/);
   assert.match(sec('C'), /OSHA 점검 개시 2026-10-29/);
+});
+
+test('us_litigation and the radar item name the same beat company\'s earlier CIT filings (12-07: 12-03 현대스틸파이프 ↔ 10-23 같은 원고)', async () => {
+  const opts = PRIVATE();
+  const cit = (id, date, docket, beat, name, extra = {}) => ({ id, beat, caseName: name, court: 'United States Court of International Trade', courtId: 'cit', docketNumber: docket,
+    dateFiled: date, category: '국제무역법원(무역구제 소송)', priority: 0, role: '원고', matchedParties: [name.split(' v.')[0]], url: `https://cl/${id}`, isNew: true, ...extra });
+  const doc = { schema: 'us_litigation/v1', generatedAt: '2026-12-07T07:50:00+09:00', windowDays: 45, checks: [{ source: 'CourtListener', status: 'ok', returned: 3 }], opinions: [], itc: [],
+    cases: [cit('cl:75320567', '2026-12-03', '1:26-cv-05634', ['현대제철'], 'Hyundai Steel Pipe Co., Ltd. v. United States'),
+      cit('cl:75015895', '2026-10-23', '1:26-cv-04742', ['현대제철'], 'Hyundai Steel Pipe Co., Ltd. v. United States', { isNew: false }),
+      cit('cl:75011417', '2026-10-23', '1:26-cv-04717', ['세아제강'], 'SeAH Steel Corporation v. United States', { isNew: false })] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('us_litigation', {}, { ...opts, now: new Date('2026-12-07T09:00:00+09:00') })).text;
+  assert.match(r, /「Hyundai Steel Pipe Co\., Ltd\. v\. United States」 접수\n   당사자 중 출입처: [^\n]*\n   같은 출입처의 앞선 국제무역법원 접수\(저장 120일 안\): 10-23 1:26-cv-04742 「Hyundai Steel Pipe Co\., Ltd\. v\. United States」\(같은 원고\) — 다른 판정을 다투는 별건인지/);
+  assert.equal((r.match(/같은 출입처의 앞선 국제무역법원 접수/g) ?? []).length, 1);   // 10-23 사건들에는 앞선 접수가 없다(세아제강은 다른 출입처)
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=168', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: new Date('2026-12-07T09:00:00+09:00') })).json();
+  const it = items.items.find((x) => x.id === 'cl:75320567');
+  assert.ok(it, 'CIT 접수 항목');
+  assert.match(it.fact, /· 같은 출입처의 앞선 국제무역법원 접수\(저장 120일 안\): 10-23 1:26-cv-04742 [^·]*\(같은 원고\)/);
 });
 
 test('weekday watches are not stale over the weekend (11-01: 미국 소송·ITC 37시간 전 경고 on a Sunday)', async () => {
