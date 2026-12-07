@@ -1415,3 +1415,78 @@ class UsSchedule(unittest.TestCase):
         old = [{k: v for k, v in rows[0].items() if k != "schedule"}]
         again, _, read3 = w.federal_register(NOW, {"federalRegister": old}, get=get, sleep=lambda s: None)
         self.assertEqual((read3, again[0]["schedule"]["items"][0]["date"]), (1, "2027-03-25"))
+
+
+class ThirdCountry(unittest.TestCase):
+    """12-07: 관보 질의가 'Korea' 하나라 다른 나라산 사건에 출입처 해외 법인이 나온 고시를 못 봤다(EU는 본문 이름으로 잡음)."""
+    MAIN = {"results": [{"title": "Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Notice of Court Decision", "publication_date": "2026-10-21",
+                         "html_url": "https://www.federalregister.gov/d/2026-30001", "document_number": "2026-30001",
+                         "agencies": [{"name": "International Trade Administration"}], "raw_text_url": "https://www.federalregister.gov/full_text/2026-30001.txt"}]}
+
+    @staticmethod
+    def doc(no, title, date):
+        return {"title": title, "publication_date": date, "html_url": f"https://www.federalregister.gov/d/{no}", "document_number": no,
+                "agencies": [{"name": "International Trade Administration"}], "raw_text_url": f"https://www.federalregister.gov/full_text/{no}.txt"}
+
+    def setUp(self):
+        self.third = {"results": [
+            self.doc("2026-31001", "Crystalline Silicon Photovoltaic Cells, Whether or Not Assembled Into Modules, From Malaysia: Preliminary Results of "
+                     "Antidumping Duty Administrative Review; 2025-2026", "2026-10-20"),
+            self.doc("2026-31002", "Passenger Vehicle and Light Truck Tires From the Socialist Republic of Vietnam: Rescission of Antidumping Duty "
+                     "Administrative Review", "2026-10-22"),
+            self.doc("2026-29001", "Certain Corrosion-Resistant Steel Products From Mexico: Final Results of Antidumping Duty Administrative Review",
+                     "2026-09-20"),
+            self.MAIN["results"][0]]}                                         # 첫 질의에도 있는 문서 — 한 번만
+        self.bodies = {
+            "2026-30001": "<pre>POSCO\n</pre>",
+            "2026-31001": "<pre>Preliminary Results of Review\nWe preliminarily determine that the following weighted-average dumping margins exist:\n"
+                          "Exporter/producer Weighted-average dumping margin (percent)\nHanwha Q CELLS Malaysia Sdn. Bhd 12.34\n</pre>",
+            "2026-31002": "<pre>Commerce is rescinding this review with respect to Sailun Group Co., Ltd.\n</pre>",
+            "2026-29001": "<pre>Final Results\nPOSCO Mexico S.A. de C.V 3.21\n</pre>"}
+        self.calls = []
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        if url == w.FR_API:
+            term = dict(params or []).get("conditions[term]")
+            self.calls.append(("LIST", "third" if term == w.THIRD_TERM else term))
+            return R(body=self.third if term == w.THIRD_TERM else self.MAIN)
+        if "full_text" in url:
+            no = url.rsplit("/", 1)[1].replace(".txt", "")
+            self.calls.append(("BODY", no))
+            return R(text=self.bodies[no])
+        return R(404)
+
+    def test_beat_overseas_unit_in_another_countrys_case_is_kept_once(self):
+        stored = {"id": "fr:2026-20000", "date": "2026-10-01", "title": "x From the Republic of Korea", "named": [], "koreaInTitle": True, "omnibus": False}
+        rows, err, read = w.federal_register(NOW, {"federalRegister": [stored]}, get=self.get, sleep=lambda s: None, third_query=True)
+        info = w.federal_register.third
+        byid = {r["id"]: r for r in rows}
+        self.assertEqual(self.calls.count(("LIST", "third")), 1)
+        self.assertEqual([c[1] for c in self.calls if c[0] == "BODY"].count("2026-30001"), 1)   # 두 질의에 다 나온 문서는 한 번만 읽음
+        sol = byid["fr:2026-31001"]
+        self.assertEqual((sol["thirdCountry"], sol["omnibus"], sol["koreaInTitle"], [n["company"] for n in sol["named"]]), (True, False, False, ["한화솔루션"]))
+        self.assertNotIn("baseline", sol)                                    # 게재 7일 — 새 항목
+        self.assertNotIn("fr:2026-31002", byid)                              # 출입처 이름 없음 — 버리고 번호만 기억
+        self.assertTrue(byid["fr:2026-29001"]["baseline"])                   # 게재 37일 전 문서를 질의를 넓혀 처음 읽음 — 기준선
+        self.assertEqual((info["returned"], info["candidates"], info["kept"], info["noName"]), (4, 3, 2, 1))
+        self.assertEqual(info["checked"], ["2026-31002"])
+        # 다음 실행: 남긴 문서·이름 없던 문서 모두 본문을 다시 안 읽는다
+        self.calls.clear()
+        again, _, read2 = w.federal_register(NOW, {"federalRegister": rows, "frThirdChecked": info["checked"]}, get=self.get, sleep=lambda s: None,
+                                             third_query=True)
+        self.assertEqual([c for c in self.calls if c[0] == "BODY"], [])
+        self.assertEqual({r["id"] for r in again} & {"fr:2026-31001", "fr:2026-29001"}, {"fr:2026-31001", "fr:2026-29001"})
+        self.assertTrue({r["id"]: r for r in again}["fr:2026-29001"]["baseline"])
+
+    def test_third_query_failure_is_not_a_list_failure_and_off_by_default(self):
+        def bad(url, params=None, headers=None, timeout=None):
+            if url == w.FR_API and dict(params or []).get("conditions[term]") == w.THIRD_TERM:
+                return R(503)
+            return self.get(url, params, headers, timeout)
+        rows, err, _ = w.federal_register(NOW, None, get=bad, sleep=lambda s: None, third_query=True)
+        self.assertIsNone(err)
+        self.assertEqual(w.federal_register.third["error"], "출입처 이름 질의 HTTP 503")
+        self.assertEqual([r["id"] for r in rows], ["fr:2026-30001"])
+        self.calls.clear()
+        w.federal_register(NOW, None, get=self.get, sleep=lambda s: None)
+        self.assertNotIn(("LIST", "third"), self.calls)                      # 기본은 끔(시험·직접 호출)

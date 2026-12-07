@@ -1216,9 +1216,12 @@ export async function tradeRemedies(ctx, args) {
       && matches(q, x.title, (x.named ?? []).map((n) => n.company).join(' ')));
     const rank = (x) => ((x.named ?? []).length ? 0 : x.beatProduct ? 1 : 2);
     const sorted = [...fr].sort((a, b) => rank(a) - rank(b) || String(b.date).localeCompare(String(a.date)));
-    out.push(`\n[미국 상무부·ITC 고시 · 최근 45일] ${fr.length}건 · 본문에 출입처 이름 ${fr.filter((x) => (x.named ?? []).length).length}건`);
+    const t3 = doc.frThird;
+    out.push(`\n[미국 상무부·ITC 고시 · 최근 45일] ${fr.length}건 · 본문에 출입처 이름 ${fr.filter((x) => (x.named ?? []).length).length}건`
+      + `${fr.some((x) => x.thirdCountry) ? ` · 그중 다른 나라산 사건(출입처 해외 법인) ${fr.filter((x) => x.thirdCountry).length}건` : ''}`
+      + `${t3 ? ` · 출입처 이름 질의 ${t3.error ? `실패(${t3.error})` : `${t3.returned ?? 0}건 중 새 후보 ${t3.candidates ?? 0}`}` : ''}`);
     for (const x of sorted.slice(0, limit)) {
-      out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date} · ${x.stage}${x.section337 ? ' · 337조' : ''} · ${x.title}`);
+      out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.date} · ${x.stage}${x.section337 ? ' · 337조' : ''}${x.thirdCountry ? ' · 다른 나라산(출입처 해외 법인이 수출자 — 한국산 조치 아님)' : ''} · ${x.title}`);
       if (x.itcOutcome?.korea) out.push(`   ITC ${x.itcOutcome.phase} 판정: ${itcText(x.itcOutcome)} — 원문 "${itcQuote(x.itcOutcome.quote, 220)}"`);
       if (x.rateChange?.length) out.push(`   세율 크게 바뀜: ${rateChangeText(x)}`);
       if (x.rateTable) out.push(`   세율${rateText(x).replace(/^ · /, ' — ')}`);
