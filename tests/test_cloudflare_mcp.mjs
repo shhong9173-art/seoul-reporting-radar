@@ -4305,6 +4305,27 @@ test('수집 상태(12-08): 관보 확인 화면으로 일부가 된 미국 관�
   assert.match(rt2, /EU 관보 무역구제: 일부 실패 1건\(EU 관보\(Cellar SPARQL\) — 원천 서버 연결 끊김\(CBAM 목록\) · 다음 실행에 다시\)/);
 });
 
+test('미국 관보 일몰 재심 끝(12-08): Continuation은 B(같은 품목 고시의 출입처 빌림)·Revocation은 A — 예전엔 C 기타', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-07T23:37:00+09:00';
+  const cont = { id: 'fr:2026-24861', date: '2026-12-08', stage: '기타', pi: true, koreaInTitle: true, beatProduct: true, named: [], url: 'https://www.federalregister.gov/public-inspection/2026-24861/x',
+    title: 'Welded Line Pipe from the Republic of Korea and the Republic of Türkiye: Continuation of Antidumping Duty Orders', firstSeen: at };
+  const review = { id: 'fr:2026-20001', date: '2026-11-20', stage: '최종 판정', koreaInTitle: true, beatProduct: true, url: 'https://www.federalregister.gov/d/2026-20001',
+    title: 'Welded Line Pipe From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024',
+    named: [{ company: '세아제강', mentions: 2, lines: ['SeAH Steel Corporation 1.03'] }], firstSeen: at };
+  const rev = { ...cont, id: 'fr:2026-24862', title: 'Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Revocation of the Countervailing Duty Order' };
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: at, checks: [], quotas: [], events: [], federalRegister: [cont, review, rev] }) }), opts.env, {});
+  const now = new Date('2026-12-07T14:40:00Z');   // 23:40 KST — 게재 전날
+  const rt = (await call('radar_today', { hours: 24 }, { ...opts, now })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  assert.match(sec('B'), /미국 관보\(게재 예정 12-08 · 사전 공개본\) 일몰 재심 끝: Welded Line Pipe from the Republic of Korea and the Republic of Türkiye: Continuation of Antidumping Duty Orders — 한국산 반덤핑 명령 5년 더 유지\(계속\) · 같은 품목 상무부 고시의 출입처: 세아제강/);
+  assert.match(sec('A'), /일몰 재심 끝: Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Revocation of the Countervailing Duty Order — 한국산 상계관세 명령 철폐/);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now })).json();
+  const chk = items.items.find((x) => x.id === 'fr:2026-24861')?.check;
+  assert.deepEqual([chk?.who, chk?.terms], ['세아제강', ['반덤핑', '연장']]);
+});
+
 test('미국 관보 판정 보도 대조(12-07): 세율 표에 직접 줄이 있는 회사(개별 조사)를 비선정 회사보다 먼저 — 유정용 강관 예비', async () => {
   const opts = PRIVATE();
   const at = '2026-12-07T23:37:00+09:00';
