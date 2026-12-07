@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html
 import os
 import re
 import sys
@@ -105,6 +106,69 @@ ENTITY = re.compile(r"\b(?:Inc|LLC|L\.L\.C|Corp|Corporation|Co\.|Company|Ltd|L\.
 INJURY_PARTY = re.compile(r"\bas (?:the )?(?:conservator|guardian|next friend|personal representative|administrat(?:or|rix)|executor|executrix|(?:natural )?parents?)\b"
                           r"|\bEstate of\b|\bwrongful death\b|\bdeceased\b", re.I)
 
+# 12-07 미국 파산 법원(법원 코드 끝 'b' — deb·txsb·njb·nysb …) 사건. 출입처 미국 법인이 채무자면 A, 관리인·채무자가 출입처를 상대로 낸
+# 파산 법원 소송(부인권·반환 청구)은 A, 출입처가 채권자·이해관계인(송달 요청 등)인 사건은 B. 'In re: ○○ Inc.'가 '병합·집단 소송'으로 읽히던 것도 바로잡는다.
+# 당사자가 아닌 파산 사건은 따로(bankruptcy): 문서 검색 대목(하이라이트 <mark>)에 출입처 이름이 나온 회사 채무자 사건 —
+# 2018-10 미국 최대 타이어 유통사 ATD(American Tire Distributors) 11장 신청서의 30대 무담보 채권자 명단에 넥센타이어 미국($52.8M)·
+# 한국타이어 미국($14.4M)·금호타이어 미국($11.8M) 법인이 올랐던 유형(Modern Tire Dealer 보도). 같은 질의 결과라 호출이 늘지 않는다.
+BK_COURT_ID = re.compile(r"^[a-z]{2,10}b$")
+BK_KEEP_DAYS = 120
+BK_RECENT_DAYS = 14
+# 회사 채무자(개인 파산 7·13장은 뺀다): 사건명에 법인·업종 낱말
+BUSINESS = re.compile(r"\b(?:Inc|Incorporated|LLC|L\.L\.C|Corp|Corporation|Company|Co|Ltd|Limited|LP|L\.P|LLP|PLLC|PLC|Holdings?|Group|Partners|"
+                      r"Enterprises|Industries|Technologies|Energy|Solar|Power|Motors?|Automotive|Trust|Distributors?|Manufacturing|Systems|"
+                      r"Solutions|Services|Logistics|Materials|Metals?|Steel|Tires?|Batter(?:y|ies)|Electric|Chemicals?)\b", re.I)
+# 출입처 아닌 금융 계열(현대캐피탈 미국의 현대·기아·제네시스 파이낸스 브랜드) — 개인·딜러 파산 채권자 명단에 흔하다
+FINANCE_ARM = re.compile(r"\b(?:Hyundai|Kia|Genesis)\s+(?:Motors?\s+)?(?:Finance|Financial|Capital|Lease|Leasing)\b|\bHyundai\s+Capital\b", re.I)
+# 딜러('Kia of Irvine'·'Hyundai of …')는 독립 사업자 — 채무자 판정에서 뺀다
+DEALER = re.compile(r"^\s*(?:In re:?\s*)?(?:Hyundai|Kia|Genesis)\s+(?:of|at)\b", re.I)
+# 파산 사건 채무자·문서 대목의 출입처 이름은 당사자 규칙(PARTIES)보다 좁게 — 'Hanwha'만으로는 한화오션·한화에어로스페이스 미국 법인,
+# 'Doosan'만으로는 두산밥캣, 'Kia'만으로는 딜러 이름까지 걸린다. 출입처 미국 법인·본사의 법인 이름 꼴로만.
+BK_NAMES = [
+    ("현대차", r"Hyundai Motor (?:America|Company|Co\b|Manufacturing|Group Metaplant)|Genesis Motor America"),
+    ("기아", r"\bKia (?:America|Corporation|Corp\b|Georgia|Motors (?:America|Corporation|Manufacturing))"), ("현대모비스", r"\bMobis\b"),
+    ("현대위아", r"Hyundai WIA"), ("HL만도", r"\bMando\b"), ("한국타이어", r"Hankook Tire"), ("넥센타이어", r"Nexen Tire"),
+    ("금호타이어", r"Kumho Tire"), ("KG모빌리티", r"KG Mobility|SsangYong Motor"),
+    ("포스코", r"\bPOSCO\b(?!\s*(?:International|Future|E&C|DX))"), ("현대제철", r"Hyundai Steel"), ("세아제강", r"SeAH Steel"),
+    ("동국제강·동국씨엠", r"Dongkuk"), ("고려아연", r"Korea Zinc"), ("KG스틸", r"\bKG (?:Dongbu )?Steel\b|\bDongbu Steel\b"),
+    ("HD현대일렉트릭", r"Hyundai Power Transformers|HD Hyundai Electric"), ("LS일렉트릭", r"\bLS Electric"), ("LS전선", r"\bLS Cable|LS GreenLink"),
+    ("대한전선", r"Taihan"), ("두산에너빌리티", r"Doosan Enerbility|Doosan Heavy Industries"),
+    ("한화솔루션", r"Hanwha Q ?CELLS|\bQ ?CELLS\b|Hanwha Solutions|Hanwha Advanced Materials|Hanwha Azdel"),
+    ("OCI", r"Mission Solar|\bOCI (?:Energy|Solar|Holdings|Company|Co\b)"), ("GS칼텍스", r"GS Caltex"),
+    ("효성중공업(관련)", r"Hyosung HICO|Hyosung Heavy"), ("일진전기(관련)", r"Iljin Electric"),
+    ("LG화학", r"\bLG Chem\b"), ("롯데케미칼", r"Lotte Chemical"), ("금호석유화학", r"Kumho Petrochemical"), ("S-OIL", r"\bS-Oil\b"),
+    ("HD현대오일뱅크", r"Hyundai Oil ?bank"), ("SK이노베이션", r"\bSK Innovation"),
+]
+MARK = re.compile(r"</?mark>", re.I)
+ADVERSARY = re.compile(r"\sv\.?\s|\svs\.?\s", re.I)
+# 문서 설명(docket 줄) → (종류, 등급). 앞의 것부터.
+BK_DOCS = [
+    (re.compile(r"Largest\s+Unsecured|Top\s+\d+\s+Unsecured|Unsecured\s+Claims?\s+and\s+Are\s+Not\s+Insiders", re.I), "대형 무담보 채권자 명단", "A"),
+    (re.compile(r"Voluntary\s+Petition|Chapter\s+(?:7|11|15)\s+Petition|Involuntary\s+Petition", re.I), "파산 신청서(대형 무담보 채권자 명단이 붙는 서류)", "A"),
+    (re.compile(r"Creditor\s+Matrix|Mailing\s+Matrix|List\s+of\s+(?:All\s+)?(?:Creditors|Equity)|Schedules?\b|Statement\s+of\s+Financial\s+Affairs", re.I),
+     "채권자 목록·재산 목록", "B"),
+    (re.compile(r"Executory\s+Contract|Unexpired\s+Lease|\bAssum|\bReject|\bCure\b", re.I), "계약 인수·거절(채무자의 계약 상대)", "B"),
+    (re.compile(r"\bSale\b|Bid(?:ding)?\s+Procedures|Asset\s+Purchase|Stalking", re.I), "자산 매각(입찰)", "B"),
+    (re.compile(r"Proof\s+of\s+Claim|\bClaims?\b", re.I), "채권 신고·채권 목록", "B"),
+    (re.compile(r"Notice\s+of\s+Appearance|Request\s+for\s+(?:Special\s+)?Notice|Pro\s+Hac", re.I), "출입처 쪽 송달 요청·대리인", "C"),
+]
+
+
+def is_bankruptcy(x):
+    return bool(BK_COURT_ID.match(str(x.get("court_id") or x.get("courtId") or "").lower())) or "bankruptcy" in str(x.get("court") or "").lower()
+
+
+def debtor_name(case):
+    return re.sub(r"^\s*In re:?\s*", "", case or "", flags=re.I).strip()
+
+
+def beat_debtor(case):
+    """출입처 미국 법인이 채무자인 파산 사건명(소송·딜러·금융 계열 제외) → 출입처 이름들."""
+    if ADVERSARY.search(case or "") or DEALER.search(case or "") or FINANCE_ARM.search(case or ""):
+        return []
+    name = debtor_name(case)
+    return sorted({c for c, rx in BK_NAMES if re.match(rf"(?:{rx})", name, re.I)})
+
 
 def classify(x):
     court = (x.get("court_id") or "").lower()
@@ -115,6 +179,14 @@ def classify(x):
         return "국제무역법원(무역구제 소송)", 0
     if court == "cafc":
         return "연방순회항소법원", 0
+    if is_bankruptcy(x):
+        if beat_debtor(case):
+            return "미국 파산 신청(출입처 미국 법인이 채무자)", 0
+        if ADVERSARY.search(case):
+            return "미국 파산 법원 소송(관리인·채무자 제기 — 부인권·반환 청구 등)", 1
+        if DEALER.search(case):
+            return "딜러 파산(독립 사업자 — 출입처 아님)", 3
+        return "미국 파산 사건 채권자·이해관계인", 2
     if re.search(r"^In re\b|Multidistrict|MDL", case, re.I):
         return "병합·집단 소송", 1
     if re.search(r"Schedule A|Unincorporated Associations", case, re.I):
@@ -150,7 +222,8 @@ def cl_search(query, since, token, budget, *, get=None, sleep=time.sleep):
         get = requests.get
     headers = {"User-Agent": "seoul-reporting-radar (github.com/shhong9173-art)", "Accept": "application/json",
                "Authorization": f"Token {token}"}
-    rows, url, params = [], CL_API, {"q": query, "type": "r", "order_by": "dateFiled desc", "filed_after": since}
+    # highlight=on(12-07): 문서 검색 대목에 <mark> — 파산 사건 문서에 출입처 이름이 나온 자리를 원문 그대로 남긴다. 다른 칸은 꼬리표를 걷어 예전과 같게
+    rows, url, params = [], CL_API, {"q": query, "type": "r", "order_by": "dateFiled desc", "filed_after": since, "highlight": "on"}
     for _ in range(MAX_PAGES):
         retried = False
         while True:
@@ -180,7 +253,7 @@ def cl_search(query, since, token, budget, *, get=None, sleep=time.sleep):
             body = r.json()
         except ValueError:
             return rows, "JSON 아님", False
-        rows += body.get("results") or []
+        rows += [{**unmark(x), "_raw": x} for x in body.get("results") or [] if isinstance(x, dict)]
         url, params = body.get("next"), None
         if not url:
             return rows, None, True
@@ -223,6 +296,123 @@ def clean_text(v, n=400):
 
 def beat_in(text):
     return sorted({c for c, rx in PARTIES if re.search(rx, text or "", re.I)})
+
+
+def unmark(v):
+    """하이라이트 꼬리표(<mark>)를 걷은 값(목록·사전 안까지). 하이라이트된 칸만 HTML 글자 참조(&amp; 등)를 푼다."""
+    if isinstance(v, str):
+        return html.unescape(MARK.sub("", v)) if "<mark" in v.lower() else v
+    if isinstance(v, list):
+        return [unmark(y) for y in v]
+    if isinstance(v, dict):
+        return {k: unmark(y) for k, y in v.items()}
+    return v
+
+
+def mark_spans(text):
+    """하이라이트된 글 → (꼬리표 뺀 글, 꼬리표가 감싼 자리들)."""
+    out, spans, pos, start = [], [], 0, None
+    for part in re.split(r"(</?mark>)", text or "", flags=re.I):
+        low = part.lower()
+        if low == "<mark>":
+            start = pos
+        elif low == "</mark>":
+            if start is not None:
+                spans.append((start, pos))
+            start = None
+        elif part:
+            part = html.unescape(part)
+            out.append(part)
+            pos += len(part)
+    return "".join(out), spans
+
+
+def bk_kind(text):
+    for rx, kind, tier in BK_DOCS:
+        if rx.search(text or ""):
+            return kind, tier
+    return "기타 문서", "C"
+
+
+def bk_docs(raw):
+    """파산 사건의 하이라이트된 문서들 → ([문서 줄], 출입처 이름들). 출입처 이름이 하이라이트 자리와 겹칠 때만, 금융 계열 이름은 빼고.
+    대목은 원문 그대로(앞뒤만 자름)."""
+    docs, beats = [], set()
+    for d in (raw or {}).get("recap_documents") or []:
+        if not isinstance(d, dict):
+            continue
+        quotes = []
+        for field in ("snippet", "description", "short_description"):
+            text = d.get(field)
+            if not isinstance(text, str) or "<mark" not in text.lower():
+                continue
+            plain, spans = mark_spans(text)
+            masked = FINANCE_ARM.sub(lambda f: " " * len(f.group(0)), plain)
+            for s0, e0 in spans:
+                for c, rx in BK_NAMES:
+                    hit = next((h for h in re.finditer(rx, masked, re.I) if h.start() < e0 and h.end() > s0), None)
+                    if not hit or c in {q[0] for q in quotes}:
+                        continue
+                    a, b = max(0, hit.start() - 90), min(len(plain), hit.end() + 150)
+                    q = re.sub(r"\s+", " ", plain[a:b]).strip()
+                    quotes.append((c, ("…" if a > 0 else "") + q + ("…" if b < len(plain) else "")))
+        if not quotes:
+            continue
+        beats.update(c for c, _ in quotes)
+        about = " ".join(clean_text(unmark(d.get(k)), 300) for k in ("description", "short_description", "document_type"))
+        kind, tier = bk_kind(about)
+        docs.append({k: v for k, v in {
+            "entry": d.get("entry_number"), "doc": d.get("document_number"),
+            "desc": clean_text(unmark(d.get("description") or d.get("short_description")), 200) or None,
+            "date": str(d.get("entry_date_filed") or "")[:10] or None, "kind": kind, "tier": tier,
+            "quotes": [{"beat": c, "text": q} for c, q in quotes[:3]],
+            "url": CL_SITE + d["absolute_url"] if d.get("absolute_url") else None}.items() if v is not None})
+    return docs, sorted(beats)
+
+
+def bk_mention(x, group, now, stamp, prev):
+    """당사자가 아닌 파산 법원 사건 → (기록, None) 또는 (None, 버린 까닭). 회사 채무자(개인 7·13장·소송 사건 제외)만."""
+    if not is_bankruptcy(x):
+        return None, None
+    case = x.get("caseName") or ""
+    chapter = str(x.get("chapter") or "").strip()
+    if ADVERSARY.search(case):
+        return None, "소송"
+    if chapter == "13" or not BUSINESS.search(debtor_name(case)):
+        return None, "개인"
+    docs, beats = bk_docs(x.get("_raw") or x)
+    if not docs:
+        return None, "대목 없음"
+    rid = f"clbk:{x.get('docket_id')}"
+    old = prev.get(rid) or {}
+    order = {"A": 0, "B": 1, "C": 2}
+    best = min(docs, key=lambda d: order.get(d["tier"], 3))
+    latest = max([str(x.get("dateFiled") or "")] + [d.get("date") or "" for d in docs])
+    rec = {"id": rid, "beat": beats, "groups": [group], "debtor": debtor_name(case)[:160], "caseName": case[:200],
+           "court": x.get("court"), "courtId": x.get("court_id"), "chapter": chapter or None, "docketNumber": x.get("docketNumber"),
+           "dateFiled": x.get("dateFiled"), "latest": latest or None, "docs": docs[:5], "moreDocs": bool(x.get("more_docs")),
+           "kind": best["kind"], "tier": best["tier"], "url": CL_SITE + (x.get("docket_absolute_url") or ""),
+           "firstSeen": old.get("firstSeen") or stamp}
+    recent_from = (now - dt.timedelta(days=BK_RECENT_DAYS)).strftime("%Y-%m-%d")
+    # 처음 보는 사건의 날짜(문서 날짜 포함)가 14일보다 오래됐으면 기준선(AGENTS.md — 감시 첫 실행·나중 읽기 같은 규칙)
+    if old.get("baseline") or (not old and (latest or "") < recent_from):
+        rec["baseline"] = True
+    return rec, None
+
+
+def merge_mention(found, rec):
+    have = found.get(rec["id"])
+    if not have:
+        found[rec["id"]] = rec
+        return
+    have["beat"] = sorted(set(have["beat"]) | set(rec["beat"]))
+    have["groups"] = sorted(set(have["groups"]) | set(rec["groups"]))
+    keys = {(d.get("entry"), d.get("doc"), d.get("desc")) for d in have["docs"]}
+    have["docs"] = (have["docs"] + [d for d in rec["docs"] if (d.get("entry"), d.get("doc"), d.get("desc")) not in keys])[:5]
+    order = {"A": 0, "B": 1, "C": 2}
+    best = min(have["docs"], key=lambda d: order.get(d["tier"], 3))
+    have["kind"], have["tier"] = best["kind"], best["tier"]
+    have["latest"] = max(have.get("latest") or "", rec.get("latest") or "") or None
 
 
 def explain(x):
@@ -420,8 +610,11 @@ def window_start(now, previous):
     return floor.strftime("%Y-%m-%d")
 
 
-def litigation(token, now, previous, *, get=None, sleep=time.sleep, budget=None):
+def litigation(token, now, previous, *, get=None, sleep=time.sleep, budget=None, mentions=None):
+    """mentions(12-07): 넘기면 당사자가 아닌 파산 법원 사건의 출입처 문서 대목을 모은다({id: 기록}, '_dropped': {까닭: 건수})."""
     since = window_start(now, previous)
+    stamp = now.isoformat(timespec="seconds")
+    prev_bk = {x["id"]: x for x in (previous or {}).get("bankruptcy", []) if isinstance(x, dict) and x.get("id")}
     # 감시 도중 더한 질의 묶음(11-01 '석유화학·정유')의 첫 읽기: 접수 3일보다 오래된 사건은 기준선(baseline) —
     # 미국 의견서·파트너 공시와 같은 규칙. 레이더는 baseline 항목을 접수일로만 센다.
     known = {c.get("source") for c in (previous or {}).get("checks") or [] if c.get("status") == "ok"}
@@ -437,8 +630,21 @@ def litigation(token, now, previous, *, get=None, sleep=time.sleep, budget=None)
             parties = [p for p in (x.get("party") or []) if isinstance(p, str)]
             hits = [(company, [p for p in parties if re.search(rx, p, re.I)]) for company, rx in PARTIES]
             hits = [(c, m) for c, m in hits if m]
+            if not hits and not parties and is_bankruptcy(x) and ADVERSARY.search(x.get("caseName") or ""):
+                # 파산 법원 소송(관리인 v. 출입처)은 법원 공지(RSS)로만 들어와 당사자 칸이 빈 것이 많다 — 사건명 피고 쪽 이름으로 본다(12-07)
+                side = ADVERSARY.split(x.get("caseName") or "")[-1]
+                side = FINANCE_ARM.sub(" ", side)
+                hits = [(c, [side.strip()[:120]]) for c, rx in BK_NAMES if re.search(rx, side, re.I)]
             if not hits:
-                continue  # the company is only mentioned in a filing of someone else's case
+                # the company is only mentioned in a filing of someone else's case — kept only for a business bankruptcy (12-07)
+                if mentions is not None:
+                    rec, why = bk_mention(x, group, now, stamp, prev_bk)
+                    if rec:
+                        merge_mention(mentions, rec)
+                    elif why:
+                        drop = mentions.setdefault("_dropped", {})
+                        drop[why] = drop.get(why, 0) + 1
+                continue
             did = f"cl:{x.get('docket_id')}"
             own += 1
             beat = sorted({c for c, _ in hits})
@@ -447,6 +653,9 @@ def litigation(token, now, previous, *, get=None, sleep=time.sleep, budget=None)
                 found[did]["beat"] = sorted(set(found[did]["beat"]) | set(beat))
                 continue
             category, pri = classify(x)
+            # 출입처가 송달을 요청한 파산 사건이라도 대형 무담보 채권자 명단·신청서 대목에 이름이 있으면 먼저(A)
+            if pri == 2 and is_bankruptcy(x) and any(d.get("tier") == "A" for d in bk_docs(x.get("_raw") or x)[0]):
+                pri = 1
             case = x.get("caseName") or ""
             plaintiff = any(re.match(rf"^\s*(?:{rx})", case, re.I) for c, rx in PARTIES if c in beat)
             # 'In re: LS Electric Co., Ltd.' at the Federal Circuit is the company's own appeal (e.g. from the patent board).
@@ -457,6 +666,9 @@ def litigation(token, now, previous, *, get=None, sleep=time.sleep, budget=None)
                 "suitNature": x.get("suitNature") or "", "cause": x.get("cause") or "", "category": category, "priority": pri,
                 "role": "원고" if plaintiff else "신청·항소인(In re)" if in_re else "피고·기타 당사자", "matchedParties": matched, "partyCount": len(parties),
                 "url": CL_SITE + (x.get("docket_absolute_url") or ""),
+                # 파산 사건이면 출입처 이름이 나온 문서 대목(12-07)
+                **({"bkDocs": bk_docs(x.get("_raw") or x)[0][:3]} if is_bankruptcy(x) else {}),
+                **({"chapter": str(x.get("chapter"))} if is_bankruptcy(x) and x.get("chapter") else {}),
                 "firstSeen": prev.get(did, {}).get("firstSeen") or now.isoformat(timespec="seconds"),
                 **({"baseline": True} if (prev.get(did, {}).get("baseline") or (
                     did not in prev and known and f"CourtListener {group}" not in known
@@ -550,7 +762,9 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep):
     stamp = now.isoformat(timespec="seconds")
     had_state = bool(previous)
     budget = Budget(MAX_CALLS)
-    found, checks = litigation(token, now, previous, get=get, sleep=sleep, budget=budget)
+    mentions = {}
+    found, checks = litigation(token, now, previous, get=get, sleep=sleep, budget=budget, mentions=mentions)
+    dropped = mentions.pop("_dropped", {})
     rulings, ocheck = opinions(token, now, previous, budget, get=get, sleep=sleep)
     checks.append(ocheck)
     cit_rows, ccheck = cit_direct(now, previous, get=get, sleep=sleep)
@@ -578,16 +792,28 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep):
         itc = list((previous or {}).get("itc") or [])
     for x in itc:
         x["isNew"] = had_state and x["id"] not in prev_itc
+    # 파산 사건 문서 속 출입처(12-07): 이번 창 밖·실패한 질의의 기록은 접수 120일까지 남긴다
+    prev_bk = {x["id"]: x for x in (previous or {}).get("bankruptcy", []) if isinstance(x, dict) and x.get("id")}
+    bk_from = (now - dt.timedelta(days=BK_KEEP_DAYS)).strftime("%Y-%m-%d")
+    for rid, x in prev_bk.items():
+        if rid not in mentions and str(x.get("dateFiled") or "") >= bk_from:
+            mentions[rid] = x
+    order = {"A": 0, "B": 1, "C": 2}
+    bankruptcy = sorted(mentions.values(), key=lambda x: (order.get(x.get("tier"), 3), -int(re.sub(r"\D", "", x.get("latest") or "0") or 0)))
+    for x in bankruptcy:
+        x["isNew"] = bool(had_state and x["id"] not in prev_bk and not x.get("baseline"))
     failed = [c for c in checks if c["status"] != "ok"]
     cl_ok = all(c["status"] == "ok" for c in checks if c["source"].startswith("CourtListener") and c.get("kind") != "opinions")
     covered = stamp if cl_ok else (previous or {}).get("coveredThrough")
     return {"schema": SCHEMA, "generatedAt": stamp, "windowDays": WINDOW_DAYS, "status": "partial" if failed else "complete",
             "coveredThrough": covered, "checks": checks, "cases": cases, "opinions": rulings, "itc": itc, "itcChecked": checked,
+            "bankruptcy": bankruptcy, "bankruptcyDropped": dropped,
             "rules": ["당사자 목록에 출입처(미국 법인 포함)가 있는 사건만. 서류에 이름만 나온 남의 사건은 제외.",
                       "소장 접수는 주장일 뿐 사실 확정이 아니다. 청구 내용·금액은 소장 원문(PACER)으로 확인하고 회사 입장을 듣는다.",
                       "CourtListener에 아직 안 올라온 사건이 있을 수 있다. 0건은 소송 없음이 아니다.",
                       "ITC 337조 고시의 회사명은 제소인·피제소인·제3자일 수 있다. 원문에서 역할을 확인한다.",
                       "판결 요지는 판결문 첫머리 괄호 줄(원문)이다. '결정 유지'·'환송' 같은 풀이는 그 낱말의 뜻일 뿐, 승패와 세율은 판결문 본문에서 확인한다.",
+                      "파산 사건 문서에 출입처 이름이 나온 것(당사자 아님)은 채무자가 적은 채권자·계약 상대 목록 등의 한 줄일 뿐이다 — 금액·분쟁 여부·회수 전망은 문서 원문(PDF)과 회사 확인. CourtListener에 올라온 문서만 검색된다.",
                       "조회 실패는 0건이 아니라 미확인."],
             "confirmedScoops": 0}
 
@@ -615,7 +841,11 @@ def main():
     print(f"::notice title=us-litigation::질의 정상 {ok}/{len(doc['checks'])} · 출입처 당사자 사건 {len(doc['cases'])}건(우선 {shown}, "
           f"신규 {sum(1 for x in doc['cases'] if x['isNew'])}, 한 줄 설명 {sum(1 for x in doc['cases'] if x.get('summary'))}) · "
           f"판결 {len(doc['opinions'])}건(신규 {sum(1 for x in doc['opinions'] if x['isNew'])}, 요지 {sum(1 for x in doc['opinions'] if x.get('holding'))}) · "
-          f"ITC 337조 출입처 이름 {len(doc['itc'])}건"
+          f"ITC 337조 출입처 이름 {len(doc['itc'])}건 · "
+          f"파산 사건 문서 속 출입처 {len(doc['bankruptcy'])}건(신규 {sum(1 for x in doc['bankruptcy'] if x['isNew'])}, "
+          f"A {sum(1 for x in doc['bankruptcy'] if x.get('tier') == 'A')}, 기준선 {sum(1 for x in doc['bankruptcy'] if x.get('baseline'))}) · "
+          f"파산 법원 결과 중 뺀 것 {sum(doc['bankruptcyDropped'].values())}건"
+          f"({', '.join(f'{k} {v}' for k, v in sorted(doc['bankruptcyDropped'].items())) or '없음'})"
           f"{' · 오류 ' + ', '.join(errors) if errors else ''}")
     if not token:
         print("::warning title=us-litigation-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")

@@ -461,5 +461,105 @@ class Itc(unittest.TestCase):
         self.assertEqual((check["error"], len(calls)), ("HTTP 404", 1))
 
 
+
+def bk(did, name, docs, parties=(), court="deb", chapter="11", date="2026-10-22"):
+    # v4 search type=r with highlight=on: nested recap_documents carry <mark> in snippet/description (12-07)
+    x = case(did, name, list(parties), date=date, court=court)
+    x.update({"court": "United States Bankruptcy Court, D. Delaware" if court == "deb" else court.upper(), "chapter": chapter, "recap_documents": docs})
+    return x
+
+
+def rd(entry, desc, snippet, date="2026-10-22"):
+    return {"id": entry * 10, "entry_number": entry, "document_number": entry, "description": desc, "short_description": "",
+            "entry_date_filed": date, "absolute_url": f"/docket/9/{entry}/x/", "snippet": snippet}
+
+
+ATD = bk(900, "American Tire Distributors, Inc.", [rd(1, "Voluntary Petition (Chapter 11). Fee Amount $1738",
+         "Official Form 204 Chapter 11 or Chapter 9 Cases: List of Creditors Who Have the 30 Largest Unsecured Claims ... "
+         "14 <mark>Hankook</mark> <mark>Tire</mark> America Corp. 333 Commerce St, Nashville, TN Trade Payable $14,437,944 "
+         "15 Bridgestone Americas Tire Operations Trade Payable $12,535,712")])
+PERSONAL = bk(901, "John Q Public", [rd(3, "Schedules A/B, D, E/F", "Creditor: <mark>Hyundai</mark> <mark>Motor</mark> Finance PO Box 20809")],
+              court="gamb", chapter="13")
+FINANCE_ONLY = bk(902, "Smith Auto Sales LLC", [rd(4, "Schedules A/B, D, E/F", "Secured: <mark>Hyundai</mark> <mark>Motor</mark> Finance floor plan")],
+                  court="txnb")
+ADV = bk(903, "Rice (Trustee) v. Hankook Tire America Corp.", [], court="txsb", chapter="")
+CREDITOR = bk(904, "In re: Sunrise Solar Installers LLC", [rd(12, "Notice of Appearance and Request for Notice filed by Hanwha Q CELLS America Inc.",
+              "")], parties=["Sunrise Solar Installers LLC", "Hanwha Q CELLS America Inc."], court="njb")
+CREDITOR["recap_documents"][0]["description"] = "Notice of Appearance and Request for Notice filed by <mark>Hanwha</mark> Q CELLS America Inc."
+DEALER = bk(905, "Kia of Irvine LLC", [], parties=["Kia of Irvine LLC"], court="cacb")
+OLD = bk(906, "Old Steel Service Center Inc.", [rd(20, "List of Creditors", "<mark>POSCO</mark> America Corporation 2440 Trade Payable $2,100,000",
+         date="2026-08-30")], court="ohnb", date="2026-08-30")
+
+
+def bk_pages():
+    return {"자동차": {"count": 6, "next": None, "results": [ATD, PERSONAL, FINANCE_ONLY, ADV, DEALER, case(1, "Summers v. Hyundai Motor America Inc",
+            ["Summers", "Hyundai Motor America Inc"], cause="15:2301 Magnuson-Moss Warranty Act")]},
+            "전력": {"count": 2, "next": None, "results": [CREDITOR, OLD]}}
+
+
+class Bankruptcy(unittest.TestCase):
+    """12-07 미국 파산 법원: 출입처 채무자·소송·채권자 분류와, 당사자 아닌 회사 파산 사건 문서 대목의 출입처(ATD 2018 30대 무담보 채권자 유형)."""
+
+    def test_creditor_list_quote_is_kept_verbatim_and_personal_or_finance_arm_dropped(self):
+        log = []
+        doc = run(pages=bk_pages(), log=log)
+        self.assertTrue(all(p.get("highlight") == "on" for u, p in log if p.get("type") == "r"))
+        mentions = {x["id"]: x for x in doc["bankruptcy"]}
+        self.assertEqual(sorted(mentions), ["clbk:900", "clbk:906"])
+        atd = mentions["clbk:900"]
+        self.assertEqual((atd["beat"], atd["tier"], atd["chapter"], atd["debtor"]), (["한국타이어"], "A", "11", "American Tire Distributors, Inc."))
+        quote = atd["docs"][0]["quotes"][0]["text"]
+        self.assertIn("Hankook Tire America Corp. 333 Commerce St, Nashville, TN Trade Payable $14,437,944", quote)
+        self.assertNotIn("<mark>", quote)
+        self.assertTrue(atd["docs"][0]["kind"].startswith("파산 신청서"))
+        self.assertEqual(atd["docs"][0]["url"], "https://www.courtlistener.com/docket/9/1/x/")
+        self.assertFalse(atd["isNew"])                                  # 첫 실행(이전 상태 없음)
+        self.assertNotIn("baseline", atd)                               # 14일 안 접수 — 새 항목
+        self.assertTrue(mentions["clbk:906"].get("baseline"))           # 08-30 접수·문서 — 기준선
+        self.assertEqual(doc["bankruptcyDropped"], {"개인": 1, "대목 없음": 1})
+
+    def test_debtor_adversary_creditor_and_dealer_cases(self):
+        doc = run(pages=bk_pages())
+        cases = {x["id"]: x for x in doc["cases"]}
+        self.assertEqual((cases["cl:903"]["category"], cases["cl:903"]["priority"], cases["cl:903"]["beat"]),
+                         ("미국 파산 법원 소송(관리인·채무자 제기 — 부인권·반환 청구 등)", 1, ["한국타이어"]))   # 당사자 칸 빈 RSS 사건 — 사건명 피고 쪽
+        self.assertEqual((cases["cl:904"]["category"], cases["cl:904"]["priority"]), ("미국 파산 사건 채권자·이해관계인", 2))
+        self.assertEqual(cases["cl:904"]["bkDocs"][0]["kind"], "출입처 쪽 송달 요청·대리인")
+        self.assertEqual((cases["cl:905"]["category"], cases["cl:905"]["priority"]), ("딜러 파산(독립 사업자 — 출입처 아님)", 3))
+        c = lambda name, court="deb": w.classify({"court_id": court, "caseName": name})  # noqa: E731
+        self.assertEqual(c("In re: Hankook Tire America Corp."), ("미국 파산 신청(출입처 미국 법인이 채무자)", 0))
+        self.assertEqual(c("Kia Georgia, Inc."), ("미국 파산 신청(출입처 미국 법인이 채무자)", 0))
+        self.assertEqual(c("In re: Hyundai Motor Finance Co. Receivables")[1], 2)   # 금융 계열은 채무자 판정 안 함
+        self.assertEqual(c("In re: Hyundai Motor America Seat Belt Litigation", "cand"), ("병합·집단 소송", 1))   # 지방법원은 예전대로
+
+    def test_later_run_marks_new_mentions_and_keeps_older_ones(self):
+        prev = {"cases": [], "checks": [{"source": f"CourtListener {g}", "status": "ok"} for g, _ in w.GROUPS], "bankruptcy": []}
+        first = w.run("t", now=NOW, previous=prev, get=fake(pages=bk_pages()), sleep=lambda s: None)
+        bks = {x["id"]: x for x in first["bankruptcy"]}
+        self.assertTrue(bks["clbk:900"]["isNew"])
+        self.assertFalse(bks["clbk:906"]["isNew"])                     # 기준선은 새 항목 아님
+        later = w.run("t", now=NOW + dt.timedelta(days=1), previous=first, get=fake(), sleep=lambda s: None)
+        kept = {x["id"]: x for x in later["bankruptcy"]}
+        self.assertEqual(sorted(kept), ["clbk:900", "clbk:906"])       # 이번 창에 안 나와도 120일까지
+        self.assertFalse(kept["clbk:900"]["isNew"])
+        self.assertEqual(kept["clbk:900"]["firstSeen"], bks["clbk:900"]["firstSeen"])
+
+    def test_mentions_use_company_name_forms_not_bare_group_words(self):
+        # 'Hanwha'(한화오션 미국 조선소)·'Kia of …'(딜러)는 출입처 미국 법인이 아니다 — 같은 명단의 Hanwha Q CELLS만
+        docs = [rd(1, "Voluntary Petition (Chapter 11)", "6 <mark>Hanwha</mark> Philly Shipyard Inc. Trade $3,000,000 7 <mark>Kia</mark> of Irvine Trade $90,000 "
+                   "8 <mark>Hanwha</mark> <mark>Q</mark> <mark>CELLS</mark> America Inc. Module supply $41,200,000")]
+        got, beats = w.bk_docs(bk(920, "Sunrise Solar Installers LLC", docs))
+        self.assertEqual(beats, ["한화솔루션"])
+        self.assertIn("Hanwha Q CELLS America Inc. Module supply $41,200,000", got[0]["quotes"][0]["text"])
+        self.assertEqual(w.classify({"court_id": "vaeb", "caseName": "Hanwha Philly Shipyard Inc."})[0], "미국 파산 사건 채권자·이해관계인")
+
+    def test_highlight_tags_and_entities_are_removed_from_case_fields(self):
+        x = case(910, "<mark>Hankook</mark> Tire America Corp. v. Smith &amp; Sons <mark>Tire</mark>", ["Hankook Tire America Corp.", "Smith & Sons Tire"],
+                 nos="190 Contract: Other")
+        doc = run(pages={"자동차": {"count": 1, "next": None, "results": [x]}})
+        got = {y["id"]: y for y in doc["cases"]}["cl:910"]
+        self.assertEqual((got["caseName"], got["role"]), ("Hankook Tire America Corp. v. Smith & Sons Tire", "원고"))
+
+
 if __name__ == "__main__":
     unittest.main()
