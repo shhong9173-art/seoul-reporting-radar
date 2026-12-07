@@ -1,0 +1,215 @@
+"""출입처 출자 영국 법인 상태(uk_investees) — DART 타법인 출자 현황 → Companies House 상태·법정관리·청산 서류."""
+import datetime as dt
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import overseas_registry_watch as orw  # noqa: E402
+import uk_investees as ui  # noqa: E402
+
+KST = dt.timezone(dt.timedelta(hours=9))
+NOW = dt.datetime(2026, 12, 7, 6, 0, tzinfo=KST)
+
+
+class R:
+    def __init__(self, body, code=200):
+        self.status_code, self.body = code, body
+
+    def json(self):
+        return self.body
+
+
+def dart_row(name, stake="9.6", book="96,900", rcept="20261114000123"):
+    return {"rcept_no": rcept, "inv_prm": name, "frst_acqs_de": "2020.01.15", "invstmnt_purps": "경영참여",
+            "trmend_blce_qota_rt": stake, "trmend_blce_acntbk_amount": book, "recent_bsns_year_fnnr_sttus_thstrm_ntpf": "-55,000"}
+
+
+class Fake:
+    """DART와 Companies House 응답을 주소로 나눠 돌려준다. calls에 부른 주소를 남긴다."""
+
+    def __init__(self, dart=None, search=None, profiles=None, filings=None, cases=None, dart_fail=()):
+        self.dart, self.search, self.profiles, self.filings, self.cases = dart or {}, search or {}, profiles or {}, filings or {}, cases or {}
+        self.dart_fail, self.calls = set(dart_fail), []
+
+    def __call__(self, url, params=None, **kw):
+        self.calls.append((url, dict(params or {})))
+        if url == ui.DART_INV:
+            code = params["corp_code"]
+            if code in self.dart_fail:
+                return R({}, 500)
+            rows = self.dart.get((code, params["bsns_year"], params["reprt_code"]))
+            return R({"status": "000", "list": rows} if rows else {"status": "013", "message": "조회된 데이타가 없습니다."})
+        path = url.replace(orw.API, "")
+        if path == "/search/companies":
+            return R({"items": self.search.get(params["q"], [])})
+        num = path.split("/")[2]
+        if path.endswith("/filing-history"):
+            return R({"items": self.filings.get(num, [])})
+        if path.endswith("/insolvency"):
+            return R(self.cases.get(num, {}))
+        if num in self.profiles:
+            return R(self.profiles[num])
+        return R({}, 404)
+
+
+MOBIS = ("현대모비스", "00164788")
+KIA = ("기아", "00106641")
+
+
+def envisics_fake(**over):
+    base = dict(
+        dart={("00164788", "2026", "11014"): [dart_row("Envisics Ltd.(비상장)"), dart_row("MOBIS PARTS EUROPE N.V."), dart_row("현대캐피탈(주)"),
+                                               dart_row("Hyundai Mobis India Private Limited")],
+              ("00106641", "2025", "11011"): [dart_row("ENVISICS LIMITED", stake="1.2", book="10,000", rcept="20260317000456")]},
+        search={"Envisics Ltd": [{"title": "ENVISICS LTD", "company_number": "11089212", "company_status": "administration"},
+                                 {"title": "ENVISICS HOLDINGS LTD", "company_number": "12000000", "company_status": "active"}]},
+        profiles={"11089212": {"company_name": "ENVISICS LTD", "company_status": "administration", "has_insolvency_history": True,
+                               "accounts": {"overdue": False}}},
+        filings={"11089212": [{"transaction_id": "AM01x", "type": "AM01", "category": "insolvency", "date": "2026-12-01",
+                               "description": "liquidation-in-administration-appointment-of-administrator"},
+                              {"transaction_id": "CS01x", "type": "CS01", "category": "confirmation-statement", "date": "2026-06-01"}]},
+        cases={"11089212": {"cases": [{"type": "in-administration", "dates": [{"type": "administration-started-on", "date": "2026-11-28"}],
+                                       "practitioners": [{"name": "Jane Doe", "role": "practitioner"}, {"name": "John Roe", "role": "practitioner"}]}]}})
+    base.update(over)
+    return Fake(**base)
+
+
+def run(fake, previous=None, now=NOW, corps=(MOBIS, KIA), dart_key="k"):
+    doc = {"schema": "overseas_registry/v1", "status": "complete", "companies": []}
+    client = orw.Client("ch", get=fake, sleep=lambda s: None)
+    return ui.update(doc, previous, client=client, dart_key=dart_key, corps=list(corps), now=now, get=fake, sleep=lambda s: None)
+
+
+class Names(unittest.TestCase):
+    def test_uk_names_only(self):
+        self.assertEqual(ui.uk_name("Envisics Ltd.(비상장)"), "Envisics Ltd")
+        self.assertEqual(ui.uk_name("엔비직스(Envisics Ltd.)"), "Envisics Ltd")
+        self.assertEqual(ui.uk_name("Hyundai Motor UK Limited"), "Hyundai Motor UK Limited")
+        self.assertEqual(ui.uk_name("ARRIVAL PLC"), "ARRIVAL PLC")
+        for raw in ("Hyundai Motor Company Australia Pty Ltd", "Beijing Hyundai Motor Co., Ltd.", "Hyundai Mobis India Private Limited",
+                    "현대캐피탈(주)", "MOBIS PARTS EUROPE N.V.", "Kia Georgia, Inc.", "PT Hyundai Motor Manufacturing Indonesia", "Hyundai Malaysia Sdn Bhd"):
+            self.assertIsNone(ui.uk_name(raw), raw)
+
+    def test_name_compare(self):
+        self.assertEqual(ui.norm_co("Envisics Ltd"), ui.norm_co("ENVISICS LIMITED"))
+        self.assertEqual(ui.norm_co("The A & B Company Limited"), ui.norm_co("A AND B COMPANY LTD"))
+        self.assertNotEqual(ui.norm_co("Envisics Ltd"), ui.norm_co("Envisics Holdings Ltd"))
+
+
+class Update(unittest.TestCase):
+    def test_first_run_lists_finds_and_raises_recent_administration(self):
+        fake = envisics_fake()
+        doc = run(fake)
+        recs = {r["id"]: r for r in doc["investees"]}
+        self.assertEqual(set(recs), {"inv:envisics-ltd"})   # 같은 법인을 현대모비스·기아가 함께(이름 표기 달라도 하나)
+        rec = recs["inv:envisics-ltd"]
+        self.assertEqual([h["company"] for h in rec["holders"]], ["현대모비스", "기아"])
+        self.assertEqual((rec["match"], rec["number"], rec["status"]), ("exact", "11089212", "administration"))
+        self.assertEqual(rec["holders"][0]["report"], "2026 3분기보고서")
+        self.assertEqual(rec["holders"][1]["report"], "2025 사업보고서")
+        [ev] = doc["investeeEvents"]
+        self.assertEqual((ev["id"], ev["tier"], ev["date"], ev["isNew"]), ("chinv:11089212:AM01x", "A", "2026-12-01", True))
+        self.assertEqual(ev["companies"], ["현대모비스", "기아"])
+        self.assertIn("현대모비스(지분 9.6% · 장부가액 96,900(보고서 표 단위) · 2026 3분기보고서), 기아(지분 1.2%", ev["text"])
+        self.assertIn("출자 영국 법인 ENVISICS LTD(11089212) — 법정관리인(administrator) 선임 통지(AM01) 2026-12-01", ev["text"])
+        self.assertIn("지금 상태 법정관리(administration)", ev["text"])
+        self.assertIn("법정관리 개시 2026-11-28 · 관리인 Jane Doe, John Roe", ev["text"])
+        self.assertIn("이름 일치로 찾은 법인", ev["text"])
+        self.assertEqual(ev["word"], "법정관리")
+        c = doc["investeeCounts"]
+        self.assertEqual((c["listed"], c["matched"], c["rows"], c["uk"]), (1, 1, 5, 2))
+        self.assertEqual(doc["investeeRefreshed"], NOW.isoformat(timespec="seconds"))
+
+    def test_old_distress_is_baseline_context_not_a_new_item(self):
+        fake = envisics_fake(filings={"11089212": [{"transaction_id": "AM01x", "type": "AM01", "category": "insolvency", "date": "2026-10-01"}]},
+                             cases={"11089212": {"cases": [{"type": "in-administration", "dates": [{"type": "administration-started-on", "date": "2026-09-30"}]}]}})
+        doc = run(fake)
+        self.assertEqual(doc["investeeEvents"], [])
+        rec = doc["investees"][0]
+        self.assertEqual(rec["status"], "administration")
+        self.assertIn("법정관리 개시 2026-09-30", rec["case"])
+        self.assertEqual(rec["seen"], ["AM01x"])
+
+    def test_recent_start_without_filing_is_raised_on_first_watch(self):
+        fake = envisics_fake(filings={"11089212": []})
+        [ev] = run(fake)["investeeEvents"]
+        self.assertEqual((ev["kind"], ev["tier"], ev["date"]), ("상태", "A", "2026-11-28"))
+        self.assertIn("회사 상태 법정관리(administration)", ev["text"])
+
+    def test_later_runs_raise_new_filings_and_status_changes(self):
+        fake = envisics_fake(profiles={"11089212": {"company_name": "ENVISICS LTD", "company_status": "active", "has_insolvency_history": False}},
+                             filings={"11089212": [{"transaction_id": "CS01x", "type": "CS01", "date": "2026-06-01"}]})
+        first = run(fake)
+        self.assertEqual(first["investeeEvents"], [])
+        # 이튿날: 강제 해산 예고(GAZ1)가 새로 — B
+        fake.filings["11089212"] = [{"transaction_id": "GAZ1x", "type": "GAZ1", "category": "gazette", "date": "2026-12-08"}] + fake.filings["11089212"]
+        nxt = NOW + dt.timedelta(days=1)
+        second = run(fake, previous=first, now=nxt)
+        [ev] = second["investeeEvents"]
+        self.assertEqual((ev["id"], ev["tier"], ev["isNew"]), ("chinv:11089212:GAZ1x", "B", True))
+        self.assertIn("해산 예고 관보 1차 공고(강제 해산)(GAZ1) 2026-12-08", ev["text"])
+        self.assertEqual(ev["word"], "해산")
+        # 사흘째: 서류 없이 상태가 청산으로 — A, 앞 사건은 새 항목 아님
+        fake.profiles["11089212"] = {"company_name": "ENVISICS LTD", "company_status": "liquidation", "has_insolvency_history": True}
+        third = run(fake, previous=second, now=nxt + dt.timedelta(days=1))
+        new = [e for e in third["investeeEvents"] if e["isNew"]]
+        self.assertEqual([(e["kind"], e["tier"]) for e in new], [("상태", "A")])
+        self.assertIn("회사 상태 정상(active) → 청산(liquidation)", new[0]["text"])
+        self.assertEqual(new[0]["word"], "청산")
+        self.assertFalse(next(e for e in third["investeeEvents"] if e["id"].endswith("GAZ1x"))["isNew"])
+        # 같은 상태로 다시 보면 새 사건 없음
+        fourth = run(fake, previous=third, now=nxt + dt.timedelta(days=2))
+        self.assertFalse(any(e["isNew"] for e in fourth["investeeEvents"]))
+
+    def test_dart_list_refreshes_every_six_days_and_keeps_failed_holders(self):
+        fake = envisics_fake()
+        first = run(fake)
+        n = len([c for c in fake.calls if c[0] == ui.DART_INV])
+        run(fake, previous=first, now=NOW + dt.timedelta(days=2))
+        self.assertEqual(len([c for c in fake.calls if c[0] == ui.DART_INV]), n)   # 엿새 안에는 DART를 다시 부르지 않는다
+        fake2 = envisics_fake(dart_fail={"00106641"})
+        later = run(fake2, previous=first, now=NOW + dt.timedelta(days=7))
+        rec = later["investees"][0]
+        self.assertEqual(sorted(h["company"] for h in rec["holders"]), ["기아", "현대모비스"])   # 기아 조회 실패 — 기존 줄 유지
+        self.assertIn({"source": "DART 출자 현황 기아", "status": "failed", "error": "HTTP 500"}, later["investeeChecks"])
+
+    def test_ambiguous_names_are_not_watched_and_retried_monthly(self):
+        both = [{"title": "ENVISICS LTD", "company_number": "1", "company_status": "active"},
+                {"title": "ENVISICS LIMITED", "company_number": "2", "company_status": "active"}]
+        fake = envisics_fake(search={"Envisics Ltd": both})
+        doc = run(fake)
+        rec = doc["investees"][0]
+        self.assertEqual((rec["match"], rec["candidates"]), ("ambiguous", 2))
+        self.assertEqual(doc["investeeEvents"], [])
+        searches = lambda: len([c for c in fake.calls if c[0].endswith("/search/companies")])  # noqa: E731
+        k = searches()
+        run(fake, previous=doc, now=NOW + dt.timedelta(days=3))
+        self.assertEqual(searches(), k)
+        run(fake, previous=doc, now=NOW + dt.timedelta(days=31))
+        self.assertEqual(searches(), k + 1)
+
+    def test_no_dart_key_keeps_list_and_marks_unset(self):
+        first = run(envisics_fake())
+        later = run(envisics_fake(), previous=first, now=NOW + dt.timedelta(days=8), dart_key="")
+        self.assertEqual(len(later["investees"]), 1)
+        self.assertIn({"source": "DART 출자 현황", "status": "unset", "error": "DART_API_KEY 없음"}, later["investeeChecks"])
+
+
+class Registry(unittest.TestCase):
+    def test_missing_companies_house_key_keeps_previous_investees(self):
+        prev = {"investees": [{"id": "inv:x"}], "investeeEvents": [{"id": "chinv:1:a"}], "investeeRefreshed": "2026-12-01T06:00:00+09:00"}
+        doc = orw.add_investees({"status": "unset"}, prev, "", now=NOW)
+        self.assertEqual((doc["investees"], doc["investeeEvents"]), (prev["investees"], prev["investeeEvents"]))
+        self.assertEqual(doc["investeeChecks"][0]["status"], "unset")
+
+    def test_beat_corps_resolve_from_committed_registry(self):
+        corps = dict(orw.investee_corps())
+        self.assertEqual(corps["현대모비스"], "00164788")
+        self.assertEqual(corps["포스코"], "01620971")
+        self.assertNotIn("효성중공업", corps)   # 관련 기업은 출입처 아님
+
+
+if __name__ == "__main__":
+    unittest.main()

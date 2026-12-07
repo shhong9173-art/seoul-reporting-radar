@@ -517,6 +517,13 @@ def _registry(d, add):
             continue  # name-only companies (dealers, unrelated firms)
         add(mem("overseas-registry", x.get("id"), [x.get("company")], f"영국 법인 설립 Companies House {x.get('name')} LIMITED",
                 x.get("firstSeen") or x.get("created"), x.get("url")))
+    # 12-07: 출입처 출자 영국 법인의 법정관리·청산·해산(uk_investees) — 「현대모비스, 6년 베팅한 英 '엔비직스' 법정관리…」 같은 기사와 잇는다
+    for e in d.get("investeeEvents") or []:
+        if e.get("tier") not in ("A", "B"):
+            continue
+        add(mem("overseas-registry", e.get("id"), e.get("companies") or [],
+                f"영국 출자 법인 {e.get('name')} {e.get('word') or '법정관리'} 도산(회생·파산) 절차 Companies House {e.get('text') or ''}",
+                e.get("firstSeen") or e.get("date"), e.get("url")))
 
 
 def _local(d, add):

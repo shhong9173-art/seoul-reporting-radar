@@ -6990,6 +6990,39 @@ test('overseas registry: a new UK company with a beat parent as PSC is A; a miss
   assert.deepEqual(dueAt(new Date('2026-10-28T21:00:00Z')), ['overseas-registry.yml']);  // Thu 06:00 KST
 });
 
+test('overseas registry: a beat company\'s UK investee entering administration is an A item and listed under partner_filings (12-07 엔비직스)', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const text = '현대모비스(지분 9.6% · 장부가액 96,900(보고서 표 단위) · 2026 3분기보고서) 출자 영국 법인 ENVISICS LTD(11089212) — 법정관리인(administrator) 선임 통지(AM01) 2026-10-24 · 지금 상태 법정관리(administration) · 법정관리 개시 2026-10-22 · 관리인 Jane Doe · 이름 일치로 찾은 법인(같은 법인인지 등기 원문 확인)';
+  const doc = { schema: 'overseas_registry/v1', generatedAt: '2026-10-26T06:00:00+09:00', status: 'complete', windowStart: '2025-10-26', rules: [], checks: [{ source: '영국 Companies House hyundai', status: 'ok', returned: 0, matched: 0 }],
+    companies: [], investeeRefreshed: '2026-10-26T06:00:00+09:00',
+    investeeCounts: { listed: 3, matched: 2, none: 1, ambiguous: 0, pending: 0 },
+    investeeChecks: [{ source: 'DART 출자 현황 현대모비스', status: 'ok' }, { source: 'DART 출자 현황 기아', status: 'failed', error: 'HTTP 500' }, { source: 'Companies House 출자 법인 상태', status: 'ok', watched: 2 }],
+    investees: [{ id: 'inv:envisics-ltd', name: 'Envisics Ltd', match: 'exact', number: '11089212', title: 'ENVISICS LTD', status: 'administration', case: '법정관리 개시 2026-10-22 · 관리인 Jane Doe',
+      holders: [{ company: '현대모비스', stake: '9.6', report: '2026 3분기보고서' }] },
+      { id: 'inv:old-co-ltd', name: 'Old Co Ltd', match: 'exact', number: '09000001', title: 'OLD CO LTD', status: 'dissolved', holders: [{ company: '현대자동차' }] },
+      { id: 'inv:live-ltd', name: 'Live Ltd', match: 'exact', number: '09000002', title: 'LIVE LTD', status: 'active', holders: [{ company: '기아' }] }],
+    investeeEvents: [{ id: 'chinv:11089212:AM01x', number: '11089212', name: 'ENVISICS LTD', companies: ['현대모비스'], kind: '서류', form: 'AM01', tier: 'A', date: '2026-10-24',
+      word: '법정관리', status: 'administration', url: 'https://find-and-update.company-information.service.gov.uk/company/11089212/filing-history', firstSeen: '2026-10-26T06:00:00+09:00', isNew: true, text }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/overseas-registry', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('radar_today', { hours: 72 }, opts);
+  assert.match(r.text.split('[A · ')[1].split(/\n\[[BC] · /)[0], /- 2026-10-24 · 해외 법인 등기\(영국\) · 현대모비스\n   현대모비스\(지분 9\.6%[^\n]*출자 영국 법인 ENVISICS LTD\(11089212\) — 법정관리인\(administrator\) 선임 통지\(AM01\) 2026-10-24/);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const it = items.items.find((x) => x.id === 'chinv:11089212:AM01x');
+  assert.equal(it.tier, 'A');
+  assert.deepEqual([it.check.who, it.check.terms, it.check.must, it.check.aka], ['현대모비스', ['영국', '법정관리'], ['법정관리'], ['ENVISICS']]);
+  assert.ok(it.check.alts.영국.includes('英'));   // 기사는 '英 엔비직스 법정관리'
+  const t = (await call('partner_filings', {}, opts)).text;
+  assert.match(t, /\[출입처 출자 영국 법인 상태 · DART 출자 현황 → Companies House · 출자 목록 2026-10-26 기준\] 영국식 이름 3곳 · 이름 일치 2곳 지켜봄 · 못 찾음 1 · 동명 여럿 0 · 찾기 대기 0 · 최근 120일 사건 1건/);
+  assert.match(t, /원천: 2\/3 정상\(미확인 — 0건 아님: DART 출자 현황 기아\(HTTP 500\)\)/);
+  assert.match(t, /- \[신규\] 2026-10-24 · A · 현대모비스\(지분 9\.6%[^\n]*\n   원문: https:\/\/find-and-update\.company-information\.service\.gov\.uk\/company\/11089212\/filing-history/);
+  assert.match(t, /\(지금 정상 아닌 출자 법인 2곳 — 감시 시작 전부터의 상태 포함: ENVISICS LTD\(11089212\) 법정관리 · 법정관리 개시 2026-10-22 · 관리인 Jane Doe · 출자 현대모비스 \/ OLD CO LTD\(09000001\) 해산 · 출자 현대자동차\)/);
+  assert.doesNotMatch(t, /LIVE LTD/);
+  assert.match((await call('partner_filings', { company: '기아' }, opts)).text, /최근 120일 사건 0건\n[^\n]*\n[^\n]*\n최근 120일 법정관리·청산·해산 서류·상태 변화 없음/);
+  assert.equal(watchByPrefix('chinv:11089212:AM01x'), '해외 법인 등기(영국)');
+  assert.equal(watchByPrefix('ch:16000001'), '해외 법인 등기(영국)');
+});
+
 test('kr_official: 환경영향평가 new stage of a beat project is A and listed in the tool', async () => {
   const opts = PRIVATE();
   const env = opts.env;
