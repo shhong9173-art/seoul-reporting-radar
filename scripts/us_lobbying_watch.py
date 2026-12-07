@@ -143,8 +143,13 @@ def usd(n):
     return f"${n:,}" if isinstance(n, int) else None
 
 
+# 등록자가 고객과 같은 그룹 법인(현대차그룹 워싱턴 대관 법인 'HMG WASHINGTON DC, LLC' 등)이면 외부 로비 회사가 아니다(12-07 첫 실행)
+GROUP_REGISTRANT = re.compile(r"\bHMG\b|Hyundai|\bKia\b|Hanwha|\bPOSCO\b|\bLG\b|\bSK\b|Lotte|Doosan|\bLS\b|Korea Zinc|Hankook|Kumho|SeAH", re.I)
+
+
 def event_text(r):
-    who = r["client"] if r["selfFiled"] else f"{r['client']} ← 로비 회사 {r['registrant']}"
+    own = not r["selfFiled"] and bool(GROUP_REGISTRANT.search(r.get("registrant") or ""))
+    who = r["client"] if r["selfFiled"] else f"{r['client']} ← {'등록자(같은 그룹 대관 법인)' if own else '로비 회사'} {r['registrant']}"
     bits = [f"미국 로비 공개(LDA) {r['kind']}: {who}"]
     if r["selfFiled"]:
         bits.append("자체 로비(회사가 직접 등록)")
@@ -241,6 +246,9 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, key=None):
             if not r["baseline"]:
                 fresh += 1
         checks.append(c)
+    for x in items.values():   # 글 규칙을 고치면 저장된 신고 글도 새 규칙으로(신고 칸은 그대로 남아 있다)
+        if x.get("client") and x.get("kind"):
+            x["text"] = event_text(x)
     ok = [c for c in checks if c["status"] == "ok"]
     status = "ok" if len(ok) == len(QUERIES) else ("partial" if ok else "failed")
     if not ok and prev:

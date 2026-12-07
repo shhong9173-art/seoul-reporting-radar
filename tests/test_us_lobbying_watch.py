@@ -82,6 +82,8 @@ class Rules(unittest.TestCase):
         self.assertIn("미국 로비 공개(LDA) 새 등록(LD-1): HYUNDAI MOTOR AMERICA ← 로비 회사 CAPITOL COUNSEL LLC", t)
         self.assertIn("쟁점 무역 · 구체 쟁점 «Issues related to the Department of Commerce connected vehicle rule (ICTS)", t.replace("쟁점 무역 · ", "쟁점 무역 · "))
         self.assertIn("접촉 기관 U.S. SENATE, Commerce, Dept of (DOC) · 외국 지배 법인 Hyundai Motor Company · 효력일 2026-11-20 · 게시 2026-12-01", t)
+        hmg = w.event_text(w.row_of(filing("x", "HYUNDAI MOTOR COMPANY", "HMG WASHINGTON DC, LLC", "2026-11-25")))   # 12-07 실제 첫 실행 신고
+        self.assertIn("HYUNDAI MOTOR COMPANY ← 등록자(같은 그룹 대관 법인) HMG WASHINGTON DC, LLC", hmg)
         k = w.event_text(w.row_of(KIA_Q3))
         self.assertIn("자체 로비(회사가 직접 등록) · 2026 3rd Quarter (Jul 1 - Sep 30) · 보고 금액 $420,000(자체 지출) · 쟁점 자동차", k)
 
@@ -135,6 +137,12 @@ class Run(unittest.TestCase):
         self.assertEqual(log, [nxt])                      # 셋째 쪽은 안 감(둘째 쪽 마지막이 창 밖)
         self.assertEqual(sorted(x["company"] for x in doc["items"]), ["현대제철", "현대차"])
         self.assertEqual(doc["checks"][0]["pages"], 2)
+
+    def test_stored_text_follows_the_current_rule(self):
+        first = w.run(NOW, None, get=fake({"Hyundai": [filing("x1", "HYUNDAI MOTOR COMPANY", "HMG WASHINGTON DC, LLC", "2026-11-25")]}), sleep=lambda s: None)
+        first["items"][0]["text"] = "옛 글 ← 로비 회사 HMG WASHINGTON DC, LLC"
+        again = w.run(NOW + dt.timedelta(hours=12), first, get=fake({}), sleep=lambda s: None)
+        self.assertIn("등록자(같은 그룹 대관 법인)", again["items"][0]["text"])
 
     def test_api_key_is_sent_as_token_header(self):
         log = []
