@@ -198,6 +198,119 @@ def fetch(get, q, since, key=None, sleep=time.sleep):
     return out, pages
 
 
+# ---------- 연간 로비 금액(분기 보고 합계) ----------
+# 12-07: 분기 보고(LD-2) 금액을 회사별·연도별로 더한다 — '현대차그룹 올해 美 로비 지출 …(작년 같은 분기보다 …)' 기획의 출발점.
+# 이중 계산을 막는다: 고객이 직접 낸 분기 보고(자체 지출)는 외부 로비 회사에 준 돈을 포함한다(LDA 지침) — 그 분기 그 고객은
+# 자체 지출만 세고 외부 회사 수입은 세지 않는다. 같은 등록자·고객·분기의 정정 보고는 마지막 게시본만.
+TOTALS_EVERY_DAYS = 6       # 평소 주 1회
+TOTALS_MAX_PAGES = 6        # 한 낱말·한 해 최대 6쪽(150건)
+QUARTER = {"first_quarter": "Q1", "second_quarter": "Q2", "third_quarter": "Q3", "fourth_quarter": "Q4"}
+
+
+def quarter_of(f):
+    q = QUARTER.get(str(f.get("filing_period") or ""))
+    if q:
+        return q
+    m = re.match(r"(?:Q([1-4])|([1-4])[A-Z@])$", str(f.get("filing_type") or "").upper())
+    if m:
+        return f"Q{m.group(1) or m.group(2)}"
+    m = re.search(r"([1-4])(?:st|nd|rd|th) Quarter", str(f.get("filing_period_display") or f.get("filing_type_display") or ""), re.I)
+    return f"Q{m.group(1)}" if m else None
+
+
+def totals_of(filings, year):
+    """분기 보고 목록 → {회사: {total, quarters{Q1..}, clients, filings}} (중복·이중 계산 제거)."""
+    latest = {}
+    for f in filings:
+        if str(f.get("filing_year")) != str(year) or not isinstance(f, dict):
+            continue
+        q = quarter_of(f)
+        kind, _ = kind_of(f)
+        if not q or kind.startswith("새 등록"):
+            continue
+        reg = ((f.get("registrant") or {}).get("name") or "").strip()
+        cli = ((f.get("client") or {}).get("name") or "").strip()
+        self_filed = reg.lower() == cli.lower()
+        beat = beat_of(cli, reg if self_filed else "")
+        if not beat:
+            continue
+        key = (reg.lower(), cli.lower(), q)
+        if key not in latest or posted_day(f) >= posted_day(latest[key][0]):
+            latest[key] = (f, beat, self_filed)
+    per = {}
+    for (reg, cli, q), (f, beat, self_filed) in latest.items():
+        amt = money(f.get("expenses")) if self_filed else money(f.get("income"))
+        slot = per.setdefault((beat, cli, q), {"self": None, "outside": 0, "n": 0})
+        slot["n"] += 1
+        if self_filed:
+            slot["self"] = (slot["self"] or 0) + (amt or 0)
+        else:
+            slot["outside"] += amt or 0
+    out = {}
+    for (beat, cli, q), v in per.items():
+        amt = v["self"] if v["self"] is not None else v["outside"]
+        c = out.setdefault(beat, {"total": 0, "quarters": {}, "clients": [], "filings": 0})
+        c["total"] += amt
+        c["quarters"][q] = c["quarters"].get(q, 0) + amt
+        c["filings"] += v["n"]
+        if cli.upper() not in c["clients"]:
+            c["clients"].append(cli.upper())
+    for c in out.values():
+        c["clients"] = c["clients"][:6]
+        c["quarters"] = dict(sorted(c["quarters"].items()))
+    return out
+
+
+def totals_due(prev, now):
+    at = str(prev.get("totalsAt") or "")
+    if not at or not prev.get("totals"):
+        return True
+    try:
+        last = dt.datetime.fromisoformat(at)
+    except ValueError:
+        return True
+    # 분기 보고 마감(1·4·7·10월 20일) 뒤 열흘은 매일
+    season = now.month in (1, 4, 7, 10) and 19 <= now.day <= 31
+    return (now - last) >= dt.timedelta(days=1 if season else TOTALS_EVERY_DAYS)
+
+
+def annual_totals(get, sleep, now, key=None):
+    """올해·지난해 분기 보고 금액(출입처별). 반환 (totals, checks). 질의가 하나라도 실패하면 그 해는 '일부'로 적는다."""
+    headers = dict(UA)
+    if key:
+        headers["Authorization"] = f"Token {key}"
+    # 1~2월엔 지난해 4분기 보고가 막 들어온다 — 지난해·그 전 해를 견주려고 세 해
+    years = [now.year, now.year - 1] + ([now.year - 2] if now.month <= 2 else [])
+    got = {y: [] for y in years}
+    checks = []
+    for y in years:
+        failed = 0
+        for q in QUERIES:
+            url, params, pages = API, {"client_name": q, "filing_year": y, "page_size": 25, "ordering": "-dt_posted"}, 0
+            while url and pages < TOTALS_MAX_PAGES:
+                sleep(PAUSE)
+                try:
+                    r = get(url, params=params if pages == 0 else None, headers=headers, timeout=60)
+                except Exception:  # noqa: BLE001
+                    failed += 1
+                    break
+                pages += 1
+                if r.status_code != 200:
+                    failed += 1
+                    if r.status_code == 429:
+                        checks.append({"source": f"LDA 연간 합계 {y}", "status": "failed", "error": "HTTP 429"})
+                        return None, checks
+                    break
+                data = r.json() if hasattr(r, "json") else {}
+                res = [f for f in (data or {}).get("results") or [] if isinstance(f, dict)]
+                got[y] += res
+                nxt = (data or {}).get("next")
+                url = nxt if str(nxt or "").startswith("https://lda.gov/") else None
+        checks.append({"source": f"LDA 연간 합계 {y}", "status": "ok" if not failed else "partial", "returned": len(got[y]),
+                       **({"error": f"질의 {failed}개 실패"} if failed else {})})
+    return {str(y): totals_of(got[y], y) for y in years}, checks
+
+
 def run(now, previous=None, *, get=None, sleep=time.sleep, key=None):
     if get is None:
         import requests
@@ -254,7 +367,14 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, key=None):
     if not ok and prev:
         return {**prev, "schema": SCHEMA, "generatedAt": stamp, "status": "failed", "checks": checks, "stale": True, "fresh": 0}
     kept = sorted(items.values(), key=lambda x: (x.get("posted") or "", x["id"]), reverse=True)[:300]
+    totals, totals_at = prev.get("totals"), prev.get("totalsAt")
+    if ok and totals_due(prev, now) and not any("429" in str(c.get("error")) for c in checks):
+        t, tchecks = annual_totals(get, sleep, now, key)
+        checks += tchecks
+        if t is not None and all(c["status"] == "ok" for c in tchecks):
+            totals, totals_at = t, stamp   # 일부만 읽은 합계로 지난 합계를 덮지 않는다
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "baselineAt": prev.get("baselineAt") or stamp,
+            **({"totals": totals, "totalsAt": totals_at} if totals else {}),
             "windowDays": WINDOW_DAYS, "items": kept, "seen": sorted(seen)[-3000:], "fresh": fresh, "unordered": unordered,
             "rules": ["연방 로비공개법(LDA) 공개 신고(LDA.gov API). 새 등록(LD-1)은 로비 회사 고용·자체 로비 시작, 분기 보고(LD-2)는 금액·쟁점·접촉 기관.",
                       "금액은 신고 구간값(로비 회사 수입 또는 자체 지출) — 실제 지출 총액과 다를 수 있다. 쟁점 설명은 신고자가 쓴 글.",
