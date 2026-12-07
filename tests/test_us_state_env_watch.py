@@ -796,6 +796,47 @@ class BondCommission(unittest.TestCase):
         self.assertTrue(c2["error"].startswith("재무부 화면:"))
 
 
+class AdemRetry(unittest.TestCase):
+    """12-07: ADEM 공고 목록이 최근 10번 중 2번 ReadTimeout — 연결 단계 실패만 한 번 더."""
+
+    def test_one_retry_after_a_timeout(self):
+        calls, naps = [], []
+
+        class ReadTimeout(Exception):
+            pass
+
+        class Resp:
+            status_code, text = 200, ADEM_HTML
+
+        def get(url, headers=None, timeout=None):
+            calls.append(timeout)
+            if len(calls) == 1:
+                raise ReadTimeout("slow")
+            return Resp()
+        rows, check = w.adem(get, naps.append)
+        self.assertEqual((check["status"], calls[:2], naps[0]), ("ok", [40, 75], 20))   # 그 뒤는 상세 쪽
+        self.assertTrue(rows)
+
+    def test_second_failure_and_http_errors_are_not_retried_twice(self):
+        class ReadTimeout(Exception):
+            pass
+
+        def down(url, headers=None, timeout=None):
+            raise ReadTimeout("slow")
+        rows, check = w.adem(down, lambda s: None)
+        self.assertEqual((rows, check["error"]), ([], "ReadTimeout — 다시 시도도 실패"))
+        calls = []
+
+        class R403:
+            status_code, text = 403, "Forbidden"
+
+        def forbidden(url, headers=None, timeout=None):
+            calls.append(url)
+            return R403()
+        rows, check = w.adem(forbidden, lambda s: None)
+        self.assertEqual((check["error"], len(calls)), ("HTTP 403", 1))
+
+
 if __name__ == "__main__":
     unittest.main()
 
