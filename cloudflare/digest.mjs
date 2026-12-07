@@ -1256,7 +1256,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       // '관련 보도 있음'으로 붙었다). 영문 품목 → 한국어 이름 둘('열연'·'후판')이면 둘 다 찾는다
       const pk = productKo(e.label);
       push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['trade-remedy'], { kind: '영국 TRA 공개기록 문서', named: /다른 당사자 문서에 출입처 이름/.test(e.why ?? ''), id: e.id, date: e.detectedAt,
-        company: firms.join('·') || '영국', fact: `${e.label}: ${e.text} — ${e.why ?? ''}(당사자 주장 — 조사기관 판단 아님)`, url: e.url,
+        company: firms.join('·') || '영국', fact: `${e.label}: ${e.text} — ${e.why ?? ''}(당사자 주장 — 조사기관 판단 아님)`
+          + (e.third ? ` · 다른 나라산 조사(${e.caseCountry || '?'}) — 출입처 해외 법인이 당사자, 한국산 조치 아님` : ''), url: e.url,
         check: firms.length ? hint(firms[0], ['영국', '반덤핑'], [], pk?.words ?? [], [], pk?.words ?? []) : undefined });
       continue;
     }

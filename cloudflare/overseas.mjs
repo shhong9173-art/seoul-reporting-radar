@@ -958,11 +958,14 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
 export function traSection(tra, q = '', limit = 15, showAll = false, fromIso = '') {
   if (!tra) return ['\n[영국 TRA 공개기록] 아직 수집 전 — 미확인'];
   const rank = { A: 0, B: 1, C: 2 };
-  const out = [`\n[영국 TRA 공개기록 · 한국산 진행 조사 ${(tra.cases ?? []).length}건 · 확인 ${String(tra.checkedAt).slice(0, 16)}${tra.stale ? ' · ⚠ 이번 조회 실패, 직전 상태' : ''} · 기준선 ${String(tra.baselineAt ?? '').slice(0, 10)}]`];
+  // 12-07: 다른 나라산 조사 중 당사자에 출입처 해외 법인이 있는 곳도 본다(tra_file_watch.py THIRD_*) — 한국산 조치가 아니라고 줄마다 적는다
+  const nThird = (tra.cases ?? []).filter((c) => c.third).length;
+  const out = [`\n[영국 TRA 공개기록 · 한국산 진행 조사 ${(tra.cases ?? []).length - nThird}건${nThird ? ` · 다른 나라산(출입처 해외 법인 당사자) ${nThird}건` : ''} · 확인 ${String(tra.checkedAt).slice(0, 16)}${tra.stale ? ' · ⚠ 이번 조회 실패, 직전 상태' : ''} · 기준선 ${String(tra.baselineAt ?? '').slice(0, 10)}]`];
   for (const c of tra.cases ?? []) {
     if (!matches(q, c.id, c.title, c.commodity, (c.beatParties ?? []).join(' ')) && q && !(tra.docs ?? []).some((d) => d.case === c.id && matches(q, d.party, d.title, (d.companies ?? []).join(' ')))) continue;
     out.push(`- ${c.id} ${c.title} · ${c.type} · 개시 ${c.initiated || '?'} · 목록 갱신 ${c.updated || '?'} · 공개기록 ${c.rows ?? '?'}줄(낸 곳 ${c.parties ?? '?'}곳)`
-      + `${(c.beatParties ?? []).length ? ` · 출입처 당사자 ${c.beatParties.join('·')}` : ''}${c.govParty ? ' · 한국 정부 참여' : ''}${c.stale ? ' · ⚠ 이번에 못 읽음(직전 상태)' : ''}`);
+      + `${(c.beatParties ?? []).length ? ` · 출입처 당사자 ${c.beatParties.join('·')}${c.third ? '(해외 법인)' : ''}` : ''}${c.govParty ? ' · 한국 정부 참여' : ''}`
+      + `${c.third ? ` · 다른 나라산(${c.country || '?'}) — 한국산 조치 아님` : ''}${c.stale ? ' · ⚠ 이번에 못 읽음(직전 상태)' : ''}`);
     out.push(`   원문: ${c.url}`);
   }
   const all = (tra.docs ?? []).filter((d) => !fromIso || String(d.published || d.firstSeen || '') >= fromIso.slice(0, 10))

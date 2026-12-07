@@ -5931,6 +5931,27 @@ test('영국 TRA 공개기록(11-13): 출입처·한국 정부가 낸 문서와 
   assert.match((await call('trade_remedies', { section: 'tra' }, opts)).text, /\[영국 TRA 공개기록\] 아직 수집 전 — 미확인/);
 });
 
+test('영국 TRA 다른 나라산 조사(12-07): 출입처 해외 법인이 당사자인 사건 — 머리줄에 따로 세고, 한국산 조치 아님을 줄·사실에 적는다', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const base = 'https://public-file.trade-remedies.service.gov.uk/case/ad0099';
+  const d = { id: 'tra:AD0099:s-9901', case: 'AD0099', sid: 's-9901', title: 'Registration of interest', party: 'POSCO Maharashtra Steel Private Limited', ptype: 'Exporter',
+    published: '2026-10-25', files: 1, url: `${base}/submission/s-9901`, tier: 'B', why: '출입처가 낸 문서(정해진 절차 문서)', companies: ['포스코'], firstSeen: now, isNew: true, detail: 'ok' };
+  const doc = { schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [{ source: '영국 TRA 공개기록', status: 'ok', returned: 2 }],
+    events: [{ id: 'trafile:AD0099:s-9901', pageId: 'trafile', country: '영국', caseId: 'AD0099', label: '영국 TRA 공개기록 · AD0099 Coated steel products',
+      text: 'POSCO Maharashtra Steel Private Limited 제출 「Registration of interest」(게시 2026-10-25)', url: d.url, detectedAt: now, tier: 'B', why: d.why, companies: ['포스코'],
+      party: d.party, published: d.published, third: true, caseCountry: 'India / Taiwan / Türkiye / Viet Nam' }],
+    tra: { checkedAt: now, baselineAt: '2026-10-20T07:40:00+09:00', docs: [d],
+      cases: [{ id: 'AD0099', title: 'Coated steel products from India, Taiwan, Turkey and Vietnam', commodity: 'Coated steel products', country: 'India / Taiwan / Türkiye / Viet Nam',
+        type: 'Dumping Investigation', initiated: '2026-12-02', updated: '2026-12-06', active: true, url: base, rows: 2, parties: 2, beatParties: ['포스코'], govParty: false, third: true }] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('trade_remedies', { section: 'tra' }, opts)).text;
+  assert.match(t, /\[영국 TRA 공개기록 · 한국산 진행 조사 0건 · 다른 나라산\(출입처 해외 법인 당사자\) 1건 · 확인 /);
+  assert.match(t, /- AD0099 Coated steel products from India, Taiwan, Turkey and Vietnam · [^\n]* · 출입처 당사자 포스코\(해외 법인\) · 다른 나라산\(India \/ Taiwan \/ Türkiye \/ Viet Nam\) — 한국산 조치 아님/);
+  const r = (await call('radar_today', {}, opts)).text;
+  assert.match(r, /POSCO Maharashtra Steel Private Limited 제출 「Registration of interest」[^\n]* · 다른 나라산 조사\(India \/ Taiwan \/ Türkiye \/ Viet Nam\) — 출입처 해외 법인이 당사자, 한국산 조치 아님/);
+});
+
 test('영국 정부 무역구제 고시(11-19 기자 "이거 고쳐"): gov.uk 한국산 확정 고시가 radar_today A·단독 데스크 실적 유형·trade_remedies tra 맨 위, 보도 대조는 열연·후판 둘 다', async () => {
   const opts = PRIVATE();
   const env = opts.env;

@@ -204,6 +204,44 @@ TL_TEXT = ("Note to the file AD0092: Dumping investigation into Suspension Polyv
            "producers, exporters and importers should complete a questionnaire, upstream and downstream businesses, should complete a survey")
 
 
+class ThirdCountry(unittest.TestCase):
+    """12-07: 다른 나라산 조사(영국 도금강판 — 인도·대만·튀르키예·베트남)에 출입처 해외 법인이 당사자로 등록하면 그 사건 문서도 본다."""
+    LIST3 = LIST.replace("</table>", "") + case_row("AD0099", "Coated steel products from India, Taiwan, Turkey and Vietnam", "Coated steel products",
+                                                    "India / Taiwan / Türkiye / Viet Nam", "2026-12-02", "2026-12-06") \
+        + case_row("AD0098", "Aluminium extrusions from China", "Aluminium extrusions", "China", "2026-10-01", "2026-12-01") + "</table>"
+    CASE99 = "<table>" + sub_row("AD0099", "s-9901", "Registration of interest", "POSCO Maharashtra Steel Private Limited", "Exporter",
+                                 "<span>2026-11-12</span> 12 Nov 2026") \
+        + sub_row("AD0099", "s-9900", "Initiation documents", "Trade Remedies Authority", "TRA", "<span>2026-10-02</span> 02 Oct 2026") + "</table>"
+    CASE98 = "<table>" + sub_row("AD0098", "s-9801", "General", "Some Aluminium Co", "Exporter", "<span>2026-11-12</span> 12 Nov 2026") + "</table>"
+
+    def setUp(self):
+        self._pdf = t.pdf_text
+        t.pdf_text = lambda data, limit=t.PDF_PAGES: (3, PDF_TEXT)
+
+    def tearDown(self):
+        t.pdf_text = self._pdf
+
+    def test_third_country_case_with_a_beat_overseas_unit_is_watched_12_07(self):
+        pages = {t.BASE + "/": self.LIST3, t.BASE + "/case/ad0092": CASE92, t.BASE + "/case/ad0071": CASE71, t.BASE + "/case/ad0099": self.CASE99,
+                 t.BASE + "/case/ad0098": self.CASE98, t.BASE + "/case/ad0092/submission/1244": SUB1244,
+                 "https://afd-x.a02.azurefd.net/content/CD-01890_Note_third_country.pdf": b"%PDF-1.7 fake"}
+        log = []
+        sec, events, check = t.collect(None, NOW, get=getter(pages, log), sleep=lambda s: None)
+        byid = {c["id"]: c for c in sec["cases"]}
+        self.assertEqual(list(byid), ["AD0092", "AD0071", "AD0099"])               # 알루미늄(출입처 당사자 없음)은 지켜보지 않는다
+        self.assertEqual((byid["AD0099"].get("third"), byid["AD0099"]["beatParties"]), (True, ["포스코"]))
+        self.assertEqual(sec["third"]["watch"], ["AD0099"])
+        self.assertEqual(set(sec["third"]["checked"]), {"AD0098", "AD0099"})
+        self.assertEqual(log.count(t.BASE + "/case/ad0099"), 1)                      # 사건 페이지는 한 번만 받는다
+        ev = [e for e in events if e["caseId"] == "AD0099"]
+        self.assertEqual([(e["tier"], e["third"], e["caseCountry"], e["companies"]) for e in ev], [("B", True, "India / Taiwan / Türkiye / Viet Nam", ["포스코"])])   # 등록은 정해진 절차 문서(B)
+        self.assertNotIn("third", [e for e in events if e["caseId"] == "AD0092"][0])   # 한국산 사건 문서는 그대로
+        # 다음 실행: 지켜보는 곳을 먼저 다시 본다
+        log2 = []
+        sec2, _, _ = t.collect(sec, NOW + dt.timedelta(hours=6), get=getter(pages, log2), sleep=lambda s: None)
+        self.assertEqual(sec2["third"]["watch"], ["AD0099"])
+        self.assertEqual([u for u in log2 if u.endswith(("/case/ad0099", "/case/ad0098"))][0], t.BASE + "/case/ad0099")
+
 class Timeline(unittest.TestCase):
     def test_parse_real_timeline(self):
         got = t.parse_timeline(TL_TEXT)
