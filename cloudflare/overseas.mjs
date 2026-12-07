@@ -289,15 +289,50 @@ export function investeeSection(ctx, doc, q, onlyNew, limit) {
   return out;
 }
 
+// 유럽 공장 환경영향평가(eu_site_permit_watch.py, 12-07): 슬로바키아 질리나 지방청 EIA 게시 목록의 출입처 신청(기아·현대모비스 슬로바키아 공장).
+// 제목에 회사 이름이 없는 공고가 많아 수집기가 새 PDF 표의 신청인(Navrhovateľ)·사업 이름을 읽는다. 본문 언급(이웃 공장 등, C)은 include_routine으로.
+export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = null, all = false) {
+  const head = '[유럽 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록(기아·현대모비스 공장 부지)]';
+  if (!doc) return [`\n${head} 아직 수집 전 — 미확인(화~토 07:00)`];
+  if (doc.broken) return [`\n${head} 저장 결과 형식 오류 — 미확인`];
+  const c = (doc.checks ?? [])[0] ?? {};
+  const newIds = new Set((doc.events ?? []).map((e) => e.id));
+  const base = (doc.notices ?? []).filter((x) => (!onlyNew || newIds.has(x.id)) && matches(q, x.company, x.name, x.title, x.proposer, x.place, x.subject));
+  const rows = base.filter((x) => all || x.tier !== 'C');
+  const out = [`\n${head.slice(0, -1)} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt, 80, true) : ''}] 출입처 공고 ${rows.length}건`
+    + ` · 원천 ${c.status ?? '?'}${c.error ? `(${c.error} — 미확인, 0건 아님)` : ''} · 목록 ${c.listed ?? '?'}줄 · 이번 새 공고 ${c.new ?? 0} · PDF 읽음 ${c.read ?? 0}`
+    + `${c.deferred ? ` · 다음 실행으로 넘김 ${c.deferred}` : ''}${c.unread ? ` · PDF 못 읽음 ${c.unread}` : ''}`];
+  for (const x of rows.slice(0, limit)) {
+    out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.posted ?? '게시일 미기재'} · ${x.tier} · ${x.company}`
+      + `${x.matchedBy && x.matchedBy !== '신청인' ? `(${x.matchedBy})` : ''} · ${x.kindKo ?? '공고'} · 「${x.name ?? x.title}」`);
+    const facts = [x.proposer && `신청인 ${x.proposer}`, x.place && `장소 ${String(x.place).slice(0, 160)}`, x.subject && `사업 종류 ${String(x.subject).slice(0, 240)}`].filter(Boolean);
+    if (facts.length) out.push(`   ${facts.join(' · ')}`);
+    const steps = [x.started && `선별 절차 시작 ${x.started}`, x.result && `결론 ${x.result}`, x.authority && `허가 기관 ${x.authority}`].filter(Boolean);
+    if (steps.length) out.push(`   ${steps.join(' · ')}`);
+    if (x.gloss) out.push(`   낱말 풀이(번역 아님): ${x.gloss}`);
+    if (x.quote) out.push(`   본문 대목(출입처는 신청인이 아님): 「${String(x.quote).slice(0, 300)}」`);
+    if (x.unreadPdf) out.push(`   PDF 못 읽음(${x.unreadPdf}) — 제목으로만 잡음`);
+    if (x.stale) out.push('   게시 45일 넘어 새로 보인 공고 — 목록에만(레이더에 안 올림)');
+    out.push(`   원문: ${x.url} · 게시 목록 ${doc.list ?? 'https://www.minv.sk/?EIA_za_oszp'}`);
+  }
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
+  if (!rows.length) out.push('조건에 맞는 출입처 공고 없음(첫 실행은 기준선 — 옛 공고는 제목에 회사 이름이 있는 것만, 조회 실패면 미확인).');
+  if (!all && base.length > rows.length) out.push(`(본문에만 출입처 이름이 나온 공고 ${base.length - rows.length}건 숨김 — 이웃 공장·협력사 등: include_routine=true)`);
+  out.push('   검증 상태: 슬로바키아 정부 공개 공고(자동, PDF 표 칸). 선별 절차는 전면 환경영향평가가 필요한지 정하는 단계 — 허가·착공·투자 확정 아님. 사업 규모·일정은 원문 PDF·enviroportal 사업 화면과 회사로 확인. 슬로바키아어 낱말 풀이는 대응어일 뿐 번역이 아니다');
+  return out;
+}
+
 export async function partnerFilings(ctx, args) {
   const q = String(args.company ?? '').trim();
   const onlyNewArg = args.only_new === true || args.only_new === 'true';
   const limitArg = clampInt(args.limit, 1, 60, 20);
-  const src = ['ASX', 'HKEX', 'EDGAR', 'NSE'].includes(args.source) ? args.source : null;
+  const src = ['ASX', 'HKEX', 'EDGAR', 'NSE', 'EIA'].includes(args.source) ? args.source : null;
   const routineArg = args.include_routine === true || args.include_routine === 'true';
   if (src === 'NSE') return textResult(indiaSection(await readFeed(ctx, 'india-filings'), q, onlyNewArg, limitArg, routineArg, ctx).join('\n').trim());
+  if (src === 'EIA') return textResult(euSiteSection(await readFeed(ctx, 'eu-site-permits'), q, limitArg, onlyNewArg, ctx, routineArg).join('\n').trim());
   const awards = src ? [] : [...indiaSection(await readFeed(ctx, 'india-filings'), q, onlyNewArg, limitArg, routineArg, ctx),
-    ...await awardSection(ctx, q, onlyNewArg, limitArg), ...await registrySection(ctx, q, onlyNewArg, limitArg)];
+    ...await awardSection(ctx, q, onlyNewArg, limitArg), ...await registrySection(ctx, q, onlyNewArg, limitArg),
+    ...euSiteSection(await readFeed(ctx, 'eu-site-permits'), q, limitArg, onlyNewArg, ctx, routineArg)];
   const doc = await readFeed(ctx, 'partner-filings');
   if (!doc) return awards.length ? textResult([missing('해외 파트너 공시', '평일 07:00').content[0].text, ...awards].join('\n')) : missing('해외 파트너 공시', '평일 07:00');
   if (doc.broken) return textResult(['저장된 파트너 공시 결과 형식 오류 — 미확인.', ...awards].join('\n'), true);

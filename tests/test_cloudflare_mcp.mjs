@@ -3088,7 +3088,7 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(minor.text, /「\(연간단가\)고효율주상변압기,50KVA\(광유\)-2,338대-0\d\(일반\)」 외 같은 공고 2건\(합계 약 149억원\) · 추정가격 약 50억원/);
   assert.equal((minor.text.match(/고효율주상변압기/g) ?? []).length, 1);  // three lots, one line
   assert.match(minor.text, /나라장터 물품 계약: 엘에스전선 주식회사 · 「다목적 방사광가속기 관급자재\(전력케이블 부속재\)」[\s\S]*앞서 낙찰로 잡힌 공고\(R26BK01\)의 계약/);
-  assert.match(r.text, /기자 전용 감시 47개/);
+  assert.match(r.text, /기자 전용 감시 48개/);
   assert.deepEqual(dueAt(new Date('2026-10-26T23:30:00Z')), ['kr-signals.yml', 'kipris-patent-hunt.yml']);  // Tue 08:30 KST
   assert.deepEqual(dueAt(new Date('2026-10-27T06:20:00Z')), ['kr-signals.yml', 'kr-stacks.yml']);  // Tue 15:20 KST
 });
@@ -3568,7 +3568,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   assert.equal(g.length, 2);
   assert.deepEqual([g[0].tier, g[0].titleNew, g[0].classes, g[0].applicationNumber, g[0].moreNumbers], ['B', true, ['03', '12', '24'], '50223372', ['50223371', '50223373']]);
   const r = await call('radar_today', {}, opts);
-  assert.match(r.text, /기자 전용 감시 47개/);
+  assert.match(r.text, /기자 전용 감시 48개/);
   assert.match(r.text, /- 상표 출원: 대기 1곳\(제공기관 응답 22 뒤 72시간 대기\) — 해당 부분 0건은 미확인/);
   assert.doesNotMatch(r.text, /상표 출원: [^\n]*시간 전 결과/);
   const b = r.text.split('[B · ')[1].split('[C · ')[0];
@@ -3671,7 +3671,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   }
   const list = await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env });
   assert.ok(list.body.result.tools.some((x) => x.name === 'trademarks'));
-  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 47개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
+  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 48개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 유럽 공장 환경영향평가, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'trademarks'));  // private only
 });
 
@@ -4090,6 +4090,11 @@ test('press check is dispatched after the morning watches and after the evening 
   // 12-01: 모든 칸은 10분 단위여야 한다 — dueAt이 분을 10분으로 내려 '07:05'(미국 주 환경청) 칸은 한 번도 요청되지 않았다
   assert.deepEqual(SLOTS.filter((s) => !/^\d{2}:\d0$/.test(s.at)).map((s) => `${s.at} ${s.workflow}`), []);
   assert.ok(dueAt(new Date('2026-11-16T22:00:00Z')).includes('us-state-env.yml'));                    // Tue 07:00 KST
+  // 12-07 유럽 공장 환경영향평가: 슬로바키아 근무일 다음 날 아침(화~토 07:00) — 월요일·일요일 아침엔 안 돎
+  assert.ok(dueAt(new Date('2026-11-16T22:00:00Z')).includes('eu-site-permits.yml'));                 // Tue 07:00 KST
+  assert.ok(dueAt(new Date('2026-11-20T22:00:00Z')).includes('eu-site-permits.yml'));                 // Sat 07:00 KST
+  assert.ok(!dueAt(new Date('2026-11-15T22:00:00Z')).includes('eu-site-permits.yml'));                // Mon 07:00 KST
+  assert.ok(!dueAt(new Date('2026-11-21T22:00:00Z')).includes('eu-site-permits.yml'));                // Sun 07:00 KST
   // 12-01 NBIM 의결권: 매일 18:20·21:20(즉시 알림 :43 전), 주말도
   assert.ok(dueAt(new Date('2026-11-16T09:20:00Z')).includes('nbim-votes.yml'));                     // Mon 18:20 KST
   assert.ok(dueAt(new Date('2026-11-21T12:20:00Z')).includes('nbim-votes.yml'));                     // Sat 21:20 KST
@@ -5047,6 +5052,50 @@ test('통합환경허가 정보공개(ieps-permits, 11-21): 변경허가 B·통�
   assert.match((await call('kr_official', { section: 'ieps', days: 730 }, opts)).text, /- B · 게시 2025-12-02 · 변경허가\(철강\) · 현대제철 · 현대제철\(주\)당진제철소 · 허가번호 제0520-03호 \[기준선·검색 채움\]/);
   assert.match((await call('kr_official', {}, opts)).text, /\[통합환경허가 정보공개 · /);     // section 없이도 붙는다
   assert.doesNotMatch((await call('kr_official', { section: 'ieps', company: '금호' }, opts)).text, /에쓰-오일/);
+});
+
+test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 질리나 EIA — 신청인 칸 A·결론 B·본문 언급 C 숨김, radar_today·partner_filings source=EIA, 보도 대조 낱말', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const text = '슬로바키아 질리나 지방청 환경영향평가 변경 신고 접수(2026-12-07 게시) · 사업 「EPP – rozšírenie výroby」 · 신청인 MOBIS Slovakia s. r. o., MOBIS ulica 1, 013 02 Gbeľany'
+    + ' · 선별 절차 시작 2026-01-30 · 낱말 풀이 výroby=생산 · rozšírenie=확장 · 슬로바키아 정부 공개 공고(선별 절차·의견 — 허가·착공·투자 확정 아님, 규모·일정은 원문 PDF·회사 확인)';
+  const pdf = 'https://www.minv.sk/swift_data/source/miestna_statna_sprava/l_rybarik_cp_za/oszp_za/2026/';
+  const notices = [
+    { id: 'skza:aaa', url: `${pdf}2026_16.pdf`, title: 'Oznámenie o zmene navrhovanej činnosti: „EPP – rozšírenie výroby“', posted: '2026-12-07', country: '슬로바키아', office: '질리나 지방청',
+      docKind: 'change', kindKo: '변경 신고 접수', name: 'EPP – rozšírenie výroby', proposer: 'MOBIS Slovakia s. r. o., MOBIS ulica 1, 013 02 Gbeľany', place: 'k.ú. Gbeľany parc. č. 851/40',
+      subject: '8. Strojársky a elektrotechnický priemysel pol. č. 6', started: '2026-01-30', authority: 'Obec Gbeľany', gloss: 'výroby=생산 · rozšírenie=확장',
+      company: '현대모비스', matchedBy: '신청인', tier: 'A', firstSeen: now, lastSeen: now },
+    { id: 'skza:bbb', url: `${pdf}2026_015813_010.pdf`, title: 'Záväzné stanovisko zo zisťovacieho konania „Fotovoltická elektráreň Kia Slovakia s. r. o.', posted: null, country: '슬로바키아',
+      office: '질리나 지방청', docKind: 'binding', kindKo: '선별 절차 구속 의견(전면 평가가 필요한지 결론)', company: '기아', matchedBy: '제목', tier: 'B', baseline: true,
+      firstSeen: '2026-12-01T06:50:00+09:00' },
+    { id: 'skza:ccc', url: `${pdf}ctpark.pdf`, title: 'Záväzné stanovisko zo zisťovacieho konania: CTPark Žilina', posted: '2026-12-05', country: '슬로바키아', office: '질리나 지방청',
+      docKind: 'binding', kindKo: '선별 절차 구속 의견(전면 평가가 필요한지 결론)', proposer: 'CTP Invest, spol. s r. o., Ruská 83, Praha', company: '현대모비스', matchedBy: '본문 언급', tier: 'C',
+      quote: 'nadväzujúcej na existujúci areál výrobného závodu Mobis Slovakia na západe', firstSeen: now }];
+  const doc = { schema: 'eu_site_permits/v1', generatedAt: now, status: 'ok', baselineAt: '2026-12-01T06:50:00+09:00', list: 'https://www.minv.sk/?EIA_za_oszp',
+    checks: [{ source: '슬로바키아 질리나 지방청 환경영향평가 게시 목록', status: 'ok', listed: 81, new: 2, read: 2, beat: 1, mention: 1, unread: 0, deferred: 0 }], seen: [], retry: {}, notices,
+    events: [{ id: 'skza:aaa', kind: '슬로바키아 공장 환경영향평가 변경 신고 접수', tier: 'A', company: '현대모비스', country: '슬로바키아', date: '2026-12-07', detectedAt: now, url: notices[0].url, text },
+      { id: 'skza:ccc', kind: '슬로바키아 공장 환경영향평가 선별 절차 구속 의견(전면 평가가 필요한지 결론)', tier: 'C', company: '현대모비스', country: '슬로바키아', date: '2026-12-05',
+        detectedAt: now, url: notices[2].url, text: '출입처는 본문에만 나옴' }],
+    rules: ['출입처 이름이 신청인 칸이나 사업 이름에 있으면 출입처 공고'] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-site-permits', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('radar_today', {}, opts);
+  assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /유럽 공장 환경영향평가 · 현대모비스\n   슬로바키아 질리나 지방청 환경영향평가 변경 신고 접수\(2026-12-07 게시\) · 사업 「EPP – rozšírenie výroby」/);
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const chk = radar.items.find((x) => x.id === 'skza:aaa').check;
+  assert.deepEqual([chk.who, chk.terms, chk.places, chk.must], ['현대모비스', ['슬로바키아', '공장'], ['공장'], ['슬로바키아']]);
+  assert.equal(radar.items.find((x) => x.id === 'skza:ccc')?.check, undefined);   // 본문 언급(C)은 보도 대조 안 함
+  const p = (await call('partner_filings', { source: 'EIA' }, opts)).text;
+  assert.match(p, /\[유럽 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록\(기아·현대모비스 공장 부지\) · 확인 [^\]]+\] 출입처 공고 2건 · 원천 ok · 목록 81줄 · 이번 새 공고 2 · PDF 읽음 2/);
+  assert.match(p, /- \[신규\] 2026-12-07 · A · 현대모비스 · 변경 신고 접수 · 「EPP – rozšírenie výroby」\n   신청인 MOBIS Slovakia s\. r\. o\., MOBIS ulica 1, 013 02 Gbeľany · 장소 k\.ú\. Gbeľany parc\. č\. 851\/40 · 사업 종류 8\. Strojársky/);
+  assert.match(p, / {3}선별 절차 시작 2026-01-30 · 허가 기관 Obec Gbeľany\n {3}낱말 풀이\(번역 아님\): výroby=생산 · rozšírenie=확장/);
+  assert.match(p, /- \[기준선\] 게시일 미기재 · B · 기아\(제목\) · 선별 절차 구속 의견/);
+  assert.match(p, /\(본문에만 출입처 이름이 나온 공고 1건 숨김 — 이웃 공장·협력사 등: include_routine=true\)/);
+  assert.doesNotMatch(p, /CTPark/);
+  const all = (await call('partner_filings', { source: 'EIA', include_routine: true }, opts)).text;
+  assert.match(all, /- \[신규\] 2026-12-05 · C · 현대모비스\(본문 언급\) · 선별 절차 구속 의견[^\n]*\n {3}신청인 CTP Invest[^\n]*\n {3}본문 대목\(출입처는 신청인이 아님\): 「nadväzujúcej/);
+  assert.match((await call('partner_filings', {}, opts)).text, /\[유럽 공장 환경영향평가 · /);     // source 없이도 붙는다
+  assert.doesNotMatch((await call('partner_filings', { source: 'EIA', company: '기아' }, opts)).text, /MOBIS/);
 });
 
 test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 다른 반대 A·투표 의사 표시·관련 기업 B, kr_signals section=nps 아래 NBIM 칸', async () => {

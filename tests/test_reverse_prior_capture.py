@@ -108,7 +108,7 @@ class Capture(unittest.TestCase):
         self.assertEqual(sent["doc"]["feedsEmpty"], ["trademarks"])
         self.assertEqual(sent["doc"]["feedsFailed"], ["kr-signals:StoreError"])
         self.assertIn("저장 결과 없음 ['trademarks']", buf.getvalue())
-        self.assertIn("감시 읽음 38/40", buf.getvalue())   # 11-03: 새 감시 7개, 11-04: 지분·자사주 변동, 11-22: 무역구제·환경허가·정기보고서·국회 7개, 11-29: 나라장터 부정당제재, 12-01: NBIM 의결권, 12-07: 중국 무역구제·미국 로비 공개
+        self.assertIn("감시 읽음 39/41", buf.getvalue())   # 11-03: 새 감시 7개, 11-04: 지분·자사주 변동, 11-22: 무역구제·환경허가·정기보고서·국회 7개, 11-29: 나라장터 부정당제재, 12-01: NBIM 의결권, 12-07: 중국 무역구제·미국 로비 공개·유럽 공장 환경영향평가
 
     def test_url_tail_in_an_index_title_is_not_an_event_word_12_07(self):
         # 12-07 운영: 색인 제목 끝 매체 주소('- https://www.the-today.')의 https·www가 일본 특수관세부회 항목 글(주소 포함)과 겹쳐 '먼저 잡은 후보'
