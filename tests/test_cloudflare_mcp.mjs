@@ -9842,6 +9842,16 @@ test('EU 관보 빠른 목록(12-07): 출판청 적재 알림 상태를 머리�
   await post({ ...base, checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17, newest: '2026-12-01', fast: { status: 'failed', error: '알림 HTTP 503', celex: 0, added: 0 } }] });
   t = (await call('trade_remedies', { section: 'eu' }, opts)).text;
   assert.match(t, /그 뒤 관보는 아직 못 봄, 0건 아님\) · 빠른 목록\(출판청 적재 알림\) 실패\(알림 HTTP 503\) — 출판청 목록만/);
+  // 12-07 진단: 출판청 적재 알림의 올해 가장 큰 법령 번호 — 평일 30시간 넘게 안 늘면 그 뒤 관보는 이 감시가 못 본다(로이터 12-04 타이어 상계관세)
+  const okFast = { source: '출판청 Cellar 적재 알림', status: 'ok', pages: 7, items: 6992, celex: 0, titles: 0, td: 0, added: 0 };
+  await post({ ...base, checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17, newest: '2026-12-01', fast: { ...okFast, maxAct: { celex: '32026D2705', num: 2705, at: '2026-10-23T20:00:00Z' } } }] });
+  t = (await call('trade_remedies', { section: 'eu' }, opts)).text;
+  assert.match(t, /그 뒤는 빠른 목록으로 봄\) · 빠른 목록\(출판청 적재 알림\) ok — [^\n]* · 출판청에 적재된 올해 관보 법령 번호 최대 2026\/2705\(적재 알림 10-24 05:00\)/);
+  assert.doesNotMatch(t, /더 큰 번호 없음/);                                    // 금요일 밤 뒤 주말은 멈춘 게 아니다
+  await post({ ...base, checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17, newest: '2026-12-01', fast: { ...okFast, maxAct: { celex: '32026D2705', num: 2705, at: '2026-10-21T01:31:00Z' } } }] });
+  t = (await call('trade_remedies', { section: 'eu' }, opts)).text;
+  assert.match(t, /최대 2026\/2705\(적재 알림 10-21 10:31\) ⚠ 평일 \d+시간 넘게 더 큰 번호 없음 — 그 뒤 관보 법령은 출판청에 아직 안 들어와 이 감시가 못 본다\(0건 아님/);
+  assert.match(t, /그 뒤 관보는 아직 못 봄, 0건 아님\) · 빠른 목록\(출판청 적재 알림\) ok/);   // 머리줄도 '빠른 목록으로 봄'이라 하지 않는다
 });
 
 test('미국 관보 다른 나라산 사건(12-07): 출입처 해외 법인이 수출자로 나온 고시는 한국산 조치가 아니라고 적는다', async () => {

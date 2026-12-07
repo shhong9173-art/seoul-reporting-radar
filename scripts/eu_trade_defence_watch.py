@@ -663,7 +663,11 @@ NOTIF_FIRST_DAYS = 6       # 커서가 없으면 엿새 전부터 — SPARQL이 
 # 관보 법령은 게재 하루이틀 전에 적재되는 것으로 보여(12-05~07 구간 3,567건에 관보 법령 0, 12-03~05 구간에 28) 그 구간에 12-05 관보
 # 2026/2650(중국산 타이어 확정 상계관세)이 있었을 수 있다(가설). 판이 바뀌면 커서를 한 번 처음(엿새 전)으로 되돌린다 — 제목을 이미 읽은
 # CELEX(fastChecked)는 다시 안 읽는다.
-FAST_V = 2
+FAST_V = 3
+# 12-07 판 3: 서지 제목을 '첫 EXPRESSION_TITLE'이 아니라 자기 번호(2026/NNNN)가 든 제목으로 고른다(서지에 다른 법령 제목이 먼저 오면 무역구제
+# 규정을 놓칠 수 있다 — 12-04 관보 타이어 상계관세가 제목 29건에 없었다). 판이 바뀌면 커서를 되돌리고, 제목을 읽은 CELEX 가운데 마지막
+# RECHECK_ON_V건은 한 번 다시 읽는다(제목 고르는 법이 바뀌었으니).
+RECHECK_ON_V = 60
 NOTIF_OVERLAP_H = 6        # 다 받았으면 커서를 지금보다 여섯 시간 앞으로(적재·알림 시각 차이를 겹쳐 본다)
 TITLE_BUDGET = 15          # 한 실행에 서지(제목)를 읽는 새 CELEX 수 — 남으면 다음 실행(fastPending)
 FAST_CELEX = re.compile(r"^(?:3\d{4}[RD]\d{4}|5\d{4}XC\d{4,5})$")
@@ -749,9 +753,10 @@ def cellar_title(get, celex):
     if r.status_code != 200:
         raise RuntimeError(f"HTTP {r.status_code}")
     t = getattr(r, "text", "") or ""
-    m = re.search(r"<EXPRESSION_TITLE\b[^>]*>.*?<VALUE>(.*?)</VALUE>", t, re.S)
+    titles = [plain(html.unescape(v))[:400] for v in re.findall(r"<EXPRESSION_TITLE\b[^>]*>.*?<VALUE>(.*?)</VALUE>", t, re.S)]
+    own = [x for x in titles if self_titled(celex, x)]
+    title = (own or titles or [None])[0]
     d = re.search(r"<(?:WORK_)?DATE_DOCUMENT\b[^>]*>.*?<VALUE>(\d{4}-\d{2}-\d{2})", t, re.S)
-    title = plain(html.unescape(m.group(1)))[:400] if m else None
     return title, (d.group(1) if d else title_date(title))
 
 
@@ -761,6 +766,26 @@ def _utc(s):
     except ValueError:
         return None
     return t.astimezone(dt.timezone.utc) if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
+
+def max_act(found, year):
+    """적재 알림에서 올해 관보 법령(규정·결정) 가장 큰 번호와 그 알림 시각(UTC) — {celex, num, at}. 12-07 진단: 12-04 01:31(UTC) 뒤
+    사흘 넘게 2026/2705보다 큰 번호가 안 들어왔다(그 뒤 관보 법령은 출판청에 아직 없어 이 감시가 못 본다 — 0건 아님)."""
+    best = None
+    for c, w in found:
+        m = re.match(rf"^3{year}[RD](\d{{4}})$", c or "")
+        if m and (not best or int(m.group(1)) > best["num"]):
+            t = _utc(w)
+            best = {"celex": c, "num": int(m.group(1)), "at": t.strftime("%Y-%m-%dT%H:%M:%SZ") if t else None}
+    return best
+
+
+def merge_max(old, cur, stamp):
+    """실행마다 본 가장 큰 번호를 이어 붙인다(같은 해 더 큰 번호만, 해가 바뀌면 새 해) — seenAt은 이 감시가 처음 본 실행 시각."""
+    key = lambda m: (str(m.get("celex", ""))[1:5], int(m.get("num") or 0))   # noqa: E731
+    if cur and (not isinstance(old, dict) or key(cur) > key(old)):
+        return {**cur, "seenAt": stamp}
+    return old if isinstance(old, dict) else None
 
 
 def update_probe(get, start, now_utc, create_set, known, checked):
@@ -812,6 +837,7 @@ def fast_docs(get, cursor, known, checked, now, pending=()):
         if not more:
             break
     info["truncated"] = more
+    info["maxAct"] = max_act(found, now_utc.year)
     info["diag"] = {**notif_stats(found), "ids": id_stats(per_item)}
     info["diag"]["update"] = update_probe(get, start, now_utc, {c for c, _ in found if c}, known, checked)
     if more:   # 쪽 한도에 걸렸다 — 받은 알림 중 가장 늦은 시각에서 한 시간 앞부터 다음 실행이 이어 받는다
@@ -879,7 +905,10 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, fast=False):
     if fast:
         listed, seen_set = {d["celex"] for d in docs}, set(seen)
         rewind = prev.get("fastV") != FAST_V
-        fdocs, finfo, cursor, read, later = fast_docs(get, None if rewind else prev.get("fastCursor"), listed | seen_set, set(prev.get("fastChecked") or []), now,
+        old_checked = [c for c in prev.get("fastChecked") or [] if isinstance(c, str)]
+        if rewind:
+            old_checked = old_checked[:-RECHECK_ON_V]           # 판이 바뀌면 마지막 RECHECK_ON_V건 제목을 한 번 다시 읽는다
+        fdocs, finfo, cursor, read, later = fast_docs(get, None if rewind else prev.get("fastCursor"), listed | seen_set, set(old_checked), now,
                                                      [c for c in prev.get("fastPending") or [] if isinstance(c, str)])
         pool = {d["celex"]: d for d in [x for x in prev.get("fastDocs") or [] if isinstance(x, dict) and x.get("celex")] + fdocs}
         extra = [d for c, d in pool.items() if c not in listed and c not in seen_set and str(d.get("date") or "") >= since]
@@ -888,7 +917,10 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, fast=False):
         docs = docs + extra
         if rewind:
             finfo["rewound"] = True
-        fast_state = {"fastCursor": cursor, "fastChecked": (list(prev.get("fastChecked") or []) + read)[-800:], "fastPending": later[-200:], "fastV": FAST_V}
+        fmax = merge_max(prev.get("fastMax"), finfo.get("maxAct"), stamp)
+        finfo["maxAct"] = fmax
+        fast_state = {"fastCursor": cursor, "fastChecked": list(dict.fromkeys(old_checked + read))[-800:], "fastPending": later[-200:], "fastV": FAST_V,
+                      **({"fastMax": fmax} if fmax else {})}
     have = set(seen)
     # 종류 규칙이 바뀌면(KIND_RULES) 지난 21일 목록에서 새 규칙으로 본문을 받아야 하는데 기록이 없는 문서를 한 번 더 본다(12-07 타이어 상계관세).
     # 자기 날짜가 14일보다 오래된 문서는 기준선으로(AGENTS.md — 뒤늦게 처음 읽은 항목도 같은 날짜 조건)
@@ -1049,6 +1081,7 @@ def main():
              f" · 범위 {(f.get('diag') or {}).get('earliest')}~{(f.get('diag') or {}).get('latest')}"
              f" · 가장 큰 규정·결정 번호 R{(f.get('diag') or {}).get('maxR')}·D{(f.get('diag') or {}).get('maxD')}{' · 커서 처음으로 되돌림(판 바뀜)' if f.get('rewound') else ''}"
              f"{' · 따라잡기(커서 하루 넘게 뒤 — 10쪽·제목 30건까지)' if f.get('catchup') else ''} · 제목에 자기 번호 {f.get('selfTitle', 0)}/{f.get('titles', 0)}"
+             f" · 적재된 올해 법령 번호 최대 {(f.get('maxAct') or {}).get('num')}(알림 {(f.get('maxAct') or {}).get('at')})"
              f" · 식별자 앞붙이(항목 수) {((f.get('diag') or {}).get('ids') or {}).get('prefixes')} · CELEX 없는 항목 {((f.get('diag') or {}).get('ids') or {}).get('noCelex')}"
              f" · 식별자 꼴 {((f.get('diag') or {}).get('ids') or {}).get('shapes')} · UPDATE 한 쪽 {(f.get('diag') or {}).get('update')}"
              + (f"({f['error']})" if f.get("error") else "") if f else ""))

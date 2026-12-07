@@ -640,6 +640,27 @@ class FastList(unittest.TestCase):
         self.assertEqual(st, {"withCelex": 2, "sectors": {"3": 1, "6": 1}, "maxR": 2650, "maxD": None, "first": "12-05T07:12", "last": "12-05T08:30",
                               "earliest": "12-05T06:00", "latest": "12-05T08:30"})
 
+    def test_title_with_its_own_number_wins_and_max_act_is_kept_12_07(self):
+        # 서지에 다른 법령 제목이 먼저 오면(예: 근거 규정) 무역구제 규정을 놓친다 — 자기 번호가 든 제목을 고른다
+        notice = ('<NOTICE type="branch"><WORK><WORK_DATE_DOCUMENT><VALUE>2026-12-04</VALUE></WORK_DATE_DOCUMENT>'
+                  '<X><EXPRESSION_TITLE><VALUE>Regulation (EU) 2016/1037 on protection against subsidised imports</VALUE></EXPRESSION_TITLE></X></WORK>'
+                  f'<EXPRESSION><EXPRESSION_TITLE><VALUE>{TTYRE}</VALUE></EXPRESSION_TITLE></EXPRESSION></NOTICE>')
+        title, day = w.cellar_title(lambda *a, **k: R(200, text=notice), "32026R2650")
+        self.assertEqual((title[:58], day), ("Commission Implementing Regulation (EU) 2026/2650 of 4 Dec", "2026-12-04"))
+        one = '<NOTICE><EXPRESSION><EXPRESSION_TITLE><VALUE>Notice of initiation of an anti-dumping proceeding</VALUE></EXPRESSION_TITLE></EXPRESSION></NOTICE>'
+        self.assertEqual(w.cellar_title(lambda *a, **k: R(200, text=one), "52026XC07001")[0], "Notice of initiation of an anti-dumping proceeding")
+        # 적재 알림의 올해 가장 큰 법령 번호와 알림 시각을 실행마다 이어 둔다(그보다 큰 번호가 안 들어오면 그 뒤 관보는 아직 출판청에 없다)
+        get, calls = fake_fast(BASE)
+        doc = w.run(FAST_NOW, fast_prev(fastCursor="2026-12-07T05:00:00", fastV=w.FAST_V), get=get, sleep=lambda s: None, fast=True)
+        m = doc["fastMax"]
+        self.assertEqual((m["celex"], m["num"], m["at"]), ("32026R2655", 2655, "2026-12-05T07:12:05Z"))
+        self.assertEqual(doc["checks"][0]["fast"]["maxAct"], m)
+        prev = {**doc, "fastMax": {"celex": "32026D2705", "num": 2705, "at": "2026-12-04T01:31:00Z", "seenAt": "2026-12-07T21:19:00+09:00"}}
+        get2, calls2 = fake_fast(BASE)
+        doc2 = w.run(FAST_NOW + dt.timedelta(hours=3), prev, get=get2, sleep=lambda s: None, fast=True)
+        self.assertEqual(doc2["fastMax"]["num"], 2705)                          # 더 작은 번호로는 안 바꾼다
+        self.assertEqual(w.merge_max({"celex": "32025R3999", "num": 3999}, {"celex": "32026R0001", "num": 1, "at": None}, "s")["num"], 1)   # 해가 바뀌면 새 해
+
     def test_catch_up_reads_more_pages_when_the_cursor_is_a_day_behind_12_07(self):
         # 되돌린 뒤 실행마다 4쪽씩만 따라가 사흘 넘게 뒤처졌다 — 커서가 하루 넘게 뒤면 10쪽·제목 30건까지
         page = notif([([f"celex:32026R{2600 + i}"], f"2026-12-06T{10 + i:02d}:00:00+01:00") for i in range(3)], more=True)
@@ -693,13 +714,17 @@ class FastList(unittest.TestCase):
             raise TimeoutError("slow")
         self.assertEqual(w.update_probe(boom, "2026-12-04T01:04:51", now_utc, set(), set(), set()), {"error": "TimeoutError"})
 
-    def test_new_version_rewinds_the_cursor_once_but_keeps_read_titles_12_07(self):
-        # 첫 운영은 알림 꼴을 좁게 읽고 커서만 지나갔다 — 판이 바뀌면 한 번 처음(엿새 전)부터, 제목을 읽은 CELEX는 다시 안 읽는다
-        prev = fast_prev(fastCursor="2026-12-07T11:49:00", fastChecked=["32026R2655"])
+    def test_new_version_rewinds_the_cursor_once_and_rereads_recent_titles_12_07(self):
+        # 첫 운영은 알림 꼴을 좁게 읽고 커서만 지나갔다 — 판이 바뀌면 한 번 처음(엿새 전)부터. 판 3(제목 고르는 법 바뀜)부터는
+        # 제목을 읽은 CELEX 가운데 마지막 RECHECK_ON_V건도 한 번 다시 읽는다(그보다 앞은 그대로 둔다)
+        older = [f"32026R{1000 + i}" for i in range(5)]
+        prev = fast_prev(fastCursor="2026-12-07T11:49:00", fastV=2, fastChecked=older + ["32026R2655"] + [f"32026D{3000 + i}" for i in range(w.RECHECK_ON_V - 1)])
         get, calls = fake_fast(BASE)
         doc = w.run(FAST_NOW, prev, get=get, sleep=lambda s: None, fast=True)
         self.assertEqual(calls[1], ("NOTIF", "2026-12-01T08:50:00", "1"))
-        self.assertEqual([c for c in calls if isinstance(c, tuple) and c[0] == "TITLE"], [("TITLE", "32026R2650")])
+        self.assertEqual([c for c in calls if isinstance(c, tuple) and c[0] == "TITLE"], [("TITLE", "32026R2650"), ("TITLE", "32026R2655")])
+        self.assertEqual(doc["fastChecked"][:5], older)                         # 앞의 것은 남는다
+        self.assertEqual(doc["fastChecked"][-2:], ["32026R2650", "32026R2655"])
         self.assertTrue(doc["checks"][0]["fast"]["rewound"])
         self.assertEqual([e["id"] for e in doc["events"]], ["euoj:32026R2650"])
         get2, calls2 = fake_fast(BASE + [("32026R2650", "2026-12-04", TTYRE)])
