@@ -53,6 +53,7 @@ EVENT_DAYS = 60
 MAX_RECORDS = 80
 HISTORY_DAYS = 470       # 재심 15개월 + 여유
 HISTORY_EVERY_H = 20     # 긴 목록은 하루 한 번
+HISTORY_V = 2            # 12-08: 긴 목록에 다른 나라산 출입처 해외 공장 품목도 — 판이 바뀌면 긴 목록을 바로 다시 받는다
 SCHEDULE_BUDGET = 2      # 한 실행에 일정 문장을 읽을 개시 공고 수
 DONE_KEEP_DAYS = 60
 SAFEGUARD = re.compile(r"\bsafeguard", re.I)
@@ -391,6 +392,11 @@ ORIGINS = [("중국", r"China"), ("베트남", r"Viet ?Nam"), ("인도", r"\bInd
 def origins_of(title):
     part = re.split(r"originating in", title or "", flags=re.I)
     return {ko for ko, rx in ORIGINS if re.search(rx, part[-1] if len(part) > 1 else "", re.I)}
+
+
+def keep_history(title):
+    """긴 목록(판정 일정)에 남길 문서 — 제목에 한국, 세이프가드, 또는 출입처 해외 공장 품목의 다른 나라산(원산지가 적힌) 문서(12-08)."""
+    return bool(KOREA.search(title or "") or SAFEGUARD.search(title or "") or (THIRD_PRODUCT.search(title or "") and origins_of(title)))
 
 
 def proceedings(rows, prev_procs, now):
@@ -1093,16 +1099,16 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, fast=False):
         check.update(status="partial", error="; ".join(errors[:3]))
     # 판정 일정 — 긴 목록은 하루 한 번(실패하면 직전 목록), 진행 사건은 매번 다시 묶는다(새 21일 목록의 잠정·확정 규정을 바로 반영)
     history, history_at, history_err = list(prev.get("history") or []), prev.get("historyAt"), None
-    if not history_at or (now - dt.datetime.fromisoformat(history_at)).total_seconds() >= HISTORY_EVERY_H * 3600:
+    if not history_at or prev.get("historyV") != HISTORY_V or (now - dt.datetime.fromisoformat(history_at)).total_seconds() >= HISTORY_EVERY_H * 3600:
         try:
             got = list_docs(get, (now.date() - dt.timedelta(days=HISTORY_DAYS)).isoformat(), limit=2000)
-            history = [d for d in got if KOREA.search(d["title"]) or SAFEGUARD.search(d["title"])]
+            history = [d for d in got if keep_history(d["title"])]
             history_at = stamp
         except Exception as e:  # noqa: BLE001
             history_err = f"판정 일정 목록 {str(e)[:40] or type(e).__name__} — 직전 목록"
     rows = {d["celex"]: d for d in history}
     for d in docs:
-        if KOREA.search(d["title"]) or SAFEGUARD.search(d["title"]):
+        if keep_history(d["title"]):
             rows.setdefault(d["celex"], d)
     procs = proceedings(list(rows.values()), prev.get("proceedings"), now)
     budget = SCHEDULE_BUDGET
@@ -1142,7 +1148,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, fast=False):
         fast_state["fastDocs"] = [d for d in extra if d["celex"] not in set(seen)][-50:]   # 본문이 아직 없던 것 — 다음 실행에 다시 더한다
     return {"schema": SCHEMA, "generatedAt": stamp, "status": check["status"], "checks": [check], "baselineAt": prev.get("baselineAt") or stamp, "kindRules": KIND_RULES,
             **fast_state, "seen": seen[-800:], "records": kept, "events": events[-60:], "fresh": fresh, "skipped": skipped,
-            "history": history[-300:], "historyAt": history_at, "proceedings": procs, "mergers": mergers, "cbam": cbam, "cbamDays": CBAM_DAYS,
+            "history": history[-400:], "historyAt": history_at, "historyV": HISTORY_V, "proceedings": procs, "mergers": mergers, "cbam": cbam, "cbamDays": CBAM_DAYS,
             "rules": ["EU 관보의 무역구제 규정·공고(유럽연합 출판청 목록, 최근 21일). 제목에 Korea가 든 출입 업종 품목과, 본문에 출입처 이름이 나온 확정·잠정 관세 규정만.",
                       "출입처 해외 법인(포스코 베트남 등)이 수출자로 나온 규정은 그 나라산 조치다 — 한국산 조치가 아니다.",
                       "세율은 본문 제1조에서 출입처 이름 뒤 첫 % 값을 자동으로 읽은 것 — 기사 전 원문 표 대조. 첫 실행은 기준선.",

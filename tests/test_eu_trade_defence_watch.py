@@ -278,6 +278,20 @@ class Proceedings(unittest.TestCase):
         self.assertEqual([(x["key"], x["date"]) for x in ty["deadlines"]], [("final", "2026-12-20")])
         self.assertEqual(p["52026XC01000"]["origins"], ["대만", "베트남", "인도", "일본", "튀르키예"])
 
+    def test_third_country_initiations_stay_in_the_long_list_and_old_list_is_refetched_12_08(self):
+        ti = "Notice of initiation of an anti-subsidy proceeding concerning imports of new pneumatic tyres, of rubber, of a kind used for motor cars originating in the People’s Republic of China"
+        get, calls = fake(BASE + [("52026XC03000", "2026-06-01", ti)])
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        p = {x["celex"]: x for x in doc["proceedings"]}
+        self.assertEqual((p["52026XC03000"].get("third"), p["52026XC03000"]["origins"], doc["historyV"]), (True, ["중국"], w.HISTORY_V))
+        self.assertIn("52026XC03000", {d["celex"] for d in doc["history"]})            # 예전엔 긴 목록에서 한국·세이프가드만 남겨 다른 나라산은 버렸다
+        get2, calls2 = fake(BASE)
+        w.run(NOW + dt.timedelta(hours=3), {**doc, "historyV": 1}, get=get2, sleep=lambda s: None)
+        self.assertEqual(calls2.count("SPARQL"), 2)                                    # 판이 바뀐 긴 목록은 20시간을 안 기다리고 다시 받는다
+        get3, calls3 = fake(BASE)
+        w.run(NOW + dt.timedelta(hours=3), doc, get=get3, sleep=lambda s: None)
+        self.assertEqual(calls3.count("SPARQL"), 1)
+
     def test_safeguard_review_end_from_initiation_sentence_11_30(self):
         # 11-30: ferro-alloying elements 세이프가드 재심(11-13 개시)의 '다음 시한'이 비었다 — 공고 문장의 '6 months'로 계산
         title = "Notice of initiation concerning the review of the safeguard measures applicable to imports of certain ferro-alloying elements"
