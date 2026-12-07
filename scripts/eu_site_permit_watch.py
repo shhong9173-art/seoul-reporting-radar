@@ -86,6 +86,7 @@ HU_DECISION = re.compile(r"határozat|döntés", re.I)
 HU_BUILD = re.compile(r"építési engedély|használatbavétel|vízjogi|építés", re.I)
 HU_FIRE = re.compile(r"tűzolt|tűzjelz|tűzvédelm|füst", re.I)
 HU_PHASE = re.compile(r"\d+\.\s*ütem|bővít|gyártósor", re.I)
+HU_INSPECT = re.compile(r"helyszíni\s+ellenőrz|ellenőrzéséről|ellenőrzésről", re.I)
 HU_GLOSS = [
     (r"környezethasználati engedély", "통합 환경 사용 허가"), (r"légszennyező pontforrás\w*", "대기 배출 시설(점오염원)"),
     (r"működtetési engedély\w*", "운영 허가"), (r"létesítési engedély\w*", "설치 허가"), (r"használatbavétel\w*", "사용 승인"),
@@ -93,6 +94,7 @@ HU_GLOSS = [
     (r"tűzjelző berendezés\w*", "화재 감지 설비"), (r"előzetes vizsgálat\w*", "사전 검토(환경영향 선별)"), (r"hatásvizsgálat\w*", "영향평가"),
     (r"vízjogi", "용수(물) 법"), (r"csapadékvíz", "빗물"), (r"Hirdetmény", "공고"), (r"Tájékoztatás", "안내"), (r"határozat", "결정"),
     (r"\bTBR\b", "트럭·버스용 타이어"), (r"épület\w*", "건물"), (r"telephely\w*", "사업장"),
+    (r"helyszíni\s+ellenőrz\w*", "현장 점검"), (r"jelentés\w*", "보고서"), (r"módosítás\w*", "변경"), (r"levegőtisztaság-védelmi", "대기 보전"),
 ]
 # 12-07 첫 실행 뒤: 목록·상세 칸 이름(영어 화면·체코어 화면 — 실행기에 따라 언어가 다를 수 있다)
 CZ_LIST_LABELS = {"authority": ("Competent authority:", "Příslušný úřad:"), "categorization": ("Categorization:", "Zařazení:"),
@@ -474,6 +476,9 @@ def czech_rows(page):
     return out
 
 
+MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
 def cz_when(s):
     """체코 화면의 변경 시각 → 'YYYY-MM-DDTHH:MM'. 12-07 첫 실행: GitHub 실행기에서 받은 목록은 10줄인데 변경 시각을 하나도 못 읽었다
     (기자 브라우저에서는 '04.12.2026 14:05') — 언어·지역 설정에 따라 꼴이 다를 수 있어 몇 가지 꼴을 받는다. 못 읽으면 None(원문 글자로 변경을 가린다)."""
@@ -485,6 +490,11 @@ def cz_when(s):
     m = re.match(r"(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})", s)
     if m:
         return f"{m.group(1)}-{m.group(2)}-{m.group(3)}T{m.group(4)}:{m.group(5)}"
+    # 12-07 둘째 실행 진단: GitHub 실행기가 받은 꼴은 'Mon Dec 07 09:13:13 CET 2026'(Java 기본 날짜 글자) — 현지 시각 그대로 적는다
+    m = re.match(r"[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2})(?::\d{2})?\s+[A-Z]{2,5}\s+(\d{4})", s)
+    if m and m.group(1).title() in MONTHS_EN:
+        mo, d, h, mi, y = m.groups()
+        return f"{y}-{MONTHS_EN.index(mo.title()) + 1:02d}-{int(d):02d}T{int(h):02d}:{mi}"
     m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?", s, re.I)
     if m:
         mo, d, y, h, mi, ap = m.groups()
@@ -556,7 +566,8 @@ def czech_line(x):
 def czechia(now, prev, get, sleep, stamp):
     """체코 IS EIA 최근 변경 목록(GET 쪽 번호만 — 검색은 POST 양식이라 쓰지 않는다) → 부분 결과(check·czSeen·notices·events)."""
     check = {"source": CZ_LABEL, "status": "ok", "pages": 0, "listed": 0, "new": 0, "read": 0, "beat": 0, "deferred": 0, "errors": 0}
-    seen = {k: v for k, v in (prev.get("czSeen") or {}).items() if isinstance(v, str)}
+    # 원문 글자로 적어 둔 변경('raw:Mon Dec 07 09:13:13 CET 2026')은 지금 읽을 수 있으면 시각으로 바꿔 둔다 — 같은 변경을 다시 읽지 않게
+    seen = {k: ((cz_when(v[4:]) or v) if v.startswith("raw:") else v) for k, v in (prev.get("czSeen") or {}).items() if isinstance(v, str)}
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and str(x.get("id") or "").startswith("czeia:")}
     events = [e for e in prev.get("events") or [] if isinstance(e, dict) and str(e.get("id") or "").startswith("czeia:")]
     have = {e["id"] for e in events}
@@ -658,6 +669,8 @@ def hu_kind(x):
     """제목·안내·분류로 단계와 등급. 환경 허가 절차 시작 A, 환경 결정·건축·용수 허가·증설 단계 건물 소방 B, 그 밖의 소방·안내 C."""
     t = " ".join(v for v in (x.get("title"), x.get("summary"), x.get("category")) if v)
     if HU_ENV.search(t):
+        if HU_INSPECT.search(x.get("title") or ""):   # 12-07 첫 실행: 'FE/KTF/11783-4/2026 … 2026.11.25-i helyszíni ellenőrzéséről készült jelentés'
+            return "환경 현장 점검 보고(당국 점검)", "B"
         if HU_DECISION.search(x.get("title") or "") and not HU_START.search(x.get("title") or ""):
             return "환경 허가 결정", "B"
         if HU_START.search(t):

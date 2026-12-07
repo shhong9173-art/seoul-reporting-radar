@@ -373,7 +373,7 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('조건에 맞는 출입처 공고 없음(첫 실행은 기준선 — 슬로바키아 옛 공고는 제목에 회사 이름이 있는 것만, 체코는 최근 변경부터; 조회 실패면 미확인).');
-  if (!all && base.length > rows.length) out.push(`(본문에만 출입처 이름이 나온 공고 ${base.length - rows.length}건 숨김 — 이웃 공장·협력사 등: include_routine=true)`);
+  if (!all && base.length > rows.length) out.push(`(참고(C) 공고 ${base.length - rows.length}건 숨김 — 슬로바키아 본문 언급(이웃 공장 등)·헝가리 일반 소방 설비·주민 안내: include_routine=true)`);
   out.push('   검증 상태: 슬로바키아 정부 공개 공고(자동, PDF 표 칸)·체코 환경영향평가 정보시스템 기록(자동, 상세 화면 칸). 선별 절차는 전면 환경영향평가가 필요한지 정하는 단계 — 허가·착공·투자 확정 아님. 사업 규모·일정은 원문(PDF·첨부 문서)과 회사로 확인. 현지어 낱말 풀이는 대응어일 뿐 번역이 아니다. 계열사(현대글로비스·현대트랜시스 등)는 출입처가 아니라 뺀다');
   return out;
 }
