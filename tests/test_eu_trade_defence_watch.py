@@ -589,6 +589,27 @@ class Cbam(unittest.TestCase):
         self.assertEqual({r["celex"] for r in doc3["cbam"]}, {r["celex"] for r in doc2["cbam"]})
 
 
+class CbamWindow(unittest.TestCase):
+    """12-07: CBAM 날짜는 채택일 — 2026/2498(11-05 채택·11-16 게재)이 첫 실행(30일 창) 밖이라 목록 0건. 창을 60일로 넓히되 옛 창 밖 문서는 기준선."""
+    def test_widened_window_baselines_docs_outside_old_window_12_07(self):
+        get, _ = fake(BASE, cbam=[])
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        self.assertEqual((doc["cbam"], doc["cbamDays"]), ([], w.CBAM_DAYS))
+        del doc["cbamDays"]                                                            # 12-07 첫 실행 저장본(30일 창)
+        tdv = "Commission Implementing Regulation (EU) 2026/2300 amending Implementing Regulation (EU) 2025/2621 under Regulation (EU) 2023/956 as regards default values"
+        rows = [("32026R2300", "2026-10-05", tdv), ("32026R2600", "2026-11-15", TCBAM)]
+        get2, _ = fake(BASE, cbam=rows)
+        doc2 = w.run(NOW + dt.timedelta(hours=6), doc, get=get2, sleep=lambda s: None)
+        self.assertEqual({r["celex"]: r["baseline"] for r in doc2["cbam"]}, {"32026R2300": True, "32026R2600": False})
+        self.assertEqual([e["id"] for e in doc2["events"] if e.get("cbam")], ["eucbam:32026R2600"])   # 옛 30일 창 밖(10-05)은 기준선
+        self.assertIn("문서 날짜 2026-11-15 — 채택일, 관보 게재일 아님", [e for e in doc2["events"] if e.get("cbam")][0]["text"])
+        self.assertEqual(doc2["cbamDays"], 60)
+        # 다음 실행부터는 60일 창 안의 새 문서는 날짜가 오래돼도 새 알림
+        get3, _ = fake(BASE, cbam=rows + [("32026R2310", "2026-10-06", tdv.replace("2300", "2310"))])
+        doc3 = w.run(NOW + dt.timedelta(hours=12), doc2, get=get3, sleep=lambda s: None)
+        self.assertEqual([e["id"] for e in doc3["events"] if e.get("cbam")], ["eucbam:32026R2600", "eucbam:32026R2310"])
+
+
 class FastList(unittest.TestCase):
     def test_cellar_notification_adds_tyre_regulation_missing_from_sparql_12_07(self):
         get, calls = fake_fast(BASE)
