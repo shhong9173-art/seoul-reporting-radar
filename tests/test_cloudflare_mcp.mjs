@@ -3886,7 +3886,9 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
         summary: 'LS일렉트릭, 미국 특허청 특허심판원(PTAB) 결정에 불복해 연방순회항소법원에 항소', url: 'https://cl/7' },
       { id: 'cl:9', beat: ['현대차'], caseName: 'Lee v. Hyundai Motor America', category: '소비자·제조물책임', priority: 3, role: '피고·기타 당사자',
         dateFiled: '2026-10-24', firstSeen: '2026-10-25T07:50:00+09:00' }] });
-  await post('kr-official', { schema: 'kr_official/v1', generatedAt: '2026-10-26T08:10:00+09:00', checks: [], gazette: [],
+  await post('kr-official', { schema: 'kr_official/v1', generatedAt: '2026-10-26T08:10:00+09:00', checks: [],
+    gazette: [{ id: 'gz:zinc', date: '2026-10-25', org: '재정경제부', teams: ['공통', '철강·비철'], firstSeen: '2026-10-25T08:10:00+09:00', url: 'https://gwanbo.go.kr/z',
+      title: '재정경제부공고제2026-290호(「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」 제정안 입법예고)' }],
     factories: [{ id: 'fac:1', company: 'KG스틸', cmpnyNm: 'KG스틸(주)당진공장', rnAdres: '충청남도 당진시 송악읍 북부산업로 1', employees: 690 }],
     events: [
       { id: 'fac:1:x', kind: '등록 내용 변경', company: 'KG스틸', factoryId: 'fac:1', name: 'KG스틸(주)', text: '고용 856→690명', detectedAt: '2026-10-25T11:09:00+09:00' },
@@ -3907,6 +3909,7 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
   assert.deepEqual(by['cl:4'].check, { who: '세아제강', terms: ['국제무역법원', '소송'], must: ['국제무역법원'], alts: { 국제무역법원: ['국제무역법원', '무역법원', 'CIT'], 소송: ['소송', '제소', '판결', '항소', '불복'] } });
   // 12-07: 강관 회사 사건은 기사에 강관(파이프·유정관·송유관) 필수 — 열연 판정 기사의 절차 설명 한 문장('국제무역법원에 소송이 제기되면')으로 '관련 보도 있음' 막음
   assert.deepEqual([by['cl:6'].check.terms, by['cl:6'].check.must, by['cl:6'].check.alts.강관], [['국제무역법원', '소송'], ['강관'], ['강관', '파이프', '유정관', '송유관']]);
+  assert.deepEqual([by['gz:zinc'].check.who, by['gz:zinc'].check.names], ['아연도금냉연', ['아연도금냉연', '아연도금 냉연', '아연 표면처리', '아연도금강판']]);   // 12-07 관보 관세 규칙
   assert.deepEqual(by['cl:7'].check.terms, ['항소', '특허']);
   assert.deepEqual([by['fac:1:x'].check.terms, by['fac:1:x'].check.must], [['당진', '감원'], ['당진']]);  // 공장 시·군 없는 감원 기사는 다른 공장일 수 있다
   assert.equal(by['fac:1:x'].fact, '등록 내용 변경: KG스틸(주)당진공장 · 충청남도 당진시 송악읍 북부산업로 1 — 고용 856→690명');
@@ -7034,6 +7037,10 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   // 12-01: 잠정 조치 고시도 같은 대조(재경부 '중국산 봉강에 대한 잠정덤핑방지관세 부과')
   assert.deepEqual([tariffRuleHint('중국산 봉강에 대한 잠정덤핑방지관세 부과').who, tariffRuleHint('중국산 봉강에 대한 잠정덤핑방지관세 부과').terms], ['봉강', ['반덤핑', '관세']]);
   assert.equal(tariffRuleHint('중국산 기타 강관에 대한 덤핑방지관세의 부과에 관한 규칙'), undefined);
+  // 12-07: 관보 입법예고 제목(낫표 안)과 긴 정식 품목명의 기사 이름('아연도금냉연' — 첫 낱말 '아연'은 고려아연 기사에도 걸린다)
+  const zinc = tariffRuleHint('재정경제부공고제2026-290호(「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」 제정안 입법예고)');
+  assert.deepEqual([zinc.who, zinc.terms, zinc.names], ['아연도금냉연', ['반덤핑', '관세'], ['아연도금냉연', '아연도금 냉연', '아연 표면처리', '아연도금강판']]);
+  assert.equal(tariffRuleHint('국토교통부공고제2026-1576호(제로에너지건축물 인증에 관한 규칙 일부개정령안 입법예고)'), undefined);
   const tariff = { ...doc, lawRules: { ...doc.lawRules, items: [it('law:292327', '법령', 'B', '중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙',
     { org: '재정경제부', type: '재정경제부령', change: '제정', teams: ['공통'] })] } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(tariff) }), env, {})).status, 200);

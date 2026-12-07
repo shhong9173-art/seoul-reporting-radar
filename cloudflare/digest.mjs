@@ -420,10 +420,17 @@ export function kitaHint(e) {
 }
 // 관세 부과 규칙(11-30): 법제처 확정 발령 「중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙」(재정경제부령 제정)이 B인데
 // 자동 대조가 없었다 — 기사는 'H형강 반덤핑 관세 5년'으로 난다. '…에 대한 덤핑방지관세·상계관세·긴급관세' 규칙만, 품목 첫 낱말로
+// 긴 정식 품목명 → 기사·보도자료가 쓰는 이름들(12-07). 「중국산 아연 및 아연합금 표면처리 냉간압연 제품」은 무역위 보도자료가 '아연도금냉연'으로
+// 줄여 썼다(10-23 최종판정) — 첫 낱말 '아연'은 고려아연 기사에도 걸린다. 첫 이름이 검색 주어, 기사엔 그중 하나만 있으면 된다
+const TRADE_ALIAS = [[/아연.{0,12}표면\s*처리.{0,6}냉간\s*압연|아연\s*도금\s*냉연/, ['아연도금냉연', '아연도금 냉연', '아연 표면처리', '아연도금강판']]];
 export function tariffRuleHint(title) {
   // 12-01: '중국산 봉강에 대한 잠정덤핑방지관세 부과'(재경부 고시)가 '잠정' 앞말 때문에 안 맞아 대조 안 함 — 11-30 기사(snmnews)가 있었다
-  const m = /^(.+?)에\s*대한\s*(?:잠정\s*)?(덤핑방지관세|상계관세|긴급관세)/.exec(String(title ?? ''));
+  // 12-07: 관보 입법예고 제목은 '재정경제부공고제2026-290호(「…에 대한 덤핑방지관세 부과에 관한 규칙」 제정안 입법예고)' — 낫표 안을 본다
+  const quoted = (/「([^」]+)」/.exec(String(title ?? '')) ?? [])[1];
+  const m = /^(.+?)에\s*대한\s*(?:잠정\s*)?(덤핑방지관세|상계관세|긴급관세)/.exec(String(quoted ?? title ?? ''));
   if (!m) return undefined;
+  const alias = TRADE_ALIAS.find(([rx]) => rx.test(m[1]));
+  if (alias) return hint(alias[1][0], [m[2] === '덤핑방지관세' ? '반덤핑' : m[2] === '상계관세' ? '상계관세' : '세이프가드', '관세'], [], [], alias[1]);
   const item = tradeItem(m[1].replace(/[가-힣]+\(([A-Za-z0-9]+)\)\s*/g, '$1'));   // '에이치(H) 형강' → 'H형강'
   const word = m[2] === '덤핑방지관세' ? '반덤핑' : m[2] === '상계관세' ? '상계관세' : '세이프가드';
   return item && !VAGUE_ITEM.test(item) ? hint(item, [word, '관세']) : undefined;
@@ -868,7 +875,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   }
   const gzBase = baselineOf(kr?.gazette ?? []);
   for (const g of kr?.gazette ?? []) {
-    if (fresh(g, gzBase, 'date')) push('B', W['kr-official'], { kind: '관보 입법예고', id: g.id, date: g.date, company: (g.teams ?? []).join('·'), fact: `관보 입법예고 ${g.org}: ${g.title}`, url: g.url });
+    // 12-07: 덤핑방지관세·상계관세 부과 규칙 입법예고(「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」)는
+    // 품목 낱말로 보도 대조 — 출입처(동국씨엠·KG스틸 등)가 신청한 사건의 마지막 단계다
+    if (fresh(g, gzBase, 'date')) push('B', W['kr-official'], { kind: '관보 입법예고', id: g.id, date: g.date, company: (g.teams ?? []).join('·'), fact: `관보 입법예고 ${g.org}: ${g.title}`, url: g.url,
+      check: tariffRuleHint(g.title) });
   }
   // 법제처 확정 발령: 출입 업종 부처의 행정규칙(고시·훈령·예규) 새 제정·개정은 B, 관세청 통관 사무처럼 공통 낱말만 걸린 것·법령 일부개정은 C(수집기 등급).
   const lawItems = kr?.lawRules?.items ?? [];
