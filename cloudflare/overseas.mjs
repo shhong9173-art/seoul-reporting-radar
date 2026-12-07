@@ -1482,12 +1482,14 @@ export function citSuspects(c, fr, max = 3) {
   return (fr ?? []).filter((x) => !/International Trade Commission/i.test(x.agency ?? '') && /\bFinal\b/i.test(x.title ?? '')
       && !/Court Decision|Not in Harmony/i.test(x.title ?? '') && (x.named ?? []).some((n) => beat.has(n.company))
       && (!pipe || CIT_PIPE_RX.test(x.title ?? '')))
-    .map((x) => ({ date: x.date, title: x.title, url: x.url, days: Math.round((filed - Date.parse(`${x.date}T00:00:00Z`)) / 86400000) }))
+    .map((x) => ({ date: x.date, title: x.title, url: x.url, days: Math.round((filed - Date.parse(`${x.date}T00:00:00Z`)) / 86400000),
+      ...(/;\s*Correction\b|\bCorrection\s*$/i.test(x.title ?? '') ? { correction: true } : {}) }))
     .filter((x) => x.days >= 0 && x.days <= 31)
-    .sort((a, b) => a.days - b.days).slice(0, max);
+    // 12-07 운영: 11-16 OCTG 연례재심 최종 '정정' 고시가 맨 앞에 왔다 — 정정은 새 판정이 아니라 제소 기한은 원 판정 게재일 기준. 뒤로 보내고 밝힌다
+    .sort((a, b) => Number(Boolean(a.correction)) - Number(Boolean(b.correction)) || a.days - b.days).slice(0, max);
 }
 export const citSuspectText = (list) => (list.length
-  ? `다툰 판정 후보(가설 — 소장 확인 전, 제소 기한은 관보 게재 30일): ${list.map((x) => `${String(x.date).slice(5)} 게재 「${String(x.title).slice(0, 140)}」(접수 ${x.days}일 앞)`).join(' · ')}`
+  ? `다툰 판정 후보(가설 — 소장 확인 전, 제소 기한은 관보 게재 30일): ${list.map((x) => `${String(x.date).slice(5)} 게재 「${String(x.title).slice(0, 140)}」(접수 ${x.days}일 앞${x.correction ? ' · 정정 고시 — 기한은 원 판정 게재일 기준' : ''})`).join(' · ')}`
   : '');
 
 export async function usLitigation(ctx, args) {
