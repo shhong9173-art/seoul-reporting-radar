@@ -1582,6 +1582,24 @@ export function citSuspects(c, fr, max = 3) {
     // 12-07 운영: 11-16 OCTG 연례재심 최종 '정정' 고시가 맨 앞에 왔다 — 정정은 새 판정이 아니라 제소 기한은 원 판정 게재일 기준. 뒤로 보내고 밝힌다
     .sort((a, b) => Number(Boolean(a.correction)) - Number(Boolean(b.correction)) || a.days - b.days).slice(0, max);
 }
+// 12-07: 같은 출입처가 앞서 낸 국제무역법원 사건(저장 120일 안) — 새 접수가 다른 판정을 다투는 별건인지, 같은 판정의 추가 소송인지 가리는 실마리.
+// 운영: 12-03 「Hyundai Steel Pipe Co., Ltd. v. United States」(1:26-cv-05634) 보도 대조에 11-24 경쟁지 「현대제철·현대스틸파이프, 美 반덤핑
+// 세율 불복 소송 제기」가 걸렸는데, 같은 원고가 10-23에 낸 1:26-cv-04742(유정관 소송 무렵)가 따로 있었다 — 앞선 접수를 밝혀야 기존 기사가
+// 어느 사건을 다뤘는지 가린다. 120일보다 오래된 사건은 저장에 없다(없음 ≠ 앞선 소송 없음).
+const citPlaintiff = (name) => String(name ?? '').split(/\s+v\.?\s+/i)[0].toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export function citPriorCases(c, cases, max = 3) {
+  if (c?.courtId !== 'cit' || !c?.dateFiled) return [];
+  const beat = new Set(c.beat ?? []);
+  const own = citPlaintiff(c.caseName);
+  return (cases ?? []).filter((o) => o && o !== c && (o.id == null || o.id !== c.id) && o.courtId === 'cit' && o.dateFiled && o.dateFiled < c.dateFiled
+      && o.docketNumber !== c.docketNumber && (o.beat ?? []).some((b) => beat.has(b)))
+    .sort((a, b) => String(b.dateFiled).localeCompare(String(a.dateFiled)))
+    .slice(0, max)
+    .map((o) => ({ date: o.dateFiled, docket: o.docketNumber, caseName: o.caseName, same: Boolean(own) && citPlaintiff(o.caseName) === own, url: o.url }));
+}
+export const citPriorText = (list) => (list.length
+  ? `같은 출입처의 앞선 국제무역법원 접수(저장 120일 안): ${list.map((x) => `${String(x.date).slice(5)} ${x.docket ?? '?'} 「${String(x.caseName ?? '').slice(0, 80)}」${x.same ? '(같은 원고)' : ''}`).join(' · ')} — 다른 판정을 다투는 별건인지 소장으로 가린다(기존 기사가 앞선 사건을 다뤘을 수 있음)`
+  : '');
 export const citSuspectText = (list) => (list.length
   ? `다툰 판정 후보(가설 — 소장 확인 전, 제소 기한은 관보 게재 30일): ${list.map((x) => `${String(x.date).slice(5)} 게재 「${String(x.title).slice(0, 140)}」(접수 ${x.days}일 앞${x.correction ? ' · 정정 고시 — 기한은 원 판정 게재일 기준' : ''})`).join(' · ')}`
   : '');
@@ -1624,6 +1642,8 @@ export async function usLitigation(ctx, args) {
     out.push(`   당사자 중 출입처: ${(x.matchedParties ?? []).join(', ')}${x.suitNature ? ` · 사건 유형 ${x.suitNature}` : ''}${x.cause ? ` · 근거 ${x.cause}` : ''}`);
     const sus = citSuspects(x, fr);
     if (sus.length) out.push(`   ${citSuspectText(sus)}${sus[0].url ? ` · 관보 ${sus[0].url}` : ''}`);
+    const prior = citPriorText(citPriorCases(x, doc.cases));
+    if (prior) out.push(`   ${prior}`);
     out.push(`   원문: ${x.url}`);
     out.push('   검증 상태: 법원 사건 목록(자동). 청구 내용·금액은 소장 원문 확인, 회사 입장 확인 필요');
   }
