@@ -2785,6 +2785,11 @@ test('Cloudflare cron asks GitHub to run each watch at its KST weekday slot and 
   assert.ok(dueAt(new Date('2026-11-21T12:00:20Z')).includes('radar-press-check.yml'));   // 토 21:00 KST
   assert.ok(dueAt(new Date('2026-11-22T12:00:20Z')).includes('radar-press-check.yml'));   // 일 21:00 KST
   assert.ok(!dueAt(new Date('2026-11-23T12:00:20Z')).includes('radar-press-check.yml'));  // 월 21:00 KST
+  // 12-07: 평일 저녁 21:30·23:30 대조(즉시 알림 21:43·23:43 전) — 주말은 21:00 한 번 그대로
+  assert.ok(dueAt(new Date('2026-12-07T12:30:20Z')).includes('radar-press-check.yml'));   // 월 21:30 KST
+  assert.ok(dueAt(new Date('2026-12-07T14:30:20Z')).includes('radar-press-check.yml'));   // 월 23:30 KST
+  assert.ok(!dueAt(new Date('2026-12-05T14:30:20Z')).includes('radar-press-check.yml'));  // 토 23:30 KST
+  assert.ok(!dueAt(new Date('2026-12-06T12:30:20Z')).includes('radar-press-check.yml'));  // 일 21:30 KST(21:00 한 번)
   // 11-15: 무역구제 평일 저녁 칸은 23:00(미국 관보 사전 공개 22:45 KST 직후). 21:30 칸은 없앴다. 토요일 밤에는 돌지 않는다
   assert.ok(dueAt(new Date('2026-10-27T14:00:30Z')).includes('trade-remedy.yml'));       // Tue 23:00 KST
   assert.ok(!dueAt(new Date('2026-10-27T12:30:00Z')).includes('trade-remedy.yml'));      // Tue 21:30 KST
