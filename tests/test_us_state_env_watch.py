@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import us_echo  # noqa: E402
+import us_spending  # noqa: E402
 import us_state_env_watch as w  # noqa: E402
 
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -380,7 +381,7 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
          tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML, tnecd=TN_ECD_HTML,
          lacup=LACUP_HTML, mvn=MVN_LIST_HTML, mvn_fail=(), alwarn=AL_WARN_HTML, tnwarn=TN_WARN_HTML, gawarn="<div>WARN</div>", cawarn=CA_WARN_XLSX,
          vawarn=None, vmrc_robots=VMRC_ROBOTS, vmrc_cal=VMRC_CAL_HTML, vmrc_docs=None,
-         vaedp_robots=VMRC_ROBOTS, vaedp=VAEDP_HTML, tnmc_robots=VMRC_ROBOTS, tnmc_docs=None, echo=None, echo_robots="User-agent: *\nDisallow: /cgi-bin/\n", echo_dfr=None):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
+         vaedp_robots=VMRC_ROBOTS, vaedp=VAEDP_HTML, tnmc_robots=VMRC_ROBOTS, tnmc_docs=None, echo=None, echo_robots="User-agent: *\nDisallow: /cgi-bin/\n", echo_dfr=None, usasp=None):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -388,6 +389,10 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
         calls.append(url + (f"?Name={params['Name']}" if params and "Name" in params else f"?p_fn={params['p_fn']}" if params and "p_fn" in params else ""))
         if any(f in url for f in fail):
             raise type("ConnectTimeout", (Exception,), {})("x")
+        if url == us_spending.TX:   # 12-08 연방 지출: POST 본문(params['json'])의 이름·형식 코드 첫 값으로 거래 줄
+            b = json.loads(params["json"])
+            rows = (usasp or {}).get((b["filters"]["recipient_search_text"][0], b["filters"]["award_type_codes"][0]), [])
+            return R(200, json.dumps({"results": rows, "page_metadata": {"hasNext": False}, "messages": []}))
         if url.startswith(us_echo.ECHO):   # 12-08 EPA ECHO: 낱말 → 시설 줄(가짜 질의 번호는 낱말)
             if url.endswith("/robots.txt"):
                 return echo_robots if isinstance(echo_robots, R) else R(200, echo_robots)
@@ -598,7 +603,7 @@ class Echo(unittest.TestCase):
         self.assertNotIn("echo:110000000003:pen:2026-01-15", {x["id"] for x in doc2["notices"]})
         # ECHO 조회 실패 — 기억은 그대로, 다음 정상 실행에 옛 사실을 새것으로 올리지 않는다
         doc3 = w.run(NOW + dt.timedelta(days=2), doc2, get=fake({"pa1026-1"}, echo=echo2, fail=("echodata.epa.gov",))[0], sleep=lambda s: None)
-        self.assertEqual((doc3["checks"][-1]["source"], doc3["checks"][-1]["status"]), ("EPA ECHO 집행·준수 이력", "failed"))
+        self.assertEqual(next(c["status"] for c in doc3["checks"] if c["source"] == "EPA ECHO 집행·준수 이력"), "failed")
         self.assertEqual(doc3["seen"]["echo"], doc2["seen"]["echo"])
         doc4 = w.run(NOW + dt.timedelta(days=3), doc3, get=fake({"pa1026-1"}, echo=echo2)[0], sleep=lambda s: None)
         self.assertFalse([e for e in doc4["events"] if e["id"].startswith("echo:") and e["detectedAt"] == doc4["generatedAt"]])
@@ -636,6 +641,54 @@ class Echo(unittest.TestCase):
         facs, check = us_echo.facilities(get, lambda s: None, w.beat_of, term_list=["HANKOOK"])
         self.assertEqual((facs, check["status"]), ([], "blocked"))
         self.assertFalse([c for c in calls if "get_facilities" in c])
+
+
+def tx(gid, name, day, amt, mod="0", desc="", agency="Department of Energy"):
+    return {"Award ID": gid.split("_", 2)[-1], "Mod": mod, "Recipient Name": name, "Action Date": day, "Transaction Amount": amt,
+            "Transaction Description": desc, "Awarding Agency": agency, "Awarding Sub Agency": "", "Award Type": "", "generated_internal_id": gid}
+
+
+class Spending(unittest.TestCase):
+    """12-08 미국 연방 지출(USAspending): 출입처 미국 법인 보조금·대출 감액 A·새 지급 B, 큰 계약 B, 나머지 C."""
+    def test_rows_and_tiers_12_08(self):
+        rows = {(r["group"], r["tier"], r["noticeType"]) for r in (
+            us_spending.fact(tx("ASST_NON_DE-EE001_8900", "LG CHEM AMERICA INC", "2026-10-28", -12500000.0, mod="3", desc="DEOBLIGATE FUNDS"), "보조금", "LG화학"),
+            us_spending.fact(tx("ASST_NON_DE-EE002_8900", "HANWHA QCELLS USA CORP", "2026-10-29", 5000000.0), "보조금", "한화솔루션"),
+            us_spending.fact(tx("CONT_AWD_W91_9700", "SUPERIOR ESSEX INC", "2026-10-30", 42000.0, agency="Department of Defense"), "계약", "LS전선(자회사)"),
+            us_spending.fact(tx("CONT_AWD_W92_9700", "SUPERIOR ESSEX INC", "2026-10-30", 15000000.0, mod="2"), "계약", "LS전선(자회사)"))}
+        self.assertEqual(rows, {("보조금", "A", "연방 보조금 감액(음수 의무액) -12,500,000달러(거래일 2026-10-28)"),
+                                ("보조금", "B", "연방 보조금 새 지급 +5,000,000달러(거래일 2026-10-29)"),
+                                ("계약", "C", "연방 계약 새 계약 +42,000달러(거래일 2026-10-30)"),
+                                ("계약", "B", "연방 계약 변경 +15,000,000달러(거래일 2026-10-30)")})
+        self.assertIsNone(us_spending.fact(tx("", "LG CHEM AMERICA INC", "2026-10-28", 1.0), "보조금", "LG화학"))
+
+    def test_first_run_baseline_then_cut_is_a_and_dealers_dropped_12_08(self):
+        lg_old = tx("ASST_NON_DE-EE001_8900", "LG CHEM AMERICA INC", "2026-09-01", 30000000.0, desc="CATHODE MATERIALS GRANT")
+        dealer = tx("CONT_AWD_GS1_4732", "ALL STAR HYUNDAI", "2026-10-30", 31000.0, agency="General Services Administration")
+        u1 = {("LG CHEM", "02"): [lg_old], ("HYUNDAI", "A"): [dealer]}
+        doc = w.run(NOW, None, get=fake({"pa1026-1"}, usasp=u1)[0], sleep=lambda s: None)
+        c = next(c for c in doc["checks"] if c["source"].startswith("미국 연방 지출"))
+        self.assertEqual((c["status"], c["returned"], c["dropped"]), ("ok", 1, 1))                    # 딜러는 출입처 규칙 밖
+        self.assertFalse([e for e in doc["events"] if e["id"].startswith("usasp:")])                   # 9-01 거래는 14일 밖 — 기준선
+        cut = tx("ASST_NON_DE-EE001_8900", "LG CHEM AMERICA INC", "2026-11-02", -12500000.0, mod="1", desc="DEOBLIGATE FUNDS")
+        late = tx("ASST_NON_DE-EE009_8900", "LG CHEM AMERICA INC", "2026-07-01", 2000000.0)             # 늦게 보고된 옛 거래 — 알리지 않음
+        u2 = {("LG CHEM", "02"): [cut, late, lg_old], ("HYUNDAI", "A"): [dealer]}
+        doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=fake({"pa1026-1"}, usasp=u2)[0], sleep=lambda s: None)
+        ev = [e for e in doc2["events"] if e["id"].startswith("usasp:")]
+        self.assertEqual([(e["tier"], e["company"], e["kind"]) for e in ev], [("A", "LG화학", "미국 연방 지출(계약·보조금·대출)")])
+        self.assertIn("미국 연방 지출(USAspending) · LG CHEM AMERICA INC · 연방 보조금 감액(음수 의무액) -12,500,000달러(거래일 2026-11-02) · Department of Energy · 지급 번호 DE-EE001_8900 · 변경 1 · 거래 설명 「DEOBLIGATE FUNDS」", ev[0]["text"])
+        self.assertIn("https://www.usaspending.gov/award/ASST_NON_DE-EE001_8900", ev[0]["url"])
+        self.assertNotIn("신설·증설", ev[0]["text"])
+
+    def test_429_stops_the_rest_12_08(self):
+        posts = []
+
+        def post(url, data=None, headers=None, timeout=None):
+            posts.append(json.loads(data)["filters"]["recipient_search_text"][0])
+            return R(429, "slow")
+        rows, check = us_spending.transactions(post, lambda s: None, w.beat_of, NOW.date(), terms=["HYUNDAI", "KIA"])
+        self.assertEqual((rows, check["status"], posts), ([], "partial", ["HYUNDAI", "HYUNDAI"]))
+        self.assertTrue(check["error"].startswith("호출 제한(HTTP 429) — HYUNDAI 계약부터 6묶음은 다음 실행"))
 
 
 class Run(unittest.TestCase):
@@ -698,14 +751,14 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200) · 12-08 끝은 EPA ECHO
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200) · 12-08 끝은 EPA ECHO·연방 지출
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
         get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov", "tnecd.com", "dce.louisiana.gov", "mvn.usace.army.mil",
-                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov", "mrc.virginia.gov", "vedp.org", "montgomerytn.gov", "echodata.epa.gov"))
+                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov", "mrc.virginia.gov", "vedp.org", "montgomerytn.gov", "echodata.epa.gov", "api.usaspending.gov"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 

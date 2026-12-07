@@ -103,6 +103,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from us_osha_watch import RULES  # noqa: E402
 import us_echo  # noqa: E402
+import us_spending  # noqa: E402
 
 KST = dt.timezone(dt.timedelta(hours=9))
 SCHEMA = "us_state_env/v1"
@@ -229,6 +230,7 @@ WEEKS = 5            # 조지아 주간 공고는 달마다 -1 ~ -5
 KEEP_DAYS = 180
 ECHO_SEEN_MAX = 4000    # 12-08 EPA ECHO 사실 줄 id 기억 수
 ECHO_FACS_MAX = 2000
+USASP_SEEN_MAX = 3000   # 12-08 연방 지출 거래 줄 id 기억 수
 FIRST_FRESH_DAYS = 14   # AGENTS.md: 새 감시 첫 실행도 자기 날짜(회의·게시·발급일)가 이 안이거나 앞날이면 새 항목
 BEAT = [(ko, re.compile(rx, re.I)) for ko, rx in RULES]
 BC_BEAT = BEAT + [(ko, re.compile(rx, re.I)) for ko, rx in BC_EXTRA]
@@ -1816,7 +1818,7 @@ def own_day(x):
 
 
 def tier_of(x):
-    if x["source"] == "echo":   # 12-08 EPA ECHO: 사실 줄이 정한 등급(벌금·SNC·HPV A, 정식·비정식 조치·위반 상태 B, 점검 C)
+    if x["source"] in ("echo", "usasp"):   # 12-08 EPA ECHO·연방 지출: 사실 줄이 정한 등급
         return x.get("tier") or "B"
     if x["source"] == "adem" and x.get("noticeType") == "동의명령(제재)":
         return "B"
@@ -1830,6 +1832,8 @@ def tier_of(x):
 
 
 def line(x):
+    if x["source"] == "usasp":
+        return (f"미국 연방 지출(USAspending) · {x['facility']} · {x['noticeType']}" + (f" · {x['reason'][:360]}" if x.get("reason") else ""))
     if x["source"] == "echo":
         return (f"{x['state']} · EPA ECHO 집행·준수 이력 · {x['facility']}" + (f"({x['address']})" if x.get("address") else "")
                 + f" · {x['noticeType']}" + (f" · 요약: {x['reason'][:300]}" if x.get("reason") else ""))
@@ -1894,7 +1898,13 @@ def line(x):
             + (f" · 의견 마감 {x['deadline']}" if x.get("deadline") else ""))
 
 
-def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
+def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None):
+    if post is None:
+        if get is None:
+            import requests
+            post = requests.post
+        else:   # 시험: 가짜 get이 POST 본문을 params['json']으로 받는다
+            post = (lambda g: lambda url, data=None, headers=None, timeout=None: g(url, headers=headers, timeout=timeout, params={"json": data}))(get)
     if get is None:
         import requests
         get = requests.get
@@ -1965,6 +1975,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
     sleep(PAUSE)
     ec_facs, ec_check = us_echo.facilities(get, sleep, beat_of, start=now.toordinal())   # 12-08 EPA ECHO 집행·준수 이력(낱말 순서는 날마다 돌림)
     ec_rows = us_echo.fact_rows(ec_facs)
+    sleep(PAUSE)
+    us_rows, us_check = us_spending.transactions(post, sleep, beat_of, now.date())   # 12-08 미국 연방 지출(계약·보조금·대출)
     wn_ok = {k for k, *_ in WARN_PAGES if any(c.get("key") == k and c["status"] == "ok" for c in wn_checks)}
     # 12-06: 새 원천이 GitHub 실행기에서 막히면(HTTP 403) 원천 상태 경고 대신 probes에 남긴다(우회 안 함, 열리는 날 수집)
     for key, c in (("lacup", lu_check), ("mvn", mv_check), ("vamrc", va_check), ("vaedp", ve_check), ("tnmc", tm_check)):
@@ -1992,6 +2004,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
         stale = stale or (src == "mvn" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=MVN_RECENT_DAYS)).isoformat())
         stale = stale or (src in ("lasbc", "posl", "ascidb", "tnsfb", "vamrc", "tnmc") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
         stale = stale or (src == "echo" and us_echo.stale(x, now))   # ECHO 입력 지연 — 옛 벌금·조치·점검이 처음 들어온 것은 알리지 않음
+        stale = stale or (src == "usasp" and us_spending.stale(x, now))   # 늦게 보고된 옛 거래는 목록에만
         return stale
 
     def event_of(x, src):
@@ -2005,11 +2018,12 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                 else "주 해양자원위원회 허가 공고·안건" if src == "vamrc"
                 else "미국 주 대량 해고 신고(WARN)" if src in WARN_KEYS
                 else "미국 EPA 집행·준수 이력(ECHO)" if src == "echo"
+                else "미국 연방 지출(계약·보조금·대출)" if src == "usasp"
                 else "주 환경청 허가·공고")
         return {"id": x["id"], "kind": kind,
                 "tier": tier, "company": x["company"], "state": x["state"], "detectedAt": stamp, "url": x["url"],
                 "text": line(x) + (" — 대형 신·증설 허가(PSD/NSR)" if src == "gap" and tier == "A"
-                                   else " — 신설·증설 낱말이 있는 신청(회사 확인)" if tier == "A" and src not in WARN_KEYS and src != "echo" else "")
+                                   else " — 신설·증설 낱말이 있는 신청(회사 확인)" if tier == "A" and src not in WARN_KEYS and src not in ("echo", "usasp") else "")
                 + (" · 주 정부 허가 발급 목록(발급≠착공·가동, 허가 내용은 설명서 원문)" if src == "gap"
                    else " · 주 상공위원회 공개 안건(심의 대상 — 승인·투자 확정 아님, 금액 칸 뜻은 원문 표 머리로 확인)" if src == "laci"
                    else " · 주 채권위원회 공개 안건(심의 대상 — 채권 승인·발행 확정 아님, 금액은 상한, 발행 주체는 주·항만 등 공공기관)" if src == "lasbc"
@@ -2022,6 +2036,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                    else " · 미 육군 공병대 공개 공고(습지·수로 공사 허가 신청 — 허가·착공 확정 아님, 의견 마감 뒤 결정)" if src == "mvn"
                    else " · 주 해양자원위원회 공개 공고·안건(습지·수면 이용 허가 신청 — 허가·착공 확정 아님, 위원회 결정은 회의록)" if src == "vamrc"
                    else " · 주 정부 WARN 공개 목록(감원·폐쇄 60일 전 신고 — 인원·날짜는 회사 신고값, 일시 휴직·하청 인력 포함 여부와 사유는 원문·회사 확인)" if src in WARN_KEYS
+                   else " · 미국 연방 지출 공개 기록(USAspending — 거래일·금액은 기관 보고값, 음수는 감액·취소. 지급 조건·사유·회사 영향은 지급 상세와 회사 확인)" if src == "usasp"
                    else (" · EPA ECHO 공개 자료(EPA·주 환경청 입력 — 몇 주~몇 달 늦게 반영, 점검≠위반, 위반 통지≠벌금 확정. 금액·사유·처분 단계는 상세 보고서 원문과 회사 확인)"
                          + (f" · 이 시설 검색 낱말 {'·'.join(x.get('terms') or [])}" if x.get("terms") else "")) if src == "echo"
                    else " · 주 정부 공개 공고(허가 신청≠착공·투자 확정)")}
@@ -2078,6 +2093,21 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
             known[x["id"]] = {**x, "firstSeen": stamp, "lastSeen": stamp}
             events.append(event_of(x, "echo"))
             have.add(x["id"])
+    # 12-08 미국 연방 지출(USAspending): 거래 줄 id는 seen['usasp']로만 기억(공고 목록 한도를 쓰지 않게) — 처음 정상으로 읽은 실행이 기준선,
+    # 거래일 14일 안은 올린다(AGENTS.md). 늦게 보고된 옛 거래(STALE_DAYS)는 알리지 않는다.
+    us_seen, us_first = set(seen.get("usasp") or []), "usasp" not in seen
+    us_ok = us_check["status"] in ("ok", "partial")
+    if us_ok:
+        for x in us_rows:
+            if x["id"] in us_seen or x["id"] in known:
+                continue
+            if us_first and not (own_day(x) or "") >= fresh_from:
+                continue
+            if is_stale(x, "usasp") or x["id"] in have:
+                continue
+            known[x["id"]] = {**x, "firstSeen": stamp, "lastSeen": stamp}
+            events.append(event_of(x, "usasp"))
+            have.add(x["id"])
     # 12-08 EPA ECHO 상세 보고서(법령별 요약·위반 출처): 이번 새 알림 시설과 지금 위반 표시 시설 — 7일마다, 한 실행 DFR_MAX곳.
     # 429면 그 실행은 상세 보고서를 멈춘다(호출 제한을 넘지 않음). 새 알림 글에는 법령별 요약을 붙인다.
     ec_prev = {c["rid"]: c for c in (prev.get("echoFacilities") or []) if isinstance(c, dict) and c.get("rid")}
@@ -2111,6 +2141,10 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                     e["text"] += f" · 법령별(상세 보고서): {line_[:400]}"
     # 목록 원천은 처음 정상으로 읽은 실행이 기준선 — 실패한 실행으로 기준선을 잡으면 다음 실행에 기존 공고가 모두 새것으로 뜬다
     new_seen = {"ga": sorted(set(seen.get("ga") or []) | set(ga_got))[-60:]}
+    if us_ok:
+        new_seen["usasp"] = list(dict.fromkeys(list(seen.get("usasp") or []) + [x["id"] for x in us_rows]))[-USASP_SEEN_MAX:]
+    elif seen.get("usasp") is not None:
+        new_seen["usasp"] = seen.get("usasp")
     if ec_ok:
         new_seen["echo"] = list(dict.fromkeys(list(seen.get("echo") or []) + [x["id"] for x in ec_rows]))[-ECHO_SEEN_MAX:]
         new_seen["echoFacs"] = list(dict.fromkeys(list(seen.get("echoFacs") or []) + [str(f["RegistryID"]) for f in ec_facs]))[-ECHO_FACS_MAX:]
@@ -2150,7 +2184,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                      key=lambda x: str(x.get("firstSeen")), reverse=True)[:300]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
     checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, td_check if td_check["status"] != "blocked" else None, le_check, al_check, gg_check, te_check, tn_check,
-                                  *(c for c in (lu_check, mv_check, va_check, ve_check, tm_check) if c["status"] != "blocked"), *wn_checks, ec_check) if c]
+                                  *(c for c in (lu_check, mv_check, va_check, ve_check, tm_check) if c["status"] != "blocked"), *wn_checks, ec_check, us_check) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     # 12-08 EPA ECHO 시설 목록(지금 위반 표시를 화면에) — 이번에 못 읽은 시설은 직전 줄을 둔다(일부 실패·호출 제한)
     ec_list = {**ec_prev, **{rid: {**c, "checkedAt": stamp} for rid, c in ec_now.items()}} if ec_ok else ec_prev
@@ -2177,6 +2211,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None):
                       "버지니아 경제개발청(VEDP) 보도자료(12-07): 목록 첫 화면 글의 주소 이름·제목에 출입처 이름(LS전선 'LS Cable'·'LS GreenLink')이 나온 것. 게시 30일 넘은 글은 목록에만. robots.txt가 이 수집기·AI 수집기를 막으면 읽지 않는다.",
                       "미국 주 대량 해고 신고(WARN, 12-07): 앨라배마·테네시 주 정부 WARN 공개 표와 캘리포니아 WARN 엑셀(조지아는 표 대부분을 화면이 나중에 불러와 뺌, 버지니아는 robots.txt가 AI 수집기를 막아 뺌)의 '회사' 칸에 출입처 미국 법인 이름이 있는 줄. 신고일 60일 안만 새 항목(A). 인원·시행일은 회사 신고값이고 일시 휴직·계획 변경이 있을 수 있다.",
                       "미국 EPA ECHO 집행·준수 이력(12-08): EPA 공개 웹 서비스로 출입처 미국 법인 이름(OSHA 감시와 같은 규칙) 시설의 새 벌금일·중대 위반(SNC)·대기 고위험 위반(HPV)은 A, 대기 정식 집행 조치·위반 통지 등 비정식 조치·위반 확인 상태는 B, 새 점검은 C. ECHO는 EPA·주 환경청 입력이 몇 주~몇 달 늦게 반영된다 — 벌금·정식 조치일 120일, 비정식 조치 90일, 점검 60일 넘은 것은 알리지 않는다. 점검≠위반, 위반 통지≠벌금 확정.",
+                      "미국 연방 지출(USAspending, 12-08): 재무부 공개 API 거래 검색으로 출입처 미국 법인 이름(OSHA 감시와 같은 규칙) 받는 곳의 최근 45일 계약·보조금·대출 거래. 보조금·대출 감액(음수) A, 새 지급·증액 B, 계약은 1천만 달러 이상·100만 달러 넘는 감액 B, 나머지 C. 거래일 60일 넘은 늦은 보고는 알리지 않는다. 금액은 기관 보고값이고 감액이 곧 회수 확정은 아니다.",
                       "허가 신청·허가안은 착공·투자 확정이 아니다. 신청 이유에 신설·증설 낱말이 있으면 A, 나머지 허가 공고·제재 공고는 B. 규모·일정은 공고 원문과 회사로 확인.",
                       "첫 실행은 기준선(목록에만 남김) — 다만 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 첫 실행이라도 새 항목(12-06, AGENTS.md). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}
 
