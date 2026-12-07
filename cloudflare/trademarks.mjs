@@ -1,9 +1,9 @@
 // 출입처 상표 출원(KIPRIS Plus 상표 출원 속보, 주 1회 수집). 저장된 결과만 읽는다 — 여기서 KIPRIS를 부르지 않는다.
 import { ageNote, readFeed } from './screen.mjs';
-import { clampInt, textResult } from './common.mjs';
+import { clampInt, hasQuery, textResult } from './common.mjs';
 
 const KST_MS = 9 * 3600000;
-const matches = (q, ...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q.toLowerCase()));
+const matches = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
 const CLASS = {
   '01': '화학품', '03': '화장품·세제', '04': '연료·윤활유', '06': '금속재', '07': '기계·엔진', '09': '전기·전자·SW', '11': '조명·냉난방·태양광',
   12: '차량·부품', 14: '귀금속', 16: '인쇄물', 17: '고무·절연재', 18: '가죽·가방', 19: '비금속 건축재', 21: '생활용품', 25: '의류',

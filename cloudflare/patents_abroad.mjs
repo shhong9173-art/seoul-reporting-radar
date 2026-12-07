@@ -1,10 +1,10 @@
 // 출입처 유럽(EP)·국제(WO) 특허 공개(EPO OPS 3.2, epo_ops_watch.py 주 1회 토 06:40). 저장된 결과만 읽는다 — 여기서 EPO를 부르지 않는다.
 // EPO OPS 약관 3.2: 자료 그 자체를 공개하지 않는다 — 기자 전용 연결(private)에서만 보인다.
 import { ageNote, readFeed } from './screen.mjs';
-import { clampInt, textResult } from './common.mjs';
+import { clampInt, hasQuery, textResult } from './common.mjs';
 
 const KST_MS = 9 * 3600000;
-const has = (q, ...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q.toLowerCase()));
+const has = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
 const KIND = { EP: '유럽특허(EP) 공개', WO: '국제특허(PCT·WO) 공개' };
 // IPC 앞 네 자리만 — 기자가 '무슨 기술인지' 가늠하는 정도. 정확한 분류명은 원문에서.
 const IPC = {

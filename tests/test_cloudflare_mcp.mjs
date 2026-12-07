@@ -9387,3 +9387,15 @@ test('관세청 HS6 월간 기록(12-01): radar_today B, 보도 대조는 품목
   assert.equal(x?.tier, 'B');
   assert.deepEqual([x?.check?.who, x?.check?.terms], ['전선', ['수출']]);
 });
+
+test('짧은 영문 회사 낱말(12-07): company=LS가 Ulsan·pulse에 걸리지 않는다', async () => {
+  const { hasQuery, matchesQuery } = await import('../cloudflare/common.mjs');
+  // 12-07 운영: radar_today company=LS에 외신 「Hyundai's Ulsan EV plant: a risky bet on export demand?」가 떴다
+  assert.equal(hasQuery("Hyundai's Ulsan EV plant: a risky bet on export demand?", 'LS'), false);
+  assert.deepEqual(['LS일렉트릭', 'LS ELECTRIC AMERICA Inc.', '(주)LS', 'LS전선·LS MnM', 'ls'].map((t) => hasQuery(t, 'LS')), [true, true, true, true, true]);
+  assert.deepEqual(['KG스틸', '100kg 강판', 'pulse'].map((t) => hasQuery(t, 'kg')), [true, false, false]);
+  assert.equal(hasQuery('현대차 울산공장', '울산'), true);            // 한글·긴 낱말은 그대로 포함 여부
+  assert.equal(hasQuery('Hyundai-Posco Louisiana Steel', 'posco'), true);
+  assert.equal(matchesQuery('LS 북미', 'LS일렉트릭 북미 데이터센터'), true);
+  assert.equal(matchesQuery('LS', 'Ulsan EV plant'), false);
+});

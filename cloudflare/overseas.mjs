@@ -5,14 +5,14 @@ import { ageNote, readFeed } from './screen.mjs';
 import { runFailNote } from './gh_runs.mjs';
 import { storeOp } from './store.mjs';
 import { kstMD, maintenanceMemo } from './stack_memo.mjs';
-import { clampInt, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
+import { clampInt, hasQuery, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { lastBrowserSlot } from './local_browser.mjs';
 import { AHEAD_NOTE, aheadLine, euProceedingLines, foreignAhead } from './ahead.mjs';
 import { foreignGloss } from './gloss.mjs';
 import { alertBeforeArticle, companiesIn, loadLedger } from './handled.mjs';
 
 const missing = (what, when) => textResult(`${what} 결과가 아직 없음 — GitHub Secrets의 MCP_ACCESS_TOKEN 설정과 다음 정기 실행(${when})을 확인. 0건이 아니라 미확인.`, true);
-const matches = (q, ...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q.toLowerCase()));
+const matches = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
 
 export async function usComments(ctx, args) {
   const doc = await readFeed(ctx, 'us-comments');
