@@ -1408,7 +1408,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         url: x.url, check: itcHint(who[0], x.title, itc) });
       continue;
     }
-    const names = (x.named ?? []).map((n) => n.company);
+    // 12-07: 세율 표에 직접 줄이 있는 회사(개별 조사)를 앞에 — 유정용 강관 예비는 '현대제철·세아제강' 순이라 보도 대조가 '현대제철 관세'로 돌았다
+    // (현대제철은 비선정 부록의 현대스틸파이프 승계 표기, 세아제강이 세율 표 0.00%). 같은 칸 안은 원래 순서
+    const viaRank = (c) => (x.rateTable?.rates?.[c]?.via === '표' ? 0 : x.rateTable?.rates?.[c] ? 1 : 2);
+    const names = (x.named ?? []).map((n) => n.company).sort((a, b) => viaRank(a) - viaRank(b));
     // An unusual topic in the decision-memo appendix of a notice naming a beat company is the story (10-09 열연 'Workplace Nursery' → 10-23 [단독]).
     const odd = names.length ? (x.memoUnusual ?? []) : [];
     const gl = odd.length ? memoGloss(odd[0]) : null;
