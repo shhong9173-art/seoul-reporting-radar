@@ -25,7 +25,11 @@ RECENT_DAYS = 14
 KEEP_EVENT_DAYS = 120
 FILINGS = 15
 SEEN_MAX = 60
-SEARCH_MAX = 80          # 한 번 실행에 Companies House 이름 찾기 상한(나머지는 다음 실행)
+SEARCH_MAX = 150         # 한 번 실행에 Companies House 이름 찾기 상한(나머지는 다음 실행 — 영국식 이름·단순투자 먼저)
+# 12-07 첫 실행: 현대모비스 반기보고서의 엔비직스는 'ENVISICS, INC.'(미국 지주 법인, 지분 15%·장부가액 96,870백만원)였고 법정관리에 들어간
+# 곳은 영국 운영 법인 ENVISICS LTD — 영국식 이름만 보면 놓친다. 그래서 모든 영문 출자 법인의 '본이름'(법인 꼬리 뺀 이름)과 정확히 같은
+# 영국 법인(본이름 + LTD·LIMITED·PLC·LLP)도 지켜본다(mode 'base' — 자회사·관계사인지는 등기 원문으로 확인). 판이 바뀌면 출자 목록을 곧바로 다시 읽는다.
+VERSION = 2
 REPORT_KO = {"11011": "사업보고서", "11012": "반기보고서", "11013": "1분기보고서", "11014": "3분기보고서"}
 # 기자가 쓰는 이름(DART 법인명 → 화면)
 SHOW = {"현대자동차": "현대차", "한국타이어앤테크놀로지": "한국타이어", "엘에스일렉트릭": "LS일렉트릭", "S-Oil": "S-OIL", "태광": "태광산업"}
@@ -109,13 +113,45 @@ def uk_name(raw):
     return None
 
 
+LEGAL_TAIL = re.compile(r"(?:[\s,]+(?:inc|incorporated|llc|l\.l\.c|ltd|limited|plc|llp|corp|corporation|co|company|gmbh|ag|sa|s\.a|bv|b\.v|nv|n\.v|"
+                        r"ab|as|a/s|oy|sas|sarl|srl|spa|s\.p\.a|kg|pte|pty|sdn\s+bhd|bhd|jsc|lp|l\.p|kft|s\.r\.o|zrt|sp\.\s*z\s*o\.o|holdings?)\.?)+$", re.I)
+# 펀드·조합·기금 이름은 운영 법인이 아니다(같은 이름 영국 법인을 찾지 않는다)
+FUNDISH = re.compile(r"\b(?:fund|partners|capital|ventures?|investments?|investment|equity|lp|l\.p|trust|innovation\s+center|foundation)\b", re.I)
+
+
+def latin_name(raw):
+    """출자 법인 이름 칸에서 영문 이름(라틴 글자 셋 이상) — 한글·괄호 메모는 뺀다. 아니면 None."""
+    for part in re.split(r"[()（）\[\]]|[가-힣]+", str(raw or "")):
+        p = norm_space(part).strip(" ,-·/:;").rstrip(".").strip()
+        if len(re.findall(r"[A-Za-z]", p)) >= 3:
+            return p
+    return None
+
+
+def base_of(name):
+    """법인 꼬리(Inc.·LLC·GmbH·Ltd …)를 뺀 본이름. 너무 짧거나 펀드·조합이면 None."""
+    b = norm_space(LEGAL_TAIL.sub("", str(name or ""))).strip(" ,.-")
+    if len(re.sub(r"[^A-Za-z]", "", b)) < 4 or FUNDISH.search(b):
+        return None
+    return b
+
+
+def strip_uk(normed):
+    return re.sub(r"\s+(?:LTD|PLC|LLP)$", "", normed)
+
+
 def show(name):
     return SHOW.get(name, name)
 
 
-def dart_rows(key, corp_code, year, get, sleep=time.sleep):
-    """최근 정기보고서(3분기→반기→사업보고서→지난해 3분기·반기) 중 출자 현황이 있는 첫 보고서. (보고서 이름, 접수번호, 줄)."""
+def dart_reports(key, corp_code, year, get, sleep=time.sleep):
+    """최근 정기보고서 가운데 출자 현황이 있는 것 둘 — [(보고서 이름, 접수번호, 줄)] 새 보고서 먼저.
+    12-07 첫 실행: 한 보고서만 읽으면 줄이 크게 모자랐다(출입처 35곳 182줄 — 현대모비스 반기 하나만 83줄)."""
+    out = []
+    # 새 보고서부터 둘까지 — 1~3월에는 지난해 사업보고서가 아직 없어 지지난 3분기·반기를 읽는다(12-07 시험: 1월에 목록이 비었다)
     for y, code in [(year, "11014"), (year, "11012"), (year - 1, "11011"), (year - 1, "11014"), (year - 1, "11012")]:
+        if len(out) >= 2:
+            break
         r = get(DART_INV, params={"crtfc_key": key, "corp_code": corp_code, "bsns_year": str(y), "reprt_code": code}, timeout=30)
         sleep(0.3)
         if r.status_code != 200:
@@ -128,8 +164,8 @@ def dart_rows(key, corp_code, year, get, sleep=time.sleep):
             raise RuntimeError(f"DART {st}")
         rows = body.get("list") or []
         if rows:
-            return f"{y} {REPORT_KO[code]}", str(rows[0].get("rcept_no") or ""), rows
-    return None, "", []
+            out.append((f"{y} {REPORT_KO[code]}", str(rows[0].get("rcept_no") or ""), rows))
+    return out
 
 
 def holder_of(company, report, rcept, row):
@@ -141,33 +177,52 @@ def holder_of(company, report, rcept, row):
                              "purpose": v("invstmnt_purps"), "netIncome": v("recent_bsns_year_fnnr_sttus_thstrm_ntpf")}.items() if x}
 
 
+def candidate(raw):
+    """(키, 찾을 이름, 방식) — 영국식 이름이면 그 이름 그대로(exact), 다른 영문 이름이면 본이름(base). 아니면 None."""
+    uk = uk_name(raw)
+    if uk:
+        return norm_co(uk), uk, "exact"
+    lat = latin_name(raw)
+    b = base_of(lat) if lat else None
+    if b:
+        return f"{norm_co(b)} BASE", b, "base"
+    return None
+
+
 def refresh(previous, corps, dart_key, *, now, get, sleep=time.sleep):
     """출자 목록 다시 읽기. 조회에 실패한 출입처의 기존 출자 줄은 그대로 둔다. (records, checks, counts)"""
     old = {x["id"]: x for x in previous or []}
-    holders, ok, checks, counts = {}, set(), [], {"rows": 0, "uk": 0}
+    holders, ok, checks, counts = {}, set(), [], {"rows": 0, "uk": 0, "base": 0}
     for company, code in corps:
         try:
-            report, rcept, rows = dart_rows(dart_key, code, now.year, get, sleep)
+            reports = dart_reports(dart_key, code, now.year, get, sleep)
         except Exception as e:  # noqa: BLE001
             checks.append({"source": f"DART 출자 현황 {company}", "status": "failed", "error": str(e)[:60] or type(e).__name__})
             continue
+        if not reports:
+            # 출자 현황이 있는 보고서를 못 찾음 — 기존 출자 줄은 그대로 둔다(없음 ≠ 출자 없음)
+            checks.append({"source": f"DART 출자 현황 {company}", "status": "ok", "reports": [], "rows": 0, "candidates": 0, "note": "출자 현황 있는 보고서 없음"})
+            continue
         ok.add(company)
-        uk = 0
-        for row in rows:
-            name = uk_name(row.get("inv_prm"))
-            counts["rows"] += 1
-            if not name:
-                continue
-            uk += 1
-            key = norm_co(name)
-            holders.setdefault(key, {"name": name, "holders": []})["holders"].append(holder_of(company, report, rcept, row))
-        counts["uk"] += uk
-        checks.append({"source": f"DART 출자 현황 {company}", "status": "ok", "report": report, "rows": len(rows), "uk": uk})
+        mine = {}
+        n = 0
+        for report, rcept, rows in reports:          # 새 보고서 먼저 — 같은 법인은 가장 새 보고서 줄
+            for row in rows:
+                n += 1
+                c = candidate(row.get("inv_prm"))
+                if not c or c[0] in mine:
+                    continue
+                mine[c[0]] = (c, holder_of(company, report, rcept, row))
+        counts["rows"] += n
+        for key, ((_, name, mode), h) in mine.items():
+            counts["uk" if mode == "exact" else "base"] += 1
+            holders.setdefault(key, {"name": name, "mode": mode, "holders": []})["holders"].append(h)
+        checks.append({"source": f"DART 출자 현황 {company}", "status": "ok", "reports": [r[0] for r in reports], "rows": n, "candidates": len(mine)})
     out = {}
     for key, h in holders.items():
         rid = f"inv:{key.replace(' ', '-').lower()}"
         rec = dict(old.get(rid) or {"id": rid, "firstListed": now.isoformat(timespec="seconds")})
-        rec["name"] = h["name"]
+        rec.update(name=h["name"], mode=h["mode"])
         # 같은 법인을 여러 출입처가 출자했으면 함께 — 이번에 못 읽은 출입처의 기존 줄은 남긴다
         rec["holders"] = h["holders"] + [x for x in rec.get("holders") or [] if x.get("company") not in ok]
         out[rid] = rec
@@ -180,9 +235,12 @@ def refresh(previous, corps, dart_key, *, now, get, sleep=time.sleep):
     return list(out.values()), checks, counts
 
 
-def find_uk(client, name):
+def find_uk(client, name, mode="exact"):
+    """exact: 정규화 이름이 같은 영국 법인. base: 본이름 + LTD·PLC·LLP(LIMITED 포함)와 같은 영국 법인. 1곳(또는 살아 있는 1곳)만."""
     d = client.json("/search/companies", {"q": name, "items_per_page": 20})
-    hits = [x for x in d.get("items") or [] if norm_co(x.get("title")) == norm_co(name)]
+    want = norm_co(name)
+    same = (lambda t: norm_co(t) == want) if mode == "exact" else (lambda t: strip_uk(norm_co(t)) == want and strip_uk(norm_co(t)) != norm_co(t))
+    hits = [x for x in d.get("items") or [] if same(x.get("title"))]
     live = [x for x in hits if x.get("company_status") not in ("dissolved", "converted-closed", "closed", "removed")]
     pick = hits if len(hits) == 1 else live if len(live) == 1 else []
     if pick:
@@ -216,7 +274,8 @@ def case_summary(client, number):
 def holders_text(rec):
     hs = rec.get("holders") or []
     def one(h):
-        bits = [f"지분 {h['stake']}%" if h.get("stake") else None, f"장부가액 {h['book']}(보고서 표 단위)" if h.get("book") else None, h.get("report")]
+        bits = [f"출자 법인 {h['raw']}" if rec.get("mode") == "base" and h.get("raw") else None,
+                f"지분 {h['stake']}%" if h.get("stake") else None, f"장부가액 {h['book']}(보고서 표 단위)" if h.get("book") else None, h.get("report")]
         return f"{show(h['company'])}({' · '.join(b for b in bits if b)})"
     return ", ".join(one(h) for h in hs[:3]) + (f" 외 {len(hs) - 3}곳" if len(hs) > 3 else "")
 
@@ -274,7 +333,7 @@ def watch(client, rec, *, now, stamp):
         out.append({"id": f"chinv:{number}:{e['txn']}", "number": number, "name": rec["title"], "companies": [show(h["company"]) for h in rec.get("holders") or []],
                     "holders": holders_text(rec), "kind": e["kind"], "form": e["form"], "formKo": e["formKo"], "tier": e["tier"], "date": e["date"],
                     "status": status, "statusKo": STATUS_KO.get(status, status), "case": case, "url": f"{SITE}{number}/filing-history",
-                    "firstSeen": stamp, "isNew": True})
+                    "mode": rec.get("mode") or "exact", "firstSeen": stamp, "isNew": True})
     return out
 
 
@@ -290,9 +349,12 @@ def press_word(e):
 
 def event_text(e):
     """레이더 항목 글: 누가 출자한 어떤 영국 법인에 무슨 서류·상태가 나왔나."""
-    return (f"{e['holders']} 출자 영국 법인 {e['name']}({e['number']}) — {e['formKo']}{f'({e['form']})' if e.get('form') else ''} {e['date']}"
+    base = e.get("mode") == "base"
+    return (f"{e['holders']} {'출자 법인과 이름이 같은 영국 법인' if base else '출자 영국 법인'} {e['name']}({e['number']}) — "
+            f"{e['formKo']}{f'({e['form']})' if e.get('form') else ''} {e['date']}"
             f"{' · 지금 상태 ' + e['statusKo'] if e.get('statusKo') and e.get('kind') == '서류' else ''}{' · ' + e['case'] if e.get('case') else ''}"
-            " · 이름 일치로 찾은 법인(같은 법인인지 등기 원문 확인)")
+            + (" · 본이름 일치로 찾은 영국 법인(출자 법인의 자회사·관계사인지 등기 원문의 주주·임원으로 확인)" if base
+               else " · 이름 일치로 찾은 법인(같은 법인인지 등기 원문 확인)"))
 
 
 def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.sleep):
@@ -302,7 +364,8 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
     recs = [dict(x) for x in prev.get("investees") or []]
     checks, counts = [], {}
     refreshed = prev.get("investeeRefreshed")
-    due = not recs or not refreshed or (now - dt.datetime.fromisoformat(refreshed)) >= dt.timedelta(days=REFRESH_DAYS)
+    due = (not recs or not refreshed or prev.get("investeeVersion") != VERSION
+           or (now - dt.datetime.fromisoformat(refreshed)) >= dt.timedelta(days=REFRESH_DAYS))
     if due and dart_key and get is not None:
         recs, dchecks, counts = refresh(recs, corps, dart_key, now=now, get=get, sleep=sleep)
         checks += dchecks
@@ -314,14 +377,18 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
     known = {e["id"] for e in events}
     searched = 0
     if client is not None:
-        for rec in recs:
-            stale = rec.get("match") in ("none", "ambiguous") and (now - dt.datetime.fromisoformat(rec.get("searchedAt") or "2000-01-01T00:00:00+09:00")) >= dt.timedelta(days=RETRY_DAYS)
-            if (rec.get("match") is None or stale) and searched < SEARCH_MAX:
-                searched += 1
-                try:
-                    rec.update(find_uk(client, rec["name"]), searchedAt=stamp)
-                except Exception as e:  # noqa: BLE001
-                    checks.append({"source": "Companies House 이름 찾기", "status": "failed", "error": str(e)[:60] or type(e).__name__})
+        def stale(rec):
+            return (rec.get("match") in ("none", "ambiguous") and rec.get("searchMode", "exact") == (rec.get("mode") or "exact")
+                    and (now - dt.datetime.fromisoformat(rec.get("searchedAt") or "2000-01-01T00:00:00+09:00")) >= dt.timedelta(days=RETRY_DAYS))
+        todo = [r for r in recs if r.get("match") is None or stale(r) or r.get("searchMode", "exact") != (r.get("mode") or "exact")]
+        # 영국식 이름 먼저, 그다음 단순투자(스타트업 지분) — 한 실행 상한을 넘으면 나머지는 다음 실행
+        todo.sort(key=lambda r: ((r.get("mode") or "exact") != "exact", not any((h.get("purpose") or "").startswith("단순") for h in r.get("holders") or [])))
+        for rec in todo[:SEARCH_MAX]:
+            searched += 1
+            try:
+                rec.update(find_uk(client, rec["name"], rec.get("mode") or "exact"), searchedAt=stamp, searchMode=rec.get("mode") or "exact")
+            except Exception as e:  # noqa: BLE001
+                checks.append({"source": "Companies House 이름 찾기", "status": "failed", "error": str(e)[:60] or type(e).__name__})
         watched = [r for r in recs if r.get("match") == "exact" and r.get("number")]
         bad = 0
         for rec in watched:
@@ -340,8 +407,9 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
     for e in events:
         e["text"] = event_text(e)
         e["word"] = press_word(e)
-    doc.update({"investees": recs, "investeeEvents": events, "investeeChecks": checks, "investeeRefreshed": refreshed,
+    doc.update({"investees": recs, "investeeEvents": events, "investeeChecks": checks, "investeeRefreshed": refreshed, "investeeVersion": VERSION,
                 "investeeCounts": {"listed": len(recs), "matched": sum(1 for r in recs if r.get("match") == "exact"),
                                    "none": sum(1 for r in recs if r.get("match") == "none"), "ambiguous": sum(1 for r in recs if r.get("match") == "ambiguous"),
-                                   "pending": sum(1 for r in recs if r.get("match") is None), **counts}})
+                                   "pending": sum(1 for r in recs if r.get("match") is None), "base": sum(1 for r in recs if r.get("mode") == "base"),
+                                   **{k: v for k, v in counts.items() if k != "base"}, **({"baseNames": counts["base"]} if "base" in counts else {})}})
     return doc

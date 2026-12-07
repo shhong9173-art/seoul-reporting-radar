@@ -252,7 +252,7 @@ def main():
                 doc[k] = previous[k]
     ic, ich = doc.get("investeeCounts") or {}, doc.get("investeeChecks") or []
     fresh = [e for e in doc.get("investeeEvents") or [] if e.get("isNew")]
-    print(f"::notice title=overseas-investees::출자 영국식 이름 {ic.get('listed', 0)}(DART 줄 {ic.get('rows', '-')}) · Companies House 일치 {ic.get('matched', 0)} · "
+    print(f"::notice title=overseas-investees::찾는 이름 {ic.get('listed', 0)}(영국식 {ic.get('listed', 0) - ic.get('base', 0)} · 본이름 {ic.get('base', 0)} · DART 줄 {ic.get('rows', '-')}) · Companies House 일치 {ic.get('matched', 0)} · "
           f"못 찾음 {ic.get('none', 0)} · 동명 여럿 {ic.get('ambiguous', 0)} · 대기 {ic.get('pending', 0)} · 확인 실패 원천 {sum(1 for c in ich if c.get('status') == 'failed')}/{len(ich)} · "
           f"새 사건 {len(fresh)}(A {sum(1 for e in fresh if e.get('tier') == 'A')})")
     if not token:

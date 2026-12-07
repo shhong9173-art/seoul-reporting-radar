@@ -7020,7 +7020,7 @@ test('overseas registry: a beat company\'s UK investee entering administration i
   const text = '현대모비스(지분 9.6% · 장부가액 96,900(보고서 표 단위) · 2026 3분기보고서) 출자 영국 법인 ENVISICS LTD(11089212) — 법정관리인(administrator) 선임 통지(AM01) 2026-10-24 · 지금 상태 법정관리(administration) · 법정관리 개시 2026-10-22 · 관리인 Jane Doe · 이름 일치로 찾은 법인(같은 법인인지 등기 원문 확인)';
   const doc = { schema: 'overseas_registry/v1', generatedAt: '2026-10-26T06:00:00+09:00', status: 'complete', windowStart: '2025-10-26', rules: [], checks: [{ source: '영국 Companies House hyundai', status: 'ok', returned: 0, matched: 0 }],
     companies: [], investeeRefreshed: '2026-10-26T06:00:00+09:00',
-    investeeCounts: { listed: 3, matched: 2, none: 1, ambiguous: 0, pending: 0 },
+    investeeCounts: { listed: 3, matched: 2, none: 1, ambiguous: 0, pending: 0, base: 1 },
     investeeChecks: [{ source: 'DART 출자 현황 현대모비스', status: 'ok' }, { source: 'DART 출자 현황 기아', status: 'failed', error: 'HTTP 500' }, { source: 'Companies House 출자 법인 상태', status: 'ok', watched: 2 }],
     investees: [{ id: 'inv:envisics-ltd', name: 'Envisics Ltd', match: 'exact', number: '11089212', title: 'ENVISICS LTD', status: 'administration', case: '법정관리 개시 2026-10-22 · 관리인 Jane Doe',
       holders: [{ company: '현대모비스', stake: '9.6', report: '2026 3분기보고서' }] },
@@ -7037,7 +7037,7 @@ test('overseas registry: a beat company\'s UK investee entering administration i
   assert.deepEqual([it.check.who, it.check.terms, it.check.must, it.check.aka], ['현대모비스', ['영국', '법정관리'], ['법정관리'], ['ENVISICS']]);
   assert.ok(it.check.alts.영국.includes('英'));   // 기사는 '英 엔비직스 법정관리'
   const t = (await call('partner_filings', {}, opts)).text;
-  assert.match(t, /\[출입처 출자 영국 법인 상태 · DART 출자 현황 → Companies House · 출자 목록 2026-10-26 기준\] 영국식 이름 3곳 · 이름 일치 2곳 지켜봄 · 못 찾음 1 · 동명 여럿 0 · 찾기 대기 0 · 최근 120일 사건 1건/);
+  assert.match(t, /\[출입처 출자 영국 법인 상태 · DART 출자 현황 → Companies House · 출자 목록 2026-10-26 기준\] 찾는 이름 3곳\(영국식 2 · 다른 나라 출자 법인의 본이름 1 — 같은 이름 영국 법인\) · 이름 일치 2곳 지켜봄 · 못 찾음 1 · 동명 여럿 0 · 찾기 대기 0 · 최근 120일 사건 1건/);
   assert.match(t, /원천: 2\/3 정상\(미확인 — 0건 아님: DART 출자 현황 기아\(HTTP 500\)\)/);
   assert.match(t, /- \[신규\] 2026-10-24 · A · 현대모비스\(지분 9\.6%[^\n]*\n   원문: https:\/\/find-and-update\.company-information\.service\.gov\.uk\/company\/11089212\/filing-history/);
   assert.match(t, /\(지금 정상 아닌 출자 법인 2곳 — 감시 시작 전부터의 상태 포함: ENVISICS LTD\(11089212\) 법정관리 · 법정관리 개시 2026-10-22 · 관리인 Jane Doe · 출자 현대모비스 \/ OLD CO LTD\(09000001\) 해산 · 출자 현대자동차\)/);
