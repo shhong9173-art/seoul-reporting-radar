@@ -101,10 +101,29 @@ def _get_once(url, params, get, headers, timeout):
         return None, type(e).__name__
     if r.status_code != 200:
         return None, f"HTTP {r.status_code}"
-    body = r.text if hasattr(r, "text") else r.content.decode("utf-8", "replace")
+    # 12-08: 사전 공개본 원문(text/plain, 문자셋 표시 없음)을 requests가 ISO-8859-1로 풀어 제목이 'TÃ¼rkiye'로 깨졌다 — UTF-8로 다시 푼다
+    raw, enc = getattr(r, "content", None), (getattr(r, "encoding", None) or "").lower()
+    body = None
+    if isinstance(raw, (bytes, bytearray)) and enc in ("", "iso-8859-1", "latin-1", "latin1"):
+        try:
+            body = bytes(raw).decode("utf-8")
+        except UnicodeDecodeError:
+            body = None
+    if body is None:
+        body = r.text if hasattr(r, "text") else r.content.decode("utf-8", "replace")
     if "unblock.federalregister.gov" in str(getattr(r, "url", "") or "") or ("federalregister.gov" in str(url) and FR_BLOCK.search(body[:3000])):
         return None, FR_BLOCK_ERR
     return body, None
+
+
+def unmojibake(t):
+    """UTF-8을 ISO-8859-1로 잘못 푼 글자('TÃ¼rkiye')를 되돌린다 — 저장된 사전 공개본 제목(12-08). 아니면 그대로."""
+    if not re.search(r"[ÃÂ][\x80-\xbf]", t or ""):
+        return t
+    try:
+        return t.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return t
 
 
 def get_text(url, *, params=None, get=None, headers=HEADERS, timeout=40):
@@ -948,7 +967,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         if x.get("pi"):
             kept = prev.get(f"fr:{x.get('document_number')}") or {}
             if kept.get("pi") and kept.get("title"):
-                title, x = kept["title"], {**x, "docket_ids": kept.get("dockets") or x.get("docket_ids")}
+                title, x = unmojibake(kept["title"]), {**x, "docket_ids": kept.get("dockets") or x.get("docket_ids")}
             elif budget > 0 and not throttled:
                 budget -= 1
                 pre, perr = get_text(x["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})

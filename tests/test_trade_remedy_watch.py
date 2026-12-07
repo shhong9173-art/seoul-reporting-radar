@@ -1033,6 +1033,17 @@ Companies for which the Administrative Review is Rescinded
 """
 
 
+class TextDecoding(unittest.TestCase):
+    def test_plain_text_without_charset_is_read_as_utf8_12_08(self):
+        class Raw:
+            status_code, encoding, url = 200, "ISO-8859-1", "https://www.federalregister.gov/public-inspection/raw_text/202/624/861.txt"
+            content = "Welded Line Pipe from the Republic of Korea and the Republic of Türkiye".encode("utf-8")
+            text = content.decode("latin-1")
+        self.assertEqual(w.get_text(Raw.url, get=lambda *a, **k: Raw())[0], "Welded Line Pipe from the Republic of Korea and the Republic of Türkiye")
+        self.assertEqual(w.unmojibake("Republic of TÃ¼rkiye: Continuation"), "Republic of Türkiye: Continuation")   # 저장된 제목
+        self.assertEqual(w.unmojibake("Certain Steel Nails"), "Certain Steel Nails")
+
+
 class GovinfoBodies(unittest.TestCase):
     """12-08: 게재된 관보 문서 본문은 GPO govinfo 공식판에서 먼저 — 연방관보 API 밖 주소에 확인 화면이 떴다."""
     FR = "https://www.federalregister.gov/documents/full_text/text/2026/09/24/2026-19529.txt"
