@@ -82,10 +82,15 @@ PARTIES = [
     ("KG스틸", r"\bKG (?:Dongbu )?Steel\b|\bKG Dongbu\b|\bDongbu Steel\b"),
     ("HD현대일렉트릭", r"Hyundai Power Transformers|HD Hyundai Electric|Hyundai Electric"), ("LS일렉트릭", r"\bLS Electric"),
     ("LS전선", r"\bLS Cable|LS GreenLink"), ("대한전선", r"Taihan"), ("두산에너빌리티", r"Doosan"), ("한화솔루션", r"Hanwha|Q ?Cells"),
-    ("OCI", r"Mission Solar|\bOCI\b"), ("GS칼텍스", r"GS Caltex"), ("효성중공업(관련)", r"Hyosung"), ("일진전기(관련)", r"Iljin"),
+    ("OCI", r"Mission Solar|\bOCI\b"), ("GS칼텍스", r"GS Caltex"), ("효성중공업(관련)", r"Hyosung"),
+    # 12-07: 'Iljin'만 보면 일진제강(ILJIN Steel Corporation — 유정관, CIT 사건 26-…)이 일진전기(관련)로 A에 떴다. 법인 이름으로만
+    ("일진전기(관련)", r"Iljin Electric"),
     ("LG화학", r"\bLG Chem\b"), ("롯데케미칼", r"Lotte Chemical"), ("금호석유화학", r"Kumho Petrochemical"), ("S-OIL", r"\bS-Oil\b"),
     ("HD현대오일뱅크", r"Hyundai Oil ?bank"), ("SK이노베이션", r"\bSK Innovation"),
 ]
+# 12-07 AGENTS.md(뒤늦게 처음 읽은 항목도 자기 날짜가 14일 안일 때만 새 항목): 45일 다시 읽기(#1515)가 10-23 접수 사건을 12-07에
+# 처음 읽어 오늘의 레이더 A로 올렸다. 앞 실행 기록이 있는데 처음 본 사건의 접수일이 14일보다 오래됐으면 기준선(화면에만).
+LATE_DAYS = 14
 CALL_GAP = 13.0      # seconds between CourtListener calls (5 a minute)
 MAX_CALLS = 30       # per run (daily cap 125, hourly 50) — 12-07 출자 법인 파산 질의 4개 몫 6 더함
 # 12-07 출자 법인 미국 파산: 영국 법인 등기 감시(uk_investees.py)가 모은 출입처 출자 법인(DART '타법인 출자 현황')의 영문 본이름을
@@ -625,6 +630,16 @@ def window_start(now, previous):
     return floor.strftime("%Y-%m-%d")
 
 
+def late_first_read(x):
+    """처음 본 때(firstSeen)가 접수일보다 14일 넘게 늦으면 True — AGENTS.md 기준선 규칙."""
+    try:
+        filed = dt.date.fromisoformat(str(x.get("dateFiled") or "")[:10])
+        seen = dt.date.fromisoformat(str(x.get("firstSeen") or "")[:10])
+    except ValueError:
+        return False
+    return (seen - filed).days > LATE_DAYS
+
+
 def litigation(token, now, previous, *, get=None, sleep=time.sleep, budget=None, mentions=None):
     """mentions(12-07): 넘기면 당사자가 아닌 파산 법원 사건의 출입처 문서 대목을 모은다({id: 기록}, '_dropped': {까닭: 건수})."""
     since = window_start(now, previous)
@@ -634,6 +649,7 @@ def litigation(token, now, previous, *, get=None, sleep=time.sleep, budget=None,
     # 미국 의견서·파트너 공시와 같은 규칙. 레이더는 baseline 항목을 접수일로만 센다.
     known = {c.get("source") for c in (previous or {}).get("checks") or [] if c.get("status") == "ok"}
     recent_from = (now - dt.timedelta(days=3)).strftime("%Y-%m-%d")
+    late_from = (now - dt.timedelta(days=LATE_DAYS)).strftime("%Y-%m-%d")
     prev = {x["id"]: x for x in (previous or {}).get("cases", []) if isinstance(x, dict) and x.get("id")}
     found, checks = {}, []
     budget = budget or Budget(MAX_CALLS)
@@ -689,9 +705,9 @@ def litigation(token, now, previous, *, get=None, sleep=time.sleep, budget=None,
                 **({"bkDocs": bk_docs(x.get("_raw") or x)[0][:3]} if is_bankruptcy(x) else {}),
                 **({"chapter": str(x.get("chapter"))} if is_bankruptcy(x) and x.get("chapter") else {}),
                 "firstSeen": prev.get(did, {}).get("firstSeen") or now.isoformat(timespec="seconds"),
-                **({"baseline": True} if (prev.get(did, {}).get("baseline") or (
-                    did not in prev and known and f"CourtListener {group}" not in known
-                    and str(x.get("dateFiled") or "") < recent_from)) else {}),
+                **({"baseline": True} if (prev.get(did, {}).get("baseline") or (did not in prev and (
+                    (known and f"CourtListener {group}" not in known and str(x.get("dateFiled") or "") < recent_from)
+                    or (prev and str(x.get("dateFiled") or "") < late_from)))) else {}),
             }
         status = "failed" if err and not rows else ("partial" if err or not complete else "ok")
         checks.append({"source": f"CourtListener {group}", "status": status, "returned": len(rows), "own": own, "since": since, "marked": marked,
@@ -875,12 +891,25 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None
     keep_from = (now - dt.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
     prev_cases = {x["id"]: x for x in (previous or {}).get("cases", []) if isinstance(x, dict) and x.get("id")}
     # cases outside this run's window (or from failed queries) stay until KEEP_DAYS
+    # 12-07: 남겨 두는 사건도 지금 당사자 규칙으로 다시 본다(규칙이 좁아져 출입처가 아니게 된 것은 뺀다) — 처음 본 때가 접수보다
+    # 14일 넘게 늦은 것은 기준선으로(그때 규칙이 없던 기록)
+    rule_dropped = 0
     for did, x in prev_cases.items():
-        if did not in found and str(x.get("dateFiled") or "") >= keep_from:
-            found[did] = x
+        if did in found or str(x.get("dateFiled") or "") < keep_from:
+            continue
+        parties = [p for p in x.get("matchedParties") or [] if isinstance(p, str)]
+        beat = sorted({c for c, rx in PARTIES if any(re.search(rx, p, re.I) for p in parties)})
+        if parties and not beat:
+            rule_dropped += 1
+            continue
+        if parties and beat != sorted(x.get("beat") or []):
+            x = {**x, "beat": beat}
+        if not x.get("baseline") and late_first_read(x):
+            x = {**x, "baseline": True}
+        found[did] = x
     cases = sorted(found.values(), key=lambda x: (x["priority"], -int(re.sub(r"\D", "", x.get("dateFiled") or "0") or 0)))
     for x in cases:
-        x["isNew"] = had_state and x["id"] not in prev_cases
+        x["isNew"] = bool(had_state and x["id"] not in prev_cases and not x.get("baseline"))
     enrich(cases, prev_cases, token, budget, get=get, sleep=sleep)
     # 12-07 출자 법인 미국 파산(본이름 일치, 차례로) — 남은 호출 예산으로
     # investees=None(목록을 넘기지 않음): 질의도 확인 줄도 없이 지난 기록만 잇는다. 목록 조회 실패는 investee_error로 확인 줄에
@@ -916,6 +945,7 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None
     return {"schema": SCHEMA, "generatedAt": stamp, "windowDays": WINDOW_DAYS, "status": "partial" if failed else "complete",
             "coveredThrough": covered, "checks": checks, "cases": cases, "opinions": rulings, "itc": itc, "itcChecked": checked,
             "bankruptcy": bankruptcy, "bankruptcyDropped": dropped, "investeeBankruptcy": inv_rows, "investeeCursor": inv_cursor,
+            "casesRuleDropped": rule_dropped,
             # 45일 다시 읽기는 묶음 질의가 모두 정상일 때 끝난 것으로 적는다(실패하면 다음 실행에 다시)
             "bankruptcyBackfill": BK_BACKFILL_V if cl_ok else (previous or {}).get("bankruptcyBackfill"),
             "rules": ["당사자 목록에 출입처(미국 법인 포함)가 있는 사건만. 서류에 이름만 나온 남의 사건은 제외.",
@@ -963,7 +993,8 @@ def main():
           f"파산 사건 문서 속 출입처 {len(doc['bankruptcy'])}건(신규 {sum(1 for x in doc['bankruptcy'] if x['isNew'])}, "
           f"A {sum(1 for x in doc['bankruptcy'] if x.get('tier') == 'A')}, 기준선 {sum(1 for x in doc['bankruptcy'] if x.get('baseline'))}) · "
           f"출자 법인 파산 {len(doc['investeeBankruptcy'])}건(신규 {sum(1 for x in doc['investeeBankruptcy'] if x['isNew'])}) · "
-          f"파산 법원 결과 중 뺀 것 {sum(doc['bankruptcyDropped'].values())}건"
+          f"파산 법원 결과 중 뺀 것 {sum(doc['bankruptcyDropped'].values())}건 · 당사자 규칙이 바뀌어 뺀 지난 사건 {doc.get('casesRuleDropped', 0)}건 · "
+          f"기준선(뒤늦게 처음 읽음) {sum(1 for x in doc['cases'] if x.get('baseline'))}건"
           f" · 하이라이트 대목 있는 결과 {sum(c.get('marked', 0) for c in doc['checks'])}건 · 파산 법원 결과 {sum(c.get('bankruptcyRows', 0) for c in doc['checks'])}건"
           f" · 질의 창 시작 {min((c['since'] for c in doc['checks'] if c.get('since') and c['source'].startswith('CourtListener ')), default='?')}"
           f"({', '.join(f'{k} {v}' for k, v in sorted(doc['bankruptcyDropped'].items())) or '없음'})"

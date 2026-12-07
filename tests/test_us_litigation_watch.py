@@ -3,6 +3,7 @@ import datetime as dt
 import sys
 import unittest
 import unittest.mock
+import re
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -646,3 +647,51 @@ class InvesteeBankruptcy(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LateBaseline(unittest.TestCase):
+    """12-07: 45일 다시 읽기가 10-23 접수 사건(ILJIN Steel Corporation v. United States)을 12-07에 처음 읽어 '일진전기(관련)' A로 올렸다."""
+    LATE_NOW = dt.datetime(2026, 12, 7, 19, 19, tzinfo=KST)
+
+    def run_at(self, previous, results):
+        def get(url, params=None, headers=None, timeout=None):
+            if url.startswith(w.CL_BASE):
+                if (params or {}).get("type") == "o":
+                    return R(body={"count": 0, "next": None, "results": []})
+                if url.startswith(f"{w.CL_BASE}/dockets/"):
+                    return R(404, {"detail": "Not found."})
+                g = group_of(params["q"])
+                rows = results.get(g, [])
+                return R(body={"count": len(rows), "next": None, "results": rows})
+            if url == w.trw.FR_API:
+                return R(body={"results": []})
+            return R(404)
+        return w.run("t", now=self.LATE_NOW, previous=previous, get=get, sleep=lambda s: None)
+
+    def test_old_case_first_read_later_is_baseline_and_iljin_steel_is_not_iljin_electric(self):
+        prev = {"cases": [dict(case(7, "Kept v. Hyundai Motor America", ["Kept", "Hyundai Motor America"], date="2026-11-30"), id="cl:7",
+                               beat=["현대차"], matchedParties=["Hyundai Motor America"], priority=2, firstSeen="2026-11-30T08:00:00+09:00")],
+                "checks": [{"source": f"CourtListener {g}", "status": "ok"} for g, _ in w.GROUPS]}
+        old = case(41, "POSCO v. United States", ["POSCO", "United States"], date="2026-10-23", court="cit")
+        fresh = case(42, "Hyundai Steel Company v. United States", ["Hyundai Steel Company", "United States"], date="2026-12-01", court="cit")
+        iljin = case(43, "ILJIN Steel Corporation v. United States", ["ILJIN Steel Corporation", "United States"], date="2026-10-23", court="cit")
+        doc = self.run_at(prev, {"철강": [old, fresh], "전력": [iljin]})
+        cases = {x["id"]: x for x in doc["cases"]}
+        self.assertEqual((cases["cl:41"].get("baseline"), cases["cl:41"]["isNew"]), (True, False))   # 10-23 접수를 12-07에 처음 — 기준선
+        self.assertEqual((cases["cl:42"].get("baseline"), cases["cl:42"]["isNew"]), (None, True))    # 14일 안 접수 — 새 항목
+        self.assertNotIn("cl:43", cases)                                                             # 일진제강 ≠ 일진전기
+        self.assertIn("cl:7", cases)
+
+    def test_stored_cases_are_rechecked_against_current_party_rules(self):
+        stored_iljin = dict(case(43, "ILJIN Steel Corporation v. United States", ["ILJIN Steel Corporation", "United States"], date="2026-10-23", court="cit"),
+                            id="cl:43", beat=["일진전기(관련)"], matchedParties=["ILJIN Steel Corporation"], priority=1, firstSeen="2026-12-07T19:19:00+09:00")
+        stored_late = dict(case(44, "POSCO v. United States", ["POSCO", "United States"], date="2026-10-23", court="cit"),
+                           id="cl:44", beat=["포스코"], matchedParties=["POSCO"], priority=1, firstSeen="2026-12-07T19:19:00+09:00")
+        prev = {"cases": [stored_iljin, stored_late], "checks": [{"source": f"CourtListener {g}", "status": "ok"} for g, _ in w.GROUPS]}
+        doc = self.run_at(prev, {})
+        cases = {x["id"]: x for x in doc["cases"]}
+        self.assertNotIn("cl:43", cases)                                     # 지금 규칙으로는 출입처 사건이 아님 — 뺀다
+        self.assertEqual(doc["casesRuleDropped"], 1)
+        self.assertTrue(cases["cl:44"]["baseline"])                          # 처음 본 때가 접수보다 14일 넘게 늦음
+        self.assertFalse(cases["cl:44"]["isNew"])
+        self.assertTrue(re.search(dict(w.PARTIES)["일진전기(관련)"], "Iljin Electric Co., Ltd.", re.I))
