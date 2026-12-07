@@ -62,15 +62,18 @@ BASE = [("32026R2345", "2026-10-23", T2345), ("32026R2391", "2026-10-29", T2391)
         ("52026XC06025", "2026-11-17", TFIB), ("02023R0265-20261021", "2026-10-21", "Commission Implementing Regulation (EU) 2023/265 (consolidated)")]
 
 
-def fake(listed, bodies=None, fail=(), mergers=()):
+def fake(listed, bodies=None, fail=(), mergers=(), cbam=()):
     calls = []
     bodies = {"32026R2547": BODY2547, "32026R2345": BODY2345, **(bodies or {})}
 
     def get(url, params=None, headers=None, timeout=None):
         merger = bool(params) and '"concentration"' in params.get("query", "")
-        calls.append(url if not params else "SPARQL-M" if merger else "SPARQL")
+        cb = bool(params) and "CBAM" in params.get("query", "")
+        calls.append(url if not params else "SPARQL-M" if merger else "SPARQL-C" if cb else "SPARQL")
         if url == w.SPARQL and merger:
             return R(503) if "merger" in fail else R(200, rows(*mergers))
+        if url == w.SPARQL and cb:
+            return R(503) if "cbam" in fail else R(200, rows(*cbam))
         if url == w.SPARQL:
             return R(503) if "sparql" in fail else R(200, rows(*listed))
         celex = url.rsplit("/", 1)[-1]
@@ -94,7 +97,7 @@ class Eu(unittest.TestCase):
         # 다음 실행: 제목에 한국이 없는 냉연 확정 규정 — 본문에 포스코 베트남이 수출자
         get2, calls2 = fake(BASE + [("32026R2547", "2026-11-13", T2547)])
         doc2 = w.run(NOW + dt.timedelta(hours=3), doc, get=get2, sleep=lambda s: None)
-        self.assertEqual(calls2, ["SPARQL", w.CELLAR + "32026R2547", "SPARQL-M"])   # 본 문서는 다시 안 받는다(마지막은 기업결합 목록)
+        self.assertEqual(calls2, ["SPARQL", w.CELLAR + "32026R2547", "SPARQL-M", "SPARQL-C"])   # 본 문서는 다시 안 받는다(끝은 기업결합·CBAM 목록)
         self.assertEqual(len(doc2["events"]), 1)
         e = doc2["events"][0]
         self.assertEqual((e["id"], e["tier"], e["kind"], e["companies"], e["number"], e["date"], e["korea"]),
@@ -106,7 +109,7 @@ class Eu(unittest.TestCase):
         self.assertEqual(e["url"], "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R2547")
         get3, calls3 = fake(BASE + [("32026R2547", "2026-11-13", T2547)])
         self.assertEqual(len(w.run(NOW + dt.timedelta(hours=6), doc2, get=get3, sleep=lambda s: None)["events"]), 1)
-        self.assertEqual(calls3, ["SPARQL", "SPARQL-M"])
+        self.assertEqual(calls3, ["SPARQL", "SPARQL-M", "SPARQL-C"])
 
     def test_beat_product_regulation_without_beat_names_is_dropped(self):
         get, _ = fake(BASE)
@@ -528,8 +531,9 @@ def fake_fast(listed, items=NOTIF_ITEMS, notif_status=200, missing=(), no_branch
     def get(url, params=None, headers=None, timeout=None):
         if url == w.SPARQL:
             merger = '"concentration"' in params.get("query", "")
-            calls.append("SPARQL-M" if merger else "SPARQL")
-            return R(200, rows(*(() if merger else listed)))
+            cb = "CBAM" in params.get("query", "")
+            calls.append("SPARQL-M" if merger else "SPARQL-C" if cb else "SPARQL")
+            return R(200, rows(*(() if merger or cb else listed)))
         if url == w.NOTIF:
             calls.append(("NOTIF", params.get("startDate"), params.get("page", "1")))
             if pages:
@@ -551,6 +555,38 @@ def fake_fast(listed, items=NOTIF_ITEMS, notif_status=200, missing=(), no_branch
 
 def fast_prev(**kw):
     return {"seen": [c for c, _, _ in BASE], "records": [], "events": [], "baselineAt": "2026-11-01T07:00:00+09:00", "kindRules": w.KIND_RULES, **kw}
+
+
+TCBAM = ("Commission Implementing Regulation (EU) 2026/2498 of 20 November 2026 laying down rules for the application of Regulation (EU) 2023/956 "
+         "of the European Parliament and of the Council as regards the carbon price effectively paid in a third country")
+
+
+class Cbam(unittest.TestCase):
+    """12-07: 기자가 11-25 'EU CBAM 이행규정 2026/2498 K-ETS 공제 인정'을 다뤘는데 레이더에 CBAM 감시가 없었다."""
+    def test_cbam_acts_first_run_baseline_then_b_events_12_07(self):
+        get, calls = fake(BASE, cbam=[("32026R2498", "2026-11-20", TCBAM)])
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        self.assertEqual([(r["celex"], r["kind"], r["topics"], r["baseline"]) for r in doc["cbam"]],
+                         [("32026R2498", "시행규정", ["제3국에서 낸 탄소 가격 공제"], True)])
+        self.assertFalse([e for e in doc["events"] if e.get("cbam")])                 # 첫 실행은 기준선
+        later = [("32026R2498", "2026-11-20", TCBAM),
+                 ("32026R2700", "2026-12-03", "Commission Delegated Regulation (EU) 2026/2700 amending Regulation (EU) 2023/956 as regards default values and verification"),
+                 ("32026R2701R(01)", "2026-12-03", "Corrigendum to Commission Implementing Regulation (EU) 2026/2498 (carbon border adjustment)"),
+                 ("62026CJ0100", "2026-12-03", "Judgment of the Court — CBAM")]
+        get2, calls2 = fake(BASE, cbam=later)
+        doc2 = w.run(NOW + dt.timedelta(hours=6), doc, get=get2, sleep=lambda s: None)
+        ev = {e["id"]: e for e in doc2["events"] if e.get("cbam")}
+        self.assertEqual(sorted(ev), ["eucbam:32026R2700", "eucbam:32026R2701R(01)"])   # 법원 판결은 뺀다
+        e = ev["eucbam:32026R2700"]
+        self.assertEqual((e["tier"], e["kind"], e["number"]), ("B", "EU 관보 CBAM(위임규정)", "2026/2700"))
+        self.assertIn("제목 낱말 풀이: 기본값(내재 배출량) · 검증·검증기관", e["text"])
+        self.assertEqual(ev["eucbam:32026R2701R(01)"]["tier"], "C")                   # 정정
+        # CBAM 목록 실패는 감시 일부 실패(저장된 CBAM 기록은 지킨다)
+        get3, _ = fake(BASE, fail=("cbam",))
+        doc3 = w.run(NOW + dt.timedelta(hours=12), doc2, get=get3, sleep=lambda s: None)
+        self.assertEqual(doc3["status"], "partial")
+        self.assertIn("CBAM 목록 HTTP 503", doc3["checks"][0]["error"])
+        self.assertEqual({r["celex"] for r in doc3["cbam"]}, {r["celex"] for r in doc2["cbam"]})
 
 
 class FastList(unittest.TestCase):

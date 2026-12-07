@@ -9920,6 +9920,30 @@ test('EU 관보 빠른 목록(12-07): 출판청 적재 알림 상태를 머리�
   assert.match(t, /그 뒤 관보는 아직 못 봄, 0건 아님\) · 빠른 목록\(출판청 적재 알림\) ok/);   // 머리줄도 '빠른 목록으로 봄'이라 하지 않는다
 });
 
+test('EU CBAM(12-07): 관보 CBAM 법령은 radar_today B·보도 대조 CBAM/탄소국경조정, trade_remedies eu에 목록', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const title = 'Commission Delegated Regulation (EU) 2026/2700 amending Regulation (EU) 2023/956 as regards default values and verification';
+  const doc = { schema: 'eu_trade_defence/v1', generatedAt: now, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17 }], records: [],
+    cbam: [{ celex: '32026R2700', date: '2026-12-03', title, kind: '위임규정', topics: ['기본값(내재 배출량)', '검증·검증기관'], number: '2026/2700',
+      url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R2700', firstSeen: now, baseline: false }],
+    events: [{ id: 'eucbam:32026R2700', kind: 'EU 관보 CBAM(위임규정)', tier: 'B', company: '', companies: [], product: 'CBAM', number: '2026/2700', date: '2026-12-03',
+      korea: false, cbam: true, url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R2700',
+      text: `EU 관보 CBAM(탄소국경조정) 위임규정: 2026/2700 「${title}」(2026-12-03) · 제목 낱말 풀이: 기본값(내재 배출량) · 검증·검증기관`, detectedAt: now }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-trade-defence', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('radar_today', {}, opts)).text;
+  assert.match(r.split('[B · ')[1] ?? '', /EU 관보 CBAM\(탄소국경조정\) 위임규정: 2026\/2700/);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: NOW })).json();
+  const chk = items.items.find((x) => x.id === 'eucbam:32026R2700')?.check;
+  assert.deepEqual([chk?.who, chk?.terms, chk?.either], ['EU', ['CBAM'], ['CBAM', '탄소국경조정']]);
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [], events: [] }) }), opts.env, {})).status, 200);
+  const t = (await call('trade_remedies', { section: 'eu' }, opts)).text;
+  assert.match(t, /\[EU 관보 CBAM\(탄소국경조정\) · 제목에 CBAM 규정\(2023\/956\)이 든 법령·공고, 최근 30일 목록\] 1건\n- 2026-12-03 · 위임규정 · 2026\/2700 · 「Commission Delegated Regulation/);
+  assert.match(t, /제목 낱말 풀이: 기본값\(내재 배출량\) · 검증·검증기관/);
+  assert.doesNotMatch((await call('trade_remedies', { section: 'eu', company: '포스코' }, opts)).text, /EU 관보 CBAM/);   // 다른 낱말로 거르면 빈 CBAM 구역은 안 보인다
+});
+
 test('미국 관보 다른 나라산 사건(12-07): 출입처 해외 법인이 수출자로 나온 고시는 한국산 조치가 아니라고 적는다', async () => {
   const opts = PRIVATE();
   const now = new Date(NOW.getTime() - 3600000).toISOString();
