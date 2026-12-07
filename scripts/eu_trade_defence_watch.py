@@ -644,8 +644,8 @@ def list_docs_retry(get, since, sleep, limit=200):
         return list_docs(get, since, limit)
 
 
-# 12-07 빠른 목록: 출판청 SPARQL 목록은 관보 게재보다 며칠 늦다 — 12-05 관보의 2026/2650(중국산 승용차·경트럭 타이어 확정 상계관세,
-# 부속서 협조 업체에 한국타이어 중국 법인)이 12-07 17:50에도 목록에 없었고(목록의 가장 새 문서 12-01) 경쟁지가 12-06에 먼저 썼다.
+# 12-07 빠른 목록: 출판청 SPARQL 목록은 관보 게재보다 며칠 늦다 — 중국산 승용차·경트럭 타이어 확정 상계관세(로이터 12-04 보도: 그날 관보,
+# 23.89~24.01% · 7월 반덤핑 관세는 0~27.99%로 낮춤 — 규정 번호·부속서 업체는 원문 미확인)가 12-07 17:50에도 목록에 없었다(목록의 가장 새 문서 12-01).
 # 첫 시도(#1516, EUR-Lex 관보 RSS)는 GitHub 러너에 robots.txt부터 HTTP 202(확인 화면)가 와서 우회하지 않고 뺐다.
 # 이번에는 같은 출판청(Cellar)이 공식으로 내는 '적재 알림'(op.europa.eu 'Cellar RSS and ATOM feeds' — /webapi/notification/ingestion,
 # type=CREATE·wemiClasses=work)을 지난 실행 뒤부터 받아 새 법령의 CELEX(규정·결정 3YYYYR/D····, C 시리즈 공고 5YYYYXC····)만 고르고,
@@ -653,6 +653,11 @@ def list_docs_retry(get, since, sleep, limit=200):
 # SPARQL은 적재 뒤 따로 싣는다(그래서 늦다). 같은 서버·같은 공식 경로. 알림·서지 실패는 감시 실패로 세지 않는다(원래 목록은 정상).
 NOTIF = "https://publications.europa.eu/webapi/notification/ingestion"
 NOTIF_PAGES = 4            # 한 실행에 알림 쪽 수(쪽당 1,000건)
+# 12-07: 판을 바꿔 커서를 되돌리자 하루 2,700건 남짓을 실행마다 4쪽씩만 따라가 사흘 넘게 뒤처졌다 — 커서가 하루 넘게 뒤면(재시작·장애 뒤)
+# 한 실행에 10쪽(약 사흘 치)·제목 30건까지 이어 읽는다. 따라잡으면 다시 4쪽·15건.
+NOTIF_CATCHUP_PAGES = 10
+NOTIF_BEHIND_H = 24
+TITLE_BUDGET_CATCHUP = 30
 NOTIF_FIRST_DAYS = 6       # 커서가 없으면 엿새 전부터 — SPARQL이 늦는 만큼
 # 12-07: 첫 운영(#1518)은 알림 꼴을 좁게 읽어 12-02 10:49~12-03 14:43 구간(4,000건)에서 CELEX를 하나도 못 골랐는데 커서는 지나갔다.
 # 관보 법령은 게재 하루이틀 전에 적재되는 것으로 보여(12-05~07 구간 3,567건에 관보 법령 0, 12-03~05 구간에 28) 그 구간에 12-05 관보
@@ -699,6 +704,41 @@ def notif_stats(found):
             "last": fmt(_utc(times[-1])) if times else None, "earliest": fmt(min(parsed)) if parsed else None, "latest": fmt(max(parsed)) if parsed else None}
 
 
+ID_TOKEN = re.compile(r">\s*([A-Za-z][A-Za-z0-9_]{1,15}):([^<\s]{1,80})\s*<")
+
+
+def notif_ids(xml):
+    """진단(12-07, 공개 로그에는 건수만): 알림 항목마다 값이 'xxx:…'인 원소(식별자)의 (앞붙이, 값) — http·https·urn은 뺀다.
+    무역구제 규정이 CELEX 없이(oj: 같은 다른 식별자로만) 적재 알림에 오는지 보려고."""
+    out = []
+    for item in re.findall(r"<item\b.*?</item>|<entry\b.*?</entry>", xml or "", re.S | re.I):
+        out.append([(p.lower(), v) for p, v in ID_TOKEN.findall(item) if p.lower() not in ("http", "https", "urn")])
+    return out
+
+
+def id_stats(per_item):
+    """식별자 앞붙이별 항목 수(전체·CELEX 없는 항목) + celex·cellar 밖 식별자의 꼴(숫자는 9로) 상위 6개 — 값 자체는 남기지 않는다."""
+    pre, nocx, shapes = {}, {}, {}
+    for ids in per_item:
+        ps = {p for p, _ in ids}
+        for p in ps:
+            pre[p] = pre.get(p, 0) + 1
+            if "celex" not in ps:
+                nocx[p] = nocx.get(p, 0) + 1
+        for p, v in ids:
+            if p not in ("celex", "cellar"):
+                k = f"{p}:{re.sub(r'[0-9]', '9', v)[:28]}"
+                shapes[k] = shapes.get(k, 0) + 1
+    return {"prefixes": dict(sorted(pre.items())), "noCelex": dict(sorted(nocx.items())),
+            "shapes": dict(sorted(shapes.items(), key=lambda kv: (-kv[1], kv[0]))[:6])}
+
+
+def self_titled(celex, title):
+    """규정·결정 서지 제목에 자기 번호(2026/2650)가 있나 — 제목을 제대로 읽었는지 보는 진단(공고 XC는 번호가 제목에 없어 셈하지 않음)."""
+    m = re.match(r"^3(\d{4})[RD](\d{4})$", celex or "")
+    return bool(m) and f"{m.group(1)}/{int(m.group(2))}" in (title or "")
+
+
 def notif_more(xml):
     return bool(re.search(r"<(?:[\w.-]+:)?moreEntries>\s*true\s*<", xml or "", re.I))
 
@@ -723,13 +763,37 @@ def _utc(s):
     return t.astimezone(dt.timezone.utc) if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
 
 
+def update_probe(get, start, now_utc, create_set, known, checked):
+    """진단(12-07, 건수만): 같은 시작점의 UPDATE 알림(work) 한 쪽 — 올해 규정·결정 CELEX가 CREATE 알림에 없이 UPDATE에만 붙어 오나.
+    12-04 관보 타이어 상계관세 등 무역구제 규정이 12-01~12-07 CREATE 알림(CELEX 29건 제목)에 하나도 없었다. 실패해도 감시에 영향 없음."""
+    try:
+        r = get(NOTIF, params={"startDate": start, "type": "UPDATE", "wemiClasses": "work"}, headers={**UA, "Accept": "application/rss+xml"}, timeout=120)
+    except Exception as e:  # noqa: BLE001
+        return {"error": type(e).__name__}
+    text = getattr(r, "text", "") or ""
+    if r.status_code != 200 or not re.search(r"<rss\b|<feed\b|<channel\b", text[:3000], re.I):
+        return {"error": f"HTTP {r.status_code}"}
+    uf = notif_items(text)
+    yr = str(now_utc.year)
+    rd = {c for c, _ in uf if c and re.match(rf"^3{yr}[RD]\d{{4}}$", c)}
+    only = rd - set(create_set)
+    st = notif_stats(uf)
+    return {"items": len(re.findall(r"<item\b", text, re.I)), "more": notif_more(text), "rd": len(rd), "notInCreate": len(only),
+            "unseen": len([c for c in only if c not in known and c not in checked]), "maxNum": max((int(c[6:]) for c in rd), default=None),
+            "range": f"{st.get('earliest')}~{st.get('latest')}"}
+
+
 def fast_docs(get, cursor, known, checked, now, pending=()):
     """Cellar 적재 알림 → (무역구제 제목 문서 [{celex, date, title, via}], 상태, 새 커서, 제목을 읽은 CELEX, 다음 실행에 읽을 CELEX)."""
     now_utc = now.astimezone(dt.timezone.utc)
     start = cursor or (now_utc - dt.timedelta(days=NOTIF_FIRST_DAYS)).strftime("%Y-%m-%dT%H:%M:%S")
     info = {"source": "출판청 Cellar 적재 알림", "status": "ok", "from": start, "items": 0, "celex": 0, "titles": 0, "td": 0, "noTitle": 0, "pages": 0}
-    found, more = [], False
-    for page in range(1, NOTIF_PAGES + 1):
+    behind = (_utc(start) or now_utc) < now_utc - dt.timedelta(hours=NOTIF_BEHIND_H)
+    page_limit, title_budget = (NOTIF_CATCHUP_PAGES, TITLE_BUDGET_CATCHUP) if behind else (NOTIF_PAGES, TITLE_BUDGET)
+    if behind:
+        info["catchup"] = True
+    found, more, per_item = [], False, []
+    for page in range(1, page_limit + 1):
         params = {"startDate": start, "type": "CREATE", "wemiClasses": "work", **({"page": str(page)} if page > 1 else {})}
         try:
             r = get(NOTIF, params=params, headers={**UA, "Accept": "application/rss+xml"}, timeout=120)
@@ -743,11 +807,13 @@ def fast_docs(get, cursor, known, checked, now, pending=()):
         info["items"] += len(re.findall(r"<item\b", text, re.I))
         info["pages"] = page
         found += notif_items(text)
+        per_item += notif_ids(text)
         more = notif_more(text)
         if not more:
             break
     info["truncated"] = more
-    info["diag"] = notif_stats(found)
+    info["diag"] = {**notif_stats(found), "ids": id_stats(per_item)}
+    info["diag"]["update"] = update_probe(get, start, now_utc, {c for c, _ in found if c}, known, checked)
     if more:   # 쪽 한도에 걸렸다 — 받은 알림 중 가장 늦은 시각에서 한 시간 앞부터 다음 실행이 이어 받는다
         last = max((t for t in (_utc(w) for _, w in found if w) if t), default=None)
         new_cursor = (last - dt.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S") if last else start
@@ -759,8 +825,9 @@ def fast_docs(get, cursor, known, checked, now, pending=()):
             cands.append(c)
     info["celex"] = len(cands)
     out, read, later = [], [], []
+    info["selfTitle"] = 0
     for c in cands:
-        if len(read) + info["noTitle"] >= TITLE_BUDGET:
+        if len(read) + info["noTitle"] >= title_budget:
             later.append(c)
             continue
         try:
@@ -776,6 +843,7 @@ def fast_docs(get, cursor, known, checked, now, pending=()):
             continue
         read.append(c)
         info["titles"] += 1
+        info["selfTitle"] += self_titled(c, title)
         if TD_TITLE.search(title):
             info["td"] += 1
             out.append({"celex": c, "date": day or now.date().isoformat(), "title": title, "via": "cellar-notif"})
@@ -980,6 +1048,9 @@ def main():
              f" · 알림 시각 처음 {(f.get('diag') or {}).get('first')} 끝 {(f.get('diag') or {}).get('last')}"
              f" · 범위 {(f.get('diag') or {}).get('earliest')}~{(f.get('diag') or {}).get('latest')}"
              f" · 가장 큰 규정·결정 번호 R{(f.get('diag') or {}).get('maxR')}·D{(f.get('diag') or {}).get('maxD')}{' · 커서 처음으로 되돌림(판 바뀜)' if f.get('rewound') else ''}"
+             f"{' · 따라잡기(커서 하루 넘게 뒤 — 10쪽·제목 30건까지)' if f.get('catchup') else ''} · 제목에 자기 번호 {f.get('selfTitle', 0)}/{f.get('titles', 0)}"
+             f" · 식별자 앞붙이(항목 수) {((f.get('diag') or {}).get('ids') or {}).get('prefixes')} · CELEX 없는 항목 {((f.get('diag') or {}).get('ids') or {}).get('noCelex')}"
+             f" · 식별자 꼴 {((f.get('diag') or {}).get('ids') or {}).get('shapes')} · UPDATE 한 쪽 {(f.get('diag') or {}).get('update')}"
              + (f"({f['error']})" if f.get("error") else "") if f else ""))
     if a.dry_run or not token:
         if not token and not a.dry_run:

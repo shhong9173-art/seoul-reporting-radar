@@ -607,7 +607,7 @@ class FastList(unittest.TestCase):
     def test_page_limit_moves_cursor_to_the_last_notification(self):
         page = notif([([f"celex:32026R{2600 + i}"], f"2026-12-06T{10 + i:02d}:00:00+01:00") for i in range(3)], more=True)
         get, calls = fake_fast(BASE, pages=[page] * w.NOTIF_PAGES)
-        doc = w.run(FAST_NOW, fast_prev(), get=get, sleep=lambda s: None, fast=True)
+        doc = w.run(FAST_NOW, fast_prev(fastCursor="2026-12-07T05:00:00", fastV=w.FAST_V), get=get, sleep=lambda s: None, fast=True)   # 커서가 몇 시간 뒤(평소)
         f = doc["checks"][0]["fast"]
         self.assertEqual((f["pages"], f["truncated"]), (w.NOTIF_PAGES, True))
         self.assertEqual(doc["fastCursor"], "2026-12-06T10:00:00")            # 가장 늦은 알림(11:00 UTC) 한 시간 앞
@@ -615,7 +615,7 @@ class FastList(unittest.TestCase):
     def test_title_budget_defers_the_rest(self):
         items = [([f"celex:32026R{2600 + i}"], "2026-12-06T10:00:00+01:00") for i in range(w.TITLE_BUDGET + 3)]
         get, calls = fake_fast(BASE, items=items)
-        doc = w.run(FAST_NOW, fast_prev(), get=get, sleep=lambda s: None, fast=True)
+        doc = w.run(FAST_NOW, fast_prev(fastCursor="2026-12-07T05:00:00", fastV=w.FAST_V), get=get, sleep=lambda s: None, fast=True)
         self.assertEqual(len([c for c in calls if isinstance(c, tuple) and c[0] == "TITLE"]), w.TITLE_BUDGET)
         self.assertEqual(len(doc["fastPending"]), 3)
         self.assertEqual(doc["checks"][0]["fast"]["titleLater"], 3)
@@ -639,6 +639,59 @@ class FastList(unittest.TestCase):
         st = w.notif_stats(found)
         self.assertEqual(st, {"withCelex": 2, "sectors": {"3": 1, "6": 1}, "maxR": 2650, "maxD": None, "first": "12-05T07:12", "last": "12-05T08:30",
                               "earliest": "12-05T06:00", "latest": "12-05T08:30"})
+
+    def test_catch_up_reads_more_pages_when_the_cursor_is_a_day_behind_12_07(self):
+        # 되돌린 뒤 실행마다 4쪽씩만 따라가 사흘 넘게 뒤처졌다 — 커서가 하루 넘게 뒤면 10쪽·제목 30건까지
+        page = notif([([f"celex:32026R{2600 + i}"], f"2026-12-06T{10 + i:02d}:00:00+01:00") for i in range(3)], more=True)
+        get, calls = fake_fast(BASE, pages=[page] * 12)
+        doc = w.run(FAST_NOW, fast_prev(fastCursor="2026-12-04T01:04:51", fastV=w.FAST_V), get=get, sleep=lambda s: None, fast=True)
+        f = doc["checks"][0]["fast"]
+        self.assertEqual((f["pages"], f["truncated"], f.get("catchup")), (w.NOTIF_CATCHUP_PAGES, True, True))
+        get2, calls2 = fake_fast(BASE, pages=[page] * 12)                  # 몇 시간 뒤면 평소처럼 4쪽
+        doc2 = w.run(FAST_NOW, fast_prev(fastCursor="2026-12-07T05:00:00", fastV=w.FAST_V), get=get2, sleep=lambda s: None, fast=True)
+        f2 = doc2["checks"][0]["fast"]
+        self.assertEqual((f2["pages"], f2.get("catchup")), (w.NOTIF_PAGES, None))
+        # 따라잡기 때는 제목도 30건까지
+        items = [([f"celex:32026R{2600 + i}"], "2026-12-06T10:00:00+01:00") for i in range(w.TITLE_BUDGET_CATCHUP + 2)]
+        get3, calls3 = fake_fast(BASE, items=items)
+        doc3 = w.run(FAST_NOW, fast_prev(fastCursor="2026-12-04T01:04:51", fastV=w.FAST_V), get=get3, sleep=lambda s: None, fast=True)
+        self.assertEqual(len([c for c in calls3 if isinstance(c, tuple) and c[0] == "TITLE"]), w.TITLE_BUDGET_CATCHUP)
+        self.assertEqual(len(doc3["fastPending"]), 2)
+
+    def test_identifier_diagnostics_are_counts_and_shapes_only_12_07(self):
+        xml = notif([(["celex:32026R2650", "oj:JOL_2026_2650"], "2026-12-05T08:12:01+01:00"),
+                     (["oj:JOL_2026_2651"], "2026-12-05T08:13:00+01:00"),
+                     ([], "2026-12-05T08:14:00+01:00")])
+        per = w.notif_ids(xml)
+        self.assertEqual([sorted({p for p, _ in ids}) for ids in per], [["celex", "cellar", "oj"], ["cellar", "oj"], ["cellar"]])
+        st = w.id_stats(per)
+        self.assertEqual(st, {"prefixes": {"cellar": 3, "celex": 1, "oj": 2}, "noCelex": {"cellar": 2, "oj": 1}, "shapes": {"oj:JOL_9999_9999": 2}})
+        self.assertNotIn("2650", repr(st))                                     # 값(번호)은 남기지 않는다
+        self.assertTrue(w.self_titled("32026R2650", TTYRE))
+        self.assertTrue(w.self_titled("32026D0087", "Council Decision (EU) 2026/87 of 2 December 2026 on something"))
+        self.assertFalse(w.self_titled("32026R2650", "Regulation (EU) 2016/1036 on protection against dumped imports"))
+        self.assertFalse(w.self_titled("52026XC07001", "Notice of initiation"))
+        get, calls = fake_fast(BASE)
+        doc = w.run(FAST_NOW, fast_prev(), get=get, sleep=lambda s: None, fast=True)
+        f = doc["checks"][0]["fast"]
+        self.assertEqual((f["selfTitle"], f["titles"]), (2, 2))
+        self.assertEqual(f["diag"]["ids"]["prefixes"], {"cellar": 4, "celex": 4, "oj": 1})
+
+    def test_update_probe_counts_this_years_acts_missing_from_create_12_07(self):
+        def get(url, params=None, headers=None, timeout=None):
+            self.assertEqual((params["type"], params["wemiClasses"]), ("UPDATE", "work"))
+            return R(200, text=notif([(["celex:32026R2700", "oj:JOL_2026_2700"], "2026-12-04T09:00:00+01:00"),
+                                      (["celex:32026R2650"], "2026-12-04T09:01:00+01:00"),
+                                      (["celex:32019R1234"], "2026-12-04T09:02:00+01:00"),     # 옛 법령 고침 — 세지 않음
+                                      (["celex:32026D2710"], "2026-12-04T09:03:00+01:00")], more=True))
+        now_utc = FAST_NOW.astimezone(dt.timezone.utc)
+        u = w.update_probe(get, "2026-12-04T01:04:51", now_utc, {"32026R2650"}, set(), {"32026D2710"})
+        self.assertEqual(u, {"items": 4, "more": True, "rd": 3, "notInCreate": 2, "unseen": 1, "maxNum": 2710, "range": "12-04T08:00~12-04T08:03"})
+        self.assertEqual(w.update_probe(lambda *a, **k: R(400, text="bad"), "2026-12-04T01:04:51", now_utc, set(), set(), set()), {"error": "HTTP 400"})
+
+        def boom(*a, **k):
+            raise TimeoutError("slow")
+        self.assertEqual(w.update_probe(boom, "2026-12-04T01:04:51", now_utc, set(), set(), set()), {"error": "TimeoutError"})
 
     def test_new_version_rewinds_the_cursor_once_but_keeps_read_titles_12_07(self):
         # 첫 운영은 알림 꼴을 좁게 읽고 커서만 지나갔다 — 판이 바뀌면 한 번 처음(엿새 전)부터, 제목을 읽은 CELEX는 다시 안 읽는다
