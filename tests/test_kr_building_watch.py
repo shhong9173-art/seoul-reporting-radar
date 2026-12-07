@@ -355,6 +355,21 @@ class Building(unittest.TestCase):
         self.assertIn("남은", arch_cut["checks"][1]["error"])
         self.assertEqual(arch_cut["status"], "partial")
 
+    def test_time_limit_rotates_to_least_recently_queried_parcels_12_07(self):
+        # 12-07: 시간 한도에 걸리면 늘 같은 뒤쪽 번지가 남았다 — 오래 묻지 않은 번지부터
+        def one_query_clock(get):
+            return lambda: b.TOTAL_BUDGET_S + 1 if any(u == b.ARCH for u, _ in get.calls) else 0
+        g1 = fake({"0001": [permit("P1")], "0196": [permit("P9")]})
+        first = go([("K", "good")], FACS, now=NOW, previous=None, get=g1, clock=one_query_clock(g1))
+        self.assertEqual([p["bun"] for u, p in g1.calls if u == b.ARCH], ["0196"])          # 이 규칙 첫 실행은 목록 거꾸로(늘 남던 뒤쪽 — 현대차 아산)
+        self.assertIn("남은 1개 번지", first["checks"][1]["error"])
+        g2 = fake({"0001": [permit("P1")], "0196": [permit("P9")]})
+        second = go([("K", "good")], FACS, now=NOW + dt.timedelta(days=1), previous=first, get=g2, clock=one_query_clock(g2))
+        self.assertEqual([p["bun"] for u, p in g2.calls if u == b.ARCH], ["0001"])          # 다음 실행은 남았던 번지(KG스틸 당진)부터
+        g3 = fake({"0001": [permit("P1")], "0196": [permit("P9")]})
+        go([("K", "good")], FACS, now=NOW + dt.timedelta(days=2), previous=second, get=g3, clock=one_query_clock(g3))
+        self.assertEqual([p["bun"] for u, p in g3.calls if u == b.ARCH], ["0196"])          # 그다음은 다시 가장 오래된 번지
+
     def test_refused_key_is_unset_and_next_key_is_tried(self):
         get = fake({"0001": [permit("P1")]})
         doc = go([("CUSTOMS_API_KEY", "bad"), ("G2B_API_KEY", "good")], FACS, now=NOW, previous=None, get=get, sleep=lambda s: None)
