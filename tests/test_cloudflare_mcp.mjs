@@ -1208,6 +1208,8 @@ test('해외 무역구제 조사 개시(12-07): 대만 한국·중국산 냉연 
   const rt = (await call('radar_today', { hours: 24, limit: 30 }, { ...opts, now })).text;
   const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
   assert.match(sec('A'), /대만 무역구제 기관이 한국산 냉연 조사 개시\(줄 날짜 2026-12-07\) — 대만 관무서 반덤핑 조사 사건\(近年調查案件\): 近年調查案件-反傾銷稅案 特定冷軋扁軋鋼品/);
+  assert.match(sec('A'), /台財關字第1151032545號公告 · 대만 중국어 낱말 풀이/);                  // 줄 끝 첨부 이름(申請書 公開版…)은 뗀다
+  assert.doesNotMatch(sec('A'), /申請書/);
   assert.doesNotMatch(sec('A'), /電磁鋼品|傾銷問卷|Stainless Steel/);            // 옛 개시(114.12.15)·질의서 줄·날짜 없는 영어 줄은 A로 안 올린다
   assert.match(sec('B'), /冷軋扁軋非方向性電磁鋼品/);
   assert.match(sec('B'), /Cold Rolled Flat Products of Stainless Steel/);
