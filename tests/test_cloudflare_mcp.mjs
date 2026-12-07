@@ -5120,7 +5120,7 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
   assert.match(p, /- \[신규\] 2026-12-07 · A · 현대모비스 · 슬로바키아 · 변경 신고 접수 · 「EPP – rozšírenie výroby」\n   신청인 MOBIS Slovakia s\. r\. o\., MOBIS ulica 1, 013 02 Gbeľany · 장소 k\.ú\. Gbeľany parc\. č\. 851\/40 · 사업 종류 8\. Strojársky/);
   assert.match(p, / {3}선별 절차 시작 2026-01-30 · 허가 기관 Obec Gbeľany\n {3}낱말 풀이\(번역 아님\): výroby=생산 · rozšírenie=확장/);
   assert.match(p, /- \[기준선\] 게시일 미기재 · B · 기아\(제목\) · 슬로바키아 · 선별 절차 구속 의견/);
-  assert.match(p, /\(본문에만 출입처 이름이 나온 공고 1건 숨김 — 이웃 공장·협력사 등: include_routine=true\)/);
+  assert.match(p, /\(참고\(C\) 공고 1건 숨김 — 슬로바키아 본문 언급\(이웃 공장 등\)·헝가리 일반 소방 설비·주민 안내: include_routine=true\)/);
   assert.doesNotMatch(p, /CTPark/);
   const all = (await call('partner_filings', { source: 'EIA', include_routine: true }, opts)).text;
   assert.match(all, /- \[신규\] 2026-12-05 · C · 현대모비스\(본문 언급\) · 슬로바키아 · 선별 절차 구속 의견[^\n]*\n {3}신청인 CTP Invest[^\n]*\n {3}본문 대목\(출입처는 신청인이 아님\): 「nadväzujúcej/);

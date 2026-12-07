@@ -491,8 +491,10 @@ class CzechTest(unittest.TestCase):
 
     def test_czech_language_page_and_other_date_formats(self):
         # 12-07 첫 실행: GitHub 실행기 목록 10줄에서 변경 시각을 하나도 못 읽었다 — 체코어 화면(칸 이름·단계·링크 ?lang=cs)·다른 시각 꼴도 받는다
-        self.assertEqual([w.cz_when(x) for x in ("04.12.2026 14:05", "4.12.2026 9:05", "2026-12-04 14:05", "12/4/26 2:05 PM", "12/4/2026, 2:05:33 AM", "Dec 4, 2026")],
-                         ["2026-12-04T14:05", "2026-12-04T09:05", "2026-12-04T14:05", "2026-12-04T14:05", "2026-12-04T02:05", None])
+        self.assertEqual([w.cz_when(x) for x in ("04.12.2026 14:05", "4.12.2026 9:05", "2026-12-04 14:05", "12/4/26 2:05 PM", "12/4/2026, 2:05:33 AM", "Dec 4, 2026",
+                                                  "Mon Dec 07 09:13:13 CET 2026", "Fri Jul 03 14:00:01 CEST 2026")],
+                         ["2026-12-04T14:05", "2026-12-04T09:05", "2026-12-04T14:05", "2026-12-04T14:05", "2026-12-04T02:05", None,
+                          "2026-12-07T09:13", "2026-07-03T14:00"])   # 12-07 둘째 실행 진단: 실행기 꼴은 Java 기본 날짜 글자
         cs = (cz_row("MSK2510", "Rozšíření svařovny – výrobní závod Nošovice", "Krajský úřad Moravskoslezského kraje", "07.12.2026 09:12", "Oznámení")
               .replace("Competent authority:", "Příslušný úřad:").replace("Categorization:", "Zařazení:").replace("Last change:", "Změněno:")
               .replace("State of the project:", "Stav:").replace("?lang=en", "?lang=cs"))
@@ -528,6 +530,16 @@ class CzechTest(unittest.TestCase):
         self.assertEqual((z["dated"], z["dateSample"]), (0, "Dec 6, 2026 1:00 PM"))
         [e] = [e for e in doc["events"] if e["id"].startswith("czeia:")]
         self.assertEqual((e["id"], e["date"]), ("czeia:MSK2511:2026-12-06T13:00", "2026-12-06"))
+
+    def test_raw_keys_from_the_first_run_are_migrated(self):
+        # 12-07 둘째 실행은 시각을 원문 글자로 적었다 — 시각 꼴을 읽게 된 뒤 같은 변경을 다시 읽지 않는다
+        prev = {**self.PREV, "czBaselineAt": "2026-12-07T17:13:00+09:00", "czSeen": {"MSK2492": "raw:Thu Dec 03 12:24:00 CET 2026"}}
+        page = cz_page(cz_row("MSK2492", "Výroba chemických přípravků Frenštát pod Radhoštěm", "Krajský úřad Moravskoslezského kraje", "Thu Dec 03 12:24:00 CET 2026", "Notification"))
+        get, calls = fake(PAGE, cz={1: page})
+        doc = w.run(NOW, prev, get=get, sleep=lambda s: None, pdf=pdf_of)
+        self.assertEqual((doc["checks"][1]["new"], doc["checks"][1]["dated"]), (0, 1))
+        self.assertEqual([u for u in calls if "/detail/" in u], [])
+        self.assertEqual(doc["czSeen"]["MSK2492"], "2026-12-03T12:24")
 
     def test_budget(self):
         p1 = cz_page(*[cz_row(f"STC{i}", f"Projekt {i}", "Krajský úřad Středočeského kraje", "06.12.2026 10:00", "Notification") for i in range(10)])
@@ -569,6 +581,10 @@ class HungaryTest(unittest.TestCase):
         self.assertEqual(w.hu_kind(cards[1]), ("소방 설비 허가", "C"))
         self.assertEqual(w.hu_kind(w.hu_cards(hu_page(self.BROCHURE))[0]), ("기타 공고·안내", "C"))
         self.assertEqual(w.hu_kind({"title": "FE/KTF/11202-14/2025 határozat egységes környezethasználati engedély", "summary": ""}), ("환경 허가 결정", "B"))
+        # 12-07 첫 실행: 현장 점검 보고서
+        self.assertEqual(w.hu_kind({"title": "FE/KTF/11783-4/2026. iktsz., Hankook Tire Magyarország Kft., Rácalmás, Hankook tér 1. 053/9 hrsz-ú ing-on FE/KTF/11202-14/2025. "
+                                             "iktsz. egységes környezethasználati engedély alá tartozó tevékenység 2026.11.25-i helyszíni ellenőrzéséről készült jelentés.",
+                                    "summary": None, "category": "Hirdetmény - környezetvédelmi, Jelentések"}), ("환경 현장 점검 보고(당국 점검)", "B"))
 
     def test_run_baseline_new_and_paging(self):
         get, calls = fake(PAGE, hu={0: hu_page(self.AIR, HU_FIRE_OLD, more=True), 1: hu_page(self.TBR, self.BROCHURE, self.OTHER)})
