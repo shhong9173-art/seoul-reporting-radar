@@ -691,6 +691,34 @@ export function jpSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
   return out;
 }
 
+// 중국 무역구제 공고(cn-trade-remedy feed, 12-07): 상무부 무역구제조사국 첫 화면 '贸易救济调查' 칸 — 한국이 제목·본문에 든 공고만.
+// 한국 업체 세율은 공고 본문 표(자동), 중국어 업체 이름은 번역하지 않고 괄호 영문 이름을 쓴다
+export function cnSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
+  if (!doc) return ['\n[중국 무역구제 공고(상무부)] 아직 수집 전 — 미확인'];
+  const c = (doc.checks ?? [])[0] ?? {};
+  const entries = (doc.entries ?? []).filter((x) => matches(q, x.title, x.productKo ?? '', x.productCn ?? '', x.kind ?? '', (x.detail?.companies ?? []).join(' ')));
+  const out = [`\n[중국 무역구제 공고 · 상무부 무역구제조사국(한국이 든 반덤핑·반보조금·보장조치) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt) : ''}] 공고 ${entries.length}건`
+    + ` · 원천 ${c.status ?? '?'}(첫 화면 ${c.returned ?? 0}줄${c.error ? `, ${c.error}` : ''})${c.detailPending ? ` · 못 읽은 공고 ${c.detailPending}건` : ''}${doc.stale ? ' · ⚠ 이번 조회 실패, 직전 상태' : ''}`];
+  for (const x of [...entries].sort((a, b) => String(b.detail?.issued || b.date).localeCompare(String(a.detail?.issued || a.date))).slice(0, limit)) {
+    const det = x.detail ?? {};
+    out.push(`- ${x.tier} · ${det.issued || x.date} · ${x.productKo ?? x.productCn ?? '품목 미분류'} ${x.duty ?? ''} · ${x.kind}${det.docNo ? ` · ${det.docNo}` : ''}${x.korea ? '' : ' · 제목엔 한국 없음(본문에)'}`);
+    out.push(`   「${String(x.title).slice(0, 150)}」`);
+    const facts = [(det.rates ?? []).length && `한국 업체 세율 ${det.rates.slice(0, 6).map((r) => `${r.en || r.name} ${r.rate}`).join(' · ')}`,
+      (det.companies ?? []).length && `본문에 출입처 ${det.companies.join('·')}`].filter(Boolean);
+    if (facts.length) out.push(`   ${facts.join(' · ')}`);
+    out.push(`   원문: ${x.url}`);
+  }
+  if (entries.length > limit) out.push(`… 남은 ${entries.length - limit}건`);
+  const ev = (doc.events ?? []).filter((e) => String(e.detectedAt) >= String(fromIso) && matches(q, e.text, e.product));
+  out.push(`새 공고(감지일 기준): ${ev.length}건`);
+  for (const e of ev.slice(-limit).reverse()) {
+    out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.text}`);
+    out.push(`   원문: ${e.url}`);
+  }
+  out.push('   검증 상태: 중국 상무부 무역구제조사국 공고(자동, 중국어). 단계는 제목 낱말로 가른 것, 한국 업체 세율은 본문 표를 자동으로 읽은 것 — 원문 확인. 중국어 업체 이름은 번역하지 않음. 회사 입장은 회사 확인');
+  return out;
+}
+
 // EU 관보 무역구제(eu-trade-defence feed, 11-19): 집행위원회 시행규정·공고. 출입처 해외 법인이 수출자로 나온 규정은 그 나라산 조치다.
 export function euOjSection(doc, q = '', limit = 5, ctx = null) {
   if (!doc) return ['\n[EU 관보 무역구제] 아직 수집 전 — 미확인'];
@@ -963,7 +991,7 @@ export async function tradeRemedies(ctx, args) {
   const doc = await readFeed(ctx, 'trade-remedy');
   if (!doc) return missing('무역구제 감시(해외·국내 무역위원회)', '평일 07:40');
   if (doc.broken) return textResult('저장된 무역구제 결과 형식 오류 — 미확인.', true);
-  const section = ['quota', 'us', 'eu', 'notices', 'ktc', 'kita', 'edis', 'tra', 'cbsa', 'au', 'th', 'jp', 'ahead'].includes(args.section) ? args.section : null;
+  const section = ['quota', 'us', 'eu', 'notices', 'ktc', 'kita', 'edis', 'tra', 'cbsa', 'au', 'th', 'jp', 'cn', 'ahead'].includes(args.section) ? args.section : null;
   const q = String(args.company ?? '').trim();
   const days = clampInt(args.days, 1, 120, 30);
   const limit = clampInt(args.limit, 1, 60, 15);
@@ -1037,6 +1065,8 @@ export async function tradeRemedies(ctx, args) {
     new Date(ctx.now.getTime() - (section === 'th' && !args.days ? 60 : days) * 86400000).toISOString()));
   if (!section || section === 'jp') out.push(...jpSection(await readFeed(ctx, 'jp-trade-remedy'), q, section === 'jp' ? limit : Math.min(limit, 4), ctx,
     new Date(ctx.now.getTime() - (section === 'jp' && !args.days ? 90 : days) * 86400000).toISOString()));
+  if (!section || section === 'cn') out.push(...cnSection(await readFeed(ctx, 'cn-trade-remedy'), q, section === 'cn' ? limit : Math.min(limit, 4), ctx,
+    new Date(ctx.now.getTime() - (section === 'cn' && !args.days ? 90 : days) * 86400000).toISOString()));
   if (!section || section === 'cbsa') out.push(...cbsaSection(doc.cbsa, doc.events, q, section === 'cbsa' ? limit : Math.min(limit, 5), showAll, new Date(ctx.now.getTime() - (section === 'cbsa' && !args.days ? 180 : days) * 86400000).toISOString()));
 
   if (!section || section === 'cbsa') out.push(...cittSection(doc.citt, doc.events, q, section === 'cbsa' ? limit : Math.min(limit, 3), showAll, new Date(ctx.now.getTime() - (section === 'cbsa' && !args.days ? 180 : days) * 86400000).toISOString()));

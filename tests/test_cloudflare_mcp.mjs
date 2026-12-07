@@ -3088,7 +3088,7 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(minor.text, /「\(연간단가\)고효율주상변압기,50KVA\(광유\)-2,338대-0\d\(일반\)」 외 같은 공고 2건\(합계 약 149억원\) · 추정가격 약 50억원/);
   assert.equal((minor.text.match(/고효율주상변압기/g) ?? []).length, 1);  // three lots, one line
   assert.match(minor.text, /나라장터 물품 계약: 엘에스전선 주식회사 · 「다목적 방사광가속기 관급자재\(전력케이블 부속재\)」[\s\S]*앞서 낙찰로 잡힌 공고\(R26BK01\)의 계약/);
-  assert.match(r.text, /기자 전용 감시 45개/);
+  assert.match(r.text, /기자 전용 감시 46개/);
   assert.deepEqual(dueAt(new Date('2026-10-26T23:30:00Z')), ['kr-signals.yml', 'kipris-patent-hunt.yml']);  // Tue 08:30 KST
   assert.deepEqual(dueAt(new Date('2026-10-27T06:20:00Z')), ['kr-signals.yml', 'kr-stacks.yml']);  // Tue 15:20 KST
 });
@@ -3568,7 +3568,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   assert.equal(g.length, 2);
   assert.deepEqual([g[0].tier, g[0].titleNew, g[0].classes, g[0].applicationNumber, g[0].moreNumbers], ['B', true, ['03', '12', '24'], '50223372', ['50223371', '50223373']]);
   const r = await call('radar_today', {}, opts);
-  assert.match(r.text, /기자 전용 감시 45개/);
+  assert.match(r.text, /기자 전용 감시 46개/);
   assert.match(r.text, /- 상표 출원: 대기 1곳\(제공기관 응답 22 뒤 72시간 대기\) — 해당 부분 0건은 미확인/);
   assert.doesNotMatch(r.text, /상표 출원: [^\n]*시간 전 결과/);
   const b = r.text.split('[B · ')[1].split('[C · ')[0];
@@ -3671,7 +3671,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   }
   const list = await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env });
   assert.ok(list.body.result.tools.some((x) => x.name === 'trademarks'));
-  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 45개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
+  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 46개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'trademarks'));  // private only
 });
 
@@ -9399,4 +9399,50 @@ test('짧은 영문 회사 낱말(12-07): company=LS가 Ulsan·pulse에 걸리�
   assert.equal(hasQuery('Hyundai-Posco Louisiana Steel', 'posco'), true);
   assert.equal(matchesQuery('LS 북미', 'LS일렉트릭 북미 데이터센터'), true);
   assert.equal(matchesQuery('LS', 'Ulsan EV plant'), false);
+});
+
+test('중국 무역구제 공고(12-07): 출입처 이름이 든 예비 판정은 A(회사로 대조), PPS 일몰 재심 판정은 B(품목+중국+반덤핑, 필수 한국), section=cn', async () => {
+  const at = new Date('2026-12-08T03:30:00Z');   // 12:30 KST
+  const opts = { ...PRIVATE(), now: at };
+  const recent = new Date(at.getTime() - 20 * 60000).toISOString();
+  const post = (feed, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {});
+  await post('trade-remedy', { schema: 'trade_remedy/v1', generatedAt: recent, quotas: [], notices: [], events: [], checks: [] });
+  const A = 'https://trb.mofcom.gov.cn/myjjdc/art/2026/';
+  const PPS = '商务部公告2026年第62号 公布对原产于日本、美国、韩国和马来西亚的进口聚苯硫醚所适用反倾销措施的期终复审裁定';
+  const NBR = '商务部公告2026年第70号 公布对原产于韩国和日本的进口丁腈橡胶反倾销调查初步裁定';
+  const ppsText = `중국 상무부 무역구제 공고(반덤핑) — 일몰 재심 판정: 「${PPS}」 · 품목 폴리페닐렌설파이드(PPS)(聚苯硫醚) · 발문 2026-11-30 · 商务部公告2026年第62号 · 한국 업체 세율 Toray Advanced Materials Korea Inc. 26.4% · HDC POLYALL Co.,Ltd. 32.7% · 其他韩国公司 46.8% (중국 상무부 무역구제조사국 공고 — 세율·대상 업체·시행일은 원문 확인)`;
+  const nbrText = `중국 상무부 무역구제 공고(반덤핑) — 예비 판정: 「${NBR}」 · 품목 니트릴고무(NBR)(丁腈橡胶) · 발문 2026-12-08 · 商务部公告2026年第70号 · 한국 업체 세율 Kumho Petrochemical Co., Ltd. 12.5% · LG Chem, Ltd. 15.1% · 其他韩国公司 40.2% · 본문에 출입처 LG화학·금호석유화학 (중국 상무부 무역구제조사국 공고 — 세율·대상 업체·시행일은 원문 확인)`;
+  assert.equal((await post('cn-trade-remedy', { schema: 'cn_trade_remedy/v1', generatedAt: recent, status: 'ok', fresh: 1,
+    checks: [{ source: '중국 상무부 무역구제조사국 공고', url: 'https://trb.mofcom.gov.cn/', status: 'ok', returned: 6, detailPending: 0 }],
+    entries: [
+      { url: `${A}art_1111.html`, title: NBR, date: '2026-12-08', korea: true, kind: '예비 판정', duty: '반덤핑', productCn: '丁腈橡胶', productKo: '니트릴고무(NBR)', productWords: ['NBR', '니트릴고무'],
+        beat: true, tier: 'A', detail: { read: true, docNo: '商务部公告2026年第70号', issued: '2026-12-08', koreaBody: true, companies: ['LG화학', '금호석유화학'],
+          rates: [{ name: '锦湖石油化学株式会社', en: 'Kumho Petrochemical Co., Ltd.', rate: '12.5%' }, { name: 'LG化学株式会社', en: 'LG Chem, Ltd.', rate: '15.1%' }, { name: '其他韩国公司', en: '', rate: '40.2%' }] } },
+      { url: `${A}art_64ee.html`, title: PPS, date: '2026-11-30', korea: true, kind: '일몰 재심 판정', duty: '반덤핑', productCn: '聚苯硫醚', productKo: '폴리페닐렌설파이드(PPS)', productWords: ['PPS', '폴리페닐렌설파이드'],
+        beat: false, tier: 'B', detail: { read: true, docNo: '商务部公告2026年第62号', issued: '2026-11-30', koreaBody: true, companies: [],
+          rates: [{ name: '东丽尖端素材株式会社', en: 'Toray Advanced Materials Korea Inc.', rate: '26.4%' }] } }],
+    events: [
+      { id: 'cntr:64ee', kind: '중국 무역구제(일몰 재심 판정)', tier: 'B', duty: '반덤핑', product: '폴리페닐렌설파이드(PPS)', productWords: ['PPS', '폴리페닐렌설파이드'], korea: true,
+        company: '', companies: [], date: '2026-11-30', url: `${A}art_64ee.html`, text: ppsText, detectedAt: recent },
+      { id: 'cntr:1111', kind: '중국 무역구제(예비 판정)', tier: 'A', duty: '반덤핑', product: '니트릴고무(NBR)', productWords: ['NBR', '니트릴고무'], korea: true,
+        company: 'LG화학·금호석유화학', companies: ['LG화학', '금호석유화학'], date: '2026-12-08', url: `${A}art_1111.html`, text: nbrText, detectedAt: recent }],
+    seen: [], rules: [] })).status, 200);
+
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: at })).json();
+  const nbr = items.items.find((x) => x.id === 'cntr:1111');
+  assert.deepEqual([nbr.tier, nbr.watch, nbr.company, nbr.check.who, nbr.check.terms, nbr.check.must], ['A', '중국 무역구제 공고', 'LG화학·금호석유화학', 'LG화학', ['중국', '반덤핑'], ['NBR', '니트릴고무']]);
+  const pps = items.items.find((x) => x.id === 'cntr:64ee');
+  assert.deepEqual([pps.tier, pps.company, pps.check.who, pps.check.terms, pps.check.must, pps.check.names, pps.check.alts['중국']],
+    ['B', '한국산', '폴리페닐렌설파이드', ['중국', '반덤핑'], ['한국'], ['폴리페닐렌설파이드', 'PPS'], ['중국', '中']]);
+  assert.equal(watchByPrefix('cntr:64ee'), '중국 무역구제 공고');
+
+  const t = (await call('trade_remedies', { section: 'cn' }, opts)).text;
+  assert.match(t, /\[중국 무역구제 공고 · 상무부 무역구제조사국\(한국이 든 반덤핑·반보조금·보장조치\) · 확인 [^\]]+\] 공고 2건 · 원천 ok\(첫 화면 6줄\)/);
+  assert.match(t, /- A · 2026-12-08 · 니트릴고무\(NBR\) 반덤핑 · 예비 판정 · 商务部公告2026年第70号\n   「[^」]+」\n   한국 업체 세율 Kumho Petrochemical Co\., Ltd\. 12\.5% · LG Chem, Ltd\. 15\.1% · 其他韩国公司 40\.2% · 본문에 출입처 LG화학·금호석유화학\n   원문: https:\/\/trb\.mofcom\.gov\.cn\//);
+  assert.match(t, /새 공고\(감지일 기준\): 2건\n- A · /);
+  assert.doesNotMatch(t, /\[일본 무역구제 공고/);
+  assert.match((await call('trade_remedies', {}, opts)).text, /\[중국 무역구제 공고 · /);
+  assert.ok(allowedUrl('https://trb.mofcom.gov.cn/myjjdc/art/2026/art_64ee.html'));
+  assert.ok(!allowedUrl('https://www.mofcom.gov.cn/zcfb/blgg/index.html'));   // robots.txt가 모든 로봇을 막는 호스트
+  assert.match((await call('radar_today', {}, opts)).text, /중국 무역구제 공고 · LG화학·금호석유화학\n   중국 상무부 무역구제 공고\(반덤핑\) — 예비 판정: /);
 });
