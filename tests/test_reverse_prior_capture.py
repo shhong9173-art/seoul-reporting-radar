@@ -608,6 +608,38 @@ class Governance(unittest.TestCase):
         # 회사 이름이 없는 이벤트는 기억에 넣지 않는다
         self.assertEqual(r.memory({"trade-remedy": {"events": [dict(tra, companies=[])]}}, {}), [])
 
+    def test_trade_events_keep_their_own_country_and_steel_product_12_07(self):
+        # 12-07 운영 '먼저 잡은 후보' 오탐 2건: ① 영국 TRA 열연 후판 문서 ↔ 「美 열연강판 덤핑마진율」(무역구제 묶음 기본값 '미국'이 붙었다)
+        # ② 무역협회 DB '미국 상계관세 냉간압연강판 재심 예비판정' ↔ 「美 열연강판 반덤핑·상계관세 재심」(다른 품목)
+        tra = {"id": "trafile:AD0071:1272", "pageId": "trafile", "country": "영국", "caseId": "AD0071", "companies": ["포스코", "현대제철"],
+               "label": "영국 TRA 공개기록 · AD0071 Hot-rolled steel plate", "tier": "A",
+               "text": "Trade Remedies Authority 제출 「Final recommendation」(게시 2026-11-18) · 관세 무역구제", "detectedAt": "2026-11-19T07:40:00+09:00"}
+        kita = {"id": "kita:ROIL2017110008:재심 · 예비판정|2026-11-23", "pageId": "kita", "country": "미국", "companies": ["포스코", "현대제철"],
+                "label": "무역협회 수입규제DB · 미국 상계관세 · 냉간압연강판 (Certain Cold-Rolled Steel Flat Products)", "tier": "B",
+                "text": "재심 · 예비판정 2026-11-23 · 관세 무역구제 재심", "detectedAt": "2026-11-24T23:00:00+09:00"}
+        fr = {"id": "fr:2026-24664", "date": "2026-12-04", "firstSeen": "2026-12-03T23:00:00+09:00",
+              "title": "Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results and Rescission, in Part, of Antidumping Duty Administrative Review",
+              "named": [{"company": "현대제철"}, {"company": "포스코"}], "url": "https://www.federalregister.gov/d/2026-24664"}
+        items = r.memory({"trade-remedy": {"events": [tra, kita], "federalRegister": [fr]}}, {})
+        self.assertEqual(r.trade_item_countries(next(m for m in items if m["id"] == tra["id"])), {"영국"})
+        hot = {"title": "[단독] 현대제철·포스코, 美 열연강판 덤핑마진율 상승…현대제철 두 배 육박", "companies": ["현대제철", "포스코"],
+               "published": "2026-12-03T23:27:00+09:00"}
+        only_tra = [m for m in items if m["id"] == tra["id"]]
+        self.assertEqual(r.match(hot, only_tra)[0], "같은 회사 항목만")                  # 영국 문서 ↔ 美 기사
+        v, best, _ = r.match(hot, items)
+        self.assertEqual((v, best["id"]), ("먼저 잡은 후보", "fr:2026-24664"))           # 미국 관보 열연 예비 판정은 그대로 잇는다
+        review = {"title": "[단독]포스코·현대제철, 美 열연강판 반덤핑·상계관세 재심…효성·CJ제일제당도 명단에", "companies": ["포스코", "현대제철"],
+                  "published": "2026-12-02T23:50:00+09:00"}
+        only_kita = [m for m in items if m["id"] == kita["id"]]
+        self.assertEqual(r.match(review, only_kita)[0], "같은 회사 항목만")               # 냉연 재심 항목 ↔ 열연 재심 기사
+        cold = dict(review, title="[단독]포스코·현대제철, 美 냉연강판 상계관세 재심 예비판정…세율 하향")
+        self.assertEqual(r.match(cold, only_kita)[0], "먼저 잡은 후보")                   # 같은 품목이면 그대로
+        self.assertEqual(r.steel_products("미국 상계관세 냉간압연강판"), {"냉연"})
+        self.assertEqual(r.steel_products("Certain Cold-Rolled Steel", korean=False), {"냉연"})
+        # 국내 무역위 이벤트처럼 아는 나라 이름이 아니면 '미국' 기본값을 붙이지 않는다
+        ktc = r.memory({"trade-remedy": {"events": [dict(kita, id="ktc:1", country="KR", label="무역위 새 조사", text="중국산 열연 반덤핑")]}}, {})
+        self.assertEqual(r.trade_item_countries(ktc[0]), {"중국"} if "중국" in ktc[0]["text"] else set())
+
     def test_number_words_and_verb_pieces_are_not_event_words_12_06(self):
         # 12-06 운영 '먼저 잡은 후보' 7건 중 2건이 엉뚱한 연결
         note = r.mem("kr-report-notes", "rptnote:00164788:202611014:dated", ["현대모비스"],

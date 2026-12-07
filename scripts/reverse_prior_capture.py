@@ -127,8 +127,8 @@ WEAK_CONCEPTS = {"공장·생산", "배터리", "가격", "신차·인증", "특
 # (Aptiv 10-Q ↔ 제네시스PE GS건설 지분, Verisk 10-Q ↔ 현대차 중노위 소송, EMAT S-1 ↔ 포스코인터 인니 법인)와 다른 소송
 # (POSCO v. United States ↔ 포스코인터 러시아 강제집행). 이제 '먼저'는 ① 같은 사건 낱말(지명 빼고)·한·영 대응 품목·쟁점·판결↔판결이
 # 하나 이상 겹치거나 ② 사건 개념 점수(강 2·약 1)가 3 이상일 때만이다. 한·영 대응이 있어야 미국 관보(영문)와 한국 기사(강관·후판)가 이어진다.
-SPECIFICS = [("강관", r"강관", r"\bpipe|tube|tubular"), ("후판", r"후판", r"\bplate\b|cut-to-length"), ("열연", r"열연", r"hot-rolled"),
-             ("냉연", r"냉연", r"cold-rolled"), ("도금강판", r"도금", r"corrosion-resistant|galvaniz"), ("석도강판", r"석도", r"tin mill"),
+SPECIFICS = [("강관", r"강관", r"\bpipe|tube|tubular"), ("후판", r"후판", r"\bplate\b|cut-to-length"), ("열연", r"열연|열간\s*압연", r"hot-rolled"),
+             ("냉연", r"냉연|냉간\s*압연", r"cold-rolled"), ("도금강판", r"도금", r"corrosion-resistant|galvaniz"), ("석도강판", r"석도", r"tin mill"),
              ("변압기", r"변압기", r"transformer"), ("철근", r"철근", r"rebar|reinforcing bar"), ("선재", r"선재", r"wire rod"),
              ("스테인리스", r"스테인리스", r"stainless"), ("전선", r"전선|케이블", r"\bcable|\bwire\b"), ("타이어", r"타이어", r"\btires?\b"),
              ("탄소배출권", r"탄소배출권|배출권", r"\bKAUs?\b|K-?ETS|emission (?:permit|allowance)"), ("전기요금", r"전기요금|전력요금", r"electricity"),
@@ -233,6 +233,15 @@ TRADE_COUNTRIES = [
     ("멕시코", r"멕시코", r"멕시코|Mexico|メキシコ"),
 ]
 TRADE_COUNTRIES = [(n, re.compile(t), re.compile(i)) for n, t, i in TRADE_COUNTRIES]
+TRADE_NAMES = {n for n, _, _ in TRADE_COUNTRIES}
+# 12-07: 무역구제 기사의 철강 품목과 항목 품목이 다르면(열연 기사 ↔ 냉연 재심 항목) 같은 사건이 아니다 — 「[단독]포스코·현대제철, 美 열연강판
+# 반덤핑·상계관세 재심…」(12-02)이 11-23 무역협회 DB '미국 상계관세 냉간압연강판 재심 예비판정'과 '관세·무역구제·재심'으로 '먼저 잡은 후보'가 됐다
+STEEL_PRODUCTS = {"강관", "후판", "열연", "냉연", "도금강판", "석도강판", "철근", "선재", "스테인리스"}
+
+
+def steel_products(text, korean=True):
+    """글 속 철강 품목(SPECIFICS 이름) — korean=False면 영문 낱말로도 찾는다(항목 글)."""
+    return {name for name, ko, en in SPECIFIC_RX if name in STEEL_PRODUCTS and (ko.search(text or "") or (not korean and en.search(text or "")))}
 
 
 def trade_countries(title):
@@ -240,7 +249,9 @@ def trade_countries(title):
 
 
 def trade_item_countries(m):
-    own = TRADE_SOURCE_COUNTRY.get(m["source"])
+    # 12-07: 무역구제 감시(trade-remedy) 묶음엔 미국 관보 말고도 영국 TRA 공개기록·대만·인도 목록·무역협회 DB 이벤트가 든다 — 원천 기본값
+    # '미국'을 다 붙이면 영국 TRA 열연 후판 문서가 「美 열연강판 덤핑마진율」 기사와 '먼저 잡은 후보'가 됐다. 이벤트 나라(own)가 있으면 그것을 쓴다
+    own = m["own"] if "own" in m else TRADE_SOURCE_COUNTRY.get(m["source"])
     return ({own} if own else set()) | {n for n, _, i in TRADE_COUNTRIES if i.search(m["text"])}
 
 
@@ -296,13 +307,13 @@ def parse_time(v):
         return None
 
 
-def mem(source, iid, companies, text, seen, url=None, origin=None):
+def mem(source, iid, companies, text, seen, url=None, origin=None, own=None):
     when = parse_time(seen)
     names = sorted({canon(c) for c in companies if isinstance(c, str) and c.strip()})
     if not when or not names:
         return None
     return {"source": source, "id": str(iid), "companies": names, "text": re.sub(r"\s+", " ", str(text or ""))[:500], "seen": when, "url": url,
-            **({"origin": str(origin)[:40]} if origin else {})}
+            **({"origin": str(origin)[:40]} if origin else {}), **({"own": own} if own is not None else {})}
 
 
 def product_mem(source, iid, product, text, seen, url=None):
@@ -372,7 +383,11 @@ def _trade(d, add):
         if not isinstance(e, dict) or not e.get("companies"):
             continue
         kind = TRA_KIND.get(str(e.get("caseId") or "")[:2].upper(), "")
-        add(mem("trade-remedy", e.get("id"), e.get("companies"), f"{e.get('label') or ''} {kind} {e.get('text') or ''}", e.get("detectedAt"), e.get("url")))
+        # 이벤트 나라(영국 TRA·대만 목록 등) — 아는 나라 이름이 아니면(국내 무역위 'KR' 등) 원천 기본값('미국')을 붙이지 않는다(빈 값)
+        c = str(e.get("country") or "")
+        own = c if c in TRADE_NAMES else ""
+        add(mem("trade-remedy", e.get("id"), e.get("companies"), f"{e.get('label') or ''} {kind} {e.get('text') or ''}", e.get("detectedAt"), e.get("url"),
+                own=own))
     for x in d.get("federalRegister") or []:
         # 관보 표에서 읽은 세율도 글에 넣는다(11-09): 기사 제목의 '4.20%'가 레이더 원문에도 있는지 본다. 500자에서 잘리지 않게 결정문 목차 앞에.
         table = x.get("rateTable") or {}
@@ -679,6 +694,7 @@ def match(article, items):
             pool.setdefault(doc_key(m["url"]), []).append(m["text"])
     foreign_site = bool(FOREIGN_SITE.search(title)) and not places_in(title) & set(KR_PLACES)
     tcountries = trade_countries(title) if "관세·무역구제" in concepts else set()
+    tproducts = steel_products(bare) if "관세·무역구제" in concepts else set()
     for m in ([] if not_fact else same):
         if foreign_site and m["source"] in DOMESTIC_SOURCES:
             continue   # 해외 공장·법인 기사 ↔ 국내 장소 항목(11-21 ①) — 같은 회사 항목으로만 센다
@@ -686,6 +702,10 @@ def match(article, items):
             continue   # 국내 발주 기사 ↔ 해외 발주처 낙찰 항목 — 같은 회사 항목으로만 센다
         if tcountries and m["source"] in TRADE_SOURCE_COUNTRY and not (tcountries & trade_item_countries(m)):
             continue   # 다른 나라 무역구제 항목(12-06) — 같은 회사 항목으로만 센다
+        if tproducts and m["source"] in TRADE_SOURCE_COUNTRY:
+            iproducts = steel_products(EN_COMPANY.sub(" ", m["text"]), korean=False)
+            if iproducts and not (tproducts & iproducts):
+                continue   # 다른 철강 품목의 무역구제 항목(12-07) — 같은 회사 항목으로만 센다
         no_place, us_loose = False, False
         if m["source"] in PLACE_SOURCES:
             mp = places_in(m["text"])
