@@ -114,6 +114,8 @@ export async function pageChanges(ctx, args) {
     const near = (cat, x) => (cat === 'price' && e.priceModels?.[String(x).toLowerCase()] ? `${x}(근처 차명 ${e.priceModels[String(x).toLowerCase()]})` : x);
     for (const [cat, list] of Object.entries(e.removed ?? {})) out.push(`   − ${CAT_KO[cat] ?? cat}: ${list.slice(0, 6).map((x) => near(cat, x)).join(' / ')}`);
     for (const [cat, list] of Object.entries(e.added ?? {})) out.push(`   + ${CAT_KO[cat] ?? cat}: ${list.slice(0, 6).map((x) => near(cat, x)).join(' / ')}`);
+    const uni = uniformPriceNote(e);
+    if (uni) out.push(`   ${uni.replace(/^ · /, '')}`);
     out.push(`   원문: ${e.url}`);
     out.push('   검증 상태: 페이지 문구 비교(자동). 공식 발표·변경 사유는 미확인 — 회사 확인과 과거 발표(보도자료·모터쇼) 대조 필요');
   }
@@ -1467,6 +1469,18 @@ export function freeRepairSection(doc, q, limit, showAll, ctx) {
   if (!rows.length) out.push('해당 글 없음(조회 실패면 미확인).');
   out.push('다음: 무상수리는 리콜이 아니다 — 같은 결함의 해외 조치(us_recalls의 제조사 통신·리콜)와 시점·대상 차이, 원인·국내 조치 경위는 회사 확인. news_check는 차종+무상수리로.');
   return out;
+}
+
+// 12-07: 현대차 미국 차종 목록·아이오닉5·팰리세이드·싼타페 페이지 가격 줄이 12-04에 모두 +$100씩 바뀌었다 — 페이지 안 가격 줄이 둘 이상이고
+// 빠진 줄·새 줄이 같은 수이며 낮은 값부터 짝지은 차이가 모두 같으면 '일괄 조정'으로 밝힌다(차종별 인상과 구분 — 공통 요금·표기 기준 변경일 수도)
+export function uniformPriceNote(e) {
+  const nums = (list) => (list ?? []).map((x) => Number(((/\$\s?([\d,]+)/.exec(String(x)) ?? [])[1] ?? '').replace(/,/g, ''))).filter((v) => v > 0).sort((a, b) => a - b);
+  const a = nums(e?.added?.price);
+  const r = nums(e?.removed?.price);
+  if (a.length < 2 || a.length !== r.length) return '';
+  const d = a.map((v, i) => v - r[i]);
+  if (!d[0] || d.some((x) => x !== d[0])) return '';
+  return ` · 가격 줄 ${a.length}개 모두 ${d[0] > 0 ? '+' : '−'}$${Math.abs(d[0]).toLocaleString('en-US')} — 일괄 조정(트림별 인상과 다름 — 공통 요금·표기 기준 변경일 수도, 회사 확인)`;
 }
 
 const CIT_PIPE_RX = /\b(?:pipes?|tubes?|tubular|octg)\b/i;   // digest.mjs CIT_PIPE와 같은 규칙
