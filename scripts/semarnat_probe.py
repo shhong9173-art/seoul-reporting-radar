@@ -1,0 +1,123 @@
+"""멕시코 환경부(SEMARNAT) 환경영향평가 주간 관보(Gaceta Ecológica) — GitHub 실행에서 닿는지·꼴 첫 확인(12-08 탐침).
+
+왜: 멕시코에서 제철(industria siderúrgica)·석유화학·전력 사업의 환경영향평가(MIA)는 연방 소관이라, 새 신청(PROYECTOS INGRESADOS
+AL PEIA)과 결정(RESOLUTIVOS)이 SEMARNAT 주간 관보에 신청인(PROMOVENTE)·사업 이름과 함께 실린다. 포스코 멕시코(알타미라 도금강판)·
+현대제철 멕시코 같은 출입처 멕시코 공장의 증설 신청이 여기 먼저 나올 수 있다(유럽 공장 환경영향평가 감시와 같은 취지).
+
+- 호스트마다 robots.txt를 한 번 읽어 쓸 경로(/gobmx/transparencia/, /Gacetas/)를 막는지 본다. 막으면 그 호스트는 더 부르지 않는다.
+- 허용되면 관보 목록 화면 한 번, 그 화면의 올해 관보 PDF 가운데 가장 큰 번호 하나만 받는다. 다시 부르지 않는다. 로그인·양식 제출 없음.
+- 공개 로그에는 HTTP 상태·걸린 시간·크기·올해 관보 링크 수·가장 큰 번호·PDF 쪽수·글자 수·'PROMOVENTE' 표 머리 수·출입처 영문 이름이
+  나온 줄 수(건수만)만 남긴다. 신청인·사업 이름은 찍지 않는다.
+"""
+from __future__ import annotations
+
+import io
+import re
+import sys
+import time
+import urllib.robotparser
+
+LIST_HOST = "https://www.semarnat.gob.mx"
+LIST_PATH = "/gobmx/transparencia/gaceta.html"
+PDF_HOST = "https://sinat.semarnat.gob.mx:8443"
+UA_NAME = "seoul-reporting-radar"
+UA = {"User-Agent": f"{UA_NAME} (newsroom research; SEMARNAT Gaceta reachability probe)"}
+TIMEOUT = 60
+PAUSE = 3.0
+GUESS = 5
+BEAT = re.compile(r"\bPOSCO\b|\bHYUNDAI\b|\bKIA\b|\bHANKOOK\b|\bLG CHEM\b|\bLS CABLE\b|\bSEAH\b|\bHYOSUNG\b|\bMOBIS\b|\bMANDO\b", re.I)
+PDF_LINK = re.compile(r"""href=["']([^"']*/Gacetas/archivos(\d{4})/gaceta_(\d+)-(\d{2})\.pdf)["']""", re.I)
+
+
+def robots_ok(text, path):
+    if not isinstance(text, str):
+        return None
+    rp = urllib.robotparser.RobotFileParser()
+    rp.parse(text.splitlines())
+    return rp.can_fetch(UA_NAME, path)
+
+
+def robots(get, host, path, out, clock):
+    t0 = clock()
+    try:
+        r = get(host + "/robots.txt", headers=UA, timeout=TIMEOUT)
+        ok = robots_ok(r.text, path) if r.status_code == 200 else (True if 400 <= r.status_code < 500 else None)
+        out(f"::notice title=semarnat-probe::{host} robots HTTP {r.status_code}({round(clock() - t0, 1)}초) · {path} 허용 {ok}")
+        return ok
+    except Exception as e:  # noqa: BLE001
+        out(f"::notice title=semarnat-probe::{host} robots {type(e).__name__}({round(clock() - t0, 1)}초)")
+        return None
+
+
+def pdf_stats(content):
+    from pypdf import PdfReader
+    reader = PdfReader(io.BytesIO(content))
+    text = "\n".join((p.extract_text() or "") for p in reader.pages)
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    return {"pages": len(reader.pages), "chars": len(text), "promovente": len(re.findall(r"PROMOVENTE", text, re.I)),
+            "ingresados": len(re.findall(r"PROYECTOS INGRESADOS", text, re.I)), "resolutivos": len(re.findall(r"RESOLUTIVOS", text, re.I)),
+            "beatLines": sum(1 for ln in lines if BEAT.search(ln)), "siderurg": len(re.findall(r"sider[úu]rgic", text, re.I))}
+
+
+def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep, year=None):
+    if get is None:
+        import requests
+        get = requests.get
+    year = year or time.gmtime().tm_year
+    rep = {}
+    if robots(get, LIST_HOST, LIST_PATH, out, clock) is not True:
+        return rep
+    sleep(PAUSE)
+    t0 = clock()
+    try:
+        r = get(LIST_HOST + LIST_PATH, headers=UA, timeout=TIMEOUT)
+    except Exception as e:  # noqa: BLE001
+        out(f"::notice title=semarnat-probe::목록 {type(e).__name__}")
+        return rep
+    links = [(m.group(1), int(m.group(3))) for m in PDF_LINK.finditer(r.text or "") if int(m.group(2)) == year]
+    out(f"::notice title=semarnat-probe::목록 HTTP {r.status_code}({round(clock() - t0, 1)}초, {len(r.content or b'')}바이트) · 관보 PDF 링크 전체 "
+        f"{len(PDF_LINK.findall(r.text or ''))} · {year}년 {len(links)} · 가장 큰 번호 {max((n for _, n in links), default=None)}")
+    rep["links"] = len(links)
+    if robots(get, PDF_HOST, "/Gacetas/", out, clock) is not True:
+        return rep
+    if links:
+        href = max(links, key=lambda x: x[1])[0]
+        url = href if href.startswith("http") else PDF_HOST + href if href.startswith("/Gacetas") else href
+    else:
+        # 목록 화면에 링크가 없으면(화면이 나중에 불러옴) 올해 번호를 이번 주부터 거꾸로 최대 GUESS번 — 처음 200인 것
+        url = None
+        week = int(time.strftime("%V", time.gmtime()))
+        for n in range(week + 1, max(week - GUESS, 0), -1):
+            sleep(PAUSE)
+            cand = f"{PDF_HOST}/Gacetas/archivos{year}/gaceta_{n:04d}-{year % 100:02d}.pdf"
+            try:
+                rr = get(cand, headers=UA, timeout=TIMEOUT)
+            except Exception as e:  # noqa: BLE001
+                out(f"::notice title=semarnat-probe::번호 {n} {type(e).__name__}")
+                break
+            out(f"::notice title=semarnat-probe::번호 {n} HTTP {rr.status_code}")
+            if rr.status_code == 200:
+                url = cand
+                break
+        if not url:
+            return rep
+    sleep(PAUSE)
+    t1 = clock()
+    try:
+        r2 = get(url, headers=UA, timeout=TIMEOUT)
+    except Exception as e:  # noqa: BLE001
+        out(f"::notice title=semarnat-probe::관보 PDF {type(e).__name__}")
+        return rep
+    info = f"관보 PDF HTTP {r2.status_code}({round(clock() - t1, 1)}초, {len(r2.content or b'')}바이트, 종류 {str((getattr(r2, 'headers', None) or {}).get('Content-Type', ''))[:40]})"
+    try:
+        st = pdf_stats(r2.content) if r2.status_code == 200 else {}
+    except Exception as e:  # noqa: BLE001
+        st = {"error": type(e).__name__}
+    out(f"::notice title=semarnat-probe::{info} · {st}")
+    rep["pdf"] = st
+    return rep
+
+
+if __name__ == "__main__":
+    probe()
+    sys.exit(0)
