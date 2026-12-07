@@ -486,6 +486,10 @@ def sections(text):
 #   올해 새 출자 — 기초 장부가 없음(0·-)·기말 장부가가 회사 합(기말)의 0.3% 이상
 #   전량 정리 — 기초 장부가가 회사 합의 0.5% 이상인데 기말 장부가 0·- (매각·청산·합병 등 — 사유는 원문)
 # 보고서 접수가 14일보다 오래된 것을 처음 읽으면 기준선(baseline — 화면에만, 오늘의 레이더에 안 올림. AGENTS.md).
+# 12-07 push 시험 실행(회사 3곳)이 13분 걸리고 3곳 모두 실패했다 — OpenDART가 응답하지 않아(30초 대기 × 3번 + 쉬는 시간) 회사마다 약 100초씩.
+# 39곳 정시 실행이면 작업 시간 한도(55분)를 넘겨 저장도 못 한다. 목록 조회가 일시 오류(시간 초과·접속·5xx·020)로 연달아 3곳 실패하면
+# 이번 실행은 DART를 더 부르지 않고 남은 회사를 '대기'로 둔다(다음 실행에 다시 — 0건 아님). 출자 표 조회도 건너뛰고 저장된 출자 사건은 지킨다.
+DART_FAIL_STREAK = 3
 INVEST_API = "otrCprInvstmntSttus.json"
 INVEST_V = 1
 INV_DROP = 0.3
@@ -660,18 +664,26 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
     budget, events, checks = [DOC_BUDGET], [], []
     since_month, now_month = (base_year, int(MONTH[base_report])), (now.year, now.month)
     since = (now - dt.timedelta(days=430)).strftime("%Y%m%d")
+    streak, stopped = 0, False
     for name in names:
         short = kx.SHORT.get(name, name)
         code = codes.get(name)
         if not code:
             checks.append({"source": short, "status": "failed", "error": "DART 고유번호 못 찾음"})
             continue
+        if stopped:
+            checks.append({"source": short, "status": "waiting", "error": f"DART 응답 없음 — 목록 조회가 연달아 {DART_FAIL_STREAK}곳 실패해 이번 실행은 멈춤(다음 실행에)"})
+            continue
         try:
             st, body = ec.call("list.json", {"corp_code": code, "bgn_de": since, "end_de": now.strftime("%Y%m%d"), "pblntf_ty": "A", "page_count": "40"},
                                get=lambda u, params, **kw: get(u, params={"crtfc_key": key, **params}, **kw), sleep=sleep)
         except Exception as e:  # noqa: BLE001 — 조회 실패는 0건이 아니라 미확인
             checks.append({"source": short, "status": "failed", "error": f"{type(e).__name__}: {str(e)[:60]}"})
+            if isinstance(e, ec.TransientError):
+                streak += 1
+                stopped = streak >= DART_FAIL_STREAK
             continue
+        streak = 0
         sleep(PAUSE)
         rows = (body or {}).get("list") or [] if st == "ok" else []
         rcept, filed = report_of(rows, year, report)
@@ -748,18 +760,18 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
             events.append(ev)
         checks.append({"source": short, "status": "ok", "returned": sum(len(v) for v in new.values()), "missing": sorted(set(MUST) - set(csec)), "omitted": sorted(omitted)})
     invest_checks = []
-    if invest:
+    if invest and not stopped:
         inv_events, invest_checks = invest_events(key, names, codes, notes, old_events, now=now, stamp=stamp, year=year, report=report, get=get, sleep=sleep)
         events += inv_events
     ids = {e["id"] for e in events}
     cutoff = (now - dt.timedelta(days=120)).isoformat()
     events += [e for e in old_events if e["id"] not in ids and str(e.get("detectedAt") or "") >= cutoff
-               and not (invest and ":inv" in e["id"] and e["id"].split(":")[2] == period)]   # 이번 기간 출자 사건은 위에서 다시 정했다
+               and not (invest and not stopped and ":inv" in e["id"] and e["id"].split(":")[2] == period)]   # 이번 기간 출자 사건은 위에서 다시 정했다(DART가 멈춘 실행은 지킨다)
     bad = [c for c in checks if c["status"] in ("failed", "partial")]
     waiting = [c for c in checks if c["status"] == "waiting"]
     return {"schema": SCHEMA, "generatedAt": stamp, "period": {"year": year, "report": report, "label": kx.period_label(year, report)},
             "status": "partial" if bad or waiting else "complete", "checks": checks, "companies": notes, "events": events,
-            **({"investChecks": invest_checks} if invest else {}),
+            **({"investChecks": invest_checks} if invest else {}), **({"dartStopped": True} if stopped else {}),
             "summary": {"companies": len(names), "read": sum(1 for v in notes.values() if v.get("status") == "ok" and v.get("period") == period),
                         "waiting": len(waiting), "failed": len(bad), "docsRead": DOC_BUDGET - budget[0],
                         "newLines": {sec: sum(len([x for x in (v.get("new") or {}).get(sec, []) if not x.startswith("…")]) for v in notes.values() if v.get("period") == period) for sec in SECTIONS}}}
@@ -795,6 +807,8 @@ def main():
     doc = run(key, previous=previous, registry=registry, table=table, only=a.only, invest=True)
     s = doc["summary"]
     ic = doc.get("investChecks") or []
+    if doc.get("dartStopped"):
+        notice("kr-report-notes-dart", f"DART 목록 조회가 연달아 {DART_FAIL_STREAK}곳 일시 오류 — 이번 실행은 남은 회사·출자 표를 묻지 않고 대기로 둠(다음 실행에)")
     notice("kr-report-notes-invest", f"타법인 출자 현황 이번 조회 {len(ic)}곳(실패 {sum(1 for c in ic if c['status'] != 'ok')}) · "
                                      + " · ".join(f"{INV_KINDS[k]} {sum((c.get('found') or {}).get(k, 0) for c in ic)}곳" for k in INV_KINDS)
                                      + f" · 출자 사건 기준선 {sum(1 for e in doc['events'] if e.get('baseline') and ':inv' in e['id'])}")
