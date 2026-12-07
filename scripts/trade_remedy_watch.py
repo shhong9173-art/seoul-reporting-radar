@@ -328,6 +328,33 @@ COMMON = re.compile(r"electricity|K-?ETS|emission|KEXIM|Export-Import|KDB|Korea 
                     r"variable|quantit|weight|database|reported|reporting|conversion|control number|product characteristic|\bCONNUM", re.I)
 
 
+# 12-07: 사전 공개본은 목차가 '번호만 줄줄이(I. II. … VIII.) → 제목만 줄줄이'로 풀려 온다 — 번호 하나하나가 항목이 되어
+# 유정용 강관 예비(2026-24848) A 줄에 '결정문 목차에 흔치 않은 항목: "I." 외 5'가 붙었다. 같은 수면 짝짓고, 아니면 번호만 있는 줄을 버린다.
+BARE_MARK = re.compile(r"^(?:[IVX]{1,5}\.|[A-Z]\.|\d{1,2}\.|Comment \d+[A-Za-z]?:)$")
+
+
+def _pair_bare_marks(lines):
+    out, i = [], 0
+    while i < len(lines):
+        j = i
+        while j < len(lines) and BARE_MARK.match(lines[j]):
+            j += 1
+        if j - i >= 2:
+            k, texts = j, []
+            while k < len(lines) and not BARE_MARK.match(lines[k]) and not TOPIC_START.match(lines[k] + " "):
+                texts.append(lines[k])
+                k += 1
+            if len(texts) == j - i:
+                out += [f"{a} {b}" for a, b in zip(lines[i:j], texts)]
+                i = k
+            else:
+                i = j   # 수가 안 맞으면 번호 줄만 버린다(어림해 짝짓지 않음)
+            continue
+        out.append(lines[i])
+        i += 1
+    return out
+
+
 def memo_topics(text):
     """Substantive topics (programs, comments) of the decision-memo appendix, wrapped lines joined. None when there is no appendix."""
     m = TOPICS_HEAD.search(text or "")
@@ -335,7 +362,7 @@ def memo_topics(text):
         return None
     seg = re.split(r"\[FR Doc\.|BILLING CODE|\nAppendix I{1,3}\b", text[m.end(): m.end() + 8000])[0]
     items, cur = [], ""
-    for ln in (re.sub(r"\s+", " ", x).strip() for x in seg.splitlines()):
+    for ln in _pair_bare_marks([y for y in (re.sub(r"\s+", " ", x).strip() for x in seg.splitlines()) if y]):
         if not ln:
             continue
         if TOPIC_START.match(ln + " "):
@@ -352,7 +379,8 @@ def memo_topics(text):
 def topic_flags(topics):
     """(beat-named topics, unusual topics) — word tests on the appendix text only."""
     named = [t for t in topics if any(re.search(rx, t, re.I) for _, rx in BEAT_NAMES)]
-    unusual = [t for t in topics if re.match(r"(?:Comment \d|\d{1,2}\.|[A-Z]\.)", t) and not COMMON.search(t)]
+    # 번호만 있는 항목('I.')은 목차 꼴이 깨진 것 — 흔치 않은 항목으로 세지 않는다(저장된 목차에도 바로 적용)
+    unusual = [t for t in topics if re.match(r"(?:Comment \d|\d{1,2}\.|[A-Z]\.)", t) and not BARE_MARK.match(t.strip()) and not COMMON.search(t)]
     return named[:6], unusual[:6]
 
 
@@ -590,7 +618,13 @@ def corrected_table(base, fixes, title):
 
 
 PRIOR_BUDGET = 6   # 직전 판정 원문 읽기(실행당)
-RATE_RULES = 4     # 세율 읽는 규칙을 바꾸면 올린다 — 저장된 세율·직전 판정을 다시 읽는다(v2: 비선정 부록 제목·본문 줄임말, v3: 점선 없는 줄, v4: 사전 공개본 세로 표)
+RATE_RULES = 5     # 세율 읽는 규칙을 바꾸면 올린다 — 저장된 세율·직전 판정을 다시 읽는다(v2: 비선정 부록 제목·본문 줄임말, v3: 점선 없는 줄, v4: 사전 공개본 세로 표, v5: 직전 최종에 정정 입힘)
+
+
+def review_period(title):
+    """제목 끝의 재심 기간('…; 2023-2024' · '…; 2023') — 정정 고시와 정정 대상 판정을 맞출 때."""
+    m = re.findall(r"\b(20\d{2}(?:[-–]20\d{2})?)\b", title or "")
+    return m[-1].replace("–", "-") if m else None
 
 
 def prior_rates(row, dockets, *, get, sleep, budget):
@@ -608,6 +642,9 @@ def prior_rates(row, dockets, *, get, sleep, budget):
         except Exception as e:  # noqa: BLE001
             return None, used, f"사건 목록 {type(e).__name__}"
         out = {"docket": docket}
+        # 12-07: 최종 판정보다 나중에 난 정정 고시('… to N percent', 같은 재심 기간)는 찾은 최종 세율에 입힌다 — 유정용 강관 2023-2024 최종(09-24)
+        # 비선정 19.87%는 11-16 정정으로 19.49%인데 직전 비교에 19.87%가 남았다
+        fixes, fixed_at, fix_period = [], None, None
         for d in docs:
             if f"fr:{d.get('document_number')}" == row["id"] or str(d.get("publication_date") or "") >= str(row.get("date") or "9"):
                 continue
@@ -626,10 +663,19 @@ def prior_rates(row, dockets, *, get, sleep, budget):
                 return None, used, f"직전 판정 원문 {'HTTP 429' if err == 'HTTP 429' else err}"
             table = rate_table(text_lines(body), title) if body is not None else None
             if table is None:
+                if body is not None and final and CORRECTION.search(title) and "final" not in out:
+                    fx, _ = correction_rates(text_lines(body))
+                    if fx and not fixes:
+                        fixes, fixed_at, fix_period = fx, d.get("publication_date"), review_period(title)
                 continue
+            rates_, others_ = {k: v["rate"] for k, v in table["rates"].items()}, table["othersRate"]
+            corrected = None
+            if final and fixes and not CORRECTION.search(title) and fix_period and fix_period == review_period(title):
+                fixed, _, _ = corrected_table({"rates": rates_, "othersRate": others_, "date": d.get("publication_date")}, fixes, title)
+                rates_, others_, corrected = {k: v["rate"] for k, v in fixed["rates"].items()}, fixed["othersRate"], fixed_at
             out["final" if final else "prelim"] = {"id": f"fr:{d.get('document_number')}", "date": d.get("publication_date"), "title": title[:200],
-                                                    "url": d.get("html_url"), "rates": {k: v["rate"] for k, v in table["rates"].items()},
-                                                    "othersRate": table["othersRate"]}
+                                                    "url": d.get("html_url"), "rates": rates_, "othersRate": others_,
+                                                    **({"corrected": corrected} if corrected else {})}
             if final:
                 break
         if "final" in out or "prelim" in out:
