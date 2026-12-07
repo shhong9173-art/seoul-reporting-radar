@@ -29,9 +29,9 @@ def dart_row(name, stake="9.6", book="96,900", rcept="20261114000123"):
 class Fake:
     """DART와 Companies House 응답을 주소로 나눠 돌려준다. calls에 부른 주소를 남긴다."""
 
-    def __init__(self, dart=None, search=None, profiles=None, filings=None, cases=None, dart_fail=()):
+    def __init__(self, dart=None, search=None, profiles=None, filings=None, cases=None, dart_fail=(), psc=None):
         self.dart, self.search, self.profiles, self.filings, self.cases = dart or {}, search or {}, profiles or {}, filings or {}, cases or {}
-        self.dart_fail, self.calls = set(dart_fail), []
+        self.dart_fail, self.calls, self.psc = set(dart_fail), [], psc or {}
 
     def __call__(self, url, params=None, **kw):
         self.calls.append((url, dict(params or {})))
@@ -49,6 +49,8 @@ class Fake:
             return R({"items": self.filings.get(num, [])})
         if path.endswith("/insolvency"):
             return R(self.cases.get(num, {}))
+        if path.endswith("/persons-with-significant-control"):
+            return R({"items": [{"name": n} for n in self.psc.get(num, [])]})
         if num in self.profiles:
             return R(self.profiles[num])
         return R({}, 404)
@@ -130,7 +132,8 @@ class Update(unittest.TestCase):
                                                                    dart_row("Smart World Innovation Fund LP"), dart_row("SK")]},
                              search={"ENVISICS": [{"title": "ENVISICS LTD", "company_number": "11089212", "company_status": "administration"},
                                                   {"title": "ENVISICS HOLDINGS LTD", "company_number": "12000000", "company_status": "active"},
-                                                  {"title": "ENVISICS", "company_number": "13000000", "company_status": "active"}]})
+                                                  {"title": "ENVISICS", "company_number": "13000000", "company_status": "active"}]},
+                             psc={"11089212": ["Envisics Holdings Ltd"]})
         doc = run(fake, corps=(MOBIS,))
         [rec] = doc["investees"]                       # 펀드(Smart World Innovation Fund LP)·짧은 이름(SK)은 찾지 않는다
         self.assertEqual((rec["mode"], rec["name"], rec["match"], rec["number"]), ("base", "ENVISICS", "exact", "11089212"))
@@ -139,6 +142,32 @@ class Update(unittest.TestCase):
         self.assertIn("본이름 일치로 찾은 영국 법인(출자 법인의 자회사·관계사인지 등기 원문의 주주·임원으로 확인)", ev["text"])
         self.assertEqual(ev["mode"], "base")
         self.assertEqual([c for c in fake.calls if c[0].endswith("/search/companies")][0][1]["q"], "ENVISICS")
+
+    def test_base_namesakes_and_companies_dissolved_before_the_stake_are_not_watched_12_07(self):
+        # 2판 운영: SUPERNAL LTD(해산 동명 법인 ↔ 현대차·기아·현대모비스의 미국 Supernal)·HMMI LTD 등이 '지금 정상 아닌 출자 법인'으로 떴다
+        fake = envisics_fake(dart={("00164788", "2026", "11012"): [dart_row("Supernal, LLC"), dart_row("Tekion Corp"), dart_row("Audioburst Ltd.")]},
+                             search={"Supernal": [{"title": "SUPERNAL LTD", "company_number": "05771118", "company_status": "dissolved", "date_of_cessation": "2010-05-04"}],
+                                     "Tekion": [{"title": "TEKION LIMITED", "company_number": "09000001", "company_status": "active"}],
+                                     "Audioburst Ltd": [{"title": "AUDIOBURST LTD", "company_number": "09175145", "company_status": "dissolved", "date_of_cessation": "2018-01-02"}]},
+                             psc={"09000001": ["John Smith"]})
+        doc = run(fake, corps=(MOBIS,))
+        recs = {r["name"]: r for r in doc["investees"]}
+        self.assertEqual(recs["Supernal"]["match"], "none")                 # 본이름 찾기는 해산 법인을 안 본다
+        self.assertEqual(recs["Tekion"]["match"], "namesake")              # 지배 주주가 남(개인) — 같은 계열 아님
+        self.assertEqual(recs["Audioburst Ltd"]["match"], "none")          # 출자(2020-01-15) 전에 해산(2018)
+        self.assertEqual(doc["investeeCounts"]["namesake"], 1)
+        self.assertEqual(doc["investeeEvents"], [])
+
+    def test_matches_from_the_old_rules_are_checked_again_once(self):
+        fake = envisics_fake()
+        first = run(fake)
+        rec = next(r for r in first["investees"] if r["id"] == "inv:envisics-ltd")
+        self.assertEqual(rec["searchV"], ui.SEARCH_V)
+        old = {**first, "investees": [{**r, "searchV": 1} if r["id"] == "inv:envisics-ltd" else r for r in first["investees"]]}
+        n = len([c for c in fake.calls if c[0].endswith("/search/companies")])
+        again = run(fake, previous=old, now=NOW + dt.timedelta(hours=1))
+        self.assertEqual(len([c for c in fake.calls if c[0].endswith("/search/companies")]), n + 1)
+        self.assertEqual(next(r for r in again["investees"] if r["id"] == "inv:envisics-ltd")["match"], "exact")
 
     def test_names_and_bases(self):
         self.assertEqual(ui.base_of("ENVISICS, INC."), "ENVISICS")

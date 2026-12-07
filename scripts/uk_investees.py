@@ -235,18 +235,64 @@ def refresh(previous, corps, dart_key, *, now, get, sleep=time.sleep):
     return list(out.values()), checks, counts
 
 
-def find_uk(client, name, mode="exact"):
-    """exact: 정규화 이름이 같은 영국 법인. base: 본이름 + LTD·PLC·LLP(LIMITED 포함)와 같은 영국 법인. 1곳(또는 살아 있는 1곳)만."""
+DEAD = ("dissolved", "converted-closed", "closed", "removed")
+# 12-07 2판 운영: 본이름으로 해산된 동명 법인을 잡았다 — SUPERNAL LTD(현대차·기아·현대모비스의 미국 Supernal ↔ 영국 해산 법인)·HMMI LTD·AMP UP LIMITED 등
+# '지금 정상 아닌 출자 법인' 11곳이 대부분 남의 회사였다. 본이름 찾기는 살아 있는 법인만, 그리고 지배 주주(PSC)에 본이름이나 출입처 영문 이름이 있어야
+# 같은 계열로 본다. 이름 그대로 찾기(영국식 이름)도 출자(최초 취득) 전에 이미 해산된 법인은 남의 회사다.
+SEARCH_V = 2
+BEAT_EN = re.compile(r"hyundai|\bkia\b|mobis|posco|hanwha|\blg\b|lotte|doosan|\bls\b|korea zinc|hankook|kumho|nexen|seah|\bsk\b|\bgs\b|\boci\b|taihan|kg ", re.I)
+
+
+def _acq_date(since):
+    """DART 최초 취득일('2020.08.20'·'2020-08-20') → date 또는 None."""
+    m = re.match(r"(\d{4})\D?(\d{1,2})\D?(\d{1,2})", str(since or ""))
+    try:
+        return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+    except ValueError:
+        return None
+
+
+def related_psc(client, number, base):
+    """지배 주주(PSC) 이름에 본이름이나 출입처 영문 이름이 있는지. 목록을 못 읽으면 None(확인 못 함)."""
+    try:
+        d = client.json(f"/company/{number}/persons-with-significant-control")
+    except Exception:  # noqa: BLE001
+        return None
+    names = [norm_co((x or {}).get("name")) for x in d.get("items") or [] if isinstance(x, dict)]
+    want = norm_co(base)
+    return any(want and want in n for n in names) or any(BEAT_EN.search(n) for n in names)
+
+
+def find_uk(client, name, mode="exact", since=None):
+    """exact: 정규화 이름이 같은 영국 법인. base: 본이름 + LTD·PLC·LLP(LIMITED 포함)와 같은 살아 있는 영국 법인 — 지배 주주가 같은 계열일 때만.
+    1곳(또는 살아 있는 1곳)만. since(DART 최초 취득일) 전에 해산된 법인은 뺀다."""
     d = client.json("/search/companies", {"q": name, "items_per_page": 20})
     want = norm_co(name)
     same = (lambda t: norm_co(t) == want) if mode == "exact" else (lambda t: strip_uk(norm_co(t)) == want and strip_uk(norm_co(t)) != norm_co(t))
-    hits = [x for x in d.get("items") or [] if same(x.get("title"))]
-    live = [x for x in hits if x.get("company_status") not in ("dissolved", "converted-closed", "closed", "removed")]
+    acq = _acq_date(since)
+    hits = []
+    for x in d.get("items") or []:
+        if not same(x.get("title")):
+            continue
+        ceased = _date(x.get("date_of_cessation"))
+        if acq and ceased and ceased < acq:
+            continue   # 출자 전에 이미 해산 — 남의 회사
+        if mode == "base" and x.get("company_status") in DEAD:
+            continue
+        hits.append(x)
+    live = [x for x in hits if x.get("company_status") not in DEAD]
     pick = hits if len(hits) == 1 else live if len(live) == 1 else []
-    if pick:
-        x = pick[0]
-        return {"match": "exact", "number": str(x.get("company_number") or ""), "title": norm_space(x.get("title"))[:120]}
-    return {"match": "ambiguous" if hits else "none", "candidates": len(hits)}
+    if not pick:
+        return {"match": "ambiguous" if hits else "none", "candidates": len(hits)}
+    x = pick[0]
+    out = {"match": "exact", "number": str(x.get("company_number") or ""), "title": norm_space(x.get("title"))[:120]}
+    if mode == "base":
+        rel = related_psc(client, out["number"], name)
+        if rel is False:
+            return {"match": "namesake", "candidates": 1, "number": out["number"], "title": out["title"]}
+        if rel is None:
+            out["pscUnchecked"] = True
+    return out
 
 
 def _date(s):
@@ -378,18 +424,27 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
     searched = 0
     if client is not None:
         def stale(rec):
-            return (rec.get("match") in ("none", "ambiguous") and rec.get("searchMode", "exact") == (rec.get("mode") or "exact")
+            return (rec.get("match") in ("none", "ambiguous", "namesake") and rec.get("searchMode", "exact") == (rec.get("mode") or "exact")
                     and (now - dt.datetime.fromisoformat(rec.get("searchedAt") or "2000-01-01T00:00:00+09:00")) >= dt.timedelta(days=RETRY_DAYS))
-        todo = [r for r in recs if r.get("match") is None or stale(r) or r.get("searchMode", "exact") != (r.get("mode") or "exact")]
-        # 영국식 이름 먼저, 그다음 단순투자(스타트업 지분) — 한 실행 상한을 넘으면 나머지는 다음 실행
-        todo.sort(key=lambda r: ((r.get("mode") or "exact") != "exact", not any((h.get("purpose") or "").startswith("단순") for h in r.get("holders") or [])))
+        # 찾기 규칙이 바뀐 뒤(SEARCH_V) 이미 맞춘 법인은 새 규칙으로 다시 본다(해산 동명 법인·남의 회사 걸러 내기)
+        recheck = lambda r: r.get("match") == "exact" and r.get("searchV") != SEARCH_V  # noqa: E731
+        todo = [r for r in recs if r.get("match") is None or stale(r) or recheck(r) or r.get("searchMode", "exact") != (r.get("mode") or "exact")]
+        # 다시 볼 일치 먼저, 영국식 이름, 그다음 단순투자(스타트업 지분) — 한 실행 상한을 넘으면 나머지는 다음 실행
+        todo.sort(key=lambda r: (not recheck(r), (r.get("mode") or "exact") != "exact",
+                                 not any((h.get("purpose") or "").startswith("단순") for h in r.get("holders") or [])))
         for rec in todo[:SEARCH_MAX]:
             searched += 1
+            since = min((h.get("since") for h in rec.get("holders") or [] if h.get("since")), default=None)
             try:
-                rec.update(find_uk(client, rec["name"], rec.get("mode") or "exact"), searchedAt=stamp, searchMode=rec.get("mode") or "exact")
+                got = find_uk(client, rec["name"], rec.get("mode") or "exact", since)
+                if got.get("match") != "exact" or got.get("number") != rec.get("number"):
+                    for k in ("number", "title", "status", "statusDetail", "insolvency", "accountsOverdue", "seen", "watchedSince", "case", "pscUnchecked", "checkedAt", "error"):
+                        rec.pop(k, None)   # 다른 법인(또는 남의 회사)으로 바뀌면 지켜보던 기록을 버린다
+                rec.update(got, searchedAt=stamp, searchMode=rec.get("mode") or "exact", searchV=SEARCH_V)
             except Exception as e:  # noqa: BLE001
                 checks.append({"source": "Companies House 이름 찾기", "status": "failed", "error": str(e)[:60] or type(e).__name__})
-        watched = [r for r in recs if r.get("match") == "exact" and r.get("number")]
+        # 이미 해산·폐쇄된 법인은 상태를 한 번 본 뒤로는 다시 묻지 않는다(새 서류가 나올 일이 없다)
+        watched = [r for r in recs if r.get("match") == "exact" and r.get("number") and not (r.get("status") in DEAD and r.get("watchedSince"))]
         bad = 0
         for rec in watched:
             try:
@@ -410,6 +465,7 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
     doc.update({"investees": recs, "investeeEvents": events, "investeeChecks": checks, "investeeRefreshed": refreshed, "investeeVersion": VERSION,
                 "investeeCounts": {"listed": len(recs), "matched": sum(1 for r in recs if r.get("match") == "exact"),
                                    "none": sum(1 for r in recs if r.get("match") == "none"), "ambiguous": sum(1 for r in recs if r.get("match") == "ambiguous"),
+                                   "namesake": sum(1 for r in recs if r.get("match") == "namesake"),
                                    "pending": sum(1 for r in recs if r.get("match") is None), "base": sum(1 for r in recs if r.get("mode") == "base"),
                                    **{k: v for k, v in counts.items() if k != "base"}, **({"baseNames": counts["base"]} if "base" in counts else {})}})
     return doc
