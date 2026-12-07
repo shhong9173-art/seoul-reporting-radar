@@ -371,10 +371,17 @@ def from_scoop(data):
                 # 묶음 제목('기아, 10월 30일 리콜 공지 1건')만으로는 차종·부품을 모른다 — 첫 공지 줄을 붙인다
                 # (10-31 운영: 쏘렌토 저압연료라인 리콜이 '기아 리콜'로 찾아져 ICCU 리콜 기사가 근거로 붙었다)
                 title = f"{title} — {details[0]}" + (f" 외 {len(details) - 1}건" if len(details) > 1 else "")
+            # 12-07 운영 radar_clues: 레이더 단독 판정(scoop.json)이 DART 공시 「엘에스일렉트릭, 엘에스파워솔루션㈜ 지분 취득…592억원」을
+            # items(단독 후보)에 넣어 '단독 후보'로 떴다(같은 줄 메모는 '공개 공시 · 단독 아님'). 일반 공시는 그 자체로 단독이 아니다(AGENTS) —
+            # 공시가 원천인 후보는 취재 단서로 내리고 밝힌다(올리지는 않는다)
+            filing = bucket == "items" and ("dart.fss.or.kr" in str(url or "") or str(x.get("originalSource") or "").upper() == "DART")
+            note = x.get("verification") or x.get("coverageStatus") or ""
+            if filing:
+                note = "레이더 단독 판정은 후보로 올렸지만 공개 공시 자체는 단독이 아님 — 취재 단서로 내림" + (f" · {note}" if note else "")
             out.append(clue(kind=None, source=x.get("sourceName") or "레이더", title=title,
                             url=url, published=published, companies=companies,
-                            tier=tier, signal=x.get("signalGroup") or x.get("kind") or bucket,
-                            note=x.get("verification") or x.get("coverageStatus") or "", receipt=receipt,
+                            tier=TIER_LEAD if filing else tier, signal=x.get("signalGroup") or x.get("kind") or bucket,
+                            note=note, receipt=receipt,
                             key=x.get("id")))
             if shown and not out[-1]["receiptNo"]:
                 out[-1]["receiptNo"] = shown.group(1)

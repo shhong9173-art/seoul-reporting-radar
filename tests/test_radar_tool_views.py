@@ -128,9 +128,17 @@ class Views(unittest.TestCase):
                                         "originalSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029000247",
                                         "sources": [{"source": "DART", "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261029000247",
                                                      "published": "2026-10-29T00:00:00+09:00"}]}]})
-        self.assertEqual((rows[0]["published"], rows[0]["receiptNo"], rows[0]["tier"]), ("2026-10-29", "20261029000247", v.TIER_CANDIDATE))
+        # 12-07: 공시가 원천인 후보는 취재 단서로 내린다(일반 공시는 그 자체로 단독 아님)
+        self.assertEqual((rows[0]["published"], rows[0]["receiptNo"], rows[0]["tier"]), ("2026-10-29", "20261029000247", v.TIER_LEAD))
+        self.assertTrue(rows[0]["note"].startswith("레이더 단독 판정은 후보로 올렸지만 공개 공시 자체는 단독이 아님"))
         self.assertTrue(rows[0]["url"].startswith("https://dart.fss.or.kr/"))
         self.assertEqual(rows[0]["id"], v.clue_id("레이더", "c5"))  # 단서 id는 예전 그대로(판정·처음 본 날 유지)
+
+    def test_non_filing_scoop_items_keep_their_label(self):
+        rows = v.from_scoop({"items": [{"id": "c6", "kind": "인허가·환경", "title": "고려아연 온산 새 설비 공고", "companies": ["고려아연"],
+                                        "originalSource": "울주군", "originalSourceUrl": "https://www.ulju.ulsan.kr/x",
+                                        "verification": "원문·출입처 확인 후 단독 확정"}]})
+        self.assertEqual((rows[0]["tier"], rows[0]["note"]), (v.TIER_CANDIDATE, "원문·출입처 확인 후 단독 확정"))
 
     def test_us_recall_clue_title_names_the_models(self):
         rows = v.from_crossborder({"items": [{"id": "usrecall:26V692000", "type": "overseas_safety_domestic_comparison",
