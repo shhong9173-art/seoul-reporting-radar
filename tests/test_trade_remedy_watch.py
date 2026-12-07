@@ -1490,6 +1490,61 @@ class ThirdCountry(unittest.TestCase):
                          "A-557-827:2025-2026")
         self.assertEqual(w.case_key({"title": "Certain Pipe From the Republic of Korea: Final Results; 2024-2025", "dockets": ["A-580-809"]}), "A-580-809:2024-2025")
 
+    def test_public_inspection_third_country_is_read_before_publication_12_07(self):
+        # 사전 공개본(게재 전)에 다른 나라산 사건 — 줄인 제목에 Korea가 없는 상무부 문서는 본문에 출입처 이름이 있을 때만 남긴다
+        pi = {"results": [
+            {"document_number": "2026-32001", "toc_doc": "Passenger Vehicle and Light Truck Tires From Vietnam: Preliminary Results of Antidumping Duty Administrative Review",
+             "agencies": [{"slug": "international-trade-administration", "name": "International Trade Administration"}], "publication_date": "2026-10-28",
+             "html_url": "https://www.federalregister.gov/public-inspection/2026-32001/x", "raw_text_url": "https://www.federalregister.gov/full_text/2026-32001.txt",
+             "filed_at": "2026-10-27T08:45:00-04:00", "docket_numbers": ["A-552-833"]},
+            {"document_number": "2026-32002", "toc_doc": "Certain Aluminum Foil From China: Final Results",
+             "agencies": [{"slug": "international-trade-administration"}], "publication_date": "2026-10-28",
+             "raw_text_url": "https://www.federalregister.gov/full_text/2026-32002.txt", "filed_at": "2026-10-27T08:45:00-04:00"},
+            {"document_number": "2026-32003", "toc_doc": "Initiation of Antidumping and Countervailing Duty Administrative Reviews",
+             "agencies": [{"slug": "international-trade-administration"}], "raw_text_url": "https://www.federalregister.gov/full_text/2026-32003.txt",
+             "filed_at": "2026-10-27T08:45:00-04:00"},
+            {"document_number": "2026-32004", "toc_doc": "Certain Vehicles; Institution of Investigation",
+             "agencies": [{"slug": "international-trade-commission"}], "raw_text_url": "https://www.federalregister.gov/full_text/2026-32004.txt",
+             "filed_at": "2026-10-27T08:45:00-04:00"}]}
+        self.bodies["2026-32001"] = ("<pre>[A-552-833]\nPassenger Vehicle and Light Truck Tires From the Socialist Republic of Vietnam: Preliminary Results of "
+                                     "Antidumping Duty Administrative Review; 2025-2026\nAGENCY: Enforcement and Compliance\nKumho Tire (Vietnam) Co., Ltd. 5.67\n</pre>")
+        self.bodies["2026-32002"] = "<pre>[A-570-053]\nCertain Aluminum Foil From the People's Republic of China: Final Results\nAGENCY: x\nJiangsu Co 10.0\n</pre>"
+
+        def get(url, params=None, headers=None, timeout=None):
+            if url == w.PI_API:
+                self.calls.append(("PI",))
+                return R(body=pi)
+            return self.get(url, params, headers, timeout)
+        w.pi_documents = REAL_PI                                              # 이 파일은 사전 공개본을 기본으로 끈다
+        try:
+            self._pi_third(get)
+        finally:
+            w.pi_documents = lambda get, have, **_: ([], None)
+
+    def _pi_third(self, get):
+        rows, _, _ = w.federal_register(NOW, {"federalRegister": [{"id": "fr:x", "title": "x"}]}, get=get, sleep=lambda s: None, third_query=True)
+        info = w.federal_register.third
+        byid = {r["id"]: r for r in rows}
+        tyre = byid["fr:2026-32001"]
+        self.assertEqual((tyre["thirdCountry"], tyre["pi"], tyre["title"][:44], [n["company"] for n in tyre["named"]]),
+                         (True, True, "Passenger Vehicle and Light Truck Tires From", ["금호타이어"]))
+        self.assertNotIn("fr:2026-32002", byid)                               # 출입처 이름 없음
+        bodies = [c[1] for c in self.calls if c[0] == "BODY"]
+        self.assertNotIn("2026-32003", bodies)                               # 연례 재심 개시 묶음 고시·ITC 337 문서는 후보가 아니다
+        self.assertNotIn("2026-32004", bodies)
+        self.assertEqual(bodies.count("2026-32001"), 1)                       # 본문은 한 번만
+        self.assertEqual(info["pi"], 2)
+        self.assertIn("2026-32002", info["checked"])
+        # 다음 실행: 이름 없던 사전 공개본은 다시 안 읽고, 남긴 것은 저장된 제목·이름을 쓴다
+        self.calls.clear()
+        again, _, _ = w.federal_register(NOW, {"federalRegister": rows, "frThirdChecked": info["checked"]}, get=get, sleep=lambda s: None, third_query=True)
+        self.assertEqual([c for c in self.calls if c[0] == "BODY"], [])
+        self.assertIn("fr:2026-32001", {r["id"] for r in again})
+        # 끈 호출(시험·직접 호출)은 사전 공개본 다른 나라산 후보를 모으지 않는다
+        self.calls.clear()
+        w.federal_register(NOW, None, get=get, sleep=lambda s: None)
+        self.assertNotIn("2026-32001", [c[1] for c in self.calls if c[0] == "BODY"])
+
     def test_third_query_failure_is_not_a_list_failure_and_off_by_default(self):
         def bad(url, params=None, headers=None, timeout=None):
             if url == w.FR_API and dict(params or []).get("conditions[term]") == w.THIRD_TERM:
