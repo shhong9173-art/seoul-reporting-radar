@@ -9841,10 +9841,10 @@ test('미국 관보 다른 나라산 사건(12-07): 출입처 해외 법인이 �
     body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [], events: [], federalRegister: [row, old],
       frThird: { returned: 9, candidates: 2, kept: 2, noName: 0 } }) }), opts.env, {})).status, 200);
   const r = (await call('radar_today', {}, opts)).text;
-  assert.match(r, /미국 관보 예비 판정: Crystalline Silicon Photovoltaic Cells[^\n]* — 본문에 한화솔루션 \(제목에 한국 없음 — 출입처 해외 법인이 수출자로 나온 그 나라산 사건, 한국산 조치 아님\)/);
+  assert.match(r, /미국 관보 예비 판정: Crystalline Silicon Photovoltaic Cells[^\n]* — 본문에 한화솔루션 \(제목에 한국 없음 — 다른 나라산 사건 본문에 출입처\(해외 법인\) 이름: 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님\)/);
   assert.doesNotMatch(r, /Corrosion-Resistant Steel Products From Mexico/);          // 기준선(질의를 넓혀 처음 읽은 37일 전 문서)은 오늘 항목이 아니다
   const t = (await call('trade_remedies', { section: 'us' }, opts)).text;
   assert.match(t, /\[미국 상무부·ITC 고시 · 최근 45일\] 2건 · 본문에 출입처 이름 2건 · 그중 다른 나라산 사건\(출입처 해외 법인\) 2건 · 출입처 이름 질의 9건 중 새 후보 2/);
-  assert.match(t, /- \[신규\] 2026-10-25 · 예비 판정 · 다른 나라산\(출입처 해외 법인이 수출자 — 한국산 조치 아님\) · Crystalline/);
+  assert.match(t, /- \[신규\] 2026-10-25 · 예비 판정 · 다른 나라산\(본문에 출입처 해외 법인 — 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님\) · Crystalline/);
   assert.match(t, /- \[기준선\] 2026-09-20 · 예비 판정 · 다른 나라산/);
 });

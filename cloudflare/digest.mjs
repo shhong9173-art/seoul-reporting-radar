@@ -1350,8 +1350,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const frTier = odd.length || changed.length ? 'A' : names.length ? 'B' : 'C';
     push(frTier, W['trade-remedy'], { kind, ruling: Boolean(x.rateTable), id: x.id, date: x.date, company: [...new Set([...who, ...names])].join('·'),
       // 정정 고시(11-15)는 본문에 회사 이름이 없다 — 이름은 정정 대상 판정의 세율 표에서 온 것이라고 밝히고 정정 문장을 그대로 붙인다
-      // 12-07 다른 나라산 사건(제목에 한국 없음)에 출입처 해외 법인이 수출자로 나온 고시 — 한국산 조치가 아니라고 밝힌다
-      fact: `미국 관보${aheadOf(x)} ${x.stage}: ${x.title}${changed.length ? ` — 세율 크게 바뀜: ${rateChangeText(x)}` : ''}${names.length ? ` — ${x.namedVia ?? '본문'}에 ${names.join('·')}` : ''}${x.thirdCountry ? ' (제목에 한국 없음 — 출입처 해외 법인이 수출자로 나온 그 나라산 사건, 한국산 조치 아님)' : ''}${rates}${memo}${x.correction?.quote ? ` · 정정 문장(원문): "${String(x.correction.quote).slice(0, 260)}"` : ''}`, url: x.url,
+      // 12-07 다른 나라산 사건(제목에 한국 없음) 본문에 출입처(해외 법인) 이름이 나온 고시 — 한국산 조치가 아니라고 밝힌다.
+      // 역할은 고시마다 다르다(말레이시아 태양광 행정재심의 수출자, 인도·인니·라오스 태양광 ITC 판정의 청원인 Hanwha Q CELLS USA)
+      fact: `미국 관보${aheadOf(x)} ${x.stage}: ${x.title}${changed.length ? ` — 세율 크게 바뀜: ${rateChangeText(x)}` : ''}${names.length ? ` — ${x.namedVia ?? '본문'}에 ${names.join('·')}` : ''}${x.thirdCountry ? ' (제목에 한국 없음 — 다른 나라산 사건 본문에 출입처(해외 법인) 이름: 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님)' : ''}${rates}${memo}${x.correction?.quote ? ` · 정정 문장(원문): "${String(x.correction.quote).slice(0, 260)}"` : ''}`, url: x.url,
       ...(frTier === 'A' || (frTier === 'B' && x.rateTable) ? { ...tradeReady(x), point: tradePoint(x) || undefined } : {}),
       // 보도 대조는 품목 낱말까지(11-05 강관 최종이 '현대제철 관세' 일반 기사로 '관련 보도 있음'이 됐다) — 품목이 없는 기사는 약한 근거로만 남는다
       check: frCheck(hint(who[0], ['관세', changed.length ? (x.rateTable?.kind === '상계관세' ? '상계관세' : '반덤핑') : odd.length ? '보조금' : '판정'], [], productKo(x.title)?.words ?? [], [], productKo(x.title)?.words ?? [])) });
