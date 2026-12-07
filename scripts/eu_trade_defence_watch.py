@@ -10,6 +10,8 @@ anti-dumping duty on imports of certain cold-rolled flat steel products originat
 - 목록: 유럽연합 출판청 Cellar SPARQL(publications.europa.eu/webapi/rdf/sparql) — 영어 제목에 anti-dumping·countervailing·anti-subsidy·
   safeguard가 든 최근 문서(CELEX 3…=시행규정, 5…=C 시리즈 공고). 탐침: 0.8초, 21일 32건
 - 본문: publications.europa.eu/resource/celex/<CELEX> (영어 XHTML, 1~2MB) — 출입처 이름·제1조 세율 대목
+- 빠른 목록(12-07): EUR-Lex '미리 정한 RSS 알림'의 관보 L 시리즈 법령(eur-lex.europa.eu/EN/display-feed.rss?rssId=165) — 출판청 목록이
+  관보보다 며칠 늦어(12-05 관보 2026/2650이 12-07 저녁에도 없음) 게재 날 무역구제 제목만 더한다. robots.txt·접속 확인, 실패는 감시 실패 아님
 
 판정 일정(11-19 기자 "단독을 위해서 더 노력해봐"): 하루 한 번 최근 HISTORY_DAYS일 목록을 한 번 더 받아(탐침 22: 470일 268건, 21초)
 제목에 Korea가 든 개시 공고와 출입 업종 품목 세이프가드 개시 공고를 '진행 사건'으로 묶고, 그 뒤 같은 품목 규정(수입 등록·잠정·확정·종료)으로
@@ -32,6 +34,7 @@ import os
 import re
 import sys
 import time
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -641,7 +644,152 @@ def list_docs_retry(get, since, sleep, limit=200):
         return list_docs(get, since, limit)
 
 
-def run(now, previous=None, *, get=None, sleep=time.sleep):
+# 12-07 빠른 목록: 출판청 SPARQL 목록은 관보 게재보다 며칠 늦다 — 12-05 관보의 2026/2650(중국산 승용차·경트럭 타이어 확정 상계관세,
+# 부속서 협조 업체에 한국타이어 중국 법인)이 12-07 17:50에도 목록에 없었고(목록의 가장 새 문서 12-01) 경쟁지가 12-06에 먼저 썼다.
+# EUR-Lex가 공식으로 내는 '미리 정한 RSS 알림'(도움말 Predefined RSS alerts — '7 - Acts of the Official Journal L')은 관보 L 시리즈 법령을
+# 게재 날 싣는다. 실행마다 그 목록을 한 번 받아(제목·주소만) 무역구제 제목이면서 SPARQL 목록에 아직 없는 규정·결정을 더한다.
+# CELEX는 주소·식별자에 있으면 그대로, 없으면 제목의 '(EU) 2026/2650'과 종류(규정 R·결정 D)로 만든다(2023-10 관보 개편 뒤 L 시리즈
+# 법령 번호 = 관보 번호; 정오표(Corrigendum)는 고친 원 법령 번호가 제목에 있어 만들지 않는다). 본문은 지금처럼 출판청 Cellar에서 받는다.
+# robots.txt가 이 수집기·AI 수집기를 막거나(와일드카드 규칙 포함) 접속이 안 되면 SPARQL 목록만 쓴다 — 빠른 목록 실패는 감시 실패로
+# 세지 않는다(원래 목록은 정상). 확인 질의 없이 사람이 보는 RSS 주소 한 개뿐이다.
+EURLEX_SITE = "https://eur-lex.europa.eu"
+FAST_FEEDS = [("관보 L 시리즈 법령", "/EN/display-feed.rss?rssId=165")]
+FAST_AGENT = "seoul-reporting-radar"
+AI_AGENTS = ("ClaudeBot", "anthropic-ai", "Claude-Web", "Claude-User", "Claude-SearchBot")
+TD_TITLE = re.compile(r"anti-dumping|countervailing|anti-subsidy|safeguard", re.I)
+MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+                                       "november", "december"), 1)}
+
+
+def _robots_rule(v):
+    rx = re.escape(v).replace(r"\*", ".*")
+    return re.compile(rx[:-2] + "$" if rx.endswith(r"\$") else rx)
+
+
+def robots_verdict(text, path, agents=(FAST_AGENT, *AI_AGENTS)):
+    """(허용?, 막힌 수집기). 구글식 규칙(와일드카드 *·끝 $, 가장 긴 규칙, 같으면 Allow) — 파이썬 robotparser는 *를 글자로 본다."""
+    groups, cur, ruled = [], None, False
+    for raw in (text or "").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if ":" not in line:
+            continue
+        k, v = (x.strip() for x in line.split(":", 1))
+        k = k.lower()
+        if k == "user-agent":
+            if cur is None or ruled:
+                cur, ruled = {"agents": [], "rules": []}, False
+                groups.append(cur)
+            cur["agents"].append(v.lower())
+        elif k in ("allow", "disallow") and cur is not None:
+            ruled = True
+            cur["rules"].append((k, v))
+    for agent in agents:
+        mine = [g for g in groups if agent.lower() in g["agents"]] or [g for g in groups if "*" in g["agents"]]
+        best = None
+        for g in mine:
+            for k, v in g["rules"]:
+                if v and _robots_rule(v).match(path):
+                    cand = (len(v), k == "allow")
+                    best = cand if best is None or cand > best else best
+        if best is not None and not best[1]:
+            return False, agent
+    return True, None
+
+
+def _tag(block, name):
+    m = re.search(rf"<{name}\b([^>]*)>(.*?)</{name}>", block, re.S | re.I)
+    if not m:
+        m2 = re.search(rf"<{name}\b([^>]*?)/>", block, re.S | re.I) if name == "link" else None
+        h = re.search(r'href="([^"]+)"', m2.group(1)) if m2 else None
+        return html.unescape(h.group(1)) if h else ""
+    body = re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", m.group(2), flags=re.S)
+    if not body.strip() and name == "link":
+        h = re.search(r'href="([^"]+)"', m.group(1))
+        return html.unescape(h.group(1)) if h else ""
+    return html.unescape(body).strip()
+
+
+def rss_items(xml):
+    """RSS 2.0 <item>(또는 Atom <entry>) → [{title, link, guid, desc, pub}]."""
+    out = []
+    for block in re.findall(r"<item\b.*?</item>|<entry\b.*?</entry>", xml or "", re.S | re.I):
+        out.append({"title": plain(_tag(block, "title")), "link": _tag(block, "link"), "guid": _tag(block, "guid") or _tag(block, "id"),
+                    "desc": plain(_tag(block, "description") or _tag(block, "summary")), "pub": _tag(block, "pubDate") or _tag(block, "updated")})
+    return out
+
+
+def rss_celex(item):
+    """(CELEX, 만든 것인가). 주소·식별자의 CELEX가 먼저, 없으면 제목 번호 + 종류(규정 R·결정 D). 정오표·번호 없는 공고는 None."""
+    for s in (item.get("link"), item.get("guid"), item.get("desc")):
+        m = re.search(r"CELEX(?::|%3A)\s*([1-9]\d{4}[A-Z]{1,2}\d{1,6}(?:R\(\d{2}\))?)", s or "", re.I)
+        if m:
+            return m.group(1).upper(), False
+    t = item.get("title") or ""
+    m = re.match(r"(?:Commission|Council)\s+(?:Implementing\s+|Delegated\s+)?(Regulation|Decision)\s+\((?:EU|EU, Euratom|Euratom)\)\s*(?:No\s+)?(\d{4})/(\d{1,5})\b", t)
+    if m:
+        return f"3{m.group(2)}{'R' if m.group(1) == 'Regulation' else 'D'}{int(m.group(3)):04d}", True
+    return None, False
+
+
+def _iso(s):
+    try:
+        return parsedate_to_datetime(s).date().isoformat()
+    except (TypeError, ValueError, IndexError):
+        m = re.match(r"(\d{4}-\d{2}-\d{2})", s or "")
+        return m.group(1) if m else None
+
+
+def title_date(title):
+    m = re.search(r"\bof (\d{1,2}) (" + "|".join(MONTHS) + r") (\d{4})\b", title or "", re.I)
+    return dt.date(int(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1))).isoformat() if m else None
+
+
+def fast_docs(get, since):
+    """EUR-Lex 관보 RSS → (무역구제 제목 문서 [{celex, date, title, via, made}], 상태)."""
+    name, path = FAST_FEEDS[0]
+    info = {"source": f"EUR-Lex {name} RSS", "status": "ok", "returned": 0, "td": 0, "noCelex": 0, "newest": None}
+    try:
+        r = get(EURLEX_SITE + "/robots.txt", headers=UA, timeout=30)
+    except Exception as e:  # noqa: BLE001 — 판단 보류: 이번 실행은 안 읽는다
+        return [], {**info, "status": "failed", "error": f"robots.txt {type(e).__name__}"}
+    body = getattr(r, "text", "") or ""
+    if r.status_code == 200 and "<html" not in body[:400].lower():
+        ok, who = robots_verdict(body, path)
+        if not ok:
+            return [], {**info, "status": "blocked", "error": f"robots.txt가 {who}에게 막음"}
+    elif not 400 <= r.status_code < 500 and r.status_code != 200:
+        return [], {**info, "status": "failed", "error": f"robots.txt HTTP {r.status_code}"}
+    try:
+        r = get(EURLEX_SITE + path, headers={**UA, "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.5"}, timeout=60)
+    except Exception as e:  # noqa: BLE001
+        return [], {**info, "status": "failed", "error": type(e).__name__}
+    text = getattr(r, "text", "") or ""
+    if r.status_code != 200:
+        return [], {**info, "status": "failed", "error": f"HTTP {r.status_code}"}
+    if not re.search(r"<(?:rss|feed|channel)\b", text[:3000], re.I):
+        return [], {**info, "status": "failed", "error": "RSS 아님(확인 화면 등 — 우회하지 않음)"}
+    items = rss_items(text)
+    info["returned"] = len(items)
+    pubs = [p for p in (_iso(i["pub"]) or title_date(i["title"]) for i in items) if p]
+    info["newest"] = max(pubs) if pubs else None
+    out = {}
+    for i in items:
+        if not TD_TITLE.search(i["title"]):
+            continue
+        info["td"] += 1
+        celex, made = rss_celex(i)
+        if not celex or not re.match(r"^[35]\d{4}", celex):
+            info["noCelex"] += 1
+            continue
+        day = title_date(i["title"]) or _iso(i["pub"]) or since
+        if day < since:
+            continue
+        out.setdefault(celex, {"celex": celex, "date": day, "title": i["title"][:400], "via": "rss", "made": made})
+    return list(out.values()), info
+
+
+def run(now, previous=None, *, get=None, sleep=time.sleep, fast=False):
+    """fast(12-07): EUR-Lex 관보 RSS로 SPARQL 목록에 아직 없는 무역구제 규정을 더한다 — main은 켠다."""
     if get is None:
         import requests
         get = requests.get
@@ -664,6 +812,13 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
     # 12-07 운영: 출판청 목록(Cellar)은 관보 게재보다 며칠 늦다 — 12-05 관보의 중국산 타이어 확정 상계관세(2026/2650)가 12-07 15:42에도 목록에 없었다.
     # 목록에 든 가장 새 문서 날짜를 남겨 화면에 '목록이 어디까지 왔나'를 보인다(0건 ≠ 그 뒤 문서 없음)
     check["newest"] = max((str(d.get("date") or "") for d in docs), default="") or None
+    if fast:
+        fdocs, finfo = fast_docs(get, since)
+        listed = {d["celex"] for d in docs}
+        extra = [d for d in fdocs if d["celex"] not in listed]
+        finfo["added"] = len(extra)
+        check["fast"] = finfo
+        docs = docs + extra
     have = set(seen)
     # 종류 규칙이 바뀌면(KIND_RULES) 지난 21일 목록에서 새 규칙으로 본문을 받아야 하는데 기록이 없는 문서를 한 번 더 본다(12-07 타이어 상계관세).
     # 자기 날짜가 14일보다 오래된 문서는 기준선으로(AGENTS.md — 뒤늦게 처음 읽은 항목도 같은 날짜 조건)
@@ -673,7 +828,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
         have -= redo
     recent_floor = (now.date() - dt.timedelta(days=14)).isoformat()
     new = sorted([d for d in docs if d["celex"] not in have], key=lambda d: d["date"], reverse=True)
-    errors, budget, fresh, skipped = [], BODY_BUDGET, 0, 0
+    errors, budget, fresh, skipped, rss_later = [], BODY_BUDGET, 0, 0, set()
     for d in new:
         kind, _ = kind_of(d["title"])
         # 본문을 볼 것: 한국산 출입 업종 품목, 또는 출입 업종 품목의 확정·잠정 관세(출입처 해외 법인이 수출자일 수 있다)·만료 예정 공고
@@ -689,6 +844,10 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
         try:
             raw = read_html(get, d["celex"])
         except Exception as e:  # noqa: BLE001
+            if d.get("via") == "rss" and str(e) == "HTTP 404":
+                rss_later.add(d["celex"])          # 출판청에 아직 안 들어옴(또는 만든 번호가 틀림) — 오류로 세지 않고 다음 실행에
+                check["fast"]["bodyLater"] = len(rss_later)
+                continue
             errors.append(f"{d['celex']} {str(e)[:30] or type(e).__name__}")
             continue
         if d["celex"] not in seen:
@@ -731,7 +890,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
             for e in events:
                 if e.get("id") == rec["id"]:
                     e["tier"], e["text"] = "C", event_of(rec, e.get("detectedAt") or stamp)["text"]
-    pending = sum(1 for d in new if d["celex"] not in set(seen))
+    pending = sum(1 for d in new if d["celex"] not in set(seen) and d["celex"] not in rss_later)
     if pending:
         errors.append(f"본문 {pending}건은 다음 실행(한도)")
     if errors:
@@ -802,12 +961,17 @@ def main():
         except private_store.StoreError as e:
             print(f"::warning title=eu-trade-defence-state::이전 상태 조회 실패({e}) — 이번에는 저장하지 않는다(기준선을 다시 잡지 않으려고)")
             return 0
-    doc = run(now, previous)
+    doc = run(now, previous, fast=True)
     c = doc["checks"][0]
+    f = c.get("fast") or {}
     # 공개 로그에는 건수만(규정 제목·업체·세율은 찍지 않는다)
     print(f"::notice title=eu-trade-defence::상태 {doc['status']} · 목록 {c.get('returned', 0)}건 · 저장 {len(doc.get('records') or [])} · "
           f"이번 새 항목 {doc.get('fresh', 0)} · 업종 밖·무관 {doc.get('skipped', 0)} · 진행 사건 {len(doc.get('proceedings') or [])}"
-          + (f" · {c['error']}" if c.get("error") else ""))
+          + (f" · {c['error']}" if c.get("error") else "")
+          + f" · 출판청 목록 가장 새 {c.get('newest') or '-'}"
+          + (f" · 빠른 목록(EUR-Lex RSS) {f.get('status')} {f.get('returned', 0)}줄 · 무역구제 제목 {f.get('td', 0)} · 출판청 목록에 없어 더함 {f.get('added', 0)}"
+             f" · 번호 없음 {f.get('noCelex', 0)} · 본문 아직 {f.get('bodyLater', 0)} · 관보 가장 새 {f.get('newest') or '-'}"
+             + (f"({f['error']})" if f.get("error") else "") if f else ""))
     if a.dry_run or not token:
         if not token and not a.dry_run:
             print("::warning title=eu-trade-defence-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
