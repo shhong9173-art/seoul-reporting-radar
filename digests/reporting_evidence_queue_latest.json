@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-07T07:46:51+09:00",
+  "generatedAt": "2026-12-07T12:55:45+09:00",
   "status": "reporter_evidence_queue_not_exclusive",
   "sourceCoverage": "partial_source_coverage_not_zero_news",
   "sourceHealth": {
     "officialEvents": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-07T03:44:52+09:00",
+      "generatedAt": "2026-12-07T07:46:53+09:00",
       "rows": 0,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
@@ -20,7 +20,7 @@
     },
     "dartBeat": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-07T07:42:38+09:00",
+      "generatedAt": "2026-12-07T12:51:33+09:00",
       "rows": 78,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
@@ -34,29 +34,29 @@
       "zeroItemsProvesNoEvent": false
     },
     "metrics": {
-      "status": "old_snapshot_not_a_current_scan",
-      "generatedAt": "2026-12-05T00:52:10+09:00",
+      "status": "source_snapshot_checked",
+      "generatedAt": "2026-12-07T12:51:17+09:00",
       "rows": 42,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "contracts": {
-      "status": "old_snapshot_not_a_current_scan",
-      "generatedAt": "2026-12-04T20:33:07+09:00",
+      "status": "source_snapshot_checked",
+      "generatedAt": "2026-12-07T08:12:57+09:00",
       "rows": 4,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "recentLedger": {
-      "status": "old_snapshot_not_a_current_scan",
-      "generatedAt": "2026-12-04T20:32:49+09:00",
+      "status": "source_snapshot_checked",
+      "generatedAt": "2026-12-07T08:12:37+09:00",
       "rows": 4,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "correctionHistory": {
-      "status": "old_snapshot_not_a_current_scan",
-      "generatedAt": "2026-12-04T20:33:08+09:00",
+      "status": "source_snapshot_checked",
+      "generatedAt": "2026-12-07T08:12:58+09:00",
       "rows": 3,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
@@ -66,10 +66,10 @@
     "new_official_receipt_review": 0,
     "new_official_list_heading_review": 0,
     "verified_historical_investment_delta": 0,
-    "verified_historical_numeric_delta": 0,
-    "issuer_only_correction_unverified_original": 0,
-    "older_public_contract_reference": 0,
-    "unlinked_correction_text_followup": 0
+    "verified_historical_numeric_delta": 42,
+    "issuer_only_correction_unverified_original": 3,
+    "older_public_contract_reference": 1,
+    "unlinked_correction_text_followup": 1
   },
   "sourceDateWindow": {
     "recentFrom": "2026-12-05",
@@ -78,10 +78,10 @@
   "checkedOfficialRecentCandidates": 0,
   "recentOfficialTitleOnlyCount": 0,
   "todayOnlyCount": 0,
-  "historicalResearchCount": 0,
-  "unlinkedHistoryTextMatchCount": 0,
-  "correctionHistorySourceGate": "missing_or_stale_related_snapshots",
-  "totalRows": 0,
+  "historicalResearchCount": 47,
+  "unlinkedHistoryTextMatchCount": 1,
+  "correctionHistorySourceGate": "reviewed_unlinked_candidates_only",
+  "totalRows": 47,
   "excluded": {
     "invalid_original_identity": 0,
     "old_and_not_relevant": 0,
@@ -91,5 +91,1187 @@
   "confirmedScoops": 0,
   "approvedArticles": 0,
   "warning": "공식 발행일≠수집일, 투자 종료 예정월 변경≠실제 지연, 정정문 변경란≠원공시 대조, 보도 검색 0건≠미보도. 미수집/부분수집≠사건 0건.",
-  "items": []
+  "items": [
+    {
+      "id": "verified_historical_numeric_delta:20261116000213:HL만도:segmentSales:기타 / 제품, 상품, 기타매출",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "HL만도",
+      "title": "기타 / 제품, 상품, 기타매출 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 1482414 → 1591949 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002543",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000213"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116000213:HL만도:segmentSales:인도 / 제품, 상품, 기타매출",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "HL만도",
+      "title": "인도 / 제품, 상품, 기타매출 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 743047 → 879225 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002543",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000213"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116000957:SK이노베이션:segmentSales:해외판매",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "SK이노베이션",
+      "title": "해외판매 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 5643930 → 5090699 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002766",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000957"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116000994:고려아연:productionActual:금",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "고려아연",
+      "title": "금 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 9.29 → 7.34 (톤). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000491",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000994"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116000994:고려아연:productionActual:동",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "고려아연",
+      "title": "동 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 24634 → 27039 (톤). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000491",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000994"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116000994:고려아연:productionActual:은",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "고려아연",
+      "title": "은 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 1558.86 → 1691.81 (톤). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000491",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000994"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116000994:고려아연:productionActual:황산",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "고려아연",
+      "title": "황산 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 1106758 → 915025 (톤). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000491",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000994"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116001028:HD현대일렉트릭:productionActual:전기전자 부문 / 변압기 外",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "HD현대일렉트릭",
+      "title": "전기전자 부문 / 변압기 外 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 2916319 → 3358176 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002465",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001028"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116001028:HD현대일렉트릭:segmentSales:제 품",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "HD현대일렉트릭",
+      "title": "제 품 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 2903624 → 3345042 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002465",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001028"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116001188:금호석유화학:segmentSales:부산물",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "금호석유화학",
+      "title": "부산물 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 1006 → 944 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114001859",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001188"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116001188:금호석유화학:segmentSales:용 역 / 서비스",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "금호석유화학",
+      "title": "용 역 / 서비스 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 2415 → 2639 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114001859",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001188"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116001188:금호석유화학:segmentSales:운 송 / 서비스",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "금호석유화학",
+      "title": "운 송 / 서비스 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 6757 → 8402 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114001859",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001188"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116001188:금호석유화학:segmentSales:하 역 / 서비스",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "금호석유화학",
+      "title": "하 역 / 서비스 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 34699 → 39116 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114001859",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001188"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116001529:기아:productionCapacity:완 성 차 / 멕시코공장",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "기아",
+      "title": "완 성 차 / 멕시코공장 · productionCapacity 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 261000 → 300000 (대). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002676",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116001529:기아:productionCapacity:완 성 차 / 인도공장",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "기아",
+      "title": "완 성 차 / 인도공장 · productionCapacity 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 273000 → 324000 (대). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002676",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116002011:엘에스일렉트릭:productionActual:자동화 / 천안",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "엘에스일렉트릭",
+      "title": "자동화 / 천안 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 259228 → 282948 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002743",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116002011:엘에스일렉트릭:productionActual:장항/부산 / STS관",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "엘에스일렉트릭",
+      "title": "장항/부산 / STS관 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 43815 → 48408 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002743",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116002011:엘에스일렉트릭:productionActual:전력 / 무석",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "엘에스일렉트릭",
+      "title": "전력 / 무석 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 32037 → 36451 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002743",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116002011:엘에스일렉트릭:productionActual:전력 / 베트남",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "엘에스일렉트릭",
+      "title": "전력 / 베트남 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 80065 → 99084 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002743",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116002011:엘에스일렉트릭:productionActual:전력 / 청주",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "엘에스일렉트릭",
+      "title": "전력 / 청주 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 23681 → 30385 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002743",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116002011:엘에스일렉트릭:productionActual:청주2 / 배전반, 초고압GIS, 변압기 철도/SE 등",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "엘에스일렉트릭",
+      "title": "청주2 / 배전반, 초고압GIS, 변압기 철도/SE 등 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 1105402 → 1475594 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002743",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116002011:엘에스일렉트릭:productionCapacity:부산 / 초고압변압기, 배전변압기, HVDC Valve, FACTS",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "엘에스일렉트릭",
+      "title": "부산 / 초고압변압기, 배전변압기, HVDC Valve, FACTS · productionCapacity 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 359092 → 737368 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002743",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116002011:엘에스일렉트릭:productionCapacity:자동화 / 천안",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "엘에스일렉트릭",
+      "title": "자동화 / 천안 · productionCapacity 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 337515 → 297552 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002743",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116002011:엘에스일렉트릭:productionCapacity:장항/부산 / STS관",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "엘에스일렉트릭",
+      "title": "장항/부산 / STS관 · productionCapacity 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 69667 → 63979 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002743",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116002011:엘에스일렉트릭:productionCapacity:전력 / 청주",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "엘에스일렉트릭",
+      "title": "전력 / 청주 · productionCapacity 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 26132 → 37935 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002743",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261116002011:엘에스일렉트릭:productionCapacity:청주2 / 배전반, 초고압GIS, 변압기, 철도/SE등",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "엘에스일렉트릭",
+      "title": "청주2 / 배전반, 초고압GIS, 변압기, 철도/SE등 · productionCapacity 공시 수치 비교",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 1233811 → 1635398 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251114002743",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261113000671:한국타이어앤테크놀로지:productionActual:생산설비",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "한국타이어앤테크놀로지",
+      "title": "생산설비 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-13",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 65510 → 43158 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000643",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113000671"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261113000671:한국타이어앤테크놀로지:productionCapacity:생산설비",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "한국타이어앤테크놀로지",
+      "title": "생산설비 · productionCapacity 공시 수치 비교",
+      "officialDocumentDate": "2026-11-13",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 89871 → 63006 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000643",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113000671"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261113000671:한국타이어앤테크놀로지:segmentSales:공임 / 차량정비 등",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "한국타이어앤테크놀로지",
+      "title": "공임 / 차량정비 등 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-13",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 17221 → 19741 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000643",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113000671"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261113000671:한국타이어앤테크놀로지:segmentSales:기타 / 기타",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "한국타이어앤테크놀로지",
+      "title": "기타 / 기타 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-13",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 195950 → 219790 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000643",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113000671"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261113000671:한국타이어앤테크놀로지:segmentSales:유럽",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "한국타이어앤테크놀로지",
+      "title": "유럽 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-13",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 4301301 → 4585789 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000643",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113000671"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261113000671:한국타이어앤테크놀로지:segmentSales:제조업[타이어부문] / 제품",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "한국타이어앤테크놀로지",
+      "title": "제조업[타이어부문] / 제품 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-13",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 7336848 → 7926139 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000643",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113000671"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261113001258:포스코:productionActual:철강부원료 / 탈산제",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "포스코",
+      "title": "철강부원료 / 탈산제 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-13",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 27446 → 29848 (톤). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251111000298",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001258"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261113001258:포스코:productionCapacity:철강부원료 / 탈산제",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "포스코",
+      "title": "철강부원료 / 탈산제 · productionCapacity 공시 수치 비교",
+      "officialDocumentDate": "2026-11-13",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 32214 → 29972 (톤). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251111000298",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001258"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261113001360:효성중공업:segmentSales:건설 / 주상복합, 아파트, 오피스텔 등",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "효성중공업",
+      "title": "건설 / 주상복합, 아파트, 오피스텔 등 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-13",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 1264738 → 1550954 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000749",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001360"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261113001360:효성중공업:segmentSales:공통 / 임대 등",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "효성중공업",
+      "title": "공통 / 임대 등 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-13",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 24519 → 23267 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000749",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001360"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261113001360:효성중공업:segmentSales:중공업 / 변압기, 차단기, 전동기, 감속기 등",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "효성중공업",
+      "title": "중공업 / 변압기, 차단기, 전동기, 감속기 등 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-11-13",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 2936299 → 3211601 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000749",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001360"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261111000194:일진전기:productionActual:변압기 / 홍성",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "일진전기",
+      "title": "변압기 / 홍성 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-11",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 289350 → 383247 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000171",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261111000194"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261111000194:일진전기:productionActual:전력 및 절연선 / 화성",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "일진전기",
+      "title": "전력 및 절연선 / 화성 · productionActual 공시 수치 비교",
+      "officialDocumentDate": "2026-11-11",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 207807 → 322431 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000171",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261111000194"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261111000194:일진전기:productionCapacity:변압기 / 홍성",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "일진전기",
+      "title": "변압기 / 홍성 · productionCapacity 공시 수치 비교",
+      "officialDocumentDate": "2026-11-11",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 328807 → 375000 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000171",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261111000194"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20261111000194:일진전기:productionCapacity:전력 및 절연선 / 화성",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "일진전기",
+      "title": "전력 및 절연선 / 화성 · productionCapacity 공시 수치 비교",
+      "officialDocumentDate": "2026-11-11",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 230577 → 328880 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251113000171",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261111000194"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "verified_historical_numeric_delta:20260814004065:현대모비스:segmentSales:국 내",
+      "tier": "verified_historical_numeric_delta",
+      "tierLabel": "과거 DART 공시 수치 비교",
+      "company": "현대모비스",
+      "title": "국 내 · segmentSales 공시 수치 비교",
+      "officialDocumentDate": "2026-08-14",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "2025년 → 2026년 동일표 행값 13421101 → 14146541 (백만원). 공시 표기 수치이며 실제 출하·생산량은 별도 검증 필요.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20250814004056",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814004065"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "회계연도·기간·단위·세그먼트의 정확한 모수 재확인",
+        "동일 분기/반기 수치 변경인지 공시 원문 대조",
+        "기존 보도 전문과 기업 공개 IR 자료 확인"
+      ]
+    },
+    {
+      "id": "issuer_only_correction_unverified_original:DART:20261204800643",
+      "tier": "issuer_only_correction_unverified_original",
+      "tierLabel": "정정문 자체 기재변경·원공시 미대조",
+      "company": "엘에스일렉트릭",
+      "title": "엘에스일렉트릭 · [기재정정]단일판매ㆍ공급계약체결",
+      "officialDocumentDate": "2026-12-04",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "정정 공시의 발행사 기재 변경란 참고 계약금액(원). 최초 원공시 미대조. 동일 계약·실제 계약 조건의 변화는 확정되지 않음.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800643"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "최초 원공시 번호·정정 이력의 같은 계약 여부",
+        "원공시/직전 정정문의 계약조건 전후 실제 비교",
+        "동일 사건 기존 기사 전문·기업 공개 답변 확인"
+      ]
+    },
+    {
+      "id": "issuer_only_correction_unverified_original:DART:20261130800749",
+      "tier": "issuer_only_correction_unverified_original",
+      "tierLabel": "정정문 자체 기재변경·원공시 미대조",
+      "company": "세아제강",
+      "title": "세아제강 · [기재정정]단일판매ㆍ공급계약체결",
+      "officialDocumentDate": "2026-11-30",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "정정 공시의 발행사 기재 변경란 참고 5. 계약기간 종료일. 최초 원공시 미대조. 동일 계약·실제 계약 조건의 변화는 확정되지 않음.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800749"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "최초 원공시 번호·정정 이력의 같은 계약 여부",
+        "원공시/직전 정정문의 계약조건 전후 실제 비교",
+        "동일 사건 기존 기사 전문·기업 공개 답변 확인"
+      ]
+    },
+    {
+      "id": "issuer_only_correction_unverified_original:DART:20261116802608",
+      "tier": "issuer_only_correction_unverified_original",
+      "tierLabel": "정정문 자체 기재변경·원공시 미대조",
+      "company": "두산에너빌리티",
+      "title": "두산에너빌리티 · [기재정정]단일판매ㆍ공급계약체결",
+      "officialDocumentDate": "2026-11-16",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "정정 공시의 발행사 기재 변경란 참고 2. 계약금액(원). 최초 원공시 미대조. 동일 계약·실제 계약 조건의 변화는 확정되지 않음.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116802608"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "최초 원공시 번호·정정 이력의 같은 계약 여부",
+        "원공시/직전 정정문의 계약조건 전후 실제 비교",
+        "동일 사건 기존 기사 전문·기업 공개 답변 확인"
+      ]
+    },
+    {
+      "id": "older_public_contract_reference:DART:20261130800764",
+      "tier": "older_public_contract_reference",
+      "tierLabel": "이전 공식 계약 공시 참고자료",
+      "company": "두산에너빌리티",
+      "title": "두산에너빌리티 · 단일판매ㆍ공급계약체결",
+      "officialDocumentDate": "2026-11-30",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "이미 접수된 공식 계약 공시. 상세 상대방·계약금액·현지 출하·기업 영향과 기존 보도는 별도 확인.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800764"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "원 공시 계약 상대방·계약금액·기간 확인",
+        "기존 언론 기사와 같은 계약인지 기사 전문 검증",
+        "해당 기업의 공개 사업부 자료 중 실제 실적 반영 확인"
+      ]
+    },
+    {
+      "id": "unlinked_correction_text_followup:20261204800643:20260413800743:contract_amount",
+      "tier": "unlinked_correction_text_followup",
+      "tierLabel": "과거·현재 정정문 기재값 일치 · 계약 동일성 미확인",
+      "company": "엘에스일렉트릭",
+      "title": "엘에스일렉트릭 · 정정공시 contract_amount 원공시 연결 확인",
+      "officialDocumentDate": "2026-12-04",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "과거 후보 20260413800743의 공시 기재값 170,289,134,809과 이번 정정공시가 밝힌 '정정 전' 값 170,289,134,809의 문자 일치. 이번 정정 후 기재값 189,234,767,645. 단, 동일 계약 및 실제 계약 변경은 증명되지 않음.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800643",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260413800743"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "정정문에 명시된 원공시 접수번호와 해당 계약의 발행사 고유번호를 확인",
+        "과거·현재 정정 공시의 계약 상대방·계약명·원공시 계보를 직접 대조",
+        "해당 변경이 이미 보도됐는지 해당 기사 전문 확인",
+        "확정된 변경 조건·일자만 기업에 공개 확인 요청"
+      ],
+      "contractLinkVerified": false,
+      "textMatchIsNotContractContinuity": true,
+      "priorOfficialReceipt": "20260413800743",
+      "latestCorrectionReceipt": "20261204800643",
+      "matchField": "contract_amount",
+      "sourceProvenance": "three_matching_dart_snapshot_timestamps_unlinked",
+      "newsArticleFulltextVerified": false,
+      "historicalNotNewIncident": true,
+      "editorialSection": "unlinked_deep_check_not_today_news"
+    }
+  ]
 }
