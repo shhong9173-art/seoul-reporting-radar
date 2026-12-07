@@ -554,7 +554,9 @@ export const memoGloss = (t) => (MEMO_GLOSS.find(([rx]) => rx.test(String(t ?? '
 
 export const PRODUCT_KO = [
   // 11-19: EU 세이프가드(원산지 구분 없음) — 하이브리드차 조사 개시(2026-10-30)·합금철 재심(11-13)
-  [/hybrid (?:electric )?vehicles?/i, '하이브리드차', ['하이브리드']],
+  [/hybrid (?:electric |passenger )?vehicles?/i, '하이브리드차', ['하이브리드']],
+  // 12-08: EU 방향성 전기강판 세이프가드 'grain-oriented flat-rolled products of silicon-electrical steel'이 아래 /silicon/에 걸려 '실리콘'으로 대조됐다
+  [/grain[\s-]oriented|electrical steel/i, '전기강판', ['전기강판']],
   [/ferro-?alloy/i, '합금철', ['합금철']],
   [/oil country tubular|\bOCTG\b/i, '유정용 강관', ['유정용', '강관']],
   // 11-29: 송유관용 강관(line pipe) 판정 기사는 「…반덤핑 명령은 5년 더…美 송유관…」처럼 '송유관'으로 쓴다(the-today 11-27)
@@ -578,7 +580,7 @@ export const PRODUCT_KO = [
   [/epoxy/i, '에폭시 수지', ['에폭시']],
   [/silicon/i, '실리콘', ['실리콘']],
   [/alumin/i, '알루미늄', ['알루미늄']],
-  [/tire/i, '타이어', ['타이어']],
+  [/tire|tyre/i, '타이어', ['타이어']],   // 12-08: EU·영국 문서는 'tyres'
 ];
 // 역추적 레이더 글 자르기: 낱말 중간에서 자르지 않는다(11-09: 관보 글 끝의 세율 '1.21%'가 '1.2'로 잘려 다른 세율처럼 보였다)
 export function reverseClip(text, n) {
@@ -912,7 +914,8 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
   const stallH = ma?.at ? (weekdayHours(Date.parse(ma.at), (ctx?.now ?? new Date()).getTime()) || 0) : 0;
   const stalled = fastOk && stallH > MAX_ACT_STALL_H;
   const maNote = ma?.num ? ` · 출판청에 적재된 올해 관보 법령 번호 최대 ${String(ma.celex ?? '').slice(1, 5)}/${ma.num}${ma.at ? `(적재 알림 ${kstAt(ma.at)})` : ''}`
-    + (stalled ? ` ⚠ 평일 ${Math.round(stallH)}시간 넘게 더 큰 번호 없음 — 그 뒤 관보 법령은 출판청에 아직 안 들어와 이 감시가 못 본다(0건 아님, 원문은 EUR-Lex 관보)` : '') : '';
+    + (stalled ? ` ⚠ 평일 ${Math.round(stallH)}시간 넘게 더 큰 번호 없음 — 그 뒤 관보 법령은 출판청에 아직 안 들어와 이 감시가 못 본다(0건 아님, 원문은 EUR-Lex 관보)`
+      + ('dgNews' in doc ? ' — 그동안 나온 확정·잠정 관세·세이프가드는 아래 집행위 무역총국 소식 칸이 먼저 알림' : '') : '') : '';
   const fastNote = !f ? '' : fastOk
     ? ` · 빠른 목록(출판청 적재 알림) ok — 새 법령·공고 ${f.celex ?? 0}건 중 제목 읽음 ${f.titles ?? 0}·무역구제 제목 ${f.td ?? 0}, 출판청 목록에 아직 없던 무역구제 문서 ${f.added ?? 0}건 더함${f.titleLater ? `(제목 아직 ${f.titleLater}건 — 다음 실행)` : ''}${f.bodyLater ? `(본문 아직 ${f.bodyLater}건 — 다음 실행)` : ''}${maNote}`
     : ` · 빠른 목록(출판청 적재 알림) 실패${f.error ? `(${f.error})` : ''} — 출판청 목록만`;
@@ -968,6 +971,20 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
       out.push(`   원문: ${r.url}`);
     }
     if (cbam.length) out.push('   검증 상태: EU 관보 제목(자동, 번역 아님). 적용 시점·대상 품목·한국 탄소 가격(K-ETS) 공제 여부는 본문 확인. 출판청 목록은 관보 게재보다 며칠 늦다');
+  }
+  // 12-08 EU 집행위 무역총국 소식(policy.trade.ec.europa.eu/news_en 첫 화면) — 출판청 적재가 12-04부터 멈춰 그날 관보 규정을 못 봤다.
+  // 소식은 확정·잠정 관세·세이프가드를 그날 요약으로 알린다. 무역구제 낱말 든 것만 모으고, 출입 업종 품목·한국이 든 새 소식은 radar_today B
+  const dgn = (doc.dgNews ?? []).filter((x) => matches(q, x.title, x.summary, x.product, '집행위 무역총국 소식 EU news'));
+  if ('dgNews' in doc && (!q || dgn.length)) {
+    out.push(`\n[EU 집행위 무역총국 소식 · 무역구제 낱말(반덤핑·상계관세·세이프가드·수입 쿼터)이 든 소식 · 최근 60일 · 관보 규정보다 먼저 나오는 요약] ${dgn.length}건`
+      + `${doc.dgNewsError ? ` · ⚠ 이번 조회 실패(${doc.dgNewsError}) — 직전 목록` : ''}`);
+    for (const x of dgn.slice(0, limit)) {
+      const tags = [x.korea ? '한국 언급' : '', x.beat ? '출입 업종 품목' : '', x.safeguard ? '세이프가드(모든 나라산)' : ''].filter(Boolean);
+      out.push(`- ${x.baseline ? '[기준선] ' : ''}${x.date} · ${x.type || '소식'}${tags.length ? ` · ${tags.join(' · ')}` : ''} · 「${String(x.title).slice(0, 220)}」`
+        + `${x.summary ? ` — ${reverseClip(x.summary, 220)}` : ''}`);
+      out.push(`   원문: ${x.url}`);
+    }
+    if (dgn.length) out.push('   검증 상태: 집행위 무역총국 누리집 소식(자동, 영어 원문 요약 — 번역 아님). 대상 원산지·업체별 세율·시행일은 관보 규정 본문으로 확인');
   }
   return out;
 }

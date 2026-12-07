@@ -416,6 +416,79 @@ def sparql_rows(get, q, sleep):
     raise RuntimeError("응답 없음")
 
 
+# ── EU 집행위 무역총국 소식(12-08) ────────────────────────────────────
+# 출판청(Cellar) 관보 적재가 12-04부터 멈춰 12-04 관보 규정을 못 봤다. 무역총국 소식 화면(policy.trade.ec.europa.eu/news_en, robots.txt는
+# 소식을 막지 않음)은 확정·잠정 관세·세이프가드·조사 개시를 그날 영어로 알린다(12-04 「Commission imposes duties on unfairly subsidised imports
+# of lightweight thermal paper」, 11-24 하이브리드차 세이프가드 잠정 쿼터, 11-16 냉연 반덤핑 확정). 첫 화면(최근 10건) 하나만 읽는다.
+# 무역구제 낱말이 든 소식 가운데 출입 업종 품목·한국이 든 것은 B, 나머지는 C. 첫 실행은 기준선. 관보 규정 본문·세율은 따로(이 소식은 요약).
+DG_NEWS = "https://policy.trade.ec.europa.eu/news_en"
+DG_SITE = "https://policy.trade.ec.europa.eu"
+DG_TD = re.compile(r"anti-dumping|dumped|countervailing|anti-subsidy|subsidised|subsidized|safeguard|import quotas?|duties on|trade defence", re.I)
+DG_MONTHS = {m: i for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], 1)}
+DATE_TXT = re.compile(r"\b(\d{1,2}) (January|February|March|April|May|June|July|August|September|October|November|December) (20\d{2})\b")
+
+
+def dg_items(html_text):
+    """무역총국 소식 첫 화면 → [{url, title, date, type, summary}] — 'news/…' 링크마다 앞쪽 가장 가까운 날짜·종류와 뒤쪽 첫 문단."""
+    out, seen = [], set()
+    for m in re.finditer(r'<a\b[^>]*href="((?:https://policy\.trade\.ec\.europa\.eu)?/news/[^"#?]+)"[^>]*>(.*?)</a>', html_text or "", re.S | re.I):
+        href = m.group(1) if m.group(1).startswith("http") else DG_SITE + m.group(1)
+        title = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", m.group(2)))).strip()
+        if href in seen or len(title) < 15:
+            continue
+        before = re.sub(r"<[^>]+>", " ", html_text[max(0, m.start() - 1500):m.start()])
+        after = html_text[m.end():m.end() + 2000]
+        dates = DATE_TXT.findall(before)
+        if not dates:
+            continue                       # 날짜 없는 링크(메뉴·관련 글)는 목록 항목이 아니다
+        d, mo, y = dates[-1]
+        kinds = re.findall(r"(News article|Press release|News announcement|Statement|Speech|General publications|Supplementary information)", before)
+        para = re.search(r"<p[^>]*>(.*?)</p>", after, re.S | re.I)
+        summary = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", para.group(1)))).strip() if para else ""
+        seen.add(href)
+        out.append({"url": href, "title": title[:300], "date": f"{y}-{DG_MONTHS[mo]:02d}-{int(d):02d}", "type": kinds[-1] if kinds else "",
+                    "summary": summary[:400]})
+    return out
+
+
+def dg_product(title):
+    m = re.search(r"imports? (?:into the EU )?of (.+?)(?: from | originating |$)", title or "", re.I)
+    return re.sub(r"^(?:certain|unfairly subsidised|dumped)\s+", "", m.group(1).strip(), flags=re.I)[:160] if m else ""
+
+
+def dg_news_run(get, now, prev, stamp):
+    """(소식 목록 — 무역구제 낱말 든 것, 새 소식 이벤트, 오류)."""
+    first = "dgNews" not in (prev or {})
+    old = {x["url"]: x for x in (prev or {}).get("dgNews") or [] if isinstance(x, dict) and x.get("url")}
+    try:
+        r = get(DG_NEWS, headers=UA, timeout=40)
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        items = dg_items(r.text)
+    except Exception as e:  # noqa: BLE001
+        return list(old.values()), [], f"집행위 소식 {type(e).__name__ if not str(e).startswith('HTTP') else str(e)}"
+    if not items:
+        return list(old.values()), [], "집행위 소식 목록 꼴 아님(링크·날짜를 못 읽음)"
+    events = []
+    for it in items:
+        if not DG_TD.search(f"{it['title']} {it['summary']}") or it["url"] in old:
+            continue
+        both = f"{it['title']} {it['summary']}"
+        korea, beat, sg = bool(KOREA.search(both)), bool(BEAT_PRODUCT.search(both)), bool(SAFEGUARD.search(both))
+        rec = {**it, "korea": korea, "beat": beat, "safeguard": sg, "product": dg_product(it["title"]), "firstSeen": stamp, "baseline": first}
+        old[it["url"]] = rec
+        if first:
+            continue
+        events.append({"id": "eunews:" + it["url"].rsplit("/", 1)[-1][:120], "kind": "EU 집행위 무역 소식", "tier": "B" if (korea or beat) else "C",
+                       "company": "", "companies": [], "product": rec["product"], "korea": korea, **({"safeguard": True} if sg else {}),
+                       "date": it["date"], "url": it["url"], "detectedAt": stamp,
+                       "text": f"EU 집행위 무역총국 소식({it['type'] or '소식'} {it['date']}): 「{it['title']}」" + (f" — {it['summary'][:240]}" if it["summary"] else "")
+                               + " (관보 규정 본문·업체별 세율은 관보 원문 — 출판청 적재가 늦으면 이 소식이 먼저)"})
+    keep_from = (now.date() - dt.timedelta(days=60)).isoformat()
+    kept = sorted((x for x in old.values() if (x.get("date") or "") >= keep_from), key=lambda x: (x.get("date") or "", x["url"]), reverse=True)[:40]
+    return kept, events, None
+
+
 def keep_history(title):
     """긴 목록(판정 일정)에 남길 문서 — 제목에 한국, 세이프가드, 또는 출입처 해외 공장 품목의 다른 나라산(원산지가 적힌) 문서(12-08)."""
     return bool(KOREA.search(title or "") or SAFEGUARD.search(title or "") or (THIRD_PRODUCT.search(title or "") and origins_of(title)))
@@ -1137,7 +1210,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, fast=False):
         check.update(status="partial", error="; ".join(errors[:3]))
     mergers, mevents, merr = mergers_run(get, now, prev, stamp, sleep)
     cbam, cevents, cerr = cbam_run(get, now, prev, stamp, sleep)
-    mevents = mevents + cevents
+    dg_news, nevents, nerr = dg_news_run(get, now, prev, stamp)
+    mevents = mevents + cevents + nevents
     if cerr:
         errors.append(cerr)
         check.update(status="partial", error="; ".join(errors[:3]))
@@ -1149,6 +1223,9 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, fast=False):
     if merr:
         errors.append(merr)
         check.update(status="partial", error="; ".join(errors[:3]))
+    if nerr:
+        errors.append(nerr)
+        check.update(status="partial", error="; ".join(errors[:3]))
     keep_from = (now.date() - dt.timedelta(days=KEEP_DAYS)).isoformat()
     kept = sorted((r for r in recs.values() if (r.get("date") or "") >= keep_from), key=lambda r: (r.get("date") or "", r.get("celex")), reverse=True)[:MAX_RECORDS]
     for r in kept:
@@ -1158,7 +1235,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, fast=False):
         fast_state["fastDocs"] = [d for d in extra if d["celex"] not in set(seen)][-50:]   # 본문이 아직 없던 것 — 다음 실행에 다시 더한다
     return {"schema": SCHEMA, "generatedAt": stamp, "status": check["status"], "checks": [check], "baselineAt": prev.get("baselineAt") or stamp, "kindRules": KIND_RULES,
             **fast_state, "seen": seen[-800:], "records": kept, "events": events[-60:], "fresh": fresh, "skipped": skipped,
-            "history": history[-400:], "historyAt": history_at, "historyV": HISTORY_V, "proceedings": procs, "mergers": mergers, "cbam": cbam, "cbamDays": CBAM_DAYS,
+            "history": history[-400:], "historyAt": history_at, "historyV": HISTORY_V, "proceedings": procs, "mergers": mergers, "cbam": cbam, "cbamDays": CBAM_DAYS, "dgNews": dg_news, **({"dgNewsError": nerr} if nerr else {}),
             "rules": ["EU 관보의 무역구제 규정·공고(유럽연합 출판청 목록, 최근 21일). 제목에 Korea가 든 출입 업종 품목과, 본문에 출입처 이름이 나온 확정·잠정 관세 규정만.",
                       "출입처 해외 법인(포스코 베트남 등)이 수출자로 나온 규정은 그 나라산 조치다 — 한국산 조치가 아니다.",
                       "세율은 본문 제1조에서 출입처 이름 뒤 첫 % 값을 자동으로 읽은 것 — 기사 전 원문 표 대조. 첫 실행은 기준선.",
@@ -1200,7 +1277,9 @@ def main():
              f" · 식별자 앞붙이(항목 수) {((f.get('diag') or {}).get('ids') or {}).get('prefixes')} · CELEX 없는 항목 {((f.get('diag') or {}).get('ids') or {}).get('noCelex')}"
              f" · 식별자 꼴 {((f.get('diag') or {}).get('ids') or {}).get('shapes')} · UPDATE 한 쪽 {(f.get('diag') or {}).get('update')}"
              + (f"({f['error']})" if f.get("error") else "") if f else "")
-          + f" · CBAM 목록 {len(doc.get('cbam') or [])}건(채택일 최근 {doc.get('cbamDays')}일 창, 이번 새 알림 {sum(1 for e in doc.get('events') or [] if e.get('cbam') and e.get('detectedAt') == doc.get('generatedAt'))})")
+          + f" · CBAM 목록 {len(doc.get('cbam') or [])}건(채택일 최근 {doc.get('cbamDays')}일 창, 이번 새 알림 {sum(1 for e in doc.get('events') or [] if e.get('cbam') and e.get('detectedAt') == doc.get('generatedAt'))})"
+          + f" · 집행위 무역 소식(무역구제) {len(doc.get('dgNews') or [])}건(이번 새 {sum(1 for e in doc.get('events') or [] if str(e.get('id', '')).startswith('eunews:') and e.get('detectedAt') == doc.get('generatedAt'))})"
+          + (f"({doc['dgNewsError']})" if doc.get("dgNewsError") else ""))
     if a.dry_run or not token:
         if not token and not a.dry_run:
             print("::warning title=eu-trade-defence-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")

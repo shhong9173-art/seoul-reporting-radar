@@ -2431,7 +2431,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       check: e.cbam ? hint('EU', ['CBAM'], [], [], [], ['CBAM', '탄소국경조정'])
         : (e.companies ?? []).length ? hint(e.companies[0], ['EU', word], [], pk?.words ?? [], [], pk?.words ?? [])
         : e.korea && pk ? hint(pk.ko.replace(/\(.*?\)/g, ''), ['EU', word], [], ['한국'], [], [])
-          : e.safeguard && pk ? hint(pk.ko.replace(/\(.*?\)/g, ''), ['EU', word]) : undefined });
+          // 12-08 집행위 무역총국 소식(eunews:): 한국이 없어도 출입 업종 품목이면 품목 + EU + 조치로 대조
+          : (e.safeguard || String(e.id ?? '').startsWith('eunews:')) && pk ? hint(pk.ko.replace(/\(.*?\)/g, ''), ['EU', word]) : undefined });
   }
   for (const x of docs['ustr-comments']?.items ?? []) {
     if (x.baseline || !recent(x.firstSeen)) continue;
