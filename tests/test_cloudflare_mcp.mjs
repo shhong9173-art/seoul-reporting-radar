@@ -5587,6 +5587,32 @@ test('정기보고서 숨은 대목(kr-report-notes): radar_today B — 매각·
   assert.match((await call('kr_signals', { section: 'report' }, none)).text, /\[정기보고서 숨은 대목\(보고기간 후 사건·제재·소송\)\] 아직 수집 전 — 미확인\(평일 06:40·13:10·18:10·19:40·21:10, 토 09:40\)/);
 });
 
+test('정기보고서 타법인 출자 현황(kr-report-notes invdrop·invnew·invexit, 12-07): 기준선은 화면에만, 새 보고서는 radar_today B, 표 줄 그대로', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const doc = { schema: 'kr_report_notes/v1', generatedAt: now, status: 'complete', period: { year: 2026, report: '11014', label: '2026년 3분기(9-30 기준)' },
+    checks: [{ source: '고려아연', status: 'ok', returned: 0 }], companies: { 고려아연: { period: '202611014', status: 'ok', omitted: [], nobase: [], missing: [], new: {} } },
+    summary: { companies: 39, read: 39, waiting: 0, failed: 0, docsRead: 0, newLines: {} },
+    investChecks: [{ source: '고려아연', status: 'ok', rows: 40, found: { invdrop: 1 } }, { source: '기아', status: 'ok', rows: 0, found: {}, note: '출자 현황 없음(분기보고서는 생략하는 회사가 많다 — 0건이 아니라 표 없음)' }],
+    events: [{ id: 'rptnote:00102858:202611014:invdrop', kind: '출자 법인 장부가 감액(평가손실)', company: '고려아연', tier: 'B', baseline: true, late: true,
+      url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261114000555', detectedAt: now, filed: '20261114', period: '2026년 3분기(9-30 기준)', source: '타법인 출자 현황(OpenDART)',
+      lines: ['〔타이드스퀘어(주)〕 장부가 기초 300,000 → 기말 3,000 · 평가손익 -297,000 · 기말 지분율 26.30% · 출자목적 단순투자'],
+      text: '고려아연 2026년 3분기(9-30 기준) 보고서 타법인 출자 현황의 출자 법인 장부가 감액(평가손실) 1곳 — 〔타이드스퀘어(주)〕 장부가 기초 300,000 → 기말 3,000' },
+      { id: 'rptnote:00164788:202611014:invnew', kind: '올해 새 출자', company: '현대모비스', tier: 'B', late: false,
+        url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261206000777', detectedAt: now, filed: '20261206', period: '2026년 3분기(9-30 기준)', source: '타법인 출자 현황(OpenDART)',
+        lines: ['〔Newco Robotics Inc.〕 장부가 기초 - → 기말 50,000 · 취득·처분 50,000 · 출자목적 단순투자 · 최초 취득 2026.07.01'],
+        text: '현대모비스 2026년 3분기(9-30 기준) 보고서 타법인 출자 현황의 올해 새 출자 1곳 — 〔Newco Robotics Inc.〕 장부가 기초 - → 기말 50,000' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-report-notes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('radar_today', {}, opts)).text;
+  assert.doesNotMatch(t, /타이드스퀘어/);                             // 기준선은 오늘의 레이더에 안 올림
+  assert.match(t, /현대모비스 2026년 3분기\(9-30 기준\) 보고서\(접수 12-06\) 타법인 출자 현황의 올해 새 출자 1곳: 「〔Newco Robotics Inc\.〕 장부가 기초 - → 기말 50,000[^」]*」 \(표 값 그대로 — 단위는 보고서 표 머리/);
+  const s = (await call('kr_signals', { section: 'report' }, opts)).text;
+  assert.match(s, /범위: 타법인 출자 현황\(장부가 감액·올해 새 출자·전량 정리 — 회사 출자 장부가 합의 0\.5%·0\.3% 넘는 것만\) 이번 조회 2곳 · 표 없음\(분기보고서 생략\) 1곳/);
+  assert.match(s, /- \[기준선\] B · [^\n]* · 고려아연 · 출자 법인 장부가 감액\(평가손실\) · 접수 2026-11-14 · 늦게 읽음\(알림 안 검\) · 접수 14일 지나 처음 읽음\(오늘의 레이더에 안 올림\)\n {3}표 줄: 〔타이드스퀘어\(주\)〕 장부가 기초 300,000 → 기말 3,000 · 평가손익 -297,000/);
+  assert.match(s, /읽는 법: 타법인 출자 현황 표 값 그대로\(단위는 보고서 표 머리/);
+});
+
 test('정기보고서 숨은 대목 11-17 넓힘: 보증·이해관계자 거래·수주는 화면(B)에만(11-18 취재 단서), 작성기준일 이후 매각 줄은 문서 알림(12-02), 표 줄 칸 이름 그대로', async () => {
   const opts = PRIVATE();
   const env = opts.env;

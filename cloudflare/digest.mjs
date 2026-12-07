@@ -1946,7 +1946,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   // 12-02 기자 결정: 매각예정·중단영업·보고기간 후 사건·작성기준일 이후 주요사항의 매각·철수 줄은 취재 단서 표시를 떼고 문서 알림(noteAlertable·docAlert)
   // late(감시 첫 실행·접수 이틀 뒤에 읽음)와 noteLines(새 줄 수)는 문서 알림 판단에 쓴다(docAlert).
   for (const e of docs['kr-report-notes']?.events ?? []) {
-    if (e.tier !== 'B' || !recent(e.detectedAt)) continue;
+    // 12-07 타법인 출자 현황(장부가 감액·새 출자·전량 정리): 접수 14일보다 오래된 보고서를 처음 읽은 것은 기준선(화면에만)
+    if (e.tier !== 'B' || !recent(e.detectedAt) || e.baseline) continue;
     const lines = (e.lines ?? []).map(String).filter((l) => !l.startsWith('…'));
     if (!lines.length) continue;
     const more = (e.lines ?? []).map(String).find((l) => l.startsWith('…'));
@@ -1961,11 +1962,17 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       noteRoutine: ['보고기간 후 사건', '작성기준일 이후 주요사항'].includes(e.kind)
         ? !lines.some((l) => NOTE_DEAL.test(l) && !/자기\s*주식|자사주/.test(l))
         : lines.every((l) => l.startsWith('〔앞 보고서에도 있던 건') && !NOTE_OUTCOME.test(l.slice(-130))),
-      fact: `${e.company} ${e.period ?? ''} 보고서${filed ? `(접수 ${filed})` : ''}에 앞 보고서에 없던 ${e.kind} ${lines.length}줄${more ? `(${more.replace(/^…\s*/, '')} 더)` : ''}: `
+      // 12-07 타법인 출자 현황(rptnote:…:inv…): 한 보고서 표의 기초·기말 값 — '앞 보고서에 없던 줄'이 아니다
+      fact: /^rptnote:[^:]+:[^:]+:inv/.test(String(e.id ?? ''))
+        ? `${e.company} ${e.period ?? ''} 보고서${filed ? `(접수 ${filed})` : ''} 타법인 출자 현황의 ${e.kind} ${lines.length}곳${more ? `(${more.replace(/^…\s*/, '')} 더)` : ''}: `
+          + `${lines.slice(0, 2).map((l) => `「${l.slice(0, 220)}」`).join(' / ')}${lines.length > 2 ? ' …' : ''}`
+          + ` (표 값 그대로 — 단위는 보고서 표 머리. 감액·정리 사유와 영향은 원문 주석·회사 확인${e.late ? ' · 접수 뒤 늦게 읽음' : ''})`
+        : `${e.company} ${e.period ?? ''} 보고서${filed ? `(접수 ${filed})` : ''}에 앞 보고서에 없던 ${e.kind} ${lines.length}줄${more ? `(${more.replace(/^…\s*/, '')} 더)` : ''}: `
         + `${lines.slice(0, 2).map((l) => `「${l.slice(0, 220)}」`).join(' / ')}${lines.length > 2 ? ' …' : ''}`
         + ` (자동 비교 — 서식이 바뀌면 옛 줄이 새 줄로 보일 수 있고, 사건 자체는 앞서 보도됐을 수 있다. 시점·금액·사유는 원문·회사 확인${e.late ? ' · 접수 뒤 늦게 읽음' : ''})`,
       check: hint(e.company, words.length ? words : ({ 제재: ['제재'], 소송: ['소송'], '보고기간 후 사건': ['매각'], '작성기준일 이후 주요사항': ['매각'], '매각예정·중단영업': ['매각'],
-        '이행보증·자금보충': ['보증'], '이해관계자 거래(출자·처분)': ['출자'], 수주: ['수주'] }[e.kind] ?? ['자회사'])) };
+        '이행보증·자금보충': ['보증'], '이해관계자 거래(출자·처분)': ['출자'], 수주: ['수주'],
+        '출자 법인 장부가 감액(평가손실)': ['지분', '손상'], '올해 새 출자': ['지분', '투자'], '출자 전량 정리(매각·청산 등)': ['지분', '매각'] }[e.kind] ?? ['자회사'])) };
     push('B', W['kr-report-notes'], noteAlertable(y) ? { ...y, lead: false } : y);   // push는 x의 lead가 앞선다
   }
 

@@ -425,5 +425,80 @@ class Notes(unittest.TestCase):
         self.assertTrue(again["events"])
 
 
+
+# 12-07 타법인 출자 현황(otrCprInvstmntSttus) 줄 — 필드 이름은 OpenDART 개발 가이드(정기보고서 주요정보 '타법인 출자 현황')
+def inv_row(name, base, end, evl="-", dsp="-", rate="10.00", purpose="단순투자", first="2021.03.15"):
+    return {"rcept_no": "20261113000111", "corp_cls": "Y", "corp_code": "00159616", "corp_name": "두산에너빌리티", "inv_prm": name,
+            "frst_acqs_de": first, "invstmnt_purps": purpose, "frst_acqs_amount": "1,000", "bsis_blce_qy": "100", "bsis_blce_qota_rt": rate,
+            "bsis_blce_acntbk_amount": base, "incrs_dcrs_acqs_dsps_qy": "-", "incrs_dcrs_acqs_dsps_amount": dsp, "incrs_dcrs_evl_lstmn": evl,
+            "trmend_blce_qy": "100", "trmend_blce_qota_rt": rate, "trmend_blce_acntbk_amount": end,
+            "recent_bsns_year_fnnr_sttus_tot_assets": "5,000", "recent_bsns_year_fnnr_sttus_thstrm_ntpf": "-1,200"}
+
+
+INV_ROWS = [inv_row("두산밥캣", "3,000,000", "3,000,000", rate="46.06", purpose="경영참여"),
+            inv_row("타이드스퀘어(주)", "300,000", "3,000", evl="-297,000"),                           # 고려아연 타이드스퀘어 꼴(12-02 블로터)
+            inv_row("작은스타트업", "4,000", "1,000", evl="-3,000"),                                    # 감액이 커도 회사 합의 0.5% 미만 — 뺌
+            inv_row("Envisics, Inc.", "96,870", "96,870"),                                                # 감액 없음 — 뺌
+            inv_row("Newco Robotics Inc.", "-", "50,000", dsp="50,000", first="2026.07.01"),            # 올해 새 출자
+            inv_row("옛합작사", "40,000", "-", dsp="-40,000"),                                            # 전량 정리
+            {"inv_prm": "합 계", "bsis_blce_acntbk_amount": "3,440,870", "trmend_blce_acntbk_amount": "3,199,870"}]
+
+
+class Invest(unittest.TestCase):
+    def test_changes_relative_to_company_total(self):
+        got = n.invest_changes(INV_ROWS)
+        self.assertEqual(sorted(got), ["invdrop", "invexit", "invnew"])
+        self.assertEqual(got["invdrop"], ["〔타이드스퀘어(주)〕 장부가 기초 300,000 → 기말 3,000 · 평가손익 -297,000 · 기말 지분율 10.00% · 출자목적 단순투자 · 최초 취득 2021.03.15 · 피출자 법인 최근 당기순손익 -1,200"])
+        self.assertTrue(got["invnew"][0].startswith("〔Newco Robotics Inc.〕 장부가 기초 - → 기말 50,000 · 취득·처분 50,000"))
+        self.assertTrue(got["invexit"][0].startswith("〔옛합작사〕 장부가 기초 40,000 → 기말 - · 취득·처분 -40,000"))
+        self.assertEqual((n.inv_num("(1,234)"), n.inv_num("△5"), n.inv_num("-"), n.inv_num("1,000.5")), (-1234.0, -5.0, None, 1000.5))
+
+    def run_inv(self, previous=None, lists=None, inv=None, calls=None, now=NOW, year=2026, report="11014"):
+        lists = lists or {"00159616": [{"report_nm": "분기보고서 (2026.09)", "rcept_no": "20261113000111", "rcept_dt": "20261113"},
+                                        {"report_nm": "반기보고서 (2026.06)", "rcept_no": "20260814000222", "rcept_dt": "20260814"}]}
+
+        def get(url, params=None, headers=None, timeout=None):
+            if calls is not None:
+                calls.append(url.rsplit("/", 1)[1])
+            if url.endswith("/list.json"):
+                return R(body={"status": "000", "list": lists[params["corp_code"]]})
+            if url.endswith("/document.xml"):
+                return R(content=zipped({"20261113000111": Q3, "20260814000222": H1}.get(params["rcept_no"], Q3)))
+            if url.endswith("/" + n.INVEST_API):
+                self.assertEqual((params["bsns_year"], params["reprt_code"]), (str(year), report))
+                return R(body={"status": "000", "list": inv if inv is not None else INV_ROWS})
+            raise AssertionError(url)
+        return n.run("k", now=now, year=year, report=report, previous=previous, get=get, sleep=lambda s: None,
+                     registry={"companies": {"두산에너빌리티": {"corp_code": "00159616"}}}, table={}, only=["두산에너빌리티"], invest=True)
+
+    def test_events_baseline_for_old_reports_and_no_second_call(self):
+        now = dt.datetime(2026, 12, 7, 18, 10, tzinfo=KST)                  # 3분기보고서 접수 11-13 — 24일 지남
+        calls = []
+        doc = self.run_inv(calls=calls, now=now)
+        inv = {e["id"]: e for e in doc["events"] if ":inv" in e["id"]}
+        self.assertEqual(sorted(inv), ["rptnote:00159616:202611014:invdrop", "rptnote:00159616:202611014:invexit", "rptnote:00159616:202611014:invnew"])
+        drop = inv["rptnote:00159616:202611014:invdrop"]
+        self.assertEqual((drop["kind"], drop["tier"], drop["baseline"], drop["late"]), ("출자 법인 장부가 감액(평가손실)", "B", True, True))
+        self.assertIn("타법인 출자 현황의 출자 법인 장부가 감액(평가손실) 1곳 — 〔타이드스퀘어(주)〕", drop["text"])
+        self.assertEqual(doc["investChecks"], [{"source": "두산에너빌리티", "status": "ok", "rows": 7, "found": {"invdrop": 1, "invnew": 1, "invexit": 1}}])
+        self.assertEqual(calls.count(n.INVEST_API), 1)
+        calls.clear()
+        again = self.run_inv(previous=doc, calls=calls, now=now + dt.timedelta(hours=3))
+        self.assertEqual(calls.count(n.INVEST_API), 0)                          # 같은 접수번호면 다시 안 묻는다
+        self.assertEqual(sorted(e["id"] for e in again["events"] if ":inv" in e["id"]), sorted(inv))
+        self.assertEqual({e["detectedAt"] for e in again["events"] if ":inv" in e["id"]}, {drop["detectedAt"]})
+
+    def test_fresh_annual_report_is_not_baseline_and_quarterly_without_table_is_noted(self):
+        lists = {"00159616": [{"report_nm": "사업보고서 (2026.12)", "rcept_no": "20270318000333", "rcept_dt": "20270318"},
+                              {"report_nm": "분기보고서 (2026.09)", "rcept_no": "20261113000111", "rcept_dt": "20261113"}]}
+        doc = self.run_inv(lists=lists, now=dt.datetime(2027, 3, 19, 6, 40, tzinfo=KST), year=2026, report="11011")
+        drop = next(e for e in doc["events"] if e["id"].endswith(":invdrop"))
+        self.assertNotIn("baseline", drop)
+        self.assertNotIn("late", drop)                                          # 접수 다음 날 — 알림 대상
+        empty = self.run_inv(inv=[], now=dt.datetime(2026, 11, 14, 7, 0, tzinfo=KST))
+        self.assertFalse([e for e in empty["events"] if ":inv" in e["id"]])
+        self.assertEqual(empty["investChecks"][0]["found"], {})
+
+
 if __name__ == "__main__":
     unittest.main()
