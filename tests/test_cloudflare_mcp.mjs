@@ -7231,7 +7231,8 @@ test('us_litigation and the radar item name the same beat company\'s earlier CIT
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=168', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: new Date('2026-12-07T09:00:00+09:00') })).json();
   const it = items.items.find((x) => x.id === 'cl:75320567');
   assert.ok(it, 'CIT 접수 항목');
-  assert.match(it.fact, /· 같은 출입처의 앞선 국제무역법원 접수\(저장 120일 안\): 10-23 1:26-cv-04742 [^·]*\(같은 원고\)/);
+  assert.match(it.fact, /「Hyundai Steel Pipe Co\., Ltd\. v\. United States」 접수 · 앞선 국제무역법원 접수\(같은 출입처, 저장 120일 안\): 10-23 1:26-cv-04742\(같은 원고\) — 기존 기사가 앞선 사건을 다뤘을 수 있음/);
+  assert.ok(it.fact.indexOf('앞선 국제무역법원 접수') < 420);   // 단독 데스크가 글을 420자에서 자른다
 });
 
 test('weekday watches are not stale over the weekend (11-01: 미국 소송·ITC 37시간 전 경고 on a Sunday)', async () => {
