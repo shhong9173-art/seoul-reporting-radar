@@ -7121,6 +7121,26 @@ test('overseas registry: a beat company\'s UK investee entering administration i
   assert.equal(watchByPrefix('ch:16000001'), '해외 법인 등기(영국)');
 });
 
+test('overseas registry: an investee renamed in administration (E REALISATIONS 2026 LTD. ← ENVISICS LTD.) shows its old name and is press-checked by it (12-07)', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const text = '현대모비스(출자 법인 ENVISICS, INC. · 지분 15%) 출자 법인과 이름이 같은 영국 법인 E REALISATIONS 2026 LTD.(09958534, 옛 이름 ENVISICS LTD.) — 법정관리인(administrator) 선임 통지(AM01) 2026-12-01';
+  const doc = { schema: 'overseas_registry/v1', generatedAt: '2026-10-26T06:00:00+09:00', status: 'complete', windowStart: '2025-10-26', rules: [], checks: [{ source: '영국 Companies House hyundai', status: 'ok', returned: 0, matched: 0 }],
+    companies: [], investeeRefreshed: '2026-10-26T06:00:00+09:00', investeeCounts: { listed: 1, matched: 1, none: 0, ambiguous: 0, pending: 0, base: 1 },
+    investeeChecks: [{ source: 'Companies House 출자 법인 상태', status: 'ok', watched: 1 }],
+    investees: [{ id: 'inv:envisics-base', name: 'ENVISICS', mode: 'base', match: 'exact', number: '09958534', title: 'E REALISATIONS 2026 LTD.', renamedFrom: 'ENVISICS LTD.',
+      status: 'administration', holders: [{ company: '현대모비스', stake: '15' }] }],
+    investeeEvents: [{ id: 'chinv:09958534:AM01e', number: '09958534', name: 'E REALISATIONS 2026 LTD.', renamedFrom: 'ENVISICS LTD.', companies: ['현대모비스'], kind: '서류', form: 'AM01',
+      tier: 'A', date: '2026-10-24', word: '법정관리', status: 'administration', mode: 'base', url: 'https://find-and-update.company-information.service.gov.uk/company/09958534/filing-history',
+      firstSeen: '2026-10-26T06:00:00+09:00', isNew: true, text }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/overseas-registry', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  assert.deepEqual(items.items.find((x) => x.id === 'chinv:09958534:AM01e').check.aka, ['ENVISICS']);   // 기사는 옛 이름(엔비직스)으로 쓴다
+  const t = (await call('partner_filings', { company: 'ENVISICS' }, opts)).text;
+  assert.match(t, /\n지켜보는 법인 1곳\('ENVISICS'\): E REALISATIONS 2026 LTD\.\(09958534, 옛 이름 ENVISICS LTD\.\) 법정관리 · 출자 현대모비스 · 본이름 일치\(출자 법인 ENVISICS\)/);
+  assert.match(t, /\(지금 정상 아닌 출자 법인 1곳 — 감시 시작 전부터의 상태 포함: E REALISATIONS 2026 LTD\.\(09958534, 옛 이름 ENVISICS LTD\.\) 법정관리 · 출자 현대모비스\)/);
+});
+
 test('kr_official: 환경영향평가 new stage of a beat project is A and listed in the tool', async () => {
   const opts = PRIVATE();
   const env = opts.env;

@@ -143,6 +143,44 @@ class Update(unittest.TestCase):
         self.assertEqual(ev["mode"], "base")
         self.assertEqual([c for c in fake.calls if c[0].endswith("/search/companies")][0][1]["q"], "ENVISICS")
 
+    def test_company_renamed_in_administration_is_found_by_its_previous_name_12_07(self):
+        # 12-07 3판 운영: 엔비직스 영국 운영 법인 ENVISICS LTD.(09958534)는 법정관리 뒤 'E REALISATIONS 2026 LTD.'로 이름이 바뀌어
+        # 지금 이름으로는 '못 찾음'이었다(Companies House 검색 화면: 'Matching previous names: ENVISICS LTD.').
+        fake = envisics_fake(dart={("00164788", "2026", "11012"): [dart_row("ENVISICS, INC.", stake="15", book="96,870", rcept="20260814004065")]},
+                             search={"ENVISICS": [{"title": "ENVISICS HOLDINGS LTD", "company_number": "09957955", "company_status": "administration"},
+                                                  {"title": "E REALISATIONS 2026 LTD.", "snippet": "ENVISICS LTD.", "company_number": "09958534",
+                                                   "company_status": "administration"}]},
+                             psc={"09958534": ["Envisics Holdings Ltd"]},
+                             profiles={"09958534": {"company_name": "E REALISATIONS 2026 LTD.", "company_status": "administration", "has_insolvency_history": True,
+                                                    "accounts": {"overdue": False}}},
+                             filings={"09958534": [{"transaction_id": "AM01e", "type": "AM01", "category": "insolvency", "date": "2026-12-01",
+                                                    "description": "liquidation-in-administration-appointment-of-administrator"}]},
+                             cases={})
+        doc = run(fake, corps=(MOBIS,))
+        [rec] = doc["investees"]
+        self.assertEqual((rec["mode"], rec["match"], rec["number"], rec["renamedFrom"], rec["status"]),
+                         ("base", "exact", "09958534", "ENVISICS LTD.", "administration"))   # 'ENVISICS HOLDINGS LTD'는 본이름이 다르다
+        [ev] = doc["investeeEvents"]
+        self.assertEqual(ev["renamedFrom"], "ENVISICS LTD.")
+        self.assertIn("영국 법인 E REALISATIONS 2026 LTD.(09958534, 옛 이름 ENVISICS LTD.) — 법정관리인(administrator) 선임 통지(AM01) 2026-12-01", ev["text"])
+        # 옛 이름이 같아도 지배 주주가 남의 계열이면 동명 남의 회사
+        fake2 = envisics_fake(dart={("00164788", "2026", "11012"): [dart_row("ENVISICS, INC.")]},
+                              search={"ENVISICS": [{"title": "X REALISATIONS LTD", "snippet": "ENVISICS LTD", "company_number": "1", "company_status": "liquidation"}]},
+                              psc={"1": ["John Smith"]})
+        self.assertEqual(run(fake2, corps=(MOBIS,))["investees"][0]["match"], "namesake")
+
+    def test_not_found_names_are_searched_again_once_under_new_rules(self):
+        fake = envisics_fake(dart={("00164788", "2026", "11012"): [dart_row("ENVISICS, INC.")]}, search={})
+        first = run(fake, corps=(MOBIS,))
+        self.assertEqual(first["investees"][0]["match"], "none")
+        old = {**first, "investees": [{**r, "searchV": 2} for r in first["investees"]]}   # 3판 전(옛 이름 안 봄)의 '못 찾음'
+        n = len([c for c in fake.calls if c[0].endswith("/search/companies")])
+        again = run(fake, previous=old, now=NOW + dt.timedelta(hours=1), corps=(MOBIS,))
+        self.assertEqual(len([c for c in fake.calls if c[0].endswith("/search/companies")]), n + 1)
+        self.assertEqual(again["investees"][0]["searchV"], ui.SEARCH_V)
+        run(fake, previous=again, now=NOW + dt.timedelta(hours=2), corps=(MOBIS,))
+        self.assertEqual(len([c for c in fake.calls if c[0].endswith("/search/companies")]), n + 1)   # 한 번만
+
     def test_base_namesakes_and_companies_dissolved_before_the_stake_are_not_watched_12_07(self):
         # 2판 운영: SUPERNAL LTD(해산 동명 법인 ↔ 현대차·기아·현대모비스의 미국 Supernal)·HMMI LTD 등이 '지금 정상 아닌 출자 법인'으로 떴다
         fake = envisics_fake(dart={("00164788", "2026", "11012"): [dart_row("Supernal, LLC"), dart_row("Tekion Corp"), dart_row("Audioburst Ltd.")]},

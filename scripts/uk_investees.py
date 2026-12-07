@@ -239,7 +239,10 @@ DEAD = ("dissolved", "converted-closed", "closed", "removed")
 # 12-07 2판 운영: 본이름으로 해산된 동명 법인을 잡았다 — SUPERNAL LTD(현대차·기아·현대모비스의 미국 Supernal ↔ 영국 해산 법인)·HMMI LTD·AMP UP LIMITED 등
 # '지금 정상 아닌 출자 법인' 11곳이 대부분 남의 회사였다. 본이름 찾기는 살아 있는 법인만, 그리고 지배 주주(PSC)에 본이름이나 출입처 영문 이름이 있어야
 # 같은 계열로 본다. 이름 그대로 찾기(영국식 이름)도 출자(최초 취득) 전에 이미 해산된 법인은 남의 회사다.
-SEARCH_V = 2
+# 12-07 3판 뒤: 법정관리에 들어간 영국 법인은 흔히 'OO REALISATIONS LTD'로 이름을 바꾼다 — 엔비직스 영국 운영 법인 ENVISICS LTD.(09958534)는
+# 'E REALISATIONS 2026 LTD.'가 돼 지금 이름으로는 못 찾았다(찾기 결과 '못 찾음'). Companies House 검색 결과의 옛 이름(snippet)도 맞춰 본다.
+# 규칙이 바뀌었으니 못 찾음·동명 여럿·동명 남의 회사도 한 번 다시 찾는다(SEARCH_V 3).
+SEARCH_V = 3
 BEAT_EN = re.compile(r"hyundai|\bkia\b|mobis|posco|hanwha|\blg\b|lotte|doosan|\bls\b|korea zinc|hankook|kumho|nexen|seah|\bsk\b|\bgs\b|\boci\b|taihan|kg ", re.I)
 
 
@@ -273,7 +276,9 @@ def find_uk(client, name, mode="exact", since=None):
     hits = []
     for x in d.get("items") or []:
         if not same(x.get("title")):
-            continue
+            if not (x.get("snippet") and same(x.get("snippet"))):
+                continue
+            x = {**x, "_renamedFrom": norm_space(x.get("snippet"))[:120]}   # 옛 이름이 같은 법인(지금 이름은 다름)
         ceased = _date(x.get("date_of_cessation"))
         if acq and ceased and ceased < acq:
             continue   # 출자 전에 이미 해산 — 남의 회사
@@ -285,7 +290,8 @@ def find_uk(client, name, mode="exact", since=None):
     if not pick:
         return {"match": "ambiguous" if hits else "none", "candidates": len(hits)}
     x = pick[0]
-    out = {"match": "exact", "number": str(x.get("company_number") or ""), "title": norm_space(x.get("title"))[:120]}
+    out = {"match": "exact", "number": str(x.get("company_number") or ""), "title": norm_space(x.get("title"))[:120],
+           **({"renamedFrom": x["_renamedFrom"]} if x.get("_renamedFrom") else {})}
     if mode == "base":
         rel = related_psc(client, out["number"], name)
         if rel is False:
@@ -376,7 +382,8 @@ def watch(client, rec, *, now, stamp):
         rec["watchedSince"] = stamp
     out = []
     for e in events:
-        out.append({"id": f"chinv:{number}:{e['txn']}", "number": number, "name": rec["title"], "companies": [show(h["company"]) for h in rec.get("holders") or []],
+        out.append({"id": f"chinv:{number}:{e['txn']}", "number": number, "name": rec["title"], **({"renamedFrom": rec["renamedFrom"]} if rec.get("renamedFrom") else {}),
+                    "companies": [show(h["company"]) for h in rec.get("holders") or []],
                     "holders": holders_text(rec), "kind": e["kind"], "form": e["form"], "formKo": e["formKo"], "tier": e["tier"], "date": e["date"],
                     "status": status, "statusKo": STATUS_KO.get(status, status), "case": case, "url": f"{SITE}{number}/filing-history",
                     "mode": rec.get("mode") or "exact", "firstSeen": stamp, "isNew": True})
@@ -396,7 +403,8 @@ def press_word(e):
 def event_text(e):
     """레이더 항목 글: 누가 출자한 어떤 영국 법인에 무슨 서류·상태가 나왔나."""
     base = e.get("mode") == "base"
-    return (f"{e['holders']} {'출자 법인과 이름이 같은 영국 법인' if base else '출자 영국 법인'} {e['name']}({e['number']}) — "
+    return (f"{e['holders']} {'출자 법인과 이름이 같은 영국 법인' if base else '출자 영국 법인'} {e['name']}({e['number']}"
+            f"{', 옛 이름 ' + e['renamedFrom'] if e.get('renamedFrom') else ''}) — "
             f"{e['formKo']}{f'({e['form']})' if e.get('form') else ''} {e['date']}"
             f"{' · 지금 상태 ' + e['statusKo'] if e.get('statusKo') and e.get('kind') == '서류' else ''}{' · ' + e['case'] if e.get('case') else ''}"
             + (" · 본이름 일치로 찾은 영국 법인(출자 법인의 자회사·관계사인지 등기 원문의 주주·임원으로 확인)" if base
@@ -427,7 +435,7 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
             return (rec.get("match") in ("none", "ambiguous", "namesake") and rec.get("searchMode", "exact") == (rec.get("mode") or "exact")
                     and (now - dt.datetime.fromisoformat(rec.get("searchedAt") or "2000-01-01T00:00:00+09:00")) >= dt.timedelta(days=RETRY_DAYS))
         # 찾기 규칙이 바뀐 뒤(SEARCH_V) 이미 맞춘 법인은 새 규칙으로 다시 본다(해산 동명 법인·남의 회사 걸러 내기)
-        recheck = lambda r: r.get("match") == "exact" and r.get("searchV") != SEARCH_V  # noqa: E731
+        recheck = lambda r: r.get("match") in ("exact", "none", "ambiguous", "namesake") and (r.get("searchV") or 1) < SEARCH_V  # noqa: E731
         todo = [r for r in recs if r.get("match") is None or stale(r) or recheck(r) or r.get("searchMode", "exact") != (r.get("mode") or "exact")]
         # 다시 볼 일치 먼저, 영국식 이름, 그다음 단순투자(스타트업 지분) — 한 실행 상한을 넘으면 나머지는 다음 실행
         todo.sort(key=lambda r: (not recheck(r), (r.get("mode") or "exact") != "exact",
@@ -438,7 +446,8 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
             try:
                 got = find_uk(client, rec["name"], rec.get("mode") or "exact", since)
                 if got.get("match") != "exact" or got.get("number") != rec.get("number"):
-                    for k in ("number", "title", "status", "statusDetail", "insolvency", "accountsOverdue", "seen", "watchedSince", "case", "pscUnchecked", "checkedAt", "error"):
+                    for k in ("number", "title", "status", "statusDetail", "insolvency", "accountsOverdue", "seen", "watchedSince", "case", "pscUnchecked", "checkedAt", "error",
+                              "renamedFrom"):
                         rec.pop(k, None)   # 다른 법인(또는 남의 회사)으로 바뀌면 지켜보던 기록을 버린다
                 rec.update(got, searchedAt=stamp, searchMode=rec.get("mode") or "exact", searchV=SEARCH_V)
             except Exception as e:  # noqa: BLE001
