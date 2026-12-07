@@ -201,7 +201,7 @@ class Run(unittest.TestCase):
     def test_unread_notice_is_tried_again(self):
         pages = site(li("64eeb9fe1fb948c0a3c4e326421eea08", PPS_T, "2026-11-30"), details={"64eeb9fe1fb948c0a3c4e326421eea08": TimeoutError("t")})
         doc = w.run(NOW, None, get=fake(pages), sleep=lambda s: None)
-        self.assertEqual((doc["status"], doc["seen"], doc["checks"][0]["detailPending"]), ("partial", [], 1))
+        self.assertEqual((doc["status"], doc["checks"][0]["status"], doc["seen"], doc["checks"][0]["detailPending"]), ("partial", "partial", [], 1))
         pages[w.SITE + ART + "art_64eeb9fe1fb948c0a3c4e326421eea08.html"] = PPS
         again = w.run(NOW + dt.timedelta(hours=5), doc, get=fake(pages), sleep=lambda s: None)
         self.assertEqual(again["fresh"], 1)   # 첫 목록이어도 발문일 14일 안

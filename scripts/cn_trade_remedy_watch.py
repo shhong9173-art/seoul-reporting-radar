@@ -397,6 +397,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay_token=None, rel
     pending = len([x for x in todo if x["url"] not in seen])
     if errors:
         check["detailErrors"] = errors[:3]
+        check["status"] = "partial"   # 12-07 첫 실행: 공고 하나를 못 읽었는데 점검 줄은 ok로 남아 화면에 '원천 ok'
     check["detailPending"] = pending
     if relayed:
         check["relayed"] = len(relayed)   # 직접 연결이 안 돼 중계로 읽은 요청 수(robots.txt 포함)
