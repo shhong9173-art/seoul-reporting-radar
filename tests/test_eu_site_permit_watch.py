@@ -98,8 +98,47 @@ Navrhovateľ Modrica s.r.o., Žilina IČO: 11 111 111
 """
 
 
-def fake(pages, pdfs=None, fail=()):
+# 12-07 체코 IS EIA 목록·상세 꼴(브라우저로 본 실제 HTML 그대로 줄인 것)
+def cz_row(code, name, authority, last, state, cat="II/34"):
+    return (f'<tr>\n\t<td style="font-weight: bold;">{code}</td>\n\t<td colspan="6" style="width: 100%; white-space: normal;">\n'
+            f'<div style="display: flex; flex-direction: column; gap: 0.2em;">\n<a href="/eiasea/detail/EIA_{code}?lang=en" target="_blank" >{name}</a>\n</div>\n</td>\n'
+            f'<td style="text-align: right;">\n</td>\n</tr>\n<tr>\n<td></td>\n<td><i>Competent authority:</i></td>\n<td>{authority}</td>\n'
+            f'<td><div style="width: 20px;"></div></td>\n<td style="text-align: right;"><i>Categorization:</i></td>\n<td style="font-weight: bold;">\n\t{cat}\n</td>\n'
+            f'<td style="width: 100%; text-align: right;"><i>Last change:</i></td>\n<td style="text-align: right;">{last}</td>\n</tr>\n<tr>\n<td></td>\n'
+            f'<td style="text-align: right;"><i>State of the project:</i></td>\n<td style="font-weight: bold;">{state}</td>\n</tr>\n'
+            f'<tr>\n<td colspan="8"><hr class="list-div" style="" /></td>\n</tr>\n')
+
+
+def cz_page(*rows):
+    return "<table>Records found: 23041 Page 1/2305\n" + "".join(rows) + "</table>"
+
+
+def cz_detail(code, name, developer, cin, places, authority, state, docs=()):
+    loc = "".join(f"<tr><td>Moravskoslezský kraj</td><td>Frýdek-Místek</td><td>{x}</td><td>{x}</td></tr>" for x in places)
+    rows = "".join(f'<tr>\n<td class="label">{label}:</td>\n<td class="value"><a class="entity_field" href="/eiasea/download/RUlB{i}/{f}" target="_blank">{f}</a>'
+                   f" ({size}) - {when}</td>\n</tr>\n" for i, (label, f, size, when) in enumerate(docs))
+    return (f'<table><tr>\n<td class="label">Code of the project:</td>\n<td class="value">{code}</td>\n</tr>\n'
+            f'<tr>\n<td class="label">Name of the project:</td>\n<td class="value" style="font-weight: bold;">{name}</td>\n</tr>\n'
+            f'<tr>\n<td class="label">State of the project:</td>\n<td class="value" style="font-weight: bold;">{state}</td>\n</tr>\n'
+            f'<tr>\n<td class="label">Categorization:</td>\n<td class="value">II/34</td>\n</tr>\n'
+            f'<tr>\n<td class="label">Location:</td>\n<td class="value">\n<table class="umisteni"><tr><th>Kraj</th><th>Okres</th><th>Obec</th><th>Katastr</th></tr>{loc}</table>\n</td>\n</tr>\n'
+            f'<tr>\n<td class="label">Competent authority:</td>\n<td class="value">{authority}</td>\n</tr>\n'
+            f'<tr>\n<td class="label">Developer:</td>\n<td class="value">{developer}</td>\n</tr>\n'
+            f'<tr>\n<td class="label">CIN of the developer:</td>\n<td class="value"><a href="http://wwwinfo.mfcr.cz/cgi-bin/ares/darv_bas.cgi?ico={cin}&xml=2" '
+            f'target="_blank" title="Výpis dat z registrů ARES">{cin}</a></td>\n</tr>\n'
+            f'<tr>\n<td colspan="2" style="font-weight: bold; text-align: center; background-color: #B2D83F;">NOTIFICATION</td>\n</tr>\n{rows}</table>')
+
+
+CZ_OTHER = cz_page(cz_row("MSK2492", "Výroba chemických přípravků Frenštát pod Radhoštěm", "Krajský úřad Moravskoslezského kraje", "03.12.2026 12:24", "Notification"))
+CZ_OTHER_DETAIL = cz_detail("MSK2492", "Výroba chemických přípravků Frenštát pod Radhoštěm", "RESTART Natural Plus s.r.o., Vlčnov 105, 742 31 Starý Jičín",
+                            "25820168", ["Frenštát pod Radhoštěm"], "Krajský úřad Moravskoslezského kraje", "Notification",
+                            [("Notification text", "MSK2492_oznameni.zip", "4514 kB", "03.12.2026 12:24:27")])
+
+
+def fake(pages, pdfs=None, fail=(), cz=None, czd=None):
     calls = []
+    cz = {1: CZ_OTHER} if cz is None else cz
+    czd = {"MSK2492": CZ_OTHER_DETAIL} if czd is None else czd
 
     def get(url, headers=None, timeout=None):
         calls.append(url)
@@ -107,8 +146,18 @@ def fake(pages, pdfs=None, fail=()):
             raise type("ConnectTimeout", (Exception,), {})("x")
         if url == w.SK_LIST:
             return pages if isinstance(pages, R) else R(text=pages)
+        if url.startswith(w.CZ_SITE + "/eiasea/view/"):
+            got = cz.get(int(url.split("?p=", 1)[1].split("&", 1)[0]), "")
+            return got if isinstance(got, R) else R(text=got)
+        if url.startswith(w.CZ_SITE + "/eiasea/detail/"):
+            got = czd.get(url.split("EIA_", 1)[1].split("?", 1)[0])
+            return R(status=404) if got is None else got if isinstance(got, R) else R(text=got)
         return R(content=(pdfs or {}).get(url.rsplit("/", 1)[1], "").encode("utf-8"))
     return get, calls
+
+
+def sk_calls(calls):
+    return [u for u in calls if "minv.sk" in u]
 
 
 def pdf_of(content):
@@ -199,7 +248,7 @@ class RunTest(unittest.TestCase):
         c = doc["checks"][0]
         self.assertEqual((doc["status"], c["listed"], c["new"]), ("ok", 7, 7))
         # 첫 실행: 게시일 14일 안(12-03·11-25)만 PDF를 받는다 — 옛 공고는 받지 않는다(맨 뒤 2026_1.pdf는 칸 읽기 시험 한 번)
-        self.assertEqual([u.rsplit("/", 1)[1] for u in calls[1:]], ["2026_15.pdf", "2026_089285_008.pdf", "2026_1.pdf"])
+        self.assertEqual([u.rsplit("/", 1)[1] for u in sk_calls(calls)[1:]], ["2026_15.pdf", "2026_089285_008.pdf", "2026_1.pdf"])
         self.assertEqual((c["read"], c["table"], c["proposer"], c["textless"]), (2, 1, 1, 1))   # 출입처 아닌 공고도 칸 읽기는 센다
         pb = doc["probe"]
         self.assertEqual((pb["status"], pb["table"], pb["company"], pb["matchedBy"], pb["pass"]), ("ok", True, "현대모비스", "신청인", True))
@@ -216,7 +265,7 @@ class RunTest(unittest.TestCase):
         page2 = link(BASE + "2026_16.pdf", "Oznámenie o zmene navrhovanej činnosti: „EPP – rozšírenie výroby“, zverejnené dňa 7.12.2026 (PDF, 120 kB)") + PAGE
         get, calls = fake(page2, {"2026_16.pdf": EPP_TEXT})
         doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=get, sleep=lambda s: None, pdf=pdf_of)
-        self.assertEqual([u.rsplit("/", 1)[1] for u in calls[1:]], ["2026_16.pdf"])   # 시험은 끝나 다시 안 받는다
+        self.assertEqual([u.rsplit("/", 1)[1] for u in sk_calls(calls)[1:]], ["2026_16.pdf"])   # 시험은 끝나 다시 안 받는다
         self.assertEqual(doc2["probe"], doc["probe"])
         self.assertEqual(len(doc2["events"]), 1)
         e = doc2["events"][0]
@@ -227,7 +276,7 @@ class RunTest(unittest.TestCase):
         # 셋째 실행: 같은 목록 → 새 PDF 없음, 이벤트 그대로
         get, calls = fake(page2)
         doc3 = w.run(NOW + dt.timedelta(days=2), doc2, get=get, sleep=lambda s: None, pdf=pdf_of)
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(sk_calls(calls)), 1)
         self.assertEqual(len(doc3["events"]), 1)
 
     def test_first_run_recent_beat_item_is_new(self):
@@ -273,10 +322,10 @@ class RunTest(unittest.TestCase):
         get, calls = fake(page, {f"n{i}.pdf": MODRICA for i in range(6)})
         sleeps = []
         doc = w.run(NOW, prev, get=get, sleep=sleeps.append, pdf=pdf_of)
-        self.assertEqual(len(calls), 1 + w.PDF_MAX)
+        self.assertEqual(len(sk_calls(calls)), 1 + w.PDF_MAX)
         self.assertEqual(doc["checks"][0]["deferred"], 6 - w.PDF_MAX)
         self.assertEqual(len(doc["seen"]), w.PDF_MAX)          # 못 읽은 줄은 다음 실행에
-        self.assertEqual(sleeps, [w.PAUSE] * (w.PDF_MAX - 1))
+        self.assertEqual(sleeps[:w.PDF_MAX - 1], [w.PAUSE] * (w.PDF_MAX - 1))
 
     def test_probe_retries_then_stops(self):
         prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "notices": [], "events": []}
@@ -299,15 +348,120 @@ class RunTest(unittest.TestCase):
         for page, err in ((R(status=403), "HTTP 403"), ("<html>점검 중</html>", "목록 0줄")):
             get, _ = fake(page)
             doc = w.run(NOW, prev, get=get, sleep=lambda s: None, pdf=pdf_of)
-            self.assertEqual(doc["status"], "failed")
+            self.assertEqual((doc["status"], doc["checks"][0]["status"], doc["checks"][1]["status"]), ("partial", "failed", "ok"))   # 체코는 따로
             self.assertIn(err, doc["checks"][0]["error"])
             self.assertEqual(doc["notices"], prev["notices"])
             self.assertEqual(doc["events"], prev["events"])
             self.assertEqual(doc["baselineAt"], prev["baselineAt"])
-        get, _ = fake(PAGE, fail=(w.SK_LIST,))
+        get, _ = fake(PAGE, fail=(w.SK_LIST, w.CZ_SITE))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None, pdf=pdf_of)
-        self.assertEqual((doc["status"], doc["checks"][0]["error"]), ("failed", "ConnectTimeout"))
+        self.assertEqual((doc["status"], doc["checks"][0]["error"], doc["checks"][1]["error"]), ("failed", "ConnectTimeout", "ConnectTimeout"))
         self.assertNotIn("baselineAt", doc)      # 실패한 실행으로 기준선을 잡지 않는다
+        self.assertNotIn("czBaselineAt", doc)
+
+
+
+HMMC = "Hyundai Motor Manufacturing Czech s.r.o., Průmyslová zóna Nošovice 7, 739 51 Nošovice"
+
+
+class CzechTest(unittest.TestCase):
+    PREV = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "notices": [], "events": [], "probe": {"status": "ok"}}
+
+    def page(self):
+        return cz_page(cz_row("MSK2510", "Rozšíření svařovny – výrobní závod Nošovice", "Krajský úřad Moravskoslezského kraje", "07.12.2026 09:12", "Notification"),
+                       cz_row("JHC1261", "BYTOVÉ DOMY - 4D U Vávrovských rybníků", "Krajský úřad Jihočeského kraje", "04.12.2026 14:05", "Screening and scoping procedure"),
+                       cz_row("ULK1410", "Sklad pneumatik Žatec", "Krajský úřad Ústeckého kraje", "04.12.2026 10:05", "Is not subject to further environmental impact assessment"))
+
+    def details(self):
+        return {"MSK2510": cz_detail("MSK2510", "Rozšíření svařovny – výrobní závod Nošovice", HMMC, "27773035", ["Nošovice", "Nižní Lhoty"],
+                                     "Krajský úřad Moravskoslezského kraje", "Notification",
+                                     [("Notification text", "MSK2510_oznameni.zip", "9120 kB", "07.12.2026 09:12:40"),
+                                      ("Notification information", "MSK2510_infOznam.pdf", "120 kB", "07.12.2026 09:12:41")]),
+                "JHC1261": cz_detail("JHC1261", "BYTOVÉ DOMY - 4D U Vávrovských rybníků", "Město Tábor, Žižkovo nám. 2, Tábor", "00253014", ["Tábor"],
+                                     "Krajský úřad Jihočeského kraje", "Screening and scoping procedure"),
+                "ULK1410": cz_detail("ULK1410", "Sklad pneumatik Žatec", "NEXEN TIRE EUROPE s.r.o., Průmyslová 2032, 438 01 Žatec", "24171549", ["Žatec"],
+                                     "Krajský úřad Ústeckého kraje", "Is not subject to further environmental impact assessment",
+                                     [("Conclusions", "ULK1410_zjistovaci.pdf", "300 kB", "04.12.2026 10:05:02")])}
+
+    def test_rows_and_detail(self):
+        rows = w.czech_rows(self.page())
+        self.assertEqual([(x["code"], x["lastChange"], x["state"]) for x in rows],
+                         [("MSK2510", "2026-12-07T09:12", "Notification"), ("JHC1261", "2026-12-04T14:05", "Screening and scoping procedure"),
+                          ("ULK1410", "2026-12-04T10:05", "Is not subject to further environmental impact assessment")])
+        self.assertEqual(rows[0]["authority"], "Krajský úřad Moravskoslezského kraje")
+        self.assertEqual(rows[1]["name"], "BYTOVÉ DOMY - 4D U Vávrovských rybníků")
+        d = w.czech_detail(self.details()["MSK2510"])
+        self.assertEqual((d["developer"], d["cin"], d["places"], d["state"]), (HMMC, "27773035", ["Nošovice", "Nižní Lhoty"], "Notification"))
+        self.assertEqual([(x["label"], x["file"], x["at"]) for x in d["docs"]],
+                         [("Notification text", "MSK2510_oznameni.zip", "2026-12-07T09:12"), ("Notification information", "MSK2510_infOznam.pdf", "2026-12-07T09:12")])
+
+    def test_run_beats_and_kinds(self):
+        get, calls = fake(PAGE, cz={1: self.page()}, czd=self.details())
+        doc = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)
+        z = doc["checks"][1]
+        self.assertEqual((z["status"], z["pages"], z["listed"], z["new"], z["read"], z["beat"]), ("ok", 1, 3, 3, 3, 2))
+        ev = {e["company"]: e for e in doc["events"] if e["id"].startswith("czeia:")}
+        self.assertEqual(set(ev), {"현대차", "넥센타이어"})
+        h = ev["현대차"]
+        self.assertEqual((h["tier"], h["country"], h["date"], h["notice"], h["id"]), ("A", "체코", "2026-12-07", "czeia:MSK2510", "czeia:MSK2510:2026-12-07T09:12"))
+        self.assertIn("사업 신고서(Oznámení) 공개", h["kind"])
+        self.assertIn("신청인(Developer) Hyundai Motor Manufacturing Czech", h["text"])
+        self.assertIn("장소 Nošovice, Nižní Lhoty", h["text"])
+        self.assertIn("새 문서 Notification text MSK2510_oznameni.zip(2026-12-07 09:12)", h["text"])
+        self.assertIn("허가·착공·투자 확정 아님", h["text"])
+        self.assertEqual((ev["넥센타이어"]["tier"], ev["넥센타이어"]["kind"]), ("B", "체코 공장 환경영향평가 전면 평가 안 함(선별 결론)"))
+        n = {x["id"]: x for x in doc["notices"]}
+        self.assertEqual((n["czeia:MSK2510"]["cin"], n["czeia:MSK2510"]["matchedBy"]), ("27773035", "신청인"))
+        self.assertNotIn("czeia:JHC1261", n)
+        # 다음 실행: 같은 목록 → 1쪽이 모두 본 변경이라 상세를 안 읽고 2쪽도 안 연다
+        get, calls = fake(PAGE, cz={1: self.page()}, czd=self.details())
+        doc2 = w.run(NOW + dt.timedelta(hours=24), doc, get=get, sleep=lambda s: None, pdf=pdf_of)
+        self.assertEqual([u for u in calls if "cenia" in u], [w.CZ_LIST.format(p=1)])
+        self.assertEqual(len([e for e in doc2["events"] if e["id"].startswith("czeia:")]), 2)
+        # 같은 사업의 새 단계(선별 결론) → 새 이벤트(B), 기록은 하나
+        later = cz_page(cz_row("MSK2510", "Rozšíření svařovny – výrobní závod Nošovice", "Krajský úřad Moravskoslezského kraje", "21.12.2026 11:00", "Is not subject to further environmental impact assessment"))
+        det = {"MSK2510": cz_detail("MSK2510", "Rozšíření svařovny – výrobní závod Nošovice", HMMC, "27773035", ["Nošovice"], "Krajský úřad Moravskoslezského kraje",
+                                    "Is not subject to further environmental impact assessment", [("Conclusions", "MSK2510_zjistovaci.pdf", "500 kB", "21.12.2026 11:00:10")])}
+        get, _ = fake(PAGE, cz={1: later}, czd=det)
+        doc3 = w.run(NOW + dt.timedelta(days=14), doc2, get=get, sleep=lambda s: None, pdf=pdf_of)
+        hm = sorted(e["id"] for e in doc3["events"] if e.get("notice") == "czeia:MSK2510")
+        self.assertEqual(hm, ["czeia:MSK2510:2026-12-07T09:12", "czeia:MSK2510:2026-12-21T11:00"])
+        self.assertEqual(len([x for x in doc3["notices"] if x["id"] == "czeia:MSK2510"]), 1)
+        self.assertEqual(next(x for x in doc3["notices"] if x["id"] == "czeia:MSK2510")["firstSeen"], doc["generatedAt"])
+
+    def test_paging_detail_failure_stale_and_affiliates(self):
+        p1 = cz_page(*[cz_row(f"STC{i}", f"Projekt {i}", "Krajský úřad Středočeského kraje", "06.12.2026 10:00", "Notification") for i in range(10)])
+        p2 = cz_page(cz_row("MSK2400", "Logistické centrum Nošovice", "Krajský úřad Moravskoslezského kraje", "05.11.2026 08:00", "Notification"),
+                     cz_row("MSK2401", "Hala Mošnov", "Krajský úřad Moravskoslezského kraje", "05.12.2026 08:00", "Notification"))
+        det = {f"STC{i}": cz_detail(f"STC{i}", f"Projekt {i}", "Obec X", "1", ["X"], "Krajský úřad Středočeského kraje", "Notification") for i in range(10)}
+        det["MSK2400"] = cz_detail("MSK2400", "Logistické centrum Nošovice", "Hyundai Glovis Czech Republic s.r.o., Nošovice", "2", ["Nošovice"],
+                                   "Krajský úřad Moravskoslezského kraje", "Notification")   # 계열사 — 출입처 아님
+        det["MSK2401"] = R(status=500)
+        get, calls = fake(PAGE, cz={1: p1, 2: p2}, czd=det)
+        doc = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)
+        z = doc["checks"][1]
+        self.assertEqual((z["pages"], z["listed"], z["new"], z["read"], z["errors"], z["beat"], z["status"]), (2, 12, 12, 11, 1, 0, "partial"))
+        self.assertIn("MSK2401", [u.split("EIA_")[1].split("?")[0] for u in calls if "/detail/" in u][:2])   # 출입처 마을·지역 줄을 먼저 읽는다
+        self.assertNotIn("MSK2401", doc["czSeen"])        # 못 읽은 상세는 다음 실행에 다시
+        self.assertEqual(doc["czSeen"]["MSK2400"], "2026-11-05T08:00")
+        # 14일 넘게 지난 변경이 처음 보인 출입처 사업 → 목록에만
+        old = cz_page(cz_row("MSK2399", "Lakovna Nošovice", "Krajský úřad Moravskoslezského kraje", "05.11.2026 08:00", "Notification"))
+        get, _ = fake(PAGE, cz={1: old}, czd={"MSK2399": cz_detail("MSK2399", "Lakovna Nošovice", HMMC, "27773035", ["Nošovice"], "Krajský úřad Moravskoslezského kraje", "Notification")})
+        doc = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)
+        self.assertEqual([e for e in doc["events"] if e["id"].startswith("czeia:")], [])
+        self.assertTrue(next(x for x in doc["notices"] if x["id"] == "czeia:MSK2399")["stale"])
+
+    def test_budget(self):
+        p1 = cz_page(*[cz_row(f"STC{i}", f"Projekt {i}", "Krajský úřad Středočeského kraje", "06.12.2026 10:00", "Notification") for i in range(10)])
+        p2 = cz_page(*[cz_row(f"PLK{i}", f"Projekt {i}", "Krajský úřad Plzeňského kraje", "06.12.2026 09:00", "Notification") for i in range(10)])
+        p3 = cz_page(*[cz_row(f"HKK{i}", f"Projekt {i}", "Krajský úřad Královéhradeckého kraje", "05.12.2026 09:00", "Notification") for i in range(10)])
+        det = {c: cz_detail(c, "P", "Obec X", "1", ["X"], "K", "Notification") for c in [f"{a}{i}" for a in ("STC", "PLK", "HKK") for i in range(10)]}
+        get, calls = fake(PAGE, cz={1: p1, 2: p2, 3: p3}, czd=det)
+        doc = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)
+        z = doc["checks"][1]
+        self.assertEqual((z["pages"], z["listed"], z["read"], z["deferred"]), (3, 30, w.CZ_DETAIL_MAX, 30 - w.CZ_DETAIL_MAX))
+        self.assertTrue(all(u.split("EIA_")[1].startswith("PLK") for u in [u for u in calls if "/detail/" in u][:10]))   # 플젠(두산스코다파워) 지역 먼저
+        self.assertEqual(len(doc["czSeen"]), w.CZ_DETAIL_MAX)
 
 
 if __name__ == "__main__":

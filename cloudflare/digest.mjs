@@ -88,7 +88,8 @@ export const WATCHES = [
   // 노르웨이 국부펀드(NBIM) 의결권(nbim_votes_watch.py, 12-01): 출입처 주총에서 회사 권고와 다른 반대 A(회의일 전이면 투표 의사), 기권·관련 기업 B, 모두 권고대로 C
   { feed: 'nbim-votes', label: '노르웨이 국부펀드 의결권', tool: 'kr_signals', schedule: '매일 18:20·21:20', staleHours: 30 },
   { feed: 'overseas-registry', label: '해외 법인 등기(영국)', tool: 'partner_filings', schedule: '평일 06:00' },
-  // 유럽 공장 환경영향평가(eu_site_permit_watch.py, 12-07): 슬로바키아 질리나 지방청 EIA 게시 목록 — 기아·현대모비스 슬로바키아 공장의 주민 알림·변경 신고 A, 선별 절차 결론·이의 B, 본문 언급 C
+  // 유럽 공장 환경영향평가(eu_site_permit_watch.py, 12-07): 슬로바키아 질리나 지방청 EIA 게시 목록 — 기아·현대모비스 슬로바키아 공장의 주민 알림·변경 신고 A, 선별 절차 결론·이의 B, 본문 언급 C.
+  // 2판(12-07): 체코 환경영향평가 정보시스템 최근 변경 — 현대차 체코·현대모비스·넥센타이어·현대제철 체코·두산스코다파워 신청 사업의 단계(신고서 공개 A, 결론·평가서·최종 의견 B)
   { feed: 'eu-site-permits', label: '유럽 공장 환경영향평가', tool: 'partner_filings', schedule: '화~토 07:00', staleHours: 80 },
   { feed: 'kr-local', label: '지자체 고시·공고', tool: 'kr_official', schedule: '평일 06:30·16:20' },
   { feed: 'kr-workforce', label: '사업장 인력(국민연금)', tool: 'kr_official', schedule: '평일 15:50', staleHours: 80 },

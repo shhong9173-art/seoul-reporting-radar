@@ -5071,35 +5071,50 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
       firstSeen: '2026-12-01T06:50:00+09:00' },
     { id: 'skza:ccc', url: `${pdf}ctpark.pdf`, title: 'Záväzné stanovisko zo zisťovacieho konania: CTPark Žilina', posted: '2026-12-05', country: '슬로바키아', office: '질리나 지방청',
       docKind: 'binding', kindKo: '선별 절차 구속 의견(전면 평가가 필요한지 결론)', proposer: 'CTP Invest, spol. s r. o., Ruská 83, Praha', company: '현대모비스', matchedBy: '본문 언급', tier: 'C',
-      quote: 'nadväzujúcej na existujúci areál výrobného závodu Mobis Slovakia na západe', firstSeen: now }];
+      quote: 'nadväzujúcej na existujúci areál výrobného závodu Mobis Slovakia na západe', firstSeen: now },
+    // 12-07 2판: 체코 환경영향평가 정보시스템(CENIA) — 신청인(Developer) 칸의 현대차 체코(HMMC)
+    { id: 'czeia:MSK2510', country: '체코', office: 'Krajský úřad Moravskoslezského kraje', code: 'MSK2510', name: 'Rozšíření svařovny – výrobní závod Nošovice',
+      developer: 'Hyundai Motor Manufacturing Czech s.r.o., Průmyslová zóna Nošovice 7, 739 51 Nošovice', cin: '27773035', places: ['Nošovice', 'Nižní Lhoty'], categorization: 'II/34',
+      state: 'Notification', kindKo: '사업 신고서(Oznámení) 공개', tier: 'A', company: '현대차', matchedBy: '신청인', lastChange: '2026-12-07T09:12', posted: '2026-12-07',
+      docs: [{ label: 'Notification text', file: 'MSK2510_oznameni.zip', url: 'https://portal.cenia.cz/eiasea/download/x/MSK2510_oznameni.zip', size: '9120 kB', at: '2026-12-07T09:12' }],
+      url: 'https://portal.cenia.cz/eiasea/detail/EIA_MSK2510?lang=en', firstSeen: now }];
   const doc = { schema: 'eu_site_permits/v1', generatedAt: now, status: 'ok', baselineAt: '2026-12-01T06:50:00+09:00', list: 'https://www.minv.sk/?EIA_za_oszp',
-    checks: [{ source: '슬로바키아 질리나 지방청 환경영향평가 게시 목록', status: 'ok', listed: 81, new: 2, read: 2, beat: 1, mention: 1, unread: 0, deferred: 0, table: 2, proposer: 1, textless: 0 }],
+    checks: [{ source: '슬로바키아 질리나 지방청 환경영향평가 게시 목록', status: 'ok', listed: 81, new: 2, read: 2, beat: 1, mention: 1, unread: 0, deferred: 0, table: 2, proposer: 1, textless: 0 },
+      { source: '체코 환경영향평가 정보시스템(CENIA) 최근 변경 목록', status: 'ok', pages: 2, listed: 20, new: 12, read: 12, beat: 1, deferred: 0, errors: 0 }],
     probe: { status: 'ok', tries: 1, at: '2026-12-08T07:00:30+09:00', chars: 3120, table: true, name: 'EPP (Výroba elektronických súčiastok)', proposer: 'MOBIS Slovakia s. r. o., MOBIS ulica 1, 013 02 Gbeľany',
       company: '현대모비스', matchedBy: '신청인', want: '현대모비스', pass: true },
     seen: [], retry: {}, notices,
     events: [{ id: 'skza:aaa', kind: '슬로바키아 공장 환경영향평가 변경 신고 접수', tier: 'A', company: '현대모비스', country: '슬로바키아', date: '2026-12-07', detectedAt: now, url: notices[0].url, text },
       { id: 'skza:ccc', kind: '슬로바키아 공장 환경영향평가 선별 절차 구속 의견(전면 평가가 필요한지 결론)', tier: 'C', company: '현대모비스', country: '슬로바키아', date: '2026-12-05',
-        detectedAt: now, url: notices[2].url, text: '출입처는 본문에만 나옴' }],
+        detectedAt: now, url: notices[2].url, text: '출입처는 본문에만 나옴' },
+      { id: 'czeia:MSK2510:2026-12-07T09:12', notice: 'czeia:MSK2510', kind: '체코 공장 환경영향평가 사업 신고서(Oznámení) 공개', tier: 'A', company: '현대차', country: '체코',
+        date: '2026-12-07', detectedAt: now, url: notices[3].url,
+        text: '체코 환경영향평가 정보시스템 사업 신고서(Oznámení) 공개(2026-12-07 09:12 갱신) · 사업 「Rozšíření svařovny – výrobní závod Nošovice」(MSK2510) · 신청인(Developer) Hyundai Motor Manufacturing Czech s.r.o.' }],
     rules: ['출입처 이름이 신청인 칸이나 사업 이름에 있으면 출입처 공고'] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-site-permits', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', {}, opts);
   assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /유럽 공장 환경영향평가 · 현대모비스\n   슬로바키아 질리나 지방청 환경영향평가 변경 신고 접수\(2026-12-07 게시\) · 사업 「EPP – rozšírenie výroby」/);
+  assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /유럽 공장 환경영향평가 · 현대차\n   체코 환경영향평가 정보시스템 사업 신고서\(Oznámení\) 공개\(2026-12-07 09:12 갱신\)/);
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const chk = radar.items.find((x) => x.id === 'skza:aaa').check;
   assert.deepEqual([chk.who, chk.terms, chk.places, chk.must], ['현대모비스', ['슬로바키아', '공장'], ['공장'], ['슬로바키아']]);
   assert.equal(radar.items.find((x) => x.id === 'skza:ccc')?.check, undefined);   // 본문 언급(C)은 보도 대조 안 함
+  const cz = radar.items.find((x) => x.id === 'czeia:MSK2510:2026-12-07T09:12').check;
+  assert.deepEqual([cz.who, cz.terms, cz.must], ['현대차', ['체코', '공장'], ['체코']]);
   const p = (await call('partner_filings', { source: 'EIA' }, opts)).text;
-  assert.match(p, /\[유럽 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록\(기아·현대모비스 공장 부지\) · 확인 [^\]]+\] 출입처 공고 2건 · 원천 ok · 목록 81줄 · 이번 새 공고 2 · PDF 읽음 2\(표 칸 2 · 신청인 칸 1\)/);
+  assert.match(p, /\[유럽 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록\(기아·현대모비스 공장 부지\) · 체코 환경영향평가 정보시스템\(현대차·현대모비스·넥센타이어 등\) · 확인 [^\]]+\] 출입처 공고 3건\n {3}슬로바키아: 원천 ok · 목록 81줄 · 이번 새 공고 2 · PDF 읽음 2\(표 칸 2 · 신청인 칸 1\)\n {3}체코: 원천 ok · 최근 변경 20건\(2쪽\) · 새 변경 12 · 상세 읽음 12\n/);
+  assert.match(p, /- \[신규\] 2026-12-07 · A · 현대차 · 체코 · 사업 신고서\(Oznámení\) 공개 · 「Rozšíření svařovny – výrobní závod Nošovice」\(MSK2510\)\n {3}신청인\(Developer\) Hyundai Motor Manufacturing Czech s\.r\.o\., Průmyslová zóna Nošovice 7, 739 51 Nošovice\(사업자 번호 27773035\) · 장소 Nošovice, Nižní Lhoty · 관할 Krajský úřad Moravskoslezského kraje · 분류 II\/34\n {3}문서\(새것부터\): Notification text MSK2510_oznameni\.zip\(2026-12-07 09:12\)\n {3}갱신 2026-12-07 09:12 · 원문: https:\/\/portal\.cenia\.cz\/eiasea\/detail\/EIA_MSK2510\?lang=en/);
   assert.match(p, /\n {3}칸 읽기 시험\(2026-02-03 EPP 주민 알림 PDF, 2026-12-08\): 통과 · 글자 3120자 · 표 칸 읽음 · 사업 이름 「EPP \(Výroba elektronických súčiastok\)」 · 신청인 MOBIS Slovakia s\. r\. o\., MOBIS ulica 1, 013 02 Gbeľany → 현대모비스\(신청인\)/);
-  assert.match(p, /- \[신규\] 2026-12-07 · A · 현대모비스 · 변경 신고 접수 · 「EPP – rozšírenie výroby」\n   신청인 MOBIS Slovakia s\. r\. o\., MOBIS ulica 1, 013 02 Gbeľany · 장소 k\.ú\. Gbeľany parc\. č\. 851\/40 · 사업 종류 8\. Strojársky/);
+  assert.match(p, /- \[신규\] 2026-12-07 · A · 현대모비스 · 슬로바키아 · 변경 신고 접수 · 「EPP – rozšírenie výroby」\n   신청인 MOBIS Slovakia s\. r\. o\., MOBIS ulica 1, 013 02 Gbeľany · 장소 k\.ú\. Gbeľany parc\. č\. 851\/40 · 사업 종류 8\. Strojársky/);
   assert.match(p, / {3}선별 절차 시작 2026-01-30 · 허가 기관 Obec Gbeľany\n {3}낱말 풀이\(번역 아님\): výroby=생산 · rozšírenie=확장/);
-  assert.match(p, /- \[기준선\] 게시일 미기재 · B · 기아\(제목\) · 선별 절차 구속 의견/);
+  assert.match(p, /- \[기준선\] 게시일 미기재 · B · 기아\(제목\) · 슬로바키아 · 선별 절차 구속 의견/);
   assert.match(p, /\(본문에만 출입처 이름이 나온 공고 1건 숨김 — 이웃 공장·협력사 등: include_routine=true\)/);
   assert.doesNotMatch(p, /CTPark/);
   const all = (await call('partner_filings', { source: 'EIA', include_routine: true }, opts)).text;
-  assert.match(all, /- \[신규\] 2026-12-05 · C · 현대모비스\(본문 언급\) · 선별 절차 구속 의견[^\n]*\n {3}신청인 CTP Invest[^\n]*\n {3}본문 대목\(출입처는 신청인이 아님\): 「nadväzujúcej/);
+  assert.match(all, /- \[신규\] 2026-12-05 · C · 현대모비스\(본문 언급\) · 슬로바키아 · 선별 절차 구속 의견[^\n]*\n {3}신청인 CTP Invest[^\n]*\n {3}본문 대목\(출입처는 신청인이 아님\): 「nadväzujúcej/);
   assert.match((await call('partner_filings', {}, opts)).text, /\[유럽 공장 환경영향평가 · /);     // source 없이도 붙는다
-  assert.doesNotMatch((await call('partner_filings', { source: 'EIA', company: '기아' }, opts)).text, /MOBIS/);
+  assert.doesNotMatch((await call('partner_filings', { source: 'EIA', company: '기아' }, opts)).text, /MOBIS|Hyundai Motor Manufacturing/);
+  assert.match((await call('partner_filings', { source: 'EIA', company: 'Nošovice' }, opts)).text, /출입처 공고 1건[\s\S]*MSK2510/);   // 마을 이름으로도 좁힌다
 });
 
 test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 다른 반대 A·투표 의사 표시·관련 기업 B, kr_signals section=nps 아래 NBIM 칸', async () => {
