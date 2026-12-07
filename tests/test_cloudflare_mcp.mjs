@@ -9463,7 +9463,8 @@ test('미국 로비 공개(LDA, 12-07): 출입처 새 등록(LD-1)은 A(회사+�
       { id: 'lda:bbb-2', kind: '분기 보고(LD-2)', tier: 'B', company: '기아', client: 'KIA AMERICA, INC.', registrant: 'KIA AMERICA, INC.', issues: ['자동차'],
         posted: '2026-10-20', baseline: true, firstSeen: recent, text: kia, url: 'https://lda.gov/filings/public/filing/bbb-2/print/' }],
     totals: { 2026: { 현대차: { total: 810000, quarters: { Q2: 300000, Q3: 510000 }, clients: ['HYUNDAI MOTOR COMPANY', 'HYUNDAI MOTOR AMERICA'], filings: 4 },
-      현대제철: { total: 70000, quarters: { Q3: 70000 }, clients: ['HYUNDAI STEEL COMPANY'], filings: 1 } },
+      현대제철: { total: 70000, quarters: { Q3: 70000 }, clients: ['HYUNDAI STEEL COMPANY'], filings: 1 },
+      HD현대일렉트릭: { total: 40000, quarters: { Q1: 40000, Q2: 0 }, under: { Q2: 1 }, clients: ['HD HYUNDAI ELECTRIC CO. LTD.'], filings: 2 } },
       2025: { 현대차: { total: 900000, quarters: { Q1: 200000, Q2: 300000, Q3: 400000 }, clients: [], filings: 3 } } }, totalsAt: recent,
     seen: [], rules: [] })).status, 200);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: at })).json();
@@ -9477,7 +9478,8 @@ test('미국 로비 공개(LDA, 12-07): 출입처 새 등록(LD-1)은 A(회사+�
   assert.match(t, /- \[신규\] A · 게시 2026-12-01 · 현대차 · 새 등록\(LD-1\)\n   미국 로비 공개\(LDA\) 새 등록\(LD-1\): HYUNDAI MOTOR AMERICA ← 로비 회사 CAPITOL COUNSEL LLC · [^\n]*효력일 2026-11-20 · 게시 2026-12-01\n   원문: https:\/\/lda\.gov\/filings\/public\/filing\/aaa-1\/print\/ · id lda:aaa-1/);
   assert.match(t, /- B · 게시 2026-10-20 · 기아 · 분기 보고\(LD-2\)/);
   // 연간 합계: 지난해 같은 분기(Q2·Q3)끼리 — 300,000+400,000 = 700,000 → +16%
-  assert.match(t, /\[연간 로비 금액 · 2026년 분기 보고 합계 · 집계 \d{4}-\d{2}-\d{2}\] 2곳 — [^\n]*\n- 현대차 2026년 Q2·Q3 \$810,000\(Q2 \$300,000 · Q3 \$510,000\) · 2025년 같은 분기 \$700,000\(\+16%\) · 신고 4건 · 고객 HYUNDAI MOTOR COMPANY, HYUNDAI MOTOR AMERICA\n- 현대제철 2026년 Q3 \$70,000\(Q3 \$70,000\) · 2025년 같은 분기 신고 없음\(또는 미집계\)/);
+  assert.match(t, /- HD현대일렉트릭 2026년 Q1·Q2 \$40,000\(Q1 \$40,000 · Q2 \$5,000 미만\)/);
+  assert.match(t, /\[연간 로비 금액 · 2026년 분기 보고 합계 · 집계 \d{4}-\d{2}-\d{2}\] 3곳 — [^\n]*\n- 현대차 2026년 Q2·Q3 \$810,000\(Q2 \$300,000 · Q3 \$510,000\) · 2025년 같은 분기 \$700,000\(\+16%\) · 신고 4건 · 고객 HYUNDAI MOTOR COMPANY, HYUNDAI MOTOR AMERICA\n- 현대제철 2026년 Q3 \$70,000\(Q3 \$70,000\) · 2025년 같은 분기 신고 없음\(또는 미집계\)/);
   assert.doesNotMatch((await call('us_comments', { only_new: true }, opts)).text, /기아 · 분기 보고/);
   assert.match((await call('radar_today', {}, opts)).text, /미국 로비 공개\(LDA\) · 현대차\n   미국 로비 공개\(LDA\) 새 등록\(LD-1\): /);
 });

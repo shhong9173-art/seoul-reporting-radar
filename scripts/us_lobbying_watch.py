@@ -34,7 +34,9 @@ RECENT_DAYS = 14       # 첫 실행 기준선 예외(AGENTS.md)
 KEEP_DAYS = 180
 # 고객 이름 부분 일치 질의(LDA client_name). 결과는 아래 규칙으로 다시 거른다(Hyundai Rotem·Hanwha Aerospace 같은 계열사·남의 회사는 버림)
 # 짧은 낱말은 남의 이름 속에 든다('Kia' ⊂ NOKIA·SLOVAKIA, 'OCI' ⊂ ASSOCIATION) — 첫 쪽이 남의 신고로 차지 않게 긴 이름으로 묻는다
-QUERIES = ["Hyundai", "Kia America", "Kia Georgia", "Kia Motors", "Hanwha", "POSCO", "LG Chem", "Korea Zinc", "Crucible Metals", "LS Cable",
+# 12-07 첫 집계: 기아 본사는 'KIA CORPORATION'으로 신고한다('HYUNDAI MOTOR COMPANY, FORMERLY REPORTED AS KIA CORPORATION' 고객 이름도 있다),
+# 한화큐셀은 'Hanwha' 없이 'QCELLS'·'Q CELLS'로만 적힐 수 있다
+QUERIES = ["Hyundai", "Kia America", "Kia Georgia", "Kia Motors", "Kia Corporation", "Hanwha", "Qcells", "Q Cells", "POSCO", "LG Chem", "Korea Zinc", "Crucible Metals", "LS Cable",
            "LS Electric", "LS GreenLink", "Doosan", "Lotte Chemical", "SK Innovation", "Hankook", "Kumho", "Nexen", "SeAH", "Dongkuk", "Mobis"]
 MAX_PAGES = 3          # 한 낱말 최근 게시순 25건 × 최대 3쪽(분기 보고 마감 무렵 'Hyundai'·'Hanwha'는 한 쪽을 넘는다)
 # 출입처 규칙(미국 법인 포함). 위에서부터 첫 일치. 계열사(현대로템·현대건설·현대글로비스·HD현대중공업·한화에어로스페이스·한화오션·SK온·SK배터리·
@@ -158,6 +160,8 @@ def event_text(r):
     amt = usd(r.get("income")) or usd(r.get("expenses"))
     if amt:
         bits.append(f"보고 금액 {amt}({'로비 회사 수입' if r.get('income') is not None else '자체 지출'})")
+    elif r["kind"].startswith("분기"):
+        bits.append("보고 금액 $5,000 미만(또는 미기재)")   # LD-2는 5천 달러 미만이면 금액 칸을 비운다
     if r.get("issues"):
         bits.append("쟁점 " + "·".join(r["issues"][:6]))
     if r.get("descriptions"):
@@ -240,8 +244,10 @@ def totals_of(filings, year):
     per = {}
     for (reg, cli, q), (f, beat, self_filed) in latest.items():
         amt = money(f.get("expenses")) if self_filed else money(f.get("income"))
-        slot = per.setdefault((beat, cli, q), {"self": None, "outside": 0, "n": 0})
+        slot = per.setdefault((beat, cli, q), {"self": None, "outside": 0, "n": 0, "under": 0})
         slot["n"] += 1
+        if amt is None:
+            slot["under"] += 1   # 5천 달러 미만(금액 칸 비움) — 0으로 더하고 따로 센다
         if self_filed:
             slot["self"] = (slot["self"] or 0) + (amt or 0)
         else:
@@ -249,15 +255,19 @@ def totals_of(filings, year):
     out = {}
     for (beat, cli, q), v in per.items():
         amt = v["self"] if v["self"] is not None else v["outside"]
-        c = out.setdefault(beat, {"total": 0, "quarters": {}, "clients": [], "filings": 0})
+        c = out.setdefault(beat, {"total": 0, "quarters": {}, "clients": [], "filings": 0, "under": {}})
         c["total"] += amt
         c["quarters"][q] = c["quarters"].get(q, 0) + amt
         c["filings"] += v["n"]
+        if v["under"]:
+            c["under"][q] = c["under"].get(q, 0) + v["under"]
         if cli.upper() not in c["clients"]:
             c["clients"].append(cli.upper())
     for c in out.values():
         c["clients"] = c["clients"][:6]
         c["quarters"] = dict(sorted(c["quarters"].items()))
+        if not c["under"]:
+            del c["under"]
     return out
 
 

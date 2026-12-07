@@ -188,6 +188,11 @@ class Totals(unittest.TestCase):
         self.assertEqual(t["현대제철"]["total"], 70000)
         self.assertNotIn("현대로템", str(t))
         self.assertEqual(w.totals_of(rows, 2025)["현대차"]["total"], 250000)
+        self.assertNotIn("under", t["현대차"])
+        # 5천 달러 미만(금액 칸 비움)은 0으로 더하고 따로 센다(12-07 HD현대일렉트릭 Q2·Q3)
+        small = w.totals_of([q_report("s", "HD HYUNDAI ELECTRIC CO. LTD.", "SQUIRE PATTON BOGGS", "Q3", "2026-10-15")], 2026)
+        self.assertEqual(small["HD현대일렉트릭"], {"total": 0, "quarters": {"Q3": 0}, "clients": ["HD HYUNDAI ELECTRIC CO. LTD."], "filings": 1, "under": {"Q3": 1}})
+        self.assertIn("보고 금액 $5,000 미만(또는 미기재)", w.event_text(w.row_of(q_report("s", "HD HYUNDAI ELECTRIC CO. LTD.", "SQUIRE PATTON BOGGS", "Q3", "2026-10-15"))))
 
     def test_weekly_and_daily_in_report_season(self):
         now = dt.datetime(2026, 12, 7, 9, 0, tzinfo=w.KST)
