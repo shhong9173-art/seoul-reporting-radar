@@ -2,6 +2,7 @@
 import datetime as dt
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -559,6 +560,77 @@ class Bankruptcy(unittest.TestCase):
         doc = run(pages={"자동차": {"count": 1, "next": None, "results": [x]}})
         got = {y["id"]: y for y in doc["cases"]}["cl:910"]
         self.assertEqual((got["caseName"], got["role"]), ("Hankook Tire America Corp. v. Smith & Sons Tire", "원고"))
+
+
+
+INVESTEES = [
+    {"id": "inv:envisics-base", "name": "Envisics", "mode": "base", "holders": [
+        {"company": "현대모비스", "report": "2026 반기보고서", "raw": "ENVISICS, INC.", "stake": "15.00", "book": "96,870", "purpose": "단순투자", "since": "2019-07-04"}]},
+    {"id": "inv:supernal-base", "name": "Supernal", "mode": "base", "holders": [{"company": "현대차", "raw": "Supernal, LLC", "stake": "100.00", "purpose": "경영참여"}]},
+    {"id": "inv:acme-robotics-ltd", "name": "ACME ROBOTICS LTD", "mode": "exact", "holders": [{"company": "기아", "raw": "Acme Robotics Ltd", "purpose": "단순투자"}]},
+    {"id": "inv:no-holder-base", "name": "Nobody", "mode": "base", "holders": []},
+]
+
+
+def inv_get(rows, log, **k):
+    base = fake(**k)
+
+    def get(url, params=None, headers=None, timeout=None):
+        if url == w.CL_API and str((params or {}).get("q", "")).startswith("caseName:("):
+            log.append(dict(params))
+            return R(body={"count": len(rows), "next": None, "results": rows})
+        return base(url, params=params, headers=headers, timeout=timeout)
+    return get
+
+
+class InvesteeBankruptcy(unittest.TestCase):
+    """12-07 출자 법인 미국 파산: 출입처 정기보고서 출자 법인 본이름 = 파산 법원 채무자 본이름."""
+
+    def test_investee_debtor_name_in_a_bankruptcy_court_is_kept_with_holders(self):
+        rows = [bk(950, "Envisics, Inc., et al.", [], date="2026-10-21"),                        # 본이름 일치·파산 법원
+                case(951, "Supernal LLC v. Joby Aero", ["Supernal LLC", "Joby Aero"], court="cand"),  # 지방법원 소송 — 뺌
+                bk(952, "Envisionics Corp.", [], date="2026-10-21"),                              # 다른 이름 — 뺌
+                bk(953, "Acme Robotics Ltd", [], court="nysb", chapter="15", date="2026-09-01")]  # 영국식 이름도 본이름으로 — 오래돼 기준선
+        log = []
+        doc = w.run("t", now=NOW, previous=None, get=inv_get(rows, log), sleep=lambda s: None, investees=INVESTEES)
+        self.assertEqual(log[0]["q"], 'caseName:("ACME ROBOTICS" OR "Envisics" OR "Supernal")')   # 단순투자 먼저(이름순), 출자 줄 없는 법인 뺌
+        self.assertEqual(log[0]["filed_after"], "2026-09-27")
+        got = {x["id"]: x for x in doc["investeeBankruptcy"]}
+        self.assertEqual(sorted(got), ["clinv:950", "clinv:953"])
+        env = got["clinv:950"]
+        self.assertEqual((env["investee"], env["debtor"], env["chapter"], env["tier"]), ("Envisics", "Envisics, Inc., et al.", "11", "A"))
+        self.assertEqual(env["holders"][0]["company"], "현대모비스")
+        self.assertEqual(env["holders"][0]["book"], "96,870")
+        self.assertNotIn("baseline", env)
+        self.assertTrue(got["clinv:953"].get("baseline"))
+        chk = [c for c in doc["checks"] if c["source"].startswith("출자 법인 미국 파산")][0]
+        self.assertEqual((chk["status"], chk["names"], chk["queried"]), ("ok", 3, 1))
+        self.assertEqual(doc["coveredThrough"], NOW.isoformat(timespec="seconds"))   # 출자 법인 질의는 묶음 질의 범위(coveredThrough)에 안 섞인다
+
+    def test_names_rotate_across_runs_and_old_rows_are_kept(self):
+        rows = [bk(950, "In re: Envisics, Inc.", [], date="2026-10-21")]
+        log = []
+        with unittest.mock.patch.object(w, "INV_CHUNK", 1), unittest.mock.patch.object(w, "INV_QUERIES", 2):
+            first = w.run("t", now=NOW, previous=None, get=inv_get(rows, log), sleep=lambda s: None, investees=INVESTEES)
+            self.assertEqual([p["q"] for p in log], ['caseName:("ACME ROBOTICS")', 'caseName:("Envisics")'])
+            self.assertEqual(first["investeeCursor"], 2)
+            log.clear()
+            later = w.run("t", now=NOW + dt.timedelta(days=1), previous=first, get=inv_get([], log), sleep=lambda s: None, investees=INVESTEES)
+        self.assertEqual([p["q"] for p in log], ['caseName:("Supernal")', 'caseName:("ACME ROBOTICS")'])
+        self.assertEqual(later["investeeCursor"], 1)
+        kept = {x["id"]: x for x in later["investeeBankruptcy"]}
+        self.assertEqual(list(kept), ["clinv:950"])
+        self.assertFalse(kept["clinv:950"]["isNew"])
+        self.assertEqual(kept["clinv:950"]["firstSeen"], first["investeeBankruptcy"][0]["firstSeen"])
+
+    def test_no_list_means_no_query_and_a_failed_list_read_is_reported(self):
+        log = []
+        doc = w.run("t", now=NOW, previous=None, get=inv_get([], log), sleep=lambda s: None)
+        self.assertEqual((log, doc["investeeBankruptcy"]), ([], []))
+        self.assertFalse([c for c in doc["checks"] if c["source"].startswith("출자 법인 미국 파산")])
+        doc = w.run("t", now=NOW, previous=None, get=inv_get([], log), sleep=lambda s: None, investee_error="출자 법인 목록 조회 실패(HTTP 500)")
+        chk = [c for c in doc["checks"] if c["source"].startswith("출자 법인 미국 파산")][0]
+        self.assertEqual((chk["status"], chk["error"]), ("failed", "출자 법인 목록 조회 실패(HTTP 500)"))
 
 
 if __name__ == "__main__":
