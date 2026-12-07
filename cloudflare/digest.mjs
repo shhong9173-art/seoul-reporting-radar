@@ -455,7 +455,7 @@ export function statQty(text) {
   const m = /^([가-힣A-Za-z0-9·]{2,20}?)\s?(재고|생산|수출|출하|내수|수입|판매)량/.exec(String(text ?? '').trim());
   return m ? { item: m[1], measure: m[2] } : null;
 }
-export function hint(who, terms, places = [], must = [], names = [], either = []) {
+export function hint(who, terms, places = [], must = [], names = [], either = [], aka = []) {
   const subject = String(who ?? '').split('·')[0].replace(/\(.*?\)/g, '').trim();
   const t = [...new Set(terms.filter(Boolean).map(String))];
   if (!subject || !t.length) return undefined;
@@ -463,9 +463,10 @@ export function hint(who, terms, places = [], must = [], names = [], either = []
   const m = [...new Set(must.filter(Boolean).map(String))];
   const n = [...new Set(names.filter(Boolean).map(String))];
   const e = [...new Set(either.filter(Boolean).map(String))];
+  const k = [...new Set(aka.filter(Boolean).map(String))].filter((x) => x !== subject);
   // 필수 낱말(must)도 다른 표기로 맞춘다(11-27: 일본 공고의 '한국' ↔ 기사 제목 '韓')
   return { who: subject, terms: t, alts: Object.fromEntries([...new Set([...t, ...m])].filter((w) => ALT[w]).map((w) => [w, ALT[w]])),
-    ...(p.length ? { places: p } : {}), ...(m.length ? { must: m } : {}), ...(n.length ? { names: n } : {}), ...(e.length > 1 ? { either: e } : {}) };
+    ...(p.length ? { places: p } : {}), ...(m.length ? { must: m } : {}), ...(n.length ? { names: n } : {}), ...(e.length > 1 ? { either: e } : {}), ...(k.length ? { aka: k } : {}) };
 }
 // 법 이름 → 기사 제목이 쓰는 줄임말. 정식 이름으로만 찾으면 '산업기술보호법 개정안' 기사를 못 찾는다(10-31 운영: '산업기술의 유출방지 및
 // 보호에 관한 법률 개정안 백혜련'으로 찾아 미보도 후보). 질의는 첫 줄임말, 기사 대조는 줄임말·정식 이름 어느 것이든.
@@ -696,6 +697,9 @@ function factoryHint(company, kind, text) {
   return undefined;  // 업종·주생산품 문구 변경: 기사 낱말을 정할 수 없음
 }
 const CIT_PIPE = /\b(?:pipes?|tubes?|tubular|octg)\b/i;
+// 국제무역법원 원고의 기사 속 이름 — 출입처 자회사·해외 법인이 원고면 기사는 그 이름으로 쓴다(12-07: 현대스틸파이프 ↔ 사건 출입처 현대제철)
+const CIT_PLAINTIFF_KO = [[/Hyundai Steel Pipe/i, '현대스틸파이프'], [/SeAH Steel VINA/i, '세아스틸비나'], [/SeAH Steel USA/i, '세아스틸USA']];
+export const citAka = (caseName) => CIT_PLAINTIFF_KO.filter(([rx]) => rx.test(caseName ?? '')).map(([, ko]) => ko);
 function caseHint(x) {
   const who = (x.beat ?? [])[0];
   if (x.courtId === 'cafc') return hint(who, ['항소', /Patent/i.test(`${x.appealFrom ?? ''} ${x.caseType ?? ''}`) ? '특허' : '소송']);
@@ -704,12 +708,12 @@ function caseHint(x) {
   // 12-07 08:50 보도 대조: 「Hyundai Steel Pipe Co., Ltd. v. United States」(12-03 접수)가 「현대제철, 美 열연 덤핑마진 1.49→2.95%…」와
   // '관련 보도 있음' — 그 기사의 국제무역법원은 '최종판정 뒤 소송이 제기되면 정산을 미룬다'는 절차 설명 한 문장이었다. 사건 이름에 강관 회사
   // 표기(… Pipe·Tube·Tubular·OCTG)가 있으면 기사에 강관(파이프·유정관·송유관)이 있어야 같은 건
-  if (x.courtId === 'cit') return hint(who, ['국제무역법원', '소송'], [], [CIT_PIPE.test(x.caseName ?? '') ? '강관' : '국제무역법원']);
+  if (x.courtId === 'cit') return hint(who, ['국제무역법원', '소송'], [], [CIT_PIPE.test(x.caseName ?? '') ? '강관' : '국제무역법원'], [], [], citAka(x.caseName));
   return hint(who, ['소송', /특허/.test(x.category ?? '') ? '특허' : null]);
 }
 function opinionHint(x) {
   const duty = /countervailing/i.test(x.holding ?? '') ? '상계관세' : /anti-?dumping/i.test(x.holding ?? '') ? '반덤핑' : null;
-  return hint((x.beat ?? [])[0], [x.courtId === 'cit' ? '국제무역법원' : '항소', '판결', duty], [], x.courtId === 'cit' ? ['국제무역법원'] : []);
+  return hint((x.beat ?? [])[0], [x.courtId === 'cit' ? '국제무역법원' : '항소', '판결', duty], [], x.courtId === 'cit' ? ['국제무역법원'] : [], [], [], citAka(x.caseName));
 }
 // 건물명이 번지뿐인가: '상개동 427-3'·'옥산면 남촌리 1114-1'·'용제동 601'(대지위치 끝과 같음) — 동 번호('48번동')·회사·시설 이름은 아님
 // 허가 한참 뒤에 자료에 올라온 허가(11-22 운영: 건축HUB 월간 갱신으로 08-19 허가가 11-22에 처음 잡힘) — 처음 본 날을 밝힌다.

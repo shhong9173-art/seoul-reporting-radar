@@ -517,6 +517,21 @@ class HeadlineRule(unittest.TestCase):
         r = self.one(item, [art("日, 韓 열연강판 반덤핑 조사", "2026-10-28")])                # 품목 이름 없음
         self.assertEqual(r["verdict"], "미보도 후보")
 
+    def test_cit_plaintiff_written_by_its_korean_name_12_07(self):
+        # 12-07: 「Hyundai Steel Pipe Co., Ltd. v. United States」(출입처 현대제철) — 기사는 원고를 '현대스틸파이프'로 쓴다
+        pipe = {"강관": ["강관", "파이프", "유정관", "송유관"]}
+        item = {"tier": "A", "watch": "미국 소송·ITC", "id": "cl:75320567", "date": "2026-10-27", "company": "현대제철",
+                "check": {"who": "현대제철", "terms": ["국제무역법원", "소송"], "alts": {**SUIT, **pipe}, "must": ["강관"],
+                          "aka": ["현대스틸파이프"]}}
+        self.assertEqual(rpc.candidates([item], now=NOW)[0]["aka"], ["현대스틸파이프"])
+        r = self.one(item, [art("현대스틸파이프, 美 강관 반덤핑 판정 불복…국제무역법원 제소", "2026-10-28")])
+        self.assertEqual(r["verdict"], "관련 보도 있음")
+        self.assertIn("현대스틸파이프 국제무역법원", r["queries"])
+        self.assertEqual(r["queries"][-1], "현대제철 강관 국제무역법원")    # 빙·구글이 쓰는 마지막 질의는 필수 낱말 질의 그대로
+        # 다른 이름(aka)이 없던 예전 힌트면 같은 기사가 근거가 못 됐다
+        old = dict(item, check={k: v for k, v in item["check"].items() if k != "aka"})
+        self.assertEqual(self.one(old, [art("현대스틸파이프, 美 강관 반덤핑 판정 불복…국제무역법원 제소", "2026-10-28")])["verdict"], "미보도 후보")
+
     def test_partner_filing_story_must_name_the_partner(self):
         # 10-31 운영: '한화솔루션 퍼스트솔라 특허'가 「한화솔루션, ESS·태양전지 특허 폭증」으로 '관련 보도 있음'
         item = {"tier": "B", "watch": "해외 파트너 공시", "id": "edgar:fslr", "date": "2026-10-27", "company": "한화솔루션",
