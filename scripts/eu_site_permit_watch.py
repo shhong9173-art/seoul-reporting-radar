@@ -47,6 +47,12 @@ STALE_DAYS = 45
 SEEN_MAX = 600
 KEEP_NOTICES = 200
 KEEP_EVENTS_DAYS = 400
+# 12-07 첫 실행 뒤: 실제 PDF에서 표 칸이 읽히는지 한 번 시험한다 — 2026-02-03 주민 알림(EPP, 표 신청인 칸 MOBIS Slovakia, 문단엔 앞 공고 이름).
+# 첫 실행에서 읽은 PDF 2건은 출입처가 아니라 저장하지 않아, 실제 문서로 칸 읽기가 맞는지 알 길이 없었다. 시험은 한 번(실패면 3번까지).
+PROBE_URL = SK_SITE + "/swift_data/source/miestna_statna_sprava/l_rybarik_cp_za/oszp_za/2026/2026_1.pdf"
+PROBE_TITLE = "Informácia pre verejnosť: „EPP (Výroba elektronických súčiastok)“"
+PROBE_WANT = "현대모비스"
+PROBE_TRIES = 3
 
 # 출입처 이름(신청인 칸·사업 이름). 계열사(현대트랜시스·현대글로비스 등)는 출입처가 아니다. 포스코인터내셔널·포스코퓨처엠은 포스코가 아니다.
 BEATS = [
@@ -135,6 +141,12 @@ def sk_items(page):
         out.append({"id": "skza:" + hashlib.sha1(path.encode("utf-8")).hexdigest()[:12], "path": path, "url": SK_SITE + path,
                     "title": title or raw, "posted": iso(*m.groups()) if m else None})
     return out
+
+
+def title_name(title):
+    """목록 제목의 사업 이름(따옴표 안, 닫는 따옴표가 없으면 끝까지) — 기준선 줄은 PDF를 안 읽어 이것만 있다."""
+    m = re.search(r"(?:„|,,|\")\s*(.{3,200}?)\s*(?:[“”\"]|$)", title or "")
+    return m.group(1).strip(" ,") if m else None
 
 
 def beat_of(s):
@@ -271,10 +283,14 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
     seen_set = set(seen)
     retry = {k: v for k, v in (prev.get("retry") or {}).items() if isinstance(v, int)}
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and x.get("id")}
+    for x in known.values():   # 12-07 첫 실행 기준선 줄에는 사업 이름이 없었다 — 제목 따옴표에서 채운다
+        if x.get("baseline") and not x.get("name") and title_name(x.get("title")):
+            x["name"] = title_name(x["title"])
     events = [e for e in prev.get("events") or [] if isinstance(e, dict)]
     have = {e["id"] for e in events}
     first = not prev.get("baselineAt")
-    check = {"source": SK_LABEL, "status": "ok", "listed": 0, "new": 0, "read": 0, "beat": 0, "mention": 0, "unread": 0, "deferred": 0}
+    check = {"source": SK_LABEL, "status": "ok", "listed": 0, "new": 0, "read": 0, "beat": 0, "mention": 0, "unread": 0, "deferred": 0,
+             "table": 0, "proposer": 0, "textless": 0}
 
     def keep(status, error):
         check.update(status=status, error=error)
@@ -314,6 +330,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
                 code, ko, tier = kind_of(it["title"])
                 known[it["id"]] = {**{k: it[k] for k in ("id", "url", "title", "posted")}, "country": "슬로바키아", "office": "질리나 지방청",
                                    "docKind": code, "kindKo": ko, "company": co, "matchedBy": "제목", "tier": tier,
+                                   **({"name": title_name(it["title"])} if title_name(it["title"]) else {}),
                                    "baseline": True, "firstSeen": stamp, "lastSeen": stamp}
             continue
         todo.append(it)
@@ -342,6 +359,11 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
             text = ""
         check["read"] += 1 if err is None else 0
         mark(it["id"])
+        if err is None:   # 실제 PDF에서 칸이 읽히는지(출입처 아닌 공고 포함) — 건수만
+            f = fields(text, it["title"]) if text.strip() else {}
+            check["textless"] += 0 if text.strip() else 1
+            check["table"] += 1 if f.get("table") else 0
+            check["proposer"] += 1 if f.get("proposer") else 0
         rec = assess(it, text)
         if rec is None:
             continue
@@ -356,6 +378,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
         elif rec["id"] not in have:
             events.append(event_of(rec, stamp))
             have.add(rec["id"])
+    probe = probe_of(prev.get("probe"), get, sleep, pdf, stamp, bool(todo))
     failed_reads = sum(1 for it in todo[:PDF_MAX] if it["id"] in retry)
     status = "partial" if failed_reads else "ok"
     check["status"] = status
@@ -366,7 +389,28 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:100]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "baselineAt": prev.get("baselineAt") or stamp,
             "checks": [check], "seen": seen[-SEEN_MAX:], "retry": retry, "notices": notices, "events": events,
-            "list": SK_LIST, "rules": RULES}
+            "list": SK_LIST, "rules": RULES, **({"probe": probe} if probe else {})}
+
+
+def probe_of(prev, get, sleep, pdf, stamp, paused):
+    """알려진 출입처 PDF로 칸 읽기 시험(한 번). 이미 끝났거나 세 번 실패했으면 이전 결과 그대로."""
+    if isinstance(prev, dict) and (prev.get("status") == "ok" or int(prev.get("tries") or 0) >= PROBE_TRIES):
+        return prev
+    tries = int((prev or {}).get("tries") or 0) + 1
+    if paused:
+        sleep(PAUSE)
+    try:
+        r = get(PROBE_URL, headers=UA, timeout=60)
+        if r.status_code != 200:
+            return {"status": f"HTTP {r.status_code}", "tries": tries, "at": stamp, "url": PROBE_URL}
+        text = pdf(r.content) or ""
+    except Exception as e:  # noqa: BLE001
+        return {"status": type(e).__name__, "tries": tries, "at": stamp, "url": PROBE_URL}
+    f = fields(text, PROBE_TITLE) if text.strip() else {}
+    rec = assess({"id": "probe", "url": PROBE_URL, "title": PROBE_TITLE, "posted": "2026-02-03"}, text) or {}
+    return {"status": "ok", "tries": tries, "at": stamp, "url": PROBE_URL, "chars": len(text), "table": bool(f.get("table")),
+            "name": f.get("name"), "proposer": f.get("proposer"), "started": f.get("started"), "company": rec.get("company"),
+            "matchedBy": rec.get("matchedBy"), "want": PROBE_WANT, "pass": rec.get("company") == PROBE_WANT and rec.get("matchedBy") == "신청인"}
 
 
 RULES = [
@@ -394,8 +438,14 @@ def main():
     c = doc["checks"][0]
     new = [e for e in doc.get("events") or [] if e.get("detectedAt") == doc["generatedAt"]]
     print(f"::notice title=eu-site-permits::상태 {doc['status']} · {c['source']} {c['listed']}줄 · 새 공고 {c['new']} · PDF 읽음 {c['read']}"
+          f"(표 칸 {c.get('table', 0)} · 신청인 칸 {c.get('proposer', 0)} · 글자 없음 {c.get('textless', 0)})"
           f" · 출입처 {c['beat']} · 본문 언급 {c['mention']} · 못 읽음 {c['unread']} · 다음 실행으로 {c['deferred']} · 이번 새 이벤트 {len(new)}"
           + (f" · {c['error']}" if c.get("error") else ""))
+    pb = doc.get("probe") or {}
+    if pb and pb.get("at") == doc["generatedAt"]:   # 시험한 실행에만(회사·사업 이름은 찍지 않는다)
+        print(f"::notice title=eu-site-permits-probe::확인용 PDF(2026-02-03 공고) {pb['status']} · 글자 {pb.get('chars', 0)}자"
+              f" · 표 칸 {'예' if pb.get('table') else '아니오'} · 신청인 칸 {'예' if pb.get('proposer') else '아니오'}"
+              f" · 기대한 출입처와 신청인 칸 일치 {'예' if pb.get('pass') else '아니오'} · 시도 {pb.get('tries')}")
     if not token:
         print("::warning title=eu-site-permits-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return

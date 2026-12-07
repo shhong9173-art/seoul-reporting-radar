@@ -317,7 +317,15 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   const rows = base.filter((x) => all || x.tier !== 'C');
   const out = [`\n${head.slice(0, -1)} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt, 80, true) : ''}] 출입처 공고 ${rows.length}건`
     + ` · 원천 ${c.status ?? '?'}${c.error ? `(${c.error} — 미확인, 0건 아님)` : ''} · 목록 ${c.listed ?? '?'}줄 · 이번 새 공고 ${c.new ?? 0} · PDF 읽음 ${c.read ?? 0}`
+    + `${c.read && c.table !== undefined ? `(표 칸 ${c.table} · 신청인 칸 ${c.proposer ?? 0}${c.textless ? ` · 글자 없음 ${c.textless}` : ''})` : ''}`
     + `${c.deferred ? ` · 다음 실행으로 넘김 ${c.deferred}` : ''}${c.unread ? ` · PDF 못 읽음 ${c.unread}` : ''}`];
+  // 12-07: 실제 PDF로 칸 읽기 시험(2026-02-03 주민 알림 — 표 신청인 칸 MOBIS Slovakia, 문단엔 앞 공고 이름) 결과
+  const pb = q ? null : doc.probe;   // 낱말로 좁혀 볼 때는 빼고
+  if (pb?.status === 'ok') {
+    out.push(`   칸 읽기 시험(2026-02-03 EPP 주민 알림 PDF, ${String(pb.at ?? '').slice(0, 10)}): ${pb.pass ? '통과' : '불통 — 표 칸을 못 읽었을 수 있음(출입처 공고를 놓칠 수 있다, 미확인)'}`
+      + ` · 글자 ${pb.chars ?? 0}자 · 표 칸 ${pb.table ? '읽음' : '못 읽음'}${pb.name ? ` · 사업 이름 「${pb.name}」` : ''}${pb.proposer ? ` · 신청인 ${pb.proposer}` : ''}`
+      + ` → ${pb.company ? `${pb.company}(${pb.matchedBy})` : '출입처 못 찾음'}`);
+  } else if (pb) out.push(`   칸 읽기 시험: ${pb.status}(시도 ${pb.tries ?? '?'}/3) — PDF 칸 읽기는 미확인`);
   for (const x of rows.slice(0, limit)) {
     out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.posted ?? '게시일 미기재'} · ${x.tier} · ${x.company}`
       + `${x.matchedBy && x.matchedBy !== '신청인' ? `(${x.matchedBy})` : ''} · ${x.kindKo ?? '공고'} · 「${x.name ?? x.title}」`);

@@ -193,25 +193,31 @@ class FieldsTest(unittest.TestCase):
 
 class RunTest(unittest.TestCase):
     def test_first_run_baseline_then_new(self):
-        pdfs = {"2026_15.pdf": MODRICA, "2026_089285_008.pdf": MODRICA}
+        pdfs = {"2026_15.pdf": MODRICA, "2026_089285_008.pdf": "", "2026_1.pdf": EPP_TEXT}
         get, calls = fake(PAGE, pdfs)
         doc = w.run(NOW, None, get=get, sleep=lambda s: None, pdf=pdf_of)
         c = doc["checks"][0]
         self.assertEqual((doc["status"], c["listed"], c["new"]), ("ok", 7, 7))
-        # 첫 실행: 게시일 14일 안(12-03·11-25)만 PDF를 받는다 — 옛 공고는 받지 않는다
-        self.assertEqual([u.rsplit("/", 1)[1] for u in calls[1:]], ["2026_15.pdf", "2026_089285_008.pdf"])
+        # 첫 실행: 게시일 14일 안(12-03·11-25)만 PDF를 받는다 — 옛 공고는 받지 않는다(맨 뒤 2026_1.pdf는 칸 읽기 시험 한 번)
+        self.assertEqual([u.rsplit("/", 1)[1] for u in calls[1:]], ["2026_15.pdf", "2026_089285_008.pdf", "2026_1.pdf"])
+        self.assertEqual((c["read"], c["table"], c["proposer"], c["textless"]), (2, 1, 1, 1))   # 출입처 아닌 공고도 칸 읽기는 센다
+        pb = doc["probe"]
+        self.assertEqual((pb["status"], pb["table"], pb["company"], pb["matchedBy"], pb["pass"]), ("ok", True, "현대모비스", "신청인", True))
+        self.assertEqual(pb["name"], "EPP (Výroba elektronických súčiastok)")
         self.assertEqual(doc["events"], [])
         base = {x["title"][:40]: x for x in doc["notices"]}
         # 기준선: 제목에 출입처 이름이 있는 옛 공고(기아 태양광)만 목록에 — 제목에 회사가 없는 EPP는 모른다
         self.assertEqual(len(doc["notices"]), 1)
         x = next(iter(base.values()))
         self.assertEqual((x["company"], x["baseline"], x["matchedBy"]), ("기아", True, "제목"))
+        self.assertEqual(x["name"], "Fotovoltická elektráreň Kia Slovakia s. r. o.")   # 닫는 따옴표 없는 제목 — 끝까지
         self.assertEqual(len(doc["seen"]), 7)
         # 다음 실행: 새 공고 한 줄(현대모비스 변경 신고) → PDF 읽고 A 이벤트
         page2 = link(BASE + "2026_16.pdf", "Oznámenie o zmene navrhovanej činnosti: „EPP – rozšírenie výroby“, zverejnené dňa 7.12.2026 (PDF, 120 kB)") + PAGE
         get, calls = fake(page2, {"2026_16.pdf": EPP_TEXT})
         doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=get, sleep=lambda s: None, pdf=pdf_of)
-        self.assertEqual([u.rsplit("/", 1)[1] for u in calls[1:]], ["2026_16.pdf"])
+        self.assertEqual([u.rsplit("/", 1)[1] for u in calls[1:]], ["2026_16.pdf"])   # 시험은 끝나 다시 안 받는다
+        self.assertEqual(doc2["probe"], doc["probe"])
         self.assertEqual(len(doc2["events"]), 1)
         e = doc2["events"][0]
         self.assertEqual((e["tier"], e["company"], e["date"], e["country"]), ("A", "현대모비스", "2026-12-07", "슬로바키아"))
@@ -226,12 +232,20 @@ class RunTest(unittest.TestCase):
 
     def test_first_run_recent_beat_item_is_new(self):
         page = link(BASE + "2026_17.pdf", "Informácia pre verejnosť: „EPP (Výroba elektronických súčiastok)“, zverejnené dňa 30.11.2026 (PDF, 122 kB)")
-        get, _ = fake(page, {"2026_17.pdf": EPP_TEXT})
+        get, _ = fake(page, {"2026_17.pdf": EPP_TEXT, "2026_1.pdf": EPP_TEXT})
         doc = w.run(NOW, None, get=get, sleep=lambda s: None, pdf=pdf_of)
         self.assertEqual([(e["tier"], e["company"]) for e in doc["events"]], [("A", "현대모비스")])   # AGENTS.md 14일 예외
 
+    def test_baseline_rows_get_title_name(self):
+        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "events": [], "probe": {"status": "ok"},
+                "notices": [{"id": "skza:k", "title": "Záväzné stanovisko zo zisťovacieho konania „Fotovoltická elektráreň Kia Slovakia s. r. o.",
+                             "company": "기아", "baseline": True}]}
+        get, _ = fake(link(BASE + "y.pdf", "Informácia pre verejnosť: „Y“, zverejnené dňa 1.1.2026 (PDF, 1 kB)"))
+        doc = w.run(NOW, prev, get=get, sleep=lambda s: None, pdf=pdf_of)
+        self.assertEqual(doc["notices"][0]["name"], "Fotovoltická elektráreň Kia Slovakia s. r. o.")
+
     def test_old_item_seen_late_is_list_only(self):
-        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "notices": [], "events": []}
+        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "notices": [], "events": [], "probe": {"status": "ok"}}
         page = link(BASE + "2026_1.pdf", "Informácia pre verejnosť: „EPP (Výroba elektronických súčiastok)“, zverejnené dňa 3.2.2026 (PDF, 122 kB)")
         get, _ = fake(page, {"2026_1.pdf": EPP_TEXT})
         doc = w.run(NOW, prev, get=get, sleep=lambda s: None, pdf=pdf_of)
@@ -239,7 +253,7 @@ class RunTest(unittest.TestCase):
         self.assertTrue(doc["notices"][0]["stale"])
 
     def test_pdf_failure_retries_then_title_only(self):
-        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "notices": [], "events": []}
+        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "notices": [], "events": [], "probe": {"status": "ok"}}
         page = link(BASE + "2026_18.pdf", "Záväzné stanovisko zo zisťovacieho konania „Fotovoltická elektráreň Kia Slovakia s. r. o.“, zverejnené dňa 5.12.2026 (PDF, 368 kB)")
         doc = prev
         for i in range(3):
@@ -254,7 +268,7 @@ class RunTest(unittest.TestCase):
         self.assertIn("ConnectTimeout", doc["notices"][0]["unreadPdf"])
 
     def test_budget_defers(self):
-        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "notices": [], "events": []}
+        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "notices": [], "events": [], "probe": {"status": "ok"}}
         page = "".join(link(BASE + f"n{i}.pdf", f"Informácia pre verejnosť: „X{i}“, zverejnené dňa 5.12.2026 (PDF, 1 kB)") for i in range(6))
         get, calls = fake(page, {f"n{i}.pdf": MODRICA for i in range(6)})
         sleeps = []
@@ -264,8 +278,23 @@ class RunTest(unittest.TestCase):
         self.assertEqual(len(doc["seen"]), w.PDF_MAX)          # 못 읽은 줄은 다음 실행에
         self.assertEqual(sleeps, [w.PAUSE] * (w.PDF_MAX - 1))
 
+    def test_probe_retries_then_stops(self):
+        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "notices": [], "events": []}
+        doc = prev
+        for i in range(4):
+            get, calls = fake(link(BASE + "x.pdf", "Informácia pre verejnosť: „X“, zverejnené dňa 1.1.2026 (PDF, 1 kB)"), fail=("2026_1.pdf",))
+            doc = w.run(NOW + dt.timedelta(days=i), doc, get=get, sleep=lambda s: None, pdf=pdf_of)
+            fetched = [u for u in calls if u.endswith("2026_1.pdf")]
+            self.assertEqual(len(fetched), 1 if i < w.PROBE_TRIES else 0)       # 세 번 실패하면 그만 받는다
+            self.assertEqual(doc["probe"]["tries"], min(i + 1, w.PROBE_TRIES))
+            self.assertEqual(doc["probe"]["status"], "ConnectTimeout")
+        # 본문 글자가 없으면(스캔) 시험은 끝나되 통과가 아니다
+        get, _ = fake(link(BASE + "x.pdf", "Informácia pre verejnosť: „X“, zverejnené dňa 1.1.2026 (PDF, 1 kB)"), {"2026_1.pdf": ""})
+        doc = w.run(NOW, {"baselineAt": "2026-11-01T06:50:00+09:00"}, get=get, sleep=lambda s: None, pdf=pdf_of)
+        self.assertEqual((doc["probe"]["status"], doc["probe"]["chars"], doc["probe"]["pass"]), ("ok", 0, False))
+
     def test_list_failure_keeps_previous(self):
-        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": ["skza:1"], "notices": [{"id": "skza:1", "company": "기아"}],
+        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": ["skza:1"], "notices": [{"id": "skza:1", "company": "기아"}], "probe": {"status": "ok"},
                 "events": [{"id": "skza:1", "detectedAt": "2026-12-01T06:50:00+09:00"}]}
         for page, err in ((R(status=403), "HTTP 403"), ("<html>점검 중</html>", "목록 0줄")):
             get, _ = fake(page)

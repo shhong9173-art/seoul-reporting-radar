@@ -5073,7 +5073,10 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
       docKind: 'binding', kindKo: '선별 절차 구속 의견(전면 평가가 필요한지 결론)', proposer: 'CTP Invest, spol. s r. o., Ruská 83, Praha', company: '현대모비스', matchedBy: '본문 언급', tier: 'C',
       quote: 'nadväzujúcej na existujúci areál výrobného závodu Mobis Slovakia na západe', firstSeen: now }];
   const doc = { schema: 'eu_site_permits/v1', generatedAt: now, status: 'ok', baselineAt: '2026-12-01T06:50:00+09:00', list: 'https://www.minv.sk/?EIA_za_oszp',
-    checks: [{ source: '슬로바키아 질리나 지방청 환경영향평가 게시 목록', status: 'ok', listed: 81, new: 2, read: 2, beat: 1, mention: 1, unread: 0, deferred: 0 }], seen: [], retry: {}, notices,
+    checks: [{ source: '슬로바키아 질리나 지방청 환경영향평가 게시 목록', status: 'ok', listed: 81, new: 2, read: 2, beat: 1, mention: 1, unread: 0, deferred: 0, table: 2, proposer: 1, textless: 0 }],
+    probe: { status: 'ok', tries: 1, at: '2026-12-08T07:00:30+09:00', chars: 3120, table: true, name: 'EPP (Výroba elektronických súčiastok)', proposer: 'MOBIS Slovakia s. r. o., MOBIS ulica 1, 013 02 Gbeľany',
+      company: '현대모비스', matchedBy: '신청인', want: '현대모비스', pass: true },
+    seen: [], retry: {}, notices,
     events: [{ id: 'skza:aaa', kind: '슬로바키아 공장 환경영향평가 변경 신고 접수', tier: 'A', company: '현대모비스', country: '슬로바키아', date: '2026-12-07', detectedAt: now, url: notices[0].url, text },
       { id: 'skza:ccc', kind: '슬로바키아 공장 환경영향평가 선별 절차 구속 의견(전면 평가가 필요한지 결론)', tier: 'C', company: '현대모비스', country: '슬로바키아', date: '2026-12-05',
         detectedAt: now, url: notices[2].url, text: '출입처는 본문에만 나옴' }],
@@ -5086,7 +5089,8 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
   assert.deepEqual([chk.who, chk.terms, chk.places, chk.must], ['현대모비스', ['슬로바키아', '공장'], ['공장'], ['슬로바키아']]);
   assert.equal(radar.items.find((x) => x.id === 'skza:ccc')?.check, undefined);   // 본문 언급(C)은 보도 대조 안 함
   const p = (await call('partner_filings', { source: 'EIA' }, opts)).text;
-  assert.match(p, /\[유럽 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록\(기아·현대모비스 공장 부지\) · 확인 [^\]]+\] 출입처 공고 2건 · 원천 ok · 목록 81줄 · 이번 새 공고 2 · PDF 읽음 2/);
+  assert.match(p, /\[유럽 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록\(기아·현대모비스 공장 부지\) · 확인 [^\]]+\] 출입처 공고 2건 · 원천 ok · 목록 81줄 · 이번 새 공고 2 · PDF 읽음 2\(표 칸 2 · 신청인 칸 1\)/);
+  assert.match(p, /\n {3}칸 읽기 시험\(2026-02-03 EPP 주민 알림 PDF, 2026-12-08\): 통과 · 글자 3120자 · 표 칸 읽음 · 사업 이름 「EPP \(Výroba elektronických súčiastok\)」 · 신청인 MOBIS Slovakia s\. r\. o\., MOBIS ulica 1, 013 02 Gbeľany → 현대모비스\(신청인\)/);
   assert.match(p, /- \[신규\] 2026-12-07 · A · 현대모비스 · 변경 신고 접수 · 「EPP – rozšírenie výroby」\n   신청인 MOBIS Slovakia s\. r\. o\., MOBIS ulica 1, 013 02 Gbeľany · 장소 k\.ú\. Gbeľany parc\. č\. 851\/40 · 사업 종류 8\. Strojársky/);
   assert.match(p, / {3}선별 절차 시작 2026-01-30 · 허가 기관 Obec Gbeľany\n {3}낱말 풀이\(번역 아님\): výroby=생산 · rozšírenie=확장/);
   assert.match(p, /- \[기준선\] 게시일 미기재 · B · 기아\(제목\) · 선별 절차 구속 의견/);
