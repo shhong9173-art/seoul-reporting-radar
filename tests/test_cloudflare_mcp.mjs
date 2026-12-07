@@ -5128,6 +5128,22 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   assert.deepEqual([county.check.who, county.check.terms, county.check.must], ['현대차', ['조지아', '카운티'], ['조지아']]);
   assert.match(r.text.split('[B · ')[1].split('[C · ')[0], /미국 주 환경 허가·공고 · 현대차\n   조지아 브라이언 카운티 의회 정기 회의 안건\(2026-12-08\) 「December 8, 2026 Agenda」/);
   assert.equal(watchByPrefix('bcboc:16058'), watchByPrefix('posl:x'));
+  // 12-08 EPA ECHO 집행·준수 이력: 줄은 시설·종류(날짜는 종류 글에 — '게시'로 쓰지 않음)·요약, 보도 대조 '벌금', 레이더 A
+  const echoNote = { id: 'echo:110000000001:pen:2026-10-28', source: 'echo', state: '테네시', company: '한국타이어', facility: 'HANKOOK TIRE MANUFACTURING TENNESSEE LP',
+    address: '2950 INTERNATIONAL BLVD, CLARKSVILLE', county: 'Montgomery', noticeType: 'EPA ECHO 새 벌금(최근 벌금일 2026-10-28 · 5년 벌금 합 $95,000)', posted: '2026-10-28',
+    reason: '준수 상태 「No Violation Identified」 · 5년 벌금 합 $95,000 · 5년 점검 4건', rid: '110000000001', tier: 'A', echoKind: 'pen',
+    url: 'https://echo.epa.gov/detailed-facility-report?fid=110000000001', firstSeen: now };
+  const echoEv = { id: echoNote.id, kind: '미국 EPA 집행·준수 이력(ECHO)', tier: 'A', company: '한국타이어', state: '테네시', detectedAt: now, url: echoNote.url,
+    text: '테네시 · EPA ECHO 집행·준수 이력 · HANKOOK TIRE MANUFACTURING TENNESSEE LP(2950 INTERNATIONAL BLVD, CLARKSVILLE) · EPA ECHO 새 벌금(최근 벌금일 2026-10-28 · 5년 벌금 합 $95,000) · EPA ECHO 공개 자료(EPA·주 환경청 입력 — 몇 주~몇 달 늦게 반영, 점검≠위반, 위반 통지≠벌금 확정. 금액·사유·처분 단계는 상세 보고서 원문과 회사 확인)' };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-state-env', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ ...doc, checks: [...doc.checks, { source: 'EPA ECHO 집행·준수 이력', status: 'ok', returned: 12 }], notices: [...doc.notices, echoNote], events: [...doc.events, echoEv] }) }), env, {})).status, 200);
+  const u2 = await call('us_litigation', { company: '한국타이어' }, opts);
+  assert.match(u2.text, /- \[신규\] 테네시 · 한국타이어 · HANKOOK TIRE MANUFACTURING TENNESSEE LP\(Montgomery County · 2950 INTERNATIONAL BLVD, CLARKSVILLE\) · EPA ECHO 새 벌금\(최근 벌금일 2026-10-28 · 5년 벌금 합 \$95,000\)\n   집행·준수 요약\(ECHO 칸 그대로\): 「준수 상태 「No Violation Identified」 · 5년 벌금 합 \$95,000 · 5년 점검 4건」\n   원문: https:\/\/echo\.epa\.gov\/detailed-facility-report\?fid=110000000001/);
+  assert.match(u2.text, /EPA ECHO 집행·준수 이력 ok/);
+  const items2 = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const fine = items2.items.find((x) => x.id === echoNote.id);
+  assert.deepEqual([fine.tier, fine.check.who, fine.check.terms], ['A', '한국타이어', ['테네시', '벌금']]);
+  assert.equal(watchByPrefix('echo:110000000001:pen:2026-10-28'), watchByPrefix('posl:x'));
   assert.match(u.text, /테네시 환경보존부\(TDEC\) 공고: 이번 실행 수집 안 한 화면 — HTTP 403 · 대기\(실행기에 따라 막힘, 우회 안 함, 열리는 날 수집\) · 그 화면은 미확인/);
   assert.match(u.text, /조지아 브라이언 카운티 의회 안건·회의록: 이번 실행 수집 안 함 — 목록 첫 화면 HTTP 403\(GitHub 실행기 접속 차단으로 보고 우회 안 함, 열리는 날 자동 수집\) · 미확인/);
   assert.equal(watchByPrefix('ascidb:IDB-Agenda-12.10.26'), watchByPrefix('posl:x'));

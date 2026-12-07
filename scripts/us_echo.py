@@ -1,0 +1,239 @@
+"""미국 EPA ECHO(Enforcement and Compliance History Online) — 출입처 미국 공장의 연방·주 환경 집행·준수 이력 새 줄(12-08).
+
+왜: 주 환경청 공고(us_state_env_watch.py)는 허가 신청·허가안 중심이고 OSHA 감시는 산업안전만 본다. ECHO는 EPA와 주 환경청의
+점검·위반 통지·정식 집행 조치·벌금·중대 위반(SNC)·대기 고위험 위반(HPV)을 시설마다 한곳에 모은 공개 자료다.
+
+- 원천: EPA가 개발자용으로 안내하는 공개 웹 서비스(echo.epa.gov/tools/web-services) — get_facilities(시설 이름 검색 → 질의 번호)
+  → get_qid(그 질의의 시설 줄). 12-08 탐침(#1557): echodata.epa.gov robots.txt가 /echo/ 경로를 막지 않음, 응답 0.2~0.5초,
+  시설 줄 칸 FacDateLastPenalty·FacTotalPenalties·FacDateLastInformalAction·FacDateLastInspection·FacSNCFlg·FacComplianceStatus·
+  CAAComplianceStatus·CAADateLastFormalAction 등.
+- 검색 낱말은 OSHA 감시(us_osha_watch.LIKES)와 같은 묶음 + 고려아연 미국 법인(크루서블 메탈스). 결과 시설 이름은 출입처 이름 규칙
+  (us_osha_watch.RULES — us_state_env_watch.beat_of)으로 다시 거른다. 딜러·이름 겹침은 버린다.
+- 사실 줄(id에 날짜·상태를 넣는다 — 바뀌면 새 id): 새 벌금일(A), 중대 위반 지정(SNC, A), 대기 고위험 위반(HPV, A),
+  대기 정식 집행 조치일(B), 위반 통지 등 비정식 조치일(B), 위반 확인 상태로 바뀜(B), 새 점검일(C).
+- 점검≠위반, 위반 통지≠벌금 확정. ECHO 자료는 주 환경청 입력을 거쳐 몇 주~몇 달 늦게 들어온다 — 날짜가 오래된 사실은 목록에만.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+import urllib.robotparser
+
+ECHO = "https://echodata.epa.gov"
+FACILITIES = ECHO + "/echo/echo_rest_services.get_facilities"
+QID = ECHO + "/echo/echo_rest_services.get_qid"
+DFR_PAGE = "https://echo.epa.gov/detailed-facility-report?fid={rid}"
+UA = {"User-Agent": "seoul-reporting-radar (newsroom research; EPA ECHO public web services)"}
+UA_NAME = "seoul-reporting-radar"
+PAGE = 500            # 한 쪽 시설 줄 수(responseset)
+MAX_PAGES = 2
+PAUSE = 2.0
+TIMEOUT = 60
+EXTRA_TERMS = ("CRUCIBLE METALS",)
+# 사실 줄의 날짜가 이보다 오래되면 새로 보여도 알리지 않는다(ECHO 입력 지연 — 옛 조치가 처음 들어온 것은 목록에만)
+STALE_DAYS = {"pen": 120, "caafa": 120, "inf": 90, "insp": 60}
+STATE_KO = {"AL": "앨라배마", "GA": "조지아", "TN": "테네시", "LA": "루이지애나", "VA": "버지니아", "TX": "텍사스", "SC": "사우스캐롤라이나",
+            "NC": "노스캐롤라이나", "CA": "캘리포니아", "MI": "미시간", "OH": "오하이오", "IN": "인디애나", "KY": "켄터키", "IL": "일리노이",
+            "NY": "뉴욕", "NJ": "뉴저지", "PA": "펜실베이니아", "WA": "워싱턴", "OR": "오리건", "AZ": "애리조나", "NV": "네바다", "CO": "콜로라도",
+            "FL": "플로리다", "MS": "미시시피", "AR": "아칸소", "MO": "미주리", "WI": "위스콘신", "MN": "미네소타", "IA": "아이오와", "DE": "델라웨어",
+            "MD": "메릴랜드", "MA": "매사추세츠", "CT": "코네티컷", "OK": "오클라호마", "KS": "캔자스", "NE": "네브래스카", "UT": "유타", "WV": "웨스트버지니아"}
+MONTHS3 = {m: i for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"], 1)}
+
+
+def terms():
+    from us_osha_watch import LIKES
+    out = [re.sub(r"\s+", " ", t.strip("%")).strip() for t in LIKES]
+    return list(dict.fromkeys([t for t in out if t] + list(EXTRA_TERMS)))
+
+
+def echo_date(v):
+    """ECHO 날짜 → YYYY-MM-DD. 'MM/DD/YYYY'·'YYYY-MM-DD'·'DD-MON-YY(YY)'. 못 읽으면 None."""
+    s = str(v or "").strip()
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
+    if m:
+        y, mo, d = int(m.group(3)), int(m.group(1)), int(m.group(2))
+    else:
+        m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?", s)
+        if m:
+            y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        else:
+            m = re.fullmatch(r"(\d{1,2})-([A-Za-z]{3})-(\d{2}|\d{4})", s)
+            if not m or m.group(2).upper() not in MONTHS3:
+                return None
+            y = int(m.group(3)) + (2000 if len(m.group(3)) == 2 else 0)
+            mo, d = MONTHS3[m.group(2).upper()], int(m.group(1))
+    try:
+        return dt.date(y, mo, d).isoformat()
+    except ValueError:
+        return None
+
+
+def money(v):
+    """'$12,000'·'12000'·12000.0 → 12000(정수 달러). 없거나 못 읽으면 None."""
+    if v is None or v == "":
+        return None
+    s = re.sub(r"[$,\s]", "", str(v))
+    try:
+        return int(round(float(s)))
+    except ValueError:
+        return None
+
+
+def robots_ok(get):
+    """echodata.epa.gov robots.txt가 쓸 경로를 막지 않는지. 4xx(없음)는 허용, 5xx·연결 실패는 None(이번 실행 건너뜀)."""
+    try:
+        r = get(ECHO + "/robots.txt", headers=UA, timeout=30)
+    except Exception:  # noqa: BLE001
+        return None
+    if 400 <= r.status_code < 500:
+        return True
+    if r.status_code != 200:
+        return None
+    rp = urllib.robotparser.RobotFileParser()
+    rp.parse(r.text.splitlines())
+    return rp.can_fetch(UA_NAME, "/echo/echo_rest_services.get_facilities") and rp.can_fetch(UA_NAME, "/echo/echo_rest_services.get_qid")
+
+
+def _json(r):
+    if r.status_code != 200:
+        raise RuntimeError(f"HTTP {r.status_code}")
+    try:
+        doc = json.loads(r.text)
+    except ValueError as e:
+        raise RuntimeError("JSON 아님") from e
+    res = doc.get("Results") if isinstance(doc, dict) else None
+    if not isinstance(res, dict):
+        raise RuntimeError("Results 없음")
+    if res.get("Error"):
+        raise RuntimeError(str((res["Error"] or {}).get("ErrorMessage") if isinstance(res["Error"], dict) else res["Error"])[:60])
+    return res
+
+
+def search(get, sleep, term):
+    """시설 이름 낱말 하나 → (시설 줄 목록, 질의 줄 수). 실패는 예외."""
+    res = _json(get(FACILITIES, params={"output": "JSON", "p_fn": term, "responseset": str(PAGE)}, headers=UA, timeout=TIMEOUT))
+    qid, total = res.get("QueryID"), int(res.get("QueryRows") or 0)
+    facs = list(res.get("Facilities") or [])
+    if not qid or not total:
+        return facs, total
+    facs = []
+    for page in range(1, MAX_PAGES + 1):
+        sleep(PAUSE)
+        r2 = _json(get(QID, params={"output": "JSON", "qid": qid, "pageno": str(page)}, headers=UA, timeout=TIMEOUT))
+        rows = list(r2.get("Facilities") or [])
+        facs += rows
+        if len(facs) >= total or not rows:
+            break
+    return facs, total
+
+
+def facilities(get, sleep, beat_of, term_list=None):
+    """출입처 이름 규칙에 맞는 시설 줄(RegistryID로 겹침 제거) → (시설 목록, 원천 상태)."""
+    check = {"source": "EPA ECHO 집행·준수 이력", "status": "ok", "returned": 0}
+    allowed = robots_ok(get)
+    if allowed is not True:
+        return [], {**check, "status": "failed" if allowed is None else "blocked",
+                    "error": "robots.txt 못 읽음" if allowed is None else "robots.txt가 막음 — 읽지 않음"}
+    out, errors, dropped, cut = {}, [], 0, 0
+    tl = term_list or terms()
+    for i, term in enumerate(tl):
+        if i:
+            sleep(PAUSE)
+        try:
+            facs, total = search(get, sleep, term)
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"{term} {str(e)[:40] or type(e).__name__}")
+            continue
+        cut += max(0, total - len(facs))
+        for f in facs:
+            rid = str(f.get("RegistryID") or "").strip()
+            company = beat_of(f.get("FacName") or "")
+            if not rid:
+                continue
+            if not company:
+                dropped += 1
+                continue
+            out.setdefault(rid, {**{k: f.get(k) for k in KEEP}, "company": company, "terms": []})["terms"].append(term)
+    check["returned"] = len(out)
+    check["dropped"] = dropped
+    if cut:
+        check["cut"] = cut
+    if errors:
+        check.update(status="failed" if len(errors) == len(tl) else "partial", error="; ".join(errors[:3]))
+    return list(out.values()), check
+
+
+KEEP = ("RegistryID", "FacName", "FacStreet", "FacCity", "FacState", "FacZip", "FacCounty", "FacComplianceStatus", "FacSNCFlg", "FacQtrsWithNC",
+        "FacInspectionCount", "FacDateLastInspection", "FacDateLastInformalAction", "FacFormalActionCount", "FacDateLastPenalty", "FacTotalPenalties",
+        "CAAComplianceStatus", "CAADateLastFormalAction", "CAALastPenaltyDate", "CWAComplianceStatus", "RCRAComplianceStatus", "RCRAPenalties")
+VIOLATION = re.compile(r"violation|noncomplian|non-complian|significant", re.I)
+NO_VIOLATION = re.compile(r"no violation|no significant|^\s*$", re.I)
+
+
+def summary(f):
+    """집행·준수 요약 한 줄(ECHO 시설 줄 칸 그대로 — 번역 아님)."""
+    bits = []
+    if f.get("FacComplianceStatus"):
+        bits.append(f"준수 상태 「{f['FacComplianceStatus']}」")
+    for k, ko in (("CAAComplianceStatus", "대기(CAA)"), ("CWAComplianceStatus", "수질(CWA)"), ("RCRAComplianceStatus", "폐기물(RCRA)")):
+        if f.get(k) and not NO_VIOLATION.search(str(f[k])):
+            bits.append(f"{ko} 「{f[k]}」")
+    if str(f.get("FacSNCFlg") or "").upper() == "Y":
+        bits.append("중대 위반(SNC) 표시")
+    if f.get("FacQtrsWithNC") not in (None, "", "0", 0):
+        bits.append(f"최근 3년 중 위반 분기 {f['FacQtrsWithNC']}")
+    pen = money(f.get("FacTotalPenalties"))
+    if pen:
+        bits.append(f"5년 벌금 합 ${pen:,}")
+    if f.get("FacFormalActionCount") not in (None, "", "0", 0):
+        bits.append(f"5년 정식 집행 조치 {f['FacFormalActionCount']}건")
+    if f.get("FacInspectionCount") not in (None, "", "0", 0):
+        bits.append(f"5년 점검 {f['FacInspectionCount']}건")
+    return " · ".join(bits)
+
+
+def fact_rows(facs):
+    """시설 줄 → 사실 줄(notices 꼴). id에 날짜·상태가 들어가 바뀌면 새 id가 된다."""
+    rows = []
+    for f in facs:
+        rid = str(f["RegistryID"])
+        st = str(f.get("FacState") or "").upper()
+        base = {"source": "echo", "state": STATE_KO.get(st, st or "미국"), "company": f["company"], "facility": str(f.get("FacName") or "")[:160],
+                "address": ", ".join(x for x in (str(f.get("FacStreet") or "").strip(), str(f.get("FacCity") or "").strip()) if x),
+                **({"county": str(f["FacCounty"]).title()} if f.get("FacCounty") else {}),
+                "rid": rid, "url": DFR_PAGE.format(rid=rid), "reason": summary(f), "terms": list(f.get("terms") or [])}
+
+        def add(kind, key, label, tier, day=None):
+            rows.append({**base, "id": f"echo:{rid}:{kind}:{key}", "echoKind": kind, "noticeType": label, "tier": tier,
+                         **({"posted": day} if day else {})})
+        pd_raw = f.get("FacDateLastPenalty")
+        if pd_raw:
+            d = echo_date(pd_raw)
+            amt = money(f.get("FacTotalPenalties"))
+            add("pen", d or str(pd_raw), f"EPA ECHO 새 벌금(최근 벌금일 {d or pd_raw}{f' · 5년 벌금 합 ${amt:,}' if amt else ''})", "A", d)
+        if str(f.get("FacSNCFlg") or "").upper() == "Y":
+            add("snc", "Y", "EPA ECHO 중대 위반(SNC) 표시", "A")
+        if re.search(r"high priority", str(f.get("CAAComplianceStatus") or ""), re.I):
+            add("hpv", "Y", f"EPA ECHO 대기 고위험 위반(HPV) — 「{f['CAAComplianceStatus']}」", "A")
+        fa = f.get("CAADateLastFormalAction")
+        if fa:
+            d = echo_date(fa)
+            add("caafa", d or str(fa), f"EPA ECHO 대기(CAA) 정식 집행 조치(최근 조치일 {d or fa})", "B", d)
+        inf = f.get("FacDateLastInformalAction")
+        if inf:
+            d = echo_date(inf)
+            add("inf", d or str(inf), f"EPA ECHO 위반 통지 등 비정식 조치(최근 조치일 {d or inf})", "B", d)
+        status = str(f.get("FacComplianceStatus") or "").strip()
+        if status and VIOLATION.search(status) and not NO_VIOLATION.search(status):
+            add("st", re.sub(r"\W+", "-", status.lower())[:40], f"EPA ECHO 준수 상태 「{status}」", "B")
+        insp = f.get("FacDateLastInspection")
+        if insp:
+            d = echo_date(insp)
+            add("insp", d or str(insp), f"EPA ECHO 새 점검(최근 점검일 {d or insp})", "C", d)
+    return rows
+
+
+def stale(x, now):
+    days = STALE_DAYS.get(x.get("echoKind"))
+    return bool(days and x.get("posted") and x["posted"] < (now.date() - dt.timedelta(days=days)).isoformat())
