@@ -257,6 +257,35 @@ async function registrySection(ctx, q, onlyNew, limit) {
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('출입처가 지배 주주인 새 법인 없음(위 미설정·실패는 0건 아님).');
   else if (!nA) out.push('(지배 주주가 출입처 본사로 확인된 법인은 없음 — 위 줄은 이름만 같거나 지배 주주 미기재)');
+  out.push(...investeeSection(ctx, doc, q, onlyNew, limit));
+  return out;
+}
+
+// 12-07: 출입처 출자 영국 법인 상태(DART 타법인 출자 현황 → Companies House 회사 상태·법정관리·청산·해산 서류) — 경쟁지 「현대모비스,
+// 6년 베팅한 英 '엔비직스' 법정관리」를 못 본 뒤. 사건은 수집기가 만든 글(text) 그대로, 지금 정상 아닌 출자 법인(감시 전부터)은 맨 아래 한 줄.
+const INVESTEE_STATUS_KO = { active: '정상', administration: '법정관리', liquidation: '청산', receivership: '관리인 관리', 'voluntary-arrangement': '채무조정(CVA)',
+  'insolvency-proceedings': '도산 절차', dissolved: '해산', 'converted-closed': '전환·폐쇄', closed: '폐쇄', removed: '삭제' };
+export function investeeSection(ctx, doc, q, onlyNew, limit) {
+  const inv = doc?.investees ?? [];
+  const checks = doc?.investeeChecks ?? [];
+  if (!inv.length && !checks.length) return [];
+  const c = doc.investeeCounts ?? {};
+  const bad = checks.filter((x) => x.status !== 'ok');
+  const ev = (doc.investeeEvents ?? []).filter((e) => (!onlyNew || e.isNew) && matches(q, (e.companies ?? []).join(' '), e.name, e.text));
+  const out = [`\n[출입처 출자 영국 법인 상태 · DART 출자 현황 → Companies House · 출자 목록 ${String(doc.investeeRefreshed ?? '').slice(0, 10) || '미확인'} 기준] 영국식 이름 ${c.listed ?? inv.length}곳 · 이름 일치 ${c.matched ?? 0}곳 지켜봄 · 못 찾음 ${c.none ?? 0} · 동명 여럿 ${c.ambiguous ?? 0} · 찾기 대기 ${c.pending ?? 0} · 최근 120일 사건 ${ev.length}건`,
+    `원천: ${checks.length - bad.length}/${checks.length} 정상${bad.length ? `(미확인 — 0건 아님: ${bad.slice(0, 3).map((x) => `${x.source}(${x.error ?? x.status})`).join(', ')})` : ''}`,
+    '규칙: 이름 일치로 찾은 영국 법인 — 같은 법인인지 등기 원문(주소·임원·설립일)으로 확인. 지분율·장부가액은 정기보고서 표 값(단위는 보고서 표 머리). 처음 본 법인의 지난 상태·서류는 기준선(14일 안은 새 항목).'];
+  for (const e of ev.slice(0, limit)) {
+    out.push(`- ${e.isNew ? '[신규] ' : ''}${e.date} · ${e.tier} · ${e.text}`);
+    out.push(`   원문: ${e.url}`);
+  }
+  if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건`);
+  if (!ev.length) out.push('최근 120일 법정관리·청산·해산 서류·상태 변화 없음(위 미확인 원천은 0건 아님).');
+  const odd = inv.filter((r) => r.match === 'exact' && r.status && !['active', 'open'].includes(r.status)
+    && matches(q, (r.holders ?? []).map((h) => h.company).join(' '), r.title, r.name));
+  if (odd.length) {
+    out.push(`(지금 정상 아닌 출자 법인 ${odd.length}곳 — 감시 시작 전부터의 상태 포함: ${odd.slice(0, 6).map((r) => `${r.title ?? r.name}(${r.number}) ${INVESTEE_STATUS_KO[r.status] ?? r.status}${r.case ? ` · ${String(r.case).slice(0, 90)}` : ''} · 출자 ${[...new Set((r.holders ?? []).map((h) => h.company))].join('·')}`).join(' / ')})`);
+  }
   return out;
 }
 

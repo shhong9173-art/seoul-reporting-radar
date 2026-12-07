@@ -1,12 +1,15 @@
 name: Overseas Company Registry Watch (UK)
 # 영국 Companies House: 출입처 영문명이 들어간 새 영국 법인과 지배 주주(PSC). 평일 06:00 KST(Cloudflare 요청).
 # 키: COMPANIES_HOUSE_API_KEY(무료 발급). 없으면 미설정으로 저장. 결과는 기자 전용 저장소로만, 공개 로그는 건수만.
+# 12-07: 출입처 출자 영국 법인(DART 타법인 출자 현황 → Companies House 상태·법정관리·청산 서류)도 함께(uk_investees.py, DART_API_KEY).
 on:
   push:
     branches: [main]
     paths:
       - 'scripts/overseas_registry_watch.py'
+      - 'scripts/uk_investees.py'
       - 'tests/test_overseas_registry_watch.py'
+      - 'tests/test_uk_investees.py'
       - '.github/workflows/overseas-registry.yml'
   schedule:
     - cron: '0 21 * * 0-4'
@@ -30,9 +33,10 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install "requests>=2.31,<3"
       - name: Test registry parsing
-        run: python -m unittest tests.test_overseas_registry_watch tests.test_private_store -v
+        run: python -m unittest tests.test_overseas_registry_watch tests.test_uk_investees tests.test_private_store -v
       - name: Watch UK company registry (counts-only log)
         env:
           MCP_ACCESS_TOKEN: ${{ secrets.MCP_ACCESS_TOKEN }}
           COMPANIES_HOUSE_API_KEY: ${{ secrets.COMPANIES_HOUSE_API_KEY }}
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
         run: python scripts/overseas_registry_watch.py

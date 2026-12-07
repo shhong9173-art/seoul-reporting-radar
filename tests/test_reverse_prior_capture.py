@@ -144,6 +144,22 @@ class Capture(unittest.TestCase):
                                                "detectedAt": "2026-11-26T06:00:00+09:00", "url": "u"}]}}
         self.assertEqual(r.run(trace, union, {"items": []}, now=dt.datetime(2026, 12, 4, 7, 20, tzinfo=r.KST))["articles"][0]["verdict"], "같은 회사 항목만")
 
+    def test_uk_investee_administration_counts_for_the_envisics_exclusive_12_07(self):
+        # 경쟁지 [단독] 「현대모비스, 6년 베팅한 英 '엔비직스' 법정관리…'장부가 969억→0원 위기'」 — 출자 영국 법인 법정관리 서류를 먼저 봤다면 먼저 잡은 후보
+        trace = {"generatedAt": "2026-12-06T07:20:00+09:00", "items": [
+            {"articleId": "e1", "title": "[단독] 현대모비스, 6년 베팅한 英 '엔비직스' 법정관리…'장부가 969억→0원 위기'", "published": "2026-12-05T09:00:00+09:00",
+             "sourceName": "x.co.kr", "companies": ["현대모비스"]}]}
+        docs = {"overseas-registry": {"companies": [], "investeeEvents": [
+            {"id": "chinv:11089212:AM01x", "tier": "A", "companies": ["현대모비스"], "name": "ENVISICS LTD", "word": "법정관리", "date": "2026-12-01",
+             "firstSeen": "2026-12-02T06:00:00+09:00", "url": "https://find-and-update.company-information.service.gov.uk/company/11089212/filing-history",
+             "text": "현대모비스(지분 9.6%) 출자 영국 법인 ENVISICS LTD(11089212) — 법정관리인(administrator) 선임 통지(AM01) 2026-12-01"},
+            {"id": "chinv:1:DS02x", "tier": "C", "companies": ["현대모비스"], "name": "X LTD", "word": "해산", "firstSeen": "2026-12-02T06:00:00+09:00", "text": "철회"}]}}
+        doc = r.run(trace, docs, {"items": []}, now=dt.datetime(2026, 12, 6, 7, 20, tzinfo=r.KST))
+        a = doc["articles"][0]
+        self.assertEqual((a["verdict"], a["best"]["id"]), ("먼저 잡은 후보", "chinv:11089212:AM01x"))
+        self.assertIn("회생·파산", a["best"]["why"])
+        self.assertNotIn("chinv:1:DS02x", {m["id"] for m in r.memory(docs, {})})   # C(철회 등)는 기억에 넣지 않는다
+
     def test_china_trade_remedy_event_is_read(self):
         docs = {"cn-trade-remedy": {"events": [{"id": "cntr:64ee", "kind": "중국 무역구제(예비 판정)", "tier": "A", "company": "LG화학", "companies": ["LG화학"],
                                                "text": "중국 상무부 무역구제 공고 — NBR 예비 판정", "detectedAt": "2026-12-01T12:20:00+09:00", "url": "https://trb.mofcom.gov.cn/x.html"}]}}

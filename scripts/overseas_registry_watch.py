@@ -193,6 +193,39 @@ def run(key, *, now, previous=None, get=None, sleep=time.sleep):
             "windowStart": since, "lastSuccess": stamp if status != "failed" else (previous or {}).get("lastSuccess"), "baselineMarked": True}
 
 
+def investee_corps():
+    """출자 현황을 읽을 출입처(DART 법인명·고유번호) — 지분공시 감시와 같은 출입처 목록 + 비상장 출입처. 못 찾은 이름은 뺀다."""
+    import json
+    import governance_watch as gw
+    import uk_investees
+    names = [n for _, group in gw.BEATS for n in group] + uk_investees.EXTRA_BEATS
+    registry = json.loads((ROOT / "dart_corp_codes.json").read_text(encoding="utf-8"))
+    got, _missing = gw.resolve_codes(names, registry, None)
+    got.pop("_spellings", None)
+    return [(n, got[n]) for n in names if n in got]
+
+
+def add_investees(doc, previous, key, *, now, get=None, sleep=time.sleep):
+    """12-07: 출입처 출자 영국 법인 상태(uk_investees). Companies House 키가 없거나 거부되면 이전 상태를 그대로 둔다."""
+    import uk_investees
+    if not key or doc.get("status") == "unset":
+        for k in ("investees", "investeeEvents", "investeeRefreshed", "investeeCounts"):
+            if isinstance(previous, dict) and k in previous:
+                doc[k] = previous[k]
+        doc["investeeChecks"] = [{"source": "Companies House 출자 법인 상태", "status": "unset", "error": "COMPANIES_HOUSE_API_KEY 없음·거부"}]
+        return doc
+    if get is None:
+        import requests
+        get = requests.get
+    try:
+        corps = investee_corps()
+    except Exception as e:  # noqa: BLE001
+        corps = []
+        doc.setdefault("investeeChecks", []).append({"source": "출입처 DART 고유번호", "status": "failed", "error": str(e)[:60]})
+    return uk_investees.update(doc, previous, client=Client(key, get=get, sleep=sleep), dart_key=os.environ.get("DART_API_KEY", "").strip(),
+                               corps=corps, now=now, get=get, sleep=sleep)
+
+
 def main():
     import private_store
     now = dt.datetime.now(KST)
@@ -210,6 +243,18 @@ def main():
     new = [x for x in doc["companies"] if x.get("isNew")]
     print(f"::notice title=overseas-registry::상태 {doc['status']} · 질의 {sum(1 for c in doc['checks'] if c['status'] == 'ok')}/{len(doc['checks'])} · "
           f"새 법인 {len(new)}(지배 주주 확인 {sum(1 for x in new if x.get('pscMatch'))}) · 보관 {len(doc['companies'])}")
+    try:
+        add_investees(doc, previous, key, now=now)
+    except Exception as e:  # noqa: BLE001 — 출자 법인 감시 실패가 새 법인 감시를 막지 않는다
+        doc["investeeChecks"] = [{"source": "Companies House 출자 법인 상태", "status": "failed", "error": str(e)[:60] or type(e).__name__}]
+        for k in ("investees", "investeeEvents", "investeeRefreshed", "investeeCounts"):
+            if isinstance(previous, dict) and k in previous:
+                doc[k] = previous[k]
+    ic, ich = doc.get("investeeCounts") or {}, doc.get("investeeChecks") or []
+    fresh = [e for e in doc.get("investeeEvents") or [] if e.get("isNew")]
+    print(f"::notice title=overseas-investees::출자 영국식 이름 {ic.get('listed', 0)}(DART 줄 {ic.get('rows', '-')}) · Companies House 일치 {ic.get('matched', 0)} · "
+          f"못 찾음 {ic.get('none', 0)} · 동명 여럿 {ic.get('ambiguous', 0)} · 대기 {ic.get('pending', 0)} · 확인 실패 원천 {sum(1 for c in ich if c.get('status') == 'failed')}/{len(ich)} · "
+          f"새 사건 {len(fresh)}(A {sum(1 for e in fresh if e.get('tier') == 'A')})")
     if not token:
         print("::warning title=overseas-registry-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return
