@@ -279,7 +279,32 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
         whoNote: ['sg', 'sgr'].includes(p.type) ? '세이프가드 — 모든 나라산(한국 포함)' : p.korea ? '제목에 한국' : '', basis: /시한 아님/.test(String(x.basis ?? '')) ? `개시 공고 문장 — ${x.basis}` : `규정상 시한 — ${x.basis}`, url: p.url });
     }
   }
+  // 12-07 EU 기업결합 1단계 심사 기한: 사전 신고(관보) 뒤 아직 '이의 없음'·2단계·철회가 없는 출입처 당사자 사건 — 기업결합규칙 제10조 1항
+  // (신고 접수 다음 날부터 25근무일, 시정 제안·회원국 회부 요청이 있으면 35근무일). 결정은 집행위 일일 소식·사건 등록부에 관보보다 먼저 뜬다
+  // (경쟁지 11-14 [단독] '포스코·JSW 인도 합작제철소, EU 기업결합 승인'). 공휴일은 빼지 않아 대략(~)이다.
+  for (const m of docs?.['eu-trade-defence']?.mergers ?? []) {
+    const f = m?.facts;
+    if (!f?.notifiedOn || m.latest !== 'notified') continue;
+    const d = euMergerPhase1(f.notifiedOn);
+    if (!inWin(d)) continue;
+    out.push({ date: d, approx: true, country: 'EU', agency: '집행위', src: 'eu', beat: true, what: 'EU 기업결합 1단계 심사 기한(신고 다음 날부터 25근무일, 시정 제안 땐 35근무일)',
+      title: `${m.case} 「${String(m.parties ?? '').slice(0, 90)}」(신고 접수 ${f.notifiedOn}${m.stages?.notified?.simplified ? ' · 간이 절차' : ''})`, who: m.companies ?? [],
+      whoNote: '당사자 출입처 — 계열사 제외', basis: '기업결합규칙(139/2004) 제10조 1항 — 공휴일 미반영 대략값, 결정은 보통 기한 전후 집행위 일일 소식(Midday Express)·사건 등록부', url: m.stages?.notified?.url ?? '' });
+  }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.country.localeCompare(b.country));
+}
+
+// 신고 접수일(YYYY-MM-DD) → 다음 날부터 n근무일(토·일 제외, 공휴일 미반영)
+export function euMergerPhase1(notifiedOn, n = 25) {
+  const t = Date.parse(`${notifiedOn}T00:00:00Z`);
+  if (!Number.isFinite(t)) return null;
+  let d = new Date(t);
+  for (let left = n; left > 0;) {
+    d = new Date(d.getTime() + 86400000);
+    const w = d.getUTCDay();
+    if (w !== 0 && w !== 6) left -= 1;
+  }
+  return d.toISOString().slice(0, 10);
 }
 
 export function aheadLine(a) {

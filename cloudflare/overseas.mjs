@@ -7,7 +7,7 @@ import { storeOp } from './store.mjs';
 import { kstMD, maintenanceMemo } from './stack_memo.mjs';
 import { clampInt, hasQuery, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { lastBrowserSlot } from './local_browser.mjs';
-import { AHEAD_NOTE, aheadLine, euProceedingLines, foreignAhead } from './ahead.mjs';
+import { AHEAD_NOTE, aheadLine, euMergerPhase1, euProceedingLines, foreignAhead } from './ahead.mjs';
 import { foreignGloss } from './gloss.mjs';
 import { alertBeforeArticle, companiesIn, loadLedger } from './handled.mjs';
 
@@ -928,7 +928,9 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
     // 사전 신고 본문(11-21): 신고 접수일·의견 마감·당사자(나라)·거래 문장·사업 내용 — 영어 원문 그대로(번역 아님)
     const f = m.facts;
     if (f) {
-      out.push(`   신고 접수 ${f.notifiedOn ?? '?'}${f.deadline ? ` · 제3자 의견 마감 ${f.deadline}` : ''}${f.korea ? '' : ' · ⚠ 본문에 한국(Korea) 없음 — 이름만 같은 다른 회사일 수 있음'}`);
+      // 12-07: 1단계 심사 기한(신고 다음 날부터 25근무일 — 공휴일 미반영 대략값). 승인·2단계·철회가 나오기 전만
+      const p1 = f.notifiedOn && m.latest === 'notified' ? euMergerPhase1(f.notifiedOn) : null;
+      out.push(`   신고 접수 ${f.notifiedOn ?? '?'}${f.deadline ? ` · 제3자 의견 마감 ${f.deadline}` : ''}${p1 ? ` · 1단계 심사 기한 ~${p1}(25근무일, 공휴일 미반영 · 시정 제안 땐 35근무일 — 결정은 집행위 일일 소식·사건 등록부에 관보보다 먼저)` : ''}${f.korea ? '' : ' · ⚠ 본문에 한국(Korea) 없음 — 이름만 같은 다른 회사일 수 있음'}`);
       if ((f.undertakings ?? []).length) out.push(`   당사자(공고 원문): ${f.undertakings.slice(0, 5).join(' / ')}`);
       if (f.transaction) out.push(`   거래(원문): 「${String(f.transaction).slice(0, 400)}」`);
       if (f.activities) out.push(`   사업 내용(원문): 「${String(f.activities).slice(0, 500)}」`);
