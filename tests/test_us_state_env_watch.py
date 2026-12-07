@@ -669,6 +669,17 @@ class Echo(unittest.TestCase):
         first = [c.split("?p_fn=")[1] for c in calls5 if "get_facilities" in c][0]
         self.assertEqual((first, doc5["seen"]["echoRun"].get("next"), doc5["seen"]["echoRun"]["fullAt"]), (us_echo.terms()[nxt], None, doc5["generatedAt"]))
 
+    def test_slow_state_inherited_from_earlier_checks_12_08(self):
+        prev = {"generatedAt": (NOW - dt.timedelta(hours=1)).isoformat(), "seen": {"ga": [], "echo": []}, "notices": [], "events": [],
+                "checks": [{"source": "EPA ECHO 집행·준수 이력", "status": "partial", "returned": 7}]}
+        get, calls = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
+        doc = w.run(NOW, prev, get=get, sleep=lambda s: None)                                     # 1시간 전 429로 멈춘 실행 — 3시간 안이라 안 부름
+        self.assertFalse([c for c in calls if "get_facilities" in c])
+        self.assertEqual(doc["seen"]["echoRun"], {"tryAt": prev["generatedAt"], "next": 0})
+        get2, calls2 = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
+        w.run(NOW + dt.timedelta(hours=3), doc, get=get2, sleep=lambda s: None)
+        self.assertTrue([c for c in calls2 if "get_facilities" in c])
+
     def test_robots_block_reads_nothing_12_08(self):
         get, calls = fake(set(), echo={"HANKOOK": [HK]}, echo_robots="User-agent: *\nDisallow: /echo/\n")
         facs, check = us_echo.facilities(get, lambda s: None, w.beat_of, term_list=["HANKOOK"])

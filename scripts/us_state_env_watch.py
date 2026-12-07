@@ -1976,8 +1976,12 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
     wn_rows, wn_checks, wn_probes = warn_notices(now, get, sleep)
     for k, v in wn_probes.items():
         probes[k] = {"at": stamp, **v}
-    def slow_due(key):
+    def slow_due(key, source):
         st = seen.get(key) if isinstance(seen.get(key), dict) else {}
+        if not st and prev.get("generatedAt"):   # 기억이 생기기 전 실행(12-08 #1558~#1562 push)의 원천 상태로 이어 받는다
+            c = next((c for c in prev.get("checks") or [] if c.get("source") == source), None)
+            if c and c.get("status") in ("ok", "partial"):
+                st = {"tryAt": prev["generatedAt"], **({"fullAt": prev["generatedAt"]} if c["status"] == "ok" else {"next": 0})}
         def hours(ts):
             try:
                 return (now - dt.datetime.fromisoformat(str(ts))).total_seconds() / 3600
@@ -1988,7 +1992,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
     def slow_state(st, check):
         return {"tryAt": stamp, **({"next": check["next"]} if check.get("next") is not None else {}),
                 **({"fullAt": stamp} if check["status"] == "ok" else {"fullAt": st["fullAt"]} if st.get("fullAt") else {})}
-    ec_due, ec_st = slow_due("echoRun")
+    ec_due, ec_st = slow_due("echoRun", "EPA ECHO 집행·준수 이력")
     if ec_due:
         sleep(PAUSE)
         ec_facs, ec_check = us_echo.facilities(get, sleep, beat_of, start=ec_st["next"] if ec_st.get("next") is not None else now.toordinal())   # 12-08 EPA ECHO
@@ -1997,7 +2001,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
         ec_facs, ec_check = [], {"source": "EPA ECHO 집행·준수 이력", "status": "ok", "returned": len(prev.get("echoFacilities") or []), "skipped": True,
                                  "lastFull": ec_st.get("fullAt")}
     ec_rows = us_echo.fact_rows(ec_facs)
-    us_due, us_st = slow_due("usaspRun")
+    us_due, us_st = slow_due("usaspRun", "미국 연방 지출(USAspending) 계약·보조금·대출")
     if us_due:
         sleep(PAUSE)
         us_rows, us_check = us_spending.transactions(post, sleep, beat_of, now.date(), start=us_st.get("next") or 0)   # 12-08 미국 연방 지출(계약·보조금·대출)
