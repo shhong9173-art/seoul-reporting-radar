@@ -36,7 +36,25 @@ class SemarnatProbe(unittest.TestCase):
         got = []
         p.probe(get=lambda url, **k: got.append(url) or R(200, "User-agent: *\nDisallow: /\n"), out=lambda s: None,
                 clock=iter(range(100)).__next__, sleep=lambda s: None, year=2026)
-        self.assertEqual(len(got), 1)
+        self.assertEqual(got, [p.LIST_HOST + "/robots.txt", p.PDF_HOST + "/robots.txt"])   # 두 호스트 모두 막으면 robots.txt만
+
+    def test_list_blocked_pdf_host_allowed_guesses_numbers(self):
+        got, lines = [], []
+
+        def get(url, headers=None, timeout=None):
+            got.append(url)
+            if url == p.LIST_HOST + "/robots.txt":
+                return R(200, "User-agent: *\nDisallow: /gobmx/transparencia/\n")
+            if url == p.PDF_HOST + "/robots.txt":
+                return R(404)
+            if url.endswith("gaceta_0052-26.pdf"):
+                return R(200, content=b"%PDF-x")
+            return R(404)
+        p.pdf_stats = lambda content: {"pages": 1}
+        p.probe(get=get, out=lines.append, clock=iter(range(200)).__next__, sleep=lambda s: None, year=2026, week=50)
+        self.assertNotIn(p.LIST_HOST + p.LIST_PATH, got)                              # 막힌 목록 화면은 안 읽음
+        self.assertEqual([u.rsplit("_", 1)[1] for u in got if "gaceta_" in u], ["0056-26.pdf", "0055-26.pdf", "0054-26.pdf", "0053-26.pdf", "0052-26.pdf"])   # 찾은 PDF는 한 번만 받는다
+        self.assertTrue(any("번호 52 HTTP 200" in x for x in lines))
 
 
 if __name__ == "__main__":

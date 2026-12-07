@@ -24,7 +24,8 @@ UA_NAME = "seoul-reporting-radar"
 UA = {"User-Agent": f"{UA_NAME} (newsroom research; SEMARNAT Gaceta reachability probe)"}
 TIMEOUT = 60
 PAUSE = 3.0
-GUESS = 5
+GUESS = 4
+GUESS_AHEAD = 6
 BEAT = re.compile(r"\bPOSCO\b|\bHYUNDAI\b|\bKIA\b|\bHANKOOK\b|\bLG CHEM\b|\bLS CABLE\b|\bSEAH\b|\bHYOSUNG\b|\bMOBIS\b|\bMANDO\b", re.I)
 PDF_LINK = re.compile(r"""href=["']([^"']*/Gacetas/archivos(\d{4})/gaceta_(\d+)-(\d{2})\.pdf)["']""", re.I)
 
@@ -59,35 +60,36 @@ def pdf_stats(content):
             "beatLines": sum(1 for ln in lines if BEAT.search(ln)), "siderurg": len(re.findall(r"sider[úu]rgic", text, re.I))}
 
 
-def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep, year=None):
+def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep, year=None, week=None):
     if get is None:
         import requests
         get = requests.get
     year = year or time.gmtime().tm_year
-    rep = {}
-    if robots(get, LIST_HOST, LIST_PATH, out, clock) is not True:
-        return rep
-    sleep(PAUSE)
-    t0 = clock()
-    try:
-        r = get(LIST_HOST + LIST_PATH, headers=UA, timeout=TIMEOUT)
-    except Exception as e:  # noqa: BLE001
-        out(f"::notice title=semarnat-probe::목록 {type(e).__name__}")
-        return rep
-    links = [(m.group(1), int(m.group(3))) for m in PDF_LINK.finditer(r.text or "") if int(m.group(2)) == year]
-    out(f"::notice title=semarnat-probe::목록 HTTP {r.status_code}({round(clock() - t0, 1)}초, {len(r.content or b'')}바이트) · 관보 PDF 링크 전체 "
-        f"{len(PDF_LINK.findall(r.text or ''))} · {year}년 {len(links)} · 가장 큰 번호 {max((n for _, n in links), default=None)}")
+    rep, links = {}, []
+    # 12-08 1차(#1564 수동 실행): www.semarnat.gob.mx robots.txt가 목록 화면(/gobmx/transparencia/gaceta.html)을 막음 — 목록은 읽지 않고,
+    # 관보 PDF 호스트(sinat.semarnat.gob.mx:8443)는 그 호스트 robots.txt를 따로 본다(호스트마다 따름)
+    if robots(get, LIST_HOST, LIST_PATH, out, clock) is True:
+        sleep(PAUSE)
+        t0 = clock()
+        try:
+            r = get(LIST_HOST + LIST_PATH, headers=UA, timeout=TIMEOUT)
+            links = [(m.group(1), int(m.group(3))) for m in PDF_LINK.finditer(r.text or "") if int(m.group(2)) == year]
+            out(f"::notice title=semarnat-probe::목록 HTTP {r.status_code}({round(clock() - t0, 1)}초, {len(r.content or b'')}바이트) · 관보 PDF 링크 전체 "
+                f"{len(PDF_LINK.findall(r.text or ''))} · {year}년 {len(links)} · 가장 큰 번호 {max((n for _, n in links), default=None)}")
+        except Exception as e:  # noqa: BLE001
+            out(f"::notice title=semarnat-probe::목록 {type(e).__name__}")
     rep["links"] = len(links)
     if robots(get, PDF_HOST, "/Gacetas/", out, clock) is not True:
         return rep
+    found = None
     if links:
         href = max(links, key=lambda x: x[1])[0]
         url = href if href.startswith("http") else PDF_HOST + href if href.startswith("/Gacetas") else href
     else:
         # 목록 화면에 링크가 없으면(화면이 나중에 불러옴) 올해 번호를 이번 주부터 거꾸로 최대 GUESS번 — 처음 200인 것
         url = None
-        week = int(time.strftime("%V", time.gmtime()))
-        for n in range(week + 1, max(week - GUESS, 0), -1):
+        week = week or int(time.strftime("%V", time.gmtime()))
+        for n in range(week + GUESS_AHEAD, max(week - GUESS, 0), -1):   # 번호는 ISO 주보다 몇 앞설 수 있다(2025: 6월 말 주가 29호)
             sleep(PAUSE)
             cand = f"{PDF_HOST}/Gacetas/archivos{year}/gaceta_{n:04d}-{year % 100:02d}.pdf"
             try:
@@ -97,17 +99,20 @@ def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep, year=None
                 break
             out(f"::notice title=semarnat-probe::번호 {n} HTTP {rr.status_code}")
             if rr.status_code == 200:
-                url = cand
+                url, found = cand, rr          # 받은 PDF를 그대로 쓴다(두 번 받지 않음)
                 break
         if not url:
             return rep
-    sleep(PAUSE)
     t1 = clock()
-    try:
-        r2 = get(url, headers=UA, timeout=TIMEOUT)
-    except Exception as e:  # noqa: BLE001
-        out(f"::notice title=semarnat-probe::관보 PDF {type(e).__name__}")
-        return rep
+    if found is not None:
+        r2 = found
+    else:
+        sleep(PAUSE)
+        try:
+            r2 = get(url, headers=UA, timeout=TIMEOUT)
+        except Exception as e:  # noqa: BLE001
+            out(f"::notice title=semarnat-probe::관보 PDF {type(e).__name__}")
+            return rep
     info = f"관보 PDF HTTP {r2.status_code}({round(clock() - t1, 1)}초, {len(r2.content or b'')}바이트, 종류 {str((getattr(r2, 'headers', None) or {}).get('Content-Type', ''))[:40]})"
     try:
         st = pdf_stats(r2.content) if r2.status_code == 200 else {}
