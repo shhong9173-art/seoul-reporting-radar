@@ -661,6 +661,9 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
         return {**prev, "schema": SCHEMA, "generatedAt": stamp, "status": "failed", "checks": [check], "stale": True} if prev else \
             {"schema": SCHEMA, "generatedAt": stamp, "status": "failed", "checks": [check], "records": [], "events": []}
     check["returned"] = len(docs)
+    # 12-07 운영: 출판청 목록(Cellar)은 관보 게재보다 며칠 늦다 — 12-05 관보의 중국산 타이어 확정 상계관세(2026/2650)가 12-07 15:42에도 목록에 없었다.
+    # 목록에 든 가장 새 문서 날짜를 남겨 화면에 '목록이 어디까지 왔나'를 보인다(0건 ≠ 그 뒤 문서 없음)
+    check["newest"] = max((str(d.get("date") or "") for d in docs), default="") or None
     have = set(seen)
     # 종류 규칙이 바뀌면(KIND_RULES) 지난 21일 목록에서 새 규칙으로 본문을 받아야 하는데 기록이 없는 문서를 한 번 더 본다(12-07 타이어 상계관세).
     # 자기 날짜가 14일보다 오래된 문서는 기준선으로(AGENTS.md — 뒤늦게 처음 읽은 항목도 같은 날짜 조건)

@@ -179,6 +179,7 @@ class Eu(unittest.TestCase):
         self.assertEqual((e["id"], e["tier"], e["kind"], e["companies"]), ("euoj:32026R2650", "A", "EU 관보 무역구제(확정 관세)", ["한국타이어"]))
         self.assertTrue({r["id"]: r for r in doc["records"]}["euoj:32026R2400"]["baseline"])
         self.assertEqual(doc["kindRules"], w.KIND_RULES)
+        self.assertEqual(doc["checks"][0]["newest"], "2026-12-04")          # 목록이 어디까지 왔나(출판청 목록은 관보보다 늦다)
         self.assertEqual(doc["seen"].count("32026R2650"), 1)
         get2, calls2 = fake(listed, bodies=bodies)
         w.run(now + dt.timedelta(hours=3), doc, get=get2, sleep=lambda s: None)
