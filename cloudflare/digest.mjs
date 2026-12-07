@@ -17,7 +17,7 @@ import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { STACK_STALE_MS, attachmentOutline, beatBizMap, buildingLine, citSuspectText, citSuspects, complaintCatchallOnly, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, attachmentOutline, beatBizMap, buildingLine, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -2353,7 +2353,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const tier = e.redirectNote ? 'C' : e.scope === 'page' ? (onlyRemoved ? 'B' : 'A') : 'C';
     const what = e.kind === 'moved' ? ` 페이지 넘어감 → ${e.movedTo}(차종 페이지 내림·판매 중단·개편 가능성)`
       : e.kind === 'opened' ? ` 페이지 열림(전에는 ${e.openedFrom}(으)로 넘어가던 주소 — 출시 준비 신호일 수 있음)${added ? `: ${added}` : ''}`
-      : ` 문구 변화${added || removed ? `: ${[added && `+ ${added}`, removed && `− ${removed}`].filter(Boolean).join(' · ')}` : ''}${onlyRemoved ? '(빠지기만 함 — 배너 교체·연식 변경일 수 있음)' : ''}${e.redirectNote ? ` — ${e.redirectNote}` : ''}`;
+      : ` 문구 변화${added || removed ? `: ${[added && `+ ${added}`, removed && `− ${removed}`].filter(Boolean).join(' · ')}` : ''}${onlyRemoved ? '(빠지기만 함 — 배너 교체·연식 변경일 수 있음)' : ''}${uniformPriceNote(e)}${e.redirectNote ? ` — ${e.redirectNote}` : ''}`;
     push(tier, W['page-watch'], { kind: e.scope === 'site' ? '사이트 공통 문구' : e.kind === 'moved' ? '페이지 넘어감' : e.kind === 'opened' ? '페이지 열림' : '페이지 문구',
       id: `${e.pageId}:${e.detectedAt}`, date: e.detectedAt, company: e.company, fact: `${e.label ?? e.pageId}${e.scope === 'site' ? ' [사이트 공통]' : ''}${what}`, url: e.url,
       check: e.scope === 'page' && tier === 'A' && !e.kind ? pageHint(e, added) : undefined });

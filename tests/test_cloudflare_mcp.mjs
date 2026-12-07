@@ -1110,6 +1110,12 @@ test('page_changes shows before/after lines from the private page-watch feed', a
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=336', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-10-27T00:00:00Z') })).json();
   assert.deepEqual(items.items.find((x) => x.watch === '해외 공식 페이지')?.check?.terms, ['아반떼', '가격 인상', '미국']);  // 근처 차명으로 질의(12-06: 26,900 → 27,600 인상)
   assert.deepEqual(items.items.find((x) => x.watch === '해외 공식 페이지')?.check?.must, ['아반떼']);   // 12-06: 차명이 기사에 있어야 같은 건
+  // 12-07: 페이지 가격 줄이 모두 같은 폭으로 바뀌면 '일괄 조정'으로 밝힌다(12-04 현대차 미국 페이지들 +$100)
+  const { uniformPriceNote } = await import('../cloudflare/overseas.mjs');
+  assert.equal(uniformPriceNote({ added: { price: ['$35,350 MSRP', '$37,850 MSRP', '$40,300 MSRP'] }, removed: { price: ['$35,250 MSRP', '$37,750 MSRP', '$40,200 MSRP'] } }),
+    ' · 가격 줄 3개 모두 +$100 — 일괄 조정(트림별 인상과 다름 — 공통 요금·표기 기준 변경일 수도, 회사 확인)');
+  assert.equal(uniformPriceNote({ added: { price: ['$35,350 MSRP', '$37,950 MSRP'] }, removed: { price: ['$35,250 MSRP', '$37,750 MSRP'] } }), '');   // 폭이 다르면 안 붙인다
+  assert.equal(uniformPriceNote({ added: { price: ['$27,600 * Starting MSRP'] }, removed: { price: ['$26,900 * Starting MSRP'] } }), '');   // 한 줄은 일괄인지 모른다
   assert.match(r.text, /현대차 미국 아이오닉6 N: Coming Spring 2027 · extremely limited availability/);
 });
 
