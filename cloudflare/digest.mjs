@@ -13,6 +13,7 @@ export { MAINT_KINDS, MAINT_RE, maintFolded, maintenanceMemo, stackSiteKey };
 import { MAX_TEXT, beatName, clampInt, fetchJson, hasQuery, kstSeenDay, partyLabel, safeEqual, subjectJosa, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { peerLines } from './radar_tools.mjs';
 import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
+import { foreignAhead } from './ahead.mjs';
 import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
@@ -3270,7 +3271,13 @@ export async function radarTodayData(ctx, args) {
   }
   return { now: ctx.now, hours, monday, defaultHours: !args.hours, q, limit, showC, judged, hiddenBy, press, checked, pressOf, rank,
     tiers: byTierRows, health: h, conv, coveredGroup, rev, firsts, wrote, ledger, ledgerHidden, docs,
-    peers: recentPeers(peerV, q, nowMs), calendar: calendarRows(calV, docs['kr-labor'], nowMs, q, docs['union-notices'], docs['us-state-env']), ratings: ratingRecent(rateV, nowMs, q) };
+    peers: recentPeers(peerV, q, nowMs), calendar: calendarRows(calV, docs['kr-labor'], nowMs, q, docs['union-notices'], docs['us-state-env'],
+      safeAhead(docs, nowMs)), ratings: ratingRecent(rateV, nowMs, q) };
+}
+
+// 12-08: radar_today '앞으로 14일' 칸의 해외 무역구제 시한(출입 업종 품목만). 계산이 실패해도 화면은 그대로 낸다
+function safeAhead(docs, nowMs) {
+  try { return foreignAhead(docs, nowMs, { days: 14 }).filter((a) => a.beat); } catch { return []; }
 }
 
 // 처리 장부 표시(줄 끝): 숨기지 않고 보여 줄 때의 처리 상태, 처리한 뒤 새로 잡힌 비슷한 항목, 앞서 추천한 패키지, 즉시 알림으로 이미 보낸 것

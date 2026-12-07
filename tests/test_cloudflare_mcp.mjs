@@ -9492,6 +9492,23 @@ test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기�
   assert.match((await call('trade_remedies', { section: 'ahead', company: 'hybrid' }, opts)).text, /\[날짜순\] 0건/);   // 기본 90일 — 하이브리드 시한(2027-07-30)은 밖
 });
 
+test('radar_today 앞으로 14일(12-08): 출입 업종 품목 해외 무역구제 시한을 일정 칸에 — 업종 밖 품목·14일 밖은 뺀다', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-08T01:00:00+09:00';
+  const p = (id, product, beat, date) => ({ id: `euproc:${id}`, celex: id, date: '2026-05-15', type: 'ad', typeKo: '반덤핑 조사', korea: true, beat, product,
+    title: `Notice of initiation of an anti-dumping proceeding concerning imports of ${product} originating in the Republic of Korea`, stage: 'open', steps: [],
+    deadlines: [{ key: 'prov', label: '잠정 관세 보통 시한(7개월)', date, basis: '기본규정 제7조 1항' }], schedule: [], url: `https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:${id}` });
+  await worker.fetch(new Request(ORIGIN + '/ingest/eu-trade-defence', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'eu_trade_defence/v1', generatedAt: at, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17 }], records: [], events: [],
+    proceedings: [p('52026XC02500', 'hot-rolled flat steel products', true, '2026-12-15'), p('52026XC02501', 'cellulose ethers', false, '2026-12-16'),
+      p('52026XC02502', 'cold-rolled flat steel products', true, '2027-01-30')], historyAt: at }) }), opts.env, {});
+  const rt = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-07T16:30:00Z') })).text;
+  const cal = rt.split('[앞으로 14일 · 출입처 일정')[1]?.split('\n[')[0] ?? '';
+  assert.match(cal, /- 12-15\(화\) · 해외 무역구제 시한 · EU · EU 집행위 · 반덤핑 조사 잠정 관세 보통 시한\(7개월\) · hot-rolled flat steel products\(개시 2026-05-15\) · 제목에 한국 · 규정상 시한·누리집 표기 — 발표 예정일 아님 · https:\/\/eur-lex/);
+  assert.doesNotMatch(cal, /cellulose ethers|cold-rolled flat/);                  // 업종 밖 품목·14일 밖
+  assert.match(cal, /달력 자료 없음\(첫 수집 전이거나 읽기 실패\) — 일정이 없다는 뜻이 아니라 미확인\(기일·창립·공시 일정\) · 노동위·노조·미국 공공기관 회의·해외 무역구제 시한만/);   // 달력이 없어도 따로 모은 줄은 보인다
+});
+
 test('EU 다른 나라산 신규 조사(12-08): 출입처 해외 공장 품목(중국산 승용차 타이어 상계관세)의 시한을 일정에 — 한국산 조치 아님', async () => {
   const opts = PRIVATE();
   const at = '2026-12-08T01:00:00+09:00';
