@@ -1033,6 +1033,36 @@ Companies for which the Administrative Review is Rescinded
 """
 
 
+class GovinfoBodies(unittest.TestCase):
+    """12-08: 게재된 관보 문서 본문은 GPO govinfo 공식판에서 먼저 — 연방관보 API 밖 주소에 확인 화면이 떴다."""
+    FR = "https://www.federalregister.gov/documents/full_text/text/2026/09/24/2026-19529.txt"
+    GI = "https://www.govinfo.gov/content/pkg/FR-2026-09-24/html/2026-19529.htm"
+
+    def test_published_body_comes_from_govinfo_then_federal_register_12_08(self):
+        self.assertEqual(w.govinfo_of(self.FR), self.GI)
+        self.assertIsNone(w.govinfo_of("https://www.federalregister.gov/public-inspection/raw_text/202/624/848.txt"))   # 사전 공개본은 관보에만
+        calls = []
+
+        def ok(url, params=None, headers=None, timeout=None):
+            calls.append(url)
+            return R(text="<html><body><pre>[FR Doc No: 2026-19529] Final Results</pre></body></html>") if url == self.GI else R(500)
+        self.assertEqual(w.get_text(self.FR, get=ok)[0][:30], "<html><body><pre>[FR Doc No: 2")
+        self.assertEqual(calls, [self.GI])                                              # 연방관보는 안 부른다
+        calls.clear()
+
+        def missing(url, params=None, headers=None, timeout=None):
+            calls.append(url)
+            return R(404) if url == self.GI else R(text="[FR Doc 2026-19529] body")
+        self.assertEqual(w.get_text(self.FR, get=missing), ("[FR Doc 2026-19529] body", None))
+        self.assertEqual(calls, [self.GI, self.FR])                                     # govinfo에 아직 없으면 연방관보 한 번
+        calls.clear()
+
+        def odd(url, params=None, headers=None, timeout=None):
+            calls.append(url)
+            return R(text="<html>Page not found</html>") if url == self.GI else R(text="[FR Doc 2026-19529] body")
+        self.assertEqual(w.get_text(self.FR, get=odd)[0], "[FR Doc 2026-19529] body")  # govinfo 응답에 관보 문서 표지가 없으면 쓰지 않는다
+
+
 class PiColumnRates(unittest.TestCase):
     def test_vertical_table_in_public_inspection_text_12_07(self):
         self.assertEqual(w.rate_rows(PI_OCTG), [])                                    # 점선 줄 없음 — 예전에는 여기서 끝

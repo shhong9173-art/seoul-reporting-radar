@@ -82,10 +82,19 @@ FR_BLOCK = re.compile(r"flagged as potentially automated|Federal Register :: Req
 FR_BLOCK_ERR = "관보 자동 접속 확인 화면"
 
 
-def get_text(url, *, params=None, get=None, headers=HEADERS, timeout=40):
-    if get is None:
-        import requests
-        get = requests.get
+# 12-08: 게재된 관보 문서 본문은 GPO govinfo 공식판(같은 글자 — 2026-19529 내용 해시가 관보 full_text와 같음)에서 먼저 읽는다. 연방관보는
+# '자동 접속이 많아 프로그램 접속은 API로만'이라며 API 밖 주소(full_text)에 확인 화면을 띄웠다(12-08 00:06 Actions). govinfo robots.txt는
+# /content/를 막지 않는다. govinfo에 아직 없으면(게재 당일 등) 연방관보 주소로 한 번. 사전 공개본(public-inspection raw_text)은 연방관보에만 있다.
+FR_FULLTEXT = re.compile(r"^https://www\.federalregister\.gov/documents/full_text/text/(\d{4})/(\d{2})/(\d{2})/(\d{4}-\d{4,6})\.txt$")
+GOVINFO_HTML = "https://www.govinfo.gov/content/pkg/FR-{y}-{mo}-{d}/html/{no}.htm"
+
+
+def govinfo_of(url):
+    m = FR_FULLTEXT.match(str(url or ""))
+    return GOVINFO_HTML.format(y=m[1], mo=m[2], d=m[3], no=m[4]) if m else None
+
+
+def _get_once(url, params, get, headers, timeout):
     try:
         r = get(url, params=params or {}, headers=headers, timeout=timeout)
     except Exception as e:
@@ -96,6 +105,18 @@ def get_text(url, *, params=None, get=None, headers=HEADERS, timeout=40):
     if "unblock.federalregister.gov" in str(getattr(r, "url", "") or "") or ("federalregister.gov" in str(url) and FR_BLOCK.search(body[:3000])):
         return None, FR_BLOCK_ERR
     return body, None
+
+
+def get_text(url, *, params=None, get=None, headers=HEADERS, timeout=40):
+    if get is None:
+        import requests
+        get = requests.get
+    alt = govinfo_of(url) if not params else None
+    if alt:
+        body, _ = _get_once(alt, None, get, headers, timeout)
+        if body is not None and "FR Doc" in body[:8000]:
+            return body, None
+    return _get_once(url, params, get, headers, timeout)
 
 
 def plain(raw):
