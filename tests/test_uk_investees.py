@@ -103,7 +103,8 @@ class Update(unittest.TestCase):
         fake = envisics_fake()
         doc = run(fake)
         recs = {r["id"]: r for r in doc["investees"]}
-        self.assertEqual(set(recs), {"inv:envisics-ltd"})   # 같은 법인을 현대모비스·기아가 함께(이름 표기 달라도 하나)
+        self.assertEqual(set(recs), {"inv:envisics-ltd", "inv:mobis-parts-europe-base", "inv:hyundai-mobis-india-private-base"})   # 같은 법인을 현대모비스·기아가 함께(이름 표기 달라도 하나)
+        self.assertEqual({recs[k]["match"] for k in recs if k.endswith("-base")}, {"none"})
         rec = recs["inv:envisics-ltd"]
         self.assertEqual([h["company"] for h in rec["holders"]], ["현대모비스", "기아"])
         self.assertEqual((rec["match"], rec["number"], rec["status"]), ("exact", "11089212", "administration"))
@@ -119,8 +120,57 @@ class Update(unittest.TestCase):
         self.assertIn("이름 일치로 찾은 법인", ev["text"])
         self.assertEqual(ev["word"], "법정관리")
         c = doc["investeeCounts"]
-        self.assertEqual((c["listed"], c["matched"], c["rows"], c["uk"]), (1, 1, 5, 2))
+        # 영국식 이름 1곳(두 출입처) + 본이름 찾기 2곳(MOBIS PARTS EUROPE·Hyundai Mobis India Private — 같은 이름 영국 법인 없음)
+        self.assertEqual((c["listed"], c["matched"], c["none"], c["rows"], c["uk"], c["baseNames"]), (3, 1, 2, 5, 2, 2))
         self.assertEqual(doc["investeeRefreshed"], NOW.isoformat(timespec="seconds"))
+
+    def test_non_uk_investee_finds_the_same_named_uk_company_12_07(self):
+        # 12-07 첫 실행: 현대모비스 반기보고서의 엔비직스는 'ENVISICS, INC.'(미국 지주) — 법정관리는 영국 운영 법인 ENVISICS LTD
+        fake = envisics_fake(dart={("00164788", "2026", "11012"): [dart_row("ENVISICS, INC.", stake="15", book="96,870", rcept="20260814004065"),
+                                                                   dart_row("Smart World Innovation Fund LP"), dart_row("SK")]},
+                             search={"ENVISICS": [{"title": "ENVISICS LTD", "company_number": "11089212", "company_status": "administration"},
+                                                  {"title": "ENVISICS HOLDINGS LTD", "company_number": "12000000", "company_status": "active"},
+                                                  {"title": "ENVISICS", "company_number": "13000000", "company_status": "active"}]})
+        doc = run(fake, corps=(MOBIS,))
+        [rec] = doc["investees"]                       # 펀드(Smart World Innovation Fund LP)·짧은 이름(SK)은 찾지 않는다
+        self.assertEqual((rec["mode"], rec["name"], rec["match"], rec["number"]), ("base", "ENVISICS", "exact", "11089212"))
+        [ev] = doc["investeeEvents"]
+        self.assertIn("현대모비스(출자 법인 ENVISICS, INC. · 지분 15% · 장부가액 96,870(보고서 표 단위) · 2026 반기보고서) 출자 법인과 이름이 같은 영국 법인 ENVISICS LTD(11089212)", ev["text"])
+        self.assertIn("본이름 일치로 찾은 영국 법인(출자 법인의 자회사·관계사인지 등기 원문의 주주·임원으로 확인)", ev["text"])
+        self.assertEqual(ev["mode"], "base")
+        self.assertEqual([c for c in fake.calls if c[0].endswith("/search/companies")][0][1]["q"], "ENVISICS")
+
+    def test_names_and_bases(self):
+        self.assertEqual(ui.base_of("ENVISICS, INC."), "ENVISICS")
+        self.assertEqual(ui.base_of("Motional AD LLC"), "Motional AD")
+        self.assertEqual(ui.base_of("Hyundai Motor Europe GmbH"), "Hyundai Motor Europe")
+        for raw in ("Smart World Innovation Fund LP", "SK Inc.", "Hyundai Motor Group Innovation Center in Israel Ltd", "ABC Capital Partners"):
+            self.assertIsNone(ui.base_of(raw), raw)
+        self.assertEqual(ui.candidate("엔비직스(Envisics Ltd.)"), ("ENVISICS LTD", "Envisics Ltd", "exact"))
+        self.assertEqual(ui.candidate("ENVISICS, INC.(비상장)"), ("ENVISICS BASE", "ENVISICS", "base"))
+        self.assertIsNone(ui.candidate("현대캐피탈(주)"))
+
+    def test_january_reads_last_years_quarterly_reports_and_keeps_rows_without_reports(self):
+        # 1~3월: 지난해 사업보고서가 아직 없다 — 지난해 3분기·반기를 읽는다. 보고서를 하나도 못 찾은 출입처의 기존 줄은 남긴다
+        fake = envisics_fake()
+        first = run(fake)
+        jan = NOW + dt.timedelta(days=31)
+        later = run(fake, previous=first, now=jan)
+        self.assertIn("inv:envisics-ltd", {r["id"] for r in later["investees"]})
+        asked = [(c[1]["bsns_year"], c[1]["reprt_code"]) for c in fake.calls if c[0] == ui.DART_INV and c[1]["corp_code"] == "00164788"][-5:]
+        self.assertEqual(asked, [("2027", "11014"), ("2027", "11012"), ("2026", "11011"), ("2026", "11014"), ("2026", "11012")])
+        rec = next(r for r in later["investees"] if r["id"] == "inv:envisics-ltd")
+        self.assertEqual(sorted(h["company"] for h in rec["holders"]), ["기아", "현대모비스"])   # 기아(2025 사업보고서뿐) — 2027년 1월엔 못 찾음, 기존 줄 유지
+        self.assertIn({"source": "DART 출자 현황 기아", "status": "ok", "reports": [], "rows": 0, "candidates": 0, "note": "출자 현황 있는 보고서 없음"},
+                      later["investeeChecks"])
+
+    def test_new_version_reads_the_dart_list_again_at_once(self):
+        fake = envisics_fake()
+        first = run(fake)
+        n = len([c for c in fake.calls if c[0] == ui.DART_INV])
+        old = {**first, "investeeVersion": 1}
+        run(fake, previous=old, now=NOW + dt.timedelta(hours=3))
+        self.assertGreater(len([c for c in fake.calls if c[0] == ui.DART_INV]), n)
 
     def test_old_distress_is_baseline_context_not_a_new_item(self):
         fake = envisics_fake(filings={"11089212": [{"transaction_id": "AM01x", "type": "AM01", "category": "insolvency", "date": "2026-10-01"}]},
@@ -183,7 +233,7 @@ class Update(unittest.TestCase):
         rec = doc["investees"][0]
         self.assertEqual((rec["match"], rec["candidates"]), ("ambiguous", 2))
         self.assertEqual(doc["investeeEvents"], [])
-        searches = lambda: len([c for c in fake.calls if c[0].endswith("/search/companies")])  # noqa: E731
+        searches = lambda: len([c for c in fake.calls if c[0].endswith("/search/companies") and c[1]["q"] == "Envisics Ltd"])  # noqa: E731
         k = searches()
         run(fake, previous=doc, now=NOW + dt.timedelta(days=3))
         self.assertEqual(searches(), k)
@@ -193,7 +243,7 @@ class Update(unittest.TestCase):
     def test_no_dart_key_keeps_list_and_marks_unset(self):
         first = run(envisics_fake())
         later = run(envisics_fake(), previous=first, now=NOW + dt.timedelta(days=8), dart_key="")
-        self.assertEqual(len(later["investees"]), 1)
+        self.assertEqual(len(later["investees"]), 3)
         self.assertIn({"source": "DART 출자 현황", "status": "unset", "error": "DART_API_KEY 없음"}, later["investeeChecks"])
 
 
