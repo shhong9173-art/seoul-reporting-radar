@@ -26,6 +26,11 @@ TIMEOUT = 60
 PAUSE = 3.0
 NAME = "HANWHA"
 GROUPS = (("계약", ["A", "B", "C", "D"]), ("보조금", ["02", "03", "04", "05"]))
+# 12-08 2차: 1차(HANWHA·120일)는 계약·보조금 모두 0줄이라 칸 꼴을 못 봤다 — 넓은 이름·2년으로 한 번 더, messages(요청 꼴 안내)도 찍는다
+WIDE = (("계약(HYUNDAI·2년)", ["A", "B", "C", "D"], "HYUNDAI"), ("보조금(LG CHEM·2년)", ["02", "03", "04", "05"], "LG CHEM"))
+AWARD_PATH = "/api/v2/search/spending_by_award/"
+AWARD_FIELDS = ["Award ID", "Recipient Name", "Start Date", "End Date", "Award Amount", "Awarding Agency", "Award Type", "generated_internal_id",
+                "Last Modified Date", "Description"]
 FIELDS = ["Award ID", "Mod", "Recipient Name", "Action Date", "Transaction Amount", "Transaction Description", "Awarding Agency",
           "Awarding Sub Agency", "Award Type", "internal_id", "generated_internal_id"]
 
@@ -42,10 +47,16 @@ def shape(v):
     return re.sub(r"[A-Za-z]", "a", re.sub(r"\d", "9", str(v)))[:12]
 
 
-def body(codes, today):
-    return {"filters": {"award_type_codes": codes, "recipient_search_text": [NAME],
-                        "time_period": [{"start_date": (today - dt.timedelta(days=120)).isoformat(), "end_date": today.isoformat()}]},
+def body(codes, today, name=NAME, days=120):
+    return {"filters": {"award_type_codes": codes, "recipient_search_text": [name],
+                        "time_period": [{"start_date": (today - dt.timedelta(days=days)).isoformat(), "end_date": today.isoformat()}]},
             "fields": FIELDS, "page": 1, "limit": 10, "sort": "Action Date", "order": "desc"}
+
+
+def award_body(codes, today, name, days=730):
+    return {"filters": {"award_type_codes": codes, "recipient_search_text": [name],
+                        "time_period": [{"start_date": (today - dt.timedelta(days=days)).isoformat(), "end_date": today.isoformat()}]},
+            "fields": AWARD_FIELDS, "page": 1, "limit": 10, "sort": "Award Amount", "order": "desc"}
 
 
 def probe(get=None, post=None, out=print, clock=time.monotonic, sleep=time.sleep, today=None):
@@ -65,11 +76,14 @@ def probe(get=None, post=None, out=print, clock=time.monotonic, sleep=time.sleep
     if allowed is not True:
         out("::notice title=usaspending-probe::robots.txt가 막거나 못 읽음 — 검색은 부르지 않음")
         return report
-    for label, codes in GROUPS:
+    plan = [(label, PATH, body(codes, today)) for label, codes in GROUPS]
+    plan += [(f"거래 {label}", PATH, body(codes, today, name, 730)) for label, codes, name in WIDE]
+    plan += [(f"지급 단위 {label}", AWARD_PATH, award_body(codes, today, name)) for label, codes, name in WIDE]
+    for label, path, req in plan:
         sleep(PAUSE)
         t1 = clock()
         try:
-            r = post(HOST + PATH, data=json.dumps(body(codes, today)), headers=UA, timeout=TIMEOUT)
+            r = post(HOST + path, data=json.dumps(req), headers=UA, timeout=TIMEOUT)
         except Exception as e:  # noqa: BLE001
             out(f"::notice title=usaspending-probe::{label} {type(e).__name__}")
             report[label] = type(e).__name__
@@ -87,7 +101,10 @@ def probe(get=None, post=None, out=print, clock=time.monotonic, sleep=time.sleep
             f" · 줄 {len(res) if isinstance(res, list) else '?'} · page_metadata {sorted((doc.get('page_metadata') or {}))[:10] if isinstance(doc, dict) else ''}")
         if first:
             out(f"::notice title=usaspending-probe::{label} 줄 칸 이름 {sorted(first)}")
-            out(f"::notice title=usaspending-probe::{label} 날짜·금액 꼴 {{'Action Date': '{shape(first.get('Action Date'))}', 'Transaction Amount': '{shape(first.get('Transaction Amount'))}', 'Mod': '{shape(first.get('Mod'))}'}}")
+            keys = ("Action Date", "Transaction Amount", "Mod", "Start Date", "Award Amount", "Last Modified Date")
+            out(f"::notice title=usaspending-probe::{label} 날짜·금액 꼴 { {k: shape(first.get(k)) for k in keys if k in first} }")
+        if isinstance(doc, dict) and doc.get("messages"):
+            out(f"::notice title=usaspending-probe::{label} messages {str(doc['messages'])[:300]}")   # API 안내문(값 없음)
         if isinstance(doc, dict) and doc.get("detail"):
             out(f"::notice title=usaspending-probe::{label} detail {str(doc['detail'])[:200]}")   # 요청 꼴 오류 설명(값 없음)
         report[label] = info
