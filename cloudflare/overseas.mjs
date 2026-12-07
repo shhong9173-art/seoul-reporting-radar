@@ -324,7 +324,7 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
       out.push(`   헝가리: 원천 ${c.status ?? '?'}${err} · 결과 ${c.listed ?? '?'}건(${c.pages ?? '?'}쪽) · 새 공고 ${c.new ?? 0}`);
     } else if (String(c.source ?? '').startsWith('체코')) {
       out.push(`   체코: 원천 ${c.status ?? '?'}${err} · 최근 변경 ${c.listed ?? '?'}건(${c.pages ?? '?'}쪽) · 새 변경 ${c.new ?? 0} · 상세 읽음 ${c.read ?? 0}`
-        + `${c.deferred ? ` · 다음 실행으로 넘김 ${c.deferred}` : ''}${c.errors ? ` · 상세 실패 ${c.errors}` : ''}`);
+        + `${c.deferred ? ` · 다음 실행으로 넘김 ${c.deferred}` : ''}${c.errors ? ` · 상세 실패 ${c.errors}` : ''}${c.pending ? ` · 아직 못 읽은 변경 ${c.pending}건(다음 실행에)` : ''}${c.catchUp ? ' · 앞 실행이 넘긴 변경 되찾기(끝 쪽까지 읽음)' : ''}`);
     } else {
       out.push(`   슬로바키아: 원천 ${c.status ?? '?'}${err} · 목록 ${c.listed ?? '?'}줄 · 이번 새 공고 ${c.new ?? 0} · PDF 읽음 ${c.read ?? 0}`
         + `${c.read && c.table !== undefined ? `(표 칸 ${c.table} · 신청인 칸 ${c.proposer ?? 0}${c.textless ? ` · 글자 없음 ${c.textless}` : ''})` : ''}`

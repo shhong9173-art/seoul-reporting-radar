@@ -4,6 +4,7 @@
 import datetime as dt
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -466,6 +467,32 @@ class CzechTest(unittest.TestCase):
         self.assertEqual(hm, ["czeia:MSK2510:2026-12-07T09:12", "czeia:MSK2510:2026-12-21T11:00"])
         self.assertEqual(len([x for x in doc3["notices"] if x["id"] == "czeia:MSK2510"]), 1)
         self.assertEqual(next(x for x in doc3["notices"] if x["id"] == "czeia:MSK2510")["firstSeen"], doc["generatedAt"])
+
+    def test_deferred_changes_are_read_next_run_even_when_page_one_is_all_seen_12_07(self):
+        # 12-07 push: 1쪽이 모두 본 변경이라 1쪽에서 멈춰 앞 실행이 넘긴 20건(2~4쪽)을 다시 못 봤다 — 넘긴 변경은 따로 적어 그 줄을 찾을 때까지 읽는다
+        row = lambda code, last: cz_row(code, f"Projekt {code}", "Krajský úřad Jihočeského kraje", last, "Notification")  # noqa: E731
+        pages = {1: cz_page(row("JHC1", "07.12.2026 09:00"), row("JHC2", "07.12.2026 08:00")),
+                 2: cz_page(row("JHC3", "06.12.2026 09:00"), row("JHC4", "06.12.2026 08:00"))}
+        det = {c: cz_detail(c, f"Projekt {c}", "Obec X, Náměstí 1", "00000001", ["X"], "Krajský úřad Jihočeského kraje", "Notification") for c in ("JHC1", "JHC2", "JHC3", "JHC4")}
+        with mock.patch.object(w, "CZ_DETAIL_MAX", 2):
+            get, calls = fake(PAGE, cz=pages, czd=det)
+            first = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)
+            z = first["checks"][1]
+            self.assertEqual((z["listed"], z["read"], z["deferred"], z["pending"]), (4, 2, 2, 2))
+            self.assertEqual(sorted(first["czPending"]), ["JHC3", "JHC4"])
+            get, calls = fake(PAGE, cz=pages, czd=det)
+            second = w.run(NOW + dt.timedelta(hours=24), first, get=get, sleep=lambda s: None, pdf=pdf_of)
+        cz_calls = [u for u in calls if "cenia" in u]
+        self.assertIn(w.CZ_LIST.format(p=2), cz_calls)                      # 1쪽이 모두 본 변경이어도 넘긴 변경을 찾아 2쪽까지
+        self.assertEqual(sorted(u.split("EIA_")[1].split("?")[0] for u in cz_calls if "/detail/" in u), ["JHC3", "JHC4"])
+        self.assertEqual((second["checks"][1]["read"], second["czPending"]), (2, {}))
+        # 넘긴 목록이 없던 옛 저장본: 한 번은 끝 쪽까지 읽어 잃은 변경을 되찾는다
+        old = {k: v for k, v in first.items() if k != "czPending"}
+        old["czSeen"] = {"JHC1": "2026-12-07T09:00", "JHC2": "2026-12-07T08:00"}
+        get, calls = fake(PAGE, cz=pages, czd=det)
+        third = w.run(NOW + dt.timedelta(hours=24), old, get=get, sleep=lambda s: None, pdf=pdf_of)
+        self.assertTrue(third["checks"][1].get("catchUp"))
+        self.assertEqual(sorted(u.split("EIA_")[1].split("?")[0] for u in calls if "/detail/" in u), ["JHC3", "JHC4"])
 
     def test_paging_detail_failure_stale_and_affiliates(self):
         p1 = cz_page(*[cz_row(f"STC{i}", f"Projekt {i}", "Krajský úřad Středočeského kraje", "06.12.2026 10:00", "Notification") for i in range(10)])

@@ -568,6 +568,10 @@ def czechia(now, prev, get, sleep, stamp):
     check = {"source": CZ_LABEL, "status": "ok", "pages": 0, "listed": 0, "new": 0, "read": 0, "beat": 0, "deferred": 0, "errors": 0}
     # 원문 글자로 적어 둔 변경('raw:Mon Dec 07 09:13:13 CET 2026')은 지금 읽을 수 있으면 시각으로 바꿔 둔다 — 같은 변경을 다시 읽지 않게
     seen = {k: ((cz_when(v[4:]) or v) if v.startswith("raw:") else v) for k, v in (prev.get("czSeen") or {}).items() if isinstance(v, str)}
+    # 다음 실행으로 넘긴 변경(상세 상한·상세 실패) — 12-07 push: 첫 쪽이 모두 본 변경이라 1쪽에서 멈춰, 앞 실행이 넘긴 20건(2~4쪽)을 다시 못 봤다.
+    # 넘긴 변경이 남아 있으면 그 줄을 찾을 때까지 쪽을 더 읽는다. 넘긴 목록이 없던 옛 저장본은 한 번 끝 쪽까지 읽는다(잃은 20건 되찾기).
+    pending = {k: v for k, v in (prev.get("czPending") or {}).items() if isinstance(v, str)}
+    catch_up = bool(prev.get("czSeen")) and "czPending" not in prev
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and str(x.get("id") or "").startswith("czeia:")}
     events = [e for e in prev.get("events") or [] if isinstance(e, dict) and str(e.get("id") or "").startswith("czeia:")]
     have = {e["id"] for e in events}
@@ -589,11 +593,14 @@ def czechia(now, prev, get, sleep, stamp):
             break
         rows += got
         check["pages"] = p
-        if all(seen.get(x["code"]) == (x.get("lastChange") or (f"raw:{x['lastRaw']}" if x.get("lastRaw") else "?")) for x in got):   # 이 쪽은 모두 본 변경 — 더 옛 쪽은 안 읽는다
+        listed = {x["code"] for x in rows}
+        # 이 쪽은 모두 본 변경 — 더 옛 쪽은 안 읽는다(넘긴 변경을 아직 못 찾았거나 옛 저장본 되찾기면 계속)
+        if (all(seen.get(x["code"]) == (x.get("lastChange") or (f"raw:{x['lastRaw']}" if x.get("lastRaw") else "?")) for x in got)
+                and not (set(pending) - listed) and not catch_up):
             break
     if not rows:
         check.update(status="failed", error=err or "목록 0줄")
-        return {"check": check, "czSeen": seen, "notices": list(known.values()), "events": events, "czBaselineAt": prev.get("czBaselineAt")}
+        return {"check": check, "czSeen": seen, "czPending": pending, "notices": list(known.values()), "events": events, "czBaselineAt": prev.get("czBaselineAt")}
     if err:
         check.update(status="partial", error=f"{check['pages'] + 1}쪽 {err}")
     check["listed"] = len(rows)
@@ -607,9 +614,15 @@ def czechia(now, prev, get, sleep, stamp):
     check["new"] = len(todo)
     todo.sort(key=lambda x: 0 if (beat_of(x["name"]) or CZ_HINT.search(x["name"] or "") or CZ_REGION.search(x.get("authority") or "")) else 1)
     read = 0
+    # 넘긴 변경 목록은 이번 todo로 새로 쓴다 — 목록에서 사라진(더 새 변경이 덮은) 넘긴 변경은 다음 실행의 새 변경으로 잡힌다.
+    # 쪽 상한 안에서 못 찾은 넘긴 변경(목록이 많이 밀림)은 버리지 않고 남긴다(쪽 상한까지 계속 찾는다)
+    pending = {k: v for k, v in pending.items() if k not in {x["code"] for x in rows}}
+    if catch_up:
+        check["catchUp"] = True
     for x in todo:
         if read >= CZ_DETAIL_MAX:
             check["deferred"] += 1   # 다음 실행에
+            pending[x["code"]] = x["changeKey"]
             continue
         sleep(CZ_PAUSE)
         read += 1
@@ -619,6 +632,7 @@ def czechia(now, prev, get, sleep, stamp):
                 raise RuntimeError(f"HTTP {d.status_code}")
         except Exception:  # noqa: BLE001
             check["errors"] += 1   # 다음 실행에 다시(본 것으로 적지 않는다)
+            pending[x["code"]] = x["changeKey"]
             continue
         check["read"] += 1
         seen[x["code"]] = x["changeKey"]
@@ -642,7 +656,9 @@ def czechia(now, prev, get, sleep, stamp):
     if check["errors"] and check["status"] == "ok":
         check.update(status="partial", error=f"상세 {check['errors']}건 못 받음(다음 실행에 다시)")
     seen = dict(list(seen.items())[-CZ_SEEN_MAX:])
-    return {"check": check, "czSeen": seen, "notices": list(known.values()), "events": events, "czBaselineAt": prev.get("czBaselineAt") or stamp}
+    check["pending"] = len(pending)
+    return {"check": check, "czSeen": seen, "czPending": dict(list(pending.items())[-CZ_SEEN_MAX:]), "notices": list(known.values()), "events": events,
+            "czBaselineAt": prev.get("czBaselineAt") or stamp}
 
 
 def hu_cards(page):
@@ -785,7 +801,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
     notices = sorted(sk["notices"] + cz["notices"] + hu["notices"], key=lambda x: (x.get("posted") or "", x.get("firstSeen") or ""), reverse=True)[:KEEP_NOTICES]
     events = sorted((e for e in sk["events"] + cz["events"] + hu["events"] if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:150]
     doc = {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": sk["seen"], "retry": sk["retry"],
-           "czSeen": cz["czSeen"], "notices": notices, "events": events, "list": SK_LIST, "czList": CZ_LIST.format(p=1), "rules": RULES}
+           "czSeen": cz["czSeen"], "czPending": cz.get("czPending", {}), "notices": notices, "events": events, "list": SK_LIST, "czList": CZ_LIST.format(p=1), "rules": RULES}
     for k in ("baselineAt", "probe"):
         if sk.get(k):
             doc[k] = sk[k]
@@ -852,7 +868,8 @@ def main():
           + (f" · {c['error']}" if c.get("error") else ""))
     print(f"::notice title=eu-site-permits-cz::{z['source']} {z['status']} · 최근 변경 {z['listed']}건({z['pages']}쪽) · 변경 시각 읽음 {z.get('dated', 0)}"
           f"{' · 시각 꼴 ' + repr(z['dateSample']) if z.get('dateSample') else ''} · 새 변경 {z['new']} · 상세 읽음 {z['read']}"
-          f" · 출입처 {z['beat']} · 다음 실행으로 {z['deferred']} · 상세 실패 {z['errors']}" + (f" · {z['error']}" if z.get("error") else ""))
+          f" · 출입처 {z['beat']} · 다음 실행으로 {z['deferred']} · 상세 실패 {z['errors']} · 넘긴 변경 남음 {z.get('pending', 0)}"
+          + (" · 옛 저장본 되찾기(끝 쪽까지)" if z.get("catchUp") else "") + (f" · {z['error']}" if z.get("error") else ""))
     hz = doc["checks"][2]
     print(f"::notice title=eu-site-permits-hu::{hz['source']} {hz['status']} · 결과 {hz['listed']}건({hz['pages']}쪽) · 새 공고 {hz['new']}"
           + (f" · {hz['error']}" if hz.get("error") else ""))
