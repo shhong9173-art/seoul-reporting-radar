@@ -489,6 +489,46 @@ class CzechTest(unittest.TestCase):
         self.assertEqual([e for e in doc["events"] if e["id"].startswith("czeia:")], [])
         self.assertTrue(next(x for x in doc["notices"] if x["id"] == "czeia:MSK2399")["stale"])
 
+    def test_czech_language_page_and_other_date_formats(self):
+        # 12-07 첫 실행: GitHub 실행기 목록 10줄에서 변경 시각을 하나도 못 읽었다 — 체코어 화면(칸 이름·단계·링크 ?lang=cs)·다른 시각 꼴도 받는다
+        self.assertEqual([w.cz_when(x) for x in ("04.12.2026 14:05", "4.12.2026 9:05", "2026-12-04 14:05", "12/4/26 2:05 PM", "12/4/2026, 2:05:33 AM", "Dec 4, 2026")],
+                         ["2026-12-04T14:05", "2026-12-04T09:05", "2026-12-04T14:05", "2026-12-04T14:05", "2026-12-04T02:05", None])
+        cs = (cz_row("MSK2510", "Rozšíření svařovny – výrobní závod Nošovice", "Krajský úřad Moravskoslezského kraje", "07.12.2026 09:12", "Oznámení")
+              .replace("Competent authority:", "Příslušný úřad:").replace("Categorization:", "Zařazení:").replace("Last change:", "Změněno:")
+              .replace("State of the project:", "Stav:").replace("?lang=en", "?lang=cs"))
+        odd = cz_row("JHC1261", "BYTOVÉ DOMY", "Krajský úřad Jihočeského kraje", "Dec 4, 2026 2:05 PM", "Screening and scoping procedure")
+        rows = w.czech_rows(cz_page(cs, odd))
+        self.assertEqual([(x["code"], x["authority"], x["state"], x["lastChange"]) for x in rows],
+                         [("MSK2510", "Krajský úřad Moravskoslezského kraje", "Oznámení", "2026-12-07T09:12"), ("JHC1261", "Krajský úřad Jihočeského kraje",
+                                                                                                         "Screening and scoping procedure", None)])
+        det_cs = (cz_detail("MSK2510", "Rozšíření svařovny – výrobní závod Nošovice", HMMC, "27773035", ["Nošovice"], "Krajský úřad Moravskoslezského kraje", "Oznámení",
+                            [("Text oznámení záměru", "MSK2510_oznameni.zip", "9120 kB", "07.12.2026 09:12:40")])
+                  .replace("Name of the project:", "Název záměru:").replace("State of the project:", "Stav:").replace("Categorization:", "Zařazení:")
+                  .replace("Location:", "Umístění:").replace("Competent authority:", "Příslušný úřad:").replace("Developer:", "Oznamovatel:")
+                  .replace("CIN of the developer:", "IČO oznamovatele:"))
+        det_odd = cz_detail("JHC1261", "BYTOVÉ DOMY", "Město Tábor", "1", ["Tábor"], "Krajský úřad Jihočeského kraje", "Screening and scoping procedure")
+        det_odd = det_odd.replace("</table>", '<tr>\n<td class="label">Date and time of last modifications:</td>\n<td class="value">04.12.2026 14:05</td>\n</tr>\n</table>', 1)
+        get, _ = fake(PAGE, cz={1: cz_page(cs, odd)}, czd={"MSK2510": det_cs, "JHC1261": det_odd})
+        doc = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)
+        z = doc["checks"][1]
+        self.assertEqual((z["listed"], z["dated"], z["new"], z["read"], z["beat"]), (2, 1, 2, 2, 1))
+        self.assertNotIn("dateSample", z)                     # 하나라도 읽으면 진단 글자는 안 남긴다
+        [e] = [e for e in doc["events"] if e["id"].startswith("czeia:")]
+        self.assertEqual((e["company"], e["tier"], e["kind"]), ("현대차", "A", "체코 공장 환경영향평가 사업 신고서(Oznámení) 공개"))
+        n = next(x for x in doc["notices"] if x["id"] == "czeia:MSK2510")
+        self.assertEqual((n["developer"], n["places"], n["docs"][0]["at"]), (HMMC, ["Nošovice"], "2026-12-07T09:12"))
+        self.assertEqual(doc["czSeen"]["JHC1261"], "raw:Dec 4, 2026 2:05 PM")   # 시각을 못 읽은 줄은 원문 글자로 변경을 가린다
+        # 모든 줄의 시각을 못 읽으면 진단 글자(날짜 꼴)를 남긴다 — 상세의 마지막 수정 시각으로 이벤트 날짜를 채운다
+        odd2 = cz_row("MSK2511", "Lakovna Nošovice", "Krajský úřad Moravskoslezského kraje", "Dec 6, 2026 1:00 PM", "Notification")
+        det2 = cz_detail("MSK2511", "Lakovna Nošovice", HMMC, "27773035", ["Nošovice"], "Krajský úřad Moravskoslezského kraje", "Notification").replace(
+            "</table>", '<tr>\n<td class="label">Date and time of last modifications:</td>\n<td class="value">06.12.2026 13:00</td>\n</tr>\n</table>', 1)
+        get, _ = fake(PAGE, cz={1: cz_page(odd2)}, czd={"MSK2511": det2})
+        doc = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)
+        z = doc["checks"][1]
+        self.assertEqual((z["dated"], z["dateSample"]), (0, "Dec 6, 2026 1:00 PM"))
+        [e] = [e for e in doc["events"] if e["id"].startswith("czeia:")]
+        self.assertEqual((e["id"], e["date"]), ("czeia:MSK2511:2026-12-06T13:00", "2026-12-06"))
+
     def test_budget(self):
         p1 = cz_page(*[cz_row(f"STC{i}", f"Projekt {i}", "Krajský úřad Středočeského kraje", "06.12.2026 10:00", "Notification") for i in range(10)])
         p2 = cz_page(*[cz_row(f"PLK{i}", f"Projekt {i}", "Krajský úřad Plzeňského kraje", "06.12.2026 09:00", "Notification") for i in range(10)])
