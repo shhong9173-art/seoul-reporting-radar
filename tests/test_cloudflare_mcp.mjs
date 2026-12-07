@@ -23,7 +23,7 @@ import { foreignGloss } from '../cloudflare/gloss.mjs';
 import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, weekdayHours } from '../cloudflare/screen.mjs';
 import { catchUpDue, dueAt, newsDue, nextSlot, runSchedule, SLOTS } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_runs.mjs';
-import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead } from '../cloudflare/overseas.mjs';
+import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { cleanOutput, cleanSummary, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
 import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
@@ -4342,6 +4342,10 @@ test('trade remedies: a beat duty rate far from the last final of the same docke
   assert.match(b, /Large Power Transformers[^\n]* — 본문에 LS일렉트릭·HD현대일렉트릭 · 반덤핑 세율\(관보 표\): HD현대일렉트릭 0\.00%\(직전 최종 0\.00%\) · LS일렉트릭 4\.32%\(직전 최종 4\.32%\) \[직전 최종 2026-08-14\]/);
   assert.match(b, /Welded Line Pipe[^\n]*\n   〔기사 준비〕 다음 절차: 미국 국제무역법원\(CIT\) 제소 기한은 게재\(10-24\)부터 30일\(11-23\) · 확정 세율로 수입 정산 지시는 보통 게재 15일 뒤\(11-08 무렵\)\n   물을 것: 회사: CIT 제소 여부/);
   assert.match(b, /Welded Line Pipe[^\n]* · 세율 표 못 읽음\(원문 표 확인\)/);
+  // 12-07: 직전 최종에 정정 고시를 입힌 값이면 정정 날짜를 적는다(유정용 강관 2024-2025 예비 — 비선정 19.87→19.49%, 11-16 정정)
+  assert.equal(rateText({ rateTable: { kind: '반덤핑', othersRate: 1.22, rows: 3, rates: { 세아제강: { rate: 0, via: '표' }, 현대제철: { rate: 1.22, via: '비선정' } } },
+    prior: { final: { date: '2026-09-24', corrected: '2026-11-16', rates: { 세아제강: 9.8, 현대제철: 19.49 }, othersRate: 19.49 } } }),
+  ' · 반덤핑 세율(관보 표): 세아제강 0.00%(직전 최종 9.80%) · 현대제철 1.22%(비선정 업체 세율)(직전 최종 19.49%) [직전 최종 2026-09-24(정정 2026-11-16 반영)]');
   // 문서 알림(11-15 기자 결정): 세율 표가 든 관보 판정은 B여도 출입처 이름이 있고 미보도면 즉시 알림 대상
   assert.match(b, /Large Power Transformers[\s\S]*?id fr:2026-22343 〔즉시 알림 대상: 문서 알림 — 세율 표가 든 미국 관보 판정에 LS일렉트릭·HD현대일렉트릭\(B여도 보냄 · 11-15 기자 결정\)〕/);
   assert.match(b, /id fr:x 〔즉시 알림 대상: 문서 알림 — 세율 표가 든 미국 관보 판정에 세아제강/);

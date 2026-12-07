@@ -1039,7 +1039,7 @@ class PiColumnRates(unittest.TestCase):
         self.assertEqual(w.column_rows(PI_OCTG), [("ILJIN Steel Corporation", 1.22), ("SeAH Steel Corporation", 0.0),
                                                   ("Review-Specific Rate for Non-Examined Companies", 1.22)])
         t = w.rate_table(PI_OCTG, "Certain Oil Country Tubular Goods from the Republic of Korea: Preliminary Results … Antidumping Duty Administrative Review")
-        self.assertEqual((t["rows"], t["othersRate"], t["v"]), (3, 1.22, 4))
+        self.assertEqual((t["rows"], t["othersRate"], t["v"]), (3, 1.22, w.RATE_RULES))
         self.assertEqual({c: (v["rate"], v["via"]) for c, v in t["rates"].items()}, {"세아제강": (0.0, "표"), "현대제철": (1.22, "비선정")})
         # 직전 최종(9.80%)과 견주면 크게 바뀐 세율로 잡힌다
         row = {"id": "fr:2026-24848", "title": "Certain Oil Country Tubular Goods from the Republic of Korea: Preliminary Results and Rescission, in Part, of Antidumping Duty Administrative Review; 2024-2025",
@@ -1087,6 +1087,59 @@ class PiColumnRates(unittest.TestCase):
         doc = w.run({"pages": [], "taricSeeds": []}, now=NOW, previous={"federalRegister": [stored]}, get=get, sleep=lambda s: None)
         fr_check = next(c for c in doc["checks"] if c["source"] == "미국 관보")
         self.assertEqual(fr_check["status"], "partial")
+
+
+OCTG_FINAL_2324 = """[A-580-870]
+Certain Oil Country Tubular Goods From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024
+------------------------------------------------------------------------
+Exporter/producer dumping margin (percent)
+------------------------------------------------------------------------
+NEXTEEL Co., Ltd............................................ 29.94
+SeAH Steel Corporation...................................... 9.80
+Review-Specific Rate for Non-Examined Companies \\8\\......... 19.87
+------------------------------------------------------------------------
+Appendix II
+Non-Examined Companies Receiving a Review-Specific Rate
+1. AJU Besteel Co., Ltd.
+2. Hyundai Steel Company
+3. Hyundai Steel Pipe Co., Ltd.
+[FR Doc. 2026-19529 Filed 9-23-26; 8:45 am]
+"""
+OCTG_FIX = ("SUMMARY: … Correction In the Federal Register of September 24, 2026, in FR Doc 2026-19529, on page 60584, in the first column, correct the "
+            "weighted-average dumping margin (percent) value for: (1) NEXTEEL Co., Ltd. to 29.18 percent; and (2) the non-examined companies to 19.49 percent. "
+            "Notification to Interested Parties")
+
+
+class PriorCorrection(unittest.TestCase):
+    """12-07: 직전 최종(09-24)의 비선정 19.87%는 11-16 정정으로 19.49% — 직전 비교에 정정을 입힌다."""
+    def fake(self, fix_title):
+        def get(url, params=None, headers=None, timeout=None):
+            if url == w.FR_API:
+                return R(body={"results": [
+                    {"title": fix_title, "publication_date": "2026-11-16", "document_number": "2026-23258", "html_url": "https://f", "raw_text_url": "https://x/fix.txt"},
+                    {"title": "Certain Oil Country Tubular Goods From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024",
+                     "publication_date": "2026-09-24", "document_number": "2026-19529", "html_url": "https://g", "raw_text_url": "https://x/final.txt"}]})
+            return R(text=OCTG_FIX if url.endswith("fix.txt") else OCTG_FINAL_2324)
+        return get
+
+    def test_later_correction_is_applied_to_prior_final_12_07(self):
+        row = {"id": "fr:2026-24848", "date": "2026-12-08"}
+        title = "Certain Oil Country Tubular Goods From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024; Correction"
+        prior, used, err = w.prior_rates(row, ["A-580-870"], get=self.fake(title), sleep=lambda s: None, budget=6)
+        f = prior["final"]
+        self.assertEqual((f["id"], f["rates"], f["othersRate"], f.get("corrected"), used, err),
+                         ("fr:2026-19529", {"세아제강": 9.8, "현대제철": 19.49}, 19.49, "2026-11-16", 2, None))
+        # 다른 재심 기간의 정정은 입히지 않는다
+        prior2, _, _ = w.prior_rates(row, ["A-580-870"], get=self.fake(title.replace("2023-2024", "2022-2023")), sleep=lambda s: None, budget=6)
+        self.assertEqual((prior2["final"]["othersRate"], prior2["final"]["rates"]["현대제철"], "corrected" in prior2["final"]), (19.87, 19.87, False))
+
+    def test_public_inspection_topic_list_is_paired_12_07(self):
+        pi = ("Appendix I\nList of Topics Discussed in the Preliminary Decision Memorandum\nI.\nII.\nIII.\n\nSummary\nParticular Market Situation\nRecommendation\n"
+              "Appendix II\n1. AJU Besteel Co., Ltd.\n")
+        self.assertEqual(w.memo_topics(pi), ["II. Particular Market Situation"])
+        self.assertEqual(w.topic_flags(["I.", "II.", "VIII. Summary Background"])[1], [])     # 저장된 깨진 목차: 번호만 있는 항목은 '흔치 않은 항목' 아님
+        # 수가 안 맞으면 번호 줄만 버린다
+        self.assertEqual(w.memo_topics("List of Topics Discussed in the Preliminary Decision Memorandum\nI.\nII.\nSummary\n"), ["Summary"])
 
 
 class DutyRates(unittest.TestCase):
