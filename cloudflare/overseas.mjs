@@ -1469,6 +1469,27 @@ export function freeRepairSection(doc, q, limit, showAll, ctx) {
   return out;
 }
 
+const CIT_PIPE_RX = /\b(?:pipes?|tubes?|tubular|octg)\b/i;   // digest.mjs CIT_PIPE와 같은 규칙
+// 12-07: 국제무역법원 접수는 다툰 판정을 소장에서 확인해야 한다 — 제소(summons)는 판정 관보 게재 30일 안(19 U.S.C. 1516a(a)(2)).
+// 접수일 앞 31일 안에 게재된 상무부(ITA) 최종 판정 가운데 같은 출입처가 본문에 나온 것을 '후보(가설)'로 붙인다. 사건 이름에 강관 회사
+// 표기가 있으면 강관 판정만(12-03 Hyundai Steel Pipe 접수 ↔ 11-05 Circular Welded Non-Alloy Steel Pipe 연례재심 최종). 법원 판결에 따른
+// 수정 고시(Court Decision Not in Harmony)는 뺀다.
+export function citSuspects(c, fr, max = 3) {
+  if (c?.courtId !== 'cit' || !c?.dateFiled) return [];
+  const filed = Date.parse(`${c.dateFiled}T00:00:00Z`);
+  const beat = new Set(c.beat ?? []);
+  const pipe = CIT_PIPE_RX.test(c.caseName ?? '');
+  return (fr ?? []).filter((x) => !/International Trade Commission/i.test(x.agency ?? '') && /\bFinal\b/i.test(x.title ?? '')
+      && !/Court Decision|Not in Harmony/i.test(x.title ?? '') && (x.named ?? []).some((n) => beat.has(n.company))
+      && (!pipe || CIT_PIPE_RX.test(x.title ?? '')))
+    .map((x) => ({ date: x.date, title: x.title, url: x.url, days: Math.round((filed - Date.parse(`${x.date}T00:00:00Z`)) / 86400000) }))
+    .filter((x) => x.days >= 0 && x.days <= 31)
+    .sort((a, b) => a.days - b.days).slice(0, max);
+}
+export const citSuspectText = (list) => (list.length
+  ? `다툰 판정 후보(가설 — 소장 확인 전, 제소 기한은 관보 게재 30일): ${list.map((x) => `${String(x.date).slice(5)} 게재 「${String(x.title).slice(0, 140)}」(접수 ${x.days}일 앞)`).join(' · ')}`
+  : '');
+
 export async function usLitigation(ctx, args) {
   const doc = await readFeed(ctx, 'us-litigation');
   const q = String(args.company ?? '').trim();
@@ -1498,11 +1519,15 @@ export async function usLitigation(ctx, args) {
   }
   if (!ops.length) out.push(doc.opinions ? '최근 판결 없음(판결 질의 실패면 미확인).' : '판결 감시 결과 없음 — 다음 수집(평일 07:50) 이후.');
   out.push(`\n[사건 접수 · 출입처 당사자] ${rows.length}건`);
+  // 12-07: 국제무역법원 접수에는 다툰 판정 후보(접수 앞 31일 안 상무부 최종 판정 관보, 같은 출입처) — 가설
+  const fr = rows.some((x) => x.courtId === 'cit') ? ((await readFeed(ctx, 'trade-remedy'))?.federalRegister ?? []) : [];
   for (const x of rows.slice(0, limit)) {
     out.push(`\n${x.isNew ? '[신규] ' : ''}${x.dateFiled} · ${x.category} · ${(x.beat ?? []).join('·')}(${x.role})`);
     if (x.summary) out.push(`   한 줄: ${x.summary}`);
     out.push(`   잡힌 사실: ${x.court ?? x.courtId} ${x.docketNumber ?? ''} 「${x.caseName}」 접수${x.dateTerminated ? ` · 종결 ${x.dateTerminated}` : ''}${x.appealFrom ? ` · 원심 ${x.appealFrom}` : ''}${x.caseType ? ` · 유형 ${x.caseType}` : ''}`);
     out.push(`   당사자 중 출입처: ${(x.matchedParties ?? []).join(', ')}${x.suitNature ? ` · 사건 유형 ${x.suitNature}` : ''}${x.cause ? ` · 근거 ${x.cause}` : ''}`);
+    const sus = citSuspects(x, fr);
+    if (sus.length) out.push(`   ${citSuspectText(sus)}${sus[0].url ? ` · 관보 ${sus[0].url}` : ''}`);
     out.push(`   원문: ${x.url}`);
     out.push('   검증 상태: 법원 사건 목록(자동). 청구 내용·금액은 소장 원문 확인, 회사 입장 확인 필요');
   }

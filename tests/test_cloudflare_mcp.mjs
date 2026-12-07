@@ -2493,8 +2493,15 @@ test('us_litigation shows party cases by priority, folds routine ones, and lists
       url: 'https://www.federalregister.gov/d/2026-1', named: [{ company: '현대모비스', mentions: 1, lines: ['Hyundai Mobis Co., Ltd., Seoul, Republic of Korea'] }], isNew: true }] };
   const post = await worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
   assert.equal(post.status, 200);
+  // 12-07: 국제무역법원 접수에 다툰 판정 후보(같은 출입처 상무부 최종 판정 관보, 접수 앞 31일 안)
+  const trDoc = { schema: 'trade_remedy/v1', generatedAt: '2026-10-27T07:40:00+09:00', quotas: [], notices: [], checks: [], events: [],
+    federalRegister: [{ id: 'fr:2026-19000', date: '2026-09-10', agency: 'International Trade Administration', stage: '최종',
+      title: 'Certain Corrosion-Resistant Steel Products From the Republic of Korea: Final Results of Countervailing Duty Administrative Review; 2024',
+      named: [{ company: '포스코', mentions: 2, lines: [] }], url: 'https://www.federalregister.gov/d/2026-19000' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(trDoc) }), env, {})).status, 200);
   const opts = { path: `/mcp/${TOKEN}`, env };
   const r = await call('us_litigation', {}, opts);
+  assert.match(r.text, /「POSCO v\. United States」 접수\n   당사자 중 출입처: POSCO\n   다툰 판정 후보\(가설 — 소장 확인 전, 제소 기한은 관보 게재 30일\): 09-10 게재 「Certain Corrosion-Resistant Steel Products From the Republic of Korea: Final Results of Countervailing Duty Administrative Review; 2024」\(접수 19일 앞\) · 관보 https:\/\/www\.federalregister\.gov\/d\/2026-19000/);
   assert.match(r.text, /질의 1\/2 정상 · 미확인\(0건 아님\): CourtListener "Taihan"\(HTTP 429 호출 한도\)/);
   assert.match(r.text, /\[신규\] 2026-09-29 · 국제무역법원\(무역구제 소송\) · 포스코\(원고\)/);
   assert.match(r.text, /잡힌 사실: CIT 1:26-00123 「POSCO v\. United States」 접수/);
@@ -7038,6 +7045,19 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   // 12-01: 잠정 조치 고시도 같은 대조(재경부 '중국산 봉강에 대한 잠정덤핑방지관세 부과')
   assert.deepEqual([tariffRuleHint('중국산 봉강에 대한 잠정덤핑방지관세 부과').who, tariffRuleHint('중국산 봉강에 대한 잠정덤핑방지관세 부과').terms], ['봉강', ['반덤핑', '관세']]);
   assert.equal(tariffRuleHint('중국산 기타 강관에 대한 덤핑방지관세의 부과에 관한 규칙'), undefined);
+  // 12-07: 국제무역법원 접수 → 다툰 판정 후보(접수 앞 31일 안 상무부 최종 판정 관보, 같은 출입처, 강관 회사 사건은 강관 판정만)
+  const { citSuspects, citSuspectText } = await import('../cloudflare/overseas.mjs');
+  const fr = [
+    { date: '2026-11-05', agency: 'International Trade Administration', title: 'Circular Welded Non-Alloy Steel Pipe From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024', named: [{ company: '현대제철' }], url: 'https://fr/cwp' },
+    { date: '2026-11-04', agency: 'International Trade Administration', title: 'Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2024', named: [{ company: '현대제철' }, { company: '포스코' }], url: 'https://fr/hr' },
+    { date: '2026-11-06', agency: 'International Trade Administration', title: 'Certain Carbon and Alloy Steel Cut-to-Length Plate From the Republic of Korea: Notice of Court Decision Not in Harmony; Notice of Amended Final Results', named: [{ company: '포스코' }] },
+    { date: '2026-10-01', agency: 'International Trade Administration', title: 'Welded Line Pipe From Korea: Final Results', named: [{ company: '현대제철' }] },
+    { date: '2026-11-20', agency: 'International Trade Commission', title: 'Steel Pipe From Korea; Final Determination', named: [{ company: '현대제철' }] }];
+  const pipeCase = { courtId: 'cit', dateFiled: '2026-12-03', beat: ['현대제철'], caseName: 'Hyundai Steel Pipe Co., Ltd. v. United States' };
+  assert.deepEqual(citSuspects(pipeCase, fr).map((x) => [x.date, x.days]), [['2026-11-05', 28]]);   // 열연(강관 아님)·10-01(31일 밖)·ITC는 뺀다
+  assert.match(citSuspectText(citSuspects(pipeCase, fr)), /^다툰 판정 후보\(가설 — 소장 확인 전, 제소 기한은 관보 게재 30일\): 11-05 게재 「Circular Welded Non-Alloy Steel Pipe/);
+  assert.deepEqual(citSuspects({ courtId: 'cit', dateFiled: '2026-12-02', beat: ['포스코'], caseName: 'POSCO v. United States' }, fr).map((x) => x.date), ['2026-11-04']);   // 법원 판결 수정 고시는 뺀다
+  assert.deepEqual(citSuspects({ courtId: 'cafc', dateFiled: '2026-12-03', beat: ['현대제철'] }, fr), []);
   // 12-07: 관보 입법예고 제목(낫표 안)과 긴 정식 품목명의 기사 이름('아연도금냉연' — 첫 낱말 '아연'은 고려아연 기사에도 걸린다)
   const zinc = tariffRuleHint('재정경제부공고제2026-290호(「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」 제정안 입법예고)');
   assert.deepEqual([zinc.who, zinc.terms, zinc.names], ['아연도금냉연', ['반덤핑', '관세'], ['아연도금냉연', '아연도금 냉연', '아연 표면처리', '아연도금강판']]);
