@@ -62,7 +62,7 @@ BASE = [("32026R2345", "2026-10-23", T2345), ("32026R2391", "2026-10-29", T2391)
         ("52026XC06025", "2026-11-17", TFIB), ("02023R0265-20261021", "2026-10-21", "Commission Implementing Regulation (EU) 2023/265 (consolidated)")]
 
 
-def fake(listed, bodies=None, fail=(), mergers=(), cbam=()):
+def fake(listed, bodies=None, fail=(), mergers=(), cbam=(), dg=None):
     calls = []
     bodies = {"32026R2547": BODY2547, "32026R2345": BODY2345, **(bodies or {})}
 
@@ -77,7 +77,7 @@ def fake(listed, bodies=None, fail=(), mergers=(), cbam=()):
         if url == w.SPARQL:
             return R(503) if "sparql" in fail else R(200, rows(*listed))
         if url == w.DG_NEWS:
-            return R(503) if "dgnews" in fail else R(200, text=DG_HTML)
+            return R(503) if "dgnews" in fail else R(200, text=DG_QUIET if dg is None else dg)
         celex = url.rsplit("/", 1)[-1]
         if celex in fail:
             return R(500)
@@ -320,7 +320,7 @@ class Proceedings(unittest.TestCase):
                 if url == w.SPARQL:
                     state["n"] += 1
                     return R(code) if state["n"] == 1 else R(200, rows(*BASE))
-                return R(200, text=DG_HTML if url == w.DG_NEWS else BODY2345)
+                return R(200, text=DG_QUIET if url == w.DG_NEWS else BODY2345)
             return get
         doc = w.run(NOW, None, get=flaky(504), sleep=waits.append)
         self.assertEqual(doc["status"], "ok")
@@ -431,7 +431,7 @@ class Proceedings(unittest.TestCase):
             if url == w.SPARQL:
                 calls["n"] += 1
                 return R(200, rows(*BASE)) if calls["n"] == 1 else R(503)
-            return R(200, text=DG_HTML if url == w.DG_NEWS else "<p>nothing</p>")
+            return R(200, text=DG_QUIET if url == w.DG_NEWS else "<p>nothing</p>")
         doc2 = w.run(NOW + dt.timedelta(hours=25), doc, get=get2, sleep=lambda s: None)
         self.assertEqual(len(doc2["proceedings"]), n)
         self.assertEqual(doc2["historyAt"], doc["historyAt"])
@@ -587,7 +587,7 @@ def fake_fast(listed, items=NOTIF_ITEMS, notif_status=200, missing=(), no_branch
             return R(200, text=branch(t, d))
         calls.append(celex)
         if url == w.DG_NEWS:
-            return R(200, text=DG_HTML)
+            return R(200, text=DG_QUIET)
         if celex in missing:
             return R(404)
         return R(200, text={"32026R2650": BODY_TYRE}.get(celex, "<p>HAS ADOPTED THIS REGULATION: Article 1 nothing Article 2</p>"))
@@ -623,38 +623,68 @@ DG_HTML = ('<nav><a href="/news_en">News</a><a href="/news/subscribe_en">Subscri
                      "Today the European Commission imposed anti-dumping duties on imports into the EU of certain cold-rolled flat steel products from India, Japan, Taiwan, Türkiye and Vietnam."))
 
 
+DG_QUIET = dg_item("Press release", "4 December 2026", "eu-and-mercosur-hold-meetings-2026-12-04", "EU and Mercosur hold meetings to boost sustainability and trade cooperation",
+                   "Representatives from the EU and Mercosur regions met this week.")
+DG_NOW = dt.datetime(2026, 12, 8, 7, 0, tzinfo=KST)
+GOES = dg_item("News article", "8 December 2026", "commission-imposes-definitive-safeguard-grain-oriented-electrical-steel-2026-12-08",
+               "Commission imposes definitive safeguard measures on imports of grain-oriented electrical steel",
+               "The Commission today imposed definitive safeguard measures in the form of tariff-rate quotas on imports of grain-oriented electrical steel.")
+CUPS = dg_item("News article", "7 December 2026", "commission-imposes-anti-dumping-duties-tableware-2026-12-07",
+               "Commission imposes anti-dumping duties on imports of ceramic tableware from China", "Today the Commission imposed anti-dumping duties on ceramic tableware.")
+SHELF = dg_item("News article", "7 December 2026", "commission-imposes-anti-dumping-duties-steel-shelving-2026-12-07",
+                "Commission imposes anti-dumping duties on imports of steel shelving units from China", "Today the Commission imposed anti-dumping duties on boltless steel shelving units from China.")
+
+
 class DgNews(unittest.TestCase):
     """12-08: 출판청 적재가 멈춘 동안 무역총국 소식이 확정·잠정 관세·세이프가드를 먼저 알린다."""
-    def test_items_baseline_then_beat_news_is_b_12_08(self):
+    def test_items_first_run_fresh_rule_then_beat_news_is_b_12_08(self):
         items = w.dg_items(DG_HTML)
         self.assertEqual([(x["date"], x["type"], x["title"][:40]) for x in items],
                          [("2026-12-04", "News article", "Commission imposes duties on unfairly su"), ("2026-12-04", "Press release", "EU and Mercosur hold meetings to boost s"),
                           ("2026-11-24", "Press release", "Commission imposes provisional import qu"), ("2026-11-16", "News article", "Commission imposes anti-dumping duties o")])
         self.assertTrue(items[0]["summary"].startswith("Today the Commission imposed countervailing duties"))
-        self.assertEqual(w.dg_product(items[0]["title"]), "lightweight thermal paper")
-        get = lambda url, **k: R(200, text=DG_HTML)
-        news, ev, err = w.dg_news_run(get, NOW, None, "S1")
-        self.assertEqual((sorted(x["title"][:20] for x in news), ev, err),
-                         (["Commission imposes a", "Commission imposes d", "Commission imposes p"], [], None))   # 무역구제 낱말 든 3건·첫 실행은 기준선
-        goes = dg_item("News article", "8 December 2026", "commission-imposes-definitive-safeguard-grain-oriented-electrical-steel-2026-12-08",
-                       "Commission imposes definitive safeguard measures on imports of grain-oriented electrical steel",
-                       "The Commission today imposed definitive safeguard measures in the form of tariff-rate quotas on imports of grain-oriented electrical steel.")
-        cups = dg_item("News article", "7 December 2026", "commission-imposes-anti-dumping-duties-tableware-2026-12-07",
-                       "Commission imposes anti-dumping duties on imports of ceramic tableware from China", "Today the Commission imposed anti-dumping duties on ceramic tableware.")
-        news2, ev2, err2 = w.dg_news_run(lambda url, **k: R(200, text=goes + cups + DG_HTML), NOW, {"dgNews": news}, "S2")
-        self.assertEqual([(e["tier"], e["kind"], e.get("safeguard")) for e in ev2], [("B", "EU 집행위 무역 소식", True), ("C", "EU 집행위 무역 소식", None)])
+        self.assertEqual([w.dg_product(x["title"]) for x in items],
+                         ["lightweight thermal paper", "", "hybrid passenger vehicles", "cold-rolled flat steel products"])
+        # 첫 실행: 자기 날짜가 지난 14일 안(11-24 이후)이면 새 항목(AGENTS.md), 그 전(11-16 냉연)은 기준선
+        news, ev, err = w.dg_news_run(lambda url, **k: R(200, text=DG_HTML), DG_NOW, None, "S1")
+        self.assertEqual(err, None)
+        self.assertEqual(sorted((x["date"], x["baseline"]) for x in news), [("2026-11-16", True), ("2026-11-24", False), ("2026-12-04", False)])
+        self.assertEqual([(e["date"], e["tier"], e.get("safeguard")) for e in ev], [("2026-12-04", "C", None), ("2026-11-24", "B", True)])
+        self.assertIn("세이프가드 — 원산지 구분 없이 모든 수입(한국산 포함)", ev[1]["text"])
+        # 다음 실행: 출입 업종 품목 세이프가드는 B, 업종 밖 품목·출입처 해외 공장 품목 아닌 다른 나라산(강철 선반)은 C
+        news2, ev2, _ = w.dg_news_run(lambda url, **k: R(200, text=GOES + CUPS + SHELF + DG_HTML), DG_NOW, {"dgNews": news}, "S2")
+        self.assertEqual([(e["tier"], e["product"]) for e in ev2],
+                         [("B", "grain-oriented electrical steel"), ("C", "ceramic tableware"), ("C", "steel shelving units")])
         self.assertIn("「Commission imposes definitive safeguard measures on imports of grain-oriented electrical steel」", ev2[0]["text"])
-        self.assertEqual(ev2[0]["product"], "grain-oriented electrical steel")
+        self.assertIn("다른 나라산(중국) — 한국산 조치 아님", ev2[2]["text"])
         # 화면 꼴이 바뀌어 링크·날짜를 못 읽으면 0건이 아니라 오류(저장된 소식은 지킨다)
-        kept, ev3, err3 = w.dg_news_run(lambda url, **k: R(200, text="<html><p>maintenance</p></html>"), NOW, {"dgNews": news2}, "S3")
+        kept, ev3, err3 = w.dg_news_run(lambda url, **k: R(200, text="<html><p>maintenance</p></html>"), DG_NOW, {"dgNews": news2}, "S3")
         self.assertEqual((len(kept), ev3, err3), (len(news2), [], "집행위 소식 목록 꼴 아님(링크·날짜를 못 읽음)"))
 
+    def test_same_measure_already_in_oj_list_is_c_and_third_country_tail_12_08(self):
+        prev = {"dgNews": []}
+        docs = [{"celex": "32026R2790", "date": "2026-12-07",
+                 "title": "Commission Implementing Regulation (EU) 2026/2790 imposing a definitive safeguard measure on imports of grain-oriented flat-rolled products of silicon-electrical steel"}]
+        _, ev, _ = w.dg_news_run(lambda url, **k: R(200, text=GOES), DG_NOW, prev, "S1", docs)
+        self.assertEqual(ev[0]["tier"], "C")
+        self.assertIn("관보 문서 2026/2790로 출판청 목록에 이미 들어옴", ev[0]["text"])
+        far = [{**docs[0], "date": "2026-10-01"}]                                      # 날짜가 멀면 다른 조치
+        self.assertEqual(w.dg_news_run(lambda url, **k: R(200, text=GOES), DG_NOW, prev, "S1", far)[1][0]["tier"], "B")
+        hot = [{**docs[0], "title": "Commission Implementing Regulation (EU) 2026/2791 imposing anti-dumping duty on imports of hot-rolled flat steel originating in Egypt"}]
+        self.assertEqual(w.dg_news_run(lambda url, **k: R(200, text=GOES), DG_NOW, prev, "S1", hot)[1][0]["tier"], "B")   # 'steel'·'flat'만 겹치면 같은 조치 아님
+        cold = dg_item("News article", "8 December 2026", "commission-imposes-anti-dumping-duties-certain-cold-rolled-flat-steel-products-2026-12-08",
+                       "Commission imposes anti-dumping duties on certain cold-rolled flat steel products",
+                       "Today the European Commission imposed anti-dumping duties on imports into the EU of certain cold-rolled flat steel products from India, Japan, Taiwan, Türkiye and Vietnam.")
+        e = w.dg_news_run(lambda url, **k: R(200, text=cold), DG_NOW, prev, "S1")[1][0]
+        self.assertEqual((e["tier"], e["product"]), ("B", "cold-rolled flat steel products"))       # 출입처 해외 공장 품목(포스코 베트남 냉연)
+        self.assertIn("다른 나라산(베트남·인도·튀르키예·일본·대만) — 한국산 조치 아님, 출입처 해외 공장이 수출자인지는 관보 본문", e["text"])
+
     def test_news_failure_marks_watch_partial_and_keeps_list_12_08(self):
-        get, _ = fake(BASE)
-        doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        get, _ = fake(BASE, dg=DG_HTML)
+        doc = w.run(DG_NOW, None, get=get, sleep=lambda s: None)
         self.assertEqual((doc["status"], len(doc["dgNews"]), "dgNewsError" in doc), ("ok", 3, False))
         get2, _ = fake(BASE, fail=("dgnews",))
-        doc2 = w.run(NOW + dt.timedelta(hours=3), doc, get=get2, sleep=lambda s: None)
+        doc2 = w.run(DG_NOW + dt.timedelta(hours=3), doc, get=get2, sleep=lambda s: None)
         self.assertEqual((doc2["status"], doc2["checks"][0]["error"], doc2["dgNewsError"], len(doc2["dgNews"])),
                          ("partial", "집행위 소식 HTTP 503", "집행위 소식 HTTP 503", 3))           # 0건이 아니라 실패 — 저장된 소식은 그대로
 
