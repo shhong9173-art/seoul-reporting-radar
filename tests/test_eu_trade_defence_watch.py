@@ -260,6 +260,24 @@ class Proceedings(unittest.TestCase):
         self.assertTrue(any("no later than nine months from the date of initiation" in t for t in p2["52026XC05780"]["schedule"]))
         self.assertTrue(any("200 days" in t for t in p2["52026XC05780"]["schedule"]))
 
+    def test_third_country_new_investigations_of_beat_overseas_products_12_08(self):
+        ti = "Notice of initiation of an anti-subsidy proceeding concerning imports of new pneumatic tyres, of rubber, of a kind used for motor cars originating in the People’s Republic of China"
+        tv = "Notice of initiation of an anti-dumping proceeding concerning imports of certain cold-rolled flat steel products originating in India, Japan, Taiwan, Türkiye and Vietnam"
+        tp = ("Commission Implementing Regulation (EU) 2026/1300 of 1 July 2026 imposing a provisional countervailing duty on imports of new pneumatic tyres, of rubber, "
+              "of a kind used for motor cars originating in the People’s Republic of China")
+        tx = ("Commission Implementing Regulation (EU) 2026/1400 of 2 July 2026 imposing a provisional anti-dumping duty on imports of new pneumatic tyres, of rubber, "
+              "of a kind used for motor cars originating in Thailand")
+        rows = [{"celex": "52025XC06100", "date": "2025-11-20", "title": ti}, {"celex": "52026XC01000", "date": "2026-02-10", "title": tv},
+                {"celex": "32026R1300", "date": "2026-07-01", "title": tp}, {"celex": "32026R1400", "date": "2026-07-02", "title": tx},
+                {"celex": "52026XC06025", "date": "2026-11-17", "title": TFIB}]
+        p = {x["celex"]: x for x in w.proceedings(rows, [], NOW)}
+        self.assertEqual(sorted(p), ["52025XC06100", "52026XC01000"])                 # 다른 나라산 종료재심(광케이블)은 안 넣는다
+        ty = p["52025XC06100"]
+        self.assertEqual((ty["type"], ty["korea"], ty.get("third"), ty["origins"], ty["stage"]), ("as", False, True, ["중국"], "provisional"))
+        self.assertEqual([x["number"] for x in ty["steps"]], ["2026/1300"])            # 태국산 같은 품목 규정은 붙이지 않는다
+        self.assertEqual([(x["key"], x["date"]) for x in ty["deadlines"]], [("final", "2026-12-20")])
+        self.assertEqual(p["52026XC01000"]["origins"], ["대만", "베트남", "인도", "일본", "튀르키예"])
+
     def test_safeguard_review_end_from_initiation_sentence_11_30(self):
         # 11-30: ferro-alloying elements 세이프가드 재심(11-13 개시)의 '다음 시한'이 비었다 — 공고 문장의 '6 months'로 계산
         title = "Notice of initiation concerning the review of the safeguard measures applicable to imports of certain ferro-alloying elements"

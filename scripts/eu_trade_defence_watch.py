@@ -380,8 +380,21 @@ def step_kind(title):
     return None, k
 
 
+# 12-08: 다른 나라산 신규 조사(반덤핑·상계관세 개시)도 출입처 해외 공장이 만드는 품목이면 일정에 — 12-04 관보 중국산 승용차 타이어 상계관세 확정
+# (한국타이어 중국 공장)을 출판청 적재가 멈춰 못 봤고, 11-13 베트남 등 냉연 반덤핑 확정(포스코 베트남 16%)은 경쟁지가 썼다. 시한을 미리 보인다.
+THIRD_PRODUCT = re.compile(r"tyre|tire|steel|stainless|cable|solar|photovoltaic|polysilicon|alumin", re.I)
+ORIGINS = [("중국", r"China"), ("베트남", r"Viet ?Nam"), ("인도", r"\bIndia\b"), ("인도네시아", r"Indonesia"), ("튀르키예", r"T[üu]rkiye|Turkey"),
+           ("일본", r"\bJapan\b"), ("대만", r"Taiwan"), ("말레이시아", r"Malaysia"), ("태국", r"Thailand"), ("이집트", r"Egypt"), ("멕시코", r"Mexic"),
+           ("브라질", r"Brazil"), ("러시아", r"Russia"), ("우크라이나", r"Ukraine"), ("사우디", r"Saudi"), ("UAE", r"United Arab Emirates")]
+
+
+def origins_of(title):
+    part = re.split(r"originating in", title or "", flags=re.I)
+    return {ko for ko, rx in ORIGINS if re.search(rx, part[-1] if len(part) > 1 else "", re.I)}
+
+
 def proceedings(rows, prev_procs, now):
-    """개시 공고(제목에 Korea, 또는 출입 업종 품목 세이프가드) → 진행 사건. rows: [{celex, date, title}]"""
+    """개시 공고(제목에 Korea, 또는 출입 업종 품목 세이프가드, 또는 출입처 해외 공장 품목의 다른 나라산 신규 조사) → 진행 사건. rows: [{celex, date, title}]"""
     old = {p["celex"]: p for p in prev_procs or [] if isinstance(p, dict) and p.get("celex")}
     out = []
     for d in sorted(rows, key=lambda r: r["date"]):
@@ -390,7 +403,9 @@ def proceedings(rows, prev_procs, now):
             continue
         korea = bool(KOREA.search(d["title"]))
         beat = bool(BEAT_PRODUCT.search(d["title"]))
-        if not (korea or (pt[0] in ("sg", "sgr") and beat)):
+        origin = origins_of(d["title"])
+        third = not korea and pt[0] in ("ad", "as") and bool(THIRD_PRODUCT.search(d["title"])) and bool(origin)
+        if not (korea or third or (pt[0] in ("sg", "sgr") and beat)):
             continue
         prod = product_of(d["title"])
         key = norm_product(prod)
@@ -403,6 +418,8 @@ def proceedings(rows, prev_procs, now):
                 continue
             if korea and not KOREA.search(r["title"]):
                 continue
+            if third and not (origins_of(r["title"]) & origin):
+                continue                  # 같은 품목이라도 다른 나라산 사건 규정은 붙이지 않는다
             if pt[0] in ("sg", "sgr") and not SAFEGUARD.search(r["title"]):
                 continue
             if pt[0] not in ("sg", "sgr") and SAFEGUARD.search(r["title"]):
@@ -424,7 +441,7 @@ def proceedings(rows, prev_procs, now):
         if stage == "provisional":
             dl = [x for x in dl if x["key"] not in ("pre", "prov", "provMax")]
         out.append({"id": f"euproc:{d['celex']}", "celex": d["celex"], "date": d["date"], "title": d["title"][:400], "product": prod, "type": pt[0], "typeKo": pt[1],
-                    "korea": korea, "beat": beat, "stage": stage, "steps": steps[-4:], "deadlines": [] if stage == "done" else dl,
+                    "korea": korea, "beat": beat, **({"third": True, "origins": sorted(origin)} if third else {}), "stage": stage, "steps": steps[-4:], "deadlines": [] if stage == "done" else dl,
                     "schedule": prev.get("schedule"), **({"scheduleError": prev["scheduleError"]} if prev.get("scheduleError") else {}),
                     "url": EURLEX + d["celex"]})
     return out

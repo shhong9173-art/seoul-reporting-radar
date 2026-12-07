@@ -9486,6 +9486,26 @@ test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기�
   assert.match((await call('trade_remedies', { section: 'ahead', company: 'hybrid' }, opts)).text, /\[날짜순\] 0건/);   // 기본 90일 — 하이브리드 시한(2027-07-30)은 밖
 });
 
+test('EU 다른 나라산 신규 조사(12-08): 출입처 해외 공장 품목(중국산 승용차 타이어 상계관세)의 시한을 일정에 — 한국산 조치 아님', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-08T01:00:00+09:00';
+  const proc = { id: 'euproc:52025XC06100', celex: '52025XC06100', date: '2025-11-20', type: 'as', typeKo: '상계관세 조사', korea: false, beat: true, third: true, origins: ['중국'],
+    title: 'Notice of initiation of an anti-subsidy proceeding concerning imports of new pneumatic tyres, of rubber, of a kind used for motor cars originating in the People’s Republic of China',
+    product: 'new pneumatic tyres, of rubber, of a kind used for motor cars', stage: 'provisional',
+    steps: [{ date: '2026-07-01', celex: '32026R1300', number: '2026/1300', kind: '잠정 관세', step: 'provisional', url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R1300' }],
+    deadlines: [{ key: 'final', label: '조사 종료 시한(13개월)', date: '2026-12-20', basis: '상계관세 기본규정 2016/1037 제11조 9항' }], schedule: [],
+    url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:52025XC06100' };
+  await worker.fetch(new Request(ORIGIN + '/ingest/eu-trade-defence', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'eu_trade_defence/v1', generatedAt: at, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17 }], records: [], events: [],
+    proceedings: [proc], historyAt: at }) }), opts.env, {});
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [], events: [] }) }), opts.env, {});
+  const t = (await call('trade_remedies', { section: 'ahead', days: 60 }, { ...opts, now: new Date('2026-12-07T16:00:00Z') })).text;
+  assert.match(t, /- 2026-12-20 · EU 집행위 · 상계관세 조사 조사 종료 시한\(13개월\) · new pneumatic tyres[^\n]*\(개시 2025-11-20 · 잠정 관세 나옴\) · 다른 나라산\(중국\) — 한국산 조치 아님, 출입처 해외 공장이 수출자일 수 있음\(규정 본문 확인\)/);
+  assert.match(t, /- 2025-11-20 개시 · 상계관세 조사 · new pneumatic tyres[^\n]* · 다른 나라산\(중국\) — 한국산 조치 아님 · 잠정 관세 나옴 · 지난 단계 2026-07-01 잠정 관세 2026\/1300 · 다음 시한 2026-12-20/);
+  assert.match(t, /\[EU 진행 사건 — 제목에 한국이 든 개시 공고·출입 업종 품목 세이프가드·출입처 해외 공장 품목\(타이어·철강·전선·태양광\)의 다른 나라산 신규 조사/);
+});
+
 test('태국 무역구제 공고(11-19): 출입처 이름이 든 담보 요구 공고는 A·해외 문서 유형, section=th 사건 줄, 재심 담보 끝 날짜는 해외 판정 일정에', async () => {
   const at = new Date('2026-11-19T03:30:00Z');   // 12:30 KST
   const opts = { ...PRIVATE(), now: at };
