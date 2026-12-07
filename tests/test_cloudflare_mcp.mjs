@@ -26,7 +26,7 @@ import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_run
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { cleanOutput, cleanSummary, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
-import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines } from '../cloudflare/digest.mjs';
+import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -1193,6 +1193,33 @@ test('무역구제 목록 줄(12-07): 출입처 업종 밖 품목(백판지 등)
   assert.match(sec('C'), /Kertas Karton Dupleks[^\n]*출입처 업종 밖 품목\(종이·세라믹·목재·식품\)이라 참고/);
 });
 
+test('해외 무역구제 조사 개시(12-07): 대만 한국·중국산 냉연 반덤핑 개시 새 줄은 A — 나라+품목+반덤핑으로 대조, 옛 날짜·날짜 없는 줄은 B', async () => {
+  const opts = PRIVATE();
+  const tw = { id: 'tw-ad-cases:特定冷軋扁軋鋼品 — 韓國', pageId: 'tw-ad-cases', country: '대만', label: '대만 관무서 반덤핑 조사 사건(近年調查案件)', detectedAt: '2026-12-07T20:00:00+09:00',
+    text: '近年調查案件-反傾銷稅案 特定冷軋扁軋鋼品 — 韓國 中國大陸 115.12.7 自即日起進行調查 台財關字第1151032545號公告 申請書 公開版', url: 'https://web.customs.gov.tw/singlehtml/717?cntId=cus1_79267_717' };
+  const old = { ...tw, id: 'tw-ad-cases:old', text: '近年調查案件-反傾銷稅案 冷軋扁軋非方向性電磁鋼品 — 韓國 中國大陸 114.12.15 自即日起進行調查' };
+  const quest = { ...tw, id: 'tw-ad-cases:q', text: '近年調查案件-反傾銷稅案 特定冷軋扁軋鋼品 — 韓國 中國大陸 115.12.7 傾銷問卷' };
+  const dg = { id: 'in-dgtr:SS', pageId: 'in-dgtr', country: '인도', label: '인도 DGTR 반덤핑 조사', detectedAt: '2026-12-07T20:00:00+09:00',
+    text: 'Initiation of anti-dumping investigation concerning imports of Cold Rolled Flat Products of Stainless Steel from Korea RP', url: 'https://www.dgtr.gov.in/ss' };
+  const doc = { schema: 'trade_remedy/v1', generatedAt: '2026-12-07T20:00:00+09:00', quotas: [], notices: [], checks: [{ source: '대만 관무서', status: 'ok' }],
+    events: [tw, old, quest, dg], listingProducers: {} };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const now = new Date('2026-12-07T12:00:00Z');
+  const rt = (await call('radar_today', { hours: 24, limit: 30 }, { ...opts, now })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  assert.match(sec('A'), /대만 무역구제 기관이 한국산 냉연 조사 개시\(줄 날짜 2026-12-07\) — 대만 관무서 반덤핑 조사 사건\(近年調查案件\): 近年調查案件-反傾銷稅案 特定冷軋扁軋鋼品/);
+  assert.doesNotMatch(sec('A'), /電磁鋼品|傾銷問卷|Stainless Steel/);            // 옛 개시(114.12.15)·질의서 줄·날짜 없는 영어 줄은 A로 안 올린다
+  assert.match(sec('B'), /冷軋扁軋非方向性電磁鋼品/);
+  assert.match(sec('B'), /Cold Rolled Flat Products of Stainless Steel/);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now })).json();
+  const chk = items.items.find((x) => x.id === tw.id)?.check;
+  assert.deepEqual([chk?.who, chk?.terms, chk?.must], ['대만', ['냉연', '반덤핑'], ['한국']]);
+  const desk = (await call('scoop_desk', {}, { ...opts, now })).text;
+  assert.match(desk, /해외 무역구제 조사 개시\(한국산 출입 업종 품목\)[\s\S]*特定冷軋扁軋鋼品/);
+  assert.equal(foreignInitiation({ ...dg, text: `${dg.text} 05/12/2026` })?.product, '스테인리스강');   // 영어 줄도 감지 14일 안 날짜가 있으면 올린다
+  assert.deepEqual(lineDates('115.12.7 · 2026-11-02 · 31/10/2026 · 10/31/2026'), ['2026-12-07', '2026-11-02', '2026-10-31', '2026-10-31']);
+});
+
 test('page_changes: a redirected page is not a failure, moved/opened are events, old changes of a redirected address are C', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -1363,7 +1390,7 @@ test('호주 TRN 옛 공지 재감지(11-23): 줄 끝 공지 날짜가 감지보
   const [head, c = ''] = today.split('[C · ');
   assert.match(c, /Hollow Structural Sections[^\n]*줄에 적힌 공지 날짜 \d{4}-\d{2}-\d{2}\(감지 19[67]일 전\) — 새 공지가 아니라 옛 공지의 파일·글자만 바뀌어 다시 잡혔을 수 있음/);
   assert.doesNotMatch(head, /Hollow Structural Sections/);
-  assert.match(head.split('[B · ')[1] ?? '', /Zinc Coated Steel/);
+  assert.match(head.split('[A · ')[1]?.split('[B · ')[0] ?? '', /Zinc Coated Steel/);   // 12-07: 감지 14일 안 날짜의 '조사 개시'(Initiation) 한국산 줄은 A
   assert.doesNotMatch(today, /Zinc Coated Steel[^\n]*줄에 적힌 공지 날짜/);
   const r = (await call('trade_remedies', { section: 'notices' }, opts)).text;
   assert.match(r, /Hollow Structural Sections[^\n]*\n   주의: 줄에 적힌 공지 날짜 \d{4}-\d{2}-\d{2}\(감지 19[67]일 전\)/);
