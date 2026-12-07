@@ -10,6 +10,7 @@ import { MAX_TEXT, clampInt, textResult } from './common.mjs';
 import { clipAt, kstStamp, ktcHint, ledgerMark, motirTradeHint, noteAlertable, pressLines, radarTodayData, rivalPaceLine } from './digest.mjs';
 import { EXCLUDING, companiesIn, entryLabel } from './handled.mjs';
 import { AHEAD_NOTE, aheadLine, foreignAhead } from './ahead.mjs';
+import { naverNews } from './live_tools.mjs';
 
 const W = { screen: '단독 후보 심사', official: '공장등록·관보', signals: '공정위·한전·원자재', stats: '월간 통계(물가·생산·수입차·완성차 판매)', remedy: '무역구제',
   court: '미국 소송·ITC', partner: '해외 파트너 공시', comments: '미 연방 의견서', page: '해외 공식 페이지', tm: '상표 출원', epo: '해외 특허 공개(EP·WO)',
@@ -293,16 +294,41 @@ export async function scoopDesk(ctx, args) {
         || String(b.x.date ?? '').localeCompare(String(a.x.date ?? '')));
     // 두 묶음: ① 실적 있는 갈래(기자가 단독을 쓴 유형)와 표시 붙은 것 — 원문·보도 대조를 거쳐 보낸다 ② 그 밖 A — 한 줄씩만(실적이 없다:
     // 11-03~11-12 알림 32건 중 씀 0건). 묶음 ②가 알림을 덮지 않게 3건까지만 보여 준다.
-    const first = pick.filter((r) => r.x.alert || r.type.strength === 'strong');
-    const rest = pick.filter((r) => !first.includes(r));
+    // 12-07 운영: 미국 로비 공개(LDA) 새 등록(11-25 게시)이 12:43 즉시 알림으로 나갔다 — 12:50 자동 보도 대조 전이라 '대조 안 함'이었고,
+    // 대조해 보니 토요경제 12-03 [단독]이 있었다. 자동 대조를 아직 안 한 항목은 알림 직전 네이버로 한 번 본다(최대 4건, 대조 힌트의
+    // 회사 + 첫 낱말, 항목 날짜 3일 전부터). 제목에 회사와 그 낱말(같은 뜻 낱말)이 든 기사가 있으면 걷어내지 않고 줄에 적고 묶음 맨 뒤로
+    const quick = new Map();
+    for (const r of pick.filter((p) => !p.press && p.x.check?.who && (p.x.check?.terms ?? []).length).slice(0, 4)) {
+      const { who, terms, alts } = r.x.check;
+      const word = terms[0];
+      const itemT = Date.parse(String(r.x.date ?? '').length === 10 ? `${r.x.date}T00:00:00+09:00` : r.x.date ?? '');
+      const days = Number.isFinite(itemT) ? Math.min(45, Math.max(14, Math.ceil((nowMs - itemT) / 86400000) + 3)) : 14;
+      const res = await naverNews(ctx, `${who} ${word}`, days).catch((e) => ({ status: 'failed', error: e.name, items: [] }));
+      if (res.status === 'not_configured' || res.status === 'not_available') continue;
+      if (res.status === 'failed') { quick.set(r.x.id, { failed: res.error ?? 'failed' }); continue; }
+      const ws = alts?.[word] ?? [word];
+      const hits = (res.items ?? []).filter((a) => String(a.title).includes(who) && ws.some((w) => String(a.title).includes(w)));
+      quick.set(r.x.id, { hits, q: `${who} ${word}`, days });
+    }
+    const quickHit = (r) => (quick.get(r.x.id)?.hits ?? []).length > 0;
+    const quickLine = (r) => {
+      const qv = quick.get(r.x.id);
+      if (!qv) return '';
+      if (qv.failed) return `⚠ 자동 보도 대조 전 — 알림 직전 네이버 대조 실패(${qv.failed}) — 미확인`;
+      if (!qv.hits.length) return `알림 직전 네이버 대조(자동 대조 전, "${qv.q}" 최근 ${qv.days}일): 제목에 회사·낱말이 든 기사 없음 — 검색 범위 결과일 뿐`;
+      const h = qv.hits[0];
+      return `⚠ 알림 직전 네이버 대조(자동 대조 전, "${qv.q}" 최근 ${qv.days}일): 제목에 회사·낱말이 든 기사 ${qv.hits.length}건 — 「${String(h.title).slice(0, 70)}」(${h.date}${h.source ? ` ${h.source}` : ''}) — 이미 보도됐을 수 있음, 열어 보고 보낼 것`;
+    };
+    const first = pick.filter((r) => r.x.alert || r.type.strength === 'strong').sort((a, b) => Number(quickHit(a)) - Number(quickHit(b)));
+    const rest = pick.filter((r) => !first.includes(r)).sort((a, b) => Number(quickHit(a)) - Number(quickHit(b)));
     const o = [`즉시 알림 대상 · ${kstStamp(d.now.toISOString())} KST · 최근 ${hours}시간 · ${pick.length}건(실적 있는 갈래·문서 알림 ${first.length} · 그 밖 A ${rest.length})`];
     o.push("고른 기준: A(기자가 여러 번 킬한 약한 유형과 '관련 보도 있음' 제외) + 〔즉시 알림 대상〕 표시(문서 알림·굴뚝 겹친 신호). 이미 알림으로 보낸 것·처리한 것·기자가 쓴 것은 빠져 있다. 0건이면 보낼 것이 없다 — 채우지 않는다.");
     if (d.health.length) o.push(`[수집 상태 — 실패·오래됨은 0건이 아니라 미확인]\n${d.health.slice(0, 4).join('\n')}${d.health.length > 4 ? `\n… 그 밖 ${d.health.length - 4}줄(radar_today)` : ''}`);
     o.push(`\n〈1. 실적 있는 갈래·문서 알림 — 원문·보도 대조 뒤 보낼 것〉 ${first.length}건`);
-    for (const r of first.slice(0, limit)) o.push(...candLines(r));
+    for (const r of first.slice(0, limit)) { o.push(...candLines(r)); if (quickLine(r)) o.push(`   ${quickLine(r)}`); }
     if (first.length > limit) o.push(`… 남은 ${first.length - limit}건(다음 알림에서)`);
     o.push(`\n〈2. 그 밖 A — 한 줄씩만〉 ${rest.length}건`);
-    for (const r of rest.slice(0, 3)) o.push(`- ${r.x.watch}${r.x.company ? ` · ${r.x.company}` : ''} · ${clipAt(r.x.fact, 170)}${r.before ? (STAGED.has(r.type.key) ? ' ⚠ 항목 날짜 전 기사 있음(같은 사건 앞선 단계일 수 있음)' : ' ⚠ 항목 날짜 전 기사 있음(옛 일일 수 있음)') : ''} · 자세히: ${r.x.tool} · id ${r.x.id}`);
+    for (const r of rest.slice(0, 3)) o.push(`- ${r.x.watch}${r.x.company ? ` · ${r.x.company}` : ''} · ${clipAt(r.x.fact, 170)}${r.before ? (STAGED.has(r.type.key) ? ' ⚠ 항목 날짜 전 기사 있음(같은 사건 앞선 단계일 수 있음)' : ' ⚠ 항목 날짜 전 기사 있음(옛 일일 수 있음)') : ''} · 자세히: ${r.x.tool} · id ${r.x.id}${quickLine(r) ? `\n   ${quickLine(r)}` : ''}`);
     if (rest.length > 3) o.push(`… 남은 ${rest.length - 3}건(radar_today·scoop_desk에서)`);
     if (!d.ledger) o.push('⚠ 처리 장부를 읽지 못했다 — 이미 처리한 건·이미 보낸 알림이 섞였을 수 있다(scoop_packages로 직접 확인).');
     o.push("규칙: 여기 뜬 것도 단독 확정이 아니다 — '미보도 후보'는 검색 범위 결과일 뿐이고 수집 실패는 미보도의 증거가 아니다. 관계자 발언을 만들지 않는다.");

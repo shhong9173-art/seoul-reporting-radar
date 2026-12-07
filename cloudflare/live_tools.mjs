@@ -127,7 +127,7 @@ const NAVER_ENDPOINTS = [
 const NAVER_PAGE = 100;
 const NAVER_MAX_START = 901;
 
-async function naverNews(ctx, q, days) {
+export async function naverNews(ctx, q, days) {
   if (!ctx.private) return { status: 'not_available', error: '기자 전용 연결에서만', items: [] };
   const id = ctx.env?.NAVER_CLIENT_ID; const secret = ctx.env?.NAVER_CLIENT_SECRET;
   if (!id || !secret) return { status: 'not_configured', error: 'Cloudflare에 NAVER_CLIENT_ID/SECRET 미등록', items: [] };

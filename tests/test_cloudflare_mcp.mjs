@@ -9482,4 +9482,13 @@ test('미국 로비 공개(LDA, 12-07): 출입처 새 등록(LD-1)은 A(회사+�
   assert.match(t, /\[연간 로비 금액 · 2026년 분기 보고 합계 · 집계 \d{4}-\d{2}-\d{2}\] 3곳 — [^\n]*\n- 현대차 2026년 Q2·Q3 \$810,000\(Q2 \$300,000 · Q3 \$510,000\) · 2025년 같은 분기 \$700,000\(\+16%\) · 신고 4건 · 고객 HYUNDAI MOTOR COMPANY, HYUNDAI MOTOR AMERICA\n- 현대제철 2026년 Q3 \$70,000\(Q3 \$70,000\) · 2025년 같은 분기 신고 없음\(또는 미집계\)/);
   assert.doesNotMatch((await call('us_comments', { only_new: true }, opts)).text, /기아 · 분기 보고/);
   assert.match((await call('radar_today', {}, opts)).text, /미국 로비 공개\(LDA\) · 현대차\n   미국 로비 공개\(LDA\) 새 등록\(LD-1\): /);
+  // 12-07 운영: 이 항목이 12:43 즉시 알림으로 나갔다(12:50 자동 대조 전) — 대조 전 항목은 알림 직전 네이버로 한 번 본다
+  const naver = (items) => fakeFetch({ 'https://naverapihub.apigw.ntruss.com/': Response.json({ items }) });
+  const keyed = { ...opts, env: { ...opts.env, NAVER_CLIENT_ID: 'i', NAVER_CLIENT_SECRET: 's' } };
+  const hit = (await call('scoop_desk', { alerts: true, hours: 240 }, { ...keyed, fetch: naver([{ title: '[단독] <b>현대차</b>, 美 워싱턴 <b>로비</b> 등록 주체 추가…커넥티드카 보안법',
+    originallink: 'http://sateconomy.co.kr/news/view/1065590642589062', link: 'x', pubDate: 'Thu, 03 Dec 2026 09:00:00 +0900' }]) })).text;
+  assert.match(hit, /현대차 · 미국 로비 공개\(LDA\) 새 등록[^\n]*\n   ⚠ 알림 직전 네이버 대조\(자동 대조 전, "현대차 로비" 최근 1[0-9]일\): 제목에 회사·낱말이 든 기사 1건 — 「\[단독\] 현대차, 美 워싱턴 로비 등록 주체 추가…커넥티드카 보안법」\(2026-12-03 sateconomy\.co\.kr\) — 이미 보도됐을 수 있음, 열어 보고 보낼 것/);
+  const none = (await call('scoop_desk', { alerts: true, hours: 240 }, { ...keyed, fetch: naver([{ title: '현대차, 울산 전기차 공장 준공', originallink: 'http://x.kr/1', link: 'x', pubDate: 'Thu, 03 Dec 2026 09:00:00 +0900' }]) })).text;
+  assert.match(none, /알림 직전 네이버 대조\(자동 대조 전, "현대차 로비" 최근 1[0-9]일\): 제목에 회사·낱말이 든 기사 없음 — 검색 범위 결과일 뿐/);
+  assert.doesNotMatch((await call('scoop_desk', { alerts: true, hours: 240 }, opts)).text, /알림 직전 네이버/);   // 키가 없으면 적지 않는다
 });
