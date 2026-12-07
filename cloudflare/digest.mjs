@@ -10,7 +10,7 @@ import { alertHealth, taskHealth } from './alert_health.mjs';
 import { runsHealth } from './gh_runs.mjs';
 import { MAINT_KINDS, MAINT_RE, kstMD, maintFolded, maintenanceMemo, stackSiteKey } from './stack_memo.mjs';
 export { MAINT_KINDS, MAINT_RE, maintFolded, maintenanceMemo, stackSiteKey };
-import { MAX_TEXT, beatName, clampInt, fetchJson, kstSeenDay, partyLabel, safeEqual, subjectJosa, supplierBoxText, textResult, uniqueList } from './common.mjs';
+import { MAX_TEXT, beatName, clampInt, fetchJson, hasQuery, kstSeenDay, partyLabel, safeEqual, subjectJosa, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { peerLines } from './radar_tools.mjs';
 import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
 import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
@@ -25,7 +25,7 @@ export const kstStamp = (v) => { const t = Date.parse(v); return Number.isFinite
 // EDGAR hits count as direct changes only when the excerpt reads like a deal with the beat company.
 const DEAL_WORDS = /\b(agreement|supply|offtake|off-take|joint venture|\bJV\b|memorandum|MOU|partnership|collaborat\w*|acquisition|acquire[sd]?|merger|purchase order|contract\w*|guarantee\w*|licen[cs]e|investment in|strategic|customer|order[s]? from)\b/i;
 const ymd8 = (v) => (/^\d{8}/.test(String(v ?? '')) ? `${String(v).slice(0, 4)}-${String(v).slice(4, 6)}-${String(v).slice(6, 8)}` : String(v ?? '').slice(0, 10));
-const has = (q, ...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q.toLowerCase()));
+const has = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
 // company 낱말로 좁힐 때 항목 글에 붙인 레이더 주석(기자 판정 메모, 다른 줄을 가리키는 〔같은 사업장 …〕·〔같은 내용 외신 …〕)은 보지 않는다 —
 // 11-23 radar_today company=당진에 현대제철 순천공장 굴뚝 C 3줄이 떴다. 기자 판정 메모 '현대제철 확인 결과 정기보수(순천·당진 배출구 가동중지)'의 '당진' 때문
 export const queryFact = (fact) => String(fact ?? '').replace(/〔같은 (?:사업장|내용) [^〕]*〕\s*/g, '').replace(/ · ⓘ 기자 판정\([\s\S]*$/, '');

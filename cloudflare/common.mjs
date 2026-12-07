@@ -233,11 +233,21 @@ export async function fetchJson(ctx, path) {
   return response.json();
 }
 
+// 12-07 운영: radar_today company=LS에 외신 「Hyundai's Ulsan EV plant…」가 걸렸다('Ulsan' 속 ls). 영문·숫자만인 짧은 낱말(LS·GS·SK·KG·OCI)은
+// 앞에 영문·숫자가, 뒤에 영문이 붙지 않을 때만 맞는다 — LS일렉트릭·LS ELECTRIC·(주)LS는 맞고 Ulsan·pulse·100kg은 아니다. 다른 낱말은 그대로 포함 여부
+const SHORT_LATIN = /^[a-z0-9]{1,4}$/i;
+export function hasQuery(text, q) {
+  const t = String(text ?? '').toLowerCase();
+  const w = String(q ?? '').toLowerCase();
+  if (!SHORT_LATIN.test(w)) return t.includes(w);
+  return new RegExp(`(?<![a-z0-9])${w}(?![a-z])`).test(t);
+}
+
 export function matchesQuery(q, ...fields) {
   const terms = String(q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return true;
   const hay = fields.flat().map((f) => String(f ?? '').toLowerCase()).join(' ');
-  return terms.every((t) => hay.includes(t));
+  return terms.every((t) => hasQuery(hay, t));
 }
 
 // 공장등록 주생산품처럼 같은 항목이 되풀이된 목록('액슬 등 구동부품, 액슬 등 구동부품, …')을 한 번씩만(순서·글자 유지).

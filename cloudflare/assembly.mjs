@@ -1,9 +1,9 @@
 // 국회 법안(열린국회정보 국회의원 발의법률안, 평일 08:40·17:40 수집). 저장된 결과만 읽는다.
 import { ageNote, readFeed } from './screen.mjs';
-import { clampInt, textResult } from './common.mjs';
+import { clampInt, hasQuery, textResult } from './common.mjs';
 
 const KST_MS = 9 * 3600000;
-const has = (q, ...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q.toLowerCase()));
+const has = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
 
 // Same law, same day, same kind → one line (several lawmakers often file amendments to one law together).
 // 12-01: 소관위가 같은 법 개정안 여럿을 위원장 대안으로 합친 날('소관위 처리(대안반영폐기)')도 한 줄 — radar_today B에 관세법 개정안
