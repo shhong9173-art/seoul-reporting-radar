@@ -138,6 +138,8 @@ function baselineOf(rows, key = 'firstSeen') {
 // A로 올리고 나라+품목+반덤핑으로 대조한다. 일련번호만 바뀐 줄·옛 공지·업종 밖 품목·인도 DGTR 절차 공지는 위 규칙 그대로(C).
 const INIT_PRODUCT_KO = /전기강판|냉연|열연|아연도금|도금강판|도금 강판|컬러강판|스테인리스|탄소강 강판|강연선|형강|후판|선재|강관|타이어|케이블|PVC|PET|카프로락탐|폴리아미드 필름|알루미늄박|철강/;
 export const INIT_MAX_DAYS = 14;
+// 대만 관무서 사건 표 줄 끝의 첨부 이름(申請書 公開版·Part1~10·應訴申請表·odt檔案·pdf檔案)은 화면에서 뗀다(12-07 — 사실 줄이 첨부 이름으로 길어졌다)
+export const lineText = (e) => (/^tw-ad-/.test(String(e?.pageId ?? '')) ? String(e?.text ?? '').replace(/\s+(?:申請書|應訴申請表|附件|Part\s*\d|odt檔案|pdf檔案)[\s\S]*$/, '') : String(e?.text ?? ''));
 export function foreignInitiation(e) {
   const text = String(e?.text ?? '');
   const gloss = foreignGloss(e?.pageId, text);
@@ -1304,7 +1306,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const init = lowLine ? null : foreignInitiation(e);
     if (init) {
       push('A', W['trade-remedy'], { kind: `해외 조사 ${e.pageId}`, initiation: true, id: e.id, date: e.detectedAt, company: e.country,
-        fact: `${e.country ?? '해외'} 무역구제 기관이 한국산 ${init.product} 조사 개시${init.day ? `(줄 날짜 ${init.day})` : ''} — ${e.label}: ${e.text}`
+        fact: `${e.country ?? '해외'} 무역구제 기관이 한국산 ${init.product} 조사 개시${init.day ? `(줄 날짜 ${init.day})` : ''} — ${e.label}: ${lineText(e)}`
           + (foreignGloss(e.pageId, e.text) ? ` · ${foreignGloss(e.pageId, e.text)}` : '')
           + (tr?.listingProducers?.[e.id]?.line ? ` · ${tr.listingProducers[e.id].line}` : '')
           + ' (개시 고시·신청인·대상 업체는 원문 — 목록 줄만 읽음)', url: e.url,
@@ -1313,7 +1315,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     }
     push(lowLine ? 'C' : 'B', W['trade-remedy'], { kind: e.pageId === 'taric' ? 'EU 쿼터(TARIC)' : `해외 조사 ${e.pageId}`, id: e.id, date: e.detectedAt, company: e.country,
       // 해외 조사 목록(인도 DGTR 등)의 '새 줄'은 새 조사가 아닐 수 있다 — 11-14 확인: '페놀' 줄은 3-19 개시 조사에 절차 공지가 붙어 다시 뜬 것
-      fact: `${e.label}: ${e.text}${e.repeats ? ` — 목록 일련번호만 바뀌어 ${e.repeats}번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음(원문 개시일 확인)` : e.pageId === 'taric' || tr?.dgtrCases?.[e.url]?.latest ? '' : ' — 목록에 새로 보인 줄(새 조사인지는 원문의 개시일 확인)'}`
+      fact: `${e.label}: ${lineText(e)}${e.repeats ? ` — 목록 일련번호만 바뀌어 ${e.repeats}번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음(원문 개시일 확인)` : e.pageId === 'taric' || tr?.dgtrCases?.[e.url]?.latest ? '' : ' — 목록에 새로 보인 줄(새 조사인지는 원문의 개시일 확인)'}`
         // 인도 DGTR: 사건 페이지 일정표에서 읽은 개시일·가장 최근 문서(dgtr_cases.py) — 읽었으면 위 '확인하라' 문구 대신 이것을 적는다
         + (/^in-dgtr/.test(e.pageId) && tr?.dgtrCases?.[e.url] ? ` · ${dgtrCaseNote(tr.dgtrCases[e.url])}` : '')
         + (/^in-dgtr/.test(e.pageId) && dgtrDocNote(tr?.dgtrCases?.[e.url]) ? ` · ${dgtrDocNote(tr.dgtrCases[e.url])}` : '')
