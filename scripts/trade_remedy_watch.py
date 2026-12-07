@@ -381,6 +381,13 @@ COMMON = re.compile(r"electricity|K-?ETS|emission|KEXIM|Export-Import|KDB|Korea 
 
 # 12-07: 사전 공개본은 목차가 '번호만 줄줄이(I. II. … VIII.) → 제목만 줄줄이'로 풀려 온다 — 번호 하나하나가 항목이 되어
 # 유정용 강관 예비(2026-24848) A 줄에 '결정문 목차에 흔치 않은 항목: "I." 외 5'가 붙었다. 같은 수면 짝짓고, 아니면 번호만 있는 줄을 버린다.
+COMPANY_ITEM = re.compile(r"^\d{1,3}\.\s+(?P<name>[A-Z][\w&.,'()/ -]{1,60}?\b(?:Co\.?,?\s*(?:Ltd|Limited)|Corporation|Corp|Inc|LLC|Limited|S\.A|GmbH|Sdn\.?\s*Bhd|JSC|PLC)\b\.?)\d{0,2}(?:\s|$)")
+
+
+def company_item(t):
+    """부록 업체 목록 줄('1. AJU Besteel Co., Ltd.')인가 — 쟁점 제목('Loans from … Insurance Corporation')은 이름 안에 of·to·from·and 같은 낱말이 있다."""
+    m = COMPANY_ITEM.match(t or "")
+    return bool(m) and not re.search(r"\b(?:of|to|for|from|and|the|in|by|with|at|on)\b", m.group("name"))
 BARE_MARK = re.compile(r"^(?:[IVX]{1,5}\.|[A-Z]\.|\d{1,2}\.|Comment \d+[A-Za-z]?:)$")
 
 
@@ -412,7 +419,8 @@ def memo_topics(text):
     if not m:
         return None
     # 12-08: 사전 공개본은 'Appendix II' 앞에 빈칸이 붙어 와 목차 끝을 못 찾고 부록 II(비선정 업체 목록)까지 목차로 읽었다
-    seg = re.split(r"\[FR Doc\.|BILLING CODE|\n[ \t]*Appendix\s+(?:I{1,3}|IV|VI{0,3})\b", text[m.end(): m.end() + 8000])[0]
+    # (12-08 둘째: 쪽 넘김 문자(\f)가 붙은 '\fAppendix II'도 — \s는 \f를 포함한다)
+    seg = re.split(r"\[FR Doc\.|BILLING CODE|\n\s*Appendix\s+(?:I{1,3}|IV|VI{0,3})\b", text[m.end(): m.end() + 8000])[0]
     items, cur = [], ""
     for ln in _pair_bare_marks([y for y in (re.sub(r"\s+", " ", x).strip() for x in seg.splitlines()) if y]):
         if not ln:
@@ -433,6 +441,8 @@ def topic_flags(topics):
     # 12-08: 저장된 목차에 다음 부록(비선정 업체 목록 등)이 섞였으면 'Appendix II…'가 든 항목부터 버린다(본문 다시 안 읽음)
     cut = next((i for i, t in enumerate(topics) if re.search(r"\bAppendix\s+[IVX]+\b", t)), None)
     topics = topics[:cut] if cut is not None else topics
+    # 12-08 둘째: 부록 업체 목록 줄('1. AJU Besteel Co., Ltd.' · '3. Hyundai Steel Pipe Co., Ltd.21 …')은 목차 항목이 아니다 — 저장된 목차에도 바로 적용
+    topics = [t for t in topics if not company_item(t)]
     named = [t for t in topics if any(re.search(rx, t, re.I) for _, rx in BEAT_NAMES)]
     # 번호만 있는 항목('I.')은 목차 꼴이 깨진 것 — 흔치 않은 항목으로 세지 않는다(저장된 목차에도 바로 적용)
     unusual = [t for t in topics if re.match(r"(?:Comment \d|\d{1,2}\.|[A-Z]\.)", t) and not BARE_MARK.match(t.strip()) and not COMMON.search(t)]

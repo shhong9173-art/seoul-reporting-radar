@@ -1273,6 +1273,17 @@ class PriorCorrection(unittest.TestCase):
         stored = ["Summary Background Recommendation Appendix II Review-Specific Rate Applicable to Companies Not Selected for Individual Review",
                   "1. AJU Besteel Co., Ltd.", "2. Husteel Co., Ltd."]
         self.assertEqual(w.topic_flags(stored), ([], []))                                # 12-08 화면: '"1. AJU Besteel Co., Ltd." 외 5'
+        # 쪽 넘김 문자가 붙은 부록 머리('\fAppendix II') — 목차 끝으로 본다
+        self.assertEqual(w.memo_topics(pi.replace("      Appendix II", "\fAppendix II")), ["II. Particular Market Situation"])
+        # 이미 저장된 목차(부록 머리가 걸러진 뒤 업체 목록만 남은 것): 업체 목록 줄은 목차 항목이 아니다
+        left = ["IV. Rates for Non-Examined Companies", "1. AJU Besteel Co., Ltd.", "2. Husteel Co., Ltd.",
+                "3. Hyundai Steel Pipe Co., Ltd.21 21 Commerce has previously found Hyundai Steel Pipe Co., Ltd. is the successor-in-interest", "6. NEXTEEL Co. Ltd.",
+                "1. Dong-A Steel Co., Ltd.", "7. POSCO International Corporation"]
+        self.assertEqual(w.topic_flags(left), ([], []))
+        self.assertEqual(w.topic_flags(["1. Hyundai Steel's Electricity Purchases at Less Than Adequate Remuneration"])[0],
+                         ["1. Hyundai Steel's Electricity Purchases at Less Than Adequate Remuneration"])   # 출입처 이름이 든 진짜 쟁점은 그대로
+        self.assertEqual(w.topic_flags(["4. Provision of Electricity to POSCO Corporation"])[0], ["4. Provision of Electricity to POSCO Corporation"])
+        self.assertTrue(w.company_item("3. K Steel Corporation on Behalf of MS"))
 
     def test_public_inspection_topic_list_is_paired_12_07(self):
         pi = ("Appendix I\nList of Topics Discussed in the Preliminary Decision Memorandum\nI.\nII.\nIII.\n\nSummary\nParticular Market Situation\nRecommendation\n"
