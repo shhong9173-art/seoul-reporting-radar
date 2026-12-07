@@ -10,6 +10,7 @@ on:
     paths:
       - 'scripts/us_state_env_watch.py'
       - 'scripts/us_echo.py'
+      - 'scripts/us_spending.py'
       - 'tests/test_us_state_env_watch.py'
       - '.github/workflows/us-state-env.yml'
   schedule:
@@ -23,7 +24,7 @@ concurrency:
 jobs:
   state-env:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25   # 12-08 EPA ECHO(5초 간격)·연방 지출 거래 검색을 더해 실행이 길어졌다
     steps:
       - uses: actions/checkout@v4
         with:

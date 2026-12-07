@@ -1991,19 +1991,19 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
   for (const x of rows.slice(0, limit)) {
     const where = [x.county ? `${x.county} County` : '', x.address ?? ''].filter(Boolean).join(' · ');
     out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.state} · ${x.company} · ${x.facility}${where ? `(${where})` : ''} · ${x.noticeType ?? '공고'}`
-      + `${x.appNo ? ` · ${x.source === 'lasbc' ? '안건' : '신청'} ${x.appNo}` : ''}${x.week ? ` · 공고 주 ${x.week}` : x.posted && x.source !== 'echo' ? ` · 게시 ${x.posted}` : ''}${x.deadline ? ` · 의견 마감 ${x.deadline}` : ''}`
+      + `${x.appNo ? ` · ${x.source === 'lasbc' ? '안건' : '신청'} ${x.appNo}` : ''}${x.week ? ` · 공고 주 ${x.week}` : x.posted && !['echo', 'usasp'].includes(x.source) ? ` · 게시 ${x.posted}` : ''}${x.deadline ? ` · 의견 마감 ${x.deadline}` : ''}`
       + `${x.permit ? ` · 허가 ${x.permit}${x.fid ? `(시설 ${x.fid})` : ''}` : ''}${x.issued ? ` · 발급 ${x.issued}` : ''}${x.agenda ? ` · ${x.agenda}` : ''}${x.meeting ? ` · 회의 ${x.meeting}` : ''}${x.amount ? ` · ${['lasbc', 'posl', 'bcboc', 'ascidb', 'tnmc'].includes(x.source) ? '금액' : x.source === 'tnsfb' ? '보조금' : '금액 칸 첫 값'} ${x.amount}` : ''}`
       + `${x.workers ? ` · 대상 ${x.workers}명` : ''}${x.effective ? ` · 시행 예정 ${x.effective}` : ''}`);
     if (x.operation) out.push(`   작업: ${x.operation}`);
     if (x.title) out.push(`   ${x.source === 'mvn' ? '요약' : x.source === 'lacup' ? '사업' : '문서'}: 「${x.title}」`);
     if (x.parish) out.push(`   위치: ${x.parish}`);
-    if (x.reason) out.push(`   ${x.source === 'ga' ? '신청 이유' : ['laci', 'lasbc'].includes(x.source) ? '안건 줄' : ['posl', 'bcboc', 'ascidb', 'vamrc', 'tnmc'].includes(x.source) ? '대목' : x.source === 'tnsfb' ? '사업 줄' : x.source === 'mvn' ? '공사 설명' : x.source === 'lacup' ? '공고 단락' : x.source === 'echo' ? '집행·준수 요약(ECHO 칸 그대로)' : '공고 본문 앞부분'}: 「${String(x.reason).slice(0, ['bcboc', 'ascidb', 'tnsfb', 'vamrc', 'tnmc'].includes(x.source) ? 420 : 300)}」`);
+    if (x.reason) out.push(`   ${x.source === 'ga' ? '신청 이유' : ['laci', 'lasbc'].includes(x.source) ? '안건 줄' : ['posl', 'bcboc', 'ascidb', 'vamrc', 'tnmc'].includes(x.source) ? '대목' : x.source === 'tnsfb' ? '사업 줄' : x.source === 'mvn' ? '공사 설명' : x.source === 'lacup' ? '공고 단락' : x.source === 'echo' ? '집행·준수 요약(ECHO 칸 그대로)' : x.source === 'usasp' ? '지급 기관·번호·거래 설명' : '공고 본문 앞부분'}: 「${String(x.reason).slice(0, ['bcboc', 'ascidb', 'tnsfb', 'vamrc', 'tnmc'].includes(x.source) ? 420 : 300)}」`);
     out.push(`   원문: ${x.url}${x.code ? ` (${x.code})` : ''}`);
     if ((x.docs ?? []).length) out.push(`   문서: ${x.docs.map((d) => `${d.label} ${d.url}`).join(' · ')}`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('조건에 맞는 공고 없음(첫 실행은 기준선, 조회 실패면 미확인).');
-  out.push('   검증 상태: 주 정부 공개 공고·허가 발급 목록·상공위원회·채권위원회 안건·항만청 이사회 안건·공고·카운티 의회 안건·회의록·패리시 산업개발위원회·주 기금위원회 안건·주 연안관리국·미 공병대 허가 신청 공고·버지니아 해양자원위원회 허가 공고·안건·주 대량 해고 신고(WARN) 표(자동). WARN 인원·시행일은 회사 신고값(일시 휴직·계획 변경 가능). EPA ECHO 집행·준수 이력(자동)은 EPA·주 환경청 입력이 몇 주~몇 달 늦고, 점검≠위반·위반 통지≠벌금 확정 — 금액·사유·처분 단계는 상세 보고서(원문 주소)와 회사 확인. 허가 신청·허가안·발급은 착공·투자 확정이 아니고, 상공위·채권위·항만청·카운티 의회·산업개발위·기금위 안건은 심의 대상(승인·발행·계약 아님, 채권 금액은 상한, 보조금은 일자리·투자 조건부 — 카운티 의결은 회의록) — 규모·일정·금액 뜻은 원문(PDF·설명서)과 회사 확인. 계열사(현대트랜시스 등)는 출입처가 아니라 뺀다');
+  out.push('   검증 상태: 주 정부 공개 공고·허가 발급 목록·상공위원회·채권위원회 안건·항만청 이사회 안건·공고·카운티 의회 안건·회의록·패리시 산업개발위원회·주 기금위원회 안건·주 연안관리국·미 공병대 허가 신청 공고·버지니아 해양자원위원회 허가 공고·안건·주 대량 해고 신고(WARN) 표(자동). WARN 인원·시행일은 회사 신고값(일시 휴직·계획 변경 가능). 미국 연방 지출(USAspending, 자동)은 기관 보고값 — 음수는 감액·취소지만 회수 확정은 아님. EPA ECHO 집행·준수 이력(자동)은 EPA·주 환경청 입력이 몇 주~몇 달 늦고, 점검≠위반·위반 통지≠벌금 확정 — 금액·사유·처분 단계는 상세 보고서(원문 주소)와 회사 확인. 허가 신청·허가안·발급은 착공·투자 확정이 아니고, 상공위·채권위·항만청·카운티 의회·산업개발위·기금위 안건은 심의 대상(승인·발행·계약 아님, 채권 금액은 상한, 보조금은 일자리·투자 조건부 — 카운티 의결은 회의록) — 규모·일정·금액 뜻은 원문(PDF·설명서)과 회사 확인. 계열사(현대트랜시스 등)는 출입처가 아니라 뺀다');
   return out;
 }
 

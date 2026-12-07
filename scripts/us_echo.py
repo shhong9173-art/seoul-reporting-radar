@@ -173,6 +173,7 @@ def facilities(get, sleep, beat_of, term_list=None, start=0):
             left = len(tl) - i
             errors.append(f"호출 제한(HTTP 429) — {term}부터 낱말 {left}개는 다음 실행")
             errors += [f"{t} 안 읽음" for t in tl[i + 1:]]
+            check["next"] = (start + i) % len(tl)       # 다음 실행은 여기서부터(원래 목록 자리)
             break
         except Exception as e:  # noqa: BLE001
             errors.append(f"{term} {str(e)[:40] or type(e).__name__}")

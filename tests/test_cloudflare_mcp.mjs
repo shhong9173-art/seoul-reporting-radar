@@ -5151,6 +5151,20 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   const fine = items2.items.find((x) => x.id === echoNote.id);
   assert.deepEqual([fine.tier, fine.check.who, fine.check.terms], ['A', '한국타이어', ['테네시', '벌금']]);
   assert.equal(watchByPrefix('echo:110000000001:pen:2026-10-28'), watchByPrefix('posl:x'));
+  // 12-08 미국 연방 지출(USAspending): 보조금 감액 A — 줄은 받는 곳·종류(거래일은 종류 글에)·기관·번호·설명, 보도 대조 회사+미국+보조금
+  const usNote = { id: 'usasp:ASST_NON_DE-EE001_8900:1:2026-11-02:-12500000', source: 'usasp', state: '미국', company: 'LG화학', facility: 'LG CHEM AMERICA INC',
+    noticeType: '연방 보조금 감액(음수 의무액) -12,500,000달러(거래일 2026-11-02)', posted: '2026-11-02', tier: 'A', group: '보조금',
+    reason: 'Department of Energy · 지급 번호 DE-EE001_8900 · 변경 1 · 거래 설명 「DEOBLIGATE FUNDS」', url: 'https://www.usaspending.gov/award/ASST_NON_DE-EE001_8900', firstSeen: now };
+  const usEv = { id: usNote.id, kind: '미국 연방 지출(계약·보조금·대출)', tier: 'A', company: 'LG화학', state: '미국', detectedAt: now, url: usNote.url,
+    text: '미국 연방 지출(USAspending) · LG CHEM AMERICA INC · 연방 보조금 감액(음수 의무액) -12,500,000달러(거래일 2026-11-02) · Department of Energy · 지급 번호 DE-EE001_8900 · 변경 1 · 거래 설명 「DEOBLIGATE FUNDS」 · 미국 연방 지출 공개 기록(USAspending — 거래일·금액은 기관 보고값, 음수는 감액·취소. 지급 조건·사유·회사 영향은 지급 상세와 회사 확인)' };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-state-env', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ ...doc, notices: [...doc.notices, usNote], events: [...doc.events, usEv] }) }), env, {})).status, 200);
+  const u4 = await call('us_litigation', { company: 'LG화학' }, opts);
+  assert.match(u4.text, /- \[신규\] 미국 · LG화학 · LG CHEM AMERICA INC · 연방 보조금 감액\(음수 의무액\) -12,500,000달러\(거래일 2026-11-02\)\n   지급 기관·번호·거래 설명: 「Department of Energy · 지급 번호 DE-EE001_8900/);
+  const items3 = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const cutItem = items3.items.find((x) => x.id === usNote.id);
+  assert.deepEqual([cutItem.tier, cutItem.check.who, cutItem.check.terms], ['A', 'LG화학', ['미국', '보조금']]);
+  assert.equal(watchByPrefix(usNote.id), watchByPrefix('posl:x'));
   assert.match(u.text, /테네시 환경보존부\(TDEC\) 공고: 이번 실행 수집 안 한 화면 — HTTP 403 · 대기\(실행기에 따라 막힘, 우회 안 함, 열리는 날 수집\) · 그 화면은 미확인/);
   assert.match(u.text, /조지아 브라이언 카운티 의회 안건·회의록: 이번 실행 수집 안 함 — 목록 첫 화면 HTTP 403\(GitHub 실행기 접속 차단으로 보고 우회 안 함, 열리는 날 자동 수집\) · 미확인/);
   assert.equal(watchByPrefix('ascidb:IDB-Agenda-12.10.26'), watchByPrefix('posl:x'));
