@@ -229,6 +229,10 @@ PAUSE = 2.0
 WEEKS = 5            # 조지아 주간 공고는 달마다 -1 ~ -5
 KEEP_DAYS = 180
 ECHO_SEEN_MAX = 4000    # 12-08 EPA ECHO 사실 줄 id 기억 수
+# 12-08: 코드 머지 때마다 도는 push 실행이 겹쳐 ECHO가 5초 간격에도 429(#1562 push — 7곳 읽고 멈춤). ECHO·연방 지출은 하루 한 번만 다 읽고,
+# 호출 제한으로 멈췄으면 3시간 뒤부터 멈춘 자리에서 잇는다. 그 사이 실행은 부르지 않고 직전 목록을 둔다.
+SLOW_EVERY_H = 20
+SLOW_RETRY_H = 3
 ECHO_FACS_MAX = 2000
 USASP_SEEN_MAX = 3000   # 12-08 연방 지출 거래 줄 id 기억 수
 FIRST_FRESH_DAYS = 14   # AGENTS.md: 새 감시 첫 실행도 자기 날짜(회의·게시·발급일)가 이 안이거나 앞날이면 새 항목
@@ -1972,11 +1976,34 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
     wn_rows, wn_checks, wn_probes = warn_notices(now, get, sleep)
     for k, v in wn_probes.items():
         probes[k] = {"at": stamp, **v}
-    sleep(PAUSE)
-    ec_facs, ec_check = us_echo.facilities(get, sleep, beat_of, start=now.toordinal())   # 12-08 EPA ECHO 집행·준수 이력(낱말 순서는 날마다 돌림)
+    def slow_due(key):
+        st = seen.get(key) if isinstance(seen.get(key), dict) else {}
+        def hours(ts):
+            try:
+                return (now - dt.datetime.fromisoformat(str(ts))).total_seconds() / 3600
+            except ValueError:
+                return 1e9
+        return (hours(st.get("tryAt")) >= SLOW_RETRY_H) if st.get("next") is not None else (hours(st.get("fullAt")) >= SLOW_EVERY_H), st
+
+    def slow_state(st, check):
+        return {"tryAt": stamp, **({"next": check["next"]} if check.get("next") is not None else {}),
+                **({"fullAt": stamp} if check["status"] == "ok" else {"fullAt": st["fullAt"]} if st.get("fullAt") else {})}
+    ec_due, ec_st = slow_due("echoRun")
+    if ec_due:
+        sleep(PAUSE)
+        ec_facs, ec_check = us_echo.facilities(get, sleep, beat_of, start=ec_st["next"] if ec_st.get("next") is not None else now.toordinal())   # 12-08 EPA ECHO
+        ec_st = slow_state(ec_st, ec_check)
+    else:
+        ec_facs, ec_check = [], {"source": "EPA ECHO 집행·준수 이력", "status": "ok", "returned": len(prev.get("echoFacilities") or []), "skipped": True,
+                                 "lastFull": ec_st.get("fullAt")}
     ec_rows = us_echo.fact_rows(ec_facs)
-    sleep(PAUSE)
-    us_rows, us_check = us_spending.transactions(post, sleep, beat_of, now.date())   # 12-08 미국 연방 지출(계약·보조금·대출)
+    us_due, us_st = slow_due("usaspRun")
+    if us_due:
+        sleep(PAUSE)
+        us_rows, us_check = us_spending.transactions(post, sleep, beat_of, now.date(), start=us_st.get("next") or 0)   # 12-08 미국 연방 지출(계약·보조금·대출)
+        us_st = slow_state(us_st, us_check)
+    else:
+        us_rows, us_check = [], {"source": "미국 연방 지출(USAspending) 계약·보조금·대출", "status": "ok", "returned": 0, "skipped": True, "lastFull": us_st.get("fullAt")}
     wn_ok = {k for k, *_ in WARN_PAGES if any(c.get("key") == k and c["status"] == "ok" for c in wn_checks)}
     # 12-06: 새 원천이 GitHub 실행기에서 막히면(HTTP 403) 원천 상태 경고 대신 probes에 남긴다(우회 안 함, 열리는 날 수집)
     for key, c in (("lacup", lu_check), ("mvn", mv_check), ("vamrc", va_check), ("vaedp", ve_check), ("tnmc", tm_check)):
@@ -2141,6 +2168,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
                     e["text"] += f" · 법령별(상세 보고서): {line_[:400]}"
     # 목록 원천은 처음 정상으로 읽은 실행이 기준선 — 실패한 실행으로 기준선을 잡으면 다음 실행에 기존 공고가 모두 새것으로 뜬다
     new_seen = {"ga": sorted(set(seen.get("ga") or []) | set(ga_got))[-60:]}
+    new_seen["echoRun"], new_seen["usaspRun"] = ec_st, us_st
     if us_ok:
         new_seen["usasp"] = list(dict.fromkeys(list(seen.get("usasp") or []) + [x["id"] for x in us_rows]))[-USASP_SEEN_MAX:]
     elif seen.get("usasp") is not None:

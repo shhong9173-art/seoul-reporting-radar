@@ -82,12 +82,13 @@ def search(post, sleep, term, codes, today):
     return rows
 
 
-def transactions(post, sleep, beat_of, today, terms=None):
-    """출입처 이름 규칙에 맞는 거래 줄 → (사실 줄, 원천 상태)."""
+def transactions(post, sleep, beat_of, today, terms=None, start=0):
+    """출입처 이름 규칙에 맞는 거래 줄 → (사실 줄, 원천 상태). start: 묶음 목록을 돌리는 시작 자리(호출 제한으로 멈춘 자리부터)."""
     check = {"source": "미국 연방 지출(USAspending) 계약·보조금·대출", "status": "ok", "returned": 0}
     out, errors, dropped = {}, [], 0
     tl = terms or TERMS
     plan = [(t, g, c) for t in tl for g, c in GROUPS]
+    plan = plan[start % len(plan):] + plan[:start % len(plan)]
     for i, (term, group, codes) in enumerate(plan):
         if i:
             sleep(PAUSE)
@@ -95,6 +96,7 @@ def transactions(post, sleep, beat_of, today, terms=None):
             got = search(post, sleep, term, codes, today)
         except Throttled:
             errors.append(f"호출 제한(HTTP 429) — {term} {group}부터 {len(plan) - i}묶음은 다음 실행")
+            check["next"] = (start + i) % len(plan)
             break
         except Exception as e:  # noqa: BLE001
             errors.append(f"{term} {group} {str(e)[:40] or type(e).__name__}")

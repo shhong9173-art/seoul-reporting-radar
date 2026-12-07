@@ -636,6 +636,39 @@ class Echo(unittest.TestCase):
         doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=fake({"pa1026-1"}, echo={}, fail=("echodata.epa.gov",))[0], sleep=lambda s: None)
         self.assertEqual(doc2["echoFacilities"], doc["echoFacilities"])            # 실패한 실행은 직전 목록을 둔다
 
+    def test_slow_sources_once_a_day_and_resume_after_429_12_08(self):
+        get, calls = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        self.assertTrue([c for c in calls if "get_facilities" in c] and [c for c in calls if "spending_by_transaction" in c])
+        self.assertEqual((doc["seen"]["echoRun"]["fullAt"], doc["seen"]["usaspRun"]["fullAt"]), (doc["generatedAt"], doc["generatedAt"]))
+        get2, calls2 = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
+        doc2 = w.run(NOW + dt.timedelta(hours=2), doc, get=get2, sleep=lambda s: None)            # 하루 안 — 부르지 않고 직전 목록
+        self.assertFalse([c for c in calls2 if "get_facilities" in c or "spending_by_transaction" in c or "robots.txt" in c and "epa.gov" in c])
+        ec = next(c for c in doc2["checks"] if c["source"] == "EPA ECHO 집행·준수 이력")
+        self.assertEqual((ec["status"], ec.get("skipped"), ec["returned"]), ("ok", True, 1))
+        self.assertEqual(doc2["echoFacilities"], doc["echoFacilities"])
+        # 다음 날 ECHO가 두 번째 낱말에서 429 — 멈춘 자리를 기억하고 3시간 뒤 거기서부터
+        base_get, _ = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
+        order = []
+
+        def throttled(url, headers=None, timeout=None, params=None):
+            if url == us_echo.FACILITIES:
+                order.append(params["p_fn"])
+                if len(order) >= 2:
+                    return R(429, "slow")
+            return base_get(url, headers=headers, timeout=timeout, params=params)
+        doc3 = w.run(NOW + dt.timedelta(days=1), doc2, get=throttled, sleep=lambda s: None)
+        nxt = doc3["seen"]["echoRun"]["next"]
+        self.assertEqual(us_echo.terms()[nxt], order[1])
+        self.assertEqual(doc3["seen"]["echoRun"]["fullAt"], doc["generatedAt"])
+        order.clear()
+        w.run(NOW + dt.timedelta(days=1, hours=1), doc3, get=throttled, sleep=lambda s: None)       # 3시간 안 — 부르지 않음
+        self.assertEqual(order, [])
+        get5, calls5 = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
+        doc5 = w.run(NOW + dt.timedelta(days=1, hours=4), doc3, get=get5, sleep=lambda s: None)
+        first = [c.split("?p_fn=")[1] for c in calls5 if "get_facilities" in c][0]
+        self.assertEqual((first, doc5["seen"]["echoRun"].get("next"), doc5["seen"]["echoRun"]["fullAt"]), (us_echo.terms()[nxt], None, doc5["generatedAt"]))
+
     def test_robots_block_reads_nothing_12_08(self):
         get, calls = fake(set(), echo={"HANKOOK": [HK]}, echo_robots="User-agent: *\nDisallow: /echo/\n")
         facs, check = us_echo.facilities(get, lambda s: None, w.beat_of, term_list=["HANKOOK"])
