@@ -277,6 +277,11 @@ class Proceedings(unittest.TestCase):
         self.assertEqual([x["number"] for x in ty["steps"]], ["2026/1300"])            # 태국산 같은 품목 규정은 붙이지 않는다
         self.assertEqual([(x["key"], x["date"]) for x in ty["deadlines"]], [("final", "2026-12-20")])
         self.assertEqual(p["52026XC01000"]["origins"], ["대만", "베트남", "인도", "일본", "튀르키예"])
+        # 12-08 둘째: 하공정 강철 제품(선반·철망·강선)은 출입처 해외 공장 품목이 아니다
+        noise = [{"celex": "52026XC03097", "date": "2026-06-10", "title": "Notice of initiation of an anti-dumping proceeding concerning imports of bolted and boltless steel shelves originating in the People’s Republic of China"},
+                 {"celex": "52026XC02971", "date": "2026-06-03", "title": "Notice of initiation of an anti-dumping proceeding concerning imports of welded steel mesh originating in the People’s Republic of China and Türkiye"},
+                 {"celex": "52025XC06555", "date": "2025-12-11", "title": "Notice of initiation of an anti-dumping proceeding concerning imports of wires of silico-manganese steel originating in the People’s Republic of China"}]
+        self.assertEqual(w.proceedings(noise, [], NOW), [])
 
     def test_third_country_initiations_stay_in_the_long_list_and_old_list_is_refetched_12_08(self):
         ti = "Notice of initiation of an anti-subsidy proceeding concerning imports of new pneumatic tyres, of rubber, of a kind used for motor cars originating in the People’s Republic of China"
