@@ -28,8 +28,9 @@ UA = {"User-Agent": "seoul-reporting-radar (newsroom research; EPA ECHO public w
 UA_NAME = "seoul-reporting-radar"
 PAGE = 500            # 한 쪽 시설 줄 수(responseset)
 MAX_PAGES = 2
-PAUSE = 2.0
+PAUSE = 5.0           # 12-08 첫 실행: 2초 간격에 낱말 3개(HMGMA·POSCO·SEAH)가 HTTP 429 — 넉넉히 5초
 TIMEOUT = 60
+WAIT_429 = 60         # 429면 Retry-After(최대 120초) 또는 60초 쉬고 한 번만 다시. 또 429면 이번 실행은 거기서 멈춘다(호출 제한을 넘지 않음)
 EXTRA_TERMS = ("CRUCIBLE METALS",)
 # 사실 줄의 날짜가 이보다 오래되면 새로 보여도 알리지 않는다(ECHO 입력 지연 — 옛 조치가 처음 들어온 것은 목록에만)
 STALE_DAYS = {"pen": 120, "caafa": 120, "inf": 90, "insp": 60}
@@ -95,6 +96,23 @@ def robots_ok(get):
     return rp.can_fetch(UA_NAME, "/echo/echo_rest_services.get_facilities") and rp.can_fetch(UA_NAME, "/echo/echo_rest_services.get_qid")
 
 
+class Throttled(RuntimeError):
+    pass
+
+
+def call(get, sleep, url, params):
+    """한 번 부르고, 429면 기다렸다 한 번만 다시. 또 429면 Throttled."""
+    r = get(url, params=params, headers=UA, timeout=TIMEOUT)
+    if r.status_code != 429:
+        return r
+    ra = str((getattr(r, "headers", None) or {}).get("Retry-After") or "")
+    sleep(min(int(ra), 120) if ra.isdigit() else WAIT_429)
+    r = get(url, params=params, headers=UA, timeout=TIMEOUT)
+    if r.status_code == 429:
+        raise Throttled("HTTP 429")
+    return r
+
+
 def _json(r):
     if r.status_code != 200:
         raise RuntimeError(f"HTTP {r.status_code}")
@@ -112,7 +130,7 @@ def _json(r):
 
 def search(get, sleep, term):
     """시설 이름 낱말 하나 → (시설 줄 목록, 질의 줄 수). 실패는 예외."""
-    res = _json(get(FACILITIES, params={"output": "JSON", "p_fn": term, "responseset": str(PAGE)}, headers=UA, timeout=TIMEOUT))
+    res = _json(call(get, sleep, FACILITIES, {"output": "JSON", "p_fn": term, "responseset": str(PAGE)}))
     qid, total = res.get("QueryID"), int(res.get("QueryRows") or 0)
     facs = list(res.get("Facilities") or [])
     if not qid or not total:
@@ -120,7 +138,7 @@ def search(get, sleep, term):
     facs = []
     for page in range(1, MAX_PAGES + 1):
         sleep(PAUSE)
-        r2 = _json(get(QID, params={"output": "JSON", "qid": qid, "pageno": str(page)}, headers=UA, timeout=TIMEOUT))
+        r2 = _json(call(get, sleep, QID, {"output": "JSON", "qid": qid, "pageno": str(page)}))
         rows = list(r2.get("Facilities") or [])
         facs += rows
         if len(facs) >= total or not rows:
@@ -128,8 +146,9 @@ def search(get, sleep, term):
     return facs, total
 
 
-def facilities(get, sleep, beat_of, term_list=None):
-    """출입처 이름 규칙에 맞는 시설 줄(RegistryID로 겹침 제거) → (시설 목록, 원천 상태)."""
+def facilities(get, sleep, beat_of, term_list=None, start=0):
+    """출입처 이름 규칙에 맞는 시설 줄(RegistryID로 겹침 제거) → (시설 목록, 원천 상태).
+    start: 낱말 순서를 돌리는 시작 자리(호출 제한으로 멈춰도 날마다 다른 낱말부터 읽게)."""
     check = {"source": "EPA ECHO 집행·준수 이력", "status": "ok", "returned": 0}
     allowed = robots_ok(get)
     if allowed is not True:
@@ -137,11 +156,17 @@ def facilities(get, sleep, beat_of, term_list=None):
                     "error": "robots.txt 못 읽음" if allowed is None else "robots.txt가 막음 — 읽지 않음"}
     out, errors, dropped, cut = {}, [], 0, 0
     tl = term_list or terms()
+    tl = tl[start % len(tl):] + tl[:start % len(tl)] if tl else tl
     for i, term in enumerate(tl):
         if i:
             sleep(PAUSE)
         try:
             facs, total = search(get, sleep, term)
+        except Throttled:
+            left = len(tl) - i
+            errors.append(f"호출 제한(HTTP 429) — {term}부터 낱말 {left}개는 다음 실행")
+            errors += [f"{t} 안 읽음" for t in tl[i + 1:]]
+            break
         except Exception as e:  # noqa: BLE001
             errors.append(f"{term} {str(e)[:40] or type(e).__name__}")
             continue
@@ -169,6 +194,24 @@ KEEP = ("RegistryID", "FacName", "FacStreet", "FacCity", "FacState", "FacZip", "
         "CAAComplianceStatus", "CAADateLastFormalAction", "CAALastPenaltyDate", "CWAComplianceStatus", "RCRAComplianceStatus", "RCRAPenalties")
 VIOLATION = re.compile(r"violation|noncomplian|non-complian|significant", re.I)
 NO_VIOLATION = re.compile(r"no violation|no significant|^\s*$", re.I)
+
+
+def compact(f):
+    """저장용 시설 줄(기자 전용 저장소) — 지금 위반 표시를 화면에 보이려고."""
+    return {"rid": str(f.get("RegistryID") or ""), "company": f.get("company"), "facility": str(f.get("FacName") or "")[:120],
+            "state": STATE_KO.get(str(f.get("FacState") or "").upper(), str(f.get("FacState") or "")), "city": str(f.get("FacCity") or "")[:60],
+            "status": str(f.get("FacComplianceStatus") or "")[:80], "snc": str(f.get("FacSNCFlg") or "").upper() == "Y",
+            "caa": str(f.get("CAAComplianceStatus") or "")[:80], "cwa": str(f.get("CWAComplianceStatus") or "")[:80], "rcra": str(f.get("RCRAComplianceStatus") or "")[:80],
+            "qtrsNC": f.get("FacQtrsWithNC"), "penalties": money(f.get("FacTotalPenalties")), "lastPenalty": echo_date(f.get("FacDateLastPenalty")),
+            "lastInspection": echo_date(f.get("FacDateLastInspection")), "lastInformal": echo_date(f.get("FacDateLastInformalAction")),
+            "caaLastFormal": echo_date(f.get("CAADateLastFormalAction"))}
+
+
+def flagged(c):
+    """지금 위반 표시(SNC·HPV·위반 확인 상태·대기/수질/폐기물 위반)가 있는 시설인지."""
+    st = " ".join(str(c.get(k) or "") for k in ("status", "caa", "cwa", "rcra"))
+    return bool(c.get("snc") or re.search(r"high priority", st, re.I)
+                or any(VIOLATION.search(str(c.get(k) or "")) and not NO_VIOLATION.search(str(c.get(k) or "")) for k in ("status", "caa", "cwa", "rcra")))
 
 
 def summary(f):
