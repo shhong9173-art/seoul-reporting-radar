@@ -4289,6 +4289,24 @@ test('무역구제 기사 포인트(11-08): 결정문 쟁점 한국어 풀이·�
   assert.equal(tradePoint({ title: 'Some Notice', stage: '개시' }), '');
 });
 
+test('미국 관보 판정 보도 대조(12-07): 세율 표에 직접 줄이 있는 회사(개별 조사)를 비선정 회사보다 먼저 — 유정용 강관 예비', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-07T23:37:00+09:00';
+  const row = { id: 'fr:2026-24848', date: '2026-12-08', stage: '예비 판정', pi: true, url: 'https://www.federalregister.gov/public-inspection/2026-24848/x',
+    title: 'Certain Oil Country Tubular Goods from the Republic of Korea: Preliminary Results and Rescission, in Part, of Antidumping Duty Administrative Review; 2024-2025',
+    named: [{ company: '현대제철', mentions: 3, lines: ['Hyundai Steel Pipe Co., Ltd.21'] }, { company: '세아제강', mentions: 2, lines: ['SeAH Steel Corporation'] }],
+    rateTable: { kind: '반덤핑', othersRate: 1.22, rows: 3, rates: { 세아제강: { rate: 0, name: 'SeAH Steel Corporation', via: '표' }, 현대제철: { rate: 1.22, name: '비선정 업체', via: '비선정' } } },
+    firstSeen: at };
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: at, checks: [], quotas: [], events: [], federalRegister: [row] }) }), opts.env, {});
+  const now = new Date('2026-12-07T15:00:00Z');
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now })).json();
+  const it = items.items.find((x) => x.id === 'fr:2026-24848');
+  assert.equal(it?.check?.who, '세아제강');
+  const rt = (await call('radar_today', { hours: 24 }, { ...opts, now })).text;
+  assert.match(rt, /— 본문에 세아제강·현대제철 · 반덤핑 세율\(관보 표\): 세아제강 0\.00% · 현대제철 1\.22%\(비선정 업체 세율\)/);
+});
+
 test('trade remedies: a beat duty rate far from the last final of the same docket reaches A with both rates; same rates stay B', async () => {
   // 10-08 도금강판 반덤핑 예비(KG스틸 23.40%·동국씨엠 19.43%, 직전 최종 2026-05-14 모두 0.00%) → 10-30 경쟁지 [단독] '美 도금강판 관세 70%대'
   const opts = PRIVATE();
