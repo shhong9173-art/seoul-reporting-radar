@@ -1478,6 +1478,18 @@ class ThirdCountry(unittest.TestCase):
         self.assertEqual({r["id"] for r in again} & {"fr:2026-31001", "fr:2026-29001"}, {"fr:2026-31001", "fr:2026-29001"})
         self.assertTrue({r["id"]: r for r in again}["fr:2026-29001"]["baseline"])
 
+    def test_third_country_deadlines_go_to_the_calendar_with_their_own_case_number(self):
+        rows, _, _ = w.federal_register(NOW, {"federalRegister": [{"id": "fr:x", "title": "x"}]}, get=self.get, sleep=lambda s: None, third_query=True)
+        sol = {r["id"]: r for r in rows}["fr:2026-31001"]
+        self.assertEqual([(i["kind"], i["date"], i.get("statutory")) for i in sol["schedule"]["items"]], [("final", "2027-02-17", True)])
+        ahead = w.us_ahead(rows, None, NOW.date())
+        [it] = [i for i in ahead if i.get("doc") == "fr:2026-31001"]
+        self.assertEqual((it["kind"], it["third"], it["named"]), ("final", True, ["한화솔루션"]))
+        # 다른 나라산 사건도 사건 번호로 묶는다(품목 이름만 보면 나라가 다른 같은 품목 사건이 섞인다)
+        self.assertEqual(w.case_key({"title": "Crystalline Silicon Photovoltaic Cells From Malaysia: Preliminary Results; 2025-2026", "dockets": ["A-557-827"]}),
+                         "A-557-827:2025-2026")
+        self.assertEqual(w.case_key({"title": "Certain Pipe From the Republic of Korea: Final Results; 2024-2025", "dockets": ["A-580-809"]}), "A-580-809:2024-2025")
+
     def test_third_query_failure_is_not_a_list_failure_and_off_by_default(self):
         def bad(url, params=None, headers=None, timeout=None):
             if url == w.FR_API and dict(params or []).get("conditions[term]") == w.THIRD_TERM:
