@@ -606,9 +606,16 @@ def merge_opinions(cl_rows, cit_rows):
     return uniq
 
 
+# 12-07 파산 사건 문서 대목(#1508)의 첫 실행은 이어 읽기 창(1주)뿐이었다 — 한 번은 45일 창으로 다시 읽어 그 사이 회사 파산 사건 문서도 본다
+# (14일보다 오래된 것은 기준선). 다 읽은(묶음 질의 모두 정상) 실행 뒤에는 다시 하지 않는다.
+BK_BACKFILL_V = 1
+
+
 def window_start(now, previous):
     """45 days on a first or failed run; afterwards a week before the last complete run (fewer pages, same coverage)."""
     floor = now - dt.timedelta(days=WINDOW_DAYS)
+    if previous and "bankruptcy" in previous and previous.get("bankruptcyBackfill") != BK_BACKFILL_V:
+        return floor.strftime("%Y-%m-%d")
     try:
         last = dt.datetime.fromisoformat(str((previous or {}).get("coveredThrough") or ""))
     except ValueError:
@@ -634,6 +641,10 @@ def litigation(token, now, previous, *, get=None, sleep=time.sleep, budget=None,
         query = " OR ".join(f'"{p}"' for p in phrases)
         rows, err, complete = cl_search(query, since, token, budget, get=get, sleep=sleep)
         own = 0
+        # 하이라이트가 실제로 붙는지(12-07 진단): 문서 대목에 <mark>가 있는 결과 수 — 0이면 파산 문서 대목도 못 만든다
+        marked = sum(1 for x in rows if any("<mark" in str(d.get(k) or "").lower() for d in (x.get("_raw") or {}).get("recap_documents") or []
+                                            if isinstance(d, dict) for k in ("snippet", "description", "short_description")))
+        bk_rows = sum(1 for x in rows if is_bankruptcy(x))
         for x in rows:
             parties = [p for p in (x.get("party") or []) if isinstance(p, str)]
             hits = [(company, [p for p in parties if re.search(rx, p, re.I)]) for company, rx in PARTIES]
@@ -683,7 +694,8 @@ def litigation(token, now, previous, *, get=None, sleep=time.sleep, budget=None,
                     and str(x.get("dateFiled") or "") < recent_from)) else {}),
             }
         status = "failed" if err and not rows else ("partial" if err or not complete else "ok")
-        checks.append({"source": f"CourtListener {group}", "status": status, "returned": len(rows), "own": own, "since": since,
+        checks.append({"source": f"CourtListener {group}", "status": status, "returned": len(rows), "own": own, "since": since, "marked": marked,
+                       "bankruptcyRows": bk_rows,
                        **({"error": err} if err else {}), **({} if complete or err else {"error": f"{MAX_PAGES}쪽 초과 — 이후 미조회"})})
         if err and ("401" in err or "429" in err or "예산" in err):
             for g2, _ in GROUPS[GROUPS.index((group, phrases)) + 1:]:
@@ -904,6 +916,8 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None
     return {"schema": SCHEMA, "generatedAt": stamp, "windowDays": WINDOW_DAYS, "status": "partial" if failed else "complete",
             "coveredThrough": covered, "checks": checks, "cases": cases, "opinions": rulings, "itc": itc, "itcChecked": checked,
             "bankruptcy": bankruptcy, "bankruptcyDropped": dropped, "investeeBankruptcy": inv_rows, "investeeCursor": inv_cursor,
+            # 45일 다시 읽기는 묶음 질의가 모두 정상일 때 끝난 것으로 적는다(실패하면 다음 실행에 다시)
+            "bankruptcyBackfill": BK_BACKFILL_V if cl_ok else (previous or {}).get("bankruptcyBackfill"),
             "rules": ["당사자 목록에 출입처(미국 법인 포함)가 있는 사건만. 서류에 이름만 나온 남의 사건은 제외.",
                       "소장 접수는 주장일 뿐 사실 확정이 아니다. 청구 내용·금액은 소장 원문(PACER)으로 확인하고 회사 입장을 듣는다.",
                       "CourtListener에 아직 안 올라온 사건이 있을 수 있다. 0건은 소송 없음이 아니다.",
@@ -950,6 +964,8 @@ def main():
           f"A {sum(1 for x in doc['bankruptcy'] if x.get('tier') == 'A')}, 기준선 {sum(1 for x in doc['bankruptcy'] if x.get('baseline'))}) · "
           f"출자 법인 파산 {len(doc['investeeBankruptcy'])}건(신규 {sum(1 for x in doc['investeeBankruptcy'] if x['isNew'])}) · "
           f"파산 법원 결과 중 뺀 것 {sum(doc['bankruptcyDropped'].values())}건"
+          f" · 하이라이트 대목 있는 결과 {sum(c.get('marked', 0) for c in doc['checks'])}건 · 파산 법원 결과 {sum(c.get('bankruptcyRows', 0) for c in doc['checks'])}건"
+          f" · 질의 창 시작 {min((c['since'] for c in doc['checks'] if c.get('since') and c['source'].startswith('CourtListener ')), default='?')}"
           f"({', '.join(f'{k} {v}' for k, v in sorted(doc['bankruptcyDropped'].items())) or '없음'})"
           f"{' · 오류 ' + ', '.join(errors) if errors else ''}")
     if not token:
