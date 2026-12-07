@@ -5131,6 +5131,64 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
   assert.match((await call('partner_filings', { source: 'EIA', company: 'Nošovice' }, opts)).text, /출입처 공고 1건[\s\S]*MSK2510/);   // 마을 이름으로도 좁힌다
 });
 
+test('미국 파산 사건(us-litigation bankruptcy, 12-07): 당사자 아닌 회사 파산 사건 문서 대목의 출입처 A·B·C, 파산 법원 사건 분류·대목, radar_today·보도 대조 낱말', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const day = now.slice(0, 10);
+  const quote = '…List of Creditors Who Have the 30 Largest Unsecured Claims ... 14 Hankook Tire America Corp. 333 Commerce St, Nashville, TN Trade Payable $14,437,944 15 Bridgestone…';
+  const doc = { schema: 'us_litigation/v1', generatedAt: now, windowDays: 45, checks: [{ source: 'CourtListener 자동차', status: 'ok', returned: 6, own: 3 }], itc: [], opinions: [],
+    rules: ['파산 사건 문서에 출입처 이름이 나온 것(당사자 아님)은 채무자가 적은 채권자·계약 상대 목록 등의 한 줄일 뿐이다 — 금액·분쟁 여부·회수 전망은 문서 원문(PDF)과 회사 확인. CourtListener에 올라온 문서만 검색된다.'],
+    cases: [{ id: 'cl:903', beat: ['한국타이어'], caseName: 'Rice (Trustee) v. Hankook Tire America Corp.', court: 'United States Bankruptcy Court, S.D. Texas', courtId: 'txsb',
+      docketNumber: '26-03011', dateFiled: day, category: '미국 파산 법원 소송(관리인·채무자 제기 — 부인권·반환 청구 등)', priority: 1, role: '피고·기타 당사자',
+      matchedParties: ['Hankook Tire America Corp.'], url: 'https://www.courtlistener.com/docket/903/x/', isNew: true, firstSeen: now },
+      { id: 'cl:904', beat: ['한화솔루션'], caseName: 'In re: Sunrise Solar Installers LLC', court: 'United States Bankruptcy Court, D. New Jersey', courtId: 'njb', chapter: '11',
+        docketNumber: '26-11111', dateFiled: day, category: '미국 파산 사건 채권자·이해관계인', priority: 2, role: '신청·항소인(In re)', matchedParties: ['Hanwha Q CELLS America Inc.'],
+        bkDocs: [{ entry: 12, desc: 'Notice of Appearance and Request for Notice filed by Hanwha Q CELLS America Inc.', date: day, kind: '출입처 쪽 송달 요청·대리인', tier: 'C',
+          quotes: [{ beat: '한화솔루션', text: 'Notice of Appearance and Request for Notice filed by Hanwha Q CELLS America Inc.' }] }],
+        url: 'https://www.courtlistener.com/docket/904/x/', isNew: true, firstSeen: now },
+      { id: 'cl:905', beat: ['기아'], caseName: 'Kia of Irvine LLC', courtId: 'cacb', category: '딜러 파산(독립 사업자 — 출입처 아님)', priority: 3, dateFiled: day, role: '신청·항소인(In re)', matchedParties: ['Kia of Irvine LLC'], firstSeen: now }],
+    bankruptcy: [{ id: 'clbk:900', beat: ['한국타이어'], groups: ['자동차'], debtor: 'American Tire Distributors, Inc.', caseName: 'American Tire Distributors, Inc.',
+      court: 'United States Bankruptcy Court, D. Delaware', courtId: 'deb', chapter: '11', docketNumber: '26-12391', dateFiled: day, latest: day,
+      docs: [{ entry: 1, doc: 1, desc: 'Voluntary Petition (Chapter 11). Fee Amount $1738', date: day, kind: '파산 신청서(대형 무담보 채권자 명단이 붙는 서류)', tier: 'A',
+        quotes: [{ beat: '한국타이어', text: quote }], url: 'https://www.courtlistener.com/docket/900/1/x/' }],
+      kind: '파산 신청서(대형 무담보 채권자 명단이 붙는 서류)', tier: 'A', url: 'https://www.courtlistener.com/docket/900/x/', firstSeen: now, isNew: true },
+      { id: 'clbk:907', beat: ['포스코'], groups: ['철강·비철'], debtor: 'Midwest Coil Processing LLC', caseName: 'Midwest Coil Processing LLC', courtId: 'ohnb', chapter: '11',
+        docketNumber: '26-50001', dateFiled: day, latest: day, docs: [{ entry: 30, desc: 'Notice of Appearance', date: day, kind: '출입처 쪽 송달 요청·대리인', tier: 'C',
+          quotes: [{ beat: '포스코', text: 'counsel for POSCO America Corporation' }] }], kind: '출입처 쪽 송달 요청·대리인', tier: 'C', url: 'https://www.courtlistener.com/docket/907/x/', firstSeen: now, isNew: true },
+      { id: 'clbk:906', beat: ['포스코'], groups: ['철강·비철'], debtor: 'Old Steel Service Center Inc.', caseName: 'Old Steel Service Center Inc.', courtId: 'ohnb', chapter: '11',
+        docketNumber: '26-40001', dateFiled: '2026-08-30', latest: '2026-08-30', docs: [{ entry: 20, desc: 'List of Creditors', date: '2026-08-30', kind: '채권자 목록·재산 목록', tier: 'B',
+          quotes: [{ beat: '포스코', text: 'POSCO America Corporation 2440 Trade Payable $2,100,000' }] }], kind: '채권자 목록·재산 목록', tier: 'B', url: 'https://www.courtlistener.com/docket/906/x/',
+        firstSeen: now, baseline: true, isNew: false }],
+    bankruptcyDropped: { 개인: 4, '대목 없음': 2, 소송: 1 } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = (await call('us_litigation', {}, opts)).text;
+  assert.match(r, /규칙: 파산 사건 문서에 출입처 이름이 나온 것\(당사자 아님\)은 채무자가 적은 채권자·계약 상대 목록 등의 한 줄일 뿐이다/);
+  assert.match(r, /미국 파산 법원 소송\(관리인·채무자 제기 — 부인권·반환 청구 등\) · 한국타이어\(피고·기타 당사자\)\n[^\n]*「Rice \(Trustee\) v\. Hankook Tire America Corp\.」 접수/);
+  assert.match(r, /미국 파산 사건 채권자·이해관계인 · 한화솔루션[^\n]*\n[^\n]*\n[^\n]*\n {3}문서 #12 「Notice of Appearance and Request for Notice filed by Hanwha Q CELLS America Inc\.」\([^)]*\) · 출입처 쪽 송달 요청·대리인 — 대목\(원문\) "Notice of Appearance/);
+  assert.match(r, /검증 상태: 법원 사건 목록\(자동\)\. 채무 금액·거래 관계는 문서 원문\(PDF\)과 회사 확인 필요/);
+  assert.doesNotMatch(r, /Kia of Irvine/);
+  assert.match(r, /일상 사건 1건 숨김 — 소비자·제조물책임, 개인 고용, 위조품 단속, 딜러 파산/);
+  const bk = r.split('[미국 파산 사건 · ')[1];
+  assert.match(bk, /^출입처 이름이 나온 문서\(채권자 명단·계약 목록 등 — 당사자 아님\)\] 2건 · 같은 질의의 파산 법원 결과 중 뺀 것: 개인 4·대목 없음 2·소송 1/);
+  assert.match(bk, new RegExp(`- \\[신규\\] A · ${day} 접수 · 11장 · 한국타이어 — 채무자 「American Tire Distributors, Inc\\.」\\n {3}잡힌 사실: United States Bankruptcy Court, D\\. Delaware 26-12391 파산 사건 문서에 한국타이어 미국 법인 이름\\n {3}문서 #1 「Voluntary Petition \\(Chapter 11\\)\\. Fee Amount \\$1738」\\(${day}\\) · 파산 신청서\\(대형 무담보 채권자 명단이 붙는 서류\\)\\n {6}대목\\(원문\\): "…List of Creditors Who Have the 30 Largest Unsecured Claims[^"]*Trade Payable \\$14,437,944[^"]*"\\n {6}문서: https://www\\.courtlistener\\.com/docket/900/1/x/\\n {3}원문\\(사건\\): https://www\\.courtlistener\\.com/docket/900/x/`));
+  assert.match(bk, /- B · 2026-08-30 접수 · 11장 · 포스코 — 채무자 「Old Steel Service Center Inc\.」/);
+  assert.doesNotMatch(bk, /Midwest Coil/);
+  assert.match(bk, /\(참고\(C\) 1건 숨김 — 송달 요청·기타 문서: include_routine=true\)/);
+  assert.match((await call('us_litigation', { include_routine: true, company: '포스코' }, opts)).text, /- \[신규\] C · [^\n]* · 포스코 — 채무자 「Midwest Coil Processing LLC」/);
+  const t = (await call('radar_today', {}, opts)).text;
+  const a = t.split('[A · ')[1].split('[B · ')[0];
+  assert.match(a, /미국 소송·ITC · 한국타이어\n {3}「American Tire Distributors, Inc\.」 11장 파산 사건\(United States Bankruptcy Court, D\. Delaware 26-12391, [^)]*접수\) 문서 「Voluntary Petition \(Chapter 11\)\. Fee Amount \$1738」에 한국타이어 미국 법인 이름 — 대목\(원문\) "…List of Creditors/);
+  assert.doesNotMatch(t, /Old Steel Service Center/);          // 기준선
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const chk = radar.items.find((x) => x.id === 'clbk:900').check;
+  assert.deepEqual([chk.who, chk.terms, chk.places], ['한국타이어', ['파산', '미국'], ['미국']]);
+  assert.equal(radar.items.find((x) => x.id === 'clbk:907')?.check, undefined);
+  const adv = radar.items.find((x) => x.id === 'cl:903').check;
+  assert.deepEqual([adv.who, adv.terms], ['한국타이어', ['파산', '미국']]);
+  assert.equal(watchByPrefix('clbk:900'), '미국 소송·ITC');
+});
+
 test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 다른 반대 A·투표 의사 표시·관련 기업 B, kr_signals section=nps 아래 NBIM 칸', async () => {
   const opts = PRIVATE();
   const env = opts.env;

@@ -728,6 +728,8 @@ function caseHint(x) {
   // '관련 보도 있음' — 그 기사의 국제무역법원은 '최종판정 뒤 소송이 제기되면 정산을 미룬다'는 절차 설명 한 문장이었다. 사건 이름에 강관 회사
   // 표기(… Pipe·Tube·Tubular·OCTG)가 있으면 기사에 강관(파이프·유정관·송유관)이 있어야 같은 건
   if (x.courtId === 'cit') return hint(who, ['국제무역법원', '소송'], [], [CIT_PIPE.test(x.caseName ?? '') ? '강관' : '국제무역법원'], [], [], citAka(x.caseName));
+  // 12-07 미국 파산 사건(출입처 채무자·채권자·파산 법원 소송): 기사 낱말은 '파산'·'챕터11'
+  if (/파산/.test(x.category ?? '')) return hint(who, ['파산', '미국'], ['미국']);
   return hint(who, ['소송', /특허/.test(x.category ?? '') ? '특허' : null]);
 }
 function opinionHint(x) {
@@ -1373,6 +1375,18 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     push('A', W['us-litigation'], { kind: '미국 법원 판결', id: x.id, date: x.dateFiled, company: (x.beat ?? []).join('·'),
       fact: `${x.courtId === 'cit' ? '국제무역법원' : '연방순회항소법원'} 판결 「${x.caseName}」(${(x.beat ?? []).join('·')} ${x.role})${h}${x.reading ? ` · ${x.reading}` : ''}`, url: x.url,
       check: opinionHint(x) });
+  }
+  // 12-07 미국 파산 사건 문서 속 출입처(당사자 아님): 대형 무담보 채권자 명단·신청서 대목 A, 채권자·재산 목록·계약·매각·채권 신고 B, 그 밖 C.
+  // 2018-10 ATD 11장 신청서 30대 무담보 채권자 명단의 넥센·한국·금호타이어 미국 법인 유형. 금액·거래 관계는 원문·회사 확인 전
+  const bkBase = baselineOf(lit?.bankruptcy ?? []);
+  for (const x of lit?.bankruptcy ?? []) {
+    if (!fresh(x, bkBase, 'latest')) continue;
+    const d = (x.docs ?? [])[0] ?? {};
+    const quote = (d.quotes ?? [])[0]?.text;
+    push(x.tier ?? 'C', W['us-litigation'], { kind: `미국 파산 사건 문서(${x.kind ?? '문서'})`, id: x.id, date: x.latest ?? x.dateFiled, company: (x.beat ?? []).join('·'),
+      fact: `「${x.debtor}」 ${x.chapter ? `${x.chapter}장 ` : ''}파산 사건(${x.court ?? x.courtId} ${x.docketNumber ?? ''}, ${x.dateFiled} 접수) 문서 「${String(d.desc ?? '').slice(0, 70)}」에 ${(x.beat ?? []).join('·')} 미국 법인 이름`
+        + `${quote ? ` — 대목(원문) "${String(quote).slice(0, 180)}"` : ''} · 채권 금액·거래 관계 미확인`,
+      url: x.url, check: x.tier === 'C' ? undefined : hint((x.beat ?? [])[0], ['파산', '미국'], ['미국']) });
   }
   const itcBase = baselineOf(lit?.itc ?? []);
   for (const x of lit?.itc ?? []) {

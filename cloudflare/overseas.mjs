@@ -1768,12 +1768,16 @@ export async function usLitigation(ctx, args) {
     if (sus.length) out.push(`   ${citSuspectText(sus)}${sus[0].url ? ` · 관보 ${sus[0].url}` : ''}`);
     const prior = citPriorText(citPriorCases(x, doc.cases));
     if (prior) out.push(`   ${prior}`);
+    // 12-07 파산 사건: 출입처 이름이 나온 문서 대목(원문 그대로)
+    for (const d of (x.bkDocs ?? []).slice(0, 2)) out.push(`   문서 ${bkDocLabel(d)}${(d.quotes ?? [])[0] ? ` — 대목(원문) "${d.quotes[0].text}"` : ''}`);
     out.push(`   원문: ${x.url}`);
-    out.push('   검증 상태: 법원 사건 목록(자동). 청구 내용·금액은 소장 원문 확인, 회사 입장 확인 필요');
+    out.push(/파산/.test(x.category ?? '') ? '   검증 상태: 법원 사건 목록(자동). 채무 금액·거래 관계는 문서 원문(PDF)과 회사 확인 필요'
+      : '   검증 상태: 법원 사건 목록(자동). 청구 내용·금액은 소장 원문 확인, 회사 입장 확인 필요');
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('\n조건에 맞는 사건 없음(미확인 질의는 0건 아님, CourtListener 미수록 사건 가능).');
-  if (!routine && base.length > rows.length) out.push(`(일상 사건 ${base.length - rows.length}건 숨김 — 소비자·제조물책임, 개인 고용, 위조품 단속: include_routine=true)`);
+  if (!routine && base.length > rows.length) out.push(`(일상 사건 ${base.length - rows.length}건 숨김 — 소비자·제조물책임, 개인 고용, 위조품 단속, 딜러 파산: include_routine=true)`);
+  out.push(...bankruptcySection(doc, q, limit, onlyNew, routine));
   const itc = (doc.itc ?? []).filter((x) => (!onlyNew || x.isNew) && matches(q, x.title, (x.named ?? []).map((n) => n.company).join(' ')));
   out.push(`\n[ITC 337조 · 출입처 이름이 나온 고시] ${itc.length}건`);
   for (const x of itc.slice(0, limit)) {
@@ -1785,6 +1789,32 @@ export async function usLitigation(ctx, args) {
   out.push(...stateEnvSection(await readFeed(ctx, 'us-state-env'), q, limit, onlyNew, ctx));
   out.push('\n다음: 판결은 PDF(원문)에서 결론·세율·당사자 주장 확인 → news_check로 보도 대조. 사건은 소장(Complaint) 열람 → 청구 원인·금액·상대방 확인 → 회사 확인. ITC 고시는 source_document(federalregister.gov)로 연다. OSHA는 원문(osha.gov 점검 상세)에서 위반 기준·벌금·이의 제기 여부 확인 → 현지 보도·회사 확인.');
   return textResult(out.join('\n'));
+}
+
+// 12-07 미국 파산 사건 문서 속 출입처(us_litigation_watch.py bankruptcy): 당사자가 아닌 회사 채무자 파산 사건에서 문서 검색 대목에
+// 출입처 미국 법인 이름이 나온 것 — 대형 무담보 채권자 명단·신청서 A, 채권자·재산 목록·계약·매각·채권 신고 B, 그 밖 C(include_routine).
+export const bkDocLabel = (d) => `${d.entry != null ? `#${d.entry} ` : ''}「${String(d.desc ?? '?').slice(0, 90)}」${d.date ? `(${d.date})` : ''} · ${d.kind ?? '문서'}`;
+export function bankruptcySection(doc, q = '', limit = 20, onlyNew = false, routine = false) {
+  if (!doc?.bankruptcy) return ['\n[미국 파산 사건 · 출입처 이름이 나온 문서(당사자 아님)] 아직 수집 전 — 다음 수집(평일 07:50) 이후'];
+  const all = doc.bankruptcy.filter((x) => (!onlyNew || x.isNew) && matches(q, (x.beat ?? []).join(' '), x.debtor, x.kind, x.court));
+  const rows = all.filter((x) => routine || x.tier !== 'C');
+  const drop = Object.entries(doc.bankruptcyDropped ?? {}).map(([k, v]) => `${k} ${v}`).join('·');
+  const out = [`\n[미국 파산 사건 · 출입처 이름이 나온 문서(채권자 명단·계약 목록 등 — 당사자 아님)] ${rows.length}건${drop ? ` · 같은 질의의 파산 법원 결과 중 뺀 것: ${drop}(개인 파산·소송·이름 대목 없음)` : ''}`];
+  for (const x of rows.slice(0, limit)) {
+    out.push(`- ${x.isNew ? '[신규] ' : ''}${x.tier} · ${x.dateFiled ?? '?'} 접수${x.chapter ? ` · ${x.chapter}장` : ''} · ${(x.beat ?? []).join('·')} — 채무자 「${x.debtor}」`);
+    out.push(`   잡힌 사실: ${x.court ?? x.courtId} ${x.docketNumber ?? ''} 파산 사건 문서에 ${(x.beat ?? []).join('·')} 미국 법인 이름${x.moreDocs ? ' · 이름 나온 문서 더 있음' : ''}`);
+    for (const d of (x.docs ?? []).slice(0, 3)) {
+      out.push(`   문서 ${bkDocLabel(d)}`);
+      for (const y of (d.quotes ?? []).slice(0, 2)) out.push(`      대목(원문): "${y.text}"`);
+      if (d.url) out.push(`      문서: ${d.url}`);
+    }
+    out.push(`   원문(사건): ${x.url}`);
+    out.push('   검증 상태: CourtListener에 올라온 문서의 검색 대목(자동). 채권 금액·분쟁 여부·회수 전망은 문서 원문(PDF), 거래 관계·영향은 회사 확인');
+  }
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
+  if (!rows.length) out.push('조건에 맞는 문서 없음(CourtListener에 안 올라온 문서는 못 봄 — 0건은 채권 없음이 아님).');
+  if (!routine && all.length > rows.length) out.push(`(참고(C) ${all.length - rows.length}건 숨김 — 송달 요청·기타 문서: include_routine=true)`);
+  return out;
 }
 
 // 미국 OSHA 점검·위반(us_osha_watch.py): 출입처 미국 법인·공장. 사망·중대사고·사고·민원 점검과 위반 통지가 먼저, 정기·후속 점검은 include_routine.
