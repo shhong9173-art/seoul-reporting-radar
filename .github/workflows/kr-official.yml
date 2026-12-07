@@ -28,7 +28,7 @@ concurrency:
 jobs:
   official:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 36   # 12-07: 25분이면 아침 실행이 날마다 공장등록·환경영향평가 몫을 다 써 낮 재시도로 넘어갔다(scripts/kr_official_watch.py 몫과 함께)
     steps:
       - uses: actions/checkout@v4
         with:
