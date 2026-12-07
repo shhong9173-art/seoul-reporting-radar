@@ -2221,7 +2221,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const e of rg?.investeeEvents ?? []) {
     if (!recent(e.firstSeen)) continue;
     const who = (e.companies ?? [])[0];
-    const short = String(e.name ?? '').replace(/\b(?:LIMITED|LTD|PLC|LLP)\.?$/i, '').trim();
+    // 12-07: 법정관리 뒤 이름을 바꾼 법인(E REALISATIONS 2026 LTD. ← ENVISICS LTD.)은 옛 이름으로 기사와 맞춘다
+    const short = String(e.renamedFrom ?? e.name ?? '').replace(/\b(?:LIMITED|LTD|PLC|LLP)\.?$/i, '').trim();
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['overseas-registry'], { kind: `영국 출자 법인 ${e.word ?? '법정관리'}`, id: e.id, date: e.date || e.firstSeen,
       company: [...new Set(e.companies ?? [])].join('·'), fact: e.text, url: e.url,
       check: who ? hint(who, ['영국', e.word ?? '법정관리'], [], [e.word ?? '법정관리'], [], [], short ? [short] : []) : undefined });

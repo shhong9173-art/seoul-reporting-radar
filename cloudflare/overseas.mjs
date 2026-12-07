@@ -284,9 +284,9 @@ export function investeeSection(ctx, doc, q, onlyNew, limit) {
   // 12-07 3판 운영: 이름 일치 8곳이 어디인지 화면에서 알 수 없었다(엔비직스를 지켜보는지 확인하려면 저장소를 열어야 했다) — 지켜보는 법인을 적고,
   // 낱말로 좁히면 지켜보지 않는 이름의 찾기 결과(못 찾음·동명 여럿·동명 남의 회사·찾기 대기)도 적는다
   const holderOf = (r) => [...new Set((r.holders ?? []).map((h) => h.company))].join('·');
-  const watched = inv.filter((r) => r.match === 'exact' && r.number && matches(q, holderOf(r), r.title, r.name));
+  const watched = inv.filter((r) => r.match === 'exact' && r.number && matches(q, holderOf(r), r.title, r.name, r.renamedFrom));
   if (watched.length) {
-    out.push(`지켜보는 법인 ${watched.length}곳${q ? `('${q}')` : ''}: ${watched.slice(0, 12).map((r) => `${r.title ?? r.name}(${r.number}) ${INVESTEE_STATUS_KO[r.status] ?? r.status ?? '상태 미확인'}`
+    out.push(`지켜보는 법인 ${watched.length}곳${q ? `('${q}')` : ''}: ${watched.slice(0, 12).map((r) => `${r.title ?? r.name}(${r.number}${r.renamedFrom ? `, 옛 이름 ${r.renamedFrom}` : ''}) ${INVESTEE_STATUS_KO[r.status] ?? r.status ?? '상태 미확인'}`
       + ` · 출자 ${holderOf(r) || '?'}${r.mode === 'base' ? ` · 본이름 일치(출자 법인 ${r.name})` : ''}${r.pscUnchecked ? ' · 지배 주주 미확인' : ''}`).join(' / ')}${watched.length > 12 ? ` … 남은 ${watched.length - 12}곳` : ''}`);
   }
   if (q) {
@@ -298,9 +298,9 @@ export function investeeSection(ctx, doc, q, onlyNew, limit) {
     }
   }
   const odd = inv.filter((r) => r.match === 'exact' && r.status && !['active', 'open'].includes(r.status)
-    && matches(q, (r.holders ?? []).map((h) => h.company).join(' '), r.title, r.name));
+    && matches(q, (r.holders ?? []).map((h) => h.company).join(' '), r.title, r.name, r.renamedFrom));
   if (odd.length) {
-    out.push(`(지금 정상 아닌 출자 법인 ${odd.length}곳 — 감시 시작 전부터의 상태 포함: ${odd.slice(0, 6).map((r) => `${r.title ?? r.name}(${r.number}) ${INVESTEE_STATUS_KO[r.status] ?? r.status}${r.case ? ` · ${String(r.case).slice(0, 90)}` : ''} · 출자 ${[...new Set((r.holders ?? []).map((h) => h.company))].join('·')}`).join(' / ')})`);
+    out.push(`(지금 정상 아닌 출자 법인 ${odd.length}곳 — 감시 시작 전부터의 상태 포함: ${odd.slice(0, 6).map((r) => `${r.title ?? r.name}(${r.number}${r.renamedFrom ? `, 옛 이름 ${r.renamedFrom}` : ''}) ${INVESTEE_STATUS_KO[r.status] ?? r.status}${r.case ? ` · ${String(r.case).slice(0, 90)}` : ''} · 출자 ${[...new Set((r.holders ?? []).map((h) => h.company))].join('·')}`).join(' / ')})`);
   }
   return out;
 }
