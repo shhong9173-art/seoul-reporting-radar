@@ -394,6 +394,25 @@ def origins_of(title):
     return {ko for ko, rx in ORIGINS if re.search(rx, part[-1] if len(part) > 1 else "", re.I)}
 
 
+def sparql_rows(get, q, sleep):
+    """SPARQL 결과 줄 — 5xx·연결 끊김(예외)은 RETRY_WAIT 뒤 한 번 더(12-08: CBAM 목록이 'HTTPSConnectionPool(host=…'로 감시 일부 실패)."""
+    for attempt in (0, 1):
+        try:
+            r = get(SPARQL, params={"query": q, "format": "application/sparql-results+json"}, headers=UA, timeout=180)
+        except Exception as e:  # noqa: BLE001
+            if attempt == 0:
+                sleep(RETRY_WAIT)
+                continue
+            raise RuntimeError(type(e).__name__) from None
+        if r.status_code >= 500 and attempt == 0:
+            sleep(RETRY_WAIT)
+            continue
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        return r.json()["results"]["bindings"]
+    raise RuntimeError("응답 없음")
+
+
 def keep_history(title):
     """긴 목록(판정 일정)에 남길 문서 — 제목에 한국, 세이프가드, 또는 출입처 해외 공장 품목의 다른 나라산(원산지가 적힌) 문서(12-08)."""
     return bool(KOREA.search(title or "") or SAFEGUARD.search(title or "") or (THIRD_PRODUCT.search(title or "") and origins_of(title)))
@@ -585,13 +604,7 @@ def mergers_run(get, now, prev, stamp, sleep):
     cases = {m["case"]: m for m in (prev or {}).get("mergers") or [] if isinstance(m, dict) and m.get("case")}
     since = (now.date() - dt.timedelta(days=MERGER_DAYS)).isoformat()
     try:
-        r = get(SPARQL, params={"query": merger_query(since), "format": "application/sparql-results+json"}, headers=UA, timeout=180)
-        if r.status_code >= 500:
-            sleep(RETRY_WAIT)
-            r = get(SPARQL, params={"query": merger_query(since), "format": "application/sparql-results+json"}, headers=UA, timeout=180)
-        if r.status_code != 200:
-            raise RuntimeError(f"HTTP {r.status_code}")
-        rows = r.json()["results"]["bindings"]
+        rows = sparql_rows(get, merger_query(since), sleep)
     except Exception as e:  # noqa: BLE001
         return list(cases.values()), [], f"기업결합 목록 {str(e)[:40] or type(e).__name__}"
     events = []
@@ -695,13 +708,7 @@ def cbam_run(get, now, prev, stamp, sleep):
         old_days = CBAM_OLD_DAYS
     widened_from = (now.date() - dt.timedelta(days=old_days)).isoformat() if not first and CBAM_DAYS > old_days else ""
     try:
-        r = get(SPARQL, params={"query": cbam_query(since), "format": "application/sparql-results+json"}, headers=UA, timeout=180)
-        if r.status_code >= 500:
-            sleep(RETRY_WAIT)
-            r = get(SPARQL, params={"query": cbam_query(since), "format": "application/sparql-results+json"}, headers=UA, timeout=180)
-        if r.status_code != 200:
-            raise RuntimeError(f"HTTP {r.status_code}")
-        rows = r.json()["results"]["bindings"]
+        rows = sparql_rows(get, cbam_query(since), sleep)
     except Exception as e:  # noqa: BLE001
         return list(recs.values()), [], f"CBAM 목록 {str(e)[:40] or type(e).__name__}"
     events = []

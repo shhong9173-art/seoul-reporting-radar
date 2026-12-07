@@ -593,6 +593,25 @@ TCBAM = ("Commission Implementing Regulation (EU) 2026/2498 of 20 November 2026 
          "of the European Parliament and of the Council as regards the carbon price effectively paid in a third country")
 
 
+class SparqlRetry(unittest.TestCase):
+    def test_connection_error_is_retried_once_12_08(self):
+        n, waits = {"k": 0}, []
+
+        def get(url, params=None, headers=None, timeout=None):
+            n["k"] += 1
+            if n["k"] == 1:
+                raise ConnectionError("HTTPSConnectionPool(host='publications.europa.eu', port=443): Max retries exceeded")
+            return R(200, rows(("32026R2498", "2026-11-05", TCBAM)))
+        self.assertEqual(len(w.sparql_rows(get, "q", waits.append)), 1)
+        self.assertEqual((n["k"], waits), (2, [w.RETRY_WAIT]))
+
+        def down(url, params=None, headers=None, timeout=None):
+            raise ConnectionError("HTTPSConnectionPool(host='publications.europa.eu')")
+        with self.assertRaises(RuntimeError) as cm:
+            w.sparql_rows(down, "q", lambda s: None)
+        self.assertEqual(str(cm.exception), "ConnectionError")                       # 오류 문구는 종류 이름만(주소 꼬리 없이)
+
+
 class Cbam(unittest.TestCase):
     """12-07: 기자가 11-25 'EU CBAM 이행규정 2026/2498 K-ETS 공제 인정'을 다뤘는데 레이더에 CBAM 감시가 없었다."""
     def test_cbam_acts_first_run_baseline_then_b_events_12_07(self):
