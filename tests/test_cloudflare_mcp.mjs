@@ -5128,6 +5128,10 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
   assert.doesNotMatch((await call('partner_filings', { source: 'EIA', company: '기아' }, opts)).text, /MOBIS|Hyundai Motor Manufacturing|Hankook/);
   assert.equal(watchByPrefix('huk:207590'), '유럽 공장 환경영향평가');
   assert.equal(watchByPrefix('czeia:MSK2510:2026-12-07T09:12'), '유럽 공장 환경영향평가');
+  // 12-07 체코 넘긴 변경: 다음 실행에 읽을 변경 수·옛 저장본 되찾기 표시
+  const later = { ...doc, checks: doc.checks.map((c) => (String(c.source).startsWith('체코') ? { ...c, deferred: 2, pending: 2, catchUp: true } : c)) };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-site-permits', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(later) }), env, {})).status, 200);
+  assert.match((await call('partner_filings', { source: 'EIA' }, opts)).text, / {3}체코: 원천 ok · 최근 변경 20건\(2쪽\) · 새 변경 12 · 상세 읽음 12 · 다음 실행으로 넘김 2 · 아직 못 읽은 변경 2건\(다음 실행에\) · 앞 실행이 넘긴 변경 되찾기\(끝 쪽까지 읽음\)\n/);
   assert.match((await call('partner_filings', { source: 'EIA', company: 'Nošovice' }, opts)).text, /출입처 공고 1건[\s\S]*MSK2510/);   // 마을 이름으로도 좁힌다
 });
 
