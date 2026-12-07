@@ -6471,6 +6471,29 @@ test('kr_fuel: a new model name is A, an EV range change B, other rows C; unset 
   assert.match((await call('kr_fuel', {}, opts)).text, /미확인\(0건 아님\): 공공데이터포털 활용신청 필요/);
 });
 
+test('free repair press words: Benz class letters become E클래스 and the alert quick check searches the brand name (12-07 E 200 AV)', async () => {
+  const opts = PRIVATE({ NAVER_CLIENT_ID: 'i', NAVER_CLIENT_SECRET: 's' });
+  const env = opts.env;
+  const post = (no, title, company, extra = {}) => ({ id: `grts:${no}`, no: String(no), ctype: 'O', title, source: '국토교통부', date: '2026-10-25', company,
+    firstSeen: '2026-10-26T06:10:00+09:00', isNew: true, baseline: false, url: `https://www.car.go.kr/ri/grts/list.do#${no}`, detail: 'ok', units: 18386,
+    produced: '2024-02-28 ~ 2026-09-04', reason: '타이어 손상 가능성', tier: 'A', why: '대상 18,386대(1만 대 이상)', ...extra });
+  const doc = { schema: 'kr_fuel/v1', generatedAt: '2026-10-26T06:10:00+09:00', fuelAt: '2026-10-26T06:10:00+09:00', status: 'complete', checks: [], vehicles: [], rules: [],
+    freeRepair: { checkedAt: '2026-10-26T06:10:00+09:00', baselineAt: '2026-10-20T06:10:00+09:00', total: 4200, rules: [],
+      items: [post(4910, '[벤츠] E 200 AV 등 4차종 - 타이어 관련 무상수리', '메르세데스-벤츠 코리아'),
+        post(4911, '[비엠더블유] BMW 523d - V 벨트 관련 무상수리', 'BMW코리아', { tier: 'B' })] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const benz = items.items.find((x) => x.id === 'grts:4910');
+  assert.deepEqual([benz.check.who, benz.check.terms, benz.check.must], ['메르세데스-벤츠 코리아', ['E클래스', '무상수리'], ['E클래스']]);
+  assert.deepEqual(benz.check.alts.E클래스, ['E클래스', 'E-클래스', 'E 클래스', 'E200', 'E 200']);
+  assert.deepEqual(items.items.find((x) => x.id === 'grts:4911').check.terms, ['523d', '무상수리']);   // 숫자+글자 차명은 그대로
+  const naver = (titles) => fakeFetch({ 'https://naverapihub.apigw.ntruss.com/': Response.json({ items: titles.map((title, i) => ({ title, originallink: `http://x.kr/${i}`, link: 'x', pubDate: 'Sun, 25 Oct 2026 09:00:00 +0900' })) }) });
+  const hit = (await call('scoop_desk', { alerts: true, hours: 96 }, { ...opts, fetch: naver(['<b>벤츠</b> E200 등 1만8천대 타이어 무상수리']) })).text;
+  assert.match(hit, /⚠ 알림 직전 네이버 대조\(자동 대조 전, "벤츠 E클래스" 최근 \d+일\): 제목에 회사·낱말이 든 기사 1건 — 「벤츠 E200 등 1만8천대 타이어 무상수리」/);
+  const miss = (await call('scoop_desk', { alerts: true, hours: 96 }, { ...opts, fetch: naver(['메르세데스 F1 팀, 새 시즌 준비']) })).text;
+  assert.match(miss, /알림 직전 네이버 대조\(자동 대조 전, "벤츠 E클래스" 최근 \d+일\): 제목에 회사·낱말이 든 기사 없음/);
+});
+
 test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 레이더에 — 기준선·다른 브랜드는 화면에만, 실패는 미확인', async () => {
   const opts = PRIVATE();
   const env = opts.env;

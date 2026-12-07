@@ -12,6 +12,12 @@ import { EXCLUDING, companiesIn, entryLabel } from './handled.mjs';
 import { AHEAD_NOTE, aheadLine, foreignAhead } from './ahead.mjs';
 import { naverNews } from './live_tools.mjs';
 
+// 알림 직전 네이버 대조에 쓰는 이름 — 기사 제목에 실제로 쓰는 이름(첫째가 질의). 보도 대조(scoop_screen ALIASES·PRESS_NAME)와 같게
+const PRESS_NAMES = { '메르세데스-벤츠 코리아': ['벤츠', '메르세데스-벤츠', '메르세데스벤츠', '벤츠코리아'], 메르세데스벤츠코리아: ['벤츠', '메르세데스-벤츠', '메르세데스벤츠', '벤츠코리아'],
+  BMW코리아: ['BMW'], 폭스바겐코리아: ['폭스바겐'], 아우디코리아: ['아우디'], 혼다코리아: ['혼다'], 현대차: ['현대차', '현대자동차'], HL만도: ['HL만도', '만도'],
+  KG모빌리티: ['KG모빌리티', 'KGM'], 'S-OIL': ['S-OIL', '에쓰오일'], HD현대일렉트릭: ['HD현대일렉트릭', 'HD현대일렉'], SK이노베이션: ['SK이노베이션', 'SK이노'],
+  한화솔루션: ['한화솔루션', '한화큐셀'], 금호석유화학: ['금호석유화학', '금호석화'] };
+
 const W = { screen: '단독 후보 심사', official: '공장등록·관보', signals: '공정위·한전·원자재', stats: '월간 통계(물가·생산·수입차·완성차 판매)', remedy: '무역구제',
   court: '미국 소송·ITC', partner: '해외 파트너 공시', comments: '미 연방 의견서', page: '해외 공식 페이지', tm: '상표 출원', epo: '해외 특허 공개(EP·WO)',
   bills: '국회 법안', recalls: '미국 리콜(NHTSA 전체)', epa: '미국 EPA 인증', osha: '미국 OSHA 점검·위반', env: '미국 주 환경 허가·공고', fuel: '국내 연비 신고',
@@ -299,7 +305,10 @@ export async function scoopDesk(ctx, args) {
     // 회사 + 첫 낱말, 항목 날짜 3일 전부터). 제목에 회사와 그 낱말(같은 뜻 낱말)이 든 기사가 있으면 걷어내지 않고 줄에 적고 묶음 맨 뒤로
     const quick = new Map();
     for (const r of pick.filter((p) => !p.press && p.x.check?.who && (p.x.check?.terms ?? []).length).slice(0, 4)) {
-      const { who, terms, alts } = r.x.check;
+      const { terms, alts } = r.x.check;
+      // 12-07: 수입차 법인은 기사 제목에 브랜드로 쓴다 — '메르세데스-벤츠 코리아 E'로 찾고 제목에 법인 이름이 없어 '기사 없음'이 됐다
+      const names = [...(PRESS_NAMES[r.x.check.who] ?? [r.x.check.who]), ...(r.x.check.aka ?? [])];
+      const who = names[0];
       const word = terms[0];
       const itemT = Date.parse(String(r.x.date ?? '').length === 10 ? `${r.x.date}T00:00:00+09:00` : r.x.date ?? '');
       const days = Number.isFinite(itemT) ? Math.min(45, Math.max(14, Math.ceil((nowMs - itemT) / 86400000) + 3)) : 14;
@@ -307,7 +316,7 @@ export async function scoopDesk(ctx, args) {
       if (res.status === 'not_configured' || res.status === 'not_available') continue;
       if (res.status === 'failed') { quick.set(r.x.id, { failed: res.error ?? 'failed' }); continue; }
       const ws = alts?.[word] ?? [word];
-      const hits = (res.items ?? []).filter((a) => String(a.title).includes(who) && ws.some((w) => String(a.title).includes(w)));
+      const hits = (res.items ?? []).filter((a) => names.some((n) => String(a.title).includes(n)) && ws.some((w) => String(a.title).includes(w)));
       quick.set(r.x.id, { hits, q: `${who} ${word}`, days });
     }
     const quickHit = (r) => (quick.get(r.x.id)?.hits ?? []).length > 0;
