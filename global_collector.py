@@ -84,7 +84,9 @@ US_LOCAL_OK = re.compile(r"louisiana illuminator|the advocate|nola\.com|times-pi
 # 'investment' 낱말로 B(투자)에 오를 수 있었다. '출입처·미국 공장' 검색에서만 뺀다
 US_COMMUNITY = re.compile(r"\bdonat(?:es|ed|ion|ions)\b|\bcharit|\bscholarships?\b|\bunited way\b|\bvolunteer|\btoy drive\b|\bfood bank\b|"
                           r"\bsoftball\b|\bgolf (?:tournament|classic)\b|\bholiday (?:parade|celebration|party)\b|\bveterans day\b|"
-                          r"\bbest for vets\b|\bheroes make america\b|\bschool supplies\b|\bblood drive\b|\b5k\b", re.I)
+                          r"\bbest for vets\b|\bheroes make america\b|\bschool supplies\b|\bblood drive\b|\b5k\b|"
+                          # 12-07: Statesboro Herald 'Hyundai Metaplant … employee-led initiative for veterans'(참전용사 행사)가 C로 남았다
+                          r"\bveterans\b|\bemployee-led\b", re.I)
 
 DOMESTIC_EN = re.compile(r"korea herald|korea times|joongang|yonhap|korea economic daily|ked global|businesskorea|business korea|pulse by maeil|maeil|"
                          r"chosun|donga|hankyoreh|aju|seoul economic|the investor|korea bizwire|korea\.net|arirang|kbs|mbc|sbs|kpop|asiae|"
