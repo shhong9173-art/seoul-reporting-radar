@@ -1,0 +1,31 @@
+name: US EPA ECHO Reachability Probe
+# 미국 EPA ECHO(집행·준수 이력) 공개 웹 서비스가 GitHub 실행에서 닿는지·응답 꼴 첫 확인(12-08)
+# robots.txt가 쓸 경로를 막으면 서비스는 부르지 않는다. 로그는 상태·시간·크기·키 이름·건수·날짜 꼴만, 저장 안 함
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/us_echo_probe.py'
+      - 'tests/test_us_echo_probe.py'
+      - '.github/workflows/us-echo-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: us-echo-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test probe
+        run: |
+          pip install -q requests
+          python -m unittest discover -s tests -p 'test_us_echo_probe.py' -v
+      - name: Probe EPA ECHO (status, time, size, key names, counts, date shapes only)
+        run: python scripts/us_echo_probe.py
