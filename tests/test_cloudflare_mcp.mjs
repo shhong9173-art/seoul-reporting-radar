@@ -726,6 +726,22 @@ test('source_document only opens allowlisted hosts and returns a content hash', 
   assert.doesNotMatch(p.text, /검증 기록 ID|obj/);
   assert.match((await call('source_document', { url: 'https://www.motie.go.kr/f.hwpx' }, { fetch: bin })).text, /^본문이 ZIP\(hwpx·docx·xlsx 등\) 파일\(Content-Type: 표시 없음\)/);
   assert.equal(binaryKind(new TextEncoder().encode('<html>%PDF 안내</html>')), null);   // '%PDF-' 머리가 아니면 글자 그대로
+  // 12-07: 연방관보 확인 화면(unblock)·Cloudflare 봇 확인 화면은 원문이 아니다 — 실패로, 검증 기록 없이
+  const unblock = '<html><head><title>Federal Register :: Request Access</title></head><body>Your request has been flagged as potentially automated. If you are human user receiving this message, please complete the CAPTCHA</body></html>';
+  const frDoc = 'https://www.federalregister.gov/documents/full_text/text/2026/03/16/2026-05001.txt';
+  const fr = fakeFetch({ [frDoc]: new Response(null, { status: 302, headers: { Location: 'https://unblock.federalregister.gov/' } }),
+    'https://unblock.federalregister.gov/': new Response(unblock, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
+    'https://www.federalregister.gov/x': new Response(unblock, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
+    'https://www.motie.go.kr/cf': new Response('<html><head><title>Just a moment...</title></head><body>checking</body></html>', { headers: { 'Content-Type': 'text/html' } }) });
+  for (const u of [frDoc, 'https://www.federalregister.gov/x']) {
+    const b = await call('source_document', { url: u }, { fetch: fr });
+    assert.ok(b.isError);
+    assert.match(b.text, /^연방관보가 이 서버 접속을 자동 접속으로 보고 확인 화면\(CAPTCHA\)으로 넘겼다 — 넘지 않는다\. 같은 문서는 연방관보 API/);
+    assert.doesNotMatch(b.text, /검증 기록 ID|sha256/);
+  }
+  const cf = await call('source_document', { url: 'https://www.motie.go.kr/cf' }, { fetch: fr });
+  assert.ok(cf.isError);
+  assert.match(cf.text, /^사이트가 봇 확인 화면\(Cloudflare 등\)을 띄웠다 — 넘지 않는다/);
   assert.equal(binaryKind(new TextEncoder().encode('  \ufeff%PDF-1.7')), 'PDF');
 });
 
