@@ -2711,7 +2711,10 @@ function health(ctx, docs) {
     // ReadTimeout 31·실행 시간 상한 23이었는데 이름 세 개만 보였다). 연속 실패 표시가 붙는 원천은 따로 둔다
     // 12-08: 관보 확인 화면·호출 제한으로 '일부'가 된 것은 우리 쪽 고장이 아니다 — 이유를 짧게 붙인다(00:06 '일부 실패 1건(미국 관보)'만 보였다)
     const why = (c) => (/자동 접속 확인 화면/.test(String(c.error ?? '')) ? ' — 관보가 자동 접속 확인 화면을 띄움(넘지 않음 · 저장된 세율 그대로 · 다음 실행에 이어 읽음)'
-      : /HTTP 429/.test(String(c.error ?? '')) && c.status === 'partial' ? ' — 호출 제한(HTTP 429) · 다음 실행에 이어 읽음' : '');
+      : /HTTP 429/.test(String(c.error ?? '')) && c.status === 'partial' ? ' — 호출 제한(HTTP 429) · 다음 실행에 이어 읽음'
+      // 12-08: EU 관보 01:10 실행 'CBAM 목록 HTTPSConnectionPool(host=…'처럼 연결이 끊겨 일부만 못 읽은 것 — 원천 쪽 일시 장애일 수 있다
+        : !c.calendarOnly && /HTTPSConnectionPool|ConnectionError|ConnectTimeout|ReadTimeout|RemoteDisconnected|Max retries/.test(String(c.error ?? '')) && c.status === 'partial'
+          ? ` — 원천 서버 연결 끊김${(() => { const m = String(c.error).match(/^([^ ]+(?: [^ ]+)?) (?=HTTPS|Connection|Read|Connect|Remote|Max)/); return m ? `(${m[1]})` : ''; })()} · 다음 실행에 다시` : '');
     const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? '' : why(c)}`;
     const head = (c) => String(c.source ?? '').split(' ')[0];
     const bunch = new Map();
