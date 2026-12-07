@@ -427,6 +427,19 @@ export function binaryKind(bytes) {
   return null;
 }
 
+// 12-07: 연방관보가 워커 접속을 자동 접속으로 보고 문서 본문 주소를 확인 화면(unblock.federalregister.gov, HTTP 200)으로 넘겼는데,
+// source_document가 그 화면을 원문으로 돌려주고 검증 기록까지 만들었다. 봇 확인·CAPTCHA 화면은 원문이 아니다 — 넘지 않고 실패로 알린다.
+export function challengePage(url, raw) {
+  const head = String(raw ?? '').slice(0, 6000);
+  if (url.hostname === 'unblock.federalregister.gov' || (/(^|\.)federalregister\.gov$/.test(url.hostname) && /flagged as potentially automated|Federal Register :: Request Access/i.test(head))) {
+    return '연방관보가 이 서버 접속을 자동 접속으로 보고 확인 화면(CAPTCHA)으로 넘겼다 — 넘지 않는다. 같은 문서는 연방관보 API(https://www.federalregister.gov/api/v1/documents/문서번호.json — abstract·raw_text_url, 게재 전은 /api/v1/public-inspection-documents/문서번호.json)로 보거나 브라우저로 연다';
+  }
+  if (/<title>\s*(?:Just a moment\.\.\.|Attention Required! \| Cloudflare)\s*<\/title>|cf-browser-verification|challenge-platform\/h\/[bg]\/orchestrate/i.test(head)) {
+    return '사이트가 봇 확인 화면(Cloudflare 등)을 띄웠다 — 넘지 않는다. 기자가 브라우저로 원문을 연다';
+  }
+  return null;
+}
+
 export async function sourceDocument(ctx, args) {
   let url = allowedUrl(args.url);
   if (!url && robotsBlocked(args.url)) return textResult('이 사이트의 robots.txt가 막은 경로(첨부 내려받기)라 열지 않는다 — 첨부는 기자가 브라우저로 직접 연다. 사건 목록 쪽 주소는 열 수 있다.', true);
@@ -469,6 +482,8 @@ export async function sourceDocument(ctx, args) {
     return textResult(`본문이 ${kind} 파일(Content-Type: ${type || '표시 없음'})이라 텍스트로 읽지 못함 — 원문 미확인으로 적는다.${hint} 원문 링크: ${url.href}`, true);
   }
   let { text: raw, charset } = decodeBytes(bytes, type);
+  const challenge = challengePage(url, raw);
+  if (challenge) return textResult(`${challenge} — 원문 미확인으로 적는다(검증 기록 안 만듦).`, true);
   let sections = [];
   let frameOnly = false;
   const rcp = url.hostname.endsWith('dart.fss.or.kr') && /\/dsaf001\/main\.do$/.test(url.pathname)
