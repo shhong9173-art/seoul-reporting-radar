@@ -592,6 +592,22 @@ class Governance(unittest.TestCase):
         self.assertEqual(r.trade_countries("[단독] 포스코, 中 상무부 반덤핑"), {"중국"})
         self.assertEqual(r.trade_countries("[단독] LG화학, 반덤핑 조사 검토 中"), set())
 
+    def test_uk_tra_public_file_submission_counts_for_the_pvc_exclusive_12_07(self):
+        # 실제: 11-27 레이더가 A로 잡은 영국 TRA 공개기록 LG화학 제출 문서(무역구제 감시 이벤트) — 관보 줄만 기억에 넣어 놓쳤다
+        tra = {"id": "trafile:AD0092:s-0000012782-g3p6", "pageId": "trafile", "country": "영국", "caseId": "AD0092",
+               "label": "영국 TRA 공개기록 · AD0092 Suspension Polyvinyl Chloride", "companies": ["LG화학"], "tier": "A",
+               "text": "LG Chem, Ltd. 제출 「General」(게시 2026-11-27) · 파일 1개: 20261123-LG-Chem-Comments-on-representative-country.pdf · 본문 대목 "
+                       "「Thus, LG Chem respectfully requests further information to enable it to comment meaningfully on the proposed use of Mexico …」",
+               "url": "https://public-file.trade-remedies.service.gov.uk/case/ad0092/submission/s-0000012782-g3p6", "detectedAt": "2026-11-27T20:21:00+09:00"}
+        art = {"title": "[단독] LG화학, 英 PVC 반덤핑 조사에 뿔났다… \u201c멕시코 단일기업 기준 부당\u201d", "companies": ["LG화학"],
+               "published": "2026-12-04T16:24:00+09:00"}
+        items = r.memory({"trade-remedy": {"events": [tra], "federalRegister": []}}, {})
+        self.assertEqual(len(items), 1)
+        v, best, _ = r.match(art, items)
+        self.assertEqual((v, best["id"], best["why"]), ("먼저 잡은 후보", tra["id"], ["관세·무역구제", "PVC"]))
+        # 회사 이름이 없는 이벤트는 기억에 넣지 않는다
+        self.assertEqual(r.memory({"trade-remedy": {"events": [dict(tra, companies=[])]}}, {}), [])
+
     def test_number_words_and_verb_pieces_are_not_event_words_12_06(self):
         # 12-06 운영 '먼저 잡은 후보' 7건 중 2건이 엉뚱한 연결
         note = r.mem("kr-report-notes", "rptnote:00164788:202611014:dated", ["현대모비스"],

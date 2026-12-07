@@ -143,7 +143,9 @@ SPECIFICS = [("강관", r"강관", r"\bpipe|tube|tubular"), ("후판", r"후판"
              ("우회수출", r"우회\s*(?:수출|덤핑|판정|조사|수입)", r"circumvent|우회\s*(?:수출|덤핑|판정|조사)"),
              # 12-07: 미국 로비 공개(LDA) 항목 — '로비'는 흔한 낱말(건물 로비)이라 빼 두었고, 미국 대관 로비는 신고 종류·쟁점(영문)으로 잇는다
              ("로비 등록", r"로비\s*(?:등록|계약|업체|회사|법인|주체|자금|비용|지출)|로비스트", r"LD-[12]\b|lobbying disclosure|로비 공개\(LDA\)"),
-             ("커넥티드카", r"커넥티드\s*카", r"connected vehicle")]
+             ("커넥티드카", r"커넥티드\s*카", r"connected vehicle"),
+             # 12-07: 「[단독] LG화학, 英 PVC 반덤핑 조사에 뿔났다…」(12-04) ↔ 11-27 영국 TRA 공개기록 LG화학 제출 문서(Suspension Polyvinyl Chloride)
+             ("PVC", r"PVC|폴리염화비닐", r"\bPVC\b|polyvinyl chloride"), ("폴리실리콘", r"폴리실리콘", r"polysilicon")]
 SPECIFIC_RX = [(name, re.compile(ko), re.compile(en, re.I)) for name, ko, en in SPECIFICS]
 # 회사 이름 속 품목 낱말은 사건 낱말이 아니다(11-09: 기사 'LS전선'의 전선 ↔ 항목 'LS Cable & System'의 cable로 '먼저'가 됨).
 # 기사 쪽은 그 기사의 회사 이름을 지운 제목, 항목 쪽은 아래 영문 회사 이름을 지운 글로 품목을 맞춘다.
@@ -358,7 +360,19 @@ def _partners(d, add):
         add(mem("partner-filings", x.get("id"), x.get("beat") or [], f"{x.get('filer')} {x.get('title')} {x.get('snippet') or ''}", x.get("firstSeen") or x.get("date"), x.get("url")))
 
 
+# 12-07: 무역구제 감시 문서의 이벤트(영국 TRA 공개기록 제출 문서·무역협회 DB·캐나다 CBSA·EDIS 등) 중 출입처 이름이 붙은 것도 기억에 넣는다 —
+# 11-27 영국 TRA 공개기록 'LG Chem … Comments on representative country'(멕시코 대표 제3국 반대)를 레이더가 A로 잡았는데, 관보 줄만 기억에 넣어
+# 12-04 「[단독] LG화학, 英 PVC 반덤핑 조사에 뿔났다… "멕시코 단일기업 기준 부당"」이 '같은 회사 항목만'(굴뚝 측정)으로 나왔다.
+# 영국 사건 번호의 앞 글자(AD 반덤핑·AS 반보조금·SG 세이프가드)는 사건 종류 낱말로 붙인다(공개기록 문서 글에는 'dumping'이 없을 수 있다).
+TRA_KIND = {"AD": "anti-dumping", "AS": "anti-subsidy countervailing", "CV": "countervailing", "SG": "safeguard", "TS": "safeguard"}
+
+
 def _trade(d, add):
+    for e in d.get("events") or []:
+        if not isinstance(e, dict) or not e.get("companies"):
+            continue
+        kind = TRA_KIND.get(str(e.get("caseId") or "")[:2].upper(), "")
+        add(mem("trade-remedy", e.get("id"), e.get("companies"), f"{e.get('label') or ''} {kind} {e.get('text') or ''}", e.get("detectedAt"), e.get("url")))
     for x in d.get("federalRegister") or []:
         # 관보 표에서 읽은 세율도 글에 넣는다(11-09): 기사 제목의 '4.20%'가 레이더 원문에도 있는지 본다. 500자에서 잘리지 않게 결정문 목차 앞에.
         table = x.get("rateTable") or {}
