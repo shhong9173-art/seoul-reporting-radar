@@ -6,6 +6,8 @@
 
 import { foreignGloss } from './gloss.mjs';
 import { weekdayHours } from './screen.mjs';
+// 12-07: 대만 관무서 사건 표 앞선 5건의 덤핑 최종 판정 → 부과 고시 간격(판유리 87·인쇄판 98·시멘트 62·열연 64·맥주 64일)
+const TW_IMPOSE_DAYS = [62, 98];
 
 const CBSA_KIND = { 'i-e': '조사', 'er-rre': '종료재심', 'ar-ra': '행정재심' };
 const AU_KIND = { investigation: '조사', continuation: '종료재심', review: '재심', 'accelerated review': '신속 재심', 'anti-circumvention': '우회 조사',
@@ -214,9 +216,12 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
     if (!m || !/韓國|南韓/.test(m[2])) continue;
     const roc = /(?<![\d.])(1[01]\d)\.(\d{1,2})\.(\d{1,2})(?![\d.])/.exec(m[2]);
     const day = roc ? `${Number(roc[1]) + 1911}-${roc[2].padStart(2, '0')}-${roc[3].padStart(2, '0')}` : null;
-    const c = twCases.get(m[1]) ?? { product: m[1], init: null, later: false, url: twPage?.lines?.[line] || twPage?.url || '' };
+    const c = twCases.get(m[1]) ?? { product: m[1], init: null, later: false, final: null, done: false, url: twPage?.lines?.[line] || twPage?.url || '' };
     if (/進行調查|展開調查/.test(m[2]) && !/不進行調查/.test(m[2]) && day) c.init = day > (c.init ?? '') ? day : c.init;
     else if (/初步|最後|課徵|終止|不課徵/.test(m[2])) c.later = true;
+    // 12-07: 덤핑 최종 판정(또는 같은 날 가격 약속 거부) 줄이 맨 윗줄이고 부과·종료 줄이 없으면 부과 고시 대기
+    if (/課徵|終止/.test(m[2]) && !/延長/.test(m[2])) c.done = true;
+    else if (day && (/最後(?:調查)?認定(?!期)/.test(m[2]) || /不接受.{0,10}具結/.test(m[2])) && !/延長/.test(m[2])) c.final = day > (c.final ?? '') ? day : c.final;
     twCases.set(m[1], c);
   }
   for (const c of twCases.values()) {
@@ -231,6 +236,18 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
         basis: '平衡稅及反傾銷稅課徵實施辦法(재정부 70일) · 경제부 통지가 빠르면 앞당겨짐 · 기한 연장 공고로 늦어질 수 있음' },
     ];
     for (const st of steps) if (inWin(st.date)) out.push({ ...base, ...st });
+  }
+  // 덤핑 최종 판정 뒤 부과 고시 대기 — 같은 표 앞선 5건(판유리·인쇄판·시멘트·열연·맥주, 2023~2025)은 최종 판정 뒤 62~98일에 부과 고시(규정 시한 아님)
+  for (const c of twCases.values()) {
+    if (!c.final || c.done) continue;
+    const from = addDays(c.final, TW_IMPOSE_DAYS[0]), to = addDays(c.final, TW_IMPOSE_DAYS[1]);
+    if (to < today || !inWin(to)) continue;
+    const prod = foreignGloss('tw-ad-cases', c.product).replace(/^대만 중국어 낱말 풀이:\s*/, '').replace(/\s*\(번역 아님.*$/, '');
+    out.push({ date: to, approx: true, country: '대만', agency: '재정부·경제부', src: 'tw', beat: /냉연|열연|도금|스테인리스|전기강판|강판|탄소강|철강/.test(prod), who: [], whoNote: '',
+      what: `반덤핑 관세 부과(또는 부과 안 함) 고시 예상 창 ${from}~${to}${from <= today ? '(지금 창 안)' : ''} — 같은 표 앞선 5건은 덤핑 최종 판정 뒤 ${TW_IMPOSE_DAYS[0]}~${TW_IMPOSE_DAYS[1]}일`,
+      title: `${c.product}${prod ? `(${prod})` : ''} — 한국산 반덤핑(덤핑 최종 판정 ${c.final})`,
+      basis: '관무서 사건 표 앞선 5건의 최종 판정→부과 고시 실제 간격(2023~2025) — 규정 시한 아님, 경제부 산업피해 최종 판정이 부정이면 부과 안 함',
+      url: 'https://web.customs.gov.tw/singlehtml/717?cntId=cus1_79267_717' });
   }
   // 태국 — 재심 중 담보(징수) 끝 날짜(사건 쪽 표기). 11-15 다른 매체 단독(석도·크롬도금 재심, KG스틸)이 '최장 2027-11-12까지'로 쓴 날짜
   for (const x of docs?.['th-trade-remedy']?.cases ?? []) {
