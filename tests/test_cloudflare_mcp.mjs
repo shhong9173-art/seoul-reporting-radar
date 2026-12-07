@@ -9862,3 +9862,25 @@ test('다가오는 미국 판정 일정(12-07): 다른 나라산 사건의 출�
   assert.match(t, /- 2026-12-20 · 미국 상무부 · 최종 판정·결과 시한\(법정 — 연장 최대 180일\) · Crystalline Silicon Photovoltaic Cells, Whether or Not[^\n]*… From Malaysia \(2025-2026\)/);   // 긴 품목 이름은 줄이고 원산지는 남긴다
   assert.match(t, /다른 나라산 사건 본문 속 출입처\(해외 법인\) 이름 — 한국산 조치 아님, 역할은 원문 확인/);
 });
+
+test('EU 기업결합 1단계 심사 기한(12-07): 사전 신고 뒤 결정 전인 출입처 사건에 신고 다음 날부터 25근무일(대략)', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('trade-remedy', { schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [], events: [], federalRegister: [] });
+  const merger = (latest) => ({ case: 'M.12449', parties: 'POSCO / JSW / SAFFRON / PMH', companies: ['포스코'], latest,
+    stages: { notified: { date: '2026-10-30', kind: '사전 신고', url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:52026M12449', simplified: true },
+      ...(latest === 'cleared' ? { cleared: { date: '2026-11-25', kind: '이의 없음(승인)', url: 'https://eur-lex.europa.eu/x' } } : {}) },
+    facts: { notifiedOn: '2026-10-19', korea: true, undertakings: ['POSCO Holdings Inc. (Republic of Korea)'] } });
+  await post('eu-trade-defence', { schema: 'eu_trade_defence/v1', generatedAt: now, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 10 }],
+    records: [], events: [], mergers: [merger('notified')] });
+  const a = (await call('trade_remedies', { section: 'ahead' }, opts)).text;
+  assert.match(a, /- ~2026-11-23 · EU 집행위 · EU 기업결합 1단계 심사 기한\(신고 다음 날부터 25근무일, 시정 제안 땐 35근무일\) · M\.12449 「POSCO \/ JSW \/ SAFFRON \/ PMH」\(신고 접수 2026-10-19 · 간이 절차\) · 출입처 포스코\(당사자 출입처 — 계열사 제외\)/);
+  const e = (await call('trade_remedies', { section: 'eu' }, opts)).text;
+  assert.match(e, /신고 접수 2026-10-19 · 1단계 심사 기한 ~2026-11-23\(25근무일, 공휴일 미반영/);
+  // 승인이 나오면 기한을 적지 않는다
+  await post('eu-trade-defence', { schema: 'eu_trade_defence/v1', generatedAt: now, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 10 }],
+    records: [], events: [], mergers: [merger('cleared')] });
+  assert.doesNotMatch((await call('trade_remedies', { section: 'ahead' }, opts)).text, /1단계 심사 기한/);
+  assert.doesNotMatch((await call('trade_remedies', { section: 'eu' }, opts)).text, /1단계 심사 기한/);
+});
