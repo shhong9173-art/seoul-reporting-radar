@@ -108,7 +108,7 @@ class Capture(unittest.TestCase):
         self.assertEqual(sent["doc"]["feedsEmpty"], ["trademarks"])
         self.assertEqual(sent["doc"]["feedsFailed"], ["kr-signals:StoreError"])
         self.assertIn("저장 결과 없음 ['trademarks']", buf.getvalue())
-        self.assertIn("감시 읽음 36/38", buf.getvalue())   # 11-03: 새 감시 7개, 11-04: 지분·자사주 변동, 11-22: 무역구제·환경허가·정기보고서·국회 7개, 11-29: 나라장터 부정당제재, 12-01: NBIM 의결권
+        self.assertIn("감시 읽음 38/40", buf.getvalue())   # 11-03: 새 감시 7개, 11-04: 지분·자사주 변동, 11-22: 무역구제·환경허가·정기보고서·국회 7개, 11-29: 나라장터 부정당제재, 12-01: NBIM 의결권, 12-07: 중국 무역구제·미국 로비 공개
 
     def test_japan_council_item_counts_for_a_bpa_exclusive(self):
         # 11-22 운영: 토요경제 [단독](11-21 22:12)이 '같은 회사 항목만' — 레이더는 11-20 일본 특수관세부회 자료를 A로 잡고 11-21 18:43 알림까지 보냈다
@@ -124,6 +124,31 @@ class Capture(unittest.TestCase):
         self.assertEqual((a["verdict"], a["best"]["label"], a["best"]["id"]), ("먼저 잡은 후보", "일본 무역구제 공고", "jpcouncil:20261120"))
         self.assertIn("비스페놀A", a["best"]["why"])
 
+
+    def test_lobbying_registration_counts_for_the_lobbying_exclusive_12_07(self):
+        # 12-03 토요경제 [단독] 「현대차, 美 워싱턴 로비 등록 주체 추가…」 — LDA 새 등록(11-25 게시)을 그 전에 봤다면 먼저 잡은 후보
+        trace = {"generatedAt": "2026-12-04T07:20:00+09:00", "items": [
+            {"articleId": "l1", "title": "[단독] 현대차, 美 워싱턴 로비 등록 주체 추가…커넥티드카 보안법·US 대응 나서", "published": "2026-12-03T09:00:00+09:00",
+             "sourceName": "sateconomy.co.kr", "companies": ["현대차"]}]}
+        docs = {"us-lobbying": {"items": [
+            {"id": "lda:6d7b", "kind": "새 등록(LD-1)", "tier": "A", "company": "현대차", "firstSeen": "2026-11-26T06:00:00+09:00",
+             "text": "미국 로비 공개(LDA) 새 등록(LD-1): HYUNDAI MOTOR COMPANY ← 로비 회사 HMG WASHINGTON DC, LLC · 쟁점 자동차·무역 · 구체 쟁점 «H.R. 8730/S. 4429, Connected Vehicle Security Act of 2026»",
+             "url": "https://lda.gov/filings/public/filing/6d7b/print/"},
+            {"id": "lda:amend", "kind": "정정", "tier": "C", "company": "현대차", "firstSeen": "2026-11-26T06:00:00+09:00", "text": "정정", "url": "x"}]}}
+        doc = r.run(trace, docs, {"items": []}, now=dt.datetime(2026, 12, 4, 7, 20, tzinfo=r.KST))
+        a = doc["articles"][0]
+        self.assertEqual((a["verdict"], a["best"]["label"], a["best"]["id"]), ("먼저 잡은 후보", "미국 로비 공개(LDA)", "lda:6d7b"))
+        self.assertEqual(sorted(a["best"]["why"]), ["등록", "로비 등록", "커넥티드카"])
+        # 노조 성명의 '로비 농성'은 여전히 잇지 않는다(12-06) — 로비 공개 신고 낱말이 없다
+        union = {"union-notices": {"events": [{"id": "un:1", "kind": "노조 성명", "tier": "B", "company": "현대차", "text": "현대차 본사 로비 농성 — 교섭에 나서라",
+                                               "detectedAt": "2026-11-26T06:00:00+09:00", "url": "u"}]}}
+        self.assertEqual(r.run(trace, union, {"items": []}, now=dt.datetime(2026, 12, 4, 7, 20, tzinfo=r.KST))["articles"][0]["verdict"], "같은 회사 항목만")
+
+    def test_china_trade_remedy_event_is_read(self):
+        docs = {"cn-trade-remedy": {"events": [{"id": "cntr:64ee", "kind": "중국 무역구제(예비 판정)", "tier": "A", "company": "LG화학", "companies": ["LG화학"],
+                                               "text": "중국 상무부 무역구제 공고 — NBR 예비 판정", "detectedAt": "2026-12-01T12:20:00+09:00", "url": "https://trb.mofcom.gov.cn/x.html"}]}}
+        mem = r.memory(docs, {})
+        self.assertEqual([m["source"] for m in mem if m["id"] == "cntr:64ee"], ["cn-trade-remedy"])
 
     def test_plant_permit_before_the_article(self):
         trace = {"generatedAt": "2026-11-20T15:00:00+09:00", "items": [
