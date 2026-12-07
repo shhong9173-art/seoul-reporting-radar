@@ -1629,6 +1629,10 @@ export function citPriorCases(c, cases, max = 3) {
 export const citPriorText = (list) => (list.length
   ? `같은 출입처의 앞선 국제무역법원 접수(저장 120일 안): ${list.map((x) => `${String(x.date).slice(5)} ${x.docket ?? '?'} 「${String(x.caseName ?? '').slice(0, 80)}」${x.same ? '(같은 원고)' : ''}`).join(' · ')} — 다른 판정을 다투는 별건인지 소장으로 가린다(기존 기사가 앞선 사건을 다뤘을 수 있음)`
   : '');
+// 레이더 항목 글(단독 데스크는 글을 420자에서 자른다)용 짧은 꼴 — 다툰 판정 후보(긴 관보 제목) 앞에 둔다(12-07 운영: 데스크 화면에서 잘려 안 보였다)
+export const citPriorShort = (list) => (list.length
+  ? `앞선 국제무역법원 접수(같은 출입처, 저장 120일 안): ${list.map((x) => `${String(x.date).slice(5)} ${x.docket ?? '?'}${x.same ? '(같은 원고)' : ''}`).join(' · ')} — 기존 기사가 앞선 사건을 다뤘을 수 있음`
+  : '');
 export const citSuspectText = (list) => (list.length
   ? `다툰 판정 후보(가설 — 소장 확인 전, 제소 기한은 관보 게재 30일): ${list.map((x) => `${String(x.date).slice(5)} 게재 「${String(x.title).slice(0, 140)}」(접수 ${x.days}일 앞${x.correction ? ' · 정정 고시 — 기한은 원 판정 게재일 기준' : ''})`).join(' · ')}`
   : '');
