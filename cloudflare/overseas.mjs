@@ -491,7 +491,9 @@ export function rateText(x) {
   });
   // 12-07: 직전 최종 뒤에 난 정정 고시를 입힌 값이면 그 날짜를 적는다(trade_remedy_watch.prior_rates — 유정용 강관 비선정 19.87→19.49%, 11-16 정정)
   const when = fin ? ` [직전 최종 ${fin.date}${fin.corrected ? `(정정 ${fin.corrected} 반영)` : ''}${pre ? `·예비 ${pre.date}` : ''}]` : pre ? ` [직전 예비 ${pre.date}]`
-    : x.prior?.none ? ' [같은 사건 직전 판정 세율 못 찾음]' : x.priorError ? ` [직전 판정 조회 실패(${x.priorError}) — 미확인]` : '';
+    : x.prior?.none && (x.prior.complete || !x.priorError) ? ' [같은 사건 직전 판정 세율 못 찾음]'
+      // 12-08: 실행당 읽기 한도에 걸린 것은 실패가 아니다 — 다음 실행에 붙는다(trade_remedy_watch.PRIOR_LATER)
+      : x.priorError ? (/읽기 한도/.test(x.priorError) ? ' [직전 판정 아직 안 읽음(실행당 읽기 한도) — 다음 실행에 붙음]' : ` [직전 판정 조회 실패(${x.priorError}) — 미확인]`) : '';
   return ` · ${t.kind} 세율(관보 표): ${parts.join(' · ')}${t.othersRate != null && !entries.some(([, v]) => v.via === '비선정') ? ` · 비선정 업체 ${pct(t.othersRate)}` : ''}${when}`;
 }
 

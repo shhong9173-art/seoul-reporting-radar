@@ -82,20 +82,70 @@ FR_BLOCK = re.compile(r"flagged as potentially automated|Federal Register :: Req
 FR_BLOCK_ERR = "관보 자동 접속 확인 화면"
 
 
-def get_text(url, *, params=None, get=None, headers=HEADERS, timeout=40):
-    if get is None:
-        import requests
-        get = requests.get
+# 12-08: 게재된 관보 문서 본문은 GPO govinfo 공식판(같은 글자 — 2026-19529 내용 해시가 관보 full_text와 같음)에서 먼저 읽는다. 연방관보는
+# '자동 접속이 많아 프로그램 접속은 API로만'이라며 API 밖 주소(full_text)에 확인 화면을 띄웠다(12-08 00:06 Actions). govinfo robots.txt는
+# /content/를 막지 않는다. govinfo에 아직 없으면(게재 당일 등) 연방관보 주소로 한 번. 사전 공개본(public-inspection raw_text)은 연방관보에만 있다.
+FR_FULLTEXT = re.compile(r"^https://www\.federalregister\.gov/documents/full_text/text/(\d{4})/(\d{2})/(\d{2})/(\d{4}-\d{4,6})\.txt$")
+GOVINFO_HTML = "https://www.govinfo.gov/content/pkg/FR-{y}-{mo}-{d}/html/{no}.htm"
+
+
+def govinfo_of(url):
+    m = FR_FULLTEXT.match(str(url or ""))
+    return GOVINFO_HTML.format(y=m[1], mo=m[2], d=m[3], no=m[4]) if m else None
+
+
+def _get_once(url, params, get, headers, timeout):
     try:
         r = get(url, params=params or {}, headers=headers, timeout=timeout)
     except Exception as e:
         return None, type(e).__name__
     if r.status_code != 200:
         return None, f"HTTP {r.status_code}"
-    body = r.text if hasattr(r, "text") else r.content.decode("utf-8", "replace")
+    # 12-08: 사전 공개본 원문(text/plain, 문자셋 표시 없음)을 requests가 ISO-8859-1로 풀어 제목이 'TÃ¼rkiye'로 깨졌다 — UTF-8로 다시 푼다
+    raw, enc = getattr(r, "content", None), (getattr(r, "encoding", None) or "").lower()
+    body = None
+    if isinstance(raw, (bytes, bytearray)) and enc in ("", "iso-8859-1", "latin-1", "latin1"):
+        try:
+            body = bytes(raw).decode("utf-8")
+        except UnicodeDecodeError:
+            body = None
+    if body is None:
+        body = r.text if hasattr(r, "text") else r.content.decode("utf-8", "replace")
     if "unblock.federalregister.gov" in str(getattr(r, "url", "") or "") or ("federalregister.gov" in str(url) and FR_BLOCK.search(body[:3000])):
         return None, FR_BLOCK_ERR
     return body, None
+
+
+def unmojibake(t):
+    """UTF-8을 ISO-8859-1로 잘못 푼 글자('TÃ¼rkiye')를 되돌린다 — 저장된 사전 공개본 제목(12-08). 아니면 그대로."""
+    if not re.search(r"[ÃÂ][\x80-\xbf]", t or ""):
+        return t
+    try:
+        return t.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return t
+
+
+# 12-08: 한 실행 안에서 연방관보가 확인 화면을 띄우면 그 뒤 연방관보 API 밖 주소(사전 공개본 원문·govinfo에 없는 문서)는 부르지 않는다 —
+# 게재 문서는 govinfo로 계속 읽는다. federal_register()가 실행마다 되돌린다.
+FR_STATE = {"blocked": False}
+
+
+def get_text(url, *, params=None, get=None, headers=HEADERS, timeout=40):
+    if get is None:
+        import requests
+        get = requests.get
+    alt = govinfo_of(url) if not params else None
+    if alt:
+        body, _ = _get_once(alt, None, get, headers, timeout)
+        if body is not None and "FR Doc" in body[:8000]:
+            return body, None
+    if FR_STATE["blocked"] and "federalregister.gov" in str(url) and "/api/" not in str(url):
+        return None, FR_BLOCK_ERR
+    body, err = _get_once(url, params, get, headers, timeout)
+    if err == FR_BLOCK_ERR:
+        FR_STATE["blocked"] = True
+    return body, err
 
 
 def plain(raw):
@@ -272,6 +322,7 @@ def taric(now, seeds, previous, *, get=None, sleep=time.sleep):
 OMNIBUS = re.compile(r"Initiation of Antidumping and Countervailing Duty Administrative Reviews|Initiation of Five-Year \(Sunset\) Reviews|"
                      r"Notice of Receipt of Complaint|Notice of Institution of Investigation", re.I)
 BODY_BUDGET = 40
+STALE_BUDGET = 8   # 12-08: 세율 규칙(RATE_RULES)을 올린 뒤 저장된 고시 다시 읽기 — 실행당 이만큼만(관보 부담·자동 접속 확인 화면)
 
 
 def stage_of(title):
@@ -341,7 +392,7 @@ def _pair_bare_marks(lines):
             j += 1
         if j - i >= 2:
             k, texts = j, []
-            while k < len(lines) and not BARE_MARK.match(lines[k]) and not TOPIC_START.match(lines[k] + " "):
+            while k < len(lines) and not BARE_MARK.match(lines[k]) and not TOPIC_START.match(lines[k] + " ") and not re.match(r"Appendix\s+[IVX]+\b", lines[k]):
                 texts.append(lines[k])
                 k += 1
             if len(texts) == j - i:
@@ -360,7 +411,8 @@ def memo_topics(text):
     m = TOPICS_HEAD.search(text or "")
     if not m:
         return None
-    seg = re.split(r"\[FR Doc\.|BILLING CODE|\nAppendix I{1,3}\b", text[m.end(): m.end() + 8000])[0]
+    # 12-08: 사전 공개본은 'Appendix II' 앞에 빈칸이 붙어 와 목차 끝을 못 찾고 부록 II(비선정 업체 목록)까지 목차로 읽었다
+    seg = re.split(r"\[FR Doc\.|BILLING CODE|\n[ \t]*Appendix\s+(?:I{1,3}|IV|VI{0,3})\b", text[m.end(): m.end() + 8000])[0]
     items, cur = [], ""
     for ln in _pair_bare_marks([y for y in (re.sub(r"\s+", " ", x).strip() for x in seg.splitlines()) if y]):
         if not ln:
@@ -378,6 +430,9 @@ def memo_topics(text):
 
 def topic_flags(topics):
     """(beat-named topics, unusual topics) — word tests on the appendix text only."""
+    # 12-08: 저장된 목차에 다음 부록(비선정 업체 목록 등)이 섞였으면 'Appendix II…'가 든 항목부터 버린다(본문 다시 안 읽음)
+    cut = next((i for i, t in enumerate(topics) if re.search(r"\bAppendix\s+[IVX]+\b", t)), None)
+    topics = topics[:cut] if cut is not None else topics
     named = [t for t in topics if any(re.search(rx, t, re.I) for _, rx in BEAT_NAMES)]
     # 번호만 있는 항목('I.')은 목차 꼴이 깨진 것 — 흔치 않은 항목으로 세지 않는다(저장된 목차에도 바로 적용)
     unusual = [t for t in topics if re.match(r"(?:Comment \d|\d{1,2}\.|[A-Z]\.)", t) and not BARE_MARK.match(t.strip()) and not COMMON.search(t)]
@@ -627,9 +682,13 @@ def review_period(title):
     return m[-1].replace("–", "-") if m else None
 
 
+PRIOR_LATER = "실행당 읽기 한도 — 다음 실행에 이어 읽음"
+
+
 def prior_rates(row, dockets, *, get, sleep, budget):
-    """같은 사건(docket) 직전 판정의 세율: 최근 최종 판정 하나(그 사이 예비 판정이 있으면 그것도). (prior, 읽은 수, 오류)."""
-    used = 0
+    """같은 사건(docket) 직전 판정의 세율: 최근 최종 판정 하나(그 사이 예비 판정이 있으면 그것도). (prior, 읽은 수, 오류).
+    12-08: 읽기 한도에 걸려 끝까지 못 본 채 못 찾았으면 '못 찾음'으로 남기지 않고 (None, …, PRIOR_LATER) — 다음 실행에 다시 본다."""
+    used, stopped = 0, False
     for docket in dockets[:2]:
         params = [("conditions[docket_id]", docket), ("order", "newest"), ("per_page", "12")]
         for f in ("title", "publication_date", "html_url", "document_number", "raw_text_url"):
@@ -655,6 +714,7 @@ def prior_rates(row, dockets, *, get, sleep, budget):
             if (final and "final" in out) or (not final and ("prelim" in out or "final" in out)):
                 continue
             if used >= budget:
+                stopped = True
                 break
             used += 1
             body, err = get_text(d["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
@@ -680,7 +740,9 @@ def prior_rates(row, dockets, *, get, sleep, budget):
                 break
         if "final" in out or "prelim" in out:
             return out, used, None
-    return {"docket": dockets[0] if dockets else None, "none": True}, used, None
+        if stopped:
+            return None, used, PRIOR_LATER
+    return {"docket": dockets[0] if dockets else None, "none": True, "complete": True}, used, None
 
 
 def rate_change(row):
@@ -873,6 +935,8 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         return [], type(e).__name__, 0
     prev = {x["id"]: x for x in (previous or {}).get("federalRegister", []) if isinstance(x, dict) and x.get("id")}
     rows, budget, prior_budget, throttled = [], BODY_BUDGET, PRIOR_BUDGET, False
+    FR_STATE["blocked"] = False
+    stale_left = STALE_BUDGET
     block_seen = []   # 12-07: 호출 제한 대신 확인 화면(FR_BLOCK_ERR)으로 멈췄는지 — 공지 문구용
     listed = list(data.get("results") or [])
     pi_others = [] if third_query else None
@@ -914,12 +978,12 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         if x.get("pi"):
             kept = prev.get(f"fr:{x.get('document_number')}") or {}
             if kept.get("pi") and kept.get("title"):
-                title, x = kept["title"], {**x, "docket_ids": kept.get("dockets") or x.get("docket_ids")}
+                title, x = unmojibake(kept["title"]), {**x, "docket_ids": kept.get("dockets") or x.get("docket_ids")}
             elif budget > 0 and not throttled:
                 budget -= 1
                 pre, perr = get_text(x["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
                 sleep(0.5)
-                throttled = throttled or perr in ("HTTP 429", FR_BLOCK_ERR)
+                throttled = throttled or perr == "HTTP 429"   # 확인 화면은 연방관보 주소만 멈춘다(get_text) — 게재 문서는 govinfo로 계속
                 block_seen += [1] if perr == FR_BLOCK_ERR else []
                 if pre is None:
                     continue   # 이번에는 못 읽었다 — 다음 실행에 다시(줄을 만들지 않는다)
@@ -963,7 +1027,10 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         results = (in_title or is_third) and bool(RATE_TITLE.search(title))
         itc_vote = in_title and bool(ITC_TITLE.search(title)) and "International Trade Commission" in agency
         wants_memo = (in_title or is_third) and bool(re.search(r"Results|Determination", title)) and "memoTopics" not in row
-        wants_rates = results and ("rateTable" not in row or stale_rates)   # 세율 규칙 전에 읽은 고시도 한 번 다시 읽는다
+        # 세율 규칙 전에 읽은 고시도 한 번 다시 읽는다 — 12-08: 규칙을 올리면 저장된 고시를 한꺼번에 다시 읽어(실행당 본문 40건) 관보가 자동 접속
+        # 확인 화면을 띄웠다. 다시 읽기는 실행당 STALE_BUDGET건까지(새 고시는 그대로 BODY_BUDGET)
+        stale_now = stale_rates and stale_left > 0
+        wants_rates = results and ("rateTable" not in row or stale_now)
         # 정정 고시 규칙(11-15) 전에 읽어 둔 정정 고시도 한 번 다시 읽는다
         wants_fix = results and bool(CORRECTION.search(title)) and "correction" not in row and not (row.get("rateTable") or {}).get("rates")
         # 12-07: 다른 나라산 사건(출입처 해외 법인)의 판정 시한도 일정에 — 말레이시아 태양광 행정재심 최종 시한 등
@@ -975,11 +1042,13 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 budget -= 1
                 body, err = get_text(x["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
                 sleep(0.5)
-            if err in ("HTTP 429", FR_BLOCK_ERR):
+            if err == "HTTP 429":
                 throttled = True   # 관보가 호출을 막으면 이번 실행은 본문·직전 판정 읽기를 멈춘다(다음 실행에 이어 읽음)
-                block_seen += [1] if err == FR_BLOCK_ERR else []
+            block_seen += [1] if err == FR_BLOCK_ERR else []   # 확인 화면: 연방관보 주소만 멈춤(get_text), govinfo 읽기는 계속
+            if stale_now and "rateTable" in row:
+                stale_left -= 1
             if body is not None:
-                if stale_rates:
+                if stale_now:
                     row.pop("prior", None)
                 lines = text_lines(body)
                 if (in_title or is_third) and row.get("date"):
@@ -1005,7 +1074,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         if fix.get("fixes") and not (row.get("rateTable") or {}).get("correction") and dockets and prior_budget > 0 and not throttled:
             prior, used, perr = prior_rates(row, dockets, get=get, sleep=sleep, budget=prior_budget)
             prior_budget -= max(used, 1)
-            throttled = throttled or "429" in str(perr) or FR_BLOCK_ERR in str(perr)
+            throttled = throttled or "429" in str(perr)
             block_seen += [1] if FR_BLOCK_ERR in str(perr) else []
             base = (prior or {}).get("final")
             if base:
@@ -1017,20 +1086,23 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
             else:
                 row["priorError"] = perr or "정정 대상 판정을 찾지 못함"   # 다음 실행에 다시 본다
         table = row.get("rateTable") or {}
-        if (table.get("rates") or table.get("othersRate") is not None) and "prior" not in row and dockets and prior_budget > 0 and not throttled:
+        # 12-08: 읽기 한도에 걸려 '못 찾음'으로 남은 예전 줄(complete 표시 없음)은 한 번 다시 본다
+        retry_none = (row.get("prior") or {}).get("none") and not (row.get("prior") or {}).get("complete")
+        if (table.get("rates") or table.get("othersRate") is not None) and ("prior" not in row or retry_none) and dockets and prior_budget > 0 and not throttled:
             prior, used, perr = prior_rates(row, dockets, get=get, sleep=sleep, budget=prior_budget)
             prior_budget -= max(used, 1)
             if prior is not None:
                 row["prior"] = prior
+                row.pop("priorError", None)
             else:
                 row["priorError"] = perr   # 다음 실행에 다시 본다
-                throttled = throttled or "429" in str(perr) or FR_BLOCK_ERR in str(perr)
+                throttled = throttled or "429" in str(perr)
                 block_seen += [1] if FR_BLOCK_ERR in str(perr) else []
         if itc_vote and "itcOutcome" not in row and x.get("raw_text_url") and budget > 0 and not throttled:
             budget -= 1
             body, err = get_text(x["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
             sleep(0.5)
-            throttled = throttled or err in ("HTTP 429", FR_BLOCK_ERR)
+            throttled = throttled or err == "HTTP 429"
             block_seen += [1] if err == FR_BLOCK_ERR else []
             if body is not None:
                 row["itcOutcome"] = itc_outcome(text_lines(body), title) or {"phase": None, "korea": None, "quote": "", "dissent": []}
@@ -1051,8 +1123,13 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
     federal_register.pi_error = pi_err   # 사전 공개본만 못 읽은 것은 목록 실패가 아니다 — run()이 '일부'로 적는다
     federal_register.third = {**third_info, **({"error": third_err} if third_err else {}),
                               "checked": list(dict.fromkeys(third_checked))[-THIRD_CHECKED_MAX:]}
-    why = f"본문 {FR_BLOCK_ERR}(자동 접속으로 봄 — 넘지 않음)" if block_seen else "본문 HTTP 429(관보 호출 제한)"
-    return rows, (f"{why} — 이번 실행은 본문 읽기 멈춤, 다음 실행에 이어 읽음" if throttled else None), BODY_BUDGET - budget
+    if throttled:
+        why = "본문 HTTP 429(관보 호출 제한) — 이번 실행은 본문 읽기 멈춤, 다음 실행에 이어 읽음"
+    elif block_seen:
+        why = f"본문 {FR_BLOCK_ERR}(자동 접속으로 봄 — 넘지 않음) — 게재 문서 본문은 GPO govinfo 공식판으로 읽음, 사전 공개본 본문은 다음 실행에 이어 읽음"
+    else:
+        why = None
+    return rows, why, BODY_BUDGET - budget
 
 
 # ---------- 미국 판정 일정(11-20 기자 "다음업데이트 진행해") ----------

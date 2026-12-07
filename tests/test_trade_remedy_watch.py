@@ -1033,6 +1033,93 @@ Companies for which the Administrative Review is Rescinded
 """
 
 
+class GovinfoAfterBlock(unittest.TestCase):
+    def test_published_bodies_keep_coming_from_govinfo_after_federal_register_block_12_08(self):
+        a = "https://www.federalregister.gov/documents/full_text/text/2026/10/07/2026-10001.txt"
+        b = "https://www.federalregister.gov/documents/full_text/text/2026/10/08/2026-20698.txt"
+        blocked = "Federal Register :: Request Access\nYour request has been flagged as potentially automated."
+        calls = []
+
+        class Page:
+            def __init__(self, text, url):
+                self.status_code, self.text, self.url = 200, text, url
+
+        def get(url, params=None, headers=None, timeout=None):
+            calls.append(url)
+            if url == w.FR_API:
+                p = dict(params or [])
+                if "conditions[docket_id]" in p:
+                    return R(body={"results": []})
+                return R(body={"results": [
+                    {"title": CORE_AD_TITLE.replace("Corrosion-Resistant", "Cold-Rolled"), "publication_date": "2026-10-07", "document_number": "2026-10001",
+                     "html_url": "https://a", "raw_text_url": a, "agencies": [{"name": "International Trade Administration"}]},
+                    {"title": CORE_AD_TITLE, "publication_date": "2026-10-08", "document_number": "2026-20698", "html_url": "https://b", "raw_text_url": b,
+                     "agencies": [{"name": "International Trade Administration"}], "docket_ids": ["A-580-878"]}]})
+            if url == w.govinfo_of(b):
+                return R(text="[FR Doc No: 2026-20698]\n" + CORE_AD_PRELIM)
+            if url == w.govinfo_of(a):
+                return R(404)                                                        # govinfo에 아직 없음 → 연방관보 → 확인 화면
+            if "federalregister.gov" in url:
+                return Page(blocked, "https://unblock.federalregister.gov/")
+            return R(404)
+        try:
+            rows, err, _ = w.federal_register(NOW, None, get=get, sleep=lambda s: None)
+        finally:
+            blocked_after, w.FR_STATE["blocked"] = w.FR_STATE["blocked"], False
+        self.assertTrue(blocked_after)
+        row = next(x for x in rows if x["id"] == "fr:2026-20698")
+        self.assertEqual(row["rateTable"]["rates"]["KG스틸"]["rate"], 23.4)            # 확인 화면 뒤에도 govinfo 본문은 읽었다
+        self.assertIn("GPO govinfo 공식판으로 읽음", err)
+        self.assertEqual([u for u in calls if "federalregister.gov/documents" in u], [a])   # 연방관보 본문 주소는 한 번만(그 뒤엔 안 부름)
+
+
+class TextDecoding(unittest.TestCase):
+    def setUp(self):
+        w.FR_STATE["blocked"] = False
+
+    def test_plain_text_without_charset_is_read_as_utf8_12_08(self):
+        class Raw:
+            status_code, encoding, url = 200, "ISO-8859-1", "https://www.federalregister.gov/public-inspection/raw_text/202/624/861.txt"
+            content = "Welded Line Pipe from the Republic of Korea and the Republic of Türkiye".encode("utf-8")
+            text = content.decode("latin-1")
+        self.assertEqual(w.get_text(Raw.url, get=lambda *a, **k: Raw())[0], "Welded Line Pipe from the Republic of Korea and the Republic of Türkiye")
+        self.assertEqual(w.unmojibake("Republic of TÃ¼rkiye: Continuation"), "Republic of Türkiye: Continuation")   # 저장된 제목
+        self.assertEqual(w.unmojibake("Certain Steel Nails"), "Certain Steel Nails")
+
+
+class GovinfoBodies(unittest.TestCase):
+    """12-08: 게재된 관보 문서 본문은 GPO govinfo 공식판에서 먼저 — 연방관보 API 밖 주소에 확인 화면이 떴다."""
+    FR = "https://www.federalregister.gov/documents/full_text/text/2026/09/24/2026-19529.txt"
+    GI = "https://www.govinfo.gov/content/pkg/FR-2026-09-24/html/2026-19529.htm"
+
+    def setUp(self):
+        w.FR_STATE["blocked"] = False   # 한 실행 안의 상태 — 시험끼리 섞이지 않게
+
+    def test_published_body_comes_from_govinfo_then_federal_register_12_08(self):
+        self.assertEqual(w.govinfo_of(self.FR), self.GI)
+        self.assertIsNone(w.govinfo_of("https://www.federalregister.gov/public-inspection/raw_text/202/624/848.txt"))   # 사전 공개본은 관보에만
+        calls = []
+
+        def ok(url, params=None, headers=None, timeout=None):
+            calls.append(url)
+            return R(text="<html><body><pre>[FR Doc No: 2026-19529] Final Results</pre></body></html>") if url == self.GI else R(500)
+        self.assertEqual(w.get_text(self.FR, get=ok)[0][:30], "<html><body><pre>[FR Doc No: 2")
+        self.assertEqual(calls, [self.GI])                                              # 연방관보는 안 부른다
+        calls.clear()
+
+        def missing(url, params=None, headers=None, timeout=None):
+            calls.append(url)
+            return R(404) if url == self.GI else R(text="[FR Doc 2026-19529] body")
+        self.assertEqual(w.get_text(self.FR, get=missing), ("[FR Doc 2026-19529] body", None))
+        self.assertEqual(calls, [self.GI, self.FR])                                     # govinfo에 아직 없으면 연방관보 한 번
+        calls.clear()
+
+        def odd(url, params=None, headers=None, timeout=None):
+            calls.append(url)
+            return R(text="<html>Page not found</html>") if url == self.GI else R(text="[FR Doc 2026-19529] body")
+        self.assertEqual(w.get_text(self.FR, get=odd)[0], "[FR Doc 2026-19529] body")  # govinfo 응답에 관보 문서 표지가 없으면 쓰지 않는다
+
+
 class PiColumnRates(unittest.TestCase):
     def test_vertical_table_in_public_inspection_text_12_07(self):
         self.assertEqual(w.rate_rows(PI_OCTG), [])                                    # 점선 줄 없음 — 예전에는 여기서 끝
@@ -1087,6 +1174,7 @@ class PiColumnRates(unittest.TestCase):
         doc = w.run({"pages": [], "taricSeeds": []}, now=NOW, previous={"federalRegister": [stored]}, get=get, sleep=lambda s: None)
         fr_check = next(c for c in doc["checks"] if c["source"] == "미국 관보")
         self.assertEqual(fr_check["status"], "partial")
+        w.FR_STATE["blocked"] = False   # 한 실행 안의 상태 — 뒤 시험에 남기지 않는다
 
 
 OCTG_FINAL_2324 = """[A-580-870]
@@ -1132,6 +1220,21 @@ class PriorCorrection(unittest.TestCase):
         # 다른 재심 기간의 정정은 입히지 않는다
         prior2, _, _ = w.prior_rates(row, ["A-580-870"], get=self.fake(title.replace("2023-2024", "2022-2023")), sleep=lambda s: None, budget=6)
         self.assertEqual((prior2["final"]["othersRate"], prior2["final"]["rates"]["현대제철"], "corrected" in prior2["final"]), (19.87, 19.87, False))
+
+    def test_budget_stop_is_not_recorded_as_not_found_12_08(self):
+        row = {"id": "fr:2026-24848", "date": "2026-12-08"}
+        title = "Certain Oil Country Tubular Goods From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024; Correction"
+        self.assertEqual(w.prior_rates(row, ["A-580-870"], get=self.fake(title), sleep=lambda s: None, budget=1), (None, 1, w.PRIOR_LATER))
+        none, used, err = w.prior_rates(row, ["A-580-999"], get=lambda *a, **k: R(body={"results": []}), sleep=lambda s: None, budget=6)
+        self.assertEqual((none, used, err), ({"docket": "A-580-999", "none": True, "complete": True}, 0, None))
+
+    def test_appendix_with_leading_spaces_ends_the_topic_list_12_08(self):
+        pi = ("Appendix I\nList of Topics Discussed in the Preliminary Decision Memorandum\nI.\nII.\nIII.\n\nSummary\nParticular Market Situation\nRecommendation\n\n"
+              "      Appendix II\nReview-Specific Rate Applicable to Companies Not Selected for Individual Review\n1. AJU Besteel Co., Ltd.\n2. Husteel Co., Ltd.\n")
+        self.assertEqual(w.memo_topics(pi), ["II. Particular Market Situation"])
+        stored = ["Summary Background Recommendation Appendix II Review-Specific Rate Applicable to Companies Not Selected for Individual Review",
+                  "1. AJU Besteel Co., Ltd.", "2. Husteel Co., Ltd."]
+        self.assertEqual(w.topic_flags(stored), ([], []))                                # 12-08 화면: '"1. AJU Besteel Co., Ltd." 외 5'
 
     def test_public_inspection_topic_list_is_paired_12_07(self):
         pi = ("Appendix I\nList of Topics Discussed in the Preliminary Decision Memorandum\nI.\nII.\nIII.\n\nSummary\nParticular Market Situation\nRecommendation\n"
@@ -1211,6 +1314,32 @@ class DutyRates(unittest.TestCase):
         again[0]["rateTable"].pop("v")   # 예전 규칙으로 저장된 세율은 다시 읽는다(직전 판정도)
         third, _, read3 = w.federal_register(NOW, {"federalRegister": again}, get=self.fr_get(docs, bodies, calls), sleep=lambda s: None)
         self.assertEqual((read3, third[0]["rateTable"]["v"], third[0]["prior"]["final"]["id"]), (1, w.RATE_RULES, "fr:2026-09691"))
+
+    def test_old_not_found_is_retried_once_and_stale_rereads_are_capped_12_08(self):
+        docs = {"A-580-878": [
+            {"title": CORE_AD_TITLE, "publication_date": "2026-10-08", "document_number": "2026-20698", "raw_text_url": "https://x/full_text/2026-20698.txt"},
+            {"title": "Certain Corrosion-Resistant Steel Products From the Republic of Korea: Final Results and Rescission, in Part, of Antidumping Duty Administrative Review; 2023-2024",
+             "publication_date": "2026-05-14", "document_number": "2026-09691", "html_url": "https://www.federalregister.gov/d/2026-09691", "raw_text_url": "https://x/full_text/2026-09691.txt"}]}
+        bodies = {"2026-20698": CORE_AD_PRELIM, "2026-09691": CORE_AD_FINAL}
+        calls = []
+        rows, _, _ = w.federal_register(NOW, None, get=self.fr_get(docs, bodies, calls), sleep=lambda s: None)
+        old = {**rows[0], "prior": {"docket": "A-580-878", "none": True}}                # 읽기 한도로 '못 찾음'이 된 예전 줄
+        again, _, _ = w.federal_register(NOW, {"federalRegister": [old]}, get=self.fr_get(docs, bodies, calls), sleep=lambda s: None)
+        self.assertEqual(again[0]["prior"]["final"]["id"], "fr:2026-09691")
+        done = {**rows[0], "prior": {"docket": "A-580-878", "none": True, "complete": True}}
+        n = len(calls)
+        kept, _, _ = w.federal_register(NOW, {"federalRegister": [done]}, get=self.fr_get(docs, bodies, calls), sleep=lambda s: None)
+        self.assertEqual((kept[0]["prior"], len(calls) - n), (done["prior"], 1))       # 끝까지 보고 못 찾은 것은 다시 안 본다(목록 한 번뿐)
+        # 세율 규칙을 올린 뒤 저장 고시 다시 읽기는 실행당 STALE_BUDGET건까지
+        stale = {**rows[0], "rateTable": {**rows[0]["rateTable"], "v": 0}}
+        real = w.STALE_BUDGET
+        try:
+            w.STALE_BUDGET = 0
+            n = len(calls)
+            same, _, read = w.federal_register(NOW, {"federalRegister": [stale]}, get=self.fr_get(docs, bodies, calls), sleep=lambda s: None)
+            self.assertEqual((read, same[0]["rateTable"]["v"], len(calls) - n), (0, 0, 1))
+        finally:
+            w.STALE_BUDGET = real
 
     def test_correction_notice_takes_names_and_rates_from_the_corrected_final(self):
         # 실제 문서(11-15 확인): 유정용 강관 2023-2024 최종(91 FR 60583, 9-24) → 정정(91 FR 73528, 게재 11-16, 사전 공개 11-13 08:45)
