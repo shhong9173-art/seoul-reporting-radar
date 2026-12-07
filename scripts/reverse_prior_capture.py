@@ -23,7 +23,9 @@ KST = dt.timezone(dt.timedelta(hours=9))
 SCHEMA = "reverse_check/v1"
 WINDOW_DAYS = 30
 LOOKBACK_DAYS = 60   # how far before an article a radar item can count
-NEW_FEEDS = ["jp-trade-remedy", "eu-trade-defence", "uk-trade-notices", "th-trade-remedy", "ieps-permits", "kr-report-notes", "assembly-minutes", "procurement-sanctions", "nbim-votes"]
+NEW_FEEDS = ["jp-trade-remedy", "eu-trade-defence", "uk-trade-notices", "th-trade-remedy", "ieps-permits", "kr-report-notes", "assembly-minutes", "procurement-sanctions", "nbim-votes",
+             # 12-07: 중국 무역구제 공고(이벤트 모양이 같다)
+             "cn-trade-remedy"]
 FEEDS = ["us-litigation", "partner-filings", "trade-remedy", "kr-official", "kr-signals", "us-comments", "page-watch",
          "trademarks", "assembly-bills", "us-recalls", "scoop-screen", "us-epa", "kr-fuel", "overseas-awards",
          "kr-insolvency", "kr-energy", "kr-building", "overseas-registry", "kr-local", "kr-workforce", "kr-stacks",
@@ -33,7 +35,9 @@ FEEDS = ["us-litigation", "partner-filings", "trade-remedy", "kr-official", "kr-
          "governance",
          # 11-22: 11-15 뒤 더한 감시(이벤트 모양이 같다). 11-21 22:12 토요경제 [단독] 「LG화학, 日 BPA 반덤핑관세 대상 제외…금호피앤비 7% 권고」를
          # 레이더가 11-20 일본 특수관세부회 자료(A·11-21 18:43 즉시 알림)로 먼저 잡았는데, 일본 무역구제 감시를 안 읽어 '같은 회사 항목만'으로 셌다
-         *NEW_FEEDS]
+         *NEW_FEEDS,
+         # 12-07: 미국 로비 공개(LDA) — 12-03 경쟁지 단독 「현대차, 美 워싱턴 로비 등록 주체 추가」의 원천(항목 모양이 달라 따로 읽는다)
+         "us-lobbying"]
 LABEL = {"us-litigation": "미국 소송·판결", "partner-filings": "해외 파트너 공시", "trade-remedy": "무역구제·미국 관보",
          "kr-official": "공장등록·관보", "kr-signals": "공정위·한전·산업부", "us-comments": "미 연방 의견서", "page-watch": "해외 공식 페이지",
          "trademarks": "상표 출원", "assembly-bills": "국회 법안", "us-recalls": "미국 리콜", "scoop-screen": "단독 후보 심사",
@@ -43,7 +47,7 @@ LABEL = {"us-litigation": "미국 소송·판결", "partner-filings": "해외 �
          "us-osha": "미국 OSHA 점검·위반", "us-state-env": "미국 주 환경 허가·공고", "kr-labor": "노동위 회의", "india-filings": "인도 법인 공시",
          "dart-counterparty": "타사 공시 속 출입처", "union-notices": "노조 성명·보도자료", "council-minutes": "지방의회 회의록",
          "jp-trade-remedy": "일본 무역구제 공고", "eu-trade-defence": "EU 관보 무역구제", "uk-trade-notices": "영국 무역구제 고시",
-         "th-trade-remedy": "태국 무역구제 공고", "ieps-permits": "통합환경허가 공개", "kr-report-notes": "정기보고서 숨은 대목", "assembly-minutes": "국회 회의록", "procurement-sanctions": "나라장터 부정당제재", "nbim-votes": "노르웨이 국부펀드 의결권",
+         "th-trade-remedy": "태국 무역구제 공고", "cn-trade-remedy": "중국 무역구제 공고", "us-lobbying": "미국 로비 공개(LDA)", "ieps-permits": "통합환경허가 공개", "kr-report-notes": "정기보고서 숨은 대목", "assembly-minutes": "국회 회의록", "procurement-sanctions": "나라장터 부정당제재", "nbim-votes": "노르웨이 국부펀드 의결권",
          "governance": "지분·자사주 변동", "ktc": "국내 무역위원회", "us-tsbs": "미국 제조사 통신", "kr-free-repair": "국내 무상점검·수리"}
 # Group-level names: an article about 포스코 and a radar item about 포스코홀딩스 concern the same group.
 GROUP = {"한국타이어앤테크놀로지": "한국타이어", "S-Oil": "S-OIL", "현대자동차": "현대차", "제네시스": "현대차", "현대차(제네시스)": "현대차", "포스코홀딩스": "포스코", "엘에스일렉트릭": "LS일렉트릭",
@@ -136,7 +140,10 @@ SPECIFICS = [("강관", r"강관", r"\bpipe|tube|tubular"), ("후판", r"후판"
              # 11-27: 「[단독] 제네시스, 엔진오일 6회 무상교환이라더니…」 ↔ 미국 제조사 통신 26-EM-019G 'higher-than-expected engine oil consumption'
              ("엔진오일", r"엔진\s*오일|오일\s*소모", r"engine oil|oil consumption|엔진\s*오일"),
              # 12-06: 우회수출 판정 기사 ↔ 미국 관보 'Circumvention' 결정(같은 사건 쟁점)
-             ("우회수출", r"우회\s*(?:수출|덤핑|판정|조사|수입)", r"circumvent|우회\s*(?:수출|덤핑|판정|조사)")]
+             ("우회수출", r"우회\s*(?:수출|덤핑|판정|조사|수입)", r"circumvent|우회\s*(?:수출|덤핑|판정|조사)"),
+             # 12-07: 미국 로비 공개(LDA) 항목 — '로비'는 흔한 낱말(건물 로비)이라 빼 두었고, 미국 대관 로비는 신고 종류·쟁점(영문)으로 잇는다
+             ("로비 등록", r"로비\s*(?:등록|계약|업체|회사|법인|주체|자금|비용|지출)|로비스트", r"LD-[12]\b|lobbying disclosure|로비 공개\(LDA\)"),
+             ("커넥티드카", r"커넥티드\s*카", r"connected vehicle")]
 SPECIFIC_RX = [(name, re.compile(ko), re.compile(en, re.I)) for name, ko, en in SPECIFICS]
 # 회사 이름 속 품목 낱말은 사건 낱말이 아니다(11-09: 기사 'LS전선'의 전선 ↔ 항목 'LS Cable & System'의 cable로 '먼저'가 됨).
 # 기사 쪽은 그 기사의 회사 이름을 지운 제목, 항목 쪽은 아래 영문 회사 이름을 지운 글로 품목을 맞춘다.
@@ -573,6 +580,14 @@ def _governance(d, add):
                 x.get("date"), x.get("url")))
 
 
+def _lobbying(d, add):
+    """미국 로비 공개(LDA): 정정(C)은 빼고 등록·분기 보고·종료. 기사 낱말('로비'·'등록')로 찾게 붙인다."""
+    for x in d.get("items") or []:
+        if x.get("tier") not in ("A", "B"):
+            continue
+        add(mem("us-lobbying", x.get("id"), [x.get("company")], f"{x.get('kind') or ''} 로비 미국 {x.get('text') or ''}", x.get("firstSeen"), x.get("url")))
+
+
 def _clues(d, add):
     for x in d.get("items") or []:
         add(mem("clues", x.get("id"), x.get("companies") or [], x.get("title"), x.get("firstSeen") or x.get("published"), x.get("url"),
@@ -585,7 +600,7 @@ ADAPTERS = [("us-litigation", _litigation), ("partner-filings", _partners), ("tr
             ("overseas-awards", _awards),
             ("us-recalls", _investigations), ("kr-insolvency", _insolvency), ("kr-energy", _energy), ("kr-building", _building),
             ("overseas-registry", _registry), ("kr-local", _local), ("kr-workforce", _workforce), ("kr-stacks", _stacks), ("clues", _clues),
-            ("governance", _governance), *[(f, _events_of(f)) for f in ("us-osha", "us-state-env", "kr-labor", "india-filings", "dart-counterparty", "union-notices", "council-minutes", *NEW_FEEDS)]]
+            ("governance", _governance), ("us-lobbying", _lobbying), *[(f, _events_of(f)) for f in ("us-osha", "us-state-env", "kr-labor", "india-filings", "dart-counterparty", "union-notices", "council-minutes", *NEW_FEEDS)]]
 
 
 # 기사 제목 숫자 ↔ 레이더 글 숫자(11-09) — 보도 대조와 같은 규칙이라 title_numbers에 둔다
