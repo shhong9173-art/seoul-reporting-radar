@@ -1719,6 +1719,10 @@ def main():
     emit(f"::notice title=trade-remedy-tra::영국 TRA 공개기록 한국산 조사 {len(tr.get('cases', []))} · 문서 줄 {tchk.get('returned', 0)} · 이번에 새로 본 문서 {tchk.get('newDocs', 0)}"
           f" · 제출 페이지 {tchk.get('pagesRead', 0)} · PDF {tchk.get('pdfsRead', 0)} · 이번 이벤트 {len(trev)}(A {sum(1 for e in trev if e.get('tier') == 'A')}·B {sum(1 for e in trev if e.get('tier') == 'B')})"
           f" · 본문 못 읽음 {sum(1 for d in tr.get('docs', []) if d.get('pdfError'))} · 읽기 대기 {sum(1 for d in tr.get('docs', []) if d.get('detail') == 'pending')}"
+          # 12-07 다른 나라산 조사(출입처 해외 법인 당사자) — 건수만
+          f" · 다른 나라산 출입 업종 진행 조사 {(tr.get('third') or {}).get('pool', 0)}곳 중 확인 {len((tr.get('third') or {}).get('checked') or {})}"
+          f" · 출입처 당사자로 지켜봄 {len((tr.get('third') or {}).get('watch') or [])}"
+          + (f"({(tr.get('third') or {}).get('error')})" if (tr.get('third') or {}).get('error') else "") +
           f" · 저장 문서 전체 {len(json.dumps(doc, ensure_ascii=False)) // 1000}천 자(한도 2,000천 자)")
     ki = doc.get("kita") or {}
     kiev = [e for e in doc["events"] if e.get("pageId") == "kita" and e["detectedAt"] == doc["generatedAt"]]
