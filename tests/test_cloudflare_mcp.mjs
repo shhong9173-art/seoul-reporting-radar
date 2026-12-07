@@ -1220,6 +1220,22 @@ test('해외 무역구제 조사 개시(12-07): 대만 한국·중국산 냉연 
   assert.deepEqual(lineDates('115.12.7 · 2026-11-02 · 31/10/2026 · 10/31/2026'), ['2026-12-07', '2026-11-02', '2026-10-31', '2026-10-31']);
 });
 
+test('대만 반덤핑 조사 일정(12-07): 사건 표의 한국 개시 줄 → 경제부 산업피해 예비 판정(개시+40일)·재정부 덤핑 예비 판정 최대(+110일) 추정, 판정·부과 줄이 있으면 뺀다', async () => {
+  const opts = PRIVATE();
+  const now = '2026-12-07T21:00:00+09:00';
+  const lines = { '近年調查案件-反傾銷稅案 特定冷軋扁軋鋼品 — 韓國 中國大陸 115.12.7 自即日起進行調查 台財關字第1151032545號公告': null,
+    '近年調查案件-反傾銷稅案 冷軋扁軋非方向性電磁鋼品 — 韓國 中國大陸 115.10.20 自即日起進行調查': null,
+    '近年調查案件-反傾銷稅案 冷軋扁軋非方向性電磁鋼品 — 韓國 中國大陸 115.11.30 傾銷初步調查認定': null };
+  const doc = { schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [{ source: '대만 관무서', status: 'ok' }], events: [],
+    pages: [{ id: 'tw-ad-cases', label: '대만 관무서 반덤핑 조사 사건(近年調查案件)', country: '대만', status: 'ok', url: 'https://web.customs.gov.tw/singlehtml/717?cntId=cus1_79267_717', lines }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('trade_remedies', { section: 'ahead', days: 120 }, { ...opts, now: new Date('2026-12-07T12:00:00Z') })).text;
+  assert.match(t, /- ~2027-01-16 · 대만 재정부·경제부 · 경제부 산업피해 예비 판정 시한\(추정 — 재정부 통지 다음 날부터 40일, 통지를 개시 날로 봄\) · 特定冷軋扁軋鋼品\(냉연\) — 한국산 반덤핑 조사\(개시 2026-12-07\)/);
+  assert.match(t, /- ~2027-03-27 · 대만 재정부·경제부 · 재정부 덤핑 예비 판정·잠정 관세 결정 최대/);
+  assert.doesNotMatch(t, /電磁鋼品[^\n]*한국산 반덤핑 조사/);                       // 예비 판정 줄이 이미 있는 사건은 뺀다
+  assert.match(t, /대만 관무서 사건 표의 개시일\+규정/);
+});
+
 test('page_changes: a redirected page is not a failure, moved/opened are events, old changes of a redirected address are C', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -9333,7 +9349,7 @@ test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기�
 
   const t = (await call('trade_remedies', { section: 'ahead', days: 400 }, opts)).text;
   assert.match(t, /^다가오는 해외 판정 일정 — 앞으로 400일 · /);
-  assert.match(t, /미국 관보\(상무부·ITC 고시에 적힌 날짜, 행정재심 예비 결과는 법정 시한, 원심 ITC 최종 판정은 상무부 최종\+45일 법정 최대치\)·EDIS 새 청원 접수일\+법정 시한, 영국 TRA 사건 예정표\(구속력 없음\), 인도 DGTR 개시일\+규칙\(Rule 17·23\)\. 우회 조사는 계산 안 함/);
+  assert.match(t, /미국 관보\(상무부·ITC 고시에 적힌 날짜, 행정재심 예비 결과는 법정 시한, 원심 ITC 최종 판정은 상무부 최종\+45일 법정 최대치\)·EDIS 새 청원 접수일\+법정 시한, 영국 TRA 사건 예정표\(구속력 없음\), 인도 DGTR 개시일\+규칙\(Rule 17·23\), 대만 관무서 사건 표의 개시일\+규정\(경제부 40일·재정부 70일 — 추정\)\. 우회 조사는 계산 안 함/);
   assert.match(t, /- 2027-03-02 · 미국 상무부 · 최종 판정·결과 시한\(법정 — 연장 최대 180일\) · Large Power Transformers From the Republic of Korea \(2024-2025\) · Preliminary Results of Antidumping Duty Administrative Review\(관보 2026-11-02\) · 출입처 HD현대일렉트릭·LS일렉트릭\(관보 본문 속 출입처 이름\)\n   근거: 법정 시한\(게재일\+120일, 연장 최대 180일\) — "19 U\.S\.C\. 1675\(a\)\(3\)\(A\)/);
   assert.match(t, /- 2026-12-30 · 미국 상무부 · 최종 판정·결과 시한 · Thermal Paper[^\n]* \(출입 업종 품목 아님\)/);
   assert.match(t, /- ~2027-04-01 · 영국 TRA · 필수사실 고지\(SEF\) 공개 — 예정표 'April 2027'\(달 단위\) · AD0092/);

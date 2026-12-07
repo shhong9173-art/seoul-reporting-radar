@@ -204,6 +204,34 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
       title: `${prod ? prod.slice(0, 70) : String(e.url).split('/').pop().slice(0, 70)} (개시 ${c.initiated})`, who: beatNames,
       whoNote: beatNames.length ? '이해관계자 명단 속 출입처 영문 이름' : '', basis: `인도 반덤핑 규칙 ${DGTR_RULE[kind]} · 개시일은 DGTR 사건 페이지 표기`, url: e.url });
   }
+  // 대만 — 관무서 반덤핑 사건 표(近年調查案件)의 한국 줄(12-07 한국·중국산 냉연 개시, 중국강철 신청). 조사 개시 줄(進行調查)이 있고 같은 사건에
+  // 그 뒤 판정·부과 줄(初步·最後·課徵)이 아직 없으면: 경제부 산업피해 예비 판정 = 재정부 통지 다음 날부터 40일 안(平衡稅及反傾銷稅課徵實施辦法
+  // 제12조 — 통지를 개시 날로 보고 개시+40일로 추정), 그 뒤 재정부 덤핑 예비 판정·잠정 관세 결정 = 경제부 통지 다음 날부터 70일 안(최대 개시+110일 추정)
+  const twPage = (tr.pages ?? []).find((p) => p?.id === 'tw-ad-cases');
+  const twCases = new Map();
+  for (const line of Object.keys(twPage?.lines ?? {})) {
+    const m = /^(?:近年調查案件-?\S*\s+)?(.+?)\s+—\s+(.+)$/.exec(line);
+    if (!m || !/韓國|南韓/.test(m[2])) continue;
+    const roc = /(?<![\d.])(1[01]\d)\.(\d{1,2})\.(\d{1,2})(?![\d.])/.exec(m[2]);
+    const day = roc ? `${Number(roc[1]) + 1911}-${roc[2].padStart(2, '0')}-${roc[3].padStart(2, '0')}` : null;
+    const c = twCases.get(m[1]) ?? { product: m[1], init: null, later: false, url: twPage?.lines?.[line] || twPage?.url || '' };
+    if (/進行調查|展開調查/.test(m[2]) && !/不進行調查/.test(m[2]) && day) c.init = day > (c.init ?? '') ? day : c.init;
+    else if (/初步|最後|課徵|終止|不課徵/.test(m[2])) c.later = true;
+    twCases.set(m[1], c);
+  }
+  for (const c of twCases.values()) {
+    if (!c.init || c.later || c.init < addDays(today, -150)) continue;
+    const prod = foreignGloss('tw-ad-cases', c.product).replace(/^대만 중국어 낱말 풀이:\s*/, '').replace(/\s*\(번역 아님.*$/, '');
+    const base = { country: '대만', agency: '재정부·경제부', src: 'tw', beat: /냉연|열연|도금|스테인리스|전기강판|강판|탄소강|철강/.test(prod), who: [], whoNote: '',
+      title: `${c.product}${prod ? `(${prod})` : ''} — 한국산 반덤핑 조사(개시 ${c.init})`, url: c.url ? (c.url.startsWith('http') ? c.url : 'https://web.customs.gov.tw/singlehtml/717?cntId=cus1_79267_717') : '' };
+    const steps = [
+      { date: addDays(c.init, 40), approx: true, what: '경제부 산업피해 예비 판정 시한(추정 — 재정부 통지 다음 날부터 40일, 통지를 개시 날로 봄)',
+        basis: '平衡稅及反傾銷稅課徵實施辦法 제12조 · 개시일은 관무서 사건 표의 민국 연도 날짜' },
+      { date: addDays(c.init, 110), approx: true, what: '재정부 덤핑 예비 판정·잠정 관세 결정 최대(추정 — 경제부가 피해를 인정해 통지한 다음 날부터 70일, 경제부가 40일을 다 쓸 때)',
+        basis: '平衡稅及反傾銷稅課徵實施辦法(재정부 70일) · 경제부 통지가 빠르면 앞당겨짐 · 기한 연장 공고로 늦어질 수 있음' },
+    ];
+    for (const st of steps) if (inWin(st.date)) out.push({ ...base, ...st });
+  }
   // 태국 — 재심 중 담보(징수) 끝 날짜(사건 쪽 표기). 11-15 다른 매체 단독(석도·크롬도금 재심, KG스틸)이 '최장 2027-11-12까지'로 쓴 날짜
   for (const x of docs?.['th-trade-remedy']?.cases ?? []) {
     if (!x?.read || !inWin(x.dutyTo) || !/ทบทวน/.test(x.status ?? '')) continue;
