@@ -654,8 +654,9 @@ def pi_newest(res):
     return max(times) if times else None
 
 
-def pi_documents(get, have, now=None, sleep=None):
-    """사전 공개본 가운데 무역 기관 문서이고 줄인 제목에 Korea가 든 것(문서 API에 아직 없는 번호만) → (문서 API와 같은 꼴의 줄, 오류)."""
+def pi_documents(get, have, now=None, sleep=None, others=None):
+    """사전 공개본 가운데 무역 기관 문서이고 줄인 제목에 Korea가 든 것(문서 API에 아직 없는 번호만) → (문서 API와 같은 꼴의 줄, 오류).
+    others(목록)를 주면 줄인 제목에 Korea가 없는 상무부(ITA) 문서도 같은 꼴로 담는다(다른 나라산 사건 — 본문의 출입처 해외 법인, 12-07)."""
     due = pi_regular_due(now) if now and sleep else None
     for attempt in range(PI_RETRIES + 1):
         try:
@@ -676,7 +677,14 @@ def pi_documents(get, have, now=None, sleep=None):
         no = x.get("document_number")
         slugs = {a.get("slug") for a in x.get("agencies") or [] if isinstance(a, dict)}
         toc = x.get("toc_doc") or x.get("title") or ""
-        if not no or no in have or not (slugs & PI_AGENCIES) or not re.search(r"korea", toc, re.I) or not x.get("raw_text_url"):
+        if not no or no in have or not (slugs & PI_AGENCIES) or not x.get("raw_text_url"):
+            continue
+        if not re.search(r"korea", toc, re.I):
+            # 다른 나라산 사건 후보: 상무부 문서만(ITC 337 특허 문서·연례 재심 개시 묶음 고시는 뺀다)
+            if others is not None and "international-trade-administration" in slugs and not OMNIBUS.search(toc) and not is_337(toc):
+                others.append({"title": toc, "publication_date": x.get("publication_date"), "html_url": x.get("html_url"), "document_number": no,
+                               "agencies": x.get("agencies") or [], "raw_text_url": x["raw_text_url"], "docket_ids": x.get("docket_numbers") or [],
+                               "pi": True, "filed_at": x.get("filed_at")})
             continue
         out.append({"title": toc, "publication_date": x.get("publication_date"), "html_url": x.get("html_url"), "document_number": no,
                     "agencies": x.get("agencies") or [], "raw_text_url": x["raw_text_url"], "docket_ids": x.get("docket_numbers") or [],
@@ -696,6 +704,9 @@ THIRD_NAMES = ("POSCO", "Hyundai Steel", "SeAH Steel", "Dongkuk", "Kumho Tire", 
 THIRD_TERM = " | ".join(f'"{n}"' for n in THIRD_NAMES)
 THIRD_LATE_DAYS = 14
 THIRD_CHECKED_MAX = 400
+# 12-07: 다른 나라산 사건도 관보 사전 공개본(게재 전 영업일 08:45 미 동부)에서 — 12-03 열연 예비 판정은 사전 공개 뒤 2시간 반 만에 경쟁지 단독이 났다.
+# 줄인 제목에 Korea가 없는 상무부 사전 공개본은 본문에 출입처 영문 이름이 있을 때만 남긴다(실행마다 THIRD_PI_BUDGET건, 이름 없던 번호는 기억해 다시 안 읽음)
+THIRD_PI_BUDGET = 6
 
 
 def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_query=False):
@@ -722,7 +733,8 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
     prev = {x["id"]: x for x in (previous or {}).get("federalRegister", []) if isinstance(x, dict) and x.get("id")}
     rows, budget, prior_budget, throttled = [], BODY_BUDGET, PRIOR_BUDGET, False
     listed = list(data.get("results") or [])
-    early, pi_err = pi_documents(get, {x.get("document_number") for x in listed}, now=now, sleep=sleep)
+    pi_others = [] if third_query else None
+    early, pi_err = pi_documents(get, {x.get("document_number") for x in listed}, now=now, sleep=sleep, others=pi_others)
     # 둘째 질의: 출입처 영문 이름(다른 나라산 사건의 출입처 해외 법인)
     third_checked = [str(d) for d in (previous or {}).get("frThirdChecked") or [] if d]
     third, third_err, third_info = [], None, {"returned": 0, "candidates": 0, "kept": 0, "noName": 0}
@@ -747,6 +759,12 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 third_info["candidates"] = len(third)
         except Exception as e:  # noqa: BLE001
             third_err = f"출입처 이름 질의 {type(e).__name__}"
+        # 사전 공개본의 다른 나라산 후보(게재 전) — 이름 질의(게재본)에 이미 있거나, 앞서 읽어 이름이 없던 번호는 뺀다
+        seen3 = {y.get("document_number") for y in third}
+        pi3 = [y for y in pi_others or [] if y["document_number"] not in have and y["document_number"] not in seen3
+               and (f"fr:{y['document_number']}" in prev or y["document_number"] not in third_checked)][:THIRD_PI_BUDGET]
+        third += [{**y, "third": True} for y in pi3]
+        third_info["pi"] = len(pi3)
     late_from = (now - dt.timedelta(days=THIRD_LATE_DAYS)).strftime("%Y-%m-%d")
     for x in listed + early + third:
         title = x.get("title") or ""
@@ -1663,7 +1681,8 @@ def main():
           f"미국 관보 {len(doc['federalRegister'])}건(출입처 이름 {named} · 게재 전 다음 호 문서 {ahead}(그중 사전 공개본으로만 본 것 {early}) · 정정 고시 읽음 {fixed}) · 이번 신규 이벤트 {new_events}")
     t3, frs_all = doc.get("frThird") or {}, doc.get("federalRegister") or []
     emit(f"::notice title=trade-remedy-third::미국 관보 출입처 이름 질의(다른 나라산 사건) {t3.get('returned', 0)}건 · 첫 질의에 없고 제목에 한국 없음 {t3.get('candidates', 0)} · "
-         f"본문에 출입처 있어 남김 {t3.get('kept', 0)} · 이름 없음 {t3.get('noName', 0)} · 저장된 다른 나라산 고시 {sum(1 for x in frs_all if x.get('thirdCountry'))}"
+         f"(그중 사전 공개본 {t3.get('pi', 0)}) · 본문에 출입처 있어 남김 {t3.get('kept', 0)} · 이름 없음 {t3.get('noName', 0)} · 저장된 다른 나라산 고시 {sum(1 for x in frs_all if x.get('thirdCountry'))}"
+         f"(사전 공개본 {sum(1 for x in frs_all if x.get('thirdCountry') and x.get('pi'))})"
          f"(기준선 {sum(1 for x in frs_all if x.get('thirdCountry') and x.get('baseline'))})" + (f" · {t3['error']}" if t3.get("error") else ""))
     emit(f"::notice title=trade-remedy-checks::{checks}")
     frs = doc.get("federalRegister") or []
