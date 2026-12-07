@@ -492,24 +492,37 @@ if __name__ == "__main__":
     unittest.main()
 
 
-# 12-07 빠른 목록(EUR-Lex '미리 정한 RSS 알림' — 관보 L 시리즈 법령). 아래 RSS 글은 RSS 2.0 꼴로 지은 시험용(제목은 실제 관보 제목 꼴),
-# 운영 실행 알림 줄(줄 수·무역구제 제목 수·더함·관보 가장 새 날짜)로 실제 꼴을 확인한다.
+# 12-07 빠른 목록(출판청 Cellar 적재 알림 — op.europa.eu 'Cellar RSS and ATOM feeds' 문서의 RSS 꼴: notifReq:moreEntries·notifEntry:identifier
+# celex:…·notifEntry:date). 서지(branch notice)는 EXPRESSION_TITLE·WORK_DATE_DOCUMENT 꼴로 지은 시험용 — 운영 실행 알림 줄로 실제 꼴을 확인한다.
 BODY_TYRE = ("<p>HAS ADOPTED THIS REGULATION:</p><p>Article 1</p><table><tr><td>Other cooperating companies listed in the Annex</td><td>23,94</td>"
              "<td>89TC</td></tr></table><p>ANNEX Hankook Tire China Co., Ltd; Jiangsu Hankook Tire Co., Ltd</p>")
-TCORR = ("Corrigendum to Commission Implementing Regulation (EU) 2026/2547 of 13 November 2026 imposing a definitive anti-dumping duty on imports of certain "
-         "cold-rolled flat steel products originating in India, Japan, Taiwan, Türkiye and Vietnam")
-RSS = ('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>EUR-Lex - 7 - Acts of the Official Journal L</title>'
-       f'<item><title>{TTYRE}</title><link>https://eur-lex.europa.eu/legal-content/EN/AUTO/?uri=OJ:L_202602650</link>'
-       '<pubDate>Fri, 05 Dec 2026 00:00:00 GMT</pubDate></item>'
-       '<item><title><![CDATA[Commission Implementing Regulation (EU) 2026/2655 of 4 December 2026 entering a name in the register of protected designations '
-       'of origin and protected geographical indications]]></title><link>https://eur-lex.europa.eu/legal-content/EN/AUTO/?uri=CELEX:32026R2655</link>'
-       '<pubDate>Fri, 05 Dec 2026 00:00:00 GMT</pubDate></item>'
-       f'<item><title>{TCORR}</title><link>https://eur-lex.europa.eu/legal-content/EN/AUTO/?uri=OJ:L_202690123</link>'
-       '<pubDate>Thu, 04 Dec 2026 00:00:00 GMT</pubDate></item></channel></rss>')
 FAST_NOW = dt.datetime(2026, 12, 7, 17, 50, tzinfo=KST)
 
 
-def fake_fast(listed, rss=RSS, robots="User-agent: *\nDisallow: /search.html\n", rss_status=200, robots_status=200, missing=()):
+def notif(items, more=False):
+    body = "".join(f"<item><guid isPermaLink=\"false\">{i}</guid><notifEntry:cellarId>cellar:x{i}</notifEntry:cellarId><notifEntry:type>create</notifEntry:type>"
+                   f"<notifEntry:class>http://publications.europa.eu/ontology/cdm#work</notifEntry:class>"
+                   + "".join(f"<notifEntry:identifier>{x}</notifEntry:identifier>" for x in ids)
+                   + f"<notifEntry:date>{when}</notifEntry:date></item>" for i, (ids, when) in enumerate(items))
+    return ('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:notifReq="http://publications.europa.eu/rss/notificationRequest" '
+            'xmlns:notifEntry="http://publications.europa.eu/rss/notificationEntry"><channel><title>Ingestion Notification Messages Response</title>'
+            f"<notifReq:moreEntries>{'true' if more else 'false'}</notifReq:moreEntries>{body}</channel></rss>")
+
+
+def branch(title, day):
+    return (f'<NOTICE type="branch"><WORK><WORK_DATE_DOCUMENT><VALUE>{day}</VALUE></WORK_DATE_DOCUMENT></WORK>'
+            f'<EXPRESSION><EXPRESSION_TITLE><VALUE>{title.replace("’", "&#8217;")}</VALUE></EXPRESSION_TITLE></EXPRESSION></NOTICE>')
+
+
+NOTIF_ITEMS = [(["celex:32026R2650", "oj:JOL_2026_2650"], "2026-12-05T08:12:01+01:00"),
+               (["celex:32026R2655"], "2026-12-05T08:12:05+01:00"),                      # 무역구제 아님(원산지 명칭 등록)
+               (["celex:62025CJ0301"], "2026-12-05T10:00:00+01:00"),                    # 법원 판결 — 고르지 않음
+               (["celex:32026R2547R(01)"], "2026-12-05T11:00:00+01:00")]                # 정오표 — 고르지 않음
+TITLES = {"32026R2650": (TTYRE, "2026-12-04"),
+          "32026R2655": ("Commission Implementing Regulation (EU) 2026/2655 of 4 December 2026 entering a name in the register of protected designations of origin", "2026-12-04")}
+
+
+def fake_fast(listed, items=NOTIF_ITEMS, notif_status=200, missing=(), no_branch=(), pages=None):
     calls = []
 
     def get(url, params=None, headers=None, timeout=None):
@@ -517,13 +530,18 @@ def fake_fast(listed, rss=RSS, robots="User-agent: *\nDisallow: /search.html\n",
             merger = '"concentration"' in params.get("query", "")
             calls.append("SPARQL-M" if merger else "SPARQL")
             return R(200, rows(*(() if merger else listed)))
-        if url == w.EURLEX_SITE + "/robots.txt":
-            calls.append("robots")
-            return R(robots_status, text=robots)
-        if url.startswith(w.EURLEX_SITE + "/EN/display-feed.rss"):
-            calls.append("rss")
-            return R(rss_status, text=rss)
+        if url == w.NOTIF:
+            calls.append(("NOTIF", params.get("startDate"), params.get("page", "1")))
+            if pages:
+                return R(200, text=pages[int(params.get("page", "1")) - 1])
+            return R(notif_status, text=notif(items))
         celex = url.rsplit("/", 1)[-1]
+        if "notice=branch" in (headers or {}).get("Accept", ""):
+            calls.append(("TITLE", celex))
+            if celex in no_branch:
+                return R(404)
+            t, d = TITLES.get(celex, (f"Commission Implementing Regulation (EU) 2026/{celex[-4:]} of 1 December 2026 on something", "2026-12-01"))
+            return R(200, text=branch(t, d))
         calls.append(celex)
         if celex in missing:
             return R(404)
@@ -531,73 +549,81 @@ def fake_fast(listed, rss=RSS, robots="User-agent: *\nDisallow: /search.html\n",
     return get, calls
 
 
-def fast_prev():
-    return {"seen": [c for c, _, _ in BASE], "records": [], "events": [], "baselineAt": "2026-11-01T07:00:00+09:00", "kindRules": w.KIND_RULES}
+def fast_prev(**kw):
+    return {"seen": [c for c, _, _ in BASE], "records": [], "events": [], "baselineAt": "2026-11-01T07:00:00+09:00", "kindRules": w.KIND_RULES, **kw}
 
 
 class FastList(unittest.TestCase):
-    def test_rss_adds_tyre_regulation_missing_from_cellar_list_12_07(self):
+    def test_cellar_notification_adds_tyre_regulation_missing_from_sparql_12_07(self):
         get, calls = fake_fast(BASE)
         doc = w.run(FAST_NOW, fast_prev(), get=get, sleep=lambda s: None, fast=True)
-        self.assertEqual(calls[:4], ["SPARQL", "robots", "rss", "32026R2650"])
+        self.assertEqual(calls[1], ("NOTIF", "2026-12-02T08:50:00", "1"))     # 커서가 없으면 닷새 전부터(UTC)
+        self.assertEqual([c for c in calls if isinstance(c, tuple) and c[0] == "TITLE"], [("TITLE", "32026R2650"), ("TITLE", "32026R2655")])
+        self.assertIn("32026R2650", calls)                                    # 본문은 지금처럼 Cellar
         [e] = doc["events"]
         self.assertEqual((e["id"], e["tier"], e["kind"], e["companies"], e["date"]), ("euoj:32026R2650", "A", "EU 관보 무역구제(확정 관세)", ["한국타이어"], "2026-12-04"))
         f = doc["checks"][0]["fast"]
-        self.assertEqual((f["status"], f["returned"], f["td"], f["added"], f["noCelex"], f["newest"]), ("ok", 3, 2, 1, 1, "2026-12-05"))
-        self.assertEqual(doc["status"], "ok")
-        self.assertEqual(doc["checks"][0]["returned"], len(BASE) - 2)        # 출판청 목록 수는 그대로(법원 판결·통합본 뺀 수)
-        # 다음 실행: 출판청 목록이 따라잡아 같은 CELEX가 나와도 다시 받지 않고 새 항목도 아니다
+        self.assertEqual((f["status"], f["pages"], f["items"], f["celex"], f["titles"], f["td"], f["added"], f["noTitle"]), ("ok", 1, 4, 2, 2, 1, 1, 0))
+        self.assertEqual((doc["status"], doc["fastCursor"], doc["fastPending"], doc["fastDocs"]), ("ok", "2026-12-07T02:50:00", [], []))
+        self.assertEqual(doc["fastChecked"], ["32026R2650", "32026R2655"])
+        # 다음 실행: 같은 알림이 겹쳐 와도 제목을 다시 안 읽고, 출판청 목록이 따라잡아도 다시 받지 않는다
         get2, calls2 = fake_fast(BASE + [("32026R2650", "2026-12-04", TTYRE)])
         doc2 = w.run(FAST_NOW + dt.timedelta(hours=3), doc, get=get2, sleep=lambda s: None, fast=True)
+        self.assertEqual(calls2[1], ("NOTIF", "2026-12-07T02:50:00", "1"))
+        self.assertFalse([c for c in calls2 if isinstance(c, tuple) and c[0] == "TITLE"])
         self.assertNotIn("32026R2650", calls2)
         self.assertEqual([x["id"] for x in doc2["events"]], ["euoj:32026R2650"])
-        self.assertEqual(doc2["checks"][0]["fast"]["added"], 0)
 
-    def test_robots_block_for_ai_agent_or_wildcard_skips_feed(self):
-        for robots, who in (("User-agent: ClaudeBot\nDisallow: /\n", "ClaudeBot"), ("User-agent: *\nDisallow: /*display-feed\n", "seoul-reporting-radar")):
-            get, calls = fake_fast(BASE, robots=robots)
-            doc = w.run(FAST_NOW, fast_prev(), get=get, sleep=lambda s: None, fast=True)
-            self.assertIn("robots", calls)
-            self.assertNotIn("rss", calls)
+    def test_notification_failure_is_not_a_watch_failure(self):
+        for kw, err in (({"notif_status": 503}, "알림 HTTP 503"), ({"items": None}, "알림 꼴 아님")):
+            if kw.get("items", 1) is None:
+                get, calls = fake_fast(BASE, pages=["<html>maintenance</html>"])
+            else:
+                get, calls = fake_fast(BASE, **kw)
+            doc = w.run(FAST_NOW, fast_prev(fastCursor="2026-12-07T00:00:00"), get=get, sleep=lambda s: None, fast=True)
             f = doc["checks"][0]["fast"]
-            self.assertEqual((f["status"], f["added"]), ("blocked", 0))
-            self.assertIn(who, f["error"])
-            self.assertEqual((doc["status"], doc["events"]), ("ok", []))
-
-    def test_feed_failure_or_challenge_page_is_not_a_watch_failure(self):
-        for kw, err in (({"rss_status": 403}, "HTTP 403"), ({"rss": "<html><body>Please verify you are human</body></html>"}, "RSS 아님"),
-                        ({"robots_status": 503}, "robots.txt HTTP 503")):
-            get, calls = fake_fast(BASE, **kw)
-            doc = w.run(FAST_NOW, fast_prev(), get=get, sleep=lambda s: None, fast=True)
-            f = doc["checks"][0]["fast"]
-            self.assertEqual(f["status"], "failed")
+            self.assertEqual((f["status"], doc["status"]), ("failed", "ok"))   # 원래 목록(SPARQL)은 정상
             self.assertIn(err, f["error"])
-            self.assertEqual(doc["status"], "ok")                            # 원래 목록(출판청)은 정상
-        get, calls = fake_fast(BASE, robots_status=404)                     # robots.txt 없음 = 허용
-        self.assertEqual(w.run(FAST_NOW, fast_prev(), get=get, sleep=lambda s: None, fast=True)["checks"][0]["fast"]["status"], "ok")
+            self.assertEqual(doc["fastCursor"], "2026-12-07T00:00:00")        # 실패하면 커서를 옮기지 않는다
 
-    def test_body_not_yet_in_cellar_waits_without_error(self):
-        get, calls = fake_fast(BASE, missing=("32026R2650",))
+    def test_title_or_body_not_ready_waits_for_the_next_run(self):
+        get, calls = fake_fast(BASE, no_branch=("32026R2650",))
         doc = w.run(FAST_NOW, fast_prev(), get=get, sleep=lambda s: None, fast=True)
-        self.assertEqual((doc["status"], doc["events"], doc["checks"][0]["fast"]["bodyLater"]), ("ok", [], 1))
-        self.assertNotIn("32026R2650", doc["seen"])
-        get2, calls2 = fake_fast(BASE)
+        self.assertEqual((doc["events"], doc["fastPending"], doc["checks"][0]["fast"]["noTitle"]), ([], ["32026R2650"], 1))
+        get2, calls2 = fake_fast(BASE, items=[])                              # 다음 실행: 알림에는 더 없지만 미뤄 둔 CELEX를 먼저 읽는다
         doc2 = w.run(FAST_NOW + dt.timedelta(hours=3), doc, get=get2, sleep=lambda s: None, fast=True)
-        self.assertIn("32026R2650", calls2)
         self.assertEqual([x["id"] for x in doc2["events"]], ["euoj:32026R2650"])
+        # 본문이 아직 없으면(404) 오류로 세지 않고 다음 실행에 다시 더한다
+        get3, calls3 = fake_fast(BASE, missing=("32026R2650",))
+        doc3 = w.run(FAST_NOW, fast_prev(), get=get3, sleep=lambda s: None, fast=True)
+        self.assertEqual((doc3["status"], doc3["events"], doc3["checks"][0]["fast"]["bodyLater"]), ("ok", [], 1))
+        self.assertEqual([d["celex"] for d in doc3["fastDocs"]], ["32026R2650"])
+        get4, calls4 = fake_fast(BASE, items=[])
+        doc4 = w.run(FAST_NOW + dt.timedelta(hours=3), doc3, get=get4, sleep=lambda s: None, fast=True)
+        self.assertIn("32026R2650", calls4)
+        self.assertEqual([x["id"] for x in doc4["events"]], ["euoj:32026R2650"])
+        self.assertEqual(doc4["fastDocs"], [])
+
+    def test_page_limit_moves_cursor_to_the_last_notification(self):
+        page = notif([([f"celex:32026R{2600 + i}"], f"2026-12-06T{10 + i:02d}:00:00+01:00") for i in range(3)], more=True)
+        get, calls = fake_fast(BASE, pages=[page] * w.NOTIF_PAGES)
+        doc = w.run(FAST_NOW, fast_prev(), get=get, sleep=lambda s: None, fast=True)
+        f = doc["checks"][0]["fast"]
+        self.assertEqual((f["pages"], f["truncated"]), (w.NOTIF_PAGES, True))
+        self.assertEqual(doc["fastCursor"], "2026-12-06T10:00:00")            # 가장 늦은 알림(11:00 UTC) 한 시간 앞
+
+    def test_title_budget_defers_the_rest(self):
+        items = [([f"celex:32026R{2600 + i}"], "2026-12-06T10:00:00+01:00") for i in range(w.TITLE_BUDGET + 3)]
+        get, calls = fake_fast(BASE, items=items)
+        doc = w.run(FAST_NOW, fast_prev(), get=get, sleep=lambda s: None, fast=True)
+        self.assertEqual(len([c for c in calls if isinstance(c, tuple) and c[0] == "TITLE"]), w.TITLE_BUDGET)
+        self.assertEqual(len(doc["fastPending"]), 3)
+        self.assertEqual(doc["checks"][0]["fast"]["titleLater"], 3)
 
     def test_parsers(self):
-        self.assertEqual(w.rss_celex({"title": TTYRE, "link": "https://eur-lex.europa.eu/legal-content/EN/AUTO/?uri=OJ:L_202602650"}), ("32026R2650", True))
-        self.assertEqual(w.rss_celex({"title": "x", "link": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A52026XC06045"}), ("52026XC06045", False))
-        self.assertEqual(w.rss_celex({"title": "Commission Implementing Decision (EU) 2026/87 of 2 December 2026 on safeguard surveillance"}), ("32026D0087", True))
-        self.assertEqual(w.rss_celex({"title": TCORR, "link": "uri=OJ:L_202690123"}), (None, False))
+        self.assertEqual(w.notif_items(notif(NOTIF_ITEMS[:1])), [("32026R2650", "2026-12-05T08:12:01+01:00")])
+        self.assertTrue(w.notif_more(notif([], more=True)))
+        self.assertFalse(w.notif_more(notif([])))
         self.assertEqual(w.title_date(TTYRE), "2026-12-04")
-        atom = ('<feed><entry><title>Notice of initiation of an anti-dumping proceeding concerning imports of PET originating in the Republic of Korea</title>'
-                '<link href="https://eur-lex.europa.eu/legal-content/EN/AUTO/?uri=CELEX:52026XC07001"/><updated>2026-12-05T08:00:00Z</updated></entry></feed>')
-        [it] = w.rss_items(atom)
-        self.assertEqual((w.rss_celex(it)[0], it["pub"][:10]), ("52026XC07001", "2026-12-05"))
-        ok = lambda txt: w.robots_verdict(txt, "/EN/display-feed.rss?rssId=165")[0]   # noqa: E731
-        self.assertTrue(ok("User-agent: *\nDisallow: /EN/\nAllow: /EN/display-feed.rss\n"))   # 더 긴 Allow가 이긴다
-        self.assertTrue(ok("User-agent: *\nDisallow: /*.rss$\n"))                              # $ 끝 맞춤 — 물음표 뒤가 있다
-        self.assertFalse(ok("User-agent: anthropic-ai\nUser-agent: GPTBot\nDisallow: /\n"))
-        self.assertTrue(ok("User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n"))
+        self.assertTrue(all(w.FAST_CELEX.match(c) for c in ("32026R2650", "32026D0087", "52026XC07001")))
+        self.assertFalse(any(w.FAST_CELEX.match(c) for c in ("62025CJ0301", "32026R2547R(01)", "02023R0265-20261021")))

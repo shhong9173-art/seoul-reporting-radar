@@ -893,12 +893,13 @@ export function cnSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
 export function euOjSection(doc, q = '', limit = 5, ctx = null) {
   if (!doc) return ['\n[EU 관보 무역구제] 아직 수집 전 — 미확인'];
   const c = (doc.checks ?? [])[0] ?? {};
-  // 12-07 빠른 목록(EUR-Lex 관보 L 시리즈 RSS): 출판청 SPARQL 목록에 아직 없는 무역구제 규정을 게재 날 더한다. 실패·막힘은 감시 실패가 아니다(출판청 목록만)
+  // 12-07 빠른 목록(출판청 Cellar 적재 알림 → 새 법령 CELEX → 서지 제목): SPARQL 목록에 아직 없는 무역구제 규정을 적재 즉시 더한다.
+  // 실패는 감시 실패가 아니다(SPARQL 목록만). 첫 시도 EUR-Lex RSS는 GitHub 러너에 확인 화면(HTTP 202)이라 뺐다
   const f = c.fast;
   const fastOk = f?.status === 'ok';
   const fastNote = !f ? '' : fastOk
-    ? ` · 빠른 목록(EUR-Lex 관보 RSS) ok — 관보 ${String(f.newest ?? '').slice(5, 10) || '?'}까지 봄, 출판청 목록에 아직 없던 무역구제 문서 ${f.added ?? 0}건 더함${f.bodyLater ? `(본문 아직 ${f.bodyLater}건 — 다음 실행)` : ''}`
-    : ` · 빠른 목록(EUR-Lex 관보 RSS) ${f.status === 'blocked' ? '안 읽음' : '실패'}${f.error ? `(${f.error})` : ''} — 출판청 목록만`;
+    ? ` · 빠른 목록(출판청 적재 알림) ok — 새 법령·공고 ${f.celex ?? 0}건 중 제목 읽음 ${f.titles ?? 0}·무역구제 제목 ${f.td ?? 0}, 출판청 목록에 아직 없던 무역구제 문서 ${f.added ?? 0}건 더함${f.titleLater ? `(제목 아직 ${f.titleLater}건 — 다음 실행)` : ''}${f.bodyLater ? `(본문 아직 ${f.bodyLater}건 — 다음 실행)` : ''}`
+    : ` · 빠른 목록(출판청 적재 알림) 실패${f.error ? `(${f.error})` : ''} — 출판청 목록만`;
   const all = (doc.records ?? []).filter((r) => matches(q, r.title, r.product, r.number, (r.companies ?? []).join(' '), (r.expiryRows ?? []).map((x) => x.product).join(' ')));
   const out = [`\n[EU 관보 무역구제 · 한국산 출입 업종 품목·출입처가 수출자로 나온 규정 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt) : ''}] ${all.length}건 · 원천 ${c.source ?? 'EU 관보'} ${c.status ?? '?'}(최근 21일 무역구제 문서 ${c.returned ?? 0}건${c.error ? `, ${c.error}` : ''})${c.newest ? ` · 목록의 가장 새 문서 ${String(c.newest).slice(5, 10)}${fastOk ? '(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤는 빠른 목록으로 봄)' : '(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤 관보는 아직 못 봄, 0건 아님)'}` : ''}${fastNote}${doc.stale ? ' · ⚠ 이번 조회 실패, 직전 상태' : ''}`];
   for (const r of all.slice(0, limit)) {

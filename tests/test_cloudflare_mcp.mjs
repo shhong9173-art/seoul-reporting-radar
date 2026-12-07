@@ -9814,19 +9814,17 @@ test('미국 로비 공개(LDA, 12-07): 출입처 새 등록(LD-1)은 A(회사+�
   assert.doesNotMatch((await call('scoop_desk', { alerts: true, hours: 240 }, opts)).text, /알림 직전 네이버/);   // 키가 없으면 적지 않는다
 });
 
-test('EU 관보 빠른 목록(12-07): EUR-Lex 관보 RSS 상태를 머리줄에 — 정상이면 "그 뒤는 빠른 목록으로 봄", 실패·막힘이면 출판청 목록만', async () => {
+test('EU 관보 빠른 목록(12-07): 출판청 적재 알림 상태를 머리줄에 — 정상이면 "그 뒤는 빠른 목록으로 봄", 실패면 출판청 목록만', async () => {
   const opts = PRIVATE();
   const now = new Date(NOW.getTime() - 3600000).toISOString();
   const post = async (doc) => assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-trade-defence', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
   const base = { schema: 'eu_trade_defence/v1', generatedAt: now, status: 'ok', records: [], events: [] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
     body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [], events: [] }) }), opts.env, {})).status, 200);
-  await post({ ...base, checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17, newest: '2026-12-01', fast: { source: 'EUR-Lex 관보 L 시리즈 법령 RSS', status: 'ok', returned: 40, td: 2, added: 1, newest: '2026-12-05', bodyLater: 1 } }] });
+  await post({ ...base, checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17, newest: '2026-12-01', fast: { source: '출판청 Cellar 적재 알림', status: 'ok', pages: 1, items: 480, celex: 31, titles: 15, td: 1, added: 1, titleLater: 16, bodyLater: 1 } }] });
   let t = (await call('trade_remedies', { section: 'eu' }, opts)).text;
-  assert.match(t, /목록의 가장 새 문서 12-01\(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤는 빠른 목록으로 봄\) · 빠른 목록\(EUR-Lex 관보 RSS\) ok — 관보 12-05까지 봄, 출판청 목록에 아직 없던 무역구제 문서 1건 더함\(본문 아직 1건 — 다음 실행\)/);
-  await post({ ...base, checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17, newest: '2026-12-01', fast: { status: 'blocked', error: 'robots.txt가 ClaudeBot에게 막음', returned: 0, added: 0 } }] });
+  assert.match(t, /목록의 가장 새 문서 12-01\(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤는 빠른 목록으로 봄\) · 빠른 목록\(출판청 적재 알림\) ok — 새 법령·공고 31건 중 제목 읽음 15·무역구제 제목 1, 출판청 목록에 아직 없던 무역구제 문서 1건 더함\(제목 아직 16건 — 다음 실행\)\(본문 아직 1건 — 다음 실행\)/);
+  await post({ ...base, checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17, newest: '2026-12-01', fast: { status: 'failed', error: '알림 HTTP 503', celex: 0, added: 0 } }] });
   t = (await call('trade_remedies', { section: 'eu' }, opts)).text;
-  assert.match(t, /그 뒤 관보는 아직 못 봄, 0건 아님\) · 빠른 목록\(EUR-Lex 관보 RSS\) 안 읽음\(robots\.txt가 ClaudeBot에게 막음\) — 출판청 목록만/);
-  await post({ ...base, checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17, newest: '2026-12-01', fast: { status: 'failed', error: 'HTTP 403', returned: 0, added: 0 } }] });
-  assert.match((await call('trade_remedies', { section: 'eu' }, opts)).text, /빠른 목록\(EUR-Lex 관보 RSS\) 실패\(HTTP 403\) — 출판청 목록만/);
+  assert.match(t, /그 뒤 관보는 아직 못 봄, 0건 아님\) · 빠른 목록\(출판청 적재 알림\) 실패\(알림 HTTP 503\) — 출판청 목록만/);
 });
