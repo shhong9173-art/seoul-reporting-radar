@@ -132,6 +132,39 @@ function baselineOf(rows, key = 'firstSeen') {
 }
 
 // 12-07 무역구제 목록 줄: 출입처 업종 밖이 분명한 품목(영어·인도네시아어·베트남어 낱말)과, 그래도 출입처 품목이 함께 적힌 줄을 가르는 낱말
+// 12-07 운영: 대만 관무서 近年調查案件에 「特定冷軋扁軋鋼品 — 韓國 中國大陸 115.12.7 自即日起進行調查 …」(중국강철 신청 한국·중국산 냉연
+// 반덤핑 조사 개시 — 대만 중앙통신 12-07 13:07 보도)가 20:00 새 줄로 잡혔는데 B '목록 새 줄'에 보도 대조도 '검색 낱말을 정할 수 없어 안 함'이었다.
+// 줄 낱말 풀이(gloss.mjs)에 '조사 개시'(영어 줄은 initiation)·한국·출입 업종 품목이 함께 있고, 줄에 민국 연도 날짜가 있으면 감지 14일 안일 때
+// A로 올리고 나라+품목+반덤핑으로 대조한다. 일련번호만 바뀐 줄·옛 공지·업종 밖 품목·인도 DGTR 절차 공지는 위 규칙 그대로(C).
+const INIT_PRODUCT_KO = /전기강판|냉연|열연|아연도금|도금강판|도금 강판|컬러강판|스테인리스|탄소강 강판|강연선|형강|후판|선재|강관|타이어|케이블|PVC|PET|카프로락탐|폴리아미드 필름|알루미늄박|철강/;
+export const INIT_MAX_DAYS = 14;
+export function foreignInitiation(e) {
+  const text = String(e?.text ?? '');
+  const gloss = foreignGloss(e?.pageId, text);
+  const init = gloss ? /조사 개시/.test(gloss) && !/조사 안 함/.test(gloss) : /\binitiat(?:ion|ed|es)\b/i.test(text) && !/termination|terminated/i.test(text);
+  if (!init || !(gloss ? /한국/.test(gloss) : /korea/i.test(text))) return null;
+  const product = gloss ? (gloss.match(INIT_PRODUCT_KO) ?? [])[0] : (BEAT_PRODUCT.test(text) ? productKo(text)?.ko ?? null : null);
+  if (!product) return null;
+  // 줄에 적힌 날짜(민국 연도 115.12.7 · 2026-12-07 · 07/12/2026) 가운데 감지 INIT_MAX_DAYS일 전~하루 뒤 안의 것이 있어야 올린다 — 날짜가 없거나
+  // 다 옛 날짜면 목록이 다시 그려진 옛 개시일 수 있어 B 그대로(보수적으로)
+  const seen = Date.parse(e?.detectedAt ?? '');
+  const day = lineDates(text).find((d) => Number.isFinite(seen) && seen - Date.parse(`${d}T00:00:00Z`) <= INIT_MAX_DAYS * 86400000
+    && Date.parse(`${d}T00:00:00Z`) - seen <= 86400000);
+  return day ? { product, day } : null;
+}
+// 줄 글자 속 날짜들(YYYY-MM-DD) — 민국 연도(1xx.m.d), ISO, 일/월/연(월이 12를 넘으면 월/일로 본다)
+export function lineDates(text) {
+  const t = String(text ?? '');
+  const out = [];
+  const add = (y, m, d) => { if (m >= 1 && m <= 12 && d >= 1 && d <= 31) out.push(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`); };
+  for (const m of t.matchAll(/(?<![\d.])(1[01]\d)\.(\d{1,2})\.(\d{1,2})(?![\d.])/g)) add(Number(m[1]) + 1911, Number(m[2]), Number(m[3]));
+  for (const m of t.matchAll(/(?<!\d)(20\d{2})-(\d{2})-(\d{2})(?!\d)/g)) add(Number(m[1]), Number(m[2]), Number(m[3]));
+  for (const m of t.matchAll(/(?<!\d)(\d{1,2})[/.](\d{1,2})[/.](20\d{2})(?!\d)/g)) {
+    const a = Number(m[1]), b = Number(m[2]);
+    if (b > 12 && a <= 12) add(Number(m[3]), a, b); else add(Number(m[3]), b, a);
+  }
+  return out;
+}
 const NON_BEAT_PRODUCT = /\b(?:paper(?:board)?|kraft|tissue|kertas|karton|giấy|ceramic|keramik|porcelain|ubin|gạch|tiles?|plywood|kayu|wood(?:en)?|gỗ|sugar|gula|flour|tepung|bột mì)\b/i;
 const BEAT_PRODUCT = /\b(?:steel|baja|besi|thép|iron|alumin(?:i)?um|zinc|seng|copper|tembaga|đồng|nickel|cable|kabel|wire|tyres?|tires?|ban|polymer|poly\w+|resin|chemical|kimia|acid|asam|glycol|glikol|styrene|stirena|plastic|plastik|PVC|PET|transformer|turbine|solar)\b/i;
 
@@ -1266,7 +1299,18 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // 12-07: 출입처 업종(자동차·타이어·철강·비철·전력기기·전선·에너지·화학) 밖이 분명한 품목 — 종이·판지·세라믹 타일·목재·합판·설탕·밀가루 —
     // 은 참고(C). 12-07 월요일 화면: 인도네시아 KADI 「…Kertas Karton Dupleks(백판지)…한국산 반덤핑 부과」가 B에 올랐다
     const nonBeat = NON_BEAT_PRODUCT.test(String(e.text ?? '')) && !BEAT_PRODUCT.test(String(e.text ?? ''));
-    push(e.repeats || dgtrProcedural(e) || e.pageId === 'taric' || staleLine || nonBeat ? 'C' : 'B', W['trade-remedy'], { kind: e.pageId === 'taric' ? 'EU 쿼터(TARIC)' : `해외 조사 ${e.pageId}`, id: e.id, date: e.detectedAt, company: e.country,
+    const lowLine = e.repeats || dgtrProcedural(e) || e.pageId === 'taric' || staleLine || nonBeat;
+    const init = lowLine ? null : foreignInitiation(e);
+    if (init) {
+      push('A', W['trade-remedy'], { kind: `해외 조사 ${e.pageId}`, initiation: true, id: e.id, date: e.detectedAt, company: e.country,
+        fact: `${e.country ?? '해외'} 무역구제 기관이 한국산 ${init.product} 조사 개시${init.day ? `(줄 날짜 ${init.day})` : ''} — ${e.label}: ${e.text}`
+          + (foreignGloss(e.pageId, e.text) ? ` · ${foreignGloss(e.pageId, e.text)}` : '')
+          + (tr?.listingProducers?.[e.id]?.line ? ` · ${tr.listingProducers[e.id].line}` : '')
+          + ' (개시 고시·신청인·대상 업체는 원문 — 목록 줄만 읽음)', url: e.url,
+        check: hint(e.country, [init.product, '반덤핑'], [], ['한국']) });
+      continue;
+    }
+    push(lowLine ? 'C' : 'B', W['trade-remedy'], { kind: e.pageId === 'taric' ? 'EU 쿼터(TARIC)' : `해외 조사 ${e.pageId}`, id: e.id, date: e.detectedAt, company: e.country,
       // 해외 조사 목록(인도 DGTR 등)의 '새 줄'은 새 조사가 아닐 수 있다 — 11-14 확인: '페놀' 줄은 3-19 개시 조사에 절차 공지가 붙어 다시 뜬 것
       fact: `${e.label}: ${e.text}${e.repeats ? ` — 목록 일련번호만 바뀌어 ${e.repeats}번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음(원문 개시일 확인)` : e.pageId === 'taric' || tr?.dgtrCases?.[e.url]?.latest ? '' : ' — 목록에 새로 보인 줄(새 조사인지는 원문의 개시일 확인)'}`
         // 인도 DGTR: 사건 페이지 일정표에서 읽은 개시일·가장 최근 문서(dgtr_cases.py) — 읽었으면 위 '확인하라' 문구 대신 이것을 적는다
@@ -3034,12 +3078,14 @@ export async function radarToday(ctx, args) {
 // 같은 실행·같은 목록에서 ① 원문 주소가 같은 줄은 가장 긴 줄 하나만 남기고 ② 나라 줄('Country:'로 시작, 목록 주소)은 그 실행에 조사가 하나뿐일 때 그 줄에 붙인다.
 // 조사가 여럿이면 어느 조사 것인지 알 수 없어 나라 줄은 그대로 둔다. 국내 무역위·수입규제DB·EDIS·영국 공개기록·EU 쿼터는 손대지 않는다.
 const LISTING_SKIP = new Set(['ktc', 'kita', 'edis', 'trafile', 'taric', 'cbsa', 'citt', 'au-epr']);
+// 12-07: 대만 관무서 사건 표는 줄마다 다른 사건·다른 날짜 단계인데 원문 주소가 목록 하나뿐이라, 한 실행에 새 줄이 둘 이상이면 가장 긴 줄만 남았다 — 합치지 않는다
+const LISTING_EACH = new Set(['tw-ad-cases', 'tw-ad-now']);
 export function mergeListingLines(events) {
   const drop = new Set();
   const merged = new Map();
   const groups = new Map();
   for (const e of events ?? []) {
-    if (!e || e.renumbered || LISTING_SKIP.has(e.pageId)) continue;
+    if (!e || e.renumbered || LISTING_SKIP.has(e.pageId) || LISTING_EACH.has(e.pageId)) continue;
     const k = `${e.pageId}|${e.detectedAt}`;
     groups.set(k, [...(groups.get(k) ?? []), e]);
   }

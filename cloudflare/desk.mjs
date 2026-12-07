@@ -54,6 +54,9 @@ export const DESK_TYPES = [
     // 캐나다 CBSA 사건 문서·수출자 표(기자 11-14 22:36)와 호주 ATRC 사건 공개기록(기자 11-15 02:21): 직접 출입처 이름이 든 것만 이 유형.
     // 이름이 없으면 '그 밖'(목록 새 줄 유형으로 보내지 않는다 — 목록 줄이 아니라 문서다)
     test: (x) => (foreignDoc(x) && namesBeatOrGov(x)) || (x.watch === W.remedy && x.tier !== 'C' && /^(?:캐나다 CBSA|호주 ATRC)/.test(x.kind ?? '') && companiesIn(x.company ?? '').size > 0) },
+  // 12-07: 해외 무역구제 목록의 '조사 개시' 새 줄(한국산 출입 업종 품목, 줄 날짜 14일 안 — digest foreignInitiation). 12-07 대만 한국·중국산 냉연 반덤핑 개시
+  { key: 'foreigninit', strength: 'normal', label: '해외 무역구제 조사 개시(한국산 출입 업종 품목)', why: '12-07 대만 관무서 한국·중국산 냉연 반덤핑 조사 개시(중국강철 신청)를 목록 새 줄(B)로만 올렸다',
+    test: (x) => x.watch === W.remedy && x.tier === 'A' && x.initiation === true },
   { key: 'foreignlist', strength: 'normal', label: '해외 무역구제 목록 새 줄(한국산)', why: '',
     // 11-14 확인: 인도 DGTR '페놀' 줄(11-14 01:51 감지)은 3-19에 개시한 조사였다 — 사건 페이지에 11-13 '이메일 주소 변경' 공지가 붙어 목록에 다시 떴다
     note: "목록에 줄이 새로 보였다는 것뿐 — 새 조사가 아닐 수 있다(진행 중인 조사에 절차 공지만 붙어도 목록에 다시 뜬다). 원문 사건 페이지에서 개시 고시 날짜와 가장 최근 문서부터 확인. 그다음 그 품목을 만드는 출입처(〔출입처 단서〕가 있으면 그 회사에 먼저). 같은 조사가 여러 줄로 잡히면 한 줄만 보인다",
