@@ -653,7 +653,12 @@ def list_docs_retry(get, since, sleep, limit=200):
 # SPARQL은 적재 뒤 따로 싣는다(그래서 늦다). 같은 서버·같은 공식 경로. 알림·서지 실패는 감시 실패로 세지 않는다(원래 목록은 정상).
 NOTIF = "https://publications.europa.eu/webapi/notification/ingestion"
 NOTIF_PAGES = 4            # 한 실행에 알림 쪽 수(쪽당 1,000건)
-NOTIF_FIRST_DAYS = 5       # 커서가 없으면 닷새 전부터 — SPARQL이 늦는 만큼
+NOTIF_FIRST_DAYS = 6       # 커서가 없으면 엿새 전부터 — SPARQL이 늦는 만큼
+# 12-07: 첫 운영(#1518)은 알림 꼴을 좁게 읽어 12-02 10:49~12-03 14:43 구간(4,000건)에서 CELEX를 하나도 못 골랐는데 커서는 지나갔다.
+# 관보 법령은 게재 하루이틀 전에 적재되는 것으로 보여(12-05~07 구간 3,567건에 관보 법령 0, 12-03~05 구간에 28) 그 구간에 12-05 관보
+# 2026/2650(중국산 타이어 확정 상계관세)이 있었을 수 있다(가설). 판이 바뀌면 커서를 한 번 처음(엿새 전)으로 되돌린다 — 제목을 이미 읽은
+# CELEX(fastChecked)는 다시 안 읽는다.
+FAST_V = 2
 NOTIF_OVERLAP_H = 6        # 다 받았으면 커서를 지금보다 여섯 시간 앞으로(적재·알림 시각 차이를 겹쳐 본다)
 TITLE_BUDGET = 15          # 한 실행에 서지(제목)를 읽는 새 CELEX 수 — 남으면 다음 실행(fastPending)
 FAST_CELEX = re.compile(r"^(?:3\d{4}[RD]\d{4}|5\d{4}XC\d{4,5})$")
@@ -688,7 +693,9 @@ def notif_stats(found):
     times = [w for _, w in found if w]
     parsed = [t for t in (_utc(w) for w in times) if t]
     fmt = lambda t: t.strftime("%m-%dT%H:%M") if t else None   # noqa: E731
-    return {"withCelex": len(cs), "sectors": dict(sorted(sectors.items())), "first": fmt(_utc(times[0])) if times else None,
+    nums = lambda t: [int(c[6:]) for c in cs if re.match(rf"^3\d{{4}}{t}\d{{4}}$", c)]   # noqa: E731
+    return {"withCelex": len(cs), "sectors": dict(sorted(sectors.items())), "maxR": max(nums("R"), default=None), "maxD": max(nums("D"), default=None),
+            "first": fmt(_utc(times[0])) if times else None,
             "last": fmt(_utc(times[-1])) if times else None, "earliest": fmt(min(parsed)) if parsed else None, "latest": fmt(max(parsed)) if parsed else None}
 
 
@@ -803,14 +810,17 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, fast=False):
     fast_state, extra = {}, []
     if fast:
         listed, seen_set = {d["celex"] for d in docs}, set(seen)
-        fdocs, finfo, cursor, read, later = fast_docs(get, prev.get("fastCursor"), listed | seen_set, set(prev.get("fastChecked") or []), now,
+        rewind = prev.get("fastV") != FAST_V
+        fdocs, finfo, cursor, read, later = fast_docs(get, None if rewind else prev.get("fastCursor"), listed | seen_set, set(prev.get("fastChecked") or []), now,
                                                      [c for c in prev.get("fastPending") or [] if isinstance(c, str)])
         pool = {d["celex"]: d for d in [x for x in prev.get("fastDocs") or [] if isinstance(x, dict) and x.get("celex")] + fdocs}
         extra = [d for c, d in pool.items() if c not in listed and c not in seen_set and str(d.get("date") or "") >= since]
         finfo["added"] = len(extra)
         check["fast"] = finfo
         docs = docs + extra
-        fast_state = {"fastCursor": cursor, "fastChecked": (list(prev.get("fastChecked") or []) + read)[-800:], "fastPending": later[-200:]}
+        if rewind:
+            finfo["rewound"] = True
+        fast_state = {"fastCursor": cursor, "fastChecked": (list(prev.get("fastChecked") or []) + read)[-800:], "fastPending": later[-200:], "fastV": FAST_V}
     have = set(seen)
     # 종류 규칙이 바뀌면(KIND_RULES) 지난 21일 목록에서 새 규칙으로 본문을 받아야 하는데 기록이 없는 문서를 한 번 더 본다(12-07 타이어 상계관세).
     # 자기 날짜가 14일보다 오래된 문서는 기준선으로(AGENTS.md — 뒤늦게 처음 읽은 항목도 같은 날짜 조건)
@@ -969,6 +979,7 @@ def main():
              f" · 진단: CELEX 있는 항목 {(f.get('diag') or {}).get('withCelex', 0)} · 분야 {(f.get('diag') or {}).get('sectors') or {}}"
              f" · 알림 시각 처음 {(f.get('diag') or {}).get('first')} 끝 {(f.get('diag') or {}).get('last')}"
              f" · 범위 {(f.get('diag') or {}).get('earliest')}~{(f.get('diag') or {}).get('latest')}"
+             f" · 가장 큰 규정·결정 번호 R{(f.get('diag') or {}).get('maxR')}·D{(f.get('diag') or {}).get('maxD')}{' · 커서 처음으로 되돌림(판 바뀜)' if f.get('rewound') else ''}"
              + (f"({f['error']})" if f.get("error") else "") if f else ""))
     if a.dry_run or not token:
         if not token and not a.dry_run:

@@ -557,14 +557,14 @@ class FastList(unittest.TestCase):
     def test_cellar_notification_adds_tyre_regulation_missing_from_sparql_12_07(self):
         get, calls = fake_fast(BASE)
         doc = w.run(FAST_NOW, fast_prev(), get=get, sleep=lambda s: None, fast=True)
-        self.assertEqual(calls[1], ("NOTIF", "2026-12-02T08:50:00", "1"))     # 커서가 없으면 닷새 전부터(UTC)
+        self.assertEqual(calls[1], ("NOTIF", "2026-12-01T08:50:00", "1"))     # 커서가 없으면 엿새 전부터(UTC)
         self.assertEqual([c for c in calls if isinstance(c, tuple) and c[0] == "TITLE"], [("TITLE", "32026R2650"), ("TITLE", "32026R2655")])
         self.assertIn("32026R2650", calls)                                    # 본문은 지금처럼 Cellar
         [e] = doc["events"]
         self.assertEqual((e["id"], e["tier"], e["kind"], e["companies"], e["date"]), ("euoj:32026R2650", "A", "EU 관보 무역구제(확정 관세)", ["한국타이어"], "2026-12-04"))
         f = doc["checks"][0]["fast"]
         self.assertEqual((f["status"], f["pages"], f["items"], f["celex"], f["titles"], f["td"], f["added"], f["noTitle"]), ("ok", 1, 4, 2, 2, 1, 1, 0))
-        self.assertEqual((doc["status"], doc["fastCursor"], doc["fastPending"], doc["fastDocs"]), ("ok", "2026-12-07T02:50:00", [], []))
+        self.assertEqual((doc["status"], doc["fastCursor"], doc["fastPending"], doc["fastDocs"], doc["fastV"]), ("ok", "2026-12-07T02:50:00", [], [], w.FAST_V))
         self.assertEqual(doc["fastChecked"], ["32026R2650", "32026R2655"])
         # 다음 실행: 같은 알림이 겹쳐 와도 제목을 다시 안 읽고, 출판청 목록이 따라잡아도 다시 받지 않는다
         get2, calls2 = fake_fast(BASE + [("32026R2650", "2026-12-04", TTYRE)])
@@ -580,7 +580,7 @@ class FastList(unittest.TestCase):
                 get, calls = fake_fast(BASE, pages=["<html>maintenance</html>"])
             else:
                 get, calls = fake_fast(BASE, **kw)
-            doc = w.run(FAST_NOW, fast_prev(fastCursor="2026-12-07T00:00:00"), get=get, sleep=lambda s: None, fast=True)
+            doc = w.run(FAST_NOW, fast_prev(fastCursor="2026-12-07T00:00:00", fastV=w.FAST_V), get=get, sleep=lambda s: None, fast=True)
             f = doc["checks"][0]["fast"]
             self.assertEqual((f["status"], doc["status"]), ("failed", "ok"))   # 원래 목록(SPARQL)은 정상
             self.assertIn(err, f["error"])
@@ -637,5 +637,19 @@ class FastList(unittest.TestCase):
         found = w.notif_items(xml)
         self.assertEqual(found, [("32026R2650", "2026-12-05T08:12:01+01:00"), (None, "2026-12-05T07:00:00+01:00"), ("62025CJ0301", "2026-12-05T09:30:00+01:00")])
         st = w.notif_stats(found)
-        self.assertEqual(st, {"withCelex": 2, "sectors": {"3": 1, "6": 1}, "first": "12-05T07:12", "last": "12-05T08:30",
+        self.assertEqual(st, {"withCelex": 2, "sectors": {"3": 1, "6": 1}, "maxR": 2650, "maxD": None, "first": "12-05T07:12", "last": "12-05T08:30",
                               "earliest": "12-05T06:00", "latest": "12-05T08:30"})
+
+    def test_new_version_rewinds_the_cursor_once_but_keeps_read_titles_12_07(self):
+        # 첫 운영은 알림 꼴을 좁게 읽고 커서만 지나갔다 — 판이 바뀌면 한 번 처음(엿새 전)부터, 제목을 읽은 CELEX는 다시 안 읽는다
+        prev = fast_prev(fastCursor="2026-12-07T11:49:00", fastChecked=["32026R2655"])
+        get, calls = fake_fast(BASE)
+        doc = w.run(FAST_NOW, prev, get=get, sleep=lambda s: None, fast=True)
+        self.assertEqual(calls[1], ("NOTIF", "2026-12-01T08:50:00", "1"))
+        self.assertEqual([c for c in calls if isinstance(c, tuple) and c[0] == "TITLE"], [("TITLE", "32026R2650")])
+        self.assertTrue(doc["checks"][0]["fast"]["rewound"])
+        self.assertEqual([e["id"] for e in doc["events"]], ["euoj:32026R2650"])
+        get2, calls2 = fake_fast(BASE + [("32026R2650", "2026-12-04", TTYRE)])
+        doc2 = w.run(FAST_NOW + dt.timedelta(hours=3), doc, get=get2, sleep=lambda s: None, fast=True)
+        self.assertEqual(calls2[1], ("NOTIF", doc["fastCursor"], "1"))         # 다음 실행은 되돌리지 않는다
+        self.assertNotIn("rewound", doc2["checks"][0]["fast"])
