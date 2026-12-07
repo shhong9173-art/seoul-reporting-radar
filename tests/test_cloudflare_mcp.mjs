@@ -7055,6 +7055,10 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
     { date: '2026-11-20', agency: 'International Trade Commission', title: 'Steel Pipe From Korea; Final Determination', named: [{ company: '현대제철' }] }];
   const pipeCase = { courtId: 'cit', dateFiled: '2026-12-03', beat: ['현대제철'], caseName: 'Hyundai Steel Pipe Co., Ltd. v. United States' };
   assert.deepEqual(citSuspects(pipeCase, fr).map((x) => [x.date, x.days]), [['2026-11-05', 28]]);   // 열연(강관 아님)·10-01(31일 밖)·ITC는 뺀다
+  // 정정 고시는 뒤로, 문구에 밝힌다(12-07 운영: 11-16 OCTG 연례재심 최종 Correction이 맨 앞에 왔다)
+  const withFix = [...fr, { date: '2026-11-16', agency: 'International Trade Administration', title: 'Certain Oil Country Tubular Goods From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024; Correction', named: [{ company: '현대제철' }] }];
+  assert.deepEqual(citSuspects(pipeCase, withFix).map((x) => [x.date, Boolean(x.correction)]), [['2026-11-05', false], ['2026-11-16', true]]);
+  assert.match(citSuspectText(citSuspects(pipeCase, withFix)), /11-16 게재 「Certain Oil Country Tubular Goods[^」]*」\(접수 17일 앞 · 정정 고시 — 기한은 원 판정 게재일 기준\)/);
   assert.match(citSuspectText(citSuspects(pipeCase, fr)), /^다툰 판정 후보\(가설 — 소장 확인 전, 제소 기한은 관보 게재 30일\): 11-05 게재 「Circular Welded Non-Alloy Steel Pipe/);
   assert.deepEqual(citSuspects({ courtId: 'cit', dateFiled: '2026-12-02', beat: ['포스코'], caseName: 'POSCO v. United States' }, fr).map((x) => x.date), ['2026-11-04']);   // 법원 판결 수정 고시는 뺀다
   assert.deepEqual(citSuspects({ courtId: 'cafc', dateFiled: '2026-12-03', beat: ['현대제철'] }, fr), []);
