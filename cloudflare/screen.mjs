@@ -24,6 +24,8 @@ export const FEEDS = {
   'us-lobbying': { blob: 'us_lobbying', schema: 'us_lobbying/v1', list: 'items' },
   // 통합환경허가 정보공개(ieps_permit_watch.py, 11-21): 국립환경과학원 게시판의 출입처 사업장 통합허가·변경허가 공개
   'ieps-permits': { blob: 'ieps_permits', schema: 'ieps_permits/v1', list: 'items' },
+  // 유럽 공장 환경영향평가(eu_site_permit_watch.py, 12-07): 슬로바키아 질리나 지방청 EIA 게시 목록의 출입처 신청(기아·현대모비스 슬로바키아 공장)
+  'eu-site-permits': { blob: 'eu_site_permits', schema: 'eu_site_permits/v1', list: 'notices' },
   // 나라장터 부정당제재(g2b_sanction_watch.py, 11-29): 출입처 사업자번호로 조회한 '지금 유효한' 입찰참가자격 제한 줄(받은 칸 그대로)
   'procurement-sanctions': { blob: 'procurement_sanctions', schema: 'procurement_sanctions/v1', list: 'companies' },
   // EU 관보 무역구제(eu_trade_defence_watch.py, 11-19): 한국산 규정·공고와 출입처 해외 법인이 수출자로 나온 확정·잠정 관세 규정

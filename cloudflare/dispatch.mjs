@@ -139,6 +139,9 @@ export const SLOTS = [
   // 나라장터 부정당제재(11-29): 지금 유효한 제재만 주는 API라 하루 한 번 다시 부른다. 보도 대조 12:50 전에 끝나게.
   { at: '11:20', workflow: 'g2b-sanctions.yml' },
   { at: '13:40', workflow: 'ieps-permits.yml' },
+  // 유럽 공장 환경영향평가(12-07): 슬로바키아 질리나 지방청은 현지 근무 시간(한국 16:00~00:30)에 게시한다 — 현지 하루가 끝난 뒤 화~토 아침 한 번
+  // (07:10 단독 심사·08:50 보도 대조 전에 끝나게 — 목록 한 화면 + 새 PDF 몇 건이라 1~2분)
+  { at: '07:00', workflow: 'eu-site-permits.yml', days: [2, 3, 4, 5, 6] },
   // EU 관보 무역구제(11-19): 관보는 브뤼셀 오전(한국 16~18시)에 나오고 출판청 목록에 곧 오른다 — 18:43·21:43 알림 전, 그리고 아침 08:43 알림 전
   { at: '17:50', workflow: 'eu-trade-defence.yml', daily: true }, { at: '21:10', workflow: 'eu-trade-defence.yml', daily: true },
   { at: '07:00', workflow: 'eu-trade-defence.yml', daily: true },

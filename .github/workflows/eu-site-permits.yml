@@ -1,0 +1,38 @@
+name: EU Plant-Site Environmental Notices
+# 유럽 공장 환경영향평가 — 슬로바키아 질리나 지방청(Okresný úrad Žilina) EIA 게시 목록의 출입처 신청(기아·현대모비스 슬로바키아 공장).
+# 화~토 07:00 KST(Cloudflare 요청, GitHub 예약은 대비용). 목록 한 화면 + 새 PDF 4건까지, 요청 사이 3초.
+# 결과는 기자 전용 저장소로만. 공개 로그는 건수만(회사·사업 이름은 찍지 않는다).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/eu_site_permit_watch.py'
+      - 'tests/test_eu_site_permit_watch.py'
+      - '.github/workflows/eu-site-permits.yml'
+  schedule:
+    - cron: '0 22 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: eu-site-permits
+  cancel-in-progress: false
+jobs:
+  eia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "requests>=2.31,<3" "pypdf>=4,<6"
+      - name: Test notice list and PDF field parsing
+        run: python -m unittest tests.test_eu_site_permit_watch tests.test_private_store -v
+      - name: Watch EU plant-site EIA notices (counts-only log)
+        env:
+          MCP_ACCESS_TOKEN: ${{ secrets.MCP_ACCESS_TOKEN }}
+        run: python scripts/eu_site_permit_watch.py

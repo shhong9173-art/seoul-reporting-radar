@@ -88,6 +88,8 @@ export const WATCHES = [
   // 노르웨이 국부펀드(NBIM) 의결권(nbim_votes_watch.py, 12-01): 출입처 주총에서 회사 권고와 다른 반대 A(회의일 전이면 투표 의사), 기권·관련 기업 B, 모두 권고대로 C
   { feed: 'nbim-votes', label: '노르웨이 국부펀드 의결권', tool: 'kr_signals', schedule: '매일 18:20·21:20', staleHours: 30 },
   { feed: 'overseas-registry', label: '해외 법인 등기(영국)', tool: 'partner_filings', schedule: '평일 06:00' },
+  // 유럽 공장 환경영향평가(eu_site_permit_watch.py, 12-07): 슬로바키아 질리나 지방청 EIA 게시 목록 — 기아·현대모비스 슬로바키아 공장의 주민 알림·변경 신고 A, 선별 절차 결론·이의 B, 본문 언급 C
+  { feed: 'eu-site-permits', label: '유럽 공장 환경영향평가', tool: 'partner_filings', schedule: '화~토 07:00', staleHours: 80 },
   { feed: 'kr-local', label: '지자체 고시·공고', tool: 'kr_official', schedule: '평일 06:30·16:20' },
   { feed: 'kr-workforce', label: '사업장 인력(국민연금)', tool: 'kr_official', schedule: '평일 15:50', staleHours: 80 },
   { feed: 'kr-stacks', label: '굴뚝 측정(공장 가동 신호)', tool: 'kr_official', schedule: '3시간마다', staleHours: 12 },
@@ -1810,6 +1812,15 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const place = (/([가-힣]{2,4})(?=\s*(?:\d*공장|제철소|사업장|제련소|공단|산단|CNT공장))/.exec(String(e.site ?? '').replace(/^.*?\)\s*/, '')) ?? [])[1];
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['ieps-permits'], { kind: e.kind ?? '통합환경허가', id: e.id, date: e.date || e.detectedAt, company: e.company,
       fact: e.text, url: e.url, check: e.tier === 'C' ? undefined : hint(e.company, [place, '환경', '허가'].filter(Boolean), place ? [place] : []) });
+  }
+
+  // 유럽 공장 환경영향평가(12-07): 등급은 수집기(주민 알림·변경 신고·사업 계획서 접수 A, 선별 절차 결론·이의 B, 본문 언급 C).
+  // 보도 대조는 회사 + 나라(필수)·공장 — 기사는 「기아 슬로바키아 공장, ○○ 증설」처럼 쓴다('공장'은 흔한 낱말이라 사건 낱말에서 뺀다)
+  for (const e of docs['eu-site-permits']?.events ?? []) {
+    if (!recent(e.detectedAt)) continue;
+    const land = e.country ?? '슬로바키아';
+    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['eu-site-permits'], { kind: e.kind ?? '유럽 공장 환경영향평가', id: e.id, date: e.date || e.detectedAt, company: e.company,
+      fact: e.text, url: e.url, check: e.tier === 'C' ? undefined : hint(e.company, [land, '공장'], ['공장'], [land]) });
   }
 
   // 노르웨이 국부펀드(NBIM) 의결권(12-01): 등급은 수집기. 보도 대조는 회사 + 국부펀드·노르웨이(기사는 '노르웨이 국부펀드, ○○ 이사 선임 반대')
