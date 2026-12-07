@@ -1,4 +1,5 @@
-"""유럽 출입처 공장 부지 환경영향평가(EIA) 공고 — 슬로바키아 질리나 지방청(Okresný úrad Žilina) 환경과 게시 목록.
+"""유럽 출입처 공장 부지 환경영향평가(EIA) 공고 — 슬로바키아 질리나 지방청(Okresný úrad Žilina) 환경과 게시 목록과
+체코 환경영향평가 정보시스템(CENIA IS EIA) 최근 변경 목록(12-07 2판 — 아래 CZ_* 설명).
 
 12-07 기자 "새 원천은 언제든지 환영이야". 기아 슬로바키아 공장(Teplička nad Váhom)과 현대모비스 슬로바키아 공장(Gbeľany)이 있는
 질리나의 환경영향평가(슬로바키아 법 24/2006) 공고·결정은 내무부 누리집 한 화면(https://www.minv.sk/?EIA_za_oszp)에
@@ -47,6 +48,41 @@ STALE_DAYS = 45
 SEEN_MAX = 600
 KEEP_NOTICES = 200
 KEEP_EVENTS_DAYS = 400
+# 12-07 첫 실행 뒤: 실제 PDF에서 표 칸이 읽히는지 한 번 시험한다 — 2026-02-03 주민 알림(EPP, 표 신청인 칸 MOBIS Slovakia, 문단엔 앞 공고 이름).
+# 첫 실행에서 읽은 PDF 2건은 출입처가 아니라 저장하지 않아, 실제 문서로 칸 읽기가 맞는지 알 길이 없었다. 시험은 한 번(실패면 3번까지).
+PROBE_URL = SK_SITE + "/swift_data/source/miestna_statna_sprava/l_rybarik_cp_za/oszp_za/2026/2026_1.pdf"
+PROBE_TITLE = "Informácia pre verejnosť: „EPP (Výroba elektronických súčiastok)“"
+PROBE_WANT = "현대모비스"
+PROBE_TRIES = 3
+# 12-07 체코: 환경영향평가 정보시스템(CENIA IS EIA, robots.txt 없음 — 404) '최근 변경순' 목록(GET ?p=N, 한 쪽 10건)과 사업 상세(GET).
+# 이름·신청인 검색은 POST 양식이라 쓰지 않는다. 출입처 공장: 현대차 체코(HMMC, 노쇼비체)·현대모비스(모슈노프·노쇼비체 배터리 조립)·넥센타이어(자테츠)·
+# 현대제철 체코(노쇼비체)·두산에너빌리티 자회사 두산스코다파워(플젠). 평일 하루 변경 10~15건 — 4쪽(40건)이면 사나흘, 새 변경 상세 20건까지(요청 사이 2초).
+CZ_SITE = "https://portal.cenia.cz"
+CZ_LIST = CZ_SITE + "/eiasea/view/eia100_cr?p={p}&lang=en"
+CZ_DETAIL = CZ_SITE + "/eiasea/detail/EIA_{code}?lang=en"
+CZ_LABEL = "체코 환경영향평가 정보시스템(CENIA) 최근 변경 목록"
+CZ_PAGES = 4
+CZ_DETAIL_MAX = 20
+CZ_PAUSE = 2.0
+CZ_SEEN_MAX = 3000
+CZ_CODE = r"[A-Z]{2,4}\d{1,5}[A-Z]?"
+CZ_ROW_START = re.compile(r'<td style="font-weight: bold;">\s*(' + CZ_CODE + r")\s*</td>")
+# 상세를 먼저 읽을 줄(출입처 공장이 있는 마을·지역·부처) — 순서만 바꾸고 거르지는 않는다
+CZ_HINT = re.compile(r"Nošovic|Mošnov|Žatec|Hyundai|Mobis|Nexen|Doosan|Škoda\s+Power", re.I)
+CZ_REGION = re.compile(r"Moravskoslezsk|Ústeck|Plzeňsk|Ministerstvo\s+životního", re.I)
+CZ_STATES = {
+    "record filed": ("접수(Record filed)", "A"),
+    "notification": ("사업 신고서(Oznámení) 공개", "A"),
+    "screening and scoping procedure": ("선별·범위 결론(Závěr zjišťovacího řízení)", "B"),
+    "is not subject to further environmental impact assessment": ("전면 평가 안 함(선별 결론)", "B"),
+    "environmental report": ("환경영향평가서(Dokumentace) 제출", "B"),
+    "expert report": ("전문가 검토서(Posudek)", "B"),
+    "public hearing": ("공청회", "B"),
+    "statement": ("최종 의견(Stanovisko)", "B"),
+    "statement validity extension": ("최종 의견 유효기간 연장", "B"),
+    "terminated for other reasons": ("절차 종료(다른 사유)", "B"),
+    "completed within a different code (see note)": ("다른 번호로 이어짐(비고)", "C"),
+}
 
 # 출입처 이름(신청인 칸·사업 이름). 계열사(현대트랜시스·현대글로비스 등)는 출입처가 아니다. 포스코인터내셔널·포스코퓨처엠은 포스코가 아니다.
 BEATS = [
@@ -60,6 +96,8 @@ BEATS = [
     ("넥센타이어", re.compile(r"\bNexen\b", re.I)),
     ("포스코", re.compile(r"\bPOSCO\b(?!\s*(?:International|Future|E\s?&\s?C|DX)\b)", re.I)),
     ("LS전선", re.compile(r"\bLS\s+Cable\b", re.I)),
+    # 두산에너빌리티의 체코 자회사(터빈) — 신청인 칸 이름 그대로 보이고 회사는 두산에너빌리티로 센다
+    ("두산에너빌리티", re.compile(r"\bDoosan\s+(?:Škoda|Skoda)\s+Power\b|\bDoosan\s+Enerbility\b", re.I)),
 ]
 
 # (코드, 한국어, 등급) — 제목(없으면 본문 첫머리)의 문서 종류. 순서가 중요하다: 이의 알림·전략 문서가 '알림'·'결정'보다 먼저.
@@ -135,6 +173,12 @@ def sk_items(page):
         out.append({"id": "skza:" + hashlib.sha1(path.encode("utf-8")).hexdigest()[:12], "path": path, "url": SK_SITE + path,
                     "title": title or raw, "posted": iso(*m.groups()) if m else None})
     return out
+
+
+def title_name(title):
+    """목록 제목의 사업 이름(따옴표 안, 닫는 따옴표가 없으면 끝까지) — 기준선 줄은 PDF를 안 읽어 이것만 있다."""
+    m = re.search(r"(?:„|,,|\")\s*(.{3,200}?)\s*(?:[“”\"]|$)", title or "")
+    return m.group(1).strip(" ,") if m else None
 
 
 def beat_of(s):
@@ -261,25 +305,25 @@ def event_of(x, stamp):
             "text": line(x) + " · 슬로바키아 정부 공개 공고(선별 절차·의견 — 허가·착공·투자 확정 아님, 규모·일정은 원문 PDF·회사 확인)"}
 
 
-def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
-    if get is None:
-        import requests
-        get = requests.get
-    prev = previous or {}
-    stamp = now.isoformat(timespec="seconds")
+def slovakia(now, prev, get, sleep, pdf, stamp):
+    """슬로바키아 질리나 지방청 목록 한 화면 → 부분 결과(check·seen·retry·notices·events·baselineAt·probe)."""
     seen = [s for s in prev.get("seen") or [] if isinstance(s, str)]
     seen_set = set(seen)
     retry = {k: v for k, v in (prev.get("retry") or {}).items() if isinstance(v, int)}
-    known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and x.get("id")}
-    events = [e for e in prev.get("events") or [] if isinstance(e, dict)]
+    known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and str(x.get("id") or "").startswith("skza:")}
+    for x in known.values():   # 12-07 첫 실행 기준선 줄에는 사업 이름이 없었다 — 제목 따옴표에서 채운다
+        if x.get("baseline") and not x.get("name") and title_name(x.get("title")):
+            x["name"] = title_name(x["title"])
+    events = [e for e in prev.get("events") or [] if isinstance(e, dict) and str(e.get("id") or "").startswith("skza:")]
     have = {e["id"] for e in events}
     first = not prev.get("baselineAt")
-    check = {"source": SK_LABEL, "status": "ok", "listed": 0, "new": 0, "read": 0, "beat": 0, "mention": 0, "unread": 0, "deferred": 0}
+    check = {"source": SK_LABEL, "status": "ok", "listed": 0, "new": 0, "read": 0, "beat": 0, "mention": 0, "unread": 0, "deferred": 0,
+             "table": 0, "proposer": 0, "textless": 0}
 
-    def keep(status, error):
+    def keep(status, error):   # 목록 실패: 이전 결과 그대로(실패한 실행으로 기준선을 잡지 않는다)
         check.update(status=status, error=error)
-        return {**{k: v for k, v in prev.items() if k not in ("generatedAt", "status", "checks")},
-                "schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": [check], "rules": RULES}
+        return {"check": check, "seen": seen, "retry": retry, "notices": list(known.values()), "events": events,
+                "baselineAt": prev.get("baselineAt"), "probe": prev.get("probe")}
 
     try:
         r = get(SK_LIST, headers=UA, timeout=40)
@@ -314,6 +358,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
                 code, ko, tier = kind_of(it["title"])
                 known[it["id"]] = {**{k: it[k] for k in ("id", "url", "title", "posted")}, "country": "슬로바키아", "office": "질리나 지방청",
                                    "docKind": code, "kindKo": ko, "company": co, "matchedBy": "제목", "tier": tier,
+                                   **({"name": title_name(it["title"])} if title_name(it["title"]) else {}),
                                    "baseline": True, "firstSeen": stamp, "lastSeen": stamp}
             continue
         todo.append(it)
@@ -342,6 +387,11 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
             text = ""
         check["read"] += 1 if err is None else 0
         mark(it["id"])
+        if err is None:   # 실제 PDF에서 칸이 읽히는지(출입처 아닌 공고 포함) — 건수만
+            f = fields(text, it["title"]) if text.strip() else {}
+            check["textless"] += 0 if text.strip() else 1
+            check["table"] += 1 if f.get("table") else 0
+            check["proposer"] += 1 if f.get("proposer") else 0
         rec = assess(it, text)
         if rec is None:
             continue
@@ -356,17 +406,205 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
         elif rec["id"] not in have:
             events.append(event_of(rec, stamp))
             have.add(rec["id"])
+    probe = probe_of(prev.get("probe"), get, sleep, pdf, stamp, bool(todo))
     failed_reads = sum(1 for it in todo[:PDF_MAX] if it["id"] in retry)
-    status = "partial" if failed_reads else "ok"
-    check["status"] = status
+    check["status"] = "partial" if failed_reads else "ok"
     if failed_reads:
         check["error"] = f"PDF {failed_reads}건 못 받음(다음 실행에 다시)"
+    return {"check": check, "seen": seen[-SEEN_MAX:], "retry": retry, "notices": list(known.values()), "events": events,
+            "baselineAt": prev.get("baselineAt") or stamp, "probe": probe}
+
+
+
+def czech_rows(page):
+    """체코 IS EIA 최근 변경 목록 한 쪽 → [{code, name, authority, categorization, state, lastChange}] (변경 시각 순서 그대로)."""
+    out = []
+    starts = list(CZ_ROW_START.finditer(page or ""))
+    for i, m in enumerate(starts):
+        chunk = page[m.start(): starts[i + 1].start() if i + 1 < len(starts) else len(page)]
+        a = re.search(r'<a href="/eiasea/detail/EIA_(' + CZ_CODE + r')\?lang=en"[^>]*>(.*?)</a>', chunk, re.S)
+        if not a:
+            continue
+
+        def cell(label):
+            x = re.search(r"<i>\s*" + re.escape(label) + r"\s*</i>\s*</td>\s*<td[^>]*>(.*?)</td>", chunk, re.S)
+            return tidy(x.group(1)) if x else None
+        lc = re.fullmatch(r"(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})", cell("Last change:") or "")
+        out.append({"code": a.group(1), "name": tidy(a.group(2)), "authority": cell("Competent authority:"),
+                    "categorization": cell("Categorization:"), "state": cell("State of the project:"),
+                    "lastChange": f"{lc.group(3)}-{lc.group(2)}-{lc.group(1)}T{lc.group(4)}:{lc.group(5)}" if lc else None})
+    return out
+
+
+def czech_detail(page):
+    """상세 화면 → 사업 이름·신청인(Developer)·사업자 번호·장소(마을)·관할·단계·문서(최근 5개)."""
+    page = page or ""
+
+    def val(label):
+        m = re.search(r'<td class="label">\s*' + re.escape(label) + r'\s*</td>\s*<td class="value"[^>]*>(.*?)</td>', page, re.S)
+        return tidy(m.group(1)) if m else None
+    loc = page.split("Location:", 1)[1].split("Competent authority:", 1)[0] if "Location:" in page else ""
+    places = []
+    for row in re.findall(r"<tr>(.*?)</tr>", loc, re.S):
+        cells = [tidy(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+        if len(cells) >= 3 and cells[2]:
+            places.append(cells[2])   # Kraj · Okres · Obec · Katastr — 마을(Obec)
+    docs = []
+    for label, href, file, size, when in re.findall(
+            r'<td class="label">\s*([^<]{3,90}?):\s*</td>\s*<td class="value"[^>]*>\s*<a[^>]*href="(/eiasea/download/[^"]+)"[^>]*>([^<]+)</a>'
+            r"\s*\(([^)]*)\)\s*-\s*(\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}):\d{2}", page):
+        d, mo, y = when[:10].split(".")
+        docs.append({"label": tidy(label), "file": file.strip(), "url": CZ_SITE + href, "size": size.strip(), "at": f"{y}-{mo}-{d}T{when[11:16]}"})
+    docs.sort(key=lambda x: x["at"], reverse=True)
+    return {"name": val("Name of the project:"), "state": val("State of the project:"), "categorization": val("Categorization:"),
+            "authority": val("Competent authority:"), "developer": val("Developer:"), "cin": val("CIN of the developer:"),
+            "places": list(dict.fromkeys(places)), "docs": docs[:5]}
+
+
+def czech_assess(row, det):
+    """출입처 신청(Developer 칸) 또는 사업 이름에 출입처 이름 → 기록. 아니면 None(체코는 마을 이름만으로 잡지 않는다)."""
+    name = det.get("name") or row.get("name") or ""
+    company = beat_of(det.get("developer")) or beat_of(name)
+    if not company:
+        return None
+    how = "신청인" if beat_of(det.get("developer")) else "사업 이름(신청인은 다른 회사)" if det.get("developer") else "사업 이름"
+    state = det.get("state") or row.get("state") or ""
+    ko, tier = CZ_STATES.get(state.lower(), (state or "단계 미기재", "B"))
+    return {"id": f"czeia:{row['code']}", "country": "체코", "office": det.get("authority") or row.get("authority") or "",
+            "code": row["code"], "name": name, "developer": det.get("developer"), "cin": det.get("cin"), "places": det.get("places") or [],
+            "categorization": det.get("categorization") or row.get("categorization"), "state": state, "kindKo": ko, "tier": tier,
+            "company": company, "matchedBy": how, "lastChange": row.get("lastChange"), "posted": (row.get("lastChange") or "")[:10] or None,
+            "docs": det.get("docs") or [], "url": CZ_DETAIL.format(code=row["code"])}
+
+
+def czech_line(x):
+    doc = (x.get("docs") or [None])[0]
+    return " · ".join(p for p in (
+        f"체코 환경영향평가 정보시스템 {x.get('kindKo') or '단계'}({(x.get('lastChange') or '')[:16].replace('T', ' ')} 갱신) · 사업 「{(x.get('name') or '')[:200]}」({x['code']})",
+        x.get("developer") and f"신청인(Developer) {x['developer'][:160]}",
+        x.get("places") and f"장소 {', '.join(x['places'][:4])}",
+        x.get("office") and f"관할 {x['office']}",
+        x.get("categorization") and f"분류 {x['categorization']}",
+        doc and f"새 문서 {doc['label']} {doc['file']}({doc['at'].replace('T', ' ')})",
+        x.get("matchedBy") not in (None, "신청인") and f"출입처 이름은 {x['matchedBy']}에") if p)
+
+
+def czechia(now, prev, get, sleep, stamp):
+    """체코 IS EIA 최근 변경 목록(GET 쪽 번호만 — 검색은 POST 양식이라 쓰지 않는다) → 부분 결과(check·czSeen·notices·events)."""
+    check = {"source": CZ_LABEL, "status": "ok", "pages": 0, "listed": 0, "new": 0, "read": 0, "beat": 0, "deferred": 0, "errors": 0}
+    seen = {k: v for k, v in (prev.get("czSeen") or {}).items() if isinstance(v, str)}
+    known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and str(x.get("id") or "").startswith("czeia:")}
+    events = [e for e in prev.get("events") or [] if isinstance(e, dict) and str(e.get("id") or "").startswith("czeia:")]
+    have = {e["id"] for e in events}
+    rows, err = [], None
+    for p in range(1, CZ_PAGES + 1):
+        if p > 1:
+            sleep(CZ_PAUSE)
+        try:
+            r = get(CZ_LIST.format(p=p), headers=UA, timeout=40)
+        except Exception as e:  # noqa: BLE001
+            err = type(e).__name__
+            break
+        if r.status_code != 200:
+            err = f"HTTP {r.status_code}"
+            break
+        got = czech_rows(r.text)
+        if not got:
+            err = None if rows else "목록 0줄(화면 모양 바뀜?)"
+            break
+        rows += got
+        check["pages"] = p
+        if all(seen.get(x["code"]) == x["lastChange"] for x in got):   # 이 쪽은 모두 본 변경 — 더 옛 쪽은 안 읽는다
+            break
+    if not rows:
+        check.update(status="failed", error=err or "목록 0줄")
+        return {"check": check, "czSeen": seen, "notices": list(known.values()), "events": events, "czBaselineAt": prev.get("czBaselineAt")}
+    if err:
+        check.update(status="partial", error=f"{check['pages'] + 1}쪽 {err}")
+    check["listed"] = len(rows)
+    fresh_from = (now - dt.timedelta(days=FRESH_DAYS)).isoformat()[:16]
+    todo = [x for x in rows if x.get("lastChange") and seen.get(x["code"]) != x["lastChange"]]
+    check["new"] = len(todo)
+    todo.sort(key=lambda x: 0 if (beat_of(x["name"]) or CZ_HINT.search(x["name"] or "") or CZ_REGION.search(x.get("authority") or "")) else 1)
+    read = 0
+    for x in todo:
+        if read >= CZ_DETAIL_MAX:
+            check["deferred"] += 1   # 다음 실행에
+            continue
+        sleep(CZ_PAUSE)
+        read += 1
+        try:
+            d = get(CZ_DETAIL.format(code=x["code"]), headers=UA, timeout=40)
+            if d.status_code != 200:
+                raise RuntimeError(f"HTTP {d.status_code}")
+        except Exception:  # noqa: BLE001
+            check["errors"] += 1   # 다음 실행에 다시(본 것으로 적지 않는다)
+            continue
+        check["read"] += 1
+        seen[x["code"]] = x["lastChange"]
+        rec = czech_assess(x, czech_detail(d.text))
+        if rec is None:
+            continue
+        old = known.get(rec["id"]) or {}
+        known[rec["id"]] = {**rec, "firstSeen": old.get("firstSeen") or stamp, "lastSeen": stamp}
+        check["beat"] += 1
+        eid = f"{rec['id']}:{x['lastChange']}"
+        if x["lastChange"] < fresh_from:
+            known[rec["id"]]["stale"] = True   # 14일 넘게 지난 변경이 처음 보임 — 목록에만
+        elif eid not in have:
+            events.append({"id": eid, "notice": rec["id"], "kind": f"체코 공장 환경영향평가 {rec['kindKo']}", "tier": rec["tier"],
+                           "company": rec["company"], "country": "체코", "date": rec["posted"], "detectedAt": stamp, "url": rec["url"],
+                           "text": czech_line(rec) + " · 체코 정부 공개 기록(절차 단계 — 허가·착공·투자 확정 아님, 규모·일정은 첨부 문서·회사 확인)"})
+            have.add(eid)
+    if check["errors"] and check["status"] == "ok":
+        check.update(status="partial", error=f"상세 {check['errors']}건 못 받음(다음 실행에 다시)")
+    seen = dict(list(seen.items())[-CZ_SEEN_MAX:])
+    return {"check": check, "czSeen": seen, "notices": list(known.values()), "events": events, "czBaselineAt": prev.get("czBaselineAt") or stamp}
+
+
+def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
+    if get is None:
+        import requests
+        get = requests.get
+    prev = previous or {}
+    stamp = now.isoformat(timespec="seconds")
+    sk = slovakia(now, prev, get, sleep, pdf, stamp)
+    sleep(PAUSE)
+    cz = czechia(now, prev, get, sleep, stamp)
+    checks = [sk["check"], cz["check"]]
+    status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "ok"
     keep_from = (now - dt.timedelta(days=KEEP_EVENTS_DAYS)).isoformat()
-    notices = sorted(known.values(), key=lambda x: (x.get("posted") or "", x.get("firstSeen") or ""), reverse=True)[:KEEP_NOTICES]
-    events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:100]
-    return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "baselineAt": prev.get("baselineAt") or stamp,
-            "checks": [check], "seen": seen[-SEEN_MAX:], "retry": retry, "notices": notices, "events": events,
-            "list": SK_LIST, "rules": RULES}
+    notices = sorted(sk["notices"] + cz["notices"], key=lambda x: (x.get("posted") or "", x.get("firstSeen") or ""), reverse=True)[:KEEP_NOTICES]
+    events = sorted((e for e in sk["events"] + cz["events"] if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:150]
+    doc = {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": sk["seen"], "retry": sk["retry"],
+           "czSeen": cz["czSeen"], "notices": notices, "events": events, "list": SK_LIST, "czList": CZ_LIST.format(p=1), "rules": RULES}
+    for k in ("baselineAt", "probe"):
+        if sk.get(k):
+            doc[k] = sk[k]
+    if cz.get("czBaselineAt"):
+        doc["czBaselineAt"] = cz["czBaselineAt"]
+    return doc
+
+
+def probe_of(prev, get, sleep, pdf, stamp, paused):
+    """알려진 출입처 PDF로 칸 읽기 시험(한 번). 이미 끝났거나 세 번 실패했으면 이전 결과 그대로."""
+    if isinstance(prev, dict) and (prev.get("status") == "ok" or int(prev.get("tries") or 0) >= PROBE_TRIES):
+        return prev
+    tries = int((prev or {}).get("tries") or 0) + 1
+    if paused:
+        sleep(PAUSE)
+    try:
+        r = get(PROBE_URL, headers=UA, timeout=60)
+        if r.status_code != 200:
+            return {"status": f"HTTP {r.status_code}", "tries": tries, "at": stamp, "url": PROBE_URL}
+        text = pdf(r.content) or ""
+    except Exception as e:  # noqa: BLE001
+        return {"status": type(e).__name__, "tries": tries, "at": stamp, "url": PROBE_URL}
+    f = fields(text, PROBE_TITLE) if text.strip() else {}
+    rec = assess({"id": "probe", "url": PROBE_URL, "title": PROBE_TITLE, "posted": "2026-02-03"}, text) or {}
+    return {"status": "ok", "tries": tries, "at": stamp, "url": PROBE_URL, "chars": len(text), "table": bool(f.get("table")),
+            "name": f.get("name"), "proposer": f.get("proposer"), "started": f.get("started"), "company": rec.get("company"),
+            "matchedBy": rec.get("matchedBy"), "want": PROBE_WANT, "pass": rec.get("company") == PROBE_WANT and rec.get("matchedBy") == "신청인"}
 
 
 RULES = [
@@ -377,6 +615,9 @@ RULES = [
     "공고는 허가·착공·투자 확정이 아니다(선별 절차는 전면 환경영향평가가 필요한지 정하는 단계). 규모·일정은 원문 PDF와 회사로 확인.",
     "첫 실행은 기준선(옛 공고는 PDF를 받지 않고 제목에 출입처 이름이 있는 것만 목록에) — 게시일 14일 안·앞날은 첫 실행이라도 새 항목. "
     "게시일 45일 넘은 공고가 새로 보이면 목록에만. 조회 실패는 0건이 아니라 미확인.",
+    "체코 환경영향평가 정보시스템(CENIA IS EIA): '최근 변경순' 목록 4쪽(GET)과 새로 바뀐 사업의 상세(신청인 Developer·사업자 번호·마을·관할·단계·문서)를 읽는다. "
+    "검색은 POST 양식이라 쓰지 않는다. 신청인 칸이나 사업 이름에 출입처 이름(현대차 체코 HMMC·현대모비스·넥센타이어·현대제철 체코·두산스코다파워)이 있으면 "
+    "사업 신고서 공개·접수 A, 선별 결론·평가서·공청회·최종 의견 B. 변경이 14일 넘게 지나 처음 보이면 목록에만. 마을 이름만으로는 잡지 않는다.",
 ]
 
 
@@ -391,11 +632,19 @@ def main():
         except private_store.StoreError as e:
             print(f"::warning title=eu-site-permits-state::이전 상태 조회 실패({e}) — 이번 실행은 기준선")
     doc = run(now, previous)
-    c = doc["checks"][0]
+    c, z = doc["checks"][0], doc["checks"][1]
     new = [e for e in doc.get("events") or [] if e.get("detectedAt") == doc["generatedAt"]]
-    print(f"::notice title=eu-site-permits::상태 {doc['status']} · {c['source']} {c['listed']}줄 · 새 공고 {c['new']} · PDF 읽음 {c['read']}"
-          f" · 출입처 {c['beat']} · 본문 언급 {c['mention']} · 못 읽음 {c['unread']} · 다음 실행으로 {c['deferred']} · 이번 새 이벤트 {len(new)}"
+    print(f"::notice title=eu-site-permits::상태 {doc['status']} · 이번 새 이벤트 {len(new)} · {c['source']} {c['status']} {c['listed']}줄 · 새 공고 {c['new']} · PDF 읽음 {c['read']}"
+          f"(표 칸 {c.get('table', 0)} · 신청인 칸 {c.get('proposer', 0)} · 글자 없음 {c.get('textless', 0)})"
+          f" · 출입처 {c['beat']} · 본문 언급 {c['mention']} · 못 읽음 {c['unread']} · 다음 실행으로 {c['deferred']}"
           + (f" · {c['error']}" if c.get("error") else ""))
+    print(f"::notice title=eu-site-permits-cz::{z['source']} {z['status']} · 최근 변경 {z['listed']}건({z['pages']}쪽) · 새 변경 {z['new']} · 상세 읽음 {z['read']}"
+          f" · 출입처 {z['beat']} · 다음 실행으로 {z['deferred']} · 상세 실패 {z['errors']}" + (f" · {z['error']}" if z.get("error") else ""))
+    pb = doc.get("probe") or {}
+    if pb and pb.get("at") == doc["generatedAt"]:   # 시험한 실행에만(회사·사업 이름은 찍지 않는다)
+        print(f"::notice title=eu-site-permits-probe::확인용 PDF(2026-02-03 공고) {pb['status']} · 글자 {pb.get('chars', 0)}자"
+              f" · 표 칸 {'예' if pb.get('table') else '아니오'} · 신청인 칸 {'예' if pb.get('proposer') else '아니오'}"
+              f" · 기대한 출입처와 신청인 칸 일치 {'예' if pb.get('pass') else '아니오'} · 시도 {pb.get('tries')}")
     if not token:
         print("::warning title=eu-site-permits-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return
