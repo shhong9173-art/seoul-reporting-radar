@@ -608,6 +608,26 @@ class HungaryTest(unittest.TestCase):
     BROCHURE = hu_card("205000", "Lakossági tájékoztató kiadvány Rácalmás 2026", "2026-12-01", "Lakossági tájékoztató kiadvány", "Tájékoztató")
     OTHER = hu_card("150000", "Hirdetmény || Hankook-ház Kft. irodaépület", "2026-12-03", "Hirdetmény", "Hirdetmény - építésügyi")
 
+    def test_stored_notice_is_rekinded_when_rules_change_12_07(self):
+        # 12-07: 11-26 현장 점검 보고가 #1507 전 규칙의 '환경 공고'로 저장돼 남았다 — 다음 실행이 새 규칙으로 다시 매긴다(사건 글자도)
+        title = ("FE/KTF/11783-4/2026. iktsz., Hankook Tire Magyarország Kft., Rácalmás, Hankook tér 1. 053/9 hrsz-ú ing-on FE/KTF/11202-14/2025. iktsz. "
+                 "egységes környezethasználati engedély alá tartozó tevékenység 2026.11.25-i helyszíni ellenőrzéséről készült jelentés.")
+        page = hu_page(hu_card("209464", title, "2026-11-26", "Helyszíni ellenőrzésről készült jelentés.", "Hirdetmény - környezetvédelmi, Jelentések"))
+        get, _ = fake(PAGE, hu={0: page})
+        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "probe": {"status": "ok"}, "huBaselineAt": "2026-12-07T07:00:00+09:00",
+                "notices": [{"id": "huk:209464", "media": "209464", "title": title, "posted": "2026-11-26", "country": "헝가리", "company": "한국타이어",
+                             "kindKo": "환경 공고", "tier": "B", "firstSeen": "2026-12-07T07:00:00+09:00"}],
+                "events": [{"id": "huk:209464", "kind": "헝가리 공장 환경 공고", "tier": "B", "company": "한국타이어", "country": "헝가리", "date": "2026-11-26",
+                            "detectedAt": "2026-12-07T07:00:00+09:00", "url": "https://kormanyhivatalok.hu/medianezet/209464", "text": "옛 글자"}]}
+        doc = w.run(NOW, prev, get=get, sleep=lambda s: None, pdf=pdf_of)
+        n = {x["id"]: x for x in doc["notices"]}["huk:209464"]
+        self.assertEqual((n["kindKo"], n["tier"]), ("환경 현장 점검 보고(당국 점검)", "B"))
+        ev = {e["id"]: e for e in doc["events"]}["huk:209464"]
+        self.assertEqual(ev["kind"], "헝가리 공장 환경 현장 점검 보고(당국 점검)")
+        self.assertNotEqual(ev["text"], "옛 글자")
+        self.assertEqual(ev["detectedAt"], "2026-12-07T07:00:00+09:00")          # 처음 본 때는 그대로
+        self.assertEqual(doc["checks"][2]["rekinded"], 1)
+
     def test_cards_and_kinds(self):
         cards = w.hu_cards(hu_page(self.AIR, HU_FIRE_OLD))
         self.assertEqual([c["id"] for c in cards], ["huk:207590", "huk:133987"])

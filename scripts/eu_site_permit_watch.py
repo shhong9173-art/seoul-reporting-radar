@@ -764,7 +764,17 @@ def hungary(now, prev, get, sleep, stamp):
     check["listed"] = len(cards)
     for c, company in cards:
         if c["id"] in known:
-            known[c["id"]]["lastSeen"] = stamp
+            k = known[c["id"]]
+            k["lastSeen"] = stamp
+            # 분류 규칙이 바뀌면 저장된 공고에도 다시 매긴다(12-07: 11-26 현장 점검 보고가 #1507 전 규칙의 '환경 공고'로 남았다) — 사건 글자도 같이
+            ko, tier = hu_kind(c)
+            g = hu_gloss(c["title"], c.get("summary"))
+            if (ko, tier) != (k.get("kindKo"), k.get("tier")) or (g and g != k.get("gloss")):
+                k.update(kindKo=ko, tier=tier, **({"gloss": g} if g else {}))
+                for e in events:
+                    if e.get("id") == k["id"]:
+                        e.update(kind=f"헝가리 공장 {ko}", tier=tier, text=hu_line(k) + " · 헝가리 정부 공개 공고(허가 절차 — 가동·투자 확정 아님, 규모·일정은 원문 PDF·회사 확인)")
+                check["rekinded"] = check.get("rekinded", 0) + 1
             continue
         t = " ".join(v for v in (c["title"], c.get("summary")) if v)
         if not re.search(r"Hankook\s+Tir|Hankook\s+tér", t, re.I):
