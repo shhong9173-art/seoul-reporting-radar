@@ -126,6 +126,11 @@ def unmojibake(t):
         return t
 
 
+# 12-08: 한 실행 안에서 연방관보가 확인 화면을 띄우면 그 뒤 연방관보 API 밖 주소(사전 공개본 원문·govinfo에 없는 문서)는 부르지 않는다 —
+# 게재 문서는 govinfo로 계속 읽는다. federal_register()가 실행마다 되돌린다.
+FR_STATE = {"blocked": False}
+
+
 def get_text(url, *, params=None, get=None, headers=HEADERS, timeout=40):
     if get is None:
         import requests
@@ -135,7 +140,12 @@ def get_text(url, *, params=None, get=None, headers=HEADERS, timeout=40):
         body, _ = _get_once(alt, None, get, headers, timeout)
         if body is not None and "FR Doc" in body[:8000]:
             return body, None
-    return _get_once(url, params, get, headers, timeout)
+    if FR_STATE["blocked"] and "federalregister.gov" in str(url) and "/api/" not in str(url):
+        return None, FR_BLOCK_ERR
+    body, err = _get_once(url, params, get, headers, timeout)
+    if err == FR_BLOCK_ERR:
+        FR_STATE["blocked"] = True
+    return body, err
 
 
 def plain(raw):
@@ -925,6 +935,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         return [], type(e).__name__, 0
     prev = {x["id"]: x for x in (previous or {}).get("federalRegister", []) if isinstance(x, dict) and x.get("id")}
     rows, budget, prior_budget, throttled = [], BODY_BUDGET, PRIOR_BUDGET, False
+    FR_STATE["blocked"] = False
     stale_left = STALE_BUDGET
     block_seen = []   # 12-07: 호출 제한 대신 확인 화면(FR_BLOCK_ERR)으로 멈췄는지 — 공지 문구용
     listed = list(data.get("results") or [])
@@ -972,7 +983,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 budget -= 1
                 pre, perr = get_text(x["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
                 sleep(0.5)
-                throttled = throttled or perr in ("HTTP 429", FR_BLOCK_ERR)
+                throttled = throttled or perr == "HTTP 429"   # 확인 화면은 연방관보 주소만 멈춘다(get_text) — 게재 문서는 govinfo로 계속
                 block_seen += [1] if perr == FR_BLOCK_ERR else []
                 if pre is None:
                     continue   # 이번에는 못 읽었다 — 다음 실행에 다시(줄을 만들지 않는다)
@@ -1031,9 +1042,9 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 budget -= 1
                 body, err = get_text(x["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
                 sleep(0.5)
-            if err in ("HTTP 429", FR_BLOCK_ERR):
+            if err == "HTTP 429":
                 throttled = True   # 관보가 호출을 막으면 이번 실행은 본문·직전 판정 읽기를 멈춘다(다음 실행에 이어 읽음)
-                block_seen += [1] if err == FR_BLOCK_ERR else []
+            block_seen += [1] if err == FR_BLOCK_ERR else []   # 확인 화면: 연방관보 주소만 멈춤(get_text), govinfo 읽기는 계속
             if stale_now and "rateTable" in row:
                 stale_left -= 1
             if body is not None:
@@ -1063,7 +1074,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         if fix.get("fixes") and not (row.get("rateTable") or {}).get("correction") and dockets and prior_budget > 0 and not throttled:
             prior, used, perr = prior_rates(row, dockets, get=get, sleep=sleep, budget=prior_budget)
             prior_budget -= max(used, 1)
-            throttled = throttled or "429" in str(perr) or FR_BLOCK_ERR in str(perr)
+            throttled = throttled or "429" in str(perr)
             block_seen += [1] if FR_BLOCK_ERR in str(perr) else []
             base = (prior or {}).get("final")
             if base:
@@ -1085,13 +1096,13 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 row.pop("priorError", None)
             else:
                 row["priorError"] = perr   # 다음 실행에 다시 본다
-                throttled = throttled or "429" in str(perr) or FR_BLOCK_ERR in str(perr)
+                throttled = throttled or "429" in str(perr)
                 block_seen += [1] if FR_BLOCK_ERR in str(perr) else []
         if itc_vote and "itcOutcome" not in row and x.get("raw_text_url") and budget > 0 and not throttled:
             budget -= 1
             body, err = get_text(x["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
             sleep(0.5)
-            throttled = throttled or err in ("HTTP 429", FR_BLOCK_ERR)
+            throttled = throttled or err == "HTTP 429"
             block_seen += [1] if err == FR_BLOCK_ERR else []
             if body is not None:
                 row["itcOutcome"] = itc_outcome(text_lines(body), title) or {"phase": None, "korea": None, "quote": "", "dissent": []}
@@ -1112,8 +1123,13 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
     federal_register.pi_error = pi_err   # 사전 공개본만 못 읽은 것은 목록 실패가 아니다 — run()이 '일부'로 적는다
     federal_register.third = {**third_info, **({"error": third_err} if third_err else {}),
                               "checked": list(dict.fromkeys(third_checked))[-THIRD_CHECKED_MAX:]}
-    why = f"본문 {FR_BLOCK_ERR}(자동 접속으로 봄 — 넘지 않음)" if block_seen else "본문 HTTP 429(관보 호출 제한)"
-    return rows, (f"{why} — 이번 실행은 본문 읽기 멈춤, 다음 실행에 이어 읽음" if throttled else None), BODY_BUDGET - budget
+    if throttled:
+        why = "본문 HTTP 429(관보 호출 제한) — 이번 실행은 본문 읽기 멈춤, 다음 실행에 이어 읽음"
+    elif block_seen:
+        why = f"본문 {FR_BLOCK_ERR}(자동 접속으로 봄 — 넘지 않음) — 게재 문서 본문은 GPO govinfo 공식판으로 읽음, 사전 공개본 본문은 다음 실행에 이어 읽음"
+    else:
+        why = None
+    return rows, why, BODY_BUDGET - budget
 
 
 # ---------- 미국 판정 일정(11-20 기자 "다음업데이트 진행해") ----------

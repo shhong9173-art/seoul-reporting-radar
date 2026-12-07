@@ -1033,7 +1033,50 @@ Companies for which the Administrative Review is Rescinded
 """
 
 
+class GovinfoAfterBlock(unittest.TestCase):
+    def test_published_bodies_keep_coming_from_govinfo_after_federal_register_block_12_08(self):
+        a = "https://www.federalregister.gov/documents/full_text/text/2026/10/07/2026-10001.txt"
+        b = "https://www.federalregister.gov/documents/full_text/text/2026/10/08/2026-20698.txt"
+        blocked = "Federal Register :: Request Access\nYour request has been flagged as potentially automated."
+        calls = []
+
+        class Page:
+            def __init__(self, text, url):
+                self.status_code, self.text, self.url = 200, text, url
+
+        def get(url, params=None, headers=None, timeout=None):
+            calls.append(url)
+            if url == w.FR_API:
+                p = dict(params or [])
+                if "conditions[docket_id]" in p:
+                    return R(body={"results": []})
+                return R(body={"results": [
+                    {"title": CORE_AD_TITLE.replace("Corrosion-Resistant", "Cold-Rolled"), "publication_date": "2026-10-07", "document_number": "2026-10001",
+                     "html_url": "https://a", "raw_text_url": a, "agencies": [{"name": "International Trade Administration"}]},
+                    {"title": CORE_AD_TITLE, "publication_date": "2026-10-08", "document_number": "2026-20698", "html_url": "https://b", "raw_text_url": b,
+                     "agencies": [{"name": "International Trade Administration"}], "docket_ids": ["A-580-878"]}]})
+            if url == w.govinfo_of(b):
+                return R(text="[FR Doc No: 2026-20698]\n" + CORE_AD_PRELIM)
+            if url == w.govinfo_of(a):
+                return R(404)                                                        # govinfo에 아직 없음 → 연방관보 → 확인 화면
+            if "federalregister.gov" in url:
+                return Page(blocked, "https://unblock.federalregister.gov/")
+            return R(404)
+        try:
+            rows, err, _ = w.federal_register(NOW, None, get=get, sleep=lambda s: None)
+        finally:
+            blocked_after, w.FR_STATE["blocked"] = w.FR_STATE["blocked"], False
+        self.assertTrue(blocked_after)
+        row = next(x for x in rows if x["id"] == "fr:2026-20698")
+        self.assertEqual(row["rateTable"]["rates"]["KG스틸"]["rate"], 23.4)            # 확인 화면 뒤에도 govinfo 본문은 읽었다
+        self.assertIn("GPO govinfo 공식판으로 읽음", err)
+        self.assertEqual([u for u in calls if "federalregister.gov/documents" in u], [a])   # 연방관보 본문 주소는 한 번만(그 뒤엔 안 부름)
+
+
 class TextDecoding(unittest.TestCase):
+    def setUp(self):
+        w.FR_STATE["blocked"] = False
+
     def test_plain_text_without_charset_is_read_as_utf8_12_08(self):
         class Raw:
             status_code, encoding, url = 200, "ISO-8859-1", "https://www.federalregister.gov/public-inspection/raw_text/202/624/861.txt"
@@ -1048,6 +1091,9 @@ class GovinfoBodies(unittest.TestCase):
     """12-08: 게재된 관보 문서 본문은 GPO govinfo 공식판에서 먼저 — 연방관보 API 밖 주소에 확인 화면이 떴다."""
     FR = "https://www.federalregister.gov/documents/full_text/text/2026/09/24/2026-19529.txt"
     GI = "https://www.govinfo.gov/content/pkg/FR-2026-09-24/html/2026-19529.htm"
+
+    def setUp(self):
+        w.FR_STATE["blocked"] = False   # 한 실행 안의 상태 — 시험끼리 섞이지 않게
 
     def test_published_body_comes_from_govinfo_then_federal_register_12_08(self):
         self.assertEqual(w.govinfo_of(self.FR), self.GI)
@@ -1128,6 +1174,7 @@ class PiColumnRates(unittest.TestCase):
         doc = w.run({"pages": [], "taricSeeds": []}, now=NOW, previous={"federalRegister": [stored]}, get=get, sleep=lambda s: None)
         fr_check = next(c for c in doc["checks"] if c["source"] == "미국 관보")
         self.assertEqual(fr_check["status"], "partial")
+        w.FR_STATE["blocked"] = False   # 한 실행 안의 상태 — 뒤 시험에 남기지 않는다
 
 
 OCTG_FINAL_2324 = """[A-580-870]
