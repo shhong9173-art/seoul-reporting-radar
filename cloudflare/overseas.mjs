@@ -1595,12 +1595,12 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
     const where = [x.county ? `${x.county} County` : '', x.address ?? ''].filter(Boolean).join(' · ');
     out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.state} · ${x.company} · ${x.facility}${where ? `(${where})` : ''} · ${x.noticeType ?? '공고'}`
       + `${x.appNo ? ` · ${x.source === 'lasbc' ? '안건' : '신청'} ${x.appNo}` : ''}${x.week ? ` · 공고 주 ${x.week}` : x.posted ? ` · 게시 ${x.posted}` : ''}${x.deadline ? ` · 의견 마감 ${x.deadline}` : ''}`
-      + `${x.permit ? ` · 허가 ${x.permit}${x.fid ? `(시설 ${x.fid})` : ''}` : ''}${x.issued ? ` · 발급 ${x.issued}` : ''}${x.agenda ? ` · ${x.agenda}` : ''}${x.meeting ? ` · 회의 ${x.meeting}` : ''}${x.amount ? ` · ${['lasbc', 'posl', 'bcboc', 'ascidb'].includes(x.source) ? '금액' : x.source === 'tnsfb' ? '보조금' : '금액 칸 첫 값'} ${x.amount}` : ''}`
+      + `${x.permit ? ` · 허가 ${x.permit}${x.fid ? `(시설 ${x.fid})` : ''}` : ''}${x.issued ? ` · 발급 ${x.issued}` : ''}${x.agenda ? ` · ${x.agenda}` : ''}${x.meeting ? ` · 회의 ${x.meeting}` : ''}${x.amount ? ` · ${['lasbc', 'posl', 'bcboc', 'ascidb', 'tnmc'].includes(x.source) ? '금액' : x.source === 'tnsfb' ? '보조금' : '금액 칸 첫 값'} ${x.amount}` : ''}`
       + `${x.workers ? ` · 대상 ${x.workers}명` : ''}${x.effective ? ` · 시행 예정 ${x.effective}` : ''}`);
     if (x.operation) out.push(`   작업: ${x.operation}`);
     if (x.title) out.push(`   ${x.source === 'mvn' ? '요약' : x.source === 'lacup' ? '사업' : '문서'}: 「${x.title}」`);
     if (x.parish) out.push(`   위치: ${x.parish}`);
-    if (x.reason) out.push(`   ${x.source === 'ga' ? '신청 이유' : ['laci', 'lasbc'].includes(x.source) ? '안건 줄' : ['posl', 'bcboc', 'ascidb', 'vamrc'].includes(x.source) ? '대목' : x.source === 'tnsfb' ? '사업 줄' : x.source === 'mvn' ? '공사 설명' : x.source === 'lacup' ? '공고 단락' : '공고 본문 앞부분'}: 「${String(x.reason).slice(0, ['bcboc', 'ascidb', 'tnsfb', 'vamrc'].includes(x.source) ? 420 : 300)}」`);
+    if (x.reason) out.push(`   ${x.source === 'ga' ? '신청 이유' : ['laci', 'lasbc'].includes(x.source) ? '안건 줄' : ['posl', 'bcboc', 'ascidb', 'vamrc', 'tnmc'].includes(x.source) ? '대목' : x.source === 'tnsfb' ? '사업 줄' : x.source === 'mvn' ? '공사 설명' : x.source === 'lacup' ? '공고 단락' : '공고 본문 앞부분'}: 「${String(x.reason).slice(0, ['bcboc', 'ascidb', 'tnsfb', 'vamrc', 'tnmc'].includes(x.source) ? 420 : 300)}」`);
     out.push(`   원문: ${x.url}${x.code ? ` (${x.code})` : ''}`);
     if ((x.docs ?? []).length) out.push(`   문서: ${x.docs.map((d) => `${d.label} ${d.url}`).join(' · ')}`);
   }

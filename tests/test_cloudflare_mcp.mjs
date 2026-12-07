@@ -4910,6 +4910,7 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   assert.deepEqual([vmrc.tier, vmrc.check.who, vmrc.check.terms, vmrc.check.must], ['A', 'LS전선', ['버지니아', '허가'], ['버지니아']]);
   assert.equal(watchByPrefix('vamrc:x'), watchByPrefix('posl:x'));
   assert.equal(watchByPrefix('vaedp:2026-12/x'), watchByPrefix('posl:x'));
+  assert.equal(watchByPrefix('tnmc:2026-dec-formal:LG화학'), watchByPrefix('posl:x'));
   // 12-07 WARN: 줄에 대상 인원·시행 예정, 보도 대조는 '감원'
   assert.match(u.text, /- \[신규\] 테네시 · 한국타이어 · Hankook Tire Manufacturing Tennessee, LP\(Montgomery County\) · 대량 해고 신고\(WARN\) · #202600016 · 게시 2026-11-30 · 대상 210명 · 시행 예정 1-31-2027/);
   const warn = items.items.find((x) => x.id === 'tnwarn:2026-11-30:hankook-tire-manufacturing-tennessee-lp');
