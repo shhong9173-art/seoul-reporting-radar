@@ -23,7 +23,7 @@ export async function usComments(ctx, args) {
   if (!doc || doc.broken) {
     const head = doc ? '저장된 의견서 결과 형식 오류 — 미확인.' : missing('미 연방 의견서', '평일 08:20').content[0].text;
     const hasUstr = Boolean(await readFeed(ctx, 'ustr-comments'));
-    return textResult([head, ...await ustrSection(ctx, q, onlyNew, limit)].join('\n'), Boolean(doc?.broken) || !hasUstr);
+    return textResult([head, ...await ustrSection(ctx, q, onlyNew, limit), ...ldaSection(await readFeed(ctx, 'us-lobbying'), q, onlyNew, limit, ctx)].join('\n'), Boolean(doc?.broken) || !hasUstr);
   }
   const failed = (doc.checks ?? []).filter((c) => c.status !== 'ok');
   const rows = (doc.items ?? []).filter((x) => matches(q, x.company, x.submitter, x.docketTitle) && (!onlyNew || x.isNew));
@@ -43,7 +43,32 @@ export async function usComments(ctx, args) {
   if (!rows.length) out.push('\n조건에 맞는 의견서 없음(위 미확인 질의는 0건 아님).');
   out.push('\n다음: 첨부 PDF는 source_document(downloads.regulations.gov)로 연다 → 같은 도켓의 규정안·마감일 확인 → news_check로 보도 대조.');
   out.push(...await ustrSection(ctx, q, onlyNew, limit));
+  out.push(...ldaSection(await readFeed(ctx, 'us-lobbying'), q, onlyNew, limit, ctx));
   return textResult(out.join('\n'));
+}
+
+// 미국 로비 공개(us-lobbying feed, 12-07): 연방 로비공개법(LDA.gov) 등록·분기 보고 중 출입처(미국 법인 포함)가 고객·등록자인 것.
+// 12-03 경쟁지 단독 「현대차, 美 워싱턴 로비 등록 주체 추가」의 원천
+export function ldaSection(doc, q = '', onlyNew = false, limit = 10, ctx = null) {
+  const name = '미국 로비 공개(LDA) · 출입처가 고객·등록자인 신고';
+  if (!doc) return [`\n[${name}] 아직 수집 전 — 미확인(매일 05:40·평일 19:50)`];
+  if (doc.broken) return [`\n[${name}] 저장 결과 형식 오류 — 미확인`];
+  const checks = doc.checks ?? [];
+  const bad = checks.filter((c) => c.status !== 'ok');
+  const rows = (doc.items ?? []).filter((x) => matches(q, x.company, x.client, x.registrant, ...(x.issues ?? []), ...(x.descriptions ?? [])) && (!onlyNew || !x.baseline))
+    .sort((a, b) => Number(Boolean(a.baseline)) - Number(Boolean(b.baseline)) || String(b.posted).localeCompare(String(a.posted)));
+  const out = [`\n[${name} · 최근 ${doc.windowDays ?? 60}일 게시분 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt, 30, true) : ''}] ${rows.length}건`
+    + `(감시 시작 뒤 새로 ${rows.filter((x) => !x.baseline).length}건) · 질의 ${checks.length - bad.length}/${checks.length} 정상`
+    + `${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 4).map((c) => `${String(c.source).replace('LDA client_name=', '')}(${c.error ?? c.status})`).join(', ')}` : ''}${doc.stale ? ' · ⚠ 이번 조회 실패, 직전 상태' : ''}`];
+  for (const x of rows.slice(0, limit)) {
+    out.push(`- ${x.baseline ? '' : '[신규] '}${x.tier} · 게시 ${x.posted} · ${x.company} · ${x.kind}`);
+    out.push(`   ${String(x.text ?? '').replace(/ \(연방 로비공개법 신고[^)]*\)$/, '')}`);
+    out.push(`   원문: ${x.url} · id ${x.id}`);
+  }
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(company로 좁히기)`);
+  if (!rows.length) out.push(`조건에 맞는 신고 없음${bad.length ? ' — 위 미확인은 0건이 아니다' : ''}.`);
+  out.push('   검증 상태: LDA.gov 공개 API(자동). 금액은 신고 구간값(로비 회사 수입 또는 자체 지출), 쟁점 설명은 신고자 기재 — 실제 로비 내용·목적은 회사 확인. 계열사(현대로템·한화에어로스페이스·SK온 등)는 뺐다');
+  return out;
 }
 
 // USTR 의견서 속 한국·출입 업종(ustr-comments feed, 11-15 기자 "선배가 USTR에서도 단독 나온다는데"): 다른 단체·기업이 USTR에 낸 의견서의
