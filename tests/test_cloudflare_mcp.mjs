@@ -9413,7 +9413,7 @@ test('중국 무역구제 공고(12-07): 출입처 이름이 든 예비 판정�
   const ppsText = `중국 상무부 무역구제 공고(반덤핑) — 일몰 재심 판정: 「${PPS}」 · 품목 폴리페닐렌설파이드(PPS)(聚苯硫醚) · 발문 2026-11-30 · 商务部公告2026年第62号 · 한국 업체 세율 Toray Advanced Materials Korea Inc. 26.4% · HDC POLYALL Co.,Ltd. 32.7% · 其他韩国公司 46.8% (중국 상무부 무역구제조사국 공고 — 세율·대상 업체·시행일은 원문 확인)`;
   const nbrText = `중국 상무부 무역구제 공고(반덤핑) — 예비 판정: 「${NBR}」 · 품목 니트릴고무(NBR)(丁腈橡胶) · 발문 2026-12-08 · 商务部公告2026年第70号 · 한국 업체 세율 Kumho Petrochemical Co., Ltd. 12.5% · LG Chem, Ltd. 15.1% · 其他韩国公司 40.2% · 본문에 출입처 LG화학·금호석유화학 (중국 상무부 무역구제조사국 공고 — 세율·대상 업체·시행일은 원문 확인)`;
   assert.equal((await post('cn-trade-remedy', { schema: 'cn_trade_remedy/v1', generatedAt: recent, status: 'ok', fresh: 1,
-    checks: [{ source: '중국 상무부 무역구제조사국 공고', url: 'https://trb.mofcom.gov.cn/', status: 'ok', returned: 6, detailPending: 0 }],
+    checks: [{ source: '중국 상무부 무역구제조사국 공고', url: 'https://trb.mofcom.gov.cn/', status: 'partial', returned: 6, detailPending: 1, detailErrors: ['art_7eb066e22cda HTTP 502'], relayed: 2 }],
     entries: [
       { url: `${A}art_1111.html`, title: NBR, date: '2026-12-08', korea: true, kind: '예비 판정', duty: '반덤핑', productCn: '丁腈橡胶', productKo: '니트릴고무(NBR)', productWords: ['NBR', '니트릴고무'],
         beat: true, tier: 'A', detail: { read: true, docNo: '商务部公告2026年第70号', issued: '2026-12-08', koreaBody: true, companies: ['LG화학', '금호석유화학'],
@@ -9437,7 +9437,7 @@ test('중국 무역구제 공고(12-07): 출입처 이름이 든 예비 판정�
   assert.equal(watchByPrefix('cntr:64ee'), '중국 무역구제 공고');
 
   const t = (await call('trade_remedies', { section: 'cn' }, opts)).text;
-  assert.match(t, /\[중국 무역구제 공고 · 상무부 무역구제조사국\(한국이 든 반덤핑·반보조금·보장조치\) · 확인 [^\]]+\] 공고 2건 · 원천 ok\(첫 화면 6줄\)/);
+  assert.match(t, /\[중국 무역구제 공고 · 상무부 무역구제조사국\(한국이 든 반덤핑·반보조금·보장조치\) · 확인 [^\]]+\] 공고 2건 · 원천 partial\(첫 화면 6줄\) · 못 읽은 공고 1건\(다음 실행에 읽음 — 오류 art_7eb066e22cda HTTP 502\) · 중계로 읽은 요청 2건\(GitHub에서 연결 안 됨\)/);
   assert.match(t, /- A · 2026-12-08 · 니트릴고무\(NBR\) 반덤핑 · 예비 판정 · 商务部公告2026年第70号\n   「[^」]+」\n   한국 업체 세율 Kumho Petrochemical Co\., Ltd\. 12\.5% · LG Chem, Ltd\. 15\.1% · 其他韩国公司 40\.2% · 본문에 출입처 LG화학·금호석유화학\n   원문: https:\/\/trb\.mofcom\.gov\.cn\//);
   assert.match(t, /새 공고\(감지일 기준\): 2건\n- A · /);
   assert.doesNotMatch(t, /\[일본 무역구제 공고/);
