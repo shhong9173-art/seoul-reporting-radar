@@ -322,7 +322,7 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   for (const c of doc.checks ?? []) {
     const err = c.error ? `(${c.error} — 미확인, 0건 아님)` : '';
     if (String(c.source ?? '').startsWith('멕시코')) {
-      out.push(`   멕시코: 원천 ${c.status ?? '?'}${err} · 마지막 관보 ${c.last ?? '?'}호 · 이번에 읽은 호 ${c.read ?? 0} · 새 출입처 줄 ${c.new ?? 0}${c.unread ? ` · PDF 못 읽음 ${c.unread}` : ''}`);
+      out.push(`   멕시코: 원천 ${c.status ?? '?'}${err} · 마지막 관보 ${c.last ?? '?'}호 · 이번에 읽은 호 ${c.read ?? 0}${c.rows !== undefined ? `(사업 열쇠 ${c.rows}줄)` : ''} · 새 출입처 줄 ${c.new ?? 0}${c.unread ? ` · PDF 못 읽음 ${c.unread}` : ''}`);
     } else if (String(c.source ?? '').startsWith('헝가리')) {
       out.push(`   헝가리: 원천 ${c.status ?? '?'}${err} · 결과 ${c.listed ?? '?'}건(${c.pages ?? '?'}쪽) · 새 공고 ${c.new ?? 0}`);
     } else if (String(c.source ?? '').startsWith('체코')) {

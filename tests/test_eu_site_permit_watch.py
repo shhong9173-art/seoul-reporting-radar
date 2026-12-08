@@ -742,6 +742,9 @@ class Mexico(unittest.TestCase):
         doc = w.run(NOW, None, get=get, sleep=lambda s: None, pdf=pdf_of)
         m = next(c for c in doc["checks"] if c["source"] == w.MX_LABEL)
         self.assertEqual((m["status"], m["last"], m["read"], doc["mx"]["last"]), ("ok", 59, 3, 59))
+        # 호마다 게재일·사업 열쇠 줄 수(알림 호 58은 0줄이 정상) — 출입처 줄 0일 때도 줄을 읽었는지 보인다
+        self.assertEqual([(i["n"], i["date"], i["rows"]) for i in m["issues"]], [(57, "2026-11-19", 1), (58, "2026-12-02", 0), (59, "2026-12-03", 3)])
+        self.assertEqual(m["rows"], 4)
         mxn = {x["id"]: x for x in doc["notices"] if x["id"].startswith("mx:")}
         self.assertEqual({k: (v["tier"], v.get("baseline", False)) for k, v in mxn.items()},
                          {"mx:28TM2026I0031:26-59": ("A", False), "mx:19NL2026I0007:26-59": ("C", False), "mx:19NL2026I0001:26-57": ("A", True)})

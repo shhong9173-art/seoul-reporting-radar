@@ -974,7 +974,11 @@ def mexico(now, prev, get, sleep, stamp, pdf=mx_pdf_text):
         check["read"] += 1
         day = mx_date(text)
         url = MX_PDF.format(y=gy, n=n, yy=gy % 100)
-        for clave, head, after, body in mx_rows(text):
+        rows = mx_rows(text)
+        # 12-08 첫 실행(59·58·57호 출입처 줄 0): 줄을 읽기는 했는지 보이게 — 호마다 게재일·사업 열쇠 줄 수(알림 호는 0이 정상)
+        check.setdefault("issues", []).append({"n": n, "year": gy, "date": day, "rows": len(rows), "chars": len(text)})
+        check["rows"] = check.get("rows", 0) + len(rows)
+        for clave, head, after, body in rows:
             who = mx_beat(after)
             how = "신청인" if who else None
             if not who:
@@ -1112,8 +1116,9 @@ def main():
     print(f"::notice title=eu-site-permits-hu::{hz['source']} {hz['status']} · 결과 {hz['listed']}건({hz['pages']}쪽) · 새 공고 {hz['new']}"
           + (f" · {hz['error']}" if hz.get("error") else ""))
     mz = doc["checks"][3]   # 12-08 멕시코 관보(건수만)
+    issues = " · ".join(f"{i['n']}호({i.get('date') or '날짜 못 읽음'}, 사업 열쇠 {i['rows']}줄, 글자 {i['chars']})" for i in mz.get("issues") or [])
     print(f"::notice title=eu-site-permits-mx::{mz['source']} {mz['status']} · 마지막 관보 {mz.get('last') or '?'}호 · 이번에 읽은 호 {mz['read']}"
-          f" · 출입처 줄 {mz['beat']} · 새 줄 {mz['new']}" + (f" · PDF 못 읽음 {mz['unread']}" if mz.get("unread") else "")
+          f"{' — ' + issues if issues else ''} · 출입처 줄 {mz['beat']} · 새 줄 {mz['new']}" + (f" · PDF 못 읽음 {mz['unread']}" if mz.get("unread") else "")
           + (f" · {mz['error']}" if mz.get("error") else ""))
     pb = doc.get("probe") or {}
     if pb and pb.get("at") == doc["generatedAt"]:   # 시험한 실행에만(회사·사업 이름은 찍지 않는다)
