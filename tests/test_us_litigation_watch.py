@@ -2,6 +2,7 @@
 import datetime as dt
 import sys
 import unittest
+from unittest import mock
 import unittest.mock
 import re
 from pathlib import Path
@@ -463,6 +464,23 @@ class Itc(unittest.TestCase):
         self.assertEqual((check["error"], len(calls)), ("HTTP 404", 1))
 
 
+
+
+class MiddayRetry(unittest.TestCase):
+    """12-08: 낮 재시도 칸(13:50)은 오늘 아침 결과가 정상이면 건너뛴다 — main()이 CourtListener를 부르기 전에 돌아온다."""
+    def test_main_skips_when_today_is_complete(self):
+        import private_store
+        good = {"generatedAt": "2026-12-08T07:50:00+09:00", "status": "complete", "checks": [{"source": "CourtListener 자동차", "status": "ok"}]}
+        calls = []
+        with mock.patch.dict("os.environ", {"COURTLISTENER_TOKEN": "t", "MCP_ACCESS_TOKEN": "m", "GITHUB_EVENT_NAME": "workflow_dispatch"}, clear=False), \
+                mock.patch.object(private_store, "get", lambda name, token: good), \
+                mock.patch.object(w, "run", lambda *a, **k: calls.append(1)), \
+                mock.patch.object(w.dt, "datetime", wraps=w.dt.datetime) as fake_dt, \
+                mock.patch("sys.argv", ["us_litigation_watch.py"]):
+            fake_dt.now.return_value = w.dt.datetime(2026, 12, 8, 13, 50, tzinfo=w.KST)
+            w.main()
+        self.assertEqual(calls, [])
+        self.assertEqual(w.RETRY_FROM_HOUR, 12)
 
 
 class KratonParty(unittest.TestCase):

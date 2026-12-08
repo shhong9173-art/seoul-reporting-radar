@@ -4228,6 +4228,9 @@ test('press check is dispatched after the morning watches and after the evening 
   // 주 1회(월) 감시: 상표 07:10·공장 부지 건축허가 07:50 — 화요일·일요일에는 없음
   assert.deepEqual(dueAt(new Date('2026-11-01T22:10:00Z')), ['scoop-screen.yml', 'trademark-watch.yml']);   // Mon 07:10 KST
   assert.deepEqual(dueAt(new Date('2026-11-01T22:50:00Z')), ['us-litigation.yml', 'kr-exec.yml', 'kr-building.yml']);      // Mon 07:50 KST
+  // 12-08 미국 소송 낮 재시도 칸(평일 13:50 KST — 아침 결과가 정상이면 스크립트가 건너뜀)
+  assert.ok(dueAt(new Date('2026-11-02T04:50:00Z')).includes('us-litigation.yml'));     // Mon 13:50 KST
+  assert.ok(!dueAt(new Date('2026-11-07T04:50:00Z')).includes('us-litigation.yml'));    // Sat 13:50 KST
   assert.deepEqual(dueAt(new Date('2026-11-02T22:10:00Z')), ['scoop-screen.yml', 'trademark-watch.yml']);   // Tue 07:10 KST — 월요일에 실패·대기한 회사만(스크립트가 판단)
   assert.deepEqual(dueAt(new Date('2026-11-06T22:10:00Z')), []);                                            // Sat 07:10 KST
   assert.deepEqual(dueAt(new Date('2026-10-31T22:10:00Z')), []);                                            // Sun 07:10 KST
