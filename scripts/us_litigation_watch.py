@@ -106,6 +106,9 @@ MAX_RETRY_AFTER = 90
 # 12-08: CourtListener 검색이 느린 날(12-03 21:51·22:50 질의 2/7, 12-07 22:50 4/8 — 전부 ReadTimeout) 40초 안에 답이 없으면
 # 30초 쉬고 90초 기다려 한 번만 다시. 실행 전체에서 세 번까지(워크플로 20분 안, 호출 예산 MAX_CALLS 안에서)
 CL_TIMEOUT, CL_RETRY_TIMEOUT, CL_RETRY_PAUSE, CL_SLOW_RETRIES = 40, 90, 30.0, 3
+# 12-08: 그래도 10:04 실행이 3/8(90초 다시도 시간 초과) — CourtListener가 한동안 느리면 같은 실행 안 재시도로는 안 된다.
+# 낮 재시도 칸(Cloudflare 13:50 KST): 오늘 결과가 정상이면 건너뛰고, 일부만이면 다시 읽는다(미국 OSHA 12:40과 같은 방식)
+RETRY_FROM_HOUR = 12
 SLOW_ERRORS = ("ReadTimeout", "ConnectTimeout", "Timeout", "ConnectionError")
 
 
@@ -999,6 +1002,8 @@ def main():
         except private_store.StoreError as e:
             print(f"::warning title=us-litigation-state::이전 상태 조회 실패({e}) — 신규 표시는 이번 실행 기준")
     if private_store.late_scheduled_duplicate(previous, now):
+        return
+    if private_store.midday_retry_done(previous, now, from_hour=RETRY_FROM_HOUR):
         return
     investees, investee_error = None, None
     if token:
