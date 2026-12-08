@@ -20,6 +20,11 @@
 제목 <h3>, 날짜 DD/MM/YYYY, 없는 번호는 HTTP 500). 번호는 보도자료 전체가 한 줄로 날짜 순(682=08-18·700=09-29·715=10-30·723=12-02).
 POSCO·JSW 인도 합작(EU 11-12 승인, 경쟁지 12-01 단독)의 인도 승인이 여기 나온다.
 
+12-08 미국 HSR 조기 종결: FTC가 달마다 연방관보에 'Granting of Requests for Early Termination of the Waiting Period under the Premerger
+Notification Rules'를 낸다(다음 달 20일 무렵 — 2026-23714: 10/01~10/31 목록, 11-20 게재). 날짜 줄 'MM/DD/YYYY' 아래 '20262304 G 인수자; …'
+줄(긴 줄은 들여쓴 다음 줄로 이어짐). 연방관보 문서 API(공식 문서화)로 최근 고시를 찾고, 본문은 govinfo 공식판부터 읽는다
+(trade_remedy_watch.get_text — 관보 확인 화면 처리 같음). 2026-10 목록에 한화에어로스페이스 계열 거래가 있었다(출입처 아님 — 한화솔루션만 출입처).
+
 - 목록 첫 쪽만 읽는다(공시는 하루 몇 건). 사건 이름에 출입처 이름(중국어·영문)이 있으면 그 사건 화면 → 공시표(.docx면 交易概况 대목)까지.
   한 실행에 사건 화면 MAX_DETAIL건.
 - 첫 실행은 기준선, 단 공시일이 14일 안이면 새 항목(AGENTS.md). 의견 마감 = 공시일 + 10일(공시 기간).
@@ -69,6 +74,14 @@ CCI_FIRST_BUDGET = 45    # 첫 실행(690~지금)
 CCI_TITLE = re.compile(r"""class=["']row content["'][^>]*>\s*<h3[^>]*>([\s\S]{5,800}?)</h3>""", re.I)
 CCI_H3 = re.compile(r"<h3[^>]*>([\s\S]{5,800}?)</h3>", re.I)
 DMY = re.compile(r"\b(\d{2})/(\d{2})/(20\d{2})\b")
+# 미국 FTC HSR 조기 종결 월간 고시(연방관보) — 최근 고시 중 안 읽은 것(실행당 FTC_DOCS개)
+FTC_AUTH = "미국 연방거래위원회(FTC, HSR 조기 종결 월간 고시)"
+FTC_DOCS = 3
+FTC_TITLE = re.compile(r"Early\s+Termination\s+of\s+the\s+Waiting\s+Period", re.I)
+ET_LINE = re.compile(r"^\s*(\d{8})\s+G\s+(\S.*?)\s*$")
+MDY_LINE = re.compile(r"^\s*(\d{2})/(\d{2})/(20\d{2})\s*$")
+ET_RANGE = re.compile(r"(\d{2})/(\d{2})/(20\d{2})\s+through\s+(\d{2})/(\d{2})/(20\d{2})", re.I)
+ET_STOP = re.compile(r"^\s*(?:FOR FURTHER|By direction|\[FR Doc|BILLING CODE|Billing Code|SUPPLEMENTARY|Federal Trade Commission\s*$|\[\[Page)", re.I)
 SOURCES = (
     # (열쇠, 나라, 기관, 목록 주소)
     ("bj", "중국", "베이징 시장감독국(총국 위임 간이 사건)", "https://scjgj.beijing.gov.cn/ztzl/gpjzyqjc/jyzjzajgs/jyzjzjyajgs/"),
@@ -127,6 +140,7 @@ RULES = [
     "목록 첫 쪽만 읽는다 — 조회 실패·못 읽은 쪽은 0건이 아니라 미확인.",
     "총국 무조건 승인 주간 목록은 심사가 끝난 사건이다(승인 = 거래 완료 아님). 같은 사건의 지방 간이 공시가 앞서 나왔을 수 있다.",
     "인도 CCI 보도자료는 승인 발표다(제목에 당사자). 거래 구조·지분은 보도자료 PDF와 회사로 확인한다. 상세 화면을 번호 순으로 읽어 빠진 번호는 건너뛴다.",
+    "미국 FTC 조기 종결은 HSR 신고 대기 기간을 일찍 끝낸 것이다(승인·거래 완료 아님, 조기 종결을 청하지 않은 거래는 안 나온다). 고시는 다음 달 20일 무렵 게재.",
 ]
 
 
@@ -331,6 +345,103 @@ def cci_releases(get, sleep, seen_all, known, events, have, fresh_from, stamp):
     return check
 
 
+def et_rows(text):
+    """FTC 조기 종결 고시 본문(줄바꿈 유지) → [{no, parties, granted}]. 날짜 줄이 그 아래 거래 줄의 날짜, 들여쓴 다음 줄은 앞 거래에 잇는다."""
+    out, day, cont = [], "", False
+    for ln in (text or "").splitlines():
+        if not ln.strip():
+            cont = False
+            continue
+        m = MDY_LINE.match(ln)
+        if m:
+            day, cont = f"{m.group(3)}-{m.group(1)}-{m.group(2)}", False
+            continue
+        m = ET_LINE.match(ln)
+        if m:
+            out.append({"no": m.group(1), "parties": re.sub(r"\s+", " ", m.group(2)), "granted": day})
+            cont = True
+            continue
+        if cont and out and ln[:1].isspace() and not ET_STOP.match(ln):
+            out[-1]["parties"] = f"{out[-1]['parties']} {ln.strip()}"[:600]
+        else:
+            cont = False
+    return out
+
+
+def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from, stamp):
+    """미국 FTC HSR 조기 종결 월간 고시(연방관보 문서 API) — 안 읽은 고시를 govinfo 공식판부터 읽어 거래 당사자에서 출입처를 찾는다.
+    새 항목 여부는 고시 게재일 기준(조기 종결일은 한 달 넘게 앞일 수 있다 — 게재가 공개 시점)."""
+    import trade_remedy_watch as trw
+    check = {"source": FTC_AUTH, "key": "ftc", "status": "ok", "listed": 0, "new": 0, "beat": 0, "read": 0}
+    params = [("conditions[agencies][]", "federal-trade-commission"), ("conditions[term]", '"Early Termination"'), ("conditions[type][]", "NOTICE"),
+              ("order", "newest"), ("per_page", "6")] + [("fields[]", f) for f in ("title", "publication_date", "html_url", "document_number", "raw_text_url")]
+    try:
+        r = get(trw.FR_API, params=params, headers={"User-Agent": trw.UA, "Accept": "application/json"}, timeout=TIMEOUT)
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        docs = [d for d in (r.json().get("results") or []) if FTC_TITLE.search(d.get("title") or "") and d.get("document_number")]
+        if not docs:
+            raise RuntimeError("고시 0건 — 검색 조건·꼴 바뀜일 수 있음")
+    except Exception as e:  # noqa: BLE001
+        check.update(status="failed", error=str(e) if isinstance(e, RuntimeError) else type(e).__name__)
+        return check
+    first = "ftc" not in seen_all
+    seen = set(seen_all.get("ftc") or [])
+    check["listed"] = len(docs)
+    errors = []
+    for d in [x for x in docs if x["document_number"] not in seen][:FTC_DOCS]:
+        sleep(PAUSE)
+        body, err = trw.get_text(d.get("raw_text_url") or d.get("html_url"), get=get, headers={"User-Agent": trw.UA, "Accept": "text/plain,text/html"})
+        text = trw.text_lines(body) if body else ""
+        rows = et_rows(text)
+        if not rows:
+            errors.append(err or "거래 줄 0")
+            continue
+        seen.add(d["document_number"])
+        check["new"] += 1
+        check["read"] += 1
+        pub = str(d.get("publication_date") or "")
+        rg = ET_RANGE.search(text)
+        span = f"{rg.group(3)}-{rg.group(1)}-{rg.group(2)}~{rg.group(6)}-{rg.group(4)}-{rg.group(5)}" if rg else ""
+        if pub >= str(check.get("lastPub") or ""):
+            check.update(lastDoc=d["document_number"], lastPub=pub, span=span, rows=len(rows))
+        for row in rows:
+            company = beat_of(row["parties"])
+            if not company:
+                continue
+            check["beat"] += 1
+            nid = f"cnm:ftc:{row['no']}"
+            if nid in known:
+                known[nid]["lastSeen"] = stamp
+                continue
+            rec = {"id": nid, "kind": "approval", "label": "미 FTC HSR 조기 종결", "country": "미국", "authority": FTC_AUTH, "company": company,
+                   "title": row["parties"][:300], "parties": row["parties"], "decided": row["granted"], "posted": pub, "published": pub,
+                   "notice": d["document_number"], "span": span, "url": d.get("html_url") or "", "list": "https://www.federalregister.gov/",
+                   "matchedBy": "거래 당사자", "tier": "C" if company in RELATED else "A", "firstSeen": stamp, "lastSeen": stamp}
+            recent = bool(pub) and pub >= fresh_from
+            if first and not recent:
+                rec["baseline"] = True
+            elif not recent:
+                rec["stale"] = True
+            known[nid] = rec
+            if rec.get("baseline") or rec.get("stale") or nid in have:
+                continue
+            events.append({"id": nid, "kind": "미국 HSR 조기 종결(FTC 월간 고시)", "tier": rec["tier"], "company": company, "country": "미국",
+                           "date": pub, "detectedAt": stamp, "url": rec["url"],
+                           "text": f"미 FTC HSR 대기 기간 조기 종결 {row['granted'] or '날짜 미기재'}(연방관보 {pub} 월간 고시 {d['document_number']}, 거래번호 {row['no']})"
+                                   f" · 당사자 「{row['parties'][:240]}」"
+                                   " · 미국 경쟁 당국 신고 대기 끝(거래 완료 아님 — 인수 대상·금액은 회사 확인)"})
+            have.add(nid)
+    if errors:
+        check.update(status="partial", error=f"고시 {len(errors)}개 못 읽음({errors[0]}) — 다음 실행에 다시")
+    if not check.get("lastDoc") and seen_all.get("ftcLast"):
+        check.update(seen_all["ftcLast"])
+    elif check.get("lastDoc"):
+        seen_all["ftcLast"] = {k: check[k] for k in ("lastDoc", "lastPub", "span", "rows") if k in check}
+    seen_all["ftc"] = sorted(seen)[-SEEN_MAX:]
+    return check
+
+
 def docx_text(content):
     """공시표 .docx → 글(문단마다 줄바꿈). 표준 라이브러리(zipfile)만."""
     with zipfile.ZipFile(io.BytesIO(content)) as z:
@@ -445,13 +556,15 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
     sleep(PAUSE)
     checks.append(samr_weekly(get, sleep, seen_all, known, events, have, fresh_from, stamp))
     checks.append(cci_releases(get, sleep, seen_all, known, events, have, fresh_from, stamp))
+    checks.append(ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from, stamp))
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "ok"
     keep_from = (now - dt.timedelta(days=KEEP_EVENTS_DAYS)).isoformat()
     notices = sorted(known.values(), key=lambda x: (x.get("posted") or "", x.get("firstSeen") or ""), reverse=True)[:KEEP_NOTICES]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": seen_all, "notices": notices, "events": events,
             "sources": [{"key": k, "country": c, "authority": a, "url": u} for k, c, a, u in SOURCES]
-                       + [{"key": "samr", "country": "중국", "authority": SAMR_AUTH, "url": SAMR_FRONT}, {"key": "cci", "country": "인도", "authority": CCI_AUTH, "url": CCI + "/combination/press-release"}],
+                       + [{"key": "samr", "country": "중국", "authority": SAMR_AUTH, "url": SAMR_FRONT}, {"key": "cci", "country": "인도", "authority": CCI_AUTH, "url": CCI + "/combination/press-release"},
+                          {"key": "ftc", "country": "미국", "authority": FTC_AUTH, "url": "https://www.federalregister.gov/"}],
             "rules": RULES}
 
 
@@ -468,7 +581,7 @@ def main():
             print(f"::warning title=overseas-mergers-state::이전 상태 조회 실패({e}) — 이번 실행은 기준선")
     doc = run(now, previous)
     new = [e for e in doc["events"] if e.get("detectedAt") == doc["generatedAt"]]
-    parts = [f"{c['source'].replace('(총국 위임 간이 사건)', '').replace('(무조건 승인 주간 목록)', ' 주간 승인').replace('(CCI, 기업결합 승인 보도자료)', '(CCI)')} {c['status']} 목록 {c['listed']}줄 · 새 줄 {c['new']} · 출입처 {c['beat']} · 읽음 {c['read']}"
+    parts = [f"{c['source'].replace('(총국 위임 간이 사건)', '').replace('(무조건 승인 주간 목록)', ' 주간 승인').replace('(CCI, 기업결합 승인 보도자료)', '(CCI)').replace('(FTC, HSR 조기 종결 월간 고시)', '(FTC 조기 종결)')} {c['status']} 목록 {c['listed']}줄 · 새 줄 {c['new']} · 출입처 {c['beat']} · 읽음 {c['read']}"
              + (f" · {c['error']}" if c.get("error") else "") for c in doc["checks"]]
     print(f"::notice title=overseas-mergers::상태 {doc['status']} · 이번 새 이벤트 {len(new)} · " + " / ".join(parts))
     if not token:
