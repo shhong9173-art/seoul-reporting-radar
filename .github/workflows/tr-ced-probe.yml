@@ -1,0 +1,31 @@
+name: Turkey Kocaeli EIA Notice Reachability Probe
+# 튀르키예 코자엘리 환경도시부 지방청 ÇED(환경영향평가) 공고가 GitHub 실행에서 닿는지·꼴 첫 확인(12-08) — 현대차 튀르키예·포스코 튀르키예 공장
+# robots.txt가 막으면 더 부르지 않는다. GET만. 로그는 상태·크기·메뉴 경로·건수·글자 가린 HTML 꼴만, 저장 안 함
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/tr_ced_probe.py'
+      - 'tests/test_tr_ced_probe.py'
+      - '.github/workflows/tr-ced-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tr-ced-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test probe
+        run: |
+          pip install -q requests
+          python -m unittest discover -s tests -p 'test_tr_ced_probe.py' -v
+      - name: Probe Kocaeli EIA notices (status, size, counts only)
+        run: python scripts/tr_ced_probe.py
