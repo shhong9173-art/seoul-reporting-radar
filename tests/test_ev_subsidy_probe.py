@@ -34,7 +34,8 @@ class EvProbeScriptPaths(unittest.TestCase):
         rep = p.probe(get=get, out=lines.append, clock=iter(range(100)).__next__, sleep=lambda s: None)
         self.assertEqual([u.rsplit("/", 1)[1] for u in rep["links"]], ["initPsLocalCarPirceAction.do", "list.do"])
         self.assertTrue(any(".do 경로 /nportal/buySupprt/initSubsidyPaymentCheckAction.do" in x for x in lines))
-        self.assertFalse(any("initNotice" in x for x in lines))
+        self.assertFalse(any("initNotice" in x for x in lines if ".do 경로" in x))   # 3차: 낱말 앞뒤 글자 줄에는 나올 수 있다
+        self.assertTrue(any("낱말 「Supprt」 2곳" in x for x in lines))
 
 
 class EvProbe(unittest.TestCase):
