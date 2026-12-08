@@ -1747,6 +1747,25 @@ class UsWarn(unittest.TestCase):
         c = next(x for x in doc["checks"] if x["source"].startswith("캘리포니아"))
         self.assertEqual((c["status"], c["returned"], c["recent"]), ("ok", 3, 1))
 
+    def test_connection_error_retried_once_after_30s(self):
+        """12-08: 테네시 표(tn.gov) 12-07 17:55·22:00 ConnectionError — 같은 호스트 TDEC처럼 30초 뒤 한 번만 더. 두 번째도 실패면 failed."""
+        base, _ = fake({"pa1026-1"})
+        tn = next(u for k, _s, u, _kn in w.WARN_PAGES if k == "tnwarn")
+        for fails, want in ((1, "ok"), (2, "failed")):
+            n, waits = [], []
+
+            def get(url, headers=None, timeout=None, **kw):
+                if url == tn:
+                    n.append(timeout)
+                    if len(n) <= fails:
+                        raise type("ConnectionError", (Exception,), {})("reset")
+                return base(url, headers=headers, timeout=timeout, **kw)
+            _, checks, _ = w.warn_notices(self.NOW, get, waits.append)
+            c = next(x for x in checks if x["key"] == "tnwarn")
+            self.assertEqual((c["status"], n, waits.count(w.TDEC_RETRY_SECONDS)), (want, [40, 60], 1))
+            if want == "failed":
+                self.assertEqual(c["error"], "ConnectionError")
+
     def test_tables_map_columns_by_header(self):
         rows, heads = w.warn_tables(AL_WARN_HTML)
         self.assertEqual(heads[:2], ["Closing or Layoff", "Initial Report Date"])
