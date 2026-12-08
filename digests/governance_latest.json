@@ -1,6 +1,6 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-08T07:44:49+09:00",
+ "generatedAt": "2026-12-08T16:56:25+09:00",
  "windowStart": "2026-11-08",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
@@ -142,9 +142,9 @@
   {
    "company": "한국타이어앤테크놀로지",
    "endpoint": "elestock.json",
-   "status": "no_data",
-   "rowsReturned": 0,
-   "rowsInWindow": 0
+   "status": "checked",
+   "rowsReturned": 1,
+   "rowsInWindow": 1
   },
   {
    "company": "한국타이어앤테크놀로지",
@@ -726,7 +726,7 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 32,
+ "count": 33,
  "items": [
   {
    "company": "영풍",
@@ -1097,6 +1097,22 @@
    ],
    "routine": false,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261109000113"
+  },
+  {
+   "company": "한국타이어앤테크놀로지",
+   "team": "자동차",
+   "kind": "임원·주요주주",
+   "date": "2026-12-08",
+   "receiptNo": "20261208000008",
+   "reporter": "김응수",
+   "role": "비등기임원 상무보",
+   "shares": 72.0,
+   "sharesChange": 72.0,
+   "ratio": 0.0,
+   "ratioChange": 0.0,
+   "tags": [],
+   "routine": true,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261208000008"
   },
   {
    "company": "현대제철",
