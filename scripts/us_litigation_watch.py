@@ -101,6 +101,10 @@ INV_QUERIES = 4      # 실행마다 질의 수 — 나머지 본이름은 다음
 INV_DAYS = 30        # 접수 30일 안 사건(차례가 한 바퀴 도는 주기보다 길게)
 ET_AL = re.compile(r"[,\s]+(?:et\s+al\.?|\(?jointly\s+administered\)?|\(?lead\s+case\)?)\s*$", re.I)
 MAX_RETRY_AFTER = 90
+# 12-08: CourtListener 검색이 느린 날(12-03 21:51·22:50 질의 2/7, 12-07 22:50 4/8 — 전부 ReadTimeout) 40초 안에 답이 없으면
+# 30초 쉬고 90초 기다려 한 번만 다시. 실행 전체에서 세 번까지(워크플로 20분 안, 호출 예산 MAX_CALLS 안에서)
+CL_TIMEOUT, CL_RETRY_TIMEOUT, CL_RETRY_PAUSE, CL_SLOW_RETRIES = 40, 90, 30.0, 3
+SLOW_ERRORS = ("ReadTimeout", "ConnectTimeout", "Timeout", "ConnectionError")
 
 
 # Nature-of-suit code → (분류, 우선순위). Lower is shown first; 3 = 일상(접힘).
@@ -220,11 +224,21 @@ class Budget:
     def __init__(self, n):
         self.left = n
         self.stop = None   # set when a refused token / long throttle should end every later CourtListener call
+        self.slow = CL_SLOW_RETRIES   # 시간 초과 뒤 한 번 더 — 실행 전체에서 남은 횟수
+        self.slowed = 0               # 그렇게 다시 한 횟수(공개 로그 건수)
 
     def take(self):
         if self.left <= 0:
             return False
         self.left -= 1
+        return True
+
+    def retry_slow(self, err):
+        """시간 초과·연결 오류면 한 번 더 할지(실행 전체 CL_SLOW_RETRIES번까지)."""
+        if err not in SLOW_ERRORS or self.slow <= 0:
+            return False
+        self.slow -= 1
+        self.slowed += 1
         return True
 
 
@@ -238,15 +252,19 @@ def cl_search(query, since, token, budget, *, get=None, sleep=time.sleep):
     # highlight=on(12-07): 문서 검색 대목에 <mark> — 파산 사건 문서에 출입처 이름이 나온 자리를 원문 그대로 남긴다. 다른 칸은 꼬리표를 걷어 예전과 같게
     rows, url, params = [], CL_API, {"q": query, "type": "r", "order_by": "dateFiled desc", "filed_after": since, "highlight": "on"}
     for _ in range(MAX_PAGES):
-        retried = False
+        retried, slow = False, False
         while True:
             if not budget.take():
                 return rows, "호출 예산 소진", False
             try:
-                r = get(url, params=params, headers=headers, timeout=40)
+                r = get(url, params=params, headers=headers, timeout=CL_RETRY_TIMEOUT if slow else CL_TIMEOUT)
             except Exception as e:
                 sleep(CALL_GAP)
-                return rows, type(e).__name__, False
+                if not slow and budget.retry_slow(type(e).__name__):
+                    slow = True
+                    sleep(CL_RETRY_PAUSE)
+                    continue
+                return rows, type(e).__name__ + (f"(한 번 더 {CL_RETRY_TIMEOUT}초 기다려도)" if slow else ""), False
             sleep(CALL_GAP)
             if r.status_code == 429 and not retried:
                 wait = int(re.sub(r"\D", "", str((getattr(r, "headers", None) or {}).get("Retry-After", ""))) or 0)
@@ -280,14 +298,19 @@ def cl_call(url, token, budget, *, params=None, get=None, sleep=time.sleep):
         get = requests.get
     headers = {"User-Agent": "seoul-reporting-radar (github.com/shhong9173-art)", "Accept": "application/json",
                "Authorization": f"Token {token}"}
-    for attempt in (1, 2):
+    slow = False
+    for attempt in (1, 2, 3):
         if not budget.take():
             return None, "호출 예산 소진"
         try:
-            r = get(url, params=params, headers=headers, timeout=40)
+            r = get(url, params=params, headers=headers, timeout=CL_RETRY_TIMEOUT if slow else CL_TIMEOUT)
         except Exception as e:
             sleep(CALL_GAP)
-            return None, type(e).__name__
+            if not slow and budget.retry_slow(type(e).__name__):
+                slow = True
+                sleep(CL_RETRY_PAUSE)
+                continue
+            return None, type(e).__name__ + (f"(한 번 더 {CL_RETRY_TIMEOUT}초 기다려도)" if slow else "")
         sleep(CALL_GAP)
         if r.status_code == 429 and attempt == 1:
             wait = int(re.sub(r"\D", "", str((getattr(r, "headers", None) or {}).get("Retry-After", ""))) or 0)
@@ -945,7 +968,7 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None
     return {"schema": SCHEMA, "generatedAt": stamp, "windowDays": WINDOW_DAYS, "status": "partial" if failed else "complete",
             "coveredThrough": covered, "checks": checks, "cases": cases, "opinions": rulings, "itc": itc, "itcChecked": checked,
             "bankruptcy": bankruptcy, "bankruptcyDropped": dropped, "investeeBankruptcy": inv_rows, "investeeCursor": inv_cursor,
-            "casesRuleDropped": rule_dropped,
+            "casesRuleDropped": rule_dropped, "slowRetries": budget.slowed,
             # 45일 다시 읽기는 묶음 질의가 모두 정상일 때 끝난 것으로 적는다(실패하면 다음 실행에 다시)
             "bankruptcyBackfill": BK_BACKFILL_V if cl_ok else (previous or {}).get("bankruptcyBackfill"),
             "rules": ["당사자 목록에 출입처(미국 법인 포함)가 있는 사건만. 서류에 이름만 나온 남의 사건은 제외.",
@@ -998,6 +1021,7 @@ def main():
           f" · 하이라이트 대목 있는 결과 {sum(c.get('marked', 0) for c in doc['checks'])}건 · 파산 법원 결과 {sum(c.get('bankruptcyRows', 0) for c in doc['checks'])}건"
           f" · 질의 창 시작 {min((c['since'] for c in doc['checks'] if c.get('since') and c['source'].startswith('CourtListener ')), default='?')}"
           f"({', '.join(f'{k} {v}' for k, v in sorted(doc['bankruptcyDropped'].items())) or '없음'})"
+          f" · 느린 응답에 한 번 더 한 호출 {doc.get('slowRetries', 0)}번"
           f"{' · 오류 ' + ', '.join(errors) if errors else ''}")
     if not token:
         print("::warning title=us-litigation-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
