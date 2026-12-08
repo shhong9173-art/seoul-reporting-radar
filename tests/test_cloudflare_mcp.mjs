@@ -4332,7 +4332,8 @@ test('미국 관보 판정 보도 대조(12-07): 세율 표에 직접 줄이 있
   const row = { id: 'fr:2026-24848', date: '2026-12-08', stage: '예비 판정', pi: true, url: 'https://www.federalregister.gov/public-inspection/2026-24848/x',
     title: 'Certain Oil Country Tubular Goods from the Republic of Korea: Preliminary Results and Rescission, in Part, of Antidumping Duty Administrative Review; 2024-2025',
     named: [{ company: '현대제철', mentions: 3, lines: ['Hyundai Steel Pipe Co., Ltd.21'] }, { company: '세아제강', mentions: 2, lines: ['SeAH Steel Corporation'] }],
-    rateTable: { kind: '반덤핑', othersRate: 1.22, rows: 3, rates: { 세아제강: { rate: 0, name: 'SeAH Steel Corporation', via: '표' }, 현대제철: { rate: 1.22, name: '비선정 업체', via: '비선정' } } },
+    rateTable: { kind: '반덤핑', othersRate: 1.22, rows: 3, rates: { 세아제강: { rate: 0, name: 'SeAH Steel Corporation', via: '표' }, 현대제철: { rate: 1.22, name: '비선정 업체', via: '비선정' } },
+      peers: ['일진제강', '현대스틸파이프'] },
     firstSeen: at };
   await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
     schema: 'trade_remedy/v1', generatedAt: at, checks: [], quotas: [], events: [], federalRegister: [row] }) }), opts.env, {});
@@ -4340,6 +4341,10 @@ test('미국 관보 판정 보도 대조(12-07): 세율 표에 직접 줄이 있
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now })).json();
   const it = items.items.find((x) => x.id === 'fr:2026-24848');
   assert.equal(it?.check?.who, '세아제강');
+  // 12-08: 같은 고시의 다른 한국 업체(일진제강) 이름으로 쓴 기사도 잡고(aka), 제목의 '덤핑'도 '반덤핑'으로 본다
+  // (뉴스필드 「중국산 강관 덤핑 막아달라 제소한 일진제강…미국선 '1.22% 덤핑' 예비판정」이 '미보도 후보' 뒤에 나왔다)
+  assert.deepEqual(it?.check?.aka, ['일진제강', '현대스틸파이프']);
+  assert.deepEqual(hint('세아제강', ['관세', '반덤핑']).alts.반덤핑, ['반덤핑', '덤핑']);
   const rt = (await call('radar_today', { hours: 24 }, { ...opts, now })).text;
   assert.match(rt, /— 본문에 세아제강·현대제철 · 반덤핑 세율\(관보 표\): 세아제강 0\.00% · 현대제철 1\.22%\(비선정 업체 세율\)/);
 });

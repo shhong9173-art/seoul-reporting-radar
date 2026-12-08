@@ -1166,6 +1166,11 @@ class PiColumnRates(unittest.TestCase):
         t = w.rate_table(PI_OCTG, "Certain Oil Country Tubular Goods from the Republic of Korea: Preliminary Results … Antidumping Duty Administrative Review")
         self.assertEqual((t["rows"], t["othersRate"], t["v"]), (3, 1.22, w.RATE_RULES))
         self.assertEqual({c: (v["rate"], v["via"]) for c, v in t["rates"].items()}, {"세아제강": (0.0, "표"), "현대제철": (1.22, "비선정")})
+        # 12-08: 같은 고시의 출입처 아닌 한국 업체 — 보도 대조 이름(뉴스필드 「…일진제강…'1.22% 덤핑' 예비판정」)
+        self.assertEqual(t["peers"][0], "일진제강")
+        self.assertEqual(w.peers("NEXTEEL Co., Ltd. and Husteel Co., Ltd.; SeAH Steel Corporation; POSCO International Corporation"),
+                         ["넥스틸", "휴스틸", "포스코인터내셔널"])
+        self.assertEqual(w.peers("SeAH Steel Corporation and Hyundai Steel Company"), [])          # 출입처만 있으면 없음
         # 직전 최종(9.80%)과 견주면 크게 바뀐 세율로 잡힌다
         row = {"id": "fr:2026-24848", "title": "Certain Oil Country Tubular Goods from the Republic of Korea: Preliminary Results and Rescission, in Part, of Antidumping Duty Administrative Review; 2024-2025",
                "rateTable": t, "prior": {"final": {"rates": {"세아제강": 9.8}, "othersRate": 19.87}}}

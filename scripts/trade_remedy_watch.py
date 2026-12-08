@@ -599,6 +599,25 @@ def nonselected_beat(text):
     return []
 
 
+# 12-08: 같은 고시에 나온 출입처 아닌 한국 업체 — 보도 대조가 그 업체 중심 기사도 같은 판정의 보도로 잡게 한다.
+# 운영: 유정용 강관 예비(12-08)의 개별 조사 대상은 일진제강·세아제강인데, 뉴스필드 「…일진제강…미국선 '1.22% 덤핑' 예비판정」을
+# '세아제강 관세' 질의가 못 찾아 '미보도 후보'로 남았다. 이름은 보도 대조에만 쓴다(출입처로 세지 않는다).
+PEER_NAMES = [("일진제강", r"\bILJIN Steel"), ("넥스틸", r"\bNEXTEEL\b"), ("휴스틸", r"\bHusteel\b"), ("동아스틸", r"\bDong-?A Steel"),
+              ("아주베스틸", r"\bAJU Besteel"), ("금강공업", r"\bKumkang Kind"), ("하이스틸", r"\bHi-?Steel\b"), ("현대알비", r"\bHyundai RB\b"),
+              ("현대스틸파이프", r"\bHyundai Steel Pipe"), ("세아창원특수강", r"\bSeAH Changwon"), ("고려제강", r"\bKiswire\b"),
+              ("포스코인터내셔널", r"\bPOSCO International")]
+
+
+def peers(text):
+    """본문에 나온 출입처 아닌 한국 업체의 기사 이름(보도 대조용) — 본문에 처음 나온 순서."""
+    hits = []
+    for ko, rx in PEER_NAMES:
+        m = re.search(rx, text or "", re.I)
+        if m:
+            hits.append((m.start(), ko))
+    return [ko for _, ko in sorted(hits)][:6]
+
+
 ALIAS = re.compile(r"([A-Z][A-Za-z0-9&.,'/\- ]{2,90}?)\s*\((?:``)?([A-Z][A-Za-z0-9&\- ]{1,30}?)(?:'')?\)")
 
 
@@ -637,7 +656,8 @@ def rate_table(text, title):
     if others is not None:
         for company in nonselected_beat(text):
             rates.setdefault(company, {"rate": others, "name": "비선정 업체", "via": "비선정"})
-    return {"kind": duty_kind(title), "rates": rates, "othersRate": others, "rows": len(rows), "v": RATE_RULES}
+    pe = peers(text)
+    return {"kind": duty_kind(title), "rates": rates, "othersRate": others, "rows": len(rows), "v": RATE_RULES, **({"peers": pe} if pe else {})}
 
 
 # 정정 고시(11-15): 본문에 세율 표도 회사 목록도 없이 "correct … for: (1) NEXTEEL Co., Ltd. to 29.18 percent; and (2) the non-examined

@@ -208,6 +208,8 @@ const ALT = {
   로비: ['로비', '로비스트', '대관'], 등록: ['등록', '고용', '계약', '선임'],
   // 12-07 국제무역법원 강관 회사 사건(Hyundai Steel Pipe)의 필수 낱말 — 기사는 '유정관'·'송유관'·'파이프'로도 쓴다
   강관: ['강관', '파이프', '유정관', '송유관'],
+  // 12-08 기사 제목은 '반덤핑'보다 '덤핑'('1.22% 덤핑' 예비판정·덤핑 마진·덤핑방지관세)으로 많이 쓴다
+  반덤핑: ['반덤핑', '덤핑'],
   // 12-01 NBIM 의결권: 기사는 '노르웨이 국부펀드'·'노르웨이연기금'·'NBIM'으로 쓴다
   // 12-01 자동 대조가 찾은 11-23 [단독] 제목이 「현대모비스, 램프 매각에 '노르웨이 큰손' 반대 깃발」 — '큰손'도 같은 뜻으로
   국부펀드: ['국부펀드', '연기금', 'NBIM', '큰손'], 노르웨이: ['노르웨이', 'NBIM'],
@@ -1450,7 +1452,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       fact: `미국 관보${aheadOf(x)} ${x.stage}: ${x.title}${changed.length ? ` — 세율 크게 바뀜: ${rateChangeText(x)}` : ''}${names.length ? ` — ${x.namedVia ?? '본문'}에 ${names.join('·')}` : ''}${x.thirdCountry ? ' (제목에 한국 없음 — 다른 나라산 사건 본문에 출입처(해외 법인) 이름: 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님)' : ''}${rates}${memo}${x.correction?.quote ? ` · 정정 문장(원문): "${String(x.correction.quote).slice(0, 260)}"` : ''}`, url: x.url,
       ...(frTier === 'A' || (frTier === 'B' && x.rateTable) ? { ...tradeReady(x), point: tradePoint(x) || undefined } : {}),
       // 보도 대조는 품목 낱말까지(11-05 강관 최종이 '현대제철 관세' 일반 기사로 '관련 보도 있음'이 됐다) — 품목이 없는 기사는 약한 근거로만 남는다
-      check: frCheck(hint(who[0], ['관세', changed.length ? (x.rateTable?.kind === '상계관세' ? '상계관세' : '반덤핑') : odd.length ? '보조금' : '판정'], [], productKo(x.title)?.words ?? [], [], productKo(x.title)?.words ?? [])) });
+      // 12-08: 같은 고시의 다른 한국 업체(rateTable.peers — 일진제강 등) 이름으로 쓴 기사도 같은 판정의 보도로 잡는다(aka)
+      check: frCheck(hint(who[0], ['관세', changed.length ? (x.rateTable?.kind === '상계관세' ? '상계관세' : '반덤핑') : odd.length ? '보조금' : '판정'], [], productKo(x.title)?.words ?? [], [], productKo(x.title)?.words ?? [],
+        x.rateTable?.peers ?? [])) });
   }
 
   const lit = docs['us-litigation'];
