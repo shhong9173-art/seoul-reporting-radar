@@ -65,14 +65,35 @@ WEEK = {A1: table(("1", "甲公司收购乙公司股权案", "甲公司，乙公
         A3: table(("1", "现代汽车株式会社与某集团新设合营企业案", "现代汽车株式会社，某集团", "2026年12月03日"))}
 
 
-def fake(bj=BJ, sn=SN, fail=(), samr=None):
+def cci_html(n, title, day):
+    """12-08 탐침에서 본 CCI 보도자료 상세 화면 꼴(제목·날짜는 지어낸 것)."""
+    return (f'<html><body><h3>Media</h3><div class="paddingTop"> <div class="row"> <div class="rightBody"> <div class="row content"> <h3>{title}</h3>'
+            f' <p class="row">{title}</p><table><tr><td>Date</td><td>{day[8:]}/{day[5:7]}/{day[:4]}</td></tr><tr><td>Press Release (0.71 KB)</td></tr></table></div></div></div></div>'
+            f'<footer>Last updated 07/12/2026</footer></body></html>')
+
+
+CCI_TITLES = {705: ("CCI approves acquisition of joint control over Saffron Resources Private Limited by POSCO Holdings Inc. and JSW Steel Limited", "2026-11-05"),
+              710: ("CCI approves acquisition of certain shareholding in a trading company by POSCO International Corporation", "2026-11-12"),
+              722: ("CCI approves acquisition of the business undertaking of a tooling company by Hyundai Motor India Limited", "2026-12-02")}
+
+
+def fake(bj=BJ, sn=SN, fail=(), samr=None, cci_last=723, cci_titles=None, cci_status=None):
     calls = []
     samr = front(A1, A2) if samr is None else samr
+    titles = CCI_TITLES if cci_titles is None else cci_titles
 
     def get(url, headers=None, timeout=None):
         calls.append(url)
         if any(f in url for f in fail):
             raise type("ConnectionError", (Exception,), {})("x")
+        if "cci.gov.in" in url:
+            n = int(url.split("/details/")[1].split("/")[0])
+            if cci_status and n in cci_status:
+                return R(cci_status[n])
+            if n > cci_last or n == 700:                     # 아직 안 나온 번호·빠진 번호는 HTTP 500(탐침)
+                return R(500)
+            t, d = titles.get(n, (f"CCI approves acquisition of shareholding in Example {n} Private Limited by Example Fund", "2026-10-01"))
+            return R(text=cci_html(n, t, d))
         if url == w.SAMR_FRONT:
             return samr if isinstance(samr, R) else R(text=samr)
         if "/wtjjz/art/" in url:
@@ -111,12 +132,21 @@ class Run(unittest.TestCase):
     def test_first_run_recent_beats_new_old_baseline_affiliate_out(self):
         get, calls = fake()
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([(c["key"], c["status"], c["listed"], c["beat"]) for c in doc["checks"]], [("bj", "ok", 4, 2), ("sn", "ok", 2, 1), ("samr", "ok", 2, 2)])
+        self.assertEqual([(c["key"], c["status"], c["listed"], c["beat"]) for c in doc["checks"]],
+                         [("bj", "ok", 4, 2), ("sn", "ok", 2, 1), ("samr", "ok", 2, 2), ("cci", "ok", 33, 2)])
         ev = {e["id"]: e for e in doc["events"]}
         # 12-04 포스코(14일 안) A, 12-07 한화솔루션 A — 11-10 LG화학(28일 전)은 기준선, 포스코인터내셔널(계열사)은 뺀다
         # 총국 주간 승인: 11-27 포스코(당사자 칸) A, 10-28 LG화학은 기준선, 포스코인터내셔널은 뺀다
+        # 인도 CCI: 첫 실행 690번부터 — 12-02 현대차 인도법인 A, 11-05 포스코(14일 넘음)는 기준선, 포스코인터내셔널은 뺀다
         self.assertEqual(sorted((k, v["company"], v["tier"]) for k, v in ev.items()),
-                         [("cnm:bj:20261204_4967499", "포스코", "A"), (f"cnm:samr:{A1}:2", "포스코", "A"), ("cnm:sn:20261207_3736538", "한화솔루션", "A")])
+                         [("cnm:bj:20261204_4967499", "포스코", "A"), ("cnm:cci:722", "현대차", "A"), (f"cnm:samr:{A1}:2", "포스코", "A"), ("cnm:sn:20261207_3736538", "한화솔루션", "A")])
+        self.assertEqual(ev["cnm:cci:722"]["text"], "인도 경쟁위원회(CCI) 보도자료 2026-12-02 · 「CCI approves acquisition of the business undertaking of a tooling company by Hyundai Motor India Limited」"
+                                                     " · 인도 경쟁 당국 승인(거래 완료 아님 — 지분·금액·구조는 보도자료 PDF·회사 확인)")
+        cc = doc["checks"][3]
+        self.assertEqual((cc["last"], cc["lastDate"], cc["read"]), (723, "2026-10-01", 33))
+        self.assertEqual([u for u in calls if "cci.gov.in" in u][0], "https://www.cci.gov.in/combination/press-release/details/690/0")
+        self.assertEqual(len([u for u in calls if "cci.gov.in" in u]), 723 - 690 + 1 + w.CCI_MISSES)        # 빠진 700번은 건너뛰고 끝에서 없는 번호 4개
+        self.assertTrue({x["id"]: x for x in doc["notices"]}["cnm:cci:705"]["baseline"])
         sm = ev[f"cnm:samr:{A1}:2"]
         self.assertEqual((sm["kind"], sm["date"]), ("중국 기업결합 무조건 승인(총국 주간 목록)", "2026-11-27"))
         self.assertIn("무조건 승인 2026-11-27(주간 목록 「2026年11月23日—11月29日 无条件批准经营者集中案件列表」) · 사건 「某钢铁公司与某公司新设合营企业案」 · 참여 기업 「浦项控股株式会社，某公司」", sm["text"])
@@ -137,6 +167,7 @@ class Run(unittest.TestCase):
         new = [e["id"] for e in doc2["events"] if e["detectedAt"] == doc2["generatedAt"]]
         self.assertEqual(new, ["cnm:bj:20261208_4968000"])
         self.assertEqual(doc2["checks"][0]["new"], 1)
+        self.assertEqual(doc2["checks"][3]["read"], 0)                                   # CCI 새 번호 없음 — 724부터 없는 번호 4개만 묻는다
         n2 = {x["id"]: x for x in doc2["notices"]}
         self.assertEqual((n2[f"cnm:samr:{A1}:2"]["matchedBy"], n2[f"cnm:samr:{A2}:1"].get("baseline")), ("당사자", True))
         # 새 주간 글만 연다 — 이미 읽은 글은 다시 안 연다
@@ -163,13 +194,42 @@ class Run(unittest.TestCase):
         self.assertEqual(doc2["seen"]["samr"], [A1])
 
     def test_failures_are_not_zero(self):
-        get, _ = fake(fail=("snamr.shaanxi", "samr.gov.cn"), bj=R(status=503))
+        get, _ = fake(fail=("snamr.shaanxi", "samr.gov.cn", "cci.gov.in"), bj=R(status=503))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([(c["status"], c.get("error")) for c in doc["checks"]], [("failed", "HTTP 503"), ("failed", "ConnectionError"), ("failed", "ConnectionError")])
+        self.assertEqual([(c["status"], c.get("error")) for c in doc["checks"]],
+                         [("failed", "HTTP 503"), ("failed", "ConnectionError"), ("failed", "ConnectionError"), ("failed", "번호 690 ConnectionError — 다음 실행에 같은 번호부터")])
         self.assertEqual(doc["status"], "failed")
         get2, _ = fake(bj="<html>바뀐 화면</html>")
         doc2 = w.run(NOW, None, get=get2, sleep=lambda s: None)
         self.assertEqual((doc2["checks"][0]["status"], doc2["checks"][0]["error"], doc2["status"]), ("failed", "목록 0줄 — 화면 꼴 바뀜일 수 있음", "partial"))
+
+
+class Cci(unittest.TestCase):
+    def test_page_parse(self):
+        self.assertEqual(w.cci_page(cci_html(705, *CCI_TITLES[705])), (CCI_TITLES[705][0], "2026-11-05"))
+        self.assertEqual(w.cci_page("<html>Internal Server Error</html>"), ("", ""))
+        self.assertEqual([w.beat_of(t) for t in ("CCI approves acquisition by Kia India Private Limited", "Commission approves combination involving Doosan Power Systems India",
+                                                 "CCI approves proposed merger of POSCO-India Pune Processing Centre", "CCI approves acquisition by POSCO International Corporation")],
+                         ["기아", "두산에너빌리티", "포스코", None])
+
+    def test_next_run_starts_after_last_and_stops_on_server_trouble(self):
+        get, _ = fake()
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        titles = {**CCI_TITLES, 725: ("CCI approves acquisition of shareholding in Kia India Private Limited by Kia Corporation", "2026-12-08")}
+        get2, calls2 = fake(cci_last=725, cci_titles=titles)
+        doc2 = w.run(NOW + dt.timedelta(hours=7), doc, get=get2, sleep=lambda s: None)
+        cci = [u for u in calls2 if "cci.gov.in" in u]
+        self.assertEqual(cci[0], "https://www.cci.gov.in/combination/press-release/details/724/0")
+        self.assertEqual([e["id"] for e in doc2["events"] if e["detectedAt"] == doc2["generatedAt"]], ["cnm:cci:725"])
+        self.assertEqual((doc2["checks"][3]["last"], doc2["checks"][3]["read"]), (725, 2))
+        # 429·503은 없는 번호가 아니다 — 그 번호에서 멈추고 다음 실행에 같은 번호부터
+        get3, calls3 = fake(cci_last=730, cci_status={727: 503})
+        doc3 = w.run(NOW + dt.timedelta(hours=14), doc2, get=get3, sleep=lambda s: None)
+        self.assertEqual((doc3["checks"][3]["status"], doc3["checks"][3]["error"], doc3["checks"][3]["last"]),
+                         ("partial", "번호 727 HTTP 503 — 다음 실행에 같은 번호부터", 726))
+        get4, calls4 = fake(cci_last=730)
+        w.run(NOW + dt.timedelta(hours=21), doc3, get=get4, sleep=lambda s: None)
+        self.assertEqual([u for u in calls4 if "cci.gov.in" in u][0], "https://www.cci.gov.in/combination/press-release/details/727/0")
 
 
 if __name__ == "__main__":
