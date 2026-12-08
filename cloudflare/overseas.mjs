@@ -393,7 +393,7 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
 // 해외 기업결합 심사(overseas_merger_watch.py, 12-08): 중국 지방 시장감독국(베이징·산시 — 총국 위임 간이 사건) 공시 목록에서 사건 이름에
 // 출입처(중국어·영문 표기)가 나온 사건. 심사 전 10일 공고(의견 마감 = 공시일+10일) — 승인·거래 완료가 아니다.
 export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = null, all = false) {
-  const head = '[해외 기업결합 심사 · 중국 지방 시장감독국 간이 사건 공시(베이징·산시 — 심사 전 10일 공고)]';
+  const head = '[해외 기업결합 심사 · 중국 지방 시장감독국 간이 사건 공시(베이징·산시 — 심사 전 10일 공고) · 중국 시장감독관리총국 무조건 승인 주간 목록]';
   if (!doc) return [`\n${head} 아직 수집 전 — 미확인(평일 12:30·19:30)`];
   if (doc.broken) return [`\n${head} 저장 결과 형식 오류 — 미확인`];
   const newIds = new Set((doc.events ?? []).map((e) => e.id));
@@ -402,10 +402,19 @@ export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   const out = [`\n${head.slice(0, -1)} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt, 80, true) : ''}] 출입처 사건 ${rows.length}건`];
   for (const c of doc.checks ?? []) {
     const err = c.error ? `(${c.error} — 미확인, 0건 아님)` : '';
-    out.push(`   ${String(c.source ?? '').replace(/\(총국[^)]*\)$/, '')}: 원천 ${c.status ?? '?'}${err} · 목록 ${c.listed ?? '?'}줄(첫 쪽) · 새 줄 ${c.new ?? 0} · 출입처 사건 ${c.beat ?? 0} · 사건 화면 읽음 ${c.read ?? 0}`);
+    // 12-08 총국 무조건 승인 주간 목록: 첫 화면의 주간 글 수·이번에 새로 읽은 글 수
+    if (c.key === 'samr') out.push(`   중국 시장감독관리총국 무조건 승인 주간 목록: 원천 ${c.status ?? '?'}${err} · 첫 화면 주간 글 ${c.listed ?? '?'}개 · 이번에 새로 읽은 글 ${c.read ?? 0} · 출입처 사건 ${c.beat ?? 0}`);
+    else out.push(`   ${String(c.source ?? '').replace(/\(총국[^)]*\)$/, '')}: 원천 ${c.status ?? '?'}${err} · 목록 ${c.listed ?? '?'}줄(첫 쪽) · 새 줄 ${c.new ?? 0} · 출입처 사건 ${c.beat ?? 0} · 사건 화면 읽음 ${c.read ?? 0}`);
   }
   for (const x of rows.slice(0, limit)) {
     const tag = newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : '';
+    if (x.kind === 'approval') {
+      out.push(`- ${tag}${x.decided || '승인일 미기재'} · ${x.tier} · ${x.company} · ${x.country ?? '중국'} · 시장감독관리총국 무조건 승인 · 「${x.title}」`);
+      out.push(`   참여 기업 「${String(x.parties ?? '').slice(0, 200)}」 · 주간 목록 「${x.week ?? '?'}」 · 이름 찾은 곳 ${x.matchedBy ?? '사건 이름'}`);
+      if (x.stale) out.push('   승인 14일 넘어 처음 보인 사건 — 목록에만(레이더에 안 올림)');
+      out.push(`   원문: ${x.url}`);
+      continue;
+    }
     out.push(`- ${tag}${x.posted ?? '공시일 미기재'} · ${x.tier} · ${x.company} · ${x.country ?? '중국'} · ${String(x.authority ?? '').replace(/\(총국[^)]*\)$/, '')} 간이 사건 공시 · 「${x.title}」`);
     out.push(`   의견 마감 ${x.commentUntil ?? '?'}(공시일+10일) · 이름 찾은 곳 ${x.matchedBy ?? '사건 이름'}`);
     if (x.overview) out.push(`   거래 개요(공시표 원문): 「${String(x.overview).slice(0, 300)}」`);
@@ -416,7 +425,7 @@ export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('조건에 맞는 출입처 사건 없음(목록 첫 쪽만 — 조회 실패는 미확인, 첫 실행은 기준선).');
   if (!all && base.length > rows.length) out.push(`(관련 기업(C) 사건 ${base.length - rows.length}건 숨김: include_routine=true)`);
-  out.push('   검증 상태: 중국 지방 시장감독국 공개 공시(자동, 목록 사건 이름·공시표 .docx 거래 개요). 간이 사건 공시는 심사 전 공고 — 승인·거래 완료 아님. 지분·금액·거래 구조는 공시표 원문과 회사로 확인. 계열사(포스코인터내셔널·포스코퓨처엠 등)는 출입처가 아니라 뺀다');
+  out.push('   검증 상태: 중국 지방 시장감독국 공개 공시(자동, 목록 사건 이름·공시표 .docx 거래 개요). 간이 사건 공시는 심사 전 공고 — 승인·거래 완료 아님. 총국 무조건 승인 주간 목록은 심사가 끝난 사건(승인 — 거래 완료 아님). 지분·금액·거래 구조는 공시표 원문과 회사로 확인. 계열사(포스코인터내셔널·포스코퓨처엠 등)는 출입처가 아니라 뺀다');
   return out;
 }
 

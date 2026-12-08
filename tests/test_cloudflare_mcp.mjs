@@ -5390,10 +5390,15 @@ test('해외 기업결합 심사(overseas-mergers, 12-08): 중국 지방 시장�
     { id: 'cnm:bj:20261110_4960001', country: '중국', authority: '베이징 시장감독국(총국 위임 간이 사건)', company: 'LG화학', title: 'LG化学株式会社收购某材料公司股权案',
       posted: '2026-11-10', commentUntil: '2026-11-20', url: url.replace('4967499', '4960001'), matchedBy: '사건 이름', tier: 'A', baseline: true, firstSeen: now },
     { id: 'cnm:sn:20261201_3700000', country: '중국', authority: '산시(陕西) 시장감독국(총국 위임 간이 사건)', company: '효성중공업(관련)', title: '晓星重工业株式会社收购某公司股权案',
-      posted: '2026-12-01', commentUntil: '2026-12-11', url: 'https://snamr.shaanxi.gov.cn/sy/ztzl/cjscgpjz/jyzjz/ajgs/jyzjzjyajgs/202612/t20261201_3700000.html', matchedBy: '사건 이름', tier: 'C', firstSeen: now }];
+      posted: '2026-12-01', commentUntil: '2026-12-11', url: 'https://snamr.shaanxi.gov.cn/sy/ztzl/cjscgpjz/jyzjz/ajgs/jyzjzjyajgs/202612/t20261201_3700000.html', matchedBy: '사건 이름', tier: 'C', firstSeen: now },
+    // 12-08 총국 무조건 승인 주간 목록(탐침 4차 꼴 — 사건·회사 이름은 지어낸 것)
+    { id: 'cnm:samr:851f2a2743af4ae0b9f48da1a9c33502:2', kind: 'approval', country: '중국', authority: '중국 시장감독관리총국(무조건 승인 주간 목록)', company: '현대차',
+      title: '某集团与某公司新设合营企业案', parties: '现代汽车株式会社，某集团', decided: '2026-11-27', posted: '2026-11-27', week: '2026年11月23日—11月29日 无条件批准经营者集中案件列表',
+      url: 'https://www.samr.gov.cn/fldes/ajgs/wtjjz/art/2026/art_851f2a2743af4ae0b9f48da1a9c33502.html', matchedBy: '당사자', tier: 'A', firstSeen: now }];
   const doc = { schema: 'overseas_mergers/v1', generatedAt: now, status: 'ok', seen: {}, notices, rules: [],
     checks: [{ source: '베이징 시장감독국(총국 위임 간이 사건)', key: 'bj', status: 'ok', listed: 15, new: 15, beat: 2, read: 1 },
-      { source: '산시(陕西) 시장감독국(총국 위임 간이 사건)', key: 'sn', status: 'failed', error: 'ConnectionError', listed: 0, new: 0, beat: 0, read: 0 }],
+      { source: '산시(陕西) 시장감독국(총국 위임 간이 사건)', key: 'sn', status: 'failed', error: 'ConnectionError', listed: 0, new: 0, beat: 0, read: 0 },
+      { source: '중국 시장감독관리총국(무조건 승인 주간 목록)', key: 'samr', status: 'ok', listed: 8, new: 8, beat: 1, read: 8 }],
     events: [{ id: 'cnm:bj:20261204_4967499', kind: '중국 기업결합 간이 사건 공시(심사 전)', tier: 'A', company: '포스코', country: '중국', date: '2026-12-04', detectedAt: now, url, text },
       { id: 'cnm:sn:20261201_3700000', kind: '중국 기업결합 간이 사건 공시(심사 전)', tier: 'C', company: '효성중공업(관련)', country: '중국', date: '2026-12-01', detectedAt: now, url: notices[2].url, text: '관련 기업' }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/overseas-mergers', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
@@ -5404,7 +5409,10 @@ test('해외 기업결합 심사(overseas-mergers, 12-08): 중국 지방 시장�
   assert.deepEqual([chk.who, chk.terms, chk.must, chk.either], ['포스코', ['중국', '합작'], ['중국'], ['합작', '인수', '지분', '매각']]);
   assert.equal(radar.items.find((x) => x.id === 'cnm:sn:20261201_3700000')?.check, undefined);   // 관련 기업(C)은 보도 대조 안 함
   const p = (await call('partner_filings', { source: 'MERGER' }, opts)).text;
-  assert.match(p, /\[해외 기업결합 심사 · 중국 지방 시장감독국 간이 사건 공시\(베이징·산시 — 심사 전 10일 공고\) · 확인 [^\]]+\] 출입처 사건 2건\n {3}베이징 시장감독국: 원천 ok · 목록 15줄\(첫 쪽\) · 새 줄 15 · 출입처 사건 2 · 사건 화면 읽음 1\n {3}산시\(陕西\) 시장감독국: 원천 failed\(ConnectionError — 미확인, 0건 아님\)/);
+  assert.match(p, /\[해외 기업결합 심사 · 중국 지방 시장감독국 간이 사건 공시\(베이징·산시 — 심사 전 10일 공고\) · 중국 시장감독관리총국 무조건 승인 주간 목록 · 확인 [^\]]+\] 출입처 사건 3건\n {3}베이징 시장감독국: 원천 ok · 목록 15줄\(첫 쪽\) · 새 줄 15 · 출입처 사건 2 · 사건 화면 읽음 1\n {3}산시\(陕西\) 시장감독국: 원천 failed\(ConnectionError — 미확인, 0건 아님\)/);
+  assert.match(p, /\n {3}중국 시장감독관리총국 무조건 승인 주간 목록: 원천 ok · 첫 화면 주간 글 8개 · 이번에 새로 읽은 글 8 · 출입처 사건 1\n/);
+  assert.match(p, /- 2026-11-27 · A · 현대차 · 중국 · 시장감독관리총국 무조건 승인 · 「某集团与某公司新设合营企业案」\n {3}참여 기업 「现代汽车株式会社，某集团」 · 주간 목록 「2026年11月23日—11月29日 无条件批准经营者集中案件列表」 · 이름 찾은 곳 당사자\n {3}원문: https:\/\/www\.samr\.gov\.cn\/fldes\/ajgs\/wtjjz\/art\/2026\/art_851f2a2743af4ae0b9f48da1a9c33502\.html/);
+  assert.doesNotMatch(p, /현대차[^\n]*\n {3}의견 마감/);   // 승인 줄엔 의견 마감이 없다
   assert.match(p, /- \[신규\] 2026-12-04 · A · 포스코 · 중국 · 베이징 시장감독국 간이 사건 공시 · 「浦项控股株式会社与某钢铁有限公司新设合营企业案」\n {3}의견 마감 2026-12-14\(공시일\+10일\) · 이름 찾은 곳 사건 이름\n {3}거래 개요\(공시표 원문\): 「浦项控股株式会社与某钢铁有限公司签署协议[^」]*」\n {3}원문: https:\/\/scjgj\.beijing\.gov\.cn\/[^ ]+t20261204_4967499\.html · 공시표 https:\/\/scjgj\.beijing\.gov\.cn\/[^ ]+\.docx/);
   assert.match(p, /- \[기준선\] 2026-11-10 · A · LG화학 · 중국/);
   assert.match(p, /\(관련 기업\(C\) 사건 1건 숨김: include_routine=true\)/);
