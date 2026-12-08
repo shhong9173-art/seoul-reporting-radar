@@ -1,0 +1,103 @@
+"""무공해차 통합누리집(ev.or.kr) 차종별 보조금 화면 — GitHub 실행에서 닿는지·꼴 첫 확인(12-08 탐침).
+
+왜: 전기·수소차 국고 보조금 대상 차종 목록에 새 모델이 오르면(제작·수입사가 증빙을 내고 환경부가 금액을 정함) 출시가 가깝다는 공식 신호다
+(예: 2026-01-13 지침 시행과 함께 차종별 국비 공개 — 해마다 큰 기사, 연중 새 차종 추가는 덜 보인다). 레이더에는 아직 이 원천이 없다.
+
+- robots.txt를 한 번 읽어 쓸 경로(/nportal/)를 막는지 본다. 막으면 더 부르지 않는다.
+- 허용되면 첫 화면 한 번 → 메뉴 링크 중 구매 보조금(buySupprt) 화면만 최대 MAX_PAGES개 GET. 양식 제출(POST)·로그인 없음.
+- 공개 로그: HTTP 상태·크기, 메뉴에서 찾은 보조금 화면 경로(공개 메뉴 주소), 화면마다 표 줄 수·양식(method·action 경로)·
+  연도/지역 고르기 칸 수·차종 낱말(EV·일렉트릭·아이오닉 등)이 든 줄 수. 회사·개인 정보는 없다(차종 이름도 건수만).
+"""
+from __future__ import annotations
+
+import re
+import sys
+import time
+import urllib.robotparser
+from urllib.parse import urljoin, urlparse
+
+HOST = "https://ev.or.kr"
+START = HOST + "/nportal/main.do"
+UA_NAME = "seoul-reporting-radar"
+UA = {"User-Agent": f"{UA_NAME} (newsroom research; EV subsidy page reachability probe)"}
+TIMEOUT = 40
+PAUSE = 3.0
+MAX_PAGES = 4
+LINK = re.compile(r"""href=["']([^"'#]*buySupprt[^"'#]*)["']""", re.I)
+FORM = re.compile(r"<form\b([^>]*)>", re.I)
+ATTR = lambda name: re.compile(rf"""\b{name}\s*=\s*["']([^"']*)["']""", re.I)
+MODEL = re.compile(r"EV\d?|일렉트릭|아이오닉|IONIQ|넥쏘|Model\s?[3Y]|전기", re.I)
+
+
+def robots_ok(text, path):
+    if not isinstance(text, str):
+        return None
+    rp = urllib.robotparser.RobotFileParser()
+    rp.parse(text.splitlines())
+    return rp.can_fetch(UA_NAME, path)
+
+
+def shape(html):
+    forms = []
+    for m in FORM.finditer(html):
+        method = (ATTR("method").search(m.group(1)) or [None, "get"])[1].lower()
+        action = urlparse((ATTR("action").search(m.group(1)) or [None, ""])[1]).path
+        forms.append(f"{method} {action or '(같은 주소)'}")
+    rows = re.findall(r"<tr\b", html, re.I)
+    model_rows = sum(1 for r in re.split(r"<tr\b", html, flags=re.I)[1:] if MODEL.search(re.sub(r"<[^>]+>", " ", r)))
+    return {"bytes": len(html), "tables": len(re.findall(r"<table\b", html, re.I)), "rows": len(rows), "modelRows": model_rows,
+            "selects": len(re.findall(r"<select\b", html, re.I)), "options": len(re.findall(r"<option\b", html, re.I)),
+            "forms": forms[:5], "ajax": len(re.findall(r"\$\.ajax|ajax\(|fetch\(", html))}
+
+
+def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep):
+    if get is None:
+        import requests
+        get = requests.get
+    rep = {}
+    t0 = clock()
+    try:
+        r = get(HOST + "/robots.txt", headers=UA, timeout=TIMEOUT)
+        ok = robots_ok(r.text, "/nportal/") if r.status_code == 200 else (True if 400 <= r.status_code < 500 else None)
+        out(f"::notice title=ev-subsidy-probe::robots HTTP {r.status_code}({round(clock() - t0, 1)}초) · /nportal/ 허용 {ok}")
+    except Exception as e:  # noqa: BLE001
+        out(f"::notice title=ev-subsidy-probe::robots {type(e).__name__}")
+        return rep
+    rep["robots"] = ok
+    if ok is not True:
+        return rep
+    sleep(PAUSE)
+    t1 = clock()
+    try:
+        r = get(START, headers=UA, timeout=TIMEOUT)
+    except Exception as e:  # noqa: BLE001
+        out(f"::notice title=ev-subsidy-probe::첫 화면 {type(e).__name__}")
+        return rep
+    html = r.text or ""
+    links = []
+    for href in LINK.findall(html):
+        u = urljoin(START, href)
+        if urlparse(u).netloc.endswith("ev.or.kr") and u not in links:
+            links.append(u)
+    out(f"::notice title=ev-subsidy-probe::첫 화면 HTTP {r.status_code}({round(clock() - t1, 1)}초, {len(html)}자) · 보조금 메뉴 링크 {len(links)}개")
+    for u in links[:12]:
+        out(f"::notice title=ev-subsidy-probe::메뉴 링크 {urlparse(u).path}{'?' + urlparse(u).query if urlparse(u).query else ''}")
+    rep["links"] = links
+    rep["pages"] = []
+    for u in links[:MAX_PAGES]:
+        sleep(PAUSE)
+        t2 = clock()
+        try:
+            rr = get(u, headers=UA, timeout=TIMEOUT)
+        except Exception as e:  # noqa: BLE001
+            out(f"::notice title=ev-subsidy-probe::{urlparse(u).path} {type(e).__name__}")
+            continue
+        st = shape(rr.text or "")
+        rep["pages"].append({"path": urlparse(u).path, "status": rr.status_code, **st})
+        out(f"::notice title=ev-subsidy-probe::{urlparse(u).path} HTTP {rr.status_code}({round(clock() - t2, 1)}초) · {st}")
+    return rep
+
+
+if __name__ == "__main__":
+    probe()
+    sys.exit(0)

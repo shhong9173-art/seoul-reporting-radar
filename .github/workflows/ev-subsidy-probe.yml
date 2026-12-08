@@ -1,0 +1,31 @@
+name: EV Subsidy Page Reachability Probe
+# 무공해차 통합누리집(ev.or.kr) 차종별 보조금 화면이 GitHub 실행에서 닿는지·꼴 첫 확인(12-08)
+# robots.txt가 막으면 더 부르지 않는다. GET만(양식 제출 없음). 로그는 상태·크기·메뉴 경로·표·양식 꼴 건수만, 저장 안 함
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/ev_subsidy_probe.py'
+      - 'tests/test_ev_subsidy_probe.py'
+      - '.github/workflows/ev-subsidy-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ev-subsidy-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test probe
+        run: |
+          pip install -q requests
+          python -m unittest discover -s tests -p 'test_ev_subsidy_probe.py' -v
+      - name: Probe ev.or.kr subsidy pages (status, size, shapes only)
+        run: python scripts/ev_subsidy_probe.py
