@@ -1,0 +1,31 @@
+name: Merger Review Lists Reachability Probe
+# 해외 기업결합 심사 공개 목록(중국 시장감독총국 간이 사건 공시·베이징 시장감독국·미국 FTC 조기 종결)이 GitHub 실행에서 닿는지·꼴 첫 확인(12-08)
+# robots.txt가 막으면 더 부르지 않는다. GET만. 로그는 상태·크기·건수·글자 가린 HTML 꼴만, 저장 안 함
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/merger_probe.py'
+      - 'tests/test_merger_probe.py'
+      - '.github/workflows/merger-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: merger-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test probe
+        run: |
+          pip install -q requests
+          python -m unittest discover -s tests -p 'test_merger_probe.py' -v
+      - name: Probe merger review lists (status, size, counts only)
+        run: python scripts/merger_probe.py
