@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T17:01:14+09:00",
+  "generatedAt": "2026-12-08T20:24:44+09:00",
   "status": "official_date_triage",
   "windowStart": "2026-12-06",
   "windowEnd": "2026-12-08",
@@ -8,8 +8,8 @@
     {
       "name": "recent_contracts",
       "status": "checked_source",
-      "sourceAt": "2026-12-08T08:13:39+09:00",
-      "sourceAgeHours": 8.8,
+      "sourceAt": "2026-12-08T17:13:04+09:00",
+      "sourceAgeHours": 3.2,
       "records": 3,
       "checkedQueries": 13,
       "failedQueries": 0,
@@ -18,18 +18,18 @@
     {
       "name": "overseas_official",
       "status": "checked_source",
-      "sourceAt": "2026-12-08T08:14:12+09:00",
-      "sourceAgeHours": 8.8,
-      "records": 5,
+      "sourceAt": "2026-12-08T17:12:58+09:00",
+      "sourceAgeHours": 3.2,
+      "records": 6,
       "checkedQueries": 16,
       "failedQueries": 0,
       "scopeWarning": "snapshot timestamp is not the filing or event date"
     },
     {
       "name": "investigation_hunt",
-      "status": "snapshot_older_than_24h",
-      "sourceAt": "2026-12-07T13:44:39+09:00",
-      "sourceAgeHours": 27.3,
+      "status": "checked_source",
+      "sourceAt": "2026-12-08T17:41:17+09:00",
+      "sourceAgeHours": 2.7,
       "records": 1,
       "checkedQueries": null,
       "failedQueries": null,
@@ -38,8 +38,8 @@
     {
       "name": "recent_metric_changes",
       "status": "checked_source",
-      "sourceAt": "2026-12-08T16:56:58+09:00",
-      "sourceAgeHours": 0.1,
+      "sourceAt": "2026-12-08T19:58:05+09:00",
+      "sourceAgeHours": 0.4,
       "records": 42,
       "checkedQueries": null,
       "failedQueries": null,
@@ -48,9 +48,9 @@
     {
       "name": "nhtsa_official",
       "status": "partial_collection",
-      "sourceAt": "2026-12-08T08:49:46.659088+09:00",
-      "sourceAgeHours": 8.2,
-      "records": 84,
+      "sourceAt": "2026-12-08T20:24:43.868188+09:00",
+      "sourceAgeHours": 0.0,
+      "records": 85,
       "checkedQueries": 7,
       "failedQueries": 1,
       "scopeWarning": "snapshot timestamp is not the filing or event date"
@@ -68,16 +68,15 @@
     }
   ],
   "incompleteOrStaleFeeds": [
-    "investigation_hunt",
     "nhtsa_official",
     "dart_beat_monitor"
   ],
   "sourceCompletenessVerified": false,
   "freshOfficialReviewCount": 1,
-  "backgroundReferenceCount": 141,
+  "backgroundReferenceCount": 142,
   "excluded": {
     "correction_without_original": 2,
-    "unverified_foreign_search_hit": 4,
+    "unverified_foreign_search_hit": 5,
     "source_without_official_identity": 50,
     "duplicate_event_id": 8
   },
@@ -124,6 +123,7 @@
     "DART_METRIC:20261113001360:공통/임대 등": "2026-11-16",
     "NHTSA:26V047000": "2026-10-15",
     "NHTSA:26V068000": "2026-10-15",
+    "NHTSA:11782961": "2026-12-08",
     "NHTSA:11775844": "2026-11-08",
     "NHTSA:11770014": "2026-10-30",
     "NHTSA:11730691": "2026-12-04",
@@ -426,7 +426,7 @@
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-08T08:49:46.659088+09:00"
+      "sourceSnapshotAt": "2026-12-08T20:24:43.868188+09:00"
     },
     {
       "id": "NHTSA:11730691",
@@ -450,7 +450,7 @@
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-08T08:49:46.659088+09:00"
+      "sourceSnapshotAt": "2026-12-08T20:24:43.868188+09:00"
     },
     {
       "id": "DART_FILING:20261204800728",
@@ -757,7 +757,7 @@
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-08T08:13:39+09:00"
+      "sourceSnapshotAt": "2026-12-08T17:13:04+09:00"
     },
     {
       "id": "DART_FILING:20261127800709",
@@ -893,7 +893,7 @@
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-08T08:14:12+09:00"
+      "sourceSnapshotAt": "2026-12-08T17:12:58+09:00"
     },
     {
       "id": "DART_FILING:20261123000308",
@@ -1057,7 +1057,7 @@
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-08T16:56:58+09:00"
+      "sourceSnapshotAt": "2026-12-08T19:58:05+09:00"
     },
     {
       "id": "DART_METRIC:20261116002011:자동화/천안",
@@ -1081,10 +1081,10 @@
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-08T16:56:58+09:00"
+      "sourceSnapshotAt": "2026-12-08T19:58:05+09:00"
     }
   ],
-  "truncatedBackgroundReference": 116,
+  "truncatedBackgroundReference": 117,
   "confirmedScoops": 0,
   "approvedArticles": 0,
   "warning": "공개 원문 확인 후 기보도·해당 회사 실제 영향·직접 답변 검증 필요. 단독 미확정. 지난 데이터 수집시각은 공시/고시 발생일과 다름; 원천 미수집/부분수집을 0건으로 해석하지 말 것.",
@@ -1163,5 +1163,5 @@
   ],
   "beatWideDartExcluded": 9,
   "beatWideDartSourceAt": "2026-12-08T16:56:15+09:00",
-  "baseTriageGeneratedAt": "2026-12-08T17:01:14+09:00"
+  "baseTriageGeneratedAt": "2026-12-08T20:24:43+09:00"
 }
