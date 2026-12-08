@@ -86,7 +86,9 @@ BEATS = [
     ("넥센타이어", r"耐克森轮胎|Nexen\s+Tire"),
     ("금호타이어", r"锦湖轮胎|Kumho\s+Tire"),
     ("금호석유화학", r"锦湖石油化学|锦湖石化|Kumho\s+Petrochemical"),
-    ("포스코", r"浦项(?!国际|未来|化学|建设|DX|E&C)|\bPOSCO\b(?!\s*(?:International|Future|E&C|DX))"),
+    # 12-08: POSCO·JSW 인도 합작의 대상 회사 'Saffron Resources'(EU M.12449 — 두 회사가 Saffron Resources·POSCO Maharashtra를 공동 지배)는
+    # CCI 보도자료 제목에 POSCO 없이 나올 수 있다(CCI 첫 실행 690~723번에 POSCO 제목 0건 — 승인 전이거나 이름이 다르게 적힘)
+    ("포스코", r"浦项(?!国际|未来|化学|建设|DX|E&C)|\bPOSCO\b(?!\s*(?:International|Future|E&C|DX))|Saffron\s+Resources"),
     ("현대제철", r"现代制铁|现代钢铁|Hyundai\s+Steel"),
     ("세아제강", r"世亚制钢|SeAH\s+Steel"),
     ("동국씨엠", r"东国CM|Dongkuk\s+CM"),
