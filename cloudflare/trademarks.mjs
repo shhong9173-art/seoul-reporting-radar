@@ -174,7 +174,11 @@ function euSection(eu, { q, name, cls, all, from, limit, office = 'EM', nowMs = 
   const bad = checks.filter((c) => !['ok', 'waiting'].includes(c.status));
   if (bad.length) out.push(`미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.status})`).join(', ')}`);
   if (eu.provider === 'signa' && waitingEu.length) out.push(`미확인(0건 아님): ${waitingEu.slice(0, 6).map((c) => `${c.company}(${c.reason ?? '대기'})`).join(', ')}`);
-  const zero = ok.filter((c) => !c.rawTotal);
+  // 12-08: 평일 목록 조회(updated_at_gte)의 rawTotal은 '그날 이후 Signa가 넣거나 고친 줄 수'라 0이어도 창 안 출원이 있다
+  // (12-08 화면: 미국 '출원일 창 안 0건: 현대자동차 …' 바로 아래 현대차 새 출원 B 2건). 저장된 출원 중 출원일이 창 안인 줄이 있는 회사는 뺀다
+  const winFrom = String(eu.window?.from ?? '');
+  const inWindow = new Set((eu.filings ?? []).filter((f) => winFrom && String(f.applicationDate ?? '') >= winFrom).map((f) => f.company));
+  const zero = ok.filter((c) => !c.rawTotal && !inWindow.has(c.company));
   // 11-10: Signa는 이름을 넓게 맞춰 0건이면 이름 문제보다 '창 안 출원 없음'인 경우가 많다(11-09 탐침: 2년 출원이 잡힌 곳도 120일 안엔 0)
   if (zero.length) out.push(eu.provider === 'signa'
     ? `출원일 창 안 0건: ${zero.map((c) => c.company).join(', ')} — 이름은 11-09 탐침으로 확인(2년 안 출원이 있던 곳은 최근 출원이 없는 것, 0건 확정은 아님)`

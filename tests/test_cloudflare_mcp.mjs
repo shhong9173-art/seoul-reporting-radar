@@ -3734,6 +3734,14 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
     assert.match(us, /검증 상태: USPTO 공개 출원 정보\(자동 수집, Signa 2차 자료/);
     assert.match(us, /출원일 창 안 0건: LG화학 — 이름은 11-09 탐침으로 확인\(2년 안 출원이 있던 곳은 최근 출원이 없는 것, 0건 확정은 아님\)/);   // Signa 0건(11-10)
     assert.doesNotMatch(us.slice(us.indexOf('[미국 상표 출원')), /영문 출원인 이름 형식 확인/);
+    // 12-08: 평일 목록 조회는 '바뀐 줄'만 받아 rawTotal 0이어도 창 안 출원이 저장돼 있으면 '창 안 0건'에 넣지 않는다(화면: 현대자동차가 0건으로 떴다)
+    const listDay = JSON.parse(JSON.stringify(s));
+    Object.assign(listDay.us.checks[0], { rawTotal: 0, kept: 0, mode: 'list' });
+    await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(listDay) }), env, {});
+    const usList = (await call('trademarks', {}, opts)).text;
+    assert.match(usList, /출원일 창 안 0건: LG화학 — 이름은/);
+    assert.doesNotMatch(usList, /출원일 창 안 0건: [^\n]*현대자동차/);
+    await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(s) }), env, {});
     const minorUs = (await call('radar_today', { include_minor: true }, opts)).text;
     assert.match(minorUs, /미국\(USPTO\) 상표 출원 「GENESIS BOX BUGGY」 28류[^\n]* — 감시 시작 이후 처음 보는 이름 \(출원 2026-10-02, 일련번호 50141613, 출원인 HYUNDAI MOTOR COMPANY\) · Signa 2차 자료 — USPTO TSDR 원문 확인/);
     // 11-22: 같은 회사·같은 이름·같은 출원일의 상품류별 출원은 radar_today에서도 한 줄(trademarks 도구와 같은 묶음) — 'Genesis Magma' 상품류마다 C 한 줄씩 깔렸다
