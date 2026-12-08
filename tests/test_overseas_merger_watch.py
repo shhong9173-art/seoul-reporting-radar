@@ -77,15 +77,52 @@ CCI_TITLES = {705: ("CCI approves acquisition of joint control over Saffron Reso
               722: ("CCI approves acquisition of the business undertaking of a tooling company by Hyundai Motor India Limited", "2026-12-02")}
 
 
-def fake(bj=BJ, sn=SN, fail=(), samr=None, cci_last=723, cci_titles=None, cci_status=None):
+class JR(R):
+    def __init__(self, status=200, body=None):
+        super().__init__(status, "")
+        self.body = body or {}
+
+    def json(self):
+        return self.body
+
+
+def gpo(no, pub, rows, span="10/01/2026 through 10/31/2026"):
+    """govinfo 공식판 FR 고시 꼴(<pre>, 머리에 [FR Doc No: …]) — 2026-23714(10월 목록) 꼴, 회사·거래는 지어낸 것."""
+    text = (f"<html><body><pre>\n[Federal Register Volume 91, Number 223 ({pub})]\n[Notices]\n[FR Doc No: {no}]\n\nFEDERAL TRADE COMMISSION\n\n"
+            "Granting of Requests for Early Termination of the Waiting Period Under\nthe Premerger Notification Rules\n\n"
+            f"                       Early Terminations Granted\n                   {span}\n\n" + rows +
+            "\n\nFOR FURTHER INFORMATION CONTACT: Theresa Kingsberry, Program Support Specialist\n</pre></body></html>")
+    return R(text=text, content=text.encode("utf-8"))
+
+
+OCT = ("10/01/2026\n20270052 G Hanwha Defense & Energy Corp.; Hanwha Systems Co., Ltd.; Hanwha Defense & Energy Corp.\n"
+       "10/15/2026\n20262400 G Example Holdings LLC; Korea Zinc Company, Ltd.; Example\n         Holdings LLC\n"
+       "20262401 G Steel Partners Fund L.P.; Target Steel Inc.;\n           POSCO Holdings Inc.\n")
+FR_DOCS = [{"document_number": "2026-23714", "publication_date": "2026-11-20",
+            "title": "Granting of Requests for Early Termination of the Waiting Period Under the Premerger Notification Rules",
+            "html_url": "https://www.federalregister.gov/documents/2026/11/20/2026-23714/granting-of-requests-for-early-termination",
+            "raw_text_url": "https://www.federalregister.gov/documents/full_text/text/2026/11/20/2026-23714.txt"},
+           {"document_number": "2026-23000", "publication_date": "2026-11-12", "title": "Agency Information Collection Activities; Early Termination Requests",
+            "html_url": "https://www.federalregister.gov/documents/2026/11/12/2026-23000/x", "raw_text_url": "https://www.federalregister.gov/documents/full_text/text/2026/11/12/2026-23000.txt"}]
+
+
+def fake(bj=BJ, sn=SN, fail=(), samr=None, cci_last=723, cci_titles=None, cci_status=None, fr_docs=None, fr_texts=None, fr_status=200):
     calls = []
     samr = front(A1, A2) if samr is None else samr
     titles = CCI_TITLES if cci_titles is None else cci_titles
+    docs = FR_DOCS if fr_docs is None else fr_docs
+    texts = {"2026-23714": OCT} if fr_texts is None else fr_texts
 
-    def get(url, headers=None, timeout=None):
+    def get(url, params=None, headers=None, timeout=None):
         calls.append(url)
         if any(f in url for f in fail):
             raise type("ConnectionError", (Exception,), {})("x")
+        if url == "https://www.federalregister.gov/api/v1/documents.json":
+            return JR(fr_status, {"results": docs})
+        if url.startswith("https://www.govinfo.gov/content/pkg/FR-"):
+            no = url.rsplit("/", 1)[1][:-4]
+            d = next((x for x in docs if x["document_number"] == no), None)
+            return gpo(no, d["publication_date"], texts[no], *([] if no == "2026-23714" else ["11/01/2026 through 11/30/2026"])) if d and no in texts else R(404)
         if "cci.gov.in" in url:
             n = int(url.split("/details/")[1].split("/")[0])
             if cci_status and n in cci_status:
@@ -133,7 +170,7 @@ class Run(unittest.TestCase):
         get, calls = fake()
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
         self.assertEqual([(c["key"], c["status"], c["listed"], c["beat"]) for c in doc["checks"]],
-                         [("bj", "ok", 4, 2), ("sn", "ok", 2, 1), ("samr", "ok", 2, 2), ("cci", "ok", 33, 2)])
+                         [("bj", "ok", 4, 2), ("sn", "ok", 2, 1), ("samr", "ok", 2, 2), ("cci", "ok", 33, 2), ("ftc", "ok", 1, 2)])
         ev = {e["id"]: e for e in doc["events"]}
         # 12-04 포스코(14일 안) A, 12-07 한화솔루션 A — 11-10 LG화학(28일 전)은 기준선, 포스코인터내셔널(계열사)은 뺀다
         # 총국 주간 승인: 11-27 포스코(당사자 칸) A, 10-28 LG화학은 기준선, 포스코인터내셔널은 뺀다
@@ -194,10 +231,11 @@ class Run(unittest.TestCase):
         self.assertEqual(doc2["seen"]["samr"], [A1])
 
     def test_failures_are_not_zero(self):
-        get, _ = fake(fail=("snamr.shaanxi", "samr.gov.cn", "cci.gov.in"), bj=R(status=503))
+        get, _ = fake(fail=("snamr.shaanxi", "samr.gov.cn", "cci.gov.in"), bj=R(status=503), fr_status=503)
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
         self.assertEqual([(c["status"], c.get("error")) for c in doc["checks"]],
-                         [("failed", "HTTP 503"), ("failed", "ConnectionError"), ("failed", "ConnectionError"), ("failed", "번호 690 ConnectionError — 다음 실행에 같은 번호부터")])
+                         [("failed", "HTTP 503"), ("failed", "ConnectionError"), ("failed", "ConnectionError"), ("failed", "번호 690 ConnectionError — 다음 실행에 같은 번호부터"),
+                          ("failed", "HTTP 503")])
         self.assertEqual(doc["status"], "failed")
         get2, _ = fake(bj="<html>바뀐 화면</html>")
         doc2 = w.run(NOW, None, get=get2, sleep=lambda s: None)
@@ -231,6 +269,39 @@ class Cci(unittest.TestCase):
         get4, calls4 = fake(cci_last=730)
         w.run(NOW + dt.timedelta(hours=21), doc3, get=get4, sleep=lambda s: None)
         self.assertEqual([u for u in calls4 if "cci.gov.in" in u][0], "https://www.cci.gov.in/combination/press-release/details/727/0")
+
+
+class Ftc(unittest.TestCase):
+    def test_rows_dates_and_wrapped_lines(self):
+        rows = w.et_rows(OCT + "\nFOR FURTHER INFORMATION CONTACT: x\n")
+        self.assertEqual([(r["no"], r["granted"]) for r in rows], [("20270052", "2026-10-01"), ("20262400", "2026-10-15"), ("20262401", "2026-10-15")])
+        self.assertEqual(rows[2]["parties"], "Steel Partners Fund L.P.; Target Steel Inc.; POSCO Holdings Inc.")      # 들여쓴 다음 줄을 잇는다
+        self.assertEqual([w.beat_of(r["parties"]) for r in rows], [None, "고려아연", "포스코"])                       # 한화에어로스페이스 계열은 출입처 아님
+
+    def test_first_run_baseline_then_new_notice_by_publication_date(self):
+        get, calls = fake()
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        ftc = doc["checks"][4]
+        self.assertEqual((ftc["read"], ftc["lastDoc"], ftc["lastPub"], ftc["span"], ftc["rows"]), (1, "2026-23714", "2026-11-20", "2026-10-01~2026-10-31", 3))
+        n = {x["id"]: x for x in doc["notices"]}
+        self.assertTrue(n["cnm:ftc:20262400"]["baseline"])                              # 게재 11-20 — 14일 넘음
+        self.assertEqual((n["cnm:ftc:20262401"]["decided"], n["cnm:ftc:20262401"]["published"], n["cnm:ftc:20262401"]["company"]), ("2026-10-15", "2026-11-20", "포스코"))
+        self.assertFalse([e for e in doc["events"] if e["id"].startswith("cnm:ftc:")])
+        self.assertIn("https://www.govinfo.gov/content/pkg/FR-2026-11-20/html/2026-23714.htm", calls)              # 본문은 govinfo 공식판부터
+        self.assertFalse(any("2026-23000" in u for u in calls))                                                  # 제목이 다른 고시는 안 연다
+        # 다음 달 고시(게재가 14일 안): 새 항목 — 날짜는 게재일, 조기 종결일은 본문 날짜
+        nov = {"document_number": "2026-25500", "publication_date": "2026-12-07", "title": FR_DOCS[0]["title"],
+               "html_url": "https://www.federalregister.gov/documents/2026/12/07/2026-25500/granting",
+               "raw_text_url": "https://www.federalregister.gov/documents/full_text/text/2026/12/07/2026-25500.txt"}
+        get2, _ = fake(fr_docs=[nov] + FR_DOCS, fr_texts={"2026-25500": "11/20/2026\n20270300 G Hyundai Motor Company; Example Robotics Inc.; Hyundai Motor Company\n", "2026-23714": OCT})
+        doc2 = w.run(NOW + dt.timedelta(hours=6), doc, get=get2, sleep=lambda s: None)
+        new = [e for e in doc2["events"] if e["detectedAt"] == doc2["generatedAt"] and e["id"].startswith("cnm:ftc:")]
+        self.assertEqual([(e["id"], e["company"], e["tier"], e["date"]) for e in new], [("cnm:ftc:20270300", "현대차", "A", "2026-12-07")])
+        self.assertIn("미 FTC HSR 대기 기간 조기 종결 2026-11-20(연방관보 2026-12-07 월간 고시 2026-25500, 거래번호 20270300)", new[0]["text"])
+        self.assertEqual((doc2["checks"][4]["read"], doc2["checks"][4]["lastDoc"], doc2["checks"][4]["span"]), (1, "2026-25500", "2026-11-01~2026-11-30"))
+        # 새 고시가 없으면 마지막 고시 정보를 그대로 보인다
+        doc3 = w.run(NOW + dt.timedelta(hours=12), doc2, get=get2, sleep=lambda s: None)
+        self.assertEqual((doc3["checks"][4]["read"], doc3["checks"][4]["lastDoc"], doc3["checks"][4]["span"]), (0, "2026-25500", "2026-11-01~2026-11-30"))
 
 
 if __name__ == "__main__":

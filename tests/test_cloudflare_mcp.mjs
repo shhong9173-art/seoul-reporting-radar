@@ -5398,12 +5398,18 @@ test('해외 기업결합 심사(overseas-mergers, 12-08): 중국 지방 시장�
     // 12-08 인도 CCI 승인 보도자료(탐침 #1585 꼴 — 제목은 지어낸 것)
     { id: 'cnm:cci:722', kind: 'approval', label: '경쟁위원회(CCI) 승인 보도자료', country: '인도', authority: '인도 경쟁위원회(CCI, 기업결합 승인 보도자료)', company: '현대차',
       title: 'CCI approves acquisition of the business undertaking of a tooling company by Hyundai Motor India Limited', decided: '2026-12-02', posted: '2026-12-02',
-      url: 'https://www.cci.gov.in/combination/press-release/details/722/0', matchedBy: '보도자료 제목', tier: 'A', firstSeen: now }];
+      url: 'https://www.cci.gov.in/combination/press-release/details/722/0', matchedBy: '보도자료 제목', tier: 'A', firstSeen: now },
+    // 12-08 미국 FTC HSR 조기 종결(연방관보 월간 고시 — 거래는 지어낸 것)
+    { id: 'cnm:ftc:20270300', kind: 'approval', label: '미 FTC HSR 조기 종결', country: '미국', authority: '미국 연방거래위원회(FTC, HSR 조기 종결 월간 고시)', company: '고려아연',
+      title: 'Example Holdings LLC; Korea Zinc Company, Ltd.; Example Holdings LLC', parties: 'Example Holdings LLC; Korea Zinc Company, Ltd.; Example Holdings LLC',
+      decided: '2026-11-20', posted: '2026-12-07', published: '2026-12-07', notice: '2026-25500', span: '2026-11-01~2026-11-30',
+      url: 'https://www.federalregister.gov/documents/2026/12/07/2026-25500/granting', matchedBy: '거래 당사자', tier: 'A', firstSeen: now }];
   const doc = { schema: 'overseas_mergers/v1', generatedAt: now, status: 'ok', seen: {}, notices, rules: [],
     checks: [{ source: '베이징 시장감독국(총국 위임 간이 사건)', key: 'bj', status: 'ok', listed: 15, new: 15, beat: 2, read: 1 },
       { source: '산시(陕西) 시장감독국(총국 위임 간이 사건)', key: 'sn', status: 'failed', error: 'ConnectionError', listed: 0, new: 0, beat: 0, read: 0 },
       { source: '중국 시장감독관리총국(무조건 승인 주간 목록)', key: 'samr', status: 'ok', listed: 8, new: 8, beat: 1, read: 8 },
-      { source: '인도 경쟁위원회(CCI, 기업결합 승인 보도자료)', key: 'cci', status: 'ok', listed: 33, new: 33, beat: 2, read: 33, last: 723, lastDate: '2026-12-02' }],
+      { source: '인도 경쟁위원회(CCI, 기업결합 승인 보도자료)', key: 'cci', status: 'ok', listed: 33, new: 33, beat: 2, read: 33, last: 723, lastDate: '2026-12-02' },
+      { source: '미국 연방거래위원회(FTC, HSR 조기 종결 월간 고시)', key: 'ftc', status: 'ok', listed: 1, new: 1, beat: 1, read: 1, lastDoc: '2026-25500', lastPub: '2026-12-07', span: '2026-11-01~2026-11-30', rows: 211 }],
     events: [{ id: 'cnm:bj:20261204_4967499', kind: '중국 기업결합 간이 사건 공시(심사 전)', tier: 'A', company: '포스코', country: '중국', date: '2026-12-04', detectedAt: now, url, text },
       { id: 'cnm:sn:20261201_3700000', kind: '중국 기업결합 간이 사건 공시(심사 전)', tier: 'C', company: '효성중공업(관련)', country: '중국', date: '2026-12-01', detectedAt: now, url: notices[2].url, text: '관련 기업' }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/overseas-mergers', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
@@ -5414,11 +5420,13 @@ test('해외 기업결합 심사(overseas-mergers, 12-08): 중국 지방 시장�
   assert.deepEqual([chk.who, chk.terms, chk.must, chk.either], ['포스코', ['중국', '합작'], ['중국'], ['합작', '인수', '지분', '매각']]);
   assert.equal(radar.items.find((x) => x.id === 'cnm:sn:20261201_3700000')?.check, undefined);   // 관련 기업(C)은 보도 대조 안 함
   const p = (await call('partner_filings', { source: 'MERGER' }, opts)).text;
-  assert.match(p, /\[해외 기업결합 심사 · 중국 지방 시장감독국 간이 사건 공시\(베이징·산시 — 심사 전 10일 공고\) · 중국 시장감독관리총국 무조건 승인 주간 목록 · 인도 경쟁위원회\(CCI\) 승인 보도자료 · 확인 [^\]]+\] 출입처 사건 4건\n {3}베이징 시장감독국: 원천 ok · 목록 15줄\(첫 쪽\) · 새 줄 15 · 출입처 사건 2 · 사건 화면 읽음 1\n {3}산시\(陕西\) 시장감독국: 원천 failed\(ConnectionError — 미확인, 0건 아님\)/);
+  assert.match(p, /\[해외 기업결합 심사 · 중국 지방 시장감독국 간이 사건 공시\(베이징·산시 — 심사 전 10일 공고\) · 중국 시장감독관리총국 무조건 승인 주간 목록 · 인도 경쟁위원회\(CCI\) 승인 보도자료 · 미국 FTC HSR 조기 종결\(연방관보 월간\) · 확인 [^\]]+\] 출입처 사건 5건\n {3}베이징 시장감독국: 원천 ok · 목록 15줄\(첫 쪽\) · 새 줄 15 · 출입처 사건 2 · 사건 화면 읽음 1\n {3}산시\(陕西\) 시장감독국: 원천 failed\(ConnectionError — 미확인, 0건 아님\)/);
   assert.match(p, /\n {3}중국 시장감독관리총국 무조건 승인 주간 목록: 원천 ok · 첫 화면 주간 글 8개 · 이번에 새로 읽은 글 8 · 출입처 사건 1\n/);
   assert.match(p, /- 2026-11-27 · A · 현대차 · 중국 · 시장감독관리총국 무조건 승인 · 「某集团与某公司新设合营企业案」\n {3}참여 기업 「现代汽车株式会社，某集团」 · 주간 목록 「2026年11月23日—11月29日 无条件批准经营者集中案件列表」 · 이름 찾은 곳 당사자\n {3}원문: https:\/\/www\.samr\.gov\.cn\/fldes\/ajgs\/wtjjz\/art\/2026\/art_851f2a2743af4ae0b9f48da1a9c33502\.html/);
   assert.doesNotMatch(p, /현대차[^\n]*\n {3}의견 마감/);   // 승인 줄엔 의견 마감이 없다
   assert.match(p, /\n {3}인도 경쟁위원회\(CCI\) 승인 보도자료: 원천 ok · 이번에 읽은 보도자료 33건 · 마지막 번호 723\(2026-12-02\) · 출입처 사건 2\n/);
+  assert.match(p, /\n {3}미국 FTC HSR 조기 종결\(연방관보 월간 고시\): 원천 ok · 최근 고시 1개 · 이번에 새로 읽은 고시 1 · 마지막 고시 2026-25500\(2026-12-07 게재, 2026-11-01~2026-11-30 조기 종결분 211건\) · 출입처 사건 1\n/);
+  assert.match(p, /- 2026-11-20 · A · 고려아연 · 미국 · 미 FTC HSR 조기 종결 · 「Example Holdings LLC; Korea Zinc Company, Ltd\.; Example Holdings LLC」\n {3}연방관보 게재 2026-12-07\(2026-25500, 2026-11-01~2026-11-30 조기 종결분\) · 이름 찾은 곳 거래 당사자\n/);
   assert.match(p, /- 2026-12-02 · A · 현대차 · 인도 · 경쟁위원회\(CCI\) 승인 보도자료 · 「CCI approves acquisition of the business undertaking of a tooling company by Hyundai Motor India Limited」\n {3}이름 찾은 곳 보도자료 제목\n {3}원문: https:\/\/www\.cci\.gov\.in\/combination\/press-release\/details\/722\/0/);
   assert.match(p, /- \[신규\] 2026-12-04 · A · 포스코 · 중국 · 베이징 시장감독국 간이 사건 공시 · 「浦项控股株式会社与某钢铁有限公司新设合营企业案」\n {3}의견 마감 2026-12-14\(공시일\+10일\) · 이름 찾은 곳 사건 이름\n {3}거래 개요\(공시표 원문\): 「浦项控股株式会社与某钢铁有限公司签署协议[^」]*」\n {3}원문: https:\/\/scjgj\.beijing\.gov\.cn\/[^ ]+t20261204_4967499\.html · 공시표 https:\/\/scjgj\.beijing\.gov\.cn\/[^ ]+\.docx/);
   assert.match(p, /- \[기준선\] 2026-11-10 · A · LG화학 · 중국/);
