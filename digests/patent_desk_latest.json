@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-08T08:33:44+09:00",
+  "generatedAt": "2026-12-08T16:16:02+09:00",
   "officialSourceGeneratedAt": "2026-12-07T08:34:35+09:00",
-  "deepSourceGeneratedAt": "2026-12-08T08:33:35+09:00",
-  "storySourceGeneratedAt": "2026-12-08T08:33:38+09:00",
-  "claimSourceGeneratedAt": "2026-12-08T08:33:43+09:00",
+  "deepSourceGeneratedAt": "2026-12-08T16:15:55+09:00",
+  "storySourceGeneratedAt": "2026-12-08T16:15:59+09:00",
+  "claimSourceGeneratedAt": "2026-12-08T16:16:02+09:00",
   "claimSnapshotConsistent": true,
   "candidateCount": 125,
-  "newsSearched": 119,
-  "newsAttempted": 119,
-  "newsIncomplete": 0,
-  "newsNotAttempted": 6,
+  "newsSearched": 124,
+  "newsAttempted": 125,
+  "newsIncomplete": 1,
+  "newsNotAttempted": 0,
   "claim1Checked": 1,
   "historyTitleSearched": 24,
   "replayExcluded": 0,
@@ -9418,7 +9418,7 @@
       "topic": "미분류·이종산업 탐색",
       "sourceAbstractExcerpt": "본 발명은 경화성 조성물, 이를 포함하는 방열 갭필러 및 파워 모듈에 관한 것으으로 얇은 본드라인 두께, 낮은 열 저항, 낮은 점도 및 낮은 요변성을 동시에 구현하는 경화성 조성물, 이를 포함하는 방열 갭필러 및 파워 모듈을 제공할 수 있다.",
       "sourceRank": 27,
-      "evidencePriorityScore": 2,
+      "evidencePriorityScore": 31,
       "priorWithin35Days": [],
       "olderSameTitle": {
         "state": "not_checked",
@@ -9434,16 +9434,20 @@
         "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
       },
       "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
+        "state": "index_no_hits_not_proof",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 2,
         "hits": 0,
         "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
       },
       "humanEditorialDecision": "not_reviewed",
       "retrospectiveKnownCase": false,
       "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
+      "deskStatus": "research_first_company_reply_missing",
       "questions": [
         "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
         "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
@@ -9453,60 +9457,6 @@
       "pitchOutlineDraft": [
         "공식 공개공보 1020260170723 / 공개일 20261201 / 출원인 주식회사 엘지화학",
         "발명명칭 '경화성 조성물, 이를 포함하는 방열 갭필러 및 파워 모듈' 및 공식 초록(청구항 별도 검증)",
-        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
-      ],
-      "scoopConfirmed": false,
-      "companyResponsesVerified": false,
-      "publicationNoveltyConfirmed": false,
-      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
-    },
-    {
-      "publicationNumber": "1020260170735",
-      "publicationDate": "20261201",
-      "reportingTitleDraft": "LG화학, '조성물' 특허 공개",
-      "title": "조성물",
-      "coveredCompanies": [
-        "LG화학"
-      ],
-      "outsideBeatCoApplicants": [],
-      "topic": "미분류·이종산업 탐색",
-      "sourceAbstractExcerpt": "본 명세서는 조성물을 개시한다. 상기 조성물은, 예를 들면, 투과도 가변 필름의 광변조층인 액정층을 형성할 수 있다. 이러한 조성물은, 상기 투과도 가변 필름에서 다양한 용도에 적합한 배향 상태를 나타내고, 배향 상태간의 전환도 빠른 속도로 달성될 수 있다. 상기 배향 상태간의 전환은, 저온에서도 빠르게 달성될 수 있다. 본 명세…",
-      "sourceRank": 27,
-      "evidencePriorityScore": 2,
-      "priorWithin35Days": [],
-      "olderSameTitle": {
-        "state": "not_checked",
-        "queryComplete": false,
-        "matches": [],
-        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
-      },
-      "claim1Review": {
-        "state": "not_checked",
-        "verified": false,
-        "claim1Excerpt": null,
-        "comparisons": [],
-        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
-      },
-      "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
-        "hits": 0,
-        "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
-      },
-      "humanEditorialDecision": "not_reviewed",
-      "retrospectiveKnownCase": false,
-      "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
-      "questions": [
-        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
-        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
-        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
-        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
-      ],
-      "pitchOutlineDraft": [
-        "공식 공개공보 1020260170735 / 공개일 20261201 / 출원인 주식회사 엘지화학",
-        "발명명칭 '조성물' 및 공식 초록(청구항 별도 검증)",
         "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
       ],
       "scoopConfirmed": false,
@@ -9526,7 +9476,7 @@
       "topic": "미분류·이종산업 탐색",
       "sourceAbstractExcerpt": "본 명세서는 투과도 가변 필름을 개시한다. 상기 투과도 가변 필름은 액정층을 포함할 수 있다. 상기 투과도 가변 필름의 액정층은, 다양한 용도에 적합한 배향 상태를 가지고, 배향 상태간의 전환도 빠른 속도로 달성될 수 있다. 본 명세서는 또한 상기 투과도 가변 필름의 용도를 개시한다.",
       "sourceRank": 27,
-      "evidencePriorityScore": 2,
+      "evidencePriorityScore": 31,
       "priorWithin35Days": [],
       "olderSameTitle": {
         "state": "not_checked",
@@ -9542,16 +9492,20 @@
         "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
       },
       "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
+        "state": "index_no_hits_not_proof",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 2,
         "hits": 0,
         "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
       },
       "humanEditorialDecision": "not_reviewed",
       "retrospectiveKnownCase": false,
       "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
+      "deskStatus": "research_first_company_reply_missing",
       "questions": [
         "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
         "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
@@ -9580,7 +9534,7 @@
       "topic": "미분류·이종산업 탐색",
       "sourceAbstractExcerpt": "본 발명은 신규한 화합물 및 이를 이용한 유기 발광 소자를 제공한다.",
       "sourceRank": 27,
-      "evidencePriorityScore": 2,
+      "evidencePriorityScore": 31,
       "priorWithin35Days": [
         {
           "publicationNumber": "1020260167167",
@@ -9618,16 +9572,20 @@
         "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
       },
       "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
+        "state": "index_no_hits_not_proof",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 2,
         "hits": 0,
         "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
       },
       "humanEditorialDecision": "not_reviewed",
       "retrospectiveKnownCase": false,
       "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
+      "deskStatus": "research_first_company_reply_missing",
       "questions": [
         "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
         "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
@@ -9656,7 +9614,7 @@
       "topic": "미분류·이종산업 탐색",
       "sourceAbstractExcerpt": "본 발명은 경화성 조성물, 이를 포함하는 방열 갭필러 및 파워 모듈에 관한 것으로 특정 가교 인자 범위의 실록산 혼합물을 포함하여 상온 보관 가능하며 일액형 타입으로 사용할 수 있고 고온 경화 후에도 상온에서 유동성을 구현할 수 있는 경화성 조성물, 이를 포함하는 방열 갭필러를 제공할 수 있다.",
       "sourceRank": 27,
-      "evidencePriorityScore": 2,
+      "evidencePriorityScore": 31,
       "priorWithin35Days": [],
       "olderSameTitle": {
         "state": "not_checked",
@@ -9672,16 +9630,20 @@
         "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
       },
       "mediaReview": {
-        "state": "not_searched",
-        "checked": false,
+        "state": "index_no_hits_not_proof",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 2,
         "hits": 0,
         "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
       },
       "humanEditorialDecision": "not_reviewed",
       "retrospectiveKnownCase": false,
       "cautionFlags": [],
-      "deskStatus": "research_first_media_not_checked",
+      "deskStatus": "research_first_company_reply_missing",
       "questions": [
         "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
         "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
@@ -9691,6 +9653,89 @@
       "pitchOutlineDraft": [
         "공식 공개공보 1020260171230 / 공개일 20261201 / 출원인 주식회사 엘지화학",
         "발명명칭 '경화성 조성물, 이를 포함하는 방열 갭필러' 및 공식 초록(청구항 별도 검증)",
+        "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
+      ],
+      "scoopConfirmed": false,
+      "companyResponsesVerified": false,
+      "publicationNoveltyConfirmed": false,
+      "warning": "공보의 기술 가설만 확인. 언론 전문·청구항 전수·사업화·기업 직접 답변·단독은 별도 취재 필요"
+    },
+    {
+      "publicationNumber": "1020260170735",
+      "publicationDate": "20261201",
+      "reportingTitleDraft": "LG화학, '조성물' 특허 공개",
+      "title": "조성물",
+      "coveredCompanies": [
+        "LG화학"
+      ],
+      "outsideBeatCoApplicants": [],
+      "topic": "미분류·이종산업 탐색",
+      "sourceAbstractExcerpt": "본 명세서는 조성물을 개시한다. 상기 조성물은, 예를 들면, 투과도 가변 필름의 광변조층인 액정층을 형성할 수 있다. 이러한 조성물은, 상기 투과도 가변 필름에서 다양한 용도에 적합한 배향 상태를 나타내고, 배향 상태간의 전환도 빠른 속도로 달성될 수 있다. 상기 배향 상태간의 전환은, 저온에서도 빠르게 달성될 수 있다. 본 명세…",
+      "sourceRank": 27,
+      "evidencePriorityScore": 27,
+      "priorWithin35Days": [],
+      "olderSameTitle": {
+        "state": "not_checked",
+        "queryComplete": false,
+        "matches": [],
+        "status": "이 특허의 과거 동일 제목 KIPRIS API 대조 미실시"
+      },
+      "claim1Review": {
+        "state": "not_checked",
+        "verified": false,
+        "claim1Excerpt": null,
+        "comparisons": [],
+        "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
+      },
+      "mediaReview": {
+        "state": "indexed_articles_need_review",
+        "attempted": true,
+        "checked": true,
+        "searchComplete": true,
+        "queryCount": 2,
+        "hits": 3,
+        "articleEvidence": [
+          {
+            "headline": "[단독] 배터리 불나면 셀 사이서 소화물질 ‘분출’…LG화학, 완성차와 양산 협의 - 핀포인트뉴스",
+            "url": "https://news.google.com/rss/articles/CBMic0FVX3lxTFBuc1N6ZC1tbGR3dXgwaGZBQzVfczZsc3Y4X2NEYnIybXN3QS16X1BZQWFxRE5taWdQSkRJSGhFZ3RwUGs4aUhLS244U1FLT3QtRl9xeS1IQTVMOEpLcGNoSWlSSWt1endmNEVlb1hzbnFUSDjSAXdBVV95cUxPMndYaXNhY21KYmdRTU5uUy1NX0VNcE5vOFZXWXpTVnV4Q1hpMlRzOFkzU1N1NkctZXl1Q1pGUlZHVVl1NDF0bVJ1YlV6bWVWa2tOZGxtRFg3ZERQRTFEUGRXazZpQmxsLUxNVVg2b0JxaU1hMUkwRQ?oc=5",
+            "publishedAt": "Wed, 26 Aug 2026 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          },
+          {
+            "headline": "LG화학, 배터리 열폭주 대응 소화장치 사업화…완성차 샘플 평가 - 뉴스저널리즘",
+            "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTE9RY1Vza2NZMWhoRzc1dFlQeklZZXZZRi10a0owUmNGRVY5U0pJVWNJU0ZSZFo2VnJiaGc1dUdXSnZBLUo5RWRobUt0NjlrUDc3YkwwaUk3RmFka3NjRWMyUEdfeFBjUXUzRkx3?oc=5",
+            "publishedAt": "Wed, 26 Aug 2026 07:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          },
+          {
+            "headline": "2025 화학산업 특허 자산, 일본이 글로벌 판도 주도... LG에너지솔루션 2위로 한국 기업 중 유일 TOP3 진입 - 특허뉴스",
+            "url": "https://news.google.com/rss/articles/CBMiSEFVX3lxTE9HMEpWQzd3Y25GeE9oRFEyNUpoSmdYcWJnYi1LcGNIcE5JMVJha1hqeGswX3U3UjFzMHdvMEFqalFXWHkzdWZqTQ?oc=5",
+            "publishedAt": "Sun, 30 Nov 2025 08:00:00 GMT",
+            "headlineRelation": "weak_or_generic_index_hit",
+            "titleOverlap": 0.0,
+            "samePatentConfirmed": false
+          }
+        ],
+        "searchErrors": 0,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
+      },
+      "humanEditorialDecision": "not_reviewed",
+      "retrospectiveKnownCase": false,
+      "cautionFlags": [],
+      "deskStatus": "research_first_company_reply_missing",
+      "questions": [
+        "공개특허의 제1항 핵심 기술 구성과 기존 유사 특허의 실제 차이는 무엇인가?",
+        "같은 기술을 먼저 다룬 언론 기사·해외 기사·회사 발표의 본문은 확인했는가?",
+        "공동출원인별 연구 역할, 특허 권리관계와 실제 제품·설비 적용 여부는?",
+        "효과 수치·사업 규모·양산 시점은 업체 자료/공식 검증으로 확인됐는가?"
+      ],
+      "pitchOutlineDraft": [
+        "공식 공개공보 1020260170735 / 공개일 20261201 / 출원인 주식회사 엘지화학",
+        "발명명칭 '조성물' 및 공식 초록(청구항 별도 검증)",
         "기보도·과거특허·실제 사업 적용 미확인: 업체 직접 답변 확인 후 기사 야마 확정"
       ],
       "scoopConfirmed": false,
@@ -9726,11 +9771,15 @@
         "warning": "청구항 문구 차이만으로 신규성·기술적 우월성 확정 불가"
       },
       "mediaReview": {
-        "state": "not_searched",
+        "state": "search_errors_not_cleared",
+        "attempted": true,
         "checked": false,
+        "searchComplete": false,
+        "queryCount": 2,
         "hits": 0,
         "articleEvidence": [],
-        "warning": "언론 검색 미실시. 단독 또는 미보도 추정 금지"
+        "searchErrors": 1,
+        "warning": "검색 실패·부분 오류는 기보도 점검 완료가 아님. 기사 본문·발행일과 회사 발표 별도 확인"
       },
       "humanEditorialDecision": "not_reviewed",
       "retrospectiveKnownCase": false,
