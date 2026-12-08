@@ -1,0 +1,38 @@
+name: Overseas Merger Review Notices
+# 해외 기업결합 심사 공개 목록 — 중국 지방 시장감독국(베이징·산시, 총국 위임 간이 사건) 공시의 출입처 사건(12-08 새 감시)
+# 평일 12:30·19:30 KST(중국 근무 시간 중·뒤). 목록 첫 쪽만, 출입처 사건만 사건 화면·공시표까지(요청 사이 3초).
+# 결과는 기자 전용 저장소로만. 공개 로그는 건수만(사건·회사 이름은 찍지 않는다).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/overseas_merger_watch.py'
+      - 'tests/test_overseas_merger_watch.py'
+      - '.github/workflows/overseas-mergers.yml'
+  schedule:
+    - cron: '30 3,10 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: overseas-mergers
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "requests>=2.31,<3"
+      - name: Test list parsing and beat names
+        run: python -m unittest tests.test_overseas_merger_watch tests.test_private_store -v
+      - name: Watch overseas merger review notices (counts-only log)
+        env:
+          MCP_ACCESS_TOKEN: ${{ secrets.MCP_ACCESS_TOKEN }}
+        run: python scripts/overseas_merger_watch.py
