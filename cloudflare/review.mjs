@@ -193,7 +193,7 @@ export function watchByPrefix(id) {
 const URL_WATCH = [[/trade-remedies\.service\.gov\.uk|edis\.usitc\.gov|federalregister\.gov|kotc\.go\.kr|ktc\.go\.kr|trade\.gov\/|mof\.go\.jp\/policy\/customs_tariff|eur-lex\.europa\.eu/, 'trade-remedy'],
   [/osha\.gov/, 'us-osha'], [/opportunitylouisiana\.gov|deq\.louisiana\.gov|epd\.georgia\.gov|gaepd\.org|adem\.alabama\.gov/, 'us-state-env'],
   [/courtlistener\.com|cit\.uscourts\.gov/, 'us-litigation'], [/nhtsa\.gov/, 'us-recalls'], [/factoryon\.go\.kr/, 'kr-official'], [/dart\.fss\.or\.kr/, 'scoop-screen'],
-  [/ieps\.nier\.go\.kr/, 'ieps-permits'], [/minv\.sk|portal\.cenia\.cz|kormanyhivatalok\.hu|sinat\.semarnat\.gob\.mx/, 'eu-site-permits'], [/scjgj\.beijing\.gov\.cn|snamr\.shaanxi\.gov\.cn/, 'overseas-mergers'], [/nlrc\.go\.kr/, 'kr-labor'], [/kmwu\.kr|kctfu\.org/, 'union-notices'], [/clik\.nanet\.go\.kr/, 'council-minutes']];
+  [/ieps\.nier\.go\.kr/, 'ieps-permits'], [/minv\.sk|portal\.cenia\.cz|kormanyhivatalok\.hu|sinat\.semarnat\.gob\.mx/, 'eu-site-permits'], [/scjgj\.beijing\.gov\.cn|snamr\.shaanxi\.gov\.cn|www\.samr\.gov\.cn\/fldes|cci\.gov\.in\/combination\/press-release/, 'overseas-mergers'], [/nlrc\.go\.kr/, 'kr-labor'], [/kmwu\.kr|kctfu\.org/, 'union-notices'], [/clik\.nanet\.go\.kr/, 'council-minutes']];
 export function watchFromPackage(row, index = new Map()) {
   if (!row) return undefined;
   const links = packageLinks(row.name, row.body);

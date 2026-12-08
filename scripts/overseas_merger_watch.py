@@ -8,7 +8,17 @@
 원천(12-08 탐침 #1572 — GitHub 실행에서 열림, robots.txt 없음(404)):
 - 베이징 시장감독국 목록(15줄·다음 쪽): <li><a href="./YYYYMM/tYYYYMMDD_N.html" title="사건 이름">…</a><span> YYYY-MM-DD</span></li>
 - 산시(陕西) 시장감독국 목록(20줄): <li class="list-item"><a href="./YYYYMM/t….html"><div class="text …">사건 이름</div><div class="time …">날짜</div></a></li>
-충칭(연결 실패)·총국 목록(주소 미확인)·인도 CCI(탐침 중)는 아직 안 읽는다.
+충칭(연결 실패 — 중계 탐침 중)은 아직 안 읽는다.
+
+12-08 탐침 4차(#1584 push): 총국 반독점 2국 첫 화면(www.samr.gov.cn/fldes/, robots.txt 404)에 '무조건 승인 경영자 집중 사건 목록' 주간 글
+(/fldes/ajgs/wtjjz/art/YYYY/art_….html, 제목 'YYYY年MM月DD日—MM月DD日 无条件批准经营者集中案件列表') 8개가 걸린다. 글은 서버가 그린 표 —
+줄마다 序号·案件名称·参与集中的经营者·审结时间(4칸, 첨부 없음). 총국 심사 사건이 승인된 그 주에 당사자 이름과 함께 나온다(간이 사건
+공시 목록 칸은 화면이 나중에 불러와 안 읽는다). → 첫 화면의 주간 글 중 아직 안 읽은 것을 열어 사건 이름·당사자에서 출입처를 찾는다.
+
+12-08 탐침(#1585 push): 인도 경쟁위원회(CCI)는 승인한 결합을 그날 'CCI approves …' 보도자료로 알린다(제목에 당사자). 목록 화면은 줄을
+나중에 불러와(숨은 주소 안 씀) 서버가 그리는 상세 화면을 번호 순으로 읽는다 — /combination/press-release/details/{번호}/0(robots 허용,
+제목 <h3>, 날짜 DD/MM/YYYY, 없는 번호는 HTTP 500). 번호는 보도자료 전체가 한 줄로 날짜 순(682=08-18·700=09-29·715=10-30·723=12-02).
+POSCO·JSW 인도 합작(EU 11-12 승인, 경쟁지 12-01 단독)의 인도 승인이 여기 나온다.
 
 - 목록 첫 쪽만 읽는다(공시는 하루 몇 건). 사건 이름에 출입처 이름(중국어·영문)이 있으면 그 사건 화면 → 공시표(.docx면 交易概况 대목)까지.
   한 실행에 사건 화면 MAX_DETAIL건.
@@ -41,6 +51,24 @@ KEEP_NOTICES = 400
 KEEP_EVENTS_DAYS = 400
 SEEN_MAX = 3000
 
+# 총국 무조건 승인 주간 목록(12-08 탐침 4차) — 첫 화면 한 번 + 안 읽은 주간 글(실행당 MAX_WEEKLY개)
+SAMR = "https://www.samr.gov.cn"
+SAMR_FRONT = SAMR + "/fldes/"
+SAMR_AUTH = "중국 시장감독관리총국(무조건 승인 주간 목록)"
+MAX_WEEKLY = 8
+WEEKLY_A = re.compile(r"""<a\b[^>]*href=["'](/fldes/ajgs/wtjjz/art/(\d{4})/art_([0-9a-f]{12,40})\.html)["'][^>]*>([\s\S]{0,300}?)</a>""", re.I)
+CN_DATE = re.compile(r"(20\d{2})\s*[年.\-/]\s*(\d{1,2})\s*[月.\-/]\s*(\d{1,2})")
+# 인도 경쟁위원회(CCI) 승인 보도자료(12-08 탐침 #1585) — 상세 화면을 번호 순으로(마지막으로 읽은 번호 다음부터)
+CCI = "https://www.cci.gov.in"
+CCI_DETAIL = CCI + "/combination/press-release/details/{n}/0"
+CCI_AUTH = "인도 경쟁위원회(CCI, 기업결합 승인 보도자료)"
+CCI_START = 690          # 첫 실행은 여기부터(2026-09 초 — 9~12월 출입처 승인을 기준선으로 보이게)
+CCI_MISSES = 4           # 없는 번호(HTTP 500·날짜 없음)가 연달아 이만큼이면 멈춘다 — 빠진 번호를 건너뛰고 다음 실행에 같은 번호부터
+CCI_BUDGET = 8           # 평소 실행당 상세 화면 수(보도자료는 하루 0~2건)
+CCI_FIRST_BUDGET = 45    # 첫 실행(690~지금)
+CCI_TITLE = re.compile(r"""class=["']row content["'][^>]*>\s*<h3[^>]*>([\s\S]{5,800}?)</h3>""", re.I)
+CCI_H3 = re.compile(r"<h3[^>]*>([\s\S]{5,800}?)</h3>", re.I)
+DMY = re.compile(r"\b(\d{2})/(\d{2})/(20\d{2})\b")
 SOURCES = (
     # (열쇠, 나라, 기관, 목록 주소)
     ("bj", "중국", "베이징 시장감독국(총국 위임 간이 사건)", "https://scjgj.beijing.gov.cn/ztzl/gpjzyqjc/jyzjzajgs/jyzjzjyajgs/"),
@@ -50,7 +78,7 @@ SOURCES = (
 # 출입처 이름(중국어 표기·영문). 계열사(포스코인터내셔널·포스코퓨처엠·한화 다른 계열 등)는 뺀다. '现代'·'韩华'처럼 혼자 쓰이는 낱말은 쓰지 않는다.
 BEATS = [
     ("현대차", r"现代汽车|北京现代|Hyundai\s+Motor"),
-    ("기아", r"起亚|\bKia\s+(?:Corporation|Motors)\b"),
+    ("기아", r"起亚|\bKia\s+(?:Corporation|Motors|India)\b"),
     ("현대모비스", r"摩比斯|\bMobis\b"),
     ("현대위아", r"现代威亚|Hyundai\s+WIA"),
     ("HL만도", r"HL万都|万都(?:汽车|株式会社|移动|（|\()|\bMando\b"),
@@ -67,7 +95,7 @@ BEATS = [
     ("LS전선", r"LS电缆|LS电线|LS\s+Cable"),
     ("LS일렉트릭", r"LS电气|LS产电|LS\s+Electric"),
     ("HD현대일렉트릭", r"HD现代电气|HD\s+Hyundai\s+Electric"),   # '现代电气'만은 중국 회사 이름에 흔하다
-    ("두산에너빌리티", r"斗山能源|斗山重工|Doosan\s+(?:Enerbility|Heavy)"),
+    ("두산에너빌리티", r"斗山能源|斗山重工|Doosan\s+(?:Enerbility|Heavy|Power\s+Systems)"),
     ("대한전선", r"大韩电线|Taihan"),
     ("한화솔루션", r"韩华思路信|韩华解决方案|韩华新能源|韩华Q\s?CELLS|Hanwha\s+(?:Solutions|Q\s?CELLS)"),
     ("OCI", r"OCI株式会社|OCI\s+(?:Holdings|Company)"),
@@ -95,6 +123,8 @@ RULES = [
     "사건 이름·공시표는 신고한 회사가 쓴 글이다. 지분율·금액·거래 구조는 공시표 원문과 회사로 확인한다.",
     "출입처 이름은 사건 이름(중국어·영문)에서 찾는다. 계열사(포스코인터내셔널·포스코퓨처엠 등)는 출입처가 아니다.",
     "목록 첫 쪽만 읽는다 — 조회 실패·못 읽은 쪽은 0건이 아니라 미확인.",
+    "총국 무조건 승인 주간 목록은 심사가 끝난 사건이다(승인 = 거래 완료 아님). 같은 사건의 지방 간이 공시가 앞서 나왔을 수 있다.",
+    "인도 CCI 보도자료는 승인 발표다(제목에 당사자). 거래 구조·지분은 보도자료 PDF와 회사로 확인한다. 상세 화면을 번호 순으로 읽어 빠진 번호는 건너뛴다.",
 ]
 
 
@@ -129,6 +159,174 @@ def list_items(page):
         posted = f"{d.group(1)}-{d.group(2)}-{d.group(3)}" if d else f"{m.group(3)[:4]}-{m.group(3)[4:6]}-{m.group(3)[6:]}"
         out.append({"tid": tid, "href": m.group(1), "title": title[:300], "posted": posted})
     return out
+
+
+def cn_date(text):
+    """'2026年11月23日'·'2026-11-23'·'2026.11.23' → '2026-11-23'(없으면 '')."""
+    m = CN_DATE.search(text or "")
+    return f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}" if m else ""
+
+
+def weekly_links(page):
+    """총국 반독점 2국 첫 화면 → 무조건 승인 주간 글 [{id, path, week}] (화면 순서 — 최신 먼저)."""
+    out, seen = [], set()
+    for m in WEEKLY_A.finditer(page or ""):
+        if m.group(3) in seen:
+            continue
+        seen.add(m.group(3))
+        t = TITLE_ATTR.search(m.group(0))
+        week = htmllib.unescape(t.group(1)).strip() if t else plain(m.group(4))
+        out.append({"id": m.group(3), "path": m.group(1), "week": week[:120]})
+    return out
+
+
+def weekly_rows(page):
+    """주간 글의 표 → [{seq, case, parties, decided}] — 序号·案件名称·参与集中的经营者·审结时间(머리 줄은 뺀다)."""
+    out = []
+    for tr in re.findall(r"<tr\b[\s\S]*?</tr>", page or "", re.I):
+        cells = [plain(c) for c in re.findall(r"<t[dh]\b[^>]*>([\s\S]*?)</t[dh]>", tr, re.I)]
+        if len(cells) < 4 or "案件名称" in "".join(cells) or not cells[1]:
+            continue
+        out.append({"seq": re.sub(r"\D", "", cells[0])[:4] or str(len(out) + 1), "case": cells[1][:300], "parties": cells[2][:400],
+                    "decided": cn_date(cells[3]) or cn_date(" ".join(cells[3:]))})
+    return out
+
+
+def samr_weekly(get, sleep, seen_all, known, events, have, fresh_from, stamp):
+    """총국 무조건 승인 주간 목록 — 첫 화면의 주간 글 중 안 읽은 것을 열어 출입처 사건을 찾는다. 못 연 글은 다음 실행에 다시."""
+    check = {"source": SAMR_AUTH, "key": "samr", "status": "ok", "listed": 0, "new": 0, "beat": 0, "read": 0}
+    try:
+        r = get(SAMR_FRONT, headers=UA, timeout=TIMEOUT)
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        arts = weekly_links(r.text)
+        if not arts:
+            raise RuntimeError("주간 목록 글 0개 — 화면 꼴 바뀜일 수 있음")
+    except Exception as e:  # noqa: BLE001
+        check.update(status="failed", error=str(e) if isinstance(e, RuntimeError) else type(e).__name__)
+        return check
+    first = "samr" not in seen_all
+    seen = set(seen_all.get("samr") or [])
+    check["listed"] = len(arts)
+    errors = []
+    for a in [x for x in arts if x["id"] not in seen][:MAX_WEEKLY]:
+        sleep(PAUSE)
+        url = SAMR + a["path"]
+        try:
+            rr = get(url, headers=UA, timeout=TIMEOUT)
+            if rr.status_code != 200:
+                raise RuntimeError(f"HTTP {rr.status_code}")
+            rows = weekly_rows(rr.text)
+            if not rows:
+                raise RuntimeError("표 0줄")
+        except Exception as e:  # noqa: BLE001
+            errors.append(str(e) if isinstance(e, RuntimeError) else type(e).__name__)
+            continue
+        seen.add(a["id"])
+        check["new"] += 1
+        check["read"] += 1
+        for row in rows:
+            company = beat_of(row["case"]) or beat_of(row["parties"])
+            if not company:
+                continue
+            check["beat"] += 1
+            nid = f"cnm:samr:{a['id']}:{row['seq']}"
+            if nid in known:
+                known[nid]["lastSeen"] = stamp
+                continue
+            day = row["decided"]
+            rec = {"id": nid, "kind": "approval", "label": "시장감독관리총국 무조건 승인", "country": "중국", "authority": SAMR_AUTH, "company": company, "title": row["case"],
+                   "parties": row["parties"], "decided": day, "posted": day, "week": a["week"], "url": url, "list": SAMR_FRONT,
+                   "matchedBy": "사건 이름" if beat_of(row["case"]) else "당사자", "tier": "C" if company in RELATED else "A",
+                   "firstSeen": stamp, "lastSeen": stamp}
+            recent = bool(day) and day >= fresh_from
+            if first and not recent:
+                rec["baseline"] = True
+            elif not recent:
+                rec["stale"] = True
+            known[nid] = rec
+            if rec.get("baseline") or rec.get("stale") or nid in have:
+                continue
+            events.append({"id": nid, "kind": "중국 기업결합 무조건 승인(총국 주간 목록)", "tier": rec["tier"], "company": company, "country": "중국",
+                           "date": day, "detectedAt": stamp, "url": url,
+                           "text": f"중국 시장감독관리총국 무조건 승인 {day or '날짜 미기재'}(주간 목록 「{a['week']}」) · 사건 「{row['case']}」"
+                                   f" · 참여 기업 「{row['parties'][:200]}」"
+                                   " · 중국 경쟁 당국 승인(심사 끝 — 거래 완료 아님, 지분·금액·구조는 회사 확인)"})
+            have.add(nid)
+    if errors:
+        check.update(status="partial", error=f"주간 글 {len(errors)}개 못 읽음({errors[0]}) — 다음 실행에 다시")
+    seen_all["samr"] = sorted(seen)[-SEEN_MAX:]
+    return check
+
+
+def cci_page(page):
+    """CCI 보도자료 상세 화면 → (제목, 날짜 YYYY-MM-DD). 제목은 본문 칸의 <h3>, 날짜는 제목 뒤 첫 DD/MM/YYYY."""
+    m = CCI_TITLE.search(page or "") or next((x for x in CCI_H3.finditer(page or "") if re.search(r"approv|Commission|CCI", plain(x.group(1)), re.I)), None)
+    if not m:
+        return "", ""
+    d = DMY.search(plain((page or "")[m.end():m.end() + 6000]))
+    return plain(m.group(1))[:400], (f"{d.group(3)}-{d.group(2)}-{d.group(1)}" if d else "")
+
+
+def cci_releases(get, sleep, seen_all, known, events, have, fresh_from, stamp):
+    """CCI 보도자료 상세 화면을 마지막으로 읽은 번호 다음부터 차례로. 없는 번호(HTTP 500)가 CCI_MISSES번 이어지면 멈춘다."""
+    check = {"source": CCI_AUTH, "key": "cci", "status": "ok", "listed": 0, "new": 0, "beat": 0, "read": 0}
+    got = {int(x) for x in seen_all.get("cci") or [] if str(x).isdigit()}
+    first = not got
+    n = max(got) + 1 if got else CCI_START
+    budget, misses = (CCI_FIRST_BUDGET if first else CCI_BUDGET), 0
+    last = dict(seen_all.get("cciLast") or {})
+    while budget > 0 and misses < CCI_MISSES:
+        budget -= 1
+        sleep(PAUSE)
+        try:
+            r = get(CCI_DETAIL.format(n=n), headers=UA, timeout=TIMEOUT)
+        except Exception as e:  # noqa: BLE001
+            check.update(status="partial" if check["read"] else "failed", error=f"번호 {n} {type(e).__name__} — 다음 실행에 같은 번호부터")
+            break
+        if r.status_code not in (200, 404, 500):
+            check.update(status="partial" if check["read"] else "failed", error=f"번호 {n} HTTP {r.status_code} — 다음 실행에 같은 번호부터")
+            break
+        title, day = cci_page(r.text) if r.status_code == 200 else ("", "")
+        if not (title and day):
+            misses += 1
+            n += 1
+            continue
+        misses = 0
+        got.add(n)
+        last = {"n": n, "date": day}
+        check["read"] += 1
+        check["new"] += 1
+        company = beat_of(title)
+        if company:
+            check["beat"] += 1
+            nid = f"cnm:cci:{n}"
+            url = CCI_DETAIL.format(n=n)
+            if nid in known:
+                known[nid]["lastSeen"] = stamp
+            else:
+                rec = {"id": nid, "kind": "approval", "label": "경쟁위원회(CCI) 승인 보도자료", "country": "인도", "authority": CCI_AUTH,
+                       "company": company, "title": title, "decided": day, "posted": day, "url": url, "list": CCI + "/combination/press-release",
+                       "matchedBy": "보도자료 제목", "tier": "C" if company in RELATED else "A", "firstSeen": stamp, "lastSeen": stamp}
+                recent = day >= fresh_from
+                if first and not recent:
+                    rec["baseline"] = True
+                elif not recent:
+                    rec["stale"] = True
+                known[nid] = rec
+                if not (rec.get("baseline") or rec.get("stale") or nid in have):
+                    events.append({"id": nid, "kind": "인도 기업결합 승인(CCI 보도자료)", "tier": rec["tier"], "company": company, "country": "인도",
+                                   "date": day, "detectedAt": stamp, "url": url,
+                                   "text": f"인도 경쟁위원회(CCI) 보도자료 {day} · 「{title}」"
+                                           " · 인도 경쟁 당국 승인(거래 완료 아님 — 지분·금액·구조는 보도자료 PDF·회사 확인)"})
+                    have.add(nid)
+        n += 1
+    check["listed"] = check["read"]
+    if last:
+        check["last"], check["lastDate"] = last.get("n"), last.get("date")
+        seen_all["cciLast"] = last
+    seen_all["cci"] = sorted(got)[-SEEN_MAX:]
+    return check
 
 
 def docx_text(content):
@@ -242,12 +440,17 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
             have.add(nid)
         seen_all[key] = sorted(seen)[-SEEN_MAX:]
         checks.append(check)
+    sleep(PAUSE)
+    checks.append(samr_weekly(get, sleep, seen_all, known, events, have, fresh_from, stamp))
+    checks.append(cci_releases(get, sleep, seen_all, known, events, have, fresh_from, stamp))
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "ok"
     keep_from = (now - dt.timedelta(days=KEEP_EVENTS_DAYS)).isoformat()
     notices = sorted(known.values(), key=lambda x: (x.get("posted") or "", x.get("firstSeen") or ""), reverse=True)[:KEEP_NOTICES]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": seen_all, "notices": notices, "events": events,
-            "sources": [{"key": k, "country": c, "authority": a, "url": u} for k, c, a, u in SOURCES], "rules": RULES}
+            "sources": [{"key": k, "country": c, "authority": a, "url": u} for k, c, a, u in SOURCES]
+                       + [{"key": "samr", "country": "중국", "authority": SAMR_AUTH, "url": SAMR_FRONT}, {"key": "cci", "country": "인도", "authority": CCI_AUTH, "url": CCI + "/combination/press-release"}],
+            "rules": RULES}
 
 
 def main():
@@ -263,7 +466,7 @@ def main():
             print(f"::warning title=overseas-mergers-state::이전 상태 조회 실패({e}) — 이번 실행은 기준선")
     doc = run(now, previous)
     new = [e for e in doc["events"] if e.get("detectedAt") == doc["generatedAt"]]
-    parts = [f"{c['source'].replace('(총국 위임 간이 사건)', '')} {c['status']} 목록 {c['listed']}줄 · 새 줄 {c['new']} · 출입처 {c['beat']} · 공시표 읽음 {c['read']}"
+    parts = [f"{c['source'].replace('(총국 위임 간이 사건)', '').replace('(무조건 승인 주간 목록)', ' 주간 승인').replace('(CCI, 기업결합 승인 보도자료)', '(CCI)')} {c['status']} 목록 {c['listed']}줄 · 새 줄 {c['new']} · 출입처 {c['beat']} · 읽음 {c['read']}"
              + (f" · {c['error']}" if c.get("error") else "") for c in doc["checks"]]
     print(f"::notice title=overseas-mergers::상태 {doc['status']} · 이번 새 이벤트 {len(new)} · " + " / ".join(parts))
     if not token:
