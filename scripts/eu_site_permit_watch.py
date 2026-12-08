@@ -90,6 +90,37 @@ HU_BUILD = re.compile(r"építési engedély|használatbavétel|vízjogi|épít�
 HU_FIRE = re.compile(r"tűzolt|tűzjelz|tűzvédelm|füst", re.I)
 HU_PHASE = re.compile(r"\d+\.\s*ütem|bővít|gyártósor", re.I)
 HU_INSPECT = re.compile(r"helyszíni\s+ellenőrz|ellenőrzéséről|ellenőrzésről", re.I)
+# 12-08 멕시코 환경부(SEMARNAT) 환경영향평가 주간 관보(Gaceta Ecológica, DGIRA) — 제철·석유화학·전력 등 연방 소관 사업의 새 신청
+# (PROYECTOS INGRESADOS AL PEIA)·결정(RESOLUTIVOS)이 신청인(promovente)·사업 이름과 함께 실린다(포스코 멕시코 알타미라 도금강판 등).
+# 탐침(#1564·#1565·#1566): 목록 화면(www.semarnat.gob.mx/gobmx/transparencia/gaceta.html)은 robots.txt가 막아 읽지 않는다.
+# 관보 PDF 호스트(sinat.semarnat.gob.mx:8443, robots /Gacetas/ 허용)에서 번호(gaceta_00NN-YY.pdf)를 직접 잇는다 —
+# 12-08 기준 올해 59호까지(56호는 신청인 안내 공지 호, 번호가 ISO 주보다 앞선다).
+MX_HOST = "https://sinat.semarnat.gob.mx:8443"
+MX_PDF = MX_HOST + "/Gacetas/archivos{y}/gaceta_{n:04d}-{yy:02d}.pdf"
+MX_LABEL = "멕시코 환경부(SEMARNAT) 환경영향평가 주간 관보"
+MX_AHEAD = 3          # 한 실행에 마지막 번호 위로 확인할 호 수(404면 멈춤)
+MX_FIRST_BACK = 2     # 첫 실행: 찾은 가장 큰 번호와 그 앞 두 호까지 읽는다(14일 안일 수 있는 호 — 출입처 줄은 게재일 14일 안이면 새 항목)
+MX_GUESS_AHEAD, MX_GUESS_BACK = 10, 6
+MX_PAGES = 80
+MX_PAUSE = 3.0
+MX_CLAVE = re.compile(r"\b\d{2}[A-Z]{2}\d{4}[A-Z]{1,2}\d{3,5}\b")
+MX_SECTION = re.compile(r"(?m)^\s*\d{1,2}\)\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ,.\-()]{8,220})")
+MX_DATE = re.compile(r"\ba\s+(\d{1,2})\s+de\s+([A-Za-záéíóú]+)\s+de\s+(\d{4})", re.I)
+MX_MONTHS = {m: i for i, m in enumerate(["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], 1)}
+# 멕시코 법인 이름(신청인 칸은 대문자). KIA는 \bKIA\b(멕시코 법인 KIA MEXICO·KIA MOTORS MEXICO), 계열사(포스코인터내셔널·현대글로비스·현대트랜시스)는 뺀다
+MX_BEATS = [
+    ("포스코", re.compile(r"\bPOSCO\b(?!\s*(?:INTERNATIONAL|FUTURE|E\s?&\s?C|DX)\b)", re.I)),
+    ("기아", re.compile(r"\bKIA\b", re.I)), ("현대차", re.compile(r"\bHYUNDAI\s+MOTOR\b", re.I)), ("현대모비스", re.compile(r"\bMOBIS\b", re.I)),
+    ("현대제철", re.compile(r"\bHYUNDAI\s+STEEL\b", re.I)), ("현대위아", re.compile(r"\bHYUNDAI\s+WIA\b", re.I)), ("HL만도", re.compile(r"\b(?:HL\s+)?MANDO\b", re.I)),
+    ("세아제강", re.compile(r"\bSEAH\s+STEEL\b", re.I)), ("LS전선", re.compile(r"\bLS\s+CABLE\b", re.I)), ("LS일렉트릭", re.compile(r"\bLS\s+ELECTRIC\b", re.I)),
+    ("한국타이어", re.compile(r"\bHANKOOK\b", re.I)), ("넥센타이어", re.compile(r"\bNEXEN\b", re.I)),
+    ("금호석유화학", re.compile(r"\bKUMHO\s+P(?:ETRO|\s?&\s?B)", re.I)), ("금호타이어", re.compile(r"\bKUMHO\b", re.I)),
+    ("LG화학", re.compile(r"\bLG\s+CHEM\b", re.I)), ("롯데케미칼", re.compile(r"\bLOTTE\s+CHEM", re.I)), ("한화솔루션", re.compile(r"\bHANWHA\s+(?:SOLUTIONS|Q\s?CELLS)\b|\bQCELLS\b", re.I)),
+    # 12-08: 멕시코 코일센터 Dongkuk Steel Mexico(DKSM)는 동국씨엠 분기보고서(2026.09)에 '기타특수관계자' — 동국제강·동국씨엠 법인이 아니라 뺀다
+    ("두산에너빌리티", re.compile(r"\bDOOSAN\s+ENERBILITY\b", re.I)), ("동국씨엠", re.compile(r"\bDONGKUK\s+(?:CM|COATED)\b", re.I)),
+    ("동국제강", re.compile(r"\bDONGKUK\s+STEEL\b(?!\s+(?:MEXICO|DE\s+MEXICO))", re.I)), ("고려아연", re.compile(r"\bKOREA\s+ZINC\b", re.I)),
+    ("HD현대일렉트릭", re.compile(r"\bHD\s+HYUNDAI\s+ELECTRIC\b|\bHYUNDAI\s+(?:POWER\s+TRANSFORMERS|ELECTRIC)\b", re.I)), ("효성중공업(관련)", re.compile(r"\bHYOSUNG\s+HEAVY\b", re.I)),
+]
 HU_GLOSS = [
     (r"környezethasználati engedély", "통합 환경 사용 허가"), (r"légszennyező pontforrás\w*", "대기 배출 시설(점오염원)"),
     (r"működtetési engedély\w*", "운영 허가"), (r"létesítési engedély\w*", "설치 허가"), (r"használatbavétel\w*", "사용 승인"),
@@ -803,7 +834,185 @@ def hungary(now, prev, get, sleep, stamp):
     return {"check": check, "notices": list(known.values()), "events": events, "huBaselineAt": prev.get("huBaselineAt") or stamp}
 
 
-def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
+def mx_pdf_text(content):
+    from pypdf import PdfReader
+    return "\n".join((pg.extract_text() or "") for pg in PdfReader(io.BytesIO(content)).pages[:MX_PAGES])
+
+
+def mx_beat(s):
+    for name, rx in MX_BEATS:
+        if rx.search(s or ""):
+            return name
+    return None
+
+
+def mx_date(text):
+    """관보 머리 'Ciudad de México, a 03 de julio de 2025' → YYYY-MM-DD(첫 번째)."""
+    m = MX_DATE.search(text or "")
+    if not m or m.group(2).lower() not in MX_MONTHS:
+        return None
+    try:
+        return dt.date(int(m.group(3)), MX_MONTHS[m.group(2).lower()], int(m.group(1))).isoformat()
+    except ValueError:
+        return None
+
+
+MX_SUFFIX = re.compile(r"S\.?\s?A\.?\s?P\.?\s?I\.?(?:\s+DE\s+C\.?\s?V\.?)?|S\.?\s?DE\s+R\.?\s?L\.?(?:\s+DE\s+C\.?\s?V\.?)?|S\.?\s?A\.?\s+DE\s+C\.?\s?V\.?|"
+                       r"S\.?\s?A\.?\s?B\.?(?:\s+DE\s+C\.?\s?V\.?)?|\bS\.\s?A\.|\bS\.\s?C\.|\bA\.\s?C\.", re.I)
+
+
+def mx_rows(text):
+    """관보 글 → 사업 열쇠(clave)마다 (열쇠, 절 제목, 신청인 칸, 줄 전체 글). 신청인 칸은 열쇠 바로 뒤부터 법인 꼬리(S.A. DE C.V. 등)까지,
+    꼬리가 없으면 열쇠 뒤 첫 줄. 줄 전체는 이 열쇠의 앞 줄머리부터 다음 열쇠가 든 줄 앞까지(사업 설명 포함)."""
+    text = text or ""
+    keys = list(MX_CLAVE.finditer(text))
+    heads = [(m.start(), re.sub(r"\s+", " ", m.group(1)).strip()) for m in MX_SECTION.finditer(text)]
+    line_start = lambda pos: text.rfind("\n", 0, pos) + 1
+    out = []
+    for i, m in enumerate(keys):
+        begin = line_start(m.start())
+        if i:
+            begin = max(begin, keys[i - 1].end())
+        end = line_start(keys[i + 1].start()) if i + 1 < len(keys) else len(text)
+        end = max(end, m.end())
+        after = text[m.end():end]
+        suf = MX_SUFFIX.search(after[:220])
+        prom = after[:suf.end()] if suf else after.split("\n", 1)[0]
+        head = next((h for pos, h in reversed(heads) if pos < m.start()), "")
+        out.append((m.group(0), head, re.sub(r"\s+", " ", prom).strip()[:160], re.sub(r"\s+", " ", text[begin:end]).strip()))
+    return out
+
+
+def mx_kind(head):
+    h = (head or "").upper()
+    if "INGRESAD" in h:
+        return "연방 환경영향평가 신청 접수", "A"
+    if "RESOLUTIV" in h or "RESUEL" in h:
+        return "연방 환경영향평가 결정", "B"
+    return "연방 환경영향평가 관보 줄", "B"
+
+
+def mx_fetch(get, sleep, y, n, paused=True):
+    """관보 한 호 → (응답 또는 None, 오류). 404는 (None, None) — 아직 없는 호."""
+    if paused:
+        sleep(MX_PAUSE)
+    try:
+        r = get(MX_PDF.format(y=y, n=n, yy=y % 100), headers=UA, timeout=90)
+    except Exception as e:  # noqa: BLE001
+        return None, type(e).__name__
+    if r.status_code == 404:
+        return None, None
+    if r.status_code != 200:
+        return None, f"HTTP {r.status_code}"
+    return r, None
+
+
+def mexico(now, prev, get, sleep, stamp, pdf=mx_pdf_text):
+    """멕시코 환경부 환경영향평가 주간 관보 → 부분 결과(check·notices·events·mx 상태)."""
+    check = {"source": MX_LABEL, "status": "ok", "read": 0, "new": 0, "beat": 0}
+    st = dict(prev.get("mx") or {})
+    known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and str(x.get("id") or "").startswith("mx:")}
+    events = [e for e in prev.get("events") or [] if isinstance(e, dict) and str(e.get("id") or "").startswith("mx:")]
+    have = {e["id"] for e in events}
+    fresh_from = (now.date() - dt.timedelta(days=FRESH_DAYS)).isoformat()
+    y = now.year
+    first = not st.get("last")
+    got, err = [], None    # [(해, 번호, 응답)]
+    if first:
+        # 올해 번호 하나를 찾는다(ISO 주 +10 ~ −6, 처음 200), 그 위로 404까지 올라가 가장 큰 번호 — 그 번호와 앞 두 호만 읽는다
+        week, hit = now.isocalendar()[1], None
+        for i, n in enumerate(range(week + MX_GUESS_AHEAD, max(week - MX_GUESS_BACK, 0), -1)):
+            r, e = mx_fetch(get, sleep, y, n, paused=bool(i))
+            if e:
+                err = e
+                break
+            if r is not None:
+                hit = (n, r)
+                break
+        if hit:
+            last, lastr = hit
+            for n in range(hit[0] + 1, hit[0] + 1 + MX_GUESS_AHEAD):
+                r, e = mx_fetch(get, sleep, y, n)
+                if e or r is None:
+                    err = err or e
+                    break
+                last, lastr = n, r
+            got = [(y, last, lastr)]
+            for n in range(last - 1, max(last - 1 - MX_FIRST_BACK, 0), -1):
+                r, e = mx_fetch(get, sleep, y, n)
+                if r is not None:
+                    got.append((y, n, r))
+            st.update(year=y, last=last)
+    else:
+        ly, last = int(st.get("year") or y), int(st["last"])
+        for i in range(MX_AHEAD):
+            r, e = mx_fetch(get, sleep, ly, last + 1, paused=bool(i))
+            if e:
+                err = e
+                break
+            if r is None:
+                if ly < y:              # 지난해 마지막 호까지 읽었으면 올해 1호부터(연말 호를 건너뛰지 않는다)
+                    ly, last = y, 0
+                    continue
+                break
+            last += 1
+            got.append((ly, last, r))
+            st.update(year=ly, last=last)
+    if not got and (first or err):
+        check.update(status="failed", error=err or "올해 관보 번호를 못 찾음")
+        return {"check": check, "notices": list(known.values()), "events": events, "mx": st}
+    if err:
+        check.update(status="partial", error=err)
+    check["last"] = st.get("last")
+    for gy, n, r in sorted(got, key=lambda g: g[:2]):
+        try:
+            text = pdf(r.content) or ""
+        except Exception as e:  # noqa: BLE001
+            check["unread"] = check.get("unread", 0) + 1
+            check.update(status="partial", error=f"{n}호 PDF {type(e).__name__}")
+            continue
+        check["read"] += 1
+        day = mx_date(text)
+        url = MX_PDF.format(y=gy, n=n, yy=gy % 100)
+        for clave, head, after, body in mx_rows(text):
+            who = mx_beat(after)
+            how = "신청인" if who else None
+            if not who:
+                who = mx_beat(body)
+                how = "사업 설명 언급" if who else None
+            if not who:
+                continue
+            rid = f"mx:{clave}:{gy % 100:02d}-{n}"     # 호 번호는 해마다 새로 — 해를 붙인다
+            check["beat"] += 1
+            if rid in known:
+                known[rid]["lastSeen"] = stamp
+                continue
+            ko, tier = mx_kind(head)
+            if how != "신청인":
+                tier = "C"
+            rec = {"id": rid, "country": "멕시코", "company": who, "code": clave, "kindKo": ko, "tier": tier, "matchedBy": how,
+                   "posted": day, "gaceta": f"{n}/{gy % 100:02d}", "section": head[:200], "promovente": after[:160],
+                   "snippet": body[:600], "url": url, "firstSeen": stamp, "lastSeen": stamp}
+            recent = bool(day) and day >= fresh_from
+            if first and not recent:
+                rec["baseline"] = True
+            known[rid] = rec
+            check["new"] += 1
+            if rec.get("baseline") or rid in have:
+                continue
+            if day and not recent:
+                rec["stale"] = True
+                continue
+            events.append({"id": rid, "kind": f"멕시코 공장 {ko}", "tier": tier, "company": who, "country": "멕시코", "date": day,
+                           "detectedAt": stamp, "url": url,
+                           "text": f"멕시코 환경부 환경영향평가 관보 {rec['gaceta']}호({day or '날짜 미기재'}) · {ko} · 사업 열쇠 {clave} · "
+                                   f"{'신청인' if how == '신청인' else '사업 설명'} 줄 「{after[:160]}」 · 대목 「{body[:240]}」"
+                                   " · 멕시코 연방 환경부 공개 관보(환경영향평가 신청·결정 — 허가·착공 확정 아님, 규모·일정은 원문 PDF·회사 확인)"})
+            have.add(rid)
+    return {"check": check, "notices": list(known.values()), "events": events, "mx": st}
+
+
+def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text, mxpdf=None):
     if get is None:
         import requests
         get = requests.get
@@ -814,11 +1023,14 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
     cz = czechia(now, prev, get, sleep, stamp)
     sleep(PAUSE)
     hu = hungary(now, prev, get, sleep, stamp)
-    checks = [sk["check"], cz["check"], hu["check"]]
+    sleep(PAUSE)
+    # 시험이 PDF 읽기를 바꿔 주면(pdf) 멕시코 관보도 같은 것으로 읽는다(운영은 전 쪽 읽기 mx_pdf_text)
+    mx = mexico(now, prev, get, sleep, stamp, mxpdf or (pdf if pdf is not pdf_text else mx_pdf_text))   # 12-08 멕시코 환경부 환경영향평가 주간 관보
+    checks = [sk["check"], cz["check"], hu["check"], mx["check"]]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "ok"
     keep_from = (now - dt.timedelta(days=KEEP_EVENTS_DAYS)).isoformat()
-    notices = sorted(sk["notices"] + cz["notices"] + hu["notices"], key=lambda x: (x.get("posted") or "", x.get("firstSeen") or ""), reverse=True)[:KEEP_NOTICES]
-    events = sorted((e for e in sk["events"] + cz["events"] + hu["events"] if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:150]
+    notices = sorted(sk["notices"] + cz["notices"] + hu["notices"] + mx["notices"], key=lambda x: (x.get("posted") or "", x.get("firstSeen") or ""), reverse=True)[:KEEP_NOTICES]
+    events = sorted((e for e in sk["events"] + cz["events"] + hu["events"] + mx["events"] if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:150]
     doc = {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": sk["seen"], "retry": sk["retry"],
            "czSeen": cz["czSeen"], "czPending": cz.get("czPending", {}), "notices": notices, "events": events, "list": SK_LIST, "czList": CZ_LIST.format(p=1), "rules": RULES}
     for k in ("baselineAt", "probe"):
@@ -828,6 +1040,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, pdf=pdf_text):
         doc["czBaselineAt"] = cz["czBaselineAt"]
     if hu.get("huBaselineAt"):
         doc["huBaselineAt"] = hu["huBaselineAt"]
+    if mx.get("mx"):
+        doc["mx"] = mx["mx"]
     return doc
 
 
@@ -863,6 +1077,9 @@ RULES = [
     "체코 환경영향평가 정보시스템(CENIA IS EIA): '최근 변경순' 목록 4쪽(GET)과 새로 바뀐 사업의 상세(신청인 Developer·사업자 번호·마을·관할·단계·문서)를 읽는다. "
     "검색은 POST 양식이라 쓰지 않는다. 신청인 칸이나 사업 이름에 출입처 이름(현대차 체코 HMMC·현대모비스·넥센타이어·현대제철 체코·두산스코다파워)이 있으면 "
     "사업 신고서 공개·접수 A, 선별 결론·평가서·공청회·최종 의견 B. 변경이 14일 넘게 지나 처음 보이면 목록에만. 마을 이름만으로는 잡지 않는다.",
+    "멕시코 환경부(SEMARNAT) 환경영향평가 주간 관보(Gaceta Ecológica, 12-08): 목록 화면은 robots.txt가 막아 읽지 않고 관보 PDF 호스트(sinat.semarnat.gob.mx:8443)에서 "
+    "번호를 직접 잇는다(한 실행에 마지막 번호 위로 3호까지). 사업 열쇠마다 신청인 칸(열쇠 뒤)에 출입처 멕시코 법인 이름이 있으면 새 신청 접수 A·결정 B, 사업 설명에만 나오면 C. "
+    "첫 실행은 기준선(게재일 14일 안 호의 출입처 줄은 새 항목). 신청·결정은 허가·착공 확정이 아니다.",
     "헝가리 정부 기관 문서고(kormanyhivatalok.hu): 'Hankook'으로 거른 공고(GET 거르기 화면, 결과 쪽 모두) 중 출입처 법인 이름·공장 주소(Hankook tér)가 든 것 — "
     "환경 허가 절차 시작(대기 배출·통합 환경 허가 등) A, 환경 결정·건축·용수 허가·증설 단계 건물 소방 설비 B, 그 밖의 소방·안내 C. 첫 실행은 기준선(게시 14일 안은 새 항목).",
 ]
@@ -894,6 +1111,10 @@ def main():
     hz = doc["checks"][2]
     print(f"::notice title=eu-site-permits-hu::{hz['source']} {hz['status']} · 결과 {hz['listed']}건({hz['pages']}쪽) · 새 공고 {hz['new']}"
           + (f" · {hz['error']}" if hz.get("error") else ""))
+    mz = doc["checks"][3]   # 12-08 멕시코 관보(건수만)
+    print(f"::notice title=eu-site-permits-mx::{mz['source']} {mz['status']} · 마지막 관보 {mz.get('last') or '?'}호 · 이번에 읽은 호 {mz['read']}"
+          f" · 출입처 줄 {mz['beat']} · 새 줄 {mz['new']}" + (f" · PDF 못 읽음 {mz['unread']}" if mz.get("unread") else "")
+          + (f" · {mz['error']}" if mz.get("error") else ""))
     pb = doc.get("probe") or {}
     if pb and pb.get("at") == doc["generatedAt"]:   # 시험한 실행에만(회사·사업 이름은 찍지 않는다)
         print(f"::notice title=eu-site-permits-probe::확인용 PDF(2026-02-03 공고) {pb['status']} · 글자 {pb.get('chars', 0)}자"
