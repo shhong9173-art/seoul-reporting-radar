@@ -126,6 +126,24 @@ class Run(unittest.TestCase):
         self.assertEqual(by["cl:74869986"]["firstVerdict"], "미보도 후보")
         self.assertEqual(doc["schema"], "radar_check/v1")
 
+    def test_trade_remedy_story_named_after_another_respondent_counts_12_08(self):
+        # 12-08 유정용 강관 예비: 개별 조사 대상 일진제강·세아제강. 뉴스필드 「…일진제강…미국선 '1.22% 덤핑' 예비판정」은 '세아제강 관세'
+        # 질의로 안 잡혔고 제목엔 '반덤핑'이 아니라 '덤핑'이었다 — 같은 고시의 다른 한국 업체(aka)와 '덤핑'(alts)으로 잡는다
+        item = {"tier": "A", "watch": "무역구제", "id": "fr:2026-24848", "date": "2026-12-08", "company": "세아제강·현대제철",
+                "fact": "미국 관보 예비 판정: Certain Oil Country Tubular Goods … 세아제강 9.80%→0.00%, 현대제철 19.49%→1.22%",
+                "check": {"who": "세아제강", "terms": ["관세", "반덤핑"], "alts": {"반덤핑": ["반덤핑", "덤핑"]}, "must": ["유정용", "강관"],
+                          "either": ["유정용", "강관"], "aka": ["일진제강", "현대스틸파이프"]}}
+        news = [article("중국산 강관 덤핑 막아달라 제소한 일진제강…미국선 '1.22% 덤핑' 예비판정", "2026-12-08")]
+        queries = []
+        env = {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}
+        with patch.dict(os.environ, env):
+            doc = rpc.run([item], now=dt.datetime(2026, 12, 8, 8, 50, tzinfo=KST), previous=None,
+                          get=channels({"일진제강": news}, queries), sleep=lambda s: None)
+        row = doc["items"][0]
+        self.assertIn("일진제강 관세", queries)
+        self.assertEqual(row["verdict"], "관련 보도 있음")
+        self.assertIn("일진제강", row["evidence"][0]["title"])
+
     def test_history_shows_when_a_story_appeared(self):
         first = go(channels({"포스코": OLD_POSCO}))
         later = NOW + dt.timedelta(hours=10)
