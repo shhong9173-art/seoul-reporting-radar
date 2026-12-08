@@ -209,8 +209,9 @@ class Cci(unittest.TestCase):
         self.assertEqual(w.cci_page(cci_html(705, *CCI_TITLES[705])), (CCI_TITLES[705][0], "2026-11-05"))
         self.assertEqual(w.cci_page("<html>Internal Server Error</html>"), ("", ""))
         self.assertEqual([w.beat_of(t) for t in ("CCI approves acquisition by Kia India Private Limited", "Commission approves combination involving Doosan Power Systems India",
-                                                 "CCI approves proposed merger of POSCO-India Pune Processing Centre", "CCI approves acquisition by POSCO International Corporation")],
-                         ["기아", "두산에너빌리티", "포스코", None])
+                                                 "CCI approves proposed merger of POSCO-India Pune Processing Centre", "CCI approves acquisition by POSCO International Corporation",
+                                                 "CCI approves acquisition of joint control over Saffron Resources Private Limited by JSW Steel Limited")],
+                         ["기아", "두산에너빌리티", "포스코", None, "포스코"])
 
     def test_next_run_starts_after_last_and_stops_on_server_trouble(self):
         get, _ = fake()
