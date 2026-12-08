@@ -25,7 +25,9 @@ WINDOW_DAYS = 30
 LOOKBACK_DAYS = 60   # how far before an article a radar item can count
 NEW_FEEDS = ["jp-trade-remedy", "eu-trade-defence", "uk-trade-notices", "th-trade-remedy", "ieps-permits", "kr-report-notes", "assembly-minutes", "procurement-sanctions", "nbim-votes",
              # 12-07: 중국 무역구제 공고(이벤트 모양이 같다), 유럽 공장 환경영향평가(슬로바키아 질리나 EIA)
-             "cn-trade-remedy", "eu-site-permits"]
+             "cn-trade-remedy", "eu-site-permits",
+             # 12-08: 해외 기업결합 심사(중국 지방 시장감독국 간이 사건 공시 — 이벤트 모양이 같다)
+             "overseas-mergers"]
 FEEDS = ["us-litigation", "partner-filings", "trade-remedy", "kr-official", "kr-signals", "us-comments", "page-watch",
          "trademarks", "assembly-bills", "us-recalls", "scoop-screen", "us-epa", "kr-fuel", "overseas-awards",
          "kr-insolvency", "kr-energy", "kr-building", "overseas-registry", "kr-local", "kr-workforce", "kr-stacks",
@@ -47,7 +49,7 @@ LABEL = {"us-litigation": "미국 소송·판결", "partner-filings": "해외 �
          "us-osha": "미국 OSHA 점검·위반", "us-state-env": "미국 주 환경 허가·공고", "kr-labor": "노동위 회의", "india-filings": "인도 법인 공시",
          "dart-counterparty": "타사 공시 속 출입처", "union-notices": "노조 성명·보도자료", "council-minutes": "지방의회 회의록",
          "jp-trade-remedy": "일본 무역구제 공고", "eu-trade-defence": "EU 관보 무역구제", "uk-trade-notices": "영국 무역구제 고시",
-         "th-trade-remedy": "태국 무역구제 공고", "cn-trade-remedy": "중국 무역구제 공고", "us-lobbying": "미국 로비 공개(LDA)", "eu-site-permits": "유럽 공장 환경영향평가", "ieps-permits": "통합환경허가 공개", "kr-report-notes": "정기보고서 숨은 대목", "assembly-minutes": "국회 회의록", "procurement-sanctions": "나라장터 부정당제재", "nbim-votes": "노르웨이 국부펀드 의결권",
+         "th-trade-remedy": "태국 무역구제 공고", "cn-trade-remedy": "중국 무역구제 공고", "us-lobbying": "미국 로비 공개(LDA)", "eu-site-permits": "해외 공장 환경영향평가", "overseas-mergers": "해외 기업결합 심사", "ieps-permits": "통합환경허가 공개", "kr-report-notes": "정기보고서 숨은 대목", "assembly-minutes": "국회 회의록", "procurement-sanctions": "나라장터 부정당제재", "nbim-votes": "노르웨이 국부펀드 의결권",
          "governance": "지분·자사주 변동", "ktc": "국내 무역위원회", "us-tsbs": "미국 제조사 통신", "kr-free-repair": "국내 무상점검·수리"}
 # Group-level names: an article about 포스코 and a radar item about 포스코홀딩스 concern the same group.
 GROUP = {"한국타이어앤테크놀로지": "한국타이어", "S-Oil": "S-OIL", "현대자동차": "현대차", "제네시스": "현대차", "현대차(제네시스)": "현대차", "포스코홀딩스": "포스코", "엘에스일렉트릭": "LS일렉트릭",
