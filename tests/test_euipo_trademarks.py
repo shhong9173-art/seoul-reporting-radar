@@ -1,4 +1,4 @@
-"""유럽 상표 출원(EUIPO): 토큰·403 승인 대기·기준선·새 출원 등급·이름 거르기·평일 재시도."""
+"""유럽 상표 출원(EUIPO): 토큰·403 승인 대기·12-08 구독 거절·기준선·새 출원 등급·이름 거르기·평일 재시도·마드리드 국제등록일."""
 import datetime as dt
 import json
 import sys
@@ -85,6 +85,13 @@ class SignaFake(Fake):
 
 
 class Euipo(unittest.TestCase):
+    """EUIPO 직접 조회 길(다시 승인되면 EUIPO_REJECTED를 비운다) — 12-08 거절 뒤에도 그 길이 살아 있는지 본다."""
+    def setUp(self):
+        self._rejected, eu.EUIPO_REJECTED = eu.EUIPO_REJECTED, ""
+
+    def tearDown(self):
+        eu.EUIPO_REJECTED = self._rejected
+
     def test_403_is_waiting_and_stops_asking(self):
         f = Fake(search_status=403)
         doc = eu.run(CFG, None, NOW, client_id="CID", secret="SEC", post=f.post, get=f.get)
@@ -232,6 +239,34 @@ class Euipo(unittest.TestCase):
         self.assertTrue(all(a["query"].startswith("*") and a["query"].endswith("*") for a in cfg["applicants"]))
 
 
+class EuipoRejected(unittest.TestCase):
+    """12-08 EUIPO 운영 구독 거절(메일) — 기자 결정: 다시 신청 안 함. EUIPO 토큰·검색은 부르지 않고 Signa로만 읽는다."""
+    def no_token(self, *a, **k):
+        raise AssertionError("구독 거절 뒤 EUIPO 토큰을 부르면 안 된다")
+
+    def test_rejected_subscription_never_calls_euipo_and_reads_signa(self):
+        self.assertTrue(eu.EUIPO_REJECTED)
+        f = SignaFake({"Hyundai Motor Company": [sg("019422142", "Genesis Box Buggy", "2026-09-14", [28])],
+                       "POSCO": [sg("W11481965", "PosZET", "2026-07-22", [6], who="POSCO Co.", route="madrid_designation")]})
+        doc = eu.run(CFG_SIGNA, None, NOW, client_id="CID", secret="SEC", post=self.no_token, get=f.get, signa_key="K")
+        self.assertEqual(f.euipo, [])                                                   # 검색도 0번
+        self.assertEqual(f.signa, ["Hyundai Motor Company", "POSCO"])
+        self.assertEqual([(c["status"], c["via"]) for c in doc["checks"]], [("ok", "signa"), ("ok", "signa")])
+        self.assertEqual((doc["status"], doc["provider"]), ("complete", "signa"))
+        self.assertEqual(doc["blocked"], "운영 구독 거절(12-08 EUIPO 메일) — 다시 신청 안 함")
+        self.assertNotIn("승인 대기", json.dumps(doc, ensure_ascii=False))
+
+    def test_rejected_without_signa_key_is_unset_not_waiting(self):
+        doc = eu.run(CFG, None, NOW, client_id="CID", secret="SEC", post=self.no_token, get=Fake().get)
+        self.assertEqual((doc["status"], {c["status"] for c in doc["checks"]}), ("unset", {"unset"}))
+        self.assertEqual(doc["checks"][0]["error"], "EUIPO 운영 구독 거절·SIGNA_API_KEY 없음")
+
+    def test_us_office_is_not_marked_rejected(self):
+        f = SignaFake({"Hyundai Motor Company": []})
+        doc = eu.run(CFG_SIGNA, None, NOW, client_id="", secret="", post=self.no_token, get=f.get, signa_key="K", office="US")
+        self.assertNotIn("blocked", doc)
+
+
 def us(no, mark, day, classes, oid, who, bases=(), updated=None):
     """Signa 미국 줄(11-14 탐침 229 모양): owners[].id·filing_bases[].basis_type·updated_at."""
     return {"id": f"tm_{no}", "object": "trademark", "mark_text": mark, "mark_feature_type": "word",
@@ -341,8 +376,8 @@ class SignaOwnerList(unittest.TestCase):
         _, mon = self.monday()
         new = us("99000010", "NEXO ZERO", "2026-11-09", [12], "own_h1", "Hyundai Motor Company", ["intent_to_use"])
         em = dict(us("019500001", "EU ONLY", "2026-11-09", [12], "own_h1", "Hyundai Motor Company"), office_code="EM")
-        # 탐침 230에서 본 꼴: 미국 지정일 2026-07-22인 마드리드 줄의 registration_date(국제등록일)가 2019-06-24
-        ir = dict(us("79400001", "PosZET", "2026-11-08", [6], "own_p1", "POSCO Co."), filing_route="madrid_designation", ir_number="1481965", registration_date="2019-06-24")
+        # 미국 마드리드 줄(12-08 Signa 답장): registration_date는 USPTO 등록일이라 등록 전엔 비어 있다 — 국제등록일은 유럽 지정 줄에만
+        ir = dict(us("79400001", "PosZET", "2026-11-08", [6], "own_p1", "POSCO Co."), filing_route="madrid_designation", ir_number="1481965", registration_date=None)
         pre = {"rows": [eu.signa._row(x) for x in (new, em, ir)], "left": 9000, "pages": 1, "truncated": False, "error": None, "updatedSince": "2026-11-07"}
         f = ListFake({}, {})
         tue = eu.run(self.CFG_US, mon, NOW + dt.timedelta(days=1), client_id="", secret="", post=f.post, get=f.get, signa_key="K", office="US",
@@ -351,7 +386,7 @@ class SignaOwnerList(unittest.TestCase):
         self.assertEqual(sorted(tue["fresh"]), ["uspto:79400001", "uspto:99000010"])                      # 유럽 줄은 미국 실행에 안 섞인다
         self.assertEqual((tue["list"]["combined"], tue["list"]["rows"], tue["list"]["updatedSince"], tue["signaCreditsLeft"]), (True, 2, "2026-11-07", 9000))
         pz = next(x for x in tue["filings"] if x["applicationNumber"] == "79400001")
-        self.assertEqual((pz["route"], pz["ir"]), ("마드리드 지정", {"number": "1481965", "registered": "2019-06-24"}))
+        self.assertEqual((pz["route"], pz["ir"], "usRegistered" in pz), ("마드리드 지정", {"number": "1481965"}, False))
         self.assertNotIn("ir", next(x for x in tue["filings"] if x["applicationNumber"] == "99000010"))
         # 한 요청이 실패하면 그 회사들은 미확인 — 관청별로 다시 묻지 않는다
         bad = eu.run(self.CFG_US, mon, NOW + dt.timedelta(days=1), client_id="", secret="", post=f.post, get=f.get, signa_key="K", office="US",
@@ -368,6 +403,37 @@ class SignaOwnerList(unittest.TestCase):
         self.assertEqual([(p.get("offices"), p.get("office")) for p in seen], [("EM,US", None), (None, "US")])
         plan = eu.list_plan(tue, NOW + dt.timedelta(days=2), only_unsettled=True, daily_list=True, signa_key="K")
         self.assertEqual((sorted(plan["list_ids"]), plan["updated_since"]), (["포스코", "현대자동차"], (NOW.date() + dt.timedelta(days=1) - dt.timedelta(days=3)).isoformat()))
+
+    def test_us_madrid_rows_take_the_ir_date_from_the_eu_designation(self):
+        # 12-08 Signa 답장: registration_date는 유럽 줄에선 국제등록일, 미국 줄에선 USPTO 등록일
+        em = dict(us("W11481965", "PosZET", "2026-07-22", [6], "own_p1", "POSCO Co."), office_code="EM", filing_route="madrid_designation",
+                  ir_number="1481965", registration_date="2019-06-24")
+        self.assertEqual(eu._madrid(eu.signa._row(em), "EM"), {"ir": {"number": "1481965", "registered": "2019-06-24"}})
+        us_new = dict(us("79400001", "PosZET", "2026-11-08", [6], "own_p1", "POSCO Co."), filing_route="madrid_designation", ir_number="1481965")
+        us_done = dict(us("79400002", "POSCLESS", "2026-09-26", [6], "own_p1", "POSCO Co."), filing_route="madrid_designation",
+                       ir_number="1900002", registration_date="2026-11-30")
+        self.assertEqual(eu._madrid(eu.signa._row(us_new), "US"), {"ir": {"number": "1481965"}})
+        self.assertEqual(eu._madrid(eu.signa._row(us_done), "US"), {"ir": {"number": "1900002"}, "usRegistered": "2026-11-30"})   # 국제등록일로 쓰지 않는다
+        _, mon = self.monday()
+        pre = {"rows": [eu.signa._row(x) for x in (us_new, us_done, em)], "left": 9000, "pages": 1, "truncated": False, "error": None, "updatedSince": None}
+        f = ListFake({}, {})
+        tue = eu.run(self.CFG_US, mon, NOW + dt.timedelta(days=1), client_id="", secret="", post=f.post, get=f.get, signa_key="K", office="US",
+                     only_unsettled=True, daily_list=True, prefetched=pre)
+        eu_doc = {"filings": [{"id": "euipo:W11481965", "ir": {"number": "1481965", "registered": "2019-06-24"}}]}
+        self.assertEqual(eu.fill_ir_dates(tue, eu_doc), 1)
+        by = {x["applicationNumber"]: x for x in tue["filings"]}
+        self.assertEqual(by["79400001"]["ir"], {"number": "1481965", "registered": "2019-06-24", "registeredFrom": "EM"})
+        self.assertEqual((by["79400002"]["ir"], by["79400002"]["usRegistered"]), ({"number": "1900002"}, "2026-11-30"))   # 유럽에 없는 국제등록은 미확인
+        self.assertEqual(eu.fill_ir_dates(tue, eu_doc), 0)                                                       # 두 번 채우지 않는다
+        # 다음 날 같은 미국 줄을 다시 읽어도(유럽 줄이 보관 기간을 지나 빠져도) 채운 국제등록일은 남는다
+        wed = eu.run(self.CFG_US, tue, NOW + dt.timedelta(days=2), client_id="", secret="", post=f.post, get=f.get, signa_key="K", office="US",
+                     only_unsettled=True, daily_list=True, prefetched=pre)
+        self.assertEqual(eu.fill_ir_dates(wed, {"filings": []}), 0)
+        self.assertEqual(next(x for x in wed["filings"] if x["applicationNumber"] == "79400001")["ir"]["registered"], "2019-06-24")
+        # 12-08 이전 코드가 미국 줄 USPTO 등록일을 국제등록일 칸에 넣은 저장분은 미국 등록일로 옮긴다
+        old = {"filings": [{"id": "uspto:79400009", "ir": {"number": "1900009", "registered": "2026-10-01"}}]}
+        eu.fill_ir_dates(old, None)
+        self.assertEqual(old["filings"][0], {"id": "uspto:79400009", "ir": {"number": "1900009"}, "usRegistered": "2026-10-01"})
 
     def test_id_list_is_chunked_and_paged_with_a_page_limit(self):
         calls = []

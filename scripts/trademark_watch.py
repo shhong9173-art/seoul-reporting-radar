@@ -412,6 +412,12 @@ def main():
               f" · 새 출원 {len(us['fresh'])} · 이번에 안 물음(주기) {len(us.get('carried') or [])} · 남은 크레딧 {us.get('signaCreditsLeft')}{list_note(us)}")
     elif prev_us:
         doc["us"] = prev_us
+    if isinstance(doc.get("us"), dict):
+        # 12-08 Signa 답장: 미국 마드리드 줄엔 국제등록일이 없다(registration_date는 USPTO 등록일) — 같은 국제등록 번호의 유럽 지정 줄에서 채운다
+        import euipo_trademarks
+        filled = euipo_trademarks.fill_ir_dates(doc["us"], doc.get("eu"))
+        if filled:
+            print(f"::notice title=trademarks-ir::미국 마드리드 줄 {filled}건의 국제등록일을 같은 국제등록의 유럽 지정 줄에서 채움")
     counts = {}
     for c in doc["checks"]:
         counts[c["status"]] = counts.get(c["status"], 0) + 1

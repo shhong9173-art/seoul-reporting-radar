@@ -3704,6 +3704,19 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
     assert.match(st, /Signa 2차 자료 — 불완전·부정확할 수 있음[^\n]*마드리드 지정의 출원일은 유럽 지정일이다/);
     const sb = (await call('radar_today', {}, opts)).text;
     assert.match(sb, /유럽연합\(EUIPO\) 상표 출원 「PosZET」[^\n]*\(출원 2026-10-22\(마드리드 지정\), 출원번호 W11481965, 출원인 POSCO Co\.\) · Signa 2차 자료 — EUIPO eSearch 원문 확인/);
+    // 12-08: EUIPO 운영 구독 거절(메일) — 수집기가 EUIPO를 부르지 않고 blocked에 거절을 남긴다. '승인 대기'로 보이면 안 된다
+    const rej = { ...s, eu: { ...s.eu, blocked: '운영 구독 거절(12-08 EUIPO 메일) — 다시 신청 안 함' } };
+    await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(rej) }), env, {});
+    const rt = (await call('trademarks', {}, opts)).text;
+    assert.match(rt, /원천: EUIPO 직접 조회는 운영 구독 거절\(12-08 EUIPO 메일\) — Signa\(EUIPO 자료를 매일 맞추는 2차 원천\)로 대신 읽음 2곳 · 남은 크레딧 10390/);
+    assert.doesNotMatch(rt, /승인 대기/);
+    // Signa로도 못 읽은 날(키 없음·전부 실패)엔 '막힘'으로 — 개발자 포털 확인 안내는 하지 않는다
+    const rej2 = { ...rej, eu: { ...rej.eu, provider: undefined, checks: [{ company: '현대자동차', status: 'failed', error: 'Signa HTTP 500', via: 'signa' }] } };
+    await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(rej2) }), env, {});
+    const rt2 = (await call('trademarks', {}, opts)).text;
+    assert.match(rt2, /막힘: EUIPO 운영 구독 거절\(12-08 EUIPO 메일\) — 다시 신청 안 함 · Signa로도 못 읽음\(0건이 아니라 미확인\)/);
+    assert.doesNotMatch(rt2, /개발자 포털/);
+    await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(s) }), env, {});
     // 미국(USPTO, Signa 경유) 구역 — 'us' 칸, 크레딧 아끼려 이번 주 안 물은 곳 표시
     s.generatedAt = '2026-10-26T07:30:00+09:00';
     s.us = { source: 'USPTO 상표 출원(Signa 경유)', office: 'US', generatedAt: '2026-10-26T07:30:30+09:00', status: 'complete', window: { from: '2026-06-28', to: '2026-10-26' },
@@ -3772,6 +3785,12 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
     assert.match((await call('radar_today', { include_minor: true }, opts)).text, /상표 출원 「PosZET」[^\n]*출원인 POSCO Co\.\) · 국제등록 2019-06-24\(IR 1481965\) — 예전 국제등록에 이 관청을 나중에 지정한 것/);
     assert.equal(irNote({ applicationDate: '2026-06-26', ir: { number: '1900001', registered: '2026-06-26' } }), ' · 국제등록 2026-06-26(IR 1900001)');   // 새 국제등록은 경고 없음
     assert.equal(irNote({ applicationDate: '2026-06-26' }), '');
+    // 12-08 Signa 답장: 미국 줄 registration_date는 USPTO 등록일 — 미국 등록으로 따로, 국제등록일은 같은 국제등록의 유럽 지정 줄에서 채운 것만
+    assert.equal(irNote({ id: 'uspto:79400001', applicationDate: '2026-11-08', ir: { number: '1481965', registered: '2019-06-24', registeredFrom: 'EM' } }),
+      ' · 국제등록 2019-06-24(IR 1481965, 유럽 지정 줄 기준) — 예전 국제등록에 이 관청을 나중에 지정한 것(새 이름이 아닐 수 있음)');
+    assert.equal(irNote({ id: 'uspto:79400002', applicationDate: '2026-09-26', ir: { number: '1900002' }, usRegistered: '2026-11-30' }),
+      ' · 국제등록일 미확인(IR 1900002) · 미국 등록 2026-11-30');
+    assert.equal(irNote({ id: 'uspto:79400003', applicationDate: '2026-09-26', usRegistered: '2026-11-30' }), ' · 미국 등록 2026-11-30');
   }
   const list = await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env });
   assert.ok(list.body.result.tools.some((x) => x.name === 'trademarks'));
