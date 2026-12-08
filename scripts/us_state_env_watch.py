@@ -1590,7 +1590,14 @@ def warn_notices(now, get, sleep):
             sleep(PAUSE)
         src = f"{state} 대량 해고 신고(WARN) 목록"
         try:
-            r = get(url, headers=UA, timeout=40)
+            try:
+                r = get(url, headers=UA, timeout=40)
+            except Exception as e:  # noqa: BLE001
+                # 12-08: 테네시 표(tn.gov)가 12-07 17:55·22:00 실행에서 ConnectionError — 같은 호스트 TDEC처럼 연결 오류는 30초 뒤 한 번 더
+                if type(e).__name__ not in TDEC_RETRY_ERRORS:
+                    raise
+                sleep(TDEC_RETRY_SECONDS)
+                r = get(url, headers=UA, timeout=60)
             if r.status_code == 403:
                 probes[key] = {"result": "HTTP 403", "label": src}
                 continue
