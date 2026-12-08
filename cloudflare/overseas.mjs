@@ -310,17 +310,20 @@ export function investeeSection(ctx, doc, q, onlyNew, limit) {
 export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = null, all = false) {
   // 12-07 2판: 체코 환경영향평가 정보시스템(CENIA IS EIA) 최근 변경 목록도 — 현대차 체코(노쇼비체)·현대모비스·넥센타이어(자테츠)·현대제철 체코·두산스코다파워
   // 12-07 3판: 헝가리 정부 기관 문서고의 한국타이어 공고(라찰마시 공장 — 환경·소방·용수·건축 허가)
-  const head = '[유럽 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록(기아·현대모비스 공장 부지) · 체코 환경영향평가 정보시스템(현대차·현대모비스·넥센타이어 등) · 헝가리 정부 기관 문서고(한국타이어 라찰마시)]';
+  // 12-08 4판: 멕시코 환경부(SEMARNAT) 환경영향평가 주간 관보 — 사업 열쇠 뒤 신청인 칸이 출입처 멕시코 법인(포스코·기아·현대모비스·현대제철 등). 유럽 밖이라 이름을 '해외 공장 환경영향평가'로
+  const head = '[해외 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록(기아·현대모비스 공장 부지) · 체코 환경영향평가 정보시스템(현대차·현대모비스·넥센타이어 등) · 헝가리 정부 기관 문서고(한국타이어 라찰마시) · 멕시코 환경부 환경영향평가 주간 관보(포스코·기아·현대모비스·현대제철 등 멕시코 법인)]';
   if (!doc) return [`\n${head} 아직 수집 전 — 미확인(화~토 07:00)`];
   if (doc.broken) return [`\n${head} 저장 결과 형식 오류 — 미확인`];
   const newIds = new Set((doc.events ?? []).map((e) => e.notice ?? e.id));
   const base = (doc.notices ?? []).filter((x) => (!onlyNew || newIds.has(x.id))
-    && matches(q, x.company, x.name, x.title, x.proposer, x.place, x.subject, x.developer, x.code, (x.places ?? []).join(' '), x.country, x.summary));
+    && matches(q, x.company, x.name, x.title, x.proposer, x.place, x.subject, x.developer, x.code, (x.places ?? []).join(' '), x.country, x.summary, x.promovente));
   const rows = base.filter((x) => all || x.tier !== 'C');
   const out = [`\n${head.slice(0, -1)} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt, 80, true) : ''}] 출입처 공고 ${rows.length}건`];
   for (const c of doc.checks ?? []) {
     const err = c.error ? `(${c.error} — 미확인, 0건 아님)` : '';
-    if (String(c.source ?? '').startsWith('헝가리')) {
+    if (String(c.source ?? '').startsWith('멕시코')) {
+      out.push(`   멕시코: 원천 ${c.status ?? '?'}${err} · 마지막 관보 ${c.last ?? '?'}호 · 이번에 읽은 호 ${c.read ?? 0} · 새 출입처 줄 ${c.new ?? 0}${c.unread ? ` · PDF 못 읽음 ${c.unread}` : ''}`);
+    } else if (String(c.source ?? '').startsWith('헝가리')) {
       out.push(`   헝가리: 원천 ${c.status ?? '?'}${err} · 결과 ${c.listed ?? '?'}건(${c.pages ?? '?'}쪽) · 새 공고 ${c.new ?? 0}`);
     } else if (String(c.source ?? '').startsWith('체코')) {
       out.push(`   체코: 원천 ${c.status ?? '?'}${err} · 최근 변경 ${c.listed ?? '?'}건(${c.pages ?? '?'}쪽) · 새 변경 ${c.new ?? 0} · 상세 읽음 ${c.read ?? 0}`
@@ -350,6 +353,15 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
       out.push(`   문서: ${(x.docs ?? []).map((d) => `${d.label}(${d.size}) ${d.url}`).join(' · ') || '없음'}${x.media ? ` · 문서고 번호 ${x.media}` : ''}`);
       continue;
     }
+    if (x.country === '멕시코') {
+      out.push(`- ${tag}${x.posted ?? '게재일 미기재'} · ${x.tier} · ${x.company}${how} · 멕시코 · ${x.kindKo ?? '관보 줄'} · 사업 열쇠 ${x.code} · 관보 ${x.gaceta ?? '?'}호`);
+      const facts = [x.promovente && `${x.matchedBy === '신청인' ? '신청인 칸' : '열쇠 뒤 칸(출입처는 신청인이 아님)'} 「${x.promovente}」`, x.section && `절 「${String(x.section).slice(0, 120)}」`].filter(Boolean);
+      if (facts.length) out.push(`   ${facts.join(' · ')}`);
+      if (x.snippet) out.push(`   대목 「${String(x.snippet).slice(0, 300)}」`);
+      if (x.stale) out.push('   게재 14일 넘어 처음 보인 줄 — 목록에만(레이더에 안 올림)');
+      out.push(`   원문: ${x.url}`);
+      continue;
+    }
     if (x.country === '체코') {
       out.push(`- ${tag}${x.posted ?? '날짜 미기재'} · ${x.tier} · ${x.company}${how} · 체코 · ${x.kindKo ?? x.state ?? '단계'} · 「${x.name}」(${x.code})`);
       const facts = [x.developer && `신청인(Developer) ${x.developer}${x.cin ? `(사업자 번호 ${x.cin})` : ''}`, (x.places ?? []).length && `장소 ${x.places.slice(0, 4).join(', ')}`,
@@ -373,8 +385,8 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('조건에 맞는 출입처 공고 없음(첫 실행은 기준선 — 슬로바키아 옛 공고는 제목에 회사 이름이 있는 것만, 체코는 최근 변경부터; 조회 실패면 미확인).');
-  if (!all && base.length > rows.length) out.push(`(참고(C) 공고 ${base.length - rows.length}건 숨김 — 슬로바키아 본문 언급(이웃 공장 등)·헝가리 일반 소방 설비·주민 안내: include_routine=true)`);
-  out.push('   검증 상태: 슬로바키아 정부 공개 공고(자동, PDF 표 칸)·체코 환경영향평가 정보시스템 기록(자동, 상세 화면 칸). 선별 절차는 전면 환경영향평가가 필요한지 정하는 단계 — 허가·착공·투자 확정 아님. 사업 규모·일정은 원문(PDF·첨부 문서)과 회사로 확인. 현지어 낱말 풀이는 대응어일 뿐 번역이 아니다. 계열사(현대글로비스·현대트랜시스 등)는 출입처가 아니라 뺀다');
+  if (!all && base.length > rows.length) out.push(`(참고(C) 공고 ${base.length - rows.length}건 숨김 — 슬로바키아 본문 언급(이웃 공장 등)·헝가리 일반 소방 설비·주민 안내·멕시코 사업 설명에만 이름: include_routine=true)`);
+  out.push('   검증 상태: 슬로바키아 정부 공개 공고(자동, PDF 표 칸)·체코 환경영향평가 정보시스템 기록(자동, 상세 화면 칸)·멕시코 환경부 관보(자동, PDF 글자 — 사업 열쇠 뒤 신청인 칸; 신청 접수는 연방 환경영향평가 절차의 시작, 결정은 원문 PDF로 승인·조건부·기각 확인). 선별 절차는 전면 환경영향평가가 필요한지 정하는 단계 — 허가·착공·투자 확정 아님. 사업 규모·일정은 원문(PDF·첨부 문서)과 회사로 확인. 현지어 낱말 풀이는 대응어일 뿐 번역이 아니다. 계열사(현대글로비스·현대트랜시스 등)는 출입처가 아니라 뺀다');
   return out;
 }
 

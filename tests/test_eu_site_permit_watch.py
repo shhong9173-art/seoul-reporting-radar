@@ -2,6 +2,7 @@
 'dňa' 빠진 줄·쿠키 PDF), 표 칸 먼저(문단에 남은 앞 공고 이름에 속지 않음), 결정문 신청인 문장, 본문 언급 C, 첫 실행 기준선과 14일 예외,
 45일 넘은 공고, PDF 실패 재시도, 목록 실패는 0이 아니라 미확인(이전 결과 유지)."""
 import datetime as dt
+import re
 import sys
 import unittest
 from unittest import mock
@@ -169,16 +170,25 @@ HU_FIRE_OLD = hu_card("133987", "30407/7063-3/2025. sz. Hirdetmény || Hankook T
 HU_NOISE = hu_card("150000", "Hirdetmény || Hankook-ház Kft. irodaépület", "2026-12-03", "Hirdetmény", "Hirdetmény - építésügyi")
 
 
-def fake(pages, pdfs=None, fail=(), cz=None, czd=None, hu=None):
+# 12-08 멕시코 관보: 다른 테스트의 기본은 출입처 줄 없는 한 호(이번 주 번호 — 첫 추정에 걸림)
+MX_EMPTY = "AÑO XXIV Publicación No. DGIRA/0050/26\nCiudad de México, a 02 de diciembre de 2026\nAVISO A PROMOVENTES\n"
+
+
+def fake(pages, pdfs=None, fail=(), cz=None, czd=None, hu=None, mx=None):
     calls = []
     cz = {1: CZ_OTHER} if cz is None else cz
     czd = {"MSK2492": CZ_OTHER_DETAIL} if czd is None else czd
     hu = {0: hu_page(HU_NOISE)} if hu is None else hu
+    mx = {NOW.isocalendar()[1]: MX_EMPTY} if mx is None else mx
 
     def get(url, headers=None, timeout=None):
         calls.append(url)
         if any(f in url for f in fail):
             raise type("ConnectTimeout", (Exception,), {})("x")
+        if url.startswith(w.MX_HOST):
+            n = int(url.rsplit("gaceta_", 1)[1].split("-", 1)[0])
+            got = mx.get(n)
+            return R(status=404) if got is None else got if isinstance(got, R) else R(content=got.encode("utf-8"))
         if url == w.SK_LIST:
             return pages if isinstance(pages, R) else R(text=pages)
         if url.startswith(w.CZ_SITE + "/eiasea/view/"):
@@ -391,7 +401,7 @@ class RunTest(unittest.TestCase):
             self.assertEqual(doc["notices"], prev["notices"])
             self.assertEqual(doc["events"], prev["events"])
             self.assertEqual(doc["baselineAt"], prev["baselineAt"])
-        get, _ = fake(PAGE, fail=(w.SK_LIST, w.CZ_SITE, w.HU_SITE))
+        get, _ = fake(PAGE, fail=(w.SK_LIST, w.CZ_SITE, w.HU_SITE, w.MX_HOST))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None, pdf=pdf_of)
         self.assertEqual((doc["status"], doc["checks"][0]["error"], doc["checks"][1]["error"]), ("failed", "ConnectTimeout", "ConnectTimeout"))
         self.assertNotIn("baselineAt", doc)      # 실패한 실행으로 기준선을 잡지 않는다
@@ -688,6 +698,93 @@ class HungaryTest(unittest.TestCase):
         self.assertEqual((doc["status"], doc["checks"][2]["status"], doc["checks"][2]["error"]), ("partial", "failed", "HTTP 403"))
         self.assertIn({"id": "huk:1", "company": "한국타이어", "country": "헝가리"}, doc["notices"])
         self.assertIn("huk:1", [e["id"] for e in doc["events"]])
+
+
+MX59 = """AÑO XXIV Publicación No. DGIRA/0059/26 SEMARNAT/DGIRA
+Ciudad de México, a 03 de diciembre de 2026
+1) PROYECTOS INGRESADOS AL PEIA EN LA DGIRA, DEL 26 DE NOVIEMBRE AL 02 DE DICIEMBRE DE 2026 (INCLUYE EXTEMPORÁNEOS).
+1 AGUASCALIENTES AGUASCALIENTES 01AG2026UD014 GOBIERNO DEL ESTADO DE
+AGUASCALIENTES
+MANIFESTACION DE IMPACTO AMBIENTAL MIA.-REGIONAL 23-NOV-26
+2 TAMAULIPAS ALTAMIRA 28TM2026I0031 POSCO MEXICO S.A. DE C.V.
+AMPLIACION DE LINEA DE GALVANIZADO MIA.-PARTICULAR 30-NOV-26
+ELEMENTOS QUE INTEGRAN EL PROYECTO: NUEVA LINEA CGL
+2) RESOLUTIVOS EMITIDOS
+3 NUEVO LEON PESQUERIA 19NL2026I0007 PROVEEDORA DEL NORTE S.A. DE C.V. NAVE INDUSTRIAL PARA SUMINISTRO A KIA MEXICO MIA.-PARTICULAR AUTORIZADO
+"""
+MX57 = """Ciudad de México, a 19 de noviembre de 2026
+1) PROYECTOS INGRESADOS AL PEIA EN LA DGIRA
+1 NUEVO LEON PESQUERIA 19NL2026I0001 KIA MEXICO S.A. DE C.V. AMPLIACION DE PLANTA MIA.-PARTICULAR 10-NOV-26
+"""
+MX60 = """Ciudad de México, a 10 de diciembre de 2026
+2) RESOLUTIVOS EMITIDOS
+1 COAHUILA RAMOS ARIZPE 05CO2026I0099 HYUNDAI MOBIS MEXICO S. DE R.L. DE C.V. PLANTA DE MODULOS MIA.-PARTICULAR AUTORIZADO
+"""
+
+
+class Mexico(unittest.TestCase):
+    """12-08 멕시코 환경부 환경영향평가 주간 관보 — 신청인 칸 출입처 멕시코 법인: 신청 접수 A·결정 B, 사업 설명 언급 C."""
+    def test_rows_promovente_and_sections(self):
+        rows = {r[0]: r for r in w.mx_rows(MX59)}
+        self.assertEqual(rows["28TM2026I0031"][2], "POSCO MEXICO S.A. DE C.V.")
+        self.assertEqual(rows["01AG2026UD014"][2], "GOBIERNO DEL ESTADO DE")             # 다음 줄 POSCO가 앞 줄 신청인에 섞이지 않는다
+        self.assertEqual(rows["19NL2026I0007"][2], "PROVEEDORA DEL NORTE S.A. DE C.V.")  # KIA는 사업 설명에만
+        self.assertTrue(rows["19NL2026I0007"][1].startswith("RESOLUTIVOS"))
+        self.assertEqual((w.mx_beat(rows["28TM2026I0031"][2]), w.mx_beat(rows["19NL2026I0007"][2]), w.mx_beat(rows["19NL2026I0007"][3])), ("포스코", None, "기아"))
+        self.assertEqual(w.mx_date(MX59), "2026-12-03")
+        self.assertEqual(w.mx_beat("POSCO INTERNATIONAL MEXICO S.A. DE C.V."), None)       # 계열사
+        # 12-08: DKSM은 동국씨엠 분기보고서의 '기타특수관계자'(동국제강·동국씨엠 법인 아님), 효성은 중공업만, 금호는 석유화학/타이어 구분
+        self.assertEqual([w.mx_beat(s) for s in ("DONGKUK STEEL MEXICO S.A. DE C.V.", "HYOSUNG TNC MEXICO S.A. DE C.V.", "KUMHO PETROCHEMICAL MEXICO", "KUMHO TIRE MEXICO")],
+                         [None, None, "금호석유화학", "금호타이어"])
+
+    def test_first_run_finds_last_number_reads_recent_then_continues(self):
+        get, calls = fake(PAGE, mx={57: MX57, 58: MX_EMPTY, 59: MX59})
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None, pdf=pdf_of)
+        m = next(c for c in doc["checks"] if c["source"] == w.MX_LABEL)
+        self.assertEqual((m["status"], m["last"], m["read"], doc["mx"]["last"]), ("ok", 59, 3, 59))
+        mxn = {x["id"]: x for x in doc["notices"] if x["id"].startswith("mx:")}
+        self.assertEqual({k: (v["tier"], v.get("baseline", False)) for k, v in mxn.items()},
+                         {"mx:28TM2026I0031:26-59": ("A", False), "mx:19NL2026I0007:26-59": ("C", False), "mx:19NL2026I0001:26-57": ("A", True)})
+        ev = [e for e in doc["events"] if e["id"].startswith("mx:")]
+        self.assertEqual([(e["id"], e["tier"], e["company"], e["kind"]) for e in ev if e["tier"] != "C"],
+                         [("mx:28TM2026I0031:26-59", "A", "포스코", "멕시코 공장 연방 환경영향평가 신청 접수")])   # 11-19 호(14일 밖)는 기준선
+        self.assertIn("신청인 줄 「POSCO MEXICO S.A. DE C.V.」", ev[0]["text"])
+        # 다음 실행: 60호(결정) 읽고 61호 404에서 멈춘다 — 59호는 다시 받지 않는다
+        get2, calls2 = fake(PAGE, mx={57: MX57, 58: MX_EMPTY, 59: MX59, 60: MX60})
+        doc2 = w.run(NOW + dt.timedelta(days=7), doc, get=get2, sleep=lambda s: None, pdf=pdf_of)
+        self.assertEqual([u.rsplit("_", 1)[1] for u in calls2 if "Gacetas" in u], ["0060-26.pdf", "0061-26.pdf"])
+        new = [e for e in doc2["events"] if e["id"].startswith("mx:") and e["detectedAt"] == doc2["generatedAt"]]
+        self.assertEqual([(e["id"], e["tier"], e["company"]) for e in new], [("mx:05CO2026I0099:26-60", "B", "현대모비스")])
+        self.assertEqual(doc2["mx"]["last"], 60)
+
+    def test_new_year_reads_last_december_issue_then_starts_at_one(self):
+        """해가 바뀐 첫 실행: 지난해 남은 호(61)를 먼저 읽고, 404가 나면 올해 1호부터."""
+        calls = []
+        pages = {(2026, 61): MX60.replace("10 de diciembre de 2026", "31 de diciembre de 2026"), (2027, 1): MX57.replace("19 de noviembre de 2026", "07 de enero de 2027")}
+        def get(url, **kw):
+            calls.append(url)
+            if url.startswith(w.MX_HOST):
+                m = re.search(r"archivos(\d{4})/gaceta_(\d{4})-", url)
+                body = pages.get((int(m.group(1)), int(m.group(2))))
+                return R(content=body.encode()) if body else R(status=404)
+            return fake(PAGE)[0](url, **kw)
+        prev = {"mx": {"year": 2026, "last": 60}, "notices": [], "events": []}
+        doc = w.run(dt.datetime(2027, 1, 8, 7, 0, tzinfo=NOW.tzinfo), prev, get=get, sleep=lambda s: None, pdf=pdf_of)
+        self.assertEqual([u.rsplit("/", 2)[1:] for u in calls if "Gacetas" in u],
+                         [["archivos2026", "gaceta_0061-26.pdf"], ["archivos2026", "gaceta_0062-26.pdf"], ["archivos2027", "gaceta_0001-27.pdf"]])
+        self.assertEqual(doc["mx"], {"year": 2027, "last": 1})
+        self.assertEqual(sorted(x["id"] for x in doc["notices"] if x["id"].startswith("mx:")), ["mx:05CO2026I0099:26-61", "mx:19NL2026I0001:27-1"])
+
+    def test_failures_are_not_zero(self):
+        get, _ = fake(PAGE, mx={})
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None, pdf=pdf_of)
+        m = next(c for c in doc["checks"] if c["source"] == w.MX_LABEL)
+        self.assertEqual((m["status"], m["error"], doc.get("mx", {}).get("last")), ("failed", "올해 관보 번호를 못 찾음", None))
+        get2, _ = fake(PAGE, mx={50: R(status=503)})
+        prev = {"mx": {"year": 2026, "last": 49}, "notices": [], "events": []}
+        doc2 = w.run(NOW, prev, get=get2, sleep=lambda s: None, pdf=pdf_of)
+        m2 = next(c for c in doc2["checks"] if c["source"] == w.MX_LABEL)
+        self.assertEqual((m2["status"], m2["error"], doc2["mx"]["last"]), ("failed", "HTTP 503", 49))
 
 
 if __name__ == "__main__":

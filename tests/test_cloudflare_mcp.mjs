@@ -3775,7 +3775,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   }
   const list = await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env });
   assert.ok(list.body.result.tools.some((x) => x.name === 'trademarks'));
-  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 48개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 유럽 공장 환경영향평가, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
+  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 48개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 해외 공장 환경영향평가, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'trademarks'));  // private only
 });
 
@@ -5314,8 +5314,8 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
     rules: ['출입처 이름이 신청인 칸이나 사업 이름에 있으면 출입처 공고'] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-site-permits', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', {}, opts);
-  assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /유럽 공장 환경영향평가 · 현대모비스\n   슬로바키아 질리나 지방청 환경영향평가 변경 신고 접수\(2026-12-07 게시\) · 사업 「EPP – rozšírenie výroby」/);
-  assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /유럽 공장 환경영향평가 · 현대차\n   체코 환경영향평가 정보시스템 사업 신고서\(Oznámení\) 공개\(2026-12-07 09:12 갱신\)/);
+  assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /해외 공장 환경영향평가 · 현대모비스\n   슬로바키아 질리나 지방청 환경영향평가 변경 신고 접수\(2026-12-07 게시\) · 사업 「EPP – rozšírenie výroby」/);
+  assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /해외 공장 환경영향평가 · 현대차\n   체코 환경영향평가 정보시스템 사업 신고서\(Oznámení\) 공개\(2026-12-07 09:12 갱신\)/);
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const chk = radar.items.find((x) => x.id === 'skza:aaa').check;
   assert.deepEqual([chk.who, chk.terms, chk.places, chk.must], ['현대모비스', ['슬로바키아', '공장'], ['공장'], ['슬로바키아']]);
@@ -5325,26 +5325,71 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
   const hu = radar.items.find((x) => x.id === 'huk:207590').check;
   assert.deepEqual([hu.who, hu.terms, hu.must], ['한국타이어', ['헝가리', '공장'], ['헝가리']]);
   const p = (await call('partner_filings', { source: 'EIA' }, opts)).text;
-  assert.match(p, /\[유럽 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록\(기아·현대모비스 공장 부지\) · 체코 환경영향평가 정보시스템\(현대차·현대모비스·넥센타이어 등\) · 헝가리 정부 기관 문서고\(한국타이어 라찰마시\) · 확인 [^\]]+\] 출입처 공고 4건\n {3}슬로바키아: 원천 ok · 목록 81줄 · 이번 새 공고 2 · PDF 읽음 2\(표 칸 2 · 신청인 칸 1\)\n {3}체코: 원천 ok · 최근 변경 20건\(2쪽\) · 새 변경 12 · 상세 읽음 12\n {3}헝가리: 원천 ok · 결과 31건\(4쪽\) · 새 공고 31\n/);
+  assert.match(p, /\[해외 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록\(기아·현대모비스 공장 부지\) · 체코 환경영향평가 정보시스템\(현대차·현대모비스·넥센타이어 등\) · 헝가리 정부 기관 문서고\(한국타이어 라찰마시\) · 멕시코 환경부 환경영향평가 주간 관보\(포스코·기아·현대모비스·현대제철 등 멕시코 법인\) · 확인 [^\]]+\] 출입처 공고 4건\n {3}슬로바키아: 원천 ok · 목록 81줄 · 이번 새 공고 2 · PDF 읽음 2\(표 칸 2 · 신청인 칸 1\)\n {3}체코: 원천 ok · 최근 변경 20건\(2쪽\) · 새 변경 12 · 상세 읽음 12\n {3}헝가리: 원천 ok · 결과 31건\(4쪽\) · 새 공고 31\n/);
   assert.match(p, /- \[신규\] 2026-11-30 · A · 한국타이어 · 헝가리 · 환경 허가 절차 시작\(대기 배출·통합 환경 허가 등\) · 「FE\/KTF\/12115\/2026\.sz\.Hankook Tire[^」]*」\n {3}안내 「[^」]*eljárás indult\.」 · 분류 Hirdetmény - környezetvédelmi · 기관 Fejér Megyei Kormányhivatal, Főosztályok\n {3}낱말 풀이\(번역 아님\): légszennyező pontforrások=대기 배출 시설\(점오염원\)[^\n]*\n {3}문서: Tájékoztatás\(1\.12 MB\) https:\/\/kormanyhivatalok\.hu\/system\/files\/dokumentum\/fejer\/2026-11\/fe_ktf_12115_2_2026_honlap_taj_alairt\.pdf · 문서고 번호 207590/);
   assert.match(p, /- \[신규\] 2026-12-07 · A · 현대차 · 체코 · 사업 신고서\(Oznámení\) 공개 · 「Rozšíření svařovny – výrobní závod Nošovice」\(MSK2510\)\n {3}신청인\(Developer\) Hyundai Motor Manufacturing Czech s\.r\.o\., Průmyslová zóna Nošovice 7, 739 51 Nošovice\(사업자 번호 27773035\) · 장소 Nošovice, Nižní Lhoty · 관할 Krajský úřad Moravskoslezského kraje · 분류 II\/34\n {3}문서\(새것부터\): Notification text MSK2510_oznameni\.zip\(2026-12-07 09:12\)\n {3}갱신 2026-12-07 09:12 · 원문: https:\/\/portal\.cenia\.cz\/eiasea\/detail\/EIA_MSK2510\?lang=en/);
   assert.match(p, /\n {3}칸 읽기 시험\(2026-02-03 EPP 주민 알림 PDF, 2026-12-08\): 통과 · 글자 3120자 · 표 칸 읽음 · 사업 이름 「EPP \(Výroba elektronických súčiastok\)」 · 신청인 MOBIS Slovakia s\. r\. o\., MOBIS ulica 1, 013 02 Gbeľany → 현대모비스\(신청인\)/);
   assert.match(p, /- \[신규\] 2026-12-07 · A · 현대모비스 · 슬로바키아 · 변경 신고 접수 · 「EPP – rozšírenie výroby」\n   신청인 MOBIS Slovakia s\. r\. o\., MOBIS ulica 1, 013 02 Gbeľany · 장소 k\.ú\. Gbeľany parc\. č\. 851\/40 · 사업 종류 8\. Strojársky/);
   assert.match(p, / {3}선별 절차 시작 2026-01-30 · 허가 기관 Obec Gbeľany\n {3}낱말 풀이\(번역 아님\): výroby=생산 · rozšírenie=확장/);
   assert.match(p, /- \[기준선\] 게시일 미기재 · B · 기아\(제목\) · 슬로바키아 · 선별 절차 구속 의견/);
-  assert.match(p, /\(참고\(C\) 공고 1건 숨김 — 슬로바키아 본문 언급\(이웃 공장 등\)·헝가리 일반 소방 설비·주민 안내: include_routine=true\)/);
+  assert.match(p, /\(참고\(C\) 공고 1건 숨김 — 슬로바키아 본문 언급\(이웃 공장 등\)·헝가리 일반 소방 설비·주민 안내·멕시코 사업 설명에만 이름: include_routine=true\)/);
   assert.doesNotMatch(p, /CTPark/);
   const all = (await call('partner_filings', { source: 'EIA', include_routine: true }, opts)).text;
   assert.match(all, /- \[신규\] 2026-12-05 · C · 현대모비스\(본문 언급\) · 슬로바키아 · 선별 절차 구속 의견[^\n]*\n {3}신청인 CTP Invest[^\n]*\n {3}본문 대목\(출입처는 신청인이 아님\): 「nadväzujúcej/);
-  assert.match((await call('partner_filings', {}, opts)).text, /\[유럽 공장 환경영향평가 · /);     // source 없이도 붙는다
+  assert.match((await call('partner_filings', {}, opts)).text, /\[해외 공장 환경영향평가 · /);     // source 없이도 붙는다
   assert.doesNotMatch((await call('partner_filings', { source: 'EIA', company: '기아' }, opts)).text, /MOBIS|Hyundai Motor Manufacturing|Hankook/);
-  assert.equal(watchByPrefix('huk:207590'), '유럽 공장 환경영향평가');
-  assert.equal(watchByPrefix('czeia:MSK2510:2026-12-07T09:12'), '유럽 공장 환경영향평가');
+  assert.equal(watchByPrefix('huk:207590'), '해외 공장 환경영향평가');
+  assert.equal(watchByPrefix('czeia:MSK2510:2026-12-07T09:12'), '해외 공장 환경영향평가');
   // 12-07 체코 넘긴 변경: 다음 실행에 읽을 변경 수·옛 저장본 되찾기 표시
   const later = { ...doc, checks: doc.checks.map((c) => (String(c.source).startsWith('체코') ? { ...c, deferred: 2, pending: 2, catchUp: true } : c)) };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-site-permits', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(later) }), env, {})).status, 200);
   assert.match((await call('partner_filings', { source: 'EIA' }, opts)).text, / {3}체코: 원천 ok · 최근 변경 20건\(2쪽\) · 새 변경 12 · 상세 읽음 12 · 다음 실행으로 넘김 2 · 아직 못 읽은 변경 2건\(다음 실행에\) · 앞 실행이 넘긴 변경 되찾기\(끝 쪽까지 읽음\)\n/);
   assert.match((await call('partner_filings', { source: 'EIA', company: 'Nošovice' }, opts)).text, /출입처 공고 1건[\s\S]*MSK2510/);   // 마을 이름으로도 좁힌다
+});
+
+test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕시코 환경부 주간 관보 — 신청인 칸 포스코 A·결정 B·사업 설명 언급 C 숨김, 관보 번호·보도 대조 낱말', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const url = 'https://sinat.semarnat.gob.mx:8443/Gacetas/archivos2026/gaceta_0060-26.pdf';
+  const text = '멕시코 환경부 환경영향평가 관보 60/26호(2026-12-10) · 연방 환경영향평가 신청 접수 · 사업 열쇠 28TM2026I0031 · 신청인 줄 「POSCO MEXICO S.A. DE C.V.」'
+    + ' · 대목 「2 TAMAULIPAS ALTAMIRA 28TM2026I0031 POSCO MEXICO S.A. DE C.V. AMPLIACION DE LINEA DE GALVANIZADO MIA.-PARTICULAR 30-NOV-26」 · 멕시코 연방 환경부 공개 관보(환경영향평가 신청·결정 — 허가·착공 확정 아님, 규모·일정은 원문 PDF·회사 확인)';
+  const notices = [
+    { id: 'mx:28TM2026I0031:26-60', country: '멕시코', company: '포스코', code: '28TM2026I0031', kindKo: '연방 환경영향평가 신청 접수', tier: 'A', matchedBy: '신청인', posted: '2026-12-10',
+      gaceta: '60/26', section: 'PROYECTOS INGRESADOS AL PEIA EN LA DGIRA, DEL 03 AL 09 DE DICIEMBRE DE 2026', promovente: 'POSCO MEXICO S.A. DE C.V.',
+      snippet: '2 TAMAULIPAS ALTAMIRA 28TM2026I0031 POSCO MEXICO S.A. DE C.V. AMPLIACION DE LINEA DE GALVANIZADO MIA.-PARTICULAR 30-NOV-26', url, firstSeen: now, lastSeen: now },
+    { id: 'mx:05CO2026I0099:26-59', country: '멕시코', company: '현대모비스', code: '05CO2026I0099', kindKo: '연방 환경영향평가 결정', tier: 'B', matchedBy: '신청인', posted: '2026-12-03',
+      gaceta: '59/26', section: 'RESOLUTIVOS EMITIDOS', promovente: 'HYUNDAI MOBIS MEXICO S. DE R.L. DE C.V.', snippet: '1 COAHUILA RAMOS ARIZPE 05CO2026I0099 HYUNDAI MOBIS MEXICO S. DE R.L. DE C.V. PLANTA DE MODULOS',
+      url: url.replace('0060', '0059'), baseline: true, firstSeen: now, lastSeen: now },
+    { id: 'mx:19NL2026I0007:26-60', country: '멕시코', company: '기아', code: '19NL2026I0007', kindKo: '연방 환경영향평가 신청 접수', tier: 'C', matchedBy: '사업 설명 언급', posted: '2026-12-10',
+      gaceta: '60/26', section: 'PROYECTOS INGRESADOS AL PEIA', promovente: 'PROVEEDORA DEL NORTE S.A. DE C.V.', snippet: '3 NUEVO LEON PESQUERIA 19NL2026I0007 PROVEEDORA DEL NORTE S.A. DE C.V. NAVE INDUSTRIAL PARA SUMINISTRO A KIA MEXICO',
+      url, firstSeen: now, lastSeen: now }];
+  const doc = { schema: 'eu_site_permits/v1', generatedAt: now, status: 'ok', seen: [], retry: {}, notices, mx: { year: 2026, last: 60 },
+    checks: [{ source: '멕시코 환경부(SEMARNAT) 환경영향평가 주간 관보', status: 'ok', read: 1, new: 2, beat: 2, last: 60 }],
+    events: [{ id: 'mx:28TM2026I0031:26-60', kind: '멕시코 공장 연방 환경영향평가 신청 접수', tier: 'A', company: '포스코', country: '멕시코', date: '2026-12-10', detectedAt: now, url, text },
+      { id: 'mx:19NL2026I0007:26-60', kind: '멕시코 공장 연방 환경영향평가 신청 접수', tier: 'C', company: '기아', country: '멕시코', date: '2026-12-10', detectedAt: now, url, text: '기아는 사업 설명에만' }],
+    rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-site-permits', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('radar_today', {}, opts);
+  assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /해외 공장 환경영향평가 · 포스코\n   멕시코 환경부 환경영향평가 관보 60\/26호\(2026-12-10\) · 연방 환경영향평가 신청 접수 · 사업 열쇠 28TM2026I0031 · 신청인 줄 「POSCO MEXICO S\.A\. DE C\.V\.」/);
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const chk = radar.items.find((x) => x.id === 'mx:28TM2026I0031:26-60').check;
+  assert.deepEqual([chk.who, chk.terms, chk.places, chk.must], ['포스코', ['멕시코', '공장'], ['공장'], ['멕시코']]);   // 기사는 「포스코 멕시코 공장 …」
+  assert.equal(radar.items.find((x) => x.id === 'mx:19NL2026I0007:26-60')?.check, undefined);   // 사업 설명 언급(C)은 보도 대조 안 함
+  const p = (await call('partner_filings', { source: 'EIA' }, opts)).text;
+  assert.match(p, /\] 출입처 공고 2건\n {3}멕시코: 원천 ok · 마지막 관보 60호 · 이번에 읽은 호 1 · 새 출입처 줄 2\n/);
+  assert.match(p, /- \[신규\] 2026-12-10 · A · 포스코 · 멕시코 · 연방 환경영향평가 신청 접수 · 사업 열쇠 28TM2026I0031 · 관보 60\/26호\n {3}신청인 칸 「POSCO MEXICO S\.A\. DE C\.V\.」 · 절 「PROYECTOS INGRESADOS AL PEIA EN LA DGIRA, DEL 03 AL 09 DE DICIEMBRE DE 2026」\n {3}대목 「2 TAMAULIPAS ALTAMIRA 28TM2026I0031 POSCO MEXICO[^」]*」\n {3}원문: https:\/\/sinat\.semarnat\.gob\.mx:8443\/Gacetas\/archivos2026\/gaceta_0060-26\.pdf/);
+  assert.match(p, /- \[기준선\] 2026-12-03 · B · 현대모비스 · 멕시코 · 연방 환경영향평가 결정 · 사업 열쇠 05CO2026I0099 · 관보 59\/26호/);
+  assert.match(p, /\(참고\(C\) 공고 1건 숨김 — [^\n]*·멕시코 사업 설명에만 이름: include_routine=true\)/);
+  assert.doesNotMatch(p, /PROVEEDORA/);
+  const all = (await call('partner_filings', { source: 'EIA', include_routine: true }, opts)).text;
+  assert.match(all, /- \[신규\] 2026-12-10 · C · 기아\(사업 설명 언급\) · 멕시코 · 연방 환경영향평가 신청 접수 · 사업 열쇠 19NL2026I0007 · 관보 60\/26호\n {3}열쇠 뒤 칸\(출입처는 신청인이 아님\) 「PROVEEDORA DEL NORTE S\.A\. DE C\.V\.」/);
+  assert.match((await call('partner_filings', { source: 'EIA', company: 'POSCO MEXICO' }, opts)).text, /출입처 공고 1건[\s\S]*28TM2026I0031/);   // 신청인 칸 낱말로도 좁힌다
+  assert.equal(watchByPrefix('mx:28TM2026I0031:26-60'), '해외 공장 환경영향평가');
+  // 실패는 0건이 아니다
+  const bad = { ...doc, checks: [{ source: '멕시코 환경부(SEMARNAT) 환경영향평가 주간 관보', status: 'failed', error: '올해 관보 번호를 못 찾음', read: 0, new: 0, beat: 0 }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-site-permits', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(bad) }), env, {})).status, 200);
+  assert.match((await call('partner_filings', { source: 'EIA' }, opts)).text, / {3}멕시코: 원천 failed\(올해 관보 번호를 못 찾음 — 미확인, 0건 아님\) · 마지막 관보 \?호/);
 });
 
 test('미국 파산 사건(us-litigation bankruptcy, 12-07): 당사자 아닌 회사 파산 사건 문서 대목의 출입처 A·B·C, 파산 법원 사건 분류·대목, radar_today·보도 대조 낱말', async () => {
