@@ -180,6 +180,9 @@ class Run(unittest.TestCase):
         # 11-22: 두산에너빌리티 미국 손자회사(가스터빈 정비) — OSHA '빼낸 사업장' 칸 이름 그대로
         self.assertEqual(w.company_of("DOOSAN TURBOMACHINERY SERVICES, INC."), "두산에너빌리티")
         self.assertIsNone(w.company_of("DOOSAN BOBCAT NORTH AMERICA"))
+        # 12-08: DL케미칼 미국 자회사 크레이튼(지분 100%) — 공장 법인 이름 그대로, 검색 낱말에도
+        self.assertEqual([w.company_of(n) for n in ("KRATON POLYMERS U.S. LLC", "Kraton Chemical, LLC", "KRATONITE ROOFING")], ["DL케미칼(자회사)", "DL케미칼(자회사)", None])
+        self.assertIn("%KRATON%", w.LIKES)
 
 
 if __name__ == "__main__":

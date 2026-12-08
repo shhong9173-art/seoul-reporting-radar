@@ -54,11 +54,14 @@ RULES = [("현대차", r"HYUNDAI MOTOR (?:MANUFACTURING|GROUP METAPLANT|AMERICA)
          ("한화솔루션", r"HANWHA Q ?CELLS|\bQCELLS\b|HANWHA SOLUTIONS|HANWHA ADVANCED MATERIALS"),
          ("OCI", r"MISSION SOLAR|\bOCI ENERGY"), ("효성중공업(관련)", r"HYOSUNG"),
          # 11-01 기자 명시: 석유화학(미국 사업장 — LG화학 테네시 양극재, 롯데케미칼 루이지애나)
-         ("LG화학", r"\bLG CHEM\b"), ("롯데케미칼", r"LOTTE CHEMICAL")]
+         ("LG화학", r"\bLG CHEM\b"), ("롯데케미칼", r"LOTTE CHEMICAL"),
+         # 12-08: DL케미칼 미국 자회사 크레이튼(Kraton — DL케미칼→DLC US홀딩스→크레이튼 코퍼레이션, 2022-03 지분 100% 인수 완료).
+         # 오하이오 벨프레 SBC 공장·조지아 서배너·플로리다 펜서콜라·파나마시티 소나무 화학 공장. LS전선(자회사) 슈피리어 에식스와 같은 꼴
+         ("DL케미칼(자회사)", r"\bKRATON\b")]
 LIKES = ["%HYUNDAI MOTOR%", "%HMGMA%", "%HL-GA%", "%HLGA%", "%KIA %", "%MOBIS%", "%HYUNDAI WIA%", "%WIA %", "%MANDO%", "%KLEMOVE%",
          "%HANKOOK%", "%NEXEN%", "%KUMHO%", "%POSCO%", "%HYUNDAI STEEL%", "%SEAH%", "%DONGKUK%", "%KOREA ZINC%", "%HYUNDAI POWER%",
          "%HD HYUNDAI%", "%LS ELECTRIC%", "%LS CABLE%", "%GREENLINK%", "%SUPERIOR ESSEX%", "%TAIHAN%", "%DOOSAN%", "%HANWHA%", "%QCELLS%",
-         "%MISSION SOLAR%", "%OCI ENERGY%", "%HYOSUNG%", "%LG CHEM%", "%LOTTE CHEM%"]
+         "%MISSION SOLAR%", "%OCI ENERGY%", "%HYOSUNG%", "%LG CHEM%", "%LOTTE CHEM%", "%KRATON%"]
 INSP_FIELDS = "activity_nr,estab_name,site_address,site_city,site_state,site_zip,open_date,insp_type,insp_scope,close_case_date,naics_code,nr_in_estab"
 ADDR_CHUNK = 8      # 공장 주소 몇 개씩 in으로 묻나
 SITES_MAX = 80
