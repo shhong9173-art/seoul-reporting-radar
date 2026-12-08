@@ -35,6 +35,9 @@ CCI_ORDERS = "https://www.cci.gov.in/combination/orders-section31"
 # 무조건 승인 사건 목록으로 보임). 업무 시스템 첫 화면은 3천 자(로그인·앱 화면), 인도 CCI 승인 목록은 날짜 줄 0(화면이 나중에 불러옴 — 보류).
 # 3차: 반독점 2국 화면의 '/fldes/ajgs/<칸>/' 칸 이름을 모두 찍고, 칸 목록 화면 두 개와 주간 목록 글 하나의 표 꼴(줄·칸 수, 글자 가림).
 AJGS = re.compile(r"""href=["'](/fldes/ajgs/([a-z0-9]+)/)[^"']*["']""", re.I)
+# 12-08 3차(#1579): 칸은 jyaj(简易案件)·wtjjz(무조건 승인)·sdwtajgs 셋 — 칸 목록 화면은 4천6백 자(목록을 나중에 불러옴, 글 링크 0).
+# 4차: 반독점 2국 첫 화면에 칸마다 실린 글 링크(/fldes/ajgs/<칸>/art/YYYY/art_….html) 수와, 칸마다 첫 글의 표·첨부 꼴(글자 가림)
+ART = re.compile(r"""href=["'](/fldes/ajgs/([a-z0-9]+)/art/\d{4}/art_[0-9a-f]+\.html)["'][^>]*?(?:title=["']([^"']*)["'])?""", re.I)
 PAGES = ()
 SAMR_LINK = re.compile(r"""<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([^<]{0,60}(?:简易案件|经营者集中|公示)[^<]{0,60})</a>""", re.I)
 # 인도 경쟁위원회(CCI): 결합 신고 요약(Form I summary — 승인 전 공개)·제31조 승인 명령 목록. 첫 화면 메뉴에서 'combination' 링크를 찾는다
@@ -107,32 +110,38 @@ def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep):
         import requests
         get = requests.get
     rep, seen = {}, {}
-    # 3차: 반독점 2국 화면의 사건 공시(ajgs) 칸들 → 칸 목록 두 개 → 첫 글(주간 목록)의 표 꼴
+    # 4차: 첫 화면의 칸별 글 링크 → 칸마다 첫 글의 표·첨부 꼴
     if robots(get, SAMR, "/fldes/", out, clock, seen) is True:
         sleep(PAUSE)
         r = fetch(get, "중국 총국 반독점 2국 화면", SAMR_PAGES[0], out, clock, rep)
         page = (r.text if r is not None and r.status_code == 200 else "") or ""
-        cols = list(dict.fromkeys(m.group(2) for m in AJGS.finditer(page)))
-        out(f"::notice title=merger-probe::반독점 2국 화면의 사건 공시 칸 {len(cols)}개 · {cols}")
-        for col in cols[:2]:
+        arts = {}
+        for m in ART.finditer(page):
+            arts.setdefault(m.group(2), [])
+            if m.group(1) not in arts[m.group(2)]:
+                arts[m.group(2)].append(m.group(1))
+        out(f"::notice title=merger-probe::첫 화면의 칸별 글 링크 수 { {k: len(v) for k, v in arts.items()} }")
+        for col, links in arts.items():
             sleep(PAUSE)
-            idx = f"{SAMR}/fldes/ajgs/{col}/"
-            rr = fetch(get, f"사건 공시 칸 {col} 목록", idx, out, clock, rep)
-            art = re.search(r"""href=["'](/fldes/ajgs/%s/art/[^"']+\.html)["']""" % re.escape(col), (rr.text if rr is not None and rr.status_code == 200 else "") or "")
-            if art:
-                sleep(PAUSE)
-                t3 = clock()
-                try:
-                    ra = get(SAMR + art.group(1), headers=UA, timeout=TIMEOUT)
-                    body = ra.text or ""
-                    trs = re.findall(r"<tr\b[\s\S]*?</tr>", body, re.I)
-                    tds = [len(re.findall(r"<t[dh]\b", x, re.I)) for x in trs[:5]]
-                    out(f"::notice title=merger-probe::칸 {col} 첫 글 HTTP {ra.status_code}({round(clock() - t3, 1)}초, {len(body)}자) · 표 줄 {len(trs)} · 앞 줄 칸 수 {tds}"
-                        f" · 출입처 이름 든 줄 {sum(1 for x in trs if BEAT.search(re.sub(r'<[^>]+>', ' ', x)))} · 첨부 {len(re.findall(r'\.(?:docx?|pdf|xlsx?|wps)[\"\']', body, re.I))}")
-                    if trs:
-                        out(f"::notice title=merger-probe::칸 {col} 첫 글 표 둘째 줄 꼴(글자 가림) 「{masked(re.sub(r'\s+', ' ', trs[1] if len(trs) > 1 else trs[0]))[:300]}」")
-                except Exception as e:  # noqa: BLE001
-                    out(f"::notice title=merger-probe::칸 {col} 첫 글 {type(e).__name__}")
+            t3 = clock()
+            try:
+                ra = get(SAMR + links[0], headers=UA, timeout=TIMEOUT)
+            except Exception as e:  # noqa: BLE001
+                out(f"::notice title=merger-probe::칸 {col} 첫 글 {type(e).__name__}")
+                continue
+            body = ra.text or ""
+            trs = re.findall(r"<tr\b[\s\S]*?</tr>", body, re.I)
+            tds = [len(re.findall(r"<t[dh]\b", x, re.I)) for x in trs[:4]]
+            atts = re.findall(r"""href=["']([^"']+\.(?:docx?|pdf|xlsx?|wps))["']""", body, re.I)
+            dates = re.findall(r"20\d{2}-\d{2}-\d{2}|20\d{2}年\d{1,2}月\d{1,2}日", re.sub(r"<[^>]+>", " ", body))
+            out(f"::notice title=merger-probe::칸 {col} 첫 글 HTTP {ra.status_code}({round(clock() - t3, 1)}초, {len(body)}자) · 표 줄 {len(trs)} · 앞 줄 칸 수 {tds}"
+                f" · 첨부 {len(atts)}개(확장자 {sorted({a.rsplit('.', 1)[1].lower() for a in atts})}) · 날짜 꼴 {len(dates)}개 · 출입처 이름 든 표 줄 {sum(1 for x in trs if BEAT.search(re.sub(r'<[^>]+>', ' ', x)))}")
+            if len(trs) > 1:
+                out(f"::notice title=merger-probe::칸 {col} 첫 글 표 둘째 줄 꼴(글자 가림) 「{masked(re.sub(r'\s+', ' ', trs[1]))[:300]}」")
+            body_txt = re.sub(r"\s+", " ", re.sub(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>", " ", body, flags=re.I))
+            i = body_txt.find("案件名称")
+            if i >= 0:
+                out(f"::notice title=merger-probe::칸 {col} 첫 글 '案件名称' 앞뒤 꼴(글자 가림) 「{masked('>' + body_txt[max(0, i - 60):i + 160] + '<')[1:-1]}」")
     # 2차까지: 반독점 2국 화면·업무 시스템 첫 화면에서 '公示·简易·经营者集中' 링크(화면마다 최대 2개) — 3차에서는 건너뜀
     for k, page in enumerate(SAMR_PAGES[:0]):
         host = f"{urlparse(page).scheme}://{urlparse(page).netloc}"
