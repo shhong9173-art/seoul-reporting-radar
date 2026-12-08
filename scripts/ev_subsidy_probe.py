@@ -84,6 +84,15 @@ def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep):
         u = urljoin(START, href)
         if urlparse(u).netloc.endswith("ev.or.kr") and u not in links:
             links.append(u)
+    # 12-08 2차(#1575 push): 47만 자 화면에 '/nportal/….do' 경로 0개 — 3차: 낱말이 어디 어떻게 적혔는지(앞뒤 80자, 공개 화면 메뉴·스크립트 글자)와 href 꼴
+    for word in ("Supprt", "subsid", "보조금", ".do"):
+        hits = [m.start() for m in re.finditer(re.escape(word), html, re.I)]
+        out(f"::notice title=ev-subsidy-probe::낱말 「{word}」 {len(hits)}곳")
+        for h in hits[:3]:
+            ctx = re.sub(r"\s+", " ", html[max(0, h - 80):h + 80])
+            out(f"::notice title=ev-subsidy-probe::낱말 「{word}」 앞뒤 「{ctx}」")
+    hrefs = list(dict.fromkeys(re.findall(r"""href=["']([^"'#][^"']{0,80})["']""", html, re.I)))
+    out(f"::notice title=ev-subsidy-probe::href {len(hrefs)}종 · 앞 25개 {[h[:60] for h in hrefs[:25]]}")
     paths = list(dict.fromkeys(DO_PATH.findall(html)))
     wanted = [x for x in paths if WANT.search(x)]
     out(f"::notice title=ev-subsidy-probe::첫 화면 HTTP {r.status_code}({round(clock() - t1, 1)}초, {len(html)}자) · 보조금 메뉴 링크 {len(links)}개"
