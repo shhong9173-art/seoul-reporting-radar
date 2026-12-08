@@ -24,6 +24,10 @@ POSCO·JSW 인도 합작(EU 11-12 승인, 경쟁지 12-01 단독)의 인도 승�
 Notification Rules'를 낸다(다음 달 20일 무렵 — 2026-23714: 10/01~10/31 목록, 11-20 게재). 날짜 줄 'MM/DD/YYYY' 아래 '20262304 G 인수자; …'
 줄(긴 줄은 들여쓴 다음 줄로 이어짐). 연방관보 문서 API(공식 문서화)로 최근 고시를 찾고, 본문은 govinfo 공식판부터 읽는다
 (trade_remedy_watch.get_text — 관보 확인 화면 처리 같음). 2026-10 목록에 한화에어로스페이스 계열 거래가 있었다(출입처 아님 — 한화솔루션만 출입처).
+12-08 사전 공개본: 첫 실행에서 9월분(2026-21630, 10-22 게재)의 'Korea Zinc Co., Ltd.; SOLARCYCLE, Inc.'(09-21 조기 종결)를 기준선으로 잡았는데,
+글로벌이코노믹이 10-22 17:13 KST(관보 게재 06:00 ET = 20:00 KST 전)에 「고려아연, 美 태양광 재활용 거래 진전…FTC 대기기간 조기 종료」를 썼다
+— 전날 08:45 ET(22:45 KST)에 나오는 사전 공개본(public inspection)으로 쓴 것. 사전 공개본 목록(current.json)의 FTC 고시도 함께 읽는다
+(평일 23:10 KST 실행 칸 — Cloudflare 예약, 같은 문서 번호라 게재되면 같은 줄로 이어진다).
 
 - 목록 첫 쪽만 읽는다(공시는 하루 몇 건). 사건 이름에 출입처 이름(중국어·영문)이 있으면 그 사건 화면 → 공시표(.docx면 交易概况 대목)까지.
   한 실행에 사건 화면 MAX_DETAIL건.
@@ -387,6 +391,22 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
     except Exception as e:  # noqa: BLE001
         check.update(status="failed", error=str(e) if isinstance(e, RuntimeError) else type(e).__name__)
         return check
+    # 사전 공개본(게재 전날 08:45 ET): 문서 API에 아직 없는 FTC 조기 종결 고시 — 같은 꼴로 앞에 붙인다. 실패해도 문서 API 쪽은 그대로
+    try:
+        rp = get(trw.PI_API, headers={"User-Agent": trw.UA, "Accept": "application/json"}, timeout=TIMEOUT)
+        pis = (rp.json().get("results") or []) if rp.status_code == 200 else []
+        if rp.status_code != 200:
+            check["piError"] = f"HTTP {rp.status_code}"
+    except Exception as e:  # noqa: BLE001
+        pis, check["piError"] = [], type(e).__name__
+    known_nos = {d["document_number"] for d in docs}
+    pi_docs = [{"document_number": x["document_number"], "publication_date": x.get("publication_date"), "title": x.get("toc_doc") or x.get("title") or "",
+                "html_url": x.get("html_url") or "", "raw_text_url": x.get("raw_text_url"), "pi": True}
+               for x in pis if isinstance(x, dict) and x.get("document_number") and x["document_number"] not in known_nos and x.get("raw_text_url")
+               and "federal-trade-commission" in {a.get("slug") for a in x.get("agencies") or [] if isinstance(a, dict)}
+               and re.search(r"Early\s+Termination", f"{x.get('toc_doc') or ''} {x.get('title') or ''}", re.I)]
+    docs = pi_docs + docs
+    check["pi"] = len(pi_docs)
     first = not seen_all.get("ftc")           # 고시를 하나도 못 읽은 실행(12-08 첫 실행 — 거래 줄 0) 뒤에도 첫 실행으로 센다
     seen = set(seen_all.get("ftc") or [])
     check["listed"] = len(docs)
@@ -406,7 +426,7 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
         rg = ET_RANGE.search(text)
         span = f"{rg.group(3)}-{rg.group(1)}-{rg.group(2)}~{rg.group(6)}-{rg.group(4)}-{rg.group(5)}" if rg else ""
         if pub >= str(check.get("lastPub") or ""):
-            check.update(lastDoc=d["document_number"], lastPub=pub, span=span, rows=len(rows))
+            check.update(lastDoc=d["document_number"], lastPub=pub, span=span, rows=len(rows), lastPi=bool(d.get("pi")))
         for row in rows:
             company = beat_of(row["parties"])
             if not company:
@@ -419,6 +439,7 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
             rec = {"id": nid, "kind": "approval", "label": "미 FTC HSR 조기 종결", "country": "미국", "authority": FTC_AUTH, "company": company,
                    "title": row["parties"][:300], "parties": row["parties"], "decided": row["granted"], "posted": pub, "published": pub,
                    "notice": d["document_number"], "span": span, "url": d.get("html_url") or "", "list": "https://www.federalregister.gov/",
+                   **({"pi": True} if d.get("pi") else {}),
                    "matchedBy": "거래 당사자", "tier": "C" if company in RELATED else "A", "firstSeen": stamp, "lastSeen": stamp}
             recent = bool(pub) and pub >= fresh_from
             if first and not recent:
@@ -430,7 +451,7 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
                 continue
             events.append({"id": nid, "kind": "미국 HSR 조기 종결(FTC 월간 고시)", "tier": rec["tier"], "company": company, "country": "미국",
                            "date": pub, "detectedAt": stamp, "url": rec["url"],
-                           "text": f"미 FTC HSR 대기 기간 조기 종결 {row['granted'] or '날짜 미기재'}(연방관보 {pub} 월간 고시 {d['document_number']}, 거래번호 {row['no']})"
+                           "text": f"미 FTC HSR 대기 기간 조기 종결 {row['granted'] or '날짜 미기재'}(연방관보 {pub}{' 게재 예정 — 사전 공개본' if d.get('pi') else ''} 월간 고시 {d['document_number']}, 거래번호 {row['no']})"
                                    f" · 당사자 「{row['parties'][:240]}」"
                                    " · 미국 경쟁 당국 신고 대기 끝(거래 완료 아님 — 인수 대상·금액은 회사 확인)"})
             have.add(nid)
@@ -439,7 +460,7 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
     if not check.get("lastDoc") and seen_all.get("ftcLast"):
         check.update(seen_all["ftcLast"])
     elif check.get("lastDoc"):
-        seen_all["ftcLast"] = {k: check[k] for k in ("lastDoc", "lastPub", "span", "rows") if k in check}
+        seen_all["ftcLast"] = {k: check[k] for k in ("lastDoc", "lastPub", "span", "rows", "lastPi") if k in check}
     seen_all["ftc"] = sorted(seen)[-SEEN_MAX:]
     return check
 

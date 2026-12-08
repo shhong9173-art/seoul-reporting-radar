@@ -106,7 +106,7 @@ FR_DOCS = [{"document_number": "2026-23714", "publication_date": "2026-11-20",
             "html_url": "https://www.federalregister.gov/documents/2026/11/12/2026-23000/x", "raw_text_url": "https://www.federalregister.gov/documents/full_text/text/2026/11/12/2026-23000.txt"}]
 
 
-def fake(bj=BJ, sn=SN, fail=(), samr=None, cci_last=723, cci_titles=None, cci_status=None, fr_docs=None, fr_texts=None, fr_status=200):
+def fake(bj=BJ, sn=SN, fail=(), samr=None, cci_last=723, cci_titles=None, cci_status=None, fr_docs=None, fr_texts=None, fr_status=200, pi=None):
     calls = []
     samr = front(A1, A2) if samr is None else samr
     titles = CCI_TITLES if cci_titles is None else cci_titles
@@ -119,6 +119,12 @@ def fake(bj=BJ, sn=SN, fail=(), samr=None, cci_last=723, cci_titles=None, cci_st
             raise type("ConnectionError", (Exception,), {})("x")
         if url == "https://www.federalregister.gov/api/v1/documents.json":
             return JR(fr_status, {"results": docs})
+        if url == "https://www.federalregister.gov/api/v1/public-inspection-documents/current.json":
+            return JR(200, {"results": pi or []})
+        if url.startswith("https://public-inspection.federalregister.gov/"):
+            no = url.rsplit("/", 1)[1].split(".")[0]
+            body = texts.get(no, "")
+            return R(text=body, content=body.encode("utf-8"))
         if url.startswith("https://www.govinfo.gov/content/pkg/FR-"):
             no = url.rsplit("/", 1)[1][:-4]
             d = next((x for x in docs if x["document_number"] == no), None)
@@ -335,6 +341,36 @@ class Ftc(unittest.TestCase):
         # 새 고시가 없으면 마지막 고시 정보를 그대로 보인다
         doc3 = w.run(NOW + dt.timedelta(hours=12), doc2, get=get2, sleep=lambda s: None)
         self.assertEqual((doc3["checks"][4]["read"], doc3["checks"][4]["lastDoc"], doc3["checks"][4]["span"]), (0, "2026-25500", "2026-11-01~2026-11-30"))
+
+
+class FtcPublicInspection(unittest.TestCase):
+    def test_public_inspection_notice_is_read_the_night_before(self):
+        # 12-08: 글로벌이코노믹이 관보 게재(20:00 KST) 전 17:13 KST에 조기 종결 기사를 썼다 — 전날 22:45 KST 사전 공개본
+        get, _ = fake()
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        pi = [{"document_number": "2026-25600", "publication_date": "2026-12-09", "filed_at": "2026-12-08T08:45:00-05:00",
+               "toc_doc": "Granting of Requests for Early Termination of the Waiting Period under the Premerger Notification Rules",
+               "agencies": [{"slug": "federal-trade-commission", "name": "Federal Trade Commission"}],
+               "raw_text_url": "https://public-inspection.federalregister.gov/2026-25600.txt", "html_url": "https://www.federalregister.gov/public-inspection/2026-25600/x"},
+              {"document_number": "2026-25601", "publication_date": "2026-12-09", "toc_doc": "Agency Information Collection Activities",
+               "agencies": [{"slug": "federal-trade-commission"}], "raw_text_url": "https://public-inspection.federalregister.gov/2026-25601.txt"}]
+        texts = {"2026-25600": "Early Terminations Granted\n11/01/2026 through 11/30/2026\n11/24/2026\n20270400 G LG Chem, Ltd.; Example Cathode LLC; LG Chem, Ltd.\n",
+                 "2026-23714": OCT}
+        get2, calls2 = fake(pi=pi, fr_texts=texts)
+        doc2 = w.run(NOW + dt.timedelta(hours=10), doc, get=get2, sleep=lambda s: None)
+        new = [e for e in doc2["events"] if e["detectedAt"] == doc2["generatedAt"] and e["id"].startswith("cnm:ftc:")]
+        self.assertEqual([(e["id"], e["company"], e["date"]) for e in new], [("cnm:ftc:20270400", "LG화학", "2026-12-09")])
+        self.assertIn("(연방관보 2026-12-09 게재 예정 — 사전 공개본 월간 고시 2026-25600, 거래번호 20270400)", new[0]["text"])
+        ftc = doc2["checks"][4]
+        self.assertEqual((ftc["pi"], ftc["lastDoc"], ftc["lastPi"]), (1, "2026-25600", True))
+        self.assertFalse(any("2026-25601" in u for u in calls2))                       # 다른 FTC 고시는 안 연다
+        # 다음 날 게재되면 문서 API에 같은 번호 — 다시 읽지 않는다
+        pub = {**FR_DOCS[0], "document_number": "2026-25600", "publication_date": "2026-12-09",
+               "raw_text_url": "https://www.federalregister.gov/documents/full_text/text/2026/12/09/2026-25600.txt"}
+        get3, calls3 = fake(fr_docs=[pub] + FR_DOCS, fr_texts=texts)
+        doc3 = w.run(NOW + dt.timedelta(days=1), doc2, get=get3, sleep=lambda s: None)
+        self.assertFalse(any("2026-25600" in u for u in calls3 if "api/v1" not in u))
+        self.assertEqual(doc3["checks"][4]["read"], 0)
 
 
 if __name__ == "__main__":
