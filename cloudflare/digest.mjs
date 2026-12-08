@@ -2825,8 +2825,12 @@ function health(ctx, docs) {
     // 11-17 기자 결정('전부 추천대로'): EDIS 첨부 본문 토큰 만료 7일 전부터 한 줄. 고장이 아니다 — 만료돼도 목록·제목·당사자는 계속 읽는다(11-15 기자: 필요할 때만 갱신)
     const exp = Date.parse(d.edis?.tokenExpires ?? '');
     if (w.feed === 'trade-remedy' && Number.isFinite(exp) && !d.edis?.tokenNote) {
-      const left = Math.ceil((exp - ctx.now.getTime()) / 86400000);
-      if (left <= 7) (left > 2 ? low : lines).push(`- ${w.label}: 미국 ITC 문서(EDIS) 첨부 본문 토큰 ${left > 0 ? `만료 D-${left}(${String(d.edis.tokenExpires).slice(0, 10)})` : '만료'} — 만료돼도 목록·제목·당사자는 계속 읽는다. 337 본문이 필요하면 EDIS에서 새로 받아 EDIS_API_TOKEN 비밀값을 바꾼다`);
+      // 12-08: D-day는 한국 날짜 차이로 — 12-08 11:47 화면에 12-13 만료가 'D-6'으로 떴다(남은 시간을 올림해 하루가 더 붙음). 날짜도 한국 날짜로
+      const kstDay = (ms) => Math.floor((ms + 9 * 3600000) / 86400000);
+      const left = kstDay(exp) - kstDay(ctx.now.getTime());
+      const kst = new Date(exp + 9 * 3600000).toISOString();
+      const state = exp <= ctx.now.getTime() ? '만료' : left > 0 ? `만료 D-${left}(${kst.slice(0, 10)})` : `오늘 ${kst.slice(11, 16)} KST 만료`;
+      if (left <= 7) (left > 2 ? low : lines).push(`- ${w.label}: 미국 ITC 문서(EDIS) 첨부 본문 토큰 ${state} — 만료돼도 목록·제목·당사자는 계속 읽는다. 337 본문이 필요하면 EDIS에서 새로 받아 EDIS_API_TOKEN 비밀값을 바꾼다`);
     }
   }
   return [...lines, ...low, ...info];

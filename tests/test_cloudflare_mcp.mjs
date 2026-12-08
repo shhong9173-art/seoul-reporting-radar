@@ -9370,6 +9370,13 @@ test('EDIS 첨부 본문 토큰: 만료 7일 전부터 수집 상태에 한 줄(
   await post('trade-remedy', { ...base, edis: { ...base.edis, tokenExpires: exp(1) } });   // D-1부터는 앞에
   const t2 = (await call('radar_today', {}, opts)).text;
   assert.ok(t2.indexOf('첨부 본문 토큰 만료 D-1') < t2.indexOf('해외 파트너 공시: 일부 실패'));
+  // 12-08: D-day는 한국 날짜 차이 — 남은 시간이 5일 반이어도 날짜가 5일 뒤면 D-5(예전엔 올림해 D-6), 날짜는 한국 날짜
+  const kstMidnight = Date.parse(new Date(NOW.getTime() + 9 * 3600000).toISOString().slice(0, 10) + 'T00:00:00+09:00');
+  await post('trade-remedy', { ...base, edis: { ...base.edis, tokenExpires: new Date(kstMidnight + 5 * 86400000 + 23 * 3600000).toISOString() } });
+  const kd = new Date(kstMidnight + 5 * 86400000 + 9 * 3600000).toISOString().slice(0, 10);
+  assert.match((await call('radar_today', {}, opts)).text, new RegExp(`첨부 본문 토큰 만료 D-5\\(${kd}\\)`));
+  await post('trade-remedy', { ...base, edis: { ...base.edis, tokenExpires: new Date(kstMidnight + 23 * 3600000 + 30 * 60000).toISOString() } });
+  assert.match((await call('radar_today', {}, opts)).text, /첨부 본문 토큰 오늘 23:30 KST 만료/);
 });
 
 test('예약 작업 저장본(11-18): 저장본 없음·진행 중 멈춤을 radar_today·radar_health(기자 전용) 맨 위에 — 11-19 아침 발제는 기자가 지워 목록에서 뺌', async () => {
