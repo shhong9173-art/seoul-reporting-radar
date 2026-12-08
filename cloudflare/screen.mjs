@@ -91,7 +91,8 @@ export const FEEDS = {
 // 11-30 브라질 경제부(MDIC) 무역구제 조사 목록: GitHub에서 ConnectionError(탐침) — 같은 중계로
 // 12-06 조지아 대기 허가 발급 목록(air.gaepd.org, 조지아 환경보호국): GitHub에서 여섯 번 중 세 번 ConnectTimeout — 직접 실패 때만 중계
 // 12-07 중국 상무부 무역구제조사국(trb.mofcom.gov.cn): GitHub에서 robots.txt가 ConnectionError(11-30 탐침·12-07 첫 실행), 첫 화면은 열림 — 직접 연결 실패 때만
-export const RELAY_HOSTS = new Set(['www.industry.gov.au', 'www.dgtr.gov.in', 'www.gov.br', 'air.gaepd.org', 'trb.mofcom.gov.cn']);
+// 12-08 튀르키예 코자엘리 환경도시부 지방청(kocaeli.csb.gov.tr, ÇED 공고)·충칭 시장감독국(scjgj.cq.gov.cn, 기업결합 간이 사건 공시): GitHub에서 연결 실패 — 탐침(relay_probe.py)
+export const RELAY_HOSTS = new Set(['www.industry.gov.au', 'www.dgtr.gov.in', 'www.gov.br', 'air.gaepd.org', 'trb.mofcom.gov.cn', 'kocaeli.csb.gov.tr', 'scjgj.cq.gov.cn']);
 const RELAY_MAX = 3_000_000;
 const RELAY_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',

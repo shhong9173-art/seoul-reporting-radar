@@ -1,0 +1,33 @@
+name: Relay Reachability Probe (Kocaeli EIA, Chongqing merger notices)
+# GitHub에서 연결이 안 되는 공식 화면 두 곳(튀르키예 코자엘리 ÇED 공고 · 충칭 시장감독국 기업결합 간이 사건 공시)을 직접 한 번 → 연결 실패면 Worker 중계로(12-08)
+# robots.txt부터 같은 길로 읽고 막으면 멈춘다. GET만. 로그는 길·상태·크기·건수·글자 가린 HTML 꼴만, 저장 안 함
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/relay_probe.py'
+      - 'tests/test_relay_probe.py'
+      - '.github/workflows/relay-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: relay-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test probe
+        run: |
+          pip install -q requests
+          python -m unittest discover -s tests -p 'test_relay_probe.py' -v
+      - name: Probe through direct GET, then the Worker relay on connection failure
+        env:
+          MCP_ACCESS_TOKEN: ${{ secrets.MCP_ACCESS_TOKEN }}
+        run: python scripts/relay_probe.py
