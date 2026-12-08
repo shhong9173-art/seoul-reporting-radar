@@ -464,6 +464,45 @@ class Itc(unittest.TestCase):
 
 
 
+
+class SlowCourtListener(unittest.TestCase):
+    """12-08: CourtListener 검색이 느린 날(12-03 질의 2/7, 12-07 22:50 4/8 — 전부 ReadTimeout) 30초 쉬고 90초 기다려 한 번만 다시, 실행 전체 세 번까지."""
+    def test_timeout_then_ok_waits_longer_once(self):
+        seen, waits = [], []
+
+        def get(url, params=None, headers=None, timeout=None):
+            seen.append(timeout)
+            if len(seen) == 1:
+                raise type("ReadTimeout", (Exception,), {})("slow")
+            return R(body={"results": [], "next": None})
+        b = w.Budget(10)
+        rows, err, complete = w.cl_search('"Hyundai"', "2026-11-01", "t", b, get=get, sleep=waits.append)
+        self.assertEqual((rows, err, complete, seen, b.slowed, b.left), ([], None, True, [40, 90], 1, 8))
+        self.assertIn(30.0, waits)
+
+    def test_second_timeout_fails_and_run_cap(self):
+        def get(url, params=None, headers=None, timeout=None):
+            raise type("ReadTimeout", (Exception,), {})("slow")
+        b = w.Budget(30)
+        errs = [w.cl_search('"X"', "2026-11-01", "t", b, get=get, sleep=lambda s: None)[1] for _ in range(4)]
+        self.assertEqual(errs, ["ReadTimeout(한 번 더 90초 기다려도)"] * 3 + ["ReadTimeout"])   # 네 번째부터는 다시 안 함
+        self.assertEqual((b.slowed, b.left), (3, 30 - 7))
+        # HTTP 오류·JSON 아님은 다시 하지 않는다(시간 초과·연결 오류만)
+        b2 = w.Budget(5)
+        self.assertEqual(w.cl_search('"X"', "2026-11-01", "t", b2, get=lambda *a, **k: R(500, {}), sleep=lambda s: None)[1], "HTTP 500")
+        self.assertEqual((b2.slowed, b2.left), (0, 4))
+
+    def test_cl_call_retries_connection_error_once(self):
+        n = []
+
+        def get(url, params=None, headers=None, timeout=None):
+            n.append(timeout)
+            if len(n) == 1:
+                raise type("ConnectionError", (Exception,), {})("reset")
+            return R(body={"plain_text": "ok"})
+        body, err = w.cl_call(w.CL_BASE + "/opinions/1/", "t", w.Budget(5), get=get, sleep=lambda s: None)
+        self.assertEqual((body, err, n), ({"plain_text": "ok"}, None, [40, 90]))
+
 def bk(did, name, docs, parties=(), court="deb", chapter="11", date="2026-10-22"):
     # v4 search type=r with highlight=on: nested recap_documents carry <mark> in snippet/description (12-07)
     x = case(did, name, list(parties), date=date, court=court)
