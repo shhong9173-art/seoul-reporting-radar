@@ -390,17 +390,49 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   return out;
 }
 
+// 해외 기업결합 심사(overseas_merger_watch.py, 12-08): 중국 지방 시장감독국(베이징·산시 — 총국 위임 간이 사건) 공시 목록에서 사건 이름에
+// 출입처(중국어·영문 표기)가 나온 사건. 심사 전 10일 공고(의견 마감 = 공시일+10일) — 승인·거래 완료가 아니다.
+export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = null, all = false) {
+  const head = '[해외 기업결합 심사 · 중국 지방 시장감독국 간이 사건 공시(베이징·산시 — 심사 전 10일 공고)]';
+  if (!doc) return [`\n${head} 아직 수집 전 — 미확인(평일 12:30·19:30)`];
+  if (doc.broken) return [`\n${head} 저장 결과 형식 오류 — 미확인`];
+  const newIds = new Set((doc.events ?? []).map((e) => e.id));
+  const base = (doc.notices ?? []).filter((x) => (!onlyNew || newIds.has(x.id)) && matches(q, x.company, x.title, x.authority, x.overview, x.country));
+  const rows = base.filter((x) => all || x.tier !== 'C');
+  const out = [`\n${head.slice(0, -1)} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt, 80, true) : ''}] 출입처 사건 ${rows.length}건`];
+  for (const c of doc.checks ?? []) {
+    const err = c.error ? `(${c.error} — 미확인, 0건 아님)` : '';
+    out.push(`   ${String(c.source ?? '').replace(/\(총국[^)]*\)$/, '')}: 원천 ${c.status ?? '?'}${err} · 목록 ${c.listed ?? '?'}줄(첫 쪽) · 새 줄 ${c.new ?? 0} · 출입처 사건 ${c.beat ?? 0} · 사건 화면 읽음 ${c.read ?? 0}`);
+  }
+  for (const x of rows.slice(0, limit)) {
+    const tag = newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : '';
+    out.push(`- ${tag}${x.posted ?? '공시일 미기재'} · ${x.tier} · ${x.company} · ${x.country ?? '중국'} · ${String(x.authority ?? '').replace(/\(총국[^)]*\)$/, '')} 간이 사건 공시 · 「${x.title}」`);
+    out.push(`   의견 마감 ${x.commentUntil ?? '?'}(공시일+10일) · 이름 찾은 곳 ${x.matchedBy ?? '사건 이름'}`);
+    if (x.overview) out.push(`   거래 개요(공시표 원문): 「${String(x.overview).slice(0, 300)}」`);
+    if (x.detailError) out.push(`   사건 화면·공시표 못 읽음(${x.detailError}) — 이름으로만 잡음`);
+    if (x.stale) out.push('   공시 14일 넘어 처음 보인 사건 — 목록에만(레이더에 안 올림)');
+    out.push(`   원문: ${x.url}${x.attachment ? ` · 공시표 ${x.attachment}` : ''}`);
+  }
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
+  if (!rows.length) out.push('조건에 맞는 출입처 사건 없음(목록 첫 쪽만 — 조회 실패는 미확인, 첫 실행은 기준선).');
+  if (!all && base.length > rows.length) out.push(`(관련 기업(C) 사건 ${base.length - rows.length}건 숨김: include_routine=true)`);
+  out.push('   검증 상태: 중국 지방 시장감독국 공개 공시(자동, 목록 사건 이름·공시표 .docx 거래 개요). 간이 사건 공시는 심사 전 공고 — 승인·거래 완료 아님. 지분·금액·거래 구조는 공시표 원문과 회사로 확인. 계열사(포스코인터내셔널·포스코퓨처엠 등)는 출입처가 아니라 뺀다');
+  return out;
+}
+
 export async function partnerFilings(ctx, args) {
   const q = String(args.company ?? '').trim();
   const onlyNewArg = args.only_new === true || args.only_new === 'true';
   const limitArg = clampInt(args.limit, 1, 60, 20);
-  const src = ['ASX', 'HKEX', 'EDGAR', 'NSE', 'EIA'].includes(args.source) ? args.source : null;
+  const src = ['ASX', 'HKEX', 'EDGAR', 'NSE', 'EIA', 'MERGER'].includes(args.source) ? args.source : null;
   const routineArg = args.include_routine === true || args.include_routine === 'true';
   if (src === 'NSE') return textResult(indiaSection(await readFeed(ctx, 'india-filings'), q, onlyNewArg, limitArg, routineArg, ctx).join('\n').trim());
   if (src === 'EIA') return textResult(euSiteSection(await readFeed(ctx, 'eu-site-permits'), q, limitArg, onlyNewArg, ctx, routineArg).join('\n').trim());
+  if (src === 'MERGER') return textResult(mergerSection(await readFeed(ctx, 'overseas-mergers'), q, limitArg, onlyNewArg, ctx, routineArg).join('\n').trim());
   const awards = src ? [] : [...indiaSection(await readFeed(ctx, 'india-filings'), q, onlyNewArg, limitArg, routineArg, ctx),
     ...await awardSection(ctx, q, onlyNewArg, limitArg), ...await registrySection(ctx, q, onlyNewArg, limitArg),
-    ...euSiteSection(await readFeed(ctx, 'eu-site-permits'), q, limitArg, onlyNewArg, ctx, routineArg)];
+    ...euSiteSection(await readFeed(ctx, 'eu-site-permits'), q, limitArg, onlyNewArg, ctx, routineArg),
+    ...mergerSection(await readFeed(ctx, 'overseas-mergers'), q, limitArg, onlyNewArg, ctx, routineArg)];
   const doc = await readFeed(ctx, 'partner-filings');
   if (!doc) return awards.length ? textResult([missing('해외 파트너 공시', '평일 07:00').content[0].text, ...awards].join('\n')) : missing('해외 파트너 공시', '평일 07:00');
   if (doc.broken) return textResult(['저장된 파트너 공시 결과 형식 오류 — 미확인.', ...awards].join('\n'), true);

@@ -1,0 +1,281 @@
+"""해외 기업결합 심사 공개 목록(12-08 새 감시): 중국 시장감독관리총국이 위임한 지방 시장감독국의 간이 사건 공시(经营者集中简易案件公示).
+
+왜: EU 기업결합(M.12449 POSCO/JSW — 11-12 승인)은 이미 본다(eu_trade_defence_watch). 중국은 경쟁 당국이 심사하기 전에 간이 사건을
+10일 공시한다 — 사건 이름(「A公司收购B公司股权案」·「A与B新设合营企业案」)과 공시표(交易概况·당사자 소개)에 한국 회사가 나온다
+(검색으로 본 예: 2026-03 베이징 「合肥芯东进…收购株式会社东进世美肯部分业务案」 — 동진쎄미켐 중국 사업 매각). 거래가 한국에 알려지기 전에
+나올 수 있다.
+
+원천(12-08 탐침 #1572 — GitHub 실행에서 열림, robots.txt 없음(404)):
+- 베이징 시장감독국 목록(15줄·다음 쪽): <li><a href="./YYYYMM/tYYYYMMDD_N.html" title="사건 이름">…</a><span> YYYY-MM-DD</span></li>
+- 산시(陕西) 시장감독국 목록(20줄): <li class="list-item"><a href="./YYYYMM/t….html"><div class="text …">사건 이름</div><div class="time …">날짜</div></a></li>
+충칭(연결 실패)·총국 목록(주소 미확인)·인도 CCI(탐침 중)는 아직 안 읽는다.
+
+- 목록 첫 쪽만 읽는다(공시는 하루 몇 건). 사건 이름에 출입처 이름(중국어·영문)이 있으면 그 사건 화면 → 공시표(.docx면 交易概况 대목)까지.
+  한 실행에 사건 화면 MAX_DETAIL건.
+- 첫 실행은 기준선, 단 공시일이 14일 안이면 새 항목(AGENTS.md). 의견 마감 = 공시일 + 10일(공시 기간).
+- 공개 로그는 건수만(사건 이름·회사 이름은 찍지 않는다). 결과는 기자 전용 저장소(overseas-mergers)로만.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import html as htmllib
+import io
+import re
+import sys
+import time
+import zipfile
+from pathlib import Path
+from urllib.parse import urljoin
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+KST = dt.timezone(dt.timedelta(hours=9))
+SCHEMA = "overseas_mergers/v1"
+UA = {"User-Agent": "Mozilla/5.0 seoul-reporting-radar (newsroom research; merger review notices)"}
+TIMEOUT = 40
+PAUSE = 3.0
+FRESH_DAYS = 14
+COMMENT_DAYS = 10
+MAX_DETAIL = 6
+KEEP_NOTICES = 400
+KEEP_EVENTS_DAYS = 400
+SEEN_MAX = 3000
+
+SOURCES = (
+    # (열쇠, 나라, 기관, 목록 주소)
+    ("bj", "중국", "베이징 시장감독국(총국 위임 간이 사건)", "https://scjgj.beijing.gov.cn/ztzl/gpjzyqjc/jyzjzajgs/jyzjzjyajgs/"),
+    ("sn", "중국", "산시(陕西) 시장감독국(총국 위임 간이 사건)", "https://snamr.shaanxi.gov.cn/sy/ztzl/cjscgpjz/jyzjz/ajgs/jyzjzjyajgs/"),
+)
+
+# 출입처 이름(중국어 표기·영문). 계열사(포스코인터내셔널·포스코퓨처엠·한화 다른 계열 등)는 뺀다. '现代'·'韩华'처럼 혼자 쓰이는 낱말은 쓰지 않는다.
+BEATS = [
+    ("현대차", r"现代汽车|北京现代|Hyundai\s+Motor"),
+    ("기아", r"起亚|\bKia\s+(?:Corporation|Motors)\b"),
+    ("현대모비스", r"摩比斯|\bMobis\b"),
+    ("현대위아", r"现代威亚|Hyundai\s+WIA"),
+    ("HL만도", r"HL万都|万都(?:汽车|株式会社|移动|（|\()|\bMando\b"),
+    ("한국타이어", r"韩泰轮胎|Hankook\s+Tire"),   # '韩泰'만은 지주사(한국앤컴퍼니) 쪽일 수 있어 뺀다
+    ("넥센타이어", r"耐克森轮胎|Nexen\s+Tire"),
+    ("금호타이어", r"锦湖轮胎|Kumho\s+Tire"),
+    ("금호석유화학", r"锦湖石油化学|锦湖石化|Kumho\s+Petrochemical"),
+    ("포스코", r"浦项(?!国际|未来|化学|建设|DX|E&C)|\bPOSCO\b(?!\s*(?:International|Future|E&C|DX))"),
+    ("현대제철", r"现代制铁|现代钢铁|Hyundai\s+Steel"),
+    ("세아제강", r"世亚制钢|SeAH\s+Steel"),
+    ("동국씨엠", r"东国CM|Dongkuk\s+CM"),
+    ("동국제강", r"东国制钢|Dongkuk\s+Steel"),
+    ("고려아연", r"高丽亚铅|Korea\s+Zinc"),
+    ("LS전선", r"LS电缆|LS电线|LS\s+Cable"),
+    ("LS일렉트릭", r"LS电气|LS产电|LS\s+Electric"),
+    ("HD현대일렉트릭", r"HD现代电气|HD\s+Hyundai\s+Electric"),   # '现代电气'만은 중국 회사 이름에 흔하다
+    ("두산에너빌리티", r"斗山能源|斗山重工|Doosan\s+(?:Enerbility|Heavy)"),
+    ("대한전선", r"大韩电线|Taihan"),
+    ("한화솔루션", r"韩华思路信|韩华解决方案|韩华新能源|韩华Q\s?CELLS|Hanwha\s+(?:Solutions|Q\s?CELLS)"),
+    ("OCI", r"OCI株式会社|OCI\s+(?:Holdings|Company)"),
+    ("LG화학", r"LG化学|乐金化学|LG\s+Chem\b"),
+    ("롯데케미칼", r"乐天化学|Lotte\s+Chemical"),
+    ("SK이노베이션", r"SK创新|SK\s+Innovation"),
+    ("GS칼텍스", r"GS加德士|GS\s+Caltex"),
+    ("S-OIL", r"S-OIL|S-Oil"),
+    ("HD현대오일뱅크", r"现代炼油|Hyundai\s+Oilbank"),
+    ("DL케미칼", r"DL化学|DL\s+Chemical|科腾聚合物|科腾化学|\bKraton\b"),   # 미국 자회사 크레이튼(科腾) — '科腾'만은 흔하다
+    ("태광", r"太光产业|Taekwang"),
+    ("KG스틸", r"KG钢铁|KG东部|KG\s+Steel"),
+    ("KG모빌리티", r"KG移动|双龙汽车|KG\s+Mobility"),
+    ("효성중공업(관련)", r"晓星重工|Hyosung\s+Heavy"),
+]
+BEAT_RX = [(name, re.compile(rx, re.I)) for name, rx in BEATS]
+RELATED = {"효성중공업(관련)"}
+ITEM = re.compile(r"<li\b[\s\S]*?</li>", re.I)
+HREF = re.compile(r"""href=["'](\./(\d{6})/t(\d{8})_(\d+)\.html?)["']""", re.I)
+TITLE_ATTR = re.compile(r"""\btitle=["']([^"']+)["']""", re.I)
+DATE = re.compile(r"\b(20\d{2})-(\d{2})-(\d{2})\b")
+ATTACH = re.compile(r"""href=["']([^"']+\.(?:docx|doc|pdf|wps))["']""", re.I)
+RULES = [
+    "중국 간이 사건 공시는 경쟁 당국이 심사하기 전 10일 공고다 — 승인·거래 완료가 아니다(공시 뒤 심사·승인).",
+    "사건 이름·공시표는 신고한 회사가 쓴 글이다. 지분율·금액·거래 구조는 공시표 원문과 회사로 확인한다.",
+    "출입처 이름은 사건 이름(중국어·영문)에서 찾는다. 계열사(포스코인터내셔널·포스코퓨처엠 등)는 출입처가 아니다.",
+    "목록 첫 쪽만 읽는다 — 조회 실패·못 읽은 쪽은 0건이 아니라 미확인.",
+]
+
+
+def beat_of(text):
+    for name, rx in BEAT_RX:
+        if rx.search(text or ""):
+            return name
+    return None
+
+
+def plain(s):
+    return re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", s or ""))).strip()
+
+
+def list_items(page):
+    """목록 HTML → [{tid, href, title, posted}]. 줄마다 사건 화면 주소(./YYYYMM/tYYYYMMDD_N.html)·이름(title 속성 또는 글자)·날짜."""
+    out, seen = [], set()
+    for block in ITEM.findall(page or ""):
+        m = HREF.search(block)
+        if not m:
+            continue
+        tid = f"{m.group(3)}_{m.group(4)}"
+        if tid in seen:
+            continue
+        seen.add(tid)
+        t = TITLE_ATTR.search(block)
+        title = htmllib.unescape(t.group(1)).strip() if t else ""
+        text = plain(block)
+        d = DATE.search(text)
+        if not title:
+            title = DATE.sub("", text).strip()
+        posted = f"{d.group(1)}-{d.group(2)}-{d.group(3)}" if d else f"{m.group(3)[:4]}-{m.group(3)[4:6]}-{m.group(3)[6:]}"
+        out.append({"tid": tid, "href": m.group(1), "title": title[:300], "posted": posted})
+    return out
+
+
+def docx_text(content):
+    """공시표 .docx → 글(문단마다 줄바꿈). 표준 라이브러리(zipfile)만."""
+    with zipfile.ZipFile(io.BytesIO(content)) as z:
+        xml = z.read("word/document.xml").decode("utf-8", "replace")
+    xml = re.sub(r"</w:p>", "\n", xml)
+    return htmllib.unescape(re.sub(r"<[^>]+>", "", xml))
+
+
+def overview(text):
+    """공시표 글 → 交易概况(거래 개요) 대목(400자)."""
+    m = re.search(r"交易概况[^\n]*\n?([\s\S]{0,700}?)(?:参与集中的经营者简介|简易案件理由|$)", text or "")
+    return re.sub(r"\s+", " ", m.group(1)).strip()[:400] if m else ""
+
+
+def detail(get, sleep, url):
+    """사건 화면 → (첨부 주소, 交易概况, 오류)."""
+    sleep(PAUSE)
+    try:
+        r = get(url, headers=UA, timeout=TIMEOUT)
+    except Exception as e:  # noqa: BLE001
+        return None, "", type(e).__name__
+    if r.status_code != 200:
+        return None, "", f"HTTP {r.status_code}"
+    a = ATTACH.search(r.text or "")
+    if not a:
+        return None, "", None
+    att = urljoin(url, a.group(1))
+    if not att.lower().endswith(".docx"):
+        return att, "", None
+    sleep(PAUSE)
+    try:
+        rr = get(att, headers=UA, timeout=TIMEOUT)
+        if rr.status_code != 200:
+            return att, "", f"공시표 HTTP {rr.status_code}"
+        return att, overview(docx_text(rr.content)), None
+    except Exception as e:  # noqa: BLE001
+        return att, "", f"공시표 {type(e).__name__}"
+
+
+def run(now, previous=None, *, get=None, sleep=time.sleep):
+    if get is None:
+        import requests
+        get = requests.get
+    prev = previous or {}
+    stamp = now.isoformat(timespec="seconds")
+    fresh_from = (now.date() - dt.timedelta(days=FRESH_DAYS)).isoformat()
+    seen_all = dict(prev.get("seen") or {})
+    known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and x.get("id")}
+    events = [e for e in prev.get("events") or [] if isinstance(e, dict)]
+    have = {e.get("id") for e in events}
+    checks, budget = [], MAX_DETAIL
+    for i, (key, country, authority, url) in enumerate(SOURCES):
+        if i:
+            sleep(PAUSE)
+        check = {"source": authority, "key": key, "status": "ok", "listed": 0, "new": 0, "beat": 0, "read": 0}
+        try:
+            r = get(url, headers=UA, timeout=TIMEOUT)
+            if r.status_code != 200:
+                raise RuntimeError(f"HTTP {r.status_code}")
+            items = list_items(r.text)
+            if not items:
+                raise RuntimeError("목록 0줄 — 화면 꼴 바뀜일 수 있음")
+        except Exception as e:  # noqa: BLE001
+            check.update(status="failed", error=str(e) if isinstance(e, RuntimeError) else type(e).__name__)
+            checks.append(check)
+            continue
+        first = key not in seen_all
+        seen = set(seen_all.get(key) or [])
+        check["listed"] = len(items)
+        for x in items:
+            nid = f"cnm:{key}:{x['tid']}"
+            if x["tid"] not in seen:
+                check["new"] += 1
+            seen.add(x["tid"])
+            company = beat_of(x["title"])
+            if not company:
+                continue
+            check["beat"] += 1
+            if nid in known:
+                known[nid]["lastSeen"] = stamp
+                continue
+            deadline = (dt.date.fromisoformat(x["posted"]) + dt.timedelta(days=COMMENT_DAYS)).isoformat()
+            rec = {"id": nid, "country": country, "authority": authority, "company": company, "title": x["title"], "posted": x["posted"],
+                   "commentUntil": deadline, "url": urljoin(url, x["href"]), "list": url, "matchedBy": "사건 이름",
+                   "tier": "C" if company in RELATED else "A", "firstSeen": stamp, "lastSeen": stamp}
+            recent = x["posted"] >= fresh_from
+            if first and not recent:
+                rec["baseline"] = True
+            elif not recent:
+                rec["stale"] = True
+            if budget > 0 and not rec.get("baseline"):
+                budget -= 1
+                att, summ, err = detail(get, sleep, rec["url"])
+                check["read"] += 1
+                if att:
+                    rec["attachment"] = att
+                if summ:
+                    rec["overview"] = summ
+                if err:
+                    rec["detailError"] = err
+            known[nid] = rec
+            if rec.get("baseline") or rec.get("stale") or nid in have:
+                continue
+            events.append({"id": nid, "kind": "중국 기업결합 간이 사건 공시(심사 전)", "tier": rec["tier"], "company": company, "country": country,
+                           "date": x["posted"], "detectedAt": stamp, "url": rec["url"],
+                           "text": f"{authority} 공시 {x['posted']}(의견 마감 {deadline}) · 사건 「{x['title']}」"
+                                   + (f" · 거래 개요 「{rec['overview'][:240]}」" if rec.get("overview") else "")
+                                   + " · 중국 경쟁 당국 간이 사건 공시(심사 전 공고 — 승인·거래 완료 아님, 지분·금액·구조는 공시표·회사 확인)"})
+            have.add(nid)
+        seen_all[key] = sorted(seen)[-SEEN_MAX:]
+        checks.append(check)
+    status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "ok"
+    keep_from = (now - dt.timedelta(days=KEEP_EVENTS_DAYS)).isoformat()
+    notices = sorted(known.values(), key=lambda x: (x.get("posted") or "", x.get("firstSeen") or ""), reverse=True)[:KEEP_NOTICES]
+    events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
+    return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": seen_all, "notices": notices, "events": events,
+            "sources": [{"key": k, "country": c, "authority": a, "url": u} for k, c, a, u in SOURCES], "rules": RULES}
+
+
+def main():
+    import os
+    import private_store
+    now = dt.datetime.now(KST)
+    token = os.environ.get("MCP_ACCESS_TOKEN", "").strip()
+    previous = None
+    if token:
+        try:
+            previous = private_store.get("overseas-mergers", token)
+        except private_store.StoreError as e:
+            print(f"::warning title=overseas-mergers-state::이전 상태 조회 실패({e}) — 이번 실행은 기준선")
+    doc = run(now, previous)
+    new = [e for e in doc["events"] if e.get("detectedAt") == doc["generatedAt"]]
+    parts = [f"{c['source'].replace('(총국 위임 간이 사건)', '')} {c['status']} 목록 {c['listed']}줄 · 새 줄 {c['new']} · 출입처 {c['beat']} · 공시표 읽음 {c['read']}"
+             + (f" · {c['error']}" if c.get("error") else "") for c in doc["checks"]]
+    print(f"::notice title=overseas-mergers::상태 {doc['status']} · 이번 새 이벤트 {len(new)} · " + " / ".join(parts))
+    if not token:
+        print("::warning title=overseas-mergers-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
+        return
+    if doc["status"] == "failed" and not previous:
+        sys.exit("해외 기업결합 목록 조회 실패 — 저장하지 않음(0건 아님)")
+    status = private_store.put("overseas-mergers", doc, token)
+    print(f"::notice title=overseas-mergers-push::기자 전용 저장소 전송 HTTP {status}")
+    if status != 200:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

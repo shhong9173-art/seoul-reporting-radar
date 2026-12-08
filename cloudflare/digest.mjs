@@ -92,6 +92,8 @@ export const WATCHES = [
   // 유럽 공장 환경영향평가(eu_site_permit_watch.py, 12-07): 슬로바키아 질리나 지방청 EIA 게시 목록 — 기아·현대모비스 슬로바키아 공장의 주민 알림·변경 신고 A, 선별 절차 결론·이의 B, 본문 언급 C.
   // 2판(12-07): 체코 환경영향평가 정보시스템 최근 변경 — 현대차 체코·현대모비스·넥센타이어·현대제철 체코·두산스코다파워 신청 사업의 단계(신고서 공개 A, 결론·평가서·최종 의견 B)
   { feed: 'eu-site-permits', label: '해외 공장 환경영향평가', tool: 'partner_filings', schedule: '화~토 07:00', staleHours: 80 },
+  // 해외 기업결합 심사(overseas_merger_watch.py, 12-08): 중국 지방 시장감독국(베이징·산시) 간이 사건 공시 — 심사 전 10일 공고, 사건 이름에 출입처
+  { feed: 'overseas-mergers', label: '해외 기업결합 심사', tool: 'partner_filings', schedule: '평일 12:30·19:30', staleHours: 80 },
   { feed: 'kr-local', label: '지자체 고시·공고', tool: 'kr_official', schedule: '평일 06:30·16:20' },
   { feed: 'kr-workforce', label: '사업장 인력(국민연금)', tool: 'kr_official', schedule: '평일 15:50', staleHours: 80 },
   { feed: 'kr-stacks', label: '굴뚝 측정(공장 가동 신호)', tool: 'kr_official', schedule: '3시간마다', staleHours: 12 },
@@ -1948,6 +1950,14 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const land = e.country ?? '슬로바키아';
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['eu-site-permits'], { kind: e.kind ?? '해외 공장 환경영향평가', id: e.id, date: e.date || e.detectedAt, company: e.company,
       fact: e.text, url: e.url, check: e.tier === 'C' ? undefined : hint(e.company, [land, '공장'], ['공장'], [land]) });
+  }
+
+  // 해외 기업결합 심사(12-08): 중국 간이 사건 공시(심사 전 공고) — 출입처가 사건 이름에 나온 것 A(관련 기업 C). 보도 대조는 회사 + 중국(필수)·
+  // 합작·인수·지분·매각 중 하나(기사는 「포스코, 中 ○○와 합작법인」·「LG화학 중국 법인 지분 매각」처럼 쓴다)
+  for (const e of docs['overseas-mergers']?.events ?? []) {
+    if (!recent(e.detectedAt)) continue;
+    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['overseas-mergers'], { kind: e.kind ?? '해외 기업결합 심사', id: e.id, date: e.date || e.detectedAt, company: e.company,
+      fact: e.text, url: e.url, check: e.tier === 'C' ? undefined : hint(e.company, [e.country ?? '중국', '합작'], [], [e.country ?? '중국'], [], ['합작', '인수', '지분', '매각']) });
   }
 
   // 노르웨이 국부펀드(NBIM) 의결권(12-01): 등급은 수집기. 보도 대조는 회사 + 국부펀드·노르웨이(기사는 '노르웨이 국부펀드, ○○ 이사 선임 반대')

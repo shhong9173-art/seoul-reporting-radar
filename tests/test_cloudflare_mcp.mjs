@@ -3192,7 +3192,7 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(minor.text, /「\(연간단가\)고효율주상변압기,50KVA\(광유\)-2,338대-0\d\(일반\)」 외 같은 공고 2건\(합계 약 149억원\) · 추정가격 약 50억원/);
   assert.equal((minor.text.match(/고효율주상변압기/g) ?? []).length, 1);  // three lots, one line
   assert.match(minor.text, /나라장터 물품 계약: 엘에스전선 주식회사 · 「다목적 방사광가속기 관급자재\(전력케이블 부속재\)」[\s\S]*앞서 낙찰로 잡힌 공고\(R26BK01\)의 계약/);
-  assert.match(r.text, /기자 전용 감시 48개/);
+  assert.match(r.text, /기자 전용 감시 49개/);
   assert.deepEqual(dueAt(new Date('2026-10-26T23:30:00Z')), ['kr-signals.yml', 'kipris-patent-hunt.yml']);  // Tue 08:30 KST
   assert.deepEqual(dueAt(new Date('2026-10-27T06:20:00Z')), ['kr-signals.yml', 'kr-stacks.yml']);  // Tue 15:20 KST
 });
@@ -3672,7 +3672,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   assert.equal(g.length, 2);
   assert.deepEqual([g[0].tier, g[0].titleNew, g[0].classes, g[0].applicationNumber, g[0].moreNumbers], ['B', true, ['03', '12', '24'], '50223372', ['50223371', '50223373']]);
   const r = await call('radar_today', {}, opts);
-  assert.match(r.text, /기자 전용 감시 48개/);
+  assert.match(r.text, /기자 전용 감시 49개/);
   assert.match(r.text, /- 상표 출원: 대기 1곳\(제공기관 응답 22 뒤 72시간 대기\) — 해당 부분 0건은 미확인/);
   assert.doesNotMatch(r.text, /상표 출원: [^\n]*시간 전 결과/);
   const b = r.text.split('[B · ')[1].split('[C · ')[0];
@@ -3775,7 +3775,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   }
   const list = await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env });
   assert.ok(list.body.result.tools.some((x) => x.name === 'trademarks'));
-  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 48개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 해외 공장 환경영향평가, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
+  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 49개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 해외 공장 환경영향평가, 해외 기업결합 심사, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'trademarks'));  // private only
 });
 
@@ -5345,6 +5345,43 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-site-permits', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(later) }), env, {})).status, 200);
   assert.match((await call('partner_filings', { source: 'EIA' }, opts)).text, / {3}체코: 원천 ok · 최근 변경 20건\(2쪽\) · 새 변경 12 · 상세 읽음 12 · 다음 실행으로 넘김 2 · 아직 못 읽은 변경 2건\(다음 실행에\) · 앞 실행이 넘긴 변경 되찾기\(끝 쪽까지 읽음\)\n/);
   assert.match((await call('partner_filings', { source: 'EIA', company: 'Nošovice' }, opts)).text, /출입처 공고 1건[\s\S]*MSK2510/);   // 마을 이름으로도 좁힌다
+});
+
+test('해외 기업결합 심사(overseas-mergers, 12-08): 중국 지방 시장감독국 간이 사건 공시 — 사건 이름 출입처 A, 의견 마감·거래 개요, source=MERGER, 보도 대조 낱말', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const url = 'https://scjgj.beijing.gov.cn/ztzl/gpjzyqjc/jyzjzajgs/jyzjzjyajgs/202612/t20261204_4967499.html';
+  const text = '베이징 시장감독국(총국 위임 간이 사건) 공시 2026-12-04(의견 마감 2026-12-14) · 사건 「浦项控股株式会社与某钢铁有限公司新设合营企业案」 · 거래 개요 「浦项控股株式会社与某钢铁有限公司签署协议，拟在江苏省设立合营企业」 · 중국 경쟁 당국 간이 사건 공시(심사 전 공고 — 승인·거래 완료 아님, 지분·금액·구조는 공시표·회사 확인)';
+  const notices = [
+    { id: 'cnm:bj:20261204_4967499', country: '중국', authority: '베이징 시장감독국(총국 위임 간이 사건)', company: '포스코', title: '浦项控股株式会社与某钢铁有限公司新设合营企业案',
+      posted: '2026-12-04', commentUntil: '2026-12-14', url, attachment: url.replace('t20261204_4967499.html', 'P020261204123456.docx'), matchedBy: '사건 이름', tier: 'A',
+      overview: '浦项控股株式会社与某钢铁有限公司签署协议，拟在江苏省设立合营企业，双方各持股50%。', firstSeen: now },
+    { id: 'cnm:bj:20261110_4960001', country: '중국', authority: '베이징 시장감독국(총국 위임 간이 사건)', company: 'LG화학', title: 'LG化学株式会社收购某材料公司股权案',
+      posted: '2026-11-10', commentUntil: '2026-11-20', url: url.replace('4967499', '4960001'), matchedBy: '사건 이름', tier: 'A', baseline: true, firstSeen: now },
+    { id: 'cnm:sn:20261201_3700000', country: '중국', authority: '산시(陕西) 시장감독국(총국 위임 간이 사건)', company: '효성중공업(관련)', title: '晓星重工业株式会社收购某公司股权案',
+      posted: '2026-12-01', commentUntil: '2026-12-11', url: 'https://snamr.shaanxi.gov.cn/sy/ztzl/cjscgpjz/jyzjz/ajgs/jyzjzjyajgs/202612/t20261201_3700000.html', matchedBy: '사건 이름', tier: 'C', firstSeen: now }];
+  const doc = { schema: 'overseas_mergers/v1', generatedAt: now, status: 'ok', seen: {}, notices, rules: [],
+    checks: [{ source: '베이징 시장감독국(총국 위임 간이 사건)', key: 'bj', status: 'ok', listed: 15, new: 15, beat: 2, read: 1 },
+      { source: '산시(陕西) 시장감독국(총국 위임 간이 사건)', key: 'sn', status: 'failed', error: 'ConnectionError', listed: 0, new: 0, beat: 0, read: 0 }],
+    events: [{ id: 'cnm:bj:20261204_4967499', kind: '중국 기업결합 간이 사건 공시(심사 전)', tier: 'A', company: '포스코', country: '중국', date: '2026-12-04', detectedAt: now, url, text },
+      { id: 'cnm:sn:20261201_3700000', kind: '중국 기업결합 간이 사건 공시(심사 전)', tier: 'C', company: '효성중공업(관련)', country: '중국', date: '2026-12-01', detectedAt: now, url: notices[2].url, text: '관련 기업' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/overseas-mergers', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('radar_today', {}, opts);
+  assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /해외 기업결합 심사 · 포스코\n   베이징 시장감독국\(총국 위임 간이 사건\) 공시 2026-12-04\(의견 마감 2026-12-14\) · 사건 「浦项控股株式会社与某钢铁有限公司新设合营企业案」/);
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const chk = radar.items.find((x) => x.id === 'cnm:bj:20261204_4967499').check;
+  assert.deepEqual([chk.who, chk.terms, chk.must, chk.either], ['포스코', ['중국', '합작'], ['중국'], ['합작', '인수', '지분', '매각']]);
+  assert.equal(radar.items.find((x) => x.id === 'cnm:sn:20261201_3700000')?.check, undefined);   // 관련 기업(C)은 보도 대조 안 함
+  const p = (await call('partner_filings', { source: 'MERGER' }, opts)).text;
+  assert.match(p, /\[해외 기업결합 심사 · 중국 지방 시장감독국 간이 사건 공시\(베이징·산시 — 심사 전 10일 공고\) · 확인 [^\]]+\] 출입처 사건 2건\n {3}베이징 시장감독국: 원천 ok · 목록 15줄\(첫 쪽\) · 새 줄 15 · 출입처 사건 2 · 사건 화면 읽음 1\n {3}산시\(陕西\) 시장감독국: 원천 failed\(ConnectionError — 미확인, 0건 아님\)/);
+  assert.match(p, /- \[신규\] 2026-12-04 · A · 포스코 · 중국 · 베이징 시장감독국 간이 사건 공시 · 「浦项控股株式会社与某钢铁有限公司新设合营企业案」\n {3}의견 마감 2026-12-14\(공시일\+10일\) · 이름 찾은 곳 사건 이름\n {3}거래 개요\(공시표 원문\): 「浦项控股株式会社与某钢铁有限公司签署协议[^」]*」\n {3}원문: https:\/\/scjgj\.beijing\.gov\.cn\/[^ ]+t20261204_4967499\.html · 공시표 https:\/\/scjgj\.beijing\.gov\.cn\/[^ ]+\.docx/);
+  assert.match(p, /- \[기준선\] 2026-11-10 · A · LG화학 · 중국/);
+  assert.match(p, /\(관련 기업\(C\) 사건 1건 숨김: include_routine=true\)/);
+  assert.doesNotMatch(p, /晓星/);
+  assert.match((await call('partner_filings', { source: 'MERGER', include_routine: true }, opts)).text, /- \[신규\] 2026-12-01 · C · 효성중공업\(관련\) · 중국/);
+  assert.match((await call('partner_filings', {}, opts)).text, /\[해외 기업결합 심사 · /);     // source 없이도 붙는다
+  assert.equal(watchByPrefix('cnm:bj:20261204_4967499'), '해외 기업결합 심사');
 });
 
 test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕시코 환경부 주간 관보 — 신청인 칸 포스코 A·결정 B·사업 설명 언급 C 숨김, 관보 번호·보도 대조 낱말', async () => {
