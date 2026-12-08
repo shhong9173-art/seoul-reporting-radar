@@ -19,6 +19,24 @@ PAGE = ('<form name="f" method="post" action="/nportal/buySupprt/psPopupLocalCar
         '<table><tr><th>차종</th></tr><tr><td>아이오닉 5</td></tr><tr><td>EV3</td></tr><tr><td>합계</td></tr></table>')
 
 
+class EvProbeScriptPaths(unittest.TestCase):
+    def test_do_paths_in_script_strings(self):
+        """12-08 1차: href에 buySupprt 링크가 없고 메뉴가 자바스크립트 문자열에 있을 때 — 경로만 모아 차종·가격 화면 최대 3개."""
+        lines, got = [], []
+        main = ("<script>var menu=[{u:'/nportal/buySupprt/initPsLocalCarPirceAction.do'},{u:'/nportal/main/initNotice.do'},"
+                "{u:'/nportal/buySupprt/initSubsidyPaymentCheckAction.do'}];</script><a onclick=\"go('/nportal/chargerPrice/list.do')\">x</a>")
+
+        def get(url, headers=None, timeout=None):
+            got.append(url)
+            if url.endswith("robots.txt"):
+                return R(404)
+            return R(200, main if url == p.START else PAGE)
+        rep = p.probe(get=get, out=lines.append, clock=iter(range(100)).__next__, sleep=lambda s: None)
+        self.assertEqual([u.rsplit("/", 1)[1] for u in rep["links"]], ["initPsLocalCarPirceAction.do", "list.do"])
+        self.assertTrue(any(".do 경로 /nportal/buySupprt/initSubsidyPaymentCheckAction.do" in x for x in lines))
+        self.assertFalse(any("initNotice" in x for x in lines))
+
+
 class EvProbe(unittest.TestCase):
     def test_menu_links_and_shapes_counts_only(self):
         lines, got = [], []

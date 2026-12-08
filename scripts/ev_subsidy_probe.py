@@ -24,6 +24,11 @@ TIMEOUT = 40
 PAUSE = 3.0
 MAX_PAGES = 4
 LINK = re.compile(r"""href=["']([^"'#]*buySupprt[^"'#]*)["']""", re.I)
+# 12-08 1차(#1570 push): 첫 화면 200(47만 자)·robots 허용인데 href의 buySupprt 링크 0 — 메뉴가 자바스크립트 문자열(onclick·메뉴 배열)에 있을 수 있다.
+# 2차: 첫 화면 어디에든 적힌 '/nportal/….do' 경로를 모아 보조금·차종·가격 낱말이 든 것만 찍고(경로만), 차종·가격 화면으로 보이는 것 최대 3개를 GET
+DO_PATH = re.compile(r"/nportal/[A-Za-z0-9_/]+\.do")
+WANT = re.compile(r"buy|supprt|subsid|price|pirce|car|model|psLocal", re.I)
+PRICE = re.compile(r"pirce|price|carmodel|model", re.I)
 FORM = re.compile(r"<form\b([^>]*)>", re.I)
 ATTR = lambda name: re.compile(rf"""\b{name}\s*=\s*["']([^"']*)["']""", re.I)
 MODEL = re.compile(r"EV\d?|일렉트릭|아이오닉|IONIQ|넥쏘|Model\s?[3Y]|전기", re.I)
@@ -79,7 +84,16 @@ def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep):
         u = urljoin(START, href)
         if urlparse(u).netloc.endswith("ev.or.kr") and u not in links:
             links.append(u)
-    out(f"::notice title=ev-subsidy-probe::첫 화면 HTTP {r.status_code}({round(clock() - t1, 1)}초, {len(html)}자) · 보조금 메뉴 링크 {len(links)}개")
+    paths = list(dict.fromkeys(DO_PATH.findall(html)))
+    wanted = [x for x in paths if WANT.search(x)]
+    out(f"::notice title=ev-subsidy-probe::첫 화면 HTTP {r.status_code}({round(clock() - t1, 1)}초, {len(html)}자) · 보조금 메뉴 링크 {len(links)}개"
+        f" · 화면 안 .do 경로 {len(paths)}개(보조금·차종·가격 낱말 {len(wanted)}개)")
+    for x in wanted[:30]:
+        out(f"::notice title=ev-subsidy-probe::.do 경로 {x}")
+    for x in [x for x in wanted if PRICE.search(x)][:3]:
+        u = urljoin(START, x)
+        if u not in links:
+            links.append(u)
     for u in links[:12]:
         out(f"::notice title=ev-subsidy-probe::메뉴 링크 {urlparse(u).path}{'?' + urlparse(u).query if urlparse(u).query else ''}")
     rep["links"] = links
