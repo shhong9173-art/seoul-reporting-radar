@@ -19,26 +19,30 @@ LIST = ('<ul><li><a href="./202612/t20261205_1.html" title="浦项与某公司�
 
 
 class MergerProbe(unittest.TestCase):
-    def test_samr_menu_links_then_lists_counts_only(self):
+    def test_ajgs_columns_lists_and_table_shape_counts_only(self):
         lines, got = [], []
+        fldes = ('<li><a href="/fldes/ajgs/wtjjz/art/2026/art_1.html" title="2026年11月23日—11月29日 无条件批准经营者集中案件列表">x</a></li>'
+                 '<a href="/fldes/ajgs/jyajgs/">简易案件公示</a><a href="/fldes/ajgs/wtjjz/">无条件批准</a><a href="/fldes/sjdt/x.html">新闻</a>')
+        col = '<ul><li><a href="/fldes/ajgs/wtjjz/art/2026/art_9.html" title="2026年11月23日—11月29日 列表">x</a><span>2026-12-01</span></li></ul>'
+        art = ('<table><tr><th>序号</th><th>案件名称</th><th>参与集中的经营者</th><th>审结时间</th></tr>'
+               '<tr><td>1</td><td>浦项控股株式会社收购某公司股权案</td><td>浦项控股株式会社、某公司</td><td>2026-11-25</td></tr></table>')
 
         def get(url, headers=None, timeout=None):
             got.append(url)
             if url.endswith("robots.txt"):
                 return R(404)
-            if url in p.SAMR_PAGES:
-                return R(200, HOME)
-            return R(200, LIST)
-        rep = p.probe(get=get, out=lines.append, clock=iter(range(1000)).__next__, sleep=lambda s: None)
-        self.assertIn("https://www.samr.gov.cn/fldes/ajgs/", got)
-        self.assertIn(p.CCI_ORDERS, got)
-        self.assertNotIn("https://example.com/x", got)          # 다른 호스트 링크는 열지 않는다
-        lst = next(v for k, v in rep.items() if k.startswith("중국 총국 반독점 2국 화면 링크 1"))
-        self.assertEqual((lst["items"], lst["dated"], lst["beatLines"], lst["nextPage"]), (3, 2, 1, True))
+            if url == p.SAMR_PAGES[0]:
+                return R(200, fldes)
+            if url.endswith("/fldes/ajgs/wtjjz/") or url.endswith("/fldes/ajgs/jyajgs/"):
+                return R(200, col)
+            return R(200, art)
+        p.probe(get=get, out=lines.append, clock=iter(range(1000)).__next__, sleep=lambda s: None)
         joined = "\n".join(lines)
-        self.assertNotIn("浦项", joined)                          # 이름은 찍지 않는다(글자 가림)
-        self.assertIn("2026-12-05", joined)                       # 숫자(날짜 꼴)는 남긴다
-        self.assertEqual(sum(1 for u in got if u.endswith("robots.txt")), 3)   # 총국·업무 시스템·인도
+        self.assertIn("사건 공시 칸 2개 · ['wtjjz', 'jyajgs']", joined)
+        self.assertIn("https://www.samr.gov.cn/fldes/ajgs/wtjjz/art/2026/art_9.html", got)
+        self.assertIn("표 줄 2 · 앞 줄 칸 수 [4, 4] · 출입처 이름 든 줄 1", joined)
+        self.assertNotIn("浦项", joined)        # 글자 가림
+        self.assertIn("2026-11-25", joined)
 
     def test_robots_block_skips_host(self):
         got = []
