@@ -69,7 +69,8 @@ GROUPS = [
                     "Doosan Enerbility", "Hanwha Q Cells", "Qcells", "Mission Solar", "GS Caltex", "Hyosung HICO", "Iljin Electric"]),
     # 11-01 기자 명시: 석유화학·정유. 따로 묶어 LG Chem 배터리 상해 소송(다수, 제조물책임 C)이 위 묶음의 쪽수를 밀어내지 않게 한다.
     # 'S-Oil'만 쓰면 낱말이 쪼개져(s oil) 엉뚱한 사건이 쏟아질 수 있어 법인명으로 찾는다.
-    ("석유화학·정유", ["LG Chem", "Lotte Chemical", "Kumho Petrochemical", "S-Oil Corporation", "SK Innovation", "Hyundai Oilbank"]),
+    ("석유화학·정유", ["LG Chem", "Lotte Chemical", "Kumho Petrochemical", "S-Oil Corporation", "SK Innovation", "Hyundai Oilbank",
+                   "Kraton Corporation", "Kraton Polymers", "Kraton Chemical"]),   # 12-08 DL케미칼 미국 자회사(지분 100%)
 ]
 # (출입처, 당사자 판정 정규식). 계열사·약어 오인을 막기 위해 당사자 이름으로 확인한다.
 PARTIES = [
@@ -87,6 +88,7 @@ PARTIES = [
     ("일진전기(관련)", r"Iljin Electric"),
     ("LG화학", r"\bLG Chem\b"), ("롯데케미칼", r"Lotte Chemical"), ("금호석유화학", r"Kumho Petrochemical"), ("S-OIL", r"\bS-Oil\b"),
     ("HD현대오일뱅크", r"Hyundai Oil ?bank"), ("SK이노베이션", r"\bSK Innovation"),
+    ("DL케미칼(자회사)", r"\bKraton\b"),   # 12-08 DL케미칼 미국 자회사 크레이튼(지분 100%)
 ]
 # 12-07 AGENTS.md(뒤늦게 처음 읽은 항목도 자기 날짜가 14일 안일 때만 새 항목): 45일 다시 읽기(#1515)가 10-23 접수 사건을 12-07에
 # 처음 읽어 오늘의 레이더 A로 올렸다. 앞 실행 기록이 있는데 처음 본 사건의 접수일이 14일보다 오래됐으면 기준선(화면에만).
@@ -154,7 +156,7 @@ BK_NAMES = [
     ("OCI", r"Mission Solar|\bOCI (?:Energy|Solar|Holdings|Company|Co\b)"), ("GS칼텍스", r"GS Caltex"),
     ("효성중공업(관련)", r"Hyosung HICO|Hyosung Heavy"), ("일진전기(관련)", r"Iljin Electric"),
     ("LG화학", r"\bLG Chem\b"), ("롯데케미칼", r"Lotte Chemical"), ("금호석유화학", r"Kumho Petrochemical"), ("S-OIL", r"\bS-Oil\b"),
-    ("HD현대오일뱅크", r"Hyundai Oil ?bank"), ("SK이노베이션", r"\bSK Innovation"),
+    ("HD현대오일뱅크", r"Hyundai Oil ?bank"), ("SK이노베이션", r"\bSK Innovation"), ("DL케미칼(자회사)", r"\bKraton\b"),
 ]
 MARK = re.compile(r"</?mark>", re.I)
 ADVERSARY = re.compile(r"\sv\.?\s|\svs\.?\s", re.I)

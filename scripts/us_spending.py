@@ -23,7 +23,7 @@ AWARD_PAGE = "https://www.usaspending.gov/award/{gid}"
 UA = {"User-Agent": "seoul-reporting-radar (newsroom research; USAspending public API)", "Content-Type": "application/json"}
 TERMS = ["HYUNDAI", "KIA", "MOBIS", "MANDO", "HANKOOK", "NEXEN", "KUMHO", "POSCO", "SEAH", "DONGKUK", "KOREA ZINC", "CRUCIBLE METALS",
          "LS CABLE", "LS ELECTRIC", "GREENLINK", "SUPERIOR ESSEX", "TAIHAN", "DOOSAN", "HANWHA", "QCELLS", "MISSION SOLAR", "OCI ENERGY",
-         "HYOSUNG", "LG CHEM", "LOTTE CHEM"]
+         "HYOSUNG", "LG CHEM", "LOTTE CHEM", "KRATON"]   # 12-08 DL케미칼 미국 자회사 크레이튼
 GROUPS = (("계약", ["A", "B", "C", "D"]), ("보조금", ["02", "03", "04", "05"]), ("대출", ["07", "08"]))
 FIELDS = ["Award ID", "Mod", "Recipient Name", "Action Date", "Transaction Amount", "Transaction Description", "Awarding Agency",
           "Awarding Sub Agency", "Award Type", "generated_internal_id"]

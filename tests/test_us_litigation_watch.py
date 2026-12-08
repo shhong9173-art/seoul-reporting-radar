@@ -465,6 +465,14 @@ class Itc(unittest.TestCase):
 
 
 
+class KratonParty(unittest.TestCase):
+    """12-08: DL케미칼 미국 자회사 크레이튼 — 석유화학·정유 묶음 질의 낱말과 당사자 판정(파산 법원 사건명 피고 쪽 포함)."""
+    def test_kraton_is_dl_chemical_subsidiary(self):
+        self.assertIn("Kraton Corporation", dict(w.GROUPS)["석유화학·정유"])
+        self.assertEqual([c for c, rx in w.PARTIES if __import__("re").search(rx, "Kraton Polymers U.S. LLC", __import__("re").I)], ["DL케미칼(자회사)"])
+        self.assertEqual([c for c, rx in w.BK_NAMES if __import__("re").search(rx, "Kraton Chemical, LLC", __import__("re").I)], ["DL케미칼(자회사)"])
+
+
 class SlowCourtListener(unittest.TestCase):
     """12-08: CourtListener 검색이 느린 날(12-03 질의 2/7, 12-07 22:50 4/8 — 전부 ReadTimeout) 30초 쉬고 90초 기다려 한 번만 다시, 실행 전체 세 번까지."""
     def test_timeout_then_ok_waits_longer_once(self):
