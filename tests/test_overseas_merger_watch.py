@@ -272,6 +272,33 @@ class Cci(unittest.TestCase):
 
 
 class Ftc(unittest.TestCase):
+    def test_gpo_table_layout(self):
+        # 12-08 첫 실행(#1591)에서 '거래 줄 0' — govinfo 공식판은 표를 글자로 그린다(거래번호 뒤 점선, 당사자는 들여쓴 다음 줄, 날짜 줄 위아래 줄표)
+        gpo_text = ("------------------------------------------------------------------------\n"
+                    "                       Early Terminations Granted\n"
+                    "                   10/01/2026 through 10/31/2026\n"
+                    "------------------------------------------------------------------------\n"
+                    "                               10/01/2026\n"
+                    "------------------------------------------------------------------------\n"
+                    "20262000..................  G              Altaris Health Partners VI,\n"
+                    "                                            L.P.; ABRY Heritage Partners,\n"
+                    "                                            L.P.; Altaris Health Partners\n"
+                    "                                            VI, L.P.\n"
+                    "20262401..................  G              Steel Partners Fund L.P.; Target\n"
+                    "                                            Steel Inc.; POSCO Holdings Inc.\n"
+                    "------------------------------------------------------------------------\n"
+                    "                               10/05/2026\n"
+                    "------------------------------------------------------------------------\n"
+                    "20262276..................  G              Susan Y. Kim; Amkor Technology,\n"
+                    "                                            Inc.; Susan Y. Kim\n"
+                    "------------------------------------------------------------------------\n"
+                    "\nFOR FURTHER INFORMATION CONTACT: Theresa Kingsberry\n")
+        rows = w.et_rows(gpo_text)
+        self.assertEqual([(r["no"], r["granted"]) for r in rows], [("20262000", "2026-10-01"), ("20262401", "2026-10-01"), ("20262276", "2026-10-05")])
+        self.assertEqual(rows[0]["parties"], "Altaris Health Partners VI, L.P.; ABRY Heritage Partners, L.P.; Altaris Health Partners VI, L.P.")
+        self.assertEqual(w.beat_of(rows[1]["parties"]), "포스코")
+        self.assertEqual(rows[2]["parties"], "Susan Y. Kim; Amkor Technology, Inc.; Susan Y. Kim")
+
     def test_rows_dates_and_wrapped_lines(self):
         rows = w.et_rows(OCT + "\nFOR FURTHER INFORMATION CONTACT: x\n")
         self.assertEqual([(r["no"], r["granted"]) for r in rows], [("20270052", "2026-10-01"), ("20262400", "2026-10-15"), ("20262401", "2026-10-15")])
@@ -289,6 +316,12 @@ class Ftc(unittest.TestCase):
         self.assertFalse([e for e in doc["events"] if e["id"].startswith("cnm:ftc:")])
         self.assertIn("https://www.govinfo.gov/content/pkg/FR-2026-11-20/html/2026-23714.htm", calls)              # 본문은 govinfo 공식판부터
         self.assertFalse(any("2026-23000" in u for u in calls))                                                  # 제목이 다른 고시는 안 연다
+        # 고시를 하나도 못 읽은 실행 뒤(seen ftc = [])에도 다음 실행은 첫 실행 — 오래된 줄은 기준선
+        broken, _ = fake(fr_texts={"2026-23714": "꼴이 바뀐 본문\n"})
+        d0 = w.run(NOW, None, get=broken, sleep=lambda s: None)
+        self.assertEqual((d0["checks"][4]["status"], d0["seen"]["ftc"]), ("partial", []))
+        d1 = w.run(NOW + dt.timedelta(hours=1), d0, get=get, sleep=lambda s: None)
+        self.assertTrue({x["id"]: x for x in d1["notices"]}["cnm:ftc:20262400"]["baseline"])
         # 다음 달 고시(게재가 14일 안): 새 항목 — 날짜는 게재일, 조기 종결일은 본문 날짜
         nov = {"document_number": "2026-25500", "publication_date": "2026-12-07", "title": FR_DOCS[0]["title"],
                "html_url": "https://www.federalregister.gov/documents/2026/12/07/2026-25500/granting",

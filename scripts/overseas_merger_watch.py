@@ -78,7 +78,9 @@ DMY = re.compile(r"\b(\d{2})/(\d{2})/(20\d{2})\b")
 FTC_AUTH = "미국 연방거래위원회(FTC, HSR 조기 종결 월간 고시)"
 FTC_DOCS = 3
 FTC_TITLE = re.compile(r"Early\s+Termination\s+of\s+the\s+Waiting\s+Period", re.I)
-ET_LINE = re.compile(r"^\s*(\d{8})\s+G\s+(\S.*?)\s*$")
+# 12-08 첫 실행(#1591): govinfo 공식판은 표를 글자로 그린다 — '20262000..................  G              Altaris Health Partners VI,'처럼
+# 거래번호 뒤 점선, 당사자는 들여쓴 다음 줄들로 이어지고, 날짜 줄은 가운데 정렬·위아래 줄표(-----). 점선을 몰라 고시 3개가 '거래 줄 0'이었다
+ET_LINE = re.compile(r"^\s*(\d{8})[.\s]*?\s+G\s+(\S.*?)\s*$")
 MDY_LINE = re.compile(r"^\s*(\d{2})/(\d{2})/(20\d{2})\s*$")
 ET_RANGE = re.compile(r"(\d{2})/(\d{2})/(20\d{2})\s+through\s+(\d{2})/(\d{2})/(20\d{2})", re.I)
 ET_STOP = re.compile(r"^\s*(?:FOR FURTHER|By direction|\[FR Doc|BILLING CODE|Billing Code|SUPPLEMENTARY|Federal Trade Commission\s*$|\[\[Page)", re.I)
@@ -221,7 +223,7 @@ def samr_weekly(get, sleep, seen_all, known, events, have, fresh_from, stamp):
     except Exception as e:  # noqa: BLE001
         check.update(status="failed", error=str(e) if isinstance(e, RuntimeError) else type(e).__name__)
         return check
-    first = "samr" not in seen_all
+    first = not seen_all.get("samr")          # 주간 글을 하나도 못 읽은 실행 뒤에도 첫 실행으로 센다
     seen = set(seen_all.get("samr") or [])
     check["listed"] = len(arts)
     errors = []
@@ -385,7 +387,7 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
     except Exception as e:  # noqa: BLE001
         check.update(status="failed", error=str(e) if isinstance(e, RuntimeError) else type(e).__name__)
         return check
-    first = "ftc" not in seen_all
+    first = not seen_all.get("ftc")           # 고시를 하나도 못 읽은 실행(12-08 첫 실행 — 거래 줄 0) 뒤에도 첫 실행으로 센다
     seen = set(seen_all.get("ftc") or [])
     check["listed"] = len(docs)
     errors = []
