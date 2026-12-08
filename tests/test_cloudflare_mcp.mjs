@@ -2889,7 +2889,8 @@ test('Cloudflare cron asks GitHub to run each watch at its KST weekday slot and 
   assert.equal(nextSlot(new Date('2026-10-30T13:25:00Z')), '10-30 22:30 worker-smoke.yml');  // Fri 22:25 KST → 22:30 운영 점검(11-14, 매일 일곱 번)
   for (const t of ['09:20', '11:20', '13:20', '14:20', '16:40', '20:50']) assert.ok(dueAt(new Date(`2026-11-21T${t}:00Z`)).includes('uk-trade-notices.yml'), t);  // 토·일도(매일) 18:20·20:20·22:20·23:20·01:40·05:50 KST
   assert.equal(nextSlot(new Date('2026-10-30T13:35:00Z')), '10-30 23:00 trade-remedy.yml');  // Fri 22:35 KST → 23:00 무역구제 저녁 칸(11-15, 미국 관보 사전 공개 직후)
-  assert.equal(nextSlot(new Date('2026-10-30T14:05:00Z')), '10-30 23:20 us-ustr.yml,uk-trade-notices.yml');  // Fri 23:05 KST → 23:20(11-15: USTR 의견서 밤 실행)
+  assert.equal(nextSlot(new Date('2026-10-30T14:05:00Z')), '10-30 23:10 overseas-mergers.yml');  // Fri 23:05 KST → 23:10(12-08: FTC 조기 종결 사전 공개본)
+  assert.equal(nextSlot(new Date('2026-10-30T14:15:00Z')), '10-30 23:20 us-ustr.yml,uk-trade-notices.yml');  // Fri 23:15 KST → 23:20(11-15: USTR 의견서 밤 실행)
   assert.ok(dueAt(new Date('2026-11-16T14:20:00Z')).includes('us-ustr.yml'));               // Mon 23:20 KST — 23:43 알림 전
   assert.ok(dueAt(new Date('2026-11-21T00:20:00Z')).includes('us-ustr.yml'));               // Sat 09:20 KST — 금요일 밤(미국 금요일) 게시분
   assert.ok(!dueAt(new Date('2026-11-21T14:20:00Z')).includes('us-ustr.yml'));              // Sat 23:20 KST는 아니다
@@ -4258,6 +4259,9 @@ test('press check is dispatched after the morning watches and after the evening 
   // 12-08 미국 소송 낮 재시도 칸(평일 13:50 KST — 아침 결과가 정상이면 스크립트가 건너뜀)
   assert.ok(dueAt(new Date('2026-11-02T04:50:00Z')).includes('us-litigation.yml'));     // Mon 13:50 KST
   assert.ok(!dueAt(new Date('2026-11-07T04:50:00Z')).includes('us-litigation.yml'));    // Sat 13:50 KST
+  // 12-08 해외 기업결합 심사 밤 칸(평일 23:10 KST — 미국 FTC 조기 종결 고시 사전 공개본 22:45 KST 뒤)
+  assert.ok(dueAt(new Date('2026-11-02T14:10:00Z')).includes('overseas-mergers.yml'));  // Mon 23:10 KST
+  assert.ok(!dueAt(new Date('2026-11-07T14:10:00Z')).includes('overseas-mergers.yml')); // Sat 23:10 KST
   assert.deepEqual(dueAt(new Date('2026-11-02T22:10:00Z')), ['scoop-screen.yml', 'trademark-watch.yml']);   // Tue 07:10 KST — 월요일에 실패·대기한 회사만(스크립트가 판단)
   assert.deepEqual(dueAt(new Date('2026-11-06T22:10:00Z')), []);                                            // Sat 07:10 KST
   assert.deepEqual(dueAt(new Date('2026-10-31T22:10:00Z')), []);                                            // Sun 07:10 KST
@@ -5426,6 +5430,9 @@ test('해외 기업결합 심사(overseas-mergers, 12-08): 중국 지방 시장�
   assert.doesNotMatch(p, /현대차[^\n]*\n {3}의견 마감/);   // 승인 줄엔 의견 마감이 없다
   assert.match(p, /\n {3}인도 경쟁위원회\(CCI\) 승인 보도자료: 원천 ok · 이번에 읽은 보도자료 33건 · 마지막 번호 723\(2026-12-02\) · 출입처 사건 2\n/);
   assert.match(p, /\n {3}미국 FTC HSR 조기 종결\(연방관보 월간 고시\): 원천 ok · 최근 고시 1개 · 이번에 새로 읽은 고시 1 · 마지막 고시 2026-25500\(2026-12-07 게재, 2026-11-01~2026-11-30 조기 종결분 211건\) · 출입처 사건 1\n/);
+  const { mergerSection } = await import('../cloudflare/overseas.mjs');
+  assert.match(mergerSection({ ...doc, checks: [{ key: 'ftc', status: 'ok', listed: 6, read: 1, beat: 0, lastDoc: '2026-25600', lastPub: '2026-12-09', lastPi: true, span: '2026-11-01~2026-11-30', rows: 70, pi: 1 }] }).join('\n'),
+    /마지막 고시 2026-25600\(2026-12-09 게재 예정 — 사전 공개본, 2026-11-01~2026-11-30 조기 종결분 70건\) · 출입처 사건 0 · 사전 공개본 1건/);
   assert.match(p, /- 2026-11-20 · A · 고려아연 · 미국 · 미 FTC HSR 조기 종결 · 「Example Holdings LLC; Korea Zinc Company, Ltd\.; Example Holdings LLC」\n {3}연방관보 게재 2026-12-07\(2026-25500, 2026-11-01~2026-11-30 조기 종결분\) · 이름 찾은 곳 거래 당사자\n/);
   assert.match(p, /- 2026-12-02 · A · 현대차 · 인도 · 경쟁위원회\(CCI\) 승인 보도자료 · 「CCI approves acquisition of the business undertaking of a tooling company by Hyundai Motor India Limited」\n {3}이름 찾은 곳 보도자료 제목\n {3}원문: https:\/\/www\.cci\.gov\.in\/combination\/press-release\/details\/722\/0/);
   assert.match(p, /- \[신규\] 2026-12-04 · A · 포스코 · 중국 · 베이징 시장감독국 간이 사건 공시 · 「浦项控股株式会社与某钢铁有限公司新设合营企业案」\n {3}의견 마감 2026-12-14\(공시일\+10일\) · 이름 찾은 곳 사건 이름\n {3}거래 개요\(공시표 원문\): 「浦项控股株式会社与某钢铁有限公司签署协议[^」]*」\n {3}원문: https:\/\/scjgj\.beijing\.gov\.cn\/[^ ]+t20261204_4967499\.html · 공시표 https:\/\/scjgj\.beijing\.gov\.cn\/[^ ]+\.docx/);

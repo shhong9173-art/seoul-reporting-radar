@@ -394,7 +394,7 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
 // 출입처(중국어·영문 표기)가 나온 사건. 심사 전 10일 공고(의견 마감 = 공시일+10일) — 승인·거래 완료가 아니다.
 export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = null, all = false) {
   const head = '[해외 기업결합 심사 · 중국 지방 시장감독국 간이 사건 공시(베이징·산시 — 심사 전 10일 공고) · 중국 시장감독관리총국 무조건 승인 주간 목록 · 인도 경쟁위원회(CCI) 승인 보도자료 · 미국 FTC HSR 조기 종결(연방관보 월간)]';
-  if (!doc) return [`\n${head} 아직 수집 전 — 미확인(평일 12:30·19:30)`];
+  if (!doc) return [`\n${head} 아직 수집 전 — 미확인(평일 12:30·19:30·23:10)`];
   if (doc.broken) return [`\n${head} 저장 결과 형식 오류 — 미확인`];
   const newIds = new Set((doc.events ?? []).map((e) => e.id));
   const base = (doc.notices ?? []).filter((x) => (!onlyNew || newIds.has(x.id)) && matches(q, x.company, x.title, x.authority, x.overview, x.country));
@@ -412,7 +412,8 @@ export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
     } else if (c.key === 'ftc') {
       // 12-08 미국 FTC HSR 조기 종결 월간 고시(연방관보 — 다음 달 20일 무렵 게재): 마지막으로 읽은 고시·게재일·조기 종결 기간
       out.push(`   미국 FTC HSR 조기 종결(연방관보 월간 고시): 원천 ${c.status ?? '?'}${err} · 최근 고시 ${c.listed ?? '?'}개 · 이번에 새로 읽은 고시 ${c.read ?? 0}`
-        + `${c.lastDoc ? ` · 마지막 고시 ${c.lastDoc}(${c.lastPub ?? '?'} 게재${c.span ? `, ${c.span} 조기 종결분 ${c.rows ?? '?'}건` : ''})` : ''} · 출입처 사건 ${c.beat ?? 0}`);
+        + `${c.lastDoc ? ` · 마지막 고시 ${c.lastDoc}(${c.lastPub ?? '?'} 게재${c.lastPi ? ' 예정 — 사전 공개본' : ''}${c.span ? `, ${c.span} 조기 종결분 ${c.rows ?? '?'}건` : ''})` : ''} · 출입처 사건 ${c.beat ?? 0}`
+        + `${c.pi ? ` · 사전 공개본 ${c.pi}건` : ''}${c.piError ? ` · 사전 공개본 못 읽음(${c.piError})` : ''}`);
     } else out.push(`   ${String(c.source ?? '').replace(/\(총국[^)]*\)$/, '')}: 원천 ${c.status ?? '?'}${err} · 목록 ${c.listed ?? '?'}줄(첫 쪽) · 새 줄 ${c.new ?? 0} · 출입처 사건 ${c.beat ?? 0} · 사건 화면 읽음 ${c.read ?? 0}`);
   }
   for (const x of rows.slice(0, limit)) {
@@ -420,7 +421,7 @@ export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
     if (x.kind === 'approval') {
       out.push(`- ${tag}${x.decided || '승인일 미기재'} · ${x.tier} · ${x.company} · ${x.country ?? '중국'} · ${x.label ?? '시장감독관리총국 무조건 승인'} · 「${x.title}」`);
       out.push(`   ${x.parties && x.parties !== x.title ? `참여 기업 「${String(x.parties).slice(0, 200)}」 · ` : ''}${x.week ? `주간 목록 「${x.week}」 · ` : ''}`
-        + `${x.published ? `연방관보 게재 ${x.published}(${x.notice ?? '?'}${x.span ? `, ${x.span} 조기 종결분` : ''}) · ` : ''}이름 찾은 곳 ${x.matchedBy ?? '사건 이름'}`);
+        + `${x.published ? `연방관보 게재${x.pi ? ' 예정' : ''} ${x.published}(${x.notice ?? '?'}${x.span ? `, ${x.span} 조기 종결분` : ''}${x.pi ? ' — 사전 공개본' : ''}) · ` : ''}이름 찾은 곳 ${x.matchedBy ?? '사건 이름'}`);
       if (x.stale) out.push('   승인 14일 넘어 처음 보인 사건 — 목록에만(레이더에 안 올림)');
       out.push(`   원문: ${x.url}`);
       continue;
