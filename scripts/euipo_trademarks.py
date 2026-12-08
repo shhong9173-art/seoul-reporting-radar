@@ -6,7 +6,13 @@
 - 403(access-forbidden)은 앱의 상품 구독이 운영 승인 전일 때 — 실패가 아니라 '승인 대기'로 남기고 다음 회사는 묻지 않는다.
 - 회사마다 첫 성공 읽기는 기준선. 처음 보는 출원번호만 새 출원. 키·토큰은 저장·출력하지 않는다.
 - 11-09: 운영 검색이 막혀 있는 동안(토큰 실패·403) SIGNA_API_KEY가 있으면 같은 회사를 Signa(2차 원천, signa_trademarks.py)로 읽는다.
-  EUIPO는 실행마다 토큰 1·검색 1로 계속 확인해 승인되면 저절로 EUIPO로 돌아간다. 원천은 회사별 checks[].via·filings[].via에 남긴다.
+  원천은 회사별 checks[].via·filings[].via에 남긴다.
+- 12-08: EUIPO가 메일로 운영 구독(trademark-search 1.1.0 default-plan)을 거절했다. 기자 결정(추천대로): 다시 신청하지 않는다.
+  EUIPO_REJECTED가 차 있으면 EUIPO 토큰·검색을 아예 부르지 않고(어차피 403인 호출을 매일 되풀이하지 않게) Signa로만 읽는다.
+  나중에 다시 승인되면 EUIPO_REJECTED를 비우면 예전처럼 EUIPO를 먼저 묻는다.
+- 12-08 Signa 답장: registration_date는 유럽(EM) 마드리드 지정 줄에서만 국제등록일이다. 미국(US) 줄에선 USPTO 등록일이라 USPTO가 등록하기
+  전까지 비어 있다 — 미국 줄 값은 국제등록일로 쓰지 않고 usRegistered(미국 등록일)로 둔다. 미국 줄의 국제등록일은 같은 국제등록 번호의
+  유럽 지정 줄에서 채운다(fill_ir_dates, 국제등록일은 지정 관청과 무관하게 하나).
 """
 from __future__ import annotations
 
@@ -28,6 +34,9 @@ RICH_CREDITS = 3000   # 직전 남은 Signa 크레딧이 이 이상이면 회사
 REDISCOVER_DAYS = 28
 REDISCOVER_PER_RUN = 6
 DAILY_OVERLAP_DAYS = 3   # 평일 목록 조회는 '직전 목록 조회 3일 전부터 Signa가 새로 넣거나 고친 줄'만(월요일 정기 실행은 출원일 창 전체)
+# 12-08 Signa 답장: updated_at은 처음 저장할 때와 바뀔 때마다 찍힌다 — 창을 조금(예: 15분) 겹치고 id로 거르라. 여기는 3일 겹치고 출원번호로 거른다.
+EUIPO_REJECTED = "2026-12-08"   # EUIPO 운영 구독 거절 메일 받은 날(비우면 EUIPO를 다시 먼저 묻는다)
+REJECTED_NOTE = f"운영 구독 거절({EUIPO_REJECTED[5:]} EUIPO 메일) — 다시 신청 안 함" if EUIPO_REJECTED else ""
 
 KEEP = 300
 
@@ -78,12 +87,53 @@ def _days_since(v, now):
         return None
 
 
-def _madrid(it):
-    """마드리드 지정 줄의 국제등록 번호·국제등록일(Signa가 줄 때만). 출원일 칸은 '이 관청 지정일'이라 국제등록일이 훨씬 앞이면 예전 이름이다."""
+def _madrid(it, office="EM"):
+    """마드리드 지정 줄의 국제등록 번호·국제등록일(Signa가 줄 때만). 출원일 칸은 '이 관청 지정일'이라 국제등록일이 훨씬 앞이면 예전 이름이다.
+    12-08 Signa 답장: registration_date가 국제등록일인 건 유럽(EM) 줄뿐 — 미국(US) 줄에선 USPTO 등록일(등록 전엔 빈칸)이라 usRegistered로 따로 둔다."""
     if not str(it.get("filingRoute") or "").startswith("madrid"):
         return {}
-    ir = {k: v for k, v in (("number", str(it.get("irNumber") or "").strip()), ("registered", _date(it.get("registrationDate")))) if v}
+    number, registered = str(it.get("irNumber") or "").strip(), _date(it.get("registrationDate"))
+    if office == "US":
+        return {**({"ir": {"number": number}} if number else {}), **({"usRegistered": registered} if registered else {})}
+    ir = {k: v for k, v in (("number", number), ("registered", registered)) if v}
     return {"ir": ir} if ir else {}
+
+
+def fill_ir_dates(us_doc, eu_doc):
+    """미국 마드리드 줄의 국제등록일을 같은 국제등록 번호의 유럽 지정 줄에서 채운다(registeredFrom='EM'). 채운 줄 수를 돌려준다.
+    유럽에도 지정한 국제등록만 채워진다 — 미국만 지정한 국제등록은 국제등록일 미확인으로 남는다."""
+    if not isinstance(us_doc, dict):
+        return 0
+    dates = {}
+    for f in (eu_doc.get("filings") if isinstance(eu_doc, dict) else None) or []:
+        ir = f.get("ir") if isinstance(f, dict) else None
+        if isinstance(ir, dict) and ir.get("number") and ir.get("registered") and not ir.get("registeredFrom"):
+            dates.setdefault(str(ir["number"]), ir["registered"])
+    n = 0
+    for f in us_doc.get("filings") or []:
+        ir = f.get("ir") if isinstance(f, dict) else None
+        if not isinstance(ir, dict):
+            continue
+        if ir.get("registered") and not ir.get("registeredFrom"):
+            # 12-08 이전 코드는 미국 줄의 USPTO 등록일을 국제등록일 칸에 넣었다 — 미국 등록일로 옮긴다
+            f.setdefault("usRegistered", ir.pop("registered"))
+        if not ir.get("number"):
+            continue
+        day = dates.get(str(ir["number"]))
+        # 유럽 줄이 보관 기간(180일)을 지나 빠져도 한 번 채운 날짜는 둔다(국제등록일은 바뀌지 않는다 — _keep_ir_fill)
+        if day and (ir.get("registered"), ir.get("registeredFrom")) != (day, "EM"):
+            ir.update(registered=day, registeredFrom="EM")
+            n += 1
+    return n
+
+
+def _keep_ir_fill(f, new):
+    """저장된 미국 줄을 다시 읽어 ir을 덮을 때, 앞서 유럽 줄에서 채운 국제등록일(registeredFrom)을 지우지 않는다."""
+    old_ir, ir = f.get("ir"), new.get("ir")
+    if (isinstance(old_ir, dict) and old_ir.get("registeredFrom") and isinstance(ir, dict) and not ir.get("registered")
+            and ir.get("number") == old_ir.get("number")):
+        return {**new, "ir": {**ir, "registered": old_ir.get("registered"), "registeredFrom": old_ir["registeredFrom"]}}
+    return new
 
 
 def list_plan(previous, now, *, only_unsettled=False, daily_list=False, signa_key=None):
@@ -115,12 +165,13 @@ def run(cfg, previous, now, *, client_id, secret, post, get, only_unsettled=Fals
     since = (now.date() - dt.timedelta(days=int(cfg.get("windowDays", 120)))).isoformat()
     industries = cfg.get("industries") or {}
     checks, fresh = [], []
+    rejected = office == "EM" and bool(EUIPO_REJECTED)   # 12-08 구독 거절 — EUIPO는 부르지 않는다
     try:
-        tok = token(client_id, secret, post) if client_id and secret and office == "EM" else None
-        tok_err = None if tok else ("EUIPO_CLIENT_ID·SECRET 없음" if office == "EM" else "SIGNA_API_KEY 없음")
+        tok = token(client_id, secret, post) if client_id and secret and office == "EM" and not rejected else None
+        tok_err = None if tok else ("EUIPO 운영 구독 거절·SIGNA_API_KEY 없음" if rejected else "EUIPO_CLIENT_ID·SECRET 없음" if office == "EM" else "SIGNA_API_KEY 없음")
     except Exception as e:  # noqa: BLE001
         tok, tok_err = None, str(e)[:60] or type(e).__name__
-    blocked = None
+    blocked = REJECTED_NOTE if rejected else None
     signa_left = None
     meta = OFFICES[office]
     # Signa 크레딧이 넉넉하면(가입 크레딧) 매주 다 보고, 모자라면 회사별 주기(signaEvery 주)대로 — 유럽·미국 출원이 드문 곳은 4주에 한 번
@@ -212,7 +263,7 @@ def run(cfg, previous, now, *, client_id, secret, post, get, only_unsettled=Fals
         if body is None:
             if err:
                 checks.append({"company": name, "status": "failed", "error": err})
-            elif blocked:
+            elif blocked and not rejected:
                 checks.append({"company": name, "status": "waiting", "reason": blocked})
             else:
                 checks.append({"company": name, "status": "unset" if "없음" in (tok_err or "") else "failed", "error": tok_err})
@@ -251,7 +302,7 @@ def run(cfg, previous, now, *, client_id, secret, post, get, only_unsettled=Fals
             if fid in old:
                 f = old[fid]
                 f.update(status=it.get("status") or f.get("status"), classes=classes or f.get("classes"), **({"basis": it["bases"]} if it.get("bases") else {}),
-                         **({"goods": it["goods"]} if it.get("goods") else {}), **_madrid(it))
+                         **({"goods": it["goods"]} if it.get("goods") else {}), **_keep_ir_fill(f, _madrid(it, office)))
                 continue
             late_first = mode == "list" and list_first and bool(day) and day < old_cut
             is_new = new and not first_read and not late_first
@@ -264,7 +315,7 @@ def run(cfg, previous, now, *, client_id, secret, post, get, only_unsettled=Fals
                  **({"via": "signa"} if via == "signa" else {}),
                  **({"basis": it["bases"]} if it.get("bases") else {}),      # 미국 출원 근거(출원 때 적은 것): intent_to_use = 아직 안 쓰는 이름
                  **({"goods": it["goods"]} if it.get("goods") else {}),      # 지정상품 글(Signa, 11-17) — 원문은 상표청에서 확인
-                 **_madrid(it),
+                 **_madrid(it, office),
                  **({"route": "마드리드 지정"} if str(it.get("filingRoute") or "").startswith("madrid") else {})}
             old[fid] = f
             if is_new:

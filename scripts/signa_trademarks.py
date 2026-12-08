@@ -1,4 +1,4 @@
-"""유럽·미국 상표 출원 원천(Signa, 11-09) — 유럽은 EUIPO 운영 검색이 구독 승인 대기(403)로 막힌 동안 대신, 미국(USPTO)은 이것만으로 읽는다
+"""유럽·미국 상표 출원 원천(Signa, 11-09) — 유럽은 EUIPO 운영 구독이 거절돼(12-08 메일, 다시 신청 안 함) 이것으로, 미국(USPTO)도 이것만으로 읽는다
 (USPTO 직접 API는 ID.me 인증 실패, 11-01).
 
 - Signa는 EUIPO 등 상표청 자료를 매일 맞추는 2차 원천이다(약관 3.1: 불완전·부정확할 수 있음). 기사 전 EUIPO eSearch 원문 확인.
@@ -12,6 +12,8 @@
   머리글 X-Credits-Remaining·X-Credits-Charged. GET 주소는 2KB까지라 id는 한 번에 45개.
 - 마드리드(탐침 230): 지정 줄에 ir_number·registration_date(국제등록일)가 온다. 상세 GET /v1/trademarks/{id}는 1크레딧, 출원인 이름에 'POSCO'가 든 지정 줄 하나와 그 국제등록(WO) 줄
   모두 relationships 0건이었다(기초출원 번호는 못 얻음). 국제등록 줄은 origin_office_code KR·filing_date(국제등록일)·priority_date를 준다(ir_number 조회 10크레딧).
+  12-08 Signa 답장: 2019년 PosZET처럼 오래된 국제등록은 relationships가 비는 게 정상이고 최근 등록(POSCLESS)은 WIPO 줄에 한국 기초출원이 있다.
+  registration_date는 유럽(EM) 줄에서만 국제등록일 — 미국(US) 줄에선 USPTO 등록일(등록 전 빈칸)이다. 미국 줄 designation_date(2028년)는 Signa 오류라 쓰지 않는다.
 - 여러 관청을 한 요청으로: offices=EM,US(쪽마다 10크레딧은 같다) — trademark_watch.main이 유럽·미국 목록 조회를 한 번에 받아 run()에 넘긴다.
 - 응답을 EUIPO Trademark Search 모양(applicationNumber·applicationDate·wordMarkSpecification·niceClasses·applicants·status)으로 바꿔
   euipo_trademarks.run이 같은 규칙(기준선·새 출원·등급)으로 다룬다. 키는 저장·출력하지 않는다.
@@ -55,8 +57,8 @@ def _row(x):
             "applicants": [{"name": o.get("name")} for o in x.get("owners") or [] if isinstance(o, dict) and o.get("name")],
             "owners": [{"id": o.get("id"), "name": o.get("name")} for o in x.get("owners") or [] if isinstance(o, dict) and o.get("id")],
             "bases": sorted({str(b.get("basis_type")) for b in x.get("filing_bases") or [] if isinstance(b, dict) and b.get("basis_type")}),
-            # 마드리드 지정 줄(탐침 230, 11-14): filing_date는 이 관청 지정일, registration_date는 국제등록일(유럽 줄에서 확인 — 2026-07-22 지정 줄이
-            # 2019-06-24 국제등록이었다. 미국 줄은 비어 있었다). 기초출원(relationships)은 상세 조회에도 비어 있었다 — 국제등록 줄의 origin·priority로만 짐작 가능
+            # 마드리드 지정 줄(탐침 230, 11-14): filing_date는 이 관청 지정일, registration_date는 유럽 줄에선 국제등록일(2026-07-22 지정 줄이
+            # 2019-06-24 국제등록이었다). 12-08 Signa 답장: 미국 줄의 registration_date는 USPTO 등록일 — euipo_trademarks._madrid가 관청별로 나눈다
             "office": x.get("office_code"), "irNumber": x.get("ir_number"), "registrationDate": x.get("registration_date"),
             "status": _status(st, raw),
             "filingRoute": x.get("filing_route"),

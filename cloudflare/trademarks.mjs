@@ -93,6 +93,7 @@ export async function trademarks(ctx, args) {
 }
 
 // 유럽 상표 출원(EUIPO Trademark Search) — trademark_watch.py가 같은 실행에서 'eu' 칸에 저장. 운영 검색이 막혀 있으면(403) 승인 대기로 보인다.
+// 12-08: EUIPO가 운영 구독을 거절(메일) — 수집기는 EUIPO를 부르지 않고 Signa로만 읽는다(eu.blocked에 '운영 구독 거절').
 // 11-09: 미국(USPTO)도 같은 모양(Signa 경유)으로 'us' 칸에 — office: 'US'
 const OFFICE_TEXT = {
   EM: { title: '유럽 상표 출원(EUIPO)', short: '유럽', direct: 'EUIPO 직접 조회', check: 'EUIPO eSearch 원문(출원번호)',
@@ -104,11 +105,15 @@ const OFFICE_TEXT = {
 const BASIS_KO = { intent_to_use: '사용 의사(1B) — 아직 안 쓰는 이름', use_in_commerce: '사용 중(1A)', foreign_application: '외국 출원 우선권(44D)', foreign_registration: '외국 등록 기초(44E)', madrid_extension: '마드리드 지정(66A)' };
 // 마드리드 지정 줄(Signa, 탐침 230): '출원일' 칸은 이 관청을 지정한 날이다. 국제등록일이 1년 넘게 앞이면 예전 국제등록에 이 관청을 나중에 지정한 것 —
 // 새 이름이 아닐 수 있다(탐침에서 출원인 이름에 'POSCO'가 든 유럽 지정 2026-07-22 줄의 국제등록일이 2019-06-24였다).
+// 12-08 Signa 답장: 미국 줄의 registration_date는 국제등록일이 아니라 USPTO 등록일 — 수집기가 usRegistered로 따로 두고, 미국 줄의 국제등록일은
+// 같은 국제등록 번호의 유럽 지정 줄에서 채운다(ir.registeredFrom 'EM').
 export const irNote = (f) => {
   const ir = f.ir;
-  if (!ir) return '';
+  const us = f.usRegistered ? ` · 미국 등록 ${f.usRegistered}` : '';
+  if (!ir) return us;
   const gap = ir.registered && f.applicationDate ? (Date.parse(f.applicationDate) - Date.parse(ir.registered)) / 86400000 : null;
-  return ` · 국제등록${ir.registered ? ` ${ir.registered}` : '일 미확인'}${ir.number ? `(IR ${ir.number})` : ''}${gap !== null && gap > 365 ? ' — 예전 국제등록에 이 관청을 나중에 지정한 것(새 이름이 아닐 수 있음)' : ''}`;
+  const where = [ir.number ? `IR ${ir.number}` : '', ir.registered && ir.registeredFrom === 'EM' ? '유럽 지정 줄 기준' : ''].filter(Boolean).join(', ');
+  return ` · 국제등록${ir.registered ? ` ${ir.registered}` : '일 미확인'}${where ? `(${where})` : ''}${gap !== null && gap > 365 ? ' — 예전 국제등록에 이 관청을 나중에 지정한 것(새 이름이 아닐 수 있음)' : ''}${us}`;
 };
 export const basisNote = (f) => ((f.basis ?? []).length ? ` · 출원 근거 ${f.basis.map((b) => BASIS_KO[b] ?? b).join('·')}` : '');
 // 11-17 기자 결정('전부 추천대로'): 지정상품 첫 줄(Signa 목록 줄의 goods_services_text — 업종 핵심 상품류 먼저). 원문은 상표청에서 확인
@@ -148,8 +153,10 @@ function euSection(eu, { q, name, cls, all, from, limit, office = 'EM', nowMs = 
   // 11-09: EUIPO 운영 검색이 막힌 동안 Signa(2차 원천)로 대신 읽는다 — 원천을 밝히고 원문 확인을 붙인다
   const viaSigna = ok.filter((c) => c.via === 'signa' && !c.carried).length;
   const carried = ok.filter((c) => c.carried);
+  // 12-08: EUIPO 운영 구독 거절 — 수집기가 blocked에 '운영 구독 거절(12-08 EUIPO 메일) — 다시 신청 안 함'을 남긴다
+  const rejected = /거절/.test(eu.blocked ?? '');
   if (eu.provider === 'signa') {
-    out.push(`원천: ${T.direct}${office === 'EM' ? `는 ${eu.blocked ? '구독 승인 대기' : '쓸 수 없음'}` : '는 막힘'} — ${eu.providerNote ?? 'Signa(2차 원천)'}로 ${office === 'EM' ? '대신 ' : ''}읽음 ${viaSigna}곳`
+    out.push(`원천: ${T.direct}${office === 'EM' ? `는 ${rejected ? String(eu.blocked).replace(/ — .*$/, '') : eu.blocked ? '구독 승인 대기' : '쓸 수 없음'}` : '는 막힘'} — ${eu.providerNote ?? 'Signa(2차 원천)'}로 ${office === 'EM' ? '대신 ' : ''}읽음 ${viaSigna}곳`
       + `${carried.length ? ` · 크레딧 아끼려 이번 주 안 물음 ${carried.length}곳(직전 결과)` : ''}`
       + `${eu.signaCreditsLeft != null ? ` · 남은 크레딧 ${eu.signaCreditsLeft}` : ''} — 2차 자료라 기사 전 ${T.check} 확인`);
     // 11-14(Signa 답장): 출원인 id 목록 한 번 조회로 전 회사를 본다(평일 매일). Signa가 이 관청 자료를 마지막으로 맞춘 때가 이틀 넘게 지났으면 새 출원 0건은 미확인
@@ -161,7 +168,8 @@ function euSection(eu, { q, name, cls, all, from, limit, office = 'EM', nowMs = 
     const syncH = eu.providerSyncedAt ? ((Number.isFinite(checkedMs) ? checkedMs : nowMs) - Date.parse(eu.providerSyncedAt)) / 3600000 : null;
     if (ids || eu.providerSyncedAt) out.push(`조회 방식: 출원인 id를 모은 회사 ${ids}곳은 목록 한 번 조회(평일 매일)${eu.list ? ` — 이번 ${eu.list.combined ? '유럽·미국 한 요청 ' : ''}${eu.list.pages}쪽 ${eu.list.rows}줄${eu.list.updatedSince ? `(${eu.list.updatedSince} 이후 Signa가 넣거나 고친 줄만)` : '(출원일 창 전체)'}${eu.list.truncated ? ' · ⚠ 쪽 한도로 덜 읽음' : ''}${eu.list.error ? ` · ⚠ 목록 조회 실패(${eu.list.error}) — 미확인` : ''}` : ''}`
       + `${eu.providerSyncedAt ? ` · Signa가 ${office === 'EM' ? 'EUIPO' : 'USPTO'} 자료를 마지막으로 맞춘 때 ${kstShort(eu.providerSyncedAt)}${Number.isFinite(syncH) && syncH > 48 ? ` (⚠ 확인 시각에 이미 ${Math.round(syncH)}시간 지난 자료 — 그 뒤 출원은 미확인)` : ''}` : ''}`);
-  } else if (eu.blocked) out.push(`대기: ${eu.blocked} — EUIPO 개발자 포털에서 앱 구독 상태 확인(0건이 아니라 미확인)`);
+  } else if (rejected) out.push(`막힘: EUIPO ${eu.blocked} · Signa로도 못 읽음(0건이 아니라 미확인)`);
+  else if (eu.blocked) out.push(`대기: ${eu.blocked} — EUIPO 개발자 포털에서 앱 구독 상태 확인(0건이 아니라 미확인)`);
   const waitingEu = checks.filter((c) => c.status === 'waiting');
   const bad = checks.filter((c) => !['ok', 'waiting'].includes(c.status));
   if (bad.length) out.push(`미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.status})`).join(', ')}`);

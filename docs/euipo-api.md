@@ -37,3 +37,13 @@
 - 2년(2024-11~) 미국 출원 수(탐침): 현대자동차 100+(공동 포함)·기아 56·고려아연 45·한화솔루션 36·포스코 10(그룹사 섞임 — 규칙으로 거름)·LS일렉트릭 6·금호타이어 5·HL만도 4·현대제철 3·효성중공업 2, 나머지 0~1.
 - 유럽 0건 8곳 다른 이름: 'HYUNDAI STEEL'(2024년 6건)·'Hankook Tire Co'(2022년 1건)은 이름이 맞고 최근 출원이 없을 뿐. 고려아연·HD현대일렉트릭(옛 Hyundai Electric & Energy Systems)·대한전선(옛 Taihan Electric Wire)·금호석유화학·S-OIL은 5년 0건.
 - 조회 주기(`euEvery`·`usEvery`, 주): 직전 남은 Signa 크레딧이 3,000 아래일 때만 쓴다(가입 크레딧이 남은 동안은 매주 다). 유럽 매주 7곳·2주 5곳·4주 11곳, 미국 매주 5곳(현대차·기아·고려아연·한화솔루션·포스코)·2주 4곳·4주 14곳 ≈ 월 99쪽(990크레딧, 무료 월 1,000). 안 물은 주는 직전 결과를 두고(`carried`) 화면에 '크레딧 아끼려 이번 주 안 물음 n곳'.
+
+## 운영 구독 거절·Signa 답장(12-08)
+- 12-08 EUIPO 메일: 앱 `radar-trademark`의 운영(Production) 'trademark-search 1.1.0 default-plan' 구독 요청을 **거절**. 사유 후보로 서류 미제출·통합 시험 일정 미정·중복 요청을 들었다(apiplatform@euipo.europa.eu 문의 또는 새 신청 가능).
+- 기자 결정(추천대로): 다시 신청하지 않는다. 유럽 상표는 11-09부터 Signa로 읽고 있어 수집은 끊기지 않는다. `euipo_trademarks.EUIPO_REJECTED`가 차 있으면 EUIPO 토큰·검색을 부르지 않는다(어차피 403인 호출을 평일마다 되풀이하지 않게). 다시 승인되면 그 값을 비운다. Secrets(`EUIPO_CLIENT_ID`·`SECRET`)는 지우지 않고 둔다.
+- 화면: '원천: EUIPO 직접 조회는 운영 구독 거절(12-08 EUIPO 메일) — Signa(…)로 대신 읽음 n곳'. 기사 전 원문 확인은 지금처럼 EUIPO eSearch 공개 화면(출원번호).
+- 12-08 Signa 답장(11-14 질문의 답):
+  - 마드리드 기초출원: 2019년 PosZET처럼 오래된 국제등록은 relationships가 비는 게 정상. 최근 등록(POSCLESS)은 WIPO 줄에 한국 기초출원이 있다. 국제등록에 얇은 WIPO 줄이 하나 더 있을 수 있고, registration_date가 찬 줄이 완전한 기록이다.
+  - registration_date: 유럽(EM) 지정 줄에선 국제등록일로 써도 된다. 미국(US) 줄에선 USPTO 등록일이라 USPTO가 등록하기 전까지 비어 있다. → 미국 줄 값은 `usRegistered`(미국 등록일)로 두고, 미국 줄의 국제등록일은 같은 국제등록 번호의 유럽 지정 줄에서 채운다(`fill_ir_dates`, 화면 '국제등록 …(IR …, 유럽 지정 줄 기준)').
+  - 미국 마드리드 줄 designation_date가 2028년인 건 Signa 쪽 오류(USPTO 자동 보호 개시일이 들어감). 미국 줄은 filing_date를 쓰라 — 레이더는 처음부터 filing_date만 쓴다.
+  - updated_at은 처음 저장할 때와 바뀔 때마다 찍힌다. 창을 조금(예: 15분) 겹치고 id로 거르라 — 레이더는 직전 목록 조회 3일 전부터 읽고 출원번호로 거른다.
