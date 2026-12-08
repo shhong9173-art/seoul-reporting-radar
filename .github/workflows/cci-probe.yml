@@ -1,0 +1,31 @@
+name: India CCI Press Release Reachability Probe
+# 인도 경쟁위원회(CCI) 기업결합 승인 보도자료 상세 화면이 GitHub 실행에서 닿는지·꼴·지금 마지막 번호(12-08) — POSCO·JSW 인도 합작
+# robots.txt가 막으면 더 부르지 않는다. GET만(3초 간격, 호출 한도). 로그는 상태·크기·날짜·건수·글자 가린 HTML 꼴만, 저장 안 함
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/cci_probe.py'
+      - 'tests/test_cci_probe.py'
+      - '.github/workflows/cci-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cci-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test probe
+        run: |
+          pip install -q requests
+          python -m unittest discover -s tests -p 'test_cci_probe.py' -v
+      - name: Probe CCI press release detail pages (status, size, dates, counts only)
+        run: python scripts/cci_probe.py
