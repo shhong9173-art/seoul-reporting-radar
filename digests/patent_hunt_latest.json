@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-09T08:34:23+09:00",
+  "generatedAt": "2026-12-09T15:01:27+09:00",
   "source": "KIPRISPlus Patent/Utility Publication official Open API",
   "status": "official_search_completed",
   "reportingWindow": "20261104~20261209",
-  "actualApiRequestWindow": "20261205~20261209",
+  "actualApiRequestWindow": "20261207~20261209",
   "windowMode": "verified_snapshot_plus_overlap_delta",
   "retainedPriorVerifiedDocuments": 771,
   "priorVerifiedSnapshotUsed": true,
@@ -232,8 +232,8 @@
   "capturePolicy": "35일 공개공보에서 공식 출입처 법인명·공개번호·공개일 검증; 기술 키워드 제외 없음",
   "completelyCheckedCompanies": 24,
   "baselineInitialized": false,
-  "alertCount": 66,
-  "historicalBackfillCount": 21,
+  "alertCount": 0,
+  "historicalBackfillCount": 0,
   "items": [
     {
       "company": "기아",
@@ -423,16 +423,16 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보",
       "pressCoverage": {
-        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
-        "query": "\"1020260173917\" \"기아\"",
-        "articles": []
+        "status": "보도 확인 실패: HTTPError",
+        "articles": [],
+        "query": "\"1020260173917\" \"기아\""
       }
     },
     {
@@ -483,12 +483,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260173917\" \"현대자동차\"",
@@ -543,12 +543,17 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260172509\" \"기아\"",
+        "articles": []
+      }
     },
     {
       "company": "현대자동차",
@@ -598,12 +603,17 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260172509\" \"현대자동차\"",
+        "articles": []
+      }
     },
     {
       "company": "현대모비스",
@@ -1839,16 +1849,16 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보",
       "pressCoverage": {
-        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
-        "query": "\"1020260173220\" \"기아\"",
-        "articles": []
+        "status": "보도 확인 실패: HTTPError",
+        "articles": [],
+        "query": "\"1020260173220\" \"기아\""
       }
     },
     {
@@ -1892,17 +1902,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "pressCoverage": {
-        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
-        "query": "\"1020260173993\" \"기아\"",
-        "articles": []
-      }
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -1944,17 +1949,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "pressCoverage": {
-        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
-        "query": "\"1020260173415\" \"기아\"",
-        "articles": []
-      }
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -1997,12 +1997,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -2047,12 +2047,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -2095,12 +2095,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "포스코",
@@ -2143,12 +2143,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -2192,12 +2192,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -2240,12 +2240,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -2287,12 +2287,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -2335,12 +2335,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -2385,12 +2385,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -2433,12 +2433,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -2482,12 +2482,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -2531,12 +2531,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -2580,12 +2580,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -2629,12 +2629,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "HD현대일렉트릭",
@@ -12245,12 +12245,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -12298,12 +12298,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "포스코",
@@ -13158,12 +13158,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -13204,12 +13204,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -13250,12 +13250,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대모비스",
@@ -13296,12 +13296,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -13342,12 +13342,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -13388,12 +13388,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -13434,12 +13434,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18130,12 +18130,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18169,12 +18169,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18207,12 +18207,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18247,12 +18247,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18285,12 +18285,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18324,12 +18324,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18362,12 +18362,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18400,12 +18400,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18438,12 +18438,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18476,12 +18476,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18516,12 +18516,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18555,12 +18555,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18594,12 +18594,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18633,12 +18633,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18671,12 +18671,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18709,12 +18709,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "포스코",
@@ -18746,12 +18746,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "포스코",
@@ -18783,12 +18783,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "한국타이어앤테크놀로지",
@@ -18822,12 +18822,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "한화솔루션",
@@ -18859,12 +18859,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대모비스",
@@ -18896,12 +18896,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대모비스",
@@ -18933,12 +18933,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대모비스",
@@ -18970,12 +18970,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대모비스",
@@ -19007,12 +19007,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19045,12 +19045,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19084,12 +19084,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19122,12 +19122,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19162,12 +19162,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19200,12 +19200,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19239,12 +19239,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19277,12 +19277,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19315,12 +19315,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19353,12 +19353,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19391,12 +19391,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19431,12 +19431,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19470,12 +19470,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19509,12 +19509,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19548,12 +19548,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19586,12 +19586,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -19624,12 +19624,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대제철",
@@ -19661,12 +19661,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대제철",
@@ -19698,12 +19698,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "금호타이어",
@@ -19735,12 +19735,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -19774,12 +19774,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -19813,12 +19813,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -19851,12 +19851,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -19889,12 +19889,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "두산에너빌리티",
@@ -19926,12 +19926,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대모비스",
@@ -19963,12 +19963,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대모비스",
@@ -20000,12 +20000,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대모비스",
@@ -20037,12 +20037,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대모비스",
@@ -20074,12 +20074,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -20113,12 +20113,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -20152,12 +20152,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -20190,12 +20190,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -20228,12 +20228,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대제철",
@@ -20265,12 +20265,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-09",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "KG모빌리티",
@@ -43625,7 +43625,7 @@
   "providerDiagnostics": {
     "month": "2026-12",
     "status": "source_request_counted_not_account_quota",
-    "sourceRequestsCounted": 253,
+    "sourceRequestsCounted": 277,
     "thisRunAttempted": 24,
     "runLimit": 28,
     "monthlySourceLimit": 650,
@@ -43642,10 +43642,10 @@
   "kiprisAccountLedger": {
     "month": "2026-12",
     "status": "repository_requests_counted_not_account_quota",
-    "counted": 330,
+    "counted": 354,
     "monthlyLimit": 900,
     "byPurpose": {
-      "patent_source": 253,
+      "patent_source": 277,
       "patent_deep": 5,
       "patent_claims": 5,
       "trademark": 67,
@@ -43657,7 +43657,7 @@
       "diagnostic": 20
     },
     "groupUsed": {
-      "patent": 263,
+      "patent": 287,
       "trademark": 67,
       "diagnostic": 0
     },
@@ -43667,7 +43667,7 @@
     "providerCodeMeaningVerified": false,
     "lastSuccessAt": {
       "trademark": "2026-12-07T07:13:57+09:00",
-      "patent": "2026-12-09T08:34:23+09:00"
+      "patent": "2026-12-09T15:01:27+09:00"
     },
     "officialAccountUsageVerified": false,
     "freeTierNote": "KIPRIS Plus 무료: 매월 1,000회, 매월 1일 초기화(서비스 수수료 안내). 900에서 멈춤.",
