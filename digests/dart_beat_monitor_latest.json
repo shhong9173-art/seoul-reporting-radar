@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-09T17:44:23+09:00",
+  "generatedAt": "2026-12-10T07:43:30+09:00",
   "status": "industry_beat_official_receipt_review",
-  "windowStart": "20261110",
-  "windowEnd": "20261209",
+  "windowStart": "20261111",
+  "windowEnd": "20261210",
   "scopeCompanyCount": 54,
   "companiesCodeVerified": 51,
   "companiesUnresolved": 3,
@@ -18,15 +18,15 @@
   "businessCessationDocumentUnavailable": 0,
   "possibleParentSubsidiaryCessationOverlapCount": 0,
   "possibleParentSubsidiaryCessationOverlapReviews": [],
-  "shareCancellationDocumentReads": 0,
-  "shareCancellationDocumentUnavailable": 1,
+  "shareCancellationDocumentReads": 1,
+  "shareCancellationDocumentUnavailable": 0,
   "valueupOfficialDocumentReads": 2,
   "valueupOfficialDocumentUnavailable": 0,
   "detailBacklogQueued": 1,
   "detailNotAttemptedThisRun": 0,
   "unsupportedOriginalDetailTypes": 63,
-  "uninspectedListedDetails": 64,
-  "uninspectedRelevantDetails": 1,
+  "uninspectedListedDetails": 63,
+  "uninspectedRelevantDetails": 0,
   "firstRunBaseline": false,
   "sourceChecks": [
     {
@@ -286,7 +286,7 @@
       "company": "엘에스일렉트릭",
       "beat": "전력기기·전선",
       "status": "checked",
-      "officialRows": 6,
+      "officialRows": 4,
       "relevantRows": 3,
       "pagesRead": 1
     },
@@ -334,7 +334,7 @@
       "company": "LS",
       "beat": "전력기기·전선",
       "status": "checked",
-      "officialRows": 8,
+      "officialRows": 7,
       "relevantRows": 5,
       "pagesRead": 1
     },
@@ -430,7 +430,7 @@
       "company": "금호석유화학",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 11,
+      "officialRows": 10,
       "relevantRows": 1,
       "pagesRead": 1
     },
@@ -475,7 +475,7 @@
       "companyImpactVerified": false,
       "scoopConfirmed": false,
       "firstObservedAt": "2026-12-09T17:44:23+09:00",
-      "firstObservedThisRun": true,
+      "firstObservedThisRun": false,
       "detailTypeSupported": false,
       "detailStatus": "original_detail_type_unsupported",
       "independentContractComparisonVerified": false,
@@ -495,21 +495,39 @@
       "originalDocumentVerified": false,
       "companyImpactVerified": false,
       "scoopConfirmed": false,
-      "status": "share_cancellation_document_unavailable",
-      "sourceError": true,
-      "errorType": "ValueError",
+      "status": "official_share_cancellation_document_review",
+      "sourceError": false,
       "shareCancellationPrimarySource": {
-        "status": "source_unavailable_not_zero",
-        "officialXmlOrHtmlBodyRetrieved": false,
+        "status": "official_original_share_cancellation_table_fields",
+        "observedTerms": {
+          "scheduledCancellationDate": {
+            "value": "2026-12-14",
+            "sourceLabel": "7. 소각 예정일",
+            "basis": "same_official_table_row",
+            "completedCancellationVerified": false,
+            "denominatorOrShareholderReturnVerified": false
+          }
+        },
+        "conflictingFields": [],
+        "officialXmlOrHtmlBodyRetrieved": true,
+        "officialPdfAttachmentReviewed": false,
+        "documentsExamined": 1,
+        "tablesExamined": 18,
+        "documentTextSha256": [
+          "336474e7d390269e44fa819500b021a6a99d2717e7511cb89fc771b025143426"
+        ],
         "actualCancellationExecutedVerified": false,
+        "shareholderReturnNumeratorVerified": false,
+        "historicalPressFulltextChecked": false,
         "exclusiveConfirmed": false,
-        "approvedForPitch": false
+        "approvedForPitch": false,
+        "caution": "주식소각결정 공시의 기재값일 뿐 실제 소각 완료·주주환원 산식·기보도 여부는 미확인"
       },
       "approvedForPitch": false,
       "firstObservedAt": "2026-12-09T17:44:23+09:00",
-      "firstObservedThisRun": true,
+      "firstObservedThisRun": false,
       "detailTypeSupported": true,
-      "detailStatus": "share_cancellation_document_unavailable",
+      "detailStatus": "official_share_cancellation_document_review",
       "independentContractComparisonVerified": false
     },
     {
