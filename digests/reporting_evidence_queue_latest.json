@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-09T16:15:05+09:00",
+  "generatedAt": "2026-12-09T17:45:08+09:00",
   "status": "reporter_evidence_queue_not_exclusive",
   "sourceCoverage": "partial_source_coverage_not_zero_news",
   "sourceHealth": {
     "officialEvents": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-09T07:48:29+09:00",
+      "generatedAt": "2026-12-09T16:15:08+09:00",
       "rows": 1,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
@@ -16,43 +16,43 @@
     },
     "dartBeat": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-09T16:14:19+09:00",
-      "rows": 79,
+      "generatedAt": "2026-12-09T17:44:23+09:00",
+      "rows": 81,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
-      "uninspectedRelevantDetails": 0
+      "uninspectedRelevantDetails": 1
     },
     "investment": {
       "status": "source_snapshot_checked",
-      "generatedAt": "2026-12-08T17:41:17+09:00",
+      "generatedAt": "2026-12-09T17:01:54+09:00",
       "rows": 1,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "metrics": {
       "status": "source_snapshot_checked",
-      "generatedAt": "2026-12-09T16:13:38+09:00",
+      "generatedAt": "2026-12-09T17:01:54+09:00",
       "rows": 42,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "contracts": {
       "status": "source_snapshot_checked",
-      "generatedAt": "2026-12-09T08:15:06+09:00",
+      "generatedAt": "2026-12-09T16:43:43+09:00",
       "rows": 3,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "recentLedger": {
       "status": "source_snapshot_checked",
-      "generatedAt": "2026-12-09T08:14:54+09:00",
+      "generatedAt": "2026-12-09T16:43:31+09:00",
       "rows": 3,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "correctionHistory": {
       "status": "source_snapshot_checked",
-      "generatedAt": "2026-12-09T08:15:07+09:00",
+      "generatedAt": "2026-12-09T16:43:44+09:00",
       "rows": 2,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
@@ -60,7 +60,7 @@
   },
   "countsByEvidenceTier": {
     "new_official_receipt_review": 1,
-    "new_official_list_heading_review": 0,
+    "new_official_list_heading_review": 2,
     "verified_historical_investment_delta": 3,
     "verified_historical_numeric_delta": 42,
     "issuer_only_correction_unverified_original": 2,
@@ -71,13 +71,13 @@
     "recentFrom": "2026-12-07",
     "through": "2026-12-09"
   },
-  "checkedOfficialRecentCandidates": 1,
-  "recentOfficialTitleOnlyCount": 0,
-  "todayOnlyCount": 1,
+  "checkedOfficialRecentCandidates": 3,
+  "recentOfficialTitleOnlyCount": 2,
+  "todayOnlyCount": 3,
   "historicalResearchCount": 49,
   "unlinkedHistoryTextMatchCount": 1,
   "correctionHistorySourceGate": "reviewed_unlinked_candidates_only",
-  "totalRows": 50,
+  "totalRows": 52,
   "excluded": {
     "invalid_original_identity": 0,
     "old_and_not_relevant": 0,
@@ -111,6 +111,72 @@
         "같은 사안의 기존 보도 전문 및 최초 공표 시각 확인",
         "기업의 이미 발표한 실적·판매·공시 사실과 실제 영향 확인"
       ]
+    },
+    {
+      "id": "new_official_list_heading_review:DART:20261209800725",
+      "tier": "new_official_list_heading_review",
+      "tierLabel": "최근 DART 중요 공시 · 제목만 확인",
+      "company": "OCI",
+      "title": "OCI · 주식소각결정",
+      "officialDocumentDate": "2026-12-09",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "공식 DART 목록의 공시 제목·접수번호·접수일만 확인. 가치제고 목표·주식소각 수량·확정 재무영향은 본문 대조 전이며, 기보도·기업 답변 모두 미확인.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261209800725"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "공식 공시 본문에서 수치·대상·결의일, 완료/예정 상태 확인",
+        "이전 가치제고 계획·자사주 처분/소각 공시와 수치 차이 검산",
+        "기존 매체 기사 전문 및 최초 공표 시각 대조",
+        "기업의 이미 공개된 공시 내용만 확인"
+      ],
+      "officialListTitleOnly": true,
+      "officialDocumentBodyReviewed": false,
+      "filingTypeFromOfficialTitle": "주식소각결정",
+      "disclosedFinancialImpactVerified": false,
+      "priorPressArticleFulltextReviewed": false,
+      "companyResponseVerified": false,
+      "firstObservedHereNotFirstReported": true,
+      "editorialPriority": "primary_title_manual_document_review_only"
+    },
+    {
+      "id": "new_official_list_heading_review:DART:20261209800748",
+      "tier": "new_official_list_heading_review",
+      "tierLabel": "최근 DART 중요 공시 · 제목만 확인",
+      "company": "OCI홀딩스",
+      "title": "OCI홀딩스 · 주식소각결정(자회사의 주요경영사항)",
+      "officialDocumentDate": "2026-12-09",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "공식 DART 목록의 공시 제목·접수번호·접수일만 확인. 가치제고 목표·주식소각 수량·확정 재무영향은 본문 대조 전이며, 기보도·기업 답변 모두 미확인.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261209800748"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "공식 공시 본문에서 수치·대상·결의일, 완료/예정 상태 확인",
+        "이전 가치제고 계획·자사주 처분/소각 공시와 수치 차이 검산",
+        "기존 매체 기사 전문 및 최초 공표 시각 대조",
+        "기업의 이미 공개된 공시 내용만 확인"
+      ],
+      "officialListTitleOnly": true,
+      "officialDocumentBodyReviewed": false,
+      "filingTypeFromOfficialTitle": "주식소각결정",
+      "disclosedFinancialImpactVerified": false,
+      "priorPressArticleFulltextReviewed": false,
+      "companyResponseVerified": false,
+      "firstObservedHereNotFirstReported": true,
+      "editorialPriority": "primary_title_manual_document_review_only"
     },
     {
       "id": "verified_historical_investment_delta:20261116001028:변압기 철심공장",
