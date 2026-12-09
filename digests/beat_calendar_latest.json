@@ -1,15 +1,15 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-09T07:24:07+09:00",
+ "generatedAt": "2026-12-09T16:50:53+09:00",
  "status": "complete",
  "window": {
   "from": "2026-12-07",
   "to": "2028-01-13"
  },
  "counts": {
-  "events": 37,
+  "events": 38,
   "fixed": 35,
-  "filings": 2,
+  "filings": 3,
   "past": 43,
   "undated": 0,
   "pending": 0
@@ -20,12 +20,12 @@
    "status": "ok",
    "companies": 35,
    "failed": [],
-   "matched": 45
+   "matched": 46
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
-   "read": 0,
+   "read": 1,
    "cached": 45,
    "unparsed": 0,
    "failed": 0,
@@ -77,6 +77,21 @@
    "quote": "일시 및 장소 일시 2026-12-07 --:-- 장소 싱가포르 2. 참가",
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800621",
    "source": "DART 공시 2026-12-04 접수 「기업설명회(IR)개최(안내공시)」"
+  },
+  {
+   "id": "dart:20261209800422",
+   "date": "2026-12-10",
+   "time": "15:00",
+   "kind": "IR",
+   "company": "현대모비스",
+   "title": "기업설명회(IR)",
+   "n": null,
+   "nLabel": "",
+   "round": false,
+   "detail": "한화투자증권 Corporate Day 참가",
+   "quote": "일시 및 장소 일시 2026-12-10 15:00 장소 - 2. 참가 대상자",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261209800422",
+   "source": "DART 공시 2026-12-09 접수 「기업설명회(IR)개최(안내공시)」"
   },
   {
    "id": "mem:park-taejoon:2026",
@@ -591,6 +606,19 @@
   }
  ],
  "filingEvents": [
+  {
+   "rcept": "20261209800422",
+   "company": "현대모비스",
+   "kind": "IR",
+   "report": "기업설명회(IR)개최(안내공시)",
+   "filed": "2026-12-09",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261209800422",
+   "date": "2026-12-10",
+   "time": "15:00",
+   "quote": "일시 및 장소 일시 2026-12-10 15:00 장소 - 2. 참가 대상자",
+   "purpose": "한화투자증권 Corporate Day 참가",
+   "parser": 2
+  },
   {
    "rcept": "20261204800621",
    "company": "LG화학",
