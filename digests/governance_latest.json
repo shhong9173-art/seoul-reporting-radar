@@ -1,7 +1,7 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-09T16:12:16+09:00",
- "windowStart": "2026-11-09",
+ "generatedAt": "2026-12-10T07:41:35+09:00",
+ "windowStart": "2026-11-10",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
  "status": "complete",
@@ -18,7 +18,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 550,
-   "rowsInWindow": 2
+   "rowsInWindow": 1
   },
   {
    "company": "현대자동차",
@@ -165,7 +165,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 8,
-   "rowsInWindow": 4
+   "rowsInWindow": 3
   },
   {
    "company": "넥센타이어",
@@ -711,7 +711,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 60,
-   "rowsInWindow": 5
+   "rowsInWindow": 4
   },
   {
    "company": "금호석유화학",
@@ -726,7 +726,7 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 33,
+ "count": 30,
  "items": [
   {
    "company": "영풍",
@@ -1081,24 +1081,6 @@
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000118"
   },
   {
-   "company": "넥센타이어",
-   "team": "자동차",
-   "kind": "임원·주요주주",
-   "date": "2026-11-09",
-   "receiptNo": "20261109000113",
-   "reporter": "넥센",
-   "role": "사실상지배주주",
-   "shares": 45664178.0,
-   "sharesChange": 271755.0,
-   "ratio": 43.84,
-   "ratioChange": 0.26,
-   "tags": [
-    "[지분율 +0.26%p]"
-   ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261109000113"
-  },
-  {
    "company": "한국타이어앤테크놀로지",
    "team": "자동차",
    "kind": "임원·주요주주",
@@ -1273,38 +1255,6 @@
    "tags": [],
    "routine": true,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261110000239"
-  },
-  {
-   "company": "현대자동차",
-   "team": "자동차",
-   "kind": "임원·주요주주",
-   "date": "2026-11-09",
-   "receiptNo": "20261109000357",
-   "reporter": "이승애",
-   "role": "비등기임원 상무",
-   "shares": 81.0,
-   "sharesChange": 81.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261109000357"
-  },
-  {
-   "company": "금호석유화학",
-   "team": "화학·소재",
-   "kind": "임원·주요주주",
-   "date": "2026-11-09",
-   "receiptNo": "20261109000132",
-   "reporter": "김태환",
-   "role": "비등기임원 상무대우",
-   "shares": 800.0,
-   "sharesChange": 20.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261109000132"
   }
  ],
  "rules": [
