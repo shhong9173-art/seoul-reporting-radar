@@ -56,7 +56,7 @@ SHRINK = 0.5
 SHRINK_MIN = 4
 ACCEPT_AFTER = 3                             # 꼴 바뀜 의심이 이만큼 이어지면 받아들임
 MAX_TITLES = 4
-PARSER = 5                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
+PARSER = 6                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
                                              # 2(12-10): 같은 페이지에 한두 글자 틀린 같은 사람(Kraton 'Brian Rea'·'Biran Rea', 같은 직함)은 한 사람
                                              # 3(12-10): 'Mr. Tarun Garg Managing Director & Chief Executive Officer'(현대차 인도법인 이사회 — 구분 없이 한 줄)
                                              #           직함 앞 꾸밈말(Managing·Whole Time·Independent …)은 이름이 아니다, 'Mr.'·'Ms.'는 떼고 적는다
@@ -65,6 +65,9 @@ PARSER = 5                                   # 추출 규칙 판 — 바뀌면 �
                                              # 5(12-10): 기아 슬로바키아 경영진 화면 — 이름 제목을 줄 바꿈(<br>)으로 나눠 적었다('Sung Keun<br>Jang'·'Jae<br>Woong Shim'·
                                              #           'Branislav<br>Imre'): 8명 중 1명이 빠지고 2명은 이름 반쪽. 같은 칸 안 <br>로 나뉜 이름 조각(대문자 낱말, 한쪽은 한 낱말,
                                              #           합쳐 4낱말 이하, 직함·부서 낱말 아님)은 잇는다
+                                             # 6(12-10): 판 5 뒤에도 같은 결과(7명·같은 지문) — 줄 바꿈이 <br>이 아니라 제목(<h3>) 안의 블록 칸(<div> 등)이었다.
+                                             #           (또는 글 속 줄 바꿈 문자). 제목 안 블록 경계는 <br>처럼 보고 이름 조각만 잇고, 원문의 줄 바꿈 문자는
+                                             #           화면처럼 띄어쓰기로 본다(전에는 줄을 나눴다)
 
 MONTHS = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|"
           r"Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
@@ -141,6 +144,7 @@ BLOCK = re.compile(r"(?is)<\s*/?\s*(?:p|div|li|ul|ol|h[1-6]|td|th|tr|table|thead
 
 BR = re.compile(r"(?i)<\s*br\b[^>]*>")
 BR_MARK = "\u2028"
+HEAD = re.compile(r"(?is)(<h([1-6])\b[^>]*>)(.*?)(</h\2\s*>)")
 NAME_PART = re.compile(r"^[A-ZÀ-ÖØ-ÞĀ-Ž][\w'’.\-]*(?:\s+[A-ZÀ-ÖØ-ÞĀ-Ž][\w'’.\-]*){0,2}$")
 # 이름 조각으로 잇지 않는 한 낱말(부서·조직 낱말 — 'Gildong Hong<br>Finance'는 이름+부서)
 DEPT_WORDS = {"finance", "sales", "marketing", "production", "quality", "procurement", "purchasing", "engineering", "operations", "operation",
@@ -159,7 +163,9 @@ def text_lines(raw):
     같은 칸 안 <br>은 줄을 나누되, 이름이 <br>로 쪼개진 조각('Sung Keun'·'Jang')은 다시 잇는다(PARSER 5)."""
     t = re.sub(r"(?s)<!--.*?-->", " ", raw or "")
     t = DROP.sub("\n", t)
+    t = re.sub(r"[\r\n]+", " ", t)                    # 원문 줄 바꿈 문자는 화면에서 띄어쓰기다(줄은 태그로만 나눈다, PARSER 6)
     t = BR.sub(BR_MARK, t)
+    t = HEAD.sub(lambda m: m.group(1) + BLOCK.sub(BR_MARK, m.group(3)) + m.group(4), t)   # 제목 안 블록 칸은 <br>처럼(PARSER 6)
     t = BLOCK.sub("\n", t)
     t = re.sub(r"(?s)<[^>]+>", " ", t)
     out = []
@@ -833,7 +839,8 @@ def page_line(p):
     moved = f" → {p['finalUrl']}" if p.get("status") != "ok" and p.get("finalUrl") else ""   # 회사 공개 주소(이름 아님)
     return (f"{p['id']} {p.get('status')}{'(' + p['error'] + ')' if p.get('error') else ''}{'(' + p['note'] + ')' if p.get('note') else ''}{moved}"
             f" · 이번에 읽은 이름 {p.get('found', 0)}(대표급 {p.get('top', 0)}) · 지문 {p.get('fp', '-')}"
-            + (f" · 줄 {d.get('lines')}·이름꼴 {d.get('names')}·직함꼴 {d.get('titles')}·앞뒤 {d.get('forward')}/{d.get('reverse')}"
+            + (f" · 등기 {d.get('registry')} 구성원 {d.get('members')}" if d.get("registry") else
+               f" · 줄 {d.get('lines')}·이름꼴 {d.get('names')}·직함꼴 {d.get('titles')}·앞뒤 {d.get('forward')}/{d.get('reverse')}"
                f"·한줄 {d.get('inline')}·문장 {d.get('bio')}·{d.get('primary')}·날짜 {d.get('dated')}" if d else "")
             + (f" · 기준 {b.get('source')} {b.get('date') or ''} {b.get('count', 0)}명{' — ' + b['note'] if b.get('note') else ''}" if b else "")
             + (f" · {p['rebaseline']}" if p.get("rebaseline") else ""))
