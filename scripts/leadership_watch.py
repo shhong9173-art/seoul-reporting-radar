@@ -482,9 +482,11 @@ def make_events(page, added, removed, changed, stamp, src, day, terms=None, date
     for e in out:
         top = is_top(e["title"]) or is_top(e.get("before"))
         h = hashlib.sha1(f"{page['id']}|{norm(e['name'])}|{e['kind']}|{norm(e['title'])}".encode()).hexdigest()[:10]
+        # 12-10: 직원 전체가 실린 팀 페이지(OCI Energy 54명 등)는 대표급이 아닌 변화를 page.minor 등급(보통 C — 참고)으로 내린다
+        minor = page.get("minor") if page.get("minor") in ("B", "C") else "B"
         e.update(id=f"ldr:{page['id']}:{h}", pageId=page["id"], company=page.get("company"), label=page["label"], url=page["url"],
                  press=list(page.get("press") or []), detectedAt=stamp, source=src, baselineDate=day, top=top,
-                 tier="B" if src == "wayback" else ("A" if top else "B"))   # 웹 아카이브 비교는 바뀐 날을 모른다
+                 tier=("B" if top else minor) if src == "wayback" else ("A" if top else minor))   # 웹 아카이브 비교는 바뀐 날을 모른다
         if dated.get(e["name"]):
             e["appointed"] = dated[e["name"]]["date"]
     return out
