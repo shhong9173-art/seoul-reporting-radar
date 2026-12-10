@@ -189,6 +189,16 @@ class Extract(unittest.TestCase):
     def test_noise_page_yields_nothing(self):
         self.assertEqual(w.entries(NOISE, w.stop_words({"label": "Superior Essex(㈜LS) 경영진"})), {})
 
+    def test_same_title_typo_twin_is_one_person(self):
+        # 12-10 Kraton 경영진 페이지: 위 칸은 'Brian Rea', 소개 칸은 'Biran Rea'(같은 직함) — 한 사람으로
+        html = page("<div><h3>Brian Rea</h3><p>Chief Human Resources Officer</p></div><div><h3>Ted Kim</h3><p>Chief Financial Officer</p></div>"
+                    "<div><h3>Ian Kim</h3><p>Chief Planning Officer</p></div>"
+                    "<section><h3>Biran Rea</h3><p>Chief Human Resources Officer</p><p>Biran Rea leads human resources.</p></section>")
+        self.assertEqual(w.entries(html), {"Brian Rea": "Chief Human Resources Officer", "Ted Kim": "Chief Financial Officer",
+                                           "Ian Kim": "Chief Planning Officer"})
+        self.assertFalse(w.near_same("Ted Kim", "Ian Kim"))           # 성이 같아도 이름이 세 글자 넘게 다르면 다른 사람
+        self.assertFalse(w.near_same("Jo Ra", "Ji Ra"))               # 너무 짧은 이름은 묶지 않는다
+
     def test_when_formats(self):
         self.assertEqual(w.when("1 January 2025")[2], "2025-01-01")
         self.assertEqual(w.when("January 5, 2027")[2], "2027-01-05")
@@ -220,6 +230,13 @@ class Events(unittest.TestCase):
         self.assertEqual(e["tier"], "B")
         self.assertTrue(e["top"])
         self.assertIn("그 사이 언제 바뀌었는지는 모름", e["text"])
+
+    def test_spelling_fix_is_not_a_change(self):
+        self.assertEqual(w.diff({"Biran Rea": "Chief Human Resources Officer"}, {"Brian Rea": "Chief Human Resources Officer"}), ([], [], []))
+        self.assertEqual(w.diff({"Jon Smithe": "Chief Financial Officer"}, {"John Smithe": "Chief Executive Officer"}),
+                         ([], [], [("John Smithe", "Chief Financial Officer", "Chief Executive Officer")]))
+        added, removed, _ = w.diff({"Ted Kim": "Chief Financial Officer"}, {"Ian Kim": "Chief Financial Officer"})
+        self.assertEqual((added, removed), ([("Ian Kim", "Chief Financial Officer")], [("Ted Kim", "Chief Financial Officer")]))   # 진짜 교체
 
     def test_name_normalization_ignores_case_and_accents(self):
         self.assertEqual(w.diff({"CHLOE MARCHAND": "Head of Legal"}, {"Chloë Marchand": "Head of Legal"}), ([], [], []))
@@ -299,6 +316,7 @@ class Run(unittest.TestCase):
                                                                                  {"Alex Morgan": "Chief Executive Officer"}, []))
         self.assertNotIn(PAGE["url"], calls)
         self.assertEqual(doc["status"], "failed")
+        self.assertEqual(doc["checks"], [{"source": PAGE["label"], "status": "failed", "error": "robots.txt가 막음 — 읽지 않음"}])   # radar_today 수집 상태 줄
 
     def test_ai_bot_disallow_is_respected(self):
         rp, _ = w.robots_parser(fake({"https://ex.example.com/robots.txt": R(200, "User-agent: ClaudeBot\nDisallow: /\n\nUser-agent: *\nAllow: /")}),

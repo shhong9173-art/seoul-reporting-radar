@@ -5455,6 +5455,8 @@ test('해외 법인 경영진(leadership-watch, 12-10): 공식 경영진 페이�
       people: { 'John Doe': 'Acting Chief Executive Officer', 'Kim Lee': 'Chief Financial Officer' }, dated: { 'John Doe': { date: '2026-10', end: '2026-10-31' } } },
       { id: 'qenergy-executive', company: '한화솔루션', label: 'Q ENERGY(한화솔루션 유럽 재생에너지 자회사) 경영진', url: 'https://qenergy.eu/about-q-energy/our-executive-team/',
         status: 'partial', note: '다른 주소로 넘어감 — 페이지 없어짐·이전 의심, 비교 안 함', finalUrl: 'https://qenergy.eu/en/team/', people: {} }],
+    checks: [{ source: 'Kraton(DL케미칼 미국 자회사) 경영진', status: 'ok' },
+      { source: 'Q ENERGY(한화솔루션 유럽 재생에너지 자회사) 경영진', status: 'partial', error: '다른 주소로 넘어감 — 페이지 없어짐·이전 의심, 비교 안 함' }],
     events: [{ id: 'ldr:kraton-leadership:0a1b2c3d4e', kind: 'changed', name: 'John Doe', title: 'Acting Chief Executive Officer', before: 'Chief Strategy Officer', tier: 'A', top: true,
       pageId: 'kraton-leadership', company: 'DL케미칼', label: 'Kraton(DL케미칼 미국 자회사) 경영진', url, press: ['크레이튼'], detectedAt: now, source: 'prev', baselineDate: '2026-10-25', text },
       { id: 'ldr:kraton-leadership:9f8e7d6c5b', kind: 'added', name: 'Kim Lee', title: 'Chief Financial Officer', tier: 'B', top: false,
@@ -5462,6 +5464,7 @@ test('해외 법인 경영진(leadership-watch, 12-10): 공식 경영진 페이�
         text: 'Kraton(DL케미칼 미국 자회사) 경영진 공식 페이지에 새 이름: Kim Lee — 「Chief Financial Officer」 (직전 확인 2026-10-25 대비)' }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', {}, opts);
+  assert.match(r.text, /- 해외 법인 경영진\(인사\): 일부 실패 1건\(Q ENERGY\(한화솔루션 유럽 재생에너지 자회사\) 경영진/);   // 안 읽힌 페이지는 수집 상태에
   assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /해외 법인 경영진\(인사\) · DL케미칼\n   Kraton\(DL케미칼 미국 자회사\) 경영진 공식 페이지의 직함 바뀜: John Doe — 「Chief Strategy Officer」 → 「Acting Chief Executive Officer」/);
   assert.match(r.text.split('[B · ')[1], /해외 법인 경영진\(인사\) · DL케미칼\n   Kraton\(DL케미칼 미국 자회사\) 경영진 공식 페이지에 새 이름: Kim Lee/);
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
@@ -5480,6 +5483,7 @@ test('해외 법인 경영진(leadership-watch, 12-10): 공식 경영진 페이�
   assert.doesNotMatch(only, /해외 공식 페이지 변경 결과가 아직 없음/);
   assert.match((await call('page_changes', { section: 'leadership', company: 'Kim Lee' }, opts)).text, /변화 1건[\s\S]*새 이름: Kim Lee/);   // 사람 이름으로도 좁힌다
   assert.equal(watchByPrefix('ldr:kraton-leadership:0a1b2c3d4e'), '해외 법인 경영진(인사)');
+  assert.equal(watchFromPackage({ name: 'Sun Metals 경영진', body: 'https://sunmetals.com.au/about/our-people' }), '해외 법인 경영진(인사)');   // 원문 주소로도 이 감시
   assert.ok(dueAt(new Date('2026-11-16T07:40:00Z')).includes('leadership-watch.yml'));    // Mon 16:40 KST
   assert.ok(!dueAt(new Date('2026-11-21T07:40:00Z')).includes('leadership-watch.yml'));   // Sat 16:40 KST는 아니다
   assert.ok(dueAt(new Date('2026-11-21T21:20:00Z')).includes('leadership-watch.yml'));    // Sun 06:20 KST(아침은 매일)
