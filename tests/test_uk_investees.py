@@ -421,7 +421,7 @@ class SubsidiaryTables(unittest.TestCase):
         self.assertEqual((check["text"], check["ukRows"]), ("ok", 6))
         c = doc["investeeCounts"]
         self.assertEqual((c["tableNames"], c["aliasNames"], c["aliasRows"], c["subRows"], c["textOk"]), (5, 1, 1, 5, 1))
-        self.assertIs(doc["investeeTextOk"], True)
+        self.assertIs(doc["investeeTextRetry"], False)
         self.assertIn("현대모비스(출자 현황 약칭 HBUK · 지분 100.0%", ui.holders_text(rec))
         self.assertIn("현대모비스(지분 100.00% · 2026 3분기보고서 종속·관계기업 표)", ui.holders_text(recs["inv:daon-motor-uk-ltd"]))
 
@@ -435,18 +435,33 @@ class SubsidiaryTables(unittest.TestCase):
         client = orw.Client("ch", get=fake, sleep=lambda s: None)
         first = ui.update({}, None, client=client, dart_key="k", corps=[MOBIS], now=NOW, get=fake, sleep=lambda s: None,
                           texts=table_texts(state="failed"))
-        self.assertIs(first["investeeTextOk"], False)
+        self.assertIs(first["investeeTextRetry"], True)
         self.assertEqual(next(c for c in first["investeeChecks"] if c["source"].startswith("DART 출자 현황"))["text"], "failed")
         n = len([c for c in fake.calls if c[0] == ui.DART_INV])
         second = ui.update({}, first, client=client, dart_key="k", corps=[MOBIS], now=NOW + dt.timedelta(hours=3), get=fake, sleep=lambda s: None,
                            texts=table_texts())
         self.assertGreater(len([c for c in fake.calls if c[0] == ui.DART_INV]), n)    # 엿새를 기다리지 않고 다시 읽음
-        self.assertIs(second["investeeTextOk"], True)
+        self.assertIs(second["investeeTextRetry"], False)
         self.assertIn("inv:hanbit-motor-uk-ltd", {r["id"] for r in second["investees"]})
         # 표를 읽은 뒤에는 엿새 규칙대로
         third = ui.update({}, second, client=client, dart_key="k", corps=[MOBIS], now=NOW + dt.timedelta(hours=6), get=fake, sleep=lambda s: None,
                           texts=table_texts())
         self.assertEqual(third["investeeRefreshed"], second["investeeRefreshed"])
+
+    def test_one_company_failing_its_table_read_reads_the_list_again_next_run_12_10(self):
+        # 3판 첫 실행: 작업자 배포 전에 앞쪽 두 출입처의 표 읽기가 실패했다 — 다른 곳은 읽었어도 다음 실행에 다시
+        fake = Fake(dart={("00164788", "2026", "11014"): [dart_row("HBUK")], ("00106641", "2026", "11014"): [dart_row("Kia Other Ltd.", rcept="20261114000456")]})
+        client = orw.Client("ch", get=fake, sleep=lambda s: None)
+        flaky = lambda rcp: (None, "failed") if rcp == "20261114000123" else ([TABLE_ROWS], "ok")  # noqa: E731
+        first = ui.update({}, None, client=client, dart_key="k", corps=[MOBIS, KIA], now=NOW, get=fake, sleep=lambda s: None, texts=flaky)
+        self.assertIs(first["investeeTextRetry"], True)
+        self.assertEqual((first["investeeCounts"]["textOk"], first["investeeCounts"]["textFailed"]), (1, 1))
+        n = len([c for c in fake.calls if c[0] == ui.DART_INV])
+        second = ui.update({}, first, client=client, dart_key="k", corps=[MOBIS, KIA], now=NOW + dt.timedelta(hours=20), get=fake, sleep=lambda s: None,
+                           texts=table_texts())
+        self.assertGreater(len([c for c in fake.calls if c[0] == ui.DART_INV]), n)
+        self.assertIs(second["investeeTextRetry"], False)
+        self.assertEqual(next(r for r in second["investees"] if r["id"] == "inv:hanbit-motor-uk-ltd")["holders"][0].get("alias"), "HBUK")
 
     def test_text_reader_posts_windows_and_reads_states(self):
         sent = []

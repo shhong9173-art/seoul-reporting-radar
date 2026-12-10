@@ -210,7 +210,7 @@ def add_investees(doc, previous, key, *, now, get=None, sleep=time.sleep, texts=
     texts: 정기보고서 종속·관계기업 표 읽기(uk_investees.text_reader, 12-10)."""
     import uk_investees
     if not key or doc.get("status") == "unset":
-        for k in ("investees", "investeeEvents", "investeeRefreshed", "investeeCounts", "investeeVersion", "investeeTextOk"):
+        for k in ("investees", "investeeEvents", "investeeRefreshed", "investeeCounts", "investeeVersion", "investeeTextRetry"):
             if isinstance(previous, dict) and k in previous:
                 doc[k] = previous[k]
         doc["investeeChecks"] = [{"source": "Companies House 출자 법인 상태", "status": "unset", "error": "COMPANIES_HOUSE_API_KEY 없음·거부"}]
@@ -249,7 +249,7 @@ def main():
         add_investees(doc, previous, key, now=now, texts=uk_investees.text_reader(token))
     except Exception as e:  # noqa: BLE001 — 출자 법인 감시 실패가 새 법인 감시를 막지 않는다
         doc["investeeChecks"] = [{"source": "Companies House 출자 법인 상태", "status": "failed", "error": str(e)[:60] or type(e).__name__}]
-        for k in ("investees", "investeeEvents", "investeeRefreshed", "investeeCounts", "investeeVersion", "investeeTextOk"):
+        for k in ("investees", "investeeEvents", "investeeRefreshed", "investeeCounts", "investeeVersion", "investeeTextRetry"):
             if isinstance(previous, dict) and k in previous:
                 doc[k] = previous[k]
     ic, ich = doc.get("investeeCounts") or {}, doc.get("investeeChecks") or []
