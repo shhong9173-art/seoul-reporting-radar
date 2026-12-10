@@ -216,6 +216,17 @@ class Extract(unittest.TestCase):
         self.assertFalse(w.near_same("Ted Kim", "Ian Kim"))           # 성이 같아도 이름이 세 글자 넘게 다르면 다른 사람
         self.assertFalse(w.near_same("Jo Ra", "Ji Ra"))               # 너무 짧은 이름은 묶지 않는다
 
+    def test_job_titles_are_not_names_and_surname_page_is_allowed(self):
+        # 12-10 OCI Energy 팀 화면: 'Field Engineer'(직무)가 이름으로, 다음 사람이 성(메뉴 낱말과 같은 'Page') 때문에 빠져 그 직함이 앞 직무에 붙었다
+        html = page("".join(f"<div><h4>{n}</h4><p>{t}</p></div>" for n, t in [
+            ("John Fielder", "Field Engineer"), ("Laura Page", "Director, Project Development"), ("Mike Meza", "Lead O&amp;M Operator"),
+            ("Sabah Rahim", "President")]) + "<p>Read More</p><p>Investor Relations</p>", title="Our Team")
+        self.assertEqual(w.entries(html), {"Laura Page": "Director, Project Development", "Sabah Rahim": "President"})
+        self.assertFalse(w.is_name("Field Engineer"))
+        self.assertTrue(w.is_name("Laura Page"))
+        self.assertFalse(w.is_name("Read More"))
+        self.assertFalse(w.is_name("Investor Relations"))
+
     def test_when_formats(self):
         self.assertEqual(w.when("1 January 2025")[2], "2025-01-01")
         self.assertEqual(w.when("January 5, 2027")[2], "2027-01-05")
