@@ -5433,6 +5433,9 @@ test('해외 기업결합 심사(overseas-mergers, 12-08): 중국 지방 시장�
   const { mergerSection } = await import('../cloudflare/overseas.mjs');
   assert.match(mergerSection({ ...doc, checks: [{ key: 'ftc', status: 'ok', listed: 6, read: 1, beat: 0, lastDoc: '2026-25600', lastPub: '2026-12-09', lastPi: true, span: '2026-11-01~2026-11-30', rows: 70, pi: 1 }] }).join('\n'),
     /마지막 고시 2026-25600\(2026-12-09 게재 예정 — 사전 공개본, 2026-11-01~2026-11-30 조기 종결분 70건\) · 출입처 사건 0 · 사전 공개본 1건/);
+  // 12-10: 표가 그림으로만 실린 고시(2026-09704)는 실패가 아니라 미확인으로 따로 적는다
+  assert.match(mergerSection({ ...doc, checks: [{ key: 'ftc', status: 'ok', listed: 6, read: 0, beat: 0, graphic: ['2026-09704'] }] }).join('\n'),
+    /원천 ok · 최근 고시 6개 · 이번에 새로 읽은 고시 0 · 출입처 사건 0 · 표가 그림이라 못 읽은 고시 2026-09704\(그 달 조기 종결분은 미확인 — 원문 PDF로만\)/);
   assert.match(p, /- 2026-11-20 · A · 고려아연 · 미국 · 미 FTC HSR 조기 종결 · 「Example Holdings LLC; Korea Zinc Company, Ltd\.; Example Holdings LLC」\n {3}연방관보 게재 2026-12-07\(2026-25500, 2026-11-01~2026-11-30 조기 종결분\) · 이름 찾은 곳 거래 당사자\n/);
   assert.match(p, /- 2026-12-02 · A · 현대차 · 인도 · 경쟁위원회\(CCI\) 승인 보도자료 · 「CCI approves acquisition of the business undertaking of a tooling company by Hyundai Motor India Limited」\n {3}이름 찾은 곳 보도자료 제목\n {3}원문: https:\/\/www\.cci\.gov\.in\/combination\/press-release\/details\/722\/0/);
   assert.match(p, /- \[신규\] 2026-12-04 · A · 포스코 · 중국 · 베이징 시장감독국 간이 사건 공시 · 「浦项控股株式会社与某钢铁有限公司新设合营企业案」\n {3}의견 마감 2026-12-14\(공시일\+10일\) · 이름 찾은 곳 사건 이름\n {3}거래 개요\(공시표 원문\): 「浦项控股株式会社与某钢铁有限公司签署协议[^」]*」\n {3}원문: https:\/\/scjgj\.beijing\.gov\.cn\/[^ ]+t20261204_4967499\.html · 공시표 https:\/\/scjgj\.beijing\.gov\.cn\/[^ ]+\.docx/);
