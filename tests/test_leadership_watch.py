@@ -29,6 +29,13 @@ CARDS = page(
         ("Robin Cho", "Chief Financial Officer"), ("Lee Okafor", "Chief Sustainability Officer and General Counsel")])
     + "<section><h2>Biographies</h2><h3>Alex Morgan</h3><p>Chief Executive Officer</p>"
       "<p>Alex Morgan has led the company since 2022, overseeing its global polymers business and its pine chemicals unit.</p></section>")
+# 현대차 인도법인 이사회 꼴(12-10 열람): 사진 + h3 한 줄에 'Mr. 이름 직함'(구분 없음) + 약력
+HMIL = page("".join(f"<div class='bod'><img src='p.jpg'><h3>{h}</h3><p>{b}</p></div>" for h, b in [
+    ("Mr. Arun Mehta Managing Director &amp; Chief Executive Officer", "Arun Mehta is the Managing Director and CEO of our Company."),
+    ("Mr. Ravi Kumar MS Whole Time Director and Chief Manufacturing Officer", "He leads manufacturing."),
+    ("Mr. Minsoo Han Whole Time Director and Chief Financial Officer", "He leads finance."),
+    ("Ms. Priya Nair Independent Director", "She is an independent director."),
+    ("Mr. John Martin Wells Independent Director", "He is an independent director.")]), title="Committees")
 # Kraton 이사회 꼴: 한 사람에 직함 줄 여러 개
 BOARD = page(
     "<div><p>Taeyoung Seo</p><p>Senior Executive Vice President, Example Chemical</p><p>Chairman of the Board</p></div>"
@@ -156,6 +163,16 @@ class Extract(unittest.TestCase):
         people = w.entries(INLINE)
         self.assertEqual(people, {"Jordan Lee": "Chairman", "Vic Patel": "Chief Executive Officer",
                                   "Terri O'Neill": "Head of People, Performance & Culture"})
+
+    def test_honorific_name_and_designation_run_together(self):
+        people = w.entries(HMIL, w.stop_words({"label": "현대차 인도법인(HMIL·인도 상장) 이사회"}))
+        self.assertEqual(people, {"Arun Mehta": "Managing Director & Chief Executive Officer",
+                                  "Ravi Kumar MS": "Whole Time Director and Chief Manufacturing Officer",
+                                  "Minsoo Han": "Whole Time Director and Chief Financial Officer",
+                                  "Priya Nair": "Independent Director", "John Martin Wells": "Independent Director"})
+        self.assertEqual([n for n, t in people.items() if w.is_top(t)], ["Arun Mehta"])
+        self.assertFalse(w.is_name("Mr. Ajay Tyagi Independent"))        # 직함 꾸밈말은 이름 낱말이 아니다
+        self.assertEqual(w.display("Ms. PRIYA NAIR"), "Priya Nair")
 
     def test_title_first_layout(self):
         people, _, _, d = w.entries(REVERSE, detail=True)

@@ -5469,7 +5469,7 @@ test('해외 법인 경영진(leadership-watch, 12-10): 공식 경영진 페이�
   assert.match(r.text.split('[B · ')[1], /해외 법인 경영진\(인사\) · DL케미칼\n   Kraton\(DL케미칼 미국 자회사\) 경영진 공식 페이지에 새 이름: Kim Lee/);
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const chk = radar.items.find((x) => x.id === 'ldr:kraton-leadership:0a1b2c3d4e').check;
-  assert.deepEqual([chk.who, chk.terms, chk.aka, chk.either], ['크레이튼', ['대표', 'CEO'], ['DL케미칼'], ['대표', 'CEO', '사장', '의장', '대행', '교체']]);
+  assert.deepEqual([chk.who, chk.terms, chk.aka, chk.either], ['크레이튼', ['대표', 'CEO'], undefined, ['대표', 'CEO', '사장', '의장', '대행', '교체']]);   // 모회사 이름은 다른 이름에 안 넣는다
   assert.deepEqual(radar.items.find((x) => x.id === 'ldr:kraton-leadership:9f8e7d6c5b').check.terms, ['선임', '임원']);
   const p = (await call('page_changes', { show_current: true }, opts)).text;
   assert.match(p, /\[해외 법인 경영진\(인사\) · 출입처 해외 법인 공식 경영진·이사회 페이지 · 확인 [^\]]+ · 최근 14일\] 변화 2건 · 페이지 1\/2 읽힘/);
