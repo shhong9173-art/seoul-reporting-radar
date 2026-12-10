@@ -17,6 +17,9 @@
 - 다른 주소로 넘어가면(페이지 없어짐·이전) 비교하지 않는다.
 - 페이지 문구 변화는 공식 인사 발표가 아니다 — 발령일·사유·후임은 회사 확인. 공개 로그에는 페이지별 상태·건수·지문만(이름·직함은 안 찍는다).
 - --dry-run: 저장하지 않고 페이지별 상태·추출 건수만 찍는다(격리 검증 — AGENTS.md).
+- 12-10: 공식 상업 등기(체코 ARES 공공 등기·슬로바키아 RPO — 정부가 키 없이 여는 API)도 출처로 쓴다(page.registry). 출입처 유럽 공장
+  법인의 법정 기관(jednatel·konateľ — 등기 이사, 이사회·감사회) 구성원과 선임일을 읽어 같은 방식으로 비교한다. 등기는 공식 기록이라
+  웹 아카이브 비교는 하지 않고, 첫 확인은 기준선(등기에 적힌 선임일·등기일이 14일 안이면 새 항목). 감사회 위원 변화는 C.
 """
 from __future__ import annotations
 
@@ -53,12 +56,15 @@ SHRINK = 0.5
 SHRINK_MIN = 4
 ACCEPT_AFTER = 3                             # 꼴 바뀜 의심이 이만큼 이어지면 받아들임
 MAX_TITLES = 4
-PARSER = 4                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
+PARSER = 5                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
                                              # 2(12-10): 같은 페이지에 한두 글자 틀린 같은 사람(Kraton 'Brian Rea'·'Biran Rea', 같은 직함)은 한 사람
                                              # 3(12-10): 'Mr. Tarun Garg Managing Director & Chief Executive Officer'(현대차 인도법인 이사회 — 구분 없이 한 줄)
                                              #           직함 앞 꾸밈말(Managing·Whole Time·Independent …)은 이름이 아니다, 'Mr.'·'Ms.'는 떼고 적는다
                                              # 4(12-10): OCI Energy 팀 화면 — 'Field Engineer'(직무)가 이름으로, 다음 사람 'Leanne Page'는 메뉴 낱말 'page' 때문에
                                              #           이름이 아니어서 그 사람 직함이 앞 줄 직무에 붙었다. 직무 낱말은 이름이 아니고, 메뉴 낱말은 첫 낱말이거나 절반 넘을 때만 막는다
+                                             # 5(12-10): 기아 슬로바키아 경영진 화면 — 이름 제목을 줄 바꿈(<br>)으로 나눠 적었다('Sung Keun<br>Jang'·'Jae<br>Woong Shim'·
+                                             #           'Branislav<br>Imre'): 8명 중 1명이 빠지고 2명은 이름 반쪽. 같은 칸 안 <br>로 나뉜 이름 조각(대문자 낱말, 한쪽은 한 낱말,
+                                             #           합쳐 4낱말 이하, 직함·부서 낱말 아님)은 잇는다
 
 MONTHS = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|"
           r"Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
@@ -74,7 +80,8 @@ TOP = re.compile(
     r"|(?<!Deputy )(?<!Assistant )\bManaging\s+Director\b"
     r"|(?<!Vice )(?<!Vice-)\bChair(?:man|woman|person)?\b(?!\s+of\s+the\s+(?:[\w&-]+\s+){0,3}Committee)"
     r"|^(?:(?:Acting|Interim)\s+)?(?:[A-Z]{2,6}\s+)?President(?:\s*(?:&|and)\s*(?:CEO|Chief\s+Executive\s+Officer))?$"
-    r"|(?<!부)사장(?![가-힣])|(?<!부)회장(?![가-힣])|대표이사|대표(?![가-힣])|법인장", re.I)
+    r"|(?<!부)사장(?![가-힣])|(?<!부)회장(?![가-힣])|대표이사|대표(?![가-힣])|법인장"
+    r"|\bp[řr]edseda\s+p[řr]edstavenstva\b", re.I)
 HEADINGS = re.compile(r"^(?:our\s+|meet\s+(?:the\s+|our\s+)?)?(?:global\s+|senior\s+|corporate\s+)?(?:executive\s+|leadership\s+|management\s+)*"
                       r"(?:leadership|management|executives?|team|board|committee|directors|officers)(?:\s+team)?$|^board\s+of\s+directors$|"
                       r"^(?:supervisory|management|executive)\s+(?:board|committee)$|^governance$", re.I)
@@ -132,17 +139,43 @@ BLOCK = re.compile(r"(?is)<\s*/?\s*(?:p|div|li|ul|ol|h[1-6]|td|th|tr|table|thead
                    r"figcaption|caption|blockquote|button|label)\b[^>]*>|<\s*br\b[^>]*>|<\s*hr\b[^>]*>")
 
 
+BR = re.compile(r"(?i)<\s*br\b[^>]*>")
+BR_MARK = "\u2028"
+NAME_PART = re.compile(r"^[A-ZÀ-ÖØ-ÞĀ-Ž][\w'’.\-]*(?:\s+[A-ZÀ-ÖØ-ÞĀ-Ž][\w'’.\-]*){0,2}$")
+# 이름 조각으로 잇지 않는 한 낱말(부서·조직 낱말 — 'Gildong Hong<br>Finance'는 이름+부서)
+DEPT_WORDS = {"finance", "sales", "marketing", "production", "quality", "procurement", "purchasing", "engineering", "operations", "operation",
+              "group", "division", "team", "department", "office", "plant", "manufacturing", "administration", "legal", "hr", "it", "strategy",
+              "logistics", "accounting", "communications", "communication", "service", "services", "planning", "research", "development",
+              "europe", "america", "asia", "korea", "global", "board", "management", "executive", "corporate", "business", "support"}
+
+
+def _br_name_part(x):
+    return bool(NAME_PART.match(x)) and not is_title(x) and not (len(x.split()) == 1 and (x.lower() in DEPT_WORDS or x.lower() in NAV
+                                                                                           or x.lower() in CORP or x.lower() in JOB_WORDS))
+
+
 def text_lines(raw):
-    """HTML → 보이는 글 줄(블록 경계에서 줄 나눔). 스크립트·스타일·메뉴(nav)·바닥(footer)·입력 양식은 뺀다. 그림 대체 글(alt)은 안 본다."""
+    """HTML → 보이는 글 줄(블록 경계에서 줄 나눔). 스크립트·스타일·메뉴(nav)·바닥(footer)·입력 양식은 뺀다. 그림 대체 글(alt)은 안 본다.
+    같은 칸 안 <br>은 줄을 나누되, 이름이 <br>로 쪼개진 조각('Sung Keun'·'Jang')은 다시 잇는다(PARSER 5)."""
     t = re.sub(r"(?s)<!--.*?-->", " ", raw or "")
     t = DROP.sub("\n", t)
+    t = BR.sub(BR_MARK, t)
     t = BLOCK.sub("\n", t)
     t = re.sub(r"(?s)<[^>]+>", " ", t)
     out = []
     for ln in htmllib.unescape(t).split("\n"):
-        ln = re.sub(r"[\s ​﻿]+", " ", ln).strip(" ·•|-–—:")
-        if ln and len(ln) <= 400:
-            out.append(ln)
+        merged = []
+        for part in ln.split(BR_MARK):
+            part = re.sub(r"[\s\xa0\u200b\ufeff]+", " ", part).strip(" ·•|-–—:")
+            if not part:
+                continue
+            prev = merged[-1] if merged else None
+            if (prev and _br_name_part(prev) and _br_name_part(part) and 1 in (len(prev.split()), len(part.split()))
+                    and len(prev.split()) + len(part.split()) <= 4):
+                merged[-1] = f"{prev} {part}"
+            else:
+                merged.append(part)
+        out.extend(x for x in merged if len(x) <= 400)
     return out
 
 
@@ -465,16 +498,134 @@ SOURCES = {
 }
 
 
+# 12-10: 공식 상업 등기 — 정부 공개 API(키 없음). page.registry = cz-ares | sk-rpo, page.ico = 법인 번호. page.url은 사람이 여는 등기 화면.
+REGISTRY_API = {"cz-ares": "https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty-vr/{ico}",
+                "sk-rpo": "https://api.statistics.sk/rpo/v1/search?identifier={ico}"}
+RPO_ENTITY = "https://api.statistics.sk/rpo/v1/entity/{id}?showHistoricalData=true&showOrganizationUnits=false"
+REGISTRY_LABEL = {"cz-ares": "체코 상업 등기(ARES 공공 등기)", "sk-rpo": "슬로바키아 법인 등기(RPO)"}
+# 직함 풀이(등기 원어 뒤 괄호) — 직함 원문은 그대로 둔다
+GLOSS = {"jednatel": "등기 이사", "konateľ": "등기 이사", "předseda představenstva": "이사회 의장", "predseda predstavenstva": "이사회 의장",
+         "místopředseda představenstva": "이사회 부의장", "podpredseda predstavenstva": "이사회 부의장", "člen představenstva": "이사",
+         "člen predstavenstva": "이사", "předseda dozorčí rady": "감사회 의장", "predseda dozornej rady": "감사회 의장",
+         "člen dozorčí rady": "감사회 위원", "člen dozornej rady": "감사회 위원", "člen dozorného orgánu": "감사회 위원",
+         "prokura": "지배인·대리권자", "prokurista": "지배인·대리권자"}
+# 감사회(dozorčí rada·dozorný orgán)·지배인(prokura) 바뀜은 등기 이사(jednatel·konateľ) 교체보다 덜 직접적이라 C
+MINOR_ROLE = re.compile(r"dozor|prokur", re.I)
+
+
+def reg_name(given, family):
+    """등기 이름(대문자 성 'KIM' 등)을 'Gildong Kim'처럼 — 낱말마다 첫 글자만 크게(두 글자 넘는 대문자 낱말·두 글자 대문자 성)."""
+    toks = re.sub(r"\s+", " ", f"{given or ''} {family or ''}").strip().split(" ")
+    return " ".join(t.capitalize() if t.isupper() and len(t) > 1 else t for t in toks if t)
+
+
+def reg_title(raw):
+    """등기 직함 원어 + 풀이. 'jednatel A'·'jednatel typu B'(넥센타이어 체코 — 유형별 이사)도 jednatel로 푼다."""
+    t = re.sub(r"\s+", " ", str(raw or "")).strip()
+    low = t.lower()
+    g = GLOSS.get(low) or ("등기 이사" if low.startswith(("jednatel", "konateľ")) else None)
+    return f"{t} ({g})" if g else t
+
+
+def _date(v):
+    m = re.match(r"(\d{4}-\d{2}-\d{2})", str(v or ""))
+    return m.group(1) if m else None
+
+
+def ares_people(body, today):
+    """체코 ARES 공공 등기(VR) 응답 → ({이름: 직함}, {이름: {date, end, registered}}). 지금 유효한 기관·구성원만(지운 날·끝난 날이 지난 것은 뺀다).
+    기관: statutarniOrgany(법정 기관 — jednatel·představenstvo)·ostatniOrgany(감사회 등). 구성원 이름은 fyzickaOsoba(문서에는 fyzickaPerson)."""
+    people, dated = {}, {}
+    recs = [z for z in (body or {}).get("zaznamy") or [] if isinstance(z, dict)] if isinstance(body, dict) else []
+    for z in [z for z in recs if z.get("primarniZaznam")] or recs[:1]:
+        for org in list(z.get("statutarniOrgany") or []) + list(z.get("ostatniOrgany") or []):
+            if not isinstance(org, dict) or (_date(org.get("datumVymazu")) or "9999") <= today:
+                continue
+            for m in org.get("clenoveOrganu") or []:
+                if not isinstance(m, dict) or (_date(m.get("datumVymazu")) or "9999") <= today:
+                    continue
+                cl = m.get("clenstvi") or {}
+                fn, mem = cl.get("funkce") or {}, cl.get("clenstvi") or {}
+                if (_date(fn.get("zanikFunkce")) or _date(mem.get("zanikClenstvi")) or "9999") <= today:
+                    continue
+                fo = m.get("fyzickaOsoba") or m.get("fyzickaPerson") or {}
+                po = m.get("pravnickaOsoba") or m.get("pravnickaPerson") or {}
+                name = reg_name(fo.get("jmeno"), fo.get("prijmeni")) if fo else re.sub(r"\s+", " ", str(po.get("obchodniJmeno") or "")).strip()
+                if not name:
+                    continue
+                title = reg_title(fn.get("nazev") or m.get("nazevAngazma") or org.get("nazevOrganu") or "")
+                people[name] = f"{people[name]} / {title}" if name in people and title not in people[name] else title
+                start = _date(fn.get("vznikFunkce")) or _date(mem.get("vznikClenstvi"))
+                reg = _date(m.get("datumZapisu"))
+                if start or reg:
+                    dated[name] = {"date": start or reg, "end": max(x for x in (start, reg) if x), **({"registered": reg} if reg and reg != start else {})}
+    return people, dated
+
+
+def rpo_people(body, today):
+    """슬로바키아 RPO 법인 응답(entity, 지난 기록 포함) → ({이름: 직함}, {이름: {date, end}}). statutoryBodies 가운데 지금 유효한 것(validTo 없음·앞날)만.
+    12-10 탐침(#1606 push): statutoryBodies[].stakeholderType.value(Konateľ·Člen dozorného orgánu)·validFrom·validTo·personName.givenNames·familyNames."""
+    people, dated = {}, {}
+    for sb in (body or {}).get("statutoryBodies") or [] if isinstance(body, dict) else []:
+        if not isinstance(sb, dict) or (_date(sb.get("validTo")) or "9999") <= today:
+            continue
+        pn = sb.get("personName") or {}
+        name = reg_name(" ".join(pn.get("givenNames") or []), " ".join(pn.get("familyNames") or [])) or             re.sub(r"\s+", " ", str(pn.get("formatedName") or sb.get("fullName") or "")).strip()
+        if not name:
+            continue
+        title = reg_title((sb.get("stakeholderType") or {}).get("value") or "")
+        people[name] = f"{people[name]} / {title}" if name in people and title not in people[name] else title
+        start = _date(sb.get("validFrom"))
+        if start and (name not in dated or start > dated[name]["date"]):
+            dated[name] = {"date": start, "end": start}
+    return people, dated
+
+
+def _get_json(get, url):
+    """(JSON 또는 None, 오류)."""
+    try:
+        r = get(url, headers={**page_watch.HEADERS, "Accept": "application/json"}, timeout=60)
+    except Exception as e:  # noqa: BLE001
+        return None, type(e).__name__
+    if getattr(r, "status_code", 0) != 200:
+        return None, f"HTTP {getattr(r, 'status_code', 0)}"
+    try:
+        return r.json(), None
+    except ValueError:
+        return None, "JSON 아님"
+
+
+def registry_fetch(page, *, get, today, sleep=time.sleep):
+    """등기 API GET → dict(status ok|failed, people, dated, diag, error). 슬로바키아 RPO는 IČO로 찾은 법인 번호로 법인 기록(지난 기록 포함)을 한 번 더."""
+    reg, label = page["registry"], REGISTRY_LABEL[page["registry"]]
+    body, err = _get_json(get, REGISTRY_API[reg].format(ico=page["ico"]))
+    if err:
+        return {"status": "failed", "error": f"{label} {err}"}
+    if reg == "sk-rpo":
+        ids = [x.get("id") for x in (body or {}).get("results") or [] if isinstance(x, dict) and x.get("id") is not None] if isinstance(body, dict) else []
+        if len(ids) != 1:
+            return {"status": "failed", "error": f"{label} IČO로 찾은 법인 {len(ids)}곳"}
+        sleep(PAUSE)
+        body, err = _get_json(get, RPO_ENTITY.format(id=ids[0]))
+        if err:
+            return {"status": "failed", "error": f"{label} 법인 기록 {err}"}
+    people, dated = (ares_people if reg == "cz-ares" else rpo_people)(body, today)
+    return {"status": "ok", "people": people, "dated": dated, "diag": {"registry": reg, "members": len(people)}}
+
+
 def make_events(page, added, removed, changed, stamp, src, day, terms=None, dated=None, note=""):
     """한 페이지의 변화 → 이벤트(사람마다 하나). src: prev(직전 상태)·wayback(웹 아카이브 사본, B로 낮춤)·dated(첫 확인의 최근 날짜)."""
     terms, dated = terms or {}, dated or {}
-    head = f"{page['label']} 공식 페이지"
-    since = f"({SOURCES[src].format(day=day or '날짜 미상')}{note})"
+    reg = bool(page.get("registry"))
+    head = page["label"] if reg else f"{page['label']} 공식 페이지"
+    where = "등기에 적힌 선임일" if reg else "페이지에 적힌 선임·임기 시작"
+    since = f"({SOURCES[src].format(day=day or '날짜 미상').replace('페이지에 적힌 선임·임기 시작', where)}{note})"
 
     def extra(name):
         bits = []
         if dated.get(name):
-            bits.append(f"페이지에 적힌 선임·임기 시작 {dated[name]['date']}")
+            d = dated[name]
+            bits.append(f"{where} {d['date']}" + (f"(등기일 {d['registered']})" if d.get("registered") else ""))
         if terms.get(name):
             bits.append(f"임기 {terms[name]}")
         return "".join(f" · {b}" for b in bits)
@@ -495,6 +646,10 @@ def make_events(page, added, removed, changed, stamp, src, day, terms=None, date
         h = hashlib.sha1(f"{page['id']}|{norm(e['name'])}|{e['kind']}|{norm(e['title'])}".encode()).hexdigest()[:10]
         # 12-10: 직원 전체가 실린 팀 페이지(OCI Energy 54명 등)는 대표급이 아닌 변화를 page.minor 등급(보통 C — 참고)으로 내린다
         minor = page.get("minor") if page.get("minor") in ("B", "C") else "B"
+        if reg and MINOR_ROLE.search(f"{e['title']} {e.get('before') or ''}") and not top:
+            minor = "C"                                  # 감사회 위원·지배인 바뀜은 참고
+        if reg:
+            e.update(registry=page["registry"], terms=["법인장"], either=["법인장", "선임", "교체", "인사", "부임"])
         e.update(id=f"ldr:{page['id']}:{h}", pageId=page["id"], company=page.get("company"), label=page["label"], url=page["url"],
                  press=list(page.get("press") or []), detectedAt=stamp, source=src, baselineDate=day, top=top,
                  tier=("B" if top else minor) if src == "wayback" else ("A" if top else minor))   # 웹 아카이브 비교는 바뀐 날을 모른다
@@ -576,30 +731,43 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             rec["count"] = len(rec.get("people") or {})
             out_pages.append(rec)
 
-        host = urlparse(p["url"]).netloc.lower()
+        reg = p.get("registry")
+        fetch_url = REGISTRY_API[reg].format(ico=p["ico"]) if reg else p["url"]   # 등기는 API 주소의 robots.txt를 본다
+        host = urlparse(fetch_url).netloc.lower()
         if host not in robots:
-            robots[host] = robots_parser(get, p["url"])
+            robots[host] = robots_parser(get, fetch_url)
             sleep(PAUSE)
         rp, rerr = robots[host]
         if rp is None:
             keep_old(status="failed", error=rerr)
             continue
-        if not robots_allows(rp, p["url"]):
+        if not robots_allows(rp, fetch_url):
             keep_old(status="failed", error="robots.txt가 막음 — 읽지 않음")
             continue
-        res = page_watch.fetch(p["url"], get=get)
-        sleep(PAUSE)
-        if res["status"] != "ok":
-            keep_old(status="failed", error=res["error"])
-            continue
-        if not same_page(p["url"], res["final"]):
-            keep_old(status="partial", note="다른 주소로 넘어감 — 페이지 없어짐·이전 의심, 비교 안 함", finalUrl=res["final"])
-            continue
-        stop = stop_words(p)
-        people, terms, dated, diag = entries(res["html"], stop, detail=True)
+        if reg:
+            res = registry_fetch(p, get=get, today=now.date().isoformat(), sleep=sleep)
+            sleep(PAUSE)
+            if res["status"] != "ok":
+                keep_old(status="failed", error=res["error"])
+                continue
+            res["final"] = p["url"]
+            stop = frozenset()
+            people, terms, dated, diag = res["people"], {}, res["dated"], res["diag"]
+        else:
+            res = page_watch.fetch(p["url"], get=get)
+            sleep(PAUSE)
+            if res["status"] != "ok":
+                keep_old(status="failed", error=res["error"])
+                continue
+            if not same_page(p["url"], res["final"]):
+                keep_old(status="partial", note="다른 주소로 넘어감 — 페이지 없어짐·이전 의심, 비교 안 함", finalUrl=res["final"])
+                continue
+            stop = stop_words(p)
+            people, terms, dated, diag = entries(res["html"], stop, detail=True)
         rec.update(found=len(people), top=sum(1 for t in people.values() if is_top(t)), diag=diag, fp=fingerprint(people))
         if not people:
-            keep_old(status="partial", note="이름·직함 0 — 화면이 나중에 불러오는 꼴이거나 꼴이 바뀜(미확인)")
+            keep_old(status="partial", note="등기 구성원 0 — 응답 꼴이 바뀌었을 수 있음(미확인)" if reg else
+                     "이름·직함 0 — 화면이 나중에 불러오는 꼴이거나 꼴이 바뀜(미확인)")
             continue
         if old.get("people") and old.get("parser") == PARSER:
             added, removed, changed = diff(old["people"], people)
@@ -619,6 +787,11 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             fresh = [(n, t) for n, t in people.items() if dated.get(n) and dated[n]["end"] >= recent_from]
             for n, t in fresh:
                 add(make_events(p, [(n, t)], [], [], stamp, "dated", dated[n]["date"], terms, dated))
+            if reg:   # 등기는 공식 기록 — 웹 아카이브 사본과 비교하지 않는다
+                rec["baseline"] = {"source": "없음(첫 확인 — 상업 등기)", "date": None, "count": 0}
+                rec.update(status="ok", people=people, terms=terms, dated=dated, count=len(people), lastOk=stamp, finalUrl=res["final"], parser=PARSER)
+                out_pages.append(rec)
+                continue
             wb_day, wb_html = page_watch.wayback(p["url"], (now - dt.timedelta(days=BASELINE_DAYS)).strftime("%Y%m%d"), get=get)
             sleep(PAUSE)
             wb_people = entries(wb_html, stop) if wb_html else {}
