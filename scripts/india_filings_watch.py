@@ -73,10 +73,38 @@ def beat_of(name):
     return next((ko for ko, rx in COMPANIES if rx.search(name or "")), None)
 
 
+# 12-10 인사 감시: 이사·핵심 임원(KMP)·고위 경영진 변경 공시 가운데 MD·CEO·회장(이사회 의장)의 선임·사임이면 A(그 밖 임원 변경은 B 그대로).
+# 공시 설명(RSS)에 직함이 있거나, 첨부 PDF 첫머리에 '… appointed as Managing Director'·'cessation of Mr X as CEO'처럼 그 직함의 선임·사임이 적힌 것만 —
+# 'will report to the Managing Director'처럼 직함이 곁들여 나온 것은 아니다.
+PERSONNEL = re.compile(r"change in (?:directors?|key managerial|management|senior management)|kmp|appointment|cessation|resignation|"
+                       r"re-?designation|succession", re.I)
+TOP_ROLE = r"(?:managing director|chief executive(?: officer)?|\bceo\b|chair(?:man|person)\b)"
+TOP_IN_DESC = re.compile(TOP_ROLE, re.I)
+TOP_CHANGE = re.compile(r"(?:appointed|appointment|re-?designated|re-?designation|cessation|resign(?:ed|ation)|elevated|elected|succe(?:ed|ssor|ssion))"
+                        r"(?:\s+of)?(?:\s+(?:Mr|Ms|Mrs|Dr)\.?)?[^.;]{0,60}?\s+as\s+(?:the\s+|our\s+)?(?:new\s+)?" + TOP_ROLE, re.I)
+
+
+SERVICE_ONLY = re.compile(r"\bRTA\b|registrar|share transfer agent|statutory auditor|secretarial auditor|cost auditor", re.I)
+PEOPLE_WORDS = re.compile(r"director|key managerial|\bkmp\b|management|chief|officer|\bceo\b|\bcfo\b|\bcoo\b|company secretary", re.I)
+
+
+def personnel(x):
+    """임원 변경 공시인가. NSE의 공시 종류 이름은 'Change in Directors/ Key Managerial Personnel/ Auditor/ Compliance Officer/ Share Transfer Agent'로
+    하나라서, 설명이 명의개서 대리인·감사인 얘기뿐이면 임원 변경이 아니다."""
+    desc = x.get("desc") or ""
+    if SERVICE_ONLY.search(desc) and not PEOPLE_WORDS.search(SERVICE_ONLY.sub("", desc)):
+        return False
+    return bool(PERSONNEL.search(f"{x.get('subject') or ''} {desc}"))
+
+
 def tier_of(x):
     text = f"{x.get('subject') or ''} {x.get('desc') or ''}"
     if A_WORDS.search(text):
         return "A"
+    if personnel(x):
+        # 12-10 확인: 임원 변경 공시 종류 이름에 'Share Transfer Agent'가 붙어 11-21 명의개서 대리인 규칙(C)에 걸려 참고로 숨었다 — 임원 변경은 B,
+        # MD·CEO·회장 선임·사임은 A
+        return "A" if TOP_IN_DESC.search(x.get("desc") or "") or TOP_CHANGE.search(x.get("excerpt") or "") else "B"
     if C_WORDS.search(text):
         return "C"
     return "B"
@@ -205,9 +233,10 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
                     rec["excerpt"] = pdf_head(d.content)
             except Exception:  # noqa: BLE001
                 rec["excerptError"] = "첨부 PDF 읽기 실패"
+            tier = rec["tier"] = tier_of(rec)     # 첨부 첫머리로 다시(임원 변경 공시의 MD·CEO 선임은 A)
         known[fid] = rec
         if not first and tier in ("A", "B"):
-            events.append({"id": fid, "tier": tier, "kind": "인도 법인 공시", "company": comp, "detectedAt": stamp, "url": x["url"],
+            events.append({"id": fid, "tier": tier, "kind": "인도 법인 임원 변경" if personnel(x) else "인도 법인 공시", "company": comp, "detectedAt": stamp, "url": x["url"],
                            "subject": x["subject"],
                            "text": (f"{x['company']} NSE 공시({(x['published'] or '')[:16].replace('T', ' ')} KST) · {x['subject'] or '종류 미기재'}"
                                     f" · 「{x['desc'][:200]}」" + (f" · 첨부 첫머리 「{rec['excerpt'][:240]}」" if rec.get("excerpt") else "")

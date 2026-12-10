@@ -114,6 +114,33 @@ class Run(unittest.TestCase):
         self.assertEqual(len(doc3["events"]), 2)
         self.assertEqual(calls3, [w.RSS])
 
+    def test_md_ceo_change_is_a_and_other_personnel_stays_b_12_10(self):
+        kmp = "Change in Directors/ Key Managerial Personnel/ Auditor/ Compliance Officer/ Share Transfer Agent"
+        md = item("Hyundai Motor India Limited", "HMILNSE_09122026180000_MD.pdf", "Hyundai Motor India Limited has informed the Exchange about Change in Management",
+                  kmp, "09-Dec-2026 18:00:00")
+        smp = item("Hyundai Motor India Limited", "HMILNSE_09122026181000_SMP.pdf", "Hyundai Motor India Limited has informed the Exchange about Change in Senior Management",
+                   kmp, "09-Dec-2026 18:10:00")
+        heads = {"MD.pdf": "Sub: Intimation under Regulation 30 — appointment of Mr. Arun Mehta as Managing Director & CEO with effect from January 1, 2027.",
+                 "SMP.pdf": "Sub: Change in Senior Management — Mr. Ravi Rao has been appointed as Head of Sales and will report to the Managing Director."}
+        w.pdf_head = lambda content, n=600: next(v for k, v in heads.items() if content.decode().endswith(k))
+        get, _ = fake(rss(HMIL_TRANSCRIPT))
+        base = w.run(NOW, None, get=get, sleep=lambda s: None)
+        get2, _ = fake(rss(md, smp, HMIL_TRANSCRIPT))
+        doc = w.run(NOW + dt.timedelta(days=36), base, get=get2, sleep=lambda s: None)
+        ev = {e["id"]: e for e in doc["events"]}
+        a = ev["nse:HMILNSE_09122026180000_MD.pdf"]
+        self.assertEqual((a["tier"], a["kind"]), ("A", "인도 법인 임원 변경"))       # 첨부 첫머리의 MD·CEO 선임
+        self.assertIn("Arun Mehta as Managing Director", a["text"])
+        b = ev["nse:HMILNSE_09122026181000_SMP.pdf"]
+        self.assertEqual((b["tier"], b["kind"]), ("B", "인도 법인 임원 변경"))       # 'report to the Managing Director'는 MD 선임이 아니다
+        self.assertEqual({f["id"]: f["tier"] for f in doc["filings"]}["nse:HMILNSE_09122026180000_MD.pdf"], "A")   # 저장분도 같은 등급(다음 실행 재등급에도)
+        again = w.run(NOW + dt.timedelta(days=36, hours=3), doc, get=fake(rss(md, smp))[0], sleep=lambda s: None)
+        self.assertEqual({e["id"]: e["tier"] for e in again["events"]}["nse:HMILNSE_09122026180000_MD.pdf"], "A")
+        # 같은 공시 종류 이름이라도 설명이 명의개서 대리인·감사인뿐이면 참고(C) 그대로(11-21 규칙)
+        self.assertEqual(w.tier_of({"subject": kmp, "desc": "Hyundai Motor India Limited has informed the Exchange about Change in Registrar and Share Transfer Agent"}), "C")
+        self.assertEqual(w.tier_of({"subject": kmp, "desc": "Hyundai Motor India Limited has informed the Exchange about appointment of Statutory Auditor"}), "C")
+        self.assertEqual(w.tier_of({"subject": kmp, "desc": "Hyundai Motor India Limited has informed the Exchange about resignation of Company Secretary"}), "B")
+
     def test_gap_retry_and_failure(self):
         get, _ = fake(rss(HMIL_TRANSCRIPT))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
