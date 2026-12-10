@@ -124,7 +124,22 @@ def nosleep(_):
 PAGE = {"id": "ex-leadership", "company": "DL케미칼", "label": "Example(테스트 법인) 경영진", "url": "https://ex.example.com/about/leadership/"}
 
 
+BR_NAMES = ("<main><h2>Company management</h2>"
+            "<div><h3><a href='/m/1'>Minjun Seo</a></h3><p>President and CEO</p></div>"
+            "<div><h3><a href='/m/2'>Ha Eun<br>Kang</a></h3><p>Head of Quality group</p></div>"
+            "<div><h3><a href='/m/3'>Ji<br/>Hoon Baek</a></h3><p>Head of Procurement group</p></div>"
+            "<div><h3><a href='/m/4'>Tomas<br>Hrubec</a></h3><p>Head of People and Business support group</p></div>"
+            "<div><h3><a href='/m/5'>Lena Horak<br>Chief Financial Officer</a></h3></div></main>")
+
+
 class Extract(unittest.TestCase):
+    def test_names_split_by_line_breaks_are_joined_parser_5(self):
+        # 12-10 기아 슬로바키아 경영진 화면: 이름 제목을 <br>로 나눠 8명 중 1명이 빠지고 2명은 이름 반쪽이었다(가상 이름)
+        people = w.entries(BR_NAMES)
+        self.assertEqual(people, {"Minjun Seo": "President and CEO", "Ha Eun Kang": "Head of Quality group", "Ji Hoon Baek": "Head of Procurement group",
+                                  "Tomas Hrubec": "Head of People and Business support group", "Lena Horak": "Chief Financial Officer"})
+        self.assertEqual(w.text_lines("<h3>Daniel Novak<br>Finance</h3>"), ["Daniel Novak", "Finance"])   # 이름+부서는 잇지 않는다
+
     def test_cards_name_then_title_bio_repeat_and_top(self):
         people, terms, dated, d = w.entries(CARDS, detail=True)
         self.assertEqual(people, {"Alex Morgan": "Chief Executive Officer", "Jamie (Junho) Park": "Chief Strategy Officer",

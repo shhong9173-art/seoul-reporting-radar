@@ -56,12 +56,15 @@ SHRINK = 0.5
 SHRINK_MIN = 4
 ACCEPT_AFTER = 3                             # 꼴 바뀜 의심이 이만큼 이어지면 받아들임
 MAX_TITLES = 4
-PARSER = 4                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
+PARSER = 5                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
                                              # 2(12-10): 같은 페이지에 한두 글자 틀린 같은 사람(Kraton 'Brian Rea'·'Biran Rea', 같은 직함)은 한 사람
                                              # 3(12-10): 'Mr. Tarun Garg Managing Director & Chief Executive Officer'(현대차 인도법인 이사회 — 구분 없이 한 줄)
                                              #           직함 앞 꾸밈말(Managing·Whole Time·Independent …)은 이름이 아니다, 'Mr.'·'Ms.'는 떼고 적는다
                                              # 4(12-10): OCI Energy 팀 화면 — 'Field Engineer'(직무)가 이름으로, 다음 사람 'Leanne Page'는 메뉴 낱말 'page' 때문에
                                              #           이름이 아니어서 그 사람 직함이 앞 줄 직무에 붙었다. 직무 낱말은 이름이 아니고, 메뉴 낱말은 첫 낱말이거나 절반 넘을 때만 막는다
+                                             # 5(12-10): 기아 슬로바키아 경영진 화면 — 이름 제목을 줄 바꿈(<br>)으로 나눠 적었다('Sung Keun<br>Jang'·'Jae<br>Woong Shim'·
+                                             #           'Branislav<br>Imre'): 8명 중 1명이 빠지고 2명은 이름 반쪽. 같은 칸 안 <br>로 나뉜 이름 조각(대문자 낱말, 한쪽은 한 낱말,
+                                             #           합쳐 4낱말 이하, 직함·부서 낱말 아님)은 잇는다
 
 MONTHS = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|"
           r"Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
@@ -136,17 +139,43 @@ BLOCK = re.compile(r"(?is)<\s*/?\s*(?:p|div|li|ul|ol|h[1-6]|td|th|tr|table|thead
                    r"figcaption|caption|blockquote|button|label)\b[^>]*>|<\s*br\b[^>]*>|<\s*hr\b[^>]*>")
 
 
+BR = re.compile(r"(?i)<\s*br\b[^>]*>")
+BR_MARK = "\u2028"
+NAME_PART = re.compile(r"^[A-ZÀ-ÖØ-ÞĀ-Ž][\w'’.\-]*(?:\s+[A-ZÀ-ÖØ-ÞĀ-Ž][\w'’.\-]*){0,2}$")
+# 이름 조각으로 잇지 않는 한 낱말(부서·조직 낱말 — 'Gildong Hong<br>Finance'는 이름+부서)
+DEPT_WORDS = {"finance", "sales", "marketing", "production", "quality", "procurement", "purchasing", "engineering", "operations", "operation",
+              "group", "division", "team", "department", "office", "plant", "manufacturing", "administration", "legal", "hr", "it", "strategy",
+              "logistics", "accounting", "communications", "communication", "service", "services", "planning", "research", "development",
+              "europe", "america", "asia", "korea", "global", "board", "management", "executive", "corporate", "business", "support"}
+
+
+def _br_name_part(x):
+    return bool(NAME_PART.match(x)) and not is_title(x) and not (len(x.split()) == 1 and (x.lower() in DEPT_WORDS or x.lower() in NAV
+                                                                                           or x.lower() in CORP or x.lower() in JOB_WORDS))
+
+
 def text_lines(raw):
-    """HTML → 보이는 글 줄(블록 경계에서 줄 나눔). 스크립트·스타일·메뉴(nav)·바닥(footer)·입력 양식은 뺀다. 그림 대체 글(alt)은 안 본다."""
+    """HTML → 보이는 글 줄(블록 경계에서 줄 나눔). 스크립트·스타일·메뉴(nav)·바닥(footer)·입력 양식은 뺀다. 그림 대체 글(alt)은 안 본다.
+    같은 칸 안 <br>은 줄을 나누되, 이름이 <br>로 쪼개진 조각('Sung Keun'·'Jang')은 다시 잇는다(PARSER 5)."""
     t = re.sub(r"(?s)<!--.*?-->", " ", raw or "")
     t = DROP.sub("\n", t)
+    t = BR.sub(BR_MARK, t)
     t = BLOCK.sub("\n", t)
     t = re.sub(r"(?s)<[^>]+>", " ", t)
     out = []
     for ln in htmllib.unescape(t).split("\n"):
-        ln = re.sub(r"[\s ​﻿]+", " ", ln).strip(" ·•|-–—:")
-        if ln and len(ln) <= 400:
-            out.append(ln)
+        merged = []
+        for part in ln.split(BR_MARK):
+            part = re.sub(r"[\s\xa0\u200b\ufeff]+", " ", part).strip(" ·•|-–—:")
+            if not part:
+                continue
+            prev = merged[-1] if merged else None
+            if (prev and _br_name_part(prev) and _br_name_part(part) and 1 in (len(prev.split()), len(part.split()))
+                    and len(prev.split()) + len(part.split()) <= 4):
+                merged[-1] = f"{prev} {part}"
+            else:
+                merged.append(part)
+        out.extend(x for x in merged if len(x) <= 400)
     return out
 
 
