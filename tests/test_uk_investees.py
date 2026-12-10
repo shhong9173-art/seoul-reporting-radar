@@ -463,6 +463,21 @@ class SubsidiaryTables(unittest.TestCase):
         self.assertIs(second["investeeTextRetry"], False)
         self.assertEqual(next(r for r in second["investees"] if r["id"] == "inv:hanbit-motor-uk-ltd")["holders"][0].get("alias"), "HBUK")
 
+    def test_same_company_found_under_two_names_is_watched_once_12_10(self):
+        # 4판 운영: 출자 현황 'LS Cable & System UK Ltd.'와 표의 옛 이름 'LS Cable UK' 줄이 같은 등기 번호를 두 번 지켜봤다
+        recs = [{"id": "inv:a", "name": "Hanbit Cable & System UK Ltd", "match": "exact", "number": "06000001",
+                 "holders": [{"company": "LS전선", "book": "1,000", "report": "2026 3분기보고서"}]},
+                {"id": "inv:b", "name": "Hanbit Cable UK Ltd", "match": "exact", "number": "06000001", "watchedSince": "2026-12-10T06:00:00+09:00",
+                 "holders": [{"company": "LS", "stake": "100.00", "via": "종속·관계기업 표", "report": "2026 3분기보고서"},
+                             {"company": "LS전선", "stake": "100.00", "via": "종속·관계기업 표", "report": "2026 3분기보고서"}]},
+                {"id": "inv:c", "name": "Other UK Ltd", "match": "exact", "number": "07000002", "holders": [{"company": "기아"}]}]
+        self.assertEqual(ui.dedupe(recs), 1)
+        a, b, c = recs
+        self.assertEqual((a["match"], b["match"], b["dupOf"], c["match"]), ("exact", "dup", "inv:a", "exact"))   # 장부가액 있는 출자 현황 줄을 남김
+        self.assertEqual([h["company"] for h in a["holders"]], ["LS전선", "LS", "LS전선"])
+        self.assertEqual(ui.dedupe(recs), 1)                                           # 매 실행 다시 정해도 같음(출자 줄 겹치지 않음)
+        self.assertEqual(len(a["holders"]), 3)
+
     def test_text_reader_posts_windows_and_reads_states(self):
         sent = []
 

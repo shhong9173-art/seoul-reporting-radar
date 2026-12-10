@@ -583,6 +583,32 @@ def event_text(e):
                else " · 이름 일치로 찾은 법인(같은 법인인지 등기 원문 확인)"))
 
 
+def dedupe(recs):
+    """같은 등기 번호로 찾은 줄을 한 줄로(12-10 4판 운영: LS전선 출자 현황 'LS Cable & System UK Ltd.'와 ㈜LS·LS전선 표의 옛 이름
+    'LS Cable UK' 줄이 같은 법인 06482270을 두 번 지켜봤다 — 이름이 바뀐 법인은 옛 이름으로도 찾힌다). 출자 현황 줄(장부가액)이 있는 것,
+    지켜보던 기록 순으로 하나를 남기고 출자 줄을 모은다. 나머지는 match 'dup'(지켜보지 않음, 매 실행 다시 정한다)."""
+    groups = {}
+    for r in recs:
+        if r.get("match") in ("exact", "dup") and r.get("number"):
+            groups.setdefault(r["number"], []).append(r)
+    n = 0
+    for rs in groups.values():
+        rs.sort(key=lambda r: (not any(h.get("book") for h in r.get("holders") or []), not r.get("watchedSince"), r["id"]))
+        main = rs[0]
+        main["match"] = "exact"
+        main.pop("dupOf", None)
+        seen = {(h.get("company"), h.get("alias"), h.get("via"), h.get("report")) for h in main.get("holders") or []}
+        for r in rs[1:]:
+            r["match"], r["dupOf"] = "dup", main["id"]
+            n += 1
+            for h in r.get("holders") or []:
+                k = (h.get("company"), h.get("alias"), h.get("via"), h.get("report"))
+                if k not in seen:
+                    main.setdefault("holders", []).append(h)
+                    seen.add(k)
+    return n
+
+
 def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.sleep, texts=None):
     """registry 문서(doc)에 investees·investeeEvents·investeeChecks·investeeRefreshed를 채운다. 실패는 checks에만.
     texts: text_reader()가 만든 함수(정기보고서 종속·관계기업 표 읽기) — 없으면 출자 현황만."""
@@ -629,6 +655,7 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
                 rec.update(got, searchedAt=stamp, searchMode=rec.get("mode") or "exact", searchV=SEARCH_V)
             except Exception as e:  # noqa: BLE001
                 checks.append({"source": "Companies House 이름 찾기", "status": "failed", "error": str(e)[:60] or type(e).__name__})
+        dedupe(recs)
         # 이미 해산·폐쇄된 법인은 상태를 한 번 본 뒤로는 다시 묻지 않는다(새 서류가 나올 일이 없다)
         watched = [r for r in recs if r.get("match") == "exact" and r.get("number") and not (r.get("status") in DEAD and r.get("watchedSince"))]
         bad = 0
@@ -655,6 +682,7 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
                                    "tableNames": sum(1 for r in recs if via(r, "via")), "aliasNames": sum(1 for r in recs if via(r, "alias")),
                                    "none": sum(1 for r in recs if r.get("match") == "none"), "ambiguous": sum(1 for r in recs if r.get("match") == "ambiguous"),
                                    "namesake": sum(1 for r in recs if r.get("match") == "namesake"),
+                                   "duplicates": sum(1 for r in recs if r.get("match") == "dup"),
                                    "pending": sum(1 for r in recs if r.get("match") is None), "base": sum(1 for r in recs if r.get("mode") == "base"),
                                    **{k: v for k, v in counts.items() if k != "base"}, **({"baseNames": counts["base"]} if "base" in counts else {})}})
     return doc

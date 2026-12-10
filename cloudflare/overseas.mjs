@@ -331,7 +331,7 @@ export function investeeSection(ctx, doc, q, onlyNew, limit) {
   }
   if (q) {
     const KO = { none: '못 찾음', ambiguous: '동명 여럿', namesake: '동명 남의 회사(지배 주주가 다른 계열)' };
-    const rest = inv.filter((r) => !(r.match === 'exact' && r.number) && matches(q, holderOf(r), r.title, r.name));
+    const rest = inv.filter((r) => !(r.match === 'exact' && r.number) && r.match !== 'dup' && matches(q, holderOf(r), r.title, r.name));   // dup: 같은 법인을 다른 이름 줄로 찾은 것(한 줄로 지켜봄)
     if (rest.length) {
       out.push(`'${q}' 출자 법인 중 지켜보지 않는 이름 ${rest.length}곳: ${rest.slice(0, 12).map((r) => `${r.name}${r.mode === 'base' ? '(본이름)' : ''} — ${r.match ? KO[r.match] ?? r.match : '찾기 대기'}`
         + `${r.match === 'namesake' && r.title ? ` ${r.title}(${r.number})` : ''}${r.match === 'ambiguous' && r.candidates ? ` ${r.candidates}곳` : ''}`).join(' / ')}${rest.length > 12 ? ` … 남은 ${rest.length - 12}곳` : ''}`);
