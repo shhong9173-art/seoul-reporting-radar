@@ -53,10 +53,12 @@ SHRINK = 0.5
 SHRINK_MIN = 4
 ACCEPT_AFTER = 3                             # 꼴 바뀜 의심이 이만큼 이어지면 받아들임
 MAX_TITLES = 4
-PARSER = 3                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
+PARSER = 4                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
                                              # 2(12-10): 같은 페이지에 한두 글자 틀린 같은 사람(Kraton 'Brian Rea'·'Biran Rea', 같은 직함)은 한 사람
                                              # 3(12-10): 'Mr. Tarun Garg Managing Director & Chief Executive Officer'(현대차 인도법인 이사회 — 구분 없이 한 줄)
                                              #           직함 앞 꾸밈말(Managing·Whole Time·Independent …)은 이름이 아니다, 'Mr.'·'Ms.'는 떼고 적는다
+                                             # 4(12-10): OCI Energy 팀 화면 — 'Field Engineer'(직무)가 이름으로, 다음 사람 'Leanne Page'는 메뉴 낱말 'page' 때문에
+                                             #           이름이 아니어서 그 사람 직함이 앞 줄 직무에 붙었다. 직무 낱말은 이름이 아니고, 메뉴 낱말은 첫 낱말이거나 절반 넘을 때만 막는다
 
 MONTHS = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|"
           r"Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
@@ -99,6 +101,11 @@ PARTICLES = {"de", "da", "di", "del", "della", "dos", "das", "van", "von", "der"
 PREFIX = re.compile(r"^(?:(?:Dr|Mr|Ms|Mrs|Mx|Prof|Ing|Mgr|Bc|JUDr|MUDr|RNDr|PhDr|Doc|Sir|Dame|Dipl\.-Ing)\.?\s+)+")
 HONORIFIC = re.compile(r"^(?:(?:Mr|Ms|Mrs|Mx|Miss|Dr|Prof|Shri|Smt)\.?\s+)+")   # 적을 때 뗀다(학위 꼴 Ing.·Mgr.는 이름의 일부로 둔다)
 # 직함 앞에 붙는 꾸밈말 — 이름 낱말이 아니다('Mr. Ajay Tyagi Independent Director'를 'Ajay Tyagi Independent' + 'Director'로 자르지 않게)
+# 직무 낱말 — 이름 낱말이 아니다('Field Engineer'·'Project Analyst'를 사람 이름으로 보지 않게)
+JOB_WORDS = {"engineer", "engineers", "manager", "analyst", "associate", "specialist", "coordinator", "operator", "technician", "intern",
+             "accountant", "consultant", "advisor", "adviser", "supervisor", "representative", "planner", "developer", "designer", "administrator",
+             "assistant", "clerk", "agent", "scientist", "researcher", "architect", "inspector", "estimator", "buyer", "recruiter", "paralegal",
+             "attorney", "lawyer", "counsel", "staff", "team", "department", "operations", "sales", "marketing", "finance", "procurement"}
 QUALIFIERS = {"independent", "non-executive", "nonexecutive", "non", "whole", "whole-time", "wholetime", "nominee", "additional", "alternate",
               "managing", "senior", "deputy", "acting", "interim", "lead", "joint", "vice", "assistant", "associate", "regional", "general",
               "executive", "chief", "honorary", "emeritus", "founding", "co-founder", "founder"}
@@ -199,18 +206,22 @@ def is_name(s, stop=frozenset()):
     toks = core.split()
     if not 2 <= len(toks) <= 5:
         return False
-    caps = 0
-    for t in toks:
+    caps = navs = 0
+    for i, t in enumerate(toks):
         w = t[1:-1] if t.startswith("(") and t.endswith(")") else t
         low = w.lower().rstrip(".")
-        if low in NAV or low in CORP or low in stop or low in QUALIFIERS:
+        if low in CORP or low in stop or low in QUALIFIERS or low in JOB_WORDS:
             return False
+        if low in NAV:
+            if i == 0:
+                return False                    # 'Read More'·'Investor Relations'·'Our Team' — 메뉴 문구는 메뉴 낱말로 시작한다
+            navs += 1                           # 'Leanne Page'의 성(Page)처럼 뒤에 오는 메뉴 낱말은 이름일 수 있다
         if low in PARTICLES:
             continue
         if not w or not w[0].isupper() or not all(ch.isalpha() or ch in "'’.-" for ch in w):
             return False
         caps += 1
-    return caps >= 2
+    return caps >= 2 and navs * 2 <= len(toks)
 
 
 def is_title(s):
