@@ -2369,9 +2369,12 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const who = (e.companies ?? [])[0];
     // 12-07: 법정관리 뒤 이름을 바꾼 법인(E REALISATIONS 2026 LTD. ← ENVISICS LTD.)은 옛 이름으로 기사와 맞춘다
     const short = String(e.renamedFrom ?? e.name ?? '').replace(/\b(?:LIMITED|LTD|PLC|LLP)\.?$/i, '').trim();
-    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['overseas-registry'], { kind: `영국 출자 법인 ${e.word ?? '법정관리'}`, id: e.id, date: e.date || e.firstSeen,
-      company: [...new Set(e.companies ?? [])].join('·'), fact: e.text, url: e.url,
-      check: who ? hint(who, ['영국', e.word ?? '법정관리'], [], [e.word ?? '법정관리'], [], [], short ? [short] : []) : undefined });
+    // 12-10: 이사 선임·사임 등기(kind 임원) — 보도 대조는 출입처 + 영국 + 법인장(기사는 「현대차, 英 법인장에 ○○○」처럼 쓴다), 영국은 필수
+    const officer = e.kind === '임원';
+    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['overseas-registry'], { kind: officer ? `영국 출자 법인 이사 ${e.change ?? '변경'}` : `영국 출자 법인 ${e.word ?? '법정관리'}`,
+      id: e.id, date: e.date || e.firstSeen, company: [...new Set(e.companies ?? [])].join('·'), fact: e.text, url: e.url,
+      check: !who ? undefined : officer ? hint(who, ['영국', '법인장'], [], ['영국'], [], ['법인장', '대표', '선임'], short ? [short] : [])
+        : hint(who, ['영국', e.word ?? '법정관리'], [], [e.word ?? '법정관리'], [], [], short ? [short] : []) });
   }
 
   const uc = docs['us-comments'];

@@ -1,4 +1,5 @@
 """출입처 출자 영국 법인 상태(12-07) — DART '타법인 출자 현황'의 영국식 법인 이름 → Companies House 회사 상태·서류.
+12-10: 이사·회사 비서 선임·사임 등기(AP01·TM01 등 — 이름·선임일)도 본다(인사 감시).
 
 운영: 경쟁지 [단독] 「현대모비스, 6년 베팅한 英 '엔비직스' 법정관리…'장부가 969억→0원 위기'」를 레이더가 못 봤다(12-06 역추적).
 영국 법인의 법정관리(administration)·청산(liquidation)·해산(strike-off)은 Companies House의 회사 상태와 서류(AM01 법정관리인
@@ -78,6 +79,12 @@ FORMS = {
     "DISS16(SOAS)": ("강제 해산 보류", "C"),
 }
 WATCH_CATEGORIES = {"insolvency", "liquidation"}
+# 12-10: 이사·회사 비서 선임·사임 등기(인사) — 출입처 영국 법인의 법인장·이사 교체 신호(선배 매체 단독 'CJ슈완스 대표 대행' 뒤 인사 감시 넓히기).
+# 서류에 이름·선임일(사임일)이 적힌다. 등급: 경영참여 목적이거나 지분 50% 이상인 출자 법인의 이사 = B, 단순투자 법인·회사 비서 = C.
+# (뜻, 바뀜, 이사인가)
+OFFICER_FORMS = {"AP01": ("이사 선임 등기", "선임", True), "AP02": ("법인 이사 선임 등기", "선임", True), "TM01": ("이사 사임·해임 등기", "사임", True),
+                 "AP03": ("회사 비서 선임 등기", "선임", False), "AP04": ("법인 회사 비서 선임 등기", "선임", False), "TM02": ("회사 비서 사임·해임 등기", "사임", False)}
+OFFICER_DAYS = 30        # 이미 지켜보던 법인도 접수 30일보다 오래된 임원 서류는 새 항목으로 올리지 않는다(판 바뀜·목록 밀림 대비)
 UK_SUFFIX = re.compile(r"\b(?:ltd|limited|plc|llp)$", re.I)
 # 아시아·호주·인도식 법인 표기(… Co., Ltd.·Pty Ltd·Private Limited·Sdn Bhd)는 영국 법인이 아니다
 NOT_UK = re.compile(r"\bpty\b|\bpvt\b|\bprivate\s+limited\b|\bco\s*\.?\s*,?\s*(?:ltd|limited)\b|\bsdn\b|\bbhd\b|\(pty\)", re.I)
@@ -332,6 +339,18 @@ def holders_text(rec):
     return ", ".join(one(h) for h in hs[:3]) + (f" 외 {len(hs) - 3}곳" if len(hs) > 3 else "")
 
 
+def _stake(h):
+    try:
+        return float(str(h.get("stake") or "").replace(",", "").strip("% "))
+    except ValueError:
+        return 0.0
+
+
+def managing(rec):
+    """경영참여 목적이거나 지분 50% 이상 — 이 법인의 이사 교체는 출입처 인사로 볼 만하다."""
+    return any(str(h.get("purpose") or "").startswith("경영") or _stake(h) >= 50 for h in rec.get("holders") or [])
+
+
 def watch(client, rec, *, now, stamp):
     """한 법인의 상태·서류를 보고 새 사건 목록을 돌려준다(rec는 제자리에서 갱신)."""
     number = rec["number"]
@@ -348,6 +367,19 @@ def watch(client, rec, *, now, stamp):
     events = []
     for f in filings:
         form = str(f.get("type") or "")
+        if form in OFFICER_FORMS:
+            if f["transaction_id"] in seen:
+                continue
+            d = _date(f.get("date"))
+            if not d or d < (floor if first else (now - dt.timedelta(days=OFFICER_DAYS)).date()):
+                continue  # 처음 보는 법인은 14일, 지켜보던 법인은 30일보다 오래된 임원 서류를 새 항목으로 올리지 않는다
+            what, change, director = OFFICER_FORMS[form]
+            vals = f.get("description_values") or {}
+            events.append({"kind": "임원", "form": form, "formKo": what, "tier": "B" if director and managing(rec) else "C",
+                           "date": str(f.get("date") or "")[:10], "txn": f["transaction_id"], "change": change,
+                           "officer": norm_space(vals.get("officer_name"))[:80] or None,
+                           "effective": str(vals.get("appointment_date") or vals.get("termination_date") or "")[:10] or None})
+            continue
         if form not in FORMS and str(f.get("category") or "") not in WATCH_CATEGORIES:
             continue
         if f["transaction_id"] in seen:
@@ -382,7 +414,8 @@ def watch(client, rec, *, now, stamp):
         rec["watchedSince"] = stamp
     out = []
     for e in events:
-        out.append({"id": f"chinv:{number}:{e['txn']}", "number": number, "name": rec["title"], **({"renamedFrom": rec["renamedFrom"]} if rec.get("renamedFrom") else {}),
+        extra = {k: e[k] for k in ("change", "officer", "effective") if e.get(k)}
+        out.append({"id": f"chinv:{number}:{e['txn']}", "number": number, "name": rec["title"], **({"renamedFrom": rec["renamedFrom"]} if rec.get("renamedFrom") else {}), **extra,
                     "companies": [show(h["company"]) for h in rec.get("holders") or []],
                     "holders": holders_text(rec), "kind": e["kind"], "form": e["form"], "formKo": e["formKo"], "tier": e["tier"], "date": e["date"],
                     "status": status, "statusKo": STATUS_KO.get(status, status), "case": case, "url": f"{SITE}{number}/filing-history",
@@ -391,7 +424,9 @@ def watch(client, rec, *, now, stamp):
 
 
 def press_word(e):
-    """보도 대조 낱말: 법정관리(administration·관리인)·청산(청산 서류·상태)·해산(해산 신청·관보·해산 상태)."""
+    """보도 대조 낱말: 법정관리(administration·관리인)·청산(청산 서류·상태)·해산(해산 신청·관보·해산 상태)·법인장(임원 선임·사임 등기)."""
+    if e.get("kind") == "임원":
+        return "법인장"
     form, status = str(e.get("form") or ""), str(e.get("status") or "")
     if form.startswith(("DS", "GAZ", "DISS")) or form in ("AM22",) or (not form and status in DISTRESS_B):
         return "해산"
@@ -403,6 +438,12 @@ def press_word(e):
 def event_text(e):
     """레이더 항목 글: 누가 출자한 어떤 영국 법인에 무슨 서류·상태가 나왔나."""
     base = e.get("mode") == "base"
+    if e.get("kind") == "임원":
+        when = f"{'선임일' if e.get('change') == '선임' else '사임일'} {e['effective']}" if e.get("effective") else "날짜 서류에 미기재"
+        return (f"{e['holders']} {'출자 법인과 이름이 같은 영국 법인' if base else '출자 영국 법인'} {e['name']}({e['number']}) — "
+                f"{e['formKo']}({e['form']}): {e.get('officer') or '이름 미기재'} · {when} · 접수 {e['date']}"
+                " · 법인장·이사 교체일 수 있음(직책·후임은 회사 확인 — 등기에는 이사 여부만 적힌다)"
+                + (" · 본이름 일치로 찾은 영국 법인" if base else " · 이름 일치로 찾은 법인(같은 법인인지 등기 원문 확인)"))
     return (f"{e['holders']} {'출자 법인과 이름이 같은 영국 법인' if base else '출자 영국 법인'} {e['name']}({e['number']}"
             f"{', 옛 이름 ' + e['renamedFrom'] if e.get('renamedFrom') else ''}) — "
             f"{e['formKo']}{f'({e['form']})' if e.get('form') else ''} {e['date']}"
