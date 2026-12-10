@@ -341,6 +341,21 @@ class Ftc(unittest.TestCase):
         # 새 고시가 없으면 마지막 고시 정보를 그대로 보인다
         doc3 = w.run(NOW + dt.timedelta(hours=12), doc2, get=get2, sleep=lambda s: None)
         self.assertEqual((doc3["checks"][4]["read"], doc3["checks"][4]["lastDoc"], doc3["checks"][4]["span"]), (0, "2026-25500", "2026-11-01~2026-11-30"))
+        # 12-10: 못 읽었던 옛 고시(6월)를 다음 실행에 읽어도 '마지막 고시'는 가장 새 것 그대로(덮지 않는다)
+        june = {"document_number": "2026-14664", "publication_date": "2026-07-21", "title": FR_DOCS[0]["title"],
+                "html_url": "https://www.federalregister.gov/documents/2026/07/21/2026-14664/granting",
+                "raw_text_url": "https://www.federalregister.gov/documents/full_text/text/2026/07/21/2026-14664.txt"}
+        get4, _ = fake(fr_docs=[nov] + FR_DOCS + [june], fr_texts={"2026-14664": "06/15/2026\n20261800 G Example Fund L.P.; Example Target Inc.; Example Fund L.P.\n",
+                                                                     "2026-25500": "11/20/2026\n20270300 G Hyundai Motor Company; Example Robotics Inc.; Hyundai Motor Company\n",
+                                                                     "2026-23714": OCT})
+        doc4 = w.run(NOW + dt.timedelta(hours=18), doc3, get=get4, sleep=lambda s: None)
+        self.assertEqual((doc4["checks"][4]["read"], doc4["checks"][4]["lastDoc"], doc4["checks"][4]["span"]), (1, "2026-25500", "2026-11-01~2026-11-30"))
+        self.assertEqual(doc4["seen"]["ftcLast"]["lastDoc"], "2026-25500")
+        # 옛 규칙에 덮인 기록(마지막 고시가 6월로 저장됨)은 목록의 이미 읽은 가장 새 고시로 고친다(기간·줄 수는 모름)
+        broken_state = {**doc4, "seen": {**doc4["seen"], "ftcLast": {"lastDoc": "2026-14664", "lastPub": "2026-07-21", "span": "2026-06-01~2026-06-30", "rows": 1}}}
+        doc5 = w.run(NOW + dt.timedelta(hours=24), broken_state, get=get4, sleep=lambda s: None)
+        c5 = doc5["checks"][4]
+        self.assertEqual((c5["read"], c5["lastDoc"], c5["lastPub"], c5.get("span")), (0, "2026-25500", "2026-12-07", None))
 
 
 class FtcPublicInspection(unittest.TestCase):

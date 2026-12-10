@@ -457,10 +457,20 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
             have.add(nid)
     if errors:
         check.update(status="partial", error=f"고시 {len(errors)}개 못 읽음({errors[0]}) — 다음 실행에 다시")
-    if not check.get("lastDoc") and seen_all.get("ftcLast"):
-        check.update(seen_all["ftcLast"])
-    elif check.get("lastDoc"):
+    # '마지막 고시'는 실행을 넘어 가장 새 것(12-10 화면: 못 읽었던 6월 고시를 다시 읽은 실행이 11월 고시 기록을 덮어 '마지막 고시 2026-14664'로 보였다).
+    # 이미 읽은 고시가 목록에 더 새것으로 있으면(옛 규칙에 덮인 기록) 그 고시 번호·게재일로 고친다(기간·줄 수는 모름 — 비움)
+    prev_last = dict(seen_all.get("ftcLast") or {})
+    newest_seen = max((d for d in docs if d["document_number"] in seen and d.get("publication_date")),
+                      key=lambda d: (str(d["publication_date"]), d["document_number"]), default=None)
+    if newest_seen and str(newest_seen["publication_date"]) > str(prev_last.get("lastPub") or ""):
+        prev_last = {"lastDoc": newest_seen["document_number"], "lastPub": str(newest_seen["publication_date"]), "lastPi": bool(newest_seen.get("pi"))}
+    if check.get("lastDoc") and str(check.get("lastPub") or "") >= str(prev_last.get("lastPub") or ""):
         seen_all["ftcLast"] = {k: check[k] for k in ("lastDoc", "lastPub", "span", "rows", "lastPi") if k in check}
+    elif prev_last:
+        for k in ("lastDoc", "lastPub", "span", "rows", "lastPi"):
+            check.pop(k, None)
+        check.update(prev_last)
+        seen_all["ftcLast"] = prev_last
     seen_all["ftc"] = sorted(seen)[-SEEN_MAX:]
     return check
 
