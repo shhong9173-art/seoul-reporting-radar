@@ -22,6 +22,9 @@ export const SLOTS = [
   // EPA·vPIC: GitHub 예약('20 21 * * *')이 10-29 아침에 돌지 않았다.
   { at: '06:20', workflow: 'us-epa.yml', daily: true },
   { at: '06:30', workflow: 'page-watch.yml' },
+  // 12-10: 출입처 해외 법인 공식 경영진 페이지(인사) — 미국 오후 뒤 아침(매일 — 주말 아침에 금요일 미국 변경), 호주 업무일 뒤·유럽 오후(평일 16:40).
+  // 보도 대조(08:50·18:50)와 아침 발제 전에 끝나게 — 18:50·06:50은 보도 대조·아침 발제와 같은 칸이라 피함
+  { at: '06:20', workflow: 'leadership-watch.yml', daily: true }, { at: '16:40', workflow: 'leadership-watch.yml' },
   // 미국 OSHA: 노동부 API는 매일 적재. 호출 간 12초라 2~3분.
   { at: '06:40', workflow: 'us-osha.yml', daily: true },
   // 미국 주 환경청 허가·공고: 조지아 주간 공고 PDF는 주 초에, ADEM·LDEQ 목록은 수시로 바뀐다. 하루 한 번.

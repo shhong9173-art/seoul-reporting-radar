@@ -3193,7 +3193,7 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(minor.text, /「\(연간단가\)고효율주상변압기,50KVA\(광유\)-2,338대-0\d\(일반\)」 외 같은 공고 2건\(합계 약 149억원\) · 추정가격 약 50억원/);
   assert.equal((minor.text.match(/고효율주상변압기/g) ?? []).length, 1);  // three lots, one line
   assert.match(minor.text, /나라장터 물품 계약: 엘에스전선 주식회사 · 「다목적 방사광가속기 관급자재\(전력케이블 부속재\)」[\s\S]*앞서 낙찰로 잡힌 공고\(R26BK01\)의 계약/);
-  assert.match(r.text, /기자 전용 감시 49개/);
+  assert.match(r.text, /기자 전용 감시 50개/);
   assert.deepEqual(dueAt(new Date('2026-10-26T23:30:00Z')), ['kr-signals.yml', 'kipris-patent-hunt.yml']);  // Tue 08:30 KST
   assert.deepEqual(dueAt(new Date('2026-10-27T06:20:00Z')), ['kr-signals.yml', 'kr-stacks.yml']);  // Tue 15:20 KST
 });
@@ -3673,7 +3673,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   assert.equal(g.length, 2);
   assert.deepEqual([g[0].tier, g[0].titleNew, g[0].classes, g[0].applicationNumber, g[0].moreNumbers], ['B', true, ['03', '12', '24'], '50223372', ['50223371', '50223373']]);
   const r = await call('radar_today', {}, opts);
-  assert.match(r.text, /기자 전용 감시 49개/);
+  assert.match(r.text, /기자 전용 감시 50개/);
   assert.match(r.text, /- 상표 출원: 대기 1곳\(제공기관 응답 22 뒤 72시간 대기\) — 해당 부분 0건은 미확인/);
   assert.doesNotMatch(r.text, /상표 출원: [^\n]*시간 전 결과/);
   const b = r.text.split('[B · ')[1].split('[C · ')[0];
@@ -3803,7 +3803,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   }
   const list = await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env });
   assert.ok(list.body.result.tools.some((x) => x.name === 'trademarks'));
-  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 49개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 해외 공장 환경영향평가, 해외 기업결합 심사, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
+  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 50개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 해외 공장 환경영향평가, 해외 기업결합 심사, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'trademarks'));  // private only
 });
 
@@ -4238,11 +4238,11 @@ test('press check is dispatched after the morning watches and after the evening 
   assert.deepEqual(dueAt(new Date('2026-10-29T09:00:00Z')), ['scoop-radar.yml']);  // Thu 18:00 KST
   assert.deepEqual(dueAt(new Date('2026-10-31T23:00:00Z')), []);                   // Sun 08:00 KST
   assert.deepEqual(dueAt(new Date('2026-10-28T21:10:00Z')), ['kr-fuel.yml']);      // Thu 06:10 KST
-  assert.deepEqual(dueAt(new Date('2026-10-28T21:20:00Z')), ['us-epa.yml', 'kr-exec-market.yml', 'kr-stacks.yml']);       // Thu 06:20 KST(수시 임원 공시 11-05)
+  assert.deepEqual(dueAt(new Date('2026-10-28T21:20:00Z')), ['us-epa.yml', 'leadership-watch.yml', 'kr-exec-market.yml', 'kr-stacks.yml']);       // Thu 06:20 KST(수시 임원 공시 11-05, 해외 법인 경영진 12-10)
   assert.deepEqual(dueAt(new Date('2026-10-28T09:50:00Z')), ['radar-press-check.yml']);  // Wed 18:50 KST
   // 주말: 매일 감시(연비·EPA·OSHA)와 미국 리콜만 — 10-31 토 OSHA GitHub 예약이 돌지 않았다
   assert.deepEqual(dueAt(new Date('2026-10-30T21:10:00Z')), ['kr-fuel.yml']);      // Sat 06:10 KST
-  assert.deepEqual(dueAt(new Date('2026-10-30T21:20:00Z')), ['us-epa.yml', 'kr-exec-market.yml', 'kr-stacks.yml']);       // Sat 06:20 KST(수시 임원 공시는 매일)
+  assert.deepEqual(dueAt(new Date('2026-10-30T21:20:00Z')), ['us-epa.yml', 'leadership-watch.yml', 'kr-exec-market.yml', 'kr-stacks.yml']);       // Sat 06:20 KST(수시 임원 공시·해외 법인 경영진은 매일)
   assert.deepEqual(dueAt(new Date('2026-10-30T21:40:00Z')), ['us-osha.yml', 'epo-ops-watch.yml']);      // Sat 06:40 KST (scoop-radar는 평일만, 해외 특허 공개는 토요일 11-10)
   assert.deepEqual(dueAt(new Date('2026-10-31T05:40:00Z')), ['epo-ops-watch.yml']);   // Sat 14:40 KST — EPO 과부하로 멈춘 회사 재시도 칸
   assert.deepEqual(dueAt(new Date('2026-10-31T21:40:00Z')), ['us-osha.yml', 'epo-ops-watch.yml']);   // Sun 06:40 KST — 재시도 칸
@@ -5442,6 +5442,47 @@ test('해외 기업결합 심사(overseas-mergers, 12-08): 중국 지방 시장�
   assert.match((await call('partner_filings', { source: 'MERGER', include_routine: true }, opts)).text, /- \[신규\] 2026-12-01 · C · 효성중공업\(관련\) · 중국/);
   assert.match((await call('partner_filings', {}, opts)).text, /\[해외 기업결합 심사 · /);     // source 없이도 붙는다
   assert.equal(watchByPrefix('cnm:bj:20261204_4967499'), '해외 기업결합 심사');
+});
+
+test('해외 법인 경영진(leadership-watch, 12-10): 공식 경영진 페이지 이름·직함 변화 — 대표 대행 A, 보도 대조는 법인 국문 이름, page_changes 구역·현재 명단', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const url = 'https://kraton.com/about/leadership/';
+  const text = 'Kraton(DL케미칼 미국 자회사) 경영진 공식 페이지의 직함 바뀜: John Doe — 「Chief Strategy Officer」 → 「Acting Chief Executive Officer」 (직전 확인 2026-10-25 대비)';
+  const doc = { schema: 'leadership_watch/v1', generatedAt: now, status: 'partial', rules: ['공식 경영진 페이지의 이름·직함 변화는 인사 발표가 아니다 — 발령일·사유·후임은 회사 확인.'],
+    pages: [{ id: 'kraton-leadership', company: 'DL케미칼', label: 'Kraton(DL케미칼 미국 자회사) 경영진', url, press: ['크레이튼'], status: 'ok', count: 2,
+      people: { 'John Doe': 'Acting Chief Executive Officer', 'Kim Lee': 'Chief Financial Officer' }, dated: { 'John Doe': { date: '2026-10', end: '2026-10-31' } } },
+      { id: 'qenergy-executive', company: '한화솔루션', label: 'Q ENERGY(한화솔루션 유럽 재생에너지 자회사) 경영진', url: 'https://qenergy.eu/about-q-energy/our-executive-team/',
+        status: 'partial', note: '다른 주소로 넘어감 — 페이지 없어짐·이전 의심, 비교 안 함', finalUrl: 'https://qenergy.eu/en/team/', people: {} }],
+    events: [{ id: 'ldr:kraton-leadership:0a1b2c3d4e', kind: 'changed', name: 'John Doe', title: 'Acting Chief Executive Officer', before: 'Chief Strategy Officer', tier: 'A', top: true,
+      pageId: 'kraton-leadership', company: 'DL케미칼', label: 'Kraton(DL케미칼 미국 자회사) 경영진', url, press: ['크레이튼'], detectedAt: now, source: 'prev', baselineDate: '2026-10-25', text },
+      { id: 'ldr:kraton-leadership:9f8e7d6c5b', kind: 'added', name: 'Kim Lee', title: 'Chief Financial Officer', tier: 'B', top: false,
+        pageId: 'kraton-leadership', company: 'DL케미칼', label: 'Kraton(DL케미칼 미국 자회사) 경영진', url, press: ['크레이튼'], detectedAt: now, source: 'prev', baselineDate: '2026-10-25',
+        text: 'Kraton(DL케미칼 미국 자회사) 경영진 공식 페이지에 새 이름: Kim Lee — 「Chief Financial Officer」 (직전 확인 2026-10-25 대비)' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('radar_today', {}, opts);
+  assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /해외 법인 경영진\(인사\) · DL케미칼\n   Kraton\(DL케미칼 미국 자회사\) 경영진 공식 페이지의 직함 바뀜: John Doe — 「Chief Strategy Officer」 → 「Acting Chief Executive Officer」/);
+  assert.match(r.text.split('[B · ')[1], /해외 법인 경영진\(인사\) · DL케미칼\n   Kraton\(DL케미칼 미국 자회사\) 경영진 공식 페이지에 새 이름: Kim Lee/);
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const chk = radar.items.find((x) => x.id === 'ldr:kraton-leadership:0a1b2c3d4e').check;
+  assert.deepEqual([chk.who, chk.terms, chk.aka, chk.either], ['크레이튼', ['대표', 'CEO'], ['DL케미칼'], ['대표', 'CEO', '사장', '의장', '대행', '교체']]);
+  assert.deepEqual(radar.items.find((x) => x.id === 'ldr:kraton-leadership:9f8e7d6c5b').check.terms, ['선임', '임원']);
+  const p = (await call('page_changes', { show_current: true }, opts)).text;
+  assert.match(p, /\[해외 법인 경영진\(인사\) · 출입처 해외 법인 공식 경영진·이사회 페이지 · 확인 [^\]]+ · 최근 14일\] 변화 2건 · 페이지 1\/2 읽힘/);
+  assert.match(p, /미확인\(변화 없음 아님\): Q ENERGY\(한화솔루션 유럽 재생에너지 자회사\) 경영진\(다른 주소로 넘어감 — 페이지 없어짐·이전 의심, 비교 안 함 → https:\/\/qenergy\.eu\/en\/team\/\)/);
+  assert.match(p, /- [^\n]+ · A · DL케미칼 · 직함 바뀜 · 대표급\n {3}Kraton[^\n]+\n {3}원문: https:\/\/kraton\.com\/about\/leadership\/\n {3}검증 상태: 공식 페이지의 이름·직함 비교\(자동\) — 인사 발표 아님/);
+  assert.ok(p.indexOf('· A · DL케미칼') < p.indexOf('· B · DL케미칼'));     // A 먼저
+  assert.match(p, /현재 경영진\(페이지에 적힌 그대로\):\n- Kraton\(DL케미칼 미국 자회사\) 경영진: John Doe — Acting Chief Executive Officer \(2026-10\) \/ Kim Lee — Chief Financial Officer/);
+  assert.match(p, /해외 공식 페이지 변경 결과가 아직 없음/);                    // 페이지 문구 감시 결과가 없어도 경영진 구역은 나온다
+  const only = (await call('page_changes', { section: 'leadership', company: '크레이튼' }, opts)).text;
+  assert.match(only, /^\[해외 법인 경영진\(인사\)[^\n]+ 변화 2건 · 페이지 1\/1 읽힘/);
+  assert.doesNotMatch(only, /해외 공식 페이지 변경 결과가 아직 없음/);
+  assert.match((await call('page_changes', { section: 'leadership', company: 'Kim Lee' }, opts)).text, /변화 1건[\s\S]*새 이름: Kim Lee/);   // 사람 이름으로도 좁힌다
+  assert.equal(watchByPrefix('ldr:kraton-leadership:0a1b2c3d4e'), '해외 법인 경영진(인사)');
+  assert.ok(dueAt(new Date('2026-11-16T07:40:00Z')).includes('leadership-watch.yml'));    // Mon 16:40 KST
+  assert.ok(!dueAt(new Date('2026-11-21T07:40:00Z')).includes('leadership-watch.yml'));   // Sat 16:40 KST는 아니다
+  assert.ok(dueAt(new Date('2026-11-21T21:20:00Z')).includes('leadership-watch.yml'));    // Sun 06:20 KST(아침은 매일)
 });
 
 test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕시코 환경부 주간 관보 — 신청인 칸 포스코 A·결정 B·사업 설명 언급 C 숨김, 관보 번호·보도 대조 낱말', async () => {
