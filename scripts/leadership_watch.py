@@ -53,8 +53,10 @@ SHRINK = 0.5
 SHRINK_MIN = 4
 ACCEPT_AFTER = 3                             # 꼴 바뀜 의심이 이만큼 이어지면 받아들임
 MAX_TITLES = 4
-PARSER = 2                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
+PARSER = 3                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
                                              # 2(12-10): 같은 페이지에 한두 글자 틀린 같은 사람(Kraton 'Brian Rea'·'Biran Rea', 같은 직함)은 한 사람
+                                             # 3(12-10): 'Mr. Tarun Garg Managing Director & Chief Executive Officer'(현대차 인도법인 이사회 — 구분 없이 한 줄)
+                                             #           직함 앞 꾸밈말(Managing·Whole Time·Independent …)은 이름이 아니다, 'Mr.'·'Ms.'는 떼고 적는다
 
 MONTHS = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|"
           r"Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
@@ -95,6 +97,11 @@ CORP = {"group", "motor", "motors", "inc", "llc", "corp", "corporation", "compan
 PARTICLES = {"de", "da", "di", "del", "della", "dos", "das", "van", "von", "der", "den", "la", "le", "du", "bin", "binti", "al", "el",
              "y", "e", "ter", "ten"}
 PREFIX = re.compile(r"^(?:(?:Dr|Mr|Ms|Mrs|Mx|Prof|Ing|Mgr|Bc|JUDr|MUDr|RNDr|PhDr|Doc|Sir|Dame|Dipl\.-Ing)\.?\s+)+")
+HONORIFIC = re.compile(r"^(?:(?:Mr|Ms|Mrs|Mx|Miss|Dr|Prof|Shri|Smt)\.?\s+)+")   # 적을 때 뗀다(학위 꼴 Ing.·Mgr.는 이름의 일부로 둔다)
+# 직함 앞에 붙는 꾸밈말 — 이름 낱말이 아니다('Mr. Ajay Tyagi Independent Director'를 'Ajay Tyagi Independent' + 'Director'로 자르지 않게)
+QUALIFIERS = {"independent", "non-executive", "nonexecutive", "non", "whole", "whole-time", "wholetime", "nominee", "additional", "alternate",
+              "managing", "senior", "deputy", "acting", "interim", "lead", "joint", "vice", "assistant", "associate", "regional", "general",
+              "executive", "chief", "honorary", "emeritus", "founding", "co-founder", "founder"}
 CRED = re.compile(r"(?:,?\s+(?:Ph\.?\s?D\.?|MBA|M\.B\.A\.|P\.\s?E\.|CPA|CFA|Esq\.?|J\.D\.|Jr\.?|Sr\.?|II|III|IV|CSc\.?|DrSc\.?|"
                   r"M\.?Sc\.?|B\.?Sc\.?|LL\.?M\.?))+$")
 KO_SURNAMES = set("김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민나진지엄채원천방공현함변염여추도소석선설마길연위표명기반라왕금옥육인맹제모탁국어은편용예경봉") | {
@@ -196,7 +203,7 @@ def is_name(s, stop=frozenset()):
     for t in toks:
         w = t[1:-1] if t.startswith("(") and t.endswith(")") else t
         low = w.lower().rstrip(".")
-        if low in NAV or low in CORP or low in stop:
+        if low in NAV or low in CORP or low in stop or low in QUALIFIERS:
             return False
         if low in PARTICLES:
             continue
@@ -221,8 +228,17 @@ def clean_title(s):
 
 
 def display(name):
-    name = re.sub(r"\s+", " ", name or "").strip(" ,")
+    name = HONORIFIC.sub("", re.sub(r"\s+", " ", name or "").strip(" ,"))
     return name.title() if name.isupper() and not re.search(r"[가-힣]", name) else name
+
+
+def title_start(t):
+    """직함으로 시작하는가: 꾸밈말(Managing·Whole Time·Independent …) 두세 개 뒤에 직함 낱말."""
+    toks = t.split()
+    i = 0
+    while i < len(toks) and i < 3 and toks[i].lower().strip(".,") in QUALIFIERS | {"time", "&", "and"}:
+        i += 1
+    return bool(TITLE.match(" ".join(toks[i:])))
 
 
 def split_inline(line, stop=frozenset()):
@@ -233,7 +249,7 @@ def split_inline(line, stop=frozenset()):
     toks = line.split()
     for k in range(min(5, len(toks) - 1), 1, -1):
         name, title = " ".join(toks[:k]), " ".join(toks[k:])
-        if is_name(name, stop) and is_title(title) and TITLE.match(title):
+        if is_name(name, stop) and is_title(title) and title_start(title):
             return name, title
     m = KO_INLINE.match(line)
     if m:

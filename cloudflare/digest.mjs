@@ -2578,8 +2578,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   }
 
   // 해외 법인 경영진 페이지(12-10): 등급은 수집기(대표급 A — 대표 대행·이사회 의장 포함, 그 밖·웹 아카이브 비교 B). 보도 대조는 국내 기사가
-  // 그 법인을 부르는 이름(press[0] — 크레이튼·아크에너지·두산스코다파워 등)이 주어, 다른 표기와 출입처 이름은 aka. 기사 제목은
-  // 「CJ슈완스 대표 대행에 …」처럼 법인 이름 + 대표·CEO(대표급) / 선임·임원(그 밖)
+  // 그 법인을 부르는 이름(press[0] — 크레이튼·아크에너지·두산스코다파워 등)이 주어, 다른 표기만 aka(출입처 이름은 넣지 않는다 — 12월 인사철
+  // 「DL케미칼 대표 교체」 같은 모회사 인사 기사가 자회사 대표 바뀜을 '관련 보도 있음'으로 덮지 않게). 기사 제목은 「CJ슈완스 대표 대행에 …」처럼
+  // 법인 이름 + 대표·CEO(대표급) / 선임·임원(그 밖)
   const LDR = { added: '경영진 새 이름', removed: '경영진 빠진 이름', changed: '경영진 직함 바뀜', recent: '경영진 최근 선임' };
   for (const e of docs['leadership-watch']?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
@@ -2587,7 +2588,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const terms = e.top ? ['대표', 'CEO'] : ['선임', '임원'];
     const either = e.top ? ['대표', 'CEO', '사장', '의장', '대행', '교체'] : ['선임', '임원', '영입', '인사', '총괄'];
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['leadership-watch'], { kind: LDR[e.kind] ?? '경영진 페이지 변화', id: e.id, date: e.detectedAt,
-      company: e.company, fact: e.text, url: e.url, check: press.length ? hint(press[0], terms, [], [], [], either, [...press.slice(1), e.company]) : undefined });
+      company: e.company, fact: e.text, url: e.url, check: press.length ? hint(press[0], terms, [], [], [], either, press.slice(1)) : undefined });
   }
   return items;
 }
