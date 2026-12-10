@@ -280,6 +280,42 @@ class Update(unittest.TestCase):
         fourth = run(fake, previous=third, now=nxt + dt.timedelta(days=2))
         self.assertFalse(any(e["isNew"] for e in fourth["investeeEvents"]))
 
+    def test_director_appointment_and_resignation_are_personnel_items_12_10(self):
+        fake = envisics_fake(profiles={"11089212": {"company_name": "ENVISICS LTD", "company_status": "active", "has_insolvency_history": False}},
+                             filings={"11089212": [{"transaction_id": "AP01old", "type": "AP01", "category": "officers", "date": "2026-09-01",
+                                                    "description_values": {"officer_name": "Mr Old Director", "appointment_date": "2026-08-30"}}]})
+        first = run(fake)
+        self.assertEqual(first["investeeEvents"], [])                       # 처음 보는 법인의 14일 넘은 임원 서류는 기준선
+        fake.filings["11089212"] = [
+            {"transaction_id": "AP01x", "type": "AP01", "category": "officers", "date": "2026-12-08",
+             "description": "appointment-director-company-with-name-date",
+             "description_values": {"officer_name": "Mr Jinwoo Park", "appointment_date": "2026-12-01"}},
+            {"transaction_id": "TM01x", "type": "TM01", "category": "officers", "date": "2026-12-08",
+             "description_values": {"officer_name": "Mr Old Director", "termination_date": "2026-11-30"}},
+            {"transaction_id": "TM02x", "type": "TM02", "category": "officers", "date": "2026-12-08",
+             "description_values": {"officer_name": "Jane Secretary", "termination_date": "2026-11-30"}}] + fake.filings["11089212"]
+        second = run(fake, previous=first, now=NOW + dt.timedelta(days=1))
+        ev = {e["form"]: e for e in second["investeeEvents"]}
+        self.assertEqual((ev["AP01"]["kind"], ev["AP01"]["tier"], ev["AP01"]["change"], ev["AP01"]["officer"], ev["AP01"]["effective"]),
+                         ("임원", "B", "선임", "Mr Jinwoo Park", "2026-12-01"))   # 경영참여 출자 법인의 이사 = B
+        self.assertIn("ENVISICS LTD(11089212) — 이사 선임 등기(AP01): Mr Jinwoo Park · 선임일 2026-12-01 · 접수 2026-12-08", ev["AP01"]["text"])
+        self.assertIn("사임일 2026-11-30", ev["TM01"]["text"])
+        self.assertEqual(ev["TM02"]["tier"], "C")                          # 회사 비서는 참고
+        self.assertEqual(ev["AP01"]["word"], "법인장")
+
+    def test_director_change_at_simple_investment_is_minor_and_old_filings_are_not_new(self):
+        fake = envisics_fake(dart={("00164788", "2026", "11014"): [dict(dart_row("Envisics Ltd.(비상장)", stake="3.0"), invstmnt_purps="단순투자")]},
+                             profiles={"11089212": {"company_name": "ENVISICS LTD", "company_status": "active", "has_insolvency_history": False}},
+                             filings={"11089212": []})
+        first = run(fake, corps=(MOBIS,))
+        fake.filings["11089212"] = [{"transaction_id": "AP01y", "type": "AP01", "category": "officers", "date": "2026-12-07",
+                                     "description_values": {"officer_name": "Ms New Director", "appointment_date": "2026-12-06"}},
+                                    {"transaction_id": "AP01z", "type": "AP01", "category": "officers", "date": "2026-10-01",
+                                     "description_values": {"officer_name": "Mr Late Filing", "appointment_date": "2026-09-30"}}]
+        second = run(fake, previous=first, now=NOW + dt.timedelta(days=1), corps=(MOBIS,))
+        self.assertEqual([(e["form"], e["tier"]) for e in second["investeeEvents"]], [("AP01", "C")])   # 단순투자 3% = C, 30일 넘은 서류는 안 올림
+        self.assertIn("Ms New Director", second["investeeEvents"][0]["text"])
+
     def test_dart_list_refreshes_every_six_days_and_keeps_failed_holders(self):
         fake = envisics_fake()
         first = run(fake)

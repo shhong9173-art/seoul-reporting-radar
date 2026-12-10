@@ -7670,7 +7670,11 @@ test('overseas registry: a beat company\'s UK investee entering administration i
       { id: 'inv:supernal', name: 'SUPERNAL', mode: 'base', match: 'namesake', number: '12345678', title: 'SUPERNAL LTD', candidates: 1, holders: [{ company: '현대자동차' }, { company: '기아' }] },
       { id: 'inv:kia-x', name: 'KIA X LIMITED', match: null, holders: [{ company: '기아' }] }],
     investeeEvents: [{ id: 'chinv:11089212:AM01x', number: '11089212', name: 'ENVISICS LTD', companies: ['현대모비스'], kind: '서류', form: 'AM01', tier: 'A', date: '2026-10-24',
-      word: '법정관리', status: 'administration', url: 'https://find-and-update.company-information.service.gov.uk/company/11089212/filing-history', firstSeen: '2026-10-26T06:00:00+09:00', isNew: true, text }] };
+      word: '법정관리', status: 'administration', url: 'https://find-and-update.company-information.service.gov.uk/company/11089212/filing-history', firstSeen: '2026-10-26T06:00:00+09:00', isNew: true, text },
+      // 12-10: 이사 선임 등기(인사) — 경영참여 출자 법인 B, 보도 대조는 출입처 + 영국 + 법인장
+      { id: 'chinv:09000003:AP01x', number: '09000003', name: 'MOBIS UK LTD', companies: ['현대모비스'], kind: '임원', form: 'AP01', change: '선임', officer: 'Mr Jinwoo Park', effective: '2026-10-20',
+        tier: 'B', date: '2026-10-24', word: '법인장', status: 'active', url: 'https://find-and-update.company-information.service.gov.uk/company/09000003/filing-history',
+        firstSeen: '2026-10-26T06:00:00+09:00', isNew: true, text: '현대모비스 출자 영국 법인 MOBIS UK LTD(09000003) — 이사 선임 등기(AP01): Mr Jinwoo Park · 선임일 2026-10-20 · 접수 2026-10-24' }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/overseas-registry', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', { hours: 72 }, opts);
   assert.match(r.text.split('[A · ')[1].split(/\n\[[BC] · /)[0], /- 2026-10-24 · 해외 법인 등기\(영국\) · 현대모비스\n   현대모비스\(지분 9\.6%[^\n]*출자 영국 법인 ENVISICS LTD\(11089212\) — 법정관리인\(administrator\) 선임 통지\(AM01\) 2026-10-24/);
@@ -7679,8 +7683,11 @@ test('overseas registry: a beat company\'s UK investee entering administration i
   assert.equal(it.tier, 'A');
   assert.deepEqual([it.check.who, it.check.terms, it.check.must, it.check.aka], ['현대모비스', ['영국', '법정관리'], ['법정관리'], ['ENVISICS']]);
   assert.ok(it.check.alts.영국.includes('英'));   // 기사는 '英 엔비직스 법정관리'
+  const off = items.items.find((x) => x.id === 'chinv:09000003:AP01x');
+  assert.deepEqual([off.tier, off.check.who, off.check.terms, off.check.must, off.check.either], ['B', '현대모비스', ['영국', '법인장'], ['영국'], ['법인장', '대표', '선임']]);
+  assert.match(r.text.split('[B · ')[1], /해외 법인 등기\(영국\) · 현대모비스\n   현대모비스 출자 영국 법인 MOBIS UK LTD\(09000003\) — 이사 선임 등기\(AP01\): Mr Jinwoo Park · 선임일 2026-10-20/);
   const t = (await call('partner_filings', {}, opts)).text;
-  assert.match(t, /\[출입처 출자 영국 법인 상태 · DART 출자 현황 → Companies House · 출자 목록 2026-10-26 기준\] 찾는 이름 3곳\(영국식 2 · 다른 나라 출자 법인의 본이름 1 — 같은 이름 영국 법인\) · 이름 일치 2곳 지켜봄 · 못 찾음 1 · 동명 여럿 0 · 찾기 대기 0 · 최근 120일 사건 1건/);
+  assert.match(t, /\[출입처 출자 영국 법인 상태 · DART 출자 현황 → Companies House · 출자 목록 2026-10-26 기준\] 찾는 이름 3곳\(영국식 2 · 다른 나라 출자 법인의 본이름 1 — 같은 이름 영국 법인\) · 이름 일치 2곳 지켜봄 · 못 찾음 1 · 동명 여럿 0 · 찾기 대기 0 · 최근 120일 사건 2건/);
   assert.match(t, /원천: 2\/3 정상\(미확인 — 0건 아님: DART 출자 현황 기아\(HTTP 500\)\)/);
   assert.match(t, /- \[신규\] 2026-10-24 · A · 현대모비스\(지분 9\.6%[^\n]*\n   원문: https:\/\/find-and-update\.company-information\.service\.gov\.uk\/company\/11089212\/filing-history/);
   assert.match(t, /\(지금 정상 아닌 출자 법인 2곳 — 감시 시작 전부터의 상태 포함: ENVISICS LTD\(11089212\) 법정관리 · 법정관리 개시 2026-10-22 · 관리인 Jane Doe · 출자 현대모비스 \/ OLD CO LTD\(09000001\) 해산 · 출자 현대자동차\)/);
@@ -7689,7 +7696,7 @@ test('overseas registry: a beat company\'s UK investee entering administration i
   assert.match(t, /\n지켜보는 법인 3곳: ENVISICS LTD\(11089212\) 법정관리 · 출자 현대모비스 \/ OLD CO LTD\(09000001\) 해산 · 출자 현대자동차 \/ LIVE LTD\(09000002\) 정상 · 출자 기아\n/);
   assert.doesNotMatch(t, /지켜보지 않는 이름/);
   const kia = (await call('partner_filings', { company: '기아' }, opts)).text;
-  assert.match(kia, /최근 120일 사건 0건\n[^\n]*\n[^\n]*\n최근 120일 법정관리·청산·해산 서류·상태 변화 없음[^\n]*\n지켜보는 법인 1곳\('기아'\): LIVE LTD\(09000002\) 정상 · 출자 기아\n'기아' 출자 법인 중 지켜보지 않는 이름 2곳: SUPERNAL\(본이름\) — 동명 남의 회사\(지배 주주가 다른 계열\) SUPERNAL LTD\(12345678\) \/ KIA X LIMITED — 찾기 대기/);
+  assert.match(kia, /최근 120일 사건 0건\n[^\n]*\n[^\n]*\n최근 120일 법정관리·청산·해산·이사 선임·사임 서류·상태 변화 없음[^\n]*\n지켜보는 법인 1곳\('기아'\): LIVE LTD\(09000002\) 정상 · 출자 기아\n'기아' 출자 법인 중 지켜보지 않는 이름 2곳: SUPERNAL\(본이름\) — 동명 남의 회사\(지배 주주가 다른 계열\) SUPERNAL LTD\(12345678\) \/ KIA X LIMITED — 찾기 대기/);
   assert.equal(watchByPrefix('chinv:11089212:AM01x'), '해외 법인 등기(영국)');
   assert.equal(watchByPrefix('ch:16000001'), '해외 법인 등기(영국)');
 });
