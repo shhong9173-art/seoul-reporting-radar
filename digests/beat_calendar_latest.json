@@ -1,16 +1,16 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-10T16:55:03+09:00",
+ "generatedAt": "2026-12-11T07:20:52+09:00",
  "status": "complete",
  "window": {
-  "from": "2026-12-08",
-  "to": "2028-01-14"
+  "from": "2026-12-09",
+  "to": "2028-01-15"
  },
  "counts": {
   "events": 37,
   "fixed": 35,
   "filings": 2,
-  "past": 45,
+  "past": 42,
   "undated": 0,
   "pending": 0
  },
@@ -20,13 +20,13 @@
    "status": "ok",
    "companies": 35,
    "failed": [],
-   "matched": 47
+   "matched": 44
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
-   "read": 1,
-   "cached": 46,
+   "read": 0,
+   "cached": 44,
    "unparsed": 0,
    "failed": 0,
    "pending": 0
@@ -1161,45 +1161,6 @@
    "time": "",
    "quote": "공시예정일 2026-10-30 4. 기타 투자판단과 관련한 중요사항",
    "purpose": "",
-   "parser": 2
-  },
-  {
-   "rcept": "20261026800667",
-   "company": "금호타이어",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-26",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261026800667",
-   "date": "2026-10-29",
-   "time": "17:00",
-   "quote": "일시 및 장소 일시 2026-10-29 17:00 장소 - 2. 참가 대상자",
-   "purpose": "2026년 3분기 경영실적 발표",
-   "parser": 2
-  },
-  {
-   "rcept": "20261026800661",
-   "company": "금호타이어",
-   "kind": "실적 발표 예정",
-   "report": "결산실적공시예고(안내공시)",
-   "filed": "2026-10-26",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261026800661",
-   "date": "2026-10-29",
-   "time": "",
-   "quote": "공시예정일 2026-10-29 4. 기타 투자판단과 관련한 중요사항",
-   "purpose": "",
-   "parser": 2
-  },
-  {
-   "rcept": "20261026800146",
-   "company": "S-OIL",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-26",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261026800146",
-   "date": "2026-11-02",
-   "time": "14:00",
-   "quote": "일시 및 장소 일시 2026-11-02 14:00 장소 - 2. 참가 대상자",
-   "purpose": "2026년 3분기 잠정실적에 대한 투자자 이해 제고",
    "parser": 2
   }
  ],
