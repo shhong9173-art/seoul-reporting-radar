@@ -316,6 +316,7 @@ class Run(unittest.TestCase):
                                                                                  {"Alex Morgan": "Chief Executive Officer"}, []))
         self.assertNotIn(PAGE["url"], calls)
         self.assertEqual(doc["status"], "failed")
+        self.assertEqual(doc["checks"], [{"source": PAGE["label"], "status": "failed", "error": "robots.txt가 막음 — 읽지 않음"}])   # radar_today 수집 상태 줄
 
     def test_ai_bot_disallow_is_respected(self):
         rp, _ = w.robots_parser(fake({"https://ex.example.com/robots.txt": R(200, "User-agent: ClaudeBot\nDisallow: /\n\nUser-agent: *\nAllow: /")}),

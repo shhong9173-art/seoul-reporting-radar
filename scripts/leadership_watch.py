@@ -611,8 +611,12 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
         out_pages.append(rec)
     events.sort(key=lambda e: e.get("detectedAt", ""), reverse=True)
     bad = [p for p in out_pages if p.get("status") != "ok"]
+    # radar_today 수집 상태 줄(digest.mjs는 checks의 실패를 '일부 실패 N건(…) — 해당 부분 0건은 미확인'으로 적는다)
+    checks = [{"source": p.get("label") or p["id"], "status": "ok"} if p.get("status") == "ok" else
+              {"source": p.get("label") or p["id"], "status": p.get("status") or "failed", "error": p.get("error") or p.get("note") or "미확인"}
+              for p in out_pages]
     status = "failed" if out_pages and len(bad) == len(out_pages) else "partial" if bad else "complete"
-    return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "pages": out_pages, "events": events[:300],
+    return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "pages": out_pages, "checks": checks, "events": events[:300],
             "rules": ["공식 경영진 페이지의 이름·직함 변화는 인사 발표가 아니다 — 발령일·사유·후임은 회사 확인.",
                       "첫 확인은 기준선이다(페이지에 적힌 선임·임기 시작일이 최근 14일 안·앞날인 사람만 새 항목). "
                       "웹 아카이브 사본과 비교한 변화는 그 사이 언제 바뀌었는지 모른다(B).",
