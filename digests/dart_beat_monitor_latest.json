@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T07:43:30+09:00",
+  "generatedAt": "2026-12-10T17:44:32+09:00",
   "status": "industry_beat_official_receipt_review",
   "windowStart": "20261111",
   "windowEnd": "20261210",
@@ -8,11 +8,11 @@
   "companiesUnresolved": 3,
   "companiesWithSourceErrors": 0,
   "sourceComplete": false,
-  "relevantFilings": 81,
+  "relevantFilings": 82,
   "detailBound": 12,
-  "detailsAttempted": 1,
+  "detailsAttempted": 0,
   "valueupOfficialDocumentAttempts": 0,
-  "shareCancellationDocumentAttempts": 1,
+  "shareCancellationDocumentAttempts": 0,
   "businessCessationDocumentAttempts": 0,
   "businessCessationDocumentReads": 0,
   "businessCessationDocumentUnavailable": 0,
@@ -22,10 +22,10 @@
   "shareCancellationDocumentUnavailable": 0,
   "valueupOfficialDocumentReads": 2,
   "valueupOfficialDocumentUnavailable": 0,
-  "detailBacklogQueued": 1,
+  "detailBacklogQueued": 0,
   "detailNotAttemptedThisRun": 0,
-  "unsupportedOriginalDetailTypes": 63,
-  "uninspectedListedDetails": 63,
+  "unsupportedOriginalDetailTypes": 64,
+  "uninspectedListedDetails": 64,
   "uninspectedRelevantDetails": 0,
   "firstRunBaseline": false,
   "sourceChecks": [
@@ -57,8 +57,8 @@
       "company": "현대위아",
       "beat": "자동차·부품·타이어",
       "status": "checked",
-      "officialRows": 5,
-      "relevantRows": 1,
+      "officialRows": 10,
+      "relevantRows": 2,
       "pagesRead": 1
     },
     {
@@ -230,7 +230,7 @@
       "company": "동국제강",
       "beat": "철강",
       "status": "checked",
-      "officialRows": 3,
+      "officialRows": 4,
       "relevantRows": 1,
       "pagesRead": 1
     },
@@ -310,7 +310,7 @@
       "company": "대한전선",
       "beat": "전력기기·전선",
       "status": "checked",
-      "officialRows": 4,
+      "officialRows": 5,
       "relevantRows": 2,
       "pagesRead": 1
     },
@@ -350,7 +350,7 @@
       "company": "한화솔루션",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 9,
+      "officialRows": 10,
       "relevantRows": 3,
       "pagesRead": 1
     },
@@ -366,7 +366,7 @@
       "company": "OCI홀딩스",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 9,
+      "officialRows": 11,
       "relevantRows": 3,
       "pagesRead": 1
     },
@@ -398,7 +398,7 @@
       "company": "SK이노베이션",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 14,
+      "officialRows": 16,
       "relevantRows": 4,
       "pagesRead": 1
     },
@@ -422,7 +422,7 @@
       "company": "롯데케미칼",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 6,
+      "officialRows": 7,
       "relevantRows": 1,
       "pagesRead": 1
     },
@@ -460,6 +460,27 @@
     }
   ],
   "records": [
+    {
+      "company": "현대위아",
+      "beat": "자동차·부품·타이어",
+      "corpCode": "00106623",
+      "receiptNo": "20261210800670",
+      "published": "20261210",
+      "report": "[첨부정정]연결재무제표기준영업(잠정)실적(공정공시)              ",
+      "category": "정기·주요공시",
+      "isCorrection": false,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261210800670",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "firstObservedAt": "2026-12-10T17:44:32+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": false,
+      "detailStatus": "original_detail_type_unsupported",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
     {
       "company": "OCI홀딩스",
       "beat": "에너지·화학",
@@ -3265,7 +3286,8 @@
     "20261204800643": "2026-12-04T17:44:41+09:00",
     "20261207000451": "2026-12-08T07:09:56+09:00",
     "20261209800748": "2026-12-09T17:44:23+09:00",
-    "20261209800725": "2026-12-09T17:44:23+09:00"
+    "20261209800725": "2026-12-09T17:44:23+09:00",
+    "20261210800670": "2026-12-10T17:44:32+09:00"
   },
   "confirmedScoops": 0,
   "approvedArticles": 0,
