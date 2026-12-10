@@ -32,7 +32,9 @@ SEARCH_MAX = 150         # 한 번 실행에 Companies House 이름 찾기 상�
 # 곳은 영국 운영 법인 ENVISICS LTD — 영국식 이름만 보면 놓친다. 그래서 모든 영문 출자 법인의 '본이름'(법인 꼬리 뺀 이름)과 정확히 같은
 # 영국 법인(본이름 + LTD·LIMITED·PLC·LLP)도 지켜본다(mode 'base' — 자회사·관계사인지는 등기 원문으로 확인). 판이 바뀌면 출자 목록을 곧바로 다시 읽는다.
 # 12-10: 3판 — 종속·관계기업 표의 영국 법인(아래 UK_WORDS)·싱가포르 Pte. Ltd. 제외·Tire/Tyre·U.K./UK 같게 비교 — 출자 목록을 곧바로 다시 읽는다.
-VERSION = 3
+# 4판(같은 날): 3판 첫 실행(#1604 push)은 작업자 배포가 끝나기 전에 앞쪽 두 출입처(현대차·기아 — 출입처 목록 첫 두 곳)의 표를 읽어 실패했다
+# (원문 글자 읽음 33·실패 2 — 현대차 HMUK·제네시스 영국·기아 영국 법인이 빠짐). 한 곳이라도 표 읽기에 실패하면 다음 실행에 출자 목록을 다시 읽는다.
+VERSION = 4
 REPORT_KO = {"11011": "사업보고서", "11012": "반기보고서", "11013": "1분기보고서", "11014": "3분기보고서"}
 # 기자가 쓰는 이름(DART 법인명 → 화면)
 SHOW = {"현대자동차": "현대차", "한국타이어앤테크놀로지": "한국타이어", "엘에스일렉트릭": "LS일렉트릭", "S-Oil": "S-OIL", "태광": "태광산업"}
@@ -589,9 +591,9 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
     recs = [dict(x) for x in prev.get("investees") or []]
     checks, counts = [], {}
     refreshed = prev.get("investeeRefreshed")
-    text_ok = prev.get("investeeTextOk")
-    # 종속·관계기업 표를 한 곳도 못 읽었으면(작업자 배포 전·저장소 오류) 다음 실행에 출자 목록을 다시 읽는다 — 엿새를 기다리지 않는다
-    due = (not recs or not refreshed or prev.get("investeeVersion") != VERSION or (texts is not None and text_ok is False)
+    retry = prev.get("investeeTextRetry")
+    # 종속·관계기업 표를 한 곳이라도 못 읽었으면(작업자 배포 전·저장소 오류) 다음 실행에 출자 목록을 다시 읽는다 — 엿새를 기다리지 않는다
+    due = (not recs or not refreshed or prev.get("investeeVersion") != VERSION or (texts is not None and bool(retry))
            or (now - dt.datetime.fromisoformat(refreshed)) >= dt.timedelta(days=REFRESH_DAYS))
     if due and dart_key and get is not None:
         recs, dchecks, counts = refresh(recs, corps, dart_key, now=now, get=get, sleep=sleep, texts=texts)
@@ -599,7 +601,7 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
         if any(c["status"] == "ok" for c in dchecks):
             refreshed = stamp
             if texts is not None:
-                text_ok = counts.get("textOk", 0) > 0
+                retry = counts.get("textFailed", 0) > 0 or counts.get("textOk", 0) == 0
     elif due and not dart_key:
         checks.append({"source": "DART 출자 현황", "status": "unset", "error": "DART_API_KEY 없음"})
     events = [dict(x, isNew=False) for x in prev.get("investeeEvents") or []]
@@ -648,7 +650,7 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
         e["word"] = press_word(e)
     via = lambda r, k: any(h.get(k) for h in r.get("holders") or [])  # noqa: E731
     doc.update({"investees": recs, "investeeEvents": events, "investeeChecks": checks, "investeeRefreshed": refreshed, "investeeVersion": VERSION,
-                **({"investeeTextOk": text_ok} if text_ok is not None else {}),
+                **({"investeeTextRetry": retry} if retry is not None else {}),
                 "investeeCounts": {"listed": len(recs), "matched": sum(1 for r in recs if r.get("match") == "exact"),
                                    "tableNames": sum(1 for r in recs if via(r, "via")), "aliasNames": sum(1 for r in recs if via(r, "alias")),
                                    "none": sum(1 for r in recs if r.get("match") == "none"), "ambiguous": sum(1 for r in recs if r.get("match") == "ambiguous"),
