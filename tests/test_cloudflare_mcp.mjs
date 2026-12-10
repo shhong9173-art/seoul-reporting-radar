@@ -7701,6 +7701,21 @@ test('overseas registry: a beat company\'s UK investee entering administration i
   assert.equal(watchByPrefix('ch:16000001'), '해외 법인 등기(영국)');
 });
 
+test('overseas registry: UK companies from the subsidiary tables show the abbreviation they replaced and where they came from (12-10)', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'overseas_registry/v1', generatedAt: '2026-12-10T06:00:00+09:00', status: 'complete', windowStart: '2025-12-10', rules: [], companies: [],
+    checks: [{ source: '영국 Companies House hyundai', status: 'ok', returned: 0, matched: 0 }], investeeRefreshed: '2026-12-10T06:00:00+09:00',
+    investeeCounts: { listed: 2, matched: 2, none: 0, ambiguous: 0, pending: 0, tableNames: 1, aliasNames: 1 }, investeeChecks: [{ source: 'Companies House 출자 법인 상태', status: 'ok', watched: 2 }],
+    investees: [{ id: 'inv:hanbit-motor-uk-ltd', name: 'HANBIT MOTOR UK LIMITED', match: 'exact', number: '01234567', title: 'HANBIT MOTOR UK LIMITED', status: 'active',
+      holders: [{ company: '현대자동차', stake: '100.0', alias: 'HBUK', report: '2026 3분기보고서' }] },
+    { id: 'inv:daon-motor-uk-ltd', name: 'DAON MOTOR UK LIMITED', match: 'exact', number: '07654321', title: 'DAON MOTOR UK LIMITED', status: 'active',
+      holders: [{ company: '현대자동차', stake: '100.00', via: '종속·관계기업 표', report: '2026 3분기보고서' }] }], investeeEvents: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/overseas-registry', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('partner_filings', {}, opts)).text;
+  assert.match(t, /찾기 대기 0 · 정기보고서 종속·관계기업 표\(소재지 영국\)에서 더한 이름 1\(출자 현황 약칭 풀이 1\) · 최근 120일 사건 0건/);
+  assert.match(t, /HANBIT MOTOR UK LIMITED\(01234567\) 정상 · 출자 현대자동차 · 출자 현황 약칭 HBUK \/ DAON MOTOR UK LIMITED\(07654321\) 정상 · 출자 현대자동차 · 종속·관계기업 표/);
+});
+
 test('overseas registry: an investee renamed in administration (E REALISATIONS 2026 LTD. ← ENVISICS LTD.) shows its old name and is press-checked by it (12-07)', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -9591,6 +9606,27 @@ test('보고서 전체 새 낱말(11-17): /ingest/dart-text-scan이 저장소 �
   assert.match(t, /범위: 보고서 전체 새 낱말\([^)]*\) — 이번·앞 보고서 줄을 비교한 곳 1\/2곳/);
   assert.match(t, /- \[신규\] B · 11-17 13:20 · LG화학 · 보고서 전체 새 낱말 · 접수 2026-11-16\n   새 줄: 〔가동중단〕 여수 NPG 공정은 2026년 12월 가동중단 예정입니다/);
   assert.match((await call('radar_today', { hours: 24 }, { ...own, now: new Date('2026-11-17T05:00:00Z') })).text, /LG화학[^\n]*앞 보고서에 없던 보고서 전체 새 낱말 1줄/);
+});
+
+test('낱말 앞뒤 대목(12-10): /ingest/dart-text-scan mode windows가 한 보고서에서 낱말 앞뒤 글자만(겹치면 합쳐) 돌려준다', async () => {
+  const own = PRIVATE();
+  const auth = { Authorization: `Bearer ${TOKEN}` };
+  const scan = (body, headers = auth) => worker.fetch(new Request(ORIGIN + '/ingest/dart-text-scan', { method: 'POST', headers, body: JSON.stringify(body) }), own.env, {});
+  const words = ['영국', 'UK'];
+  assert.equal((await scan({ mode: 'windows', rcp: '20261116000111', words }, {})).status, 404);   // 토큰 없으면 404
+  assert.equal((await scan({ mode: 'windows', rcp: '20261116000111' })).status, 400);              // 낱말 없음
+  assert.deepEqual(await (await scan({ mode: 'windows', rcp: '20261116000111', words })).json(), { status: 'missing' });
+  const text = ['가'.repeat(500), 'HANBIT MOTOR UK LIMITED (HBUK) | 완성차 및 부품 판매 | 영국 | 100.00% | |', '나'.repeat(500), '끝 | 영국 |'].join('\n');
+  await worker.fetch(new Request(ORIGIN + '/ingest/dart-text', { method: 'POST', headers: auth,
+    body: JSON.stringify({ schema: 'dart_text/v1', rcp: '20261116000111', files: [{ name: '20261116000111.xml', text }] }) }), own.env, {});
+  const r = await (await scan({ mode: 'windows', rcp: '20261116000111', words, before: 40, after: 20, max: 5 })).json();
+  assert.equal(r.status, 'ok');
+  assert.equal(r.hits, 4);                                               // UK 둘(이름·약칭 HBUK 안)·영국 둘
+  assert.equal(r.segments.length, 2);                                   // 같은 줄의 UK·영국은 한 대목으로
+  assert.match(r.segments[0], /HANBIT MOTOR UK LIMITED \(HBUK\) \| 완성차 및 부품 판매 \| 영국 \| 100\.00%/);
+  assert.ok(!r.segments[0].includes('가'.repeat(50)) && r.segments[0].length < 140);   // 본문째가 아니라 앞뒤만
+  assert.match(r.segments[1], /끝 \| 영국 \|$/);
+  assert.equal((await (await scan({ mode: 'windows', rcp: '20261116000111', words, before: 40, after: 20, max: 1 })).json()).truncated, true);
 });
 
 test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기한과 장관 결정 대기·EU 규정상 시한을 단독 데스크 2-2구역과 trade_remedies section=ahead에', async () => {
