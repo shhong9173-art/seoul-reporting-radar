@@ -5475,7 +5475,7 @@ test('해외 법인 경영진(leadership-watch, 12-10): 공식 경영진 페이�
   assert.deepEqual([chk.who, chk.terms, chk.aka, chk.either], ['크레이튼', ['대표', 'CEO'], undefined, ['대표', 'CEO', '사장', '의장', '대행', '교체']]);   // 모회사 이름은 다른 이름에 안 넣는다
   assert.deepEqual(radar.items.find((x) => x.id === 'ldr:kraton-leadership:9f8e7d6c5b').check.terms, ['선임', '임원']);
   const p = (await call('page_changes', { show_current: true }, opts)).text;
-  assert.match(p, /\[해외 법인 경영진\(인사\) · 출입처 해외 법인 공식 경영진·이사회 페이지 · 확인 [^\]]+ · 최근 14일\] 변화 2건 · 페이지 1\/2 읽힘/);
+  assert.match(p, /\[해외 법인 경영진\(인사\) · 출입처 해외 법인 공식 경영진·이사회 페이지·상업 등기\(체코·슬로바키아\) · 확인 [^\]]+ · 최근 14일\] 변화 2건 · 페이지 1\/2 읽힘/);
   assert.match(p, /미확인\(변화 없음 아님\): Q ENERGY\(한화솔루션 유럽 재생에너지 자회사\) 경영진\(다른 주소로 넘어감 — 페이지 없어짐·이전 의심, 비교 안 함 → https:\/\/qenergy\.eu\/en\/team\/\)/);
   assert.match(p, /- [^\n]+ · A · DL케미칼 · 직함 바뀜 · 대표급\n {3}Kraton[^\n]+\n {3}원문: https:\/\/kraton\.com\/about\/leadership\/\n {3}검증 상태: 공식 페이지의 이름·직함 비교\(자동\) — 인사 발표 아님/);
   assert.ok(p.indexOf('· A · DL케미칼') < p.indexOf('· B · DL케미칼'));     // A 먼저
@@ -5490,6 +5490,26 @@ test('해외 법인 경영진(leadership-watch, 12-10): 공식 경영진 페이�
   assert.ok(dueAt(new Date('2026-11-16T07:40:00Z')).includes('leadership-watch.yml'));    // Mon 16:40 KST
   assert.ok(!dueAt(new Date('2026-11-21T07:40:00Z')).includes('leadership-watch.yml'));   // Sat 16:40 KST는 아니다
   assert.ok(dueAt(new Date('2026-11-21T21:20:00Z')).includes('leadership-watch.yml'));    // Sun 06:20 KST(아침은 매일)
+});
+
+test('해외 법인 경영진 — 상업 등기(12-10): 체코 등기 이사 새 이름 B, 보도 대조 낱말은 법인장, 검증 문구는 등기', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const url = 'https://or.justice.cz/ias/ui/rejstrik-$firma?ico=12345678';
+  const text = '가상 체코 공장 상업 등기 법정 기관에 새 이름: Youngho Choi — 「jednatel (등기 이사)」 · 등기에 적힌 선임일 2026-12-10(등기일 2026-12-11) (직전 확인 2026-12-10 대비)';
+  const doc = { schema: 'leadership_watch/v1', generatedAt: now, status: 'complete', rules: [],
+    pages: [{ id: 'plant-cz-register', company: '현대차', label: '가상 체코 공장 상업 등기 법정 기관', url, press: ['현대차 체코', '체코 공장'], status: 'ok', count: 1, people: { 'Youngho Choi': 'jednatel (등기 이사)' } }],
+    checks: [{ source: '가상 체코 공장 상업 등기 법정 기관', status: 'ok' }],
+    events: [{ id: 'ldr:plant-cz-register:1a2b3c4d5e', kind: 'added', name: 'Youngho Choi', title: 'jednatel (등기 이사)', tier: 'B', top: false, registry: 'cz-ares',
+      terms: ['법인장'], either: ['법인장', '선임', '교체', '인사', '부임'], pageId: 'plant-cz-register', company: '현대차', label: '가상 체코 공장 상업 등기 법정 기관', url,
+      press: ['현대차 체코', '체코 공장'], detectedAt: now, source: 'prev', baselineDate: '2026-12-10', text }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: NOW })).json();
+  const chk = radar.items.find((x) => x.id === 'ldr:plant-cz-register:1a2b3c4d5e').check;
+  assert.deepEqual([chk.who, chk.terms, chk.aka, chk.either], ['현대차 체코', ['법인장'], ['체코 공장'], ['법인장', '선임', '교체', '인사', '부임']]);
+  const p = (await call('page_changes', { section: 'leadership' }, opts)).text;
+  assert.match(p, /- [^\n]+ · B · 현대차 · 새 이름\n {3}가상 체코 공장 상업 등기 법정 기관에 새 이름: Youngho Choi[^\n]+\n {3}원문: https:\/\/or\.justice\.cz\/ias\/ui\/rejstrik-\$firma\?ico=12345678\n {3}검증 상태: 공식 상업 등기의 법정 기관 구성원 비교\(자동\)/);
+  assert.equal(watchFromPackage({ name: '체코 등기', body: url }), '해외 법인 경영진(인사)');
 });
 
 test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕시코 환경부 주간 관보 — 신청인 칸 포스코 A·결정 B·사업 설명 언급 C 숨김, 관보 번호·보도 대조 낱말', async () => {

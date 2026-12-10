@@ -148,16 +148,17 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
   const pages = (doc.pages ?? []).filter((p) => matches(q, p.company, p.label, p.url, ...(p.press ?? []), ...Object.keys(p.people ?? {})));
   const events = (doc.events ?? []).filter((e) => !(new Date(e.detectedAt).toISOString() < from) && matches(q, e.company, e.label, e.name, e.title, ...(e.press ?? [])));
   const ok = pages.filter((p) => p.status === 'ok');
-  const out = [`\n[해외 법인 경영진(인사) · 출입처 해외 법인 공식 경영진·이사회 페이지 · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] 변화 ${events.length}건 · 페이지 ${ok.length}/${pages.length} 읽힘`];
+  const out = [`\n[해외 법인 경영진(인사) · 출입처 해외 법인 공식 경영진·이사회 페이지·상업 등기(체코·슬로바키아) · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] 변화 ${events.length}건 · 페이지 ${ok.length}/${pages.length} 읽힘`];
   const bad = pages.filter((p) => p.status !== 'ok');
   if (bad.length) out.push(`미확인(변화 없음 아님): ${bad.map((p) => `${p.label}(${p.error ?? p.note ?? p.status}${p.finalUrl ? ` → ${p.finalUrl}` : ''})`).join(', ')}`);
   out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
   const order = [...events].sort((a, b) => (a.tier === b.tier ? String(b.detectedAt).localeCompare(String(a.detectedAt)) : a.tier === 'A' ? -1 : 1));
   for (const e of order.slice(0, limit)) {
-    out.push(`- ${kstAt(e.detectedAt)} · ${e.tier} · ${e.company} · ${LDR_KIND[e.kind] ?? e.kind}${e.top ? ' · 대표급' : ''}`);
+    out.push(`- ${kstAt(e.detectedAt)} · ${e.tier} · ${e.company} · ${e.registry && e.kind === 'recent' ? '최근 선임(등기에 적힌 날짜)' : LDR_KIND[e.kind] ?? e.kind}${e.top ? ' · 대표급' : ''}`);
     out.push(`   ${e.text}`);
     out.push(`   원문: ${e.url}`);
-    out.push('   검증 상태: 공식 페이지의 이름·직함 비교(자동) — 인사 발표 아님. 발령일·사유·후임은 회사 확인, 국내 보도 대조는 radar_today');
+    out.push(e.registry ? '   검증 상태: 공식 상업 등기의 법정 기관 구성원 비교(자동) — 등기에 적힌 이름·선임일. 법인장 여부·직책·후임은 회사 확인, 국내 보도 대조는 radar_today'
+      : '   검증 상태: 공식 페이지의 이름·직함 비교(자동) — 인사 발표 아님. 발령일·사유·후임은 회사 확인, 국내 보도 대조는 radar_today');
   }
   if (order.length > limit) out.push(`(${order.length - limit}건 더: limit)`);
   if (!events.length) out.push('이 기간 잡힌 이름·직함 변화 없음(읽히지 않은 페이지는 미확인).');

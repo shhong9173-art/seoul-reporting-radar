@@ -414,6 +414,98 @@ class Run(unittest.TestCase):
         self.assertEqual([e["id"] for e in doc["events"]], ["ldr:x:2"])
 
 
+# 12-10: 공식 상업 등기(가상 법인·가상 이름) — 12-10 탐침(#1606 push)으로 확인한 응답 꼴
+ARES_BODY = {"icoId": "12345678", "zaznamy": [{"primarniZaznam": True, "statutarniOrgany": [
+    {"nazevOrganu": "Statutární orgán", "typOrganu": "STATUTARNI_ORGAN", "clenoveOrganu": [
+        {"datumZapisu": "2023-01-20", "typAngazma": "STATUTARNI_ORGAN_CLEN", "nazevAngazma": "Člen statutárního orgánu",
+         "clenstvi": {"funkce": {"nazev": "jednatel", "vznikFunkce": "2023-01-01"}}, "fyzickaOsoba": {"jmeno": "GILDONG", "prijmeni": "HONG"}},
+        {"datumZapisu": "2026-12-03", "typAngazma": "STATUTARNI_ORGAN_CLEN",
+         "clenstvi": {"funkce": {"nazev": "jednatel typu A", "vznikFunkce": "2026-12-01"}}, "fyzickaOsoba": {"jmeno": "Minsu", "prijmeni": "PARK"}},
+        {"datumZapisu": "2020-01-10", "datumVymazu": "2023-01-20", "typAngazma": "STATUTARNI_ORGAN_CLEN",
+         "clenstvi": {"funkce": {"nazev": "jednatel", "vznikFunkce": "2020-01-01", "zanikFunkce": "2022-12-31"}}, "fyzickaOsoba": {"jmeno": "CHEOLSU", "prijmeni": "KIM"}}]},
+    {"nazevOrganu": "Prokura", "typOrganu": "PROKURA", "clenoveOrganu": [
+        {"datumZapisu": "2021-05-01", "typAngazma": "PROKURA_OSOBA", "nazevAngazma": "Prokura", "fyzickaOsoba": {"jmeno": "Jana", "prijmeni": "NOVÁKOVÁ"}}]}]}]}
+RPO_SEARCH = {"results": [{"id": 777, "identifiers": [{"value": "87654321"}]}]}
+RPO_ENTITY = {"id": 777, "statutoryBodies": [
+    {"stakeholderType": {"value": "Konateľ"}, "validFrom": "2024-01-01", "personName": {"givenNames": ["Hyoung", "Dong"], "familyNames": ["SONG"]}},
+    {"stakeholderType": {"value": "Konateľ"}, "validFrom": "2020-01-01", "validTo": "2023-12-31", "personName": {"givenNames": ["Geon", "Won"], "familyNames": ["SHIN"]}},
+    {"stakeholderType": {"value": "Člen dozorného orgánu"}, "validFrom": "2025-03-01", "personName": {"givenNames": ["Eva"], "familyNames": ["Malá"]}}]}
+REG_PAGES = [{"id": "plant-cz-register", "company": "현대차", "label": "가상 체코 공장 상업 등기 법정 기관", "registry": "cz-ares", "ico": "12345678",
+              "url": "https://or.justice.cz/ias/ui/rejstrik-$firma?ico=12345678", "press": ["현대차 체코"]},
+             {"id": "plant-sk-register", "company": "기아", "label": "가상 슬로바키아 공장 법인 등기 법정 기관", "registry": "sk-rpo", "ico": "87654321",
+              "url": "https://www.orsr.sk/hladaj_ico.asp?ICO=87654321&SID=0", "press": ["기아 슬로바키아"]}]
+
+
+def reg_get(ares=ARES_BODY, entity=RPO_ENTITY, calls=None):
+    def get(url, headers=None, timeout=None, **kw):
+        if calls is not None:
+            calls.append(url)
+        if url.endswith("/robots.txt"):
+            return R(404, "")
+        if "ares.gov.cz" in url:
+            return R(200, "", data=ares)
+        if "/rpo/v1/search" in url:
+            return R(200, "", data=RPO_SEARCH)
+        if "/rpo/v1/entity/777" in url:
+            return R(200, "", data=entity)
+        raise AssertionError(url)
+    return get
+
+
+class Registry(unittest.TestCase):
+    def test_ares_and_rpo_current_members_titles_and_dates(self):
+        people, dated = w.ares_people(ARES_BODY, "2026-12-10")
+        self.assertEqual(people, {"Gildong Hong": "jednatel (등기 이사)", "Minsu Park": "jednatel typu A (등기 이사)",
+                                  "Jana Nováková": "Prokura (지배인·대리권자)"})        # 지운 사람(KIM)은 빠짐
+        self.assertEqual(dated["Minsu Park"], {"date": "2026-12-01", "end": "2026-12-03", "registered": "2026-12-03"})
+        people, dated = w.rpo_people(RPO_ENTITY, "2026-12-10")
+        self.assertEqual(people, {"Hyoung Dong Song": "Konateľ (등기 이사)", "Eva Malá": "Člen dozorného orgánu (감사회 위원)"})
+        self.assertEqual(dated["Hyoung Dong Song"]["date"], "2024-01-01")
+
+    def test_first_run_is_a_baseline_except_registered_within_14_days_and_no_wayback(self):
+        calls = []
+        doc = w.run(REG_PAGES, now=NOW, get=reg_get(calls=calls), sleep=lambda s: None)
+        self.assertFalse(any("archive.org" in u for u in calls))                        # 등기는 웹 아카이브와 비교하지 않는다
+        self.assertTrue(any(u.endswith("/rpo/v1/search?identifier=87654321") for u in calls))
+        pages = {p["id"]: p for p in doc["pages"]}
+        self.assertEqual((pages["plant-cz-register"]["status"], pages["plant-cz-register"]["count"]), ("ok", 3))
+        self.assertEqual(pages["plant-cz-register"]["baseline"]["source"], "없음(첫 확인 — 상업 등기)")
+        [ev] = doc["events"]                                                             # 12-03 등기된 새 jednatel만(14일 안)
+        self.assertEqual((ev["kind"], ev["name"], ev["tier"], ev["registry"], ev["terms"]), ("recent", "Minsu Park", "B", "cz-ares", ["법인장"]))
+        self.assertIn("가상 체코 공장 상업 등기 법정 기관에 적힌 최근 선임: Minsu Park — 「jednatel typu A (등기 이사)」 · 등기에 적힌 선임일 2026-12-01(등기일 2026-12-03)", ev["text"])
+        self.assertNotIn("공식 페이지", ev["text"])
+
+    def test_later_changes_director_b_supervisory_and_prokura_c(self):
+        first = w.run(REG_PAGES, now=NOW, get=reg_get(), sleep=lambda s: None)
+        ares2 = {"icoId": "12345678", "zaznamy": [{"primarniZaznam": True, "statutarniOrgany": [
+            {"nazevOrganu": "Statutární orgán", "clenoveOrganu": [ARES_BODY["zaznamy"][0]["statutarniOrgany"][0]["clenoveOrganu"][1],
+                                                                  {"datumZapisu": "2026-12-11", "clenstvi": {"funkce": {"nazev": "jednatel", "vznikFunkce": "2026-12-10"}},
+                                                                   "fyzickaOsoba": {"jmeno": "YOUNGHO", "prijmeni": "CHOI"}}]}]}]}
+        entity2 = {"id": 777, "statutoryBodies": [RPO_ENTITY["statutoryBodies"][0],
+                                                  {"stakeholderType": {"value": "Člen dozorného orgánu"}, "validFrom": "2026-12-09",
+                                                   "personName": {"givenNames": ["Petr"], "familyNames": ["Novák"]}}]}
+        doc = w.run(REG_PAGES, now=NOW + dt.timedelta(days=1), previous=first, get=reg_get(ares=ares2, entity=entity2), sleep=lambda s: None)
+        new = {(e["pageId"], e["kind"], e["name"]): e for e in doc["events"] if e["detectedAt"] == doc["generatedAt"]}
+        self.assertEqual(new[("plant-cz-register", "added", "Youngho Choi")]["tier"], "B")
+        self.assertEqual(new[("plant-cz-register", "removed", "Gildong Hong")]["tier"], "B")
+        self.assertEqual(new[("plant-cz-register", "removed", "Jana Nováková")]["tier"], "C")        # 지배인
+        self.assertEqual(new[("plant-sk-register", "added", "Petr Novák")]["tier"], "C")              # 감사회 위원
+        self.assertIn("가상 체코 공장 상업 등기 법정 기관에 새 이름: Youngho Choi — 「jednatel (등기 이사)」 · 등기에 적힌 선임일 2026-12-10(등기일 2026-12-11) (직전 확인",
+                      new[("plant-cz-register", "added", "Youngho Choi")]["text"])
+
+    def test_register_failures_are_unconfirmed(self):
+        def broken(url, headers=None, timeout=None, **kw):
+            if url.endswith("/robots.txt"):
+                return R(404, "")
+            if "/rpo/v1/search" in url:
+                return R(200, "", data={"results": []})
+            return R(503, "")
+        doc = w.run(REG_PAGES, now=NOW, get=broken, sleep=lambda s: None)
+        errs = {p["id"]: p.get("error") for p in doc["pages"]}
+        self.assertEqual(errs, {"plant-cz-register": "체코 상업 등기(ARES 공공 등기) HTTP 503", "plant-sk-register": "슬로바키아 법인 등기(RPO) IČO로 찾은 법인 0곳"})
+        self.assertEqual(doc["status"], "failed")
+
+
 class PageList(unittest.TestCase):
     BEATS = {"현대차", "기아", "현대모비스", "현대위아", "HL만도", "한국타이어", "넥센타이어", "금호타이어", "포스코홀딩스", "포스코", "현대제철",
              "KG스틸", "세아제강", "동국제강", "고려아연", "영풍", "HD현대일렉트릭", "LS일렉트릭", "대한전선", "LS전선", "LS MnM", "㈜LS",

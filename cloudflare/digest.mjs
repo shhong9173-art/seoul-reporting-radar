@@ -2588,8 +2588,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const e of docs['leadership-watch']?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
     const press = (e.press ?? []).filter(Boolean);
-    const terms = e.top ? ['대표', 'CEO'] : ['선임', '임원'];
-    const either = e.top ? ['대표', 'CEO', '사장', '의장', '대행', '교체'] : ['선임', '임원', '영입', '인사', '총괄'];
+    // 12-10: 상업 등기(체코·슬로바키아 — 등기 이사 jednatel·konateľ) 사건은 수집기가 낱말을 준다(국내 기사는 「○○ 체코 법인장에 …」 꼴)
+    const terms = e.terms ?? (e.top ? ['대표', 'CEO'] : ['선임', '임원']);
+    const either = e.either ?? (e.top ? ['대표', 'CEO', '사장', '의장', '대행', '교체'] : ['선임', '임원', '영입', '인사', '총괄']);
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['leadership-watch'], { kind: LDR[e.kind] ?? '경영진 페이지 변화', id: e.id, date: e.detectedAt,
       company: e.company, fact: e.text, url: e.url, check: press.length ? hint(press[0], terms, [], [], [], either, press.slice(1)) : undefined });
   }
