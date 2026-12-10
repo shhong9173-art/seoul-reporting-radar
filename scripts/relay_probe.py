@@ -5,6 +5,8 @@
 - 충칭 시장감독국 기업결합 간이 사건 공시(scjgj.cq.gov.cn — 총국 위임 사건): 12-08 merger_probe 1차(#1572 push): 연결 오류(80초).
 
 중계는 연결 실패 때만 쓴다(private_store.relay — 정해진 호스트, GET, https, 크기 한도. 일반 프록시 아님). 직접 한 번 → 연결 오류·시간 초과면 중계로.
+12-08 결과(#1578 push): 코자엘리 직접 ConnectTimeout → 중계 원 사이트 HTTP 522, 충칭 직접 ConnectionError → 중계 HTTP 504 — 중계로도 닿지 않았다.
+12-10: 두 호스트를 중계 허용 목록에서 뺐다(이 탐침을 다시 돌리면 중계는 '목록에 없음'으로 적고 넘어간다).
 robots.txt부터 같은 길로 읽고, 막으면 그 호스트는 더 부르지 않는다. 공개 로그는 길(직접/중계)·상태·크기·건수·글자 가린 HTML 꼴만.
 """
 from __future__ import annotations
@@ -72,7 +74,10 @@ def probe(get=None, relay=None, token=None, out=print, clock=time.monotonic, sle
         get = requests.get
     if relay is None:
         def relay(url, tok):
-            return private_store.relay(url, tok)
+            try:
+                return private_store.relay(url, tok)
+            except ValueError:
+                return 0, None, "중계 목록에 없음(12-10 뺌)"
     token = token if token is not None else os.environ.get("MCP_ACCESS_TOKEN", "").strip()
     if not token:
         out("::notice title=relay-probe::MCP_ACCESS_TOKEN 없음 — 직접만 시도")

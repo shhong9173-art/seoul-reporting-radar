@@ -120,9 +120,9 @@ def put(name, doc, token, *, post=None, get=None, sleep=None):
 
 
 RELAY_HOSTS = {"www.industry.gov.au", "www.dgtr.gov.in", "www.gov.br", "air.gaepd.org",   # 12-06 조지아 대기 허가 발급 목록
-               "trb.mofcom.gov.cn",   # 12-07 중국 상무부 무역구제조사국: GitHub에서 robots.txt ConnectionError(첫 화면은 열림) — 직접 연결 실패 때만
-               "kocaeli.csb.gov.tr",  # 12-08 튀르키예 코자엘리 환경도시부 지방청(ÇED 공고): GitHub에서 연결 시간 초과(tr_ced_probe) — 직접 연결 실패 때만
-               "scjgj.cq.gov.cn"}     # 12-08 충칭 시장감독국(기업결합 간이 사건 공시): GitHub에서 연결 오류(merger_probe 1차) — 직접 연결 실패 때만
+               "trb.mofcom.gov.cn"}   # 12-07 중국 상무부 무역구제조사국: GitHub에서 robots.txt ConnectionError(첫 화면은 열림) — 직접 연결 실패 때만
+# 12-10 뺌: 튀르키예 코자엘리 환경도시부 지방청(kocaeli.csb.gov.tr)·충칭 시장감독국(scjgj.cq.gov.cn) — 12-08 relay_probe(#1578 push)에서
+# 중계도 닿지 않았다(코자엘리 원 사이트 HTTP 522, 충칭 중계 HTTP 504). 쓰는 감시가 없어 중계 허용 목록에서 뺀다(기자 컴퓨터 수집 후보로 남김).
 
 
 def relay(url, token, *, get=None, timeout=40):

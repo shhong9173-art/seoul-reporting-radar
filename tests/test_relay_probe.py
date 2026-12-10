@@ -87,7 +87,9 @@ class Relay(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         worker = set(re.findall(r"'([a-z0-9.-]+)'", re.search(r"RELAY_HOSTS = new Set\(\[(.*?)\]\)", (root / "cloudflare" / "screen.mjs").read_text()).group(1)))
         self.assertEqual(worker, private_store.RELAY_HOSTS)
-        self.assertTrue({"kocaeli.csb.gov.tr", "scjgj.cq.gov.cn"} <= worker)
+        # 12-10: 12-08 탐침에서 중계로도 닿지 않은 두 곳(코자엘리 522·충칭 504)은 허용 목록에서 뺐다
+        self.assertFalse({"kocaeli.csb.gov.tr", "scjgj.cq.gov.cn"} & worker)
+        self.assertIn("trb.mofcom.gov.cn", worker)                              # 중국 무역구제 감시가 쓰는 중계는 그대로
 
 
 if __name__ == "__main__":
