@@ -140,6 +140,19 @@ class Extract(unittest.TestCase):
                                   "Tomas Hrubec": "Head of People and Business support group", "Lena Horak": "Chief Financial Officer"})
         self.assertEqual(w.text_lines("<h3>Daniel Novak<br>Finance</h3>"), ["Daniel Novak", "Finance"])   # 이름+부서는 잇지 않는다
 
+    def test_names_split_into_blocks_inside_a_heading_are_joined_parser_6(self):
+        # 판 5 뒤에도 기아 슬로바키아 화면은 7명 — 이름이 제목 안 블록 칸으로 나뉘었다(가상 이름)
+        html = ("<main>"
+                "<div><h3><a href='/m/1'><div class='n'>Ha Eun</div><div class='s'>Kang</div></a></h3><p>Head of Quality group</p></div>"
+                "<div><h3><a href='/m/2'><div class='n'>Tomas</div><div class='s'>Hrubec</div></a></h3><p>Head of People and Business support group</p></div>"
+                "<div><h3><a href='/m/3'><span>Minjun Seo</span></a></h3><p>President and CEO</p></div></main>")
+        self.assertEqual(w.entries(html), {"Ha Eun Kang": "Head of Quality group", "Tomas Hrubec": "Head of People and Business support group",
+                                           "Minjun Seo": "President and CEO"})
+        self.assertEqual(w.text_lines("<h3><div>Lena Horak</div><div>Chief Financial Officer</div></h3>"), ["Lena Horak", "Chief Financial Officer"])
+        # 글 속 줄 바꿈 문자로 나뉜 이름도(CMS 이름 칸에 줄 바꿈)
+        self.assertEqual(w.entries("<h3><a href='/m/4'>Ji\nHoon Baek</a></h3><p>Head of Procurement group</p><h3><a href='/m/5'>Minjun Seo</a></h3><p>President</p>"),
+                         {"Ji Hoon Baek": "Head of Procurement group", "Minjun Seo": "President"})
+
     def test_cards_name_then_title_bio_repeat_and_top(self):
         people, terms, dated, d = w.entries(CARDS, detail=True)
         self.assertEqual(people, {"Alex Morgan": "Chief Executive Officer", "Jamie (Junho) Park": "Chief Strategy Officer",
@@ -507,6 +520,15 @@ class Registry(unittest.TestCase):
         self.assertEqual(new[("plant-sk-register", "added", "Petr Novák")]["tier"], "C")              # 감사회 위원
         self.assertIn("가상 체코 공장 상업 등기 법정 기관에 새 이름: Youngho Choi — 「jednatel (등기 이사)」 · 등기에 적힌 선임일 2026-12-10(등기일 2026-12-11) (직전 확인",
                       new[("plant-cz-register", "added", "Youngho Choi")]["text"])
+
+    def test_public_log_line_for_registers_has_counts_only(self):
+        doc = w.run(REG_PAGES, now=NOW, get=reg_get(), sleep=lambda s: None)
+        line = w.page_line(next(p for p in doc["pages"] if p["id"] == "plant-cz-register"))
+        self.assertIn("plant-cz-register ok · 이번에 읽은 이름 3(대표급 0) · 지문 ", line)
+        self.assertIn("등기 cz-ares 구성원 3", line)
+        self.assertNotIn("None", line)
+        for name in ("Gildong", "Hong", "Minsu", "Park", "Jana"):
+            self.assertNotIn(name, line)                                         # 공개 로그에 이름 없음
 
     def test_register_failures_are_unconfirmed(self):
         def broken(url, headers=None, timeout=None, **kw):
