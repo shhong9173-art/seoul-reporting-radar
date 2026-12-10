@@ -235,7 +235,7 @@ def site(html, *, robots=R(404), wb=None, wb_html=None, final=None):
 
 
 def state(people, last="2026-12-09T19:20:00+09:00", **kw):
-    return {"pages": [{**PAGE, "status": "ok", "people": people, "lastOk": last, **kw}], "events": []}
+    return {"pages": [{**PAGE, "status": "ok", "people": people, "lastOk": last, "parser": w.PARSER, **kw}], "events": []}
 
 
 class Run(unittest.TestCase):
@@ -319,6 +319,32 @@ class Run(unittest.TestCase):
         doc = w.run([PAGE], now=NOW, previous=prev, get=fake(site(NOISE)), sleep=nosleep)
         self.assertEqual((doc["pages"][0]["status"], doc["pages"][0]["people"]), ("partial", {"Alex Morgan": "Chief Executive Officer"}))
 
+    def test_parser_change_rebaselines_without_fake_changes(self):
+        prev = state({"Noise Line": "Chief Officer", "Alex Morgan": "Chief Executive Officer"}, parser=0)
+        calls = []
+        doc = w.run([PAGE], now=NOW, previous=prev, get=fake(site(CARDS), calls), sleep=nosleep)
+        p = doc["pages"][0]
+        self.assertEqual(doc["events"], [])                               # 'Noise Line 빠짐' 같은 가짜 변화 없음
+        self.assertEqual((p["status"], p["parser"], p["count"]), ("ok", w.PARSER, 6))
+        self.assertIn("기준선 다시", p["rebaseline"])
+        self.assertTrue(any("archive.org" in c for c in calls))
+        failed = w.run([PAGE], now=NOW, previous=doc, get=fake({PAGE["url"]: R(500, "x")}), sleep=nosleep)
+        self.assertEqual(failed["pages"][0]["parser"], w.PARSER)          # 실패해도 판을 잃지 않는다(다음 정상 실행은 직전 비교)
+
+    def test_language_prefix_redirect_is_same_page_and_other_redirect_shows_target(self):
+        doc = w.run([PAGE], now=NOW, get=fake(site(CARDS, final="https://ex.example.com/en/about/leadership/")), sleep=nosleep)
+        self.assertEqual(doc["pages"][0]["status"], "ok")
+        doc = w.run([PAGE], now=NOW, get=fake(site(CARDS, final="https://ex.example.com/leadership")), sleep=nosleep)
+        self.assertEqual(doc["pages"][0]["status"], "partial")
+        self.assertIn("→ https://ex.example.com/leadership", w.page_line(doc["pages"][0]))
+        self.assertFalse(w.same_page("https://a.com/x/", "https://a.com/"))
+        self.assertFalse(w.same_page("https://a.com/x/y/", "https://b.com/en/x/y/"))
+
+    def test_events_carry_press_names(self):
+        page_ = {**PAGE, "press": ["크레이튼"]}
+        e = w.make_events(page_, [("New Boss", "Chief Executive Officer")], [], [], NOW.isoformat(), "prev", "2026-12-09")[0]
+        self.assertEqual(e["press"], ["크레이튼"])
+
     def test_public_log_lines_carry_no_names_or_titles(self):
         doc = w.run([PAGE], now=NOW, get=fake(site(CJ_STYLE, wb="2026-10-26", wb_html=CARDS)), sleep=nosleep)
         out = w.summary(doc) + " ".join(w.page_line(p) for p in doc["pages"])
@@ -346,6 +372,7 @@ class PageList(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         for p in cfg["pages"]:
             self.assertTrue(p["url"].startswith("https://"), p["id"])
+            self.assertTrue(p.get("press") and all(isinstance(x, str) and x for x in p["press"]), p["id"])   # 보도 대조용 국문 이름
             self.assertIn(p["company"], self.BEATS, p["id"])
             self.assertRegex(p["id"], r"^[a-z0-9-]+$")
             self.assertTrue(p["label"])

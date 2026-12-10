@@ -68,6 +68,9 @@ export const WATCHES = [
   // 원천(연방 로비공개법 등록 LD-1)이 레이더에 없었다. 분기 보고(LD-2)는 금액·쟁점·접촉 기관
   { feed: 'us-lobbying', label: '미국 로비 공개(LDA)', tool: 'us_comments', schedule: '매일 05:40·평일 19:50', staleHours: 30 },
   { feed: 'page-watch', label: '해외 공식 페이지', tool: 'page_changes', schedule: '평일 06:30·18:30' },
+  // 해외 법인 경영진(leadership_watch.py, 12-10 — 선배 매체 단독 「CJ슈완스 대표 대행에 '비비고 총괄' 아레올라」 꼴): 출입처 해외 법인·자회사
+  // 공식 경영진·이사회 페이지(Kraton·Q ENERGY·HMGMA·두산스코다파워·Ark Energy·Superior Essex)의 이름·직함 변화 — 대표급 A, 그 밖 B
+  { feed: 'leadership-watch', label: '해외 법인 경영진(인사)', tool: 'page_changes', schedule: '매일 06:20·평일 16:40', staleHours: 30 },
   { feed: 'trademarks', label: '상표 출원', tool: 'trademarks', schedule: '월 07:10', staleHours: 192, retry: '화~금 07:10 재시도에서 실패·대기한 회사만 다시 조회' },
   // 11-10: 출입처 유럽(EP)·국제(WO) 특허 공개(EPO OPS) — EP 수요일·WO 목요일 공개 뒤 토요일 아침 주 1회. 약관상 기자 전용 연결에서만.
   { feed: 'epo-patents', label: '해외 특허 공개(EP·WO)', tool: 'patents_abroad', schedule: '토 06:40', staleHours: 192 },
@@ -2572,6 +2575,19 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     push(tier, W['page-watch'], { kind: e.scope === 'site' ? '사이트 공통 문구' : e.kind === 'moved' ? '페이지 넘어감' : e.kind === 'opened' ? '페이지 열림' : '페이지 문구',
       id: `${e.pageId}:${e.detectedAt}`, date: e.detectedAt, company: e.company, fact: `${e.label ?? e.pageId}${e.scope === 'site' ? ' [사이트 공통]' : ''}${what}`, url: e.url,
       check: e.scope === 'page' && tier === 'A' && !e.kind ? pageHint(e, added) : undefined });
+  }
+
+  // 해외 법인 경영진 페이지(12-10): 등급은 수집기(대표급 A — 대표 대행·이사회 의장 포함, 그 밖·웹 아카이브 비교 B). 보도 대조는 국내 기사가
+  // 그 법인을 부르는 이름(press[0] — 크레이튼·아크에너지·두산스코다파워 등)이 주어, 다른 표기와 출입처 이름은 aka. 기사 제목은
+  // 「CJ슈완스 대표 대행에 …」처럼 법인 이름 + 대표·CEO(대표급) / 선임·임원(그 밖)
+  const LDR = { added: '경영진 새 이름', removed: '경영진 빠진 이름', changed: '경영진 직함 바뀜', recent: '경영진 최근 선임' };
+  for (const e of docs['leadership-watch']?.events ?? []) {
+    if (!recent(e.detectedAt)) continue;
+    const press = (e.press ?? []).filter(Boolean);
+    const terms = e.top ? ['대표', 'CEO'] : ['선임', '임원'];
+    const either = e.top ? ['대표', 'CEO', '사장', '의장', '대행', '교체'] : ['선임', '임원', '영입', '인사', '총괄'];
+    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['leadership-watch'], { kind: LDR[e.kind] ?? '경영진 페이지 변화', id: e.id, date: e.detectedAt,
+      company: e.company, fact: e.text, url: e.url, check: press.length ? hint(press[0], terms, [], [], [], either, [...press.slice(1), e.company]) : undefined });
   }
   return items;
 }

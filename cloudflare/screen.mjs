@@ -28,6 +28,8 @@ export const FEEDS = {
   'eu-site-permits': { blob: 'eu_site_permits', schema: 'eu_site_permits/v1', list: 'notices' },
   // 해외 기업결합 심사 공개 목록(overseas_merger_watch.py, 12-08): 중국 지방 시장감독국(베이징·산시) 간이 사건 공시의 출입처 사건
   'overseas-mergers': { blob: 'overseas_mergers', schema: 'overseas_mergers/v1', list: 'notices' },
+  // 해외 법인 경영진 페이지(leadership_watch.py, 12-10): 출입처 해외 법인·자회사 공식 경영진·이사회 페이지의 이름·직함(페이지마다 현재 명단)과 변화
+  'leadership-watch': { blob: 'leadership_watch', schema: 'leadership_watch/v1', list: 'pages' },
   // 나라장터 부정당제재(g2b_sanction_watch.py, 11-29): 출입처 사업자번호로 조회한 '지금 유효한' 입찰참가자격 제한 줄(받은 칸 그대로)
   'procurement-sanctions': { blob: 'procurement_sanctions', schema: 'procurement_sanctions/v1', list: 'companies' },
   // EU 관보 무역구제(eu_trade_defence_watch.py, 11-19): 한국산 규정·공고와 출입처 해외 법인이 수출자로 나온 확정·잠정 관세 규정

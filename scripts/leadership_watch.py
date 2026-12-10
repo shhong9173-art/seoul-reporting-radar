@@ -53,6 +53,7 @@ SHRINK = 0.5
 SHRINK_MIN = 4
 ACCEPT_AFTER = 3                             # 꼴 바뀜 의심이 이만큼 이어지면 받아들임
 MAX_TITLES = 4
+PARSER = 1                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
 
 MONTHS = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|"
           r"Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
@@ -433,7 +434,7 @@ def make_events(page, added, removed, changed, stamp, src, day, terms=None, date
         top = is_top(e["title"]) or is_top(e.get("before"))
         h = hashlib.sha1(f"{page['id']}|{norm(e['name'])}|{e['kind']}|{norm(e['title'])}".encode()).hexdigest()[:10]
         e.update(id=f"ldr:{page['id']}:{h}", pageId=page["id"], company=page.get("company"), label=page["label"], url=page["url"],
-                 detectedAt=stamp, source=src, baselineDate=day, top=top,
+                 press=list(page.get("press") or []), detectedAt=stamp, source=src, baselineDate=day, top=top,
                  tier="B" if src == "wayback" else ("A" if top else "B"))   # 웹 아카이브 비교는 바뀐 날을 모른다
         if dated.get(e["name"]):
             e["appointed"] = dated[e["name"]]["date"]
@@ -468,6 +469,15 @@ def stop_words(page):
     return frozenset(w.lower() for w in words if not re.search(r"[가-힣]", w)) | frozenset(w.lower() for w in page.get("stop", []))
 
 
+def same_page(want, got):
+    """같은 페이지: 주소가 같거나(page_watch 규칙), 같은 호스트에서 언어 경로만 붙거나 빠진 꼴(/x/y → /en/x/y)."""
+    if page_watch.same_page(want, got):
+        return True
+    (h1, p1), (h2, p2) = page_watch.page_key(want), page_watch.page_key(got)
+    lang = re.compile(r"^/[a-z]{2}(?:-[a-z]{2})?(?=/)")
+    return h1 == h2 and bool(p1) and bool(p2) and (lang.sub("", p1) == lang.sub("", p2))
+
+
 def fingerprint(people):
     return hashlib.sha1("|".join(sorted(norm(k) for k in people)).encode()).hexdigest()[:8] if people else "-"
 
@@ -492,14 +502,15 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                 have.add(e["id"])
 
     for p in pages:
-        rec = {k: p[k] for k in ("id", "company", "label", "url") if p.get(k)}
+        rec = {k: p[k] for k in ("id", "company", "label", "url", "press") if p.get(k)}
         rec["checkedAt"] = stamp
         old = prev_pages.get(p["id"]) or {}
 
         def keep_old(**kw):
             rec.update(kw)
             if old.get("people"):
-                rec.update(people=old["people"], terms=old.get("terms") or {}, dated=old.get("dated") or {}, lastOk=old.get("lastOk"))
+                rec.update(people=old["people"], terms=old.get("terms") or {}, dated=old.get("dated") or {}, lastOk=old.get("lastOk"),
+                           parser=old.get("parser"))
             rec["count"] = len(rec.get("people") or {})
             out_pages.append(rec)
 
@@ -519,8 +530,8 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
         if res["status"] != "ok":
             keep_old(status="failed", error=res["error"])
             continue
-        if not page_watch.same_page(p["url"], res["final"]):
-            keep_old(status="partial", note="다른 주소로 넘어감 — 페이지 없어짐·이전 의심, 비교 안 함")
+        if not same_page(p["url"], res["final"]):
+            keep_old(status="partial", note="다른 주소로 넘어감 — 페이지 없어짐·이전 의심, 비교 안 함", finalUrl=res["final"])
             continue
         stop = stop_words(p)
         people, terms, dated, diag = entries(res["html"], stop, detail=True)
@@ -528,7 +539,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
         if not people:
             keep_old(status="partial", note="이름·직함 0 — 화면이 나중에 불러오는 꼴이거나 꼴이 바뀜(미확인)")
             continue
-        if old.get("people"):
+        if old.get("people") and old.get("parser") == PARSER:
             added, removed, changed = diff(old["people"], people)
             why = suspicious(old["people"], people, added, removed, changed)
             note = ""
@@ -540,7 +551,9 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                 note = f" · {why} 뒤 {ACCEPT_AFTER}회 연속 같은 결과"
             add(make_events(p, added, removed, changed, stamp, "prev", str(old.get("lastOk") or "")[:10], terms, dated, note))
         else:
-            # 첫 확인: 기준선. 페이지에 적힌 선임·임기 시작일이 최근 14일 안·앞날인 사람은 새 항목(AGENTS.md).
+            # 첫 확인(또는 추출 규칙이 바뀐 뒤): 기준선. 페이지에 적힌 선임·임기 시작일이 최근 14일 안·앞날인 사람은 새 항목(AGENTS.md).
+            if old.get("people"):
+                rec["rebaseline"] = f"추출 규칙 판 {old.get('parser') or 0}→{PARSER} — 기준선 다시"
             fresh = [(n, t) for n, t in people.items() if dated.get(n) and dated[n]["end"] >= recent_from]
             for n, t in fresh:
                 add(make_events(p, [(n, t)], [], [], stamp, "dated", dated[n]["date"], terms, dated))
@@ -561,7 +574,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                     shown = {norm(n) for n, _ in fresh}          # 날짜로 이미 올린 사람은 겹쳐 올리지 않는다
                     add(make_events(p, [a for a in added if norm(a[0]) not in shown], removed,
                                     [c for c in changed if norm(c[0]) not in shown], stamp, "wayback", wb_day, terms, dated))
-        rec.update(status="ok", people=people, terms=terms, dated=dated, count=len(people), lastOk=stamp, finalUrl=res["final"])
+        rec.update(status="ok", people=people, terms=terms, dated=dated, count=len(people), lastOk=stamp, finalUrl=res["final"], parser=PARSER)
         out_pages.append(rec)
     events.sort(key=lambda e: e.get("detectedAt", ""), reverse=True)
     bad = [p for p in out_pages if p.get("status") != "ok"]
@@ -578,11 +591,13 @@ def page_line(p):
     """공개 로그용 한 줄 — 이름·직함 없이 상태·건수·지문만."""
     d = p.get("diag") or {}
     b = p.get("baseline") or {}
-    return (f"{p['id']} {p.get('status')}{'(' + p['error'] + ')' if p.get('error') else ''}{'(' + p['note'] + ')' if p.get('note') else ''}"
+    moved = f" → {p['finalUrl']}" if p.get("status") != "ok" and p.get("finalUrl") else ""   # 회사 공개 주소(이름 아님)
+    return (f"{p['id']} {p.get('status')}{'(' + p['error'] + ')' if p.get('error') else ''}{'(' + p['note'] + ')' if p.get('note') else ''}{moved}"
             f" · 이번에 읽은 이름 {p.get('found', 0)}(대표급 {p.get('top', 0)}) · 지문 {p.get('fp', '-')}"
             + (f" · 줄 {d.get('lines')}·이름꼴 {d.get('names')}·직함꼴 {d.get('titles')}·앞뒤 {d.get('forward')}/{d.get('reverse')}"
                f"·한줄 {d.get('inline')}·문장 {d.get('bio')}·{d.get('primary')}·날짜 {d.get('dated')}" if d else "")
-            + (f" · 기준 {b.get('source')} {b.get('date') or ''} {b.get('count', 0)}명{' — ' + b['note'] if b.get('note') else ''}" if b else ""))
+            + (f" · 기준 {b.get('source')} {b.get('date') or ''} {b.get('count', 0)}명{' — ' + b['note'] if b.get('note') else ''}" if b else "")
+            + (f" · {p['rebaseline']}" if p.get("rebaseline") else ""))
 
 
 def summary(doc):

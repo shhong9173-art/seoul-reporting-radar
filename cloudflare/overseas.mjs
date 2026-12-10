@@ -137,12 +137,49 @@ async function ustrSection(ctx, q, onlyNew, limit) {
 
 const CAT_KO = { timing: '출시 시점', limited: '한정 물량', price: '가격', status: '판매 상태', models: '연식·차명' };
 
+// 출입처 해외 법인 공식 경영진·이사회 페이지(leadership-watch, 12-10 — 선배 매체 단독 'CJ슈완스 대표 대행' 꼴): 이름·직함 변화(인사).
+// page_changes 아래 구역(section=leadership이면 이 구역만). 등급은 수집기(대표급 A, 그 밖·웹 아카이브 비교 B).
+const LDR_KIND = { added: '새 이름', removed: '빠진 이름', changed: '직함 바뀜', recent: '최근 선임(페이지에 적힌 날짜)' };
+async function leadershipSection(ctx, q, days, limit, showCurrent) {
+  const doc = await readFeed(ctx, 'leadership-watch');
+  if (!doc) return ['\n[해외 법인 경영진(인사)] 결과 없음 — 미확인(매일 06:20·평일 16:40 실행 확인)'];
+  if (doc.broken) return ['\n[해외 법인 경영진(인사)] 저장 형식 오류 — 미확인'];
+  const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
+  const pages = (doc.pages ?? []).filter((p) => matches(q, p.company, p.label, p.url, ...(p.press ?? []), ...Object.keys(p.people ?? {})));
+  const events = (doc.events ?? []).filter((e) => !(new Date(e.detectedAt).toISOString() < from) && matches(q, e.company, e.label, e.name, e.title, ...(e.press ?? [])));
+  const ok = pages.filter((p) => p.status === 'ok');
+  const out = [`\n[해외 법인 경영진(인사) · 출입처 해외 법인 공식 경영진·이사회 페이지 · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] 변화 ${events.length}건 · 페이지 ${ok.length}/${pages.length} 읽힘`];
+  const bad = pages.filter((p) => p.status !== 'ok');
+  if (bad.length) out.push(`미확인(변화 없음 아님): ${bad.map((p) => `${p.label}(${p.error ?? p.note ?? p.status}${p.finalUrl ? ` → ${p.finalUrl}` : ''})`).join(', ')}`);
+  out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
+  const order = [...events].sort((a, b) => (a.tier === b.tier ? String(b.detectedAt).localeCompare(String(a.detectedAt)) : a.tier === 'A' ? -1 : 1));
+  for (const e of order.slice(0, limit)) {
+    out.push(`- ${kstAt(e.detectedAt)} · ${e.tier} · ${e.company} · ${LDR_KIND[e.kind] ?? e.kind}${e.top ? ' · 대표급' : ''}`);
+    out.push(`   ${e.text}`);
+    out.push(`   원문: ${e.url}`);
+    out.push('   검증 상태: 공식 페이지의 이름·직함 비교(자동) — 인사 발표 아님. 발령일·사유·후임은 회사 확인, 국내 보도 대조는 radar_today');
+  }
+  if (order.length > limit) out.push(`(${order.length - limit}건 더: limit)`);
+  if (!events.length) out.push('이 기간 잡힌 이름·직함 변화 없음(읽히지 않은 페이지는 미확인).');
+  if (showCurrent) {
+    out.push('\n현재 경영진(페이지에 적힌 그대로):');
+    for (const p of pages) {
+      const people = Object.entries(p.people ?? {});
+      const note = p.status !== 'ok' ? ` (이번 확인 ${p.status} — 직전 정상 상태)` : '';
+      out.push(`- ${p.label}${note}: ${people.length ? people.map(([n, t]) => `${n} — ${t}${p.dated?.[n] ? ` (${p.dated[n].date})` : ''}`).join(' / ') : '없음'}`);
+    }
+  }
+  return out;
+}
+
 export async function pageChanges(ctx, args) {
-  const doc = await readFeed(ctx, 'page-watch');
-  if (!doc) return missing('해외 공식 페이지 변경', '평일 06:30·18:30');
-  if (doc.broken) return textResult('저장된 페이지 감시 결과 형식 오류 — 미확인.', true);
   const days = clampInt(args.days, 1, 90, 14);
   const q = String(args.company ?? '').trim();
+  const lead = await leadershipSection(ctx, q, days, clampInt(args.limit, 1, 40, 15), args.show_current === true || args.show_current === 'true');
+  if (args.section === 'leadership') return textResult(lead.join('\n').trim());
+  const doc = await readFeed(ctx, 'page-watch');
+  if (!doc) return textResult([missing('해외 공식 페이지 변경', '평일 06:30·18:30').content[0].text, ...lead].join('\n'));
+  if (doc.broken) return textResult(['저장된 페이지 감시 결과 형식 오류 — 미확인.', ...lead].join('\n'));
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
   const events = (doc.events ?? []).filter((e) => new Date(e.detectedAt).toISOString() >= from && matches(q, e.company, e.label, e.url));
   const pages = (doc.pages ?? []).filter((p) => matches(q, p.company, p.label, p.url));
@@ -181,6 +218,7 @@ export async function pageChanges(ctx, args) {
       out.push(`- ${p.label}: ${['timing', 'limited', 'price', 'status'].map((k) => (sig[k] ?? []).slice(0, 3).join(' / ')).filter(Boolean).join(' · ') || '신호 문구 없음'}`);
     }
   }
+  out.push(...lead);
   return textResult(out.join('\n'));
 }
 
