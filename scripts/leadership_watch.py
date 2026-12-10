@@ -53,7 +53,8 @@ SHRINK = 0.5
 SHRINK_MIN = 4
 ACCEPT_AFTER = 3                             # 꼴 바뀜 의심이 이만큼 이어지면 받아들임
 MAX_TITLES = 4
-PARSER = 1                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
+PARSER = 2                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
+                                             # 2(12-10): 같은 페이지에 한두 글자 틀린 같은 사람(Kraton 'Brian Rea'·'Biran Rea', 같은 직함)은 한 사람
 
 MONTHS = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|"
           r"Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
@@ -316,6 +317,27 @@ def appointed(block):
     return None
 
 
+def lev(a, b):
+    """편집 거리(글자 넣기·빼기·바꾸기)."""
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def near_same(n1, n2):
+    """같은 사람의 오타·표기 차이로 볼 이름: 성(끝 낱말)이 같고 전체가 두 글자 안으로 다름(6자 이상 이름만)."""
+    a, b = norm(n1), norm(n2)
+    if a == b:
+        return True
+    if min(len(a), len(b)) < 6 or not a.split() or not b.split() or a.split()[-1] != b.split()[-1]:
+        return False
+    return lev(a, b) <= 2
+
+
 def entries(raw, stop=frozenset(), detail=False):
     """경영진 페이지 → {이름: 직함}. detail=True면 (이름→직함, 이름→임기, 이름→{date,end}, 진단 건수). 같은 사람이 두 번 나오면 처음 것."""
     stop = frozenset(stop or ())
@@ -343,6 +365,9 @@ def entries(raw, stop=frozenset(), detail=False):
                 parts.append(t)
         if not key or key in {norm(k) for k in people} or not parts:
             return
+        title = " / ".join(parts)
+        if any(near_same(name, k) and norm(v) == norm(title) for k, v in people.items()):
+            return                              # 같은 페이지의 같은 직함 오타 이름(Brian/Biran Rea) — 처음 것만
         people[name] = " / ".join(parts)
         anchor[name] = i
         if dates:
@@ -385,6 +410,14 @@ def diff(old, new):
     added = [nn[k] for k in nn if k not in on]
     removed = [on[k] for k in on if k not in nn]
     changed = [(nn[k][0], on[k][1], nn[k][1]) for k in nn if k in on and norm(on[k][1]) != norm(nn[k][1])]
+    # 이름 철자만 고친 것(오타 수정·표기 변경)은 빠짐+새 이름이 아니다 — 직함이 같으면 없던 일, 다르면 직함 바뀜
+    for r in list(removed):
+        a = next((x for x in added if near_same(r[0], x[0])), None)
+        if a:
+            removed.remove(r)
+            added.remove(a)
+            if norm(r[1]) != norm(a[1]):
+                changed.append((a[0], r[1], a[1]))
     return added, removed, changed
 
 

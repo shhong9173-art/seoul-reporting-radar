@@ -69,7 +69,7 @@ export const WATCHES = [
   { feed: 'us-lobbying', label: '미국 로비 공개(LDA)', tool: 'us_comments', schedule: '매일 05:40·평일 19:50', staleHours: 30 },
   { feed: 'page-watch', label: '해외 공식 페이지', tool: 'page_changes', schedule: '평일 06:30·18:30' },
   // 해외 법인 경영진(leadership_watch.py, 12-10 — 선배 매체 단독 「CJ슈완스 대표 대행에 '비비고 총괄' 아레올라」 꼴): 출입처 해외 법인·자회사
-  // 공식 경영진·이사회 페이지(Kraton·Q ENERGY·HMGMA·두산스코다파워·Ark Energy·Superior Essex)의 이름·직함 변화 — 대표급 A, 그 밖 B
+  // 공식 경영진·이사회 페이지(Kraton·Q ENERGY·HMGMA·두산스코다파워·Ark Energy·Sun Metals·Superior Essex)의 이름·직함 변화 — 대표급 A, 그 밖 B
   { feed: 'leadership-watch', label: '해외 법인 경영진(인사)', tool: 'page_changes', schedule: '매일 06:20·평일 16:40', staleHours: 30 },
   { feed: 'trademarks', label: '상표 출원', tool: 'trademarks', schedule: '월 07:10', staleHours: 192, retry: '화~금 07:10 재시도에서 실패·대기한 회사만 다시 조회' },
   // 11-10: 출입처 유럽(EP)·국제(WO) 특허 공개(EPO OPS) — EP 수요일·WO 목요일 공개 뒤 토요일 아침 주 1회. 약관상 기자 전용 연결에서만.

@@ -5480,6 +5480,7 @@ test('해외 법인 경영진(leadership-watch, 12-10): 공식 경영진 페이�
   assert.doesNotMatch(only, /해외 공식 페이지 변경 결과가 아직 없음/);
   assert.match((await call('page_changes', { section: 'leadership', company: 'Kim Lee' }, opts)).text, /변화 1건[\s\S]*새 이름: Kim Lee/);   // 사람 이름으로도 좁힌다
   assert.equal(watchByPrefix('ldr:kraton-leadership:0a1b2c3d4e'), '해외 법인 경영진(인사)');
+  assert.equal(watchFromPackage({ name: 'Sun Metals 경영진', body: 'https://sunmetals.com.au/about/our-people' }), '해외 법인 경영진(인사)');   // 원문 주소로도 이 감시
   assert.ok(dueAt(new Date('2026-11-16T07:40:00Z')).includes('leadership-watch.yml'));    // Mon 16:40 KST
   assert.ok(!dueAt(new Date('2026-11-21T07:40:00Z')).includes('leadership-watch.yml'));   // Sat 16:40 KST는 아니다
   assert.ok(dueAt(new Date('2026-11-21T21:20:00Z')).includes('leadership-watch.yml'));    // Sun 06:20 KST(아침은 매일)
