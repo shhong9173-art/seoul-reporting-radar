@@ -1,6 +1,6 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-10T08:44:24+09:00",
+ "generatedAt": "2026-12-10T16:55:03+09:00",
  "status": "complete",
  "window": {
   "from": "2026-12-08",
@@ -10,7 +10,7 @@
   "events": 37,
   "fixed": 35,
   "filings": 2,
-  "past": 44,
+  "past": 45,
   "undated": 0,
   "pending": 0
  },
@@ -20,12 +20,12 @@
    "status": "ok",
    "companies": 35,
    "failed": [],
-   "matched": 46
+   "matched": 47
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
-   "read": 0,
+   "read": 1,
    "cached": 46,
    "unparsed": 0,
    "failed": 0,
@@ -591,6 +591,19 @@
   }
  ],
  "filingEvents": [
+  {
+   "rcept": "20261210000554",
+   "company": "현대위아",
+   "kind": "주총",
+   "report": "[기재정정]주주총회소집공고",
+   "filed": "2026-12-10",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261210000554",
+   "date": "2026-11-27",
+   "time": "10:00",
+   "quote": "일 시 : 2026년 11월 27일(금) 오전 10시2. 장 소 : 경",
+   "purpose": "",
+   "parser": 2
+  },
   {
    "rcept": "20261209800422",
    "company": "현대모비스",
