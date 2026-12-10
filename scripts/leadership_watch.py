@@ -1,0 +1,631 @@
+"""출입처 해외 법인·자회사 공식 경영진 페이지 인사 감시(12-10).
+
+왜: 12-10 선배 매체 단독 「CJ슈완스 대표 대행에 '비비고 총괄' 아레올라」 — CJ제일제당 미국 자회사 CJ Schwan's의 공식 경영진 페이지
+(schwanscompany.com/leadership)에 'Federico Arreola — Acting CEO of CJ Schwan's and President of Asian Cuisine'이 올라 있고(소개글에
+'2026년 12월 대표 대행 선임'), 예전 사본의 이름 하나가 빠져 있었다(12-10 확인 — 그 회사는 출입처가 아니다, 방식만 본뜬다). 출입처 해외
+법인도 같은 꼴의 경영진 페이지를 둔다(DL케미칼 Kraton, 한화솔루션 Q ENERGY, 현대차 HMGMA, 두산에너빌리티 Doosan Škoda Power 이사회 표,
+고려아연 Ark Energy, ㈜LS Superior Essex 등 — data/leadership_watch.json). 그 페이지의 이름·직함이 바뀌면 인사 변화로 올린다.
+
+- 페이지를 robots.txt 확인 뒤 GET(요청 사이 3초)으로 열어 '이름 — 직함'을 뽑는다: 이름 줄 다음 직함 줄(여러 줄이면 ' / '로 잇는다,
+  이사회 표의 임기 날짜 칸은 따로), 직함 줄이 먼저 오는 꼴(둘 중 더 많이 맞는 쪽), 한 줄 'NAME, Title', 국문 '대표이사 홍길동',
+  'X is the President of …' 문장. 사람마다 소개글 속 'named/appointed … CEO … in December 2026' 같은 선임 날짜·임기 시작일도 읽는다.
+- 직전 상태(기자 전용 저장소)와 비교: 새 이름(직함)·빠진 이름·직함 바뀜. 대표급 직함(CEO·Chief Executive·President 단독·이사회 의장·
+  Managing Director·대표·사장·법인장·회장, 대행·임시 포함)이 걸리면 A, 그 밖은 B.
+- 처음 보는 페이지는 기준선. 다만 페이지에 적힌 선임일·임기 시작일이 지난 14일 안이거나 앞날이면 새 항목으로 올린다(AGENTS.md 첫 실행 규칙).
+  웹 아카이브(Wayback)에 약 45일 전 사본(120일 안)이 있으면 그 사본과도 비교해 그 사이 바뀐 것을 B로 올린다(바뀐 날 미확인).
+- 이름 수가 직전의 절반 아래로 줄거나 대부분이 한꺼번에 바뀌면 꼴 바뀜·덜 읽힘으로 보고 올리지 않는다 — 같은 결과가 3번 이어지면 받아들인다.
+- 다른 주소로 넘어가면(페이지 없어짐·이전) 비교하지 않는다.
+- 페이지 문구 변화는 공식 인사 발표가 아니다 — 발령일·사유·후임은 회사 확인. 공개 로그에는 페이지별 상태·건수·지문만(이름·직함은 안 찍는다).
+- --dry-run: 저장하지 않고 페이지별 상태·추출 건수만 찍는다(격리 검증 — AGENTS.md).
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import html as htmllib
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.robotparser
+from pathlib import Path
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import page_watch  # noqa: E402  fetch·wayback·same_page 재사용(같은 차단 판정·웹 아카이브 공식 API)
+
+KST = dt.timezone(dt.timedelta(hours=9))
+SCHEMA = "leadership_watch/v1"
+FEED = "leadership-watch"
+WATCH = ROOT / "data" / "leadership_watch.json"
+AGENTS = ("seoul-reporting-radar", "claudebot", "anthropic-ai", "claude-web", "claude-user", "claude-searchbot")
+PAUSE = 3.0
+BASELINE_DAYS = page_watch.BASELINE_DAYS   # 45
+BASELINE_MAX_AGE = 120                       # 이보다 오래된 아카이브 사본은 기준으로 쓰지 않는다
+RECENT_DAYS = 14                             # 첫 실행 기준선 예외(AGENTS.md)
+KEEP_EVENTS_DAYS = 120
+SHRINK = 0.5
+SHRINK_MIN = 4
+ACCEPT_AFTER = 3                             # 꼴 바뀜 의심이 이만큼 이어지면 받아들임
+MAX_TITLES = 4
+
+MONTHS = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|"
+          r"Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
+MON = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+TITLE = re.compile(
+    r"\b(?:CEO|CFO|COO|CTO|CIO|CHRO|CMO|CSO|CPO|CAO|CCO|CRO|CDO|Chief|President|Chair(?:man|woman|person)?|Director|"
+    r"General\s+Manager|Head\s+of|Leader|General\s+Counsel|(?:Corporate|Company)\s+Secretary|Treasurer|EVP|SVP|VP|Officer|"
+    r"Board\s+Member|Member\s+of\s+the\s+(?:Board|Supervisory|Management|Executive)|Controller)\b"
+    r"|(?:대표이사|대표|부회장|회장|부사장|사장|전무|상무|법인장|본부장|부문장|사업부장|센터장|공장장|사외이사|사내이사|감사위원|이사)(?![가-힣])",
+    re.I)
+TOP = re.compile(
+    r"\b(?:CEO|Chief\s+Executive)\b"
+    r"|(?<!Deputy )(?<!Assistant )\bManaging\s+Director\b"
+    r"|(?<!Vice )(?<!Vice-)\bChair(?:man|woman|person)?\b(?!\s+of\s+the\s+(?:[\w&-]+\s+){0,3}Committee)"
+    r"|^(?:(?:Acting|Interim)\s+)?(?:[A-Z]{2,6}\s+)?President(?:\s*(?:&|and)\s*(?:CEO|Chief\s+Executive\s+Officer))?$"
+    r"|(?<!부)사장(?![가-힣])|(?<!부)회장(?![가-힣])|대표이사|대표(?![가-힣])|법인장", re.I)
+HEADINGS = re.compile(r"^(?:our\s+|meet\s+(?:the\s+|our\s+)?)?(?:global\s+|senior\s+|corporate\s+)?(?:executive\s+|leadership\s+|management\s+)*"
+                      r"(?:leadership|management|executives?|team|board|committee|directors|officers)(?:\s+team)?$|^board\s+of\s+directors$|"
+                      r"^(?:supervisory|management|executive)\s+(?:board|committee)$|^governance$", re.I)
+SENTENCE = re.compile(r"\b(?:is|was|were|are|has|have|had|will|our|we|you|your|their|he|she|his|her|they|joined|serves?|served|"
+                      r"responsible|prior|before|after|including|where|which|who|years?)\b", re.I)
+NAV = {"about", "our", "us", "company", "team", "leadership", "news", "contact", "careers", "career", "investors", "investor", "products",
+       "product", "home", "menu", "search", "sustainability", "board", "directors", "management", "governance", "media", "solutions",
+       "services", "privacy", "policy", "terms", "cookie", "cookies", "read", "more", "learn", "view", "profile", "bio", "close", "back",
+       "next", "previous", "language", "english", "global", "facility", "facilities", "history", "mission", "vision", "values",
+       "locations", "location", "suppliers", "supplier", "press", "release", "releases", "the", "and", "of", "for", "with", "all",
+       "rights", "reserved", "copyright", "executive", "executives", "people", "overview", "featured", "latest", "follow", "share",
+       "download", "downloads", "events", "event", "projects", "project", "markets", "market", "brands", "brand", "jobs",
+       "subscribe", "newsletter", "linkedin", "twitter", "facebook", "instagram", "youtube", "map", "site", "sitemap", "accessibility",
+       "legal", "notice", "imprint", "disclaimer", "skip", "content", "main", "top", "page", "open", "toggle", "navigation", "submit"}
+CORP = {"group", "motor", "motors", "inc", "llc", "corp", "corporation", "company", "co", "ltd", "limited", "gmbh", "plc", "holdings",
+        "holding", "power", "energy", "solutions", "america", "americas", "usa", "international", "industries", "industry",
+        "technologies", "technology", "systems", "chemical", "chemicals", "polymer", "polymers", "cable", "cables", "wire", "plant",
+        "metaplant", "manufacturing", "university", "school", "institute", "award", "awards", "day", "week", "report", "annual",
+        "quarter", "renewable", "renewables", "solar", "wind", "hydrogen", "battery", "storage", "development", "division",
+        "business", "office", "europe", "asia", "france", "germany", "spain", "portugal", "iberia", "georgia", "alabama", "texas",
+        "australia", "korea", "czech", "republic", "insulations", "magnet", "communications", "foundation", "center", "centre"}
+PARTICLES = {"de", "da", "di", "del", "della", "dos", "das", "van", "von", "der", "den", "la", "le", "du", "bin", "binti", "al", "el",
+             "y", "e", "ter", "ten"}
+PREFIX = re.compile(r"^(?:(?:Dr|Mr|Ms|Mrs|Mx|Prof|Ing|Mgr|Bc|JUDr|MUDr|RNDr|PhDr|Doc|Sir|Dame|Dipl\.-Ing)\.?\s+)+")
+CRED = re.compile(r"(?:,?\s+(?:Ph\.?\s?D\.?|MBA|M\.B\.A\.|P\.\s?E\.|CPA|CFA|Esq\.?|J\.D\.|Jr\.?|Sr\.?|II|III|IV|CSc\.?|DrSc\.?|"
+                  r"M\.?Sc\.?|B\.?Sc\.?|LL\.?M\.?))+$")
+KO_SURNAMES = set("김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민나진지엄채원천방공현함변염여추도소석선설마길연위표명기반라왕금옥육인맹제모탁국어은편용예경봉") | {
+    "황보", "남궁", "제갈", "선우", "독고", "사공", "서문"}
+KO_STOP = {"이사회", "경영진", "임원진", "인사말", "조직도", "연혁", "비전", "윤리경영", "회사소개", "주주총회", "지배구조", "사업장",
+           "오시는길", "고객센터", "채용정보", "공지사항", "보도자료", "홍보센터", "투자정보", "전자공시", "사업분야", "제품소개", "기업정보",
+           "경영이념", "위원회", "이사장", "기술연구소", "연구소", "본사", "공장", "지사", "법인", "해외법인", "정보공개", "개인정보", "이용약관",
+           "고객문의", "문의하기", "전체메뉴", "검색", "닫기", "더보기", "자세히보기", "주요연혁", "경영철학", "인재채용", "윤리규범", "감사"}
+KO_T = r"(?:[가-힣A-Za-z·&\s]{0,20}?(?:대표이사|대표|부회장|회장|부사장|사장|전무|상무|법인장|본부장|부문장|사업부장|사외이사|사내이사|이사))"
+KO_INLINE = re.compile(rf"^(?P<t1>{KO_T})\s+(?P<n1>[가-힣]{{2,4}})$|^(?P<n2>[가-힣]{{2,4}})\s+(?P<t2>{KO_T})$")
+BIO = re.compile(r"^((?:[^\W\d_][\w'’.\-]*|\([^\W\d_][\w'’.\-]*\))(?:\s+(?:[^\W\d_][\w'’.\-]*|\([^\W\d_][\w'’.\-]*\))){1,4}?)\s+"
+                 r"(?:is|serves\s+as|was\s+(?:named|appointed)(?:\s+as)?|has\s+been\s+(?:named|appointed)(?:\s+as)?)\s+"
+                 r"(?:the\s+|an?\s+|our\s+)?([^.;]{3,160}?)(?:[,;.]|\s+(?:since|where|and\s+(?:is|has|was|leads|oversees))\b|$)")
+DATE_ANY = (rf"(?:\d{{1,2}}\.?\s+{MONTHS}\s+\d{{4}}|{MONTHS}\s+\d{{1,2}},?\s+\d{{4}}|{MONTHS}\s+\d{{4}}|"
+            r"\d{4}\s?[-./]\s?\d{1,2}\s?[-./]\s?\d{1,2}|\d{1,2}\.\s?\d{1,2}\.\s?\d{4}|\d{4}년\s?\d{1,2}월(?:\s?\d{1,2}일)?)")
+DATE_LINE = re.compile(rf"^{DATE_ANY}\.?$", re.I)
+APPOINT = re.compile(rf"\b(?:named|appointed|promoted|elected|became|assumed|took\s+(?:over|on)|joined|effective)\b([^.;\n]{{0,90}}?)"
+                     rf"(?:\b(?:in|on|as\s+of|from|effective|starting)\s+)?({DATE_ANY})", re.I)
+DROP = re.compile(r"(?is)<(script|style|noscript|svg|nav|footer|form|select|template|iframe)\b[^>]*>.*?</\1\s*>")
+BLOCK = re.compile(r"(?is)<\s*/?\s*(?:p|div|li|ul|ol|h[1-6]|td|th|tr|table|thead|tbody|dt|dd|dl|section|article|header|aside|main|figure|"
+                   r"figcaption|caption|blockquote|button|label)\b[^>]*>|<\s*br\b[^>]*>|<\s*hr\b[^>]*>")
+
+
+def text_lines(raw):
+    """HTML → 보이는 글 줄(블록 경계에서 줄 나눔). 스크립트·스타일·메뉴(nav)·바닥(footer)·입력 양식은 뺀다. 그림 대체 글(alt)은 안 본다."""
+    t = re.sub(r"(?s)<!--.*?-->", " ", raw or "")
+    t = DROP.sub("\n", t)
+    t = BLOCK.sub("\n", t)
+    t = re.sub(r"(?s)<[^>]+>", " ", t)
+    out = []
+    for ln in htmllib.unescape(t).split("\n"):
+        ln = re.sub(r"[\s ​﻿]+", " ", ln).strip(" ·•|-–—:")
+        if ln and len(ln) <= 400:
+            out.append(ln)
+    return out
+
+
+def norm(s):
+    """비교 열쇠: 소문자·악센트 뺌(한글은 그대로)·기호는 띄어쓰기."""
+    t = unicodedata.normalize("NFKD", str(s or "").lower())
+    t = unicodedata.normalize("NFC", "".join(ch for ch in t if not unicodedata.combining(ch)))
+    return re.sub(r"[^0-9a-z가-힣]+", " ", t).strip()
+
+
+def when(s):
+    """날짜 글 → (시작일, 끝일, 표기 'YYYY-MM-DD'|'YYYY-MM') 또는 None. 달까지만 적힌 날짜는 그 달 첫날~마지막 날."""
+    s = (s or "").strip().rstrip(".")
+    day = mon = year = None
+    for pat, order in ((rf"^(\d{{1,2}})\.?\s+({MONTHS})\s+(\d{{4}})$", "dmy"), (rf"^({MONTHS})\s+(\d{{1,2}}),?\s+(\d{{4}})$", "mdy"),
+                       (rf"^({MONTHS})\s+(\d{{4}})$", "my"), (r"^(\d{4})\s?[-./]\s?(\d{1,2})\s?[-./]\s?(\d{1,2})$", "ymd"),
+                       (r"^(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})$", "dmy#"), (r"^(\d{4})년\s?(\d{1,2})월(?:\s?(\d{1,2})일)?$", "ko")):
+        m = re.match(pat, s, re.I)
+        if not m:
+            continue
+        g = m.groups()
+        try:
+            if order == "dmy":
+                day, mon, year = int(g[0]), MON[g[1][:3].lower()], int(g[2])
+            elif order == "mdy":
+                mon, day, year = MON[g[0][:3].lower()], int(g[1]), int(g[2])
+            elif order == "my":
+                mon, year = MON[g[0][:3].lower()], int(g[1])
+            elif order == "ymd":
+                year, mon, day = int(g[0]), int(g[1]), int(g[2])
+            elif order == "dmy#":
+                day, mon, year = int(g[0]), int(g[1]), int(g[2])
+            else:
+                year, mon, day = int(g[0]), int(g[1]), (int(g[2]) if g[2] else None)
+            if day:
+                d = dt.date(year, mon, day)
+                return d, d, d.isoformat()
+            start = dt.date(year, mon, 1)
+            end = (dt.date(year + (mon == 12), mon % 12 + 1, 1) - dt.timedelta(days=1))
+            return start, end, f"{year:04d}-{mon:02d}"
+        except (ValueError, KeyError):
+            return None
+    return None
+
+
+def ko_name(s):
+    return s not in KO_STOP and not TITLE.search(s) and (s[:2] in KO_SURNAMES or s[0] in KO_SURNAMES)
+
+
+def is_name(s, stop=frozenset()):
+    s = re.sub(r"\s+", " ", s or "").strip(" ,")
+    if not s or len(s) > 60:
+        return False
+    if re.fullmatch(r"[가-힣]{2,4}", s):
+        return ko_name(s)
+    if re.search(r"[\d@/:;!?\"“”#&+=<>|_*%$©®™…,]", CRED.sub("", s)):
+        return False
+    core = CRED.sub("", PREFIX.sub("", s)).strip(" ,")
+    if TITLE.search(core):
+        return False
+    toks = core.split()
+    if not 2 <= len(toks) <= 5:
+        return False
+    caps = 0
+    for t in toks:
+        w = t[1:-1] if t.startswith("(") and t.endswith(")") else t
+        low = w.lower().rstrip(".")
+        if low in NAV or low in CORP or low in stop:
+            return False
+        if low in PARTICLES:
+            continue
+        if not w or not w[0].isupper() or not all(ch.isalpha() or ch in "'’.-" for ch in w):
+            return False
+        caps += 1
+    return caps >= 2
+
+
+def is_title(s):
+    s = re.sub(r"\s+", " ", s or "").strip()
+    if not s or len(s) > 160 or len(s.split()) > 18 or HEADINGS.match(s) or not TITLE.search(s):
+        return False
+    return not SENTENCE.search(s) and not (s.endswith(".") and len(s) > 40)
+
+
+def clean_title(s):
+    s = re.sub(r"\s+", " ", s or "")
+    s = re.sub(r"(?i)\b(?:learn|read|view)\s+(?:more|bio|profile)\b.*$", "", s)
+    s = re.sub(rf"(?i)\s*\b(?:since\s+\d{{4}}|in\s+{MONTHS}\s+\d{{4}})\b.*$", "", s)
+    return s.strip(" ,;:-–—|·•")[:160]
+
+
+def display(name):
+    name = re.sub(r"\s+", " ", name or "").strip(" ,")
+    return name.title() if name.isupper() and not re.search(r"[가-힣]", name) else name
+
+
+def split_inline(line, stop=frozenset()):
+    """한 줄에 붙은 '이름, 직함'(쉼표·대시·세로줄·쌍점) 또는 '이름 직함'·국문 '직함 이름' → (이름, 직함) 또는 None."""
+    m = re.match(r"^(.{3,60}?)\s*(?:,|\||–|—|:|\s-\s)\s*(.+)$", line)
+    if m and is_name(m.group(1), stop) and is_title(m.group(2)):
+        return m.group(1).strip(), m.group(2).strip()
+    toks = line.split()
+    for k in range(min(5, len(toks) - 1), 1, -1):
+        name, title = " ".join(toks[:k]), " ".join(toks[k:])
+        if is_name(name, stop) and is_title(title) and TITLE.match(title):
+            return name, title
+    m = KO_INLINE.match(line)
+    if m:
+        name = m.group("n1") or m.group("n2")
+        if ko_name(name):
+            return name, (m.group("t1") or m.group("t2") or "").strip()
+    return None
+
+
+def classify(lines, stop):
+    kinds = []
+    for ln in lines:
+        if is_name(ln, stop):
+            kinds.append("name")
+        elif is_title(ln):
+            kinds.append("title")
+        elif DATE_LINE.match(ln):
+            kinds.append("date")
+        else:
+            kinds.append("other")
+    return kinds
+
+
+def pair_forward(lines, kinds, stop):
+    """이름 줄 → (짧은 줄 하나 건너뛰고) 이어지는 직함 줄들 → 이어지는 날짜 줄(임기). [(줄 번호, 이름, 직함들, 날짜들)]"""
+    pairs, n = [], len(lines)
+    for i, k in enumerate(kinds):
+        if k != "name":
+            continue
+        j = i + 1
+        if j < n and kinds[j] == "other" and len(lines[j]) <= 40:
+            j += 1
+        titles = []
+        while j < n and kinds[j] == "title" and len(titles) < MAX_TITLES:
+            other = split_inline(lines[j], stop)
+            if other and norm(other[0]) != norm(lines[i]):
+                break                       # 다음 사람의 'NAME, Title' 줄
+            titles.append(lines[j])
+            j += 1
+        if not titles:
+            continue
+        dates = []
+        while j < n and kinds[j] == "date" and len(dates) < 2:
+            dates.append(lines[j])
+            j += 1
+        pairs.append((i, lines[i], titles, dates))
+    return pairs
+
+
+def pair_reverse(lines, kinds):
+    """직함 줄(들) → (짧은 줄 하나 건너뛰고) 이름 줄 — 직함이 먼저 오는 꼴. [(줄 번호, 이름, 직함들, [])]"""
+    pairs, n, i = [], len(lines), 0
+    while i < n:
+        if kinds[i] != "title":
+            i += 1
+            continue
+        titles, j = [], i
+        while j < n and kinds[j] == "title" and len(titles) < MAX_TITLES:
+            titles.append(lines[j])
+            j += 1
+        if j < n and kinds[j] == "other" and len(lines[j]) <= 40:
+            j += 1
+        if j < n and kinds[j] == "name":
+            pairs.append((j, lines[j], titles, []))
+            i = j + 1
+        else:
+            i = max(j, i + 1)
+    return pairs
+
+
+def appointed(block):
+    """소개글 속 선임 날짜: 'named/appointed/promoted … (직함·role) … in December 2026' — 같은 문장(같은 줄)에 직함이나 role·position이
+    있어야 한다(수상·입사 날짜는 빼려고). block은 줄을 '\n'으로 이은 글."""
+    for m in APPOINT.finditer(block):
+        start = max(block.rfind(". ", 0, m.start()) + 2, block.rfind("\n", 0, m.start()) + 1, m.start() - 120, 0)
+        ctx = block[start:m.end()]
+        if TITLE.search(ctx) or re.search(r"\b(?:role|position)\b", ctx, re.I):
+            w = when(m.group(2))
+            if w:
+                return w
+    return None
+
+
+def entries(raw, stop=frozenset(), detail=False):
+    """경영진 페이지 → {이름: 직함}. detail=True면 (이름→직함, 이름→임기, 이름→{date,end}, 진단 건수). 같은 사람이 두 번 나오면 처음 것."""
+    stop = frozenset(stop or ())
+    lines = text_lines(raw)
+    kinds = classify(lines, stop)
+    fwd, rev = pair_forward(lines, kinds, stop), pair_reverse(lines, kinds)
+    cards, orient = (fwd, "forward") if len(fwd) >= len(rev) else (rev, "reverse")
+    inline = [(i, *hit) for i, (ln, k) in enumerate(zip(lines, kinds)) if k in ("title", "other") for hit in [split_inline(ln, stop)] if hit]
+    bios = []
+    for i, ln in enumerate(lines):
+        m = BIO.match(ln)
+        if m and is_name(m.group(1), stop) and TITLE.search(m.group(2)):
+            bios.append((i, m.group(1), m.group(2)))
+    people, terms, anchor = {}, {}, {}
+
+    def put(i, name, titles, dates=()):
+        name = display(name)
+        key = norm(name)
+        parts = []
+        for t in titles:
+            t = clean_title(t)
+            if t.lower().startswith(name.lower()):
+                t = t[len(name):].strip(" ,;:-–—|")
+            if t and TITLE.search(t) and t not in parts:
+                parts.append(t)
+        if not key or key in {norm(k) for k in people} or not parts:
+            return
+        people[name] = " / ".join(parts)
+        anchor[name] = i
+        if dates:
+            terms[name] = " – ".join(dates)
+
+    primary = "bio" if len(bios) > len(cards) + len(inline) else "cards"
+    if primary == "bio":
+        for i, name, title in bios:
+            put(i, name, [title])
+    for i, name, titles, dates in cards:
+        put(i, name, titles, dates)
+    for i, name, title in inline:
+        put(i, name, [title])
+    if primary == "cards" and not people:
+        for i, name, title in bios:
+            put(i, name, [title])
+    if not detail:
+        return people
+    dated, marks = {}, sorted(anchor.values())
+    for name, i in anchor.items():
+        nxt = next((j for j in marks if j > i), len(lines))
+        w = appointed("\n".join(lines[i:min(nxt, i + 40)]))
+        if not w and terms.get(name):
+            w = when(terms[name].split(" – ")[0])
+        if w:
+            dated[name] = {"date": w[2], "end": w[1].isoformat()}
+    return people, terms, dated, {"lines": len(lines), "names": kinds.count("name"), "titles": kinds.count("title"),
+                                  "forward": len(fwd), "reverse": len(rev), "orientation": orient, "inline": len(inline),
+                                  "bio": len(bios), "primary": primary, "dated": len(dated)}
+
+
+def is_top(title):
+    return any(TOP.search(part.strip()) for part in str(title or "").split(" / "))
+
+
+def diff(old, new):
+    """{이름: 직함} 둘 → (새 이름, 빠진 이름, 직함 바뀜[(이름, 전, 후)])."""
+    on = {norm(k): (k, v) for k, v in (old or {}).items()}
+    nn = {norm(k): (k, v) for k, v in (new or {}).items()}
+    added = [nn[k] for k in nn if k not in on]
+    removed = [on[k] for k in on if k not in nn]
+    changed = [(nn[k][0], on[k][1], nn[k][1]) for k in nn if k in on and norm(on[k][1]) != norm(nn[k][1])]
+    return added, removed, changed
+
+
+def suspicious(base, people, added, removed, changed):
+    """꼴 바뀜·덜 읽힘 의심: 절반 아래로 줄었거나, 대부분이 한꺼번에 바뀜."""
+    if len(base) >= SHRINK_MIN and len(people) < len(base) * SHRINK:
+        return f"이름 {len(base)}→{len(people)} 급감"
+    moved = len(added) + len(removed) + len(changed)
+    if moved > max(4, 0.6 * max(len(base), len(people))):
+        return f"이름·직함 {moved}곳이 한꺼번에 바뀜"
+    return None
+
+
+SOURCES = {
+    "prev": "직전 확인 {day} 대비",
+    "wayback": "웹 아카이브 {day} 사본 대비 — 그 사이 언제 바뀌었는지는 모름",
+    "dated": "첫 확인 — 페이지에 적힌 선임·임기 시작 {day}가 최근 14일 안·앞날",
+}
+
+
+def make_events(page, added, removed, changed, stamp, src, day, terms=None, dated=None, note=""):
+    """한 페이지의 변화 → 이벤트(사람마다 하나). src: prev(직전 상태)·wayback(웹 아카이브 사본, B로 낮춤)·dated(첫 확인의 최근 날짜)."""
+    terms, dated = terms or {}, dated or {}
+    head = f"{page['label']} 공식 페이지"
+    since = f"({SOURCES[src].format(day=day or '날짜 미상')}{note})"
+
+    def extra(name):
+        bits = []
+        if dated.get(name):
+            bits.append(f"페이지에 적힌 선임·임기 시작 {dated[name]['date']}")
+        if terms.get(name):
+            bits.append(f"임기 {terms[name]}")
+        return "".join(f" · {b}" for b in bits)
+
+    out = []
+    for name, title in added:
+        if src == "dated":           # 첫 확인이라 새로 올라온 이름인지는 모른다 — 적힌 날짜만 말한다
+            out.append({"kind": "recent", "name": name, "title": title, "text": f"{head}에 적힌 최근 선임: {name} — 「{title}」{extra(name)} {since}"})
+            continue
+        out.append({"kind": "added", "name": name, "title": title, "text": f"{head}에 새 이름: {name} — 「{title}」{extra(name)} {since}"})
+    for name, title in removed:
+        out.append({"kind": "removed", "name": name, "title": title, "text": f"{head}에서 빠진 이름: {name}(직전 직함 「{title}」) {since}"})
+    for name, before, after in changed:
+        out.append({"kind": "changed", "name": name, "title": after, "before": before,
+                    "text": f"{head}의 직함 바뀜: {name} — 「{before}」 → 「{after}」{extra(name)} {since}"})
+    for e in out:
+        top = is_top(e["title"]) or is_top(e.get("before"))
+        h = hashlib.sha1(f"{page['id']}|{norm(e['name'])}|{e['kind']}|{norm(e['title'])}".encode()).hexdigest()[:10]
+        e.update(id=f"ldr:{page['id']}:{h}", pageId=page["id"], company=page.get("company"), label=page["label"], url=page["url"],
+                 detectedAt=stamp, source=src, baselineDate=day, top=top,
+                 tier="B" if src == "wayback" else ("A" if top else "B"))   # 웹 아카이브 비교는 바뀐 날을 모른다
+        if dated.get(e["name"]):
+            e["appointed"] = dated[e["name"]]["date"]
+    return out
+
+
+def robots_parser(get, url):
+    """(파서 또는 'allow-all' 또는 None, 오류). robots.txt 4xx는 없음 = 허용(RFC 9309), 5xx·연결 실패는 이번 실행 건너뜀."""
+    p = urlparse(url)
+    try:
+        r = get(f"{p.scheme}://{p.netloc}/robots.txt", headers=page_watch.HEADERS, timeout=30)
+    except Exception as e:  # noqa: BLE001
+        return None, f"robots.txt {type(e).__name__}"
+    code = getattr(r, "status_code", 0)
+    if 400 <= code < 500:
+        return "allow-all", None
+    if code != 200:
+        return None, f"robots.txt HTTP {code}"
+    rp = urllib.robotparser.RobotFileParser()
+    rp.parse((getattr(r, "text", "") or "").splitlines())
+    return rp, None
+
+
+def robots_allows(rp, url):
+    if rp == "allow-all":
+        return True
+    return all(rp.can_fetch(a, url) for a in AGENTS) and rp.can_fetch("*", url)
+
+
+def stop_words(page):
+    words = re.findall(r"[^\W\d_]{3,}", f"{page.get('label', '')} {page.get('company', '')}")
+    return frozenset(w.lower() for w in words if not re.search(r"[가-힣]", w)) | frozenset(w.lower() for w in page.get("stop", []))
+
+
+def fingerprint(people):
+    return hashlib.sha1("|".join(sorted(norm(k) for k in people)).encode()).hexdigest()[:8] if people else "-"
+
+
+def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
+    if get is None:
+        import requests
+        get = requests.get
+    stamp = now.isoformat(timespec="seconds")
+    recent_from = (now - dt.timedelta(days=RECENT_DAYS)).date().isoformat()
+    prev_pages = {p.get("id"): p for p in (previous or {}).get("pages", []) if isinstance(p, dict)}
+    keep_from = (now - dt.timedelta(days=KEEP_EVENTS_DAYS)).isoformat(timespec="seconds")
+    events = [e for e in (previous or {}).get("events", []) if isinstance(e, dict) and str(e.get("detectedAt", "")) >= keep_from]
+    have = {e.get("id") for e in events}
+    robots = {}
+    out_pages = []
+
+    def add(new):
+        for e in new:
+            if e["id"] not in have:
+                events.append(e)
+                have.add(e["id"])
+
+    for p in pages:
+        rec = {k: p[k] for k in ("id", "company", "label", "url") if p.get(k)}
+        rec["checkedAt"] = stamp
+        old = prev_pages.get(p["id"]) or {}
+
+        def keep_old(**kw):
+            rec.update(kw)
+            if old.get("people"):
+                rec.update(people=old["people"], terms=old.get("terms") or {}, dated=old.get("dated") or {}, lastOk=old.get("lastOk"))
+            rec["count"] = len(rec.get("people") or {})
+            out_pages.append(rec)
+
+        host = urlparse(p["url"]).netloc.lower()
+        if host not in robots:
+            robots[host] = robots_parser(get, p["url"])
+            sleep(PAUSE)
+        rp, rerr = robots[host]
+        if rp is None:
+            keep_old(status="failed", error=rerr)
+            continue
+        if not robots_allows(rp, p["url"]):
+            keep_old(status="failed", error="robots.txt가 막음 — 읽지 않음")
+            continue
+        res = page_watch.fetch(p["url"], get=get)
+        sleep(PAUSE)
+        if res["status"] != "ok":
+            keep_old(status="failed", error=res["error"])
+            continue
+        if not page_watch.same_page(p["url"], res["final"]):
+            keep_old(status="partial", note="다른 주소로 넘어감 — 페이지 없어짐·이전 의심, 비교 안 함")
+            continue
+        stop = stop_words(p)
+        people, terms, dated, diag = entries(res["html"], stop, detail=True)
+        rec.update(found=len(people), top=sum(1 for t in people.values() if is_top(t)), diag=diag, fp=fingerprint(people))
+        if not people:
+            keep_old(status="partial", note="이름·직함 0 — 화면이 나중에 불러오는 꼴이거나 꼴이 바뀜(미확인)")
+            continue
+        if old.get("people"):
+            added, removed, changed = diff(old["people"], people)
+            why = suspicious(old["people"], people, added, removed, changed)
+            note = ""
+            if why:
+                runs = int(old.get("suspectRuns") or 0) + 1
+                if runs < ACCEPT_AFTER:
+                    keep_old(status="partial", note=f"{why} — 꼴 바뀜·덜 읽힘 의심, 올리지 않음({runs}/{ACCEPT_AFTER})", suspectRuns=runs)
+                    continue
+                note = f" · {why} 뒤 {ACCEPT_AFTER}회 연속 같은 결과"
+            add(make_events(p, added, removed, changed, stamp, "prev", str(old.get("lastOk") or "")[:10], terms, dated, note))
+        else:
+            # 첫 확인: 기준선. 페이지에 적힌 선임·임기 시작일이 최근 14일 안·앞날인 사람은 새 항목(AGENTS.md).
+            fresh = [(n, t) for n, t in people.items() if dated.get(n) and dated[n]["end"] >= recent_from]
+            for n, t in fresh:
+                add(make_events(p, [(n, t)], [], [], stamp, "dated", dated[n]["date"], terms, dated))
+            wb_day, wb_html = page_watch.wayback(p["url"], (now - dt.timedelta(days=BASELINE_DAYS)).strftime("%Y%m%d"), get=get)
+            sleep(PAUSE)
+            wb_people = entries(wb_html, stop) if wb_html else {}
+            young = bool(wb_day) and wb_day >= (now - dt.timedelta(days=BASELINE_MAX_AGE)).date().isoformat()
+            rec["baseline"] = {"source": "웹 아카이브 사본" if wb_people and young else "없음(첫 확인)", "date": wb_day if wb_people else None,
+                               "count": len(wb_people)}
+            if wb_people and not young:
+                rec["baseline"]["note"] = f"{BASELINE_MAX_AGE}일보다 오래된 사본 — 기준으로 안 씀"
+            elif wb_people:
+                added, removed, changed = diff(wb_people, people)
+                why = suspicious(wb_people, people, added, removed, changed)
+                if why:
+                    rec["baseline"]["note"] = f"{why} — 웹 아카이브 사본과 꼴이 달라 비교 안 함"
+                else:
+                    shown = {norm(n) for n, _ in fresh}          # 날짜로 이미 올린 사람은 겹쳐 올리지 않는다
+                    add(make_events(p, [a for a in added if norm(a[0]) not in shown], removed,
+                                    [c for c in changed if norm(c[0]) not in shown], stamp, "wayback", wb_day, terms, dated))
+        rec.update(status="ok", people=people, terms=terms, dated=dated, count=len(people), lastOk=stamp, finalUrl=res["final"])
+        out_pages.append(rec)
+    events.sort(key=lambda e: e.get("detectedAt", ""), reverse=True)
+    bad = [p for p in out_pages if p.get("status") != "ok"]
+    status = "failed" if out_pages and len(bad) == len(out_pages) else "partial" if bad else "complete"
+    return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "pages": out_pages, "events": events[:300],
+            "rules": ["공식 경영진 페이지의 이름·직함 변화는 인사 발표가 아니다 — 발령일·사유·후임은 회사 확인.",
+                      "첫 확인은 기준선이다(페이지에 적힌 선임·임기 시작일이 최근 14일 안·앞날인 사람만 새 항목). "
+                      "웹 아카이브 사본과 비교한 변화는 그 사이 언제 바뀌었는지 모른다(B).",
+                      "열리지 않은 페이지·이름 0인 페이지는 변화 없음이 아니라 미확인.",
+                      "이름 수가 절반 아래로 줄거나 대부분이 한꺼번에 바뀌면 꼴 바뀜으로 보고, 3회 연속 같을 때만 받아들인다."]}
+
+
+def page_line(p):
+    """공개 로그용 한 줄 — 이름·직함 없이 상태·건수·지문만."""
+    d = p.get("diag") or {}
+    b = p.get("baseline") or {}
+    return (f"{p['id']} {p.get('status')}{'(' + p['error'] + ')' if p.get('error') else ''}{'(' + p['note'] + ')' if p.get('note') else ''}"
+            f" · 이번에 읽은 이름 {p.get('found', 0)}(대표급 {p.get('top', 0)}) · 지문 {p.get('fp', '-')}"
+            + (f" · 줄 {d.get('lines')}·이름꼴 {d.get('names')}·직함꼴 {d.get('titles')}·앞뒤 {d.get('forward')}/{d.get('reverse')}"
+               f"·한줄 {d.get('inline')}·문장 {d.get('bio')}·{d.get('primary')}·날짜 {d.get('dated')}" if d else "")
+            + (f" · 기준 {b.get('source')} {b.get('date') or ''} {b.get('count', 0)}명{' — ' + b['note'] if b.get('note') else ''}" if b else ""))
+
+
+def summary(doc):
+    new = [e for e in doc.get("events", []) if e.get("detectedAt") == doc.get("generatedAt")]
+    pages = doc.get("pages", [])
+    return (f"상태 {doc.get('status')} · 페이지 {len(pages)}(정상 {sum(1 for p in pages if p.get('status') == 'ok')}) · "
+            f"이번 새 변화 {len(new)}(A {sum(1 for e in new if e.get('tier') == 'A')})")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry-run", action="store_true", help="저장하지 않고 페이지별 상태·건수만")
+    args = ap.parse_args()
+    pages = [p for p in json.loads(WATCH.read_text(encoding="utf-8"))["pages"] if p.get("active", True)]
+    now = dt.datetime.now(KST)
+    if args.dry_run:
+        doc = run(pages, now=now)
+        print(f"::notice title=leadership-watch(dry-run)::{summary(doc)}")
+        for p in doc["pages"]:
+            print(f"::notice title=leadership-page::{page_line(p)}")
+        return
+    import private_store
+    token = os.environ.get("MCP_ACCESS_TOKEN", "").strip()
+    previous = None
+    if token:
+        try:
+            previous = private_store.get(FEED, token)
+        except private_store.StoreError as e:
+            print(f"::warning title=leadership-watch-state::이전 상태 조회 실패({e}) — 이번 실행은 기준선")
+    doc = run(pages, now=now, previous=previous)
+    print(f"::notice title=leadership-watch::{summary(doc)}")
+    for p in doc["pages"]:
+        print(f"::notice title=leadership-page::{page_line(p)}")
+    if not token:
+        print("::warning title=leadership-watch-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
+        return
+    if doc["status"] == "failed" and not previous:
+        sys.exit("경영진 페이지 전부 실패 — 저장하지 않음(0건 아님)")
+    status = private_store.put(FEED, doc, token)
+    print(f"::notice title=leadership-watch-push::기자 전용 저장소 전송 HTTP {status}")
+    if status != 200:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

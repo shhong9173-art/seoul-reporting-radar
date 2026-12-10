@@ -1,0 +1,356 @@
+"""출입처 해외 법인 공식 경영진 페이지 인사 감시(12-10): 페이지 꼴별 '이름 — 직함' 추출(이름 다음 직함·여러 직함·직함 먼저·표와 임기·
+한 줄 'NAME, Title'·소개 문장·국문), 대표급 판정(대표 대행 A, 부대표·부의장 아님), 직전 상태 비교, 첫 실행 기준선과 14일 규칙,
+웹 아카이브 비교는 B, 꼴 바뀜 3회 규칙, robots.txt·실패·다른 주소는 0건 아님, 공개 로그에 이름 없음. 사람 이름은 모두 지어낸 것."""
+import datetime as dt
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import leadership_watch as w  # noqa: E402
+
+NOW = dt.datetime(2026, 12, 10, 7, 20, tzinfo=w.KST)
+PAD = "<!-- " + "x" * 2100 + " -->"     # page_watch.fetch는 2000자 아래 화면을 차단 화면으로 본다
+
+
+def page(body, title="Leadership"):
+    return (f"<html><head><title>{title}</title><script>var a='<h3>Fake Person</h3>';</script></head><body>"
+            f"<nav><ul><li><a href='/'>Home</a></li><li><a href='/about'>About Us</a></li><li>Leadership</li></ul></nav>"
+            f"<h1>{title}</h1>{body}<footer><p>Privacy Policy</p><p>© 2026 Example Corp. All rights reserved.</p></footer>{PAD}</body></html>")
+
+
+# Kraton 경영진 꼴(12-10 열람): 이름 줄 다음 직함 줄, 아래 소개 칸에서 이름·직함이 한 번 더
+CARDS = page(
+    "".join(f"<div class='card'><img alt='{n}' src='x.jpg'><h3>{n}</h3><p>{t}</p><a href='#'>Read Bio</a></div>" for n, t in [
+        ("Alex Morgan", "Chief Executive Officer"), ("Jamie (Junho) Park", "Chief Strategy Officer"),
+        ("Pat Rivera", "Polymers President"), ("Sam van Dijk", "Pine Chemicals President"),
+        ("Robin Cho", "Chief Financial Officer"), ("Lee Okafor", "Chief Sustainability Officer and General Counsel")])
+    + "<section><h2>Biographies</h2><h3>Alex Morgan</h3><p>Chief Executive Officer</p>"
+      "<p>Alex Morgan has led the company since 2022, overseeing its global polymers business and its pine chemicals unit.</p></section>")
+# Kraton 이사회 꼴: 한 사람에 직함 줄 여러 개
+BOARD = page(
+    "<div><p>Taeyoung Seo</p><p>Senior Executive Vice President, Example Chemical</p><p>Chairman of the Board</p></div>"
+    "<div><p>Jamie (Junho) Park</p><p>Chief Strategy Officer, Example Corporation</p><p>Director</p></div>"
+    "<div><p>Alex Morgan</p><p>Chief Executive Officer, Example Corporation</p><p>Chief Executive Officer, Example Rubber</p><p>Director</p></div>")
+# Q ENERGY 꼴: 이름 h3, 직함 h4, 악센트·조사 낀 이름, 부대표(Deputy Managing Director)
+HEADS = page(
+    "".join(f"<article><img src='p.jpg'><h3>{n}</h3><h4>{t}</h4><p>{n.split()[0]} joined the group in 2019 after ten years in project finance.</p>"
+            f"<a href='https://www.linkedin.com/in/x'>LinkedIn</a></article><hr>" for n, t in [
+                ("Minho Seo", "Chief Executive Officer & Head of France Division"), ("Mauro Di Santo", "Head of Germany Division and EPC"),
+                ("Eduardo de la Vega", "Head of Spain & New Business Development Office"),
+                ("Chloë Marchand", "Head of Operational Excellence France & Deputy Managing Director France"),
+                ("Clémentine Roux", "Head of Legal France & Compliance Officer France & Deputy Managing Director France")]))
+# 두산스코다파워 꼴: 이사회 표(이름 | 이사회 직위 | 현 임기 시작 | 현 임기 끝)
+TABLE = page(
+    "<table><caption>Table by Composition and Functions of the Board of Directors</caption>"
+    "<tr><th>Name</th><th>Position in the Board of Directors</th><th>Commencement of Current Term of Office</th>"
+    "<th>Date of Expiration of Current Term of Office</th></tr>"
+    "<tr><td>Jinho Kang</td><td>Chairman of the Board of Directors</td><td>1 January 2025</td><td>31 December 2027</td></tr>"
+    "<tr><td>Minsu Oh</td><td>Vice-Chairman of the Board of Directors</td><td>18 August 2025</td><td>17 August 2028</td></tr>"
+    "<tr><td>Ing. Jiří Dvořák</td><td>Member of the Board of Directors</td><td>1 December 2026</td><td>30 November 2029</td></tr></table>")
+# Ark Energy 꼴: 그림 대체 글 + h3에 'NAME, Title' 한 줄(대문자 이름)
+INLINE = page(
+    "<div><img alt='Jordan Lee'><h3>JORDAN LEE, Chairman</h3><p>Jordan is Executive Chairman of the company and its parent company.</p></div>"
+    "<div><img alt='Vic_headshot_b&w'><h3>VIC PATEL, Chief Executive Officer</h3><p>Prior to his appointment as Chief Executive Officer, "
+    "Vic served as strategic advisor.</p></div>"
+    "<div><img alt='processed-8CAC'><h3>TERRI O'NEILL, Head of People, Performance &amp; Culture</h3><p>Terri leads people strategy.</p></div>")
+# 직함이 이름보다 먼저 오는 꼴
+REVERSE = page("".join(f"<div><p class='role'>{t}</p><h4>{n}</h4></div>" for t, n in [
+    ("President & CEO", "Chris Han"), ("Chief Financial Officer", "Dana Whitfield"), ("General Counsel", "Elle Brooks")]))
+# Superior Essex 꼴(검색 색인에서 본 꼴): 사람마다 소개 문장만
+BIOS = page(
+    "<h2>Leadership Team</h2><h3>Example Solutions</h3><ul>"
+    "<li>Dana Choi is the President and Chief Executive Officer of Example Solutions, a role he was named to in July 2025, after serving "
+    "in the same capacity for Example Wire for three years.</li>"
+    "<li>Klaus Berger is the President of Example Solutions Europe, where he leads the continued growth of the business.</li>"
+    "<li>Justin Ahn is the General Counsel and Corporate Secretary for Example Wire.</li>"
+    "<li>Eric Perry is a results-driven business executive with broad based expertise.</li></ul>")
+# CJ슈완스 꼴: 이름·직함 + 소개글에 '2026년 12월 대표 대행 선임'
+CJ_STYLE = page(
+    "<div><h3>John Doe</h3><p>Acting CEO of Example Foods and President of Asian Cuisine</p>"
+    "<p>John Doe was named acting CEO in December 2026. He continues to lead the Asian cuisine business.</p></div>"
+    "<div><h3>Kim Lee</h3><p>Chief Financial Officer</p><p>Kim Lee was named one of the top finance leaders in November 2026.</p></div>"
+    "<div><h3>Pat Moss</h3><p>Chief Operating Officer</p><p>Pat Moss joined Example Foods in March 2019.</p></div>")
+KOREAN = page(
+    "<h2>경영진</h2><ul><li>대표이사 사장 홍길동</li><li>부사장 이영희</li></ul>"
+    "<dl><dt>김철수</dt><dd>전무</dd></dl><p>이사회</p><p>인사말</p><p>대표전화 02-000-0000</p>")
+# 경영진이 없는 페이지(브랜드 제목 + 설명, 메뉴, '이사회' 제목 뒤 'Director' 글자)
+NOISE = page(
+    "<h3>Essex Brownell</h3><p>Our distribution brand serves customers across North America.</p>"
+    "<h3>Lacroix + Kress</h3><p>We make specialty wire in Europe.</p>"
+    "<h2>Board of Directors</h2><p>Read More</p><h3>Global Leader In Cables</h3><p>We are the market leader in magnet wire.</p>"
+    "<h3>Contact Us</h3><p>Director of Sales inquiries: use the form.</p>",
+    title="Our Brands")
+
+
+class R:
+    def __init__(self, status=200, text="", url=None, data=None):
+        self.status_code, self.text, self.url, self._data = status, text, url, data
+
+    def json(self):
+        return self._data or {}
+
+
+def fake(routes, calls=None):
+    """routes: 주소 앞부분 → R. 경로가 긴 것부터 맞춘다."""
+    def get(url, params=None, headers=None, timeout=None, allow_redirects=True):
+        if calls is not None:
+            calls.append(url)
+        if url.startswith("https://archive.org/wayback/available"):
+            url = f"{url}?url={params['url']}"
+        for key in sorted(routes, key=len, reverse=True):
+            if url.startswith(key):
+                r = routes[key]
+                if r.url is None:
+                    r.url = url
+                return r
+        return R(404, "not found")
+    return get
+
+
+def nosleep(_):
+    return None
+
+
+PAGE = {"id": "ex-leadership", "company": "DL케미칼", "label": "Example(테스트 법인) 경영진", "url": "https://ex.example.com/about/leadership/"}
+
+
+class Extract(unittest.TestCase):
+    def test_cards_name_then_title_bio_repeat_and_top(self):
+        people, terms, dated, d = w.entries(CARDS, detail=True)
+        self.assertEqual(people, {"Alex Morgan": "Chief Executive Officer", "Jamie (Junho) Park": "Chief Strategy Officer",
+                                  "Pat Rivera": "Polymers President", "Sam van Dijk": "Pine Chemicals President",
+                                  "Robin Cho": "Chief Financial Officer", "Lee Okafor": "Chief Sustainability Officer and General Counsel"})
+        self.assertEqual(d["orientation"], "forward")
+        self.assertNotIn("Fake Person", people)                     # 스크립트 속 글자는 안 본다
+        self.assertEqual([n for n, t in people.items() if w.is_top(t)], ["Alex Morgan"])   # 사업부 President는 대표급 아님
+
+    def test_multiple_title_lines_are_joined(self):
+        people = w.entries(BOARD)
+        self.assertEqual(people["Taeyoung Seo"], "Senior Executive Vice President, Example Chemical / Chairman of the Board")
+        self.assertEqual(people["Alex Morgan"], "Chief Executive Officer, Example Corporation / Chief Executive Officer, Example Rubber / Director")
+        self.assertEqual(len(people), 3)
+        self.assertTrue(w.is_top(people["Taeyoung Seo"]))           # 이사회 의장
+        self.assertFalse(w.is_top(people["Jamie (Junho) Park"]))
+
+    def test_heading_titles_diacritics_particles_and_deputy_not_top(self):
+        people = w.entries(HEADS, w.stop_words({"label": "Q ENERGY(한화솔루션) 경영진"}))
+        self.assertEqual(len(people), 5)
+        self.assertIn("Chloë Marchand", people)
+        self.assertIn("Eduardo de la Vega", people)
+        self.assertIn("Mauro Di Santo", people)
+        self.assertEqual([n for n, t in people.items() if w.is_top(t)], ["Minho Seo"])     # Deputy Managing Director는 아님
+
+    def test_board_table_terms_and_vice_chair(self):
+        people, terms, dated, _ = w.entries(TABLE, w.stop_words({"label": "Doosan Škoda Power(두산에너빌리티) 이사회"}), detail=True)
+        self.assertEqual(people, {"Jinho Kang": "Chairman of the Board of Directors", "Minsu Oh": "Vice-Chairman of the Board of Directors",
+                                  "Ing. Jiří Dvořák": "Member of the Board of Directors"})
+        self.assertEqual(terms["Minsu Oh"], "18 August 2025 – 17 August 2028")
+        self.assertEqual(dated["Ing. Jiří Dvořák"], {"date": "2026-12-01", "end": "2026-12-01"})
+        self.assertTrue(w.is_top(people["Jinho Kang"]))
+        self.assertFalse(w.is_top(people["Minsu Oh"]))
+
+    def test_inline_caps_name_comma_title(self):
+        people = w.entries(INLINE)
+        self.assertEqual(people, {"Jordan Lee": "Chairman", "Vic Patel": "Chief Executive Officer",
+                                  "Terri O'Neill": "Head of People, Performance & Culture"})
+
+    def test_title_first_layout(self):
+        people, _, _, d = w.entries(REVERSE, detail=True)
+        self.assertEqual(d["orientation"], "reverse")
+        self.assertEqual(people, {"Chris Han": "President & CEO", "Dana Whitfield": "Chief Financial Officer", "Elle Brooks": "General Counsel"})
+        self.assertTrue(w.is_top(people["Chris Han"]))
+
+    def test_bio_sentence_page_and_role_date(self):
+        people, _, dated, d = w.entries(BIOS, w.stop_words({"label": "Superior Essex(㈜LS) 경영진"}), detail=True)
+        self.assertEqual(d["primary"], "bio")
+        self.assertEqual(people, {"Dana Choi": "President and Chief Executive Officer of Example Solutions",
+                                  "Klaus Berger": "President of Example Solutions Europe",
+                                  "Justin Ahn": "General Counsel and Corporate Secretary for Example Wire"})
+        self.assertEqual(dated["Dana Choi"]["date"], "2025-07")
+
+    def test_cj_style_appointment_month_needs_title_in_sentence(self):
+        people, _, dated, _ = w.entries(CJ_STYLE, detail=True)
+        self.assertEqual(len(people), 3)
+        self.assertEqual(dated["John Doe"], {"date": "2026-12", "end": "2026-12-31"})
+        self.assertNotIn("Kim Lee", dated)                            # 수상 소식의 'named … November 2026'은 선임일 아님
+        self.assertNotIn("Pat Moss", dated)                           # 'joined … March 2019'는 직함 없는 문장
+        self.assertTrue(w.is_top(people["John Doe"]))
+
+    def test_korean_titles(self):
+        people = w.entries(KOREAN)
+        self.assertEqual(people, {"홍길동": "대표이사 사장", "이영희": "부사장", "김철수": "전무"})
+        self.assertTrue(w.is_top("대표이사 사장"))
+        self.assertFalse(w.is_top("부사장"))
+        self.assertFalse(w.is_top("전무"))
+
+    def test_noise_page_yields_nothing(self):
+        self.assertEqual(w.entries(NOISE, w.stop_words({"label": "Superior Essex(㈜LS) 경영진"})), {})
+
+    def test_when_formats(self):
+        self.assertEqual(w.when("1 January 2025")[2], "2025-01-01")
+        self.assertEqual(w.when("January 5, 2027")[2], "2027-01-05")
+        self.assertEqual(w.when("Sept. 2026")[1], dt.date(2026, 9, 30))
+        self.assertEqual(w.when("December 2026")[0:2], (dt.date(2026, 12, 1), dt.date(2026, 12, 31)))
+        self.assertEqual(w.when("2026.12.01")[2], "2026-12-01")
+        self.assertEqual(w.when("01.12.2026")[2], "2026-12-01")
+        self.assertEqual(w.when("2026년 12월")[2], "2026-12")
+        self.assertIsNone(w.when("31 February 2026"))
+        self.assertIsNone(w.when("soon"))
+
+
+class Events(unittest.TestCase):
+    def test_cj_style_change_is_a(self):
+        old = {"Jane Roe": "Interim Chief Executive Officer", "John Doe": "President of Asian Cuisine", "Kim Lee": "Chief Financial Officer"}
+        new = {"John Doe": "Acting CEO of Example Foods and President of Asian Cuisine", "Kim Lee": "Chief Financial Officer",
+               "Max Hale": "Chief Quality Officer"}
+        added, removed, changed = w.diff(old, new)
+        ev = {e["kind"]: e for e in w.make_events(PAGE, added, removed, changed, NOW.isoformat(), "prev", "2026-12-09")}
+        self.assertEqual(ev["removed"]["tier"], "A")                 # 대표(임시) 이름이 빠짐
+        self.assertEqual(ev["changed"]["tier"], "A")                 # 대표 대행으로 바뀜
+        self.assertEqual(ev["added"]["tier"], "B")                   # 품질 책임자 새로
+        self.assertIn("「President of Asian Cuisine」 → 「Acting CEO of Example Foods and President of Asian Cuisine」", ev["changed"]["text"])
+        self.assertIn("직전 확인 2026-12-09 대비", ev["removed"]["text"])
+        self.assertTrue(ev["changed"]["id"].startswith("ldr:ex-leadership:"))
+
+    def test_wayback_comparison_is_b_even_for_ceo(self):
+        e = w.make_events(PAGE, [("New Boss", "Chief Executive Officer")], [], [], NOW.isoformat(), "wayback", "2026-10-26")[0]
+        self.assertEqual(e["tier"], "B")
+        self.assertTrue(e["top"])
+        self.assertIn("그 사이 언제 바뀌었는지는 모름", e["text"])
+
+    def test_name_normalization_ignores_case_and_accents(self):
+        self.assertEqual(w.diff({"CHLOE MARCHAND": "Head of Legal"}, {"Chloë Marchand": "Head of Legal"}), ([], [], []))
+
+
+def site(html, *, robots=R(404), wb=None, wb_html=None, final=None):
+    routes = {"https://ex.example.com/robots.txt": robots, PAGE["url"]: R(200, html, url=final)}
+    routes["https://archive.org/wayback/available"] = R(200, data={"archived_snapshots": (
+        {"closest": {"available": True, "timestamp": wb.replace("-", "") + "120000", "status": "200"}} if wb else {})})
+    if wb:
+        routes[f"https://web.archive.org/web/{wb.replace('-', '')}120000id_/"] = R(200, wb_html)
+    return routes
+
+
+def state(people, last="2026-12-09T19:20:00+09:00", **kw):
+    return {"pages": [{**PAGE, "status": "ok", "people": people, "lastOk": last, **kw}], "events": []}
+
+
+class Run(unittest.TestCase):
+    def test_first_run_is_baseline_except_recent_dates_and_wayback_diff_is_b(self):
+        old_html = page("<div><h3>Jane Roe</h3><p>Interim Chief Executive Officer</p></div>"
+                        "<div><h3>John Doe</h3><p>President of Asian Cuisine</p></div>"
+                        "<div><h3>Kim Lee</h3><p>Chief Financial Officer</p></div><div><h3>Pat Moss</h3><p>Chief Operating Officer</p></div>")
+        doc = w.run([PAGE], now=NOW, get=fake(site(CJ_STYLE, wb="2026-10-26", wb_html=old_html)), sleep=nosleep)
+        self.assertEqual(doc["status"], "complete")
+        kinds = sorted((e["kind"], e["name"], e["tier"]) for e in doc["events"])
+        # 날짜(2026-12)가 14일 안 → 'recent' A, 웹 아카이브 대비 빠진 사람은 B, 같은 사람(John Doe)을 겹쳐 올리지 않음
+        self.assertEqual(kinds, [("recent", "John Doe", "A"), ("removed", "Jane Roe", "B")])
+        p = doc["pages"][0]
+        self.assertEqual(p["baseline"], {"source": "웹 아카이브 사본", "date": "2026-10-26", "count": 4})
+        self.assertEqual(p["count"], 3)
+
+    def test_first_run_without_archive_raises_only_recent(self):
+        doc = w.run([PAGE], now=NOW, get=fake(site(CARDS)), sleep=nosleep)
+        self.assertEqual(doc["events"], [])
+        self.assertEqual(doc["pages"][0]["baseline"]["source"], "없음(첫 확인)")
+        self.assertEqual(doc["pages"][0]["status"], "ok")
+
+    def test_old_archive_copy_is_not_used(self):
+        doc = w.run([PAGE], now=NOW, get=fake(site(CARDS, wb="2025-01-10", wb_html=REVERSE)), sleep=nosleep)
+        self.assertEqual(doc["events"], [])
+        self.assertIn("120일보다 오래된 사본", doc["pages"][0]["baseline"]["note"])
+
+    def test_second_run_against_previous_state(self):
+        prev = state({"Alex Morgan": "President", "Jamie (Junho) Park": "Chief Strategy Officer", "Pat Rivera": "Polymers President",
+                      "Sam van Dijk": "Pine Chemicals President", "Robin Cho": "Chief Financial Officer",
+                      "Lee Okafor": "Chief Sustainability Officer and General Counsel", "Old Name": "Chief Technology Officer"})
+        calls = []
+        doc = w.run([PAGE], now=NOW, previous=prev, get=fake(site(CARDS), calls), sleep=nosleep)
+        ev = sorted((e["kind"], e["name"], e["tier"]) for e in doc["events"])
+        self.assertEqual(ev, [("changed", "Alex Morgan", "A"), ("removed", "Old Name", "B")])
+        self.assertFalse(any("archive.org" in c for c in calls))      # 직전 상태가 있으면 웹 아카이브를 안 본다
+        again = w.run([PAGE], now=NOW + dt.timedelta(hours=12), previous=doc, get=fake(site(CARDS)), sleep=nosleep)
+        self.assertEqual(len(again["events"]), 2)                     # 같은 변화를 다시 올리지 않음(이전 이벤트는 보존)
+
+    def test_shrink_is_held_until_three_runs(self):
+        prev = state({f"Person Number{c}": "Chief Officer" for c in "ABCDEF"})
+        two = page("<div><h3>Person NumberA</h3><p>Chief Officer</p></div><div><h3>Person NumberB</h3><p>Chief Officer</p></div>")
+        doc = prev
+        for i in range(1, 3):
+            doc = w.run([PAGE], now=NOW + dt.timedelta(hours=i), previous=doc, get=fake(site(two)), sleep=nosleep)
+            p = doc["pages"][0]
+            self.assertEqual((p["status"], p["suspectRuns"], len(p["people"]), doc["events"]), ("partial", i, 6, []))
+            self.assertIn("급감", p["note"])
+        doc = w.run([PAGE], now=NOW + dt.timedelta(hours=3), previous=doc, get=fake(site(two)), sleep=nosleep)
+        self.assertEqual(doc["pages"][0]["status"], "ok")
+        self.assertEqual(len([e for e in doc["events"] if e["kind"] == "removed"]), 4)
+        self.assertIn("3회 연속 같은 결과", doc["events"][0]["text"])
+
+    def test_robots_disallow_keeps_old_people_and_no_events(self):
+        prev = state({"Alex Morgan": "Chief Executive Officer"})
+        calls = []
+        doc = w.run([PAGE], now=NOW, previous=prev, get=fake(site(CARDS, robots=R(200, "User-agent: *\nDisallow: /about/")), calls),
+                    sleep=nosleep)
+        p = doc["pages"][0]
+        self.assertEqual((p["status"], p["error"], p["people"], doc["events"]), ("failed", "robots.txt가 막음 — 읽지 않음",
+                                                                                 {"Alex Morgan": "Chief Executive Officer"}, []))
+        self.assertNotIn(PAGE["url"], calls)
+        self.assertEqual(doc["status"], "failed")
+
+    def test_ai_bot_disallow_is_respected(self):
+        rp, _ = w.robots_parser(fake({"https://ex.example.com/robots.txt": R(200, "User-agent: ClaudeBot\nDisallow: /\n\nUser-agent: *\nAllow: /")}),
+                                PAGE["url"])
+        self.assertFalse(w.robots_allows(rp, PAGE["url"]))
+        rp, _ = w.robots_parser(fake({"https://ex.example.com/robots.txt": R(200, "User-agent: *\nDisallow: /private/")}), PAGE["url"])
+        self.assertTrue(w.robots_allows(rp, PAGE["url"]))
+        self.assertEqual(w.robots_parser(fake({"https://ex.example.com/robots.txt": R(503)}), PAGE["url"]), (None, "robots.txt HTTP 503"))
+
+    def test_fetch_failure_and_redirect_are_not_zero(self):
+        prev = state({"Alex Morgan": "Chief Executive Officer"})
+        doc = w.run([PAGE], now=NOW, previous=prev, get=fake({PAGE["url"]: R(403, "denied")}), sleep=nosleep)
+        self.assertEqual((doc["pages"][0]["status"], doc["pages"][0]["error"], doc["pages"][0]["count"]), ("failed", "HTTP 403", 1))
+        doc = w.run([PAGE], now=NOW, previous=prev, get=fake(site(CARDS, final="https://ex.example.com/")), sleep=nosleep)
+        self.assertEqual(doc["pages"][0]["status"], "partial")
+        self.assertIn("다른 주소로 넘어감", doc["pages"][0]["note"])
+        self.assertEqual(doc["events"], [])
+        doc = w.run([PAGE], now=NOW, previous=prev, get=fake(site(NOISE)), sleep=nosleep)
+        self.assertEqual((doc["pages"][0]["status"], doc["pages"][0]["people"]), ("partial", {"Alex Morgan": "Chief Executive Officer"}))
+
+    def test_public_log_lines_carry_no_names_or_titles(self):
+        doc = w.run([PAGE], now=NOW, get=fake(site(CJ_STYLE, wb="2026-10-26", wb_html=CARDS)), sleep=nosleep)
+        out = w.summary(doc) + " ".join(w.page_line(p) for p in doc["pages"])
+        for word in ("John", "Doe", "Kim Lee", "Acting", "Asian", "Officer"):
+            self.assertNotIn(word, out)
+        self.assertIn("이번에 읽은 이름 3", out)
+        self.assertRegex(out, r"지문 [0-9a-f]{8}")
+
+    def test_old_events_expire(self):
+        prev = state({"Alex Morgan": "Chief Executive Officer"})
+        prev["events"] = [{"id": "ldr:x:1", "detectedAt": "2026-07-01T07:20:00+09:00"}, {"id": "ldr:x:2", "detectedAt": "2026-11-01T07:20:00+09:00"}]
+        doc = w.run([PAGE], now=NOW, previous=prev, get=fake(site(page("<div><h3>Alex Morgan</h3><p>Chief Executive Officer</p></div>"))),
+                    sleep=nosleep)
+        self.assertEqual([e["id"] for e in doc["events"]], ["ldr:x:2"])
+
+
+class PageList(unittest.TestCase):
+    BEATS = {"현대차", "기아", "현대모비스", "현대위아", "HL만도", "한국타이어", "넥센타이어", "금호타이어", "포스코홀딩스", "포스코", "현대제철",
+             "KG스틸", "세아제강", "동국제강", "고려아연", "영풍", "HD현대일렉트릭", "LS일렉트릭", "대한전선", "LS전선", "LS MnM", "㈜LS",
+             "두산에너빌리티", "한화솔루션", "OCI홀딩스", "DL케미칼", "LG화학", "롯데케미칼", "금호석유화학", "S-OIL", "SK이노베이션"}
+
+    def test_page_list_is_valid(self):
+        cfg = json.loads((ROOT / "data" / "leadership_watch.json").read_text(encoding="utf-8"))
+        ids = [p["id"] for p in cfg["pages"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for p in cfg["pages"]:
+            self.assertTrue(p["url"].startswith("https://"), p["id"])
+            self.assertIn(p["company"], self.BEATS, p["id"])
+            self.assertRegex(p["id"], r"^[a-z0-9-]+$")
+            self.assertTrue(p["label"])
+        self.assertGreaterEqual(len(ids), 6)
+
+
+if __name__ == "__main__":
+    unittest.main()
