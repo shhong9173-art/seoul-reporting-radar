@@ -375,6 +375,13 @@ class Run(unittest.TestCase):
         self.assertFalse(w.same_page("https://a.com/x/", "https://a.com/"))
         self.assertFalse(w.same_page("https://a.com/x/y/", "https://b.com/en/x/y/"))
 
+    def test_staff_page_minor_changes_are_c_but_top_changes_stay_a(self):
+        page_ = {**PAGE, "minor": "C"}
+        ev = w.make_events(page_, [("New Analyst", "Director, Project Development")], [("Old Boss", "President")], [], NOW.isoformat(), "prev", "2026-12-09")
+        self.assertEqual({e["kind"]: e["tier"] for e in ev}, {"added": "C", "removed": "A"})
+        wb = w.make_events(page_, [("New Analyst", "Director, Project Development")], [], [], NOW.isoformat(), "wayback", "2026-10-26")
+        self.assertEqual(wb[0]["tier"], "C")
+
     def test_events_carry_press_names(self):
         page_ = {**PAGE, "press": ["크레이튼"]}
         e = w.make_events(page_, [("New Boss", "Chief Executive Officer")], [], [], NOW.isoformat(), "prev", "2026-12-09")[0]
