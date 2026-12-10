@@ -1,5 +1,6 @@
 """출입처 출자 영국 법인 상태(12-07) — DART '타법인 출자 현황'의 영국식 법인 이름 → Companies House 회사 상태·서류.
 12-10: 이사·회사 비서 선임·사임 등기(AP01·TM01 등 — 이름·선임일)도 본다(인사 감시).
+12-10: 정기보고서 종속·관계기업 표에서 소재지가 영국인 법인(정식 이름·간접 보유 포함)도 찾는다 — 출자 현황의 약칭(HMUK 등)을 정식 이름으로.
 
 운영: 경쟁지 [단독] 「현대모비스, 6년 베팅한 英 '엔비직스' 법정관리…'장부가 969억→0원 위기'」를 레이더가 못 봤다(12-06 역추적).
 영국 법인의 법정관리(administration)·청산(liquidation)·해산(strike-off)은 Companies House의 회사 상태와 서류(AM01 법정관리인
@@ -30,7 +31,8 @@ SEARCH_MAX = 150         # 한 번 실행에 Companies House 이름 찾기 상�
 # 12-07 첫 실행: 현대모비스 반기보고서의 엔비직스는 'ENVISICS, INC.'(미국 지주 법인, 지분 15%·장부가액 96,870백만원)였고 법정관리에 들어간
 # 곳은 영국 운영 법인 ENVISICS LTD — 영국식 이름만 보면 놓친다. 그래서 모든 영문 출자 법인의 '본이름'(법인 꼬리 뺀 이름)과 정확히 같은
 # 영국 법인(본이름 + LTD·LIMITED·PLC·LLP)도 지켜본다(mode 'base' — 자회사·관계사인지는 등기 원문으로 확인). 판이 바뀌면 출자 목록을 곧바로 다시 읽는다.
-VERSION = 2
+# 12-10: 3판 — 종속·관계기업 표의 영국 법인(아래 UK_WORDS)·싱가포르 Pte. Ltd. 제외·Tire/Tyre·U.K./UK 같게 비교 — 출자 목록을 곧바로 다시 읽는다.
+VERSION = 3
 REPORT_KO = {"11011": "사업보고서", "11012": "반기보고서", "11013": "1분기보고서", "11014": "3분기보고서"}
 # 기자가 쓰는 이름(DART 법인명 → 화면)
 SHOW = {"현대자동차": "현대차", "한국타이어앤테크놀로지": "한국타이어", "엘에스일렉트릭": "LS일렉트릭", "S-Oil": "S-OIL", "태광": "태광산업"}
@@ -87,7 +89,8 @@ OFFICER_FORMS = {"AP01": ("이사 선임 등기", "선임", True), "AP02": ("법
 OFFICER_DAYS = 30        # 이미 지켜보던 법인도 접수 30일보다 오래된 임원 서류는 새 항목으로 올리지 않는다(판 바뀜·목록 밀림 대비)
 UK_SUFFIX = re.compile(r"\b(?:ltd|limited|plc|llp)$", re.I)
 # 아시아·호주·인도식 법인 표기(… Co., Ltd.·Pty Ltd·Private Limited·Sdn Bhd)는 영국 법인이 아니다
-NOT_UK = re.compile(r"\bpty\b|\bpvt\b|\bprivate\s+limited\b|\bco\s*\.?\s*,?\s*(?:ltd|limited)\b|\bsdn\b|\bbhd\b|\(pty\)", re.I)
+# 12-10: 싱가포르 'Pte. Ltd.'도 영국 법인이 아니다(3판 전에는 영국식 이름으로 찾았다)
+NOT_UK = re.compile(r"\bpty\b|\bpvt\b|\bpte\b|\bprivate\s+limited\b|\bco\s*\.?\s*,?\s*(?:ltd|limited)\b|\bsdn\b|\bbhd\b|\(pty\)", re.I)
 CASE_DATE_KO = {"administration-started-on": "개시", "administration-ended-on": "종료", "wound-up-on": "청산 결의·명령",
                 "voluntary-arrangement-started-on": "개시", "voluntary-arrangement-ended-on": "종료", "instrumented-on": "결의",
                 "declaration-solvent-on": "지급 능력 선언", "dissolved-on": "해산", "concluded-winding-up-on": "청산 종결",
@@ -108,14 +111,20 @@ def norm_co(s):
     s = re.sub(r"\bPUBLIC LIMITED COMPANY\b", "PLC", s)
     s = re.sub(r"\bLIMITED\b", "LTD", s)
     s = re.sub(r"^THE\s+", "", s.strip())
+    # 12-10: 정기보고서는 'Tire'·'U.K.', 영국 등기는 'TYRE'·'UK'로 적기도 한다(Hankook Tyre U.K. Ltd. 등) — 같게 본다
+    s = re.sub(r"\bU K\b", "UK", s)
+    s = re.sub(r"\bTIRE(S?)\b", r"TYRE\1", s)
     return re.sub(r"\s+", " ", s).strip()
 
 
 def uk_name(raw):
-    """출자 법인 이름 칸에서 영국식 법인 이름(… Ltd·Limited·PLC·LLP)만 — 한글·괄호 메모는 뺀다. 아니면 None."""
-    for part in re.split(r"[()（）\[\]]|[가-힣]+", str(raw or "")):
+    """출자 법인 이름 칸에서 영국식 법인 이름(… Ltd·Limited·PLC·LLP)만 — 한글·괄호 메모는 뺀다. 아니면 None.
+    12-10: 이름 가운데 '(UK)'는 괄호만 푼다('Kumho Tyre (UK) Ltd' → 'Kumho Tyre UK Ltd' — 전에는 'Ltd'만 남았다). 꼬리만 남은 조각은 이름이 아니다."""
+    text = re.sub(r"[(（]\s*(U\.?\s?K\.?|England|Scotland|Wales)\s*[)）]", r" \1 ", str(raw or ""), flags=re.I)
+    for part in re.split(r"[()（）\[\]]|[가-힣]+", text):
         p = norm_space(part).strip(" ,-·/:;").rstrip(".").strip()
-        if re.search(r"[A-Za-z]{2}", p) and UK_SUFFIX.search(p) and not NOT_UK.search(p):
+        if (re.search(r"[A-Za-z]{2}", p) and UK_SUFFIX.search(p) and not NOT_UK.search(p)
+                and len(re.findall(r"[A-Za-z]", UK_SUFFIX.sub("", p))) >= 3):
             return p
     return None
 
@@ -196,10 +205,124 @@ def candidate(raw):
     return None
 
 
-def refresh(previous, corps, dart_key, *, now, get, sleep=time.sleep):
-    """출자 목록 다시 읽기. 조회에 실패한 출입처의 기존 출자 줄은 그대로 둔다. (records, checks, counts)"""
+# 12-10: 종속·관계기업 표의 영국 법인. 타법인 출자 현황은 본사가 직접 가진 법인만, 그것도 약칭으로 적기도 한다(현대차 'HMUK' — 약칭과
+# 같은 이름의 영국 법인은 다른 회사일 수 있다). 정기보고서 주석의 종속기업·관계기업 표에는 정식 이름과 소재지가 있고 간접 보유 법인도 있다
+# ('HYUNDAI MOTOR UK LIMITED (HMUK) | 완성차 및 부품 판매 | 영국 | 100.00%', 'GENESIS MOTOR UK LIMITED (GMUK) | 〃 | 영국 | 100.00% | GME 100.00%').
+# 정기보고서 감시가 미리 넣어 둔 원문 글자(기자 전용 저장소)에서 영국 낱말 앞뒤 대목만 받아, 영국식 법인 이름 칸 뒤(다음 법인 칸 전)에
+# 소재지 영국(또는 이름에 UK)과 지분율 칸이 있는 것만 영국 법인으로 본다 — 계약 상대·고객·기술 제휴사 이름에는 지분율 칸이 없다.
+# 약칭이 출자 현황의 본이름과 같으면 그 줄(지분·장부가액)을 정식 이름으로 옮긴다.
+UK_WORDS = ["영국", "UK", "U.K.", "United Kingdom", "England", "Scotland", "Wales", "London", "런던", "잉글랜드", "스코틀랜드"]
+UK_MARK = re.compile(r"(?<![A-Za-z0-9])U\.?\s?K\.?(?![A-Za-z])|\b(?:Britain|British|England|Scotland|Wales|London)\b", re.I)
+UK_PLACE = re.compile(r"(?:영국|잉글랜드|스코틀랜드|웨일스|런던|united\s+kingdom|great\s+britain|u\.?\s?k\.?|england|scotland|wales|london)"
+                      r"(?:\s*[,(（/·]\s*[^|]{0,30})?", re.I)
+STAKE = re.compile(r"(\d{1,3}(?:\.\d{1,4})?)\s*%?")
+ABBR = re.compile(r"[(（]\s*([A-Z][A-Z0-9&.\-]{1,11})\s*[)）]")
+KO_CORP = re.compile(r"㈜|\(주\)|주식회사")
+TEXT_BEFORE, TEXT_AFTER, TEXT_MAX = 400, 160, 300
+# 연금 신탁·명의 법인·휴면 법인의 이사 교체는 인사 기사가 아니다(지분 100%여도 C)
+NOISE_NAME = re.compile(r"\bpension\b|\btrustees?\b|\bnominees?\b|\bdormant\b", re.I)
+
+
+def entity_like(cell):
+    """표 칸이 법인 이름처럼 보이나(영국식·다른 나라 법인 꼬리·한국 회사 표기) — 한 법인의 칸이 어디서 끝나는지."""
+    c = re.sub(r"[(（][^)）]*[)）]", " ", str(cell or "")).strip(" .,")
+    return bool(uk_name(cell) or (re.search(r"[A-Za-z]{2}", c) and LEGAL_TAIL.search(c)) or KO_CORP.search(str(cell or "")))
+
+
+def stake_of(cell):
+    m = STAKE.fullmatch(str(cell or "").strip())
+    return m.group(1) if m and 0 < float(m.group(1)) <= 100 else None
+
+
+def uk_subsidiaries(segments):
+    """원문 대목들에서 영국 법인 줄 [{name, abbr?, stake}]. 표 칸(' | ')과 줄 바꿈으로 칸을 나눈다(대목 앞뒤 칸은 잘렸을 수 있어 뺀다)."""
+    found = {}
+    for seg in segments or []:
+        cells = [norm_space(c) for c in re.split(r"\s*\|\s*|\n+", str(seg))][1:-1]
+        for i, cell in enumerate(cells):
+            name = uk_name(cell) if len(cell) <= 160 else None
+            if not name:
+                continue
+            located, stake, looked = bool(UK_MARK.search(name)), None, 0
+            for nxt in cells[i + 1:]:
+                if not nxt:
+                    continue
+                if entity_like(nxt) or looked >= 6:
+                    break
+                looked += 1
+                if UK_PLACE.fullmatch(nxt):
+                    located = True
+                elif stake_of(nxt):
+                    stake = stake_of(nxt)
+                    break
+            if not (located and stake):
+                continue
+            abbr = next((a for a in ABBR.findall(cell) if not UK_MARK.fullmatch(a)), None)
+            got = found.setdefault(norm_co(name), {"name": name, "stake": stake})
+            if abbr and not got.get("abbr"):
+                got["abbr"] = abbr
+    return list(found.values())
+
+
+def text_reader(token, *, post=None):
+    """rcp → (대목들, 'ok'|'missing'|'failed'): 정기보고서 감시가 미리 넣어 둔 원문 글자에서 영국 낱말 앞뒤만(/ingest/dart-text-scan, mode windows).
+    토큰이 없으면 None(종속·관계기업 표를 읽지 않는다)."""
+    if not token:
+        return None
+    import json
+    import private_store as ps
+    if post is None:
+        import requests
+        post = requests.post
+    headers = ps._headers(token)
+
+    def read(rcp):
+        try:
+            r = post(f"{ps.WORKER}/ingest/dart-text-scan", data=json.dumps({"mode": "windows", "rcp": rcp, "words": UK_WORDS, "before": TEXT_BEFORE,
+                                                                             "after": TEXT_AFTER, "max": TEXT_MAX}), headers=headers, timeout=60)
+            body = r.json() if getattr(r, "status_code", 0) == 200 else None
+        except Exception:  # noqa: BLE001 — 다음 출자 목록 읽기에 다시
+            body = None
+        if not isinstance(body, dict):
+            return None, "failed"
+        if body.get("status") != "ok":
+            return None, "missing"
+        return [str(x) for x in body.get("segments") or []], "ok"
+    return read
+
+
+def add_table_rows(mine, company, reports, texts, counts):
+    """종속·관계기업 표의 영국 법인을 출자 줄(mine)에 더한다 — 약칭이 출자 현황 본이름과 같으면 그 줄을 정식 이름으로 옮긴다. (읽은 상태, 영국 줄 수)"""
+    subs, src, states = [], None, []
+    for report, rcept, _ in reports:          # 새 보고서 먼저 — 미리 넣은 원문이 없으면 앞 보고서
+        segs, st = texts(rcept)
+        states.append(st)
+        if st == "ok":
+            subs, src = uk_subsidiaries(segs), (report, rcept)
+            break
+    note = "ok" if src else "failed" if "failed" in states else "missing"
+    counts["text" + {"ok": "Ok", "failed": "Failed", "missing": "Missing"}[note]] += 1
+    for x in subs:
+        c = candidate(x["name"])
+        if not c:
+            continue
+        short = f"{norm_co(x['abbr'])} BASE" if x.get("abbr") else None
+        if short and short in mine and c[0] not in mine:
+            _, h = mine.pop(short)
+            mine[c[0]] = (c, {**h, "alias": x["abbr"]})
+            counts["aliasRows"] += 1
+        elif c[0] not in mine:
+            mine[c[0]] = (c, {"company": company, "report": src[0], "rcept": src[1], "raw": x["name"][:120], "stake": x["stake"], "via": "종속·관계기업 표"})
+            counts["subRows"] += 1
+    return note, len(subs)
+
+
+def refresh(previous, corps, dart_key, *, now, get, sleep=time.sleep, texts=None):
+    """출자 목록 다시 읽기. 조회에 실패한 출입처의 기존 출자 줄은 그대로 둔다. (records, checks, counts)
+    texts(rcp)가 있으면 정기보고서 종속·관계기업 표의 영국 법인도 더한다(12-10)."""
     old = {x["id"]: x for x in previous or []}
-    holders, ok, checks, counts = {}, set(), [], {"rows": 0, "uk": 0, "base": 0}
+    holders, ok, checks = {}, set(), []
+    counts = {"rows": 0, "uk": 0, "base": 0, **({"subRows": 0, "aliasRows": 0, "textOk": 0, "textMissing": 0, "textFailed": 0} if texts else {})}
     for company, code in corps:
         try:
             reports = dart_reports(dart_key, code, now.year, get, sleep)
@@ -220,11 +343,13 @@ def refresh(previous, corps, dart_key, *, now, get, sleep=time.sleep):
                 if not c or c[0] in mine:
                     continue
                 mine[c[0]] = (c, holder_of(company, report, rcept, row))
+        table = add_table_rows(mine, company, reports, texts, counts) if texts else None
         counts["rows"] += n
         for key, ((_, name, mode), h) in mine.items():
             counts["uk" if mode == "exact" else "base"] += 1
             holders.setdefault(key, {"name": name, "mode": mode, "holders": []})["holders"].append(h)
-        checks.append({"source": f"DART 출자 현황 {company}", "status": "ok", "reports": [r[0] for r in reports], "rows": n, "candidates": len(mine)})
+        checks.append({"source": f"DART 출자 현황 {company}", "status": "ok", "reports": [r[0] for r in reports], "rows": n, "candidates": len(mine),
+                       **({"text": table[0], "ukRows": table[1]} if table else {})})
     out = {}
     for key, h in holders.items():
         rid = f"inv:{key.replace(' ', '-').lower()}"
@@ -334,7 +459,9 @@ def holders_text(rec):
     hs = rec.get("holders") or []
     def one(h):
         bits = [f"출자 법인 {h['raw']}" if rec.get("mode") == "base" and h.get("raw") else None,
-                f"지분 {h['stake']}%" if h.get("stake") else None, f"장부가액 {h['book']}(보고서 표 단위)" if h.get("book") else None, h.get("report")]
+                f"출자 현황 약칭 {h['alias']}" if h.get("alias") else None,
+                f"지분 {h['stake']}%" if h.get("stake") else None, f"장부가액 {h['book']}(보고서 표 단위)" if h.get("book") else None,
+                f"{h.get('report') or ''} {h['via']}".strip() if h.get("via") else h.get("report")]
         return f"{show(h['company'])}({' · '.join(b for b in bits if b)})"
     return ", ".join(one(h) for h in hs[:3]) + (f" 외 {len(hs) - 3}곳" if len(hs) > 3 else "")
 
@@ -347,7 +474,9 @@ def _stake(h):
 
 
 def managing(rec):
-    """경영참여 목적이거나 지분 50% 이상 — 이 법인의 이사 교체는 출입처 인사로 볼 만하다."""
+    """경영참여 목적이거나 지분 50% 이상 — 이 법인의 이사 교체는 출입처 인사로 볼 만하다(연금 신탁·명의·휴면 법인은 빼고)."""
+    if NOISE_NAME.search(str(rec.get("title") or rec.get("name") or "")):
+        return False
     return any(str(h.get("purpose") or "").startswith("경영") or _stake(h) >= 50 for h in rec.get("holders") or [])
 
 
@@ -452,20 +581,25 @@ def event_text(e):
                else " · 이름 일치로 찾은 법인(같은 법인인지 등기 원문 확인)"))
 
 
-def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.sleep):
-    """registry 문서(doc)에 investees·investeeEvents·investeeChecks·investeeRefreshed를 채운다. 실패는 checks에만."""
+def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.sleep, texts=None):
+    """registry 문서(doc)에 investees·investeeEvents·investeeChecks·investeeRefreshed를 채운다. 실패는 checks에만.
+    texts: text_reader()가 만든 함수(정기보고서 종속·관계기업 표 읽기) — 없으면 출자 현황만."""
     prev = previous or {}
     stamp = now.isoformat(timespec="seconds")
     recs = [dict(x) for x in prev.get("investees") or []]
     checks, counts = [], {}
     refreshed = prev.get("investeeRefreshed")
-    due = (not recs or not refreshed or prev.get("investeeVersion") != VERSION
+    text_ok = prev.get("investeeTextOk")
+    # 종속·관계기업 표를 한 곳도 못 읽었으면(작업자 배포 전·저장소 오류) 다음 실행에 출자 목록을 다시 읽는다 — 엿새를 기다리지 않는다
+    due = (not recs or not refreshed or prev.get("investeeVersion") != VERSION or (texts is not None and text_ok is False)
            or (now - dt.datetime.fromisoformat(refreshed)) >= dt.timedelta(days=REFRESH_DAYS))
     if due and dart_key and get is not None:
-        recs, dchecks, counts = refresh(recs, corps, dart_key, now=now, get=get, sleep=sleep)
+        recs, dchecks, counts = refresh(recs, corps, dart_key, now=now, get=get, sleep=sleep, texts=texts)
         checks += dchecks
         if any(c["status"] == "ok" for c in dchecks):
             refreshed = stamp
+            if texts is not None:
+                text_ok = counts.get("textOk", 0) > 0
     elif due and not dart_key:
         checks.append({"source": "DART 출자 현황", "status": "unset", "error": "DART_API_KEY 없음"})
     events = [dict(x, isNew=False) for x in prev.get("investeeEvents") or []]
@@ -512,8 +646,11 @@ def update(doc, previous, *, client, dart_key, corps, now, get=None, sleep=time.
     for e in events:
         e["text"] = event_text(e)
         e["word"] = press_word(e)
+    via = lambda r, k: any(h.get(k) for h in r.get("holders") or [])  # noqa: E731
     doc.update({"investees": recs, "investeeEvents": events, "investeeChecks": checks, "investeeRefreshed": refreshed, "investeeVersion": VERSION,
+                **({"investeeTextOk": text_ok} if text_ok is not None else {}),
                 "investeeCounts": {"listed": len(recs), "matched": sum(1 for r in recs if r.get("match") == "exact"),
+                                   "tableNames": sum(1 for r in recs if via(r, "via")), "aliasNames": sum(1 for r in recs if via(r, "alias")),
                                    "none": sum(1 for r in recs if r.get("match") == "none"), "ambiguous": sum(1 for r in recs if r.get("match") == "ambiguous"),
                                    "namesake": sum(1 for r in recs if r.get("match") == "namesake"),
                                    "pending": sum(1 for r in recs if r.get("match") is None), "base": sum(1 for r in recs if r.get("mode") == "base"),

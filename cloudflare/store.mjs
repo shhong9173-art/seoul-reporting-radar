@@ -257,6 +257,36 @@ export class RadarStore {
         }
         return { status: 'ok', lines, scanned, baseLines: have.size };
       }
+      // 낱말 앞뒤 대목(12-10): 출자 영국 법인 감시(scripts/uk_investees.py)가 종속·관계기업 표에서 소재지가 영국인 법인 칸을 찾는다 —
+      // 낱말이 나온 곳의 앞 before자·뒤 after자만(겹치면 합쳐) 돌려준다. 본문째 보내지 않는다.
+      case 'darttext.windows': {
+        const rows = this.all('SELECT body FROM dart_text WHERE rcp = ? ORDER BY idx', String(args.rcp));
+        if (!rows.length) return { status: 'missing' };
+        const words = [...new Set((Array.isArray(args.words) ? args.words : []).map(String).filter((w) => w && w.length <= 30))].slice(0, 20);
+        const clamp = (v, lo, hi, d) => Math.min(Math.max(Math.trunc(Number(v)) || d, lo), hi);
+        const before = clamp(args.before, 0, 1500, 300);
+        const after = clamp(args.after, 0, 1500, 150);
+        const max = clamp(args.max, 1, 400, 100);
+        const segments = [];
+        let hits = 0;
+        let truncated = false;
+        for (const { body } of rows) {
+          const spans = [];
+          for (const w of words) for (let i = body.indexOf(w); i >= 0; i = body.indexOf(w, i + w.length)) spans.push([Math.max(0, i - before), Math.min(body.length, i + w.length + after)]);
+          hits += spans.length;
+          spans.sort((a, b) => a[0] - b[0]);
+          const merged = [];
+          for (const [a, b] of spans) {
+            const last = merged[merged.length - 1];
+            if (last && a <= last[1]) last[1] = Math.max(last[1], b); else merged.push([a, b]);
+          }
+          for (const [a, b] of merged) {
+            if (segments.length >= max) { truncated = true; break; }
+            segments.push(body.slice(a, b));
+          }
+        }
+        return { status: 'ok', segments, hits, truncated };
+      }
       // 미리 받아 둔 원문 글자에서 낱말 찾기 — 대목만 돌려준다(본문째 보내지 않는다)
       case 'darttext.search': {
         const rows = this.all('SELECT idx, name, body, hash, created_at FROM dart_text WHERE rcp = ? ORDER BY idx', String(args.rcp));

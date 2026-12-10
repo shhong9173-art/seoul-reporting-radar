@@ -350,6 +350,120 @@ class Update(unittest.TestCase):
         self.assertIn({"source": "DART 출자 현황", "status": "unset", "error": "DART_API_KEY 없음"}, later["investeeChecks"])
 
 
+# 12-10: 정기보고서 종속·관계기업 표(가상 회사) — 표 한 줄이 한 줄인 꼴과 칸마다 줄이 바뀌는 꼴 둘 다
+TABLE_ROWS = "\n".join([
+    "회사명 | 업종 | 소재지 | 지분율 | 비고 |",
+    "Hanbit Motor Europe GmbH (HME) | 마케팅 및 완성차 판매 | 독일 | 100.00% | |",
+    "HANBIT MOTOR UK LIMITED (HBUK) | 완성차 및 부품 판매 | 영국 | 100.00% | |",
+    "HANBIT MOTOR ITALY S.R.L. (HBI) | 〃 | 이탈리아 | 100.00% | |",
+    "DAON MOTOR UK LIMITED (DMUK) | 〃 | 영국 | 100.00% | HME 100.00% |",
+    "Hanbit Engineering Ltd. | 엔지니어링 | 영국 | 70.00 | 70.00 |",
+    "Hanbit Singapore Pte. Ltd. | 싱가포르 | 100.00 |",
+    "HB UK Pension Company Ltd. | 전문서비스업 | 영국 | 100.00 | 100.00 |",
+    "Hanbit Capital Services UK Ltd(*1) | 영국 | 10.00 | 78,865 | 10.00 | 81,035 |",
+    "Hanbit Canada Inc. | 캐나다 | 30.00 |",
+])
+TABLE_CELLS = "\n".join([
+    "otors UK Limited |", "판매 |", "영국 |", "100.00 |",          # 대목 첫 칸은 잘린 이름일 수 있다 — 버린다
+    "종속기업명 |", "주요영업활동 |", "영업소재지 |",
+    "Hanbit Tyre (UK) Ltd |", "타이어 판매 |", "영국 |", "Hanbit Tire America Corp. |", "타이어 판매 |", "미국 |",   # 소재지 표(지분율 없음)
+    "Hanbit Tyre (UK) Ltd |", "영국 |", "〃 |", "100.00 |", "100.00 |",
+    "Shellby Energy UK Ltd |", "전력 케이블 공급계약 |", "2025.01.01 ~ 2027.12.31 |",   # 계약 상대 — 지분율 칸 없음
+    "Hanbit Austria GmbH (HAT) |", "오스트리아 |", "100.00 |", "끝 |",
+])
+
+
+def table_texts(segments=(TABLE_ROWS, TABLE_CELLS), state="ok", calls=None):
+    def read(rcp):
+        if calls is not None:
+            calls.append(rcp)
+        return (list(segments), "ok") if state == "ok" else (None, state)
+    return read
+
+
+class SubsidiaryTables(unittest.TestCase):
+    def test_uk_rows_need_a_uk_place_or_mark_and_a_stake(self):
+        got = {x["name"]: x for x in ui.uk_subsidiaries([TABLE_ROWS, TABLE_CELLS])}
+        self.assertEqual(set(got), {"HANBIT MOTOR UK LIMITED", "DAON MOTOR UK LIMITED", "Hanbit Engineering Ltd", "HB UK Pension Company Ltd",
+                                    "Hanbit Capital Services UK Ltd", "Hanbit Tyre UK Ltd"})
+        self.assertEqual((got["HANBIT MOTOR UK LIMITED"]["abbr"], got["HANBIT MOTOR UK LIMITED"]["stake"]), ("HBUK", "100.00"))
+        self.assertEqual(got["DAON MOTOR UK LIMITED"]["abbr"], "DMUK")                 # 간접 보유(HME 100%)도
+        self.assertEqual(got["Hanbit Engineering Ltd"]["stake"], "70.00")             # 이름에 UK가 없어도 소재지 칸 '영국'
+        self.assertEqual(got["Hanbit Capital Services UK Ltd"]["stake"], "10.00")     # 관계기업
+        self.assertNotIn("abbr", got["Hanbit Tyre UK Ltd"])                           # '(UK)'는 약칭이 아니라 이름
+
+    def test_names_with_uk_in_brackets_tyre_and_singapore(self):
+        self.assertEqual(ui.uk_name("Kumho Tyre (UK) Ltd"), "Kumho Tyre UK Ltd")      # 전에는 'Ltd'만 남았다
+        self.assertIsNone(ui.uk_name("(주)한빛 (Ltd.)"))
+        self.assertIsNone(ui.uk_name("Hanbit Singapore Pte. Ltd."))
+        self.assertEqual(ui.norm_co("Hanbit Tire U.K. Ltd."), ui.norm_co("HANBIT TYRE UK LIMITED"))
+
+    def test_abbreviation_in_the_investment_list_becomes_the_full_uk_name_and_indirect_ones_are_added(self):
+        fake = Fake(dart={("00164788", "2026", "11014"): [dart_row("HBUK", stake="100.0", book="38,214"), dart_row("Hanbit Canada Inc.")]},
+                    search={"HANBIT MOTOR UK LIMITED": [{"title": "HANBIT MOTOR UK LIMITED", "company_number": "01234567", "company_status": "active"}],
+                            "HBUK": [{"title": "HBUK LTD", "company_number": "16000001", "company_status": "active"}]},
+                    profiles={"01234567": {"company_name": "HANBIT MOTOR UK LIMITED", "company_status": "active"}})
+        calls = []
+        doc = ui.update({}, None, client=orw.Client("ch", get=fake, sleep=lambda s: None), dart_key="k", corps=[MOBIS], now=NOW, get=fake,
+                        sleep=lambda s: None, texts=table_texts(calls=calls))
+        recs = {r["id"]: r for r in doc["investees"]}
+        self.assertNotIn("inv:hbuk-base", recs)                                       # 같은 이름 남의 회사(HBUK LTD)를 찾지 않는다
+        rec = recs["inv:hanbit-motor-uk-ltd"]
+        [h] = rec["holders"]
+        self.assertEqual((rec["mode"], rec["match"], rec["number"]), ("exact", "exact", "01234567"))
+        self.assertEqual((h["alias"], h["stake"], h["book"], h.get("via")), ("HBUK", "100.0", "38,214", None))   # 출자 현황 줄(장부가액)을 옮김
+        indirect = recs["inv:daon-motor-uk-ltd"]["holders"][0]
+        self.assertEqual((indirect["via"], indirect["stake"], indirect["report"]), ("종속·관계기업 표", "100.00", "2026 3분기보고서"))
+        self.assertIn("inv:hanbit-tyre-uk-ltd", recs)
+        self.assertNotIn("inv:hanbit-singapore-pte-ltd", recs)
+        self.assertEqual(calls, ["20261114000123"])                                   # 출자 현황과 같은 보고서 원문
+        check = next(c for c in doc["investeeChecks"] if c["source"] == "DART 출자 현황 현대모비스")
+        self.assertEqual((check["text"], check["ukRows"]), ("ok", 6))
+        c = doc["investeeCounts"]
+        self.assertEqual((c["tableNames"], c["aliasNames"], c["aliasRows"], c["subRows"], c["textOk"]), (5, 1, 1, 5, 1))
+        self.assertIs(doc["investeeTextOk"], True)
+        self.assertIn("현대모비스(출자 현황 약칭 HBUK · 지분 100.0%", ui.holders_text(rec))
+        self.assertIn("현대모비스(지분 100.00% · 2026 3분기보고서 종속·관계기업 표)", ui.holders_text(recs["inv:daon-motor-uk-ltd"]))
+
+    def test_pension_trustee_director_changes_stay_minor(self):
+        rec = {"name": "HB UK Pension Company Ltd", "holders": [{"company": "현대모비스", "stake": "100.00", "via": "종속·관계기업 표"}]}
+        self.assertFalse(ui.managing(rec))
+        self.assertTrue(ui.managing({**rec, "name": "HANBIT MOTOR UK LIMITED"}))
+
+    def test_tables_not_readable_yet_reads_the_list_again_next_run(self):
+        fake = Fake(dart={("00164788", "2026", "11014"): [dart_row("HBUK")]})
+        client = orw.Client("ch", get=fake, sleep=lambda s: None)
+        first = ui.update({}, None, client=client, dart_key="k", corps=[MOBIS], now=NOW, get=fake, sleep=lambda s: None,
+                          texts=table_texts(state="failed"))
+        self.assertIs(first["investeeTextOk"], False)
+        self.assertEqual(next(c for c in first["investeeChecks"] if c["source"].startswith("DART 출자 현황"))["text"], "failed")
+        n = len([c for c in fake.calls if c[0] == ui.DART_INV])
+        second = ui.update({}, first, client=client, dart_key="k", corps=[MOBIS], now=NOW + dt.timedelta(hours=3), get=fake, sleep=lambda s: None,
+                           texts=table_texts())
+        self.assertGreater(len([c for c in fake.calls if c[0] == ui.DART_INV]), n)    # 엿새를 기다리지 않고 다시 읽음
+        self.assertIs(second["investeeTextOk"], True)
+        self.assertIn("inv:hanbit-motor-uk-ltd", {r["id"] for r in second["investees"]})
+        # 표를 읽은 뒤에는 엿새 규칙대로
+        third = ui.update({}, second, client=client, dart_key="k", corps=[MOBIS], now=NOW + dt.timedelta(hours=6), get=fake, sleep=lambda s: None,
+                          texts=table_texts())
+        self.assertEqual(third["investeeRefreshed"], second["investeeRefreshed"])
+
+    def test_text_reader_posts_windows_and_reads_states(self):
+        sent = []
+
+        def post(url, data=None, headers=None, timeout=None):
+            sent.append((url, data, headers))
+            body = {"20261114000123": {"status": "ok", "segments": ["a | b"]}, "20261114000999": {"status": "missing"}}.get(__import__("json").loads(data)["rcp"])
+            return R(body) if body else R({}, 500)
+        read = ui.text_reader("t" * 32, post=post)
+        self.assertEqual(read("20261114000123"), (["a | b"], "ok"))
+        self.assertEqual(read("20261114000999"), (None, "missing"))
+        self.assertEqual(read("20261114000555"), (None, "failed"))
+        body = __import__("json").loads(sent[0][1])
+        self.assertEqual((sent[0][0].endswith("/ingest/dart-text-scan"), body["mode"], body["words"][0]), (True, "windows", "영국"))
+        self.assertIsNone(ui.text_reader(""))
+
+
 class Registry(unittest.TestCase):
     def test_missing_companies_house_key_keeps_previous_investees(self):
         prev = {"investees": [{"id": "inv:x"}], "investeeEvents": [{"id": "chinv:1:a"}], "investeeRefreshed": "2026-12-01T06:00:00+09:00"}
