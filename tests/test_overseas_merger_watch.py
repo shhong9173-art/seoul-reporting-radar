@@ -358,6 +358,31 @@ class Ftc(unittest.TestCase):
         self.assertEqual((c5["read"], c5["lastDoc"], c5["lastPub"], c5.get("span")), (0, "2026-25500", "2026-12-07", None))
 
 
+class FtcGraphicNotice(unittest.TestCase):
+    def test_notice_whose_table_is_an_image_is_noted_not_failed_every_run_12_10(self):
+        # 2026-05-14 게재 고시(2026-09704)는 연방관보 공식판에 표가 그림으로만 — 매 실행 '거래 줄 0'으로 원천 일부 실패가 났다
+        april = {"document_number": "2026-09704", "publication_date": "2026-05-14", "title": FR_DOCS[0]["title"],
+                 "html_url": "https://www.federalregister.gov/documents/2026/05/14/2026-09704/granting",
+                 "raw_text_url": "https://www.federalregister.gov/documents/full_text/text/2026/05/14/2026-09704.txt"}
+        pic = ("Early Terminations Granted\nApril 1, 2026 Through April 30, 2016\n"
+               "[GRAPHIC] [TIFF OMITTED] TN14MY26.014\n[GRAPHIC] [TIFF OMITTED] TN14MY26.015\nFOR FURTHER INFORMATION CONTACT: x\n")
+        get, _ = fake(fr_docs=FR_DOCS + [april], fr_texts={"2026-23714": OCT, "2026-09704": pic})
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        ftc = doc["checks"][4]
+        self.assertEqual((ftc["status"], ftc.get("error"), ftc["graphic"], ftc["read"]), ("ok", None, ["2026-09704"], 1))
+        self.assertIn("2026-09704", doc["seen"]["ftc"])
+        # 다음 실행은 다시 열지 않고 그림 고시로 계속 적는다
+        get2, calls2 = fake(fr_docs=FR_DOCS + [april], fr_texts={"2026-23714": OCT, "2026-09704": pic})
+        doc2 = w.run(NOW + dt.timedelta(hours=6), doc, get=get2, sleep=lambda s: None)
+        self.assertEqual((doc2["checks"][4]["status"], doc2["checks"][4]["graphic"]), ("ok", ["2026-09704"]))
+        self.assertFalse(any("2026-09704" in u for u in calls2))
+        # 글자도 그림도 없는 본문은 그대로 실패(다음 실행에 다시)
+        get3, _ = fake(fr_docs=FR_DOCS + [april], fr_texts={"2026-23714": OCT, "2026-09704": "꼴이 바뀐 본문\n"})
+        doc3 = w.run(NOW, None, get=get3, sleep=lambda s: None)
+        self.assertEqual(doc3["checks"][4]["status"], "partial")
+        self.assertNotIn("2026-09704", doc3["seen"]["ftc"])
+
+
 class FtcPublicInspection(unittest.TestCase):
     def test_public_inspection_notice_is_read_the_night_before(self):
         # 12-08: 글로벌이코노믹이 관보 게재(20:00 KST) 전 17:13 KST에 조기 종결 기사를 썼다 — 전날 22:45 KST 사전 공개본

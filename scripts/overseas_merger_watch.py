@@ -87,6 +87,10 @@ FTC_TITLE = re.compile(r"Early\s+Termination\s+of\s+the\s+Waiting\s+Period", re.
 ET_LINE = re.compile(r"^\s*(\d{8})[.\s]*?\s+G\s+(\S.*?)\s*$")
 MDY_LINE = re.compile(r"^\s*(\d{2})/(\d{2})/(20\d{2})\s*$")
 ET_RANGE = re.compile(r"(\d{2})/(\d{2})/(20\d{2})\s+through\s+(\d{2})/(\d{2})/(20\d{2})", re.I)
+# 12-10: 2026-05-14 게재 고시(2026-09704, 2026년 4월 조기 종결분)는 연방관보 공식판에 표가 그림으로만 실렸다(XML의 GPH — 글자판에는
+# '[GRAPHIC] [TIFF OMITTED]'). 거래 줄을 읽을 수 없어 매 실행 '거래 줄 0'으로 원천 일부 실패(12-08 13:41부터 6회 연속)가 났다 —
+# 그림 고시는 읽은 것으로 넘기고 '표가 그림이라 못 읽은 고시'로 따로 적는다(그 달 조기 종결은 미확인 — 원문 PDF로만).
+GRAPHIC = re.compile(r"\[GRAPHIC\]|TIFF\s+OMITTED|<GPH\b", re.I)
 ET_STOP = re.compile(r"^\s*(?:FOR FURTHER|By direction|\[FR Doc|BILLING CODE|Billing Code|SUPPLEMENTARY|Federal Trade Commission\s*$|\[\[Page)", re.I)
 SOURCES = (
     # (열쇠, 나라, 기관, 목록 주소)
@@ -409,6 +413,7 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
     check["pi"] = len(pi_docs)
     first = not seen_all.get("ftc")           # 고시를 하나도 못 읽은 실행(12-08 첫 실행 — 거래 줄 0) 뒤에도 첫 실행으로 센다
     seen = set(seen_all.get("ftc") or [])
+    graphic = set(seen_all.get("ftcGraphic") or [])
     check["listed"] = len(docs)
     errors = []
     for d in [x for x in docs if x["document_number"] not in seen][:FTC_DOCS]:
@@ -416,6 +421,10 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
         body, err = trw.get_text(d.get("raw_text_url") or d.get("html_url"), get=get, headers={"User-Agent": trw.UA, "Accept": "text/plain,text/html"})
         text = trw.text_lines(body) if body else ""
         rows = et_rows(text)
+        if not rows and body and GRAPHIC.search(body):
+            seen.add(d["document_number"])          # 표가 그림 — 다시 받아도 글자가 없다(미확인으로 따로 적음)
+            graphic.add(d["document_number"])
+            continue
         if not rows:
             errors.append(err or "거래 줄 0")
             continue
@@ -472,6 +481,9 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
         check.update(prev_last)
         seen_all["ftcLast"] = prev_last
     seen_all["ftc"] = sorted(seen)[-SEEN_MAX:]
+    seen_all["ftcGraphic"] = sorted(graphic)[-SEEN_MAX:]
+    if graphic:
+        check["graphic"] = sorted(graphic)[-6:]
     return check
 
 
