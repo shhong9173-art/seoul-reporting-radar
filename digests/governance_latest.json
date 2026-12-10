@@ -1,6 +1,6 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-10T07:41:35+09:00",
+ "generatedAt": "2026-12-10T19:52:24+09:00",
  "windowStart": "2026-11-10",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
@@ -311,8 +311,8 @@
    "company": "동국제강",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 10,
-   "rowsInWindow": 0
+   "rowsReturned": 11,
+   "rowsInWindow": 1
   },
   {
    "company": "동국제강",
@@ -332,7 +332,7 @@
    "company": "동국씨엠",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 11,
+   "rowsReturned": 9,
    "rowsInWindow": 0
   },
   {
@@ -543,7 +543,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 14,
-   "rowsInWindow": 0
+   "rowsInWindow": 1
   },
   {
    "company": "SK이노베이션",
@@ -647,7 +647,7 @@
    "company": "동성케미칼",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 28,
+   "rowsReturned": 27,
    "rowsInWindow": 0
   },
   {
@@ -726,7 +726,7 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 30,
+ "count": 32,
  "items": [
   {
    "company": "영풍",
@@ -1079,6 +1079,38 @@
    ],
    "routine": false,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000118"
+  },
+  {
+   "company": "동국제강",
+   "team": "철강·비철",
+   "kind": "임원·주요주주",
+   "date": "2026-12-10",
+   "receiptNo": "20261210000491",
+   "reporter": "김두연",
+   "role": "비등기임원 이사",
+   "shares": 453.0,
+   "sharesChange": 453.0,
+   "ratio": 0.0,
+   "ratioChange": 0.0,
+   "tags": [],
+   "routine": true,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261210000491"
+  },
+  {
+   "company": "SK이노베이션",
+   "team": "전력·에너지",
+   "kind": "임원·주요주주",
+   "date": "2026-12-10",
+   "receiptNo": "20261210000143",
+   "reporter": "류진숙",
+   "role": "비등기임원 에너지/화학/환경위원회 PMO",
+   "shares": 66.0,
+   "sharesChange": 66.0,
+   "ratio": 0.0,
+   "ratioChange": 0.0,
+   "tags": [],
+   "routine": true,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261210000143"
   },
   {
    "company": "한국타이어앤테크놀로지",
