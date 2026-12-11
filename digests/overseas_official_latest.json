@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T08:13:36+09:00",
+  "generatedAt": "2026-12-11T21:04:38+09:00",
   "lookbackDays": 30,
   "windowStart": "2026-11-11",
   "scope": "US Federal Register 8개 검색 + EU TED 8개 검색. 회사명 검색 결과만 검토하며 주·카운티 인허가 및 EPA 시설별 환경허가는 별도 확인 필요",
@@ -33,9 +33,9 @@
       "provider": "US Federal Register",
       "query": "Korea Zinc",
       "status": "checked",
-      "returned": 1,
+      "returned": 2,
       "matched": 0,
-      "unverified": 1
+      "unverified": 2
     },
     {
       "provider": "EU TED",
@@ -135,6 +135,21 @@
     }
   ],
   "documents": [
+    {
+      "source": "US Federal Register",
+      "sourceType": "federal_notice",
+      "sourceId": "2026-25147",
+      "published": "2026-12-11",
+      "companiesMentioned": [],
+      "companySearchTerm": "Korea Zinc",
+      "nameVerified": false,
+      "title": "Certain Steel Nails From the Republic of Korea, Malaysia, the Sultanate of Oman, Taiwan, and the Socialist Republic of Vietnam: Continuation of Antidumping Duty Orders",
+      "abstract": "As a result of the determinations by the U.S. Department of Commerce (Commerce) and the U.S. International Trade Commission (ITC) that revocation of the antidumping duty (AD) orders on certain steel nails (nails) from the Republic of Korea (Korea), Malaysia, the Sultanate of Oman (Oman), Taiwan, and the Socialist Republic of Vietnam (Vietnam) would",
+      "sourceUrl": "https://www.federalregister.gov/documents/2026/12/11/2026-25147/certain-steel-nails-from-the-republic-of-korea-malaysia-the-sultanate-of-oman-taiwan-and-the",
+      "evidence": "연방 고시 검색 색인 일치: 기업명·사건 관계를 원문에서 확인하지 못함",
+      "notProven": "지역 공장허가 취득·회사 사업 확정·직접 수주 여부 미확인",
+      "exclusiveStatus": "공개 문서 취재 단서·단독 미확정"
+    },
     {
       "source": "US Federal Register",
       "sourceType": "federal_notice",
@@ -262,7 +277,7 @@
     }
   ],
   "matchedCount": 2,
-  "unverifiedSearchMatches": 6,
+  "unverifiedSearchMatches": 7,
   "sourceErrors": 0,
   "scoopConfirmed": 0
 }
