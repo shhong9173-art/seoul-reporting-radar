@@ -823,6 +823,127 @@ def make_events(page, added, removed, changed, stamp, src, day, terms=None, date
     return out
 
 
+# 12-11: 본사 뉴스룸 공식 RSS(page.feed='rss') — 한국 언급과 인사 낱말이 함께 있는 보도자료만 올린다(기자 승인 '전부 업데이트' ④ 본사 인사 발표 감시).
+# 12-11 탐침(#1613): GM 옛 미디어 RSS·르노그룹 미디어 /feed/는 robots가 막고, BMW 프레스클럽 /{지역}/rss는 HTML이 왔다 —
+# BMW는 프레스클럽 안내 화면에 적힌 공식 RSS 주소(pressclub/p/…/rss.html)를 쓴다. 메르세데스-벤츠·폭스바겐·혼다 본사는 공식 RSS를 찾지 못했다.
+FEED_HEADERS = {**page_watch.HEADERS, "Accept": "application/rss+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.5"}
+KOREA_WORD = re.compile(r"\bkorea|\bkorean\b|\bseoul\b|corée|coréen|südkorea|코리아|한국", re.I)
+PEOPLE_WORD = re.compile(r"\bappoint\w*|\bnamed\b|\bnames\b|\bnominat\w*|\bsucceed\w*|\bsuccessor\b|\btakes? over\b|\bpersonnel\b|"
+                         r"\b(?:management|leadership|executive|organi[sz]ational) changes?\b|\bnew (?:ceo|president|head|managing director|chief)\b|"
+                         r"ernannt|personalie|übernimmt|\bnommée?\b|\bnomination\b|인사|선임|임명|부임", re.I)
+FEED_KEEP = 400                              # 본 보도자료 열쇠를 이만큼 기억(다시 올리지 않게)
+# 12-11: BMW는 프레스클럽(press.bmwgroup.com)이 새 뉴스룸(newsroom.bmwgroup.com)으로 넘어가 옛 RSS가 화면(HTML)으로 바뀌었다 — 새 뉴스룸은
+# RSS가 없고 robots.txt가 사이트맵(global·emea·apac·americas)을 알려 준다(Crawl-delay 5). feed='sitemap'이면 사이트맵의 새 보도자료 주소(최근 14일)를
+# 한 실행 ARTICLE_MAX개까지 열어 본문에서 인사 낱말 앞뒤 300자 안에 한국 언급이 있는 것만 올린다(B).
+ARTICLE_MAX = 6
+SKIP_SEG = {"media-library", "media", "photos", "photo", "videos", "video", "downloads", "download", "press-kits", "press-kit"}
+PEOPLE_STRICT = re.compile(r"\bappoint\w*|\bsucceed\w*|\bsuccessor\b|\btakes? over (?:as|the|from)\b|\bpersonnel\b|"
+                           r"\b(?:management|leadership|executive|board) changes?\b|\bnew (?:ceo|president|head|managing director|chief executive)\b|"
+                           r"\bnamed (?:as )?(?:the )?(?:new )?(?:ceo|president|head|managing director|chief)\b|ernannt|personalie|übernimmt die leitung|"
+                           r"\bnommée?\b|신임\s*(?:대표|사장|CEO|본부장|법인장)|선임(?:했|됐|한|된|하기로)|임명(?:했|됐|한|된)|부임|인사 발령|임원 인사", re.I)
+
+
+def feed_items(raw):
+    """RSS(item)·Atom(entry) → [{id, title, link, date, text}]. RSS가 아니면(HTML 등) None."""
+    import email.utils
+    import xml.etree.ElementTree as ET
+    if not raw or len(raw) > 5_000_000:
+        return None
+    try:
+        root = ET.fromstring(raw.encode("utf-8") if isinstance(raw, str) else raw)
+    except ET.ParseError:
+        return None
+    if root.tag.rsplit("}", 1)[-1].lower() not in ("rss", "feed", "rdf"):    # 잘 짜인 HTML도 XML로 읽힐 수 있다 — 뿌리가 RSS·Atom이어야
+        return None
+    atom = "{http://www.w3.org/2005/Atom}"
+    out = []
+    for it in list(root.iter("item")) + list(root.iter(f"{atom}entry")):
+        def tx(*names):
+            for n in names:
+                el = it.find(n)
+                if el is not None and (el.text or "").strip():
+                    return re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", el.text))).strip()
+            return ""
+        link = tx("link")
+        if not link:
+            el = it.find(f"{atom}link")
+            link = el.get("href", "") if el is not None else ""
+        raw_date, day = tx("pubDate", f"{atom}updated", f"{atom}published"), None
+        if raw_date:
+            try:
+                day = email.utils.parsedate_to_datetime(raw_date).astimezone(KST).date().isoformat()
+            except (TypeError, ValueError, IndexError):
+                day = _date(raw_date)
+        title = tx("title", f"{atom}title")
+        out.append({"id": tx("guid", f"{atom}id") or link or title, "title": title, "link": link, "date": day,
+                    "text": tx("description", f"{atom}summary")[:2000]})
+    return [x for x in out if x["id"]]
+
+
+def sitemap_urls(raw, prefix):
+    """사이트맵(urlset) → [(주소, 게시·수정일)] — 경로가 prefix로 시작하는 보도자료만(미디어·내려받기 경로·첫 화면 뺌). urlset이 아니면 None."""
+    import xml.etree.ElementTree as ET
+    if not raw or len(raw) > 8_000_000:
+        return None
+    try:
+        root = ET.fromstring(raw.encode("utf-8") if isinstance(raw, str) else raw)
+    except ET.ParseError:
+        return None
+    if root.tag.rsplit("}", 1)[-1] != "urlset":
+        return None
+    ns = root.tag[:-len("urlset")]
+    out = []
+    for u in root.iter(f"{ns}url"):
+        loc = (u.findtext(f"{ns}loc") or "").strip()
+        path = urlparse(loc).path
+        segs = [x for x in path.strip("/").split("/") if x]
+        if not loc or not path.startswith(prefix) or path.rstrip("/") == prefix.rstrip("/") or any(x in SKIP_SEG for x in segs):
+            continue
+        out.append((loc, _date(u.findtext(f"{ns}lastmod"))))
+    return out
+
+
+def article_text(raw):
+    """보도자료 화면 → (제목, 본문 글). 제목은 og:title, 없으면 <title>."""
+    raw = raw if isinstance(raw, str) else (raw or b"").decode("utf-8", "replace")
+    m = re.search(r"<meta[^>]+property=[\"']og:title[\"'][^>]+content=[\"']([^\"']+)", raw, re.I) or re.search(r"<title[^>]*>(.*?)</title>", raw, re.I | re.S)
+    title = re.sub(r"\s+", " ", htmllib.unescape(m.group(1))).strip() if m else ""
+    body = re.sub(r"(?is)<(script|style|noscript|svg|nav|footer|header)\b[^>]*>.*?</\1\s*>", " ", raw)
+    return title[:200], re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", body))).strip()[:60000]
+
+
+def korea_personnel(title, text):
+    """인사 낱말 앞뒤 300자 안에 한국 언급 → (낱말, 대목) 또는 None."""
+    blob = f"{title} . {text}"
+    for m in PEOPLE_STRICT.finditer(blob):
+        win = blob[max(0, m.start() - 300): m.end() + 300]
+        if KOREA_WORD.search(win):
+            return m.group(0), re.sub(r"\s+", " ", win).strip()
+    return None
+
+
+def feed_events(page, items, seen, first, stamp, recent_from):
+    """처음 보는 보도자료 가운데 한국 언급 + 인사 낱말 → 이벤트(B). 첫 확인은 기준선 — 14일 안 보도자료만."""
+    out = []
+    for it in items:
+        blob = f"{it['title']} {it['text']}"
+        if it["id"] in seen or not (KOREA_WORD.search(blob) and PEOPLE_WORD.search(blob)):
+            continue
+        if first and not (it["date"] and it["date"] >= recent_from):
+            continue
+        words = []
+        for m in PEOPLE_WORD.finditer(blob):
+            if m.group(0).lower() not in words:
+                words.append(m.group(0).lower())
+        h = hashlib.sha1(f"{page['id']}|{it['id']}".encode()).hexdigest()[:10]
+        out.append({"id": f"ldr:{page['id']}:{h}", "kind": "release", "name": it["title"][:160], "title": "본사 보도자료",
+                    "text": f"{page['label']} 보도자료({it['date'] or '날짜 미상'}): 「{it['title'][:160]}」 — 한국 언급·인사 낱말({', '.join(words[:3])})",
+                    "tier": "B", "top": False, "pageId": page["id"], "company": page.get("company"), "label": page["label"],
+                    "url": it["link"] or page["url"], "press": list(page.get("press") or []), "detectedAt": stamp, "source": "feed",
+                    "published": it["date"], "terms": ["대표", "선임"], "either": ["대표", "사장", "선임", "교체", "인사", "부임"]})
+    return out
+
+
 def robots_parser(get, url):
     """(파서 또는 'allow-all' 또는 None, 오류). robots.txt 4xx는 없음 = 허용(RFC 9309), 5xx·연결 실패는 이번 실행 건너뜀."""
     p = urlparse(url)
@@ -963,7 +1084,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                 have.add(e["id"])
 
     for p in pages:
-        rec = {k: p[k] for k in ("id", "company", "label", "url", "press") if p.get(k)}
+        rec = {k: p[k] for k in ("id", "company", "label", "url", "press", "feed") if p.get(k)}
         rec["checkedAt"] = stamp
         old = prev_pages.get(p["id"]) or {}
 
@@ -987,6 +1108,82 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             continue
         if not robots_allows(rp, fetch_url):
             keep_old(status="failed", error="robots.txt가 막음 — 읽지 않음")
+            continue
+        if p.get("feed") == "sitemap":     # 12-11: 본사 뉴스룸 사이트맵 — 새 보도자료 주소를 열어 본문에서 한국 + 인사
+            if not robots_allows(rp, p["sitemap"]):
+                keep_old(status="failed", error="robots.txt가 사이트맵을 막음 — 읽지 않음")
+                continue
+            delay = max(PAUSE, (rp.crawl_delay("*") or 0) if not isinstance(rp, str) else 0)
+            try:
+                r = get(p["sitemap"], headers=FEED_HEADERS, timeout=90)
+                code, raw = getattr(r, "status_code", 0), getattr(r, "content", None) or getattr(r, "text", "")
+            except Exception as e:  # noqa: BLE001
+                code, raw = None, type(e).__name__
+            urls = sitemap_urls(raw, p.get("prefix") or "/") if code == 200 else None
+            if urls is None:
+                rec.update(status="failed", error=f"사이트맵 HTTP {code}" if code != 200 else "사이트맵(urlset) 아님 — 미확인", seen=old.get("seen") or [], count=0)
+                out_pages.append(rec)
+                continue
+            seen = list(old.get("seen") or [])
+            have_seen = set(seen)
+            todo = sorted([(u, d) for u, d in urls if u not in have_seen and d and d >= recent_from], key=lambda x: x[1], reverse=True)
+            new, done, bad = [], [], 0
+            for loc, day in todo[:ARTICLE_MAX]:
+                if not robots_allows(rp, loc):
+                    done.append(loc)
+                    continue
+                sleep(delay)
+                try:
+                    a = get(loc, headers=page_watch.HEADERS, timeout=60)
+                except Exception:  # noqa: BLE001
+                    bad += 1
+                    continue
+                if getattr(a, "status_code", 0) != 200:
+                    bad += 1
+                    continue
+                done.append(loc)
+                title, text = article_text(getattr(a, "text", "") or "")
+                hit = korea_personnel(title, text)
+                if hit:
+                    h = hashlib.sha1(f"{p['id']}|{loc}".encode()).hexdigest()[:10]
+                    new.append({"id": f"ldr:{p['id']}:{h}", "kind": "release", "name": (title or loc)[:160], "title": "본사 보도자료",
+                                "text": f"{p['label']} 보도자료({day}): 「{(title or loc)[:160]}」 — 인사 낱말 '{hit[0]}' 둘레에 한국 언급: «{hit[1][:240]}»",
+                                "tier": "B", "top": False, "pageId": p["id"], "company": p.get("company"), "label": p["label"], "url": loc,
+                                "press": list(p.get("press") or []), "detectedAt": stamp, "source": "sitemap", "published": day,
+                                "terms": ["대표", "선임"], "either": ["대표", "사장", "선임", "교체", "인사", "부임"]})
+            add(new)
+            seen += [u for u in done if u not in have_seen]
+            days = sorted(d for _, d in urls if d)
+            rec.update(status="ok" if not bad else "partial", seen=seen[-FEED_KEEP:], count=0, found=len(urls), lastOk=stamp,
+                       fp=fingerprint({u: 1 for u, _ in urls}),
+                       diag={"feed": "sitemap", "items": len(urls), "latest": days[-1] if days else None, "read": len(done), "matched": len(new),
+                             "new": len(new), "pending": max(0, len(todo) - ARTICLE_MAX), "failedReads": bad},
+                       **({"note": f"보도자료 화면 {bad}개 못 읽음 — 다음 실행에 다시(미확인)"} if bad else {}))
+            out_pages.append(rec)
+            continue
+        if p.get("feed"):            # 12-11: 본사 뉴스룸 RSS — 사람 명단이 아니라 처음 보는 보도자료
+            try:
+                r = get(p["url"], headers=FEED_HEADERS, timeout=60)
+                code, raw = getattr(r, "status_code", 0), getattr(r, "content", None) or getattr(r, "text", "")
+            except Exception as e:  # noqa: BLE001
+                code, raw = None, f"{type(e).__name__}"
+            sleep(PAUSE)
+            items = feed_items(raw) if code == 200 else None
+            if items is None:
+                rec.update(status="failed", error=f"HTTP {code}" if code != 200 else "RSS 아님(HTML 등) — 미확인", seen=old.get("seen") or [], count=0)
+                out_pages.append(rec)
+                continue
+            seen = list(old.get("seen") or [])
+            new = feed_events(p, items, set(seen), not seen, stamp, recent_from)
+            add(new)
+            seen += [it["id"] for it in items if it["id"] not in set(seen)]
+            days = sorted(it["date"] for it in items if it["date"])
+            rec.update(status="ok", seen=seen[-FEED_KEEP:], count=0, found=len(items), lastOk=stamp, fp=fingerprint({it["id"]: 1 for it in items}),
+                       diag={"feed": p["feed"], "items": len(items), "matched": sum(1 for it in items if KOREA_WORD.search(f"{it['title']} {it['text']}")
+                                                                                      and PEOPLE_WORD.search(f"{it['title']} {it['text']}")),
+                             "new": len(new), "latest": days[-1] if days else None},
+                       baseline={"source": "없음(첫 확인 — 14일 안 보도자료만)" if not old.get("seen") else "직전 확인까지 본 보도자료", "date": None, "count": len(old.get("seen") or [])})
+            out_pages.append(rec)
             continue
         if reg:
             res = registry_fetch(p, get=get, today=now.date().isoformat(), sleep=sleep)
@@ -1075,7 +1272,8 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                       "이름 수가 절반 아래로 줄거나 대부분이 한꺼번에 바뀌면 꼴 바뀜으로 보고, 3회 연속 같을 때만 받아들인다.",
                       "상업 등기에서 빠진 이름의 끝난 날이 90일보다, 새 이름의 선임일·등기일이 180일보다 오래되면 옛 기록 정리로 보고 참고(C)로 둔다.",
                       "회사 화면과 등기가 짝인 법인은 변화가 한쪽에만 있으면 '한쪽만 바뀜'으로 적는다 — 등기만 바뀌면 회사 발표·화면 수정 전일 수 있고, "
-                      "회사 화면만 바뀌면 등기가 늦게 반영되는 것이 보통이다."]}
+                      "회사 화면만 바뀌면 등기가 늦게 반영되는 것이 보통이다.",
+                      "본사 뉴스룸 RSS는 제목·요약에 한국 언급과 인사 낱말이 함께 있는 보도자료만 올린다(B) — 한국 법인 인사인지·발령일은 원문·회사 확인."]}
 
 
 def page_line(p):
@@ -1083,6 +1281,12 @@ def page_line(p):
     d = p.get("diag") or {}
     b = p.get("baseline") or {}
     moved = f" → {p['finalUrl']}" if p.get("status") != "ok" and p.get("finalUrl") else ""   # 회사 공개 주소(이름 아님)
+    if p.get("feed"):                 # 본사 뉴스룸 RSS·사이트맵 — 건수·날짜만(보도자료 제목·주소는 찍지 않는다)
+        return (f"{p['id']} {p.get('status')}{'(' + p['error'] + ')' if p.get('error') else ''}{'(' + p['note'] + ')' if p.get('note') else ''}"
+                f" · 보도자료 {d.get('items', 0)}(최근 {d.get('latest')})"
+                + (f" · 이번에 연 화면 {d.get('read', 0)}(남은 {d.get('pending', 0)}·실패 {d.get('failedReads', 0)})" if d.get("feed") == "sitemap" else "")
+                + f" · 한국·인사 {d.get('matched', 0)} · 새로 올림 {d.get('new', 0)} · 지문 {p.get('fp', '-')}"
+                + (f" · 기준 {b.get('source')} {b.get('count', 0)}건" if b else ""))
     return (f"{p['id']} {p.get('status')}{'(' + p['error'] + ')' if p.get('error') else ''}{'(' + p['note'] + ')' if p.get('note') else ''}{moved}"
             f" · 이번에 읽은 이름 {p.get('found', 0)}(대표급 {p.get('top', 0)}) · 지문 {p.get('fp', '-')}"
             + (f" · 등기 {d.get('registry')} 구성원 {d.get('members')}"

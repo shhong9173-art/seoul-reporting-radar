@@ -2584,7 +2584,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   // 그 법인을 부르는 이름(press[0] — 크레이튼·아크에너지·두산스코다파워 등)이 주어, 다른 표기만 aka(출입처 이름은 넣지 않는다 — 12월 인사철
   // 「DL케미칼 대표 교체」 같은 모회사 인사 기사가 자회사 대표 바뀜을 '관련 보도 있음'으로 덮지 않게). 기사 제목은 「CJ슈완스 대표 대행에 …」처럼
   // 법인 이름 + 대표·CEO(대표급) / 선임·임원(그 밖)
-  const LDR = { added: '경영진 새 이름', removed: '경영진 빠진 이름', changed: '경영진 직함 바뀜', recent: '경영진 최근 선임' };
+  const LDR = { added: '경영진 새 이름', removed: '경영진 빠진 이름', changed: '경영진 직함 바뀜', recent: '경영진 최근 선임', release: '본사 인사 보도자료' };
   for (const e of docs['leadership-watch']?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
     const press = (e.press ?? []).filter(Boolean);

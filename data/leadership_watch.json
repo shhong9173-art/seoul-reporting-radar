@@ -1,5 +1,5 @@
 {
-  "note": "출입처 해외 법인·자회사의 공식 경영진(리더십·이사회) 페이지 — 12-10 새 감시(scripts/leadership_watch.py). 이름·직함이 바뀌면 인사 변화 후보로 올린다(공식 인사 발표 아님 — 발령일·사유는 회사 확인). 주소는 12-10 검색·열람으로 확인한 공식 누리집만 넣는다. company는 기자 출입처(AGENTS.md) 이름, label은 화면에 보일 이름. active=false면 읽지 않는다. stop은 이름으로 오인하기 쉬운 그 사이트의 낱말(선택). press는 국내 기사가 그 법인을 부르는 이름(보도 대조용 — 첫 이름이 질의 주어, 나머지와 출입처 이름은 다른 표기). 12-10 2단계 첫 실행: Q ENERGY 주소가 our-executive-team → our-management-team으로 넘어감(같은 10명), Superior Essex /about/leadership-team은 첫 화면으로 넘어감 — 검색 색인의 /leadership으로 바꿔 본다. minor='C'면 대표급이 아닌 변화는 참고(C)로 — 직원 전체가 실린 팀 페이지(OCI Energy 54명). 12-10: registry(cz-ares·sk-rpo)와 ico가 있으면 공식 상업 등기 API(체코 ARES 공공 등기·슬로바키아 RPO)의 법정 기관 구성원·선임일을 읽는다(url은 사람이 여는 등기 화면, IČO는 회사 연례 보고서·정부 결정문·등기 화면으로 확인). 12-11: pair는 짝 페이지 id(회사 화면 ↔ 상업 등기 — 한쪽에만 적어도 양쪽으로 본다). 짝이 있으면 등기 변화와 회사 화면의 대표급 변화에 '짝 쪽에도 있는지'를 붙이고(한쪽만 바뀌면 표시), 매 실행 두 명단을 대조한다(등기 구성원 가운데 화면에 없는 이름·화면 대표급 가운데 등기에 없는 이름). 12-11: 두산스코다파워(IČO 49193864 — 회사 2025 연결 연례 보고서, 프라하 상장 a.s.)의 상업 등기 추가(이사회·감사회·지배인 — 12-11 탐침 #1613으로 ARES 응답 확인), 회사 이사회 화면과 짝. 현대제철 슬로바키아 RPO 등기 이사 7명은 12-11 탐침에서 법원 상업 등기(ORSR) 현재 발췌와 수·선임일이 같았다(지금 유효한 기록). 12-11: registry='pl-krs'면 폴란드 법원 등기(KRS 법무부 공개 API, ico 칸에 KRS 번호 — HL만도 폴란드 0000388973은 법원 공고 MSiG·등기 정보 사이트, LS EV 폴란드 0000702704는 LEI 등록의 등기 번호로 확인하고 12-11 탐침에서 API 회사명이 같음을 봤다)의 이사회·감사회·지배인. 이름은 API가 가린다(첫 글자) — 날짜는 선임일이 아니라 등기 기록일. url은 현재 발췌 API(JSON).",
+  "note": "출입처 해외 법인·자회사의 공식 경영진(리더십·이사회) 페이지 — 12-10 새 감시(scripts/leadership_watch.py). 이름·직함이 바뀌면 인사 변화 후보로 올린다(공식 인사 발표 아님 — 발령일·사유는 회사 확인). 주소는 12-10 검색·열람으로 확인한 공식 누리집만 넣는다. company는 기자 출입처(AGENTS.md) 이름, label은 화면에 보일 이름. active=false면 읽지 않는다. stop은 이름으로 오인하기 쉬운 그 사이트의 낱말(선택). press는 국내 기사가 그 법인을 부르는 이름(보도 대조용 — 첫 이름이 질의 주어, 나머지와 출입처 이름은 다른 표기). 12-10 2단계 첫 실행: Q ENERGY 주소가 our-executive-team → our-management-team으로 넘어감(같은 10명), Superior Essex /about/leadership-team은 첫 화면으로 넘어감 — 검색 색인의 /leadership으로 바꿔 본다. minor='C'면 대표급이 아닌 변화는 참고(C)로 — 직원 전체가 실린 팀 페이지(OCI Energy 54명). 12-10: registry(cz-ares·sk-rpo)와 ico가 있으면 공식 상업 등기 API(체코 ARES 공공 등기·슬로바키아 RPO)의 법정 기관 구성원·선임일을 읽는다(url은 사람이 여는 등기 화면, IČO는 회사 연례 보고서·정부 결정문·등기 화면으로 확인). 12-11: pair는 짝 페이지 id(회사 화면 ↔ 상업 등기 — 한쪽에만 적어도 양쪽으로 본다). 짝이 있으면 등기 변화와 회사 화면의 대표급 변화에 '짝 쪽에도 있는지'를 붙이고(한쪽만 바뀌면 표시), 매 실행 두 명단을 대조한다(등기 구성원 가운데 화면에 없는 이름·화면 대표급 가운데 등기에 없는 이름). 12-11: 두산스코다파워(IČO 49193864 — 회사 2025 연결 연례 보고서, 프라하 상장 a.s.)의 상업 등기 추가(이사회·감사회·지배인 — 12-11 탐침 #1613으로 ARES 응답 확인), 회사 이사회 화면과 짝. 현대제철 슬로바키아 RPO 등기 이사 7명은 12-11 탐침에서 법원 상업 등기(ORSR) 현재 발췌와 수·선임일이 같았다(지금 유효한 기록). 12-11: registry='pl-krs'면 폴란드 법원 등기(KRS 법무부 공개 API, ico 칸에 KRS 번호 — HL만도 폴란드 0000388973은 법원 공고 MSiG·등기 정보 사이트, LS EV 폴란드 0000702704는 LEI 등록의 등기 번호로 확인하고 12-11 탐침에서 API 회사명이 같음을 봤다)의 이사회·감사회·지배인. 이름은 API가 가린다(첫 글자) — 날짜는 선임일이 아니라 등기 기록일. url은 현재 발췌 API(JSON). 12-11: 본사 뉴스룸 — feed='rss'면 공식 RSS(처음 보는 보도자료의 제목·요약에 한국 언급과 인사 낱말이 함께 있는 것만 B, 첫 확인은 14일 안만), feed='sitemap'이면 robots.txt가 알려 준 사이트맵(sitemap)의 새 보도자료 주소(prefix로 시작, 최근 14일)를 한 실행 6개까지 열어 본문의 인사 낱말 앞뒤 300자 안에 한국 언급이 있는 것만 B. BMW는 프레스클럽(press.bmwgroup.com)이 새 뉴스룸(newsroom.bmwgroup.com — RSS 없음, robots 전부 허용·Crawl-delay 5, 사이트맵 global·emea·apac·americas)으로 넘어가 사이트맵을 쓴다(12-11 확인). GM 옛 미디어 RSS·르노그룹 미디어 /feed/는 robots가 막고(12-11 탐침), 메르세데스-벤츠·폭스바겐·혼다 본사는 쓸 수 있는 공식 목록을 아직 못 찾아 넣지 않았다.",
   "pages": [
     {
       "id": "kraton-leadership",
@@ -247,6 +247,32 @@
       "press": [
         "LS EV 폴란드",
         "LS전선 폴란드"
+      ]
+    },
+    {
+      "id": "bmw-newsroom-global",
+      "company": "BMW코리아",
+      "label": "BMW 그룹 뉴스룸 글로벌(본사 보도자료)",
+      "feed": "sitemap",
+      "url": "https://newsroom.bmwgroup.com/global",
+      "sitemap": "https://newsroom.bmwgroup.com/global/sitemap.xml",
+      "prefix": "/global/",
+      "press": [
+        "BMW코리아",
+        "BMW그룹코리아"
+      ]
+    },
+    {
+      "id": "bmw-newsroom-apac",
+      "company": "BMW코리아",
+      "label": "BMW 그룹 뉴스룸 아시아·태평양(한국어 보도자료 포함)",
+      "feed": "sitemap",
+      "url": "https://newsroom.bmwgroup.com/apac/ko-ko/",
+      "sitemap": "https://newsroom.bmwgroup.com/apac/sitemap.xml",
+      "prefix": "/apac/",
+      "press": [
+        "BMW코리아",
+        "BMW그룹코리아"
       ]
     },
     {
