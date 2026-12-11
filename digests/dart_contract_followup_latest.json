@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-11T08:13:54+09:00",
-  "dartSourceGeneratedAt": "2026-12-11T08:13:38+09:00",
+  "generatedAt": "2026-12-11T21:04:12+09:00",
+  "dartSourceGeneratedAt": "2026-12-11T21:04:00+09:00",
   "status": "reporter_review_not_exclusive",
-  "sourceItemCount": 3,
+  "sourceItemCount": 4,
   "sourceCompanyChecks": 13,
   "uninspectedDartListCount": 0,
-  "reviewedEvents": 3,
+  "reviewedEvents": 4,
   "reviewLimit": 9,
   "unreviewedDartItems": 0,
   "mediaLookupFailedEvents": 0,
@@ -68,15 +68,15 @@
           "status": "hits",
           "articles": [
             {
-              "title": "LS일렉트릭, 대만 난야와 美 고압 배전반 현지 생산 검토 - 디일렉",
-              "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE84VTdIWmRncDhRMlFOOVd4NTlLaFdWYzYtYnR6ZXI5MUVXMUlrUlp5SWthSmRjSlZuYTVsS0lTc1ROUE9kdnkzVnZ3SFhWUjhTNGwxWGtBSjNaUVp4SzJRVzZrVG1Qdw?oc=5",
-              "publishedAt": "2026-12-08T21:41:44+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
               "title": "LS일렉트릭 美 데이터센터 전력설비 공급 1892억원으로 증액 - 리드경제",
               "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE9OT1U3VjQzR0Z6dWJZbHR2NVFfLUtJM2E2V3FqdDBTNWVXQW90U0JvXzRaVXU5RnBkaUFkVVpsSkFtRzhJRVJuQVMzcWtBdjlvT2lNSXczei1fWHdVbG1VVm9kME4zb3hZSGpxd1VjQ2g?oc=5",
               "publishedAt": "2026-12-07T05:42:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
+              "title": "LS일렉트릭, 대만 난야와 美 고압 배전반 현지 생산 검토 - 디일렉",
+              "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE84VTdIWmRncDhRMlFOOVd4NTlLaFdWYzYtYnR6ZXI5MUVXMUlrUlp5SWthSmRjSlZuYTVsS0lTc1ROUE9kdnkzVnZ3SFhWUjhTNGwxWGtBSjNaUVp4SzJRVzZrVG1Qdw?oc=5",
+              "publishedAt": "2026-12-08T21:41:44+09:00",
               "indexResultNotVerifiedSameEvent": true
             },
             {
@@ -196,6 +196,110 @@
       "warnings": "공개 공시/뉴스 RSS 색인 참고자료. 검색 미발견=미보도 증거 아님. 원공시 번호 확인 전 변경 확정 금지."
     },
     {
+      "id": "DART:20261211800947",
+      "company": "동국제강",
+      "receiptNo": "20261211800947",
+      "published": "20261211",
+      "category": "생산중단",
+      "headline": "동국제강 · 생산중단",
+      "officialSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261211800947",
+      "officialSourceStatus": "official_document_read",
+      "isCorrection": false,
+      "originalReceiptNo": null,
+      "originalSourceUrl": null,
+      "comparisonStatus": "not_a_correction",
+      "materialFieldChanges": [],
+      "issuerCorrectionTableStatus": "not_a_correction",
+      "issuerDeclaredMaterialChanges": [],
+      "revisionEditorialClass": "no_supported_material_revision_observed",
+      "officialPublishedWithinLast3Days": true,
+      "correctionDateIsNotFreshNews": false,
+      "unambiguousCurrentDocumentFields": {
+        "production_site": "포항제강소 CS공장",
+        "recent_sales": "3,203,431,341,223",
+        "sales_ratio": "9.53",
+        "production_restart": "2027-01-10"
+      },
+      "currentDocumentFieldEvidence": {
+        "production_site": {
+          "sourceLabel": "1. 생산중단분야",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false
+        },
+        "recent_sales": {
+          "sourceLabel": "최근매출액(원)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false
+        },
+        "sales_ratio": {
+          "sourceLabel": "매출액대비(%)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false
+        },
+        "production_restart": {
+          "sourceLabel": "8. 생산재개예정일자",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false
+        }
+      },
+      "conflictingDocumentFields": [],
+      "documentTablesExamined": 1,
+      "fieldValuesAreIssuerTextNotIndependentCommercialProof": true,
+      "pressIndexStatus": "indexed_possible_articles_require_fulltext",
+      "pressSearchCompleted": true,
+      "pressSearchQueries": [
+        {
+          "query": "\"20261211800947\"",
+          "status": "no_index_hits",
+          "articles": [],
+          "errorType": null
+        },
+        {
+          "query": "\"동국제강\" \"생산중단\"",
+          "status": "hits",
+          "articles": [
+            {
+              "title": "동국제강 CS공장 ‘생산중단’… “기존 보유 재고 공급할 것” - Chosunbiz",
+              "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxNUTNTb0pOc0N5ZUJVWnEtODNfODgydmhQSFVURnMtczgycmxuNC1TdkowTU1LWEpPSUlCWEFscFdhX09QV0kyM0doS1JJd3pvLTVSYlRyY2ZmYVBFc3pUVXpyZzdFMjl6WUNzczA5SWhMVHpnbjhDeHZsNklFdWFXdVZUSFbSAZgBQVVfeXFMT2d0OEt0Y1VJWFROSm9NR0ZxeTZydml5TXhCMnVGX1o5Vlllb0QxamJ6OVNXaHpwQVZUR0NfWWN4STl2dmV1R0tSVXJPTWJPdGkyNGVpMTdlQkd3UVJ0SHhTMjgyUHpaV1FBNEgya0dTYWxvcVBNbExaald3R1NEdUlPVzFnNGc2N2JlZk5nNVljZlBoTjVzYnQ?oc=5",
+              "publishedAt": "2026-12-11T17:34:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
+              "title": "동국제강 포항제강소 CS공장 화재…생산 중단 결정 - 뉴스1",
+              "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE1kRnZUdFltVWwyajVCRERrWkpUMmlHLVZMUlhRc1ZCRjlQbmhGR04zT0RhMU9MU0Z4ZjdpY2wzUG8wc0pYZVlxb0JhOFBGekNMUmp1NTJQUktkNU5laE5tVXpUaU0?oc=5",
+              "publishedAt": "2026-12-11T17:18:41+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
+              "title": "동국제강, 포항 CS공장 생산중단…매출액 3,054억 원 규모 - 파이낸스투데이",
+              "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE1ncVRBdkx4aHdoUlZnRVhfNVRqYzcyMkNwRnM3M1VnWVhKN3Z5UHltQjVlMmcxeV9XbG9fVU5fdHEyTi1mN3BzTFlxVnQ0N01adEVRamY0akt2V0YzSGhiX21UbkdfcG5nNlJDUw?oc=5",
+              "publishedAt": "2026-12-11T16:47:41+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            }
+          ],
+          "errorType": null
+        }
+      ],
+      "indexedArticleCount": 3,
+      "possiblePreOrSameFilingDayIndexedCount": 3,
+      "exactReceiptNumberIndexLead": false,
+      "priorCoverageOfSameContractVerified": false,
+      "companyImpactVerified": false,
+      "actualShipmentChangeVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "기보도 전문 원문과 동일 계약 여부 확인",
+        "공시 계약 상대방·금액·기간·실제 효력 별도 검증",
+        "해당 출입처 사업부·납품 물량·매출 영향 직접 답변"
+      ],
+      "warnings": "공개 공시/뉴스 RSS 색인 참고자료. 검색 미발견=미보도 증거 아님. 원공시 번호 확인 전 변경 확정 금지."
+    },
+    {
       "id": "DART:20261130800764",
       "company": "두산에너빌리티",
       "receiptNo": "20261130800764",
@@ -291,21 +395,21 @@
           "status": "hits",
           "articles": [
             {
-              "title": "두산에너빌리티, 체코 원전 기자재 공급 현지 협력 강화 - 가스신문",
-              "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE1uazhLSTB2Z0pDb213U2NiZkFoX3FNS3JQU0thcE1PX2ZwbTVJU1FuWm9VZG1SUE9pSk9mS191aUZmN3lVY1hNaFRBTHAwMDJJQ1NzQy1UdFZCSzVreEpwb1hnck5nMmRYaThTbXdR0gFuQVVfeXFMTW5rOEtJMHZnSkNvbXdTY2JmQWhfcU1LclBTS2FwTU9fZnBtNUlTUW5ab1VkbVJQT2lKT2ZLX3VpRmY3eVVjWE1oVEFMcDAwMklDU3NDLVR0VkJLNWt4SnBvWGdyTmcyZFhpOFNtd1E?oc=5",
-              "publishedAt": "2026-12-10T10:50:49+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "두산에너빌리티, 체코 원전 기자재 공급망 강화 - 디일렉",
-              "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTFBPRXZiN0JObmtpdmMteU41MF9DT0g5cVFmSW5aTnhscXRYTUZ1MG5yV3JCa0J4WUxDckU0cWZDVUwyNU1JQ3JSVnNJenQ4RU5pSk1YV2Rhc0g3aHhVOHlhMm1xOWRCZw?oc=5",
-              "publishedAt": "2026-12-09T18:32:02+09:00",
+              "title": "두산에너빌리티, 가스터빈 넘어 발전소 건설까지…4.3조 수주로 사업 영토 확장 - 이코노미사이언스",
+              "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTFBWU2ZvTFNHRHlWblRGTnpXazRZM1N4SGhNYkhveFNaVVNSU2gxTmFKNnJoRnhJX0tlNHhVU0N0c01rSl9wTXN5UWhKenM0UFJPYzNjdnJRZERKU0dPZlpzQlhvbzcxRzZwRnA5dTJBUQ?oc=5",
+              "publishedAt": "2026-12-11T12:00:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             },
             {
               "title": "시공계약 협상 결렬은 별개…두산에너빌리티, 체코 원전 기자재 공급 현지 협력 강화 - 디지털데일리",
               "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE5UMVhnNXJwd18ycEZiazFVWURfNEltdEdmX00wLUl5ZzlqM3MtcjNqVVVWczFYNDN0ZGdTQWhac0NaYjdkWXJmcTlVeGJnV3lzbHp1X19YUXJNZ3BIZk8wNUtPWWw?oc=5",
               "publishedAt": "2026-12-09T16:57:16+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
+              "title": "두산에너빌리티, 체코 원전 기자재 공급 현지 협력 강화 - 가스신문",
+              "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE1uazhLSTB2Z0pDb213U2NiZkFoX3FNS3JQU0thcE1PX2ZwbTVJU1FuWm9VZG1SUE9pSk9mS191aUZmN3lVY1hNaFRBTHAwMDJJQ1NzQy1UdFZCSzVreEpwb1hnck5nMmRYaThTbXdR0gFuQVVfeXFMTW5rOEtJMHZnSkNvbXdTY2JmQWhfcU1LclBTS2FwTU9fZnBtNUlTUW5ab1VkbVJQT2lKT2ZLX3VpRmY3eVVjWE1oVEFMcDAwMklDU3NDLVR0VkJLNWt4SnBvWGdyTmcyZFhpOFNtd1E?oc=5",
+              "publishedAt": "2026-12-10T10:50:49+09:00",
               "indexResultNotVerifiedSameEvent": true
             }
           ],

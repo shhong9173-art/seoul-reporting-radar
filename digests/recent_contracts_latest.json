@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T08:13:38+09:00",
+  "generatedAt": "2026-12-11T21:04:00+09:00",
   "periodStart": "20261120",
   "periodEnd": "20261211",
   "source": "OpenDART 회사별 공시검색 list.json 및 조회된 경우 document.xml",
@@ -68,11 +68,11 @@
     {
       "company": "동국제강",
       "status": "checked",
-      "matchedContractEvents": 0
+      "matchedContractEvents": 1
     }
   ],
-  "totalMatchingListEvents": 3,
-  "inspectedDetails": 3,
+  "totalMatchingListEvents": 4,
+  "inspectedDetails": 4,
   "allEventsInspected": true,
   "items": [
     {
@@ -174,6 +174,63 @@
         }
       ],
       "sourceError": false,
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ]
+    },
+    {
+      "company": "동국제강",
+      "corpCode": "01765265",
+      "receiptNo": "20261211800947",
+      "published": "20261211",
+      "report": "생산중단              ",
+      "category": "생산중단",
+      "isCorrection": false,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261211800947",
+      "status": "official_document_read",
+      "evidenceStatus": "공식 DART 원문 표의 동일 행 필드만 수집. 공시상 기재값이며 실제 납품·매출·효력 확인 아님",
+      "observedFields": {
+        "production_site": "포항제강소 CS공장",
+        "recent_sales": "3,203,431,341,223",
+        "sales_ratio": "9.53",
+        "production_restart": "2027-01-10"
+      },
+      "observedFieldEvidence": {
+        "production_site": {
+          "sourceLabel": "1. 생산중단분야",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "recent_sales": {
+          "sourceLabel": "최근매출액(원)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "sales_ratio": {
+          "sourceLabel": "매출액대비(%)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "production_restart": {
+          "sourceLabel": "8. 생산재개예정일자",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        }
+      },
+      "conflictingDocumentFields": [],
+      "documentTablesExamined": 1,
+      "documentFieldExtractionStatus": "official_table_terms_not_business_effect",
       "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
       "questions": [
         "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
