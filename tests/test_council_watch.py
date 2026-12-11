@@ -103,6 +103,10 @@ class Run(unittest.TestCase):
         self.assertEqual(len(calls3), 1)                            # 키 오류면 더 묻지 않는다
         self.assertEqual((bad["status"], bad["checks"][0]["status"]), ("failed", "failed"))
         self.assertIn("ERROR01", bad["checks"][0]["error"])
+        # 12-11: 실패 원인을 로그에 종류·건수만 남긴다(검색어·응답 메시지는 빼고)
+        self.assertEqual(w.failure_kinds(bad["checks"][0]["error"]), "ERROR01 1건")
+        self.assertEqual(w.failure_kinds("기아자동차:ConnectTimeout; 현대제철:ConnectTimeout; 포스코:ERROR08 서버 점검; 상세 CLIKC1:ValueError(3번째, 넘김)"),
+                         "ConnectTimeout 2건, ERROR08 1건, ValueError 1건")
 
     def test_meeting_name_newline_and_empty_detail(self):
         get, _ = fake({})
