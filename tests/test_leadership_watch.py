@@ -798,13 +798,13 @@ class HqSitemap(unittest.TestCase):
         self.assertNotIn("regional", line)
 
     def test_korean_release_and_budget_leaves_rest_for_next_run(self):
-        urls = [(f"/apac/en/n{i}/", "2026-12-09") for i in range(7)] + [("/apac/ko-ko/ceo/", "2026-12-10")]
+        urls = [(f"/apac/en/n{i}/", "2026-12-09") for i in range(w.ARTICLE_MAX + 1)] + [("/apac/ko-ko/ceo/", "2026-12-10")]
         page_ = {**SM_PAGE, "sitemap": SM_PAGE["sitemap"], "prefix": "/"}
-        arts = {**ARTICLES, **{f"/apac/en/n{i}/": "<html><title>Model launch</title><body><p>Launch event.</p></body></html>" for i in range(7)}}
+        arts = {**ARTICLES, **{f"/apac/en/n{i}/": "<html><title>Model launch</title><body><p>Launch event.</p></body></html>" for i in range(w.ARTICLE_MAX + 1)}}
         doc = w.run([page_], now=NOW, get=sm_get(sitemap(*urls), articles=arts), sleep=nosleep)
         [ev] = doc["events"]                                                     # 새것(12-10)부터 읽는다 — 한국어 대표 선임
         self.assertIn("「신임 대표이사 선임」", ev["text"])
-        self.assertEqual((doc["pages"][0]["diag"]["read"], doc["pages"][0]["diag"]["pending"]), (6, 2))
+        self.assertEqual((doc["pages"][0]["diag"]["read"], doc["pages"][0]["diag"]["pending"]), (w.ARTICLE_MAX, 2))
         nxt = w.run([page_], now=NOW + dt.timedelta(hours=10), previous=doc, get=sm_get(sitemap(*urls), articles=arts), sleep=nosleep)
         self.assertEqual(nxt["pages"][0]["diag"]["read"], 2)                      # 남은 2개는 다음 실행에
 

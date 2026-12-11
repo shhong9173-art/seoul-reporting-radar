@@ -835,7 +835,7 @@ FEED_KEEP = 400                              # 본 보도자료 열쇠를 이만
 # 12-11: BMW는 프레스클럽(press.bmwgroup.com)이 새 뉴스룸(newsroom.bmwgroup.com)으로 넘어가 옛 RSS가 화면(HTML)으로 바뀌었다 — 새 뉴스룸은
 # RSS가 없고 robots.txt가 사이트맵(global·emea·apac·americas)을 알려 준다(Crawl-delay 5). feed='sitemap'이면 사이트맵의 새 보도자료 주소(최근 14일)를
 # 한 실행 ARTICLE_MAX개까지 열어 본문에서 인사 낱말 앞뒤 300자 안에 한국 언급이 있는 것만 올린다(B).
-ARTICLE_MAX = 6
+ARTICLE_MAX = 10                             # 12-11 첫 실행: 14일 안 새 주소가 글로벌 65·아시아태평양 29개(수정일이 바뀐 옛 보도자료 포함) — 6개씩이면 며칠 밀려 10개로
 SKIP_SEG = {"media-library", "media", "photos", "photo", "videos", "video", "downloads", "download", "press-kits", "press-kit"}
 PEOPLE_STRICT = re.compile(r"\bappoint\w*|\bsucceed\w*|\bsuccessor\b|\btakes? over (?:as|the|from)\b|\bpersonnel\b|"
                            r"\b(?:management|leadership|executive|board) changes?\b|\bnew (?:ceo|president|head|managing director|chief executive)\b|"
@@ -1273,7 +1273,8 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                       "상업 등기에서 빠진 이름의 끝난 날이 90일보다, 새 이름의 선임일·등기일이 180일보다 오래되면 옛 기록 정리로 보고 참고(C)로 둔다.",
                       "회사 화면과 등기가 짝인 법인은 변화가 한쪽에만 있으면 '한쪽만 바뀜'으로 적는다 — 등기만 바뀌면 회사 발표·화면 수정 전일 수 있고, "
                       "회사 화면만 바뀌면 등기가 늦게 반영되는 것이 보통이다.",
-                      "본사 뉴스룸 RSS는 제목·요약에 한국 언급과 인사 낱말이 함께 있는 보도자료만 올린다(B) — 한국 법인 인사인지·발령일은 원문·회사 확인."]}
+                      "본사 뉴스룸은 한국 언급과 인사 낱말이 함께 있는 보도자료만 올린다(B — RSS는 제목·요약, 사이트맵은 본문의 인사 낱말 앞뒤 300자 안). "
+                      "사이트맵은 최근 14일 새 보도자료를 새것부터 한 실행 10개까지 연다(못 연 것은 다음 실행). 한국 법인 인사인지·발령일은 원문·회사 확인."]}
 
 
 def page_line(p):
