@@ -74,6 +74,19 @@ APX_TIMEOUT = 900
 APX_WHO = re.compile(r"서\s*면\s*질\s*의\s*서?\s*\(\s*([가-힣]{2,4})\s*의\s*원\s*\)|◯\s*([가-힣]{2,4})\s*위\s*원(?!\s*[회장])")
 APX_ORG = re.compile(r"\d{4}\s*\.\s*\d{1,2}\s*\.\s*\d{1,2}\.?\s+([가-힣A-Za-z·]{2,30}?)\s*국\s*감\s*서\s*면\s*질\s*의\s*서")
 NOT_POSTED = "등록되지 않았습니다"   # 회의록 PDF 주소가 파일 대신 돌려주는 알림(원본 파일 아직 안 올라옴)
+# 12-08부터 GitHub에서 record.assembly.go.kr 회의록 PDF 받기가 ConnectTimeout(사이트에 아예 닿지 않음) — 세 번 만에 '넘김'으로
+# 처리돼 그 회의록을 영영 안 읽었다(12-11 확인: 57869·57820·57357). 닿지 않는 건 회의록 탓이 아니므로 세 번 넘김에 세지 않고,
+# 한 실행에서 한 번 닿지 않으면 나머지도 받지 않고(실행마다 120초씩 기다림) 다음 실행으로 미룬다.
+PDF_TIMEOUT = (20, 120)   # (연결, 읽기) 초
+UNREACH_V = 1   # 1(12-11): 닿지 않아 넘긴 위원회 회의록을 한 번 다시 대기열에 넣는다
+
+
+def unreachable(e):
+    """사이트에 닿지 못한 오류(연결 거부·연결 시간 초과·이름 풀이 실패)인가 — 읽기 시간 초과·HTTP 오류·PDF 아님은 아니다."""
+    names = {c.__name__ for c in type(e).__mro__}
+    if "ReadTimeout" in names:
+        return False
+    return bool(names & {"ConnectTimeout", "ConnectionError"})
 # 출입처 이름: 지방의회 회의록과 같은 규칙 + 국회에서 흔한 '현대차·기아'
 # HL만도: 지방의회 규칙의 '만도' 홀로 쓰기는 국회 회의록에서 조사 '~만도'(11-18 첫 실행 'AIDC만도 18.4GW')를 잡았다 —
 # 'HL만도·에이치엘만도'와, 앞이 글자·숫자가 아니고 뒤에 공장·노조 같은 낱말이 붙은 '만도'만.
@@ -311,17 +324,29 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, extract=pdf
     known = {k: v for k, v in known.items() if any(rx.search(str(sn)) for rx in rx_of.get(v.get("company"), []) for sn in v.get("snippets") or [])}
     events = [e for e in prev.get("events") or [] if isinstance(e, dict) and (e.get("id") in known or not str(e.get("id", "")).startswith(("nam:", "nap:", "nar:")))]
     found, errors, audits = meetings(get, key, now, sleep)
+    if prev.get("unreachV") != UNREACH_V:
+        # 12-08~12-11 닿지 않아 '넘김'으로 처리된 회의록을 되살린다: 지금 목록(위원회 회의록 21일·국정감사 75일)에 있고
+        # 대목(items)이 하나도 없는 회의록만 — 이미 읽어 대목이 남은 회의록은 다시 읽지 않는다(알림 중복 없음).
+        # 대목 없이 읽혔던 회의록은 한 번 더 읽지만 대목이 없으니 남는 것도 없다.
+        has_items = {str(x.get("pid")) for x in known.values() if x.get("pid")}
+        for m in found:
+            if m["pid"] in seen and m["pid"] not in has_items:
+                seen.pop(m["pid"], None)
     fresh = [m for m in found if m["pid"] not in seen]
     opened, read_ok = 0, 0
     recent = (now.date() - dt.timedelta(days=RECENT_DAYS)).strftime("%Y%m%d")
     waiting, left = 0, 0
+    down, down_why, held = False, "", 0
     for m in fresh:
+        if down:   # 이번 실행에 사이트에 닿지 않음 — 받지 않고 다음 실행으로(세 번 넘김에 세지 않음)
+            held += 1
+            continue
         if opened >= DETAIL_BUDGET:
             left += 1
             continue
         counted = False
         try:
-            r = get(m["url"], headers=UA, timeout=120)
+            r = get(m["url"], headers=UA, timeout=PDF_TIMEOUT)
             raw = getattr(r, "content", b"") or b""
             if not raw.startswith(b"%PDF") and NOT_POSTED in raw[:600].decode("utf-8", "ignore"):
                 # 11-18 첫 실행: 국정감사 회의록 12개가 '내려받을 원본 회의록 파일이 등록되지 않았습니다' 알림(HTML 135바이트) —
@@ -337,6 +362,10 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, extract=pdf
             if len(text or "") < 500:
                 raise ValueError("글자 없음")
         except Exception as e:  # noqa: BLE001
+            if not counted and unreachable(e):
+                down, down_why = True, type(e).__name__
+                held += 1
+                continue
             opened += 0 if counted else 1   # 받기 자체가 실패한 것도 한 개로 센다
             tries[m["pid"]] = tries.get(m["pid"], 0) + 1
             why = f"({str(e)[:24]})" if isinstance(e, ValueError) else ""
@@ -365,6 +394,8 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, extract=pdf
                                         + (f" · 안건 {rec['agenda'][:80]}" if rec["agenda"] else "")
                                         + " · 열린국회정보 회의록 PDF · 의원 질의는 주장 — 정부 답변·회사 확인")})
     pending = left
+    if down:
+        errors.insert(0, f"회의록 사이트 접속 안 됨({down_why}) — {held}건 다음 실행에 다시(넘기지 않음)")
     # 국정감사 서면질의·답변서(회의록 부록): 국정감사 회의마다 부록이 올라왔는지 묻고, 새 부록 PDF는 한 실행 APX_BUDGET개까지
     apx_seen = dict(prev.get("apxSeen") or {})
     apx_tries = {k: v for k, v in (prev.get("apxTries") or {}).items() if isinstance(v, int)}
@@ -523,10 +554,11 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, extract=pdf
     keep = (now - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
     api_failed = sum(1 for e in errors if not e.startswith(("회의록 ", "부록 ", "보고서 ")))
     status = "failed" if api_failed >= LOOKBACK_DAYS else "partial" if errors else "complete"
-    return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "rulesV": RULES_V,
+    return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "rulesV": RULES_V, "unreachV": UNREACH_V,
             "checks": [{"source": "열린국회정보 회의록(위원회·국정감사)", "status": "failed" if status == "failed" else "partial" if errors else "ok",
                         "meetings": len(found), "returned": len(fresh), "opened": opened, "read": read_ok, **({"pending": pending} if pending else {}),
                         **({"notPosted": waiting} if waiting else {}),
+                        **({"unreachable": held} if down else {}),
                         "appendix": apx,
                         "reports": rep,
                         "committees": list(WATCH), **({"error": "; ".join(errors[:4]) + (f" 외 {len(errors) - 4}" if len(errors) > 4 else "")} if errors else {})}],
@@ -541,7 +573,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, extract=pdf
                       "의원 질의는 주장 — 정부 답변·회사 확인. 회의록은 회의 며칠 뒤 공개(회의일과 공개일이 다르다). PDF 글자 뽑기에서 줄바꿈 자리 띄어쓰기가 틀릴 수 있다(대목에 '현대제 철'처럼 보임) — 회사 이름은 줄바꿈을 붙여 찾는다(포스코이앤씨 같은 계열사 거르기 포함).",
                       f"국정감사 서면질의·답변서(회의록 부록): 지켜보는 위원회 국정감사(최근 {APX_DAYS}일)마다 부록이 올라왔는지 묻고, 새 부록 PDF는 한 실행 {APX_BUDGET}개까지 받아 출입처 이름 대목을 서면질의 의원·기관과 함께 남긴다. 회의 뒤 처음 공개되는 문서라 사건 낱말이 있으면 A. 쪽 일부는 그림·흐린 글자 인식이라 이름을 놓칠 수 있다.",
                       f"국정감사 결과보고서·처리결과보고서: 첫 실행 목록은 기준선(받지 않음), 그 뒤 지켜보는 위원회의 새 보고서 PDF를 한 실행 {REP_BUDGET}개까지 받아 출입처 이름 대목. 파일 대신 HTML이면 날마다 다시({REP_WAIT_DAYS}일 지나면 넘김).",
-                      "조회 실패·PDF 받기 실패는 미확인(0건 아님). 원본 파일이 아직 안 올라온 회의록은 날마다 다시 본다(위원회 회의록은 회의일 21일, 국정감사는 75일 안). 한 실행 30개 — 넘으면 다음 실행."]}
+                      "조회 실패·PDF 받기 실패는 미확인(0건 아님). 회의록 사이트에 아예 닿지 않으면(연결 시간 초과·연결 실패) 세 번 넘김에 세지 않고 그 실행의 나머지 회의록도 다음 실행으로 미룬다. 원본 파일이 아직 안 올라온 회의록은 날마다 다시 본다(위원회 회의록은 회의일 21일, 국정감사는 75일 안). 한 실행 30개 — 넘으면 다음 실행."]}
 
 
 def main():
@@ -561,6 +593,8 @@ def main():
     new = [e for e in doc.get("events") or [] if e["detectedAt"] == doc["generatedAt"]]
     print(f"::notice title=assembly-minutes::상태 {doc['status']} · 지켜보는 회의록 {c.get('meetings', 0)} · 새 {c.get('returned', 0)} · 읽음 {c.get('read', 0)}/{c.get('opened', 0)}"
           f" · 남음 {c.get('pending', 0)} · 이번 A {len(new)}")
+    if c.get("unreachable"):
+        print(f"::warning title=assembly-minutes-unreachable::회의록 PDF 사이트에 닿지 않음 — {c['unreachable']}건 다음 실행에 다시(넘기지 않음)")
     ax = c.get("appendix") or {}
     rp = c.get("reports") or {}
     print(f"::notice title=assembly-minutes-reports::국정감사 결과·처리결과보고서 — 지켜보는 위원회 목록 {rp.get('listed', 0)} · 기준선 {rp.get('baseline', 0)} · 새 {rp.get('new', 0)}"
