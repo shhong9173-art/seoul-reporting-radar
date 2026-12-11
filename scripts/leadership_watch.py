@@ -87,7 +87,7 @@ TOP = re.compile(
     r"|(?<!Vice )(?<!Vice-)\bChair(?:man|woman|person)?\b(?!\s+of\s+the\s+(?:[\w&-]+\s+){0,3}Committee)"
     r"|^(?:(?:Acting|Interim)\s+)?(?:[A-Z]{2,6}\s+)?President(?:\s*(?:&|and)\s*(?:CEO|Chief\s+Executive\s+Officer))?$"
     r"|(?<!부)사장(?![가-힣])|(?<!부)회장(?![가-힣])|대표이사|대표(?![가-힣])|법인장"
-    r"|\bp[řr]edseda\s+p[řr]edstavenstva\b", re.I)
+    r"|\bp[řr]edseda\s+p[řr]edstavenstva\b|(?<!wice)(?<!wice-)\bprezes\s+zarz[ąa]du\b", re.I)
 HEADINGS = re.compile(r"^(?:our\s+|meet\s+(?:the\s+|our\s+)?)?(?:global\s+|senior\s+|corporate\s+)?(?:executive\s+|leadership\s+|management\s+)*"
                       r"(?:leadership|management|executives?|team|board|committee|directors|officers)(?:\s+team)?$|^board\s+of\s+directors$|"
                       r"^(?:supervisory|management|executive)\s+(?:board|committee)$|^governance$", re.I)
@@ -508,19 +508,26 @@ SOURCES = {
 
 
 # 12-10: 공식 상업 등기 — 정부 공개 API(키 없음). page.registry = cz-ares | sk-rpo, page.ico = 법인 번호. page.url은 사람이 여는 등기 화면.
-REGISTRY_API = {"cz-ares": "https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty-vr/{ico}",
+# 12-11: 폴란드 법원 등기(KRS) — 법무부 공개 API(키 없음, robots 없음 404 — 탐침 #1613). 전체 발췌(OdpisPelny)에 등기 기록별 날짜와
+#        사람마다 들어온·지워진 기록 번호(nrWpisuWprow·nrWpisuWykr)가 있다. 사람 이름은 API가 가린다(첫 글자 + 별표) — 이름 열쇠에 들어온 기록 번호를 붙여 가른다.
+REGISTRY_API = {"pl-krs": "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/{ico}?rejestr=P&format=json",
+                "cz-ares": "https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty-vr/{ico}",
                 "sk-rpo": "https://api.statistics.sk/rpo/v1/search?identifier={ico}"}
 RPO_ENTITY = "https://api.statistics.sk/rpo/v1/entity/{id}?showHistoricalData=true&showOrganizationUnits=false"
-REGISTRY_LABEL = {"cz-ares": "체코 상업 등기(ARES 공공 등기)", "sk-rpo": "슬로바키아 법인 등기(RPO)"}
+REGISTRY_LABEL = {"cz-ares": "체코 상업 등기(ARES 공공 등기)", "sk-rpo": "슬로바키아 법인 등기(RPO)", "pl-krs": "폴란드 법원 등기(KRS 공개 API)"}
+REG_WHEN = {"pl-krs": "등기 기록일"}          # KRS에는 선임일이 없고 그 변경을 적은 등기 기록의 날짜만 있다
 # 직함 풀이(등기 원어 뒤 괄호) — 직함 원문은 그대로 둔다
 GLOSS = {"jednatel": "등기 이사", "konateľ": "등기 이사", "předseda představenstva": "이사회 의장", "predseda predstavenstva": "이사회 의장",
          "místopředseda představenstva": "이사회 부의장", "podpredseda predstavenstva": "이사회 부의장", "člen představenstva": "이사",
          "člen predstavenstva": "이사", "předseda dozorčí rady": "감사회 의장", "predseda dozornej rady": "감사회 의장",
          "člen dozorčí rady": "감사회 위원", "člen dozornej rady": "감사회 위원", "člen dozorného orgánu": "감사회 위원",
          "místopředseda dozorčí rady": "감사회 부의장", "podpredseda dozornej rady": "감사회 부의장",
+         "prezes zarządu": "대표이사", "wiceprezes zarządu": "이사회 부의장", "członek zarządu": "이사", "prokurent": "지배인·대리권자",
+         "przewodniczący rady nadzorczej": "감사회 의장", "wiceprzewodniczący rady nadzorczej": "감사회 부의장",
+         "zastępca przewodniczącego rady nadzorczej": "감사회 부의장", "członek rady nadzorczej": "감사회 위원", "sekretarz rady nadzorczej": "감사회 서기",
          "prokura": "지배인·대리권자", "prokurista": "지배인·대리권자"}
 # 감사회(dozorčí rada·dozorný orgán)·지배인(prokura) 바뀜은 등기 이사(jednatel·konateľ) 교체보다 덜 직접적이라 C
-MINOR_ROLE = re.compile(r"dozor|prokur", re.I)
+MINOR_ROLE = re.compile(r"dozor|prokur|nadzor", re.I)    # 12-11: 폴란드 감사회(rada nadzorcza)
 # 12-11: 주식회사(a.s. — 두산스코다파워) 등기 응답에는 직무 이름이 기관 없이 'předseda'·'místopředseda'·'člen'만 적힌 것도 있다(탐침 #1613 — 지금 기록인지 지난 기록인지는 안 가렸다) — 기관 이름을 붙여 푼다
 GENERIC_FN = {"předseda", "místopředseda", "člen"}
 
@@ -643,6 +650,81 @@ def rpo_ended(body, today):
     return ended
 
 
+def _pl_date(v):
+    m = re.match(r"(\d{2})\.(\d{2})\.(\d{4})", str(v or "").strip())
+    return f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else _date(v)
+
+
+def _hist(v):
+    """KRS 칸 → [(값, 들어온 기록 번호, 지워진 기록 번호)]. 전체 발췌는 기록별 목록, 현재 발췌는 값 하나."""
+    items = v if isinstance(v, list) else [v] if v not in (None, "") else []
+    return [(x, x.get("nrWpisuWprow"), x.get("nrWpisuWykr")) if isinstance(x, dict) else (x, None, None) for x in items]
+
+
+def _krs_text(x, *keys):
+    if isinstance(x, str):
+        return x.strip()
+    if isinstance(x, dict):
+        for k in keys:
+            v = x.get(k)
+            t = v.strip() if isinstance(v, str) else _krs_text(v, *keys) if isinstance(v, dict) else ""
+            if t:
+                return t
+    return ""
+
+
+def _num(v):
+    return int(v) if str(v or "").strip().isdigit() else None
+
+
+KRS_ORGANS = (("reprezentacja", None), ("organNadzoru", "CZŁONEK RADY NADZORCZEJ"), ("prokurenci", "PROKURENT"))
+
+
+def krs_people(body, today):
+    """폴란드 KRS 전체 발췌 → ({이름: 직함}, {이름: {date, end}}, {이름: 끝난 날}, 진단). 2장(dzial2)의 이사회(reprezentacja)·감사회(organNadzoru)·지배인(prokurenci).
+    이름 = 'J*** K***** (등기 기록 N번)' — API가 가린 이름에 그 사람이 처음 들어온 기록 번호(같은 가림 꼴을 가르고, 다시 선임되면 새 사람으로 보인다).
+    날짜 = 그 기록의 등기 기록일(선임일 아님). 지금 유효 = 성 칸에 지워진 번호가 없는 값이 남아 있음."""
+    odpis = (body or {}).get("odpis") or {} if isinstance(body, dict) else {}
+    head = odpis.get("naglowekP") or odpis.get("naglowekA") or {}
+    entries = {_num(w.get("numerWpisu")): _pl_date(w.get("dataWpisu")) for w in head.get("wpis") or [] if isinstance(w, dict)}
+    d2 = (odpis.get("dane") or {}).get("dzial2") or {}
+    people, dated, ended = {}, {}, {}
+    for key, default in KRS_ORGANS:
+        organs = d2.get(key)
+        for org in organs if isinstance(organs, list) else [organs] if organs else []:
+            if not isinstance(org, dict):
+                continue
+            members = org.get("sklad") if "sklad" in org else [org] if "nazwisko" in org else []
+            for m in members if isinstance(members, list) else []:
+                if not isinstance(m, dict):
+                    continue
+                sur, first = _hist(m.get("nazwisko")), _hist(m.get("imiona"))
+                if not sur:
+                    continue
+                cur = [h for h in sur if not h[2]]
+                fcur = [h for h in first if not h[2]] or first
+                name = f"{_krs_text(fcur[-1][0], 'imie', 'imiona') if fcur else ''} {_krs_text((cur or sur)[-1][0], 'nazwiskoICzlon', 'nazwisko')}".strip()
+                if not name:
+                    continue
+                intro = min((n for n in (_num(h[1]) for h in sur + first) if n is not None), default=None)
+                key_name = f"{name} (등기 기록 {intro}번)" if intro else name
+                funcs = _hist(m.get("funkcjaWOrganie"))
+                fc = [h for h in funcs if not h[2]] or funcs
+                title = reg_title(_krs_text(fc[-1][0], "funkcjaWOrganie") if fc else default or _krs_text(org.get("nazwaOrganu"), "nazwaOrganu"))
+                if cur:
+                    people[key_name] = f"{people[key_name]} / {title}" if key_name in people and title not in people[key_name] else title
+                    day = entries.get(intro)
+                    if day:
+                        dated[key_name] = {"date": day, "end": day}
+                else:
+                    gone = max((n for n in (_num(h[2]) for h in sur) if n is not None), default=None)
+                    if entries.get(gone) and entries[gone] <= today:
+                        ended[key_name] = entries[gone]
+    last = max((n for n in entries if n is not None), default=None) if entries else _num(head.get("numerOstatniegoWpisu"))
+    diag = {"lastEntry": last, "lastEntryDate": entries.get(last) or _pl_date(head.get("dataOstatniegoWpisu")), "asOf": _pl_date(head.get("stanZDnia"))}
+    return people, dated, ended, diag
+
+
 def _get_json(get, url):
     """(JSON 또는 None, 오류)."""
     try:
@@ -671,6 +753,9 @@ def registry_fetch(page, *, get, today, sleep=time.sleep):
         body, err = _get_json(get, RPO_ENTITY.format(id=ids[0]))
         if err:
             return {"status": "failed", "error": f"{label} 법인 기록 {err}"}
+    if reg == "pl-krs":
+        people, dated, ended, extra = krs_people(body, today)
+        return {"status": "ok", "people": people, "dated": dated, "ended": ended, "diag": {"registry": reg, "members": len(people), **extra}}
     people, dated = (ares_people if reg == "cz-ares" else rpo_people)(body, today)
     ended = (ares_ended if reg == "cz-ares" else rpo_ended)(body, today)
     return {"status": "ok", "people": people, "dated": dated, "ended": ended, "diag": {"registry": reg, "members": len(people)}}
@@ -685,7 +770,7 @@ def make_events(page, added, removed, changed, stamp, src, day, terms=None, date
     old_start = (today - dt.timedelta(days=STALE_START_DAYS)).isoformat()
     reg = bool(page.get("registry"))
     head = page["label"] if reg else f"{page['label']} 공식 페이지"
-    where = "등기에 적힌 선임일" if reg else "페이지에 적힌 선임·임기 시작"
+    where = REG_WHEN.get(page.get("registry"), "등기에 적힌 선임일") if reg else "페이지에 적힌 선임·임기 시작"
     since = f"({SOURCES[src].format(day=day or '날짜 미상').replace('페이지에 적힌 선임·임기 시작', where)}{note})"
 
     def extra(name):
@@ -719,6 +804,8 @@ def make_events(page, added, removed, changed, stamp, src, day, terms=None, date
             minor = "C"                                  # 감사회 위원·지배인 바뀜은 참고
         if reg:
             e.update(registry=page["registry"], terms=["법인장"], either=["법인장", "선임", "교체", "인사", "부임"])
+            if page["registry"] == "pl-krs":
+                e["masked"] = True                       # 이름은 폴란드 등기 공개 API가 가림 — 실명은 KRS 검색 화면의 무료 발췌
         e.update(id=f"ldr:{page['id']}:{h}", pageId=page["id"], company=page.get("company"), label=page["label"], url=page["url"],
                  press=list(page.get("press") or []), detectedAt=stamp, source=src, baselineDate=day, top=top,
                  tier=("B" if top else minor) if src == "wayback" else ("A" if top else minor))   # 웹 아카이브 비교는 바뀐 날을 모른다
@@ -998,7 +1085,9 @@ def page_line(p):
     moved = f" → {p['finalUrl']}" if p.get("status") != "ok" and p.get("finalUrl") else ""   # 회사 공개 주소(이름 아님)
     return (f"{p['id']} {p.get('status')}{'(' + p['error'] + ')' if p.get('error') else ''}{'(' + p['note'] + ')' if p.get('note') else ''}{moved}"
             f" · 이번에 읽은 이름 {p.get('found', 0)}(대표급 {p.get('top', 0)}) · 지문 {p.get('fp', '-')}"
-            + (f" · 등기 {d.get('registry')} 구성원 {d.get('members')}" if d.get("registry") else
+            + (f" · 등기 {d.get('registry')} 구성원 {d.get('members')}"
+               + (f" · 마지막 등기 기록 {d.get('lastEntry')}번 {d.get('lastEntryDate')} · API 기준일 {d.get('asOf')}" if d.get("lastEntry") else "")
+               if d.get("registry") else
                f" · 줄 {d.get('lines')}·이름꼴 {d.get('names')}·직함꼴 {d.get('titles')}·앞뒤 {d.get('forward')}/{d.get('reverse')}"
                f"·한줄 {d.get('inline')}·문장 {d.get('bio')}·{d.get('primary')}·날짜 {d.get('dated')}" if d else "")
             + (f" · 기준 {b.get('source')} {b.get('date') or ''} {b.get('count', 0)}명{' — ' + b['note'] if b.get('note') else ''}" if b else "")

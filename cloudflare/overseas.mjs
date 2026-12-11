@@ -159,7 +159,7 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
   const pages = (doc.pages ?? []).filter((p) => matches(q, p.company, p.label, p.url, ...(p.press ?? []), ...Object.keys(p.people ?? {})));
   const events = (doc.events ?? []).filter((e) => !(new Date(e.detectedAt).toISOString() < from) && matches(q, e.company, e.label, e.name, e.title, ...(e.press ?? [])));
   const ok = pages.filter((p) => p.status === 'ok');
-  const out = [`\n[해외 법인 경영진(인사) · 출입처 해외 법인 공식 경영진·이사회 페이지·상업 등기(체코·슬로바키아) · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] 변화 ${events.length}건 · 페이지 ${ok.length}/${pages.length} 읽힘`];
+  const out = [`\n[해외 법인 경영진(인사) · 출입처 해외 법인 공식 경영진·이사회 페이지·상업 등기(체코·슬로바키아·폴란드) · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] 변화 ${events.length}건 · 페이지 ${ok.length}/${pages.length} 읽힘`];
   const bad = pages.filter((p) => p.status !== 'ok');
   if (bad.length) out.push(`미확인(변화 없음 아님): ${bad.map((p) => `${p.label}(${p.error ?? p.note ?? p.status}${p.finalUrl ? ` → ${p.finalUrl}` : ''})`).join(', ')}`);
   out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
@@ -177,7 +177,8 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
     out.push(`   ${e.text}`);
     if (e.pair) out.push(pairLine(e));
     out.push(`   원문: ${e.url}`);
-    out.push(e.registry ? '   검증 상태: 공식 상업 등기의 법정 기관 구성원 비교(자동) — 등기에 적힌 이름·선임일. 법인장 여부·직책·후임은 회사 확인, 국내 보도 대조는 radar_today'
+    out.push(e.registry === 'pl-krs' ? '   검증 상태: 폴란드 법원 등기(KRS 공개 API) 법정 기관 구성원 비교(자동) — 이름은 API가 가림(첫 글자만), 날짜는 등기 기록일(선임일 아님). 실명은 KRS 검색 화면(wyszukiwarka-krs.ms.gov.pl)의 무료 발췌, 법인장 여부·후임은 회사 확인, 국내 보도 대조는 radar_today'
+      : e.registry ? '   검증 상태: 공식 상업 등기의 법정 기관 구성원 비교(자동) — 등기에 적힌 이름·선임일. 법인장 여부·직책·후임은 회사 확인, 국내 보도 대조는 radar_today'
       : '   검증 상태: 공식 페이지의 이름·직함 비교(자동) — 인사 발표 아님. 발령일·사유·후임은 회사 확인, 국내 보도 대조는 radar_today');
   }
   if (order.length > limit) out.push(`(${order.length - limit}건 더: limit)`);
