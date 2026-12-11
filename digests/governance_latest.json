@@ -1,6 +1,6 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-11T07:44:43+09:00",
+ "generatedAt": "2026-12-11T20:47:17+09:00",
  "windowStart": "2026-11-11",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
@@ -451,8 +451,8 @@
    "company": "LS",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 11,
-   "rowsInWindow": 0
+   "rowsReturned": 12,
+   "rowsInWindow": 1
   },
   {
    "company": "LS",
@@ -726,8 +726,27 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 31,
+ "count": 32,
  "items": [
+  {
+   "company": "LS",
+   "team": "전력·에너지",
+   "kind": "대량보유(5%)",
+   "date": "2026-12-11",
+   "receiptNo": "20261211000618",
+   "reporter": "구자열",
+   "reportType": "일반",
+   "shares": 10331510.0,
+   "sharesChange": 0.0,
+   "ratio": 33.11,
+   "ratioChange": 0.0,
+   "reason": "특별관계자 보유주식수 변동 특별관계자 보유주식에 관한 계약 변경",
+   "tags": [
+    "[사유: 특별관계자·계약]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261211000618"
+  },
   {
    "company": "영풍",
    "team": "철강·비철",
@@ -1084,8 +1103,8 @@
    "company": "동국제강",
    "team": "철강·비철",
    "kind": "임원·주요주주",
-   "date": "2026-12-10",
-   "receiptNo": "20261210000491",
+   "date": "2026-12-11",
+   "receiptNo": "20261211000342",
    "reporter": "김두연",
    "role": "비등기임원 이사",
    "shares": 453.0,
@@ -1094,7 +1113,7 @@
    "ratioChange": 0.0,
    "tags": [],
    "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261210000491"
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261211000342"
   },
   {
    "company": "SK이노베이션",
