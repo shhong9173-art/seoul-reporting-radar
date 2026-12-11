@@ -139,7 +139,7 @@ const CAT_KO = { timing: '출시 시점', limited: '한정 물량', price: '가�
 
 // 출입처 해외 법인 공식 경영진·이사회 페이지(leadership-watch, 12-10 — 선배 매체 단독 'CJ슈완스 대표 대행' 꼴): 이름·직함 변화(인사).
 // page_changes 아래 구역(section=leadership이면 이 구역만). 등급은 수집기(대표급 A, 그 밖·웹 아카이브 비교 B).
-const LDR_KIND = { added: '새 이름', removed: '빠진 이름', changed: '직함 바뀜', recent: '최근 선임(페이지에 적힌 날짜)' };
+const LDR_KIND = { added: '새 이름', removed: '빠진 이름', changed: '직함 바뀜', recent: '최근 선임(페이지에 적힌 날짜)', release: '본사 보도자료(한국 언급·인사)' };
 // 12-11: 회사 화면 ↔ 상업 등기 짝(수집기 annotate_pairs) — 짝 쪽 지금 상태. 한쪽만 바뀐 변화(missing·still)는 머리줄에 '한쪽만 바뀜'
 const PAIR_SHORT = { has: '짝에도 있음', missing: '짝엔 없음', still: '짝엔 남아 있음', gone: '짝에서도 빠짐', unknown: '짝 미확인' };
 function pairLine(e) {
@@ -177,7 +177,8 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
     out.push(`   ${e.text}`);
     if (e.pair) out.push(pairLine(e));
     out.push(`   원문: ${e.url}`);
-    out.push(e.registry === 'pl-krs' ? '   검증 상태: 폴란드 법원 등기(KRS 공개 API) 법정 기관 구성원 비교(자동) — 이름은 API가 가림(첫 글자만), 날짜는 등기 기록일(선임일 아님). 실명은 KRS 검색 화면(wyszukiwarka-krs.ms.gov.pl)의 무료 발췌, 법인장 여부·후임은 회사 확인, 국내 보도 대조는 radar_today'
+    out.push(e.kind === 'release' ? '   검증 상태: 본사 공식 보도자료 RSS(자동 — 제목·요약에 한국 언급과 인사 낱말). 한국 법인 인사인지·발령일·후임은 원문·회사 확인, 국내 보도 대조는 radar_today'
+      : e.registry === 'pl-krs' ? '   검증 상태: 폴란드 법원 등기(KRS 공개 API) 법정 기관 구성원 비교(자동) — 이름은 API가 가림(첫 글자만), 날짜는 등기 기록일(선임일 아님). 실명은 KRS 검색 화면(wyszukiwarka-krs.ms.gov.pl)의 무료 발췌, 법인장 여부·후임은 회사 확인, 국내 보도 대조는 radar_today'
       : e.registry ? '   검증 상태: 공식 상업 등기의 법정 기관 구성원 비교(자동) — 등기에 적힌 이름·선임일. 법인장 여부·직책·후임은 회사 확인, 국내 보도 대조는 radar_today'
       : '   검증 상태: 공식 페이지의 이름·직함 비교(자동) — 인사 발표 아님. 발령일·사유·후임은 회사 확인, 국내 보도 대조는 radar_today');
   }
@@ -185,7 +186,7 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
   if (!events.length) out.push('이 기간 잡힌 이름·직함 변화 없음(읽히지 않은 페이지는 미확인).');
   if (showCurrent) {
     out.push('\n현재 경영진(페이지에 적힌 그대로):');
-    for (const p of pages) {
+    for (const p of pages.filter((x) => !x.feed)) {      // 본사 보도자료 RSS는 명단이 없다
       const people = Object.entries(p.people ?? {});
       const note = p.status !== 'ok' ? ` (이번 확인 ${p.status} — 직전 정상 상태)` : '';
       out.push(`- ${p.label}${note}: ${people.length ? people.map(([n, t]) => `${n} — ${t}${p.dated?.[n] ? ` (${p.dated[n].date})` : ''}`).join(' / ') : '없음'}`);

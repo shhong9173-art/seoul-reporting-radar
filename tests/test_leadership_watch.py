@@ -682,6 +682,62 @@ class PolishKrs(unittest.TestCase):
         self.assertNotIn("*", line)                                                            # 공개 로그엔 가린 이름도 안 찍는다
 
 
+# 12-11: 본사 뉴스룸 공식 RSS — 한국 언급 + 인사 낱말만(가상 보도자료 제목·가상 이름)
+FEED_PAGE = {"id": "hq-feed", "company": "BMW코리아", "label": "가상 본사 프레스클럽", "feed": "rss", "url": "https://ex.example.com/pressclub/rss.html",
+             "press": ["BMW코리아", "BMW그룹코리아"]}
+
+
+def rss(*items):
+    body = "".join(f"<item><title>{t}</title><link>https://ex.example.com/a/{i}</link><guid isPermaLink='false'>T{i}</guid>"
+                   f"<pubDate>{d}</pubDate><description>{desc}</description></item>" for i, (t, d, desc) in enumerate(items))
+    return f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>x</title>{body}</channel></rss>'
+
+
+FEED_ITEMS = [("Group appoints new head of its Korea business", "Wed, 09 Dec 2026 10:00:00 +0100", "Gildong Hong will lead the Korean sales company."),
+              ("New showroom opens in Seoul", "Tue, 08 Dec 2026 10:00:00 +0100", "A new showroom."),
+              ("Changes in the Board of Management", "Mon, 07 Dec 2026 10:00:00 +0100", "Minsu Park is appointed to the Board."),
+              ("Korea unit president named", "Thu, 01 Oct 2026 10:00:00 +0200", "An older release.")]
+
+
+def feed_get(xml, status=200):
+    def get(url, headers=None, timeout=None, **kw):
+        if url.endswith("/robots.txt"):
+            return R(404, "")
+        if url == FEED_PAGE["url"]:
+            r = R(status, xml)
+            r.content = xml.encode("utf-8")
+            return r
+        raise AssertionError(url)
+    return get
+
+
+class HqFeeds(unittest.TestCase):
+    def test_first_run_raises_recent_korea_personnel_only_then_only_new(self):
+        first = w.run([FEED_PAGE], now=NOW, get=feed_get(rss(*FEED_ITEMS)), sleep=nosleep)
+        [ev] = first["events"]                                     # 14일 안 + 한국 언급 + 인사 낱말(10-01 보도자료는 기준선)
+        self.assertEqual((ev["kind"], ev["tier"], ev["published"], ev["url"]), ("release", "B", "2026-12-09", "https://ex.example.com/a/0"))
+        self.assertEqual(ev["text"], "가상 본사 프레스클럽 보도자료(2026-12-09): 「Group appoints new head of its Korea business」 — 한국 언급·인사 낱말(appoints, new head)")
+        page = first["pages"][0]
+        self.assertEqual((page["status"], page["diag"]["items"], page["diag"]["matched"], page["diag"]["new"]), ("ok", 4, 2, 1))
+        more = FEED_ITEMS + [("New CEO named for the Korean importer", "Thu, 10 Dec 2026 09:00:00 +0100", "")]
+        second = w.run([FEED_PAGE], now=NOW + dt.timedelta(hours=10), previous=first, get=feed_get(rss(*more)), sleep=nosleep)
+        new = [e for e in second["events"] if e["detectedAt"] == second["generatedAt"]]
+        self.assertEqual([e["name"] for e in new], ["New CEO named for the Korean importer"])
+        self.assertEqual(len(second["events"]), 2)
+        line = w.page_line(second["pages"][0])
+        self.assertIn("hq-feed ok · 보도자료 5(최근 2026-12-10) · 한국·인사 3 · 새로 올림 1", line)
+        for word in ("appoints", "Korea", "Gildong", "CEO"):
+            self.assertNotIn(word, line)                             # 공개 로그엔 보도자료 제목·이름 없음
+
+    def test_html_instead_of_rss_is_unconfirmed_and_keeps_seen(self):
+        first = w.run([FEED_PAGE], now=NOW, get=feed_get(rss(*FEED_ITEMS)), sleep=nosleep)
+        doc = w.run([FEED_PAGE], now=NOW + dt.timedelta(hours=10), previous=first, get=feed_get(page("<p>PressClub</p>")), sleep=nosleep)
+        p = doc["pages"][0]
+        self.assertEqual((p["status"], p["error"]), ("failed", "RSS 아님(HTML 등) — 미확인"))
+        self.assertEqual(len(p["seen"]), 4)
+        self.assertEqual(doc["status"], "failed")
+
+
 SITE = {"id": "plant-site", "company": "현대차", "label": "가상 체코 공장 경영진", "url": "https://ex.example.com/about/leadership/", "pair": "plant-cz-register"}
 CZ_ONLY = [REG_PAGES[0]]
 
@@ -761,7 +817,9 @@ class Pairs(unittest.TestCase):
 class PageList(unittest.TestCase):
     BEATS = {"현대차", "기아", "현대모비스", "현대위아", "HL만도", "한국타이어", "넥센타이어", "금호타이어", "포스코홀딩스", "포스코", "현대제철",
              "KG스틸", "세아제강", "동국제강", "고려아연", "영풍", "HD현대일렉트릭", "LS일렉트릭", "대한전선", "LS전선", "LS MnM", "㈜LS",
-             "두산에너빌리티", "한화솔루션", "OCI홀딩스", "DL케미칼", "LG화학", "롯데케미칼", "금호석유화학", "S-OIL", "SK이노베이션"}
+             "두산에너빌리티", "한화솔루션", "OCI홀딩스", "DL케미칼", "LG화학", "롯데케미칼", "금호석유화학", "S-OIL", "SK이노베이션",
+             # 12-11 본사 인사 발표 감시: 수입차·외국계 완성차 법인(AGENTS.md 기자가 명시한 기업)
+             "한국GM", "KG모빌리티", "르노코리아", "메르세데스-벤츠 코리아", "BMW코리아", "폭스바겐코리아", "아우디코리아", "혼다코리아"}
 
     def test_page_list_is_valid(self):
         cfg = json.loads((ROOT / "data" / "leadership_watch.json").read_text(encoding="utf-8"))

@@ -5567,6 +5567,28 @@ test('해외 법인 경영진 — 폴란드 법원 등기(KRS, 12-11): 가린 �
   assert.match(p, /- [^\n]+ · A · HL만도 · 직함 바뀜 · 대표급\n {3}가상 폴란드 법인[^\n]+등기 기록일 2023-12-27[^\n]+\n {3}원문: https:\/\/api-krs\.ms\.gov\.pl\/[^\n]+\n {3}검증 상태: 폴란드 법원 등기\(KRS 공개 API\)[^\n]+이름은 API가 가림\(첫 글자만\)[^\n]+wyszukiwarka-krs\.ms\.gov\.pl/);
 });
 
+test('해외 법인 경영진 — 본사 보도자료 RSS(12-11): 한국 언급·인사 보도자료 B, 검증 문구, 현재 명단에선 빠짐, 보도 대조 낱말', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const url = 'https://ex.example.com/a/0';
+  const text = '가상 본사 프레스클럽 보도자료(2026-12-09): 「Group appoints new head of its Korea business」 — 한국 언급·인사 낱말(appoints, new head)';
+  const doc = { schema: 'leadership_watch/v1', generatedAt: now, status: 'complete', rules: [],
+    pages: [{ id: 'hq-feed', company: 'BMW코리아', label: '가상 본사 프레스클럽', url: 'https://ex.example.com/pressclub/rss.html', press: ['BMW코리아', 'BMW그룹코리아'],
+      feed: 'rss', status: 'ok', count: 0, seen: ['T0'] }],
+    checks: [{ source: '가상 본사 프레스클럽', status: 'ok' }],
+    events: [{ id: 'ldr:hq-feed:0123456789', kind: 'release', name: 'Group appoints new head of its Korea business', title: '본사 보도자료', tier: 'B', top: false,
+      pageId: 'hq-feed', company: 'BMW코리아', label: '가상 본사 프레스클럽', url, press: ['BMW코리아', 'BMW그룹코리아'], detectedAt: now, source: 'feed',
+      published: '2026-12-09', terms: ['대표', '선임'], either: ['대표', '사장', '선임', '교체', '인사', '부임'], text }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const p = (await call('page_changes', { section: 'leadership', show_current: true }, opts)).text;
+  assert.match(p, /- [^\n]+ · B · BMW코리아 · 본사 보도자료\(한국 언급·인사\)\n {3}가상 본사 프레스클럽 보도자료\(2026-12-09\)[^\n]+\n {3}원문: https:\/\/ex\.example\.com\/a\/0\n {3}검증 상태: 본사 공식 보도자료 RSS/);
+  assert.doesNotMatch(p, /- 가상 본사 프레스클럽: 없음/);                     // 명단 없는 RSS는 현재 경영진 목록에서 뺀다
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: NOW })).json();
+  const item = radar.items.find((x) => x.id === 'ldr:hq-feed:0123456789');
+  assert.deepEqual([item.check.who, item.check.terms, item.check.aka], ['BMW코리아', ['대표', '선임'], ['BMW그룹코리아']]);
+  assert.match((await call('radar_today', {}, opts)).text, /본사 인사 보도자료|가상 본사 프레스클럽 보도자료\(2026-12-09\)/);
+});
+
 test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕시코 환경부 주간 관보 — 신청인 칸 포스코 A·결정 B·사업 설명 언급 C 숨김, 관보 번호·보도 대조 낱말', async () => {
   const opts = PRIVATE();
   const env = opts.env;
