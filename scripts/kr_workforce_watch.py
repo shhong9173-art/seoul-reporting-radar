@@ -34,6 +34,13 @@ PROJECT_DETAIL_MAX = 120
 KEEP_EVENTS_DAYS = 120
 KEEP_PROJECTS = 600
 SEEN_MAX = 8000
+# 늦게 온 GitHub 예약 실행 건너뛰기 창(시간). 정시 실행은 Cloudflare 요청(평일 15:50)이고 GitHub 예약('50 6 * * 1-5')은 대비용인데,
+# 11-20~12-10 예약 실행이 매일 8~17시간 늦게 와(12-10 15:50 예약 → 12-11 08:34) 기본 6시간 창을 넘어 하루 두 번 돌았다.
+# 월 자료라 같은 날 두 번 읽을 일이 없다. 20시간이면 늦은 예약은 건너뛰고, Cloudflare 요청이 빠진 날(직전 결과 24시간 이상)은 예약이 대신 돈다.
+LATE_SKIP_HOURS = 20
+# 표지 조회 한 번 실패(12-11 08:34 ConnectTimeout, 같은 날 15:50은 정상)는 직전 정상 결과가 이 시간 안이면 경고만 남기고 실패로 끝내지 않는다.
+# 이보다 오래 정상 결과가 없으면(이틀째 실패) 지금처럼 실패로 끝나 GitHub 알림이 간다. 어느 쪽이든 이전 결과는 그대로 둔다.
+SOFT_FAIL_HOURS = 48
 SIDO = {"11": "서울", "26": "부산", "27": "대구", "28": "인천", "29": "광주", "30": "대전", "31": "울산", "36": "세종", "41": "경기",
         "42": "강원", "51": "강원", "43": "충북", "44": "충남", "45": "전북", "52": "전북", "46": "전남", "12": "전남광주", "47": "경북",
         "48": "경남", "50": "제주"}
@@ -470,6 +477,17 @@ def _doc(prev, stamp, status, checks, month, scan_status, sites, projects, seen_
             "confirmedScoops": 0}
 
 
+def recent_good_result(previous, now, hours=SOFT_FAIL_HOURS):
+    """직전 저장 결과가 실패가 아니고 `hours` 안이면 그 나이(시간), 아니면 None. 일시 실패를 경고로 낮출지 정한다."""
+    if not isinstance(previous, dict) or previous.get("status") == "failed":
+        return None
+    try:
+        age = (now - dt.datetime.fromisoformat(str(previous.get("generatedAt")))).total_seconds() / 3600
+    except (TypeError, ValueError):
+        return None
+    return age if 0 <= age < hours else None
+
+
 def main():
     argparse.ArgumentParser(description="출입처 사업장 인력 감시(국민연금, 기자 전용 저장소로)").parse_args()
     import private_store
@@ -485,7 +503,7 @@ def main():
             previous = private_store.get("kr-workforce", token)
         except private_store.StoreError as e:
             print(f"::warning title=kr-workforce-state::이전 상태 조회 실패({e}) — 이번 실행은 기준선")
-    if private_store.late_scheduled_duplicate(previous, now):
+    if private_store.late_scheduled_duplicate(previous, now, hours=LATE_SKIP_HOURS):
         return
     cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
     doc = run(cfg, now=now, previous=previous, api=Api(key))
@@ -500,6 +518,10 @@ def main():
         print("::warning title=kr-workforce-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return
     if doc["status"] == "failed":
+        age = recent_good_result(previous, now)
+        if age is not None:
+            print(f"::warning title=kr-workforce-failed::국민연금 사업장 조회 실패 — 직전 정상 결과({age:.1f}시간 전) 유지, 다음 실행에서 다시 읽음(0명 아님)")
+            return
         sys.exit("국민연금 사업장 조회 실패 — 이전 결과 유지(0명 아님)")
     status = private_store.put("kr-workforce", doc, token)
     print(f"::notice title=kr-workforce-push::기자 전용 저장소 전송 HTTP {status}")

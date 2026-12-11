@@ -306,5 +306,72 @@ class NewBeatBaselineTest(unittest.TestCase):
         self.assertIn("새 달 없음", again["checks"][0].get("note", ""))   # 다음 실행은 평소대로(다시 읽지 않음)
 
 
+
+class MainRunTest(unittest.TestCase):
+    """12-11 08:34 실패(GitHub 예약이 12-10 15:50 칸보다 16.7시간 늦게 와서 돌았고, 표지 조회 ConnectTimeout으로 실패 종료) 회귀."""
+
+    def _main(self, previous, event, cover_error=None):
+        import contextlib
+        import io
+        import os
+        from unittest import mock
+        import private_store
+
+        class CoverApi:
+            calls = 0
+
+            def __init__(self, *_a, **_k):
+                pass
+
+            def call(self, op, params, **_k):
+                CoverApi.calls += 1
+                if cover_error:
+                    raise w.ApiError(cover_error)
+                return 1, [{"dataCrtYm": "202610"}]
+
+        out = io.StringIO()
+        env = {"DATA_GO_KR_KEY": "k", "MCP_ACCESS_TOKEN": "t", "GITHUB_EVENT_NAME": event}
+        with mock.patch.dict(os.environ, env), mock.patch.object(sys, "argv", ["kr_workforce_watch.py"]), \
+                mock.patch.object(private_store, "get", return_value=previous), \
+                mock.patch.object(private_store, "put", return_value=200) as put, \
+                mock.patch.object(w, "Api", CoverApi), contextlib.redirect_stdout(out):
+            w.main()
+        return out.getvalue(), CoverApi.calls, put
+
+    @staticmethod
+    def _prev(hours_ago, status="complete"):
+        now = dt.datetime.now(KST)
+        return {"generatedAt": (now - dt.timedelta(hours=hours_ago)).isoformat(timespec="seconds"), "status": status,
+                "month": "202610", "scanStatus": "complete", "sites": [], "projects": [], "events": [], "companies": []}
+
+    def test_late_schedule_after_todays_on_time_run_is_skipped(self):
+        out, calls, put = self._main(self._prev(16.7), "schedule")
+        self.assertIn("skip-late-schedule", out)
+        self.assertEqual(calls, 0)
+        put.assert_not_called()
+
+    def test_schedule_still_runs_when_the_on_time_request_was_missed(self):
+        out, calls, _ = self._main(self._prev(24.5), "schedule")
+        self.assertNotIn("skip-late-schedule", out)
+        self.assertGreater(calls, 0)
+
+    def test_one_cover_timeout_after_a_recent_good_result_is_a_warning(self):
+        out, _, put = self._main(self._prev(17), "workflow_dispatch", cover_error="ConnectTimeout")
+        self.assertIn("title=kr-workforce-failed::", out)
+        put.assert_not_called()  # 이전 결과를 덮어쓰지 않는다
+
+    def test_cover_failure_without_a_recent_good_result_still_fails(self):
+        for prev in (self._prev(50), self._prev(3, status="failed"), None):
+            with self.assertRaises(SystemExit):
+                self._main(prev, "workflow_dispatch", cover_error="ConnectTimeout")
+
+    def test_recent_good_result_window(self):
+        now = dt.datetime(2026, 12, 11, 8, 34, tzinfo=KST)
+        self.assertAlmostEqual(w.recent_good_result({"generatedAt": "2026-12-10T15:50:30+09:00", "status": "complete"}, now), 16.73, places=1)
+        self.assertIsNone(w.recent_good_result({"generatedAt": "2026-12-08T15:50:30+09:00", "status": "complete"}, now))
+        self.assertIsNone(w.recent_good_result({"generatedAt": "2026-12-10T15:50:30+09:00", "status": "failed"}, now))
+        self.assertIsNone(w.recent_good_result({"generatedAt": "bad"}, now))
+        self.assertIsNone(w.recent_good_result(None, now))
+
 if __name__ == "__main__":
     unittest.main()
