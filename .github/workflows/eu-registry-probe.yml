@@ -1,6 +1,7 @@
-name: EU Company Register API Probe (CZ ARES, SK RPO)
+name: EU Company Register API Probe (CZ, SK, PL, HU) + HQ newsroom feeds
 # 체코 ARES 공공 등기(VR)·슬로바키아 RPO 법인 등기 공식 API가 GitHub 실행에서 닿는지·응답 꼴 첫 확인(12-10)
-# robots.txt가 막으면 더 부르지 않는다. GET만. 로그는 상태·크기·JSON 꼴(열쇠·형)·기관/직책 이름만 — 사람 이름은 찍지 않는다. 저장 안 함
+# 12-11 2차: 슬로바키아 ORSR 현재 발췌 대조·폴란드 KRS 공개 API·헝가리 무료 회사 정보·두산스코다파워 ARES·본사 뉴스룸 RSS(건수만)
+# robots.txt가 막으면 그 주소는 부르지 않는다. GET만. 로그는 상태·크기·JSON 꼴(열쇠·형)·기관/직책 이름·건수만 — 사람 이름·기사 제목은 찍지 않는다. 저장 안 함
 on:
   push:
     branches: [main]
@@ -17,7 +18,7 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,5 +28,5 @@ jobs:
         run: |
           pip install -q requests
           python -m unittest discover -s tests -p 'test_eu_registry_probe.py' -v
-      - name: Probe CZ/SK register APIs (status, size, JSON shape only)
+      - name: Probe CZ/SK/PL/HU registers and HQ newsroom feeds (status, size, shape, counts only)
         run: python scripts/eu_registry_probe.py
