@@ -5581,7 +5581,7 @@ test('해외 법인 경영진 — 본사 보도자료 RSS(12-11): 한국 언급�
       published: '2026-12-09', terms: ['대표', '선임'], either: ['대표', '사장', '선임', '교체', '인사', '부임'], text }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
   const p = (await call('page_changes', { section: 'leadership', show_current: true }, opts)).text;
-  assert.match(p, /- [^\n]+ · B · BMW코리아 · 본사 보도자료\(한국 언급·인사\)\n {3}가상 본사 프레스클럽 보도자료\(2026-12-09\)[^\n]+\n {3}원문: https:\/\/ex\.example\.com\/a\/0\n {3}검증 상태: 본사 공식 보도자료 RSS/);
+  assert.match(p, /- [^\n]+ · B · BMW코리아 · 본사 보도자료\(한국 언급·인사\)\n {3}가상 본사 프레스클럽 보도자료\(2026-12-09\)[^\n]+\n {3}원문: https:\/\/ex\.example\.com\/a\/0\n {3}검증 상태: 본사 공식 보도자료\(자동/);
   assert.doesNotMatch(p, /- 가상 본사 프레스클럽: 없음/);                     // 명단 없는 RSS는 현재 경영진 목록에서 뺀다
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: NOW })).json();
   const item = radar.items.find((x) => x.id === 'ldr:hq-feed:0123456789');

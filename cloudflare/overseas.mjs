@@ -177,7 +177,7 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
     out.push(`   ${e.text}`);
     if (e.pair) out.push(pairLine(e));
     out.push(`   원문: ${e.url}`);
-    out.push(e.kind === 'release' ? '   검증 상태: 본사 공식 보도자료 RSS(자동 — 제목·요약에 한국 언급과 인사 낱말). 한국 법인 인사인지·발령일·후임은 원문·회사 확인, 국내 보도 대조는 radar_today'
+    out.push(e.kind === 'release' ? '   검증 상태: 본사 공식 보도자료(자동 — 인사 낱말 둘레의 한국 언급). 한국 법인 인사인지·발령일·후임은 원문·회사 확인, 국내 보도 대조는 radar_today'
       : e.registry === 'pl-krs' ? '   검증 상태: 폴란드 법원 등기(KRS 공개 API) 법정 기관 구성원 비교(자동) — 이름은 API가 가림(첫 글자만), 날짜는 등기 기록일(선임일 아님). 실명은 KRS 검색 화면(wyszukiwarka-krs.ms.gov.pl)의 무료 발췌, 법인장 여부·후임은 회사 확인, 국내 보도 대조는 radar_today'
       : e.registry ? '   검증 상태: 공식 상업 등기의 법정 기관 구성원 비교(자동) — 등기에 적힌 이름·선임일. 법인장 여부·직책·후임은 회사 확인, 국내 보도 대조는 radar_today'
       : '   검증 상태: 공식 페이지의 이름·직함 비교(자동) — 인사 발표 아님. 발령일·사유·후임은 회사 확인, 국내 보도 대조는 radar_today');

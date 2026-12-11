@@ -738,6 +738,91 @@ class HqFeeds(unittest.TestCase):
         self.assertEqual(doc["status"], "failed")
 
 
+# 12-11: 본사 뉴스룸 사이트맵(BMW 새 뉴스룸 꼴 — robots Crawl-delay 5, urlset) — 가상 주소·가상 보도자료
+SM_PAGE = {"id": "hq-sitemap", "company": "BMW코리아", "label": "가상 본사 뉴스룸", "feed": "sitemap", "url": "https://news.example.com/global",
+           "sitemap": "https://news.example.com/global/sitemap.xml", "prefix": "/global/", "press": ["BMW코리아"]}
+
+
+def sitemap(*urls):
+    body = "".join(f"<url><loc>https://news.example.com{u}</loc>{f'<lastmod>{d}</lastmod>' if d else ''}</url>" for u, d in urls)
+    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>'
+
+
+ARTICLES = {
+    "/global/regional-leadership/": "<html><head><meta property='og:title' content='New heads for two sales regions'></head><body><p>Gildong Hong, "
+                                    "currently head of the Korean sales company, is appointed head of the region Asia Pacific as of 1 February.</p></body></html>",
+    "/global/award/": "<html><head><title>Car named World Car of the Year</title></head><body><p>The model was named best car. Sales in Korea grew.</p></body></html>",
+    "/apac/ko-ko/ceo/": "<html><head><title>신임 대표이사 선임</title></head><body><p>BMW 그룹 코리아는 홍길동 부사장을 신임 대표이사로 선임했다고 밝혔다.</p></body></html>",
+}
+
+
+def sm_get(xml, robots="User-agent: *\nCrawl-delay: 5\nDisallow: /*?q=\n", articles=ARTICLES, calls=None):
+    def get(url, headers=None, timeout=None, **kw):
+        if calls is not None:
+            calls.append(url)
+        if url == "https://news.example.com/robots.txt":
+            return R(200, robots)
+        if url == SM_PAGE["sitemap"]:
+            r = R(200, xml)
+            r.content = xml.encode("utf-8")
+            return r
+        path = url.replace("https://news.example.com", "")
+        if path in articles:
+            return R(200, articles[path])
+        return R(404, "")
+    return get
+
+
+class HqSitemap(unittest.TestCase):
+    def test_sitemap_urls_keep_prefix_articles_only(self):
+        xml = sitemap(("/global/", None), ("/global/a/", "2026-12-09"), ("/global/media-library/x/", "2026-12-09"), ("/apac/b/", "2026-12-09"))
+        self.assertEqual(w.sitemap_urls(xml, "/global/"), [("https://news.example.com/global/a/", "2026-12-09")])
+        self.assertIsNone(w.sitemap_urls("<sitemapindex xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'/>", "/global/"))
+        self.assertIsNone(w.sitemap_urls(page("<p>x</p>"), "/global/"))
+
+    def test_new_recent_articles_with_korea_near_personnel_words_only(self):
+        xml = sitemap(("/global/regional-leadership/", "2026-12-09"), ("/global/award/", "2026-12-08"), ("/global/old-news/", "2026-10-01"))
+        calls, waits = [], []
+        doc = w.run([SM_PAGE], now=NOW, get=sm_get(xml, calls=calls), sleep=waits.append)
+        [ev] = doc["events"]
+        self.assertEqual((ev["kind"], ev["tier"], ev["published"], ev["url"]), ("release", "B", "2026-12-09", "https://news.example.com/global/regional-leadership/"))
+        self.assertIn("가상 본사 뉴스룸 보도자료(2026-12-09): 「New heads for two sales regions」 — 인사 낱말 'appointed' 둘레에 한국 언급:", ev["text"])
+        self.assertFalse(any("old-news" in u for u in calls))                   # 14일보다 오래된 주소는 열지 않는다
+        self.assertIn(5, waits)                                                  # robots Crawl-delay 5초를 지킨다
+        p = doc["pages"][0]
+        self.assertEqual((p["status"], p["diag"]["read"], p["diag"]["matched"], p["diag"]["pending"]), ("ok", 2, 1, 0))
+        again = w.run([SM_PAGE], now=NOW + dt.timedelta(hours=10), previous=doc, get=sm_get(xml), sleep=nosleep)
+        self.assertEqual(len(again["events"]), 1)                                # 본 주소는 다시 안 연다
+        line = w.page_line(again["pages"][0])
+        self.assertIn("hq-sitemap ok · 보도자료 3(최근 2026-12-09) · 이번에 연 화면 0(남은 0·실패 0) · 한국·인사 0 · 새로 올림 0", line)
+        self.assertNotIn("regional", line)
+
+    def test_korean_release_and_budget_leaves_rest_for_next_run(self):
+        urls = [(f"/apac/en/n{i}/", "2026-12-09") for i in range(7)] + [("/apac/ko-ko/ceo/", "2026-12-10")]
+        page_ = {**SM_PAGE, "sitemap": SM_PAGE["sitemap"], "prefix": "/"}
+        arts = {**ARTICLES, **{f"/apac/en/n{i}/": "<html><title>Model launch</title><body><p>Launch event.</p></body></html>" for i in range(7)}}
+        doc = w.run([page_], now=NOW, get=sm_get(sitemap(*urls), articles=arts), sleep=nosleep)
+        [ev] = doc["events"]                                                     # 새것(12-10)부터 읽는다 — 한국어 대표 선임
+        self.assertIn("「신임 대표이사 선임」", ev["text"])
+        self.assertEqual((doc["pages"][0]["diag"]["read"], doc["pages"][0]["diag"]["pending"]), (6, 2))
+        nxt = w.run([page_], now=NOW + dt.timedelta(hours=10), previous=doc, get=sm_get(sitemap(*urls), articles=arts), sleep=nosleep)
+        self.assertEqual(nxt["pages"][0]["diag"]["read"], 2)                      # 남은 2개는 다음 실행에
+
+
+class HqSitemapFailures(unittest.TestCase):
+    def test_unreadable_articles_are_partial_and_retried(self):
+        xml = sitemap(("/global/gone/", "2026-12-09"), ("/global/regional-leadership/", "2026-12-09"))
+        doc = w.run([SM_PAGE], now=NOW, get=sm_get(xml), sleep=nosleep)
+        p = doc["pages"][0]
+        self.assertEqual((p["status"], p["note"], p["diag"]["failedReads"]), ("partial", "보도자료 화면 1개 못 읽음 — 다음 실행에 다시(미확인)", 1))
+        self.assertNotIn("https://news.example.com/global/gone/", p["seen"])     # 못 읽은 주소는 다음 실행에 다시
+        self.assertEqual(len(doc["events"]), 1)
+
+    def test_robots_blocking_sitemap_is_unconfirmed(self):
+        doc = w.run([SM_PAGE], now=NOW, get=sm_get(sitemap(), robots="User-agent: *\nDisallow: /global/sitemap.xml\n"), sleep=nosleep)
+        self.assertEqual((doc["pages"][0]["status"], doc["pages"][0]["error"]), ("failed", "robots.txt가 사이트맵을 막음 — 읽지 않음"))
+
+
 SITE = {"id": "plant-site", "company": "현대차", "label": "가상 체코 공장 경영진", "url": "https://ex.example.com/about/leadership/", "pair": "plant-cz-register"}
 CZ_ONLY = [REG_PAGES[0]]
 
