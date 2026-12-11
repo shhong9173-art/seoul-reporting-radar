@@ -51,19 +51,22 @@ PAUSE = 3.0
 BASELINE_DAYS = page_watch.BASELINE_DAYS   # 45
 BASELINE_MAX_AGE = 120                       # 이보다 오래된 아카이브 사본은 기준으로 쓰지 않는다
 RECENT_DAYS = 14                             # 첫 실행 기준선 예외(AGENTS.md)
+STALE_END_DAYS = 90                          # 12-11: 등기에 적힌 끝난 날이 이보다 오래된 '빠진 이름'은 오래전 끝난 기록이 늦게 정리된 것(C)
+STALE_START_DAYS = 180                       # 12-11: 등기에 적힌 선임일·등기일이 이보다 오래된 '새 이름'은 옛 기록이 새로 나타난 것(C)
+                                             #        (선임 뒤 등기까지 몇 달 걸릴 수 있어 넉넉히 — 등기일이 최근이면 새 기록으로 본다)
 KEEP_EVENTS_DAYS = 120
 SHRINK = 0.5
 SHRINK_MIN = 4
 ACCEPT_AFTER = 3                             # 꼴 바뀜 의심이 이만큼 이어지면 받아들임
 MAX_TITLES = 4
 PARSER = 6                                   # 추출 규칙 판 — 바뀌면 그 페이지는 기준선을 다시 잡는다(옛 규칙의 이름과 비교해 가짜 변화를 내지 않게)
-                                             # 2(12-10): 같은 페이지에 한두 글자 틀린 같은 사람(Kraton 'Brian Rea'·'Biran Rea', 같은 직함)은 한 사람
-                                             # 3(12-10): 'Mr. Tarun Garg Managing Director & Chief Executive Officer'(현대차 인도법인 이사회 — 구분 없이 한 줄)
+                                             # 2(12-10): 같은 페이지에 한두 글자 틀린 같은 사람(Kraton 경영진 위 칸과 소개 칸 — 이름 두 글자가 뒤바뀜, 같은 직함)은 한 사람
+                                             # 3(12-10): 'Mr. 이름 Managing Director & Chief Executive Officer'(현대차 인도법인 이사회 — 구분 없이 한 줄)
                                              #           직함 앞 꾸밈말(Managing·Whole Time·Independent …)은 이름이 아니다, 'Mr.'·'Ms.'는 떼고 적는다
-                                             # 4(12-10): OCI Energy 팀 화면 — 'Field Engineer'(직무)가 이름으로, 다음 사람 'Leanne Page'는 메뉴 낱말 'page' 때문에
+                                             # 4(12-10): OCI Energy 팀 화면 — 'Field Engineer'(직무)가 이름으로, 다음 사람(성이 메뉴 낱말 'page'와 같음)은 그 때문에
                                              #           이름이 아니어서 그 사람 직함이 앞 줄 직무에 붙었다. 직무 낱말은 이름이 아니고, 메뉴 낱말은 첫 낱말이거나 절반 넘을 때만 막는다
-                                             # 5(12-10): 기아 슬로바키아 경영진 화면 — 이름 제목을 줄 바꿈(<br>)으로 나눠 적었다('Sung Keun<br>Jang'·'Jae<br>Woong Shim'·
-                                             #           'Branislav<br>Imre'): 8명 중 1명이 빠지고 2명은 이름 반쪽. 같은 칸 안 <br>로 나뉜 이름 조각(대문자 낱말, 한쪽은 한 낱말,
+                                             # 5(12-10): 기아 슬로바키아 경영진 화면 — 이름 제목을 줄 바꿈(<br>)으로 나눠 적었다('이름 이름<br>성'·'이름<br>이름 성'·
+                                             #           '이름<br>성'): 8명 중 1명이 빠지고 2명은 이름 반쪽. 같은 칸 안 <br>로 나뉜 이름 조각(대문자 낱말, 한쪽은 한 낱말,
                                              #           합쳐 4낱말 이하, 직함·부서 낱말 아님)은 잇는다
                                              # 6(12-10): 판 5 뒤에도 같은 결과(7명·같은 지문) — 줄 바꿈이 <br>이 아니라 제목(<h3>) 안의 블록 칸(<div> 등)이었다.
                                              #           (또는 글 속 줄 바꿈 문자). 제목 안 블록 경계는 <br>처럼 보고 이름 조각만 잇고, 원문의 줄 바꿈 문자는
@@ -110,7 +113,7 @@ PARTICLES = {"de", "da", "di", "del", "della", "dos", "das", "van", "von", "der"
              "y", "e", "ter", "ten"}
 PREFIX = re.compile(r"^(?:(?:Dr|Mr|Ms|Mrs|Mx|Prof|Ing|Mgr|Bc|JUDr|MUDr|RNDr|PhDr|Doc|Sir|Dame|Dipl\.-Ing)\.?\s+)+")
 HONORIFIC = re.compile(r"^(?:(?:Mr|Ms|Mrs|Mx|Miss|Dr|Prof|Shri|Smt)\.?\s+)+")   # 적을 때 뗀다(학위 꼴 Ing.·Mgr.는 이름의 일부로 둔다)
-# 직함 앞에 붙는 꾸밈말 — 이름 낱말이 아니다('Mr. Ajay Tyagi Independent Director'를 'Ajay Tyagi Independent' + 'Director'로 자르지 않게)
+# 직함 앞에 붙는 꾸밈말 — 이름 낱말이 아니다('Mr. Vikram Rao Independent Director'를 'Vikram Rao Independent' + 'Director'로 자르지 않게)
 # 직무 낱말 — 이름 낱말이 아니다('Field Engineer'·'Project Analyst'를 사람 이름으로 보지 않게)
 JOB_WORDS = {"engineer", "engineers", "manager", "analyst", "associate", "specialist", "coordinator", "operator", "technician", "intern",
              "accountant", "consultant", "advisor", "adviser", "supervisor", "representative", "planner", "developer", "designer", "administrator",
@@ -160,7 +163,7 @@ def _br_name_part(x):
 
 def text_lines(raw):
     """HTML → 보이는 글 줄(블록 경계에서 줄 나눔). 스크립트·스타일·메뉴(nav)·바닥(footer)·입력 양식은 뺀다. 그림 대체 글(alt)은 안 본다.
-    같은 칸 안 <br>은 줄을 나누되, 이름이 <br>로 쪼개진 조각('Sung Keun'·'Jang')은 다시 잇는다(PARSER 5)."""
+    같은 칸 안 <br>은 줄을 나누되, 이름이 <br>로 쪼개진 조각('Min Ho'·'Bae')은 다시 잇는다(PARSER 5)."""
     t = re.sub(r"(?s)<!--.*?-->", " ", raw or "")
     t = DROP.sub("\n", t)
     t = re.sub(r"[\r\n]+", " ", t)                    # 원문 줄 바꿈 문자는 화면에서 띄어쓰기다(줄은 태그로만 나눈다, PARSER 6)
@@ -254,7 +257,7 @@ def is_name(s, stop=frozenset()):
         if low in NAV:
             if i == 0:
                 return False                    # 'Read More'·'Investor Relations'·'Our Team' — 메뉴 문구는 메뉴 낱말로 시작한다
-            navs += 1                           # 'Leanne Page'의 성(Page)처럼 뒤에 오는 메뉴 낱말은 이름일 수 있다
+            navs += 1                           # 'Alice Page'의 성(Page)처럼 뒤에 오는 메뉴 낱말은 이름일 수 있다
         if low in PARTICLES:
             continue
         if not w or not w[0].isupper() or not all(ch.isalpha() or ch in "'’.-" for ch in w):
@@ -433,7 +436,7 @@ def entries(raw, stop=frozenset(), detail=False):
             return
         title = " / ".join(parts)
         if any(near_same(name, k) and norm(v) == norm(title) for k, v in people.items()):
-            return                              # 같은 페이지의 같은 직함 오타 이름(Brian/Biran Rea) — 처음 것만
+            return                              # 같은 페이지의 같은 직함 오타 이름(Dana/Dnaa Holt) — 처음 것만
         people[name] = " / ".join(parts)
         anchor[name] = i
         if dates:
@@ -514,9 +517,24 @@ GLOSS = {"jednatel": "등기 이사", "konateľ": "등기 이사", "předseda p�
          "místopředseda představenstva": "이사회 부의장", "podpredseda predstavenstva": "이사회 부의장", "člen představenstva": "이사",
          "člen predstavenstva": "이사", "předseda dozorčí rady": "감사회 의장", "predseda dozornej rady": "감사회 의장",
          "člen dozorčí rady": "감사회 위원", "člen dozornej rady": "감사회 위원", "člen dozorného orgánu": "감사회 위원",
+         "místopředseda dozorčí rady": "감사회 부의장", "podpredseda dozornej rady": "감사회 부의장",
          "prokura": "지배인·대리권자", "prokurista": "지배인·대리권자"}
 # 감사회(dozorčí rada·dozorný orgán)·지배인(prokura) 바뀜은 등기 이사(jednatel·konateľ) 교체보다 덜 직접적이라 C
 MINOR_ROLE = re.compile(r"dozor|prokur", re.I)
+# 12-11: 주식회사(a.s. — 두산스코다파워) 등기 응답에는 직무 이름이 기관 없이 'předseda'·'místopředseda'·'člen'만 적힌 것도 있다(탐침 #1613 — 지금 기록인지 지난 기록인지는 안 가렸다) — 기관 이름을 붙여 푼다
+GENERIC_FN = {"předseda", "místopředseda", "člen"}
+
+
+def fn_with_organ(fn, org):
+    low = str(fn or "").strip().lower()
+    if low not in GENERIC_FN:
+        return fn
+    organ = f"{org.get('nazevOrganu') or ''} {org.get('typOrganu') or ''}".lower()
+    if "dozor" in organ:
+        return f"{str(fn).strip()} dozorčí rady"
+    if "statut" in organ or "představenstvo" in organ:
+        return f"{str(fn).strip()} představenstva"
+    return fn
 
 
 def reg_name(given, family):
@@ -559,7 +577,7 @@ def ares_people(body, today):
                 name = reg_name(fo.get("jmeno"), fo.get("prijmeni")) if fo else re.sub(r"\s+", " ", str(po.get("obchodniJmeno") or "")).strip()
                 if not name:
                     continue
-                title = reg_title(fn.get("nazev") or m.get("nazevAngazma") or org.get("nazevOrganu") or "")
+                title = reg_title(fn_with_organ(fn.get("nazev"), org) or m.get("nazevAngazma") or org.get("nazevOrganu") or "")
                 people[name] = f"{people[name]} / {title}" if name in people and title not in people[name] else title
                 start = _date(fn.get("vznikFunkce")) or _date(mem.get("vznikClenstvi"))
                 reg = _date(m.get("datumZapisu"))
@@ -585,6 +603,44 @@ def rpo_people(body, today):
         if start and (name not in dated or start > dated[name]["date"]):
             dated[name] = {"date": start, "end": start}
     return people, dated
+
+
+def ares_ended(body, today):
+    """체코 ARES 응답 → {지금 없는 이름: 끝난 날}. 끝난 날 = 직무·구성원 끝(zanikFunkce·zanikClenstvi), 없으면 등기에서 지운 날(datumVymazu).
+    지금 유효한 기록이 하나라도 있는 이름은 넣지 않는다(다시 선임된 사람)."""
+    now, ended = set(ares_people(body, today)[0]), {}
+    recs = [z for z in (body or {}).get("zaznamy") or [] if isinstance(z, dict)] if isinstance(body, dict) else []
+    for z in [z for z in recs if z.get("primarniZaznam")] or recs[:1]:
+        for org in list(z.get("statutarniOrgany") or []) + list(z.get("ostatniOrgany") or []):
+            for m in (org.get("clenoveOrganu") or []) if isinstance(org, dict) else []:
+                if not isinstance(m, dict):
+                    continue
+                cl = m.get("clenstvi") or {}
+                fn, mem = cl.get("funkce") or {}, cl.get("clenstvi") or {}
+                end = _date(fn.get("zanikFunkce")) or _date(mem.get("zanikClenstvi")) or _date(m.get("datumVymazu")) or _date(org.get("datumVymazu"))
+                if not end or end > today:
+                    continue
+                fo = m.get("fyzickaOsoba") or m.get("fyzickaPerson") or {}
+                po = m.get("pravnickaOsoba") or m.get("pravnickaPerson") or {}
+                name = reg_name(fo.get("jmeno"), fo.get("prijmeni")) if fo else re.sub(r"\s+", " ", str(po.get("obchodniJmeno") or "")).strip()
+                if name and name not in now and end > ended.get(name, ""):
+                    ended[name] = end
+    return ended
+
+
+def rpo_ended(body, today):
+    """슬로바키아 RPO 법인 기록 → {지금 없는 이름: 가장 늦은 끝난 날(validTo)}."""
+    now, ended = set(rpo_people(body, today)[0]), {}
+    for sb in (body or {}).get("statutoryBodies") or [] if isinstance(body, dict) else []:
+        end = _date(sb.get("validTo")) if isinstance(sb, dict) else None
+        if not end or end > today:
+            continue
+        pn = sb.get("personName") or {}
+        name = reg_name(" ".join(pn.get("givenNames") or []), " ".join(pn.get("familyNames") or [])) or \
+            re.sub(r"\s+", " ", str(pn.get("formatedName") or sb.get("fullName") or "")).strip()
+        if name and name not in now and end > ended.get(name, ""):
+            ended[name] = end
+    return ended
 
 
 def _get_json(get, url):
@@ -616,12 +672,17 @@ def registry_fetch(page, *, get, today, sleep=time.sleep):
         if err:
             return {"status": "failed", "error": f"{label} 법인 기록 {err}"}
     people, dated = (ares_people if reg == "cz-ares" else rpo_people)(body, today)
-    return {"status": "ok", "people": people, "dated": dated, "diag": {"registry": reg, "members": len(people)}}
+    ended = (ares_ended if reg == "cz-ares" else rpo_ended)(body, today)
+    return {"status": "ok", "people": people, "dated": dated, "ended": ended, "diag": {"registry": reg, "members": len(people)}}
 
 
-def make_events(page, added, removed, changed, stamp, src, day, terms=None, dated=None, note=""):
-    """한 페이지의 변화 → 이벤트(사람마다 하나). src: prev(직전 상태)·wayback(웹 아카이브 사본, B로 낮춤)·dated(첫 확인의 최근 날짜)."""
-    terms, dated = terms or {}, dated or {}
+def make_events(page, added, removed, changed, stamp, src, day, terms=None, dated=None, note="", ended=None):
+    """한 페이지의 변화 → 이벤트(사람마다 하나). src: prev(직전 상태)·wayback(웹 아카이브 사본, B로 낮춤)·dated(첫 확인의 최근 날짜).
+    ended(등기만): 빠진 이름의 등기에 적힌 끝난 날 — 오래된 끝(STALE_END_DAYS)·오래된 선임일(STALE_START_DAYS)은 늦게 정리된 옛 기록이라 C."""
+    terms, dated, ended = terms or {}, dated or {}, ended or {}
+    today = dt.date.fromisoformat(str(stamp)[:10])
+    old_end = (today - dt.timedelta(days=STALE_END_DAYS)).isoformat()
+    old_start = (today - dt.timedelta(days=STALE_START_DAYS)).isoformat()
     reg = bool(page.get("registry"))
     head = page["label"] if reg else f"{page['label']} 공식 페이지"
     where = "등기에 적힌 선임일" if reg else "페이지에 적힌 선임·임기 시작"
@@ -643,7 +704,9 @@ def make_events(page, added, removed, changed, stamp, src, day, terms=None, date
             continue
         out.append({"kind": "added", "name": name, "title": title, "text": f"{head}에 새 이름: {name} — 「{title}」{extra(name)} {since}"})
     for name, title in removed:
-        out.append({"kind": "removed", "name": name, "title": title, "text": f"{head}에서 빠진 이름: {name}(직전 직함 「{title}」) {since}"})
+        end = f" · 등기에 적힌 끝난 날 {ended[name]}" if reg and ended.get(name) else ""
+        out.append({"kind": "removed", "name": name, "title": title, "text": f"{head}에서 빠진 이름: {name}(직전 직함 「{title}」){end} {since}",
+                    **({"ended": ended[name]} if reg and ended.get(name) else {})})
     for name, before, after in changed:
         out.append({"kind": "changed", "name": name, "title": after, "before": before,
                     "text": f"{head}의 직함 바뀜: {name} — 「{before}」 → 「{after}」{extra(name)} {since}"})
@@ -661,6 +724,15 @@ def make_events(page, added, removed, changed, stamp, src, day, terms=None, date
                  tier=("B" if top else minor) if src == "wayback" else ("A" if top else minor))   # 웹 아카이브 비교는 바뀐 날을 모른다
         if dated.get(e["name"]):
             e["appointed"] = dated[e["name"]]["date"]
+        # 12-11: 등기가 오래전 끝난 직무를 늦게 지우거나 옛 기록을 새로 올린 경우 — 등기에 적힌 날짜가 오래되면 참고(C), 날짜는 글에 그대로
+        stale = None
+        if reg and src == "prev":
+            if e["kind"] == "removed" and e.get("ended") and e["ended"] < old_end:
+                stale = f"등기에 적힌 끝난 날 {e['ended']} — 오래전 끝난 기록이 이제 정리된 것으로 보임"
+            elif e["kind"] == "added" and dated.get(e["name"]) and dated[e["name"]]["end"] < old_start:
+                stale = f"등기에 적힌 선임일 {dated[e['name']]['date']} — 옛 기록이 새로 나타난 것으로 보임"
+        if stale:
+            e.update(tier="C", stale=stale, text=f"{e['text']} — 참고: {stale}")
     return out
 
 
@@ -699,6 +771,85 @@ def same_page(want, got):
     (h1, p1), (h2, p2) = page_watch.page_key(want), page_watch.page_key(got)
     lang = re.compile(r"^/[a-z]{2}(?:-[a-z]{2})?(?=/)")
     return h1 == h2 and bool(p1) and bool(p2) and (lang.sub("", p1) == lang.sub("", p2))
+
+
+# 12-11: 회사 화면 ↔ 등기 짝(page.pair = 짝 페이지 id — 한쪽에만 적어도 양쪽으로 본다). 한쪽만 바뀐 변화를 표시한다:
+# 등기만 바뀌면 회사 발표·화면 수정 전일 수 있고, 회사 화면만 바뀌면 등기가 늦게 반영되는 것이 보통이다.
+DEGREES = {"ing", "mgr", "bc", "dr", "judr", "mudr", "rndr", "phdr", "doc", "prof", "mba", "phd", "dipl", "csc", "drsc", "mr", "ms",
+           "mrs", "sir"}
+
+
+def _toks(name):
+    return [t for t in norm(name).split() if t not in DEGREES]
+
+
+def same_person(a, b):
+    """두 출처의 같은 사람: 성·이름 순서(Kim Jae-hoon ↔ Jaehoon Kim)·띄어쓰기·붙임표·학위(Ing.·Mgr.)가 달라도, 한쪽에 가운데 이름이 더 있어도 같다."""
+    ta, tb = _toks(a), _toks(b)
+    if not ta or not tb:
+        return False
+
+    def forms(t):
+        return {"".join(t), "".join(t[1:] + t[:1]), "".join(t[-1:] + t[:-1])}
+    if forms(ta) & forms(tb) or near_same(a, b):
+        return True
+    return len(ta) != len(tb) and min(len(ta), len(tb)) >= 2 and {ta[0], ta[-1]} == {tb[0], tb[-1]}
+
+
+def pair_map(pages):
+    out = {}
+    for p in pages.values():
+        if p.get("pair") in pages:
+            out[p["id"]] = p["pair"]
+            out.setdefault(p["pair"], p["id"])
+    return out
+
+
+def annotate_pairs(events, out_pages, pages, stamp):
+    """짝이 있는 페이지의 변화(등기는 등기 이사 — 감사회·지배인 뺌, 회사 화면은 대표급만 — 등기에는 법정 기관만 오르므로)에 짝 쪽 상태를 붙인다(매 실행 다시 — 짝이 따라오면 바뀜).
+    state: has(짝에도 있음)·missing(짝엔 아직 없음)·still(짝엔 아직 남아 있음)·gone(짝에서도 빠짐)·unknown. first = 처음 붙였을 때 상태."""
+    pairs, cur = pair_map(pages), {p["id"]: p for p in out_pages}
+    for e in events:
+        other = pairs.get(e.get("pageId"))
+        if not other or e.get("kind") not in ("added", "recent", "removed") or not (e.get("registry") or e.get("top")):
+            continue
+        if e.get("registry") and MINOR_ROLE.search(str(e.get("title") or "")):
+            continue                                   # 감사회·지배인은 회사 경영진 화면에 없는 것이 보통 — 짝 비교 안 함
+        o = cur.get(other) or {}
+        people = o.get("people") or {}
+        if pages[other].get("registry"):
+            people = {n: t for n, t in people.items() if not MINOR_ROLE.search(str(t))}
+        if not people:
+            state = "unknown"
+        else:
+            has = any(same_person(e.get("name"), n) for n in people)
+            state = ("still" if has else "gone") if e["kind"] == "removed" else ("has" if has else "missing")
+        prev = e.get("pair") if isinstance(e.get("pair"), dict) else {}
+        e["pair"] = {"id": other, "label": pages[other].get("label") or other, "registry": bool(pages[other].get("registry")),
+                     "state": state, "first": prev.get("first") or state, "checkedAt": stamp,
+                     **({"basis": "짝 페이지 직전 정상 상태"} if people and o.get("status") != "ok" else {})}
+
+
+def pair_rows(pages, out_pages):
+    """짝마다 지금 명단 대조: 등기 이사(법정 기관 — 감사회·지배인 뺌) 가운데 회사 화면에 없는 이름, 회사 화면 대표급 가운데 등기에 없는 이름."""
+    cur, rows = {p["id"]: p for p in out_pages}, []
+    for site in pages.values():
+        reg = pages.get(site.get("pair") or "")
+        if not reg or site.get("registry") or not reg.get("registry"):
+            continue
+        sp = (cur.get(site["id"]) or {}).get("people") or {}
+        rp = {n: t for n, t in ((cur.get(reg["id"]) or {}).get("people") or {}).items() if not MINOR_ROLE.search(str(t))}   # 등기 이사(법정 기관)만
+        if not sp or not rp:
+            rows.append({"site": site["id"], "registry": reg["id"], "company": site.get("company"), "siteLabel": site.get("label"),
+                         "registryLabel": reg.get("label"), "status": "미확인(한쪽 명단 없음)"})
+            continue
+        reg_only = [n for n in rp if not any(same_person(n, m) for m in sp)]
+        top_only = [n for n, t in sp.items() if is_top(t) and not any(same_person(n, m) for m in rp)]
+        ok = (cur.get(site["id"]) or {}).get("status") == "ok" and (cur.get(reg["id"]) or {}).get("status") == "ok"
+        rows.append({"site": site["id"], "registry": reg["id"], "company": site.get("company"), "siteLabel": site.get("label"),
+                     "registryLabel": reg.get("label"), "status": "ok" if ok else "직전 정상 상태 포함", "registryCount": len(rp),
+                     "onSite": len(rp) - len(reg_only), "registryOnly": reg_only, "siteTopOnly": top_only})
+    return rows
 
 
 def fingerprint(people):
@@ -759,6 +910,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             res["final"] = p["url"]
             stop = frozenset()
             people, terms, dated, diag = res["people"], {}, res["dated"], res["diag"]
+            ended = res.get("ended") or {}
         else:
             res = page_watch.fetch(p["url"], get=get)
             sleep(PAUSE)
@@ -770,6 +922,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                 continue
             stop = stop_words(p)
             people, terms, dated, diag = entries(res["html"], stop, detail=True)
+            ended = {}
         rec.update(found=len(people), top=sum(1 for t in people.values() if is_top(t)), diag=diag, fp=fingerprint(people))
         if not people:
             keep_old(status="partial", note="등기 구성원 0 — 응답 꼴이 바뀌었을 수 있음(미확인)" if reg else
@@ -785,7 +938,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                     keep_old(status="partial", note=f"{why} — 꼴 바뀜·덜 읽힘 의심, 올리지 않음({runs}/{ACCEPT_AFTER})", suspectRuns=runs)
                     continue
                 note = f" · {why} 뒤 {ACCEPT_AFTER}회 연속 같은 결과"
-            add(make_events(p, added, removed, changed, stamp, "prev", str(old.get("lastOk") or "")[:10], terms, dated, note))
+            add(make_events(p, added, removed, changed, stamp, "prev", str(old.get("lastOk") or "")[:10], terms, dated, note, ended))
         else:
             # 첫 확인(또는 추출 규칙이 바뀐 뒤): 기준선. 페이지에 적힌 선임·임기 시작일이 최근 14일 안·앞날인 사람은 새 항목(AGENTS.md).
             if old.get("people"):
@@ -817,6 +970,9 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                                     [c for c in changed if norm(c[0]) not in shown], stamp, "wayback", wb_day, terms, dated))
         rec.update(status="ok", people=people, terms=terms, dated=dated, count=len(people), lastOk=stamp, finalUrl=res["final"], parser=PARSER)
         out_pages.append(rec)
+    by_id = {p["id"]: p for p in pages}
+    annotate_pairs(events, out_pages, by_id, stamp)
+    pairs = pair_rows(by_id, out_pages)
     events.sort(key=lambda e: e.get("detectedAt", ""), reverse=True)
     bad = [p for p in out_pages if p.get("status") != "ok"]
     # radar_today 수집 상태 줄(digest.mjs는 checks의 실패를 '일부 실패 N건(…) — 해당 부분 0건은 미확인'으로 적는다)
@@ -824,12 +980,15 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
               {"source": p.get("label") or p["id"], "status": p.get("status") or "failed", "error": p.get("error") or p.get("note") or "미확인"}
               for p in out_pages]
     status = "failed" if out_pages and len(bad) == len(out_pages) else "partial" if bad else "complete"
-    return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "pages": out_pages, "checks": checks, "events": events[:300],
+    return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "pages": out_pages, "checks": checks, "events": events[:300], "pairs": pairs,
             "rules": ["공식 경영진 페이지의 이름·직함 변화는 인사 발표가 아니다 — 발령일·사유·후임은 회사 확인.",
                       "첫 확인은 기준선이다(페이지에 적힌 선임·임기 시작일이 최근 14일 안·앞날인 사람만 새 항목). "
                       "웹 아카이브 사본과 비교한 변화는 그 사이 언제 바뀌었는지 모른다(B).",
                       "열리지 않은 페이지·이름 0인 페이지는 변화 없음이 아니라 미확인.",
-                      "이름 수가 절반 아래로 줄거나 대부분이 한꺼번에 바뀌면 꼴 바뀜으로 보고, 3회 연속 같을 때만 받아들인다."]}
+                      "이름 수가 절반 아래로 줄거나 대부분이 한꺼번에 바뀌면 꼴 바뀜으로 보고, 3회 연속 같을 때만 받아들인다.",
+                      "상업 등기에서 빠진 이름의 끝난 날이 90일보다, 새 이름의 선임일·등기일이 180일보다 오래되면 옛 기록 정리로 보고 참고(C)로 둔다.",
+                      "회사 화면과 등기가 짝인 법인은 변화가 한쪽에만 있으면 '한쪽만 바뀜'으로 적는다 — 등기만 바뀌면 회사 발표·화면 수정 전일 수 있고, "
+                      "회사 화면만 바뀌면 등기가 늦게 반영되는 것이 보통이다."]}
 
 
 def page_line(p):
@@ -849,8 +1008,12 @@ def page_line(p):
 def summary(doc):
     new = [e for e in doc.get("events", []) if e.get("detectedAt") == doc.get("generatedAt")]
     pages = doc.get("pages", [])
+    pairs = doc.get("pairs") or []
+    odd = sum(1 for r in pairs if r.get("registryOnly") or r.get("siteTopOnly"))
+    one_side = sum(1 for e in doc.get("events", []) if (e.get("pair") or {}).get("state") in ("missing", "still"))
     return (f"상태 {doc.get('status')} · 페이지 {len(pages)}(정상 {sum(1 for p in pages if p.get('status') == 'ok')}) · "
-            f"이번 새 변화 {len(new)}(A {sum(1 for e in new if e.get('tier') == 'A')})")
+            f"이번 새 변화 {len(new)}(A {sum(1 for e in new if e.get('tier') == 'A')})"
+            + (f" · 짝 비교 {len(pairs)}(명단 엇갈림 {odd}) · 한쪽만 바뀐 변화 {one_side}" if pairs else ""))
 
 
 def main():

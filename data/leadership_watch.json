@@ -1,5 +1,5 @@
 {
-  "note": "출입처 해외 법인·자회사의 공식 경영진(리더십·이사회) 페이지 — 12-10 새 감시(scripts/leadership_watch.py). 이름·직함이 바뀌면 인사 변화 후보로 올린다(공식 인사 발표 아님 — 발령일·사유는 회사 확인). 주소는 12-10 검색·열람으로 확인한 공식 누리집만 넣는다. company는 기자 출입처(AGENTS.md) 이름, label은 화면에 보일 이름. active=false면 읽지 않는다. stop은 이름으로 오인하기 쉬운 그 사이트의 낱말(선택). press는 국내 기사가 그 법인을 부르는 이름(보도 대조용 — 첫 이름이 질의 주어, 나머지와 출입처 이름은 다른 표기). 12-10 2단계 첫 실행: Q ENERGY 주소가 our-executive-team → our-management-team으로 넘어감(같은 10명), Superior Essex /about/leadership-team은 첫 화면으로 넘어감 — 검색 색인의 /leadership으로 바꿔 본다. minor='C'면 대표급이 아닌 변화는 참고(C)로 — 직원 전체가 실린 팀 페이지(OCI Energy 54명). 12-10: registry(cz-ares·sk-rpo)와 ico가 있으면 공식 상업 등기 API(체코 ARES 공공 등기·슬로바키아 RPO)의 법정 기관 구성원·선임일을 읽는다(url은 사람이 여는 등기 화면, IČO는 회사 연례 보고서·정부 결정문·등기 화면으로 확인).",
+  "note": "출입처 해외 법인·자회사의 공식 경영진(리더십·이사회) 페이지 — 12-10 새 감시(scripts/leadership_watch.py). 이름·직함이 바뀌면 인사 변화 후보로 올린다(공식 인사 발표 아님 — 발령일·사유는 회사 확인). 주소는 12-10 검색·열람으로 확인한 공식 누리집만 넣는다. company는 기자 출입처(AGENTS.md) 이름, label은 화면에 보일 이름. active=false면 읽지 않는다. stop은 이름으로 오인하기 쉬운 그 사이트의 낱말(선택). press는 국내 기사가 그 법인을 부르는 이름(보도 대조용 — 첫 이름이 질의 주어, 나머지와 출입처 이름은 다른 표기). 12-10 2단계 첫 실행: Q ENERGY 주소가 our-executive-team → our-management-team으로 넘어감(같은 10명), Superior Essex /about/leadership-team은 첫 화면으로 넘어감 — 검색 색인의 /leadership으로 바꿔 본다. minor='C'면 대표급이 아닌 변화는 참고(C)로 — 직원 전체가 실린 팀 페이지(OCI Energy 54명). 12-10: registry(cz-ares·sk-rpo)와 ico가 있으면 공식 상업 등기 API(체코 ARES 공공 등기·슬로바키아 RPO)의 법정 기관 구성원·선임일을 읽는다(url은 사람이 여는 등기 화면, IČO는 회사 연례 보고서·정부 결정문·등기 화면으로 확인). 12-11: pair는 짝 페이지 id(회사 화면 ↔ 상업 등기 — 한쪽에만 적어도 양쪽으로 본다). 짝이 있으면 등기 변화와 회사 화면의 대표급 변화에 '짝 쪽에도 있는지'를 붙이고(한쪽만 바뀌면 표시), 매 실행 두 명단을 대조한다(등기 구성원 가운데 화면에 없는 이름·화면 대표급 가운데 등기에 없는 이름). 12-11: 두산스코다파워(IČO 49193864 — 회사 2025 연결 연례 보고서, 프라하 상장 a.s.)의 상업 등기 추가(이사회·감사회·지배인 — 12-11 탐침 #1613으로 ARES 응답 확인), 회사 이사회 화면과 짝. 현대제철 슬로바키아 RPO 등기 이사 7명은 12-11 탐침에서 법원 상업 등기(ORSR) 현재 발췌와 수·선임일이 같았다(지금 유효한 기록).",
   "pages": [
     {
       "id": "kraton-leadership",
@@ -57,7 +57,8 @@
       "press": [
         "두산스코다파워",
         "스코다파워"
-      ]
+      ],
+      "pair": "doosan-skoda-register"
     },
     {
       "id": "ark-energy-people",
@@ -99,7 +100,8 @@
         "체코 공장",
         "노소비체",
         "HMMC"
-      ]
+      ],
+      "pair": "hmmc-register"
     },
     {
       "id": "kia-slovakia-management",
@@ -110,7 +112,8 @@
         "기아 슬로바키아",
         "슬로바키아 공장",
         "질리나"
-      ]
+      ],
+      "pair": "kia-slovakia-register"
     },
     {
       "id": "hmmc-register",
@@ -208,6 +211,18 @@
       "url": "https://www.orsr.sk/hladaj_ico.asp?ICO=31343414&SID=0",
       "press": [
         "현대제철 슬로바키아"
+      ]
+    },
+    {
+      "id": "doosan-skoda-register",
+      "company": "두산에너빌리티",
+      "label": "Doosan Škoda Power(두산에너빌리티 체코 자회사) 상업 등기 법정 기관",
+      "registry": "cz-ares",
+      "ico": "49193864",
+      "url": "https://or.justice.cz/ias/ui/rejstrik-$firma?ico=49193864",
+      "press": [
+        "두산스코다파워",
+        "스코다파워"
       ]
     },
     {
