@@ -1,16 +1,16 @@
 {
-  "generatedAt": "2026-12-11T17:49:12+09:00",
+  "generatedAt": "2026-12-12T00:56:45+09:00",
   "status": "official_date_triage",
-  "windowStart": "2026-12-09",
-  "windowEnd": "2026-12-11",
+  "windowStart": "2026-12-10",
+  "windowEnd": "2026-12-12",
   "firstRunBaseline": false,
   "feedHealth": [
     {
       "name": "recent_contracts",
       "status": "checked_source",
-      "sourceAt": "2026-12-11T08:13:38+09:00",
-      "sourceAgeHours": 9.6,
-      "records": 3,
+      "sourceAt": "2026-12-11T21:04:00+09:00",
+      "sourceAgeHours": 3.9,
+      "records": 4,
       "checkedQueries": 13,
       "failedQueries": 0,
       "scopeWarning": "snapshot timestamp is not the filing or event date"
@@ -18,9 +18,9 @@
     {
       "name": "overseas_official",
       "status": "checked_source",
-      "sourceAt": "2026-12-11T08:13:36+09:00",
-      "sourceAgeHours": 9.6,
-      "records": 8,
+      "sourceAt": "2026-12-11T21:04:38+09:00",
+      "sourceAgeHours": 3.9,
+      "records": 9,
       "checkedQueries": 16,
       "failedQueries": 0,
       "scopeWarning": "snapshot timestamp is not the filing or event date"
@@ -28,8 +28,8 @@
     {
       "name": "investigation_hunt",
       "status": "checked_source",
-      "sourceAt": "2026-12-10T20:38:29+09:00",
-      "sourceAgeHours": 21.2,
+      "sourceAt": "2026-12-11T21:24:20+09:00",
+      "sourceAgeHours": 3.5,
       "records": 1,
       "checkedQueries": null,
       "failedQueries": null,
@@ -38,8 +38,8 @@
     {
       "name": "recent_metric_changes",
       "status": "checked_source",
-      "sourceAt": "2026-12-11T08:59:55+09:00",
-      "sourceAgeHours": 8.8,
+      "sourceAt": "2026-12-12T00:04:12+09:00",
+      "sourceAgeHours": 0.9,
       "records": 42,
       "checkedQueries": null,
       "failedQueries": null,
@@ -48,8 +48,8 @@
     {
       "name": "nhtsa_official",
       "status": "partial_collection",
-      "sourceAt": "2026-12-11T12:24:57.710543+09:00",
-      "sourceAgeHours": 5.4,
+      "sourceAt": "2026-12-12T00:56:45.384978+09:00",
+      "sourceAgeHours": 0.0,
       "records": 85,
       "checkedQueries": 7,
       "failedQueries": 1,
@@ -72,15 +72,16 @@
     "dart_beat_monitor"
   ],
   "sourceCompletenessVerified": false,
-  "freshOfficialReviewCount": 9,
-  "backgroundReferenceCount": 143,
+  "freshOfficialReviewCount": 7,
+  "backgroundReferenceCount": 145,
   "excluded": {
     "correction_without_original": 2,
-    "unverified_foreign_search_hit": 6,
+    "unverified_foreign_search_hit": 7,
     "source_without_official_identity": 49,
     "duplicate_event_id": 8
   },
   "seen": {
+    "DART_FILING:20261211800947": "2026-12-11",
     "DART_FILING:20261130800764": "2026-11-30",
     "FOREIGN_NOTICE:US Federal Register:2026-25015": "2026-12-11",
     "FOREIGN_NOTICE:US Federal Register:2026-23802": "2026-11-23",
@@ -379,7 +380,6 @@
     "DART_FILING:20261210800670": "2026-12-10",
     "DART_FILING:20261210800980": "2026-12-11",
     "DART_FILING:20261211800965": "2026-12-11",
-    "DART_FILING:20261211800947": "2026-12-11",
     "DART_FILING:20261211800354": "2026-12-11",
     "DART_FILING:20261211800322": "2026-12-11"
   },
@@ -408,7 +408,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-11",
       "firstObservedThisRun": true,
-      "publicDocumentAgeDays": 0,
+      "publicDocumentAgeDays": 1,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -416,29 +416,28 @@
       "id": "DART_FILING:20261211800947",
       "source": "DART_FILING",
       "officialDate": "2026-12-11",
-      "company": "동국제강",
       "headline": "동국제강 · 생산중단 · 생산중단",
-      "officialFact": "공식 DART 공시 접수 확인. 계약 이행·실제 산업 영향 및 단독 여부 미확인",
+      "company": "동국제강",
+      "officialFact": "DART 공식 접수번호와 공시 제목 확인 · 계약금액·거래 상대방·기간은 별도 원문 확인",
       "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261211800947",
-      "officialReceiptNo": "20261211800947",
-      "verification": "공시 원문·첨부자료·국내 선행보도 전문·회사 공개 사실 답변 대조",
+      "verification": "공시 원문 필드, 원·정정 공시, 기보도 및 해당 회사 영향·상대방 확인",
       "classification": "public_official_document_not_a_scoop",
-      "evidenceClass": "beat_wide_official_receipt",
-      "originalEvidenceStage": "official_table_filing_fields_checked",
-      "sourceSnapshotAt": "2026-12-11T17:44:30+09:00",
-      "originalDocumentFieldsVerified": true,
       "companyImpactVerified": false,
       "contractTermsVerified": false,
       "priorMediaCoverageVerified": false,
       "exclusiveConfirmed": false,
       "approvedForPitch": false,
-      "freshArticleConfirmed": false,
+      "officialReceiptNo": "20261211800947",
       "correction": false,
+      "originalDocumentFieldsVerified": true,
+      "evidenceClass": "official_filing_receipt",
       "firstObservedAt": "2026-12-11",
-      "firstObservedThisRun": true,
-      "publicDocumentAgeDays": 0,
+      "firstObservedThisRun": false,
+      "publicDocumentAgeDays": 1,
       "officialDateInRecentWindow": true,
-      "editorialBucket": "recent_official_filing_review"
+      "editorialBucket": "recent_official_filing_review",
+      "freshArticleConfirmed": false,
+      "sourceSnapshotAt": "2026-12-11T21:04:00+09:00"
     },
     {
       "id": "DART_FILING:20261211800354",
@@ -464,7 +463,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-11",
       "firstObservedThisRun": true,
-      "publicDocumentAgeDays": 0,
+      "publicDocumentAgeDays": 1,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -492,7 +491,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-11",
       "firstObservedThisRun": true,
-      "publicDocumentAgeDays": 0,
+      "publicDocumentAgeDays": 1,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -514,11 +513,11 @@
       "evidenceClass": "named_company_in_official_notice",
       "firstObservedAt": "2026-12-11",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 1,
+      "publicDocumentAgeDays": 2,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-11T08:13:36+09:00"
+      "sourceSnapshotAt": "2026-12-11T21:04:38+09:00"
     },
     {
       "id": "DART_FILING:20261210800980",
@@ -544,7 +543,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-11",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 1,
+      "publicDocumentAgeDays": 2,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -572,10 +571,12 @@
       "correction": false,
       "firstObservedAt": "2026-12-10",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 1,
+      "publicDocumentAgeDays": 2,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
-    },
+    }
+  ],
+  "backgroundReference": [
     {
       "id": "DART_FILING:20261209800748",
       "source": "DART_FILING",
@@ -600,9 +601,9 @@
       "correction": false,
       "firstObservedAt": "2026-12-09",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 2,
-      "officialDateInRecentWindow": true,
-      "editorialBucket": "recent_official_filing_review"
+      "publicDocumentAgeDays": 3,
+      "officialDateInRecentWindow": false,
+      "editorialBucket": "published_background"
     },
     {
       "id": "DART_FILING:20261209800725",
@@ -628,15 +629,13 @@
       "correction": false,
       "firstObservedAt": "2026-12-09",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 2,
-      "officialDateInRecentWindow": true,
-      "editorialBucket": "recent_official_filing_review",
+      "publicDocumentAgeDays": 3,
+      "officialDateInRecentWindow": false,
+      "editorialBucket": "published_background",
       "issuerFiledCancellationTerms": {
         "scheduledCancellationDate": "2026-12-14"
       }
-    }
-  ],
-  "backgroundReference": [
+    },
     {
       "id": "DART_FILING:20261207000451",
       "source": "DART_FILING",
@@ -661,7 +660,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-08",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 4,
+      "publicDocumentAgeDays": 5,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -683,11 +682,11 @@
       "evidenceClass": "already_public_safety_reference",
       "firstObservedAt": "2026-12-05",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 6,
+      "publicDocumentAgeDays": 7,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-11T12:24:57.710543+09:00"
+      "sourceSnapshotAt": "2026-12-12T00:56:45.384978+09:00"
     },
     {
       "id": "NHTSA:11730691",
@@ -707,11 +706,11 @@
       "evidenceClass": "already_public_safety_reference",
       "firstObservedAt": "2026-12-04",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 7,
+      "publicDocumentAgeDays": 8,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-11T12:24:57.710543+09:00"
+      "sourceSnapshotAt": "2026-12-12T00:56:45.384978+09:00"
     },
     {
       "id": "DART_FILING:20261204800728",
@@ -737,7 +736,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-04",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 7,
+      "publicDocumentAgeDays": 8,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -765,7 +764,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-04",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 7,
+      "publicDocumentAgeDays": 8,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -793,7 +792,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-02",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 9,
+      "publicDocumentAgeDays": 10,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -821,7 +820,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-02",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 9,
+      "publicDocumentAgeDays": 10,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -849,7 +848,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 10,
+      "publicDocumentAgeDays": 11,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -877,7 +876,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 10,
+      "publicDocumentAgeDays": 11,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -905,7 +904,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 10,
+      "publicDocumentAgeDays": 11,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -933,7 +932,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 10,
+      "publicDocumentAgeDays": 11,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -961,7 +960,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 10,
+      "publicDocumentAgeDays": 11,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -989,7 +988,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 10,
+      "publicDocumentAgeDays": 11,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1014,11 +1013,11 @@
       "evidenceClass": "official_filing_receipt",
       "firstObservedAt": "2026-11-30",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 11,
+      "publicDocumentAgeDays": 12,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-11T08:13:38+09:00"
+      "sourceSnapshotAt": "2026-12-11T21:04:00+09:00"
     },
     {
       "id": "DART_FILING:20261127800709",
@@ -1044,7 +1043,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-27",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 14,
+      "publicDocumentAgeDays": 15,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1072,7 +1071,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-25",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1100,7 +1099,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-25",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 16,
+      "publicDocumentAgeDays": 17,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1128,7 +1127,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-24",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 17,
+      "publicDocumentAgeDays": 18,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1150,11 +1149,11 @@
       "evidenceClass": "named_company_in_official_notice",
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 18,
+      "publicDocumentAgeDays": 19,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-11T08:13:36+09:00"
+      "sourceSnapshotAt": "2026-12-11T21:04:38+09:00"
     },
     {
       "id": "DART_FILING:20261123000308",
@@ -1180,7 +1179,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 18,
+      "publicDocumentAgeDays": 19,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1208,7 +1207,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-23",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 18,
+      "publicDocumentAgeDays": 19,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1236,7 +1235,7 @@
       "correction": false,
       "firstObservedAt": "2026-11-20",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 21,
+      "publicDocumentAgeDays": 22,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1264,68 +1263,16 @@
       "correction": false,
       "firstObservedAt": "2026-11-19",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 22,
+      "publicDocumentAgeDays": 23,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
-    },
-    {
-      "id": "DART_FILING:20261119800079",
-      "source": "DART_FILING",
-      "officialDate": "2026-11-19",
-      "company": "씨에스윈드",
-      "headline": "씨에스윈드 · 공급계약 · 단일판매ㆍ공급계약체결",
-      "officialFact": "공식 DART 공시 접수 확인. 계약 이행·실제 산업 영향 및 단독 여부 미확인",
-      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261119800079",
-      "officialReceiptNo": "20261119800079",
-      "verification": "공시 원문·첨부자료·국내 선행보도 전문·회사 공개 사실 답변 대조",
-      "classification": "public_official_document_not_a_scoop",
-      "evidenceClass": "beat_wide_official_receipt",
-      "originalEvidenceStage": "official_table_filing_fields_checked",
-      "sourceSnapshotAt": "2026-12-11T17:44:30+09:00",
-      "originalDocumentFieldsVerified": true,
-      "companyImpactVerified": false,
-      "contractTermsVerified": false,
-      "priorMediaCoverageVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "freshArticleConfirmed": false,
-      "correction": false,
-      "firstObservedAt": "2026-11-19",
-      "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 22,
-      "officialDateInRecentWindow": false,
-      "editorialBucket": "published_background"
-    },
-    {
-      "id": "DART_METRIC:20261116002011:장항/부산/STS관",
-      "source": "DART_METRIC",
-      "officialDate": "2026-11-16",
-      "headline": "엘에스일렉트릭 · 장항/부산/STS관 (LS메탈)",
-      "company": "엘에스일렉트릭",
-      "officialFact": "동일 회계기간·단위 DART 기재 수치 43815 → 48408 (백만원), 실제 제품 출하량·사업 확정 아님",
-      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011",
-      "verification": "공시의 기간·단위·모수와 기보도 대조(생산·출하량은 공표 수치만 확인)",
-      "classification": "public_official_document_not_a_scoop",
-      "companyImpactVerified": false,
-      "contractTermsVerified": false,
-      "priorMediaCoverageVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "evidenceClass": "historical_official_numeric_comparison",
-      "firstObservedAt": "2026-11-23",
-      "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 25,
-      "officialDateInRecentWindow": false,
-      "editorialBucket": "published_background",
-      "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-11T08:59:55+09:00"
     }
   ],
-  "truncatedBackgroundReference": 118,
+  "truncatedBackgroundReference": 120,
   "confirmedScoops": 0,
   "approvedArticles": 0,
   "warning": "공개 원문 확인 후 기보도·해당 회사 실제 영향·직접 답변 검증 필요. 단독 미확정. 지난 데이터 수집시각은 공시/고시 발생일과 다름; 원천 미수집/부분수집을 0건으로 해석하지 말 것.",
-  "beatWideDartAdded": 76,
+  "beatWideDartAdded": 75,
   "beatMergeAlreadyApplied": true,
   "beatAttachedReceiptIds": [
     "DART_FILING:20261112000461",
@@ -1402,10 +1349,9 @@
     "DART_FILING:20261210800980",
     "DART_FILING:20261211800322",
     "DART_FILING:20261211800354",
-    "DART_FILING:20261211800947",
     "DART_FILING:20261211800965"
   ],
   "beatWideDartExcluded": 9,
   "beatWideDartSourceAt": "2026-12-11T17:44:30+09:00",
-  "baseTriageGeneratedAt": "2026-12-11T17:49:11+09:00"
+  "baseTriageGeneratedAt": "2026-12-12T00:56:45+09:00"
 }
