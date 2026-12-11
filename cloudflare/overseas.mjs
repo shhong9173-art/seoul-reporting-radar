@@ -140,6 +140,17 @@ const CAT_KO = { timing: '출시 시점', limited: '한정 물량', price: '가�
 // 출입처 해외 법인 공식 경영진·이사회 페이지(leadership-watch, 12-10 — 선배 매체 단독 'CJ슈완스 대표 대행' 꼴): 이름·직함 변화(인사).
 // page_changes 아래 구역(section=leadership이면 이 구역만). 등급은 수집기(대표급 A, 그 밖·웹 아카이브 비교 B).
 const LDR_KIND = { added: '새 이름', removed: '빠진 이름', changed: '직함 바뀜', recent: '최근 선임(페이지에 적힌 날짜)' };
+// 12-11: 회사 화면 ↔ 상업 등기 짝(수집기 annotate_pairs) — 짝 쪽 지금 상태. 한쪽만 바뀐 변화(missing·still)는 머리줄에 '한쪽만 바뀜'
+const PAIR_SHORT = { has: '짝에도 있음', missing: '짝엔 없음', still: '짝엔 남아 있음', gone: '짝에서도 빠짐', unknown: '짝 미확인' };
+function pairLine(e) {
+  const p = e.pair ?? {};
+  const where = p.label ?? p.id ?? '짝 페이지';
+  const own = e.registry ? '등기만 바뀜(회사 발표·화면 수정 전일 수 있음)' : '회사 화면만 바뀜(등기는 보통 늦게 반영)';
+  const text = { has: `${where}에도 있음`, gone: `${where}에서도 빠짐`, unknown: `${where} 미확인(열리지 않음·명단 없음)`,
+    missing: `${where}엔 아직 없음 — ${own}`, still: `${where}엔 아직 남아 있음 — ${own}` }[p.state] ?? `${where} 상태 ${p.state}`;
+  const first = p.first && p.first !== p.state ? ` (처음 잡혔을 땐 '${PAIR_SHORT[p.first] ?? p.first}')` : '';
+  return `   짝 비교(회사 화면↔등기): ${text}${first}${p.basis ? ` · ${p.basis} 기준` : ''}`;
+}
 async function leadershipSection(ctx, q, days, limit, showCurrent) {
   const doc = await readFeed(ctx, 'leadership-watch');
   if (!doc) return ['\n[해외 법인 경영진(인사)] 결과 없음 — 미확인(매일 06:20·평일 16:40 실행 확인)'];
@@ -152,10 +163,19 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
   const bad = pages.filter((p) => p.status !== 'ok');
   if (bad.length) out.push(`미확인(변화 없음 아님): ${bad.map((p) => `${p.label}(${p.error ?? p.note ?? p.status}${p.finalUrl ? ` → ${p.finalUrl}` : ''})`).join(', ')}`);
   out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
-  const order = [...events].sort((a, b) => (a.tier === b.tier ? String(b.detectedAt).localeCompare(String(a.detectedAt)) : a.tier === 'A' ? -1 : 1));
+  const pairRows = (doc.pairs ?? []).filter((r) => matches(q, r.company, r.siteLabel, r.registryLabel, ...(r.registryOnly ?? []), ...(r.siteTopOnly ?? [])));
+  if (pairRows.length) {
+    out.push(`짝 비교(회사 화면↔등기 명단): ${pairRows.map((r) => (r.registryCount == null ? `${r.siteLabel} — ${r.status}`
+      : `${r.siteLabel}: 등기 ${r.registryCount}명 중 화면에 ${r.onSite}명${(r.registryOnly ?? []).length ? ` — 등기에만 ${r.registryOnly.join(', ')}` : ''}`
+        + `${(r.siteTopOnly ?? []).length ? ` — 화면 대표급인데 등기에 없음 ${r.siteTopOnly.join(', ')}` : ''}${r.status !== 'ok' ? ` (${r.status})` : ''}`)).join(' · ')}`);
+  }
+  const rank = { A: 0, B: 1, C: 2 };   // 12-11: C(참고 — 옛 기록 정리 등)는 B 뒤로(전에는 A 밖이 모두 같은 자리라 B·C 순서가 흔들렸다)
+  const order = [...events].sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3) || String(b.detectedAt).localeCompare(String(a.detectedAt)));
   for (const e of order.slice(0, limit)) {
-    out.push(`- ${kstAt(e.detectedAt)} · ${e.tier} · ${e.company} · ${e.registry && e.kind === 'recent' ? '최근 선임(등기에 적힌 날짜)' : LDR_KIND[e.kind] ?? e.kind}${e.top ? ' · 대표급' : ''}`);
+    const oneSide = ['missing', 'still'].includes(e.pair?.state) ? ' · 한쪽만 바뀜' : '';
+    out.push(`- ${kstAt(e.detectedAt)} · ${e.tier} · ${e.company} · ${e.registry && e.kind === 'recent' ? '최근 선임(등기에 적힌 날짜)' : LDR_KIND[e.kind] ?? e.kind}${e.top ? ' · 대표급' : ''}${oneSide}${e.stale ? ' · 옛 기록 정리' : ''}`);
     out.push(`   ${e.text}`);
+    if (e.pair) out.push(pairLine(e));
     out.push(`   원문: ${e.url}`);
     out.push(e.registry ? '   검증 상태: 공식 상업 등기의 법정 기관 구성원 비교(자동) — 등기에 적힌 이름·선임일. 법인장 여부·직책·후임은 회사 확인, 국내 보도 대조는 radar_today'
       : '   검증 상태: 공식 페이지의 이름·직함 비교(자동) — 인사 발표 아님. 발령일·사유·후임은 회사 확인, 국내 보도 대조는 radar_today');

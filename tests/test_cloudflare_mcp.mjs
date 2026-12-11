@@ -5512,6 +5512,44 @@ test('해외 법인 경영진 — 상업 등기(12-10): 체코 등기 이사 새
   assert.equal(watchFromPackage({ name: '체코 등기', body: url }), '해외 법인 경영진(인사)');
 });
 
+test('해외 법인 경영진 — 회사 화면↔등기 짝·옛 기록 정리(12-11): 한쪽만 바뀜 표시·명단 대조 줄·처음 상태, 옛 기록 정리는 C로 B 뒤', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const regUrl = 'https://or.justice.cz/ias/ui/rejstrik-$firma?ico=12345678';
+  const siteUrl = 'https://ex.example.com/about/leadership/';
+  const base = { company: '현대차', press: ['현대차 체코'], detectedAt: now, source: 'prev', baselineDate: '2026-12-10' };
+  const doc = { schema: 'leadership_watch/v1', generatedAt: now, status: 'complete', rules: [],
+    pages: [{ id: 'plant-site', company: '현대차', label: '가상 체코 공장 경영진', url: siteUrl, status: 'ok', count: 2, people: { 'Gildong Hong': 'President', 'Jane Roe': 'Head of Finance Division' } },
+      { id: 'plant-cz-register', company: '현대차', label: '가상 체코 공장 상업 등기 법정 기관', url: regUrl, status: 'ok', count: 2,
+        people: { 'Gil Dong Hong': 'jednatel (등기 이사)', 'Minsu Park': 'jednatel (등기 이사)' } }],
+    pairs: [{ site: 'plant-site', registry: 'plant-cz-register', company: '현대차', siteLabel: '가상 체코 공장 경영진', registryLabel: '가상 체코 공장 상업 등기 법정 기관',
+      status: 'ok', registryCount: 2, onSite: 1, registryOnly: ['Minsu Park'], siteTopOnly: [] }],
+    checks: [{ source: '가상 체코 공장 경영진', status: 'ok' }, { source: '가상 체코 공장 상업 등기 법정 기관', status: 'ok' }],
+    events: [{ ...base, id: 'ldr:plant-cz-register:old0000001', kind: 'removed', name: 'Dalja Kang', title: 'jednatel (등기 이사)', tier: 'C', top: false, registry: 'cz-ares',
+      pageId: 'plant-cz-register', label: '가상 체코 공장 상업 등기 법정 기관', url: regUrl, ended: '2014-05-01',
+      stale: '등기에 적힌 끝난 날 2014-05-01 — 오래전 끝난 기록이 이제 정리된 것으로 보임',
+      text: '가상 체코 공장 상업 등기 법정 기관에서 빠진 이름: Dalja Kang(직전 직함 「jednatel (등기 이사)」) · 등기에 적힌 끝난 날 2014-05-01 (직전 확인 2026-12-10 대비) — 참고: 등기에 적힌 끝난 날 2014-05-01 — 오래전 끝난 기록이 이제 정리된 것으로 보임' },
+    { ...base, id: 'ldr:plant-cz-register:new0000001', kind: 'added', name: 'Minsu Park', title: 'jednatel (등기 이사)', tier: 'B', top: false, registry: 'cz-ares',
+      pageId: 'plant-cz-register', label: '가상 체코 공장 상업 등기 법정 기관', url: regUrl,
+      text: '가상 체코 공장 상업 등기 법정 기관에 새 이름: Minsu Park — 「jednatel (등기 이사)」 · 등기에 적힌 선임일 2026-12-09(등기일 2026-12-10) (직전 확인 2026-12-10 대비)',
+      pair: { id: 'plant-site', label: '가상 체코 공장 경영진', registry: false, state: 'missing', first: 'missing', checkedAt: now } },
+    { ...base, id: 'ldr:plant-site:top0000001', kind: 'added', name: 'Min Su Park', title: 'President', tier: 'A', top: true, pageId: 'plant-site', label: '가상 체코 공장 경영진', url: siteUrl,
+      text: '가상 체코 공장 경영진 공식 페이지에 새 이름: Min Su Park — 「President」 (직전 확인 2026-12-10 대비)',
+      pair: { id: 'plant-cz-register', label: '가상 체코 공장 상업 등기 법정 기관', registry: true, state: 'has', first: 'missing', checkedAt: now } }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const p = (await call('page_changes', { section: 'leadership' }, opts)).text;
+  assert.match(p, /짝 비교\(회사 화면↔등기 명단\): 가상 체코 공장 경영진: 등기 2명 중 화면에 1명 — 등기에만 Minsu Park/);
+  assert.match(p, /- [^\n]+ · B · 현대차 · 새 이름 · 한쪽만 바뀜\n {3}가상 체코 공장 상업 등기 법정 기관에 새 이름: Minsu Park[^\n]+\n {3}짝 비교\(회사 화면↔등기\): 가상 체코 공장 경영진엔 아직 없음 — 등기만 바뀜\(회사 발표·화면 수정 전일 수 있음\)\n {3}원문: /);
+  assert.match(p, /- [^\n]+ · A · 현대차 · 새 이름 · 대표급\n[^\n]+\n {3}짝 비교\(회사 화면↔등기\): 가상 체코 공장 상업 등기 법정 기관에도 있음 \(처음 잡혔을 땐 '짝엔 없음'\)/);
+  assert.match(p, /- [^\n]+ · C · 현대차 · 빠진 이름 · 옛 기록 정리\n {3}[^\n]+— 참고: 등기에 적힌 끝난 날 2014-05-01/);
+  assert.ok(p.indexOf('· A · 현대차') < p.indexOf('· B · 현대차') && p.indexOf('· B · 현대차') < p.indexOf('· C · 현대차'));   // A·B·C 순
+  const only = (await call('page_changes', { section: 'leadership', company: 'Minsu Park' }, opts)).text;
+  assert.match(only, /짝 비교\(회사 화면↔등기 명단\): 가상 체코 공장 경영진: 등기 2명 중 화면에 1명/);     // 사람 이름으로 좁혀도 짝 줄
+  const r = (await call('radar_today', {}, opts)).text;
+  assert.match(r, /가상 체코 공장 상업 등기 법정 기관에 새 이름: Minsu Park[^\n]+ · 한쪽만 바뀜\(가상 체코 공장 경영진엔 아직 없음\)/);   // 오늘 레이더 사실 줄에도
+  assert.doesNotMatch(r, /Min Su Park[^\n]+한쪽만 바뀜/);                                                     // 짝에도 있으면 붙이지 않음
+});
+
 test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕시코 환경부 주간 관보 — 신청인 칸 포스코 A·결정 B·사업 설명 언급 C 숨김, 관보 번호·보도 대조 낱말', async () => {
   const opts = PRIVATE();
   const env = opts.env;
