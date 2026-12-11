@@ -5475,7 +5475,7 @@ test('해외 법인 경영진(leadership-watch, 12-10): 공식 경영진 페이�
   assert.deepEqual([chk.who, chk.terms, chk.aka, chk.either], ['크레이튼', ['대표', 'CEO'], undefined, ['대표', 'CEO', '사장', '의장', '대행', '교체']]);   // 모회사 이름은 다른 이름에 안 넣는다
   assert.deepEqual(radar.items.find((x) => x.id === 'ldr:kraton-leadership:9f8e7d6c5b').check.terms, ['선임', '임원']);
   const p = (await call('page_changes', { show_current: true }, opts)).text;
-  assert.match(p, /\[해외 법인 경영진\(인사\) · 출입처 해외 법인 공식 경영진·이사회 페이지·상업 등기\(체코·슬로바키아\) · 확인 [^\]]+ · 최근 14일\] 변화 2건 · 페이지 1\/2 읽힘/);
+  assert.match(p, /\[해외 법인 경영진\(인사\) · 출입처 해외 법인 공식 경영진·이사회 페이지·상업 등기\(체코·슬로바키아·폴란드\) · 확인 [^\]]+ · 최근 14일\] 변화 2건 · 페이지 1\/2 읽힘/);
   assert.match(p, /미확인\(변화 없음 아님\): Q ENERGY\(한화솔루션 유럽 재생에너지 자회사\) 경영진\(다른 주소로 넘어감 — 페이지 없어짐·이전 의심, 비교 안 함 → https:\/\/qenergy\.eu\/en\/team\/\)/);
   assert.match(p, /- [^\n]+ · A · DL케미칼 · 직함 바뀜 · 대표급\n {3}Kraton[^\n]+\n {3}원문: https:\/\/kraton\.com\/about\/leadership\/\n {3}검증 상태: 공식 페이지의 이름·직함 비교\(자동\) — 인사 발표 아님/);
   assert.ok(p.indexOf('· A · DL케미칼') < p.indexOf('· B · DL케미칼'));     // A 먼저
@@ -5548,6 +5548,23 @@ test('해외 법인 경영진 — 회사 화면↔등기 짝·옛 기록 정리(
   const r = (await call('radar_today', {}, opts)).text;
   assert.match(r, /가상 체코 공장 상업 등기 법정 기관에 새 이름: Minsu Park[^\n]+ · 한쪽만 바뀜\(가상 체코 공장 경영진엔 아직 없음\)/);   // 오늘 레이더 사실 줄에도
   assert.doesNotMatch(r, /Min Su Park[^\n]+한쪽만 바뀜/);                                                     // 짝에도 있으면 붙이지 않음
+});
+
+test('해외 법인 경영진 — 폴란드 법원 등기(KRS, 12-11): 가린 이름·등기 기록일, 검증 문구는 KRS 검색 화면', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const url = 'https://api-krs.ms.gov.pl/api/krs/OdpisAktualny/0000123456?rejestr=P&format=json';
+  const text = '가상 폴란드 법인 법원 등기 법정 기관의 직함 바뀜: G****** H*** (등기 기록 40번) — 「CZŁONEK ZARZĄDU (이사)」 → 「PREZES ZARZĄDU (대표이사)」 · 등기 기록일 2023-12-27 (직전 확인 2026-12-10 대비)';
+  const doc = { schema: 'leadership_watch/v1', generatedAt: now, status: 'complete', rules: [],
+    pages: [{ id: 'plant-pl-register', company: 'HL만도', label: '가상 폴란드 법인 법원 등기 법정 기관', url, press: ['HL만도 폴란드'], status: 'ok', count: 2,
+      people: { 'G****** H*** (등기 기록 40번)': 'PREZES ZARZĄDU (대표이사)', 'M**** P*** (등기 기록 75번)': 'CZŁONEK ZARZĄDU (이사)' } }],
+    checks: [{ source: '가상 폴란드 법인 법원 등기 법정 기관', status: 'ok' }],
+    events: [{ id: 'ldr:plant-pl-register:9a8b7c6d5e', kind: 'changed', name: 'G****** H*** (등기 기록 40번)', title: 'PREZES ZARZĄDU (대표이사)', before: 'CZŁONEK ZARZĄDU (이사)',
+      tier: 'A', top: true, registry: 'pl-krs', masked: true, terms: ['법인장'], either: ['법인장', '선임', '교체', '인사', '부임'], pageId: 'plant-pl-register', company: 'HL만도',
+      label: '가상 폴란드 법인 법원 등기 법정 기관', url, press: ['HL만도 폴란드'], detectedAt: now, source: 'prev', baselineDate: '2026-12-10', text }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const p = (await call('page_changes', { section: 'leadership' }, opts)).text;
+  assert.match(p, /- [^\n]+ · A · HL만도 · 직함 바뀜 · 대표급\n {3}가상 폴란드 법인[^\n]+등기 기록일 2023-12-27[^\n]+\n {3}원문: https:\/\/api-krs\.ms\.gov\.pl\/[^\n]+\n {3}검증 상태: 폴란드 법원 등기\(KRS 공개 API\)[^\n]+이름은 API가 가림\(첫 글자만\)[^\n]+wyszukiwarka-krs\.ms\.gov\.pl/);
 });
 
 test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕시코 환경부 주간 관보 — 신청인 칸 포스코 A·결정 B·사업 설명 언급 C 숨김, 관보 번호·보도 대조 낱말', async () => {

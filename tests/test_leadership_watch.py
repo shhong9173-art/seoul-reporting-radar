@@ -615,6 +615,73 @@ class JointStockRegister(unittest.TestCase):
         self.assertEqual((row["registryCount"], row["onSite"], row["registryOnly"], row["siteTopOnly"]), (2, 2, [], []))   # 지배인·감사회는 세지 않음
 
 
+# 12-11: 폴란드 법원 등기(KRS 공개 API 전체 발췌) — 12-11 탐침(#1613)으로 확인한 꼴, 이름은 API처럼 가린 가상 값
+def krs_member(first, sur, funcs, intro, gone=None):
+    def rec(v, wprow, wykr):
+        return {**v, "nrWpisuWprow": str(wprow), **({"nrWpisuWykr": str(wykr)} if wykr else {})}
+    return {"nazwisko": [rec({"nazwisko": {"nazwiskoICzlon": sur}}, intro, gone)], "imiona": [rec({"imiona": {"imie": first}}, intro, gone)],
+            "identyfikator": [rec({"pesel": "7*********1", "dataUrodzenia": "1970-01-01"}, intro, gone)],
+            "funkcjaWOrganie": [rec({"funkcjaWOrganie": f}, a, b) for f, a, b in funcs]}
+
+
+def krs_body(wpis, members, as_of="01.12.2026"):
+    return {"odpis": {"rodzaj": "Pełny", "naglowekP": {"numerKRS": "0000123456", "stanZDnia": as_of,
+                                                         "wpis": [{"numerWpisu": n, "dataWpisu": d} for n, d in wpis]},
+                      "dane": {"dzial2": {"reprezentacja": [{"nazwaOrganu": [{"nazwaOrganu": "ZARZĄD", "nrWpisuWprow": "1"}], "sklad": members}]}}}}
+
+
+KRS_BEFORE = krs_body([(1, "16.06.2011"), (40, "27.12.2023")],
+                      [krs_member("G******", "H***", [("CZŁONEK ZARZĄDU", 40, None)], 40),
+                       krs_member("C******", "K**", [("PREZES ZARZĄDU", 1, None)], 1)])
+KRS_AFTER = krs_body([(1, "16.06.2011"), (40, "27.12.2023"), (75, "05.12.2026")],
+                     [krs_member("G******", "H***", [("CZŁONEK ZARZĄDU", 40, 75), ("PREZES ZARZĄDU", 75, None)], 40),
+                      krs_member("C******", "K**", [("PREZES ZARZĄDU", 1, 75)], 1, gone=75),
+                      krs_member("M****", "P***", [("CZŁONEK ZARZĄDU", 75, None)], 75)])
+PL_PAGE = {"id": "plant-pl-register", "company": "HL만도", "label": "가상 폴란드 법인 법원 등기 법정 기관", "registry": "pl-krs", "ico": "0000123456",
+           "url": "https://api-krs.ms.gov.pl/api/krs/OdpisAktualny/0000123456?rejestr=P&format=json", "press": ["HL만도 폴란드"]}
+
+
+def krs_get(body, calls=None):
+    def get(url, headers=None, timeout=None, **kw):
+        if calls is not None:
+            calls.append(url)
+        if url.endswith("/robots.txt"):
+            return R(404, "")
+        if url.startswith("https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000123456"):
+            return R(200, "", data=body)
+        raise AssertionError(url)
+    return get
+
+
+class PolishKrs(unittest.TestCase):
+    def test_masked_members_keyed_by_entry_with_entry_dates(self):
+        people, dated, ended, diag = w.krs_people(KRS_AFTER, "2026-12-11")
+        self.assertEqual(people, {"G****** H*** (등기 기록 40번)": "PREZES ZARZĄDU (대표이사)", "M**** P*** (등기 기록 75번)": "CZŁONEK ZARZĄDU (이사)"})
+        self.assertEqual(dated, {"G****** H*** (등기 기록 40번)": {"date": "2023-12-27", "end": "2023-12-27"},
+                                 "M**** P*** (등기 기록 75번)": {"date": "2026-12-05", "end": "2026-12-05"}})
+        self.assertEqual(ended, {"C****** K** (등기 기록 1번)": "2026-12-05"})
+        self.assertEqual(diag, {"lastEntry": 75, "lastEntryDate": "2026-12-05", "asOf": "2026-12-01"})
+        self.assertTrue(w.is_top(people["G****** H*** (등기 기록 40번)"]))
+        self.assertFalse(w.is_top("WICEPREZES ZARZĄDU (이사회 부의장)"))
+
+    def test_change_of_president_events(self):
+        calls = []
+        first = w.run([PL_PAGE], now=NOW - dt.timedelta(days=30), get=krs_get(KRS_BEFORE, calls), sleep=lambda s: None)
+        self.assertFalse(first["events"])                                                      # 첫 확인은 기준선(옛 기록)
+        self.assertTrue(any("OdpisPelny/0000123456?rejestr=P&format=json" in u for u in calls))
+        doc = w.run([PL_PAGE], now=NOW, previous=first, get=krs_get(KRS_AFTER), sleep=lambda s: None)
+        new = {(e["kind"], e["name"]): e for e in doc["events"]}
+        ch = new[("changed", "G****** H*** (등기 기록 40번)")]
+        self.assertEqual((ch["tier"], ch["registry"], ch["masked"]), ("A", "pl-krs", True))
+        gone = new[("removed", "C****** K** (등기 기록 1번)")]
+        self.assertEqual((gone["tier"], gone["ended"]), ("A", "2026-12-05"))                   # 대표이사 빠짐, 최근 기록
+        self.assertIn("가상 폴란드 법인 법원 등기 법정 기관에 새 이름: M**** P*** (등기 기록 75번) — 「CZŁONEK ZARZĄDU (이사)」 · 등기 기록일 2026-12-05",
+                      new[("added", "M**** P*** (등기 기록 75번)")]["text"])
+        line = w.page_line(doc["pages"][0])
+        self.assertIn("등기 pl-krs 구성원 2 · 마지막 등기 기록 75번 2026-12-05 · API 기준일 2026-12-01", line)
+        self.assertNotIn("*", line)                                                            # 공개 로그엔 가린 이름도 안 찍는다
+
+
 SITE = {"id": "plant-site", "company": "현대차", "label": "가상 체코 공장 경영진", "url": "https://ex.example.com/about/leadership/", "pair": "plant-cz-register"}
 CZ_ONLY = [REG_PAGES[0]]
 
