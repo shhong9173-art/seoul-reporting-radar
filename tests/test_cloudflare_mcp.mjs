@@ -1290,6 +1290,13 @@ test('대만 반덤핑 조사 일정(12-07): 사건 표의 한국 개시 줄 →
   assert.match(t, /- ~2027-03-27 · 대만 재정부·경제부 · 재정부 덤핑 예비 판정·잠정 관세 결정 최대/);
   assert.doesNotMatch(t, /電磁鋼品[^\n]*한국산 반덤핑 조사/);                       // 예비 판정 줄이 이미 있는 사건은 뺀다
   assert.match(t, /대만 관무서 사건 표의 개시일\+규정/);
+  // 12-12: limit=1이면 1줄과 남은 건수(전에는 30줄 아래로 안 줄었다)
+  const one = (await call('trade_remedies', { section: 'ahead', days: 120, limit: 1 }, { ...opts, now: new Date('2026-12-07T12:00:00Z') })).text;
+  assert.match(one, /\[날짜순\] 2건/);
+  assert.match(one, /- ~2027-01-16 · 대만/);
+  assert.doesNotMatch(one, /- ~2027-03-27 · 대만/);
+  assert.match(one, /… 남은 1건\(limit로 늘리기, 최대 60\)/);
+  assert.doesNotMatch(t, /… 남은/);
 });
 
 test('page_changes: a redirected page is not a failure, moved/opened are events, old changes of a redirected address are C', async () => {
