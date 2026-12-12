@@ -2770,6 +2770,7 @@ export async function krOfficial(ctx, args) {
       out.push(`- ${String(e.detectedAt).slice(0, 10)} · ${e.company} · ${e.kind}${e.tier ? ` · ${e.tier}` : ''}`);
       out.push(`   잡힌 사실: ${factoryEventText(doc, e)}`);
     }
+    if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (!ev.length) out.push('이 기간 감지된 변화 없음(조회 실패 회사는 미확인).');
     const facs = (doc.factories ?? []).filter((f) => matches(q, f.company, f.cmpnyNm, f.rnAdres, f.mainProductCn));
     // 한 번 빠진 공장은 다음 날 실행에서도 없을 때만 '목록에서 빠짐'(11-22: 빠짐 8건 중 6건이 1~2일 뒤 다시 나옴)
@@ -2781,6 +2782,7 @@ export async function krOfficial(ctx, args) {
       out.push(`- ${f.registeredOn} · ${f.company} · ${f.cmpnyNm} · ${f.rnAdres}`);
       out.push(`   주생산품 ${uniqueList(f.mainProductCn) || '미기재'} · 업종 ${f.indutyNm || '미기재'} · 고용 ${f.employees ?? '미기재'}명${f.irsttNm ? ` · ${f.irsttNm}` : ''}${f.nameCheck ? ` · ⚠ ${f.nameCheck}` : ''}`);
     }
+    if (recent.length > limit) out.push(`… 남은 ${recent.length - limit}곳(limit을 늘리거나 company로 좁히기)`);
     if (args.show_all === true || args.show_all === 'true') {
       out.push('\n[출입처 공장 목록]');
       for (const f of facs.slice(0, 200)) out.push(`- ${f.company} · ${f.cmpnyNm} · ${f.rnAdres || `주소 미기재${f.cvplChrgOrgnztNm ? `(담당 기관 ${f.cvplChrgOrgnztNm})` : ''}`} · 고용 ${f.employees ?? '?'} · 등록 ${f.registeredOn ?? '?'}${f.stale ? ' · ⚠ 이번 조회 실패, 직전 값' : ''}${f.missingSince ? ` · ⚠ ${String(f.missingSince).slice(5, 10)} 조회 목록에 없음(다음 실행 확인)` : ''}${f.nameCheck ? ` · ⚠ ${f.nameCheck}` : ''}`);
@@ -2796,6 +2798,7 @@ export async function krOfficial(ctx, args) {
       if (g.summary) out.push(`   개정이유 첫머리: ${g.summary.slice(0, 200)}`);
       out.push(`   원문: ${g.url ?? '링크 없음'}`);
     }
+    if (gz.length > limit) out.push(`… 남은 ${gz.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     out.push('   검증 상태: 관보 게재 목록(자동). 같은 날 보도자료가 나왔는지 news_check로 확인');
   }
   if (!section || section === 'law') out.push(...lawRulesSection(doc.lawRules, q, args.limit ? limit : 15, args.show_all === true || args.show_all === 'true'));
@@ -2803,6 +2806,7 @@ export async function krOfficial(ctx, args) {
     const eia = (doc.eia ?? []).filter((x) => matches(q, x.company, x.name, x.category));
     out.push(`\n[환경영향평가 · 사업명에 출입처 이름 · 새 단계] ${eia.length}건`);
     for (const x of eia.slice(0, limit)) out.push(`- ${x.isNew ? '[신규] ' : ''}${x.received} 접수 · ${x.company} · ${x.kind} ${x.stage}\n   ${x.name} · ${x.category}${x.completed ? ` · 완료 ${x.completed}` : ''} · 사업코드 ${x.code}`);
+    if (eia.length > limit) out.push(`… 남은 ${eia.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (!eia.length) out.push('새 단계 없음(첫 실행은 기준선, 조회 실패면 미확인).');
   }
   out.push(...insolvency);
