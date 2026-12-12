@@ -8495,6 +8495,30 @@ test('GitHub 연속 실패(11-30): 저장 안 하는 push 시험 실행의 성�
   assert.equal(keep['p.yml'].lastSuccessAt, '2026-11-01T00:00:00Z');
 });
 
+test('미 EPA·미 리콜·국내 연비·지방의회 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 도구 머리에 — us-epa 2회 연속 실패인데 \'파일 정상\'만 보이던 것', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('us-epa', { schema: 'us_epa/v1', generatedAt: '2026-12-11T19:56:00+09:00', status: 'complete', checks: [{ source: 'fueleconomy.gov', status: 'ok', fileModified: 'Fri, 20 Nov 2026 14:30:38 GMT' }], vehicles: [], rules: [] });
+  await post('us-recalls', { schema: 'us_recalls/v1', generatedAt: '2026-12-12T17:10:00+09:00', windowDays: 21, checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok' }], recalls: [], investigations: [], rules: [] });
+  await post('kr-fuel', { schema: 'kr_fuel/v1', generatedAt: '2026-12-12T06:10:00+09:00', status: 'complete', checks: [{ source: '에너지공단 연비', status: 'ok', rows: 10, beatRows: 2 }], vehicles: [], rules: [] });
+  await post('council-minutes', { schema: 'council_minutes/v1', generatedAt: '2026-12-11T09:10:00+09:00', status: 'complete', items: [], events: [],
+    checks: [{ source: '국회도서관 지방의회 회의록(CLIK)', status: 'ok', returned: 0, opened: 0 }] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('us_epa', {}, now)).text, (await call('us_recalls', {}, now)).text, (await call('kr_fuel', {}, now)).text,
+    (await call('kr_official', { section: 'council' }, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'us-epa.yml', '2026-12-11T10:56:00Z', 'success'), run(2, 'us-epa.yml', '2026-12-11T21:20:00Z', 'failure'), run(3, 'us-epa.yml', '2026-12-12T11:13:00Z', 'failure'),
+    run(4, 'council-minutes.yml', '2026-12-11T00:10:00Z', 'success'), run(5, 'council-minutes.yml', '2026-12-12T00:10:00Z', 'failure'),
+    run(6, 'us-recalls.yml', '2026-12-12T08:10:00Z', 'success'), run(7, 'kr-fuel.yml', '2026-12-11T21:10:00Z', 'success')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [epa, recalls, fuel, council] = await texts();
+  assert.match(epa, /확인 2026-12-11T19:56[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-12 20:13 KST\) — 아래는 12-11 19:56 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n파일 정상/);
+  assert.match(council, /\[지방의회 회의록 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 09:10 KST\) — 아래는 12-11 09:10 결과/);
+  assert.doesNotMatch(recalls, /이 결과 뒤 GitHub 실행/);   // 결과 뒤 실패 없음
+  assert.doesNotMatch(fuel, /이 결과 뒤 GitHub 실행/);
+});
+
 test('GitHub 연속 실패 까닭(11-30 미 의견서 HTTP 500 ×30): 마지막 실패 실행의 주석·실패 단계를 한 번 읽어 radar_today 줄에', async () => {
   assert.equal(pickReason([{ annotation_level: 'warning', message: 'Node.js 20 is deprecated. The following actions …' },
     { annotation_level: 'failure', message: 'Process completed with exit code 1.' },

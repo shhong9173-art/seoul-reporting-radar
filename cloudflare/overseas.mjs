@@ -1482,7 +1482,9 @@ export async function usRecalls(ctx, args) {
   const failed = checks.filter((c) => c.status !== 'ok');
   const rows = (doc.recalls ?? []).filter((x) => (!onlyNew || x.isNew)
     && matches(q, (x.why ?? []).map((w) => `${w.name} ${w.beat ?? ''}`).join(' '), x.makes?.join(' '), x.models, x.component, x.defect, x.supplierBox));
+  const runNote = await runFailNote(ctx, 'us-recalls.yml', doc.generatedAt);
   const out = [`미국 리콜(NHTSA 전체 리콜 파일) · 접수 최근 ${doc.windowDays ?? 21}일 수집(보관 120일) · 출입처 관련 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `점검 ${checks.length - failed.length}/${checks.length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.map((c) => `${c.source}(${c.error ?? `${c.errors}건 실패`})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
@@ -1635,7 +1637,10 @@ export async function usEpa(ctx, args) {
   const limit = clampInt(args.limit, 1, 60, 20);
   const failed = (doc.checks ?? []).filter((c) => c.status !== 'ok');
   const rows = (doc.vehicles ?? []).filter((v) => (!kind || v.kind === kind) && matches(q, v.company, v.make, v.model, v.baseModel));
+  // 12-12: us-epa.yml이 12-11 19:56 성공 뒤 2회 연속 실패인데 이 머리는 그때 결과의 '파일 정상'만 보였다(radar_today에만 실패 줄)
+  const runNote = await runFailNote(ctx, 'us-epa.yml', doc.generatedAt);
   const out = [`미국 EPA 인증(fueleconomy.gov) · 현대차·기아·제네시스 새 등록 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 60, true)}`,
+    ...(runNote ? [runNote] : []),
     failed.length ? `미확인(0건 아님): ${failed.map((c) => `${c.source}(${c.error})`).join(', ')}` : `파일 정상 · 갱신 ${(doc.checks ?? [])[0]?.fileModified ?? '?'}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const v of rows.slice(0, limit)) {
@@ -1664,7 +1669,9 @@ export async function krFuel(ctx, args) {
   const limit = clampInt(args.limit, 1, 60, 20);
   const c = (doc.checks ?? [])[0] ?? {};
   const rows = (doc.vehicles ?? []).filter((v) => (!kind || v.kind === kind) && matches(q, v.company, v.maker, v.model));
+  const runNote = await runFailNote(ctx, 'kr-fuel.yml', doc.generatedAt);
   const out = [`국내 자동차 표시연비 신고(에너지공단, 공공데이터포털) · 출입처 브랜드 새 신고 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 60, true)}`,
+    ...(runNote ? [runNote] : []),
     c.status === 'ok' ? `목록 정상 · 전체 ${c.rows}행 · 출입처 ${c.beatRows}행${c.note ? ` · ${c.note}` : ''}` : `미확인(0건 아님): ${c.error ?? c.status}${c.status === 'unset' ? ` — ${doc.dataset ?? ''}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const v of rows.slice(0, limit)) {
@@ -2394,7 +2401,10 @@ export async function councilSection(ctx, q, days, limit, includeMinor = false) 
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
   const base = (doc.items ?? []).filter((x) => String(x.firstSeen) >= from && matches(q, x.company, x.council, x.meeting, x.agenda, ...(x.snippets ?? [])));
   const rows = base.filter((x) => includeMinor || x.tier !== 'C');
+  // 12-12: council-minutes.yml 2회 연속 실패(12-12 09:10)인데 이 구역 머리는 12-11 결과만 — 결과 뒤 실패를 머리에
+  const runNote = await runFailNote(ctx, 'council-minutes.yml', doc.generatedAt);
   const out = [`\n[지방의회 회의록 · 국회도서관 지방의정포털 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)} · 처음 본 날 최근 ${days}일] ${rows.length}건`,
+    ...(runNote ? [runNote] : []),
     `원천: ${c.source ?? '?'} ${c.status ?? '?'}(새 회의록 ${c.returned ?? 0}, 상세 ${c.opened ?? 0}${c.pending ? `, 남은 ${c.pending}` : ''}${c.error ? `, ${c.error}` : ''}${c.note ? `, ${c.note}` : ''})`];
   for (const x of rows.slice(0, limit)) {
     const d = String(x.date ?? '');
