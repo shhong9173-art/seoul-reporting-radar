@@ -234,6 +234,26 @@ class WorkforceTest(unittest.TestCase):
         self.assertEqual([("당진공장" in e["text"], "미뤘다가" in e["text"]) for e in gone], [(True, False)])
         self.assertNotIn("goneHeld", back)
 
+    def test_own_field_site_is_not_new_plant(self):
+        # 12-13 실제: '대한전선(주)/일용/24년 현대제철 당진 LNG 자가발전사업, 초고압케이블'(가입자 4명)이 '새 자사 사업장' A로 나오던 것
+        cfg = {"sentinel": "현대제철(주)", "companies": [
+            c for c in json.loads(w.CONFIG.read_text(encoding="utf-8"))["companies"] if c["company"] in ("현대제철", "대한전선")]}
+        r, d, p = world()
+        r += [rec(1201, ym, "대한전선(주)", "44", "270") for ym in ("202608", "202609")]
+        d[1201] = det(500, "19550221", "절연선 제조업")
+        first = w.run(cfg, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        r2, d2, p2 = world(oct_data=True)
+        r2 += [rec(1201, ym, "대한전선(주)", "44", "270") for ym in ("202608", "202609", "202610")]
+        r2.append(rec(3201, "202610", "대한전선(주)/일용/24년 현대제철 당진 LNG 자가발전사업, 초고압케이블", "44", "270"))
+        d2[1201], d2[3201] = det(500, "19550221", "절연선 제조업"), det(4, "20260901", "기타 절연선 및 케이블 제조업")
+        doc = w.run(cfg, now=NOW + dt.timedelta(days=20), previous=first, api=FakeApi(r2, d2, p2), clock=Clock())
+        got = {(e["tier"], e["kind"], e["company"]): e["text"] for e in doc["events"] if e["company"] in ("대한전선", "현대제철") and "자사" in e["kind"]}
+        self.assertIn(("A", "새 자사 사업장", "현대제철"), got)  # 순천공장은 그대로 A
+        self.assertNotIn(("A", "새 자사 사업장", "대한전선"), got)
+        field = got[("B", "새 자사 공사 현장", "대한전선")]
+        self.assertIn("가입자 4명", field)
+        self.assertIn("새 공장·사무소가 아니라 출입처가 낸 공사·납품 현장으로 보임", field)
+
     def test_time_budget_leaves_history_for_later(self):
         r, d, p = world()
         clock = Clock()
