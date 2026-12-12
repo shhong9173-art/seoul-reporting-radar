@@ -341,6 +341,17 @@ class Capture(unittest.TestCase):
         self.assertTrue(r.FOREIGN_SITE.search("현대차 인도 공장 증설"))
         self.assertFalse(r.FOREIGN_SITE.search("인도네시아"))
 
+    def test_ev_word_alone_is_not_same_event_12_12(self):
+        # 12-12 역추적(실제 제목): '전기차'·'배터리'만 겹친 무상수리 공지가 BYD 배터리 분해 기사와 묶였다
+        items = [r.mem("kr-free-repair", "grts:4895", ["현대차"],
+                       ("국내 무상수리 무상점검 공지 [현대] 아이오닉6 등 4차종 - 무선충전 유닛(WPC) 관련 무상수리 아이오닉6 (CE PE), 스타리아 (US4 PE), "
+                        "스타리아 하이브리드 (US4 HEV PE), 스타리아 전기차 (US4 EV) 무선충전 유닛(WPC) 소프트웨어 로직 설정 미흡으로 인해 12V 배터리 방전 가능성"),
+                       "2026-12-01T14:30:00+09:00")]
+        v = lambda title: r.match({"title": title, "companies": ["현대차"], "published": "2026-12-10T12:33:00+09:00"}, items)[0]  # noqa: E731
+        self.assertEqual(v("[단독] 현대차, BYD 배터리까지 뜯어본다…정의선의 中 전기차 승부수"), "같은 회사 항목만")
+        # 같은 사건 낱말(무선충전·아이오닉6)이 겹치면 그대로 잇는다
+        self.assertEqual(v("[단독] 현대차 아이오닉6 전기차 무선충전 무상수리"), "먼저 잡은 후보")
+
     def test_same_article_other_headline_counts_once_12_01(self):
         trace = {"items": [
             {"articleId": "n1", "title": "[단독] 정유사 44조원 담합 심의, 내년으로 미뤄져…SK·HD현대오일뱅크 기한 연장 요청", "published": "2026-10-28T09:34:00+09:00",
