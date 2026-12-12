@@ -47,7 +47,8 @@ BEATS = [
 ]
 INSTITUTION = re.compile(r"국민연금|자산운용|투자신탁|투자자문|증권|은행|보험|공제회|BlackRock|블랙록|Vanguard|뱅가드|"
                          r"Capital|Investment|Asset|Fund|Trust|Norges|GIC|템플턴|피델리티|Fidelity", re.I)
-CONTROL = re.compile(r"경영(권|참가|참여)|보유목적|목적\s*변경|최대주주|특수관계|특별관계자|담보|처분|증여|상속|합병|분할|"
+# 특별관계자? — 12-12: 현대모비스의 현대자동차 5% 보고 사유 「특별관계 해소」(자 없음)가 사유 표시 없이 나왔다
+CONTROL = re.compile(r"경영(권|참가|참여)|보유목적|목적\s*변경|최대주주|특수관계|특별관계자?|담보|처분|증여|상속|합병|분할|"
                      r"계약|교환사채|공개매수")
 # Boilerplate reasons removed before CONTROL is applied ("단순추가취득/처분" is not a control event).
 PLAIN_REASON = re.compile(r"단순\s*(추가)?\s*취득\s*(/|및|·)?\s*(처분)?|단순\s*처분|장내\s*(매수|매도)")
