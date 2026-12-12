@@ -7439,6 +7439,9 @@ test('kr insolvency: a beat-industry manufacturer entering court proceedings is 
   assert.match(t.text, /종업원 22명 · 대구광역시 서구 염색공단천로 · 같은 이름 등록 공장 13곳 · ⚠ 공장 주소가 관할 법원 지역 밖/);
   assert.match(t.text, /원천: 법원 목록 1\/2 정상\(미확인: 부산회생법원 법인회생\(ConnectTimeout\)\) · 회생회사 M&A 공고 제조업\(기계,금속,중공업\) ok · 공장등록 업종 조회 partial\(업종 조회 대기 68곳 — 다음 실행\) · 협력사 명단 비어 있음/);
   assert.match(t.text, /\[신규\] 2026-10-25 · 회생 개시 · 주식회사 엠디스틸 · 서울회생법원 2026회합 1129\(제17부\)\n   잡힌 사실: 공고 「회생절차 개시결정 공고」 · 공장등록 업종 1차 철강\(24121 냉간 압연 및 압출 제품 제조업\) · 주생산품 냉연강판 · 종업원 85명/);
+  // 12-12 운영: A가 먼저 오는데 줄에 등급이 없어 11-19 공고가 12-11 공고보다 위에 있는 까닭이 안 보였다 — 줄 앞에 등급
+  assert.match(t.text, /\nA · \[신규\] 2026-10-25 · 회생 개시 · 주식회사 엠디스틸/);
+  assert.match(t.text, /\nB · \[신규\] 2026-10-25 · 포괄적 금지명령 · 주식회사 한빛오토텍/);
   assert.doesNotMatch(t.text, /메탈153/);
   assert.match((await call('kr_official', { section: 'insolvency', company: '메탈' }, opts)).text, /주식회사 메탈153/);
   // without the kr-official feed the insolvency section still shows
