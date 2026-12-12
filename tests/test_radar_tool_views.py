@@ -134,6 +134,17 @@ class Views(unittest.TestCase):
         self.assertTrue(rows[0]["url"].startswith("https://dart.fss.or.kr/"))
         self.assertEqual(rows[0]["id"], v.clue_id("레이더", "c5"))  # 단서 id는 예전 그대로(판정·처음 본 날 유지)
 
+    def test_industry_hunt_dart_leads_take_the_receipt_date(self):
+        # 12-12 운영: 일진전기 수치 단서(접수 2026-11-11)가 '게시일 미표기'로 '최근 3일' 단서에 떴다
+        rows = v.from_industry_hunt({"leads": [
+            {"source": "DART_METRIC", "headline": "일진전기 · 전력 및 절연선/화성", "fact": "207807 → 322431 (백만원)",
+             "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261111000194", "verification": "원문 숫자 변동"},
+            {"source": "CUSTOMS", "headline": "관세청 수출", "fact": "변압기", "url": "https://unipass.customs.go.kr/x"},
+            {"source": "DART", "headline": "잘못된 번호", "fact": "x", "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261399000001"}]})
+        self.assertEqual([(r["published"], r["receiptNo"]) for r in rows],
+                         [("2026-11-11", "20261111000194"), (None, None), (None, "20261399000001")])
+        self.assertEqual(rows[0]["id"], v.clue_id("DART_METRIC", "20261111000194"))  # id는 예전 그대로
+
     def test_non_filing_scoop_items_keep_their_label(self):
         rows = v.from_scoop({"items": [{"id": "c6", "kind": "인허가·환경", "title": "고려아연 온산 새 설비 공고", "companies": ["고려아연"],
                                         "originalSource": "울주군", "originalSourceUrl": "https://www.ulju.ulsan.kr/x",
