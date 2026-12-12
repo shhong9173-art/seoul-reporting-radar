@@ -72,6 +72,36 @@ def tidy(s):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(s or "")))).strip()
 
 
+# 12-13 운영: 충남도의회 도시안전건설소방위(11-12) '서산 쪽에 현대오일뱅크나 … ○위원장 이철수 알겠습니다'가 위원장 이름 속
+# '철수'로 A. 회의록 발언자 표시(○·↘ 뒤 직함 + 이름, '이철수 위원장'·'김철수의원')의 이름은 사건 낱말로 보지 않는다.
+SPEAKER = re.compile(r"([○◯↘]\s*[가-힣]*?(?:위원장|위원|의원|의장|국장|과장|본부장|원장|직무대리|군수|구청장|도지사|지사|청장|실장|부장|시장)\s*)([가-힣]{2,4})(?=\s|$)"
+                     r"|([가-힣]{2,4})(?=\s?(?:부?위원장|위원|의원|의장)(?!(?!님)[가-힣]))")
+
+
+def unspeaker(text):
+    """발언자 이름을 같은 길이의 □로 가린다(직함은 남긴다 — 자리가 그대로라 찾은 위치를 원문에 그대로 쓸 수 있다)."""
+    return SPEAKER.sub(lambda m: (m.group(1) or "") + "□" * len(m.group(2) or m.group(3)), text or "")
+
+
+class _EventWords:
+    """A_WORDS를 쓰는 모든 곳(hits·rejudge)이 발언자 이름을 가린 뒤 찾게 한다."""
+
+    def __init__(self, rx):
+        self.rx = rx
+
+    def search(self, text, *a):
+        return self.rx.search(unspeaker(text), *a)
+
+    def finditer(self, text, *a):
+        return self.rx.finditer(unspeaker(text), *a)
+
+    def findall(self, text, *a):
+        return self.rx.findall(unspeaker(text), *a)
+
+
+A_WORDS = _EventWords(A_WORDS)
+
+
 # 출입처 공장이 있는 지역 의회만 A(11-04 운영 첫 본문: 밀양시의회 결산 회의에서 의원이 "포스코 같은 경우 대기업에서는 한 곳에
 # 안전사고가 나면 전체가 다 스톱됩니다"라고 비유한 대목이 '사고'로 A — 밀양에는 포스코 공장이 없다). 지역은 공장등록 감시(kr-official)가
 # 모은 출입처 공장 도로명 주소에서 만든다. 그 회사 공장 주소를 모르면(목록에 없음·조회 실패) 이 규칙을 쓰지 않는다.
