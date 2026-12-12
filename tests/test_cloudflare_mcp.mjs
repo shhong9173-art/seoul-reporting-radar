@@ -4304,6 +4304,25 @@ test('trade remedies: an unusual decision-memo topic in a notice naming a beat c
   assert.equal(rivalPaceLine(rev, Date.parse('2026-12-30T00:00:00Z')), '');                                        // 30일 지나면 안 셈
 });
 
+test('미국 상계관세 고시(12-12): 보도 대조는 제목에 덤핑만 있고 미국·상계 표시가 없는 기사를 다른 건으로(unlike)', async () => {
+  // 12-12 운영: 열연 상계관세 2024년분 예비(포스코 1.10%·현대제철 0.66%)가 국내 무역위 열연 반덤핑 기사로 '관련 보도 있음'이 됐다
+  const opts = PRIVATE();
+  const env = opts.env;
+  const at = '2026-12-12T09:30:00+09:00';
+  const named = [{ company: '포스코', mentions: 3, lines: ['POSCO'] }, { company: '현대제철', mentions: 2, lines: ['Hyundai Steel'] }];
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: at, checks: [], quotas: [], events: [], federalRegister: [
+      { id: 'fr:cvd', date: '2026-12-14', stage: '예비 판정', url: 'https://www.federalregister.gov/d/cvd', named, firstSeen: at,
+        title: 'Certain Hot-Rolled Steel Flat Products from the Republic of Korea: Preliminary Results and Rescission, in Part, of Countervailing Duty Administrative Review; 2024' },
+      { id: 'fr:ad', date: '2026-12-14', stage: '예비 판정', url: 'https://www.federalregister.gov/d/ad', named, firstSeen: at,
+        title: 'Certain Cut-to-Length Carbon-Quality Steel Plate from the Republic of Korea: Preliminary Results of Antidumping Duty Administrative Review; 2024-2025' }] }) }), env, {});
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-12-12T03:00:00Z') })).json();
+  const cvd = items.items.find((x) => x.id === 'fr:cvd')?.check;
+  assert.equal(cvd?.who, '포스코');
+  assert.deepEqual(cvd?.unlike, { 덤핑: ['美', '미국', '상무부', '상계', '보조금'] });
+  assert.equal(items.items.find((x) => x.id === 'fr:ad')?.check?.unlike, undefined);   // 반덤핑 고시는 그대로
+});
+
 test('무역구제 기사 포인트(11-08): 결정문 쟁점 한국어 풀이·품목 이름·세율 비교, 보도 대조는 품목 낱말까지', () => {
   assert.equal(memoGloss('Comment 5: Whether the Provision of KAUs Confers a Countervailable Benefit'), '탄소배출권(K-ETS 할당)을 보조금으로 볼지');
   assert.equal(memoGloss('Comment 8: Whether the Constructing and Operation of Workplace Nursery Program is Countervailable'), '직장어린이집 운영 지원을 보조금으로 볼지');

@@ -570,6 +570,20 @@ class HeadlineRule(unittest.TestCase):
         self.assertFalse(rpc.same_rule({"queries": rpc.ss.queries(cand), "must": [], "alts": cand["alts"]}, cand))
         self.assertTrue(rpc.same_rule({"queries": rpc.ss.queries(cand), "must": [], "alts": cand["alts"], "unlike": cand["unlike"]}, cand))
 
+    def test_us_cvd_notice_is_not_the_domestic_dumping_story_12_12(self):
+        # 12-12 운영: 미국 열연 상계관세 2024년분 예비(포스코 1.10%·현대제철 0.66%) ↔ 국내 무역위 열연 반덤핑 기사
+        item = {"tier": "B", "watch": "무역구제", "id": "fr:2026-25275", "date": "2026-10-27", "company": "포스코",
+                "check": {"who": "포스코", "terms": ["관세", "판정"], "alts": {"관세": ["관세", "반덤핑", "상계관세"]},
+                          "must": ["열연", "열연강판"], "either": ["열연", "열연강판"],
+                          "unlike": {"덤핑": ["美", "미국", "상무부", "상계", "보조금"]}}}
+        r = self.one(item, [art("파는 포스코 사는 동국씨엠....열연강판 반덤핑 셈법 갈렸다", "2026-10-28")])
+        self.assertEqual(r["verdict"], "미보도 후보")
+        self.assertIn("'덤핑' — 같은 품목의 다른 단계", r["evidence"][0]["why"])
+        r = self.one(item, [art("美, 포스코 열연 상계관세 1.10%로 낮춰…예비판정", "2026-10-28")])
+        self.assertEqual(r["verdict"], "관련 보도 있음")
+        old = dict(item, check={k: v for k, v in item["check"].items() if k != "unlike"})   # 예전 힌트(낱말 없음)는 같은 기사로 '관련 보도 있음'
+        self.assertEqual(self.one(old, [art("파는 포스코 사는 동국씨엠....열연강판 반덤핑 셈법 갈렸다", "2026-10-28")])["verdict"], "관련 보도 있음")
+
     def test_partner_filing_story_must_name_the_partner(self):
         # 10-31 운영: '한화솔루션 퍼스트솔라 특허'가 「한화솔루션, ESS·태양전지 특허 폭증」으로 '관련 보도 있음'
         item = {"tier": "B", "watch": "해외 파트너 공시", "id": "edgar:fslr", "date": "2026-10-27", "company": "한화솔루션",
