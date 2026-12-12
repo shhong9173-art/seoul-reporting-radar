@@ -368,6 +368,22 @@ test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 �
   assert.match((await call('earnings_compare', {})).text, /\[신용등급 · 회사채 증권신고서\] 결과 없음/);
 });
 
+test('earnings_compare (12-12): a value the peer comparison left out says why on the company line (HD현대일렉트릭 평균 급여 -49.3%)', async () => {
+  const view = { generatedAt: '2026-12-12T11:54:00+09:00', status: 'complete', unresolvedCompanies: [],
+    period: { year: 2026, report: '11014', label: '2026년 3분기', deadline: '2026-11-14' }, counts: { filed: 2, not_filed: 0, failed: 0 },
+    companies: [
+      { company: 'HD현대일렉트릭', team: '전력·에너지', status: 'filed', basis: '연결', filedOn: '2026-11-16', url: 'https://dart.fss.or.kr/h',
+        employees: { count: 2207, priorCount: 2207, changePct: 0, asOf: '2026-06-30', avgSalary: 21260000, salaryPct: -49.3 }, tags: ['[평균급여 -49.3%]'] },
+      { company: 'LS', team: '전력·에너지', status: 'filed', basis: '연결', filedOn: '2026-11-16', url: 'https://dart.fss.or.kr/l',
+        employees: { count: 95, priorCount: 94, changePct: 1.1, avgSalary: 97250000, salaryPct: 31.5 }, tags: [] }],
+    peers: { groups: [{ group: '전력기기·전선', members: ['HD현대일렉트릭', 'LS'], filed: ['HD현대일렉트릭', 'LS'], metrics: {},
+      skipped: [['HD현대일렉트릭', 'salaryPct', '평균 급여 -49.3% — 공시 급여 총액·기간 확인 전 업종 비교에서 뺌']] }], leads: [] } };
+  const fetch = fakeFetch({ [DATA + 'digests/earnings_compare_latest.json']: Response.json(view) });
+  const t = (await call('earnings_compare', { section: 'earnings' }, { fetch })).text;
+  assert.match(t, /1인 평균 급여\(누적\) 2,126만원[^\n]*\n(?:[^\n]*\n)*?   업종 비교에서 뺀 값: 평균 급여 -49\.3% — 공시 급여 총액·기간 확인 전 업종 비교에서 뺌\n   https:\/\/dart\.fss\.or\.kr\/h/);
+  assert.equal((t.match(/업종 비교에서 뺀 값/g) ?? []).length, 1);   // LS 줄엔 없다
+});
+
 test('radar_today: 실적 업종 비교 후보는 최근 72시간 안에 처음 본 것만', async () => {
   const r = (await call('radar_today', {}, PRIVATE())).text;
   assert.match(r, /\[업종 비교 · 데이터 기사 후보 — 2026년 3분기 공시 수치\] 1건/);

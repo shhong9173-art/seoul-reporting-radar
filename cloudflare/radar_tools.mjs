@@ -289,6 +289,8 @@ export async function earnings(ctx, args) {
     if (typeof cx.current === 'number') out.push(`   설비투자(유형자산 취득, 누적) ${Math.round(cx.current / 1e8).toLocaleString('en-US')}억원${typeof cx.changePct === 'number' ? `(전년 같은 기간 ${Math.round(cx.prior / 1e8).toLocaleString('en-US')}억원 대비 ${cx.changePct > 0 ? '+' : ''}${cx.changePct}%)` : cx.note ? ` · ${cx.note}` : ''}`);
     if (x.warning) out.push(`   주의: ${x.warning}`);
     if (x.derived?.sga) out.push(`   판관비 = ${x.derived.sga}`);
+    // 12-12: 업종 비교가 자료 이상으로 뺀 값(HD현대일렉트릭 직원 그대로인데 평균 급여 -49.3%)도 회사 줄엔 꼬리표·증감률만 보였다 — 뺀 까닭을 붙인다
+    for (const why of new Set((v.peers?.groups ?? []).flatMap((g) => g.skipped ?? []).filter((s) => s?.[0] === x.company).map((s) => s[2]))) out.push(`   업종 비교에서 뺀 값: ${why}`);
     if (x.unmatched) out.push(`   계정 못 찾음(비율 미산출): ${(x.unmatched.metrics ?? []).map((m) => ({ cost: '매출원가', sga: '판관비', operating: '영업이익' }[m] ?? m)).join('·')}`);
     if (x.url) out.push(`   ${x.url}`);
   }
