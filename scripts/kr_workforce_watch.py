@@ -371,10 +371,13 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                     r.update(adptDt=d0.get("adptDt"), members=num(d0.get("jnngpCnt")), industry=d0.get("vldtVlKrnNm"))
                 for r in [r for r in recs if r["tier"] == "A"]:
                     emit(f"wf:proj:{r['id']}", "새 공사 현장", "A", company, latest, _project_line(r))
-                bs = [r for r in recs if r["tier"] == "B"]
+                # 1년 넘은 현장(이번에 처음 잡힘)은 묶음 뒤로 — 6곳만 보여 줄 때 실제 새 공사가 먼저 보이게
+                bs = sorted([r for r in recs if r["tier"] == "B"], key=old_site)
                 if bs:
+                    n_old = sum(map(old_site, bs))
                     emit(f"wf:projs:{company}:{latest}:{len(bs)}", "새 공사 현장 묶음", "B", company, latest,
-                         f"{company} 이름이 든 새 공사 {len(bs)}건({ym_label(latest)} 자료): "
+                         f"{company} 이름이 든 새 공사 {len(bs)}건({ym_label(latest)} 자료"
+                         + (f", 그중 {n_old}건은 첫 현장 적용이 1년 넘은 현장" if n_old else "") + "): "
                          + " / ".join(_project_line(r, short=True) for r in bs[:6]) + (f" 외 {len(bs) - 6}곳" if len(bs) > 6 else ""))
         for s in sites.values():
             s.pop("_new", None)
@@ -442,9 +445,24 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                 companies=sorted(prev_companies | scanned_companies), held=held)
 
 
+OLD_SITE_MONTHS = 12
+
+
+def old_site(r):
+    """12-12 운영: '새 공사' 묶음에 첫 현장 적용이 2024-09처럼 1년도 더 전인 현장이 새 공사처럼 섞였다(이번에 처음 잡혔을 뿐).
+    자료 달보다 OLD_SITE_MONTHS개월 넘게 앞서 적용된 현장이면 True — 적용일을 모르면 False."""
+    adpt, ym = str(r.get("adptDt") or ""), str(r.get("month") or "")
+    if not (len(adpt) == 8 and adpt.isdigit() and len(ym) == 6 and ym.isdigit()):
+        return False
+    gap = (int(ym[:4]) - int(adpt[:4])) * 12 + int(ym[4:6]) - int(adpt[4:6])
+    return gap > OLD_SITE_MONTHS
+
+
 def _project_line(r, short=False):
     adpt = str(r.get("adptDt") or "")
     when = f"첫 현장 적용 {adpt[:4]}-{adpt[4:6]}-{adpt[6:8]}" if len(adpt) == 8 else "적용일 미확인"
+    if old_site(r):
+        when += "·1년 넘은 현장, 이번에 처음 잡힘"
     members = r["members"] if r.get("members") is not None else "?"
     sites = f", 현장 {r['sites']}곳" if r.get("sites", 1) > 1 else ""
     if short:

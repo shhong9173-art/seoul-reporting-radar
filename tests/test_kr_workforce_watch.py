@@ -188,6 +188,22 @@ class WorkforceTest(unittest.TestCase):
         lng = next(x for x in doc["projects"] if "자가발전" in x["title"])
         self.assertEqual((lng["sites"], lng["baseline"]), (2, True))
 
+    def test_old_site_in_new_project_bundle_is_marked_and_sorted_last_12_12(self):
+        # 12-12 운영: '새 공사 현장 묶음'에 첫 현장 적용 2024-09-27·가입자 0명 현장이 새 공사처럼 섞였다(처음 잡혔을 뿐)
+        self.assertTrue(w.old_site({"adptDt": "20240927", "month": "202610"}))
+        self.assertFalse(w.old_site({"adptDt": "20251015", "month": "202610"}))   # 12개월 — 아직 새 현장으로 본다
+        self.assertFalse(w.old_site({"adptDt": None, "month": "202610"}))
+        r, d, p = world()
+        first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        r2, d2, p2 = world(oct_data=True)
+        r2.append(rec(3109, "202610", "한결전기(주)/일용/현대제철 당진 냉연 전기공사", "44", "270"))
+        d2[3109] = det(0, "20240927", "전기공사업")
+        doc = w.run(CFG, now=NOW + dt.timedelta(days=20), previous=first, api=FakeApi(r2, d2, p2), clock=Clock())
+        text = next(e["text"] for e in doc["events"] if e["kind"] == "새 공사 현장 묶음")
+        self.assertIn("새 공사 2건(2026-10 자료, 그중 1건은 첫 현장 적용이 1년 넘은 현장): 「당진 현대제철 전기공사」", text)
+        self.assertIn("(첫 현장 적용 2024-09-27·1년 넘은 현장, 이번에 처음 잡힘, 가입자 0명)", text)
+        self.assertLess(text.index("당진 현대제철 전기공사"), text.index("냉연"))
+
     def test_failures_are_unconfirmed(self):
         r, d, p = world()
         first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
