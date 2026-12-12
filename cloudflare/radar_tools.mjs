@@ -4,7 +4,7 @@ import {
 } from './common.mjs';
 import { alertHealth, taskHealth } from './alert_health.mjs';
 import { browserHealth, lastBrowserSlot } from './local_browser.mjs';
-import { runsHealth } from './gh_runs.mjs';
+import { runFailNote, runsHealth } from './gh_runs.mjs';
 import { storeOp } from './store.mjs';
 import { RATING_PATH, ratingLines } from './ratings.mjs';
 
@@ -194,6 +194,9 @@ export async function governance(ctx, args) {
       ((v.unresolvedCompanies ?? []).length ? ` · 고유번호 미해결 ${v.unresolvedCompanies.join('·')}` : '') +
       (Object.keys(v.dartSpellings ?? {}).length ? ` · DART 표기 ${Object.entries(v.dartSpellings).map(([a, b]) => `${a}→${b}`).join('·')}` : ''),
     '규칙: 공개 공시이며 지분 변동 자체는 단독이 아님. 보고자 관계·개인별 지분은 원문 표에서 확인.'];
+  // 12-12: 기자 전용 — 저장된 결과 뒤 GitHub 실행이 실패했으면 머리 아래에(다른 도구와 같은 줄, 공개 연결엔 GitHub 안 보임)
+  const runNote = ctx.private ? await runFailNote(ctx, 'governance-watch.yml', v.generatedAt) : '';
+  if (runNote) out.splice(1, 0, `[기자 전용] ${runNote}`);
   for (const x of rows.slice(0, limit)) {
     // 첫 보고(11-22): 증감 칸이 보유 전체와 같다 — '+10%p'처럼 쓰면 10%p를 산 것으로 읽힌다
     const delta = x.firstReport ? ' 첫 보고(직전 보고 없음 — 증감 칸은 보유 전체)'
@@ -263,6 +266,8 @@ export async function earnings(ctx, args) {
       ((v.unresolvedCompanies ?? []).length ? ` · 고유번호 미해결 ${v.unresolvedCompanies.join('·')}` : ''),
     `수집 ${String(v.generatedAt ?? '').slice(0, 16)} · 상태 ${v.status}`,
     '규칙: 같은 보고기간의 전년 동기와만 비교. 회사마다 연결/별도 기준이 다를 수 있음. 비율 변화는 취재 질문이지 원인·단독이 아님. 미제출·실패는 0이 아님.'];
+  const runNote = ctx.private ? await runFailNote(ctx, 'earnings-compare.yml', v.generatedAt) : '';   // 12-12: 기자 전용
+  if (runNote) out.splice(1, 0, `[기자 전용] ${runNote}`);
   // 업종 비교(11-04): 같은 업종 3곳 넘게 제출하면 혼자 반대 방향·업종과 차이 큰 회사를 데이터 기사 후보로(누가 웃나·왜 혼자)
   out.push(...peerLines(v, { teams, q: args.company ?? args.q }));
   const rows = (v.companies ?? []).filter((x) => (!teams.size || teams.has(x.team))

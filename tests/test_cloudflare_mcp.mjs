@@ -5949,6 +5949,21 @@ test('임원 명단 변화(kr-exec): radar_today A·B(사람 이름 필수 대�
   assert.match((await call('kr_signals', {}, opts)).text, /\[임원 명단 변화 · 2026년 3분기\(9-30 기준\) ← 2026년 반기\(6-30 기준\) · 확인 [^\]]+ · 최근 14일\] A 1/);
 });
 
+test('지분공시·공시 시즌 비교표 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 기자 전용 연결에만', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const at = { ...opts, fetch: fakeFetch(), now: new Date('2026-11-14T21:05:00+09:00') };
+  const texts = async (o) => [(await call('governance_changes', { days: 30 }, o)).text, (await call('earnings_compare', {}, o)).text];
+  for (const t of await texts(at)) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'governance-watch.yml', '2026-10-25T22:40:00Z', 'success'), run(2, 'governance-watch.yml', '2026-11-12T22:40:00Z', 'failure'), run(3, 'governance-watch.yml', '2026-11-13T22:40:00Z', 'failure'),
+    run(4, 'earnings-compare.yml', '2026-11-13T09:40:00Z', 'success'), run(5, 'earnings-compare.yml', '2026-11-14T09:40:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-11-14T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [gov, earn] = await texts(at);
+  assert.match(gov, /^지분·지배구조 공시 · [^\n]*\n\[기자 전용\] ⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 11-14 07:40 KST\) — 아래는 10-26 07:40 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n수집 /);
+  assert.match(earn, /^공시 시즌 비교표 · [^\n]*\n\[기자 전용\] ⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 11-14 18:40 KST\) — 아래는 11-13 18:40 결과/);
+  for (const t of await texts({ fetch: fakeFetch(), now: at.now })) assert.doesNotMatch(t, /GitHub/);   // 공개 연결엔 없음
+});
+
 test('USTR 의견서 속 한국 오래됨(11-30): 토 09:20 결과가 월 저녁까지 그대로면(평일 20시간) 수집 상태 맨 위에', async () => {
   const opts = PRIVATE();
   const sat = '2026-11-28T09:20:00+09:00';
