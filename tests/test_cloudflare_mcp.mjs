@@ -3014,6 +3014,24 @@ test('주간 점검: 즉시 알림 성적(보낸 id ↔ 판정), 킬이 몰린 �
   assert.match(r, /- 굴뚝 측정\(공장 가동 신호\) 1 — 킬 1 · 11-08 기준 변경 뒤 보낸 것 0건/);
 });
 
+test('한전 전자입찰(12-12): 조회 실패로 남은 예전 목록에서 신청 마감이 지난 공고에 (지남)·건수를 붙인다', async () => {
+  const opts = { ...PRIVATE(), now: new Date('2026-12-12T03:00:00Z') };
+  const mk = (no, closeAt, state) => ({ id: `kepco:COM01:${no}`, no, company: '한국전력공사', name: `자재 ${no}`, price: 1000000000, noticeDate: '20261104', closeAt, state, firstSeen: '2026-11-04T07:47:00+09:00' });
+  const doc = { schema: 'kr_signals/v1', generatedAt: '2026-12-12T07:47:00+09:00', ftc: [], prices: [], events: [],
+    kepco: [mk('G1', '202611101000', '입찰진행'), mk('G2', '202611161400', '공고진행'), mk('G3', '202612201000', '입찰진행')],
+    checks: [{ source: '한전 전자입찰', status: 'failed', error: 'ConnectTimeout', lastOk: '2026-11-27T07:47:00+09:00' }] };
+  const put = (d) => worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(d) }), opts.env, {});
+  assert.equal((await put(doc)).status, 200);
+  let t = (await call('kr_signals', { section: 'kepco' }, opts)).text;
+  assert.match(t, /그중 신청 마감이 오늘\(2026-12-12\)보다 앞선 공고 2건/);
+  assert.match(t, /자재 G1 · 신청 마감 2026-11-10 10:00\(지남\)/);
+  assert.match(t, /자재 G3 · 신청 마감 2026-12-20 10:00\n/);
+  assert.equal((await put({ ...doc, checks: [{ source: '한전 전자입찰', status: 'ok', returned: 3, kept: 3 }] })).status, 200);
+  t = (await call('kr_signals', { section: 'kepco' }, opts)).text;
+  assert.doesNotMatch(t, /그중 신청 마감이/);
+  assert.match(t, /2026-11-10 10:00\(지남\)/);
+});
+
 test('한전 전자입찰 조회가 실패하면 예전 목록이라고 적는다(11-29: 11-24부터 ConnectTimeout인데 입찰진행·마감 11-10이 그대로 보였다)', async () => {
   const opts = PRIVATE();
   const bid = { id: 'kepco:COM01:G012606154', no: 'G012606154', company: '한국전력공사', name: '345kV 전력케이블(PVC,1C,2000SQ) 65,598M 및 부속자재', price: 61162426865, big: true,
