@@ -3965,6 +3965,20 @@ function crc32(buf) {
   return ~c >>> 0;
 }
 
+test('kr_official 공장·관보 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
+  const opts = PRIVATE();
+  const five = (mk) => [1, 2, 3, 4, 5].map(mk);
+  const doc = { schema: 'kr_official/v1', generatedAt: NOW.toISOString(), checks: [], events: [],
+    gazette: five((i) => ({ id: `gz:${i}`, date: '2026-12-10', org: '국토교통부', teams: ['자동차'], title: `「자동차관리법 시행규칙」 입법예고 ${i}`, url: `https://gwanbo.go.kr/${i}` })),
+    factories: five((i) => ({ id: `fac:${i}`, company: '현대차', cmpnyNm: `현대자동차(주) 공장${i}`, rnAdres: `울산 북구 ${i}`, registeredOn: '2026-11-01', tags: ['[최근 등록 120일]'] })) };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const g = (await call('kr_official', { section: 'gazette', limit: 2 }, opts)).text;
+  assert.match(g, /\[관보 입법예고 · 출입처 업종 관련\] 5건\n[\s\S]*\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n   검증 상태: 관보/);
+  const f = (await call('kr_official', { section: 'factory', limit: 2 }, opts)).text;
+  assert.match(f, /\[최근 120일 등록 공장 · 등록일 기준\] 5곳[\s\S]*\n… 남은 3곳\(limit을 늘리거나 company로 좁히기\)\n/);
+  for (const section of ['gazette', 'factory']) assert.doesNotMatch((await call('kr_official', { section, limit: 5 }, opts)).text, /… 남은 \d+(건|곳)\(limit을 늘리거나/, section);
+});
+
 test('공장등록 주소 빈 칸이 채워지기만 한 줄(11-27 현대차 HMG Energy Park Anseong)은 C, 다른 변경이 함께면 그대로', async () => {
   const opts = PRIVATE();
   const ev = (id, text) => ({ id, kind: '등록 내용 변경', company: '현대차', factoryId: id, name: '현대자동차(주)HMG Energy Park Anseong', tier: 'B', text, detectedAt: '2026-11-27T08:10:00+09:00' });
