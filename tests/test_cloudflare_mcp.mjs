@@ -2779,6 +2779,21 @@ test('해외 페이지 연식·차명 줄(11-21)도 보도 대조 낱말 — 제
   assert.deepEqual([n.check.terms, n.check.alts['아이오닉5 N']], [['아이오닉5 N'], ['아이오닉5 N', '아이오닉 5 N', '아이오닉5N', '아이오닉 5N']]);
 });
 
+test('원자재 가격(12-13): 금·은 기준은 KOMIS 원문 긴 이름 대신 LBMA 고시가로 짧게', async () => {
+  const opts = PRIVATE();
+  const sm = { date: '2026-12-10', price: 45.5, day: 0.62, week: -1.28, month: -13.71, monthFrom: '2026-11-11', ytd: -38.7, ytdFrom: '2026-01-02' };
+  const doc = { schema: 'kr_signals/v1', generatedAt: '2026-12-12T08:42:00+09:00', checks: [{ source: 'KOMIS 은', status: 'ok', rows: 700 }],
+    prices: [{ id: 'silver', name: '은', basis: 'London Silver Market Fixing Ltd- LBMA Fixing Price/USD', unit: 'USD/troz', beats: ['고려아연'], summary: sm },
+      { id: 'gold', name: '금', basis: 'London Gold Market Fixing Ltd- LBMA PM Fixing Price/USD', unit: 'USD/troz', beats: ['고려아연'], summary: { ...sm, price: 3743.25 } },
+      { id: 'zinc', name: '아연', basis: 'LME CASH', unit: 'USD/ton', beats: ['고려아연'], summary: { ...sm, price: 3550 } }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('kr_signals', { section: 'price' }, opts)).text;
+  assert.match(t, /- 은 LBMA 고시가\(USD\/troz\) · 2026-12-10 45\.5/);
+  assert.match(t, /- 금 LBMA 오후 고시가\(USD\/troz\) · 2026-12-10 3,743\.25/);
+  assert.match(t, /- 아연 LME CASH\(USD\/ton\)/);
+  assert.doesNotMatch(t, /Market Fixing Ltd/);
+});
+
 test('radar_today ranks EDGAR mentions by deal words and hides items the reporter already judged', async () => {
   const opts = PRIVATE();
   const env = opts.env;
