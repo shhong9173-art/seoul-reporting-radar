@@ -74,8 +74,13 @@ class Energy(unittest.TestCase):
         prev = {"items": [{"id": "korec:제330차", "source": "전기위원회", "kind": "개최결과", "title": "제330차 전기위원회 개최결과", "meeting": "제330차",
                            "held": "2026-11-13", "posted": "2026-10-29", "tier": "C", "firstSeen": "2026-10-30T10:03:00+09:00",
                            "url": k.KOREC_RESULTS}], "korecSeen": [], "baselineSince": "2026-10-29T15:40:00+09:00"}
+        class Offline:   # 12-13: None이면 진짜 requests.Session으로 원안위 사이트에 접속했다 — 테스트는 바깥에 나가지 않는다
+            headers = {}
+
+            def get(self, *a, **kw):
+                raise ConnectionError("offline test")
         doc = k.run(now=NOW + dt.timedelta(days=1), previous=prev, get=lambda *a, **kw: Resp("", 503), post=lambda *a, **kw: Resp("", 503),
-                    sleep=lambda s: None, nssc_session=None)
+                    sleep=lambda s: None, nssc_session=Offline())
         x = next(i for i in doc["items"] if i["id"] == "korec:제330차")
         self.assertIsNone(x["held"])
 
