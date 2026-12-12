@@ -128,6 +128,39 @@ def group_key(x):
     return f"{co}:doc:{base}" if base else f"{co}:id:{x['id']}"
 
 
+def campaign_codes(c):
+    """캠페인 칸의 번호들 — 'PI2605/PI2606'처럼 한 칸에 둘 이상 적힌 통신이 있다."""
+    return [t for t in re.split(r"[\s/,;&+]+", str(c or "").upper()) if t]
+
+
+def merge_shared_campaigns(groups):
+    """12-12 운영: 기아 EV6 PI2605 캠페인(8월 TSB·소유주 통지 등)과 11월 OTA 공지(캠페인 칸 'PI2605/PI2606')가 두 건으로 떴다 —
+    캠페인 번호를 하나라도 같이 쓰는 묶음은 한 건으로 합친다. 이름은 번호 하나짜리 묶음(먼저 있던 캠페인)을 따른다."""
+    parent = {k: k for k in groups}
+
+    def find(k):
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+
+    owner = {}
+    for k, parts in groups.items():
+        co = k.split(":", 1)[0]
+        for x in parts:
+            for c in campaign_codes(x.get("campaign")):
+                o = owner.setdefault(f"{co}:{c}", k)
+                parent[find(k)] = find(o)
+    clusters = {}
+    for k in groups:
+        clusters.setdefault(find(k), []).append(k)
+    out = {}
+    for keys in clusters.values():
+        name = min(keys, key=lambda k: (len(campaign_codes(k.split(":", 1)[1])) if ":doc:" not in k and ":id:" not in k else 9, k))
+        out[name] = [x for k in sorted(keys) for x in groups[k]]
+    return out
+
+
 def tier_of(text, types, companies, other_rows):
     """11-12 기자 결정(한 단계 내림): 보증 연장·서비스 캠페인·보증 프로그램은 '미국 조치 → 국내 적용 여부' 유형이라 단독감이 약하다
     (11-09 세 건 킬: 트레일블레이저 터보 15년 보증, HEV EGR 9C7, 팰리세이드 TCU LA41).
@@ -213,7 +246,10 @@ def collect(now, previous, *, get):
     groups = {}
     for x in comms.values():
         groups.setdefault(group_key(x), []).append(x)
-    items = {k: dict(x, isNew=False) for k, x in old.items() if x.get("ids")}   # 문서 한 건씩 담던 11-01 첫 결과는 버리고 묶음으로 다시
+    groups = merge_shared_campaigns(groups)
+    covered = {x["id"] for parts in groups.values() for x in parts}
+    # 문서 한 건씩 담던 11-01 첫 결과는 버리고 묶음으로 다시. 이번에 다른 묶음으로 합쳐진 문서의 옛 묶음(12-12 'PI2605/PI2606')도 버린다
+    items = {k: dict(x, isNew=False) for k, x in old.items() if x.get("ids") and (k in groups or not set(x["ids"]) & covered)}
     for k, parts in groups.items():
         rec = build(k, parts)
         ids = rec["ids"]

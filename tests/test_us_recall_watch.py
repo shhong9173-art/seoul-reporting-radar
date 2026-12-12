@@ -435,6 +435,26 @@ class Tsbs(unittest.TestCase):
         self.assertFalse(any(not x.get("ids") for x in doc["items"]))
         self.assertEqual(next(x for x in doc["items"] if x["id"] == "KIA:WTY050")["firstSeen"], "2026-11-01T12:36:00+09:00")
 
+    def test_ota_notice_sharing_a_campaign_code_joins_that_campaign_12_12(self):
+        # 12-12 운영: 기아 EV6 PI2605(8월 TSB)와 11월 OTA 공지(캠페인 칸 'PI2605/PI2606')가 두 건으로 떴다
+        bms = [tsb("11036781", "KIA", "EV6", "2025", "Service Bulletin/Repair Instructions", "TECHNICAL SERVICE BULLETIN: PRODUCT IMPROVEMENT CAMPAIGN: "
+                   "BMU LOGIC IMPROVEMENT (PI2605) - BMS software update for moisture intrusion into the high-voltage battery.", added="20260828",
+                   doc="PI2605_TSB", campaign="PI2605")]
+        ota = [tsb("11040228", "KIA", "EV6", "2026", "Over the Air", "RELEASE NOTES: OVER-THE-AIR: PRODUCT IMPROVEMENT CAMPAIGN: BMS and Advance 12V Battery "
+                   "Diagnosis OTA Software Update (PI2605/PI2606)", added="20261124", doc="OTA_PI2605_PI2606_RELEASE", campaign="PI2605/PI2606")]
+        first, _ = tb.collect(NOW, None, get=tget(TSB + bms))
+        self.assertIn("KIA:PI2605", {x["id"] for x in first["items"]})
+        # 옛 실행이 따로 담아 둔 'PI2605/PI2606' 묶음도 합쳐지면 사라진다
+        stale = dict(first, items=first["items"] + [{"id": "KIA:PI2605/PI2606", "ids": ["11040228"], "added": "2026-11-24", "lastAdded": "2026-11-24",
+                                                     "firstSeen": "2026-11-30T09:00:00+09:00"}])
+        second, check = tb.collect(NOW + dt.timedelta(days=40), stale, get=tget(TSB + bms + ota))
+        ids = [x["id"] for x in second["items"] if "PI2605" in x["id"]]
+        self.assertEqual(ids, ["KIA:PI2605"])
+        pi = next(x for x in second["items"] if x["id"] == "KIA:PI2605")
+        self.assertEqual((pi["docCount"], pi["ids"], pi["isNew"]), (2, ["11036781", "11040228"], False))
+        self.assertEqual(pi["firstSeen"], next(x for x in first["items"] if x["id"] == "KIA:PI2605")["firstSeen"])
+        self.assertEqual(tb.campaign_codes("pi2605 / PI2606"), ["PI2605", "PI2606"])
+
     def test_spans_and_missing_files(self):
         self.assertEqual(tb.spans(NOW), ["2025-2026", "2026-2027"])
         self.assertEqual(tb.spans(dt.datetime(2027, 3, 1, tzinfo=KST)), ["2026-2027", "2027-2028", "2025-2027"])
