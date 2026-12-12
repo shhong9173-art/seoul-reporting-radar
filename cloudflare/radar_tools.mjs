@@ -92,6 +92,30 @@ export async function clues(ctx, args) {
   return textResult(out.join('\n'));
 }
 
+// 12-12 화면: 통계 줄 숫자가 '14018013 → 32653498 달러'처럼 쉼표 없이 나와 크기를 읽기 어려웠다. 원 숫자는 그대로(쉼표만) 두고,
+// 단위를 아는 경우(달러·천 달러·백만원·원) 뒤에 '약 1,402만 → 3,265만 달러'를 붙인다. 숫자가 아니면 손대지 않는다
+const STAT_UNIT = { 달러: [1, '달러'], '천 달러': [1e3, '달러'], 천달러: [1e3, '달러'], '백만 달러': [1e6, '달러'], 백만달러: [1e6, '달러'],
+  원: [1, '원'], 천원: [1e3, '원'], '천 원': [1e3, '원'], 백만원: [1e6, '원'], '백만 원': [1e6, '원'], 억원: [1e8, '원'], '억 원': [1e8, '원'] };
+const asNum = (x) => (x == null || String(x).trim() === '' || !Number.isFinite(Number(String(x).replace(/,/g, ''))) ? null : Number(String(x).replace(/,/g, '')));
+const commas = (x) => { const n = asNum(x); return n == null ? String(x ?? '?') : n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+export function koAmount(n) {
+  const a = Math.abs(n);
+  const one = (v, unit) => `${(v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en-US')}${unit}`;
+  if (a >= 1e12) return one(n / 1e12, '조');
+  if (a >= 1e8) return one(n / 1e8, '억');
+  if (a >= 1e4) return `${Math.round(n / 1e4).toLocaleString('en-US')}만`;
+  return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+export function statAmounts(s) {
+  const unit = String(s.unit ?? '').trim();
+  const base = `${commas(s.prior)} → ${commas(s.current)}${unit ? ` ${unit}` : ''}`;
+  const u = STAT_UNIT[unit];
+  const p = asNum(s.prior);
+  const c = asNum(s.current);
+  if (!u || p == null || c == null || Math.max(Math.abs(p), Math.abs(c)) * u[0] < 1e4) return base;
+  return `${base}(약 ${koAmount(p * u[0])} → ${koAmount(c * u[0])} ${u[1]})`;
+}
+
 export async function stats(ctx, args) {
   const v = await fetchJson(ctx, 'tools/stats.json');
   const limit = clampInt(args.limit, 1, 80, 25);
@@ -102,7 +126,7 @@ export async function stats(ctx, args) {
     ...(v.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const s of rows.slice(0, limit)) {
     out.push(`\n${(s.tags ?? []).join('')} ${s.label}`);
-    out.push(`   ${s.prior ?? '?'} → ${s.current ?? '?'} ${s.unit ?? ''} (${s.changePercent ?? '?'}%) · ${s.period} · ${s.source}`);
+    out.push(`   ${statAmounts(s)} (${s.changePercent ?? '?'}%) · ${s.period} · ${s.source}`);
     if (s.caveat) out.push(`   주의: ${s.caveat}`);
     for (const u of (s.sourceUrls ?? []).slice(0, 2)) out.push(`   ${u}`);
   }
