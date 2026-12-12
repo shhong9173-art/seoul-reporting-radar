@@ -39,7 +39,17 @@ export async function bigPicture(ctx) {
   for (const h of v.healthProblems ?? []) {
     lines.push(`- ${h.source}: ${h.status}${h.ageHours != null ? ` · ${h.ageHours}시간 전` : ''}${h.note ? ` · ${h.note}` : ''}`);
   }
-  if (!(v.healthProblems ?? []).length) lines.push('- 없음');
+  // 12-12: 공개 원천 파일만 보면 '없음'인데 같은 시각 radar_health는 감시 6곳 일부 실패(한전 입찰 40회 연속 등) — 기자 전용 연결에선 감시 수집 상태도 센다
+  let watchWarn = [];
+  if (ctx.private) {
+    const wh = await import('./digest.mjs').then((m) => m.watchHealthLines(ctx)).catch(() => null);
+    watchWarn = wh ? wh.lines.filter((x) => !x.startsWith('· ')) : ['- 감시 수집 상태: 읽기 실패 — 미확인'];
+    if (watchWarn.length) {
+      lines.push(`- [기자 전용] 감시 확인할 곳 ${watchWarn.length}곳(실패·오래됨 등 — 그 부분 0건은 미확인): `
+        + `${watchWarn.slice(0, 8).map((x) => x.replace(/^- /, '').split(':')[0]).join(' · ')}${watchWarn.length > 8 ? ` 외 ${watchWarn.length - 8}곳` : ''} — 자세히 radar_health`);
+    }
+  }
+  if (!(v.healthProblems ?? []).length && !watchWarn.length) lines.push('- 없음');
   lines.push('\n다음: radar_clues(days=3) → radar_stats() → dandok_monitor(days=7)');
   return textResult(lines.join('\n'));
 }
