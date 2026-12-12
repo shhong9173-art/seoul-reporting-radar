@@ -2627,6 +2627,17 @@ test('us_litigation shows party cases by priority, folds routine ones, and lists
   assert.ok((await call('us_litigation', {}, PRIVATE())).isError);
 });
 
+
+test('us_litigation 당사자 칸: In re 머리말·겹친 칸을 떼고 같은 이름은 한 번(12-12 \'In re:  LS ELECTRIC CO., LTD.\')', async () => {
+  const env = PRIVATE().env;
+  const doc = { schema: 'us_litigation/v1', generatedAt: '2026-10-27T07:50:00+09:00', windowDays: 45, checks: [], itc: [], opinions: [],
+    cases: [{ id: 'cl:75019340', beat: ['LS일렉트릭'], caseName: 'In re: LS Electric Co., Ltd.', court: 'CAFC', courtId: 'cafc', docketNumber: '27-1067',
+      dateFiled: '2026-10-22', category: '연방순회항소법원', priority: 0, role: '신청·항소인(In re)', url: 'https://cl/75019340', isNew: true,
+      matchedParties: ['In re:  LS ELECTRIC CO., LTD.', 'LS  ELECTRIC CO., LTD.'] }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('us_litigation', {}, { path: `/mcp/${TOKEN}`, env });
+  assert.match(r.text, /\n   당사자 중 출입처: LS ELECTRIC CO\., LTD\.\n/);
+});
 test('kr_official shows factory changes, recent registrations and beat gazette notices', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 3600000).toISOString();

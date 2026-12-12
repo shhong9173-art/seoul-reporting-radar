@@ -1951,7 +1951,9 @@ export async function usLitigation(ctx, args) {
     out.push(`\n${x.isNew ? '[신규] ' : ''}${x.dateFiled} · ${x.category} · ${(x.beat ?? []).join('·')}(${x.role})`);
     if (x.summary) out.push(`   한 줄: ${x.summary}`);
     out.push(`   잡힌 사실: ${x.court ?? x.courtId} ${x.docketNumber ?? ''} 「${x.caseName}」 접수${x.dateTerminated ? ` · 종결 ${x.dateTerminated}` : ''}${x.appealFrom ? ` · 원심 ${x.appealFrom}` : ''}${x.caseType ? ` · 유형 ${x.caseType}` : ''}`);
-    out.push(`   당사자 중 출입처: ${(x.matchedParties ?? []).join(', ')}${x.suitNature ? ` · 사건 유형 ${x.suitNature}` : ''}${x.cause ? ` · 근거 ${x.cause}` : ''}`);
+    // 12-12: 항소 사건 당사자 칸 'In re:  LS ELECTRIC CO., LTD.' — 머리말·겹친 칸은 떼고 같은 이름은 한 번(역할 칸이 이미 '(In re)')
+    const parties = [...new Set((x.matchedParties ?? []).map((p) => String(p).replace(/^\s*In\s+re\s*:\s*/i, '').replace(/\s+/g, ' ').trim()).filter(Boolean))];
+    out.push(`   당사자 중 출입처: ${parties.join(', ')}${x.suitNature ? ` · 사건 유형 ${x.suitNature}` : ''}${x.cause ? ` · 근거 ${x.cause}` : ''}`);
     const sus = citSuspects(x, fr);
     if (sus.length) out.push(`   ${citSuspectText(sus)}${sus[0].url ? ` · 관보 ${sus[0].url}` : ''}`);
     const prior = citPriorText(citPriorCases(x, doc.cases));
