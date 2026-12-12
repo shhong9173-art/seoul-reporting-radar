@@ -822,6 +822,7 @@ export function kitaSection(ki, events, q = '', limit = 15, fromIso = '') {
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 10)} · ${e.kitaKind} · ${e.text}`);
     out.push(`   원문: ${e.url}`);
   }
+  if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   const found = (ki.recent ?? []).map((id) => ({ id, ...(ki.cases ?? {})[id] })).filter((c) => matches(q, c.country, c.item, c.type, c.category));
   // 11-22: 갱신순 목록 맨 위가 짐바브웨 섬유판·문, 마다가스카르 쌀, 미국 양고기였다 — 낱말로 좁히지 않으면 출입 업종 분류(kita_watch.BEAT_CATS)만 보이고 나머지는 수만 적는다
   const recent = q ? found : found.filter(kitaBeatCase);
@@ -1087,6 +1088,7 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
     if (m.stages?.notified?.url && m.latest !== 'notified') out.push(`   사전 신고 원문: ${m.stages.notified.url}`);
     out.push(`   원문: ${m.stages?.[m.latest]?.url ?? ''}`);
   }
+  if (mergers.length > limit) out.push(`… 남은 ${mergers.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (mergers.length) out.push('   검증 상태: EU 관보 공고 제목(자동). 사전 신고는 심사 시작일 뿐 승인 아님 · 승인은 \'이의 없음\' 결정. 계열사(POSCO FLOW·POSCO International 등)는 뺐다. 거래 구조·지분·금액은 회사 확인');
   // 12-07 EU CBAM(탄소국경조정) 법령·공고 — 철강·알루미늄 수출에 걸리는 규칙(기자가 11-25 2026/2498 K-ETS 공제 인정을 다뤘다)
   const cbam = (doc.cbam ?? []).filter((r) => matches(q, r.title, r.kind, (r.topics ?? []).join(' '), 'CBAM 탄소국경조정 carbon border'));
@@ -1098,6 +1100,7 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
       out.push(`- ${r.baseline ? '[기준선] ' : ''}${r.date} · ${r.kind} · ${r.number ?? r.celex} · 「${String(r.title).slice(0, 260)}」${(r.topics ?? []).length ? ` · 제목 낱말 풀이: ${r.topics.join(' · ')}` : ''}`);
       out.push(`   원문: ${r.url}`);
     }
+    if (cbam.length > limit) out.push(`… 남은 ${cbam.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (cbam.length) out.push('   검증 상태: EU 관보 제목(자동, 번역 아님). 적용 시점·대상 품목·한국 탄소 가격(K-ETS) 공제 여부는 본문 확인. 출판청 목록은 관보 게재보다 며칠 늦다');
   }
   // 12-08 EU 집행위 무역총국 소식(policy.trade.ec.europa.eu/news_en 첫 화면) — 출판청 적재가 12-04부터 멈춰 그날 관보 규정을 못 봤다.
@@ -1112,6 +1115,7 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
         + `${x.summary ? ` — ${reverseClip(x.summary, 220)}` : ''}`);
       out.push(`   원문: ${x.url}`);
     }
+    if (dgn.length > limit) out.push(`… 남은 ${dgn.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (dgn.length) out.push('   검증 상태: 집행위 무역총국 누리집 소식(자동, 영어 원문 요약 — 번역 아님). 대상 원산지·업체별 세율·시행일은 관보 규정 본문으로 확인');
   }
   return out;
@@ -1224,6 +1228,7 @@ export function cbsaSection(cbsa, events, q = '', limit = 12, showAll = false, f
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.label} · ${e.text}${(e.companies ?? []).length ? ` · 출입처 ${e.companies.join('·')}` : ''}`);
     out.push(`   원문: ${e.url}`);
   }
+  if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   out.push('   검증 상태: CBSA 누리집 목록·조치 쪽(자동). 문서 제목과 날짜만 읽었다 — 판정 내용·세율·정상가격은 원문 문서(Statement of reasons 등)에서 확인. 수출자 표의 이름은 정상가격을 받은 곳이라는 뜻이고 덤핑 판정 대상이라는 뜻이 아니다. 회사 입장은 회사 확인');
   return out;
 }
@@ -1308,6 +1313,7 @@ export function auEprSection(epr, events, q = '', limit = 8, showAll = false, fr
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.label} · ${e.text}${(e.companies ?? []).length ? ` · 출입처 ${e.companies.join('·')}` : ''}`);
     out.push(`   원문: ${e.url}`);
   }
+  if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   out.push('   검증 상태: 호주 ATRC 누리집 사건 페이지를 기자 컴퓨터 브라우저로 읽은 것(자동). 문서 제목·종류·날짜와, 출입처 이름이 든 문서는 PDF에서 한국·출입처 이름이 든 문장을 그대로 옮겼다(자동 고르기 — 앞뒤 맥락·표·수치는 원문 PDF에서 확인). 의견서는 낸 쪽의 주장이고 조사기관 판단이 아니다. 제목에 회사 이름이 있다는 것만으로 그 회사가 낸 문서라고 단정하지 않는다(다른 당사자가 그 회사를 다룬 문서일 수 있다). 회사 입장은 회사 확인');
   return out;
 }
@@ -1329,6 +1335,7 @@ export function cittSection(citt, events, q = '', limit = 8, showAll = false, fr
     const issued = (c.rows ?? []).filter((r) => r.url).pop();
     out.push(`   원문: ${issued?.url ?? citt.url}`);
   }
+  if (cases.length > limit) out.push(`… 남은 ${cases.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (!cases.length) out.push('없음(쪽을 못 읽었으면 미확인)');
   const gone = (citt.gone ?? []).filter((g) => matches(q, g.no, g.title));
   if (gone.length) out.push(`진행 목록에서 빠진 사건: ${gone.map((g) => `${g.no} ${g.title}(${String(g.goneAt).slice(0, 10)} 감지)`).join(' · ')} — 결정이 나왔을 수 있음(CITT 결정 사이트에서 확인)`);
@@ -1338,6 +1345,7 @@ export function cittSection(citt, events, q = '', limit = 8, showAll = false, fr
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.label} · ${e.text}`);
     out.push(`   원문: ${e.url}`);
   }
+  if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   out.push('   검증 상태: CITT 누리집 진행 사건 쪽(자동). 문서 이름과 날짜만 읽었다 — 결정 내용(피해 인정·조치 연장 여부)은 결정문에서 확인. 일정은 CITT가 바꿀 수 있다. 표에 회사 이름이 없다 — 어느 회사가 대상인지는 CBSA 조치 쪽의 한국 수출자 표와 회사 확인');
   return out;
 }
@@ -1455,6 +1463,7 @@ export async function tradeRemedies(ctx, args) {
       if (stale) out.push(`   주의: ${staleNoticeNote(stale)}`);
       out.push(`   원문: ${e.url}`);
     }
+    if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (renumbered) out.push(`(목록 일련번호만 바뀐 재감지 ${renumbered}건은 뺐다 — 같은 줄의 첫 감지에 표시)`);
     if (!ev.length) out.push('이 기간 감지된 새 공고 줄·새 소진 없음(열리지 않은 목록은 미확인).');
   }
