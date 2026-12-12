@@ -177,6 +177,33 @@ test('private tools need the exact token; wrong or unset tokens look like 404', 
   assert.equal(blocked.body.error.code, -32602);
 });
 
+test('radar_clues 12-12: 공식 단서 분류의 원천 부호(FOREIGN_NOTICE·DART_METRIC)는 한국어 이름으로, 정기보고서 수치 줄은 보고서 주소만으로 처리 표시 안 함', async () => {
+  const saved = VIEWS['tools/clues.json'];
+  VIEWS['tools/clues.json'] = { generatedAt: '2026-10-25T23:30:00Z', items: [
+    { id: 'b1', team: '철강·비철', published: '2026-10-24', source: 'FOREIGN_NOTICE', title: 'Carbon and Alloy Steel Cut-to-Length Plate From the Republic of Korea: Final Results',
+      url: 'https://www.federalregister.gov/documents/2026/10/24/x', companies: ['현대제철'], tier: '취재 단서·단독 미확정', routine: false, note: '',
+      firstSeen: '2026-10-25T10:00:00+09:00', coverage: { status: 'none_in_index', label: '', matches: [] } },
+    { id: 'b2', team: '전력·에너지', published: '2026-10-24', source: 'DART_METRIC', title: '일진전기 · 전력 및 절연선/화성 — 공식 2025→2026 동일기간·단위 숫자 207807 → 322431 (백만원)',
+      url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261111000194', companies: ['일진전기'], tier: '취재 단서·단독 미확정', routine: false, note: '',
+      firstSeen: '2026-10-25T10:00:00+09:00', coverage: { status: 'not_compared', label: '', matches: [] } },
+  ] };
+  try {
+    const t = (await call('radar_clues', { days: 3 })).text;
+    assert.match(t, /2026-10-24 \| 해외 관보·공고 \| Carbon and Alloy Steel/);
+    assert.match(t, /2026-10-24 \| DART 사업보고서 수치 \| 일진전기/);
+    assert.doesNotMatch(t, /FOREIGN_NOTICE|DART_METRIC/);
+  } finally {
+    VIEWS['tools/clues.json'] = saved;
+  }
+  // 같은 사업보고서 주소를 적은 다른 패키지(처리 장부)로 이 수치 줄이 〔이미 처리〕로 찍히면 안 된다(예전 부호 'DART_METRIC'과 같게)
+  const L = ledgerEntries([{ name: 'iljin-backlog', title: '[접음] 일진전기 해외 수주 잔고', state: '접음', updated_at: '2026-11-12T05:00:00Z',
+    created_at: '2026-11-12T05:00:00Z', body: '원문 https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261111000194' }], []);
+  const row = (label) => `2026-10-24 | ${label} | 일진전기 · 전력 및 절연선/화성 — 공식 2025→2026 동일기간·단위 숫자 207807 → 322431 (백만원) | 대조 안 함 | 취재 단서·단독 미확정 [id:b2]\n   https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261111000194`;
+  assert.equal(annotateHandled(row('DART 사업보고서 수치'), L).marked, 0);
+  assert.equal(annotateHandled(row('DART_METRIC'), L).marked, 0);
+  assert.equal(annotateHandled(row('DART'), L).marked, 1, '보통 DART 공시 줄은 같은 주소면 처리 표시');
+});
+
 test('clues filter by days and team, hide procedural filings, keep the 0-건 rule visible', async () => {
   const all = await call('radar_clues', { days: 3 });
   assert.match(all.text, /색인 0건은 미보도 증거가 아님/);
