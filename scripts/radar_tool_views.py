@@ -889,6 +889,12 @@ def from_peer(data):
     return out
 
 
+def rank_stats(rows):
+    """세기순 — 세기는 변화율을 100에서 자르므로(2배 넘으면 모두 같은 몫), 같은 세기 안에서는 변화 폭이 큰 줄을 먼저.
+    12-12 운영: radar_stats에서 [8.3배] 배전·제어반 수출이 [2.1배]·[2.3배] 뒤, [4.1배] H형강이 [2.5배] 줄들 뒤에 섰다(수집 순서대로)."""
+    return sorted(rows, key=lambda r: (r["strength"], abs(r.get("changePercent") or 0)), reverse=True)
+
+
 def build_stats(root: Path, now: datetime):
     rows = []
     rows += from_tenday(load(root / "digests/customs_tenday_latest.json"))
@@ -901,7 +907,7 @@ def build_stats(root: Path, now: datetime):
                                 "dart_business_annual", "DART 사업보고서 사업의 내용", "findings")
     rows += from_peer(load(root / "digests/peer_financial_latest.json"))
     seen, unique = set(), []
-    for row in sorted(rows, key=lambda r: r["strength"], reverse=True):
+    for row in rank_stats(rows):
         if row["id"] in seen:
             continue
         seen.add(row["id"])
