@@ -125,6 +125,11 @@ BODY_TITLE_KEYS = ("공시제목", "장래계획사항", "제목", "체결계약
 # 단일판매ㆍ공급계약 공시는 제목 낱말이 모두 상투어라 낱말이 비어 심사에서 빠졌다(10-31: 대한전선 10-27·두산에너빌리티
 # 10-26 공급계약이 단독 후보 심사·오늘의 레이더 어디에도 없었다). 원문 체결계약명으로 질의한다.
 CONTRACT_FORM = re.compile(r"단일판매\s*[ㆍ·]?\s*공급계약")
+# 12-12 운영: 레이더(scoop_scout)가 공급계약 공시에 붙인 기사 틀 「S-OIL, 신규 계약 28.46조원…고객사·물량은」을 그대로 낱말로 써서
+# 'S-OIL 신규 계약'으로 찾았다 — 낱말이 틀 말(신규·계약·고객사·물량)뿐이라 요약에 '신규'·'계약'이 있는 다른 기사(온산공장 자가발전·
+# 삼성 기사)가 근거로 붙어 '관련 보도 있음'이었다. 원문(20261211800354) 체결계약명은 '정유제품 공급계약'. DART 원문이 있으면 공급계약
+# 공시로 읽어 체결계약명으로 찾는다(못 읽으면 다른 형식명 후보처럼 심사하지 않는다 — 틀 말 질의의 결과는 근거가 아니다)
+SCOUT_CONTRACT = re.compile(r"…\s*고객사·물량(?:·기간)?은\s*$")
 PATENT_SOURCES = re.compile(r"KIPRIS|특허", re.I)
 PARTICLE = re.compile(r"(으로|에서|에게|까지|부터|의|을|를)$")  # only unambiguous endings (양도·원가·회로 stay intact)
 ACRONYM = re.compile(r"[A-Z][A-Z0-9&]{1,5}")
@@ -260,6 +265,8 @@ def from_clue(x):
     dart = bool(re.search(r"rcpNo=\d{14}", str(x.get("url") or "")))
     if BODY_TITLE_FORMS.search(title) and dart:
         return body_pending(x, company, title)
+    if SCOUT_CONTRACT.search(title) and dart:
+        return {**body_pending(x, company, title), "report": "단일판매ㆍ공급계약체결"}
     nums, unit = set(), ""
     # 사업보고서 수치 단서(DART_METRIC)는 숫자가 제목이 아니라 설명(note)에 있다 — 'SK이노베이션 · 해외판매'만으로 찾아 숫자 대조를 못 했다
     # (11-22: SK온 3분기 누적 해외판매 5,643,930→5,090,699백만원이 제목에 없어 '같은 수치 선행' 판정이 불가능). 설명의 첫 숫자 쌍을 제목에 붙인다.

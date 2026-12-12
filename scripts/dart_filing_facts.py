@@ -714,7 +714,8 @@ def enrich(cands, api_key, corp_codes, *, fetch_documents, get, budget=40):
         m = re.search(r"rcpNo=(\d{14})", str(c.get("url") or ""))
         if not m or c.get("kind") != "단서":
             continue
-        report = str(c.get("title") or "").split(" · ", 1)[-1]
+        # report: 제목이 공시 이름이 아닌 후보(레이더 기사 틀 — scoop_screen.SCOUT_CONTRACT)가 알려 준 공시 종류
+        report = str(c.get("report") or str(c.get("title") or "").split(" · ", 1)[-1])
         kind = filing_type(report)
         rcept = m.group(1)
         if not kind:
