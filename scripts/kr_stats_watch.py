@@ -332,8 +332,12 @@ def hs6_series(cfg, digest):
                 continue
             out.append(({"id": f"hs6-{code}-{cc}-{flow}", "label": f"HS{code} {x.get('label')} {word_}", "beats": beats, "kind": "customs", "yoyPct": 30,
                          **({"keyword": word} if word else {})},
-                        pts, "천달러", "관세청 품목별 수출입실적(HS6·월, 국가 전체)"))
+                        pts, "천달러", f"관세청 품목별 수출입실적(HS6·월, {SCOPE.get(cc, '국가 전체')})"))
     return out
+
+
+# 12-12: 미국향·중국산 줄의 출처에도 '국가 전체'(모든 상대국 합계)가 붙어 미국·중국 한정인지 헷갈렸다.
+SCOPE = {"all": "국가 전체", "us": "미국향", "cn": "중국산"}
 
 
 def load_hs6(path=None):
