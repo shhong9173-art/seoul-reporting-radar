@@ -967,7 +967,7 @@ export function jpSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
     const x = list[0];
     out.push(`- ${x.productKo ?? '출입 업종 밖'}${x.index === 'SG' ? ' 세이프가드' : x.index === 'CVD' ? ' 상계관세' : ' 반덤핑'} · 가장 최근 ${x.date} ${x.kind}`
       + `${list.length > 1 ? ` · 지난 공고 ${list.slice(1, 4).map((e) => `${e.date} ${e.kind}`).join(' / ')}` : ''}`);
-    out.push(`   「${String(x.title).slice(0, 150)}」`);
+    out.push(`   「${cut(x.title, 150)}」`);
     const det = list.map((e) => e.detail ?? {});
     const facts = [det.find((d) => d.rates)?.rates && `세율 ${det.find((d) => d.rates).rates}(보도자료 본문)`, det.find((d) => d.dutyTo)?.dutyTo && `관세 부과 ${det.find((d) => d.dutyTo).dutyTo}까지`,
       det.find((d) => d.until)?.until && `조사 기간 ${det.find((d) => d.until).until}까지`, det.find((d) => d.applicants)?.applicants && `신청 ${det.find((d) => d.applicants).applicants}`,
@@ -1007,7 +1007,7 @@ export function cnSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
   for (const x of [...entries].sort((a, b) => String(b.detail?.issued || b.date).localeCompare(String(a.detail?.issued || a.date))).slice(0, limit)) {
     const det = x.detail ?? {};
     out.push(`- ${x.tier} · ${det.issued || x.date} · ${x.productKo ?? x.productCn ?? '품목 미분류'} ${x.duty ?? ''} · ${x.kind}${det.docNo ? ` · ${det.docNo}` : ''}${x.korea ? '' : ' · 제목엔 한국 없음(본문에)'}`);
-    out.push(`   「${String(x.title).slice(0, 150)}」`);
+    out.push(`   「${cut(x.title, 150)}」`);
     const facts = [(det.rates ?? []).length && `한국 업체 세율 ${det.rates.slice(0, 6).map((r) => `${r.en || r.name} ${r.rate}`).join(' · ')}`,
       (det.companies ?? []).length && `본문에 출입처 ${det.companies.join('·')}`].filter(Boolean);
     if (facts.length) out.push(`   ${facts.join(' · ')}`);
@@ -1050,7 +1050,7 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
   const all = (doc.records ?? []).filter((r) => matches(q, r.title, r.product, r.number, (r.companies ?? []).join(' '), (r.expiryRows ?? []).map((x) => x.product).join(' ')));
   const out = [`\n[EU 관보 무역구제 · 한국산 출입 업종 품목·출입처가 수출자로 나온 규정 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt) : ''}] ${all.length}건 · 원천 ${c.source ?? 'EU 관보'} ${c.status ?? '?'}(최근 21일 무역구제 문서 ${c.returned ?? 0}건${c.error ? `, ${c.error}` : ''})${c.newest ? ` · 목록의 가장 새 문서 ${String(c.newest).slice(5, 10)}${fastOk && !stalled ? '(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤는 빠른 목록으로 봄)' : '(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤 관보는 아직 못 봄, 0건 아님)'}` : ''}${fastNote}${doc.stale ? ' · ⚠ 이번 조회 실패, 직전 상태' : ''}`];
   for (const r of all.slice(0, limit)) {
-    out.push(`- ${r.tier}${r.isNew ? ' [신규]' : r.baseline ? ' [기준선]' : ''} · ${r.date} · ${r.kind} · ${r.number}${r.korea ? ' · 한국산' : ''} · 「${String(r.title).slice(0, 220)}」`);
+    out.push(`- ${r.tier}${r.isNew ? ' [신규]' : r.baseline ? ' [기준선]' : ''} · ${r.date} · ${r.kind} · ${r.number}${r.korea ? ' · 한국산' : ''} · 「${cut(r.title, 220)}」`);
     if ((r.companies ?? []).length) out.push(`   본문에 출입처: ${r.companies.join('·')}${r.korea ? '' : ' — 제목에 한국 없음(출입처 해외 법인이 수출자일 수 있다)'}`);
     if ((r.rates ?? []).length) out.push(`   제1조 세율: ${r.rates.map((x) => `${x.exporter} ${x.rate}${x.code ? `(${x.code})` : ''}`).join(' · ')}`);
     for (const t of (r.snippets ?? []).slice(0, 2)) out.push(`   본문 대목: "${t}"`);
@@ -1095,7 +1095,7 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
     // 12-07: 날짜는 채택일(관보 게재일 아님) — 2026/2498은 11-05 채택·11-16 게재. 수집 창은 채택일 최근 cbamDays일(60)
     out.push(`\n[EU 관보 CBAM(탄소국경조정) · 제목에 CBAM 규정(2023/956)이 든 법령·공고 · 채택일 최근 ${doc.cbamDays ?? 30}일 창으로 모은 목록(날짜는 채택일, 관보 게재는 며칠~몇 주 뒤)] ${cbam.length}건`);
     for (const r of cbam.slice(0, limit)) {
-      out.push(`- ${r.baseline ? '[기준선] ' : ''}${r.date} · ${r.kind} · ${r.number ?? r.celex} · 「${String(r.title).slice(0, 260)}」${(r.topics ?? []).length ? ` · 제목 낱말 풀이: ${r.topics.join(' · ')}` : ''}`);
+      out.push(`- ${r.baseline ? '[기준선] ' : ''}${r.date} · ${r.kind} · ${r.number ?? r.celex} · 「${cut(r.title, 260)}」${(r.topics ?? []).length ? ` · 제목 낱말 풀이: ${r.topics.join(' · ')}` : ''}`);
       out.push(`   원문: ${r.url}`);
     }
     if (cbam.length) out.push('   검증 상태: EU 관보 제목(자동, 번역 아님). 적용 시점·대상 품목·한국 탄소 가격(K-ETS) 공제 여부는 본문 확인. 출판청 목록은 관보 게재보다 며칠 늦다');
@@ -1108,7 +1108,7 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
       + `${doc.dgNewsError ? ` · ⚠ 이번 조회 실패(${doc.dgNewsError}) — 직전 목록` : ''}`);
     for (const x of dgn.slice(0, limit)) {
       const tags = [x.korea ? '한국 언급' : '', x.beat ? '출입 업종 품목' : '', x.safeguard ? '세이프가드(모든 나라산)' : ''].filter(Boolean);
-      out.push(`- ${x.baseline ? '[기준선] ' : ''}${x.date} · ${x.type || '소식'}${tags.length ? ` · ${tags.join(' · ')}` : ''} · 「${String(x.title).slice(0, 220)}」`
+      out.push(`- ${x.baseline ? '[기준선] ' : ''}${x.date} · ${x.type || '소식'}${tags.length ? ` · ${tags.join(' · ')}` : ''} · 「${cut(x.title, 220)}」`
         + `${x.summary ? ` — ${reverseClip(x.summary, 220)}` : ''}`);
       out.push(`   원문: ${x.url}`);
     }

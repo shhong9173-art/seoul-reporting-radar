@@ -10486,6 +10486,24 @@ test('EU CBAM(12-07): 관보 CBAM 법령은 radar_today B·보도 대조 CBAM/�
   assert.doesNotMatch((await call('trade_remedies', { section: 'eu', company: '포스코' }, opts)).text, /EU 관보 CBAM/);   // 다른 낱말로 거르면 빈 CBAM 구역은 안 보인다
 });
 
+test('EU CBAM 제목(12-12): 260자에서 자른 관보 제목 끝에 … — \'conversion of t\'로 끊겨 전문처럼 보이던 것', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const title = 'Commission Implementing Regulation (EU) 2026/2498 of 5 November 2026 laying down rules for the application of Regulation (EU) 2023/956 '
+    + 'of the European Parliament and of the Council as regards the conversion of the carbon price effectively paid in a third country into a reduction '
+    + 'of the number of CBAM certificates to be surrendered';
+  assert.ok(title.length > 260);
+  const doc = { schema: 'eu_trade_defence/v1', generatedAt: now, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17 }], records: [], events: [],
+    cbam: [{ celex: '32026R2498', date: '2026-11-05', title, kind: '시행규정', topics: [], number: '2026/2498',
+      url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R2498', firstSeen: now, baseline: true }], cbamDays: 60 };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-trade-defence', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [], events: [] }) }), opts.env, {})).status, 200);
+  const line = (await call('trade_remedies', { section: 'eu' }, opts)).text.split('\n').find((l) => l.includes('2026/2498 · 「')) ?? '';
+  assert.match(line, /as regards the conversion of[^」]*…」$/);
+  assert.ok(line.split('「')[1].length <= 262);
+});
+
 test('EU 집행위 무역총국 소식(12-08): 출입 업종 품목 소식은 radar_today B·품목으로 보도 대조, trade_remedies eu에 소식 칸', async () => {
   const opts = PRIVATE();
   const now = new Date(NOW.getTime() - 3600000).toISOString();
