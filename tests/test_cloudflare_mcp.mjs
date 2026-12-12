@@ -5381,6 +5381,33 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
   assert.match((await call('partner_filings', { source: 'EIA', company: 'Nošovice' }, opts)).text, /출입처 공고 1건[\s\S]*MSK2510/);   // 마을 이름으로도 좁힌다
 });
 
+test('인도 공시·EU 환경영향평가·해외 기업결합·OSHA·주 환경 구역 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 구역 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('india-filings', { schema: 'india_filings/v1', generatedAt: '2026-12-12T13:10:00+09:00', status: 'complete', checks: [{ source: 'NSE 공시 RSS', status: 'ok', returned: 10 }], filings: [], events: [], rules: [] });
+  await post('eu-site-permits', { schema: 'eu_site_permits/v1', generatedAt: '2026-12-12T07:00:00+09:00', status: 'complete', checks: [], seen: [], retry: {}, notices: [], events: [], rules: [] });
+  await post('overseas-mergers', { schema: 'overseas_mergers/v1', generatedAt: '2026-12-12T12:30:00+09:00', status: 'ok', seen: {}, notices: [], rules: [], checks: [], events: [] });
+  await post('us-osha', { schema: 'us_osha/v1', generatedAt: '2026-12-12T08:00:00+09:00', status: 'complete', since: '2025-09-28', checks: [{ source: '미국 OSHA(노동부 API)', status: 'ok', returned: 0, kept: 0, calls: 1 }], inspections: [], sites: {}, events: [], dropped: [] });
+  await post('us-state-env', { schema: 'us_state_env/v1', generatedAt: '2026-12-12T08:10:00+09:00', status: 'complete', checks: [], notices: [], events: [], rules: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('partner_filings', { source: 'NSE' }, now)).text, (await call('partner_filings', { source: 'EIA' }, now)).text,
+    (await call('partner_filings', { source: 'MERGER' }, now)).text, (await call('us_litigation', {}, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'india-filings.yml', '2026-12-12T04:10:00Z', 'success'), run(2, 'india-filings.yml', '2026-12-12T07:10:00Z', 'failure'),
+    run(3, 'eu-site-permits.yml', '2026-12-11T22:00:00Z', 'success'), run(4, 'eu-site-permits.yml', '2026-12-12T09:00:00Z', 'failure'),
+    run(5, 'overseas-mergers.yml', '2026-12-12T03:30:00Z', 'success'), run(6, 'overseas-mergers.yml', '2026-12-12T10:30:00Z', 'failure'),
+    run(7, 'us-osha.yml', '2026-12-11T23:00:00Z', 'success'), run(8, 'us-osha.yml', '2026-12-12T10:00:00Z', 'failure'),
+    run(9, 'us-state-env.yml', '2026-12-11T23:10:00Z', 'success')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [india, eia, merger, lit] = await texts();
+  assert.match(india, /^\[인도 법인 공시 [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 16:10 KST\) — 아래는 12-12 13:10 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n/);
+  assert.match(eia, /^\[[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 18:00 KST\) — 아래는 12-12 07:00 결과/);
+  assert.match(merger, /^\[[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 19:30 KST\) — 아래는 12-12 12:30 결과/);
+  assert.match(lit, /\n\[미국 OSHA[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 19:00 KST\) — 아래는 12-12 08:00 결과/);
+  assert.doesNotMatch(lit.slice(lit.indexOf('[미국 주 환경')), /이 결과 뒤 GitHub 실행/);   // 실패 없는 구역엔 줄이 없다
+});
+
 test('해외 기업결합 심사(overseas-mergers, 12-08): 중국 지방 시장감독국 간이 사건 공시 — 사건 이름 출입처 A, 의견 마감·거래 개요, source=MERGER, 보도 대조 낱말', async () => {
   const opts = PRIVATE();
   const env = opts.env;

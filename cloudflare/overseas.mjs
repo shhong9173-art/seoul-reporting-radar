@@ -3,6 +3,16 @@
 // Data arrives through the bearer ingest; tools read it only on the private connector path.
 import { ageNote, readFeed, weekdayHours } from './screen.mjs';
 import { runFailNote } from './gh_runs.mjs';
+
+// 12-12: 저장본을 받아 줄을 돌려주는 구역은 부른 쪽에서 결과 뒤 GitHub 실행 실패 줄을 머리 바로 아래에 넣는다
+async function feedSection(ctx, feed, file, build) {
+  const doc = await readFeed(ctx, feed);
+  const lines = build(doc);
+  if (!doc || doc.broken || !lines.length) return lines;
+  const note = await runFailNote(ctx, file, doc.generatedAt);
+  if (note) lines.splice(1, 0, note);
+  return lines;
+}
 import { storeOp } from './store.mjs';
 import { kstMD, maintenanceMemo } from './stack_memo.mjs';
 import { clampInt, hasQuery, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
@@ -510,13 +520,13 @@ export async function partnerFilings(ctx, args) {
   const limitArg = clampInt(args.limit, 1, 60, 20);
   const src = ['ASX', 'HKEX', 'EDGAR', 'NSE', 'EIA', 'MERGER'].includes(args.source) ? args.source : null;
   const routineArg = args.include_routine === true || args.include_routine === 'true';
-  if (src === 'NSE') return textResult(indiaSection(await readFeed(ctx, 'india-filings'), q, onlyNewArg, limitArg, routineArg, ctx).join('\n').trim());
-  if (src === 'EIA') return textResult(euSiteSection(await readFeed(ctx, 'eu-site-permits'), q, limitArg, onlyNewArg, ctx, routineArg).join('\n').trim());
-  if (src === 'MERGER') return textResult(mergerSection(await readFeed(ctx, 'overseas-mergers'), q, limitArg, onlyNewArg, ctx, routineArg).join('\n').trim());
-  const awards = src ? [] : [...indiaSection(await readFeed(ctx, 'india-filings'), q, onlyNewArg, limitArg, routineArg, ctx),
+  if (src === 'NSE') return textResult((await feedSection(ctx, 'india-filings', 'india-filings.yml', (d) => indiaSection(d, q, onlyNewArg, limitArg, routineArg, ctx))).join('\n').trim());
+  if (src === 'EIA') return textResult((await feedSection(ctx, 'eu-site-permits', 'eu-site-permits.yml', (d) => euSiteSection(d, q, limitArg, onlyNewArg, ctx, routineArg))).join('\n').trim());
+  if (src === 'MERGER') return textResult((await feedSection(ctx, 'overseas-mergers', 'overseas-mergers.yml', (d) => mergerSection(d, q, limitArg, onlyNewArg, ctx, routineArg))).join('\n').trim());
+  const awards = src ? [] : [...await feedSection(ctx, 'india-filings', 'india-filings.yml', (d) => indiaSection(d, q, onlyNewArg, limitArg, routineArg, ctx)),
     ...await awardSection(ctx, q, onlyNewArg, limitArg), ...await registrySection(ctx, q, onlyNewArg, limitArg),
-    ...euSiteSection(await readFeed(ctx, 'eu-site-permits'), q, limitArg, onlyNewArg, ctx, routineArg),
-    ...mergerSection(await readFeed(ctx, 'overseas-mergers'), q, limitArg, onlyNewArg, ctx, routineArg)];
+    ...await feedSection(ctx, 'eu-site-permits', 'eu-site-permits.yml', (d) => euSiteSection(d, q, limitArg, onlyNewArg, ctx, routineArg)),
+    ...await feedSection(ctx, 'overseas-mergers', 'overseas-mergers.yml', (d) => mergerSection(d, q, limitArg, onlyNewArg, ctx, routineArg))];
   const doc = await readFeed(ctx, 'partner-filings');
   if (!doc) return awards.length ? textResult([missing('해외 파트너 공시', '평일 07:00').content[0].text, ...awards].join('\n')) : missing('해외 파트너 공시', '평일 07:00');
   if (doc.broken) return textResult(['저장된 파트너 공시 결과 형식 오류 — 미확인.', ...awards].join('\n'), true);
@@ -1925,7 +1935,7 @@ export async function usLitigation(ctx, args) {
   // 소송 결과가 없거나 깨져도 OSHA 구역은 따로 보여 준다(다른 저장소)
   if (!doc || doc.broken) {
     const head = doc ? '저장된 소송 결과 형식 오류 — 미확인.' : missing('미국 소송·ITC', '평일 07:50').content[0].text;
-    return textResult([head, ...oshaSection(await readFeed(ctx, 'us-osha'), q, limit, onlyNew, routine, ctx), ...stateEnvSection(await readFeed(ctx, 'us-state-env'), q, limit, onlyNew, ctx)].join('\n'), true);
+    return textResult([head, ...await feedSection(ctx, 'us-osha', 'us-osha.yml', (d) => oshaSection(d, q, limit, onlyNew, routine, ctx)), ...await feedSection(ctx, 'us-state-env', 'us-state-env.yml', (d) => stateEnvSection(d, q, limit, onlyNew, ctx))].join('\n'), true);
   }
   const checks = doc.checks ?? [];
   const failed = checks.filter((c) => c.status !== 'ok');
@@ -1974,8 +1984,8 @@ export async function usLitigation(ctx, args) {
     for (const n of (x.named ?? []).slice(0, 5)) out.push(`   본문의 ${n.company}(${n.mentions}곳): ${n.lines.map((l) => `"${l}"`).join(' / ')}`);
     out.push(`   원문: ${x.url}`);
   }
-  out.push(...oshaSection(await readFeed(ctx, 'us-osha'), q, limit, onlyNew, routine, ctx));
-  out.push(...stateEnvSection(await readFeed(ctx, 'us-state-env'), q, limit, onlyNew, ctx));
+  out.push(...await feedSection(ctx, 'us-osha', 'us-osha.yml', (d) => oshaSection(d, q, limit, onlyNew, routine, ctx)));
+  out.push(...await feedSection(ctx, 'us-state-env', 'us-state-env.yml', (d) => stateEnvSection(d, q, limit, onlyNew, ctx)));
   out.push('\n다음: 판결은 PDF(원문)에서 결론·세율·당사자 주장 확인 → news_check로 보도 대조. 사건은 소장(Complaint) 열람 → 청구 원인·금액·상대방 확인 → 회사 확인. ITC 고시는 source_document(federalregister.gov)로 연다. OSHA는 원문(osha.gov 점검 상세)에서 위반 기준·벌금·이의 제기 여부 확인 → 현지 보도·회사 확인.');
   return textResult(out.join('\n'));
 }
