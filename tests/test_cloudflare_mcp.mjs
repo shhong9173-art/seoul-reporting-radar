@@ -7327,6 +7327,25 @@ test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 
   assert.deepEqual(dueAt(new Date('2026-10-31T02:30:00Z')), []);                // Sat 11:30 KST — 주말은 아침 한 번만
 });
 
+test('관보 관세 규칙 입법예고: 출입 업종 품목이 아니면 참고(C), 후판·PET 수지는 B 그대로 (12-12)', async () => {
+  const opts = PRIVATE();
+  const g = (id, title, teams = ['공통']) => ({ id, date: '2026-10-24', org: '재정경제부', teams, title, firstSeen: '2026-10-25T08:10:00+09:00', url: `https://gwanbo.go.kr/${id}` });
+  const doc = { schema: 'kr_official/v1', generatedAt: '2026-10-25T08:10:00+09:00', checks: [{ source: '관보 입법예고', status: 'ok' }], factories: [], events: [],
+    gazette: [g('gz:p1', '재정경제부공고제2026-293호(중국산 인쇄제판용 평면 모양 사진플레이트에 대한 덤핑방지관세 부과에 관한 규칙 입법예고)'),
+      g('gz:p2', '재정경제부공고제2026-294호(「중국산 탄소강 후판에 대한 덤핑방지관세 부과에 관한 규칙」 제정안 입법예고)'),
+      g('gz:p3', '재정경제부공고제2026-295호(중국산 폴리에틸렌테레프탈레이트(PET) 수지에 대한 덤핑방지관세 부과에 관한 규칙 입법예고)'),
+      g('gz:p4', '재정경제부공고제2026-296호(「무역조정 지원 등에 관한 법률 시행령」 일부개정령안 입법예고)')] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = await call('radar_today', { hours: 72, include_minor: true }, opts);
+  const sec = (t) => r.text.split(`[${t} · `)[1].split(/\n\[[ABC] · /)[0];
+  assert.match(sec('C'), /사진플레이트에 대한 덤핑방지관세 부과에 관한 규칙 입법예고\) — 출입 업종 품목이 아닌 관세 규칙\(참고\)/);
+  assert.doesNotMatch(sec('B'), /사진플레이트/);
+  assert.match(sec('B'), /탄소강 후판에 대한 덤핑방지관세/);
+  assert.match(sec('B'), /PET\) 수지에 대한 덤핑방지관세/);
+  assert.match(sec('B'), /무역조정 지원 등에 관한 법률 시행령/);   // 관세 규칙이 아닌 공통 공고는 그대로
+  assert.doesNotMatch(sec('B'), /후판[^\n]*참고\)/);
+});
+
 test('overseas awards: a beat company in the TED winner field is A; other Korean winners stay in the tool', async () => {
   const opts = PRIVATE();
   const env = opts.env;

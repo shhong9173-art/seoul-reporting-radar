@@ -492,6 +492,10 @@ export function kitaHint(e) {
 // 자동 대조가 없었다 — 기사는 'H형강 반덤핑 관세 5년'으로 난다. '…에 대한 덤핑방지관세·상계관세·긴급관세' 규칙만, 품목 첫 낱말로
 // 긴 정식 품목명 → 기사·보도자료가 쓰는 이름들(12-07). 「중국산 아연 및 아연합금 표면처리 냉간압연 제품」은 무역위 보도자료가 '아연도금냉연'으로
 // 줄여 썼다(10-23 최종판정) — 첫 낱말 '아연'은 고려아연 기사에도 걸린다. 첫 이름이 검색 주어, 기사엔 그중 하나만 있으면 된다
+// 관세 규칙 입법예고의 출입 업종 품목 낱말(철강·비철·화학·전력기기·자동차 부품) — INIT_PRODUCT_KO보다 넓게
+const KO_TARIFF_BEAT = new RegExp(`${INIT_PRODUCT_KO.source}|봉강|철근|강판|강재|빌릿|슬래브|합금철|아연|알루미늄|구리|니켈|흑연전극|폴리|에틸렌|프로필렌|`
+  + '부타디엔|페놀|아세톤|벤젠|톨루엔|자일렌|스티렌|아크릴|에폭시|수지|고무|글리콜|메틸|이소시아네이트|나프타|가성소다|태양광|실리콘|변압기|전선|차단기|'
+  + '배터리|양극재|음극재|전해액|자동차|부품');
 const TRADE_ALIAS = [[/아연.{0,12}표면\s*처리.{0,6}냉간\s*압연|아연\s*도금\s*냉연/, ['아연도금냉연', '아연도금 냉연', '아연 표면처리', '아연도금강판']]];
 export function tariffRuleHint(title) {
   // 12-01: '중국산 봉강에 대한 잠정덤핑방지관세 부과'(재경부 고시)가 '잠정' 앞말 때문에 안 맞아 대조 안 함 — 11-30 기사(snmnews)가 있었다
@@ -964,10 +968,16 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       url: x.url, check: hint(x.company, [words[0] ?? '환경영향평가', '환경영향평가']) });
   }
   const gzBase = baselineOf(kr?.gazette ?? []);
+  // 12-12: 관세 규칙 입법예고는 제목의 '관세' 낱말만으로 '공통' 팀이 붙어 품목과 상관없이 B였다(「중국산 인쇄제판용 평면 모양 사진플레이트에 대한
+  // 덤핑방지관세 부과에 관한 규칙」) — 팀이 '공통'뿐이고 품목이 출입 업종 품목이 아니면 참고(C). 후판·PET 수지처럼 팀 낱말에 없는 업종 품목은 B 그대로
+  const offBeatTariff = (g) => /덤핑방지관세|상계관세|긴급관세/.test(String(g.title ?? '')) && (g.teams ?? []).every((t) => t === '공통')
+    && !KO_TARIFF_BEAT.test((/「([^」]+)」/.exec(String(g.title ?? '')) ?? [])[1] ?? String(g.title ?? ''));
   for (const g of kr?.gazette ?? []) {
     // 12-07: 덤핑방지관세·상계관세 부과 규칙 입법예고(「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」)는
     // 품목 낱말로 보도 대조 — 출입처(동국씨엠·KG스틸 등)가 신청한 사건의 마지막 단계다
-    if (fresh(g, gzBase, 'date')) push('B', W['kr-official'], { kind: '관보 입법예고', id: g.id, date: g.date, company: (g.teams ?? []).join('·'), fact: `관보 입법예고 ${g.org}: ${g.title}`, url: g.url,
+    const off = offBeatTariff(g);
+    if (fresh(g, gzBase, 'date')) push(off ? 'C' : 'B', W['kr-official'], { kind: '관보 입법예고', id: g.id, date: g.date, company: (g.teams ?? []).join('·'),
+      fact: `관보 입법예고 ${g.org}: ${g.title}${off ? ' — 출입 업종 품목이 아닌 관세 규칙(참고)' : ''}`, url: g.url,
       check: tariffRuleHint(g.title) });
   }
   // 법제처 확정 발령: 출입 업종 부처의 행정규칙(고시·훈령·예규) 새 제정·개정은 B, 관세청 통관 사무처럼 공통 낱말만 걸린 것·법령 일부개정은 C(수집기 등급).
