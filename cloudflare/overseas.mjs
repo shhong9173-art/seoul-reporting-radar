@@ -868,7 +868,7 @@ export function edisSection(ed, q = '', limit = 15, showAll = false, fromIso = '
     const long = String(x.onBehalfOf ?? '').length > 200;
     const party = !x.onBehalfOf || String(x.firmOrganization).toUpperCase() === 'USITC' ? ''
       : (x.partyHits ?? []).length && long ? ` (공동 당사자 ${String(x.onBehalfOf).length}자 중 출입처: ${x.partyHits.join('; ')})` : ` (당사자 ${String(x.onBehalfOf).slice(0, 240)})`;
-    out.push(`- ${x.tier}${x.isNew ? ' [신규]' : ''} · 접수 ${String(x.officialReceivedDate).slice(0, 16)} · ${x.investigationNumber} ${x.documentType} · ${x.documentTitle}`);
+    out.push(`- ${x.tier}${x.isNew ? ' [신규]' : ''} · 접수 ${String(x.officialReceivedDate).slice(0, 16)} · ${x.investigationNumber} ${x.documentType}${String(x.documentTitle ?? '').trim() ? ` · ${x.documentTitle}` : ''}`);
     out.push(`   제출 ${x.firmOrganization || x.filedBy}${party} · ${x.why}${(x.companies ?? []).length ? ` · 출입처 ${x.companies.join('·')}` : ''}`);
     out.push(`   사건: ${x.investigationTitle} (${x.investigationPhase}·${x.investigationStatus})`);
     if ((x.snippets ?? []).length) out.push(`   본문(${x.pages}쪽, 공개본 첫 첨부) 발췌: ${x.snippets.map((t) => `"${t}"`).join(' / ')}`);

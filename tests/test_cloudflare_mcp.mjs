@@ -3409,7 +3409,8 @@ test('trade_remedies edis: USITC EDIS docs with snippets by tier, C hidden unles
   const docs = [
     d('898408', 'B', 'Petition', { onBehalfOf: 'Hanwha Solutions Corporation; Hanwha Q CELLS USA, Inc.', companies: ['한화솔루션'], pages: 41,
       snippets: ['Respondents respectfully request that the Commission review the ID and terminate the investigation with prejudice.'] }),
-    d('899140', 'B', 'Notice', { firmOrganization: 'USITC', officialReceivedDate: '2026/10/29 09:00:00', why: '지켜보는 조사의 위원회·판사 결정·공고', bodyError: '첨부 없음' }),
+    // 12-12 운영: 문서 제목 칸이 빈 위원회 의견(701-521 Opinion, Commission)이 '… Opinion, Commission · '처럼 빈 칸으로 끝났다
+    d('899140', 'B', 'Notice', { documentTitle: '', firmOrganization: 'USITC', officialReceivedDate: '2026/10/29 09:00:00', why: '지켜보는 조사의 위원회·판사 결정·공고', bodyError: '첨부 없음' }),
     d('900101', 'A', 'Complaint', { investigationNumber: '337-3900', investigationStatus: 'Preinstitution', onBehalfOf: 'Acme Corp.', companies: ['현대모비스'],
       why: '337 제소장 표지에 출입처 이름(피제소인 후보 — 원문 확인)', officialReceivedDate: '2026/11/02 14:00:00', pages: 4, snippets: ['Complainant requests a limited exclusion order.'] }),
     d('898800', 'C', 'Response', { onBehalfOf: 'First Solar, Inc.', why: '관련 일상 문서', securityLevel: 'Confidential' }),
@@ -3444,6 +3445,7 @@ test('trade_remedies edis: USITC EDIS docs with snippets by tier, C hidden unles
   assert.doesNotMatch(t2, /⚠ EDIS/);
   assert.doesNotMatch((await call('trade_remedies', { section: 'edis', company: '한화솔루션' }, o2)).text, /표지를 못 읽은/);
   assert.ok(t.text.indexOf('337-3900 Complaint') < t.text.indexOf('337-1494 Notice'));  // A first
+  assert.match(t.text, /· 337-1494 Notice\n/);
   assert.ok(t.text.indexOf('337-1494 Notice') < t.text.indexOf('337-1494 Petition'));  // then newest B
   assert.match(t.text, /제출 Sidley Austin LLP \(당사자 Hanwha Solutions Corporation; Hanwha Q CELLS USA, Inc\.\) · 출입처가 당사자인 서면 · 출입처 한화솔루션/);
   assert.match(t.text, /본문\(41쪽, 공개본 첫 첨부\) 발췌: "Respondents respectfully request[^"]*with prejudice\."/);
