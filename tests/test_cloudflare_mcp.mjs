@@ -5512,6 +5512,20 @@ test('해외 법인 경영진 — 상업 등기(12-10): 체코 등기 이사 새
   assert.equal(watchFromPackage({ name: '체코 등기', body: url }), '해외 법인 경영진(인사)');
 });
 
+test('page_changes (12-12): 열리지 않은 해외 법인 등기·경영진 페이지의 까닭은 예외 이름(ReadTimeout) 대신 읽는 말로', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const doc = { schema: 'leadership_watch/v1', generatedAt: now, status: 'partial', rules: [],
+    pages: [{ id: 'kia-sk-register', company: '기아', label: '기아 슬로바키아 공장(Kia Slovakia) 법인 등기 법정 기관', url: 'https://rpo.statistics.sk/', status: 'failed', error: '슬로바키아 법인 등기(RPO) ReadTimeout' },
+      { id: 'mobis-sk-register', company: '현대모비스', label: '현대모비스 슬로바키아 법인(Mobis Slovakia) 법인 등기 법정 기관', url: 'https://rpo.statistics.sk/', status: 'failed', error: '슬로바키아 법인 등기(RPO) HTTP 503' }],
+    checks: [], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const p = (await call('page_changes', { section: 'leadership' }, opts)).text;
+  assert.match(p, /기아 슬로바키아 공장\(Kia Slovakia\) 법인 등기 법정 기관\(슬로바키아 법인 등기\(RPO\) 응답 시간 초과\)/);
+  assert.match(p, /현대모비스 슬로바키아 법인\(Mobis Slovakia\) 법인 등기 법정 기관\(슬로바키아 법인 등기\(RPO\) HTTP 503\)/);   // HTTP 번호는 그대로
+  assert.doesNotMatch(p, /ReadTimeout/);
+});
+
 test('해외 법인 경영진 — 회사 화면↔등기 짝·옛 기록 정리(12-11): 한쪽만 바뀜 표시·명단 대조 줄·처음 상태, 옛 기록 정리는 C로 B 뒤', async () => {
   const opts = PRIVATE();
   const now = new Date(NOW.getTime() - 3600000).toISOString();
