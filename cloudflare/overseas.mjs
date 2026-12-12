@@ -2887,9 +2887,12 @@ async function counterpartySection(ctx, q, days, limit, includeMinor = false) {
   const base = (doc.items ?? []).filter((x) => String(x.date ?? '') >= from && matches(q, x.company, x.filer, x.report, x.context, ...(x.others ?? [])));
   const rows = base.filter((x) => includeMinor || x.tier !== 'C');
   const c = doc.counts ?? {};
+  // 12-12: 저장된 결과 뒤 GitHub 실행이 실패했으면 구역 머리 바로 아래에(다른 해외·국내 도구와 같은 runFailNote)
+  const runNote = await runFailNote(ctx, 'dart-counterparty.yml', doc.generatedAt);
   const out = [`\n[타사 공시 속 출입처(거래상대) · DART 시장 전체 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)} · 접수 최근 ${days}일] ${rows.length}건`,
     `원천: ${(doc.checks ?? []).map((k) => `${k.source} ${k.status}(${k.returned ?? 0}${k.error ? `, ${k.error}` : ''}${k.pending ? `, 남은 ${k.pending}건${k.pendingWhy ? ` — ${k.pendingWhy}` : ''}` : ''})`).join(' · ')}`
       + (c.listed != null ? ` · 이번 실행 목록 ${c.listed} · 종류로 거른 후보 ${c.candidates} · 원문 ${c.opened}` : '')];
+  if (runNote) out.splice(1, 0, runNote);
   for (const x of rows.slice(0, limit)) {
     const d = String(x.date ?? '');
     out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.filer} 「${x.report}」 → ${x.company}${(x.others ?? []).length ? `(외 ${x.others.join('·')})` : ''} · ${x.role}${x.sameGroup ? ' · 같은 그룹 계열사 공시' : ''}`);
@@ -3497,7 +3500,9 @@ export async function krStats(ctx, args) {
   const onlySignals = !(args.show_all === true || args.show_all === 'true');
   const checks = doc.checks ?? [];
   const bad = checks.filter((c) => c.status !== 'ok');
+  const runNote = await runFailNote(ctx, 'kr-stats.yml', doc.generatedAt);   // 12-12: 저장된 결과 뒤 실행 실패
   const out = [`국내 월간 통계(한국은행 ECOS 물가·KOSIS 생산·관세청 HS6 수출입·US Census·KAIDA 수입차·현대차·기아 판매) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 60)}`,
+    ...(runNote ? [runNote] : []),
     `질의 ${checks.length - bad.length}/${checks.length} 정상${bad.length ? ` · 미확인(0건 아님): ${bad.map((c) => `${c.source}(${c.error ?? c.status})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   if (!section || section === 'kaida') {
