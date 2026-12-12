@@ -184,6 +184,13 @@ class Collect(unittest.TestCase):
         self.assertIn("시간 상한으로", check["error"])
 
 
+class SteelProductWords(unittest.TestCase):
+    def test_steel_duty_rules_are_steel_not_only_common(self):
+        self.assertIn("철강·비철", w.law_teams("중국산 봉강에 대한 잠정덤핑방지관세 부과", ko.teams_of))
+        self.assertIn("철강·비철", w.law_teams("중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙", ko.teams_of, "law"))
+        self.assertNotIn("철강·비철", w.law_teams("근로자 건강관리 규정", ko.teams_of))
+
+
 class KrOfficialRun(unittest.TestCase):
     def cfg(self):
         return {"companies": []}
