@@ -10320,6 +10320,22 @@ test('kr_stats section=customs(12-01): 관세청 HS6 월별 계열은 US Census 
   assert.doesNotMatch(t, /미국 수입 변압기/);
 });
 
+test('kr_stats 계열 칸(12-13): limit보다 많으면 남은 계열 수를 적는다', async () => {
+  const opts = PRIVATE();
+  const mk = (i) => ({ id: `kosis-${i}`, source: 'KOSIS', label: `생산 계열 ${i}`, unit: '천톤', kind: 'volume', beats: ['포스코'],
+    summary: { period: '2026-09', value: 100 + i, mom: 1, yoy: 2 }, signals: [{ kind: '연속 증가', text: `전년 같은 달 대비 ${i}개월 연속 증가` }] });
+  const doc = { schema: 'kr_stats/v1', generatedAt: '2026-10-26T07:30:00+09:00', status: 'complete', checks: [{ source: 'KOSIS', status: 'ok' }], events: [],
+    series: [1, 2, 3, 4, 5].map(mk) };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('kr_stats', { section: 'production', limit: 3 }, opts)).text;
+  assert.match(t, /\] 5개 계열\(신호 있는 것만/);
+  assert.match(t, /- 생산 계열 3 /);
+  assert.doesNotMatch(t, /- 생산 계열 4 /);
+  assert.match(t, /… 남은 2개 계열\(limit을 늘리거나 company로 좁히기\)/);
+  const all = (await call('kr_stats', { section: 'production', limit: 5 }, opts)).text;
+  assert.doesNotMatch(all, /남은 \d+개 계열/);
+});
+
 test('관세청 HS6 월간 기록(12-01): radar_today B, 보도 대조는 품목 낱말+수출', async () => {
   const env = PRIVATE().env;
   const doc = { schema: 'kr_stats/v1', generatedAt: '2026-10-26T07:30:00+09:00', status: 'complete', checks: [], series: [],
