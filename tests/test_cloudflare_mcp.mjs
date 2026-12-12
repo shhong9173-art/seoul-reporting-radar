@@ -1780,6 +1780,28 @@ test('오늘의 레이더: 앞선 기사만 있어 미보도 후보로 올린 �
   assert.match(r, /OCI홀딩스 · \[기재정정\]투자판단관련주요경영사항 \(단서\) — 보도 대조 '미보도 후보' · 앞선 기사만 있음\(가장 늦은 2026-03-18 — 문서 날짜 뒤 기사 못 찾음\)/);
 });
 
+// 12-12 운영: 알림 검토가 이미 기사 있다고 뺀 단서가 단독 데스크 1구역 맨 위에 '미보도 후보'로 떴다
+test('단독 데스크(12-12): 즉시 알림 검토가 이미 기사 있어 뺀 단서는 같은 유형의 진짜 미보도 후보 뒤로, 숨기지는 않는다', async () => {
+  const env = PRIVATE().env;
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  const cand = (id, title, h) => ({ id, kind: '단서', source: 'DART', company: '한화솔루션', title, verdict: '미보도 후보', published: day, firstSeen: iso(h),
+    url: `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=2026121200${h}000` });
+  const doc = { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: [
+    cand('clue:skip', '한화솔루션 · 영업양수결정(자율공시)', 2),
+    cand('clue:keep', '한화솔루션 · 타인에대한담보제공결정', 3)] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const ymd = day.replace(/-/g, '');
+  const before = (await call('scoop_desk', {}, opts)).text.split('[1. 새 후보')[1].split('[2. ')[0];
+  assert.ok(before.indexOf('영업양수결정') < before.indexOf('타인에대한담보제공결정'), before);   // 알림 검토 전: 최근 것이 위
+  await call('package_save', { name: `alert-${ymd}`, state: '미발제·확인 필요', title: '단독 후보 즉시 알림', body: '[단독 후보 알림 12:46] 1건\n제외 id: clue:skip\n보낸 id: x:1' }, opts);
+  const fresh = (await call('scoop_desk', {}, opts)).text.split('[1. 새 후보')[1].split('[2. ')[0];
+  assert.ok(fresh.indexOf('타인에대한담보제공결정') < fresh.indexOf('영업양수결정'), fresh);
+  assert.match(fresh, /id clue:skip[^\n]*〔알림 검토 \d\d-\d\d: 이미 기사 있어 안 보냄/);
+});
+
 test('단독 데스크: 같은 미국 리콜을 단독 후보 심사와 미국 리콜 감시가 따로 잡으면 미국 리콜 줄을 남긴다(11-29 GV80 26V766000)', async () => {
   const env = PRIVATE().env;
   const now = Date.now();
