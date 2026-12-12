@@ -2665,6 +2665,27 @@ test('kr_official shows factory changes, recent registrations and beat gazette n
   assert.ok((await call('kr_official', {}, PRIVATE())).isError);
 });
 
+test('kr_official lists recently registered factories newest first, so limit keeps the newest (12-12)', async () => {
+  const env = PRIVATE().env;
+  const fac = (id, company, name, on) => ({ id, company, cmpnyNm: name, rnAdres: '주소', registeredOn: on, employees: 10, tags: [`[최근 등록 ${on}]`] });
+  const doc = { schema: 'kr_official/v1', generatedAt: '2026-12-11T08:10:00+09:00', checks: [{ source: '공장등록', status: 'ok', returned: 4 }],
+    factories: [fac('fac:1', 'HD현대일렉트릭', '에이치디현대일렉트릭(주)', '2026-09-02'), fac('fac:2', 'HL만도', '에이치엘만도(주)', '2026-10-15'),
+      fac('fac:3', 'LG화학', '(주)엘지화학', '2026-12-02'), fac('fac:4', '현대차', '현대자동차(주)HMG Energy Park Anseong', '2026-12-08')],
+    gazette: [], events: [] };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const block = (t) => t.split('[최근 120일 등록 공장')[1].split('검증 상태')[0];
+  const r = block((await call('kr_official', { section: 'factory' }, opts)).text);
+  const order = ['2026-12-08', '2026-12-02', '2026-10-15', '2026-09-02'].map((d) => r.indexOf(`- ${d} ·`));
+  assert.ok(order.every((i) => i > 0), r);
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  const two = block((await call('kr_official', { section: 'factory', limit: 2 }, opts)).text);
+  assert.match(two, /- 2026-12-08 · 현대차/);
+  assert.match(two, /- 2026-12-02 · LG화학/);
+  assert.doesNotMatch(two, /2026-09-02/);
+});
+
 test('relay fetches only fixed trade-remedy hosts, only with the bearer token', async () => {
   const env = { MCP_ACCESS_TOKEN: TOKEN };
   const seen = [];

@@ -2775,7 +2775,9 @@ export async function krOfficial(ctx, args) {
     // 한 번 빠진 공장은 다음 날 실행에서도 없을 때만 '목록에서 빠짐'(11-22: 빠짐 8건 중 6건이 1~2일 뒤 다시 나옴)
     const pending = facs.filter((f) => f.missingSince);
     if (pending.length) out.push(`(조회 목록에서 한 번 빠진 공장 ${pending.length}곳 — 다음 날 실행에서도 없으면 '목록에서 빠짐': ${pending.slice(0, 5).map((f) => `${f.cmpnyNm} ${String(f.missingSince).slice(5, 10)}`).join(', ')}${pending.length > 5 ? ' 등' : ''})`);
-    const recent = facs.filter((f) => (f.tags ?? []).some((t) => t.startsWith('[최근 등록')));
+    // 등록일 최신부터(12-12: 12-08 당진이 12-02 안성 앞이 아니라 회사 이름 순으로 섞여 limit에 새 공장이 잘릴 수 있었음)
+    const recent = facs.filter((f) => (f.tags ?? []).some((t) => t.startsWith('[최근 등록')))
+      .sort((a, b) => String(b.registeredOn ?? '').localeCompare(String(a.registeredOn ?? '')));
     out.push(`\n[최근 120일 등록 공장 · 등록일 기준] ${recent.length}곳 (출입처 공장 전체 ${facs.length}곳${q ? ', 낱말 거름' : ''})`);
     for (const f of recent.slice(0, limit)) {
       out.push(`- ${f.registeredOn} · ${f.company} · ${f.cmpnyNm} · ${f.rnAdres}`);
