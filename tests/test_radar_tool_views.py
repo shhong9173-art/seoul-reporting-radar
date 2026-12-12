@@ -178,6 +178,18 @@ class Views(unittest.TestCase):
         self.assertEqual(rows[0]["tier"], v.TIER_PUBLIC)
         self.assertNotIn(v.TIER_CANDIDATE, {r["tier"] for r in views["clues"]["items"]})
 
+    def test_same_titled_g2b_notices_get_their_own_ids(self):
+        # 12-12 radar_clues: 같은 발주처·같은 제목, 공고 번호만 다른 두 공고가 같은 id — 하나를 판정하면 다른 하나도 숨는다
+        lead = lambda no, ord_: {"source": "나라장터 공공조달", "headline": "접경지역 복합공동체 마을 조성사업 한전선로 세대 인입공사",
+                                 "fact": "조달청 공개 입찰공고 · 강원특별자치도 화천군 · 낙찰·계약·당사자 공급업체 미확인",
+                                 "url": f"https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo={no}&bidPbancOrd={ord_}"}
+        a, b = v.from_industry_hunt({"leads": [lead("R26BK01890275", "001"), lead("R26BK01897221", "000")]})
+        self.assertNotEqual(a["id"], b["id"])
+        again = v.from_industry_hunt({"leads": [lead("R26BK01890275", "002")]})[0]
+        self.assertEqual(again["id"], a["id"])   # 정정 차수만 바뀌면 같은 id
+        other = {"source": "NHTSA", "headline": "x", "fact": "y", "url": "https://www.nhtsa.gov/recalls?nhtsaId=26V1"}
+        self.assertEqual(v.from_industry_hunt({"leads": [other]})[0]["id"], v.clue_id("NHTSA", "NHTSA|x|y"))   # 다른 원천 id는 그대로
+
     def test_coverage_labels_never_claim_unreported(self):
         views = self.build()
         ls = self.clue(views, "엘에스일렉트릭")["coverage"]

@@ -264,6 +264,13 @@ def from_industry_hunt(data):
         source = str(x.get("source") or "")
         kind = "해외" if source in ("NHTSA", "OVERSEAS") else None
         companies = beats_in(" ".join(str(x.get(k) or "") for k in ("headline", "fact")))
+        key = f"{source}|{x.get('headline')}|{x.get('fact')}"
+        # 나라장터 공고는 같은 발주처가 같은 제목으로 공고 번호만 달리 여러 번 낸다 — 제목·발주처만으로 만든 id가 겹쳐
+        # 한 줄을 판정하면 다른 공고도 같이 숨는다(12-12 radar_clues: 화천군 「한전선로 세대 인입공사」 R26BK01890275·R26BK01897221이 같은 id).
+        # 공고 번호(차수 빼고)를 붙인다 — 정정 차수가 바뀌어도 id는 그대로
+        bid = re.search(r"bidPbancNo=([A-Za-z0-9]+)", str(x.get("url") or ""))
+        if bid:
+            key += f"|{bid.group(1)}"
         receipt = None
         match = re.search(r"rcpNo=(\d{14})", str(x.get("url") or ""))
         if match:
@@ -271,7 +278,7 @@ def from_industry_hunt(data):
         out.append(clue(kind=kind, source=source or "공식", title=f"{x.get('headline')} — {x.get('fact')}",
                         url=x.get("url"), published=None, companies=companies, tier=TIER_LEAD,
                         signal="industry_official_hunt", note=x.get("verification"),
-                        receipt=receipt, key=f"{source}|{x.get('headline')}|{x.get('fact')}"))
+                        receipt=receipt, key=key))
     return out
 
 
