@@ -3404,16 +3404,19 @@ export async function krSignals(ctx, args) {
       out.push(`\n[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 ${cdays}일 · 금액 큰 순] ${shown.length}건${shown.length !== rows.length ? `(계약번호만 다른 같은 줄 ${rows.length - shown.length}건 합침)` : ''}${gk?.error ? ` · 일부 미확인: ${gk.error}` : ''}`);
       for (const x of shown.slice(0, limit)) {
         const tw = twins.get(twinKey(x)).slice(1);
+        // 12-12 운영: GS칼텍스 함정유류 R26TE20551304(12-04)가 [신규]로 떴는데 같은 업체·계약명·금액 줄 R26TE20423387(07-27)을 앞서 봤다 —
+        // 앞서 본 같은 줄이 있으면 [신규]를 떼고 같은 줄 안내에 그 사정을 적는다
+        const seenTwin = x.isNew && tw.some((t) => !t.isNew);
         const amt = x.total && x.total !== x.amount ? `금회 ${eok(x.amount)}·총 ${eok(x.total)}` : eok(x.amount ?? x.total);
         const oc = otherCorp(x.companies, x.bizno, bizMap);
-        out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date || String(x.firstSeen ?? '').slice(0, 10)} · ${x.kind} · ${x.corp}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}`
+        out.push(`- ${x.isNew && !seenTwin ? '[신규] ' : ''}${x.date || String(x.firstSeen ?? '').slice(0, 10)} · ${x.kind} · ${x.corp}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}`
           + `${x.partners > 1 ? `(공동계약 ${x.partners}곳)` : ''}${x.big && !oc ? ' · 큰 계약' : ''} · ${amt} · ${x.method || '계약방법 미기재'}`
           + `${x.prevAmount != null ? ` · 금액 바뀜 ${eok(x.prevAmount)}→${eok(x.amount)}` : ''}${x.sameRef ? ` · 같은 계약참조번호 앞 계약 ${x.sameRef}의 변경·차수` : ''}${otherCorpNote(oc)}`
           + (/단가/.test(`${x.title ?? ''} ${x.method ?? ''}`) ? ' · 단가계약(금액은 한도·추정일 수 있음)' : ''));
         out.push(`   계약: 「${x.title}」 · 수요기관 ${x.buyer || '?'} · 계약기관 ${x.agency || '?'}${x.period ? ` · 기간 ${x.period}` : ''}${x.longTerm ? ` · ${x.longTerm}` : ''}`
           + ` · 계약번호 ${x.contractNo}${x.noticeNo ? ` · 공고 ${x.noticeNo}` : ''} · 사업자번호 ${x.bizno || '?'} (원문: 나라장터에서 계약번호로)`
           + (lateDays(x) > 7 ? ` · 등록 ${String(x.registered).slice(0, 10)}(계약일보다 ${lateDays(x)}일 늦게 — 계약 자체는 새 일이 아닐 수 있음)` : ''));
-        if (tw.length) out.push(`   같은 업체·계약명·금액 줄이 계약번호만 달리 ${tw.length + 1}건(${[x, ...tw].map((t) => `${t.contractNo}${t.date ? ` 계약일 ${t.date}` : ' 계약일 칸 비어 있음'}`).join(' · ')}) — 재등록·정정일 수 있음, 같은 계약인지 나라장터에서 확인`);
+        if (tw.length) out.push(`   같은 업체·계약명·금액 줄이 계약번호만 달리 ${tw.length + 1}건(${[x, ...tw].map((t) => `${t.contractNo}${t.date ? ` 계약일 ${t.date}` : ' 계약일 칸 비어 있음'}`).join(' · ')}) — 재등록·정정일 수 있음, 같은 계약인지 나라장터에서 확인${seenTwin ? ' · 앞서 본 같은 줄이 있어 [신규] 표시 안 함' : ''}`);
       }
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 조달청 계약정보(자동, 지난 실행 이후 등록분). 업체 칸 이름 규칙 일치 — 같은 이름 다른 회사는 사업자번호로 확인. 한전 자체 조달은 없음');
