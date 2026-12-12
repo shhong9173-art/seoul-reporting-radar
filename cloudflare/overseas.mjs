@@ -221,8 +221,10 @@ export async function pageChanges(ctx, args) {
     if (e.redirectNote) out.push(`   주의: ${e.redirectNote}`);
     // 가격 줄은 페이지에서 그 앞에 있던 차명을 붙인다(배치로 추정 — '근처 차명')
     const near = (cat, x) => (cat === 'price' && e.priceModels?.[String(x).toLowerCase()] ? `${x}(근처 차명 ${e.priceModels[String(x).toLowerCase()]})` : x);
-    for (const [cat, list] of Object.entries(e.removed ?? {})) out.push(`   − ${CAT_KO[cat] ?? cat}: ${list.slice(0, 6).map((x) => near(cat, x)).join(' / ')}`);
-    for (const [cat, list] of Object.entries(e.added ?? {})) out.push(`   + ${CAT_KO[cat] ?? cat}: ${list.slice(0, 6).map((x) => near(cat, x)).join(' / ')}`);
+    // 6개만 보이면 남은 수를 적는다(12-12: 싼타페 '가격 줄 9개 모두 +$100'인데 줄은 6개만 보여 셈이 안 맞아 보였음)
+    const shown = (cat, list) => `${list.slice(0, 6).map((x) => near(cat, x)).join(' / ')}${list.length > 6 ? ` 외 ${list.length - 6}개` : ''}`;
+    for (const [cat, list] of Object.entries(e.removed ?? {})) out.push(`   − ${CAT_KO[cat] ?? cat}: ${shown(cat, list)}`);
+    for (const [cat, list] of Object.entries(e.added ?? {})) out.push(`   + ${CAT_KO[cat] ?? cat}: ${shown(cat, list)}`);
     const uni = uniformPriceNote(e);
     if (uni) out.push(`   ${uni.replace(/^ · /, '')}`);
     out.push(`   원문: ${e.url}`);

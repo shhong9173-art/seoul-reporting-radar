@@ -1292,6 +1292,24 @@ test('대만 반덤핑 조사 일정(12-07): 사건 표의 한국 개시 줄 →
   assert.match(t, /대만 관무서 사건 표의 개시일\+규정/);
 });
 
+test('page_changes says how many lines are hidden past the first six (12-12 Santa Fe: 9 price lines, 6 shown)', async () => {
+  const env = PRIVATE().env;
+  const old = [35300, 36650, 37840, 38940, 42290, 44850, 46100, 48900, 50250].map((v) => `$${v.toLocaleString('en-US')} MSRP`);
+  const neu = old.map((x) => `$${(Number(x.replace(/[^\d]/g, '')) + 100).toLocaleString('en-US')} MSRP`);
+  const doc = { schema: 'page_watch/v1', generatedAt: '2026-12-04T06:07:00+09:00', status: 'ok',
+    pages: [{ id: 'hyundai-us-santa-fe', company: '현대차', label: '현대차 미국 싼타페', url: 'https://www.hyundaiusa.com/us/en/vehicles/santa-fe', status: 'ok', signals: {} }],
+    events: [{ pageId: 'hyundai-us-santa-fe', scope: 'page', company: '현대차', label: '현대차 미국 싼타페', url: 'https://www.hyundaiusa.com/us/en/vehicles/santa-fe',
+      detectedAt: new Date(Date.now() - 3600000).toISOString(), baselineSource: '직전 확인', baselineDate: '2026-12-03',
+      removed: { price: old, model: ['2026 SANTA FE'] }, added: { price: neu } }] };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/page-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const r = (await call('page_changes', {}, { path: `/mcp/${TOKEN}`, env })).text;
+  assert.match(r, /− 가격: \$35,300 MSRP( \/ [^\n]*){5} 외 3개\n/);
+  assert.match(r, /\+ 가격: \$35,400 MSRP( \/ [^\n]*){5} 외 3개\n/);
+  assert.match(r, /가격 줄 9개 모두 \+\$100/);
+  assert.doesNotMatch(r, /2026 SANTA FE 외/);   // 6개 이하 목록엔 붙이지 않음
+});
+
 test('page_changes: a redirected page is not a failure, moved/opened are events, old changes of a redirected address are C', async () => {
   const opts = PRIVATE();
   const env = opts.env;
