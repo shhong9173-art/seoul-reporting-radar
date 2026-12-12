@@ -3485,6 +3485,8 @@ export async function krSignals(ctx, args) {
 
 const pct2 = (v) => (v === null || v === undefined ? '?' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
 const fmtN = (v) => (v === null || v === undefined ? '?' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }));
+// 12-12: 점유율은 KAIDA 발표처럼 소수 둘째 자리까지 고정 — '점유 1.7%'와 '1.94%'가 한 목록에 섞여 자릿수가 들쭉날쭉했다.
+const fmtShare = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? '?' : Number(v).toFixed(2));
 
 // 국내 월간 통계: ECOS 품목별 물가지수 · KOSIS(철강협회 생산·광공업동향) · KAIDA 수입 승용차 브랜드별 신규등록
 export async function krStats(ctx, args) {
@@ -3505,7 +3507,7 @@ export async function krStats(ctx, args) {
     const rows = (k.brands ?? []).filter((b) => matches(q, b.brand, b.beat));
     out.push(`\n[수입 승용차 신규등록 · KAIDA ${k.period ?? '?'} · 전체 ${fmtN(k.total)}대 · 출입처와 주요 브랜드]`);
     for (const b of rows.slice(0, limit)) {
-      out.push(`- ${b.rank}위 ${b.brand}${b.beat ? `(${b.beat})` : ''} ${fmtN(b.units)}대 · 점유 ${fmtN(b.share)}% · 직전 달 ${b.prevRank ?? '?'}위 · 전년 같은 달 대비 ${pct2(b.yoy)}`);
+      out.push(`- ${b.rank}위 ${b.brand}${b.beat ? `(${b.beat})` : ''} ${fmtN(b.units)}대 · 점유 ${fmtShare(b.share)}% · 직전 달 ${b.prevRank ?? '?'}위 · 전년 같은 달 대비 ${pct2(b.yoy)}`);
     }
     const sig = (k.signals ?? []).filter((s) => matches(q, s.brand, s.text));
     if (sig.length) out.push(`   출입처 신호: ${sig.map((s) => s.text).join(' / ')}`);

@@ -457,6 +457,21 @@ test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로
   assert.match((await call('radar_today', {}, PRIVATE())).text, /\[앞으로 14일 · 출입처 일정\] 달력 자료 없음/);
 });
 
+test('kr_stats 12-12: KAIDA 점유율을 소수 둘째 자리로 맞춘다(1.7%와 1.94%가 섞이지 않게)', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'kr_stats/v1', generatedAt: '2026-12-12T07:30:00+09:00', checks: [{ source: 'KAIDA 수입 승용차 신규등록', status: 'ok', read: 1, months: 1, latest: '2026-11' }],
+    rules: [], series: [], kaidaMonths: {}, events: [], confirmedScoops: 0,
+    kaida: { period: '2026-11', total: 30000, brands: [{ brand: 'Volvo', units: 1400, share: 4.7, rank: 5, prevRank: 5, yoy: 1 },
+      { brand: 'Polestar', units: 582, share: 1.94, rank: 9, prevRank: 10, yoy: 2 },
+      { brand: 'Porsche', units: 900, share: 3, rank: 7, prevRank: 7, yoy: 0 }, { brand: 'Lexus', units: 10, share: null, rank: 20, prevRank: 20, yoy: 0 }] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const k = await call('kr_stats', { section: 'kaida' }, opts);
+  assert.match(k.text, /Volvo 1,400대 · 점유 4\.70% /);
+  assert.match(k.text, /Polestar 582대 · 점유 1\.94% /);
+  assert.match(k.text, /Porsche 900대 · 점유 3\.00% /);
+  assert.match(k.text, /Lexus 10대 · 점유 \?% /);
+});
+
 test('news_check: public naver is unavailable so the verdict stays 미확인', async () => {
   const fetch = fakeFetch({ 'https://news.google.com/': new Response(RSS) });
   const r = await call('news_check', { q: '동국씨엠 부산공장', days: 30 }, { fetch });
