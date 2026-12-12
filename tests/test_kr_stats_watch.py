@@ -179,6 +179,27 @@ class KaidaWatch(unittest.TestCase):
         honda = [s["text"] for s in sig if s["brand"] == "Honda" and s["kind"] == "순위 역전"]
         self.assertEqual(honda, ["순위 역전: Honda 5위 → 10위(2026-09) — 직전 달 Honda보다 아래였던 5곳(BYD 5위·Jeep 6위·Lincoln 7위 외 2곳)이 앞섬"])
 
+    def test_rank_move_is_not_repeated_when_the_overtake_line_says_it_12_12(self):
+        # 12-12 운영: 'Honda 순위 15위 → 25위'와 '순위 역전: Honda 15위 → 25위 — …10곳이 앞섬',
+        # 'Volkswagen 순위 8위 → 9위'와 '순위 역전: Porsche 7위 · Volkswagen 9위 — 직전 달은 Volkswagen 8위 · Porsche 9위'가 같은 이동을 두 번 적었다
+        t = {}
+        small = [("Jeep", 150), ("Lincoln", 140), ("Peugeot", 130), ("Ford", 120)]
+        for p_ in months("2022-10", "2026-08"):
+            t[p_] = [("Mercedes-Benz", 7000), ("BMW", 6500), ("Audi", 1500), ("Volkswagen", 1200), ("Porsche", 1100), ("Honda", 300), ("BYD", 200), *small]
+        t["2026-09"] = [("Mercedes-Benz", 7000), ("BMW", 6500), ("Audi", 1500), ("Volkswagen", 1000), ("Porsche", 1150), ("Honda", 4), ("BYD", 250), *small]
+        cfg = json.loads(json.dumps(CFG))
+        months_, _ = w.kaida(cfg, NOW, None, http(kaida_months(t)))
+        _, sig = w.kaida_signals(months_, cfg, cfg["signals"])
+        texts = [s["text"] for s in sig]
+        self.assertIn("순위 역전: Porsche 4위 · Volkswagen 5위(2026-09) — 직전 달은 Volkswagen 4위 · Porsche 5위", texts)
+        self.assertNotIn("Volkswagen 순위 4위 → 5위(2026-08 → 2026-09)", texts)
+        self.assertTrue(any(x.startswith("순위 역전: Honda 6위 → 11위(2026-09)") for x in texts), texts)
+        self.assertNotIn("Honda 순위 6위 → 11위(2026-08 → 2026-09)", texts)
+        # 역전 줄이 이동을 다 담지 못하면(내려간 칸 수 > 앞선 출입처 밖 브랜드 수) 순위 변화 줄은 남는다
+        months2, _ = w.kaida(cfg, NOW, None, http(kaida_months(self.table())))
+        _, sig2 = w.kaida_signals(months2, cfg, cfg["signals"])
+        self.assertIn("Audi 순위 3위 → 6위(2026-08 → 2026-09)", [s["text"] for s in sig2])
+
     def test_next_runs_read_only_the_newest_two_months(self):
         cfg = json.loads(json.dumps(CFG))
         m1, _ = w.kaida(cfg, NOW, None, http(kaida_months(self.table())))

@@ -268,6 +268,16 @@ def kaida_signals(months, cfg, rules):
         rows.append(r)
         if brand not in beats:
             continue
+        # a non-beat brand passing a beat brand this month
+        overt = sorted(((other, orank) for other, orank in rank.items()
+                        if other not in beats and other in prank and brand in prank and orank < rank[brand] and prank[other] > prank[brand]),
+                       key=lambda t: t[1])
+        # 12-12 운영: 'Honda 순위 15위 → 25위'와 '순위 역전: Honda 15위 → 25위 — …10곳이 앞섬', 'Volkswagen 순위 8위 → 9위'와
+        # '순위 역전: Porsche 7위 · Volkswagen 9위 — 직전 달은 Volkswagen 8위 · Porsche 9위'가 같은 순위 이동을 두 번 적었다 —
+        # 역전 줄이 순위 이동을 다 담으면(여럿을 한 줄로 묶었거나, 내려간 칸 수만큼 앞선 곳이 다 적혔으면) 순위 변화 줄은 뺀다
+        drop = (r["rank"] or 0) - (r["prevRank"] or 0)
+        moved_in_overtake = bool(overt) and (len(overt) > 2 or drop == len(overt))
+        move_top = False
         if r["prevRank"] and r["rank"] != r["prevRank"]:
             # 출입처 두 브랜드가 순위를 맞바꾸면 한 줄(올라간 쪽 이름으로) — 11-03: BMW 2→3위·벤츠 3→2위가 B 두 줄
             mate = next((b for b in beats if b != brand and b in rank and b in prank
@@ -278,24 +288,23 @@ def kaida_signals(months, cfg, rules):
                 text = f"{brand} 순위 {r['prevRank']}위 → {r['rank']}위({prev_ym(cur_p)} → {cur_p})"
                 if mate:
                     text = f"순위 맞바꿈: {brand} {r['prevRank']}위 → {r['rank']}위 · {mate} {prank[mate]}위 → {rank[mate]}위({prev_ym(cur_p)} → {cur_p})"
-                out.append({"brand": brand, "kind": "순위 변화", "text": text, "top": min(r["rank"], r["prevRank"]) <= 3})
+                if moved_in_overtake and not mate:
+                    move_top = min(r["rank"], r["prevRank"]) <= 3  # 역전 줄이 그 무게를 넘겨받는다
+                else:
+                    out.append({"brand": brand, "kind": "순위 변화", "text": text, "top": min(r["rank"], r["prevRank"]) <= 3})
         for s in sig:
             if s["kind"] in ("조회 범위 최고", "조회 범위 최저", "최고(기간)", "최저(기간)", "전년 대비 큰 변동"):
                 out.append({"brand": brand, "kind": s["kind"], "text": f"{brand} 신규등록 {r['units']:,.0f}대 · {s['text']}", "top": s["kind"] != "전년 대비 큰 변동"})
-        # a non-beat brand passing a beat brand this month
-        overt = sorted(((other, orank) for other, orank in rank.items()
-                        if other not in beats and other in prank and brand in prank and orank < rank[brand] and prank[other] > prank[brand]),
-                       key=lambda t: t[1])
         if len(overt) > 2:
             # 12-01: Honda 15위 → 25위(11월 4대)에 '순위 역전' 줄이 11개(Jeep·Lincoln·…·Ford 하나씩) — 셋 넘으면 한 줄로
             names = "·".join(f"{o} {r_}위" for o, r_ in overt[:3]) + (f" 외 {len(overt) - 3}곳" if len(overt) > 3 else "")
             out.append({"brand": brand, "kind": "순위 역전",
                         "text": f"순위 역전: {brand} {prank[brand]}위 → {rank[brand]}위({cur_p}) — 직전 달 {brand}보다 아래였던 {len(overt)}곳({names})이 앞섬",
-                        "top": rank[brand] <= 5})
+                        "top": rank[brand] <= 5 or move_top})
         else:
             for other, orank in overt:
                 out.append({"brand": brand, "kind": "순위 역전", "text": f"순위 역전: {other} {orank}위 · {brand} {rank[brand]}위({cur_p}) — 직전 달은 {brand} {prank[brand]}위 · {other} {prank[other]}위",
-                            "top": rank[brand] <= 5})
+                            "top": rank[brand] <= 5 or move_top})
     return sorted(rows, key=lambda r: r["rank"] or 99), out
 
 
