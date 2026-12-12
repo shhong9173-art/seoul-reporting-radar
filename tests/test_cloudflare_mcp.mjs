@@ -7267,7 +7267,8 @@ test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 
             matches: [{ campaign: '24V868000', received: '2024-11-18', leadDays: 743, models: ['IONIQ 6'], years: ['2025'], parts: ['12V 배터리'], summary: 'ICCU', url: 'https://www.nhtsa.gov/recalls?nhtsaId=24V868' }] } }),
         it(4903, '[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리', { company: '혼다코리아', maker: '기아 주식회사', model: 'ODYSSEY, PILOT', units: 258, reason: '재시동이 되지 않을 수 있음',
           tier: 'B', why: '출입처 브랜드 무상수리 공지', brandConflict: { board: '기아', found: '혼다코리아', by: '첨부·차명' } }),
-        it(4902, '[비엠더블유] BMW X5 - 연료 호스 관련 무상수리', { company: 'BMW코리아', maker: '비엠더블유코리아(주)', model: 'BMW X5', units: 30, reason: '연료 누유로 화재 가능성', tier: 'A', why: '안전 관련 낱말(화재)' })] } };
+        it(4902, '[비엠더블유] BMW X5 - 연료 호스 관련 무상수리', { company: 'BMW코리아', maker: '비엠더블유코리아(주)', model: 'BMW X5', units: 30, reason: '연료 누유로 화재 가능성', tier: 'A', why: '안전 관련 낱말(화재)',
+          period: '2026-12-10 ~ 2026-06-09' })] } };
   const put = async (d) => (await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(d) }), env, {})).status;
   assert.equal(await put(doc), 200);
   const r = await call('radar_today', { hours: 72, include_minor: true }, opts);
@@ -7307,6 +7308,9 @@ test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 
   assert.match(sec('B'), /글 번호 4875\)[^\n]* · 미국 같은 차종·부품 낱말 리콜 26V100000\(접수 2026-08-01, 국내 공지보다 103일 앞 · 맞은 낱말 BDC — 같은 결함인지 미확인\) — 리콜\(시정조치\) 아님/);
   assert.match(t.text, /- \[기준선\] 2026-10-10 · B · 현대차 · \[현대\] 아반떼/);
   assert.match(t.text, /쏘렌토[^\n]*\n   상세 읽기 대기\(다음 실행\)/);
+  // 12-12 운영(4913 쏘렌토): 무상수리 기간 끝날이 시작날보다 앞인 공지는 원문 그대로 두고 ⚠를 붙인다 — 정상 기간('2026-10-26 ~')에는 없다
+  assert.match(t.text, /BMW X5 · 대상 30대 · 생산기간 2021-04-23 ~ 2024-08-12 · 무상수리 기간 2026-12-10 ~ 2026-06-09\n   ⚠ 무상수리 기간 끝날\(2026-06-09\)이 시작날\(2026-12-10\)보다 앞 — 공지 원문 그대로\(오기일 수 있음, 회사 확인\)/);
+  assert.equal((t.text.match(/⚠ 무상수리 기간 끝날/g) ?? []).length, 1);
   assert.doesNotMatch(t.text, /카이엔/);
   assert.match((await call('kr_fuel', { show_all: true }, opts)).text, /다른 브랜드 1건[\s\S]*다른 브랜드 · \[포르쉐\] 카이엔/);
   assert.match((await call('kr_fuel', { company: '타스만' }, opts)).text, /출입처 브랜드 1건/);

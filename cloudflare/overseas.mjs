@@ -1842,6 +1842,9 @@ export function freeRepairSection(doc, q, limit, showAll, ctx) {
     if (x.detail === 'ok') {
       out.push(`   잡힌 사실: ${x.maker || '제작사 ?'} · ${x.model || '차명 ?'} · 대상 ${Number.isFinite(x.units) ? `${x.units.toLocaleString('en-US')}대` : '대수 미기재'}${x.produced ? ` · 생산기간 ${x.produced}` : ''}${x.period ? ` · 무상수리 기간 ${x.period}` : ''}`);
       if (x.brandConflict) out.push(`   ⚠ 게시판 머리말·제작사 칸은 ${x.brandConflict.board} — ${x.brandConflict.by}은(는) ${x.brandConflict.found}(공지 오기일 수 있음, 원문·회사 확인)`);
+      // 12-12 운영: 4913 쏘렌토 '무상수리 기간 2026-12-10 ~ 2026-06-09' — 끝날이 시작날보다 앞이다(공지 표 원문 그대로). 기간을 고치지 않고 적어 둔다
+      const span = String(x.period ?? '').match(/^(\d{4}-\d{2}-\d{2})\s*~\s*(\d{4}-\d{2}-\d{2})/);
+      if (span && span[2] < span[1]) out.push(`   ⚠ 무상수리 기간 끝날(${span[2]})이 시작날(${span[1]})보다 앞 — 공지 원문 그대로(오기일 수 있음, 회사 확인)`);
       // swapped: 공지가 '무상점검내용'에 조치를, '조치사항'에 원인 문장을 적었다(11-22 4884) — 수집기가 바꿔 읽었으니 칸 이름을 밝힌다
       if (x.reason) out.push(`   ${x.swapped ? '원인(공지의 조치 칸 원문 — 공지가 두 칸을 바꿔 적어 바꿔 읽음)' : '내용(공지 원문)'}: 「${clipText(x.reason, 320)}」`);
       if (x.action) out.push(`   ${x.swapped ? '조치(공지의 내용 칸)' : '조치'}: 「${clipText(x.action, 160)}」${(x.attach ?? []).length ? ` · 첨부 ${x.attach.join(', ')}` : ''}`);
