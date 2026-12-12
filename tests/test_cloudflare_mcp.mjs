@@ -1610,6 +1610,24 @@ test('무역위 새 반덤핑 조사(출입 업종 품목)는 A — 신청인 �
   assert.equal(items.items.find((x) => x.id === 'ktc:case:00000873').tier, 'A');
 });
 
+test('단독 후보 심사(12-13): limit이 찬 뒤의 갈래는 줄 없는 머리 대신 맨 아래 남은 수(미확인 (1) 머리만 뜨던 것)', async () => {
+  const env = PRIVATE().env;
+  const iso = new Date(Date.now() - 3600000).toISOString();
+  const cand = (n, verdict) => ({ id: `clue:cut${n}`, kind: '단서', source: 'DART', company: '한화솔루션', title: `한화솔루션 · 시험 공시 ${n}`, verdict, published: '2026-12-11' });
+  const doc = { schema: 'scoop_screen/v1', generatedAt: iso, counts: {}, candidates: [
+    cand(1, '미보도 후보'), cand(2, '미보도 후보'), cand(3, '관련 보도 있음'), cand(4, '관련 보도 있음'), cand(5, '관련 보도 있음'), cand(6, '미확인')] };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const s = await call('scoop_screen', { limit: 3 }, { path: `/mcp/${TOKEN}`, env });
+  assert.match(s.text, /■ 미보도 후보 \(2\)\n/);
+  assert.match(s.text, /■ 관련 보도 있음 \(3, 앞 1건\)/);
+  assert.doesNotMatch(s.text, /■ 미확인/);
+  assert.match(s.text, /limit 3에서 잘려 안 보인 후보: 관련 보도 있음 2 · 미확인 1건/);
+  const all = await call('scoop_screen', {}, { path: `/mcp/${TOKEN}`, env });
+  assert.match(all.text, /■ 미확인 \(1\)\n/);
+  assert.doesNotMatch(all.text, /잘려 안 보인/);
+});
+
 test('kr_official workforce: member counts ranked by monthly drop with year-ago, events and new construction sites; radar_today tiers', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 3600000).toISOString();
