@@ -1011,10 +1011,10 @@ export function cnSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
     + ` · 원천 ${c.status ?? '?'}(첫 화면 ${c.returned ?? 0}줄${c.error ? `, ${c.error}` : ''})${c.detailPending ? ` · 못 읽은 공고 ${c.detailPending}건(다음 실행에 읽음${(c.detailErrors ?? []).length ? ` — 오류 ${c.detailErrors.join(', ')}` : ''})` : ''}`
     + `${c.relayed ? ` · 중계로 읽은 요청 ${c.relayed}건(GitHub에서 연결 안 됨)` : ''}${doc.stale ? ' · ⚠ 이번 조회 실패, 직전 상태' : ''}`];
   for (const x of [...entries].sort((a, b) => String(b.detail?.issued || b.date).localeCompare(String(a.detail?.issued || a.date))).slice(0, limit)) {
-    const det = x.detail ?? {};
+    const det = { ...(x.detail ?? {}), rates: (x.detail?.rates ?? []).map((r) => ({ ...r, en: cnRateLabel(r) })) };
     out.push(`- ${x.tier} · ${det.issued || x.date} · ${x.productKo ?? x.productCn ?? '품목 미분류'} ${x.duty ?? ''} · ${x.kind}${det.docNo ? ` · ${det.docNo}` : ''}${x.korea ? '' : ' · 제목엔 한국 없음(본문에)'}`);
     out.push(`   「${String(x.title).slice(0, 150)}」`);
-    const facts = [(det.rates ?? []).length && `한국 업체 세율 ${det.rates.slice(0, 6).map((r) => `${cnRateLabel(r)} ${r.rate}`).join(' · ')}`,
+    const facts = [(det.rates ?? []).length && `한국 업체 세율 ${det.rates.slice(0, 6).map((r) => `${r.en || r.name} ${r.rate}`).join(' · ')}`,
       (det.companies ?? []).length && `본문에 출입처 ${det.companies.join('·')}`].filter(Boolean);
     if (facts.length) out.push(`   ${facts.join(' · ')}`);
     out.push(`   원문: ${x.url}`);
