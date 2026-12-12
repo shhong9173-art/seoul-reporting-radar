@@ -165,6 +165,19 @@ class Governance(unittest.TestCase):
         self.assertNotIn("firstReport", later)
         self.assertEqual(later["tags"], ["[지분율 +1.24%p]"])
 
+    def test_treasury_cancellation_reason_comes_first(self):
+        # 12-12 운영: 태광 대신인터내셔날 — 자기주식 소각으로 오른 비율이 [사유: 특수관계]만 붙어 매수로 읽혔다
+        rows = [{"rcept_no": "20261201000066", "rcept_dt": "2026-10-20", "repror": "대신인터내셔날", "report_tp": "일반",
+                 "stkrt": "47.18", "stkrt_irds": "1.07",
+                 "report_resn": "장내매수 및 자기주식 소각으로 인한 지분율 변동\n특수관계인 장내매도"},
+                {"rcept_no": "20261201000067", "rcept_dt": "2026-10-20", "repror": "대신인터내셔날", "report_tp": "일반",
+                 "stkrt": "47.30", "stkrt_irds": "0.12", "report_resn": "장내매수"}]
+        r = self.build({("majorstock.json", "00145880"): {"status": "000", "list": rows}})
+        by = {x["receiptNo"]: x for x in r["items"]}
+        self.assertIn("[사유: 자사주 소각·특수관계]", by["20261201000066"]["tags"])
+        self.assertIn("[지분율 +1.07%p]", by["20261201000066"]["tags"])
+        self.assertEqual(by["20261201000067"]["tags"], [])
+
     def test_beat_name_tries_exact_dart_spelling_only(self):
         codes, missing = g.resolve_codes(["동성케미칼"], {"companies": {}}, {"동성케미컬": [["00999999", "102260"]]})
         self.assertEqual(codes["동성케미칼"], "00999999")

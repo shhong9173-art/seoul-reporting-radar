@@ -51,6 +51,9 @@ CONTROL = re.compile(r"경영(권|참가|참여)|보유목적|목적\s*변경|�
                      r"계약|교환사채|공개매수")
 # Boilerplate reasons removed before CONTROL is applied ("단순추가취득/처분" is not a control event).
 PLAIN_REASON = re.compile(r"단순\s*(추가)?\s*취득\s*(/|및|·)?\s*(처분)?|단순\s*처분|장내\s*(매수|매도)")
+# 12-12 운영: 태광 대신인터내셔날 「장내매수 및 자기주식 소각으로 인한 지분율 변동」(+1.07%p)이 [사유: 특수관계]만 —
+# 소각은 발행주식이 줄어 보유비율이 저절로 오른 몫이라, 비율 증가를 매수로만 읽지 않게 사유 낱말에 '자사주 소각'을 앞세운다
+CANCEL = re.compile(r"(?:자기\s*주식|자사주)\s*(?:의\s*)?소각|주식\s*소각")
 TOP_EXEC = re.compile(r"회장|부회장|사장|대표이사")
 GROUP_MIN = 5  # same company, same day, this many insider reports → one grouped line
 TREASURY_COMP = re.compile(r"임직원|임원|직원|보상|상여|성과|우리사주|스톡|주식\s*기준|임금\s*협상|단체\s*교섭|임단협|회사\s*주식\s*지급|주식\s*지급")
@@ -133,6 +136,8 @@ def stake_item(company, team, row, start):
     if change is not None and abs(change) >= 1 and not institution:
         tags.append(f"[지분율 {change:+.2f}%p]")
     words = list(dict.fromkeys(re.sub(r"\s+", "", m.group(0)) for m in CONTROL.finditer(PLAIN_REASON.sub(" ", reason))))
+    if CANCEL.search(reason):
+        words.insert(0, "자사주 소각")
     if words:
         tags.append(f"[사유: {'·'.join(words[:3])}]")  # the filing's own words, not an interpretation
     routine = institution or "약식" in kind
