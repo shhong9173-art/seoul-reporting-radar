@@ -119,6 +119,7 @@ NOS = [
     (r"^7[0-9]{2}", "노동", 2), (r"^89[0-9]", "기타 법령", 2), (r"^3[0-9]{2}", "제조물책임·상해", 3),
     (r"^44[0-9]", "고용 차별(개인)", 3), (r"^4[0-9]{2}", "기타 민사", 2),
 ]
+MMWA = re.compile(r"Magnuson|Lemon", re.I)
 CONSUMER_CAUSE = re.compile(r"Magnuson|Warranty|Product Liabil|Personal Inj|Motor Vehicle|Lemon", re.I)
 # 11-21: 소송 종류·사유 칸이 빈 접수 직후 사건 'Scott Cooper as conservator for Nathan Ballenger v. Hyundai Motor America'가 '분류 없음'(B)으로
 # 이틀 연달아(사건번호 둘) 떴다. 후견인·유족·유산관리인이 원고인 사건명은 상해·사망 사고 소송(제조물책임) — 소비자 소송과 같이 일상(C)
@@ -213,6 +214,10 @@ def classify(x):
         return "병합·집단 소송", 1
     if re.search(r"Schedule A|Unincorporated Associations", case, re.I):
         return "위조품 단속(상표)", 3
+    # 12-13: 'Liu v. Kia America'(190 계약)·'Thibodeaux v. Kia America'(890 기타 법령)처럼 근거가 매그너슨-모스 보증법(소비자 제품 보증 —
+    # 레몬법 소송)인 사건이 종류 칸만 보고 계약·기타 법령(B)으로 떴다. 이 법은 소비자만 쓰는 법이라 종류 칸보다 먼저 소비자 소송으로 접는다
+    if MMWA.search(cause):
+        return "소비자·제조물책임", 3
     for rx, name, pri in NOS:
         if re.match(rx, nos):
             return name, pri
@@ -934,6 +939,8 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None
             x = {**x, "beat": beat}
         if not x.get("baseline") and late_first_read(x):
             x = {**x, "baseline": True}
+        if MMWA.search(str(x.get("cause") or "")) and x.get("priority") != 3:   # 12-13: 남겨 둔 레몬법 사건도 접는다
+            x = {**x, "category": "소비자·제조물책임", "priority": 3}
         found[did] = x
     cases = sorted(found.values(), key=lambda x: (x["priority"], -int(re.sub(r"\D", "", x.get("dateFiled") or "0") or 0)))
     for x in cases:
