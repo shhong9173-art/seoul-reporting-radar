@@ -177,6 +177,21 @@ test('private tools need the exact token; wrong or unset tokens look like 404', 
   assert.equal(blocked.body.error.code, -32602);
 });
 
+test('kr_stats 12-12: KAIDA 점유율을 소수 둘째 자리로 맞춘다(1.7%와 1.94%가 섞이지 않게)', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'kr_stats/v1', generatedAt: '2026-12-12T07:30:00+09:00', checks: [{ source: 'KAIDA 수입 승용차 신규등록', status: 'ok', read: 1, months: 1, latest: '2026-11' }],
+    rules: [], series: [], kaidaMonths: {}, events: [], confirmedScoops: 0,
+    kaida: { period: '2026-11', total: 30000, brands: [{ brand: 'Volvo', units: 1400, share: 4.7, rank: 5, prevRank: 5, yoy: 1 },
+      { brand: 'Polestar', units: 582, share: 1.94, rank: 9, prevRank: 10, yoy: 2 },
+      { brand: 'Porsche', units: 900, share: 3, rank: 7, prevRank: 7, yoy: 0 }, { brand: 'Lexus', units: 10, share: null, rank: 20, prevRank: 20, yoy: 0 }] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const k = await call('kr_stats', { section: 'kaida' }, opts);
+  assert.match(k.text, /Volvo 1,400대 · 점유 4\.70% /);
+  assert.match(k.text, /Polestar 582대 · 점유 1\.94% /);
+  assert.match(k.text, /Porsche 900대 · 점유 3\.00% /);
+  assert.match(k.text, /Lexus 10대 · 점유 \?% /);
+});
+
 test('clues filter by days and team, hide procedural filings, keep the 0-건 rule visible', async () => {
   const all = await call('radar_clues', { days: 3 });
   assert.match(all.text, /색인 0건은 미보도 증거가 아님/);
