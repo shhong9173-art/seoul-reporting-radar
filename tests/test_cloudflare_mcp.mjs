@@ -1472,6 +1472,25 @@ test('호주 TRN 옛 공지 재감지(11-23): 줄 끝 공지 날짜가 감지보
   assert.equal(staleNoticeLine({ pageId: 'au-trn', text: 'x 31/13/2026', detectedAt: '2026-11-17T10:45:00+09:00' }), null);
 });
 
+test('trade_remedies us: correction notice names the source of a company name instead of quoting it as body text (12-12)', async () => {
+  // 12-12 운영: 11-16 유정용 강관 정정 고시가 '본문의 현대제철(0곳): "정정 대상 판정(2026-09-24)의 세율 표"'로 보였다 — 본문 인용이 아닌데 따옴표로 보였다
+  const env = PRIVATE().env;
+  const fixRow = { id: 'fr:2026-23258', date: '2026-11-16', stage: '최종 판정', url: 'https://www.federalregister.gov/d/2026-23258',
+    title: 'Certain Oil Country Tubular Goods From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024; Correction',
+    named: [{ company: '현대제철', mentions: 0, lines: ['정정 대상 판정(2026-09-24)의 세율 표'] }], namedVia: '정정 대상 판정(2026-09-24)의 세율 표',
+    correction: { fixes: [['non-examined companies', 19.49]], quote: 'correct the weighted-average dumping margin (percent) value for: (2) the non-examined companies to 19.49 percent.' },
+    rateTable: { kind: '반덤핑', othersRate: 19.49, rows: 2, correction: true, rates: { 현대제철: { rate: 19.49, name: '비선정 업체', via: '비선정' } } },
+    prior: { docket: 'A-580-870', final: { id: 'fr:2026-19529', date: '2026-09-24', rates: { 현대제철: 19.87 }, othersRate: 19.87 } }, firstSeen: '2026-11-16T07:40:00+09:00' };
+  const plain = { id: 'fr:2026-24848', date: '2026-12-08', stage: '예비 판정', url: 'https://www.federalregister.gov/d/2026-24848',
+    title: 'Certain Oil Country Tubular Goods From the Republic of Korea: Preliminary Results', named: [{ company: '세아제강', mentions: 2, lines: ['SeAH Steel Corporation'] }] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: '2026-12-12T07:40:00+09:00', checks: [], quotas: [], events: [], federalRegister: [fixRow, plain] }) }), env, {});
+  const r = (await call('trade_remedies', { section: 'us' }, { path: `/mcp/${TOKEN}`, env })).text;
+  assert.match(r, /\n   현대제철: 본문에 이름 없음 — 정정 대상 판정\(2026-09-24\)의 세율 표에서 온 이름\n   정정 문장\(원문\): "correct the weighted-average dumping margin \(percent\) value for: \(2\) the non-examined companies to 19\.49 percent\."/);
+  assert.doesNotMatch(r, /본문의 현대제철\(0곳\)/);
+  assert.match(r, /\n   본문의 세아제강\(2곳\): "SeAH Steel Corporation"/);   // 본문에 이름이 있는 고시는 그대로
+});
+
 test('trade_remedies ktc: meeting agenda before the meeting, recent cases with last step, old cases hidden; radar_today tiers by beat product', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 3600000).toISOString();

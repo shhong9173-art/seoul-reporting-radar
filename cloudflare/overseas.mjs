@@ -1403,7 +1403,9 @@ export async function tradeRemedies(ctx, args) {
       if (x.itcOutcome?.korea) out.push(`   ITC ${x.itcOutcome.phase} 판정: ${itcText(x.itcOutcome)} — 원문 "${itcQuote(x.itcOutcome.quote, 220)}"`);
       if (x.rateChange?.length) out.push(`   세율 크게 바뀜: ${rateChangeText(x)}`);
       if (x.rateTable) out.push(`   세율${rateText(x).replace(/^ · /, ' — ')}`);
-      for (const n of (x.named ?? []).slice(0, 5)) out.push(`   본문의 ${n.company}(${n.mentions}곳): ${n.lines.map((l) => `"${l}"`).join(' / ')}`);
+      // 12-12: 정정 고시는 본문에 회사 이름이 없다 — '본문의 현대제철(0곳): "정정 대상 판정…의 세율 표"'가 본문 인용처럼 보였다. 이름 출처를 밝히고 정정 문장(원문)을 붙인다
+      for (const n of (x.named ?? []).slice(0, 5)) out.push(x.namedVia && !n.mentions ? `   ${n.company}: 본문에 이름 없음 — ${x.namedVia}에서 온 이름` : `   본문의 ${n.company}(${n.mentions}곳): ${n.lines.map((l) => `"${l}"`).join(' / ')}`);
+      if (x.correction?.quote) out.push(`   정정 문장(원문): "${String(x.correction.quote).slice(0, 260)}"`);
       for (const t of (x.memoUnusual ?? []).slice(0, 3)) out.push(`   결정문 목차 — 흔치 않은 항목(관보 부록 원문): "${t}"`);
       for (const t of (x.memoNamed ?? []).slice(0, 3)) out.push(`   결정문 목차 — 출입처 이름(관보 부록 원문): "${t}"`);
       if (x.bodyError) out.push(`   본문 조회 실패(${x.bodyError}) — 업체명 미확인`);
