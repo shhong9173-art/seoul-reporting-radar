@@ -7236,6 +7236,22 @@ test('free repair press words: Benz class letters become E클래스 and the aler
   assert.match(miss, /알림 직전 네이버 대조\(자동 대조 전, "벤츠 무상수리" 최근 \d+일\): 제목에 회사·낱말이 든 기사 없음/);
 });
 
+test('kr_fuel 무상수리 기간(12-12): 끝나는 날이 시작보다 앞이면 오기일 수 있다고 적는다 — 쏘렌토 4913', async () => {
+  const opts = PRIVATE();
+  const row = (no, period) => ({ id: `grts:${no}`, no: String(no), ctype: 'O', title: `[기아] 쏘렌토 - 엔진 인테이크 호스 관련 무상수리 ${no}`, source: '국토교통부', date: '2026-12-09',
+    company: '기아', firstSeen: '2026-12-10T06:10:00+09:00', isNew: true, baseline: false, url: `https://www.car.go.kr/ri/grts/list.do#${no}`, detail: 'ok', maker: '기아 주식회사',
+    model: '쏘렌토 (MQ4 PE)', units: 840, produced: '2026-08-13 ~ 2026-09-04', period, reason: '엔진 인테이크 호스 니플부 성형 불량', tier: 'B', why: '출입처 브랜드 무상수리 공지' });
+  const doc = { schema: 'kr_fuel/v1', generatedAt: '2026-12-12T06:10:00+09:00', fuelAt: '2026-12-12T06:10:00+09:00', status: 'complete', vehicles: [], rules: [],
+    checks: [{ source: '자동차리콜센터 무상점검·수리 게시판', status: 'ok', returned: 5, pages: 1, total: 4212, newPosts: 0, newBeat: 0 }],
+    freeRepair: { checkedAt: '2026-12-12T06:10:00+09:00', total: 4212, rules: [], items: [row(4913, '2026-12-10 ~ 2026-06-09'), row(4912, '2026-12-10 ~ 2028-06-09'), row(4911, '2026-12-10 ~')] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('kr_fuel', {}, opts)).text;
+  assert.match(t, /무상수리 기간 2026-12-10 ~ 2026-06-09\(끝나는 날이 시작보다 앞 — 공지 오기 또는 읽기 오류일 수 있음, 첨부 고객통지문·회사 확인\)/);
+  assert.match(t, /무상수리 기간 2026-12-10 ~ 2028-06-09\n/);
+  assert.match(t, /무상수리 기간 2026-12-10 ~\n/);
+  assert.equal((t.match(/끝나는 날이 시작보다 앞/g) ?? []).length, 1);
+});
+
 test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 레이더에 — 기준선·다른 브랜드는 화면에만, 실패는 미확인', async () => {
   const opts = PRIVATE();
   const env = opts.env;
