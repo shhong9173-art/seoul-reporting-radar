@@ -3329,6 +3329,10 @@ test('kr_stats carsales: latest-month signals A first, model months on query, ra
   assert.match(k.text, /현대차 모델별\(국내 판매·국내 공장 수출\) 엑셀 최종수정 Fri, 13 Nov 2026/);  // 지난해 파일(Mon, 26 Jan)이 아니라 최신 달 파일
   assert.doesNotMatch(k.text, /26 Jan 2026/);
   assert.doesNotMatch(k.text, /\[수입 승용차|\[물가지수/);
+  // 12-12 운영: '최신 달 신호 14건'인데 12건만 보이고 나머지가 있다는 줄이 없었다
+  const k1 = await call('kr_stats', { section: 'carsales', limit: 1 }, opts);
+  assert.match(k1.text, /최신 달 신호 2건\(A 먼저\):\n   - [AB] · [^\n]*\n   … 남은 1건\(company로 모델·공장 좁히기\)\n/);
+  assert.doesNotMatch(k.text, /… 남은 \d+건\(company로 모델/);
   assert.match(k.text, /다음: 신호가 있으면 IR 엑셀 원본에서/);
   const q = await call('kr_stats', { section: 'carsales', company: 'Sonata' }, opts);
   assert.match(q.text, /계열 1개 — 최근 6개월:\n   - 현대차 국내 판매 · Sonata \(DN8\): 26-05 2,241 \/ 26-06 2,804 \/ 26-07 2,788 \/ 26-08 1,642 \/ 26-09 2,163 \/ 26-10 400/);
