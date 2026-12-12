@@ -9377,6 +9377,21 @@ test('캐나다 판정 이유서의 한국 수출자 마진과 CITT 진행 사�
   assert.match((await call('trade_remedies', { section: 'cbsa' }, o2)).text, /\[캐나다 CITT 진행 사건 일정\] 아직 수집 전 — 미확인/);
 });
 
+test('캐나다 CBSA 시행 중 조치 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
+  const at = new Date(NOW.getTime() - 3600000).toISOString();
+  const measures = {};
+  for (const [i, code] of ['AA', 'BB', 'CC', 'DD', 'EE'].entries()) {
+    measures[`https://www.cbsa-asfc.gc.ca/sima-lmsi/mif-mev/${code.toLowerCase()}-eng.html`] = { code, product: `Steel product ${code}`, type: 'Dumping', companies: ['포스코'], actions: [],
+      exporters: [{ name: 'POSCO', since: '2014-03', revised: `2026-0${i + 1}` }] };
+  }
+  const o = PRIVATE();
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [], events: [], cbsa: { checkedAt: at, baselineAt: at, lists: {}, measures } }) }), o.env, {})).status, 200);
+  const sec = (await call('trade_remedies', { section: 'cbsa', limit: 2 }, o)).text;
+  assert.match(sec, /출입처 이름이 있는 5건\(마지막 개정이 최근인 순\):\n- EE [\s\S]*\n- DD [\s\S]*원문: [^\n]*dd-eng\.html\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n/);
+  assert.doesNotMatch((await call('trade_remedies', { section: 'cbsa', limit: 5 }, o)).text, /… 남은 \d+건\(limit을 늘리거나/);
+});
+
 test('캐나다 CBSA 사건 문서·시행 중 조치(11-14): 진행 중 사건은 결론 예정일 순, 수출자 표의 출입처 이름, 출입처 이름이 든 것은 A·실적 유형, 그 밖의 문서는 B·절차 문서는 C', async () => {
   const at = new Date(NOW.getTime() - 3600000).toISOString();
   const day = (n) => new Date(NOW.getTime() + n * 86400000).toISOString().slice(0, 10);
