@@ -2899,6 +2899,8 @@ async function counterpartySection(ctx, q, days, limit, includeMinor = false) {
     if (x.correction) out.push(`   ${String(x.correction).slice(0, 300)}`);
     out.push(`   원문: ${x.url}`);
   }
+  // 12-13: limit보다 많으면 잘린 공시 수
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (base.length > rows.length) out.push(`(같은 그룹 계열사 공시 ${base.length - rows.length}건 접음 — include_mentions=true)`);
   if (!rows.length) out.push('조건에 맞는 공시 없음(첫 실행은 기준선, 조회 실패면 미확인).');
   // 11-27: 원문 API가 여러 실행 '파일 없음'(DART 014)인 공시는 수집기가 더 부르지 않고 제목만 남긴다 — 거래상대를 못 본 공시라 미확인으로 보인다
@@ -3086,6 +3088,7 @@ async function execCheckSection(ctx, q, limit) {
       for (const x of (p.sanctions ?? []).filter((x) => !x.strong).slice(0, 2)) out.push(`   공식 제재(C): ${x.agency} ${x.count ? `${x.org} 제재 ${x.count}건(${x.first}~${x.last})` : `${x.date} ${x.org}`}`);
       if (p.url) out.push(`   원문: ${p.url}`);
     }
+    if (cf.length > limit) out.push(`… 남은 후보 ${cf.length - limit}명(company 낱말로 좁히기)`);
   }
   out.push('   검증 상태: 공개 공시·기사(자동). 확인할 단서일 뿐 — 결격·비위를 단정하지 않는다. 같은 이름의 다른 사람·재직기간 계산 기준은 회사·당사자 확인');
   return out;
@@ -3217,6 +3220,7 @@ export function nbimSection(doc, q = '', limit = 4, ctx = null, days = 120, nps 
     if ((m.contrary ?? []).length > 4) out.push(`   … 회사 권고와 다른 표 ${(m.contrary ?? []).length - 4}건 더`);
     out.push(...npsBeside(m, nps));
   }
+  if (rows.length > limit) out.push(`… 남은 주총 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (!rows.length) out.push('없음');
   if ((c.notInNbim ?? []).length) out.push(`   NBIM 기록 없음(보유 안 함·상장 전 등 — 조회 실패 아님): ${c.notInNbim.join('·')}`);
   // 12-01: 투자 제외·관찰 목록(누리집 표) — 출입처가 올라 있으면 그 회사 의결권 기록이 끊긴 까닭
