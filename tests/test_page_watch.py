@@ -172,5 +172,21 @@ class Redirects(unittest.TestCase):
         self.assertEqual(opened["pages"][0]["status"], "ok")
 
 
+class TimingNotFeature(unittest.TestCase):
+    def test_feature_availability_and_disclaimer_lines_are_not_launch_timing_12_12(self):
+        # 12-12 운영: 사양·각주 문구가 '출시 시점'으로 잡혔다
+        text = ("Available HTRAC AWD \u2060 HTRAC AWD available on all 2026 models. Heated seats available on all trims, standard 2027. "
+                "Max available towing capacity Disclaimers 2026 Kia. Engine available as: Hybrid Disclaimers 2027. "
+                "Coming Spring 2027. Available in dealerships early 2027. Expected early 2026.")
+        timing = w.signals(text)["timing"]
+        self.assertEqual(sorted(x.lower() for x in timing),
+                         ["available in dealerships early 2027", "coming spring 2027", "expected early 2026"])
+        # 예전 규칙으로 저장된 줄이 이번에 안 잡혀도 '빠짐'이 아니다 — 진짜 출시 시점 줄은 그대로 비교
+        old = {"timing": ["available on 2027", "available towing capacity Disclaimers <p>2026", "Coming 2026"]}
+        added, removed = w.diff(w.clean(old), {"timing": ["Coming Spring 2027"]})
+        self.assertEqual(removed, {"timing": ["Coming 2026"]})
+        self.assertEqual(added, {"timing": ["Coming Spring 2027"]})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -84,10 +84,29 @@ def signals(text):
         found = []
         for m in rx.finditer(text):
             s = re.sub(r"\s+", " ", m.group(0)).strip()
+            if cat == "timing" and not timing_ok(s):
+                continue
             if s.lower() not in (f.lower() for f in found):
                 found.append(s)
         out[cat] = sorted(found, key=str.lower)[:40]
     return out
+
+
+# '출시 시점'이 아닌 기능·사양 문구(12-12 운영: 현대차 미국 「available on 2027」「available on all trims, standard 2027」,
+# 투싼 「HTRAC AWD available on all 2026」, 기아 「available towing capacity Disclaimers 2026」「available as: Hybrid Disclaimers 2027」).
+# 'available' 뒤 on·as·with·standard·trim·capacity는 어느 연식에 붙는 사양이라는 뜻이고, Disclaimers는 각주를 건너 잡힌 것이다.
+NOT_TIMING = re.compile(r"\bdisclaimers?\b|\bavailable\b[^.!?\n]*?\b(?:on|as|with|standard|trims?|equipped|capacity)\b", re.I)
+
+
+def timing_ok(s):
+    return not NOT_TIMING.search(s)
+
+
+def clean(sig):
+    """예전에 저장된 문구에서 지금 규칙으로는 출시 시점이 아닌 줄을 뺀다 — 규칙을 고친 날 '빠짐'으로 거짓 변경이 뜨지 않게."""
+    if not sig:
+        return sig
+    return {**sig, "timing": [x for x in sig.get("timing", []) if timing_ok(x)]} if "timing" in sig else sig
 
 
 def diff(old, new):
@@ -247,7 +266,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
         if prev_common is None and legacy_common:
             prev_common = legacy_common
         if prev_common is not None and ok:
-            added, removed = diff(prev_common, common)
+            added, removed = diff(clean(prev_common), common)
             if added or removed:
                 events.append({"pageId": f"site:{dom}", "scope": "site", "company": company,
                                "label": f"{company} {dom} 사이트 공통 문구(메뉴·배너)", "url": f"https://{dom}",
@@ -276,7 +295,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                     base, src, day = subtract(subtract(wb_sig, wb_common), common), "웹 아카이브 사본", wb_day
                 rec["baseline"] = {"source": src or "없음(첫 확인)", "date": day}
             if base is not None:
-                added, removed = diff(base, own)
+                added, removed = diff(clean(base), own)
                 if added or removed:
                     ev = {"pageId": pid, "scope": "page", "company": rec["company"], "label": rec["label"],
                           "url": rec["url"], "detectedAt": stamp, "baselineSource": src, "baselineDate": day,
