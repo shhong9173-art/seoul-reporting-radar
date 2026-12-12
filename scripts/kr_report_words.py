@@ -40,6 +40,10 @@ WORDS = ["회생", "파산", "영업정지", "조업정지", "가동중단", "�
 # 잠재적 위반을 피하기 위해 2025년 11월 중 대주단의 동의를 요청 … 2027년 12월까지 부채비율 400% 이하 유지 … Waiver를 취득 완료'가 있었다.
 # 차입 약정 위반·면제(Waiver)·기한이익 상실은 재무 위기의 첫 공식 기록이라 새로 적힌 줄을 본다. VERSION은 올리지 않는다 —
 # 이미 비교한 3분기보고서를 다시 비교하면 11월 줄이 오늘 새 항목으로 다시 뜬다(다음 정기보고서부터 적용)
+# 12-12 DART 표준 소제목 '합병.분할.자산양수도.청산 등에 관한 사항'이 본문 문장에 붙어 오면 '청산'이 앞서 잡혀 실제 사건(매각 등)이 가려진다
+# (HL만도 3분기보고서: '…청산 등에 관한 사항HL Klemove India … 지분을 GABRIEL INDIA LIMITED에 매각하였습니다' → 〔청산〕).
+# 소제목 안에서만 나온 낱말은 소제목을 지운 문장에서 다시 찾은 낱말로 바꾼다. 다른 낱말이 없으면 줄은 그대로 둔다.
+HEADING = re.compile(r"합병\s*[.,·]\s*분할\s*[.,·]\s*자산양수도\s*[.,·]\s*청산\s*등에\s*관한\s*사항")
 KEEP = 8
 SCAN_MAX = 120
 VERSION = 5   # 5(11-18): 자회사 이름은 회사 표지가 붙은 것만 · 4(11-18): 출입처 외 표시 · 2(11-17): 문장 단위 비교 + 이번 보고 기간 표시가 있는 문장만 + 일반 조항 문장 빼기 · 3: 불확실성 문구·법령 시행 목록·배출권·표 머리 문장도 뺌
@@ -135,6 +139,9 @@ def run(doc, token, *, post, now=None):
         got = [x for x in body.get("lines") or [] if isinstance(x, dict) and x.get("word") in WORDS and letters(x.get("line"))[:40] not in known
                and (NOW_MARK.search(str(x.get("line"))) or rn.in_period(str(x.get("line")), since_month, (9999, 12))) and not BOILER.search(str(x.get("line")))]
         for x in got:
+            rest = HEADING.sub(" ", str(x.get("line")))
+            if x["word"] not in rest:
+                x["word"] = next((k for k in WORDS if k in rest), x["word"])
             x["who"] = outsider(str(x.get("line")), short)
         got.sort(key=lambda x: (1 if x["who"] else 0, WORDS.index(x["word"])))
         stale.add(f"rptword:{v['rcept']}")   # 다시 비교한 보고서는 앞 판의 줄을 지운다(0줄이면 그대로 없어진다)
