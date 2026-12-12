@@ -917,7 +917,8 @@ class StackTest(unittest.TestCase):
             kinds.append([(e["kind"], e["tier"]) for e in doc["events"] if "배출허용기준" in e["kind"] and e["detectedAt"] == doc["generatedAt"]])
         self.assertEqual(kinds, [[("배출허용기준 초과(측정값)", "C")], [("배출허용기준 초과 지속", "B")], [], [("배출허용기준 초과(측정값)", "B")]])
         c = next(e for e in doc["events"] if e["tier"] == "C" and "배출허용기준" in e["kind"])
-        self.assertIn("기준의 1.0배", c["text"])
+        self.assertIn("기준의 1.01배", c["text"])  # 12-12: 1.1배 아래는 둘째 자리까지('1.0배'는 안 넘은 것처럼 읽힘)
+        self.assertEqual((w.ratio_text(50.55, 50), w.ratio_text(160, 140), w.ratio_text(91.44, 10)), ("1.01", "1.1", "9.1"))
         self.assertIn("기준을 5% 안쪽으로 넘은 값이라 한 단계 낮춤", c["text"])
 
     def test_stored_marginal_exceedance_is_corrected(self):
