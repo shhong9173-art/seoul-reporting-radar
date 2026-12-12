@@ -110,6 +110,31 @@ export async function stats(ctx, args) {
   return textResult(out.join('\n'));
 }
 
+// 12-12: 「[단독] '26조 유가 담합 혐의' 구속된 현대오일뱅크 팀장 보석으로 풀려나」가 biz.chosun.com과 Chosunbiz(같은 매체의 두 이름)로
+// 두 줄 떴다. 같은 날·같은 출입처에 제목 낱말이 거의 같은(80% 이상 겹침) 줄은 한 줄로 접고 다른 출처를 '같은 기사'로 붙인다.
+// 제목이 다른 전재(파이낸셜뉴스·부산파이낸셜뉴스처럼 고쳐 쓴 제목)는 접지 않는다.
+const headlineWords = (title) => new Set(String(title ?? '').replace(/\[단독\]/g, ' ').split(/[^0-9A-Za-z가-힣]+/).filter((w) => w.length >= 2));
+function sameHeadline(a, b) {
+  if (a.published !== b.published || (a.companies ?? []).join('·') !== (b.companies ?? []).join('·')) return false;
+  const x = headlineWords(a.title);
+  const y = headlineWords(b.title);
+  if (x.size < 3 || y.size < 3) return false;
+  const both = [...x].filter((w) => y.has(w)).length;
+  return both / (x.size + y.size - both) >= 0.8;
+}
+export function foldSameHeadline(rows) {
+  const out = [];
+  for (const r of rows) {
+    const first = out.find((o) => sameHeadline(o, r));
+    if (first) {
+      if (r.source && r.source !== first.source && !first.also.includes(r.source)) first.also.push(r.source);
+      continue;
+    }
+    out.push({ ...r, also: [] });
+  }
+  return out;
+}
+
 export async function dandok(ctx, args) {
   const v = await fetchJson(ctx, 'tools/dandok.json');
   const days = clampInt(args.days, 1, 120, 7);
@@ -118,12 +143,15 @@ export async function dandok(ctx, args) {
   const teams = teamsFromParam(args.team);
   const rows = (v.items ?? []).filter((r) => r.published >= from && (!teams.size || teams.has(r.team)) &&
     matchesQuery(args.q, r.title, r.source, r.companies));
-  const out = [`[단독] 흐름 · 최근 ${days}일 · ${rows.length}건 (색인 갱신 ${viewAge({ generatedAt: v.sourceGeneratedAt }, ctx.now)})`,
+  const lines = foldSameHeadline(rows);
+  const folded = rows.length - lines.length;
+  const out = [`[단독] 흐름 · 최근 ${days}일 · ${rows.length}건${folded ? `(같은 기사 ${folded}건은 한 줄로)` : ''} (색인 갱신 ${viewAge({ generatedAt: v.sourceGeneratedAt }, ctx.now)})`,
     `주의: ${v.note}`];
-  for (const r of rows.slice(0, limit)) {
-    out.push(`${r.published} | ${r.source} | ${r.title}${r.companies?.length ? ` (${r.companies.join('·')})` : ''}`);
+  for (const r of lines.slice(0, limit)) {
+    const also = r.also?.length ? ` · 같은 기사 ${r.also.join(', ')}` : '';
+    out.push(`${r.published} | ${r.source} | ${r.title}${r.companies?.length ? ` (${r.companies.join('·')})` : ''}${also}`);
   }
-  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건: q=로 좁혀 다시 조회`);
+  if (lines.length > limit) out.push(`… 남은 ${lines.length - limit}줄: q=로 좁혀 다시 조회`);
   return textResult(out.join('\n'));
 }
 
