@@ -5262,6 +5262,32 @@ test('노동위 회의(kr-labor): radar_today에 조정·부당노동행위 A·�
   assert.match(r.text, /노동위 회의\(조정·심판\): 일부 실패 3건\(서울지방노동위원회, 경남지방노동위원회, 부산지방노동위원회\(첫 화면만 실패 — 달력 회의는 읽음\)\)/);
 });
 
+test('kr_official 건축허가·통합환경허가·부정당제재·굴뚝 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 구역 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('kr-building', { schema: 'kr_building/v1', generatedAt: '2026-12-07T07:50:00+09:00', status: 'complete', plants: 10, parcelsResolved: 10, rules: [],
+    checks: [{ source: '건축HUB 건축인허가', status: 'ok' }], permits: [], events: [] });
+  await post('ieps-permits', { schema: 'ieps_permits/v1', generatedAt: '2026-12-11T13:40:00+09:00', status: 'ok', checks: [{ source: '통합환경허가 정보공개(게시판)', status: 'ok', returned: 30, pages: 3 }],
+    counts: {}, seen: [], items: [], events: [], rules: [] });
+  await post('procurement-sanctions', { schema: 'procurement_sanctions/v1', generatedAt: '2026-12-12T11:20:00+09:00', status: 'ok',
+    checks: [{ source: '나라장터 부정당제재업체', status: 'ok', ok: 1, of: 1 }], counts: {}, fields: [], companies: [], events: [], rules: [] });
+  await post('kr-stacks', { schema: 'kr_stacks/v1', generatedAt: '2026-12-12T15:00:00+09:00', status: 'complete', baselineSince: '2026-10-01T00:00:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 0 }], sites: [], events: [], rules: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => Promise.all(['building', 'ieps', 'sanction', 'stacks'].map(async (section) => (await call('kr_official', { section }, now)).text));
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'kr-building.yml', '2026-12-06T22:50:00Z', 'success'), run(2, 'kr-building.yml', '2026-12-08T04:30:00Z', 'failure'), run(3, 'kr-building.yml', '2026-12-09T04:30:00Z', 'failure'),
+    run(4, 'ieps-permits.yml', '2026-12-11T04:40:00Z', 'success'), run(5, 'ieps-permits.yml', '2026-12-12T04:40:00Z', 'failure'),
+    run(6, 'g2b-sanctions.yml', '2026-12-12T02:20:00Z', 'success'), run(8, 'g2b-sanctions.yml', '2026-12-12T07:20:00Z', 'failure'), run(7, 'kr-stacks.yml', '2026-12-12T06:00:00Z', 'success')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [bld, ieps, sanc, stacks] = await texts();
+  assert.match(bld, /\[공장 부지 건축허가 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-09 13:30 KST\) — 아래는 12-07 07:50 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n원천: /);
+  assert.match(ieps, /\[통합환경허가 정보공개 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 13:40 KST\) — 아래는 12-11 13:40 결과[^\n]*\n원천: /);
+  assert.match(sanc, /\[나라장터 부정당제재 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 16:20 KST\)[^\n]*\n원천: /);
+  assert.doesNotMatch(stacks, /이 결과 뒤 GitHub 실행/);   // 결과 뒤 실패 없음
+});
+
 test('통합환경허가 정보공개(ieps-permits, 11-21): 변경허가 B·통합허가 C, radar_today·kr_official section=ieps, 보도 대조 낱말', async () => {
   const opts = PRIVATE();
   const env = opts.env;
