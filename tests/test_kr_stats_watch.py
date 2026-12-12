@@ -250,6 +250,16 @@ class RunDoc(unittest.TestCase):
         self.assertIn("HTTP 500", ecos["error"])
         self.assertTrue(next(s for s in d2["series"] if s["id"] == cfg["ecos"][0]["id"])["stale"])
 
+    def test_kaida_rule_does_not_call_a_listed_brand_non_member_12_13(self):
+        # 12-13: KAIDA 표 1위가 Tesla(12,706대)인데 규칙은 '테슬라 등 비회원 브랜드는 빠질 수 있다'고 적었다
+        cfg = self.small_cfg()
+        table = {p: [("Tesla", 9000), ("BMW", 6000)] for p in months("2022-10", "2026-08")}
+        d = run(cfg, now=NOW, previous=None, http=http(self.route([], [], table)), ecos_key="", kosis_key="")
+        self.assertIn("Tesla", [b["brand"] for b in d["kaida"]["brands"]])
+        rule = next(r for r in d["rules"] if r.startswith("KAIDA"))
+        self.assertNotIn("테슬라", rule)
+        self.assertIn("0대가 아니라 집계 밖", rule)
+
 
 def census_rows(values, cty="5800", hs="8504"):
     head = ["GEN_VAL_MO", "CTY_CODE", "I_COMMODITY", "time", "CTY_CODE", "COMM_LVL", "I_COMMODITY"]
