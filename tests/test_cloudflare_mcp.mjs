@@ -2556,6 +2556,20 @@ test('radar_today shows converging signals above the tiers', async () => {
   assert.equal(clipAt('짧은 줄', 110), '짧은 줄');
 });
 
+test('사업장 인력 감지된 변화·새 공사 칸(12-13): limit보다 많으면 남은 수', async () => {
+  const env = PRIVATE().env;
+  const recent = new Date(Date.now() - 2 * 3600000).toISOString();
+  const events = [1, 2, 3, 4, 5].map((i) => ({ id: `wf:ev:${i}`, kind: '가입자 감소', tier: 'B', company: '기아', month: '202610', detectedAt: recent, text: `기아 사업장${i} 가입자 100→90명` }));
+  const projects = [1, 2, 3, 4].map((i) => ({ id: `wf:pj:${i}`, company: '기아', title: `기아 공사${i}`, sites: i, tier: 'A', month: '202610', firstSeen: recent }));
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_workforce/v1', generatedAt: recent, month: '202610', sites: [], checks: [], events, projects }) }), env, {});
+  const r = await call('kr_official', { section: 'workforce', limit: 2 }, { path: `/mcp/${TOKEN}`, env });
+  assert.match(r.text, /- 감지된 변화 · 최근 \d+일 5건\n(  [^\n]+\n){2}  … 남은 3건\(limit을 늘리거나 company로 좁히기\)/);
+  assert.match(r.text, /… 남은 공사 2건\(limit을 늘리거나 company로 좁히기\)/);
+  const all = await call('kr_official', { section: 'workforce', limit: 5 }, { path: `/mcp/${TOKEN}`, env });
+  assert.doesNotMatch(all.text, /남은 \d+건\(limit|남은 공사/);
+});
+
 test('workforce: a small rise is reference (C, no press check), a small drop stays B', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 2 * 3600000).toISOString();
