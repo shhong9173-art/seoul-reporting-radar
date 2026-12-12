@@ -10,6 +10,16 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit,parse_qs
 
 NUMBER=re.compile(r"(?<!\d)(\d{1,3}(?:,\d{3})+|\d{1,13})(?:\.(\d{1,3}))?\s*억")
+# 12-13: 기사 제목은 '2천852억'·'1조2천억'·'1.2조원'처럼 써서 NUMBER가 852억으로 읽거나 아예 못 읽었다
+THOUSANDS=re.compile(r"(\d+)\s*천\s*(?:(\d)\s*백\s*)?(\d{1,3})?(?=\s*(?:억|만))")
+JO_EOK=re.compile(r"(?<![\d.,])(\d[\d,]*)\s*조\s*(\d[\d,]*)\s*억")
+JO_ONLY=re.compile(r"(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*조(?=\s*원|\s|$|[,.)\]·])")
+
+def _plain_eok(text):
+    text=THOUSANDS.sub(lambda m:str(int(m[1])*1000+int(m[2] or 0)*100+int(m[3] or 0)),text)
+    text=JO_EOK.sub(lambda m:f"{int(m[1].replace(',',''))*10000+int(m[2].replace(',',''))}억",text)
+    return JO_ONLY.sub(lambda m:f"{Decimal(m[1].replace(',',''))*10000:.3f}".rstrip("0").rstrip(".")+"억",text)
+
 STOP={"공급","납품","계약","체결","관련","사업","프로젝트","건","경우","위한","시설","기자","의","전력","판매"}
 
 def exact_contract_evidence(filing, monitor):
@@ -69,7 +79,7 @@ def similar_amount_in_headline(text,official_won):
     if not isinstance(official_won,int) or not isinstance(text,str):
         return False
     target=Decimal(official_won)/Decimal(100_000_000)
-    for m in NUMBER.finditer(text):
+    for m in NUMBER.finditer(_plain_eok(text)):
         try:
             value=Decimal((m.group(1) or "").replace(",","")+
                     ("."+(m.group(2)) if m.group(2) else ""))

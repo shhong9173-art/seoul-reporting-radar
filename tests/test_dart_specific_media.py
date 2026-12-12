@@ -45,6 +45,17 @@ class PrecisionMediaTests(unittest.TestCase):
             "대한전선, 북미 초고압 케이블 공급계약 1168억1090만원"))
         self.assertFalse(e["sameContractMediaFulltextVerified"])
 
+    def test_headline_amount_in_korean_thousands_or_jo_matches(self):
+        # 12-13: '1천168억'·'1조2천억'을 852억·못 읽음으로 봐 이미 보도된 계약을 놓쳤다
+        e=d.exact_contract_evidence(official(),monitor(official()))
+        self.assertTrue(d.likely_same_contract_indexed(e,
+            "대한전선, 북미 초고압 케이블 납품 1천168억원 규모"))
+        self.assertTrue(d.similar_amount_in_headline("1조2천억원 수주",1_200_000_000_000))
+        self.assertTrue(d.similar_amount_in_headline("1.2조원 수주",1_200_000_000_000))
+        self.assertTrue(d.similar_amount_in_headline("1조2,000억원 수주",1_200_000_000_000))
+        self.assertFalse(d.similar_amount_in_headline("1조5천억원 수주",1_200_000_000_000))
+        self.assertFalse(d.similar_amount_in_headline("2천억원 수주",1_200_000_000_000))
+
     def test_two_similar_but_unrelated_contracts_do_not_match(self):
         e=d.exact_contract_evidence(official(),monitor(official()))
         for article in (
