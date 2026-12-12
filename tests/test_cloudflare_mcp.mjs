@@ -2685,6 +2685,18 @@ test('relay fetches only fixed trade-remedy hosts, only with the bearer token', 
   assert.equal(down.status, 504);
 });
 
+test('신용평가 내역(12-13): 원문을 못 받은 회사는 \'표 없음\'에 넣지 않는다(태광산업 DART 014 파일 없음)', () => {
+  const h = { checks: [{ source: '원문', status: 'partial', failed: ['태광산업(DART 014 파일 없음)'] }],
+    companies: {
+      LS: { report: '반기보고서 (2026.06)', url: 'https://x', rows: [{}], latest: { 회사채: { 한신평: { grade: 'A+', outlook: '' } } }, changes: [] },
+      태광산업: { note: '표 없음' },
+      영풍: { noTable: ['20260814000009'], note: '표 없음' } } };
+  const out = historyLines(h, { nowMs: Date.parse('2026-12-12T15:00:00Z') }).join('\n');
+  assert.match(out, /미확인\(0건 아님\): 원문 .*태광산업\(DART 014 파일 없음\)/);
+  assert.match(out, /표 없음\(최근 반기·사업보고서 — 등급이 없는 회사일 수 있음\): 영풍$/m);
+  assert.doesNotMatch(out, /등급이 없는 회사일 수 있음\): .*태광산업/);
+});
+
 test('radar_today merges the private watches, ranks new items and lists failed or stale watches first', async () => {
   const opts = PRIVATE();
   const env = opts.env;

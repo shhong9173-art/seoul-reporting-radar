@@ -122,7 +122,10 @@ export function historyLines(h, { q = '', limit = 40, nowMs = Date.now() } = {})
   if (stated.length) out.push(`신용평가 받은 내역 없음(보고서 원문에 명시): ${stated.join('·')}`);
   const unread = cs.filter(([, x]) => !(x.rows ?? []).length && x.unparsed !== undefined).map(([c, x]) => `${c} ${x.url ?? ''}`.trim());
   if (unread.length) out.push(`표는 있는데 줄을 못 읽음(0건 아님 — 원문 확인): ${unread.slice(0, 8).join(' · ')}`);
-  const none = cs.filter(([, x]) => !(x.rows ?? []).length && x.unparsed === undefined && !x.noneStated).map(([c]) => c);
+  // 12-13 화면: 태광산업이 머리줄 '미확인 … 태광산업(DART 014 파일 없음)'과 '표 없음 — 등급이 없는 회사일 수 있음'에 함께 떴다.
+  // 원문을 못 받은 회사는 표가 없다고 말할 수 없다 — 미확인(머리줄)에만 둔다
+  const unfetched = new Set(bad.flatMap((c) => c.failed).map((f) => String(f).replace(/\(.*$/, '').trim()));
+  const none = cs.filter(([c, x]) => !(x.rows ?? []).length && x.unparsed === undefined && !x.noneStated && !unfetched.has(c)).map(([c]) => c);
   if (none.length) out.push(`표 없음(최근 반기·사업보고서 — 등급이 없는 회사일 수 있음): ${none.slice(0, 12).join('·')}`);
   return out;
 }
