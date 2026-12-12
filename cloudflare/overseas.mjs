@@ -897,8 +897,10 @@ export function ukNoticeSection(doc, q = '', limit = 6, ctx = null) {
     out.push(`- ${n.tier}${n.isNew ? ' [신규]' : n.baseline ? ' [기준선]' : ''} · 게시 ${n.published || '날짜 없음'} · ${n.kind}${n.number ? ` · 고시 ${n.number}` : ''} · 「${n.title}」`);
     if ((n.rates ?? []).length) out.push(`   업체별 세율(본문 표): ${n.rates.map((r) => `${r.name} ${Number(r.rate).toFixed(2)}%${r.code ? `(${r.code})` : ''}`).join(' · ')}`);
     if ((n.companies ?? []).length) out.push(`   출입처: ${n.companies.join('·')}`);
-    const rng = (r) => (r ? (r[0] === r[1] ? `${Number(r[0]).toFixed(2)}%` : `${Number(r[0]).toFixed(2)}~${Number(r[1]).toFixed(2)}%`) : '?');
-    if (n.recRange || n.verdict) out.push(`   TRA 권고 ${rng(n.recRange)} → 국무장관 확정 ${rng(n.finalRange)}${n.verdict ? `(${n.verdict})` : ''}`);
+    const rng = (r) => (r ? (r[0] === r[1] ? `${Number(r[0]).toFixed(2)}%` : `${Number(r[0]).toFixed(2)}~${Number(r[1]).toFixed(2)}%`) : '세율 숫자 없음');
+    // 12-13: 잠정 조치 권고 거부 고시(2026/17)처럼 본문에 세율이 없으면 'TRA 권고 ? → 국무장관 확정 ?'이 아니라 결정만 적는다
+    if (!n.recRange && !n.finalRange && n.verdict) out.push(`   국무장관 결정: ${n.verdict} — 이 고시 본문에 권고·확정 세율 숫자 없음(아래 대목)`);
+    else if (n.recRange || n.verdict) out.push(`   TRA 권고 ${rng(n.recRange)} → 국무장관 확정 ${rng(n.finalRange)}${n.verdict ? `(${n.verdict})` : ''}`);
     if ((n.recommendation ?? []).length) out.push(`   권고 대목: "${n.recommendation[0]}"`);
     if ((n.decision ?? []).length) out.push(`   결정 대목: "${n.decision[0]}"`);
     if ((n.term ?? []).length) out.push(`   기간 대목: ${n.term.map((t) => `"${t}"`).join(' / ')}`);
