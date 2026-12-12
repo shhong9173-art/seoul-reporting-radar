@@ -5960,6 +5960,33 @@ test('USTR 의견서 속 한국 오래됨(11-30): 토 09:20 결과가 월 저녁
   assert.match(await top('2026-11-30T21:00:00+09:00'), /- USTR 의견서 속 한국: ⚠ \d+시간 전 결과/);  // 월 07:20 실패 뒤 저녁
 });
 
+test('타사 공시 속 출입처·주총 이사 후보·NBIM 칸(12-13): limit보다 많으면 남은 수', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const ymd = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const day = (d) => new Date(Date.now() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const post = (feed, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  await post('dart-counterparty', { schema: 'dart_counterparty/v1', generatedAt: now, checks: [{ source: 'OpenDART', status: 'ok', returned: 5 }], events: [],
+    items: [1, 2, 3, 4, 5].map((i) => ({ id: `cp:${i}`, tier: 'B', date: ymd.replace(/-/g, ''), filer: `타사${i}`, report: '단일판매ㆍ공급계약체결', company: '현대제철', role: '계약상대', context: `현대제철 공급 ${i}`, url: `https://dart.fss.or.kr/cp${i}` })) });
+  const cp = (await call('kr_signals', { section: 'counterparty', limit: 2 }, opts)).text;
+  assert.match(cp, /… 남은 3건\(limit을 늘리거나 company로 좁히기\)/);
+  assert.doesNotMatch((await call('kr_signals', { section: 'counterparty', limit: 5 }, opts)).text, /남은 \d+건/);
+  const flag = { kind: '법정 한도: 재직 6년 초과 가능', tier: 'B', text: '재직 7년' };
+  await post('kr-exec-check', { schema: 'kr_exec_check/v1', generatedAt: now, status: 'complete', checks: [], counts: {}, people: [], events: [], rules: [],
+    candidates: [1, 2, 3, 4].map((i) => ({ company: '기아', name: `후보${i}`, reg: '사외이사', report: '주주총회소집공고', flags: [flag] })) });
+  const ex = (await call('kr_signals', { section: 'exec', limit: 2 }, opts)).text;
+  assert.match(ex, /\[주총 이사 후보 점검\] 후보 4명 · 표시 4명[\s\S]*… 남은 후보 2명\(company 낱말로 좁히기\)/);
+  assert.doesNotMatch((await call('kr_signals', { section: 'exec', limit: 4 }, opts)).text, /남은 후보/);
+  const meetings = [1, 2, 3, 4, 5].map((i) => ({ id: `m${i}`, beat: '고려아연', related: false, company: 'Korea Zinc Co., Ltd.', date: day(-i), type: 'Annual', items: 3, against: 1, soft: 0, ahead: false, tier: 'B',
+    contrary: [{ no: '1', text: 'Elect Director', proponent: 'Management', mgmt: 'For', vote: 'Against', why: '' }], firstSeen: now, readAt: now, sig: '3:1:0' }));
+  await post('nbim-votes', { schema: 'nbim_votes/v1', generatedAt: now, status: 'ok', checks: [{ source: 'NBIM 의결권 API', status: 'ok', companies: 34, found: 31 }], companies: [], meetings, events: [], rules: [] });
+  await post('kr-signals', { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [], npsVotes: [], decisions: [], prices: [], events: [] });
+  const nb = (await call('kr_signals', { section: 'nps', limit: 2 }, opts)).text;
+  assert.match(nb, /… 남은 주총 3건\(limit을 늘리거나 company로 좁히기\)/);
+  assert.doesNotMatch((await call('kr_signals', { section: 'nps', limit: 5 }, opts)).text, /남은 주총/);
+});
+
 test('평일 네 번 도는 감시 오래됨(11-30): 타사 공시 속 출입처 금 10:50 결과가 월 저녁까지 그대로면(평일 30시간) 표시', async () => {
   const opts = PRIVATE();
   const fri = '2026-11-27T10:50:00+09:00';
