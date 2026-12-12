@@ -258,7 +258,7 @@ class Tsbs(unittest.TestCase):
         self.assertEqual(f.classify({**x, "units": 886})[0], "B")     # 제조사 통신은 등급을 올리지 않는다(11-09 기자: 美 캠페인 유형 약함)
 
     def test_service_campaign_on_unsampled_middle_year_is_matched(self):
-        # 12-13: 생산 2019~2022 공지는 리콜 조회용 연식(처음·가운데·끝)만으로 통신을 걸러 2020년형 통신을 놓쳤다
+        # 12-13: 생산 2019~2022 공지는 리콜 조회용 연식(처음·가운데·끝)만으로 통신을 걸러 2020년형 통신을 놓칠 수 있었다
         x = dict(PALISADE)
         tsb = {"id": "PB20", "campaign": "PB20", "doc": "20-01-001H TSB", "kindName": "보증 프로그램·캠페인", "mfrDate": "2026-06-01",
                "models": [{"model": "PALISADE", "years": ["2020"]}], "components": ["SERVICE BRAKES"],
