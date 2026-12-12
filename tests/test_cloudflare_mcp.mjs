@@ -8540,7 +8540,7 @@ test('GitHub 연속 실패(11-24 Auto Desk 19회): 남긴 8번이 전부 실패�
   assert.match(today, /^- ⚠ GitHub 실행 8회 이상 연속 실패: Auto Desk News Update\(auto-desk\.yml\) · 마지막 실패 11-24 10:50 KST · 마지막 성공 11-24 04:30 KST/m);
   const fetch = fakeFetch();
   const h = (await call('radar_health', {}, { ...opts, fetch, now })).text;
-  assert.match(h.split('\n')[0], / · \[기자 전용\] GitHub 연속 실패 1개$/);
+  assert.match(h.split('\n')[0], / · \[기자 전용\] GitHub 연속 실패 1개( · \[기자 전용\] 감시 확인할 곳 \d+곳)?$/);
   assert.match(h, /\n\[기자 전용\] ⚠ GitHub 실행 8회 이상 연속 실패: Auto Desk News Update/);
   // 11-30: 저장 크기 상위(크기만) — 기자 전용
   assert.match(h, /\n\[기자 전용\] · 저장 크기 상위\(워커 자원 한도 점검용\): [a-z0-9_-]+ \d+\.\dM자[^\n]* · 전체 \d+개 \d+\.\dM자$/m);
@@ -8553,7 +8553,7 @@ test('GitHub 연속 실패(11-24 Auto Desk 19회): 남긴 8번이 전부 실패�
   await runSchedule(opts.env, new Date('2026-11-24T02:30:00Z'), { fetch: async (url) => (url.includes('/actions/runs?')
     ? Response.json({ workflow_runs: [...list, run(200, '2026-11-24T02:10:00Z', 'success')] }) : new Response(null, { status: 204 })) });
   const fixed = (await call('radar_health', {}, { ...opts, fetch, now: new Date('2026-11-24T02:35:00Z') })).text;
-  assert.match(fixed.split('\n')[0], /문제 \d+곳$/);
+  assert.match(fixed.split('\n')[0], /문제 \d+곳( · \[기자 전용\] 감시 확인할 곳 \d+곳)?$/);   // GitHub 줄만 빠짐
   assert.doesNotMatch(fixed, /GitHub/);
 });
 
@@ -8568,6 +8568,10 @@ test('radar_health(기자 전용): 감시 수집 상태도 싣는다(11-29 Clean
   assert.match(h, /\n\[기자 전용\] 감시 \d+곳 수집 상태: 확인할 곳 \d+곳\(radar_today 맨 위와 같음 — 실패·오래됨은 0건이 아니라 미확인\)\n/);
   assert.match(h, /\n\[기자 전용\] ⚠ 굴뚝 측정\(공장 가동 신호\): 일부 실패 1건\(굴뚝 자동측정\(CleanSYS\)\)/);
   assert.equal(h.split('\n')[2].startsWith('[기자 전용] 감시'), true);   // 첫 줄·규칙 바로 아래
+  // 12-12: 첫 줄에도 감시 확인할 곳 수 — '문제 0곳'만 보이던 것(공개 원천 수는 그대로 따로)
+  const warnN = h.match(/수집 상태: 확인할 곳 (\d+)곳/)[1];
+  assert.match(h.split('\n')[0], new RegExp(`^원천 상태 · [^\n]* · 문제 \\d+곳[^\n]* · \\[기자 전용\\] 감시 확인할 곳 ${warnN}곳$`));
+  assert.doesNotMatch((await call('radar_health', {}, { fetch, now })).text.split('\n')[0], /감시 확인할 곳/);
   assert.doesNotMatch((await call('radar_health', {}, { fetch, now })).text, /감시 \d+곳 수집 상태|CleanSYS/);   // 공개 연결에는 없음
 });
 

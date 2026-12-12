@@ -156,6 +156,9 @@ export async function health(ctx) {
     // 12-01: '· '로 시작하는 줄은 고장이 아닌 안내(읽기 대기만) — 확인할 곳으로 세지 않는다
     const warn = wh.lines.filter((x) => !x.startsWith('· '));
     const note = wh.lines.filter((x) => x.startsWith('· '));
+    // 12-12: 첫 줄이 '문제 0곳 · GitHub 연속 실패 2개'인데 바로 아래 감시 확인할 곳은 8곳이었다 — 첫 줄 문제 수는 공개 원천만 센다.
+    // 첫 줄만 읽어도 기자 전용 감시 실패가 보이게 따로 센다(합치지 않음 — 공개 연결의 '문제 N곳'과 뜻을 같게)
+    if (warn.length) out[0] += ` · [기자 전용] 감시 확인할 곳 ${warn.length}곳`;
     out.splice(2, 0, `[기자 전용] 감시${wh.total ? ` ${wh.total}곳` : ''} 수집 상태: ${warn.length ? `확인할 곳 ${warn.length}곳(radar_today 맨 위와 같음 — 실패·오래됨은 0건이 아니라 미확인)` : '이상 없음'}`,
       ...warn.map((x) => `[기자 전용] ⚠ ${x.replace(/^- /, '')}`), ...note.map((x) => `[기자 전용] ${x}`));
     const slot = lastBrowserSlot(ctx.now.getTime());
