@@ -8,7 +8,7 @@ import { kstMD, maintenanceMemo } from './stack_memo.mjs';
 import { clampInt, hasQuery, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { lastBrowserSlot } from './local_browser.mjs';
 import { AHEAD_NOTE, aheadLine, euMergerPhase1, euProceedingLines, foreignAhead } from './ahead.mjs';
-import { foreignGloss } from './gloss.mjs';
+import { foreignGloss, lineText } from './gloss.mjs';
 import { alertBeforeArticle, companiesIn, loadLedger } from './handled.mjs';
 
 const missing = (what, when) => textResult(`${what} 결과가 아직 없음 — GitHub Secrets의 MCP_ACCESS_TOKEN 설정과 다음 정기 실행(${when})을 확인. 0건이 아니라 미확인.`, true);
@@ -1444,7 +1444,7 @@ export async function tradeRemedies(ctx, args) {
     if (off.length) out.push(`감시 안 함: ${off.map((p) => `${p.label}(${p.error})`).join(', ')}`);
     for (const e of ev.slice(0, limit)) {
       out.push(`- ${String(e.detectedAt).slice(0, 16)} · ${e.country} · ${e.label}`);
-      out.push(`   잡힌 사실: ${e.text}`);
+      out.push(`   잡힌 사실: ${lineText(e)}`);
       if (foreignGloss(e.pageId, e.text)) out.push(`   ${foreignGloss(e.pageId, e.text)}`);
       if (doc.dgtrCases?.[e.url]) out.push(`   사건 페이지: ${dgtrCaseNote(doc.dgtrCases[e.url], true).replace(/^DGTR 사건 페이지: /, '')}`);
       const docNote = dgtrDocNote(doc.dgtrCases?.[e.url], true);
