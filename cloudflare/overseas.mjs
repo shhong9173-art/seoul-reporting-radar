@@ -2863,7 +2863,10 @@ async function energySection(ctx, q, days, limit) {
     || String(b.held ?? b.posted ?? '').localeCompare(String(a.held ?? a.posted ?? '')));
   const minor = all.length - rows.length;
   const checks = doc.checks ?? [];
+  // 12-12: 저장된 결과 뒤 GitHub 실행 실패를 구역 머리에(radar_today에만 실패 줄이 있었다)
+  const runNote = await runFailNote(ctx, 'kr-energy.yml', doc.generatedAt);
   const out = [`\n[전기위원회·원안위 · 최근 ${days}일] 출입처·주요 ${rows.length}건${minor ? ` · 기타 ${minor}건(company 낱말로 보기)` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `원천: ${checks.map((c) => `${c.source} ${c.status}${c.error ? `(${c.error})` : c.note ? `(${c.note})` : ''}`).join(' · ')}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
@@ -2945,7 +2948,9 @@ async function reportNotesSection(ctx, q, days, limit) {
   const omitted = comps.filter(([, v]) => (v.omitted ?? []).length).map(([n, v]) => `${n}(${secNames(v.omitted)})`);
   const nobase = comps.filter(([, v]) => (v.nobase ?? []).length).map(([n, v]) => `${n}(${secNames(v.nobase)})`);
   const missing = comps.filter(([, v]) => (v.missing ?? []).length).map(([n, v]) => `${n}(${secNames(v.missing)})`);
+  const runNote = await runFailNote(ctx, 'kr-report-notes.yml', doc.generatedAt);
   const out = [`\n[정기보고서 숨은 대목 · ${doc.period?.label ?? '?'} 보고서 ← 앞 보고서 · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] 새 줄이 있는 대목 ${rows.length}건`,
+    ...(runNote ? [runNote] : []),
     `원천: OpenDART 정기보고서 원문 · 읽음 ${s.read ?? comps.length}/${s.companies ?? '?'}곳${notFiled.length ? ` · 미제출 ${notFiled.length}곳(${notFiled.slice(0, 12).join('·')}${notFiled.length > 12 ? ' …' : ''}) — 0건이 아니라 아직 안 냄` : ''}`
       + `${waiting.length ? ` · 원문 대기 ${waiting.length}곳(${waiting.slice(0, 8).join('·')}) — 다음 실행` : ''}`
       + `${bad.length ? ` · 실패 ${bad.length}곳(${bad.slice(0, 4).map((k) => `${k.source} ${k.error ?? ''}`.trim()).join(', ')}) — 미확인` : ''}`,
@@ -2995,7 +3000,9 @@ async function execSection(ctx, q, days, limit, showAll = false) {
   const failed = checks.filter((k) => k.status === 'failed');
   const waiting = checks.filter((k) => k.status === 'waiting').map((k) => k.source);
   const apiOnly = checks.filter((k) => /^API 줄만/.test(k.coverage ?? '') || /^API 줄만/.test(k.baseCoverage ?? '')).map((k) => k.source);
+  const runNote = await runFailNote(ctx, 'kr-exec.yml', doc.generatedAt);
   const out = [`\n[임원 명단 변화 · ${p.label ?? '?'} ← ${p.base?.label ?? '?'} · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] ${tally}${!showAll && !q && all.some((e) => e.tier === 'C') ? '(C는 show_all=true 또는 company 낱말로)' : ''}`,
+    ...(runNote ? [runNote] : []),
     `원천: OpenDART 정기보고서 임원 현황 · 제출 ${c.filed ?? '?'}/${c.companies ?? '?'}곳 · 마감 ${p.deadline ?? '?'}${notFiled.length ? ` · 미제출 ${notFiled.length}곳(${notFiled.slice(0, 10).join('·')}${notFiled.length > 10 ? ' …' : ''})` : ''}`
       + `${failed.length ? ` · 실패 ${failed.length}곳(${failed.slice(0, 4).map((k) => `${k.source} ${k.error ?? ''}`.trim()).join(', ')}) — 미확인` : ''}${waiting.length ? ` · 원문 대기 ${waiting.length}곳(다음 실행)` : ''}`,
     ...(apiOnly.length ? [`범위: ${apiOnly.join('·')}는 원문 표를 못 읽어 API 줄(등기임원)만 비교 — 미등기 임원 변화는 미확인`] : []),
@@ -3255,7 +3262,9 @@ export async function krSignals(ctx, args) {
   const limit = clampInt(args.limit, 1, 60, 15);
   const checks = doc.checks ?? [];
   const bad = checks.filter((c) => c.status !== 'ok');
+  const runNote = await runFailNote(ctx, 'kr-signals.yml', doc.generatedAt);
   const out = [`국내 신호(공정위 의결서·심의안건·보도자료·한전 전자입찰·나라장터 낙찰·계약·국민연금 의결권·부처 보도자료·원자재 가격) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `질의 ${checks.length - bad.length}/${checks.length} 정상${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.source}(${c.error ?? c.status}${c.pending ? `, 전문 대기 ${c.pending}건` : ''})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   if (!section || section === 'ftc') {

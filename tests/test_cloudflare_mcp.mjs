@@ -7452,6 +7452,33 @@ test('kr insolvency: a beat-industry manufacturer entering court proceedings is 
   assert.deepEqual(dueAt(new Date('2026-10-29T08:20:00Z')), ['kr-insolvency.yml']);  // Thu 17:20 KST
 });
 
+test('kr_signals 머리·전기위원회·임원 명단·정기보고서 구역(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('kr-signals', { schema: 'kr_signals/v1', generatedAt: '2026-12-11T18:00:00+09:00', checks: [{ source: '공정위 의결서', status: 'ok' }], ftc: [], prices: [], kepco: [], events: [] });
+  await post('kr-energy', { schema: 'kr_energy/v1', generatedAt: '2026-12-12T18:10:00+09:00', status: 'complete', rules: [], checks: [{ source: '전기위원회 개최결과', status: 'ok', returned: 11 }], items: [] });
+  await post('kr-exec', { schema: 'kr_exec/v1', generatedAt: '2026-12-10T07:00:00+09:00', status: 'complete', season: 'mid',
+    period: { year: 2026, report: '11014', label: '2026년 3분기(9-30 기준)', base: { year: 2026, report: '11012', label: '2026년 반기(6-30 기준)' }, deadline: '2026-11-14' },
+    checks: [], counts: { companies: 0, filed: 0 }, seen: {}, rosters: {}, events: [], rules: [] });
+  await post('kr-report-notes', { schema: 'kr_report_notes/v1', generatedAt: '2026-12-12T07:00:00+09:00', status: 'complete', period: { year: 2026, report: '11014', label: '2026년 3분기(9-30 기준)' },
+    checks: [], companies: {}, summary: { companies: 0, read: 0 }, events: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => Promise.all(['ftc', 'energy', 'exec', 'report'].map(async (section) => (await call('kr_signals', { section }, now)).text));
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'kr-signals.yml', '2026-12-11T09:00:00Z', 'success'), run(2, 'kr-signals.yml', '2026-12-12T00:00:00Z', 'failure'), run(3, 'kr-signals.yml', '2026-12-12T09:00:00Z', 'failure'),
+    run(4, 'kr-energy.yml', '2026-12-12T09:10:00Z', 'success'),
+    run(5, 'kr-exec.yml', '2026-12-09T22:00:00Z', 'success'), run(6, 'kr-exec.yml', '2026-12-11T22:00:00Z', 'failure'),
+    run(7, 'kr-report-notes.yml', '2026-12-11T22:00:00Z', 'success'), run(8, 'kr-report-notes.yml', '2026-12-12T03:00:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [sig, energy, exec, report] = await texts();
+  assert.match(sig, /^국내 신호\([^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-12 18:00 KST\) — 아래는 12-11 18:00 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n질의 /);
+  assert.match(exec, /\[임원 명단 변화 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 07:00 KST\) — 아래는 12-10 07:00 결과[^\n]*\n원천: OpenDART/);
+  assert.match(report, /\[정기보고서 숨은 대목 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 12:00 KST\)[^\n]*\n원천: OpenDART 정기보고서 원문/);
+  assert.match(energy, /\[전기위원회·원안위 · /);
+  assert.doesNotMatch(energy, /이 결과 뒤 GitHub 실행/);   // 결과 뒤 실패 없음
+});
+
 test('kr energy: beat-group power permits and nuclear agenda results show in radar_today and kr_signals', async () => {
   const opts = PRIVATE();
   const env = opts.env;
