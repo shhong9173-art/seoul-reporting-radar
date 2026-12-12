@@ -199,7 +199,11 @@ def ratio_forms(prior, current):
 
 # ---------- candidates ----------
 
-def terms_from(text, company):
+def terms_from_all(text, company):
+    return terms_from(text, company, cap=None)
+
+
+def terms_from(text, company, cap=4):
     t = html.unescape(str(text or ""))
     # 긴 이름부터 지운다: '한국타이어'를 먼저 지우면 '한국타이어앤테크놀로지'에서 '앤테크놀로지'가 낱말로 남는다
     for a in sorted(set(aliases(company) + [company] + list(LEGAL)), key=len, reverse=True):
@@ -222,7 +226,7 @@ def terms_from(text, company):
             words.append(w)
     # Korean words first: Korean headlines rarely use plant codes (HMTR) or acronyms alone.
     words.sort(key=lambda w: 0 if re.search(r"[가-힣]", w) else 1)
-    return words[:4]
+    return words[:cap] if cap else words
 
 
 def news_terms(terms):
@@ -237,6 +241,31 @@ def news_terms(terms):
         else:
             out.append(t)
     return list(dict.fromkeys(out)), alts
+
+
+# 12-12 운영: 특허 제목의 일반 낱말('차량 제어 시스템 및 이를 이용하는 차량 제어 방법' → "기아 차량", '차량 도어용 힌지 모듈' →
+# "기아 차량 도어용")로 찾아 PBV 기술 공개·대통령 표창 기사가 '관련 보도 있음' 근거가 됐다. 특허 공통 낱말은 빼고 '…용'은 떼어
+# 기술 낱말(음극재·힌지·복사 냉각)로 찾고, 그 낱말이 기사에 있어야 근거로 친다. 기술 낱말이 없는 특허는 낱말 없는 단서처럼 심사하지 않는다.
+PATENT_GENERIC = {"차량", "자동차", "장치", "방법", "시스템", "모듈", "제어", "제어방법", "제조방법", "이용", "이용하는", "포함", "포함하는",
+                  "이를", "이의", "위한", "구비", "구비한", "구조", "기술", "어셈블리", "유닛", "부재", "부품", "모빌리티", "차량용",
+                  "그의", "그를", "갖는", "가지는", "따른", "기반", "기반한", "적용", "적용한", "사용", "사용하는", "제공", "제공하는",
+                  "운용", "작동", "동작", "관리", "판단", "결정", "생성", "처리", "수행", "프로그램", "기록매체", "매체", "서버", "단말"}
+
+
+def patent_terms(text, company):
+    t = re.sub(r"\b및\b", " ", str(text or ""))
+    out, head, after_use = [], [], False
+    for w in terms_from_all(t, company):
+        use = len(w) >= 3 and w.endswith("용") and bool(re.search(r"[가-힣]", w))
+        w = w[:-1] if use else w
+        w = re.sub(r"(?:하는|되는|된|한)$", "", w) if len(w) >= 4 else w
+        if len(w) < 2 or w in PATENT_GENERIC or w in out:
+            after_use = after_use or use
+            continue
+        (head if after_use and not head else out).append(w)
+        after_use = use
+    # '…용 X'의 X가 발명 자체다(이차전지용 음극재 → 음극재) — 질의 앞·필수 낱말로
+    return (head + out)[:4]
 
 
 def from_clue(x):
@@ -276,13 +305,14 @@ def from_clue(x):
         body = title[:m.start()]
     else:
         body, ratios = title, set()
-    terms, alts = news_terms(terms_from(body, company))
+    patent = bool(PATENT_SOURCES.search(str(x.get("source") or "")))
+    terms, alts = news_terms(patent_terms(body, company) if patent else terms_from(body, company))
     if not terms and dart and CONTRACT_FORM.search(title):
         return body_pending(x, company, title)
-    patent = bool(PATENT_SOURCES.search(str(x.get("source") or "")))
     return {"id": f"clue:{x.get('id')}", "kind": "특허" if patent else "단서", "team": x.get("team"), "company": company,
             "title": title, "url": x.get("url"), "published": x.get("published"), "source": x.get("source"),
             "tier": x.get("tier"), "terms": terms, "alts": alts, "unit": unit, "numbers": sorted(nums), "ratios": sorted(ratios),
+            **({"must": terms[:1]} if patent and terms else {}),
             "note": "특허 공개는 그 자체로 단독이 아니다 — 사업화·생산·수주 연결 확인 필요" if patent else None,
             "strength": 0.5 if patent else (3 if x.get("tier") == "취재 단서·단독 미확정" else 1)}
 

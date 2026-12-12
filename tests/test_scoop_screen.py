@@ -649,6 +649,24 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.from_clue({**clue, "note": None})["numbers"], [])
         self.assertEqual(s.from_clue({**clue, "source": "DART"})["title"], "SK이노베이션 · 해외판매")
 
+    def test_patent_is_searched_by_its_technical_word_not_generic_words_12_12(self):
+        # 12-12 운영: 특허 제목의 일반 낱말("기아 차량", "기아 차량 도어용")로 찾아 PBV 기술 공개·대통령 표창 기사가 '관련 보도 있음' 근거가 됐다
+        base = {"team": "특허", "published": "2026-12-09", "source": "KIPRIS 공개특허", "companies": ["기아"], "tier": "공개 원자료 추적",
+                "url": "https://doi.org/10.8080/1020260174333"}
+        hinge = s.from_clue({**base, "id": "p1", "title": "차량 도어용 힌지 모듈 및 이를 포함하는 차량 (기아, 현대자동차)"})
+        self.assertEqual((hinge["terms"], hinge["must"]), (["힌지", "도어"], ["힌지"]))
+        self.assertEqual(s.queries(hinge)[:2], ["기아 힌지", "기아 힌지 도어"])
+        anode = s.from_clue({**base, "id": "p2", "title": "이차전지용 음극재 및 이의 제조방법 (기아, 현대자동차)"})
+        self.assertEqual(anode["terms"][:2], ["음극재", "이차전지"])
+        # 기술 낱말이 없는 특허는 심사하지 않는다(낱말 없는 단서와 같음)
+        self.assertEqual(s.from_clue({**base, "id": "p3", "title": "차량 제어 시스템 및 이를 이용하는 차량 제어 방법 (기아, 현대자동차)"})["terms"], [])
+        ch = lambda *items: channels([{"title": t, "text": d, "date": "2026-12-09", "url": f"https://n/{i}"} for i, (t, d) in enumerate(items)])
+        now = dt.datetime(2026, 12, 12, 8, 0, tzinfo=KST)
+        self.assertNotEqual(s.judge(hinge, ch(("현대차·기아, 코리아 테크 페스티벌서 PBV 핵심 기술 공개", "차량 도어 모듈 등")), now=now)[0], "관련 보도 있음")
+        self.assertEqual(s.judge(hinge, ch(("기아, 차량 도어 힌지 신기술 특허", "도어 힌지 모듈")), now=now)[0], "관련 보도 있음")
+        # 기술 낱말이 있는 특허 단서(10-12 고정자 냉각 장치)는 지금처럼
+        self.assertEqual(s.from_clue({**base, "id": "p4", "title": "고정자 냉각 장치 (기아, 현대자동차)"})["terms"], ["고정자", "냉각"])
+
     def test_domestic_recall_is_searched_by_model_strictly(self):
         # 10-31 운영 단서(clues.json 384a5fb21a248f1e) + 공지 줄(scoop.json details)
         clue = {"id": "384a5fb21a248f1e", "team": "자동차", "published": "2026-10-30", "source": "자동차리콜센터(국토교통부·자동차안전연구원)",
