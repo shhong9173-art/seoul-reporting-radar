@@ -1719,6 +1719,18 @@ test('kr_official stacks: plants with stopped stacks first, events, young sites 
   assert.match(a, /광양제철소 배출구 40번 질소산화물 측정값 70\.5이 배출허용기준 50을 넘음/);
 });
 
+test('radar_today A 머리 보도 대조 수(12-13): 단독 후보 심사 줄의 심사 대조 결과도 센다', async () => {
+  const env = PRIVATE().env;
+  const iso = (h) => new Date(Date.now() - h * 3600000).toISOString();
+  const post = (feed, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  await post('scoop-screen', { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: [
+    { id: 'clue:n1', kind: '단서', company: '기아', title: '기아 · 신규시설투자등', verdict: '미보도 후보', published: iso(3).slice(0, 10), firstSeen: iso(2) },
+    { id: 'clue:n2', kind: '단서', company: '포스코', title: '포스코 · 타인에대한담보제공결정', verdict: '미보도 후보', published: iso(3).slice(0, 10), firstSeen: iso(2) }] });
+  await post('radar-check', { schema: 'radar_check/v1', generatedAt: iso(1), items: [] });
+  const a = (await call('radar_today', {}, { path: `/mcp/${TOKEN}`, env })).text.split('[A · ')[1].split('[B · ')[0];
+  assert.match(a, /\(보도 대조 자동 [^)]*?: 미보도 후보 2 · 관련 보도 있음 0 · 미확인 0 · 대조 안 함 0/);
+});
+
 test('radar_today: scoop candidates count as new only when first screened inside the window', async () => {
   const env = PRIVATE().env;
   const now = Date.now();

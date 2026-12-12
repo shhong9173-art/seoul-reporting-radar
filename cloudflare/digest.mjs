@@ -3419,7 +3419,9 @@ export async function radarTodayText(ctx, args) {
     if (t === 'C') left = shown('C');
     add(`\n[${t} · ${title}] ${rows.length}건`);
     if (press && !press.broken && rows.length) {
-      const n = (v) => rows.filter((x) => checked.get(String(x.id))?.verdict === v).length;
+      // 12-13: 단독 후보 심사 줄은 자동 대조(radar-check) 대상이 아니고 심사 자체의 보도 대조 결과를 갖는다 — 그 결과도 센다
+      // (12-13 00:23 화면: A 머리 '미보도 후보 0'인데 아래 단독 후보 심사 3줄이 모두 「보도 대조 '미보도 후보'」)
+      const n = (v) => rows.filter((x) => (checked.get(String(x.id))?.verdict ?? (x.watch === WATCHES[0].label ? x.verdict : undefined)) === v).length;
       const none = rows.filter((x) => x.watch !== WATCHES[0].label && !checked.has(String(x.id))).length;
       add(`(보도 대조 자동 ${kstStamp(press.generatedAt)}: 미보도 후보 ${n('미보도 후보')} · 관련 보도 있음 ${n('관련 보도 있음') + n('같은 수치 선행')} · 미확인 ${n('미확인')} · 대조 안 함 ${none} — 미보도 후보부터)`);
     }
