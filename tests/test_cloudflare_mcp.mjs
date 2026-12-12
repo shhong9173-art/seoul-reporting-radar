@@ -8657,6 +8657,23 @@ test('보기 도구의 목록 밖 인자(11-23): kr_signals section=\'notes\'가
   assert.equal(enumMismatch({ properties: { section: { type: 'string', enum: ['a'] } } }, { section: '' }), null);   // 빈 값은 기본 화면
 });
 
+test('보기 도구의 없는 인자(12-12): kr_official q=\'여수\'는 조용히 버려져 전체 화면이 여수로 좁힌 결과처럼 보였다 — 맨 앞에 밝힌다', async () => {
+  const opts = PRIVATE();
+  const r = await call('kr_signals', { section: 'report', q: '여수' }, opts);
+  assert.match(r.text, /^\(이 도구에 없는 인자 q — 무시함\. 아래는 그 인자로 거르지 않은 결과다\. 이 도구의 좁히기 인자: section·company·days·limit\)\n/);
+  assert.doesNotMatch((await call('kr_signals', { section: 'report', company: '여수' }, opts)).text, /없는 인자/);   // 있는 인자는 그대로
+  assert.doesNotMatch((await call('kr_signals', { section: 'report', q: '' }, opts)).text, /없는 인자/);          // 빈 값은 문제 아님
+  const { argHints, narrowKeys } = await import('../cloudflare/mcp.mjs');
+  const schema = { properties: { company: { type: 'string' }, show_all: { type: 'boolean' }, limit: { type: 'integer' } } };
+  assert.deepEqual(narrowKeys(schema), ['company', 'limit']);   // 넓히는 참·거짓 인자는 빼고
+  // 2만 자 잘림 안내: 어느 도구에나 'q=·limit=·team='을 권하던 것을 그 도구의 실제 인자로
+  const cut = { content: [{ type: 'text', text: 'x\n…(응답 예산 2만 자 초과로 잘림. q=·limit=·team=으로 좁혀 다시 조회)' }] };
+  assert.equal(argHints(schema, {}, cut).content[0].text, 'x\n…(응답 예산 2만 자 초과로 잘림. company=·limit=으로 좁혀 다시 조회)');
+  const same = { content: [{ type: 'text', text: '그대로' }] };
+  assert.equal(argHints(schema, { company: 'LG' }, same), same);   // 바꿀 것 없으면 같은 객체
+  assert.equal(argHints(schema, { q: 'x' }, { content: [] }).content.length, 0);   // 글 없는 결과는 손대지 않음
+});
+
 test('local_notice_submit: the reporter computer posts browser-read 새올 rows for fixed cities, kr-local runs once an hour at most', async () => {
   const seen = [];
   const fetch = async (url, init) => { seen.push({ url, init }); return new Response(null, { status: 204 }); };
