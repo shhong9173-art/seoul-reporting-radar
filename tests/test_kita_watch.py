@@ -87,6 +87,11 @@ class Kita(unittest.TestCase):
         self.assertEqual(d["stages"][0]["link"], "https://www.federalregister.gov/documents/2026/10/08/x")
         self.assertEqual(k.beat_firms("KG Dongbu Steel / Dongkuk Coated Metal / Hyundai Steel Company, POSCO / POSCO Future M"),
                          ["KG스틸", "동국씨엠", "포스코", "현대제철"])
+        # 12-13: 한글로 적은 업체명(美 후판 상계관세 '동국제강 1.89%; 현대제철 1.39%', 강관 '현대제철·현대스틸파이프 4.20%')
+        self.assertEqual(k.beat_firms("동국제강 / 현대제철 / 기타(All-Others)"), ["동국제강", "현대제철"])
+        self.assertEqual(k.beat_firms("휴스틸 / 현대제철·현대스틸파이프 / Non-Selected"), ["현대제철"])
+        self.assertEqual(k.beat_firms("포스코 / 포스코퓨처엠 / 영풍제약 / 롯데케미칼 타이탄 / 세아제강지주"), ["세아", "포스코"])
+        self.assertEqual(k.beat_firms("기아 노선 / 금호석유화학 / 에쓰오일"), ["S-OIL", "금호석유화학"])
 
     def test_baseline_then_new_and_progress(self):
         http = Http([C_CRS, C_EAEU], DET)
