@@ -37,6 +37,17 @@ export const POLICY = {
 
 const NUMBER_RE = /\d[\d,.]*\s*(?:조원|억원|만원|조|억|만|원|달러|%|%p|배|건|대|톤|명|GW|MW|GWh|kV|개|곳)/g;
 const norm = (s) => String(s ?? '').replace(/[\s,]/g, '');
+// 12-13: 제목 '2천852억'·'1조5천억'·'2,852억'과 원문 '2,852억원'·'1조5,000억원'을 다른 숫자로 봐 '제목 숫자 근거 없음'으로 잡았다.
+// 천·백은 숫자로, 조+억은 한 값(억)으로 읽고, 원화 금액은 '원'이 붙든 말든 같은 값이면 같다고 본다. 다른 단위는 그대로 엄격하다.
+const koreanAmounts = (s) => String(s ?? '')
+  .replace(/(\d+)\s*천\s*(?:(\d)\s*백\s*)?(\d{1,3})?(?=\s*(?:조|억|만))/g, (_, a, b, c) => String(Number(a) * 1000 + Number(b ?? 0) * 100 + Number(c ?? 0)))
+  .replace(/(\d[\d,]*)\s*조\s*(\d[\d,]*)\s*억/g, (_, a, b) => `${Number(a.replace(/,/g, '')) * 10000 + Number(b.replace(/,/g, ''))}억`);
+const WON = { 조원: 1e12, 조: 1e12, 억원: 1e8, 억: 1e8, 만원: 1e4, 원: 1 };
+const numberKey = (s) => {
+  const m = /^([\d.]+)(.*)$/.exec(norm(s));
+  if (!m) return norm(s);
+  return WON[m[2]] ? `${Math.round(Number(m[1]) * WON[m[2]])}원` : norm(s);
+};
 
 function list(value) {
   return Array.isArray(value) ? value.map((v) => String(v ?? '').trim()).filter(Boolean) : [];
@@ -103,8 +114,8 @@ export function checkCandidate(input, evidence = {}) {
   if (c.company_disclosed === true && verdict !== '선행 있음') hold.push('회사가 이미 공개 — 단독 아님 또는 약함');
 
   // Title numbers must come from the original (or an allowed derivation).
-  const allowed = new Set((evidence.quotes ?? []).flatMap((f) => f.match(NUMBER_RE) ?? []).map(norm));
-  const unsupported = (title.match(NUMBER_RE) ?? []).filter((n) => !allowed.has(norm(n)));
+  const allowed = new Set((evidence.quotes ?? []).flatMap((f) => koreanAmounts(f).match(NUMBER_RE) ?? []).map(numberKey));
+  const unsupported = (koreanAmounts(title).match(NUMBER_RE) ?? []).filter((n) => !allowed.has(numberKey(n)));
   if (unsupported.length) hold.push(`제목 숫자 근거 없음: ${unsupported.join(', ')} (실제 조회 원문 인용 수치만)`);
   for (const d of Array.isArray(c.derived_numbers) ? c.derived_numbers : []) {
     if (d && !POLICY.derivedMethods.includes(d.method)) hold.push(`허용되지 않은 파생 계산: ${d.method}`);
