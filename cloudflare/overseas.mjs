@@ -1626,12 +1626,18 @@ export async function scoopReverse(ctx, args) {
   return textResult(out.join('\n'));
 }
 
+// EPA compare note: range change vs the year before, or a powertrain the model never had in the file before.
+export function epaCompare(c) {
+  if (c?.newType) return `${c.since ?? '?'}년형부터 이 파일에 ${(c.previousTypes ?? []).join('·') || '?'}만 있다가 ${c.newType} 처음`;
+  return `직전 ${c?.previousYear ?? '?'}년형 주행거리 ${(c?.previousRanges ?? []).join('/')}마일`;
+}
+
 export async function usEpa(ctx, args) {
   const doc = await readFeed(ctx, 'us-epa');
   if (!doc) return missing('미국 EPA 인증', '매일 06:20');
   if (doc.broken) return textResult('저장된 EPA 결과 형식 오류 — 미확인.', true);
   const q = String(args.company ?? '').trim();
-  const kind = ['새 모델', '주행거리 변화', '연식 변경'].includes(args.kind) ? args.kind : null;
+  const kind = ['새 모델', '주행거리 변화', '새 파워트레인', '연식 변경'].includes(args.kind) ? args.kind : null;
   const limit = clampInt(args.limit, 1, 60, 20);
   const failed = (doc.checks ?? []).filter((c) => c.status !== 'ok');
   const rows = (doc.vehicles ?? []).filter((v) => (!kind || v.kind === kind) && matches(q, v.company, v.make, v.model, v.baseModel));
@@ -1641,7 +1647,7 @@ export async function usEpa(ctx, args) {
   for (const v of rows.slice(0, limit)) {
     out.push(`\n${v.isNew ? '[신규] ' : ''}${v.created ?? '?'} · ${v.kind} · ${v.year} ${v.make} ${v.model}`);
     out.push(`   잡힌 사실: ${v.vclass ?? ''} · ${v.drive ?? ''} · ${v.trany ?? ''}${v.atvType ? ` · ${v.atvType}` : ''}${v.evMotor ? ` · 모터 ${v.evMotor}` : ''}${v.range ? ` · 주행거리 ${v.range}마일` : ''}${v.comb ? ` · 복합 ${v.comb}${v.atvType === 'EV' ? 'MPGe' : 'mpg'}` : ''}`);
-    if (v.compare) out.push(`   비교: 직전 ${v.compare.previousYear}년형 주행거리 ${v.compare.previousRanges.join('/')}마일`);
+    if (v.compare) out.push(`   비교: ${epaCompare(v.compare)}`);
     out.push(`   원문: ${v.url}`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
@@ -1651,7 +1657,7 @@ export async function usEpa(ctx, args) {
     out.push(`\n[NHTSA vPIC 새 모델명(VIN 등록)] ${vins.length}건`);
     for (const v of vins.slice(0, limit)) out.push(`- ${v.isNew ? '[신규] ' : ''}${String(v.firstSeen).slice(0, 10)} · ${v.make} '${v.model}' · ${(v.years ?? []).join('·')}년형 · ${v.url}`);
   }
-  out.push('\n다음: 미국 사양이다 — 국내 출시·인증 여부와 사양은 회사 확인. 새 모델·주행거리 변화·새 모델명은 news_check로 보도 대조.');
+  out.push('\n다음: 미국 사양이다 — 국내 출시·인증 여부와 사양은 회사 확인. 새 모델·주행거리 변화·새 파워트레인·새 모델명은 news_check로 보도 대조.');
   return textResult(out.join('\n'));
 }
 
