@@ -247,6 +247,28 @@ def retier(e):
     return dict(e, tier=lower(tier) if str(e.get("company") or "").endswith("(관련)") else tier)
 
 
+# 12-12 운영: LG화학 당진 '등록 내용 변경'이 공공데이터포털 주생산품 칸의 같은 품목 세 번 반복을 그대로 옮겨
+# "주생산품 '합성수지, 무기화학물질, 합성섬유, 합성수지, 무기화학물질, 합성섬유, 합성수지, …'→'…'"로 길게 적혔다.
+# 바뀐 사실(추가·빠짐)은 그대로 두고, 앞뒤 목록에서 같은 항목만 한 번씩으로 줄인다(예전 사건도 매번 같은 결과).
+CHANGE_LIST = re.compile(r"(주생산품|업종) '([^']*)'→'([^']*)'")
+
+
+def dedupe_keep_more(s):
+    """반복 항목이 있을 때만 한 번씩으로 줄이고 끝의 '외 N 종'은 남긴다. 반복이 없으면 원래 글자 그대로."""
+    keys = [k for _, k in list_parts(s)]
+    if len(keys) == len(set(keys)):
+        return s
+    n = more_kinds(s)
+    return dedupe_list(s) + (f" 외 {n} 종" if n else "")
+
+
+def dedupe_change_lists(events):
+    for e in events:
+        if e.get("kind") == "등록 내용 변경" and isinstance(e.get("text"), str):
+            e["text"] = CHANGE_LIST.sub(lambda m: f"{m.group(1)} '{dedupe_keep_more(m.group(2))}'→'{dedupe_keep_more(m.group(3))}'", e["text"])
+    return events
+
+
 def rule_sig(c):
     return "|".join([",".join(c["queries"]), c["accept"], c.get("industryAccept") or ""])
 
@@ -629,6 +651,7 @@ def run(cfg, key, *, now, previous=None, get=None, sleep=time.sleep, post=None, 
     seen = {e.get("id") for e in events}
     events += [e for e in fac_events if e["id"] not in seen]
     settle_reappearances(events)
+    dedupe_change_lists(events)
     events.sort(key=lambda e: e["detectedAt"], reverse=True)
     failed = [c for c in checks if c["status"] != "ok"]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,
