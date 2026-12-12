@@ -341,6 +341,16 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, regions=Non
                       "회의록은 회의 뒤 몇 주 늦게 올라온다 — 회의일과 공개일이 다르다. 첫 실행은 기준선, 조회 실패·한도 초과는 미확인."]}
 
 
+def failure_kinds(error):
+    """오류 칸('검색어:예외이름' 또는 '검색어:결과코드 메시지')을 종류별 건수로 — 로그엔 건수만(12-11 15:15 UTC 실행이 '조회 실패'로만 끝나 원인을 알 수 없었다)."""
+    kinds = {}
+    for part in str(error or "").split("; "):
+        k = part.split(":", 1)[1] if ":" in part else part
+        k = k.split(" ", 1)[0].split("(", 1)[0].strip() or "알 수 없음"
+        kinds[k] = kinds.get(k, 0) + 1
+    return ", ".join(f"{k} {n}건" for k, n in sorted(kinds.items(), key=lambda x: -x[1]))
+
+
 def main():
     import private_store
     now = dt.datetime.now(KST).replace(microsecond=0)
@@ -373,6 +383,7 @@ def main():
         print("::warning title=council-minutes-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return
     if doc["status"] == "failed":
+        print(f"::warning title=council-minutes-failed::실패 종류(앞 4개 검색어) — {failure_kinds(c.get('error'))}")
         sys.exit("지방의회 회의록 조회 실패 — 이전 결과 유지(0 아님)")
     status = private_store.put("council-minutes", doc, token)
     print(f"::notice title=council-minutes-push::기자 전용 저장소 전송 HTTP {status}")
