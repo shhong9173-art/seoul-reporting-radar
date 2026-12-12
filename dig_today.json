@@ -1,6 +1,42 @@
 {
-  "generatedAt": "2026-12-11T23:52:10.708911+00:00",
+  "generatedAt": "2026-12-12T00:12:10.697417+00:00",
   "items": [
+    {
+      "kind": "공시 미보도 숫자",
+      "score": 99,
+      "headline": "한화솔루션, 수주 늘자 2,725억원 투자…생산능력 확충이 관건",
+      "why": "DART의 2,725억원이 최근 기사에서 충분히 설명됐는지 확인할 가치가 있는 후보.",
+      "lines": [
+        "DART 타법인주식및출자증권취득결정에서 2,725억원, 9,017억원, 25억원 확인",
+        "한경매거진: 美 태양광 통상장벽 높아지자…한화솔루션, 조지아 생산체계 재편 - 한경매거진",
+        "동아일보: 한화솔루션, 美 태양광 사업 재편…모듈 제조 부문 분리 - 동아일보",
+        "공시 숫자를 기존 투자·생산·수주 계획과 대조해 실제 변화인지 확인",
+        "재편 전후 공장·인력·자산 변화를 비교해 실제 사업 전환 여부 확인"
+      ],
+      "questions": [
+        "이 숫자는 기존 공개 계획보다 얼마나 늘거나 줄었나?",
+        "실제 생산능력·수주·원가 변화와 연결되는가?",
+        "경쟁사도 같은 방향으로 움직이는가?"
+      ],
+      "company": "한화솔루션",
+      "category": "재생에너지",
+      "numbers": [
+        "2,725억원",
+        "9,017억원",
+        "25억원"
+      ],
+      "sources": [
+        "DART",
+        "한경매거진",
+        "동아일보"
+      ],
+      "competitors": [
+        "두산에너빌리티"
+      ],
+      "global": [],
+      "qualityGate": "pass",
+      "qualityReason": "숫자·복수 근거·사업 변화·제목의 주장까지 모두 근거로 확인된 후보"
+    },
     {
       "kind": "전략 변화",
       "score": 93,
@@ -31,35 +67,7 @@
         "현대트랜시스",
         "HL만도"
       ],
-      "global": [
-        {
-          "title": "US battery probe poses new tariff threat for China and Asian suppliers",
-          "url": "https://news.google.com/rss/articles/CBMixAFBVV95cUxPWm9naE5GNnh4WHBJcmVPbHpzZGFvclZCU1FUT1J3eXowZjRJQVQyekZwUzBJMU13WHQxd0FYdmhXNndxWGs5OVh3X1phS0dyVWt5TUpUT0h4UTU0UXhHanJSLVBVYVV1Z1FxRF9nWnZVWGlCLWRETEFJTG9adkpFZFh3cFJDdnhIWkNEeHk0RVlLamZ5VXRwb1JkS0tjR3l0OVRuSURjOU16ZFU5dTEyOEdoRjFLWEpBaHRlZEdBVWcxeTQ1?oc=5",
-          "published": "2026-12-12T08:38:00+09:00",
-          "sourceName": "Nikkei Asia",
-          "category": "글로벌",
-          "global": true,
-          "globalSource": "Nikkei Asia",
-          "summary": "",
-          "globalScore": 61,
-          "koTitle": "미국 배터리 조사, 중국과 아시아 공급업체에 새로운 관세 위협 제기",
-          "koSummary": "",
-          "translationStatus": "translated_ai",
-          "globalWhy": "한국 자동차·부품·배터리 산업과 연결되거나 글로벌 공급망·통상·생산 변화가 큰 해외 신호입니다.",
-          "globalBeat": false,
-          "beatCompanies": [],
-          "globalPitch": false,
-          "translationVersion": 5,
-          "summaryTranslationStatus": "no_summary",
-          "translationCacheUsed": false,
-          "numbersNotInSource": [],
-          "firstSeen": "2026-12-12T08:51:43+09:00",
-          "checkTerms": [],
-          "affiliateLead": [],
-          "titleCompanies": [],
-          "krw": []
-        }
-      ],
+      "global": [],
       "qualityGate": "pass",
       "qualityReason": "숫자·복수 근거·사업 변화·제목의 주장까지 모두 근거로 확인된 후보"
     },
@@ -192,7 +200,7 @@
   "note": "오늘 파볼 것: 공시 미보도 숫자·전략 변화·글로벌→국내 연결을 우선 선별. 기사화 전 원문 확인 필요.",
   "qualityGate": {
     "input": 5,
-    "output": 2,
+    "output": 3,
     "rule": "구체적 숫자+복수 근거+사업 변화+제목 주장과 근거의 일치성+인과관계 검증"
   }
 }
