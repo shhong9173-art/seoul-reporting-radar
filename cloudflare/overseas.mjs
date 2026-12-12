@@ -159,7 +159,10 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
   const pages = (doc.pages ?? []).filter((p) => matches(q, p.company, p.label, p.url, ...(p.press ?? []), ...Object.keys(p.people ?? {})));
   const events = (doc.events ?? []).filter((e) => !(new Date(e.detectedAt).toISOString() < from) && matches(q, e.company, e.label, e.name, e.title, ...(e.press ?? [])));
   const ok = pages.filter((p) => p.status === 'ok');
+  // 12-12: 저장된 결과 뒤 GitHub 실행 실패를 구역 머리에(radar_today에만 실패 줄이 있었다)
+  const runNote = await runFailNote(ctx, 'leadership-watch.yml', doc.generatedAt);
   const out = [`\n[해외 법인 경영진(인사) · 출입처 해외 법인 공식 경영진·이사회 페이지·상업 등기(체코·슬로바키아·폴란드) · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] 변화 ${events.length}건 · 페이지 ${ok.length}/${pages.length} 읽힘`];
+  if (runNote) out.push(runNote);
   const bad = pages.filter((p) => p.status !== 'ok');
   if (bad.length) out.push(`미확인(변화 없음 아님): ${bad.map((p) => `${p.label}(${p.error ?? p.note ?? p.status}${p.finalUrl ? ` → ${p.finalUrl}` : ''})`).join(', ')}`);
   out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
@@ -267,7 +270,9 @@ async function awardSection(ctx, q, onlyNew, limit) {
   const rows = all.filter((x) => q || x.tier !== 'C').sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3)
     || String(b.published ?? '').localeCompare(String(a.published ?? '')));
   const others = all.length - rows.length;
+  const runNote = await runFailNote(ctx, 'overseas-awards.yml', doc.generatedAt);
   const out = [`\n[해외 발주처 낙찰 · ${doc.coverage ?? 'EU TED·영국 FTS·세계은행·바레인'} · 공고 최근 ${AWARD_DAYS}일] 출입처 ${rows.length}건${others ? ` · 출입처 밖 한국 기업 ${others}건(company 낱말로 보기)` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `원천: ${Object.entries(by).map(([k, b]) => `${k} ${b.ok}/${b.all} 정상${b.failed.length ? `(미확인: ${b.failed.slice(0, 3).join(', ')})` : ''}`).join(' · ')}`,
     ...Object.entries(by).filter(([, b]) => b.scope).map(([k, b]) => `범위: ${k} — ${b.scope}`),
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
@@ -307,7 +312,9 @@ async function registrySection(ctx, q, onlyNew, limit) {
   const nA = all.filter((x) => x.tier === 'A').length;
   const nB = all.filter((x) => x.tier === 'B').length;
   const nC = all.length - nA - nB;
+  const runNote = await runFailNote(ctx, 'overseas-registry.yml', doc.generatedAt);
   const out = [`\n[해외 법인 등기 · 영국 Companies House · 보관 ${(doc.companies ?? []).length}곳(첫 실행은 1년 전 설립부터, 이번 조회는 설립 ${doc.windowStart ?? '?'} 이후)] 출입처 지배 주주 ${nA}건 · 지배 주주 미기재·본사 이름 ${nB}건 · 이름만 같은 법인 ${nC}건${q ? ` · 낱말 '${q}'로 ${rows.length}건 표시` : nC ? '(company 낱말로 보기)' : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `원천: 질의 ${checks.length - bad.length}/${checks.length} 정상${bad.length ? `(미확인: ${bad.slice(0, 3).map((c) => `${c.source}(${c.error ?? c.status})`).join(', ')})` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
