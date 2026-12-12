@@ -919,6 +919,14 @@ def strip_publisher(title):
     return strip(title)
 
 
+def outlet_name(name):
+    """구글 뉴스 RSS가 매체 이름 칸에 주소를 넣은 것('https://www.the-today.com/')은 도메인('the-today.com')으로 — 같은 매체가
+    이름 두 가지로 갈려 보이지 않게(12-12 dandok_monitor: 'https://www.the-today.com/'와 'the-today.com'이 섞여 나옴)."""
+    s = str(name or "").strip()
+    m = re.fullmatch(r"(?:https?://)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})/?", s, re.I)
+    return m.group(1).lower() if m else (s or None)
+
+
 def fold_same_outlet(rows):
     """같은 날 같은 매체의 같은 기사 두 줄을 한 줄로(긴 제목을 남김). 11-22 dandok_monitor: 이투데이 '[단독] 법원, 현대모비스 램프사업'(잘린 제목,
     '...' 표시 없음 — 역추적 묶음은 16자 미만 제목을 그대로 둔다)과 온전한 제목이 두 줄, 전기신문 SK온 기사가 '입찰 도전'·'입찰 참여'로 제목만 바꿔 두 줄."""
@@ -967,7 +975,7 @@ def build_dandok(root: Path, now: datetime, keep_days=120):
         seen.add(key)
         # '제네시스'·'현대차'가 둘 다 현대차로 바뀌면 '(현대차·현대차)'로 두 번 붙었다(11-22) — 한 번만
         companies = list(dict.fromkeys(c for c in (beat_name(c) for c in x.get("companies") or []) if c))
-        rows.append({"published": published, "source": x.get("sourceName"), "title": title[:200],
+        rows.append({"published": published, "source": outlet_name(x.get("sourceName")), "title": title[:200],
                      "url": x.get("url"), "companies": companies, "team": team_for(companies)})
     rows.sort(key=lambda r: r["published"], reverse=True)
     rows = fold_same_outlet(rows)

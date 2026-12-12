@@ -299,6 +299,11 @@ class Views(unittest.TestCase):
     def test_dandok_publisher_tails_are_stripped(self):
         # 11-22 dandok_monitor: ' - 머니투데이'가 두 번 붙은 제목, ' By EBN'·' By The Guru - In…' 꼬리
         self.assertEqual(v.strip_publisher("[단독]'TF' 보면 현대차그룹 미래 보인다..대거 신설 - 머니투데이 - 머니투데이"), "[단독]'TF' 보면 현대차그룹 미래 보인다..대거 신설")
+        # 12-12: 매체 칸에 주소가 온 줄은 도메인으로, 이름은 그대로
+        self.assertEqual(v.outlet_name("https://www.the-today.com/"), "the-today.com")
+        self.assertEqual(v.outlet_name("the-today.com"), "the-today.com")
+        self.assertEqual(v.outlet_name("한국경제"), "한국경제")
+        self.assertIsNone(v.outlet_name(None))
         self.assertEqual(v.strip_publisher("[단독] 현대차, 하이브리드 승부수...열효율 45% ’린번 엔진’ 꺼냈다 By EBN"), "[단독] 현대차, 하이브리드 승부수...열효율 45% ’린번 엔진’ 꺼냈다")
         self.assertEqual(v.strip_publisher("[단독] 포스코인터, 러시아서 ’떼인 돈’ 받는다 By The Guru - In"), "[단독] 포스코인터, 러시아서 ’떼인 돈’ 받는다")
         self.assertEqual(v.strip_publisher("[단독] 현대제철, 인천 전기로 신설…2028년 가동 목표 - 매일경제"), "[단독] 현대제철, 인천 전기로 신설…2028년 가동 목표")

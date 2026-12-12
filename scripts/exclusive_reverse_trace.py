@@ -165,6 +165,8 @@ def strip_publisher(title):
     """구글 뉴스 제목 끝 매체 꼬리 — ' - 머니투데이'(' - 머니투데이 - 머니투데이'처럼 두 번 붙은 것도), ' By EBN'·' By The Guru - …'(11-22 역추적·dandok 화면)."""
     t=str(title or "").strip()
     t=re.sub(r"\s+By\s+(?:The\s+)?[A-Z][\w.]*(?:\s+-\s+[^-]{1,40})?$","",t)
+    # 12-12 dandok_monitor: 매체 이름 대신 주소가 붙은 꼬리(' - https://www.the-today.com/')는 주소 속 '-' 때문에 아래 규칙에 안 걸렸다
+    t=re.sub(r"\s+-\s+(?:https?://|www\.)\S+$","",t)
     m=re.search(r"\s+-\s+([^-]{1,40})$",t)
     if m:
         tail=m.group(1).strip()
