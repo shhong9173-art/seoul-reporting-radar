@@ -882,6 +882,26 @@ test('MS949 pages decode through the built-in CP949 table', async () => {
   assert.equal(decodeBytes(new TextEncoder().encode('<meta charset="euc-kr">ascii only'), '').charset, 'euc-kr (CP949 표)');
 });
 
+test('radar_today 12-12: 경쟁 속도 줄은 첫 관보 항목에만 온전히(같은 글이 관보 항목마다 되풀이되던 것)', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const fr = (id, title, company) => ({ id, date: '2026-10-24', stage: '최종 판정', title, url: `https://www.federalregister.gov/d/${id.slice(3)}`,
+    named: [{ company, mentions: 2, lines: ['POSCO'] }], firstSeen: '2026-10-25T07:40:00+09:00' });
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: '2026-10-25T07:40:00+09:00', checks: [], quotas: [], events: [],
+    federalRegister: [fr('fr:2026-30001', 'Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Final Results of Countervailing Duty Administrative Review', '포스코'),
+      fr('fr:2026-30002', 'Certain Cold-Rolled Steel Flat Products From the Republic of Korea: Final Results of Countervailing Duty Administrative Review', '현대제철')] }) }), env, {});
+  const cap = (id, lead, pub) => ({ articleId: id, title: `[단독] ${id}`, published: pub, source: '토요경제', companies: ['포스코'], verdict: '먼저 잡은 후보',
+    best: { source: 'trade-remedy', label: '무역구제·미국 관보', id: `fr:${id}`, text: 'Countervailing Duty', seen: '2026-10-20T00:00:00+09:00', leadHours: lead, why: [] } });
+  await worker.fetch(new Request(ORIGIN + '/ingest/reverse-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'reverse_check/v1', generatedAt: '2026-10-25T07:20:00+09:00', windowDays: 30,
+    articles: [cap('p1', 8.6, '2026-10-21T07:35:00+09:00'), cap('p2', 20, '2026-10-22T07:35:00+09:00')] }) }), env, {});
+  const r = (await call('radar_today', { hours: 72 }, opts)).text;
+  assert.equal((r.match(/〔경쟁 속도〕 최근 30일 경쟁지가 미국 관보 판정으로 쓴 단독 2건/g) ?? []).length, 1);
+  assert.equal((r.match(/〔경쟁 속도〕 위 관보 항목과 같음/g) ?? []).length, 1);
+  assert.ok(r.indexOf('단독 2건 — 레이더가') < r.indexOf('위 관보 항목과 같음'));
+});
+
 test('zip reader handles stored and deflated entries', async () => {
   const entries = await readZip(makeZip('a.xml', Buffer.from('안녕 DART')));
   assert.equal(new TextDecoder().decode(entries[0].data), '안녕 DART');

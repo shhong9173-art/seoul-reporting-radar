@@ -3410,6 +3410,9 @@ export async function radarTodayText(ctx, args) {
   let squeezed = 0;
   let cut = 0;
   const add = (...lines) => { for (const l of lines) { out.push(l); used += l.length + 1; } };
+  // 12-12: 경쟁 속도 줄이 관보 항목마다 같은 글로 네 번 붙었다 — 첫 항목에만 온전히, 그 뒤는 짧게
+  const pace = rivalPaceLine(rev, d.now.getTime());
+  let paceShown = false;
   for (const [t, title] of tiers) {
     const rows = d.tiers[t];
     if (t === 'C' && !showC) {
@@ -3428,7 +3431,7 @@ export async function radarTodayText(ctx, args) {
       const block = [`- ${when}${x.watch}${x.company ? ` · ${x.company}` : ''}`, `   ${x.fact}`];
       // 기사 준비(무역구제 등): 다음 절차·회사에 물을 것
       if (x.point) block.push(`   〔기사 포인트〕 ${x.point}`);
-      if (/^fr:/.test(String(x.id)) && (x.tier === 'A' || x.tier === 'B') && rivalPaceLine(rev, d.now.getTime())) block.push(`   ${rivalPaceLine(rev, d.now.getTime())}`);
+      if (/^fr:/.test(String(x.id)) && (x.tier === 'A' || x.tier === 'B') && pace) block.push(`   ${paceShown ? '〔경쟁 속도〕 위 관보 항목과 같음' : pace}`);
       if (x.next) block.push(`   〔기사 준비〕 다음 절차: ${x.next}`);
       if (x.ask) block.push(`   물을 것: ${x.ask}`);
       block.push(...pressLines(checked.get(String(x.id)), kstStamp(press?.generatedAt), press?.generatedAt, x.fact));
@@ -3437,7 +3440,7 @@ export async function radarTodayText(ctx, args) {
       const size = block.reduce((a, l) => a + l.length + 1, 0);
       left -= 1;
       // 한 번 줄이기 시작하면 그 뒤(아래 등급 포함)는 모두 한 줄 — 긴 항목만 한 줄이 되고 짧은 다음 항목이 다시 온전한 꼴로 섞이지 않게(11-23 02:29 단독 데스크)
-      if (!squeezed && !cut && used + size + left * COMPACT <= ITEM_BUDGET) { add(...block); continue; }
+      if (!squeezed && !cut && used + size + left * COMPACT <= ITEM_BUDGET) { add(...block); if (pace && block.includes(`   ${pace}`)) paceShown = true; continue; }
       const v = checked.get(String(x.id))?.verdict;
       const line = `- ${when}${x.watch}${x.company ? ` · ${x.company}` : ''} · ${clipAt(x.fact, 70)}${v ? ` · 〔${v}〕` : ''} · id ${x.id}`;
       // 한 줄로도 넘치면(뒤 구역 몫 3,000자는 남긴다) 거기서 멈추고 남은 수만 적는다
