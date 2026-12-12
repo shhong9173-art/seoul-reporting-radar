@@ -755,6 +755,12 @@ def match(article, items):
             continue
         if us_loose and len(specific) < 2:
             continue   # 주 이름 없는 '美' 기사 ↔ 주 정부·항만청 항목은 사건 낱말 둘 이상일 때만(12-06)
+        # 12-12: 정기보고서 숨은 대목은 한 항목에 여러 건(매각예정 8줄·소송 여러 줄)이 들어 있어 흔한 사건 낱말이 늘 겹친다 —
+        # 「[단독] 글로벌 트레이딩社 비톨, SK인천석화 지분 절반 인수…SK이노와 공동 경영」이 SK이노 매각예정 8줄(산둥 주유소·BESK 등,
+        # SK인천석화 없음)과 '지분·합작·거래·공동'으로, 「[단독] LG화학·LG에너지솔루션, 美 제조물책임 소송 피소」가 LG화학 '계류중인 소송사건
+        # 14건' 줄과 '소송·판결·피소'로 '먼저 잡은 후보'가 됐다. 세 글자 넘는 낱말(시마론·특수사업부)·영문 이름·같은 숫자가 겹칠 때만 잇는다
+        if m["source"] == "kr-report-notes" and not same_nums and not any(len(w) >= 3 or re.search(r"[A-Za-z0-9]", w) for w in specific):
+            continue
         score += 1 if same_nums else 0   # 사건 낱말이 겹친 항목끼리는 숫자까지 같은 쪽을 고른다
         if score > best_score or (score == best_score and best and m["seen"] > best["seen"]):
             best, best_score = {**m, "why": hit_c + hit_s + hit_w, **({"numbers": {"article": art_nums, "found": same_nums, "comparable": comparable}} if art_nums else {})}, score

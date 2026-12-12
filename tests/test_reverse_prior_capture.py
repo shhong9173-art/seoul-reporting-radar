@@ -662,6 +662,28 @@ class Governance(unittest.TestCase):
         self.assertEqual(r.match({"title": "[단독]현대차 ‘65세 정년’ 청구서 … 퇴직 앞둔 4073명에 8810년치 급여 1.15조", "companies": ["현대차"],
                                   "published": "2026-12-03T10:33:00+09:00"}, [pc])[0], "먼저 잡은 후보")
 
+    def test_report_note_needs_a_specific_word_12_12(self):
+        # 12-12 운영: 여러 건이 든 정기보고서 숨은 대목이 흔한 낱말만으로 '먼저 잡은 후보'가 됐다
+        held = r.mem("kr-report-notes", "rptnote:00631518:202611014:held", ["SK이노베이션"],
+                     "매각예정·중단영업 SK이노베이션 2026년 3분기(9-30 기준) 보고서에 새로 적힌 매각예정·중단영업 8줄 — 연결실체는 2026년 8월 19일자로 "
+                     "공동기업투자주식 Shandong SK Hightech Oil Co., Ltd.의 지분매각계약을 체결함에 따라 관련 자산을 매각예정자산으로 분류하였습니다. "
+                     "합작운영 종료계약을 체결하였습니다. 거래", "2026-11-16T18:11:00+09:00")
+        vitol = {"title": "[단독] 글로벌 트레이딩社 비톨, SK인천석화 지분 절반 인수…SK이노와 공동 경영 [시그널]", "companies": ["SK이노베이션"],
+                 "published": "2026-12-09T14:15:00+09:00"}
+        self.assertEqual(r.match(vitol, [held])[0], "같은 회사 항목만")
+        suit = r.mem("kr-report-notes", "rptnote:00356361:202611014:suit", ["LG화학"],
+                     "소송 LG화학 2026년 3분기(9-30 기준) 보고서에 새로 적힌 소송 3줄 — ② 상기 소송 이외 계류중인 소송사건은 회사와 일부 종속기업이 "
+                     "제소한 건이 14건, 피소 사건이 23건(관련금액 USD 234백만)입니다", "2026-11-16T18:11:00+09:00")
+        pl = {"title": "[단독] LG화학·LG에너지솔루션, 美 제조물책임 소송 피소", "companies": ["LG화학", "LG에너지솔루션"],
+              "published": "2026-12-09T19:30:00+09:00"}
+        self.assertEqual(r.match(pl, [suit])[0], "같은 회사 항목만")
+        # 사업 이름처럼 세 글자 넘는 낱말이 겹치면 그대로 잇는다(한화솔루션 시마론 공장 매각)
+        tank = r.mem("kr-report-notes", "rptnote:00162461:202611014:held", ["한화솔루션"],
+                     "매각예정·중단영업 한화솔루션 2026년 3분기 보고서 — 고압탱크 사업부 라인 가동 중단 및 사업장 매각 결정, 미국 시마론 오펠라이카 공장의 운영 중단",
+                     "2026-11-15T18:08:00+09:00")
+        self.assertEqual(r.match({"title": "[단독] 美시마론 팔고 공장도 매물로… 한화솔루션, 수소탱크 사업 손뗀다", "companies": ["한화솔루션"],
+                                  "published": "2026-12-02T06:00:00+09:00"}, [tank])[0], "먼저 잡은 후보")
+
     def test_us_state_item_matches_country_only_title_with_two_event_words_12_06(self):
         # 12-03 thetracker 「[단독]현대제철·포스코 美 제철소, 부두 건설 탄력...항만청 5300억 채권 발행 승인」 ↔ 11-24 항만청 공청회 공고(제목에 '루이지애나' 없음)
         port = r.mem("us-state-env", "posl:2026_11_24_PortSL_Notice_Public_Hearing_Hyundai_Bonds", ["현대제철"],
