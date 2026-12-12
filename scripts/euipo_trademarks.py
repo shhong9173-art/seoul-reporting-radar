@@ -292,7 +292,9 @@ def run(cfg, previous, now, *, client_id, secret, post, get, only_unsettled=Fals
             kept += 1
             fid = f"{meta['prefix']}:{no}"
             mark = _mark(it)
-            nt = re.sub(r"[\W_]+", "", mark.casefold())
+            # 글자 없는 도형 상표의 '(FIGURATIVE)'는 이름이 아니다 — 12-12 현대차 도형 상표 019459201이 '처음 보는 이름'으로 떴다
+            w = it.get("wordMarkSpecification")
+            nt = re.sub(r"[\W_]+", "", mark.casefold()) if isinstance(w, dict) and w.get("verbalElement") else ""
             new = no not in seen.get(name, {})
             seen.setdefault(name, {})[no] = seen.get(name, {}).get(no) or now.date().isoformat()
             classes = _classes(it.get("niceClasses"))
@@ -303,6 +305,8 @@ def run(cfg, previous, now, *, client_id, secret, post, get, only_unsettled=Fals
                 f = old[fid]
                 f.update(status=it.get("status") or f.get("status"), classes=classes or f.get("classes"), **({"basis": it["bases"]} if it.get("bases") else {}),
                          **({"goods": it["goods"]} if it.get("goods") else {}), **_keep_ir_fill(f, _madrid(it, office)))
+                if not nt and f.get("titleNew"):          # 그 전에 저장된 도형 상표의 '처음 보는 이름'도 거둔다
+                    f.update(titleNew=False, tier="C" if f.get("isNew") else f.get("tier"))
                 continue
             late_first = mode == "list" and list_first and bool(day) and day < old_cut
             is_new = new and not first_read and not late_first
