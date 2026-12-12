@@ -3508,7 +3508,13 @@ export async function krStats(ctx, args) {
       out.push(`- ${b.rank}위 ${b.brand}${b.beat ? `(${b.beat})` : ''} ${fmtN(b.units)}대 · 점유 ${fmtN(b.share)}% · 직전 달 ${b.prevRank ?? '?'}위 · 전년 같은 달 대비 ${pct2(b.yoy)}`);
     }
     const sig = (k.signals ?? []).filter((s) => matches(q, s.brand, s.text));
-    if (sig.length) out.push(`   출입처 신호: ${sig.map((s) => s.text).join(' / ')}`);
+    // 12-13 화면: 신호 10개(벤츠·폭스바겐·혼다)가 ' / '로 한 줄에 이어져 어느 브랜드 얘기인지 찾기 어려웠다 — 브랜드가 둘 이상이면 브랜드마다 한 줄
+    const byBrand = new Map();
+    for (const s of sig) byBrand.set(s.brand ?? '', [...(byBrand.get(s.brand ?? '') ?? []), s.text]);
+    if (byBrand.size > 1) {
+      out.push(`   출입처 신호 ${sig.length}건(브랜드마다 한 줄):`);
+      for (const texts of byBrand.values()) out.push(`   - ${texts.join(' / ')}`);
+    } else if (sig.length) out.push(`   출입처 신호: ${sig.map((s) => s.text).join(' / ')}`);
     out.push('   검증 상태: KAIDA 회원사 신규등록(월 1회 공개). 같은 날 협회 보도자료가 나온다 — 순위·기록은 보도 대조 필수');
   }
   // 11-22: 미국 수입액(백만달러)에 원화를 붙인다 — 기사는 원화를 같이 쓴다(출입처 외신 줄과 같은 한국은행 매매기준율, global-beat 저장분).

@@ -484,6 +484,19 @@ test('news_check: all channels ok and empty is not proof of non-coverage', async
   assert.match((await call('news_check', { q: '낱말 두개' }, { ...PRIVATE(), fetch: slow })).text, /구글 뉴스: failed — 시간 초과/);
 });
 
+test('수입차 등록 신호(12-13): 브랜드가 둘 이상이면 브랜드마다 한 줄(벤츠·폭스바겐·혼다 신호 10개가 한 줄이던 것)', async () => {
+  const opts = PRIVATE();
+  const sig = (brand, text) => ({ brand, kind: 'x', text, top: false });
+  const doc = { schema: 'kr_stats/v1', generatedAt: '2026-10-26T07:30:00+09:00', checks: [], rules: [], series: [], kaidaMonths: {}, events: [], confirmedScoops: 0,
+    kaida: { period: '2026-11', total: 33025, brands: [{ brand: 'Mercedes-Benz', beat: '메르세데스-벤츠 코리아', units: 4009, share: 12.14, rank: 3, prevRank: 2, yoy: -34.7 }],
+      signals: [sig('Mercedes-Benz', 'Mercedes-Benz 신규등록 4,009대 · 전년 같은 달(2025-11, 6,139) 대비 -34.7%'), sig('Mercedes-Benz', '순위 맞바꿈: BMW 3위 → 2위 · Mercedes-Benz 2위 → 3위'),
+        sig('Volkswagen', 'Volkswagen 순위 8위 → 9위'), sig('Volkswagen', 'Volkswagen 신규등록 810대 · 전년 같은 달(2025-11, 452) 대비 +79.2%'), sig('Honda', 'Honda 신규등록 4대 · 2022-11 이후 최저(조회 범위 안)')] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const k = (await call('kr_stats', { section: 'kaida' }, opts)).text;
+  assert.match(k, /   출입처 신호 5건\(브랜드마다 한 줄\):\n   - Mercedes-Benz 신규등록 4,009대 · [^\n]* \/ 순위 맞바꿈: BMW 3위 → 2위 · Mercedes-Benz 2위 → 3위\n   - Volkswagen 순위 8위 → 9위 \/ Volkswagen 신규등록 810대[^\n]*\n   - Honda 신규등록 4대/);
+  assert.doesNotMatch(k, /출입처 신호: /);
+});
+
 test('news_check: 구글이 막히면 GitHub 경유로 맡기고, 받아 둔 결과를 구글 채널로 쓴다(11-12)', async () => {
   const { env } = PRIVATE({ NAVER_CLIENT_ID: 'i', NAVER_CLIENT_SECRET: 's' });
   const opts = (extra = {}, fetch) => ({ path: `/mcp/${TOKEN}`, env: { ...env, ...extra }, fetch });
