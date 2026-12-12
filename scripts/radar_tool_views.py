@@ -1014,6 +1014,37 @@ def weekend_hours(value, now):
     return round(max(total, 0.0), 1)
 
 
+# 12-12 radar_health: 원천 상태 줄에 'source_requests_completed'·'dart_official_source_execution_health' 같은 내부 상태 낱말이 그대로 나왔고,
+# 자동차 뉴스 수집의 'incomplete_queries_or_provider_errors'(일부 질의 실패)와 DART 출입처 공시의 실제 결과(executionResult —
+# status는 늘 같은 낱말)는 ⚠로 세지 않았다. 결과 낱말을 한국어로 풀고 실패·누락은 문제로 센다.
+HEALTH_RESULT_FIELD = {"digests/dart_beat_run_health_latest.json": "executionResult"}
+HEALTH_STATUS_KO = {
+    "source_requests_completed": "정상(질의 모두 응답)",
+    "incomplete_queries_or_provider_errors": "일부 질의 실패·누락",
+    "checked_but_insufficient_recent_news": "받았지만 최근 기사 적음",
+    "official_list_published": "정상(공시 목록 발행)",
+    "official_list_published_registry_refresh_incomplete": "공시 목록 발행 · 회사 코드 갱신은 못 함",
+    "official_list_published_event_queue_unsynchronized": "공시 목록 발행 · 공식 사건 분류에 아직 안 들어감",
+    "failed_or_skipped_last_execution_old_data_preserved": "마지막 실행 실패·건너뜀 — 예전 자료 그대로",
+    "official_date_triage": "정상",
+    "observed_domestic_press_index_not_complete_coverage": "정상(전수 색인 아님)",
+    "historical_industry_exclusive_rss_partial_index": "정상(RSS 일부 색인)",
+    "official_provisional_10day_context_not_exclusive": "정상(잠정치)",
+}
+HEALTH_STATUS_BAD = {"incomplete_queries_or_provider_errors", "failed_or_skipped_last_execution_old_data_preserved"}
+
+
+def read_health_status(root: Path, row):
+    """원천 상태 줄의 결과 낱말을 한국어로, 실패·누락 결과는 문제로(원래 낱말은 statusCode에 남긴다)."""
+    field = HEALTH_RESULT_FIELD.get(row.get("file"))
+    raw = str((load(root / row["file"]) or {}).get(field) or row["status"]) if field else row["status"]
+    if raw in HEALTH_STATUS_KO:
+        row["statusCode"], row["status"] = raw, HEALTH_STATUS_KO[raw]
+    if raw in HEALTH_STATUS_BAD:
+        row["problem"] = True
+    return row
+
+
 SIZE_WARN = 0.8
 
 
@@ -1056,6 +1087,8 @@ def build_health(root: Path, now: datetime):
             row["note"] = f"평일(월~금)만 갱신 — 주말 {off}시간 빼면 {round(age - off, 1)}시간"
         rows.append(row)
     rows.extend(publish_size_rows(root))
+    for row in rows:
+        read_health_status(root, row)
     g2b = load(root / "digests/g2b_source_status_latest.json") or {}
     rows.append({"source": "나라장터 입찰공고", "file": "digests/g2b_source_status_latest.json",
                  "status": g2b.get("status", "missing"), "generatedAt": g2b.get("generatedAt"),
