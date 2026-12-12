@@ -186,8 +186,8 @@ class Tender(unittest.TestCase):
   checks=ctx.exception.checks
   self.assertEqual(checks[0]["errorMessage"],"Official result truncated by pagination cap")
   note=p.failure_note({"providerChecks":checks})
-  self.assertIn("not a key-permission signal",note)
-  self.assertIn("refused the key",p.failure_note({"providerChecks":[{"providerMessage":"HTTP 403 30 등록되지 않은 서비스키"}]}))
+  self.assertIn("키 권한 문제는 아님",note)
+  self.assertIn("키를 거절함",p.failure_note({"providerChecks":[{"providerMessage":"HTTP 403 30 등록되지 않은 서비스키"}]}))
  def test_success_status_does_not_carry_failure_note(self):
   import os,tempfile
   from unittest.mock import patch
@@ -198,5 +198,8 @@ class Tender(unittest.TestCase):
     p.main()
    status=json.loads(Path(st).read_text(encoding="utf-8"))
   self.assertEqual(status["status"],"checked")
-  self.assertNotIn("permission",status["note"])
+  self.assertNotIn("승인",status["note"])
+  # 12-12: radar_health에 그대로 나가는 메모 — 영어가 아니라 한국어, 낙찰·계약 아님을 밝힌다
+  self.assertNotRegex(status["note"],r"[A-Za-z]{4,}")
+  self.assertIn("낙찰·계약이 아님",status["note"])
 if __name__=="__main__":unittest.main()

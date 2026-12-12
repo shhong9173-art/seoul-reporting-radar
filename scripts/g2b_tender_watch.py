@@ -256,8 +256,8 @@ def failure_note(source):
  """Say what the failure actually was; a key-permission note only when the provider said so."""
  texts=[str(c.get("providerMessage") or "") for c in source.get("providerChecks") or []]+[str(source.get("providerMessage") or "")]
  if any(re.search(r"(^|\D)30(\D|$)|등록되지 않은|SERVICE_KEY|SERVICE ACCESS DENIED",t) for t in texts):
-  return "Provider refused the key for this dataset (permission not active or key not registered). No 0-count claim."
- return "Provider call failed (see providerChecks errorType/errorMessage); not a key-permission signal by itself. No 0-count claim."
+  return "조달청이 이 데이터셋 키를 거절함(활용 승인 전이거나 등록 안 된 키) — 0건이 아니라 미확인."
+ return "조달청 조회 실패(providerChecks의 errorType·errorMessage 참고) — 이것만으로 키 권한 문제는 아님. 0건이 아니라 미확인."
 def main():
  p=argparse.ArgumentParser()
  p.add_argument("--out",default="digests/g2b_tender_latest.json")
@@ -275,9 +275,9 @@ def main():
          "source":"PPS KONEPS dataset 15129394",
          "keySource":key_source,
          "keyForm":key_form if key else None,
-         "note":("No G2B_API_KEY or shared data.go.kr key in this run. No 0-count claim."
+         "note":("이번 실행에 G2B_API_KEY·공공데이터포털 공용 키가 없음 — 0건이 아니라 미확인."
                  if not key else
-                 "Key present; a provider error means the dataset permission is not active for this key yet. No 0-count claim.")}
+                 "키는 있음 — 조달청 오류면 이 키의 데이터셋 활용 승인이 아직 안 된 것. 0건이 아니라 미확인.")}
  if key:
   try:
    report=build(key,previous=prev)
@@ -285,7 +285,8 @@ def main():
    temp.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
    temp.replace(out)
    source["status"]="checked";source["checkedKinds"]=len(report["checks"])
-   source["note"]="Provider answered for every work type in the window; notices are not awards or contracts."
+   # 12-12: radar_health 나라장터 입찰공고 줄에 영어 메모가 그대로 나왔다 — 기자가 읽는 메모는 한국어로
+   source["note"]="조회 기간의 모든 업무 구분(물품·공사·용역 등)에 조달청이 답함 — 입찰공고는 낙찰·계약이 아님."
   except (ValueError,OSError,TimeoutError,TypeError) as e:
    source["status"]="source_error";source["errorType"]=type(e).__name__
    if isinstance(e,ProviderCallsFailed):source["providerChecks"]=e.checks
