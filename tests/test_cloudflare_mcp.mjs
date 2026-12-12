@@ -7181,6 +7181,21 @@ test('us_epa: a new model is A, an EV range change B, carryover C; tool shows EP
   assert.ok(!items.items.find((x) => x.id === 'epa:4'));
 });
 
+test('us_epa: a hybrid new to an existing model is 새 파워트레인 (B), not a carryover (12-12 Seltos)', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'us_epa/v1', generatedAt: '2026-12-11T19:56:00+09:00', checks: [{ source: 'EPA fueleconomy.gov 차량 파일', status: 'ok', fileModified: 'Fri, 20 Nov 2026 14:30:38 GMT' }],
+    vehicles: [{ id: 'epa:9', company: '기아', make: 'Kia', year: '2027', model: 'Seltos Hybrid AWD', baseModel: 'Seltos', atvType: 'Hybrid', range: null, comb: 40,
+      vclass: 'Small Sport Utility Vehicle 4WD', drive: 'All-Wheel Drive', trany: 'Automatic (AM-S6)', created: '2026-12-10', kind: '새 파워트레인',
+      compare: { newType: '하이브리드', previousTypes: ['내연기관'], since: 2021 }, url: 'https://www.fueleconomy.gov/x', firstSeen: '2026-12-11T19:56:00+09:00', isNew: true }], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-epa', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = await call('radar_today', { hours: 72, include_minor: true }, opts);
+  assert.match(r.text.split('[B · ')[1].split(/\n\[[ABC] · /)[0], /미국 EPA 등록\(새 파워트레인\): 2027 Kia Seltos Hybrid AWD · Hybrid \(2021년형부터 이 파일에 내연기관만 있다가 하이브리드 처음\) · 복합 40mpg/);
+  const t = await call('us_epa', { kind: '새 파워트레인' }, opts);
+  assert.match(t.text, /새 등록 1건/);
+  assert.match(t.text, /비교: 2021년형부터 이 파일에 내연기관만 있다가 하이브리드 처음/);
+  assert.match((await call('us_epa', { kind: '연식 변경' }, opts)).text, /새 등록 0건/);
+});
+
 test('kr_fuel: a new model name is A, an EV range change B, other rows C; unset key is 미확인', async () => {
   const opts = PRIVATE();
   const env = opts.env;
