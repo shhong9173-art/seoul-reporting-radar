@@ -233,6 +233,26 @@ test('earnings_compare shows same-period deltas and keeps not-filed and failed a
   assert.match(r.text, /\[임원 보수 · 5억 이상·미등기임원·직원 평균\] 결과 없음\(첫 수집 전 또는 실패\) — 0이 아니라 미확인/);
 });
 
+test('earnings_compare(12-12): 본문 증감률은 꼬리표처럼 소수 한 자리, 꼬리표 없는 회사 줄은 끝 공백 없음', async () => {
+  const key = 'digests/earnings_compare_latest.json';
+  const saved = VIEWS[key];
+  VIEWS[key] = { generatedAt: '2026-12-12T11:54:00+09:00', status: 'complete', period: { label: '2026년 3분기', deadline: '2026-11-14' },
+    counts: { filed: 2, not_filed: 0, failed: 0 },
+    companies: [
+      { company: '현대위아', team: '자동차', status: 'filed', basis: '연결', filedOn: '2026-11-13', tags: ['[평균급여 -27.0%]'],
+        employees: { count: 2934, changePct: 4, avgSalary: 70290000, salaryPct: -27 }, capex: { current: 291200000000, prior: 135700000000, changePct: 114.6 } },
+      { company: 'HL만도', team: '자동차', status: 'filed', basis: '연결', filedOn: '2026-11-16', tags: [],
+        employees: { count: 3790, changePct: -0.9 }, capex: { current: 184700000000, prior: 214100000000, changePct: -31 } }] };
+  try {
+    const t = (await call('earnings_compare', {})).text;
+    assert.match(t, /직원 2,934명\(전년 같은 보고서 대비 \+4\.0%\)/);
+    assert.match(t, /1인 평균 급여\(누적\) 7,029만원\(전년 같은 보고서 대비 -27\.0%\)/);
+    assert.match(t, /설비투자\(유형자산 취득, 누적\) 2,912억원\(전년 같은 기간 1,357억원 대비 \+114\.6%\)/);
+    assert.match(t, /1,847억원\(전년 같은 기간 2,141억원 대비 -31\.0%\)/);
+    assert.match(t, /\nHL만도\(연결, 2026-11-16 제출\)\n/);
+  } finally { VIEWS[key] = saved; }
+});
+
 test('earnings_compare 임원 보수(12-04): 5억 이상·새로 넘은 사람·크게 바뀐 사람·미등기임원/직원 배수, 미제출·실패 구분', async () => {
   VIEWS['digests/exec_pay_latest.json'] = { schema: 'exec_pay/v1', generatedAt: '2026-12-04T18:10:00+09:00', status: 'partial',
     period: { year: 2026, report: '11012', label: '2026년 반기', compareTo: '2025년 반기' }, counts: { filed: 1, not_filed: 1, failed: 1 },
