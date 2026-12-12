@@ -245,6 +245,22 @@ class Earnings(unittest.TestCase):
         same = ec.skipped_metrics(co("x", 0.0, -12.0, 50, 50))
         self.assertEqual(same, {"salaryPct": "직원 수가 전년과 똑같은데 급여만 크게 바뀜 — 자료 확인 전 업종 비교에서 뺌"})
 
+    def test_peer_two_outliers_together_make_one_lead(self):
+        # 12-13 3분기 실제: HD현대일렉트릭 +145.6%·대한전선 +114.5% 설비투자가 서로를 '나머지'로 세며 두 줄 다 '만 크게 다른가'로 떴다
+        def co(name, capex):
+            return {"company": name, "status": "filed", "cumulative": {"deltaPp": {}}, "capex": {"changePct": capex}, "employees": {}}
+        companies = [co("HD현대일렉트릭", 145.6), co("엘에스일렉트릭", -9.3), co("대한전선", 114.5), co("두산에너빌리티", -3.7)]
+        leads = [x for x in ec.peers(companies, "2026년 3분기")["leads"] if x["metric"] == "capexPct"]
+        self.assertEqual([x["company"] for x in leads], ["HD현대일렉트릭"])
+        self.assertTrue(leads[0]["text"].endswith("· 업종과 차이 큼(대한전선도 +114.5%)"))
+        self.assertIn("HD현대일렉트릭·대한전선만 설비투자(유형자산 취득) 증감률이 크게 다른가", leads[0]["question"])
+        # 두 곳이 끌어올린 '나머지 중앙값'(+114.5%)에 견줘 엘에스일렉트릭 -9.3%가 '업종과 차이 큼'으로 뜨지 않는다
+        # 혼자 멀리 간 회사는 그대로 한 줄
+        alone = [co("HD현대일렉트릭", 145.6), co("엘에스일렉트릭", -9.3), co("대한전선", 4.0), co("두산에너빌리티", -3.7)]
+        leads = [x for x in ec.peers(alone, "2026년 3분기")["leads"] if x["metric"] == "capexPct"]
+        self.assertEqual([x["company"] for x in leads], ["HD현대일렉트릭"])
+        self.assertTrue(leads[0]["text"].endswith("· 업종과 차이 큼"))
+
     def test_annual_report_compares_with_the_prior_year(self):
         body = {"status": "000", "list": [
             {"rcept_no": "20270310000111", "sj_div": "IS", "account_id": "ifrs-full_Revenue", "account_nm": "매출액",
