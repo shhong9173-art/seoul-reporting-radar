@@ -10461,6 +10461,17 @@ test('EU 관보 빠른 목록(12-07): 출판청 적재 알림 상태를 머리�
   assert.match(t, /그 뒤 관보는 아직 못 봄, 0건 아님\) · 빠른 목록\(출판청 적재 알림\) ok/);   // 머리줄도 '빠른 목록으로 봄'이라 하지 않는다
 });
 
+test('연간 로비 금액 남은 곳 수(12-13)', async () => {
+  const { ldaTotals } = await import('../cloudflare/overseas.mjs');
+  const co = (n) => [`회사${n}`, { total: 1000 * (20 - n), quarters: { Q3: 1000 * (20 - n) }, clients: [`C${n}`], filings: 1 }];
+  const doc = { totals: { 2026: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(co)) }, totalsAt: '2026-12-07T00:00:00Z' };
+  const t = ldaTotals(doc).join('\n');
+  assert.match(t, /\] 10곳 — /);
+  assert.match(t, /- 회사8 [^\n]*\n   읽는 법[^\n]*\n   … 남은 2곳\(company 낱말로 좁히기\)$/);
+  assert.doesNotMatch(t, /회사9/);
+  assert.doesNotMatch(ldaTotals({ totals: { 2026: Object.fromEntries([1, 2, 3].map(co)) } }).join('\n'), /남은/);
+});
+
 test('EU CBAM(12-07): 관보 CBAM 법령은 radar_today B·보도 대조 CBAM/탄소국경조정, trade_remedies eu에 목록', async () => {
   const opts = PRIVATE();
   const now = new Date(NOW.getTime() - 3600000).toISOString();

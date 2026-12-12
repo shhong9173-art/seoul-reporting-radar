@@ -67,6 +67,8 @@ export function ldaTotals(doc, q = '') {
     out.push(`- ${co} ${y}년 ${qs.join('·')} ${usd(v.total)}(${qs.map((k) => `${k} ${qv(k)}`).join(' · ')})${diff} · 신고 ${v.filings}건 · 고객 ${(v.clients ?? []).slice(0, 3).join(', ')}`);
   }
   out.push('   읽는 법: 신고 금액은 구간값(1만 달러 단위 반올림 등)이고 4분기 보고는 다음 해 1월 20일 마감 — 연간 비교는 그 뒤. 계열사(현대로템 등)는 뺐다');
+  // 12-13 운영: 머리줄 10곳인데 8곳만 나오고 나머지 2곳은 말없이 빠졌다
+  if (rows.length > 8) out.push(`   … 남은 ${rows.length - 8}곳(company 낱말로 좁히기)`);
   return out;
 }
 
