@@ -10147,6 +10147,29 @@ test('일본 무역구제 공고(11-21): 한국산 출입 업종 가결정은 A,
   assert.match(a, /원천: [^\n]*일본 재무성 공고\(잠정 관세 기간·조사 연장 날짜, 없으면 개시\+1년\)/);
 });
 
+test('일본 무역구제 사건 줄 12-12: 확정 관세 결정 뒤에는 지난 조사 기간 끝 날짜를 안 붙인다', async () => {
+  const at = new Date('2026-12-12T04:00:00Z');
+  const opts = { ...PRIVATE(), now: at };
+  const recent = new Date(at.getTime() - 20 * 60000).toISOString();
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: recent, quotas: [], notices: [], events: [], checks: [] }) }), opts.env, {});
+  const F = 'https://www.mof.go.jp/policy/customs_tariff/trade/plan/futou/';
+  const e = (slug, date, kind, productKo, cas, detail) => ({ url: `${F}${slug}.html`, title: `大韓民国産${productKo}に対する不当廉売関税`, date, index: 'AD',
+    indexLabel: '반덤핑(不当廉売関税)', kind, korea: true, productKo, productWords: [], beat: true, tier: 'A', case: cas, detail: { read: true, ...detail } });
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/jp-trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'jp_trade_remedy/v1', generatedAt: recent, status: 'ok', detailPending: 0, checks: [{ source: '일본 재무성 반덤핑(不当廉売関税)', status: 'ok', returned: 5, korea: 4 }],
+    entries: [
+      e('ka20261127-2', '2026-11-27', '확정 관세 결정', '비스페놀A', 'BPA', { rates: '2.4~8.7%', dutyTo: '2031-12-02' }),
+      e('ka20260724-3', '2026-07-24', '조사 기간 연장', '비스페놀A', 'BPA', { until: '2027-02-19' }),
+      e('ka20260724-4', '2026-07-24', '조사 기간 연장', '냉연강판', 'CR', { until: '2027-06-01' }),
+      e('ka20260601-2', '2026-06-01', '조사 개시', '냉연강판', 'CR', {})],
+    council: { checkedAt: recent, meetings: [] }, events: [] }) }), opts.env, {})).status, 200);
+  const t = (await call('trade_remedies', { section: 'jp' }, opts)).text;
+  assert.match(t, /- 비스페놀A 반덤핑 · 가장 최근 2026-11-27 확정 관세 결정[^\n]*\n   「[^」]*」\n   세율 2\.4~8\.7%\(보도자료 본문\) · 관세 부과 2031-12-02까지\n/);
+  assert.doesNotMatch(t, /조사 기간 2027-02-19까지/);
+  assert.match(t, /- 냉연강판 반덤핑 · 가장 최근 2026-07-24 조사 기간 연장[^\n]*\n   「[^」]*」\n   조사 기간 2027-06-01까지\n/);
+});
+
 test('무역위 사건 상세 칸이 원문부터 빈 사건(11-20): 목록 제목의 나라·유형 칸 비어 있음 표시', async () => {
   const opts = PRIVATE();
   const recent = new Date(NOW.getTime() - 3600000).toISOString();
