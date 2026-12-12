@@ -762,11 +762,15 @@ def from_customs_five(data):
                     any(k in name for k in ("철강", "비철", "구리", "아연", "알루미늄", "니켈")) else
                     "자동차" if code[:2] in {"87", "40"} else
                     "전력·에너지" if code[:2] in {"85", "84", "27"} else "화학·소재")
-            label = f"{row.get('market') or ''} {row.get('name')}(HS{code}) {row.get('flow')} {row.get('month')}"
+            # 12-12 radar_stats: '충남 전기기기(HS85) 수출 202610' — 다른 통계 줄(2026.11)과 달의 꼴을 맞추고,
+            # 비교 기준(수집기 compare: 전년 같은 달·같은 분류)을 주의에 적는다(id 열쇠는 그대로)
+            month = str(row.get("month") or "")
+            shown = f"{month[:4]}.{month[4:]}" if re.fullmatch(r"\d{6}", month) else month
+            label = f"{row.get('market') or ''} {row.get('name')}(HS{code}) {row.get('flow')} {shown}"
             out.append(stat(kind="customs_regional", label=label.strip(), team=team, period=row.get("month"),
                             current=row.get("current"), prior=row.get("previous"), unit=svc.get("unit") or "",
                             change=change, source=f"관세청 {svc.get('name')}", urls=[row.get("sourceUrl")],
-                            generated=stamp(data), caveat="지역·HS2 품목군(기업 귀속 미확인)",
+                            generated=stamp(data), caveat="지역·HS2 품목군(기업 귀속 미확인). 전년 같은 달 대비",
                             key=f"{svc.get('id')}|{row.get('market')}|{code}|{row.get('flow')}"))
     return out
 

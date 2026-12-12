@@ -433,6 +433,16 @@ class Hs6Monthly(unittest.TestCase):
         mon["202610"]["importUsd"] = str(last_import)
         return mon
 
+    def test_regional_customs_month_reads_like_other_stats(self):
+        # 12-12: '충남 전기기기(HS85) 수출 202610' → 2026.10, 비교 기준(전년 같은 달)을 주의에
+        data = {"generatedAt": "2026-12-12T00:00:00Z", "services": [{"id": "regional", "name": "시도별 품목별", "unit": "천 달러", "rows": [
+            {"code": "85", "name": "전기기기", "market": "충남", "flow": "수출", "month": "202610", "current": "16449106",
+             "previous": "4596823", "changePercent": 257.8, "sourceUrl": "https://www.data.go.kr/data/15101641/openapi.do"}]}]}
+        row = v.from_customs_five(data)[0]
+        self.assertEqual(row["label"], "충남 전기기기(HS85) 수출 2026.10")
+        self.assertIn("전년 같은 달 대비", row["caveat"])
+        self.assertEqual(row["period"], "202610")
+
     def test_record_month_and_big_yoy_only(self):
         data = {"generatedAt": "2026-11-30T16:59:34+09:00", "items": [
             {"hs6": "854460", "label": "1,000V 초과 전기 도체(HS6)", "team": "전력·에너지", "monthly": self.series(173510000), "sourceUrl": "https://apis.data.go.kr/x"},
