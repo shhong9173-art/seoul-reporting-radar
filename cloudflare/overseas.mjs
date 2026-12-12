@@ -3467,9 +3467,11 @@ export async function krSignals(ctx, args) {
   if (!section || section === 'price') {
     const rows = (doc.prices ?? []).filter((p) => matches(q, p.name, p.id, ...(p.beats ?? [])));
     out.push(`\n[원자재 가격 · KOMIS 게시값 · 같은 기준·단위만 비교] ${rows.length}종`);
+    // 12-13 화면: 금·은 기준이 KOMIS 원문 이름 그대로('은 London Silver Market Fixing Ltd- LBMA Fixing Price/USD(USD/troz)') — 같은 기준을 짧게(LBMA 고시가·오후 고시가)
+    const basisKo = (b) => String(b ?? '').replace(/^London (?:Gold|Silver) Market Fixing Ltd-\s*LBMA (PM |AM )?Fixing Price\/USD$/i, (_m, pm) => `LBMA ${pm?.trim().toUpperCase() === 'PM' ? '오후 ' : pm ? '오전 ' : ''}고시가`);
     for (const p of rows) {
       const s = p.summary ?? {};
-      out.push(`- ${p.name} ${p.basis}(${p.unit}) · ${s.date ?? '?'} ${Number(s.price ?? 0).toLocaleString('en-US')}${p.stale ? ' · ⚠ 이번 조회 실패, 직전 값' : ''}`);
+      out.push(`- ${p.name} ${basisKo(p.basis)}(${p.unit}) · ${s.date ?? '?'} ${Number(s.price ?? 0).toLocaleString('en-US')}${p.stale ? ' · ⚠ 이번 조회 실패, 직전 값' : ''}`);
       out.push(`   전일 ${signed(s.day)} · 1주 ${signed(s.week)} · 한 달(${s.monthFrom ?? '?'}~) ${signed(s.month)} · 연초(${s.ytdFrom ?? '?'}~) ${signed(s.ytd)}${s.stock ? ` · LME 재고 ${Number(s.stock).toLocaleString('en-US')}(한 달 ${signed(s.stockMonth)})` : ''}`);
       if (s.high && s.low) out.push(`   조회 범위(${(s.span ?? []).join('~')}) 최고 ${s.high.date} ${Number(s.high.price).toLocaleString('en-US')} · 최저 ${s.low.date} ${Number(s.low.price).toLocaleString('en-US')}${p.sinceNote ? ` · ${p.sinceNote}` : ''}`);
       if ((p.signals ?? []).length) out.push(`   신호: ${p.signals.map((x) => x.text).join(' / ')}`);
