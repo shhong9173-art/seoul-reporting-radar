@@ -111,7 +111,9 @@ for c,row in by.items():
     if score<60: continue
     cat=sorted(row['categories'])[0] if row['categories'] else '산업'
     if '투자' in sig and '수주' in sig:
-        headline=f'{c}, 수주 늘자 투자 확대…생산능력 따라가나'; angle=f'{c}의 수주 증가와 투자 확대가 실제 생산능력 확충으로 이어지는지 확인'
+        # 12-13: 신호는 최근 기사 어디엔가 '계약'·'투자' 낱말이 있다는 것뿐이라 수주가 늘었다는 근거가 아니다
+        # (12-12 운영: 현대차 기사 8건 중 수주 기사 없이 '수주 늘자 투자 확대'). 늘었다고 단정하지 않는다
+        headline=f'{c}, 수주·투자 소식 잇따라…생산능력 따라가나'; angle=f'{c}의 최근 수주·투자 소식이 실제 수주 확대·생산능력 확충으로 이어지는지 확인'
     elif '사업재편' in sig:
         headline=f'{c}, 사업재편 본격화…공장·투자 전략 어디로'; angle=f'{c}의 사업재편이 단순 비용 절감인지 실제 사업 포트폴리오 전환인지 확인'
     elif '가격·원가' in sig and '투자' in sig:
