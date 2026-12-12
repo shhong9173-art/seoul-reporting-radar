@@ -2326,6 +2326,14 @@ test('굴뚝 줄 ↔ 기자 기사(11-23): 같은 출입처·같은 시·군 설
   assert.equal(stackOwnArticleNotes(tiers, null, nowMs), 0);
 });
 
+test('주생산품 목록: 빈 자리 표시 \'-\' 칸은 빼기(12-13 회생 공고 삼성테크 \'-, 다이아후렘\')', async () => {
+  const { uniqueList } = await import('../cloudflare/common.mjs');
+  assert.equal(uniqueList('-, 다이아후렘, 감압밸브.유량계'), '다이아후렘, 감압밸브.유량계');
+  assert.equal(uniqueList('-'), '');
+  assert.equal(uniqueList('자동차 부품, 자동차부품 등, -'), '자동차 부품');
+  assert.equal(uniqueList('U-볼트, 2-에틸헥산올'), 'U-볼트, 2-에틸헥산올');   // 낱말 속 줄표는 그대로
+});
+
 test('되풀이 초과: 같은 배출구·같은 물질이 최근 7일 따로 시작한 초과 4번 이상이면 B 한 줄(11-23 두산에너빌리티 30번 NOx 5번)', async () => {
   const opts = PRIVATE();
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
