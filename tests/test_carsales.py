@@ -276,6 +276,22 @@ class Signals(unittest.TestCase):
         a = next(x for x in cs.signals([hmgma], "hmc", "plant", "2026-09"))
         self.assertTrue(a["text"].endswith("공장 합계가 평소의 40% 아래"))
 
+    def test_plant_drop_names_the_models_behind_it_12_13(self):
+        # 12-13 화면: 현대차 인도네시아 공장 합계 2026-10 2,597대 급감 B가 스타게이저 현지 판매 끊김 A·수출 급감 B와 따로 떠서 같은 일인지 알 수 없었다
+        idn = [ser("인도네시아 공장", "공장 합계", [4400, 5915] + [4400] * 8 + [4410, 4410, 4410, 2597], start="2025-09", total=True, kind="plant"),
+               ser("인도네시아 공장 현지 판매", "Stargazer (KS)", [1264] * 13 + [0], start="2025-09", kind="plant"),
+               ser("인도네시아 공장 수출", "Stargazer (KS)", [620] * 13 + [34], start="2025-09", kind="plant"),
+               ser("인도네시아 공장 현지 판매", "Creta (SU2id)", [900] * 13 + [880], start="2025-09", kind="plant"),
+               ser("인도 공장 현지 판매", "Creta (SU2i)", [15000] * 13 + [300], start="2025-09", kind="plant")]  # 다른 공장(이름이 '인도'로 시작)은 넣지 않는다
+        tot = next(x for x in cs.signals(idn, "hmc", "plant", "2026-10") if x["label"] == "공장 합계")
+        self.assertEqual(tot["signal"], "공장 급감")
+        self.assertTrue(tot["text"].endswith(" · 줄어든 1,813대의 대부분: Stargazer (KS)(현지 판매) 1,264→0대 · Stargazer (KS)(수출) 620→34대"), tot["text"])
+        # 고르게 줄어 감소분의 30%를 넘는 모델이 없으면 덧붙이지 않는다
+        even = [ser("체코 공장", "공장 합계", [25000] * 13 + [15000], start="2025-09", total=True, kind="plant")] + [
+            ser("체코 공장 현지 판매", f"M{i}", [5000] * 13 + [3000], start="2025-09", kind="plant") for i in range(5)]
+        t2 = next(x for x in cs.signals(even, "hmc", "plant", "2026-10") if x["label"] == "공장 합계")
+        self.assertNotIn("줄어든", t2["text"])
+
     def test_ramp_up_of_last_years_new_model_is_not_a_surge(self):
         rows = [ser("국내 공장 수출", "Palisade (LX3 HEV)", [229] + [5000] * 11 + [11484]), ser("국내 공장 수출", "GV70 (JK)", [1700] * 12 + [3797])]
         got = {(x["label"], x["signal"]) for x in cs.signals(rows, "hmc", "model", "2026-08")}
