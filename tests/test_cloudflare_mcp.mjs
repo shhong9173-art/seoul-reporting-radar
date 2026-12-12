@@ -3579,6 +3579,11 @@ test('assembly bills: same-law same-day filings are one line, core laws are B, s
   assert.match(ra, /법안 소관위 처리\(대안반영폐기\): 관세법 일부개정법률안 등 2건 — 문진석·최기상 대표발의 · 위원장 대안에 합쳐짐\(대안이 법사위로 — 내용은 대안 원문\)/);
   assert.equal((ra.match(/관세법 일부개정법률안/g) ?? []).length, 1);
   assert.match(ra, /법안 소관위 처리\(대안반영폐기\): 대외무역법 일부개정법률안 \(직전 소관위 상정\) — 김무역 대표발의/);
+  // 12-12: 본회의 칸이 찬 대안반영폐기는 대안이 이미 본회의 단계 — '대안이 법사위로'라고 쓰지 않는다
+  const { billLine } = await import('../cloudflare/assembly.mjs');
+  const plen = billLine({ kind: '본회의 대안반영폐기', law: '관세법', names: ['관세법 일부개정법률안'], leads: ['문진석', '최기상'], count: 2, from: '소관위 처리(대안반영폐기)' });
+  assert.match(plen, /법안 본회의 대안반영폐기: 관세법 일부개정법률안 등 2건 \(직전 소관위 처리\(대안반영폐기\)\) — 문진석·최기상 대표발의 · 위원장 대안에 합쳐짐\(대안이 본회의에서 처리된 날 함께 정리/);
+  assert.doesNotMatch(plen, /법사위로/);
   const altItems = (await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=168', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-10-26T01:00:00Z') })).json()).items;
   assert.ok(altItems.find((x) => x.id === 'bills:소관위 처리(대안반영폐기)|관세법|2026-10-26'));
   assert.ok(altItems.find((x) => x.id === 'bills:소관위 처리(대안반영폐기)|PRC_U1'));   // 한 건은 예전 id

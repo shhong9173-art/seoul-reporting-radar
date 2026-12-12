@@ -40,7 +40,11 @@ export function adminCleanupBill(g) {
 export function billLine(g) {
   const who = g.leads.length ? ` — ${g.leads.slice(0, 4).join('·')}${g.leads.length > 4 ? ` 외 ${g.leads.length - 4}` : ''} 대표발의` : '';
   if (g.kind === '발의') return `법안 발의: ${g.names[0] ?? g.law}${g.count > 1 ? ` 등 ${g.count}건` : ''}${who}`;
-  const merged = ALT_MERGED.test(String(g.kind ?? '')) ? ' · 위원장 대안에 합쳐짐(대안이 법사위로 — 내용은 대안 원문)' : '';
+  // 12-12: 소관위 단계에선 대안이 법사위로 가지만, 본회의 칸(PROC_DT)이 찬 '본회의 대안반영폐기'는 대안이 본회의에서 처리된 날 함께 정리된 것이다
+  // (radar 12-02 관세법 2건 — '대안이 법사위로'는 이미 지난 단계라 틀린 안내였다).
+  const merged = !ALT_MERGED.test(String(g.kind ?? '')) ? ''
+    : /^본회의/.test(String(g.kind)) ? ' · 위원장 대안에 합쳐짐(대안이 본회의에서 처리된 날 함께 정리 — 대안 의결 결과·내용은 대안 원문)'
+      : ' · 위원장 대안에 합쳐짐(대안이 법사위로 — 내용은 대안 원문)';
   return `법안 ${g.kind}: ${g.names[0] ?? g.law}${g.count > 1 ? ` 등 ${g.count}건` : ''}${g.from ? ` (직전 ${g.from})` : ''}${who}${merged}`;
 }
 
