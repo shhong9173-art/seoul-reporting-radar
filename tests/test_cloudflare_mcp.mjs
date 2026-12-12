@@ -5906,9 +5906,12 @@ test('인도 법인 공시(india-filings): radar_today에 설비 A·이사회 B,
   const nse = await call('partner_filings', { source: 'NSE' }, opts);
   assert.match(nse.text, /\[인도 법인 공시 · 현대차 인도법인\(NSE\) · 확인 [^\]]+\] 2건 · 원천 NSE 공시 RSS ok · RSS가 덮는 시간 2026-11-03T03:30 ~ 2026-11-03T21:03/);
   assert.match(nse.text, /- \[신규\] A · [^\n]+ KST · Hyundai Motor India Limited · Updates\n   설명: 「Hyundai Motor India Limited has informed the Exchange regarding capacity expansion at Talegaon plant\.」\n   첨부 첫머리: 「Talegaon plant capacity will be increased」/);
-  assert.match(nse.text, /Outcome of Board Meeting\n   설명: [^\n]*\n   첨부 첫머리: 회사 머리글\(등록 주소·CIN·누리집\)뿐 — 본문은 원문 PDF/);
+  assert.match(nse.text, /Outcome of Board Meeting\n   설명: [^\n]*\n   첨부 첫머리: 회사 머리글·받는 곳\(거래소 주소\)뿐 — 본문은 원문 PDF/);
   assert.equal(stripLetterhead('Hyundai Motor India Ltd. Regd. Office: Plot No. H-1, India. CIN L29309TN1996PLC035377 www.hyundai.com/in/en Sub: price increase'), 'Sub: price increase');
   assert.equal(stripLetterhead('Regd. Office: x www.hyundai.com/in/en Date: Nov 24 To, National Stock Exchange of India Limited … BSE Limited Dalal Street, Mumbai Sub: price increase'), 'Sub: price increase');
+  // 12-12 운영: 보도자료를 붙여 보내는 공문은 떼고, 거래소 받는 곳 주소뿐이면 본문 없음
+  assert.equal(stripLetterhead("Dear Sir/Ma’am Sub: Press Release Please find enclosed herewith a copy of the Press Release being issued by the Company. Kindly take the same on record. Thanking you, For Hyundai Motor India Limited Pradeep Chugh Company Secretary & Compliance Officer Encl: As above Hyundai Motor India Drives Happiness to 10 Million Indian Families"), 'Hyundai Motor India Drives Happiness to 10 Million Indian Families');
+  assert.equal(stripLetterhead('Date: November 24, 2026 To, National Stock Exchange of India Limited Exchange Plaza, C-1, Block G Bandra Kurla Complex Bandra (E), Mumbai – 400 051 BSE Limited Phiroze Jeejeebhoy Towers Dalal Street,'), '');
   assert.match(nse.text, /C 1건 숨김 — include_routine=true/);
   assert.doesNotMatch(nse.text, /Transcript/);
   assert.match((await call('partner_filings', { source: 'NSE', include_routine: true }, opts)).text, /\[기준선\] C · [^\n]+ · Analysts\/Institutional Investor Meet/);

@@ -578,7 +578,7 @@ export function indiaSection(doc, q = '', onlyNew = false, limit = 20, routine =
     if (x.desc) out.push(`   설명: 「${String(x.desc).slice(0, 240)}」`);
     if (x.excerpt) {
       const body = stripLetterhead(x.excerpt);
-      out.push(body ? `   첨부 첫머리: 「${body.slice(0, 400)}」` : '   첨부 첫머리: 회사 머리글(등록 주소·CIN·누리집)뿐 — 본문은 원문 PDF');
+      out.push(body ? `   첨부 첫머리: 「${body.slice(0, 400)}」` : '   첨부 첫머리: 회사 머리글·받는 곳(거래소 주소)뿐 — 본문은 원문 PDF');
     } else if (x.excerptError) out.push(`   첨부: ${x.excerptError}`);
     out.push(`   원문: ${x.url}`);
   }
@@ -1775,10 +1775,16 @@ export function dgtrDocNote(c, all = false) {
 const LETTERHEAD = /^[\s\S]{0,120}?\b(?:Regd\.?|Registered)\s*Office\s*:[\s\S]{0,600}?\bwww\.[A-Za-z0-9.-]+(?:\/[\w./-]*)?\s*/i;
 // 머리글 다음의 받는 곳(거래소 주소)도 떼고 제목(Sub:)부터 — 600자 안에 제목이 있을 때만
 const SUBJECT_START = /\b(?:Sub(?:ject)?\s*[:.\-–]|Dear\s+Sir)/i;
+// 12-12: 보도자료를 붙여 보내는 공문('Please find enclosed … Encl: As above')도 떼고, 거래소 받는 곳 주소뿐이면 본문 없음 — india_filings_watch와 같은 규칙
+const COVER_LETTER = /^[\s\S]{0,200}?\bPlease find (?:enclosed|attached)\b[\s\S]{0,500}?\bEncl(?:osures?)?\s*[:.]?\s*(?:As above|a\/a)\b\s*/i;
+const ADDRESS_ONLY = /^(?:Date\s*:[\s\S]{0,40}?)?\s*To,?\s[\s\S]{0,400}(?:Stock Exchange|Dalal Street|Exchange Plaza)/i;
 export const stripLetterhead = (t) => {
-  const s = String(t ?? '').replace(LETTERHEAD, '').trim();
+  let s = String(t ?? '').replace(LETTERHEAD, '').trim();
   const m = SUBJECT_START.exec(s.slice(0, 600));
-  return m && /Stock Exchange|BSE Limited|Dalal Street/i.test(s.slice(0, m.index)) ? s.slice(m.index) : s;
+  if (m && /Stock Exchange|BSE Limited|Dalal Street/i.test(s.slice(0, m.index))) s = s.slice(m.index);
+  else if (!SUBJECT_START.test(s) && ADDRESS_ONLY.test(s)) return '';
+  const rest = s.replace(COVER_LETTER, '').trim();
+  return rest.length >= 40 ? rest : s;
 };
 
 // 일본 공고 본문 출입처: 부과 대상에서 뺀 생산자('(注2)LG CHEM, LTD.により生産されたものを除く', 11-27 BPA 확정)는 '본문에 출입처'와 나눠 적는다

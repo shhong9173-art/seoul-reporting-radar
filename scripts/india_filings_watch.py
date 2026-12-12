@@ -120,10 +120,22 @@ LETTERHEAD = re.compile(r"^.{0,120}?\b(?:Regd\.?|Registered)\s*Office\s*:.{0,600
 SUBJECT_START = re.compile(r"\b(?:Sub(?:ject)?\s*[:.\-–]|Dear\s+Sir)", re.I)
 
 
+# 12-12 운영: 보도자료·공시를 붙여 보내는 공문(「Dear Sir/Ma'am Sub: Press Release Please find enclosed herewith a copy … Company Secretary &
+# Compliance Officer Encl: As above」)이 첫머리 400자를 채워 보도자료 본문이 안 보였다 — 'Please find enclosed … Encl: As above'까지 떼고 그 뒤부터
+COVER_LETTER = re.compile(r"^.{0,200}?\bPlease find (?:enclosed|attached)\b.{0,500}?\bEncl(?:osures?)?\s*[:.]?\s*(?:As above|a/a)\b\s*", re.S | re.I)
+# 거래소 받는 곳 주소(「Date: … To, National Stock Exchange … Dalal Street,」)로 시작하고 어디에도 제목(Sub:)이 없으면 본문이 없는 것
+ADDRESS_ONLY = re.compile(r"^(?:Date\s*:.{0,40}?)?\s*To,?\s.{0,400}(?:Stock Exchange|Dalal Street|Exchange Plaza)", re.S | re.I)
+
+
 def strip_letterhead(text):
     t = LETTERHEAD.sub("", text, count=1).strip()
     m = SUBJECT_START.search(t[:600])
-    return t[m.start():] if m and re.search(r"Stock Exchange|BSE Limited|Dalal Street", t[:m.start()], re.I) else t
+    if m and re.search(r"Stock Exchange|BSE Limited|Dalal Street", t[:m.start()], re.I):
+        t = t[m.start():]
+    elif not SUBJECT_START.search(t) and ADDRESS_ONLY.match(t):
+        return ""
+    rest = COVER_LETTER.sub("", t, count=1).strip()
+    return rest if len(rest) >= 40 else t
 
 
 def pdf_head(content, n=600):
