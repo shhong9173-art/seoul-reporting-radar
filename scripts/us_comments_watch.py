@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html
 import os
 import re
 import sys
@@ -114,6 +115,11 @@ def failure_tally(checks):
     return ", ".join(f"{e} ×{k}" for e, k in sorted(n.items(), key=lambda kv: -kv[1])[:4])
 
 
+def plain(raw):
+    """의견서 본문 칸(HTML) → 글자. 12-12: 'Hyundai&#39;s comments … EPA&rsquo;s Proposed Rule'처럼 문자 참조가 그대로 보였다."""
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(raw or "")))).strip()
+
+
 def submitter_of(title):
     m = SUBMITTER.match(str(title or ""))
     return m.group(1) if m else None
@@ -167,6 +173,8 @@ def collect(key, *, now, previous=None, get=None, sleep=time.sleep, budget=None)
             for k in ("docketTitle", "attachments", "excerpt"):
                 if prev.get(cid, {}).get(k):
                     item[k] = prev[cid][k]
+            if item.get("excerpt"):   # 다시 읽지 않는 저장분 첫머리도 문자 참조를 푼다
+                item["excerpt"] = plain(item["excerpt"])
             found[cid] = item
         checks.append({"company": company, "phrase": phrase, "status": "ok", "returned": len(rows), "own": own})
     # Enrich new items within budget: docket title and attachment links.
@@ -182,7 +190,7 @@ def collect(key, *, now, previous=None, get=None, sleep=time.sleep, budget=None)
             st, body = call(f"/comments/{item['id']}", {"include": "attachments"}, key, get=get, budget=budget, sleep=sleep)
             if st == "ok":
                 attrs = ((body.get("data") or {}).get("attributes") or {})
-                text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", str(attrs.get("comment") or ""))).strip()
+                text = plain(attrs.get("comment"))
                 item["excerpt"] = text[:400]
                 files = []
                 for inc in body.get("included") or []:
