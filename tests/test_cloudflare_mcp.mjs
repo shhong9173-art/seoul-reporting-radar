@@ -1162,6 +1162,31 @@ test('page price change (12-06): model from the page name is required, no model 
   assert.ok(!sf?.alts?.['가격 인상']?.includes('인상'));   // 12-06: 맨 '인상'(모습)은 「더 뉴 싼타페…인상 바꿨다」에 걸렸다
 });
 
+test('해외 페이지·파트너 공시·무역구제·미 소송 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 도구 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const at = '2026-12-11T07:00:00+09:00';
+  await post('page-watch', { schema: 'page_watch/v1', generatedAt: at, status: 'complete', rules: [], pages: [], events: [] });
+  await post('partner-filings', { schema: 'partner_filings/v1', generatedAt: at, windowDays: 30, checks: [{ source: 'HKEX', target: 'BAIC Motor(01958)', status: 'ok', returned: 0 }], items: [], rules: [] });
+  await post('trade-remedy', { schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [{ source: '미국 관보 232조', status: 'ok' }], events: [], rules: [] });
+  await post('us-litigation', { schema: 'us_litigation/v1', generatedAt: at, windowDays: 30, checks: [{ source: 'CourtListener', status: 'ok' }], cases: [], itc: [], opinions: [], rules: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('page_changes', {}, now)).text, (await call('partner_filings', {}, now)).text, (await call('trade_remedies', {}, now)).text,
+    (await call('us_litigation', {}, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'page-watch.yml', '2026-12-10T22:00:00Z', 'success'), run(2, 'page-watch.yml', '2026-12-11T22:00:00Z', 'failure'),
+    run(3, 'partner-filings.yml', '2026-12-10T22:00:00Z', 'success'), run(4, 'partner-filings.yml', '2026-12-12T10:00:00Z', 'timed_out'),
+    run(5, 'trade-remedy.yml', '2026-12-12T03:00:00Z', 'success'),   // 결과 뒤 성공 — 줄 없음
+    run(6, 'us-litigation.yml', '2026-12-10T22:00:00Z', 'success'), run(7, 'us-litigation.yml', '2026-12-11T10:00:00Z', 'failure'), run(8, 'us-litigation.yml', '2026-12-12T10:00:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [page, partner, trade, lit] = await texts();
+  assert.match(page, /해외 공식 페이지 변경 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 07:00 KST\) — 아래는 12-11 07:00 결과/);
+  assert.match(partner, /해외 파트너 공시 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 19:00 KST\)/);
+  assert.doesNotMatch(trade, /이 결과 뒤 GitHub 실행/);
+  assert.match(lit, /미국 소송·ITC 337조 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-12 19:00 KST\)/);
+});
+
 test('미국 관보 232조 줄(12-06): 품목이 사업보고서에 가장 많이 나온 출입처 + 품목으로 보도 대조', async () => {
   // 12-06: 폴리실리콘 온쇼어링 협정 신청 절차(사전 공개 12-04)가 '대조 안 함' — 토요경제 12-05 「…美, 폴리실리콘 관세 면제 8일 접수」
   const env = PRIVATE().env;

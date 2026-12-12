@@ -209,6 +209,8 @@ export async function pageChanges(ctx, args) {
   const failed = pages.filter((p) => p.status === 'failed');
   const moved = pages.filter((p) => p.status === 'redirected');
   const out = [`해외 공식 페이지 변경 · 최근 ${days}일 ${events.length}건 · 페이지 ${pages.length - failed.length}/${pages.length} 열림 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`];
+  const runNote = await runFailNote(ctx, 'page-watch.yml', doc.generatedAt);
+  if (runNote) out.push(runNote);
   if (failed.length) out.push(`미확인(변화 없음 아님): ${failed.map((p) => `${p.label}(${p.error})`).join(', ')}`);
   if (moved.length) out.push(`다른 주소로 넘어가는 페이지(문구 비교 안 함 — 제 페이지로 열리면 '페이지 열림'): ${moved.map((p) => `${p.label} → ${p.finalUrl}`).join(', ')}`);
   out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
@@ -529,7 +531,9 @@ export async function partnerFilings(ctx, args) {
     && matches(q, x.filer, x.title, (x.beat ?? []).join(' '), x.snippet));
   const rows = base.filter((x) => !onlyFlagged || (!x.routine && (x.source === 'ASX' || x.source === 'HKEX' ? (x.flags ?? []).length : true)));
   const hiddenRoutine = base.length - rows.length;
+  const runNote = await runFailNote(ctx, 'partner-filings.yml', doc.generatedAt);
   const out = [`해외 파트너 공시 · 최근 ${doc.windowDays}일 수집(보관 120일) · ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `질의 ${(doc.checks ?? []).length - failed.length}/${(doc.checks ?? []).length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.slice(0, 6).map((c) => `${c.target}(${c.error})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
@@ -1369,7 +1373,9 @@ export async function tradeRemedies(ctx, args) {
     out.push(...euProceedingLines(eu, new Date(ctx.now.getTime() + 9 * 3600000).toISOString().slice(0, 10), q, matches));
     return textResult(out.join('\n'));
   }
+  const runNote = await runFailNote(ctx, 'trade-remedy.yml', doc.generatedAt);
   const out = [`무역구제 감시(해외·국내 무역위원회) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `원천: ${checks.map((c) => `${c.source} ${c.status}(${c.returned ?? 0}${c.error ? `, ${c.error}` : ''})`).join(' · ')}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
 
@@ -1931,7 +1937,10 @@ export async function usLitigation(ctx, args) {
   const failed = checks.filter((c) => c.status !== 'ok');
   const base = (doc.cases ?? []).filter((x) => (!onlyNew || x.isNew) && matches(q, (x.beat ?? []).join(' '), x.caseName, x.category, x.court));
   const rows = base.filter((x) => routine || x.priority < 3);
+  // 12-12: 미 EPA·지방의회(#1762)처럼 저장된 결과 뒤 실행 실패를 머리에 — 실패는 radar_today 맨 위에만 있었다
+  const runNote = await runFailNote(ctx, 'us-litigation.yml', doc.generatedAt);
   const out = [`미국 소송·ITC 337조 · 최근 ${doc.windowDays}일 수집(보관 120일) · 출입처 당사자 사건 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `질의 ${checks.length - failed.length}/${checks.length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.slice(0, 6).map((c) => `${c.source}(${c.error})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   const ops = (doc.opinions ?? []).filter((x) => (!onlyNew || x.isNew) && matches(q, (x.beat ?? []).join(' '), x.caseName, x.holding));
