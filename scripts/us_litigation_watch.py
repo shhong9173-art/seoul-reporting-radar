@@ -335,6 +335,21 @@ def clean_text(v, n=400):
     return re.sub(r"\s+", " ", re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", str(v or ""))).strip()[:n]
 
 
+HOLDING_MAX = 300
+
+
+def clip(v, n):
+    """clean_text, but a cut text ends in '…' so a clause cut mid-word ('… antidumping an') isn't read as the whole ruling."""
+    t = clean_text(v, 10 ** 6)
+    return t if len(t) <= n else t[:n].rstrip() + "…"
+
+
+def marked(holding):
+    """A summary stored before the cut mark: exactly HOLDING_MAX characters means it was cut (12-12 SeAH Slip Op. 26-141)."""
+    h = holding or None
+    return h + "…" if h and len(h) == HOLDING_MAX and not h.endswith("…") else h
+
+
 def beat_in(text):
     return sorted({c for c, rx in PARTIES if re.search(rx, text or "", re.I)})
 
@@ -534,7 +549,7 @@ def opinions(token, now, previous, budget, *, get=None, sleep=time.sleep):
                "caseName": x.get("caseName") or "", "docketNumber": x.get("docketNumber"), "dateFiled": x.get("dateFiled"),
                "slipOp": slip_of(caption, op.get("download_url")) or old.get("slipOp"), "role": "원고" if plaintiff else "피고·참가인 등",
                "url": CL_SITE + (x.get("absolute_url") or ""), "pdf": op.get("download_url"),
-               "holding": old.get("holding"), "holdingKo": old.get("holdingKo"), "reading": old.get("reading"),
+               "holding": marked(old.get("holding")), "holdingKo": old.get("holdingKo"), "reading": old.get("reading"),
                "firstSeen": old.get("firstSeen") or now.isoformat(timespec="seconds")}
         if not old and texts > 0 and op.get("id") and not budget.stop:
             texts -= 1
@@ -543,8 +558,9 @@ def opinions(token, now, previous, budget, *, get=None, sleep=time.sleep):
             m = HOLDING.search(clean_text(raw[:8000], 8000)) if row["courtId"] == "cit" else None
             d = DISPOSITION.findall(raw[-6000:]) if row["courtId"] == "cafc" else []
             if m or d:
-                row["holding"] = clean_text(m.group(1) if m else d[-1], 300)
-                row["holdingKo"] = gloss(row["holding"])
+                full = clean_text(m.group(1) if m else d[-1], 1000)
+                row["holding"] = clip(full, HOLDING_MAX)
+                row["holdingKo"] = gloss(full)    # verbs past the shown cut ('…, and remanding in part') still count
                 row["reading"] = reading(row)
             elif terr:
                 row["holdingError"] = terr
@@ -601,7 +617,7 @@ def cit_direct(now, previous, *, get=None, sleep=None):
                          "docketNumber": clean_text(re.sub(r"<[^>]+>", " ", court_no), 40), "dateFiled": filed.isoformat(), "slipOp": slip,
                          "judge": clean_text(re.sub(r"<[^>]+>", " ", judge), 40), "role": "원고" if plaintiff else "피고·참가인 등",
                          "url": CIT_SITE + pdf if pdf.startswith("/") else pdf, "pdf": CIT_SITE + pdf if pdf.startswith("/") else pdf,
-                         "holding": old.get("holding"), "holdingKo": old.get("holdingKo"), "reading": old.get("reading"),
+                         "holding": marked(old.get("holding")), "holdingKo": old.get("holdingKo"), "reading": old.get("reading"),
                          "firstSeen": old.get("firstSeen") or now.isoformat(timespec="seconds"), "via": "cit"})
     return rows, {"source": CIT_SOURCE, "kind": "opinions-direct", "status": "ok", "own": len(rows)}
 

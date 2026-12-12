@@ -262,6 +262,24 @@ class Rulings(unittest.TestCase):
         self.assertFalse(any(x["isNew"] for x in doc["opinions"]))  # first run is a baseline
         self.assertTrue(any(c.get("kind") == "opinions" and c["status"] == "ok" and c["own"] == 2 for c in doc["checks"]))
 
+    def test_long_holding_is_cut_with_mark_and_glossed_whole(self):
+        long = ("Sustaining in part the U.S. Department of Commerce\u2019s affirmative findings of circumvention of the antidumping duty "
+                "orders on certain circular welded steel pipe products from the Republic of Korea and India, " + "including the scope "
+                "rulings on the subject merchandise, " * 4 + "and remanding in part the U.S. Department of Commerce\u2019s negative finding")
+        self.assertGreater(long.index("remanding"), w.HOLDING_MAX)
+        saved = TEXTS[11513853]
+        TEXTS[11513853] = f"Slip Op. 26-141 UNITED STATES COURT OF INTERNATIONAL TRADE POSCO, Plaintiff ... OPINION\n[{long}.]\nDated: x"
+        try:
+            doc = w.run("t", now=NOW, get=fake(), sleep=lambda s: None)
+        finally:
+            TEXTS[11513853] = saved
+        posco = next(x for x in doc["opinions"] if x["id"] == "op:11046079")
+        self.assertTrue(posco["holding"].endswith("…"))
+        self.assertLessEqual(len(posco["holding"]), w.HOLDING_MAX + 1)
+        self.assertEqual(posco["holdingKo"], "일부 유지·일부 재검토 환송")  # the verb past the cut still read
+        self.assertEqual(w.marked("x" * w.HOLDING_MAX), "x" * w.HOLDING_MAX + "…")   # a row stored before the mark
+        self.assertEqual((w.marked("AFFIRMED"), w.marked(None)), ("AFFIRMED", None))
+
     def test_later_run_marks_new_ruling_and_does_not_reread_texts(self):
         first = w.run("t", now=NOW, get=fake(), sleep=lambda s: None)
         first["opinions"] = [x for x in first["opinions"] if x["id"] != "op:500"]
