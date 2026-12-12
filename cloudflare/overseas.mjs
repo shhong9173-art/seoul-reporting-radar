@@ -2758,7 +2758,10 @@ export async function krOfficial(ctx, args) {
   const limit = clampInt(args.limit, 1, 80, 20);
   const checks = (doc.checks ?? []).filter((c) => !String(c.source).startsWith('공장등록 이름 규칙'));
   const failed = checks.filter((c) => c.status !== 'ok');
+  // 12-12: 공장등록·관보 머리도 저장된 결과 뒤 GitHub 실행 실패를 알린다(radar_today에만 실패 줄이 있었다)
+  const runNote = await runFailNote(ctx, 'kr-official.yml', doc.generatedAt);
   const out = [`국내 공식 원천(공장등록·관보 입법예고) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `질의 ${checks.length - failed.length}/${checks.length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.slice(0, 6).map((c) => `${c.source}(${c.error})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   if (!section || section === 'factory') {
@@ -3446,7 +3449,11 @@ export async function krSignals(ctx, args) {
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 국민연금 기금운용본부 공개 기록(자동). 주총 뒤 올라오는 것이 많다 — 사전 공개인지는 게시 시점·주총일로 본다. 반대 사유는 표 그대로, 같은 날 기사는 news_check');
     }
-    out.push(...nbimSection(await readFeed(ctx, 'nbim-votes'), q, section ? limit : Math.min(limit, 4), ctx, days, doc.npsVotes));
+    const nbimDoc = await readFeed(ctx, 'nbim-votes');
+    const nbim = nbimSection(nbimDoc, q, section ? limit : Math.min(limit, 4), ctx, days, doc.npsVotes);
+    const nbimNote = nbimDoc && !nbimDoc.broken && nbim.length ? await runFailNote(ctx, 'nbim-votes.yml', nbimDoc.generatedAt) : '';
+    if (nbimNote) nbim.splice(1, 0, nbimNote);
+    out.push(...nbim);
   }
   if (!section || section === 'province') {
     const from = new Date(ctx.now.getTime() + 9 * 3600000 - Math.min(days, 60) * 86400000).toISOString().slice(0, 10);

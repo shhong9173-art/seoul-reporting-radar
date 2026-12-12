@@ -7836,6 +7836,24 @@ test('overseas registry: an investee renamed in administration (E REALISATIONS 2
   assert.match(t, /\(지금 정상 아닌 출자 법인 1곳 — 감시 시작 전부터의 상태 포함: E REALISATIONS 2026 LTD\.\(09958534, 옛 이름 ENVISICS LTD\.\) 법정관리 · 출자 현대모비스\)/);
 });
 
+test('공장등록·관보 머리와 NBIM 의결권 칸(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('kr-official', { schema: 'kr_official/v1', generatedAt: '2026-12-12T08:10:00+09:00', checks: [{ source: '공장등록 포스코', status: 'ok' }], factories: [], events: [], gazette: [], rules: [] });
+  await post('kr-signals', { schema: 'kr_signals/v1', generatedAt: '2026-12-12T07:30:00+09:00', status: 'complete', checks: [{ source: '국민연금 의결권 행사', status: 'ok' }], npsVotes: [], decisions: [], prices: [], events: [] });
+  await post('nbim-votes', { schema: 'nbim_votes/v1', generatedAt: '2026-12-11T18:20:00+09:00', status: 'ok', checks: [{ source: 'NBIM 의결권 API', status: 'ok', companies: 34, found: 31 }], companies: [], meetings: [], events: [], rules: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('kr_official', {}, now)).text, (await call('kr_signals', { section: 'nps' }, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'kr-official.yml', '2026-12-11T23:10:00Z', 'success'), run(2, 'kr-official.yml', '2026-12-12T05:10:00Z', 'failure'), run(3, 'kr-official.yml', '2026-12-12T08:10:00Z', 'failure'),
+    run(4, 'nbim-votes.yml', '2026-12-11T09:20:00Z', 'success'), run(5, 'nbim-votes.yml', '2026-12-12T09:20:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [off, sig] = await texts();
+  assert.match(off, /^국내 공식 원천\(공장등록·관보 입법예고\) · 확인 [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-12 17:10 KST\) — 아래는 12-12 08:10 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n질의 1\/1 정상/);
+  assert.match(sig, /\n\[노르웨이 국부펀드\(NBIM\) 의결권 [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 18:20 KST\) — 아래는 12-11 18:20 결과/);
+});
+
 test('kr_official: 환경영향평가 new stage of a beat project is A and listed in the tool', async () => {
   const opts = PRIVATE();
   const env = opts.env;
