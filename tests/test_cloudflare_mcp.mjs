@@ -8902,6 +8902,20 @@ test('처리 장부(11-21): 공고 원문 인용 줄(영어)·검증 상태 안�
   assert.equal(annotateHandled('- 2026-11-14 · 포스코 · BX STEEL POSCO 냉연 합작사 지분 이관(포스코홀딩스→포스코)', L).marked, 1);
 });
 
+test('처리 장부(12-12): 통계 계열의 \'관련 출입처\' 참고 줄 낱말로 다른 건의 〔이미 처리〕를 붙이지 않는다', () => {
+  // 12-12 운영: kr_stats KOSIS 프로필렌 생산량 계열이 '관련 출입처: … S-OIL' 줄 때문에 S-OIL 프로필렌 공급배관 접음 패키지에 붙었다
+  const L = ledgerEntries([{ name: 'taekwang-soil-propylene-pipe', title: '[접음] 태광산업, S-OIL 프로필렌 공급배관 공사', state: '접음',
+    updated_at: '2026-11-08T05:00:00Z', created_at: '2026-11-08T05:00:00Z', body: '' }], []);
+  const block = ['[생산·재고 · KOSIS(철강협회·광공업동향)] 1개 계열',
+    '- 프로필렌 생산량(광공업동향) · 2026-10 592,073(M/T) · 전월 +1.5% · 전년 같은 달 -11.0%',
+    '   조회 범위(2016-01~2026-10) 최고 2021-08 849,061 · 최저 2026-05 539,135',
+    '   신호: 전년 같은 달 대비 8개월 연속 감소',
+    '   관련 출입처: LG화학·롯데케미칼·S-OIL · 원표: KOSIS 「프로필렌 품목별생산량」'].join('\n');
+  assert.equal(annotateHandled(block, L).marked, 0);
+  // 같은 패키지의 실제 건(공급배관 공사)은 그대로 맞는다
+  assert.equal(annotateHandled('- 2026-11-07 · S-OIL · 태광산업 울산공장 프로필렌 공급배관 공사 도로점용 허가', L).marked, 1);
+});
+
 test('처리 장부(11-13): 기자가 접음·보류·발제함으로 남긴 패키지와 이어진 항목은 radar_today에서 숨기고 구역 도구엔 〔이미 처리〕를 붙인다', async () => {
   // 실제 패키지 제목(11-13 운영)과 실제 항목 글 발췌
   const pk = (name, title, state, updated_at, body = '') => ({ name, title, state, updated_at, created_at: updated_at, body });
