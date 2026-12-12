@@ -262,6 +262,9 @@ def pipc_decision(text):
     return out
 
 
+PIPC_TRANSIENT = ("ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout", "ChunkedEncodingError", "RemoteDisconnected")
+
+
 def refresh_pipc_decisions(state, *, get, now, pause=None, front_pages=3, backfill_pages=15, max_read=25, read_pdf=None):
     """결정문 목록에서 처분 제목(공공기관 건 제외)을 모아 첨부 PDF를 읽는다. 앞 몇 쪽 + 뒤 채우기(2020-08 출범까지) + 실행당 읽기 한도.
     state: {"queue": {idx: {date, title}}, "read": {idx: [records]}, "empty": {idx: v}, "nextPage", "done"}"""
@@ -273,6 +276,21 @@ def refresh_pipc_decisions(state, *, get, now, pause=None, front_pages=3, backfi
             queue[idx] = {"date": meta.get("date", ""), "title": meta.get("title", "")}
             empty.pop(idx)
     err, pages, got_n, outcome = None, 0, 0, {}
+    fetch, again = get, [2]
+
+    def get(url, **kw):
+        """12-12: 22시 실행이 연결 끊김 한 번으로 남은 결정문을 다 못 읽고 '일부 실패'가 됐다 — 연결 단계 오류만 10초 쉬고 한 번 더
+        (실행당 2번까지, 서버가 아예 내려가면 그대로 실패로 적는다)"""
+        try:
+            return fetch(url, **kw)
+        except Exception as e:  # noqa: BLE001
+            if again[0] <= 0 or type(e).__name__ not in PIPC_TRANSIENT:
+                raise
+            again[0] -= 1
+            outcome["retried"] = outcome.get("retried", 0) + 1
+            if pause:
+                pause(10)
+            return fetch(url, **kw)
 
     def take(rows):
         new = 0
