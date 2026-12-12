@@ -99,6 +99,13 @@ class Factory(unittest.TestCase):
         f = next(x for x in doc["factories"] if x["id"] == "fac:12")
         self.assertIn("[최근 등록 2026-09-15]", f["tags"])
 
+    def test_new_factory_with_blank_address_12_12(self):
+        # 12-12 운영: HMG Energy Park Anseong은 주소 칸이 비어 '현대자동차(주) ·  · 주생산품'으로 저장됐다
+        first = run()
+        doc = run(previous=first, posco=POSCO + [fac("6", "(주)포스코 새 공장", addr="", reg="20261001")], now=NOW + dt.timedelta(days=1))
+        e = next(e for e in doc["events"] if e["kind"] == "새 공장" and e["factoryId"] == "fac:6")
+        self.assertTrue(e["text"].startswith("(주)포스코 새 공장 · 주소 미기재 · 주생산품 열연강판"), e["text"])
+
     def test_changes_new_and_gone(self):
         first = run()
         changed = [fac("1", "(주)포스코 포항제철소", emp="8000", product="열연강판, 전기강판"), fac("5", "(주)포스코 포항 수소환원제철 공장", reg="20251001")]
@@ -203,6 +210,10 @@ class Factory(unittest.TestCase):
                       text="(주)포스코 광양제철소 · 전라남도 광양시 · 주생산품 액슬 등 구동부품, 액슬 등 구동부품, 화포 및 함포 · 등록 1973-07-03" + w.OLD_REG_NOTE)
         cleaned = w.settle_reappearances([next(e for e in back["events"] if e["kind"] == "목록에서 빠짐" and e["factoryId"] == "fac:4"), stored])
         self.assertEqual(cleaned[1]["text"], "(주)포스코 광양제철소 · 전라남도 광양시 · 주생산품 액슬 등 구동부품, 화포 및 함포 · 등록 1973-07-03")
+        # 12-12 운영: 주소 칸이 빈 공장 저장분 'HMG Energy Park Anseong · 현대자동차(주) ·  · 주생산품' → 빈 칸 대신 '주소 미기재'
+        blank = dict(stored, settled=False, text="현대자동차(주) ·  · 주생산품 자동차용 배터리셀, 자동차용 배터리셀 · 등록 미기재")
+        cleaned = w.settle_reappearances([next(e for e in back["events"] if e["kind"] == "목록에서 빠짐" and e["factoryId"] == "fac:4"), blank])
+        self.assertEqual(cleaned[1]["text"], "현대자동차(주) · 주소 미기재 · 주생산품 자동차용 배터리셀 · 등록 미기재")
         again = run(previous=back, now=NOW + dt.timedelta(days=4))  # 다시 판정하지 않음(문장이 두 번 붙지 않음)
         g = next(e for e in again["events"] if e["kind"] == "목록에서 빠짐" and e["factoryId"] == "fac:4")
         self.assertEqual(g["text"].count("다시 나옴"), 1)
