@@ -173,7 +173,7 @@ def browser_detail(d):
     if not isinstance(d, dict) or not norm_space(str(d.get("title") or "")):
         return None
     files = [norm_space(f)[:120] for f in d.get("files") or [] if isinstance(f, str) and norm_space(f)][:6]
-    body = norm_space(str(d.get("body") or ""))
+    body = body_text([str(d.get("body") or "")])
     return {"title": norm_space(str(d["title"]))[:300], "body": body[:BODY_CHARS + 1], "files": files}
 
 
@@ -272,6 +272,20 @@ DETAIL_BACKFILL_DAYS = 3
 BODY_CHARS = 400
 FILE_EXT = re.compile(r"\.(?:pdf|hwpx?|docx?|xlsx?|zip|jpg|png)$", re.I)
 BODY_END = re.compile(r"^(?:첨부\s*파일|목록\s*보기|목록|이전\s*글|다음\s*글)\b")
+# 12-12 운영: 울산 남구 상세 '본문 앞부분'이 「담당부서 : 건설과 담당자 : (이름) (052-…) 등록일 : 2026-11-23 공고문.xlsx 고시공고구분 : 공고(일반공고)
+# 고시공고번호 : …」로 시작했다 — 게시판 칸과 담당 공무원 이름·전화는 단서가 아니고 400자 본문 자리를 먹는다. 그 칸만 뺀다.
+# 고시공고번호는 둔다(번호 칸 없는 목록은 본문의 고시공고번호로 번호를 읽는다). 첨부 파일 이름은 files 칸에 따로 있다.
+META_FIELDS = re.compile(
+    r"(?:담당\s*부서|고시\s*공고\s*구분|등록\s*일|작성\s*일|조회\s*수)\s*:\s*\S+\s*"
+    r"|담당\s*자\s*:\s*[가-힣A-Za-z]{1,10}(?:\s*\(\s*[\d\-\s~]+\))?\s*"
+    r"|(?:전화\s*번호|전화|연락처)\s*:\s*[\d\-\s()~]{7,}"
+    r"|(?<!\S)[^\s:]+\.(?:pdf|hwpx?|docx?|xlsx?|zip|jpg|png)(?!\S)\s*", re.I)
+
+
+def body_text(parts):
+    """상세 본문 글자: 첨부 파일 이름 덩어리와 게시판 칸(담당부서·담당자·등록일·고시공고구분)을 뺀다."""
+    text = norm_space(" ".join(t for t in parts if not FILE_EXT.search(norm_space(t))))
+    return norm_space(META_FIELDS.sub(" ", text))
 
 
 def parse_detail(page, title):
@@ -296,7 +310,7 @@ def parse_detail(page, title):
     for t in nodes[i + 1:]:  # 첨부 파일은 링크마다 한 덩어리(이름에 띄어쓰기·괄호가 있다)
         if FILE_EXT.search(t) and t not in files:
             files.append(t[:120])
-    text = norm_space(" ".join(body))
+    text = body_text(body)
     # 새올 첨부 링크: javascript:goDownLoad('보이는 이름','저장 이름','경로') → /emwp/jsp/ofr/FileDown.jsp(11-02 탐침 104: 울주 68156 내려받기 확인)
     links = [{"name": htmllib.unescape(a)[:120], "sys": htmllib.unescape(b), "path": htmllib.unescape(c)}
              for a, b, c in re.findall(r"goDownLoad\(\s*'([^']*)'\s*,\s*'([^']*)'\s*,\s*'([^']*)'\s*\)", page or "")][:6]
