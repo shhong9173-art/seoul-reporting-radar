@@ -3547,7 +3547,10 @@ test('assembly bills: same-law same-day filings are one line, core laws are B, s
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/assembly-bills', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = await call('assembly_bills', {}, opts);
   assert.match(t.text, /\[새 발의 · 최근 14일 · 출입처 직결 법\(core\)\] 1묶음\n- 2026-10-25 · \[전력·에너지\] 법안 발의: 전기사업법 일부개정법률안 등 2건 — 김갑동·이을동 대표발의/);
-  assert.match(t.text, /\[단계 변화 · 최근 14일\] 2건\n- 2026-10-26 · \[철강·비철\] 법안 소관위 상정: 철강산업 경쟁력 강화 및 탄소중립 전환을 위한 특별법 일부개정법률안 \(직전 소관위 회부\) — 박병동 대표발의/);
+  assert.match(t.text, /\[단계 변화 · 최근 14일\] 2건\(소관위 회부 1건은 맨 아래 한 줄\)\n- 2026-10-26 · \[철강·비철\] 법안 소관위 상정: 철강산업 경쟁력 강화 및 탄소중립 전환을 위한 특별법 일부개정법률안 \(직전 소관위 회부\) — 박병동 대표발의/);
+  // 12-12: 소관위 회부는 줄마다 되풀이하지 않고 한 줄로
+  assert.match(t.text, /\n- 소관위 회부 1건\(발의 며칠 뒤 모든 법안이 거치는 절차 — 의안 주소는 위 새 발의 줄\): 전기사업법\(김갑동\)\n/);
+  assert.doesNotMatch(t.text, /법안 소관위 회부: 전기사업법/);
   assert.doesNotMatch(t.text, /산업안전보건법 일부개정/);
   assert.match((await call('assembly_bills', { include_related: true }, opts)).text, /산업안전보건법 일부개정법률안/);
   assert.doesNotMatch(t.text, /전남광주통합특별시/);                                    // 명칭 정비 법안은 직결 묶음에서 빠지고
