@@ -332,6 +332,29 @@ class Views(unittest.TestCase):
         self.assertTrue(row["problem"])
         self.assertNotIn("note", row)
 
+    def test_scoop_files_do_not_warn_on_weekend_but_still_warn_when_weekday_slot_missed(self):
+        # 12-12(토) 15:38: 금요일 밤 판(03:02)이 12.6시간으로 '⚠ 레이더 단독 판정' — 정시 요청은 평일 칸뿐이다
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        for rel in ("scoop.json", "pre_scoop.json"):
+            write(tmp.name, rel, {"generatedAt": "2026-12-12T03:02:26+09:00", "status": "ok"})
+        saturday = datetime(2026, 12, 12, 15, 38, tzinfo=KST)
+        rows = {r["source"]: r for r in v.build_health(Path(tmp.name), saturday)["items"]}
+        for label in ("레이더 단독 판정(scoop.json)", "공식 원자료 직접 수집(pre_scoop.json)"):
+            self.assertFalse(rows[label]["problem"], label)
+            self.assertEqual(rows[label]["ageHours"], 12.6)
+            self.assertIn("정시 실행은 평일만(주말엔 늦게 오는 GitHub 예약뿐) — 주말 12.6시간 빼면 0.0시간", rows[label]["note"])
+        # 평일 밤 18:00 칸 → 다음 날 06:40 칸(12시간 40분) 사이엔 알리지 않는다
+        write(tmp.name, "scoop.json", {"generatedAt": "2026-12-09T18:03:00+09:00", "status": "ok"})
+        row = {r["source"]: r for r in v.build_health(Path(tmp.name), datetime(2026, 12, 10, 6, 40, tzinfo=KST))["items"]}["레이더 단독 판정(scoop.json)"]
+        self.assertFalse(row["problem"])
+        self.assertNotIn("note", row)
+        # 월요일 아침 칸까지 놓치면 알린다(금요일 18:00 판, 월요일 08:30: 주말 48시간을 빼도 14.5시간)
+        write(tmp.name, "scoop.json", {"generatedAt": "2026-12-11T18:00:00+09:00", "status": "ok"})
+        row = {r["source"]: r for r in v.build_health(Path(tmp.name), datetime(2026, 12, 14, 8, 30, tzinfo=KST))["items"]}["레이더 단독 판정(scoop.json)"]
+        self.assertTrue(row["problem"])
+
     def test_coverage_check_reads_month_files_and_refuses_a_broken_one(self):
         # 11-24 월별 분할: 지난 달 기사도 대조에 써야 하고, 달 파일이 어긋나면 색인 없음(0건 아님)으로
         from scripts.press_coverage_index import merge_index, write_split_index
