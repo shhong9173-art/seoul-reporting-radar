@@ -1363,7 +1363,10 @@ export async function tradeRemedies(ctx, args) {
     const out = [`다가오는 해외 판정 일정 — 앞으로 ${span}일 · 무역구제 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`
       + ` · EU 관보 ${eu ? `${String(eu.generatedAt ?? '').slice(0, 16)}` : '수집 전'}`, `원천: 캐나다 CBSA·CITT, 호주 ATRC 사건 페이지, EU 개시 공고(규정상 시한), 태국 사건 쪽 징수·담보 끝 날짜·단계 표, 일본 재무성 공고(잠정 관세 기간·조사 연장 날짜, 없으면 개시+1년), 미국 관보(상무부·ITC 고시에 적힌 날짜, 행정재심 예비 결과는 법정 시한, 원심 ITC 최종 판정은 상무부 최종+45일 법정 최대치)·EDIS 새 청원 접수일+법정 시한, 영국 TRA 사건 예정표(구속력 없음), 인도 DGTR 개시일+규칙(Rule 17·23), 대만 관무서 사건 표의 개시일+규정(경제부 40일·재정부 70일 — 추정). 우회 조사는 계산 안 함.`];
     out.push(`\n[날짜순] ${items.length}건`);
-    for (const a of items.slice(0, Math.max(limit, 30))) out.push(...aheadLine(a).map((l, i) => (i === 0 && !a.beat ? `${l} (출입 업종 품목 아님)` : l)));
+    // 12-12: limit을 줘도 30줄 아래로는 안 줄었다(Math.max) — 안 주면 30줄, 주면 그만큼. 잘리면 남은 건수를 적는다
+    const shownN = args.limit == null ? 30 : limit;
+    for (const a of items.slice(0, shownN)) out.push(...aheadLine(a).map((l, i) => (i === 0 && !a.beat ? `${l} (출입 업종 품목 아님)` : l)));
+    if (items.length > shownN) out.push(`… 남은 ${items.length - shownN}건(limit로 늘리기, 최대 60)`);
     if (!items.length) out.push('없음(수집을 못 읽었으면 미확인)');
     out.push(AHEAD_NOTE);
     out.push(...euProceedingLines(eu, new Date(ctx.now.getTime() + 9 * 3600000).toISOString().slice(0, 10), q, matches));
