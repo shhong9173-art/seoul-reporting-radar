@@ -7327,29 +7327,6 @@ test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 
   assert.deepEqual(dueAt(new Date('2026-10-31T02:30:00Z')), []);                // Sat 11:30 KST — 주말은 아침 한 번만
 });
 
-test('해외 법인 경영진·해외 낙찰·영국 법인 등기 구역 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 구역 머리에', async () => {
-  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
-  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
-  await post('leadership-watch', { schema: 'leadership_watch/v1', generatedAt: '2026-12-12T06:20:00+09:00', status: 'complete', rules: [], checks: [], events: [],
-    pages: [{ id: 'kraton-leadership', company: 'DL케미칼', label: 'Kraton 경영진', url: 'https://kraton.com/about/leadership/', status: 'ok', count: 1, people: { 'John Doe': 'CEO' } }] });
-  await post('overseas-awards', { schema: 'overseas_awards/v1', generatedAt: '2026-12-11T17:30:00+09:00', status: 'complete', coverage: 'EU TED',
-    checks: [{ source: 'EU TED', query: '한국 국적 낙찰자', status: 'ok', returned: 0, matched: 0 }], rules: [], items: [] });
-  await post('overseas-registry', { schema: 'overseas_registry/v1', generatedAt: '2026-12-12T06:00:00+09:00', status: 'complete', windowStart: '2025-12-12', rules: [],
-    checks: [{ source: '영국 Companies House hyosung', status: 'ok', returned: 0, matched: 0 }], companies: [] });
-  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
-  const texts = async () => [(await call('page_changes', { section: 'leadership' }, now)).text, (await call('partner_filings', {}, now)).text];
-  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
-  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
-  const list = [run(1, 'leadership-watch.yml', '2026-12-11T21:20:00Z', 'success'), run(2, 'leadership-watch.yml', '2026-12-12T07:40:00Z', 'failure'),
-    run(3, 'overseas-awards.yml', '2026-12-11T08:30:00Z', 'success'), run(4, 'overseas-awards.yml', '2026-12-11T21:50:00Z', 'failure'),
-    run(5, 'overseas-registry.yml', '2026-12-11T21:00:00Z', 'success'), run(6, 'overseas-registry.yml', '2026-12-12T05:00:00Z', 'failure')];
-  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
-  const [lead, partner] = await texts();
-  assert.match(lead, /\[해외 법인 경영진\(인사\) · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 16:40 KST\) — 아래는 12-12 06:20 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n/);
-  assert.match(partner, /\[해외 발주처 낙찰 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 06:50 KST\) — 아래는 12-11 17:30 결과[^\n]*\n원천: EU TED/);
-  assert.match(partner, /\[해외 법인 등기 · 영국 Companies House[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 14:00 KST\) — 아래는 12-12 06:00 결과[^\n]*\n원천: 질의 /);
-});
-
 test('overseas awards: a beat company in the TED winner field is A; other Korean winners stay in the tool', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -7751,6 +7728,29 @@ test('kr building: three or more small (C) permits on one parcel fold into one C
   assert.match(r.text.split('[B · ')[1].split('[C · ')[0], /연면적 49,112㎡/);    // B는 묶지 않는다
   const t = await call('kr_official', { section: 'building', company: '동촌동' }, opts);
   assert.equal((t.text.match(/^- /gm) ?? []).length, 5);                           // 도구에서는 하나씩
+});
+
+test('해외 법인 경영진·해외 낙찰·영국 법인 등기 구역 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 구역 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('leadership-watch', { schema: 'leadership_watch/v1', generatedAt: '2026-12-12T06:20:00+09:00', status: 'complete', rules: [], checks: [], events: [],
+    pages: [{ id: 'kraton-leadership', company: 'DL케미칼', label: 'Kraton 경영진', url: 'https://kraton.com/about/leadership/', status: 'ok', count: 1, people: { 'John Doe': 'CEO' } }] });
+  await post('overseas-awards', { schema: 'overseas_awards/v1', generatedAt: '2026-12-11T17:30:00+09:00', status: 'complete', coverage: 'EU TED',
+    checks: [{ source: 'EU TED', query: '한국 국적 낙찰자', status: 'ok', returned: 0, matched: 0 }], rules: [], items: [] });
+  await post('overseas-registry', { schema: 'overseas_registry/v1', generatedAt: '2026-12-12T06:00:00+09:00', status: 'complete', windowStart: '2025-12-12', rules: [],
+    checks: [{ source: '영국 Companies House hyosung', status: 'ok', returned: 0, matched: 0 }], companies: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('page_changes', { section: 'leadership' }, now)).text, (await call('partner_filings', {}, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'leadership-watch.yml', '2026-12-11T21:20:00Z', 'success'), run(2, 'leadership-watch.yml', '2026-12-12T07:40:00Z', 'failure'),
+    run(3, 'overseas-awards.yml', '2026-12-11T08:30:00Z', 'success'), run(4, 'overseas-awards.yml', '2026-12-11T21:50:00Z', 'failure'),
+    run(5, 'overseas-registry.yml', '2026-12-11T21:00:00Z', 'success'), run(6, 'overseas-registry.yml', '2026-12-12T05:00:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [lead, partner] = await texts();
+  assert.match(lead, /\[해외 법인 경영진\(인사\) · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 16:40 KST\) — 아래는 12-12 06:20 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n/);
+  assert.match(partner, /\[해외 발주처 낙찰 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 06:50 KST\) — 아래는 12-11 17:30 결과[^\n]*\n원천: EU TED/);
+  assert.match(partner, /\[해외 법인 등기 · 영국 Companies House[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 14:00 KST\) — 아래는 12-12 06:00 결과[^\n]*\n원천: 질의 /);
 });
 
 test('overseas registry: a new UK company with a beat parent as PSC is A; a missing key is 미설정', async () => {
