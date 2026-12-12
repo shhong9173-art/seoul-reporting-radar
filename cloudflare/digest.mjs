@@ -12,6 +12,7 @@ import { MAINT_KINDS, MAINT_RE, kstMD, maintFolded, maintenanceMemo, stackSiteKe
 export { MAINT_KINDS, MAINT_RE, maintFolded, maintenanceMemo, stackSiteKey };
 import { MAX_TEXT, beatName, clampInt, fetchJson, hasQuery, kstSeenDay, partyLabel, safeEqual, subjectJosa, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { peerLines } from './radar_tools.mjs';
+import { ownFilingNote, ownFilingOnly } from './patents_abroad.mjs';
 import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
 import { foreignAhead } from './ahead.mjs';
 import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
@@ -2544,7 +2545,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const ids = group.map((g) => g.id).join('·');
     push(nf ? 'B' : 'C', W['epo-patents'], { kind: `${f.country === 'WO' ? '국제특허(PCT) 공개' : '유럽특허 공개'}${nf ? '(처음 보는 기술 분야)' : ''}`, id: `epo:${f.id}`, date: f.date, company: (f.companies ?? []).join('·'),
       fact: `${f.country === 'WO' ? '국제특허(PCT·WO)' : '유럽특허(EP)'} 공개 ${kr?.title ? `「${kr.title}」(영문 「${f.title ?? '?'}」)` : `「${f.title ?? '제목 없음'}」`} (공개 ${f.date ?? '?'}, ${ids}${(f.ipc ?? []).length ? `, IPC ${f.ipc.slice(0, 2).join('·')}` : ''}`
-        + `${kr ? `, 국내 공개 ${kr.publicationNumber ?? kr.applicationNumber}(${kr.publicationDate ?? '?'})` : krp ? `, 국내 우선권 출원 ${krp}` : krPct ? `, 우선권 한국 특허청 PCT ${krPct}` : pct ? `, 우선권 PCT ${pct[0]}(먼저 낸 곳 미확인)` : abroad ? `, 외국 출원 우선권(${abroad.join('·')}) — 국내보다 해외 먼저일 수 있음` : pr[0] ? `, 우선권 ${pr[0].number}` : ''})`
+        + `${kr ? `, 국내 공개 ${kr.publicationNumber ?? kr.applicationNumber}(${kr.publicationDate ?? '?'})` : krp ? `, 국내 우선권 출원 ${krp}` : krPct ? `, 우선권 한국 특허청 PCT ${krPct}` : pct ? `, 우선권 PCT ${pct[0]}(먼저 낸 곳 미확인)` : abroad && ownFilingOnly(group.find((g) => g.priorityAbroad)) ? `, ${ownFilingNote(group.find((g) => g.priorityAbroad))} — 국내 출원이 없을 수 있음` : abroad ? `, 외국 출원 우선권(${abroad.join('·')}) — 국내보다 해외 먼저일 수 있음` : pr[0] ? `, 우선권 ${pr[0].number}` : ''})`
         + `${nf ? ` · 처음 보는 기술 분야(이력 ${docs['epo-patents']?.ipcHistorySince ?? '?'}부터): ${nf} — 새 사업 단서일 뿐 진출 확정 아님` : ''}`,
       url: f.url });
   }

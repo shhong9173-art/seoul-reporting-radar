@@ -20,6 +20,15 @@ const ipcLabel = (code) => {
   return IPC[k] ? `${code}(${IPC[k]})` : code;
 };
 
+// 12-12: EPO 서지는 우선권 주장이 없는 출원도 제 출원(같은 관청·같은 출원일)을 우선권 칸에 적는다 — 그때는 '외국 출원 우선권'이 아니라
+// 그 관청에 처음 낸 출원이다(12-12 화면: 현대차·기아·GRZ TECH 「AUTOMATIC REGENERATION SETUP…」 EP 출원 2025-06-02, 우선권 EP…(2025-06-02))
+export function ownFilingOnly(f) {
+  const prios = f?.priorities ?? (f?.priority ? [f.priority] : []);
+  return prios.length > 0 && prios.every((p) => (p.country ?? String(p.number ?? '').slice(0, 2)) === f.country && p.date && p.date === f.applicationDate);
+}
+const OFFICE_KO = { EP: '유럽특허청(EP)', WO: '국제출원(PCT)' };
+export const ownFilingNote = (f) => `우선권 주장 없이 ${OFFICE_KO[f.country] ?? f.country}에 처음 낸 출원(우선권 칸은 제 출원)`;
+
 export async function patentsAbroad(ctx, args) {
   const doc = await readFeed(ctx, 'epo-patents');
   if (!doc) return textResult('해외 특허 공개(EPO OPS) 감시 결과가 아직 없음 — 첫 정기 실행(토 06:40)과 GitHub Secrets(EPO_OPS_KEY·EPO_OPS_SECRET·MCP_ACCESS_TOKEN)를 확인. 0건이 아니라 미확인.', true);
@@ -94,6 +103,7 @@ export async function patentsAbroad(ctx, args) {
     else if (krp) out.push(`   국내 우선권 출원 ${krp} — 레이더 KIPRIS 창(최근 약 35일 공개) 밖: 국내 미공개이거나 더 일찍 공개 — KIPRIS에서 출원번호로 확인`);
     else if (krPct) out.push(`   우선권 ${krPct} — 한국 특허청에 낸 국제출원(PCT)이 먼저(국내 출원 여부는 Espacenet 패밀리·KIPRIS에서)`);
     else if (pct) out.push(`   우선권 ${pct.join(', ')} — 국제사무국 등에 낸 국제출원(PCT)이 먼저 — 국내 출원 여부·먼저 낸 곳 미확인`);
+    else if (abroad && ownFilingOnly(group.find((g) => g.priorityAbroad))) out.push(`   ⚑ ${ownFilingNote(group.find((g) => g.priorityAbroad))} — 국내 출원이 없을 수 있음(해외 연구소·현지 공동 출원 등) — 회사 확인`);
     else if (abroad) out.push(`   ⚑ 외국 출원 우선권(${abroad.join('·')}) — 국내 출원 없이 해외에서 먼저 냈을 수 있음(해외 연구소 등) — 회사 확인`);
     if (newField) out.push(`   ⚑ 처음 보는 기술 분야: ${Object.entries(newField).map(([c, v]) => `${c} ${v.map(ipcLabel).join(', ')}`).join(' · ')} — 이 회사 EP·WO·국내 공개 이력(${doc.ipcHistorySince}부터)에 없던 IPC. 새 사업 단서일 뿐 진출 확정 아님`);
     out.push(`   원문: ${f.url}`);

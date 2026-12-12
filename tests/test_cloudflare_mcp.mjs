@@ -1657,6 +1657,26 @@ test('kr_official workforce: member counts ranked by monthly drop with year-ago,
   assert.match(b, /기아 이름이 든 새 공사 3건/);
 });
 
+test('patents_abroad 12-12: 우선권 칸이 제 출원뿐이면 외국 출원 우선권이 아니라 그 관청에 처음 낸 출원', async () => {
+  const opts = PRIVATE();
+  const pub = (id, title, extra) => ({ id, country: 'EP', number: id.slice(2, -2), kind: 'A1', date: '2026-12-09', title, titleLang: 'en', applicants: ['HYUNDAI MOTOR CO LTD'],
+    ipc: ['C01B 3/00'], family: id, companies: ['현대자동차'], firstSeen: '2026-12-12T06:40:00+09:00', isNew: true, url: `https://worldwide.espacenet.com/patent/search?q=pn%3D${id}`, ...extra });
+  const doc = { schema: 'epo_patents/v1', generatedAt: '2026-12-12T06:40:00+09:00', status: 'ok', window: { to: '2026-12-12' }, checks: [{ company: '현대자동차', status: 'ok', total: 2, got: 2, matched: 2 }],
+    filings: [pub('EP4851104A1', 'METAL HYDRIDE STORAGE', { applicationDate: '2025-06-02', priorities: [{ number: 'EP20250180177', date: '2025-06-02', country: 'EP' }], priorityAbroad: ['EP'] }),
+      pub('EP4851999A1', 'US FIRST SEAT', { applicationDate: '2026-01-10', priorities: [{ number: 'US202519000001', date: '2025-05-30', country: 'US' }], priorityAbroad: ['US'] })],
+    fresh: ['EP4851104A1', 'EP4851999A1'], seen: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const at = { ...opts, now: new Date('2026-12-12T00:00:00Z') };
+  const t = (await call('patents_abroad', {}, at)).text;
+  const own = t.split('METAL HYDRIDE STORAGE')[1].split('원문:')[0];
+  assert.match(own, /⚑ 우선권 주장 없이 유럽특허청\(EP\)에 처음 낸 출원\(우선권 칸은 제 출원\) — 국내 출원이 없을 수 있음/);
+  assert.doesNotMatch(own, /외국 출원 우선권/);
+  assert.match(t.split('US FIRST SEAT')[1].split('원문:')[0], /⚑ 외국 출원 우선권\(US\)/);
+  const r = (await call('radar_today', { include_minor: true }, at)).text;
+  assert.match(r, /「METAL HYDRIDE STORAGE」[^\n]*우선권 주장 없이 유럽특허청\(EP\)에 처음 낸 출원\(우선권 칸은 제 출원\) — 국내 출원이 없을 수 있음/);
+  assert.match(r, /「US FIRST SEAT」[^\n]*외국 출원 우선권\(US\) — 국내보다 해외 먼저일 수 있음/);
+});
+
 test('kr_official stacks: plants with stopped stacks first, events, young sites not judged; radar_today A for a plant-wide stop', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 3600000).toISOString();
