@@ -1878,6 +1878,29 @@ test('단독 데스크: 같은 ITC 판정을 EDIS 문서와 관보 고시가 따
   assert.match(frText.split('[C · ')[1], /F\.R\. Notice of Determinations[^\n]*관보 게재본 — 앞선 판정 공고\(11-23 접수, 문서 901574\)와 같은 판정/);
 });
 
+test('굴뚝 측정 칸마다 남은 수(12-13)', async () => {
+  // 12-13 운영: 멈춤·가동중지·빠짐·기준 초과·변화 칸이 limit 줄만 보이고 나머지는 말없이 빠졌다
+  const env = PRIVATE().env;
+  const recent = new Date(Date.now() - 3600000).toISOString();
+  const site = (i) => ({ id: `s${i}`, company: '현대제철', name: `공장${i}`, area: '충청남도', meaningful: 2, stopped: ['1'], missingRuns: 1, workMissing: 0,
+    lastSeen: '2026-12-12T06:20:00+09:00',
+    stacks: { 1: { lastDt: '2026-12-12 09:00', obs: Array(9).fill(['x', 0]) }, 2: { obs: [], status: ['가동중지', '2026-12-12 08:00'] } },
+    exceedLog: [{ stack: '1', pollutant: 'nox', value: 61, limit: 50, at: `2026-12-12 0${i}:00` }] });
+  const doc = { schema: 'kr_stacks/v1', generatedAt: '2026-12-12T09:20:00+09:00', status: 'complete', baselineSince: '2026-12-01T12:20:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 3, terms: '24/24' }], rules: [],
+    sites: [1, 2, 3].map(site),
+    events: [1, 2, 3].map((i) => ({ id: `stk:down:s${i}`, kind: '사업장 가동 중단 신호', tier: 'B', company: '현대제철', site: `공장${i}`, detectedAt: recent, text: `공장${i} 멈춤` })) };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const r = await call('kr_official', { section: 'stacks', limit: 2 }, opts);
+  assert.equal((r.text.match(/  … 남은 1곳\(company 낱말로 좁히기\)/g) ?? []).length, 3);   // 멈춤·가동중지·빠짐
+  assert.equal((r.text.match(/  … 남은 1건\(company 낱말로 좁히기\)/g) ?? []).length, 1);   // 기준 초과
+  assert.match(r.text, /  … 남은 1건\(company 낱말·days로 좁히기\)/);
+  const all = await call('kr_official', { section: 'stacks', limit: 3 }, opts);
+  assert.doesNotMatch(all.text, /… 남은 \d+(곳|건)\(company/);
+});
+
 test('단독 데스크: 같은 무역위 사건(같은 품목)의 무역위 보도자료가 이미 보도면 산업부 보도자료·회의 안내 줄도 이미 보도로 걷는다(11-29 PVC·석도강판)', async () => {
   const env = PRIVATE().env;
   const now = Date.now();
