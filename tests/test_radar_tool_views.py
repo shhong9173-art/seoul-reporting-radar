@@ -457,3 +457,13 @@ class Hs6Monthly(unittest.TestCase):
         self.assertNotEqual(by["HS854460 1,000V 초과 전기 도체(HS6) 미국향 수출 2026.10"]["id"], rec["id"])
         data["items"][2]["byCountry"] = {"CN": {"monthly": self.series(1, 25000000)}}
         self.assertIn("HS721633 H형강 중국산 수입 2026.10", {r["label"] for r in v.from_hs6_monthly(data)})
+
+
+class StatsOrder(unittest.TestCase):
+    def test_capped_strength_ties_put_the_bigger_change_first(self):
+        # 12-12 운영: 2배 넘는 변화는 세기가 같아(100에서 자름) 수집 순서대로 섰다 — [8.3배]가 [2.3배] 뒤
+        row = lambda label, change, tags=(): v.stat(kind="hs6", label=label, team="전력·에너지", period="202611", current=1, prior=1,
+                                                    unit="달러", change=change, source="관세청", urls=[], generated="", tags=tags)
+        ranked = v.rank_stats([row("변압기", 132.9, ("[관측 구간 최대: 2024.01~]",)), row("배전·제어반", 727.6, ("[관측 구간 최대: 2024.01~]",)),
+                               row("가스", 116.3), row("H형강", 309.7), row("석탄", 87.7)])
+        self.assertEqual([r["label"] for r in ranked], ["배전·제어반", "변압기", "H형강", "가스", "석탄"])
