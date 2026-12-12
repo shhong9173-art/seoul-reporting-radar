@@ -523,6 +523,21 @@ class Hkex(unittest.TestCase):
         doc = w.run(HKEX_CFG, now=NOW, get=lambda *a, **k: R(200, {"result": "not json"}), sleep=lambda s: None)
         self.assertEqual(next(c for c in doc["checks"] if c["source"] == "HKEX")["error"], "결과 형식 불일치")
 
+    def test_title_character_references_are_decoded_12_12(self):
+        # 12-12 운영: 11-06 BAIC 공시 제목이 'BHAF &#x2f; PROPOSED …'·'SHAREHOLDERS&#x27; MEETINGS'로 보였다
+        body = {"result": json.dumps([{"DATE_TIME": "21/10/2026 18:33", "NEWS_ID": "11906009", "FILE_LINK": "/a.pdf",
+                                        "TITLE": "MAJOR TRANSACTION EXIT OF BAIC INVESTMENT FROM ITS INVESTMENT IN BHAF &#x2f; NOTICE OF THE SHAREHOLDERS&#x27; MEETINGS",
+                                        "LONG_TEXT": "Announcements and Notices - [Major Transaction &amp; Connected]"}])}
+        prev = {"items": [{"id": "hkex:01958:old", "source": "HKEX", "date": "2026-09-20", "firstSeen": "2026-09-20T07:00:00+09:00",
+                           "title": "CONNECTED TRANSACTION &#x2f; CAPITAL INJECTION"}]}
+        doc = w.run(HKEX_CFG, now=NOW, previous=prev, get=lambda *a, **k: R(200, body), sleep=lambda s: None)
+        items = {x["id"]: x for x in doc["items"]}
+        new = items["hkex:01958:11906009"]
+        self.assertEqual(new["title"], "MAJOR TRANSACTION EXIT OF BAIC INVESTMENT FROM ITS INVESTMENT IN BHAF / NOTICE OF THE SHAREHOLDERS' MEETINGS")
+        self.assertEqual(new["category"], "Announcements and Notices - [Major Transaction & Connected]")
+        self.assertIn("major transaction", new["flags"])
+        self.assertEqual(items["hkex:01958:old"]["title"], "CONNECTED TRANSACTION / CAPITAL INJECTION")   # 조회 창 밖 저장분도
+
     def test_config_partner_has_relation_evidence(self):
         cfg = json.loads(w.PARTNERS.read_text(encoding="utf-8"))
         for p in cfg["hkex"]:
