@@ -14,6 +14,9 @@ const SHORT_COVERAGE = {
   not_compared: '대조 안 함',
   index_unavailable: '대조 불가',
 };
+// 공식 단서 분류(official_event_triage)의 원천 부호는 화면에서 한국어로 — 12-12 radar_clues에 'FOREIGN_NOTICE'·'DART_METRIC'이 그대로 떴다.
+// 뷰(tools/clues.json)의 source는 그대로 둔다(digest·처리 장부가 그 부호로 고른다).
+const SOURCE_LABEL = { FOREIGN_NOTICE: '해외 관보·공고', DART_METRIC: 'DART 사업보고서 수치', DART_DELTA: 'DART 사업보고서 비교' };
 
 function viewAge(view, now) {
   const at = Date.parse(view?.generatedAt ?? '');
@@ -79,7 +82,7 @@ export async function clues(ctx, args) {
     out.push(`\n■ ${team} (${group.length}건${group.length > shown.length ? `, 앞 ${shown.length}건` : ''})`);
     for (const r of shown) {
       const cov = SHORT_COVERAGE[r.coverage?.status] ?? r.coverage?.label ?? '';
-      out.push(`${r.published ?? '게시일 미표기'} | ${r.source} | ${r.title} | ${cov} | ${r.tier} [id:${r.id}]`);
+      out.push(`${r.published ?? '게시일 미표기'} | ${SOURCE_LABEL[r.source] ?? r.source} | ${r.title} | ${cov} | ${r.tier} [id:${r.id}]`);
       if (r.url) out.push(`   ${r.url}`);
       if (r.note) out.push(`   메모: ${r.note}`);
       for (const m of (r.coverage?.matches ?? []).slice(0, 2)) {
