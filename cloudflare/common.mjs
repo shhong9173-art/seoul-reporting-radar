@@ -256,7 +256,8 @@ export function uniqueList(text) {
   const out = [];
   for (const part of String(text ?? '').split(/\s*[,，、]\s*/)) {
     const key = part.replace(/\s+/g, '').replace(/등$/, '').toLowerCase();
-    if (!part.trim() || seen.has(key)) continue;
+    // 12-13: 공장등록 주생산품 첫 칸이 빈 자리 표시 '-'인 공장('-, 다이아후렘, 감압밸브.유량계')
+    if (!part.trim() || /^[-–—·.]+$/.test(part.trim()) || seen.has(key)) continue;
     seen.add(key);
     out.push(part.trim());
   }
