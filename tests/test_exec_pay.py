@@ -129,6 +129,14 @@ class Doc2026(unittest.TestCase):
                           ("이사·감사 5억 이상", [{"nm": "정의선", "ofcps": "대표이사", "mendng_totamt": "2,250,000,000"}])])
         self.assertEqual(rows, [{"name": "정의선", "position": "회장·대표이사", "amount": 2_250_000_000, "table": "상위 5인"}])
 
+    def test_people_names_with_line_breaks_are_one_line(self):
+        rows = ep.people([("상위 5인", [{"nm": "무뇨스 바르셀로\n호세 안토니오", "ofcps": "대표이사\r\n사장",
+                                        "mendng_totamt": "1,500,000,000"}]),
+                          ("이사·감사 5억 이상", [{"nm": "무뇨스 바르셀로 호세  안토니오", "ofcps": "대표이사 사장",
+                                              "mendng_totamt": "1,500,000,000"}])])
+        self.assertEqual(rows, [{"name": "무뇨스 바르셀로 호세 안토니오", "position": "대표이사 사장",
+                                 "amount": 1_500_000_000, "table": "상위 5인"}])
+
     def test_api_empty_reads_report_table_and_caches(self):
         def get(url, params=None, **kw):
             name = url.rsplit("/", 1)[-1]
