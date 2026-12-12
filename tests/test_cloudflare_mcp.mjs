@@ -2307,6 +2307,27 @@ test('같은 사업장 참고(C) 배출허용기준 초과 줄이 셋 이상이�
   assert.match(c, /포항제철소 배출구 228번 질소산화물 측정값 154\.71/);   // 한 줄뿐인 사업장은 그대로
 });
 
+test('해외 발주처 낙찰(12-13): 공동 낙찰은 출입처를 모두 적고 둘째 출입처 이름으로도 찾는다(LS전선·대한전선 Energinet 400kV)', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'overseas_awards/v1', generatedAt: '2026-12-12T10:46:00+09:00', status: 'complete', coverage: 'EU TED',
+    checks: [{ source: 'EU TED', query: '한국 국적 낙찰자', status: 'ok', returned: 5, matched: 2 }], rules: [],
+    items: [
+      { id: 'ted:577231-2026', source: 'EU TED', published: '2026-11-20', kind: '낙찰', buyer: 'Energinet Eltransmission A/S', buyerCountry: 'DNK',
+        winners: ['LS Cable & System Ltd / Taihan Cable & Solution Co., Ltd.'], winnerCountry: ['KOR'], winnerIds: [], company: 'LS전선', companies: ['LS전선', '대한전선'],
+        title: 'Lot 1 - NEA - Procurement of 400 kV cable systems', value: 128605731, currency: 'EUR', concluded: '2026-08-04', url: 'https://ted.europa.eu/en/notice/-/detail/577231-2026', tier: 'A' },
+      { id: 'ted:655836-2026', source: 'EU TED', published: '2026-11-19', kind: '낙찰', buyer: 'Energinet Eltransmission A/S', buyerCountry: 'DNK',
+        winners: ['LS Cable & System Ltd'], winnerCountry: ['KOR'], winnerIds: [], company: 'LS전선', companies: ['LS전선'],
+        title: '220 kV Submarine cable systems', value: 20578268, currency: 'EUR', concluded: '2026-09-21', url: 'https://ted.europa.eu/en/notice/-/detail/655836-2026', tier: 'A' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/overseas-awards', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const all = (await call('partner_filings', {}, opts)).text;
+  assert.match(all, /2026-11-20 · EU TED 낙찰 · LS전선·대한전선 · 발주 Energinet/);
+  assert.match(all, /2026-11-19 · EU TED 낙찰 · LS전선 · 발주 Energinet/);   // 혼자 낙찰은 그대로
+  const taihan = (await call('partner_filings', { company: '대한전선' }, opts)).text;
+  assert.match(taihan, /출입처 1건/);
+  assert.match(taihan, /LS전선·대한전선 · 발주 Energinet[^\n]*\n   잡힌 사실: 낙찰자 LS Cable & System Ltd \/ Taihan Cable/);
+  assert.doesNotMatch(taihan, /220 kV Submarine/);
+});
+
 test('굴뚝 줄 ↔ 기자 기사(11-23): 같은 출입처·같은 시·군 설비 공사 기사를 줄 끝에 적는다 — KG스틸 당진 PLTCM 합리화 준공', async () => {
   const { stackOwnArticleNotes } = await import('../cloudflare/digest.mjs');
   const nowMs = Date.parse('2026-11-23T07:30:00+09:00');

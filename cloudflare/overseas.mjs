@@ -262,7 +262,9 @@ async function awardSection(ctx, q, onlyNew, limit) {
   }
   const from = new Date(ctx.now.getTime() - AWARD_DAYS * 86400000).toISOString().slice(0, 10);
   const all = (doc.items ?? []).filter((x) => String(x.published ?? x.firstSeen).slice(0, 10) >= from && (!onlyNew || x.isNew)
-    && matches(q, x.company, (x.winners ?? []).join(' '), x.bidder, x.buyer, x.title, x.buyerCountry));
+    && matches(q, x.company, ...(x.companies ?? []), (x.winners ?? []).join(' '), x.bidder, x.buyer, x.title, x.buyerCountry))
+    // 12-13: 공동 낙찰(LS전선·대한전선 컨소시엄)은 첫 출입처만 적고 company=대한전선으로 찾으면 빠지던 것 — 출입처를 모두 적고 모두로 찾는다
+    .map((x) => ((x.companies ?? []).length > 1 ? { ...x, company: x.companies.join('·') } : x));
   const rank = { A: 0, B: 1, C: 2 };
   const rows = all.filter((x) => q || x.tier !== 'C').sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3)
     || String(b.published ?? '').localeCompare(String(a.published ?? '')));
