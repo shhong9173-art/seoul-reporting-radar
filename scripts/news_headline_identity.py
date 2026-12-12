@@ -18,7 +18,17 @@ SPORT = re.compile(
     r"프로농구|프로야구|KBO|KBL|농구단|야구단|"
     r"챔피언결정전|준플레이오프|플레이오프|"
     r"타이거즈|피버스|농구|야구|홈런|타점|득점|리바운드|"
-    r"쿼터|역전승|[0-9]+연승|[0-9]+연패", re.I
+    r"쿼터|역전승|[0-9]+연승|[0-9]+연패|"
+    # 2026-12-13 data.json '부품': 「창원 LG, 울산 현대모비스에 94-81 승리」
+    # 「LG, 현대모비스 꺾고 시즌 첫 연승」「시즌 10승째」 passed as Mobis news
+    # and filled the recent-article list of strategic_shifts' 현대모비스 row.
+    r"[0-9]{2,3}\s*[-–]\s*[0-9]{2,3}\s*(?:으로\s*)?(?:승리|완승|대승|승|패)|"
+    r"첫\s*연승|첫\s*연패|[0-9]+승째|[0-9]+패째", re.I
+)
+# Basketball-only outlets. General outlets with "스포츠" in the name also run
+# car and economy desks, so they are not listed.
+SPORTS_ONLY_PUBLISHER = re.compile(
+    r"\s[-|｜]\s*(?:점프볼|바스켓코리아|루키\s*더\s*바스켓)\s*$"
 )
 SPORT_TEAMS = re.compile(
     r"기아\s*타이거즈|KIA\s*Tigers|현대모비스\s*피버스|"
@@ -61,6 +71,8 @@ def obvious_sports_homonym(title, summary=""):
     # is not a sports marker and must not remove industrial labour reporting.
     company = re.search(r"현대모비스|기아|KIA\b|모비스", title, re.I)
     if company and SPORT.search(title) and not AUTO_CONTEXT.search(title):
+        return True
+    if company and SPORTS_ONLY_PUBLISHER.search(title):
         return True
     # The feed title may be short, so use the summary only when both
     # company and sport are explicit in the headline.
