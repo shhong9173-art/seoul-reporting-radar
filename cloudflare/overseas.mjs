@@ -2347,7 +2347,10 @@ export async function workforceSection(ctx, q, days, limit) {
   if (!doc) return ['\n[사업장 인력(국민연금)] 결과 없음 — 미확인(평일 15:50 실행 확인)'];
   if (doc.broken) return ['\n[사업장 인력(국민연금)] 저장 형식 오류 — 미확인'];
   const m = doc.month;
+  // 12-12: kr_official 구역 머리도 저장된 결과 뒤 GitHub 실행 실패를 알린다(radar_today에만 실패 줄이 있었다)
+  const runNote = await runFailNote(ctx, 'kr-workforce.yml', doc.generatedAt);
   const out = [`\n[사업장 인력(국민연금 가입 사업장) · 자료 ${ymLabel(m)} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}]`,
+    ...(runNote ? [runNote] : []),
     `원천: ${(doc.checks ?? []).map((c) => `${c.source} ${c.status}(${c.returned ?? 0}${c.error ? `, ${c.error}` : ''}${c.note ? `, ${c.note}` : ''}${c.pending ? `, 남은 채우기 ${c.pending}곳` : ''})`).join(' · ')}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   const fmt = (n) => (n == null ? '?' : Number(n).toLocaleString('en-US'));
@@ -2419,7 +2422,9 @@ export async function assemblySection(ctx, q, days, limit, includeMinor = false)
   const base = (doc.items ?? []).filter((x) => String(x.firstSeen) >= from && matches(q, x.company, x.committee, x.kind, x.meeting, x.agenda, ...(x.snippets ?? [])));
   const rows = base.filter((x) => includeMinor || x.tier !== 'C');
   const comms = (c.committees ?? []).map((n) => String(n).replace(/위원회$/, '')).join('·');
+  const runNote = await runFailNote(ctx, 'assembly-minutes.yml', doc.generatedAt);
   const out = [`\n[국회 회의록 · 열린국회정보 위원회·국정감사 회의록 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)} · 처음 본 날 최근 ${days}일] ${rows.length}건`,
+    ...(runNote ? [runNote] : []),
     `원천: ${c.source ?? '?'} ${c.status ?? '?'}(지켜보는 회의록 ${c.meetings ?? 0}, 새 ${c.returned ?? 0}, 읽음 ${c.read ?? 0}/${c.opened ?? 0}${c.pending ? `, 남은 ${c.pending} — 다음 실행` : ''}${c.notPosted ? `, 파일 아직 안 올라옴 ${c.notPosted}(날마다 다시 — 0건 아님)` : ''}${c.error ? `, ${c.error}` : ''})${comms ? ` · 위원회 ${comms}(소위 포함)` : ''}`];
   const ax = c.appendix;
   if (ax) out.push(`국정감사 서면질의·답변서(회의록 부록): 지켜보는 국정감사 회의 ${ax.meetings ?? 0}곳 중 부록 올라옴 ${ax.posted ?? 0}${ax.read ? ` · 이번에 읽음 ${ax.read}` : ''}${ax.pending ? ` · 남은 ${ax.pending} — 다음 실행` : ''}${(ax.posted ?? 0) === 0 ? ' — 아직 안 올라옴(0건 아님)' : ''}`);
@@ -2450,7 +2455,9 @@ export async function unionSection(ctx, q, days, limit, includeMinor = false) {
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
   const base = (doc.posts ?? []).filter((x) => String(x.firstSeen) >= from && matches(q, x.company, x.title, x.board, x.excerpt, ...(x.companies ?? [])));
   const rows = base.filter((x) => includeMinor || x.tier !== 'C');
+  const runNote = await runFailNote(ctx, 'union-notices.yml', doc.generatedAt);
   const out = [`\n[노조 성명·보도자료 · 금속노조·화섬식품노조 공개 게시판 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] ${rows.length}건`,
+    ...(runNote ? [runNote] : []),
     `원천: ${(doc.checks ?? []).map((c) => `${c.source} ${c.status}${c.error ? `(${c.error})` : ''}${c.note ? `(${c.note})` : ''}`).join(' · ')}`];
   for (const x of rows.slice(0, limit)) {
     out.push(`- ${x.tier} · ${String(x.date ?? x.firstSeen ?? '').slice(0, 16).replace('T', ' ')} · ${x.board} · 「${x.title}」 · 출입처 ${(x.companies ?? [x.company]).join('·')}${x.inTitle ? '' : '(본문에만)'}`);
@@ -2563,7 +2570,9 @@ export async function laborSection(ctx, q, days, limit) {
   const capped = checks.filter((c) => c.note);
   const c = doc.counts ?? {};
   const short = (x) => x.source.replace(/지방노동위원회$/, '지노위').replace(/^중앙노동위원회$/, '중노위');
+  const runNote = await runFailNote(ctx, 'kr-labor.yml', doc.generatedAt);
   const out = [`\n[노동위 회의(조정·심판) · 출입처가 사건 당사자 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}]`,
+    ...(runNote ? [runNote] : []),
     `원천: 노동위원회 ${checks.length - failed.length - partial.length}/${checks.length}곳 정상 · 이번 실행 첫 화면 회의 ${c.meetings ?? '?'}건 · 오늘 읽은 회의 상세 ${c.details ?? '?'}건(사건 ${c.cases ?? '?'}, 조정 ${c['조정 사건'] ?? '?'})`
       + `${failed.length ? ` · 미확인(0건 아님): ${failed.map((x) => x.source).join(', ')}` : ''}`
       + `${partial.length ? ` · 일부 미확인: ${partial.map((x) => `${short(x)}(${x.error ?? '상세 일부 실패'})`).join(', ')}` : ''}`
