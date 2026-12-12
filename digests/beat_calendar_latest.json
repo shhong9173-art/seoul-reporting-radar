@@ -1,16 +1,16 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-12T16:55:21+09:00",
+ "generatedAt": "2026-12-13T07:20:50+09:00",
  "status": "complete",
  "window": {
-  "from": "2026-12-10",
-  "to": "2028-01-16"
+  "from": "2026-12-11",
+  "to": "2028-01-17"
  },
  "counts": {
-  "events": 37,
+  "events": 36,
   "fixed": 35,
-  "filings": 2,
-  "past": 39,
+  "filings": 1,
+  "past": 34,
   "undated": 0,
   "pending": 0
  },
@@ -20,13 +20,13 @@
    "status": "ok",
    "companies": 35,
    "failed": [],
-   "matched": 41
+   "matched": 35
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
    "read": 0,
-   "cached": 41,
+   "cached": 35,
    "unparsed": 0,
    "failed": 0,
    "pending": 0
@@ -63,21 +63,6 @@
   }
  ],
  "events": [
-  {
-   "id": "dart:20261209800422",
-   "date": "2026-12-10",
-   "time": "15:00",
-   "kind": "IR",
-   "company": "현대모비스",
-   "title": "기업설명회(IR)",
-   "n": null,
-   "nLabel": "",
-   "round": false,
-   "detail": "한화투자증권 Corporate Day 참가",
-   "quote": "일시 및 장소 일시 2026-12-10 15:00 장소 - 2. 참가 대상자",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261209800422",
-   "source": "DART 공시 2026-12-09 접수 「기업설명회(IR)개최(안내공시)」"
-  },
   {
    "id": "mem:park-taejoon:2026",
    "date": "2026-12-13",
@@ -1044,84 +1029,6 @@
    "time": "13:00",
    "quote": "일시 및 장소 일시 2026-11-04 13:00 장소 - 2. 참가 대상자",
    "purpose": "2026년 3분기 경영실적 발표",
-   "parser": 2
-  },
-  {
-   "rcept": "20261028800255",
-   "company": "HL만도",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-28",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261028800255",
-   "date": "2026-11-02",
-   "time": "09:00",
-   "quote": "일시 및 장소 일시 2026-11-02 09:00 장소 - 2. 참가 대상자",
-   "purpose": "국내기관 IR (Non-Deal Roadshow) 실시",
-   "parser": 2
-  },
-  {
-   "rcept": "20261028800249",
-   "company": "HL만도",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-28",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261028800249",
-   "date": "2026-10-30",
-   "time": "16:00",
-   "quote": "일시 및 장소 일시 2026-10-30 16:00 장소 - 2. 참가 대상자",
-   "purpose": "2026년 3분기 경영실적 발표",
-   "parser": 2
-  },
-  {
-   "rcept": "20261028800141",
-   "company": "GS",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-28",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261028800141",
-   "date": "2026-11-05",
-   "time": "15:00",
-   "quote": "일시 및 장소 일시 2026-11-05 15:00 장소 - 2. 참가 대상자",
-   "purpose": "2026년 3분기 경영실적 발표",
-   "parser": 2
-  },
-  {
-   "rcept": "20261028800140",
-   "company": "GS",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-28",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261028800140",
-   "date": "2026-11-06",
-   "time": "09:00",
-   "quote": "일시 및 장소 일시 2026-11-06 09:00 장소 서울 여의도 2. 참",
-   "purpose": "투자자 미팅을 통한 당사 이해증진",
-   "parser": 2
-  },
-  {
-   "rcept": "20261028800138",
-   "company": "GS",
-   "kind": "실적 발표 예정",
-   "report": "결산실적공시예고(안내공시)",
-   "filed": "2026-10-28",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261028800138",
-   "date": "2026-11-05",
-   "time": "",
-   "quote": "공시예정일 2026-11-05 4. 기타 투자판단과 관련한 중요사항",
-   "purpose": "",
-   "parser": 2
-  },
-  {
-   "rcept": "20261028000161",
-   "company": "현대모비스",
-   "kind": "주총",
-   "report": "주주총회소집공고",
-   "filed": "2026-10-28",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261028000161",
-   "date": "2026-11-24",
-   "time": "09:00",
-   "quote": "일시 : 2026년 11월 24일(화) 오전 9시 2. 장소 : 서울",
-   "purpose": "",
    "parser": 2
   }
  ],
