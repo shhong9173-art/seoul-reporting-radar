@@ -10573,3 +10573,19 @@ test('EU 기업결합 1단계 심사 기한(12-07): 사전 신고 뒤 결정 전
   assert.doesNotMatch((await call('trade_remedies', { section: 'ahead' }, opts)).text, /1단계 심사 기한/);
   assert.doesNotMatch((await call('trade_remedies', { section: 'eu' }, opts)).text, /1단계 심사 기한/);
 });
+
+test('처리 장부(12-12): 패키지 제목의 소수점 세율 둘이 같은 출입처 관보 줄에 모두 맞으면 처리 이력으로 잇는다', () => {
+  // 12-12 운영: '[킬] 美 냉연 상계관세 2024년분 예비 하향(포스코 1.10%·현대제철 0.66%)' 접음 건이 열연 상계관세 예비 관보 줄(같은 세율)에 아무 표시 없이 다시 떴다
+  const L = ledgerEntries([{ name: 'us-cvd-coldrolled-2024-prelim-analysis', title: '[킬] 美 냉연 상계관세 2024년분 예비 하향(포스코 1.10%·현대제철 0.66%) — 예비판정이라 부장 킬, 최종판정(2027-03-23께) 때 재검토',
+    state: '접음', updated_at: '2026-11-24T00:36:00Z', created_at: '2026-11-24T00:36:00Z', body: '' }], []);
+  const item = { id: 'fr:2026-25275', watch: '무역구제', kind: '미국 관보', company: '포스코·현대제철·포스코홀딩스·동국제강', date: '2026-12-14',
+    fact: '미국 관보(게재 예정 12-14 · 사전 공개본) 예비 판정: Certain Hot-Rolled Steel Flat Products from the Republic of Korea: Preliminary Results — 본문에 포스코·현대제철 · 상계관세 세율(관보 표): 현대제철 0.66%(직전 최종 1.28%) · 포스코 1.10%(직전 최종 3.68%)' };
+  assert.equal(matchHandled(item, L).similar?.key, 'us-cvd-coldrolled-2024-prelim-analysis');
+  const r = annotateHandled('- 2026-12-14 · B · 포스코·현대제철 · 미국 관보 예비 판정: Certain Hot-Rolled Steel Flat Products — 상계관세 세율(관보 표): 현대제철 0.66%(직전 최종 1.28%) · 포스코 1.10%(직전 최종 3.68%)', L);
+  assert.equal(r.marked, 1);
+  assert.match(r.text, /〔처리 이력 있음: .*냉연 상계관세/);
+  // 세율 하나만 맞으면(다른 건일 수 있다) 잇지 않는다
+  assert.equal(matchHandled({ ...item, fact: '미국 관보 예비 판정: Certain Cold-Rolled Steel — 상계관세 세율(관보 표): 현대제철 0.66% · 포스코 2.10%' }, L), null);
+  // 다른 회사 줄은 세율이 같아도 잇지 않는다
+  assert.equal(matchHandled({ ...item, company: '세아제강', fact: '미국 관보 예비 판정: OCTG — 상계관세 세율(관보 표): 세아제강 0.66% · 넥스틸 1.10%' }, L), null);
+});

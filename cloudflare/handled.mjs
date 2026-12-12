@@ -121,6 +121,12 @@ const VEHICLE = new Set(['아반떼', '쏘나타', '그랜저', '싼타페', '�
 const rare = (w) => !COMMON.has(w) && !AGENCY.has(w.toUpperCase()) && !VEHICLE.has(w) && !VEHICLE.has(w.toUpperCase());
 // 영문 낱말은 낱말 경계로만 맞춘다 — 붙여 쓴 글에서 찾으면 'Cat'이 'Application'에 걸린다(11-13 운영: 기아 조지아 OSHA 건이 대기 허가 기준선 줄에 붙음)
 const latinRe = (w) => new RegExp(`(?<![a-z])${escRe(w.toLowerCase()).replace(/\s+/g, '\\s+')}(?![a-z])`);
+// 소수점 세율(1.10%·0.66%) — 관세·상계관세 세율은 그 건을 거의 혼자 가리킨다.
+// 12-12 운영: '[킬] 美 냉연 상계관세 2024년분 예비 하향(포스코 1.10%·현대제철 0.66%)' 접음 패키지가 같은 예비 세율을 적은
+// 열연강판 상계관세 예비 관보 줄(현대제철 0.66% · 포스코 1.10%)에 아무 표시 없이 다시 떴다 — 제목 낱말('냉연'·'하향')이 원문 표기와 달랐다.
+// 같은 출입처 + 패키지 제목의 소수점 세율 둘 이상이 모두 맞을 때만 잇는다(세율 하나는 다른 건과 겹칠 수 있다)
+const ratesOf = (text) => [...new Set([...String(text ?? '').matchAll(/(?<![\d.,])(\d{1,3}\.\d{1,4})\s*%/g)].map((m) => m[1]))];
+const rateIn = (r, nums) => { const d = r.split('.')[1].length; return nums.some((x) => x.toFixed(d) === Number(r).toFixed(d)); };
 // 장부 줄마다 정규식을 한 번만 만든다(항목마다 다시 만들지 않는다)
 function compile(e) {
   // 숫자뿐인 부호(337-1494의 1494)는 codesOf와 같은 조건으로만 맞춘다 — '종업원 1494명'·'1,494대' 같은 수량에 걸려 다른 항목을 숨기지 않게
@@ -131,6 +137,8 @@ function compile(e) {
   e.minorL = [...e.words.minor];
   e.urlL = [...e.urls];
   e.idL = [...e.ids].map((id) => `id ${id}`);
+  e.rateL = ratesOf(e.subject);
+  if (e.rateL.length < 2) e.rateL = [];
   e.figL = [...(e.figures ?? [])].map((f) => { const [v, n, u] = String(f).split('|'); return { v, d: (v.split('.')[1] ?? '').length, n: Number(n), u }; })
     .filter((f) => f.v && Number.isFinite(Number(f.v)) && Number.isFinite(f.n));
   return e;
@@ -187,7 +195,8 @@ const squash = (s) => String(s ?? '').replace(/\s+/g, '').toLowerCase();
 function prepare(text, companyText, anyCodeRe = null) {
   const t = String(text ?? '');
   const up = t.toUpperCase();
-  return { cos: companiesIn(companyText), up, flat: squash(t), low: t.toLowerCase(), anyCode: anyCodeRe ? anyCodeRe.test(up) : null };
+  return { cos: companiesIn(companyText), up, flat: squash(t), low: t.toLowerCase(), anyCode: anyCodeRe ? anyCodeRe.test(up) : null,
+    pct: [...t.matchAll(/(?<![\d.,])(\d{1,3}(?:\.\d+)?)\s*%/g)].map((m) => Number(m[1])) };
 }
 const anyCodeOf = (entries) => {
   const all = [...new Set(entries.flatMap((e) => [...e.codes].map((c) => c.toUpperCase())))];
@@ -204,6 +213,7 @@ function matchEntry(p, e) {
   }
   const codes = p.anyCode === false ? [] : e.codeM.filter(([, re]) => re.test(p.up)).map(([c]) => c);
   if (codes.length) return { codes, words: [] };
+  if (known && e.rateL.length && e.rateL.every((r) => rateIn(r, p.pct ?? []))) return { codes: [], words: e.rateL.map((r) => `${r}%`) };
   let R = 0;
   const major = [];
   for (const m of e.majorM) {
