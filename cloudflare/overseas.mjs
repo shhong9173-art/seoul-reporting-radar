@@ -1212,6 +1212,8 @@ export function cbsaSection(cbsa, events, q = '', limit = 12, showAll = false, f
     if (act) out.push(`   가장 최근 절차 줄: ${act.date || '날짜 없음'} 「${act.title}」`);
     out.push(`   원문: ${m.url}`);
   }
+  // 12-13: 머리줄은 '출입처 이름이 있는 5건'인데 limit 2건만 보이고 끝나면 나머지가 없는 줄로 읽힌다
+  if (named.length > limit) out.push(`… 남은 ${named.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (!named.length) out.push('없음');
   // 12-01: 같은 사건·같은 실행에 문서 줄이 있으면 '사건 머리 바뀜' 줄은 따로 세지 않는다(radar_today와 같음)
   const caseRun = (e) => `${String(e.id ?? '').split(':').slice(0, 2).join(':')}|${e.detectedAt}`;
