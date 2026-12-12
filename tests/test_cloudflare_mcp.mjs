@@ -911,6 +911,19 @@ async function verifiedFixture(opts, { date = '2026-10-24', news = {}, body = nu
 }
 const evidencePrivate = () => PRIVATE({ NAVER_CLIENT_ID: 'test-id', NAVER_CLIENT_SECRET: 'test-secret' });
 
+test('지분공시·실적 비교표 12-12: 머리줄에 몇 시간 전인지와 한국어 상태(상태 complete가 영어로 뜨던 것)', async () => {
+  const g = await call('governance_changes', { days: 14 });
+  assert.match(g.text, /수집 2026-10-26T07:40\(1\.3시간 전\) · 상태 일부 실패/);
+  assert.doesNotMatch(g.text, /상태 partial/);
+  const e = await call('earnings_compare', { section: 'earnings' }, { now: new Date('2026-11-14T00:00:00Z') });
+  assert.match(e.text, /수집 2026-11-13T18:40\(14\.3시간 전\) · 상태 일부 실패/);
+  const saved = VIEWS['digests/governance_latest.json'];
+  try {
+    VIEWS['digests/governance_latest.json'] = { ...saved, status: 'complete' };
+    assert.match((await call('governance_changes', { days: 14 })).text, /· 상태 완료/);
+  } finally { VIEWS['digests/governance_latest.json'] = saved; }
+});
+
 test('candidate_check refuses caller assertions and uses real tool receipts', async () => {
   const thin = checkCandidate({ title: '현대제철, 전기로 2배 확대', companies: ['현대제철'] });
   assert.equal(thin.status, '조사대기');

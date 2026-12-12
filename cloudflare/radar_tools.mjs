@@ -20,6 +20,10 @@ function viewAge(view, now) {
   return Number.isFinite(at) ? `${Math.round((now - at) / 3600000 * 10) / 10}시간 전` : '생성 시각 불명';
 }
 
+// 12-12: 지분공시·실적 비교표 머리줄이 '수집 2026-12-11T20:47 · 상태 complete'처럼 몇 시간 전인지 없이 영어 상태로 떴다 — 읽는 말로
+const RUN_STATUS = { complete: '완료', ok: '정상', partial: '일부 실패', failed: '실패', error: '실패' };
+const collectedLine = (v, now) => `수집 ${String(v.generatedAt ?? '').slice(0, 16)}(${viewAge(v, now)}) · 상태 ${RUN_STATUS[v.status] ?? v.status ?? '?'}`;
+
 export async function bigPicture(ctx) {
   const v = await fetchJson(ctx, 'tools/big_picture.json');
   const lines = [`큰 그림 · ${kstStamp(ctx.now)} (뷰 생성 ${viewAge(v, ctx.now)})`];
@@ -189,7 +193,7 @@ export async function governance(ctx, args) {
   });
   const failed = (v.checks ?? []).filter((c) => c.status === 'failed');
   const out = [`지분·지배구조 공시 · 최근 ${days}일 · ${rows.length}건${hidden ? ` (단순 보고 ${hidden}건 숨김 — 기관 단순·약식, 소액 임원 보고: include_routine=true)` : ''}`,
-    `수집 ${String(v.generatedAt ?? '').slice(0, 16)} · 상태 ${v.status}` +
+    collectedLine(v, ctx.now) +
       (failed.length ? ` · 조회 실패 ${[...new Set(failed.map((c) => c.company))].join('·')}(0건 아님)` : '') +
       ((v.unresolvedCompanies ?? []).length ? ` · 고유번호 미해결 ${v.unresolvedCompanies.join('·')}` : '') +
       (Object.keys(v.dartSpellings ?? {}).length ? ` · DART 표기 ${Object.entries(v.dartSpellings).map(([a, b]) => `${a}→${b}`).join('·')}` : ''),
@@ -261,7 +265,7 @@ export async function earnings(ctx, args) {
   const c = v.counts ?? {};
   const out = [`공시 시즌 비교표 · ${v.period?.label ?? ''} (제출 마감 ${v.period?.deadline ?? '?'}) · 제출 ${c.filed ?? 0} · 미제출 ${c.not_filed ?? 0} · 조회 실패 ${c.failed ?? 0}` +
       ((v.unresolvedCompanies ?? []).length ? ` · 고유번호 미해결 ${v.unresolvedCompanies.join('·')}` : ''),
-    `수집 ${String(v.generatedAt ?? '').slice(0, 16)} · 상태 ${v.status}`,
+    collectedLine(v, ctx.now),
     '규칙: 같은 보고기간의 전년 동기와만 비교. 회사마다 연결/별도 기준이 다를 수 있음. 비율 변화는 취재 질문이지 원인·단독이 아님. 미제출·실패는 0이 아님.'];
   // 업종 비교(11-04): 같은 업종 3곳 넘게 제출하면 혼자 반대 방향·업종과 차이 큰 회사를 데이터 기사 후보로(누가 웃나·왜 혼자)
   out.push(...peerLines(v, { teams, q: args.company ?? args.q }));
