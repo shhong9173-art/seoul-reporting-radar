@@ -1488,7 +1488,8 @@ export async function usRecalls(ctx, args) {
   for (const x of rows.slice(0, limit)) {
     out.push(`\n${x.isNew ? '[신규] ' : ''}${x.received} · ${x.campaign} · ${(x.why ?? []).map((w) => `${partyLabel(w.name)}(${w.role})`).join(' · ')}`);
     out.push(`   잡힌 사실: ${(x.makes ?? []).join('·')} ${x.models} · ${x.component} · 대상 ${Number(x.affected ?? 0).toLocaleString('en-US')}대${x.doNotDrive ? ' · 운행 중지 권고' : ''}${x.parkOutside ? ' · 실외 주차 권고' : ''}`);
-    out.push(`   결함(원문): ${String(x.defect ?? '').slice(0, 300)}`);
+    // 12-12 운영: 300자에서 자른 원문이 'high abso'·'fail to compl'처럼 끝 표시 없이 끊겼다 — 자르면 …
+    out.push(`   결함(원문): ${cut(x.defect, 300)}`);
     if (x.supplierBox) out.push(`   원보고서 공급사 칸(원문): ${supplierBoxText(x.supplierBox)}`);
     else if (x.reportError) out.push(`   원보고서: ${x.reportError}`);
     out.push(`   원문: ${x.url}${x.report ? ` · Part 573 ${x.report}` : ''}`);
@@ -1503,7 +1504,7 @@ export async function usRecalls(ctx, args) {
   for (const x of invs.slice(0, limit)) {
     out.push(`${x.isNew ? '[신규] ' : ''}${x.closed ?? x.opened} · ${x.action} ${x.type} ${x.kind} · ${(x.why ?? []).map((w) => `${w.name}(${w.role})`).join(' · ')}`);
     out.push(`   잡힌 사실: ${x.models} · ${x.component} · 「${x.subject}」 · 개시 ${x.opened}${x.closed ? ` · 종결 ${x.closed}` : ''}${(x.recallCampaigns ?? []).length ? ` · 연결 리콜 ${x.recallCampaigns.join(',')}` : ''}`);
-    if (x.summary) out.push(`   요약(원문): ${String(x.summary).slice(0, 300)}`);
+    if (x.summary) out.push(`   요약(원문): ${cut(x.summary, 300)}`);
     if (x.minorShare) out.push(`   현대·기아·한국GM 차종은 조사 대상 ${x.minorShare.split('/')[1]}줄 중 ${x.minorShare.split('/')[0]}줄 — 다른 제조사 조사에 함께 적힌 것이라 직접 조사로 보지 않음(B)`);
     out.push(`   원문: ${x.url}`);
     out.push('   검증 상태: NHTSA 공개 자료(자동). 조사 개시는 결함 확정이 아니고 종결은 결함 없음 판정이 아님. 국내 판매 차량 해당 여부는 회사·국토부 확인');
