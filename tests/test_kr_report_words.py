@@ -99,6 +99,17 @@ class Words(unittest.TestCase):
         self.assertEqual((evs[0]["lines"], evs[0].get("late")), (["〔회생〕 당분기 중 협력사 A사가 회생절차 개시를 신청하였습니다"], True))   # 접수 나흘 뒤 처음 비교
 
 
+    def test_dart_heading_word_retagged_to_real_event_12_12(self):
+        d = doc()
+        d["companies"] = {"HL만도": {"status": "ok", "period": "202611014", "rcept": "20261114000500", "baseRcept": "20260814000500", "filed": "20261114"}}
+        lines = [{"word": "청산", "line": "(2) 합병.분할.자산양수도.청산 등에 관한 사항HL Klemove India Private Limited는 2026년 8월 24일 약 30%의 지분을 GABRIEL INDIA LIMITED에 매각하였습니다."},
+                 {"word": "청산", "line": "(3) 합병.분할.자산양수도.청산 등에 관한 사항당분기 중 해당 사항이 2026년 9월 30일 기준 없습니다."}]
+        out, _ = w.run(d, "t" * 43, post=lambda *a, **k: Resp(200, {"status": "ok", "lines": lines}), now=NOW)
+        ev = [e for e in out["events"] if e["id"] == "rptword:20261114000500"][0]
+        self.assertTrue(any(l.startswith("〔매각〕 (2) 합병.분할") for l in ev["lines"]), ev["lines"])   # 소제목의 '청산'이 아니라 실제 사건
+        self.assertFalse(any(l.startswith("〔청산〕 (2)") for l in ev["lines"]), ev["lines"])
+        self.assertTrue(any(l.startswith("〔청산〕 (3)") for l in ev["lines"]), ev["lines"])  # 다른 낱말이 없으면 그대로 둔다
+
     def test_rescan_with_no_lines_drops_old_version_event(self):
         d = doc()
         d["companies"] = {"현대차": {**d["companies"]["현대차"], "wordScan": {"v": 1, "rcept": "20261116001437"}}}
