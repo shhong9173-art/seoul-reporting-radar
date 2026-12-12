@@ -738,6 +738,19 @@ class Screen(unittest.TestCase):
         # 원문을 못 읽어도 제목 낱말은 기사 말로 바뀐다
         self.assertEqual(s.news_terms(["타법인주식및출자증권처분"])[0], ["지분 매각"])
 
+    def test_yeosu_restructuring_filings_use_headline_words(self):
+        # 12-12 운영: 여수 석화 재편 공시 단서(한화솔루션 영업양수결정·DL케미칼 비유동자산처분·타인을위한채무보증)가 공시 말 그대로 찾아 '미보도 후보'
+        for body, company, first in [("영업양수결정(자율공시)(종속회사의주요경영사항)", "한화솔루션", "인수"), ("비유동자산처분결정", "DL케미칼", "매각"),
+                                     ("타인을위한채무보증결정", "DL케미칼", "채무보증")]:
+            self.assertEqual(s.news_terms(s.terms_from(body, company))[0], [first], body)
+        self.assertEqual(s.news_terms(["영업양도"])[0], ["영업양도"])      # 영업양도는 그대로
+        terms, alts = s.news_terms(s.terms_from("영업양수결정(자율공시)(종속회사의주요경영사항)", "한화솔루션"))
+        row = {"id": "clue:a2e2", "kind": "단서", "company": "한화솔루션", "title": "한화솔루션 · 영업양수결정(자율공시)", "terms": terms, "alts": alts,
+               "numbers": [], "ratios": [], "unit": "", "strength": 1, "published": "2026-12-11"}
+        hit = {"title": "한화솔루션, 여천NCC에 2725억 투입…석화 통합 속도", "text": "", "url": "y", "date": "2026-12-11"}
+        verdict, ev = s.judge(row, channels([hit]), now=dt.datetime(2026, 12, 12, 11, 55, tzinfo=KST))
+        self.assertEqual((verdict, [e["url"] for e in ev]), ("관련 보도 있음", ["y"]))
+
     def test_production_halt_matches_shutdown_order_headlines(self):
         # 11-02 운영: 영풍 [기재정정]생산중단(석포 조업정지)이 '미보도 후보' — 같은 날 [단독] '영풍, 조업정지 10일 취소소송 1심 승소'
         terms, alts = s.news_terms(["생산중단"])
