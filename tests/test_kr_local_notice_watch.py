@@ -347,6 +347,51 @@ class Local(unittest.TestCase):
         self.assertEqual(w.history_notice(doc["directHistory"]), " · 직접 조회 이력 4곳·최장 3번(문제 있던 곳 서산시 fff)")
         self.assertEqual(w.history_notice({}), "")
 
+    def test_mass_connect_failure_gets_one_second_pass(self):
+        # 12-12 00:31 UTC: 40곳 중 27곳 ConnectTimeout(러너 쪽) — 1분 쉬고 그 시·군만 한 번 더. 접속 대기는 15초
+        cities = [("서산시", "https://eminwon.seosan.go.kr", "HD현대오일뱅크"), ("당진시", "https://eminwon.dangjin.go.kr", "현대제철"),
+                  ("울주군", "http://eminwon.ulju.ulsan.kr", "고려아연"), ("화성시", "https://eminwon.hscity.go.kr", "기아")]
+        pages = {"https://eminwon.seosan.go.kr": page(DJ1, TD_ROW), "https://eminwon.dangjin.go.kr": page(DJ1, TD_ROW),
+                 "http://eminwon.ulju.ulsan.kr": page(UJ1, A_ROW), "https://eminwon.hscity.go.kr": page(DJ1, TD_ROW)}
+        state = {"outage": True, "timeouts": set()}
+        slept = []
+
+        def post(url, data=None, headers=None, timeout=None):
+            state["timeouts"].add(timeout)
+            if state["outage"] and not url.startswith("https://eminwon.hscity.go.kr"):
+                raise type("ConnectTimeout", (Exception,), {})("connect timed out")
+            return Resp(next(t for b, t in pages.items() if url.startswith(b)) if data["pageIndex"] == "1" else "<table>" + HEAD + "</table>")
+
+        def sleep(s):
+            slept.append(s)
+            if s == w.MASS_RETRY_PAUSE:
+                state["outage"] = False      # 1분 뒤 러너 쪽 장애가 풀림
+        doc = w.run(now=NOW, previous=None, post=post, sleep=sleep, cities=cities, browser_cities=())
+        self.assertEqual(state["timeouts"], {(w.CONNECT_TIMEOUT, w.TIMEOUT)})
+        self.assertEqual(doc["secondPass"], {"down": 3, "recovered": 3})
+        self.assertEqual((doc["status"], [c["status"] for c in doc["checks"]]), ("complete", ["ok"] * 4))
+        self.assertEqual(slept.count(w.MASS_RETRY_PAUSE), 1)
+        self.assertEqual(doc["directHistory"], {c[0]: "o" for c in cities})
+
+        # 한두 곳만 실패(사이트 탓)이면 다시 읽지 않는다
+        slept[:] = []
+
+        def post_one(url, data=None, headers=None, timeout=None):
+            if url.startswith("https://eminwon.seosan.go.kr"):
+                raise type("ConnectTimeout", (Exception,), {})("connect timed out")
+            return Resp(next(t for b, t in pages.items() if url.startswith(b)) if data["pageIndex"] == "1" else "<table>" + HEAD + "</table>")
+        one = w.run(now=NOW, previous=None, post=post_one, sleep=lambda s: slept.append(s), cities=cities, browser_cities=())
+        self.assertEqual([c["status"] for c in one["checks"]], ["failed", "ok", "ok", "ok"])
+        self.assertNotIn("secondPass", one)
+        self.assertNotIn(w.MASS_RETRY_PAUSE, slept)
+
+        # 첫 수집이 오래 걸렸으면(작업 한도 20분) 다시 읽지 않고 그대로 미확인
+        ticks = iter([0, w.MASS_RETRY_BUDGET + 1])
+        state["outage"] = True
+        late = w.run(now=NOW, previous=None, post=post, sleep=lambda s: None, cities=cities, browser_cities=(), clock=lambda: next(ticks))
+        self.assertNotIn("secondPass", late)
+        self.assertEqual(sum(c["status"] == "failed" for c in late["checks"]), 3)
+
     def test_cheongju_homepage_board(self):
         # 10-30 청주 홈페이지 고시공고 게시판 실제 모양(번호·공고번호·제목·부서·등록일)
         bp = [("청주시", "https://www.cheongju.go.kr", "LS일렉트릭(청주)")]

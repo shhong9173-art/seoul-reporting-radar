@@ -40,6 +40,13 @@ LIST = {"method": "selectListOfrNotAncmt", "methodnm": "selectListOfrNotAncmtHom
         "jndinm": "OfrNotAncmtEJB", "context": "NTIS", "method_type": ""}
 PAGES = 2
 TIMEOUT = 75  # 10-30 탐침: 포항 33초·평택 57초 걸려 응답(45초에선 시간 초과)
+# 12-12: 00:31 UTC 실행에서 40곳 중 27곳이 ConnectTimeout(러너 쪽 장애)이었고, 접속 대기도 75초라 실패만으로 16분 가까이 걸렸다(작업 한도 20분).
+# 느린 곳(포항·평택)은 응답이 늦을 뿐 접속은 빠르다 — 접속은 15초까지만 기다리고, 한꺼번에(4분의 1 넘게) 접속 실패하면
+# 1분 쉬고 그 시·군만 한 번 더 읽는다(남은 시간이 넉넉할 때만). 주말에는 다음 실행이 월요일이라 한 번의 장애가 사흘 동안 '일부 실패'로 남았다
+CONNECT_TIMEOUT = 15
+NET_ERRORS = ("ConnectTimeout", "ConnectionError")
+MASS_RETRY_PAUSE = 60.0
+MASS_RETRY_BUDGET = 8 * 60  # 첫 수집이 이보다 오래 걸렸으면 다시 읽지 않는다
 KEEP_DAYS = 120
 KEEP_MAX = 500
 SEEN_MAX = 400  # management numbers kept per city
@@ -460,7 +467,7 @@ def fetch_page(base, page, post, sleep):
     last = None
     for attempt in range(2):  # 10-30: 포항은 같은 날 33초에 응답하다가 75초도 넘기기도 했다 — 한 번 더
         try:
-            r = post(base + PATH, data={**LIST, "pageIndex": str(page)}, headers={**UA, "Referer": base + PATH}, timeout=TIMEOUT)
+            r = post(base + PATH, data={**LIST, "pageIndex": str(page)}, headers={**UA, "Referer": base + PATH}, timeout=(CONNECT_TIMEOUT, TIMEOUT))
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}")
             return r.text
@@ -573,7 +580,7 @@ def backup_suggestion(history):
             + " — 기자 컴퓨터 대신 수집 후보(추가는 기자 결정, 실패한 날 그 시·군 0건은 미확인)")
 
 
-def run(*, now, previous=None, post=None, sleep=time.sleep, cities=CITIES, browser=None, browser_cities=BROWSER_CITIES, get=None):
+def run(*, now, previous=None, post=None, sleep=time.sleep, cities=CITIES, browser=None, browser_cities=BROWSER_CITIES, get=None, clock=time.monotonic):
     if post is None:
         import requests
         post = requests.post
@@ -592,8 +599,18 @@ def run(*, now, previous=None, post=None, sleep=time.sleep, cities=CITIES, brows
         except Exception as e:  # noqa: BLE001
             return c, None, error_kind(e)
 
+    start = clock()
     with ThreadPoolExecutor(6) as ex:
         results = list(ex.map(one, cities))
+    down = [i for i, (_c, rows, err) in enumerate(results) if rows is None and err in NET_ERRORS]
+    second = None
+    if results and len(down) > len(results) / 4 and clock() - start < MASS_RETRY_BUDGET:
+        sleep(MASS_RETRY_PAUSE)
+        with ThreadPoolExecutor(6) as ex:
+            again = list(ex.map(one, [results[i][0] for i in down]))
+        for i, r in zip(down, again):
+            results[i] = r
+        second = {"down": len(down), "recovered": sum(1 for r in again if r[1] is not None)}
     sources = {}
     history = direct_history(prev.get("directHistory"), results)
     for i, ((city, base, plants), rows, err) in enumerate(results):
@@ -682,7 +699,7 @@ def run(*, now, previous=None, post=None, sleep=time.sleep, cities=CITIES, brows
     note = backup_suggestion(history)
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "items": items, "seen": seen,
             "rules": RULES, "cities": len(cities) + len(browser_cities), "directHistory": history,
-            **({"healthNote": note} if note else {}), **({"details": details} if details else {})}
+            **({"healthNote": note} if note else {}), **({"details": details} if details else {}), **({"secondPass": second} if second else {})}
 
 
 def main():
@@ -718,6 +735,7 @@ def main():
     det = doc.get("details") or {}
     print(f"::notice title=kr-local::상태 {doc['status']} · 시·군 {len(ok)}/{len(doc['checks'])} 정상 · 새 고시·공고 {tiers} · 보관 {len(doc['items'])}"
           + (f" · 상세 읽음 {det.get('read', 0)}·실패 {det.get('failed', 0)}" if det else "")
+          + (f" · 한꺼번에 접속 실패 {doc['secondPass']['down']}곳 1분 뒤 다시 → {doc['secondPass']['recovered']}곳 정상" if doc.get("secondPass") else "")
           + (f" · 미확인 {', '.join(bad)}" if bad else "")
           + history_notice(doc.get("directHistory")))
     if doc.get("healthNote"):
