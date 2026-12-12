@@ -125,7 +125,11 @@ def stake_item(company, team, row, start):
         return None
     reporter = str(row.get("repror") or "").strip()
     change = num(row.get("stkrt_irds"))
-    reason = re.sub(r"\s+", " ", str(row.get("report_resn") or "")).strip()
+    # DART lists several reasons on separate lines ("- 보유주식수 변동\n- 계약 변경"); keep them apart with " · "
+    # instead of running them together into one sentence.
+    lines = (re.sub(r"\s+", " ", re.sub(r"^\s*[-·•ㆍ]\s*", "", x)).strip()
+             for x in str(row.get("report_resn") or "").splitlines())
+    reason = " · ".join(x for x in lines if x)
     kind = str(row.get("report_tp") or "").strip()
     institution = bool(INSTITUTION.search(reporter))
     tags = []
