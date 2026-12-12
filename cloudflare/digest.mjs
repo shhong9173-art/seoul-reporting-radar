@@ -2774,7 +2774,16 @@ function health(ctx, docs) {
       // 12-08: EU 관보 01:10 실행 'CBAM 목록 HTTPSConnectionPool(host=…'처럼 연결이 끊겨 일부만 못 읽은 것 — 원천 쪽 일시 장애일 수 있다
         : !c.calendarOnly && /HTTPSConnectionPool|ConnectionError|ConnectTimeout|ReadTimeout|RemoteDisconnected|Max retries/.test(String(c.error ?? '')) && c.status === 'partial'
           ? ` — 원천 서버 연결 끊김${(() => { const m = String(c.error).match(/^([^ ]+(?: [^ ]+)?) (?=HTTPS|Connection|Read|Connect|Remote|Max)/); return m ? `(${m[1]})` : ''; })()} · 다음 실행에 다시` : '');
-    const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? '' : why(c)}`;
+    // 12-11: 연속 실패가 3번 안 된 원천은 몇 번째인지 붙인다 — 12-11 20시 radar_health '확인할 곳 6곳' 가운데 넷(슬로바키아 등기 RPO 503 셋·
+    // 튀르키예 관보 ConnectTimeout)은 직전 실행까지 정상이던 한 번 실패였는데, 이름만 보여 며칠째 고장인 곳(국회 회의록 7회)과 구분이 안 됐다
+    const fresh = (c) => {
+      const f = streak(c);
+      if (!f || !(f.n >= 1 && f.n < 3) || !Number.isFinite(Date.parse(f.since)) || Date.parse(f.since) < Date.parse(FAIL_TRACK_START) + 6 * 3600000) return '';
+      return f.n === 1 ? '이번 실행 처음 실패' : '2회 연속 실패';
+    };
+    // 이유가 이미 붙는 '일부'(관보 확인 화면·호출 제한·연결 끊김 — 모두 '다음 실행에' 문구가 있다)는 그대로 둔다
+    const tail = (c) => why(c) || (fresh(c) ? ` — ${fresh(c)}` : '');
+    const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? '' : tail(c)}`;
     const head = (c) => String(c.source ?? '').split(' ')[0];
     const bunch = new Map();
     for (const c of shown) if (!streakNote(c) && String(c.source ?? '').includes(' ')) bunch.set(head(c), [...(bunch.get(head(c)) ?? []), c]);
