@@ -14,6 +14,7 @@ import io
 import os
 import re
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -112,7 +113,29 @@ def vpic_models(now, previous, get):
     return items, sorted(seen | keys), {"source": VPIC_SOURCE, "status": "ok", "models": len(found)}
 
 
-def run(*, now, previous=None, get=None):
+DATA_TRIES = 2
+DATA_RETRY_WAIT = 30
+
+
+def fetch_data(get, *, sleep=time.sleep):
+    """12-12: 두 번 연속 1~2초 만에 실패했다 — 한 번 쉬었다 다시 받는다. 4xx(404 등)는 다시 받아도 같으니 바로 실패."""
+    last = None
+    for i in range(DATA_TRIES):
+        try:
+            r = get(DATA, headers={"User-Agent": UA}, timeout=120)
+            if r.status_code == 200:
+                return r
+            last = RuntimeError(f"HTTP {r.status_code}")
+            if r.status_code < 500 and r.status_code != 429:
+                break
+        except Exception as e:  # noqa: BLE001
+            last = e
+        if i + 1 < DATA_TRIES:
+            sleep(DATA_RETRY_WAIT)
+    raise last
+
+
+def run(*, now, previous=None, get=None, sleep=time.sleep):
     if get is None:
         import requests
         get = requests.get
@@ -123,9 +146,7 @@ def run(*, now, previous=None, get=None):
     seen = set((previous or {}).get("seenIds") or [])
     baseline = not (previous or {}).get("seenIds")
     try:
-        r = get(DATA, headers={"User-Agent": UA}, timeout=120)
-        if r.status_code != 200:
-            raise RuntimeError(f"HTTP {r.status_code}")
+        r = fetch_data(get, sleep=sleep)
         z = zipfile.ZipFile(io.BytesIO(r.content))
         rows = rows_of(z.read(z.namelist()[0]).decode("latin-1"))
         if not rows:
@@ -181,7 +202,10 @@ def main():
         if v.get("isNew"):
             kinds[v["kind"]] = kinds.get(v["kind"], 0) + 1
     vc = doc["checks"][1] if len(doc["checks"]) > 1 else {}
-    print(f"::notice title=us-epa::상태 {doc['status']} · 현대차·기아·제네시스 행 {doc['checks'][0].get('rows')} · 새 등록 {kinds} · 보관 {len(doc['vehicles'])} · "
+    c0 = doc["checks"][0]
+    # 실패 때 '행 None'만 찍혀 원인을 몰랐다 — 오류 이름·HTTP 상태를 같이(비밀값 없음)
+    rows_note = f"행 {c0.get('rows')}" if c0.get("status") != "failed" else f"EPA 파일 실패({c0.get('error')})"
+    print(f"::notice title=us-epa::상태 {doc['status']} · 현대차·기아·제네시스 {rows_note} · 새 등록 {kinds} · 보관 {len(doc['vehicles'])} · "
           f"vPIC {vc.get('status')} 모델 {vc.get('models')} · 새 모델명 {sum(1 for x in doc.get('vpicModels') or [] if x.get('isNew'))}")
     if not token:
         print("::warning title=us-epa-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
