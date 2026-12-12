@@ -258,6 +258,9 @@ def from_clue(x):
     if recall:
         return recall
     dart = bool(re.search(r"rcpNo=\d{14}", str(x.get("url") or "")))
+    holder = governance_holder(x, company, title)
+    if holder:
+        return holder
     if BODY_TITLE_FORMS.search(title) and dart:
         return body_pending(x, company, title)
     nums, unit = set(), ""
@@ -285,6 +288,34 @@ def from_clue(x):
             "tier": x.get("tier"), "terms": terms, "alts": alts, "unit": unit, "numbers": sorted(nums), "ratios": sorted(ratios),
             "note": "특허 공개는 그 자체로 단독이 아니다 — 사업화·생산·수주 연결 확인 필요" if patent else None,
             "strength": 0.5 if patent else (3 if x.get("tier") == "취재 단서·단독 미확정" else 1)}
+
+
+# 지분공시 단서('영풍 · 대량보유(5%) · 영풍개발 +0.13%p'): 제목 낱말로 찾으면 회사 이름을 지운 뒤 '개발'만 남아 "영풍 개발"로 찾았다
+# (12-12 운영 — 같은 날 「영풍개발 등, 영풍 지분 56.42%로 확대」가 있었는데 다른 '개발' 기사가 근거로 붙음). '현대모비스 · 대량보유(5%) · 기아'도
+# "현대모비스 기아"로 찾아 두 회사가 함께 나온 아무 기사나 붙었다. 보고자 이름과 '지분'(주식·보유·매수…)으로 찾는다.
+GOV_TITLE = re.compile(r"^[^·]+·\s*(?P<kind>대량보유\(5%\)|임원·주요주주)\s*·\s*(?P<who>[^·]+?)\s*$")
+GOV_STAKE = ["지분", "주식", "보유", "매수", "매도", "매입", "처분", "증여", "지분율"]
+GOV_SHORT = {"국민연금공단": ["국민연금"]}
+
+
+def governance_holder(x, company, title):
+    if x.get("source") != "DART 지분공시":
+        return None
+    m = GOV_TITLE.match(title)
+    if not m:
+        return None
+    who = re.sub(r"\s*[+-]\d+(?:\.\d+)?%p$", "", m.group("who"))
+    who = re.sub(r"\([^)]*\)$|\s*외\s*\d+\s*(?:인|명)$", "", who).strip()
+    who = re.sub(r"^(?:주식회사|\(주\)|㈜)\s*|\s*(?:주식회사|\(주\)|㈜)$", "", who).strip()
+    if len(who) < 2 or canon(who) == company:
+        return None
+    names = list(dict.fromkeys([who] + GOV_SHORT.get(who, [])))
+    return {"id": f"clue:{x.get('id')}", "kind": "단서", "team": x.get("team"), "company": company, "title": title, "url": x.get("url"),
+            "published": x.get("published"), "source": x.get("source"), "tier": x.get("tier"), "terms": [who, "지분"],
+            "alts": {who: names, "지분": GOV_STAKE}, "strict": True, "generic": [who], "must": [who],
+            **({"since": str(x["published"])[:10]} if article_day(x.get("published")) else {}),
+            "unit": "", "numbers": [], "ratios": [], "note": None,
+            "strength": 3 if x.get("tier") == "취재 단서·단독 미확정" else 1}
 
 
 # 국내 리콜 공지(자동차리콜센터): 차종으로 찾고, 제목에 회사·'리콜'(또는 결함 부품), 제목·요약에 차종이 있어야 같은 리콜 기사로 센다.
