@@ -84,7 +84,14 @@ export async function assemblyBills(ctx, args) {
     out.push(`\n[진행 중(소관위 회부 이후) · 단계별] ${open.length}건`);
     const byStage = {};
     for (const b of open) (byStage[b.stage] ??= []).push(b);
-    for (const [stage, rows] of Object.entries(byStage)) out.push(`- ${stage} ${rows.length}건: ${rows.slice(0, 5).map((b) => `${b.law}(${b.lead || '?'})`).join(', ')}${rows.length > 5 ? ' …' : ''}`);
+    for (const [stage, rows] of Object.entries(byStage)) {
+      // 12-12 운영: '소관위 회부 66건: …, 석유 및 석유대체연료 사업법(전은수), …, 석유 및 석유대체연료 사업법(전은수)' — 같은 의원이 같은 법을 두 번
+      // 고친 법안이 한 줄에 같은 이름으로 두 번 보였다. 같은 법·같은 대표발의자는 한 이름에 'N건'으로 묶는다
+      const names = new Map();
+      for (const b of rows) { const k = `${b.law}(${b.lead || '?'})`; names.set(k, (names.get(k) ?? 0) + 1); }
+      const shown = [...names].map(([k, n]) => (n > 1 ? `${k} ${n}건` : k));
+      out.push(`- ${stage} ${rows.length}건: ${shown.slice(0, 5).join(', ')}${shown.length > 5 ? ' …' : ''}`);
+    }
   }
   const recent = (doc.bills ?? []).filter((b) => b.proposedOn >= sinceDay).length;
   out.push(`\n(저장된 업종 법안 ${doc.bills?.length ?? 0}건 · 최근 ${days}일 발의 ${recent}건${coreOnly ? ' · 관련 낱말(C)까지 보려면 include_related=true' : ''})`);

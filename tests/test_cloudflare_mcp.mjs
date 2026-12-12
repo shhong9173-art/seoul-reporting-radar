@@ -3586,6 +3586,23 @@ test('assembly bills: same-law same-day filings are one line, core laws are B, s
   assert.deepEqual(dueAt(new Date('2026-10-28T08:40:00Z')), ['earnings-compare.yml', 'assembly-bills.yml', 'dart-beat-monitor.yml']);  // Wed 17:40 KST(실적 업종 비교 11-04 추가)
 });
 
+test('assembly bills: the in-progress list names one law by one lead once (12-12)', async () => {
+  // 12-12 운영: '소관위 회부 66건: …, 석유 및 석유대체연료 사업법(전은수), …, 석유 및 석유대체연료 사업법(전은수)'가 같은 줄에 두 번
+  const opts = PRIVATE();
+  const env = opts.env;
+  const b = (id, law, lead, date) => ({ id, no: id.slice(4), name: `${law} 일부개정법률안`, law, committee: null, proposedOn: date, proposer: 'x의원 등 10인', lead,
+    core: '화학·정유', matched: [], stageIndex: 1, stage: '소관위 회부', stageAt: date,
+    url: `https://likms.assembly.go.kr/bill/billDetail.do?billId=${id}`, firstSeen: '2026-12-01T08:40:00+09:00', lastChecked: '2026-12-11T08:40:00+09:00', isNew: false });
+  const doc = { schema: 'assembly_bills/v1', generatedAt: '2026-12-11T08:40:00+09:00', status: 'complete', baselineSince: '2026-10-20T08:40:00+09:00',
+    checks: [{ source: '열린국회정보 발의법률안', status: 'ok', pages: 5, listed: 500, kept: 3 }],
+    bills: [b('PRC_P1', '석유 및 석유대체연료 사업법', '전은수', '2026-12-09'), b('PRC_P2', '국가자원안보 특별법', '전은수', '2026-12-09'),
+      b('PRC_P3', '석유 및 석유대체연료 사업법', '전은수', '2026-11-20'), b('PRC_P4', '석유 및 석유대체연료 사업법', '김원이', '2026-11-21')],
+    events: [], rules: ['국회의원 발의법률안(열린국회정보)이다.'], confirmedScoops: 0 };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/assembly-bills', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = await call('assembly_bills', {}, opts);
+  assert.match(t.text, /- 소관위 회부 4건: 석유 및 석유대체연료 사업법\(전은수\) 2건, 국가자원안보 특별법\(전은수\), 석유 및 석유대체연료 사업법\(김원이\)\n/);
+});
+
 test('상표(11-23): 같은 회사·같은 이름의 미국·유럽 출원은 등급 높은 줄 하나로 — 다른 나라 출원일·번호를 적는다', async () => {
   const opts = PRIVATE();
   const f = (office, num, title, date, tier, extra = {}) => ({ id: `${office === 'EU' ? 'euipo' : 'uspto'}:${num}`, company: '현대자동차', applicationNumber: num, title, applicationDate: date,
