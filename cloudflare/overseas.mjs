@@ -3443,6 +3443,8 @@ export async function krSignals(ctx, args) {
         if (x.detailError) out.push(`   ⚠ 상세 표 못 읽음(${x.detailError}) — 원문에서 확인`);
         out.push(`   원문: ${x.url}`);
       }
+      const npsShown = section ? limit : Math.min(limit, 5);
+      if (rows.length > npsShown) out.push(`… 남은 ${rows.length - npsShown}건(limit을 늘리거나 company로 좁히기)`);
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 국민연금 기금운용본부 공개 기록(자동). 주총 뒤 올라오는 것이 많다 — 사전 공개인지는 게시 시점·주총일로 본다. 반대 사유는 표 그대로, 같은 날 기사는 news_check');
     }

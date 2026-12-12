@@ -5790,6 +5790,19 @@ test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 �
   assert.doesNotMatch(k, /Hyundai Motor Co\./);                     // 250일 전 정기주총은 120일 창 밖
 });
 
+test('국민연금 의결권 칸(12-13): limit보다 많으면 남은 수', async () => {
+  const opts = PRIVATE();
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const day = (d) => new Date(Date.now() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const npsVotes = [1, 2, 3, 4, 5, 6].map((i) => ({ no: i, name: `회사${i}`, companies: ['현대차'], meetingDate: day(-i), kind: '임시주총', firstSeen: now,
+    votes: ['찬성'], agenda: [{ no: '제1호', title: '이사 선임의 건', vote: '찬성' }], url: `https://fund.nps.or.kr/x${i}` }));
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '국민연금 의결권 행사', status: 'ok' }], npsVotes, decisions: [], prices: [], events: [] }) }), opts.env, {});
+  const k = (await call('kr_signals', { section: 'nps', limit: 2 }, opts)).text;
+  assert.match(k, /\[국민연금 의결권 행사[^\]]*\] 6건[\s\S]*… 남은 4건\(limit을 늘리거나 company로 좁히기\)/);
+  assert.doesNotMatch((await call('kr_signals', { section: 'nps', limit: 6 }, opts)).text, /… 남은 \d+건\(limit/);
+});
+
 test('나라장터 계약 표시(12-01 운영): 계약번호만 다른 같은 줄은 한 줄로, 계약일보다 한참 늦은 등록은 표시', async () => {
   const opts = PRIVATE();
   const env = opts.env;
