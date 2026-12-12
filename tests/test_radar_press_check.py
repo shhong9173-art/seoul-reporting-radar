@@ -457,6 +457,25 @@ class HeadlineRule(unittest.TestCase):
         r = self.one(item, [art("기아, 하반기 생산직 신입 500명 채용", "2026-10-28")])
         self.assertEqual(r["verdict"], "관련 보도 있음")
 
+    def test_us_ruling_story_must_say_us_in_headline_12_12(self):
+        # 12-12 운영: 美 열연 상계관세 연례재심 예비(포스코 3.68%→1.10%)가 국내 열연 반덤핑 기사(일본산 국내 조사)로 '관련 보도 있음'
+        item = {"tier": "B", "watch": "무역구제", "id": "fr:2026-25275", "date": "2026-10-27", "company": "포스코·현대제철",
+                "check": {"who": "포스코", "terms": ["관세", "판정"], "alts": {"관세": ["관세", "반덤핑", "상계관세", "덤핑"]},
+                          "must": ["열연"], "either": ["열연"], "where": ["美", "미국", "상무부", "국제무역위", "ITC", "미 정부"]}}
+        cand = rpc.candidates([item], now=NOW)[0]
+        self.assertEqual(cand["where"][:2], ["美", "미국"])
+        r = self.one(item, [art("파는 포스코 사는 동국씨엠....열연강판 반덤핑 셈법 갈렸다", "2026-10-28")])
+        self.assertEqual(r["verdict"], "미보도 후보")
+        self.assertIn("美·미국·상무부 없음 — 국내·다른 나라 조치 기사일 수 있음", r["evidence"][0]["why"])
+        r = self.one(item, [art("[포스코·현대제철] 美 상무부, 한국산 열연강판 반덤핑 관세 재심 착수", "2026-10-28")])
+        self.assertEqual(r["verdict"], "관련 보도 있음")
+        old = dict(item, check={k: v for k, v in item["check"].items() if k != "where"})
+        self.assertEqual(self.one(old, [art("파는 포스코 사는 동국씨엠....열연강판 반덤핑 셈법 갈렸다", "2026-10-28")])["verdict"], "관련 보도 있음")
+        # 나라 낱말은 판정 규칙 — 예전 기록(낱말 없음)과 다르면 다시 대조
+        rule = {"queries": rpc.ss.queries(cand), "must": cand["must"], "alts": cand["alts"]}
+        self.assertFalse(rpc.same_rule(rule, cand))
+        self.assertTrue(rpc.same_rule({**rule, "where": cand["where"]}, cand))
+
     def test_bill_story_must_name_the_sponsor(self):
         # 운영 10-31: 박덕흠 전기사업법 개정안이 박성훈 개정안 기사로 '관련 보도 있음'
         item = {"tier": "B", "watch": "국회 법안", "id": "bills:발의|전기사업법|2026-10-27", "date": "2026-10-27", "company": "전력·에너지",

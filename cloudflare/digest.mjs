@@ -333,7 +333,10 @@ export function insolvencyLine(e) {
 // 부처 보도자료 제목의 사건 낱말(12-06) — 기사 제목은 부처 이름보다 이 낱말을 쓴다
 // 미국 관보 결정문 목차의 흔치 않은 보조금 쟁점(11-27 경쟁지 [단독] '애들 보육비가 철강 보조금?…포스코·현대제철 직장어린이집까지 겨눈 美')
 const TRADE_SUBSIDY_ALT = ['보조금', '상계관세', '어린이집', '직장', '지원'];
-const frCheck = (h) => (h?.terms?.includes('보조금') ? { ...h, alts: { ...h.alts, 보조금: TRADE_SUBSIDY_ALT } } : h);
+// 미국 관보 판정의 보도 대조는 기사 제목에 미국을 뜻하는 말이 있어야 같은 건(where, 12-12): 美 열연 상계관세 연례재심 예비가
+// 국내 열연 반덤핑 기사(일본산 국내 조사 — 「파는 포스코 사는 동국씨엠…열연강판 반덤핑 셈법」)로 '관련 보도 있음'이 됐다
+export const US_WHERE = ['美', '미국', '상무부', '국제무역위', 'ITC', '미 정부'];
+const frCheck = (h) => (h ? { ...(h.terms?.includes('보조금') ? { ...h, alts: { ...h.alts, 보조금: TRADE_SUBSIDY_ALT } } : h), where: US_WHERE } : h);
 // 미국 관보 232조·해외 무역구제 목록 줄의 보도 대조(12-06): 품목 낱말이 사업보고서에 가장 많이 나온 출입처 + 품목(필수어) + '관세'(반덤핑·상계관세 포함)
 export const us232Check = (lp) => {
   const p = (lp?.products ?? []).map((x) => ({ label: x.label, top: (x.companies ?? []).filter((c) => c.status === 'found').sort((a, b) => b.hits - a.hits)[0] }))
