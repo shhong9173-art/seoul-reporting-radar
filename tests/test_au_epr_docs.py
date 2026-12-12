@@ -76,6 +76,21 @@ class Docs(unittest.TestCase):
         self.assertLessEqual(len(d.excerpts(long)["excerpts"][0]), d.EXCERPT_CHARS)
         self.assertEqual(d.excerpts("Nothing relevant here at all, only general remarks about procedure."), {"excerpts": [], "margins": [], "hits": 0})
 
+    def test_company_and_number_abbreviations_do_not_cut_sentences(self):
+        # 12-13 호주 706 종결 보고서·688 동국제강 의견서: 'CO. | Ltd 3 …', 'Co., Ltd. | (Dongkuk)', 'No. | 706'에서 대목이 두 동강 나던 것
+        text = ("TERMINATION REPORT NO 706 ALLEGED DUMPING OF ZINC COATED (GALVANISED) STEEL EXPORTED TO AUSTRALIA FROM THE REPUBLIC OF KOREA BY DONGKUK STEEL MILL CO. "
+                "Ltd 3 OFFICIAL PUBLIC RECORD 1 SUMMARY AND CONCLUSIONS. We are Dongkuk Steel Mill Co., Ltd. (Dongkuk), an exporter of the goods under consideration "
+                "from the Republic of Korea and an interested party to Investigation No. 688 under the Act. Mr. Kim of POSCO met the commission about Korean HRC. "
+                "BlueScope says the Korean market is distorted. The commission disagrees.")
+        got = d.sentences(text)
+        self.assertEqual(got[0], "TERMINATION REPORT NO 706 ALLEGED DUMPING OF ZINC COATED (GALVANISED) STEEL EXPORTED TO AUSTRALIA FROM THE REPUBLIC OF KOREA BY DONGKUK STEEL MILL CO. "
+                                 "Ltd 3 OFFICIAL PUBLIC RECORD 1 SUMMARY AND CONCLUSIONS.")
+        self.assertEqual(got[1], "We are Dongkuk Steel Mill Co., Ltd. (Dongkuk), an exporter of the goods under consideration from the Republic of Korea and an interested party to "
+                                 "Investigation No. 688 under the Act.")
+        self.assertEqual(got[2], "Mr. Kim of POSCO met the commission about Korean HRC.")
+        self.assertEqual(got[3], "BlueScope says the Korean market is distorted.")          # 보통 마침표에서는 그대로 끊는다
+        self.assertFalse(any(x.startswith(("Ltd", "(Dongkuk)", "688", "Kim")) or "\x00" in x for x in got))
+
     def test_read_files_stores_excerpts_clears_slots_and_alerts_only_for_documents_after_the_baseline(self):
         sec = section()
         p1, p2 = b64parts(PDF_BYTES, 2), b64parts(PDF_BYTES, 1)
