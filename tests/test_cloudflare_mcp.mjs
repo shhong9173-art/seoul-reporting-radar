@@ -10306,6 +10306,24 @@ test('공정위 심의안건(12-01): kr_signals section=ftc에 심의 예정 출
   assert.doesNotMatch(r, /2026경제0102/);   // 첫 실행 기준선
 });
 
+test('국내 월간 통계·타사 공시 속 출입처 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 도구·구역 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const at = '2026-12-11T07:30:00+09:00';
+  await post('kr-stats', { schema: 'kr_stats/v1', generatedAt: at, status: 'complete', checks: [{ source: 'ECOS', status: 'ok' }], events: [], series: [] });
+  await post('dart-counterparty', { schema: 'dart_counterparty/v1', generatedAt: at, checks: [{ source: 'OpenDART 공시검색(시장 전체 B·I)', status: 'ok', returned: 300 }], items: [], events: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('kr_stats', {}, now)).text, (await call('kr_signals', { section: 'counterparty' }, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'kr-stats.yml', '2026-12-10T22:30:00Z', 'success'), run(2, 'kr-stats.yml', '2026-12-11T22:30:00Z', 'failure'),
+    run(3, 'dart-counterparty.yml', '2026-12-10T22:30:00Z', 'success'), run(4, 'dart-counterparty.yml', '2026-12-11T04:50:00Z', 'failure'), run(5, 'dart-counterparty.yml', '2026-12-11T07:50:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [stats, cp] = await texts();
+  assert.match(stats, /^국내 월간 통계[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 07:30 KST\) — 아래는 12-11 07:30 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n질의 1\/1 정상/);
+  assert.match(cp, /\[타사 공시 속 출입처\(거래상대\) · DART 시장 전체 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-11 16:50 KST\)[^\n]*\n원천: OpenDART/);
+});
+
 test('kr_stats section=customs(12-01): 관세청 HS6 월별 계열은 US Census 칸이 아니라 따로', async () => {
   const opts = PRIVATE();
   const doc = { schema: 'kr_stats/v1', generatedAt: '2026-10-26T07:30:00+09:00', status: 'complete', checks: [{ source: '관세청 HS6 월별(저장소)', status: 'ok' }], events: [],
