@@ -10573,3 +10573,14 @@ test('EU 기업결합 1단계 심사 기한(12-07): 사전 신고 뒤 결정 전
   assert.doesNotMatch((await call('trade_remedies', { section: 'ahead' }, opts)).text, /1단계 심사 기한/);
   assert.doesNotMatch((await call('trade_remedies', { section: 'eu' }, opts)).text, /1단계 심사 기한/);
 });
+
+test('us state notice excerpt is clipped at a word edge, not mid-word (12-12 Port of South Louisiana)', async () => {
+  const { clipWords } = await import('../cloudflare/overseas.mjs');
+  const snip = '… Agreement to construct and lease facilities by and between the Port of South Louisiana and Hyundai -Posco Louisiana Steel, LLC 3) Exhibit C: Cooperative Endeavor Agreement by and among the Port, the State and the Parish …';
+  const n = snip.indexOf('the Port,') + 6;          // 글자 수로만 자르면 '… by and among the Po'
+  assert.match(snip.slice(0, n), /the Po$/);
+  const out = clipWords(snip, n);
+  assert.ok(out.length <= n + 2, out);
+  assert.match(out, /by and among the …$/);
+  assert.equal(clipWords('short text', 300), 'short text');
+});
