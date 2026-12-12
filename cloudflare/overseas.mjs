@@ -2110,7 +2110,7 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
     // 12-08: 시설마다 한 줄 — 법령별 요약(상세 보고서, 7일마다)과 상세 보고서 주소
     const cap = q ? 20 : 6;
     for (const c of flagged.slice(0, cap)) {
-      out.push(`   · ${c.company} ${c.facility}(${c.state}${c.city ? ` ${c.city}` : ''}) — ${flags(c).join('·')}`
+      out.push(`   · ${c.company} ${echoName(c.facility)}(${c.state}${c.city ? ` ${c.city}` : ''}) — ${flags(c).join('·')}`
         + `${c.lastPenalty ? ` · 최근 벌금일 ${c.lastPenalty}${c.penalties ? `(5년 합 $${Number(c.penalties).toLocaleString('en-US')})` : ''}` : ''}`
         + `${c.dfrLine ? ` · 법령별: ${String(c.dfrLine).slice(0, 300)}${c.dfrAt ? `(${String(c.dfrAt).slice(5, 10)} 읽음)` : ''}` : ''}${c.rid ? ` · 상세 https://echo.epa.gov/detailed-facility-report?fid=${c.rid}` : ''}`);
     }
@@ -3564,4 +3564,10 @@ export async function krStats(ctx, args) {
     ? '\n다음: 신호가 있으면 IR 엑셀 원본에서 같은 행·같은 달을 다시 본다 → news_check(회사+차명+감산·단종·생산 중단) → 회사에 생산·물량 계획 확인. 이유를 짐작해 쓰지 않는다.'
     : '\n다음: 신호가 있으면 원표(ECOS·KOSIS·Census)에서 같은 기준·기간으로 다시 뜬다 → news_check(품목·숫자) → 회사에 판가·가동·재고 대응 확인. 지수는 수준이 아니라 변화다.');
   return textResult(out.join('\n'));
+}
+
+// EPA ECHO 시설 이름 칸: 겹친 띄어쓰기와 깨진 줄표(' ? ')가 그대로 온다 — 12-12 화면 'MANDO AMERICA  CORPORATION ? G2'(원래 'MANDO AMERICA CORPORATION – G2'로 보임).
+// 띄어쓰기를 하나로, 양옆이 띄어진 물음표 하나는 줄표로만 바꾼다(이름에 붙은 물음표·다른 글자는 그대로).
+export function echoName(name) {
+  return String(name ?? '').replace(/\s+/g, ' ').replace(/ \? /g, ' - ').trim();
 }
