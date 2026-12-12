@@ -368,6 +368,17 @@ export function investeeSection(ctx, doc, q, onlyNew, limit) {
   return out;
 }
 
+// 12-12 운영: 인도 법인 11-24 공시·헝가리 한국타이어 11-26 점검 보고가 12-12에도 [신규]로 떴다 — 이벤트는 120일 보관이라
+// 이벤트 id만으로 [신규]를 붙이면 넉 달 내내 새것으로 보인다. [신규]·새 항목만 보기는 수집 기준 14일 안에 처음 잡힌 것만(영국 등기 '14일 안은 새 항목'과 같은 창)
+export const NEW_EVENT_DAYS = 14;
+export function freshEventIds(doc, key = (e) => e.id, days = NEW_EVENT_DAYS) {
+  const ref = Date.parse(doc?.generatedAt ?? '');
+  return new Set((doc?.events ?? []).filter((e) => {
+    const t = Date.parse(e?.detectedAt ?? '');
+    return !Number.isFinite(ref) || !Number.isFinite(t) || ref - t <= days * 86400000;
+  }).map(key));
+}
+
 // 유럽 공장 환경영향평가(eu_site_permit_watch.py, 12-07): 슬로바키아 질리나 지방청 EIA 게시 목록의 출입처 신청(기아·현대모비스 슬로바키아 공장).
 // 제목에 회사 이름이 없는 공고가 많아 수집기가 새 PDF 표의 신청인(Navrhovateľ)·사업 이름을 읽는다. 본문 언급(이웃 공장 등, C)은 include_routine으로.
 export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = null, all = false) {
@@ -377,7 +388,7 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   const head = '[해외 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록(기아·현대모비스 공장 부지) · 체코 환경영향평가 정보시스템(현대차·현대모비스·넥센타이어 등) · 헝가리 정부 기관 문서고(한국타이어 라찰마시) · 멕시코 환경부 환경영향평가 주간 관보(포스코·기아·현대모비스·현대제철 등 멕시코 법인)]';
   if (!doc) return [`\n${head} 아직 수집 전 — 미확인(화~토 07:00)`];
   if (doc.broken) return [`\n${head} 저장 결과 형식 오류 — 미확인`];
-  const newIds = new Set((doc.events ?? []).map((e) => e.notice ?? e.id));
+  const newIds = freshEventIds(doc, (e) => e.notice ?? e.id);
   const base = (doc.notices ?? []).filter((x) => (!onlyNew || newIds.has(x.id))
     && matches(q, x.company, x.name, x.title, x.proposer, x.place, x.subject, x.developer, x.code, (x.places ?? []).join(' '), x.country, x.summary, x.promovente));
   const rows = base.filter((x) => all || x.tier !== 'C');
@@ -459,7 +470,7 @@ export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   const head = '[해외 기업결합 심사 · 중국 지방 시장감독국 간이 사건 공시(베이징·산시 — 심사 전 10일 공고) · 중국 시장감독관리총국 무조건 승인 주간 목록 · 인도 경쟁위원회(CCI) 승인 보도자료 · 미국 FTC HSR 조기 종결(연방관보 월간)]';
   if (!doc) return [`\n${head} 아직 수집 전 — 미확인(평일 12:30·19:30·23:10)`];
   if (doc.broken) return [`\n${head} 저장 결과 형식 오류 — 미확인`];
-  const newIds = new Set((doc.events ?? []).map((e) => e.id));
+  const newIds = freshEventIds(doc);
   const base = (doc.notices ?? []).filter((x) => (!onlyNew || newIds.has(x.id)) && matches(q, x.company, x.title, x.authority, x.overview, x.country));
   const rows = base.filter((x) => all || x.tier !== 'C');
   const out = [`\n${head.slice(0, -1)} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt, 80, true) : ''}] 출입처 사건 ${rows.length}건`];
@@ -567,7 +578,7 @@ export function wonEok(won) {
 export function indiaSection(doc, q = '', onlyNew = false, limit = 20, routine = false, ctx = null) {
   if (!doc) return ['\n[인도 법인 공시 · 현대차 인도법인(NSE)] 아직 수집 전 — 미확인(평일 13:10·16:10·19:10·22:10)'];
   if (doc.broken) return ['\n[인도 법인 공시 · 현대차 인도법인(NSE)] 저장 결과 형식 오류 — 미확인'];
-  const newIds = new Set((doc.events ?? []).map((e) => e.id));
+  const newIds = freshEventIds(doc);
   const base = (doc.filings ?? []).filter((x) => (!onlyNew || newIds.has(x.id)) && matches(q, x.company, x.issuer, x.subject, x.desc, x.excerpt));
   const rows = base.filter((x) => routine || x.tier !== 'C');
   const c = (doc.checks ?? [])[0] ?? {};
@@ -2085,7 +2096,7 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
   if (!doc) return ['\n[미국 주 환경 허가·공고] 아직 수집 전 — 미확인'];
   if (doc.broken) return ['\n[미국 주 환경 허가·공고] 저장 결과 형식 오류 — 미확인'];
   const checks = (doc.checks ?? []).map((c) => `${c.source} ${c.status}${c.error ? `(${c.error})` : ''}`).join(' · ');
-  const newIds = new Set((doc.events ?? []).map((e) => e.id));
+  const newIds = freshEventIds(doc);
   const rows = (doc.notices ?? []).filter((x) => (!onlyNew || newIds.has(x.id)) && matches(q, x.company, x.facility, x.state, x.noticeType, x.reason));
   const out = [`\n[미국 주 환경 허가·공고 · 출입처 미국 공장 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt, 60, true) : ''}] ${rows.length}건 · 원천 ${checks}`];
   // 12-06: 막힌 원천(브라이언 카운티 — GitHub 실행기 403)은 원천 상태에 안 넣고 목록 첫 화면 응답만 남긴다
