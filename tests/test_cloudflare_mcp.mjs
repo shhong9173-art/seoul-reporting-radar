@@ -7934,6 +7934,10 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   const zinc = tariffRuleHint('재정경제부공고제2026-290호(「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」 제정안 입법예고)');
   assert.deepEqual([zinc.who, zinc.terms, zinc.names], ['아연도금냉연', ['반덤핑', '관세'], ['아연도금냉연', '아연도금 냉연', '아연 표면처리', '아연도금강판']]);
   assert.equal(tariffRuleHint('국토교통부공고제2026-1576호(제로에너지건축물 인증에 관한 규칙 일부개정령안 입법예고)'), undefined);
+  // 12-12: 낫표 없는 입법예고 제목 — 공고 번호가 검색 주어가 되면 안 된다
+  const plate = tariffRuleHint('재정경제부공고제2026-293호(중국산 인쇄제판용 평면 모양 사진플레이트에 대한 덤핑방지관세 부과에 관한 규칙 입법예고)');
+  assert.deepEqual([plate.who, plate.terms, plate.names], ['사진플레이트', ['반덤핑', '관세'], ['사진플레이트', '사진 플레이트', '인쇄제판용']]);
+  assert.equal(tariffRuleHint('재정경제부공고제2026-294호(중국산 봉강에 대한 덤핑방지관세 부과에 관한 규칙 입법예고)').who, '봉강');
   const tariff = { ...doc, lawRules: { ...doc.lawRules, items: [it('law:292327', '법령', 'B', '중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙',
     { org: '재정경제부', type: '재정경제부령', change: '제정', teams: ['공통'] })] } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(tariff) }), env, {})).status, 200);
