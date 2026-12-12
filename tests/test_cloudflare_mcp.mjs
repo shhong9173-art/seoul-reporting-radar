@@ -5970,6 +5970,17 @@ test('평일 네 번 도는 감시 오래됨(11-30): 타사 공시 속 출입처
   assert.match(await top('2026-11-30T19:00:00+09:00'), /- 타사 공시 속 출입처\(거래상대\): ⚠ \d+시간 전 결과/);
 });
 
+test('USTR 관보 고시: 앞부분이 같은 긴 제목은 같은 부분을 줄이고 나라 이름이 보이게 (12-12 301조 결정 7건)', async () => {
+  const { noticeTitle } = await import('../cloudflare/overseas.mjs');
+  const b = 'Notice of Determination and Request for Comments Concerning Proposed Action in the Section 301 Investigation of Acts, Policies, and Practices of ';
+  const ts = [`${b}Brazil Related to Structural Excess Capacity`, `${b}the Republic of Korea Related to Structural Excess Capacity in Industrial Sectors`,
+    'Technical Corrections to the Harmonized Tariff Schedule of the United States'];
+  assert.equal(noticeTitle(ts[0], ts), 'Notice of Determination and … in the Section 301 Investigation of Acts, Policies, and Practices of Brazil Related to Structural Excess Capacity');
+  assert.match(noticeTitle(ts[1], ts), /^Notice of Determination and … in the Section 301 Investigation of Acts, Policies, and Practices of the Republic of Korea Related to/);
+  assert.equal(noticeTitle(ts[2], ts), ts[2]);                                   // 짧은 제목은 그대로
+  assert.equal(noticeTitle(ts[1], [ts[1]]), `${ts[1].slice(0, 130)}…`);          // 같은 앞부분 고시가 없으면 예전처럼 130자
+});
+
 test('USTR 의견서 속 한국(ustr-comments): 새로 게시된 것만 radar_today B, 본문에 출입처 이름이면 문서 알림, us_comments 아래 구역', async () => {
   const opts = PRIVATE();
   const env = opts.env;

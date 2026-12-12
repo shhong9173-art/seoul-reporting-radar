@@ -95,6 +95,29 @@ export function ldaSection(doc, q = '', onlyNew = false, limit = 10, ctx = null)
   return out;
 }
 
+// 12-12: 같은 날 301조 결정 고시 7건이 「…Investigation of Acts, Policies, an」까지 똑같이 잘려 어느 나라 건인지 안 보이던 것 —
+// 다른 고시와 앞부분이 길게 같으면 그 같은 부분을 줄이고 다른 뒷부분을 보인다.
+export function noticeTitle(title, titles = [], max = 130) {
+  const t = String(title ?? '').replace(/\s+/g, ' ').trim();
+  let common = 0;
+  for (const o of titles) {
+    const u = String(o ?? '').replace(/\s+/g, ' ').trim();
+    if (u === t) continue;
+    let i = 0;
+    while (i < t.length && t[i] === u[i]) i += 1;
+    common = Math.max(common, i);
+  }
+  if (t.length <= max || common < 60) return t.length > max ? `${t.slice(0, max)}…` : t;
+  // keep the opening words and the words just before the split (e.g. 'Section 301 Investigation … Practices of'), drop the middle
+  const cut = t.lastIndexOf(' ', common) > 40 ? t.lastIndexOf(' ', common) + 1 : common;
+  const head = t.slice(0, t.indexOf(' ', 25) > 0 ? t.indexOf(' ', 25) : 25);
+  const lead = t.indexOf(' ', Math.max(head.length, cut - 70));
+  const bridge = lead > 0 && lead < cut ? t.slice(lead + 1, cut) : '';
+  const rest = t.slice(cut);
+  const room = max + 40 - head.length - bridge.length;
+  return `${head} … ${bridge}${rest.length > room ? `${rest.slice(0, room)}…` : rest}`;
+}
+
 // USTR 의견서 속 한국·출입 업종(ustr-comments feed, 11-15 기자 "선배가 USTR에서도 단독 나온다는데"): 다른 단체·기업이 USTR에 낸 의견서의
 // 첨부 본문에서 한국 + 출입 업종(자동차·철강·화학·전력기기) 대목. 위 목록(출입처가 직접 낸 의견서)이 일부러 빼던 쪽이다.
 async function ustrSection(ctx, q, onlyNew, limit) {
@@ -127,8 +150,9 @@ async function ustrSection(ctx, q, onlyNew, limit) {
   const notices = (doc.notices ?? []).filter((n) => matches(q, n.title, n.docket));
   if (notices.length) {
     out.push(`[USTR 관보 고시 · 최근 ${doc.lookbackDays ?? 45}일] ${notices.length}건 — 의견 마감이 지나면 의견서가 한꺼번에 공개된다`);
-    for (const n of notices.slice(0, q ? 20 : 8)) {
-      out.push(`- ${n.date} · ${String(n.title).slice(0, 130)}${n.docket ? ` · ${n.docket}` : ''}${n.closes ? ` · 의견 마감 ${n.closes}` : ''}${n.korea ? ' · 한국 언급' : ''}${(n.sectors ?? []).length ? ` · ${n.sectors.join('·')}` : ''}\n   ${n.url ?? ''}`);
+    const shown = notices.slice(0, q ? 20 : 8);
+    for (const n of shown) {
+      out.push(`- ${n.date} · ${noticeTitle(n.title, shown.map((o) => o.title))}${n.docket ? ` · ${n.docket}` : ''}${n.closes ? ` · 의견 마감 ${n.closes}` : ''}${n.korea ? ' · 한국 언급' : ''}${(n.sectors ?? []).length ? ` · ${n.sectors.join('·')}` : ''}\n   ${n.url ?? ''}`);
     }
   }
   out.push('   검증 상태: 공개 의견서 첨부 본문(자동 발췌). 낸 쪽의 주장이고 수치는 그쪽 계산이다 — 원문 PDF의 쪽·문단, 한국 통계(customs_trade), 정부·회사 입장을 확인. news_check로 보도 대조');
