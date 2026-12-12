@@ -603,7 +603,8 @@ def schedule_quote(text):
     out = []
     for sent in re.split(r"(?<=[.;])\s+(?=[A-Z(])", part):
         if re.search(r"\b(?:\d+|nine|seven|eight|twelve|thirteen|fourteen|fifteen) months?\b|\b(?:4|four|3|three) weeks\b|\b200 days", sent, re.I) and 30 <= len(sent) <= 900:
-            sent = sent.strip()
+            # 12-12: 문장 끝에 다음 절 번호가 붙어 나왔다("… shall not exceed 200 days. 9.", "… Official Journal of the European Union . 7.")
+            sent = re.sub(r"(?<=\.)\s+\d{1,2}\.$", "", sent.strip())
             out.append(sent[:420] + (" …" if len(sent) > 420 else ""))
         if len(out) >= 3:
             break

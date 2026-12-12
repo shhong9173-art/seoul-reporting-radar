@@ -9816,7 +9816,7 @@ test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기�
         steps: [{ date: '2026-10-23', kind: '수입 등록', number: '2026/2345', step: 'registration' }],
         deadlines: [{ key: 'pre', label: '잠정 관세 사전 공개(보통 시점 — 잠정 관세 4주 전 당사자에게)', date: '2027-03-26', basis: '기본규정 제19a조(4주)·제7조 1항(보통 7개월)' },
           { key: 'prov', label: '잠정 관세 보통 시한(7개월)', date: '2027-04-23', basis: '기본규정 제7조 1항' }],
-        schedule: ['In accordance with Article 7(1) of the basic Regulation, provisional duties may be imposed normally not later than 7 months'] },
+        schedule: ['In accordance with Article 7(1) of the basic Regulation, provisional duties may be imposed normally not later than 7 months', 'The investigation will be concluded within 14 months. 9.'] },
       { id: 'euproc:x1', celex: '52026XC01111', date: '2026-05-20', product: 'stainless steel cold-rolled flat products', type: 'ad', typeKo: '반덤핑 조사', korea: true, beat: true, stage: 'open', title: 't', url: `${eurl}52026XC01111`,
         steps: [], deadlines: [{ key: 'prov', label: '잠정 관세 보통 시한(7개월)', date: '2026-12-20', basis: '기본규정 제7조 1항' }] },
       { id: 'euproc:x2', celex: '52026XC02222', date: '2026-05-21', product: 'cellulose ethers', type: 'ad', typeKo: '반덤핑 조사', korea: true, beat: false, stage: 'open', title: 't', url: `${eurl}52026XC02222`,
@@ -9888,6 +9888,7 @@ test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기�
   assert.match(t, /- 2026-03-27 개시 · 세이프가드 조사 · grain-oriented [^\n]* · 제목에 나라 없음\(세이프가드\) · 잠정 조치 나옴 · 지난 단계 2026-09-18 세이프가드 잠정 조치 2026\/2133 · 다음 시한 2026-12-27/);
   assert.match(t, /- 2026-10-30 개시 · 세이프가드 조사 · new hybrid vehicles[^\n]* · 진행\(잠정 조치 전\) · 다음 시한 2027-07-30/);
   assert.match(t, /\[EU 진행 사건 — [^\n]*\] 6건\n- 2026-09-23 개시 · 반덤핑 조사 · Polyvinyl chloride \(PVC\) · 진행\(잠정 관세 전\) · 지난 단계 2026-10-23 수입 등록 2026\/2345 · 다음 시한 2027-03-26 잠정 관세 사전 공개[^\n]*\n   개시 공고의 일정 문장: "In accordance with Article 7\(1\)/);
+  assert.match(t, / \/ "The investigation will be concluded within 14 months\."\n/);  // 12-12: 저장된 끝의 다음 절 번호(' 9.')는 뗀다
   assert.match(t, /- 2025-10-17 개시 · 종료재심 · heavyweight thermal paper \(출입 업종 품목 아님\) · 끝남\(최근 60일\) · 지난 단계 2026-10-19 확정 관세 연장\(종료재심 결과\) 2026\/2311\n/);
   assert.match((await call('trade_remedies', { section: 'ahead', company: 'hybrid' }, opts)).text, /\[날짜순\] 0건/);   // 기본 90일 — 하이브리드 시한(2027-07-30)은 밖
 });
