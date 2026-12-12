@@ -215,7 +215,9 @@ def settle_reappearances(events):
     for e in events:  # 다시 나온 공장 문장: '처음 잡힘' 설명은 맞지 않고, 주생산품 반복은 한 번만(여러 번 돌아도 같은 결과)
         if e.get("kind") == "목록에 다시 나옴":
             text = str(e.get("text") or "").replace(OLD_REG_NOTE, "")
-            e["text"] = re.sub(r"주생산품 (.*?) · 등록", lambda m: f"주생산품 {dedupe_list(m.group(1))} · 등록", text, count=1)
+            text = re.sub(r"주생산품 (.*?) · 등록", lambda m: f"주생산품 {dedupe_list(m.group(1))} · 등록", text, count=1)
+            # 12-12: 주소 칸이 빈 공장은 ' ·  · '로 저장됐다(HMG Energy Park Anseong 11-24 '현대자동차(주) ·  · 주생산품')
+            e["text"] = re.sub(r" · \s* · 주생산품", " · 주소 미기재 · 주생산품", text, count=1)
     return events
 
 
@@ -353,7 +355,7 @@ def factories(cfg, key, now, previous, *, get=None, sleep=time.sleep, deadline=N
                 fresh_reg = bool(f.get("registeredOn")) and f["registeredOn"] >= recent_from
                 tier = "A" if fresh_reg or not f.get("registeredOn") else "B"
                 events.append({"id": f"{fid}:new", "kind": "새 공장", "company": f["company"], "factoryId": fid, "name": f["cmpnyNm"],
-                               "text": f"{f['cmpnyNm']} · {f['rnAdres']} · 주생산품 {dedupe_list(f['mainProductCn']) or '미기재'} · 등록 {f.get('registeredOn') or '미기재'}"
+                               "text": f"{f['cmpnyNm']} · {(f.get('rnAdres') or '').strip() or '주소 미기재'} · 주생산품 {dedupe_list(f['mainProductCn']) or '미기재'} · 등록 {f.get('registeredOn') or '미기재'}"
                                        + ("" if tier == "A" else OLD_REG_NOTE),
                                "registeredOn": f.get("registeredOn"), "tier": lower(tier) if f["company"].endswith("(관련)") else tier,
                                "detectedAt": stamp})
