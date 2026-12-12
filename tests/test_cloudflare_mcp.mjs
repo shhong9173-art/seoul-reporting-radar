@@ -10436,6 +10436,16 @@ test('미국 로비 공개(LDA, 12-07): 출입처 새 등록(LD-1)은 A(회사+�
   assert.doesNotMatch((await call('scoop_desk', { alerts: true, hours: 240 }, opts)).text, /알림 직전 네이버/);   // 키가 없으면 적지 않는다
 });
 
+test('연간 로비 금액: 다른 회사와 함께 맡긴 신고 몫을 밝힘 (12-12 율촌 → LG에너지솔루션·한화솔루션)', async () => {
+  const { ldaTotals } = await import('../cloudflare/overseas.mjs');
+  const doc = { totalsAt: '2026-12-07T05:40:00+09:00', totals: { 2026: { 한화솔루션: { total: 1160000, quarters: { Q1: 330000, Q2: 490000, Q3: 340000 }, joint: { Q2: 150000, Q3: 100000 },
+    clients: ['HANWHA Q CELLS AMERICA INC.', 'YULCHON, LLC (FOR LG ENERGY SOLUTION, LTD. AND HANWHA SOLUTIONS CORP.)'], filings: 18 },
+    포스코: { total: 1015350, quarters: { Q1: 338450, Q2: 338450, Q3: 338450 }, clients: ['POSCO'], filings: 9 } } } };
+  const t = ldaTotals(doc).join('\n');
+  assert.match(t, /- 한화솔루션 2026년 Q1·Q2·Q3 \$1,160,000\(Q1 \$330,000 · Q2 \$490,000 · Q3 \$340,000\) · 이 중 \$250,000는 다른 회사와 함께 맡긴 신고\(회사별로 못 나눔\) · 2025년/);
+  assert.doesNotMatch(t.split('\n').find((l) => l.startsWith('- 포스코')), /함께 맡긴/);
+});
+
 test('EU 관보 빠른 목록(12-07): 출판청 적재 알림 상태를 머리줄에 — 정상이면 "그 뒤는 빠른 목록으로 봄", 실패면 출판청 목록만', async () => {
   const opts = PRIVATE();
   const now = new Date(NOW.getTime() - 3600000).toISOString();
