@@ -649,6 +649,28 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.from_clue({**clue, "note": None})["numbers"], [])
         self.assertEqual(s.from_clue({**clue, "source": "DART"})["title"], "SK이노베이션 · 해외판매")
 
+    def test_stake_filing_clue_is_searched_by_holder_and_stake_12_12(self):
+        # 12-12 운영: '영풍 · 대량보유(5%) · 영풍개발 +0.13%p'가 회사 이름을 지운 '개발'로 "영풍 개발"을 찾았다
+        base = {"id": "a47ece68528d3173", "team": "철강·비철", "published": "2026-12-03", "source": "DART 지분공시",
+                "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261203000018", "companies": ["영풍"], "tier": "공개 원자료 추적"}
+        c = s.from_clue({**base, "title": "영풍 · 대량보유(5%) · 영풍개발 +0.13%p"})
+        self.assertEqual((c["terms"], c["must"], c["since"], s.queries(c)), (["영풍개발", "지분"], ["영풍개발"], "2026-12-03",
+                                                                          ["영풍 영풍개발", "영풍 영풍개발 지분"]))
+        insider = s.from_clue({**base, "title": "영풍 · 임원·주요주주 · 장세환(10%이상주주) +1.47%p"})
+        self.assertEqual(insider["terms"], ["장세환", "지분"])
+        self.assertEqual(s.from_clue({**base, "companies": ["현대모비스"], "title": "현대모비스 · 대량보유(5%) · 기아 +0.33%p"})["terms"], ["기아", "지분"])
+        self.assertEqual(s.from_clue({**base, "companies": ["현대차"], "title": "현대차 · 대량보유(5%) · 국민연금공단 -1.02%p"})["alts"]["국민연금공단"],
+                         ["국민연금공단", "국민연금"])
+        # 보고자가 그 회사 자신이면 지금처럼 제목 낱말
+        self.assertNotEqual(s.from_clue({**base, "title": "영풍 · 대량보유(5%) · 영풍 +0.10%p"}).get("must"), ["영풍"])
+        ch = lambda *items: channels([{"title": t, "text": d, "date": "2026-12-03", "url": f"https://n/{i}"}
+                                      for i, (t, d) in enumerate(items)])
+        now = dt.datetime(2026, 12, 12, 8, 0, tzinfo=KST)
+        self.assertEqual(s.judge(c, ch(("영풍개발 등, 영풍 지분 56.42%로 확대", "경영권 영향 목적")), now=now)[0], "관련 보도 있음")
+        # 회사 이름과 '개발'만 겹친 다른 기사는 근거가 아니다
+        self.assertEqual(s.judge(c, ch(("영풍, 석포제련소 신기술 개발 착수", "환경 개선")), now=now)[0], "미보도 후보")
+        self.assertEqual(s.judge(insider, ch(("주요주주 장세환, 영풍 주식 보유 증가", "")), now=now)[0], "관련 보도 있음")
+
     def test_domestic_recall_is_searched_by_model_strictly(self):
         # 10-31 운영 단서(clues.json 384a5fb21a248f1e) + 공지 줄(scoop.json details)
         clue = {"id": "384a5fb21a248f1e", "team": "자동차", "published": "2026-10-30", "source": "자동차리콜센터(국토교통부·자동차안전연구원)",
