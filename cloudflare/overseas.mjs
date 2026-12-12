@@ -969,8 +969,11 @@ export function jpSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
       + `${list.length > 1 ? ` · 지난 공고 ${list.slice(1, 4).map((e) => `${e.date} ${e.kind}`).join(' / ')}` : ''}`);
     out.push(`   「${String(x.title).slice(0, 150)}」`);
     const det = list.map((e) => e.detail ?? {});
+    // 12-12: 확정 관세 결정·조사 종료 공고가 조사 기간 공고보다 뒤면 조사는 끝났다 — 지난 조사 끝 날짜(비스페놀A 2027-02-19)를 그대로 두면 아직 조사 중으로 읽힌다
+    const untilAt = list.find((e) => e.detail?.until);
+    const closed = untilAt && list.find((e) => ['확정 관세 결정', '조사 종료(관세 안 매김)'].includes(e.kind) && String(e.date) >= String(untilAt.date));
     const facts = [det.find((d) => d.rates)?.rates && `세율 ${det.find((d) => d.rates).rates}(보도자료 본문)`, det.find((d) => d.dutyTo)?.dutyTo && `관세 부과 ${det.find((d) => d.dutyTo).dutyTo}까지`,
-      det.find((d) => d.until)?.until && `조사 기간 ${det.find((d) => d.until).until}까지`, det.find((d) => d.applicants)?.applicants && `신청 ${det.find((d) => d.applicants).applicants}`,
+      untilAt && !closed && `조사 기간 ${untilAt.detail.until}까지`, det.find((d) => d.applicants)?.applicants && `신청 ${det.find((d) => d.applicants).applicants}`,
       ...jpNamed(det)].filter(Boolean);
     if (facts.length) out.push(`   ${facts.join(' · ')}`);
     if (!x.detail?.read) out.push(`   상세 쪽 아직 못 읽음${x.detail?.error ? `(${x.detail.error})` : ''}`);
