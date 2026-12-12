@@ -1420,6 +1420,29 @@ test('trade_remedies shows quota exhaustion, named US notices and listing change
   assert.ok((await call('trade_remedies', {}, PRIVATE())).isError);
 });
 
+test('trade_remedies us (12-12): a notice dated after today says it is not published yet (사전 공개본 열연 상계관세 12-14)', async () => {
+  const env = PRIVATE().env;
+  const day = (n) => new Date(NOW.getTime() + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10);  // NOW = 10-26 09:00 KST
+  const doc = { schema: 'trade_remedy/v1', generatedAt: new Date().toISOString(), baselineSince: '2026-10-26T21:33:00+09:00', quarter: '2026-10-01', rules: [],
+    checks: [{ source: '미국 관보', status: 'ok', returned: 2 }], quotas: [], pages: [], events: [],
+    federalRegister: [
+      { id: 'fr:2026-25275', date: day(2), stage: '예비 판정', pi: true, title: 'Certain Hot-Rolled Steel Flat Products from the Republic of Korea: Preliminary Results',
+        url: 'https://www.federalregister.gov/public-inspection/2026-25275/x', named: [{ company: '포스코', mentions: 9, lines: ['POSCO'] }] },
+      { id: 'fr:2026-25113', date: day(-2), stage: '예비 판정', title: 'Certain Cold-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results',
+        url: 'https://www.federalregister.gov/d/2026-25113', named: [{ company: '현대제철', mentions: 2, lines: ['Hyundai Steel Company'] }] }] };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const r = await call('trade_remedies', { section: 'us' }, { path: `/mcp/${TOKEN}`, env });
+  assert.ok(r.text.includes(`${day(2)} (게재 예정 — 사전 공개본으로 이미 공개) · 예비 판정 · Certain Hot-Rolled`), r.text);
+  assert.ok(r.text.includes(`${day(-2)} · 예비 판정 · Certain Cold-Rolled`), r.text);
+  const { frAheadNote } = await import('../cloudflare/overseas.mjs');
+  const now = Date.parse('2026-12-12T13:00:00Z');  // 한국 12-12 22:00
+  assert.equal(frAheadNote({ date: '2026-12-14' }, now), ' (게재 예정 — 게재 전 공개)');
+  assert.equal(frAheadNote({ date: '2026-12-12', pi: true }, now), '');
+  assert.equal(frAheadNote({ date: '2026-12-13', pi: true }, Date.parse('2026-12-12T16:00:00Z')), '');  // 한국은 이미 12-13
+  assert.equal(frAheadNote({}, now), '');
+});
+
 test('trade_remedies and radar_today drop rows re-caught only because the list renumbered (DGTR 10-28·10-31)', async () => {
   const env = PRIVATE().env;
   const t = (h) => new Date(Date.now() - h * 3600000).toISOString();

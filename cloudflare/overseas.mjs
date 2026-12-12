@@ -1342,6 +1342,13 @@ export function cittSection(citt, events, q = '', limit = 8, showAll = false, fr
   return out;
 }
 
+// 12-12: 미국 관보 줄의 날짜는 게재일이다 — 사전 공개본(게재 전 영업일 08:45 미 동부)은 게재일이 오늘 뒤라 trade_remedies에 '2026-12-14 · 예비 판정'처럼
+// 앞날 날짜만 보였다(radar_today는 '게재 예정'을 붙인다). 오늘(한국) 뒤 날짜면 게재 전이라고 밝힌다 — 공개는 이미 됐고 기사 시점은 지금이다.
+export function frAheadNote(x, nowMs) {
+  const todayK = new Date(nowMs + 9 * 3600000).toISOString().slice(0, 10);
+  return String(x?.date ?? '') > todayK ? ` (게재 예정 — ${x.pi ? '사전 공개본으로 이미 공개' : '게재 전 공개'})` : '';
+}
+
 export async function tradeRemedies(ctx, args) {
   const doc = await readFeed(ctx, 'trade-remedy');
   if (!doc) return missing('무역구제 감시(해외·국내 무역위원회)', '평일 07:40');
@@ -1399,7 +1406,7 @@ export async function tradeRemedies(ctx, args) {
       + `${fr.some((x) => x.thirdCountry) ? ` · 그중 다른 나라산 사건(출입처 해외 법인) ${fr.filter((x) => x.thirdCountry).length}건` : ''}`
       + `${t3 ? ` · 출입처 이름 질의 ${t3.error ? `실패(${t3.error})` : `${t3.returned ?? 0}건 중 새 후보 ${t3.candidates ?? 0}`}` : ''}`);
     for (const x of sorted.slice(0, limit)) {
-      out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.date} · ${x.stage}${x.section337 ? ' · 337조' : ''}${x.thirdCountry ? ' · 다른 나라산(본문에 출입처 해외 법인 — 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님)' : ''} · ${x.title}`);
+      out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.date}${frAheadNote(x, ctx.now.getTime())} · ${x.stage}${x.section337 ? ' · 337조' : ''}${x.thirdCountry ? ' · 다른 나라산(본문에 출입처 해외 법인 — 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님)' : ''} · ${x.title}`);
       if (x.itcOutcome?.korea) out.push(`   ITC ${x.itcOutcome.phase} 판정: ${itcText(x.itcOutcome)} — 원문 "${itcQuote(x.itcOutcome.quote, 220)}"`);
       if (x.rateChange?.length) out.push(`   세율 크게 바뀜: ${rateChangeText(x)}`);
       if (x.rateTable) out.push(`   세율${rateText(x).replace(/^ · /, ' — ')}`);
