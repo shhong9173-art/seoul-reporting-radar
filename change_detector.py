@@ -52,13 +52,26 @@ if not isinstance(hist,dict): hist={'snapshots':[]}
 old=hist.get('snapshots') or []
 recent_items=[x for x in items if now-dt(x)<=timedelta(hours=24)]
 cur=summarize(items)
-prev_snap=old[-1].get('metrics',{}) if old else {}
+# 2026-12-12 운영: 수집 건수가 회차마다 488↔561처럼 출렁이면 직전 회차 하나와만 비교해 빠졌다 돌아온 기사가
+# '변화'로 잡혔다(18:56 11건·19:35 8건 — 고려아연 delta 70은 두 회차 전 74건이 돌아온 것). 최근 회차들의
+# 최대 건수·숫자 합집합을 기준으로 삼아, 그 안에 없던 증가·숫자만 변화로 센다. 숫자는 같은 기업·분류의 다른 신호
+# 묶음에 이미 있었으면 새 숫자가 아니다(19:35 현대차 '8.5조원'은 '기술·상용화' 묶음에 계속 있었다).
+BASELINE_SNAPSHOTS=6
+recent_snaps=[s.get('metrics',{}) for s in old[-BASELINE_SNAPSHOTS:]]
+def baseline(name):
+    rows=[m.get(name,{}) for m in recent_snaps]
+    count=max([int(r.get('count',0) or 0) for r in rows] or [0])
+    numbers=set()
+    head='|'.join(name.split('|')[:2])+'|'
+    for m in recent_snaps:
+        for other,r in m.items():
+            if other.startswith(head): numbers.update(r.get('numbers',[]) or [])
+    return count,numbers
 changes=[]
 for k,z in cur.items():
-    prev=prev_snap.get('|'.join([k[0],k[1],','.join(k[2])]),{})
-    old_count=int(prev.get('count',0) or 0)
+    old_count,old_numbers=baseline('|'.join([k[0],k[1],','.join(k[2])]))
     delta=z['count']-old_count
-    new_numbers=[n for n in z['numbers'] if n not in set(prev.get('numbers',[]))]
+    new_numbers=[n for n in z['numbers'] if n not in old_numbers]
     if delta>=2 or new_numbers:
         changes.append({
           'company':k[0], 'category':k[1], 'signals':list(k[2]),
