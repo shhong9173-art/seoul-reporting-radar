@@ -4360,6 +4360,27 @@ test('미국 관보 일몰 재심 끝(12-08): Continuation은 B(같은 품목 �
   assert.deepEqual([chk?.who, chk?.terms], ['세아제강', ['반덤핑', '연장']]);
 });
 
+test('미국 ITC 판정 고시(12-12): 판정을 못 읽었으면 제목 속 revocation으로 \'명령 철폐\'(A)라 적지 않고 결과 미확인 B — 단조 관이음쇠', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-11T23:45:00+09:00';
+  const itc = { id: 'fr:2026-25398', date: '2026-12-14', stage: '기타', pi: true, koreaInTitle: true, beatProduct: true, named: [], agency: 'International Trade Commission',
+    url: 'https://www.federalregister.gov/public-inspection/2026-25398/x', firstSeen: at, itcOutcome: { phase: null, korea: null, quote: '', dissent: [] },
+    title: 'Forged Steel Fittings from India and South Korea; Determinations On the basis of the record1 developed in the subject five-year reviews, the United States International Trade Commission (\u201cCommission\u201d) determines, pursuant to the Tariff Act of 1930 (\u201cthe Act\u201d), that revocation of the countervailing duty order on forged steel fittings from India and the antidumping duty orders on forged steel fittin' };
+  const put = (rows) => worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: at, checks: [], quotas: [], events: [], federalRegister: rows }) }), opts.env, {});
+  await put([itc]);
+  const now = new Date('2026-12-12T05:00:00Z');
+  let rt = (await call('radar_today', { hours: 24 }, { ...opts, now })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  assert.doesNotMatch(rt, /명령 철폐/);
+  assert.match(sec('B'), /미국 ITC\(게재 예정 12-14 · 사전 공개본\) 판정 고시: Forged Steel Fittings from India and South Korea; Determinations — 한국산 결과는 자동으로 못 읽음/);
+  // 판정을 읽었으면 예전처럼 ITC 판정 줄(일몰 유지 B)
+  await put([{ ...itc, itcOutcome: { phase: '일몰 재심', korea: '긍정', quote: 'revocation … would be likely to lead to continuation', dissent: [], v: 2 } }]);
+  rt = (await call('radar_today', { hours: 24 }, { ...opts, now })).text;
+  assert.doesNotMatch(rt, /명령 철폐|자동으로 못 읽음/);
+  assert.match(sec('B'), /미국 ITC\(게재 예정 12-14 · 사전 공개본\) 일몰 재심 판정/);
+});
+
 test('미국 관보 판정 보도 대조(12-07): 세율 표에 직접 줄이 있는 회사(개별 조사)를 비선정 회사보다 먼저 — 유정용 강관 예비', async () => {
   const opts = PRIVATE();
   const at = '2026-12-07T23:37:00+09:00';

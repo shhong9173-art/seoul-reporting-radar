@@ -1425,7 +1425,19 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     }
     // 12-08: 상무부 일몰 재심 끝 공고 — 「Welded Line Pipe from the Republic of Korea and … Türkiye: Continuation of Antidumping Duty Orders」(12-08 게재 예정)가
     // 출입처 이름이 없어 C '미국 관보 기타'였다. 명령 계속(5년 더)은 B, 철폐는 A. 이름은 같은 품목 상무부 고시의 출입처를 빌린다(ITC 판정과 같은 방식)
-    const sunsetEnd = /Continuation of (?:the )?(?:Antidumping|Countervailing)(?: Duty)? Orders?|Revocation of (?:the )?(?:Antidumping|Countervailing)(?: Duty)? Orders?/i.exec(String(x.title ?? ''));
+    // 12-12: ITC 판정 고시(「Forged Steel Fittings from India and South Korea; Determinations」)는 상무부 공고가 아니다 — 사전 공개본 제목에 붙은 본문의
+    // 'revocation of the countervailing duty order … would be likely …'만 보고 '한국산 상계관세 명령 철폐'(A)로 적었다. 판정을 못 읽은 ITC 고시는 결과 미확인 B로 둔다
+    const itcNotice = /International Trade Commission/.test(x.agency ?? '') || /;\s*Determinations?\b/i.test(String(x.title ?? ''));
+    if (itcNotice && x.itcOutcome && !itc?.korea && x.koreaInTitle && x.beatProduct) {
+      const who = (x.named ?? []).map((n) => n.company);
+      const borrowed = who.length ? who : byProduct.get(productOf(x.title)) ?? [];
+      const head = String(x.title ?? '').split(/(?<=;\s*Determinations?)\b/i)[0];
+      push('B', W['trade-remedy'], { kind: '미국 ITC 피해 판정', ruling: true, id: x.id, date: x.date, company: borrowed.join('·') || '한국산',
+        fact: `미국 ITC${aheadOf(x)} 판정 고시: ${head} — 한국산 결과는 자동으로 못 읽음(유지·철폐는 원문 판정 문단 확인)${borrowed.length && !who.length ? ` · 같은 품목 상무부 고시의 출입처: ${borrowed.join('·')}` : ''}`,
+        url: x.url });
+      continue;
+    }
+    const sunsetEnd = itcNotice ? null : /Continuation of (?:the )?(?:Antidumping|Countervailing)(?: Duty)? Orders?|Revocation of (?:the )?(?:Antidumping|Countervailing)(?: Duty)? Orders?/i.exec(String(x.title ?? ''));
     if (sunsetEnd && x.koreaInTitle && x.beatProduct && !(x.named ?? []).length) {
       const revoke = /Revocation/i.test(sunsetEnd[0]);
       const duty = /Countervailing/i.test(sunsetEnd[0]) ? '상계관세' : '반덤핑';

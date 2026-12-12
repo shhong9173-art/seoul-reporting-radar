@@ -1620,6 +1620,33 @@ class ItcDeterminations(unittest.TestCase):
         self.assertIsNone(w.itc_outcome("no determination here"))
         self.assertTrue(w.BEAT_PRODUCTS.search("Oil Country Tubular Goods"))
 
+    def test_public_inspection_curly_quotes_and_head_12_12(self):
+        # 사전 공개본 2026-25398(12-11 제출): 둥근 따옴표에 각주가 숫자로 붙는다. AGENCY 줄 없이 본문이 바로 온다
+        pi = ("BILLING CODE 7020-02-P\nINTERNATIONAL TRADE COMMISSION\n[Investigation Nos. 701-TA-631 and 731-TA-1463-1464 (Review)]\n"
+              "Forged Steel Fittings from India and South Korea; Determinations\n"
+              "On the basis of the record1 developed in the subject five-year reviews, the United States International Trade\n"
+              "Commission (\u201cCommission\u201d) determines, pursuant to the Tariff Act of 1930 (\u201cthe Act\u201d), that revocation of the\n"
+              "countervailing duty order on forged steel fittings from India and the antidumping duty orders on forged steel fittings\n"
+              "from India and South Korea would be likely to lead to continuation or recurrence of material injury to an industry in\n"
+              "the United States within a reasonably foreseeable time.\nBackground\nThe Commission instituted these reviews\n")
+        self.assertEqual(w.pi_head(w.text_lines(pi)), ("Forged Steel Fittings from India and South Korea; Determinations", []))
+        o = w.itc_outcome(w.text_lines(pi))
+        self.assertEqual((o["phase"], o["korea"], o["v"]), ("일몰 재심", "긍정", w.ITC_RULES))
+
+    def test_itc_outcome_from_old_rules_is_read_again_12_12(self):
+        fr = {"results": [{"title": "Oil Country Tubular Goods From India, South Korea, Turkey, Ukraine, and Vietnam; Determinations",
+                           "publication_date": "2026-12-10", "html_url": "https://www.federalregister.gov/d/2026-19879", "document_number": "2026-19879",
+                           "agencies": [{"name": "International Trade Commission"}], "raw_text_url": "https://www.federalregister.gov/full_text/2026-19879.txt"}]}
+        reads = []
+
+        def get(url, params=None, headers=None, timeout=None):
+            reads.append(url)
+            return R(body=fr) if url == w.FR_API else R(text=OCTG_ITC)
+        old = {"id": "fr:2026-19879", "named": [], "memoTopics": [], "schedule": {"v": w.SCHED_RULES, "items": []},
+               "itcOutcome": {"phase": None, "korea": None, "quote": "", "dissent": []}}   # 예전 규칙으로 못 읽고 남은 판정
+        rows, _, read = w.federal_register(NOW, {"federalRegister": [old]}, get=get, sleep=lambda s: None)
+        self.assertEqual((rows[0]["itcOutcome"]["korea"], read), ("긍정", 1))
+
     def test_itc_body_read_once_and_cached(self):
         fr = {"results": [{"title": "Oil Country Tubular Goods From India, South Korea, Turkey, Ukraine, and Vietnam; Determinations",
                            "publication_date": "2026-09-29", "html_url": "https://www.federalregister.gov/d/2026-19879", "document_number": "2026-19879",

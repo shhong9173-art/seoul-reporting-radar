@@ -809,10 +809,16 @@ NEG = re.compile(r"would not be likely|not materially injured|is not threatened|
 POS = re.compile(r"would be likely to lead|is materially injured|threatened with material injury|reasonable indication that an industry", re.I)
 
 
+ITC_RULES = 2   # 판정 읽는 규칙을 바꾸면 올린다 — 저장된 판정을 다시 읽는다(v2: 사전 공개본의 둥근 따옴표 “Commission”)
+
+
 def itc_outcome(text, title=""):
     """{'phase': 일몰 재심|예비|최종, 'korea': 긍정|부정|섞임|None, 'quote': 첫 판정 문장, 'dissent': 한국 관련 반대표 각주}.
     None when the notice has no 'determines' paragraph."""
     flat = re.sub(r"\s+", " ", text or "")
+    # 12-12: 사전 공개본 본문은 둥근 따옴표(“Commission”)라 판정 문단을 못 찾았다 — 「Forged Steel Fittings from India and South Korea;
+    # Determinations」(2026-25398)가 결과 없이 남아 화면이 제목 속 'revocation of the countervailing duty order'만 보고 '한국산 상계관세 명령 철폐'로 적었다
+    flat = flat.replace("\u201c", "``").replace("\u201d", "''").replace("\u2018", "`").replace("\u2019", "'")
     m = re.search(r"(?:Commission|Commission'')\)?\s*(?:\(``Commission''\))?\s*determines?,?\s.*?(?=\\\d+\\\s*-{5,}|-{20,}|Background\b|$)", flat)
     if not m:
         return None
@@ -832,7 +838,7 @@ def itc_outcome(text, title=""):
     korea = None if not verdicts else verdicts.pop() if len(verdicts) == 1 else "섞임"
     dissent = [d.strip()[:200] for d in re.findall(r"Commissioner[^.]{0,120}voted in the (?:negative|affirmative)[^.]{0,200}\.", flat)
                if KOREA.search(d)]
-    return {"phase": phase, "korea": korea, "quote": body.strip()[:400], "dissent": dissent[:2]}
+    return {"phase": phase, "korea": korea, "quote": body.strip()[:400], "dissent": dissent[:2], "v": ITC_RULES}
 
 
 # 관보 사전 공개본(public inspection, 11-15): 게재 전 영업일 08:45(미 동부 — 한국 22:45, 여름 21:45)에 공개된다. 문서 API도 다음 호 문서를
@@ -851,7 +857,8 @@ def pi_head(lines):
         if re.fullmatch(r"\[[^\]]{3,200}\]", line):
             title = []
             for nxt in rows[i + 1:i + 9]:
-                if re.match(r"(?:AGENCY|ACTION|SUMMARY)\s*:", nxt):
+                # 12-12: ITC 판정 고시는 AGENCY 줄 없이 'On the basis of the record …' 본문이 바로 온다 — 제목에 본문이 붙지 않게 멈춘다
+                if re.match(r"(?:AGENCY|ACTION|SUMMARY)\s*:|On the basis of\b", nxt):
                     break
                 title.append(nxt)
             text = re.sub(r"\s+", " ", " ".join(title)).strip()
@@ -1049,7 +1056,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         if old.get("pi") and not x.get("pi"):
             old = {}   # 사전 공개본으로 읽어 둔 줄이 게재됐다 — 게재본 글자로 다시 읽는다(표 꼴이 다르다). 처음 본 때는 run()이 이어 준다
         for k in ("named", "memoTopics", "memoNamed", "memoUnusual", "rateTable", "prior", "itcOutcome", "correction", "namedVia", "schedule"):
-            if k in old:
+            if k in old and not (k == "itcOutcome" and (old[k] or {}).get("v") != ITC_RULES):   # 예전 규칙으로 읽은 판정은 다시 읽는다
                 row[k] = old[k]
         if row.get("memoTopics"):
             row["memoNamed"], row["memoUnusual"] = topic_flags(row["memoTopics"])   # 규칙을 바꾸면 저장된 목차에도 다시 적용(본문 다시 안 읽음)
@@ -1095,7 +1102,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 if results:
                     row["rateTable"] = rate_table(lines, title) or {"kind": duty_kind(title), "rates": {}, "othersRate": None, "rows": 0, "v": RATE_RULES}
                 if itc_vote:
-                    row["itcOutcome"] = itc_outcome(lines, title) or {"phase": None, "korea": None, "quote": "", "dissent": []}
+                    row["itcOutcome"] = itc_outcome(lines, title) or {"phase": None, "korea": None, "quote": "", "dissent": [], "v": ITC_RULES}
                 if results and CORRECTION.search(title) and not row["rateTable"].get("rates"):
                     fixes, quote = correction_rates(lines)
                     row["correction"] = {"fixes": [[n, v] for n, v in fixes], "quote": quote} if fixes else {}
@@ -1137,7 +1144,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
             throttled = throttled or err == "HTTP 429"
             block_seen += [1] if err == FR_BLOCK_ERR else []
             if body is not None:
-                row["itcOutcome"] = itc_outcome(text_lines(body), title) or {"phase": None, "korea": None, "quote": "", "dissent": []}
+                row["itcOutcome"] = itc_outcome(text_lines(body), title) or {"phase": None, "korea": None, "quote": "", "dissent": [], "v": ITC_RULES}
         changed = rate_change(row)
         if changed:
             row["rateChange"] = [{"company": c, "rate": a, "before": b} for c, a, b in changed]
