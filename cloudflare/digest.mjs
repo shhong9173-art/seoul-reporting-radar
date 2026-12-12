@@ -15,7 +15,7 @@ import { peerLines } from './radar_tools.mjs';
 import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
 import { foreignAhead } from './ahead.mjs';
 import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
-import { basisNote, classLabel, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
+import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
 import { STACK_STALE_MS, attachmentOutline, beatBizMap, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
@@ -2465,14 +2465,14 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   }
 
   // Weekly feed: a new filing stays on the digest for 7 days from first sighting (or until judged).
-  for (const f of docs.trademarks?.filings ?? []) {
-    if (!f.isNew) continue;
-    const at = f.addedClassesAt ?? f.firstSeen;
-    if (!all && !(Date.parse(at) >= Math.min(cut, now - 7 * 86400000))) continue;
+  // 12-12: 글자 없는 도형 상표는 trademarks 도구처럼 같은 회사·같은 날·이어진 출원번호를 한 줄로(22시 화면: 현대위아 11-27 도형 상표
+  // 상품류 6개가 C 6줄 — 4020260259561~563·581~583)
+  const tmNew = (docs.trademarks?.filings ?? []).filter((f) => f.isNew && (all || Date.parse(f.addedClassesAt ?? f.firstSeen) >= Math.min(cut, now - 7 * 86400000)));
+  for (const f of foldFigurative(tmNew)) {
     const classes = (f.classes ?? []).map(classLabel).join(', ');
     push(f.tier === 'B' ? 'B' : 'C', W.trademarks, { kind: f.titleNew ? '상표 새 이름' : '상표 출원', id: f.id, date: f.applicationDate, company: f.company,
       fact: `상표 출원 「${f.title}」 ${classes}${f.addedClassesAt ? ' — 같은 이름 상품류 추가' : ''}${f.titleNew ? ' — 감시 시작 이후 처음 보는 이름' : ''} (출원 ${f.applicationDate}, 출원번호 ${(f.applicationNumbers ?? [])[0] ?? '?'}${(f.applicationNumbers ?? []).length > 1 ? ` 외 ${f.applicationNumbers.length - 1}` : ''})`,
-      check: hint(f.company, ['상표', f.title]) });
+      check: hint(f.company, ['상표', String(f.title).startsWith(FIGURE) ? FIGURE : f.title]) });
   }
   // 유럽 상표 출원(EUIPO, 같은 주 1회 실행의 'eu' 칸): 처음 보는 이름+업종 핵심 상품류 B, 그 밖의 새 출원 C.
   // 같은 회사·같은 이름·같은 출원일은 한 줄(trademarks 도구와 같은 groupSameName) — 11-22 화면: 'Genesis Magma'·'Hyundai Essential Parts'·'Essential by Hyundai'가

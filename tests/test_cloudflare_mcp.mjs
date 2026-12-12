@@ -3270,6 +3270,23 @@ test('kr_stats shows KAIDA ranks, price and production series with signals, and 
   assert.deepEqual(dueAt(new Date('2026-10-26T22:30:00Z')), ['kr-stats.yml']);  // Tue 07:30 KST
 });
 
+test('상표(12-12): radar_today도 글자 없는 도형 상표를 같은 회사·같은 날·이어진 출원번호끼리 한 줄로', async () => {
+  const opts = PRIVATE();
+  const fig = (num, cls) => ({ id: `tm:현대위아:#${num}:20261127`, company: '현대위아', related: false, title: '(문자 없는 도형 상표)', applicationDate: '2026-11-27',
+    applicationNumbers: [String(num)], newNumbers: [String(num)], classes: [cls], coreClasses: [], statuses: ['출원'], agent: '대리인', applicants: '현대위아 주식회사',
+    isNew: true, titleNew: false, tier: 'C', firstSeen: '2026-12-07T07:10:00+09:00' });
+  const doc = { schema: 'trademarks/v1', generatedAt: '2026-12-07T07:10:00+09:00', status: 'complete', window: { from: '2026-09-08', to: '2026-12-07' }, baselineSince: '2026-10-01T07:10:00+09:00',
+    checks: [{ source: '상표 현대위아', status: 'ok', rawTotal: 6, kept: 6 }], fresh: [], seen: {}, titles: {}, rules: [],
+    filings: [fig(4020260259582, '09'), fig(4020260259562, '39'), fig(4020260259581, '07'), fig(4020260259563, '42'), fig(4020260259561, '37'), fig(4020260259583, '12'), fig(4020260259599, '35')] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('radar_today', { include_minor: true, limit: 30, hours: 168 }, { ...opts, now: new Date('2026-12-12T22:13:00+09:00') })).text;
+  const lines = r.split('\n').filter((l) => /상표 출원 「\(문자 없는 도형 상표\)/.test(l));
+  assert.equal(lines.length, 3);   // 561~563 · 581~583 · 599(홀로)
+  assert.match(r, /상표 출원 「\(문자 없는 도형 상표\) · 같은 날 이어진 출원번호 3건 — 같은 도형일 수 있음\(견본 이미지 확인\)」 37류\(건설·수리\), 39류\(운송·물류\), 42류\(과학기술·SW 서비스\) \(출원 2026-11-27, 출원번호 4020260259561 외 2\)/);
+  assert.match(r, /「\(문자 없는 도형 상표\) · 같은 날 이어진 출원번호 3건[^」]*」 07류\(기계·엔진\), 09류\(전기·전자·SW\), 12류\(차량·부품\) \(출원 2026-11-27, 출원번호 4020260259581 외 2\)/);
+  assert.match(r, /상표 출원 「\(문자 없는 도형 상표\)」 35류[^\n]*출원번호 4020260259599\)/);
+});
+
 test('radar_today folds three or more same-release monthly-stat C lines into one row; B lines, other families and pairs stay apart', async () => {
   // 11-23 72시간 화면: 생산자물가 2026-10 '전년 대비 큰 변동'(C)이 품목마다 한 줄씩 15줄 — 같은 발표는 한 줄, 품목마다 신호 한 토막
   const opts = PRIVATE();
