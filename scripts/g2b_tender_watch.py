@@ -97,7 +97,11 @@ def parse_result(payload):
 def _term(t):
  if re.fullmatch(r"[A-Za-z]+",t):return re.compile(rf"(?<![A-Za-z]){t}(?![A-Za-z])")
  # 11-27: '2026년 황전선변 소규모 산사태 복구사업'(순천 황전면 선변)의 '전선'이 전력망으로 잡혔다 — 지명 앞 글자 '황'도 막는다
- if t=="전선":return re.compile(r"(?<![경수배충황])전선(?!관)")
+ # 12-12 운영: 화천군 '마을 조성사업 한전선로 세대 인입공사'의 '한전+선로'도 전력망으로 잡혔다 — '한' 앞은 막되 회사명 '대한전선'은 둔다
+ if t=="전선":return re.compile(r"(?<![경수배충황])(?<!(?<!대)한)전선(?!관)")
+ # 12-12 운영: 한전KDN '원전사업처 휴게공간 바닥 타일…'·'원전사업처 북카페 환경개선공사'가 부서 이름 속 '원전'만으로 조달 칸 취재 단서에 올라갔다 —
+ # 부서·조직 이름(원전사업처·원전사업본부·원전사업단·원전사업실)은 원전 사업 공고가 아니다. 다른 낱말(변압기 등)이 함께 맞으면 그대로
+ if t=="원전":return re.compile(r"원전(?!사업(?:처|본부|단|실))")
  return re.compile(re.escape(t))
 TECH_RX={name:[_term(t) for t in terms] for name,terms in TECH.items()}
 def tags(title):
