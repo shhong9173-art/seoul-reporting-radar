@@ -1017,6 +1017,34 @@ class BondCommission(unittest.TestCase):
         self.assertFalse([e for e in doc["events"] if e["id"].startswith("lasbc:")])   # 09-17 안건(60일 전 회의)은 목록에만
         self.assertTrue([x for x in doc["notices"] if x["id"] == "lasbc:S26-027:2026-09-17"])
 
+    def test_list_server_error_or_connect_failure_is_retried_once_12_12(self):
+        # 12-12 20:48 실행: 행정청 게시판 HTTP 503 한 번으로 '일부 실패' — 5xx·연결 실패는 20초 쉬고 한 번 더, 4xx는 그대로
+        def flaky(first, host):
+            get, calls = fake({"pa1026-1"})
+            hit = []
+
+            def g(url, headers=None, timeout=None, params=None):
+                if host in url and not hit and "MeetingNotices/" not in url and "usrfiles" not in url:
+                    hit.append(url)
+                    calls.append(url)
+                    if isinstance(first, int):
+                        return R(first)
+                    raise type(first, (Exception,), {})("x")
+                return get(url, headers=headers, timeout=timeout, params=params)
+            return g, calls
+        for first, host in ((503, "doa.louisiana.gov"), ("ConnectionError", "doa.louisiana.gov"), (502, "treasury.la.gov")):
+            g, calls = flaky(first, host)
+            naps = []
+            doc = w.run(NOW, None, get=g, sleep=naps.append)
+            c = [x for x in doc["checks"] if x["source"] == "루이지애나 채권위원회 안건"][0]
+            self.assertEqual(c["status"], "ok", (first, host, c))
+            self.assertEqual(len([u for u in calls if host in u and "MeetingNotices/" not in u and "usrfiles" not in u]), 2)
+            self.assertIn(20, naps)
+        g, calls = flaky(403, "doa.louisiana.gov")
+        c = [x for x in w.run(NOW, None, get=g, sleep=lambda s: None)["checks"] if x["source"] == "루이지애나 채권위원회 안건"][0]
+        self.assertEqual((c["status"], c["error"]), ("partial", "행정청 게시판:HTTP 403"))   # 4xx는 다시 묻지 않는다
+        self.assertEqual(len([u for u in calls if "doa.louisiana.gov" in u and "MeetingNotices/" not in u]), 1)
+
     def test_list_failures_are_unconfirmed(self):
         get, _ = fake({"pa1026-1"}, fail=("doa.louisiana.gov", "treasury.la.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
