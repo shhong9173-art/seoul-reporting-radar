@@ -3067,7 +3067,7 @@ async function execCheckSection(ctx, q, limit) {
         x.ceoSurname ? `의결서 피심인 대표이사 칸 '${x.ceoSurname}'(성·글자 수 같음)` : null].filter(Boolean).join(' — ');
       const career = c.source === '명단' ? `사업보고서 임원 명단 「${c.org ?? ''} ${c.role ?? ''} ${c.start}~${c.end}${c.since ? `, 재직 ${c.since}~` : ''}」${x.beforeTenure ? ' 취임 전 제재' : ''}` : `경력 「${c.org ?? ''} ${c.role ?? ''} ${c.start ?? '?'}~${c.end ?? '?'}」`;
       const absent = (c.rosterAbsent ?? []).length ? ` · 그 회사 연말 등기임원 명단(${c.rosterAbsent.join('·')})에 없음 — 미등기였거나 다른 시기` : '';
-      if (x.count) out.push(`   공식 제재(C): ${x.agency} ${x.org} 제재 ${x.count}건(${x.first}~${x.last}) · ${career} 재임 기간 미확인${absent} — 기간이 겹치는 것만 의미 있음${x.url ? ` · ${x.url}` : ''}`);
+      if (x.count) out.push(`   공식 제재(C): ${x.agency} ${x.org} 제재 ${x.count}건(${x.last && x.last !== x.first ? `${x.first}~${x.last}` : x.first}) · ${career} 재임 기간 미확인${absent} — 기간이 겹치는 것만 의미 있음${x.url ? ` · ${x.url}` : ''}`);
       else out.push(`   공식 제재${x.strong ? '' : '(C)'}: ${x.agency} ${x.date} ${x.org}${act ? ` — ${act}` : ''}${x.violation ? ` · 위반 기간 ${x.violation}${x.violationOutside ? '(재임 기간 밖)' : ''}` : ''}${x.detail ? ` · 공개안 못 읽음(${x.detail})` : ''} · ${career} ${x.timing === 'overlap' ? '기간 겹침' : '시점 미확인'}${x.url ? ` · ${x.url}` : ''}`);
       if (!x.count && x.ceoText) out.push(`     제재대상사실 최고 경영자 언급(공개안엔 이름 없음 — 그 사람이라는 근거 아님): 「${String(x.ceoText).slice(0, 160)}」`);
     }
@@ -3083,7 +3083,7 @@ async function execCheckSection(ctx, q, limit) {
     for (const p of cf.slice(0, limit)) {
       out.push(`- ${(p.flags ?? []).some((f) => f.tier === 'A') ? 'A' : (p.flags ?? []).length ? 'B' : 'C'} · ${p.company} · ${p.name}${p.birth ? ` ${p.birth}년생` : ''} ${p.reg} 후보 · ${p.report}`);
       for (const f of p.flags ?? []) out.push(`   ${f.kind}: ${f.text}`);
-      for (const x of (p.sanctions ?? []).filter((x) => !x.strong).slice(0, 2)) out.push(`   공식 제재(C): ${x.agency} ${x.count ? `${x.org} 제재 ${x.count}건(${x.first}~${x.last})` : `${x.date} ${x.org}`}`);
+      for (const x of (p.sanctions ?? []).filter((x) => !x.strong).slice(0, 2)) out.push(`   공식 제재(C): ${x.agency} ${x.count ? `${x.org} 제재 ${x.count}건(${x.last && x.last !== x.first ? `${x.first}~${x.last}` : x.first})` : `${x.date} ${x.org}`}`);
       if (p.url) out.push(`   원문: ${p.url}`);
     }
   }
