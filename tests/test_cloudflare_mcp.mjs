@@ -10573,3 +10573,22 @@ test('EU 기업결합 1단계 심사 기한(12-07): 사전 신고 뒤 결정 전
   assert.doesNotMatch((await call('trade_remedies', { section: 'ahead' }, opts)).text, /1단계 심사 기한/);
   assert.doesNotMatch((await call('trade_remedies', { section: 'eu' }, opts)).text, /1단계 심사 기한/);
 });
+
+test('해외 구역 [신규](12-12 운영): 이벤트를 120일 보관해도 [신규]·새 항목만 보기는 수집 기준 14일 안에 처음 잡힌 것만', async () => {
+  const { freshEventIds, indiaSection } = await import('../cloudflare/overseas.mjs');
+  const gen = '2026-12-12T13:10:00+09:00';
+  const f = (id, published) => ({ id, company: '현대차(인도 법인)', issuer: 'Hyundai Motor India Limited', subject: 'Press Release', desc: `desc ${id}`, tier: 'B', published, url: `https://nsearchives.nseindia.com/corporate/${id}` });
+  const doc = { schema: 'india_filings/v1', generatedAt: gen, status: 'complete', checks: [{ status: 'ok' }],
+    filings: [f('nse:new.pdf', '2026-12-09T19:10:00+09:00'), f('nse:old.pdf', '2026-11-24T15:57:00+09:00')],
+    events: [{ id: 'nse:new.pdf', tier: 'B', detectedAt: '2026-12-09T19:10:05+09:00' }, { id: 'nse:old.pdf', tier: 'B', detectedAt: '2026-11-24T16:10:05+09:00' }] };
+  assert.deepEqual([...freshEventIds(doc)], ['nse:new.pdf']);
+  const t = indiaSection(doc).join('\n');
+  assert.match(t, /- \[신규\] B · 2026-12-09 19:10 KST/);
+  assert.match(t, /\n- B · 2026-11-24 15:57 KST/);   // 18일 전 처음 잡힌 줄은 [신규] 없이
+  assert.doesNotMatch(indiaSection(doc, '', true).join('\n'), /2026-11-24/);   // 새 항목만 보기도 14일 안만
+  // 날짜를 못 읽는 이벤트는 예전처럼 새것으로 둔다(놓치는 쪽보다 낫다)
+  assert.deepEqual([...freshEventIds({ generatedAt: gen, events: [{ id: 'x' }] })], ['x']);
+  assert.deepEqual([...freshEventIds({ events: [{ id: 'y', detectedAt: '2026-01-01T00:00:00+09:00' }] })], ['y']);
+  // 체코 이벤트는 공고 id(notice)로 잇는다
+  assert.deepEqual([...freshEventIds({ generatedAt: gen, events: [{ id: 'cz:1:ev', notice: 'cz:1', detectedAt: '2026-12-01T07:00:00+09:00' }] }, (e) => e.notice ?? e.id)], ['cz:1']);
+});
