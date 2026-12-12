@@ -2288,6 +2288,18 @@ test('같은 사업장 참고(C) 굴뚝 멈춤·가동중지 전환·해제 줄�
   assert.match(c, /오씨아이 주식회사 군산공장: 멈췄던 배출구/);
 });
 
+test('앞으로 14일 해외 무역구제 시한(12-13): 출입처 이름이 없으면 나라를 두 번 적지 않는다 — 이름이 있으면 나라·기관 그대로', () => {
+  const now = Date.parse('2026-12-12T16:16:00Z');
+  const ahead = [
+    { date: '2026-12-22', approx: true, country: '대만', agency: '재정부·경제부', src: 'tw', beat: true, who: [], whoNote: '', what: '반덤핑 관세 부과(또는 부과 안 함) 고시 예상 창', title: '冷軋扁軋非方向性電磁鋼品(전기강판 · 냉연) — 한국산 반덤핑', url: 'https://web.customs.gov.tw/x' },
+    { date: '2026-12-14', country: '캐나다', agency: 'CBSA', src: 'ca', beat: true, who: ['세아제강'], whoNote: '시행 중 조치 한국 수출자 표', what: '행정재심 결론 예정', title: 'Carbon and alloy steel line pipe 2', url: 'https://www.cbsa-asfc.gc.ca/x' },
+  ];
+  const t = calendarLines(calendarRows(null, null, now, '', null, null, ahead)).join('\n');
+  assert.match(t, /- 12-22\(화\) · 해외 무역구제 시한 · 대만 · 재정부·경제부 · 반덤핑 관세 부과/);
+  assert.doesNotMatch(t, /· 대만 · 대만 /);
+  assert.match(t, /- 12-14\(월\) · 해외 무역구제 시한 · 세아제강 · 캐나다 CBSA · 행정재심 결론 예정/);
+});
+
 test('같은 사업장 참고(C) 배출허용기준 초과 줄이 셋 이상이면 배출구·물질별 횟수·최대값으로 한 줄(11-23 세아창원특수강 193번 NOx)', async () => {
   const opts = PRIVATE();
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
@@ -9904,7 +9916,7 @@ test('radar_today 앞으로 14일(12-08): 출입 업종 품목 해외 무역구�
       p('52026XC02502', 'cold-rolled flat steel products', true, '2027-01-30')], historyAt: at }) }), opts.env, {});
   const rt = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-07T16:30:00Z') })).text;
   const cal = rt.split('[앞으로 14일 · 출입처 일정')[1]?.split('\n[')[0] ?? '';
-  assert.match(cal, /- 12-15\(화\) · 해외 무역구제 시한 · EU · EU 집행위 · 반덤핑 조사 잠정 관세 보통 시한\(7개월\) · hot-rolled flat steel products\(개시 2026-05-15\) · 제목에 한국 · 규정상 시한·누리집 표기 — 발표 예정일 아님 · https:\/\/eur-lex/);
+  assert.match(cal, /- 12-15\(화\) · 해외 무역구제 시한 · EU · 집행위 · 반덤핑 조사 잠정 관세 보통 시한\(7개월\) · hot-rolled flat steel products\(개시 2026-05-15\) · 제목에 한국 · 규정상 시한·누리집 표기 — 발표 예정일 아님 · https:\/\/eur-lex/);
   assert.doesNotMatch(cal, /cellulose ethers|cold-rolled flat/);                  // 업종 밖 품목·14일 밖
   assert.match(cal, /달력 자료 없음\(첫 수집 전이거나 읽기 실패\) — 일정이 없다는 뜻이 아니라 미확인\(기일·창립·공시 일정\) · 노동위·노조·미국 공공기관 회의·해외 무역구제 시한만/);   // 달력이 없어도 따로 모은 줄은 보인다
 });
