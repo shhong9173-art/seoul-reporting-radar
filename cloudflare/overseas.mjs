@@ -3547,6 +3547,7 @@ export async function krStats(ctx, args) {
     if (sig.length) {
       out.push(`   최신 달 신호 ${sig.length}건(A 먼저):`);
       for (const x of sig.slice(0, limit)) out.push(`   - ${x.tier} · ${x.signal}: ${x.text}`);
+      if (sig.length > limit) out.push(`   … 남은 ${sig.length - limit}건(company로 모델·공장 좁히기)`);
     } else out.push('   최신 달 신호 없음(급감·끊김·급증·첫 판매 조건에 든 계열 없음)');
     if (q || !onlySignals) {
       const rows = (cs.series ?? []).filter((x) => matches(q, x.label, x.scope, x.maker === 'hmc' ? '현대차' : '기아'));
