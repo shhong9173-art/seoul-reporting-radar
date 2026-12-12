@@ -376,6 +376,16 @@ test('radar_today: 실적 업종 비교 후보는 최근 72시간 안에 처음 
   assert.ok(r.indexOf('[업종 비교') < r.indexOf('[A · '));
 });
 
+test('신용등급 회사별 최신 칸 남은 곳 수(12-13)', () => {
+  const latest = Object.fromEntries([1, 2, 3, 4].map((n) => [`회사${n}`, { 회사채: { 한신평: 'AA' } }]));
+  const v = { generatedAt: '2026-12-12T11:48:00Z', filings: [], latest };
+  const t = ratingLines(v, { limit: 3 }).join('\n');
+  assert.match(t, /회사3 — [^\n]*\n… 남은 1곳\(company로 좁히거나 limit을 늘려 보기\)/);
+  assert.doesNotMatch(t, /회사4 — /);
+  assert.doesNotMatch(ratingLines(v, { limit: 4 }).join('\n'), /… 남은 \d+곳\(company로/);
+  assert.doesNotMatch(ratingLines(v, { q: '회사2', limit: 3 }).join('\n'), /… 남은 \d+곳\(company로/);
+});
+
 test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로 14일 — 고정 일정·공시 일정·노동위 회의, 5·10단위, 못 읽은 공시', async () => {
   // NOW = 2026-10-26 09:00 KST(월)
   const cal = { schema: 'beat_calendar/v1', generatedAt: '2026-10-26T07:20:00+09:00', status: 'complete',

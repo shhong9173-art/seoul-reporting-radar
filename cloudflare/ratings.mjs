@@ -69,6 +69,9 @@ export function ratingLines(v, { q = '', limit = 40 } = {}) {
     const f = read.find((x) => x.company === company && !x.guaranteed);
     out.push(`${company} — ${grades(r)}${f ? ` · ${f.filed}${series(f)} 신고서${f.change && f.change !== 'first' ? `(${LABEL[f.change] ?? f.change})` : ''}` : ''}`);
   }
+  // 12-13 운영: limit(8)곳만 보이고 나머지 회사는 말없이 빠졌다
+  const latestAll = Object.keys(v.latest ?? {}).filter((c) => has(q, c)).length;
+  if (latestAll > shown) out.push(`… 남은 ${latestAll - shown}곳(company로 좁히거나 limit을 늘려 보기)`);
   const g = read.filter((f) => f.guaranteed);
   if (g.length) out.push(`지급보증 사채(비교 안 함): ${g.slice(0, 6).map((f) => `${f.company}${series(f)} ${grades(f.ratings)}`).join(' / ')}`);
   const left = fs.filter((f) => !Object.keys(f.ratings ?? {}).length);
