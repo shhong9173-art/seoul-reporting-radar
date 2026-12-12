@@ -353,6 +353,32 @@ class Views(unittest.TestCase):
         self.assertIsNone(v.load_press_history(root))
         self.assertEqual(v.CoverageIndex(None, None).check({"companies": ["현대차"], "title": "x"})["status"], "index_unavailable")
 
+    def test_health_reads_the_result_word_and_flags_failed_runs_12_12(self):
+        # 12-12 radar_health: '자동차 뉴스 수집: source_requests_completed'처럼 내부 낱말이 그대로 나왔고, 일부 질의 실패와
+        # DART 실행 실패(executionResult — status는 늘 'dart_official_source_execution_health')는 ⚠가 안 붙었다
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        fresh = NOW.isoformat(timespec="seconds")
+        write(tmp.name, "digests/auto_news_feed_health_latest.json", {"generatedAt": fresh, "status": "incomplete_queries_or_provider_errors"})
+        write(tmp.name, "digests/dart_beat_run_health_latest.json", {"generatedAt": fresh, "status": "dart_official_source_execution_health",
+                                                                    "executionResult": "failed_or_skipped_last_execution_old_data_preserved"})
+        write(tmp.name, "digests/press_coverage_index_latest.json", {"generatedAt": fresh, "status": "observed_domestic_press_index_not_complete_coverage"})
+        rows = {r["source"]: r for r in v.build_health(Path(tmp.name), NOW)["items"]}
+        self.assertTrue(rows["자동차 뉴스 수집"]["problem"])
+        self.assertEqual(rows["자동차 뉴스 수집"]["status"], "일부 질의 실패·누락")
+        self.assertTrue(rows["DART 출입처 공시"]["problem"])
+        self.assertEqual(rows["DART 출입처 공시"]["status"], "마지막 실행 실패·건너뜀 — 예전 자료 그대로")
+        self.assertEqual(rows["DART 출입처 공시"]["statusCode"], "failed_or_skipped_last_execution_old_data_preserved")
+        self.assertFalse(rows["기보도 뉴스 색인"]["problem"])
+        self.assertEqual(rows["기보도 뉴스 색인"]["status"], "정상(전수 색인 아님)")
+        write(tmp.name, "digests/auto_news_feed_health_latest.json", {"generatedAt": fresh, "status": "source_requests_completed"})
+        write(tmp.name, "digests/dart_beat_run_health_latest.json", {"generatedAt": fresh, "status": "dart_official_source_execution_health",
+                                                                    "executionResult": "official_list_published"})
+        rows = {r["source"]: r for r in v.build_health(Path(tmp.name), NOW)["items"]}
+        self.assertEqual((rows["자동차 뉴스 수집"]["status"], rows["자동차 뉴스 수집"]["problem"]), ("정상(질의 모두 응답)", False))
+        self.assertEqual((rows["DART 출입처 공시"]["status"], rows["DART 출입처 공시"]["problem"]), ("정상(공시 목록 발행)", False))
+
     def test_publish_files_near_size_limit_are_flagged(self):
         # 11-24: 1년 기보도 색인이 12MiB 발행 상한을 넘어 Auto Desk가 19회 연속 실패 — 80%부터 미리 알린다
         tmp = tempfile.TemporaryDirectory()
