@@ -6748,8 +6748,12 @@ test('타사 공시 속 출입처(dart-counterparty): radar_today A·대조 낱�
   assert.match(k.text, /SGC E&C 「\[기재정정\]단일판매ㆍ공급계약체결\(자율공시\)」 → OCI · 공급계약 상대\n   원문 발췌: 「계약상대 OCI TOKUYAMA SEMICONDUCTOR MATERIALS Sdn\. Bhd\.」 · 금액 128,764,176,527원\([^)]+\)\n   정정: 계약금액 총액 1,014억→1,288억\(\+26\.9%\) · 큰 변경: 계약금액 총액 \+27%\n   원문: /);
   assert.match(k.text, /같은 그룹 계열사 공시 1건 접음 — include_mentions=true/);
   assert.match(k.text, /   회사 이름 미기록 「제목 미기록」\(2026-10-26 · 창에서 빠질 때까지 파일 없음\) https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=20261026900998/);
-  assert.match(k.text, /   케스피온 「\[첨부정정\]주요사항보고서\(유형자산양도결정\)」\(2026-10-26 · 첨부만 고친 정정 — 본문은 원 공시\) https:/);   // 11-30
-  assert.match(k.text, /원문을 못 읽은 공시 3건\(DART 원문 API가 여러 실행 '파일 없음' — 거래상대를 못 봄, 미확인 · 제목만, 필요하면 원문 직접\):\n   어떤부품 「단일판매ㆍ공급계약체결」\(2026-10-26\) https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=20261026900999/);
+  // 12-12: 첨부만 고친 정정은 맨 아래 한 줄로 접고 진짜 못 읽은 공시만 센다 — 회사로 좁히면 주소까지(11-30 줄)
+  assert.match(k.text, /첨부만 고친 정정 1건은 본문 파일이 없어 제목만\(본문은 원 공시 — 원 공시에 출입처가 있었으면 그때 잡힘\): 케스피온\(10-26\) — 주소는 company로 좁히기/);
+  assert.doesNotMatch(k.text, /   케스피온 「/);
+  assert.match((await call('kr_signals', { section: 'counterparty', company: '케스피온' }, opts)).text,
+    /원문을 못 읽은 공시 1건[^\n]*\n   케스피온 「\[첨부정정\]주요사항보고서\(유형자산양도결정\)」\(2026-10-26 · 첨부만 고친 정정 — 본문은 원 공시\) https:/);
+  assert.match(k.text, /원문을 못 읽은 공시 2건\(DART 원문 API가 여러 실행 '파일 없음' — 거래상대를 못 봄, 미확인 · 제목만, 필요하면 원문 직접\):\n   어떤부품 「단일판매ㆍ공급계약체결」\(2026-10-26\) https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=20261026900999/);
   assert.doesNotMatch((await call('kr_signals', { section: 'counterparty', company: 'LG화학' }, opts)).text, /원문을 못 읽은 공시/);   // 회사로 좁히면 그 회사 제목만
   assert.match((await call('kr_signals', { section: 'counterparty', include_mentions: true }, opts)).text, /현대글로비스 「단일판매ㆍ공급계약체결」 → 현대차 · 공급계약 상대 · 같은 그룹 계열사 공시/);
   // 11-30: 원문 API가 아직 파일을 안 준 공시(파일 없음, 세 번 전)는 실패가 아니라 대기 — 수집 상태에 이유를 적고 '일부 실패'로 안 센다

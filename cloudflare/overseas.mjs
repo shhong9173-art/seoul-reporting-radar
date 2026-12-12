@@ -2903,14 +2903,22 @@ async function counterpartySection(ctx, q, days, limit, includeMinor = false) {
   if (!rows.length) out.push('조건에 맞는 공시 없음(첫 실행은 기준선, 조회 실패면 미확인).');
   // 11-27: 원문 API가 여러 실행 '파일 없음'(DART 014)인 공시는 수집기가 더 부르지 않고 제목만 남긴다 — 거래상대를 못 본 공시라 미확인으로 보인다
   const unread = (doc.unreadable ?? []).filter((u) => String(u.date ?? '') >= from && matches(q, u.filer, u.report));
-  if (unread.length) {
-    out.push(`원문을 못 읽은 공시 ${unread.length}건(DART 원문 API가 여러 실행 '파일 없음' — 거래상대를 못 봄, 미확인 · 제목만, 필요하면 원문 직접):`);
-    for (const u of unread.slice(0, 5)) {
+  // 12-12 운영: 못 읽은 9건 중 5건이 SK시그넷·메디포스트 같은 [첨부정정](본문 파일 없는 정정)이라 진짜 못 읽은 공시를 밀어냈다 —
+  // 회사로 좁히지 않았으면 첨부만 고친 정정은 맨 아래 한 줄로 접는다(본문은 원 공시 — 원 공시에 출입처가 있었으면 그때 잡혔다)
+  const attach = q ? [] : unread.filter((u) => u.attachOnly);
+  const listed = q ? unread : unread.filter((u) => !u.attachOnly);
+  if (listed.length) {
+    out.push(`원문을 못 읽은 공시 ${listed.length}건(DART 원문 API가 여러 실행 '파일 없음' — 거래상대를 못 봄, 미확인 · 제목만, 필요하면 원문 직접):`);
+    for (const u of listed.slice(0, 5)) {
       const d = String(u.date ?? '');
       // 수집기가 이름을 적기 전(11-27 첫 실행) 기록은 이름이 없다 — 접수번호 링크만
       out.push(`   ${u.filer ?? '회사 이름 미기록'} 「${u.report ?? '제목 미기록'}」(${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}${u.left ? ' · 창에서 빠질 때까지 파일 없음' : ''}${u.attachOnly ? ' · 첨부만 고친 정정 — 본문은 원 공시' : ''}) ${u.url}`);
     }
-    if (unread.length > 5) out.push(`   … ${unread.length - 5}건 더(company로 좁히기)`);
+    if (listed.length > 5) out.push(`   … ${listed.length - 5}건 더(company로 좁히기)`);
+  }
+  if (attach.length) {
+    const names = attach.slice(0, 4).map((u) => `${u.filer ?? '회사 이름 미기록'}(${String(u.date ?? '').slice(4, 6)}-${String(u.date ?? '').slice(6, 8)})`);
+    out.push(`첨부만 고친 정정 ${attach.length}건은 본문 파일이 없어 제목만(본문은 원 공시 — 원 공시에 출입처가 있었으면 그때 잡힘): ${names.join(' · ')}${attach.length > 4 ? ` 외 ${attach.length - 4}건` : ''} — 주소는 company로 좁히기`);
   }
   out.push('   검증 상태: 상대 회사의 DART 공시(자동). 출입처 쪽 조건·시점·사유는 출입처 공시·회사 확인. 이름만 같은 다른 회사일 수 있어 원문 확인');
   return out;
