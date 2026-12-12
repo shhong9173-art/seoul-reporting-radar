@@ -445,6 +445,25 @@ class Runs(unittest.TestCase):
         self.assertEqual(f["tier"], "B")
         self.assertIn("개인정보위 2021-05-12 제재: 결정문 제2021-010-100호 — 과징금 12억3400만원, 과태료 600만원", f["text"])
 
+    def test_one_sanction_one_role_and_recent_first(self):
+        # 12-13: 같은 회사 사장(2013~2015)·대표이사(2016~2024) 두 자리에 2017 제재가 둘 다 붙고, 머리 줄엔 목록 밖 옛 제재가 먼저 오르던 것
+        body = self.data[("00164742", 2026, "11012")]
+        body["list"][1]["main_career"] = "(2013~2015) 한빛카드 사장 / (2016~2024) 한빛카드 대표이사"
+        rec = lambda n, d: {"agency": "개인정보위", "id": f"pipcd:제{n}호", "org": "한빛카드", "date": d, "what": f"결정문 제{n}호",
+                            "inst": "과징금 1억원", "major": True, "url": "https://www.pipc.go.kr/x"}
+        prev = {"schema": kc.SCHEMA, "people": [], "events": [], "sanctions": {"pipcd": {"done": True, "read": {"x": [
+            rec("2017-001-001", "2017-01-26"), rec("2023-001-001", "2023-03-02"), rec("2024-001-001", "2024-05-03")]}}}}
+        doc = self.go(previous=prev)
+        p = next(x for x in doc["people"] if x["name"] == "김오래")
+        olds = [x for x in p["sanctions"] if x["date"] == "2017-01-26"]
+        self.assertEqual(len(olds), 1)
+        self.assertEqual(olds[0]["career"]["role"], "대표이사")
+        f = next(f for f in p["flags"] if f["kind"] == "공식 제재: 재임 중 소속 회사 제재")
+        self.assertTrue(f["text"].startswith("한빛카드 대표이사(경력 칸 2016~2024) — 개인정보위 2024-05-03 제재"), f["text"])
+        self.assertIn("개인정보위 2023-03-02 제재", f["text"])
+        self.assertNotIn("2017-01-26", f["text"])
+        self.assertNotIn("사장(경력 칸 2013~2015)", f["text"])
+
     def test_sanction_before_tenure_month_is_not_b(self):
         from unittest.mock import patch
         import official_sanctions as osn
