@@ -813,8 +813,7 @@ def run(trace, docs, clues, *, now):
         if pkey:
             seen_titles.add(pkey)
         verdict, best, n = match(a, items)
-        # 12-12: 꼬리가 매체 주소(' - https://www.the-today.com/')면 주소 속 '-' 때문에 아래 규칙에 안 걸려 제목에 그대로 남았다
-        clean_title = re.sub(r"\s+-\s+[^-]{1,40}$", "", re.sub(r"\s+-\s+(?:https?://|www\.)\S+$", "", a.get("title") or ""))
+        clean_title = re.sub(r"\s+-\s+[^-]{1,40}$", "", a.get("title") or "")
         rows.append({"articleId": a.get("articleId"), "title": clean_title[:200], "published": a.get("published"),
                      "source": outlet_name(a.get("sourceName")), "companies": a.get("companies") or [], "kind": a.get("kind"),
                      "type": kind_of(re.sub(r"^\s*[\[(【][^\])】]*단독[^\])】]*[\])】]\s*", "", clean_title)), "verdict": verdict,
