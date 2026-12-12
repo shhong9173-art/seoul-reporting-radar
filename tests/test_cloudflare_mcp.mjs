@@ -7900,6 +7900,10 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   // 12-01: 잠정 조치 고시도 같은 대조(재경부 '중국산 봉강에 대한 잠정덤핑방지관세 부과')
   assert.deepEqual([tariffRuleHint('중국산 봉강에 대한 잠정덤핑방지관세 부과').who, tariffRuleHint('중국산 봉강에 대한 잠정덤핑방지관세 부과').terms], ['봉강', ['반덤핑', '관세']]);
   assert.equal(tariffRuleHint('중국산 기타 강관에 대한 덤핑방지관세의 부과에 관한 규칙'), undefined);
+  // 12-12 운영: 낫표 없는 관보 입법예고 제목은 공고 번호를 품목으로 읽어 '재정경제부공고제2026-293호( 반덤핑'으로 찾았다
+  const photo = tariffRuleHint('재정경제부공고제2026-293호(중국산 인쇄제판용 평면 모양 사진플레이트에 대한 덤핑방지관세 부과에 관한 규칙 입법예고)');
+  assert.deepEqual([photo.who, photo.terms, photo.names], ['사진플레이트', ['반덤핑', '관세'], ['사진플레이트', '인쇄제판용', '사진 플레이트']]);
+  assert.equal(tariffRuleHint('재정경제부공고제2026-290호(「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」 제정안 입법예고)').who, '아연도금냉연');
   // 12-07: 국제무역법원 접수 → 다툰 판정 후보(접수 앞 31일 안 상무부 최종 판정 관보, 같은 출입처, 강관 회사 사건은 강관 판정만)
   const { citSuspects, citSuspectText } = await import('../cloudflare/overseas.mjs');
   const fr = [
