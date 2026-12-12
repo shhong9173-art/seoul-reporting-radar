@@ -1508,6 +1508,8 @@ export async function usRecalls(ctx, args) {
     out.push(`   원문: ${x.url}`);
     out.push('   검증 상태: NHTSA 공개 자료(자동). 조사 개시는 결함 확정이 아니고 종결은 결함 없음 판정이 아님. 국내 판매 차량 해당 여부는 회사·국토부 확인');
   }
+  // 12-13: 머리 '출입처 관련 7건'인데 limit 2건만 보이고 끝나던 것 — 리콜·제조사 통신 칸처럼 남은 수를 적는다
+  if (invs.length > limit) out.push(`… 남은 ${invs.length - limit}건`);
   const cm = doc.complaints;
   const cmCheck = checks.find((c) => c.source === 'NHTSA 소비자 결함 신고');
   const spikes = (cm?.spikes ?? []).filter((x) => x.active && (!onlyNew || x.isNew)
@@ -1526,6 +1528,7 @@ export async function usRecalls(ctx, args) {
     out.push(`   원문: ${x.url}`);
     out.push('   검증 상태: 소비자가 낸 신고(자동 집계) — 결함 확정 아님. 같은 원인인지·국내 판매 차종 해당 여부는 회사·국토부 확인');
   }
+  if (spikes.length > limit) out.push(`… 남은 ${spikes.length - limit}건`);
   out.push(...tsbSection(doc.tsbs, checks.find((c) => c.source === 'NHTSA 제조사 통신(TSB)'), q, limit, onlyNew, args.show_all === true || args.show_all === 'true'));
   out.push('\n다음: NHTSA 리콜 페이지(source_document)로 대상 차대·부품 확인 — 원보고서(Part 573)·제조사 통신 PDF는 source_document가 못 읽어 링크를 직접 연다 → 국내 판매 여부·자동차리콜센터 → news_check.');
   return textResult(out.join('\n'));

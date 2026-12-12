@@ -4687,6 +4687,28 @@ test('us_recalls: consumer complaint spikes (pre-recall signal) are B, C after a
   assert.ok(tl.alts['앞유리'].includes('윈드실드'));
 });
 
+test('us_recalls 결함조사·소비자 신고 급증 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
+  const opts = PRIVATE();
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const inv = (i) => ({ id: `odi:PE2600${i}`, action: 'PE26' + i, type: '예비평가(PE)', kind: '조사 개시', opened: `2026-11-0${i}`, models: `HYUNDAI MODEL${i} 2025`,
+    component: 'AIR BAGS', subject: `Subject ${i}`, why: [{ name: '현대차', role: '제조사(출입처 브랜드)', beat: '현대차' }], url: `https://www.nhtsa.gov/recalls?nhtsaId=PE2600${i}`, isNew: true });
+  const sp = (i) => ({ id: `cmpl:HYUNDAI:M${i}`, make: 'HYUNDAI', model: `M${i}`, beat: '현대차', brand: '현대차', complaints: 9, years: '2025(9)', tier: 'B',
+    parts: [{ component: 'STEERING', recent: 9, baselinePer28: 1 }], samples: [], recentRecalls: [], sameComponentRecall: [], url: 'https://api.nhtsa.gov/x',
+    firstSeen: now, lastSeen: now, active: true, isNew: true });
+  const doc = { schema: 'us_recalls/v1', generatedAt: now, windowDays: 21, checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok' }], rules: [], recalls: [],
+    investigations: [1, 2, 3, 4, 5].map(inv), complaints: { window: ['2026-11-11', '2026-12-09'], windowDays: 28, rules: [], spikes: [1, 2, 3].map(sp) } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-recalls', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('us_recalls', { limit: 2 }, opts)).text;
+  const odi = t.split('[결함조사(ODI)')[1].split('[소비자 결함 신고 급증')[0];
+  assert.match(odi, /출입처 관련 5건/);
+  assert.match(odi, /\n… 남은 3건\n/);
+  const cmp = t.split('[소비자 결함 신고 급증')[1].split('[제조사 통신')[0];
+  assert.match(cmp, /\] 3건/);
+  assert.match(cmp, /\n… 남은 1건\n/);
+  const all = (await call('us_recalls', { limit: 5 }, opts)).text;
+  assert.doesNotMatch(all.split('[결함조사(ODI)')[1].split('[제조사 통신')[0], /남은 \d+건/);
+});
+
 test('us_recalls: NHTSA manufacturer communications by campaign — powertrain warranty extension A, campaign B, C hidden unless show_all, baseline not pushed', async () => {
   const opts = PRIVATE();
   const env = opts.env;
