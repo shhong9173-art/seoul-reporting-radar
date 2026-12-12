@@ -3213,7 +3213,16 @@ export function nbimSection(doc, q = '', limit = 4, ctx = null, days = 120, nps 
       continue;
     }
     out.push(`- ${m.date} ${kind(m.type)}${m.ahead ? '(회의일 전 — 투표 의사)' : ''} · ${m.beat}${m.related ? '(관련 기업)' : ''} (${m.company}) · 안건 ${m.items}건 — 회사 권고와 다른 표 ${m.against + m.soft}건(반대 ${m.against}·기권 등 ${m.soft})`);
-    for (const x of (m.contrary ?? []).slice(0, 4)) out.push(`   ${x.no} ${x.text}: 회사 ${x.mgmt} → NBIM ${x.vote}${x.proponent && /^share/i.test(x.proponent) ? ' (주주 제안)' : ''}${x.why ? ` — 사유 「${x.why}」` : ''}`);
+    // 12-12 운영: 고려아연 사외이사 3건이 같은 영문 사유 270자를 세 번 되풀이했고, 그 사유는 'implemented governance」'처럼
+    // 문장 중간에서 끊겨 있었다(예전 저장분) — 같은 사유는 '위와 같음', 여러 문장 글이 마침표 없이 끝나면 ' …'
+    let lastWhy = null;
+    for (const x of (m.contrary ?? []).slice(0, 4)) {
+      const w = String(x.why ?? '').trim();
+      const cut = /\.\s/.test(w) && /[A-Za-z0-9,;]$/.test(w) ? ' …' : '';
+      const why = !w ? '' : w === lastWhy ? ' — 사유 위와 같음' : ` — 사유 「${w}${cut}」`;
+      if (w) lastWhy = w;
+      out.push(`   ${x.no} ${x.text}: 회사 ${x.mgmt} → NBIM ${x.vote}${x.proponent && /^share/i.test(x.proponent) ? ' (주주 제안)' : ''}${why}`);
+    }
     if ((m.contrary ?? []).length > 4) out.push(`   … 회사 권고와 다른 표 ${(m.contrary ?? []).length - 4}건 더`);
     out.push(...npsBeside(m, nps));
   }
