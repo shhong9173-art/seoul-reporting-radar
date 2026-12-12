@@ -9779,7 +9779,7 @@ test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기�
         quote: '19 U.S.C. 1675(a)(3)(A) — 최종 결과는 예비 결과 게재일부터 120일 안(연장하면 180일까지). 이 고시 본문에는 최종 시한 문장 없음',
         title: 'Large Power Transformers From the Republic of Korea: Preliminary Results of Antidumping Duty Administrative Review; 2024-2025',
         url: 'https://www.federalregister.gov/d/2026-22343', named: ['HD현대일렉트릭', 'LS일렉트릭'], beat: true },
-      { case: 'A-580-920', kind: 'final', date: '2027-03-25', how: '관보 게재일+135일', pub: '2026-11-10', quote: 'Accordingly, Commerce will make its final determination no later than 135 days after the date of publication of this preliminary determination',
+      { case: 'A-580-920', kind: 'final', date: '2027-03-25', how: '관보 게재일+135일', pub: '2026-11-10', quote: 'Accordingly, Commerce will make its final determination no later than 135 days after the date of publication of this preliminary determination, unless the deadline is otherwise extended for the reasons stated in this notice',
         title: 'Polytetramethylene Ether Glycol From the Republic of Korea: Preliminary Affirmative Determination of Sales at Less Than Fair Value, Postponement of Final Determination', url: 'https://www.federalregister.gov/d/2026-22941', named: [], beat: false },
       { case: 'A-580-917', kind: 'hearing', date: '2026-12-29', how: '관보 명시', pub: '2026-11-18', quote: 'Hearing.-- The Commission will hold a hearing … beginning at 9:30 a.m. on December 29, 2026.',
         title: 'Certain Steel Wheels From the Republic of Korea; Scheduling of the Final Phase of Antidumping Duty Investigation', url: 'https://www.federalregister.gov/d/2026-9', named: [], beat: true },
@@ -9874,6 +9874,8 @@ test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기�
   assert.match(t, /- ~2027-04-19 · 미국 상무부 · 반덤핑 예비 판정\(법정 — 개시 140일, 연장 시 190일\) · Paper File Folders from Korea/);
   assert.doesNotMatch(t, /Certain Widgets/);
   // 11-21: 원심 조사의 상무부 최종 시한 → ITC 최종 피해 판정 법정 시한(+45일). 행정재심(대형 변압기·못)에는 붙이지 않는다
+  // 12-12: 200자에서 자른 근거 인용은 ' …'로 끝난다(따옴표 안이 원문 전체처럼 보이지 않게)
+  assert.match(t, /근거: 관보 게재일\+135일 — "Accordingly, Commerce will make[^"\n]*otherwise extended for the reason …" · 원문: /);
   assert.match(t, /- ~2027-05-09 · 미국 ITC · ITC 최종 피해 판정\(법정 — 상무부 최종 긍정 판정 뒤 45일 안, 상무부 최종이 부정이면 없음\) · Polytetramethylene Ether Glycol From the Republic of Korea · Preliminary Affirmative Determination of Sales at Less Than Fair Value\(상무부 최종 시한 2027-03-25\) \(출입 업종 품목 아님\)\n   근거: 19 U\.S\.C\. 1673d\(b\)\(2\)/);
   assert.doesNotMatch(t, /ITC 최종 피해 판정[^\n]*(?:Large Power|Steel Nails)/);
   assert.match(t, /- 2027-04-07 · 미국 상무부 · 최종 판정·결과 시한\(연장 추정 — 법정 120일 2026-12-08 지나도록 판정 고시 없음, 법정 최대 180일\) · Certain Steel Nails From the Republic of Korea \(2024-2025\)/);
