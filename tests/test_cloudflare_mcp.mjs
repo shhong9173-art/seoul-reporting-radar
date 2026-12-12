@@ -7940,12 +7940,17 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, {})).json();
   assert.equal(radar.items.find((x) => x.id === 'law:292327').check.who, 'H형강');
   // 같은 날 같은 제목 해석례 셋은 한 줄
-  const ev = (id) => it(id, '법령해석례', 'B', '민원인 - 환경친화적 자동차의 전용주차구역에 주차할 수 있는 자동차의 범위', { org: '법제처', type: null, change: null });
+  const ev = (id) => it(id, '법령해석례', 'B', '민원인 - 환경친화적 자동차의 전용주차구역에 주차할 수 있는 자동차의 범위', { org: '법제처', type: null, change: null, no: `26-${id.slice(-4)}` });
   const triple = { ...doc, lawRules: { ...doc.lawRules, items: [ev('expc:344397'), ev('expc:344379'), ev('expc:344355')] } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(triple) }), env, {})).status, 200);
   const rt = (await call('radar_today', {}, opts)).text;
   assert.equal(rt.match(/환경친화적 자동차의 전용주차구역/g).length, 1);
   assert.match(rt, /전용주차구역에 주차할 수 있는 자동차의 범위 외 같은 제목 2건 — 회신/);
+  // 12-12: kr_official section=law 구역도 한 줄(앞서는 세 줄) — 나머지 안건번호를 붙인다
+  const lawT = (await call('kr_official', { section: 'law' }, opts)).text;
+  assert.equal(lawT.match(/환경친화적 자동차의 전용주차구역/g).length, 1);
+  assert.match(lawT, /\] B 1건 · C 0건 숨김/);
+  assert.match(lawT, /자동차의 범위 \(안건번호 26-4397\) 외 같은 제목 2건\(안건번호 26-4379·26-4355\)/);
   // 12-01: 법제처 목록에 늦게 올라온 발령 — 이레 넘으면 참고(C), 사흘 넘으면 '늦게 올라옴' 표시
   // 12-02: 발령일은 한국 날짜로 뺀다(레이더가 처음 본 날도 한국 날짜) — UTC로 빼면 09~10시 KST에 '발령 6일 뒤'가 돼 시험이 깨졌다
   const ago = (d) => new Date(Date.parse(recent) + 9 * 3600000 - d * 86400000).toISOString().slice(0, 10);
