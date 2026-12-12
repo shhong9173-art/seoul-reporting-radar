@@ -141,6 +141,9 @@ const CAT_KO = { timing: '출시 시점', limited: '한정 물량', price: '가�
 // page_changes 아래 구역(section=leadership이면 이 구역만). 등급은 수집기(대표급 A, 그 밖·웹 아카이브 비교 B).
 const LDR_KIND = { added: '새 이름', removed: '빠진 이름', changed: '직함 바뀜', recent: '최근 선임(페이지에 적힌 날짜)', release: '본사 보도자료(한국 언급·인사)' };
 // 12-11: 회사 화면 ↔ 상업 등기 짝(수집기 annotate_pairs) — 짝 쪽 지금 상태. 한쪽만 바뀐 변화(missing·still)는 머리줄에 '한쪽만 바뀜'
+// 12-12 page_changes: 열리지 않은 등기·페이지의 까닭이 파이썬 예외 이름 그대로 나왔다('슬로바키아 법인 등기(RPO) ReadTimeout') — 기자가 읽는 말로
+const FETCH_ERR_KO = [[/\b(?:ReadTimeout|ConnectTimeout|TimeoutError|Timeout)\b/g, '응답 시간 초과'], [/\bConnectionError\b/g, '연결 실패'], [/\bSSLError\b/g, '보안 연결 오류']];
+export const fetchErrKo = (s) => FETCH_ERR_KO.reduce((t, [re, ko]) => t.replace(re, ko), String(s ?? ''));
 const PAIR_SHORT = { has: '짝에도 있음', missing: '짝엔 없음', still: '짝엔 남아 있음', gone: '짝에서도 빠짐', unknown: '짝 미확인' };
 function pairLine(e) {
   const p = e.pair ?? {};
@@ -161,7 +164,7 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
   const ok = pages.filter((p) => p.status === 'ok');
   const out = [`\n[해외 법인 경영진(인사) · 출입처 해외 법인 공식 경영진·이사회 페이지·상업 등기(체코·슬로바키아·폴란드) · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] 변화 ${events.length}건 · 페이지 ${ok.length}/${pages.length} 읽힘`];
   const bad = pages.filter((p) => p.status !== 'ok');
-  if (bad.length) out.push(`미확인(변화 없음 아님): ${bad.map((p) => `${p.label}(${p.error ?? p.note ?? p.status}${p.finalUrl ? ` → ${p.finalUrl}` : ''})`).join(', ')}`);
+  if (bad.length) out.push(`미확인(변화 없음 아님): ${bad.map((p) => `${p.label}(${fetchErrKo(p.error ?? p.note ?? p.status)}${p.finalUrl ? ` → ${p.finalUrl}` : ''})`).join(', ')}`);
   out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
   const pairRows = (doc.pairs ?? []).filter((r) => matches(q, r.company, r.siteLabel, r.registryLabel, ...(r.registryOnly ?? []), ...(r.siteTopOnly ?? [])));
   if (pairRows.length) {
