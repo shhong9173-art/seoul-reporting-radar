@@ -2868,7 +2868,9 @@ async function energySection(ctx, q, days, limit) {
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
     const nssc = x.source === '원자력안전위원회';
-    out.push(`- ${x.isNew ? '[신규] ' : ''}${x.held ?? x.posted ?? '날짜 미상'} · ${x.source}${x.meeting ? ` ${x.meeting}` : ''} · ${x.kind}${x.company ? ` · ${x.company}` : ''}`);
+    // 12-13 화면: '원자력안전위원회 제2026-17회(10.27) 원자력안전위원회' — 회의 칸 끝에 붙은 기관 이름을 한 번만
+    const mtg = String(x.meeting ?? '').trim().replace(new RegExp(`\\s*${x.source}$`), '');
+    out.push(`- ${x.isNew ? '[신규] ' : ''}${x.held ?? x.posted ?? '날짜 미상'} · ${x.source}${mtg ? ` ${mtg}` : ''} · ${x.kind}${x.company ? ` · ${x.company}` : ''}`);
     out.push(`   잡힌 사실: ${x.title}${nssc ? (x.result ? ` → 결과 ${x.result}` : ' (상정 — 의결 결과 전)') : ''}${x.ledger ? ` · ${x.ledger}` : ''}`);
     out.push(`   원문: ${x.url ?? '링크 없음'}`);
   }
