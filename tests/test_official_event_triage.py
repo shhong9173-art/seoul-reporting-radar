@@ -69,6 +69,20 @@ class OfficialEventTriage(unittest.TestCase):
         self.assertEqual(result["backgroundReferenceCount"],5)
         self.assertEqual(result["excluded"]["correction_without_original"],1)
         self.assertEqual(result["excluded"]["unverified_foreign_search_hit"],1)
+    def test_fact_line_matches_the_filing_kind_12_12(self):
+        # 12-12 운영: 동국제강 생산중단 공시에 공급계약용 확인 항목(계약금액·거래 상대방)이 붙었다
+        a=samples()
+        a["recent_contracts"]["items"].append(dict(company="동국제강",receiptNo="20261014800947",published="20261014",
+            sourceUrl="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261014800947",status="official_document_read",
+            category="생산중단",isCorrection=False,report="생산중단"))
+        rows={x["id"]:x for x in t.build(a,now=NOW)["freshOfficialReview"]}
+        stop=rows["DART_FILING:20261014800947"]["officialFact"]
+        self.assertIn("생산중단 분야·사유·기간·매출 비중",stop)
+        self.assertNotIn("계약금액",stop)
+        self.assertIn("계약금액·거래 상대방",rows["DART_FILING:20261013800054"]["officialFact"])
+        self.assertEqual(t.unverified_terms("시설투자","신규시설 투자"),"투자금액·투자기간·투자 목적은 별도 원문 확인")
+        self.assertEqual(t.unverified_terms("생산재개","생산재개"),"생산재개 분야·사유·기간·매출 비중은 별도 원문 확인")
+
     def test_duplicate_same_filing_is_not_multiple_fresh_leads(self):
         a=samples();a["recent_contracts"]["items"].append(copy.deepcopy(a["recent_contracts"]["items"][0]))
         out=t.build(a,now=NOW)
