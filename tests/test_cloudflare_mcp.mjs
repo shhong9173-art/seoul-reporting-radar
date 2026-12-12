@@ -10573,3 +10573,19 @@ test('EU 기업결합 1단계 심사 기한(12-07): 사전 신고 뒤 결정 전
   assert.doesNotMatch((await call('trade_remedies', { section: 'ahead' }, opts)).text, /1단계 심사 기한/);
   assert.doesNotMatch((await call('trade_remedies', { section: 'eu' }, opts)).text, /1단계 심사 기한/);
 });
+
+test('radar_big_picture(기자 전용): 문제 원천에 감시 수집 실패도 센다(12-12 \'없음\'인데 radar_health는 확인할 곳 6곳)', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() + 3600000);
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'kr_stacks/v1', generatedAt: NOW.toISOString(), status: 'failed', baselineSince: '2026-10-01T00:00:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'failed', returned: 0, error: '원천 자료 끊김 의심' }], sites: [], events: [] }) }), opts.env, {});
+  const fetch = fakeFetch();
+  const b = (await call('radar_big_picture', {}, { ...opts, fetch, now })).text;
+  const part = b.split('■ 문제 원천')[1];
+  const n = (await call('radar_health', {}, { ...opts, fetch, now })).text.match(/수집 상태: 확인할 곳 (\d+)곳/)[1];
+  assert.match(part, new RegExp(`\\n- \\[기자 전용\\] 감시 확인할 곳 ${n}곳\\(실패·오래됨 등 — 그 부분 0건은 미확인\\): [^\\n]+ — 자세히 radar_health\\n`));
+  assert.match(part, /외 \d+곳 — 자세히/);   // 8곳 넘으면 이름은 8개까지
+  assert.doesNotMatch(part, /\n- 없음\n/);
+  assert.doesNotMatch((await call('radar_big_picture', {}, { fetch, now })).text, /\[기자 전용\]/);   // 공개 연결에는 없음
+});
