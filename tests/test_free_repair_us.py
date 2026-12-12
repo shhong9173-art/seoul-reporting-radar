@@ -145,6 +145,27 @@ class Link(unittest.TestCase):
         self.assertEqual((x["us"]["make"], x["us"]["company"]), ("HONDA", "혼다코리아"))
         self.assertEqual(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)      # 한 번만
 
+    def test_headline_model_and_its_own_production_dates_12_12(self):
+        # 4902 꼴: 차명 칸 'ODYSSEY, PILOT' — 표 순서(PILOT 먼저)가 아니라 먼저 적힌 ODYSSEY를, 차종별 생산일자로 조회
+        reason = ("스타터 모터 출력이 저하되어 재시동이 되지 않을 수 있음 <대상차량별 생산일자> "
+                  "ODYSSEY: 2017.06.24~2026.02.19 PILOT: 2018.09.18~2022.08.12")
+        x = item("4902", "[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리", "ODYSSEY, PILOT", "2017-06-24 ~ 2026-02-19",
+                 reason, date="2026-12-01", company="혼다코리아")
+        self.assertEqual(u.us_models(x), ("HONDA", ["ODYSSEY"]))
+        self.assertEqual(u.produced_for(x), "2017.06.24~2026.02.19")
+        pilot = {**x, "model": "PILOT, ODYSSEY", "title": "[혼다] PILOT 등 2차종 - 스타터 모터 관련 무상수리"}
+        self.assertEqual(u.us_models(pilot), ("HONDA", ["PILOT"]))
+        self.assertEqual(u.model_years(u.produced_for(pilot)), [2018, 2021, 2023])   # PILOT 줄 2018-09~2022-08
+        # 차종별 줄이 없으면 공지 전체 생산기간
+        self.assertEqual(u.produced_for({**x, "reason": "스타터 모터"}), "2017-06-24 ~ 2026-02-19")
+        # 이미 PILOT으로 조회해 저장한 공지는 한 번 다시 본다
+        x["us"] = {"status": "ok", "company": "혼다코리아", "make": "HONDA", "models": ["PILOT"], "years": [2017, 2022, 2027],
+                   "parts": ["스타터"], "pv": u.PARTS_VERSION, "matches": []}
+        api = Api({"model=ODYSSEY": []})
+        self.assertGreater(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)
+        self.assertEqual(x["us"]["models"], ["ODYSSEY"])
+        self.assertEqual(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)      # 한 번만
+
     def test_no_model_budget_and_failures(self):
         k8 = item("4874", "[기아] K8 HEV - HPCU 관련 무상수리", "K8(GL3) HEV", "2021-04-23 ~ 2024-08-12", "HPCU 소프트웨어 설계 오류", company="기아")
         other = {**item("4870", "[포르쉐] 카이엔 - 무상수리", "Cayenne", "2024-01-01 ~ 2024-12-31", "x"), "company": None}

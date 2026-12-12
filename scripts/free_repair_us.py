@@ -139,22 +139,47 @@ MAKER_OF = {"HYUNDAI": "현대차", "GENESIS": "현대차", "KIA": "기아", "HO
             "VOLKSWAGEN": "폭스바겐코리아", "AUDI": "아우디코리아"}
 
 
-def us_models(item):
-    """(제조사, [미국 차명 ≤2]) 또는 None. 차명 칸·제목에서 찾는다. 공지에 출입처가 적혀 있으면 그 브랜드 차종만."""
+def _family(item):
+    """(제조사, [미국 차명 ≤2], 국내 차명 규칙) 또는 None.
+    12-12: 차명 칸·제목에 먼저 적힌 차종을 고른다 — 4902 「ODYSSEY 등 2차종」(차명 ODYSSEY, PILOT)이 표 순서대로 PILOT만 조회했다."""
     text = f"{item.get('model') or ''} {item.get('title') or ''}"
     company = item.get("company")
+    best = None
     for rx, make, base, hyb, ev in _MODELS:
         if company and MAKER_OF.get(make) != company:
             continue
-        if not rx.search(text):
+        m = rx.search(text)
+        if not m or (best and best[0] <= m.start()):
             continue
         names = [base]
         if hyb and HYBRID.search(text):
             names.append(hyb)
         if ev and ELECTRIC.search(text):
             names = [ev] + names
-        return make, names[:MAX_MODELS]
-    return None
+        best = (m.start(), make, names[:MAX_MODELS], rx)
+    return best[1:] if best else None
+
+
+def us_models(item):
+    """(제조사, [미국 차명 ≤2]) 또는 None. 차명 칸·제목에서 찾는다. 공지에 출입처가 적혀 있으면 그 브랜드 차종만."""
+    got = _family(item)
+    return got[:2] if got else None
+
+
+PER_MODEL = re.compile(r"([^:<>~]{1,40}?)\s*:\s*(20\d{2}[.-]\d{1,2}[.-]\d{1,2}\s*~\s*20\d{2}[.-]\d{1,2}[.-]\d{1,2})")
+
+
+def produced_for(item):
+    """조회할 차종의 생산기간 — 공지 내용의 '<대상차량별 생산일자> 차명: 시작~끝'에 그 차종 줄이 있으면 그것, 없으면 공지 전체 생산기간.
+    12-12: 4902는 전체 2017-06~2026-02(ODYSSEY) 안에 PILOT 2018-09~2022-08이 들어 있었다."""
+    got = _family(item)
+    reason = str(item.get("reason") or "")
+    at = reason.find("대상차량별")
+    if got and at >= 0:
+        for label, span in PER_MODEL.findall(reason[at:]):
+            if got[2].search(label):
+                return span
+    return item.get("produced")
 
 
 def model_years(produced):
@@ -248,6 +273,12 @@ def _fetch(get, make, model, year):
     return [{**x, "_model": model, "_year": year} for x in rows if isinstance(x, dict)]
 
 
+def repicked(x):
+    """저장된 조회 차종·연식이 지금 고를 차종·연식과 다른가."""
+    got = us_models(x)
+    return bool(got) and (got[1] != x["us"].get("models") or model_years(produced_for(x)) != x["us"].get("years"))
+
+
 def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
     """출입처·상세 읽은 공지에 us 칸을 채운다(새 글부터, 한 번). 돌려줌: 점검 {calls, checked, linked, failed, waiting}."""
     stamp = now.isoformat(timespec="seconds")
@@ -264,7 +295,9 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
                  or (x["us"].get("status") in ("ok", "partial") and "parts" in x["us"] and x["us"].get("pv") != PARTS_VERSION
                      and sorted(label for label, _, _ in domestic_parts(x)) != sorted(x["us"].get("parts") or []))
                  # 12-01: 게시판 브랜드 오기를 고친 공지(kr_free_repair.fix_brand — 4902 '[기아] ODYSSEY'→혼다)는 고친 브랜드 차종으로 한 번 다시 본다
-                 or (x.get("brandConflict") and x["us"].get("company") != x.get("company")))]
+                 or (x.get("brandConflict") and x["us"].get("company") != x.get("company"))
+                 # 12-12: 고를 차종·연식 규칙이 바뀐 공지(먼저 적힌 차종·차종별 생산일자)는 한 번 다시 본다
+                 or (x["us"].get("status") in ("ok", "partial") and x["us"].get("models") and repicked(x)))]
     todo.sort(key=lambda x: (x.get("date") or "", int(x.get("no") or 0)), reverse=True)
     calls = checked = linked = failed = waiting = 0
     for x in todo:
@@ -272,7 +305,7 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
         if not found:
             x["us"] = {"at": stamp, "status": "no-model", "v": MODEL_VERSION, "company": x.get("company")}
             continue
-        years = model_years(x.get("produced"))
+        years = model_years(produced_for(x))
         if not years:
             x["us"] = {"at": stamp, "status": "no-years", "models": found[1], "company": x.get("company")}
             continue
@@ -319,7 +352,7 @@ def link_tsbs(items, tsbs):
         if not found or not parts:
             continue
         names = set(found[1])
-        years = {str(y) for y in model_years(x.get("produced"))}
+        years = {str(y) for y in model_years(produced_for(x))}
         keep = {m["key"]: m for m in x.get("usTsb") or [] if isinstance(m, dict) and m.get("key")}
         for t in tsbs or []:
             keep.pop(t.get("campaign") or t.get("doc") or t.get("id"), None)    # 창에 있는 통신은 아래에서 다시 맞춘다
