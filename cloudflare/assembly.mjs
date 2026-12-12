@@ -72,10 +72,18 @@ export async function assemblyBills(ctx, args) {
     if (g.urls[0]) out.push(`   의안: ${g.urls[0]}${g.urls.length > 1 ? ` 외 ${g.urls.length - 1}` : ''}`);
   }
   if (!newOnes.length) out.push('없음');
-  out.push(`\n[단계 변화 · 최근 ${days}일] ${moved.length}건`);
-  for (const g of moved.slice(0, limit)) {
+  // 12-12 운영: 단계 변화 23건 중 20건이 위 새 발의를 그대로 되풀이한 '소관위 회부(직전 발의)'였다 — 회부는 발의 며칠 뒤 모든 법안이
+  // 거치는 절차라(radar_today도 C) 한 줄로 접고, 상정·처리·법사위·본회의만 줄마다 보인다
+  const referred = moved.filter((g) => g.kind === '소관위 회부');
+  const stepped = moved.filter((g) => g.kind !== '소관위 회부');
+  out.push(`\n[단계 변화 · 최근 ${days}일] ${moved.length}건${referred.length ? `(소관위 회부 ${referred.length}건은 맨 아래 한 줄)` : ''}`);
+  for (const g of stepped.slice(0, limit)) {
     out.push(`- ${g.date} · ${g.core ? `[${g.core}] ` : ''}${billLine(g)}${g.committee ? ` · ${g.committee}` : ''}`);
     if (g.urls[0]) out.push(`   의안: ${g.urls[0]}`);
+  }
+  if (referred.length) {
+    const names = referred.map((g) => `${g.law}(${g.leads[0] ?? '?'})`);
+    out.push(`- 소관위 회부 ${referred.length}건(발의 며칠 뒤 모든 법안이 거치는 절차 — 의안 주소는 위 새 발의 줄): ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` 외 ${names.length - 6}` : ''}`);
   }
   if (!moved.length) out.push('없음');
 
