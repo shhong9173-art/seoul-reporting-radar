@@ -1467,8 +1467,13 @@ export async function tradeRemedies(ctx, args) {
 export function factoryEventText(doc, e) {
   const f = (doc?.factories ?? []).find((x) => x.id === e.factoryId);
   const name = f?.cmpnyNm ?? e.name;
-  if (!name || String(e.text ?? '').includes(name)) return e.text;
-  return `${name}${f?.rnAdres ? ` · ${f.rnAdres}` : ''} — ${e.text}`;
+  // 변경 문장의 앞뒤 목록도 되풀이된 항목은 한 번만(12-12 운영: LG화학 당진 주생산품 '합성수지, 무기화학물질, 합성섬유'가
+  // 세 번씩 되풀이된 채 '…'→'…'로 나왔다 — 추가·빠짐 판정은 그대로, 보이는 목록만 줄인다)
+  const text = typeof e.text === 'string'
+    ? e.text.replace(/(주생산품|업종) '(.*?)'→'(.*?)'(?= · |\s\(|$)/g, (_, label, a, b) => `${label} '${uniqueList(a) || a}'→'${uniqueList(b) || b}'`)
+    : e.text;
+  if (!name || String(text ?? '').includes(name)) return text;
+  return `${name}${f?.rnAdres ? ` · ${f.rnAdres}` : ''} — ${text}`;
 }
 
 export async function usRecalls(ctx, args) {

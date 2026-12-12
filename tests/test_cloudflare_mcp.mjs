@@ -3965,6 +3965,19 @@ function crc32(buf) {
   return ~c >>> 0;
 }
 
+test('공장등록 변경 문장: 주생산품 앞뒤 목록의 되풀이 항목은 한 번만(12-12 LG화학 당진), 추가·빠짐 괄호는 그대로', async () => {
+  const { factoryEventText } = await import('../cloudflare/overseas.mjs');
+  const rep = '합성수지, 무기화학물질, 합성섬유, 합성수지, 무기화학물질, 합성섬유, 합성수지, 무기화학물질, 합성섬유';
+  const e = { factoryId: 'f1', name: '(주)엘지화학',
+    text: `주생산품 '${rep}, 방향족 탄화수소 석유화학 중간제품'→'${rep}, 방향족 탄화수소 석유화학 중간제품(석유함량 70%미만)' (추가 방향족 탄화수소 석유화학 중간제품(석유함량 70%미만) · 빠짐 방향족 탄화수소 석유화학 중간제품) · 고용 80→120명` };
+  const doc = { factories: [{ id: 'f1', cmpnyNm: '(주)엘지화학', rnAdres: '충청남도 당진시 석문면 통정리 1516번지' }] };
+  const got = factoryEventText(doc, e);
+  assert.equal(got, "(주)엘지화학 · 충청남도 당진시 석문면 통정리 1516번지 — 주생산품 '합성수지, 무기화학물질, 합성섬유, 방향족 탄화수소 석유화학 중간제품'→'합성수지, 무기화학물질, 합성섬유, 방향족 탄화수소 석유화학 중간제품(석유함량 70%미만)' (추가 방향족 탄화수소 석유화학 중간제품(석유함량 70%미만) · 빠짐 방향족 탄화수소 석유화학 중간제품) · 고용 80→120명");
+  // 되풀이가 없는 문장·주소 문장은 그대로
+  const plain = { factoryId: 'f1', text: "(주)엘지화학 · 업종 '합성수지 제조업'→'합성수지 제조업 외 1 종' · 주소 '-'→'당진시'" };
+  assert.equal(factoryEventText(doc, plain), plain.text);
+});
+
 test('공장등록 주소 빈 칸이 채워지기만 한 줄(11-27 현대차 HMG Energy Park Anseong)은 C, 다른 변경이 함께면 그대로', async () => {
   const opts = PRIVATE();
   const ev = (id, text) => ({ id, kind: '등록 내용 변경', company: '현대차', factoryId: id, name: '현대자동차(주)HMG Energy Park Anseong', tier: 'B', text, detectedAt: '2026-11-27T08:10:00+09:00' });
