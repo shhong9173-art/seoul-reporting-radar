@@ -1009,6 +1009,14 @@ test('packages, daily limit and feedback live in the private store', async () =>
   const list = await call('scoop_packages', {}, opts);
   assert.match(list.text, /\[발제함\] ls-부산-capa/);
   assert.match((await call('scoop_packages', { name: 'ls-부산-capa' }, opts)).text, /근거2/);
+  // 12-12 운영: 자동 기록(alert·afternoon·morning-날짜)이 기자 패키지 사이에 흩어졌다 — 기자 패키지 먼저, 자동 기록은 최근 6건만
+  for (let d = 1; d <= 8; d++) await call('package_save', { name: `afternoon-202612${String(d).padStart(2, '0')}`, title: `오후 출입처 체크 12-${d}`, state: '미발제·확인 필요', body: 'x' }, opts);
+  const folded = (await call('scoop_packages', {}, opts)).text;
+  assert.match(folded, /취재 패키지 9건\(기자 패키지 1 · 자동 기록 8\)/);
+  assert.ok(folded.indexOf('ls-부산-capa') < folded.indexOf('[자동 기록'));
+  assert.match(folded, /\[자동 기록\(단독 후보 알림·오후 출입처 체크·아침 발제\) 8건 — 최근 6건만, 나머지는 name으로 열기\]/);
+  assert.equal((folded.match(/afternoon-202612/g) ?? []).length, 6);
+  assert.match((await call('scoop_packages', { name: 'afternoon-20261201' }, opts)).text, /오후 출입처 체크 12-1/);   // 숨긴 것도 이름으로 열린다
   assert.ok((await call('package_save', { name: 'x', title: 't', state: '모름', body: 'b' }, opts)).isError);
   Object.assign(opts.env, { NAVER_CLIENT_ID: 'test-id', NAVER_CLIENT_SECRET: 'test-secret' });
   const base = await verifiedFixture(opts);
