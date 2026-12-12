@@ -6198,6 +6198,8 @@ test('수시 임원 공시·타사 임원 명단(kr-exec-market): radar_today A�
       { id: 'execm:20261104000229|appointed|김전무', tier: 'B', kind: '독립이사 선임', company: '부품사', beat: '현대차', source: '독립이사 신고', detectedAt: now,
         url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261104000229', text: '부품사 독립이사 선임 신고(2026-11-04 접수) — 김전무 1962년생 · 경력 「현대자동차 구매본부장(전무)」',
         person: { name: '김전무' }, flags: [{ kind: '출입처 출신', text: '경력 「현대자동차 구매본부장(전무)」 · 같은 업종 회사' }] },
+      { id: 'execm:20261126800558|성낙섭', tier: 'B', kind: '대표이사 변경', company: '현대모비스', source: '대표이사 변경', detectedAt: now,
+        url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800558', text: '현대모비스 대표이사 변경 공시(2026-11-26) — 변경 전 「정의선, 이규석」 → 변경 후 「정의선, 성낙섭」', person: { name: '성낙섭' }, flags: [] },
       { id: 'execm:00999009|202611012|x', tier: 'C', kind: '타사 등기임원', company: '작은회사', source: '임원 현황', detectedAt: now, url: 'https://dart.fss.or.kr/x', text: '작은회사 … 박작은', person: { name: '박작은' }, flags: [] },
       { id: 'execm:20260811000705|지난후보', tier: 'B', kind: '이사 후보', company: '고려아연', source: '주총 소집공고', detectedAt: now, baseline: true, filed: '2026-08-11',
         url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260811000705', text: '고려아연 주총 소집공고(2026-08-11) 이사 후보 — 지난후보 1960년생 독립이사', person: { name: '지난후보' },
@@ -6214,7 +6216,8 @@ test('수시 임원 공시·타사 임원 명단(kr-exec-market): radar_today A�
   assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must], ['부품사', ['김전무', '인사'], ['김전무']]);
   const k = await call('kr_signals', { section: 'exec' }, opts);
   assert.match(k.text, /\[임원 명단 변화\(정기보고서\)\] 아직 수집 전/);
-  assert.match(k.text, /\[수시 임원 공시·타사 임원 명단 · 확인 [^\]]+ · 최근 60일\] A 1 · B 2 · C 1\(C는 show_all=true 또는 company 낱말로\)/);
+  assert.match(k.text, /\[수시 임원 공시·타사 임원 명단 · 확인 [^\]]+ · 최근 60일\] A 1 · B 3 · C 1\(C는 show_all=true 또는 company 낱말로\)/);
+  assert.match(k.text, /- \[신규\] B · [\d-]+ [\d:]+ · 현대모비스 · 대표이사 변경\n   잡힌 사실: 현대모비스 대표이사 변경 공시/);   // 12-12: 원천·종류가 같으면 한 번만
   assert.match(k.text, /명단 순환 800\/4013곳 본 적 있음\(처음 본 회사는 기준선\)/);
   assert.match(k.text, /- \[신규\] B · [\d-]+ [\d:]+ · 부품사 · 독립이사 신고 독립이사 선임 · 출입처 현대차 출신\n   잡힌 사실: 부품사 독립이사 선임 신고/);
   assert.doesNotMatch(k.text, /박작은/);
