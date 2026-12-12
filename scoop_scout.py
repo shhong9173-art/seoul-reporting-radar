@@ -219,10 +219,31 @@ TOPIC_RE=re.compile(r"자동차|전기차|하이브리드|PBV|자율주행|ADAS|
 MONEY_RE=re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(조|억|만)\s*(?:원)?")
 
 
+# 12-13: 기사 제목은 '2천852억'·'1천980억'·'1조5천억'처럼 천·백을 한글로 쓴다 — 852억·980억·1조로 읽어 공시 제목 '2,852억원'과
+# 같은 액수로 못 맞췄다(기보도 대조 실패). '1조5천억'과 '1조2천억'은 둘 다 1조로 읽혀 같은 액수로 맞기도 했다.
+KOR_MONEY_RE=re.compile(r"(?<![\d.,])(\d+)\s*천\s*(?:(\d)\s*백\s*)?(\d{1,3})?(?=\s*(?:억|만))|(?<![\d.,])(\d+)\s*백\s*(\d{1,2})?(?=\s*(?:억|만))")
+JO_EOK_RE=re.compile(r"(?<![\d.,])(\d[\d,]*)\s*조\s*(\d[\d,]*)\s*억")
+
+
+def _korean_digits(text):
+    def take(m):
+        if m.group(1) is not None:
+            return str(int(m.group(1))*1000+int(m.group(2) or 0)*100+int(m.group(3) or 0))
+        return str(int(m.group(4))*100+int(m.group(5) or 0))
+    return KOR_MONEY_RE.sub(take,text)
+
+
 def money_amounts(text):
-    """1억 이상 액수를 백만원 단위 정수로(제목끼리 같은 사건 비교용)."""
+    """1억 이상 액수를 백만원 단위 정수로(제목끼리 같은 사건 비교용). '1조5000억'은 한 액수."""
     out=set()
-    for n,u in MONEY_RE.findall(str(text or "")):
+    t=_korean_digits(str(text or ""))
+    for jo,eok in JO_EOK_RE.findall(t):
+        try:
+            out.add(round((float(jo.replace(",",""))*1e12+float(eok.replace(",",""))*1e8)/1e6))
+        except ValueError:
+            pass
+    t=JO_EOK_RE.sub(" ",t)
+    for n,u in MONEY_RE.findall(t):
         try:
             v=float(n.replace(",",""))*{"조":1e12,"억":1e8,"만":1e4}[u]
         except ValueError:
