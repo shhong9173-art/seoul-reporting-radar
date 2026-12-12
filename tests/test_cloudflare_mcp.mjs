@@ -1,4 +1,4 @@
-import { irNote } from '../cloudflare/trademarks.mjs';
+import { classLabel, crossOfficeIndex, crossOfficeNote, irNote } from '../cloudflare/trademarks.mjs';
 import { CAL_PATH, calendarLines, calendarRows, dayLabel } from '../cloudflare/calendar.mjs';
 import { RATING_PATH, historyLines, ratingLines, ratingRecent, ratingTodayLines } from '../cloudflare/ratings.mjs';
 import { DAILY_TASKS, alertGaps, alertRuns, taskGap } from '../cloudflare/alert_health.mjs';
@@ -3805,6 +3805,39 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   assert.ok(list.body.result.tools.some((x) => x.name === 'trademarks'));
   assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 50개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 해외 공장 환경영향평가, 해외 기업결합 심사, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'trademarks'));  // private only
+});
+
+test('trademarks: the same name or the same figurative class set filed at another office is named on the line (12-12 Hyundai Essential Parts EU·US, figure KR·EU)', () => {
+  const cls10 = ['03', '09', '12', '14', '18', '21', '24', '25', '27', '28'];
+  const doc = {
+    filings: [
+      ...cls10.map((c, i) => ({ company: '현대자동차', title: '(문자 없는 도형 상표)', applicationDate: '2026-11-24', tier: 'C', classes: [c], applicationNumbers: [String(4020260254629 + i)] })),
+      { company: '현대자동차', title: '(문자 없는 도형 상표)', applicationDate: '2026-11-24', tier: 'C', classes: ['12'], applicationNumbers: ['4020260254800'] },
+      { company: '현대위아', title: '(문자 없는 도형 상표)', applicationDate: '2026-11-27', tier: 'C', classes: ['07', '09', '12'], applicationNumbers: ['4020260259581'] },
+    ],
+    eu: { filings: [
+      ...cls10.map((c, i) => ({ company: '현대자동차', title: '(FIGURATIVE)', applicationDate: '2026-12-03', tier: 'C', classes: [Number(c)], applicationNumber: String(19459201 + i) })),
+      ...['01', '07', '09', '11'].map((c, i) => ({ company: '현대자동차', title: 'Hyundai Essential Parts', applicationDate: '2026-11-30', tier: 'C', classes: [c], applicationNumber: String(19457088 + i) })),
+      { company: '현대자동차', title: 'GENESIS MAGMA', applicationDate: '2026-10-01', tier: 'C', classes: ['12'], applicationNumber: '19400000' },
+    ] },
+    us: { filings: [
+      ...['01', '07', '09', '11'].map((c, i) => ({ company: '현대자동차', title: 'HYUNDAI ESSENTIAL PARTS', applicationDate: '2026-11-30', tier: 'C', classes: [c], applicationNumber: String(50243911 + i) })),
+      { company: '기아', title: 'Hyundai Essential Parts', applicationDate: '2026-11-30', tier: 'C', classes: ['12'], applicationNumber: '50249999' },
+    ] },
+  };
+  const idx = crossOfficeIndex(doc);
+  assert.equal(crossOfficeNote({ company: '현대자동차', title: 'Hyundai Essential Parts', classes: ['01'] }, 'EM', idx), ' · 같은 이름을 다른 관청에도: 미국 2026-11-30');
+  assert.equal(crossOfficeNote({ company: '현대자동차', title: 'HYUNDAI ESSENTIAL PARTS', classes: ['01'] }, 'US', idx), ' · 같은 이름을 다른 관청에도: 유럽 2026-11-30');
+  // 국내 도형(이어진 출원번호 10건을 접은 줄) ↔ 유럽 도형(상품류마다 출원) — 상품류 묶음이 똑같을 때만
+  const krFig = { company: '현대자동차', title: '(문자 없는 도형 상표) · 같은 날 이어진 출원번호 10건 — 같은 도형일 수 있음(견본 이미지 확인)', classes: cls10 };
+  assert.equal(crossOfficeNote(krFig, 'KR', idx), ' · 같은 상품류 도형 상표를 다른 관청에도: 유럽 2026-12-03(같은 도형인지 견본 확인)');
+  assert.equal(crossOfficeNote({ company: '현대자동차', title: '(FIGURATIVE)', classes: cls10.map(Number) }, 'EM', idx), ' · 같은 상품류 도형 상표를 다른 관청에도: 국내 2026-11-24(같은 도형인지 견본 확인)');
+  assert.equal(crossOfficeNote({ company: '현대자동차', title: '(문자 없는 도형 상표)', classes: ['12'] }, 'KR', idx), '');      // 상품류 하나뿐인 도형은 잇지 않는다
+  assert.equal(crossOfficeNote({ company: '현대위아', title: '(문자 없는 도형 상표)', classes: ['07', '09', '12'] }, 'KR', idx), '');   // 다른 관청에 없음
+  assert.equal(crossOfficeNote({ company: '현대자동차', title: 'GENESIS MAGMA', classes: ['12'] }, 'EM', idx), '');                    // 한 관청만
+  assert.equal(crossOfficeNote({ company: '기아', title: 'Hyundai Essential Parts', classes: ['12'] }, 'US', idx), '');                // 다른 회사의 같은 이름은 아님
+  assert.equal(classLabel('24'), '24류(직물·침구)');
+  assert.equal(classLabel('27'), '27류(카펫·매트)');
 });
 
 test('patents_abroad: EPO OPS EP·WO publications are private, families grouped, throttle stops shown as unverified, radar_today lists them as C', async () => {
