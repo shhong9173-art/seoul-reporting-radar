@@ -1238,6 +1238,21 @@ test('해외 무역구제 조사 개시(12-07): 대만 한국·중국산 냉연 
   assert.deepEqual(lineDates('115.12.7 · 2026-11-02 · 31/10/2026 · 10/31/2026'), ['2026-12-07', '2026-11-02', '2026-10-31', '2026-10-31']);
 });
 
+test('trade_remedies 공고 변화 (12-12): 대만 관무서 사건 줄 끝의 첨부 이름(申請書·Part1~10·odt檔案)은 잡힌 사실에서 뗀다', async () => {
+  const opts = PRIVATE();
+  const tw = { id: 'tw-ad-cases:特定冷軋扁軋鋼品 — 韓國', pageId: 'tw-ad-cases', country: '대만', label: '대만 관무서 반덤핑 조사 사건(近年調查案件)', detectedAt: '2026-12-07T20:00:00+09:00',
+    text: '近年調查案件-反傾銷稅案 特定冷軋扁軋鋼品 — 韓國 中國大陸 115.12.7 自即日起進行調查 台財關字第1151032545號公告 申請書 公開版 申請書附件_公開版 Part1 Part2 應訴申請表-中文版(出口商/製造商) odt檔案 pdf檔案',
+    url: 'https://web.customs.gov.tw/singlehtml/717?cntId=cus1_79267_717' };
+  const doc = { schema: 'trade_remedy/v1', generatedAt: '2026-12-07T20:00:00+09:00', quotas: [], notices: [], checks: [{ source: '대만 관무서', status: 'ok' }],
+    pages: [{ id: 'tw-ad-cases', label: '대만 관무서 반덤핑 조사 사건(近年調查案件)', country: '대만', status: 'ok', url: tw.url, lines: {} }], events: [tw], listingProducers: {} };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('trade_remedies', { section: 'notices' }, { ...opts, now: new Date('2026-12-08T00:00:00Z') })).text;
+  const line = r.split('\n').find((l) => l.includes('잡힌 사실: 近年調查案件')) ?? '';
+  assert.match(line, /特定冷軋扁軋鋼品 — 韓國 中國大陸 115\.12\.7 自即日起進行調查 台財關字第1151032545號公告$/);
+  assert.doesNotMatch(r, /申請書|odt檔案|Part1/);
+  assert.match(r, /115\.12\.7 = 2026-12-07\(민국 연도\)/);                        // 낱말 풀이는 그대로
+});
+
 test('해외 무역구제 확정 조치(12-07): 대만 한국산 전기강판 관세 부과·부과 안 함 새 줄은 A, 현행 부과 표 줄·한국 없는 부과 줄은 그대로', async () => {
   const opts = PRIVATE();
   const at = '2026-12-10T20:00:00+09:00';

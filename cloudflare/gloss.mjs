@@ -116,3 +116,7 @@ export function foreignGloss(pageId, text) {
   const note = pageId === 'eu-merger' ? '번역 아님 — 누가 무엇을 얼마에 사는지·지분율은 원문과 회사' : '번역 아님 — 누가 거는 조치인지·문장 뜻은 원문';
   return words.length ? `${lang[0]} 낱말 풀이: ${words.join(' · ')} (${note})` : '';
 }
+
+// 대만 관무서 사건 표 줄 끝의 첨부 이름(申請書 公開版·Part1~10·應訴申請表·odt檔案·pdf檔案)은 화면에서 뗀다(12-07 — 사실 줄이 첨부 이름으로 길어졌다).
+// 12-12: radar_today에만 쓰이고 trade_remedies 공고 변화의 '잡힌 사실'엔 첨부 이름 30여 개가 그대로 나왔다 — 두 곳이 같이 쓰게 여기로
+export const lineText = (e) => (/^tw-ad-/.test(String(e?.pageId ?? '')) ? String(e?.text ?? '').replace(/\s+(?:申請書|應訴申請表|附件|Part\s*\d|odt檔案|pdf檔案)[\s\S]*$/, '') : String(e?.text ?? ''));
