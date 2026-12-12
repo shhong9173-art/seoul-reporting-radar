@@ -175,6 +175,15 @@ class Litigation(unittest.TestCase):
         self.assertEqual(c("Vierra v. Hyundai Motor America", suitNature="442 Civil Rights: Jobs")[0], "고용 차별(개인)")
         self.assertEqual(c("Vierra v. Hyundai Motor Company")[1], 2)                              # 본사 상대는 그대로
 
+    def test_magnuson_moss_cases_fold_whatever_the_suit_type_12_13(self):
+        # 12-13 운영: 레몬법(매그너슨-모스 보증법) 사건이 종류 칸 때문에 계약·기타 법령(B)으로 떴다
+        c = lambda name, **kw: w.classify({"court_id": "vawd", "caseName": name, **kw})  # noqa: E731
+        self.assertEqual(c("Liu v. Kia America, Inc.", suitNature="190 Contract: Other", cause="15:2301 Magnuson-Moss Warranty Act"), ("소비자·제조물책임", 3))
+        self.assertEqual(c("Thibodeaux v. Kia America, Inc.", suitNature="890 Other Statutory Actions", cause="15:2301 Magnuson-Moss Warranty Act"), ("소비자·제조물책임", 3))
+        # 회사끼리 계약 다툼(근거가 보증법이 아닌 것)은 그대로 계약
+        self.assertEqual(c("Pereira v. Kia America, Inc.", suitNature="190 Contract: Other", cause="28:1332 Diversity-Other Contract"), ("계약", 1))
+        self.assertEqual(c("Acme Parts LLC v. Hyundai Motor America", suitNature="190 Contract: Other", cause="28:1332 Breach of Warranty"), ("계약", 1))
+
     def test_later_run_marks_new_and_keeps_older_cases(self):
         first = run()
         first["cases"] = [x for x in first["cases"] if x["id"] != "cl:3"]
@@ -746,6 +755,15 @@ class LateBaseline(unittest.TestCase):
         self.assertEqual((cases["cl:42"].get("baseline"), cases["cl:42"]["isNew"]), (None, True))    # 14일 안 접수 — 새 항목
         self.assertNotIn("cl:43", cases)                                                             # 일진제강 ≠ 일진전기
         self.assertIn("cl:7", cases)
+
+    def test_stored_lemon_law_case_is_folded_12_13(self):
+        # 창 밖으로 남겨 둔 사건(11-18 Liu v. Kia America — 190 계약)도 근거가 매그너슨-모스 보증법이면 소비자 소송으로 접는다
+        stored = dict(case(45, "Liu v. Kia America, Inc.", ["Liu", "Kia America, Inc."], date="2026-11-18", court="vawd"),
+                      id="cl:45", beat=["기아"], matchedParties=["Kia America, Inc."], category="계약", priority=1,
+                      suitNature="190 Contract: Other", cause="15:2301 Magnuson-Moss Warranty Act", firstSeen="2026-11-19T07:50:00+09:00")
+        prev = {"cases": [stored], "checks": [{"source": f"CourtListener {g}", "status": "ok"} for g, _ in w.GROUPS]}
+        cases = {x["id"]: x for x in self.run_at(prev, {})["cases"]}
+        self.assertEqual((cases["cl:45"]["category"], cases["cl:45"]["priority"]), ("소비자·제조물책임", 3))
 
     def test_stored_cases_are_rechecked_against_current_party_rules(self):
         stored_iljin = dict(case(43, "ILJIN Steel Corporation v. United States", ["ILJIN Steel Corporation", "United States"], date="2026-10-23", court="cit"),
