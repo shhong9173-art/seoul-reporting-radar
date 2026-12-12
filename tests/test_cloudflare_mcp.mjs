@@ -6939,6 +6939,25 @@ test('지분·자사주 변동(governance): 임원 집단 보고·일상 아닌 
   assert.deepEqual(items.items.find((x) => x.id === 'treasury:20261015000414').check.terms, ['자사주']);
 });
 
+test('지방의회·국회 회의록·노조 성명 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const post = (feed, body) => worker.fetch(new Request(ORIGIN + '/ingest/' + feed, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(body) }), env, {});
+  const five = (mk) => [1, 2, 3, 4, 5].map(mk);
+  assert.equal((await post('council-minutes', { schema: 'council_minutes/v1', generatedAt: now, status: 'complete', events: [], checks: [{ source: '국회도서관 지방의회 회의록(CLIK)', status: 'ok', returned: 5, opened: 5 }],
+    items: five((i) => ({ id: `clik:C${i}`, company: '기아', council: '화성시의회', meeting: `제30${i}회 본회의`, date: '20261120', tier: 'A', docid: `C${i}`, snippets: ['기아 공장 증설'], firstSeen: now })) })).status, 200);
+  assert.equal((await post('assembly-minutes', { schema: 'assembly_minutes/v1', generatedAt: now, status: 'complete', events: [], checks: [{ source: '열린국회정보 회의록', status: 'ok', meetings: 5, returned: 5, opened: 5, read: 5 }],
+    items: five((i) => ({ id: `nam:${i}:현대제철`, company: '현대제철', kind: '위원회 회의록', committee: '산업통상자원중소벤처기업위원회', date: '20261120', tier: 'A', pid: String(i), snippets: ['현대제철 가동 중단'], firstSeen: now })) })).status, 200);
+  assert.equal((await post('union-notices', { schema: 'union_notices/v1', generatedAt: now, status: 'complete', seen: {}, events: [], checks: [{ source: '금속노조 보도자료/성명', status: 'ok', returned: 5 }],
+    posts: five((i) => ({ id: `un:ce_B12:${i}`, board: '금속노조 보도자료/성명', title: `[성명] 현대차 파업 ${i}`, date: now, companies: ['현대차'], company: '현대차', tier: 'A', inTitle: true, url: `https://www.kmwu.kr/x/${i}`, firstSeen: now })) })).status, 200);
+  for (const section of ['council', 'assembly', 'labor']) {
+    const text = (await call('kr_official', { section, limit: 2 }, opts)).text;
+    assert.match(text, /\] 5건\n[\s\S]*\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n/, section);
+    assert.doesNotMatch((await call('kr_official', { section, limit: 5 }, opts)).text, /… 남은 \d+건\(limit을 늘리거나/, section);
+  }
+});
+
 test('기자 기사 자동 대조(my-articles): radar_today 항목에 기자 기사 표시, candidate_weekly_review 끝에 감시별 먼저 잡은 수(판정과 별개)', async () => {
   const opts = PRIVATE();
   const env = opts.env;
