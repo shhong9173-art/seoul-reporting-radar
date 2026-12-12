@@ -87,6 +87,7 @@ GROUP = {"현대차": r"^(?:현대|기아|에이치엘|HL)", "기아": r"^(?:현
 KIND = re.compile(r"단일판매|공급계약|생산중단|양수|양도|취득|처분|합병|분할|영업정지|투자판단")
 DEAL = re.compile(r"양수|양도|취득|처분|합병|분할")
 LABEL = re.compile(r"계약\s*상대|거래\s*상대|상대방|양수인|양도인|매수인|매도인|발행회사|고객사|납품처|발주처")
+PARTY = re.compile(r"거래\s*상대방\s*(?:회사명\s*\(\s*성명\s*\)|회사명|성명)")
 SKIP_KIND = re.compile(r"전환사채|신주인수권|교환사채|자기주식|자기사채|기업설명회|투자유의|조회공시|임원|최대주주등소유주식|실적|배당|주주총회|감사보고서")
 
 
@@ -187,9 +188,20 @@ def judge(filing, docs):
     found = beats_in(head)
     if not found:
         return None
-    m = next(rx.search(head) for k, rx in BEAT_RX if k == found[0])
+    # 12-12: '거래상대방 회사명(성명)' 칸이 있으면 그 칸의 회사를 맨 앞에 — 출입처 이름 표 순서로 고르면 여천NCC의 DL케미칼 PE 사업 영업양수
+    # (20261211000375, 거래상대방 DL케미칼(주))가 본문 '향후 회사구조개편' 문장에 먼저 나오는 '한화솔루션이 거래 상대'로 떴다.
+    # 칸을 읽었는데 출입처가 아니면(여천NCC 등) 본문에 이름만 나온 것 — 거래 상대라고 하지 않는다
+    party_named = None
+    pm = PARTY.search(head)
+    if pm and DEAL.search(name):
+        seg = re.split(r"자본금|주요\s*사업|본점|회사와의", head[pm.end(): pm.end() + 80])[0]
+        if seg.strip():
+            party_named = beats_in(seg, loose=True)
+            found = party_named + [k for k in found if k not in party_named]
+    m = next(rx.search(head) for k, rx in BEAT_RX if k == found[0]) or LOOSE[found[0]].search(head)
     ctx = head[max(0, m.start() - 120): m.end() + 140]
-    role = "생산중단 공시에 이름" if "생산중단" in name else "투자판단 공시에 이름" if "투자판단" in name else "자산·영업·지분 거래 상대"
+    role = ("생산중단 공시에 이름" if "생산중단" in name else "투자판단 공시에 이름" if "투자판단" in name
+            else "거래 공시 본문에 이름(거래상대방은 다른 회사)" if party_named == [] else "자산·영업·지분 거래 상대")
     amt = re.search(r"(?:양수|양도|취득|처분)\s*(?:가액|금액|대금)[^0-9]{0,30}([\d,]{6,})", head)
     return found, role, ctx, int(amt.group(1).replace(",", "")) if amt else None
 
