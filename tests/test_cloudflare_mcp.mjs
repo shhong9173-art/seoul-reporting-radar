@@ -659,6 +659,16 @@ test('news_check: Naver goes through API HUB first and old Developers Center key
   assert.match(x.text, /판정: 미확인/);
 });
 
+test('신용평가 내역 12-12: limit으로 잘린 회사 수를 적는다(30곳 중 12곳만 말없이 보이던 것)', () => {
+  const co = (g) => ({ report: '반기보고서 (2026.06)', url: 'https://x', rows: [{}], changes: [], latest: { 회사채: { NICE: { grade: g, outlook: '' } } } });
+  const h = { checks: [], companies: { 가사: co('AA'), 나사: co('A+'), 다사: co('A'), 라사: { report: 'r', url: 'https://x', rows: [{}], changes: [], latest: {} }, 마사: co('BBB') } };
+  const two = historyLines(h, { limit: 2, nowMs: Date.parse('2026-12-12T00:00:00Z') }).join('\n');
+  assert.match(two, /^나사 — 회사채 NICE A\+/m);
+  assert.doesNotMatch(two, /^다사 — /m);
+  assert.match(two, /… 등급 줄 2곳 더\(company로 좁히거나 limit을 늘려 보기\)/);   // 다사·마사(등급 없는 라사는 세지 않음)
+  assert.doesNotMatch(historyLines(h, { limit: 40, nowMs: Date.parse('2026-12-12T00:00:00Z') }).join('\n'), /곳 더/);
+});
+
 test('source_document reads the DART filing body instead of the frame page', async () => {
   const frame = `<html><body>잠시만 기다려주세요<script>
     node1['text'] = "기업가치제고계획(자율공시)"; node1['rcpNo'] = "20261021800308"; node1['dcmNo'] = "11111"; node1['eleId'] = "0";
