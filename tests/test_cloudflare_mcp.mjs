@@ -2082,6 +2082,25 @@ test('converging signals: background (workforce project, recent permit, stopped 
   assert.ok(convergence([{ ...suit, fact: `${suit.fact} · 현대제철 창원공장 과태료` }, stackCw], { cut: Date.parse('2026-10-29T03:00:00Z') }).some((x) => x.place === '창원'));   // 공장 이름이 함께 있으면 묶는다
 });
 
+test('캐나다 판정 이유서: 덤핑 표와 덤핑·보조금 표에 같은 마진으로 두 번 나온 수출자는 한 번만(12-13 철강 밴드 Sam Hwan)', async () => {
+  const at = new Date(NOW.getTime() - 3600000).toISOString();
+  const day = (n) => new Date(NOW.getTime() + n * 86400000).toISOString().slice(0, 10);
+  const fd = 'https://www.cbsa-asfc.gc.ca/sima-lmsi/i-e/ss2025/ss2025-fd-eng.html';
+  const cbsa = { checkedAt: at, baselineAt: at, lists: { 'i-e': { status: 'ok', kind: '조사', cases: {} } }, measures: {}, sor: {
+    [fd]: { v: 1, readAt: at, date: day(-300), title: 'Statement of reasons—Final decisions', case: 'Steel Strapping: Dumping (China, South Korea, Türkiye and Vietnam) and subsidy (China)',
+      rows: [{ exporter: 'Sam Hwan Steel Co., Ltd.', vals: { '덤핑 마진': '0%' }, table: 'Table 1: Margins of dumping' },
+        { exporter: 'Sam Hwan Steel Co., Ltd.', vals: { '덤핑 마진': '0%', 보조금: 'N/A' }, table: 'Table 5: Summary' },
+        { exporter: 'Other Steel Co., Ltd.', vals: { '덤핑 마진': '3.1%' }, table: 'Table 1' },
+        { exporter: 'Other Steel Co., Ltd.', vals: { '덤핑 마진': '4.2%' }, table: 'Table 5' },      // 마진이 다르면 합치지 않는다
+        { exporter: 'All other exporters', vals: { '덤핑 마진': '25.1%', 보조금: 'N/A' }, table: 'Table 5' }] } } };
+  const o = PRIVATE();
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [], events: [], cbsa }) }), o.env, {})).status, 200);
+  const sec = (await call('trade_remedies', { section: 'cbsa' }, o)).text;
+  assert.match(sec, /\n   한국 수출자: Sam Hwan Steel Co\., Ltd\. 덤핑 마진 0%·보조금 N\/A · Other Steel Co\., Ltd\. 덤핑 마진 3\.1% · Other Steel Co\., Ltd\. 덤핑 마진 4\.2% · All other exporters 덤핑 마진 25\.1%·보조금 N\/A — /);
+  assert.equal((sec.match(/Sam Hwan/g) ?? []).length, 1);
+});
+
 test('굴뚝 즉시 알림 대상(11-04·11-08 기자 결정): 다른 감시가 같은 공장 이름을 가리키거나 배출구 절반 넘게 사흘 넘게 가동중지일 때만 표시', async () => {
   const opts = PRIVATE();
   const env = opts.env;
