@@ -227,6 +227,16 @@ class Views(unittest.TestCase):
         # 지분공시 줄이 먼저 오면 제목에 보고자가 이미 있다 — 메모에 다시 적지 않는다
         self.assertNotIn("보고자", v.merge_clues(gov + dart)[0]["note"])
 
+    def test_governance_zero_change_reads_unchanged_12_12(self):
+        # 12-12 운영: LS 구자열 5% 보고(특별관계자 계약 변경) — 증감 0을 '+0.00%p'로 쓰지 않는다
+        gov = v.from_governance({"items": [{"company": "LS", "team": "전력·에너지", "kind": "대량보유(5%)", "date": "2026-12-11",
+                                            "receiptNo": "20261211000618", "reporter": "구자열", "ratio": 33.11, "ratioChange": 0.0,
+                                            "tags": ["[사유: 특별관계자·계약]"], "routine": False}]})
+        self.assertEqual(gov[0]["title"], "LS · 대량보유(5%) · 구자열 비율 그대로")
+        gov = v.from_governance({"items": [{"company": "LS", "kind": "대량보유(5%)", "date": "2026-12-11", "receiptNo": "1",
+                                            "reporter": "구자열", "ratioChange": -0.5}]})
+        self.assertEqual(gov[0]["title"], "LS · 대량보유(5%) · 구자열 -0.50%p")
+
     def test_group_affiliate_disclosures_are_routine(self):
         # 10-29~30 운영 제목(공정거래법 대규모기업집단 정기 공시)
         for t in ["현대자동차 · 특수관계인으로부터채권매수", "현대자동차 · 특수관계인에대한부동산임대", "현대자동차 · 특수관계인과의내부거래",

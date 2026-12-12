@@ -449,6 +449,8 @@ def from_governance(data):
         change = x.get("ratioChange")
         # 첫 보고(10% 선을 넘어 처음 낸 임원·주요주주 보고)는 증감이 보유 전체라 '+10.00%p'가 아니다(governance_watch.insider_item firstReport)
         delta = f" {change:+.2f}%p" if isinstance(change, (int, float)) and not x.get("firstReport") else ""
+        if delta and change == 0:  # 12-12: 계약 변경 보고가 '+0.00%p'로 — 비율은 그대로
+            delta = " 비율 그대로"
         who = x.get("reporter") or ""
         role = f"({x['role']})" if x.get("role") else ""
         row = clue(kind=None, source="DART 지분공시", title=f"{x.get('company')} · {x.get('kind')} · {who}{role}{delta}",
