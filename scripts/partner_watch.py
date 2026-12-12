@@ -141,6 +141,23 @@ def name_list(sent):
     return sent.count(",") + len(BULLET.findall(sent)) >= 5 and bool(LIST_CUE.search(sent))
 
 
+# 업계 일반 서술 속 이름(12-12 partner_filings 실제 화면: GrowHub F-1 '…continued growth in EV sales by Hyundai Motor, Kia and other
+# manufacturers'가 같은 문장의 'investment in EV production capacity' 때문에 A로 떴다) — 출입처 이름 바로 뒤에 'and other
+# manufacturers'처럼 '그 밖의 업체들'이 붙으면 시장 설명이다. 두 회사 사이 계약 낱말(agreement·contract 등)이 같은 문장에 있으면 접지 않는다.
+OTHERS_TAIL = re.compile(r"(?:\s*,?\s*(?:and\s+)?[A-Z][\w&.-]*(?:\s+[A-Z][\w&.-]*){0,3}){0,3}"   # 'Group'·', Kia' 같은 이어진 이름
+                         r"(?:,\s*|\s+)(?:and|or)\s+other\s+(?:[a-z-]+\s+){0,2}"
+                         r"(?:manufacturers|automakers|carmakers|OEMs|producers|steelmakers|companies|suppliers|players|brands)\b")
+STRONG_DEAL = re.compile(r"\b(?:agreements?|contracts?|purchase orders?|orders?|offtake|off-take|joint ventures?|memorandum|MOU|licen[cs]e|"
+                         r"acquisition|acquired?|merger)\b", re.I)
+
+
+def industry_mention(sent, phrases):
+    """출입처 이름(쉼표로 이어진 다른 이름 몇 개 포함) 바로 다음에 'and other manufacturers' 꼴이 붙고, 계약 낱말이 없는 문장."""
+    if STRONG_DEAL.search(sent):
+        return False
+    return any(OTHERS_TAIL.match(sent, m.end()) for ph in phrases for m in re.finditer(re.escape(ph), sent, re.I))
+
+
 def classify(it):
     """routine: no dealing with the beat company (holdings tables) → C. finNote: periodic financial-statement
     notes, often restating an existing arrangement → never A. dealNear: a deal word in a sentence that names the
@@ -164,6 +181,9 @@ def classify(it):
             return
         if all(name_list(x) for x in sents):
             it["routine"] = "여러 회사 이름 나열(고객사·거래처 목록) 속 하나 — 출입처와의 새 거래 문구 아님"
+            return
+        if all(industry_mention(x, it.get("phrases") or []) for x in sents):
+            it["routine"] = "업계 일반 서술('출입처 등 그 밖의 업체들') 속 이름 — 출입처와의 거래 문구 아님"
             return
     if len(GUARANTEE_ROW.findall(sn)) >= 3:
         it["routine"] = "보증 표(보증 종류·금액·수혜자 칸) 속 수혜자 이름 — 고객 계약에 딸린 이행·하자 보증 줄, 새 거래 문구 아님"

@@ -392,6 +392,26 @@ class EdgarNoise(unittest.TestCase):
         cut = self.item("edgar:c-1:x.htm", "2026-10-21", "The Company entered into a supply agreement for cells with a customer in Asia.")
         self.assertNotIn("dealNear", self.run_with([cut])["items"][0])
 
+    def test_industry_generic_mention_is_routine_12_12(self):
+        # 12-12 partner_filings 실제 화면: GrowHub F-1 시장 설명(발췌 그대로)이 'investment in' 낱말 때문에 A
+        grow = {"phrases": ["Hyundai Motor", "Kia"], "form": "F-1", "filer": "GrowHub Ltd  (TGHL)", "snippet": (
+            "…s demand for EV-related electrolytes in North America to benefit over time from continued investment in EV production capacity, "
+            "new vehicle launches by major manufacturers, the resumption and expansion of production by certain automotive OEMs, and continued "
+            "growth in EV sales by Hyundai Motor, Kia and other manufacturers. Although the North American EV market has experienced periods of slower grow…")}
+        w.classify(grow)
+        self.assertIn("업계 일반 서술", grow.get("routine", ""))
+        # 두 회사 사이 계약 문장은 'and other manufacturers'가 붙어도 접지 않는다
+        deal = {"phrases": ["Hyundai Motor"], "form": "8-K", "filer": "X", "snippet": (
+            "We signed a multi-year supply agreement with Hyundai Motor and other manufacturers in October 2026.")}
+        w.classify(deal)
+        self.assertNotIn("routine", deal)
+        self.assertIs(deal["dealNear"], True)
+        # 'other'가 이름 뒤에 바로 붙지 않으면 그대로
+        plain = {"phrases": ["Hyundai Motor"], "form": "8-K", "filer": "X", "snippet": (
+            "Hyundai Motor invested in our plant, and other manufacturers may follow.")}
+        w.classify(plain)
+        self.assertNotIn("routine", plain)
+
     def test_financial_statement_note_is_flagged_not_hidden(self):
         doc = self.run_with([self.item("edgar:k-1:a2q26_seperatexreviewrep.htm", "2026-10-23", self.KT, filer="KT CORP", form="6-K/A")])
         it = doc["items"][0]
