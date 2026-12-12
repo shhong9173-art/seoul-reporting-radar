@@ -1165,7 +1165,18 @@ export function cbsaSection(cbsa, events, q = '', limit = 12, showAll = false, f
   const out = [`\n[캐나다 CBSA · 한국 관련 사건 ${cases.length}건(조사·종료재심·행정재심) · 확인 ${String(cbsa.checkedAt).slice(0, 16)} · 기준선 ${String(cbsa.baselineAt ?? '').slice(0, 10)}]`];
   if (failed.length) out.push(`미확인(0건 아님): ${failed.join(' · ')} — 아래는 직전에 읽은 것`);
   const shownSor = new Set();
-  const sorRows = (rows) => { const n = showAll ? 12 : 6; return `${rows.slice(0, n).map((r) => `${r.exporter} ${Object.entries(r.vals ?? {}).map(([k, v]) => `${k} ${v}`).join('·')}`).join(' · ')}${rows.length > n ? ' 외' : ''}`; };
+  // 12-13: 덤핑 표와 덤핑·보조금 표에 같은 수출자가 같은 마진으로 두 번 나오면 한 줄로 합친다('Sam Hwan Steel 덤핑 마진 0% · Sam Hwan Steel 덤핑 마진 0%·보조금 N/A')
+  const mergeSor = (rows) => {
+    const out = [];
+    for (const r of rows ?? []) {
+      const key = String(r.exporter ?? '').toLowerCase().replace(/[\s.,]+/g, ' ').trim();
+      const prev = out.find((x) => x.key === key && Object.entries(r.vals ?? {}).every(([k, v]) => !(k in x.vals) || x.vals[k] === v));
+      if (prev) Object.assign(prev.vals, r.vals ?? {});
+      else out.push({ key, exporter: r.exporter, vals: { ...(r.vals ?? {}) } });
+    }
+    return out;
+  };
+  const sorRows = (raw) => { const rows = mergeSor(raw); const n = showAll ? 12 : 6; return `${rows.slice(0, n).map((r) => `${r.exporter} ${Object.entries(r.vals ?? {}).map(([k, v]) => `${k} ${v}`).join('·')}`).join(' · ')}${rows.length > n ? ' 외' : ''}`; };
   const line = (c) => {
     const docs = [...(c.docs ?? [])].filter((d) => !/^(?:Exhibit list|Listing of counsel)/i.test(d.title)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
     const last = docs.slice(0, showAll ? 8 : 3).map((d) => `${d.date || '날짜 없음'} 「${d.title}」`).join(' · ');
