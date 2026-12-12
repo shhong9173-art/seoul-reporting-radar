@@ -193,6 +193,8 @@ function euSection(eu, { q, name, cls, all, from, limit, office = 'EM', nowMs = 
       + ` · 출원번호 ${f.applicationNumber}${(f.moreNumbers ?? []).length ? ` 외 ${f.moreNumbers.length}건(상품류마다 출원)` : ''}${f.route ? `(${f.route})` : ''} · 출원인 ${(f.applicants ?? []).join(' | ') || '?'} · 상태 ${f.status ?? '?'}${basisNote(f)}${irNote(f)}${goodsNote(f)}${f.via === 'signa' ? ' · Signa' : ''}`);
   }
   if (!rows.length) out.push((eu.blocked && eu.provider !== 'signa') || bad.length || waitingEu.length ? '없음 — 다만 대기·실패한 회사는 미확인' : '없음');
+  // 12-13 화면: '[새로 본 유럽 출원] 6건' 아래 5줄만 나오고 남은 수가 없었다(미국도 같음) — 국내 칸처럼 남은 수를 밝힌다
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(company·name·class로 좁히기)`);
   out.push(`검증 상태: ${T.verify}(자동 수집${eu.provider === 'signa' ? ', Signa 2차 자료 — 불완전·부정확할 수 있음' : ''}). ${T.how}`);
   return out;
 }
