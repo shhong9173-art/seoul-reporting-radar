@@ -1141,6 +1141,9 @@ class RunDoc(unittest.TestCase):
         self.assertEqual([c["source"] for c in doc["checks"]], ["공정위 의결서", "한전 전자입찰", "산업통상부 보도자료", "공정위 보도자료", "정책브리핑 부처 보도자료", "시·도 보도자료", "나라장터 낙찰", "나라장터 계약", "국민연금 의결권 행사", "공정위 심의안건", "KOMIS 아연"])
         self.assertEqual(doc["confirmedScoops"], 0)
         self.assertTrue(isinstance(doc["prices"], list) and doc["prices"])
+        # 12-13: 규칙 문장의 부처도 설정에서 — 재정경제부·보건복지부를 더한 뒤에도 다섯 부처만 적혀 있었다
+        rule = next(r for r in doc["rules"] if r.startswith("정책브리핑 부처 보도자료"))
+        self.assertIn("재정경제부·보건복지부", rule)
 
 
 if __name__ == "__main__":
