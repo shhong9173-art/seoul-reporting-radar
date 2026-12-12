@@ -8902,6 +8902,27 @@ test('처리 장부(11-21): 공고 원문 인용 줄(영어)·검증 상태 안�
   assert.equal(annotateHandled('- 2026-11-14 · 포스코 · BX STEEL POSCO 냉연 합작사 지분 이관(포스코홀딩스→포스코)', L).marked, 1);
 });
 
+test('처리 장부(12-12): 단독 후보 심사의 보도 대조·검색된 기사(↳) 줄 낱말로 다른 건의 〔이미 처리〕를 붙이지 않는다', () => {
+  // 12-12 운영 scoop_screen: 美 후판 반덤핑 최종(포스코) 덩어리가 검색된 기사 「대만, 韓·中 냉연강판 반덤핑 조사…」 때문에 中 합작사 지분 이관 접음 패키지에 붙었다
+  const L = ledgerEntries([{ name: 'posco-cn-jv-transfer', title: '[접음] 포스코홀딩스→포스코 中 합작사(BX STEEL POSCO 냉연 등 2곳) 지분 이관', state: '접음',
+    updated_at: '2026-11-16T05:00:00Z', created_at: '2026-11-16T05:00:00Z', body: '' }], []);
+  const block = ['■ 관련 보도 있음 (39)',
+    '5. [철강·비철] 포스코',
+    '   잡힌 사실: Carbon and Alloy Steel Cut-to-Length Plate From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2024-2025 (단서 · FOREIGN_NOTICE · 2026-12-10)',
+    '   원문: https://www.federalregister.gov/documents/2026/12/10/2026-25015/carbon-and-alloy-steel-cut-to-length-plate-from-the-republic-of-korea-final-results-of-antidumping',
+    '   보도 대조: 질의 "포스코 반덤핑", "포스코 반덤핑 후판" · 네이버(API HUB) ok 100건 · 빙 ok 17건 · 구글 ok 44건',
+    '     ↳ 2026-12-10 [naver] 포스코·포스코인터내셔널, 美 후판 반덤핑 관세 0.60% 확정 — 낱말(반덤핑, 후판) — 동일 사건 미확정 https://sateconomy.co.kr/news/view/1065593054690256',
+    '     ↳ 2026-12-10 [naver] 대만, 韓·中 냉연강판 반덤핑 조사 착수…포스코 현대 등 국내 4개사 — 낱말(반덤핑) — 동일 사건 미확정 http://www.ferrotimes.com/news/articleView.html?idxno=51992',
+    '   검증 상태: 자동 심사(원문 본문·회사 확인 전)',
+    '   id clue:b1a40f5aa8664601'].join('\n');
+  assert.equal(annotateHandled(block, L).marked, 0);
+  // radar_today의 '보도 대조(자동 …):' 줄도 같다
+  assert.equal(annotateHandled(['- 2026-12-10 · 무역구제 · 포스코', '   후판 반덤핑 최종 0.60%',
+    '   보도 대조(자동 12-12 11:55): 관련 보도 있음 — "포스코 中 냉연"', '     ↳ 2026-12-10 [naver] 대만, 韓·中 냉연강판 반덤핑 조사'].join('\n'), L).marked, 0);
+  // 같은 패키지의 실제 건은 그대로 맞는다
+  assert.equal(annotateHandled('- 2026-11-14 · 포스코 · BX STEEL POSCO 냉연 합작사 지분 이관(포스코홀딩스→포스코)', L).marked, 1);
+});
+
 test('처리 장부(11-13): 기자가 접음·보류·발제함으로 남긴 패키지와 이어진 항목은 radar_today에서 숨기고 구역 도구엔 〔이미 처리〕를 붙인다', async () => {
   // 실제 패키지 제목(11-13 운영)과 실제 항목 글 발췌
   const pk = (name, title, state, updated_at, body = '') => ({ name, title, state, updated_at, created_at: updated_at, body });
