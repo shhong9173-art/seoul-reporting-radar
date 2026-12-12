@@ -1,6 +1,7 @@
 // 출입처 유럽(EP)·국제(WO) 특허 공개(EPO OPS 3.2, epo_ops_watch.py 주 1회 토 06:40). 저장된 결과만 읽는다 — 여기서 EPO를 부르지 않는다.
 // EPO OPS 약관 3.2: 자료 그 자체를 공개하지 않는다 — 기자 전용 연결(private)에서만 보인다.
 import { ageNote, readFeed } from './screen.mjs';
+import { runFailNote } from './gh_runs.mjs';
 import { clampInt, hasQuery, textResult } from './common.mjs';
 
 const KST_MS = 9 * 3600000;
@@ -37,7 +38,10 @@ export async function patentsAbroad(ctx, args) {
   const waiting = checks.filter((c) => c.status === 'waiting');
   const bad = checks.filter((c) => !['ok', 'waiting'].includes(c.status));
   const th = doc.throttle ?? {};
+  // 12-12: 주 1회 감시는 한 번 실패가 한 주 공백인데, 저장된 결과 머리만으로는 그 뒤 실패를 몰랐다
+  const runNote = await runFailNote(ctx, 'epo-ops-watch.yml', doc.generatedAt);
   const out = [`해외 특허 공개(유럽 EP·국제 WO · EPO OPS) · 출입처 ${checks.length}곳 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
+    runNote,
     `조회 정상 ${ok.length}/${checks.length}${waiting.length ? ` · 대기 ${waiting.length}곳(${[...new Set(waiting.map((c) => c.reason))].join(', ')}) — 같은 주말 재시도 칸(토 14:40·일 06:40)에 그 회사만 다시` : ''}`
       + `${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.status})`).join(', ')}` : ''}`,
     th.state || th.search ? `EPO 서버 신호(마지막 응답): ${th.state ?? '?'} · 검색 ${th.search ?? '?'}${th.perMinute != null ? `(분당 ${th.perMinute})` : ''}${th.stopped ? ` · 멈춤: ${th.stopped}` : ''}` : '',
