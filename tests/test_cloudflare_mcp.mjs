@@ -7021,6 +7021,33 @@ test('지방의회 회의록(council-minutes): 키 없으면 미설정(0건 아�
   assert.match(k.text, /사건 낱말 없는 언급 1건 접음 — show_all=true/);
 });
 
+test('kr_official 사업장 인력·국회 회의록·노동위·노조 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 구역 머리에 — radar_today에만 실패 줄이 있던 것', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('kr-workforce', { schema: 'kr_workforce/v1', generatedAt: '2026-12-11T15:50:00+09:00', month: '202611', sites: [], projects: [], events: [],
+    checks: [{ source: '국민연금 가입 사업장', status: 'ok', returned: 0 }] });
+  await post('assembly-minutes', { schema: 'assembly_minutes/v1', generatedAt: '2026-12-12T09:50:00+09:00', status: 'complete', items: [], events: [],
+    checks: [{ source: '열린국회정보 회의록', status: 'ok', meetings: 0, returned: 0, opened: 0, read: 0 }] });
+  await post('kr-labor', { schema: 'kr_labor/v1', generatedAt: '2026-12-11T08:20:00+09:00', status: 'complete', checks: [{ source: '중앙노동위원회', status: 'ok', returned: 0 }],
+    counts: {}, seen: {}, notices: [], events: [], rules: [] });
+  await post('union-notices', { schema: 'union_notices/v1', generatedAt: '2026-12-12T09:30:00+09:00', status: 'complete', seen: {}, posts: [], events: [],
+    checks: [{ source: '금속노조 보도자료/성명', status: 'ok', returned: 15 }] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('kr_official', { section: 'workforce' }, now)).text, (await call('kr_official', { section: 'assembly' }, now)).text,
+    (await call('kr_official', { section: 'labor' }, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'kr-workforce.yml', '2026-12-11T06:50:00Z', 'success'), run(2, 'kr-workforce.yml', '2026-12-12T06:50:00Z', 'failure'),
+    run(3, 'kr-labor.yml', '2026-12-10T23:20:00Z', 'success'), run(4, 'kr-labor.yml', '2026-12-11T23:20:00Z', 'failure'),
+    run(5, 'assembly-minutes.yml', '2026-12-12T00:50:00Z', 'success'), run(6, 'union-notices.yml', '2026-12-12T00:30:00Z', 'success')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [wf, asm, lab] = await texts();
+  assert.match(wf, /\[사업장 인력\(국민연금 가입 사업장\) · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 15:50 KST\) — 아래는 12-11 15:50 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n원천: /);
+  assert.match(lab, /\[노동위 회의\(조정·심판\) · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 08:20 KST\) — 아래는 12-11 08:20 결과[^\n]*\n원천: 노동위원회/);
+  assert.doesNotMatch(asm, /이 결과 뒤 GitHub 실행/);   // 결과 뒤 실패 없음
+  assert.doesNotMatch(lab.split('[노조 성명')[1] ?? '', /이 결과 뒤 GitHub 실행/);
+});
+
 test('국회 회의록(assembly-minutes): 미설정은 0건 아님, A는 레이더 B·대조 낱말, kr_official assembly 구역(발언자·쪽·접은 수)', async () => {
   const opts = PRIVATE();
   const env = opts.env;
