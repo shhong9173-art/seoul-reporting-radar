@@ -101,8 +101,10 @@ export function historyLines(h, { q = '', limit = 40, nowMs = Date.now() } = {})
     for (const { c, ch, x } of moved.slice(0, 12)) out.push(`  · ${ch.date} ${c} ${ch.agency} ${ch.from}→${ch.to}(${DIR[ch.dir] ?? ch.dir}, ${ch.kind}) — ${x.report} ${x.url}`);
   }
   let shown = 0;
+  let more = 0;
   for (const [c, x] of withRows) {
-    if (shown >= limit) break;
+    // 12-12: 표 읽음 30곳 중 limit(12)곳만 보이고 나머지는 말없이 빠졌다 — 남은 곳 수를 적는다
+    if (shown >= limit) { if (['회사채', '기업·해외', '단기'].some((k) => x.latest?.[k])) more++; continue; }
     // 회사채 등급이 없으면 기업신용등급, 그것도 없으면 단기(기업어음·전단채) 등급(12-05: LS·세아홀딩스는 기업어음만)
     const catName = ['회사채', '기업·해외', '단기'].find((k) => x.latest?.[k]);
     if (!catName) continue;
@@ -118,6 +120,7 @@ export function historyLines(h, { q = '', limit = 40, nowMs = Date.now() } = {})
     out.push(`${c} — ${catName === '기업·해외' ? '기업신용' : catName} ${Object.entries(bond).map(([ag, r]) => `${ag} ${r.grade}${r.outlook ? `(${r.outlook})` : ''}${stale(r) ? `(${String(r.date).slice(0, 7)} 뒤 평가 없음)` : ''}`).join(' · ')}`
       + `${split ? ' 〔국내 평가사마다 등급 다름〕' : ''}${(x.guaranteedGrades ?? []).length ? ` · 보증 사채로 보이는 ${x.guaranteedGrades.join('·')} 줄은 뺌` : ''} · ${x.report} 기준`);
   }
+  if (more) out.push(`… 등급 줄 ${more}곳 더(company로 좁히거나 limit을 늘려 보기)`);
   const stated = cs.filter(([, x]) => x.noneStated).map(([c]) => c);
   if (stated.length) out.push(`신용평가 받은 내역 없음(보고서 원문에 명시): ${stated.join('·')}`);
   const unread = cs.filter(([, x]) => !(x.rows ?? []).length && x.unparsed !== undefined).map(([c, x]) => `${c} ${x.url ?? ''}`.trim());
