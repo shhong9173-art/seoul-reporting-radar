@@ -124,7 +124,8 @@ def glossary(sn, phrases):
 #     'POSCO-KB Shipbuilding Fund Fee and commission income'(관계사 거래 표)
 #  ② 고객사 이름 나열 — Adient 10-K 'longstanding relationships with … BMW, Mercedes-Benz Group, Ford …, Hyundai Motor Company, … Kia Corporation'
 FIN_GROUP = re.compile(r"KB Financial Group|Woori Financial Group|Shinhan Financial Group|Hana Financial Group", re.I)
-LIST_CUE = re.compile(r"\b(?:including|such as|customers?\b|OEMs?\b|partners?\b|relationships with|include[sd]?(?=\s*:))", re.I)
+# 12-12: 지역 은행 8-K의 지역 소개 'Key Employers : Maxwell Gunter Air Force Base, …, Hyundai Motor Manufacturing, …'(ServisFirst)가 B로 떴다
+LIST_CUE = re.compile(r"\b(?:including|such as|customers?\b|OEMs?\b|partners?\b|employers?\b|relationships with|include[sd]?(?=\s*:))", re.I)
 BULLET = re.compile(r"[●•▪◦■]")
 
 
