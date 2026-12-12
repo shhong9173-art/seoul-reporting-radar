@@ -847,6 +847,32 @@ def stop_history(st, now, days=30):
     return f", 최근 {days}일 앞선 멈춤 {len(log)}번({shown}{' 등' if len(log) > 3 else ''})"
 
 
+# 평일 교대 공장의 매일 같은 시각 멈춤(12-12 운영: 현대차 울산 509·519·520·535번이 평일마다 17:00~다음 날 08:00 멈춤 — '배출구 멈춤 신호'가
+# 12-08·12-09·12-11·12-12 밤마다 떴다). 최근 30일 멈춤 기록에 같은 시각(±1시간)에 시작해 사흘 안에 끝난 멈춤이 2번 넘게 있으면 일과로 보고
+# 새 멈춤 신호로 내지 않는다. 길어지면 '배출구 오래 멈춤'(일하는 시간 72시간)이 그대로 알린다. 연속 가동 사업장에는 쓰지 않는다.
+DAILY_STOP_MIN = 2
+DAILY_STOP_SLACK_MIN = 60
+
+
+def daily_stop(st, now, days=30):
+    since = obs_time(st.get("stoppedSince")) if st.get("stoppedSince") else None
+    if since is None:
+        return False
+    cut = f"{now - dt.timedelta(days=days):%Y-%m-%d %H:%M}"
+    at = since.hour * 60 + since.minute
+    n = 0
+    for e in st.get("stopLog") or []:
+        if not (isinstance(e, list) and len(e) == 2 and str(e[1]) >= cut and str(e[0]) != str(st.get("stoppedSince"))):
+            continue
+        a, b = obs_time(e[0]), obs_time(e[1])
+        if not a or not b or b < a or b - a > dt.timedelta(hours=72):
+            continue
+        diff = abs(a.hour * 60 + a.minute - at)
+        if min(diff, 1440 - diff) <= DAILY_STOP_SLACK_MIN:
+            n += 1
+    return n >= DAILY_STOP_MIN
+
+
 def stack_state(st, now=None, judge=None):
     """'stopped' | 'running' | 'unknown'(관측 부족·원래 거의 0). 측정 시각이 STALE_HOURS 넘게 그대로면(값이 안 들어옴) 멈춤으로 본다.
     judge가 있으면(평일 교대 공장) 일하는 시간 관측만 보고, 측정 시각 멈춤도 일하는 시간으로 센다."""
@@ -1184,6 +1210,8 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
                     e["tier"] = "C"
                     e["text"] = (e.get("text") or "") + (f" — 평소 움직이던 {len(meaningful)}개 중 {len(codes)}개라 일상 정비 수준일 수 있어 C로 바로잡음"
                                                          "(사업장 크기 기준: 5%·상위 3·평소 값 10%)")
+            if judge and newly:
+                newly = [c for c in newly if not daily_stop(stacks[c], now)]
             if newly:
                 # 멈춤 시작(끝에서부터 연달아 낮은 첫 측정)을 함께 적는다 — 상태 글자를 11-03에야 읽기 시작해, 그 전부터 '가동중지'였던
                 # 배출구가 오늘 처음 멈춤으로 잡혔다(11-03 11:45 현대제철 순천 81~83번 A: 실제로는 10-31 13:30·20:30부터).
