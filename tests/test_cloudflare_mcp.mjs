@@ -3556,6 +3556,9 @@ test('assembly bills: same-law same-day filings are one line, core laws are B, s
   const bsec = r.text.split('[B · ')[1].split('[C · ')[0];
   assert.match(bsec, /국회 법안 · 전력·에너지\n   법안 발의: 전기사업법 일부개정법률안 등 2건/);
   assert.match(bsec, /법안 소관위 상정: 철강산업/);
+  // 12-12 운영: '26묶음' 아래 25줄만 보였다 — 잘렸으면 보이는 수를 함께
+  assert.match((await call('assembly_bills', { include_related: true, limit: 1 }, opts)).text, /\] 3묶음\(최근 1묶음만 보임 — limit=로 늘리기\)\n- /);
+  assert.doesNotMatch(t.text, /묶음만 보임/);
   assert.match(r.text.split('[C · ')[1], /법안 발의: 산업안전보건법 일부개정법률안/);
   assert.match(r.text.split('[C · ')[1], /법안 발의: 전남광주통합특별시 설치에 따른 지방행정체제 개편 반영을 위한/);
   assert.doesNotMatch(bsec, /전남광주통합특별시/);
