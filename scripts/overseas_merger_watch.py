@@ -414,6 +414,11 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
     first = not seen_all.get("ftc")           # 고시를 하나도 못 읽은 실행(12-08 첫 실행 — 거래 줄 0) 뒤에도 첫 실행으로 센다
     seen = set(seen_all.get("ftc") or [])
     graphic = set(seen_all.get("ftcGraphic") or [])
+    # 12-13: 그림 고시의 게재일 — 화면의 '그 달'이 어느 달인지 몰랐다(2026-09704는 2026-05-14 게재). 목록에 남아 있으면 앞 실행 고시도 채운다
+    graphic_pub = {k: v for k, v in dict(seen_all.get("ftcGraphicPub") or {}).items() if k in graphic}
+    for d in docs:
+        if d["document_number"] in graphic and d.get("publication_date"):
+            graphic_pub[d["document_number"]] = str(d["publication_date"])
     check["listed"] = len(docs)
     errors = []
     for d in [x for x in docs if x["document_number"] not in seen][:FTC_DOCS]:
@@ -424,6 +429,8 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
         if not rows and body and GRAPHIC.search(body):
             seen.add(d["document_number"])          # 표가 그림 — 다시 받아도 글자가 없다(미확인으로 따로 적음)
             graphic.add(d["document_number"])
+            if d.get("publication_date"):
+                graphic_pub[d["document_number"]] = str(d["publication_date"])
             continue
         if not rows:
             errors.append(err or "거래 줄 0")
@@ -482,8 +489,12 @@ def ftc_early_terminations(get, sleep, seen_all, known, events, have, fresh_from
         seen_all["ftcLast"] = prev_last
     seen_all["ftc"] = sorted(seen)[-SEEN_MAX:]
     seen_all["ftcGraphic"] = sorted(graphic)[-SEEN_MAX:]
+    seen_all["ftcGraphicPub"] = {k: v for k, v in graphic_pub.items() if k in set(seen_all["ftcGraphic"])}
     if graphic:
         check["graphic"] = sorted(graphic)[-6:]
+        pubs = {k: graphic_pub[k] for k in check["graphic"] if k in graphic_pub}
+        if pubs:
+            check["graphicPub"] = pubs
     return check
 
 
