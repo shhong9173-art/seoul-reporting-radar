@@ -1132,6 +1132,16 @@ test('page_changes shows before/after lines from the private page-watch feed', a
     ' · 가격 줄 3개 모두 +$100 — 일괄 조정(트림별 인상과 다름 — 공통 요금·표기 기준 변경일 수도, 회사 확인)');
   assert.equal(uniformPriceNote({ added: { price: ['$35,350 MSRP', '$37,950 MSRP'] }, removed: { price: ['$35,250 MSRP', '$37,750 MSRP'] } }), '');   // 폭이 다르면 안 붙인다
   assert.equal(uniformPriceNote({ added: { price: ['$27,600 * Starting MSRP'] }, removed: { price: ['$26,900 * Starting MSRP'] } }), '');   // 한 줄은 일괄인지 모른다
+  // 12-12: 차종 목록 — 싼타페 새 가격($35,400)과 다른 줄 옛 가격이 겹치면 줄 수가 어긋난다. 근처 차명끼리 짝지어 본다
+  const list = { added: { price: ['$25,600 * Starting MSRP', '$27,700 * Starting MSRP', '$30,400 * Starting MSRP', '$35,350 * Starting MSRP', '$36,750 * Starting MSRP'] },
+    removed: { price: ['$25,500 * Starting MSRP', '$27,600 * Starting MSRP', '$30,300 * Starting MSRP', '$35,250 * Starting MSRP', '$35,400 * Starting MSRP', '$36,650 * Starting MSRP'] },
+    priceModels: { '$25,600 * starting msrp': 'KONA', '$25,500 * starting msrp': 'KONA', '$27,700 * starting msrp': 'SONATA', '$27,600 * starting msrp': 'SONATA',
+      '$30,400 * starting msrp': 'SANTA CRUZ', '$30,300 * starting msrp': 'SANTA CRUZ', '$35,350 * starting msrp': 'IONIQ 5', '$35,250 * starting msrp': 'IONIQ 5',
+      '$35,400 * starting msrp': 'TUCSON Hybrid', '$36,750 * starting msrp': 'SANTA FE Hybrid', '$36,650 * starting msrp': 'SANTA FE Hybrid' } };
+  assert.equal(uniformPriceNote(list), ' · 같은 차명끼리 짝지은 시작가 5개 모두 +$100(짝 못 지은 가격 줄 1개) — 일괄 조정으로 보임(공통 요금·표기 기준 변경일 수도, 회사 확인)');
+  // 한 차종이라도 폭이 다르면(트림별 인상) 안 붙인다
+  assert.equal(uniformPriceNote({ ...list, added: { price: list.added.price.map((x) => x.replace('$36,750', '$36,850')) },
+    priceModels: { ...list.priceModels, '$36,850 * starting msrp': 'SANTA FE Hybrid' } }), '');
   assert.match(r.text, /현대차 미국 아이오닉6 N: Coming Spring 2027 · extremely limited availability/);
 });
 
