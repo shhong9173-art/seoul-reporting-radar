@@ -179,6 +179,11 @@ class Run(unittest.TestCase):
         self.assertFalse(w.hits(soil, rx["S-OIL"])[1])
         self.assertTrue(w.hits("기아 오토랜드 인근 부지에 신차 2000대가 야적되고 있습니다", rx["기아"])[1])
         self.assertTrue(w.hits("현대제철 당진제철소 슬래그 불법 야적장 문제", rx["현대제철"])[1])
+        # 12-12 운영(울주군의회 11-26): 회사 쪽에 멧돼지가 나타났다는 민원은 사건이 아니다 — 오염 민원은 그대로
+        boar = "멧돼지를 잡아달라는 농가에서 민원전화가 들어오고 있고 오늘 아침에 S-OIL 쪽에도 멧돼지가 나타났다는 그런 민원도 들어오고 있고 지속적으로 개체수가 늘어나는 건 맞는 것 같습니다."
+        self.assertFalse(w.hits(boar, rx["S-OIL"])[1])
+        self.assertTrue(w.hits("S-OIL 공장 악취 민원이 계속 들어오고 있습니다", rx["S-OIL"])[1])
+        self.assertTrue(w.hits("멧돼지 서식지 옆 S-OIL 부지에서 기름 유출 사고가 났습니다", rx["S-OIL"])[1])
         get, _ = fake({})
         doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None)
         body = "<p>세아제강을 저희가 2023년도에 시설보조금을 줬거든요. 그때는 MOU가 안 됐었습니까?</p>"

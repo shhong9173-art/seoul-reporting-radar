@@ -66,6 +66,16 @@ A_WORDS = re.compile(r"인허가|허가|불법|위반|행정처분|오염|(?<!�
                      r"|증설|신설|폐쇄|철수|매각|사고|사망|야적(?!장)|지방세(?!\s?연구원)|체납"
                      r"|(?:공장|본사|사업장|본부|라인|설비|생산)\s?이전|이전\s?(?:계획|추진|검토|부지|협의)|이전하(?:겠|기로|려|는|면)")
 PATTERNS = [(term, comp, re.compile(pat)) for term, comp, pat in TERMS]
+# 12-12 운영: 울주군의회 행정복지위(11-26) '오늘 아침에 S-OIL 쪽에도 멧돼지가 나타났다는 그런 민원도'(멧돼지 출몰 민원)가
+# '민원'으로 A — 회사 일이 아니다. 대목의 사건 낱말이 '민원'뿐이고 야생동물 이야기면 사건으로 보지 않는다(오염·사고 등은 그대로).
+WILDLIFE = re.compile(r"멧돼지|고라니|유해\s?야생|야생\s?(?:동물|조수)")
+
+
+def near_event(window):
+    found = [m.group() for m in A_WORDS.finditer(window or "")]
+    if not found:
+        return False
+    return not (WILDLIFE.search(window) and all(w.startswith("민원") for w in found))
 
 
 def tidy(s):
@@ -172,7 +182,7 @@ def hits(text, rx, n=2, width=150):
         if k >= 60:
             break
         s = text[max(0, m.start() - width): m.end() + width].strip()
-        (near_a if A_WORDS.search(text[max(0, m.start() - NEAR): m.end() + NEAR]) else plain).append(s)
+        (near_a if near_event(text[max(0, m.start() - NEAR): m.end() + NEAR]) else plain).append(s)
     out = []
     for s in near_a + plain:
         if not any(s[:40] in o for o in out):
