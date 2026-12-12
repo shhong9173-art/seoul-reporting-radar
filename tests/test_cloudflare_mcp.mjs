@@ -10002,6 +10002,24 @@ test('베트남·인도네시아 무역구제 소식 줄 낱말 풀이(11-21): �
   assert.match((await call('trade_remedies', { section: 'notices' }, opts)).text, /   잡힌 사실: Cục Phòng vệ[^\n]*\n   베트남어 낱말 풀이: 범위 재심/);
 });
 
+test('trade_remedies EU 기업결합·공고 변화 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
+  const opts = PRIVATE();
+  const at = new Date(NOW.getTime() - 3600000).toISOString();
+  const five = (mk) => [1, 2, 3, 4, 5].map(mk);
+  const events = five((i) => ({ id: `ustr:${i}`, pageId: 'ustr', country: '미국', label: '미국 USTR 공고', tier: 'B', detectedAt: at, url: `https://ustr.gov/${i}`, text: `철강 공고 ${i}` }));
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [], events }) }), opts.env, {})).status, 200);
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-trade-defence', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'eu_trade_defence/v1', generatedAt: at, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 5 }], records: [], events: [],
+      mergers: five((i) => ({ case: `M.1240${i}`, parties: `POSCO / JV${i}`, companies: ['포스코'], latest: 'notified',
+        stages: { notified: { date: '2026-12-01', celex: `52026M1240${i}`, url: `https://eur-lex.europa.eu/${i}`, kind: '사전 신고' } } })) }) }), opts.env, {})).status, 200);
+  const eu = (await call('trade_remedies', { section: 'eu', limit: 2 }, opts)).text;
+  assert.match(eu, /\[EU 기업결합 [^\]]*\] 5건[\s\S]*\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n/);
+  const nt = (await call('trade_remedies', { section: 'notices', limit: 2 }, opts)).text;
+  assert.match(nt, /철강 공고 [\s\S]*\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n/);
+  for (const section of ['eu', 'notices']) assert.doesNotMatch((await call('trade_remedies', { section, limit: 5 }, opts)).text, /… 남은 \d+건\(limit을 늘리거나/, section);
+});
+
 test('EU 기업결합(11-21): 출입처가 당사자인 사전 신고·승인은 A(회사+EU+기업결합 대조), section=eu에 사건 단계', async () => {
   const at = new Date('2026-11-21T03:00:00Z');
   const opts = { ...PRIVATE(), now: at };
