@@ -730,13 +730,17 @@ def from_tenday(data):
             pass
         item = str(x.get("item") or "")
         team = ("철강·비철" if "철강" in item else "자동차" if ("승용차" in item or "자동차" in item) else
-                "전력·에너지" if any(k in item for k in ("가스", "석유", "전기", "전력")) else
+                "전력·에너지" if any(k in item for k in ("가스", "석유", "원유", "석탄", "전기", "전력")) else
                 "화학·소재" if any(k in item for k in ("화학", "플라스틱", "합성수지")) else "그 외")
-        out.append(stat(kind="customs_tenday", label=f"{item} 수출 {x.get('month', '')[:4]}.{x.get('month', '')[4:]} {x.get('periodLabel')}일 (관세청 10일 잠정치)",
+        # 12-12 운영: 수입 잠정치(imp_item — 원유·가스·석탄·수입 승용차)까지 '수출'로 적혀 '원유 수출 33억 달러'처럼 읽혔다.
+        # 수입 줄은 '수입'으로, 같은 품목 이름(석유제품·승용차)이 수출과 겹치지 않게 id 열쇠도 나눈다(수출 줄 id는 그대로).
+        imported = x.get("series") == "imp_item"
+        flow = "수입" if imported else "수출"
+        out.append(stat(kind="customs_tenday", label=f"{item} {flow} {x.get('month', '')[:4]}.{x.get('month', '')[4:]} {x.get('periodLabel')}일 (관세청 10일 잠정치)",
                         team=team, period=f"{x.get('month')}-{x.get('cutoff')}", current=x.get("amountKUsd"),
                         prior=x.get("priorYearAmountKUsd"), unit="천달러", change=change,
                         source="관세청 수출입 10일 잠정치", urls=[x.get("sourceUrl")], generated=stamp(data),
-                        caveat="잠정치·품목군 합계(개별 기업 실적 아님)", tags=extra, key=item))
+                        caveat="잠정치·품목군 합계(개별 기업 실적 아님)", tags=extra, key=f"수입 {item}" if imported else item))
     return out
 
 

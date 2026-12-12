@@ -63,7 +63,17 @@ def fixture(root, with_index=True):
                         "items": [{"name": "철강제품", "amountKUsd": str(1000 + m)}]} for m in range(1, 10)],
           "focus": [{"series": "exp_item", "item": "철강제품", "month": "202610", "cutoff": 20, "periodLabel": "01~20",
                      "amountKUsd": "2588", "priorYearAmountKUsd": "1814", "yoyPercent": 42.6,
-                     "sourceUrl": "https://www.data.go.kr/data/15157908/openapi.do"}]})
+                     "sourceUrl": "https://www.data.go.kr/data/15157908/openapi.do"},
+                    # 12-12: 수입 잠정치 줄(원유·같은 이름 승용차)이 '수출'로 적히던 것
+                    {"series": "imp_item", "item": "원유", "month": "202610", "cutoff": 20, "periodLabel": "01~20",
+                     "amountKUsd": "3322484", "priorYearAmountKUsd": "2060159", "yoyPercent": 61.3,
+                     "sourceUrl": "https://www.data.go.kr/data/15157901/openapi.do"},
+                    {"series": "exp_item", "item": "승용차", "month": "202610", "cutoff": 20, "periodLabel": "01~20",
+                     "amountKUsd": "4100000", "priorYearAmountKUsd": "2500000", "yoyPercent": 64.0,
+                     "sourceUrl": "https://www.data.go.kr/data/15157908/openapi.do"},
+                    {"series": "imp_item", "item": "승용차", "month": "202610", "cutoff": 20, "periodLabel": "01~20",
+                     "amountKUsd": "705443", "priorYearAmountKUsd": "435800", "yoyPercent": 61.9,
+                     "sourceUrl": "https://www.data.go.kr/data/15157901/openapi.do"}]})
     write(root, "digests/recent_metric_changes_latest.json", {"generatedAt": "2026-10-23T21:00:00+09:00", "items": [
         {"company": "엘에스일렉트릭", "topic": "productionCapacity", "rowIdentity": ["부산", "변압기"], "priorValue": "100",
          "currentValue": "211", "percentChange": 111.0, "unit": "백만원", "period": "06", "fromYear": 2025, "toYear": 2026,
@@ -262,12 +272,18 @@ class Views(unittest.TestCase):
 
     def test_stats_keep_scope_and_only_observed_maximum(self):
         stats = self.build()["stats"]["items"]
-        steel = next(s for s in stats if s["kind"] == "customs_tenday")
+        steel = next(s for s in stats if s["kind"] == "customs_tenday" and s["label"].startswith("철강제품"))
         self.assertIn("[급변]", steel["tags"])
         self.assertTrue(any(t.startswith("[관측 구간 최대") for t in steel["tags"]))
         self.assertNotIn("역대", json.dumps(steel["tags"], ensure_ascii=False))
         self.assertIn("기업 실적 아님", steel["caveat"])
         labels = [s["label"] for s in stats]
+        tenday = {s["label"]: s for s in stats if s["kind"] == "customs_tenday"}
+        self.assertIn("원유 수입 2026.10 01~20일 (관세청 10일 잠정치)", tenday)
+        self.assertNotIn("원유 수출 2026.10 01~20일 (관세청 10일 잠정치)", tenday)
+        self.assertEqual(tenday["원유 수입 2026.10 01~20일 (관세청 10일 잠정치)"]["team"], "전력·에너지")
+        cars = [tenday["승용차 수출 2026.10 01~20일 (관세청 10일 잠정치)"], tenday["승용차 수입 2026.10 01~20일 (관세청 10일 잠정치)"]]
+        self.assertNotEqual(cars[0]["id"], cars[1]["id"])   # 같은 품목 이름이라도 수출·수입은 다른 줄
         self.assertTrue(any("LS일렉트릭 생산능력" in x for x in labels))
         self.assertIn("HL만도 부문 매출 (인도 / 제품, 상품, 기타매출)", labels)
         self.assertIn("금호석유화학 부문 매출 (주요종속회사:금호티앤엘(주) / 운송 / 서비스)", labels)
