@@ -9,8 +9,22 @@ STOP=set('자동차 현대차 기아 관련 업계 시장 올해 오늘 최근 �
 def toks(s):
     return {t for t in re.findall(r'[가-힣A-Za-z0-9]{2,}',(s or '').lower()) if t not in STOP and not t.isdigit()}
 
+# 12-13: '8.5조 원'↔'8.5조원', '2,852억'↔'2852억원', '2천852억'↔'2,852억원'을 서로 다른 '새 숫자'로 봐
+# 같은 금액만 되풀이한 기사가 후속 후보로 남을 수 있었다. 쉼표·'원' 붙임·한글 천·백을 걷어 같은 키로 비교한다.
+THOUSANDS=re.compile(r'(\d+)\s*천\s*(?:(\d)\s*백\s*)?(\d{1,3})?(?=\s*(?:조|억|만))')
+WON_SUFFIX={'조원':'조','억원':'억','만원':'만'}
+
 def numbers(s):
-    return set(re.findall(r'(?<!\d)(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?:조원|억원|만원|억|조|만대|천대|대|명|%|GWh|MWh|kWh|톤|km)',s or '',re.I))
+    s=THOUSANDS.sub(lambda m:str(int(m[1])*1000+int(m[2] or 0)*100+int(m[3] or 0)),s or '')
+    found=re.findall(r'(?<!\d)(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?:조원|억원|만원|억|조|만대|천대|대|명|%|GWh|MWh|kWh|톤|km)',s,re.I)
+    keys=set()
+    for n in found:
+        n=n.replace(',','')
+        for a,b in WON_SUFFIX.items():
+            if n.endswith(a):
+                n=n[:-len(a)]+b
+        keys.add(n)
+    return keys
 
 # Keep follow-up only when there is a real unanswered/new fact.
 # Widespread stories with essentially the same headline are monitoring items, not follow-up pitches.
