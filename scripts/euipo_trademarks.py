@@ -161,6 +161,9 @@ def run(cfg, previous, now, *, client_id, secret, post, get, only_unsettled=Fals
     prev_checks = {c.get("company"): c for c in prev.get("checks") or [] if isinstance(c, dict)}
     seen = {k: dict(v) for k, v in (prev.get("seen") or {}).items() if isinstance(v, dict)}
     titles = {k: dict(v) for k, v in (prev.get("titles") or {}).items() if isinstance(v, dict)}
+    # 12-13: 이 실행 전에 본 이름. Signa는 같은 이름을 상품류마다 한 출원번호로 주는데, 실행 중에 쌓는 titles로 재면 첫 줄만 '처음 보는 이름'이 되고
+    # 핵심 상품류(12류) 줄은 C로 남았다(12-11: 유럽 「Hyundai Essential Parts」 04·12·35·37류 — 레이더 항목도 C)
+    titles_before = {k: set(v) for k, v in titles.items()}
     old = {f["id"]: f for f in prev.get("filings") or [] if isinstance(f, dict) and f.get("id")}
     since = (now.date() - dt.timedelta(days=int(cfg.get("windowDays", 120)))).isoformat()
     industries = cfg.get("industries") or {}
@@ -296,7 +299,7 @@ def run(cfg, previous, now, *, client_id, secret, post, get, only_unsettled=Fals
             new = no not in seen.get(name, {})
             seen.setdefault(name, {})[no] = seen.get(name, {}).get(no) or now.date().isoformat()
             classes = _classes(it.get("niceClasses"))
-            title_new = bool(nt) and nt not in titles.get(name, {})
+            title_new = bool(nt) and nt not in titles_before.get(name, set())
             if nt:
                 titles.setdefault(name, {}).setdefault(nt, now.date().isoformat())
             if fid in old:
