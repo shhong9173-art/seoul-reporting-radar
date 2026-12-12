@@ -6013,6 +6013,31 @@ test('USTR 의견서 속 한국(ustr-comments): 새로 게시된 것만 radar_to
   assert.match((await call('us_comments', {}, PRIVATE())).text, /아직 수집 전|미 연방 의견서/);   // 저장본이 없으면 미확인
 });
 
+test('USTR 의견서 대목 12-12: 수집기가 한국 낱말 앞 380자부터 잘라 둔 대목은 한국 낱말 조금 앞부터 보여 준다', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const today = new Date(NOW.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+  const lead = 'and associated compliance procedures necessary for commercial supply of other products to distant markets and partners. '.repeat(4).slice(0, 380);
+  const excerpt = `${lead}South Korea imported approximately 111 million metric tons of steelmaking coal while Hyundai Steel expanded its electric arc furnace capacity.`;
+  const doc = { schema: 'ustr_comments/v1', generatedAt: now, startedAt: now, status: 'ok', lookbackDays: 45, checks: [{ source: 'USTR 의견서 목록 1쪽', status: 'ok', returned: 250 }],
+    summary: { listed: 250, readNow: 1, waiting: 0, known: 1, scan: 0, nopdf: 0, failed: 0, korea: 1, items: 2, fresh: 2 }, rules: [], notices: [],
+    items: [{ id: 'ustr:USTR-2026-0498-0029', commentId: 'USTR-2026-0498-0029', tier: 'B', submitter: 'National Mining Association', docketId: 'USTR-2026-0498', docketTitle: 'NTE 2027',
+      postedDate: today, url: 'https://www.regulations.gov/comment/USTR-2026-0498-0029', korea: 15, pages: 27, sectors: ['철강·비철'], companies: ['현대제철'], excerpts: [excerpt], passages: 4, firstSeen: now, baseline: false },
+    { id: 'ustr:USTR-2026-0498-0030', commentId: 'USTR-2026-0498-0030', tier: 'B', submitter: 'Short Lead Council', docketId: 'USTR-2026-0498', docketTitle: 'NTE 2027',
+      postedDate: today, url: 'https://www.regulations.gov/comment/USTR-2026-0498-0030', korea: 2, pages: 3, sectors: ['자동차'], companies: [], excerpts: ['Exports to Korea face barriers on automobiles.'], passages: 1, firstSeen: now, baseline: false }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/ustr-comments', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const u = (await call('us_comments', {}, opts)).text;
+  const line = u.split('\n').find((l) => l.includes('대목: «') && l.includes('South Korea'));
+  assert.ok(line, '기본 화면 대목에 한국 낱말이 보인다');
+  assert.match(line, /대목: «…[a-z]/);                                                   // 앞을 줄인 표시, 낱말 첫머리부터
+  assert.ok(line.indexOf('South Korea') - line.indexOf('«') < 140);
+  assert.match(u, /대목: «Exports to Korea face barriers on automobiles\.»/);            // 한국 낱말이 앞에 있으면 그대로
+  assert.match((await call('us_comments', { company: 'compliance procedures' }, opts)).text, /National Mining Association/);   // 찾기는 저장된 대목 전체로
+  const today2 = (await call('radar_today', {}, opts)).text;
+  const nma = today2.split('\n- ').find((x) => x.includes('National Mining Association'));
+  assert.match(nma, /본문에 현대제철: 「…[^」]*South Korea imported/);
+});
+
 test('정기보고서 숨은 대목(kr-report-notes): radar_today B — 매각·철수 줄만 문서 알림(12-02), 제재·소송은 취재 단서, kr_signals report 구역·생략 대목 미확인', async () => {
   const opts = PRIVATE();
   const env = opts.env;

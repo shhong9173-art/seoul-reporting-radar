@@ -13,6 +13,16 @@ import { alertBeforeArticle, companiesIn, loadLedger } from './handled.mjs';
 
 const missing = (what, when) => textResult(`${what} 결과가 아직 없음 — GitHub Secrets의 MCP_ACCESS_TOKEN 설정과 다음 정기 실행(${when})을 확인. 0건이 아니라 미확인.`, true);
 const matches = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
+// 12-12: USTR 의견서 대목은 수집기가 한국 낱말 앞 380자·뒤 520자를 잘라 둔다 — 화면은 앞 360자(radar_today 300자)만 보여 줘
+// 정작 한국 낱말이 잘려 나갔다(C2T2·Silverado·송유관 협회 대목에 Korea가 안 보임). 한국 낱말 120자 앞부터 보여 준다.
+const KOREA_WORD = /(?<![Nn]orth )\bKorea(?:n|ns|'s|’s)?\b|\bKORUS\b|\bROK\b/;
+export function koreaLead(excerpt, before = 120) {
+  const t = String(excerpt ?? '');
+  const i = t.search(KOREA_WORD);
+  if (i <= before) return t;
+  const cut = t.indexOf(' ', i - before);
+  return `…${t.slice(cut >= 0 && cut < i ? cut + 1 : i - before)}`;
+}
 
 export async function usComments(ctx, args) {
   const doc = await readFeed(ctx, 'us-comments');
@@ -105,7 +115,8 @@ async function ustrSection(ctx, q, onlyNew, limit) {
   const s = doc.summary ?? {};
   const rows = (doc.items ?? []).filter((x) => matches(q, x.submitter, x.docketTitle, x.docketId, ...(x.companies ?? []), ...(x.sectors ?? []), ...(x.excerpts ?? [])) && (!onlyNew || !x.baseline))
     .sort((a, b) => Number(Boolean(a.baseline)) - Number(Boolean(b.baseline)) || String(b.postedDate).localeCompare(String(a.postedDate))
-      || (b.companies ?? []).length - (a.companies ?? []).length || (b.passages ?? 0) - (a.passages ?? 0));
+      || (b.companies ?? []).length - (a.companies ?? []).length || (b.passages ?? 0) - (a.passages ?? 0))
+    .map((x) => ({ ...x, excerpts: (x.excerpts ?? []).map((e) => koreaLead(e)) }));
   const fresh = rows.filter((x) => !x.baseline).length;
   const bad = (doc.checks ?? []).filter((c) => c.status === 'failed');
   const gaps = [s.waiting ? `본문 대기 ${s.waiting}건(다음 실행)` : '', s.scan ? `스캔본이라 글자를 못 뽑은 것 ${s.scan}건` : '', s.failed ? `읽기 실패 ${s.failed}건` : '',
