@@ -3030,6 +3030,21 @@ test('한전 전자입찰 조회가 실패하면 예전 목록이라고 적는�
   assert.doesNotMatch((await call('kr_signals', { section: 'kepco' }, opts)).text, /이번 조회 실패/);
 });
 
+test('kr_signals 칸(12-13): limit보다 많으면 남은 수를 적는다(한전 입찰·산업부 보도자료)', async () => {
+  const opts = PRIVATE();
+  const today = new Date(NOW.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+  const five = (mk) => [1, 2, 3, 4, 5].map(mk);
+  const doc = { schema: 'kr_signals/v1', generatedAt: NOW.toISOString(), ftc: [], prices: [], events: [], checks: [{ source: '한전 전자입찰', status: 'ok', returned: 5 }],
+    kepco: five((i) => ({ id: `kepco:COM01:G0${i}`, no: `G0${i}`, company: '한국전력공사', name: `345kV 전력케이블 ${i}`, price: i * 1e9, noticeDate: '20261201', state: '입찰진행', firstSeen: NOW.toISOString() })),
+    motir: five((i) => ({ id: `motir:9${i}`, title: `철강 수출 동향 ${i}`, kind: '보도자료', dept: '철강세라믹과', date: today, companies: [], url: `https://www.motir.go.kr/x/${i}` })) };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  for (const section of ['kepco', 'motir']) {
+    const text = (await call('kr_signals', { section, limit: 2 }, opts)).text;
+    assert.match(text, /\] 5건\n[\s\S]*\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n/, section);
+    assert.doesNotMatch((await call('kr_signals', { section, limit: 5 }, opts)).text, /… 남은 \d+건\(limit을 늘리거나/, section);
+  }
+});
+
 test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, and radar_today ranks them', async () => {
   const opts = PRIVATE();
   const env = opts.env;
