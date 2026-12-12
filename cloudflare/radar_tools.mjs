@@ -275,18 +275,19 @@ export async function earnings(ctx, args) {
     if (x.status === 'not_filed') { out.push(`${x.company} — ${v.period?.label ?? ''} 보고서 미제출(아직 없음)`); continue; }
     if (x.status === 'failed') { out.push(`${x.company} — 조회 실패(0 아님): ${x.error ?? ''}`); continue; }
     if (x.status !== 'filed') { out.push(`${x.company} — 비교 가능한 계정 없음(${x.status})`); continue; }
-    const head = `${x.company}(${x.basis}, ${x.filedOn ?? '?'} 제출) ${(x.tags ?? []).join('')}`;
-    out.push(head);
+    out.push(`${x.company}(${x.basis}, ${x.filedOn ?? '?'} 제출) ${(x.tags ?? []).join('')}`.trimEnd());
+    // 12-12 운영: 꼬리표는 '[평균급여 -27.0%]'인데 본문은 '-27%'로 달리 보였다 — 본문 증감률도 소수 한 자리로
+    const pctTxt = (n) => `${n > 0 ? '+' : ''}${n.toFixed(1)}%`;
     if (x.quarter) out.push(`   3개월: ${ratioLine(x.quarter) || '비율 미확인'}`);
     if (x.cumulative) out.push(`   누적: ${ratioLine(x.cumulative) || '비율 미확인'}`);
     if (x.annual) out.push(`   연간: ${ratioLine(x.annual) || '비율 미확인'}`);
     const e = x.employees ?? {};
     if (typeof e.count === 'number') {
-      out.push(`   직원 ${e.count.toLocaleString('en-US')}명${typeof e.changePct === 'number' ? `(전년 같은 보고서 대비 ${e.changePct > 0 ? '+' : ''}${e.changePct}%)` : '(전년 미확인)'}${e.asOf ? ` · 기준 ${e.asOf}` : ''}${e.note ? ` · ${e.note}` : ''}`);
+      out.push(`   직원 ${e.count.toLocaleString('en-US')}명${typeof e.changePct === 'number' ? `(전년 같은 보고서 대비 ${pctTxt(e.changePct)})` : '(전년 미확인)'}${e.asOf ? ` · 기준 ${e.asOf}` : ''}${e.note ? ` · ${e.note}` : ''}`);
     } else if (e.note || e.error) out.push(`   직원 수 미확인: ${e.note ?? e.error}`);
-    if (typeof e.avgSalary === 'number') out.push(`   1인 평균 급여(누적) ${Math.round(e.avgSalary / 10000).toLocaleString('en-US')}만원${typeof e.salaryPct === 'number' ? `(전년 같은 보고서 대비 ${e.salaryPct > 0 ? '+' : ''}${e.salaryPct}%)` : ''}`);
+    if (typeof e.avgSalary === 'number') out.push(`   1인 평균 급여(누적) ${Math.round(e.avgSalary / 10000).toLocaleString('en-US')}만원${typeof e.salaryPct === 'number' ? `(전년 같은 보고서 대비 ${pctTxt(e.salaryPct)})` : ''}`);
     const cx = x.capex ?? {};
-    if (typeof cx.current === 'number') out.push(`   설비투자(유형자산 취득, 누적) ${Math.round(cx.current / 1e8).toLocaleString('en-US')}억원${typeof cx.changePct === 'number' ? `(전년 같은 기간 ${Math.round(cx.prior / 1e8).toLocaleString('en-US')}억원 대비 ${cx.changePct > 0 ? '+' : ''}${cx.changePct}%)` : cx.note ? ` · ${cx.note}` : ''}`);
+    if (typeof cx.current === 'number') out.push(`   설비투자(유형자산 취득, 누적) ${Math.round(cx.current / 1e8).toLocaleString('en-US')}억원${typeof cx.changePct === 'number' ? `(전년 같은 기간 ${Math.round(cx.prior / 1e8).toLocaleString('en-US')}억원 대비 ${pctTxt(cx.changePct)})` : cx.note ? ` · ${cx.note}` : ''}`);
     if (x.warning) out.push(`   주의: ${x.warning}`);
     if (x.derived?.sga) out.push(`   판관비 = ${x.derived.sga}`);
     if (x.unmatched) out.push(`   계정 못 찾음(비율 미산출): ${(x.unmatched.metrics ?? []).map((m) => ({ cost: '매출원가', sga: '판관비', operating: '영업이익' }[m] ?? m)).join('·')}`);
