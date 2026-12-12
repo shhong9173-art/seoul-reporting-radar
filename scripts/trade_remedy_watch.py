@@ -813,7 +813,9 @@ def itc_outcome(text, title=""):
     """{'phase': 일몰 재심|예비|최종, 'korea': 긍정|부정|섞임|None, 'quote': 첫 판정 문장, 'dissent': 한국 관련 반대표 각주}.
     None when the notice has no 'determines' paragraph."""
     flat = re.sub(r"\s+", " ", text or "")
-    m = re.search(r"(?:Commission|Commission'')\)?\s*(?:\(``Commission''\))?\s*determines?,?\s.*?(?=\\\d+\\\s*-{5,}|-{20,}|Background\b|$)", flat)
+    # 12-12: 사전 공개본 본문은 둥근 따옴표(“Commission”)라 이 문단을 못 찾았다 — 「Forged Steel Fittings from India and South Korea;
+    # Determinations」가 판정 없이 넘어가 '한국산 상계관세 명령 철폐'(A·즉시 알림)로 잘못 나갔다. 관보 문서의 ``…''·곧은 따옴표도 같이
+    m = re.search(r"(?:Commission|Commission''|Commission[”\"])\)?\s*(?:\((?:``|“|\")Commission(?:''|”|\")\))?\s*determines?,?\s.*?(?=\\\d+\\\s*-{5,}|-{20,}|Background\b|$)", flat)
     if not m:
         return None
     body = re.sub(r"\\\d+\\", " ", m.group(0))
@@ -844,6 +846,17 @@ PI_AGENCIES = {"international-trade-administration", "international-trade-commis
 CASE_NO = re.compile(r"\b[AC]-\d{3}-\d{3}\b")
 
 
+# 12-12: ITC 판정 사전 공개본은 제목 뒤에 AGENCY 줄이 없어 본문 첫 문단('On the basis of the record …')까지 제목이 됐고, 그 안의
+# 'revocation of the countervailing duty order'가 상무부 일몰 끝 공고처럼 읽혔다. 저장된 제목도 같은 자리에서 자른다
+ITC_BODY = re.compile(r"On the basis of (?:the )?(?:record|information)", re.I)
+
+
+def pi_title_trim(title):
+    t = str(title or "")
+    m = ITC_BODY.search(t)
+    return t[:m.start()].strip() if m and m.start() >= 12 else t
+
+
 def pi_head(lines):
     """사전 공개본 본문 머리 → (제목, [사건 번호]). 꼴이 다르면 (None, [])."""
     rows = [str(l).strip() for l in (lines.split("\n") if isinstance(lines, str) else lines) if str(l).strip()][:40]
@@ -851,9 +864,11 @@ def pi_head(lines):
         if re.fullmatch(r"\[[^\]]{3,200}\]", line):
             title = []
             for nxt in rows[i + 1:i + 9]:
-                if re.match(r"(?:AGENCY|ACTION|SUMMARY)\s*:", nxt):
+                if re.match(r"(?:AGENCY|ACTION|SUMMARY)\s*:", nxt) or ITC_BODY.match(nxt):
                     break
                 title.append(nxt)
+                if ITC_TITLE.search(nxt):
+                    break   # ITC 판정 고시는 AGENCY 줄 없이 제목 다음 줄부터 본문('On the basis of the record …')
             text = re.sub(r"\s+", " ", " ".join(title)).strip()
             return (text[:400] if len(text) >= 12 else None), CASE_NO.findall(line)
     return None, []
@@ -1010,7 +1025,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         if x.get("pi"):
             kept = prev.get(f"fr:{x.get('document_number')}") or {}
             if kept.get("pi") and kept.get("title"):
-                title, x = unmojibake(kept["title"]), {**x, "docket_ids": kept.get("dockets") or x.get("docket_ids")}
+                title, x = pi_title_trim(unmojibake(kept["title"])), {**x, "docket_ids": kept.get("dockets") or x.get("docket_ids")}
             elif budget > 0 and not throttled:
                 budget -= 1
                 pre, perr = get_text(x["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})

@@ -1425,8 +1425,11 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     }
     // 12-08: 상무부 일몰 재심 끝 공고 — 「Welded Line Pipe from the Republic of Korea and … Türkiye: Continuation of Antidumping Duty Orders」(12-08 게재 예정)가
     // 출입처 이름이 없어 C '미국 관보 기타'였다. 명령 계속(5년 더)은 B, 철폐는 A. 이름은 같은 품목 상무부 고시의 출입처를 빌린다(ITC 판정과 같은 방식)
-    const sunsetEnd = /Continuation of (?:the )?(?:Antidumping|Countervailing)(?: Duty)? Orders?|Revocation of (?:the )?(?:Antidumping|Countervailing)(?: Duty)? Orders?/i.exec(String(x.title ?? ''));
-    if (sunsetEnd && x.koreaInTitle && x.beatProduct && !(x.named ?? []).length) {
+    // 12-12: ITC 판정 사전 공개본 제목에 본문 첫 문단이 붙어 'that revocation of the countervailing duty order on … India and the
+    // antidumping duty orders on … South Korea would be likely to lead …'(유지 판정)이 '한국산 상계관세 명령 철폐'(A)로 나갔다 —
+    // 상무부 공고 제목의 ': Continuation of … Orders' 꼴만, ITC 판정(; Determinations)은 빼고 본다
+    const sunsetEnd = /:\s*(?:Continuation|Revocation) of (?:the )?(?:Antidumping|Countervailing)(?: Duty)? Orders?\b/i.exec(String(x.title ?? ''));
+    if (sunsetEnd && !/;\s*Determinations?\b/i.test(String(x.title ?? '')) && x.koreaInTitle && x.beatProduct && !(x.named ?? []).length) {
       const revoke = /Revocation/i.test(sunsetEnd[0]);
       const duty = /Countervailing/i.test(sunsetEnd[0]) ? '상계관세' : '반덤핑';
       const who = byProduct.get(productOf(x.title)) ?? [];
