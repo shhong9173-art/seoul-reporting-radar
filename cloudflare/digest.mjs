@@ -188,7 +188,8 @@ export function lineDates(text) {
   }
   return out;
 }
-const NON_BEAT_PRODUCT = /\b(?:paper(?:board)?|kraft|tissue|kertas|karton|giấy|ceramic|keramik|porcelain|ubin|gạch|tiles?|plywood|kayu|wood(?:en)?|gỗ|sugar|gula|flour|tepung|bột mì)\b/i;
+// 12-12: 미국 관보 232조 줄의 드론(Unmanned Aircraft Systems) 온쇼어링 절차가 B로 떴다 — 항공기·드론·의약품·목재(lumber·timber)도 업종 밖
+const NON_BEAT_PRODUCT = /\b(?:paper(?:board)?|kraft|tissue|kertas|karton|giấy|ceramic|keramik|porcelain|ubin|gạch|tiles?|plywood|kayu|wood(?:en)?|gỗ|sugar|gula|flour|tepung|bột mì|unmanned aircraft|drones?|aircraft|jet engines?|pharmaceuticals?|lumber|timber)\b/i;
 const BEAT_PRODUCT = /\b(?:steel|baja|besi|thép|iron|alumin(?:i)?um|zinc|seng|copper|tembaga|đồng|nickel|cable|kabel|wire|tyres?|tires?|ban|polymer|poly\w+|resin|chemical|kimia|acid|asam|glycol|glikol|styrene|stirena|plastic|plastik|PVC|PET|transformer|turbine|solar)\b/i;
 
 function isFresh(x, cut, cutDay, base, dateKey) {
@@ -1364,7 +1365,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         // 베트남어·인도네시아어 줄은 아는 낱말만 짚는다(11-21, gloss.mjs) — 번역 아님
         + (foreignGloss(e.pageId, e.text) ? ` · ${foreignGloss(e.pageId, e.text)}` : '')
         + (staleLine ? ` · ${staleNoticeNote(staleLine)}` : '')
-        + (nonBeat ? ' · 출입처 업종 밖 품목(종이·세라믹·목재·식품)이라 참고' : ''), url: e.url,
+        + (nonBeat ? ' · 출입처 업종 밖 품목(종이·세라믹·목재·식품·항공기·드론·의약품)이라 참고' : ''), url: e.url,
       // 12-06: 미국 관보 232조 줄은 보도 대조가 없었다('대조 안 함') — 폴리실리콘 온쇼어링 협정 신청 절차(12-08 게재, 사전 공개 12-04)는
       // 토요경제가 12-05 「…美, 폴리실리콘 관세 면제 8일 접수」로 썼다. 품목 낱말이 사업보고서에 나온 출입처(가장 많이 나온 곳)와 품목으로 대조한다
       // 12-06 오후: 다른 나라 무역구제 목록 줄(인도 DGTR·인도네시아 KADI 등)도 같은 출입처 단서가 붙으면 같은 방식으로 대조한다
