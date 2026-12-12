@@ -581,6 +581,19 @@ class HeadlineRule(unittest.TestCase):
         r = self.one(item, [art("퍼스트솔라, 한화큐셀 등 TOPCon 특허침해 ITC 제소", "2026-10-28")])
         self.assertEqual(r["verdict"], "관련 보도 있음")
 
+    def test_counterparty_transfer_story_uses_the_sellers_words_12_12(self):
+        # 12-12 운영: 여천NCC의 한화솔루션 여수 PE 영업양수 — 기사는 '재편'·'출자'·'통합'으로 났고 '인수'로만 맞춰 미보도 후보였다
+        deal = ["인수", "매각", "M&A", "양도", "양수", "이관", "통합", "출자", "재편"]
+        item = {"tier": "A", "watch": "타사 공시 속 출입처(거래상대)", "id": "dcp:20261211000418", "date": "2026-10-27", "company": "한화솔루션",
+                "check": {"who": "한화솔루션", "terms": ["인수"], "alts": {"인수": deal}, "must": ["여천NCC"], "since": "2026-10-27"}}
+        story = art("한화솔루션, 여수 석화 재편 본격화…여천NCC에 2725억원 출자", "2026-10-28")
+        self.assertEqual(self.one(item, [story])["verdict"], "관련 보도 있음")
+        old = dict(item, check={**item["check"], "alts": {"인수": ["인수", "매각", "M&A"]}})
+        self.assertEqual(self.one(old, [story])["verdict"], "미보도 후보")
+        # 상대 회사 이름이 없는 재편 기사는 다른 건일 수 있다
+        r = self.one(item, [art("한화솔루션, 태양광 사업 재편…미국 공장 집중", "2026-10-28")])
+        self.assertEqual(r["verdict"], "미보도 후보")
+
 class Fetch(unittest.TestCase):
     def test_items_endpoint_uses_bearer_and_fails_loudly(self):
         seen = {}

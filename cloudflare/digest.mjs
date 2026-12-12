@@ -528,6 +528,8 @@ export function statQty(text) {
   const m = /^([가-힣A-Za-z0-9·]{2,20}?)\s?(재고|생산|수출|출하|내수|수입|판매)량/.exec(String(text ?? '').trim());
   return m ? { item: m[1], measure: m[2] } : null;
 }
+// 타사 공시 속 출입처 — 영업 양수도 기사 낱말(12-12)
+export const COUNTERPARTY_DEAL_ALT = ['인수', '매각', 'M&A', '양도', '양수', '이관', '통합', '출자', '재편'];
 export function hint(who, terms, places = [], must = [], names = [], either = [], aka = []) {
   const subject = String(who ?? '').split('·')[0].replace(/\(.*?\)/g, '').trim();
   const t = [...new Set(terms.filter(Boolean).map(String))];
@@ -2172,8 +2174,13 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const filer = String(e.filer ?? '').replace(/주식회사|㈜|\(주\)/g, '').trim();
     // 대조 시작일은 접수일(11-30): 접수번호 앞 8자리 — 원문 API가 늦게 파일을 주면(파일 없음 대기, 그날 접수한 전자공시는 다음 날까지 — 11-30 탐침) 감지가 하루 넘게 늦을 수 있다
     const filed = /^dcp:(\d{4})(\d{2})(\d{2})\d{6}$/.exec(String(e.id ?? ''));
+    const base = hint(e.company, [word], [], filer ? [filer] : []);
+    // 12-12 운영: 여천NCC의 한화솔루션 여수 PE 영업양수(9,017억원) 기사는 「한화솔루션, 여수 석화 재편 본격화…여천NCC에 2725억원 출자」
+    // 「롯데·한화·DL, 여천NCC로 뭉친다」처럼 인수·매각을 안 쓰고 재편·통합·출자로 났다 — '인수'로만 맞춰 '미보도 후보'였다.
+    // 영업 양수도는 출입처 쪽에서 보면 양도·이관·통합이다(상대 회사 이름이 기사에 있어야 하는 조건은 그대로)
+    const deal = base && word === '인수' && /양수|양도|영업/.test(rep) ? { ...base, alts: { ...base.alts, 인수: COUNTERPARTY_DEAL_ALT } } : base;
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['dart-counterparty'], { kind: e.kind ?? '타사 공시', id: e.id, date: e.detectedAt, company: e.company,
-      fact: e.text, url: e.url, check: withSince(hint(e.company, [word], [], filer ? [filer] : []), filed ? `${filed[1]}-${filed[2]}-${filed[3]}` : null) });
+      fact: e.text, url: e.url, check: withSince(deal, filed ? `${filed[1]}-${filed[2]}-${filed[3]}` : null) });
   }
 
   // 인도 법인 공시(NSE): 현대차 인도법인 — 인수·설비·로열티 A, 이사회 결과·보도자료·임원 변경 B. 기사 제목엔 '인도'가 있어야 같은 건
