@@ -3262,7 +3262,10 @@ export async function radarTodayData(ctx, args) {
   // 남아 단독 데스크에서 '이미 보도'로 걷혔다(Nikkei '현대차 투자', #1072). 단독 후보 심사 항목(x.verdict)은 자기 대조 결과를 쓴다.
   for (const x of found) if (!x.check && !x.verdict) checked.delete(String(x.id));
   const pressOf = (x) => x.verdict ?? checked.get(String(x.id))?.verdict;
-  const rank = (x) => PRESS_RANK[pressOf(x)] ?? 1;
+  // 12-12: 즉시 알림 검토가 '이미 기사 있음'으로 뺀 항목은 자동 대조가 '미보도 후보'여도 '관련 보도 있음'처럼 뒤로 둔다 — 알림 검토가 자동 대조보다 나중에
+  // 기사를 찾았다(12-12 운영: 한화솔루션 영업양수·DL케미칼 채무보증 단서가 A 맨 위 '미보도 후보'인데 줄 끝은 〔알림 검토 12-12: 이미 기사 있어 안 보냄〕).
+  for (const x of found) if (x.alertSkip && pressOf(x) === '미보도 후보') x.alertSkipLater = true;
+  const rank = (x) => (x.alertSkip ? Math.max(PRESS_RANK[pressOf(x)] ?? 1, PRESS_RANK['관련 보도 있음']) : PRESS_RANK[pressOf(x)] ?? 1);
   const byTier = (t) => all.filter((x) => x.tier === t)
     .sort((a, b) => rank(a) - rank(b) || String(b.date ?? '').localeCompare(String(a.date ?? '')));
   const byTierRows = { A: byTier('A'), B: byTier('B'), C: byTier('C') };
@@ -3362,7 +3365,7 @@ export function rivalPaceLine(rev, nowMs = Date.now()) {
 export const ledgerMark = (x) => `${x.handled ? ` 〔이미 처리: ${entryLabel(x.handled.entry)} — 단독 추천에서 뺀다〕` : ''}`
   + `${x.similar ? ` 〔비슷한 건 처리 이력: ${entryLabel(x.similar)} — 새 사실인지 확인〕` : ''}`
   + `${x.prior ? ` 〔앞서 추천: ${x.prior.subject || x.prior.key}(패키지 ${x.prior.key})〕` : ''}`
-  + `${x.priorSimilar ? ` 〔앞서 추천한 비슷한 건: ${x.priorSimilar.subject || x.priorSimilar.key}(패키지 ${x.priorSimilar.key}${x.priorSimilar.at ? `, ${kstMD(x.priorSimilar.at)}` : ''}) — 그 뒤 새로 잡힘, 이어지는 새 사실인지 확인〕` : ''}${x.alerted ? ` 〔즉시 알림 보냄 ${x.alerted}〕` : ''}${x.alertSkip ? ` 〔알림 검토 ${x.alertSkip}: 이미 기사 있어 안 보냄〕` : ''}`;
+  + `${x.priorSimilar ? ` 〔앞서 추천한 비슷한 건: ${x.priorSimilar.subject || x.priorSimilar.key}(패키지 ${x.priorSimilar.key}${x.priorSimilar.at ? `, ${kstMD(x.priorSimilar.at)}` : ''}) — 그 뒤 새로 잡힘, 이어지는 새 사실인지 확인〕` : ''}${x.alerted ? ` 〔즉시 알림 보냄 ${x.alerted}〕` : ''}${x.alertSkip ? ` 〔알림 검토 ${x.alertSkip}: 이미 기사 있어 안 보냄${x.alertSkipLater ? ' — 자동 대조 \'미보도 후보\'보다 나중에 기사 확인, 미보도로 보지 않음' : ''}〕` : ''}`;
 
 // '…로/으로' — 끝 글자에 받침이 있으면(ㄹ 받침은 빼고) '으로'(12-01 화면: 'company=고려아연로')
 export const roJosa = (word) => {
