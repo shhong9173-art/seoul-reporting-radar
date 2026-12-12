@@ -59,10 +59,12 @@ DONE_KEEP_DAYS = 60
 SAFEGUARD = re.compile(r"\bsafeguard", re.I)
 KOREA = re.compile(r"\bKorea\b", re.I)
 # 출입 업종 품목(철강·비철·전선·전력기기·타이어·자동차·석유화학·정유) — 제목만 보고 본문을 받을지 정한다
+# 12-12: 흔한 영어 낱말 속에 든 품목 낱말은 앞 낱말 경계를 둔다 — 'applicable'의 cable로 감열지(heavyweight thermal paper) 종료재심이
+# 출입 업종 품목이 됐다(같은 결: entire·retire의 tire, environment의 iron, misleading의 lead, absence의 ABS, template의 plate)
 BEAT_PRODUCT = re.compile(
-    r"steel|iron|stainless|plate|coil|tube|pipe|wire rod|rebar|tinplate|tin mill|ferro|electrical steel|grain-oriented|zinc|lead|copper|alumin|"
-    r"cable|wire|transformer|tyre|tire|vehicle|car\b|battery|lithium|polyvinyl|PVC|polyethylene|polypropylene|polyethylene terephthalate|PET\b|"
-    r"acryl|epoxy|styrene|ABS|rubber|glycol|ethylene|propylene|butadiene|phenol|acetone|caprolactam|polycarbonate|polyamide|methyl|alcohol|"
+    r"steel|\biron|stainless|\bplate|coil|\btube|pipe|wire rod|rebar|tinplate|tin mill|ferro|electrical steel|grain-oriented|zinc|\blead\b|copper|alumin|"
+    r"\bcable|\bwire|transformer|\btyre|\btire|vehicle|\bcar\b|battery|lithium|polyvinyl|PVC|polyethylene|polypropylene|polyethylene terephthalate|\bPET\b|"
+    r"acryl|epoxy|styrene|\bABS\b|rubber|glycol|ethylene|propylene|butadiene|phenol|acetone|caprolactam|polycarbonate|polyamide|methyl|alcohol|"
     r"fuel|biodiesel|gasoline|naphtha|solar|silicon|polysilicon", re.I)
 
 
@@ -385,7 +387,7 @@ def step_kind(title):
 # (한국타이어 중국 공장)을 출판청 적재가 멈춰 못 봤고, 11-13 베트남 등 냉연 반덤핑 확정(포스코 베트남 16%)은 경쟁지가 썼다. 시한을 미리 보인다.
 # 12-08 둘째: 'steel'만 보면 강철 선반·용접 철망·규소망간 강선(중국산) 같은 하공정 제품이 들어왔다 — 출입처가 해외 공장에서 만드는 품목만
 # (타이어, 열연·냉연·도금·주석도금·전기강판·스테인리스 판재 — 포스코 베트남·인도네시아·인도·태국·멕시코, 태양광·폴리실리콘 — 한화큐셀·OCI테라서스 말레이시아, 전력 케이블)
-THIRD_PRODUCT = re.compile(r"tyre|tire|flat[- ]rolled|flat products|hot[- ]rolled|cold[- ]rolled|coated steel|galvani[sz]ed|organic[- ]coated|tinplate|tin mill|"
+THIRD_PRODUCT = re.compile(r"\btyre|\btire|flat[- ]rolled|flat products|hot[- ]rolled|cold[- ]rolled|coated steel|galvani[sz]ed|organic[- ]coated|tinplate|tin mill|"
                            r"electrical steel|grain[- ]oriented|stainless steel (?:flat|cold|hot)|solar|photovoltaic|polysilicon|power cables?", re.I)
 ORIGINS = [("중국", r"China"), ("베트남", r"Viet ?Nam"), ("인도", r"\bIndia\b"), ("인도네시아", r"Indonesia"), ("튀르키예", r"T[üu]rkiye|Turkey"),
            ("일본", r"\bJapan\b"), ("대만", r"Taiwan"), ("말레이시아", r"Malaysia"), ("태국", r"Thailand"), ("이집트", r"Egypt"), ("멕시코", r"Mexic"),

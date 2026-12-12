@@ -262,6 +262,19 @@ class Proceedings(unittest.TestCase):
         self.assertTrue(any("no later than nine months from the date of initiation" in t for t in p2["52026XC05780"]["schedule"]))
         self.assertTrue(any("200 days" in t for t in p2["52026XC05780"]["schedule"]))
 
+    def test_beat_product_words_inside_common_words_do_not_count_12_12(self):
+        # 12-12 운영: 감열지 종료재심 개시 공고가 'applicable'의 cable로 출입 업종 품목이 됐다
+        get, _ = fake(BASE + HIST, bodies={"52026XC04912": BODY_PVC, "52026XC05780": BODY_HYB})
+        p = {x["celex"]: x for x in w.run(NOW, None, get=get, sleep=lambda s: None)["proceedings"]}
+        self.assertFalse(p["52025XC05537"]["beat"])
+        for t in ("measures applicable to imports of heavyweight thermal paper", "the entire product scope", "environmental review",
+                  "misleading declarations", "in the absence of cooperation", "using the template"):
+            self.assertIsNone(w.BEAT_PRODUCT.search(t), t)
+        self.assertIsNone(w.THIRD_PRODUCT.search("the entire product scope"))
+        for t in ("power cables", "new pneumatic tyres", "tires for cars", "iron or non-alloy steel", "lead-acid batteries", "ABS resin",
+                  "PET film", "heavy plate", "welded tubes", "wire rod"):
+            self.assertIsNotNone(w.BEAT_PRODUCT.search(t), t)
+
     def test_third_country_new_investigations_of_beat_overseas_products_12_08(self):
         ti = "Notice of initiation of an anti-subsidy proceeding concerning imports of new pneumatic tyres, of rubber, of a kind used for motor cars originating in the People’s Republic of China"
         tv = "Notice of initiation of an anti-dumping proceeding concerning imports of certain cold-rolled flat steel products originating in India, Japan, Taiwan, Türkiye and Vietnam"
