@@ -67,7 +67,9 @@ export function ratingLines(v, { q = '', limit = 40 } = {}) {
     if (!has(q, company) || shown >= limit) continue;
     shown++;
     const f = read.find((x) => x.company === company && !x.guaranteed);
-    out.push(`${company} — ${grades(r)}${f ? ` · ${f.filed}${series(f)} 신고서${f.change && f.change !== 'first' ? `(${LABEL[f.change] ?? f.change})` : ''}` : ''}`);
+    // 12-13: 금호타이어 한신평 A+ · NICE A — 신고서 칸에도 아래 신용평가 내역처럼 국내 평가사끼리 다른 등급 표시
+    const split = new Set(Object.entries(r ?? {}).filter(([ag]) => DOMESTIC.has(ag)).map(([, x]) => x.grade)).size > 1;
+    out.push(`${company} — ${grades(r)}${split ? ' 〔국내 평가사마다 등급 다름〕' : ''}${f ? ` · ${f.filed}${series(f)} 신고서${f.change && f.change !== 'first' ? `(${LABEL[f.change] ?? f.change})` : ''}` : ''}`);
   }
   const g = read.filter((f) => f.guaranteed);
   if (g.length) out.push(`지급보증 사채(비교 안 함): ${g.slice(0, 6).map((f) => `${f.company}${series(f)} ${grades(f.ratings)}`).join(' / ')}`);
