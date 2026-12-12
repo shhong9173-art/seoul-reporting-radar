@@ -76,7 +76,8 @@ def beat_of(name):
 # 12-10 인사 감시: 이사·핵심 임원(KMP)·고위 경영진 변경 공시 가운데 MD·CEO·회장(이사회 의장)의 선임·사임이면 A(그 밖 임원 변경은 B 그대로).
 # 공시 설명(RSS)에 직함이 있거나, 첨부 PDF 첫머리에 '… appointed as Managing Director'·'cessation of Mr X as CEO'처럼 그 직함의 선임·사임이 적힌 것만 —
 # 'will report to the Managing Director'처럼 직함이 곁들여 나온 것은 아니다.
-PERSONNEL = re.compile(r"change in (?:directors?|key managerial|management|senior management)|kmp|appointment|cessation|resignation|"
+# 12-13: 'kmp' 앞뒤의 \b가 원시 문자열 안에서 글자 그대로가 아니라 백스페이스 문자(\x08)로 들어가 있어 'KMP'만 적힌 공시를 임원 변경으로 못 봤다
+PERSONNEL = re.compile(r"change in (?:directors?|key managerial|management|senior management)|\bkmp\b|appointment|cessation|resignation|"
                        r"re-?designation|succession", re.I)
 TOP_ROLE = r"(?:managing director|chief executive(?: officer)?|\bceo\b|chair(?:man|person)\b)"
 TOP_IN_DESC = re.compile(TOP_ROLE, re.I)
