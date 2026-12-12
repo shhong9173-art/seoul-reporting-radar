@@ -2030,6 +2030,20 @@ export function investeeBankruptcySection(doc, q = '', limit = 20, onlyNew = fal
   return out;
 }
 
+// 위반 통지가 없는 점검의 설명. 12-12 운영: 종결된 점검(한화큐셀 달튼 08-04 종결·크레이튼 04-10 종결)에도 '아직 미발부일 수 있음 — 개시 뒤 최대 6개월'이
+// 붙어 통지가 곧 나올 것처럼 읽혔다. 종결이면 통지 없이 닫힌 것, 진행 중인데 개시 뒤 6개월(통지 기한)이 지났으면 그렇다고 적는다.
+function noCitationNote(x, asOf) {
+  if (x.closed) return `(종결 ${x.closed} — 통지 없이 닫힌 점검, 원문에서 확인)`;
+  const opened = Date.parse(x.opened);
+  const now = Date.parse(asOf ?? '') || Date.now();
+  if (Number.isFinite(opened)) {
+    const limit = new Date(opened);
+    limit.setUTCMonth(limit.getUTCMonth() + 6);
+    if (now > limit.getTime()) return `(진행 중 · 개시 뒤 6개월(통지 기한 ${limit.toISOString().slice(0, 10)})이 지났는데 통지 기록 없음 — 원문에서 확인)`;
+  }
+  return '(아직 미발부일 수 있음 — 개시 뒤 최대 6개월)';
+}
+
 // 미국 OSHA 점검·위반(us_osha_watch.py): 출입처 미국 법인·공장. 사망·중대사고·사고·민원 점검과 위반 통지가 먼저, 정기·후속 점검은 include_routine.
 export function oshaSection(doc, q = '', limit = 20, onlyNew = false, routine = false, ctx = null) {
   if (!doc) return ['\n[미국 OSHA 점검·위반] 아직 수집 전 — 미확인'];
@@ -2065,7 +2079,7 @@ export function oshaSection(doc, q = '', limit = 20, onlyNew = false, routine = 
     out.push(x.atSite ? `   사업장: ${x.estab} — 출입처(${x.company}) 공장 주소 ${x.address ?? '?'} (${x.city ?? '?'}, ${x.state ?? '?'})의 하도급·협력사 점검(그 회사 점검, 출입처 책임 아님)${x.naics ? ` · NAICS ${x.naics}` : ''}`
       : `   사업장: ${x.estab} (${x.city ?? '?'}, ${x.state ?? '?'})${x.employees ? ` · 종업원 ${x.employees}명` : ''}${x.naics ? ` · NAICS ${x.naics}` : ''}`);
     out.push(v.length ? `   위반 통지 ${v.length}건(${kinds}) · 최초 벌금 합 $${(x.penaltyInitial ?? 0).toLocaleString('en-US')}${x.penaltyCurrent !== x.penaltyInitial ? ` → 현재 $${(x.penaltyCurrent ?? 0).toLocaleString('en-US')}` : ''} · 통지 ${[...new Set(v.map((y) => y.issued))].join(', ')}`
-      : '   위반 통지 없음(아직 미발부일 수 있음 — 개시 뒤 최대 6개월)');
+      : `   위반 통지 없음${noCitationNote(x, doc.generatedAt)}`);
     for (const a of (x.accidents ?? []).slice(0, 2)) out.push(`   사고 요약 ${a.date || '?'}${a.fatality ? ' · 사망' : ''}: ${String(a.desc ?? '').slice(0, 160)}${a.abstract ? ` — "${a.abstract.slice(0, 240)}"` : ''}`);
     out.push(`   원문: ${x.url}`);
   }
