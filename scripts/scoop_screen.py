@@ -1174,7 +1174,13 @@ def change_word(fix, kind=None):
         x = re.search(r"([+-])\d+개월$", m)
         if x:
             return "연장" if x.group(1) == "+" else "완료" if "완료" in str(fix.get("reason") or "") else "단축"
-    if any(m.endswith(" 확정") for m in big):
+    fixed = [m for m in big if m.endswith(" 확정")]
+    # 취득·처분·양수도·납입 예정일이 비어 있다가 정해짐 = 거래를 마쳤다는 뜻이다(기사는 '마무리'·'완료'). 착공이 아니다 —
+    # 12-12 운영: 포스코홀딩스 MinPos 지분 취득 정정(20261211800322, '6. 취득예정일자 - → 2026-12-11', 사유 '…확정에 따른 정정')을
+    # '포스코홀딩스 지분 착공'으로 찾아 미보도 후보로 냈다. 같은 날 「…지분 30% 취득…1조원 투자 마무리」 기사가 있었다.
+    if fixed and all(re.search(r"취득|처분|양수|양도|납입|인수", m) for m in fixed):
+        return "완료"
+    if fixed:
         return "착공"  # 비어 있던 계약기간이 정해짐(착공지시서 수령 등)
     return None  # 계약상대 공개·공시유보 해제: 기사는 상대 이름을 쓴다 — 변경 낱말로 찾지 않는다
 

@@ -519,6 +519,9 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.change_word({"material": ["취득예정일자 -36개월"], "reason": "취득완료(취득가액 및 취득일자 확정)에 따른 정정"}), "완료")
         self.assertIsNone(s.change_word({"changes": [["a", "1", "2"]]}))
         self.assertEqual(s.change_word({"material": ["계약기간 확정"]}), "착공")  # 착공지시서 수령으로 기간이 정해짐
+        # 12-12 포스코홀딩스 MinPos 지분 취득 정정: 비어 있던 취득예정일이 정해짐 = 취득 완료(기사 '투자 마무리'), 착공 아님
+        self.assertEqual(s.change_word({"material": ["취득예정일자 확정"]}), "완료")
+        self.assertEqual(s.change_word({"material": ["계약기간 확정", "취득예정일자 확정"]}), "착공")
         self.assertEqual(s.change_word({"material": ["사유에 소송·판결"]}), "판결")  # 11-11 영풍 조업정지 취소소송 1심 정정
         self.assertIn("승소", s.CHANGE_WORDS["판결"])
         self.assertIsNone(s.change_word({"material": ["계약상대 공개(현대건설)", "공시유보 해제"]}))  # 기사는 상대 이름을 쓴다
