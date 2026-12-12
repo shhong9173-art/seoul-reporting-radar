@@ -61,6 +61,16 @@ def match_company(text):
             if any(exact_mention(text,alias) for alias in aliases)]
 
 
+# 12-13: 무역구제 고시(반덤핑·상계관세 명령 연장·재심)에도 '지역 공장허가 취득·직접 수주' 메모가 붙던 것(12-11 Steel Nails 명령 연장)
+TRADE_NOTICE_RX=re.compile(r"antidumping|anti-dumping|countervailing|duty orders?\b|five-year review|sunset review|less[- ]than[- ]fair[- ]value",re.I)
+
+
+def fr_not_proven(title):
+    if TRADE_NOTICE_RX.search(title or ""):
+        return "무역구제 고시 — 세율·대상 업체·출입처(한국 수출자) 해당 여부 원문 확인"
+    return "지역 공장허가 취득·회사 사업 확정·직접 수주 여부 미확인"
+
+
 def federal_register(term,since,fetch=read_json):
     params={
         "conditions[term]":term,
@@ -100,7 +110,7 @@ def federal_register(term,since,fetch=read_json):
             "abstract":abstract[:350],"sourceUrl":link,
             "evidence":("공식 연방 고시의 제목·요약에 기업명 등장" if hits
                         else "연방 고시 검색 색인 일치: 기업명·사건 관계를 원문에서 확인하지 못함"),
-            "notProven":"지역 공장허가 취득·회사 사업 확정·직접 수주 여부 미확인",
+            "notProven":fr_not_proven(title),
             "exclusiveStatus":"공개 문서 취재 단서·단독 미확정",
         })
     return {"query":term,"returned":len(data["results"]),
