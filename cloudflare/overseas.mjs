@@ -224,7 +224,8 @@ export async function pageChanges(ctx, args) {
     for (const [cat, list] of Object.entries(e.removed ?? {})) out.push(`   − ${CAT_KO[cat] ?? cat}: ${list.slice(0, 6).map((x) => near(cat, x)).join(' / ')}`);
     for (const [cat, list] of Object.entries(e.added ?? {})) out.push(`   + ${CAT_KO[cat] ?? cat}: ${list.slice(0, 6).map((x) => near(cat, x)).join(' / ')}`);
     const uni = uniformPriceNote(e);
-    if (uni) out.push(`   ${uni.replace(/^ · /, '')}`);
+    const priceNote = uni || mostlyUniformPriceNote(e);
+    if (priceNote) out.push(`   ${priceNote.replace(/^ · /, '')}`);
     out.push(`   원문: ${e.url}`);
     out.push('   검증 상태: 페이지 문구 비교(자동). 공식 발표·변경 사유는 미확인 — 회사 확인과 과거 발표(보도자료·모터쇼) 대조 필요');
   }
@@ -1857,6 +1858,25 @@ export function freeRepairSection(doc, q, limit, showAll, ctx) {
   if (!rows.length) out.push('해당 글 없음(조회 실패면 미확인).');
   out.push('다음: 무상수리는 리콜이 아니다 — 같은 결함의 해외 조치(us_recalls의 제조사 통신·리콜)와 시점·대상 차이, 원인·국내 조치 경위는 회사 확인. news_check는 차종+무상수리로.');
   return out;
+}
+
+// 12-12: 팰리세이드(12-04)는 가격 줄 5개 중 4개가 +$100, 하나만 +$200($50,070→$50,270)이라 '일괄 조정'이 안 붙고 아무 말도 없었다 —
+// 대부분이 같은 폭이면 그 폭과 다른 줄(옛값→새값)을 밝혀, 기자가 다른 트림 한 줄을 바로 본다. 짝은 낮은 값부터(트림 대응은 원문 확인)
+export function mostlyUniformPriceNote(e) {
+  const nums = (list) => (list ?? []).map((x) => Number(((/\$\s?([\d,]+)/.exec(String(x)) ?? [])[1] ?? '').replace(/,/g, ''))).filter((v) => v > 0).sort((a, b) => a - b);
+  const a = nums(e?.added?.price);
+  const r = nums(e?.removed?.price);
+  if (a.length < 3 || a.length !== r.length) return '';
+  const d = a.map((v, i) => v - r[i]);
+  const count = new Map();
+  for (const x of d) count.set(x, (count.get(x) ?? 0) + 1);
+  const [mode, n] = [...count].sort((x, y) => y[1] - x[1])[0];
+  const odd = d.map((x, i) => i).filter((i) => d[i] !== mode);
+  if (!mode || !odd.length || n * 2 <= a.length || odd.length > 2) return '';
+  const money = (v) => `${v > 0 ? '+' : '−'}$${Math.abs(v).toLocaleString('en-US')}`;
+  const usd = (v) => `$${v.toLocaleString('en-US')}`;
+  const rest = odd.map((i) => `${money(d[i])}(${usd(r[i])}→${usd(a[i])})`).join(', ');
+  return ` · 가격 줄 ${a.length}개 중 ${n}개 ${money(mode)}, 나머지 ${odd.length}개 ${rest} — 대부분 같은 폭, 다른 줄은 트림별 변경일 수 있음(낮은 값부터 짝지음 — 트림 대응은 원문·회사 확인)`;
 }
 
 // 12-07: 현대차 미국 차종 목록·아이오닉5·팰리세이드·싼타페 페이지 가격 줄이 12-04에 모두 +$100씩 바뀌었다 — 페이지 안 가격 줄이 둘 이상이고
