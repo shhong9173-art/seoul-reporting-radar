@@ -41,6 +41,18 @@ class Signals(unittest.TestCase):
         self.assertIn("Coming 2026", removed["timing"])
         self.assertIn("Get updates", removed["status"])
 
+    def test_escaped_tags_do_not_leak_and_old_lines_with_tags_are_not_a_change_12_12(self):
+        # 12-09 운영: 기아 미국 EV6 문구에 '&lt;p&gt;'가 풀린 '<p>'가 섞여 「available towing capacity Disclaimers <p>2026」으로 보였다
+        page = f"<html><body><div data-x='y'>towing &lt;p&gt;Coming 2027&lt;/p&gt; and &lt;br/&gt;Starting MSRP $41,000 for &lt;5 seats</div>{PAD}</body></html>"
+        text = w.visible_text(page)
+        self.assertNotIn("<p>", text)
+        self.assertNotIn("<br/>", text)
+        self.assertIn("<5 seats", text)
+        sig = w.signals(text)
+        self.assertEqual(sig["timing"], ["Coming 2027"])
+        # 태그가 섞인 채 저장된 예전 문구와 걷어 낸 새 문구는 같은 줄 — 변경 아님
+        self.assertEqual(w.diff({"timing": ["Coming <p>2027"]}, {"timing": ["Coming 2027"]}), ({}, {}))
+
 
 class Run(unittest.TestCase):
     def test_first_sight_uses_wayback_baseline(self):
