@@ -93,6 +93,13 @@ class Ustr(unittest.TestCase):
         self.assertEqual(len([c for c in calls if "/comments/" in c]), 1)
         self.assertEqual([(x["commentId"], x["baseline"]) for x in nxt["items"]][0], ("USTR-2026-0595-0003", False))
 
+    def test_pdf_ligatures_are_plain_letters(self):
+        # 12-12 운영: 'veriﬁable'·'reﬁners'처럼 PDF 합자가 남아 업종 낱말(refiner)에 안 걸렸다
+        r = w.analyze("Korean petroleum re\ufb01ners receive veri\ufb01able support and a ta\ufb00 of " + "x" * 50)
+        self.assertEqual(r["hits"][0]["sectors"], ["화학·정유"])
+        self.assertIn("refiners receive verifiable", r["hits"][0]["excerpt"])
+        self.assertNotRegex(r["hits"][0]["excerpt"], "[\ufb00-\ufb06]")
+
     def test_a_passing_mention_of_korea_is_not_an_item(self):
         passing = ("Many other countries, including Argentina, Brazil, Canada, China, Japan, Korea, Mexico, Turkey, the United Kingdom, and Vietnam have either implemented or are "
                    "considering a carbon tax or border policy that affects steel. " + "k" * 900)

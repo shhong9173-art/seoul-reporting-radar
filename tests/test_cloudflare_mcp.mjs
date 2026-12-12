@@ -1079,6 +1079,19 @@ test('scoop screening arrives only through the bearer ingest and is read on the 
   assert.equal(wrongSchema.status, 400);
 });
 
+test('USTR 의견서 대목 (12-12): 앞서 저장된 대목의 PDF 합자(ﬁ·ﬂ)도 글자로', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const doc = { schema: 'ustr_comments/v1', generatedAt: now, startedAt: now, status: 'ok', lookbackDays: 45, checks: [], summary: { known: 1, korea: 1, items: 1 },
+    items: [{ id: 'ustr:USTR-2026-0661-0055', commentId: 'USTR-2026-0661-0055', tier: 'B', submitter: 'Coalition on Carbon, Trade, and Technology (C2T2)', docketId: 'USTR-2026-0661',
+      docketTitle: 'CBAM', postedDate: '2026-11-09', url: 'https://www.regulations.gov/comment/USTR-2026-0661-0055', korea: 5, pages: 10, sectors: ['철강·비철'], companies: [],
+      excerpts: ['voluntary markets that deliver veri\ufb01able emission values for Korean steel. Di\ufb00erences in each nation\u2019s carbon market will in\ufb02uence costs'], passages: 2, firstSeen: now, baseline: true }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/ustr-comments', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('us_comments', {}, opts)).text;
+  assert.match(r, /대목: «voluntary markets that deliver verifiable emission values for Korean steel\. Differences in each nation’s carbon market will influence costs»/);
+  assert.doesNotMatch(r, /[\ufb00-\ufb06]/);
+});
+
 test('us_comments reads the private regulations.gov feed', async () => {
   const env = PRIVATE().env;
   const doc = { schema: 'us_comments/v1', generatedAt: '2026-10-26T08:20:00+09:00', lookbackDays: 180, keyType: 'DEMO_KEY',
