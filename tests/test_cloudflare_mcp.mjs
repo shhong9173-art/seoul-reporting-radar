@@ -7998,6 +7998,17 @@ test('us_litigation osha: OSHA inspections ranked fatality first, routine hidden
   assert.match(t2, /\] 1건\(점검 번호 2개\) · 정기·후속·모니터링 점검과 공장 주소 하도급의 일반 점검 0건 숨김/);
   assert.match(t2, /개시 2026-08-11 · 두산에너빌리티 · 민원\(B\) 점검 2건\(같은 날 같은 사업장 — 업종 코드만 다름\) · 진행 중\n   사업장: DOOSAN TURBOMACHINERY SERVICES, INC\. \(LA PORTE, TX\) · 종업원 235명 · NAICS 333611·332710/);
   assert.match(t2, /원문: https:\/\/www\.osha\.gov\/ords\/imis\/establishment\.inspection_detail\?id=349104612 · https:\/\/www\.osha\.gov\/ords\/imis\/establishment\.inspection_detail\?id=349104604/);
+  // 위반 통지가 없는 점검: 종결이면 '통지 없이 닫힘', 진행 중이면 개시 뒤 6개월 안인지 본다(12-12 운영: 종결 점검에도 '아직 미발부일 수 있음')
+  const asOf = '2026-12-12T06:40:00Z';
+  const quiet = (id, estab, opened, closed) => x(id, '한화솔루션', estab, 'C', '회부', opened, { city: 'DALTON', closed });
+  const doc3 = { ...doc, generatedAt: asOf, inspections: [quiet('3001', 'HANWHA Q CELLS USA, INC.', '2026-02-13', '2026-08-04'),
+    quiet('3002', 'HANWHA Q CELLS DALTON', '2026-11-09', null), quiet('3003', 'HANWHA Q CELLS OLD', '2026-05-20', null)], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-osha', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc3) }), env, {})).status, 200);
+  const t3 = (await call('us_litigation', { company: 'HANWHA' }, opts)).text;
+  assert.match(t3, /HANWHA Q CELLS USA, INC\.[^\n]*\n   위반 통지 없음\(종결 2026-08-04 — 통지 없이 닫힌 점검, 원문에서 확인\)/);
+  assert.match(t3, /HANWHA Q CELLS DALTON[^\n]*\n   위반 통지 없음\(아직 미발부일 수 있음 — 개시 뒤 최대 6개월\)/);
+  assert.match(t3, /HANWHA Q CELLS OLD[^\n]*\n   위반 통지 없음\(진행 중 · 개시 뒤 6개월\(통지 기한 2026-11-20\)이 지났는데 통지 기록 없음 — 원문에서 확인\)/);
+  assert.doesNotMatch(t3.split('HANWHA Q CELLS USA')[1].split('원문:')[0], /아직 미발부/);
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-osha', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', { include_minor: true }, opts);
   const sec = (k) => r.text.split(`[${k} · `)[1].split(/\n\[[ABC] · /)[0];
