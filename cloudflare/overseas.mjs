@@ -2817,14 +2817,23 @@ export function lawRulesSection(lr, q = '', limit = 15, showAll = false) {
   const rank = { B: 0, C: 1 };
   // 같은 발령번호로 단지·품목마다 따로 올라온 고시는 첫 항목에 '같은 번호 N건'으로 묶는다(수집기 grouped·siblings)
   const all = (lr.items ?? []).filter((x) => !x.grouped && matches(q, x.title, x.org, x.type, (x.teams ?? []).join(' ')));
-  const shown = (showAll ? all : all.filter((x) => x.tier === 'B'))
+  // 12-12: 같은 날 같은 제목 법령해석례 셋(민원인 - 환경친화적 자동차의 전용주차구역…, 안건 26-0762·26-0763·26-0714)이 이 구역에선 세 줄 —
+  // 오늘의 레이더(digest.mjs lawKey)처럼 첫 줄에 '외 같은 제목 n건'과 나머지 번호를 붙여 한 줄로
+  const sameKey = (x) => `${x.kind}|${String(x.title ?? '').replace(/\s+/g, ' ').trim()}|${x.date}`;
+  const same = new Map();
+  for (const x of all) same.set(sameKey(x), [...(same.get(sameKey(x)) ?? []), x]);
+  const firsts = all.filter((x) => same.get(sameKey(x))[0] === x);
+  const shown = (showAll ? firsts : firsts.filter((x) => x.tier === 'B'))
     .sort((a, b) => Number(b.isNew) - Number(a.isNew) || String(b.date).localeCompare(String(a.date)) || (rank[a.tier] ?? 2) - (rank[b.tier] ?? 2));
   const out = [`\n[법제처 확정 발령 · 출입 업종 행정규칙(고시·훈령·예규)·법령·법령해석례 · 확인 ${String(lr.checkedAt).slice(0, 16)}${lr.stale ? ' · ⚠ 이번 조회 실패, 직전 목록' : ''} · 기준선 ${String(lr.baselineSince ?? '').slice(0, 10)}] `
-    + `B ${all.filter((x) => x.tier === 'B').length}건${showAll ? '' : ` · C ${all.length - shown.length}건 숨김(show_all=true)`} · 최근 90일 안에 처음 본 것`];
+    + `B ${firsts.filter((x) => x.tier === 'B').length}건${showAll ? '' : ` · C ${firsts.length - shown.length}건 숨김(show_all=true)`} · 최근 90일 안에 처음 본 것`];
   for (const x of shown.slice(0, limit)) {
     const when = x.kind === '법령해석례' ? `회신 ${x.date}` : `${x.kind === '법령' ? '공포' : '발령'} ${x.date}${x.effective && x.effective !== x.date ? ` · 시행 ${x.effective}` : ''}`;
     out.push(`- ${x.isNew ? '[신규] ' : ''}${x.tier} · ${when} · ${x.kind}${x.type ? `(${x.type})` : ''}${x.change ? ` ${x.change}` : ''} · ${x.org}${x.asker ? ` ← 질의 ${x.asker}` : ''} · ${(x.teams ?? []).join('·')}`);
-    out.push(`   잡힌 사실: ${x.title}${x.no ? ` (${x.kind === '법령해석례' ? '안건' : x.kind === '법령' ? '공포' : '발령'}번호 ${x.no})` : ''}${x.siblings ? ` 외 같은 번호 ${x.siblings}건` : ''}`);
+    const more = same.get(sameKey(x)).slice(1);
+    const numWord = x.kind === '법령해석례' ? '안건' : x.kind === '법령' ? '공포' : '발령';
+    out.push(`   잡힌 사실: ${x.title}${x.no ? ` (${numWord}번호 ${x.no})` : ''}${x.siblings ? ` 외 같은 번호 ${x.siblings}건` : ''}`
+      + (more.length ? ` 외 같은 제목 ${more.length}건${more.some((m) => m.no) ? `(${numWord}번호 ${more.map((m) => m.no || '?').join('·')})` : ''}` : ''));
     out.push(`   원문: ${x.url}`);
   }
   if (shown.length > limit) out.push(`… 남은 ${shown.length - limit}건`);
