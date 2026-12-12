@@ -118,7 +118,7 @@ async function ustrSection(ctx, q, onlyNew, limit) {
   for (const x of rows.slice(0, limit)) {
     out.push(`- ${x.baseline ? '' : '[신규] '}B · 게시 ${x.postedDate} · ${x.submitter} · ${(x.sectors ?? []).join('·') || '업종 낱말 없음'}${(x.companies ?? []).length ? ` · 본문에 ${x.companies.join('·')}` : ''}${x.baseline ? ' · 감시 시작 전 게시' : ''}`);
     out.push(`   도켓: ${x.docketTitle ? `「${String(x.docketTitle).replace(/\s+/g, ' ').slice(0, 120)}」` : '제목 미조회'}(${x.docketId ?? '?'}) · 한국 ${x.korea ?? '?'}곳 · 출입 업종 대목 ${x.passages ?? '?'}곳 · ${x.pages ?? '?'}쪽`);
-    for (const e of (x.excerpts ?? []).slice(0, q ? 3 : 1)) out.push(`   대목: «${String(e).slice(0, q ? 620 : 360)}»`);
+    for (const e of (x.excerpts ?? []).slice(0, q ? 3 : 1)) out.push(`   대목: «${String(e).replace(/[\ufb00-\ufb06]/g, (l) => l.normalize('NFKC')).slice(0, q ? 620 : 360)}»`);   // 앞서 저장된 대목의 합자(ﬁ·ﬂ)도 글자로
     out.push(`   원문: ${x.url} · id ${x.id}`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(company에 제출자·업종·회사 낱말로 좁히기)`);

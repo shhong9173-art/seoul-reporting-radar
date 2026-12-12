@@ -76,8 +76,13 @@ def companies_in(text):
     return out
 
 
+LIGATURES = {0xFB00: "ff", 0xFB01: "fi", 0xFB02: "fl", 0xFB03: "ffi", 0xFB04: "ffl", 0xFB05: "st", 0xFB06: "st"}
+
+
 def analyze(text):
     """본문 → {'korea': 한국 낱말 수, 'hits': [{'sectors', 'companies', 'excerpt'}]} — 업종 낱말이나 출입처 이름이 곁에 있는 대목만."""
+    # 12-12 운영: PDF에서 뽑은 글에 합자(ﬁ·ﬂ·ﬀ)가 그대로 남아 'reﬁner'·'tariﬀ'가 업종 낱말에 안 걸리고 대목도 'veriﬁable'처럼 보였다
+    text = text.translate(LIGATURES)
     spots = [m for m in KOREA.finditer(text)]
     hits, last_end = [], -1
     for m in spots:
