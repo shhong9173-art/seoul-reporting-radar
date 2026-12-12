@@ -24,6 +24,7 @@ import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, w
 import { catchUpDue, dueAt, newsDue, nextSlot, runSchedule, SLOTS } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
+import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { cleanOutput, cleanSummary, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
 import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
@@ -5726,6 +5727,23 @@ test('출자 법인 미국 파산(us-litigation investeeBankruptcy, 12-07): 출�
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(bad) }), env, {})).status, 200);
   const r2 = (await call('us_litigation', {}, opts)).text;
   assert.match(r2, /\[출자 법인 미국 파산 신청 · [^\]]*\] 0건 · 미확인\(출자 법인 목록 조회 실패\(HTTP 500\)\)\n조회 실패·미설정 — 0건 아님\(미확인\)\./);
+});
+
+test('NBIM 의결권(12-12): 같은 주총 같은 사유는 위와 같음, 문장 중간에서 끊긴 사유는 …', () => {
+  const cut = 'Shareholders should have the right to seek changes to the board. We will consider whether the board has implemented governance';
+  const now = new Date('2026-12-12T10:00:00Z');
+  const doc = { generatedAt: '2026-12-12T18:20:00+09:00', checks: [{ source: 'NBIM 의결권 API', status: 'ok', companies: 34, found: 30 }],
+    meetings: [{ beat: '고려아연', company: 'Korea Zinc Co., Ltd.', date: '2026-09-09', type: 'Special', items: 7, against: 3, soft: 0,
+      contrary: [{ no: '2.1', text: 'Elect A as Outside Director', mgmt: 'For', vote: 'Against', why: cut },
+        { no: '2.2', text: 'Elect B as Outside Director', mgmt: 'For', vote: 'Against', why: cut },
+        { no: '3.1', text: 'Elect C as Audit Committee Member', mgmt: 'For', vote: 'Against', why: 'Board independence concerns' },
+        { no: '4', text: 'Amend Articles', mgmt: 'For', vote: 'Against', why: 'Board independence concerns' }] }] };
+  const t = nbimSection(doc, '', 4, { now }).join('\n');
+  assert.match(t, /2\.1 Elect A as Outside Director: 회사 For → NBIM Against — 사유 「[^」]*implemented governance …」/);
+  assert.match(t, /2\.2 Elect B as Outside Director: 회사 For → NBIM Against — 사유 위와 같음\n/);
+  assert.match(t, /3\.1 Elect C as Audit Committee Member: 회사 For → NBIM Against — 사유 「Board independence concerns」\n/);
+  assert.match(t, /4 Amend Articles: 회사 For → NBIM Against — 사유 위와 같음/);
+  assert.equal((t.match(/Shareholders should/g) ?? []).length, 1);
 });
 
 test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 다른 반대 A·투표 의사 표시·관련 기업 B, kr_signals section=nps 아래 NBIM 칸', async () => {
