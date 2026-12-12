@@ -728,6 +728,10 @@ def source_tier(x):
     if x.get("category")=="기업 원자료":return 2
     return 1
 
+# 회사 뉴스룸·보도자료 주소(이미 공개된 발표 — 단독 후보 아님). 12-13: 원시 문자열에 역슬래시를 두 번 써(r"newsroom\\.")
+# 'newsroom\.'이라는 글자를 찾느라 newsroom.posco.com 같은 뉴스룸 하위 도메인 글이 걸러지지 않던 것 고침
+PUBLIC_RELEASE_URL_RE=re.compile(r"newsroom\.|/newsroom/|/pr/|/press/|/press-release",re.I)
+
 def extract_person(blob,corp):
     pats=[
         r"성명\\s+([가-힣A-Za-z·]{2,12})[^\\n]{0,80}?(?:직책|직위)\\s+([가-힣A-Za-z·\\s]{2,30})",
@@ -906,7 +910,7 @@ def build_lead_signals(primary, data, now, limit=12):
         source_name=str(x.get("sourceName") or "")
         group_hint=source_group(x)
         public_company_source=(group_hint=="기업" and bool(x.get("official")))
-        public_release_url=bool(re.search(r"newsroom\\.|/newsroom/|/pr/|/press/|/press-release",url,re.I))
+        public_release_url=bool(PUBLIC_RELEASE_URL_RE.search(url))
         if re.search(r"뉴스룸|보도자료|press release|newsroom",source_name,re.I) or public_company_source or public_release_url:
             diag["noise"]+=1; continue
         if noise_re.search(title):
@@ -1427,7 +1431,7 @@ def main():
             continue
         # Company newsroom announcements are public releases, not unpublished scoops.
         public_company_release=(source_group(x)=="기업" and bool(x.get("official")))
-        public_release_url=bool(re.search(r"newsroom\\.|/newsroom/|/pr/|/press/|/press-release",str(x.get("url") or ""),re.I))
+        public_release_url=bool(PUBLIC_RELEASE_URL_RE.search(str(x.get("url") or "")))
         if public_company_release or public_release_url or (re.search(r"뉴스룸|press release|newsroom",str(x.get("sourceName") or ""),re.I) and source_group(x)=="기업"):
             drop_stats.setdefault("public_company_release",0)
             drop_stats["public_company_release"]+=1
