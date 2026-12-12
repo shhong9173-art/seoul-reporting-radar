@@ -252,6 +252,23 @@ class Factory(unittest.TestCase):
         self.assertEqual(w.retier(old)["tier"], "B")
         self.assertEqual(w.retier(dict(old, text="… · 등록 2026-09-01"))["tier"], "A")
 
+    def test_repeated_items_in_a_change_are_listed_once_12_12(self):
+        # 12-12 운영: LG화학 당진 주생산품 칸이 같은 품목을 세 번 반복해 '등록 내용 변경' 문장이 길게 적혔다
+        rep = "합성수지, 무기화학물질, 합성섬유, 합성수지, 무기화학물질, 합성섬유, 합성수지, 무기화학물질, 합성섬유"
+        old = [fac("1", "(주)포스코 포항제철소", product=rep, induty="제철업, 제철업 외 13 종")]
+        first = run(posco=old)
+        more = [fac("1", "(주)포스코 포항제철소", product=rep + ", 석유화학 중간제품", induty="제철업, 제철업 외 13 종")]
+        doc = run(previous=first, posco=more, now=NOW + dt.timedelta(days=1))
+        ch = next(e for e in doc["events"] if e["kind"] == "등록 내용 변경")
+        self.assertEqual(ch["tier"], "A")
+        self.assertIn("주생산품 '합성수지, 무기화학물질, 합성섬유'→'합성수지, 무기화학물질, 합성섬유, 석유화학 중간제품' (추가 석유화학 중간제품)", ch["text"])
+        # 예전에 저장된 사건 글도 다음 실행에서 줄인다 — 업종 끝의 '외 N 종'은 남기고, 반복 없는 목록은 글자 그대로
+        stored = dict(ch, id="fac:1:old", text=f"주생산품 '{rep}'→'{rep}, 석유화학 중간제품' (추가 석유화학 중간제품) · 업종 '제철업, 제철업 외 13 종'→'제강업 외 13 종'")
+        again = run(previous=dict(doc, events=[stored]), posco=more, now=NOW + dt.timedelta(days=2))
+        t = next(e for e in again["events"] if e["id"] == "fac:1:old")["text"]
+        self.assertEqual(t, "주생산품 '합성수지, 무기화학물질, 합성섬유'→'합성수지, 무기화학물질, 합성섬유, 석유화학 중간제품' (추가 석유화학 중간제품)"
+                            " · 업종 '제철업 외 13 종'→'제강업 외 13 종'")
+
     def test_failed_query_keeps_records_and_does_not_report_gone(self):
         first = run()
         doc = run(previous=first, factory_code=500, now=NOW + dt.timedelta(days=1))
