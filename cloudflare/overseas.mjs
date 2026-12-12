@@ -2242,7 +2242,10 @@ async function buildingSection(ctx, q, days, limit) {
   const rows = all.filter((x) => q || x.tier !== 'C').sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3)
     || Number(!!b.isNew) - Number(!!a.isNew) || String(b.permitted ?? '').localeCompare(String(a.permitted ?? '')));
   const freshCount = rows.filter((x) => x.isNew).length;
+  // 12-12: 저장된 결과 뒤 GitHub 실행 실패를 구역 머리에(radar_today에만 실패 줄이 있었다)
+  const runNote = await runFailNote(ctx, 'kr-building.yml', doc.generatedAt);
   const out = [`\n[공장 부지 건축허가 · 출입처 공장 ${doc.plants ?? '?'}곳 중 번지 확인 ${resolvedPlants(doc)}곳 · 허가일 최근 ${days}일] ${rows.length}건${freshCount ? `(이번에 새로 잡힘 ${freshCount})` : ''}${all.length - rows.length ? ` · 참고(C: 소규모·가설·이웃 건물) ${all.length - rows.length}건` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
+    ...(runNote ? [runNote] : []),
     `원천: ${checks.map((c) => `${c.source} ${c.status}${c.error ? `(${c.error})` : ''}`).join(' · ')}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   // Coverage gaps: plants whose lot is unknown and lots whose query failed have unknown permits, not none.
@@ -2492,7 +2495,9 @@ export async function iepsSection(ctx, q, days, limit) {
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString().slice(0, 10);
   const rows = (doc.items ?? []).filter((x) => String(x.date ?? '') >= from && matches(q, x.company, x.site, x.industry, x.kind));
   const n = (k) => rows.filter((x) => String(x.kind).startsWith(k)).length;
+  const runNote = await runFailNote(ctx, 'ieps-permits.yml', doc.generatedAt);
   const out = [`\n[통합환경허가 정보공개 · 국립환경과학원 게시판(통합허가) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}] 게시 최근 ${days}일 출입처 글 ${rows.length}건(변경허가 ${n('변경')} · 통합허가 ${n('통합')})`,
+    ...(runNote ? [runNote] : []),
     `원천: ${c.source ?? '통합환경허가 정보공개(게시판)'} ${c.status ?? '?'}(목록 ${c.returned ?? 0}줄·${c.pages ?? 0}쪽${c.error ? `, ${c.error}` : ''})`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   // 지난 글 채우기(11-21): 회사 이름 검색 첫 쪽으로 출입처 사업장의 옛 허가 글을 기준선으로 넣는다 — 진행·멈춤을 보여 준다
@@ -2529,8 +2534,10 @@ export async function sanctionSection(ctx, q, days, limit) {
   const nRows = live.reduce((n, x) => n + x.rows.filter((r) => !r.missing).length, 0);
   const show = (row, bizno) => Object.entries(row ?? {}).filter(([, v]) => !(bizno && String(v).replace(/\D/g, '') === bizno))
     .map(([k, v]) => `${k}=${String(v).slice(0, 80)}`).join(' · ');
+  const runNote = await runFailNote(ctx, 'g2b-sanctions.yml', doc.generatedAt);
   const out = [`\n[나라장터 부정당제재 · 출입처 사업자번호 조회(지금 유효한 입찰참가자격 제한만) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}]`
     + ` 지금 제재 줄이 있는 곳 ${live.length}곳(${nRows}줄)${q ? ` — "${q}"` : ''}`,
+    ...(runNote ? [runNote] : []),
     `원천: ${c.source ?? '나라장터 부정당제재업체'} ${c.status ?? '?'}(조회 ${c.ok ?? 0}/${c.of ?? 0}곳 정상${c.errors ? ` · 실패 ${Object.entries(c.errors).map(([k, n]) => `${k} ×${n}`).join(', ')}` : ''})`
       + `${(doc.fields ?? []).length ? ` · 받은 칸 ${doc.fields.join(', ')}` : ' · 받은 칸 없음(줄이 한 번도 안 왔다)'}`,
     ...(doc.checks ?? []).slice(1).map((x) => `원천: ${x.source} ${x.status}${x.error ? `(${x.error})` : ''} — 지난 값으로 조회`)];
@@ -2627,7 +2634,9 @@ export async function stacksSection(ctx, q, days, limit) {
   const sites = (doc.sites ?? []).filter((s) => matches(q, s.company, s.name, s.area));
   const stacks = sites.reduce((n, s) => n + Object.keys(s.stacks ?? {}).length, 0);
   const obsOf = (s) => Math.max(0, ...Object.values(s.stacks ?? {}).map((st) => (st.obs ?? []).length));
+  const runNote = await runFailNote(ctx, 'kr-stacks.yml', doc.generatedAt);
   const out = [`\n[굴뚝 측정(공장 가동 신호) · 출입처 사업장 ${sites.length}곳 · 배출구 ${stacks}개 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}]`,
+    ...(runNote ? [runNote] : []),
     `원천: ${(doc.checks ?? []).map((c) => `${c.source} ${c.status}(${c.returned ?? 0}${c.terms ? `, 검색 ${c.terms}` : ''}${c.error ? `, ${c.error}` : ''})`).join(' · ')} · 기준선 ${String(doc.baselineSince ?? '').slice(0, 10)}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`),
     // 화면 쪽 규칙(수집기 규칙 글에는 없다 — 수집기를 바꾸면 push 실행이 굴뚝 조회를 한 번 더 하고 '연달아 N번' 셈이 당겨진다)
