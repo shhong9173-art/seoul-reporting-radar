@@ -31,6 +31,10 @@ const addMonths = (iso, n) => {
 const BEAT_PRODUCT = /steel|iron|stainless|plate|coil|tube|pipe|wire rod|rebar|tinplate|ferro|electrical steel|zinc|lead\b|copper|alumin|cable|wire|transformer|tyre|tire|vehicle|battery|lithium|polyvinyl|\bPVC\b|polyethylene|polypropylene|\bPET\b|acryl|epoxy|styrene|\bABS\b|rubber|glycol|ethylene|propylene|butadiene|phenol|acetone|caprolactam|polycarbonate|polyamide|methyl|alcohol|isocyanate|\bTDI\b|\bMDI\b|naphtha|solar|silicon/i;
 const DGTR_RULE = { original: 'Rule 17(1) — 개시 1년 안 최종 판정, 중앙정부가 6개월 연장 가능', review: 'Rule 23(2) — 재심은 개시 12개월 안 종결' };
 // 호주 사건 페이지 날짜('31 March 2027', '5 March 2027') → ISO. 못 읽으면 ''
+// 12-12: 근거 인용을 글자 수로 자르면 따옴표 안이 '… with' → 'wit"'처럼 끝나 원문 전체처럼 읽혔다(상무부 내식성 강판 상계 행정재심).
+// 자른 인용은 끝에 ' …'를 붙인다(수집기가 이미 '…'로 줄인 인용은 그대로)
+const clipQuote = (q, n) => { const v = String(q ?? '').trim(); return v.length > n ? `${v.slice(0, n).trimEnd()} …` : v; };
+
 export function dmyIso(s) {
   const m = String(s ?? '').match(/\b(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\b/);
   const mon = m && MONTHS[m[2].toLowerCase()];
@@ -128,7 +132,7 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
       title: `${short(head)}${per ? ` (${per})` : ''}${stage ? ` · ${stage.slice(0, 70)}` : ''}(관보 ${it.pub})`,
       // 12-07 다른 나라산 사건(제목에 한국 없음): 본문에 출입처 해외 법인 이름 — 한국산 조치 아님
       who: it.named ?? [], whoNote: (it.named ?? []).length ? (it.third ? '다른 나라산 사건 본문 속 출입처(해외 법인) 이름 — 한국산 조치 아님, 역할은 원문 확인' : '관보 본문 속 출입처 이름') : '',
-      basis: `${it.how} — "${String(it.quote ?? '').slice(0, 200)}"`, url: it.url ?? '' });
+      basis: `${it.how} — "${clipQuote(it.quote, 200)}"`, url: it.url ?? '' });
     // 11-21: ITC 표결 날짜는 관보에 없다(Sunshine Act 공고가 2026-06 뒤 관보에 0건, usitc.gov 일정표 403). 원심 조사(LTFV·상계 판정)의
     // 상무부 최종 시한이 있으면 ITC 최종 피해 판정의 법정 시한을 덧붙인다 — 상무부 최종 긍정 판정 뒤 45일 안(19 U.S.C. 1673d(b)(2)·1671d(b)(2)).
     // 상무부 최종이 부정이면 ITC 판정은 없다. 행정재심·일몰재심에는 붙이지 않는다
@@ -158,7 +162,7 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
       out.push({ date: s.date, country: '미국', agency: 'ITC', src: 'us', beat: watched || (x.companies ?? []).length > 0 || /korea/i.test(x.investigationTitle ?? ''),
         what: `${x.investigationNumber} ${x.documentType} 본문 속 기한`, title: `${String(x.investigationTitle ?? '').slice(0, 80)} — 「${String(x.documentTitle ?? '').slice(0, 90)}」(접수 ${String(x.officialReceivedDate ?? '').slice(0, 10)})`,
         who: x.companies ?? [], whoNote: (x.companies ?? []).length ? '문서 속 출입처 이름' : watched ? '지켜보는 337 조사(출입처가 당사자)' : '',
-        basis: `EDIS 문서 ${x.id} 본문 — "${String(s.quote ?? '').slice(0, 220)}"`, url: x.url ?? '' });
+        basis: `EDIS 문서 ${x.id} 본문 — "${clipQuote(s.quote, 220)}"`, url: x.url ?? '' });
     }
   }
   // 미국 — 새 한국산 반덤핑·상계관세 청원(EDIS 'Petition', 701·731 조사)의 접수일에서 법정 시한(11-21). 관보 고시가 나오면 그 날짜가 우선이고
