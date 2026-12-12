@@ -3429,7 +3429,10 @@ export async function krSignals(ctx, args) {
       const rank = (x) => ((x.votes ?? []).includes('반대') ? 0 : (x.votes ?? []).some((v) => v !== '찬성') ? 1 : 2);
       const rows = doc.npsVotes.filter((x) => (String(x.firstSeen ?? '').slice(0, 10) >= from || String(x.meetingDate ?? '') >= from)
         && matches(q, x.name, ...(x.companies ?? []), ...(x.agenda ?? []).map((a) => a.title)))
-        .sort((a, b) => (section ? 0 : rank(a) - rank(b)) || String(b.firstSeen ?? '').localeCompare(String(a.firstSeen ?? '')) || (b.no ?? 0) - (a.no ?? 0));
+        // 12-12 운영: 주총 몇 달 뒤 늦게 처음 본 옛 기록 8건(3·4·7·9월 주총, 12-02 처음 봄)이 맨 위를 차지해 11-24 현대모비스·11-27 현대위아
+        // 기권이 맨 아래로 밀렸다 — 늦게 처음 본 기록은 반대·기권이어도 제때 본 기록 뒤로
+        .sort((a, b) => (npsLateDays(a) > 0) - (npsLateDays(b) > 0) || (section ? 0 : rank(a) - rank(b))
+          || String(b.firstSeen ?? '').localeCompare(String(a.firstSeen ?? '')) || (b.no ?? 0) - (a.no ?? 0));
       out.push(`\n[국민연금 의결권 행사 · 출입처 주총 · 기금운용본부 공개 목록 · 최근 ${ndays}일 · 반대·기권 먼저] ${rows.length}건${nc?.error ? ` · 미확인(0건 아님): ${nc.error}` : ''}`);
       for (const x of rows.slice(0, section ? limit : Math.min(limit, 5))) {
         const odd = (x.agenda ?? []).filter((a) => a.vote !== '찬성');
