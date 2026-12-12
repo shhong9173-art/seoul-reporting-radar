@@ -3324,7 +3324,9 @@ test('kr_stats carsales: latest-month signals A first, model months on query, ra
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const k = await call('kr_stats', { section: 'carsales' }, opts);
   assert.match(k.text, /\[완성차 모델별·공장별 판매 · 현대차·기아 IR 엑셀\] 최신 현대차 모델별\(국내 판매·국내 공장 수출\) 2026-10 · 현대차 해외 공장별 2026-10 · 기아 모델별\(국내 판매·국내 공장 수출\) 2026-08/);
-  assert.match(k.text, /최신 달 신호 2건\(A 먼저\):\n   - B · 급감: 현대차 국내 판매 · Sonata/);  // 저장 순서 그대로(수집기가 A 먼저 정렬)
+  // 12-12: 저장 순서(B 다음 A)가 아니라 등급순 — 수집기는 회사·구분마다만 정렬해 이어 붙인다
+  assert.match(k.text, /최신 달 신호 2건\(A 먼저\):\n   - A · 판매 끊김: 현대차 미국 앨라배마 공장 현지 판매 · Santa-Fe \(MX5a\)[^\n]*\n   - B · 급감: 현대차 국내 판매 · Sonata/);
+  assert.match((await call('kr_stats', { section: 'carsales', limit: 1 }, opts)).text, /최신 달 신호 2건\(A 먼저\):\n   - A · 판매 끊김/);  // limit에 A가 잘리지 않음
   assert.doesNotMatch(k.text, /계열 \d+개/);  // 낱말 없이 부르면 계열 값은 안 펼침
   assert.match(k.text, /현대차 모델별\(국내 판매·국내 공장 수출\) 엑셀 최종수정 Fri, 13 Nov 2026/);  // 지난해 파일(Mon, 26 Jan)이 아니라 최신 달 파일
   assert.doesNotMatch(k.text, /26 Jan 2026/);

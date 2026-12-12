@@ -3543,7 +3543,11 @@ export async function krStats(ctx, args) {
     const lm = (key) => files.find((f) => `${f.maker}:${f.kind}` === key && f.latest === (cs.latest ?? {})[key])?.lastModified;
     out.push(`\n[완성차 모델별·공장별 판매 · 현대차·기아 IR 엑셀] 최신 ${Object.entries(cs.latest ?? {}).map(([k, v]) => `${name[k] ?? k} ${v}`).join(' · ') || '없음(아직 수집 전)'}`);
     for (const r of cs.rules ?? []) out.push(`   규칙: ${r}`);
-    const sig = (cs.signals ?? []).filter((x) => matches(q, x.maker, x.label, x.scope, x.text));
+    // 12-12: 수집기는 파일(회사·구분)마다 A 먼저 정렬해 이어 붙인다 — 현대차 모델 B·C 뒤에 해외 공장 A가 오고(인도네시아 스타게이저 끊김 5번째),
+    // limit에 잘리면 A가 안 보일 수 있다. 화면에서 등급순으로 다시 세운다(같은 등급 안은 저장 순서).
+    const rank = { A: 0, B: 1, C: 2 };
+    const sig = (cs.signals ?? []).filter((x) => matches(q, x.maker, x.label, x.scope, x.text))
+      .map((x, i) => [x, i]).sort((a, b) => ((rank[a[0].tier] ?? 3) - (rank[b[0].tier] ?? 3)) || a[1] - b[1]).map(([x]) => x);
     if (sig.length) {
       out.push(`   최신 달 신호 ${sig.length}건(A 먼저):`);
       for (const x of sig.slice(0, limit)) out.push(`   - ${x.tier} · ${x.signal}: ${x.text}`);
