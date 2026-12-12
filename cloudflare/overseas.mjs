@@ -769,7 +769,10 @@ const applicantWords = (a) => [...(a?.names ?? []), ...(a?.beat ?? [])].join(' '
 export function ktcSection(k, q = '', limit = 15) {
   if (!k) return ['\n[국내 무역위원회] 아직 수집 전 — 미확인'];
   const out = [];
-  const lastStep = (c) => (c.timeline ?? []).at(-1) ?? null;
+  // 12-13: 진행일정 표에 날짜가 미리 찬 앞날 단계(석도강판 공청회 2027-01-21)는 '최근'이 아니라 '예정' — 기준은 수집 시각
+  const asOf = String(k.checkedAt ?? '').slice(0, 10);
+  const isAhead = (st) => Boolean(asOf) && String(st?.[1] ?? '') > asOf;
+  const lastStep = (c) => (c.timeline ?? []).filter((st) => !isAhead(st)).at(-1) ?? null;
   const live = (k.cases ?? []).filter((c) => !c.stale);
   const cases = (k.cases ?? []).filter((c) => matches(q, c.title, c.product, c.no, c.country, c.kind, applicantWords(c.applicant)));
   const active = cases.filter((c) => String(c.opened ?? '') >= '2019-01-01');
@@ -788,7 +791,7 @@ export function ktcSection(k, q = '', limit = 15) {
     // 11-20: 상세 페이지 관리정보 칸이 원문부터 빈 사건(23-2026-10호)은 목록 제목의 '○○산'에서 나라를 채운다(수집기 countryFromTitle)
     const country = c.country || (c.countryFromTitle ? `${c.countryFromTitle}(목록 제목에서 — 상세 칸 비어 있음)` : '대상국 미기재');
     out.push(`- ${c.no} · ${c.title} · ${country} · ${c.kind ?? (c.checkedAt ? '유형 칸 비어 있음(원문)' : '유형 미상')}${c.review ? `/${c.review}` : ''} · 개시 ${c.opened ?? '?'}`
-      + `${ls ? ` · 최근 ${ls[0]} ${ls[1]}` : ''}${(c.pending ?? []).length ? ` · 남은 단계 ${c.pending.join('·')}` : ''}${c.beat ? ' · 출입 업종 품목' : ''}`
+      + `${ls ? ` · 최근 ${ls[0]} ${ls[1]}` : ''}${(c.timeline ?? []).filter(isAhead).map((st) => ` · 예정 ${st[0]} ${st[1]}`).join('')}${(c.pending ?? []).length ? ` · 남은 단계 ${c.pending.join('·')}` : ''}${c.beat ? ' · 출입 업종 품목' : ''}`
       + `${c.detailError ? ` · ${c.detailError}` : ''}${c.stale ? ' · 이번 목록에서 확인 못 함' : ''}${applicantNote(c.applicant, c.review === '재심' || /재심/.test(c.title ?? ''))}`);
     out.push(`   원문: ${c.url}`);
   }

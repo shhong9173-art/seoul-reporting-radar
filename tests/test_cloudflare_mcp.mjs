@@ -1579,6 +1579,18 @@ test('trade_remedies ktc: meeting agenda before the meeting, recent cases with l
   assert.equal(ktcNewDumping(ev(ehaText, { ktcKind: 'step' })), false);                                // 진행일정은 새 조사 아님
 });
 
+test('trade_remedies ktc: 진행일정의 앞날 단계는 최근이 아니라 예정(12-13 석도강판 공청회 2027-01-21)', async () => {
+  const { ktcSection } = await import('../cloudflare/overseas.mjs');
+  const c = (no, title, timeline, pending) => ({ id: no, no, title, country: '중국', kind: '반덤핑조사', review: '원심', opened: timeline[0][1], beat: true, url: `https://k/${no}`, timeline, pending });
+  const k = { checkedAt: '2026-12-12T09:30', cases: [
+    c('구제23-2026-5호', '중국산 석도강판', [['조사개시', '2026-07-10'], ['예비판정', '2026-11-26'], ['공청회', '2027-01-21']], ['최종판정']),
+    c('구제23-2026-2호', '중국 및 대만산 고체 수산화나트륨', [['조사개시', '2026-04-07'], ['공청회', '2026-12-01']], ['최종판정'])] };
+  const text = ktcSection(k).join('\n');
+  assert.match(text, /중국산 석도강판 · 중국 · 반덤핑조사\/원심 · 개시 2026-07-10 · 최근 예비판정 2026-11-26 · 예정 공청회 2027-01-21 · 남은 단계 최종판정/);
+  assert.doesNotMatch(text, /최근 공청회 2027-01-21/);
+  assert.ok(text.indexOf('고체 수산화나트륨') < text.indexOf('석도강판'));  // 최근 단계 날짜(12-01 > 11-26) 순
+});
+
 test('무역위 새 반덤핑 조사(출입 업종 품목)는 A — 신청인 확인 문구·유형 코드 표시·품목 이름 보도 대조(11-11 2-EHA)', async () => {
   const env = PRIVATE().env;
   const recent = new Date(NOW.getTime() - 3600000).toISOString();
