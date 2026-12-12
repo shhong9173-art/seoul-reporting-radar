@@ -948,6 +948,18 @@ test('receipts bind source URL, hash, dates, excerpts, company and search querie
   assert.doesNotMatch(sub.text, /\[추천\]/);
 });
 
+test('trademarks 12-12: 같은 이름 묶음은 처음 보는 이름과 핵심 상품류가 다른 줄에 있어도 B', async () => {
+  const { groupSameName } = await import('../cloudflare/trademarks.mjs');
+  // 12-11 화면: 유럽 「Hyundai Essential Parts」 04·12·35·37류가 '[C · 처음 보는 이름]' — 처음 보는 이름은 35류 줄에, 12류 줄은 핵심이지만 이름은 이미 봄
+  const eu = (n, c, titleNew) => ({ company: '현대자동차', title: 'Hyundai Essential Parts', applicationDate: '2026-11-11', applicationNumber: String(19448518 + n),
+    classes: [c], coreClasses: ['12', '37'].includes(c) ? [c] : [], tier: 'C', titleNew, isNew: true });
+  const [g] = groupSameName([eu(0, '35', true), eu(1, '04', false), eu(2, '12', false), eu(3, '37', false)]);
+  assert.deepEqual([g.tier, g.titleNew, g.classes], ['B', true, ['04', '12', '35', '37']]);
+  // 핵심 상품류가 없으면 C 그대로, 이름이 처음이 아니면 C 그대로
+  assert.equal(groupSameName([eu(0, '35', true), eu(1, '04', false)])[0].tier, 'C');
+  assert.equal(groupSameName([eu(0, '35', false), eu(2, '12', false)])[0].tier, 'C');
+});
+
 test('old, missing and future publication dates do not get refreshed by retrieval', async () => {
   for (const date of ['2000-01-01', '2030-01-01', '2026-02-30']) {
     const opts = evidencePrivate();
