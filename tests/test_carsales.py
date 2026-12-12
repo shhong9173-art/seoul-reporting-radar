@@ -313,6 +313,10 @@ class Collect(unittest.TestCase):
         self.assertIn(("Casper EV (AX EV)", "급증", "B"), got)
         self.assertFalse(any(lab.startswith("Avante (CN7)") for lab, _, _ in got))  # 9월에 이미 끊긴 계열은 10월에 다시 안 뜸
         self.assertFalse(any(lab.startswith("GV70") for lab, _, _ in got))
+        # 12-12: 회사·구분마다 정렬한 신호를 이어 붙여도 전체가 등급순(A → B → C)
+        tiers = [x["tier"] for x in b3["signals"]]
+        self.assertEqual(tiers, sorted(tiers, key="ABC".index))
+        self.assertIn("A", tiers)
         santa = next(e for e in ev3 if "Santa-Fe" in e["text"])
         self.assertEqual(santa["text"], "현대차 미국 앨라배마 공장 현지 판매 · Santa-Fe (MX5a) 2026-10 100대 — 직전 3개월 평균 7,526대, 전년 같은 달 7,000대. "
                                         "판매(출고)가 거의 끊김 — 단종·생산 중단·물량 조정 여부는 회사 확인 (IR 엑셀)")

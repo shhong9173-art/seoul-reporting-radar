@@ -495,6 +495,9 @@ def collect(prev, now, http, *, baseline):
                                "company": x["maker"], "detectedAt": stamp, "text": f"{x['text']} (IR 엑셀)", "url": PAGES[maker],
                                "keyword": ("공장" if x["label"] == "공장 합계" else ("수출" if "수출" in x["scope"] else "판매") if x["label"] == "전체"
                                            else keyword(x["label"]))})
+    # 12-12: signals()는 회사·구분마다 A 먼저 정렬한다 — 이어 붙인 전체도 등급순으로(현대차 모델 B·C 뒤에 해외 공장 A가 오던 것)
+    order = {"A": 0, "B": 1, "C": 2}
+    sigs.sort(key=lambda x: order.get(x["tier"], 3))
     status = "ok" if not fails and not errors else ("failed" if not ok else "partial")
     check = {"source": "완성차 판매(현대차·기아 IR)", "status": status, "ok": ok, "failed": fails,
              "latest": " · ".join(f"{MAKERS[k.split(':')[0]]} {'모델' if k.endswith('model') else '공장'} {v}" for k, v in sorted(latest.items())),
