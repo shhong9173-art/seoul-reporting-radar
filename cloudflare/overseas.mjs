@@ -3438,7 +3438,12 @@ export async function krSignals(ctx, args) {
         const pre = seen && seen < String(x.meetingDate ?? '');
         const late = npsLateDays(x);
         out.push(`- ${x.isNew ? (late ? `[늦게 처음 봄 — 주총 ${late}일 뒤, 새 공개 아닐 수 있음] ` : '[신규] ') : ''}${x.meetingDate} ${x.kind} · ${(x.companies ?? []).join('·')} (${x.name}) · 안건 ${(x.agenda ?? []).length}건 — ${(x.votes ?? []).join('·') || '표 미확인'} · 처음 본 날 ${seen}${pre ? '(주총 전 공개)' : ''}`);
-        for (const a of (odd.length ? odd : (x.agenda ?? [])).slice(0, 4)) out.push(`   ${a.no} ${a.title}: ${a.vote}${a.reason ? ` — 사유 「${a.reason}」` : ''}${a.basis ? ` (${a.basis})` : ''}`);
+        // 12-13 화면: 고려아연 안건 7건 중 4건만, 태광 반대·미행사 7건 중 4건만 보이고 나머지 수가 없었다(미행사 3건이 사라짐)
+        const listed = odd.length ? odd : (x.agenda ?? []);
+        for (const a of listed.slice(0, 4)) out.push(`   ${a.no} ${a.title}: ${a.vote}${a.reason ? ` — 사유 「${a.reason}」` : ''}${a.basis ? ` (${a.basis})` : ''}`);
+        const unlisted = listed.slice(4);
+        if (unlisted.length && !odd.length) out.push(`   그 밖 ${unlisted.length}건 찬성`);
+        else if (unlisted.length) out.push(`   그 밖 찬성 아닌 안건 ${unlisted.length}건(${[...unlisted.reduce((m, a) => m.set(a.vote, (m.get(a.vote) ?? 0) + 1), new Map())].map(([v, n]) => `${v} ${n}`).join('·')}) — 원문에서 확인`);
         if (odd.length && (x.agenda ?? []).length > odd.length) out.push(`   그 밖 ${(x.agenda ?? []).length - odd.length}건 찬성`);
         if (x.detailError) out.push(`   ⚠ 상세 표 못 읽음(${x.detailError}) — 원문에서 확인`);
         out.push(`   원문: ${x.url}`);

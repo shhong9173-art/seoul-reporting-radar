@@ -10247,6 +10247,25 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
   assert.equal(kstSeenDay(''), '');
 });
 
+test('국민연금 의결권(12-13): 안건이 4건을 넘으면 남은 수를 밝힌다 — 전부 찬성이면 그 밖 찬성, 반대·미행사가 많으면 표별 남은 수', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const recent = new Date(Date.now() - 2 * 3600000).toISOString();
+  const meet = new Date(Date.now() + 9 * 3600000 - 10 * 86400000).toISOString().slice(0, 10);
+  const ag = (n, vote, extra = {}) => ({ no: `제${n}호`, title: `안건 ${n}`, vote, ...extra });
+  const npsVotes = [
+    { no: 1, meetingDate: meet, kind: '임시주총', name: '고려아연 (주)', companies: ['고려아연'], votes: ['찬성'], firstSeen: recent, url: 'https://fund.nps.or.kr/a',
+      agenda: [1, 2, 3, 4, 5, 6, 7].map((n) => ag(n, '찬성')) },
+    { no: 2, meetingDate: meet, kind: '정기주총', name: '태광산업 (주)', companies: ['태광'], votes: ['미행사', '반대', '찬성'], firstSeen: recent, url: 'https://fund.nps.or.kr/b',
+      agenda: [...[1, 2, 3, 4].map((n) => ag(n, '반대', { reason: '주주가치 훼손' })), ...[5, 6, 7].map((n) => ag(n, '미행사')), ...[8, 9, 10].map((n) => ag(n, '찬성'))] },
+  ];
+  const ks = { schema: 'kr_signals/v1', generatedAt: recent, status: 'complete', checks: [{ source: '국민연금 의결권 행사', status: 'ok' }], npsVotes, decisions: [], prices: [], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
+  const k = (await call('kr_signals', { section: 'nps' }, opts)).text;
+  assert.match(k, /   제4호 안건 4: 찬성\n   그 밖 3건 찬성\n   원문: https:\/\/fund\.nps\.or\.kr\/a/);
+  assert.match(k, /   제4호 안건 4: 반대 — 사유 「주주가치 훼손」\n   그 밖 찬성 아닌 안건 3건\(미행사 3\) — 원문에서 확인\n   그 밖 3건 찬성\n   원문: https:\/\/fund\.nps\.or\.kr\/b/);
+});
+
 test('정책브리핑 보건복지부(12-01): 국민연금 의결권 행사 방향 결정은 출입처 이름이면 B, 보도 대조 낱말은 국민연금', async () => {
   const env = PRIVATE().env;
   const doc = { schema: 'kr_signals/v1', generatedAt: '2026-10-25T23:30:00Z', status: 'complete', prices: [], events: [], checks: [],
