@@ -5825,6 +5825,30 @@ test('나라장터 계약 표시(12-01 운영): 계약번호만 다른 같은 �
   assert.deepEqual([g2bLateDays({ date: '2025-10-01', registered: '2026-12-01 10:00:00' }), g2bLateDays({ date: '', registered: '2026-12-01' })], [426, 0]);
 });
 
+test('나라장터 계약 표시(12-12 운영): 금액 변경 줄이 앞 계약으로 가리킨 줄은 따로 안 보인다', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const day = (d) => new Date(Date.now() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const base = { kind: '공사', title: '도림천 일대 대심도 빗물배수터널 건설공사(3차)', corp: '효성중공업 주식회사', bizno: '5788700896', partners: 14, companies: [], related: ['효성중공업'],
+    total: 440304000000, method: '수의계약', buyer: '서울특별시 도시기반시설본부', agency: '서울특별시 도시기반시설본부', big: false, firstSeen: now, isNew: false };
+  const g2bContracts = [
+    { ...base, id: 'g2bcntrct:R26TE20840588', contractNo: 'R26TE20840588', amount: 61336000000, date: day(0), prevAmount: 62431842000, sameRef: 'R26TE20762235' },
+    { ...base, id: 'g2bcntrct:R26TE20762235', contractNo: 'R26TE20762235', amount: 62431842000, date: day(-1), sameRef: 'R26TE20606064' },
+    // 앞 계약 번호가 같아도 다른 업체 줄은 그대로
+    { ...base, id: 'g2bcntrct:R26TE20762299', contractNo: 'R26TE20762235', corp: '다른건설 주식회사', bizno: '1112233333', amount: 5000000000, date: day(-1) },
+    // 다른 차수(2차)는 그대로
+    { ...base, id: 'g2bcntrct:R26TE20562325', contractNo: 'R26TE20562325', title: '도림천 일대 대심도 빗물배수터널 건설공사(2차)', amount: 44771000000, date: day(-2) }];
+  const ks = { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '나라장터 계약', status: 'ok' }], g2bContracts, npsVotes: [], decisions: [], prices: [], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
+  const k = (await call('kr_signals', { section: 'g2b' }, opts)).text;
+  assert.equal((k.match(/계약번호 R26TE20762235/g) ?? []).length, 1);   // 다른 업체 줄 하나만
+  assert.match(k, /금액 바뀜 62,431,842,000원\(약 624억원\)→61,336,000,000원\(약 613억원\) · 같은 계약참조번호 앞 계약 R26TE20762235의 변경·차수\(앞 계약 줄은 이 줄에 합침\)/);
+  assert.match(k, /다른건설 주식회사/);
+  assert.match(k, /빗물배수터널 건설공사\(2차\)/);
+  assert.doesNotMatch(k, /R26TE20606064의 변경·차수/);
+});
+
 test('나라장터 부정당제재(procurement-sanctions, 11-29): 새 줄 A·바뀜 B·관련 기업 C, 받은 칸 그대로, 미확인 곳, kr_official section=sanction', async () => {
   const opts = PRIVATE();
   const env = opts.env;
