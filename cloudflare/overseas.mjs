@@ -3231,6 +3231,15 @@ export function nbimSection(doc, q = '', limit = 4, ctx = null, days = 120, nps 
   return out;
 }
 
+// 12-13: 머리말 부처는 수집기가 실제로 읽은 부처(briefingRead)에서 — 재정경제부·보건복지부를 더한 뒤에도 다섯 부처만 적혀 있었다.
+const BRIEFING_ORDER = ['기후에너지환경부', '국토교통부', '관세청', '조달청', '고용노동부', '재정경제부', '보건복지부'];
+const BRIEFING_SHORT = { 기후에너지환경부: '기후부', 국토교통부: '국토부', 고용노동부: '노동부', 재정경제부: '재경부', 보건복지부: '복지부' };
+export function briefingMinistries(doc) {
+  const read = (Array.isArray(doc?.briefingRead) ? doc.briefingRead : []).map(String).filter(Boolean);
+  const names = read.length ? [...BRIEFING_ORDER.filter((n) => read.includes(n)), ...read.filter((n) => !BRIEFING_ORDER.includes(n))] : BRIEFING_ORDER;
+  return names.map((n) => BRIEFING_SHORT[n] ?? n).join('·');
+}
+
 export async function krSignals(ctx, args) {
   const energyQ = String(args.company ?? '').trim();
   const counterparty = !args.section || args.section === 'counterparty'
@@ -3353,9 +3362,9 @@ export async function krSignals(ctx, args) {
   if (!section || section === 'briefing') {
     const from = new Date(ctx.now.getTime() + 9 * 3600000 - Math.min(days, 60) * 86400000).toISOString().slice(0, 10);
     const rows = (doc.briefing ?? []).filter((x) => String(x.date ?? '') >= from && matches(q, x.title, x.ministry, ...(x.companies ?? [])));
-    if (!Array.isArray(doc.briefing)) out.push('\n[부처 보도자료(기후부·국토부·관세청·조달청·노동부)] 아직 수집 전 — 미확인(0건 아님)');
+    if (!Array.isArray(doc.briefing)) out.push(`\n[부처 보도자료(${briefingMinistries(doc)})] 아직 수집 전 — 미확인(0건 아님)`);
     else {
-      out.push(`\n[부처 보도자료(정책브리핑 목록: 기후부·국토부·관세청·조달청·노동부) · 제목에 출입처 이름·업종 낱말 · 최근 ${Math.min(days, 60)}일] ${rows.length}건`);
+      out.push(`\n[부처 보도자료(정책브리핑 목록: ${briefingMinistries(doc)}) · 제목에 출입처 이름·업종 낱말 · 최근 ${Math.min(days, 60)}일] ${rows.length}건`);
       for (const x of rows.slice(0, limit)) {
         out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date} · ${x.ministry}`);
         out.push(`   제목: ${x.title}${(x.companies ?? []).length ? ` · 출입처 이름: ${x.companies.join('·')}` : ''}`);

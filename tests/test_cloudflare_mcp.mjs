@@ -2218,6 +2218,13 @@ test('굴뚝 화면: 원천이 끊긴 실행이면 \'지금 멈춤\' 머리에 �
   assert.match(ok, /- 지금 멈춤으로 판단한 배출구가 있는 사업장 1곳\(관측 6번 전 사업장은 판단 안 함\)\n/);
 });
 
+test('정책브리핑 머리말(12-13): 수집기가 읽은 부처를 적는다 — 재정경제부·보건복지부를 더한 뒤에도 다섯 부처만 적히던 것', async () => {
+  const { briefingMinistries } = await import('../cloudflare/overseas.mjs');
+  assert.equal(briefingMinistries({ briefingRead: ['고용노동부', '관세청', '국토교통부', '기후에너지환경부', '보건복지부', '재정경제부', '조달청'] }), '기후부·국토부·관세청·조달청·노동부·재경부·복지부');
+  assert.equal(briefingMinistries({ briefingRead: ['국토교통부', '산업통상부'] }), '국토부·산업통상부');   // 읽은 부처만, 모르는 이름은 그대로 끝에
+  assert.equal(briefingMinistries({}), '기후부·국토부·관세청·조달청·노동부·재경부·복지부');   // 예전 결과(읽은 부처 기록 없음)는 설정 일곱 부처
+});
+
 test('정기보수 메모로 접은 사업장의 멈춤·빠짐 줄은 한 줄로 묶는다(11-23 현대제철 순천 C 석 줄)', async () => {
   const opts = PRIVATE();
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
@@ -3148,7 +3155,7 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(fp.text, /\[신규\] 2026-10-24 · 제조하도급과 · 보도\n   제목: 현대자동차 \(주\) 의 하도급법 위반행위 제재 · 출입처 이름: 현대차/);
   assert.doesNotMatch(fp.text, /\[한전 전자입찰|\[산업통상부 보도|\[공정위 의결서/);  // section only
   const bf = await call('kr_signals', { section: 'briefing' }, opts);
-  assert.match(bf.text, /\[부처 보도자료\(정책브리핑 목록: 기후부·국토부·관세청·조달청·노동부\) · 제목에 출입처 이름·업종 낱말 · 최근 60일\] 2건/);
+  assert.match(bf.text, /\[부처 보도자료\(정책브리핑 목록: 기후부·국토부·관세청·조달청·노동부·재경부·복지부\) · 제목에 출입처 이름·업종 낱말 · 최근 60일\] 2건/);
   assert.match(bf.text, /\[신규\] 2026-10-24 · 국토교통부\n   제목: 기아 등 5개사 12개 차종 3만 2천여 대 자발적 시정조치\(리콜\) · 출입처 이름: 기아/);
   const g2 = await call('kr_signals', { section: 'g2b' }, opts);
   assert.match(g2.text, /\[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 60일 · 금액 큰 순\] 3건/);
