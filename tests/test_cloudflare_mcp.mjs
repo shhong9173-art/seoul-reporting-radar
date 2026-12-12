@@ -3836,7 +3836,8 @@ test('patents_abroad: EPO OPS EP·WO publications are private, families grouped,
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = (await call('patents_abroad', {}, at)).text;
   assert.match(t, /조회 정상 4\/5 · 대기 1곳\(EPO 검색 black\(서버 overloaded\) — 공정 이용 규칙상 이번 실행 멈춤\) — 같은 주말 재시도 칸/);
-  assert.match(t, /EPO 서버 신호\(마지막 응답\): overloaded · 검색 black\(분당 0\)/);
+  // 12-13: EPO 신호는 읽는 말로(overloaded→과부하, black→차단), 멈춤 사유 속 영어 신호도
+  assert.match(t, /EPO 서버 신호\(마지막 응답\): 과부하 · 검색 차단\(분당 0\) · 멈춤: EPO 검색 차단\(서버 과부하\) — 공정 이용 규칙상/);
   assert.match(t, /이름 낱말만 같은 다른 출원인\(걸러 냄\): 포스코\(POSCO FUTURE M CO\., LTD\.\)/);
   assert.match(t, /조회 창 안 공개 0건: KG모빌리티 \(조회는 정상/);
   assert.match(t, /\[새로 본 공개 · 최근 30일\] 3건/);
