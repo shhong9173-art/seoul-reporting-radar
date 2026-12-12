@@ -307,6 +307,12 @@ class Council(unittest.TestCase):
                "events": [e for e in doc["events"] if not e["id"].startswith("jpcouncil:")]}
         doc3, _ = run(page(L_PROV), extra=extra, prev=old)
         self.assertEqual([e["id"] for e in doc3["events"] if e["id"].startswith("jpcouncil:")], ["jpcouncil:20261120"])
+        # 12-13: 묶음 이벤트 본문에 자료 목록 주소를 또 적지 않는다(원문 줄과 두 번 나오던 것) — 안건별 이벤트는 url이 PDF라 목록 주소를 남긴다
+        one = next(e for e in doc3["events"] if e["id"] == "jpcouncil:20261120")
+        self.assertEqual(one["url"], C + "kanb20261120.html")
+        self.assertNotIn("http", one["text"])
+        self.assertIn("한국산 안건 3건: ① 용융아연도금강판", one["text"])
+        self.assertIn(f"자료 목록 {C}kanb20261120.html", ev[0]["text"])
 
     def test_pdf_failure_then_filled(self):
         extra = {w.COUNCIL_INDEX: council_index("2026-11-20"), C + "kanb20261120.html": MEETING}
