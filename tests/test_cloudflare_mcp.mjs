@@ -2119,6 +2119,21 @@ test('굴뚝 즉시 알림 대상(11-04·11-08 기자 결정): 다른 감시가 
   }
 });
 
+test('영국 고시: 세율 없는 권고 거부 고시는 물음표 대신 결정만(12-13 후판 잠정 조치 거부 2026/17)', async () => {
+  const { ukNoticeSection } = await import('../cloudflare/overseas.mjs');
+  const ukDoc = (notices) => ({ generatedAt: '2026-12-13T01:40:00+09:00', checks: [{ source: 'gov.uk 무역구제 고시 모음', status: 'ok', returned: 62, korea: 3 }], notices });
+  const text = ukNoticeSection(ukDoc([
+    { tier: 'A', baseline: true, published: '2026-06-09', kind: 'TRA 권고 거부', number: '2026/17', title: 'rejection of the TRA’s recommendation to apply a provisional anti-dumping measure on hot-rolled steel plate originating from South Korea',
+      verdict: '권고 거부·다르게 결정', decision: ['The Secretary of State has decided to reject the TRA ’s recommendation to apply a provisional anti-dumping measure.'], url: 'https://www.gov.uk/x/2026-17' },
+    { tier: 'A', baseline: true, published: '2026-11-18', kind: '확정 조치', number: '2026/32', title: 'definitive anti-dumping measure on hot-rolled steel plate originating from South Korea',
+      recRange: [5.98, 25.71], finalRange: [7.04, 23.07], verdict: '권고 거부·다르게 결정', url: 'https://www.gov.uk/x/2026-32' },
+    { tier: 'A', published: '2026-12-01', kind: '확정 조치', number: '2026/40', title: 'definitive measure', finalRange: [3.1, 3.1], url: 'https://www.gov.uk/x/2026-40' }])).join('\n');
+  assert.doesNotMatch(text, /\?/);
+  assert.match(text, /고시 2026\/17 · [^\n]*\n   국무장관 결정: 권고 거부·다르게 결정 — 이 고시 본문에 권고·확정 세율 숫자 없음\(아래 대목\)\n   결정 대목: "The Secretary of State has decided to reject/);
+  assert.match(text, /\n   TRA 권고 5\.98~25\.71% → 국무장관 확정 7\.04~23\.07%\(권고 거부·다르게 결정\)\n/);            // 숫자가 있으면 그대로
+  assert.equal((text.match(/\n   TRA 권고 /g) ?? []).length, 1);                                                     // 권고도 결정도 없는 고시(2026/40)는 전처럼 줄 없음
+});
+
 test('정기보수 메모(11-08): 기자가 굴뚝 항목을 정기보수 사유로 판정하면 그 사업장 멈춤·빠짐 신호를 30일(또는 적힌 날까지) 접는다', async () => {
   assert.equal(stackSiteKey('stk:longstop:현대제철:현대제철(주)순천공장:81:2026-11-03'), '현대제철:현대제철(주)순천공장');
   assert.equal(stackSiteKey('dart:123'), null);
