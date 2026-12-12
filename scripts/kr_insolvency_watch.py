@@ -62,7 +62,7 @@ KINDS = [
 ]
 SKIP_TITLE = re.compile(r"의견\s*제출|제출기간|기일\s*변경|연장")
 NON_FIRM = re.compile(r"의료법인|재단법인|사단법인|학교법인|사회복지법인|종교|교회|조합|농업회사법인|영농조합|어업회사법인")
-CORE = {"241": "1차 철강", "242": "1차 비철금속", "243": "금속 주조", "301": "자동차", "302": "차체·트레일러", "303": "자동차 부품",
+CORE = {"241": "1차 철강", "242": "1차 비철금속", "243": "금속 주조", "301": "자동차", "302": "차체·트레일러", "303": "자동차 부품", "304": "자동차 재제조 부품",
         "281": "전동기·발전기·전기변환·공급제어장치", "282": "일차전지·축전지", "283": "절연선·케이블", "201": "기초 화학물질",
         "202": "합성고무·플라스틱 물질", "204": "기타 화학제품", "221": "고무제품", "192": "석유 정제품"}
 # 11-21: '기타 화학제품'(204) 안의 세제·화장품·광택제(2042)는 소비재다 — 화장품 회사(종업원 69명) 회생 개시가 A·즉시 알림으로 갔다.
@@ -296,6 +296,11 @@ def pick(info, court):
         hit = next((name for p, name in CONSUMER_CHEM.items() if code.startswith(p)), None)
         if hit and c.get("m") == "core":
             c = {**c, "m": "product" if PRODUCT.search(f"{c.get('i') or ''} {c.get('p') or ''}") else "related", "l": hit}
+        elif not hit and c.get("m") != "core":
+            # 12-12: 핵심 업종 코드가 늘면(자동차 재제조 부품 304) 저장된 분류도 다시 매긴다 — 30400 회사가 '주생산품 낱말'로 붙었다
+            core = next((name for p, name in CORE.items() if code.startswith(p)), None)
+            if core:
+                c = {**c, "m": "core", "l": core}
         cands.append(c)
     cands.sort(key=lambda c: (RANK[c["m"]], -(c.get("e") or 0)))
     local = [c for c in cands if rx and rx.search(c.get("a") or "")]
