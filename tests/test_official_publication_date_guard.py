@@ -55,5 +55,16 @@ class DateAuthority(unittest.TestCase):
         self.assertIn("2026년도",found[0]["title"])
         self.assertEqual(found[0]["published"][:10],"2026-10-18")
 
+    def test_import_raises_no_regex_warning(self):
+        # 12-13: 덮어써진 옛 정의의 [[:space:]]가 불러올 때마다 FutureWarning(Possible nested set)을 냈다
+        import importlib, re, warnings
+        import scripts.official_publication_date_guard as guard
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            re.purge()   # 이미 컴파일된 꼴은 re 캐시에서 나와 경고를 다시 안 낸다
+            importlib.reload(guard)
+        self.assertEqual([str(w.message) for w in caught if issubclass(w.category, FutureWarning)], [])
+        self.assertTrue(guard.resurfaced_historical_original("[공지] 2015년도 녹색제품 구매계획", NOW))
+
 if __name__=="__main__":
     unittest.main()

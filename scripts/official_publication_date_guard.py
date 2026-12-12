@@ -9,15 +9,8 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-HISTORIC_HEADING = re.compile(
-    r"(?:^|[[:space:]])(20\d{2})년도?\s*"
-    r".{0,85}?"
-    r"(?:구매계획|구매실적|사업계획|사업보고서|공시자료|"
-    r"경영공시|결산보고서|실적보고서|예산서|정기보고|"
-    r"연차보고서|공공데이터|연구보고서|용역보고서|"
-    r"운영계획|교육계획|통계연보)", re.I
-)
-# Python's re engine has no POSIX-style [:space:] classes.
+# 제목 맨 앞(대괄호 머리 '[공지]' 등 뒤)의 연도만 본다. 12-13: POSIX 꼴 [[:space:]]로 쓴 옛 정의(바로 덮어써져 안 쓰임)는
+# 불러올 때마다 FutureWarning(nested set)만 내서 지웠다 — Python re에는 [:space:] 묶음이 없다.
 HISTORIC_HEADING = re.compile(
     r"^\s*(?:\[(?:공지|공고|자료)\]\s*)?(20\d{2})년도?\s*.{0,85}?"
     r"(?:구매계획|구매실적|사업계획|사업보고서|공시자료|"
