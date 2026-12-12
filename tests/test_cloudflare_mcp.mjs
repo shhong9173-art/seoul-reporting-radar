@@ -7475,6 +7475,7 @@ test('kr energy: beat-group power permits and nuclear agenda results show in rad
   assert.match(t.text, /\[전기위원회·원안위 · 최근 60일\] 출입처·주요 3건 · 기타 1건/);
   assert.match(t.text, /- \[신규\] 2026-10-24 · 전기위원회 제329차 · 조건부 허가 · GS\n   잡힌 사실: GS 당진 바이오 발전사업/);
   assert.match(t.text, /고리 원자력발전소 3·4호기 계속운전 허가\(안\) → 결과 원안의결/);
+  assert.match(t.text, /2026-10-27 · 원자력안전위원회 제2026-17회\(10\.27\) · 심의·의결 안건/);  // 12-13: 회의 칸 끝 기관 이름을 두 번 쓰지 않는다
   assert.match((await call('kr_signals', {}, opts)).text, /공정위 의결서·한전 입찰·원자재 가격 결과가 아직 없음[\s\S]*\[전기위원회·원안위/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   assert.deepEqual(items.items.find((x) => x.id === 'korec:329:gs').check.terms, ['허가']);
