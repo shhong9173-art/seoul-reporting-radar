@@ -130,7 +130,11 @@ export async function safeEqual(a, b) {
 }
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', hellip: '…',
-  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—' };
+  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—',
+  // 12-12 운영: 산업부 수출입동향 원문의 순위·가격 추이가 '1,216 &rarr; 1,213'으로 남았다 — 보도자료에 흔한 화살표·기호
+  rarr: '→', larr: '←', uarr: '↑', darr: '↓', harr: '↔', times: '×', divide: '÷', plusmn: '±', deg: '°', bull: '•',
+  laquo: '«', raquo: '»', permil: '‰', sup2: '²', sup3: '³', le: '≤', ge: '≥', sim: '∼', trade: '™', reg: '®', copy: '©',
+  ensp: ' ', emsp: ' ', thinsp: ' ' };
 export function decodeEntities(text) {
   return String(text ?? '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code) => {
     if (code[0] === '#') {
