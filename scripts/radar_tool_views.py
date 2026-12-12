@@ -826,10 +826,12 @@ def from_hs6_monthly(data):
             tags = [f"[관측 구간 최대: {months[0][:4]}.{months[0][4:]}~]"] if len(before) >= 12 and cur > max(before) else []
             if not tags and (change is None or abs(change) < 30):
                 continue
+            # 12-12 radar_stats: '미국향 수출' 줄 출처·주의에도 '국가 전체'(모든 상대국 합계라는 뜻)가 붙어 미국 한정인지 헷갈렸다.
+            scope = f"한국 전체의 {where.strip()}" if where else "국가 전체"
             out.append(stat(kind="customs_hs6_month", label=f"HS{x.get('hs6')} {x.get('label')} {where}{name} {last[:4]}.{last[4:]}",
                             team=x.get("team") or "그 외", period=last, current=f"{cur:.0f}", prior=f"{prior:.0f}" if prior else None,
-                            unit="달러", change=change, source="관세청 품목별 수출입실적(HS6·월, 국가 전체)", urls=[x.get("sourceUrl")],
-                            generated=stamp(data), caveat="국가 전체 HS6 품목군(기업 귀속 미확인). 전년 같은 달 대비", tags=tags,
+                            unit="달러", change=change, source=f"관세청 품목별 수출입실적(HS6·월, {scope})", urls=[x.get("sourceUrl")],
+                            generated=stamp(data), caveat=f"{scope} HS6 품목군(기업 귀속 미확인). 전년 같은 달 대비", tags=tags,
                             key=f"{x.get('hs6')}|{where.strip() or 'ALL'}|{flow}"))
     return out
 

@@ -361,6 +361,9 @@ class Hs6Monthly(unittest.TestCase):
         d1 = w.run(cfg, now=NOW, previous=None, http=h, car_sales=False, hs6=self.digest())
         ids = sorted(x["id"] for x in d1["series"] if x["id"].startswith("hs6-"))
         self.assertEqual(ids, ["hs6-854460-all-export", "hs6-854460-us-export"])    # 500만달러 미만 계열(850434)은 뺌
+        names = {x["id"]: x["officialName"] for x in d1["series"] if x["id"].startswith("hs6-")}
+        self.assertEqual(names["hs6-854460-us-export"], "관세청 품목별 수출입실적(HS6·월, 미국향)")   # 12-12: 미국 한정을 '국가 전체'로 적지 않음
+        self.assertEqual(names["hs6-854460-all-export"], "관세청 품목별 수출입실적(HS6·월, 국가 전체)")
         self.assertEqual([c["source"] for c in d1["checks"] if "HS6" in c["source"]], ["관세청 HS6 월별(저장소)"])
         self.assertFalse([e for e in d1["events"] if e["series"].startswith("hs6-")])   # 첫 실행은 기준선
         d2 = w.run(cfg, now=NOW + dt.timedelta(days=30), previous=d1, http=h, car_sales=False, hs6=self.digest(190000, 90000, through="2026-11"))
