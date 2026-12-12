@@ -561,6 +561,19 @@ test('news_check: the collector status of the [단독] index counts as healthy; 
   }
 });
 
+test('국회 법안 12-12: 꼬리 수는 발의일 기준이라고 밝힌다(머리 새 발의는 잡은 날 기준 — 12-04 발의가 최근 7일에 섞여 수가 달랐음)', async () => {
+  const opts = PRIVATE();
+  const bill = (id, date) => ({ id, name: '철강산업 특별법 일부개정법률안', law: '철강산업 특별법', proposedOn: date, lead: '갑', core: '철강·비철', stageIndex: 0, stage: '발의', url: `https://x/${id}` });
+  const doc = { schema: 'assembly_bills/v1', generatedAt: '2026-10-26T08:40:00+09:00', status: 'complete', baselineSince: '2026-10-01T08:40:00+09:00', checks: [], rules: [], confirmedScoops: 0,
+    bills: [bill('PRC_X1', '2026-10-15'), bill('PRC_X2', '2026-10-24')],
+    events: [{ id: 'e1', billId: 'PRC_X1', kind: '발의', detectedAt: '2026-10-25T08:40:00+09:00', date: '2026-10-15', core: '철강·비철', law: '철강산업 특별법', lead: '갑' },
+      { id: 'e2', billId: 'PRC_X2', kind: '발의', detectedAt: '2026-10-25T08:40:00+09:00', date: '2026-10-24', core: '철강·비철', law: '철강산업 특별법', lead: '을' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/assembly-bills', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('assembly_bills', { days: 7 }, opts)).text;
+  assert.match(t, /\[새 발의 · 최근 7일 · 출입처 직결 법\(core\)\] 2묶음/);
+  assert.match(t, /발의일 기준 최근 7일 1건\(관련 낱말 포함 — 위 '새 발의'는 레이더가 잡은 날 기준이라 그 전 발의도 섞임\)/);
+});
+
 test('news_check: Bing stands in for Google and unwraps the original link', async () => {
   const bingRss = `<rss><channel><item><title>동국씨엠 컬러강판 증설</title><link>https://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3a%2f%2fwww.example-news.kr%2fa%2f1&amp;c=1</link><pubDate>Fri, 24 Oct 2026 03:00:00 GMT</pubDate></item></channel></rss>`;
   const fetch = fakeFetch({

@@ -87,7 +87,8 @@ export async function assemblyBills(ctx, args) {
     for (const [stage, rows] of Object.entries(byStage)) out.push(`- ${stage} ${rows.length}건: ${rows.slice(0, 5).map((b) => `${b.law}(${b.lead || '?'})`).join(', ')}${rows.length > 5 ? ' …' : ''}`);
   }
   const recent = (doc.bills ?? []).filter((b) => b.proposedOn >= sinceDay).length;
-  out.push(`\n(저장된 업종 법안 ${doc.bills?.length ?? 0}건 · 최근 ${days}일 발의 ${recent}건${coreOnly ? ' · 관련 낱말(C)까지 보려면 include_related=true' : ''})`);
+  // 12-12: 위 '새 발의' 묶음은 레이더가 잡은 날 기준(12-04 발의가 '최근 7일'에 15묶음으로) — 여기 수는 발의일 기준이라 수가 다르다는 걸 밝힌다
+  out.push(`\n(저장된 업종 법안 ${doc.bills?.length ?? 0}건 · 발의일 기준 최근 ${days}일 ${recent}건(관련 낱말 포함 — 위 '새 발의'는 레이더가 잡은 날 기준이라 그 전 발의도 섞임)${coreOnly ? ' · 관련 낱말(C)까지 보려면 include_related=true' : ''})`);
   out.push('검증 상태: 열린국회정보 공개 의정 정보(자동 수집, 법안 이름으로 분류). 내용·출입처 영향은 의안 원문의 제안이유로 확인.');
   out.push('다음: 의안 링크에서 제안이유·주요내용 확인 → 대표발의 의원실·소관 부처 입장 → news_check(법안명·핵심 낱말) → 출입처에 영향 질의.');
   return textResult(out.join('\n'));
