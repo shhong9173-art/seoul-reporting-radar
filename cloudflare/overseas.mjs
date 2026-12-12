@@ -2205,8 +2205,14 @@ export function retierPermit(x) {
   const own = ownNameNeighbor(x);
   return own ? { ...x, tier: own, ownNameNeighbor: true } : x;
 }
+// 12-13: 대수선·용도변경·개축 허가의 연면적도 기존 건물 전체다(LG화학 청주 대수선 484,055㎡가 새로 짓는 규모처럼 읽혔다) — 증축과 함께 표시
+export function buildingAreaNote(kind) {
+  if (kind === '증축') return '(건물 전체일 수 있음, 증축분 아님)';
+  if (['대수선', '용도변경', '개축', '재축'].includes(kind)) return `(기존 건물 전체 — ${kind} 규모 아님)`;
+  return '';
+}
 export function buildingLine(x) {
-  const area = x.totArea ? `연면적 ${Number(x.totArea).toLocaleString('en-US', { maximumFractionDigits: 0 })}㎡${x.archGbCdNm === '증축' ? '(건물 전체일 수 있음, 증축분 아님)' : ''}` : '연면적 미기재';
+  const area = x.totArea ? `연면적 ${Number(x.totArea).toLocaleString('en-US', { maximumFractionDigits: 0 })}㎡${buildingAreaNote(x.archGbCdNm)}` : '연면적 미기재';
   // 기본개요에 주용도가 없으면 동별개요(수집기가 채움)로: '가설건축물 2동' 등
   const counts = {};
   for (const d of x.dongs ?? []) counts[d.purpose ?? '용도 미기재'] = (counts[d.purpose ?? '용도 미기재'] ?? 0) + 1;

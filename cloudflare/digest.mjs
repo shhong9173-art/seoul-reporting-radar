@@ -1929,7 +1929,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const cnt = {};
     for (const v of xs) cnt[why(v)] = (cnt[why(v)] ?? 0) + 1;
     const big = [...xs].sort((a, b) => (Number(b.totArea) || 0) - (Number(a.totArea) || 0))[0];
-    const bigNote = Number(big.totArea) >= 1000 ? ` · 가장 큰 줄 ${fmt(big.totArea)}㎡(${big.archGbCdNm ?? '구분 미기재'}${big.archGbCdNm === '증축' ? ' — 건물 전체일 수 있음' : ''}, 허가 ${big.permitted ?? '?'}, ${LABEL[why(big)]}, id ${big.id})` : '';
+    const bigNote = Number(big.totArea) >= 1000 ? ` · 가장 큰 줄 ${fmt(big.totArea)}㎡(${big.archGbCdNm ?? '구분 미기재'}${big.archGbCdNm === '증축' ? ' — 건물 전체일 수 있음' : ['대수선', '용도변경', '개축', '재축'].includes(big.archGbCdNm) ? ' — 기존 건물 전체' : ''}, 허가 ${big.permitted ?? '?'}, ${LABEL[why(big)]}, id ${big.id})` : '';
     const lotQ = String(head.plot ?? '').split(/\s+/).slice(-2).join(' ');
     push('C', W['kr-building'], { kind: '건축 참고 허가 묶음', id: `bdlot:${head.id}`, date: head.permitted ?? head.firstSeen, company: head.company,
       fact: `같은 번지 참고(C) 건축허가 ${xs.length}건 묶음: ${head.factory ?? head.company} 부지(${head.plot})${kinds ? ` · ${kinds}` : ''}`

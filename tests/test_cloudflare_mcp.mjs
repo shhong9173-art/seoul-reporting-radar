@@ -2258,6 +2258,16 @@ test('같은 사업장 배출구 목록 빠짐(C)은 한 줄로 묶는다(11-23 
   assert.match(c, /배출구 7번이 굴뚝 자동측정 목록에서 2번 연속 빠짐[^\n]*\n   자세히: kr_official · id stk:gone:GS칼텍스:/);   // 한 줄뿐인 사업장은 그대로
 });
 
+test('공장 부지 건축허가(12-13): 대수선·용도변경 연면적도 기존 건물 전체라고 적는다(LG화학 청주 대수선 484,055㎡)', async () => {
+  const { buildingAreaNote, buildingLine } = await import('../cloudflare/overseas.mjs');
+  assert.equal(buildingAreaNote('증축'), '(건물 전체일 수 있음, 증축분 아님)');
+  assert.equal(buildingAreaNote('대수선'), '(기존 건물 전체 — 대수선 규모 아님)');
+  assert.equal(buildingAreaNote('용도변경'), '(기존 건물 전체 — 용도변경 규모 아님)');
+  assert.equal(buildingAreaNote('신축'), '');
+  const x = { company: 'LG화학', plot: '충청북도 청주시 흥덕구 옥산면 남촌리 1114-1번지', archGbCdNm: '대수선', mainPurpsCdNm: '공장', totArea: 484055, permitted: '2026-10-20', kind: '허가' };
+  assert.match(JSON.stringify(buildingLine(x)), /연면적 484,055㎡\(기존 건물 전체 — 대수선 규모 아님\)/);
+});
+
 test('같은 사업장 참고(C) 굴뚝 멈춤·가동중지 전환·해제 줄이 셋 이상이면 한 줄로 묶는다(11-23 동국씨엠 부산 59번 C 다섯 줄)', async () => {
   const opts = PRIVATE();
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
