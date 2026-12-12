@@ -5728,6 +5728,19 @@ test('출자 법인 미국 파산(us-litigation investeeBankruptcy, 12-07): 출�
   assert.match(r2, /\[출자 법인 미국 파산 신청 · [^\]]*\] 0건 · 미확인\(출자 법인 목록 조회 실패\(HTTP 500\)\)\n조회 실패·미설정 — 0건 아님\(미확인\)\./);
 });
 
+test('국민연금 의결권 칸(12-13): limit보다 많으면 남은 수', async () => {
+  const opts = PRIVATE();
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const day = (d) => new Date(Date.now() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const npsVotes = [1, 2, 3, 4, 5, 6].map((i) => ({ no: i, name: `회사${i}`, companies: ['현대차'], meetingDate: day(-i), kind: '임시주총', firstSeen: now,
+    votes: ['찬성'], agenda: [{ no: '제1호', title: '이사 선임의 건', vote: '찬성' }], url: `https://fund.nps.or.kr/x${i}` }));
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '국민연금 의결권 행사', status: 'ok' }], npsVotes, decisions: [], prices: [], events: [] }) }), opts.env, {});
+  const k = (await call('kr_signals', { section: 'nps', limit: 2 }, opts)).text;
+  assert.match(k, /\[국민연금 의결권 행사[^\]]*\] 6건[\s\S]*… 남은 4건\(limit을 늘리거나 company로 좁히기\)/);
+  assert.doesNotMatch((await call('kr_signals', { section: 'nps', limit: 6 }, opts)).text, /… 남은 \d+건\(limit/);
+});
+
 test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 다른 반대 A·투표 의사 표시·관련 기업 B, kr_signals section=nps 아래 NBIM 칸', async () => {
   const opts = PRIVATE();
   const env = opts.env;
