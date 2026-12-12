@@ -1865,10 +1865,37 @@ export function uniformPriceNote(e) {
   const nums = (list) => (list ?? []).map((x) => Number(((/\$\s?([\d,]+)/.exec(String(x)) ?? [])[1] ?? '').replace(/,/g, ''))).filter((v) => v > 0).sort((a, b) => a - b);
   const a = nums(e?.added?.price);
   const r = nums(e?.removed?.price);
-  if (a.length < 2 || a.length !== r.length) return '';
-  const d = a.map((v, i) => v - r[i]);
+  const money = (v) => `${v > 0 ? '+' : '−'}$${Math.abs(v).toLocaleString('en-US')}`;
+  if (a.length >= 2 && a.length === r.length) {
+    const d = a.map((v, i) => v - r[i]);
+    if (d[0] && d.every((x) => x === d[0])) return ` · 가격 줄 ${a.length}개 모두 ${money(d[0])} — 일괄 조정(트림별 인상과 다름 — 공통 요금·표기 기준 변경일 수도, 회사 확인)`;
+  }
+  return byModelShift(e, money);
+}
+// 12-12: 차종 목록 페이지(현대차 미국 vehicles 12-04)는 모든 차종 시작가가 +$100인데 노트가 없었다 — 한 차종의 새 가격이 다른 차종의 옛 가격과
+// 같으면(싼타페 $35,300 → 다른 줄이 새로 $35,300) 그 값은 빠진 줄·새 줄 어디에도 안 남아 줄 수가 어긋난다. 가격 줄에 붙은 '근처 차명'이 빠진 줄·새 줄에
+// 한 번씩만 있는 차종끼리 짝지어, 셋 이상이 모두 같은 폭이면 그렇게 밝힌다(짝 못 지은 줄은 센다)
+function byModelShift(e, money) {
+  const models = e?.priceModels ?? {};
+  const named = (list) => {
+    const out = new Map(), seen = new Map();
+    for (const x of list ?? []) {
+      const name = models[String(x).toLowerCase()];
+      const v = Number(((/\$\s?([\d,]+)/.exec(String(x)) ?? [])[1] ?? '').replace(/,/g, ''));
+      if (!name || !(v > 0)) continue;
+      seen.set(name, (seen.get(name) ?? 0) + 1);
+      out.set(name, v);
+    }
+    for (const [n, c] of seen) if (c > 1) out.delete(n);   // 한 차종에 가격 줄이 여럿이면 짝을 모른다
+    return out;
+  };
+  const a = named(e?.added?.price), r = named(e?.removed?.price);
+  const pairs = [...a.keys()].filter((n) => r.has(n));
+  if (pairs.length < 3) return '';
+  const d = pairs.map((n) => a.get(n) - r.get(n));
   if (!d[0] || d.some((x) => x !== d[0])) return '';
-  return ` · 가격 줄 ${a.length}개 모두 ${d[0] > 0 ? '+' : '−'}$${Math.abs(d[0]).toLocaleString('en-US')} — 일괄 조정(트림별 인상과 다름 — 공통 요금·표기 기준 변경일 수도, 회사 확인)`;
+  const left = (e?.added?.price ?? []).length + (e?.removed?.price ?? []).length - 2 * pairs.length;
+  return ` · 같은 차명끼리 짝지은 시작가 ${pairs.length}개 모두 ${money(d[0])}${left > 0 ? `(짝 못 지은 가격 줄 ${left}개)` : ''} — 일괄 조정으로 보임(공통 요금·표기 기준 변경일 수도, 회사 확인)`;
 }
 
 const CIT_PIPE_RX = /\b(?:pipes?|tubes?|tubular|octg)\b/i;   // digest.mjs CIT_PIPE와 같은 규칙
