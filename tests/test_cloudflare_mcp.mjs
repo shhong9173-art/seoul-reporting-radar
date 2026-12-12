@@ -3340,6 +3340,25 @@ test('kr_stats carsales: latest-month signals A first, model months on query, ra
   assert.match(b, /모델별 판매: 현대차 국내 판매 · Sonata \(DN8\) 2026-10 400대/);
 });
 
+test('상표 유럽·미국(12-13): 새로 본 출원이 limit보다 많으면 남은 수를 밝힌다(유럽 6건 중 5줄만 나오던 것)', async () => {
+  const opts = PRIVATE();
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const day = new Date(Date.now() + 9 * 3600000 - 5 * 86400000).toISOString().slice(0, 10);
+  const f = (office, i) => ({ id: `${office}:${i}`, company: '현대자동차', applicationNumber: `${office === 'EU' ? '0194' : '502'}0000${i}`, title: `NAME ${office} ${i}`, applicationDate: day,
+    classes: ['12'], coreClasses: ['12'], status: 'NEW', applicants: ['HYUNDAI MOTOR COMPANY'], firstSeen: now, isNew: true, tier: 'C', via: 'signa' });
+  const doc = { schema: 'trademarks/v1', generatedAt: now, status: 'complete', window: { from: day, to: day },
+    checks: [{ source: '상표 현대자동차', status: 'ok', rawTotal: 0, kept: 0 }], filings: [], fresh: [], seen: {}, titles: {}, rules: [],
+    eu: { source: 'EUIPO', generatedAt: now, status: 'complete', checks: [{ company: '현대자동차', status: 'ok', rawTotal: 6, kept: 6 }], filings: [1, 2, 3, 4, 5, 6].map((i) => f('EU', i)) },
+    us: { source: 'USPTO', generatedAt: now, status: 'complete', checks: [{ company: '현대자동차', status: 'ok', rawTotal: 3, kept: 3 }], filings: [1, 2, 3].map((i) => f('US', i)) } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('trademarks', { limit: 5 }, opts)).text;
+  const eu = t.split('[새로 본 유럽 출원]')[1].split('검증 상태')[0];
+  const us = t.split('[새로 본 미국 출원]')[1].split('검증 상태')[0];
+  assert.equal((eu.match(/^- /gm) ?? []).length, 5);
+  assert.match(eu, /… 남은 1건\(company·name·class로 좁히기\)\n$/);
+  assert.doesNotMatch(us, /남은/);   // 3건은 다 보인다
+});
+
 test('trade_remedies kita: KITA import-regulation events A/B/C in radar_today, recent cases listed, section filter', async () => {
   const opts = PRIVATE();
   const env = opts.env;
