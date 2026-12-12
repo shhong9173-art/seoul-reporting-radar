@@ -3868,6 +3868,10 @@ test('patents_abroad: EPO OPS EP·WO publications are private, families grouped,
   assert.match(r, /국제특허\(PCT·WO\) 공개 「전기차용 무선 충전 패드」\(영문 「WIRELESS CHARGING PAD FOR ELECTRIC VEHICLE」\) \(공개 2026-11-12, EP4567890A1·WO2026200000A1, IPC B60L 53\/80·H01M 50\/204, 국내 공개 1020260159700\(2026-11-05\)\)/);
   // 처음 보는 기술 분야는 B(확인할 변화), 해외 우선권 표시
   assert.match(r.split('[C · ')[0], /국제특허\(PCT·WO\) 공개 「HOT-ROLLED STEEL SHEET」 \(공개 2026-11-12, WO2026111111A1, IPC C25B 1\/04, 외국 출원 우선권\(US\) — 국내보다 해외 먼저일 수 있음\) · 처음 보는 기술 분야\(이력 2026-07-17부터\): 포스코 C25B — 새 사업 단서일 뿐 진출 확정 아님/);
+  // 12-12: 실제 공개에 잦은 소화(A62C)·라이다(G01S)·영상 부호화(H04N) 분류도 풀이를 붙인다
+  const doc2 = { ...doc, filings: [pub('EP4850769A1', 'EP', '2026-11-11', 'FIRE EXTINGUISHING DEVICE', { family: '90009', ipc: ['A62C 3/16', 'G01S 17/42', 'H04N 19/105', 'X99Z 1/00'] })], fresh: ['EP4850769A1'] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc2) }), env, {})).status, 200);
+  assert.match((await call('patents_abroad', {}, at)).text, /IPC A62C 3\/16\(소화·방화\), G01S 17\/42\(레이더·라이다 측위\), H04N 19\/105\(영상 통신·부호화\), X99Z 1\/00 · 출원/);
   const list = await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env });
   assert.ok(list.body.result.tools.some((x) => x.name === 'patents_abroad'));
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'patents_abroad'));  // 약관 3.2: 공개 연결엔 없음
