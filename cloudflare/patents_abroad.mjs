@@ -95,6 +95,9 @@ export async function patentsAbroad(ctx, args) {
     else if (krPct) out.push(`   우선권 ${krPct} — 한국 특허청에 낸 국제출원(PCT)이 먼저(국내 출원 여부는 Espacenet 패밀리·KIPRIS에서)`);
     else if (pct) out.push(`   우선권 ${pct.join(', ')} — 국제사무국 등에 낸 국제출원(PCT)이 먼저 — 국내 출원 여부·먼저 낸 곳 미확인`);
     else if (abroad) out.push(`   ⚑ 외국 출원 우선권(${abroad.join('·')}) — 국내 출원 없이 해외에서 먼저 냈을 수 있음(해외 연구소 등) — 회사 확인`);
+    // 12-13: 현대차·기아 수소 저장 특허의 공동 출원인 GRZ TECH SA(외부 회사)가 출원인 칸 넷째 자리 뒤로 묻혔다
+    const outside = group.find((g) => g.outsideApplicants?.length)?.outsideApplicants;
+    if (outside) out.push(`   ⚑ 출입처 밖 공동 출원인: ${outside.join(' / ')} — 공동 연구·기술 협력 단서(관계·계약은 회사 확인)`);
     if (newField) out.push(`   ⚑ 처음 보는 기술 분야: ${Object.entries(newField).map(([c, v]) => `${c} ${v.map(ipcLabel).join(', ')}`).join(' · ')} — 이 회사 EP·WO·국내 공개 이력(${doc.ipcHistorySince}부터)에 없던 IPC. 새 사업 단서일 뿐 진출 확정 아님`);
     out.push(`   원문: ${f.url}`);
   }
