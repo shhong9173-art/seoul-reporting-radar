@@ -44,6 +44,10 @@ def build(checks,*,expected,news_items,now,threshold=10):
         if "invalidPubDateRows" in row:slim["invalidPubDateRows"]=bad_dates
         if "futurePubDateRows" in row:slim["futurePubDateRows"]=future_dates
         if "exclusiveQuery" in row:slim["exclusiveQuery"]=exclusive_query
+        # 검색 제공자(12-11): 구글이 모두 막힌 실행은 빙으로 다시 묻는다 — google·bing만
+        if "provider" in row:
+            if row["provider"] not in ("google","bing"):raise ValueError("invalid_provider")
+            slim["provider"]=row["provider"]
         # 외신 검색: 받은 줄 수와 버린 이유별 건수(11-01) — 건수만, 제목·주소는 남기지 않는다
         if "feedItems" in row:
             if type(row["feedItems"]) is not int or not 0<=row["feedItems"]<=1000:raise ValueError("invalid_feed_items")
