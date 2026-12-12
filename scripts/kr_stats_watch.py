@@ -213,8 +213,10 @@ def series_signals(pts, rules, yoy_pct):
     by = {p["p"]: p["v"] for p in pts}
     prev = pts[-2]
     ly = by.get(prev_ym(cur["p"], 12))
-    mom = round((cur["v"] - prev["v"]) / prev["v"] * 100, 2) if prev["v"] else None
-    yoy = round((cur["v"] - ly) / ly * 100, 2) if ly else None
+    # 12-12 운영: 둘째 자리로 반올림해 저장하고(271.25) 화면이 다시 첫째 자리로 반올림하자(+271.3%) 같은 줄의 신호 글(+271.2%, 원값 271.246)과
+    # 0.1이 어긋났다(美 수입 한국산 열연강판). 처음부터 원값을 첫째 자리로 한 번만 반올림해 저장하고, 신호 글도 그 값을 쓴다.
+    mom = round((cur["v"] - prev["v"]) / prev["v"] * 100, 1) if prev["v"] else None
+    yoy = round((cur["v"] - ly) / ly * 100, 1) if ly else None
     out = []
     gap = rules.get("recordGapMonths", 12)
     for high in (True, False):
