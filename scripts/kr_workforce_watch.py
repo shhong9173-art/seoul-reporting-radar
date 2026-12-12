@@ -40,6 +40,9 @@ SIDO = {"11": "서울", "26": "부산", "27": "대구", "28": "인천", "29": "�
 # 시공사·용역사가 출입처 이름을 넣어 만든 현장 사업장의 모양
 PROJECT_SHAPE = re.compile(r"/|-\s*\((?:일용|상용)\)|\((?:일용|상용)\)|현장|공사|PJT|프로젝트", re.I)
 HOUSING = re.compile(r"아파트|더샵|주택|재개발|재건축|오피스텔|힐스테이트|자이|푸르지오|래미안|어린이집|학교")
+# 12-13: 출입처 이름으로 시작하는 '/일용/' 현장('대한전선(주)/일용/24년 현대제철 당진 LNG 자가발전사업, 초고압케이블')은
+# 출입처가 직접 낸 공사·납품 현장 사업장이다 — 새 공장·사무소(A)가 아니니 '새 자사 공사 현장'(B)으로 낸다
+OWN_FIELD = re.compile(r"/\s*(?:일용|상용|용역)\s*/|\((?:일용|상용)\)")
 INVEST = re.compile(r"신설|증설|신축|신공장|신규\s*(?:공장|라인|설비)|공장\s*건설|건설공사|구축|프로젝트|PJT|자가발전|발전소|발전사업", re.I)
 # 투자 낱말이 있어도 공장·설비 쪽이어야 A(대리점·서비스센터·기숙사·사옥 신축은 B)
 PLANT = re.compile(r"공장|제철소|제련소|라인|플랜트|프로젝트|PJT|설비|전기로|고로|공정|발전|배터리|전지|연구소|생산|사업장|단지|부지|소재|기지|터미널", re.I)
@@ -323,9 +326,11 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                 if s.get("_new") and s["company"] not in new_set:
                     adpt = str(s.get("adptDt") or "")
                     if adpt and adpt[:6] >= month_before(latest, 6):
-                        emit(f"wf:new:{sid}", "새 자사 사업장", "A", s["company"], latest,
+                        field = bool(OWN_FIELD.search(s["name"]))
+                        emit(f"wf:new:{sid}", "새 자사 공사 현장" if field else "새 자사 사업장", "B" if field else "A", s["company"], latest,
                              f"{s['name']}({region_label(s['region'], s.get('addr'))}) 국민연금 사업장 새로 적용 {adpt[:4]}-{adpt[4:6]}-{adpt[6:8]}"
-                             f" · 가입자 {((s['history'].get(latest) or {}).get('members'))}명 · 업종 {s.get('industry') or '미상'} — {ym_label(latest)} 자료")
+                             f" · 가입자 {((s['history'].get(latest) or {}).get('members'))}명 · 업종 {s.get('industry') or '미상'} — {ym_label(latest)} 자료"
+                             + (" · 이름이 '일용' 현장 꼴 — 새 공장·사무소가 아니라 출입처가 낸 공사·납품 현장으로 보임(공사 내용은 회사 확인)" if field else ""))
                 elif s.get("_was") == "1" and s.get("status") == "2":
                     emit(f"wf:quit:{sid}:{latest}", "사업장 탈퇴", "A", s["company"], latest,
                          f"{s['name']}({region_label(s['region'], s.get('addr'))}) 국민연금 사업장 탈퇴로 바뀜(탈퇴일 {s.get('scsnDt') or '미상'}) — {ym_label(latest)} 자료")
