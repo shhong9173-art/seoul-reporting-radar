@@ -1192,10 +1192,15 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
                     began = f", 멈춤 {str(st['stoppedSince'])[5:16]}부터" if st.get("stoppedSince") and st.get("stoppedSince") != st.get("lastDt") else ""
                     return (f"{c}번(평소 {judged[c][1]:.1f}→최근 {st['obs'][-1][1] if st.get('obs') else '?'}, 측정 {st.get('lastDt')}{began}"
                             f"{status_note(st)}{stop_history(st, now)})")
-                if len(stopped) >= 2 and share >= 0.5:
+                # 사업장 가동 중단(A)은 측정기 쪽 상태 글자('기기점검'·'보수중' 등)인 배출구를 세지 않는다 — 12-12 운영: 세아창원특수강
+                # '4개 중 2개' A가 193번('가동중지')과 5번('기기점검', 값 0.12)으로 났다. 측정기 점검 중인 배출구의 낮은 값은 설비 멈춤 근거가 아니다.
+                inst = [c for c in stopped if (stacks[c].get("status") or [None])[0] in INSTRUMENT_STATUS]
+                real = [c for c in stopped if c not in inst]
+                if len(real) >= 2 and len(real) / len(meaningful) >= 0.5:
                     emit(f"stk:down:{sid}:{day}", "사업장 가동 중단 신호", "A", comp["company"], name,
                          f"{name}: 평소 움직이던 배출구 {len(meaningful)}개 중 {len(stopped)}개가 {STOP_RUNS}번 연속 평소의 10% 아래 — "
-                         + ", ".join(desc(c) for c in stopped[:6]) + " · 설비 정지·정비·측정기 점검일 수 있음(회사 확인)")
+                         + ", ".join(desc(c) for c in stopped[:6]) + " · 설비 정지·정비·측정기 점검일 수 있음(회사 확인)"
+                         + (f" — 측정기 쪽 상태 {len(inst)}개({', '.join(c + '번' for c in inst[:6])})는 멈춤 수에 넣지 않고도 절반 이상" if inst else ""))
                 # 배출구 100개 넘는 제철소에서 2개 멈춤은 일상 정비일 수 있다(10-31 포스코 광양 137개 중 2개 B) — 사업장 크기에 맞춘다
                 elif (len(newly) >= max(2, math.ceil(len(meaningful) * STOP_B_SHARE)) or any(c in top for c in newly)
                       or (len(newly) >= 2 and sum(judged[c][1] or 0 for c in newly) >= STOP_B_LOAD * (sum(v or 0 for v in meaningful.values()) or 1))):
