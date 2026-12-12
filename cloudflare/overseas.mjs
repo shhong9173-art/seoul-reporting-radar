@@ -2398,7 +2398,7 @@ export async function councilSection(ctx, q, days, limit, includeMinor = false) 
     `원천: ${c.source ?? '?'} ${c.status ?? '?'}(새 회의록 ${c.returned ?? 0}, 상세 ${c.opened ?? 0}${c.pending ? `, 남은 ${c.pending}` : ''}${c.error ? `, ${c.error}` : ''}${c.note ? `, ${c.note}` : ''})`];
   for (const x of rows.slice(0, limit)) {
     const d = String(x.date ?? '');
-    out.push(`- ${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.council} ${x.meeting ?? ''} · ${x.company}${x.old ? ' · 옛 회의(늦게 공개 — 사건 낱말 있지만 C)' : ''}${x.outside ? ' · 공장 없는 지역(사건 낱말 있지만 C)' : ''}${x.agenda ? ` · 안건 ${String(x.agenda).slice(0, 80)}` : ''}`);
+    out.push(`- ${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.council} ${x.meeting ?? ''} · ${x.company}${x.old ? ' · 옛 회의(늦게 공개 — 사건 낱말 있지만 C)' : ''}${x.outside ? ' · 공장 없는 지역(사건 낱말 있지만 C)' : ''}${x.agenda ? ` · 안건 ${cut(x.agenda, 80)}` : ''}`);
     for (const sn of (x.snippets ?? []).slice(0, 2)) out.push(`   대목: 「${String(sn).slice(0, 300)}」`);
     out.push(`   원문: ${x.url || `회의록 번호 ${x.docid}(국회도서관 지방의정포털 검색)`}`);
   }
@@ -2427,7 +2427,7 @@ export async function assemblySection(ctx, q, days, limit, includeMinor = false)
   if (rp) out.push(`국정감사 결과·처리결과보고서: 지켜보는 위원회 목록 ${rp.listed ?? 0}건${rp.baseline ? ` · 이번에 기준선 ${rp.baseline}` : ''} · 새 ${rp.new ?? 0}${rp.read ? ` · 읽음 ${rp.read}` : ''}${rp.waiting ? ` · 파일 아직 안 열림 ${rp.waiting}(날마다 다시)` : ''}${rp.pending ? ` · 남은 ${rp.pending} — 다음 실행` : ''}`);
   for (const x of rows.slice(0, limit)) {
     const d = String(x.date ?? '');
-    out.push(`- ${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.committee} ${x.kind ?? ''} · ${x.company}${x.old ? ' · 옛 회의(늦게 읽음 — 사건 낱말 있지만 C)' : ''}${x.agenda ? ` · 안건 ${String(x.agenda).slice(0, 80)}` : ''}`);
+    out.push(`- ${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.committee} ${x.kind ?? ''} · ${x.company}${x.old ? ' · 옛 회의(늦게 읽음 — 사건 낱말 있지만 C)' : ''}${x.agenda ? ` · 안건 ${cut(x.agenda, 80)}` : ''}`);
     for (const sn of (x.snippets ?? []).slice(0, includeMinor ? 3 : 2)) out.push(`   대목: 「${String(sn).slice(0, 360)}」`);
     out.push(`   원문: ${x.url ?? `회의록 ${x.pid}`}`);
   }
