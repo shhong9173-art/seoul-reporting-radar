@@ -6,6 +6,11 @@ import { clampInt, hasQuery, textResult } from './common.mjs';
 const KST_MS = 9 * 3600000;
 const has = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
 const KIND = { EP: '유럽특허(EP) 공개', WO: '국제특허(PCT·WO) 공개' };
+// 12-13 화면: 'EPO 서버 신호(마지막 응답): overloaded · 검색 green' — EPO 응답 머리(X-Throttling-Control)의 영어 그대로였다.
+// 서버 상태 idle·busy·overloaded, 서비스 신호 green(여유)·yellow·red(제한)·black(차단) — 기자가 읽는 말로(모르는 값은 그대로)
+const EPO_STATE = { idle: '한가', busy: '바쁨', overloaded: '과부하' };
+const EPO_LIGHT = { green: '여유', yellow: '느려짐', red: '제한', black: '차단' };
+const epoKo = (t) => String(t).replace(/\b(idle|busy|overloaded|green|yellow|red|black)\b/g, (w) => EPO_STATE[w] ?? EPO_LIGHT[w]);
 // IPC 앞 네 자리만 — 기자가 '무슨 기술인지' 가늠하는 정도. 정확한 분류명은 원문에서.
 const IPC = {
   B60L: '전기차 동력·충전', B60K: '차량 동력 배치', B60W: '차량 통합 제어', B62D: '차체·조향', B60R: '차량 전기·안전 장치', B60H: '차량 공조',
@@ -40,7 +45,7 @@ export async function patentsAbroad(ctx, args) {
   const out = [`해외 특허 공개(유럽 EP·국제 WO · EPO OPS) · 출입처 ${checks.length}곳 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
     `조회 정상 ${ok.length}/${checks.length}${waiting.length ? ` · 대기 ${waiting.length}곳(${[...new Set(waiting.map((c) => c.reason))].join(', ')}) — 같은 주말 재시도 칸(토 14:40·일 06:40)에 그 회사만 다시` : ''}`
       + `${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.status})`).join(', ')}` : ''}`,
-    th.state || th.search ? `EPO 서버 신호(마지막 응답): ${th.state ?? '?'} · 검색 ${th.search ?? '?'}${th.perMinute != null ? `(분당 ${th.perMinute})` : ''}${th.stopped ? ` · 멈춤: ${th.stopped}` : ''}` : '',
+    th.state || th.search ? `EPO 서버 신호(마지막 응답): ${EPO_STATE[th.state] ?? th.state ?? '?'} · 검색 ${EPO_LIGHT[th.search] ?? th.search ?? '?'}${th.perMinute != null ? `(분당 ${th.perMinute})` : ''}${th.stopped ? ` · 멈춤: ${epoKo(th.stopped)}` : ''}` : '',
     doc.retry ? `재시도 ${String(doc.retry.at).slice(5, 16)}: ${(doc.retry.companies ?? []).join(', ')} — 나머지 회사는 직전 결과` : '',
     `창: 공개일 기준 — 회사 첫 조회 ${doc.window?.firstDays ?? 120}일(기준선), 이후 매주 최근 ${doc.window?.weeklyDays ?? 35}일을 겹쳐 읽음`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)].filter(Boolean);
