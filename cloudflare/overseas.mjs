@@ -1793,6 +1793,8 @@ function jpNamed(det) {
 // 자동차리콜센터 '무상점검·수리' 게시판(kr_free_repair.py, 11-14): 연비 신고와 같은 저장소(kr-fuel)의 freeRepair 구역.
 // 무상수리는 리콜(시정조치)이 아니고 보도자료가 따로 없는 경우가 많다. 출입처 브랜드 글만 보이고 다른 브랜드는 show_all에서만.
 export const FREE_REPAIR_SOURCE = '자동차리콜센터 무상점검·수리 게시판';
+// 12-12: 주 공고 대목을 글자 수로만 자르면 'by and among the Po」'처럼 낱말 가운데서 끝났다 — 마지막 빈칸(40자 안)에서 끊고 '…'
+export const clipWords = (v, n) => { const t = String(v ?? '').trim(); if (t.length <= n) return t; const cut = t.lastIndexOf(' ', n); return `${t.slice(0, cut > n - 40 ? cut : n).trimEnd()} …`; };
 const clipText = (v, n) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n).trimEnd()}…` : t; };
 // 국내 무상수리 공지 ↔ 미국 NHTSA 리콜 자동 대조(free_repair_us.py, 11-22): 같은 차종(미국 판매 이름)·생산기간 연식을 조회해 부품 낱말이 맞은 리콜.
 // 같은 결함이라는 확인이 아니다. 미국 판매 이름을 모르는 차종은 조회하지 않았다(없음이 아님).
@@ -2125,7 +2127,7 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
     if (x.operation) out.push(`   작업: ${x.operation}`);
     if (x.title) out.push(`   ${x.source === 'mvn' ? '요약' : x.source === 'lacup' ? '사업' : '문서'}: 「${x.title}」`);
     if (x.parish) out.push(`   위치: ${x.parish}`);
-    if (x.reason) out.push(`   ${x.source === 'ga' ? '신청 이유' : ['laci', 'lasbc'].includes(x.source) ? '안건 줄' : ['posl', 'bcboc', 'ascidb', 'vamrc', 'tnmc'].includes(x.source) ? '대목' : x.source === 'tnsfb' ? '사업 줄' : x.source === 'mvn' ? '공사 설명' : x.source === 'lacup' ? '공고 단락' : x.source === 'echo' ? '집행·준수 요약(ECHO 칸 그대로)' : x.source === 'usasp' ? '지급 기관·번호·거래 설명' : '공고 본문 앞부분'}: 「${String(x.reason).slice(0, ['bcboc', 'ascidb', 'tnsfb', 'vamrc', 'tnmc'].includes(x.source) ? 420 : 300)}」`);
+    if (x.reason) out.push(`   ${x.source === 'ga' ? '신청 이유' : ['laci', 'lasbc'].includes(x.source) ? '안건 줄' : ['posl', 'bcboc', 'ascidb', 'vamrc', 'tnmc'].includes(x.source) ? '대목' : x.source === 'tnsfb' ? '사업 줄' : x.source === 'mvn' ? '공사 설명' : x.source === 'lacup' ? '공고 단락' : x.source === 'echo' ? '집행·준수 요약(ECHO 칸 그대로)' : x.source === 'usasp' ? '지급 기관·번호·거래 설명' : '공고 본문 앞부분'}: 「${clipWords(x.reason, ['bcboc', 'ascidb', 'tnsfb', 'vamrc', 'tnmc'].includes(x.source) ? 420 : 300)}」`);
     out.push(`   원문: ${x.url}${x.code ? ` (${x.code})` : ''}`);
     if ((x.docs ?? []).length) out.push(`   문서: ${x.docs.map((d) => `${d.label} ${d.url}`).join(' · ')}`);
   }
