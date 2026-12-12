@@ -4286,6 +4286,8 @@ test('trade remedies: an unusual decision-memo topic in a notice naming a beat c
   assert.deepEqual(items.items.find((x) => x.id === 'fr:2026-20778').check.terms, ['관세', '보조금']);
   // 관보 보조금 쟁점은 넓은 묶음(직장어린이집·지원)으로 맞춘다 — 다른 감시의 '보조금'은 좁은 묶음(12-06)
   assert.deepEqual(items.items.find((x) => x.id === 'fr:2026-20778').check.alts.보조금, ['보조금', '상계관세', '어린이집', '직장', '지원']);
+  // 미국 관보 판정의 보도 대조는 기사 제목에 미국을 뜻하는 말이 있어야 같은 건(12-12 열연 상계관세 예비 ↔ 국내 열연 반덤핑 기사)
+  assert.ok(items.items.find((x) => x.id === 'fr:2026-20778').check.where.includes('美'));
   // 11-21 경쟁 속도: 최근 30일 경쟁지가 미국 관보 판정으로 쓴 단독(역추적 '먼저 잡은 후보')이 레이더 뒤 몇 시간에 나왔는지 — 관보 항목 줄에
   const cap = (id, src, lead, pub, bid, text) => ({ articleId: id, title: `[단독] ${id}`, published: pub, source: src, companies: ['포스코'], verdict: '먼저 잡은 후보',
     best: { source: 'trade-remedy', label: '무역구제·미국 관보', id: bid, text, seen: '2026-10-20T00:00:00+09:00', leadHours: lead, why: [] } });

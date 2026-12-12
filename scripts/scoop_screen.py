@@ -931,7 +931,13 @@ def judge(c, channels, *, now):
                 # 이름이 여럿인 대상(법안 줄임말·정식 이름, 11-27 일본 품목 '용융아연도금강판'·'아연도금'·'도금강판')은 제목에 그중 하나면 된다
                 in_title = any(n in title for n in names) if names else (
                     company_in_title(c["company"], title, text) or any(company_in_title(k, title, text) for k in aka))
-                if in_title and (t_hits or len(x_hits) >= 2) and must \
+                # 사건 나라 낱말(where, 12-12): 미국 관보 판정 항목은 기사 제목에 미국·美·상무부 등이 있어야 같은 건으로 친다. 12-12 운영:
+                # 美 열연 상계관세 연례재심 예비(포스코 3.68%→1.10%)가 국내 열연 반덤핑 기사 「파는 포스코 사는 동국씨엠…열연강판
+                # 반덤핑 셈법 갈렸다」(일본산 열연 국내 조사)로 '관련 보도 있음'이 됐다 — 회사·품목·반덤핑이 겹쳐도 나라가 다르다
+                where = [w for w in c.get("where") or [] if w]
+                if in_title and (t_hits or len(x_hits) >= 2) and where and not any(w in title for w in where):
+                    why, rank = f"제목에 회사·낱말({', '.join((t_hits or x_hits)[:3])})이 있으나 {'·'.join(where[:3])} 없음 — 국내·다른 나라 조치 기사일 수 있음", 0
+                elif in_title and (t_hits or len(x_hits) >= 2) and must \
                         and not any(any(w in text for w in alts.get(m, [m])) for m in must):
                     # 사업장이 여럿인 회사: 그 사업장 지명이 없는 기사는 다른 사업장 이야기일 수 있다(10-31 포스코 광양 ↔ 포항 기사).
                     # 해외 파트너 공시: 공시 회사 이름(퍼스트솔라 등)이 없는 기사는 다른 건이다(10-31 한화솔루션 특허 기사).
@@ -939,7 +945,8 @@ def judge(c, channels, *, now):
                 elif in_title and (t_hits or len(x_hits) >= 2):
                     why, rank = f"제목에 회사·낱말({', '.join((t_hits or x_hits)[:3])}) — 동일 사건 미확정", 1
                 elif roundup_title(title) and t_hits and len(x_hits) >= 2 \
-                        and not (must and not all(any(w in text for w in alts.get(m, [m])) for m in must)):
+                        and not (must and not all(any(w in text for w in alts.get(m, [m])) for m in must)) \
+                        and not (where and not any(w in text for w in where)):
                     # 필수 낱말(사업장 지명·공시 회사 등)이 있는 항목은 묶음 기사도 그 낱말이 본문에 있어야 한다(11-30 — 제목에 회사가 있는 길은 위에서 거른다)
                     # 11-30: 「LG화학은 제외, 포스코·KG스틸·유니드는 관세 유지…日 반덤핑 3건 최종 결정」 — 일본 반덤핑 3건을 묶은 기사가
                     # 수산화칼륨 일몰 연장 항목에 '본문에만'(약한 근거)으로 붙어 미보도 후보에 남았다. 제목이 여러 건을 묶었다고 밝히고
