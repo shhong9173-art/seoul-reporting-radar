@@ -659,6 +659,14 @@ def doc_key(url):
 URLISH = re.compile(r"https?://\S*|\bwww\.\S*|\b[\w-]+\.(?:co\.kr|com|net|org|kr)\b\S*", re.I)
 
 
+def outlet_name(name):
+    """12-12 scoop_reverse: 색인이 매체 이름 칸에 주소를 넣은 것('https://www.the-today.com/')은 도메인으로 — 매체별 표에
+    'https://www.the-today.com/ 7'과 'the-today.com 5'가 따로 섰다."""
+    s = str(name or "").strip()
+    m = re.fullmatch(r"(?:https?://)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})/?", s, re.I)
+    return m.group(1).lower() if m else (s or None)
+
+
 def nouns(title):
     t = URLISH.sub(" ", title)
     t = re.sub(r"\[[^\]]*\]|\([^)]*\)|\s+-\s+[^-]{0,40}$", " ", t)
@@ -805,9 +813,10 @@ def run(trace, docs, clues, *, now):
         if pkey:
             seen_titles.add(pkey)
         verdict, best, n = match(a, items)
-        clean_title = re.sub(r"\s+-\s+[^-]{1,40}$", "", a.get("title") or "")
+        # 12-12: 꼬리가 매체 주소(' - https://www.the-today.com/')면 주소 속 '-' 때문에 아래 규칙에 안 걸려 제목에 그대로 남았다
+        clean_title = re.sub(r"\s+-\s+[^-]{1,40}$", "", re.sub(r"\s+-\s+(?:https?://|www\.)\S+$", "", a.get("title") or ""))
         rows.append({"articleId": a.get("articleId"), "title": clean_title[:200], "published": a.get("published"),
-                     "source": a.get("sourceName"), "companies": a.get("companies") or [], "kind": a.get("kind"),
+                     "source": outlet_name(a.get("sourceName")), "companies": a.get("companies") or [], "kind": a.get("kind"),
                      "type": kind_of(re.sub(r"^\s*[\[(【][^\])】]*단독[^\])】]*[\])】]\s*", "", clean_title)), "verdict": verdict,
                      "best": best, "sameCompanyItems": n})
     rows.sort(key=lambda r: r["published"] or "", reverse=True)

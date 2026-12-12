@@ -124,6 +124,19 @@ class Capture(unittest.TestCase):
         self.assertEqual(r.nouns("[단독] 포스코, 철원 합작 - https://www.the-today."), {"포스코", "철원", "합작"})
         self.assertEqual(r.nouns("현대차 美 로비 - 토요경제"), {"현대차", "로비"})   # 매체 이름 꼬리는 그대로 지운다
 
+    def test_outlet_given_as_an_address_is_one_outlet_and_its_tail_leaves_the_title_12_12(self):
+        # 12-12 scoop_reverse: 매체별에 'https://www.the-today.com/ 7'과 'the-today.com 5'가 따로 섰고, 제목 끝에 ' - https://www.the-today.com/'가 남았다
+        trace = {"generatedAt": "2026-12-12T12:29:00+09:00", "items": [
+            {"articleId": "t1", "title": "[단독] 기아, 에콰도르서 15개월 연속 판매 1위 - https://www.the-today.com/",
+             "published": "2026-12-10T10:14:00+09:00", "sourceName": "https://www.the-today.com/", "companies": ["기아"]},
+            {"articleId": "t2", "title": "[단독] 세아제강·현대제철, 美 강관 덤핑률 4.20% 제소 - the-today.com",
+             "published": "2026-12-09T07:38:00+09:00", "sourceName": "the-today.com", "companies": ["현대제철"]}]}
+        doc = r.run(trace, {}, {"items": []}, now=dt.datetime(2026, 12, 12, 12, 29, tzinfo=r.KST))
+        self.assertEqual({a["source"] for a in doc["articles"]}, {"the-today.com"})
+        self.assertEqual(doc["byOutlet"]["the-today.com"]["total"], 2)
+        self.assertEqual(doc["articles"][0]["title"], "[단독] 기아, 에콰도르서 15개월 연속 판매 1위")
+        self.assertEqual(r.outlet_name("뉴스저널리즘"), "뉴스저널리즘")
+
     def test_japan_council_item_counts_for_a_bpa_exclusive(self):
         # 11-22 운영: 토요경제 [단독](11-21 22:12)이 '같은 회사 항목만' — 레이더는 11-20 일본 특수관세부회 자료를 A로 잡고 11-21 18:43 알림까지 보냈다
         trace = {"generatedAt": "2026-11-22T07:20:00+09:00", "items": [
