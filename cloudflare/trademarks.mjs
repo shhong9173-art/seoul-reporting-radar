@@ -139,7 +139,11 @@ export function groupSameName(rows) {
   return [...groups.values()].map((fs) => {
     if (fs.length === 1) return fs[0];
     const best = [...fs].sort((a, b) => (TIER_RANK[a.tier] ?? 3) - (TIER_RANK[b.tier] ?? 3))[0];
-    return { ...best, classes: [...new Set(fs.flatMap((f) => f.classes ?? []))].sort(), titleNew: fs.some((f) => f.titleNew), isNew: fs.some((f) => f.isNew),
+    // 12-12: 수집기는 같은 이름을 상품류마다 한 줄씩 받아 '처음 보는 이름'을 첫 줄에만 붙이고 등급(B=처음 보는 이름+핵심 상품류)도 줄마다 매긴다.
+    // 그래서 첫 줄이 비핵심 상품류(35류)면 묶음 전체가 C로 떴다(12-11 화면: 유럽 「Hyundai Essential Parts」 04·12·35·37류 '[C · 처음 보는 이름]',
+    // 같은 출원 미국은 B). 묶음에서 처음 보는 이름과 핵심 상품류가 함께 있으면 B로 본다
+    const tier = TIER_RANK[best.tier] <= 1 || !fs.some((f) => f.titleNew) || !fs.some((f) => (f.coreClasses ?? []).length) ? best.tier : 'B';
+    return { ...best, tier, classes: [...new Set(fs.flatMap((f) => f.classes ?? []))].sort(), titleNew: fs.some((f) => f.titleNew), isNew: fs.some((f) => f.isNew),
       moreNumbers: fs.filter((f) => f !== best).map((f) => f.applicationNumber) };
   });
 }
