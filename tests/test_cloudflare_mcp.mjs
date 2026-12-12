@@ -8254,6 +8254,14 @@ test('kr local notices: a beat plant notice in a city is A, a city baseline is h
   assert.match(t.text, /이 시·군의 출입처 공장: 고려아연·LS MnM·현대차/);
   assert.doesNotMatch((await call('kr_official', { section: 'local', company: '예산' }, opts)).text, /양수인가/);
   assert.doesNotMatch((await call('radar_today', { hours: 72, include_minor: true }, opts)).text, /양수인가/);
+  // 12-12 운영: 시·군 27곳 실패인데 화면에는 8곳만 적히고 나머지가 있다는 표시가 없었다(radar_health는 '외 24곳')
+  const many = { ...doc, checks: [...doc.checks, ...Array.from({ length: 8 }, (_, i) => ({ source: `시군${i + 1}`, status: 'failed', error: 'ConnectTimeout' }))] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(many) }), env, {});
+  const tm = (await call('kr_official', { section: 'local' }, opts)).text;
+  assert.match(tm, /원천: 시·군 1\/12 정상 · 미확인\(0건 아님\): 포항시\(ReadTimeout\), [^\n]*시군5\(ConnectTimeout\) 외 3곳\n/);
+  assert.doesNotMatch(tm, /시군6\(/);
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.doesNotMatch((await call('kr_official', { section: 'local' }, opts)).text, /ConnectTimeout\) 외|\(일부\) 외/);
   // 상세 페이지를 읽은 공고: 전체 제목·본문 앞부분·첨부 파일 이름, 대조 낱말은 전체 제목에서(10-31 울주 68156)
   doc.items.push(it('local:울주군:68156', { no: '울산광역시 울주군 공고 제2026-2760호', title: '건설공사 안전점검 수행기관 지정 공고[온산 고려아연(주), #2ASU O...',
     detail: { title: '건설공사 안전점검 수행기관 지정 공고[온산 고려아연(주), #2ASU O2 COMPRESSOR ROOM 토건공사]',
