@@ -3528,6 +3528,8 @@ export async function krStats(ctx, args) {
       if ((s.signals ?? []).length) out.push(`   신호: ${s.signals.map((x) => x.text).join(' / ')}`);
       out.push(`   관련 출입처: ${(s.beats ?? []).join('·')} · 원표: ${s.source}${s.officialName ? ` 「${s.officialName}」` : ''}`);
     }
+    // 12-13: 머리줄은 '14개 계열'인데 limit 개만 보이고 끝나면 나머지가 없는 줄로 읽힌다
+    if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}개 계열(limit을 늘리거나 company로 좁히기)`);
     if (!rows.length) out.push('없음');
   };
   if (!section || section === 'price') showSeries('price', '물가지수 · 한국은행 ECOS 품목별(생산자·수출·수입물가)');
