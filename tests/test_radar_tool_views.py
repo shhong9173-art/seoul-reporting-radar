@@ -420,6 +420,25 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class IndustryHuntIds(unittest.TestCase):
+    def test_same_title_tenders_get_own_ids_others_keep_theirs(self):
+        # 12-12 radar_clues: 같은 제목의 화천군 공고 두 건이 한 단서 id로 떴다
+        lead = lambda no: {"source": "나라장터 공공조달", "headline": "접경지역 복합공동체 마을 조성사업 한전선로 세대 인입공사",
+                           "fact": "조달청 공개 입찰공고 · 강원특별자치도 화천군 · 낙찰·계약·당사자 공급업체 미확인",
+                           "url": f"https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo={no}&bidPbancOrd=000",
+                           "verification": f"원문 공고번호 {no} 확인 후 낙찰자·계약·공급사·기보도 대조"}
+        other = dict(lead("R26BK01897752"), headline="원전사업처 휴게공간 바닥 타일 설치공사")
+        data = {"leads": [lead("R26BK01890275"), lead("R26BK01897221"), other]}
+        rows = v.from_industry_hunt_ids(data)
+        self.assertEqual(len({r["id"] for r in rows}), 3)
+        self.assertEqual(rows[2]["id"], v.from_industry_hunt(data)[2]["id"])   # 겹치지 않는 줄은 id 그대로(처음 본 날 유지)
+        self.assertEqual(rows[0]["id"], v.from_industry_hunt_ids(data)[0]["id"])  # 실행마다 같은 id
+        with tempfile.TemporaryDirectory() as d:
+            write(d, "digests/industry_official_hunt_latest.json", data)
+            built = v.build_clues(Path(d), NOW)
+            self.assertEqual(len({r["id"] for r in built["items"]}), built["count"])
+
+
 class Hs6Monthly(unittest.TestCase):
     def series(self, last_export, last_import=1e6):
         mon = {}

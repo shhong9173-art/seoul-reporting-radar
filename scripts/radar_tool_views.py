@@ -289,6 +289,22 @@ def from_nhtsa(data):
     return out
 
 
+def from_industry_hunt_ids(data):
+    """같은 제목·같은 수요기관의 서로 다른 나라장터 공고는 단서 id가 같았다 — 겹친 줄만 원문 주소로 갈라 준다.
+
+    12-12 운영 radar_clues: 화천군 「접경지역 복합공동체 마을 조성사업 한전선로 세대 인입공사」 두 공고(R26BK01890275·R26BK01897221)가
+    한 id(35308ae7267b8ddc)로 떴다 — 킬·보류 기록(candidate_feedback)이 두 공고에 함께 걸린다. 겹치지 않는 줄의 id는 그대로 둔다.
+    """
+    rows = from_industry_hunt(data)
+    count = {}
+    for r in rows:
+        count[r["id"]] = count.get(r["id"], 0) + 1
+    for r in rows:
+        if count[r["id"]] > 1 and r.get("url"):
+            r["id"] = clue_id(r["id"], r["url"])
+    return rows
+
+
 def from_crossborder(data):
     out = []
     for x in (data or {}).get("items", []) or []:
@@ -486,7 +502,7 @@ ADAPTERS = (
     ("digests/dart_beat_monitor_latest.json", from_dart_beat),
     ("digests/latest.json", from_morning),
     ("digests/recent_contracts_latest.json", from_contracts),
-    ("digests/industry_official_hunt_latest.json", from_industry_hunt),
+    ("digests/industry_official_hunt_latest.json", from_industry_hunt_ids),
     ("digests/nhtsa_official_latest.json", from_nhtsa),
     ("digests/crossborder_source_gap_latest.json", from_crossborder),
     ("digests/patent_reporting_triage_latest.json", from_patents),
