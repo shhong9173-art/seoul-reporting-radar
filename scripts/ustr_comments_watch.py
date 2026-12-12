@@ -48,14 +48,17 @@ UA = "Mozilla/5.0 (seoul-reporting-radar)"
 # 첨부 내려받기(downloads.regulations.gov)는 위 UA에 HTTP 403을 준다(11-15 첫 운영 실행: 302건 중 239건을 못 받고 '스캔본'으로 잘못 셌다 — probe 257).
 # 같은 이름을 밝힌 다른 꼴의 UA는 받는다. 403이면 다음 꼴로 한 번 더 받는다. 브라우저인 척하지 않는다.
 DOWNLOAD_UAS = ("Mozilla/5.0 (compatible; seoul-reporting-radar/1.0; newsroom research)", "Mozilla/5.0 (seoul-reporting-radar probe)")
-VERSION = 2           # 읽기 방식이 바뀌면 올린다 — 앞서 읽은 목록을 버리고 한 번 다시 읽는다
+VERSION = 3           # 읽기 방식이 바뀌면 올린다 — 앞서 읽은 목록을 버리고 한 번 다시 읽는다(처음 본 때는 지킨다). 3: 12-12 식품 정제·농약 잔류 낱말
 FR_API = "https://www.federalregister.gov/api/v1/documents.json"
 
 KOREA = re.compile(r"(?<![Nn]orth )\bKorea(?:n|ns|'s|’s)?\b|\bKORUS\b|\bROK\b")
 SECTORS = {
     "자동차": re.compile(r"automo|motor vehicle|\bvehicles?\b|\bcars?\b|\bEVs?\b|fuel econom|\btires?\b|light trucks?", re.I),
     "철강·비철": re.compile(r"\bsteel|\biron\b|alumin|\bzinc\b|\bcopper\b|critical minerals?", re.I),
-    "화학·정유": re.compile(r"chemical|petrochem|refiner|refined|epoxy|\bresins?\b|polymer|ethylene|K-REACH|lubricant|ethanol|biofuel|\brubber\b", re.I),
+    # 12-12: 옥수수 정제(Corn Refiners Association — corn refining (wet milling))·정제 설탕·기름(refined sugars and oils)·농약 잔류(chemical
+    # residues — USA Rice)는 식품 이야기다. 정유는 refiner·refinery·refining과 정제 석유·연료(refined petroleum·products·fuel)만.
+    "화학·정유": re.compile(r"chemical(?!\s+residues?)|petrochem|(?<!corn )(?<!sugar )refin(?:ers?|ery|eries|ing)\b"
+                         r"|refined (?:petroleum|oil products|products|fuels?)\b|epoxy|\bresins?\b|polymer|ethylene|K-REACH|lubricant|ethanol|biofuel|\brubber\b", re.I),
     "전력기기·에너지": re.compile(r"transformer|electrical equipment|\bcables?\b|\bsolar\b|batter|hydrogen|\bnuclear\b|\bLNG\b|electricity (?:price|rate|tariff|subsid)|power grid", re.I),
 }
 # 출입처 영문 이름(us_comments_watch와 같은 목록) — 계열사 꼬리(International·Future M·Energy Solution)는 출입처가 아니다
@@ -208,7 +211,10 @@ def collect(key, *, now, previous=None, get=None, sleep=time.sleep, budget=None,
         if not (body.get("meta") or {}).get("hasNextPage"):
             break
         page += 1
-    items = {x["id"]: x for x in (prev.get("items") or []) if isinstance(x, dict) and x.get("id")} if same else {}
+    prev_items = {x["id"]: x for x in (prev.get("items") or []) if isinstance(x, dict) and x.get("id")}
+    items = dict(prev_items) if same else {}
+    # 읽기 방식이 바뀌어 다시 읽은 의견서는 처음 본 때를 지킨다 — 다시 읽었다고 '새 항목'으로 radar_today에 올리지 않는다
+    first_seen = {k: x.get("firstSeen") for k, x in prev_items.items() if x.get("firstSeen")}
     # 기준선: 감시 시작일보다 사흘 넘게 먼저 게시된 의견서(첫 읽기가 여러 실행에 걸쳐도 같은 기준)
     cutoff = (dt.datetime.fromisoformat(started) - dt.timedelta(days=BASELINE_DAYS)).strftime("%Y-%m-%d")
     read = waiting = 0
@@ -256,7 +262,7 @@ def collect(key, *, now, previous=None, get=None, sleep=time.sleep, budget=None,
             "id": f"ustr:{cid}", "commentId": cid, "tier": "B", "submitter": uc.submitter_of(a.get("title")) or str(a.get("title") or "")[:120],
             "docketId": did, "postedDate": posted, "url": f"https://www.regulations.gov/comment/{cid}", "korea": found["korea"], "pages": pages,
             "sectors": sectors, "companies": names, "excerpts": [h["excerpt"][:620] for h in found["hits"][:3]], "passages": len(found["hits"]),
-            "firstSeen": stamp, "baseline": posted < cutoff,
+            "firstSeen": first_seen.get(f"ustr:{cid}") or stamp, "baseline": posted < cutoff,
         }
     # 도켓 제목(새 도켓만)
     for x in items.values():
