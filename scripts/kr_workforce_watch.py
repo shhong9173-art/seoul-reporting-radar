@@ -49,7 +49,10 @@ SERVICE = re.compile(r"서비스|쎈터|센터(?!\w*건설)|대리점|판매|전
 PROJECT_END = re.compile(r"^(.*?(?:프로젝트|PJT))|^(.*?(?:건설공사|사업(?![소장])))", re.I)
 MAINT = re.compile(r"보수|개선|교체|정비|유지|철거|해체|청소|도장|단가|보강|이설|수리|점검|관리|용역|방수|조경|석면|폐기물|경비|미화|급식")
 CONSTRUCTION = re.compile(r"공사|설치|PJT|프로젝트|건설|구축|현장|신축|신설|증설", re.I)
-SPLIT = re.compile(r"/|-?\s*\((?:일용|상용)\)\s*")
+# 12-12 운영: '미주설비(주)-일용 현대제철 당진제철소 LNG자가발전 사업 / HVAC공사'처럼 괄호 없이 '-일용 '으로 붙인 시공사 이름이
+# 공사 이름에 남아 시공사마다 다른 공사로 갈렸다 — '-일용 '·'-상용 '도 나눈다
+SPLIT = re.compile(r"/|-?\s*\((?:일용|상용)\)\s*|-\s*(?:일용|상용)\s+")
+LEGACY_PREFIX = re.compile(r"-\s*(?:일용|상용)\s+")
 
 
 # 공공데이터포털 게이트웨이 코드 중 일시 오류: 04 HTTP_ERROR, 05 SERVICE_TIMEOUT_ERROR. 키·권한·한도(20·22·30 등)는 다시 부르지 않는다.
@@ -203,6 +206,13 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
     sites = {s["id"]: s for s in prev.get("sites") or [] if isinstance(s, dict) and s.get("id")}
     seen_projects = set(prev.get("projectSeen") or [])
     projects = {p["id"]: p for p in prev.get("projects") or [] if isinstance(p, dict) and p.get("id")}
+    # 위 SPLIT 고침 전에 '시공사(주)-일용 …' 이름 그대로 저장한 공사: 고친 이름의 열쇠로 찾아 같은 공사에 붙인다(새 공사로 다시 알리지 않게)
+    legacy = {}
+    for p in projects.values():
+        if LEGACY_PREFIX.search(str(p.get("title") or "")):
+            fixed = re.sub(r"\s+", " ", LEGACY_PREFIX.split(str(p["title"]), maxsplit=1)[-1]).strip(" ,-·_")
+            if fixed:
+                legacy.setdefault(f"{p['company']}:{norm(fixed).lower()}:{str(p.get('region') or '')[:2]}", p["id"])
     keep_from = (now - dt.timedelta(days=KEEP_EVENTS_DAYS)).isoformat()
     events = [e for e in prev.get("events") or [] if isinstance(e, dict) and e.get("detectedAt", "") >= keep_from]
     known_events = {e["id"] for e in events}
@@ -274,6 +284,7 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                             if not title:
                                 continue
                             key = f"{comp['company']}:{norm(title).lower()}:{region[:2]}"
+                            key = legacy.get(key, key)
                             if key in projects:  # 이미 아는 공사에 시공사·공종 현장이 하나 더
                                 pr = projects[key]
                                 pr["sites"] = pr.get("sites", 1) + 1

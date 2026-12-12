@@ -1643,7 +1643,7 @@ test('kr_official workforce: member counts ranked by monthly drop with year-ago,
   assert.ok(r.text.indexOf('포항1공장 · 가입자') < r.text.indexOf('AutoLand화성 · 가입자'));
   assert.match(r.text, /현대제철 순천공장 · 가입자 310명 \(지난달 미수집\)/);
   assert.match(r.text, /새로 잡힌 1건 · 첫 조회 기준선 2건\(투자 낱말 1\)/);
-  assert.match(r.text, /A · 현대제철 · 「현대제철 당진 전기로 신설공사」 · 현장 1곳 · 2026-09 자료 · 첫 현장 적용 20260905 · 가입자 41명/);
+  assert.match(r.text, /A · 현대제철 · 「현대제철 당진 전기로 신설공사」 · 현장 1곳 · 2026-09 자료 · 첫 현장 적용 2026-09-05 · 가입자 41명/);
   assert.match(r.text, /\[기준선\] A · 기아 · 「기아 오토랜드 화성 PBV 2공장 신축공사」 · 현장 7곳/);
   assert.doesNotMatch(r.text, /기아 화성 전기공사/);
   const kia = await call('kr_official', { section: 'workforce', company: '기아' }, opts);
