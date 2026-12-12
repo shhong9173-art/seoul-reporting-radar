@@ -2116,6 +2116,10 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
     }
     if (flagged.length > cap) out.push(`   · … 외 ${flagged.length - cap}곳(company로 좁히기)`);
   }
+  // 12-12 운영: 2023년 조지아 대기 허가 같은 [기준선] 줄이 위에 서고 항만청 현대제철 [신규] 안건이 그 사이에 끼었다 —
+  // 신규 → 그 밖 → 기준선 차례로(같은 무리 안은 저장 순서 그대로)
+  const rank = (x) => (newIds.has(x.id) ? 0 : x.baseline ? 2 : 1);
+  rows.sort((a, b) => rank(a) - rank(b));
   for (const x of rows.slice(0, limit)) {
     const where = [x.county ? `${x.county} County` : '', x.address ?? ''].filter(Boolean).join(' · ');
     out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.state} · ${x.company} · ${x.facility}${where ? `(${where})` : ''} · ${x.noticeType ?? '공고'}`
