@@ -3151,10 +3151,12 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(bf.text, /\[부처 보도자료\(정책브리핑 목록: 기후부·국토부·관세청·조달청·노동부\) · 제목에 출입처 이름·업종 낱말 · 최근 60일\] 2건/);
   assert.match(bf.text, /\[신규\] 2026-10-24 · 국토교통부\n   제목: 기아 등 5개사 12개 차종 3만 2천여 대 자발적 시정조치\(리콜\) · 출입처 이름: 기아/);
   const g2 = await call('kr_signals', { section: 'g2b' }, opts);
-  assert.match(g2.text, /\[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 60일 · 금액 큰 순\] 3건/);
+  assert.match(g2.text, /\[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 60일 · 금액 큰 순 · 다른 법인 의심 줄은 맨 뒤\] 3건/);
+  // 12-12: 이름만 같은 다른 법인(영풍 408-81-…, 31억)은 금액이 커도 출입처 낙찰(엘에스전선 20.7억) 뒤로
+  { const aw = g2.text.split('[나라장터 낙찰')[1].split('[나라장터 계약')[0]; assert.ok(aw.indexOf('엘에스전선') < aw.indexOf('주식회사 영풍'), aw); }
   assert.match(g2.text, /2026-10-24 · 공사 · 주식회사 영풍 · 3,100,000,000원\(약 31억원\) · 낙찰률 90\.506% · ⚠ 사업자번호 408-81-09918가 출입처 영풍 본사 번호와 다름/);
   assert.match(g2.text, /\[신규\] 2026-10-24 · 물품 · 엘에스전선 주식회사 · 큰 낙찰 · 2,073,720,000원\(약 20\.7억원\) · 낙찰률 87\.745%\n   공고: 「다목적 방사광가속기/);
-  assert.match(g2.text, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순\] 4건/);
+  assert.match(g2.text, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순 · 다른 법인 의심 줄은 맨 뒤\] 4건/);
   assert.match(g2.text, /\[신규\] 2026-10-24 · 물품 · 현대제철 주식회사 · 큰 계약 · 52,300,000,000원\(약 523억원\) · 제한경쟁 · 단가계약\(금액은 한도·추정일 수 있음\)\n   계약: 「철근 단가계약\(2026년 하반기\)」 · 수요기관 조달청/);
   assert.match(g2.text, /2025-05-02 · 공사 · 효성중공업 주식회사·\(주\) 대한전기\(공동계약 2곳\) · 큰 계약 · 금회 3,100,000,000원\(약 31억원\)·총 9,800,000,000원\(약 98억원\) · 제한경쟁 · 금액 바뀜 2,500,000,000원\(약 25억원\)→3,100,000,000원\(약 31억원\)/);
   const pv = await call('kr_signals', { section: 'province' }, opts);
@@ -5810,7 +5812,7 @@ test('나라장터 계약 표시(12-01 운영): 계약번호만 다른 같은 �
   const ks = { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '나라장터 계약', status: 'ok' }], g2bContracts, npsVotes: [], decisions: [], prices: [], events: [] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
   const k = (await call('kr_signals', { section: 'g2b' }, opts)).text;
-  assert.match(k, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순\] 3건\(계약번호만 다른 같은 줄 1건 합침\)/);
+  assert.match(k, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순 · 다른 법인 의심 줄은 맨 뒤\] 3건\(계약번호만 다른 같은 줄 1건 합침\)/);
   assert.equal((k.match(/DCS 부품 개량 공사/g) ?? []).length, 1);
   assert.match(k, new RegExp(`같은 업체·계약명·금액 줄이 계약번호만 달리 2건\\(R26TE20431170 계약일 ${day(0)} · R26TE20390721 계약일 칸 비어 있음\\) — 재등록·정정일 수 있음`));
   assert.match(k, new RegExp(`계약번호 R26TE20423387[^\\n]* · 등록 ${day(-1)}\\(계약일보다 126일 늦게 — 계약 자체는 새 일이 아닐 수 있음\\)`));
