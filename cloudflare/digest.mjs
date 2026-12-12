@@ -333,7 +333,16 @@ export function insolvencyLine(e) {
 // 부처 보도자료 제목의 사건 낱말(12-06) — 기사 제목은 부처 이름보다 이 낱말을 쓴다
 // 미국 관보 결정문 목차의 흔치 않은 보조금 쟁점(11-27 경쟁지 [단독] '애들 보육비가 철강 보조금?…포스코·현대제철 직장어린이집까지 겨눈 美')
 const TRADE_SUBSIDY_ALT = ['보조금', '상계관세', '어린이집', '직장', '지원'];
-const frCheck = (h) => (h?.terms?.includes('보조금') ? { ...h, alts: { ...h.alts, 보조금: TRADE_SUBSIDY_ALT } } : h);
+// 상계관세만 다룬 미국 고시(제목에 Countervailing만)는 제목에 '덤핑'만 있고 미국·상계 표시가 없는 기사를 다른 건으로 본다(12-12 운영: 미국 열연
+// 상계관세 2024년분 예비(포스코 1.10%·현대제철 0.66%)가 국내 무역위 열연 반덤핑 기사 「파는 포스코 사는 동국씨엠…열연강판 반덤핑 셈법 갈렸다」로
+// '관련 보도 있음'이 됐다). 예외 낱말이 같이 있으면(「美, 포스코 열연 반덤핑·상계관세…」) 같은 건일 수 있어 그대로 센다
+export const US_CVD_UNLIKE = { 덤핑: ['美', '미국', '상무부', '상계', '보조금'] };
+const cvdOnly = (title) => /countervailing/i.test(String(title ?? '')) && !/anti-?dumping|less[- ]than[- ]fair/i.test(String(title ?? ''));
+const frCheck = (h, title = '') => {
+  if (!h) return h;
+  const out = h.terms?.includes('보조금') ? { ...h, alts: { ...h.alts, 보조금: TRADE_SUBSIDY_ALT } } : h;
+  return cvdOnly(title) ? { ...out, unlike: { ...(out.unlike ?? {}), ...US_CVD_UNLIKE } } : out;
+};
 // 미국 관보 232조·해외 무역구제 목록 줄의 보도 대조(12-06): 품목 낱말이 사업보고서에 가장 많이 나온 출입처 + 품목(필수어) + '관세'(반덤핑·상계관세 포함)
 export const us232Check = (lp) => {
   const p = (lp?.products ?? []).map((x) => ({ label: x.label, top: (x.companies ?? []).filter((c) => c.status === 'found').sort((a, b) => b.hits - a.hits)[0] }))
@@ -1459,7 +1468,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       // 보도 대조는 품목 낱말까지(11-05 강관 최종이 '현대제철 관세' 일반 기사로 '관련 보도 있음'이 됐다) — 품목이 없는 기사는 약한 근거로만 남는다
       // 12-08: 같은 고시의 다른 한국 업체(rateTable.peers — 일진제강 등) 이름으로 쓴 기사도 같은 판정의 보도로 잡는다(aka)
       check: frCheck(hint(who[0], ['관세', changed.length ? (x.rateTable?.kind === '상계관세' ? '상계관세' : '반덤핑') : odd.length ? '보조금' : '판정'], [], productKo(x.title)?.words ?? [], [], productKo(x.title)?.words ?? [],
-        x.rateTable?.peers ?? [])) });
+        x.rateTable?.peers ?? []), x.title) });
   }
 
   const lit = docs['us-litigation'];
