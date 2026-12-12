@@ -1673,7 +1673,9 @@ export async function krFuel(ctx, args) {
     if (v.compare) out.push(`   비교: 같은 모델명 이전 행 1회 충전 ${v.compare.previousRanges.join('/')}km`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
-  if (!rows.length) out.push('\n새 신고 없음(첫 실행은 기준선, 조회 실패·활용신청 전이면 미확인).');
+  // 12-12: '새 신고 0건'이 출입처가 안 낸 건지 원천 목록이 멈춘 건지 — 목록 전체에서 가장 늦은 등록일을 밝힌다
+  if (c.status === 'ok' && c.latestRegistered) out.push(`\n${rows.length ? '' : '새 신고 없음 · '}원천 목록 전체에서 가장 늦은 등록일 ${c.latestRegistered}`);
+  else if (!rows.length) out.push('\n새 신고 없음(첫 실행은 기준선, 조회 실패·활용신청 전이면 미확인).');
   out.push('\n다음: 연비 신고는 출시 확정이 아니다 — 출시 시점·가격·사양은 회사 확인. 새 모델명은 news_check로 보도 대조.');
   if (!kind) out.push(...freeRepairSection(doc, q, limit, args.show_all === true || args.show_all === 'true', ctx));
   return textResult(out.join('\n'));

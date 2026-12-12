@@ -7212,6 +7212,16 @@ test('kr_fuel: a new model name is A, an EV range change B, other rows C; unset 
   assert.match((await call('kr_fuel', {}, opts)).text, /미확인\(0건 아님\): 공공데이터포털 활용신청 필요/);
 });
 
+test('kr_fuel (12-12): with no new filing the screen says the latest registration date in the whole list, so a stalled source is visible', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'kr_fuel/v1', generatedAt: '2026-10-26T06:10:00+09:00', status: 'complete', dataset: 'https://www.data.go.kr/data/15139827/openapi.do', vehicles: [], rules: [],
+    checks: [{ source: '에너지공단 자동차 표시연비(공공데이터포털 15139827)', status: 'ok', rows: 3732, beatRows: 1884, latestRegistered: '2026-07-14' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('kr_fuel', {}, opts)).text;
+  assert.match(t, /새 신고 없음 · 원천 목록 전체에서 가장 늦은 등록일 2026-07-14/);
+  assert.doesNotMatch(t, /첫 실행은 기준선, 조회 실패/);
+});
+
 test('free repair press words: Benz class letters become E클래스 and the alert quick check searches the brand name (12-07 E 200 AV)', async () => {
   const opts = PRIVATE({ NAVER_CLIENT_ID: 'i', NAVER_CLIENT_SECRET: 's' });
   const env = opts.env;
