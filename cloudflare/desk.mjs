@@ -221,8 +221,12 @@ export async function scoopDesk(ctx, args) {
   // 참고 등급(C)은 강한 유형이 아니면 후보로 올리지 않는다(등급은 그대로 — 여기서만 접는다)
   const isMinor = (r) => r.type.strength === 'normal' && r.x.tier === 'C' && !r.x.prior && !sentOld(r);
   const minor = open.filter(isMinor);
+  // 12-12: 즉시 알림 검토가 '이미 기사 있음'으로 뺀 항목(x.alertSkip)은 자동 대조가 '미보도 후보'여도 같은 유형 안에서 맨 뒤로 — 12-12 운영: 14일 화면
+  // '실적 있는 유형' 맨 위가 한화솔루션 영업양수·DL케미칼 채무보증(줄 끝 〔알림 검토 12-12: 이미 기사 있어 안 보냄〕)이라 진짜 미보도 후보가 아래로 밀렸다.
+  // 숨기지 않는다(알림 검토도 자동이라 틀릴 수 있음) — 줄 끝 표시는 그대로
+  const skipLater = (r) => Number(Boolean(r.x.alertSkip));
   const main = open.filter((r) => r.type.strength !== 'weak' && !r.x.prior && !isMinor(r) && !sentOld(r))
-    .sort((a, b) => RANK[a.type.strength] - RANK[b.type.strength] || Number(oldCase(a)) - Number(oldCase(b))
+    .sort((a, b) => RANK[a.type.strength] - RANK[b.type.strength] || skipLater(a) - skipLater(b) || Number(oldCase(a)) - Number(oldCase(b))
       || (a.x.tier < b.x.tier ? -1 : a.x.tier > b.x.tier ? 1 : 0) || String(b.x.date ?? '').localeCompare(String(a.x.date ?? '')));
   // 같은 날 같은 감시·회사·종류는 두 줄까지만(같은 회의록·같은 사업장 반복)
   const seen = new Map();
