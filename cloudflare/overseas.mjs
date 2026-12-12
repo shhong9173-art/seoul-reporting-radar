@@ -1850,6 +1850,8 @@ export function freeRepairSection(doc, q, limit, showAll, ctx) {
       if (x.company && us) out.push(`   ${us}`);
       const tsb = usTsbLine(x.usTsb);
       if (x.company && tsb) out.push(`   ${tsb}`);
+      const inv = usInvLine(x.usInv);
+      if (x.company && inv) out.push(`   ${inv}`);
     } else if (x.company) out.push(`   상세 ${x.detail === 'failed' ? `못 읽음(${x.detailError ?? '실패'}) — 대수·내용 미확인` : x.detail === 'pending' ? '읽기 대기(다음 실행)' : '안 읽음'}`);
     out.push(`   원문: ${x.url} (상세 주소가 따로 없다 — 게시판에서 글 번호·제목으로 찾는다)`);
   }
@@ -1857,6 +1859,13 @@ export function freeRepairSection(doc, q, limit, showAll, ctx) {
   if (!rows.length) out.push('해당 글 없음(조회 실패면 미확인).');
   out.push('다음: 무상수리는 리콜이 아니다 — 같은 결함의 해외 조치(us_recalls의 제조사 통신·리콜)와 시점·대상 차이, 원인·국내 조치 경위는 회사 확인. news_check는 차종+무상수리로.');
   return out;
+}
+
+// 12-12: 같은 차종·연식·부품 낱말의 미국 결함조사(NHTSA ODI — us_recalls 저장소 120일). 조사 개시는 결함 확정이 아니고 종결은 결함 없음 판정이 아니다.
+export function usInvLine(list) {
+  if (!(list ?? []).length) return '';
+  return `미국 결함조사 대조(자동 · 같은 차종·연식·부품 낱말 — 조사는 결함 확정 아님, 같은 결함인지 미확인)\n     `
+    + list.map((m) => `${m.key} ${m.type} ${m.kind} · 개시 ${m.opened || '?'}${tsbDays(m.leadDays)}${m.closed ? ` · 종결 ${m.closed}` : ''} · ${(m.models ?? []).join('·')} · 맞은 낱말 ${(m.parts ?? []).join('·')} · 「${clipText(m.subject ?? '', 120)}」 ${m.url}`).join('\n     ');
 }
 
 // 12-07: 현대차 미국 차종 목록·아이오닉5·팰리세이드·싼타페 페이지 가격 줄이 12-04에 모두 +$100씩 바뀌었다 — 페이지 안 가격 줄이 둘 이상이고

@@ -239,13 +239,17 @@ class Build(unittest.TestCase):
         post = ("4890", "[현대] 팰리세이드 - ABS 모듈 관련 무상수리", "2026-10-29")
         tsb = {"campaign": "WTY900", "doc": "26-BR-001H", "kindName": "보증 연장", "mfrDate": "2026-07-01", "models": [{"model": "PALISADE", "years": ["2022"]}],
                "components": ["SERVICE BRAKES"], "summary": "Warranty extension for the ABS module.", "url": "https://static.nhtsa.gov/odi/tsbs/2026/MC-9.pdf"}
-        doc, _ = k.build(None, NOW, self.KEYS, get=api(BASE), session=PalisadeBoard([post]), sleep=lambda s: None, us_get=nhtsa, tsbs=[tsb])
+        # 12-12: 미국 결함조사(us-recalls 저장소 investigations)도 같은 차종·연식·부품 낱말로 붙는다
+        inv = {"action": "PE26050", "type": "예비조사(PE)", "kind": "조사 개시", "opened": "2026-08-01", "models": "HYUNDAI PALISADE 2021~2022",
+               "component": "SERVICE BRAKES, HYDRAULIC:ANTILOCK", "subject": "ABS module fire", "summary": "", "url": "https://www.nhtsa.gov/recalls?nhtsaId=PE26050"}
+        doc, _ = k.build(None, NOW, self.KEYS, get=api(BASE), session=PalisadeBoard([post]), sleep=lambda s: None, us_get=nhtsa, tsbs=[tsb], invs=[inv])
         x = next(i for i in doc["freeRepair"]["items"] if i["no"] == "4890")
         self.assertEqual(len(urls), 3)       # 2021·2022·2023년형
         self.assertEqual((x["tier"], x["us"]["matches"][0]["campaign"]), ("A", "25V900000"))
         self.assertIn("국내 공지보다 328일 앞", x["why"])
         self.assertEqual(doc["checks"][1]["us"]["linked"], 1)
         self.assertEqual((doc["checks"][1]["us"]["tsbLinked"], x["usTsb"][0]["key"]), (1, "WTY900"))
+        self.assertEqual((doc["checks"][1]["us"]["invLinked"], x["usInv"][0]["key"], x["usInv"][0]["models"]), (1, "PE26050", ["PALISADE 2021~2022"]))
 
 
 if __name__ == "__main__":

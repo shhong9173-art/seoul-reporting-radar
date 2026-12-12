@@ -5589,6 +5589,23 @@ test('해외 법인 경영진 — 본사 보도자료 RSS(12-11): 한국 언급�
   assert.match((await call('radar_today', {}, opts)).text, /본사 인사 보도자료|가상 본사 프레스클럽 보도자료\(2026-12-09\)/);
 });
 
+// 12-12 운영: 4902 혼다 스타터 모터 무상수리와 NHTSA EA26007(재시동 안 됨 공학분석)이 따로 놀았다 — 무상수리 줄에 결함조사 대조를 붙인다
+test('kr_fuel 무상수리(12-12): 같은 차종·연식·부품 낱말의 미국 결함조사(ODI)를 공지 아래에 붙임', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'kr_fuel/v1', generatedAt: '2026-12-12T20:01:00+09:00', fuelAt: '2026-12-12T20:01:00+09:00', status: 'complete', vehicles: [], rules: [],
+    checks: [{ source: '에너지공단 자동차 표시연비(공공데이터포털 15139827)', status: 'ok', rows: 1, beatRows: 1 },
+      { source: '자동차리콜센터 무상점검·수리 게시판', status: 'ok', returned: 5, pages: 1, total: 4212, newPosts: 0, newBeat: 0 }],
+    freeRepair: { checkedAt: '2026-12-12T20:01:00+09:00', total: 4212, rules: [], items: [{ id: 'grts:4902', no: '4902', title: '[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리',
+      date: '2026-12-01', company: '혼다코리아', detail: 'ok', maker: '기아 주식회사', model: 'ODYSSEY, PILOT', units: 258, produced: '2017-06-24 ~ 2026-02-19',
+      reason: '재시동이 되지 않을 수 있음', tier: 'B', why: '출입처 브랜드 무상수리 공지', url: 'https://www.car.go.kr/ri/grts/list.do#4902', us: { status: 'no-model' },
+      usInv: [{ key: 'EA26007', type: '공학분석(EA, 격상 단계)', kind: '조사 개시', opened: '2026-11-13', closed: '', models: ['ODYSSEY 2024~2026', 'PILOT 2024~2026'],
+        parts: ['스타터'], subject: 'No Restart After Auto Start/Stop Engages', url: 'https://www.nhtsa.gov/recalls?nhtsaId=EA26007', leadDays: 18 }] }] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const text = (await call('kr_fuel', {}, opts)).text;
+  assert.match(text, /미국 결함조사 대조\(자동 · 같은 차종·연식·부품 낱말 — 조사는 결함 확정 아님, 같은 결함인지 미확인\)\n {5}EA26007 공학분석\(EA, 격상 단계\) 조사 개시 · 개시 2026-11-13\(국내 공지보다 18일 앞\) · ODYSSEY 2024~2026·PILOT 2024~2026 · 맞은 낱말 스타터 · 「No Restart After Auto Start\/Stop Engages」 https:\/\/www\.nhtsa\.gov\/recalls\?nhtsaId=EA26007/);
+  assert.ok(text.indexOf('미국 결함조사 대조') < text.indexOf('원문: https://www.car.go.kr/ri/grts/list.do#4902'));
+});
+
 test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕시코 환경부 주간 관보 — 신청인 칸 포스코 A·결정 B·사업 설명 언급 C 숨김, 관보 번호·보도 대조 낱말', async () => {
   const opts = PRIVATE();
   const env = opts.env;

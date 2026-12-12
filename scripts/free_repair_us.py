@@ -348,6 +348,70 @@ def link_tsbs(items, tsbs):
     return hit
 
 
+
+# 12-12: 4902 혼다 ODYSSEY·PILOT 스타터 모터 무상수리(재시동 안 됨)와 같은 증상의 NHTSA 공학분석 EA26007(혼다 오토 스타트·스톱
+# 재시동 안 됨, PILOT·ODYSSEY 2024~2026, 부품 STARTER ASSEMBLY, 11-13 개시)이 us_recalls에만 있고 무상수리 줄에는 안 붙었다 — 리콜·통신만 맞췄다.
+# us-recalls 저장소의 결함조사(investigations, 최근 120일)도 같은 차종·연식·부품 낱말로 맞춘다. 조사는 결함 확정이 아니라 등급은 그대로.
+_INV_MODEL = re.compile(r"^(.+?)\s+(\d{4})(?:~(\d{4}))?$")
+
+
+def _inv_models(line):
+    """us_recall_watch.model_line 꼴 'HONDA PILOT 2024~2026, HYUNDAI ELANTRA 2016 외 2' → [(MAKE MODEL, 처음 해, 끝 해)]."""
+    out = []
+    for part in re.sub(r"\s외\s\d+$", "", str(line or "")).split(", "):
+        m = _INV_MODEL.match(part.strip())
+        if m:
+            out.append((m.group(1).upper(), int(m.group(2)), int(m.group(3) or m.group(2))))
+    return out
+
+
+def link_investigations(items, invs):
+    """미국 결함조사(us-recalls 저장소 investigations — 최근 120일 개시·종결)와 같은 차종·연식·부품 낱말.
+    공지 차명·제목에 나온 미국 차명은 전부 본다(us_models는 첫 차종 하나). 창에 있는 조사는 지금 규칙으로 다시 맞추고, 창에서 빠진 기록은 남긴다.
+    invs가 비면(저장소 조회 실패 등) 아무것도 바꾸지 않는다. 돌려줌: 맞은 공지 수."""
+    if not invs:
+        return sum(1 for x in items if x.get("usInv"))
+    hit = 0
+    for x in items:
+        if not (x.get("company") and x.get("detail") == "ok"):
+            continue
+        text = f"{x.get('model') or ''} {x.get('title') or ''}"
+        names = set()
+        for rx, make, base, hyb, ev in _MODELS:
+            if MAKER_OF.get(make) == x["company"] and rx.search(text):
+                names |= {f"{make} {n}" for n in (base, hyb, ev) if n}
+        parts = domestic_parts(x) if names else []
+        if not names or not parts:
+            x.pop("usInv", None)
+            continue
+        ys = [int(y) for y in re.findall(r"(20\d{2})[-.]\d{1,2}", str(x.get("produced") or ""))]
+        lo, hi = (min(ys), max(ys) + 1) if ys else (0, 9999)
+        keep = {m["key"]: m for m in x.get("usInv") or [] if isinstance(m, dict) and m.get("key")}
+        for v in invs:
+            key = v.get("action") or v.get("id")
+            keep.pop(key, None)
+            rows = [(n, a, b) for n, a, b in _inv_models(v.get("models")) if n in names and a <= hi and b >= lo]
+            if not key or not rows:
+                continue
+            hay = f"{v.get('component') or ''} {v.get('subject') or ''} {v.get('summary') or ''}"
+            got = [label for label, en, strong in parts if en.search(hay)]
+            if not any(strong for label, en, strong in parts if label in got):
+                continue
+            lead = None
+            try:
+                lead = (dt.date.fromisoformat(str(x.get("date"))[:10]) - dt.date.fromisoformat(str(v.get("opened"))[:10])).days
+            except ValueError:
+                pass
+            keep[key] = {"key": key, "type": v.get("type") or "", "kind": v.get("kind") or "", "opened": v.get("opened") or "", "closed": v.get("closed") or "",
+                         "models": [f"{n.split(' ', 1)[1]} {a}" + (f"~{b}" if b != a else "") for n, a, b in rows], "parts": got,
+                         "subject": str(v.get("subject") or "")[:160], "url": v.get("url") or "", "leadDays": lead}
+        if keep:
+            x["usInv"] = sorted(keep.values(), key=lambda m: (m.get("opened") or "9999", m["key"]))[:MAX_MATCHES]
+            hit += 1
+        else:
+            x.pop("usInv", None)
+    return hit
+
 # 넓은 부품 낱말: 같은 차종의 다른 결함 리콜에도 흔히 나온다(제동 계통·배선·변속기·조향) — 화면엔 보이되 이 낱말만 맞은 대조로는 A로 올리지 않는다
 # 11-27 '주행 보조'도 넓다(전방 충돌·차로 유지·적응형 크루즈를 한데 묶은 낱말)
 # 12-01: '12V 배터리'는 방전 증상 낱말이라 원인 부품이 달라도 겹친다 — 4895 아이오닉6 무선충전 유닛(WPC) 무상수리(12V 배터리 방전)가

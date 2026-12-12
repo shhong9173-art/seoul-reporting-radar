@@ -279,5 +279,44 @@ class Tsbs(unittest.TestCase):
         self.assertTrue(any(en.search(hay) for label, en, strong in u.domestic_parts(NewPartWords.ASSIST)))
 
 
+
+class Investigations(unittest.TestCase):
+    # 12-12 운영: 4902 혼다 ODYSSEY·PILOT 스타터 모터 무상수리(12-01)와 NHTSA 공학분석 EA26007(11-13 개시, 오토 스타트·스톱 재시동 안 됨)이
+    # us_recalls에만 따로 있었다 — 무상수리 줄에 결함조사도 붙인다(조사는 결함 확정이 아니라 등급은 그대로)
+    HONDA = item("4902", "[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리", "ODYSSEY, PILOT", "2017-06-24 ~ 2026-02-19",
+                 "스타터 내부 환기가 원활하지 않아 전기 저항이 증가하고 스타터 모터 출력이 저하되어 아이들 스탑(공회전 제한) 상태에서 "
+                 "브레이크 페달을 떼어도 차량 재시동이 되지 않을 수 있음이 확인됨에 따른 무상수리", date="2026-12-01", company="혼다코리아")
+    EA = {"id": "odi:EA26007", "action": "EA26007", "type": "공학분석(EA, 격상 단계)", "kind": "조사 개시", "opened": "2026-11-13", "closed": None,
+          "models": "HONDA ACCORD 2025, HONDA ODYSSEY 2024~2026, HONDA PASSPORT 2022~2026, HONDA PILOT 2024~2026, HYUNDAI ELANTRA 2016",
+          "component": "ELECTRICAL SYSTEM:STARTER ASSEMBLY", "subject": "No Restart After Auto Start/Stop Engages",
+          "summary": "The Office of Defects Investigation (ODI) has received 701 complaints regarding the Auto Start/Stop feature.",
+          "url": "https://www.nhtsa.gov/recalls?nhtsaId=EA26007"}
+
+    def test_same_model_year_and_part_investigation_is_linked(self):
+        x = dict(self.HONDA)
+        other_part = {**self.EA, "action": "PE26001", "component": "SEAT BELTS", "subject": "Seat belt warning", "summary": "Rear seat belt warning."}
+        other_year = {**self.EA, "action": "PE26002", "models": "HONDA PILOT 2010~2012"}
+        other_make = {**self.EA, "action": "PE26003", "models": "HYUNDAI ELANTRA 2016"}
+        self.assertEqual(u.link_investigations([x], [other_part, self.EA, other_year, other_make]), 1)
+        self.assertEqual([(m["key"], m["models"], m["parts"], m["leadDays"], m["kind"]) for m in x["usInv"]],
+                         [("EA26007", ["ODYSSEY 2024~2026", "PILOT 2024~2026"], ["스타터"], 18, "조사 개시")])
+        # 저장소가 비면(조회 실패) 기록은 그대로, 창에 있던 조사가 낱말로 안 맞게 되면 뺀다
+        self.assertEqual(u.link_investigations([x], []), 1)
+        self.assertEqual(u.link_investigations([x], [other_part]), 1)          # EA26007이 창에서 빠짐 — 맞은 기록은 남는다
+        self.assertEqual(x["usInv"][0]["key"], "EA26007")
+        self.assertEqual(u.link_investigations([x], [{**self.EA, "component": "SEAT BELTS", "subject": "Seat belt", "summary": ""}]), 0)
+        self.assertNotIn("usInv", x)
+        # 출입처 아닌 공지·미국 차명 없는 공지는 안 본다, 등급은 그대로
+        k8 = item("4874", "[기아] K8 HEV - 스타터 관련 무상수리", "K8(GL3) HEV", "2021-04-23 ~ 2024-08-12", "스타터 모터 출력 저하", company="기아")
+        self.assertEqual(u.link_investigations([k8, {**self.HONDA, "company": None}], [self.EA]), 0)
+        y = dict(self.HONDA)
+        u.link_investigations([y], [self.EA])
+        self.assertEqual(f.classify({**y, "units": 258})[0], f.classify({**self.HONDA, "units": 258})[0])
+
+    def test_model_line_parsing(self):
+        self.assertEqual(u._inv_models("BMW 228I 2014~2016, KIA EV6 2025 외 5"), [("BMW 228I", 2014, 2016), ("KIA EV6", 2025, 2025)])
+        self.assertEqual(u._inv_models(""), [])
+
+
 if __name__ == "__main__":
     unittest.main()
