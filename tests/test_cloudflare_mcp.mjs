@@ -864,6 +864,14 @@ test('dart tools require the private connection and a key, and search inside doc
   assert.match(f.text, /조회 실패\(0건 아님\)/);
 });
 
+test('HTML entities common in press releases (arrows, ×, °) decode to their characters', async () => {
+  // 12-12 운영: 산업부 11월 수출입동향 원문이 '1 위 1,216 (‘26.11 월 ) &rarr; 2 위 1,213'으로 남았다
+  const { decodeEntities, htmlToText } = await import('../cloudflare/common.mjs');
+  assert.equal(decodeEntities('45.0 &rarr; 46.5 &larr; &uarr;&darr; 3&times;4 25&deg;C &plusmn;1'), '45.0 → 46.5 ← ↑↓ 3×4 25°C ±1');
+  assert.equal(htmlToText('<p>1 위 1,216 &rarr; 2 위 1,213</p>'), '1 위 1,216 → 2 위 1,213');
+  assert.equal(decodeEntities('&unknownthing; &amp;'), '&unknownthing; &');   // 모르는 이름은 그대로
+});
+
 test('MS949 pages decode through the built-in CP949 table', async () => {
   const { decodeBytes } = await import('../cloudflare/common.mjs');
   const bytes = new Uint8Array([0x3c, 0x70, 0x3e, 0xb5, 0xbf, 0xb1, 0xb9, 0xbe, 0xbe, 0xbf, 0xa5, 0x20, 0x50, 0x42, 0x52, 0x3c, 0x2f, 0x70, 0x3e]);
