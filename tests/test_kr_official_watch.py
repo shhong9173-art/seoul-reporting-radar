@@ -167,6 +167,22 @@ class Factory(unittest.TestCase):
         doc = run(previous=first, posco=fewer, now=NOW + dt.timedelta(days=1))
         self.assertEqual(next(e for e in doc["events"] if e["kind"] == "등록 내용 변경")["tier"], "B")  # 빠지기만 함·업종 수
 
+    def test_product_qualifier_only_is_not_a_new_product_12_12(self):
+        # 12-12 운영: LG화학 당진 주생산품에 '(석유함량 70%미만)'만 붙은 것이 새 품목(A)으로 떴다
+        old = [fac("1", "(주)포스코 포항제철소", product="합성수지, 무기화학물질, 지방족/방향족 탄화수소 석유화학 중간제품")]
+        first = run(posco=old)
+        qual = [fac("1", "(주)포스코 포항제철소", product="합성수지, 무기화학물질, 지방족/방향족 탄화수소 석유화학 중간제품(석유함량 70%미만)")]
+        ch = next(e for e in run(previous=first, posco=qual, now=NOW + dt.timedelta(days=1))["events"] if e["kind"] == "등록 내용 변경")
+        self.assertEqual(ch["tier"], "B")
+        self.assertIn("(괄호 설명만 바뀜 방향족 탄화수소 석유화학 중간제품(석유함량 70%미만))", ch["text"])
+        self.assertNotIn("추가 ", ch["text"])
+        self.assertNotIn("빠짐 ", ch["text"])
+        # 괄호 설명과 함께 새 품목이 붙으면 그대로 A
+        both = [fac("1", "(주)포스코 포항제철소", product="합성수지, 무기화학물질, 지방족/방향족 탄화수소 석유화학 중간제품(석유함량 70%미만), 수소")]
+        ch = next(e for e in run(previous=first, posco=both, now=NOW + dt.timedelta(days=1))["events"] if e["kind"] == "등록 내용 변경")
+        self.assertEqual(ch["tier"], "A")
+        self.assertIn("추가 수소", ch["text"])
+
     def test_stored_events_without_tier_are_rejudged_and_related_companies_are_lower(self):
         prev = run()
         reorder = {"id": "fac:x:2026-10-29", "kind": "등록 내용 변경", "company": "LS일렉트릭", "factoryId": "fac:x", "detectedAt": "2026-10-29T08:10:00+09:00",
