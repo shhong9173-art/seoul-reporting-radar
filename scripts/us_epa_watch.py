@@ -143,7 +143,7 @@ def run(*, now, previous=None, get=None):
         kind, detail = classify(x, rows)
         items[vid] = {"id": vid, "company": MAKES[x["make"]], "make": x["make"], "year": x.get("year"), "model": x.get("model"),
                       "baseModel": x.get("baseModel") or x.get("model"), "atvType": x.get("atvType") or "", "vclass": x.get("VClass"),
-                      "drive": x.get("drive"), "trany": x.get("trany"), "evMotor": x.get("evMotor") or "", "range": num(x.get("range")),
+                      "drive": x.get("drive"), "trany": x.get("trany"), "evMotor": " ".join((x.get("evMotor") or "").split()), "range": num(x.get("range")),
                       "comb": num(x.get("comb08")), "created": created(x.get("createdOn")), "kind": kind, **({"compare": detail} if detail else {}),
                       "url": PAGE.format(year=x.get("year"), make=x.get("make"), base=(x.get("baseModel") or x.get("model") or "").replace(" ", "+")),
                       "firstSeen": stamp}
@@ -152,6 +152,8 @@ def run(*, now, previous=None, get=None):
                       key=lambda v: (v.get("created") or "", v["id"]), reverse=True)
     for v in vehicles:
         v["isNew"] = v["id"] not in prev_items
+        if v.get("evMotor"):  # 원파일 '160  kW PMSM'의 겹친 칸 — 저장분도 매번 고친다(12-12 화면)
+            v["evMotor"] = " ".join(v["evMotor"].split())
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "complete", "checks": [check, vpic_check], "vehicles": vehicles[:300], **vpic,
             "seenIds": sorted(seen | {x["id"] for x in rows}), "baselineSince": (previous or {}).get("baselineSince") or stamp,
             "rules": RULES, "confirmedScoops": 0}

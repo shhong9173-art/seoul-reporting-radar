@@ -101,6 +101,16 @@ class Epa(unittest.TestCase):
         third = w.run(now=NOW, previous=second, get=get)
         self.assertEqual([x["isNew"] for x in third["vpicModels"]], [False])
 
+    def test_motor_text_double_spaces_collapsed(self):
+        # 12-12 화면: 원파일 evMotor '160  kW PMSM'이 그대로 나와 '모터 160  kW PMSM'
+        first = go(BASE)
+        ev9 = dict(row(7, "Kia", "EV9 Long Range RWD", 2027, "EV", "305", base="EV9"), evMotor="160  kW PMSM")
+        doc = go(BASE + [ev9], previous=first)
+        self.assertEqual({v["id"]: v for v in doc["vehicles"]}["epa:7"]["evMotor"], "160 kW PMSM")
+        prev = dict(doc, vehicles=[dict(v, evMotor="74 and 165  kW PMSM (IPM)") for v in doc["vehicles"]])
+        again = go(BASE + [ev9], previous=prev)
+        self.assertEqual(again["vehicles"][0]["evMotor"], "74 and 165 kW PMSM (IPM)")
+
 
 if __name__ == "__main__":
     unittest.main()
