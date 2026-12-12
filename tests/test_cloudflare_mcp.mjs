@@ -1135,6 +1135,21 @@ test('page_changes shows before/after lines from the private page-watch feed', a
   assert.match(r.text, /현대차 미국 아이오닉6 N: Coming Spring 2027 · extremely limited availability/);
 });
 
+test('page price change (12-12): mostly-uniform price shift names the odd line (팰리세이드 12-04)', async () => {
+  const { mostlyUniformPriceNote, uniformPriceNote } = await import('../cloudflare/overseas.mjs');
+  const e = { removed: { price: ['$39,735 MSRP', '$42,240 MSRP', '$45,600 MSRP', '$50,070 MSRP', '$54,860 MSRP'] },
+    added: { price: ['$39,835 MSRP', '$42,340 MSRP', '$45,700 MSRP', '$50,270 MSRP', '$54,960 MSRP'] } };
+  assert.equal(uniformPriceNote(e), '');
+  assert.equal(mostlyUniformPriceNote(e),
+    ' · 가격 줄 5개 중 4개 +$100, 나머지 1개 +$200($50,070→$50,270) — 대부분 같은 폭, 다른 줄은 트림별 변경일 수 있음(낮은 값부터 짝지음 — 트림 대응은 원문·회사 확인)');
+  // 모두 같은 폭이면 일괄 조정 쪽이 맡는다
+  assert.equal(mostlyUniformPriceNote({ removed: { price: ['$1,000', '$2,000', '$3,000'] }, added: { price: ['$1,100', '$2,100', '$3,100'] } }), '');
+  // 절반 이하만 같으면·두 줄뿐이면·줄 수가 다르면 말하지 않는다
+  assert.equal(mostlyUniformPriceNote({ removed: { price: ['$1,000', '$2,000', '$3,000', '$4,000'] }, added: { price: ['$1,100', '$2,100', '$3,300', '$4,400'] } }), '');
+  assert.equal(mostlyUniformPriceNote({ removed: { price: ['$1,000', '$2,000'] }, added: { price: ['$1,100', '$2,300'] } }), '');
+  assert.equal(mostlyUniformPriceNote({ removed: { price: ['$1,000', '$2,000', '$3,000'] }, added: { price: ['$1,100', '$2,100'] } }), '');
+});
+
 test('page price change (12-06): model from the page name is required, no model → no press check', async () => {
   // 12-06 운영: 팰리세이드·싼타페·아이오닉5 페이지 가격 +100달러가 "현대차 가격 미국"으로 대조돼 「무뇨스 현대차 사장 "아반떼 가격 인하…"」로 '관련 보도 있음'
   const env = PRIVATE().env;
