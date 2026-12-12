@@ -3277,6 +3277,7 @@ export async function krSignals(ctx, args) {
       if (d.note) out.push(`   ⚠ ${d.note}`);
       out.push(`   원문: ${d.url} · ${d.decisionNo} · 사건번호 ${(d.caseNos ?? []).join(', ')}`);
     }
+    if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (!rows.length) out.push('없음(전문 대기·목록 실패분은 미확인)');
     out.push('   검증 상태: 공정위 공개 의결서(자동 대조). 보도자료·선행 기사 여부는 news_check, 금액·감경은 원문에서 확인');
     // 12-01: 심의안건(전원회의·소회의 의안) — 의결서·보도자료보다 먼저 사건명이 공개된다
@@ -3308,6 +3309,7 @@ export async function krSignals(ctx, args) {
         out.push(`   제목: ${x.title}${(x.companies ?? []).length ? ` · 출입처 이름: ${x.companies.join('·')}` : ''}${(x.related ?? []).length ? ` · 관련 기업: ${x.related.join('·')}` : ''}`);
         out.push(`   원문: ${x.url}`);
       }
+      if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 공정위 공개 발표(누리집 게시판 목록). 의결서는 몇 달 뒤 공개 — 금액·피심인 범위는 첨부 원문에서 확인, 같은 날 기사는 news_check');
     }
@@ -3329,6 +3331,7 @@ export async function krSignals(ctx, args) {
         out.push(`   입찰건명: ${x.name}${x.closeAt ? ` · 신청 마감 ${closeAtText(x.closeAt)}` : ''}`);
         out.push(`   공고번호 ${x.no}${(x.files ?? []).length ? ` · 첨부 ${x.files.slice(0, 2).join(', ')}` : ''} (원문: 한전 전자조달 srm.kepco.net에서 공고번호로)`);
       }
+      if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 발주 공고(추정가격). 낙찰사·계약금액이 아니다');
     }
@@ -3347,6 +3350,7 @@ export async function krSignals(ctx, args) {
       } else if (t?.error) out.push(`   ⚠ 본문 조회 실패(${t.error}) — 원문 확인`);
       out.push(`   원문: ${x.url}`);
     }
+    if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (!rows.length) out.push('없음');
     out.push('   검증 상태: 정부 공개 발표. 단독 근거가 아니다 — 같은 날 기사 확인(news_check), 엠바고 준수');
   }
@@ -3361,6 +3365,7 @@ export async function krSignals(ctx, args) {
         out.push(`   제목: ${x.title}${(x.companies ?? []).length ? ` · 출입처 이름: ${x.companies.join('·')}` : ''}`);
         out.push(`   원문: ${x.url}`);
       }
+      if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 정부 공개 발표(제목만 저장). 내용·수치·엠바고는 원문에서 확인, 같은 날 기사는 news_check');
     }
@@ -3380,6 +3385,7 @@ export async function krSignals(ctx, args) {
         out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date} · ${x.kind} · ${x.winner}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}${x.big && !oc ? ' · 큰 낙찰' : ''} · ${eok(x.amount)}${x.rate ? ` · 낙찰률 ${x.rate}%` : ''}${otherCorpNote(oc)}`);
         out.push(`   공고: 「${x.title}」 · 수요기관 ${x.buyer} · 공고번호 ${x.noticeNo}${x.bidders ? ` · 참가 ${x.bidders}곳` : ''} · 사업자번호 ${x.bizno || '?'} (원문: 나라장터에서 공고번호로)`);
       }
+      if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 조달청 낙찰정보(자동). 낙찰은 계약 체결이 아니다 — 계약·납품은 나라장터 계약정보·회사로 확인. 한전 자체 조달·수의계약은 없음');
     }
@@ -3460,6 +3466,7 @@ export async function krSignals(ctx, args) {
         out.push(`   제목: ${x.title}${(x.companies ?? []).length ? ` · 출입처 이름: ${x.companies.join('·')}` : ''}`);
         out.push(`   원문: ${x.url}`);
       }
+      if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 지자체 공개 발표(제목만 저장). 투자 규모·일정은 지자체 주장 — 회사 확인, 같은 날 기사는 news_check');
     }
