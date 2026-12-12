@@ -318,7 +318,7 @@ test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 �
       영풍: { noTable: ['20260814000009'], note: '표 없음' },
       태광: { rcept: '20260814000010', rows: [], unparsed: '당사는…', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814000010', note: '표는 있는데 줄을 못 읽음 — 원문 확인' } } };
   const hl = historyLines(hist, { nowMs: NOW.getTime() }).join('\n');
-  assert.match(hl, /\[신용평가 내역 · 출입처 반기·사업보고서 '신용평가에 관한 사항'\(최근 3년\)\] 표 읽음 4곳 · 표 못 읽음·없음 3곳 · 미확인\(0건 아님\): DART 정기보고서 원문\(신용평가에 관한 사항\) partial 대기 1곳/);
+  assert.match(hl, /\[신용평가 내역 · 출입처 반기·사업보고서 '신용평가에 관한 사항'\(최근 3년\)\] 표 읽음 4곳 · 표 못 읽음·없음 3곳 · 미확인\(0건 아님\): DART 정기보고서 원문\(신용평가에 관한 사항\) 대기 1곳/);
   assert.match(hl, /- 최근 1년 회사채 등급·전망 변동 1건/);   // 1년 밖·단기(기업어음)는 빼고
   assert.match(hl, /  · 2026-06-18 LG화학 한기평 AA\+→AA\(하향, 정기평가\) — 반기보고서 \(2026\.06\)/);
   assert.match(hl, /LG화학 — 회사채 NICE AA\+ · 한기평 AA · 한신평 AA\+ · S&P BBB 〔국내 평가사마다 등급 다름〕 · 반기보고서 \(2026\.06\) 기준/);
@@ -336,8 +336,9 @@ test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 �
   // 회사로 거르면 다른 회사의 실패·대기는 안 보인다
   const hq = historyLines({ ...hist, checks: [{ source: '원문', status: 'partial', failed: ['태광산업(DART 014 파일 없음)'], pending: ['영풍'] }] }, { q: 'LG화학', nowMs: NOW.getTime() }).join('\n');
   assert.doesNotMatch(hq, /태광산업|대기 1곳/);
-  assert.match(historyLines({ ...hist, checks: [{ source: '원문', status: 'partial', failed: ['태광산업(DART 014 파일 없음)'] }] }, { q: '태광', nowMs: NOW.getTime() }).join(''), /미확인\(0건 아님\): 원문 partial 태광산업/);
+  assert.match(historyLines({ ...hist, checks: [{ source: '원문', status: 'partial', failed: ['태광산업(DART 014 파일 없음)'] }] }, { q: '태광', nowMs: NOW.getTime() }).join(''), /미확인\(0건 아님\): 원문 일부 실패 태광산업/);
   assert.match(ratingLines({ ...v, history: hist }).join('\n'), /LG화학 — 회사채 NICE AA\+/);
+  assert.match(ratingLines({ ...v, checks: [{ source: '증권신고서 원문', status: 'error', failed: ['GS 제22회'] }] }).join('\n'), /미확인\(0건 아님\): 증권신고서 원문 실패 GS 제22회/);   // 12-12: 상태는 읽는 말로
   // 12-05: 새 반기·사업보고서에 처음 적힌 평가(newChanges) — 처음 본 지 14일 안, 회사채·기업신용만 radar_today 칸
   const histNew = { ...hist, companies: { ...hist.companies, LG화학: { ...hist.companies.LG화학,
     newChanges: [{ date: '2026-06-18', agency: '한기평', cat: '회사채', from: 'AA+', to: 'AA', kind: '정기평가', dir: 'down', detectedAt: '2026-10-25T18:40:00+09:00' },
