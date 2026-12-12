@@ -132,6 +132,23 @@ class Link(unittest.TestCase):
         self.assertEqual((x["us"]["parts"], x["us"]["matches"]), (["스타터"], []))
         self.assertEqual(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)
 
+    def test_intake_vacuum_pump_and_hvac_part_words_12_12(self):
+        # 12-12 운영: 4913 쏘렌토 인테이크 호스·4904 투싼 하이브리드 공조 제어기가 '부품 낱말 없음'으로 미국 리콜 대조를 건너뛰었다
+        sorento = item("4913", "[기아] 쏘렌토 - 엔진 인테이크 호스 관련 무상수리", "쏘렌토 (MQ4 PE)", "2026-08-13 ~ 2026-09-04",
+                       "엔진 인테이크 호스 니플부(연결 부위) 성형 불량으로 인해 전자식 진공 펌프(EVP) 작동 부하가 증가할 수 있음", date="2026-12-09", company="기아")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(sorento)], ["흡기"])          # 제목의 부품 이름 — 원인 문장의 진공 펌프는 안 씀
+        tucson = item("4904", "[현대] 투싼 하이브리드 - 공조 제어기(ATCU) 관련 무상수리", "투싼 하이브리드(NX5 HEV)", "2026-10-01 ~ 2026-11-20",
+                      "애프터블로우 동작 후 다음 IGN ON 시 외기온 값 상승 오류가 발생될 수 있음", date="2026-12-02")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(tucson)], ["공조"])
+        evp = item("5000", "[기아] 쏘렌토 - 관련 무상수리", "쏘렌토", "2026-01-01 ~ 2026-06-01", "전자식 진공 펌프(EVP) 작동 불량 가능성")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(evp)], ["진공 펌프"])
+        intake = {"NHTSACampaignNumber": "26V400000", "Component": "ENGINE AND ENGINE COOLING", "ReportReceivedDate": "01/10/2026",
+                  "Summary": "The air intake hose may crack, which can reduce brake vacuum assist.", "Model": "SORENTO", "ModelYear": "2026"}
+        hvac = {"NHTSACampaignNumber": "26V500000", "Component": "EQUIPMENT", "ReportReceivedDate": "01/11/2026",
+                "Summary": "The HVAC control module software may display an incorrect outside temperature.", "Model": "TUCSON HYBRID", "ModelYear": "2027"}
+        self.assertEqual([m["campaign"] for m in u.match_rows([intake, hvac], u.domestic_parts(sorento))], ["26V400000"])
+        self.assertEqual([m["campaign"] for m in u.match_rows([intake, hvac], u.domestic_parts(tucson))], ["26V500000"])
+
     def test_rebranded_notice_is_linked_again_once_12_01(self):
         # 4902: 게시판 머리말 '[기아]'로 기아 차종만 찾아 'no-model' — fix_brand가 혼다로 고친 뒤 혼다 차종(ODYSSEY·PILOT)으로 한 번 다시
         x = item("4902", "[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리", "ODYSSEY, PILOT", "2017-06-24 ~ 2026-02-19",

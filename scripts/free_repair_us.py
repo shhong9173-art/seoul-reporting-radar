@@ -26,7 +26,7 @@ GAP = 1.0            # 조회 사이 간격(초)
 TRIES = 3            # 실패한 공지는 이 횟수까지 다음 실행이 다시
 MAX_MODELS, MAX_YEARS, MAX_MATCHES = 2, 3, 3
 LEAD_DAYS = 60       # 미국 리콜이 국내 공지보다 이만큼 앞서면 A(kr_free_repair.classify)
-PARTS_VERSION = 3     # 부품 낱말 판: 바뀌면 지금 낱말이 저장된 낱말과 다른 공지만 다시 본다(2: 11-27 주행·주차 보조·스프링, 3: 12-01 무선충전·스타터, 제목 부품 우선, '브레이크 페달을 떼어도' 뺌)
+PARTS_VERSION = 4     # 부품 낱말 판: 바뀌면 지금 낱말이 저장된 낱말과 다른 공지만 다시 본다(2: 11-27 주행·주차 보조·스프링, 3: 12-01 무선충전·스타터, 제목 부품 우선, '브레이크 페달을 떼어도' 뺌, 4: 12-12 흡기·진공 펌프·공조)
 MODEL_VERSION = 2    # 차종 목록 판: 바뀌면 '조회 안 함'(no-model)으로 적은 공지를 다시 본다(2: 11-22 혼다·한국GM·폭스바겐·아우디)
 
 # (국내 차명 규칙, 미국 제조사, 미국 차명, 하이브리드 차명, 전기차 차명). 국내 전용 차종(그랜저·캐스퍼·스타리아·레이·모닝·K8·K9·타스만 등)은 없다.
@@ -125,6 +125,10 @@ PARTS = [
     ("주행 보조", r"주행\s*보조|운전자\s*보조|(?<![A-Z])ADAS(?![A-Z])|스마트\s*크루즈|차로\s*유지", r"(?:DRIVER\s*-?\s*ASSIST|(?<![A-Z])ADAS(?![A-Z]))(?![^.]{0,30}(?:PARK|PRK))|FORWARD COLLISION|LANE KEEP|LANE DEPARTURE|SMART CRUISE|ADAPTIVE CRUISE|HIGHWAY DRIVING", True),
     ("주차 보조", r"주차\s*보조|주차\s*거리|초음파\s*센서", r"PARK(?:ING)?\s*(?:ASSIST|AID|DISTANCE)|PARKING SENSOR|ULTRASONIC", True),
     ("스프링", r"(?:리어|프런트|프론트|코일|현가)\s*스프링", r"SUSPENSION\S*?SPRING|COIL SPRINGS?|(?:REAR|FRONT)\s*(?:COIL\s*)?SPRINGS?", True),
+    # 12-12: 4913 쏘렌토 '엔진 인테이크 호스'(EVP 부하)·4904 투싼 하이브리드 '공조 제어기(ATCU)'가 부품 낱말 없음으로 대조를 건너뛰었다
+    ("흡기", r"인테이크|흡기", r"INTAKE", True),
+    ("진공 펌프", r"진공\s*펌프|(?<![A-Z])EVP(?![A-Z])", r"VACUUM PUMP|(?<![A-Z])EVP(?![A-Z])", True),
+    ("공조", r"공조|에어컨|(?<![A-Z])F?ATCU?(?![A-Z])", r"(?<![A-Z])HVAC(?![A-Z])|CLIMATE CONTROL|AIR\s*-?\s*CONDITION|(?<![A-Z])ATCU(?![A-Z])", True),
     ("시트", r"시트(?!\s*벨트)", r"\bSEATS?\b(?!\s*BELT)", False),
     ("도어", r"도어", r"\bDOORS?\b", False),
 ]
