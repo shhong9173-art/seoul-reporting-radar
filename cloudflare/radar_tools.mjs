@@ -306,6 +306,8 @@ export async function earnings(ctx, args) {
 // 임원 보수(12-04 기자 '전부 다 바로 시작해', exec_pay.py 공개 결과): 사업·반기보고서 5억 이상 개인별 보수·미등기임원 평균·직원 평균 —
 // 같은 보고서 종류의 전년과 비교(반기는 1~6월 누적). 새로 5억 넘은 사람·크게 바뀐 사람을 먼저.
 const eok = (v) => (typeof v === 'number' ? `${(v / 1e8).toFixed(1)}억원` : '?');
+// 12-12 운영: DART 표 칸 안 줄바꿈('무뇨스 바르셀로\n호세 안토니오')이 이름에 남아 줄이 끊겼다 — 한 칸으로
+const one = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 export async function payLines(ctx, { teams = new Set(), q = '', limit = 40 } = {}) {
   let v;
   try { v = await fetchJson(ctx, 'digests/exec_pay_latest.json'); } catch {
@@ -321,8 +323,10 @@ export async function payLines(ctx, { teams = new Set(), q = '', limit = 40 } = 
   if (leads.length) {
     out.push(`- 새로 5억 넘은 사람·보수 크게 바뀐 사람 ${leads.length}명(공시 값 — 퇴직금·성과급 포함 여부는 원문 산정기준)`);
     for (const x of leads.slice(0, 10)) {
-      out.push(`  · ${x.company} ${x.name}(${x.position || '직위 미기재'}) ${eok(x.amount)} — ${x.kind}${x.prior ? `(전년 ${eok(x.prior)}, ${x.pct > 0 ? '+' : ''}${x.pct}%)` : ''}`);
+      out.push(`  · ${x.company} ${one(x.name)}(${one(x.position) || '직위 미기재'}) ${eok(x.amount)} — ${x.kind}${x.prior ? `(전년 ${eok(x.prior)}, ${x.pct > 0 ? '+' : ''}${x.pct}%)` : ''}`);
     }
+    // 12-12 운영: '51명'이라 해 놓고 10명만 보여 나머지가 없는 줄 알기 쉬웠다
+    if (leads.length > 10) out.push(`  … 외 ${leads.length - 10}명(company=회사이름으로 좁혀 보기)`);
   }
   let shown = 0;
   for (const x of (v.companies ?? []).filter((r) => keep(r.company, r.team))) {
@@ -332,17 +336,19 @@ export async function payLines(ctx, { teams = new Set(), q = '', limit = 40 } = 
     if (x.status === 'failed') { out.push(`${x.company} — 조회 실패(0 아님): ${(x.current?.errors ?? []).join(' / ')}`); continue; }
     const cur = x.current ?? {};
     const ppl = cur.people ?? [];
-    const top = ppl.slice(0, 4).map((r) => `${r.name}(${r.position || '?'}) ${eok(r.amount)}`).join(' · ');
+    // 12-12 운영: 기아 '5억 이상 5명'에 4명만 보였다 — 잘린 사람 수를 적는다
+    const top = ppl.slice(0, 4).map((r) => `${one(r.name)}(${one(r.position) || '?'}) ${eok(r.amount)}`).join(' · ')
+      + (ppl.length > 4 ? ` 외 ${ppl.length - 4}명` : '');
     const u = cur.unregistered ?? {};
     const e = cur.employees ?? {};
     const d = x.diff ?? {};
     const gap = typeof d.gap === 'number' ? ` → 미등기임원 평균이 직원 평균의 ${d.gap}배${typeof d.gapPrior === 'number' ? `(전년 ${d.gapPrior}배)` : ''}` : '';
     // 12-04 운영: 2026년 반기는 보수 API가 35곳 모두 비어 '5억 이상 0명(보수 표 미확인)'으로 보였다 — 표를 못 읽었으면 명수를 쓰지 않는다
-    if (cur.noneStated) out.push(`${x.company} — 5억 이상 받은 이사 없음(보고서 원문에 명시)${(d.gone ?? []).length ? ` · 전년 명단 ${d.gone.map((r) => r.name).join('·')}은 이번엔 5억 미만이거나 퇴임(원문 확인)` : ''}`);
+    if (cur.noneStated) out.push(`${x.company} — 5억 이상 받은 이사 없음(보고서 원문에 명시)${(d.gone ?? []).length ? ` · 전년 명단 ${d.gone.map((r) => one(r.name)).join('·')}은 이번엔 5억 미만이거나 퇴임(원문 확인)` : ''}`);
     else if (cur.emptyTable) out.push(`${x.company} — 개인별 보수 표에 이름 없이 '-'만(빈 표 — 5억 이상 받은 사람이 없는 것으로 보임, '없다'는 문장은 없음 — 원문 확인)`);
     else if (!(cur.tablesRead ?? []).length) out.push(`${x.company} — 개인별 보수 표 못 읽음(API 자료 없음·원문 표도 못 읽음) — 0명이 아니라 미확인${(cur.errors ?? []).length ? `: ${cur.errors.join(' / ')}` : ''}`);
     else out.push(`${x.company} — 5억 이상 ${ppl.length}명${top ? `: ${top}` : ''}${(cur.tablesRead ?? []).includes('원문 표(당기)') ? ' 〔보고서 원문 표 — API 미제공〕' : ''}`
-      + `${(d.gone ?? []).length ? ` · 전년 명단에서 빠짐 ${d.gone.map((r) => r.name).join('·')}` : ''}`);
+      + `${(d.gone ?? []).length ? ` · 전년 명단에서 빠짐 ${d.gone.map((r) => one(r.name)).join('·')}` : ''}`);
     if (u.avg || e.avg) out.push(`   미등기임원 ${typeof u.count === 'number' ? `${u.count}명 ` : ''}평균 ${eok(u.avg)} · 직원 ${typeof e.count === 'number' ? `${e.count.toLocaleString('en-US')}명 ` : ''}평균 ${eok(e.avg)}${gap}`);
     if (x.url) out.push(`   ${x.url}`);
   }

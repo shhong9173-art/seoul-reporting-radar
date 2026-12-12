@@ -270,6 +270,23 @@ test('earnings_compare 임원 보수(12-04): 5억 이상·새로 넘은 사람·
   } finally { delete VIEWS['digests/exec_pay_latest.json']; }
 });
 
+test('earnings_compare 임원 보수(12-12): 잘린 명단은 외 N명, 이름 칸 안 줄바꿈은 한 칸으로', async () => {
+  const ppl = ['가', '나', '다', '라', '마'].map((name, i) => ({ name, position: '상무', amount: (9 - i) * 1e8 }));
+  const leads = Array.from({ length: 12 }, (_, i) => ({ company: '기아', kind: '새로 5억 넘음', name: `사람${i}`, position: '상무', amount: 6e8 }));
+  VIEWS['digests/exec_pay_latest.json'] = { schema: 'exec_pay/v1', generatedAt: '2026-12-08T08:02:00+09:00', status: 'complete',
+    period: { year: 2026, report: '11012', label: '2026년 반기', compareTo: '2025년 반기' }, counts: { filed: 1, not_filed: 0, failed: 0 },
+    companies: [{ company: '기아', team: '자동차', status: 'filed', current: { tablesRead: ['원문 표(당기)'], people: ppl },
+      diff: { gone: [{ name: '무뇨스 바르셀로\n호세 안토니오' }, { name: '이동석' }] } }],
+    leads };
+  try {
+    const t = (await call('earnings_compare', { section: 'pay' })).text;
+    assert.match(t, /기아 — 5억 이상 5명: 가\(상무\) 9\.0억원 · 나\(상무\) 8\.0억원 · 다\(상무\) 7\.0억원 · 라\(상무\) 6\.0억원 외 1명 〔보고서 원문 표/);
+    assert.match(t, /전년 명단에서 빠짐 무뇨스 바르셀로 호세 안토니오·이동석$/m);
+    assert.match(t, /  … 외 2명\(company=회사이름으로 좁혀 보기\)/);
+    assert.doesNotMatch(t, /사람10/);
+  } finally { delete VIEWS['digests/exec_pay_latest.json']; }
+});
+
 test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 최근 14일 것만, 지급보증 사채는 비교 안 함, earnings_compare에 회사별 최신', async () => {
   // NOW = 2026-10-26 09:00 KST
   const v = { schema: 'bond_ratings/v1', generatedAt: '2026-10-26T07:40:00+09:00', status: 'complete',
