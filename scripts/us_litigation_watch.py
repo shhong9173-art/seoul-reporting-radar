@@ -616,6 +616,43 @@ def slip_of(caption, pdf=None):
     return m.group(1) if m else None
 
 
+HOLDING_RETRIES = 3   # 요지를 못 뽑은 판결은 다음 실행들에서 이만큼 더 읽는다
+
+
+def retry_holdings(rows, token, now, previous, budget, *, get=None, sleep=time.sleep, limit=TEXT_BUDGET):
+    """12-12 운영: KG스틸(KG Dongbu Steel) Slip Op. 26-130 요지가 '미추출'로 남았다 — 판결문 전문은 처음 본 실행에 한 번만
+    읽는데, 그때 CourtListener 전문(plain_text)이 비었거나 요지 괄호가 없으면 다시 읽지 않았다. 요지 없는 CourtListener 판결을
+    다음 실행들에서 몇 번 더 읽는다(이번 실행에 처음 본 줄은 opinions()가 이미 읽었으니 뺀다)."""
+    stamp = now.isoformat(timespec="seconds")
+    prev = {x.get("id"): x for x in (previous or {}).get("opinions", []) if isinstance(x, dict)}
+    for row in rows:
+        if limit <= 0 or budget.stop:
+            break
+        rid = str(row.get("id") or "")
+        if row.get("holding") or not rid.startswith("op:") or row.get("courtId") not in ("cit", "cafc"):
+            continue
+        if str(row.get("firstSeen") or "") >= stamp:
+            continue
+        tries = max(int(row.get("holdingTries") or 0), int((prev.get(rid) or {}).get("holdingTries") or 0))
+        if tries >= HOLDING_RETRIES:
+            row["holdingTries"] = tries
+            continue
+        limit -= 1
+        row["holdingTries"] = tries + 1
+        got, err = cl_call(f"{CL_BASE}/opinions/", token, budget, params={"cluster": rid[3:], "fields": "plain_text"}, get=get, sleep=sleep)
+        raw = " ".join(str((o or {}).get("plain_text") or "") for o in (got or {}).get("results") or [])
+        m = HOLDING.search(clean_text(raw[:8000], 8000)) if row["courtId"] == "cit" else None
+        d = DISPOSITION.findall(raw[-6000:]) if row["courtId"] == "cafc" else []
+        if m or d:
+            row["holding"] = clean_text(m.group(1) if m else d[-1], 300)
+            row["holdingKo"] = gloss(row["holding"])
+            row["reading"] = reading(row)
+            row.pop("holdingError", None)
+        elif err:
+            row["holdingError"] = err
+    return rows
+
+
 def merge_opinions(cl_rows, cit_rows):
     """One row per slip opinion: the CourtListener row (holding text) wins, but keeps the earliest firstSeen."""
     by_slip = {r["slipOp"]: r for r in cit_rows if r.get("slipOp")}
@@ -905,6 +942,7 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None
     found, checks = litigation(token, now, previous, get=get, sleep=sleep, budget=budget, mentions=mentions)
     dropped = mentions.pop("_dropped", {})
     rulings, ocheck = opinions(token, now, previous, budget, get=get, sleep=sleep)
+    rulings = retry_holdings(rulings, token, now, previous, budget, get=get, sleep=sleep)
     checks.append(ocheck)
     cit_rows, ccheck = cit_direct(now, previous, get=get, sleep=sleep)
     checks.append(ccheck)
