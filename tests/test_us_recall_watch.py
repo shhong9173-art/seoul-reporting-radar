@@ -160,6 +160,19 @@ class Watch(unittest.TestCase):
         honda_like = next(x for x in doc["recalls"] if x["campaign"] == "26V698000")
         self.assertEqual(honda_like["suppliers"], [{"name": "TEK CORPORATION", "country": "Japan"}])
 
+    def test_empty_country_does_not_take_the_next_box_12_12(self):
+        # 26V791 (Mercedes-Benz) and 26V765 (Takata) on 12-12: the Country box was empty, and the next box's header was read as the country.
+        text = ("Component Manufacturer Tier of Supplier: Tier 1 Supplier Type: OEM Name: Mercedes-Benz AG Address: Mercedesstrasse 120 Stuttgart "
+                "Country: Involved Components Component Name 1: STEERING COLUMN Component Description: locking pawl")
+        doc = self.go(pdf_text=text)
+        x = next(x for x in doc["recalls"] if x["campaign"] == "26V698000")
+        self.assertEqual(x["suppliers"], [{"name": "Mercedes-Benz AG", "country": ""}])
+        self.assertEqual(x["supplierBox"], "Mercedes-Benz AG")
+        text = ("Component Manufacturer Tier of Supplier: Supplier Type: Name: Takata (no longer exists) Address: n/a Country: "
+                "Part 573 Safety Recall Report 26V765 Page 4")
+        x = next(x for x in self.go(pdf_text=text)["recalls"] if x["campaign"] == "26V698000")
+        self.assertEqual(x["supplierBox"], "Takata (no longer exists)")
+
     def test_reports_are_read_once_and_new_items_marked(self):
         first = self.go()
         first["recalls"] = [x for x in first["recalls"] if x["campaign"] != "26V700000"]
