@@ -3326,7 +3326,7 @@ test('kr_stats carsales: latest-month signals A first, model months on query, ra
   assert.match(k.text, /\[완성차 모델별·공장별 판매 · 현대차·기아 IR 엑셀\] 최신 현대차 모델별\(국내 판매·국내 공장 수출\) 2026-10 · 현대차 해외 공장별 2026-10 · 기아 모델별\(국내 판매·국내 공장 수출\) 2026-08/);
   assert.match(k.text, /최신 달 신호 2건\(A 먼저\):\n   - B · 급감: 현대차 국내 판매 · Sonata/);  // 저장 순서 그대로(수집기가 A 먼저 정렬)
   assert.doesNotMatch(k.text, /계열 \d+개/);  // 낱말 없이 부르면 계열 값은 안 펼침
-  assert.match(k.text, /현대차 모델별\(국내 판매·국내 공장 수출\) 엑셀 최종수정 Fri, 13 Nov 2026/);  // 지난해 파일(Mon, 26 Jan)이 아니라 최신 달 파일
+  assert.match(k.text, /현대차 모델별\(국내 판매·국내 공장 수출\) 엑셀 최종수정 2026-11-13 20:28 KST/);  // 지난해 파일(Mon, 26 Jan)이 아니라 최신 달 파일, 한국 시각
   assert.doesNotMatch(k.text, /26 Jan 2026/);
   assert.doesNotMatch(k.text, /\[수입 승용차|\[물가지수/);
   assert.match(k.text, /다음: 신호가 있으면 IR 엑셀 원본에서/);

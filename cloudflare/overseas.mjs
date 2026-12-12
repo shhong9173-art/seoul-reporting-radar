@@ -3556,7 +3556,9 @@ export async function krStats(ctx, args) {
         out.push(`   - ${x.maker === 'hmc' ? '현대차' : '기아'} ${x.scope} · ${x.label}: ${ms.map((m) => `${m.slice(2)} ${fmtN(x.months[m])}`).join(' / ')}`);
       }
     }
-    const src = Object.keys(name).filter((k) => lm(k)).map((k) => `${name[k]} 엑셀 최종수정 ${lm(k)}`);
+    // 12-13 화면: 'Tue, 17 Nov 2026 01:32:42 GMT' 영어 원문 그대로였다 — 한국 시각으로(못 읽으면 원문 그대로)
+    const kstLm = (v) => (Number.isFinite(Date.parse(v)) ? `${new Date(Date.parse(v) + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ')} KST` : v);
+    const src = Object.keys(name).filter((k) => lm(k)).map((k) => `${name[k]} 엑셀 최종수정 ${kstLm(lm(k))}`);
     if (src.length) out.push(`   원천: ${src.join(' · ')} — 현대차 ${'https://www.hyundai.com/worldwide/ko/company/ir/ir-resources/sales-results'} · 기아 ${'https://worldwide.kia.com/ko/company/investor-relations/library/performance-and-plans'}`);
     out.push('   검증 상태: 회사 IR 공개 엑셀(잠정치). 이유는 엑셀에 없다 — 단종·생산 중단·물량 조정·재고 조정은 회사 확인. 국내 모델별 수치는 매달 1일 보도자료로 이미 났을 수 있다(news_check).');
   }
