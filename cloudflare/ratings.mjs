@@ -98,7 +98,20 @@ export function historyLines(h, { q = '', limit = 40, nowMs = Date.now() } = {})
   moved.sort((a, b) => String(b.ch.date).localeCompare(String(a.ch.date)));
   if (moved.length) {
     out.push(`- 최근 1년 회사채 등급·전망 변동 ${moved.length}건(보고서에 적힌 평가 — 이유는 평가사 보고서·회사 확인)`);
-    for (const { c, ch, x } of moved.slice(0, 12)) out.push(`  · ${ch.date} ${c} ${ch.agency} ${ch.from}→${ch.to}(${DIR[ch.dir] ?? ch.dir}, ${ch.kind}) — ${x.report} ${x.url}`);
+    // 12-13 화면: 10건 중 HD현대일렉트릭 A+→AA- 상향이 평가사 셋으로 세 줄, 두산에너빌리티·S-OIL·금호타이어도 두 줄씩이었다 —
+    // 같은 회사의 같은 등급·전망 변동은 평가사를 한 줄에 모으고 평가일은 평가사마다 적는다
+    const groups = new Map();
+    for (const m of moved) {
+      const k = `${m.c}|${m.ch.from}|${m.ch.to}|${m.ch.dir}`;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(m);
+    }
+    for (const g of [...groups.values()].slice(0, 12)) {
+      const [{ c, ch, x }] = g;
+      if (g.length === 1) { out.push(`  · ${ch.date} ${c} ${ch.agency} ${ch.from}→${ch.to}(${DIR[ch.dir] ?? ch.dir}, ${ch.kind}) — ${x.report} ${x.url}`); continue; }
+      const kinds = [...new Set(g.map((m) => m.ch.kind).filter(Boolean))].join('·');
+      out.push(`  · ${ch.date} ${c} ${g.map((m) => m.ch.agency).join('·')} ${ch.from}→${ch.to}(${DIR[ch.dir] ?? ch.dir}, ${kinds}) — 평가일 ${g.map((m) => `${m.ch.agency} ${m.ch.date}`).join(' · ')} — ${x.report} ${x.url}`);
+    }
   }
   let shown = 0;
   for (const [c, x] of withRows) {

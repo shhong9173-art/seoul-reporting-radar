@@ -466,6 +466,21 @@ test('news_check: public naver is unavailable so the verdict stays 미확인', a
   assert.doesNotMatch(r.text, /오래된 기사/);
 });
 
+test('신용평가 내역(12-13): 같은 회사의 같은 등급 변동은 평가사를 한 줄에 모은다(HD현대일렉트릭 A+→AA- 세 줄이던 것)', () => {
+  const ch = (date, agency, kind = '정기평가') => ({ date, agency, cat: '회사채', from: 'A+', to: 'AA-', kind, dir: 'up' });
+  const hist = { checks: [], companies: {
+    HD현대일렉트릭: { report: '반기보고서 (2026.06)', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003228', rows: [{}],
+      latest: { 회사채: { 한기평: { grade: 'AA-' }, NICE: { grade: 'AA-' }, 한신평: { grade: 'AA-' } } },
+      changes: [ch('2026-03-25', '한기평'), ch('2026-03-23', 'NICE'), ch('2026-03-23', '한신평', '본평가')] },
+    LG화학: { report: '반기보고서 (2026.06)', url: 'https://x', rows: [{}], latest: { 회사채: { 한기평: { grade: 'AA' } } },
+      changes: [{ date: '2026-06-18', agency: '한기평', cat: '회사채', from: 'AA+', to: 'AA', kind: '정기평가', dir: 'down' }] } } };
+  const hl = historyLines(hist, { nowMs: NOW.getTime() }).join('\n');
+  assert.match(hl, /- 최근 1년 회사채 등급·전망 변동 4건/);   // 건수는 평가 하나하나
+  assert.match(hl, /  · 2026-03-25 HD현대일렉트릭 한기평·NICE·한신평 A\+→AA-\(상향, 정기평가·본평가\) — 평가일 한기평 2026-03-25 · NICE 2026-03-23 · 한신평 2026-03-23 — 반기보고서 \(2026\.06\)/);
+  assert.equal((hl.match(/· 2026-03-2\d HD현대일렉트릭/g) ?? []).length, 1);
+  assert.match(hl, /  · 2026-06-18 LG화학 한기평 AA\+→AA\(하향, 정기평가\) — 반기보고서/);   // 평가사 하나면 그대로
+});
+
 test('news_check: all channels ok and empty is not proof of non-coverage', async () => {
   const fetch = fakeFetch({
     'https://news.google.com/': new Response('<rss><channel></channel></rss>'),
