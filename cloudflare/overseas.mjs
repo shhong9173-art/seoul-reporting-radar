@@ -2402,6 +2402,8 @@ export async function councilSection(ctx, q, days, limit, includeMinor = false) 
     for (const sn of (x.snippets ?? []).slice(0, 2)) out.push(`   대목: 「${String(sn).slice(0, 300)}」`);
     out.push(`   원문: ${x.url || `회의록 번호 ${x.docid}(국회도서관 지방의정포털 검색)`}`);
   }
+  // 12-13: 머리줄은 'N건'인데 limit 건만 보이고 끝나면 나머지가 없는 줄로 읽힌다(지방의회·국회 회의록·노조 성명 같음)
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (base.length > rows.length) out.push(`(사건 낱말 없는 언급 ${base.length - rows.length}건 접음 — show_all=true)`);
   if (!rows.length) out.push('조건에 맞는 회의록 없음(첫 실행은 기준선, 조회 실패면 미확인).');
   out.push('   검증 상태: 지방의회 회의록(자동). 의원 질의는 주장 — 집행부 답변·회사 확인. 회의록은 회의 뒤 몇 주 늦게 공개');
@@ -2431,6 +2433,7 @@ export async function assemblySection(ctx, q, days, limit, includeMinor = false)
     for (const sn of (x.snippets ?? []).slice(0, includeMinor ? 3 : 2)) out.push(`   대목: 「${String(sn).slice(0, 360)}」`);
     out.push(`   원문: ${x.url ?? `회의록 ${x.pid}`}`);
   }
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (base.length > rows.length) {
     const by = {};
     for (const x of base) if (x.tier === 'C') by[x.company] = (by[x.company] ?? 0) + 1;
@@ -2457,6 +2460,7 @@ export async function unionSection(ctx, q, days, limit, includeMinor = false) {
     if (x.excerpt) out.push(`   앞부분: 「${String(x.excerpt).slice(0, 220)}」`);
     out.push(`   원문: ${x.url}`);
   }
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   const follow = base.filter((x) => x.tier === 'C' && x.followOf).length;
   if (base.length > rows.length) out.push(`(${follow ? `같은 행사 뒤 글(취재요청 → 보도자료) ${follow}건 · ` : ''}이름이 본문에만 있고 사건 낱말 없는 글 ${base.length - rows.length - follow}건 접음)`);
   if (!rows.length) out.push('조건에 맞는 글 없음(첫 실행은 기준선, 조회 실패면 미확인).');
