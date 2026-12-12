@@ -4636,6 +4636,30 @@ test('us_recalls: NHTSA full-file recalls with Korean links reach A; imports alo
   assert.deepEqual(dueAt(new Date('2026-10-28T08:10:00Z')), ['us-recalls.yml']);  // Wed 17:10 KST
 });
 
+test('us_recalls(12-12): 300자에서 자른 결함·조사 요약 원문 끝에 …, 짧은 원문은 그대로', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const long = `Honda is recalling certain vehicles equipped with certain Takata inflators. ${'The inflators may rupture due to propellant degradation. '.repeat(6)}`;
+  const doc = { schema: 'us_recalls/v1', generatedAt: '2026-12-12T17:10:00+09:00', windowDays: 21,
+    checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok', rows: 1 }], rules: [],
+    recalls: [
+      { id: 'nhtsa:26V765000', campaign: '26V765000', received: '2026-11-19', makes: ['HONDA'], models: 'ACCORD 2013', component: 'AIR BAGS', affected: 810592,
+        defect: long, url: 'https://www.nhtsa.gov/recalls?nhtsaId=26V765', why: [{ role: '제조사(출입처 브랜드)', beat: '혼다코리아', name: '혼다' }], firstSeen: '2026-12-12T17:10:00+09:00', isNew: true },
+      { id: 'nhtsa:26V791000', campaign: '26V791000', received: '2026-11-30', makes: ['MERCEDES-BENZ'], models: 'CLA 2027', component: 'STEERING', affected: 145,
+        defect: 'The locking pawl may be damaged.', url: 'https://www.nhtsa.gov/recalls?nhtsaId=26V791', why: [{ role: '제조사(출입처 브랜드)', beat: '벤츠코리아', name: '벤츠' }], firstSeen: '2026-12-12T17:10:00+09:00', isNew: true }],
+    invLookbackDays: 120,
+    investigations: [{ id: 'odi:DP26013', action: 'DP26013', type: '결함 청원 검토(DP)', kind: '조사 개시', opened: '2026-11-16', closed: null, models: 'HYUNDAI PALISADE 2020',
+      component: 'HVAC', subject: 'A/C Compressor Pulley Failure', summary: long, recallCampaigns: [], tier: 'B',
+      why: [{ role: '제조사(출입처 브랜드)', beat: '현대차', name: '현대차' }], beat: ['현대차'], url: 'https://www.nhtsa.gov/recalls?nhtsaId=DP26013', firstSeen: '2026-12-12T17:10:00+09:00', isNew: true }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-recalls', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('us_recalls', {}, opts)).text;
+  const defect = t.match(/결함\(원문\): ([^\n]*Takata[^\n]*)/)[1];
+  assert.ok(defect.endsWith('…') && defect.length <= 301, defect);
+  assert.match(t, /결함\(원문\): The locking pawl may be damaged\.\n/);
+  const summary = t.match(/요약\(원문\): ([^\n]*)/)[1];
+  assert.ok(summary.endsWith('…') && summary.length <= 301, summary);
+});
+
 test('us_recalls: consumer complaint spikes (pre-recall signal) are B, C after a same-part recall, and never A', async () => {
   const opts = PRIVATE();
   const env = opts.env;
