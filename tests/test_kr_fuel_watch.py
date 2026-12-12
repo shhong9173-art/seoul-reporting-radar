@@ -62,6 +62,7 @@ class Watch(unittest.TestCase):
         self.assertEqual(first["status"], "complete")
         self.assertEqual(first["vehicles"], [])
         self.assertEqual(first["checks"][0]["beatRows"], 4)
+        self.assertEqual(first["checks"][0]["latestRegistered"], "2026-10-20")   # 12-12: 출입처 아닌 행까지 목록 전체에서
         later = BASE + [row("현대자동차(주)", "아반떼 N 2.0 터보", year="2027", eff="10.6", reg="20261028"),
                         row("기아(주)", "EV3 롱레인지", year="2027", fuel="전기", eff="5.6", rng="525", reg="20261028"),
                         row("현대자동차(주)", "아반떼 1.6 가솔린", year="2027", eff="15.0", reg="20261028")]
