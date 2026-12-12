@@ -2007,6 +2007,8 @@ test('kr_signals section=province: only the province rule and the shared rule, n
   assert.equal(res.status, 200);
   const pv = (await call('kr_signals', { section: 'province' }, opts)).text;
   assert.deepEqual(pv.split('\n').filter((l) => l.startsWith('규칙: ')), ['규칙: 시·도 보도자료(울산·충남·전남광주)는 지자체 발표다.', '규칙: 조회 실패는 0건이 아니라 미확인.']);
+  assert.match(pv, /\n다음: 원문에서 대상·금액·일정 확인 → news_check/);
+  assert.doesNotMatch(pv, /다음: 공정위는/);   // 시·도 구역 끝에 공정위·가격 안내가 붙지 않는다
   assert.match((await call('kr_signals', { section: 'kepco' }, opts)).text, /규칙: 한전 공고의 추정가격[^\n]*\n규칙: 조회 실패는/);   // 나라장터 규칙 속 '한전'은 한전 구역이 아니다
   const all = (await call('kr_signals', {}, opts)).text;
   assert.equal(all.split('\n').filter((l) => l.startsWith('규칙: ') && rules.some((r) => l === `규칙: ${r}`)).length, 8);   // 구역을 안 고르면 전부
