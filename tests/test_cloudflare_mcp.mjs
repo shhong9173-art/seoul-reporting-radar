@@ -193,6 +193,19 @@ test('clues filter by days and team, hide procedural filings, keep the 0-건 rul
   assert.doesNotMatch(recent.text, /현대제철 · 단일/);
 });
 
+test('radar_stats amounts keep the exact numbers with commas and add a Korean-scale reading (12-12: 14018013 → 32653498 달러)', async () => {
+  const { statAmounts, koAmount } = await import('../cloudflare/radar_tools.mjs');
+  assert.equal(statAmounts({ prior: '14018013', current: '32653498', unit: '달러' }), '14,018,013 → 32,653,498 달러(약 1,402만 → 3,265만 달러)');
+  assert.equal(statAmounts({ prior: '359092', current: '737368', unit: '백만원' }), '359,092 → 737,368 백만원(약 3,591억 → 7,374억 원)');
+  assert.equal(statAmounts({ prior: '900626', current: '1947739', unit: '천달러' }), '900,626 → 1,947,739 천달러(약 9억 → 19.5억 달러)');
+  assert.equal(statAmounts({ prior: '2337002338', current: '4831692105', unit: '달러' }), '2,337,002,338 → 4,831,692,105 달러(약 23.4억 → 48.3억 달러)');
+  assert.equal(statAmounts({ prior: '12.5', current: '30', unit: '%' }), '12.5 → 30 %');           // 모르는 단위는 쉼표만
+  assert.equal(statAmounts({ prior: null, current: '5', unit: '대' }), '? → 5 대');                   // 빈 값은 그대로 '?'
+  assert.equal(statAmounts({ prior: '120', current: '300', unit: '달러' }), '120 → 300 달러');       // 1만 미만은 풀어 쓰지 않음
+  assert.equal(koAmount(1.25e12), '1.3조');
+  assert.match((await call('radar_stats', { team: '철강' })).text, /1,814 → 2,588 천달러\(약 181만 → 259만 달러\) \(42\.6%\)/);
+});
+
 test('big picture, stats, dandok and health render the published views', async () => {
   assert.match((await call('radar_big_picture', {})).text, /나라장터 입찰공고: not_connected/);
   assert.match((await call('radar_stats', { team: '철강' })).text, /\[급변\] 철강제품 수출/);
