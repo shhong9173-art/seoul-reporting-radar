@@ -2649,6 +2649,7 @@ export async function stacksSection(ctx, q, days, limit) {
   for (const s of down.slice(0, limit)) {
     out.push(`  ${s.company} · ${s.name}(${s.area ?? '지역 미상'}) · 평소 움직이던 배출구 ${s.meaningful ?? '?'}개 중 멈춤 ${s.stopped.length}개: ${s.stopped.slice(0, 8).map((c) => `${c}번(측정 ${s.stacks?.[c]?.lastDt ?? '?'}${s.stacks?.[c]?.stoppedSince ? `, 멈춤 ${s.stacks[c].stoppedSince}부터${s.stacks[c].longStopFor ? '·사흘 넘음' : ''}` : ''}${s.stacks?.[c]?.status ? `, 상태 '${s.stacks[c].status[0]}'` : ''}${s.stacks?.[c]?.stopLog?.length ? `, 앞선 멈춤 ${s.stacks[c].stopLog.length}번(마지막 ${String(s.stacks[c].stopLog.at(-1)[0]).slice(5, 16)}~${String(s.stacks[c].stopLog.at(-1)[1]).slice(5, 16)})` : ''})`).join(', ')}${s.note ? ` · ⓘ ${s.note}` : ''}`);
   }
+  if (down.length > limit) out.push(`  … 남은 ${down.length - limit}곳(company 낱말로 좁히기)`);
   const young = sites.filter((s) => obsOf(s) < 6).length;
   if (young) out.push(`  (관측이 아직 6번이 안 된 사업장 ${young}곳 — 판단 전)`);
   // 측정값 칸의 상태 글자(사업장이 보낸 것): 가동중지·보수중은 설비 멈춤, 기기점검·미수신·측정자료확인중은 측정 쪽 사정(11-03 탐침 113)
@@ -2683,6 +2684,7 @@ export async function stacksSection(ctx, q, days, limit) {
       const codes = l.sort((a, b) => a[0].length - b[0].length || a[0].localeCompare(b[0])).slice(0, 10).map(([c, st]) => `${c}번(${String(st.status[1] ?? '').slice(5)})`);
       out.push(`  ${s.company} · ${s.name}(${s.area ?? '지역 미상'}) · 배출구 ${total}개 중 ${l.length}개: ${codes.join(', ')}${l.length > 10 ? ` 외 ${l.length - 10}` : ''}${s.note ? ` · ⓘ ${s.note}` : ''}`);
     }
+    if (halts.length > limit) out.push(`  … 남은 ${halts.length - limit}곳(company 낱말로 좁히기)`);
   }
   // 지금 목록에서 빠져 있는 사업장(직전 실행에 안 보임): '빠짐' 이벤트가 풀렸는지 여기서 바로 본다
   const gone = sites.filter((s) => (s.missingRuns ?? 0) > 0).sort((a, b) => (b.missingRuns ?? 0) - (a.missingRuns ?? 0));
@@ -2690,11 +2692,13 @@ export async function stacksSection(ctx, q, days, limit) {
   for (const s of gone.slice(0, limit)) {
     out.push(`  ${s.company} · ${s.name}(${s.area ?? '지역 미상'}) · 연속 ${s.missingRuns}번 빠짐(평일 일하는 시간 ${s.workMissing ?? 0}번) · 마지막으로 보인 실행 ${String(s.lastSeen ?? '?').slice(0, 16)}`);
   }
+  if (gone.length > limit) out.push(`  … 남은 ${gone.length - limit}곳(company 낱말로 좁히기)`);
   const KO = { tsp: '먼지', sox: '황산화물', nox: '질소산화물', hcl: '염화수소', hf: '불화수소', nh3: '암모니아', co: '일산화탄소' };
   const over = sites.flatMap((s) => (s.exceedLog ?? []).map((x) => ({ ...x, site: s.name, company: s.company }))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   out.push(`- 배출허용기준 넘은 측정값(이 감시가 본 것, 사업장마다 최근 20건) ${over.length}건${over.length ? '' : ' — 없음'}`);
   for (const x of over.slice(0, limit)) out.push(`  ${x.at} · ${x.company} · ${x.site} 배출구 ${x.stack}번 ${KO[x.pollutant] ?? x.pollutant} ${x.value}(기준 ${x.limit})`);
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
+  if (over.length > limit) out.push(`  … 남은 ${over.length - limit}건(company 낱말로 좁히기)`);
   const ev = (doc.events ?? []).filter((e) => String(e.detectedAt) >= from && matches(q, e.company, e.site, e.text));
   // 빠졌다가 다시 나타난 '목록에서 빠짐'(일시적 누락)은 사업장·날짜별 한 줄로 접는다 — 11-03: 최근 14일 98건 대부분이 이것이라
   // 남은 A·B가 묻혔다. 나머지는 등급(A→B→C)·최신 순.
@@ -2712,12 +2716,14 @@ export async function stacksSection(ctx, q, days, limit) {
   }
   out.push(`- 감지된 변화 · 최근 ${days}일 ${ev.length}건(빠졌다 다시 나타난 것 ${ev.length - open.length}건은 아래에 사업장·날짜별로 접음)`);
   for (const e of open.slice(0, limit)) out.push(`  ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.kind} · ${e.company}: ${e.text}`);
+  if (open.length > limit) out.push(`  … 남은 ${open.length - limit}건(company 낱말·days로 좁히기)`);
   if (back.size) {
     out.push(`- 목록에서 빠졌다가 다시 나타남(일시적 누락) · ${back.size}묶음`);
     for (const g of [...back.values()].sort((a, b) => b.day.localeCompare(a.day)).slice(0, limit)) {
       const st = [...g.stacks].sort((a, b) => a.length - b.length || a.localeCompare(b));
       out.push(`  ${g.day} · ${g.company} · ${g.site}: ${g.whole ? '사업장 통째' + (st.length ? ' · ' : '') : ''}${st.length ? `배출구 ${st.slice(0, 12).join('·')}번${st.length > 12 ? ` 외 ${st.length - 12}` : ''}` : ''} (이벤트 ${g.n}건)`);
     }
+    if (back.size > limit) out.push(`  … 남은 ${back.size - limit}묶음(days를 줄여 보기)`);
   }
   out.push('   검증 상태: 한국환경공단 굴뚝 자동측정 실시간 값(자동)을 이 감시가 쌓은 이력. 배출구 이름·설비 종류 없음, 값 하락은 정지·정비·점검 중 무엇인지 모름 — 회사 확인 전 미확인. 기준 초과 값은 확정 전 실시간 값(측정기 점검·교정 가능) — 초과 판정·처분은 환경공단·지자체 확인');
   return out;
