@@ -2577,6 +2577,18 @@ test('workforce: a small rise is reference (C, no press check), a small drop sta
   assert.deepEqual(items.items.find((x) => x.id === 'wf:delta:down').check.terms, ['감원']);
 });
 
+test('us_litigation 판결 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
+  const opts = PRIVATE();
+  const five = (mk) => [1, 2, 3, 4, 5].map(mk);
+  const doc = { schema: 'us_litigation/v1', generatedAt: NOW.toISOString(), checks: [], cases: [],
+    opinions: five((i) => ({ id: `op:${i}`, beat: ['포스코'], courtId: 'cit', caseName: `POSCO v. United States ${i}`, docketNumber: `24-0000${i}`, dateFiled: '2026-12-01', role: '원고', url: `https://cl/op/${i}`, isNew: true })),
+    itc: five((i) => ({ id: `fr:2026-${i}`, date: '2026-12-01', stage: '조사 개시', title: `Certain Headlamps ${i}`, url: `https://www.federalregister.gov/d/2026-${i}`, named: [{ company: '현대모비스', mentions: 1, lines: ['Hyundai Mobis Co., Ltd.'] }], isNew: true })) };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('us_litigation', { limit: 2 }, opts)).text;
+  assert.match(t, /\[판결 · [^\]]*\] 5건\n[\s\S]*\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n[\s\S]*\[ITC 337조 · 출입처 이름이 나온 고시\] 5건\n/);
+  assert.doesNotMatch((await call('us_litigation', { limit: 5 }, opts)).text, /… 남은 \d+건\(limit을 늘리거나/);
+});
+
 test('us_litigation shows party cases by priority, folds routine ones, and lists ITC 337 names', async () => {
   const env = PRIVATE().env;
   const doc = { schema: 'us_litigation/v1', generatedAt: '2026-10-27T07:50:00+09:00', windowDays: 45, rules: ['당사자 목록에 출입처가 있는 사건만.'],

@@ -1650,6 +1650,7 @@ export async function usEpa(ctx, args) {
   if (vins.length) {
     out.push(`\n[NHTSA vPIC 새 모델명(VIN 등록)] ${vins.length}건`);
     for (const v of vins.slice(0, limit)) out.push(`- ${v.isNew ? '[신규] ' : ''}${String(v.firstSeen).slice(0, 10)} · ${v.make} '${v.model}' · ${(v.years ?? []).join('·')}년형 · ${v.url}`);
+    if (vins.length > limit) out.push(`… 남은 ${vins.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   }
   out.push('\n다음: 미국 사양이다 — 국내 출시·인증 여부와 사양은 회사 확인. 새 모델·주행거리 변화·새 모델명은 news_check로 보도 대조.');
   return textResult(out.join('\n'));
@@ -1943,6 +1944,7 @@ export async function usLitigation(ctx, args) {
     if (x.reading) out.push(`   읽기(가설): ${x.reading}`);
     out.push(`   원문: ${x.url}${x.pdf ? ` · PDF ${x.pdf}` : ''}`);
   }
+  if (ops.length > limit) out.push(`… 남은 ${ops.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (!ops.length) out.push(doc.opinions ? '최근 판결 없음(판결 질의 실패면 미확인).' : '판결 감시 결과 없음 — 다음 수집(평일 07:50) 이후.');
   out.push(`\n[사건 접수 · 출입처 당사자] ${rows.length}건`);
   // 12-07: 국제무역법원 접수에는 다툰 판정 후보(접수 앞 31일 안 상무부 최종 판정 관보, 같은 출입처) — 가설
