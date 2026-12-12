@@ -8471,6 +8471,30 @@ test('us_comments 머리(11-30): 저장된 결과 뒤 GitHub 실행이 실패했
   assert.match(t, /\[USTR 의견서 속 한국·출입 업종 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 11-30 07:20 KST\) — 아래는 11-28 09:20 결과/);
 });
 
+test('국회 법안·해외 특허·상표 머리(12-12): 저장된 결과 뒤 GitHub 실행이 실패했으면 그 줄 — 토 08:40 국회 실패 뒤에도 금 17:40 \'ok\'만 보이던 것', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('assembly-bills', { schema: 'assembly_bills/v1', generatedAt: '2026-12-11T17:40:00+09:00', status: 'complete', baselineSince: '2026-10-01T08:40:00+09:00',
+    checks: [{ source: '열린국회정보 발의법률안', status: 'ok', listed: 500, kept: 36 }], bills: [], events: [], rules: [] });
+  await post('epo-patents', { schema: 'epo_patents/v1', generatedAt: '2026-12-05T06:40:00+09:00', status: 'complete', checks: [{ company: '현대자동차', status: 'ok', total: 0, got: 0, matched: 0 }],
+    filings: [], fresh: [], seen: [], rules: [] });
+  await post('trademarks', { schema: 'trademarks/v1', generatedAt: '2026-12-07T07:10:00+09:00', status: 'complete', window: { from: '2026-09-08', to: '2026-12-07' },
+    checks: [{ source: '상표 현대자동차', status: 'ok', rawTotal: 0, kept: 0 }], filings: [], fresh: [], seen: {}, titles: {}, rules: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  // 실패 기록 전에는 아무 줄도 없다
+  for (const tool of ['assembly_bills', 'patents_abroad', 'trademarks']) assert.doesNotMatch((await call(tool, {}, now)).text, /이 결과 뒤 GitHub 실행/);
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'assembly-bills.yml', '2026-12-11T08:40:00Z', 'success'), run(2, 'assembly-bills.yml', '2026-12-12T01:51:00Z', 'failure'),
+    run(3, 'epo-ops-watch.yml', '2026-12-04T21:40:00Z', 'success'), run(4, 'epo-ops-watch.yml', '2026-12-11T21:40:00Z', 'failure'),
+    run(5, 'trademark-watch.yml', '2026-12-06T22:10:00Z', 'success')];   // 상표는 결과 뒤 실패 없음
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  assert.match((await call('assembly_bills', {}, now)).text,
+    /확인 2026-12-11T17:40[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 10:51 KST\) — 아래는 12-11 17:40 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n열린국회정보 발의법률안 ok/);
+  assert.match((await call('patents_abroad', {}, now)).text,
+    /확인 2026-12-05T06:40[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 06:40 KST\) — 아래는 12-05 06:40 결과/);
+  assert.doesNotMatch((await call('trademarks', {}, now)).text, /이 결과 뒤 GitHub 실행/);
+});
+
 test('GitHub 연속 실패(11-30): 저장 안 하는 push 시험 실행의 성공은 연속 실패를 끊지 않는다(USTR 의견서)', () => {
   const run = (id, file, at, c, e) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: e });
   const wf = mergeRuns({}, [run(1, 'us-ustr.yml', '2026-11-28T00:20:00Z', 'success', 'workflow_dispatch'), run(2, 'us-ustr.yml', '2026-11-29T22:20:00Z', 'failure', 'schedule'),

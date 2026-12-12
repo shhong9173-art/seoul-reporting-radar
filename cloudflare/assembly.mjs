@@ -1,6 +1,7 @@
 // 국회 법안(열린국회정보 국회의원 발의법률안, 평일 08:40·17:40 수집). 저장된 결과만 읽는다.
 import { ageNote, readFeed } from './screen.mjs';
 import { clampInt, hasQuery, textResult } from './common.mjs';
+import { runFailNote } from './gh_runs.mjs';
 
 const KST_MS = 9 * 3600000;
 const has = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
@@ -56,7 +57,10 @@ export async function assemblyBills(ctx, args) {
   const sinceDay = new Date(ctx.now.getTime() + KST_MS - days * 86400000).toISOString().slice(0, 10);
   const checks = doc.checks ?? [];
   const bad = checks.filter((c) => !['ok', 'unset'].includes(c.status));
+  // 12-12: 토 08:40 실행이 열린국회정보 ConnectTimeout으로 실패(이전 결과 유지)했는데 머리는 금 17:40 결과의 'ok'만 — 다음 실행은 월요일
+  const runNote = await runFailNote(ctx, 'assembly-bills.yml', doc.generatedAt);
   const out = [`국회 법안(국회의원 발의법률안 · 출입 업종) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     checks.map((c) => `${c.source} ${c.status}${c.listed !== undefined ? ` ${c.listed}건 중 업종 ${c.kept}건` : ''}${c.checked !== undefined ? ` ${c.checked}/${c.tracked}건 재확인` : ''}${c.error ? `(${c.error})` : ''}`).join(' · '),
     ...(bad.length ? [`미확인(0건 아님): ${bad.map((c) => c.source).join(', ')}`] : []),
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
