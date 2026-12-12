@@ -2242,6 +2242,24 @@ test('정기보수 메모로 접은 사업장의 멈춤·빠짐 줄은 한 줄�
   // 메모로 접힌 줄이 하나뿐이면 묶지 않는다(앞 테스트의 '사업장 가동 중단 신호 · ⓘ 기자 판정' 꼴 그대로)
 });
 
+test('노동위 앞으로 열릴 회의(12-13): limit에서 잘리면 남은 수 — 머리는 3건인데 2줄만 보이고 말이 없던 것', async () => {
+  const opts = PRIVATE();
+  const day = (d) => new Date(NOW.getTime() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const seen = new Date(NOW.getTime() - 86400000).toISOString();
+  const n = (no, company, d) => ({ id: `labor:07:${no}:${day(d)}`, company, commission: '경남', commissionName: '경남지방노동위원회', meeting: '심판회의', day: day(d), time: '14:00',
+    caseNo: no, caseName: `${company} 부당해고 구제신청`, tier: 'B', url: `https://www.nlrc.go.kr/nlrc/gyeongnam/meetingSche/detail.do?mtgId=${no}`, firstSeen: seen });
+  const notices = [n('2026부해901', '한국GM', 1), n('2026부해902', 'LG화학', 4), n('2026부해903', '두산에너빌리티', 2)];
+  const doc = { schema: 'kr_labor/v1', generatedAt: seen, status: 'complete', checks: [{ source: '경남지방노동위원회', status: 'ok', returned: 3 }], counts: {}, seen: {}, notices, events: [], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-labor', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const k = (await call('kr_official', { section: 'labor', limit: 2 }, opts)).text;
+  const ahead = k.split('- 앞으로 열릴 출입처 회의')[1].split('- 출입처 사건')[0];
+  assert.match(ahead, /^\(오늘 포함, 달력·첫 화면\) 3건/);
+  assert.match(ahead, new RegExp(`  ${day(1)} 14:00 · B · 한국GM[^\\n]*\\n  ${day(2)} 14:00 · B · 두산에너빌리티[^\\n]*\\n  … 남은 1건\\(company 낱말로 좁히기\\)\\n$`));
+  assert.doesNotMatch(ahead, /LG화학/);
+  const all = (await call('kr_official', { section: 'labor', limit: 3 }, opts)).text.split('- 출입처 사건')[0];
+  assert.doesNotMatch(all, /남은/);   // 다 보이면 남은 줄 없음
+});
+
 test('같은 사업장 배출구 목록 빠짐(C)은 한 줄로 묶는다(11-23 S-OIL 온산 4·51·6·69번 넉 줄)', async () => {
   const opts = PRIVATE();
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
