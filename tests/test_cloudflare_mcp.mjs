@@ -6975,6 +6975,26 @@ test('기자 기사 자동 대조(my-articles): radar_today 항목에 기자 기
   assert.match(w.text, /안 쓴 항목은 킬이 아니다/);
 });
 
+test('지방의회·국회 회의록: 80자에서 자른 안건 끝에 …(12-12 강원도의회 안건이 \'2. 강원특별\'에서 끊김), 짧은 안건은 그대로', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const long = '1. 강원특별자치도 한국AIㆍ반도체교육원 설치 및 관리ㆍ운영에 관한 조례안(조성호 의원 대표발의)(조성호ㆍ전찬성ㆍ하석균 의원 발의)2. 강원특별자치도 산업단지 조례안';
+  const it = { id: 'clik:CLIKL', company: 'LS전선', council: '강원특별자치도의회', meeting: '기타', date: '20261123', agenda: long,
+    snippets: ['지방투자촉진보조금 동해시 1개 업체 LS전선입니다.'], tier: 'A', docid: 'CLIKL', url: '', firstSeen: now };
+  const doc = { schema: 'council_minutes/v1', generatedAt: now, status: 'complete', items: [it, { ...it, id: 'clik:CLIKS', company: '기아', agenda: '1. 시정에 관한 질문' }],
+    checks: [{ source: '국회도서관 지방의회 회의록(CLIK)', status: 'ok', returned: 2, opened: 2 }], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/council-minutes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const text = (await call('kr_official', { section: 'council' }, opts)).text;
+  assert.match(text, /LS전선 · 안건 1\. 강원특별자치도 한국AI[^\n]{60,80}…\n/);
+  assert.match(text, /기아 · 안건 1\. 시정에 관한 질문\n/);
+  const asm = { schema: 'assembly_minutes/v1', generatedAt: now, status: 'complete', checks: [{ source: '국회 회의록', status: 'ok' }], events: [],
+    items: [{ id: 'na:1', company: '현대차', committee: '산업통상자원중소벤처기업위원회', kind: '회의록', date: '20261120', agenda: long, snippets: ['현대차'], tier: 'A', firstSeen: now }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/assembly-minutes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(asm) }), env, {})).status, 200);
+  const at = (await call('kr_official', { section: 'assembly' }, opts)).text;
+  assert.match(at, /현대차 · 안건 1\. 강원특별자치도[^\n]{60,80}…\n/);
+});
+
 test('지방의회 회의록(council-minutes): 키 없으면 미설정(0건 아님), 있으면 A·대조 낱말(의회 이름 필수)·kr_official council 구역', async () => {
   const opts = PRIVATE();
   const env = opts.env;
