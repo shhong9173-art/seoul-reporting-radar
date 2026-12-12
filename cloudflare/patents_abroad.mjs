@@ -85,7 +85,7 @@ export async function patentsAbroad(ctx, args) {
     out.push(`- ${f.isNew ? '[새 공개] ' : ''}${newField ? '[처음 보는 기술 분야] ' : ''}${(f.companies ?? []).join('·')} · ${kr?.title ? `「${kr.title}」(국내 공개 제목) · 영문 ${en}` : en}`);
     out.push(`   ${ids} · 출원인 ${(f.applicants ?? []).filter((n) => !/^[A-Z0-9 ,.&()'-]+$/.test(n) || !(f.applicants ?? []).some((m) => m !== n && m.toUpperCase() === n)).slice(0, 4).join(' / ') || '?'}`);
     const prios = f.priorities ?? (f.priority ? [f.priority] : []);
-    out.push(`   IPC ${(f.ipc ?? []).map(ipcLabel).join(', ') || '미기재'} · 출원 ${f.applicationDate ?? '?'}${prios.length ? ` · 우선권 ${prios.slice(0, 3).map((p) => `${p.number}(${p.date ?? '?'})`).join(', ')}` : ''} · 처음 본 날 ${String(f.firstSeen ?? '').slice(0, 10)}`);
+    out.push(`   IPC ${ipcLabels(f.ipc) || '미기재'} · 출원 ${f.applicationDate ?? '?'}${prios.length ? ` · 우선권 ${prios.slice(0, 3).map((p) => `${p.number}(${p.date ?? '?'})`).join(', ')}` : ''} · 처음 본 날 ${String(f.firstSeen ?? '').slice(0, 10)}`);
     const krp = group.find((g) => g.krPriority)?.krPriority;
     const abroad = group.find((g) => g.priorityAbroad)?.priorityAbroad;
     const krPct = group.find((g) => g.krPct)?.krPct;
@@ -103,4 +103,22 @@ export async function patentsAbroad(ctx, args) {
   out.push('\n검증 상태: EPO OPS 서지(자동 수집). 원문은 Espacenet 링크에서 청구항·도면·패밀리(국내 KR 출원) 확인.');
   out.push('다음: 국내 공개가 이어진 것은 KIPRIS 원문(청구항)부터, 아니면 우선권 KR 번호로 KIPRIS 확인 → news_check(회사+기술 낱말, 한글 제목 낱말) → 회사에 "출원 사실과 적용 계획(양산·제품 연결 여부)" 확인. 공개만으로 개발 완료·양산을 쓰지 않는다.');
   return textResult(out.join('\n'));
+}
+
+// 12-12: 'H01M 10/052(전지), H01M 10/056(전지), H01M 10/0562(전지), …'처럼 같은 분류 풀이가 줄마다 되풀이됐다 —
+// 앞 네 자리(분류)가 같은 부호는 'H01M 10/052·10/056(전지)'로 한 번만 풀이한다. 부호는 하나도 빼지 않는다.
+export function ipcLabels(codes) {
+  const groups = new Map();
+  for (const code of codes ?? []) {
+    const s = String(code ?? '').trim();
+    if (!s) continue;
+    const k = s.slice(0, 4);
+    if (!groups.has(k)) groups.set(k, []);
+    const rest = s.slice(4).trim();
+    if (rest) groups.get(k).push(rest);
+  }
+  return [...groups].map(([k, rests]) => {
+    const body = rests.length ? `${k} ${rests.join('·')}` : k;
+    return IPC[k] ? `${body}(${IPC[k]})` : body;
+  }).join(', ');
 }
