@@ -6392,7 +6392,8 @@ test('영국 TRA 공개기록(11-13): 출입처·한국 정부가 낸 문서와 
   assert.match(t, /\[영국 TRA 공개기록 · 한국산 진행 조사 1건 · 확인 [^\]]+ · 기준선 2026-10-20\]\n- AD0092 Suspension Polyvinyl Chloride from China, Mexico, and South Korea · Dumping Investigation · 개시 2026-08-04 · 목록 갱신 2026-10-25 · 공개기록 29줄\(낸 곳 14곳\) · 출입처 당사자 LG화학·한화솔루션 · 한국 정부 참여\n   원문: https:\/\/public-file/);
   assert.match(t, /문서\(게시일 기준\): A·B 2건 · 그 밖 C 1건 숨김\(show_all=true\)/);
   assert.match(t, /- A \[신규\] · 게시 2026-10-25 · AD0092 · LG Chem, Ltd\.\(Exporter\) · 「General」\n   출입처가 낸 문서 · 출입처 LG화학\n   파일 1개: 0-LGC-Request-for-Immediate-Termination\.pdf\n   본문 못 읽음\(글자 없음\(스캔 이미지일 수 있음\)\)\n   원문: /);
-  assert.match(t, /   본문 대목\(CD-01890_Note\.pdf, 3쪽 중 앞 40쪽\): "If so, the normal value for LG Chem, Ltd\. and Hanwha Solutions Corporation/);
+  assert.match(t, /   본문 대목\(CD-01890_Note\.pdf, 3쪽 전부\): "If so, the normal value for LG Chem, Ltd\. and Hanwha Solutions Corporation/);
+  assert.doesNotMatch(t, /3쪽 중 앞 40쪽/);                // 12-13: 40쪽 이하는 다 읽은 것
   assert.doesNotMatch(t, /Tianjin Bohua/);
   assert.match((await call('trade_remedies', { section: 'tra', show_all: true }, opts)).text, /- C \[신규\] · 게시 2026-10-24 · AD0092 · Tianjin Bohua/);
   assert.match((await call('trade_remedies', { section: 'tra', company: 'LG화학' }, opts)).text, /문서\(게시일 기준\): A·B 2건/);
