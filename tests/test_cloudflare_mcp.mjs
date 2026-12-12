@@ -10306,6 +10306,21 @@ test('공정위 심의안건(12-01): kr_signals section=ftc에 심의 예정 출
   assert.doesNotMatch(r, /2026경제0102/);   // 첫 실행 기준선
 });
 
+test('지분공시·공시 시즌 비교표 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 기자 전용 연결에만', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const at = { ...opts, fetch: fakeFetch(), now: new Date('2026-11-14T21:05:00+09:00') };
+  const texts = async (o) => [(await call('governance_changes', { days: 30 }, o)).text, (await call('earnings_compare', {}, o)).text];
+  for (const t of await texts(at)) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'governance-watch.yml', '2026-10-25T22:40:00Z', 'success'), run(2, 'governance-watch.yml', '2026-11-12T22:40:00Z', 'failure'), run(3, 'governance-watch.yml', '2026-11-13T22:40:00Z', 'failure'),
+    run(4, 'earnings-compare.yml', '2026-11-13T09:40:00Z', 'success'), run(5, 'earnings-compare.yml', '2026-11-14T09:40:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-11-14T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [gov, earn] = await texts(at);
+  assert.match(gov, /^지분·지배구조 공시 · [^\n]*\n\[기자 전용\] ⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 11-14 07:40 KST\) — 아래는 10-26 07:40 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n수집 /);
+  assert.match(earn, /^공시 시즌 비교표 · [^\n]*\n\[기자 전용\] ⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 11-14 18:40 KST\) — 아래는 11-13 18:40 결과/);
+  for (const t of await texts({ fetch: fakeFetch(), now: at.now })) assert.doesNotMatch(t, /GitHub/);   // 공개 연결엔 없음
+});
+
 test('kr_stats section=customs(12-01): 관세청 HS6 월별 계열은 US Census 칸이 아니라 따로', async () => {
   const opts = PRIVATE();
   const doc = { schema: 'kr_stats/v1', generatedAt: '2026-10-26T07:30:00+09:00', status: 'complete', checks: [{ source: '관세청 HS6 월별(저장소)', status: 'ok' }], events: [],
