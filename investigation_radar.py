@@ -53,10 +53,10 @@ def numeric_for(c):
 def money_vals(r):return [str(n) for n in (r.get('numbers') or []) if re.search(r'(조원|억원|만원|달러|USD|EUR)$',str(n))]
 # 12-13: 공시 '9,017억원'과 기사 '9017억'·'9천17억'·'9,017억 원'·'0.9조'를 글자로만 비교해, 이미 실린 금액도
 # '공시 미보도 숫자'가 될 수 있었다(이 저장소 기사 제목은 '억' 뒤 '원'을 빼는 쪽이 더 많다). 원화 금액은 값으로 맞춘다
-WON_UNIT={'조':10**12,'억':10**8,'만':10**4}
+WON_UNIT={'조':10**12,'억':10**8,'백만':10**6,'만':10**4}  # 공시 표는 '15,000백만원'(=150억원)으로도 적는다
 THOUSANDS_RE=re.compile(r'(\d+)\s*천\s*(?:(\d)\s*백\s*)?(\d{1,3})?(?=\s*(?:조|억|만))')
 JO_EOK_RE=re.compile(r'(?<![\d.,])(\d[\d,]*)\s*조\s*(\d[\d,]*)\s*억')
-MONEY_RE=re.compile(r'(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(조|억|만)\s*원?')
+MONEY_RE=re.compile(r'(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(조|억|백만|만)\s*원?')
 def money_keys(s):
     s=THOUSANDS_RE.sub(lambda m:str(int(m[1])*1000+int(m[2] or 0)*100+int(m[3] or 0)),str(s or ''))
     s=JO_EOK_RE.sub(lambda m:f"{int(m[1].replace(',',''))*10000+int(m[2].replace(',',''))}억",s)
