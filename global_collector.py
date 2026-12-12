@@ -86,7 +86,9 @@ US_COMMUNITY = re.compile(r"\bdonat(?:es|ed|ion|ions)\b|\bcharit|\bscholarships?
                           r"\bsoftball\b|\bgolf (?:tournament|classic)\b|\bholiday (?:parade|celebration|party)\b|\bveterans day\b|"
                           r"\bbest for vets\b|\bheroes make america\b|\bschool supplies\b|\bblood drive\b|\b5k\b|"
                           # 12-07: Statesboro Herald 'Hyundai Metaplant … employee-led initiative for veterans'(참전용사 행사)가 C로 남았다
-                          r"\bveterans\b|\bemployee-led\b", re.I)
+                          r"\bveterans\b|\bemployee-led\b|"
+                          # 12-12 운영: WSFA 'Hyundai Motor Manufacturing Alabama holds 22nd annual Toys for Tots drive'(장난감 기부)가 '공장'으로 B
+                          r"\btoys? for tots\b|\b(?:coat|food|supply|supplies|book|clothing|holiday) drive\b|\bangel tree\b", re.I)
 
 DOMESTIC_EN = re.compile(r"korea herald|korea times|joongang|yonhap|korea economic daily|ked global|businesskorea|business korea|pulse by maeil|maeil|"
                          r"chosun|donga|hankyoreh|aju|seoul economic|the investor|korea bizwire|korea\.net|arirang|kbs|mbc|sbs|kpop|asiae|"
