@@ -94,7 +94,10 @@ const VIEWS = {
         ratioChange: 0.05, tags: [], reason: '단순투자', routine: true, url: 'https://dart.fss.or.kr/y' },
       // 11-19 운영 꼴: 10% 이상 주주 첫 보고(증감 칸 = 보유 전체)
       { company: '현대제철', team: '철강·비철', kind: '임원·주요주주', date: '2026-10-24', receiptNo: '20261024000277', reporter: '국민연금공단', role: '10%이상주주',
-        ratio: 10, ratioChange: 10, firstReport: true, tags: ['[10% 이상 주주로 첫 보고 · 보유 10.00%]'], routine: false, url: 'https://dart.fss.or.kr/w' }] },
+        ratio: 10, ratioChange: 10, firstReport: true, tags: ['[10% 이상 주주로 첫 보고 · 보유 10.00%]'], routine: false, url: 'https://dart.fss.or.kr/w' },
+      // 12-12 운영 꼴: 비율 그대로인 계약 변경 보고(LS 구자열)
+      { company: 'LS', team: '전력·에너지', kind: '대량보유(5%)', date: '2026-10-25', receiptNo: '20261025000618', reporter: '구자열',
+        ratio: 33.11, ratioChange: 0, tags: ['[사유: 특별관계자·계약]'], reason: '특별관계자 보유주식에 관한 계약 변경', routine: false, url: 'https://dart.fss.or.kr/v' }] },
 };
 
 const RSS = `<?xml version="1.0"?><rss version="2.0"><channel>
@@ -210,6 +213,9 @@ test('governance_changes shows stake moves, hides routine reports and keeps fail
   assert.match(r.text, /현대제철 \| 임원·주요주주 \| 국민연금공단\(10%이상주주\) 첫 보고\(직전 보고 없음 — 증감 칸은 보유 전체\) → 10% \[10% 이상 주주로 첫 보고 · 보유 10\.00%\]/);
   assert.doesNotMatch(r.text, /\+10%p/);
   assert.match(r.text, /KG스틸 \| 임원 집단 보고 \| 임원·주요주주 15명 순증감 \+134,222주 \[같은 날 15명 보고\]/);
+  // 12-12: 증감 0이면 '0%p → 33.11%'(0에서 오른 것처럼)가 아니라 '비율 그대로'
+  assert.match(r.text, /LS \| 대량보유\(5%\) \| 구자열 비율 그대로\(증감 0%p — 보고 사유 확인\) · 보고서 기재 보유비율 33\.11%/);
+  assert.doesNotMatch(r.text, /구자열 0%p/);
   assert.match((await call('governance_changes', { include_routine: true })).text, /국민연금공단/);
 });
 

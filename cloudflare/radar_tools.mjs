@@ -197,10 +197,13 @@ export async function governance(ctx, args) {
   for (const x of rows.slice(0, limit)) {
     // 첫 보고(11-22): 증감 칸이 보유 전체와 같다 — '+10%p'처럼 쓰면 10%p를 산 것으로 읽힌다
     const delta = x.firstReport ? ' 첫 보고(직전 보고 없음 — 증감 칸은 보유 전체)'
+      // 12-12 운영: LS 구자열 5% 보고(사유 '특별관계자 보유주식에 관한 계약 변경')가 '0%p → 33.11%'로 떠 비율이 0에서 올라간 것처럼 읽혔다 — 0이면 '그대로'
+      : x.ratioChange === 0 ? ' 비율 그대로(증감 0%p — 보고 사유 확인)'
       : typeof x.ratioChange === 'number' ? ` ${x.ratioChange > 0 ? '+' : ''}${x.ratioChange}%p`
       : (x.groupKey && typeof x.sharesChange === 'number' ? ` 순증감 ${x.sharesChange > 0 ? '+' : ''}${x.sharesChange.toLocaleString('en-US')}주` : '');
     // 5% reports state the holder group's combined ratio (보고자+특별관계자); insider reports are per person.
-    const ratio = typeof x.ratio !== 'number' ? '' : x.kind === '대량보유(5%)' ? ` → 보고서 기재 보유비율 ${x.ratio}%(특별관계자 포함 가능)` : ` → ${x.ratio}%`;
+    const arrow = !x.firstReport && x.ratioChange === 0 ? ' ·' : ' →';
+    const ratio = typeof x.ratio !== 'number' ? '' : x.kind === '대량보유(5%)' ? `${arrow} 보고서 기재 보유비율 ${x.ratio}%(특별관계자 포함 가능)` : `${arrow} ${x.ratio}%`;
     out.push(`${x.date} | ${x.company} | ${x.kind} | ${x.reporter}${x.role ? `(${x.role})` : ''}${delta}${ratio} ${(x.tags ?? []).join('')}`);
     if (x.reason) out.push(`   사유: ${x.reason}`);
     if (x.url) out.push(`   ${x.url}`);
