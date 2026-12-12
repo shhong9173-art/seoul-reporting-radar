@@ -2301,6 +2301,15 @@ async function insolvencySection(ctx, q, days, limit) {
   return out;
 }
 
+// 12-12 운영: 울산 남구 새올 목록에는 공고번호 칸이 없어(10-30 형식) '잡힌 사실:  「…」'처럼 번호 자리가 비었다 — 상세 페이지 본문의
+// '고시공고번호 : 울산광역시 남구 공고 제2026-2027호'에서 번호를 읽는다(제목 속 허가 번호 '[제2026-28-1호, …]'는 공고 번호가 아니다)
+export function localNoticeNo(x) {
+  const no = String(x?.no ?? '').trim();
+  if (no) return no;
+  const m = /고시\s*공고\s*번호\s*:\s*([^:]{0,40}?(?:공고|고시)\s*제?\s*\d{4}\s*-\s*\d+\s*호)/.exec(String(x?.detail?.body ?? ''));
+  return m ? m[1].replace(/\s+/g, ' ').trim() : '';
+}
+
 // Notices of the cities and counties where beat plants are (kr-local feed, 새올 고시·공고), shown under kr_official.
 async function localSection(ctx, q, days, limit) {
   const doc = await readFeed(ctx, 'kr-local');
@@ -2320,7 +2329,8 @@ async function localSection(ctx, q, days, limit) {
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
     out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[첫 조회 기준선] ' : ''}${x.date ?? '?'} · ${x.city} · ${x.company ?? '출입처 이름 없음'} · ${x.tier}`);
-    out.push(`   잡힌 사실: ${x.no ?? ''} 「${x.detail?.title ?? x.title}」 · ${x.dept ?? '담당 부서 미기재'}${x.plants ? ` (이 시·군의 출입처 공장: ${x.plants})` : ''}`);
+    const no = localNoticeNo(x);
+    out.push(`   잡힌 사실: ${no ? `${no} ` : ''}「${x.detail?.title ?? x.title}」 · ${x.dept ?? '담당 부서 미기재'}${x.plants ? ` (이 시·군의 출입처 공장: ${x.plants})` : ''}`);
     if (x.detail?.body) out.push(`   본문 앞부분(상세 페이지${x.detailVia === 'browser' ? ', 기자 컴퓨터에서 읽음' : ''}): ${x.detail.body}`);
     const outline = attachmentOutline(x);
     if (outline) out.push(`   첨부 원문에서 뽑은 사업 개요(자동${x.detailVia === 'browser' ? '·기자 컴퓨터에서 읽음' : ''} — 첨부 원문 확인): ${outline}`);

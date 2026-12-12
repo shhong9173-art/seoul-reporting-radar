@@ -2508,6 +2508,15 @@ test('겹친 신호(12-01): 새 항목 없는 지난 묶음은 대표 한 줄만
   assert.doesNotMatch(full, /접음/);
 });
 
+test('지자체 공고: 목록에 공고번호 칸이 없으면 상세 본문의 고시공고번호(12-12 울산 남구)', async () => {
+  const { localNoticeNo } = await import('../cloudflare/overseas.mjs');
+  const body = '담당부서 : 건설과 담당자 : 김도현 등록일 : 2026-11-23 공고문.xlsx 고시공고구분 : 공고(일반공고) 고시공고번호 : 울산광역시 남구 공고 제2026-2027호 「도로법」제61조 …';
+  assert.equal(localNoticeNo({ no: null, title: '도로점용(굴착) 변경 허가 공고[제2026-28-1호, 태광산업(주)]', detail: { body } }), '울산광역시 남구 공고 제2026-2027호');
+  assert.equal(localNoticeNo({ no: '울주군 공고 제2026-3062호', detail: { body } }), '울주군 공고 제2026-3062호');   // 목록 번호가 있으면 그대로
+  assert.equal(localNoticeNo({ no: null, title: '도로점용 허가 공고[제2026-28-1호]' }), '');                       // 상세 없음 — 제목 속 허가 번호는 쓰지 않음
+  assert.equal(localNoticeNo({ no: null, detail: { body: '고시공고번호 : 미기재' } }), '');
+});
+
 test('radar_today shows converging signals above the tiers', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 2 * 3600000).toISOString();
