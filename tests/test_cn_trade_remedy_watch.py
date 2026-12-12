@@ -101,6 +101,10 @@ class Parse(unittest.TestCase):
                                       {"name": "HDC聚合物株式会社", "en": "HDC POLYALL Co.,Ltd.", "rate": "32.7%"},
                                       {"name": "其他韩国公司", "en": "", "rate": "46.8%"}])
         self.assertEqual(d["companies"], [])   # 도레이첨단소재·HDC폴리올은 출입처 아님
+        # 12-12: 끝줄 '其他韩国公司'는 회사 이름이 아니라 그 밖의 한국 업체 일괄 세율 — 우리말로
+        e = {"duty": "반덤핑", "kind": "일몰 재심 판정", "title": "t", "productKo": "PPS", "productCn": "聚苯硫醚", "date": "2026-11-30", "korea": True, "detail": d}
+        self.assertIn("HDC POLYALL Co.,Ltd. 32.7% · 그 밖의 한국 업체 46.8%", w.event_text(e))
+        self.assertNotIn("其他韩国公司", w.event_text(e))
 
     def test_kinds_products_and_duties(self):
         self.assertEqual([w.kind_of(t) for t in (PPS_T, ENB_T, NBR_OLD_T, NBR_NEW_T, BEEF_T)],
@@ -136,7 +140,7 @@ class Run(unittest.TestCase):
         self.assertEqual([e["title"] for e in doc["entries"]], [PPS_T.replace("  ", " "), NBR_OLD_T])   # 한국 없는 ENB·소고기는 안 남김
         ev = doc["events"][0]
         self.assertEqual((ev["id"], ev["tier"], ev["kind"]), ("cntr:64eeb9fe1fb948c0a3c4", "B", "중국 무역구제(일몰 재심 판정)"))
-        self.assertIn("한국 업체 세율 Toray Advanced Materials Korea Inc. 26.4% · HDC POLYALL Co.,Ltd. 32.7% · 其他韩国公司 46.8%", ev["text"])
+        self.assertIn("한국 업체 세율 Toray Advanced Materials Korea Inc. 26.4% · HDC POLYALL Co.,Ltd. 32.7% · 그 밖의 한국 업체 46.8%", ev["text"])
         self.assertIn("품목 폴리페닐렌설파이드(PPS)(聚苯硫醚)", ev["text"])
         self.assertTrue(next(e for e in doc["entries"] if e["title"] == NBR_OLD_T)["baseline"])   # 11-06 — 14일 밖, 기준선
         self.assertEqual(len(doc["seen"]), 4)
