@@ -1,6 +1,42 @@
 {
-  "generatedAt": "2026-12-13T21:11:56.543878+00:00",
+  "generatedAt": "2026-12-13T21:32:24.157528+00:00",
   "items": [
+    {
+      "kind": "공시 미보도 숫자",
+      "score": 100,
+      "headline": "한화솔루션, 수주 늘자 2,725억원 투자…생산능력 확충이 관건",
+      "why": "DART의 2,725억원이 최근 기사에서 충분히 설명됐는지 확인할 가치가 있는 후보.",
+      "lines": [
+        "DART 타법인주식및출자증권취득결정에서 2,725억원, 9,017억원, 25억원 확인",
+        "울산신문: 한화솔루션 울산공장 후원 통합 e스포츠 축제 성료 - 울산신문",
+        "스페셜경제: 한화솔루션, 한화임팩트 지분 7500억원 매각 추진 - 스페셜경제",
+        "공시 숫자를 기존 투자·생산·수주 계획과 대조해 실제 변화인지 확인",
+        "재편 전후 공장·인력·자산 변화를 비교해 실제 사업 전환 여부 확인"
+      ],
+      "questions": [
+        "이 숫자는 기존 공개 계획보다 얼마나 늘거나 줄었나?",
+        "실제 생산능력·수주·원가 변화와 연결되는가?",
+        "경쟁사도 같은 방향으로 움직이는가?"
+      ],
+      "company": "한화솔루션",
+      "category": "재생에너지",
+      "numbers": [
+        "2,725억원",
+        "9,017억원",
+        "25억원"
+      ],
+      "sources": [
+        "DART",
+        "울산신문",
+        "스페셜경제"
+      ],
+      "competitors": [
+        "두산에너빌리티"
+      ],
+      "global": [],
+      "qualityGate": "pass",
+      "qualityReason": "숫자·복수 근거·사업 변화·제목의 주장까지 모두 근거로 확인된 후보"
+    },
     {
       "kind": "글로벌→국내",
       "score": 90,
@@ -24,7 +60,7 @@
       "sources": [
         "Automotive News",
         "InsideEVs",
-        "CnEVPost",
+        "CarNewsChina",
         "데일리카",
         "이투데이"
       ],
@@ -89,65 +125,35 @@
           "krw": []
         },
         {
-          "title": "EV Battery News in China - CATL, BYD & More",
-          "url": "https://news.google.com/rss/articles/CBMiQ0FVX3lxTE1sRV9wYkg5S0lVR1QtLTBMTFFBVTUxZlRYeFJhNElIM3dNUEhJR3hIYUIxcFR5S0U2OE8tZ2ZaalRXX3c?oc=5",
-          "published": "2026-12-12T23:48:03+09:00",
-          "sourceName": "CnEVPost",
+          "title": "BYD’s next-gen Dolphin EV spotted in China with a European look and potential Flash Charging [VIDEO]",
+          "url": "https://carnewschina.com/2026/12/12/byds-next-gen-dolphin-ev-spotted-in-china-with-a-european-look-and-potential-flash-charging-video/",
+          "published": "2026-12-13T00:53:19+09:00",
+          "sourceName": "CarNewsChina",
           "category": "글로벌",
           "global": true,
-          "globalSource": "CnEVPost",
+          "globalSource": "CarNewsChina",
           "summary": "",
-          "globalScore": 57,
-          "koTitle": "중국 전기차 배터리 소식 - CATL, BYD 등",
-          "koSummary": "",
+          "globalScore": 61,
+          "koTitle": "BYD 차세대 돌핀 전기차, 중국서 유럽 스타일로 포착…고속 충전 지원 가능성 제기돼",
+          "koSummary": "중국에서 BYD의 신형 돌핀 전기차가 포착됐다. 이 차량은 유럽형 돌핀 G DM-i와 디자인적 유사성을 공유하며, 후륜구동과 BYD의 블레이드 배터리 2.0을 탑재할 수 있다.",
           "translationStatus": "translated_ai",
-          "globalWhy": "한국 자동차·부품·배터리 산업과 연결되거나 글로벌 공급망·통상·생산 변화가 큰 해외 신호입니다.",
+          "summarySource": "CarNewsChina RSS",
+          "globalWhy": "한국 자동차·부품·배터리·전력·에너지 산업과 연결되거나 글로벌 공급망·통상·생산 변화가 큰 해외 신호입니다.",
           "globalBeat": false,
-          "beatCompanies": [],
           "globalPitch": false,
-          "summaryTranslationStatus": "no_summary",
+          "beatCompanies": [],
           "translationVersion": 5,
-          "translationCacheUsed": true,
+          "summaryTranslationStatus": "summarized_ai",
+          "translationCacheUsed": false,
+          "summaryVersion": 2,
           "numbersNotInSource": [],
-          "firstSeen": "2026-12-07T00:31:24+09:00",
+          "firstSeen": "2026-12-13T01:12:14+09:00",
           "checkTerms": [],
           "affiliateLead": [],
           "titleCompanies": [],
           "krw": []
         }
       ],
-      "qualityGate": "pass",
-      "qualityReason": "숫자·복수 근거·사업 변화·제목의 주장까지 모두 근거로 확인된 후보"
-    },
-    {
-      "kind": "전략 변화",
-      "score": 87,
-      "headline": "코오롱인더, 사업재편 본격화…줄이는 사업·키우는 사업은",
-      "why": "한 회사에서 서로 다른 사업 신호가 동시에 움직여 단일 뉴스보다 전략 변화로 볼 근거가 있는 후보.",
-      "lines": [
-        "최근 30일 기술·상용화, 사업재편 신호가 동시에 확인됨",
-        "비즈워치: 반년 줄다리기 끝 전자소재 매각…코오롱인더, 비주력 떼고 체력 키울까 - 비즈워치",
-        "뉴스핌: 코오롱인더, 전자재료 사업 2208억원에 매각…고부가 소재 집중 - 뉴스핌",
-        "기존 사업계획·공시 수치와 실제 투자·생산·수주 흐름을 대조",
-        "경쟁사 GS칼텍스와 투자·생산·수주 속도를 비교"
-      ],
-      "questions": [
-        "기존 중장기 계획에서 무엇이 실제로 달라졌나?",
-        "경쟁사와 비교해 무엇이 다른가?",
-        "투자 확대가 매출·생산능력·수익성으로 이어지는가?"
-      ],
-      "company": "코오롱인더",
-      "category": "화학·소재",
-      "numbers": [],
-      "sources": [
-        "비즈워치",
-        "뉴스핌",
-        "한국금융신문"
-      ],
-      "competitors": [
-        "GS칼텍스"
-      ],
-      "global": [],
       "qualityGate": "pass",
       "qualityReason": "숫자·복수 근거·사업 변화·제목의 주장까지 모두 근거로 확인된 후보"
     }
