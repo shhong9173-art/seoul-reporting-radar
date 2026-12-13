@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T07:44:32+09:00",
+  "generatedAt": "2026-12-13T11:01:04+09:00",
   "status": "official_date_triage",
   "windowStart": "2026-12-11",
   "windowEnd": "2026-12-13",
@@ -9,7 +9,7 @@
       "name": "recent_contracts",
       "status": "snapshot_older_than_24h",
       "sourceAt": "2026-12-11T21:04:00+09:00",
-      "sourceAgeHours": 34.7,
+      "sourceAgeHours": 38.0,
       "records": 4,
       "checkedQueries": 13,
       "failedQueries": 0,
@@ -19,7 +19,7 @@
       "name": "overseas_official",
       "status": "snapshot_older_than_24h",
       "sourceAt": "2026-12-11T21:04:38+09:00",
-      "sourceAgeHours": 34.7,
+      "sourceAgeHours": 37.9,
       "records": 9,
       "checkedQueries": 16,
       "failedQueries": 0,
@@ -29,7 +29,7 @@
       "name": "investigation_hunt",
       "status": "snapshot_older_than_24h",
       "sourceAt": "2026-12-11T21:24:20+09:00",
-      "sourceAgeHours": 34.3,
+      "sourceAgeHours": 37.6,
       "records": 1,
       "checkedQueries": null,
       "failedQueries": null,
@@ -37,9 +37,9 @@
     },
     {
       "name": "recent_metric_changes",
-      "status": "checked_source",
+      "status": "snapshot_older_than_24h",
       "sourceAt": "2026-12-12T09:25:40+09:00",
-      "sourceAgeHours": 22.3,
+      "sourceAgeHours": 25.6,
       "records": 42,
       "checkedQueries": null,
       "failedQueries": null,
@@ -48,8 +48,8 @@
     {
       "name": "nhtsa_official",
       "status": "partial_collection",
-      "sourceAt": "2026-12-12T12:20:07.268303+09:00",
-      "sourceAgeHours": 19.4,
+      "sourceAt": "2026-12-13T11:01:04.802140+09:00",
+      "sourceAgeHours": 0.0,
       "records": 85,
       "checkedQueries": 7,
       "failedQueries": 1,
@@ -71,6 +71,7 @@
     "recent_contracts",
     "overseas_official",
     "investigation_hunt",
+    "recent_metric_changes",
     "nhtsa_official",
     "dart_beat_monitor"
   ],
@@ -689,7 +690,7 @@
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-12T12:20:07.268303+09:00"
+      "sourceSnapshotAt": "2026-12-13T11:01:04.802140+09:00"
     },
     {
       "id": "NHTSA:11730691",
@@ -713,7 +714,7 @@
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-12T12:20:07.268303+09:00"
+      "sourceSnapshotAt": "2026-12-13T11:01:04.802140+09:00"
     },
     {
       "id": "DART_FILING:20261204800728",
@@ -1249,5 +1250,5 @@
   ],
   "beatWideDartExcluded": 9,
   "beatWideDartSourceAt": "2026-12-13T07:43:49+09:00",
-  "baseTriageGeneratedAt": "2026-12-13T07:44:32+09:00"
+  "baseTriageGeneratedAt": "2026-12-13T11:01:04+09:00"
 }
