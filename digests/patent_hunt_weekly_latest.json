@@ -1,20 +1,20 @@
 {
-  "generatedAt": "2026-12-07T08:34:17+09:00",
+  "generatedAt": "2026-12-14T08:34:42+09:00",
   "source": "KIPRISPlus Patent/Utility Publication official Open API",
   "status": "official_search_completed",
-  "reportingWindow": "20261102~20261207",
-  "actualApiRequestWindow": "20261128~20261207",
+  "reportingWindow": "20261109~20261214",
+  "actualApiRequestWindow": "20261205~20261214",
   "windowMode": "verified_snapshot_plus_overlap_delta",
-  "retainedPriorVerifiedDocuments": 87,
+  "retainedPriorVerifiedDocuments": 74,
   "priorVerifiedSnapshotUsed": true,
   "applicantCount": 13,
   "companyChecks": [
     {
       "company": "LG화학",
       "status": "checked",
-      "matched": 18,
-      "rawTotal": 18,
-      "rawRetrieved": 18,
+      "matched": 7,
+      "rawTotal": 7,
+      "rawRetrieved": 7,
       "requests": 1,
       "windows": 1
     },
@@ -39,9 +39,9 @@
     {
       "company": "S-OIL",
       "status": "checked",
-      "matched": 0,
-      "rawTotal": 0,
-      "rawRetrieved": 0,
+      "matched": 1,
+      "rawTotal": 1,
+      "rawRetrieved": 1,
       "requests": 1,
       "windows": 1
     },
@@ -75,9 +75,9 @@
     {
       "company": "KG모빌리티",
       "status": "checked",
-      "matched": 2,
-      "rawTotal": 2,
-      "rawRetrieved": 2,
+      "matched": 0,
+      "rawTotal": 0,
+      "rawRetrieved": 0,
       "requests": 1,
       "windows": 1
     },
@@ -127,15 +127,72 @@
       "windows": 1
     }
   ],
-  "candidateCount": 111,
-  "topicMatchedCount": 25,
-  "unclassifiedCount": 86,
+  "candidateCount": 86,
+  "topicMatchedCount": 24,
+  "unclassifiedCount": 62,
   "capturePolicy": "35일 공개공보에서 공식 출입처 법인명·공개번호·공개일 검증; 기술 키워드 제외 없음",
   "completelyCheckedCompanies": 13,
   "baselineInitialized": false,
-  "alertCount": 22,
-  "historicalBackfillCount": 2,
+  "alertCount": 9,
+  "historicalBackfillCount": 3,
   "items": [
+    {
+      "company": "LG화학",
+      "applicants": [
+        "주식회사 엘지화학"
+      ],
+      "applicationNumber": "1020260099396",
+      "publicationNumber": "1020260174703",
+      "applicationDate": "20260601",
+      "publicationDate": "20261209",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "폴리올레핀 조성물 및 폴리올레핀 조성물의 제조 방법",
+      "abstract": "중합체 및 중합체의 제조 방법이 제공된다. 본 발명의 중합체는 특정 화학식으로 표시될 수 있다. 본 발명의 중합체의 제조 방법은 올레핀계 단량체를, 특정 화학식으로 표시되는 유기 아연 화합물의 존재 하에서, 전이금속 촉매로 배위 중합하여 특정 화학식으로 표시되는 화합물을 제조하고 이 화합물과 황 함유 화합물을 반응시킬 수 있다.",
+      "ipc": "C08F 8/34|C08F 297/08|C08F 2/38",
+      "themes": [
+        {
+          "theme": "순환소재·폐차재활용",
+          "titleHits": [],
+          "abstractHits": [
+            "단량체"
+          ]
+        },
+        {
+          "theme": "석유화학·정유 공정",
+          "titleHits": [
+            "폴리올레핀"
+          ],
+          "abstractHits": []
+        }
+      ],
+      "priorityScore": 65,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260174703",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260174703의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": true,
+      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260174703\" \"LG화학\"",
+        "articles": []
+      }
+    },
     {
       "company": "SK이노베이션",
       "applicants": [
@@ -262,64 +319,245 @@
     {
       "company": "SK이노베이션",
       "applicants": [
-        "에스케이이노베이션 주식회사"
+        "에스케이이노베이션 주식회사",
+        "에스케이온 주식회사"
       ],
-      "applicationNumber": "1020250053441",
-      "publicationNumber": "1020260157651",
-      "applicationDate": "20250424",
-      "publicationDate": "20261102",
+      "applicationNumber": "1020250187339",
+      "publicationNumber": "1020260175243",
+      "applicationDate": "20251201",
+      "publicationDate": "20261211",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "해중합물의 탈색 방법",
-      "abstract": "본 개시는 폴리에틸렌 테레프탈레이트(PET)를 포함하는 재료를 해중합하여 수득한 모노에틸렌글리콜을 포함하는 해중합물을 촉매의 존재 하에 수소화 반응시키는 단계;를 포함하는, 해중합물의 탈색 방법을 제공한다. 또한, 본 개시는 폴리에틸렌 테레프탈레이트(PET)를 포함하는 재료를 해중합하여 수득한 모노에틸렌글리콜을 포함하는 해중합물로서, 상기 모노에틸렌글리콜을 포함하는 해중합물의 APHA(American Public Health Association) 색상 지수는 30 이하인, 해중합물을 제공한다.",
-      "ipc": "C07C 29/90|C07C 31/20|C07C 29/128|C07C 29/09|C08J 11/24|C08J 11/14",
+      "title": "파우치형 배터리 액침 냉각 장치",
+      "abstract": "본 개시는 파우치형 배터리 냉각 장치에 관한 것이다. 본 개시의 일 실시예에 따른 파우치형 배터리 냉각 장치는, 복수 개의 파우치형 배터리가 수용되고, 상기 파우치형 배터리와 접촉하는 냉각유가 충진된 케이스와, 상기 파우치형 배터리 하부와 상기 케이스의 바닥면 사이에 형성된 냉각유 공간과, 상기 냉각유 공간에 배치되어 상기 파우치형 배터리를 지지하는 지지부와, 상기 지지부에 형성되어, 상기 파우치형 배터리의 하부로 유입되는 냉각유의 흐름을 안내하는 냉각 유로를 포함한다.",
+      "ipc": "H01M 10/6567|H01M 10/647|H01M 10/613|H01M 50/211|H01M 50/242|H01M 10/627",
       "themes": [
         {
-          "theme": "순환소재·폐차재활용",
+          "theme": "전기차·배터리",
           "titleHits": [
-            "해중합"
+            "배터리"
           ],
           "abstractHits": [
-            "해중합",
-            "폴리에틸렌테레프탈레이트",
-            "pet"
-          ]
-        },
-        {
-          "theme": "석유화학·정유 공정",
-          "titleHits": [],
-          "abstractHits": [
-            "에틸렌"
+            "배터리"
           ]
         }
       ],
-      "priorityScore": 65,
+      "priorityScore": 60,
       "themeMatched": true,
       "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260157651",
+      "lookupNumber": "1020260175243",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260157651의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260175243의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "freshObservation": true,
+      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
-        "query": "\"1020260157651\" \"SK이노베이션\"",
+        "query": "\"1020260175243\" \"SK이노베이션\"",
         "articles": []
-      },
-      "reusedFromPriorVerifiedSnapshot": true
+      }
+    },
+    {
+      "company": "LG화학",
+      "applicants": [
+        "주식회사 엘지화학"
+      ],
+      "applicationNumber": "1020250072230",
+      "publicationNumber": "1020260174505",
+      "applicationDate": "20250602",
+      "publicationDate": "20261209",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "고분자 복합체의 생분해도 평가 방법",
+      "abstract": "본 발명은 소정의 효소로 처리된 고분자 복합체의 복합 점도를 측정하고 생분해도를 평가하는 단계를 포함하는 고분자 복합체의 생분해도 평가 방법에 관한 것이다.",
+      "ipc": "G01N 33/44|C12Q 1/34|C12Q 1/02",
+      "themes": [
+        {
+          "theme": "순환소재·폐차재활용",
+          "titleHits": [
+            "생분해"
+          ],
+          "abstractHits": [
+            "효소",
+            "생분해"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260174505",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260174505의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": true,
+      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+    },
+    {
+      "company": "LG화학",
+      "applicants": [
+        "주식회사 엘지화학"
+      ],
+      "applicationNumber": "1020250071215",
+      "publicationNumber": "1020260173846",
+      "applicationDate": "20250530",
+      "publicationDate": "20261208",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "고흡수성 수지 및 이의 제조 방법",
+      "abstract": "본 발명은 고흡수성 수지 및 이의 제조 방법에 관한 것이다. 보다 상세하게는, 흡수 물성을 유지하면서 우수한 케이킹 방지 효율을 갖는 고흡수성 수지 및 이의 제조방법에 관한 것이다.",
+      "ipc": "C08J 3/24|C08J 3/20|C08F 220/06|C08F 222/10|C08F 2/44|C08K 5/098",
+      "themes": [
+        {
+          "theme": "석유화학·정유 공정",
+          "titleHits": [
+            "고흡수성"
+          ],
+          "abstractHits": [
+            "고흡수성"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260173846",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260173846의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": true,
+      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+    },
+    {
+      "company": "LG화학",
+      "applicants": [
+        "주식회사 엘지화학"
+      ],
+      "applicationNumber": "1020250069147",
+      "publicationNumber": "1020260172545",
+      "applicationDate": "20250527",
+      "publicationDate": "20261207",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "생분해성 고분자 복합체 시트",
+      "abstract": "본 발명은 폴리락트산; 폴리부틸렌 아디페이트 테페프탈레이트; 마이크로 셀룰로오스; 및 소정의 구조 및 물성을 갖는 (메트)아크릴레이트 공중합체를 포함한 생분해성 고분자 복합체 시트에 관한 것이다.",
+      "ipc": "C08L 67/02|C08L 67/04|C08L 1/02|C08L 97/02|C08L 33/06|C08J 5/18",
+      "themes": [
+        {
+          "theme": "순환소재·폐차재활용",
+          "titleHits": [
+            "생분해"
+          ],
+          "abstractHits": [
+            "생분해"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260172545",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260172545의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+    },
+    {
+      "company": "S-OIL",
+      "applicants": [
+        "에쓰대시오일 주식회사",
+        "포항공과대학교 산학협력단"
+      ],
+      "applicationNumber": "1020250069659",
+      "publicationNumber": "1020260172675",
+      "applicationDate": "20250528",
+      "publicationDate": "20261207",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "망간이 도핑된 이종 나노 계층구조의 수전해 촉매 및 이의 제조방법",
+      "abstract": "본 발명은 망간이 도핑된 이종 나노 계층구조의 수전해 촉매 및 이의 제조방법에 관한 것으로, 보다 상세하게는 기판 상에 수직 방향으로 성장된 텅스텐산화물의 나노와이어 및 그 표면상에 망간이 균일하게 도핑된 니켈-철 합금의 나노시트를 증착한 Mn-NiFe@WOx 전기촉매에 관한 것이다. 계층적 구조를 가지는 Mn-NiFe@WOx 촉매는 방향성 있는 전하 경로와 광범위한 촉매점을 제공하여 물분해 활성을 향상시키고, 우수한 이기능성을 보여 AEMWE 시스템에서 양극 또는 음극으로 적용될 수 있다.",
+      "ipc": "B01J 35/50|B01J 23/30|B01J 23/74|B01J 37/08|B01J 35/40|B01J 23/34|B01J 37/34|C25B 1/04|C25B 11/073",
+      "themes": [
+        {
+          "theme": "수소·연료전지",
+          "titleHits": [
+            "수전해"
+          ],
+          "abstractHits": [
+            "수전해"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260172675",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260172675의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
       "company": "LG화학",
@@ -363,17 +601,18 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260170723\" \"LG화학\"",
         "articles": []
-      }
+      },
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -417,17 +656,18 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260170722\" \"LG화학\"",
         "articles": []
-      }
+      },
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -471,12 +711,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -686,248 +927,93 @@
     {
       "company": "SK이노베이션",
       "applicants": [
-        "에스케이온 주식회사",
-        "에스케이이노베이션 주식회사"
+        "에스케이이노베이션 주식회사",
+        "에스케이온 주식회사"
       ],
-      "applicationNumber": "1020250057211",
-      "publicationNumber": "1020260160664",
-      "applicationDate": "20250430",
-      "publicationDate": "20261106",
+      "applicationNumber": "1020250187338",
+      "publicationNumber": "1020260175242",
+      "applicationDate": "20251201",
+      "publicationDate": "20261211",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "배터리 팩",
-      "abstract": "배터리 팩이 개시된다. 본 개시의 일 실시예에 따른 배터리 팩은 메인 프레임을 포함하는 팩 프레임; 및 상기 팩 프레임에 수용되는 셀 어셈블리를 포함하고, 상기 메인 프레임은, 냉각유 유입 유로가 형성되며, 상기 셀 어셈블리의 일측에 배치되는 외측 프레임; 상기 셀 어셈블리를 기준으로 상기 외측 프레임의 맞은 편에 배치되고, 냉각유 배출 유로가 형성되는 파티션 프레임; 및 상기 냉각유 유입 유로에 연결되는 냉각유 유입 포트 및 상기 냉각유 배출 유로에 연결되는 냉각유 배출 포트를 포함하는 전측 프레임을 포함한다.",
-      "ipc": "H01M 10/6556|H01M 50/367|H01M 50/289|H01M 50/317|H01M 50/507|H01M 50/242|H01M 50/271|H01M 10/613|H01M 10/6567",
+      "title": "액침 냉각 장치",
+      "abstract": "본 개시는 액침 냉각 장치에 관한 것이다. 본 개시의 일 실시예에 따른 액침 냉각 장치는, 하나 이상의 배터리 또는 하나 이상의 배터리 모듈이 수용된 케이스와, 상기 배터리 또는 상기 배터리 모듈이 액침되는 상기 케이스 내부의 액침유 공간과, 상기 케이스 내부의 상기 액침유 공간 상측에 형성된 가스 공간과, 상기 케이스의 측벽에 형성되며, 상기 가스 공간과 연통되어 가스를 외부로 배출하는 가스 배출구와, 상기 케이스 측벽에 결합되며, 상기 가스 배출구가 액침유에 잠기지 않도록 상기 액침유 공간과 가스 배출 공간을 구획하는 구획부를 포함한다.",
+      "ipc": "H01M 10/6567|H01M 10/613|H01M 50/342|H01M 50/317|H01M 10/48|H01M 10/6551",
       "themes": [
         {
           "theme": "전기차·배터리",
-          "titleHits": [
-            "배터리"
-          ],
+          "titleHits": [],
           "abstractHits": [
             "배터리"
           ]
         }
       ],
-      "priorityScore": 60,
+      "priorityScore": 46,
       "themeMatched": true,
       "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260160664",
+      "lookupNumber": "1020260175242",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260160664의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260175242의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250056607",
-      "publicationNumber": "1020260160047",
-      "applicationDate": "20250429",
-      "publicationDate": "20261105",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "변형된 효소 서열 생성을 위한 효소 서열 데이터 처리 방법 및 장치",
-      "abstract": "변형된 효소 서열 생성을 위한 효소 서열 데이터 처리 방법 및 장치가 개시된다. 효소 서열 데이터 처리 방법은, 프로세서 및 메모리를 포함하는 컴퓨팅 장치에 의해 수행되고, 상기 프로세서가, 변경하고자 하는 서열을 포함하는 제1 효소 서열 데이터를 상기 메모리에 적재하는 단계; 상기 프로세서가, 상기 제1 효소 서열 데이터의 복수의 사이트(site)에 대해 아미노산 치환을 수행하면서, 상기 아미노산 치환이 수행된 효소 서열 데이터에 대한 복수의 제1 전환수 예측 값을 획득하는 단계; 상기 프로세서가, 상기 복수의 제1 전환수 예측 값이 높은 순서로 상위 N 개(N은 2 이상의 정수)에 대응하는 복수의 중간 효소 서열 데이터를 선정하는 단계; 상기 프로세서가, 상기 복수의 중간 효소 서열 데이터를 서로 조합하여 생성된 복수의 조합 효소 서열 데이터에 대해, 복수의 제2 전환수 예측 값을 획득하는 단계; 및 상기 프로세서가, 상기 복수의 제2 전환수 예측 값에 기반하여, 상기 복수의 조합 효소 서열 데이터 중 적어도 하나를 포함하는 제2 효소 서열 데이터를 상기 변형된 효소 서열로 결정하고, 상기 제2 효소 서열 데이터를 상기 메모리에 저장하는 단계를 포함할 수 있다.",
-      "ipc": "G16B 30/10|G16B 30/20|G16B 40/20|G16B 50/00|G16B 20/20",
-      "themes": [
-        {
-          "theme": "순환소재·폐차재활용",
-          "titleHits": [
-            "효소"
-          ],
-          "abstractHits": [
-            "효소"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260160047",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260160047의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "KG모빌리티",
-      "applicants": [
-        "케이지모빌리티 주식회사"
-      ],
-      "applicationNumber": "1020250054224",
-      "publicationNumber": "1020260158347",
-      "applicationDate": "20250425",
-      "publicationDate": "20261103",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "초광대역 및 블루투스를 이용한 차량 제어장치",
-      "abstract": "초광대역(UWB; Ultra-Wide Band) 통신 기술 및 블루투스 통신 기술을 이용하여 등록된 모바일기기와 UWB 카드와 통신을 하여, 포브 키(Fob Key) 없이도 도어 제어 및 시동 제어가 이루어지도록 한 초광대역 및 블루투스를 이용한 차량 제어장치에 관한 것으로서, 차량의 임의 위치에 장착되어 초광대역 통신을 통해 차량에 접근하는 디지털 키의 위치 측위를 하는 복수의 초광대역 모듈로 이루어진 초광대역 통신부, 차량의 내부에 장착되어 차량 내의 디지털 키의 존재 유무를 검출하는 초광대역-블루투스 통신부, 초광대역 통신부 및 초광대역-블루투스 통신부와 연계하여, 디지털 키의 위치 측위 정보를 기초로 도어 및 시동 제어를 수행하는 마이크로 컨트롤 유닛, 및 마이크로 컨트롤 유닛의 제어에 따라 도어 개폐, 시동 제어 및 오디오 비디오 내비게이션시스템(AVN)의 동작 제어를 수행하는 바디 컨트롤 모듈(BCM)을 포함하여, 초광대역 및 블루투스를 이용한 차량 제어장치를 구현한다.",
-      "ipc": "B60R 25/24|B60R 25/04|B60R 16/023|H04W 4/02|H04W 4/80|H04W 4/40",
-      "themes": [
-        {
-          "theme": "자율주행·SDV",
-          "titleHits": [
-            "차량제어",
-            "차량 제어"
-          ],
-          "abstractHits": [
-            "차량제어",
-            "차량 제어"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260158347",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260158347의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "KG모빌리티",
-      "applicants": [
-        "케이지모빌리티 주식회사"
-      ],
-      "applicationNumber": "1020250054223",
-      "publicationNumber": "1020260158346",
-      "applicationDate": "20250425",
-      "publicationDate": "20261103",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "자율주행기반의 무선충전 얼라인먼트 장치 및 방법",
-      "abstract": "전기차에서, 자율주행 활성화구역에 진입하면 자율주행을 하면서 자동으로 얼라인먼트를 수행하여 무선 충전 시 편의성 향상을 도모해주도록 한 자율주행기반의 무선충전 얼라인먼트 장치 및 방법에 관한 것으로서, 전기차의 무선충전을 위한 전력을 송신해주는 송신단(GA), 전기차가 자율주행을 통해 자동으로 얼라인먼트를 수행하기 위한 얼라인먼트 가이드를 제공하는 얼라인먼트 가이드 제공부, 얼라인먼트 가이드를 탐지하고, 송신단으로부터 공급된 무선 전력을 수신하는 수신단(VA), 수신단과 연동하여 자율주행 영역을 탐지하고, 자율주행 영역이 탐지되면 자율주행을 하면서 얼라인먼트 가이드를 탐지하여 자동 얼라인먼트를 수행하도록 제어하는 메인 컨트롤러, 및 전기차의 얼라인먼트 상태 및 충전 상태를 화면에 표출해주는 디스플레이기(AV)를 포함하여, 자율주행기반의 무선충전 얼라인먼트 장치를 구현한다.",
-      "ipc": "B60L 53/38|B60L 53/12|B60L 53/30|H02J 50/90",
-      "themes": [
-        {
-          "theme": "자율주행·SDV",
-          "titleHits": [
-            "자율주행",
-            "자율 주행"
-          ],
-          "abstractHits": [
-            "자율주행",
-            "자율 주행"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260158346",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260158346의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "freshObservation": true,
+      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
     },
     {
       "company": "롯데케미칼",
       "applicants": [
-        "롯데케미칼 주식회사",
-        "한국과학기술원"
+        "롯데케미칼 주식회사"
       ],
-      "applicationNumber": "1020250053571",
-      "publicationNumber": "1020260157703",
-      "applicationDate": "20250424",
-      "publicationDate": "20261102",
+      "applicationNumber": "1020250069721",
+      "publicationNumber": "1020260172698",
+      "applicationDate": "20250528",
+      "publicationDate": "20261207",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "음이온 교환막 수전해용 촉매 및 이의 제조방법",
-      "abstract": "본 발명은 탄소 결함 영역을 가지는 다공성 탄소 나노 시트; 및 Ru-C 본딩으로 상기 다공성 탄소 나노 시트와 결합된 Ru 나노클러스터;를 포함하는 음이온 교환막 수전해용 촉매 및 이의 제조방법에 관한 것이다.",
-      "ipc": "C25B 11/081|C25B 11/065|C25B 11/054|C25B 1/04|C25B 13/08",
+      "title": "열가소성 수지 조성물 및 이로부터 형성된 성형품",
+      "abstract": "본 발명의 열가소성 수지 조성물은 굴절률이 1.560 내지 1.565인 열가소성 폴리우레탄 수지 100 중량부; 메틸메타크릴레이트 유래 성분 10 내지 20 중량%를 포함하는 메틸메타크릴레이트-방향족 비닐-시안화 비닐계 공중합체 수지 90 내지 130 중량부; 및 메틸메타크릴레이트 유래 성분, 방향족 비닐계 단량체 유래 성분, 시안화 비닐계 단량체 유래 성분 및 글리시딜 (메타)아크릴레이트 유래 성분으로 구성된 글리시딜 (메타)아크릴레이트 변성 방향족 비닐계 공중합체 수지 15 내지 55 중량부;를 포함하는 것을 특징으로 한다. 상기 열가소성 수지 조성물은 내화학성, 투명성, 내충격성, 성형성, 이들의 물성 발란스 등이 우수하다.",
+      "ipc": "C08L 25/12|C08L 25/14|C08L 75/04|C08L 33/06|C08F 212/10|C08F 220/14|C08F 220/32",
       "themes": [
         {
-          "theme": "수소·연료전지",
-          "titleHits": [
-            "수전해"
-          ],
+          "theme": "순환소재·폐차재활용",
+          "titleHits": [],
           "abstractHits": [
-            "수전해"
+            "단량체"
           ]
         }
       ],
-      "priorityScore": 60,
+      "priorityScore": 46,
       "themeMatched": true,
       "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260157703",
+      "lookupNumber": "1020260172698",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260157703의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260172698의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
     },
     {
       "company": "롯데케미칼",
@@ -967,12 +1053,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1013,12 +1100,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1059,12 +1147,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1104,12 +1193,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1149,12 +1239,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "롯데케미칼",
@@ -1258,139 +1349,149 @@
       "applicants": [
         "주식회사 엘지화학"
       ],
-      "applicationNumber": "1020250054729",
-      "publicationNumber": "1020260159093",
-      "applicationDate": "20250425",
-      "publicationDate": "20261104",
+      "applicationNumber": "1020250071832",
+      "publicationNumber": "1020260174356",
+      "applicationDate": "20250602",
+      "publicationDate": "20261209",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "난연성 수지 조성물, 및 이를 포함하는 성형품",
-      "abstract": "본 명세서는 폴리실록산-폴리카보네이트 수지; 에틸렌 알킬 (메트)아크릴레이트; 및 충격 보강제를 포함하는 난연성 수지 조성물로서 상기 난연성 수지 조성물의 UL-94 V 시험에 따른 등급이 V-0 인, 난연성 수지 조성물 및 이를 포함하는 성형품을 제공한다.",
-      "ipc": "C08L 69/00|C08L 55/02|C08L 51/04|C08L 23/0869|C08K 3/013|C08K 3/34|C08K 5/523",
-      "themes": [
-        {
-          "theme": "석유화학·정유 공정",
-          "titleHits": [],
-          "abstractHits": [
-            "에틸렌"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "분리막 및 이를 포함하는 전해 시스템",
+      "abstract": "본 발명은 분리막 및 이를 포함하는 전해 시스템에 관한 것으로, 상기 분리막은 소수성 물질 및 친수성 물질을 포함하고, 기공도가 50 내지 80 %인 다공성 수지층; 및 상기 다공성 수지층의 내부에 위치하는 지지체;를 포함하고, 평균 두께가 100 내지 500 ㎛이다.",
+      "ipc": "C25B 13/02|C25B 13/08|C25B 9/23|C25B 1/04",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260159093",
+      "lookupNumber": "1020260174356",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260159093의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260174356의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "freshObservation": true,
+      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
     },
     {
       "company": "LG화학",
       "applicants": [
         "주식회사 엘지화학"
       ],
-      "applicationNumber": "1020250054747",
-      "publicationNumber": "1020260159096",
-      "applicationDate": "20250425",
-      "publicationDate": "20261104",
+      "applicationNumber": "1020260226843",
+      "publicationNumber": "1020260173587",
+      "applicationDate": "20261113",
+      "publicationDate": "20261208",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "난연성 수지 조성물, 및 이를 포함하는 성형품",
-      "abstract": "본 명세서는 ASTM D1238에 따라 300℃ / 1.2kg의 조건에서 측정한 용융 지수가 15g/10min 내지 100g/10min인 제1 폴리카보네이트 수지; 폴리실록산-폴리카보네이트 수지; 및 에틸렌 알킬 (메트)아크릴레이트 및 아크릴로니트릴-부타디엔-스티렌 공중합체로 이루어진 군에서 선택된 1 이상을 포함하는 충격 보강제를 포함하고, 상기 폴리실록산-폴리카보네이트 수지의 중량은 상기 충격 보강제의 중량의 1배 내지 20배인 난연성 수지 조성물 및 이를 포함하는 성형품을 제공한다.",
-      "ipc": "C08L 69/00|C08L 23/0869|C08L 55/02|C08K 5/523|C08G 64/18",
-      "themes": [
-        {
-          "theme": "석유화학·정유 공정",
-          "titleHits": [],
-          "abstractHits": [
-            "에틸렌",
-            "부타디엔"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "유기화합물 및 이를 포함하는 유기발광소자",
+      "abstract": "본 명세서는 화학식 1로 표시되는 유기화합물 및 이를 포함하는 유기발광소자를 제공한다.",
+      "ipc": "H10K 85/60|C09K 11/06|H10K 50/11|H10K 50/12",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260159096",
+      "lookupNumber": "1020260173587",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260159096의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260173587의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "freshObservation": true,
+      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
     },
     {
       "company": "LG화학",
       "applicants": [
         "주식회사 엘지화학"
       ],
-      "applicationNumber": "1020250054248",
-      "publicationNumber": "1020260158362",
-      "applicationDate": "20250425",
-      "publicationDate": "20261103",
+      "applicationNumber": "1020250070278",
+      "publicationNumber": "1020260173225",
+      "applicationDate": "20250529",
+      "publicationDate": "20261208",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "분리막 결합제 조성물, 전지 분리막 및 전지",
-      "abstract": "본 개시에 따라 분리막의 전극 접착력 및 통기도를 pH 변화에도 적절하게 유지할 수 있는 분리막 결합제 조성물은 용매 및 중합체 성분을 포함하고, 중합체 성분은 탄소 수 4 이상의 알킬 (메타)아크릴레이트 유래의 제1 중합 단위; 탄소 수 4 미만의 알킬 (메타)아크릴레이트 유래의 제2 중합 단위; 및 극성 관능기 함유 단량체 유래의 제3 중합 단위;를 포함하고, 중합체 성분은 특정 식을 만족할 수 있다.",
-      "ipc": "H01M 50/42|H01M 50/451|H01M 50/446|H01M 50/417|H01M 50/457|H01M 50/489|H01M 10/0525",
-      "themes": [
-        {
-          "theme": "순환소재·폐차재활용",
-          "titleHits": [],
-          "abstractHits": [
-            "단량체"
-          ]
-        }
-      ],
-      "priorityScore": 46,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "title": "인산망간철리튬 양극 활물질의 제조 방법 및 이를 포함하는 리튬 이차전지",
+      "abstract": "본 발명은 인산망간철리튬 양극 활물질의 제조 방법 및 이를 포함하는 리튬 이차전지에 관한 것이다.",
+      "ipc": "C01B 25/45|H01M 4/58|H01M 4/136|H01M 10/052|H01M 4/02",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260158362",
+      "lookupNumber": "1020260173225",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260158362의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260173225의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
+      "freshObservation": true,
+      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+    },
+    {
+      "company": "SK이노베이션",
+      "applicants": [
+        "에스케이이노베이션 주식회사",
+        "에스케이온 주식회사"
+      ],
+      "applicationNumber": "1020250071492",
+      "publicationNumber": "1020260173970",
+      "applicationDate": "20250530",
+      "publicationDate": "20261208",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "리튬 이차 전지용 음극 및 이를 포함하는 리튬 이차 전지",
+      "abstract": "본 개시의 실시예들에 따른 리튬 이차 전지용 음극은 음극 집전체 및 음극 집전체의 적어도 일 면 상에 음극 활물질을 포함하는 음극 활물질층을 포함한다. 음극 활물질층의 짝 분포 함수(Pair distribution function, PDF) 분석을 통해 획득된 식 1로 정의되는 전극 피크 강도 비(I  1  )가 0.6 내지 1.0이다.",
+      "ipc": "H01M 4/133|H01M 4/134|H01M 4/36|H01M 4/38|H01M 4/48|H01M 4/587|H01M 4/62|H01M 10/0525|H01M 4/02",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260173970",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260173970의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": true,
+      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
     },
     {
       "company": "KG모빌리티",
@@ -1422,12 +1523,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "KG모빌리티",
@@ -1459,12 +1561,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1496,12 +1599,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "SK이노베이션",
@@ -1534,12 +1638,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1571,12 +1676,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1608,12 +1714,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1645,12 +1752,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1682,12 +1790,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1719,12 +1828,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1756,12 +1866,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1793,12 +1904,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1830,12 +1942,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1867,12 +1980,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "SK이노베이션",
@@ -1905,12 +2019,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -1942,12 +2057,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "SK이노베이션",
@@ -1980,12 +2096,13 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-07",
       "initialBaseline": false,
-      "historicalBackfill": true,
+      "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)"
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true
     },
     {
       "company": "LG화학",
@@ -3592,1083 +3709,6 @@
       "freshObservation": false,
       "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이아이이테크놀로지주식회사"
-      ],
-      "applicationNumber": "1020250057431",
-      "publicationNumber": "1020260160763",
-      "applicationDate": "20250430",
-      "publicationDate": "20261106",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "분리막",
-      "abstract": "분리막은 지지층 및 상기 지지층 상에 형성되는 선택층을 포함하며, 상기 선택층은 특정 반복단위를 포함하는 선택층 형성용 중합체 및 평균 입경이 30 nm 이하인 무기입자를 포함한다. 높은 이산화탄소의 투과도 및 선택도를 제공하는 분리막을 제공한다.",
-      "ipc": "B01D 69/12|B01D 71/52|B01D 53/22|B01D 71/02",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260160763",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260160763의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이온 주식회사"
-      ],
-      "applicationNumber": "1020250122234",
-      "publicationNumber": "1020260160975",
-      "applicationDate": "20250829",
-      "publicationDate": "20261106",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "요오드 회수 방법 및 요오드 회수 장치",
-      "abstract": "본 개시는 요오드 회수 장치에 관한 것으로, 상부에 연결된 제1 유입구를 통해 냉각 기체가 유입되고, 하부에 연결된 제2 유입구를 통해 기체 상태의 요오드가 유입되고, 상기 요오드가 상기 냉각 기체와 접촉하여 냉각되어 석출되고, 석출된 상기 요오드가 배출되는 제1 배출구가 연결된 메인 챔버를 포함한다.",
-      "ipc": "C01B 7/14|B01D 7/02|C01B 9/06",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260160975",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260160975의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이온 주식회사"
-      ],
-      "applicationNumber": "1020250139250",
-      "publicationNumber": "1020260160981",
-      "applicationDate": "20250925",
-      "publicationDate": "20261106",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "요오드의 회수 방법 및 회수 시스템",
-      "abstract": "요오드의 회수 방법 및 회수 시스템이 제공된다. 상기 요오드의 회수 방법은, 기상의 요오드(I  2  ) 및 기상의 할로겐화 탄화수소를 포함하는 혼합 가스; 및 액상의 유기 용매를 동류 흐름(co-current)에 의해 흡수탑에 공급하는 것을 포함할 수 있다. 상기 요오드의 회수 시스템은, 흡수탑을 포함하고, 상기 흡수탑에 기상의 요오드(I  2  ) 및 기상의 할로겐화 탄화수소를 포함하는 혼합 가스; 및 액상의 유기 용매를 동류 흐름에 의해 공급할 수 있다.",
-      "ipc": "C01B 7/14|B01D 53/18|B01D 53/14",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260160981",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260160981의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이온 주식회사"
-      ],
-      "applicationNumber": "1020250122230",
-      "publicationNumber": "1020260160974",
-      "applicationDate": "20250829",
-      "publicationDate": "20261106",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "요오드 회수 방법 및 요오드 회수 장치",
-      "abstract": "본 개시의 예시적인 실시예에 따른 요오드 회수 장치는, 내부에 메인 용매가 수용되고, 기체 상태의 요오드가 유입되는 유입 배관이 설치되고, 상기 요오드는 상기 메인 용매와 접촉되어 냉각되며 석출되는 메인 챔버를 포함할 수 있다.",
-      "ipc": "C01B 7/14|B01D 7/02|C01B 9/06",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260160974",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260160974의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이온 주식회사"
-      ],
-      "applicationNumber": "1020250145397",
-      "publicationNumber": "1020260160985",
-      "applicationDate": "20251002",
-      "publicationDate": "20261106",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "요오드 회수 장치",
-      "abstract": "본 개시는 요오드 회수 장치에 관한 것이다. 본 개시에 따른 요오드 회수 장치는, 요오드를 포함하는 혼합가스로부터 요오드를 냉각 회수하기 위한 요오드 회수 장치에 있어서, 냉각매체가 유입되고 배출되는 냉각 유로가 형성된 냉각 플레이트를 포함하는 하우징과, 상기 하우징의 일측에 형성된 혼합가스 유입구 및 타측에 형성된 혼합가스 배출구와, 상기 하우징의 내부에 배치되고, 상기 냉각 유로와 연통되며, 내부로 냉각매체가 흐르는 복수의 냉각 튜브와, 상기 냉각 튜브의 외측에 형성되며, 상기 혼합가스로부터 상기 냉각 튜브 외벽에 석출된 요오드를 제거하는 복수의 제거 수단을 포함하며, 상기 제거 수단은 스크래핑부(Scrapping), 진동부(Vibration), 코팅부(Coating), 히팅부(Heating) 중 적어도 둘 이상을 포함할 수 있다.",
-      "ipc": "C01B 7/14|C01D 3/14|B01J 19/00",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260160985",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260160985의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이온 주식회사"
-      ],
-      "applicationNumber": "1020250139260",
-      "publicationNumber": "1020260160982",
-      "applicationDate": "20250925",
-      "publicationDate": "20261106",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "요오드의 회수 방법 및 회수 시스템",
-      "abstract": "요오드의 회수 방법 및 회수 시스템이 제공된다. 상기 요오드의 회수 방법은, 기상의 요오드(I  2  ) 및 기상의 요오드화수소(HI)를 포함하는 혼합 가스; 및 액상의 요오드화수소 수용액을 동류 흐름(co-current)에 의해 흡수탑에 공급하는 것을 포함할 수 있다. 상기 요오드의 회수 시스템은, 흡수탑을 포함하고, 상기 흡수탑에 기상의 요오드(I  2  ) 및 기상의 요오드화수소(HI)를 포함하는 혼합 가스; 및 액상의 요오드화수소 수용액을 동류 흐름(co-current)에 의해 공급할 수 있다.",
-      "ipc": "C01B 7/14|B01D 53/18|B01D 53/14",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260160982",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260160982의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이온 주식회사"
-      ],
-      "applicationNumber": "1020250145325",
-      "publicationNumber": "1020260160984",
-      "applicationDate": "20251002",
-      "publicationDate": "20261106",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "요오드 회수 장치 및 요오드 회수 방법",
-      "abstract": "본 개시는 요오드 회수 장치 및 요오드 회수 방법에 관한 것이다. 본 개시의 일 실시예에 따른 요오드 회수 장치는, 요오드를 포함하는 혼합 가스를 공급하는 혼합 가스 공급 유닛과, 상기 혼합 가스가 유입되어 요오드를 고체로 석출시키는 복수의 요오드 회수 유닛과, 상기 복수의 요오드 회수 유닛 각각에 냉각매체 또는 가열매체를 선택적으로 공급하는 유체 공급 유닛과, 상기 혼합 가스 공급 유닛과 상기 복수의 요오드 회수 유닛 사이에 배치되어, 상기 혼합 가스의 유로를 선택적으로 전환하는 전환 스위치를 포함하고, 상기 복수의 요오드 회수 유닛 중 제1 회수 유닛은 냉각 운전 상태에서 요오드를 고체로 석출하고, 제2 회수 유닛은 가열 운전 상태에서 적층된 요오드를 제거할 수 있다.",
-      "ipc": "C01B 7/14|C01D 3/14|B01J 19/00",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260160984",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260160984의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이온 주식회사"
-      ],
-      "applicationNumber": "1020250116035",
-      "publicationNumber": "1020260160970",
-      "applicationDate": "20250820",
-      "publicationDate": "20261106",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "요오드 회수 장치 및 방법",
-      "abstract": "본 개시는 요오드 회수 장치 및 요오드 회수 방법에 관한 것이다. 본 개시의 실시예에 따른 요오드 회수 장치는, 반응기 배출가스를 냉각하여 액상 요오드와 기체로 분리하는 응축기와, 상기 응축기의 하부에 연결되어, 상기 분리된 액상 요오드를 회수하는 액상 요오드 회수부와, 상기 응축기의 상부에 연결되어, 상기 분리된 기체를 배출하는 기체 배출부와, 상기 기체 배출부에 연결된 탈승화기(Desublimator)와, 상기 탈승화기에서 회수된 액상 요오드를 상기 응축기로 재공급하는 재순환라인을 포함할 수 있다.",
-      "ipc": "C01B 7/14|C01D 3/12|B01D 53/00",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260160970",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260160970의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이온 주식회사"
-      ],
-      "applicationNumber": "1020250172258",
-      "publicationNumber": "1020260160992",
-      "applicationDate": "20251114",
-      "publicationDate": "20261106",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "요오드 회수 방법 및 요오드 회수 장치",
-      "abstract": "본 개시의 예시적인 실시예에 따른 요오드 회수 장치는, 기체 상태의 요오드가 메인 용매와 접촉하여 냉각되며 석출되는 메인 챔버, 상기 메인 챔버의 상부에 배치되고, 상기 메인 용매가 상부에서 하부 방향으로 분사 가능하도록 분사홀이 관통되는 상부 분사부, 상기 상부 분사부보다 하부에 위치하고, 상기 기체 상태의 요오드가 상기 메인 챔버 내부로 유입 가능하도록 상기 메인 챔버에 연결된 유입 배관 및 상기 메인 챔버에서 석출된 요오드 및 상기 메인 용매가 유입되고, 상기 석출된 요오드 및 상기 메인 용매가 분리되는 분리 챔버를 포함할 수 있다.",
-      "ipc": "C01B 7/14|C01D 3/12|C01D 3/14",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260160992",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260160992의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "HD현대오일뱅크",
-      "applicants": [
-        "에이치디현대오일뱅크 주식회사"
-      ],
-      "applicationNumber": "1020250086815",
-      "publicationNumber": "1020260160146",
-      "applicationDate": "20250630",
-      "publicationDate": "20261105",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "암모니아 탈수소용 촉매 및 수소 제조방법",
-      "abstract": "본 발명은 암모니아 탈수소용 촉매, 및 수소 제조방법을 제공하기 위한 것으로, 구체적으로 촉매 활성 성분 및 다공성 물질을 포함하고, 상기 촉매 활성 성분은 니켈(Ni), 란탄족 원소(M) 및 알루미늄(Al)을 포함하는 것인 암모니아 탈수소용 촉매; 및 상기 촉매를 이용한 수소 제조방법을 제공한다.",
-      "ipc": "B01J 23/83|B01J 21/08|B01J 35/63|B01J 35/61|B01J 35/64|B01J 35/50",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260160146",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260160146의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250056183",
-      "publicationNumber": "1020260159846",
-      "applicationDate": "20250429",
-      "publicationDate": "20261105",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "화합물 및 이를 포함하는 유기 발광 소자",
-      "abstract": "본 명세서는 화학식 1의 화합물 및 이를 포함하는 유기 발광 소자에 관한 것이다.",
-      "ipc": "C07D 307/79|C07D 407/10|C07D 307/92|C07D 493/04|H10K 85/60|H10K 50/12|H10K 50/13|C09K 11/06|H10K 101/00",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260159846",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260159846의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250056173",
-      "publicationNumber": "1020260159842",
-      "applicationDate": "20250429",
-      "publicationDate": "20261105",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "유리기판 금속화 공정 및 금속화된 유리기판",
-      "abstract": "본 출원은 유리기판 금속화 공정 및 금속화된 유리기판에 관한 것이다.",
-      "ipc": "C03C 17/36|C03C 17/00|C03C 23/00|H05K 3/38|H05K 1/03|H05K 3/00",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260159842",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260159842의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250056413",
-      "publicationNumber": "1020260159955",
-      "applicationDate": "20250429",
-      "publicationDate": "20261105",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "전극 접착력 검사 장치",
-      "abstract": "본 개시는 전극 접착력 검사 장치에 있어서, 상면에 분리막 및 전극이 순차적으로 적층되고, 기 설정된 경로를 따라 이동 가능한 플레이트부; 상기 전극을 흡착하여 상기 플레이트부로 이송하는 전극이송부; 상기 분리막을 흡착하여 상기 플레이트부로 이송하는 분리막이송부; 상기 분리막 및 상기 전극을 커버하기 위한 제1보호시트 및 제2보호시트를 흡착하여 상기 플레이트부로 이송하는 제1이송부; 상기 플레이트부 상에 적층된 상기 제1보호시트, 상기 분리막, 상기 전극 및 상기 제2보호시트를 가압하여 고정하는 제1고정바 및 제2고정바; 상기 플레이트부 상에서 상기 제1보호시트 및 상기 제2보호시트에 의해 커버되는 상기 분리막 및 상기 전극을 기 설정된 온도 및 압력 조건 하에서 가압하여 시료를 형성하는 프레스부; 상기 제1보호시트를 흡착하여 상기 분리막 및 상기 전극을 상기 플레이트로부터 분리하는 제2이송부; 및 상기 시료에 인장력을 인가하여 상기 전극과 상기 분리막 사이에 형성되는 전극 접착력을 측정하는 인장부;를 포함하는 전극 접착력 검사 장치에 관한 것이다.",
-      "ipc": "H01M 10/42|G01N 19/04|B65H 29/24",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260159955",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260159955의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250054736",
-      "publicationNumber": "1020260159094",
-      "applicationDate": "20250425",
-      "publicationDate": "20261104",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "난연성 수지 조성물, 및 이를 포함하는 성형품",
-      "abstract": "본 명세서는 ASTM D1238에 따라 300℃ / 1.2kg의 조건에서 측정한 용융 지수가 5g/10min 이하인 제1 폴리카보네이트 수지; 폴리실록산-폴리카보네이트 수지; 및 알루미늄 규산염을 포함하는 난연 보조제를 포함하는, 난연성 수지 조성물 및 이를 포함하는 성형품을 제공한다.",
-      "ipc": "C08L 69/00|C08K 9/04|C08K 3/34|C08K 5/42|C08K 5/5419|C08K 7/14|C08L 83/04|C08G 64/18",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260159094",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260159094의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020260035446",
-      "publicationNumber": "1020260159485",
-      "applicationDate": "20260226",
-      "publicationDate": "20261104",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "난연성 수지 조성물, 및 이를 포함하는 성형품",
-      "abstract": "본 명세서는 ASTM D1238에 따라 300℃ / 1.2kg의 조건에서 측정한 용융 지수가 50g/10min 내지 100g/10min인 제1 폴리카보네이트 수지; 폴리실록산-폴리카보네이트 수지; 및 인계 난연제를 포함하고, 상기 제1 폴리카보네이트 수지의 중량은 상기 폴리실록산-폴리카보네이트 수지의 중량보다 큰, 난연성 수지 조성물 및 이를 포함하는 성형품을 제공한다.",
-      "ipc": "C08L 69/00|C08L 83/10|C08K 5/5399|C08K 5/523|C08K 9/06|C08K 7/14|C08G 64/18",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260159485",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260159485의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250054294",
-      "publicationNumber": "1020260159063",
-      "applicationDate": "20250425",
-      "publicationDate": "20261104",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "슬러지 처리 방법",
-      "abstract": "본 발명은 정화 처리부에서 피처리수를 정화하고 방류수와 침전 슬러지로 분리하여 각각 배출하는 정화 처리 단계; 상기 침전 슬러지를 제1 탈수장치에 공급하고 제1 탈수하여 제1 탈수 슬러지와 제1 탈리액으로 분리하여 각각 배출하는 제1 탈수 단계; 상기 제1 탈수 슬러지를 수열탄화 장치에 공급하고 수열탄화시켜 수열탄화된 슬러지를 형성하는 수열탄화 단계; 상기 수열탄화된 슬러지를 제2 탈수장치에 공급하고 제2 탈수하여 제2 탈수 슬러지와 제2 탈리액으로 분리하여 각각 배출하는 제2 탈수 단계; 및 상기 제2 탈리액으로부터 오염 물질을 분리하여 오염 물질이 분리된 제2 탈리액을 수득하고, 상기 오염 물질은 상기 제1 탈수장치에 공급하고 상기 오염 물질이 분리된 제2 탈리액을 상기 정화 처리 단계에 공급하는 분리 처리 단계;를 포함하는 슬러지 처리 방법에 관한 것이다.",
-      "ipc": "C02F 11/10|C02F 11/121|C02F 9/00|C02F 1/00|C02F 1/52|C02F 3/02|C02F 1/28|C02F 1/76|C02F 1/32|C02F 1/72|C02F 103/36|C02F 101/30",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260159063",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260159063의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이온 주식회사"
-      ],
-      "applicationNumber": "1020260032064",
-      "publicationNumber": "1020260159484",
-      "applicationDate": "20260220",
-      "publicationDate": "20261104",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "냉매 저장 탱크 및 이를 이용한 냉매 저장 방법",
-      "abstract": "본 개시는 냉매 저장 탱크 및 이를 이용한 냉매 저장 방법에 관한 것이다. 본 개시의 일 실시예에 따른 냉매 저장 탱크는, 저장 냉매가 저장되는 저장 공간과 상기 저장 공간의 상부에 형성되는 헤드 공간을 포함하는 본체와, 상기 본체에 결합되고, 상기 저장 공간과 연통되어 상기 본체에 상기 저장 냉매를 투입하는 저장 냉매 유입 라인 및 상기 본체로부터 상기 저장 냉매를 배출하는 저장 냉매 유출 라인을 포함하는 저장 냉매 이송부와, 상기 본체에 결합되고, 상기 헤드 공간과 연통되어 상기 본체에 제어 냉매를 투입하는 제어 냉매 유입 라인 및 상기 헤드 공간의 기상 냉매를 상기 본체로부터 배출하는 기상 냉매 유출 라인을 포함하는 조성 유지부와, 상기 저장 공간 또는 상기 헤드 공간에 배치되는 수위 감지 센서, 내부 압력 감지 센서 및 내부 온도 감지 센서를 포함하는 센싱부 및 상기 센싱부로부터 감지 신호를 수신하고, 상기 감지 신호에 기초하여 상기 제어 냉매의 투입 또는 상기 기상 냉매의 배출을 수행하도록 상기 조성 유지부를 제어하는 제어부를 포함한다.",
-      "ipc": "F25B 45/00|F25B 49/02|F25B 43/00|F25B 9/00|F25B 41/40|F25B 41/20",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260159484",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260159484의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이온 주식회사"
-      ],
-      "applicationNumber": "1020260032056",
-      "publicationNumber": "1020260159483",
-      "applicationDate": "20260220",
-      "publicationDate": "20261104",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "냉매 저장 탱크 및 이를 이용한 냉매 저장 방법",
-      "abstract": "본 개시는 냉매 저장 탱크 및 이를 이용한 냉매 저장 방법에 관한 것이다. 본 개시의 일 실시예에 따른 냉매 저장 탱크는, 액체 상태의 냉매가 저장되는 저장 공간과, 상기 저장 공간의 상부에 형성되는 헤드 공간을 포함하는 본체와, 상기 본체 내부의 상기 헤드 공간에 배치되고, 팽창 또는 수축에 의해 상기 헤드 공간의 부피를 변화시키는 하나 이상의 가변 용적부를 포함하며, 상기 가변 용적부는 상기 헤드 공간의 부피를 일정 범위 이내로 유지할 수 있다.",
-      "ipc": "F25B 45/00|F25B 9/00|F25B 49/00|F17C 13/00|F17C 13/04",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260159483",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260159483의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250054711",
-      "publicationNumber": "1020260158529",
-      "applicationDate": "20250425",
-      "publicationDate": "20261103",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "난연성 수지 조성물, 및 이를 포함하는 성형품",
-      "abstract": "본 명세서는 폴리실록산-폴리카보네이트 수지, 및 소듐계 난연제를 포함하는 난연성 수지 조성물로서, 상기 폴리실록산-폴리카보네이트 수지는 상기 난연성 수지 조성물 100 중량% 대비, 15 중량% 내지 50 중량%로 포함되고, 상기 난연성 수지 조성물의 UL-94 시험에 따른 등급이 V-0 인, 난연성 수지 조성물 및 이를 포함하는 성형품을 제공한다.",
-      "ipc": "C08L 69/00|C08K 5/42|C08L 23/0869|C08K 5/549|C08G 64/18",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260158529",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260158529의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020260075898",
-      "publicationNumber": "1020260158688",
-      "applicationDate": "20260427",
-      "publicationDate": "20261103",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "양극 활물질, 이의 제조방법, 이를 포함하는 양극 및 리튬 이차전지",
-      "abstract": "본 발명은 고니켈부를 갖는 단입자형 리튬 전이금속 산화물을 포함하고, 상기 고니켈부는 양극 활물질의 단면 이미지 상에서, 니켈 함량이 수학식 1로 정의된 값 이상인 지점으로 구획된 영역을 의미하고, 상기 리튬 전이금속 산화물의 면적을 기준으로 한 상기 고니켈부의 면적의 비율이 5% 이상 25% 이하인 양극 활물질, 이의 제조방법, 이를 포함하는 양극 및 리튬 이차전지에 관한 것이다.",
-      "ipc": "H01M 4/525|H01M 4/505|H01M 4/36|C01G 53/504|H01M 4/131|H01M 10/052|H01M 4/02",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260158688",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260158688의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이온 주식회사"
-      ],
-      "applicationNumber": "1020250054864",
-      "publicationNumber": "1020260158564",
-      "applicationDate": "20250425",
-      "publicationDate": "20261103",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "액침냉각 모듈",
-      "abstract": "본 개시의 제1 실시예에 따른 액침냉각 모듈은, 양측면에 전지셀이 적층되고, 적어도 하나 이상의 냉각유로가 상기 전지셀의 길이방향으로 형성되며, 상기 냉각유로를 통해 유동하는 냉각유체가 상기 전지셀과 직접 접촉하여 유동하도록 상기 전지셀과의 결합면에 상기 냉각유로와 연통되는 유동홀이 형성된 냉각플레이트를 포함할 수 있다.",
-      "ipc": "H01M 10/6557|H01M 10/613|H01M 10/6555",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260158564",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260158564의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250053667",
-      "publicationNumber": "1020260157748",
-      "applicationDate": "20250424",
-      "publicationDate": "20261102",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "양극재 및 이의 제조방법",
-      "abstract": "본 발명은 단입자 양극 활물질을 포함하는 양극재 및 이의 제조 방법에 관한 것으로서, EPMA 분석 결과 단입자 양극 활물질 내에 고(高) Ni 농도 영역이 관측되는 것을 특징으로 한다.",
-      "ipc": "H01M 4/525|H01M 4/505|H01M 4/02",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260157748",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260157748의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250054010",
-      "publicationNumber": "1020260157898",
-      "applicationDate": "20250424",
-      "publicationDate": "20261102",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "반응기, 이를 활용한 양극 활물질의 제조방법",
-      "abstract": "반응기로서, 상기 반응기는 로터리 킬른 장치이며, 상기 로터리 킬른 장치는 로심관을 포함하고, 상기 로심관은 니켈을 91% 내지 94% 함유하는 합금 소재의 내벽을 가지고, 상기 합금 소재는 600℃에서 항복 강도가 200MPa 이상인 반응기, 이를 활용한 양극 활물질의 제조방법을 제공한다.",
-      "ipc": "B01J 19/28|B01J 19/00|C01G 53/50|H01M 4/525|H01M 4/505|H01M 4/36|H01M 4/02",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260157898",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260157898의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250054042",
-      "publicationNumber": "1020260157918",
-      "applicationDate": "20250424",
-      "publicationDate": "20261102",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "난연성 수지 조성물, 및 이를 포함하는 성형품",
-      "abstract": "본 명세서의 난연성 수지 조성물은 23℃의 온도에서 ASTM D256에 의거한 충격강도가 88 kgfㆍcm/cm 이상이고, 조성물의 100 중량%에 대해,  폴리카보네이트 수지 및 폴리실록산-폴리카보네이트 수지에서 선택된 1 이상을 포함하고, 89 중량% 내지 95% 중량%의 바인더 수지;  4 중량% 내지 10 중량%의 시클릭 포스파젠 난연제; 및  0.1 중량% 내지 3 중량%의 적하 방지제를 포함한다.",
-      "ipc": "C08L 69/00|C08K 5/5399|C08L 27/18|C08L 33/12|C08G 64/18",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260157918",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260157918의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250054022",
-      "publicationNumber": "1020260157905",
-      "applicationDate": "20250424",
-      "publicationDate": "20261102",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "원료 소성장치",
-      "abstract": "이차전지 양극재 제조를 위한 원료 소성장치로서, 상기 원료 소성장치는 본체 및 배기장치를 포함하고, 상기 본체는, 양극재 원료를 소성시키는 소성부; 및 상기 원료가 담긴 내화갑을 일 방향으로 이송시키는 이동부;를 포함하고, 상기 배기장치는, 본체의 상부에 배치되는 주배출구; 및 주배출구의 양측면에 위치한 보조배출구;를 포함하는 원료 소성장치에 관한 것이다. 상기 원료 소성장치는 안전사고를 예방하고, 작업자 편의성을 제공하며, 제조된 양극재의 소성 품질을 향상시킬 수 있다.",
-      "ipc": "F27B 9/04|F27B 9/24|F27B 9/30|F27D 7/02|H01M 4/04|F27D 5/00",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260157905",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260157905의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020260073670",
-      "publicationNumber": "1020260158063",
-      "applicationDate": "20260423",
-      "publicationDate": "20261102",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "양극재 및 이의 제조방법",
-      "abstract": "본 발명은 단입자 양극 활물질을 포함하는 양극재 및 이의 제조 방법에 관한 것으로서, EPMA 분석 결과 단입자 양극 활물질 내에 고(高) Co 농도 영역이 관측되는 것을 특징으로 한다.",
-      "ipc": "H01M 4/525|H01M 4/505|H01M 4/131|H01M 4/02",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260158063",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260158063의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "LG화학",
-      "applicants": [
-        "주식회사 엘지화학"
-      ],
-      "applicationNumber": "1020250053034",
-      "publicationNumber": "1020260157620",
-      "applicationDate": "20250423",
-      "publicationDate": "20261102",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "폴리머 재료의 제조 방법",
-      "abstract": "본 명세서는 균형잡힌 흡수 특성을 나타내는 폴리머 재료의 제조 방법을 개시한다.  본 명세서는 적정량의 첨가제를 사용함으로써 다당류계 고분자의 표면이 겔화되는 것을 방지하고, 다당류계 고분자와 용매가 균일하게 혼합되면서도 용매가 빠르게 증발하여 건조 공정의 효율이 우수한 폴리머 재료의 제조 방법을 개시한다.",
-      "ipc": "C08J 3/24|C08K 5/05|C08K 5/07|C08K 5/109|C08B 15/00|C08B 37/08|C08L 1/28|C08L 1/02|C08L 5/00|C08L 5/08",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260157620",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260157620의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
-    },
-    {
-      "company": "SK이노베이션",
-      "applicants": [
-        "에스케이이노베이션 주식회사",
-        "에스케이에너지 주식회사"
-      ],
-      "applicationNumber": "1020250053656",
-      "publicationNumber": "1020260157744",
-      "applicationDate": "20250424",
-      "publicationDate": "20261102",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "중온 다짐성 및 수분저항성이 개선된 아스팔트 첨가제, 이를 포함하는 아스팔트 조성물 및 이를 포함하는 아스팔트 혼합물",
-      "abstract": "본 개시는 아스팔트 첨가제, 이를 포함하는 아스팔트 조성물 및 이를 포함하는 아스팔트 혼합물에 관한 것으로, 본 개시의 아스팔트 첨가제는 인지질 화합물 및 글리세라이드 화합물을 포함하는 친환경 아스팔트 첨가제이다.",
-      "ipc": "C08K 5/521|C08K 5/06|C08L 95/00|C04B 26/26",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260157744",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260157744의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-16",
-      "initialBaseline": true,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true
     }
   ],
   "seen": {
@@ -4854,17 +3894,29 @@
     "SK이노베이션|1020260170442": "2026-12-07",
     "SK이노베이션|1020260169805": "2026-12-07",
     "KG모빌리티|1020260172085": "2026-12-07",
-    "KG모빌리티|1020260172086": "2026-12-07"
+    "KG모빌리티|1020260172086": "2026-12-07",
+    "LG화학|1020260174356": "2026-12-14",
+    "LG화학|1020260174505": "2026-12-14",
+    "LG화학|1020260174703": "2026-12-14",
+    "LG화학|1020260173846": "2026-12-14",
+    "LG화학|1020260173587": "2026-12-14",
+    "LG화학|1020260173225": "2026-12-14",
+    "LG화학|1020260172545": "2026-12-14",
+    "롯데케미칼|1020260172698": "2026-12-14",
+    "S-OIL|1020260172675": "2026-12-14",
+    "SK이노베이션|1020260175243": "2026-12-14",
+    "SK이노베이션|1020260175242": "2026-12-14",
+    "SK이노베이션|1020260173970": "2026-12-14"
   },
   "confirmedScoops": 0,
-  "displayedCount": 111,
+  "displayedCount": 86,
   "unshownCount": 0,
   "sourceWindowComplete": true,
   "coverageWarning": "첫 조회는 과거 35일 공개공보의 기준선. 출원일과 공개일이 다르고 특허 공개는 출시/양산·단독 확정이 아님. API 미지원/절단/장애는 회사 0건 아님",
   "providerDiagnostics": {
     "month": "2026-12",
     "status": "source_request_counted_not_account_quota",
-    "sourceRequestsCounted": 205,
+    "sourceRequestsCounted": 338,
     "thisRunAttempted": 13,
     "runLimit": 28,
     "monthlySourceLimit": 650,
@@ -4881,13 +3933,13 @@
   "kiprisAccountLedger": {
     "month": "2026-12",
     "status": "repository_requests_counted_not_account_quota",
-    "counted": 282,
+    "counted": 450,
     "monthlyLimit": 900,
     "byPurpose": {
-      "patent_source": 205,
+      "patent_source": 338,
       "patent_deep": 5,
       "patent_claims": 5,
-      "trademark": 67,
+      "trademark": 102,
       "diagnostic": 0
     },
     "groupLimits": {
@@ -4896,8 +3948,8 @@
       "diagnostic": 20
     },
     "groupUsed": {
-      "patent": 215,
-      "trademark": 67,
+      "patent": 348,
+      "trademark": 102,
       "diagnostic": 0
     },
     "thisRunAttempted": 13,
@@ -4905,8 +3957,8 @@
     "effectiveNextProbeAt": {},
     "providerCodeMeaningVerified": false,
     "lastSuccessAt": {
-      "trademark": "2026-12-07T07:13:57+09:00",
-      "patent": "2026-12-07T08:34:17+09:00"
+      "trademark": "2026-12-14T07:13:40+09:00",
+      "patent": "2026-12-14T08:34:42+09:00"
     },
     "officialAccountUsageVerified": false,
     "freeTierNote": "KIPRIS Plus 무료: 매월 1,000회, 매월 1일 초기화(서비스 수수료 안내). 900에서 멈춤.",
