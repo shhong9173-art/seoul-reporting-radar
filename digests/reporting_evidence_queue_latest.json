@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-13T17:49:19+09:00",
+  "generatedAt": "2026-12-13T23:22:10+09:00",
   "status": "reporter_evidence_queue_not_exclusive",
   "sourceCoverage": "partial_source_coverage_not_zero_news",
   "sourceHealth": {
     "officialEvents": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-13T11:01:04+09:00",
+      "generatedAt": "2026-12-13T17:49:21+09:00",
       "rows": 4,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
@@ -27,7 +27,7 @@
       "uninspectedRelevantDetails": 0
     },
     "investment": {
-      "status": "source_snapshot_checked",
+      "status": "old_snapshot_not_a_current_scan",
       "generatedAt": "2026-12-11T21:24:20+09:00",
       "rows": 1,
       "completeAcrossUniverse": false,
@@ -41,21 +41,21 @@
       "zeroItemsProvesNoEvent": false
     },
     "contracts": {
-      "status": "source_snapshot_checked",
+      "status": "old_snapshot_not_a_current_scan",
       "generatedAt": "2026-12-11T21:04:12+09:00",
       "rows": 4,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "recentLedger": {
-      "status": "source_snapshot_checked",
+      "status": "old_snapshot_not_a_current_scan",
       "generatedAt": "2026-12-11T21:04:00+09:00",
       "rows": 4,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "correctionHistory": {
-      "status": "source_snapshot_checked",
+      "status": "old_snapshot_not_a_current_scan",
       "generatedAt": "2026-12-11T21:04:13+09:00",
       "rows": 2,
       "completeAcrossUniverse": false,
@@ -65,11 +65,11 @@
   "countsByEvidenceTier": {
     "new_official_receipt_review": 4,
     "new_official_list_heading_review": 0,
-    "verified_historical_investment_delta": 3,
+    "verified_historical_investment_delta": 0,
     "verified_historical_numeric_delta": 42,
-    "issuer_only_correction_unverified_original": 2,
-    "older_public_contract_reference": 1,
-    "unlinked_correction_text_followup": 1
+    "issuer_only_correction_unverified_original": 0,
+    "older_public_contract_reference": 0,
+    "unlinked_correction_text_followup": 0
   },
   "sourceDateWindow": {
     "recentFrom": "2026-12-11",
@@ -78,15 +78,15 @@
   "checkedOfficialRecentCandidates": 4,
   "recentOfficialTitleOnlyCount": 0,
   "todayOnlyCount": 4,
-  "historicalResearchCount": 49,
-  "unlinkedHistoryTextMatchCount": 1,
-  "correctionHistorySourceGate": "reviewed_unlinked_candidates_only",
-  "totalRows": 53,
+  "historicalResearchCount": 42,
+  "unlinkedHistoryTextMatchCount": 0,
+  "correctionHistorySourceGate": "missing_or_stale_related_snapshots",
+  "totalRows": 46,
   "excluded": {
     "invalid_original_identity": 0,
     "old_and_not_relevant": 0,
     "unverified_correction": 0,
-    "same_receipt_merged": 2
+    "same_receipt_merged": 1
   },
   "confirmedScoops": 0,
   "approvedArticles": 0,
@@ -202,81 +202,6 @@
         "공식 문서 본문에서 실제 계약·규제·금액·효력 범위 확인",
         "같은 사안의 기존 보도 전문 및 최초 공표 시각 확인",
         "기업의 이미 발표한 실적·판매·공시 사실과 실제 영향 확인"
-      ]
-    },
-    {
-      "id": "verified_historical_investment_delta:20261116001028:변압기 철심공장",
-      "tier": "verified_historical_investment_delta",
-      "tierLabel": "과거 DART 투자계획 기재 비교",
-      "company": "HD현대일렉트릭",
-      "title": "변압기 철심공장 · 공시상 투자기간 변경",
-      "officialDocumentDate": "2026-11-16",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "기존 공시 계획상 종료월 2026.01 → 최근 공시 2026.11 (+10개월). 실제 준공·가동일 및 일정 지연은 검증되지 않음.",
-      "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000940",
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001028"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "동일 사업·시작월·설비 범위 및 이전/최근 공시 원문 재확인",
-        "회사 공개자료에서 실제 준공·가동일 확인 가능 여부",
-        "해당 변화가 보도된 적 있는지 기존 기사 전문 대조"
-      ]
-    },
-    {
-      "id": "verified_historical_investment_delta:20261116001028:중저압차단기 자동화설비",
-      "tier": "verified_historical_investment_delta",
-      "tierLabel": "과거 DART 투자계획 기재 비교",
-      "company": "HD현대일렉트릭",
-      "title": "중저압차단기 자동화설비 · 공시상 투자기간 변경",
-      "officialDocumentDate": "2026-11-16",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "기존 공시 계획상 종료월 2026.05 → 최근 공시 2026.10 (+5개월). 실제 준공·가동일 및 일정 지연은 검증되지 않음.",
-      "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000940",
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001028"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "동일 사업·시작월·설비 범위 및 이전/최근 공시 원문 재확인",
-        "회사 공개자료에서 실제 준공·가동일 확인 가능 여부",
-        "해당 변화가 보도된 적 있는지 기존 기사 전문 대조"
-      ]
-    },
-    {
-      "id": "verified_historical_investment_delta:20261116001028:청주 배전캠퍼스 신축(*)",
-      "tier": "verified_historical_investment_delta",
-      "tierLabel": "과거 DART 투자계획 기재 비교",
-      "company": "HD현대일렉트릭",
-      "title": "청주 배전캠퍼스 신축(*) · 공시상 투자기간 변경",
-      "officialDocumentDate": "2026-11-16",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "기존 공시 계획상 종료월 2026.06 → 최근 공시 2026.12 (+6개월). 실제 준공·가동일 및 일정 지연은 검증되지 않음.",
-      "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260316000940",
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001028"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "동일 사업·시작월·설비 범위 및 이전/최근 공시 원문 재확인",
-        "회사 공개자료에서 실제 준공·가동일 확인 가능 여부",
-        "해당 변화가 보도된 적 있는지 기존 기사 전문 대조"
       ]
     },
     {
@@ -1328,113 +1253,6 @@
         "동일 분기/반기 수치 변경인지 공시 원문 대조",
         "기존 보도 전문과 기업 공개 IR 자료 확인"
       ]
-    },
-    {
-      "id": "issuer_only_correction_unverified_original:DART:20261204800643",
-      "tier": "issuer_only_correction_unverified_original",
-      "tierLabel": "정정문 자체 기재변경·원공시 미대조",
-      "company": "엘에스일렉트릭",
-      "title": "엘에스일렉트릭 · [기재정정]단일판매ㆍ공급계약체결",
-      "officialDocumentDate": "2026-12-04",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "정정 공시의 발행사 기재 변경란 참고 계약금액(원). 최초 원공시 미대조. 동일 계약·실제 계약 조건의 변화는 확정되지 않음.",
-      "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800643"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "최초 원공시 번호·정정 이력의 같은 계약 여부",
-        "원공시/직전 정정문의 계약조건 전후 실제 비교",
-        "동일 사건 기존 기사 전문·기업 공개 답변 확인"
-      ]
-    },
-    {
-      "id": "issuer_only_correction_unverified_original:DART:20261130800749",
-      "tier": "issuer_only_correction_unverified_original",
-      "tierLabel": "정정문 자체 기재변경·원공시 미대조",
-      "company": "세아제강",
-      "title": "세아제강 · [기재정정]단일판매ㆍ공급계약체결",
-      "officialDocumentDate": "2026-11-30",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "정정 공시의 발행사 기재 변경란 참고 5. 계약기간 종료일. 최초 원공시 미대조. 동일 계약·실제 계약 조건의 변화는 확정되지 않음.",
-      "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800749"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "최초 원공시 번호·정정 이력의 같은 계약 여부",
-        "원공시/직전 정정문의 계약조건 전후 실제 비교",
-        "동일 사건 기존 기사 전문·기업 공개 답변 확인"
-      ]
-    },
-    {
-      "id": "older_public_contract_reference:DART:20261130800764",
-      "tier": "older_public_contract_reference",
-      "tierLabel": "이전 공식 계약 공시 참고자료",
-      "company": "두산에너빌리티",
-      "title": "두산에너빌리티 · 단일판매ㆍ공급계약체결",
-      "officialDocumentDate": "2026-11-30",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "이미 접수된 공식 계약 공시. 상세 상대방·계약금액·현지 출하·기업 영향과 기존 보도는 별도 확인.",
-      "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800764"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "원 공시 계약 상대방·계약금액·기간 확인",
-        "기존 언론 기사와 같은 계약인지 기사 전문 검증",
-        "해당 기업의 공개 사업부 자료 중 실제 실적 반영 확인"
-      ]
-    },
-    {
-      "id": "unlinked_correction_text_followup:20261204800643:20260413800743:contract_amount",
-      "tier": "unlinked_correction_text_followup",
-      "tierLabel": "과거·현재 정정문 기재값 일치 · 계약 동일성 미확인",
-      "company": "엘에스일렉트릭",
-      "title": "엘에스일렉트릭 · 정정공시 contract_amount 원공시 연결 확인",
-      "officialDocumentDate": "2026-12-04",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "과거 후보 20260413800743의 공시 기재값 170,289,134,809과 이번 정정공시가 밝힌 '정정 전' 값 170,289,134,809의 문자 일치. 이번 정정 후 기재값 189,234,767,645. 단, 동일 계약 및 실제 계약 변경은 증명되지 않음.",
-      "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261204800643",
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260413800743"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "정정문에 명시된 원공시 접수번호와 해당 계약의 발행사 고유번호를 확인",
-        "과거·현재 정정 공시의 계약 상대방·계약명·원공시 계보를 직접 대조",
-        "해당 변경이 이미 보도됐는지 해당 기사 전문 확인",
-        "확정된 변경 조건·일자만 기업에 공개 확인 요청"
-      ],
-      "contractLinkVerified": false,
-      "textMatchIsNotContractContinuity": true,
-      "priorOfficialReceipt": "20260413800743",
-      "latestCorrectionReceipt": "20261204800643",
-      "matchField": "contract_amount",
-      "sourceProvenance": "three_matching_dart_snapshot_timestamps_unlinked",
-      "newsArticleFulltextVerified": false,
-      "historicalNotNewIncident": true,
-      "editorialSection": "unlinked_deep_check_not_today_news"
     }
   ]
 }
