@@ -1,6 +1,6 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-14T07:43:55+09:00",
+ "generatedAt": "2026-12-14T19:16:39+09:00",
  "windowStart": "2026-11-14",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
@@ -241,8 +241,8 @@
    "company": "KG스틸",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 10,
-   "rowsInWindow": 1
+   "rowsReturned": 11,
+   "rowsInWindow": 2
   },
   {
    "company": "KG스틸",
@@ -726,8 +726,27 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 31,
+ "count": 32,
  "items": [
+  {
+   "company": "KG스틸",
+   "team": "철강·비철",
+   "kind": "대량보유(5%)",
+   "date": "2026-12-14",
+   "receiptNo": "20261214000093",
+   "reporter": "KG에코솔루션",
+   "reportType": "일반",
+   "shares": 45378086.0,
+   "sharesChange": 0.0,
+   "ratio": 45.37,
+   "ratioChange": 0.0,
+   "reason": "- 교환사채 일부 조기상환에 따른 주요계약 변경",
+   "tags": [
+    "[사유: 교환사채·계약]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261214000093"
+  },
   {
    "company": "LS",
    "team": "전력·에너지",
