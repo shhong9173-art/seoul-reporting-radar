@@ -1,7 +1,7 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-14T09:07:13+09:00",
- "status": "complete",
+ "generatedAt": "2026-12-14T16:50:55+09:00",
+ "status": "partial",
  "window": {
   "from": "2026-12-12",
   "to": "2028-01-18"
@@ -11,7 +11,7 @@
   "fixed": 35,
   "filings": 1,
   "past": 31,
-  "undated": 0,
+  "undated": 2,
   "pending": 0
  },
  "checks": [
@@ -20,15 +20,15 @@
    "status": "ok",
    "companies": 35,
    "failed": [],
-   "matched": 32
+   "matched": 34
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
-   "status": "ok",
-   "read": 0,
+   "status": "partial",
+   "read": 2,
    "cached": 32,
    "unparsed": 0,
-   "failed": 0,
+   "failed": 2,
    "pending": 0
   },
   {
@@ -576,6 +576,28 @@
   }
  ],
  "filingEvents": [
+  {
+   "rcept": "20261214800897",
+   "company": "동국씨엠",
+   "kind": "주총",
+   "report": "주주총회소집결의",
+   "filed": "2026-12-14",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261214800897",
+   "date": null,
+   "note": "원문 못 읽음(DART 014 파일 없음)",
+   "triesLeft": 2
+  },
+  {
+   "rcept": "20261214000362",
+   "company": "동국씨엠",
+   "kind": "주총",
+   "report": "주주총회소집공고",
+   "filed": "2026-12-14",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261214000362",
+   "date": null,
+   "note": "원문 못 읽음(DART 014 파일 없음)",
+   "triesLeft": 2
+  },
   {
    "rcept": "20261210000554",
    "company": "현대위아",
