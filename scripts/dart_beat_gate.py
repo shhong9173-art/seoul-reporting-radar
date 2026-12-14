@@ -25,8 +25,9 @@ RETRY_SLOTS = {10: 7, 20: 17}    # 재시도 칸 → 그 칸이 기다리는 정
 MAIN_FRESH_HOURS = 1.0
 
 
-def should_run(snapshot, now, *, event="", force=False, fresh_hours=FRESH_HOURS):
-    """(run, 이유)."""
+def should_run(snapshot, now, *, event="", force=False, fresh_hours=FRESH_HOURS, slot=None):
+    """(run, 이유). `slot`: GitHub 예약 실행이면 그 예약 칸 시각 — 칸 시각 fresh_hours 전 이후 결과가 있으면 건너뛴다
+    (12-14: 예약이 8~13시간 늦게 와서 '지금부터 4시간' 창을 넘긴 사본이 3주간 29번 다시 돌았다)."""
     if force or event == "push":
         return True, "push·강제 실행"
     try:
@@ -47,14 +48,21 @@ def should_run(snapshot, now, *, event="", force=False, fresh_hours=FRESH_HOURS)
         if 0 <= age < MAIN_FRESH_HOURS:
             return False, f"직전 결과 {age:.1f}시간 전 — 정시 칸이지만 방금 돈 결과가 있음"
         return True, f"정시 칸(직전 결과 {age:.1f}시간 전)"
+    if event == "schedule" and slot is not None and age >= 0:
+        if (slot - last).total_seconds() / 3600 < fresh_hours:
+            return False, f"직전 결과 {age:.1f}시간 전 — 예약 칸({slot.astimezone(KST):%m-%d %H:%M}) 결과 있음, 건너뜀(늦은 예약)"
+        return True, f"직전 결과 {age:.1f}시간 전 — 예약 칸({slot.astimezone(KST):%m-%d %H:%M}) 결과 없음"
     if 0 <= age < fresh_hours:
         return False, f"직전 결과 {age:.1f}시간 전 — 건너뜀(늦은 예약)"
     return True, f"직전 결과 {age:.1f}시간 전"
 
 
 def main():
-    run, why = should_run(SNAPSHOT, datetime.now(KST), event=os.environ.get("GITHUB_EVENT_NAME", ""),
-                          force=os.environ.get("FORCE_RUN", "").lower() in ("1", "true", "yes"))
+    import private_store
+    now = datetime.now(KST)
+    event = os.environ.get("GITHUB_EVENT_NAME", "")
+    run, why = should_run(SNAPSHOT, now, event=event, force=os.environ.get("FORCE_RUN", "").lower() in ("1", "true", "yes"),
+                          slot=private_store.scheduled_slot(now) if event == "schedule" else None)
     print(f"::notice title=dart-beat-gate::{'실행' if run else '건너뜀'} — {why}", file=sys.stderr)
     print(f"run={'true' if run else 'false'}")
 

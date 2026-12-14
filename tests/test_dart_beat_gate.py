@@ -24,6 +24,19 @@ class Gate(unittest.TestCase):
             self.assertFalse(g.should_run(p, datetime(2026, 11, 2, 10, 50, tzinfo=KST), event="schedule")[0])
             self.assertTrue(g.should_run(p, datetime(2026, 11, 2, 17, 45, tzinfo=KST), event="workflow_dispatch")[0])
 
+    def test_cron_copy_many_hours_late_is_measured_from_its_slot(self):
+        # 12-14: 17:45 칸 예약 사본이 다음 날 03:37에 왔다(9.9시간 늦음) — 그 칸 결과(17:46)가 있으면 건너뛴다.
+        slot = datetime(2026, 11, 26, 17, 45, tzinfo=KST)
+        late = datetime(2026, 11, 27, 3, 37, tzinfo=KST)
+        with tempfile.TemporaryDirectory() as d:
+            ok = self.snap(d, "2026-11-26T17:46:10+09:00")
+            run, why = g.should_run(ok, late, event="schedule", slot=slot)
+            self.assertFalse(run)
+            self.assertIn("예약 칸(11-26 17:45) 결과 있음", why)
+            # 17:40 정시 요청이 실패해 아침 결과만 있으면 늦은 사본이 대신 돈다.
+            morning = self.snap(d, "2026-11-26T07:46:10+09:00")
+            self.assertTrue(g.should_run(morning, late, event="schedule", slot=slot)[0])
+
     def test_failed_morning_is_retried_and_push_force_always_run(self):
         with tempfile.TemporaryDirectory() as d:
             p = self.snap(d, "2026-11-02T00:31:03+09:00")   # 11-02 아침 실패 뒤 남은 마지막 결과
