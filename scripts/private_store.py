@@ -149,20 +149,103 @@ def relay(url, token, *, get=None, timeout=40):
 LATE_HOURS = 6
 
 
+def _cron_field(text, lo, hi):
+    out = set()
+    for part in text.split(","):
+        step = 1
+        if "/" in part:
+            part, st = part.split("/")
+            step = int(st)
+        if part == "*":
+            a, b = lo, hi
+        elif "-" in part:
+            a, b = (int(x) for x in part.split("-"))
+        else:
+            a = b = int(part)
+            if step > 1:
+                b = hi
+        out.update(range(a, b + 1, step))
+    return out
+
+
+def scheduled_slot(now, *, cron=None, env=None):
+    """The time (UTC) of the GitHub cron slot this scheduled run belongs to: the latest time at or before `now`
+    that matches the cron line that fired (GitHub puts it in the event payload as `schedule`). None when it is
+    not a scheduled run or the line can't be read — callers then fall back to the age rule.
+    12-13 점검: 이 저장소 GitHub 예약은 11-22~12-14에 중앙값 8시간, 최대 24시간 늦게 왔다. '직전 결과가 6시간 안'만
+    보던 건너뛰기는 6시간 넘게 늦은 사본을 못 걸러 감시 40여 개가 같은 칸을 두 번 돌았다(국민연금 12-11 실패도 그 사본)."""
+    env = os.environ if env is None else env
+    if cron is None:
+        try:
+            with open(env.get("GITHUB_EVENT_PATH") or "", encoding="utf-8") as f:
+                cron = json.load(f).get("schedule")
+        except (OSError, ValueError, AttributeError):
+            return None
+    try:
+        minute, hour, dom, month, dow = str(cron).split()
+        minutes = sorted(_cron_field(minute, 0, 59), reverse=True)
+        hours = sorted(_cron_field(hour, 0, 23), reverse=True)
+        months = _cron_field(month, 1, 12)
+        doms = None if dom == "*" else _cron_field(dom, 1, 31)
+        dows = None if dow == "*" else {d % 7 for d in _cron_field(dow, 0, 7)}
+    except (ValueError, TypeError):
+        return None
+    now = now.astimezone(dt.timezone.utc)
+    for back in range(0, 8):
+        day = (now - dt.timedelta(days=back)).date()
+        if day.month not in months:
+            continue
+        cron_dow = (day.weekday() + 1) % 7   # cron: 0=Sunday
+        if doms is None and dows is None:
+            ok = True
+        elif doms is None:
+            ok = cron_dow in dows
+        elif dows is None:
+            ok = day.day in doms
+        else:   # cron: both restricted → either matches
+            ok = day.day in doms or cron_dow in dows
+        if not ok:
+            continue
+        for h in hours:
+            for m in minutes:
+                t = dt.datetime(day.year, day.month, day.day, h, m, tzinfo=dt.timezone.utc)
+                if t <= now:
+                    return t
+    return None
+
+
 def late_scheduled_duplicate(previous, now, *, hours=LATE_HOURS, env=None):
     """True when this is a GitHub cron run arriving after the same watch already ran (normally the on-time
     Cloudflare request). GitHub's cron is often hours late; the late copy is skipped. Manual, push and
-    Cloudflare-requested runs (workflow_dispatch) never skip, and a missing or old result never skips —
-    so GitHub's cron still covers a failed Cloudflare request."""
+    Cloudflare-requested runs (workflow_dispatch) never skip, and a missing, failed or old result never skips —
+    so GitHub's cron still covers a failed Cloudflare request.
+
+    'Already ran' is measured from the cron slot, not from now: a stored result from `hours` before the slot
+    or later belongs to this slot (12-13: copies arriving 8~24 hours late passed the old 'within 6 hours of now'
+    rule and ran again). Without a readable slot the old rule — a result within `hours` of now — still applies."""
     env = os.environ if env is None else env
     if env.get("GITHUB_EVENT_NAME") != "schedule" or not isinstance(previous, dict):
+        return False
+    if previous.get("status") == "failed":
         return False
     try:
         last = dt.datetime.fromisoformat(str(previous.get("generatedAt")))
         age = (now - last).total_seconds() / 3600
     except (TypeError, ValueError):
         return False
-    if 0 <= age < hours:
+    if age < 0:
+        return False
+    slot = scheduled_slot(now, env=env)
+    if slot is not None:
+        lead = (slot - last).total_seconds() / 3600
+        if lead < hours:
+            kst = dt.timezone(dt.timedelta(hours=9))
+            late = (now - slot).total_seconds() / 3600
+            print(f"::notice title=skip-late-schedule::직전 결과가 {age:.1f}시간 전 — 예약 칸({slot.astimezone(kst):%m-%d %H:%M})보다 "
+                  f"{late:.1f}시간 늦게 도착한 GitHub 예약 실행이라 건너뜀(그 칸 결과 유지)")
+            return True
+        return False
+    if age < hours:
         print(f"::notice title=skip-late-schedule::직전 결과가 {age:.1f}시간 전 — 늦게 도착한 GitHub 예약 실행이라 건너뜀(결과 유지)")
         return True
     return False
@@ -210,3 +293,11 @@ def recent_duplicate(previous, now, *, hours=LATE_HOURS, env=None):
         return True
     return False
 
+
+
+if __name__ == "__main__":
+    # 워크플로 게이트용: `python3 scripts/private_store.py slot-since 3` → 이번 예약 칸 3시간 전 시각(UTC, ISO). 예약 실행이 아니거나 못 읽으면 빈 줄.
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == "slot-since":
+        _slot = scheduled_slot(dt.datetime.now(dt.timezone.utc))
+        print("" if _slot is None else f"{_slot - dt.timedelta(hours=float(sys.argv[2])):%Y-%m-%dT%H:%M:%SZ}")

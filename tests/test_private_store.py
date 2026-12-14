@@ -140,6 +140,75 @@ class LateSchedule(unittest.TestCase):
         self.assertFalse(ps.late_scheduled_duplicate(None, now, env={"GITHUB_EVENT_NAME": "schedule"}))
         self.assertFalse(ps.late_scheduled_duplicate({"generatedAt": "bad"}, now, env={"GITHUB_EVENT_NAME": "schedule"}))
 
+    def _late(self, prev, now, cron, hours=ps.LATE_HOURS):
+        import contextlib
+        import io
+        import json
+        import os
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump({"schedule": cron}, f)
+        try:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                got = ps.late_scheduled_duplicate(prev, now, hours=hours,
+                                                  env={"GITHUB_EVENT_NAME": "schedule", "GITHUB_EVENT_PATH": f.name})
+            return got, buf.getvalue()
+        finally:
+            os.unlink(f.name)
+
+    def test_scheduled_slot_reads_the_cron_line(self):
+        import datetime as dt
+        utc = dt.timezone.utc
+        kst = dt.timezone(dt.timedelta(hours=9))
+        # 국민연금 '50 6 * * 1-5'(평일 15:50 KST): 12-10(수) 칸 사본이 12-11 08:34 KST에 왔다.
+        now = dt.datetime(2026, 12, 11, 8, 34, tzinfo=kst)
+        self.assertEqual(ps.scheduled_slot(now, cron="50 6 * * 1-5", env={}), dt.datetime(2026, 12, 10, 6, 50, tzinfo=utc))
+        # 'Sun-Thu 23:10 UTC' = 평일 08:10 KST: 월요일 낮엔 일요일(UTC) 칸.
+        now = dt.datetime(2026, 12, 14, 14, 0, tzinfo=kst)
+        self.assertEqual(ps.scheduled_slot(now, cron="10 23 * * 0-4", env={}), dt.datetime(2026, 12, 13, 23, 10, tzinfo=utc))
+        # 여러 시각: 늦게 온 실행은 그 시각 직전 칸으로 본다.
+        now = dt.datetime(2026, 12, 14, 14, 0, tzinfo=kst)   # 05:00 UTC
+        self.assertEqual(ps.scheduled_slot(now, cron="35 0,3,6,9,12 * * *", env={}), dt.datetime(2026, 12, 14, 3, 35, tzinfo=utc))
+        # 날짜 지정(1·11·21일): 이번 달 11일.
+        self.assertEqual(ps.scheduled_slot(now, cron="30 2 1,11,21 * *", env={}), dt.datetime(2026, 12, 11, 2, 30, tzinfo=utc))
+        # 예약 실행이 아니거나(이벤트 파일 없음) 줄이 깨지면 None — 옛 규칙으로 돌아간다.
+        self.assertIsNone(ps.scheduled_slot(now, env={}))
+        self.assertIsNone(ps.scheduled_slot(now, cron="bad", env={}))
+
+    def test_copy_arriving_many_hours_late_still_skips(self):
+        import datetime as dt
+        kst = dt.timezone(dt.timedelta(hours=9))
+        now = dt.datetime(2026, 12, 11, 8, 34, tzinfo=kst)   # 12-10 15:50 칸 사본, 16.7시간 늦음
+        on_time = {"generatedAt": "2026-12-10T15:52:00+09:00", "status": "complete"}
+        got, out = self._late(on_time, now, "50 6 * * 1-5")
+        self.assertTrue(got)
+        self.assertIn("title=skip-late-schedule::직전 결과가 16.7시간 전 — 예약 칸(12-10 15:50)보다 16.7시간 늦게", out)
+        # 정시 요청이 실패해 그 칸 결과가 없으면(직전 결과가 하루 전) 늦은 사본이 대신 돈다.
+        got, _ = self._late({"generatedAt": "2026-12-09T15:52:00+09:00"}, now, "50 6 * * 1-5")
+        self.assertFalse(got)
+        # 저장된 직전 결과가 실패면 건너뛰지 않는다.
+        got, _ = self._late({"generatedAt": "2026-12-10T15:52:00+09:00", "status": "failed"}, now, "50 6 * * 1-5")
+        self.assertFalse(got)
+
+    def test_on_time_request_slightly_before_the_cron_slot_counts(self):
+        import datetime as dt
+        kst = dt.timezone(dt.timedelta(hours=9))
+        # 실적 비교: Cloudflare 17:40 요청, GitHub 예약 18:40('40 9 * * 1-5') — 사본이 다음 날 06:40에 왔다.
+        now = dt.datetime(2026, 12, 11, 6, 40, tzinfo=kst)
+        got, _ = self._late({"generatedAt": "2026-12-10T17:41:00+09:00"}, now, "40 9 * * 1-5")
+        self.assertTrue(got)
+
+    def test_short_window_watch_does_not_borrow_the_previous_slot(self):
+        import datetime as dt
+        kst = dt.timezone(dt.timedelta(hours=9))
+        # 노조 성명(세 시간마다, hours=2): 12:30 정시 요청이 실패하고 09:31 결과만 있으면 12:35 칸 사본은 돈다.
+        now = dt.datetime(2026, 12, 14, 14, 50, tzinfo=kst)
+        got, _ = self._late({"generatedAt": "2026-12-14T09:31:00+09:00"}, now, "35 0,3,6,9,12 * * *", hours=2)
+        self.assertFalse(got)
+        got, _ = self._late({"generatedAt": "2026-12-14T12:31:00+09:00"}, now, "35 0,3,6,9,12 * * *", hours=2)
+        self.assertTrue(got)
+
     def test_quota_watch_skips_a_second_run_the_same_morning_unless_forced(self):
         import contextlib
         import datetime as dt
