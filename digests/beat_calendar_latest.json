@@ -1,17 +1,17 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-14T16:50:55+09:00",
- "status": "partial",
+ "generatedAt": "2026-12-15T07:21:02+09:00",
+ "status": "complete",
  "window": {
-  "from": "2026-12-12",
-  "to": "2028-01-18"
+  "from": "2026-12-13",
+  "to": "2028-01-19"
  },
  "counts": {
-  "events": 36,
-  "fixed": 35,
-  "filings": 1,
-  "past": 31,
-  "undated": 2,
+  "events": 39,
+  "fixed": 36,
+  "filings": 5,
+  "past": 27,
+  "undated": 0,
   "pending": 0
  },
  "checks": [
@@ -20,15 +20,15 @@
    "status": "ok",
    "companies": 35,
    "failed": [],
-   "matched": 34
+   "matched": 32
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
-   "status": "partial",
-   "read": 2,
-   "cached": 32,
+   "status": "ok",
+   "read": 4,
+   "cached": 28,
    "unparsed": 0,
-   "failed": 2,
+   "failed": 0,
    "pending": 0
   },
   {
@@ -90,6 +90,36 @@
    "detail": "",
    "url": "https://lg.co.kr/media/release/21379",
    "source": "고정 일정(출처 확인)"
+  },
+  {
+   "id": "dart:20261214801055",
+   "date": "2026-12-29",
+   "time": "09:00",
+   "kind": "주총",
+   "company": "동국제강",
+   "title": "주주총회",
+   "n": null,
+   "nLabel": "",
+   "round": false,
+   "detail": "",
+   "quote": "일시 2026-12-29 09 : 00 3. 장소 서울특별시",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261214801055",
+   "source": "DART 공시 2026-12-14 접수 「주주총회소집결의」"
+  },
+  {
+   "id": "dart:20261214800897",
+   "date": "2026-12-29",
+   "time": "15:00",
+   "kind": "주총",
+   "company": "동국씨엠",
+   "title": "주주총회",
+   "n": null,
+   "nLabel": "",
+   "round": false,
+   "detail": "",
+   "quote": "일시 2026-12-29 15:00 3. 장소 서울특별시 중구",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261214800897",
+   "source": "DART 공시 2026-12-14 접수 「주주총회소집결의」"
   },
   {
    "id": "mem:koo-inhwoi:2026",
@@ -573,9 +603,36 @@
    "detail": "",
    "url": "https://lg.co.kr/media/release/21379",
    "source": "고정 일정(출처 확인)"
+  },
+  {
+   "id": "mem:shin-kyukho:2028",
+   "date": "2028-01-19",
+   "time": "",
+   "kind": "기일",
+   "company": "롯데케미칼",
+   "title": "신격호 롯데 창업주 기일",
+   "n": 8,
+   "nLabel": "8주기",
+   "round": false,
+   "detail": "롯데는 기일 며칠 앞서 롯데월드타워 흉상 앞 추모 헌화식",
+   "url": "https://news.mtn.co.kr/news-detail/2024011811591938262",
+   "source": "고정 일정(출처 확인)"
   }
  ],
  "filingEvents": [
+  {
+   "rcept": "20261214801055",
+   "company": "동국제강",
+   "kind": "주총",
+   "report": "주주총회소집결의",
+   "filed": "2026-12-14",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261214801055",
+   "date": "2026-12-29",
+   "time": "09:00",
+   "quote": "일시 2026-12-29 09 : 00 3. 장소 서울특별시",
+   "purpose": "",
+   "parser": 2
+  },
   {
    "rcept": "20261214800897",
    "company": "동국씨엠",
@@ -583,9 +640,24 @@
    "report": "주주총회소집결의",
    "filed": "2026-12-14",
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261214800897",
-   "date": null,
-   "note": "원문 못 읽음(DART 014 파일 없음)",
-   "triesLeft": 2
+   "date": "2026-12-29",
+   "time": "15:00",
+   "quote": "일시 2026-12-29 15:00 3. 장소 서울특별시 중구",
+   "purpose": "",
+   "parser": 2
+  },
+  {
+   "rcept": "20261214000472",
+   "company": "동국제강",
+   "kind": "주총",
+   "report": "주주총회소집공고",
+   "filed": "2026-12-14",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261214000472",
+   "date": "2026-12-29",
+   "time": "09:00",
+   "quote": "일시 : 2026년 12월 29일(화) 오전 9시 2. 장소 : 서울",
+   "purpose": "",
+   "parser": 2
   },
   {
    "rcept": "20261214000362",
@@ -594,9 +666,11 @@
    "report": "주주총회소집공고",
    "filed": "2026-12-14",
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261214000362",
-   "date": null,
-   "note": "원문 못 읽음(DART 014 파일 없음)",
-   "triesLeft": 2
+   "date": "2026-12-29",
+   "time": "15:00",
+   "quote": "일시 : 2026년 12월 29일(화) 오후 3시 2. 장소 : 서울",
+   "purpose": "",
+   "parser": 2
   },
   {
    "rcept": "20261210000554",
@@ -960,58 +1034,6 @@
    "time": "",
    "quote": "공시예정일 2026-11-06 4. 기타 투자판단과 관련한 중요사항",
    "purpose": "",
-   "parser": 2
-  },
-  {
-   "rcept": "20261030801330",
-   "company": "고려아연",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-30",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261030801330",
-   "date": "2026-11-05",
-   "time": "09:00",
-   "quote": "일시 및 장소 일시 2026-11-05 09:00 장소 온라인 2. 참가 대",
-   "purpose": "2026년 3분기 경영실적 발표",
-   "parser": 2
-  },
-  {
-   "rcept": "20261030801258",
-   "company": "기아",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-30",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261030801258",
-   "date": "2026-11-04",
-   "time": "",
-   "quote": "일시 및 장소 일시 2026-11-04 --:-- 장소 서울 2. 참가 대상",
-   "purpose": "국내기관 방문 IR (Non-Deal Roadshow) 실시",
-   "parser": 2
-  },
-  {
-   "rcept": "20261030800645",
-   "company": "현대모비스",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-30",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261030800645",
-   "date": "2026-11-09",
-   "time": "09:00",
-   "quote": "일시 및 장소 일시 2026-11-09 09:00 장소 - 2. 참가 대상자",
-   "purpose": "해외 기관투자자 IR 미팅 실시",
-   "parser": 2
-  },
-  {
-   "rcept": "20261030800253",
-   "company": "현대모비스",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-10-30",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261030800253",
-   "date": "2026-11-02",
-   "time": "09:10",
-   "quote": "일시 및 장소 일시 2026-11-02 09:10 장소 - 2. 참가 대상자",
-   "purpose": "국내 기관투자자 IR 미팅 실시",
    "parser": 2
   }
  ],
