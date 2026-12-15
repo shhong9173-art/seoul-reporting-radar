@@ -1,7 +1,7 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-15T07:45:04+09:00",
- "windowStart": "2026-11-15",
+ "generatedAt": "2026-12-16T01:17:55+09:00",
+ "windowStart": "2026-11-16",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
  "status": "complete",
@@ -472,8 +472,8 @@
    "company": "두산에너빌리티",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 16,
-   "rowsInWindow": 1
+   "rowsReturned": 17,
+   "rowsInWindow": 2
   },
   {
    "company": "두산에너빌리티",
@@ -710,8 +710,8 @@
    "company": "금호석유화학",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 60,
-   "rowsInWindow": 4
+   "rowsReturned": 62,
+   "rowsInWindow": 6
   },
   {
    "company": "금호석유화학",
@@ -726,8 +726,45 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 32,
+ "count": 35,
  "items": [
+  {
+   "company": "두산에너빌리티",
+   "team": "전력·에너지",
+   "kind": "대량보유(5%)",
+   "date": "2026-12-15",
+   "receiptNo": "20261215000419",
+   "reporter": "두산",
+   "reportType": "일반",
+   "shares": 196506795.0,
+   "sharesChange": 0.0,
+   "ratio": 30.68,
+   "ratioChange": 0.0,
+   "reason": "계약 내용의 변경",
+   "tags": [
+    "[사유: 계약]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261215000419"
+  },
+  {
+   "company": "금호석유화학",
+   "team": "화학·소재",
+   "kind": "임원·주요주주",
+   "date": "2026-12-15",
+   "receiptNo": "20261215000147",
+   "reporter": "박주형",
+   "role": "비등기임원 부사장 사실상지배주주",
+   "shares": 340580.0,
+   "sharesChange": 500.0,
+   "ratio": 1.22,
+   "ratioChange": 0.0,
+   "tags": [
+    "[최고경영진]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261215000147"
+  },
   {
    "company": "KG스틸",
    "team": "철강·비철",
@@ -1117,6 +1154,22 @@
    ],
    "routine": false,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000118"
+  },
+  {
+   "company": "금호석유화학",
+   "team": "화학·소재",
+   "kind": "임원·주요주주",
+   "date": "2026-12-15",
+   "receiptNo": "20261215000145",
+   "reporter": "이중찬",
+   "role": "비등기임원 전무",
+   "shares": 320.0,
+   "sharesChange": 100.0,
+   "ratio": 0.0,
+   "ratioChange": 0.0,
+   "tags": [],
+   "routine": true,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261215000145"
   },
   {
    "company": "동국제강",
