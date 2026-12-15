@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-16T00:35:58+09:00",
+  "generatedAt": "2026-12-16T08:33:59+09:00",
   "source": "KIPRISPlus Patent/Utility Publication official Open API",
   "status": "official_search_completed",
   "reportingWindow": "20261111~20261216",
-  "actualApiRequestWindow": "20261212~20261216",
+  "actualApiRequestWindow": "20261214~20261216",
   "windowMode": "verified_snapshot_plus_overlap_delta",
   "retainedPriorVerifiedDocuments": 809,
   "priorVerifiedSnapshotUsed": true,
@@ -232,7 +232,7 @@
   "capturePolicy": "35일 공개공보에서 공식 출입처 법인명·공개번호·공개일 검증; 기술 키워드 제외 없음",
   "completelyCheckedCompanies": 24,
   "baselineInitialized": false,
-  "alertCount": 10,
+  "alertCount": 0,
   "historicalBackfillCount": 0,
   "items": [
     {
@@ -436,7 +436,12 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이미 관측된 공개공보",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260175391\" \"기아\"",
+        "articles": []
+      }
     },
     {
       "company": "현대자동차",
@@ -499,7 +504,12 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
+      "observationNote": "이미 관측된 공개공보",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260175391\" \"현대자동차\"",
+        "articles": []
+      }
     },
     {
       "company": "기아",
@@ -1966,12 +1976,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-16",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260175894\" \"기아\"",
@@ -2025,12 +2035,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-16",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260175845\" \"기아\"",
@@ -2078,12 +2088,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-16",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260175894\" \"현대자동차\"",
@@ -2137,17 +2147,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-16",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "pressCoverage": {
-        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
-        "query": "\"1020260175845\" \"현대자동차\"",
-        "articles": []
-      }
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -2402,54 +2407,6 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250074116",
-      "publicationNumber": "1020260175708",
-      "applicationDate": "20250605",
-      "publicationDate": "20261214",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "전극의 굴곡률을 이용한 전고체 전지의 성능 평가 방법",
-      "abstract": "본 발명은 식 1로 정의되는 전극의 굴곡률을 계산하는 단계 및 전고체 전지에 포함되는 전극의 굴곡률이 낮을수록 전고체 전지의 성능이 우수한 것으로 평가하는 단계를 포함하는 전고체 전지의 성능 평가 방법에 관한 것이다.",
-      "ipc": "H01M 10/42|G01B 21/20|H01M 4/13|H01M 4/62|H01M 10/0585|H01M 10/052",
-      "themes": [
-        {
-          "theme": "전기차·배터리",
-          "titleHits": [
-            "전고체"
-          ],
-          "abstractHits": [
-            "전고체"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260175708",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260175708의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-14",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
       "applicationNumber": "1020250073775",
       "publicationNumber": "1020260175567",
       "applicationDate": "20250605",
@@ -2480,6 +2437,54 @@
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
         "공개번호 1020260175567의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": true,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
+    },
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사"
+      ],
+      "applicationNumber": "1020250074116",
+      "publicationNumber": "1020260175708",
+      "applicationDate": "20250605",
+      "publicationDate": "20261214",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "전극의 굴곡률을 이용한 전고체 전지의 성능 평가 방법",
+      "abstract": "본 발명은 식 1로 정의되는 전극의 굴곡률을 계산하는 단계 및 전고체 전지에 포함되는 전극의 굴곡률이 낮을수록 전고체 전지의 성능이 우수한 것으로 평가하는 단계를 포함하는 전고체 전지의 성능 평가 방법에 관한 것이다.",
+      "ipc": "H01M 10/42|G01B 21/20|H01M 4/13|H01M 4/62|H01M 10/0585|H01M 10/052",
+      "themes": [
+        {
+          "theme": "전기차·배터리",
+          "titleHits": [
+            "전고체"
+          ],
+          "abstractHits": [
+            "전고체"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260175708",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260175708의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
@@ -3032,54 +3037,6 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250074116",
-      "publicationNumber": "1020260175708",
-      "applicationDate": "20250605",
-      "publicationDate": "20261214",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "전극의 굴곡률을 이용한 전고체 전지의 성능 평가 방법",
-      "abstract": "본 발명은 식 1로 정의되는 전극의 굴곡률을 계산하는 단계 및 전고체 전지에 포함되는 전극의 굴곡률이 낮을수록 전고체 전지의 성능이 우수한 것으로 평가하는 단계를 포함하는 전고체 전지의 성능 평가 방법에 관한 것이다.",
-      "ipc": "H01M 10/42|G01B 21/20|H01M 4/13|H01M 4/62|H01M 10/0585|H01M 10/052",
-      "themes": [
-        {
-          "theme": "전기차·배터리",
-          "titleHits": [
-            "전고체"
-          ],
-          "abstractHits": [
-            "전고체"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260175708",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260175708의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-14",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
-    },
-    {
-      "company": "현대자동차",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
       "applicationNumber": "1020250073775",
       "publicationNumber": "1020260175567",
       "applicationDate": "20250605",
@@ -3110,6 +3067,54 @@
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
         "공개번호 1020260175567의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": true,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
+    },
+    {
+      "company": "현대자동차",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사"
+      ],
+      "applicationNumber": "1020250074116",
+      "publicationNumber": "1020260175708",
+      "applicationDate": "20250605",
+      "publicationDate": "20261214",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "전극의 굴곡률을 이용한 전고체 전지의 성능 평가 방법",
+      "abstract": "본 발명은 식 1로 정의되는 전극의 굴곡률을 계산하는 단계 및 전고체 전지에 포함되는 전극의 굴곡률이 낮을수록 전고체 전지의 성능이 우수한 것으로 평가하는 단계를 포함하는 전고체 전지의 성능 평가 방법에 관한 것이다.",
+      "ipc": "H01M 10/42|G01B 21/20|H01M 4/13|H01M 4/62|H01M 10/0585|H01M 10/052",
+      "themes": [
+        {
+          "theme": "전기차·배터리",
+          "titleHits": [
+            "전고체"
+          ],
+          "abstractHits": [
+            "전고체"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260175708",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260175708의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
@@ -18720,17 +18725,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-16",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
-      "pressCoverage": {
-        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
-        "query": "\"1020260175830\" \"기아\"",
-        "articles": []
-      }
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18763,12 +18763,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-16",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "기아",
@@ -18801,12 +18801,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-16",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -18839,12 +18839,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-16",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -18877,12 +18877,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-16",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "현대자동차",
@@ -18915,12 +18915,12 @@
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
-      "previouslyObserved": false,
+      "previouslyObserved": true,
       "firstObservedAt": "2026-12-16",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)"
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
     },
     {
       "company": "HD현대일렉트릭",
@@ -19227,44 +19227,6 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250072991",
-      "publicationNumber": "1020260175360",
-      "applicationDate": "20250604",
-      "publicationDate": "20261214",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "차량의 휠 슬립 저감 제어 장치 및 방법",
-      "abstract": "차륜별 휠 속도를 검출하는 휠 속도 센서; 상기 휠 속도 센서에 의해 검출된 휠 속도를 기초로 휠 슬립 발생을 판단한 경우 휠 슬립 저감을 위한 모터 토크 지령과 제동 토크 지령을 생성 및 출력하는 프로세서; 상기 모터 토크 지령에 따라 작동이 제어되는 차량 주행용 모터; 및 상기 제어 토크 지령에 따라 작동이 제어되는 제동장치를 포함하고, 상기 프로세서는 모터 토크와 차륜별 제동 토크를 기초로 차륜별 휠 마찰 토크를 결정하고, 상기 결정된 차륜별 휠 마찰 토크를 기초로 상기 휠 슬립 저감을 위한 모터 토크 지령과 제동 토크 지령을 생성하는 차량의 휠 슬립 저감 제어 장치, 및 그 방법이 개시된다.",
-      "ipc": "B60W 10/08|B60W 10/18|B60W 30/18|B60W 30/02|B60W 40/10|B60L 15/20",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260175360",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260175360의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-14",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
       "applicationNumber": "1020250074112",
       "publicationNumber": "1020260175704",
       "applicationDate": "20250605",
@@ -19285,6 +19247,44 @@
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
         "공개번호 1020260175704의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": true,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
+    },
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사"
+      ],
+      "applicationNumber": "1020250072991",
+      "publicationNumber": "1020260175360",
+      "applicationDate": "20250604",
+      "publicationDate": "20261214",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량의 휠 슬립 저감 제어 장치 및 방법",
+      "abstract": "차륜별 휠 속도를 검출하는 휠 속도 센서; 상기 휠 속도 센서에 의해 검출된 휠 속도를 기초로 휠 슬립 발생을 판단한 경우 휠 슬립 저감을 위한 모터 토크 지령과 제동 토크 지령을 생성 및 출력하는 프로세서; 상기 모터 토크 지령에 따라 작동이 제어되는 차량 주행용 모터; 및 상기 제어 토크 지령에 따라 작동이 제어되는 제동장치를 포함하고, 상기 프로세서는 모터 토크와 차륜별 제동 토크를 기초로 차륜별 휠 마찰 토크를 결정하고, 상기 결정된 차륜별 휠 마찰 토크를 기초로 상기 휠 슬립 저감을 위한 모터 토크 지령과 제동 토크 지령을 생성하는 차량의 휠 슬립 저감 제어 장치, 및 그 방법이 개시된다.",
+      "ipc": "B60W 10/08|B60W 10/18|B60W 30/18|B60W 30/02|B60W 40/10|B60L 15/20",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260175360",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260175360의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
@@ -19453,45 +19453,6 @@
       "company": "기아",
       "applicants": [
         "현대자동차주식회사",
-        "기아 주식회사",
-        "경희대학교 산학협력단"
-      ],
-      "applicationNumber": "1020250074117",
-      "publicationNumber": "1020260175709",
-      "applicationDate": "20250605",
-      "publicationDate": "20261214",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "생성물의 예측방법",
-      "abstract": "본 발명은 프로세서 및 메모리를 포함하는 저장 매체에 제1 소재 및 제2 소재에 대한 정보를 입력하는 단계; 상기 프로세서가 상기 메모리에 저장된 스크리닝 인자를 기준으로, 상기 제1 소재 및 상기 제2 소재의 계면에서 생성될 수 있는 부산물 후보군을 도출하여 상기 메모리에 저장하는 단계; 상기 프로세서가, 상기 부산물 후보군에 포함된 부산물 각각에 대한 부산물 형성 에너지를 계산하여, 상기 제1 소재 및 상기 제2 소재로부터 생성 가능한 생성물을 선별하여 상기 메모리에 저장하는 단계; 및 선별된 상기 생성물에 대한 물리화학적 특성을 평가하는 단계를 포함하는 생성물의 예측방법에 관한 것이다.",
-      "ipc": "G16C 60/00|G16C 20/30|G16C 20/90|G16C 20/10|G16C 20/40|G16C 10/00|H01M 10/056",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260175709",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260175709의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-14",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
         "기아 주식회사"
       ],
       "applicationNumber": "1020250073532",
@@ -19569,6 +19530,45 @@
       "company": "기아",
       "applicants": [
         "현대자동차주식회사",
+        "기아 주식회사",
+        "경희대학교 산학협력단"
+      ],
+      "applicationNumber": "1020250074117",
+      "publicationNumber": "1020260175709",
+      "applicationDate": "20250605",
+      "publicationDate": "20261214",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "생성물의 예측방법",
+      "abstract": "본 발명은 프로세서 및 메모리를 포함하는 저장 매체에 제1 소재 및 제2 소재에 대한 정보를 입력하는 단계; 상기 프로세서가 상기 메모리에 저장된 스크리닝 인자를 기준으로, 상기 제1 소재 및 상기 제2 소재의 계면에서 생성될 수 있는 부산물 후보군을 도출하여 상기 메모리에 저장하는 단계; 상기 프로세서가, 상기 부산물 후보군에 포함된 부산물 각각에 대한 부산물 형성 에너지를 계산하여, 상기 제1 소재 및 상기 제2 소재로부터 생성 가능한 생성물을 선별하여 상기 메모리에 저장하는 단계; 및 선별된 상기 생성물에 대한 물리화학적 특성을 평가하는 단계를 포함하는 생성물의 예측방법에 관한 것이다.",
+      "ipc": "G16C 60/00|G16C 20/30|G16C 20/90|G16C 20/10|G16C 20/40|G16C 10/00|H01M 10/056",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260175709",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260175709의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": true,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
+    },
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
         "기아 주식회사"
       ],
       "applicationNumber": "1020250073501",
@@ -19609,44 +19609,6 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250073771",
-      "publicationNumber": "1020260175565",
-      "applicationDate": "20250605",
-      "publicationDate": "20261214",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "장착 부시 및 이를 포함하는 차량용 압축기의 장착 장치",
-      "abstract": "장착 부시 및 이를 포함하는 차량용 압축기의 장착 장치가 개시된다.  일실시예에 따른 차량용 압축기의 장착 장치는 압축기 하우징; 상기 압축기 하우징에 형성되고, 장착홀이 형성되는 장착 러그; 상기 장착홀에 삽입될 때 상기 장착홀로부터 이탈되는 것을 방지하는 이탈 방지 구조를 구비하고, 볼트 삽입홀이 형성되는 장착 부시; 및 상기 장착 부시의 볼트 삽입홀을 통해 차체 또는 파워 트레인에 체결되는 장착 볼트를 포함할 수 있다.",
-      "ipc": "B60H 1/32|F04B 39/00",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260175565",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260175565의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-14",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
       "applicationNumber": "1020250074115",
       "publicationNumber": "1020260175707",
       "applicationDate": "20250605",
@@ -19667,6 +19629,44 @@
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
         "공개번호 1020260175707의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": true,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
+    },
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사"
+      ],
+      "applicationNumber": "1020250073771",
+      "publicationNumber": "1020260175565",
+      "applicationDate": "20250605",
+      "publicationDate": "20261214",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "장착 부시 및 이를 포함하는 차량용 압축기의 장착 장치",
+      "abstract": "장착 부시 및 이를 포함하는 차량용 압축기의 장착 장치가 개시된다.  일실시예에 따른 차량용 압축기의 장착 장치는 압축기 하우징; 상기 압축기 하우징에 형성되고, 장착홀이 형성되는 장착 러그; 상기 장착홀에 삽입될 때 상기 장착홀로부터 이탈되는 것을 방지하는 이탈 방지 구조를 구비하고, 볼트 삽입홀이 형성되는 장착 부시; 및 상기 장착 부시의 볼트 삽입홀을 통해 차체 또는 파워 트레인에 체결되는 장착 볼트를 포함할 수 있다.",
+      "ipc": "B60H 1/32|F04B 39/00",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260175565",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260175565의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
@@ -19952,43 +19952,6 @@
       "applicants": [
         "한국타이어앤테크놀로지 주식회사"
       ],
-      "applicationNumber": "1020250073521",
-      "publicationNumber": "1020260175460",
-      "applicationDate": "20250605",
-      "publicationDate": "20261214",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "공기입 타이어",
-      "abstract": "공기입 타이어가 개시된다. 개시된 공기입 타이어는 지면과 접하는 트레드부와, 림과 결합하는 비드부와, 트레드부와 비드부를 연결하는 사이드 월부와, 트레드부의 내부에서 사이드 월부의 내부를 거쳐 비드부의 내부까지 배치되는 카커스층을 포함하는 공기입 타이어로서, 카커스층은 비드부를 감싸는 제1 카커스층; 제1 카커스층 외측에 마련되는 제2 카커스층; 및 제1 카커스층 및 제2 카커스층 사이에 마련되는 제3 카커스층을 포함하며, 제1 내지 제3 카커스층은 각각 서로 다른 턴업높이를 갖는 턴업헤드가 형성된다.",
-      "ipc": "B60C 15/06",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260175460",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260175460의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-14",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
-    },
-    {
-      "company": "한국타이어앤테크놀로지",
-      "applicants": [
-        "한국타이어앤테크놀로지 주식회사"
-      ],
       "applicationNumber": "1020250073600",
       "publicationNumber": "1020260175490",
       "applicationDate": "20250605",
@@ -20026,63 +19989,26 @@
       "applicants": [
         "한국타이어앤테크놀로지 주식회사"
       ],
-      "applicationNumber": "1020250073597",
-      "publicationNumber": "1020260175489",
-      "applicationDate": "20250605",
-      "publicationDate": "20261214",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "타이어 가류용 몰드 및 이의 제조방법",
-      "abstract": "타이어 가류용 몰드 및 이의 제조방법이 개시된다. 개시된 타이어 가류용 몰드는 성형된 그린타이어의 가류공정이 이루어지도록 본체를 구성하는 몰드부와, 몰드부의 내측을 향해 돌출 형성되되 그린타이어의 원주방향을 따라 복수로 마련되는 블레이드부를 포함하는 타이어 가류용 몰드에 있어서, 몰드부 및 블레이드부는 Fe, Ni, Al, Mn 및 C로 이루어진 군에서 선택되는 3종 이상을 포함하는 합금소재로 이루어지며, 합금소재는 면심입방격자(FCC) 구조의 기지와, 기지 내에 형성된 격자 구조의 강화상을 포함하도록 제공된다.",
-      "ipc": "B29D 30/06|B29C 33/38|C22C 38/08|C22C 38/06|B33Y 80/00|B60C 11/12",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260175489",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260175489의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-14",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
-    },
-    {
-      "company": "한국타이어앤테크놀로지",
-      "applicants": [
-        "한국타이어앤테크놀로지 주식회사"
-      ],
-      "applicationNumber": "1020250073580",
-      "publicationNumber": "1020260175480",
+      "applicationNumber": "1020250073521",
+      "publicationNumber": "1020260175460",
       "applicationDate": "20250605",
       "publicationDate": "20261214",
       "registrationDate": null,
       "registerStatus": "공개",
       "title": "공기입 타이어",
-      "abstract": "공기입 타이어가 개시된다. 개시된 공기입 타이어는 지면과 접하는 트레드부 표면에 그루브에 의해 구획되는 복수의 블록이 형성된 공기입 타이어로서, 블록에는 커프가 형성되며, 커프는 트레드부의 깊이방향으로 형성된 패턴부와, 패턴부 하단과 연결되어 트레드부의 깊이방향으로 형성된 지지부를 포함하고, 패턴부는 커프의 전체 길이 기준 센터부에 형성된 컬럼부와, 컬럼부의 상부면을 따라 연장 형성되는 제1 연장부와, 컬럼부의 하부면을 따라 연장 형성되는 제2 연장부를 포함한다.",
-      "ipc": "B60C 11/12|B60C 11/03",
+      "abstract": "공기입 타이어가 개시된다. 개시된 공기입 타이어는 지면과 접하는 트레드부와, 림과 결합하는 비드부와, 트레드부와 비드부를 연결하는 사이드 월부와, 트레드부의 내부에서 사이드 월부의 내부를 거쳐 비드부의 내부까지 배치되는 카커스층을 포함하는 공기입 타이어로서, 카커스층은 비드부를 감싸는 제1 카커스층; 제1 카커스층 외측에 마련되는 제2 카커스층; 및 제1 카커스층 및 제2 카커스층 사이에 마련되는 제3 카커스층을 포함하며, 제1 내지 제3 카커스층은 각각 서로 다른 턴업높이를 갖는 턴업헤드가 형성된다.",
+      "ipc": "B60C 15/06",
       "themes": [],
       "priorityScore": 20,
       "themeMatched": false,
       "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260175480",
+      "lookupNumber": "1020260175460",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260175480의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260175460의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
@@ -20137,6 +20063,43 @@
       "applicants": [
         "한국타이어앤테크놀로지 주식회사"
       ],
+      "applicationNumber": "1020250073580",
+      "publicationNumber": "1020260175480",
+      "applicationDate": "20250605",
+      "publicationDate": "20261214",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "공기입 타이어",
+      "abstract": "공기입 타이어가 개시된다. 개시된 공기입 타이어는 지면과 접하는 트레드부 표면에 그루브에 의해 구획되는 복수의 블록이 형성된 공기입 타이어로서, 블록에는 커프가 형성되며, 커프는 트레드부의 깊이방향으로 형성된 패턴부와, 패턴부 하단과 연결되어 트레드부의 깊이방향으로 형성된 지지부를 포함하고, 패턴부는 커프의 전체 길이 기준 센터부에 형성된 컬럼부와, 컬럼부의 상부면을 따라 연장 형성되는 제1 연장부와, 컬럼부의 하부면을 따라 연장 형성되는 제2 연장부를 포함한다.",
+      "ipc": "B60C 11/12|B60C 11/03",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260175480",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260175480의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": true,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
+    },
+    {
+      "company": "한국타이어앤테크놀로지",
+      "applicants": [
+        "한국타이어앤테크놀로지 주식회사"
+      ],
       "applicationNumber": "1020250073552",
       "publicationNumber": "1020260175470",
       "applicationDate": "20250605",
@@ -20157,6 +20120,43 @@
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
         "공개번호 1020260175470의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": true,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
+    },
+    {
+      "company": "한국타이어앤테크놀로지",
+      "applicants": [
+        "한국타이어앤테크놀로지 주식회사"
+      ],
+      "applicationNumber": "1020250073597",
+      "publicationNumber": "1020260175489",
+      "applicationDate": "20250605",
+      "publicationDate": "20261214",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "타이어 가류용 몰드 및 이의 제조방법",
+      "abstract": "타이어 가류용 몰드 및 이의 제조방법이 개시된다. 개시된 타이어 가류용 몰드는 성형된 그린타이어의 가류공정이 이루어지도록 본체를 구성하는 몰드부와, 몰드부의 내측을 향해 돌출 형성되되 그린타이어의 원주방향을 따라 복수로 마련되는 블레이드부를 포함하는 타이어 가류용 몰드에 있어서, 몰드부 및 블레이드부는 Fe, Ni, Al, Mn 및 C로 이루어진 군에서 선택되는 3종 이상을 포함하는 합금소재로 이루어지며, 합금소재는 면심입방격자(FCC) 구조의 기지와, 기지 내에 형성된 격자 구조의 강화상을 포함하도록 제공된다.",
+      "ipc": "B29D 30/06|B29C 33/38|C22C 38/08|C22C 38/06|B33Y 80/00|B60C 11/12",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260175489",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260175489의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
@@ -20660,44 +20660,6 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250072991",
-      "publicationNumber": "1020260175360",
-      "applicationDate": "20250604",
-      "publicationDate": "20261214",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "차량의 휠 슬립 저감 제어 장치 및 방법",
-      "abstract": "차륜별 휠 속도를 검출하는 휠 속도 센서; 상기 휠 속도 센서에 의해 검출된 휠 속도를 기초로 휠 슬립 발생을 판단한 경우 휠 슬립 저감을 위한 모터 토크 지령과 제동 토크 지령을 생성 및 출력하는 프로세서; 상기 모터 토크 지령에 따라 작동이 제어되는 차량 주행용 모터; 및 상기 제어 토크 지령에 따라 작동이 제어되는 제동장치를 포함하고, 상기 프로세서는 모터 토크와 차륜별 제동 토크를 기초로 차륜별 휠 마찰 토크를 결정하고, 상기 결정된 차륜별 휠 마찰 토크를 기초로 상기 휠 슬립 저감을 위한 모터 토크 지령과 제동 토크 지령을 생성하는 차량의 휠 슬립 저감 제어 장치, 및 그 방법이 개시된다.",
-      "ipc": "B60W 10/08|B60W 10/18|B60W 30/18|B60W 30/02|B60W 40/10|B60L 15/20",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260175360",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260175360의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-14",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
-    },
-    {
-      "company": "현대자동차",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
       "applicationNumber": "1020250074112",
       "publicationNumber": "1020260175704",
       "applicationDate": "20250605",
@@ -20718,6 +20680,44 @@
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
         "공개번호 1020260175704의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": true,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
+    },
+    {
+      "company": "현대자동차",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사"
+      ],
+      "applicationNumber": "1020250072991",
+      "publicationNumber": "1020260175360",
+      "applicationDate": "20250604",
+      "publicationDate": "20261214",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량의 휠 슬립 저감 제어 장치 및 방법",
+      "abstract": "차륜별 휠 속도를 검출하는 휠 속도 센서; 상기 휠 속도 센서에 의해 검출된 휠 속도를 기초로 휠 슬립 발생을 판단한 경우 휠 슬립 저감을 위한 모터 토크 지령과 제동 토크 지령을 생성 및 출력하는 프로세서; 상기 모터 토크 지령에 따라 작동이 제어되는 차량 주행용 모터; 및 상기 제어 토크 지령에 따라 작동이 제어되는 제동장치를 포함하고, 상기 프로세서는 모터 토크와 차륜별 제동 토크를 기초로 차륜별 휠 마찰 토크를 결정하고, 상기 결정된 차륜별 휠 마찰 토크를 기초로 상기 휠 슬립 저감을 위한 모터 토크 지령과 제동 토크 지령을 생성하는 차량의 휠 슬립 저감 제어 장치, 및 그 방법이 개시된다.",
+      "ipc": "B60W 10/08|B60W 10/18|B60W 30/18|B60W 30/02|B60W 40/10|B60L 15/20",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260175360",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260175360의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
@@ -20886,45 +20886,6 @@
       "company": "현대자동차",
       "applicants": [
         "현대자동차주식회사",
-        "기아 주식회사",
-        "경희대학교 산학협력단"
-      ],
-      "applicationNumber": "1020250074117",
-      "publicationNumber": "1020260175709",
-      "applicationDate": "20250605",
-      "publicationDate": "20261214",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "생성물의 예측방법",
-      "abstract": "본 발명은 프로세서 및 메모리를 포함하는 저장 매체에 제1 소재 및 제2 소재에 대한 정보를 입력하는 단계; 상기 프로세서가 상기 메모리에 저장된 스크리닝 인자를 기준으로, 상기 제1 소재 및 상기 제2 소재의 계면에서 생성될 수 있는 부산물 후보군을 도출하여 상기 메모리에 저장하는 단계; 상기 프로세서가, 상기 부산물 후보군에 포함된 부산물 각각에 대한 부산물 형성 에너지를 계산하여, 상기 제1 소재 및 상기 제2 소재로부터 생성 가능한 생성물을 선별하여 상기 메모리에 저장하는 단계; 및 선별된 상기 생성물에 대한 물리화학적 특성을 평가하는 단계를 포함하는 생성물의 예측방법에 관한 것이다.",
-      "ipc": "G16C 60/00|G16C 20/30|G16C 20/90|G16C 20/10|G16C 20/40|G16C 10/00|H01M 10/056",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260175709",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260175709의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-14",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
-    },
-    {
-      "company": "현대자동차",
-      "applicants": [
-        "현대자동차주식회사",
         "기아 주식회사"
       ],
       "applicationNumber": "1020250073532",
@@ -21002,6 +20963,45 @@
       "company": "현대자동차",
       "applicants": [
         "현대자동차주식회사",
+        "기아 주식회사",
+        "경희대학교 산학협력단"
+      ],
+      "applicationNumber": "1020250074117",
+      "publicationNumber": "1020260175709",
+      "applicationDate": "20250605",
+      "publicationDate": "20261214",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "생성물의 예측방법",
+      "abstract": "본 발명은 프로세서 및 메모리를 포함하는 저장 매체에 제1 소재 및 제2 소재에 대한 정보를 입력하는 단계; 상기 프로세서가 상기 메모리에 저장된 스크리닝 인자를 기준으로, 상기 제1 소재 및 상기 제2 소재의 계면에서 생성될 수 있는 부산물 후보군을 도출하여 상기 메모리에 저장하는 단계; 상기 프로세서가, 상기 부산물 후보군에 포함된 부산물 각각에 대한 부산물 형성 에너지를 계산하여, 상기 제1 소재 및 상기 제2 소재로부터 생성 가능한 생성물을 선별하여 상기 메모리에 저장하는 단계; 및 선별된 상기 생성물에 대한 물리화학적 특성을 평가하는 단계를 포함하는 생성물의 예측방법에 관한 것이다.",
+      "ipc": "G16C 60/00|G16C 20/30|G16C 20/90|G16C 20/10|G16C 20/40|G16C 10/00|H01M 10/056",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260175709",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260175709의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": true,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
+    },
+    {
+      "company": "현대자동차",
+      "applicants": [
+        "현대자동차주식회사",
         "기아 주식회사"
       ],
       "applicationNumber": "1020250073501",
@@ -21042,44 +21042,6 @@
         "현대자동차주식회사",
         "기아 주식회사"
       ],
-      "applicationNumber": "1020250073771",
-      "publicationNumber": "1020260175565",
-      "applicationDate": "20250605",
-      "publicationDate": "20261214",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "장착 부시 및 이를 포함하는 차량용 압축기의 장착 장치",
-      "abstract": "장착 부시 및 이를 포함하는 차량용 압축기의 장착 장치가 개시된다.  일실시예에 따른 차량용 압축기의 장착 장치는 압축기 하우징; 상기 압축기 하우징에 형성되고, 장착홀이 형성되는 장착 러그; 상기 장착홀에 삽입될 때 상기 장착홀로부터 이탈되는 것을 방지하는 이탈 방지 구조를 구비하고, 볼트 삽입홀이 형성되는 장착 부시; 및 상기 장착 부시의 볼트 삽입홀을 통해 차체 또는 파워 트레인에 체결되는 장착 볼트를 포함할 수 있다.",
-      "ipc": "B60H 1/32|F04B 39/00",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260175565",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260175565의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-14",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보"
-    },
-    {
-      "company": "현대자동차",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사"
-      ],
       "applicationNumber": "1020250074115",
       "publicationNumber": "1020260175707",
       "applicationDate": "20250605",
@@ -21100,6 +21062,44 @@
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
         "공개번호 1020260175707의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": true,
+      "firstObservedAt": "2026-12-14",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": false,
+      "observationNote": "이미 관측된 공개공보"
+    },
+    {
+      "company": "현대자동차",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사"
+      ],
+      "applicationNumber": "1020250073771",
+      "publicationNumber": "1020260175565",
+      "applicationDate": "20250605",
+      "publicationDate": "20261214",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "장착 부시 및 이를 포함하는 차량용 압축기의 장착 장치",
+      "abstract": "장착 부시 및 이를 포함하는 차량용 압축기의 장착 장치가 개시된다.  일실시예에 따른 차량용 압축기의 장착 장치는 압축기 하우징; 상기 압축기 하우징에 형성되고, 장착홀이 형성되는 장착 러그; 상기 장착홀에 삽입될 때 상기 장착홀로부터 이탈되는 것을 방지하는 이탈 방지 구조를 구비하고, 볼트 삽입홀이 형성되는 장착 부시; 및 상기 장착 부시의 볼트 삽입홀을 통해 차체 또는 파워 트레인에 체결되는 장착 볼트를 포함할 수 있다.",
+      "ipc": "B60H 1/32|F04B 39/00",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260175565",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260175565의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
@@ -45537,7 +45537,7 @@
   "providerDiagnostics": {
     "month": "2026-12",
     "status": "source_request_counted_not_account_quota",
-    "sourceRequestsCounted": 410,
+    "sourceRequestsCounted": 434,
     "thisRunAttempted": 24,
     "runLimit": 28,
     "monthlySourceLimit": 650,
@@ -45554,10 +45554,10 @@
   "kiprisAccountLedger": {
     "month": "2026-12",
     "status": "repository_requests_counted_not_account_quota",
-    "counted": 557,
+    "counted": 581,
     "monthlyLimit": 900,
     "byPurpose": {
-      "patent_source": 410,
+      "patent_source": 434,
       "patent_deep": 5,
       "patent_claims": 5,
       "trademark": 137,
@@ -45569,7 +45569,7 @@
       "diagnostic": 20
     },
     "groupUsed": {
-      "patent": 420,
+      "patent": 444,
       "trademark": 137,
       "diagnostic": 0
     },
@@ -45579,7 +45579,7 @@
     "providerCodeMeaningVerified": false,
     "lastSuccessAt": {
       "trademark": "2026-12-14T19:01:11+09:00",
-      "patent": "2026-12-16T00:35:58+09:00"
+      "patent": "2026-12-16T08:33:59+09:00"
     },
     "officialAccountUsageVerified": false,
     "freeTierNote": "KIPRIS Plus 무료: 매월 1,000회, 매월 1일 초기화(서비스 수수료 안내). 900에서 멈춤.",

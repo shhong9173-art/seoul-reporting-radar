@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-16T00:36:43+09:00",
-  "workflowRunId": "49577382129",
+  "generatedAt": "2026-12-16T08:34:40+09:00",
+  "workflowRunId": "49674419758",
   "workflowAttempt": "1",
-  "workflowEvent": "schedule",
+  "workflowEvent": "workflow_dispatch",
   "steps": {
     "checks": "success",
     "source": "success",
@@ -18,7 +18,7 @@
     "source": {
       "path": "digests/patent_hunt_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T00:35:58+09:00",
+      "generatedAt": "2026-12-16T08:33:59+09:00",
       "consistent": true,
       "complete": true,
       "validCompanies": 24,
@@ -28,21 +28,21 @@
     "deep": {
       "path": "digests/patent_deep_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T00:36:32+09:00",
+      "generatedAt": "2026-12-16T08:34:30+09:00",
       "consistent": true
     },
     "story": {
       "path": "digests/patent_story_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T00:36:34+09:00",
+      "generatedAt": "2026-12-16T08:34:32+09:00",
       "consistent": true,
       "leads": 158,
-      "coverageQueries": 358
+      "coverageQueries": 384
     },
     "quality": {
       "path": "digests/patent_quality_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T00:36:41+09:00",
+      "generatedAt": "2026-12-16T08:34:38+09:00",
       "consistent": true,
       "humanReviewedCurrentCandidates": 0
     },
@@ -55,7 +55,7 @@
     "desk": {
       "path": "digests/patent_desk_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T00:36:41+09:00",
+      "generatedAt": "2026-12-16T08:34:38+09:00",
       "consistent": true,
       "shortlistCount": 5,
       "publicationReady": 0
@@ -63,14 +63,14 @@
     "cross": {
       "path": "digests/patent_cross_evidence_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T00:36:43+09:00",
+      "generatedAt": "2026-12-16T08:34:40+09:00",
       "consistent": true,
       "technicalMatches": 0
     },
     "triage": {
       "path": "digests/patent_reporting_triage_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T00:36:43+09:00",
+      "generatedAt": "2026-12-16T08:34:40+09:00",
       "consistent": true,
       "humanFinalSample": 0
     }
