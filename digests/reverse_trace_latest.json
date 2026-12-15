@@ -1,18 +1,18 @@
 {
   "status": "automotive_industry_exclusive_reverse_trace_unverified_candidates",
-  "generatedAt": "2026-12-15T13:53:14+09:00",
-  "pressIndexGeneratedAt": "2026-12-15T13:52:30+09:00",
+  "generatedAt": "2026-12-15T14:13:05+09:00",
+  "pressIndexGeneratedAt": "2026-12-15T14:12:18+09:00",
   "pressIndexSeedOnly": false,
-  "historicalSearchIndexAt": "2026-12-15T13:52:33+09:00",
+  "historicalSearchIndexAt": "2026-12-15T14:12:21+09:00",
   "historicalSearchIndexStatus": "historical_industry_exclusive_rss_partial_index",
-  "historicalSearchObservedRows": 1597,
+  "historicalSearchObservedRows": 1599,
   "historicalSearchAllSourcesChecked": false,
   "historicalSearchFailuresInLastRun": 0,
   "pressIndexObservationIncomplete": true,
   "targetHistoricalExclusiveArticles": 400,
   "totalObservedExclusiveHeadlines": 400,
   "availableObservedExclusiveHeadlinesBeforeCap": 1135,
-  "sameStoryRowsFolded": 489,
+  "sameStoryRowsFolded": 491,
   "candidateDisplayLimit": 400,
   "evidencePriorityObservedItemsRetained": 1,
   "evidencePriorityIdsNotObserved": 2,
@@ -53,12 +53,12 @@
       "measuredSourceReach": null
     },
     "노사·인사": {
-      "articlesObserved": 53,
+      "articlesObserved": 52,
       "reviewed": 0,
       "Y": 0,
       "P": 0,
       "N": 0,
-      "unreviewed": 53,
+      "unreviewed": 52,
       "measuredSourceReach": null
     },
     "리콜·안전": {
@@ -134,12 +134,12 @@
       "measuredSourceReach": null
     },
     "회생·소송": {
-      "articlesObserved": 32,
+      "articlesObserved": 33,
       "reviewed": 0,
       "Y": 0,
       "P": 0,
       "N": 0,
-      "unreviewed": 32,
+      "unreviewed": 33,
       "measuredSourceReach": null
     }
   },
@@ -151,41 +151,21 @@
   "warning": "국내 산업 [단독] 전체 표본 아님. 자동 발견은 U 기준선일 뿐; 소스별 도달률 및 향후 수집기 우선순위는 수백 편의 Y/P/N 사람 검증 전 확정 불가. 공식 원문 후보는 검색 지원용으로만 표시하고, 기사 이전 공개나 Y/P/N의 증명으로 사용하지 않음.",
   "items": [
     {
-      "articleId": "5a82b03e125b66def2ec2298",
-      "title": "[단독] 현대차 노조, 사내 방송국 '타격' 투쟁…노사 갈등 격화",
-      "published": "2026-12-15T13:32:00+09:00",
-      "sourceName": "hankyung.com",
-      "articleUrl": "https://www.hankyung.com/article/202612150914i",
-      "companies": [
-        "현대차"
-      ],
-      "sameStoryElsewhere": [],
-      "kind": "노사·인사",
-      "publicTraceClass": "U",
-      "humanReviewStatus": "not_reviewed_or_invalid_evidence",
-      "primaryEvidence": null,
-      "historicalSearchHeadlineOnly": true,
-      "publisherOriginalUrlVerifiedByCollector": false,
-      "confirmedExclusive": false,
-      "scoopAcquiredBeforeStory": false,
-      "warning": "언론의 단독 표기는 원자료의 독점성 증명 아님; Y/P/N은 기사 전문 및 선행 원자료를 비교한 경우에만 인정",
-      "researchSourcePlatformsSuggested": [
-        "고용노동부 공표",
-        "노동위원회 판정 공개자료",
-        "공식 회사 공시"
-      ],
-      "sourcePlatformSuggestionsOnly": true
-    },
-    {
       "articleId": "888f9fda8247d3eca237f866",
-      "title": "[단독] 현대차 노조, 사내 방송국 '타격'…노사 갈등 격화",
+      "title": "[단독] 현대차 노조, 사내 방송국 '타격' 투쟁…노사 갈등 격화",
       "published": "2026-12-15T13:31:17+09:00",
       "sourceName": "한국경제",
       "articleUrl": "https://news.google.com/rss/articles/CBMiWkFVX3lxTFB4ZEtaNHQtRzlIYmwzUkRCYVFjRVV1dWJLR3ZtdmxfV0M2a01pYWpYbDV3UE5UUjVyT1U5cWlMTU5rQUFwUGhBNkdaeEFadFBySFhvNHJJM3Fvdw?oc=5",
       "companies": [
         "현대차"
       ],
-      "sameStoryElsewhere": [],
+      "sameStoryElsewhere": [
+        {
+          "sourceName": "hankyung.com",
+          "published": "2026-12-15T13:32:00+09:00",
+          "articleId": "5a82b03e125b66def2ec2298"
+        }
+      ],
       "kind": "노사·인사",
       "publicTraceClass": "U",
       "humanReviewStatus": "not_reviewed_or_invalid_evidence",
@@ -978,14 +958,14 @@
       ],
       "sameStoryElsewhere": [
         {
-          "sourceName": "데일리안",
-          "published": "2026-12-10T06:00:00+09:00",
-          "articleId": "31c5046b21454e6f94f72b49"
-        },
-        {
           "sourceName": "dailian.co.kr",
           "published": "2026-12-10T06:00:00+09:00",
           "articleId": "05576bf6fa0cd865a3b8b074"
+        },
+        {
+          "sourceName": "데일리안",
+          "published": "2026-12-10T06:00:00+09:00",
+          "articleId": "31c5046b21454e6f94f72b49"
         }
       ],
       "kind": "정책·규제·입법",
@@ -1107,12 +1087,12 @@
         {
           "sourceName": "헤럴드경제",
           "published": "2026-12-10T09:00:00+09:00",
-          "articleId": "bcbf3c6d67794efeee95107d"
+          "articleId": "438c7194254d3c5c11364e07"
         },
         {
           "sourceName": "헤럴드경제",
           "published": "2026-12-10T09:00:00+09:00",
-          "articleId": "438c7194254d3c5c11364e07"
+          "articleId": "bcbf3c6d67794efeee95107d"
         },
         {
           "sourceName": "biz.heraldcorp.com",
@@ -1726,11 +1706,11 @@
       "sourcePlatformSuggestionsOnly": true
     },
     {
-      "articleId": "5d91b53467dae02ddd745f3e",
+      "articleId": "7ebab0957bc0de3a9466ab48",
       "title": "[단독] ‘중국산 부품 무단 납품 의혹’ 현대차 정의선 회장 등 9명 고발",
       "published": "2026-12-07T09:57:15+09:00",
       "sourceName": "세계일보",
-      "articleUrl": "https://news.google.com/rss/articles/CBMiWEFVX3lxTFBkOUhESDVpSnM3dVJaUEtvUWc0OVI3aF9aVnVvTl9SOXFfVm01bDdiaHBreFplYjgtSy0xTUtwc003aXdzVWNkV1JHemRKcDlyZlc5TUVfU1TSAVRBVV95cUxNYV84RUU1VTNreVkxcjl1UHl6Q25uWjlQR1EtaW9sUDRxUmdIUTVlbzdCdEZ2bzZVczlGR2tTM2tITEJVZnZkRGpJeFBOeFBaWlhSOTc?oc=5",
+      "articleUrl": "https://news.google.com/rss/articles/CBMiWEFVX3lxTFBkOUhESDVpSnM3dVJaUEtvUWc0OVI3aF9aVnVvTl9SOXFfVm01bDdiaHBreFplYjgtSy0xTUtwc003aXdzVWNkV1JHemRKcDlyZlc5TUVfU1Q?oc=5",
       "companies": [
         "현대차"
       ],
@@ -1739,13 +1719,18 @@
           "sourceName": "세계일보",
           "published": "2026-12-07T09:57:15+09:00",
           "articleId": "bc76c1d16f24656ac287571f"
+        },
+        {
+          "sourceName": "세계일보",
+          "published": "2026-12-07T09:57:15+09:00",
+          "articleId": "5d91b53467dae02ddd745f3e"
         }
       ],
       "kind": "수주·입찰",
       "publicTraceClass": "U",
       "humanReviewStatus": "not_reviewed_or_invalid_evidence",
       "primaryEvidence": null,
-      "historicalSearchHeadlineOnly": false,
+      "historicalSearchHeadlineOnly": true,
       "publisherOriginalUrlVerifiedByCollector": false,
       "confirmedExclusive": false,
       "scoopAcquiredBeforeStory": false,
@@ -2138,12 +2123,12 @@
         {
           "sourceName": "Daum",
           "published": "2026-12-04T16:35:21+09:00",
-          "articleId": "6f56e3b0078580c2aad22afc"
+          "articleId": "bb25a0e9daba4df33f3d1e21"
         },
         {
           "sourceName": "Daum",
           "published": "2026-12-04T16:35:21+09:00",
-          "articleId": "bb25a0e9daba4df33f3d1e21"
+          "articleId": "6f56e3b0078580c2aad22afc"
         }
       ],
       "kind": "회생·소송",
@@ -4247,17 +4232,17 @@
         {
           "sourceName": "Daum",
           "published": "2026-11-23T20:30:46+09:00",
-          "articleId": "33ea665c6675a2142b0e3c90"
-        },
-        {
-          "sourceName": "Daum",
-          "published": "2026-11-23T20:30:46+09:00",
           "articleId": "7fcb6623ab7f236d1327293d"
         },
         {
           "sourceName": "Daum",
           "published": "2026-11-23T20:30:46+09:00",
           "articleId": "97670d7f11c227c5bb0671aa"
+        },
+        {
+          "sourceName": "Daum",
+          "published": "2026-11-23T20:30:46+09:00",
+          "articleId": "33ea665c6675a2142b0e3c90"
         }
       ],
       "kind": "자본·지배구조",
@@ -5174,14 +5159,14 @@
       ],
       "sameStoryElsewhere": [
         {
-          "sourceName": "fieldnews.kr",
-          "published": "2026-11-17T09:00:00+09:00",
-          "articleId": "c92f776f1cffa82e7a1ba79f"
-        },
-        {
           "sourceName": "필드뉴스",
           "published": "2026-11-17T09:00:00+09:00",
           "articleId": "ea86d6b5eac0e478da90e869"
+        },
+        {
+          "sourceName": "fieldnews.kr",
+          "published": "2026-11-17T09:00:00+09:00",
+          "articleId": "c92f776f1cffa82e7a1ba79f"
         },
         {
           "sourceName": "필드뉴스",
@@ -5316,7 +5301,12 @@
         {
           "sourceName": "머니투데이",
           "published": "2026-11-16T08:36:15+09:00",
-          "articleId": "d8b571a477c14cd19d54be4d"
+          "articleId": "96571e323ec1200f79e4b045"
+        },
+        {
+          "sourceName": "머니투데이",
+          "published": "2026-11-16T08:36:15+09:00",
+          "articleId": "7601d399cdfc31b0bca03a4a"
         },
         {
           "sourceName": "머니투데이",
@@ -5326,12 +5316,7 @@
         {
           "sourceName": "머니투데이",
           "published": "2026-11-16T08:36:15+09:00",
-          "articleId": "96571e323ec1200f79e4b045"
-        },
-        {
-          "sourceName": "머니투데이",
-          "published": "2026-11-16T08:36:15+09:00",
-          "articleId": "7601d399cdfc31b0bca03a4a"
+          "articleId": "d8b571a477c14cd19d54be4d"
         }
       ],
       "kind": "기타·원문 분류 필요",
@@ -6432,14 +6417,14 @@
           "articleId": "ce8ffdf97d9add8c2165035a"
         },
         {
-          "sourceName": "mt.co.kr",
-          "published": "2026-11-10T05:50:00+09:00",
-          "articleId": "ceb9ebe41c437b6a274775b1"
-        },
-        {
           "sourceName": "머니투데이",
           "published": "2026-11-10T05:50:00+09:00",
           "articleId": "996ea93ed32fdb644cfb0788"
+        },
+        {
+          "sourceName": "mt.co.kr",
+          "published": "2026-11-10T05:50:00+09:00",
+          "articleId": "ceb9ebe41c437b6a274775b1"
         }
       ],
       "kind": "기술·연구·사업화",
@@ -7081,12 +7066,12 @@
         {
           "sourceName": "헤럴드경제",
           "published": "2026-11-06T09:36:11+09:00",
-          "articleId": "7e6004799296cd683ef9c50c"
+          "articleId": "d9848cc1de467f336f84128c"
         },
         {
           "sourceName": "헤럴드경제",
           "published": "2026-11-06T09:36:11+09:00",
-          "articleId": "d9848cc1de467f336f84128c"
+          "articleId": "7e6004799296cd683ef9c50c"
         }
       ],
       "kind": "회생·소송",
@@ -8355,17 +8340,17 @@
         {
           "sourceName": "머니투데이",
           "published": "2026-10-29T18:10:00+09:00",
-          "articleId": "c415b4476276870584f94eb4"
-        },
-        {
-          "sourceName": "머니투데이",
-          "published": "2026-10-29T18:10:00+09:00",
           "articleId": "0dd0d2f0a25ae374c5209cc2"
         },
         {
           "sourceName": "머니투데이",
           "published": "2026-10-29T18:10:00+09:00",
           "articleId": "3985727397e20407899d20ca"
+        },
+        {
+          "sourceName": "머니투데이",
+          "published": "2026-10-29T18:10:00+09:00",
+          "articleId": "c415b4476276870584f94eb4"
         }
       ],
       "kind": "신차·인증·허가",
@@ -8421,11 +8406,6 @@
       ],
       "sameStoryElsewhere": [
         {
-          "sourceName": "머니투데이",
-          "published": "2026-10-29T10:50:00+09:00",
-          "articleId": "010123a9d50e995e02ba0b23"
-        },
-        {
           "sourceName": "네이트",
           "published": "2026-10-29T10:50:00+09:00",
           "articleId": "f9482b3ce0511f911d6f4c24"
@@ -8439,6 +8419,11 @@
           "sourceName": "머니투데이",
           "published": "2026-10-29T10:50:00+09:00",
           "articleId": "9175bb66f3355ed2848da266"
+        },
+        {
+          "sourceName": "머니투데이",
+          "published": "2026-10-29T10:50:00+09:00",
+          "articleId": "010123a9d50e995e02ba0b23"
         }
       ],
       "kind": "기타·원문 분류 필요",
@@ -8537,14 +8522,14 @@
           "articleId": "6bea5d065b6387328b2af1c7"
         },
         {
-          "sourceName": "biz.sbs.co.kr",
-          "published": "2026-10-31T08:00:00+09:00",
-          "articleId": "4c9b8c175e8230fb64ab4a54"
-        },
-        {
           "sourceName": "SBS Biz",
           "published": "2026-10-31T08:00:00+09:00",
           "articleId": "409a36f7695d127c59edbde5"
+        },
+        {
+          "sourceName": "biz.sbs.co.kr",
+          "published": "2026-10-31T08:00:00+09:00",
+          "articleId": "4c9b8c175e8230fb64ab4a54"
         }
       ],
       "kind": "기술·연구·사업화",
@@ -8883,12 +8868,12 @@
         {
           "sourceName": "아이뉴스24",
           "published": "2026-10-26T14:00:01+09:00",
-          "articleId": "9db563c30489cc0ef726c9c6"
+          "articleId": "a8532cfd63164f7667fdb1af"
         },
         {
           "sourceName": "아이뉴스24",
           "published": "2026-10-26T14:00:01+09:00",
-          "articleId": "a8532cfd63164f7667fdb1af"
+          "articleId": "9db563c30489cc0ef726c9c6"
         }
       ],
       "kind": "공장·생산·투자",
@@ -9031,12 +9016,12 @@
         {
           "sourceName": "동아일보",
           "published": "2026-10-26T00:30:00+09:00",
-          "articleId": "7b6232c9f4a0ccc0c3bacaf0"
+          "articleId": "de627442758ab9202a7c6cd2"
         },
         {
           "sourceName": "동아일보",
           "published": "2026-10-26T00:30:00+09:00",
-          "articleId": "de627442758ab9202a7c6cd2"
+          "articleId": "7b6232c9f4a0ccc0c3bacaf0"
         },
         {
           "sourceName": "동아일보",
@@ -9298,12 +9283,12 @@
         {
           "sourceName": "이데일리TV",
           "published": "2026-10-22T16:00:00+09:00",
-          "articleId": "4c64f597e50c2c973b86a673"
+          "articleId": "c409db87bfe77c29d4dbb537"
         },
         {
           "sourceName": "이데일리TV",
           "published": "2026-10-22T16:00:00+09:00",
-          "articleId": "c409db87bfe77c29d4dbb537"
+          "articleId": "4c64f597e50c2c973b86a673"
         }
       ],
       "kind": "기타·원문 분류 필요",
@@ -9644,17 +9629,17 @@
         {
           "sourceName": "더구루",
           "published": "2026-10-20T16:00:00+09:00",
+          "articleId": "d85e7628293b72b46585fff3"
+        },
+        {
+          "sourceName": "더구루",
+          "published": "2026-10-20T16:00:00+09:00",
           "articleId": "f3eb13ac677584e86673c16e"
         },
         {
           "sourceName": "더구루",
           "published": "2026-10-20T16:00:00+09:00",
           "articleId": "1b3b2c5eb0cd445bcf1e3b39"
-        },
-        {
-          "sourceName": "더구루",
-          "published": "2026-10-20T16:00:00+09:00",
-          "articleId": "d85e7628293b72b46585fff3"
         }
       ],
       "kind": "수주·입찰",
@@ -11649,11 +11634,6 @@
       ],
       "sameStoryElsewhere": [
         {
-          "sourceName": "Daum",
-          "published": "2026-09-17T16:00:00+09:00",
-          "articleId": "5b37b80fc7cfee6f935aeb35"
-        },
-        {
           "sourceName": "부산일보",
           "published": "2026-09-17T16:00:00+09:00",
           "articleId": "bb44dddf4028c9e0a08c67b4"
@@ -11662,6 +11642,11 @@
           "sourceName": "부산일보",
           "published": "2026-09-17T16:00:00+09:00",
           "articleId": "78b58a571908d50ecf42767d"
+        },
+        {
+          "sourceName": "Daum",
+          "published": "2026-09-17T16:00:00+09:00",
+          "articleId": "5b37b80fc7cfee6f935aeb35"
         }
       ],
       "kind": "노사·인사",
@@ -11856,12 +11841,12 @@
         {
           "sourceName": "더구루",
           "published": "2026-09-15T16:00:00+09:00",
-          "articleId": "65c539f0b116d60dc16242bb"
+          "articleId": "9e937db3187ecec58dad9701"
         },
         {
           "sourceName": "더구루",
           "published": "2026-09-15T16:00:00+09:00",
-          "articleId": "9e937db3187ecec58dad9701"
+          "articleId": "65c539f0b116d60dc16242bb"
         }
       ],
       "kind": "회생·소송",
@@ -12208,6 +12193,31 @@
       "articleUrl": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE82NzByQndkVS1PSGN3bDJxaG82WWZFM2xWRUJMWjlKQzVBUlEybmhuRkJPckkwRlFzWFM1T1R4cFJkQUp5UG9SMUVzTjJFYk91eG9pYndB?oc=5",
       "companies": [
         "OCI"
+      ],
+      "sameStoryElsewhere": [],
+      "kind": "회생·소송",
+      "publicTraceClass": "U",
+      "humanReviewStatus": "not_reviewed_or_invalid_evidence",
+      "primaryEvidence": null,
+      "historicalSearchHeadlineOnly": true,
+      "publisherOriginalUrlVerifiedByCollector": false,
+      "confirmedExclusive": false,
+      "scoopAcquiredBeforeStory": false,
+      "warning": "언론의 단독 표기는 원자료의 독점성 증명 아님; Y/P/N은 기사 전문 및 선행 원자료를 비교한 경우에만 인정",
+      "researchSourcePlatformsSuggested": [
+        "법원 공개 사건·판결문",
+        "DART 소송 관련 공시"
+      ],
+      "sourcePlatformSuggestionsOnly": true
+    },
+    {
+      "articleId": "473690e8571c969956963576",
+      "title": "[단독] 檢, ‘석화제품 가격 담합 혐의’ PKC 전 대표·LG화학 임원 소환 조사",
+      "published": "2026-09-10T16:00:00+09:00",
+      "sourceName": "Chosunbiz",
+      "articleUrl": "https://news.google.com/rss/articles/CBMigwFBVV95cUxPOVpHcktvaHZvdFotbVVDLXYyQzY5TE9udTBtZWtpNE13TkgxcXhBaXpyallJVndCdmYzWE1MQkRwZnAyUzRjTUdGOGZIQmc3QWxDRk1MUTBBQ2JoSEFJWk95dDZBWkxmTkg5bzNnRjNlRW05bDlPRmpCMWoxcngyM0h6ONIBlwFBVV95cUxOajh5ZUkyZ2pyLWIxUzZwVXFtSXNkM0p6TlJGNjRmd3QyeXVMaVE4NFVXcUllNjBlY2JXLWptZ0JSZ0xpR19QMU1Vb1NEMUdSUGdRYUJtZ285Zkt1VWg3QzFJaThsR3FsWFB2MDM3NnpPTlF6bkJhaDNxelBMRTlrWk5YSjVFdGM2N2NSV21ObnRrc2sxNUxz?oc=5",
+      "companies": [
+        "LG화학"
       ],
       "sameStoryElsewhere": [],
       "kind": "회생·소송",
