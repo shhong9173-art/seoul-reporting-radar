@@ -1,7 +1,7 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-16T18:57:51+09:00",
- "windowStart": "2026-11-16",
+ "generatedAt": "2026-12-17T07:41:25+09:00",
+ "windowStart": "2026-11-17",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
  "status": "complete",
@@ -18,7 +18,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 550,
-   "rowsInWindow": 1
+   "rowsInWindow": 0
   },
   {
    "company": "현대자동차",
@@ -165,7 +165,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 8,
-   "rowsInWindow": 3
+   "rowsInWindow": 2
   },
   {
    "company": "넥센타이어",
@@ -726,7 +726,7 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 36,
+ "count": 34,
  "items": [
   {
    "company": "현대제철",
@@ -1157,24 +1157,6 @@
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261117000090"
   },
   {
-   "company": "넥센타이어",
-   "team": "자동차",
-   "kind": "임원·주요주주",
-   "date": "2026-11-16",
-   "receiptNo": "20261116000118",
-   "reporter": "넥센",
-   "role": "사실상지배주주",
-   "shares": 46255201.0,
-   "sharesChange": 591023.0,
-   "ratio": 44.4,
-   "ratioChange": 0.56,
-   "tags": [
-    "[지분율 +0.56%p]"
-   ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000118"
-  },
-  {
    "company": "금호석유화학",
    "team": "화학·소재",
    "kind": "임원·주요주주",
@@ -1349,22 +1331,6 @@
    "tags": [],
    "routine": true,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261117000095"
-  },
-  {
-   "company": "현대자동차",
-   "team": "자동차",
-   "kind": "임원·주요주주",
-   "date": "2026-11-16",
-   "receiptNo": "20261116000767",
-   "reporter": "박무곤",
-   "role": "비등기임원 상무",
-   "shares": 397.0,
-   "sharesChange": 8.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000767"
   }
  ],
  "rules": [
