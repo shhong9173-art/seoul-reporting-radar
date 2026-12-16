@@ -1,6 +1,6 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-16T01:17:55+09:00",
+ "generatedAt": "2026-12-16T18:57:51+09:00",
  "windowStart": "2026-11-16",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
@@ -227,8 +227,8 @@
    "company": "현대제철",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 18,
-   "rowsInWindow": 2
+   "rowsReturned": 19,
+   "rowsInWindow": 3
   },
   {
    "company": "현대제철",
@@ -479,7 +479,7 @@
    "company": "두산에너빌리티",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 121,
+   "rowsReturned": 120,
    "rowsInWindow": 0
   },
   {
@@ -710,7 +710,7 @@
    "company": "금호석유화학",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 62,
+   "rowsReturned": 58,
    "rowsInWindow": 6
   },
   {
@@ -726,8 +726,27 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 35,
+ "count": 36,
  "items": [
+  {
+   "company": "현대제철",
+   "team": "철강·비철",
+   "kind": "임원·주요주주",
+   "date": "2026-12-16",
+   "receiptNo": "20261216000246",
+   "reporter": "국민연금공단",
+   "role": "10%이상주주",
+   "shares": 13363339.0,
+   "sharesChange": 13363339.0,
+   "ratio": 10.01,
+   "ratioChange": 10.01,
+   "firstReport": true,
+   "tags": [
+    "[10% 이상 주주로 첫 보고 · 보유 10.01%]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216000246"
+  },
   {
    "company": "두산에너빌리티",
    "team": "전력·에너지",
