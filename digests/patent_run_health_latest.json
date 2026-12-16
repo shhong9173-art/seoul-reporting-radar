@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-16T18:37:38+09:00",
-  "workflowRunId": "49765103136",
+  "generatedAt": "2026-12-17T08:34:21+09:00",
+  "workflowRunId": "49932181903",
   "workflowAttempt": "1",
-  "workflowEvent": "schedule",
+  "workflowEvent": "workflow_dispatch",
   "steps": {
     "checks": "success",
     "source": "success",
@@ -28,21 +28,21 @@
     "deep": {
       "path": "digests/patent_deep_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T18:37:25+09:00",
+      "generatedAt": "2026-12-17T08:34:06+09:00",
       "consistent": true
     },
     "story": {
       "path": "digests/patent_story_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T18:37:28+09:00",
+      "generatedAt": "2026-12-17T08:34:09+09:00",
       "consistent": true,
       "leads": 213,
-      "coverageQueries": 416
+      "coverageQueries": 444
     },
     "quality": {
       "path": "digests/patent_quality_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T18:37:34+09:00",
+      "generatedAt": "2026-12-17T08:34:17+09:00",
       "consistent": true,
       "humanReviewedCurrentCandidates": 0
     },
@@ -55,7 +55,7 @@
     "desk": {
       "path": "digests/patent_desk_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T18:37:35+09:00",
+      "generatedAt": "2026-12-17T08:34:17+09:00",
       "consistent": true,
       "shortlistCount": 5,
       "publicationReady": 0
@@ -63,14 +63,14 @@
     "cross": {
       "path": "digests/patent_cross_evidence_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T18:37:37+09:00",
+      "generatedAt": "2026-12-17T08:34:21+09:00",
       "consistent": true,
       "technicalMatches": 0
     },
     "triage": {
       "path": "digests/patent_reporting_triage_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-16T18:37:38+09:00",
+      "generatedAt": "2026-12-17T08:34:21+09:00",
       "consistent": true,
       "humanFinalSample": 0
     }
