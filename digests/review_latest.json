@@ -1,22 +1,146 @@
 {
-  "generatedAt": "2026-12-16T06:59:16+09:00",
-  "digestGeneratedAt": "2026-12-16T06:59:09+09:00",
-  "numericGeneratedAt": "2026-12-15T21:44:45.065220+00:00",
+  "generatedAt": "2026-12-16T18:43:15+09:00",
+  "digestGeneratedAt": "2026-12-16T18:43:00+09:00",
+  "numericGeneratedAt": "2026-12-16T09:07:22.841977+00:00",
   "assessment": "공개 원자료·수치·정정표·관련 기사 검색, 자동 단독 확정 불가",
   "counts": {
     "원공시 독립 대조 확인": 0,
-    "정정표 변경 검토": 0,
+    "정정표 변경 검토": 2,
     "원문·변경 사실 확인": 9,
-    "공개자료 추적": 31,
-    "정례 공개·후순위": 2
+    "공개자료 추적": 40,
+    "정례 공개·후순위": 4
   },
-  "total": 42,
+  "total": 55,
   "missingCompanies": [
     "한국GM",
     "LS엠앤엠",
     "동성케미칼"
   ],
   "items": [
+    {
+      "receiptNo": "20261216000001",
+      "company": "고려아연",
+      "group": "비철",
+      "report": "[기재정정]주요사항보고서(소송등의제기)",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216000001",
+      "isNew": true,
+      "tag": "★소송",
+      "lane": "정정표 변경 검토",
+      "reason": "발행인 정정표의 전후 문구가 확인됨. 최초 원공시와 독립 대조한 사실은 아님",
+      "evidenceStatus": "발행인 정정표 확인(원공시 대조 미완료)",
+      "changeStatus": "발행인 정정표 문구 변화 확인",
+      "changes": [
+        {
+          "field": "8. 기타 투자판단에 참고할 사항",
+          "before": "1) 상기 사건은 신주발행무효의 소 판결에 대한 상고심 사건으로, 사건번호는 아직 부여되지 않았습니다. 상고인이 신주발행무효의 소에 대한 항소심 판결(서울고등법원 2026. 11. 13. 선고 2025나208594 판결)에 불복하여 상고장을 접수함에 따라 제출하는 문서입니다.",
+          "after": "1) 상기 사건은 신주발행무효의 소 판결에 대한 항소심 사건으로, 사건번호는 서울고등법원 2026다212483 입니다. 상고인이 신주발행무효의 소에 대한 항소심 판결(서울고등법원 2026. 11. 13. 선고 2025나208594 판결)에 불복하여 상고장을 접수함에 따라 제출하는 문서입니다.",
+          "category": "text_review",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216000001",
+          "basis": "발행인 정정표 기재",
+          "originalDocumentVerified": false
+        }
+      ],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
+        "results": [
+          {
+            "title": "[최윤범의 고려아연, 책임경영 시험대①] 최윤범 '사법 리스크' 분수령...",
+            "url": "http://www.smarttimes.co.kr/news/articleView.html?idxno=51511",
+            "published": ""
+          },
+          {
+            "title": "법무법인 세종, 금융 등 11개 분야 최우수 로펌 선정",
+            "url": "https://biz.heraldcorp.com/article/10971096?ref=naver",
+            "published": ""
+          },
+          {
+            "title": "고려아연, 영풍과 황산 거래 끊은 이유는···공정위, 거절 경위 조사",
+            "url": "http://www.koreastocknews.com/news/articleView.html?idxno=122888",
+            "published": ""
+          }
+        ]
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "정정 공시 표의 변경사항을 최초 공시 원문과 독립 대조",
+        "수정된 일정·계약 조건이 실제 사업에 미치는 영향 회사에 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261216000019",
+      "company": "고려아연",
+      "group": "비철",
+      "report": "[기재정정]주요사항보고서(소송등의제기)",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216000019",
+      "isNew": true,
+      "tag": "★소송",
+      "lane": "정정표 변경 검토",
+      "reason": "발행인 정정표의 전후 문구가 확인됨. 최초 원공시와 독립 대조한 사실은 아님",
+      "evidenceStatus": "발행인 정정표 확인(원공시 대조 미완료)",
+      "changeStatus": "발행인 정정표 문구 변화 확인",
+      "changes": [
+        {
+          "field": "8. 기타 투자판단에 참고할 사항",
+          "before": "1) 상기 사건은 신주발행무효의 소 판결에 대한 항소심 사건으로, 사건번호는 서울고등법원 2026다212483 입니다. 상고인이 신주발행무효의 소에 대한 항소심 판결(서울고등법원 2026. 11. 13. 선고 2025나208594 판결)에 불복하여 상고장을 접수함에 따라 제출하는 문서입니다.",
+          "after": "1) 상기 사건은 신주발행무효의 소 판결에 대한 상고심 사건으로, 사건번호는 서울고등법원 2026다212483 입니다. 상고인이 신주발행무효의 소에 대한 항소심 판결(서울고등법원 2026. 11. 13. 선고 2025나208594 판결)에 불복하여 상고장을 접수함에 따라 제출하는 문서입니다.",
+          "category": "text_review",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216000019",
+          "basis": "발행인 정정표 기재",
+          "originalDocumentVerified": false
+        }
+      ],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
+        "results": [
+          {
+            "title": "[최윤범의 고려아연, 책임경영 시험대①] 최윤범 '사법 리스크' 분수령...",
+            "url": "http://www.smarttimes.co.kr/news/articleView.html?idxno=51511",
+            "published": ""
+          },
+          {
+            "title": "법무법인 세종, 금융 등 11개 분야 최우수 로펌 선정",
+            "url": "https://biz.heraldcorp.com/article/10971096?ref=naver",
+            "published": ""
+          },
+          {
+            "title": "고려아연, 영풍과 황산 거래 끊은 이유는···공정위, 거절 경위 조사",
+            "url": "http://www.koreastocknews.com/news/articleView.html?idxno=122888",
+            "published": ""
+          }
+        ]
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "정정 공시 표의 변경사항을 최초 공시 원문과 독립 대조",
+        "수정된 일정·계약 조건이 실제 사업에 미치는 영향 회사에 확인"
+      ],
+      "originalDocumentVerified": false
+    },
     {
       "receiptNo": "20261211800322",
       "company": "POSCO홀딩스",
@@ -45,6 +169,11 @@
         "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
         "results": [
           {
+            "title": "[미르의 글로벌 레이더]포스코홀딩스, 美리튬 실증플랜트 기반공사 착수...",
+            "url": "https://www.mediapen.com/news/view/1144997",
+            "published": ""
+          },
+          {
             "title": "12월 11일 주식시장 주요공시",
             "url": "https://www.catchnews.kr/news/articleView.html?idxno=131622",
             "published": ""
@@ -52,11 +181,6 @@
           {
             "title": "포스코그룹, 실무 임원 인사 단행…AX·탄소중립 조직 힘실어",
             "url": "http://www.consumernews.co.kr/news/articleView.html?idxno=770353",
-            "published": ""
-          },
-          {
-            "title": "[인사] 포스코 2027년 임원인사…회장 선임 앞두고 해외사업 전문가 전...",
-            "url": "https://www.ppss.kr/news/articleView.html?idxno=326210",
             "published": ""
           }
         ]
@@ -97,18 +221,18 @@
         "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
         "results": [
           {
+            "title": "한화솔루션, 케미칼·신재생에너지 구조개편 속도…美 태양광 셀·모듈...",
+            "url": "https://www.ceoscoredaily.com/page/view/2026121616042700546",
+            "published": ""
+          },
+          {
+            "title": "[2026 ECM] ②유상증자·PRS 휩쓴 한투, 대형거래 확보 '경쟁력'",
+            "url": "https://www.fetv.co.kr/news/articleView.html?idxno=315401",
+            "published": ""
+          },
+          {
             "title": "'솔라 허브' 쪼개는 한화솔루션…美관세 대응·재무 셈범 담겼다",
             "url": "https://news.bizwatch.co.kr/article/industry/2026/12/14/0028",
-            "published": ""
-          },
-          {
-            "title": "3조2000억 쏟아부은 '원스톱 공장' 쪼개는 한화솔루션…'셀 부족·적과의...",
-            "url": "https://www.newsquest.co.kr/news/articleView.html?idxno=307171",
-            "published": ""
-          },
-          {
-            "title": "한화솔루션, 美 태양광 사업 재편…수익성 강화",
-            "url": "https://www.newsway.co.kr/news/view?ud=2026121415481100457",
             "published": ""
           }
         ]
@@ -149,6 +273,11 @@
         "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
         "results": [
           {
+            "title": "[한화그룹 역할추적]② 연구소장 출신 이부환부터 30대 김진우까지… 전...",
+            "url": "https://www.newsclaim.co.kr/news/articleView.html?idxno=3087221",
+            "published": ""
+          },
+          {
             "title": "美 태양광 판가 상승에 '솔라 허브' 재편…한화솔루션, 이자·출자 이중...",
             "url": "http://www.lkp.news/news/articleView.html?idxno=87092",
             "published": ""
@@ -156,11 +285,6 @@
           {
             "title": "12월 11일 주식시장 주요공시",
             "url": "https://www.catchnews.kr/news/articleView.html?idxno=131622",
-            "published": ""
-          },
-          {
-            "title": "[개장 전 주요 공시] 한화솔루션·한진칼·영원무역·대우건설·셀트리...",
-            "url": "https://www.g-enews.com/view.php?ud=202612140825239627923c501012_1",
             "published": ""
           }
         ]
@@ -201,18 +325,18 @@
         "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
         "results": [
           {
+            "title": "한화솔루션, 케미칼·신재생에너지 구조개편 속도…美 태양광 셀·모듈...",
+            "url": "https://www.ceoscoredaily.com/page/view/2026121616042700546",
+            "published": ""
+          },
+          {
+            "title": "[2026 ECM] ②유상증자·PRS 휩쓴 한투, 대형거래 확보 '경쟁력'",
+            "url": "https://www.fetv.co.kr/news/articleView.html?idxno=315401",
+            "published": ""
+          },
+          {
             "title": "'솔라 허브' 쪼개는 한화솔루션…美관세 대응·재무 셈범 담겼다",
             "url": "https://news.bizwatch.co.kr/article/industry/2026/12/14/0028",
-            "published": ""
-          },
-          {
-            "title": "3조2000억 쏟아부은 '원스톱 공장' 쪼개는 한화솔루션…'셀 부족·적과의...",
-            "url": "https://www.newsquest.co.kr/news/articleView.html?idxno=307171",
-            "published": ""
-          },
-          {
-            "title": "한화솔루션, 美 태양광 사업 재편…수익성 강화",
-            "url": "https://www.newsway.co.kr/news/view?ud=2026121415481100457",
             "published": ""
           }
         ]
@@ -253,6 +377,11 @@
         "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
         "results": [
           {
+            "title": "[한화그룹 역할추적]② 연구소장 출신 이부환부터 30대 김진우까지… 전...",
+            "url": "https://www.newsclaim.co.kr/news/articleView.html?idxno=3087221",
+            "published": ""
+          },
+          {
             "title": "美 태양광 판가 상승에 '솔라 허브' 재편…한화솔루션, 이자·출자 이중...",
             "url": "http://www.lkp.news/news/articleView.html?idxno=87092",
             "published": ""
@@ -260,11 +389,6 @@
           {
             "title": "12월 11일 주식시장 주요공시",
             "url": "https://www.catchnews.kr/news/articleView.html?idxno=131622",
-            "published": ""
-          },
-          {
-            "title": "[개장 전 주요 공시] 한화솔루션·한진칼·영원무역·대우건설·셀트리...",
-            "url": "https://www.g-enews.com/view.php?ud=202612140825239627923c501012_1",
             "published": ""
           }
         ]
@@ -324,6 +448,11 @@
         "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
         "results": [
           {
+            "title": "페로타임즈 손바닥뉴스 12월16일(수)",
+            "url": "http://www.ferrotimes.com/news/articleView.html?idxno=52107",
+            "published": ""
+          },
+          {
             "title": "동국제강, 이치광 전 포항공장장 이사회 합류 추진",
             "url": "https://www.kbmaeil.com/article/20261215500126",
             "published": ""
@@ -331,11 +460,6 @@
           {
             "title": "페로타임즈 손바닥뉴스 12월15일(화)",
             "url": "http://www.ferrotimes.com/news/articleView.html?idxno=52081",
-            "published": ""
-          },
-          {
-            "title": "동국제강, 포항 형강 생산라인 한 달간 멈춘다..화재 복구 착수",
-            "url": "https://kpenews.com/View.aspx?No=4356780",
             "published": ""
           }
         ]
@@ -376,18 +500,18 @@
         "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
         "results": [
           {
-            "title": "12월 3주 주요 제조업 전망",
-            "url": "https://www.laborplus.co.kr/news/articleView.html?idxno=42007",
+            "title": "[한화그룹 역할추적]② 연구소장 출신 이부환부터 30대 김진우까지… 전...",
+            "url": "https://www.newsclaim.co.kr/news/articleView.html?idxno=3087221",
             "published": ""
           },
           {
-            "title": "한화큐셀, 美 오크트리와 합작법인…태양광 금융사업 키운다",
-            "url": "https://www.edaily.co.kr/News/Read?newsId=03791686645678848&mediaCodeNo=257&utm_source=naver&utm_medium=referral&utm_campaign=news_syndication&utm_content=original_article",
+            "title": "[THE COMPASS] 한화솔루션, 빚 7495억 줄여도 PRS 약정 2.2조로 증가",
+            "url": "https://www.fntimes.com/html/view.php?ud=202612161546556635fa6b69a559_18",
             "published": ""
           },
           {
-            "title": "부실前 구조조정 새 역사…석화發 산업재편 확산되나",
-            "url": "https://www.hankyung.com/article/202612150525r",
+            "title": "매출 29억인데 금융자산 2339억…광무, 증시 변동성·차입 '이중고'",
+            "url": "https://www.bloter.net/news/articleView.html?idxno=680301",
             "published": ""
           }
         ]
@@ -428,18 +552,18 @@
         "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
         "results": [
           {
-            "title": "HD현대일렉, 울산에 4802억 규모 투자",
-            "url": "https://www.ksilbo.co.kr/news/articleView.html?idxno=1075335",
+            "title": "[종목이 보영] HD현대일렉트릭, 증설로 수주 한계 넘는다",
+            "url": "https://www.straightnews.co.kr/news/articleView.html?idxno=317807",
             "published": ""
           },
           {
-            "title": "12월 3주 주요 제조업 전망",
-            "url": "https://www.laborplus.co.kr/news/articleView.html?idxno=42007",
+            "title": "HD현대일렉트릭, 대규모 증설에 증권가 '긍정적'…전력기기 호황 장기화...",
+            "url": "http://www.biztribune.co.kr/news/articleView.html?idxno=364476",
             "published": ""
           },
           {
-            "title": "HD현대일렉트릭, 전력 인프라 수요에 5919억 원 투자…울산 신공장 건설",
-            "url": "https://www.sentv.co.kr/article/view/sentv202612150255",
+            "title": "변압기 공장 2028~2029년 '동시 가동'…공급 부족 낙관론, HD현대일렉트...",
+            "url": "https://www.polinews.co.kr/news/articleView.html?idxno=750911",
             "published": ""
           }
         ]
@@ -480,21 +604,345 @@
         "status": "관련 기사 검색 결과 있음: 동일 사건 여부 미검증",
         "results": [
           {
-            "title": "HD현대일렉, 울산에 4802억 규모 투자",
-            "url": "https://www.ksilbo.co.kr/news/articleView.html?idxno=1075335",
+            "title": "[종목이 보영] HD현대일렉트릭, 증설로 수주 한계 넘는다",
+            "url": "https://www.straightnews.co.kr/news/articleView.html?idxno=317807",
             "published": ""
           },
           {
-            "title": "12월 3주 주요 제조업 전망",
-            "url": "https://www.laborplus.co.kr/news/articleView.html?idxno=42007",
+            "title": "HD현대일렉트릭, 대규모 증설에 증권가 '긍정적'…전력기기 호황 장기화...",
+            "url": "http://www.biztribune.co.kr/news/articleView.html?idxno=364476",
             "published": ""
           },
           {
-            "title": "HD현대일렉트릭, 전력 인프라 수요에 5919억 원 투자…울산 신공장 건설",
-            "url": "https://www.sentv.co.kr/article/view/sentv202612150255",
+            "title": "변압기 공장 2028~2029년 '동시 가동'…공급 부족 낙관론, HD현대일렉트...",
+            "url": "https://www.polinews.co.kr/news/articleView.html?idxno=750911",
             "published": ""
           }
         ]
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261216800090",
+      "company": "동국제강",
+      "group": "철강",
+      "report": "주주명부폐쇄기간또는기준일설정",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216800090",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261216800188",
+      "company": "대한전선",
+      "group": "전력기기·전선",
+      "report": "주주명부폐쇄기간또는기준일설정",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216800188",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261216800212",
+      "company": "일진전기",
+      "group": "전력기기·전선",
+      "report": "주주명부폐쇄기간또는기준일설정",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216800212",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261216800676",
+      "company": "GS",
+      "group": "에너지·재생",
+      "report": "기타경영사항(자율공시)              (배당기준일 안내)",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216800676",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261216800933",
+      "company": "현대제철",
+      "group": "철강",
+      "report": "주주명부폐쇄기간또는기준일설정",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216800933",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261216800963",
+      "company": "현대제철",
+      "group": "철강",
+      "report": "기타경영사항(자율공시)              (배당기준일 변경 안내)",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216800963",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261216800990",
+      "company": "한화솔루션",
+      "group": "에너지·재생",
+      "report": "주주명부폐쇄기간또는기준일설정",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216800990",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261216801154",
+      "company": "세아제강",
+      "group": "철강",
+      "report": "주주명부폐쇄기간또는기준일설정",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216801154",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
+        "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261216801488",
+      "company": "두산에너빌리티",
+      "group": "에너지·재생",
+      "report": "주주명부폐쇄기간또는기준일설정",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216801488",
+      "isNew": true,
+      "tag": "",
+      "lane": "공개자료 추적",
+      "reason": "변경 전후의 직접 근거 또는 실질적인 기사 야마가 아직 없음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
       },
       "companyResponse": "미확인",
       "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
@@ -1617,6 +2065,78 @@
       "questions": [
         "원공시 전문에서 대상 사업·금액·기간·상대방 확인",
         "기존 발표 대비 새 변화와 기업의 실제 대응 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261216000246",
+      "company": "현대제철",
+      "group": "철강",
+      "report": "임원ㆍ주요주주특정증권등소유상황보고서",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216000246",
+      "isNew": true,
+      "tag": "★임원지분",
+      "lane": "정례 공개·후순위",
+      "reason": "보고서 유형만으로 실제 지분 변화·경영 영향이 확인되지 않음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "신고 대상·보유 전후 수량·비율을 원문에서 비교",
+        "경영권 등 실질적 영향 존재 여부 확인"
+      ],
+      "originalDocumentVerified": false
+    },
+    {
+      "receiptNo": "20261216000373",
+      "company": "일진전기",
+      "group": "전력기기·전선",
+      "report": "주식등의대량보유상황보고서(약식)",
+      "published": "20261216",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216000373",
+      "isNew": true,
+      "tag": "★지분변동",
+      "lane": "정례 공개·후순위",
+      "reason": "보고서 유형만으로 실제 지분 변화·경영 영향이 확인되지 않음",
+      "evidenceStatus": "공시 목록 확인, 상세 근거 미검증",
+      "changeStatus": "동일 사건 전후 변화 미확인",
+      "changes": [],
+      "numericFacts": [],
+      "originalComparison": {
+        "status": "미조회",
+        "reason": "원공시 독립 조회 전",
+        "originalReceiptNo": null,
+        "originalUrl": null,
+        "verifiedChanges": [],
+        "candidateOrigins": [],
+        "originalDocumentVerified": false
+      },
+      "coverage": {
+        "status": "미실행: 보도 검색 전",
+        "results": []
+      },
+      "companyResponse": "미확인",
+      "exclusiveStatus": "판정 보류: 자동 단독 확정 금지",
+      "questions": [
+        "신고 대상·보유 전후 수량·비율을 원문에서 비교",
+        "경영권 등 실질적 영향 존재 여부 확인"
       ],
       "originalDocumentVerified": false
     },
