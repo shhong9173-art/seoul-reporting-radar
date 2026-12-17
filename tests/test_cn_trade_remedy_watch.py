@@ -175,6 +175,10 @@ class Run(unittest.TestCase):
         self.assertEqual(blocked["entries"], first["entries"])
         down = w.run(NOW + dt.timedelta(hours=5), first, get=fake(pages, robots=ConnectionError("x")), sleep=lambda s: None)
         self.assertEqual((down["status"], down["checks"][0]["error"], down["stale"]), ("failed", "robots.txt ConnectionError", True))
+        for code in (406, 429):                                # 12-17: 요청 꼴 탓·호출 제한은 '없음 = 허용'이 아니라 미확인
+            log = []
+            held = w.run(NOW + dt.timedelta(hours=5), first, get=fake(pages, robots=R(code, ""), log=log), sleep=lambda s: None)
+            self.assertEqual((held["status"], held["checks"][0]["error"], log), ("failed", f"robots.txt HTTP {code}", [w.ROBOTS]))
 
     def test_connection_error_goes_through_the_worker_relay_12_07(self):
         # 12-07 첫 실행(GitHub): robots.txt ConnectionError — 첫 화면은 직접 열린다. 연결 실패만 중계, HTTP 응답(403 등)은 그대로

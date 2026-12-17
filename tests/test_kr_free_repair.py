@@ -281,6 +281,11 @@ class Collect(unittest.TestCase):
         self.assertEqual(f.collect(None, NOW, slow, sleep=nosleep)[1]["status"], "failed")
         down = Site(base, robots=ConnectionError("x"))
         self.assertIn("robots.txt 확인 실패", f.collect(None, NOW, down, sleep=nosleep)[1]["error"])
+        for code in (406, 429):                                # 12-17: 요청 꼴 탓·호출 제한은 '없음'이 아니라 판단 보류
+            held = Site(base, robots=Resp("", code))
+            check = f.collect(None, NOW, held, sleep=nosleep)[1]
+            self.assertEqual((check["status"], held.pages), ("failed", []))
+            self.assertIn(f"robots.txt 확인 실패(HTTP {code})", check["error"])
         ok = Site(base, DETAILS, robots=Resp("User-agent: *\nDisallow: /adm/\n"))
         self.assertEqual(f.collect(None, NOW, ok, sleep=nosleep)[1]["robots"], "robots.txt 허용")
         self.assertEqual(f.collect(None, NOW, Site(base, DETAILS), sleep=nosleep)[1]["robots"], "robots.txt 없음")

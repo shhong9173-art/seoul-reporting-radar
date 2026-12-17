@@ -1321,3 +1321,9 @@ class RobotsRetry(unittest.TestCase):
         self.assertEqual(len(n), 1)                                       # 연결 문제가 아니면 다시 묻지 않는다
         self.assertEqual(w.robots_parser(lambda *a, **k: R(503, ""), "https://ex.example.com/a", sleep=lambda s: None),
                          (None, "robots.txt HTTP 503"))                   # 5xx는 받은 대로(이번 실행 건너뜀)
+        self.assertEqual(w.robots_parser(lambda *a, **k: R(406, ""), "https://ex.example.com/a", sleep=lambda s: None),
+                         (None, "robots.txt HTTP 406"))                   # 406은 없음이 아니라 미확인(요청 꼴 탓)
+        self.assertEqual(w.robots_parser(lambda *a, **k: R(429, ""), "https://ex.example.com/a", sleep=lambda s: None),
+                         (None, "robots.txt HTTP 429"))                   # 429(호출 제한)도 미확인 — 다시 묻지 않는다
+        self.assertEqual(w.robots_parser(lambda *a, **k: R(404, ""), "https://ex.example.com/a", sleep=lambda s: None),
+                         ("allow-all", None))                             # 그 밖의 4xx는 없음 = 허용

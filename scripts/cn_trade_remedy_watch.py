@@ -321,12 +321,12 @@ def fetcher(get, relay_token=None, relay=None, used=None):
 
 
 def robots_check(fetch):
-    """(허용 여부, 오류). 4xx는 robots.txt 없음 = 허용(RFC 9309), 5xx·연결 실패는 이번 실행 건너뜀."""
+    """(허용 여부, 오류). 4xx는 robots.txt 없음 = 허용(RFC 9309), 5xx·406·429·연결 실패는 이번 실행 건너뜀."""
     try:
         r = fetch(ROBOTS, timeout=30)
     except Exception as ex:  # noqa: BLE001
         return None, f"robots.txt {str(ex)[:40] if isinstance(ex, RuntimeError) else type(ex).__name__}"
-    if 400 <= r.status_code < 500:
+    if 400 <= r.status_code < 500 and r.status_code not in (406, 429):      # 12-17: 406(요청 꼴 탓)·429(호출 제한)는 미확인
         return True, None
     if r.status_code != 200:
         return None, f"robots.txt HTTP {r.status_code}"
