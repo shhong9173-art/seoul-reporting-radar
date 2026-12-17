@@ -3247,6 +3247,21 @@ const NOTE_SEC = { after: '보고기간 후 사건', dated: '작성기준일 이
 const NOTE_RANK = { '보고기간 후 사건': 0, '작성기준일 이후 주요사항': 1, '매각예정·중단영업': 2, 제재: 3, 소송: 4, '이해관계자 거래(출자·처분)': 5, '이행보증·자금보충': 6, '연결 범위': 7, 수주: 8,
   // 12-07 타법인 출자 현황(OpenDART 표 — 경쟁지 단독 '고려아연 타이드스퀘어 3000억→30억'·'현대모비스 엔비직스 장부가 969억→0원 위기'의 원천)
   '출자 법인 장부가 감액(평가손실)': 2, '출자 전량 정리(매각·청산 등)': 5, '올해 새 출자': 6 };
+// 12-13: 보고서 전체 새 낱말은 문장 단위라 같은 사건을 보고서의 여러 대목(합병·분할 사항, 연결 범위 각주 등)에서 되풀이한 줄이 따로 나온다
+// (HL만도 3분기: '…30%의 지분을 GABRIEL INDIA LIMITED에 매각하였습니다' 3줄이 4줄 자리 중 3자리). 숫자·기호·〔표시〕를 뺀 글자의
+// 끝 30자가 같은 줄은 처음 줄 하나만 두고 몇 번 더 적혔는지 붙인다. 표 줄(rptnote)은 끝 칸 이름이 늘 같아 묶지 않는다
+function foldSameFact(lines) {
+  const out = [];
+  const at = new Map();
+  for (const l of lines ?? []) {
+    const k = String(l).startsWith('…') ? '' : String(l).replace(/〔[^〕]*〕/g, '').replace(/[^가-힣A-Za-z]/g, '').slice(-30);
+    if (k.length >= 30 && at.has(k)) { out[at.get(k)].n += 1; continue; }
+    if (k.length >= 30) at.set(k, out.length);
+    out.push({ l, n: 0 });
+  }
+  return out;
+}
+
 async function reportNotesSection(ctx, q, days, limit) {
   const doc = await readFeed(ctx, 'kr-report-notes');
   const when = '평일 06:40·13:10·18:10·19:40·21:10, 토 09:40';
@@ -3287,9 +3302,10 @@ async function reportNotesSection(ctx, q, days, limit) {
     const inv = /^rptnote:[^:]+:[^:]+:inv/.test(String(e.id ?? ''));
     out.push(`- ${e.detectedAt === doc.generatedAt && !e.baseline ? '[신규] ' : e.baseline ? '[기준선] ' : ''}B · ${kstAt(e.detectedAt)} · ${e.company} · ${e.kind} · 접수 ${filed || '?'}`
       + `${e.late ? ' · 늦게 읽음(알림 안 검)' : ''}${e.baseline ? ' · 접수 14일 지나 처음 읽음(오늘의 레이더에 안 올림)' : ''}`);
-    for (const l of (e.lines ?? []).slice(0, q ? 9 : 4)) out.push(`   ${String(l).startsWith('…') ? l : `${inv ? '표 줄' : '새 줄'}: ${String(l).slice(0, q ? 600 : 300)}`}`);
+    const ls = /^rptword:/.test(String(e.id ?? '')) ? foldSameFact(e.lines) : (e.lines ?? []).map((l) => ({ l, n: 0 }));
+    for (const { l, n } of ls.slice(0, q ? 9 : 4)) out.push(`   ${String(l).startsWith('…') ? l : `${inv ? '표 줄' : '새 줄'}: ${String(l).slice(0, q ? 600 : 300)}${n ? ` (같은 사실을 보고서 다른 대목에서 ${n}번 더 적음)` : ''}`}`);
     if (inv) out.push('   읽는 법: 타법인 출자 현황 표 값 그대로(단위는 보고서 표 머리 — 백만원인 회사가 많음). 평가손익은 기초→기말 사이 장부가 평가 변동, 피출자 법인 순손익은 최근 사업연도');
-    if (!q && (e.lines ?? []).length > 4) out.push(`   … 나머지는 company=${e.company}로`);
+    if (!q && ls.length > 4) out.push(`   … 나머지는 company=${e.company}로`);
     // id를 같이 적는다 — 처리 기록(package_save item_ids)을 보고서 주소가 아니라 이 대목 id로 남기게(보고서 한 편에 여러 건이 있다)
     out.push(`   원문: ${e.url ?? '링크 없음'}${e.id ? ` · id ${e.id}` : ''}`);
   }

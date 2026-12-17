@@ -3025,6 +3025,25 @@ test('되풀이 초과: 같은 배출구·같은 물질이 최근 7일 따로 �
   assert.deepEqual(items.items.find((y) => /^stkrep:/.test(y.id)).check.terms.slice(-2), ['배출허용기준', '초과']);   // 보도 대조 낱말
 });
 
+test('보고서 전체 새 낱말: 같은 사실을 보고서 여러 대목에서 되풀이한 줄은 kr_signals report에 한 번만(12-13 HL만도 3줄)', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const lines = ['〔청산〕 (2) 합병.분할.자산양수도.청산 등에 관한 사항HL Klemove India Private Limited는 2026년 8월 24일 약 30%의 지분을 GABRIEL INDIA LIMITED에 매각하였습니다.',
+    '〔매각〕 (*1) 이하 약칭 사용(*2) 2026년 8월 24일 30%의 지분을 GABRIEL INDIA LIMITED에 매각하였습니다.',
+    '〔매각〕 (2) 합병, 분할, 자산양수도, 영업양수도HL Klemove India Private Limited는 2026년 8월 24일 약 30%의 지분을 GABRIEL INDIA LIMITED에 매각하였습니다.',
+    '〔과징금〕 당분기 중 공정거래위원회로부터 과징금 처분을 받았습니다.'];
+  const doc = { schema: 'kr_report_notes/v1', generatedAt: now, status: 'complete', period: { year: 2026, report: '11014', label: '2026년 3분기(9-30 기준)' },
+    checks: [{ source: 'HL만도', status: 'ok', returned: 1 }], companies: {}, summary: { companies: 39, read: 1 },
+    events: [{ id: 'rptword:20261116000213', kind: '보고서 전체 새 낱말', company: 'HL만도', tier: 'B', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000213',
+      detectedAt: now, filed: '20261116', period: '2026년 3분기(9-30 기준)', lines, text: 'HL만도 보고서 전체 새 줄' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-report-notes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const k = (await call('kr_signals', { section: 'report' }, opts)).text;
+  assert.equal((k.match(/GABRIEL INDIA LIMITED에 매각/g) ?? []).length, 1);
+  assert.match(k, /새 줄: 〔청산〕 \(2\) 합병[^\n]*매각하였습니다\. \(같은 사실을 보고서 다른 대목에서 2번 더 적음\)/);
+  assert.match(k, /새 줄: 〔과징금〕 당분기 중 공정거래위원회로부터 과징금 처분을 받았습니다\.\n/);   // 다른 사실은 그대로
+  assert.doesNotMatch(k, /나머지는 company=HL만도로/);   // 묶은 뒤 2줄이라 더 볼 것 없음
+});
+
 test('scoop_desk 글자 예산: 뒤 구역(5. 이미 처리한 건·규칙)을 먼저 적고 후보는 남은 자리에(11-23)', async () => {
   const opts = PRIVATE();
   const iso = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
