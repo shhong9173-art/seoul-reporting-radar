@@ -1261,6 +1261,11 @@ class BlankPageLater(unittest.TestCase):
                                                                              allow_redirects=allow_redirects)
         doc2 = w.run([PAGE], now=NOW, previous=first, get=blank, sleep=nosleep)
         self.assertIn("끝에 30초 뒤 다시 봐도 같음", doc2["pages"][0]["note"])
+        line = w.page_line(doc2["pages"][0])
+        self.assertRegex(line, r"응답 \d+바이트")                                   # 무엇이 왔는지 건수만(글·이름 없음)
+        self.assertNotIn("Fake Person", line)
+        challenge = page("<p>Checking your browser before accessing the site. Just a moment...</p>")
+        self.assertEqual(w.entries(challenge, detail=True)[0], {})
         # 처음 보는(이름을 읽은 적 없는) 페이지는 다시 보지 않는다
         calls = []
         w.run([PAGE], now=NOW, get=fake({PAGE["url"]: R(200, page("")), "https://ex.example.com/robots.txt": R(404, "")}, calls), sleep=nosleep)
