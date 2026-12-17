@@ -204,6 +204,12 @@ function isFresh(x, cut, cutDay, base, dateKey) {
 // Press-check hints (radar_press_check.py): the subject a story would name and the words it would use. Only items whose
 // subject is a beat company (or a bill's law name) get one; the checker screens nothing else. Hints are search words,
 // not facts — the item's own line stays as collected.
+// 타사 공시 속 출입처(dart-counterparty)의 양수도·합병·분할 기사 낱말(12-11) — 공시 회사 이름(must)과 함께 볼 때만 쓴다
+const COUNTERPARTY_DEAL_ALT = {
+  인수: ['인수', '매각', 'M&A', '양수', '양도', '넘겨', '넘긴', '넘기', '통합', '재편', '출자', '합병', '분할', '이관', '사업 이전', '구조조정'],
+  합병: ['합병', '통합', '흡수', '재편', '구조조정'],
+  분할: ['분할', '물적분할', '인적분할', '분사', '떼어', '재편', '구조조정'],
+};
 const ALT = {
   // 출입처 외신 사건 낱말(global_collector.py KO_EVENTS)
   원자로: ['원자로', '원전', 'SMR', '소형모듈원전', '소형원전', '원자로 용기'], 해상풍력: ['해상풍력', '풍력'], 해저케이블: ['해저케이블', '해저 케이블', 'HVDC', '케이블'], 변압기: ['변압기', '전력기기'], 모노파일: ['모노파일', '하부구조물'], 제련소: ['제련소', '제련'], 투자: ['투자', '증설', '건설'], MOU: ['MOU', '양해각서', '협약', '협력'], 입찰: ['입찰', '경쟁입찰'], 인수: ['인수', '매각', 'M&A'], 파업: ['파업', '노조', '쟁의'], 감산: ['감산', '생산 중단', '가동 중단'], ESS: ['ESS', '에너지저장'], 전고체: ['전고체', '고체 배터리', '고체배터리', '고체전지'], 태양광: ['태양광', '폴리실리콘', '모듈'], 철강: ['철강', '강판', '열연', '냉연'], 배터리: ['배터리', '이차전지'], 타이어: ['타이어'],
@@ -2172,8 +2178,12 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const filer = String(e.filer ?? '').replace(/주식회사|㈜|\(주\)/g, '').trim();
     // 대조 시작일은 접수일(11-30): 접수번호 앞 8자리 — 원문 API가 늦게 파일을 주면(파일 없음 대기, 그날 접수한 전자공시는 다음 날까지 — 11-30 탐침) 감지가 하루 넘게 늦을 수 있다
     const filed = /^dcp:(\d{4})(\d{2})(\d{2})\d{6}$/.exec(String(e.id ?? ''));
+    const h = hint(e.company, [word], [], filer ? [filer] : []);
+    // 12-11: 양수도·합병·분할은 기사 제목이 '인수·매각'보다 통합·재편·출자·양도로 쓴다 — 여천NCC 「영업양수결정」(한화솔루션 여수 PE 9,017억)이
+    // 「한화솔루션, 여천NCC에 2725억 투입…석화 통합 속도」 등 4일 새 기사 100건 넘게 났는데 '미보도 후보'였다. 공시 회사(must)가 기사에 있어야 하니 넓혀도 다른 건이 덜 붙는다
+    const deal = h && COUNTERPARTY_DEAL_ALT[word] ? { ...h, alts: { ...h.alts, [word]: COUNTERPARTY_DEAL_ALT[word] } } : h;
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['dart-counterparty'], { kind: e.kind ?? '타사 공시', id: e.id, date: e.detectedAt, company: e.company,
-      fact: e.text, url: e.url, check: withSince(hint(e.company, [word], [], filer ? [filer] : []), filed ? `${filed[1]}-${filed[2]}-${filed[3]}` : null) });
+      fact: e.text, url: e.url, check: withSince(deal, filed ? `${filed[1]}-${filed[2]}-${filed[3]}` : null) });
   }
 
   // 인도 법인 공시(NSE): 현대차 인도법인 — 인수·설비·로열티 A, 이사회 결과·보도자료·임원 변경 B. 기사 제목엔 '인도'가 있어야 같은 건

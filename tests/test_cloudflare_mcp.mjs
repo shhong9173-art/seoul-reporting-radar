@@ -6733,7 +6733,10 @@ test('타사 공시 속 출입처(dart-counterparty): radar_today A·대조 낱�
   assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /타사 공시 속 출입처\(거래상대\) · LG화학\n   국도화학 공시 「영업양수결정\(종속회사의주요경영사항\)」\(20261026\) — LG화학이\(가\) 자산·영업·지분 거래 상대 · 금액 78,437,000,000원\(약 784억원\)/);
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hit = radar.items.find((x) => x.id === 'dcp:20261026800562');
-  assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must, hit.check.alts['인수']], ['LG화학', ['인수'], ['국도화학'], ['인수', '매각', 'M&A']]);
+  assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must], ['LG화학', ['인수'], ['국도화학']]);
+  // 12-11: 양수도 기사는 '통합·재편·출자·양도'로도 쓴다(여천NCC ↔ 한화솔루션 여수 PE — 「한화솔루션, 여천NCC에 2725억 투입…석화 통합 속도」)
+  assert.deepEqual(hit.check.alts['인수'].slice(0, 3), ['인수', '매각', 'M&A']);
+  for (const w of ['양수', '양도', '통합', '재편', '출자']) assert.ok(hit.check.alts['인수'].includes(w), w);
   assert.equal(hit.check.since, '2026-10-26');   // 11-30: 대조 시작일은 접수일(접수번호 앞 8자리)
   const k = await call('kr_signals', { section: 'counterparty' }, opts);
   assert.match(k.text, /\[타사 공시 속 출입처\(거래상대\) · DART 시장 전체 · 확인 [^\]]+ · 접수 최근 30일\] 2건/);

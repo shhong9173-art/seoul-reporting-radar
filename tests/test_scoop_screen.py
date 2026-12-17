@@ -604,6 +604,23 @@ class Screen(unittest.TestCase):
         self.assertTrue(s.sports_article({"url": "https://n.news.naver.com/x", "title": "KBL 현대모비스 3연승"}))
         self.assertFalse(s.sports_article({"url": "https://www.etnews.com/2026/1", "title": "현대차 노조, 파업 시즌 돌입"}))
 
+    def test_counterparty_deal_headline_words(self):
+        # 12-11 운영: 여천NCC 「영업양수결정」(한화솔루션 여수 PE)이 '미보도 후보' — 기사 제목은 '인수·매각'이 아니라 '투입·통합'으로 썼다.
+        # 레이더(digest.mjs)가 타사 공시 양수도 항목의 '인수' 낱말 묶음을 넓혀 보낸다(통합·재편·출자·양수·양도 …)
+        art = {"title": "한화솔루션, 여천NCC에 2725억 투입…석화 통합 속도", "url": "https://example.com/news/1", "date": "2026-12-11",
+               "text": "한화솔루션이 여수 PE 사업을 여천NCC에 넘기는 석유화학 재편을 진행한다."}
+        now = dt.datetime(2026, 12, 11, 21, 30, tzinfo=KST)
+        old = {"id": "dcp:20261211000375", "company": "한화솔루션", "terms": ["인수"], "alts": {"인수": ["인수", "매각", "M&A"]}, "must": ["여천NCC"],
+               "numbers": [], "unit": "", "strict": True, "generic": [], "since": "2026-12-11", "title": "x"}
+        self.assertEqual(s.judge(old, channels([art]), now=now)[0], "미보도 후보")
+        deal = ["인수", "매각", "M&A", "양수", "양도", "넘겨", "넘긴", "넘기", "통합", "재편", "출자", "합병", "분할", "이관", "사업 이전", "구조조정"]
+        verdict, ev = s.judge({**old, "alts": {"인수": deal}}, channels([art]), now=now)
+        self.assertEqual(verdict, "관련 보도 있음")
+        self.assertTrue(ev[0]["why"].startswith("제목에 회사·낱말(인수)"))
+        # 공시 회사(must)가 없는 기사는 여전히 다른 건일 수 있다
+        other = {**art, "title": "한화솔루션, 태양광 사업 통합 속도", "text": "한화솔루션이 태양광 사업을 재편한다."}
+        self.assertEqual(s.judge({**old, "alts": {"인수": deal}}, channels([other]), now=now)[0], "미보도 후보")
+
     def test_roundup_headline_counts_when_the_body_names_the_item(self):
         # 11-30 운영: 일본 수산화칼륨 일몰 연장 항목에 묶음 기사 「…日 반덤핑 3건 최종 결정」이 '본문에만'으로 붙어 미보도 후보
         art = {"title": "LG화학은 제외, 포스코·KG스틸·유니드는 관세 유지…日 반덤핑 3건 최종 결정", "url": "https://sateconomy.co.kr/news/view/1",
