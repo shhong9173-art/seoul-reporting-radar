@@ -66,7 +66,8 @@ export async function assemblyBills(ctx, args) {
   const ev = groupBillEvents(doc, { since }).filter((g) => (!coreOnly || (g.core && !adminCleanupBill(g))) && has(q, g.law, ...g.names, ...g.leads));
   const newOnes = ev.filter((g) => g.kind === '발의').sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const moved = ev.filter((g) => g.kind !== '발의').sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  out.push(`\n[새 발의 · 최근 ${days}일${coreOnly ? ' · 출입처 직결 법(core)' : ''}] ${newOnes.length}묶음`);
+  // 12-12 운영: 26묶음이라 적고 25줄만 보였다(limit 기본 25) — 보이는 수를 함께 적는다
+  out.push(`\n[새 발의 · 최근 ${days}일${coreOnly ? ' · 출입처 직결 법(core)' : ''}] ${newOnes.length}묶음${newOnes.length > limit ? `(최근 ${limit}묶음만 보임 — limit=로 늘리기)` : ''}`);
   for (const g of newOnes.slice(0, limit)) {
     out.push(`- ${g.date} · ${g.core ? `[${g.core}] ` : ''}${billLine(g)}`);
     if (g.urls[0]) out.push(`   의안: ${g.urls[0]}${g.urls.length > 1 ? ` 외 ${g.urls.length - 1}` : ''}`);
