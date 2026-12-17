@@ -719,6 +719,14 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.from_clue({**clue, "note": None})["numbers"], [])
         self.assertEqual(s.from_clue({**clue, "source": "DART"})["title"], "SK이노베이션 · 해외판매")
 
+    def test_dart_list_stake_report_is_searched_by_stake_words_12_18(self):
+        clue = {"id": "x1", "team": "전력·에너지", "published": "2026-12-15", "source": "DART", "companies": ["두산에너빌리티"],
+                "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261215000001", "tier": "공개 원자료 추적",
+                "title": "두산에너빌리티 · 주식등의대량보유상황보고서(일반)"}
+        c = s.from_clue(clue)
+        self.assertEqual(c["terms"][0], "지분")
+        self.assertFalse(any("대량보유상황" in q or "일반" in q.split() for q in s.queries(c)), s.queries(c))
+
     def test_stake_filing_clue_is_searched_by_holder_and_stake_12_12(self):
         # 12-12 운영: '영풍 · 대량보유(5%) · 영풍개발 +0.13%p'가 회사 이름을 지운 '개발'로 "영풍 개발"을 찾았다
         base = {"id": "a47ece68528d3173", "team": "철강·비철", "published": "2026-12-03", "source": "DART 지분공시",
