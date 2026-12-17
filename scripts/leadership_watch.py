@@ -926,19 +926,41 @@ def sitemap_urls(raw, prefix):
     return out
 
 
+# 12-17: 보도자료 화면 끝의 '관련 글' 묶음(Explore more 등)에 다른 글의 첫머리가 붙어, 현대차 유럽 뉴스룸 「울산 EV 공장 준공」이
+# 관련 글 머리의 'appointed'로 인사 보도자료가 됐다 — 본문 뒤 관련 글 묶음 머리부터는 보지 않는다. 바뀌면 FEED_RULE을 올린다
+FEED_RULE = 2
+RELATED_HEAD = re.compile(r"(?i)\b(?:explore more|related (?:articles|news|stories|press releases|content|posts)|"
+                          r"you (?:may|might) also (?:like|be interested)|"
+                          r"weitere (?:artikel|meldungen|pressemitteilungen|beiträge|news)|ähnliche (?:artikel|meldungen)|das könnte sie auch interessieren|"
+                          r"à lire aussi|articles similaires|sur le même sujet|lees ook|zobacz (?:także|też)|další články|související články|관련 기사|관련 보도자료)\b")
+LEAD_CHARS = 700                 # 자사 법인 뉴스룸(korea=false)은 제목·첫머리에서만 인사 낱말을 본다
+RECHECK_MAX = 10                 # 규칙이 바뀐 뒤 한 실행에 다시 읽는 옛 항목 수
+
+
 def article_text(raw):
-    """보도자료 화면 → (제목, 본문 글). 제목은 og:title, 없으면 <title>."""
+    """보도자료 화면 → (제목, 본문 글). 제목은 og:title, 없으면 <title>. 본문은 제목이 나온 뒤 '관련 글' 묶음 머리 앞까지."""
     raw = raw if isinstance(raw, str) else (raw or b"").decode("utf-8", "replace")
     m = re.search(r"<meta[^>]+property=[\"']og:title[\"'][^>]+content=[\"']([^\"']+)", raw, re.I) or re.search(r"<title[^>]*>(.*?)</title>", raw, re.I | re.S)
     title = re.sub(r"\s+", " ", htmllib.unescape(m.group(1))).strip() if m else ""
-    body = re.sub(r"(?is)<(script|style|noscript|svg|nav|footer|header)\b[^>]*>.*?</\1\s*>", " ", raw)
-    return title[:200], re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", body))).strip()[:60000]
+    body = re.sub(r"(?is)<(script|style|noscript|svg|nav|footer|header|aside)\b[^>]*>.*?</\1\s*>", " ", raw)
+    text = re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", body))).strip()[:60000]
+    start = text.find(title[:60]) if len(title) >= 12 else -1
+    # 제목을 본문에서 못 찾으면 앞 1/3(남은 메뉴·안내 글)은 건너뛰고 찾는다 — 관련 글 묶음은 보통 화면 끝에 있다
+    cut = RELATED_HEAD.search(text, (start if start >= 0 else len(text) // 3) + 200)
+    return title[:200], (text[:cut.start()] if cut else text)
+
+
+def article_lead(title, text):
+    """제목이 본문에 다시 나온 곳부터 LEAD_CHARS자(없으면 앞에서부터 — 남은 메뉴 글을 감안해 조금 더)."""
+    start = text.find(title[:60]) if len(title) >= 12 else -1
+    return text[start: start + len(title) + LEAD_CHARS] if start >= 0 else text[:LEAD_CHARS + 300]
 
 
 def korea_personnel(title, text, need_korea=True):
     """인사 낱말 앞뒤 300자 안에 한국 언급 → (낱말, 대목) 또는 None.
     need_korea=False(12-17): 출입처 자사 해외 법인 뉴스룸(현대차 유럽 등)은 법인 인사 자체가 출입처 인사라 한국 언급을 따지지 않는다."""
-    blob = f"{title} . {text}"
+    # 자사 법인 뉴스룸은 한국 언급 조건이 없는 대신 제목·첫머리에서만 본다(본문 깊은 곳의 지나가는 'appointed'는 인사 보도자료가 아니다)
+    blob = f"{title} . {text}" if need_korea else f"{title} . {article_lead(title, text)}"
     for m in PEOPLE_STRICT.finditer(blob):
         win = blob[max(0, m.start() - 300): m.end() + 300]
         if not need_korea or KOREA_WORD.search(win):
@@ -1172,6 +1194,25 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             else:
                 todo = sorted([(u, d) for u, d in urls if u not in have_seen and d and d >= recent_from], key=lambda x: x[1], reverse=True)
             need_korea = p.get("korea", True) is not False
+            # 12-17: 판정 규칙(FEED_RULE)이 바뀌기 전에 올린 이 페이지의 보도자료 항목은 한 번 다시 읽어 지금 규칙으로 다시 본다 —
+            # 이제 맞지 않으면 내린다(잘못 올린 항목이 14일 동안 남지 않게). 한 실행 RECHECK_MAX개까지
+            retracted = 0
+            for e in [e for e in events if e.get("pageId") == p["id"] and e.get("source") == "sitemap" and e.get("rule") != FEED_RULE][:RECHECK_MAX]:
+                if not e.get("url") or not robots_allows(rp, e["url"]):
+                    continue
+                sleep(delay)
+                try:
+                    a = get(e["url"], headers=page_watch.HEADERS, timeout=60)
+                except Exception:  # noqa: BLE001
+                    continue
+                if getattr(a, "status_code", 0) != 200:
+                    continue
+                if korea_personnel(*article_text(getattr(a, "text", "") or ""), need_korea):
+                    e["rule"] = FEED_RULE
+                else:
+                    events.remove(e)
+                    have.discard(e["id"])
+                    retracted += 1
             new, done, bad = [], [], 0
             for loc, day in todo[:ARTICLE_MAX]:
                 if not robots_allows(rp, loc):
@@ -1195,7 +1236,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                     new.append({"id": f"ldr:{p['id']}:{h}", "kind": "release", "name": (title or loc)[:160], "title": "본사 보도자료",
                                 "text": f"{p['label']} 보도자료({day or '날짜 없음 — 처음 본 주소'}): 「{(title or loc)[:160]}」 — 인사 낱말 '{hit[0]}' {where}: «{hit[1][:240]}»",
                                 "tier": "B", "top": False, "pageId": p["id"], "company": p.get("company"), "label": p["label"], "url": loc,
-                                "press": list(p.get("press") or []), "detectedAt": stamp, "source": "sitemap", "published": day,
+                                "press": list(p.get("press") or []), "detectedAt": stamp, "source": "sitemap", "published": day, "rule": FEED_RULE,
                                 "terms": ["대표", "선임"], "either": ["대표", "사장", "선임", "교체", "인사", "부임"]})
             add(new)
             seen += [u for u in done if u not in have_seen]
@@ -1207,7 +1248,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             rec.update(status="ok" if not bad else "partial", seen=seen[-FEED_KEEP:], count=0, found=len(urls), lastOk=stamp,
                        fp=fingerprint({u: 1 for u, _ in urls}),
                        diag={"feed": "sitemap", "items": len(urls), "latest": days[-1] if days else None, "read": len(done), "matched": len(new),
-                             "new": len(new), "pending": max(0, len(todo) - ARTICLE_MAX), "failedReads": bad},
+                             "new": len(new), "pending": max(0, len(todo) - ARTICLE_MAX), "failedReads": bad, **({"retracted": retracted} if retracted else {})},
                        **({"note": f"보도자료 화면 {bad}개 못 읽음 — 다음 실행에 다시(미확인)"} if bad else {}))
             out_pages.append(rec)
             continue
@@ -1338,6 +1379,7 @@ def page_line(p):
                 + (f" · 이번에 연 화면 {d.get('read', 0)}(남은 {d.get('pending', 0)}·실패 {d.get('failedReads', 0)})" if d.get("feed") == "sitemap" else "")
                 + f" · 한국·인사 {d.get('matched', 0)} · 새로 올림 {d.get('new', 0)} · 지문 {p.get('fp', '-')}"
                 + (f" · 날짜 없는 사이트맵 기준선 {d['baseline']}개(이번엔 안 엶)" if d.get("baseline") else "")
+                + (f" · 바뀐 규칙으로 다시 보고 내림 {d['retracted']}" if d.get("retracted") else "")
                 + (f" · 기준 {b.get('source')} {b.get('count', 0)}건" if b else ""))
     return (f"{p['id']} {p.get('status')}{'(' + p['error'] + ')' if p.get('error') else ''}{'(' + p['note'] + ')' if p.get('note') else ''}{moved}"
             f" · 이번에 읽은 이름 {p.get('found', 0)}(대표급 {p.get('top', 0)}) · 지문 {p.get('fp', '-')}"

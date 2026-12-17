@@ -2,6 +2,7 @@
 한 줄 'NAME, Title'·소개 문장·국문), 대표급 판정(대표 대행 A, 부대표·부의장 아님), 직전 상태 비교, 첫 실행 기준선과 14일 규칙,
 웹 아카이브 비교는 B, 꼴 바뀜 3회 규칙, robots.txt·실패·다른 주소는 0건 아님, 공개 로그에 이름 없음. 사람 이름은 모두 지어낸 것."""
 import datetime as dt
+import hashlib
 import json
 import sys
 import unittest
@@ -1025,6 +1026,55 @@ class HqSitemapOwnAndUndated(unittest.TestCase):
         finally:
             w.SITEMAP_MAX_BYTES = old
         self.assertGreaterEqual(w.SITEMAP_MAX_BYTES, 18_315_056 + 1)          # 아우디 미디어센터 사이트맵(12-17 탐침 18.3MB)
+
+
+class FeedRelatedBlock(unittest.TestCase):
+    """12-17: 현대차 유럽 뉴스룸 「울산 EV 공장 준공」이 화면 끝 '관련 글'(Explore more) 머리의 'appointed'로 인사 보도자료가 됐다."""
+    OWN = {**SM_PAGE, "id": "own-news", "company": "현대차", "label": "가상 자사 유럽 법인 뉴스룸", "korea": False, "press": ["현대차"]}
+    PLANT = ("<html><head><meta property='og:title' content='Hyundai Motor Completes Ulsan EV Plant'></head><body><nav>Explore more menu</nav>"
+             "<h1>Hyundai Motor Completes Ulsan EV Plant</h1><p>" + "The plant opens with a new line. " * 20 + "</p>"
+             "<h2>Explore more</h2><div>06.11.2026 Press release Hyundai Motor Sweden appointed a new President</div></body></html>")
+    COO = ("<html><head><meta property='og:title' content='Europe arm names new COO'></head><body><h1>Europe arm names new COO</h1>"
+           "<p>The company has appointed Gildong Hong as Chief Operating Officer.</p><h2>Explore more</h2><div>Other news</div></body></html>")
+
+    def test_related_block_is_cut_and_own_newsroom_looks_at_title_and_lead_only(self):
+        title, text = w.article_text(self.PLANT)
+        self.assertNotIn("appointed", text)
+        self.assertIn("The plant opens", text)
+        self.assertIsNone(w.korea_personnel(title, text, False))
+        self.assertEqual(w.korea_personnel(*w.article_text(self.COO), False)[0], "appointed")
+        deep = "<html><head><title>Plant news update for Europe</title></head><body><h1>Plant news update for Europe</h1><p>" + "x " * 600 + \
+               "He was appointed earlier.</p></body></html>"
+        self.assertIsNone(w.korea_personnel(*w.article_text(deep), False))           # 첫머리 밖의 지나가는 인사 낱말
+        self.assertIsNotNone(w.korea_personnel("Plant news", "x " * 600 + "Korea unit head appointed.", True))   # 한국 조건 쪽은 그대로 본문 전체
+        # 제목을 본문에서 못 찾고 위쪽 메뉴 글에 'Explore more'가 있어도 본문을 자르지 않는다
+        menu = ("<html><head><title>Totally different og title here</title></head><body><div>Home Models Explore more Dealers " + "m " * 150 +
+                "</div><p>" + "Body text about Korea. " * 30 + "The Korea unit has appointed a new head.</p><h3>Explore more</h3><p>x</p></body></html>")
+        t2, x2 = w.article_text(menu)
+        self.assertIn("appointed a new head", x2)
+
+    def test_old_rule_events_are_rechecked_once_and_retracted(self):
+        xml = sitemap(("/global/plant/", "2026-12-09"), ("/global/coo/", "2026-12-09"))
+        arts = {"/global/plant/": self.PLANT, "/global/coo/": self.COO}
+        doc = w.run([self.OWN], now=NOW, get=sm_get(xml, articles=arts), sleep=nosleep)
+        self.assertEqual(len(doc["events"]), 1)                                   # 새 규칙: 공장 글은 처음부터 안 올라간다
+        self.assertEqual(doc["events"][0]["rule"], w.FEED_RULE)
+        # 옛 규칙으로 올라간 공장 글 항목(rule 없음)을 이전 상태에 넣어 본다
+        h = hashlib.sha1(b"own-news|https://news.example.com/global/plant/").hexdigest()[:10]
+        old_ev = {**doc["events"][0], "id": f"ldr:own-news:{h}", "url": "https://news.example.com/global/plant/", "name": "Ulsan"}
+        old_ev.pop("rule")
+        kept = {**doc["events"][0]}
+        kept.pop("rule")
+        prev = {**doc, "events": [old_ev, kept]}
+        calls = []
+        nxt = w.run([self.OWN], now=NOW + dt.timedelta(hours=10), previous=prev, get=sm_get(xml, articles=arts, calls=calls), sleep=nosleep)
+        ids = [e["id"] for e in nxt["events"]]
+        self.assertNotIn(old_ev["id"], ids)                                        # 잘못 올린 공장 글은 내린다
+        self.assertEqual([e.get("rule") for e in nxt["events"]], [w.FEED_RULE])   # 맞는 인사 글은 남고 새 규칙 표시
+        self.assertEqual(nxt["pages"][0]["diag"]["retracted"], 1)
+        self.assertIn("바뀐 규칙으로 다시 보고 내림 1", w.page_line(nxt["pages"][0]))
+        again = w.run([self.OWN], now=NOW + dt.timedelta(hours=20), previous=nxt, get=sm_get(xml, articles=arts), sleep=nosleep)
+        self.assertNotIn("retracted", again["pages"][0]["diag"])                   # 다시 읽기는 한 번뿐
 
 class PageList(unittest.TestCase):
     BEATS = {"현대차", "기아", "현대모비스", "현대위아", "HL만도", "한국타이어", "넥센타이어", "금호타이어", "포스코홀딩스", "포스코", "현대제철",
