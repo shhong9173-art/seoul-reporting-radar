@@ -341,6 +341,22 @@ class Capture(unittest.TestCase):
         self.assertTrue(r.FOREIGN_SITE.search("현대차 인도 공장 증설"))
         self.assertFalse(r.FOREIGN_SITE.search("인도네시아"))
 
+    def test_foreign_site_with_place_word_or_city_12_12(self):
+        # 12-12 역추적(실제 제목): 나라와 시설 사이에 주 이름이 있거나 도시 이름만 있는 해외 시설 기사가 국내 건축허가·노조 성명과 묶였다
+        items = [r.mem("kr-building", "bld:1000000000000001046383", ["현대차"],
+                       "공장 건축허가 증축 자동차관련시설 충청북도 옥천군 옥천읍 구일리 837번지 증설 신축 plant factory", "2026-11-22T03:39:00+09:00"),
+                 r.mem("union-notices", "un:ce_B12:220939", ["현대차"],
+                       "노조 성명 「[취재요청] 현대차비정규직지회 직접고용·해고자복직 촉구 결의대회」 불법파견 공장 생산 파견", "2026-12-01T12:30:00+09:00")]
+        v = lambda title: r.match({"title": title, "companies": ["현대차"], "published": "2026-12-10T06:41:00+09:00"}, items)[0]  # noqa: E731
+        self.assertEqual(v("[단독]현대차, 인도 텔랑가나 연구센터 착공...1조2000억 투자"), "같은 회사 항목만")
+        self.assertEqual(v("[단독] 현대차 '메이드 인 인디아' 가속…첸나이 생산 앞두고 韓실무통 파견"), "같은 회사 항목만")
+        # 국내 공장 기사는 그대로 잇는다
+        self.assertEqual(v("[단독] 현대차, 옥천 자동차관련시설 증축 착공"), "먼저 잡은 후보")
+        self.assertTrue(r.FOREIGN_SITE.search("현대차 美 조지아 공장"))
+        # 사이 낱말이 조사로 끝나거나 수출·관세 같은 말이면 해외 시설로 보지 않는다(국내 공장 기사일 수 있다)
+        self.assertFalse(r.FOREIGN_SITE.search("美 관세에 공장 증설"))
+        self.assertFalse(r.FOREIGN_SITE.search("美 수출 공장 증설"))
+
     def test_same_article_other_headline_counts_once_12_01(self):
         trace = {"items": [
             {"articleId": "n1", "title": "[단독] 정유사 44조원 담합 심의, 내년으로 미뤄져…SK·HD현대오일뱅크 기한 연장 요청", "published": "2026-10-28T09:34:00+09:00",

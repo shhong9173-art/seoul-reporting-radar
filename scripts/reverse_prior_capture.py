@@ -200,7 +200,15 @@ PLACE_WORDS = set(KR_PLACES) | {name for name, _ in US_PLACES}   # 지명만 겹
 # 판결끼리 연결은 제목이 중재 사건이면 항목에도 중재가, 제목에 미국 밖 나라가 있으면(미국 없이) 미국 법원 항목이 아니어야 센다.
 DOMESTIC_SOURCES = {"kr-building", "kr-stacks", "kr-local", "kr-workforce", "kr-official", "council-minutes", "kr-free-repair"}
 FOREIGN = r"(?:中|중국|美|미국|日|일본|印|인도(?!네)|베트남|인니|인도네시아|카자흐\w*|러시아|브라질|멕시코|캐나다|호주|유럽|EU|英|영국|독일|폴란드|헝가리|체코|슬로바키아|튀르키예|터키|사우디|UAE|태국|말레이시아|필리핀|인도|북미|남미|중남미)"
-FOREIGN_SITE = re.compile(FOREIGN + r"\s*(?:현지\s*)?(?:공장|법인|사업장|생산\s*기지|라인)|(?:현지|해외)\s*(?:공장|법인|생산)")
+# 12-12 역추적: 「[단독]현대차, 인도 텔랑가나 연구센터 착공...1조2000억 투자」(나라와 시설 사이에 주 이름)가 11-22 충북 옥천 건축허가와,
+# 「[단독] 제네시스 '메이드 인 인디아' 가속…첸나이 생산 앞두고 韓실무통 파견」(도시 이름만)이 12-01 금속노조 결의대회 성명('파견')과
+# '먼저 잡은 후보'가 됐다 — 나라 뒤 지명 한 낱말·연구시설·착공·준공도 해외 시설로, 출입처 해외 공장 도시 이름 뒤 생산·공장도 해외로 본다.
+# 사이 낱말이 조사로 끝나거나 수출·관세·시장 같은 말이면('美 관세에 공장'·'美 수출 공장') 국내 공장 기사일 수 있어 뺀다
+FOREIGN_CITY = r"(?:첸나이|아난타푸르|텔랑가나|푸네|몬테레이|누에보레온|이즈미트|노쇼비체|질리나|피라시카바|칼루가|엘라벨|서배너)"
+FOREIGN_SITE = re.compile(r"(?:" + FOREIGN + r"|인디아)\s*(?:(?!수출|수입|관세|시장|대응|겨냥|전용|수요|정부|공략)[가-힣]{1,7}[가-힣](?<![에로의은는이가을를과와도])\s*(?:주\s*)?)?(?:현지\s*)?(?:공장|법인|사업장|생산\s*기지|라인|연구\s*(?:소|센터)|R&D\s*센터|착공|준공)"
+                          r"|(?:현지|해외)\s*(?:공장|법인|생산)|" + FOREIGN_CITY + r"\s*(?:공장|법인|생산|연구\s*(?:소|센터)|착공|준공)")
+# 해외 시설 기사와 잇지 않는 국내 원천 — 장소 원천에 더해 국내 노조 성명·노동위 회의(12-12)
+FOREIGN_SKIP = DOMESTIC_SOURCES | {"union-notices", "kr-labor"}
 NON_US_COUNTRY = re.compile(r"中|중국|日|일본|印|인도(?!네)|베트남|인니|인도네시아|카자흐|러시아|브라질|멕시코|캐나다|호주|유럽|EU|英|영국|독일|폴란드|튀르키예|터키|사우디|UAE|태국|말레이시아")
 US_WORD = re.compile(r"美|미국|연방|국제무역법원|CIT|ITC|상무부")
 # 해외 발주처 낙찰(TED·영국·세계은행·바레인·대만) 항목은 기사 제목이 해외 사업일 때만 잇는다(11-21 기자 기사 대조: 「LS전선, 한전 '화원-안좌'
@@ -700,7 +708,7 @@ def match(article, items):
     tcountries = trade_countries(title) if "관세·무역구제" in concepts else set()
     tproducts = steel_products(bare) if "관세·무역구제" in concepts else set()
     for m in ([] if not_fact else same):
-        if foreign_site and m["source"] in DOMESTIC_SOURCES:
+        if foreign_site and m["source"] in FOREIGN_SKIP:
             continue   # 해외 공장·법인 기사 ↔ 국내 장소 항목(11-21 ①) — 같은 회사 항목으로만 센다
         if m["source"] in AWARD_SOURCES and (not ABROAD.search(title) or DOMESTIC_BUYER.search(title)):
             continue   # 국내 발주 기사 ↔ 해외 발주처 낙찰 항목 — 같은 회사 항목으로만 센다
