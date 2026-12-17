@@ -1,6 +1,7 @@
 name: Factory Parcel Building Permits Watch
 # 출입처 공장(공장등록 kr-official 목록)과 같은 번지의 건축인허가(국토부 건축HUB): 신축·증축·사용승인.
 # 매주 월 07:45 KST(건축인허가 자료는 월 단위 갱신). 결과는 기자 전용 저장소로만, 공개 로그는 건수만.
+# 12-17: push(코드 머지) 실행은 평일 13:30 칸처럼 조회 실패·시간 한도로 남은 번지만 이어 묻는다 — 전체는 월요일 예약·force로만
 # 키: JUSO_CONFM_KEY(도로명주소 검색API 승인키, business.juso.go.kr) + 공공데이터포털 15136267 건축인허가 활용신청 키.
 on:
   push:

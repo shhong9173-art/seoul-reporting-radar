@@ -414,19 +414,22 @@ def stale_at_first_seen(p):
 
 
 def retry_lots(previous, now, *, env=None):
-    """평일(화~금) 재시도: 월요일 실행에서 조회 실패한 번지 이름 집합. None이면 전체 실행(월요일·강제·직전 결과 없음),
+    """평일(화~금) 재시도·push 실행: 월요일 실행에서 조회 실패한 번지 이름 집합. None이면 전체 실행(월요일 예약·강제·직전 결과 없음),
     빈 집합이면 건너뜀. 11-03: 월요일 실행에서 4개 번지(빈 응답 3·HTTP 503 1)가 실패한 채 다음 월요일까지 미확인으로 남았다.
     12-17: 시간 한도로 묻지 못한 번지(archLeft)도 — 12-14 월요일 실행 '시간 한도 — 남은 134개 번지 미조회'가 화~목 재시도에서
     '조회 실패 번지 없음 — 건너뜀'으로 한 주 내내 남았다(radar_health '건축인허가 연속 실패')."""
     env = os.environ if env is None else env
-    if str(env.get("FORCE_RUN", "")).lower() in ("1", "true", "yes") or env.get("GITHUB_EVENT_NAME") == "push":
+    if str(env.get("FORCE_RUN", "")).lower() in ("1", "true", "yes"):
         return None
     if not isinstance(previous, dict) or not previous.get("baselineSince"):
         return None
+    # 12-17: push(코드 머지) 실행도 전체가 아니라 이어 묻기만 — 그날 머지 push 실행 세 번(16:03·16:40·17:13)이 모두 전체 실행이라
+    # 13:30 이어 묻기로 줄인 '남은 번지'를 매번 처음부터 다시 205개로 되돌렸고, 건축HUB 호출도 세 번 더 썼다. 전체는 월요일 예약·force로만
+    push = env.get("GITHUB_EVENT_NAME") == "push"
     # 12-17: 공장 305곳의 번지를 월요일 아침 한 번(25분)에 다 묻지 못한다(12-17 전체 실행 '남은 205개 번지') — 월요일 13:30 칸은
     # 그날 아침 전체 실행을 이어 묻는다(아침 결과가 오늘 것이면). 아침 결과가 없으면(예약이 빠진 월요일) 전체 실행
     local = now.astimezone(KST)
-    if local.weekday() == 0 and (local.hour < 12 or not str(previous.get("generatedAt") or "").startswith(local.date().isoformat())):
+    if not push and local.weekday() == 0 and (local.hour < 12 or not str(previous.get("generatedAt") or "").startswith(local.date().isoformat())):
         return None     # 월요일 아침 칸은 늘 전체(새벽 push 실행이 있었어도)
     return {str(x.get("parcel")) for x in (previous.get("archFailed") or []) + (previous.get("archLeft") or []) if x.get("parcel")}
 
