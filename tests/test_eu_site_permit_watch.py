@@ -722,6 +722,20 @@ class HungaryTest(unittest.TestCase):
         self.assertTrue(next(x for x in doc3["notices"] if x["id"] == "huk:120000")["stale"])
         self.assertNotIn("huk:120000", [e["id"] for e in doc3["events"]])
 
+    def test_expansion_screening_is_a_12_13(self):
+        # 2024-07-25 문서고 67065: 공장 4단계 증설 사전 검토가 '환경 공고' B였다
+        x = {"title": "FE/KTF/10990/2024. Hankook Tire Magyarország Kft. rácalmási gumiabroncsgyár bővítése IV. ütem előzetes vizsgálati eljárás",
+             "summary": "FE/KTF/10990/2024. Hankook Tire Magyarország Kft. rácalmási gumiabroncsgyár bővítése IV. ütem előzetes vizsgálati eljárás a dokumentáció",
+             "category": "Hirdetmény - környezetvédelmi, Tájékoztatók"}
+        self.assertEqual(w.hu_kind(x), ("공장 증설 환경영향 사전 검토(선별) — 증설 계획 공개", "A"))
+        # 노동자 숙소 증설 선별은 B
+        y = {"title": "FE/KTF/10814-4/2024. iktsz., a Hankook Tire Magyarország Kft. Dunaújváros, Neumann János u. 3. szám alatti, 3324/21 hrsz.-ú munkásszállója III. ütemű bővítésének előzetes vizsgálata tárgyában indult közigazgatási hatósági eljárásban tájékoztatás.",
+             "summary": None, "category": "Hirdetmény - környezetvédelmi"}
+        self.assertEqual(w.hu_kind(y), ("노동자 숙소 증설 환경영향 사전 검토(선별)", "B"))
+        # 증설 낱말 없는 사전 검토는 그대로
+        z = {"title": "Hankook Tire Magyarország Kft. előzetes vizsgálat dokumentáció", "summary": "", "category": "Hirdetmény - környezetvédelmi"}
+        self.assertEqual(w.hu_kind(z), ("환경 공고", "B"))
+
     def test_failure_keeps_previous(self):
         prev = {**self.PREV, "huBaselineAt": "2026-12-01T07:00:00+09:00", "notices": [{"id": "huk:1", "company": "한국타이어", "country": "헝가리"}],
                 "events": [{"id": "huk:1", "detectedAt": "2026-12-01T07:00:00+09:00"}]}

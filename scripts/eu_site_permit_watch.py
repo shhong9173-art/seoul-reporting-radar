@@ -731,6 +731,11 @@ def hu_kind(x):
     if HU_ENV.search(t):
         if HU_INSPECT.search(x.get("title") or ""):   # 12-07 첫 실행: 'FE/KTF/11783-4/2026 … 2026.11.25-i helyszíni ellenőrzéséről készült jelentés'
             return "환경 현장 점검 보고(당국 점검)", "B"
+        # 12-13: 'rácalmási gumiabroncsgyár bővítése IV. ütem előzetes vizsgálati eljárás'(공장 4단계 증설 환경영향 선별)가 신청 낱말이 없어 '환경 공고' B로 묻혔다
+        if re.search(r"előzetes\s+vizsgálat", t, re.I) and HU_PHASE.search(t):
+            if re.search(r"munkásszáll", t, re.I):
+                return "노동자 숙소 증설 환경영향 사전 검토(선별)", "B"
+            return "공장 증설 환경영향 사전 검토(선별) — 증설 계획 공개", "A"
         if HU_DECISION.search(x.get("title") or "") and not HU_START.search(x.get("title") or ""):
             return "환경 허가 결정", "B"
         if HU_START.search(t):
@@ -1101,7 +1106,7 @@ RULES = [
     "번호를 직접 잇는다(한 실행에 마지막 번호 위로 3호까지). 사업 열쇠마다 신청인 칸(열쇠 뒤)에 출입처 멕시코 법인 이름이 있으면 새 신청 접수 A·결정 B, 사업 설명에만 나오면 C. "
     "첫 실행은 기준선(게재일 14일 안 호의 출입처 줄은 새 항목). 신청·결정은 허가·착공 확정이 아니다.",
     "헝가리 정부 기관 문서고(kormanyhivatalok.hu): 'Hankook'으로 거른 공고(GET 거르기 화면, 결과 쪽 모두) 중 출입처 법인 이름·공장 주소(Hankook tér)가 든 것 — "
-    "환경 허가 절차 시작(대기 배출·통합 환경 허가 등) A, 환경 결정·건축·용수 허가·증설 단계 건물 소방 설비 B, 그 밖의 소방·안내 C. 첫 실행은 기준선(게시 14일 안은 새 항목).",
+    "환경 허가 절차 시작(대기 배출·통합 환경 허가 등)·공장 증설 환경영향 사전 검토 A, 환경 결정·건축·용수 허가·증설 단계 건물 소방 설비 B, 그 밖의 소방·안내 C. 첫 실행은 기준선(게시 14일 안은 새 항목).",
 ]
 
 
