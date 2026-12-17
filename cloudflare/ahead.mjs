@@ -376,7 +376,8 @@ export function euProceedingLines(eu, todayIso, q = '', matches = () => true) {
     out.push(`- ${p.date} 개시 · ${p.typeKo} · ${p.product || p.title}${p.beat ? '' : ' (출입 업종 품목 아님)'}${p.korea ? '' : p.third ? ` · 다른 나라산(${(p.origins ?? []).join('·')}) — 한국산 조치 아님` : ' · 제목에 나라 없음(세이프가드)'} · ${stageKo(p)}`
       + `${(p.steps ?? []).length ? ` · 지난 단계 ${p.steps.map((s) => `${s.date} ${s.kind} ${s.number}`).join(' / ')}` : ''}`
       + `${next ? ` · 다음 시한 ${next.date} ${next.label}` : ''}`);
-    if ((p.schedule ?? []).length) out.push(`   개시 공고의 일정 문장: ${p.schedule.slice(0, 2).map((t) => `"${String(t).trim()}"`).join(' / ')}`);
+    // 12-12: 저장된 문장 끝의 다음 절 번호(' 9.')는 화면에서 뗀다 — 수집기도 이제 떼고 저장한다
+    if ((p.schedule ?? []).length) out.push(`   개시 공고의 일정 문장: ${p.schedule.slice(0, 2).map((t) => `"${String(t).trim().replace(/(?<=\.)\s+\d{1,2}\.$/, '')}"`).join(' / ')}`);
     else if (p.scheduleError) out.push(`   개시 공고 본문 못 읽음(${p.scheduleError.error}) — 일정 문장 미확인`);
     out.push(`   원문: ${p.url}`);
   }

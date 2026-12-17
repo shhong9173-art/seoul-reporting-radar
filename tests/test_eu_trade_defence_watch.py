@@ -529,6 +529,17 @@ class Proceedings(unittest.TestCase):
         self.assertEqual(w.schedule_quote("8. SCHEDULE OF THE INVESTIGATION  If the Commission determines that measures are necessary, no later than nine months from the date of initiation. Other."),
                          ["If the Commission determines that measures are necessary, no later than nine months from the date of initiation."])
 
+    def test_schedule_quote_drops_next_section_number_12_12(self):
+        # 운영 12-12: 하이브리드 승용차 세이프가드 '… shall not exceed 200 days. 9.', 합금철 재심 '… European Union . 7.'
+        got = w.schedule_quote("SCHEDULE OF THE INVESTIGATION If measures are necessary, no later than nine months from the date of initiation. "
+                               "The duration of such measures shall not exceed 200 days. 9. Processing of personal data")
+        self.assertEqual(got, ["If measures are necessary, no later than nine months from the date of initiation.",
+                               "The duration of such measures shall not exceed 200 days."])
+        got = w.schedule_quote("SCHEDULE OF THE REVIEW The Commission will normally conclude the review investigation within 6 months of the date of "
+                               "publication of this Notice in the Official Journal of the European Union . 7. Submission of information")
+        self.assertEqual(got, ["The Commission will normally conclude the review investigation within 6 months of the date of publication of this Notice "
+                               "in the Official Journal of the European Union ."])
+
 
 if __name__ == "__main__":
     unittest.main()
