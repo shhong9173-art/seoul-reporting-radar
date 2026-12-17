@@ -97,6 +97,24 @@ def get(name, token, *, get=None, sleep=None):
     raise StoreError(f"private store GET HTTP {r.status_code}{hint}")
 
 
+# 12-18: 연결 오류 낱말(예외 이름·requests/urllib 문구) — 감시마다 원천 상태(checks[].error)에 적는 꼴이 달라 글자로 본다
+NET_ERROR = re.compile(r"ConnectTimeout|ConnectionError|URLError|RemoteDisconnected|ConnectionReset|Connection reset|"
+                       r"Max retries exceeded|NameResolution|timed out|연결 끊김|접속 불가|접속 시간 초과")
+
+
+def network_outage(doc):
+    """원천(checks) 4곳 이상 중 3곳 이상·4분의 1 넘게 연결 오류(실패·일부)면 {'down','of','auto'} — 러너 쪽 접속 장애로 본다.
+    감시가 스스로 적은 networkOutage가 있으면 그대로. Cloudflare는 이 표시가 있는 저장본 가운데 정해 둔 워크플로만
+    20분~3시간 뒤 한 번 다시 요청한다(cloudflare/gh_runs.mjs RERUN_ON_OUTAGE). 12-18 아침 지자체 고시·공고·단독 심사 뒤 넓힘."""
+    if not isinstance(doc, dict) or doc.get("networkOutage") or not isinstance(doc.get("checks"), list):
+        return None
+    checks = [c for c in doc["checks"] if isinstance(c, dict)]
+    down = [c for c in checks if c.get("status") in ("failed", "partial") and NET_ERROR.search(str(c.get("error") or ""))]
+    if len(checks) >= 4 and len(down) >= 3 and len(down) * 4 > len(checks):
+        return {"down": len(down), "of": len(checks), "auto": True}
+    return None
+
+
 def put(name, doc, token, *, post=None, get=None, sleep=None):
     """HTTP status of the save (callers fail the run on anything but 200)."""
     if name not in FEEDS:
@@ -104,6 +122,10 @@ def put(name, doc, token, *, post=None, get=None, sleep=None):
     if post is None:
         import requests
         post = requests.post
+    outage = network_outage(doc)
+    if outage:
+        doc = {**doc, "networkOutage": outage}
+        print(f"::warning title=network-outage::{name} 원천 {outage['of']}곳 중 {outage['down']}곳 연결 오류 — 러너 쪽 접속 장애로 보고 저장본에 표시")
     body = json.dumps(doc, ensure_ascii=False).encode("utf-8")
     token_ok = None
     for attempt in range(len(DEPLOY_WAITS) + 1):

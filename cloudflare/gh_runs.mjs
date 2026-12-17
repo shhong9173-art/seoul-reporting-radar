@@ -34,7 +34,11 @@ const RERUN_MAX_MS = 3 * 3600000;
 // 끝난 지 20분~3시간 사이에 한 번 다시 요청한다(dispatch.mjs rerunFailed). 12-18 아침: 지자체 고시·공고 06:30 실행은 40곳 중 27곳
 // ConnectTimeout(1분 뒤 다시 읽기도 0곳), 단독 심사 07:10 실행은 DART 원문 9건 모두 URLError(20분 뒤 Auto Desk에선 DART 정상) —
 // 다음 칸이 16:20·15:10이라 아침 내내 '일부 실패'·'원문 요점 없음'이었다. 워크플로 → 저장 문서 이름(screen.mjs FEEDS).
-export const RERUN_ON_OUTAGE = { 'kr-local.yml': 'kr-local', 'scoop-screen.yml': 'scoop-screen' };
+// 12-18 넓힘: 원천이 여럿인 국내 공공 감시는 private_store.put이 원천 상태(checks)에서 연결 오류 비율로 표시를 붙인다
+// (4곳 이상 중 3곳 이상·4분의 1 넘게). 하루 한두 번 도는 감시만 — 다음 칸이 멀어서다.
+export const RERUN_ON_OUTAGE = { 'kr-local.yml': 'kr-local', 'scoop-screen.yml': 'scoop-screen', 'kr-labor.yml': 'kr-labor',
+  'kr-official.yml': 'kr-official', 'kr-energy.yml': 'kr-energy', 'ieps-permits.yml': 'ieps-permits', 'council-minutes.yml': 'council-minutes',
+  'assembly-minutes.yml': 'assembly-minutes', 'kr-workforce.yml': 'kr-workforce' };
 export function outageCandidates(workflows, nowMs) {
   const out = [];
   for (const [file, feed] of Object.entries(RERUN_ON_OUTAGE)) {

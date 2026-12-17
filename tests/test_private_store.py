@@ -241,5 +241,25 @@ class LateSchedule(unittest.TestCase):
             self.assertFalse(ps.midday_retry_done(None, noon, from_hour=11, env=env))
 
 
+class NetworkOutage(unittest.TestCase):
+    def test_runner_side_outage_is_marked_on_save_12_18(self):
+        # 12-18 06:30 지자체 고시·공고(40곳 중 27곳 ConnectTimeout)처럼 원천 여럿이 한꺼번에 연결 오류면 저장본에 표시
+        net = lambda i: {"source": f"s{i}", "status": "failed", "error": "HTTPSConnectionPool(host='x', port=443): Max retries exceeded"}  # noqa: E731
+        ok = lambda i: {"source": f"o{i}", "status": "ok"}  # noqa: E731
+        doc = {"checks": [net(i) for i in range(4)] + [ok(i) for i in range(8)]}
+        self.assertEqual(ps.network_outage(doc), {"down": 4, "of": 12, "auto": True})
+        self.assertIsNone(ps.network_outage({"checks": [net(i) for i in range(3)] + [ok(i) for i in range(9)]}))   # 4분의 1을 넘어야
+        self.assertIsNone(ps.network_outage({"checks": [net(i) for i in range(3)]}))                               # 원천 4곳 이상만
+        self.assertIsNone(ps.network_outage({"checks": [{"status": "failed", "error": "HTTP 500"}] * 5}))          # 서버 오류는 아님
+        self.assertEqual(ps.network_outage({"checks": [{"status": "partial", "error": "원천 서버 연결 끊김(ConnectTimeout:)"}] * 3
+                                            + [ok(1)]})["down"], 3)
+        self.assertIsNone(ps.network_outage({**doc, "networkOutage": {"down": 1, "of": 2}}))                       # 감시가 적은 것이 먼저
+        self.assertIsNone(ps.network_outage({"items": []}))
+        sent = {}
+        ps.put("kr-labor", doc, "t", post=lambda u, data, headers, timeout: sent.update(body=data) or R(200))
+        self.assertIn(b'"networkOutage": {"down": 4, "of": 12, "auto": true}', sent["body"])
+        self.assertNotIn("networkOutage", doc)                                                                    # 넘긴 문서는 그대로
+
+
 if __name__ == "__main__":
     unittest.main()
