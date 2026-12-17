@@ -477,7 +477,10 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
     const tag = newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : '';
     const how = x.matchedBy && x.matchedBy !== '신청인' ? `(${x.matchedBy})` : '';
     if (x.country === '헝가리') {
-      out.push(`- ${tag}${x.posted ?? '게시일 미기재'} · ${x.tier} · ${x.company} · 헝가리 · ${x.kindKo ?? '공고'} · 「${String(x.title ?? '').slice(0, 300)}」`);
+      // 12-13: 감시 대상은 라찰마시 공장인데 같은 법인의 두너우이바로시 사업장(노동자 숙소, Neumann János u. 3.) 대기 허가도 같은 등급으로 섞였다 — 주소에 라찰마시가 없으면 사업장 도시를 붙인다
+      const huText = `${x.title ?? ''} ${x.summary ?? ''}`;
+      const huTown = /rácalmás/i.test(huText) ? null : huText.match(/(?:\b\d{4}\s+)?([A-ZÁÉÍÓÖŐÚÜŰ][a-záéíóöőúüű]+),\s+[^,]{2,40}?\s(?:u\.|utca|tér|út)(?=[\s,.]|$)/)?.[1];
+      out.push(`- ${tag}${x.posted ?? '게시일 미기재'} · ${x.tier} · ${x.company} · 헝가리 · ${x.kindKo ?? '공고'}${huTown ? ` · 사업장 ${huTown}(라찰마시 공장 밖 — 주소 원문 확인)` : ''} · 「${String(x.title ?? '').slice(0, 300)}」`);
       const facts = [x.summary && x.summary !== x.title && `안내 「${String(x.summary).slice(0, 300)}」`, x.category && `분류 ${x.category}`, x.source && `기관 ${x.source}`].filter(Boolean);
       if (facts.length) out.push(`   ${facts.join(' · ')}`);
       if (x.gloss) out.push(`   낱말 풀이(번역 아님): ${x.gloss}`);

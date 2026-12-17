@@ -1823,6 +1823,19 @@ test('trade_remedies and radar_today drop rows re-caught only because the list r
   assert.doesNotMatch(today.text.split('[C · ')[0], /Isopropyl/);
 });
 
+test('partner_filings EIA 헝가리: 주소에 라찰마시가 없는 같은 법인 공고(두너우이바로시 사업장)는 사업장 도시를 붙인다', async () => {
+  const { euSiteSection } = await import('../cloudflare/overseas.mjs');
+  const base = { country: '헝가리', company: '한국타이어', tier: 'A', kindKo: '환경 허가 절차 시작(대기 배출·통합 환경 허가 등)', posted: '2026-06-30' };
+  const doc = { generatedAt: '2026-12-12T20:35:00+09:00', checks: [], events: [], notices: [
+    { ...base, id: 'huk:182686', title: 'FE/KTF/8223/2026. ügysz., a Hankook Tire Magyarország Kft. kérelmére Dunaújváros, Neumann János u. 3. szám alatti tph-en lévő helyhez kötött légszennyező pontforrások levegőtisztaság-védelmi működtetési engedélye / tájékoztatás.' },
+    { ...base, id: 'huk:179751', posted: '2026-06-11', title: 'FE/KTF/7638/2026. ügysz., a Hankook Tire Magyarország Gyártó Kft. kérelmére a Rácalmás, Hankook tér 1., 053/9 hrsz-ú tph-en tervezett helyhez kötött légszennyező pontforrások levegőtisztaság-védelmi létesítési engedélye / tájékoztatás.' },
+    { ...base, id: 'huk:999', posted: '2026-05-01', title: 'FE/KTF/1/2026. Hankook Tire Magyarország Kft. kérelme', summary: 'tájékoztatás' }] };
+  const p = euSiteSection(doc, '', 20).join('\n');
+  assert.match(p, /2026-06-30 · A · 한국타이어 · 헝가리 · 환경 허가 절차 시작\(대기 배출·통합 환경 허가 등\) · 사업장 Dunaújváros\(라찰마시 공장 밖 — 주소 원문 확인\) · 「FE\/KTF\/8223/);
+  assert.doesNotMatch(p, /2026-06-11[^\n]*사업장 /);
+  assert.doesNotMatch(p, /2026-05-01[^\n]*사업장 /);
+});
+
 test('호주 TRN 옛 공지 재감지(11-23): 줄 끝 공지 날짜가 감지보다 30일 넘게 앞이면 C로 내리고 날짜를 적는다 — 최근 공지는 B 그대로', async () => {
   const env = PRIVATE().env;
   const at = new Date(Date.now() - 3600000);
