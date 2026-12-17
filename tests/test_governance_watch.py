@@ -148,6 +148,18 @@ class Governance(unittest.TestCase):
         self.assertEqual(by["20261002000013"]["tags"], [])
         self.assertFalse(by["20261002000013"]["routine"])  # controlling-group move stays visible
 
+    def test_special_relation_dissolved_is_a_control_reason_12_12(self):
+        rows = [
+            {"rcept_no": "20261130001504", "rcept_dt": "2026-10-20", "repror": "현대모비스", "report_tp": "일반",
+             "stkrt": "30.86", "stkrt_irds": "0.19", "report_resn": "특별관계 해소"},
+            {"rcept_no": "20261202000150", "rcept_dt": "2026-10-20", "repror": "기아", "report_tp": "일반",
+             "stkrt": "33.03", "stkrt_irds": "0.33", "report_resn": "특별관계자 변동"},
+        ]
+        r = self.build({("majorstock.json", "00145880"): {"status": "000", "list": rows}})
+        by = {x["receiptNo"]: x for x in r["items"]}
+        self.assertEqual(by["20261130001504"]["tags"], ["[사유: 특별관계]"])
+        self.assertEqual(by["20261202000150"]["tags"], ["[사유: 특별관계자]"])   # 원래 꼴 그대로
+
     def test_first_report_is_not_a_full_change(self):
         # 11-19 운영: 국민연금공단 현대제철 '10%이상주주' 첫 보고 — 증감 칸 10.00%p = 보유 10.00% → '[지분율 +10.00%p]'가 아니라 첫 보고
         rows = [{"rcept_no": "20261119000277", "rcept_dt": "2026-11-19", "repror": "국민연금공단", "isu_exctv_rgist_at": "-",
