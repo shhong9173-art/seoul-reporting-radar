@@ -823,7 +823,6 @@ class HqSitemapFailures(unittest.TestCase):
         self.assertEqual((doc["pages"][0]["status"], doc["pages"][0]["error"]), ("failed", "robots.txt가 사이트맵을 막음 — 읽지 않음"))
 
 
-
 SITE = {"id": "plant-site", "company": "현대차", "label": "가상 체코 공장 경영진", "url": "https://ex.example.com/about/leadership/", "pair": "plant-cz-register"}
 CZ_ONLY = [REG_PAGES[0]]
 
