@@ -23,6 +23,7 @@ import email.utils
 import gzip
 import hashlib
 import os
+import html as html_lib
 import re
 import sys
 import time
@@ -648,6 +649,9 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
     # 12-17: 'mode:robots' — robots.txt만 보고 주소 자체는 부르지 않는다(감시 원천 여러 곳의 robots 판단만 한꺼번에 점검)
     robots_only = any(u.strip() == "mode:robots" for u in urls)
     zip_mode = any(u.strip() == "mode:zip-header" for u in urls)
+    # 12-18: 'mode:tables' — 공개 통계 화면(독일 KBA·영국 SMMT 월간 신차 등록)의 표 머리·표지 낱말이 든 줄과 표지 낱말이 든 고리 주소를 찍는다
+    # (브랜드별 공개 수치라 사람 이름이 없다. 새 감시를 만들기 전에 표 꼴·자료 주소를 본다)
+    tables_mode = any(u.strip() == "mode:tables" for u in urls)
     urls = [u for u in urls if not u.strip().startswith(("marker:", "ua:", "mode:"))]
     for url in urls:
         url = url.strip()
@@ -680,6 +684,9 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
             out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} 화면 꼴 — {html_shape(r.text or '')}")
             out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} 고리 꼴 — {link_shapes(r.text or '')[:1800]}")
         # 12-17: JSON·XML·글 응답도 표지 수를 센다(폴란드 KRS 일별 변경 목록에 감시 법인 번호가 있는지 등)
+        if tables_mode and "html" in ctype:
+            for line in table_lines(r.text or "", markers):
+                out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} {line}")
         if markers and any(k in ctype for k in ("html", "json", "xml", "text")):
             out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} 표지 수 — "
                 + " · ".join(f"{m[:40]}:{(r.text or '').count(m)}" for m in markers[:12]))
@@ -693,6 +700,38 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
                 out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} JSON 꼴 — "
                     + " · ".join(f"{k}:{v}" for k, v in list(t.items())[:30])[:1500])
     return 0
+
+
+def _cells(row_html):
+    cells = re.findall(r"<t[hd]\b[^>]*>(.*?)</t[hd]>", row_html, re.I | re.S)
+    return [re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", c))).strip()[:40] for c in cells]
+
+
+def table_lines(html, markers, *, max_tables=12, max_rows=6, max_links=25):
+    """표마다: 몇 번째 표·줄 수·머리 칸(첫 줄)·표지 낱말이 든 줄(칸 글자, 칸마다 40자까지). 그리고 표지 낱말이 든 고리 주소(질의 뺌).
+    공개 통계 표(브랜드별 등록 대수) 꼴을 보려는 것 — 사람 이름이 든 화면에는 쓰지 않는다."""
+    out = []
+    tables = re.findall(r"<table\b.*?</table>", html, re.I | re.S)
+    for i, t in enumerate(tables[:max_tables], 1):
+        rows = re.findall(r"<tr\b.*?</tr>", t, re.I | re.S)
+        head = _cells(rows[0]) if rows else []
+        cap = re.search(r"<caption\b[^>]*>(.*?)</caption>", t, re.I | re.S)
+        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", cap.group(1))).strip()[:60] if cap else ""
+        hits = [r for r in rows[1:] if any(m and m in re.sub(r"<[^>]+>", " ", r) for m in markers)][:max_rows]
+        out.append(f"표 {i}/{len(tables)} · 줄 {len(rows)}"
+                   + (f" · 제목 {title}" if title else "")
+                   + f" · 머리 {' | '.join(head)[:240]}"
+                   + "".join(f" · 줄[{' | '.join(_cells(r))[:240]}]" for r in hits))
+    links = []
+    for href, text in re.findall(r'<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', html, re.I | re.S):
+        label = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text)).strip()
+        if any(m and (m in href or m in label) for m in markers):
+            clean = re.sub(r"\?.*$", "", href)
+            if clean not in [x[0] for x in links]:
+                links.append((clean, label[:60]))
+    if links:
+        out.append("표지 고리 " + " · ".join(f"{h[:140]} ({t})" for h, t in links[:max_links]))
+    return out
 
 
 def html_shape(html):

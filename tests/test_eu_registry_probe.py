@@ -315,6 +315,29 @@ class SitemapProbe(unittest.TestCase):
         self.assertNotIn("VIRTUAL CORP", blob)                                            # 값은 안 찍는다
         self.assertIn("ZIP 안 readme.pdf", blob)
 
+    def test_tables_mode_prints_table_heads_marker_rows_and_links_12_18(self):
+        # 12-18: 영국 SMMT·독일 KBA 월간 신차 등록 화면의 브랜드 표 꼴과 자료 주소를 새 감시 전에 본다(공개 브랜드 수치)
+        page = ("<html><table><caption> Top ten   marques </caption><tr><th>Marque</th><th>Nov-26</th><th>% change</th></tr>"
+                "<tr><td>Ford</td><td>10,000</td><td>-2.0%</td></tr><tr><td>Kia</td><td>7,123</td><td>+5.1%</td></tr></table>"
+                "<table><tr><th>Fuel</th><th>Nov-26</th></tr><tr><td>BEV</td><td>54,711</td></tr></table>"
+                '<a href="/wp-content/uploads/2026/12/Nov-26-by-brand.xlsx?ver=2">Brand <b>xlsx</b></a>'
+                '<a href="/news/">News</a></html>')
+        lines = []
+
+        def get(url, headers=None, timeout=None):
+            return R(404) if url.endswith("/robots.txt") else R(200, text=page, headers={"Content-Type": "text/html"})
+        p.url_check(["mode:tables", "marker:Kia", "marker:.xlsx", "https://stats.example/vehicle-data/car-registrations/"],
+                    get=get, out=lines.append, sleep=lambda s: None)
+        blob = "\n".join(lines)
+        self.assertIn("표 1/2 · 줄 3 · 제목 Top ten marques · 머리 Marque | Nov-26 | % change · 줄[Kia | 7,123 | +5.1%]", blob)
+        self.assertIn("표 2/2 · 줄 2 · 머리 Fuel | Nov-26", blob)
+        self.assertIn("표지 고리 /wp-content/uploads/2026/12/Nov-26-by-brand.xlsx (Brand xlsx)", blob)
+        self.assertNotIn("ver=2", blob)
+        # mode:tables가 없으면 표 줄을 안 찍는다(지금과 같음)
+        lines.clear()
+        p.url_check(["marker:Kia", "https://stats.example/vehicle-data/car-registrations/"], get=get, out=lines.append, sleep=lambda s: None)
+        self.assertFalse(any("표 1/2" in x for x in lines))
+
     def test_robots_only_mode_does_not_call_the_urls_12_17(self):
         calls, lines = [], []
 
