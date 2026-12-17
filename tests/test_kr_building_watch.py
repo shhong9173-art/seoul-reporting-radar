@@ -352,7 +352,8 @@ class Building(unittest.TestCase):
         self.assertTrue(next(x for x in second["permits"] if x["id"] == "bld:P2")["isNew"])
         t2 = iter([0] * 4 + [b.TOTAL_BUDGET_S + 1] * 20)
         arch_cut = go([("K", "good")], FACS, now=NOW, previous=None, get=fake({}), sleep=lambda s: None, clock=lambda: next(t2))
-        self.assertIn("남은", arch_cut["checks"][1]["error"])
+        self.assertEqual((arch_cut["checks"][1]["pending"], arch_cut["checks"][1]["pendingWhat"]), (1, "번지"))   # 12-17: 시간 한도만이면 실패 아닌 대기
+        self.assertNotIn("error", arch_cut["checks"][1])
         self.assertEqual(arch_cut["status"], "partial")
 
     def test_time_limit_rotates_to_least_recently_queried_parcels_12_07(self):
@@ -362,7 +363,7 @@ class Building(unittest.TestCase):
         g1 = fake({"0001": [permit("P1")], "0196": [permit("P9")]})
         first = go([("K", "good")], FACS, now=NOW, previous=None, get=g1, clock=one_query_clock(g1))
         self.assertEqual([p["bun"] for u, p in g1.calls if u == b.ARCH], ["0196"])          # 이 규칙 첫 실행은 목록 거꾸로(늘 남던 뒤쪽 — 현대차 아산)
-        self.assertIn("남은 1개 번지", first["checks"][1]["error"])
+        self.assertEqual(first["checks"][1]["pending"], 1)
         g2 = fake({"0001": [permit("P1")], "0196": [permit("P9")]})
         second = go([("K", "good")], FACS, now=NOW + dt.timedelta(days=1), previous=first, get=g2, clock=one_query_clock(g2))
         self.assertEqual([p["bun"] for u, p in g2.calls if u == b.ARCH], ["0001"])          # 다음 실행은 남았던 번지(KG스틸 당진)부터
@@ -397,6 +398,22 @@ class Building(unittest.TestCase):
         again = go([("K", "good")], b.usable_factories({"factories": [dict(f, stale=True) for f in FACS]}), now=NOW + dt.timedelta(days=1),
                    previous=first, get=fake({"0001": [permit("P1")]}), sleep=lambda s: None)
         self.assertFalse([x for x in again["permits"] if x.get("orphan")])          # 다시 못 확인한 공장의 허가는 숨기지 않는다
+
+    def test_time_limit_with_failures_is_still_a_failure(self):
+        def one_query_clock(get):
+            return lambda: b.TOTAL_BUDGET_S + 1 if sum(1 for u, _ in get.calls if u == b.ARCH) >= 3 else 0
+        g = fake({"0001": [permit("P1")]})
+
+        def flaky(url, params=None, headers=None, timeout=None):
+            if url == b.ARCH and params["bun"] == "0196":
+                g.calls.append((url, params))
+                return Resp("<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>22</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>")
+            return g(url, params=params, headers=headers, timeout=timeout)
+        flaky.calls = g.calls
+        doc = go([("K", "good")], FACS, now=NOW, previous=None, get=flaky, sleep=lambda s: None, clock=one_query_clock(g))
+        arch = doc["checks"][1]
+        self.assertIn("번지 조회 실패", arch["error"])
+        self.assertNotIn("pending", arch)
 
     def test_refused_key_is_unset_and_next_key_is_tried(self):
         get = fake({"0001": [permit("P1")]})

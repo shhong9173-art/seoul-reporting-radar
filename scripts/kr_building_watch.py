@@ -647,9 +647,13 @@ def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, cloc
         checks.append({"source": "건축인허가", "status": "unset", "error": f"활용신청 필요({DATASETS['arch']})"})
     else:
         kinds = ", ".join(f"{k} {n}" for k, n in sorted(errs.items(), key=lambda kv: -kv[1])[:3])
-        err = "; ".join(e for e in (f"{fail}개 번지 조회 실패({kinds})" if fail else "", f"시간 한도 — 남은 {arch_left}개 번지 미조회" if arch_left else "") if e)
-        checks.append({"source": "건축인허가", "status": "ok" if not err else "partial", "returned": queried, **({"error": err} if err else {}),
-                       **({"retriedAt": stamp, "retried": len(only)} if only is not None else {})})
+        err = "; ".join(e for e in (f"{fail}개 번지 조회 실패({kinds})" if fail else "", f"시간 한도 — 남은 {arch_left}개 번지 미조회" if arch_left and fail else "") if e)
+        # 12-17: 시간 한도로 남은 번지만 있으면 실패가 아니라 '대기'(다음 실행이 오래 안 물은 번지부터 이어 묻는다 — #1943) — 수집 상태에서
+        # '연속 실패'로 세지 않고 '번지 대기 n곳(아직 안 읽음, 0건 아님)'으로 적는다. 조회 실패가 섞이면 지금처럼 실패
+        wait = {"pending": arch_left, "pendingWhat": "번지", "pendingUnit": "곳",
+                "pendingWhy": "시간 한도 — 다음 실행(화~금 13:30 재시도·월 07:50 전체)이 오래 안 물은 번지부터 이어 물음"} if arch_left and not fail else {}
+        checks.append({"source": "건축인허가", "status": "ok" if not err and not wait else "partial", "returned": queried, **({"error": err} if err else {}),
+                       **wait, **({"retriedAt": stamp, "retried": len(only)} if only is not None else {})})
     current = {f["id"] for f in factories}
     for pid, x in out.items():
         if pid in old and x is old[pid]:
@@ -706,6 +710,7 @@ def main():
     new = [x for x in doc["permits"] if x.get("isNew")]
     print(f"::notice title=kr-building::상태 {doc['status']} · 공장 {doc.get('plants')} · 번지 확인 {doc.get('parcelsResolved')} · "
           + " · ".join(f"{c['source']} {c['status']}{('(' + c['error'] + ')') if c.get('error') else ''}"
+                       + (f"(시간 한도 — {c['pendingWhat']} 대기 {c['pending']}{c['pendingUnit']})" if c.get("pending") and c.get("pendingWhat") else "")
                        + (f" 이번 {c['returned']}·실패 {c['failed']}" if "failed" in c else "")
                        + (f" {c['errors']}" if c.get("errors") else "") for c in doc["checks"])
           + f" · 다른 필지(같은 본번) {sum(1 for x in doc['permits'] if x.get('sameLot') is False)}"

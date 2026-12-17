@@ -2559,7 +2559,7 @@ async function buildingSection(ctx, q, days, limit) {
   const runNote = await runFailNote(ctx, 'kr-building.yml', doc.generatedAt);
   const out = [`\n[공장 부지 건축허가 · 출입처 공장 ${doc.plants ?? '?'}곳 중 번지 확인 ${resolvedPlants(doc)}곳 · 허가일 최근 ${days}일] ${rows.length}건${freshCount ? `(이번에 새로 잡힘 ${freshCount})` : ''}${all.length - rows.length ? ` · 참고(C: 소규모·가설·이웃 건물) ${all.length - rows.length}건` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
     ...(runNote ? [runNote] : []),
-    `원천: ${checks.map((c) => `${c.source} ${c.status}${c.error ? `(${c.error})` : ''}`).join(' · ')}`,
+    `원천: ${checks.map((c) => `${c.source} ${c.status}${c.error ? `(${c.error})` : ''}${c.pending && c.pendingWhat ? `(${c.pendingWhat} 대기 ${c.pending}${c.pendingUnit ?? '건'} — ${c.pendingWhy ?? '다음 실행'})` : ''}`).join(' · ')}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   // Coverage gaps: plants whose lot is unknown and lots whose query failed have unknown permits, not none.
   const gap = (label, list, fmt) => {

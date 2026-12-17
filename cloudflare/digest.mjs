@@ -2854,7 +2854,8 @@ function health(ctx, docs) {
     if (unset.length) issues.push(`미설정 ${unset.map((c) => `${c.source}(${c.error ?? '열쇠 없음'})`).join(', ')}`);
     // 11-30: 대기 이유가 읽기 한도가 아닌 곳(타사 공시 원문 — DART가 아직 파일을 안 줌)은 그 이유(pendingWhy)를 적는다
     const waitAt = issues.length;
-    if (waiting.length) issues.push(waiting.map((c) => `${c.source}${/(?:원문|본문)$/.test(String(c.source ?? '')) ? '' : ' 원문'} 대기 ${c.pending}건(${c.pendingWhy ?? '실행당 읽기 한도, 다음 실행에서 읽음'})`).join(', '));
+    // 12-17: 건축허가는 시간 한도로 남은 번지(pendingWhat '번지', pendingUnit '곳')를 대기로 적는다 — '원문 대기 n건'이 아니다
+    if (waiting.length) issues.push(waiting.map((c) => `${c.source}${c.pendingWhat ? ` ${c.pendingWhat}` : /(?:원문|본문)$/.test(String(c.source ?? '')) ? '' : ' 원문'} 대기 ${c.pending}${c.pendingUnit ?? '건'}(${c.pendingWhy ?? '실행당 읽기 한도, 다음 실행에서 읽음'})`).join(', '));
     if (paused.length) issues.push(`대기 ${paused.length}곳(${[...new Set(paused.map((c) => waitReason(c.reason)))].join(', ')})`);
     // 조용한 0건(screen.mjs returnedWatch): 감시는 '정상'인데 원천이 두 번 연달아 0줄·급감 — 사이트 형식이 바뀌었을 수 있다
     const silentAll = Array.isArray(d._returnedWatch?.silent) ? d._returnedWatch.silent : [];
