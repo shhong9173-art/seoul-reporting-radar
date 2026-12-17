@@ -731,6 +731,8 @@ REGISTRY_RETRY_PAUSE = 10.0
 # 시간 초과도 다시 묻지 않는다(한 번에 60초 — 등기가 종일 멈춘 날 작업 시간 10분을 넘긴다). 곧바로 끝나는 5xx·연결 끊김만
 REGISTRY_LATER_WAIT = 30.0
 BLANK_LINES = 10                 # 12-17: 이보다 글 줄이 적으면 '거의 빈 화면'(끝에 한 번 더 — 늘 읽히던 페이지만)
+BLANK_HINTS = ("captcha", "verify", "just a moment", "checking your browser", "enable javascript", "access denied", "attention required",
+               "cloudflare", "litespeed", "maintenance", "service unavailable", "__next", "id=\"root\"", "id=\"app\"")
 REGISTRY_LATER_MAX = 6
 REGISTRY_TRANSIENT = re.compile(r"HTTP 5\d\d|ConnectionError|SSLError|RemoteDisconnected|ChunkedEncodingError")
 # 한 실행에서 다시 묻는 횟수 상한 — 등기 전체가 멈춘 날 법인 11곳마다 기다리면 작업 시간 10분(평소 3~6분)을 넘는다
@@ -1467,6 +1469,11 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             stop = stop_words(p)
             people, terms, dated, diag = entries(res["html"], stop, detail=True)
             ended = {}
+            if not people:
+                # 12-17: Sun Metals 경영진 화면이 두 실행 연달아 '줄 2'(탐침·시험 실행은 줄 105 — 일시 응답) — 무엇이 왔는지 건수·표지만 남긴다(글·이름 없음)
+                html_low = res["html"][:200000].lower()
+                diag = {**diag, "bytes": len(res["html"]),
+                        "hint": [k for k in BLANK_HINTS if k in html_low][:4]}
         rec.update(found=len(people), top=sum(1 for t in people.values() if is_top(t)), diag=diag, fp=fingerprint(people))
         # 12-17: 늘 읽히던 화면이 한 번 거의 빈 채(글 줄 BLANK_LINES 미만)로 왔다(16:45 Sun Metals 경영진 '줄 2' — 앞 6번은 줄 105) —
         # 일시 장애·확인 화면일 수 있어 끝에 한 번 더 본다(등기 일시 오류와 같은 줄, 많아야 REGISTRY_LATER_MAX곳)
@@ -1573,7 +1580,9 @@ def page_line(p):
                + (f" · 마지막 등기 기록 {d.get('lastEntry')}번 {d.get('lastEntryDate')} · API 기준일 {d.get('asOf')}" if d.get("lastEntry") else "")
                if d.get("registry") else
                f" · 줄 {d.get('lines')}·이름꼴 {d.get('names')}·직함꼴 {d.get('titles')}·앞뒤 {d.get('forward')}/{d.get('reverse')}"
-               f"·한줄 {d.get('inline')}·문장 {d.get('bio')}·{d.get('primary')}·날짜 {d.get('dated')}" if d else "")
+               f"·한줄 {d.get('inline')}·문장 {d.get('bio')}·{d.get('primary')}·날짜 {d.get('dated')}"
+               + (f" · 응답 {d['bytes']}바이트{' · 표지 ' + '/'.join(d['hint']) if d.get('hint') else ''}" if d.get("bytes") is not None else "")
+               if d else "")
             + (f" · 기준 {b.get('source')} {b.get('date') or ''} {b.get('count', 0)}명{' — ' + b['note'] if b.get('note') else ''}" if b else "")
             + (f" · {p['rebaseline']}" if p.get("rebaseline") else "")
             + (" · 끝에 다시 물어 읽음" if p.get("laterRetry") else ""))
