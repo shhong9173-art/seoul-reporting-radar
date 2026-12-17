@@ -404,6 +404,8 @@ class SameStory(unittest.TestCase):
         self.assertEqual(strip_publisher("[단독] 현대차, 린번 엔진 - 이비엔(EBN)뉴스센터 - www.ebn.co.kr"),"[단독] 현대차, 린번 엔진")
         self.assertEqual(strip_publisher("[단독] 현대차 GBC - 경제 | 기사 - 더팩트"),"[단독] 현대차 GBC")
         self.assertEqual(strip_publisher("[단독] 포스코 - 현대제철 합작 - 매일경제"),"[단독] 포스코 - 현대제철 합작")   # 앞 꼬리가 매체 표기로 안 보이면 그대로
+        # 12-12: 매체 이름 대신 주소 꼬리(주소 속 '-')
+        self.assertEqual(strip_publisher("[단독] 기아, 에콰도르서 15개월 연속 판매 1위 - https://www.the-today.com/"),"[단독] 기아, 에콰도르서 15개월 연속 판매 1위")
         # 서로 다른 기사(같은 회사·같은 날)는 그대로
         c=self.row("c","[단독] 현대차 '집콕 근무' 사라진다","2026-11-19T17:47:00+09:00","mk.co.kr","현대차")
         d=self.row("d","[단독] 현대차, 채용 웹사이트서 ‘재택근무’ 항목삭제…집콕 원천차단 속도","2026-11-19T14:38:00+09:00","매일경제","현대차")
