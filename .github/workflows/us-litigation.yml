@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install "requests>=2.31,<3"
+      - run: python -m pip install "requests>=2.31,<3" "pypdf>=4,<6"
       - name: Test litigation parsing
         run: python -m unittest tests.test_us_litigation_watch tests.test_private_store -v
       - name: Watch US litigation (counts-only log)
