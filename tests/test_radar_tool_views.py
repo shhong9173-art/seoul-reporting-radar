@@ -487,6 +487,17 @@ class Views(unittest.TestCase):
         self.assertTrue(k["problem"])                       # 특허 3일 넘게 성공 없음
         self.assertEqual(k["status"], "waiting")
         self.assertIn("제공기관 대기 상표 2026-11-03T07:10부터", k["note"])
+        # 12-18: 묶음별 장부와 특허 한도 닿을 날(이 달 지금까지 속도) — NOW는 10-26
+        write(tmp.name, "digests/kipris_account_ledger_latest.json", {
+            "month": "2026-10", "counted": 605, "monthlyLimit": 900, "effectiveNextProbeAt": {},
+            "groupUsed": {"patent": 468, "trademark": 137}, "groupLimits": {"patent": 700, "trademark": 180, "diagnostic": 20},
+            "lastSuccessAt": {"patent": (NOW - timedelta(hours=2)).isoformat()}})
+        k = {r["source"]: r for r in v.build_health(Path(tmp.name), NOW)["items"]}["KIPRIS 특허·상표"]
+        self.assertIn("묶음별 특허 468/700 · 상표 137/180", k["note"])
+        self.assertNotIn("쯤 한도", k["note"])            # 10-26까지 468이면 하루 18회 — 달 안에 안 닿음
+        late = NOW.replace(day=16)
+        k = {r["source"]: r for r in v.build_health(Path(tmp.name), late)["items"]}["KIPRIS 특허·상표"]
+        self.assertIn("지금 속도면 특허 10-23쯤 한도", k["note"])   # 16일에 468 → 하루 29회 → 8일 뒤
 
     def test_health_lists_publisher_feeds_refused_repeatedly(self):
         # 12-13: 해외 매체 RSS 두 곳이 11-25부터 21회 연속 거절했는데 원천 상태는 '문제 0곳'이었다
