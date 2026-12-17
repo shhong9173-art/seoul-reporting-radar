@@ -216,6 +216,43 @@ class Watch(unittest.TestCase):
         self.assertNotIn(60.0, waits)                                         # 30초 차례에서 회복했으면 60초 차례는 없다
         self.assertEqual((comp(d, "현대차")["status"], d["counts"]["recovered"], d["status"]), ("ok", 1, "ok"))
 
+    def test_time_budget_stops_calls_and_rounds_12_17(self):
+        # 12-17 오후: 응답 없는 시간 초과가 이어져 작업 상한 15분에 걸려 취소(저장 없음) — 실행 시간 상한을 둔다
+        api = Api()
+        timeouts = []
+        orig = api.get
+
+        def get(url, params=None, timeout=None):
+            if params and "serviceKey" in params:
+                timeouts.append(timeout)
+            return orig(url, params, timeout)
+        t = [0.0]
+
+        def clock():
+            t[0] += 300.0       # 부를 때마다 300초 흐른 셈 — 둘째 회사부터 9분 상한을 넘긴다
+            return t[0]
+        d = w.run(at(1), None, ENV, get=get, sleep=lambda s: None, direct=DIRECT, codes=CODES, fetch_registry=lambda key: registry_zip(), clock=clock)
+        self.assertEqual(set(timeouts), {w.CALL_TIMEOUT})                    # 한 번에 12초까지만
+        over = [c for c in d["companies"] if c.get("status") == "시간 상한 — 다음 실행"]
+        self.assertTrue(over)
+        self.assertEqual(d["counts"]["overBudget"], len(over))
+        self.assertEqual(d["status"], "partial")
+        self.assertIn("시간 상한으로 못 부른 곳", w.log_line(d))
+        # 다시 묻기 차례는 상한을 넘기면 시작하지 않는다
+        api2 = Api()
+        api2.error = "ConnectionError"
+        api2.timeouts["2228122222"] = 2
+        waits = []
+        old_budget = w.ROUND_BUDGET
+        w.ROUND_BUDGET = 0                  # 회사 조회는 다 했는데 다시 묻기를 시작하면 상한을 넘는 경우
+        try:
+            d2 = w.run(at(2), None, ENV, get=api2.get, sleep=waits.append, direct=DIRECT, codes=CODES, fetch_registry=lambda key: registry_zip(),
+                       clock=lambda: 0.0)
+        finally:
+            w.ROUND_BUDGET = old_budget
+        self.assertNotIn(w.SECOND_WAIT, waits)
+        self.assertEqual(comp(d2, "현대차")["status"], "ConnectionError")
+
     def test_ssl_error_and_server_busy_also_retry_once(self):
         api = Api()
         api.error = "SSLError"

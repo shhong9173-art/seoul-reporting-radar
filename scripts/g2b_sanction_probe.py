@@ -67,10 +67,10 @@ def items_of(body):
     return [x for x in (items or []) if isinstance(x, dict)]
 
 
-def call(key, bizno, *, get):
+def call(key, bizno, *, get, timeout=TIMEOUT):
     """(상태, 줄 목록). 상태: 'ok' · 'code NN' · 'HTTP NNN' · 'nonjson' · 예외 이름."""
     try:
-        r = get(API, params={"serviceKey": key, "type": "json", "numOfRows": 100, "pageNo": 1, "inqryDiv": 1, "bizno": bizno}, timeout=TIMEOUT)
+        r = get(API, params={"serviceKey": key, "type": "json", "numOfRows": 100, "pageNo": 1, "inqryDiv": 1, "bizno": bizno}, timeout=timeout)
     except Exception as e:  # noqa: BLE001 — class name only
         return type(e).__name__, []
     text = r.text or ""
