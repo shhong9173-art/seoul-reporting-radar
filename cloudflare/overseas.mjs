@@ -1581,7 +1581,11 @@ export async function tradeRemedies(ctx, args) {
     if (!ev.length) out.push('이 기간 감지된 새 공고 줄·새 소진 없음(열리지 않은 목록은 미확인).');
   }
   out.push('\n다음: 원문은 source_document로 연다(미국 관보·EU·무역위 상세; EDIS 첨부 PDF는 토큰이 필요해 EDIS 누리집에서 문서 번호로) → 대상 품목·업체·세율·소진일·회의 안건 확인 → news_check로 보도 대조 → 회사·협회 확인.');
-  return textResult(out.join('\n'));
+  // 12-13: section=jp(일본 재무성)에도 EU 쿼터·미국 고시·무역위·무역협회 규칙 8줄이 붙었다 — 구역을 고르면 그 구역 규칙과 공통 규칙만
+  const ruleWords = { quota: /쿼터|한국 전용/, us: /미국 고시/, ktc: /무역위원회|무역위 회의/, kita: /무역협회/ };
+  const docRules = new Set((doc.rules ?? []).map((r) => `규칙: ${r}`));
+  const keep = (l) => !section || !docRules.has(l) || ruleWords[section]?.test(l) || !Object.values(ruleWords).some((w) => w.test(l));
+  return textResult(out.filter(keep).join('\n'));
 }
 
 // Change events carry only the changed fields; name·address come from the stored factory row (운영 10-28: 'KG스틸 고용

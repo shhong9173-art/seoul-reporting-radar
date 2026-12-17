@@ -3100,6 +3100,20 @@ test('radar_today 글자 예산: 넘치는 항목은 한 줄로 줄여 끝까지
   assert.match(r2.split('[C · ')[1], /\n- [^\n]* · id stk:exceed:포스코:/);                                  // C는 남은 자리에 한 줄로
 });
 
+test('trade_remedies section=jp: EU quota, US, KTC and KITA rules stay in their own sections (12-13)', async () => {
+  const env = PRIVATE().env;
+  const doc = { schema: 'trade_remedy/v1', generatedAt: '2026-12-12T09:30:00+09:00', quotas: [], notices: [], events: [], checks: [{ source: 'EU TARIC', status: 'ok' }],
+    rules: ['쿼터 수치는 EU TARIC 집계다.', "'한국 전용'은 원산지가 한국만인 쿼터다.", '미국 고시에 업체명이 나와도 세율은 원문 표에서 확인한다.',
+      '무역위원회 누리집에는 신청인 이름이 대개 없다.', '무역위 회의 안건은 회의 전 공개 개요다.', '무역협회 수입규제DB는 2차 자료다.', '조회 실패는 0건이 아니라 미확인.'] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const rules = async (args) => ((await call('trade_remedies', args, opts)).text.match(/^규칙: .*/gm) ?? []);
+  assert.deepEqual(await rules({ section: 'jp' }), ['규칙: 조회 실패는 0건이 아니라 미확인.']);
+  assert.deepEqual(await rules({ section: 'ktc' }), ['규칙: 무역위원회 누리집에는 신청인 이름이 대개 없다.', '규칙: 무역위 회의 안건은 회의 전 공개 개요다.', '규칙: 조회 실패는 0건이 아니라 미확인.']);
+  assert.equal((await rules({ section: 'quota' })).length, 3);
+  assert.equal((await rules({})).length, 7);
+});
+
 test('굴뚝 겹친 신호 공장 이름 맞춤: 같은 시군의 다른 공장 이름은 증거 아님, 같은 공장 이름은 맞음 표시, 숫자뿐인 공장 이름은 무시', () => {
   assert.deepEqual(plantTokens('롯데케미칼㈜울산2공장'), ['울산2공장']);
   assert.deepEqual(plantTokens('㈜엘지화학 여수공장(용성1단지)'), ['여수공장', '용성1단지']);
