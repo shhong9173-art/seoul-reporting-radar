@@ -87,6 +87,8 @@ export async function patentsAbroad(ctx, args) {
   const rows = (doc.filings ?? [])
     .filter((f) => all || f.isNew)
     .filter((f) => String(all ? f.date ?? f.firstSeen : f.firstSeen ?? '').slice(0, 10) >= from)
+    // 12-13: 우선권은 날짜 차례로 — EPO 서지가 PCT를 먼저 적어(EP4851324A1: WO2024IB63283(2024-12-30), KR20230182690(2023-12-15)) 넷 이상이면 제일 먼저 낸 출원이 잘렸다
+    .map((f) => ((f.priorities ?? []).length > 1 ? { ...f, priorities: [...f.priorities].sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))) } : f))
     .filter((f) => has(q, ...(f.companies ?? [])) && has(word, f.title, f.kr?.title, ...(f.ipc ?? []), ...(f.applicants ?? [])) && (!office || f.country === office))
     .filter((f) => !link || (link === 'kr' ? f.kr : link === 'abroad' ? f.priorityAbroad : link === 'new_field' ? f.newField : true))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.id).localeCompare(String(b.id)));

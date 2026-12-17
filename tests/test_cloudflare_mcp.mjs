@@ -4989,6 +4989,17 @@ test('patents_abroad: EPO OPS EP·WO publications are private, families grouped,
   assert.match(t, /- \[새 공개\] 현대자동차·기아 · 「전기차용 무선 충전 패드」\(국내 공개 제목\) · 영문 「WIRELESS CHARGING PAD FOR ELECTRIC VEHICLE」\n   WO2026200000A1\(국제특허\(PCT·WO\) 공개 2026-11-12\) · EP4567890A1\(유럽특허\(EP\) 공개 2026-11-11\)/);
   assert.equal((t.match(/WIRELESS CHARGING PAD/g) ?? []).length, 1);
   assert.match(t, /IPC B60L 53\/80\(전기차 동력·충전\), H01M 50\/204\(전지\) · 출원 2025-04-30 · 우선권 KR20240123456\(2024-05-02\)/);
+  // 12-13: 우선권은 날짜 차례로 — PCT가 앞에 적혀도 먼저 낸 한국 출원이 앞, 넷 이상이면 늦은 것을 자른다
+  {
+    const d2 = JSON.parse(JSON.stringify(doc));
+    d2.filings.push(pub('EP4851324A1', 'EP', '2026-11-12', 'NON-ORIENTED ELECTRICAL STEEL SHEET', { family: '90009', companies: ['포스코'], applicants: ['POSCO Co., Ltd'], ipc: ['C21D 8/12'], priority: null,
+      priorities: [{ number: 'WO2024IB63283', date: '2024-12-30' }, { number: 'KR20240100001', date: '2024-06-01' }, { number: 'KR20240100002', date: '2024-03-01' }, { number: 'KR20230182690', date: '2023-12-15' }] }));
+    await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(d2) }), env, {});
+    const t2 = (await call('patents_abroad', { query: 'ELECTRICAL STEEL' }, at)).text;
+    assert.match(t2, /우선권 KR20230182690\(2023-12-15\), KR20240100002\(2024-03-01\), KR20240100001\(2024-06-01\) · 처음 본 날/);
+    assert.doesNotMatch(t2, /WO2024IB63283/);
+    await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  }
   assert.match(t, /원문: https:\/\/worldwide\.espacenet\.com\/patent\/search\?q=pn%3DWO2026200000A1/);
   assert.doesNotMatch(t, /OLD BASELINE SEAT/);
   assert.match((await call('patents_abroad', { show_all: true, days: 120 }, at)).text, /OLD BASELINE SEAT/);
