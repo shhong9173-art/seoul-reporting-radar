@@ -571,6 +571,98 @@ class Registry(unittest.TestCase):
         self.assertFalse(w.REGISTRY_TRANSIENT.search("체코 상업 등기(ARES 공공 등기) HTTP 429"))
 
 
+class RegistryRateLimit(unittest.TestCase):
+    """12-17: 슬로바키아 RPO HTTP 429(그날 머지로 감시가 25분 사이 세 번 돎) — 다시 묻지 않고, 그 등기는 이번 실행에서 더 부르지 않는다."""
+    SK = [{**REG_PAGES[1], "id": f"sk-{i}", "ico": str(10 + i), "label": f"가상 슬로바키아 법인 {i}"} for i in range(3)]
+
+    def test_429_is_not_asked_again_and_stops_that_registry_for_the_run(self):
+        calls, waits = [], []
+
+        def limited(url, headers=None, timeout=None, **kw):
+            if url.endswith("/robots.txt"):
+                return R(404, "")
+            calls.append(url)
+            if "/rpo/v1/" in url:
+                return R(429, "")
+            return R(200, "", data=ARES_BODY)
+        doc = w.run([REG_PAGES[0], *self.SK], now=NOW, get=limited, sleep=waits.append)
+        pages = {p["id"]: p for p in doc["pages"]}
+        self.assertEqual(sum(1 for u in calls if "/rpo/v1/" in u), 1)                    # 첫 429 뒤로 RPO는 한 번도 더 안 부른다
+        self.assertNotIn(w.REGISTRY_RETRY_PAUSE, waits)                                    # 곧바로 다시 묻기 없음
+        self.assertNotIn(w.REGISTRY_LATER_WAIT, waits)                                     # 끝에 다시 묻기 없음
+        self.assertEqual(pages["plant-cz-register"]["status"], "ok")                       # 다른 등기는 그대로 읽는다
+        self.assertEqual([pages[f"sk-{i}"]["status"] for i in range(3)], ["failed", "waiting", "waiting"])   # 실제로 429를 받은 한 곳만 실패
+        self.assertIn("HTTP 429 — 이 등기는 3시간 쉼", pages["sk-0"]["error"])
+        self.assertIn("호출 제한(HTTP 429) — 가상 슬로바키아 법인 0 조회에서 받아 이번 실행은 더 묻지 않음", pages["sk-1"]["reason"])
+        self.assertTrue(all(pages[f"sk-{i}"].get("limited") and pages[f"sk-{i}"].get("limitedAt") == doc["generatedAt"] for i in range(3)))
+        self.assertEqual(len(doc["pages"]), 4)
+        self.assertNotIn(" · ", pages["sk-0"]["error"])                                    # 연속 실패 3회부터 ' · ' 뒤는 '확인된 사정'으로 보인다
+        checks = {c["source"]: c for c in doc["checks"]}
+        self.assertEqual((checks["가상 슬로바키아 법인 1"]["status"], checks["가상 슬로바키아 법인 0"]["status"]), ("waiting", "failed"))
+        self.assertIn("호출 제한", checks["가상 슬로바키아 법인 1"]["reason"])
+        self.assertIn("등기 호출 제한 대기 2", w.summary(doc))
+        self.assertIn("(슬로바키아 법인 등기(RPO) 호출 제한(HTTP 429) — 가상 슬로바키아 법인 0 조회에서 받아", w.page_line(pages["sk-1"]))
+        # 다음 실행이 3시간 안이면 이 등기는 부르지 않고 '대기'(받은 때부터 3시간 — 대기 실행이 시각을 늦추지 않는다)
+        calls.clear()
+        nxt = w.run([REG_PAGES[0], *self.SK], now=NOW + dt.timedelta(hours=1), previous=doc, get=limited, sleep=lambda s: None)
+        npages = {p["id"]: p for p in nxt["pages"]}
+        self.assertFalse([u for u in calls if "/rpo/v1/" in u])
+        self.assertEqual([npages[f"sk-{i}"]["status"] for i in range(3)], ["waiting"] * 3)
+        self.assertEqual(npages["sk-2"]["limitedAt"], doc["generatedAt"])
+        until = (NOW + dt.timedelta(hours=3)).strftime("%m-%d %H:%M")
+        self.assertIn(f"호출 제한(HTTP 429) 뒤 쉼 — {until} 뒤 다시", npages["sk-0"]["reason"])
+        later = w.run([REG_PAGES[0], *self.SK], now=NOW + dt.timedelta(hours=2), previous=nxt, get=limited, sleep=lambda s: None)
+        self.assertEqual({p["id"]: p for p in later["pages"]}["sk-0"]["status"], "waiting")
+        self.assertFalse([u for u in calls if "/rpo/v1/" in u])
+        # 3시간이 지나면 다시 부른다
+        back = w.run([REG_PAGES[0], *self.SK], now=NOW + dt.timedelta(hours=3, minutes=1), previous=later, get=reg_get(), sleep=lambda s: None)
+        self.assertEqual([{p["id"]: p for p in back["pages"]}[f"sk-{i}"]["status"] for i in range(3)], ["ok"] * 3)
+
+    def test_recent_ok_registry_result_is_reused_within_3_hours_12_17(self):
+        # 그날 머지 push 실행이 25분 사이 세 번 돌아 RPO를 거듭 불렀다 — 직전 정상 조회가 3시간 안이면 그대로 두고 부르지 않는다
+        calls = []
+        first = w.run(REG_PAGES, now=NOW, get=reg_get(calls=calls), sleep=lambda s: None)
+        n_first = len([u for u in calls if not u.endswith("/robots.txt")])
+        self.assertGreater(n_first, 0)
+        calls.clear()
+        again = w.run(REG_PAGES, now=NOW + dt.timedelta(minutes=25), previous=first, get=reg_get(calls=calls), sleep=lambda s: None)
+        self.assertEqual(calls, [])                                                         # robots.txt도 안 부른다
+        pages = {p["id"]: p for p in again["pages"]}
+        self.assertTrue(all(pages[x["id"]]["status"] == "ok" and pages[x["id"]].get("reused") for x in REG_PAGES))
+        self.assertEqual(pages["plant-sk-register"]["checkedAt"], first["generatedAt"])     # 조회 시각은 그때 것
+        self.assertEqual(pages["plant-sk-register"]["people"], {p["id"]: p for p in first["pages"]}["plant-sk-register"]["people"])
+        self.assertEqual(again["status"], "complete")
+        self.assertIn("등기 직전 결과 그대로 2", w.summary(again))
+        self.assertIn("결과 그대로)", w.page_line(pages["plant-cz-register"]))
+        # 재사용한 결과도 조회 시각은 첫 조회 — 그로부터 3시간이 지나면 부른다
+        third = w.run(REG_PAGES, now=NOW + dt.timedelta(hours=3, minutes=5), previous=again, get=reg_get(calls=calls), sleep=lambda s: None)
+        self.assertTrue([u for u in calls if "/rpo/v1/" in u])
+        self.assertFalse(any(p.get("reused") for p in third["pages"]))
+        # 직전이 실패(429 아님)면 3시간 안이라도 다시 부른다
+        calls.clear()
+        failed_prev = {**first, "pages": [dict(p, status="failed", error="HTTP 503") for p in first["pages"]]}
+        w.run(REG_PAGES, now=NOW + dt.timedelta(minutes=30), previous=failed_prev, get=reg_get(calls=calls), sleep=lambda s: None)
+        self.assertTrue([u for u in calls if "/rpo/v1/" in u])
+
+    def test_a_503_queued_for_later_is_not_asked_again_after_a_429(self):
+        # 첫 법인 503(끝에 다시 묻기로) → 둘째 법인 429 → 끝에 다시 묻지 않고 첫 실패 줄을 그대로 두되 사정을 붙인다
+        calls, waits = [], []
+
+        def mixed(url, headers=None, timeout=None, **kw):
+            if url.endswith("/robots.txt"):
+                return R(404, "")
+            calls.append(url)
+            return R(503, "") if "identifier=10" in url else R(429, "")
+        doc = w.run(self.SK[:2], now=NOW, get=mixed, sleep=waits.append)
+        pages = {p["id"]: p for p in doc["pages"]}
+        self.assertEqual(len(doc["pages"]), 2)
+        self.assertIn("HTTP 503", pages["sk-0"]["error"])
+        self.assertIn("끝에 다시 묻지 않음 — 그 사이 이 등기가 호출 제한(HTTP 429)", pages["sk-0"]["error"])
+        self.assertIn("HTTP 429", pages["sk-1"]["error"])
+        self.assertEqual(len(calls), 3)                     # 503 법인은 곧바로 한 번 더(일시 오류), 429 법인은 한 번 — 끝에 다시 없음
+        self.assertNotIn(w.REGISTRY_LATER_WAIT, waits)
+
+
 # 12-11: 등기의 옛 기록 정리(끝난 날·선임일이 오래된 변화는 참고 C)·회사 화면 ↔ 등기 짝(가상 법인·가상 이름)
 def rpo_entity(*bodies):
     return {"id": 777, "statutoryBodies": [{"stakeholderType": {"value": "Konateľ"}, "personName": {"givenNames": g.split(), "familyNames": [f]},
@@ -800,6 +892,32 @@ class KrsBulletin(unittest.TestCase):
             st, new, c = w.krs_bulletin([PL_PAGE], [], [], {"through": "2026-12-04"}, now=NOW, stamp="s", get=get, sleep=lambda s: None)
             self.assertEqual((new, c["status"], c["error"], st["through"]), ([], "failed", err, "2026-12-04"))
             self.assertFalse([u for u in calls if "/Biuletyn/" in u])
+
+    def test_registry_429_skips_the_list_and_is_not_asked_again_12_17(self):
+        # 법인 발췌(OdpisPelny)가 429를 주면 같은 등기의 일일 목록도 이번 실행에서 읽지 않는다
+        calls, waits = [], []
+        base = bull_get(KRS_BEFORE, {"2026-12-05": ["123456"]})
+
+        def get(url, headers=None, timeout=None, **kw):
+            calls.append(url)
+            return R(429, "") if "/OdpisPelny/" in url else base(url, headers=headers, timeout=timeout)
+        doc = w.run([PL_PAGE], now=NOW, previous={"krsBulletin": {"through": "2026-12-04"}}, get=get, sleep=waits.append)
+        c = next(x for x in doc["checks"] if x["source"] == w.BULLETIN_SOURCE)
+        self.assertEqual(c["status"], "failed")
+        self.assertIn("호출 제한(HTTP 429)", c["error"])
+        self.assertEqual(doc["krsBulletin"]["through"], "2026-12-04")
+        self.assertFalse([u for u in calls if "/Biuletyn/" in u])
+        self.assertEqual(sum(1 for u in calls if "/OdpisPelny/" in u), 1)              # 429는 다시 묻지 않는다
+        self.assertNotIn(w.REGISTRY_RETRY_PAUSE, waits)
+        # 일일 목록 자체가 429면 그날에서 멈추고 다시 묻지 않는다
+        calls2 = []
+
+        def get2(url, headers=None, timeout=None, **kw):
+            calls2.append(url)
+            return R(429, "") if "/Biuletyn/" in url else base(url, headers=headers, timeout=timeout)
+        st, new, c2 = w.krs_bulletin([PL_PAGE], [], [], {"through": "2026-12-04"}, now=NOW, stamp="s", get=get2, sleep=lambda s: None)
+        self.assertEqual((c2["status"], c2["error"]), ("failed", "2026-12-04 HTTP 429"))
+        self.assertEqual(sum(1 for u in calls2 if "/Biuletyn/" in u), 1)
 
 
 # 12-11: 본사 뉴스룸 공식 RSS — 한국 언급 + 인사 낱말만(가상 보도자료 제목·가상 이름)

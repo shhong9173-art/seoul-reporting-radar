@@ -221,7 +221,11 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
   const out = [`\n[해외 법인 경영진(인사) · 출입처 해외 법인 공식 경영진·이사회 페이지·상업 등기(체코·슬로바키아·폴란드) · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] 변화 ${events.length}건 · 페이지 ${ok.length}/${pages.length} 읽힘`];
   if (runNote) out.push(runNote);
   const bad = pages.filter((p) => p.status !== 'ok');
-  if (bad.length) out.push(`미확인(변화 없음 아님): ${bad.map((p) => `${p.label}(${fetchErrKo(p.error ?? p.note ?? p.status)}${p.finalUrl ? ` → ${p.finalUrl}` : ''})`).join(', ')}`);
+  // 12-17: 등기가 호출 제한(429)을 준 뒤 3시간은 부르지 않는다(status waiting · reason) — 실패가 아니라 대기, 그 사이 변화는 미확인
+  if (bad.length) out.push(`미확인(변화 없음 아님): ${bad.map((p) => `${p.label}(${p.status === 'waiting' ? `대기 — ${p.reason ?? '호출 제한'}` : fetchErrKo(p.error ?? p.note ?? p.status)}${p.finalUrl ? ` → ${p.finalUrl}` : ''})`).join(', ')}`);
+  // 12-17: 직전 정상 조회가 3시간 안인 등기는 다시 부르지 않고 그 결과를 둔다(reused · 조회 시각은 그때 것)
+  const reused = pages.filter((p) => p.reused && p.status === 'ok');
+  if (reused.length) out.push(`등기 ${reused.length}곳은 직전 조회 결과 그대로(${reused.map((p) => `${p.label} ${kstAt(p.checkedAt)}`).join(', ')}) — 3시간 안에는 다시 부르지 않음`);
   out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
   const pairRows = (doc.pairs ?? []).filter((r) => matches(q, r.company, r.siteLabel, r.registryLabel, ...(r.registryOnly ?? []), ...(r.siteTopOnly ?? [])));
   if (pairRows.length) {

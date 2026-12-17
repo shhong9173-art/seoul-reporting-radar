@@ -6843,6 +6843,30 @@ test('해외 법인 경영진(leadership-watch, 12-17): 폴란드 등기 일일 
   assert.doesNotMatch(p, /이름은 API가 가림/);
 });
 
+test('해외 법인 경영진(leadership-watch, 12-17): 등기 호출 제한(429) 대기는 실패가 아니라 대기 · 직전 결과를 둔 등기는 조회 시각과 함께', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const before = new Date(NOW.getTime() - 2 * 3600000).toISOString();
+  const doc = { schema: 'leadership_watch/v1', generatedAt: now, status: 'partial', rules: [],
+    pages: [
+      { id: 'sk-a', company: '기아', label: '가상 슬로바키아 법인 등기 법정 기관', url: 'https://www.orsr.sk/hladaj_ico.asp?ICO=1&SID=0', press: ['기아 슬로바키아'],
+        status: 'waiting', reason: '슬로바키아 법인 등기(RPO) 호출 제한(HTTP 429) 뒤 쉼 — 12-17 22:33 뒤 다시', limited: true, limitedAt: before, checkedAt: now, people: {}, count: 0 },
+      { id: 'cz-a', company: '현대차', label: '가상 체코 법인 상업 등기 법정 기관', url: 'https://or.justice.cz/ias/ui/rejstrik-$firma?ico=2', press: ['현대차 체코'],
+        status: 'ok', reused: true, checkedAt: before, people: {}, count: 0 }],
+    checks: [{ source: '가상 슬로바키아 법인 등기 법정 기관', status: 'waiting', reason: '슬로바키아 법인 등기(RPO) 호출 제한(HTTP 429) 뒤 쉼 — 12-17 22:33 뒤 다시' },
+      { source: '가상 체코 법인 상업 등기 법정 기관', status: 'ok' }],
+    events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const p = (await call('page_changes', { section: 'leadership' }, opts)).text;
+  assert.match(p, /미확인\(변화 없음 아님\): 가상 슬로바키아 법인 등기 법정 기관\(대기 — 슬로바키아 법인 등기\(RPO\) 호출 제한\(HTTP 429\) 뒤 쉼 — 12-17 22:33 뒤 다시\)/);
+  assert.match(p, /등기 1곳은 직전 조회 결과 그대로\(가상 체코 법인 상업 등기 법정 기관 [^)]+\) — 3시간 안에는 다시 부르지 않음/);
+  const h = (await call('radar_health', {}, opts)).text;
+  const line = h.split('\n').find((l) => l.includes('해외 법인 경영진(인사)')) ?? '';
+  assert.doesNotMatch(line, /일부 실패/);
+  assert.match(line, /대기 1곳\(슬로바키아 법인 등기\(RPO\) 호출 제한\(HTTP 429\) 뒤 쉼/);
+});
+
 test('해외 법인 경영진(leadership-watch, 12-10): 공식 경영진 페이지 이름·직함 변화 — 대표 대행 A, 보도 대조는 법인 국문 이름, page_changes 구역·현재 명단', async () => {
   const opts = PRIVATE();
   const env = opts.env;
