@@ -3855,9 +3855,19 @@ export async function krSignals(ctx, args) {
     out.push('   검증 상태: KOMIS(한국광해광업공단) 게시 가격. 기사에 쓸 땐 같은 기준(LME CASH 등)·날짜를 그대로, "역대"는 쓰지 않는다');
   }
   out.push(...energy);
-  out.push('\n다음: 공정위는 원문(개방문서)에서 피심인·주문·과징금 확인 → news_check(사건명 낱말·회사명) → 회사 확인. 가격은 출입처 실적·판가 영향은 회사·IR로 확인.'
+  // 12-13: 다음 줄도 고른 구역에 맞게(산업부·시·도 구역 끝에 공정위·가격 안내만 붙던 것)
+  const nextFtc = '공정위는 원문(개방문서)에서 피심인·주문·과징금 확인 → news_check(사건명 낱말·회사명) → 회사 확인.';
+  const nextPrice = '가격은 출입처 실적·판가 영향은 회사·IR로 확인.';
+  out.push(`\n다음: ${!section ? `${nextFtc} ${nextPrice}` : section === 'ftc' || section === 'ftc_press' ? nextFtc : section === 'price' ? nextPrice
+    : '원문에서 대상·금액·일정 확인 → news_check(회사명·제목 낱말)로 같은 날 기사 대조 → 회사 확인.'}`
     + (energy.length ? ' 전기위원회 허가는 개최결과 PDF·허가대장에서 사업자·용량 확인 → 사업자·지자체 확인. 원안위는 안건 원문(PDF)과 결과 확인.' : ''));
-  return textResult(out.join('\n'));
+  // 12-13 kr_signals: section=province 하나만 물어도 공정위·한전·나라장터·국민연금·원자재 규칙 14줄이 다 붙어 3건짜리 구역을 덮었다 —
+  // 구역을 고르면 수집기 규칙(doc.rules) 가운데 그 구역 규칙과 어느 구역에도 안 걸리는 공통 규칙('조회 실패는 …')만 남긴다
+  const ruleWords = { ftc: /공정위 (?:의결서|심의안건)|발주처|주문 발췌/, ftc_press: /공정위 보도/, kepco: /한전 공고|추정가격/, g2b: /나라장터/,
+    motir: /산업통상부/, briefing: /정책브리핑/, province: /시·도/, price: /원자재|KOMIS/, nps: /국민연금|노르웨이|NBIM/ };
+  const docRules = new Set((doc.rules ?? []).map((r) => `규칙: ${r}`));
+  const keep = (l) => !section || !docRules.has(l) || ruleWords[section].test(l) || !Object.values(ruleWords).some((w) => w.test(l));
+  return textResult(out.filter(keep).join('\n'));
 }
 
 const pct2 = (v) => (v === null || v === undefined ? '?' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`);

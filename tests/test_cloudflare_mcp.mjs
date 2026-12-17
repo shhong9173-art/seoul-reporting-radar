@@ -2507,6 +2507,24 @@ test('scoop candidates: a correction filing shows what changed before the same-c
   assert.match(r4.text, /정정 내용 보도 대조: 관련 보도 있음 — 2026-10-29 「두산에너빌리티, 영광 야월 해상풍력 계약기간 7개월 연장」\(같은 내용인지 열어 볼 것\)/);
 });
 
+test('kr_signals section=province: only the province rule and the shared rule, not all 14 collector rules (12-13)', async () => {
+  const opts = PRIVATE();
+  const rules = ['공정위 의결서는 의결일과 파일 등록이 다르다.', "'발주처'는 출입처가 입찰을 낸 쪽이다.", '한전 공고의 추정가격은 발주 예정 금액이다.',
+    '시·도 보도자료(울산·충남·전남광주)는 지자체 발표다.', '나라장터 낙찰은 계약 체결이 아니다. 한전 자체 조달은 이 목록에 없다.', '국민연금 의결권 행사내역은 공개 기록이다.',
+    '원자재 가격은 KOMIS 게시값이다.', '조회 실패는 0건이 아니라 미확인.'];
+  const res = await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: new Date(NOW.getTime() - 3600000).toISOString(), checks: [], ftc: [], kepco: [], prices: [], rules,
+      province: [{ id: 'province:1', title: '현대차 미래 이동수단 전환 지원', date: '2026-10-28', region: '울산광역시', companies: ['현대차'], url: 'https://www.ulsan.go.kr/x' }] }) }), opts.env, {});
+  assert.equal(res.status, 200);
+  const pv = (await call('kr_signals', { section: 'province' }, opts)).text;
+  assert.deepEqual(pv.split('\n').filter((l) => l.startsWith('규칙: ')), ['규칙: 시·도 보도자료(울산·충남·전남광주)는 지자체 발표다.', '규칙: 조회 실패는 0건이 아니라 미확인.']);
+  assert.match(pv, /\n다음: 원문에서 대상·금액·일정 확인 → news_check/);
+  assert.doesNotMatch(pv, /다음: 공정위는/);   // 시·도 구역 끝에 공정위·가격 안내가 붙지 않는다
+  assert.match((await call('kr_signals', { section: 'kepco' }, opts)).text, /규칙: 한전 공고의 추정가격[^\n]*\n규칙: 조회 실패는/);   // 나라장터 규칙 속 '한전'은 한전 구역이 아니다
+  const all = (await call('kr_signals', {}, opts)).text;
+  assert.equal(all.split('\n').filter((l) => l.startsWith('규칙: ') && rules.some((r) => l === `규칙: ${r}`)).length, 8);   // 구역을 안 고르면 전부
+});
+
 test('converging signals: same beat company and same city from two or more watches, place from the text, C and other tools ignored', () => {
   const t = (h) => new Date(Date.parse('2026-10-30T03:00:00Z') - h * 3600000).toISOString();
   const items = [
