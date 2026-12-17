@@ -1659,6 +1659,26 @@ class VirginiaMrc(unittest.TestCase):
         w.va_mrc(self.NOW, set(), fake({"pa1026-1"}, vmrc_robots="User-agent: *\nCrawl-delay: 8\n")[0], waits.append, True)
         self.assertIn(8.0, waits)                                           # 요청 간격을 따른다
 
+    def test_calendar_rolled_to_next_year_reads_the_year_pages_12_17(self):
+        """12-17: 일정 화면이 2027 일정으로 넘어가고 지난 공고·안건은 calendar2026.shtm으로 — 12-16 22시부터 '링크 0개'였다.
+        해마다 쪽 링크 모양은 탐침(고리 꼴)에서 본 'calendarYYYY.shtm', 공고 링크는 역슬래시 대신 '/'."""
+        cal = ('<h2>2027 Meeting Schedule</h2><ul><li>Jan 26, 2027</li></ul>'
+               + "".join(f'<a href="calendar{y}.shtm">{y}</a>' for y in range(2026, 2001, -1)))
+        year = VMRC_CAL_HTML.replace("\\", "/").replace("%5C", "/")
+        get, calls = fake({"pa1026-1"}, vmrc_cal=cal, vmrc_docs={"calendar2026.shtm": year, "ca20261117.shtm": VMRC_AGENDA})
+        with mock.patch.object(w, "pdf_text", lambda content: ""):
+            rows, got, check = w.va_mrc(self.NOW, set(), get, lambda s: None, False)
+        self.assertEqual((check["status"], check["yearPages"]), ("ok", [2026]))
+        self.assertIn("https://mrc.virginia.gov/calendar2026.shtm", calls)
+        self.assertNotIn("https://mrc.virginia.gov/calendar2025.shtm", calls)        # 조회 창(120일) 밖의 해는 안 연다
+        self.assertIn("vamrc:26-1580:2026-11-17", {x["id"] for x in rows})
+        # 해 쪽이 안 열리면 실패(0건 아님)
+        get2, _ = fake({"pa1026-1"}, vmrc_cal=cal, vmrc_docs={"calendar2026.shtm": year})
+        def broken(url, headers=None, timeout=None, params=None):
+            return R(500) if url.endswith("/calendar2026.shtm") else get2(url, headers=headers, timeout=timeout, params=params)
+        check2 = w.va_mrc(self.NOW, set(), broken, lambda s: None, False)[2]
+        self.assertEqual((check2["status"], check2["error"]), ("failed", "2026년 일정 쪽 HTTP 500"))
+
     def test_final_minutes_pdf_rows(self):
         """12-07: 최종 회의록 PDF의 출입처 대목과 VMRC 번호(형식 예시 — 실제 회의록 아님)."""
         minutes = ("2C. LS GREENLINK USA, INC., #26-1580, requests authorization to construct a 1,200-foot by 80-foot open-pile pier ... "
