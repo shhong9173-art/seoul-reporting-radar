@@ -823,6 +823,94 @@ class HqSitemapFailures(unittest.TestCase):
         self.assertEqual((doc["pages"][0]["status"], doc["pages"][0]["error"]), ("failed", "robots.txt가 사이트맵을 막음 — 읽지 않음"))
 
 
+
+class HqSitemapOwnAndUndated(unittest.TestCase):
+    """12-17: 출입처 자사 해외 법인 뉴스룸(한국 언급 조건 끔) · 날짜 없는 사이트맵(주소 지문 기준선) · 큰 사이트맵 · 실패 때 기억 잇기."""
+    OWN = {**SM_PAGE, "id": "own-news", "company": "현대차", "label": "가상 자사 유럽 법인 뉴스룸", "korea": False, "press": ["현대차"]}
+    UND = {**SM_PAGE, "id": "und-news", "company": "르노코리아", "label": "가상 날짜 없는 뉴스룸", "undated": True, "prefix": "/global/",
+           "press": ["르노코리아"]}
+    ARTS = {**ARTICLES,
+            "/global/europe-coo/": "<html><head><meta property='og:title' content='Europe arm names new COO'></head><body><p>The company "
+                                   "has appointed Gildong Hong as Chief Operating Officer, effective 1 January.</p></body></html>",
+            "/global/launch/": "<html><title>New SUV launch</title><body><p>The new SUV arrives in Europe.</p></body></html>"}
+
+    def test_own_subsidiary_newsroom_needs_no_korea_mention(self):
+        xml = sitemap(("/global/europe-coo/", "2026-12-09"), ("/global/launch/", "2026-12-09"))
+        doc = w.run([self.OWN], now=NOW, get=sm_get(xml, articles=self.ARTS), sleep=nosleep)
+        [ev] = doc["events"]
+        self.assertIn("「Europe arm names new COO」 — 인사 낱말 'appointed' 대목(출입처 자사 법인 뉴스룸):", ev["text"])
+        self.assertEqual((ev["tier"], ev["company"]), ("B", "현대차"))
+        # 같은 글이라도 한국 언급 조건이 켜진 본사 뉴스룸이면 올리지 않는다
+        other = w.run([{**self.OWN, "korea": True}], now=NOW, get=sm_get(xml, articles=self.ARTS), sleep=nosleep)
+        self.assertEqual(other["events"], [])
+
+    def test_undated_sitemap_first_run_is_baseline_then_only_new_addresses(self):
+        xml = sitemap(("/global/launch/", None), ("/global/europe-coo/", None))
+        calls = []
+        doc = w.run([self.UND], now=NOW, get=sm_get(xml, articles=self.ARTS, calls=calls), sleep=nosleep)
+        p = doc["pages"][0]
+        self.assertEqual((p["status"], p["diag"]["baseline"], p["diag"]["read"], doc["events"]), ("ok", 2, 0, []))
+        self.assertFalse(any("/global/launch/" in c or "europe-coo" in c for c in calls))      # 기준선은 글을 열지 않는다
+        self.assertEqual(len(p["known"]), 2)
+        self.assertIn("날짜 없는 사이트맵 기준선 2개(이번엔 안 엶)", w.page_line(p))
+        self.assertNotIn("europe", w.page_line(p))
+        # 다음 실행: 새 주소(대표 선임 — 한국어 글)만 연다
+        xml2 = sitemap(("/apac/ko-ko/ceo/", None), ("/global/launch/", None), ("/global/europe-coo/", None))
+        page2 = {**self.UND, "prefix": "/"}
+        calls2 = []
+        nxt = w.run([page2], now=NOW + dt.timedelta(hours=10), previous=doc, get=sm_get(xml2, articles=self.ARTS, calls=calls2), sleep=nosleep)
+        [ev] = nxt["events"]
+        self.assertIn("보도자료(날짜 없음 — 처음 본 주소): 「신임 대표이사 선임」", ev["text"])
+        self.assertIsNone(ev["published"])
+        self.assertEqual([c for c in calls2 if "news.example.com/" in c and "robots" not in c and "sitemap" not in c],
+                         ["https://news.example.com/apac/ko-ko/ceo/"])
+        self.assertEqual(len(nxt["pages"][0]["known"]), 3)
+        # 그다음 실행: 다시 안 열고, 사이트맵에서 빠진 주소는 잊는다
+        xml3 = sitemap(("/apac/ko-ko/ceo/", None), ("/global/launch/", None))
+        last = w.run([page2], now=NOW + dt.timedelta(hours=20), previous=nxt, get=sm_get(xml3, articles=self.ARTS), sleep=nosleep)
+        self.assertEqual((last["pages"][0]["diag"]["read"], len(last["pages"][0]["known"])), (0, 2))
+        self.assertEqual(len(last["events"]), 1)
+
+    def test_undated_unreadable_new_address_is_retried(self):
+        xml = sitemap(("/global/launch/", None))
+        doc = w.run([self.UND], now=NOW, get=sm_get(xml, articles=self.ARTS), sleep=nosleep)
+        xml2 = sitemap(("/global/launch/", None), ("/global/gone/", None))
+        nxt = w.run([self.UND], now=NOW + dt.timedelta(hours=10), previous=doc, get=sm_get(xml2, articles=self.ARTS), sleep=nosleep)
+        self.assertEqual((nxt["pages"][0]["status"], nxt["pages"][0]["diag"]["failedReads"]), ("partial", 1))
+        self.assertNotIn(w.url_key("https://news.example.com/global/gone/"), nxt["pages"][0]["known"])   # 못 읽은 주소는 다음에 다시
+
+    def test_failures_keep_feed_memory(self):
+        xml = sitemap(("/global/launch/", None))
+        doc = w.run([self.UND], now=NOW, get=sm_get(xml, articles=self.ARTS), sleep=nosleep)
+        known = doc["pages"][0]["known"]
+
+        def broken_sitemap(url, headers=None, timeout=None, **kw):
+            if url.endswith("robots.txt"):
+                return R(200, "User-agent: *\nAllow: /\n")
+            return R(500, "")
+        nxt = w.run([self.UND], now=NOW + dt.timedelta(hours=10), previous=doc, get=broken_sitemap, sleep=nosleep)
+        self.assertEqual((nxt["pages"][0]["status"], nxt["pages"][0]["known"]), ("failed", known))
+
+        def robots_down(url, headers=None, timeout=None, **kw):
+            return R(503, "")
+        again = w.run([self.UND], now=NOW + dt.timedelta(hours=20), previous=nxt, get=robots_down, sleep=nosleep)
+        self.assertEqual((again["pages"][0]["status"], again["pages"][0]["known"]), ("failed", known))
+        # 기억이 이어졌으니 다음 정상 실행은 기준선이 아니라 새 주소만 본다
+        back = w.run([self.UND], now=NOW + dt.timedelta(hours=30), previous=again, get=sm_get(xml, articles=self.ARTS), sleep=nosleep)
+        self.assertNotIn("baseline", back["pages"][0]["diag"])
+
+    def test_big_sitemap_up_to_the_cap(self):
+        xml = sitemap(("/global/launch/", "2026-12-09"))
+        old = w.SITEMAP_MAX_BYTES
+        try:
+            w.SITEMAP_MAX_BYTES = len(xml) - 1
+            self.assertIsNone(w.sitemap_urls(xml, "/global/"))
+            w.SITEMAP_MAX_BYTES = len(xml)
+            self.assertEqual(len(w.sitemap_urls(xml, "/global/")), 1)
+        finally:
+            w.SITEMAP_MAX_BYTES = old
+        self.assertGreaterEqual(w.SITEMAP_MAX_BYTES, 18_315_056 + 1)          # 아우디 미디어센터 사이트맵(12-17 탐침 18.3MB)
+
 SITE = {"id": "plant-site", "company": "현대차", "label": "가상 체코 공장 경영진", "url": "https://ex.example.com/about/leadership/", "pair": "plant-cz-register"}
 CZ_ONLY = [REG_PAGES[0]]
 

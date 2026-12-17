@@ -880,10 +880,19 @@ def feed_items(raw):
     return [x for x in out if x["id"]]
 
 
+# 12-17: 아우디 미디어센터 사이트맵은 18MB(주소 4만여 개 — 사진 주소가 대부분)라 8MB 상한에 걸린다. 32MB까지 읽는다.
+SITEMAP_MAX_BYTES = 32_000_000
+
+
+def url_key(url):
+    """날짜 없는 사이트맵의 '본 주소' 지문(12자) — 주소 수천 개를 기억해도 상태가 가볍게."""
+    return hashlib.sha1(str(url).encode("utf-8")).hexdigest()[:12]
+
+
 def sitemap_urls(raw, prefix):
     """사이트맵(urlset) → [(주소, 게시·수정일)] — 경로가 prefix로 시작하는 보도자료만(미디어·내려받기 경로·첫 화면 뺌). urlset이 아니면 None."""
     import xml.etree.ElementTree as ET
-    if not raw or len(raw) > 8_000_000:
+    if not raw or len(raw) > SITEMAP_MAX_BYTES:
         return None
     try:
         root = ET.fromstring(raw.encode("utf-8") if isinstance(raw, str) else raw)
@@ -912,12 +921,13 @@ def article_text(raw):
     return title[:200], re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", body))).strip()[:60000]
 
 
-def korea_personnel(title, text):
-    """인사 낱말 앞뒤 300자 안에 한국 언급 → (낱말, 대목) 또는 None."""
+def korea_personnel(title, text, need_korea=True):
+    """인사 낱말 앞뒤 300자 안에 한국 언급 → (낱말, 대목) 또는 None.
+    need_korea=False(12-17): 출입처 자사 해외 법인 뉴스룸(현대차 유럽 등)은 법인 인사 자체가 출입처 인사라 한국 언급을 따지지 않는다."""
     blob = f"{title} . {text}"
     for m in PEOPLE_STRICT.finditer(blob):
         win = blob[max(0, m.start() - 300): m.end() + 300]
-        if KOREA_WORD.search(win):
+        if not need_korea or KOREA_WORD.search(win):
             return m.group(0), re.sub(r"\s+", " ", win).strip()
     return None
 
@@ -1093,6 +1103,10 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             if old.get("people"):
                 rec.update(people=old["people"], terms=old.get("terms") or {}, dated=old.get("dated") or {}, lastOk=old.get("lastOk"),
                            parser=old.get("parser"))
+            # 12-17: 본사 뉴스룸은 robots 조회 실패 같은 한 번의 실패에도 본 주소 기억을 이어 간다(잃으면 다음 실행이 같은 글을 다시 연다)
+            for key in ("seen", "known"):
+                if old.get(key) and key not in rec:
+                    rec[key] = old[key]
             rec["count"] = len(rec.get("people") or {})
             out_pages.append(rec)
 
@@ -1121,12 +1135,28 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                 code, raw = None, type(e).__name__
             urls = sitemap_urls(raw, p.get("prefix") or "/") if code == 200 else None
             if urls is None:
-                rec.update(status="failed", error=f"사이트맵 HTTP {code}" if code != 200 else "사이트맵(urlset) 아님 — 미확인", seen=old.get("seen") or [], count=0)
+                rec.update(status="failed", error=f"사이트맵 HTTP {code}" if code != 200 else "사이트맵(urlset) 아님 — 미확인", seen=old.get("seen") or [], count=0,
+                           **({"known": old["known"]} if old.get("known") else {}))
                 out_pages.append(rec)
                 continue
             seen = list(old.get("seen") or [])
             have_seen = set(seen)
-            todo = sorted([(u, d) for u, d in urls if u not in have_seen and d and d >= recent_from], key=lambda x: x[1], reverse=True)
+            known = set(old.get("known") or [])
+            if p.get("undated"):
+                # 12-17: 날짜(lastmod)가 없는 사이트맵(르노그룹 미디어 글 2,642개) — 주소 지문으로 처음 본 주소만 연다.
+                # 첫 확인(기억 없음)은 기준선: 지금 주소를 모두 기억하고 열지 않는다(옛 보도자료를 새것으로 올리지 않게)
+                if not known:
+                    keys = sorted({url_key(u) for u, _ in urls})
+                    rec.update(status="ok", seen=seen[-FEED_KEEP:], known=keys, count=0, found=len(urls), lastOk=stamp,
+                               fp=fingerprint({u: 1 for u, _ in urls}),
+                               diag={"feed": "sitemap", "items": len(urls), "latest": None, "read": 0, "matched": 0, "new": 0, "pending": 0,
+                                     "failedReads": 0, "baseline": len(keys)})
+                    out_pages.append(rec)
+                    continue
+                todo = [(u, d) for u, d in urls if url_key(u) not in known and u not in have_seen]
+            else:
+                todo = sorted([(u, d) for u, d in urls if u not in have_seen and d and d >= recent_from], key=lambda x: x[1], reverse=True)
+            need_korea = p.get("korea", True) is not False
             new, done, bad = [], [], 0
             for loc, day in todo[:ARTICLE_MAX]:
                 if not robots_allows(rp, loc):
@@ -1143,16 +1173,21 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                     continue
                 done.append(loc)
                 title, text = article_text(getattr(a, "text", "") or "")
-                hit = korea_personnel(title, text)
+                hit = korea_personnel(title, text, need_korea)
                 if hit:
                     h = hashlib.sha1(f"{p['id']}|{loc}".encode()).hexdigest()[:10]
+                    where = "둘레에 한국 언급" if need_korea else "대목(출입처 자사 법인 뉴스룸)"
                     new.append({"id": f"ldr:{p['id']}:{h}", "kind": "release", "name": (title or loc)[:160], "title": "본사 보도자료",
-                                "text": f"{p['label']} 보도자료({day}): 「{(title or loc)[:160]}」 — 인사 낱말 '{hit[0]}' 둘레에 한국 언급: «{hit[1][:240]}»",
+                                "text": f"{p['label']} 보도자료({day or '날짜 없음 — 처음 본 주소'}): 「{(title or loc)[:160]}」 — 인사 낱말 '{hit[0]}' {where}: «{hit[1][:240]}»",
                                 "tier": "B", "top": False, "pageId": p["id"], "company": p.get("company"), "label": p["label"], "url": loc,
                                 "press": list(p.get("press") or []), "detectedAt": stamp, "source": "sitemap", "published": day,
                                 "terms": ["대표", "선임"], "either": ["대표", "사장", "선임", "교체", "인사", "부임"]})
             add(new)
             seen += [u for u in done if u not in have_seen]
+            if p.get("undated"):
+                # 지금 사이트맵에 있는 주소 가운데 이미 알던 것 + 이번에 읽은 것(못 읽은 것은 다음 실행에 다시) — 빠진 주소는 저절로 잊는다
+                done_keys = {url_key(u) for u in done}
+                rec["known"] = sorted({k for k in (url_key(u) for u, _ in urls) if k in known or k in done_keys})
             days = sorted(d for _, d in urls if d)
             rec.update(status="ok" if not bad else "partial", seen=seen[-FEED_KEEP:], count=0, found=len(urls), lastOk=stamp,
                        fp=fingerprint({u: 1 for u, _ in urls}),
@@ -1287,6 +1322,7 @@ def page_line(p):
                 f" · 보도자료 {d.get('items', 0)}(최근 {d.get('latest')})"
                 + (f" · 이번에 연 화면 {d.get('read', 0)}(남은 {d.get('pending', 0)}·실패 {d.get('failedReads', 0)})" if d.get("feed") == "sitemap" else "")
                 + f" · 한국·인사 {d.get('matched', 0)} · 새로 올림 {d.get('new', 0)} · 지문 {p.get('fp', '-')}"
+                + (f" · 날짜 없는 사이트맵 기준선 {d['baseline']}개(이번엔 안 엶)" if d.get("baseline") else "")
                 + (f" · 기준 {b.get('source')} {b.get('count', 0)}건" if b else ""))
     return (f"{p['id']} {p.get('status')}{'(' + p['error'] + ')' if p.get('error') else ''}{'(' + p['note'] + ')' if p.get('note') else ''}{moved}"
             f" · 이번에 읽은 이름 {p.get('found', 0)}(대표급 {p.get('top', 0)}) · 지문 {p.get('fp', '-')}"

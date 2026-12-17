@@ -327,6 +327,47 @@
         "폭스바겐그룹코리아",
         "아우디코리아"
       ]
+    },
+    {
+      "id": "hyundai-europe-news",
+      "company": "현대차",
+      "label": "현대차 유럽 법인 뉴스룸(Hyundai Motor Europe — 자사 법인이라 한국 언급 조건 없음)",
+      "feed": "sitemap",
+      "korea": false,
+      "url": "https://www.hyundai.news/eu/",
+      "sitemap": "https://www.hyundai.news/eu/sitemap.xml",
+      "prefix": "/eu/articles/",
+      "press": [
+        "현대차",
+        "현대자동차"
+      ]
+    },
+    {
+      "id": "audi-mediacenter",
+      "company": "아우디코리아",
+      "label": "아우디 미디어센터(본사 보도자료)",
+      "feed": "sitemap",
+      "url": "https://www.audi-mediacenter.com/en/media-releases",
+      "sitemap": "https://www.audi-mediacenter.com/sitemap.xml",
+      "prefix": "/en/media-releases/",
+      "press": [
+        "아우디코리아",
+        "아우디폭스바겐코리아"
+      ]
+    },
+    {
+      "id": "renault-group-media",
+      "company": "르노코리아",
+      "label": "르노그룹 미디어(본사 보도자료 — 날짜 없는 사이트맵, 처음 본 주소만)",
+      "feed": "sitemap",
+      "undated": true,
+      "url": "https://media.renaultgroup.com/",
+      "sitemap": "https://media.renaultgroup.com/sitemap_posts.xml",
+      "prefix": "/",
+      "press": [
+        "르노코리아",
+        "르노코리아자동차"
+      ]
     }
   ]
 }
