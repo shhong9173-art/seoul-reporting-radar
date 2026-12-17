@@ -273,6 +273,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, regions=Non
     tries = {k: v for k, v in (prev.get("tries") or {}).items() if isinstance(v, int)}
     depth = int(prev.get("listCount") or 30) if not first else LIST_COUNT   # 이전 실행이 본 목록 길이(11-04 전은 30)
     errors, fresh, fatal = [], [], False
+    list_failed = 0   # 목록(검색어) 조회 실패 수 — 실행 전체 '실패'는 이것으로만 가른다
     listed = 0   # 낱말마다 받은 목록 줄 수 합(이미 본 회의록 포함) — 새 회의록 0건이 '목록은 왔는데 새 것 없음'인지 가른다
     for i, (term, comp, pat) in enumerate(TERMS):
         if i:
@@ -283,10 +284,12 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, regions=Non
             body = unwrap(r.json())
         except Exception as e:  # noqa: BLE001
             errors.append(f"{term}:{type(e).__name__}")
+            list_failed += 1
             continue
         code = str(body.get("RESULT_CODE") or "")
         if code and code != "SUCCESS":
             errors.append(f"{term}:{code} {str(body.get('RESULT_MESSAGE') or '')[:30]}")
+            list_failed += 1
             if code in ("ERROR01", "ERROR09", "ERROR10"):   # 키 오류·하루 한도 — 더 묻지 않는다
                 fatal = True
                 break
@@ -359,7 +362,9 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, regions=Non
             if e.get("id") in known:
                 known[e["id"]] = {**known[e["id"]], "tier": "C", "outside": True}
     keep = (now - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
-    status = "failed" if fatal or (errors and len(errors) >= len(TERMS)) else "partial" if errors else "complete"
+    # 12-13: 전에는 상세 실패까지 세어 검색어 수(35) 이상이면 '실패'로 보고 저장하지 않았다 — 한 실행 상세 상한(60)이 더 커서
+    # 목록은 모두 왔는데 상세만 35번 넘게 실패하면 실행 전체가 실패가 되고, 세 번 넘김 횟수(tries)도 저장되지 않아 같은 회의록에서 계속 실패했다.
+    status = "failed" if fatal or list_failed >= len(TERMS) else "partial" if errors else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "baselineAt": prev.get("baselineAt") or stamp, "listCount": LIST_COUNT,
             "checks": [{"source": "국회도서관 지방의회 회의록(CLIK)", "status": "failed" if status == "failed" else "partial" if errors else "ok",
                         "returned": len(fresh), "opened": opened, **({"pending": pending} if pending else {}),
