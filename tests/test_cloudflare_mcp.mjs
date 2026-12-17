@@ -2229,6 +2229,24 @@ test('단독 데스크: 자회사·지주가 같은 날 같은 내용으로 따�
   assert.equal(sameRecallKey({ id: 'x', fact: 'DART 공시' }), null);
 });
 
+test('kr_official workforce: 위 감지 줄에 이름이 나온 공사는 아래 공사 목록에서 빼고 뺀 수를 적는다(12-13 기아 3건 두 번)', async () => {
+  const env = PRIVATE().env;
+  const recent = new Date(Date.now() - 3600000).toISOString();
+  const doc = { schema: 'kr_workforce/v1', generatedAt: new Date().toISOString(), status: 'ok', month: '202610', scanStatus: 'complete',
+    checks: [{ source: '국민연금 사업장(출입처 검색)', status: 'ok', returned: 1 }], rules: [], sites: [],
+    projects: [
+      { id: 'p1', company: '기아', title: '기아) 덕평 출고센터 대수선 설비공사', sites: 1, month: '202610', tier: 'B', adptDt: '20260515', members: 0, baseline: false },
+      { id: 'p2', company: '포스코', title: '포스코(포항) 후판 평탄도계 기계공사', sites: 1, month: '202610', tier: 'B', members: 4, baseline: false }],
+    events: [{ id: 'wf:projs:기아:202610:1', kind: '새 공사 현장 묶음', tier: 'B', company: '기아', month: '202610', detectedAt: recent,
+      text: '기아 이름이 든 새 공사 1건(2026-10 자료): 「기아) 덕평 출고센터 대수선 설비공사」(첫 현장 적용 2026-05-15, 가입자 0명)' }] };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const r = await call('kr_official', { section: 'workforce' }, { path: `/mcp/${TOKEN}`, env });
+  assert.match(r.text, /새로 잡힌 2건\(위 감지 줄과 같은 1건은 뺌\) · 첫 조회 기준선 0건/);
+  assert.equal(r.text.split('「기아) 덕평 출고센터 대수선 설비공사」').length - 1, 1);   // 감지 줄에만
+  assert.match(r.text, /B · 포스코 · 「포스코\(포항\) 후판 평탄도계 기계공사」 · 현장 1곳/);
+});
+
 test('오늘의 레이더: 앞선 기사만 있어 미보도 후보로 올린 공식 문서는 그렇다고 적는다(12-06 기자 결정)', async () => {
   const env = PRIVATE().env;
   const now = Date.now();
