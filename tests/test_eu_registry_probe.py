@@ -131,5 +131,91 @@ class EuRegistryProbe(unittest.TestCase):
         self.assertEqual(len(p.feed_items(RSS)), 3)
 
 
+SM_INDEX = (b'<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            b'<sitemap><loc>https://news.example/sitemap-pages.xml</loc><lastmod>2026-12-16</lastmod></sitemap>'
+            b'<sitemap><loc>https://news.example/sitemap-press-releases.xml</loc><lastmod>2026-11-02</lastmod></sitemap>'
+            b'<sitemap><loc>https://news.example/sitemap-old.xml</loc></sitemap></sitemapindex>')
+SM_URLS = (b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+           b'<url><loc>https://news.example/en/news/gildong-hong-named-head-of-korea-unit</loc><lastmod>2026-12-15T10:00:00+01:00</lastmod></url>'
+           b'<url><loc>https://news.example/en/news/q3</loc><lastmod>2026-10-01</lastmod></url>'
+           b'<url><loc>https://news.example/de/presse/z</loc></url></urlset>')
+
+
+def sitemap_get(got, robots):
+    def get(url, headers=None, timeout=None):
+        got.append(url)
+        if url.endswith("robots.txt"):
+            return R(200, text=robots) if robots is not None else R(404)
+        if url.endswith("/sitemap.xml") or url.endswith("/sitemap_index.xml"):
+            return R(200, text=SM_INDEX.decode(), content=SM_INDEX)
+        if "sitemap-" in url:
+            import gzip as gz
+            body = gz.compress(SM_URLS) if url.endswith(".gz") else SM_URLS
+            return R(200, text="", content=body)
+        return R(404)
+    return get
+
+
+class SitemapProbe(unittest.TestCase):
+    def test_robots_sitemaps_and_crawl_delay_for_us_or_star(self):
+        maps, delay = p.robots_sitemaps("User-agent: *\nCrawl-delay: 5\nSitemap: https://a.example/s.xml\n"
+                                        "Sitemap: https://a.example/s.xml\nUser-agent: badbot\nCrawl-delay: 60\n")
+        self.assertEqual((maps, delay), (["https://a.example/s.xml"], 5.0))
+        self.assertEqual(p.robots_sitemaps(""), ([], None))
+
+    def test_summary_counts_recent_and_hides_slugs(self):
+        s = p.sitemap_summary(SM_URLS, "2026-12-17")
+        self.assertEqual((s["kind"], s["count"], s["dated"], s["recent"], s["newest"]), ("urlset", 3, 2, 1, "2026-12-15"))
+        self.assertEqual(dict(s["prefixes"]), {"/en/news/": 2, "/de/presse/": 1})
+        long_slug = (b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'
+                     b'https://news.example/gildong-hong-named-head-of-korea-unit/</loc></url></urlset>')
+        self.assertEqual(dict(p.sitemap_summary(long_slug, "2026-12-17")["prefixes"]), {"/*/": 1})
+        self.assertEqual(p.sitemap_summary(b"<html><body>x</body></html>", "2026-12-17"), {"kind": None, "root": "html"})
+        self.assertEqual(p.sitemap_summary(b"not xml <", "2026-12-17"), {"kind": None})
+
+    def test_index_children_newsy_first_then_newest(self):
+        s = p.sitemap_summary(SM_INDEX, "2026-12-17")
+        self.assertEqual(s["kind"], "index")
+        self.assertEqual(p.pick_children(s["children"]), ["https://news.example/sitemap-press-releases.xml",
+                                                          "https://news.example/sitemap-pages.xml", "https://news.example/sitemap-old.xml"])
+
+    def test_probe_reads_robots_sitemaps_and_children_without_titles(self):
+        lines, got = [], []
+        robots = "User-agent: *\nCrawl-delay: 4\nAllow: /\nSitemap: https://news.example/sitemap.xml\n"
+        old = p.HQ_SITES
+        p.HQ_SITES = [("시험 뉴스룸", "https://news.example/")]
+        try:
+            waits = []
+            p.probe_sitemaps(get=sitemap_get(got, robots), out=lines.append, clock=iter(range(10000)).__next__, sleep=waits.append, today="2026-12-17")
+        finally:
+            p.HQ_SITES = old
+        joined = "\n".join(lines)
+        self.assertIn("robots 사이트맵 1개 · Crawl-delay 4.0", joined)
+        self.assertIn("index 3개", joined)
+        self.assertIn("urlset 3개", joined)
+        self.assertTrue(all(w >= 4.0 for w in waits))                # Crawl-delay를 따른다
+        self.assertNotIn("gildong", joined.lower())                  # 글 주소 꼬리(이름·제목)는 안 찍는다
+        self.assertEqual(sum(1 for u in got if "sitemap-" in u), 3)  # 아이 3개까지
+
+    def test_probe_without_sitemap_lines_tries_standard_place_and_robots_block_stops(self):
+        lines, got = [], []
+        old = p.HQ_SITES
+        p.HQ_SITES = [("시험 뉴스룸", "https://news.example/")]
+        try:
+            p.probe_sitemaps(get=sitemap_get(got, None), out=lines.append, clock=iter(range(10000)).__next__, sleep=lambda s: None, today="2026-12-17")
+            self.assertIn("https://news.example/sitemap.xml", got)
+            got.clear()
+            p.probe_sitemaps(get=sitemap_get(got, "User-agent: *\nDisallow: /\nSitemap: https://news.example/sitemap.xml"),
+                             out=lines.append, clock=iter(range(10000)).__next__, sleep=lambda s: None, today="2026-12-17")
+            self.assertTrue(all(u.endswith("robots.txt") for u in got))
+        finally:
+            p.HQ_SITES = old
+
+    def test_gzip_sitemap_is_read(self):
+        import gzip as gz
+        r = R(200, text="", content=gz.compress(SM_URLS))
+        self.assertEqual(p.sitemap_summary(p.sitemap_bytes(r, "https://news.example/sitemap-a.xml.gz"), "2026-12-17")["count"], 3)
+
+
 if __name__ == "__main__":
     unittest.main()
