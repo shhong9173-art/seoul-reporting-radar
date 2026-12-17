@@ -2522,6 +2522,21 @@ test('scoop candidates: business-report number clues (DART_METRIC) are leads, no
   assert.match(weak.text, /해외판매/);    // 걷어낸 쪽에 그대로 남는다
 });
 
+test('partner_filings EIA 헝가리: 문서에 결정문·절차 종료 결정이 붙은 공고는 문서로 본 진행을 적는다', async () => {
+  const { euSiteSection } = await import('../cloudflare/overseas.mjs');
+  const base = { country: '헝가리', company: '한국타이어', tier: 'A', kindKo: '환경 허가 절차 시작(대기 배출·통합 환경 허가 등)', title: 'Hankook Tire Magyarország Kft. Rácalmás, Hankook tér 1.' };
+  const u = (m, f) => `https://kormanyhivatalok.hu/system/files/dokumentum/fejer/${m}/${f}`;
+  const doc = { generatedAt: '2026-12-12T20:35:00+09:00', checks: [], events: [], notices: [
+    { ...base, id: 'huk:137416', posted: '2025-10-15', docs: [{ label: 'tájékoztatás', size: '1.13 MB', url: u('2025-10', 'fe_ktf_10640_2_2025_honlap_taj_alairt.pdf') }, { label: 'végzés', size: '1.07 MB', url: u('2025-10', 'fe_ktf_10640_9_2025_eljaras-megszuntetese_alairt.pdf') }] },
+    { ...base, id: 'huk:192644', posted: '2026-08-28', docs: [{ label: 'tájékoztatás', size: '1.12 MB', url: u('2026-08', 'fe_ktf_9879_2_2026_honlap_taj_alairt.pdf') }, { label: 'határozat', size: '696 KB', url: u('2026-09', 'fe_ktf_9879_8_2026_hatarozat_alairt.pdf') }, { label: 'határozat melléklete', size: '16.18 KB', url: u('2026-09', 'fe_ktf_9879_8_2026_hatarertek_melleklet.pdf') }] },
+    { ...base, id: 'huk:207590', posted: '2026-11-17', docs: [{ label: 'Tájékoztatás', size: '1.12 MB', url: u('2026-11', 'fe_ktf_12115_2_2026_honlap_taj_alairt.pdf') }] }] };
+  const p = euSiteSection(doc, '', 20).join('\n');
+  assert.match(p, /문서: [^\n]*eljaras-megszuntetese_alairt\.pdf · 문서로 본 진행: 절차 종료 결정\(eljárás megszüntetése, 2025-10 게시\) — 취하·각하 사유는 원문 확인/);
+  assert.match(p, /문서: [^\n]*hatarertek_melleklet\.pdf · 문서로 본 진행: 결정문\(határozat\) 게시\(2026-09\) — 허가·조건은 원문 확인/);
+  assert.match(p, /문서: [^\n]*fe_ktf_12115_2_2026_honlap_taj_alairt\.pdf\n|문서: [^\n]*fe_ktf_12115_2_2026_honlap_taj_alairt\.pdf$/);
+  assert.doesNotMatch(p, /12115_2_2026_honlap_taj_alairt\.pdf · 문서로 본 진행/);
+});
+
 test('scoop candidates: a correction filing shows what changed before the same-counterparty comparison', async () => {
   const env = PRIVATE().env;
   const now = Date.now();

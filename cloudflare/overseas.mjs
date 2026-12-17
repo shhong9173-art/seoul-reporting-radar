@@ -485,7 +485,13 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
       if (facts.length) out.push(`   ${facts.join(' · ')}`);
       if (x.gloss) out.push(`   낱말 풀이(번역 아님): ${x.gloss}`);
       if (x.stale) out.push('   게시 14일 넘어 처음 보인 공고 — 목록에만(레이더에 안 올림)');
-      out.push(`   문서: ${(x.docs ?? []).map((d) => `${d.label}(${d.size}) ${d.url}`).join(' · ') || '없음'}${x.media ? ` · 문서고 번호 ${x.media}` : ''}`);
+      // 12-13: 문서 목록에 결정문(határozat)·절차 종료 결정(végzés … eljárás megszüntetése)이 붙어 있어도 줄은 '절차 시작'만 말했다 — 문서로 본 진행을 따로 적는다(올린 달은 문서 주소의 폴더)
+      const huMonth = (d) => String(d.url ?? '').match(/\/(20\d\d-\d\d)\//)?.[1];
+      const huStop = (x.docs ?? []).find((d) => /megsz[uü]ntet/i.test(`${d.label} ${d.url}`));
+      const huDecided = (x.docs ?? []).find((d) => /^hat[aá]rozat$/i.test(String(d.label ?? '').trim()) || /_hatarozat_/i.test(String(d.url ?? '')));
+      const huProgress = huStop ? ` · 문서로 본 진행: 절차 종료 결정(eljárás megszüntetése${huMonth(huStop) ? `, ${huMonth(huStop)} 게시` : ''}) — 취하·각하 사유는 원문 확인`
+        : huDecided ? ` · 문서로 본 진행: 결정문(határozat) 게시${huMonth(huDecided) ? `(${huMonth(huDecided)})` : ''} — 허가·조건은 원문 확인` : '';
+      out.push(`   문서: ${(x.docs ?? []).map((d) => `${d.label}(${d.size}) ${d.url}`).join(' · ') || '없음'}${x.media ? ` · 문서고 번호 ${x.media}` : ''}${huProgress}`);
       continue;
     }
     if (x.country === '멕시코') {
