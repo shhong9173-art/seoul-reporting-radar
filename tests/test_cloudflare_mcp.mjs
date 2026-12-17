@@ -8806,6 +8806,37 @@ test('us_epa: a new model is A, an EV range change B, carryover C; tool shows EP
   assert.ok(!items.items.find((x) => x.id === 'epa:4'));
 });
 
+test('us_epa 12-17: EPA 시험 차량 목록 — 시험 새 모델 A·시험 새 파워트레인 B·시험 새 구성 C, fueleconomy.gov 실패는 미확인', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const tc = (id, kind, model, extra = {}) => ({ id, source: 'testcar', company: '기아', make: 'Kia', year: '2027', model, baseModel: model.split(' ')[0], atvType: '전기',
+    vclass: 'Car', drive: 'Front Wheel Drive', trany: 'Automatic 1단', disp: '0', hp: '201', fe: ['Multi-Day EV Test 120.5 MPG'], tests: 2, fileDate: '2026-10-24',
+    created: '2026-10-24', kind, url: 'https://www.epa.gov/compliance-and-fuel-economy-data/data-cars-used-testing-fuel-economy', firstSeen: '2026-10-26T06:20:00+09:00', isNew: true, ...extra });
+  const doc = { schema: 'us_epa/v1', generatedAt: '2026-10-26T06:20:00+09:00', status: 'partial',
+    checks: [{ source: 'EPA fueleconomy.gov 차량 파일', status: 'failed', error: 'HTTP 503' }, { source: 'NHTSA vPIC 모델명(VIN 등록)', status: 'ok', models: 35 },
+      { source: 'EPA 시험 차량 목록(Test Car List, epa.gov)', status: 'ok', files: { 2026: '2026-10-24', 2027: '2026-10-24' }, read: ['2027:2026-10-24'], new: 3 }],
+    vehicles: [], testCars: [tc('tc:aaa', '시험 새 모델', 'EV2'),
+      tc('tc:bbb', '시험 새 파워트레인', 'TUCSON HYBRID AWD', { company: '현대차', make: 'Hyundai', atvType: '하이브리드', drive: 'All Wheel Drive', disp: '1.6', fe: [] }),
+      tc('tc:ccc', '시험 새 구성', 'K4', { atvType: '내연', disp: '2.0', fe: ['FTP 30.2 MPG'] })], rules: ['미국 사양이다.'] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-epa', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('radar_today', { hours: 72, include_minor: true }, opts);
+  const sec = (t) => r.text.split(`[${t} · `)[1].split(/\n\[[ABC] · /)[0];
+  assert.match(sec('A'), /미국 EPA 시험 차량 목록\(시험 새 모델\): 2027 Kia EV2 · 전기 · Front Wheel Drive — 인증을 위한 시험 자료\(출시·판매 확정 아님\) · 파일 2026-10-24/);
+  assert.match(sec('B'), /미국 EPA 시험 차량 목록\(시험 새 파워트레인\): 2027 Hyundai TUCSON HYBRID AWD · 하이브리드/);
+  assert.match(sec('C'), /미국 EPA 시험 차량 목록\(시험 새 구성\): 2027 Kia K4 · 내연/);
+  const t = (await call('us_epa', {}, opts)).text;
+  assert.match(t, /미확인\(0건 아님\): EPA fueleconomy\.gov 차량 파일\(HTTP 503\)/);
+  assert.match(t, /\[EPA 시험 차량 목록\(Test Car List\) · 새 시험 구성\] 3건 · 파일 2026년형 2026-10-24 · 2027년형 2026-10-24\n- \[신규\] 2026-10-24 · 시험 새 모델 · 2027 Kia EV2\n   잡힌 사실: 전기 · Front Wheel Drive · Automatic 1단 · 201마력 · 시험 2건 \(Multi-Day EV Test 120\.5 MPG\)/);
+  assert.match(t, /배기량 1\.6L/);
+  assert.doesNotMatch(t, /배기량 0L/);
+  const only = (await call('us_epa', { kind: '시험 새 모델' }, opts)).text;
+  assert.match(only, /새 시험 구성\] 1건/);
+  assert.match(only, /새 등록 0건/);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  assert.deepEqual(items.items.find((x) => x.id === 'tc:aaa').check.terms, ['EV2', '미국']);
+  assert.ok(!items.items.find((x) => x.id === 'tc:ccc'));
+});
+
 test('us_epa: a hybrid new to an existing model is 새 파워트레인 (B), not a carryover (12-12 Seltos)', async () => {
   const opts = PRIVATE();
   const doc = { schema: 'us_epa/v1', generatedAt: '2026-12-11T19:56:00+09:00', checks: [{ source: 'EPA fueleconomy.gov 차량 파일', status: 'ok', fileModified: 'Fri, 20 Nov 2026 14:30:38 GMT' }],
