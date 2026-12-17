@@ -4053,7 +4053,7 @@ export async function krStats(ctx, args) {
   const doc = await readFeed(ctx, 'kr-stats');
   if (!doc) return missing('국내 월간 통계(ECOS·KOSIS·KAIDA)', '평일 07:30');
   if (doc.broken) return textResult('저장된 국내 월간 통계 형식 오류 — 미확인.', true);
-  const section = ['kaida', 'price', 'production', 'us_imports', 'customs', 'carsales'].includes(args.section) ? args.section : null;
+  const section = ['kaida', 'price', 'production', 'us_imports', 'customs', 'carsales', 'uk'].includes(args.section) ? args.section : null;
   const q = String(args.company ?? '').trim();
   const limit = clampInt(args.limit, 1, 60, 12);
   const onlySignals = !(args.show_all === true || args.show_all === 'true');
@@ -4080,6 +4080,22 @@ export async function krStats(ctx, args) {
       for (const texts of byBrand.values()) out.push(`   - ${texts.join(' / ')}`);
     } else if (sig.length) out.push(`   출입처 신호: ${sig.map((s) => s.text).join(' / ')}`);
     out.push('   검증 상태: KAIDA 회원사 신규등록(월 1회 공개). 같은 날 협회 보도자료가 나온다 — 순위·기록은 보도 대조 필수');
+  }
+  // 12-18: 영국 SMMT 신차 등록(브랜드별) — 출입처 브랜드 최근 달(최신부터 3달), 값은 SMMT가 적은 그대로
+  if (!section || section === 'uk') {
+    const sm = doc.smmtMonths ?? {};
+    const ps = Object.keys(sm).sort().reverse();
+    const BR = [['Hyundai', '현대'], ['Kia', '기아'], ['Genesis', '제네시스'], ['KGM', 'KGM'], ['SsangYong', 'KGM']];
+    const find = (t, b) => Object.entries(t ?? {}).find(([k]) => k.trim().toLowerCase() === b.toLowerCase())?.[1];
+    out.push(`\n[영국 신차 등록 · SMMT 브랜드별 월간] ${ps.length ? `최신 ${ps[0]} · 기록 ${ps.length}달` : '아직 수집 전'}`);
+    for (const p of ps.slice(0, 3)) {
+      const m = sm[p] ?? {};
+      const parts = BR.map(([b, ko]) => [ko, find(m.brands, b)]).filter(([ko, v]) => v && matches(q, ko, '현대차', '기아'))
+        .map(([ko, v]) => `${ko} ${fmtN(v.units)}대(${pct2(v.change)}, 점유 ${v.share ?? '?'}%, ${v.rank ?? '?'}위)`);
+      const tot = m.total?.units ? ` · 시장 ${fmtN(m.total.units)}대(${pct2(m.total.change)})` : '';
+      if (parts.length) out.push(`- ${p}: ${parts.join(' · ')}${tot}`);
+    }
+    if (ps.length) out.push('   검증 상태: SMMT 공개 화면 표(신차 등록 — 판매·출고와 다름, 증감률은 SMMT 값). 원문 https://www.smmt.co.uk/vehicle-data/car-registrations/');
   }
   // 11-22: 미국 수입액(백만달러)에 원화를 붙인다 — 기사는 원화를 같이 쓴다(출입처 외신 줄과 같은 한국은행 매매기준율, global-beat 저장분).
   // 환율을 못 읽으면 달러만 둔다(추정 환율을 쓰지 않는다).

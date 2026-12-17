@@ -51,7 +51,7 @@ def kaida_html(rows, total):
 
 def run(*a, **k):
     # 완성차 판매 엑셀은 test_carsales에서 따로 본다(여기 가짜 HTTP는 통계 원천만 흉내 낸다)
-    return w.run(*a, car_sales=False, **{"hs6": False, **k})   # HS6 월별은 저장소 파일을 읽으니 여기서는 끄고 HS6 시험에서 따로 넣는다
+    return w.run(*a, car_sales=False, **{"hs6": False, "smmt": False, **k})   # HS6 월별은 저장소 파일을 읽으니 여기서는 끄고 HS6 시험에서 따로 넣는다(SMMT도 따로)
 
 
 class Resp:
