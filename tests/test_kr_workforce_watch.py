@@ -138,6 +138,26 @@ class WorkforceTest(unittest.TestCase):
         self.assertEqual(w.project_tier("현대제철 당진 사무동 청소"), "C")
         self.assertEqual(w.month_before("202601"), "202512")
 
+    def test_dash_ilyong_contractor_prefix_is_split_and_old_records_reused_12_12(self):
+        import re
+        steel = re.compile("현대제철")
+        # 12-12 운영: 괄호 없는 '-일용 ' — 시공사 이름이 공사 이름에 남아 '적용일 미확인' A로 따로 떴다
+        self.assertEqual(w.project_key("미주설비(주)-일용 현대제철 당진제철소 LNG자가발전 사업 / HVAC공사", steel), "현대제철 당진제철소 LNG자가발전 사업")
+        self.assertEqual(w.project_key("한빛설비(주)-상용 현대제철 당진 수소환원 실증 설비 사업 전기공사", steel), "현대제철 당진 수소환원 실증 설비 사업")
+        r, d, p = world()
+        first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        region = next(x for x in first["projects"] if "자가발전" in x["title"])["region"]
+        old_title = "미주설비(주)-일용 현대제철 당진 수소환원 실증 설비 사업"
+        first["projects"].append({"id": f"현대제철:{w.norm(old_title).lower()}:{region[:2]}", "company": "현대제철", "title": old_title,
+                                  "names": [old_title + " / HVAC공사"], "sites": 1, "region": region, "month": "202609", "tier": "A",
+                                  "firstSeen": "2026-10-01T09:00:00+09:00", "baseline": False})
+        r2, d2, p2 = world(oct_data=True)
+        r2.append(rec(3108, "202610", "한빛설비(주)-일용 현대제철 당진 수소환원 실증 설비 사업 / 전기공사", "44", "270"))
+        doc = w.run(CFG, now=NOW + dt.timedelta(days=20), previous=first, api=FakeApi(r2, d2, p2), clock=Clock())
+        self.assertNotIn("수소환원", json.dumps(doc["events"], ensure_ascii=False))   # 이미 알린 공사를 새 공사로 다시 알리지 않는다
+        old = next(x for x in doc["projects"] if x["title"] == old_title)
+        self.assertEqual(old["sites"], 2)
+
     def test_baseline_backfill_then_delta(self):
         r, d, p = world()
         api = FakeApi(r, d, p)
