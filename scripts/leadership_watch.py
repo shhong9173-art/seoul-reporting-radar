@@ -840,7 +840,7 @@ def krs_bulletin(pages, out_pages, events, prev_state, *, now, stamp, get, sleep
     robots = robots if robots is not None else {}
     host = urlparse(KRS_BULLETIN).netloc.lower()
     if host not in robots:
-        robots[host] = robots_parser(get, KRS_BULLETIN.format(day=yesterday.isoformat()))
+        robots[host] = robots_parser(get, KRS_BULLETIN.format(day=yesterday.isoformat()), sleep=sleep)
     rp, rerr = robots[host]
     if rp is None or not robots_allows(rp, KRS_BULLETIN.format(day=yesterday.isoformat())):
         err = rerr or "robots.txt가 막음 — 읽지 않음"
@@ -1143,13 +1143,22 @@ def feed_events(page, items, seen, first, stamp, recent_from):
     return out
 
 
-def robots_parser(get, url):
-    """(파서 또는 'allow-all' 또는 None, 오류). robots.txt 4xx는 없음 = 허용(RFC 9309), 5xx·연결 실패는 이번 실행 건너뜀."""
+ROBOTS_RETRY_WAIT = 5.0   # 12-17: robots.txt 연결 끊김 한 번으로 BMW 뉴스룸 두 곳이 그 실행 통째로 미확인 — 곧바로 한 번만 더
+
+
+def robots_parser(get, url, sleep=time.sleep):
+    """(파서 또는 'allow-all' 또는 None, 오류). robots.txt 4xx는 없음 = 허용(RFC 9309), 5xx·연결 실패는 이번 실행 건너뜀.
+    연결 끊김·시간 초과는 ROBOTS_RETRY_WAIT초 뒤 한 번만 더 묻는다(5xx·4xx는 받은 대로)."""
     p = urlparse(url)
-    try:
-        r = get(f"{p.scheme}://{p.netloc}/robots.txt", headers=page_watch.HEADERS, timeout=30)
-    except Exception as e:  # noqa: BLE001
-        return None, f"robots.txt {type(e).__name__}"
+    r = None
+    for attempt in (1, 2):
+        try:
+            r = get(f"{p.scheme}://{p.netloc}/robots.txt", headers=page_watch.HEADERS, timeout=30)
+            break
+        except Exception as e:  # noqa: BLE001
+            if attempt == 2 or not re.search(r"ConnectionError|Timeout|RemoteDisconnected|ChunkedEncodingError", type(e).__name__):
+                return None, f"robots.txt {type(e).__name__}"
+            sleep(ROBOTS_RETRY_WAIT)
     code = getattr(r, "status_code", 0)
     if 400 <= code < 500:
         return "allow-all", None
@@ -1312,7 +1321,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
         fetch_url = REGISTRY_API[reg].format(ico=p["ico"]) if reg else p["url"]   # 등기는 API 주소의 robots.txt를 본다
         host = urlparse(fetch_url).netloc.lower()
         if host not in robots:
-            robots[host] = robots_parser(get, fetch_url)
+            robots[host] = robots_parser(get, fetch_url, sleep=sleep)
             sleep(PAUSE)
         rp, rerr = robots[host]
         if rp is None:

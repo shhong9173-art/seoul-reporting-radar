@@ -1294,3 +1294,30 @@ class PageList(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RobotsRetry(unittest.TestCase):
+    def test_robots_connection_error_is_asked_once_more_12_17(self):
+        # 12-17 18:50: robots.txt ConnectionError 한 번으로 BMW 뉴스룸 두 곳이 그 실행 통째로 미확인이었다
+        calls, waits = [], []
+
+        def flaky(url, headers=None, timeout=None, **kw):
+            calls.append(url)
+            if len(calls) == 1:
+                raise type("ConnectionError", (Exception,), {})("x")
+            return R(404, "")
+        self.assertEqual(w.robots_parser(flaky, "https://ex.example.com/a", sleep=waits.append), ("allow-all", None))
+        self.assertEqual((len(calls), waits), (2, [w.ROBOTS_RETRY_WAIT]))
+
+        def down(url, headers=None, timeout=None, **kw):
+            raise type("ConnectionError", (Exception,), {})("x")
+        self.assertEqual(w.robots_parser(down, "https://ex.example.com/a", sleep=lambda s: None), (None, "robots.txt ConnectionError"))
+        n = []
+
+        def bad(url, headers=None, timeout=None, **kw):
+            n.append(url)
+            raise ValueError("x")
+        self.assertEqual(w.robots_parser(bad, "https://ex.example.com/a", sleep=lambda s: None), (None, "robots.txt ValueError"))
+        self.assertEqual(len(n), 1)                                       # 연결 문제가 아니면 다시 묻지 않는다
+        self.assertEqual(w.robots_parser(lambda *a, **k: R(503, ""), "https://ex.example.com/a", sleep=lambda s: None),
+                         (None, "robots.txt HTTP 503"))                   # 5xx는 받은 대로(이번 실행 건너뜀)
