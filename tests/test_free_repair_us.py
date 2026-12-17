@@ -71,7 +71,12 @@ class Parts(unittest.TestCase):
         for domestic in ("K8(GL3) HEV", "타스만(TK)", "스타리아 (US4 PE)", "레이 (TAM)", "쏠라티", "BMW 740 xDrive", "E 300 4MATIC", "KOLEOS (콜레오스)"):   # 미국 판매 이름 없음·차명 다름
             self.assertIsNone(u.us_models({"model": domestic}), domestic)
         self.assertEqual(u.model_years("2026-01-21 ~ 2026-09-04"), [2026, 2027])
-        self.assertEqual(u.model_years("2019-03-01 ~ 2022-05-31"), [2019, 2021, 2023])
+        self.assertEqual(u.model_years("2019-03-01 ~ 2022-05-31"), [2019, 2021, 2022])
+        # 12-13: 카니발 2023-11-07~2026-05-28을 2023·2025·2027로 조회하던 것 — 11월 시작은 다음 해 연식부터, 5월 끝은 +1 없음
+        self.assertEqual(u.model_years("2023-11-07 ~ 2026-05-28"), [2024, 2025, 2026])
+        self.assertEqual(u.model_years("2026-08-13 ~ 2026-09-04"), [2026, 2027])
+        self.assertEqual(u.model_years("2026-11-02 ~ 2026-12-20"), [2027])
+        self.assertEqual(u.model_years("2024-02-01 ~ 2025-01-31"), [2024, 2025, 2026])
         self.assertEqual(u.model_years(""), [])
         self.assertEqual([p[0] for p in u.domestic_parts(PALISADE)], ["ABS"])
         # 제목의 부품 이름 + 원인 문장(조치 칸은 안 본다)

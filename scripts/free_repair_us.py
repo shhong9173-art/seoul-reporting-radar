@@ -187,15 +187,19 @@ def produced_for(item):
 
 
 def model_years(produced):
-    """생산기간 'YYYY-MM-DD ~ YYYY-MM-DD' → 미국 연식 후보(≤3: 처음·가운데·끝). 하반기 생산은 다음 연식일 수 있어 끝 해 +1까지."""
-    ys = [int(y) for y in re.findall(r"(20\d{2})[-.]\d{1,2}", str(produced or ""))]
-    if not ys:
+    """생산기간 'YYYY-MM-DD ~ YYYY-MM-DD' → 미국 연식 후보(≤3). 하반기 생산은 다음 연식일 수 있어 끝 해 +1까지.
+    12-13: 달을 보지 않고 처음·가운데·끝을 골라 카니발(2023-11~2026-05)을 2023·2025·2027년형으로 조회했다 — 실제 연식 2024·2026을 건너뜀.
+    10월 이후에 시작한 생산은 그해 연식을 빼고, 끝 해 +1은 자리가 남을 때만 붙인다. 생산 해가 3개를 넘으면 그 안에서 처음·가운데·끝."""
+    ym = [(int(y), int(m)) for y, m in re.findall(r"(20\d{2})[-.](\d{1,2})", str(produced or ""))]
+    if not ym:
         return []
-    lo, hi = min(ys), max(ys)
-    cand = list(range(lo, hi + 2))
-    if len(cand) <= MAX_YEARS:
-        return cand
-    return sorted({cand[0], cand[len(cand) // 2], cand[-1]})
+    (ly, lm), (hy, _hm) = min(ym), max(ym)
+    lo = ly + 1 if lm >= 10 else ly
+    core = list(range(lo, max(lo, hy) + 1))
+    if len(core) > MAX_YEARS:
+        return sorted({core[0], core[len(core) // 2], core[-1]})
+    cand = core + ([hy + 1] if hy + 1 > core[-1] else [])
+    return cand if len(cand) <= MAX_YEARS else core
 
 
 def domestic_parts(item):
