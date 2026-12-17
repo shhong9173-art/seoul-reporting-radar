@@ -261,6 +261,25 @@ class SitemapProbe(unittest.TestCase):
         self.assertEqual(sk, '<details.card><summary.card-header><h5.mb-0></h5></summary><div.card-body><span.date></span><a></a></div></details>')
         self.assertNotIn("Hankook", p.html_shape(det))
 
+    def test_xlsx_shape_counts_marked_column_values(self):
+        try:
+            import io
+            import openpyxl
+        except ImportError:
+            self.skipTest("openpyxl 없음")
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Test Cars"
+        ws.append(["Model Year", "Represented Test Veh Make", "Represented Test Veh Model", "Test Number"])
+        for mk, md in (("HYUNDAI", "IONIQ 5"), ("HYUNDAI", "TUCSON"), ("KIA", "EV9"), ("TOYOTA", "RAV4")):
+            ws.append([2027, mk, md, "X1"])
+        buf = io.BytesIO()
+        wb.save(buf)
+        shape = p.xlsx_shape(buf.getvalue(), ["Veh Make"])
+        self.assertIn("시트 'Test Cars' 줄 4 · 칸 4", shape)
+        self.assertIn("[Represented Test Veh Make] HYUNDAI:2, KIA:1, TOYOTA:1", shape)
+        self.assertEqual(p.xlsx_shape(b"not a zip"), "엑셀 아님(BadZipFile)")
+
     def test_gzip_sitemap_is_read(self):
         import gzip as gz
         r = R(200, text="", content=gz.compress(SM_URLS))

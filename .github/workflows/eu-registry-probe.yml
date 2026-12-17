@@ -37,7 +37,7 @@ jobs:
           python-version: '3.12'
       - name: Test probe
         run: |
-          pip install -q requests
+          pip install -q requests "openpyxl>=3.1,<4"
           python -m unittest discover -s tests -p 'test_eu_registry_probe.py' -v
       - name: Probe CZ/SK/PL/HU registers and HQ newsroom feeds (status, size, shape, counts only)
         if: ${{ inputs.part != 'leadership-dry' && inputs.part != 'url-check' }}

@@ -525,12 +525,44 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
         out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} HTTP {r.status_code} · "
             f"{round(clock() - t0, 1)}초 · {size}바이트 · 형 {str(h.get('Content-Type', '?'))[:40]} · 서버 {str(h.get('Server', '?'))[:30]} · "
             f"최종 {fin.netloc}{fin.path[:60]} · 넘겨받음 {hops}번")
+        if "spreadsheetml" in str(h.get("Content-Type", "")).lower() or urlparse(url).path.lower().endswith(".xlsx"):
+            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 표 꼴 — {xlsx_shape(getattr(r, 'content', b'') or b'', markers)}")
         if "html" in str(h.get("Content-Type", "")).lower():
             out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 화면 꼴 — {html_shape(r.text or '')}")
             if markers:
                 out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 표지 수 — "
                     + " · ".join(f"{m[:40]}:{(r.text or '').count(m)}" for m in markers[:12]))
     return 0
+
+
+def xlsx_shape(raw, markers=()):
+    """엑셀 표 꼴(12-17 EPA 시험 차량 목록 확인): 시트 이름·첫 줄(칸 이름)·줄 수, marker 낱말이 든 칸의 값별 줄 수(상위 8).
+    칸 값은 marker로 고른 칸(제조사 같은 칸)만 센다 — 사람 이름 칸은 고르지 않는다."""
+    try:
+        import io
+        import openpyxl
+    except ImportError:
+        return "openpyxl 없음"
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    except Exception as e:  # noqa: BLE001
+        return f"엑셀 아님({type(e).__name__})"
+    parts = []
+    for ws in wb.worksheets[:3]:
+        rows = ws.iter_rows(values_only=True)
+        head = next(rows, None) or ()
+        names = [str(x).strip() if x is not None else "" for x in head]
+        want = [i for i, n in enumerate(names) if any(m.lower() in n.lower() for m in markers)] if markers else []
+        tallies = {i: collections.Counter() for i in want}
+        n = 0
+        for row in rows:
+            n += 1
+            for i in want:
+                if i < len(row) and row[i] is not None:
+                    tallies[i][str(row[i]).strip()[:30]] += 1
+        tl = " · ".join(f"[{names[i][:30]}] " + ", ".join(f"{k}:{v}" for k, v in tallies[i].most_common(8)) for i in want)
+        parts.append(f"시트 '{ws.title[:30]}' 줄 {n} · 칸 {len(names)}: {' | '.join(x[:28] for x in names[:70])}" + (f" · 값 {tl}" if tl else ""))
+    return " ;; ".join(parts)[:3500]
 
 
 def html_shape(html):
