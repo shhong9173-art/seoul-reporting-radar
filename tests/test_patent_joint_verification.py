@@ -102,4 +102,46 @@ class JointVerification(unittest.TestCase):
         a[2]["deepSourceGeneratedAt"]="2026-10-14T00:00:00+09:00"
         with self.assertRaisesRegex(ValueError,"official_patent_snapshot_inconsistent"):
             v.build(*a,now=NOW)
+    def test_current_claims_snapshot_is_marked_current(self):
+        r=v.build(*sources(),now=NOW)
+        self.assertTrue(r["claimSourceCurrent"])
+        self.assertEqual(r["claimSourceDatasetGeneratedAt"],"2026-10-15T10:30:00+09:00")
+    def test_older_claims_snapshot_kept_when_claim_budget_ran_out_12_17(self):
+        # 12-17 운영: 청구항 비교가 KIPRIS 몫 0건으로 12-10 회차에 멈춰 공동출원 검증 전체가 일주일 멈췄다
+        a=sources()
+        old="2026-10-13T10:00:00+09:00"
+        a[3]["generatedAt"]=old
+        a[3]["patentDatasetGeneratedAt"]=old
+        a[3]["deepDatasetGeneratedAt"]=old
+        r=v.build(*a,now=NOW)
+        self.assertFalse(r["claimSourceCurrent"])
+        self.assertEqual(r["claimSourceDatasetGeneratedAt"],old)
+        self.assertEqual(r["status"],"official_source_window_verified_not_scoop")
+        self.assertTrue(r["recentCoverageComplete"])
+        # 출원번호까지 맞는 공보의 청구항 1항은 앞 회차 것이라도 같은 문구 — 확인됨으로 남는다
+        lead=r["recentResearchQueue"][0]
+        self.assertEqual(lead["claim1Status"],"official_claim1_verified_text_only_no_novelty_certification")
+        # 앞 회차 청구항 파일에 없는 공보는 미검증
+        self.assertEqual(r["olderReferenceQueue"][0]["claim1Status"],"claim1_not_verified_for_this_application")
+        self.assertEqual(r["confirmedScoops"],0)
+    def test_older_claims_still_checks_application_number(self):
+        a=sources()
+        old="2026-10-13T10:00:00+09:00"
+        a[3].update(generatedAt=old,patentDatasetGeneratedAt=old,deepDatasetGeneratedAt=old)
+        a[3]["reviews"][0]["currentApplication"]="1020250011111"
+        with self.assertRaisesRegex(ValueError,"claim_of_different_application"):
+            v.build(*a,now=NOW)
+    def test_claims_from_a_later_snapshot_than_official_fails_closed(self):
+        # 시간이 거꾸로인 회차(청구항이 공보보다 뒤 회차)는 섞인 자료 — 그대로 막는다
+        a=sources()
+        later="2026-10-15T10:45:00+09:00"
+        a[3].update(patentDatasetGeneratedAt=later,deepDatasetGeneratedAt=later)
+        with self.assertRaisesRegex(ValueError,"official_patent_snapshot_inconsistent"):
+            v.build(*a,now=NOW)
+    def test_claims_with_only_one_older_stamp_and_bad_stamp_fail_closed(self):
+        a=sources()
+        a[3]["patentDatasetGeneratedAt"]="2026-10-13T10:00:00+09:00"
+        a[3]["deepDatasetGeneratedAt"]="not-a-time"
+        with self.assertRaisesRegex(ValueError,"official_patent_snapshot_inconsistent"):
+            v.build(*a,now=NOW)
 if __name__=="__main__":unittest.main()

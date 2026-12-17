@@ -50,6 +50,33 @@ class HealthTests(unittest.TestCase):
             "deepDatasetGeneratedAt":"2026-10-13T09:01:00+09:00"})
     def tearDown(self):
         self.temp.cleanup()
+    def test_joint_verification_from_this_run_is_ok_12_17(self):
+        snap(self.root,"patent_joint_verification_latest.json",{
+            "generatedAt":"2026-10-13T09:03:00+09:00",
+            "officialSourceGeneratedAt":"2026-10-13T09:00:00+09:00",
+            "deepSourceGeneratedAt":"2026-10-13T09:01:00+09:00",
+            "claimSourceCurrent":False,"claimSourceDatasetGeneratedAt":"2026-10-10T09:00:00+09:00"})
+        x=p.audit(dict.fromkeys(p.STEPS,"success"),root=self.root)
+        self.assertEqual(x["jointVerificationStatus"],"ok")
+        self.assertTrue(x["datasets"]["joint"]["consistent"])
+        self.assertFalse(x["datasets"]["joint"]["claimSourceCurrent"])
+        self.assertEqual(x["datasets"]["joint"]["claimSnapshotAt"],"2026-10-10T09:00:00+09:00")
+        self.assertEqual(x["status"],"ready")
+    def test_joint_verification_left_from_an_earlier_run_is_flagged_12_17(self):
+        # 12-10~12-17 운영: 공동출원 검증이 매 실행 실패해 12-10 결과가 남았는데 진단엔 안 보였다
+        snap(self.root,"patent_joint_verification_latest.json",{
+            "generatedAt":"2026-10-06T09:03:00+09:00",
+            "officialSourceGeneratedAt":"2026-10-06T09:00:00+09:00",
+            "deepSourceGeneratedAt":"2026-10-06T09:01:00+09:00"})
+        x=p.audit(dict.fromkeys(p.STEPS,"success"),root=self.root)
+        self.assertEqual(x["jointVerificationStatus"],"optional_stale_or_missing")
+        self.assertFalse(x["datasets"]["joint"]["consistent"])
+        self.assertNotIn("claimSourceCurrent",x["datasets"]["joint"])
+        self.assertEqual(x["status"],"ready")        # 선택 단계 — 전체 준비 상태는 그대로
+    def test_missing_joint_verification_is_not_ok(self):
+        x=p.audit(dict.fromkeys(p.STEPS,"success"),root=self.root)
+        self.assertEqual(x["jointVerificationStatus"],"optional_stale_or_missing")
+        self.assertFalse(x["datasets"]["joint"]["exists"])
     def test_consistent_success_is_ready(self):
         x=p.audit(dict.fromkeys(p.STEPS,"success"),root=self.root)
         self.assertEqual(x["status"],"ready")

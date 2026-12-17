@@ -31,6 +31,22 @@ def timestamp(value):
     except (ValueError,TypeError) as e:
         raise ValueError("invalid_source_timestamp") from e
 
+def claims_current(official,deep,claims):
+    """청구항 비교 파일이 이번 공보·과거 제목 회차에서 나온 것이면 True, 앞 회차에서 나온 것이면 False.
+
+    12-17: 청구항 비교는 KIPRIS 공용 장부가 남는 몫만 주는 부가 조회라 달 후반엔 몫이 0이 되어 갱신이 멈춘다
+    (12-10 이후 '오늘 청구항 조회 몫 0건 → 기존 결과 보존'). 그 파일 회차가 공보 회차와 다르다고 공동출원 검증 전체를
+    멈추면 12-10 결과가 일주일째 그대로였다. 청구항 1항 원문은 공개번호·출원번호가 같으면 회차가 바뀌어도 같은 문구라,
+    앞 회차 파일은 받되(출원번호까지 맞는 공보만 '확인됨') 회차가 다르다고 밝힌다. 공보보다 뒤 회차(시간이 거꾸로)는 막는다."""
+    patent_at,deep_at=claims.get("patentDatasetGeneratedAt"),claims.get("deepDatasetGeneratedAt")
+    if patent_at==official.get("generatedAt") and deep_at==deep.get("generatedAt"):
+        return True
+    if (timestamp(patent_at)<=timestamp(official.get("generatedAt"))
+        and timestamp(deep_at)<=timestamp(deep.get("generatedAt"))
+        and timestamp(claims.get("generatedAt"))<=timestamp(deep.get("generatedAt"))):
+        return False
+    raise ValueError("official_patent_snapshot_inconsistent")
+
 def snapshot_gate(official,deep,story,claims):
     if not all(isinstance(x,dict) for x in (official,deep,story,claims)):
         raise ValueError("source_missing")
@@ -40,8 +56,6 @@ def snapshot_gate(official,deep,story,claims):
         or deep.get("patentDatasetGeneratedAt")!=official.get("generatedAt")
         or story.get("officialSourceGeneratedAt")!=official.get("generatedAt")
         or story.get("deepSourceGeneratedAt")!=deep.get("generatedAt")
-        or claims.get("patentDatasetGeneratedAt")!=official.get("generatedAt")
-        or claims.get("deepDatasetGeneratedAt")!=deep.get("generatedAt")
         or not isinstance(deep.get("partnerInvestigations"),list)
         or not isinstance(story.get("investigations"),list)
         or not isinstance(claims.get("reviews"),list)
@@ -53,6 +67,10 @@ def snapshot_gate(official,deep,story,claims):
         raise ValueError("invalid_joint_population")
     for data in (official,deep,story,claims):
         timestamp(data.get("generatedAt"))
+    try:
+        return claims_current(official,deep,claims)
+    except ValueError as e:
+        raise ValueError("official_patent_snapshot_inconsistent") from e
 
 def identify(row):
     pub=row.get("publicationNumber")
@@ -100,7 +118,7 @@ def build(official, deep, story, claims, *, now=None, days=3, max_items=30):
     now=now or datetime.now(KST)
     if now.tzinfo is None or not 1<=days<=7 or not 1<=max_items<=100:
         raise ValueError("invalid_review_window")
-    snapshot_gate(official,deep,story,claims)
+    claims_now=snapshot_gate(official,deep,story,claims)
     asof=now.astimezone(KST).date()
     earliest=asof-timedelta(days=days-1)
     story_by={}
@@ -188,6 +206,9 @@ def build(official, deep, story, claims, *, now=None, days=3, max_items=30):
         "deepSourceGeneratedAt":deep["generatedAt"],
         "storySourceGeneratedAt":story["generatedAt"],
         "claimSourceGeneratedAt":claims["generatedAt"],
+        # 청구항 비교 파일이 앞 회차면 False — 그 뒤 새로 잡힌 공보는 청구항 미확인으로 남는다(화면이 회차를 밝힘)
+        "claimSourceCurrent":claims_now,
+        "claimSourceDatasetGeneratedAt":claims.get("patentDatasetGeneratedAt"),
         "status":"historical_source_stale_recollect_before_current_pitch" if source_stale else "official_source_window_verified_not_scoop",
         "windowDays":days,
         "windowStart":earliest.strftime("%Y%m%d"),

@@ -10,6 +10,7 @@ for(const marker of [
   'unrepresentedOfficialJointRecords','recentCoverageComplete',
   'claim1Status','priorSameTitleStatus','pressIndexStatus',
   'companyApplicationVerified','recentJointInRepresentedSample',
+  'claimSourceCurrent','청구항 비교는',
   '인덱스','미보도 증명 아님','사업 제휴','단독 미확정',
   '새로운 공개특허','공식 공동출원 원자료'
 ].filter(x=>x!=='인덱스'&&x!=='새로운 공개특허')){

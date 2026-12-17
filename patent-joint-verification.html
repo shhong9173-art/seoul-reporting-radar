@@ -86,7 +86,10 @@ try{
   data.unrepresentedOfficialJointRecords+"건 · "+
   (stale?"원천 24시간 초과: 현재 신규 공개특허가 0건이라고 판단할 수 없음":
    data.recentCoverageComplete?"대상 공식 수집 범위 기준으로 3일간 목록 검증됨":"일부 출처 범위 미확인·0건 판정 금지")+
-  " · 단독 확정 0건";
+  " · 단독 확정 0건"+
+  // 12-17: 청구항 비교가 앞 회차면(KIPRIS 공용 장부 몫 부족 등) 그 회차를 밝힌다 — 그 뒤 새로 잡힌 공보는 청구항 미검증으로 나온다
+  (data.claimSourceCurrent===false?" · 청구항 비교는 "+(data.claimSourceDatasetGeneratedAt||"이전")+
+   " 공보 회차 기준(그 뒤 새 공보는 청구항 미검증)":"");
  for(const item of data.recentResearchQueue)render($("#recent"),item);
  if(!data.recentResearchQueue.length)
   paragraph($("#recent"),stale?"마지막 수집 스냅샷의 최근 3일 해당 기록 없음. 현재 신규 공개 없음이라는 뜻이 아닙니다.":
