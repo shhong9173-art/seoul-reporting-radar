@@ -1,5 +1,5 @@
 """국내 월간 통계 감시: 한국은행 ECOS 품목별 물가지수, KOSIS(철강협회 철강 생산·광공업동향 품목), KAIDA 수입 승용차 브랜드별 신규등록,
-현대차·기아 IR 모델별·해외 공장별 월간 판매 엑셀(carsales.py).
+현대차·기아 IR 모델별·해외 공장별 월간 판매 엑셀(carsales.py), 영국 SMMT 월간 신차 등록 브랜드별(smmt_registrations.py, 12-18).
 
 - 같은 계열(같은 품목·같은 지수 기준·같은 단위) 안에서만 비교한다. 지수 기준(2020=100, 2022.12=100)이 다른 품목끼리 비교하지 않는다.
 - 새 달 수치가 처음 보이면 그 달 기준으로 신호를 만든다: '그 달(값) 이후 최고/최저 — N개월 만'(12개월 이상), 전년 같은 달 대비 큰 변동,
@@ -364,7 +364,7 @@ def load_hs6(path=None):
         return None
 
 
-def run(cfg, *, now, previous=None, http=None, ecos_key="", kosis_key="", census_key="", car_sales=True, hs6=None):
+def run(cfg, *, now, previous=None, http=None, ecos_key="", kosis_key="", census_key="", car_sales=True, hs6=None, smmt=True):
     http = http or Http()
     stamp = now.isoformat(timespec="seconds")
     rules = cfg.get("signals", {})
@@ -440,6 +440,20 @@ def run(cfg, *, now, previous=None, http=None, ecos_key="", kosis_key="", census
                 events.append({"id": eid, "kind": "수입차 등록", "signal": x["kind"], "top": x.get("top", False), "period": latest,
                                "company": cfg["kaida"]["beats"].get(x["brand"], x["brand"]), "detectedAt": stamp, "text": f"KAIDA {latest} · {x['text']}"})
                 have.add(eid)
+    # 12-18: 영국 SMMT 월간 신차 등록(브랜드별) — 현대·기아 유럽 큰 시장의 첫 공식 수치(SMMT는 다음 달 4~6일). 화면은 최신 달만이라 달별로 이어 쌓는다
+    smmt_months = (previous or {}).get("smmtMonths") or {}
+    if smmt and cfg.get("smmt"):
+        import smmt_registrations
+        before = max(smmt_months) if smmt_months else None
+        smmt_months, scheck = smmt_registrations.collect(cfg["smmt"], now, previous, http)
+        checks.append(scheck)
+        sm_latest = max(smmt_months) if smmt_months else None
+        sm_baseline = not isinstance(previous, dict) or "smmtMonths" not in previous
+        if sm_latest and sm_latest != before and (not sm_baseline or smmt_registrations.fresh_first_run(sm_latest, now)):
+            ev = smmt_registrations.event(smmt_months, sm_latest, cfg["smmt"], now)
+            if ev and ev["id"] not in have:
+                events.append(ev)
+                have.add(ev["id"])
     cars, car_events = (previous or {}).get("carSales") or {}, []
     if car_sales:
         import carsales
@@ -464,13 +478,14 @@ def run(cfg, *, now, previous=None, http=None, ecos_key="", kosis_key="", census
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,
             "baselineSince": (previous or {}).get("baselineSince") or stamp, "series": series, "kaidaMonths": months,
             "kaida": {"period": latest, "total": months[latest]["total"] if latest else None, "brands": brands, "signals": ksig},
-            "carSales": cars,
+            "carSales": cars, "smmtMonths": smmt_months,
             "events": events[:600],
             "rules": ["같은 품목·같은 지수 기준·같은 단위 안에서만 비교한다. 지수는 수준이 아니라 기준 시점 대비 변화다.",
                       "'그 달 이후 최고·최저'는 조회 범위(설정 시작월 이후) 안의 사실이다. '역대'는 원 통계표 전체 이력으로 따로 확인한다.",
                       "수출입물가는 원화 기준(환율 효과 포함)이다. 계약통화 기준은 한국은행 원표에서 확인한다.",
                       "KAIDA는 수입 승용차 신규등록(협회 회원사 기준)이다. 목록에 없는 브랜드는 0대가 아니라 집계 밖일 수 있다.",  # 12-13: 테슬라는 표 1위로 나오는데 '테슬라 등 비회원'이라 적던 것
                       "미국 수입(Census)은 한국산 일반수입액(GEN_VAL_MO, 달러 명목)이다. 물량·단가·관세 영향은 따로 확인하고, 월별 변동이 크니 누적·전년 대비로 본다.",
+                      "영국 SMMT는 신차 '등록' 대수다(판매·출고와 다름). 증감률·점유율은 SMMT가 적은 값 그대로다.",
                       "통계 발표 날 보도자료가 함께 나오는 경우가 많다. 같은 수치 기사는 news_check로 먼저 본다.",
                       "조회 실패·미설정은 0건이 아니라 미확인."],
             "confirmedScoops": 0}

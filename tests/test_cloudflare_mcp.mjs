@@ -594,6 +594,27 @@ test('kr_stats 12-12: KAIDA 점유율을 소수 둘째 자리로 맞춘다(1.7%�
   assert.match(k.text, /Lexus 10대 · 점유 \?% /);
 });
 
+test('kr_stats·radar_today 12-18: 영국 SMMT 브랜드별 등록 — 도구 화면 section=uk와 B 줄(현대 -27.6%) 보도 대조', async () => {
+  const opts = PRIVATE();
+  const ev = { id: 'smmt:2026-11', kind: '해외 신차 등록', signal: '영국 월간', tier: 'B', period: '2026-11', company: '현대차·기아', keyword: '영국',
+    url: 'https://www.smmt.co.uk/vehicle-data/car-registrations/', detectedAt: '2026-12-18T07:30:00+09:00',
+    text: '영국 SMMT 2026-11 신차 등록: 현대 4,753대(전년 같은 달 6,562대 대비 -27.6%, 점유율 3.0%←4.3%, 14위) · 기아 7,793대(전년 같은 달 7,932대 대비 -1.8%, 점유율 4.9%←5.2%, 7위)' };
+  const doc = { schema: 'kr_stats/v1', generatedAt: '2026-12-18T07:30:00+09:00', checks: [{ source: '영국 SMMT 신차 등록(브랜드별)', status: 'ok', read: 1, months: 1, latest: '2026-11' }],
+    rules: [], series: [], kaidaMonths: {}, events: [ev], confirmedScoops: 0, kaida: {},
+    smmtMonths: { '2026-11': { brands: { Hyundai: { units: 4753, share: 3.0, prior: 6562, priorShare: 4.3, change: -27.6, rank: 14 },
+      Kia: { units: 7793, share: 4.9, prior: 7932, priorShare: 5.2, change: -1.8, rank: 7 }, Ford: { units: 12000, change: 9.1, rank: 1 } },
+      total: { units: 159681, prior: 151154, change: 5.6 }, ytd: {} } } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const k = (await call('kr_stats', { section: 'uk' }, opts)).text;
+  assert.match(k, /\[영국 신차 등록 · SMMT 브랜드별 월간\] 최신 2026-11 · 기록 1달/);
+  assert.match(k, /- 2026-11: 현대 4,753대\(-27\.6%, 점유 3%, 14위\) · 기아 7,793대\(-1\.8%, 점유 4\.9%, 7위\) · 시장 159,681대\(\+5\.6%\)/);
+  assert.doesNotMatch(k, /Ford/);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: new Date('2026-12-18T00:00:00Z') })).json();
+  const it = items.items.find((x) => x.id === 'smmt:2026-11');
+  assert.equal(it?.tier, 'B');
+  assert.deepEqual([it?.check?.who, it?.check?.terms, it?.check?.must], ['현대차', ['영국', '판매'], ['영국']]);
+});
+
 test('news_check: public naver is unavailable so the verdict stays 미확인', async () => {
   const fetch = fakeFetch({ 'https://news.google.com/': new Response(RSS) });
   const r = await call('news_check', { q: '동국씨엠 부산공장', days: 30 }, { fetch });

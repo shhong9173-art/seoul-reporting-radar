@@ -1186,6 +1186,11 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         fact: `모델별 판매: ${e.text}`, url: e.url, check: hint(e.company, [e.keyword ?? '판매', /급증|첫/.test(e.signal ?? '') ? '판매' : '감산']) });
       continue;
     }
+    if (e.kind === '해외 신차 등록') {  // 12-18 영국 SMMT 브랜드별 월간 등록: 현대·기아 증감률 15% 이상이면 B(감시가 정한 등급), 아니면 C
+      push(['B', 'C'].includes(e.tier) ? e.tier : 'C', W['kr-stats'], { kind: `해외 등록 ${e.signal ?? ''}`.trim(), id: e.id, date: e.detectedAt, company: e.company,
+        fact: `${e.kind}: ${e.text}`, url: e.url, check: hint(e.company, [e.keyword ?? '영국', '판매'], [], [e.keyword ?? '영국']) });
+      continue;
+    }
     const record = /최고|최저/.test(e.signal ?? '');
     const tier = e.kind === '수입차 등록' ? (e.top ? 'B' : 'C') : record ? 'B' : 'C';
     // 같은 계열·같은 달의 월간 통계 신호는 한 줄(11-22 화면: 냉연강대 2026-10이 B '27개월 만 최고'와 C '6개월 연속 증가', 열연은 C 두 줄) — 아래에서 묶는다
