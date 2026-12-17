@@ -281,6 +281,21 @@ class Collect(unittest.TestCase):
         self.assertEqual(f.collect(None, NOW, slow, sleep=nosleep)[1]["status"], "failed")
         down = Site(base, robots=ConnectionError("x"))
         self.assertIn("robots.txt 확인 실패", f.collect(None, NOW, down, sleep=nosleep)[1]["error"])
+        # 12-17: robots.txt 접속 실패는 10초 뒤 한 번만 더(18:54 ConnectTimeout) — 두 번째에 열리면 읽는다
+        class Flaky:
+            def __init__(self):
+                self.n = 0
+
+            def get(self, url, headers=None, timeout=None):
+                self.n += 1
+                if self.n == 1:
+                    raise ConnectionError("x")
+                return Resp("User-agent: *\nDisallow: /adm/\n")
+        waits = []
+        fl = Flaky()
+        self.assertEqual(f.robots_allows(fl, sleep=waits.append), (True, "robots.txt 허용"))
+        self.assertEqual((fl.n, waits), (2, [f.ROBOTS_RETRY_WAIT]))
+        self.assertIn("10초 뒤 다시 물어도", f.collect(None, NOW, down, sleep=nosleep)[1]["error"])
         ai = Site(base, robots=Resp("User-agent: ClaudeBot\nDisallow: /\n"))               # 12-17: AI 수집기 이름을 막으면 읽지 않는다
         check = f.collect(None, NOW, ai, sleep=nosleep)[1]
         self.assertEqual((check["status"], ai.pages), ("failed", []))

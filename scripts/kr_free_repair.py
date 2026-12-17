@@ -190,12 +190,24 @@ def classify(item):
     return "B", "출입처 브랜드 무상수리 공지"
 
 
-def robots_allows(session):
-    """(읽어도 되나, 메모). robots.txt가 없으면(4xx·HTML 안내문) 허용, 규칙이 이 경로를 막으면 불가. 서버 오류·접속 실패는 판단 보류 → 이번 실행은 읽지 않는다."""
-    try:
-        r = session.get(ROBOTS, headers=HEADERS, timeout=20)
-    except Exception as e:  # noqa: BLE001
-        return False, f"robots.txt 확인 실패({type(e).__name__})"
+ROBOTS_RETRY_WAIT = 10.0     # 12-17: robots.txt 접속 시간 초과·끊김·5xx는 잠깐 쉬고 한 번만 더(18:54 push 실행 ConnectTimeout — 앞뒤 실행은 정상)
+
+
+def robots_allows(session, sleep=time.sleep):
+    """(읽어도 되나, 메모). robots.txt가 없으면(4xx·HTML 안내문) 허용, 규칙이 이 경로를 막으면 불가. 서버 오류·접속 실패는 판단 보류 → 이번 실행은 읽지 않는다.
+    접속 실패·5xx는 ROBOTS_RETRY_WAIT초 뒤 한 번만 더 묻는다(429·406은 다시 묻지 않음)."""
+    for attempt in (1, 2):
+        try:
+            r = session.get(ROBOTS, headers=HEADERS, timeout=20)
+        except Exception as e:  # noqa: BLE001
+            if attempt == 2:
+                return False, f"robots.txt 확인 실패({type(e).__name__}, {ROBOTS_RETRY_WAIT:.0f}초 뒤 다시 물어도)"
+            sleep(ROBOTS_RETRY_WAIT)
+            continue
+        if 500 <= r.status_code < 600 and attempt == 1:
+            sleep(ROBOTS_RETRY_WAIT)
+            continue
+        break
     body = getattr(r, "text", "") or ""
     if (400 <= r.status_code < 500 and r.status_code not in (406, 429)) or (r.status_code == 200 and "<html" in body[:400].lower()):
         return True, "robots.txt 없음"         # 12-17: 406(요청 꼴 탓)·429(호출 제한)는 없음이 아니라 판단 보류
@@ -246,7 +258,7 @@ def collect(prev, now, session, *, sleep=time.sleep):
     check = {"source": SOURCE, "status": "ok", "returned": 0}
     floor = (now - dt.timedelta(days=FIRST_DAYS)).date().isoformat()
     listed, total, pages, errors = [], prev.get("total"), 0, []
-    allowed, robots_note = robots_allows(session)
+    allowed, robots_note = robots_allows(session, sleep=sleep)
     if not allowed:
         check.update(status="failed", error=robots_note)
         return (dict(prev, stale=True) if prev else None), check
