@@ -2364,6 +2364,22 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
                       "첫 실행은 기준선(목록에만 남김) — 다만 자기 날짜(회의·게시·발급일)가 14일 안이거나 앞날인 항목은 첫 실행이라도 새 항목(12-06, AGENTS.md). 조회 실패는 0건이 아니라 미확인. 계열사(현대트랜시스 등)는 출입처가 아니다."]}
 
 
+def check_tag(c):
+    """공개 로그용 원천 한 칸: 상태(줄 수, 실패 까닭 · 건너뜀 · 파일 그대로 · 주간 파일 날짜). 회사·공고 이름은 찍지 않는다.
+    12-18: 'EPA ECHO 집행·준수 이력 ok(198)'만으로는 하루 한 번 읽는 원천을 이번에 건너뛰었는지(직전 시설 수), 새로 내려받았는지,
+    파일이 그대로(304)였는지 로그로 가릴 수 없었다."""
+    bits = [str(c.get("returned", 0))]
+    if c.get("status") != "ok" and c.get("error"):
+        bits.append(str(c["error"])[:60])
+    if c.get("skipped"):
+        bits.append(f"건너뜀 — 마지막 전체 {str(c.get('lastFull') or '?')[5:16].replace('T', ' ')}")
+    elif c.get("unchanged"):
+        bits.append("파일 그대로(304)")
+    elif c.get("via") in ("exporter", "download") and c.get("note"):
+        bits.append(str(c["note"])[:48])
+    return f"{c.get('source')} {c.get('status')}({', '.join(bits)})"
+
+
 def main():
     import private_store
     now = dt.datetime.now(KST)
@@ -2383,8 +2399,7 @@ def main():
             print(f"::notice title=us-state-env-hint::{c['source']} · {c['hint'][:240]}")
     # 12-07: 실패·일부 실패는 까닭(예외 이름·HTTP 상태)을 같이 찍는다 — 앨라배마·테네시 WARN이 failed(0)로만 찍혀 까닭을 몰랐다
     print(f"::notice title=us-state-env::상태 {doc['status']} · 출입처 공고 {len(doc['notices'])}건 · 이번 새 이벤트 {len(new)} · "
-          + " / ".join(f"{c['source']} {c['status']}({c.get('returned', 0)}{', ' + str(c['error'])[:60] if c['status'] != 'ok' and c.get('error') else ''})"
-                       for c in doc["checks"]))
+          + " / ".join(check_tag(c) for c in doc["checks"]))
     if not token:
         print("::warning title=us-state-env-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return
