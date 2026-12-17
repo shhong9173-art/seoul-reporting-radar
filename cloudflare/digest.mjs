@@ -1319,10 +1319,14 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       // 보도 대조에 품목 낱말까지(11-19: 'AD0071 Hot-rolled steel plate' 최종 권고를 '포스코 영국 반덤핑'으로만 찾아 EU 베트남 냉연 기사가
       // '관련 보도 있음'으로 붙었다). 영문 품목 → 한국어 이름 둘('열연'·'후판')이면 둘 다 찾는다
       const pk = productKo(e.label);
+      // 12-18: 한국 정부(산업부)가 낸 문서는 출입처 이름이 없어 회사 칸이 '영국'으로 떴다(radar_today A 「무역구제 · 영국」 — AD0092 S-PVC
+      // MOTIR 제출) — '한국 정부'로 적고, 보도 대조도 산업부·정부 이름으로 한다(그동안 '대조 안 함')
+      const gov = !firms.length && /한국 정부/.test(e.why ?? '');
       push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['trade-remedy'], { kind: '영국 TRA 공개기록 문서', named: /다른 당사자 문서에 출입처 이름/.test(e.why ?? ''), id: e.id, date: e.detectedAt,
-        company: firms.join('·') || '영국', fact: `${e.label}: ${e.text} — ${e.why ?? ''}(당사자 주장 — 조사기관 판단 아님)`
+        company: firms.join('·') || (gov ? '한국 정부' : '영국'), fact: `${e.label}: ${e.text} — ${e.why ?? ''}(당사자 주장 — 조사기관 판단 아님)`
           + (e.third ? ` · 다른 나라산 조사(${e.caseCountry || '?'}) — 출입처 해외 법인이 당사자, 한국산 조치 아님` : ''), url: e.url,
-        check: firms.length ? hint(firms[0], ['영국', '반덤핑'], [], pk?.words ?? [], [], pk?.words ?? []) : undefined });
+        check: firms.length ? hint(firms[0], ['영국', '반덤핑'], [], pk?.words ?? [], [], pk?.words ?? [])
+          : gov ? hint('산업부', ['영국', '반덤핑'], [], pk?.words ?? [], [], pk?.words ?? [], ['산업통상부', '정부']) : undefined });
       continue;
     }
     if (e.pageId === 'cbsa') {

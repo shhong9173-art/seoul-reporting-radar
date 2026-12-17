@@ -8062,6 +8062,15 @@ test('영국 정부 무역구제 고시(11-19 기자 "이거 고쳐"): gov.uk �
   assert.deepEqual([ukn.who, ukn.terms, ukn.must, ukn.either], ['포스코', ['영국', '반덤핑'], ['열연', '후판'], ['열연', '후판']]);
   const tra = items.items.find((x) => x.id === 'trafile:AD0071:1272').check;
   assert.deepEqual([tra.who, tra.terms, tra.must, tra.either], ['포스코', ['영국', '반덤핑'], ['열연', '후판'], ['열연', '후판']]);
+  // 12-18: 한국 정부가 낸 문서(출입처 이름 없음)는 회사 칸 '한국 정부', 보도 대조는 산업부·정부 이름으로
+  await post('trade-remedy', { schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [],
+    events: [{ id: 'trafile:AD0071:gov1', pageId: 'trafile', country: '영국', caseId: 'AD0071', label: '영국 TRA 공개기록 · AD0071 Hot-rolled steel plate',
+      text: 'Ministry of Trade, Industry and Resources of Korea (MOTIR) 제출 「General」(게시 2026-11-18)', url: 'https://public-file.trade-remedies.service.gov.uk/case/ad0071/submission/gov1',
+      detectedAt: now, tier: 'A', why: '한국 정부가 낸 문서', companies: [], party: 'MOTIR', published: '2026-11-18' }] });
+  const items2 = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const gov = items2.items.find((x) => x.id === 'trafile:AD0071:gov1');
+  assert.equal(gov.company, '한국 정부');
+  assert.deepEqual([gov.check.who, gov.check.terms, gov.check.must, gov.check.aka], ['산업부', ['영국', '반덤핑'], ['열연', '후판'], ['산업통상부', '정부']]);
   // 단독 데스크: 해외 무역구제·규제 문서(실적 있는 유형)
   assert.match((await call('scoop_desk', {}, opts)).text, /〈실적 있는 유형〉\n(?:[^\n]*\n)*?- A · [^\n]* · 해외 무역구제·규제 문서\(출입처·한국 정부 이름\) · 포스코·현대제철\n   영국 정부 무역구제 고시 2026\/32/);
   // trade_remedies section=tra: 맨 위에 정부 고시(세율·기간), 그 아래 TRA 공개기록
