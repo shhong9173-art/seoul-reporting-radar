@@ -583,6 +583,51 @@ def link_shapes(page, top=20):
     return " · ".join(f"{k}:{v}" for k, v in shapes.most_common(top))
 
 
+ZIP_MAX_BYTES = 800 * 1024 * 1024
+
+
+def zip_header(get, url, out, *, max_bytes=ZIP_MAX_BYTES):
+    """12-17 'mode:zip-header': 공개 ZIP 자료(EPA ECHO 내려받기 등)를 받아 안의 CSV마다 이름·크기·머리 칸 이름·줄 수만 찍는다
+    (값은 안 찍는다 — 칸 이름은 자료 설명서의 이름). 크기 상한을 넘으면 멈춘다."""
+    import tempfile
+    import zipfile
+    host = urlparse(url).netloc
+    try:
+        r = get(url, headers=UA, timeout=TIMEOUT, stream=True)
+    except Exception as e:  # noqa: BLE001
+        out(f"::notice title=eu-registry-probe::ZIP {host}{shown_path(urlparse(url).path)} 예외 {type(e).__name__}")
+        return
+    h = getattr(r, "headers", None) or {}
+    if r.status_code != 200:
+        out(f"::notice title=eu-registry-probe::ZIP {host}{shown_path(urlparse(url).path)} HTTP {r.status_code}")
+        return
+    with tempfile.TemporaryFile() as fh:
+        n = 0
+        for chunk in r.iter_content(1 << 20):
+            n += len(chunk)
+            if n > max_bytes:
+                out(f"::notice title=eu-registry-probe::ZIP {host}{shown_path(urlparse(url).path)} {max_bytes >> 20}MB 넘어 멈춤")
+                return
+            fh.write(chunk)
+        out(f"::notice title=eu-registry-probe::ZIP {host}{shown_path(urlparse(url).path)} {n >> 20}MB · Last-Modified {h.get('Last-Modified', '?')} · "
+            f"ETag {'있음' if h.get('ETag') else '없음'} · Accept-Ranges {h.get('Accept-Ranges', '?')}")
+        fh.seek(0)
+        try:
+            zf = zipfile.ZipFile(fh)
+        except zipfile.BadZipFile:
+            out(f"::notice title=eu-registry-probe::ZIP {host} ZIP 아님")
+            return
+        for info in zf.infolist():
+            if not info.filename.lower().endswith((".csv", ".txt")):
+                out(f"::notice title=eu-registry-probe::ZIP 안 {info.filename[:80]} {info.file_size >> 20}MB")
+                continue
+            with zf.open(info) as f:
+                head = f.readline().decode("utf-8", "replace").strip()
+                rows = sum(1 for _ in f)
+            cols = [c.strip().strip('"') for c in head.split(",")]
+            out(f"::notice title=eu-registry-probe::ZIP 안 {info.filename[:80]} {info.file_size >> 20}MB · 줄 {rows} · 칸 {len(cols)}: " + ",".join(cols)[:1500])
+
+
 def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep):
     """12-17: 실패가 이어지는 원천을 GitHub 실행에서 진단 — 키 없는 공개 주소만, 주소마다 robots 확인 뒤 GET 한 번.
     찍는 것: 상태·걸린 시간·크기·형·서버·최종 호스트/경로(질의 뺌)·넘겨받은 횟수·예외 종류와 짧은 글(질의 뺌). 본문은 안 찍는다."""
@@ -602,6 +647,7 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
         out("::notice title=eu-registry-probe::주소 확인 머리: 감시(page_watch)와 같은 브라우저 꼴")
     # 12-17: 'mode:robots' — robots.txt만 보고 주소 자체는 부르지 않는다(감시 원천 여러 곳의 robots 판단만 한꺼번에 점검)
     robots_only = any(u.strip() == "mode:robots" for u in urls)
+    zip_mode = any(u.strip() == "mode:zip-header" for u in urls)
     urls = [u for u in urls if not u.strip().startswith(("marker:", "ua:", "mode:"))]
     for url in urls:
         url = url.strip()
@@ -609,6 +655,10 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
             out(f"::notice title=eu-registry-probe::주소 확인 건너뜀(https 아님 또는 키 같은 질의) {urlparse(url).netloc[:60]}")
             continue
         if not rb.allowed(url) or robots_only:
+            continue
+        if zip_mode:
+            sleep(PAUSE)
+            zip_header(get, url, out)
             continue
         sleep(PAUSE)
         t0 = clock()

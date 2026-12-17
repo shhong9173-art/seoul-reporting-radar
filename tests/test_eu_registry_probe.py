@@ -290,6 +290,31 @@ class SitemapProbe(unittest.TestCase):
         self.assertFalse(rb.allowed("https://pub.example/feed/"))
         self.assertTrue(any("막는 규칙 — claudebot·anthropic-ai ← [User-agent: ClaudeBot, anthropic-ai] Disallow: /" in x for x in lines))
 
+    def test_zip_header_mode_prints_member_columns_and_counts_only_12_17(self):
+        import io
+        import zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("CASE_DEFENDANTS.csv", 'ACTIVITY_ID,CASE_NUMBER,DEFENDANT_NAME\n1,X-1,"VIRTUAL CORP"\n2,X-2,"OTHER LLC"\n')
+            z.writestr("readme.pdf", b"%PDF")
+        data = buf.getvalue()
+
+        class Z:
+            status_code, headers = 200, {"Last-Modified": "Mon, 14 Dec 2026 10:00:00 GMT", "ETag": "x"}
+
+            def iter_content(self, n):
+                yield data
+        lines = []
+
+        def get(url, headers=None, timeout=None, stream=False):
+            return R(404) if url.endswith("/robots.txt") else Z()
+        p.url_check(["mode:zip-header", "https://data.example/files/case_downloads.zip"], get=get, out=lines.append, sleep=lambda s: None)
+        blob = "\n".join(lines)
+        self.assertIn("ZIP 안 CASE_DEFENDANTS.csv 0MB · 줄 2 · 칸 3: ACTIVITY_ID,CASE_NUMBER,DEFENDANT_NAME", blob)
+        self.assertIn("Last-Modified Mon, 14 Dec 2026 10:00:00 GMT", blob)
+        self.assertNotIn("VIRTUAL CORP", blob)                                            # 값은 안 찍는다
+        self.assertIn("ZIP 안 readme.pdf", blob)
+
     def test_robots_only_mode_does_not_call_the_urls_12_17(self):
         calls, lines = [], []
 
