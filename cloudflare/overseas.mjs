@@ -2924,6 +2924,8 @@ export function attachmentOutline(x, keys = ['사업명', '공사기간', '착�
 // Stack monitoring of beat plants (kr-stacks feed, 굴뚝 자동측정 TMS): which plants have stacks that stopped, and recent events.
 // 굴뚝 측정이 마지막으로 보인 실행(사업장 lastSeen 가운데 가장 늦은 것)과, 그보다 오래되면 '지금 상태'로 읽지 않는 시간(실행 3시간 × 2)
 export const STACK_STALE_MS = 6 * 3600000;
+// 측정기 쪽 상태 글자(수집기 kr_stack_watch.INSTRUMENT_STATUS와 같음) — 설비 멈춤 근거가 아니다
+export const STACK_INSTRUMENT_STATUS = new Set(['보수중', '기기점검', '미수신', '측정자료확인중']);
 export function stackLastGood(doc) {
   return (doc?.sites ?? []).map((s) => String(s.lastSeen ?? '')).filter(Boolean).sort().at(-1) ?? null;
 }
@@ -2949,7 +2951,16 @@ export async function stacksSection(ctx, q, days, limit) {
     out.push(`- 정기보수 메모(기자 판정 — 이 기간 멈춤·빠짐 신호는 레이더에서 접음) ${live.length}곳: `
       + live.map(([key, m]) => `${key.split(':').slice(1).join(':')} ${kstMD(m.at)} '${m.reason}' → ${kstMD(m.until)}까지`).join(' · '));
   }
-  const down = sites.filter((s) => (s.stopped ?? []).length).sort((a, b) => (b.stopped.length / Math.max(1, b.meaningful ?? 1)) - (a.stopped.length / Math.max(1, a.meaningful ?? 1)));
+  // 12-13: '지금 멈춤' 목록에 측정기 쪽 상태 글자('기기점검' 등) 배출구까지 멈춤으로 셌다(세아창원특수강 5·400번 모두 '기기점검') — 규칙상 판단 안 하는 상태라
+  // 멈춤 수에서 빼고, 그런 배출구로만 값이 낮은 사업장은 따로 한 줄로 적는다
+  const instr = (s, c) => STACK_INSTRUMENT_STATUS.has(s.stacks?.[c]?.status?.[0]);
+  const realStops = (s) => (s.stopped ?? []).filter((c) => !instr(s, c));
+  const instStops = (s) => (s.stopped ?? []).filter((c) => instr(s, c));
+  const instNote = (s) => `측정기 쪽 상태라 멈춤에서 뺀 배출구 ${instStops(s).length}개(${instStops(s).slice(0, 6).map((c) => `${c}번 '${s.stacks[c].status[0]}'`).join(', ')})`;
+  const down = sites.filter((s) => realStops(s).length)
+    .map((s) => (instStops(s).length ? { ...s, stopped: realStops(s), note: [instNote(s), s.note].filter(Boolean).join(' · ') } : s))
+    .sort((a, b) => (b.stopped.length / Math.max(1, b.meaningful ?? 1)) - (a.stopped.length / Math.max(1, a.meaningful ?? 1)));
+  const instOnly = sites.filter((s) => (s.stopped ?? []).length && !realStops(s).length);
   // 11-29: 원천이 끊긴 실행(11-28부터 사업장 0곳)에도 '지금 멈춤'이 마지막 성공 측정 그대로 남아 '지금'처럼 읽혔다 — 그 사실을 머리에 적는다
   const lastGood = stackLastGood(doc);
   const staleNow = doc.status === 'failed' || (lastGood && nowMs - Date.parse(lastGood) > STACK_STALE_MS);
@@ -2963,6 +2974,9 @@ export async function stacksSection(ctx, q, days, limit) {
   if (down.length > limit) out.push(`  … 남은 ${down.length - limit}곳(company 낱말로 좁히기)`);
   const young = sites.filter((s) => obsOf(s) < 6).length;
   if (young) out.push(`  (관측이 아직 6번이 안 된 사업장 ${young}곳 — 판단 전)`);
+  if (instOnly.length) {
+    out.push(`  (측정기 쪽 상태 글자로만 값이 낮은 사업장 ${instOnly.length}곳 — 멈춤 판단 안 함: ${instOnly.slice(0, limit).map((s) => `${s.company} ${s.name} ${instStops(s).slice(0, 6).map((c) => `${c}번 '${s.stacks[c].status[0]}'`).join(', ')}`).join(' · ')}${instOnly.length > limit ? ` 외 ${instOnly.length - limit}곳` : ''})`);
+  }
   // 측정값 칸의 상태 글자(사업장이 보낸 것): 가동중지·보수중은 설비 멈춤, 기기점검·미수신·측정자료확인중은 측정 쪽 사정(11-03 탐침 113)
   const tally = {};
   const bySite = [];

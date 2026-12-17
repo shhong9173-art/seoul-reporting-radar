@@ -2168,10 +2168,11 @@ test('kr_official stacks: plants with stopped stacks first, events, young sites 
   // 설정 메모(siteNotes)가 있는 사업장은 '가동중지' 줄에 메모를 붙인다
   assert.match(r.text, /SK이노베이션 · 에스케이이노베이션 주식회사\(전라남도\) · 배출구 1개 중 1개: 1번\(10-31 08:00\) · ⓘ 발전 사업장으로 보임\(공장등록 화력 발전업\)/);
   assert.match(r.text, /- 지금 목록에서 빠져 있는 사업장 1곳\n  동국제강 · 동국제강㈜ 포항공장\(경상북도\) · 연속 3번 빠짐\(평일 일하는 시간 1번\) · 마지막으로 보인 실행 2026-10-31T06:20/);
-  assert.match(r.text, /멈춤으로 판단한 배출구가 있는 사업장 2곳/);
-  assert.ok(r.text.indexOf('포항2공장(경상북도)') < r.text.indexOf('광양제철소(전라남도)'));  // 멈춘 비율 높은 순
+  // 12-13: 광양 17번은 '보수중'(측정기 쪽 상태)이라 멈춤으로 세지 않고 따로 한 줄 — 멈춤 판단 사업장은 포항2공장 하나
+  assert.match(r.text, /멈춤으로 판단한 배출구가 있는 사업장 1곳/);
+  assert.ok(r.text.indexOf('포항2공장(경상북도)') < r.text.indexOf('측정기 쪽 상태 글자로만 값이 낮은 사업장 1곳'));
   assert.match(r.text, /평소 움직이던 배출구 2개 중 멈춤 2개: 1번\(측정 2026-10-31 09:00\), 2번\(측정 2026-10-31 09:00, 앞선 멈춤 2번\(마지막 10-25 06:00~10-26 09:00\)\)/);
-  assert.match(r.text, /멈춤 1개: 17번\(측정 2026-10-31 09:00, 멈춤 2026-10-27 21:00부터·사흘 넘음, 상태 '보수중'\)/);
+  assert.match(r.text, /측정기 쪽 상태 글자로만 값이 낮은 사업장 1곳 — 멈춤 판단 안 함: 포스코 ㈜포스코 광양제철소 17번 '보수중'/);
   assert.match(r.text, /- 측정값 대신 상태 글자가 온 배출구: 가동중지 2 · 미수신 1 · 보수중 1 \(가동중지 = 사업장이 보낸 시설 멈춤 신고, 보수중·기기점검·미수신·측정자료확인중 = 측정기 쪽 상태\)\n  포스코 · ㈜포스코 광양제철소 · 미수신 1 · 보수중 1 · 가동중지 1/);
   assert.match(r.text, /관측이 아직 6번이 안 된 사업장 2곳/);
   assert.match(r.text, /A · .* · 사업장 가동 중단 신호 · 현대제철/);
@@ -9302,6 +9303,23 @@ test('kr building: permits of a plant no longer in the plant list are hidden bef
   assert.equal((t.text.match(/\(주\)포스코 부지/g) ?? []).length, 1);
   assert.match(t.text, /\(같은 허가 2줄 — 관리번호만 다름\)/);
   assert.equal((r.text.match(/\(주\)포스코 부지/g) ?? []).length, 1);
+});
+
+test('굴뚝 화면: \'지금 멈춤\'에서 측정기 쪽 상태(기기점검 등) 배출구는 멈춤으로 세지 않는다(12-13 세아창원특수강 5·400번 기기점검)', async () => {
+  const opts = PRIVATE();
+  const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
+  const seah = { id: '세아:㈜세아창원특수강', company: '세아', name: '㈜세아창원특수강', area: '경상남도', meaningful: 6, stopped: ['5', '400'], lastSeen: at(1),
+    stacks: { 5: { lastDt: '2026-12-13 05:00', stoppedSince: '2026-12-12 11:00', status: ['기기점검', at(2)] }, 400: { lastDt: '2026-12-13 05:00', stoppedSince: '2026-12-12 20:00', status: ['기기점검', at(2)] } } };
+  const dk = { id: '동국제강:동국제강㈜', company: '동국제강', name: '동국제강㈜', area: '충청남도', meaningful: 5, stopped: ['7', '9'], lastSeen: at(1),
+    stacks: { 7: { lastDt: '2026-12-13 05:00', stoppedSince: '2026-12-10 11:00', status: ['가동중지', at(3)] }, 9: { lastDt: '2026-12-13 05:00', stoppedSince: '2026-12-08 08:00', status: ['기기점검', at(3)] } } };
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'kr_stacks/v1', generatedAt: at(1), status: 'complete', baselineSince: '2026-10-01T00:00:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 9 }], sites: [seah, dk], events: [] }) }), opts.env, {});
+  const st = (await call('kr_official', { section: 'stacks' }, opts)).text;
+  assert.match(st, /- 지금 멈춤으로 판단한 배출구가 있는 사업장 1곳\(관측 6번 전 사업장은 판단 안 함\)\n/);
+  assert.match(st, /  동국제강 · 동국제강㈜\(충청남도\) · 평소 움직이던 배출구 5개 중 멈춤 1개: 7번\(측정 2026-12-13 05:00, 멈춤 2026-12-10 11:00부터, 상태 '가동중지'\) · ⓘ 측정기 쪽 상태라 멈춤에서 뺀 배출구 1개\(9번 '기기점검'\)/);
+  assert.match(st, /  \(측정기 쪽 상태 글자로만 값이 낮은 사업장 1곳 — 멈춤 판단 안 함: 세아 ㈜세아창원특수강 5번 '기기점검', 400번 '기기점검'\)/);
+  assert.doesNotMatch(st, /  세아 · ㈜세아창원특수강\(경상남도\) · 평소 움직이던/);
 });
 
 test('kr stacks: an earlier daily shutdown line of the same site drops to C under the later one', async () => {
