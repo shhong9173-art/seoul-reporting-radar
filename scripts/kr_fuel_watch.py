@@ -88,6 +88,33 @@ def row_key(row):
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
+# 12-17: 공공데이터포털 게이트웨이의 일시 오류(04 HTTP 오류·05 응답 시간 초과)와 호출 제한(22)은 '활용신청 필요'가 아니다 —
+# 전에는 모두 NotApproved라 다른 계정 열쇠로 넘어가고(호출 제한이면 우회가 된다) '미설정'으로 보였다
+GATEWAY_TRANSIENT = {"04": "게이트웨이 HTTP 오류(코드 04)", "05": "게이트웨이 응답 시간 초과(코드 05)"}
+
+
+def gateway_error(code):
+    if code in GATEWAY_TRANSIENT:
+        raise RuntimeError(GATEWAY_TRANSIENT[code])
+    if code == "22":
+        raise RuntimeError("호출 제한(코드 22) — 다음 실행에")
+
+
+# 12-17: 목록 조회가 일시 오류(연결 끊김·시간 초과·5xx·게이트웨이 04/05)로 멈추면 이만큼 쉬고 멈춘 쪽부터 다시(12-17 11:30·14:30 ConnectionError —
+# 조달청·법제처와 같은 apis.data.go.kr 불안정, #1930·#1936과 같은 방식). 호출 제한·결과 코드·쪽 상한은 다시 묻지 않는다
+RETRY_ROUNDS = (30.0, 60.0)
+
+
+def transient(err):
+    err = str(err)
+    if err.startswith("게이트웨이 "):
+        return True
+    m = re.match(r"HTTP (\d+)$", err)
+    if m:
+        return int(m.group(1)) >= 500
+    return bool(re.fullmatch(r"[A-Za-z]*(?:Error|Timeout|Exception)", err))   # requests 예외 이름(ConnectionError·ReadTimeout …)
+
+
 def parse(text):
     """(resultCode, totalCount, rows). Gateway refusals come back as XML even with apiType=JSON."""
     t = (text or "").strip()
@@ -97,6 +124,7 @@ def parse(text):
         header, body = resp.get("header") or {}, resp.get("body") or {}
         if not header and "OpenAPI_ServiceResponse" in d:
             h = (d["OpenAPI_ServiceResponse"] or {}).get("cmmMsgHeader") or {}
+            gateway_error(str(h.get("returnReasonCode", "?")).strip())
             raise NotApproved(f"{h.get('returnReasonCode', '?')} {h.get('returnAuthMsg', '')}".strip())
         items = body.get("items") or {}
         items = items.get("item", []) if isinstance(items, dict) else items
@@ -108,6 +136,7 @@ def parse(text):
         code = found.get("returnReasonCode") or found.get("resultCode") or "?"
         msg = found.get("returnAuthMsg") or found.get("resultMsg") or found.get("errMsg") or ""
         if "returnReasonCode" in found or "returnAuthMsg" in found:
+            gateway_error(code)
             raise NotApproved(f"{code} {msg}".strip())
         import xml.etree.ElementTree as ET
         root = ET.fromstring(t)
@@ -116,9 +145,12 @@ def parse(text):
     raise ValueError("응답 형식을 알 수 없음")
 
 
-def fetch_all(key, *, get, sleep=time.sleep):
-    rows, total, page = [], None, 1
+def fetch_all(key, *, get, sleep=time.sleep, state=None):
+    """목록 전체(쪽 넘김). state(dict)를 주면 받은 줄·전체 수·쪽을 거기 두어, 일시 오류로 멈춘 뒤 같은 state로 부르면 멈춘 쪽부터 잇는다."""
+    st = state if state is not None else {}
+    rows, total, page = st.setdefault("rows", []), st.get("total"), st.get("page", 1)
     while True:
+        st["page"] = page
         params = {"serviceKey": key, "pageNo": page, "numOfRows": ROWS, "apiType": "JSON"}
         r = None
         for attempt, timeout in ((1, 40), (2, 70)):
@@ -154,10 +186,12 @@ def fetch_all(key, *, get, sleep=time.sleep):
                 raise NotApproved(f"{code} {msg}".strip())
             raise RuntimeError(f"결과코드 {code} {msg}".strip()[:80])
         total = count if total is None else total
+        st["total"] = total
         rows.extend(got)
         if len(rows) >= total or not got:
             break
         page += 1
+        st["page"] = page
         if page > MAX_PAGES:
             raise RuntimeError(f"쪽 상한 {MAX_PAGES} 초과(전체 {total}행) — 일부만 받으면 새 신고를 잘못 셀 수 있어 멈춤")
         sleep(0.4)
@@ -200,12 +234,22 @@ def run(key, *, now, previous=None, get=None, sleep=time.sleep):
                 "rules": RULES, "dataset": DATASET, "confirmedScoops": 0}
     if not key:
         return stop("unset", {"source": SOURCE, "status": "unset", "error": "공공데이터포털 키 없음"})
-    try:
-        rows, total = fetch_all(key, get=get, sleep=sleep)
-    except NotApproved as e:
-        return stop("unset", {"source": SOURCE, "status": "unset", "error": f"공공데이터포털 활용신청 필요(15139827) — 응답 {str(e)[:60]}"})
-    except Exception as e:  # noqa: BLE001
-        return stop("failed", {"source": SOURCE, "status": "failed", "error": str(e)[:100] or type(e).__name__})
+    state, retried = {}, []
+    for wait in (0.0,) + RETRY_ROUNDS:
+        if wait:
+            sleep(wait)
+        try:
+            rows, total = fetch_all(key, get=get, sleep=sleep, state=state)
+            break
+        except NotApproved as e:
+            return stop("unset", {"source": SOURCE, "status": "unset", "error": f"공공데이터포털 활용신청 필요(15139827) — 응답 {str(e)[:60]}"})
+        except Exception as e:  # noqa: BLE001
+            err = str(e)[:100] or type(e).__name__
+            if not isinstance(e, RuntimeError) or not transient(err) or wait == RETRY_ROUNDS[-1]:
+                note = f" · {len(retried)}번 다시 물어도({', '.join(f'{x:.0f}초 뒤' for x in RETRY_ROUNDS[:len(retried)])})" if retried else ""
+                return stop("failed", {"source": SOURCE, "status": "failed", "error": f"{err}{note}",
+                                       **({"retried": len(retried), "page": state.get("page")} if retried else {})})
+            retried.append(err)
     beat = []
     for row in rows:
         c = company_of(row)
@@ -213,7 +257,8 @@ def run(key, *, now, previous=None, get=None, sleep=time.sleep):
             beat.append((row_key(row), slim(row, c)))
     # 12-12 kr_fuel: '새 신고 0건'만으로는 출입처가 안 냈는지 원천 목록이 멈췄는지 모른다 — 목록 전체의 가장 늦은 등록일을 남긴다
     regs = [d for d in (ymd(r.get("DATA_REG_DT")) for r in rows) if d]
-    check = {"source": SOURCE, "status": "ok", "rows": total, "beatRows": len(beat), **({"latestRegistered": max(regs)} if regs else {})}
+    check = {"source": SOURCE, "status": "ok", "rows": total, "beatRows": len(beat), **({"latestRegistered": max(regs)} if regs else {}),
+             **({"recovered": f"{retried[0]} 뒤 {len(retried)}번째 다시 묻기에서 이어 받음"} if retried else {})}
     baseline = not seen
     fresh = [(k, x) for k, x in beat if k not in seen]
     bulk = not baseline and len(fresh) > BULK_LIMIT
@@ -362,7 +407,8 @@ def main():
     c = doc["checks"][0]
     refused_note = f" (거부: {info['refused']})" if info["refused"] else ""
     print(f"::notice title=kr-fuel::상태 {doc['status']} · 키 {info['keyName'] or '없음'}{refused_note} · 전체 {c.get('rows')}행 · 출입처 {c.get('beatRows')}행 · "
-          f"새 신고 {kinds}{' · 일괄 갱신' if doc.get('bulk') else ''}{' · ' + c['error'] if c.get('error') else ''}")
+          f"새 신고 {kinds}{' · 일괄 갱신' if doc.get('bulk') else ''}{' · ' + c['error'] if c.get('error') else ''}"
+          f"{' · ' + c['recovered'] if c.get('recovered') else ''}")
     if not token:
         print("::warning title=kr-fuel-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return
