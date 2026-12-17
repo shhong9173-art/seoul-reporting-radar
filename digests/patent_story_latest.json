@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-17T08:34:09+09:00",
+  "generatedAt": "2026-12-17T10:55:57+09:00",
   "officialSourceGeneratedAt": "2026-12-16T18:36:46+09:00",
-  "deepSourceGeneratedAt": "2026-12-17T08:34:06+09:00",
+  "deepSourceGeneratedAt": "2026-12-17T10:55:52+09:00",
   "sourceWindow": "20261111~20261216",
   "sourceWindowComplete": true,
   "allVerifiedPublications": 717,
   "unclassifiedVerifiedRecords": 488,
   "possibleResearchLeads": 213,
   "outsidePartnerLeads": 106,
-  "mediaQueriesCompleted": 444,
+  "mediaQueriesCompleted": 470,
   "mediaQueriesThisRun": 28,
-  "mediaLeadsAttempted": 158,
-  "mediaLeadsNotAttempted": 55,
+  "mediaLeadsAttempted": 169,
+  "mediaLeadsNotAttempted": 44,
   "mediaAttemptedThisRun": 12,
   "rejectedConflictPublications": [],
   "investigations": [
@@ -10626,12 +10626,11 @@
       "historicalBackfill": false,
       "publicationSource": "KIPRISPlus 공식 특허 공개공보 API",
       "pressCoverage": {
-        "status": "검색 오류 포함 · 기보도 여부 미확인",
+        "status": "검색 미발견 · 미보도 증명 아님",
         "queries": [
           {
             "query": "\"1020260175365\"",
-            "status": "error",
-            "error": "HTTPError",
+            "status": "no_hits",
             "articles": []
           },
           {
@@ -10641,12 +10640,12 @@
           }
         ],
         "possibleEarlierCoverage": false,
-        "completeSearch": false,
+        "completeSearch": true,
         "scoopConfirmed": false
       },
       "scoopConfirmed": false,
       "status": "기사 가설 · 실제 성과/출시/단독 미확인",
-      "pressCheckedAt": "2026-12-17T08:34:09+09:00"
+      "pressCheckedAt": "2026-12-17T10:55:57+09:00"
     },
     {
       "publicationNumber": "1020260175497",
@@ -11108,10 +11107,47 @@
       "historicalBackfill": true,
       "publicationSource": "KIPRISPlus 공식 특허 공개공보 API",
       "pressCoverage": {
-        "status": "미조회 · 미보도 확정 불가"
+        "status": "관련 검색 기사 발견 · 동일 기술/기보도 여부 원문 대조 필요",
+        "queries": [
+          {
+            "query": "\"1020260176234\"",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "\"냉각수온 제어장치의 고장 진단 장치 및 방법\" 현대차",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "현대차 냉각 특허",
+            "status": "hits",
+            "articles": [
+              {
+                "title": "현대차 '美냉각 특허'…전기차 화재 잡는다 - 매일경제",
+                "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE1SMWpqZXQ2R3R3Y3EwTXV0UFVid0VqR0tHeWxkTjdDZEJwT3JablhyMENjRjVjUURXRDhJTTlwcnlWaE1YckstZ09SaURsbXdmVzMtQjB3?oc=5",
+                "publishedAt": "Mon, 12 Jan 2026 08:00:00 GMT"
+              },
+              {
+                "title": "달리면 휠 구멍이 저절로 여닫힌다…현대차·기아 신기술 특허 - 더드라이브",
+                "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE11SnBZb3BBLWR3ZGpDZ29TcFFNQUVqakZGRjJ1SXAtUTktc3BocGstRE5NV3J0cm15VnlRSTF6Rl9QX2t5RHc2SjJCTHczbnptaVJ0NVdJSEtGbGhwb0s5OUVYZkR6NHA4Ynd0VEZSNTnSAWtBVV95cUxOZVB0T3JWSXJuc3ZYaTR3bUtSaUhGTEFiNGtlZFpjNzlneUFRaTFFYzBoOUNqVVVQblpPZWZVbXNuMEFoR3JaRnozTGpXTXdaN3V4aVBzOTMwWDdKWmkyQlFXaG83Smd5MUFvYw?oc=5",
+                "publishedAt": "Fri, 06 Nov 2026 08:00:00 GMT"
+              },
+              {
+                "title": "자동차 전문 견적, 가격비교 NO.1 플랫폼 - mauto.danawa.com",
+                "url": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxOZkVvZENkSnlnNEZqbXM5OFlwNzA4R0xhQzU2RzJNZWJXN1hDeXdzRkt0Z055WUFXeTA2NXlFNDl2eEl3YzZfd2licGtTMmR1ZXM3RXp0Wm5Ydkg3NkllendfRnR1cTl0Qm1CYll0SUdKN3pvT3RpMkZmYm1DSHVoak1tTkduR2dPOFB0WF9CTjNLb3Fud1hUMDdmajM5dG5pTTl3WmpOUmVzLXNWdVVZUGpLd0NySUI3aHFKS1drel8?oc=5",
+                "publishedAt": "Sat, 07 Nov 2026 08:00:00 GMT"
+              }
+            ]
+          }
+        ],
+        "possibleEarlierCoverage": true,
+        "completeSearch": true,
+        "scoopConfirmed": false
       },
       "scoopConfirmed": false,
-      "status": "기사 가설 · 실제 성과/출시/단독 미확인"
+      "status": "기보도 가능성 · 원문 기사 대조 먼저",
+      "pressCheckedAt": "2026-12-17T10:55:57+09:00"
     },
     {
       "publicationNumber": "1020260176417",
@@ -11149,10 +11185,26 @@
       "historicalBackfill": true,
       "publicationSource": "KIPRISPlus 공식 특허 공개공보 API",
       "pressCoverage": {
-        "status": "미조회 · 미보도 확정 불가"
+        "status": "검색 미발견 · 미보도 증명 아님",
+        "queries": [
+          {
+            "query": "\"1020260176417\"",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "\"장강판 에너지 소모 제어 방법 및 그 장치\" 현대차",
+            "status": "no_hits",
+            "articles": []
+          }
+        ],
+        "possibleEarlierCoverage": false,
+        "completeSearch": true,
+        "scoopConfirmed": false
       },
       "scoopConfirmed": false,
-      "status": "기사 가설 · 실제 성과/출시/단독 미확인"
+      "status": "기사 가설 · 실제 성과/출시/단독 미확인",
+      "pressCheckedAt": "2026-12-17T10:55:57+09:00"
     },
     {
       "publicationNumber": "1020260176418",
@@ -11190,10 +11242,47 @@
       "historicalBackfill": true,
       "publicationSource": "KIPRISPlus 공식 특허 공개공보 API",
       "pressCoverage": {
-        "status": "미조회 · 미보도 확정 불가"
+        "status": "관련 검색 기사 발견 · 동일 기술/기보도 여부 원문 대조 필요",
+        "queries": [
+          {
+            "query": "\"1020260176418\"",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "\"PDU 어셈블리 및 그 PDU 어셈블리를 포함하는 배터리 팩\" 현대차",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "현대차 배터리 특허",
+            "status": "hits",
+            "articles": [
+              {
+                "title": "자동차 전문 견적, 가격비교 NO.1 플랫폼 - mauto.danawa.com",
+                "url": "https://news.google.com/rss/articles/CBMirwJBVV95cUxOV3p2emNlOWl2N2dxdnpJUldiWTY2YlZpbEljd3JFR2JiWml3dnhGWWJoYmF2b3JYVjNUdEY1Tm15WFRNR2FiV3lzYzBaejVRZXIzVUd3Nm1rc3pyVlE2MUVQQk43NUthMVhOR1dVMkg5Yl80UFRJQ1NfbVhOTUxreVkwcmE5V3o4akswYkczS3dXOVlMWVMyQUs2NEcwUG0weUMtelFIcHZmVEJ6WEFXSjRDcFc2NU1KRVFpRXdlSzlERmJDb09WaEY5aFp0OFA4anNONzl5UUxyRHhURWt3WWlLeXkyd2FrdGV5Zl9FU1g1UURaa3o4dF94QjkyQXhCTHNyT1VaT19LcUl2di11UmtjdW1sSDJDZnp2LS1ndzQzMVZoaWtUelNXelhlbGs?oc=5",
+                "publishedAt": "Thu, 10 Dec 2026 22:38:02 GMT"
+              },
+              {
+                "title": "현대차·기아, 꿈의 배터리 '건식 기술' 美 특허 확보…고에너지밀도 승부수 - 더구루",
+                "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE9IZTlDV1Jjc2JaRFIwX3lySnZMSVdZLVVoUjUySEFYaXVtaTZEd3o0TG81bElJdjRnNG1lYm1ZVkZTSm55UG1BTGM4aU1CemNNbTAyX3l6RmNUMU4xQXdhRXFUNA?oc=5",
+                "publishedAt": "Thu, 19 Nov 2026 08:00:00 GMT"
+              },
+              {
+                "title": "현대차·기아, 11월 中 특허 117건 확보…배터리 화재 진압·로봇 기술 ’눈길’ By The Guru - Investing.com 한국어",
+                "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE1KeGNXU01uMXVlZ3hYTGh1MTdDOTZUZmZ5Q1htNnRWQ3lrYWd3ZF9fdnQzc3I2MXE4cDkxR01RcU1zdk8wVkhIa0lDYnFxSzc3NFFQdm13cnlwenIzOGlxSld6cTFEci1zSThlY0EyQlo?oc=5",
+                "publishedAt": "Mon, 07 Dec 2026 01:40:00 GMT"
+              }
+            ]
+          }
+        ],
+        "possibleEarlierCoverage": true,
+        "completeSearch": true,
+        "scoopConfirmed": false
       },
       "scoopConfirmed": false,
-      "status": "기사 가설 · 실제 성과/출시/단독 미확인"
+      "status": "기보도 가능성 · 원문 기사 대조 먼저",
+      "pressCheckedAt": "2026-12-17T10:55:57+09:00"
     },
     {
       "publicationNumber": "1020260176423",
@@ -11231,10 +11320,26 @@
       "historicalBackfill": true,
       "publicationSource": "KIPRISPlus 공식 특허 공개공보 API",
       "pressCoverage": {
-        "status": "미조회 · 미보도 확정 불가"
+        "status": "검색 미발견 · 미보도 증명 아님",
+        "queries": [
+          {
+            "query": "\"1020260176423\"",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "\"차량 제어 시스템 및 그의 멀미 저감 제어 방법\" 현대차",
+            "status": "no_hits",
+            "articles": []
+          }
+        ],
+        "possibleEarlierCoverage": false,
+        "completeSearch": true,
+        "scoopConfirmed": false
       },
       "scoopConfirmed": false,
-      "status": "기사 가설 · 실제 성과/출시/단독 미확인"
+      "status": "기사 가설 · 실제 성과/출시/단독 미확인",
+      "pressCheckedAt": "2026-12-17T10:55:57+09:00"
     },
     {
       "publicationNumber": "1020260176430",
@@ -11272,10 +11377,26 @@
       "historicalBackfill": true,
       "publicationSource": "KIPRISPlus 공식 특허 공개공보 API",
       "pressCoverage": {
-        "status": "미조회 · 미보도 확정 불가"
+        "status": "검색 미발견 · 미보도 증명 아님",
+        "queries": [
+          {
+            "query": "\"1020260176430\"",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "\"차량용 도어 장치 및 이를 포함하는 차량\" 현대차",
+            "status": "no_hits",
+            "articles": []
+          }
+        ],
+        "possibleEarlierCoverage": false,
+        "completeSearch": true,
+        "scoopConfirmed": false
       },
       "scoopConfirmed": false,
-      "status": "기사 가설 · 실제 성과/출시/단독 미확인"
+      "status": "기사 가설 · 실제 성과/출시/단독 미확인",
+      "pressCheckedAt": "2026-12-17T10:55:57+09:00"
     },
     {
       "publicationNumber": "1020260176431",
@@ -11313,10 +11434,26 @@
       "historicalBackfill": true,
       "publicationSource": "KIPRISPlus 공식 특허 공개공보 API",
       "pressCoverage": {
-        "status": "미조회 · 미보도 확정 불가"
+        "status": "검색 미발견 · 미보도 증명 아님",
+        "queries": [
+          {
+            "query": "\"1020260176431\"",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "\"차량용 도어 장치 및 이를 포함하는 차량\" 현대차",
+            "status": "no_hits",
+            "articles": []
+          }
+        ],
+        "possibleEarlierCoverage": false,
+        "completeSearch": true,
+        "scoopConfirmed": false
       },
       "scoopConfirmed": false,
-      "status": "기사 가설 · 실제 성과/출시/단독 미확인"
+      "status": "기사 가설 · 실제 성과/출시/단독 미확인",
+      "pressCheckedAt": "2026-12-17T10:55:57+09:00"
     },
     {
       "publicationNumber": "1020260176432",
@@ -11354,10 +11491,26 @@
       "historicalBackfill": true,
       "publicationSource": "KIPRISPlus 공식 특허 공개공보 API",
       "pressCoverage": {
-        "status": "미조회 · 미보도 확정 불가"
+        "status": "검색 미발견 · 미보도 증명 아님",
+        "queries": [
+          {
+            "query": "\"1020260176432\"",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "\"로봇 관절용 토크 센서\" 현대차",
+            "status": "no_hits",
+            "articles": []
+          }
+        ],
+        "possibleEarlierCoverage": false,
+        "completeSearch": true,
+        "scoopConfirmed": false
       },
       "scoopConfirmed": false,
-      "status": "기사 가설 · 실제 성과/출시/단독 미확인"
+      "status": "기사 가설 · 실제 성과/출시/단독 미확인",
+      "pressCheckedAt": "2026-12-17T10:55:57+09:00"
     },
     {
       "publicationNumber": "1020260176433",
@@ -11396,10 +11549,47 @@
       "historicalBackfill": true,
       "publicationSource": "KIPRISPlus 공식 특허 공개공보 API",
       "pressCoverage": {
-        "status": "미조회 · 미보도 확정 불가"
+        "status": "관련 검색 기사 발견 · 동일 기술/기보도 여부 원문 대조 필요",
+        "queries": [
+          {
+            "query": "\"1020260176433\"",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "\"차량의 배터리 충전 제어장치 및 제어방법\" 현대차",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "현대차 배터리 충전 특허",
+            "status": "hits",
+            "articles": [
+              {
+                "title": "현대차·기아, 中특허 148건 공개…초급속 충전·자율주행 센서 기술 주목 - 더구루",
+                "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE9tdk5WVnl0c3VVZFAtNTdCZ21CQmtfVHJCY0d3QUdMLThhZ3Nrb0VnbllJM2N6c0lhSUtJQ0I4WnBwa3NCbjZkMXFrN1NzSHJzOU5IUmRxOF95cWdHRVR6eXAyYw?oc=5",
+                "publishedAt": "Sun, 08 Nov 2026 08:00:00 GMT"
+              },
+              {
+                "title": "현대차·기아, 11월 中 특허 117건 확보…배터리 화재 진압·로봇 기술 ’눈길’ By The Guru - Investing.com 한국어",
+                "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE1KeGNXU01uMXVlZ3hYTGh1MTdDOTZUZmZ5Q1htNnRWQ3lrYWd3ZF9fdnQzc3I2MXE4cDkxR01RcU1zdk8wVkhIa0lDYnFxSzc3NFFQdm13cnlwenIzOGlxSld6cTFEci1zSThlY0EyQlo?oc=5",
+                "publishedAt": "Mon, 07 Dec 2026 01:40:00 GMT"
+              },
+              {
+                "title": "[단독] \"충전기 찾아 삼만리 끝\"…현대차·기아, '이동형 충전 기술' 특허 출원 - www.ebn.co.kr",
+                "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTFBkX1hISXB3WTYwZldaQ3JoUWVfUXRESXBjX2o1OUpkSUtjRlMtSDNzZktBa2YxTWNQS1VGV2hGb1lzdHVNU0lqNnRoeGNOd1p3SHI5a1F3MzN4VGh3VzZYVm5RWEJlOEdx?oc=5",
+                "publishedAt": "Mon, 30 Nov 2026 08:00:00 GMT"
+              }
+            ]
+          }
+        ],
+        "possibleEarlierCoverage": true,
+        "completeSearch": true,
+        "scoopConfirmed": false
       },
       "scoopConfirmed": false,
-      "status": "기사 가설 · 실제 성과/출시/단독 미확인"
+      "status": "기보도 가능성 · 원문 기사 대조 먼저",
+      "pressCheckedAt": "2026-12-17T10:55:57+09:00"
     },
     {
       "publicationNumber": "1020260176435",
@@ -11438,10 +11628,64 @@
       "historicalBackfill": true,
       "publicationSource": "KIPRISPlus 공식 특허 공개공보 API",
       "pressCoverage": {
-        "status": "미조회 · 미보도 확정 불가"
+        "status": "관련 검색 기사 발견 · 동일 기술/기보도 여부 원문 대조 필요",
+        "queries": [
+          {
+            "query": "\"1020260176435\"",
+            "status": "error",
+            "error": "HTTPError",
+            "articles": []
+          },
+          {
+            "query": "\"전고체 전지\" 현대차",
+            "status": "hits",
+            "articles": [
+              {
+                "title": "1회 충전 1000km 벽 넘는 차세대 배터리… 현대차 장기전 선언에 中 2026년 기습 카드 - 글로벌이코노믹",
+                "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxOTnVuMkVfU1lJU21aNmFzR21GTnpWeDQwOWpQMVRJUmZXbTZaYmxPS3BsREpJNHhxVFk3djlHdGMtRi1JR0ZhT3dSOERDSDVHYmtneXJwNk0xc0poRG9Gdmd6UjRZVVNUY2xLVGd2YmdkZTF1ajlSOHlMOFhmODFXZ01VT1hydFU?oc=5",
+                "publishedAt": "Tue, 06 Oct 2026 07:00:00 GMT"
+              },
+              {
+                "title": "로봇 기대감, '배터리'로 이어진다... 이차전지 수요 새 돌파구 - 반론보도닷컴",
+                "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE56MkJLRGFTWjZPNFRKVEd3NDRqOUxPczRVOUtzN3FRLW1MQ05OX2dDTm5HcWkteDBkZktNc3hMLXZpTzJ5NGlmVmNSVGVvVzg3OE9YNU1fNHZOSktuOURmMjVkcDdEWU5tNS0zdtIBcEFVX3lxTE1BcWhHRFhqR241cHhaOXZDSjk5T1cxdTlJVXlJUzJuWFRSdkVBVkl0MEt1YThMT1Y5N1plQ3hrRVFieC1tcnpMdFFEbGhxd3dpM3hWTHZNdV9XcTVIUmhNcEEybjBEenNORXdWeTdRdkY?oc=5",
+                "publishedAt": "Tue, 03 Feb 2026 08:00:00 GMT"
+              },
+              {
+                "title": "삼성SDI 목표주가 53만원, 삼성디스플레이 지분 매각+전고체 전지 기대-현대차증권 - PRESS9",
+                "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE85T3B6NndEQnFQTmJKVEgyM3BrdExTcW52UnVtdTNlTXNDQ1JrX193SE85VkFNelgtaU1saEFUVE1xRXZIYU1iMlJZVW1hRThsWC1xa3I0WFI4ZVRXa0xoZ1FXemxUdw?oc=5",
+                "publishedAt": "Wed, 25 Feb 2026 08:00:00 GMT"
+              }
+            ]
+          },
+          {
+            "query": "현대차 전고체 음극 특허",
+            "status": "hits",
+            "articles": [
+              {
+                "title": "현대차 전고체배터리 밑그림 나왔다…'0.3~10nm' 리튬 석출 공간 설계 - 더구루",
+                "url": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE1ZQlJkUjNTeW1ydExaR3RyYi1oaGxMMzZSWXYtcUpraXF3UmZIdWJzVzZ3WmpxcnFzdnBlQzlnd19RMGJzWlhwamdEV3BERU90R1dCSGF4MVFmaFNHRHc?oc=5",
+                "publishedAt": "Sun, 06 Sep 2026 07:00:00 GMT"
+              },
+              {
+                "title": "현대차·기아, '전고체 배터리 음극재' 美 특허 3년 만에 꿰찼다 - 한국신용신문",
+                "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTE1BX0VGcjJiVGNVNDllZ0VVZF8yaWFPMlRzNDhTemgzTFhVRl9mNUVDaWV1LWwwYWRPTEtiXzZ1RkgwRzdOQVhPNG56dGd5b3E5N1Rya18tdHlLNHpyMXNYeXI1Vm4wWkVQSmJR?oc=5",
+                "publishedAt": "Tue, 08 Dec 2026 18:31:00 GMT"
+              },
+              {
+                "title": "현대차, 전고체 배터리 핵심장비 물갈이…엠플러스가 꿰찼다 - 디일렉",
+                "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE9MZGZZRWZLNTcyYkk3VmRNVk9XalU3dEhKdzFLRFV3UzlmdU5jZlc4aTZWYld5Q1RUazlnYkJyYnNVeU5qRzlEZEZZMHN5RTNGNE1ScDNrMklvT0VNV19fQnFjSC1fQQ?oc=5",
+                "publishedAt": "Thu, 10 Dec 2026 09:11:22 GMT"
+              }
+            ]
+          }
+        ],
+        "possibleEarlierCoverage": true,
+        "completeSearch": false,
+        "scoopConfirmed": false
       },
       "scoopConfirmed": false,
-      "status": "기사 가설 · 실제 성과/출시/단독 미확인"
+      "status": "기보도 가능성 · 원문 기사 대조 먼저",
+      "pressCheckedAt": "2026-12-17T10:55:57+09:00"
     },
     {
       "publicationNumber": "1020260175448",
@@ -11475,10 +11719,26 @@
       "historicalBackfill": false,
       "publicationSource": "KIPRISPlus 공식 특허 공개공보 API",
       "pressCoverage": {
-        "status": "미조회 · 미보도 확정 불가"
+        "status": "검색 미발견 · 미보도 증명 아님",
+        "queries": [
+          {
+            "query": "\"1020260175448\"",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "\"카메라 모듈 및 이를 포함하는 차량\" 현대모비스",
+            "status": "no_hits",
+            "articles": []
+          }
+        ],
+        "possibleEarlierCoverage": false,
+        "completeSearch": true,
+        "scoopConfirmed": false
       },
       "scoopConfirmed": false,
-      "status": "기사 가설 · 실제 성과/출시/단독 미확인"
+      "status": "기사 가설 · 실제 성과/출시/단독 미확인",
+      "pressCheckedAt": "2026-12-17T10:55:57+09:00"
     },
     {
       "publicationNumber": "1020260175460",
@@ -11512,10 +11772,42 @@
       "historicalBackfill": false,
       "publicationSource": "KIPRISPlus 공식 특허 공개공보 API",
       "pressCoverage": {
-        "status": "미조회 · 미보도 확정 불가"
+        "status": "관련 검색 기사 발견 · 동일 기술/기보도 여부 원문 대조 필요",
+        "queries": [
+          {
+            "query": "\"1020260175460\"",
+            "status": "no_hits",
+            "articles": []
+          },
+          {
+            "query": "\"공기입 타이어\" 한국타이어앤테크놀로지",
+            "status": "hits",
+            "articles": [
+              {
+                "title": "​한국타이어, 공기 없는 에어리스 타이어 아이플렉스 공개 - 아주경제",
+                "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE1PUDR2bVdadVF0WGQyb3JJWVFuNHBEdmlDRGZ5U1ByR0R0RjFNNl9NcVN4SEg4SVpBTXN3M0huTThjZjNYRFBaWlRGNmZsSFIxMF9FdElnQWVNQdIBWEFVX3lxTE5sbEcwUVB6NFItVnRSOHRxdnBXWFJTMTdIZkNLaDJqTlBiaWlqalYxZVBUYWs5SVVXT2t5MUlhcDlEWXMxU3BySDRNV3BBRnBOQ09fbEZtdkQ?oc=5",
+                "publishedAt": "Wed, 21 Sep 2022 07:00:00 GMT"
+              },
+              {
+                "title": "한국타이어 아이플렉스, 비공기 주입식 군사용 타이어 공개 - 지피코리아",
+                "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE9CYkVpMjdRTVhQbU9vcEVSd0t0RkpzQ2JfYmJuN2U0S0tldUlwNndtS3VtdDE2MnlDT1ZhaUxqX2lJaUFDbHpBRjFXR2F2MUhKWmJWZks1YUVHeFkxOFJ5dzk2M20yWG1O0gFsQVVfeXFMT3g2X2ltRjc4dkRUTk9fZnNrRENRUDdxWVhJbXFCYmg5Q0NtT0Rpd2VNZ1hnMmRtVjBxZENKNE5nU1FOODV3YlJoYllucXFyQTV4ZFN5elJJMG1WbElqNkN5Szk2TVRkdEk4YTA0?oc=5",
+                "publishedAt": "Thu, 22 Sep 2022 07:00:00 GMT"
+              },
+              {
+                "title": "대한민국방위산업전에 '한국타이어의 비공기입 타이어 아이플렉스 떴다' - 충청뉴스",
+                "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTE9LdXdiSzFERl9acUsxa2FYV3pjY18wbW5ubTNvV283Ty1hZENrdVZpOGJWT1diWGZPemJVTUd2ZWRuS0h3aFZ2a2phRXZUaUJzTDl5cllIc1hkak9hb3VVQjhwckVuYk1LSFNv?oc=5",
+                "publishedAt": "Wed, 21 Sep 2022 07:00:00 GMT"
+              }
+            ]
+          }
+        ],
+        "possibleEarlierCoverage": true,
+        "completeSearch": true,
+        "scoopConfirmed": false
       },
       "scoopConfirmed": false,
-      "status": "기사 가설 · 실제 성과/출시/단독 미확인"
+      "status": "기보도 가능성 · 원문 기사 대조 먼저",
+      "pressCheckedAt": "2026-12-17T10:55:57+09:00"
     },
     {
       "publicationNumber": "1020260175470",
