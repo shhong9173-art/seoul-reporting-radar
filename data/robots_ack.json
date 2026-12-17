@@ -95,6 +95,21 @@
       "host": "www.bing.com",
       "path": "/search",
       "why": "빙 웹 검색 화면 — pre_scoop_radar의 ENABLE_BING_FALLBACK이 1일 때만 부르는데 어느 워크플로도 켜지 않는다(기본 꺼짐). robots.txt가 막으니 켜지 않는다(뉴스 RSS /news/search는 허용)"
+    },
+    {
+      "host": "eur-lex.europa.eu",
+      "path": "/legal-content",
+      "why": "화면에 보이는 출처 주소(부르지 않음) — EU 관보 수집은 출판청 SPARQL·Cellar(publications.europa.eu). robots.txt는 GitHub 실행기에 HTTP 202(확인 화면, 12-17 탐침)"
+    },
+    {
+      "host": "api.euipo.europa.eu",
+      "path": "/trademark-search",
+      "why": "EUIPO 상표 검색 공식 API(OAuth 인증키) — robots.txt HTTP 500(12-17 탐침)"
+    },
+    {
+      "host": "www.or.justice.cz",
+      "path": "/ias",
+      "why": "화면에 보이는 출처 주소(부르지 않음) — 체코 상업등기 검색 화면 링크. robots.txt는 GitHub 실행기에 SSLError(12-17 탐침)"
     }
   ]
 }
