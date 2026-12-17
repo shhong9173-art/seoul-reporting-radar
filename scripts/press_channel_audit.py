@@ -14,6 +14,17 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 CHANNELS = ("naver", "bing", "google")
+# 저장된 근거(evidence)에는 rank가 빠져 있다(scoop_screen.judge가 지운다) — 약한 근거(rank 0)는 why 글로 가른다
+WEAK = ("본문에만", "없음 — 다른", "다른 단계 기사일 수 있음", "다른 건 기사일 수 있음")
+
+
+def strong_evidence(e):
+    if not isinstance(e, dict) or e.get("before"):
+        return False
+    if "rank" in e:
+        return int(e.get("rank") or 0) >= 1
+    why = str(e.get("why") or "")
+    return bool(why) and not any(w in why for w in WEAK)
 
 
 def audit(doc):
@@ -28,7 +39,7 @@ def audit(doc):
         ok = {k for k in CHANNELS if (ch.get(k) or {}).get("status") == "ok"}
         for k in ok:
             out["channelOk"][k] += 1
-        strong = {str(e.get("channel")) for e in r.get("evidence") or [] if isinstance(e, dict) and int(e.get("rank") or 0) >= 1 and not e.get("before")}
+        strong = {str(e.get("channel")) for e in r.get("evidence") or [] if strong_evidence(e)} if v == "관련 보도 있음" else set()
         strong &= set(CHANNELS)
         if strong:
             key = "+".join(k for k in CHANNELS if k in strong)
