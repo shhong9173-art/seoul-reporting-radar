@@ -22,6 +22,7 @@ import datetime as dt
 import email.utils
 import gzip
 import hashlib
+import os
 import re
 import sys
 import time
@@ -485,6 +486,39 @@ def probe_sitemaps(get=None, out=print, clock=time.monotonic, sleep=time.sleep, 
     return 0
 
 
+def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep):
+    """12-17: 실패가 이어지는 원천을 GitHub 실행에서 진단 — 키 없는 공개 주소만, 주소마다 robots 확인 뒤 GET 한 번.
+    찍는 것: 상태·걸린 시간·크기·형·서버·최종 호스트/경로(질의 뺌)·넘겨받은 횟수·예외 종류와 짧은 글(질의 뺌). 본문은 안 찍는다."""
+    if get is None:
+        import requests
+        get = requests.get
+    rb = Robots(get, out)
+    strip = re.compile(r"\?[^\s'\"]*")
+    for url in urls:
+        url = url.strip()
+        if not url.startswith("https://") or re.search(r"(?i)(key|token|secret|auth|password|oc)=", url):
+            out(f"::notice title=eu-registry-probe::주소 확인 건너뜀(https 아님 또는 키 같은 질의) {urlparse(url).netloc[:60]}")
+            continue
+        if not rb.allowed(url):
+            continue
+        sleep(PAUSE)
+        t0 = clock()
+        try:
+            r = get(url, headers=UA, timeout=TIMEOUT)
+        except Exception as e:  # noqa: BLE001
+            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 예외 {type(e).__name__}: "
+                f"{strip.sub('?…', str(e))[:220]} ({round(clock() - t0, 1)}초)")
+            continue
+        h = getattr(r, "headers", None) or {}
+        fin = urlparse(str(getattr(r, "url", url) or url))
+        hops = len(getattr(r, "history", None) or [])
+        size = len(getattr(r, "content", None) or b"") or len(getattr(r, "text", "") or "")
+        out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} HTTP {r.status_code} · "
+            f"{round(clock() - t0, 1)}초 · {size}바이트 · 형 {str(h.get('Content-Type', '?'))[:40]} · 서버 {str(h.get('Server', '?'))[:30]} · "
+            f"최종 {fin.netloc}{fin.path[:60]} · 넘겨받음 {hops}번")
+    return 0
+
+
 def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep, today=None):
     if get is None:
         import requests
@@ -603,4 +637,6 @@ def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep, today=Non
 if __name__ == "__main__":
     if "--sitemaps-only" in sys.argv[1:]:
         sys.exit(probe_sitemaps())
+    if "--url-check" in sys.argv[1:]:
+        sys.exit(url_check([u for u in os.environ.get("CHECK_URLS", "").split(",") if u.strip()]))
     sys.exit(probe())
