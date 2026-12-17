@@ -327,6 +327,40 @@ class Factory(unittest.TestCase):
         w.factories(cfg, "k", NOW, None, get=get2, sleep=lambda s: None)
         self.assertEqual(calls, ["회사0", "회사1", "회사2", "회사3", "회사4"])
 
+    def test_transient_failures_are_asked_again_at_the_end_12_17(self):
+        # 12-17 낮 재시도 실행 질의 39/55 — 연결 끊김(ConnectionError·SSLError)으로 실패한 회사는 끝에 30초 쉬고 한 번 더
+        cfg = {"companies": [{"company": f"회사{i}", "queries": [f"회사{i}"], "accept": f"^회사{i}"} for i in range(4)]}
+        calls, waits, state = [], [], {"n": 0}
+
+        def get(url, params=None, headers=None, timeout=None):
+            calls.append(params["cmpnyNm"])
+            if params["cmpnyNm"] == "회사1" and state["n"] < 2:      # 처음 두 번(검색 안 다시 묻기 포함) 끊김
+                state["n"] += 1
+                raise type("ConnectionError", (Exception,), {})("x")
+            return R(text=xml([fac(params["cmpnyNm"][-1], params["cmpnyNm"])]))
+        out, checks, events, sigs, counts = w.factories(cfg, "k", NOW, None, get=get, sleep=waits.append)
+        self.assertEqual(calls, ["회사0", "회사1", "회사1", "회사2", "회사3", "회사1"])     # 다른 회사를 다 물은 뒤
+        self.assertIn(w.FACTORY_RETRY_WAIT, waits)
+        by = {c["company"]: c for c in checks}
+        self.assertEqual((by["회사1"]["status"], by["회사1"].get("retried")), ("ok", True))
+        self.assertEqual(len([c for c in checks if c["company"] == "회사1"]), 1)            # 실패 줄은 바뀐다(겹치지 않음)
+        self.assertIn("fac:1", {f["id"] for f in out})
+        # 끝에서도 실패하면 오류에 붙이고, 거절(결과 코드)은 다시 묻지 않는다
+        calls.clear()
+
+        def down(url, params=None, headers=None, timeout=None):
+            calls.append(params["cmpnyNm"])
+            if params["cmpnyNm"] == "회사2":
+                raise type("ReadTimeout", (Exception,), {})("x")
+            if params["cmpnyNm"] == "회사3":
+                return R(text='<response><header><resultCode>30</resultCode><resultMsg>SERVICE KEY IS NOT REGISTERED</resultMsg></header></response>')
+            return R(text=xml([fac(params["cmpnyNm"][-1], params["cmpnyNm"])]))
+        out, checks, *_ = w.factories(cfg, "k", NOW, None, get=down, sleep=lambda s: None)
+        by = {c["company"]: c for c in checks}
+        self.assertEqual(by["회사2"]["error"], "ReadTimeout(끝에 30초 뒤 다시 물어도 실패)")
+        self.assertNotIn(" · ", by["회사2"]["error"])                                       # 수집 상태의 '확인된 사정' 칸(' · ' 뒤)으로 안 읽히게
+        self.assertEqual(calls.count("회사3"), 1)
+
     def test_paging(self):
         calls = []
         many = [fac(str(100 + i), f"(주)포스코 제{i}공장") for i in range(100)]
