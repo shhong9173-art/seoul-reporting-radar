@@ -70,12 +70,22 @@ def price_models(text):
 CATEGORY_KO = {"timing": "출시 시점", "limited": "한정 물량", "price": "가격", "status": "판매 상태", "models": "연식·차명"}
 
 
+# 글자로 묻혀 온 태그('&lt;p&gt;'): 풀면 '<p>'가 되어 문구에 그대로 섞였다(12-09 운영: 기아 미국 EV6 「available towing capacity
+# Disclaimers <p>2026」). 풀고 나서 한 번 더 걷는다 — '<5 seats'처럼 글자 뒤가 아닌 '<'는 둔다
+LEFT_TAG = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]{0,200})?/?>")
+
+
 def visible_text(raw):
     t = re.sub(r"(?is)<(script|style|noscript|svg)[^>]*>.*?</\1>", " ", raw)
     metas = " ".join(re.findall(r'(?is)<meta[^>]+(?:name|property)="(?:description|og:description|og:title)"[^>]+content="([^"]*)"', raw))
     title = " ".join(re.findall(r"(?is)<title[^>]*>(.*?)</title>", raw))
     t = re.sub(r"(?s)<[^>]+>", " ", t)
-    return re.sub(r"\s+", " ", html.unescape(f"{title} {metas} {t}")).strip()
+    return re.sub(r"\s+", " ", LEFT_TAG.sub(" ", html.unescape(f"{title} {metas} {t}"))).strip()
+
+
+def _key(s):
+    """비교 열쇠 — 예전에 태그가 섞여 저장된 문구('…Disclaimers <p>2026')와 걷어 낸 새 문구를 같은 줄로 본다(고친 뒤 거짓 변경 없게)."""
+    return re.sub(r"\s+", " ", LEFT_TAG.sub(" ", s)).strip().lower()
 
 
 def signals(text):
@@ -93,8 +103,8 @@ def signals(text):
 def diff(old, new):
     added, removed = {}, {}
     for cat in PATTERNS:
-        o = {s.lower(): s for s in (old or {}).get(cat, [])}
-        n = {s.lower(): s for s in (new or {}).get(cat, [])}
+        o = {_key(s): s for s in (old or {}).get(cat, [])}
+        n = {_key(s): s for s in (new or {}).get(cat, [])}
         a = [n[k] for k in n.keys() - o.keys()]
         r = [o[k] for k in o.keys() - n.keys()]
         if a:
