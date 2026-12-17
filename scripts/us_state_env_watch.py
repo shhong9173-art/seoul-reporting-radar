@@ -607,11 +607,28 @@ def sbc_rows(text, url, meeting=None):
     return out
 
 
-def sbc_links(get):
+def sbc_list(get, sleep, url):
+    """12-12: 행정청 게시판이 HTTP 503 한 번으로 그 실행 내내 '일부 실패'가 됐다(12-12 20:48 실행) — 서버 일시 오류(5xx)·연결
+    단계 실패만 20초 쉬고 한 번 더. 4xx·두 번째 실패는 그대로 실패로 적는다"""
+    for attempt in range(2):
+        try:
+            r = get(url, headers=UA, timeout=40 if attempt == 0 else 75)
+        except Exception as e:  # noqa: BLE001
+            if attempt == 0 and type(e).__name__ in ("ReadTimeout", "ConnectTimeout", "ConnectionError", "Timeout"):
+                sleep(20)
+                continue
+            raise
+        if attempt == 0 and 500 <= r.status_code < 600:
+            sleep(20)
+            continue
+        return r
+
+
+def sbc_links(get, sleep=lambda s: None):
     """(새로 볼 수 있는 안건 링크 [(주소, 종류, 파일 이름 회의일)], 점검 실패 목록)"""
     links, failed = [], []
     try:
-        r = get(LASBC_DOA, headers=UA, timeout=40)
+        r = sbc_list(get, sleep, LASBC_DOA)
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
         for href, mo, d, y in LASBC_DOA_PDF.findall(r.text):
@@ -623,7 +640,7 @@ def sbc_links(get):
     except Exception as e:  # noqa: BLE001
         failed.append(f"행정청 게시판:{type(e).__name__ if not isinstance(e, RuntimeError) else e}")
     try:
-        r = get(LASBC_TREASURY, headers=UA, timeout=40)
+        r = sbc_list(get, sleep, LASBC_TREASURY)
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
         tr = [(m.group(1), re.sub(r"<[^>]+>|\s+", " ", m.group(2)).strip()) for m in LASBC_TR_LINK.finditer(r.text)]
@@ -639,7 +656,7 @@ def louisiana_sbc(now, seen, get, sleep, first):
     """새 안건 PDF를 한 실행에 2개까지. 첫 실행은 지금 보이는 링크를 모두 본 것으로 두고(기준선) 최근 2개만 목록용으로 읽는다.
     (출입처 줄, 본 것으로 둘 주소, 점검)"""
     src = "루이지애나 채권위원회 안건"
-    links, failed = sbc_links(get)
+    links, failed = sbc_links(get, sleep)
     if len(failed) == 2:
         return [], [], {"source": src, "status": "failed", "returned": 0, "error": "; ".join(failed)}
     cutoff = (now.date() - dt.timedelta(days=LASBC_RECENT_DAYS)).isoformat()
