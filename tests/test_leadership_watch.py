@@ -824,6 +824,82 @@ class HqSitemapFailures(unittest.TestCase):
 
 
 
+SITE = {"id": "plant-site", "company": "현대차", "label": "가상 체코 공장 경영진", "url": "https://ex.example.com/about/leadership/", "pair": "plant-cz-register"}
+CZ_ONLY = [REG_PAGES[0]]
+
+
+def site_page(*cards):
+    return page("".join(f"<div><h3>{n}</h3><p>{t}</p></div>" for n, t in cards))
+
+
+def both_get(html, ares):
+    reg = reg_get(ares=ares)
+    web = fake(site(html))
+
+    def get(url, **kw):
+        return reg(url, **kw) if ("ares.gov.cz" in url or "statistics.sk" in url) else web(url, **{k: v for k, v in kw.items() if k != "allow_redirects"})
+    return get
+
+
+def ares_with(*members):
+    return {"icoId": "12345678", "zaznamy": [{"primarniZaznam": True, "statutarniOrgany": [{"nazevOrganu": "Statutární orgán", "clenoveOrganu": [
+        {"datumZapisu": reg, "clenstvi": {"funkce": {"nazev": "jednatel", "vznikFunkce": start}}, "fyzickaOsoba": {"jmeno": g, "prijmeni": f}}
+        for g, f, start, reg in members]}]}]}
+
+
+class Pairs(unittest.TestCase):
+    def test_same_person_across_sources(self):
+        self.assertTrue(w.same_person("Gildong Hong", "Gil Dong Hong"))           # 띄어쓰기
+        self.assertTrue(w.same_person("Hong Gil-dong", "Gildong Hong"))           # 성·이름 순서, 붙임표
+        self.assertTrue(w.same_person("Ing. Jan Novák", "Jan Petr Novak"))        # 학위·악센트·가운데 이름
+        self.assertFalse(w.same_person("Kim Min Hoon", "Kim Jae Hoon"))           # 성·끝 낱말만 같은 다른 사람
+        self.assertFalse(w.same_person("Jan Novák", "Petr Novák"))
+
+    def test_one_sided_change_is_marked_and_follows_the_other_side(self):
+        pages = [SITE] + CZ_ONLY
+        html1 = site_page(("Gildong Hong", "President"), ("Jane Roe", "Head of Finance Division"))
+        a1 = ares_with(("GIL DONG", "HONG", "2023-01-01", "2023-01-20"))
+        first = w.run(pages, now=NOW, get=both_get(html1, a1), sleep=nosleep)
+        self.assertEqual(first["pairs"], [{"site": "plant-site", "registry": "plant-cz-register", "company": "현대차", "siteLabel": "가상 체코 공장 경영진",
+                                           "registryLabel": "가상 체코 공장 상업 등기 법정 기관", "status": "ok", "registryCount": 1, "onSite": 1,
+                                           "registryOnly": [], "siteTopOnly": []}])
+        # 둘째: 등기에만 새 등기 이사(회사 화면 그대로) → 한쪽만 바뀜(missing)
+        a2 = ares_with(("GIL DONG", "HONG", "2023-01-01", "2023-01-20"), ("MINSU", "PARK", "2026-12-09", "2026-12-10"))
+        second = w.run(pages, now=NOW + dt.timedelta(days=1), previous=first, get=both_get(html1, a2), sleep=nosleep)
+        [ev] = [e for e in second["events"] if e["detectedAt"] == second["generatedAt"]]
+        self.assertEqual((ev["kind"], ev["name"], ev["pair"]["state"], ev["pair"]["first"], ev["pair"]["id"]), ("added", "Minsu Park", "missing", "missing", "plant-site"))
+        self.assertEqual(second["pairs"][0]["registryOnly"], ["Minsu Park"])
+        self.assertIn("한쪽만 바뀐 변화 1", w.summary(second))
+        # 셋째: 회사 화면이 따라옴(대표 교체 — 이름 표기 다름) → 등기 이벤트는 has(처음 missing), 화면 대표급 변화는 짝에도 있음·빠진 사람은 짝엔 아직 남음
+        html3 = site_page(("Min Su Park", "President"), ("Jane Roe", "Head of Finance Division"), ("Pat Moss", "Head of Quality Division"))
+        third = w.run(pages, now=NOW + dt.timedelta(days=2), previous=second, get=both_get(html3, a2), sleep=nosleep)
+        evs = {(e["pageId"], e["kind"], e["name"]): e for e in third["events"]}
+        reg_ev = evs[("plant-cz-register", "added", "Minsu Park")]
+        self.assertEqual((reg_ev["pair"]["state"], reg_ev["pair"]["first"]), ("has", "missing"))
+        self.assertEqual(evs[("plant-site", "added", "Min Su Park")]["pair"]["state"], "has")
+        self.assertEqual(evs[("plant-site", "removed", "Gildong Hong")]["pair"]["state"], "still")      # 등기엔 아직 있음
+        self.assertNotIn("pair", evs[("plant-site", "added", "Pat Moss")])                              # 대표급 아닌 화면 변화는 짝 비교 안 함(등기엔 법정 기관만)
+        self.assertEqual(third["pairs"][0]["siteTopOnly"], [])
+        self.assertEqual(third["pairs"][0]["registryOnly"], ["Gil Dong Hong"])      # 등기 표기 그대로
+
+    def test_pair_with_failed_side_is_unknown_not_missing(self):
+        pages = [SITE] + CZ_ONLY
+        html = site_page(("Gildong Hong", "President"))
+        first = w.run(pages, now=NOW, get=both_get(html, ares_with(("GIL DONG", "HONG", "2023-01-01", "2023-01-20"))), sleep=nosleep)
+        first["pages"] = [p for p in first["pages"] if p["id"] != "plant-site"]       # 화면 쪽 직전 상태 없음
+        html2 = site_page(("Minsu Park", "President"))
+
+        def broken_site(url, **kw):
+            if "ex.example.com" in url and not url.endswith("robots.txt"):
+                return R(503, "")
+            return both_get(html2, ares_with(("MINSU", "PARK", "2026-12-09", "2026-12-10")))(url, **kw)
+        doc = w.run(pages, now=NOW + dt.timedelta(days=1), previous=first, get=broken_site, sleep=nosleep)
+        reg_events = [e for e in doc["events"] if e["pageId"] == "plant-cz-register"]
+        self.assertTrue(reg_events)
+        self.assertTrue(all(e["pair"]["state"] == "unknown" for e in reg_events))
+        self.assertEqual(doc["pairs"][0]["status"], "미확인(한쪽 명단 없음)")
+
+
 class HqSitemapOwnAndUndated(unittest.TestCase):
     """12-17: 출입처 자사 해외 법인 뉴스룸(한국 언급 조건 끔) · 날짜 없는 사이트맵(주소 지문 기준선) · 큰 사이트맵 · 실패 때 기억 잇기."""
     OWN = {**SM_PAGE, "id": "own-news", "company": "현대차", "label": "가상 자사 유럽 법인 뉴스룸", "korea": False, "press": ["현대차"]}
@@ -910,82 +986,6 @@ class HqSitemapOwnAndUndated(unittest.TestCase):
         finally:
             w.SITEMAP_MAX_BYTES = old
         self.assertGreaterEqual(w.SITEMAP_MAX_BYTES, 18_315_056 + 1)          # 아우디 미디어센터 사이트맵(12-17 탐침 18.3MB)
-
-SITE = {"id": "plant-site", "company": "현대차", "label": "가상 체코 공장 경영진", "url": "https://ex.example.com/about/leadership/", "pair": "plant-cz-register"}
-CZ_ONLY = [REG_PAGES[0]]
-
-
-def site_page(*cards):
-    return page("".join(f"<div><h3>{n}</h3><p>{t}</p></div>" for n, t in cards))
-
-
-def both_get(html, ares):
-    reg = reg_get(ares=ares)
-    web = fake(site(html))
-
-    def get(url, **kw):
-        return reg(url, **kw) if ("ares.gov.cz" in url or "statistics.sk" in url) else web(url, **{k: v for k, v in kw.items() if k != "allow_redirects"})
-    return get
-
-
-def ares_with(*members):
-    return {"icoId": "12345678", "zaznamy": [{"primarniZaznam": True, "statutarniOrgany": [{"nazevOrganu": "Statutární orgán", "clenoveOrganu": [
-        {"datumZapisu": reg, "clenstvi": {"funkce": {"nazev": "jednatel", "vznikFunkce": start}}, "fyzickaOsoba": {"jmeno": g, "prijmeni": f}}
-        for g, f, start, reg in members]}]}]}
-
-
-class Pairs(unittest.TestCase):
-    def test_same_person_across_sources(self):
-        self.assertTrue(w.same_person("Gildong Hong", "Gil Dong Hong"))           # 띄어쓰기
-        self.assertTrue(w.same_person("Hong Gil-dong", "Gildong Hong"))           # 성·이름 순서, 붙임표
-        self.assertTrue(w.same_person("Ing. Jan Novák", "Jan Petr Novak"))        # 학위·악센트·가운데 이름
-        self.assertFalse(w.same_person("Kim Min Hoon", "Kim Jae Hoon"))           # 성·끝 낱말만 같은 다른 사람
-        self.assertFalse(w.same_person("Jan Novák", "Petr Novák"))
-
-    def test_one_sided_change_is_marked_and_follows_the_other_side(self):
-        pages = [SITE] + CZ_ONLY
-        html1 = site_page(("Gildong Hong", "President"), ("Jane Roe", "Head of Finance Division"))
-        a1 = ares_with(("GIL DONG", "HONG", "2023-01-01", "2023-01-20"))
-        first = w.run(pages, now=NOW, get=both_get(html1, a1), sleep=nosleep)
-        self.assertEqual(first["pairs"], [{"site": "plant-site", "registry": "plant-cz-register", "company": "현대차", "siteLabel": "가상 체코 공장 경영진",
-                                           "registryLabel": "가상 체코 공장 상업 등기 법정 기관", "status": "ok", "registryCount": 1, "onSite": 1,
-                                           "registryOnly": [], "siteTopOnly": []}])
-        # 둘째: 등기에만 새 등기 이사(회사 화면 그대로) → 한쪽만 바뀜(missing)
-        a2 = ares_with(("GIL DONG", "HONG", "2023-01-01", "2023-01-20"), ("MINSU", "PARK", "2026-12-09", "2026-12-10"))
-        second = w.run(pages, now=NOW + dt.timedelta(days=1), previous=first, get=both_get(html1, a2), sleep=nosleep)
-        [ev] = [e for e in second["events"] if e["detectedAt"] == second["generatedAt"]]
-        self.assertEqual((ev["kind"], ev["name"], ev["pair"]["state"], ev["pair"]["first"], ev["pair"]["id"]), ("added", "Minsu Park", "missing", "missing", "plant-site"))
-        self.assertEqual(second["pairs"][0]["registryOnly"], ["Minsu Park"])
-        self.assertIn("한쪽만 바뀐 변화 1", w.summary(second))
-        # 셋째: 회사 화면이 따라옴(대표 교체 — 이름 표기 다름) → 등기 이벤트는 has(처음 missing), 화면 대표급 변화는 짝에도 있음·빠진 사람은 짝엔 아직 남음
-        html3 = site_page(("Min Su Park", "President"), ("Jane Roe", "Head of Finance Division"), ("Pat Moss", "Head of Quality Division"))
-        third = w.run(pages, now=NOW + dt.timedelta(days=2), previous=second, get=both_get(html3, a2), sleep=nosleep)
-        evs = {(e["pageId"], e["kind"], e["name"]): e for e in third["events"]}
-        reg_ev = evs[("plant-cz-register", "added", "Minsu Park")]
-        self.assertEqual((reg_ev["pair"]["state"], reg_ev["pair"]["first"]), ("has", "missing"))
-        self.assertEqual(evs[("plant-site", "added", "Min Su Park")]["pair"]["state"], "has")
-        self.assertEqual(evs[("plant-site", "removed", "Gildong Hong")]["pair"]["state"], "still")      # 등기엔 아직 있음
-        self.assertNotIn("pair", evs[("plant-site", "added", "Pat Moss")])                              # 대표급 아닌 화면 변화는 짝 비교 안 함(등기엔 법정 기관만)
-        self.assertEqual(third["pairs"][0]["siteTopOnly"], [])
-        self.assertEqual(third["pairs"][0]["registryOnly"], ["Gil Dong Hong"])      # 등기 표기 그대로
-
-    def test_pair_with_failed_side_is_unknown_not_missing(self):
-        pages = [SITE] + CZ_ONLY
-        html = site_page(("Gildong Hong", "President"))
-        first = w.run(pages, now=NOW, get=both_get(html, ares_with(("GIL DONG", "HONG", "2023-01-01", "2023-01-20"))), sleep=nosleep)
-        first["pages"] = [p for p in first["pages"] if p["id"] != "plant-site"]       # 화면 쪽 직전 상태 없음
-        html2 = site_page(("Minsu Park", "President"))
-
-        def broken_site(url, **kw):
-            if "ex.example.com" in url and not url.endswith("robots.txt"):
-                return R(503, "")
-            return both_get(html2, ares_with(("MINSU", "PARK", "2026-12-09", "2026-12-10")))(url, **kw)
-        doc = w.run(pages, now=NOW + dt.timedelta(days=1), previous=first, get=broken_site, sleep=nosleep)
-        reg_events = [e for e in doc["events"] if e["pageId"] == "plant-cz-register"]
-        self.assertTrue(reg_events)
-        self.assertTrue(all(e["pair"]["state"] == "unknown" for e in reg_events))
-        self.assertEqual(doc["pairs"][0]["status"], "미확인(한쪽 명단 없음)")
-
 
 class PageList(unittest.TestCase):
     BEATS = {"현대차", "기아", "현대모비스", "현대위아", "HL만도", "한국타이어", "넥센타이어", "금호타이어", "포스코홀딩스", "포스코", "현대제철",
