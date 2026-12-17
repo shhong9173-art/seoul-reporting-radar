@@ -716,7 +716,7 @@ def hu_cards(page):
         docs = [{"label": tidy(lab), "url": HU_SITE + html.unescape(href), "size": tidy(size)}
                 for href, lab, size in re.findall(r'<a href="(/system/files/dokumentum/[^"]+)"[^>]*>(.*?)</a>\s*</span>\s*</td>\s*<td>([^<]*)</td>', body, re.S)]
         out.append({"id": f"huk:{mid.group(1)}", "media": mid.group(1), "title": title, "posted": iso(posted.group(3), posted.group(2), posted.group(1)) if posted else None,
-                    "summary": tidy(summ.group(1)) if summ else None, "category": tidy(cat.group(1)) if cat else None,
+                    "summary": tidy(summ.group(1)) if summ else None, "category": hu_category(tidy(cat.group(1))) or None if cat else None,
                     "source": tidy(src.group(1)) if src else None, "docs": docs[:4]})
     return out
 
@@ -749,12 +749,22 @@ def hu_gloss(*texts):
     return " · ".join(f"{w}={ko}" for w, ko in out[:8])
 
 
+def hu_category(s):
+    """문서고 '분류' 칸 → 겹친 분류어 하나로. 12-07 운영: 'Hirdetmény - környezetvédelmi, Hirdetmény - környezetvédelmi, természetvédelmi,
+    hulladékgazdálkodási' — 분류어 두 개('…környezetvédelmi'와 '…környezetvédelmi, természetvédelmi, …')가 붙어 앞말이 되풀이돼 읽혔다.
+    분류어는 대문자로 시작하므로 그 앞 쉼표에서만 자르고, 다른 분류어의 앞부분일 뿐인 것은 뺀다(순서 유지)."""
+    terms = [t.strip() for t in re.split(r",\s*(?=[A-ZÁÉÍÓÖŐÚÜŰ])", str(s or "")) if t.strip()]
+    keep = [t for i, t in enumerate(terms)
+            if t not in terms[:i] and not any(o != t and o.startswith(t + ",") for o in terms)]
+    return ", ".join(keep)
+
+
 def hu_line(x):
     doc = (x.get("docs") or [None])[0]
     return " · ".join(p for p in (
         f"헝가리 {x.get('source') or '정부 기관'} {x.get('kindKo') or '공고'}({x.get('posted') or '게시일 미기재'} 게시) · 「{(x.get('title') or '')[:300]}」",
         x.get("summary") and x["summary"] != x.get("title") and f"안내 「{x['summary'][:300]}」",
-        x.get("category") and f"분류 {x['category'][:120]}",
+        x.get("category") and f"분류 {hu_category(x['category'])[:120]}",
         doc and f"문서 {doc['label']}({doc['size']})",
         x.get("gloss") and f"낱말 풀이 {x['gloss']}") if p)
 
@@ -797,6 +807,8 @@ def hungary(now, prev, get, sleep, stamp):
         if c["id"] in known:
             k = known[c["id"]]
             k["lastSeen"] = stamp
+            if c.get("category") and c["category"] != k.get("category"):
+                k["category"] = c["category"]   # 저장된 분류 칸도 겹친 앞말을 접은 꼴로(12-12) — 레이더 화면은 이 칸을 그대로 보인다
             # 분류 규칙이 바뀌면 저장된 공고에도 다시 매긴다(12-07: 11-26 현장 점검 보고가 #1507 전 규칙의 '환경 공고'로 남았다) — 사건 글자도 같이
             ko, tier = hu_kind(c)
             g = hu_gloss(c["title"], c.get("summary"))

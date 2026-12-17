@@ -638,6 +638,27 @@ class HungaryTest(unittest.TestCase):
         self.assertEqual(ev["detectedAt"], "2026-12-07T07:00:00+09:00")          # 처음 본 때는 그대로
         self.assertEqual(doc["checks"][2]["rekinded"], 1)
 
+    def test_category_repeat_folded_12_12(self):
+        # 12-07 운영: 분류 칸이 'Hirdetmény - környezetvédelmi, Hirdetmény - környezetvédelmi, természetvédelmi, …'로 앞말을 되풀이했다
+        self.assertEqual(w.hu_category("Hirdetmény - környezetvédelmi, Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási"),
+                         "Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási")
+        self.assertEqual(w.hu_category("Hirdetmény - környezetvédelmi, Jelentések"), "Hirdetmény - környezetvédelmi, Jelentések")
+        self.assertEqual(w.hu_category("Hirdetmény - tűzvédelmi, Hirdetmény - tűzvédelmi"), "Hirdetmény - tűzvédelmi")
+        self.assertEqual(w.hu_category(None), "")
+        line = w.hu_line(w.hu_cards(hu_page(self.AIR))[0])
+        self.assertIn("분류 Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási", line)
+        self.assertEqual(line.count("Hirdetmény - környezetvédelmi"), 1)
+        # 저장된 옛 공고의 분류 칸도 다음 실행에서 접힌다(레이더 화면은 저장 칸을 그대로 보인다)
+        raw = "Hirdetmény - környezetvédelmi, Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási"
+        get, _ = fake(PAGE, hu={0: hu_page(self.AIR)})
+        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "probe": {"status": "ok"}, "huBaselineAt": "2026-12-07T07:00:00+09:00",
+                "notices": [{"id": "huk:207590", "media": "207590", "title": "x", "posted": "2026-11-30", "country": "헝가리", "company": "한국타이어",
+                             "kindKo": "환경 허가 절차 시작(대기 배출·통합 환경 허가 등)", "tier": "A", "category": raw,
+                             "firstSeen": "2026-12-07T07:00:00+09:00"}], "events": []}
+        doc = w.run(NOW, prev, get=get, sleep=lambda s: None, pdf=pdf_of)
+        n = {x["id"]: x for x in doc["notices"]}["huk:207590"]
+        self.assertEqual(n["category"], "Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási")
+
     def test_cards_and_kinds(self):
         cards = w.hu_cards(hu_page(self.AIR, HU_FIRE_OLD))
         self.assertEqual([c["id"] for c in cards], ["huk:207590", "huk:133987"])
