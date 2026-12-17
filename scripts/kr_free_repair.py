@@ -26,6 +26,8 @@ import re
 import time
 import urllib.robotparser
 
+import robots_rfc
+
 LIST = "https://www.car.go.kr/ri/grts/list.do"
 ROBOTS = "https://www.car.go.kr/robots.txt"
 DETAIL = "https://www.car.go.kr/ri/grts/detail.do"
@@ -203,6 +205,9 @@ def robots_allows(session):
     rp.parse(body.splitlines())
     if not (rp.can_fetch(UA, LIST) and rp.can_fetch(UA, DETAIL)):
         return False, "robots.txt가 이 게시판 경로를 막음"
+    # 12-17: 수집기 이름·AI 수집기 이름·모든 로봇(*)까지, 3.12 robotparser와 RFC 9309 둘 다 허용해야 읽는다
+    if not all(robots_rfc.allowed_both(body, robots_rfc.OUR_AGENTS, u) for u in (LIST, DETAIL)):
+        return False, "robots.txt가 이 게시판 경로를 막음(AI 수집기 이름 또는 RFC 9309 규칙)"
     delay = rp.crawl_delay(UA)
     if delay and float(delay) > 5:
         return False, f"robots.txt 요청 간격 {delay}초 — 한 실행에 여러 쪽을 읽을 수 없음"

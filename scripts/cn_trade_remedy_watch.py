@@ -29,6 +29,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import robots_rfc  # noqa: E402
 
 SCHEMA = "cn_trade_remedy/v1"
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -129,7 +130,8 @@ def robots_ok(text):
         for k, v in rs:
             if k == "disallow" and v and ("/myjjdc/".startswith(v) or v == "/"):
                 return False
-    return True
+    # 12-17: RFC 9309(가장 긴 규칙·'*'·'$' 패턴)와 3.12 robotparser로도 첫 화면·공고 경로가 허용돼야 읽는다
+    return all(robots_rfc.allowed_both(text or "", AGENTS, u) for u in ("/", "/myjjdc/"))
 
 
 def product_of(title):

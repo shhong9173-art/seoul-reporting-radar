@@ -20,6 +20,8 @@ import json
 import re
 import urllib.robotparser
 
+import robots_rfc
+
 ECHO = "https://echodata.epa.gov"
 FACILITIES = ECHO + "/echo/echo_rest_services.get_facilities"
 QID = ECHO + "/echo/echo_rest_services.get_qid"
@@ -100,7 +102,10 @@ def robots_ok(get):
         return None
     rp = urllib.robotparser.RobotFileParser()
     rp.parse(r.text.splitlines())
-    return all(rp.can_fetch(UA_NAME, p) for p in ("/echo/echo_rest_services.get_facilities", "/echo/echo_rest_services.get_qid", "/echo/dfr_rest_services.get_dfr"))
+    paths = ("/echo/echo_rest_services.get_facilities", "/echo/echo_rest_services.get_qid", "/echo/dfr_rest_services.get_dfr")
+    # 12-17: 이 수집기 이름에 더해 AI 수집기 이름·모든 로봇(*)까지, 3.12 robotparser와 RFC 9309 둘 다 허용해야 읽는다.
+    # echodata.epa.gov robots.txt의 'Disallow: *'를 3.12 robotparser는 못 읽어 12-08부터 허용으로 봤다(탐침 12-17: RFC 9309로는 전부 막힘)
+    return all(rp.can_fetch(UA_NAME, p) for p in paths) and all(robots_rfc.allowed_both(r.text, robots_rfc.OUR_AGENTS, p) for p in paths)
 
 
 class Throttled(RuntimeError):

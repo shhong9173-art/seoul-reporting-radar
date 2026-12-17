@@ -11,6 +11,10 @@ import urllib.parse
 import urllib.robotparser
 
 
+AI_AGENTS = ("claudebot", "anthropic-ai", "claude-web", "claude-user", "claude-searchbot")
+OUR_AGENTS = ("seoul-reporting-radar", *AI_AGENTS)
+
+
 def _token(agent: str) -> str:
     return (agent or "").split("/")[0].strip().lower()
 

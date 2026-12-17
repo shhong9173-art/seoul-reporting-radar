@@ -1445,3 +1445,7 @@ class RobotsRetry(unittest.TestCase):
                          (None, "robots.txt HTTP 429"))                   # 429(호출 제한)도 미확인 — 다시 묻지 않는다
         self.assertEqual(w.robots_parser(lambda *a, **k: R(404, ""), "https://ex.example.com/a", sleep=lambda s: None),
                          ("allow-all", None))                             # 그 밖의 4xx는 없음 = 허용
+        # 12-17: 3.12 robotparser는 'Allow: /' 다음 'Disallow: /about'이면 /about도 허용 — RFC 9309(가장 긴 규칙)로 막는다
+        rp, _ = w.robots_parser(lambda *a, **k: R(200, "User-agent: *\nAllow: /\nDisallow: /about\nCrawl-delay: 4\n"), "https://ex.example.com/a", sleep=lambda s: None)
+        self.assertFalse(w.robots_allows(rp, "https://ex.example.com/about/leadership"))
+        self.assertTrue(w.robots_allows(rp, "https://ex.example.com/news"))
