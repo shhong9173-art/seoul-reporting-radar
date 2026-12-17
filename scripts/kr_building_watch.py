@@ -421,8 +421,13 @@ def retry_lots(previous, now, *, env=None):
     env = os.environ if env is None else env
     if str(env.get("FORCE_RUN", "")).lower() in ("1", "true", "yes") or env.get("GITHUB_EVENT_NAME") == "push":
         return None
-    if now.astimezone(KST).weekday() == 0 or not isinstance(previous, dict) or not previous.get("baselineSince"):
+    if not isinstance(previous, dict) or not previous.get("baselineSince"):
         return None
+    # 12-17: 공장 305곳의 번지를 월요일 아침 한 번(25분)에 다 묻지 못한다(12-17 전체 실행 '남은 205개 번지') — 월요일 13:30 칸은
+    # 그날 아침 전체 실행을 이어 묻는다(아침 결과가 오늘 것이면). 아침 결과가 없으면(예약이 빠진 월요일) 전체 실행
+    local = now.astimezone(KST)
+    if local.weekday() == 0 and (local.hour < 12 or not str(previous.get("generatedAt") or "").startswith(local.date().isoformat())):
+        return None     # 월요일 아침 칸은 늘 전체(새벽 push 실행이 있었어도)
     return {str(x.get("parcel")) for x in (previous.get("archFailed") or []) + (previous.get("archLeft") or []) if x.get("parcel")}
 
 
@@ -651,7 +656,7 @@ def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, cloc
         # 12-17: 시간 한도로 남은 번지만 있으면 실패가 아니라 '대기'(다음 실행이 오래 안 물은 번지부터 이어 묻는다 — #1943) — 수집 상태에서
         # '연속 실패'로 세지 않고 '번지 대기 n곳(아직 안 읽음, 0건 아님)'으로 적는다. 조회 실패가 섞이면 지금처럼 실패
         wait = {"pending": arch_left, "pendingWhat": "번지", "pendingUnit": "곳",
-                "pendingWhy": "시간 한도 — 다음 실행(화~금 13:30 재시도·월 07:50 전체)이 오래 안 물은 번지부터 이어 물음"} if arch_left and not fail else {}
+                "pendingWhy": "시간 한도 — 다음 실행(평일 13:30 재시도·월 07:50 전체)이 오래 안 물은 번지부터 이어 물음"} if arch_left and not fail else {}
         checks.append({"source": "건축인허가", "status": "ok" if not err and not wait else "partial", "returned": queried, **({"error": err} if err else {}),
                        **wait, **({"retriedAt": stamp, "retried": len(only)} if only is not None else {})})
     current = {f["id"] for f in factories}
