@@ -82,7 +82,9 @@ HU_QUERIES = (("Hankook", "한국타이어"),)
 HU_LABEL = "헝가리 정부 기관 문서고 공고(한국타이어 라찰마시)"
 HU_PAGES = 8
 HU_PAUSE = 2.0
-HU_CARD = re.compile(r'<button class="btn btn-link"[^>]*>(.*?)</button>(.*?)(?=<button class="btn btn-link"|<nav class="pager|<h4 id="pagination-heading"|$)', re.S)
+# 12-17: 12-15부터 단추 class가 'btn btn-link collapsed'로 바뀌어 'btn btn-link"'만 찾던 정규식이 0건(화면 모양 바뀜?)이었다 — 뒤에 붙는 class를 받는다.
+# (같은 날 탐침: 결과 2건 · '시스템 내부 식별자' 라벨 2 · 문서 고리 2 — 다른 라벨·고리 꼴은 그대로. 'Hankook' 결과 수는 12-07 31건에서 2건으로 줄었다 — 문서고 쪽 변화)
+HU_CARD = re.compile(r'<button class="btn btn-link(?: [^"]*)?"[^>]*>(.*?)</button>(.*?)(?=<button class="btn btn-link|<nav class="pager|<h4 id="pagination-heading"|$)', re.S)
 HU_ENV = re.compile(r"környezet|légszennyez|kibocsát|hatásvizsgálat|előzetes vizsgálat|IPPC|hulladék", re.I)
 HU_START = re.compile(r"eljárás(?:a)?\s+indult|megindul|engedélyezési eljárás|kérelme(?:zett)?|kérelmére", re.I)
 HU_DECISION = re.compile(r"határozat|döntés", re.I)
