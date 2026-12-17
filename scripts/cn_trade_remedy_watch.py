@@ -254,6 +254,16 @@ def tier_of(e):
     return "C"
 
 
+OTHER_KOREAN = re.compile(r"^其他(?:韩国)?(?:公司|企业)$")
+
+
+def rate_label(r):
+    """12-12: 본문 표 끝줄 '其他韩国公司'(그 밖의 한국 업체 일괄 세율)은 회사 이름이 아니다 — 우리말로 적는다."""
+    if r.get("en"):
+        return r["en"]
+    return "그 밖의 한국 업체" if OTHER_KOREAN.match(r.get("name") or "") else r.get("name") or ""
+
+
 def event_text(e):
     det = e.get("detail") or {}
     bits = [f"중국 상무부 무역구제 공고({e['duty']}) — {e['kind']}: 「{e['title'][:200]}」",
@@ -264,7 +274,7 @@ def event_text(e):
     if not e["korea"]:
         bits.append("제목엔 한국 없음 — 본문에 한국")
     if det.get("rates"):
-        bits.append("한국 업체 세율 " + " · ".join(f"{r['en'] or r['name']} {r['rate']}" for r in det["rates"][:6]))
+        bits.append("한국 업체 세율 " + " · ".join(f"{rate_label(r)} {r['rate']}" for r in det["rates"][:6]))
     if det.get("companies"):
         bits.append(f"본문에 출입처 {'·'.join(det['companies'])}")
     return " · ".join(bits) + " (중국 상무부 무역구제조사국 공고 — 세율·대상 업체·시행일은 원문 확인)"
