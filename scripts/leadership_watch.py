@@ -1313,8 +1313,17 @@ def summary(doc):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="저장하지 않고 페이지별 상태·건수만")
+    ap.add_argument("--only", default="", help="쉼표로 가른 페이지 id만(--dry-run과 함께 — 새 페이지 격리 검증, 12-17)")
     args = ap.parse_args()
     pages = [p for p in json.loads(WATCH.read_text(encoding="utf-8"))["pages"] if p.get("active", True)]
+    only = {x.strip() for x in args.only.split(",") if x.strip()}
+    if only:
+        if not args.dry_run:
+            sys.exit("--only는 --dry-run과 함께만 — 일부 페이지만 저장하면 나머지 페이지 상태가 지워진다")
+        pages = [p for p in pages if p["id"] in only]
+        missing = only - {p["id"] for p in pages}
+        if missing:
+            sys.exit(f"--only: 없는 페이지 id {sorted(missing)}")
     now = dt.datetime.now(KST)
     if args.dry_run:
         doc = run(pages, now=now)

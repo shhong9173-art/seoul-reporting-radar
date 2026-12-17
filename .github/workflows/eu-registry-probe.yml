@@ -15,8 +15,12 @@ on:
       part:
         description: 'all = 등기·RSS(1·2차), sitemaps = 본사 뉴스룸 사이트맵(3차, 12-17)'
         type: choice
-        options: [all, sitemaps]
+        options: [all, sitemaps, leadership-dry]
         default: all
+      only:
+        description: 'part=leadership-dry일 때 인사 감시 페이지 id(쉼표) — 저장 없이 상태·건수만'
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -36,4 +40,10 @@ jobs:
           pip install -q requests
           python -m unittest discover -s tests -p 'test_eu_registry_probe.py' -v
       - name: Probe CZ/SK/PL/HU registers and HQ newsroom feeds (status, size, shape, counts only)
+        if: ${{ inputs.part != 'leadership-dry' }}
         run: python scripts/eu_registry_probe.py ${{ inputs.part == 'sitemaps' && '--sitemaps-only' || '' }}
+      - name: Leadership watch dry run for chosen pages (no store, status and counts only)
+        if: ${{ inputs.part == 'leadership-dry' }}
+        env:
+          ONLY: ${{ inputs.only }}
+        run: python scripts/leadership_watch.py --dry-run --only "$ONLY"
