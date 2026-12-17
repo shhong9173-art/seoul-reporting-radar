@@ -85,6 +85,17 @@ class Audit(unittest.TestCase):
         self.assertIn("::notice title=robots-audit-unreachable::g.example 연결 안 됨(Timeout — 두 번) — g.py", lines)
         self.assertFalse(any("h.example" in x or "f.example" in x for x in lines))
 
+    def test_config_files_are_read_too_12_18(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "scripts").mkdir()
+            (Path(d) / "data").mkdir()
+            (Path(d) / "scripts" / "w.py").write_text('A = "https://a.example/x/y"\n', encoding="utf-8")
+            (Path(d) / "data" / "trade_remedy_pages.json").write_text('{"pages": [{"url": "https://b.example/list/page.aspx"}]}', encoding="utf-8")
+            (Path(d) / "data" / "beat_calendar.json").write_text('{"events": [{"source": "https://c.example/news/1"}]}', encoding="utf-8")
+            urls = a.collect_urls(a.source_files(Path(d)))
+        self.assertEqual(sorted(urls), [("a.example", "/x"), ("b.example", "/list")])   # 출처 링크만 든 설정은 안 봄
+        self.assertEqual(urls[("b.example", "/list")][1], "trade_remedy_pages.json")
+
     def test_ack_file_parses_and_has_reasons(self):
         ack = json.loads(a.ACK.read_text(encoding="utf-8"))["ack"]
         self.assertTrue(ack and all(x.get("host") and x.get("why") for x in ack))

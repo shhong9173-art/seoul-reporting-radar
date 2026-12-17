@@ -12,6 +12,9 @@ robotparser가 못 읽음, 외신 RSS 5곳의 AI 수집기 이름 막음, 구글
   한 번만 다시 묻고, '서버가 답했지만 robots.txt를 안 줌(5xx·429·202 등)'과 '연결 안 됨'을 나눠 적는다. 확인해 둔 주소
   (data/robots_ack.json — 화면 링크·인증키 공식 API)뿐인 호스트는 못 읽어도 적지 않는다.
 - 서버가 중간 인증서를 안 보내는 곳(EIASS)은 감시와 같은 사슬을 붙여 다시 읽는다(검증은 끄지 않음 — 12-17 탐침에서 SSLError).
+- 12-18: 설정 파일(data/*.json)에서 주소를 읽는 감시도 본다 — 해외 무역구제 페이지(14곳)·해외 공식 페이지·해외 법인 경영진 인사·
+  시·도 보도자료·해외 파트너·원문 목록 감시. 파이썬 글자 상수만 보던 점검이 이 주소들을 못 봤다(런타임에 robots.txt를 보는 감시는
+  인사·미국 주 환경청·외신 RSS뿐).
 """
 from __future__ import annotations
 
@@ -43,9 +46,15 @@ def _eiass_chain(get):
 CHAIN_FIX = {"www.eiass.go.kr": _eiass_chain}
 
 
+# 감시가 읽는 주소를 담은 설정 파일(화면에 보이는 출처 주소만 든 파일은 넣지 않는다 — beat_calendar 등)
+CONFIG_FILES = ("trade_remedy_pages.json", "official_page_watch.json", "leadership_watch.json", "kr_signals.json",
+                "overseas_partners.json", "primary_site_listing_watches.json", "primary_research_targets.json")
+
+
 def source_files(root=ROOT):
     files = sorted(glob.glob(str(root / "scripts" / "*.py"))) + sorted(glob.glob(str(root / "*.py")))
-    return [f for f in files if not f.endswith(("_probe.py", "robots_audit.py")) and "/tests/" not in f]
+    files = [f for f in files if not f.endswith(("_probe.py", "robots_audit.py")) and "/tests/" not in f]
+    return files + [str(root / "data" / n) for n in CONFIG_FILES if (root / "data" / n).exists()]
 
 
 def collect_urls(files):
