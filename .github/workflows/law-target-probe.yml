@@ -3,6 +3,12 @@ name: Law Sharing Service Committee Decision Targets Probe
 # 있는지 손으로 한 번 본다. 로그는 상태·건수·칸 이름·날짜 칸 값만(제목·사건명·회사 이름 없음), 저장 안 함.
 on:
   workflow_dispatch:
+    inputs:
+      ftc_queries:
+        description: '공정위 결정문 질의(쉼표) — 로그엔 글자 수만'
+        type: string
+        default: ''
+
 permissions:
   contents: read
 jobs:
@@ -22,4 +28,5 @@ jobs:
       - name: Probe committee decision targets (counts and field names only)
         env:
           G2B_API_KEY: ${{ secrets.G2B_API_KEY }}
+          FTC_QUERIES: ${{ inputs.ftc_queries }}
         run: python scripts/law_target_probe.py
