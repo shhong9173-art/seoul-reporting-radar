@@ -216,6 +216,11 @@ class SitemapProbe(unittest.TestCase):
         finally:
             p.HQ_SITES = old
 
+    def test_robots_checks_ai_agent_groups_like_the_watch(self):
+        rules = "User-agent: *\nAllow: /\n\nUser-agent: ClaudeBot\nDisallow: /\n"
+        self.assertFalse(p.robots_ok(rules, "/sitemap_posts.xml"))           # 12-17 르노그룹 미디어 꼴(가상 규칙)
+        self.assertTrue(p.robots_ok("User-agent: *\nAllow: /\n", "/sitemap_posts.xml"))
+
     def test_url_check_reports_status_or_exception_without_query_or_keys(self):
         lines, got = [], []
 
