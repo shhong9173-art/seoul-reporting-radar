@@ -629,6 +629,20 @@ class BriefingWatch(unittest.TestCase):
         self.assertIn("briefing:156787389", {x["id"] for x in items})  # 실패한 부처의 이전 줄 유지
 
 
+class HyundaiKiaPair(unittest.TestCase):
+    def test_hyundai_kia_pair_names_hyundai_motor_12_12(self):
+        """12-12 운영: 국토부 「현대·기아 등 자발적 시정조치(리콜)」에 출입처 이름이 기아만 붙었다 — '현대·기아'의 현대는 현대차다.
+        '현대' 홀로는 현대제철·현대모비스 등과 섞여 세지 않는다."""
+        pats = w.company_patterns(CFG)
+
+        def names(title):
+            return sorted({c for c, rx, rel in pats if not rel and rx.search(title)})
+        self.assertEqual(names("현대·기아 등 자발적 시정조치(리콜)"), ["기아", "현대차"])
+        self.assertEqual(names("현대기아차 노조 공동 파업"), ["기아", "현대차"])
+        self.assertEqual(names("현대·기아차, 전기차 판매 증가"), ["기아", "현대차"])
+        self.assertEqual(names("현대 중공업 계열 조선소 점검"), [])
+        self.assertEqual(names("현대제철 당진 공장"), ["현대제철"])
+
 class BriefingLabor(unittest.TestCase):
     """11-21: 노사·안전 갈래 경쟁지 단독 20건 중 레이더가 먼저 잡은 것 0 — 고용노동부 보도자료(정책브리핑 A00001)를 더한다.
     출입처 공장 지역 지청의 감독·압수수색·부당노동행위, 고용·산업위기 지역(포항·서산), 출입 업종 낱말만(일반 고용정책은 뺀다)."""
