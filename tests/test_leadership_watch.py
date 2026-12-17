@@ -540,8 +540,35 @@ class Registry(unittest.TestCase):
             return R(503, "")
         doc = w.run(REG_PAGES, now=NOW, get=broken, sleep=lambda s: None)
         errs = {p["id"]: p.get("error") for p in doc["pages"]}
-        self.assertEqual(errs, {"plant-cz-register": "체코 상업 등기(ARES 공공 등기) HTTP 503", "plant-sk-register": "슬로바키아 법인 등기(RPO) IČO로 찾은 법인 0곳"})
+        self.assertEqual(errs, {"plant-cz-register": "체코 상업 등기(ARES 공공 등기) HTTP 503(끝에 30초 뒤 다시 물어도 실패)",
+                                "plant-sk-register": "슬로바키아 법인 등기(RPO) IČO로 찾은 법인 0곳"})        # 법인 0곳은 거절이 아니라 결과 — 다시 안 묻는다
         self.assertEqual(doc["status"], "failed")
+        self.assertEqual([p["id"] for p in doc["pages"]].count("plant-cz-register"), 1)        # 다시 물은 법인도 한 줄
+
+    def test_registry_503_is_asked_again_after_other_pages_12_17(self):
+        # 12-17 16:32 실행: 슬로바키아 RPO가 법인 3곳 모두 HTTP 503 — 다른 페이지를 다 본 뒤 30초 쉬고 한 번 더
+        state, waits, calls = {"down": True}, [], []
+
+        def flaky(url, headers=None, timeout=None, **kw):
+            if url.endswith("/robots.txt"):
+                return R(404, "")
+            calls.append(url)
+            if "ares.gov.cz" in url and state["down"]:
+                return R(503, "")
+            return R(200, "", data=ARES_BODY) if "ares.gov.cz" in url else R(200, "", data={"results": []})
+
+        def sleep(sec):
+            waits.append(sec)
+            if sec == w.REGISTRY_LATER_WAIT:
+                state["down"] = False
+        doc = w.run(REG_PAGES, now=NOW, get=flaky, sleep=sleep)
+        page = {p["id"]: p for p in doc["pages"]}["plant-cz-register"]
+        self.assertEqual((page["status"], page.get("laterRetry")), ("ok", True))
+        self.assertEqual(waits.count(w.REGISTRY_LATER_WAIT), 1)
+        self.assertEqual(len(doc["pages"]), len(REG_PAGES))
+        self.assertTrue(calls[-1].startswith("https://ares.gov.cz"))                          # 끝에 다시
+        self.assertFalse(w.REGISTRY_TRANSIENT.search("슬로바키아 법인 등기(RPO) ReadTimeout"))   # 시간 초과는 끝에 다시 안 묻는다
+        self.assertFalse(w.REGISTRY_TRANSIENT.search("체코 상업 등기(ARES 공공 등기) HTTP 429"))
 
 
 # 12-11: 등기의 옛 기록 정리(끝난 날·선임일이 오래된 변화는 참고 C)·회사 화면 ↔ 등기 짝(가상 법인·가상 이름)

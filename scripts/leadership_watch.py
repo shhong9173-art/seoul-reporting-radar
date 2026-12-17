@@ -726,6 +726,12 @@ def krs_people(body, today):
 
 
 REGISTRY_RETRY_PAUSE = 10.0
+# 12-17: 16:32 실행에서 슬로바키아 RPO가 기아·현대모비스·현대제철 법인 3곳 모두 HTTP 503(곧바로 다시 묻기 몫 2번도 다 씀) — 등기 일시 오류로
+# 못 읽은 법인은 다른 페이지를 다 본 뒤 REGISTRY_LATER_WAIT초 쉬고 한 번 더(많아야 REGISTRY_LATER_MAX곳). 호출 제한(429)·거절은 다시 묻지 않고,
+# 시간 초과도 다시 묻지 않는다(한 번에 60초 — 등기가 종일 멈춘 날 작업 시간 10분을 넘긴다). 곧바로 끝나는 5xx·연결 끊김만
+REGISTRY_LATER_WAIT = 30.0
+REGISTRY_LATER_MAX = 6
+REGISTRY_TRANSIENT = re.compile(r"HTTP 5\d\d|ConnectionError|SSLError|RemoteDisconnected|ChunkedEncodingError")
 # 한 실행에서 다시 묻는 횟수 상한 — 등기 전체가 멈춘 날 법인 11곳마다 기다리면 작업 시간 10분(평소 3~6분)을 넘는다
 REGISTRY_RETRIES = 2
 
@@ -1274,7 +1280,15 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                 have.add(e["id"])
 
     retry_budget = {"left": REGISTRY_RETRIES}   # 등기 일시 오류에 다시 묻는 횟수(실행 전체)
-    for p in pages:
+    queue, later, slept = list(pages), [], False
+    for p in queue:                                  # 등기 일시 오류로 못 읽은 법인은 끝에 한 번 더(queue 뒤에 붙인다)
+        again = p.get("_again") is True
+        if again:
+            p = {k: v for k, v in p.items() if k != "_again"}
+            if not slept:
+                sleep(REGISTRY_LATER_WAIT)
+                slept = True
+            out_pages[:] = [r for r in out_pages if r.get("id") != p["id"]]   # 첫 시도의 실패 줄은 바꾼다
         rec = {k: p[k] for k in ("id", "company", "label", "url", "press", "feed") if p.get(k)}
         rec["checkedAt"] = stamp
         old = prev_pages.get(p["id"]) or {}
@@ -1426,8 +1440,13 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             res = registry_fetch(p, get=get, today=now.date().isoformat(), sleep=sleep, budget=retry_budget)
             sleep(PAUSE)
             if res["status"] != "ok":
-                keep_old(status="failed", error=res["error"])
+                if not again and len(later) < REGISTRY_LATER_MAX and REGISTRY_TRANSIENT.search(str(res.get("error") or "")):
+                    later.append(p["id"])
+                    queue.append({**p, "_again": True})
+                keep_old(status="failed", error=res["error"] + (f"(끝에 {REGISTRY_LATER_WAIT:.0f}초 뒤 다시 물어도 실패)" if again else ""))
                 continue
+            if again:
+                rec["laterRetry"] = True             # 끝에 다시 물어 읽음
             res["final"] = p["url"]
             stop = frozenset()
             people, terms, dated, diag = res["people"], {}, res["dated"], res["diag"]
@@ -1543,7 +1562,8 @@ def page_line(p):
                f" · 줄 {d.get('lines')}·이름꼴 {d.get('names')}·직함꼴 {d.get('titles')}·앞뒤 {d.get('forward')}/{d.get('reverse')}"
                f"·한줄 {d.get('inline')}·문장 {d.get('bio')}·{d.get('primary')}·날짜 {d.get('dated')}" if d else "")
             + (f" · 기준 {b.get('source')} {b.get('date') or ''} {b.get('count', 0)}명{' — ' + b['note'] if b.get('note') else ''}" if b else "")
-            + (f" · {p['rebaseline']}" if p.get("rebaseline") else ""))
+            + (f" · {p['rebaseline']}" if p.get("rebaseline") else "")
+            + (" · 끝에 다시 물어 읽음" if p.get("laterRetry") else ""))
 
 
 def summary(doc):
