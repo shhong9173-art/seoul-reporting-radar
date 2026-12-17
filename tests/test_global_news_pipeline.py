@@ -155,6 +155,58 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertNotIn("Electrek", b4)                                                           # 다시 열리면 지움
         gc.GLOBAL_FEED_CHECKS.clear()
 
+    def test_publisher_robots_blocking_ai_agents_is_not_read_12_17(self):
+        # 12-17 탐침: electrek 등 다섯 곳이 robots.txt로 AI 수집기 이름(ClaudeBot 등)을 막는데 15~20분마다 읽어 왔다
+        from datetime import datetime, timedelta
+        now = datetime(2026, 12, 17, 21, 0, tzinfo=gc.KST)
+        robots_calls, calls = [], []
+        texts = {"https://electrek.co/robots.txt": (200, "User-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /\n\nUser-agent: *\nDisallow: /wp-admin/\n"),
+                 "https://insideevs.com/robots.txt": (200, "User-agent: *\nDisallow: /search\n"),
+                 "https://www.offshorewind.biz/robots.txt": (429, ""),
+                 "https://www.autonews.com/robots.txt": (403, "")}
+
+        def fetch(url):
+            robots_calls.append(url)
+            return texts[url]
+
+        def parse(name, url):
+            calls.append(name)
+            return [{"title": "ok", "source": name}]
+        feeds = [("Electrek", "https://electrek.co/feed/"), ("InsideEVs", "https://insideevs.com/rss/articles/all/"),
+                 ("offshoreWIND.biz", "https://www.offshorewind.biz/feed/"), ("Automotive News", "https://www.autonews.com/arc/outboundfeeds/rss/")]
+        gc.GLOBAL_FEED_CHECKS.clear()
+        rb = gc.PublisherRobots({}, now, fetch=fetch)
+        rows, b = gc.fetch_publishers(feeds, {"offshoreWIND.biz": {"failures": 26, "until": "2026-12-17T20:00:00+09:00"}}, now, parse=parse, robots=rb)
+        self.assertEqual(calls, ["InsideEVs", "Automotive News"])                     # 막힘·robots 미확인은 피드를 부르지 않는다(403 robots = 없음)
+        self.assertEqual(rb.blocked(), ["Electrek"])
+        self.assertIn("claudebot ← Disallow: /", rb.memo["Electrek"]["rule"])
+        self.assertIsNone(rb.memo["offshoreWIND.biz"]["allowed"])
+        unk = next(c for c in gc.GLOBAL_FEED_CHECKS if c["category"] == "offshoreWIND.biz")
+        self.assertEqual((unk["status"], unk["errorType"]), ("transport_or_xml_error", "RobotsUnknown"))
+        self.assertFalse(any(c["category"] == "Electrek" for c in gc.GLOBAL_FEED_CHECKS))    # 막힘은 실패로 세지 않는다
+        self.assertEqual(b["offshoreWIND.biz"]["failures"], 26)                         # 쉬는 표는 그대로(피드를 안 불렀다)
+        # 하루 안에는 robots.txt를 다시 읽지 않는다(미확인은 6시간)
+        robots_calls.clear()
+        rb2 = gc.PublisherRobots(rb.memo, now + timedelta(hours=5), fetch=fetch)
+        gc.GLOBAL_FEED_CHECKS.clear()
+        gc.fetch_publishers(feeds, {}, now + timedelta(hours=5), parse=parse, robots=rb2)
+        self.assertEqual(robots_calls, [])
+        rb3 = gc.PublisherRobots(rb.memo, now + timedelta(hours=7), fetch=fetch)
+        gc.GLOBAL_FEED_CHECKS.clear()
+        gc.fetch_publishers(feeds, {}, now + timedelta(hours=7), parse=parse, robots=rb3)
+        self.assertEqual(robots_calls, ["https://www.offshorewind.biz/robots.txt"])
+        robots_calls.clear()
+        rb4 = gc.PublisherRobots(rb.memo, now + timedelta(hours=25), fetch=fetch)
+        gc.GLOBAL_FEED_CHECKS.clear()
+        gc.fetch_publishers(feeds, {}, now + timedelta(hours=25), parse=parse, robots=rb4)
+        self.assertEqual(len(robots_calls), 4)
+        # 주소가 바뀐 매체는 기억을 쓰지 않는다
+        robots_calls.clear()
+        rb5 = gc.PublisherRobots({"Electrek": {**rb.memo["Electrek"], "url": "https://electrek.co/old/"}}, now, fetch=fetch)
+        self.assertFalse(rb5("Electrek", "https://electrek.co/feed/"))
+        self.assertEqual(robots_calls, ["https://electrek.co/robots.txt"])
+        gc.GLOBAL_FEED_CHECKS.clear()
+
     def test_word_boundaries_not_substrings(self):
         self.assertEqual(gc.hits(gc.INDUSTRY_RE, "every business needs less seven"), 0)       # ev·ess 부분 문자열 아님
         self.assertEqual(gc.hits(gc.KOREA_RE, "social media associated"), 0)                 # oci 아님

@@ -508,6 +508,22 @@ class Views(unittest.TestCase):
         self.assertNotIn("해외 매체 RSS broken", rows)
         self.assertEqual(health["problemCount"], sum(1 for x in health["items"] if x["problem"]))
 
+    def test_health_lists_robots_blocked_publishers_as_info_12_17(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        write(tmp.name, "digests/global_news_feed_health_latest.json", {"publisherRobots": {
+            "Electrek": {"url": "https://electrek.co/feed/", "checkedAt": "2026-12-17T21:00:00+09:00", "allowed": False, "rule": "claudebot ← Disallow: /"},
+            "pv magazine": {"url": "https://www.pv-magazine.com/feed/", "checkedAt": "2026-12-17T21:00:00+09:00", "allowed": False},
+            "InsideEVs": {"url": "https://insideevs.com/rss/articles/all/", "checkedAt": "2026-12-17T21:00:00+09:00", "allowed": True},
+            "offshoreWIND.biz": {"url": "https://www.offshorewind.biz/feed/", "checkedAt": "2026-12-17T21:00:00+09:00", "allowed": None}}})
+        health = v.build_health(Path(tmp.name), NOW)
+        r = next(x for x in health["items"] if x["status"] == "robots_blocked")
+        self.assertEqual(r["source"], "해외 매체 RSS Electrek, pv magazine")
+        self.assertFalse(r["problem"])
+        self.assertIn("2곳은 robots.txt가 AI 수집기 이름 등을 막아 읽지 않음", r["note"])
+        self.assertIn("0건은 미확인", r["note"])
+
     def test_big_picture_has_no_private_reporter_state(self):
         big = self.build()["big_picture"]
         blob = json.dumps(big, ensure_ascii=False)
