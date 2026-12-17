@@ -501,7 +501,15 @@ def build(key, *, year, report, now=None, get=None, sleep=time.sleep, registry=N
         return base_get(url, params={"crtfc_key": key, **params}, **kw)
     now = now or dt.datetime.now(KST)
     companies, unresolved = [], []
-    for team, names in list(gw.BEATS) + EXTRA:
+    # 12-12: EXTRA를 맨 끝에 따로 붙이면 HD현대오일뱅크가 화학·소재 뒤로 가 화면에 '■ 전력·에너지'가 두 번 나왔다 — 같은 팀 묶음 끝에 넣는다
+    beats = [(team, list(names)) for team, names in gw.BEATS]
+    for team, names in EXTRA:
+        same = next((b for b in beats if b[0] == team), None)
+        if same:
+            same[1].extend(n for n in names if n not in same[1])
+        else:
+            beats.append((team, list(names)))
+    for team, names in beats:
         codes, missing = gw.resolve_codes(names, registry, table)
         codes.pop("_spellings", None)
         unresolved += missing

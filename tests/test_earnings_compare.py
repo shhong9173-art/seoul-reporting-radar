@@ -256,5 +256,20 @@ class Earnings(unittest.TestCase):
         self.assertNotIn("quarter", fin)
 
 
+    def test_extra_company_sits_with_its_own_team(self):
+        # 12-12 화면: HD현대오일뱅크(EXTRA)가 화학·소재 뒤에 붙어 '■ 전력·에너지' 머리줄이 두 번 나왔다
+        gw_beats = gw.BEATS[:]
+        gw.BEATS[:] = [("전력·에너지", ["LS"]), ("화학·소재", ["LG화학"])]
+        try:
+            r = ec.build("K", year=2026, report="11014", get=fake({}), sleep=lambda s: None,
+                         registry={"companies": {"LS": {"corp_code": "00105952"}, "LG화학": {"corp_code": "00356361"},
+                                                 "HD현대오일뱅크": {"corp_code": "00105174"}}})
+        finally:
+            gw.BEATS[:] = gw_beats
+        self.assertEqual([(c["team"], c["company"]) for c in r["companies"]],
+                         [("전력·에너지", "LS"), ("전력·에너지", "HD현대오일뱅크"), ("화학·소재", "LG화학")])
+        self.assertEqual(gw.BEATS, gw_beats)
+
+
 if __name__ == "__main__":
     unittest.main()
