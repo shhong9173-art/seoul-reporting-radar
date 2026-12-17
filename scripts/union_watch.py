@@ -194,6 +194,32 @@ def core_title(title):
     return re.sub(r"\s+", "", t)
 
 
+# 보도자료 머리 연락처 칸: '…배포 | 지부장 … | 전화 … | 담당 … 010-0000-0000 | 텔레그램 t.me/…' — 12-12 운영: 금속노조 글 넷 모두
+# '앞부분' 240자 가운데 절반 넘게가 제목 되풀이·배포 머리·대변인 전화번호였다. 머리 칸 낱말이 앞에 있을 때만, 첫 400자 안의
+# 마지막 연락처(휴대전화·전자우편·텔레그램 주소) 뒤에서 본문을 시작한다.
+CONTACT = re.compile(r"01\d[-.\s)]?\d{3,4}[-.\s]?\d{4}|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|t\.me/\S+")
+HEAD_WORD = re.compile(r"배포|대변인|담당|전화|전송|지부장|위원장")
+
+
+def body_lead(body, title=""):
+    """본문 앞부분: 제목 되풀이·보도자료 머리 연락처 칸을 건너뛴 본문(머리 칸이 없으면 그대로)."""
+    b = str(body or "").strip()
+    t = re.sub(r"\s+", " ", str(title or "")).strip()
+    if t and re.sub(r"\s+", " ", b[:len(t) + 20]).startswith(t):
+        cut = len(t)
+        while cut < len(b) and re.sub(r"\s+", " ", b[:cut]).strip() != t:
+            cut += 1
+        b = b[cut:].lstrip(" |·-")
+    last = None
+    for m in CONTACT.finditer(b[:400]):
+        last = m
+    if last and HEAD_WORD.search(b[:last.start()]):
+        rest = b[last.end():].lstrip(" |·-")
+        if len(rest) >= 40:
+            return rest
+    return b
+
+
 def fold_followups(events, posts):
     """같은 게시판에 같은 행사 글이 며칠 사이 두 번 오르면(취재요청 → 보도자료·발언문) 뒤 글은 C — 11-15~11-19 금속노조:
     동희오토·현대차그룹사 3대 요구안·현대글로비스광주지회 기자회견이 [취재요청]·[보도자료] 두 줄씩 B로 떴다. 한 번만 고친다."""
@@ -272,7 +298,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
             tier = tier_of(post["title"], post["body"], bool(in_title), comps)
             pid = f"un:{bo}:{wid}"
             m = next(rx.search(post["body"]) for k, rx in BEAT_RX if k == comps[0]) if not in_title and comps else None
-            excerpt = (post["body"][max(0, m.start() - 80): m.end() + 160] if m else post["body"][:240]).strip()
+            excerpt = (post["body"][max(0, m.start() - 80): m.end() + 160] if m else body_lead(post["body"], post["title"])[:240]).strip()
             rec = {"id": pid, "board": label, "title": post["title"][:200], "date": post["date"], "companies": comps, "company": comps[0],
                    "tier": tier, "inTitle": bool(in_title), "excerpt": excerpt[:260], "url": f"{base}/bbs/board.php?bo_table={bo}&wr_id={wid}",
                    "firstSeen": stamp}
