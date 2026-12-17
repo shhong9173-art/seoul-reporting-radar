@@ -388,6 +388,16 @@ class Building(unittest.TestCase):
         self.assertEqual((doc["status"], arch["status"], arch["retried"], doc["archLeft"]), ("complete", "ok", 1, []))
         self.assertEqual(b.retry_lots(doc, tue + dt.timedelta(days=1), env={}), set())     # 다 읽었으면 다음 평일은 건너뜀
 
+    def test_stale_factories_are_still_watched_12_17(self):
+        # 12-17: 공장등록 질의가 실패한 회사의 공장(kr-official stale=True — 지난 기록 유지)을 빼서 311→194곳, 허가 593건이 숨김이 됐다
+        official = {"factories": [dict(FACS[0], stale=True), FACS[1], {"id": "fac:x"}, {"rnAdres": "주소만"}]}
+        self.assertEqual([f["id"] for f in b.usable_factories(official)], [FACS[0]["id"], FACS[1]["id"]])
+        self.assertEqual(b.usable_factories(None), [])
+        first = go([("K", "good")], FACS, now=NOW, previous=None, get=fake({"0001": [permit("P1")]}), sleep=lambda s: None)
+        again = go([("K", "good")], b.usable_factories({"factories": [dict(f, stale=True) for f in FACS]}), now=NOW + dt.timedelta(days=1),
+                   previous=first, get=fake({"0001": [permit("P1")]}), sleep=lambda s: None)
+        self.assertFalse([x for x in again["permits"] if x.get("orphan")])          # 다시 못 확인한 공장의 허가는 숨기지 않는다
+
     def test_refused_key_is_unset_and_next_key_is_tried(self):
         get = fake({"0001": [permit("P1")]})
         doc = go([("CUSTOMS_API_KEY", "bad"), ("G2B_API_KEY", "good")], FACS, now=NOW, previous=None, get=get, sleep=lambda s: None)
