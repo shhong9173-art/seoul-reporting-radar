@@ -1967,7 +1967,10 @@ def line(x):
             + (f" · 의견 마감 {x['deadline']}" if x.get("deadline") else ""))
 
 
-def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None):
+def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None, head=None):
+    if get is None and head is None:   # 운영: 큰 내려받기 파일(ECHO)은 HEAD로 먼저 같은 파일인지 본다(시험은 가짜 get만 — HEAD 없음)
+        import requests
+        head = requests.head
     if post is None:
         if get is None:
             import requests
@@ -2062,7 +2065,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
     if ec_due:
         sleep(PAUSE)
         # 12-17: 웹 서비스(echodata.epa.gov)는 robots.txt가 막는다 — 같은 시설 줄을 주 1회 공식 내려받기 파일(ECHO Exporter)로 읽는다
-        ec_facs, ec_check, ec_file = us_echo.exporter_facilities(get, beat_of, ec_file)
+        ec_facs, ec_check, ec_file = us_echo.exporter_facilities(get, beat_of, ec_file, head=head)
         ec_st = slow_state(ec_st, ec_check)
     else:
         ec_facs, ec_check = [], {"source": "EPA ECHO 집행·준수 이력", "status": "ok", "returned": len(prev.get("echoFacilities") or []), "skipped": True,
@@ -2073,7 +2076,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
     cs_file = seen.get("echoCaseFile")
     if cs_due:
         sleep(PAUSE)
-        cs_rows, cs_check, cs_file = us_echo.cases(get, beat_of, cs_file, today=now.date())
+        cs_rows, cs_check, cs_file = us_echo.cases(get, beat_of, cs_file, today=now.date(), head=head)
         cs_st = slow_state(cs_st, cs_check)
     else:
         cs_rows, cs_check = [], {"source": us_echo.CASE_SOURCE, "status": "ok", "returned": 0, "skipped": True, "lastFull": cs_st.get("fullAt")}

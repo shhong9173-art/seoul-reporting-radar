@@ -282,7 +282,28 @@ def case_rows(zf, beat_of, today, term_list=None):
     return rows, len(hits)
 
 
-def cases(get, beat_of, file_state=None, *, today=None, term_list=None, max_bytes=CASES_MAX_BYTES):
+def same_file(head, url, fs):
+    """HEAD 머리로 지난번 받은 파일과 같은지 — ETag가 같거나, Last-Modified와 크기가 같으면 True.
+    12-18 08:02 실행: 내려받기 파일(echo_exporter.zip 428MB)이 12-13자 그대로인데 조건부 요청에 304가 아니라 200으로 통째 다시 받았다.
+    HEAD를 못 쓰면(없음·예외·200 아님) False — 그때는 지금처럼 조건부 GET."""
+    if head is None or not (fs.get("etag") or fs.get("lastModified")):
+        return False
+    try:
+        r = head(url, headers=UA, timeout=TIMEOUT, allow_redirects=True)
+    except Exception:  # noqa: BLE001
+        return False
+    if getattr(r, "status_code", 0) != 200:
+        return False
+    h = getattr(r, "headers", None) or {}
+    if fs.get("etag") and h.get("ETag") and h.get("ETag") == fs["etag"]:
+        return True
+    if fs.get("lastModified") and h.get("Last-Modified") == fs["lastModified"]:
+        size = h.get("Content-Length")
+        return not fs.get("bytes") or not size or str(size) == str(fs["bytes"])
+    return False
+
+
+def cases(get, beat_of, file_state=None, *, today=None, term_list=None, max_bytes=CASES_MAX_BYTES, head=None):
     """연방 집행 사건 내려받기 → (사실 줄, 원천 상태, 새 파일 상태). 파일이 그대로면(304) 줄 없음(직전 기억 그대로)."""
     import tempfile
     import zipfile
@@ -293,6 +314,8 @@ def cases(get, beat_of, file_state=None, *, today=None, term_list=None, max_byte
     if allowed is not True:
         return [], {**check, "status": "failed" if allowed is None else "blocked",
                     "error": "robots.txt 못 읽음" if allowed is None else "robots.txt가 막음 — 읽지 않음"}, fs
+    if same_file(head, CASES, fs):
+        return [], {**check, "unchanged": True, "note": f"주간 파일 그대로(HEAD · {fs.get('lastModified') or '?'})"}, fs
     headers = dict(UA)
     if fs.get("etag"):
         headers["If-None-Match"] = fs["etag"]
@@ -324,7 +347,7 @@ def cases(get, beat_of, file_state=None, *, today=None, term_list=None, max_byte
         {"etag": h.get("ETag"), "lastModified": h.get("Last-Modified"), "bytes": n}
 
 
-def exporter_facilities(get, beat_of, file_state=None, *, term_list=None, max_bytes=EXPORTER_MAX_BYTES):
+def exporter_facilities(get, beat_of, file_state=None, *, term_list=None, max_bytes=EXPORTER_MAX_BYTES, head=None):
     """ECHO 공식 내려받기 파일 → (시설 목록, 원천 상태, 새 파일 상태{etag, lastModified, checkedAt}). 파일이 그대로면(304) 시설 목록은 []
     (직전 시설 줄·사실 줄을 그대로 둔다 — 새 사실 없음). 실패는 상태로만."""
     import tempfile
@@ -335,6 +358,8 @@ def exporter_facilities(get, beat_of, file_state=None, *, term_list=None, max_by
     if allowed is not True:
         return [], {**check, "status": "failed" if allowed is None else "blocked",
                     "error": "robots.txt 못 읽음" if allowed is None else "robots.txt가 막음 — 읽지 않음"}, fs
+    if same_file(head, EXPORTER, fs):
+        return [], {**check, "unchanged": True, "note": f"주간 파일 그대로(HEAD · {fs.get('lastModified') or '?'})"}, fs
     headers = dict(UA)
     if fs.get("etag"):
         headers["If-None-Match"] = fs["etag"]
