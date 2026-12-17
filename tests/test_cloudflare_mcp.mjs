@@ -1206,7 +1206,22 @@ test('무역구제 목록 줄(12-07): 출입처 업종 밖 품목(백판지 등)
   assert.match(sec('B'), /Baja Lembaran Canai Dingin/);
   assert.match(sec('B'), /Impor Ban Truk/);
   assert.doesNotMatch(sec('B'), /Kertas Karton Dupleks/);
-  assert.match(sec('C'), /Kertas Karton Dupleks[^\n]*출입처 업종 밖 품목\(종이·세라믹·목재·식품\)이라 참고/);
+  assert.match(sec('C'), /Kertas Karton Dupleks[^\n]*출입처 업종 밖 품목\(종이·세라믹·목재·식품·항공기·드론·의약품\)이라 참고/);
+});
+
+test('미국 관보 232조 줄(12-12): 드론(Unmanned Aircraft Systems) 온쇼어링 절차는 업종 밖 참고(C), 배터리 232 조사는 B', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-12T09:30:00+09:00';
+  const ev = (id, text) => ({ id: `us-232:${id}`, pageId: 'us-232', country: '미국', label: '미국 관보 232조 — 대통령 포고문·상무부(BIS·ITA) 규칙·고시', detectedAt: at, text, url: `https://www.federalregister.gov/public-inspection/${id}/x` });
+  const uas = ev('2026-25491', '2026-12-15 미국 관보 고시 — Procedures to Apply for Company-Specific Onshoring Agreements to Obtain Tariff Adjustments for Unmanned Aircraft Systems under Proclamation 11055 (상무부 BIS · 사전 공개본 12-11 16:15 미 동부 제출)');
+  const bat = ev('2026-25552', '2026-12-16 미국 관보 고시 — Section 232 National Security Investigation of Imports of Batteries and their Derivatives (상무부 BIS · 사전 공개본 12-11 17:05 미 동부 제출)');
+  const doc = { schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [], events: [uas, bat], listingProducers: {} };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const rt = (await call('radar_today', { hours: 24, include_minor: true, limit: 30 }, { ...opts, now: new Date('2026-12-12T05:00:00Z') })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  assert.match(sec('B'), /Imports of Batteries and their Derivatives/);
+  assert.doesNotMatch(sec('B'), /Unmanned Aircraft Systems/);
+  assert.match(sec('C'), /Unmanned Aircraft Systems[^\n]*출입처 업종 밖 품목/);
 });
 
 test('해외 무역구제 조사 개시(12-07): 대만 한국·중국산 냉연 반덤핑 개시 새 줄은 A — 나라+품목+반덤핑으로 대조, 옛 날짜·날짜 없는 줄은 B', async () => {
