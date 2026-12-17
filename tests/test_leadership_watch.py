@@ -1168,6 +1168,40 @@ class FeedRelatedBlock(unittest.TestCase):
         again = w.run([self.OWN], now=NOW + dt.timedelta(hours=20), previous=nxt, get=sm_get(xml, articles=arts), sleep=nosleep)
         self.assertNotIn("retracted", again["pages"][0]["diag"])                   # 다시 읽기는 한 번뿐
 
+class OwnNewsroomLead(unittest.TestCase):
+    """12-17: 현대차 유럽 뉴스룸 첫 인사 항목의 대목이 '제목 . 제목 Skip to main content 17.'뿐이었다 — <head> 글이 본문 앞에 붙고
+    대목 창이 제목에서 시작했다. 본문은 <body>에서만, 자사 법인 뉴스룸 대목은 제목 뒤 본문 첫머리(가상 제목·가상 이름)."""
+    OWN = FeedRelatedBlock.OWN
+    PAGE = ("<html><head><title>Group appoints Gildong Hong as Managing Director of the Europe Technical Center</title>"
+            "<meta property='og:title' content='Group appoints Gildong Hong as Managing Director of the Europe Technical Center'></head>"
+            "<body><a href='#main'>Skip to main content</a><header><ul><li>Models</li><li>Related news</li></ul></header><main>"
+            "<h1>Group appoints Gildong Hong as Managing Director of the Europe Technical Center</h1><p>17.12.2026</p>"
+            "<p>Gildong Hong will lead the technical center from January, succeeding Minsu Park. "
+            "The center develops vehicles for European customers and works with research teams in other regions.</p>"
+            "<h2>Explore more</h2><div>Other news appointed</div></main></body></html>")
+
+    def test_snippet_is_the_lead_after_the_title(self):
+        title, text = w.article_text(self.PAGE)
+        self.assertEqual(text.count("Group appoints Gildong Hong"), 1)               # <head>의 제목은 본문이 아니다
+        word, snip = w.korea_personnel(title, text, False)
+        self.assertEqual(word, "appoints")
+        self.assertTrue(snip.startswith("17.12.2026 Gildong Hong will lead the technical center from January"), snip)
+        self.assertNotIn("Explore more", snip)
+        # 한국 조건 쪽은 그대로(인사 낱말 둘레 300자)
+        self.assertIsNone(w.korea_personnel(title, text, True))
+
+    def test_old_rule_event_snippet_is_rewritten_on_recheck(self):
+        xml = sitemap(("/global/td/", "2026-12-17"))
+        arts = {"/global/td/": self.PAGE}
+        doc = w.run([self.OWN], now=NOW, get=sm_get(xml, articles=arts), sleep=nosleep)
+        [e] = doc["events"]
+        self.assertIn("«17.12.2026 Gildong Hong will lead", e["text"])
+        old = dict(e, rule=2, text=e["text"].split("«")[0] + "«Group appoints Gildong Hong as Managing Director . Group appoints Skip to main content 17.»")
+        nxt = w.run([self.OWN], now=NOW + dt.timedelta(hours=10), previous=dict(doc, events=[old]), get=sm_get(xml, articles=arts), sleep=nosleep)
+        [e2] = nxt["events"]
+        self.assertEqual((e2["rule"], e2["text"]), (w.FEED_RULE, e["text"]))
+
+
 class PageList(unittest.TestCase):
     BEATS = {"현대차", "기아", "현대모비스", "현대위아", "HL만도", "한국타이어", "넥센타이어", "금호타이어", "포스코홀딩스", "포스코", "현대제철",
              "KG스틸", "세아제강", "동국제강", "고려아연", "영풍", "HD현대일렉트릭", "LS일렉트릭", "대한전선", "LS전선", "LS MnM", "㈜LS",
