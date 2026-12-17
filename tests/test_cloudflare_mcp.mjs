@@ -3713,6 +3713,17 @@ test('radar_today ranks EDGAR mentions by deal words and hides items the reporte
   assert.ok((await call('candidate_feedback', { verdict: '씀' }, opts)).isError);  // ids and reason still required
 });
 
+test('무역협회 수입규제DB: 위 감지 줄에 나온 사건은 최근 갱신 목록에서 뺀다(12-13 EU 망간 합금·PET 두 번)', async () => {
+  const { kitaSection } = await import('../cloudflare/overseas.mjs');
+  const ki = { checkedAt: '2026-12-12T09:30:00+09:00', baselineSince: '2026-10-30', recent: ['T1', 'T2'],
+    cases: { T1: { country: 'EU', type: '세이프가드', item: '망간 및 실리콘 합금 원소', status: '규제중', category: '철강/금속', updated: '2026-11-27' },
+      T2: { country: '인도', type: '반덤핑', item: '냉연강판', status: '조사중', category: '철강/금속', updated: '2026-11-20' } } };
+  const events = [{ id: 'kita:T1:stage', pageId: 'kita', tier: 'B', detectedAt: '2026-11-27T09:00', kitaKind: '새 대한 수입규제', country: 'EU', url: 'https://eur-lex.europa.eu/x', text: 'EU 세이프가드 · 망간 및 실리콘 합금 원소 — 재심 개시' }];
+  const text = kitaSection(ki, events, '', 15, '2026-10-01').join('\n');
+  assert.equal(text.split('망간 및 실리콘 합금 원소').length - 1, 1, text);
+  assert.match(text, /최근 갱신 사건\([^)]*\) 1\/2 · 위 감지 줄과 같은 사건 1건 뺌:\n  2026-11-20 · 인도 반덤핑 · 냉연강판/);
+});
+
 test('Cloudflare cron asks GitHub to run each watch at its KST weekday slot and logs the result', async () => {
   assert.deepEqual(dueAt(new Date('2026-10-26T22:40:05Z')), ['trade-remedy.yml', 'dart-beat-monitor.yml', 'governance-watch.yml']);        // Tue 07:40 KST
   assert.deepEqual(dueAt(new Date('2026-10-26T22:10:30Z')), ['scoop-screen.yml', 'trademark-watch.yml']);  // Tue 07:10 KST(상표는 실패한 회사만 재시도)
@@ -4342,10 +4353,12 @@ test('trade_remedies kita: KITA import-regulation events A/B/C in radar_today, r
   assert.equal(radar.items.find((x) => x.id === 'kita:ROIL2026100010:조사개시|2026-10-20').check.since, '2026-10-20');   // 출입처 업체가 나온 줄도
   const t = await call('trade_remedies', { section: 'kita' }, opts);
   assert.match(t.text, /\[대한 수입규제 · 무역협회 수입규제DB · 확인 [^\]]*\] 아는 사건 4건 · 감지 3건\(기준선 2026-10-30 이후\)\n- A · /);
-  assert.match(t.text, /최근 갱신 사건\(갱신순 · 출입 업종 분류 철강\/금속·화학·플라스틱\/고무·전기전자·기계\) 2\/2 · 그 밖 업종 2건\(company 낱말로 보기\):\n  2026-10-27 · EAEU 세이프가드 · 폴리머코팅 평판압연\(Flat Steel Products with Polymer Coating\) · 조사중 · 철강\/금속 · 최신 조사개시 2026-09-07\n  2026-10-28 · 인도 반덤핑 · 냉연강판/);
+  // 12-13: 위 감지 줄에 나온 EAEU 폴리머코팅 평판압연은 갱신 목록에서 뺀다
+  assert.match(t.text, /최근 갱신 사건\(갱신순 · 출입 업종 분류 철강\/금속·화학·플라스틱\/고무·전기전자·기계\) 1\/2 · 위 감지 줄과 같은 사건 1건 뺌 · 그 밖 업종 2건\(company 낱말로 보기\):\n  2026-10-28 · 인도 반덤핑 · 냉연강판/);
   assert.doesNotMatch(t.text, /짐바브웨 세이프가드 · 섬유판/);
   assert.doesNotMatch(t.text, /  2026-10-29 · 마다가스카르 세이프가드 · 현미/);   // 11-22: 출입 업종 밖 사건은 수만
-  assert.match((await call('trade_remedies', { section: 'kita', company: '마다가스카르' }, opts)).text, /  2026-10-29 · 마다가스카르 세이프가드 · 현미/);
+  // 낱말로 좁히면 업종 밖 사건도 — 위 감지 줄에 나왔으니 갱신 목록에선 뺀다(12-13)
+  assert.match((await call('trade_remedies', { section: 'kita', company: '마다가스카르' }, opts)).text, /- C · [^\n]* · 마다가스카르 세이프가드 · 현미 — [^\n]*\n[^\n]*\n- 최근 갱신 사건\(갱신순\) 0\/1 · 위 감지 줄과 같은 사건 1건 뺌:/);
   assert.doesNotMatch(t.text, /EU 철강 쿼터|미국 상무부/);
   const q = await call('trade_remedies', { section: 'kita', company: '포스코' }, opts);
   assert.match(q.text, /감지 1건/);

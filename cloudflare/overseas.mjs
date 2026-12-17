@@ -891,7 +891,9 @@ export function kitaSection(ki, events, q = '', limit = 15, fromIso = '') {
   const ev = (events ?? []).filter((e) => e.pageId === 'kita' && String(e.detectedAt) >= fromIso && matches(q, e.label, e.text, e.country, (e.companies ?? []).join(' ')));
   const rank = { A: 0, B: 1, C: 2 };
   out.push(`\n[대한 수입규제 · 무역협회 수입규제DB · 확인 ${String(ki.checkedAt).slice(0, 16)}${ki.stale ? ' · ⚠ 이번 조회 실패, 직전 목록' : ''}] 아는 사건 ${Object.keys(ki.cases ?? {}).length}건 · 감지 ${ev.length}건(기준선 ${String(ki.baselineSince ?? '').slice(0, 10)} 이후)`);
+  const seen = new Set();
   for (const e of [...ev].sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3) || String(b.detectedAt).localeCompare(String(a.detectedAt))).slice(0, limit)) {
+    seen.add(String(e.id ?? '').split(':')[1]);
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 10)} · ${e.kitaKind} · ${e.text}`);
     out.push(`   원문: ${e.url}`);
   }
@@ -900,8 +902,10 @@ export function kitaSection(ki, events, q = '', limit = 15, fromIso = '') {
   // 11-22: 갱신순 목록 맨 위가 짐바브웨 섬유판·문, 마다가스카르 쌀, 미국 양고기였다 — 낱말로 좁히지 않으면 출입 업종 분류(kita_watch.BEAT_CATS)만 보이고 나머지는 수만 적는다
   const recent = q ? found : found.filter(kitaBeatCase);
   const rest = found.length - recent.length;
-  out.push(`- 최근 갱신 사건(갱신순${q ? '' : ' · 출입 업종 분류 철강/금속·화학·플라스틱/고무·전기전자·기계'}) ${Math.min(recent.length, limit)}/${recent.length}${rest ? ` · 그 밖 업종 ${rest}건(company 낱말로 보기)` : ''}:`);
-  for (const c of recent.slice(0, limit)) {
+  // 12-13: 위 감지 줄에 이미 나온 사건은 갱신 목록에서 뺀다(EU 망간 합금·복합재 수지·PET가 두 번씩 나오던 것)
+  const unseen = recent.filter((c) => !seen.has(String(c.id)));
+  out.push(`- 최근 갱신 사건(갱신순${q ? '' : ' · 출입 업종 분류 철강/금속·화학·플라스틱/고무·전기전자·기계'}) ${Math.min(unseen.length, limit)}/${recent.length}${recent.length > unseen.length ? ` · 위 감지 줄과 같은 사건 ${recent.length - unseen.length}건 뺌` : ''}${rest ? ` · 그 밖 업종 ${rest}건(company 낱말로 보기)` : ''}:`);
+  for (const c of unseen.slice(0, limit)) {
     out.push(`  ${c.updated ?? '?'} · ${c.country} ${c.type} · ${c.item} · ${c.status}${c.category ? ` · ${c.category}` : ''}${c.latestStage ? ` · 최신 ${String(c.latestStage).replace('|', ' ')}` : ''}`);
   }
   // 11-21: 이 DB의 갱신 날짜는 몰려 있다(운영: 9-27~29, 10-26~29 — 10-29 뒤 3주 갱신 없음). 오래 갱신이 없으면 '감지 0건'을 새 사건 없음으로 읽지 않게 적는다
