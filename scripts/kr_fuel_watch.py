@@ -211,7 +211,9 @@ def run(key, *, now, previous=None, get=None, sleep=time.sleep):
         c = company_of(row)
         if c:
             beat.append((row_key(row), slim(row, c)))
-    check = {"source": SOURCE, "status": "ok", "rows": total, "beatRows": len(beat)}
+    # 12-12 kr_fuel: '새 신고 0건'만으로는 출입처가 안 냈는지 원천 목록이 멈췄는지 모른다 — 목록 전체의 가장 늦은 등록일을 남긴다
+    regs = [d for d in (ymd(r.get("DATA_REG_DT")) for r in rows) if d]
+    check = {"source": SOURCE, "status": "ok", "rows": total, "beatRows": len(beat), **({"latestRegistered": max(regs)} if regs else {})}
     baseline = not seen
     fresh = [(k, x) for k, x in beat if k not in seen]
     bulk = not baseline and len(fresh) > BULK_LIMIT
