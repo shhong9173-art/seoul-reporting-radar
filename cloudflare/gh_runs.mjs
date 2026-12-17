@@ -27,9 +27,34 @@ const kst = (ms) => new Date(ms + KST_MS).toISOString().slice(5, 16).replace('T'
 // 다시 요청한다(dispatch.mjs rerunFailed — 같은 실패 실행에는 한 번, 다시 요청한 실행도 실패하면 연속 실패 2회라 더 안 한다).
 // 호출 제한(429)을 받는 해외 원천·20분마다 도는 뉴스·늘 같은 이유로 실패하는 원천(fueleconomy 503)은 넣지 않는다.
 export const RERUN_ON_FAIL = new Set(['kr-insolvency.yml', 'assembly-bills.yml', 'assembly-minutes.yml', 'council-minutes.yml', 'kr-official.yml',
-  'kr-energy.yml', 'kr-workforce.yml', 'ieps-permits.yml']);
+  'kr-energy.yml', 'kr-workforce.yml', 'ieps-permits.yml', 'kr-local.yml']);
 const RERUN_MIN_MS = 20 * 60000;
 const RERUN_MAX_MS = 3 * 3600000;
+// 12-18: 실행은 성공했지만 원천 대부분에 접속하지 못한 저장본 — 감시가 저장본에 networkOutage(러너 쪽 접속 장애)를 적으면
+// 끝난 지 20분~3시간 사이에 한 번 다시 요청한다(dispatch.mjs rerunFailed). 12-18 아침: 지자체 고시·공고 06:30 실행은 40곳 중 27곳
+// ConnectTimeout(1분 뒤 다시 읽기도 0곳), 단독 심사 07:10 실행은 DART 원문 9건 모두 URLError(20분 뒤 Auto Desk에선 DART 정상) —
+// 다음 칸이 16:20·15:10이라 아침 내내 '일부 실패'·'원문 요점 없음'이었다. 워크플로 → 저장 문서 이름(screen.mjs FEEDS).
+export const RERUN_ON_OUTAGE = { 'kr-local.yml': 'kr-local', 'scoop-screen.yml': 'scoop-screen' };
+export function outageCandidates(workflows, nowMs) {
+  const out = [];
+  for (const [file, feed] of Object.entries(RERUN_ON_OUTAGE)) {
+    const last = workflows?.[file]?.runs?.[0];
+    if (!last || last.c !== 'success' || !['schedule', 'workflow_dispatch'].includes(last.e)) continue;
+    const age = nowMs - Date.parse(last.at ?? '');
+    if (!(age >= RERUN_MIN_MS && age <= RERUN_MAX_MS)) continue;
+    out.push({ workflow: file, runId: last.id, at: last.at, feed });
+  }
+  return out;
+}
+// 그 실행이 쓴 저장본인지(시작 1분 전~2시간 뒤에 만들어짐)와 접속 장애 표시를 함께 본다 — 늦게 온 예약 실행이 건너뛰고 성공으로 끝난
+// 경우(저장본은 앞 실행 것)는 다시 요청하지 않는다.
+export function outageDoc(doc, runAt) {
+  const o = doc?.networkOutage;
+  const made = Date.parse(doc?.generatedAt ?? '');
+  const start = Date.parse(runAt ?? '');
+  if (!o || typeof o !== 'object' || !(Number(o.down) > 0) || !Number.isFinite(made) || !Number.isFinite(start)) return false;
+  return made >= start - 60000 && made <= start + 2 * 3600000;
+}
 export function rerunCandidates(workflows, nowMs) {
   const out = [];
   for (const [file, w] of Object.entries(workflows ?? {})) {

@@ -2,7 +2,8 @@
 // so a Cloudflare cron (every 10 minutes, all day) asks GitHub to run each
 // watch at its slot through workflow_dispatch. GitHub's cron stays as a fallback. Results go to a private log blob.
 import { storeOp } from './store.mjs';
-import { pollDue, pollRuns, rerunCandidates } from './gh_runs.mjs';
+import { outageCandidates, outageDoc, pollDue, pollRuns, rerunCandidates } from './gh_runs.mjs';
+import { readFeed } from './screen.mjs';
 
 const REPO = 'shhong9173-art/seoul-reporting-radar';
 const KST_MS = 9 * 3600000;
@@ -253,16 +254,36 @@ export function rerunDue(workflows, log, when) {
   const asked = new Set((Array.isArray(log) ? log : []).map((e) => e?.rerunOf).filter(Boolean));
   return rerunCandidates(workflows, when.getTime()).filter((c) => !asked.has(c.runId) && !slotNear(c.workflow, when)).slice(0, RERUN_PER_POLL);
 }
+// 12-18: 접속 장애 표시 저장본(gh_runs.mjs RERUN_ON_OUTAGE) 다시 요청 후보 — 같은 실행에 한 번, 같은 워크플로는 3시간에 한 번까지
+// (다시 요청한 실행도 장애면 다음 예약 칸에 맡긴다). 저장본은 이 걸러내기를 지난 것만 읽는다.
+const OUTAGE_GAP_MS = 3 * 3600000;
+export function outageDue(workflows, log, when) {
+  const rows = Array.isArray(log) ? log : [];
+  const asked = new Set(rows.map((e) => e?.rerunOf).filter(Boolean));
+  const recent = new Set(rows.filter((e) => e?.rerunWhy === 'outage' && when.getTime() - Date.parse(e.at ?? '') < OUTAGE_GAP_MS).map((e) => e.workflow));
+  return outageCandidates(workflows, when.getTime())
+    .filter((c) => !asked.has(c.runId) && !recent.has(c.workflow) && !slotNear(c.workflow, when)).slice(0, RERUN_PER_POLL);
+}
 async function rerunFailed(env, when, workflows, deps) {
   const ctx = { env, now: when };
   const { row } = await storeOp(ctx, 'blobs.get', { name: LOG_BLOB });
   let log = [];
   try { log = row ? JSON.parse(row.body) : []; } catch { log = []; }
   const due = rerunDue(workflows, log, when);
-  if (!due.length) return [];
+  const outage = [];
+  for (const c of outageDue(workflows, log, when)) {
+    let doc = null;
+    try { doc = await readFeed(ctx, c.feed); } catch { doc = null; }
+    if (outageDoc(doc, c.at)) outage.push(c);
+  }
+  if (!due.length && !outage.length) return [];
   const doFetch = deps.fetch ?? fetch;
   const out = [];
   for (const c of due) out.push({ at: when.toISOString(), workflow: c.workflow, ...await requestRun(env, c.workflow, doFetch, deps.sleep), rerunOf: c.runId });
+  for (const c of outage.slice(0, Math.max(0, RERUN_PER_POLL - due.length))) {
+    out.push({ at: when.toISOString(), workflow: c.workflow, ...await requestRun(env, c.workflow, doFetch, deps.sleep), rerunOf: c.runId, rerunWhy: 'outage' });
+  }
+  if (!out.length) return [];
   await appendLog(ctx, out);
   return out;
 }
