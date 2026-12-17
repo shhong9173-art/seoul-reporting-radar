@@ -4091,7 +4091,7 @@ export async function krStats(ctx, args) {
     for (const p of ps.slice(0, 3)) {
       const m = sm[p] ?? {};
       const parts = BR.map(([b, ko]) => [ko, find(m.brands, b)]).filter(([ko, v]) => v && matches(q, ko, '현대차', '기아'))
-        .map(([ko, v]) => `${ko} ${fmtN(v.units)}대(${pct2(v.change)}, 점유 ${v.share ?? '?'}%, ${v.rank ?? '?'}위)`);
+        .map(([ko, v]) => `${ko} ${fmtN(v.units)}대(${pct2(v.change)}, 점유 ${Number.isFinite(Number(v.share)) && v.share !== null ? Number(v.share).toFixed(1) : '?'}%, ${v.rank ?? '?'}위)`);
       const tot = m.total?.units ? ` · 시장 ${fmtN(m.total.units)}대(${pct2(m.total.change)})` : '';
       if (parts.length) out.push(`- ${p}: ${parts.join(' · ')}${tot}`);
     }

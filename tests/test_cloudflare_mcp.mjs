@@ -607,7 +607,7 @@ test('kr_stats·radar_today 12-18: 영국 SMMT 브랜드별 등록 — 도구 �
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
   const k = (await call('kr_stats', { section: 'uk' }, opts)).text;
   assert.match(k, /\[영국 신차 등록 · SMMT 브랜드별 월간\] 최신 2026-11 · 기록 1달/);
-  assert.match(k, /- 2026-11: 현대 4,753대\(-27\.6%, 점유 3%, 14위\) · 기아 7,793대\(-1\.8%, 점유 4\.9%, 7위\) · 시장 159,681대\(\+5\.6%\)/);
+  assert.match(k, /- 2026-11: 현대 4,753대\(-27\.6%, 점유 3\.0%, 14위\) · 기아 7,793대\(-1\.8%, 점유 4\.9%, 7위\) · 시장 159,681대\(\+5\.6%\)/);
   assert.doesNotMatch(k, /Ford/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: new Date('2026-12-18T00:00:00Z') })).json();
   const it = items.items.find((x) => x.id === 'smmt:2026-11');
