@@ -993,6 +993,59 @@ class RunBudget(unittest.TestCase):
 
 
 
+class EndRetry(unittest.TestCase):
+    # 12-17 운영: 실행마다 다른 검색어 2~3개가 ConnectionError(09:12 엘에스엠앤엠·기아·롯데케미칼, 12:20 고려아연·금호타이어) —
+    # 검색을 먼저 다 하고 일시 오류로 실패한 검색어만 끝에 RETRY_WAIT초 쉬고 한 번 더
+    def setUp(self):
+        self.t = T0 + dt.timedelta(hours=6)
+        self.first = series(2)
+
+    def test_failed_term_is_asked_again_at_the_end_and_counts(self):
+        api, waits = Api(world(self.t), down={"영풍"}), []
+
+        def sleep(s):
+            waits.append(s)
+            if s == w.RETRY_WAIT:
+                api.down.clear()            # 잠시 뒤 다시 열림
+        doc = w.run(CFG_SMALL, now=self.t + dt.timedelta(minutes=20), previous=self.first, key="k", get=api, sleep=sleep)
+        chk = doc["checks"][0]
+        self.assertEqual((doc["status"], chk["status"], chk["retried"], chk["recovered"], chk["terms"]), ("complete", "ok", 1, 1, "3/3"))
+        self.assertNotIn("error", chk)
+        self.assertEqual(api.calls.count("영풍"), 3)                      # 처음 두 번(검색 안 다시 묻기) + 끝에 한 번
+        self.assertEqual(api.calls[-1], "영풍")                            # 끝에 — 다른 회사 검색을 다 한 뒤
+        self.assertEqual(waits.count(w.RETRY_WAIT), 1)
+        yp = next(s for s in doc["sites"] if s["name"] == "㈜영풍석포제련소")
+        self.assertEqual(yp["lastSeen"], doc["generatedAt"])               # 다시 물어 읽은 회사도 그대로 처리
+
+    def test_still_failing_or_not_transient_or_out_of_time(self):
+        doc = w.run(CFG_SMALL, now=self.t, previous=self.first, key="k", get=Api(world(self.t), down={"영풍"}), sleep=lambda s: None)
+        chk = doc["checks"][0]
+        self.assertEqual((doc["status"], chk["retried"], chk["recovered"]), ("partial", 1, 0))
+        self.assertIn("영풍(ReadTimeout · 30초 뒤 다시 물어도 ReadTimeout)", chk["error"])
+        self.assertEqual(next(s for s in doc["sites"] if s["name"] == "㈜영풍석포제련소").get("missingRuns", 0), 0)
+        # 호출 제한(HTTP 429)·열쇠 오류는 다시 묻지 않는다
+        base = Api(world(self.t))
+        calls = []
+
+        def limited(url, params=None, timeout=None):
+            calls.append(params.get("factManageNm"))
+            return R(429, "") if params.get("factManageNm") == "영풍" else base(url, params=params, timeout=timeout)
+        doc = w.run(CFG_SMALL, now=self.t, previous=self.first, key="k", get=limited, sleep=lambda s: None)
+        self.assertEqual((calls.count("영풍"), doc["checks"][0].get("retried")), (2, None))
+        self.assertIn("영풍(HTTP 429)", doc["checks"][0]["error"])
+        self.assertFalse(w.transient("코드 30") or w.transient("결과 코드 22") or w.transient("실행 시간 한도 — 다음 실행에"))
+        self.assertTrue(w.transient("코드 05") and w.transient("HTTP 502") and w.transient("ConnectionError") and w.transient("비JSON 응답"))
+        # 실행 시간 한도에 가까우면 끝 다시 묻기를 하지 않는다(검색 한 번에 110초)
+        clock = {"t": 0}
+        api = Api(world(self.t), down={"영풍"})
+
+        def slow(url, params=None, timeout=None):
+            clock["t"] += 110
+            return api(url, params=params, timeout=timeout)
+        doc = w.run(CFG_SMALL, now=self.t, previous=self.first, key="k", get=slow, sleep=lambda s: None, clock=lambda: clock["t"])
+        self.assertEqual((api.calls.count("영풍"), doc["checks"][0].get("retried")), (2, None))
+
+
 class TierCapTest(unittest.TestCase):
     """11-08 기자 판정: 굴뚝 항목 16건 모두 킬('실시간 초과 값만으로는 애매'·정기보수·'뒷받침할 증거가 없음') — 실시간 신호만으로 A 없음,
     배출구 하나하나의 신호는 C, 남는 B는 사업장 가동 중단·새 배출구·새 사업장·사업장 오래 빠짐·하루 넘게 1.5배 넘는 초과."""

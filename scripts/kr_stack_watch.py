@@ -443,6 +443,22 @@ def retier_marginal(events):
 # 검색 한 번은 연결 10초·응답 45초까지, 실행 전체는 RUN_BUDGET초까지만 새 검색을 시작한다 — 남은 검색어는 실패(일부)로 두고 읽은 것은 저장한다.
 FETCH_TIMEOUT = (10, 45)
 RUN_BUDGET = 360
+# 12-17: 실행마다 다른 검색어 2~3개가 ConnectionError로 실패해(12-17 09:12 엘에스엠앤엠·기아·롯데케미칼, 12:20 고려아연·금호타이어 — 27~28/30)
+# 그 회사의 사업장 빠짐 판단을 못 했다. 검색을 먼저 다 하고, 일시 오류로 실패한 검색어만 끝에 이만큼 쉬고 한 번 더(실행 시간 한도 안)
+RETRY_WAIT = 30.0
+
+
+def transient(err):
+    """다시 물어볼 만한 실패인가 — 연결 끊김·시간 초과(예외 이름)·HTTP 5xx·게이트웨이 코드·비JSON·응답 없음. 호출 제한·열쇠·결과 코드 오류는 아니다."""
+    m = re.match(r"코드 (\d+)$", err)
+    if m:
+        return m.group(1) in TRANSIENT_GATEWAY
+    if err.startswith("결과 코드") or err.startswith("실행 시간"):
+        return False
+    m = re.match(r"HTTP (\d+)$", err)
+    if m:
+        return int(m.group(1)) >= 500
+    return True
 
 
 def fetch(term, key, *, get=None, sleep=time.sleep):
@@ -957,25 +973,47 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
             known.add(eid)
             fresh.append({"id": eid, "kind": kind, "tier": tier, "company": company, "site": site, "text": text[:1000], "detectedAt": stamp})
 
+    # 12-17: 검색을 먼저 다 한다(회사 차례대로). 일시 오류로 실패한 검색어는 끝에 RETRY_WAIT초 쉬고 한 번 더(실행 시간 한도 안)
+    got = [[] for _ in cfg["companies"]]
+    failed = [[] for _ in cfg["companies"]]
+    for i, comp in enumerate(cfg["companies"]):
+        for term in comp["terms"]:
+            if clock() - started > RUN_BUDGET:
+                failed[i].append((term, "실행 시간 한도 — 다음 실행에"))
+                continue
+            try:
+                got[i] += fetch(term, key, get=get, sleep=sleep)
+                ok_terms += 1
+            except ApiError as e:
+                failed[i].append((term, str(e)))
+            sleep(0.3)
+    again = [(i, t) for i, xs in enumerate(failed) for t, e in xs if transient(e)]
+    retried = recovered = 0
+    if again and clock() - started + RETRY_WAIT < RUN_BUDGET:
+        sleep(RETRY_WAIT)
+        for i, t in again:
+            if clock() - started > RUN_BUDGET:
+                break
+            retried += 1
+            try:
+                got[i] += fetch(t, key, get=get, sleep=sleep)
+            except ApiError as e:
+                failed[i] = [(tt, f"{ee} · {RETRY_WAIT:.0f}초 뒤 다시 물어도 {e}" if tt == t else ee) for tt, ee in failed[i]]
+                continue
+            finally:
+                sleep(0.3)
+            ok_terms += 1
+            recovered += 1
+            failed[i] = [(tt, ee) for tt, ee in failed[i] if tt != t]
+
     scanned = set()
-    for comp in cfg["companies"]:
+    for i, comp in enumerate(cfg["companies"]):
         own = re.compile(comp["own"])
         comp_first = first or comp["company"] not in known_companies
         judge = working if comp.get("schedule") == "weekday" else None
         off = judge is not None and not judge(now)  # 평일 교대 공장의 쉬는 시간: 빠짐을 세지 않는다
-        rows, ok = [], True
-        for term in comp["terms"]:
-            if clock() - started > RUN_BUDGET:
-                errors.append(f"{term}(실행 시간 한도 — 다음 실행에)")
-                ok = False
-                continue
-            try:
-                rows += fetch(term, key, get=get, sleep=sleep)
-                ok_terms += 1
-            except ApiError as e:
-                errors.append(f"{term}({e})")
-                ok = False
-            sleep(0.3)
+        rows, ok = got[i], not failed[i]
+        errors += [f"{t}({e})" for t, e in failed[i]]
         if ok:
             scanned.add(comp["company"])
         by_site = {}
@@ -1335,7 +1373,8 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
     # 끊김은 '일부 실패'로 저장한다 — 전체 실패(failed)는 main이 저장하지 않아(#1197 첫 실행) 끊긴 뒤 쌓인 빠짐 표시·누락 횟수 되돌림이 안 남는다
     status = "failed" if ok_terms == 0 else ("partial" if errors else "complete")
     checks = [{"source": "굴뚝 자동측정(CleanSYS)", "status": "failed" if outage else "ok" if not errors else ("failed" if not ok_terms else "partial"),
-               "returned": len(seen_sites), "terms": f"{ok_terms}/{total_terms}", **({"error": "; ".join(errors[:5])} if errors else {})}]
+               "returned": len(seen_sites), "terms": f"{ok_terms}/{total_terms}", **({"error": "; ".join(errors[:5])} if errors else {}),
+               **({"retried": retried, "recovered": recovered} if retried else {})}]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks,
             "baselineSince": prev.get("baselineSince") or stamp,
             "sites": sorted(sites.values(), key=lambda s: (s["company"], s["name"])), "events": allev[:300],
