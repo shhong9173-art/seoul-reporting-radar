@@ -152,6 +152,18 @@ class Parsers(unittest.TestCase):
         # 관계 칸 '최대주주의 특수관계인'은 임원도 해당 — 오너 일가 표시 없음(12-01 운영)
         self.assertEqual([f["kind"] for e in out["events"] for f in e.get("flags") or [] if f["kind"] == "오너 일가"], [])
 
+    def test_stored_ceo_lines_of_unchanged_ceos_dropped_12_12(self):
+        # 12-12 운영: 12-01 고침 전에 저장된 현대차·현대모비스 대표이사 변경 줄이 사람마다 남아 있었다
+        url = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800558"
+        text = "현대모비스 대표이사 변경 공시(2026-11-26) — 변경 전 「정의선, 이규석」 → 변경 후 「정의선, 성낙섭」 · 변경일 2026-11-26"
+        ev = lambda n: {"id": f"execm:20261126800558|{n}", "kind": "대표이사 변경", "tier": "B", "source": "대표이사 변경", "url": url,  # noqa: E731
+                        "text": text, "person": {"name": n}, "flags": [], "detectedAt": "2026-12-11T18:20:00+09:00"}
+        solo = {**ev("최현수"), "id": "execm:1|최현수", "url": "u2", "text": "강판가공 대표이사 변경 공시 — 변경 전 「이동열, 최현수」 → 변경 후 「최현수」"}
+        prev = {"schema": km.SCHEMA, "events": [ev("정의선"), ev("성낙섭"), solo]}
+        out = run(Fake([], {}), skip_roster=True, previous=prev)
+        names = [e["person"]["name"] for e in out["events"] if e["kind"] == "대표이사 변경"]
+        self.assertEqual(sorted(names), ["성낙섭", "최현수"])     # 공동→단독처럼 새 사람이 없으면 그대로
+
     def test_stored_owner_flag_refreshed_12_01(self):
         stored = {"id": "execm:20261130800361|무뇨스바르셀로호세안토니오", "kind": "대표이사 변경", "tier": "B", "source": "대표이사 변경",
                   "person": {"name": "무뇨스 바르셀로 호세 안토니오", "rel": "최대주주의 특수관계인"},
