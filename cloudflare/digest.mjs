@@ -87,7 +87,7 @@ export const WATCHES = [
   { feed: 'overseas-awards', label: '해외 발주처 낙찰', tool: 'partner_filings', schedule: '평일 06:50·17:30' },
   { feed: 'kr-insolvency', label: '협력사 회생·파산', tool: 'kr_official', schedule: '평일 07:20·17:20' },
   { feed: 'kr-energy', label: '전기위·원안위', tool: 'kr_signals', schedule: '평일 15:40·18:10' },
-  { feed: 'kr-building', label: '공장 부지 건축허가', tool: 'kr_official', schedule: '월 07:50', staleHours: 192, retry: '화~금 13:30 재시도에서 조회 실패·시간 한도로 남은 번지만 다시 조회' },
+  { feed: 'kr-building', label: '공장 부지 건축허가', tool: 'kr_official', schedule: '월 07:50', staleHours: 192, retry: '평일 13:30 재시도에서 조회 실패·시간 한도로 남은 번지만 다시 조회' },
   // 통합환경허가 정보공개(ieps_permit_watch.py, 11-21): 출입처 사업장의 변경허가(설비·공정 변경 공식 기록) B, 통합허가 C — 게시는 허가 뒤 늦을 수 있음
   { feed: 'ieps-permits', label: '통합환경허가 공개', tool: 'kr_official', schedule: '평일 13:40', staleHours: 80 },
   // 나라장터 부정당제재(g2b_sanction_watch.py, 11-29): 출입처 사업자번호로 '지금 유효한' 입찰참가자격 제한 — 새 줄 A(관련 기업 C), 바뀜·종료일 전 사라짐 B

@@ -5469,6 +5469,7 @@ test('press check is dispatched after the morning watches and after the evening 
   // 주 1회(월) 감시: 상표 07:10·공장 부지 건축허가 07:50 — 화요일·일요일에는 없음
   assert.deepEqual(dueAt(new Date('2026-11-01T22:10:00Z')), ['scoop-screen.yml', 'trademark-watch.yml']);   // Mon 07:10 KST
   assert.deepEqual(dueAt(new Date('2026-11-01T22:50:00Z')), ['us-litigation.yml', 'kr-exec.yml', 'kr-building.yml']);      // Mon 07:50 KST
+  assert.ok(dueAt(new Date('2026-11-02T04:30:00Z')).includes('kr-building.yml'));       // 12-17: Mon 13:30 KST도(아침 실행 이어 묻기)
   // 12-08 미국 소송 낮 재시도 칸(평일 13:50 KST — 아침 결과가 정상이면 스크립트가 건너뜀)
   assert.ok(dueAt(new Date('2026-11-02T04:50:00Z')).includes('us-litigation.yml'));     // Mon 13:50 KST
   assert.ok(!dueAt(new Date('2026-11-07T04:50:00Z')).includes('us-litigation.yml'));    // Sat 13:50 KST
@@ -9412,10 +9413,10 @@ test('kr building: a permit on a beat factory parcel is A; unset datasets show a
   // 12-17: 시간 한도로 남은 번지만 있으면 실패가 아니라 대기 — 수집 상태 안내 줄(·)과 구역 원천 줄에 '번지 대기 n곳'
   const waiting = { ...doc, generatedAt: new Date(NOW.getTime() - 3600000).toISOString(), status: 'partial',
     checks: [{ source: '주소 변환', status: 'ok' }, { source: '건축인허가', status: 'partial', returned: 220, pending: 180, pendingWhat: '번지', pendingUnit: '곳',
-      pendingWhy: '시간 한도 — 다음 실행(화~금 13:30 재시도·월 07:50 전체)이 오래 안 물은 번지부터 이어 물음' }] };
+      pendingWhy: '시간 한도 — 다음 실행(평일 13:30 재시도·월 07:50 전체)이 오래 안 물은 번지부터 이어 물음' }] };
   await worker.fetch(new Request(ORIGIN + '/ingest/kr-building', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(waiting) }), env, {});
   const hw = (await call('radar_health', {}, opts)).text;
-  assert.match(hw, /· 공장 부지 건축허가: 건축인허가 번지 대기 180곳\(시간 한도 — 다음 실행\(화~금 13:30 재시도·월 07:50 전체\)이 오래 안 물은 번지부터 이어 물음\) — 그 부분은 아직 안 읽음\(0건 아님\)/);
+  assert.match(hw, /· 공장 부지 건축허가: 건축인허가 번지 대기 180곳\(시간 한도 — 다음 실행\(평일 13:30 재시도·월 07:50 전체\)이 오래 안 물은 번지부터 이어 물음\) — 그 부분은 아직 안 읽음\(0건 아님\)/);
   assert.doesNotMatch(hw, /⚠ 공장 부지 건축허가/);
   assert.match((await call('kr_official', { section: 'building' }, opts)).text, /원천: 주소 변환 ok · 건축인허가 partial\(번지 대기 180곳 — 시간 한도/);
 });

@@ -389,6 +389,19 @@ class Building(unittest.TestCase):
         self.assertEqual((doc["status"], arch["status"], arch["retried"], doc["archLeft"]), ("complete", "ok", 1, []))
         self.assertEqual(b.retry_lots(doc, tue + dt.timedelta(days=1), env={}), set())     # 다 읽었으면 다음 평일은 건너뜀
 
+    def test_monday_afternoon_continues_the_morning_run_12_17(self):
+        # 12-17: 공장 305곳 번지를 월요일 아침 한 번(25분)에 다 묻지 못한다 — 월요일 13:30 칸은 그날 아침 실행을 이어 묻는다(NOW는 월요일 07:45)
+        morning = {"baselineSince": "2026-10-26T07:50:00+09:00", "generatedAt": NOW.isoformat(),
+                   "archFailed": [], "archLeft": [{"company": "현대차", "plant": "가상 공장", "parcel": "가상시 가상동 1"}]}
+        afternoon = NOW.replace(hour=13, minute=30)
+        self.assertEqual(b.retry_lots(morning, afternoon, env={}), {"가상시 가상동 1"})
+        self.assertEqual(b.retry_lots(dict(morning, archLeft=[]), afternoon, env={}), set())          # 다 읽었으면 건너뜀
+        last_week = dict(morning, generatedAt=(NOW - dt.timedelta(days=4)).isoformat())
+        self.assertIsNone(b.retry_lots(last_week, afternoon, env={}))                               # 아침 실행이 없었으면 전체
+        self.assertIsNone(b.retry_lots(last_week, NOW, env={}))                                      # 월요일 아침은 전체
+        dawn = dict(morning, generatedAt=NOW.replace(hour=3).isoformat())
+        self.assertIsNone(b.retry_lots(dawn, NOW, env={}))                                           # 새벽 push 실행이 있었어도 아침 칸은 전체
+
     def test_stale_factories_are_still_watched_12_17(self):
         # 12-17: 공장등록 질의가 실패한 회사의 공장(kr-official stale=True — 지난 기록 유지)을 빼서 311→194곳, 허가 593건이 숨김이 됐다
         official = {"factories": [dict(FACS[0], stale=True), FACS[1], {"id": "fac:x"}, {"rnAdres": "주소만"}]}
