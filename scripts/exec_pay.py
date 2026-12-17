@@ -73,11 +73,13 @@ def people(rows):
     out = {}
     for src, rs in rows:
         for r in rs:
-            nm = str(r.get("nm") or "").strip()
+            # 12-12 운영: 현대차 2025 반기 표의 '무뇨스 바르셀로\n호세 안토니오'처럼 칸 안 줄바꿈이 이름에 남아
+            # '전년 명단에서 빠짐' 줄이 두 줄로 끊겼다 — 이름·직위 안 공백은 한 칸으로
+            nm = re.sub(r"\s+", " ", str(r.get("nm") or "")).strip()
             if not nm or nm in ("-", "합계"):
                 continue
             amt = r["amount"] if "amount" in r else ec.amount(r.get("mendng_totamt"))
-            pos = str(r.get("ofcps") or "").strip()
+            pos = re.sub(r"\s+", " ", str(r.get("ofcps") or "")).strip()
             cur = out.get(nm)
             if cur is None:
                 out[nm] = {"name": nm, "position": pos, "amount": amt, "table": src}
