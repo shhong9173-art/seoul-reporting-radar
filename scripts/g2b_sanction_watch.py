@@ -55,7 +55,9 @@ CODE_KEY = {"현대차": "현대자동차", "한국타이어": "한국타이어�
 LEGAL = {"BMW코리아": ("비엠더블유코리아",), "아우디코리아": ("폭스바겐그룹코리아",), "폭스바겐코리아": ("폭스바겐그룹코리아",),
          "DL케미칼": ("디엘케미칼", "DL케미칼"), "동성케미칼": ("동성케미컬", "동성케미칼"), "세아씨엠": ("세아씨엠",)}
 REJECTED = re.compile(r"(?:code|resultCode) \d+|HTTP 40[13]")
-TRANSIENT = ("ReadTimeout", "ConnectTimeout", "ConnectionError", "Timeout", "ChunkedEncodingError")
+# 12-12: 12-11 20:00 UTC 실행이 49곳 중 3곳 SSLError로 partial — SSLError는 다시 묻는 목록에 없어 한 번도 다시 안 물었다.
+# 서버 쪽 일시 오류(HTTP 502·503·504)도 같이 한 번 더 묻는다(열쇠 거절 'HTTP 401·403'은 그대로 다음 열쇠로)
+TRANSIENT = ("ReadTimeout", "ConnectTimeout", "ConnectionError", "Timeout", "ChunkedEncodingError", "SSLError", "HTTP 502", "HTTP 503", "HTTP 504")
 END_KEY = re.compile(r"end|종료|만료", re.I)
 DATE = re.compile(r"(20\d\d)[-./]?(\d\d)[-./]?(\d\d)")
 

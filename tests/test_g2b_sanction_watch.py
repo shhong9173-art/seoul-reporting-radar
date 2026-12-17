@@ -38,6 +38,7 @@ class R:
 class Api:
     def __init__(self, approved=("g",)):
         self.rows, self.approved, self.timeouts, self.calls = {}, set(approved), {}, []
+        self.error, self.busy = "ReadTimeout", {}
 
     def get(self, url, params=None, timeout=None):
         self.calls.append((url, dict(params)))
@@ -48,7 +49,10 @@ class Api:
             return R(200, "<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>")
         if self.timeouts.get(params["bizno"], 0) > 0:
             self.timeouts[params["bizno"]] -= 1
-            raise type("ReadTimeout", (Exception,), {})()
+            raise type(self.error, (Exception,), {})()
+        if self.busy.get(params["bizno"], 0) > 0:
+            self.busy[params["bizno"]] -= 1
+            return R(503, "<html>Service Unavailable</html>")
         items = self.rows.get(params["bizno"], [])
         return R(200, json.dumps({"response": {"header": {"resultCode": "00"}, "body": {"items": items, "totalCount": len(items)}}}, ensure_ascii=False))
 
@@ -195,6 +199,19 @@ class Watch(unittest.TestCase):
         api.rows["2228122222"] = [ROW]
         d2 = run(api, at(2), d)
         self.assertEqual([e for e in d2["events"] if e["company"] == "현대차"], [])
+
+    def test_ssl_error_and_server_busy_also_retry_once(self):
+        api = Api()
+        api.error = "SSLError"
+        api.timeouts["1118111111"] = 1          # 12-11 20:00 UTC 실행: SSLError ×3 — 한 번 더 물어 정상
+        api.busy["2228122222"] = 1              # HTTP 503 한 번 → 다시 물어 정상
+        d = run(api, at(1))
+        self.assertEqual((comp(d, "현대제철")["status"], comp(d, "현대차")["status"]), ("ok", "ok"))
+        self.assertEqual(d["status"], "ok")
+        api.timeouts["1118111111"] = 2          # 두 번 연속이면 그 회사만 미확인
+        d2 = run(api, at(2), d)
+        self.assertEqual(d2["counts"]["errors"], {"SSLError": 1})
+        self.assertEqual(d2["status"], "partial")
 
     def test_no_approved_key_is_failed_and_no_key_is_unset(self):
         d = run(Api(approved=()), at(1))
