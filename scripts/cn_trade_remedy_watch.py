@@ -322,12 +322,23 @@ def fetcher(get, relay_token=None, relay=None, used=None):
     return fetch
 
 
-def robots_check(fetch):
-    """(허용 여부, 오류). 4xx는 robots.txt 없음 = 허용(RFC 9309), 5xx·406·429·연결 실패는 이번 실행 건너뜀."""
-    try:
-        r = fetch(ROBOTS, timeout=30)
-    except Exception as ex:  # noqa: BLE001
-        return None, f"robots.txt {str(ex)[:40] if isinstance(ex, RuntimeError) else type(ex).__name__}"
+ROBOTS_RETRY_WAIT = 10.0     # 12-17: robots.txt 504(20:20 실행)·연결 실패는 잠깐 쉬고 한 번만 더 — 429·406은 다시 묻지 않는다
+
+
+def robots_check(fetch, sleep=time.sleep):
+    """(허용 여부, 오류). 4xx는 robots.txt 없음 = 허용(RFC 9309), 5xx·406·429·연결 실패는 이번 실행 건너뜀(5xx·연결 실패는 한 번만 더 묻고)."""
+    for attempt in (1, 2):
+        try:
+            r = fetch(ROBOTS, timeout=30)
+        except Exception as ex:  # noqa: BLE001
+            if attempt == 2:
+                return None, f"robots.txt {str(ex)[:40] if isinstance(ex, RuntimeError) else type(ex).__name__}"
+            sleep(ROBOTS_RETRY_WAIT)
+            continue
+        if 500 <= r.status_code < 600 and attempt == 1:
+            sleep(ROBOTS_RETRY_WAIT)
+            continue
+        break
     if 400 <= r.status_code < 500 and r.status_code not in (406, 429):      # 12-17: 406(요청 꼴 탓)·429(호출 제한)는 미확인
         return True, None
     if r.status_code != 200:
@@ -349,7 +360,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay_token=None, rel
     keep_from = (now - dt.timedelta(days=EVENT_DAYS)).isoformat()
     events = [e for e in prev.get("events") or [] if isinstance(e, dict) and str(e.get("detectedAt", "")) >= keep_from]
     check = {"source": "중국 상무부 무역구제조사국 공고", "url": HOME, "status": "ok", "returned": 0}
-    allowed, err = robots_check(fetch)
+    allowed, err = robots_check(fetch, sleep=sleep)
     if allowed is not True:
         check.update(status="failed", error=err or "robots.txt가 막음 — 읽지 않음", **({"relayed": len(relayed)} if relayed else {}))
         base = {**prev} if prev else {"entries": [], "events": [], "seen": []}

@@ -177,6 +177,14 @@ class Run(unittest.TestCase):
         self.assertEqual(blocked["entries"], first["entries"])
         down = w.run(NOW + dt.timedelta(hours=5), first, get=fake(pages, robots=ConnectionError("x")), sleep=lambda s: None)
         self.assertEqual((down["status"], down["checks"][0]["error"], down["stale"]), ("failed", "robots.txt ConnectionError", True))
+        # 12-17: robots.txt 504(20:20 실행)는 10초 뒤 한 번만 더 — 두 번째에 열리면 읽는다. 429는 다시 묻지 않는다
+        seq = [R(504, ""), R(404, "")]
+        waits = []
+        self.assertEqual(w.robots_check(lambda u, timeout=None: seq.pop(0), sleep=waits.append), (True, None))
+        self.assertEqual(waits, [w.ROBOTS_RETRY_WAIT])
+        seq2, waits2 = [R(429, ""), R(404, "")], []
+        self.assertEqual(w.robots_check(lambda u, timeout=None: seq2.pop(0), sleep=waits2.append), (None, "robots.txt HTTP 429"))
+        self.assertEqual(waits2, [])
         for code in (406, 429):                                # 12-17: 요청 꼴 탓·호출 제한은 '없음 = 허용'이 아니라 미확인
             log = []
             held = w.run(NOW + dt.timedelta(hours=5), first, get=fake(pages, robots=R(code, ""), log=log), sleep=lambda s: None)
