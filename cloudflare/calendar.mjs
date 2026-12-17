@@ -53,7 +53,8 @@ export function calendarRows(cal, labor, nowMs, q = '', union = null, stateEnv =
   for (const a of ahead ?? []) {
     if (!a?.date || a.date < today || a.date > last || !has(q, a.title, a.what, a.country, ...(a.who ?? []))) continue;
     rows.push({ id: `ahead:${a.src}:${a.date}:${String(a.title).slice(0, 40)}`, date: a.date, time: '', kind: '해외 무역구제 시한', company: (a.who ?? []).length ? a.who.join('·') : a.country,
-      title: `${a.country} ${a.agency} · ${a.what} · ${a.title}${a.whoNote && !(a.who ?? []).length ? ` · ${a.whoNote}` : ''}`, detail: '', url: a.url ?? '',
+      // 12-13: 출입처 이름이 없으면 회사 칸에 나라가 들어가 '· 대만 · 대만 재정부·경제부'처럼 나라를 두 번 적던 것 — 그때는 기관만
+      title: `${(a.who ?? []).length ? `${a.country} ` : ''}${a.agency} · ${a.what} · ${a.title}${a.whoNote && !(a.who ?? []).length ? ` · ${a.whoNote}` : ''}`, detail: '', url: a.url ?? '',
       source: a.approx ? '추정 — 발표 예정일 아님' : '규정상 시한·누리집 표기 — 발표 예정일 아님', from: 'ahead' });
   }
   rows.sort((a, b) => `${a.date} ${a.time || '99:99'}`.localeCompare(`${b.date} ${b.time || '99:99'}`) || String(a.kind).localeCompare(String(b.kind)));
