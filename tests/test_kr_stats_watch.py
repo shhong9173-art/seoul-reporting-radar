@@ -106,6 +106,18 @@ class Signals(unittest.TestCase):
         self.assertIn("개월 연속 증가", texts["연속 증감"])
         self.assertEqual((summary["period"], summary["value"], summary["lastYear"]), ("2026-09", 190, 132))
 
+    def test_yoy_rounded_once_so_summary_and_signal_agree(self):
+        # 12-12 운영: 美 수입 한국산 열연강판 46.48 vs 전년 12.52 → 원값 +271.246%. 둘째 자리 저장(271.25)을 화면이 +271.3%로 다시 반올림해
+        # 같은 줄 신호 글 +271.2%와 어긋났다
+        ps = months("2024-10", "2026-10")
+        pts = [{"p": p, "v": 20.0} for p in ps]
+        pts[ps.index("2025-10")]["v"] = 12.52
+        pts[-1]["v"] = 46.48
+        summary, sig = w.series_signals(pts, CFG["signals"], 10)
+        self.assertEqual(summary["yoy"], 271.2)
+        self.assertEqual({s["kind"]: s["text"] for s in sig}["전년 대비 큰 변동"], "전년 같은 달(2025-10, 12.52) 대비 +271.2%")
+        self.assertEqual(summary["mom"], 132.4)   # 46.48 / 20 → +132.4%
+
     def test_no_record_when_last_higher_value_is_recent(self):
         pts = [{"p": p, "v": 100} for p in months("2024-01", "2026-08")] + [{"p": "2026-09", "v": 99}]
         pts[-2]["v"] = 98  # last month was lower → '최저' only if the low gap is long
