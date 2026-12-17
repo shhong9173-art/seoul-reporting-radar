@@ -679,6 +679,19 @@ def louisiana_sbc(now, seen, get, sleep, first):
 
 # ---------- 포트 오브 사우스 루이지애나 이사회 안건·공고(12-06) ----------
 
+def around(t, st, en, pad):
+    """t[st-pad:en+pad]를 낱말 경계로 맞춘 대목 — 12-12 운영: 항만청 안건 대목이 'sh Riverpark Megadock …'·'nd the State …'처럼
+    낱말 가운데서 시작했다. 잘린 앞뒤 조각 낱말은 버리고, 잘린 쪽에 '…'을 붙인다(대목 가운데 이름은 그대로)."""
+    a, b = max(0, st - pad), min(len(t), en + pad)
+    if a > 0 and not t[a - 1].isspace():
+        sp = t.find(" ", a, st)
+        a = sp + 1 if sp >= 0 else a
+    if b < len(t) and not t[b].isspace():
+        sp = t.rfind(" ", en, b)
+        b = sp if sp >= 0 else b
+    return f"{'… ' if a > 0 else ''}{t[a:b].strip()}{' …' if b < len(t) else ''}"
+
+
 def posl_kind(name):
     n = name.lower()
     return ("공청회 공고" if "public_hearing" in n or "notice" in n else "회의록" if "minutes" in n else "첨부 자료" if "exhibit" in n
@@ -692,7 +705,7 @@ def posl_rows(text, name, url, meeting):
     for ko, rx in POSL_BEAT:
         m = rx.search(t)
         if m:
-            snip = t[max(0, m.start() - 200): m.end() + 200].strip()
+            snip = around(t, m.start(), m.end(), 200)
             cap = re.search(r"(?:not exceeding|up to)\s+[^$]{0,40}\$[\d,]{4,}(?:\.\d+)?", snip, re.I) or re.search(r"\$[\d,]{7,}", snip)
             return [{"company": ko, "snippet": snip, "amount": cap.group(0) if cap else None}]
     if not t and (re.search(r"hyundai", name, re.I) and re.search(r"bond|steel|hpls", name, re.I) or re.search(r"megadoc", name, re.I)):
@@ -777,9 +790,10 @@ def bc_rows(text, beat=None):
             break
     if not picked:
         return []
-    snips = [t[max(0, st - 180): en + 180].strip() for st, en, _ in picked]
+    snips = [around(t, st, en, 180).removeprefix("… ").removesuffix(" …") for st, en, _ in picked]
+    head, tail = picked[0][0] - 180 > 0, picked[-1][1] + 180 < len(t)
     amount = next((m.group(0) for m in (re.search(r"\$\s?[\d,]{4,}(?:\.\d+)?(?:\s?(?:million|billion))?", sn, re.I) for sn in snips) if m), None)
-    return [{"company": picked[0][2], "snippet": " … ".join(snips), "amount": amount}]
+    return [{"company": picked[0][2], "snippet": f"{'… ' if head else ''}{' … '.join(snips)}{' …' if tail else ''}", "amount": amount}]
 
 
 def bryan_county(now, seen, get, sleep, first):

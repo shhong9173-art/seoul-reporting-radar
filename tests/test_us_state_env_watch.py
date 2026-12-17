@@ -955,6 +955,24 @@ class BondCommission(unittest.TestCase):
         self.assertEqual(w.posl_rows("Riverplex MegaPark roadway lighting", "x.pdf", "u", "2026-07-22"), [])
         self.assertEqual(w.posl_rows("", "2026_08_01_PortSL_Megadoc_Bid_Tab.pdf", "u", "2026-08-01")[0]["company"], "현대제철")
 
+    def test_excerpts_start_and_end_on_word_edges_12_12(self):
+        # 12-12 운영: 항만청 특별 회의 안건 대목이 'sh Riverpark Megadock …'처럼 낱말 가운데서 시작했다
+        t = ("Resolution authorizing the Ascension Parish Riverpark Megadock Project (Project Henry) to include: 1) Exhibit A: Master trust indenture "
+             "2) Exhibit B: Agreement to construct and lease facilities by and between the Port of South Louisiana and Hyundai-Posco Louisiana Steel, LLC "
+             "3) Exhibit C: Cooperative Endeavor Agreement by and among the Port, the State of Louisiana and the Parish of Ascension, together with other matters relating thereto; "
+             "and further providing for the execution of all documents necessary in connection with the foregoing by the Executive Director and Chairman")
+        snip = w.posl_rows(t, "2026_12_02_PortSL_Special_Meeting_Agenda.pdf", "u", "2026-12-02")[0]["snippet"]
+        self.assertTrue(snip.startswith("… "), snip)
+        self.assertTrue(snip.endswith(" …"), snip)
+        core = snip.removeprefix("… ").removesuffix(" …")
+        words = set(t.split())
+        self.assertIn(core.split()[0], words)      # 첫 낱말·끝 낱말이 원문 낱말 그대로(조각 아님)
+        self.assertIn(core.split()[-1], words)
+        self.assertIn("Hyundai-Posco Louisiana Steel", snip)
+        self.assertEqual(w.posl_rows("lease for the HPLS dock", "x.pdf", "u", "2026-07-22")[0]["snippet"], "lease for the HPLS dock")   # 짧으면 표시 없음
+        row = w.bc_rows("x" * 5 + " " + t.replace("Hyundai-Posco", "Hyundai Steel"), w.ASC_BEAT)[0]["snippet"]
+        self.assertIn(row.removeprefix("… ").split()[0], words | {"xxxxx"})
+
     def test_sbc_rows_real_items_beat_names_and_cap(self):
         rows = w.sbc_rows(SBC_0917, "u")
         self.assertEqual([(r["itemNo"], r["company"], r["meeting"], r["amount"]) for r in rows],
