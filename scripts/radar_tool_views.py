@@ -112,6 +112,17 @@ def day(value):
     return parsed.astimezone(KST).strftime("%Y-%m-%d") if parsed else None
 
 
+def receipt_day(receipt):
+    """DART 접수번호(14자리) 앞 8자리 = 접수일. 날짜가 아니면 None."""
+    m = re.fullmatch(r"(\d{4})(\d{2})(\d{2})\d{6}", str(receipt or ""))
+    if not m:
+        return None
+    try:
+        return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), tzinfo=KST).isoformat()
+    except ValueError:
+        return None
+
+
 def https_url(value):
     if isinstance(value, str) and re.match(r"https://[^\s/]+\.[^\s]+", value):
         return value
@@ -268,8 +279,10 @@ def from_industry_hunt(data):
         match = re.search(r"rcpNo=(\d{14})", str(x.get("url") or ""))
         if match:
             receipt = match.group(1)
+        # 12-12 운영 radar_clues(최근 3일): 일진전기 사업보고서 수치 단서(DART_METRIC, 접수 2026-11-11)가 '게시일 미표기'로
+        # 처음 본 시각 기준 창에 들어와 '최근 3일' 단서처럼 떴다. DART 접수번호 앞 8자리가 접수일이라 그 날짜를 게시일로 쓴다.
         out.append(clue(kind=kind, source=source or "공식", title=f"{x.get('headline')} — {x.get('fact')}",
-                        url=x.get("url"), published=None, companies=companies, tier=TIER_LEAD,
+                        url=x.get("url"), published=receipt_day(receipt), companies=companies, tier=TIER_LEAD,
                         signal="industry_official_hunt", note=x.get("verification"),
                         receipt=receipt, key=f"{source}|{x.get('headline')}|{x.get('fact')}"))
     return out
