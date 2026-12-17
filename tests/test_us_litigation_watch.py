@@ -463,6 +463,47 @@ class Itc(unittest.TestCase):
         merged = w.merge_opinions(stored, rows)
         self.assertEqual([r["id"] for r in merged if r.get("slipOp") == "26-131"], ["op:11046079"])
 
+    def test_cit_pdf_holding_when_courtlistener_lags_12_18(self):
+        # 12-16 현대제철 Slip Op. 26-150: 법원 목록에서만 보여 '요지 미추출' — 법원 PDF 첫머리 대괄호 요지를 읽는다
+        rows = [{"id": "cit:26-150", "courtId": "cit", "caseName": "Hyundai Steel Co. v. United States", "beat": ["현대제철"],
+                 "pdf": "https://www.cit.uscourts.gov/sites/cit/files/26-150.pdf", "holding": None},
+                {"id": "op:7", "courtId": "cit", "caseName": "POSCO v. United States", "beat": ["포스코"], "holding": None,
+                 "pdf": "https://storage.courtlistener.com/pdf/x.pdf", "citPdf": "http://www.cit.uscourts.gov/sites/cit/files/26-131.pdf"},
+                {"id": "op:8", "courtId": "cafc", "caseName": "SeAH Steel v. United States", "beat": ["세아"], "holding": None,
+                 "pdf": "https://cafc.uscourts.gov/x.pdf"}]
+        asked = []
+
+        class R:
+            status_code, content = 200, b"%PDF"
+
+        def get(url, headers=None, timeout=None):
+            asked.append(url)
+            return R()
+        texts = {0: "Slip Op. 26-150 UNITED STATES COURT OF INTERNATIONAL TRADE HYUNDAI STEEL CO., Plaintiff [Sustaining in part and remanding in part "
+                    "Commerce's final results of the administrative review.] Dated: December 16, 2026",
+                 1: "POSCO v. United States OPINION AND ORDER (no bracket summary)"}
+        n = iter(range(9))
+        out = w.cit_pdf_holdings(rows, None, get=get, sleep=lambda s: None, text_of=lambda c: texts.get(next(n), ""))
+        self.assertEqual(asked, ["https://www.cit.uscourts.gov/sites/cit/files/26-150.pdf", "https://www.cit.uscourts.gov/sites/cit/files/26-131.pdf"])
+        self.assertTrue(out[0]["holding"].startswith("Sustaining in part and remanding in part Commerce"))
+        self.assertEqual((out[0]["holdingFrom"], out[0]["pdfTries"]), ("법원 PDF", 1))
+        self.assertIsNone(out[1]["holding"])                       # 요지 괄호가 없으면 그대로(다음 실행에 다시)
+        self.assertEqual(out[1]["pdfTries"], 1)
+        self.assertNotIn("pdfTries", out[2])                       # 항소법원·CourtListener PDF는 이 경로로 안 읽는다
+        # 세 번 못 뽑은 판결은 더 안 읽는다
+        prev = {"opinions": [{"id": "op:7", "pdfTries": 3}]}
+        asked.clear()
+        w.cit_pdf_holdings([dict(rows[1])], prev, get=get, sleep=lambda s: None, text_of=lambda c: "")
+        self.assertEqual(asked, [])
+
+    def test_cit_pdf_failure_is_noted_not_fatal_12_18(self):
+        rows = [{"id": "cit:26-151", "courtId": "cit", "caseName": "x", "pdf": "https://www.cit.uscourts.gov/sites/cit/files/26-151.pdf", "holding": None}]
+
+        class R:
+            status_code, content = 503, b""
+        out = w.cit_pdf_holdings(rows, None, get=lambda *a, **k: R(), sleep=lambda s: None, text_of=lambda c: "")
+        self.assertEqual(out[0]["holdingError"], "법원 PDF HTTP 503")
+
     def test_cit_list_failure_is_reported_not_zero(self):
         class R:
             status_code, text = 503, ""

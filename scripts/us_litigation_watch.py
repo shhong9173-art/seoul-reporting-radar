@@ -51,6 +51,10 @@ VERB_KO = {"sustain": "유지", "remand": "재검토 환송", "grant": "신청 �
 # The court's own list is same-day (POSCO 26-131: PDF 10-27 14:57 GMT, 경쟁지 [단독] 10-28 10:50 KST). One GET a run.
 CIT_LIST = "https://www.cit.uscourts.gov/content/slip-opinions-{year}"
 CIT_SITE = "https://www.cit.uscourts.gov"
+# 판결 PDF 자리(robots.txt 허용 — 12-18 탐침). 주 1회 robots 점검(robots_audit)이 이 호스트를 보도록 경로가 있는 상수로 둔다
+CIT_FILES = "https://www.cit.uscourts.gov/sites/cit/files/"
+CIT_PDF_TRIES = 3          # 법원 PDF에서 요지를 못 뽑으면 판결마다 이만큼만 다시
+CIT_PDF_MAX = 8_000_000
 CIT_SOURCE = "국제무역법원 누리집 판결 목록"
 CIT_ROW = re.compile(r"<tr>\s*<td[^>]*>\s*<a href=\"([^\"]+\.pdf)\">\s*(\d{2}-\d{1,3})\s*</a>\s*</td>\s*<td[^>]*>(.*?)</td>\s*"
                      r"<td[^>]*>\s*(\d{1,2}/\d{1,2}/\d{4})\s*</td>\s*<td[^>]*>(.*?)</td>\s*<td[^>]*>(.*?)</td>", re.S | re.I)
@@ -674,6 +678,53 @@ def retry_holdings(rows, token, now, previous, budget, *, get=None, sleep=time.s
     return rows
 
 
+def pdf_head_text(content, pages=2):
+    import io
+    from pypdf import PdfReader
+    doc = PdfReader(io.BytesIO(content)).pages
+    return " ".join((doc[i].extract_text() or "") for i in range(min(pages, len(doc))))
+
+
+def cit_pdf_holdings(rows, previous, *, get, sleep=time.sleep, limit=TEXT_BUDGET, text_of=pdf_head_text):
+    """12-18: 법원 목록에서만 본 판결(cit:…)은 CourtListener가 늦게 올려 요지가 '미추출'로 남았다(12-16 현대제철 Slip Op. 26-150 —
+    radar_today A에 '요지 미추출(판결문 확인)'). 법원 PDF 첫 두 쪽의 대괄호 요지('[Sustaining …]')를 읽는다. CourtListener 줄과 합쳐진
+    판결은 그 줄의 법원 PDF(citPdf)로. 판결마다 CIT_PDF_TRIES번까지, 실행마다 limit건까지."""
+    prev = {x.get("id"): x for x in (previous or {}).get("opinions", []) if isinstance(x, dict)}
+    for row in rows:
+        if limit <= 0:
+            break
+        url = row.get("citPdf") or (row.get("pdf") if row.get("courtId") == "cit" else None)
+        if row.get("holding") or not str(url or "").startswith((CIT_FILES, CIT_FILES.replace("https://", "http://"))):
+            continue
+        tries = max(int(row.get("pdfTries") or 0), int((prev.get(row.get("id")) or {}).get("pdfTries") or 0))
+        if tries >= CIT_PDF_TRIES:
+            row["pdfTries"] = tries
+            continue
+        limit -= 1
+        row["pdfTries"] = tries + 1
+        try:
+            r = get(url.replace("http://", "https://", 1), headers={"User-Agent": "Mozilla/5.0 seoul-reporting-radar"}, timeout=60)
+            if r.status_code != 200:
+                raise RuntimeError(f"HTTP {r.status_code}")
+            if len(r.content or b"") > CIT_PDF_MAX:
+                raise RuntimeError("PDF 8MB 넘음")
+            text = text_of(r.content)
+        except Exception as e:  # noqa: BLE001
+            row["holdingError"] = f"법원 PDF {str(e)[:40] or type(e).__name__}"
+            sleep(1.0)
+            continue
+        m = HOLDING.search(clean_text(text[:8000], 8000))
+        if m:
+            full = clean_text(m.group(1), 1000)
+            row["holding"] = clip(full, HOLDING_MAX)
+            row["holdingKo"] = gloss(full)
+            row["reading"] = reading(row)
+            row["holdingFrom"] = "법원 PDF"
+            row.pop("holdingError", None)
+        sleep(1.0)
+    return rows
+
+
 def merge_opinions(cl_rows, cit_rows):
     """One row per slip opinion: the CourtListener row (holding text) wins, but keeps the earliest firstSeen."""
     by_slip = {r["slipOp"]: r for r in cit_rows if r.get("slipOp")}
@@ -955,7 +1006,7 @@ def investee_bankruptcy(token, now, previous, investees, budget, *, get=None, sl
     return rows, check, (start + done) % len(chunks)
 
 
-def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None, investee_error=None):
+def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None, investee_error=None, pdf_get=None):
     stamp = now.isoformat(timespec="seconds")
     had_state = bool(previous)
     budget = Budget(MAX_CALLS)
@@ -968,6 +1019,8 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None
     cit_rows, ccheck = cit_direct(now, previous, get=get, sleep=sleep)
     checks.append(ccheck)
     rulings = merge_opinions(rulings, cit_rows)
+    if pdf_get is not None:   # 운영(main)만 — 시험의 가짜 get은 PDF를 주지 않는다
+        rulings = cit_pdf_holdings(rulings, previous, get=pdf_get, sleep=sleep)
     prev_ops = {x["id"] for x in (previous or {}).get("opinions", []) if isinstance(x, dict)}
     prev_slips = {x.get("slipOp") for x in (previous or {}).get("opinions", []) if isinstance(x, dict) and x.get("slipOp")}
     for x in rulings:
@@ -1073,7 +1126,8 @@ def main():
         except private_store.StoreError as e:
             investee_error = f"출자 법인 목록 조회 실패({str(e)[:60]})"
             print(f"::warning title=us-litigation-investees::{investee_error} — 출자 법인 파산 질의는 미확인")
-    doc = run(cl_token, now=now, previous=previous, investees=investees, investee_error=investee_error)
+    import requests
+    doc = run(cl_token, now=now, previous=previous, investees=investees, investee_error=investee_error, pdf_get=requests.get)
     ok = sum(1 for c in doc["checks"] if c["status"] == "ok")
     shown = sum(1 for x in doc["cases"] if x["priority"] < 3)
     errors = sorted({c.get("error") for c in doc["checks"] if c.get("error")})
