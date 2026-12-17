@@ -205,6 +205,12 @@ def census_series(s, key, since, now, http):
     return [p for p in pts if p["p"]], "백만달러", f"US Census 수입 {s.get('level', 'HS4')} {s['hs']} · KOREA, SOUTH · GEN_VAL_MO"
 
 
+def num_text(v):
+    """값 그대로(천 단위 쉼표, 소수는 있는 만큼). ':,g'는 유효숫자 6자리라 12-13 화면에 하이브리드 승용차 수출 전년 같은 달이
+    '1.22857e+06'(천달러)으로 찍히고 끝자리도 깎였다."""
+    return f"{v:,.4f}".rstrip("0").rstrip(".") if isinstance(v, float) else f"{v:,}"
+
+
 def series_signals(pts, rules, yoy_pct):
     """pts oldest→newest. Statements about the newest month only, each with the dates and values it rests on."""
     if len(pts) < 2:
@@ -227,9 +233,9 @@ def series_signals(pts, rules, yoy_pct):
         elif prior is not None and months_between(prior["p"], cur["p"]) >= gap:
             n = months_between(prior["p"], cur["p"])
             same = prior["v"] == cur["v"]
-            out.append({"kind": f"{word}(기간)", "text": f"{prior['p']}({prior['v']:,g}) 이후 {word} — {n}개월 만" + (" (그 달과 같은 값)" if same else "")})
+            out.append({"kind": f"{word}(기간)", "text": f"{prior['p']}({num_text(prior['v'])}) 이후 {word} — {n}개월 만" + (" (그 달과 같은 값)" if same else "")})
     if yoy is not None and abs(yoy) >= yoy_pct:
-        out.append({"kind": "전년 대비 큰 변동", "text": f"전년 같은 달({prev_ym(cur['p'], 12)}, {ly:,g}) 대비 {yoy:+.1f}%"})
+        out.append({"kind": "전년 대비 큰 변동", "text": f"전년 같은 달({prev_ym(cur['p'], 12)}, {num_text(ly)}) 대비 {yoy:+.1f}%"})
     streak, sign = 0, None
     for p in reversed(pts):
         base = by.get(prev_ym(p["p"], 12))
@@ -384,7 +390,7 @@ def run(cfg, *, now, previous=None, http=None, ecos_key="", kosis_key="", census
                 if eid not in have:
                     events.append({"id": eid, "kind": "월간 통계", "signal": x["kind"], "series": s["id"], "period": summary["period"],
                                    "company": "·".join(s.get("beats", [])), "detectedAt": stamp, **({"keyword": s["keyword"]} if s.get("keyword") else {}),
-                                   "text": f"{s['label']} {summary['period']} {summary['value']:,g}({unit}) · {x['text']}"})
+                                   "text": f"{s['label']} {summary['period']} {num_text(summary['value'])}({unit}) · {x['text']}"})
                     have.add(eid)
 
     for src, items, key, fetch in (("ECOS", cfg.get("ecos", []), ecos_key, ecos_series), ("KOSIS", cfg.get("kosis", []), kosis_key, kosis_series),

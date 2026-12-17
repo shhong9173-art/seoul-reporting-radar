@@ -124,6 +124,20 @@ class Signals(unittest.TestCase):
         _, sig = w.series_signals(pts, CFG["signals"], 10)
         self.assertEqual([s["kind"] for s in sig], [])
 
+    def test_big_values_are_written_out_12_13(self):
+        # 12-13 화면: 하이브리드 승용차 수출(천달러) 전년 같은 달이 '1.22857e+06'으로 찍혔다
+        ps = months("2024-01", "2026-10")
+        vals = [800000.0] * len(ps)
+        vals[ps.index("2024-01")] = 2000000.5             # 오래된 최고
+        vals[ps.index("2025-10")] = 1228570.0
+        vals[-1] = 1975257.7
+        pts = [{"p": p, "v": v} for p, v in zip(ps, vals)]
+        _, sig = w.series_signals(pts, CFG["signals"], 10)
+        texts = {s["kind"]: s["text"] for s in sig}
+        self.assertEqual(texts["전년 대비 큰 변동"], "전년 같은 달(2025-10, 1,228,570) 대비 +60.8%")
+        self.assertEqual(texts["최고(기간)"], "2024-01(2,000,000.5) 이후 최고 — 33개월 만")
+        self.assertEqual((w.num_text(16796.5), w.num_text(132), w.num_text(0.25)), ("16,796.5", "132", "0.25"))
+
 
 class Sources(unittest.TestCase):
     def test_ecos_variant_filter_unit_and_name(self):
