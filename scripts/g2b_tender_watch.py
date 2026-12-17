@@ -17,7 +17,10 @@ OPERATIONS={"goods":"getBidPblancListInfoThng",
             "construction":"getBidPblancListInfoCnstwk"}
 TECH={
  "transformer":("변압기","변전소","배전반"),
- "grid":("초고압","송전선","HVDC","GIS","전력망","전력케이블","전선"),
+ # 12-18: 송전 전압(765·345·154kV)과 송전용 연선 — 한전 건설본부·발전사가 조달청에 맡긴 공고(탐침: 6일 17건, 「345kV 신장성S/S
+ # 건설공사 전기용연동연선구매」)가 기술 낱말에 안 걸렸다. 한전 자체 전자조달(SRM) 공고는 조달청 API에 없다(전력데이터개방포털은 11월 말부터 중단).
+ # 22.9kV(배전·건물 수전설비)는 넣지 않는다 — 시·군 전기공사마다 나온다.
+ "grid":("초고압","송전선","HVDC","GIS","전력망","전력케이블","전선","765kV","345kV","154kV","연동연선","알루미늄연선","ACSR"),
  "storage":("ESS","BESS","에너지저장장치"),
  "energy":("원자력발전","원전","수소연료전지","풍력발전"),
  "mobility":("전기버스","전기차충전","전기차 충전"),
@@ -102,6 +105,9 @@ def _term(t):
  # 12-12 운영: 한전KDN '원전사업처 휴게공간 바닥 타일…'·'원전사업처 북카페 환경개선공사'가 부서 이름 속 '원전'만으로 조달 칸 취재 단서에 올라갔다 —
  # 부서·조직 이름(원전사업처·원전사업본부·원전사업단·원전사업실)은 원전 사업 공고가 아니다. 다른 낱말(변압기 등)이 함께 맞으면 그대로
  if t=="원전":return re.compile(r"원전(?!사업(?:처|본부|단|실))")
+ # 송전 전압: '345kV'·'345 kV'·'345KV' — 앞에 숫자·점이 붙은 '1345kV'·'22.9kV'는 아님
+ m=re.fullmatch(r"(\d{3})kV",t)
+ if m:return re.compile(rf"(?<![\d.]){m.group(1)}\s?[kK][vV](?![A-Za-z])")
  return re.compile(re.escape(t))
 TECH_RX={name:[_term(t) for t in terms] for name,terms in TECH.items()}
 def tags(title):

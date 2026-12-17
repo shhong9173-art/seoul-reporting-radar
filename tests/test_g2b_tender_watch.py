@@ -84,7 +84,7 @@ class Tender(unittest.TestCase):
   # 진짜 원전·전선 공고와 회사 이름 '대한전선'은 그대로
   self.assertEqual(p.tags("신한울 원전 3,4호기 주기기 운송"),["energy"])
   self.assertEqual(p.tags("원전사업 해외 시험설비 구축"),["energy"])
-  self.assertEqual(p.tags("원전사업처 154kV 변압기 교체"),["transformer"])
+  self.assertEqual(p.tags("원전사업처 154kV 변압기 교체"),["transformer","grid"])   # 12-18: 송전 전압도 전력망
   self.assertEqual(p.tags("대한전선 지중 전력케이블 구매"),["grid"])
   self.assertEqual(p.tags("노후전선 교체공사"),["grid"])
  def test_no_results_are_valid_only_with_provider_zero(self):
@@ -115,6 +115,12 @@ class Tender(unittest.TestCase):
   self.assertEqual(p.tags("지중 전선 구매(22.9kV)"),["grid"])
  def test_irrelevant_and_spurious_urls(self):
   self.assertEqual(p.tags("회사 사무용 의자"),[])
+  # 12-18: 한전 건설본부가 조달청에 맡긴 송전 자재(탐침 6일 17건 중) — 송전 전압·연선. 22.9kV 건물 수전설비는 아님
+  self.assertEqual(p.tags("345kV 신장성S/S 건설공사 전기용연동연선구매"),["grid"])
+  self.assertEqual(p.tags("154 KV 송변전 자재 구매"),["grid"])
+  self.assertEqual(p.tags("강심알루미늄연선(ACSR) 410SQ 구매"),["grid"])
+  self.assertEqual(p.tags("○○초 22.9kV 수전설비 교체"),[])
+  self.assertEqual(p.tags("1345kVA 발전기 구매"),[])
   self.assertIn("grid",p.tags("HVDC 송전선 건설"))
   self.assertIsNone(p.official_link("https://example.com/tender"))
  def test_partial_provider_failure_not_publishable(self):
