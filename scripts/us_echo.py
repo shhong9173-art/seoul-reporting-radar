@@ -89,12 +89,12 @@ def money(v):
 
 
 def robots_ok(get):
-    """echodata.epa.gov robots.txt가 쓸 경로를 막지 않는지. 4xx(없음)는 허용, 5xx·연결 실패는 None(이번 실행 건너뜀)."""
+    """echodata.epa.gov robots.txt가 쓸 경로를 막지 않는지. 4xx(없음)는 허용, 5xx·406·429·연결 실패는 None(이번 실행 건너뜀)."""
     try:
         r = get(ECHO + "/robots.txt", headers=UA, timeout=30)
     except Exception:  # noqa: BLE001
         return None
-    if 400 <= r.status_code < 500:
+    if 400 <= r.status_code < 500 and r.status_code not in (406, 429):      # 12-17: 406(요청 꼴 탓)·429(호출 제한)는 미확인
         return True
     if r.status_code != 200:
         return None

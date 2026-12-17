@@ -144,7 +144,7 @@ def dates(obj, acc=None, key=""):
 
 
 class Robots:
-    """호스트마다 robots.txt 한 번, 주소(경로+질의)마다 허용 판단. 4xx = 없음 = 허용(RFC 9309), 5xx·연결 실패 = 미확인(부르지 않음)."""
+    """호스트마다 robots.txt 한 번, 주소(경로+질의)마다 허용 판단. 4xx = 없음 = 허용(RFC 9309), 5xx·406·429·연결 실패 = 미확인(부르지 않음)."""
 
     def __init__(self, get, out):
         self.get, self.out, self.hosts = get, out, {}
@@ -154,9 +154,12 @@ class Robots:
         host = f"{u.scheme}://{u.netloc}"
         if host not in self.hosts:
             try:
-                r = self.get(host + "/robots.txt", headers=UA, timeout=30)
+                # 12-17: 탐침 머리의 Accept(json·rss·xml·html)에 text/plain이 없어 ORSR이 robots.txt를 HTTP 406으로 줬고, 4xx를 '없음 = 허용'으로
+                # 봐서 막힌 현재 발췌(vypis.asp)를 12-11·12-17에 읽었다(감시 머리로는 200·Disallow 7줄). robots.txt는 글 꼴로 받고,
+                # 406(우리 요청 꼴 탓)·429(호출 제한)는 없음이 아니라 미확인으로 본다
+                r = self.get(host + "/robots.txt", headers={**UA, "Accept": "text/plain, */*;q=0.8"}, timeout=30)
                 code = r.status_code
-                self.hosts[host] = r.text if code == 200 else (True if 400 <= code < 500 else None)
+                self.hosts[host] = r.text if code == 200 else (True if 400 <= code < 500 and code not in (406, 429) else None)
                 self.out(f"::notice title=eu-registry-probe::{u.netloc} robots HTTP {code}")
             except Exception as e:  # noqa: BLE001
                 self.hosts[host] = None

@@ -1146,8 +1146,13 @@ def feed_events(page, items, seen, first, stamp, recent_from):
 ROBOTS_RETRY_WAIT = 5.0   # 12-17: robots.txt 연결 끊김 한 번으로 BMW 뉴스룸 두 곳이 그 실행 통째로 미확인 — 곧바로 한 번만 더
 
 
+# 12-17: robots.txt 4xx 가운데 406(요청 꼴 탓 — ORSR이 탐침 머리에 406을 줬는데 실제로는 발췌를 막는 robots.txt가 있었다)과
+# 429(호출 제한 — 구글도 서버 오류로 본다)는 '없음 = 허용'이 아니라 미확인으로 보고 이번 실행은 그 누리집을 부르지 않는다
+ROBOTS_UNKNOWN = (406, 429)
+
+
 def robots_parser(get, url, sleep=time.sleep):
-    """(파서 또는 'allow-all' 또는 None, 오류). robots.txt 4xx는 없음 = 허용(RFC 9309), 5xx·연결 실패는 이번 실행 건너뜀.
+    """(파서 또는 'allow-all' 또는 None, 오류). robots.txt 4xx는 없음 = 허용(RFC 9309, 406·429 빼고), 5xx·406·429·연결 실패는 이번 실행 건너뜀.
     연결 끊김·시간 초과는 ROBOTS_RETRY_WAIT초 뒤 한 번만 더 묻는다(5xx·4xx는 받은 대로)."""
     p = urlparse(url)
     r = None
@@ -1160,7 +1165,7 @@ def robots_parser(get, url, sleep=time.sleep):
                 return None, f"robots.txt {type(e).__name__}"
             sleep(ROBOTS_RETRY_WAIT)
     code = getattr(r, "status_code", 0)
-    if 400 <= code < 500:
+    if 400 <= code < 500 and code not in ROBOTS_UNKNOWN:
         return "allow-all", None
     if code != 200:
         return None, f"robots.txt HTTP {code}"

@@ -195,8 +195,8 @@ def robots_allows(session):
     except Exception as e:  # noqa: BLE001
         return False, f"robots.txt 확인 실패({type(e).__name__})"
     body = getattr(r, "text", "") or ""
-    if 400 <= r.status_code < 500 or (r.status_code == 200 and "<html" in body[:400].lower()):
-        return True, "robots.txt 없음"
+    if (400 <= r.status_code < 500 and r.status_code not in (406, 429)) or (r.status_code == 200 and "<html" in body[:400].lower()):
+        return True, "robots.txt 없음"         # 12-17: 406(요청 꼴 탓)·429(호출 제한)는 없음이 아니라 판단 보류
     if r.status_code != 200:
         return False, f"robots.txt 확인 실패(HTTP {r.status_code})"
     rp = urllib.robotparser.RobotFileParser()

@@ -275,6 +275,26 @@ class SitemapProbe(unittest.TestCase):
         self.assertNotIn("gildong", shapes.lower())
         self.assertNotIn("mailto", shapes)
 
+    def test_robots_is_asked_as_text_and_406_is_not_allow_12_17(self):
+        # 12-17: ORSR이 탐침 머리(Accept에 text/plain 없음)에 robots.txt를 406으로 줘서 '없음 = 허용'으로 보고 막힌 발췌를 읽었다
+        seen, lines = [], []
+
+        def get(url, headers=None, timeout=None):
+            seen.append(headers.get("Accept"))
+            if url.endswith("/robots.txt"):
+                return R(200, text="User-agent: *\nDisallow: /vypis.asp\n") if "text/plain" in headers.get("Accept", "") else R(406)
+            return R(200, text="x")
+        rb = p.Robots(get, lines.append)
+        self.assertFalse(rb.allowed("https://reg.example/vypis.asp?ID=1&SID=2&P=0"))
+        self.assertTrue(rb.allowed("https://reg.example/hladaj_ico.asp?ICO=1"))
+        self.assertIn("text/plain", seen[0])
+        rb2 = p.Robots(lambda url, headers=None, timeout=None: R(406), lines.append)
+        self.assertFalse(rb2.allowed("https://other.example/x"))                       # 406은 미확인 — 부르지 않는다
+        rb3 = p.Robots(lambda url, headers=None, timeout=None: R(429), lines.append)
+        self.assertFalse(rb3.allowed("https://other.example/x"))                       # 429(호출 제한)도 미확인
+        rb4 = p.Robots(lambda url, headers=None, timeout=None: R(404), lines.append)
+        self.assertTrue(rb4.allowed("https://other.example/x"))                        # 404는 없음 = 허용
+
     def test_html_shape_counts_structure_without_text(self):
         html = ('<html><body><div class="view-content row"><h5 class="doc-title">FE/KTF/1/2026 Hankook Tire Gildong Hong</h5>'
                 '<table class="table"><tr><td><a href="/files/a.pdf">PDF</a></td></tr></table>'
