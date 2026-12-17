@@ -1,5 +1,6 @@
 name: EU Company Register API Probe (CZ, SK, PL, HU) + HQ newsroom feeds
 # 체코 ARES 공공 등기(VR)·슬로바키아 RPO 법인 등기 공식 API가 GitHub 실행에서 닿는지·응답 꼴 첫 확인(12-10)
+# 12-17 3차(part=sitemaps): 본사 뉴스룸 robots.txt 사이트맵 꼴·주소 수·최근 14일 수(글 본문·제목 안 엶)
 # 12-11 2차: 슬로바키아 ORSR 현재 발췌 대조·폴란드 KRS 공개 API·헝가리 무료 회사 정보·두산스코다파워 ARES·본사 뉴스룸 RSS(건수만)
 # robots.txt가 막으면 그 주소는 부르지 않는다. GET만. 로그는 상태·크기·JSON 꼴(열쇠·형)·기관/직책 이름·건수만 — 사람 이름·기사 제목은 찍지 않는다. 저장 안 함
 on:
@@ -10,6 +11,16 @@ on:
       - 'tests/test_eu_registry_probe.py'
       - '.github/workflows/eu-registry-probe.yml'
   workflow_dispatch:
+    inputs:
+      part:
+        description: 'all = 등기·RSS(1·2차), sitemaps = 본사 뉴스룸 사이트맵(3차, 12-17)'
+        type: choice
+        options: [all, sitemaps, leadership-dry, url-check]
+        default: all
+      only:
+        description: 'part=leadership-dry일 때 인사 감시 페이지 id(쉼표) — 저장 없이 상태·건수만 / part=url-check일 때 키 없는 공개 주소(쉼표)'
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -29,4 +40,15 @@ jobs:
           pip install -q requests
           python -m unittest discover -s tests -p 'test_eu_registry_probe.py' -v
       - name: Probe CZ/SK/PL/HU registers and HQ newsroom feeds (status, size, shape, counts only)
-        run: python scripts/eu_registry_probe.py
+        if: ${{ inputs.part != 'leadership-dry' && inputs.part != 'url-check' }}
+        run: python scripts/eu_registry_probe.py ${{ inputs.part == 'sitemaps' && '--sitemaps-only' || '' }}
+      - name: Leadership watch dry run for chosen pages (no store, status and counts only)
+        if: ${{ inputs.part == 'leadership-dry' }}
+        env:
+          ONLY: ${{ inputs.only }}
+        run: python scripts/leadership_watch.py --dry-run --only "$ONLY"
+      - name: Reachability check for failing public sources (status, size, exception class only)
+        if: ${{ inputs.part == 'url-check' }}
+        env:
+          CHECK_URLS: ${{ inputs.only }}
+        run: python scripts/eu_registry_probe.py --url-check

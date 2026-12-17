@@ -8,14 +8,21 @@
 - 헝가리(법무부 무료 회사 정보 e-cegjegyzek): 한국타이어 헝가리 법인(07-09-012055) 저장 발췌 화면이 GET으로 열리는지(보안 문자·세션 요구 여부).
 - 본사 뉴스룸 RSS(BMW 그룹 프레스클럽·GM 미디어·르노그룹 미디어): 열리는지, 항목 수·최근 날짜·'한국' 언급·인사 낱말 건수.
 
+12-17 3차(--sitemaps-only): 본사 뉴스룸 사이트맵 — 르노그룹·GM·메르세데스-벤츠 그룹·폭스바겐 그룹·아우디·혼다·현대차/기아 미국 뉴스룸이
+  robots.txt에 사이트맵을 밝히는지, 사이트맵 꼴(색인/주소 목록)·주소 수·최근 14일 수·주소 앞부분 분포·가장 새 날짜. RSS가 막히거나 HTML이던
+  곳(GM 옛 미디어·르노그룹)을 BMW처럼 사이트맵으로 읽을 수 있는지 보는 것. 글 본문은 열지 않는다.
+
 - 호스트마다 robots.txt를 한 번 읽고 주소마다 허용을 본다. 막히면 그 주소는 부르지 않는다. GET만(양식 제출·로그인·보안 문자 없음).
 - 공개 로그: HTTP 상태·크기·걸린 시간·JSON 꼴(열쇠 이름·형)·기관/직책 이름·건수·날짜 분포만 — 사람 이름·주소·생일·기사 제목은 찍지 않는다.
 """
 from __future__ import annotations
 
+import collections
 import datetime as dt
 import email.utils
+import gzip
 import hashlib
+import os
 import re
 import sys
 import time
@@ -319,6 +326,199 @@ def feed_items(text):
     return out
 
 
+# 12-17 3차: 본사 뉴스룸 사이트맵 후보(출입처 수입차·완성차 본사·미국 법인 뉴스룸) — 표시 이름, 호스트 첫 화면 주소
+HQ_SITES = [("르노그룹 미디어(영문)", "https://en.media.renaultgroup.com/"),
+            ("르노그룹 미디어", "https://media.renaultgroup.com/"),
+            ("르노그룹", "https://www.renaultgroup.com/"),
+            ("GM 뉴스룸", "https://news.gm.com/"),
+            ("GM 미디어(옛)", "https://media.gm.com/"),
+            ("메르세데스-벤츠 그룹", "https://group.mercedes-benz.com/"),
+            ("폭스바겐 그룹", "https://www.volkswagen-group.com/"),
+            ("아우디 미디어센터", "https://www.audi-mediacenter.com/"),
+            ("혼다 글로벌", "https://global.honda/"),
+            ("현대차 미국 뉴스", "https://www.hyundainews.com/"),
+            ("기아 미국 미디어", "https://www.kiamedia.com/"),
+            ("메르세데스-벤츠 미디어", "https://media.mercedes-benz.com/"),
+            ("현대차 유럽 뉴스", "https://www.hyundai.news/"),
+            ("기아 유럽 프레스", "https://press.kia.com/"),
+            ("혼다 미국 뉴스", "https://hondanews.com/")]
+SITEMAP_MAX_BYTES = 30_000_000
+SITEMAPS_PER_SITE = 3
+CHILDREN_PER_INDEX = 3
+NEWSY = re.compile(r"news|press|release|media|article|post|stories|story|pressemitteilung|communique|actualit", re.I)
+SM_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+
+
+def robots_sitemaps(text):
+    """robots.txt 글 → (Sitemap 주소들, 우리 이름 또는 * 묶음의 Crawl-delay 초 또는 None)."""
+    maps, delay, agents, mine = [], None, [], False
+    for raw in str(text or "").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if ":" not in line:
+            continue
+        k, v = (x.strip() for x in line.split(":", 1))
+        k = k.lower()
+        if k == "sitemap" and v:
+            maps.append(v)
+        elif k == "user-agent":
+            agents.append(v.lower())
+            mine = v == "*" or UA_NAME.lower() in v.lower()
+        elif k == "crawl-delay" and mine:
+            try:
+                delay = max(delay or 0.0, float(v))
+            except ValueError:
+                pass
+    return list(dict.fromkeys(maps)), delay
+
+
+def sitemap_bytes(r, url):
+    """응답 → XML 바이트. .gz는 풀고, 너무 크면 None."""
+    raw = getattr(r, "content", None)
+    if not isinstance(raw, (bytes, bytearray)):
+        raw = (r.text or "").encode("utf-8")
+    if raw[:2] == b"\x1f\x8b" or urlparse(url).path.endswith(".gz"):
+        try:
+            raw = gzip.decompress(raw)
+        except (OSError, EOFError):
+            return None
+    return raw if len(raw) <= SITEMAP_MAX_BYTES else None
+
+
+def sitemap_summary(raw, today, window=14):
+    """사이트맵 XML → 꼴 요약(사람·글 제목 없음): kind(index|urlset|None), count, recent(최근 window일 lastmod 수),
+    newest, dated(lastmod 있는 수), prefixes(주소 앞 두 마디 상위 8), children(색인이면 (주소, lastmod) 목록)."""
+    try:
+        root = ET.fromstring(raw)
+    except (ET.ParseError, TypeError, ValueError):
+        return {"kind": None}
+    tag = root.tag.split("}", 1)[-1]
+    if tag not in ("sitemapindex", "urlset"):
+        return {"kind": None, "root": tag[:30]}
+    child = "sitemap" if tag == "sitemapindex" else "url"
+    cut = (dt.date.fromisoformat(today) - dt.timedelta(days=window)).isoformat()
+    rows = []
+    for el in root:
+        if el.tag.split("}", 1)[-1] != child:
+            continue
+        loc = (el.findtext(f"{SM_NS}loc") or el.findtext("loc") or "").strip()
+        mod = (el.findtext(f"{SM_NS}lastmod") or el.findtext("lastmod") or "").strip()[:10]
+        rows.append((loc, mod if DATE_ISO.match(mod) else ""))
+    dated = sorted(m for _, m in rows if m)
+    # 글 주소 꼬리(슬러그)는 제목·사람 이름을 품을 수 있어 '*'로 가린다(12-17 1회차에 'first-last' 꼴 이름 마디가 찍혔다).
+    # 구조 마디(en·press-releases·2026)는 여러 주소에 되풀이되고 슬러그는 한 번뿐이다 — 같은 자리에 3번 넘게 나온 마디만 남긴다
+    paths = [[x for x in urlparse(loc).path.split("/") if x][:2] for loc, _ in rows]
+    seen = collections.Counter((i, x) for segs in paths for i, x in enumerate(segs))
+    pref = collections.Counter()
+    for segs in paths:
+        segs = [x if seen[(i, x)] >= 3 else "*" for i, x in enumerate(segs)]
+        pref["/" + "/".join(segs) + ("/" if segs else "")] += 1
+    out = {"kind": "index" if tag == "sitemapindex" else "urlset", "count": len(rows), "dated": len(dated),
+           "recent": sum(1 for m in dated if m >= cut), "newest": dated[-1] if dated else None,
+           "prefixes": pref.most_common(14)}
+    if tag == "sitemapindex":
+        out["children"] = rows
+    return out
+
+
+def pick_children(children, n=CHILDREN_PER_INDEX):
+    """색인 사이트맵의 아이 중 뉴스·보도자료 같은 이름을 먼저, 그다음 새로 바뀐 것부터 n개."""
+    def key(row):
+        loc, mod = row
+        # 호스트 이름(news.gm.com)이 아니라 경로로 본다
+        return (not NEWSY.search(urlparse(loc).path), not mod, -int(mod.replace("-", "")) if mod else 0)
+    return [loc for loc, _ in sorted(children, key=key) if loc][:n]
+
+
+def show_sitemap(label, url, summ, out):
+    path = urlparse(url).path or "/"
+    if summ.get("kind") is None:
+        out(f"::notice title=eu-registry-probe::{label} 사이트맵 {path[:70]} 꼴 아님({summ.get('root', 'XML 아님')})")
+        return
+    pre = " · ".join(f"{k}({v})" for k, v in summ["prefixes"])
+    # 색인 아이 주소는 질의(?page=2)까지 — 같은 경로가 여럿인 곳(르노그룹 sitemap.xml?…)을 가른다
+    out(f"::notice title=eu-registry-probe::{label} 사이트맵 {path[:70]} · {summ['kind']} {summ['count']}개 · 날짜 있는 것 {summ['dated']} · "
+        f"최근 14일 {summ['recent']} · 가장 새 {summ['newest'] or '-'} · 앞부분 {pre[:600]}")
+    if summ["kind"] == "index":
+        def short(loc):
+            u = urlparse(loc)
+            return ((u.path or "/") + (f"?{u.query}" if u.query else ""))[:70]
+        kids = " · ".join(f"{short(loc)}({mod or '-'})" for loc, mod in summ["children"][:25])
+        out(f"::notice title=eu-registry-probe::{label} 색인 아이 {len(summ['children'])}개 — {kids[:1500]}")
+
+
+def probe_sitemaps(get=None, out=print, clock=time.monotonic, sleep=time.sleep, today=None):
+    """3차: 본사 뉴스룸 robots.txt의 사이트맵 — 주소 수·날짜·앞부분 분포만(글 본문·제목은 열지 않음)."""
+    if get is None:
+        import requests
+        get = requests.get
+    today = today or dt.date.today().isoformat()
+    rb = Robots(get, out)
+    for label, home in HQ_SITES:
+        u = urlparse(home)
+        host = f"{u.scheme}://{u.netloc}"
+        rb.allowed(home)                     # robots.txt를 한 번 읽어 둔다(첫 화면 허용 여부도 로그)
+        text = rb.hosts.get(host)
+        maps, delay = robots_sitemaps(text if isinstance(text, str) else "")
+        pause = max(PAUSE, delay or 0.0)
+        out(f"::notice title=eu-registry-probe::{label} robots 사이트맵 {len(maps)}개 · Crawl-delay {delay if delay is not None else '-'} — "
+            + " · ".join(m[:110] for m in maps[:8]))
+        if not maps:
+            maps = [host + "/sitemap.xml"]   # 밝힌 게 없으면 표준 자리 한 번
+        for sm in maps[:SITEMAPS_PER_SITE]:
+            if not rb.allowed(sm):
+                continue
+            sleep(pause)
+            r, _ = fetch(get, f"{label} 사이트맵", sm, out, clock, as_json=False)
+            if r is None or r.status_code != 200:
+                continue
+            raw = sitemap_bytes(r, sm)
+            summ = sitemap_summary(raw, today) if raw is not None else {"kind": None, "root": "너무 큼·압축 깨짐"}
+            show_sitemap(label, sm, summ, out)
+            for kid in pick_children(summ.get("children") or []):
+                if not rb.allowed(kid):
+                    continue
+                sleep(pause)
+                r2, _ = fetch(get, f"{label} 사이트맵 아이", kid, out, clock, as_json=False)
+                if r2 is None or r2.status_code != 200:
+                    continue
+                raw2 = sitemap_bytes(r2, kid)
+                show_sitemap(label, kid, sitemap_summary(raw2, today) if raw2 is not None else {"kind": None, "root": "너무 큼·압축 깨짐"}, out)
+    return 0
+
+
+def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep):
+    """12-17: 실패가 이어지는 원천을 GitHub 실행에서 진단 — 키 없는 공개 주소만, 주소마다 robots 확인 뒤 GET 한 번.
+    찍는 것: 상태·걸린 시간·크기·형·서버·최종 호스트/경로(질의 뺌)·넘겨받은 횟수·예외 종류와 짧은 글(질의 뺌). 본문은 안 찍는다."""
+    if get is None:
+        import requests
+        get = requests.get
+    rb = Robots(get, out)
+    strip = re.compile(r"\?[^\s'\"]*")
+    for url in urls:
+        url = url.strip()
+        if not url.startswith("https://") or re.search(r"(?i)(key|token|secret|auth|password|oc)=", url):
+            out(f"::notice title=eu-registry-probe::주소 확인 건너뜀(https 아님 또는 키 같은 질의) {urlparse(url).netloc[:60]}")
+            continue
+        if not rb.allowed(url):
+            continue
+        sleep(PAUSE)
+        t0 = clock()
+        try:
+            r = get(url, headers=UA, timeout=TIMEOUT)
+        except Exception as e:  # noqa: BLE001
+            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 예외 {type(e).__name__}: "
+                f"{strip.sub('?…', str(e))[:220]} ({round(clock() - t0, 1)}초)")
+            continue
+        h = getattr(r, "headers", None) or {}
+        fin = urlparse(str(getattr(r, "url", url) or url))
+        hops = len(getattr(r, "history", None) or [])
+        size = len(getattr(r, "content", None) or b"") or len(getattr(r, "text", "") or "")
+        out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} HTTP {r.status_code} · "
+            f"{round(clock() - t0, 1)}초 · {size}바이트 · 형 {str(h.get('Content-Type', '?'))[:40]} · 서버 {str(h.get('Server', '?'))[:30]} · "
+            f"최종 {fin.netloc}{fin.path[:60]} · 넘겨받음 {hops}번")
+    return 0
+
+
 def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep, today=None):
     if get is None:
         import requests
@@ -435,4 +635,8 @@ def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep, today=Non
 
 
 if __name__ == "__main__":
+    if "--sitemaps-only" in sys.argv[1:]:
+        sys.exit(probe_sitemaps())
+    if "--url-check" in sys.argv[1:]:
+        sys.exit(url_check([u for u in os.environ.get("CHECK_URLS", "").split(",") if u.strip()]))
     sys.exit(probe())
