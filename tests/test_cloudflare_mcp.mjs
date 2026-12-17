@@ -9337,6 +9337,7 @@ test('kr building: a permit on a beat factory parcel is A; unset datasets show a
   const doc = { schema: 'kr_building/v1', generatedAt: '2026-10-26T07:45:00+09:00', status: 'complete', plants: 286, parcelsResolved: 240, rules: ['건축주 비공개.'],
     unresolved: [{ company: '세아', plant: '세아베스틸', road: '전북특별자치도 군산시 동장산로 1', error: '지번 못 찾음' }],
     archFailed: [{ company: 'LS일렉트릭', plant: '엘에스일렉트릭(주)청주1공장', parcel: '충청북도 청주시 흥덕구 송정동 1', error: '빈 응답' }],
+    archLeft: [{ company: '현대차', plant: '현대자동차(주) 아산공장', parcel: '충청남도 아산시 인주면 금성리 1' }],
     checks: [{ source: '주소 변환', status: 'ok', returned: 240 }, { source: '건축인허가', status: 'ok', returned: 200 }],
     permits: [p('bld:1'), p('bld:2', { archGbCdNm: '대수선', totArea: 150, tier: 'C' }),
       p('bld:0', { permitted: '2026-08-01', firstSeen: '2026-10-19T07:45:00+09:00', baseline: true, isNew: false }),  // 지난주 기준선
@@ -9392,6 +9393,7 @@ test('kr building: a permit on a beat factory parcel is A; unset datasets show a
   assert.match(named.text, /검증 상태: 건물명에 다른 회사 이름\('이웃화학'\) — 출입처 공장 번지에 붙은 이웃·계열사 건물로 보임\(C\)/);
   assert.match(t.text, /번지 못 찾은 공장 1곳\(허가 미확인\): 세아 세아베스틸\(전북특별자치도 군산시 동장산로 1, 지번 못 찾음\)/);
   assert.match(t.text, /조회 실패 번지 1곳\(허가 미확인\): LS일렉트릭 엘에스일렉트릭\(주\)청주1공장\(충청북도 청주시 흥덕구 송정동 1, 빈 응답\)/);
+  assert.match(t.text, /시간 한도로 못 물은 번지 1곳\(허가 미확인\): 현대차 현대자동차\(주\) 아산공장\(충청남도 아산시 인주면 금성리 1\)/);   // 12-17
   assert.match(t.text, /검증 상태: 건축주 미표기 — 공장과 본번만 같은 다른 필지라 이웃 회사 건물일 수 있음\(건물명 '이웃산업\(주\) 공장'\)/);
   // 주 1회(월) 수집 — 평일 재시도는 실패 번지가 없으면 건너뛰어 저장 시각이 며칠 묵는 것이 정상(11-22: 84시간 전인데 '최근 실행 실패 가능'이 떴다)
   for (const [h, warn] of [[100, false], [200, true]]) {

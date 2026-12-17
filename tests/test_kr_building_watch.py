@@ -370,6 +370,24 @@ class Building(unittest.TestCase):
         go([("K", "good")], FACS, now=NOW + dt.timedelta(days=2), previous=second, get=g3, clock=one_query_clock(g3))
         self.assertEqual([p["bun"] for u, p in g3.calls if u == b.ARCH], ["0196"])          # 그다음은 다시 가장 오래된 번지
 
+    def test_weekday_retry_also_reads_lots_left_by_the_time_limit_12_17(self):
+        # 12-14 월요일 '시간 한도 — 남은 134개 번지 미조회'가 화~목 재시도에서 '조회 실패 번지 없음 — 건너뜀'으로 한 주 내내 남았다
+        def one_query_clock(get):
+            return lambda: b.TOTAL_BUDGET_S + 1 if any(u == b.ARCH for u, _ in get.calls) else 0
+        g1 = fake({"0001": [permit("P1")], "0196": [permit("P9")]})
+        monday = go([("K", "good")], FACS, now=NOW, previous=None, get=g1, clock=one_query_clock(g1))
+        self.assertEqual((monday["archFailed"], len(monday["archLeft"])), ([], 1))
+        left = monday["archLeft"][0]["parcel"]
+        tue = NOW + dt.timedelta(days=1)
+        only = b.retry_lots(monday, tue, env={"GITHUB_EVENT_NAME": "workflow_dispatch"})
+        self.assertEqual(only, {left})
+        g2 = fake({"0001": [permit("P1")], "0196": [permit("P9")]})
+        doc = go([("K", "good")], FACS, now=tue, previous=monday, get=g2, only=only)
+        self.assertEqual([p["bun"] for u, p in g2.calls if u == b.ARCH], ["0001"])        # 남았던 번지만
+        arch = next(c for c in doc["checks"] if c["source"] == "건축인허가")
+        self.assertEqual((doc["status"], arch["status"], arch["retried"], doc["archLeft"]), ("complete", "ok", 1, []))
+        self.assertEqual(b.retry_lots(doc, tue + dt.timedelta(days=1), env={}), set())     # 다 읽었으면 다음 평일은 건너뜀
+
     def test_refused_key_is_unset_and_next_key_is_tried(self):
         get = fake({"0001": [permit("P1")]})
         doc = go([("CUSTOMS_API_KEY", "bad"), ("G2B_API_KEY", "good")], FACS, now=NOW, previous=None, get=get, sleep=lambda s: None)
