@@ -21,7 +21,8 @@ SIGNALS={
  '가격·원가':('가격','원가','마진','스프레드','관세','반덤핑'),
  '사업재편':('철수','매각','재편','구조조정','거점축소','합병','분할','합작'),
  '기술·상용화':('양산','상용화','개발','자율주행','로보택시','로봇','배터리','소재')}
-NUM_RE=re.compile(r'(?<!\\d)(?:\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)(?:조원|억원|만원|만대|천대|대|명|%|GWh|MWh|kWh|톤|km|MW|GW|달러|USD|EUR)(?!\\w)',re.I)
+# 12-13: 원시 문자열에 역슬래시를 두 번 써(r'\\d') 숫자 대신 '\d' 글자를 찾아 기사 숫자를 하나도 못 뽑았다 — 그래서 공시 금액이 늘 '미보도'로 나옴
+NUM_RE=re.compile(r'(?<!\d)(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?:조원|억원|만원|만대|천대|대|명|%|GWh|MWh|kWh|톤|km|MW|GW|달러|USD|EUR)(?!\w)',re.I)
 ALIASES={'현대차':('현대자동차','Hyundai'),'기아':('기아자동차','Kia'),'제네시스':('Genesis',),'현대모비스':('MOBIS','Hyundai Mobis'),'현대위아':('Hyundai WIA',),'현대트랜시스':('Hyundai TRANSYS',),'HL만도':('HL Mando',),'포스코':('POSCO','포스코홀딩스'),'현대제철':('Hyundai Steel',),'HD현대일렉트릭':('HD Hyundai Electric',),'효성중공업':('Hyosung Heavy Industries',),'LS ELECTRIC':('LS Electric',),'LS전선':('LS Cable',),'대한전선':('Taihan',),'LG에너지솔루션':('LG Energy Solution','LGES'),'삼성SDI':('Samsung SDI',),'SK온':('SK On',),'두산에너빌리티':('Doosan Enerbility',),'GS칼텍스':('GS Caltex',)}
 COMPETITORS={'완성차':['현대차','기아'],'부품':['현대모비스','현대위아','현대트랜시스','HL만도'],'배터리':['LG에너지솔루션','삼성SDI','SK온'],'철강':['포스코','현대제철'],'전력기기':['HD현대일렉트릭','효성중공업','LS ELECTRIC'],'전선·전력':['LS전선','대한전선'],'에너지':['두산에너빌리티','GS칼텍스'],'재생에너지':['두산에너빌리티'],'화학·소재':['GS칼텍스']}
 GLOBAL_KW={'완성차':('automotive','EV','vehicle','tariff'),'부품':('supplier','auto parts','automotive'),'배터리':('battery','EV','lithium'),'철강':('steel','iron','tariff'),'비철금속':('copper','aluminum','zinc','nickel'),'전력기기':('grid','transformer','HVDC','power equipment','data center'),'전선·전력':('cable','HVDC','grid'),'에너지':('energy','gas','turbine'),'재생에너지':('wind','renewable','offshore wind'),'화학·소재':('chemical','material','petrochemical')}

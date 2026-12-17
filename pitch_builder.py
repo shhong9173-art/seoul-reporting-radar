@@ -27,7 +27,8 @@ TARGETS={
 NOISE_RE=re.compile(r'주가|주식|증권|목표주가|급등|급락|추천|관련주|테마주|특징주|종목|증시|장중|오전장',re.I)
 PRESS_RE=re.compile(r'뉴스와이어|Newswire|PRNewswire|Business Wire|GlobeNewswire|EIN Presswire|PRWeb|Accesswire|Press Release|보도자료|자료제공|자료배포|뉴스룸|미디어센터|프레스센터',re.I)
 EVENT_RE=re.compile(r'인베스터데이|주주총회|설명회|세미나|포럼|엑스포|컨퍼런스|부스투어|기조연설|발표회')
-NUM_RE=re.compile(r'(?<!\\d)(?:\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)(?:조원|억원|만원|달러|만대|천대|대|명|%|GWh|MWh|kWh|톤|km|MW|GW)(?!\\w)',re.I)
+# 12-13: 원시 문자열에 역슬래시를 두 번 써(r'\\d') 숫자 대신 '\d' 글자를 찾아 기사 숫자를 하나도 못 뽑았다 — 후보 'numbers'가 늘 비고 세아제강 덤핑마진 후보(%)도 안 나옴
+NUM_RE=re.compile(r'(?<!\d)(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?:조원|억원|만원|달러|만대|천대|대|명|%|GWh|MWh|kWh|톤|km|MW|GW)(?!\w)',re.I)
 
 THEMES={
     '가격·수요':['가격','가격 조정','가격 인상','가격 인하','유통가격','수요','재고','원가','마진','스프레드'],
@@ -55,8 +56,9 @@ def text(x):
 
 def clean_title(x):
     t=str(x.get('title') or x.get('koTitle') or '').strip()
-    t=re.sub(r'^\\s*(?:\\[[^]]+\\]|【[^】]+】)\\s*','',t)
-    t=re.sub(r'\\s+[-|｜]\\s*[^-|｜]{1,40}$','',t).strip()
+    # 12-13: 역슬래시 두 번(r'\\s')이라 '[단독]' 머리·' - 매체' 꼬리를 하나도 못 떼던 것 고침
+    t=re.sub(r'^\s*(?:\[[^\]]+\]|【[^】]+】)\s*','',t)
+    t=re.sub(r'\s+[-|｜]\s*[^-|｜]{1,40}$','',t).strip()
     return t
 
 def nums(x):
