@@ -2502,7 +2502,8 @@ async function buildingSection(ctx, q, days, limit) {
   gap('번지 못 찾은 공장', doc.unresolved, (x) => `${x.company} ${x.plant ?? ''}(${x.road ?? '?'}, ${x.error ?? '?'})`);
   gap('조회 실패 번지', doc.archFailed, (x) => `${x.company} ${x.plant ?? ''}(${x.parcel ?? '?'}, ${x.error ?? '?'})`);
   for (const x of rows.slice(0, limit)) {
-    out.push(`- ${x.isNew ? '[신규] ' : ''}${x.permitted ?? '?'} · ${x.company} · ${x.kind}${x.bldNm ? ` · ${x.bldNm}` : ''}${x.dupes ? ` (같은 허가 ${x.dupes}줄 — 관리번호만 다름)` : ''}`);
+    // 12-13: 줄마다 등급 — 신축 1,000㎡ 이상(A)과 증축·대수선(B)이 한 목록에 섞여 머리 '11건'만으로는 어느 줄이 A인지 몰랐다
+    out.push(`- ${x.isNew ? '[신규] ' : ''}${x.permitted ?? '?'} · ${x.tier ?? '?'} · ${x.company} · ${x.kind}${x.bldNm ? ` · ${x.bldNm}` : ''}${x.dupes ? ` (같은 허가 ${x.dupes}줄 — 관리번호만 다름)` : ''}`);
     out.push(`   잡힌 사실: ${buildingLine(x)}`);
     out.push(x.otherName
       ? `   검증 상태: 건물명에 다른 회사 이름('${x.otherName}') — 출입처 공장 번지에 붙은 이웃·계열사 건물로 보임(C). 건축주는 지자체(건축과) 확인`

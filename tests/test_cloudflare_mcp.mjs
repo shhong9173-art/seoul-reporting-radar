@@ -9121,8 +9121,11 @@ test('kr building: a permit on a beat factory parcel is A; unset datasets show a
   assert.equal(resolvedPlants({ plants: 309, parcelsResolved: 317, unresolved: Array(80).fill({}) }), 309);   // 상한에 닿으면 공장 수를 넘지 않게만
   assert.equal(resolvedPlants({ plants: 309, parcelsResolved: 200, unresolved: Array(80).fill({}) }), 200);
   // 같은 등급 안에서 새로 잡힌 것부터(지난주 기준선 bld:0은 A 맨 뒤)
-  const order = [...t.text.matchAll(/^- (\[신규\] )?\S+ · KG스틸/gm)].map((m) => !!m[1]);
+  const order = [...t.text.matchAll(/^- (\[신규\] )?\S+ · [ABC] · KG스틸/gm)].map((m) => !!m[1]);
   assert.deepEqual(order, [true, true, false, true, true, true]);   // 11-22: 준공 두 건(bld:9·bld:10)이 B 뒤에
+  // 12-13: 줄마다 등급(A 신축 1,000㎡ 이상 · B 증축 등) — 머리 건수만으로는 어느 줄이 A인지 몰랐다
+  assert.deepEqual([...t.text.matchAll(/^- (?:\[신규\] )?\S+ · ([ABC]) · KG스틸/gm)].map((m) => m[1]).slice(0, 1), ['A']);
+  assert.match(t.text, /^- (?:\[신규\] )?\S+ · B · KG스틸/m);
   assert.doesNotMatch(t.text, /공장 목록에서 빠진 공장/);
   const named = await call('kr_official', { section: 'building', company: '이웃화학' }, opts);  // C는 낱말로 좁힐 때만
   assert.match(named.text, /검증 상태: 건물명에 다른 회사 이름\('이웃화학'\) — 출입처 공장 번지에 붙은 이웃·계열사 건물로 보임\(C\)/);
