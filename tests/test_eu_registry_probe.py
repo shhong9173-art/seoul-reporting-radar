@@ -216,6 +216,11 @@ class SitemapProbe(unittest.TestCase):
         finally:
             p.HQ_SITES = old
 
+    def test_robots_checks_ai_agent_groups_like_the_watch(self):
+        rules = "User-agent: *\nAllow: /\n\nUser-agent: ClaudeBot\nDisallow: /\n"
+        self.assertFalse(p.robots_ok(rules, "/sitemap_posts.xml"))           # 12-17 르노그룹 미디어 꼴(가상 규칙)
+        self.assertTrue(p.robots_ok("User-agent: *\nAllow: /\n", "/sitemap_posts.xml"))
+
     def test_gzip_sitemap_is_read(self):
         import gzip as gz
         r = R(200, text="", content=gz.compress(SM_URLS))

@@ -66,12 +66,16 @@ PEOPLE = re.compile(r"appoint|\bnamed\b|\bnames\b|nominat|succeed|successor|take
 MASK = re.compile(r"^[^\W\d_]\*+$")
 
 
+# 감시(leadership_watch.AGENTS)와 같은 이름들 — 12-17: 르노그룹 미디어는 탐침에선 '허용'이었는데 감시는 AI 수집기 이름 묶음에서 막혔다
+AGENTS = (UA_NAME, "claudebot", "anthropic-ai", "claude-web", "claude-user", "claude-searchbot")
+
+
 def robots_ok(text, path):
     if not isinstance(text, str):
         return None
     rp = urllib.robotparser.RobotFileParser()
     rp.parse(text.splitlines())
-    return rp.can_fetch(UA_NAME, path) and rp.can_fetch("*", path)
+    return all(rp.can_fetch(a, path) for a in AGENTS) and rp.can_fetch("*", path)
 
 
 def tree(obj, path="", depth=0, out=None, limit=7):
