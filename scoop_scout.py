@@ -683,6 +683,13 @@ def dart_title(corp,report,blob,nums):
         return f"{corp}, 사업부문 물적분할 결정"
     if "생산중단" in report or "영업정지" in report:
         if "10일의 조업정지 처분을 취소" in blob:return f"{corp}, 석포제련소 10일 조업정지 처분 취소"+(f"…매출비중 {pct}" if pct else "")
+        # 12-13 운영: 동국제강 20261211800947(포항제강소 CS공장 수처리시설 화재)이 '생산중단 관련 새 결정…실제 사업재편 내용은'으로
+        # 떴다 — 공시 본문의 중단 분야·사유·매출 비중을 제목에 싣는다
+        area=re.search(r"생산중단분야[\s|]+(.{2,60}?)[\s|]+\d+\.\s*생산중단내역",blob)
+        why=re.search(r"생산중단사유[\s|]+(.{2,80}?)[\s|]+\d+\.\s*향후대책",blob)
+        if area:
+            reason=re.sub(r"\s*(?:으로|로)\s*인(?:한|해)\s*(?:생산\s*)?중단$","",why.group(1).strip()) if why else ""
+            return f"{corp}, {area.group(1).strip()} 생산중단"+(f"…{reason}" if reason else "")+(f"(매출 대비 {pct})" if pct else "")
         return f"{corp}, 생산중단 관련 새 결정"
     if "신규시설투자" in report or "시설투자" in report:
         m=re.search(r"투자대상\s+(.{2,100}?)(?:\s+2\.|\s+투자내역)",blob)
@@ -804,6 +811,7 @@ def scoop_headline(x,kind,corp,blob,nums):
     if kind=="통상·관세":return f"{base}…국내 출입처 수출·원가 영향은"
     if kind=="사업재편":
         if "물적분할" in base:return f"{corp}, 사업부문 물적분할…분할 대상·향후 사업은"
+        if re.search(r"생산중단|조업정지|영업정지|가동중단|생산조정",base):return f"{base}…재개 시점·영향은"
         return f"{base}…실제 사업재편 내용은"
     if kind=="신사업·투자":return f"{base}…투자 대상·가동 시점은"
     if kind=="계약·수주":return f"{corp}, 신규 계약 {nums[0]}…고객사·물량은" if nums else f"{base}…고객사·물량·기간은"
@@ -1345,6 +1353,8 @@ def main():
         material=any(k in report for k in ("회사분할","영업정지","생산중단","신규시설투자","타법인주식및출자증권취득결정","유상증자","영업양수도","합병","대표이사","임원","이사선임","소송","주요사항보고","자기주식처분결정","자기주식취득","주식소각","금전대여","채무인수","전환사채","교환사채"))
         contract_report=("단일판매ㆍ공급계약체결" in report)
         if contract_report:dart_suppression["contract_reports_seen"]+=1
+        # 생산중단·영업정지: 수치 추출 조각(매출액 두 줄)에는 중단 분야·사유가 없다 — 제목에 쓰려면 본문을 읽는다(12-13)
+        halt_report=("생산중단" in report or "영업정지" in report)
         hold=review_hold(d,monitor)
         if hold is not None:
             category={
@@ -1376,7 +1386,7 @@ def main():
         if not direct_beat_company_hits({"corpName":corp_name},corp_name):
             record_drop_example(dart_suppression_examples,"company_not_tracked",d,"공시 회사가 실제 직접 담당 출입처에 해당하지 않음")
             continue
-        blob,nums=dart_fact(d,numeric,force_document=contract_report)
+        blob,nums=dart_fact(d,numeric,force_document=contract_report or halt_report)
         joined_dart=str(d.get("signalText",""))+" "+blob
         numeric_row=next((r for r in numeric if r.get("receiptNo")==d.get("receiptNo")),None)
         detail_unavailable=bool(contract_report and not blob.strip() and not nums and (
