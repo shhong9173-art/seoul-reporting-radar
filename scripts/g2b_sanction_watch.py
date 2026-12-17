@@ -45,6 +45,11 @@ SECOND_PAUSE = 2.0
 # 12-17 첫 실행: 간격 1초에서도 첫 차례 49곳 중 10곳이 끊기고 둘째 차례(30초 뒤)에 6곳만 회복 — 호출마다 끊길 확률이 있는 꼴이라
 # 남은 곳은 한 차례 더(60초 뒤). 차례마다 쉬는 시간
 SECOND_ROUNDS = (SECOND_WAIT, 60.0)
+# 12-17 오후: 조달청 API가 느려져 응답 없이 20초 시간 초과가 이어지자 둘째·셋째 차례까지 더해 작업 상한(15분)에 걸려 취소됐다(저장 없음).
+# 한 번 부를 때 12초까지만 기다리고(관문이 10초쯤 연결을 끊는다 — 탐침), 실행 전체에 시간 상한을 둔다
+CALL_TIMEOUT = 12
+RUN_BUDGET = 9 * 60              # 이 시간을 넘기면 남은 회사는 '시간 상한 — 다음 실행'(미확인)으로 두고 저장한다
+ROUND_BUDGET = 7 * 60            # 다시 묻기 차례는 이 시간 안에서만 시작한다
 REFRESH_DAYS = 30
 EVENT_DAYS = 60
 GONE_KEEP_DAYS = 400
@@ -175,14 +180,14 @@ def registry_codes(dart_key, names, *, fetch=None):
 
 
 def call_once_more(key, bizno, *, get, sleep):
-    st, items = call(key, bizno, get=get)
+    st, items = call(key, bizno, get=get, timeout=CALL_TIMEOUT)
     if st in TRANSIENT:
         sleep(RETRY_PAUSE)
-        st, items = call(key, bizno, get=get)
+        st, items = call(key, bizno, get=get, timeout=CALL_TIMEOUT)
     return st, items
 
 
-def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None, codes=None, fetch_registry=None):
+def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None, codes=None, fetch_registry=None, clock=time.monotonic):
     env = os.environ if env is None else env
     if get is None:
         import requests
@@ -315,6 +320,7 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
         return True
 
     retry_later, attempted = [], []
+    started = clock()
     for e in sorted(ents.values(), key=lambda x: (x["related"], x["name"])):
         old = prevc.get(e["name"]) or {}
         b = (biz.get(e["corpCode"]) or {}).get("no") if e["corpCode"] else None
@@ -330,6 +336,11 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
             rec["status"] = "사업자번호 없음" if dart_key else "DART 열쇠 없음"
             continue
         counts["bizno"] += 1
+        if clock() - started > RUN_BUDGET:
+            rec["status"] = "시간 상한 — 다음 실행"
+            counts["overBudget"] = counts.get("overBudget", 0) + 1
+            attempted.append(rec)
+            continue
         if key is None:
             st, items = None, []
             for name, k in keys:
@@ -359,12 +370,15 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
     # 12-17: 12-12부터 같은 8곳이 매 실행 ConnectionError(호출 6번에 한 번꼴 — 다시 묻기 3초 뒤도 실패). 조달청 API가 잠깐씩 연결을
     # 끊는 것으로 보고, 한 번에 몰아 묻지 않게 간격을 늘리고 실패한 곳은 모두 끝난 뒤 SECOND_WAIT초 쉬었다가 한 번 더 묻는다
     for wait in SECOND_ROUNDS:
-        if not (retry_later and key):
+        if not (retry_later and key) or clock() - started + wait > ROUND_BUDGET:
             break
         sleep(wait)
         left = []
-        for e, rec, b in retry_later:
-            st, items = call(key, b, get=get)
+        for i, (e, rec, b) in enumerate(retry_later):
+            if clock() - started > RUN_BUDGET:
+                left += retry_later[i:]
+                break
+            st, items = call(key, b, get=get, timeout=CALL_TIMEOUT)
             counts["calls"] += 1
             counts["secondPass"] = counts.get("secondPass", 0) + 1
             sleep(SECOND_PAUSE)
@@ -411,6 +425,7 @@ def log_line(doc, first=False):
     c = doc["counts"]
     errs = ", ".join(f"{k} ×{n}" for k, n in sorted(c["errors"].items(), key=lambda kv: -kv[1]))
     second = f" · 다시 묻기(30초·60초 뒤) {c['secondPass']}번 중 회복 {c.get('recovered', 0)}곳" if c.get("secondPass") else ""
+    second += f" · 시간 상한으로 못 부른 곳 {c['overBudget']}" if c.get("overBudget") else ""
     return (f"상태 {doc['status']} · 대상 {c['targets']}곳(사업자번호 {c['bizno']}곳) · 정상 {c['ok']}/{c['bizno']}"
             f"{' · 실패 ' + errs if errs else ''}{second} · 지금 제재 줄 {c['rows']}줄({c['withRows']}곳) · 새 {c['new']} · 바뀜 {c['changed']} · 사라짐 {c['gone']}"
             f"(보류 {c['held']}) · 사업자번호 다시 받음 {c['bizCalls']} · 칸 {', '.join(doc['fields']) or '없음'}{' · 첫 실행 기준선' if first else ''}")
