@@ -11,6 +11,9 @@ const LABEL = { down: '하향', up: '상향', mixed: '평가사별 엇갈림', o
 const has = (q, ...f) => !q || f.some((x) => String(x ?? '').toLowerCase().includes(String(q).toLowerCase()));
 const grades = (r) => Object.entries(r ?? {}).map(([ag, x]) => `${ag} ${x.grade}${x.outlook ? `(${x.outlook})` : ''}`).join(' · ');
 const series = (f) => (f.series ? ` 제${f.series}회` : '');
+// 12-12 화면: 미확인 줄에 수집 상태가 영어 그대로('원문(신용평가에 관한 사항) partial 태광산업') — 기자가 읽는 말로(실패 없이 대기만 남은 것은 '대기 n곳'만)
+const STATUS_KO = { partial: '일부 실패', error: '실패', failed: '실패', waiting: '대기', pending: '대기', skipped: '건너뜀', no_data: '자료 없음' };
+const statusKo = (s) => STATUS_KO[s] ?? s;
 
 // 최근 RATING_DAYS일(한국 날짜, 오늘 포함) 안에 접수된 신고서 중 등급·전망이 바뀐 것
 export function ratingRecent(v, nowMs, q = '') {
@@ -56,7 +59,7 @@ export function ratingLines(v, { q = '', limit = 40 } = {}) {
   const read = fs.filter((f) => Object.keys(f.ratings ?? {}).length);
   const bad = (v.checks ?? []).filter((c) => c.status !== 'ok');
   const out = [`\n[신용등급 · 출입처 회사채 증권신고서(정정 빼고) 최근 400일 · 수집 ${String(v.generatedAt ?? '').slice(0, 16)}] 신고서 ${fs.length}건 · 등급 읽음 ${read.length} · 지급보증 사채 ${read.filter((f) => f.guaranteed).length} · 못 읽음·대기 ${fs.length - read.length}`
-    + `${bad.length ? ` · 미확인(0건 아님): ${bad.map((c) => `${c.source} ${c.status}${(c.failed ?? []).length ? ` ${c.failed.slice(0, 4).join(', ')}` : ''}`).join(' / ')}` : ''}`];
+    + `${bad.length ? ` · 미확인(0건 아님): ${bad.map((c) => `${c.source} ${statusKo(c.status)}${(c.failed ?? []).length ? ` ${c.failed.slice(0, 4).join(', ')}` : ''}`).join(' / ')}` : ''}`];
   const moved = read.filter((f) => MOVED.has(f.change));
   if (moved.length) {
     out.push(`- 앞 신고서와 등급·전망이 다른 것 ${moved.length}건`);
@@ -92,7 +95,7 @@ export function historyLines(h, { q = '', limit = 40, nowMs = Date.now() } = {})
   const bad = (h.checks ?? []).filter((c) => c.status !== 'ok').map((c) => ({ ...c, failed: mine(c.failed), pending: mine(c.pending) }))
     .filter((c) => !q || c.failed.length || c.pending.length);
   const out = [`\n[신용평가 내역 · 출입처 반기·사업보고서 '신용평가에 관한 사항'(최근 3년)] 표 읽음 ${withRows.length}곳 · 표 못 읽음·없음 ${cs.length - withRows.length}곳`
-    + `${bad.length ? ` · 미확인(0건 아님): ${bad.map((c) => `${c.source} ${c.status}${c.failed.length ? ` ${c.failed.slice(0, 4).join(', ')}` : ''}${c.pending.length ? ` 대기 ${c.pending.length}곳` : ''}`).join(' / ')}` : ''}`];
+    + `${bad.length ? ` · 미확인(0건 아님): ${bad.map((c) => `${c.source}${c.status === 'partial' && !c.failed.length && c.pending.length ? '' : ` ${statusKo(c.status)}`}${c.failed.length ? ` ${c.failed.slice(0, 4).join(', ')}` : ''}${c.pending.length ? ` 대기 ${c.pending.length}곳` : ''}`).join(' / ')}` : ''}`];
   const moved = [];
   for (const [c, x] of withRows) for (const ch of x.changes ?? []) if (ch.date >= yearAgo && ch.cat === '회사채') moved.push({ c, ch, x });
   moved.sort((a, b) => String(b.ch.date).localeCompare(String(a.ch.date)));
