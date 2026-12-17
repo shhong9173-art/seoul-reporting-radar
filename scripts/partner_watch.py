@@ -321,7 +321,8 @@ def hkex_rows(body):
     for x in rows if isinstance(rows, list) else []:
         m = re.match(r"(\d{2})/(\d{2})/(\d{4})(?:\s+(\d{2}:\d{2}))?", str(x.get("DATE_TIME") or ""))
         out.append({"date": f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else "", "time": (m.group(4) if m else None),
-                    "title": re.sub(r"\s+", " ", str(x.get("TITLE") or "")).strip(), "category": re.sub(r"<[^>]+>", " ", str(x.get("LONG_TEXT") or "")).strip()[:200],
+                    # 12-12: 제목이 HTML 문자 참조 그대로 왔다('BHAF &#x2f; PROPOSED …', 'SHAREHOLDERS&#x27; MEETINGS') — 풀어서 저장
+                    "title": re.sub(r"\s+", " ", html.unescape(str(x.get("TITLE") or ""))).strip(), "category": re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(x.get("LONG_TEXT") or "")))).strip()[:200],
                     "url": HKEX_SITE + x["FILE_LINK"] if str(x.get("FILE_LINK") or "").startswith("/") else x.get("FILE_LINK"),
                     "newsId": str(x.get("NEWS_ID") or "")})
     return out
@@ -436,6 +437,10 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, snippet_budget=2
                           "relation": p["relation"], "relationEvidence": p["evidence"], "date": a["date"], "time": a["time"],
                           "title": a["title"], "category": a["category"], "url": a["url"], "flags": flags,
                           **({"routine": routine} if routine else {}), "firstSeen": old.get("firstSeen") or stamp}
+    # 조회 창(30일)을 벗어나 다시 읽지 않는 저장분 HKEX 제목도 문자 참조를 푼다
+    for it in items.values():
+        if it.get("source") == "HKEX" and "&" in str(it.get("title") or ""):
+            it["title"] = html.unescape(it["title"])
     beat_names = [ph for _, ph in cfg.get("edgarPhrases", [])]
     # 저장분 중 출입처 자신의 공시(이 규칙 전에 다른 출입처 이름으로 잡힌 것)는 화면에서 뺀다
     for it in items.values():
