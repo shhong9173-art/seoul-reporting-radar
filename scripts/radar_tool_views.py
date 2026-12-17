@@ -983,8 +983,11 @@ def age_hours(value, now):
 
 
 HEALTH_FILES = (
-    ("레이더 단독 판정(scoop.json)", "scoop.json", 12),
-    ("공식 원자료 직접 수집(pre_scoop.json)", "pre_scoop.json", 12),
+    # 12-12(토) 15:38: 금요일 밤 GitHub 예약 판(03:02)이 12.6시간으로 '⚠ 레이더 단독 판정'이 떴다. 정시 요청(dispatch.mjs)은 평일
+    # 06:40·08:00·15:00·18:00뿐이고 주말엔 늦게 오는 GitHub 예약('7,37 * * * *', 12-06 토는 8~9시간 간격)만 남는다 — 주말 시간은 빼고 센다.
+    # 13시간: 평일 밤 18:00 칸 → 다음 날 06:40 칸이 12시간 40분이라 12시간이면 GitHub 예약이 밤에 안 돈 날 아침마다 거짓 ⚠.
+    ("레이더 단독 판정(scoop.json)", "scoop.json", 13, "weekday-slots"),
+    ("공식 원자료 직접 수집(pre_scoop.json)", "pre_scoop.json", 13, "weekday-slots"),
     ("자동차 뉴스 수집", "digests/auto_news_feed_health_latest.json", 12),
     ("DART 출입처 공시", "digests/dart_beat_run_health_latest.json", 30),
     ("공식 사건 분류", "digests/official_event_triage_latest.json", 30),
@@ -1047,13 +1050,14 @@ def build_health(root: Path, now: datetime):
         data = load(root / rel)
         generated = stamp(data)
         age = age_hours(generated, now)
-        off = weekend_hours(generated, now) if "weekdays" in flags and age is not None else 0.0
+        off = weekend_hours(generated, now) if {"weekdays", "weekday-slots"} & set(flags) and age is not None else 0.0
         status = str((data or {}).get("status") or ("missing" if data is None else "ok"))
         problem = data is None or age is None or age - off > max_age or status in ("degraded", "source_error", "not_connected")
         row = {"source": label, "file": rel, "status": status, "generatedAt": generated,
                "ageHours": age, "expectedMaxAgeHours": max_age, "problem": bool(problem)}
         if off:
-            row["note"] = f"평일(월~금)만 갱신 — 주말 {off}시간 빼면 {round(age - off, 1)}시간"
+            lead = "평일(월~금)만 갱신" if "weekdays" in flags else "정시 실행은 평일만(주말엔 늦게 오는 GitHub 예약뿐)"
+            row["note"] = f"{lead} — 주말 {off}시간 빼면 {round(age - off, 1)}시간"
         rows.append(row)
     rows.extend(publish_size_rows(root))
     g2b = load(root / "digests/g2b_source_status_latest.json") or {}
