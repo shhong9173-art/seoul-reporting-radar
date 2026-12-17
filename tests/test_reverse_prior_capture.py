@@ -466,6 +466,11 @@ class Capture(unittest.TestCase):
         self.assertEqual(r.same_numbers("고려아연, 美 통합제련소 전력 사용 승인…10조원 프로젝트 순항", item), (["10조원"], ["10조원"], True))
         self.assertEqual(r.same_numbers("1조원 투자", "투자 1조2000억원"), (["1조원"], [], True))          # 20% 차이는 다름
         self.assertEqual(r.same_numbers("4882억 공급계약 해지", "계약 4,950억원"), (["4882억"], [], True))   # 둥글지 않은 숫자는 1%
+        # 12-13: 제목의 한글 천·백 — '1조5천억'을 1조로, '2천500억'을 500억으로 읽어 같은 금액을 '다름'으로 적던 것
+        self.assertEqual(r.same_numbers("포스코 1조5천억 투자", "투자금액 1조5000억원"), (["1조5천억"], ["1조5천억"], True))
+        self.assertEqual(r.same_numbers("LG화학 2천500억 매각", "매각 금액 2,500억원"), (["2천500억"], ["2천500억"], True))
+        self.assertEqual([x[:2] for x in r.numbers_in("3천억대 증설·4백억·1천2백억원·연 1천만 톤·2천억달러")], [(3000, "억"), (400, "억"), (1200, "억"), (1000, "만톤")])
+        self.assertEqual(r.same_numbers("3천억 투자", "투자 1조5000억원"), (["3천억"], [], True))
         self.assertEqual([x[2] for x in r.numbers_in("74억달러(약 9조8479억원) · 3억 유로")], ["9조8479억원"])  # 달러·유로 금액은 원화로 안 셈
         self.assertEqual(r.doc_key("https://www.federalregister.gov/documents/2026/11/05/2026-22630/circular"), "fr:2026-22630")
         self.assertEqual(r.doc_key("https://www.federalregister.gov/d/2026-22630"), "fr:2026-22630")
