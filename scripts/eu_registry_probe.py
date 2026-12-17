@@ -525,11 +525,22 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
         out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} HTTP {r.status_code} · "
             f"{round(clock() - t0, 1)}초 · {size}바이트 · 형 {str(h.get('Content-Type', '?'))[:40]} · 서버 {str(h.get('Server', '?'))[:30]} · "
             f"최종 {fin.netloc}{fin.path[:60]} · 넘겨받음 {hops}번")
-        if "html" in str(h.get("Content-Type", "")).lower():
+        ctype = str(h.get("Content-Type", "")).lower()
+        if "html" in ctype:
             out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 화면 꼴 — {html_shape(r.text or '')}")
-            if markers:
-                out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 표지 수 — "
-                    + " · ".join(f"{m[:40]}:{(r.text or '').count(m)}" for m in markers[:12]))
+        # 12-17: JSON·XML·글 응답도 표지 수를 센다(폴란드 KRS 일별 변경 목록에 감시 법인 번호가 있는지 등)
+        if markers and any(k in ctype for k in ("html", "json", "xml", "text")):
+            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 표지 수 — "
+                + " · ".join(f"{m[:40]}:{(r.text or '').count(m)}" for m in markers[:12]))
+        if "json" in ctype:
+            try:
+                body = r.json()
+            except ValueError:
+                body = None
+            if isinstance(body, (dict, list)):
+                t = tree(body, limit=4)
+                out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} JSON 꼴 — "
+                    + " · ".join(f"{k}:{v}" for k, v in list(t.items())[:30])[:1500])
     return 0
 
 
