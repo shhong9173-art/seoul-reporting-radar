@@ -166,10 +166,15 @@ class SitemapProbe(unittest.TestCase):
     def test_summary_counts_recent_and_hides_slugs(self):
         s = p.sitemap_summary(SM_URLS, "2026-12-17")
         self.assertEqual((s["kind"], s["count"], s["dated"], s["recent"], s["newest"]), ("urlset", 3, 2, 1, "2026-12-15"))
-        self.assertEqual(dict(s["prefixes"]), {"/en/news/": 2, "/de/presse/": 1})
+        self.assertEqual(dict(s["prefixes"]), {"/*/*/": 3})            # 3번 넘게 되풀이된 마디가 없다
         long_slug = (b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'
                      b'https://news.example/gildong-hong-named-head-of-korea-unit/</loc></url></urlset>')
         self.assertEqual(dict(p.sitemap_summary(long_slug, "2026-12-17")["prefixes"]), {"/*/": 1})
+        # 12-17 1회차: 짧은 'first-last' 꼴 마디(이름)가 찍혔다 — 한 번뿐인 마디는 길이와 상관없이 가린다
+        people = b"".join(b"<url><loc>https://news.example/" + x + b"/</loc></url>" for x in (b"gil-hong", b"ann-lee", b"tom-kim"))
+        press = b"".join(b"<url><loc>https://news.example/press-releases/a%d</loc></url>" % i for i in range(4))
+        xml = b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + people + press + b"</urlset>"
+        self.assertEqual(dict(p.sitemap_summary(xml, "2026-12-17")["prefixes"]), {"/*/": 3, "/press-releases/*/": 4})
         self.assertEqual(p.sitemap_summary(b"<html><body>x</body></html>", "2026-12-17"), {"kind": None, "root": "html"})
         self.assertEqual(p.sitemap_summary(b"not xml <", "2026-12-17"), {"kind": None})
 

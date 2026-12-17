@@ -336,7 +336,11 @@ HQ_SITES = [("르노그룹 미디어(영문)", "https://en.media.renaultgroup.co
             ("아우디 미디어센터", "https://www.audi-mediacenter.com/"),
             ("혼다 글로벌", "https://global.honda/"),
             ("현대차 미국 뉴스", "https://www.hyundainews.com/"),
-            ("기아 미국 미디어", "https://www.kiamedia.com/")]
+            ("기아 미국 미디어", "https://www.kiamedia.com/"),
+            ("메르세데스-벤츠 미디어", "https://media.mercedes-benz.com/"),
+            ("현대차 유럽 뉴스", "https://www.hyundai.news/"),
+            ("기아 유럽 프레스", "https://press.kia.com/"),
+            ("혼다 미국 뉴스", "https://hondanews.com/")]
 SITEMAP_MAX_BYTES = 30_000_000
 SITEMAPS_PER_SITE = 3
 CHILDREN_PER_INDEX = 3
@@ -399,14 +403,17 @@ def sitemap_summary(raw, today, window=14):
         mod = (el.findtext(f"{SM_NS}lastmod") or el.findtext("lastmod") or "").strip()[:10]
         rows.append((loc, mod if DATE_ISO.match(mod) else ""))
     dated = sorted(m for _, m in rows if m)
+    # 글 주소 꼬리(슬러그)는 제목·사람 이름을 품을 수 있어 '*'로 가린다(12-17 1회차에 'first-last' 꼴 이름 마디가 찍혔다).
+    # 구조 마디(en·press-releases·2026)는 여러 주소에 되풀이되고 슬러그는 한 번뿐이다 — 같은 자리에 3번 넘게 나온 마디만 남긴다
+    paths = [[x for x in urlparse(loc).path.split("/") if x][:2] for loc, _ in rows]
+    seen = collections.Counter((i, x) for segs in paths for i, x in enumerate(segs))
     pref = collections.Counter()
-    for loc, _ in rows:
-        # 글 주소 꼬리(슬러그)는 제목·사람 이름을 품을 수 있어 '*'로 — 짧은 구조 마디(en·news·2026)만 남긴다
-        segs = [x if len(x) <= 20 and x.count("-") < 2 else "*" for x in urlparse(loc).path.split("/") if x][:2]
+    for segs in paths:
+        segs = [x if seen[(i, x)] >= 3 else "*" for i, x in enumerate(segs)]
         pref["/" + "/".join(segs) + ("/" if segs else "")] += 1
     out = {"kind": "index" if tag == "sitemapindex" else "urlset", "count": len(rows), "dated": len(dated),
            "recent": sum(1 for m in dated if m >= cut), "newest": dated[-1] if dated else None,
-           "prefixes": pref.most_common(8)}
+           "prefixes": pref.most_common(14)}
     if tag == "sitemapindex":
         out["children"] = rows
     return out
@@ -427,10 +434,14 @@ def show_sitemap(label, url, summ, out):
         out(f"::notice title=eu-registry-probe::{label} 사이트맵 {path[:70]} 꼴 아님({summ.get('root', 'XML 아님')})")
         return
     pre = " · ".join(f"{k}({v})" for k, v in summ["prefixes"])
+    # 색인 아이 주소는 질의(?page=2)까지 — 같은 경로가 여럿인 곳(르노그룹 sitemap.xml?…)을 가른다
     out(f"::notice title=eu-registry-probe::{label} 사이트맵 {path[:70]} · {summ['kind']} {summ['count']}개 · 날짜 있는 것 {summ['dated']} · "
         f"최근 14일 {summ['recent']} · 가장 새 {summ['newest'] or '-'} · 앞부분 {pre[:600]}")
     if summ["kind"] == "index":
-        kids = " · ".join(f"{(urlparse(loc).path or '/')[:60]}({mod or '-'})" for loc, mod in summ["children"][:25])
+        def short(loc):
+            u = urlparse(loc)
+            return ((u.path or "/") + (f"?{u.query}" if u.query else ""))[:70]
+        kids = " · ".join(f"{short(loc)}({mod or '-'})" for loc, mod in summ["children"][:25])
         out(f"::notice title=eu-registry-probe::{label} 색인 아이 {len(summ['children'])}개 — {kids[:1500]}")
 
 
