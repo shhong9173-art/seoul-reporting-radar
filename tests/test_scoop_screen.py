@@ -719,6 +719,20 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.from_clue({**clue, "note": None})["numbers"], [])
         self.assertEqual(s.from_clue({**clue, "source": "DART"})["title"], "SK이노베이션 · 해외판매")
 
+    def test_spaced_table_cell_is_joined_before_query_12_18(self):
+        # 12-18 07:10 미보도 후보: '금호석유화학 · 운 송/서비스' — '운'·'송'이 한 글자라 빠지고 "금호석유화학 서비스"로 찾았다
+        clue = {"id": "3cc5591e", "team": "화학·소재", "published": "2026-11-16", "source": "DART_METRIC", "companies": ["금호석유화학"],
+                "tier": "공개 원자료 추적", "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001188",
+                "title": "금호석유화학 · 운 송/서비스 — 공식 2025→2026 동일기간·단위 숫자 6757 → 8402 (백만원)"}
+        c = s.from_clue(clue)
+        self.assertEqual(c["id"], "clue:3cc5591e")                       # 후보 id는 그대로(새 항목으로 다시 뜨지 않게)
+        self.assertIn("운송/서비스", c["title"])
+        self.assertEqual(c["terms"][0], "운송")
+        self.assertTrue(all("운송" in q for q in s.queries(c)), s.queries(c))
+        # 여러 글자 낱말 사이 한 글자(및·등)는 붙이지 않는다
+        self.assertEqual(s.SPACED_CELL.sub(lambda m: m.group(0).replace(" ", ""), "임원 및 주요주주 · 매 출 액/기 타"), "임원 및 주요주주 · 매출액/기타")
+        self.assertIn("운 송", s.from_clue({**clue, "source": "DART"})["title"])   # 다른 원천은 그대로
+
     def test_dart_list_stake_report_is_searched_by_stake_words_12_18(self):
         clue = {"id": "x1", "team": "전력·에너지", "published": "2026-12-15", "source": "DART", "companies": ["두산에너빌리티"],
                 "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261215000001", "tier": "공개 원자료 추적",

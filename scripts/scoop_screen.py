@@ -283,6 +283,9 @@ def patent_terms(text, company):
     return (head + out)[:4]
 
 
+SPACED_CELL = re.compile(r"(?<![가-힣])(?:[가-힣] )+[가-힣](?![가-힣])")
+
+
 def from_clue(x):
     companies = [canon(c) for c in x.get("companies") or [] if c]
     if not companies:
@@ -312,6 +315,10 @@ def from_clue(x):
     nums, unit = set(), ""
     # 사업보고서 수치 단서(DART_METRIC)는 숫자가 제목이 아니라 설명(note)에 있다 — 'SK이노베이션 · 해외판매'만으로 찾아 숫자 대조를 못 했다
     # (11-22: SK온 3분기 누적 해외판매 5,643,930→5,090,699백만원이 제목에 없어 '같은 수치 선행' 판정이 불가능). 설명의 첫 숫자 쌍을 제목에 붙인다.
+    if x.get("source") == "DART_METRIC":
+        # 사업보고서 표 칸의 글자 띄우기('운 송/서비스')는 붙인다 — '운'·'송'이 한 글자라 질의에서 빠지고 '서비스'만 남아
+        # "금호석유화학 서비스"로 찾았다(12-18 미보도 후보). official_event_triage.unspace_cell처럼 앞뒤가 한글이 아닌 한 글자 띄우기만
+        title = SPACED_CELL.sub(lambda m: m.group(0).replace(" ", ""), title)
     if x.get("source") == "DART_METRIC" and "숫자" not in title:
         pair = re.search(r"수치\s*(-?[\d,]+)\s*→\s*(-?[\d,]+)\s*\(([^)]*)\)", str(x.get("note") or ""))
         if pair:
