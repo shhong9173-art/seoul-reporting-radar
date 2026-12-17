@@ -9,6 +9,8 @@ on:
     paths:
       - 'scripts/eu_registry_probe.py'
       - 'tests/test_eu_registry_probe.py'
+      - 'scripts/robots_rfc.py'
+      - 'tests/test_robots_rfc.py'
       - '.github/workflows/eu-registry-probe.yml'
   workflow_dispatch:
     inputs:
@@ -39,6 +41,7 @@ jobs:
         run: |
           pip install -q requests
           python -m unittest discover -s tests -p 'test_eu_registry_probe.py' -v
+          python -m unittest discover -s tests -p 'test_robots_rfc.py' -v
       # 12-17: push(탐침 코드 머지)에서는 시험만 — 그날 탐침을 고칠 때마다 등기 전체 탐침이 돌아 경영진 감시와 겹쳐 슬로바키아 RPO가
       # HTTP 429(호출 제한)를 줬다. 등기·뉴스룸 탐침은 손으로 부를 때(workflow_dispatch)만
       - name: Probe CZ/SK/PL/HU registers and HQ newsroom feeds (status, size, shape, counts only)
