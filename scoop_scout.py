@@ -619,6 +619,19 @@ def won_amount(blob):
     if v>=10000:return f"{v/1e4:,.0f}만원"
     return f"{v:,}원"
 
+def large_amount(numbers):
+    """1000억원 이상 금액이 있나. 12-13: '2조원'·'1.2조원'(won_amount가 만드는 꼴)을 숫자 2·1.2로 읽어 1000에 못 미친다고 봤다 —
+    1조원 넘는 계약이 '큰 금액 아님'이 되어 통상 계약으로 걸러질 수 있었다. 조원은 억으로 바꿔 센다."""
+    for n in numbers or []:
+        for m in re.finditer(r"(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(조|억)\s*원",str(n)):
+            try:
+                v=float(m.group(1).replace(",",""))
+            except ValueError:
+                continue
+            if (v*10000 if m.group(2)=="조" else v)>=1000:
+                return True
+    return False
+
 def won_amount_value(blob):
     """Return an explicitly stated amount in won as an integer, or None."""
     m=re.search(
@@ -1588,7 +1601,7 @@ def main():
             record_drop_example(drop_examples,"contract_details_unavailable",x,"OpenDART 본문 추출 실패로 계약 구체성 검증 불가")
             continue
         if kind=="계약·수주":
-            large=any(re.search(r"(조원|억원)",str(n)) and float(re.sub(r"[^0-9.]","",str(n).replace(",","")) or 0)>=1000 for n in numbers)
+            large=large_amount(numbers)
             unusual=any(k in joined for k in ("첫","최초","북미","미국","유럽","중동","사우디","호주","대규모","장기","독점","신규 고객","신규 고객사","신규 시장","프로젝트"))
             detailed=any(k in joined for k in ("GWh","MWh","MW","GW","kV","km","톤","만대","물량","생산능력","연간 공급","공급 기간","납기"))
             party=near_fact(x.get("summary",""),"계약상대방")
