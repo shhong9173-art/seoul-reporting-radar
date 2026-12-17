@@ -1,52 +1,52 @@
 {
-  "generatedAt": "2026-12-17T09:11:55+09:00",
+  "generatedAt": "2026-12-17T09:31:34+09:00",
   "status": "incomplete_queries_or_provider_errors",
   "expectedQueries": 22,
   "attemptedQueries": 22,
-  "errorQueries": 22,
-  "validEmptyQueries": 0,
+  "errorQueries": 9,
+  "validEmptyQueries": 1,
   "invalidPublishedDatesSkipped": 0,
   "futurePublishedDatesSkipped": 0,
   "dateIncompleteQueries": 0,
   "exclusiveQueriesAttempted": 5,
-  "exclusiveQueriesFailedOrPartial": 5,
-  "exclusiveQueriesWithRecentRows": 0,
-  "exclusiveQueryRecentRowsBeforeDedupe": 0,
+  "exclusiveQueriesFailedOrPartial": 3,
+  "exclusiveQueriesWithRecentRows": 2,
+  "exclusiveQueryRecentRowsBeforeDedupe": 29,
   "slowestQueries": [
     {
-      "category": "단독",
-      "globalFeed": false,
-      "status": "transport_or_xml_error",
-      "durationMs": 9860
+      "category": "글로벌",
+      "globalFeed": true,
+      "status": "checked_recent_rows",
+      "durationMs": 681
     },
     {
-      "category": "단독",
+      "category": "글로벌",
+      "globalFeed": true,
+      "status": "checked_recent_rows",
+      "durationMs": 572
+    },
+    {
+      "category": "부품",
       "globalFeed": false,
       "status": "transport_or_xml_error",
-      "durationMs": 9623
+      "durationMs": 523
     },
     {
       "category": "글로벌",
       "globalFeed": true,
       "status": "transport_or_xml_error",
-      "durationMs": 9490
+      "durationMs": 506
     },
     {
       "category": "글로벌",
       "globalFeed": true,
-      "status": "transport_or_xml_error",
-      "durationMs": 9243
-    },
-    {
-      "category": "단독",
-      "globalFeed": false,
-      "status": "transport_or_xml_error",
-      "durationMs": 9177
+      "status": "checked_recent_rows",
+      "durationMs": 503
     }
   ],
-  "recentArticleItemsAfterDedupe": 0,
+  "recentArticleItemsAfterDedupe": 173,
   "minimumPublicationItems": 10,
-  "newsDatasetApprovedForPublish": false,
+  "newsDatasetApprovedForPublish": true,
   "allProvidersResponded": false,
   "unknownOfficialNewsCoverage": true,
   "zeroFetchedMeansZeroPublishedStories": false,
@@ -58,16 +58,18 @@
       "status": "transport_or_xml_error",
       "recentRows": 0,
       "errorType": "HTTPError_429",
-      "durationMs": 455,
+      "durationMs": 416,
       "exclusiveQuery": false
     },
     {
       "category": "배터리",
       "globalFeed": false,
-      "status": "transport_or_xml_error",
-      "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 5164,
+      "status": "checked_recent_rows",
+      "recentRows": 86,
+      "errorType": null,
+      "durationMs": 497,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
       "exclusiveQuery": false
     },
     {
@@ -75,8 +77,8 @@
       "globalFeed": false,
       "status": "transport_or_xml_error",
       "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 7250,
+      "errorType": "HTTPError_429",
+      "durationMs": 523,
       "exclusiveQuery": false
     },
     {
@@ -84,53 +86,63 @@
       "globalFeed": false,
       "status": "transport_or_xml_error",
       "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 7024,
-      "exclusiveQuery": false
-    },
-    {
-      "category": "중국차",
-      "globalFeed": false,
-      "status": "transport_or_xml_error",
-      "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 7260,
-      "exclusiveQuery": false
-    },
-    {
-      "category": "수주·투자",
-      "globalFeed": false,
-      "status": "transport_or_xml_error",
-      "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 5665,
+      "errorType": "HTTPError_429",
+      "durationMs": 265,
       "exclusiveQuery": false
     },
     {
       "category": "노조·생산",
       "globalFeed": false,
-      "status": "transport_or_xml_error",
+      "status": "checked_no_recent_rows",
       "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 6835,
+      "errorType": null,
+      "durationMs": 371,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
+      "exclusiveQuery": false
+    },
+    {
+      "category": "중국차",
+      "globalFeed": false,
+      "status": "checked_recent_rows",
+      "recentRows": 52,
+      "errorType": null,
+      "durationMs": 463,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
+      "exclusiveQuery": false
+    },
+    {
+      "category": "수주·투자",
+      "globalFeed": false,
+      "status": "checked_recent_rows",
+      "recentRows": 5,
+      "errorType": null,
+      "durationMs": 495,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
       "exclusiveQuery": false
     },
     {
       "category": "단독",
       "globalFeed": false,
-      "status": "transport_or_xml_error",
-      "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 5081,
+      "status": "checked_recent_rows",
+      "recentRows": 13,
+      "errorType": null,
+      "durationMs": 416,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
       "exclusiveQuery": true
     },
     {
       "category": "리콜·안전",
       "globalFeed": false,
-      "status": "transport_or_xml_error",
-      "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 7081,
+      "status": "checked_recent_rows",
+      "recentRows": 5,
+      "errorType": null,
+      "durationMs": 492,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
       "exclusiveQuery": false
     },
     {
@@ -138,8 +150,8 @@
       "globalFeed": false,
       "status": "transport_or_xml_error",
       "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 9623,
+      "errorType": "HTTPError_429",
+      "durationMs": 493,
       "exclusiveQuery": true
     },
     {
@@ -147,8 +159,8 @@
       "globalFeed": false,
       "status": "transport_or_xml_error",
       "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 7427,
+      "errorType": "HTTPError_429",
+      "durationMs": 407,
       "exclusiveQuery": true
     },
     {
@@ -156,8 +168,8 @@
       "globalFeed": false,
       "status": "transport_or_xml_error",
       "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 9860,
+      "errorType": "HTTPError_429",
+      "durationMs": 401,
       "exclusiveQuery": true
     },
     {
@@ -165,26 +177,19 @@
       "globalFeed": false,
       "status": "transport_or_xml_error",
       "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 6990,
-      "exclusiveQuery": false
-    },
-    {
-      "category": "글로벌",
-      "globalFeed": true,
-      "status": "transport_or_xml_error",
-      "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 5395,
+      "errorType": "HTTPError_429",
+      "durationMs": 224,
       "exclusiveQuery": false
     },
     {
       "category": "단독",
       "globalFeed": false,
-      "status": "transport_or_xml_error",
-      "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 9177,
+      "status": "checked_recent_rows",
+      "recentRows": 16,
+      "errorType": null,
+      "durationMs": 416,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
       "exclusiveQuery": true
     },
     {
@@ -192,8 +197,30 @@
       "globalFeed": true,
       "status": "transport_or_xml_error",
       "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 7995,
+      "errorType": "HTTPError_429",
+      "durationMs": 331,
+      "exclusiveQuery": false
+    },
+    {
+      "category": "글로벌",
+      "globalFeed": true,
+      "status": "checked_recent_rows",
+      "recentRows": 68,
+      "errorType": null,
+      "durationMs": 572,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
+      "exclusiveQuery": false
+    },
+    {
+      "category": "글로벌",
+      "globalFeed": true,
+      "status": "checked_recent_rows",
+      "recentRows": 29,
+      "errorType": null,
+      "durationMs": 391,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
       "exclusiveQuery": false
     },
     {
@@ -201,53 +228,52 @@
       "globalFeed": true,
       "status": "transport_or_xml_error",
       "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 7425,
+      "errorType": "HTTPError_429",
+      "durationMs": 506,
       "exclusiveQuery": false
     },
     {
       "category": "글로벌",
       "globalFeed": true,
-      "status": "transport_or_xml_error",
-      "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 7195,
+      "status": "checked_recent_rows",
+      "recentRows": 39,
+      "errorType": null,
+      "durationMs": 461,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
       "exclusiveQuery": false
     },
     {
       "category": "글로벌",
       "globalFeed": true,
-      "status": "transport_or_xml_error",
-      "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 7176,
+      "status": "checked_recent_rows",
+      "recentRows": 20,
+      "errorType": null,
+      "durationMs": 481,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
       "exclusiveQuery": false
     },
     {
       "category": "글로벌",
       "globalFeed": true,
-      "status": "transport_or_xml_error",
-      "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 6398,
+      "status": "checked_recent_rows",
+      "recentRows": 54,
+      "errorType": null,
+      "durationMs": 503,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
       "exclusiveQuery": false
     },
     {
       "category": "글로벌",
       "globalFeed": true,
-      "status": "transport_or_xml_error",
-      "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 9243,
-      "exclusiveQuery": false
-    },
-    {
-      "category": "글로벌",
-      "globalFeed": true,
-      "status": "transport_or_xml_error",
-      "recentRows": 0,
-      "errorType": "HTTPError_503",
-      "durationMs": 9490,
+      "status": "checked_recent_rows",
+      "recentRows": 60,
+      "errorType": null,
+      "durationMs": 681,
+      "invalidPubDateRows": 0,
+      "futurePubDateRows": 0,
       "exclusiveQuery": false
     }
   ]
