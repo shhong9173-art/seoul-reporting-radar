@@ -1237,6 +1237,36 @@ class OwnNewsroomLead(unittest.TestCase):
         self.assertEqual((e2["rule"], e2["text"]), (w.FEED_RULE, e["text"]))
 
 
+class BlankPageLater(unittest.TestCase):
+    """12-17 16:45: Sun Metals 경영진 화면이 한 번 거의 빈 채('줄 2')로 왔다(앞 6번은 줄 105) — 늘 읽히던 화면이면 끝에 한 번 더 본다."""
+    def test_blank_page_is_looked_at_again_at_the_end(self):
+        base = fake({PAGE["url"]: R(200, CARDS), "https://ex.example.com/robots.txt": R(404, "")})
+        first = w.run([PAGE], now=NOW - dt.timedelta(days=1), get=base, sleep=nosleep)
+        self.assertTrue(first["pages"][0].get("people"))
+        state, waits = {"n": 0}, []
+
+        def flaky(url, params=None, headers=None, timeout=None, allow_redirects=True):
+            if url == PAGE["url"]:
+                state["n"] += 1
+                return R(200, page("") if state["n"] == 1 else CARDS, url=url)
+            return base(url, params=params, headers=headers, timeout=timeout, allow_redirects=allow_redirects)
+        doc = w.run([PAGE], now=NOW, previous=first, get=flaky, sleep=waits.append)
+        rec = doc["pages"][0]
+        self.assertEqual((rec["status"], rec.get("laterRetry"), state["n"], len(doc["pages"])), ("ok", True, 2, 1))
+        self.assertIn(w.REGISTRY_LATER_WAIT, waits)
+        self.assertIn("끝에 다시 물어 읽음", w.page_line(rec))
+        # 끝에도 빈 화면이면 '다시 봐도 같음'을 붙여 일부로 남긴다
+        def blank(url, params=None, headers=None, timeout=None, allow_redirects=True):
+            return R(200, page(""), url=url) if url == PAGE["url"] else base(url, params=params, headers=headers, timeout=timeout,
+                                                                             allow_redirects=allow_redirects)
+        doc2 = w.run([PAGE], now=NOW, previous=first, get=blank, sleep=nosleep)
+        self.assertIn("끝에 30초 뒤 다시 봐도 같음", doc2["pages"][0]["note"])
+        # 처음 보는(이름을 읽은 적 없는) 페이지는 다시 보지 않는다
+        calls = []
+        w.run([PAGE], now=NOW, get=fake({PAGE["url"]: R(200, page("")), "https://ex.example.com/robots.txt": R(404, "")}, calls), sleep=nosleep)
+        self.assertEqual(calls.count(PAGE["url"]), 1)
+
+
 class PageList(unittest.TestCase):
     BEATS = {"현대차", "기아", "현대모비스", "현대위아", "HL만도", "한국타이어", "넥센타이어", "금호타이어", "포스코홀딩스", "포스코", "현대제철",
              "KG스틸", "세아제강", "동국제강", "고려아연", "영풍", "HD현대일렉트릭", "LS일렉트릭", "대한전선", "LS전선", "LS MnM", "㈜LS",

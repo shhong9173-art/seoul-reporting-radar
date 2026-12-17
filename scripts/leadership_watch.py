@@ -730,6 +730,7 @@ REGISTRY_RETRY_PAUSE = 10.0
 # 못 읽은 법인은 다른 페이지를 다 본 뒤 REGISTRY_LATER_WAIT초 쉬고 한 번 더(많아야 REGISTRY_LATER_MAX곳). 호출 제한(429)·거절은 다시 묻지 않고,
 # 시간 초과도 다시 묻지 않는다(한 번에 60초 — 등기가 종일 멈춘 날 작업 시간 10분을 넘긴다). 곧바로 끝나는 5xx·연결 끊김만
 REGISTRY_LATER_WAIT = 30.0
+BLANK_LINES = 10                 # 12-17: 이보다 글 줄이 적으면 '거의 빈 화면'(끝에 한 번 더 — 늘 읽히던 페이지만)
 REGISTRY_LATER_MAX = 6
 REGISTRY_TRANSIENT = re.compile(r"HTTP 5\d\d|ConnectionError|SSLError|RemoteDisconnected|ChunkedEncodingError")
 # 한 실행에서 다시 묻는 횟수 상한 — 등기 전체가 멈춘 날 법인 11곳마다 기다리면 작업 시간 10분(평소 3~6분)을 넘는다
@@ -1455,7 +1456,10 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             res = page_watch.fetch(p["url"], get=get)
             sleep(PAUSE)
             if res["status"] != "ok":
-                keep_old(status="failed", error=res["error"])
+                if not again and len(later) < REGISTRY_LATER_MAX and REGISTRY_TRANSIENT.search(str(res.get("error") or "")):
+                    later.append(p["id"])
+                    queue.append({**p, "_again": True})
+                keep_old(status="failed", error=res["error"] + (f"(끝에 {REGISTRY_LATER_WAIT:.0f}초 뒤 다시 물어도 실패)" if again else ""))
                 continue
             if not same_page(p["url"], res["final"]):
                 keep_old(status="partial", note="다른 주소로 넘어감 — 페이지 없어짐·이전 의심, 비교 안 함", finalUrl=res["final"])
@@ -1464,10 +1468,19 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             people, terms, dated, diag = entries(res["html"], stop, detail=True)
             ended = {}
         rec.update(found=len(people), top=sum(1 for t in people.values() if is_top(t)), diag=diag, fp=fingerprint(people))
+        # 12-17: 늘 읽히던 화면이 한 번 거의 빈 채(글 줄 BLANK_LINES 미만)로 왔다(16:45 Sun Metals 경영진 '줄 2' — 앞 6번은 줄 105) —
+        # 일시 장애·확인 화면일 수 있어 끝에 한 번 더 본다(등기 일시 오류와 같은 줄, 많아야 REGISTRY_LATER_MAX곳)
+        if (not people and not reg and not again and old.get("people") and len(later) < REGISTRY_LATER_MAX
+                and int((diag or {}).get("lines") or 0) < BLANK_LINES):
+            later.append(p["id"])
+            queue.append({**p, "_again": True})
         if not people:
-            keep_old(status="partial", note="등기 구성원 0 — 응답 꼴이 바뀌었을 수 있음(미확인)" if reg else
-                     "이름·직함 0 — 화면이 나중에 불러오는 꼴이거나 꼴이 바뀜(미확인)")
+            keep_old(status="partial", note=("등기 구성원 0 — 응답 꼴이 바뀌었을 수 있음(미확인)" if reg else
+                                             "이름·직함 0 — 화면이 나중에 불러오는 꼴이거나 꼴이 바뀜(미확인)")
+                     + (f"(끝에 {REGISTRY_LATER_WAIT:.0f}초 뒤 다시 봐도 같음)" if again else ""))
             continue
+        if again and not reg:
+            rec["laterRetry"] = True                 # 끝에 다시 봐서 읽음
         if old.get("people") and old.get("parser") == PARSER:
             added, removed, changed = diff(old["people"], people)
             why = suspicious(old["people"], people, added, removed, changed)
