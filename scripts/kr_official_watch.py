@@ -150,6 +150,11 @@ def list_parts(s):
     return out
 
 
+def plain_key(k):
+    """비교 키에서 괄호 설명((석유함량 70%미만) 등)을 뺀 품목 이름."""
+    return re.sub(r"[(（][^)）]*[)）]", "", k)
+
+
 def more_kinds(s):
     m = MORE_KINDS.search(s or "")
     return int(m.group(1)) if m else 0
@@ -174,9 +179,14 @@ def field_change(label, old, new):
         # 업종 '외 13 종'→'외 14 종': 적힌 업종은 같고 개수만 바뀜
         return (f"{label} 수 {more_kinds(old) + len(o)}→{more_kinds(new) + len(n)}종"
                 "(앞에 적힌 업종은 같음, 늘거나 준 업종 이름은 원문 확인)"), "B"
-    added = [p for p, k in np_ if k not in o]
-    removed = [p for p, k in op if k not in n]
-    detail = " · ".join(x for x in (f"추가 {', '.join(added)}" if added else "", f"빠짐 {', '.join(removed)}" if removed else "") if x)
+    # 괄호 설명만 붙거나 바뀐 품목은 새 품목이 아니다(12-12 운영: LG화학 당진 '방향족 탄화수소 석유화학 중간제품'→
+    # '… 중간제품(석유함량 70%미만)'이 주생산품 '새 품목'으로 A가 됐다) — 괄호를 뺀 이름이 같으면 따로 적고 B
+    ob, nb = {plain_key(k) for k in o}, {plain_key(k) for k in n}
+    requal = [p for p, k in np_ if k not in o and plain_key(k) in ob]
+    added = [p for p, k in np_ if k not in o and plain_key(k) not in ob]
+    removed = [p for p, k in op if k not in n and plain_key(k) not in nb]
+    detail = " · ".join(x for x in (f"추가 {', '.join(added)}" if added else "", f"빠짐 {', '.join(removed)}" if removed else "",
+                                    f"괄호 설명만 바뀜 {', '.join(requal)}" if requal else "") if x)
     tier = "A" if label == "주생산품" and added else "B"
     return f"{label} '{old or '-'}'→'{new or '-'}'" + (f" ({detail})" if detail else ""), tier
 
