@@ -141,6 +141,19 @@ class Partners(unittest.TestCase):
         w.classify(deal)
         self.assertNotIn("routine", deal)                                     # 두 회사 사이 주문 문장은 접지 않는다
 
+    def test_regional_bank_key_employers_list_is_routine_12_12(self):
+        # 12-12 partner_filings 실제 화면: 지역 은행 8-K의 지역 소개(발췌 그대로)
+        bank = {"phrases": ["Hyundai Motor"], "form": "8-K", "filer": "ServisFirst Bancshares, Inc.  (SFBS)", "snippet": (
+            "…ille, Boeing, and Toyota Motor Manufacturing ▪ Montgomery, Alabama – Key Industries : U.S. and state government, U.S. Air Force , "
+            "automotive manufacturing, medical technology and education – Key Employers : Maxwell Gunter Air Force Base, State of Alabama, "
+            "Baptist Health Systems, Hyundai Motor Manufacturing, Auburn University, SiO2 Medical Products, GE Aerospace, and MOBIS Alabama Our Regions: Cent…")}
+        w.classify(bank)
+        self.assertIn("나열", bank.get("routine", ""))
+        hire = {"phrases": ["Hyundai Motor"], "form": "8-K", "filer": "X", "snippet": (
+            "Hyundai Motor Group Metaplant America will become one of the largest employers in Georgia under the supply agreement signed today.")}
+        w.classify(hire)
+        self.assertNotIn("routine", hire)   # 쉼표 나열이 아닌 문장의 'employers'는 그대로
+
     def test_legacy_asx_shape_and_failures_are_recorded(self):
         legacy = {"data": [{"document_release_date": "2026-10-25T10:00:00+1100", "header": "Binding offtake with Kia", "url": "https://www.asx.com.au/asxpdf/x.pdf",
                             "market_sensitive": True}]}
