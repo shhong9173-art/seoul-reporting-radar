@@ -321,6 +321,13 @@ class Complaints(unittest.TestCase):
         self.assertEqual(cm.short("doesn\u00e2\u0080\u0099t   work"), "doesn\u2019t work")
         self.assertLessEqual(len(cm.short("word " * 200)), 222)
 
+    def test_text_excerpt_drops_complaint_form_prompts(self):
+        raw = ("What component or system failed or malfunctioned, and is it available for inspection upon request? "
+               "Unable to determine cause, Yes it's available at body shop How was your safety or the safety of others "
+               "put at risk? Yes, the car lost power")
+        self.assertEqual(cm.short(raw), "Unable to determine cause, Yes it's available at body shop · Yes, the car lost power")
+        self.assertEqual(cm.short("Power sliding door closed on my hand."), "Power sliding door closed on my hand.")
+
     def test_file_spans_cover_the_baseline(self):
         self.assertEqual(cm.spans(NOW), ["2025-2026", "2026-2027"])
         self.assertEqual(cm.spans(dt.datetime(2027, 2, 1, tzinfo=KST)), ["2025-2026", "2026-2027", "2027-2028"])
