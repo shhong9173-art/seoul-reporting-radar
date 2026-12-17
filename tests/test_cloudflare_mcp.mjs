@@ -1738,6 +1738,23 @@ test('radar_today: scoop candidates count as new only when first screened inside
   assert.match(s.text, /상변태 기반 판재 냉각/);  // 후보 목록에는 남는다
 });
 
+test('radar_today(12-12): 즉시 알림 검토가 이미 기사 있어 뺀 단서는 자동 대조가 미보도 후보여도 진짜 미보도 후보 뒤로, 줄 끝에 나중 확인이라고 적는다', async () => {
+  const opts = PRIVATE();
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  const doc = { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: [
+    { id: 'clue:skip', kind: '단서', company: '한화솔루션', title: '한화솔루션 · 영업양수결정(자율공시)', verdict: '미보도 후보', published: day, firstSeen: iso(2) },
+    { id: 'clue:keep', kind: '단서', company: '한화솔루션', title: '한화솔루션 · 타인에대한담보제공결정', verdict: '미보도 후보', published: day, firstSeen: iso(3) }] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {});
+  const ymd = day.replace(/-/g, '');
+  await call('package_save', { name: `alert-${ymd}`, state: '미발제·확인 필요', title: '단독 후보 즉시 알림', body: '[단독 후보 알림 12:46] 1건\n제외 id: clue:skip\n보낸 id: x:1' }, opts);
+  const a = (await call('radar_today', {}, opts)).text.split('[A · ')[1].split('[B · ')[0];
+  assert.ok(a.indexOf('타인에대한담보제공결정') < a.indexOf('영업양수결정'), a);
+  assert.match(a, new RegExp(`id clue:skip 〔알림 검토 ${day.slice(5)}: 이미 기사 있어 안 보냄 — 자동 대조 '미보도 후보'보다 나중에 기사 확인, 미보도로 보지 않음〕`));
+  assert.doesNotMatch(a, /id clue:keep 〔알림 검토/);
+});
+
 test('단독 데스크: 자회사·지주가 같은 날 같은 내용으로 따로 낸 공시(11-27 OCI·OCI홀딩스 과산화수소 계약금액 변경)는 한 줄로 접는다', async () => {
   const env = PRIVATE().env;
   const now = Date.now();
