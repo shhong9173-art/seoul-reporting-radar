@@ -7106,7 +7106,9 @@ test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 �
     { id: '9002', beat: '고려아연', related: false, company: 'Korea Zinc Co., Ltd.', date: day(4), type: 'Special', items: 5, against: 2, soft: 0, ahead: true, tier: 'A', contrary, firstSeen: now, readAt: now, sig: '5:2:0' },
     { id: '7001', beat: '효성중공업', related: true, company: 'Hyosung Heavy Industries Corp.', date: day(-6), type: 'Annual', items: 1, against: 0, soft: 1, ahead: false, tier: 'B',
       contrary: [{ no: '1', text: 'Elect Outside Director', proponent: 'Management', mgmt: 'For', vote: 'Abstain', why: '' }], firstSeen: now, readAt: now, sig: '1:0:1' },
-    { id: '8001', beat: '현대차', related: false, company: 'Hyundai Motor Co.', date: day(-250), type: 'Annual', items: 9, against: 0, soft: 0, ahead: false, tier: 'C', contrary: [], firstSeen: now, readAt: now, sig: '9:0:0' },
+    // 12-13: kr_signals의 120일 창은 시험 시계(NOW, 2026-10-26) 기준인데 day()는 실제 오늘 기준이라, 2027-03 초부터 day(-250)이 창 안에 들어와
+    // 이 시험이 깨진다(날짜를 85일 앞당겨 돌려 확인) — '창 밖' 주총은 시험 시계 기준 250일 전으로
+    { id: '8001', beat: '현대차', related: false, company: 'Hyundai Motor Co.', date: new Date(NOW.getTime() + 9 * 3600000 - 250 * 86400000).toISOString().slice(0, 10), type: 'Annual', items: 9, against: 0, soft: 0, ahead: false, tier: 'C', contrary: [], firstSeen: now, readAt: now, sig: '9:0:0' },
     { id: '6001', beat: '영풍', related: false, company: 'Young Poong Corp.', date: day(9), type: 'Special', items: 0, against: 0, soft: 0, ahead: true, tier: 'C', contrary: [], firstSeen: now, readAt: now, sig: '0:0:0' }];
   const events = [
     { id: 'nbim:9002:5:2:0', tier: 'A', kind: 'NBIM 의결권', company: '고려아연', related: false, date: day(4), ahead: true, detectedAt: now, url: 'https://www.nbim.no/en/responsible-investment/voting/our-voting-records/',
