@@ -1,6 +1,6 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-17T07:41:25+09:00",
+ "generatedAt": "2026-12-17T22:55:21+09:00",
  "windowStart": "2026-11-17",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
@@ -115,7 +115,7 @@
    "company": "KG모빌리티",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 7,
+   "rowsReturned": 6,
    "rowsInWindow": 0
   },
   {
@@ -796,7 +796,7 @@
    "sharesChange": 0.0,
    "ratio": 45.37,
    "ratioChange": 0.0,
-   "reason": "- 교환사채 일부 조기상환에 따른 주요계약 변경",
+   "reason": "교환사채 일부 조기상환에 따른 주요계약 변경",
    "tags": [
     "[사유: 교환사채·계약]"
    ],
@@ -815,7 +815,7 @@
    "sharesChange": 0.0,
    "ratio": 33.11,
    "ratioChange": 0.0,
-   "reason": "특별관계자 보유주식수 변동 특별관계자 보유주식에 관한 계약 변경",
+   "reason": "특별관계자 보유주식수 변동 · 특별관계자 보유주식에 관한 계약 변경",
    "tags": [
     "[사유: 특별관계자·계약]"
    ],
@@ -910,7 +910,7 @@
    "sharesChange": 9707.0,
    "ratio": 17.76,
    "ratioChange": 0.04,
-   "reason": "- 보유주식 수 변동 - 보유주식 등에 관한 계약의 변경",
+   "reason": "보유주식 수 변동 · 보유주식 등에 관한 계약의 변경",
    "tags": [
     "[사유: 계약]"
    ],
@@ -929,10 +929,10 @@
    "sharesChange": 83652.0,
    "ratio": 47.18,
    "ratioChange": 1.07,
-   "reason": "장내매수 및 자기주식 소각으로 인한 지분율 변동 특수관계인 장내매도",
+   "reason": "장내매수 및 자기주식 소각으로 인한 지분율 변동 · 특수관계인 장내매도",
    "tags": [
     "[지분율 +1.07%p]",
-    "[사유: 특수관계]"
+    "[사유: 자사주 소각·특수관계]"
    ],
    "routine": false,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261201000066"
@@ -969,7 +969,9 @@
    "ratio": 30.86,
    "ratioChange": 0.19,
    "reason": "특별관계 해소",
-   "tags": [],
+   "tags": [
+    "[사유: 특별관계]"
+   ],
    "routine": false,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130001504"
   },
@@ -1038,7 +1040,7 @@
    "sharesChange": 9550.0,
    "ratio": 45.37,
    "ratioChange": 0.01,
-   "reason": "-특별관계자의 장내 주식 취득으로 인한 보유주식 수 변동",
+   "reason": "특별관계자의 장내 주식 취득으로 인한 보유주식 수 변동",
    "tags": [
     "[사유: 특별관계자]"
    ],
