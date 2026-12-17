@@ -6,6 +6,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 from scripts.auto_news_feed_health import build as build_feed_health, persist as persist_feed_health
 from scripts.rss_concurrent import collect_feeds
+from scripts.news_rss_provider import feed_url, item_link, item_source, provider_throttled, throttle_counts
 from scripts.news_headline_identity import normalize_title, obvious_sports_homonym
 
 KST=ZoneInfo('Asia/Seoul'); OUT=Path('data.js'); JSON_OUT=Path('data.json')
@@ -98,16 +99,15 @@ def failure_summary(checks,items,threshold=10):
     return (f"국내 뉴스 수집 {items}건(문턱 {threshold}) — 검색 {len(checks)}개 중 실패 {len(bad)}"
             f"{f'({detail})' if detail else ''} · 최근 기사 없음 {empty}")
 
-def parse_feed(category,query,global_feed=False,source_hint=''):
+def parse_feed(category,query,global_feed=False,source_hint='',provider='google'):
     start=time.monotonic()
-    lang,gl=('en-US','US') if global_feed else ('ko','KR')
-    u='https://news.google.com/rss/search?q='+urllib.parse.quote(query)+'&hl='+lang+'&gl='+gl+'&ceid='+gl+':'+('en' if global_feed else 'ko')
+    u=feed_url(provider,query,global_feed)
     try:
         root=ET.fromstring(get(u))
         if root.tag!="rss" or root.find("channel") is None:
             raise ValueError("rss_channel_missing")
     except Exception as exc:
-        FEED_CHECKS.append({"category":category,"globalFeed":bool(global_feed),
+        FEED_CHECKS.append({"category":category,"globalFeed":bool(global_feed),"provider":provider,
             "status":"malformed_rss" if isinstance(exc,(ET.ParseError,ValueError))
                  else "transport_or_xml_error",
             "recentRows":0,"errorType":error_label(exc),
@@ -118,8 +118,8 @@ def parse_feed(category,query,global_feed=False,source_hint=''):
     cutoff=now-timedelta(hours=72);out=[]
     bad_dates=0;future_dates=0;valid_dates=0
     for item in root.findall('./channel/item'):
-        title=(item.findtext('title') or '').strip();link=(item.findtext('link') or '').strip();pub=(item.findtext('pubDate') or '').strip();desc=clean(item.findtext('description') or '')
-        src=item.find('source');source=(src.text or '').strip() if src is not None else source_hint
+        title=(item.findtext('title') or '').strip();link=item_link(provider,item.findtext('link'));pub=(item.findtext('pubDate') or '').strip();desc=clean(item.findtext('description') or '')
+        source=item_source(item,provider) or source_hint
         if not title or not link:continue
         if not global_feed and obvious_sports_homonym(title,desc):continue
         # Dedicated scoop feed must stay in the automotive beat. Google News can
@@ -150,7 +150,7 @@ def parse_feed(category,query,global_feed=False,source_hint=''):
     status=("checked_partial_dates" if bad_dates and valid_dates else
             "malformed_rss" if bad_dates else
             "checked_recent_rows" if out else "checked_no_recent_rows")
-    FEED_CHECKS.append({"category":category,"globalFeed":bool(global_feed),
+    FEED_CHECKS.append({"category":category,"globalFeed":bool(global_feed),"provider":provider,
         "status":status,
         "recentRows":min(100,len(out)),
         "errorType":"InvalidPublishedDate" if bad_dates else None,
@@ -225,12 +225,29 @@ def record_unexpected_feed_failure(category,global_feed,error_type):
 
 raw,global_items=collect_feeds(FEEDS,GLOBAL_FEEDS,parse_feed,
        on_error=record_unexpected_feed_failure,workers=3)
+GOOGLE_THROTTLED=None
+if not raw and not global_items and provider_throttled(FEED_CHECKS,len(FEEDS)+len(GLOBAL_FEEDS)):
+    # 구글 뉴스가 이 실행 장비의 검색을 모두 503/429로 막았다(12-03~12-11 실패 9건 모두 이 꼴) — 빙 뉴스로 한 번 다시 묻는다.
+    GOOGLE_THROTTLED=throttle_counts(FEED_CHECKS)
+    print(f"::warning title=news-collect-google-blocked::구글 뉴스 검색 {len(FEED_CHECKS)}개 모두 차단"
+          f"({', '.join(f'{k.replace(chr(95),chr(32))} ×{v}' for k,v in GOOGLE_THROTTLED.items())}) — 빙 뉴스로 다시 수집")
+    FEED_CHECKS.clear()
+    def parse_bing(category,query,global_feed=False,source_hint=''):
+        return parse_feed(category,query,global_feed,source_hint,provider='bing')
+    def record_bing_failure(category,global_feed,error_type):
+        FEED_CHECKS.append({'category':category,'globalFeed':bool(global_feed),'provider':'bing',
+           'status':'transport_or_xml_error','recentRows':0,'errorType':error_type})
+    raw,global_items=collect_feeds(FEEDS,GLOBAL_FEEDS,parse_bing,on_error=record_bing_failure,workers=2)
 global_items=dedupe(global_items)[:30]
 items=enrich(dedupe(raw)+global_items);items.sort(key=lambda x:(x.get('global',False),x['priority']!='must',-x['score'],x['published']));items=items[:220]
 # Always write source diagnostics before the existing fail-closed publication gate.
 # Do not silently convert a failed RSS request into "no news".
 health=build_feed_health(FEED_CHECKS,expected=len(FEEDS)+len(GLOBAL_FEEDS),
     news_items=len(items),now=datetime.now(KST),threshold=10)
+if GOOGLE_THROTTLED is not None:
+    health["fallbackProvider"]="bing"
+    health["googleBlockedQueries"]=GOOGLE_THROTTLED
+    health["fallbackNote"]="구글 뉴스 검색이 모두 503/429로 막혀 이번 실행은 빙 뉴스 RSS로 수집했다(매체·순서가 구글과 다를 수 있다)."
 persist_feed_health(health,Path("digests/auto_news_feed_health_latest.json"))
 if len(items)<10:
     print(f"::error title=news-collect-stopped::{failure_summary(FEED_CHECKS,len(items))} — 이전 결과 유지(발행 안 함)")

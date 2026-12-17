@@ -15,6 +15,7 @@ from email.utils import parsedate_to_datetime, format_datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from scripts.news_headline_identity import normalize_title, obvious_sports_homonym
+from scripts.news_rss_provider import feed_url, item_link, item_source
 
 ROOT=Path(__file__).resolve().parents[1]
 TREE=ast.parse((ROOT/"collector.py").read_text(encoding="utf-8"))
@@ -29,6 +30,7 @@ NAMESPACE={
     "KST":KST,"FEED_CHECKS":[],
     "normalize_title":normalize_title,
     "obvious_sports_homonym":obvious_sports_homonym,
+    "feed_url":feed_url,"item_link":item_link,"item_source":item_source,
     "AUTO_SCOOP_RE":re.compile("현대모비스|현대차|기아|자동차",re.I),
     "clean":lambda x:re.sub(r"<[^>]*>"," ",x or ""),
 }
