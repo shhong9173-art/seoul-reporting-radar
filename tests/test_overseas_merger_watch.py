@@ -370,11 +370,17 @@ class FtcGraphicNotice(unittest.TestCase):
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
         ftc = doc["checks"][4]
         self.assertEqual((ftc["status"], ftc.get("error"), ftc["graphic"], ftc["read"]), ("ok", None, ["2026-09704"], 1))
+        self.assertEqual(ftc["graphicPub"], {"2026-09704": "2026-05-14"})   # 12-13: 어느 달 고시인지
         self.assertIn("2026-09704", doc["seen"]["ftc"])
         # 다음 실행은 다시 열지 않고 그림 고시로 계속 적는다
         get2, calls2 = fake(fr_docs=FR_DOCS + [april], fr_texts={"2026-23714": OCT, "2026-09704": pic})
         doc2 = w.run(NOW + dt.timedelta(hours=6), doc, get=get2, sleep=lambda s: None)
         self.assertEqual((doc2["checks"][4]["status"], doc2["checks"][4]["graphic"]), ("ok", ["2026-09704"]))
+        self.assertEqual(doc2["checks"][4]["graphicPub"], {"2026-09704": "2026-05-14"})
+        # 게재일을 적기 전 상태에서 이어도 목록에 남은 고시는 채운다
+        old = {**doc, "seen": {k: v for k, v in doc["seen"].items() if k != "ftcGraphicPub"}}
+        get2b, _ = fake(fr_docs=FR_DOCS + [april], fr_texts={"2026-23714": OCT, "2026-09704": pic})
+        self.assertEqual(w.run(NOW + dt.timedelta(hours=7), old, get=get2b, sleep=lambda s: None)["checks"][4]["graphicPub"], {"2026-09704": "2026-05-14"})
         self.assertFalse(any("2026-09704" in u for u in calls2))
         # 글자도 그림도 없는 본문은 그대로 실패(다음 실행에 다시)
         get3, _ = fake(fr_docs=FR_DOCS + [april], fr_texts={"2026-23714": OCT, "2026-09704": "꼴이 바뀐 본문\n"})

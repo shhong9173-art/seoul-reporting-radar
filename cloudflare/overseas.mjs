@@ -546,7 +546,8 @@ export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
       out.push(`   미국 FTC HSR 조기 종결(연방관보 월간 고시): 원천 ${c.status ?? '?'}${err} · 최근 고시 ${c.listed ?? '?'}개 · 이번에 새로 읽은 고시 ${c.read ?? 0}`
         + `${c.lastDoc ? ` · 마지막 고시 ${c.lastDoc}(${c.lastPub ?? '?'} 게재${c.lastPi ? ' 예정 — 사전 공개본' : ''}${c.span ? `, ${c.span} 조기 종결분 ${c.rows ?? '?'}건` : ''})` : ''} · 출입처 사건 ${c.beat ?? 0}`
         + `${c.pi ? ` · 사전 공개본 ${c.pi}건` : ''}${c.piError ? ` · 사전 공개본 못 읽음(${c.piError})` : ''}`
-        + `${(c.graphic ?? []).length ? ` · 표가 그림이라 못 읽은 고시 ${c.graphic.join('·')}(그 달 조기 종결분은 미확인 — 원문 PDF로만)` : ''}`);
+        // 12-13: 게재일을 붙인다 — '그 달'만으로는 어느 달 조기 종결분이 빠졌는지 몰랐다
+        + `${(c.graphic ?? []).length ? ` · 표가 그림이라 못 읽은 고시 ${c.graphic.map((n) => (c.graphicPub?.[n] ? `${n}(${c.graphicPub[n]} 게재)` : n)).join('·')}(그 고시의 조기 종결분은 미확인 — 원문 PDF로만)` : ''}`);
     } else out.push(`   ${String(c.source ?? '').replace(/\(총국[^)]*\)$/, '')}: 원천 ${c.status ?? '?'}${err} · 목록 ${c.listed ?? '?'}줄(첫 쪽) · 새 줄 ${c.new ?? 0} · 출입처 사건 ${c.beat ?? 0} · 사건 화면 읽음 ${c.read ?? 0}`);
   }
   for (const x of rows.slice(0, limit)) {
