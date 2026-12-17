@@ -500,6 +500,9 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
         get = requests.get
     rb = Robots(get, out)
     strip = re.compile(r"\?[^\s'\"]*")
+    # 'marker:낱말' 항목은 주소가 아니라 화면마다 셀 표지(라벨 글자 수만 센다 — 12-17 헝가리 문서고 라벨 확인)
+    markers = [u.strip()[7:] for u in urls if u.strip().startswith("marker:") and u.strip()[7:]]
+    urls = [u for u in urls if not u.strip().startswith("marker:")]
     for url in urls:
         url = url.strip()
         if not url.startswith("https://") or re.search(r"(?i)(key|token|secret|auth|password|oc)=", url):
@@ -524,6 +527,9 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
             f"최종 {fin.netloc}{fin.path[:60]} · 넘겨받음 {hops}번")
         if "html" in str(h.get("Content-Type", "")).lower():
             out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 화면 꼴 — {html_shape(r.text or '')}")
+            if markers:
+                out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 표지 수 — "
+                    + " · ".join(f"{m[:40]}:{(r.text or '').count(m)}" for m in markers[:12]))
     return 0
 
 
