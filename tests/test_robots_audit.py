@@ -37,6 +37,8 @@ class Audit(unittest.TestCase):
         self.assertEqual(sorted(b[0] for b in blocked), ["a.example", "b.example"])
         self.assertEqual((unknown, known), (1, 1))
         self.assertTrue(any("a.example/feed (x.py) robots.txt가 막음 — claudebot ← Disallow: /" in x for x in lines))
+        # 12-17: 못 읽은 호스트는 이유·쓰는 파일을 적는다(실패로 치지는 않음)
+        self.assertIn("::notice title=robots-audit-unknown::c.example robots.txt 못 읽음(HTTP 503) — z.py", lines)
 
     def test_ack_file_parses_and_has_reasons(self):
         ack = json.loads(a.ACK.read_text(encoding="utf-8"))["ack"]

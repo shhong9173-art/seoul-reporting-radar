@@ -6,6 +6,8 @@ robotparser가 못 읽음, 외신 RSS 5곳의 AI 수집기 이름 막음, 구글
 - 판단: 옛 robotparser와 RFC 9309(robots_rfc)가 이 수집기 이름·AI 수집기 이름·*에 모두 허용해야 허용. robots.txt 4xx(406·429 빼고)는 없음 = 허용.
 - 확인해 둔 것(data/robots_ack.json — 인증키 공식 API, 화면에 보이기만 하는 주소, 기자 결정 대기)은 세지 않는다.
 - 새로 막힌 주소가 있으면 실패로 끝난다(GitHub 실행 실패 → radar_health). 로그는 호스트·경로 앞부분·막는 규칙만.
+- robots.txt를 못 읽은 호스트(5xx·406·429·연결 실패)도 호스트·이유·쓰는 파일을 알림으로 적는다(12-17 — 몇 곳인지만 보여
+  어느 감시가 '미확인' 호스트를 부르는지 몰랐다). 실패로 치지는 않는다(GitHub 실행기 IP만 막는 곳이 섞여 있다).
 """
 from __future__ import annotations
 
@@ -62,7 +64,7 @@ def acknowledged(ack, host, path):
 
 def audit(urls, get, ack, sleep=time.sleep, out=print):
     """→ (새로 막힘 목록, 미확인 호스트 수, 확인해 둔 막힘 수)."""
-    robots, blocked, unknown, known = {}, [], set(), 0
+    robots, blocked, unknown, known, why_unknown = {}, [], {}, 0, {}
     for (host, prefix), (url, fname) in sorted(urls.items()):
         p = urlsplit(url)
         if host not in robots:
@@ -70,12 +72,14 @@ def audit(urls, get, ack, sleep=time.sleep, out=print):
                 r = get(f"{p.scheme}://{p.netloc}/robots.txt", headers=UA, timeout=20)
                 code = r.status_code
                 robots[host] = r.text if code == 200 else (True if 400 <= code < 500 and code not in (406, 429) else None)
-            except Exception:  # noqa: BLE001
+                why_unknown[host] = f"HTTP {code}"
+            except Exception as e:  # noqa: BLE001
                 robots[host] = None
+                why_unknown[host] = type(e).__name__
             sleep(0.5)
         rule = robots[host]
         if rule is None:
-            unknown.add(host)
+            unknown.setdefault(host, set()).add(fname)
             continue
         if rule is True:
             continue
@@ -89,6 +93,8 @@ def audit(urls, get, ack, sleep=time.sleep, out=print):
         blocked.append((host, prefix, fname, why[:3]))
     for host, prefix, fname, why in blocked:
         out(f"::warning title=robots-audit::{host}{prefix[:60]} ({fname}) robots.txt가 막음 — {' / '.join(why)[:300]}")
+    for host, files in sorted(unknown.items()):
+        out(f"::notice title=robots-audit-unknown::{host} robots.txt 못 읽음({why_unknown.get(host) or '?'}) — {', '.join(sorted(files))[:200]}")
     return blocked, len(unknown), known
 
 
