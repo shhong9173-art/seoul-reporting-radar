@@ -87,6 +87,16 @@ class Rules(unittest.TestCase):
         k = w.event_text(w.row_of(KIA_Q3))
         self.assertIn("자체 로비(회사가 직접 등록) · 2026 3rd Quarter (Jul 1 - Sep 30) · 보고 금액 $420,000(자체 지출) · 쟁점 자동차", k)
 
+    def test_long_specific_issue_is_marked_cut(self):   # 12-12 기아·현대차 LD-1(HMG WASHINGTON DC) 쟁점이 'Review of the United St'에서 끊겨 보임
+        long_desc = ("H.R. 8730/S. 4429, Connected Vehicle Security Act of 2026, Emerging technology policy; Trade and tariff issues impacting "
+                     "the automotive industry, Section 232 investigation on industrial machinery, Review of the United States-Mexico-Canada Agreement.")
+        acts = [{"general_issue_code": "TRD", "general_issue_code_display": "Trade (domestic/foreign)", "description": long_desc, "government_entities": []}]
+        t = w.event_text(w.row_of(filing("y", "KIA CORPORATION", "HMG WASHINGTON DC, LLC", "2026-12-04", acts=acts)))
+        self.assertIn("Review of the United St …»", t)
+        short = w.event_text(w.row_of(HMA_NEW))
+        self.assertIn("Section 232 tariffs on automobiles and parts.»", short)
+        self.assertNotIn(" …»", short)
+
 
 class Run(unittest.TestCase):
     def setUp(self):   # 연간 합계 질의는 Totals에서 따로 본다

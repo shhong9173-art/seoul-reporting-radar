@@ -243,7 +243,9 @@ def event_text(r):
     if r.get("issues"):
         bits.append("쟁점 " + "·".join(r["issues"][:6]))
     if r.get("descriptions"):
-        bits.append(f"구체 쟁점 «{r['descriptions'][0][:220]}»")
+        # 12-12: 220자에서 자른 쟁점이 «… Review of the United St»처럼 낱말 중간에서 끝나 원문이 거기까지인 것처럼 보였다 — 자르면 … 표시
+        d = str(r["descriptions"][0])
+        bits.append(f"구체 쟁점 «{d[:220].rstrip()}{' …' if len(d) > 220 else ''}»")
     if r.get("entities"):
         bits.append("접촉 기관 " + ", ".join(r["entities"][:4]))
     ni = r.get("newIssues")
