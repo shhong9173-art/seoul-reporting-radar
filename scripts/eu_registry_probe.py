@@ -507,6 +507,22 @@ def shown_path(path, limit=60):
     return masked[:limit] + tag
 
 
+def link_shapes(page, top=20):
+    """화면 고리(href)의 꼴 — 12-17 버지니아 VMRC 일정 화면이 '공고·안건 링크 0개'가 되어 어떤 꼴로 바뀌었는지 보려고.
+    역슬래시·%5C는 '/'로, 질의·호스트는 빼고, 숫자는 9로, 소문자 낱말-낱말 꼴 조각(보도자료 꼬리 — 사람 이름이 들 수 있다)은 '*'로."""
+    import html as htmllib
+    shapes = collections.Counter()
+    for href in re.findall(r'href=["\']([^"\'#]+)', page or "", re.I):
+        h = htmllib.unescape(href).replace("%5C", "/").replace("%5c", "/").replace("\\", "/").strip()
+        if not h or re.match(r"(?i)(mailto|javascript|tel):", h):
+            continue
+        h = re.sub(r"(?i)^https?://[^/]+", "", h).split("?")[0]
+        segs = ["*" + (("." + x.rsplit(".", 1)[1]) if "." in x else "") if len(re.findall(r"(?:^|-)[a-z]{3,}(?=-|$)", x.rsplit(".", 1)[0])) >= 2 else x
+                for x in h.split("/")]
+        shapes[re.sub(r"\d", "9", re.sub(r"/{2,}", "/", "/".join(segs)))[:90]] += 1
+    return " · ".join(f"{k}:{v}" for k, v in shapes.most_common(top))
+
+
 def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep):
     """12-17: 실패가 이어지는 원천을 GitHub 실행에서 진단 — 키 없는 공개 주소만, 주소마다 robots 확인 뒤 GET 한 번.
     찍는 것: 상태·걸린 시간·크기·형·서버·최종 호스트/경로(질의 뺌)·넘겨받은 횟수·예외 종류와 짧은 글(질의 뺌). 본문은 안 찍는다."""
@@ -543,6 +559,7 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
         ctype = str(h.get("Content-Type", "")).lower()
         if "html" in ctype:
             out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} 화면 꼴 — {html_shape(r.text or '')}")
+            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} 고리 꼴 — {link_shapes(r.text or '')[:1800]}")
         # 12-17: JSON·XML·글 응답도 표지 수를 센다(폴란드 KRS 일별 변경 목록에 감시 법인 번호가 있는지 등)
         if markers and any(k in ctype for k in ("html", "json", "xml", "text")):
             out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} 표지 수 — "

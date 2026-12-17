@@ -262,6 +262,19 @@ class SitemapProbe(unittest.TestCase):
         self.assertEqual(p.shown_path("/a/b-c-d"), p.shown_path("/a/b-c-d"))
         self.assertNotEqual(p.shown_path("/a/b-c-d"), p.shown_path("/a/e-f-g"))              # 다른 주소는 지문으로 가른다
 
+    def test_link_shapes_show_templates_not_names_12_17(self):
+        page = ('<a href="%5CNotices%5C2026%5CHM_PN_09-22-2026.shtm">x</a><a href="\\Notices\\2026\\HM_PN_08-25-2026.shtm">y</a>'
+                '<a href="https://mrc.example/Commission_Minutes/VMRC_FINAL_minutes_09-22-2026.pdf">z</a>'
+                '<a href="/eu/articles/press-releases/gildong-hong-managing-director.html">n</a><a href="mailto:a@b.c">m</a>'
+                '<a href="/calendar.shtm?year=2027#top">c</a>')
+        shapes = p.link_shapes(page)
+        self.assertIn("/Notices/9999/HM_PN_99-99-9999.shtm:2", shapes)
+        self.assertIn("/Commission_Minutes/VMRC_FINAL_minutes_99-99-9999.pdf:1", shapes)
+        self.assertIn("/eu/articles/*/*.html:1", shapes)
+        self.assertIn("/calendar.shtm:1", shapes)
+        self.assertNotIn("gildong", shapes.lower())
+        self.assertNotIn("mailto", shapes)
+
     def test_html_shape_counts_structure_without_text(self):
         html = ('<html><body><div class="view-content row"><h5 class="doc-title">FE/KTF/1/2026 Hankook Tire Gildong Hong</h5>'
                 '<table class="table"><tr><td><a href="/files/a.pdf">PDF</a></td></tr></table>'
