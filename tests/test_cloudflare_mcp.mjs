@@ -6571,6 +6571,12 @@ test('노동위 회의(kr-labor): radar_today에 조정·부당노동행위 A·�
   assert.doesNotMatch(h.text, /- 노동위 회의\(조정·심판\): 일부 실패/);
   const k2 = await call('kr_official', { section: 'labor' }, opts);
   assert.match(k2.text, /원천: 노동위원회 2\/2곳 정상 · .* · 원천에서 계속 안 열리는 회의 상세\(그 회의 사건 미확인\): 경남지노위 2건/);
+  // 12-17: 못 읽은 회의 상세가 어떻게 실패했는지(HTTP·예외·칸 꼴)와 몇 번째인지
+  const doc3 = { ...doc, checks: [{ source: '경남지방노동위원회', status: 'partial', returned: 4, error: '회의 상세 2건 읽기 실패' }],
+    detailFails: { '07:1:1': { n: 2, how: '내용 못 읽음(칸 1110111)', commission: '경남지방노동위원회', day: '20261217' },
+      '07:2:1': { n: 2, how: '내용 못 읽음(칸 1110111)', commission: '경남지방노동위원회', day: '20261217' } } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-labor', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc3) }), env, {})).status, 200);
+  assert.match((await call('kr_official', { section: 'labor' }, opts)).text, /일부 미확인: 경남지노위\(회의 상세 2건 읽기 실패 — 내용 못 읽음\(칸 1110111\) 2회째\)/);
 });
 
 test('kr_official 건축허가·통합환경허가·부정당제재·굴뚝 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 구역 머리에', async () => {
