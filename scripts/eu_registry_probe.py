@@ -39,7 +39,9 @@ HU_EXTRACT = "https://www.e-cegjegyzek.hu/?cegadatlap/{cg}/TaroltCegkivonat"
 # (표시 이름, 번호) — 번호는 공개 자료로 확인(12-11): 체코 IČO는 회사 연례 보고서, 폴란드 KRS는 법원 공고(MSiG)·LEI 등록, 헝가리 회사 등록번호는 회사 정보 사이트 여럿이 같은 값
 CZ = [("두산스코다파워(Doosan Škoda Power)", "49193864")]
 SK = [("현대제철 슬로바키아", "31343414")]
-PL = [("HL만도 폴란드(HL Mando Corporation Poland)", "0000388973", True), ("LS EV 폴란드(LS전선)", "0000702704", False)]
+PL = [("HL만도 폴란드(HL Mando Corporation Poland)", "0000388973", True), ("LS EV 폴란드(LS전선)", "0000702704", False),
+      # 12-17: 현대차·기아 폴란드 판매법인 — KRS 번호는 회사 공식 사이트(개인정보 처리방침·법적 고지)에 적힌 번호
+      ("현대차 폴란드 판매법인(Hyundai Motor Poland)", "0000067315", False), ("기아 폴란드 판매법인(Kia Polska)", "0000018778", False)]
 HU = [("한국타이어 헝가리(Hankook Tire Magyarország)", "0709012055")]
 FEEDS = [("BMW 그룹 프레스클럽 글로벌", "https://www.press.bmwgroup.com/global/rss"),
          ("BMW 그룹 프레스클럽 아시아", "https://www.press.bmwgroup.com/asia/rss"),
