@@ -1813,15 +1813,18 @@ export function epaCompare(c) {
   return `직전 ${c?.previousYear ?? '?'}년형 주행거리 ${(c?.previousRanges ?? []).join('/')}마일`;
 }
 
+export const TESTCAR_KINDS = ['시험 새 모델', '시험 새 파워트레인', '시험 새 구성'];
+
 export async function usEpa(ctx, args) {
   const doc = await readFeed(ctx, 'us-epa');
   if (!doc) return missing('미국 EPA 인증', '매일 06:20');
   if (doc.broken) return textResult('저장된 EPA 결과 형식 오류 — 미확인.', true);
   const q = String(args.company ?? '').trim();
-  const kind = ['새 모델', '주행거리 변화', '새 파워트레인', '연식 변경'].includes(args.kind) ? args.kind : null;
+  const kind = ['새 모델', '주행거리 변화', '새 파워트레인', '연식 변경', ...TESTCAR_KINDS].includes(args.kind) ? args.kind : null;
   const limit = clampInt(args.limit, 1, 60, 20);
   const failed = (doc.checks ?? []).filter((c) => c.status !== 'ok');
-  const rows = (doc.vehicles ?? []).filter((v) => (!kind || v.kind === kind) && matches(q, v.company, v.make, v.model, v.baseModel));
+  const rows = TESTCAR_KINDS.includes(kind) ? [] : (doc.vehicles ?? []).filter((v) => (!kind || v.kind === kind) && matches(q, v.company, v.make, v.model, v.baseModel));
+  const tcs = kind && !TESTCAR_KINDS.includes(kind) ? [] : (doc.testCars ?? []).filter((v) => (!kind || v.kind === kind) && matches(q, v.company, v.make, v.model, v.baseModel));
   // 12-12: us-epa.yml이 12-11 19:56 성공 뒤 2회 연속 실패인데 이 머리는 그때 결과의 '파일 정상'만 보였다(radar_today에만 실패 줄)
   const runNote = await runFailNote(ctx, 'us-epa.yml', doc.generatedAt);
   const out = [`미국 EPA 인증(fueleconomy.gov) · 현대차·기아·제네시스 새 등록 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 60, true)}`,
@@ -1836,13 +1839,26 @@ export async function usEpa(ctx, args) {
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('\n새 등록 없음(첫 실행은 기준선, 조회 실패면 미확인).');
+  // 12-17: EPA 시험 차량 목록(Test Car List) — 제조사가 인증을 위해 시험한 구성. 등록(fueleconomy.gov)보다 먼저 보인다
+  const tcc = (doc.checks ?? []).find((c) => c.source && /Test Car List/.test(c.source));
+  if (tcc || tcs.length) {
+    const files = tcc?.files ? Object.entries(tcc.files).map(([y, d]) => `${y}년형 ${d}`).join(' · ') : '?';
+    out.push(`\n[EPA 시험 차량 목록(Test Car List) · 새 시험 구성] ${tcs.length}건 · 파일 ${files}${tcc && tcc.status !== 'ok' ? ` · 미확인(0건 아님): ${tcc.error ?? tcc.status}` : ''}`);
+    for (const v of tcs.slice(0, limit)) {
+      out.push(`- ${v.isNew ? '[신규] ' : ''}${v.fileDate ?? '?'} · ${v.kind} · ${v.year} ${v.make} ${v.model}`);
+      out.push(`   잡힌 사실: ${v.atvType ?? ''} · ${v.drive ?? ''} · ${v.trany ?? ''}${v.disp && v.disp !== '0' ? ` · 배기량 ${v.disp}L` : ''}${v.hp ? ` · ${v.hp}마력` : ''} · 시험 ${v.tests ?? '?'}건${(v.fe ?? []).length ? ` (${v.fe.join(', ')})` : ''}`);
+      out.push(`   원문: ${v.url}`);
+    }
+    if (tcs.length > limit) out.push(`… 남은 ${tcs.length - limit}건`);
+    if (!tcs.length) out.push('새 시험 구성 없음(첫 실행은 기준선, 파일이 그대로면 새 것 없음, 조회 실패면 미확인).');
+  }
   const vins = (doc.vpicModels ?? []).filter((v) => matches(q, v.company, v.make, v.model));
   if (vins.length) {
     out.push(`\n[NHTSA vPIC 새 모델명(VIN 등록)] ${vins.length}건`);
     for (const v of vins.slice(0, limit)) out.push(`- ${v.isNew ? '[신규] ' : ''}${String(v.firstSeen).slice(0, 10)} · ${v.make} '${v.model}' · ${(v.years ?? []).join('·')}년형 · ${v.url}`);
     if (vins.length > limit) out.push(`… 남은 ${vins.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   }
-  out.push('\n다음: 미국 사양이다 — 국내 출시·인증 여부와 사양은 회사 확인. 새 모델·주행거리 변화·새 파워트레인·새 모델명은 news_check로 보도 대조.');
+  out.push('\n다음: 미국 사양이다 — 국내 출시·인증 여부와 사양은 회사 확인. 새 모델·주행거리 변화·새 파워트레인·새 모델명·시험 새 모델은 news_check로 보도 대조. 시험 차량 목록은 인증 시험 자료라 출시·판매 확정이 아니다.');
   return textResult(out.join('\n'));
 }
 

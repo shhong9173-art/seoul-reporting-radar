@@ -6,11 +6,18 @@
   주행거리가 다르면 '주행거리 변화', 이전 연식에 없던 전동화 방식(하이브리드·플러그인·전기·수소)이 처음 붙으면 '새 파워트레인'
   (12-12: 2027 셀토스 하이브리드가 '연식 변경'으로만 보이던 것), 나머지는 '연식 변경'. 첫 실행은 기준선.
 - 결과는 기자 전용 저장소(us-epa)로만. 공개 로그는 건수만. 조회 실패는 0건이 아니다.
+- 12-17 둘째 원천: EPA 시험 차량 목록(Test Car List, epa.gov — 연식별 엑셀, 몇 주마다 갱신). 제조사가 인증을 위해 시험한
+  차량 구성(모델·배기량·변속기·구동·시험 연료)이 fueleconomy.gov 등록보다 먼저 올라온다. fueleconomy.gov가 12-11부터 GitHub 실행에
+  503(robots.txt까지)이라 이 원천만 성공해도 저장한다(부분). 최신 두 연식 파일만, 파일 날짜가 바뀔 때만 내려받는다.
+  처음 보는 구성 가운데 같은 회사에 없던 모델 이름은 '시험 새 모델'(A), 그 모델에 없던 시험 연료(전기·수소·하이브리드)는
+  '시험 새 파워트레인'(B), 나머지는 '시험 새 구성'(C). 첫 실행은 기준선. 시험 자료는 출시·판매 확정이 아니다.
 """
 from __future__ import annotations
 
 import csv
 import datetime as dt
+import hashlib
+import html
 import io
 import os
 import re
@@ -18,6 +25,7 @@ import sys
 import time
 import zipfile
 from pathlib import Path
+from urllib.parse import urljoin
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -34,6 +42,17 @@ VPIC = "https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMakeIdYear/makeId/{m
 VPIC_MAKES = {498: ("Hyundai", "현대차"), 499: ("Kia", "기아"), 5083: ("Genesis", "제네시스")}
 VPIC_SOURCE = "NHTSA vPIC 모델명(VIN 등록)"
 UA = "seoul-reporting-radar (github.com/shhong9173-art/seoul-reporting-radar)"
+TESTCAR_PAGE = "https://www.epa.gov/compliance-and-fuel-economy-data/data-cars-used-testing-fuel-economy"
+TESTCAR_SOURCE = "EPA 시험 차량 목록(Test Car List, epa.gov)"
+TESTCAR_LINK = re.compile(r'href="([^"]*?/(\d{2})-testcar-(\d{4}-\d{2}-\d{2})\.xlsx)"', re.I)
+TC_MAKES = {"HYUNDAI": ("Hyundai", "현대차"), "KIA": ("Kia", "기아"), "GENESIS": ("Genesis", "제네시스")}
+TC_DRIVE = re.compile(r"\b(?:E-?AWD|AWD|FWD|RWD|2WD|4WD|4X4|HTRAC)\b", re.I)
+# 모델 이름의 파워트레인 낱말(연료는 따로 센다) — 'TUCSON HYBRID'·'KONA ELECTRIC'·'NIRO EV'는 같은 모델의 다른 파워트레인. 'EV9'처럼 붙은 이름은 그대로
+TC_POWER = re.compile(r"\b(?:PLUG-?IN\s+HYBRID|PLUG-?IN|PHEV|HYBRID|HEV|ELECTRIC|EV)\b", re.I)
+TC_COLS = {"year": "Model Year", "make": "Represented Test Veh Make", "model": "Represented Test Veh Model", "disp": "Test Veh Displacement (L)",
+           "vtype": "Vehicle Type", "hp": "Rated Horsepower", "trany": "Tested Transmission Type", "gears": "# of Gears", "drive": "Drive System Description",
+           "proc": "Test Procedure Description", "fuel": "Test Fuel Type Description", "fe": "RND_ADJ_FE", "unit": "FE_UNIT", "group": "Actual Tested Testgroup"}
+TC_PAUSE = 2.0
 
 
 def created(v):
@@ -130,6 +149,121 @@ DATA_TRIES = 2
 DATA_RETRY_WAIT = 30
 
 
+def tc_fuel(model, fuel):
+    """시험 연료·모델 이름 → 파워트레인(전기·수소·플러그인·하이브리드·내연)."""
+    f, m = str(fuel or "").lower(), str(model or "").upper()
+    if "electric" in f:
+        return "전기"
+    if "hydrogen" in f:
+        return "수소"
+    if re.search(r"PLUG-?IN|PHEV", m):
+        return "플러그인"
+    if re.search(r"HYBRID|\bHEV\b", m):
+        return "하이브리드"
+    return "내연"
+
+
+def tc_base(model):
+    """'IONIQ 5 N AWD' → 'IONIQ 5 N', 'TUCSON HYBRID AWD' → 'TUCSON' — 구동·파워트레인 낱말을 빼고 대문자로(같은 모델의 변형을 한 모델로)."""
+    return " ".join(TC_POWER.sub(" ", TC_DRIVE.sub(" ", str(model or ""))).upper().split())
+
+
+def testcar_rows(raw):
+    """시험 차량 목록 엑셀 → 현대차·기아·제네시스 줄(dict, TC_COLS 열쇠). 칸 이름이 바뀌어 못 찾으면 ValueError."""
+    import openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    ws = wb.worksheets[0]
+    it = ws.iter_rows(values_only=True)
+    head = [str(x).strip() if x is not None else "" for x in (next(it, None) or ())]
+    idx = {k: next((i for i, h in enumerate(head) if h.lower().startswith(c.lower()[:24])), None) for k, c in TC_COLS.items()}
+    missing = [TC_COLS[k] for k in ("year", "make", "model") if idx[k] is None]
+    if missing:
+        raise ValueError(f"칸 없음: {', '.join(missing)}")
+    out = []
+    for row in it:
+        get = lambda k: row[idx[k]] if idx[k] is not None and idx[k] < len(row) else None  # noqa: E731
+        make = str(get("make") or "").strip().upper()
+        if make not in TC_MAKES:
+            continue
+        out.append({k: (str(get(k)).strip() if get(k) is not None else "") for k in TC_COLS})
+    return out
+
+
+def tc_key(x):
+    return "|".join([x["year"], x["make"].upper(), x["model"].upper(), x["disp"], x["trany"], x["gears"], x["drive"], tc_fuel(x["model"], x["fuel"])])
+
+
+def test_cars(now, previous, get, sleep=time.sleep):
+    """EPA 시험 차량 목록 → (items, seen, files, check). 최신 두 연식 파일 중 날짜가 바뀐 것만 내려받는다."""
+    prev = previous or {}
+    stamp = now.isoformat(timespec="seconds")
+    items = {x["id"]: x for x in prev.get("testCars") or [] if isinstance(x, dict) and x.get("id")}
+    seen = prev.get("testCarSeen") or {}
+    configs, models, fuels = set(seen.get("configs") or []), set(seen.get("models") or []), set(seen.get("fuels") or [])
+    files = dict(prev.get("testCarFiles") or {})
+    baseline = not configs
+    check = {"source": TESTCAR_SOURCE, "status": "ok", "read": [], "new": 0}
+    try:
+        r = get(TESTCAR_PAGE, headers={"User-Agent": UA}, timeout=60)
+        if getattr(r, "status_code", 0) != 200:
+            raise RuntimeError(f"목록 화면 HTTP {getattr(r, 'status_code', 0)}")
+        links = {}
+        for href, my, day in TESTCAR_LINK.findall(getattr(r, "text", "") or ""):
+            y = 2000 + int(my)
+            if y not in links or day > links[y][1]:
+                links[y] = (urljoin(TESTCAR_PAGE, html.unescape(href)), day)
+        if not links:
+            raise RuntimeError("시험 차량 목록 파일 고리 없음(화면 바뀜?)")
+        check["files"] = {str(y): links[y][1] for y in sorted(links)[-2:]}
+        for y in sorted(links)[-2:]:
+            url, day = links[y]
+            if files.get(str(y)) == day:
+                continue
+            sleep(TC_PAUSE)
+            f = get(url, headers={"User-Agent": UA}, timeout=120)
+            if getattr(f, "status_code", 0) != 200:
+                raise RuntimeError(f"{y}년형 파일 HTTP {getattr(f, 'status_code', 0)}")
+            rows = testcar_rows(getattr(f, "content", b"") or b"")
+            groups = {}
+            for x in rows:
+                groups.setdefault(tc_key(x), []).append(x)
+            for key, xs in groups.items():
+                x = xs[0]
+                mk, company = TC_MAKES[x["make"].upper()]
+                mkey, fuel = f"{mk}|{tc_base(x['model'])}", tc_fuel(x["model"], x["fuel"])
+                fkey = f"{mkey}|{fuel}"
+                if key in configs:
+                    continue
+                kind = "시험 새 모델" if mkey not in models else "시험 새 파워트레인" if fkey not in fuels and fuel != "내연" else "시험 새 구성"
+                configs.add(key)
+                models.add(mkey)
+                fuels.add(fkey)
+                if baseline:
+                    continue
+                fe = [f"{(t['proc'] or '?')[:40]} {t['fe']}{(' ' + t['unit']) if t['unit'] else ''}" for t in xs if t["fe"]][:3]
+                iid = "tc:" + hashlib.sha1(key.encode()).hexdigest()[:12]
+                items[iid] = {"id": iid, "source": "testcar", "company": company, "make": mk, "year": x["year"], "model": x["model"],
+                              "baseModel": tc_base(x["model"]), "atvType": fuel, "vclass": x["vtype"], "drive": x["drive"],
+                              "trany": f"{x['trany']}{(' ' + x['gears'] + '단') if x['gears'] and x['gears'] not in ('0', '1') else ''}",
+                              "disp": x["disp"], "hp": x["hp"], "group": x["group"], "fe": fe, "tests": len(xs), "fileDate": day,
+                              "created": day, "kind": kind, "url": TESTCAR_PAGE, "firstSeen": stamp}
+                check["new"] += 1
+            files[str(y)] = day
+            check["read"].append(f"{y}:{day}")
+            check["rows"] = check.get("rows", 0) + len(rows)
+    except Exception as e:  # noqa: BLE001 — 이 원천만 미확인, 앞 결과는 그대로
+        check.update(status="failed", error=str(e)[:80] or type(e).__name__)
+    keep_from = (now - dt.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
+    kept = sorted((v for v in items.values() if (v.get("created") or v["firstSeen"][:10]) >= keep_from),
+                  key=lambda v: (v.get("created") or "", v["id"]), reverse=True)
+    prev_ids = {x.get("id") for x in prev.get("testCars") or [] if isinstance(x, dict)}
+    for v in kept:
+        v["isNew"] = v["id"] not in prev_ids
+    if baseline and check["status"] == "ok":
+        check["baseline"] = len(configs)
+    return kept[:300], {"configs": sorted(configs), "models": sorted(models), "fuels": sorted(fuels)}, files, check
+
+
 def fetch_data(get, *, sleep=time.sleep):
     """12-12: 두 번 연속 1~2초 만에 실패했다 — 한 번 쉬었다 다시 받는다. 4xx(404 등)는 다시 받아도 같으니 바로 실패."""
     last = None
@@ -155,6 +289,8 @@ def run(*, now, previous=None, get=None, sleep=time.sleep):
     stamp = now.isoformat(timespec="seconds")
     vpic_items, vpic_seen, vpic_check = vpic_models(now, previous, get)
     vpic = {"vpicModels": vpic_items, "vpicSeen": vpic_seen}
+    tc_items, tc_seen, tc_files, tc_check = test_cars(now, previous, get, sleep=sleep)
+    tc = {"testCars": tc_items, "testCarSeen": tc_seen, "testCarFiles": tc_files}
     prev_items = {x["id"]: x for x in (previous or {}).get("vehicles", []) if isinstance(x, dict) and x.get("id")}
     seen = set((previous or {}).get("seenIds") or [])
     baseline = not (previous or {}).get("seenIds")
@@ -166,9 +302,10 @@ def run(*, now, previous=None, get=None, sleep=time.sleep):
             raise RuntimeError("현대차·기아·제네시스 행 없음")
         check = {"source": "EPA fueleconomy.gov 차량 파일", "status": "ok", "rows": len(rows), "fileModified": getattr(r, "headers", {}).get("Last-Modified")}
     except Exception as e:
-        return {"schema": SCHEMA, "generatedAt": stamp, "status": "failed", "checks": [{"source": "EPA fueleconomy.gov 차량 파일", "status": "failed",
-                "error": str(e)[:80] or type(e).__name__}, vpic_check], "vehicles": list(prev_items.values()), "seenIds": sorted(seen), **vpic,
-                "rules": RULES, "confirmedScoops": 0}
+        # 12-17: fueleconomy.gov만 실패하고 시험 차량 목록이 정상이면 부분 결과로 저장한다(앞 등록 결과는 그대로)
+        return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if tc_check["status"] == "ok" else "failed",
+                "checks": [{"source": "EPA fueleconomy.gov 차량 파일", "status": "failed", "error": str(e)[:80] or type(e).__name__}, vpic_check, tc_check],
+                "vehicles": list(prev_items.values()), "seenIds": sorted(seen), **vpic, **tc, "rules": RULES, "confirmedScoops": 0}
     items = dict(prev_items)
     by_id = {x["id"]: x for x in rows}
     for vid, v in items.items():  # stored before '새 파워트레인' existed: re-read the kind while the row is still in the file
@@ -195,7 +332,8 @@ def run(*, now, previous=None, get=None, sleep=time.sleep):
         v["isNew"] = v["id"] not in prev_items
         if v.get("evMotor"):  # 원파일 '160  kW PMSM'의 겹친 칸 — 저장분도 매번 고친다(12-12 화면)
             v["evMotor"] = " ".join(v["evMotor"].split())
-    return {"schema": SCHEMA, "generatedAt": stamp, "status": "complete", "checks": [check, vpic_check], "vehicles": vehicles[:300], **vpic,
+    return {"schema": SCHEMA, "generatedAt": stamp, "status": "complete" if tc_check["status"] == "ok" else "partial",
+            "checks": [check, vpic_check, tc_check], "vehicles": vehicles[:300], **vpic, **tc,
             "seenIds": sorted(seen | {x["id"] for x in rows}), "baselineSince": (previous or {}).get("baselineSince") or stamp,
             "rules": RULES, "confirmedScoops": 0}
 
@@ -203,7 +341,9 @@ def run(*, now, previous=None, get=None, sleep=time.sleep):
 RULES = ["미국 EPA 인증 연비·전기차 주행거리 파일(fueleconomy.gov)에 처음 올라온 현대차·기아·제네시스 차량만. 첫 실행은 기준선.",
          "NHTSA vPIC에 현대차·기아·제네시스가 처음 등록한 모델명(VIN 해독용, 올해~2년 뒤 연식)은 'VIN 모델명 등록'. 이름 등록은 출시 확정이 아니다.",
          "'새 모델'은 같은 회사에 이전 연식이 없는 모델 이름, '주행거리 변화'는 전기차의 직전 연식 대비 EPA 주행거리 변화, '새 파워트레인'은 이전 연식에 없던 하이브리드·플러그인·전기·수소 방식(이 파일 기준 — 미국 첫 판매는 회사 확인). 미국 사양이며 국내 인증·출시와 다를 수 있다.",
-         "국내 연비 신고(에너지공단)는 kr_fuel(공공데이터포털 API)로 따로 본다. 조회 실패는 0건이 아니라 미확인."]
+         "국내 연비 신고(에너지공단)는 kr_fuel(공공데이터포털 API)로 따로 본다. 조회 실패는 0건이 아니라 미확인.",
+         "EPA 시험 차량 목록(Test Car List, epa.gov 연식별 엑셀)에 처음 보이는 현대차·기아·제네시스 시험 구성: 같은 회사에 없던 모델 이름 '시험 새 모델', "
+         "그 모델에 없던 시험 연료(전기·수소·하이브리드·플러그인) '시험 새 파워트레인', 나머지 '시험 새 구성'. 인증을 위한 시험 자료라 출시·판매 확정이 아니다. 첫 실행은 기준선."]
 
 
 def main():
@@ -227,13 +367,17 @@ def main():
     c0 = doc["checks"][0]
     # 실패 때 '행 None'만 찍혀 원인을 몰랐다 — 오류 이름·HTTP 상태를 같이(비밀값 없음)
     rows_note = f"행 {c0.get('rows')}" if c0.get("status") != "failed" else f"EPA 파일 실패({c0.get('error')})"
+    tcc = doc["checks"][2] if len(doc["checks"]) > 2 else {}
+    tc_note = (f"시험 차량 목록 {tcc.get('status')}({tcc.get('error')})" if tcc.get("status") != "ok" else
+               f"시험 차량 목록 ok · 파일 {tcc.get('files')} · 이번에 읽음 {tcc.get('read') or '없음(그대로)'} · 새 구성 {tcc.get('new', 0)}"
+               + (f" · 기준선 {tcc['baseline']}" if tcc.get("baseline") else ""))
     print(f"::notice title=us-epa::상태 {doc['status']} · 현대차·기아·제네시스 {rows_note} · 새 등록 {kinds} · 보관 {len(doc['vehicles'])} · "
-          f"vPIC {vc.get('status')} 모델 {vc.get('models')} · 새 모델명 {sum(1 for x in doc.get('vpicModels') or [] if x.get('isNew'))}")
+          f"vPIC {vc.get('status')} 모델 {vc.get('models')} · 새 모델명 {sum(1 for x in doc.get('vpicModels') or [] if x.get('isNew'))} · {tc_note}")
     if not token:
         print("::warning title=us-epa-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return
     if doc["status"] == "failed":
-        sys.exit("EPA 파일 조회 실패 — 이전 결과 유지(0건 아님)")
+        sys.exit("EPA 파일·시험 차량 목록 조회 모두 실패 — 이전 결과 유지(0건 아님)")
     status = private_store.put("us-epa", doc, token)
     print(f"::notice title=us-epa-push::기자 전용 저장소 전송 HTTP {status}")
     if status != 200:

@@ -137,3 +137,98 @@ class Epa(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+HEAD = ["Model Year", "Vehicle Manufacturer Name", "Veh Mfr Code", "Represented Test Veh Make", "Represented Test Veh Model", "Test Vehicle ID",
+        "Test Veh Configuration #", "Test Veh Displacement (L)", "Actual Tested Testgroup", "Vehicle Type", "Rated Horsepower", "# of Cylinders and Rotors",
+        "Engine Code", "Tested Transmission Type Code", "Tested Transmission Type", "# of Gears", "Transmission Lockup?", "Drive System Code",
+        "Drive System Description", "Test Procedure Cd", "Test Procedure Description", "Test Fuel Type Cd", "Test Fuel Type Description",
+        "RND_ADJ_FE", "FE_UNIT"]
+
+
+def tc_row(year, make, model, disp="2.5", trany="Automatic", gears="8", drive="All Wheel Drive", fuel="Tier 2 Cert Gasoline", proc="FTP", fe="28.1"):
+    vals = {"Model Year": year, "Represented Test Veh Make": make, "Represented Test Veh Model": model, "Test Veh Displacement (L)": disp,
+            "Vehicle Type": "Car", "Rated Horsepower": 190, "Tested Transmission Type": trany, "# of Gears": gears, "Drive System Description": drive,
+            "Test Procedure Description": proc, "Test Fuel Type Description": fuel, "RND_ADJ_FE": fe, "FE_UNIT": "MPG", "Actual Tested Testgroup": "THXXV02.5"}
+    return [vals.get(h) for h in HEAD]
+
+
+def xlsx(rows):
+    import openpyxl
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "MY2027 Test Car List"
+    ws.append(HEAD)
+    for r in rows:
+        ws.append(r)
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
+class Page:
+    def __init__(self, text, code=200):
+        self.status_code, self.text, self.content, self.headers = code, text, text.encode(), {}
+
+
+def tc_get(files, page_code=200):
+    """files: {(연식2자리, 날짜): 줄 목록}. 연식 파일 고리가 있는 EPA 화면 + 엑셀."""
+    links = "".join(f'<a href="/system/files/documents/{d[:7]}/{y}-testcar-{d}.xlsx">MY20{y}</a>' for (y, d) in files)
+
+    def get(url, **k):
+        if "vpic" in url:
+            raise RuntimeError("vpic off")
+        if url == w.TESTCAR_PAGE:
+            return Page(f"<html>{links}</html>", page_code)
+        for (y, d), rows in files.items():
+            if url.endswith(f"/{y}-testcar-{d}.xlsx"):
+                return R(200, xlsx(rows))
+        return R(503, b"")       # fueleconomy.gov 503(12-17)
+    return get
+
+
+class TestCars(unittest.TestCase):
+    def test_baseline_then_new_model_new_powertrain_and_config(self):
+        base = [tc_row(2027, "KIA", "K4"), tc_row(2027, "HYUNDAI", "TUCSON AWD"), tc_row(2027, "TOYOTA", "RAV4")]
+        first = w.run(now=NOW, previous=None, get=tc_get({("26", "2026-11-24"): [tc_row(2026, "HYUNDAI", "IONIQ 5", fuel="Electricity", disp="0")],
+                                                          ("27", "2026-11-24"): base}), sleep=lambda s: None)
+        self.assertEqual(first["status"], "partial")                       # fueleconomy.gov 503, 시험 목록 정상
+        self.assertEqual((first["checks"][0]["status"], first["checks"][2]["status"]), ("failed", "ok"))
+        self.assertEqual((first["testCars"], first["checks"][2]["baseline"]), ([], 3))  # 기준선 — 토요타 빼고 3구성
+        self.assertEqual(first["testCarFiles"], {"2026": "2026-11-24", "2027": "2026-11-24"})
+        # 같은 파일이면 다시 받지 않는다
+        calls = []
+        g = tc_get({("26", "2026-11-24"): [], ("27", "2026-11-24"): base})
+        same = w.run(now=NOW, previous=first, get=lambda url, **k: (calls.append(url), g(url, **k))[1], sleep=lambda s: None)
+        self.assertFalse(any(u.endswith(".xlsx") for u in calls))
+        self.assertEqual((same["checks"][2]["read"], same["testCars"]), ([], []))
+        # 2027 파일 갱신: 새 모델(EV2) A, 투싼 하이브리드 B, K4 새 구성(수동 6단) C
+        newer = base + [tc_row(2027, "KIA", "EV2", disp="0", fuel="Electricity", proc="Multi-Day EV Test", fe="120.5"),
+                        tc_row(2027, "HYUNDAI", "TUCSON HYBRID AWD", disp="1.6", gears="6"),
+                        tc_row(2027, "KIA", "K4", trany="Manual", gears="6")]
+        doc = w.run(now=NOW, previous=first, get=tc_get({("26", "2026-11-24"): [], ("27", "2026-12-15"): newer}), sleep=lambda s: None)
+        by = {(x["model"], x["kind"]) for x in doc["testCars"]}
+        self.assertEqual(by, {("EV2", "시험 새 모델"), ("TUCSON HYBRID AWD", "시험 새 파워트레인"), ("K4", "시험 새 구성")})
+        ev2 = next(x for x in doc["testCars"] if x["model"] == "EV2")
+        self.assertEqual((ev2["company"], ev2["atvType"], ev2["fileDate"], ev2["isNew"]), ("기아", "전기", "2026-12-15", True))
+        self.assertEqual(ev2["fe"], ["Multi-Day EV Test 120.5 MPG"])
+        self.assertEqual(doc["testCarFiles"]["2027"], "2026-12-15")
+        again = w.run(now=NOW, previous=doc, get=tc_get({("26", "2026-11-24"): [], ("27", "2026-12-15"): newer}), sleep=lambda s: None)
+        self.assertFalse(any(x["isNew"] for x in again["testCars"]))
+
+    def test_page_or_file_failure_is_unconfirmed_and_keeps_state(self):
+        base = [tc_row(2027, "KIA", "K4")]
+        first = w.run(now=NOW, previous=None, get=tc_get({("27", "2026-11-24"): base}), sleep=lambda s: None)
+        broken = w.run(now=NOW, previous=first, get=tc_get({("27", "2026-11-24"): base}, page_code=503), sleep=lambda s: None)
+        self.assertEqual((broken["status"], broken["checks"][2]["status"]), ("failed", "failed"))   # 두 원천 모두 실패 — 저장 안 함
+        self.assertEqual(broken["testCarSeen"], first["testCarSeen"])
+        self.assertEqual(broken["testCarFiles"], first["testCarFiles"])
+
+    def test_powertrain_names(self):
+        self.assertEqual(w.tc_fuel("IONIQ 9", "Electricity"), "전기")
+        self.assertEqual(w.tc_fuel("NEXO", "Hydrogen 5"), "수소")
+        self.assertEqual(w.tc_fuel("SORENTO PLUG-IN HYBRID AWD", "Tier 2 Cert Gasoline"), "플러그인")
+        self.assertEqual(w.tc_fuel("SANTA FE HYBRID", "Tier 2 Cert Gasoline"), "하이브리드")
+        self.assertEqual(w.tc_base("IONIQ 5 N AWD"), "IONIQ 5 N")
+        self.assertEqual((w.tc_base("TUCSON HYBRID AWD"), w.tc_base("KONA ELECTRIC"), w.tc_base("EV9 GT AWD")), ("TUCSON", "KONA", "EV9 GT"))

@@ -1743,6 +1743,15 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       url: v.url, check: tier === 'C' ? undefined : hint(v.company, [String(v.baseModel ?? '').split(' ')[0], 'EPA']) });
   }
 
+  // 12-17: EPA 시험 차량 목록(Test Car List) — 처음 보는 시험 구성. 같은 회사에 없던 모델 이름 A, 그 모델에 없던 시험 연료 B, 나머지 C
+  for (const v of docs['us-epa']?.testCars ?? []) {
+    if (!recent(v.firstSeen) && !(all || String(v.fileDate ?? '') >= cutDay)) continue;
+    const tier = v.kind === '시험 새 모델' ? 'A' : v.kind === '시험 새 파워트레인' ? 'B' : 'C';
+    push(tier, W['us-epa'], { kind: `EPA ${v.kind}`, id: v.id, date: v.fileDate ?? v.firstSeen, company: v.company,
+      fact: `미국 EPA 시험 차량 목록(${v.kind}): ${v.year} ${v.make} ${v.model} · ${v.atvType ?? ''} · ${v.drive ?? ''} — 인증을 위한 시험 자료(출시·판매 확정 아님) · 파일 ${v.fileDate ?? '?'}`,
+      url: v.url, check: tier === 'C' ? undefined : hint(v.company, [String(v.baseModel ?? v.model ?? '').split(' ')[0], '미국']) });
+  }
+
   // NHTSA vPIC: a model name new to Hyundai/Kia/Genesis (VIN decoding registered before launch) is A.
   for (const v of docs['us-epa']?.vpicModels ?? []) {
     if (!recent(v.firstSeen) && !all) continue;
