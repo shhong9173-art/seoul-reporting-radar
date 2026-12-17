@@ -11,6 +11,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 from scripts.industry_news_guard import inspect_rss_date,summarize_queries
 from scripts.historical_exclusive_press_collector import tracked_industry_companies
+from scripts.news_rss_provider import feed_url,item_link,item_source
 
 ROOT=Path(__file__).resolve().parents[1]
 TREE=ast.parse((ROOT/"industry_collector.py").read_text(encoding="utf-8"))
@@ -23,6 +24,7 @@ SCOPE={
     "EXCLUSIVE_PATTERNS":(r"^\s*\[[^\]]*단독[^\]]*\]",),
     "inspect_rss_date":inspect_rss_date,
     "tracked_industry_companies":tracked_industry_companies,
+    "feed_url":feed_url,"item_link":item_link,"item_source":item_source,
     "KEY":("철강","변압기","공장","계약","수주"),
     "company_list":lambda text:["포스코"] if "포스코" in text else [],
     "classify":lambda title,desc:(title.startswith("[단독]"),False,1,1,False,

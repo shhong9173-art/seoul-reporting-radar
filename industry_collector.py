@@ -7,10 +7,14 @@ from zoneinfo import ZoneInfo
 from scripts.news_headline_identity import normalize_title
 from scripts.industry_news_guard import inspect_rss_date, summarize_queries, publish_decision
 from scripts.historical_exclusive_press_collector import tracked_industry_companies
+from scripts.news_rss_provider import feed_url, item_link, item_source
 
 KST=ZoneInfo('Asia/Seoul')
 OUT=Path('industry.json')
 FEED_CHECKS=[]
+# 같은 실행에서 collector.py가 먼저 쓰는 국내 뉴스 수집 진단(구글이 다 막혀 빙으로 넘어가면 fallbackProvider='bing').
+NEWS_FEED_HEALTH=Path('digests/auto_news_feed_health_latest.json')
+THROTTLE_STATUS=(429,503)
 
 FEEDS=[
  ('철강','철강 OR 포스코 OR 포스코홀딩스 OR 현대제철 OR 동국제강 OR 세아제강 OR 열연 OR 냉연 OR 후판 OR 철근'),
@@ -80,24 +84,26 @@ def classify(title,desc):
     if event: priority-=20
     return exclusive,event,signal,strategy,concrete,max(0,priority)
 
-def parse_feed(category,query):
-    u='https://news.google.com/rss/search?q='+urllib.parse.quote(query)+'&hl=ko&gl=KR&ceid=KR:ko'
+def parse_feed(category,query,provider='google'):
+    u=feed_url(provider,query)
     dedicated_exclusive=query.startswith("[단독]")
     try:
         root=ET.fromstring(get(u))
         if root.tag!="rss" or root.find("channel") is None:
             raise ValueError("rss_channel_missing")
     except Exception as exc:
-        FEED_CHECKS.append({"category":category,"status":"failed",
+        code=getattr(exc,"code",None)
+        FEED_CHECKS.append({"category":category,"status":"failed","provider":provider,
                             "errorType":type(exc).__name__,
+                            "httpStatus":code if type(code) is int else None,
                             "recentRows":None,"rejectedUndated":None,
                             "dedicatedExclusiveQuery":dedicated_exclusive})
         return []
     now=datetime.now(KST);out=[];rejected_undated=0;rejected_future=0;dated_older=0
     dated_valid=0
     for item in root.findall('./channel/item'):
-        title=(item.findtext('title') or '').strip();link=(item.findtext('link') or '').strip();pub=(item.findtext('pubDate') or '').strip();desc=clean(item.findtext('description') or '')
-        src=item.find('source');source=(src.text or '').strip() if src is not None else ''
+        title=(item.findtext('title') or '').strip();link=item_link(provider,item.findtext('link'));pub=(item.findtext('pubDate') or '').strip();desc=clean(item.findtext('description') or '')
+        source=item_source(item,provider)
         if not title or not link:continue
         dt,date_status=inspect_rss_date(pub,now=now)
         if date_status=="outside_window":
@@ -120,11 +126,11 @@ def parse_feed(category,query):
         exclusive,event,signal,strategy,concrete,priority=classify(title,desc)
         if event and not exclusive and signal<3:continue
         companies=company_list(title+' '+desc)
-        out.append({'category':category,'title':title,'url':link,'published':dt.isoformat(),'sourceName':source or 'Google News','summary':desc[:900],'global':False,'companies':companies,'industrySource':True,'signalCount':keyhits,'exclusive':exclusive,'event':event,'strategySignalCount':strategy,'concreteNumber':concrete,'industryPriorityScore':priority})
+        out.append({'category':category,'title':title,'url':link,'published':dt.isoformat(),'sourceName':source or ('Bing News' if provider=='bing' else 'Google News'),'summary':desc[:900],'global':False,'companies':companies,'industrySource':True,'signalCount':keyhits,'exclusive':exclusive,'event':event,'strategySignalCount':strategy,'concreteNumber':concrete,'industryPriorityScore':priority})
     date_status=("checked_partial_dates" if rejected_undated and dated_valid else
                  "failed" if rejected_undated else
                  "checked_recent_rows" if out else "checked_no_relevant_recent")
-    FEED_CHECKS.append({"category":category,
+    FEED_CHECKS.append({"category":category,"provider":provider,
         "status":date_status,
         "errorType":"InvalidPublishedDate" if rejected_undated else None,
         "recentRows":len(out) if date_status!="failed" else None,
@@ -134,9 +140,62 @@ def parse_feed(category,query):
         "dedicatedExclusiveQuery":dedicated_exclusive})
     return out
 
-all_items=[]
-for category,query in FEEDS:all_items.extend(parse_feed(category,query))
+def google_throttled(checks,expected):
+    """구글 검색 expected개를 다 물었고 모두 HTTP 503/429로 막혔을 때만 True(일부 실패·형식·날짜 오류는 아님)."""
+    if not isinstance(checks,list) or not expected or len(checks)!=expected:return False
+    return all(isinstance(c,dict) and c.get('status')=='failed' and c.get('provider')=='google'
+               and c.get('httpStatus') in THROTTLE_STATUS for c in checks)
+
+def throttle_counts(checks):
+    """막힌 검색의 HTTP 코드별 건수(건수만 — 검색어·주소는 남기지 않는다)."""
+    out={}
+    for c in checks:
+        k=f"HTTP {c.get('httpStatus')}"
+        out[k]=out.get(k,0)+1
+    return dict(sorted(out.items()))
+
+def google_blocked_this_run(now,path=NEWS_FEED_HEALTH,minutes=30):
+    """같은 실행의 국내 뉴스 수집(collector.py)이 구글 뉴스가 모두 503/429로 막혀 빙으로 넘어갔으면 True.
+    진단 파일 시각이 지금부터 minutes분 안일 때만 믿는다(저장소에 남은 지난 실행 파일은 무시).
+    12-18 03:50 실행: collector.py는 빙으로 살렸는데 몇 초 뒤 이 수집이 구글을 13번 더 불러 다 막히고 실행 전체가 멈췄다.
+    속도 제한에 걸린 곳을 같은 실행에서 다시 부르지 않는다."""
+    try:
+        h=json.loads(Path(path).read_text(encoding='utf-8'))
+        at=datetime.fromisoformat(str(h.get('generatedAt') or ''))
+    except (OSError,ValueError,TypeError,AttributeError):
+        return False
+    if at.tzinfo is None or at.utcoffset() is None:return False
+    return h.get('fallbackProvider')=='bing' and timedelta(0)<=now-at<=timedelta(minutes=minutes)
+
+def collect_all(feeds,parse,checks,*,skip_google):
+    """(기사 목록, 구글 차단 건수 또는 None, 쓴 검색처). 구글이 모두 503/429로 막히면 같은 검색어를 빙 뉴스 RSS로 한 번만 묻는다.
+    일부만 실패한 실행은 구글 결과만 쓴다(부분 실패는 아래 발행 규칙대로)."""
+    items=[]
+    if skip_google:
+        for category,query in feeds:items.extend(parse(category,query,provider='bing'))
+        return items,None,'bing'
+    for category,query in feeds:items.extend(parse(category,query))
+    if items or not google_throttled(checks,len(feeds)):
+        return items,None,'google'
+    blocked=throttle_counts(checks)
+    checks.clear()
+    for category,query in feeds:items.extend(parse(category,query,provider='bing'))
+    return items,blocked,'bing'
+
+SKIP_GOOGLE=google_blocked_this_run(datetime.now(KST))
+if SKIP_GOOGLE:
+    print("::notice title=industry-collect-bing::같은 실행의 국내 뉴스 수집에서 구글 뉴스가 모두 막혀(503/429) 산업 뉴스는 구글을 다시 부르지 않고 빙 뉴스로 수집")
+all_items,GOOGLE_BLOCKED,PROVIDER=collect_all(FEEDS,parse_feed,FEED_CHECKS,skip_google=SKIP_GOOGLE)
+if GOOGLE_BLOCKED is not None:
+    print(f"::warning title=industry-collect-google-blocked::산업 뉴스 구글 검색 {sum(GOOGLE_BLOCKED.values())}개 모두 차단"
+          f"({', '.join(f'{k} ×{v}' for k,v in GOOGLE_BLOCKED.items())}) — 빙 뉴스로 다시 수집")
 health=summarize_queries(FEED_CHECKS,len(FEEDS))
+if PROVIDER=='bing':
+    health["fallbackProvider"]="bing"
+    if GOOGLE_BLOCKED is not None:health["googleBlockedQueries"]=GOOGLE_BLOCKED
+    health["fallbackNote"]=("구글 뉴스 검색이 모두 503/429로 막혀" if GOOGLE_BLOCKED is not None
+        else "같은 실행의 국내 뉴스 수집에서 구글 뉴스가 모두 막혀(503/429) 구글을 다시 부르지 않고")+\
+        " 이번 실행은 빙 뉴스 RSS로 수집했다(매체·순서가 구글과 다를 수 있다)."
 if not health["allCoreFeedsHealthy"]:
     # 11-17: 핵심 검색 일부만 실패하면 실패한 범주를 적고 발행한다(과반 실패면 예전처럼 이전 자료 유지).
     # Dedicated recent scoop searches are additive; their isolated failure never blocks.

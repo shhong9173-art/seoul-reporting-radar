@@ -5,7 +5,9 @@ on:
       - 'industry_collector.py'
       - 'scripts/industry_news_guard.py'
       - 'tests/test_industry_collector_dates.py'
+      - 'tests/test_industry_collector_bing.py'
       - 'tests/test_industry_news_guard.py'
+      - 'scripts/news_rss_provider.py'
       - '.github/workflows/industry-rss-date-ci.yml'
   push:
     branches: [main]
@@ -13,6 +15,8 @@ on:
       - 'industry_collector.py'
       - 'scripts/industry_news_guard.py'
       - 'tests/test_industry_collector_dates.py'
+      - 'tests/test_industry_collector_bing.py'
+      - 'scripts/news_rss_provider.py'
       - '.github/workflows/industry-rss-date-ci.yml'
   workflow_dispatch:
 permissions:
@@ -30,4 +34,5 @@ jobs:
         run: |
           python -m compileall -q industry_collector.py scripts/industry_news_guard.py
           python -m unittest discover -s tests -p 'test_industry_collector_dates.py' -v
+          python -m unittest discover -s tests -p 'test_industry_collector_bing.py' -v
           python -m unittest discover -s tests -p 'test_industry_news_guard.py' -v
