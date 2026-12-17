@@ -823,6 +823,46 @@ class HqSitemapFailures(unittest.TestCase):
         self.assertEqual((doc["pages"][0]["status"], doc["pages"][0]["error"]), ("failed", "robots.txt가 사이트맵을 막음 — 읽지 않음"))
 
 
+    def test_registry_transient_error_retried_once_within_a_run_budget(self):
+        # 12-11 10:59 UTC: 슬로바키아 RPO 503·ReadTimeout으로 법인 3곳이 한꺼번에 '일부 실패'(앞뒤 실행은 정상) — 한 번만 잠시 쉬고 다시 묻는다
+        ok = reg_get()
+        state = {"n": 0}
+        pauses = []
+
+        def flaky(url, **kw):
+            if "/rpo/v1/search" in url and state["n"] == 0:
+                state["n"] += 1
+                return R(503, "")
+            return ok(url, **kw)
+        doc = w.run(REG_PAGES, now=NOW, get=flaky, sleep=pauses.append)
+        pages = {p["id"]: p for p in doc["pages"]}
+        self.assertEqual(pages["plant-sk-register"]["status"], "ok")
+        self.assertIn(w.REGISTRY_RETRY_PAUSE, pauses)
+        # 404 같은 영구 오류는 다시 묻지 않는다
+        calls = []
+
+        def gone(url, **kw):
+            if "/rpo/v1/search" in url:
+                calls.append(url)
+                return R(404, "")
+            return ok(url, **kw)
+        doc = w.run(REG_PAGES, now=NOW, get=gone, sleep=lambda s: None)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("HTTP 404", {p["id"]: p for p in doc["pages"]}["plant-sk-register"]["error"])
+        # 등기가 계속 멈춘 날: 실행 전체에서 REGISTRY_RETRIES번까지만 다시 묻는다(작업 시간 10분)
+        many = [{**REG_PAGES[1], "id": f"sk-{i}", "ico": str(i)} for i in range(5)]
+        calls = []
+
+        def down(url, **kw):
+            if "statistics.sk" in url and not url.endswith("/robots.txt"):
+                calls.append(url)
+                raise TimeoutError("read timed out")
+            return ok(url, **kw)
+        doc = w.run(many, now=NOW, get=down, sleep=lambda s: None)
+        self.assertEqual(len(calls), len(many) + w.REGISTRY_RETRIES)
+        self.assertTrue(all(p["status"] == "failed" and "TimeoutError" in p["error"] for p in doc["pages"]))
+
+
 SITE = {"id": "plant-site", "company": "현대차", "label": "가상 체코 공장 경영진", "url": "https://ex.example.com/about/leadership/", "pair": "plant-cz-register"}
 CZ_ONLY = [REG_PAGES[0]]
 
