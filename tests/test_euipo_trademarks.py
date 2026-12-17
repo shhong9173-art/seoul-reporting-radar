@@ -146,6 +146,20 @@ class Euipo(unittest.TestCase):
         self.assertEqual([c["status"] for c in d["checks"]], ["ok", "ok"])
         self.assertTrue(next(c for c in d["checks"] if c["company"] == "포스코").get("baseline"))
 
+    def test_figurative_mark_is_not_a_new_name_12_12(self):
+        first = Fake({"Hyundai Motor Company": [tm("019000001", "PLEOS", "2026-09-10", [9, 12])]})
+        d1 = eu.run(CFG, None, NOW, client_id="C", secret="S", post=first.post, get=first.get)
+        fig = {**tm("019000005", "", "2026-11-03", [12]), "markFeature": "FIGURATIVE"}
+        fig.pop("wordMarkSpecification")
+        second = Fake({"Hyundai Motor Company": [fig, tm("019000001", "PLEOS", "2026-09-10", [9, 12])]})
+        d2 = eu.run(CFG, d1, NOW + dt.timedelta(days=7), client_id="C", secret="S", post=second.post, get=second.get)
+        f = next(x for x in d2["filings"] if x["applicationNumber"] == "019000005")
+        self.assertEqual((f["title"], f["isNew"], f["titleNew"], f["tier"]), ("(FIGURATIVE)", True, False, "C"))
+        f.update(titleNew=True, tier="B")                 # 고치기 전에 저장된 모양
+        d3 = eu.run(CFG, d2, NOW + dt.timedelta(days=8), client_id="C", secret="S", post=second.post, get=second.get)
+        f = next(x for x in d3["filings"] if x["applicationNumber"] == "019000005")
+        self.assertEqual((f["titleNew"], f["tier"]), (False, "C"))
+
     def test_signa_reads_while_euipo_is_blocked(self):
         # 11-09: EUIPO 운영 검색 403(구독 승인 대기) 동안 SIGNA_API_KEY로 같은 회사를 읽는다(11-09 탐침 응답 모양)
         f = SignaFake({"Hyundai Motor Company": [sg("019422142", "Genesis Box Buggy", "2026-09-14", [28]),
