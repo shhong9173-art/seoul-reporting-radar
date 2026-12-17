@@ -536,7 +536,23 @@ def html_shape(html):
     pdf = len(re.findall(r'href=["\'][^"\']+\.pdf', html, re.I))
     pages = sorted({int(x) for x in re.findall(r"[?&]page=(\d{1,3})", html)})
     top = " ".join(f"{k}:{v}" for k, v in classes.most_common(14))
-    return (f"태그 {dict(sorted(tags.items()))} · PDF 고리 {pdf} · 쪽 번호 {pages[:12]} · class 상위 {top}")[:1500]
+    return (f"태그 {dict(sorted(tags.items()))} · PDF 고리 {pdf} · 쪽 번호 {pages[:12]} · class 상위 {top}"
+            f" · 첫 결과 뼈대 {skeleton(html)}")[:2400]
+
+
+def skeleton(html, limit=60):
+    """첫 <details>(없으면 첫 h5·h4·h3가 든 덩어리) 안의 태그·class만 차례로 — 글자·주소·속성 값(class 말고)은 뺀다."""
+    m = re.search(r"<details\b.*?</details>", html, re.I | re.S) or re.search(r"<(?:div|li|article)\b[^>]*>(?:(?!</?(?:div|li|article)\b).)*?<h[3-5]\b.*?</h[3-5]>",
+                                                                          html, re.I | re.S)
+    if not m:
+        return "-"
+    out = []
+    for t in re.finditer(r"<(/?)([a-zA-Z][\w-]*)\b([^>]*)>", m.group(0)):
+        cls = re.search(r'class=["\']([^"\']{1,120})["\']', t.group(3))
+        out.append(f"<{t.group(1)}{t.group(2).lower()}{'.' + '.'.join(cls.group(1).split()[:3]) if cls and not t.group(1) else ''}>")
+        if len(out) >= limit:
+            break
+    return "".join(out)
 
 
 def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep, today=None):

@@ -255,6 +255,11 @@ class SitemapProbe(unittest.TestCase):
         self.assertIn("doc-title:2", shape)
         self.assertNotIn("Hankook", shape)
         self.assertNotIn("Gildong", shape)
+        det = ('<details class="card"><summary class="card-header"><h5 class="mb-0">FE/KTF/1 Hankook Gildong</h5></summary>'
+               '<div class="card-body"><span class="date">2026.12.01.</span><a href="/x.pdf">x</a></div></details>')
+        sk = p.skeleton(det)
+        self.assertEqual(sk, '<details.card><summary.card-header><h5.mb-0></h5></summary><div.card-body><span.date></span><a></a></div></details>')
+        self.assertNotIn("Hankook", p.html_shape(det))
 
     def test_gzip_sitemap_is_read(self):
         import gzip as gz
