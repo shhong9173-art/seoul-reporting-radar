@@ -2838,6 +2838,11 @@ const signed = (v) => (v === null || v === undefined ? '?' : `${v > 0 ? '+' : ''
 const ymd8 = (s) => (/^\d{8}/.test(String(s ?? '')) ? `${String(s).slice(0, 4)}-${String(s).slice(4, 6)}-${String(s).slice(6, 8)}` : String(s ?? ''));
 // 한전 입찰 신청 마감(bidAttendReqCloseDatetime). 수집기가 앞 12자만 저장해 '2026-11-10 18:00:00' 꼴은 '2026-11-10 1'로 남았다(11-23 kr_signals 화면:
 // '신청 마감 2026-11-10 1'). 시각이 온전할 때만 시각까지, 아니면 날짜만. 수집기 push는 한전·공정위·KOMIS 조회를 한 번 더 돌려 화면에서 고친다
+// 신청 마감 날짜(YYYY-MM-DD)가 오늘(KST)보다 앞서면 true — 날짜를 못 읽으면 false
+export function closedBefore(v, today) {
+  const d = /^(\d{4}-\d{2}-\d{2})/.exec(closeAtText(v));
+  return Boolean(d && today && d[1] < today);
+}
 export function closeAtText(v) {
   const s = String(v ?? '').trim();
   let m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(s);
@@ -3318,15 +3323,19 @@ export async function krSignals(ctx, args) {
     else {
       const rows = (doc.kepco ?? []).filter((x) => matches(q, x.name, x.company, x.place))
         .sort((a, b) => (b.price ?? 0) - (a.price ?? 0) || String(b.noticeDate).localeCompare(String(a.noticeDate)));
+      // 12-12: 한전 조회가 11-28부터 실패해 11-02·11-10에 신청 마감한 공고가 '입찰진행'으로 계속 보였다 — 오늘(KST)보다 앞선 마감엔 '(지남)'을 붙인다
+      const today = new Date(ctx.now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
       out.push(`\n[한전 전자입찰 · 전력기기·전선 자재구매(+HVDC·765kV급 공사) · 추정가격 큰 순] ${rows.length}건`);
       // 11-29: 조회가 실패하면 수집기는 예전 목록을 그대로 둔다 — 진행 상태·신청 마감이 지금과 다를 수 있다고 적는다
       if (k && k.status !== 'ok') {
         const seen = (doc.kepco ?? []).map((x) => String(x.firstSeen ?? '')).sort().pop();
         out.push(`   ⚠ 이번 조회 실패(${k.error ?? k.status}) — 아래는 ${k.lastOk ? `마지막 성공 조회(${String(k.lastOk).slice(0, 16).replace('T', ' ')})` : `예전 조회(마지막 성공 시각 미기록 · 새 공고를 마지막으로 본 때 ${seen ? seen.slice(0, 16).replace('T', ' ') : '모름'})`} 목록 그대로 — 진행 상태·신청 마감은 지금과 다를 수 있음`);
+        const gone = rows.filter((x) => closedBefore(x.closeAt, today)).length;
+        if (gone) out.push(`   그중 신청 마감이 오늘(${today})보다 앞선 공고 ${gone}건 — '입찰진행'·'공고진행'은 예전 조회 때 상태(유찰·재공고·낙찰 여부 미확인)`);
       }
       for (const x of rows.slice(0, limit)) {
         out.push(`- ${x.isNew ? '[신규] ' : ''}공고 ${ymd8(x.noticeDate)} · ${x.company} · ${x.state}${x.big ? ' · 대형' : ''} · 추정가격 ${eok(x.price)}`);
-        out.push(`   입찰건명: ${x.name}${x.closeAt ? ` · 신청 마감 ${closeAtText(x.closeAt)}` : ''}`);
+        out.push(`   입찰건명: ${x.name}${x.closeAt ? ` · 신청 마감 ${closeAtText(x.closeAt)}${closedBefore(x.closeAt, today) ? '(지남)' : ''}` : ''}`);
         out.push(`   공고번호 ${x.no}${(x.files ?? []).length ? ` · 첨부 ${x.files.slice(0, 2).join(', ')}` : ''} (원문: 한전 전자조달 srm.kepco.net에서 공고번호로)`);
       }
       if (!rows.length) out.push('없음');
