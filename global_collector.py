@@ -315,20 +315,10 @@ def translate(text: str) -> tuple[str, str]:
     if ko:
         return ko, "translated_ai"
 
-    url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ko&dt=t&q=" + urllib.parse.quote(text)
-    # 11-01 운영: 32건 중 16건이 보조 번역기(MyMemory)로 넘어가 품질이 낮았다('jailbreaking FSD' → '탈옥 금감원').
-    # 주 번역기를 세 번까지, 간격을 늘려(1·2·4초) 다시 묻는다.
-    for attempt in range(3):
-        try:
-            raw = json.loads(get(url, 10))
-            translated = "".join(part[0] for part in raw[0] if part and part[0]).strip()
-            if translated and (looks_korean(translated) or not re.search(r"[A-Za-z]", text)):
-                return translated, "translated"
-        except Exception:
-            pass
-        time.sleep(2 ** attempt)
+    # 12-17: 구글 비공식 번역 주소(translate.googleapis.com/translate_a, client=gtx)는 robots.txt가 'Disallow: /translate_a/'로 막고
+    # 공식 API도 아니다(탐침 12-17 — 옛 파서·RFC 9309 같음). 부르지 않는다 — 워커(Workers AI) 다음은 공식 무료 API(MyMemory)만.
 
-    # Second provider fallback. It is intentionally only used when Google translation failed.
+    # Second provider fallback (official MyMemory API) — only when the Worker translation failed.
     try:
         q = urllib.parse.quote(text[:500])
         mm = f"https://api.mymemory.translated.net/get?q={q}&langpair=en|ko"

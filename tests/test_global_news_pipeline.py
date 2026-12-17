@@ -595,15 +595,18 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         try:
             gc.worker_translate = lambda t: (calls.append(("ai", t)) or "고려아연, 미국 제련소 검토 착수")
             self.assertEqual(gc.translate("Korea Zinc starts US smelter study"), ("고려아연, 미국 제련소 검토 착수", "translated_ai"))
-            gc.worker_translate = lambda t: ""   # 워커 실패 → 구글 → 보조
+            gc.worker_translate = lambda t: ""   # 워커 실패 → 보조(MyMemory). 12-17: 구글 비공식 주소(robots.txt가 막음)는 부르지 않는다
+            asked = []
             def fake_get(url, timeout=15):
+                asked.append(url)
                 if "googleapis" in url:
-                    raise OSError("blocked")
+                    raise AssertionError("구글 비공식 번역 주소를 불렀다")
                 return '{"responseData":{"translatedText":"보조 번역"}}'.encode()
             gc.get = fake_get
             orig_sleep, gc.time.sleep = gc.time.sleep, (lambda s: None)
             try:
                 self.assertEqual(gc.translate("Korea Zinc starts US smelter study"), ("보조 번역", "translated_fallback"))
+                self.assertFalse([u for u in asked if "googleapis" in u])
             finally:
                 gc.time.sleep = orig_sleep
         finally:
