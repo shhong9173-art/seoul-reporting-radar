@@ -377,6 +377,12 @@ def edgar_search(phrase, start, end, *, get=None):
                     headers={"User-Agent": SEC_UA, "Accept": "application/json"}, get=get)
 
 
+def edgar_title(h):
+    """서식과 문서 설명. 본문 문서는 설명이 서식 이름 그대로라 '10-Q 10-Q'로 두 번 나오던 것(12-13)을 한 번만."""
+    form, desc = str(h.get("form") or "").strip(), str(h.get("description") or "").strip()
+    return form if not desc or desc.upper() == form.upper() else f"{form} {desc}".strip()
+
+
 def edgar_hits(body, phrase):
     rows = []
     for h in ((body or {}).get("hits") or {}).get("hits") or []:
@@ -492,7 +498,7 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, snippet_budget=2
             base = (bool(old.get("baseline")) if h["id"] in prev else
                     bool(known) and all(p not in known for p in phrases) and (h.get("date") or "") < new_from)
             items[h["id"]] = {**old, **h, "source": "EDGAR", "beat": beats, "phrases": phrases,
-                              "title": f"{h['form']} {h['description']}".strip(), "firstSeen": old.get("firstSeen") or stamp,
+                              "title": edgar_title(h), "firstSeen": old.get("firstSeen") or stamp,
                               **({"baseline": True} if base else {})}
         checks.append({"source": "EDGAR", "target": phrase, "status": "ok", "returned": len(hits), "kept": kept})
     # Context sentences for new EDGAR documents (budgeted). 발췌를 받은 문서도 약칭 정의를 아직 안 본 것은 한 번 다시 연다(실행당 8건).

@@ -335,6 +335,13 @@ class Partners(unittest.TestCase):
         self.assertTrue(far["dealNear"])
 
 
+class EdgarTitle(unittest.TestCase):
+    def test_main_document_form_is_not_written_twice(self):
+        self.assertEqual(w.edgar_title({"form": "10-Q", "description": "10-Q"}), "10-Q")
+        self.assertEqual(w.edgar_title({"form": "10-Q", "description": ""}), "10-Q")
+        self.assertEqual(w.edgar_title({"form": "10-Q", "description": "EX-10.4"}), "10-Q EX-10.4")
+
+
 class EdgarNoise(unittest.TestCase):
     HARTFORD = ("Basic industry 1,198 1,151 1.8 % Transportation 907 844 1.3 % Other 617 610 0.9 % Total $ 25,618 $ 24,052 37.2 % "
                 "Top Ten Exposures by Issuer [1] TPG Partners X $ 309 $ 308 0.5 % Goldman Sachs Group Inc. 196 178 0.3 % "
