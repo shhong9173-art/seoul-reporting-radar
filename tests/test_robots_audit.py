@@ -38,7 +38,52 @@ class Audit(unittest.TestCase):
         self.assertEqual((unknown, known), (1, 1))
         self.assertTrue(any("a.example/feed (x.py) robots.txt가 막음 — claudebot ← Disallow: /" in x for x in lines))
         # 12-17: 못 읽은 호스트는 이유·쓰는 파일을 적는다(실패로 치지는 않음)
-        self.assertIn("::notice title=robots-audit-unknown::c.example robots.txt 못 읽음(HTTP 503) — z.py", lines)
+        self.assertIn("::notice title=robots-audit-unknown::c.example 서버가 답했지만 robots.txt를 안 줌(HTTP 503) — z.py", lines)
+
+    def test_missing_intermediate_cert_is_read_with_the_watch_chain_12_17(self):
+        urls = {("www.eiass.go.kr", "/searchApi"): ("https://www.eiass.go.kr/searchApi/search.do", "kr_official_watch.py")}
+
+        class SSLError(Exception):
+            pass
+        seen = []
+
+        def get(u, headers=None, timeout=None, verify=None):
+            seen.append((u, verify))
+            if verify is None:
+                raise SSLError()
+            return R(200, "User-agent: *\nDisallow: /searchApi/\n")
+        old = a.CHAIN_FIX["www.eiass.go.kr"]
+        a.CHAIN_FIX["www.eiass.go.kr"] = lambda g: "/tmp/bundle.pem"
+        self.addCleanup(a.CHAIN_FIX.__setitem__, "www.eiass.go.kr", old)
+        lines = []
+        blocked, unknown, known = a.audit(urls, get, [], sleep=lambda s: None, out=lines.append)
+        self.assertEqual(seen, [("https://www.eiass.go.kr/robots.txt", None), ("https://www.eiass.go.kr/robots.txt", "/tmp/bundle.pem")])
+        self.assertEqual([b[0] for b in blocked], ["www.eiass.go.kr"])   # 사슬을 붙여 읽은 규칙으로 판단
+        self.assertEqual(unknown, 0)
+
+    def test_unreachable_host_is_asked_once_more_and_listed_apart_12_17(self):
+        urls = {("f.example", "/"): ("https://f.example/x", "f.py"), ("g.example", "/"): ("https://g.example/x", "g.py"),
+                ("h.example", "/link"): ("https://h.example/link/1", "h.py")}
+        calls = []
+
+        class Timeout(Exception):
+            pass
+
+        def get(u, headers=None, timeout=None):
+            calls.append(u)
+            if u.startswith("https://f.example") and calls.count(u) == 1:
+                raise Timeout()                              # 첫 번째만 시간 초과 → 다시 물으면 읽힘
+            if u.startswith(("https://g.example", "https://h.example")):
+                raise Timeout()                              # 두 번 다 연결 안 됨
+            return R(200, "User-agent: *\nAllow: /\n")
+        lines, stats = [], {}
+        ack = [{"host": "h.example", "path": "/link", "why": "화면 링크"}]
+        blocked, unknown, known = a.audit(urls, get, ack, sleep=lambda s: None, out=lines.append, stats=stats)
+        self.assertEqual(calls.count("https://f.example/robots.txt"), 2)
+        self.assertEqual(calls.count("https://g.example/robots.txt"), 2)  # 다시 묻는 건 한 번만
+        self.assertEqual((blocked, unknown, known, stats["unreachable"]), ([], 1, 1, 1))   # h.example은 확인해 둔 화면 링크뿐
+        self.assertIn("::notice title=robots-audit-unreachable::g.example 연결 안 됨(Timeout — 두 번) — g.py", lines)
+        self.assertFalse(any("h.example" in x or "f.example" in x for x in lines))
 
     def test_ack_file_parses_and_has_reasons(self):
         ack = json.loads(a.ACK.read_text(encoding="utf-8"))["ack"]
