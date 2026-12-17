@@ -948,6 +948,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // (11-02 운영: 11-01 출입처에 더한 금호석유화학의 08-14 반기보고서 '운송/서비스 4426→5577'이 첫 심사에서 A로 떴다)
     else if (c.verdict === '미보도 후보' && c.staleDays) push('C', W['scoop-screen'], { kind, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company,
       fact: `${title} (${c.kind ?? ''}) — 보도 대조 '미보도 후보' · 오래된 자료(접수 ${c.staleDays}일 전 — 새 시점 고리 필요)`, url: c.url });
+    // 12-18: 지분공시 단서 중 비율이 그대로인 보고(증감 0 — 계약·담보 변경 등)는 '미보도 후보'여도 B. 보고 사유를 확인하기 전엔 단서다
+    // (단독 데스크 '공시(정정 중 큰 변경·소송·계약)' 맨 위에 금호석유화학 임원·주요주주·KG스틸 대량보유 '비율 그대로'가 A로 올랐다)
+    else if (c.verdict === '미보도 후보' && c.source === 'DART 지분공시' && /비율\s*그대로/.test(String(c.title ?? ''))) push('B', W['scoop-screen'], { kind, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company,
+      fact: `${title} — 보도 대조 '미보도 후보' · 지분율 변동 없는 보고(계약·담보 변경 등 — 보고 사유 확인 전엔 단서)`, url: c.url });
     else if (c.verdict === '미보도 후보') push('A', W['scoop-screen'], { kind, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company, fact: `${title} (${c.kind ?? ''}) — 보도 대조 '미보도 후보'${early}${brief}${cmp}`, url: c.url });
     else if (c.verdict === '미확인') push('B', W['scoop-screen'], { kind, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company, fact: `${title} — 보도 대조 미확인(채널 실패)`, url: c.url });
     // 정정 중 큰 변경(금액 ±10%·기간 90일+·해지): '관련 보도 있음'이어도 그 기사는 원 계약 기사일 수 있다 — B로 올린다

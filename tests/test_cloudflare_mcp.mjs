@@ -2240,6 +2240,25 @@ test('radar_today: scoop candidates count as new only when first screened inside
   assert.match(s.text, /상변태 기반 판재 냉각/);  // 후보 목록에는 남는다
 });
 
+test('radar_today(12-18): 지분공시 단서 중 비율 그대로(증감 0)는 미보도 후보여도 B — 단독 데스크 실적 유형(공시)으로 안 감', async () => {
+  const env = PRIVATE().env;
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  const url = (r) => `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${r}`;
+  const doc = { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: [
+    { id: 'clue:zero', kind: '단서', source: 'DART 지분공시', company: '금호석유화학', title: '금호석유화학 · 임원·주요주주 · 홍길동(사실상지배주주) 비율 그대로', verdict: '미보도 후보', published: day, firstSeen: iso(2), url: url('20261215000147') },
+    { id: 'clue:move', kind: '단서', source: 'DART 지분공시', company: '영풍', title: '영풍 · 대량보유(5%) · 영풍개발 +0.13%p', verdict: '미보도 후보', published: day, firstSeen: iso(2), url: url('20261203000018') }] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  const r = (await call('radar_today', {}, { path: `/mcp/${TOKEN}`, env })).text;
+  const a = r.split('[A · ')[1].split('[B · ')[0];
+  assert.match(a, /영풍개발 \+0\.13%p/);                           // 비율이 움직인 보고는 그대로 A
+  assert.doesNotMatch(a, /비율 그대로/);
+  assert.match(r.split('[B · ')[1], /홍길동\(사실상지배주주\) 비율 그대로 — 보도 대조 '미보도 후보' · 지분율 변동 없는 보고/);
+  const desk = (await call('scoop_desk', {}, { path: `/mcp/${TOKEN}`, env })).text;
+  assert.doesNotMatch(desk.split('〈실적 있는 유형〉')[1]?.split('〈그 밖')[0] ?? '', /비율 그대로/);
+});
+
 test('radar_today(12-12): 즉시 알림 검토가 이미 기사 있어 뺀 단서는 자동 대조가 미보도 후보여도 진짜 미보도 후보 뒤로, 줄 끝에 나중 확인이라고 적는다', async () => {
   const opts = PRIVATE();
   const now = Date.now();
