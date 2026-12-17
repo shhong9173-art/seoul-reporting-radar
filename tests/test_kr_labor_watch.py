@@ -83,6 +83,17 @@ class Parse(unittest.TestCase):
         self.assertEqual(d["cases"][1]["name"], "주식회사 케이티엠앤에스 부당희망퇴직거부 구제 재심신청")
         self.assertIsNone(w.parse_detail("<html>Error 죄송합니다. 해당 페이지를 찾을 수 없습니다.</html>"))   # POST 오류 쪽(11-03 탐침 131)
 
+    def test_detail_with_blank_place_or_no_start_time_is_still_read_12_17(self):
+        # 12-17: 경남지노위 회의 상세 2건이 실행마다 '읽기 실패' — 회의장소가 비었거나 회의시간 꼴이 다르면 사건까지 버렸다(가상 사건)
+        blank_place = detail_html("경남", "심판회의", "", "2026-12-16", "14:00", [("2026부해908", "한국지엠 주식회사 부당감봉 구제신청", "14:00")])
+        d = w.parse_detail(blank_place)
+        self.assertEqual((d["commission"], d["place"], d["start"], [c["no"] for c in d["cases"]]), ("경남", "", "14:00", ["2026부해908"]))
+        no_time = blank_place.replace("<tr><th>회의시간</th><td>14:00 ~ 17:00</td></tr>", "<tr><th>회의시간</th><td>추후 공지</td></tr>")
+        d2 = w.parse_detail(no_time)
+        self.assertEqual((d2["start"], [c["no"] for c in d2["cases"]]), (None, ["2026부해908"]))
+        self.assertEqual(w.detail_shape(blank_place), "1111111")
+        self.assertEqual(w.detail_shape("<html>Error 죄송합니다. 해당 페이지를 찾을 수 없습니다.</html>"), "0000000")
+
     def test_enforcement_fine_meeting_says_a_relief_order_came_first_12_12(self):
         # 12-12: 충북지노위 '이행강제금 부과회의(1차)'(LG화학 부당해고 구제신청)가 여느 심판회의처럼만 적혔다
         n = {"commissionName": "충북지방노동위원회", "meeting": "이행강제금 부과회의(1차)", "day": "2026-12-17", "time": "17:00",
