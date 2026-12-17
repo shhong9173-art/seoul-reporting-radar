@@ -26,6 +26,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 import urllib.robotparser
 import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
@@ -79,6 +80,45 @@ def robots_ok(text, path):
     rp = urllib.robotparser.RobotFileParser()
     rp.parse(text.splitlines())
     return all(rp.can_fetch(a, path) for a in AGENTS) and rp.can_fetch("*", path)
+
+
+def robots_why(text, path):
+    """막힌 까닭 — [(막힌 이름들, 그 이름에 걸린 그룹의 User-agent들, 막는 규칙)]. 12-17: 외신 RSS 탐침이 '허용 False'만 내서
+    모든 수집기를 막는지(*), AI 수집기 이름만 막는지 가를 수 없었다. 판단은 can_fetch와 같은 그룹·같은 규칙을 찾는다 —
+    파이썬 3.13 뒤 robotparser(RFC 9309: 그룹 합치기·가장 긴 규칙)와 그 전(파일 순서로 처음 맞는 규칙) 모두."""
+    if not isinstance(text, str):
+        return []
+    rpmod = urllib.robotparser
+    rp = rpmod.RobotFileParser()
+    rp.parse(text.splitlines())
+    if hasattr(rpmod, "normalize_uri"):
+        target = rpmod.normalize_uri(urllib.parse.urlunsplit(("", "", *urllib.parse.urlsplit(path)[2:]))) or "/"
+    else:
+        parsed = urllib.parse.urlparse(urllib.parse.unquote(path))
+        target = urllib.parse.quote(urllib.parse.urlunparse(("", "", parsed.path, parsed.params, parsed.query, parsed.fragment))) or "/"
+    new_api = hasattr(rp, "_find_entry")
+    found = {}
+    for agent in (*AGENTS, "*"):
+        if rp.can_fetch(agent, path):
+            continue
+        entry = rp._find_entry(agent) if new_api else (next((e for e in rp.entries if e.applies_to(agent)), None) or rp.default_entry)
+        if entry is None:
+            rule, groups = "전체 막음(robots.txt 응답 401·403 등)", ()
+        else:
+            deciding, best = None, -1
+            for line in entry.rulelines:
+                m = line.applies_to(target)
+                if not m:
+                    continue
+                if not new_api:                    # 옛 robotparser: 파일 순서로 처음 맞는 규칙
+                    deciding = line
+                    break
+                if int(m) > best or (int(m) == best and line.allowance):
+                    deciding, best = line, int(m)
+            rule = str(deciding) if deciding is not None else "?"
+            groups = tuple(entry.useragents)
+        found.setdefault((groups, rule), []).append(agent)
+    return [(names, groups, rule) for (groups, rule), names in found.items()]
 
 
 def tree(obj, path="", depth=0, out=None, limit=7):
@@ -168,6 +208,9 @@ class Robots:
         target = (u.path or "/") + (f"?{u.query}" if u.query else "")
         ok = rule if rule in (True, None) else robots_ok(rule, target)
         self.out(f"::notice title=eu-registry-probe::{u.netloc}{shown_path(u.path, 40)} 허용 {ok}")
+        if ok is False and isinstance(rule, str):
+            why = " / ".join(f"{'·'.join(names)} ← [User-agent: {', '.join(groups) or '?'}] {r}" for names, groups, r in robots_why(rule, target))
+            self.out(f"::notice title=eu-registry-probe::{u.netloc}{shown_path(u.path, 40)} 막는 규칙 — {why[:900]}")
         return ok is True
 
 

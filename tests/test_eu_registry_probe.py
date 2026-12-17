@@ -275,6 +275,21 @@ class SitemapProbe(unittest.TestCase):
         self.assertNotIn("gildong", shapes.lower())
         self.assertNotIn("mailto", shapes)
 
+    def test_robots_why_names_the_group_and_rule_12_17(self):
+        text = "User-agent: ClaudeBot\nUser-agent: anthropic-ai\nDisallow: /\n\nUser-agent: *\nDisallow: /wp-admin/\nAllow: /\n"
+        why = p.robots_why(text, "/feed/")
+        self.assertEqual(len(why), 1)
+        names, groups, rule = why[0]
+        self.assertEqual((sorted(names), groups, rule), (["anthropic-ai", "claudebot"], ("ClaudeBot", "anthropic-ai"), "Disallow: /"))
+        self.assertEqual(p.robots_why(text, "/feed/") and p.robots_ok(text, "/feed/"), False)
+        both = p.robots_why("User-agent: *\nDisallow: /rss/search\n", "/rss/search?q=x")
+        self.assertEqual(both, [([*p.AGENTS, "*"], ("*",), "Disallow: /rss/search")])          # 모든 수집기를 막음
+        self.assertEqual(p.robots_why("User-agent: *\nDisallow: /x\n", "/feed/"), [])           # 막히지 않으면 빈 목록
+        lines = []
+        rb = p.Robots(lambda url, headers=None, timeout=None: R(200, text=text), lines.append)
+        self.assertFalse(rb.allowed("https://pub.example/feed/"))
+        self.assertTrue(any("막는 규칙 — claudebot·anthropic-ai ← [User-agent: ClaudeBot, anthropic-ai] Disallow: /" in x for x in lines))
+
     def test_robots_is_asked_as_text_and_406_is_not_allow_12_17(self):
         # 12-17: ORSR이 탐침 머리(Accept에 text/plain 없음)에 robots.txt를 406으로 줘서 '없음 = 허용'으로 보고 막힌 발췌를 읽었다
         seen, lines = [], []
