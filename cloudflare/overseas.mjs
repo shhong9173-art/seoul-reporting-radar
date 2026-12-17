@@ -1821,6 +1821,12 @@ export function usTsbLine(list) {
     + list.map((m) => `${m.campaign ? `캠페인 ${m.campaign} · ` : ''}${m.kind} · 문서 ${m.doc} ${m.date}${tsbDays(m.leadDays)} · ${(m.models ?? []).join('·')} ${(m.years ?? []).join('·')} · 맞은 낱말 ${(m.parts ?? []).join('·')} · 「${clipText(m.summary ?? '', 160)}」 ${m.url}`).join('\n     ');
 }
 
+// 12-12: 무상수리 공지 4913(쏘렌토)의 기간이 '2026-12-10 ~ 2026-06-09'로 끝이 시작보다 앞이었다 — 그대로 두되 날짜를 믿기 전에 원문을 보라고 적는다
+export function backwardsRange(v) {
+  const m = /^\s*(\d{4}-\d{2}-\d{2})\s*~\s*(\d{4}-\d{2}-\d{2})/.exec(String(v ?? ''));
+  return Boolean(m && m[2] < m[1]);
+}
+const BACKWARDS = '(끝나는 날이 시작보다 앞 — 공지 오기 또는 읽기 오류일 수 있음, 첨부 고객통지문·회사 확인)';
 export function freeRepairSection(doc, q, limit, showAll, ctx) {
   const fr = doc?.freeRepair;
   const c = (doc?.checks ?? []).find((x) => x.source === FREE_REPAIR_SOURCE);
@@ -1840,7 +1846,7 @@ export function freeRepairSection(doc, q, limit, showAll, ctx) {
   for (const x of rows.slice(0, limit)) {
     out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.date || '?'} · ${x.company ? `${x.tier} · ${x.company}` : '다른 브랜드'} · ${x.title} · 글 번호 ${x.no}`);
     if (x.detail === 'ok') {
-      out.push(`   잡힌 사실: ${x.maker || '제작사 ?'} · ${x.model || '차명 ?'} · 대상 ${Number.isFinite(x.units) ? `${x.units.toLocaleString('en-US')}대` : '대수 미기재'}${x.produced ? ` · 생산기간 ${x.produced}` : ''}${x.period ? ` · 무상수리 기간 ${x.period}` : ''}`);
+      out.push(`   잡힌 사실: ${x.maker || '제작사 ?'} · ${x.model || '차명 ?'} · 대상 ${Number.isFinite(x.units) ? `${x.units.toLocaleString('en-US')}대` : '대수 미기재'}${x.produced ? ` · 생산기간 ${x.produced}${backwardsRange(x.produced) ? BACKWARDS : ''}` : ''}${x.period ? ` · 무상수리 기간 ${x.period}${backwardsRange(x.period) ? BACKWARDS : ''}` : ''}`);
       if (x.brandConflict) out.push(`   ⚠ 게시판 머리말·제작사 칸은 ${x.brandConflict.board} — ${x.brandConflict.by}은(는) ${x.brandConflict.found}(공지 오기일 수 있음, 원문·회사 확인)`);
       // swapped: 공지가 '무상점검내용'에 조치를, '조치사항'에 원인 문장을 적었다(11-22 4884) — 수집기가 바꿔 읽었으니 칸 이름을 밝힌다
       if (x.reason) out.push(`   ${x.swapped ? '원인(공지의 조치 칸 원문 — 공지가 두 칸을 바꿔 적어 바꿔 읽음)' : '내용(공지 원문)'}: 「${clipText(x.reason, 320)}」`);
