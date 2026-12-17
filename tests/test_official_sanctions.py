@@ -227,6 +227,27 @@ class Parse(unittest.TestCase):
         half = lambda url, params=None, **kw: R(content=b"<!DO") if url == osn.PIPC_FILE_DL else R(content=b"%PDF-1.4") if url == orig else get(url, params)
         st6, c6 = osn.refresh_pipc_decisions(None, get=half, now=NOW, read_pdf=lambda raw, n: real)
         self.assertEqual((c6["status"], c6["read"], c6["outcomes"].get("original")), ("ok", 1, 1))
+        # 12-12: 연결 끊김 한 번은 10초 쉬고 다시 — 그 실행에 읽는다. 실행당 2번까지, 그 뒤는 그대로 일부 실패
+        def drops(n):
+            left = [n]
+
+            def g(url, params=None, **kw):
+                if url.startswith(osn.PIPC_AGENDA_VIEW) and left[0] > 0:
+                    left[0] -= 1
+                    raise type("ConnectionError", (Exception,), {})("RemoteDisconnected")
+                return get(url, params)
+            return g
+        naps = []
+        st7, c7 = osn.refresh_pipc_decisions(None, get=drops(1), now=NOW, pause=naps.append, read_pdf=lambda raw, n: real)
+        self.assertEqual((c7["status"], c7["read"], c7["outcomes"].get("retried")), ("ok", 1, 1))
+        self.assertNotIn("error", c7)
+        self.assertIn(10, naps)
+        st8, c8 = osn.refresh_pipc_decisions(None, get=drops(3), now=NOW, pause=lambda s: None, read_pdf=lambda raw, n: real)
+        self.assertEqual((c8["status"], c8["read"], c8["queued"]), ("partial", 0, 1))
+        self.assertTrue(c8["error"].startswith("ConnectionError"))
+        bad_type = lambda url, params=None, **kw: (_ for _ in ()).throw(ValueError("x")) if url.startswith(osn.PIPC_AGENDA_VIEW) else get(url, params)
+        _, c9 = osn.refresh_pipc_decisions(None, get=bad_type, now=NOW, pause=lambda s: None, read_pdf=lambda raw, n: real)
+        self.assertEqual((c9["status"], "retried" in c9.get("outcomes", {})), ("partial", False))   # 연결 오류가 아니면 다시 안 묻는다
 
     def test_pipc_old_decisions_with_original_links_only(self):
         # 11-21 탐침: 2020~2023년 결정문 화면은 변환 링크 없이 javascript:fn_egov_downFile('…','…','…')만 — 줄에 21건이 '첨부 없음'으로 쌓였다
