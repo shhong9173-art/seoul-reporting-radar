@@ -735,13 +735,21 @@ BLANK_HINTS = ("captcha", "verify", "just a moment", "checking your browser", "e
                "cloudflare", "litespeed", "maintenance", "service unavailable", "__next", "id=\"root\"", "id=\"app\"")
 REGISTRY_LATER_MAX = 6
 REGISTRY_TRANSIENT = re.compile(r"HTTP 5\d\d|ConnectionError|SSLError|RemoteDisconnected|ChunkedEncodingError")
+# 12-17: 18:50·19:33 실행에서 슬로바키아 RPO가 HTTP 429(호출 제한). 그날 PR 머지로 이 감시가 25분 사이 세 번 돌았다. 429를 받은 등기는
+# 이번 실행에서 다른 법인도 더 부르지 않고(다시 묻기·끝에 다시 묻기도 안 함) 다음 실행에 읽는다
+REGISTRY_LIMITED = re.compile(r"HTTP 429")
+# 12-17: 그날 머지 push 실행·탐침이 겹쳐 슬로바키아 RPO를 짧은 사이 여러 번 불렀다(18:50·19:33 HTTP 429). 등기는 하루 두 번(06:30·16:50 예약)이면
+# 충분하다 — 직전 정상 조회가 REGISTRY_MIN_GAP 안이면 그 결과를 그대로 두고 부르지 않는다(조회 시각은 그때 것). 429를 받은 등기는
+# 받은 때부터 REGISTRY_MIN_GAP 동안 '대기'(실패 아님 — 미확인)로 두고 부르지 않는다. 저장 없는 시험 실행(--dry-run)은 직전 결과가 없어 늘 부른다
+REGISTRY_MIN_GAP = dt.timedelta(hours=3)
 # 한 실행에서 다시 묻는 횟수 상한 — 등기 전체가 멈춘 날 법인 11곳마다 기다리면 작업 시간 10분(평소 3~6분)을 넘는다
 REGISTRY_RETRIES = 2
 
 
 def _get_json(get, url, sleep=None, budget=None):
-    """(JSON 또는 None, 오류). sleep과 남은 횟수(budget={"left": n})를 주면 일시 오류(연결 끊김·시간 초과·HTTP 429·5xx)에 한 번만 잠시 쉬고 다시 묻는다 —
-    12-11 10:59 UTC 슬로바키아 RPO가 503·ReadTimeout으로 기아·모비스·현대제철 법인 3곳을 한꺼번에 '일부 실패'로 만들었다(앞뒤 실행은 정상)."""
+    """(JSON 또는 None, 오류). sleep과 남은 횟수(budget={"left": n})를 주면 일시 오류(연결 끊김·시간 초과·5xx)에 한 번만 잠시 쉬고 다시 묻는다 —
+    12-11 10:59 UTC 슬로바키아 RPO가 503·ReadTimeout으로 기아·모비스·현대제철 법인 3곳을 한꺼번에 '일부 실패'로 만들었다(앞뒤 실행은 정상).
+    12-17: HTTP 429(호출 제한)는 다시 묻지 않는다 — 그 등기는 이번 실행에서 더 부르지 않는다(run의 REGISTRY_LIMITED)."""
     for attempt in (0, 1):
         try:
             r = get(url, headers={**page_watch.HEADERS, "Accept": "application/json"}, timeout=60)
@@ -751,7 +759,7 @@ def _get_json(get, url, sleep=None, budget=None):
             code = getattr(r, "status_code", 0)
             if code == 200:
                 break
-            err, transient = f"HTTP {code}", code == 429 or 500 <= code < 600
+            err, transient = f"HTTP {code}", 500 <= code < 600
         if attempt or not transient or sleep is None or not budget or budget.get("left", 0) <= 0:
             return None, err
         budget["left"] -= 1
@@ -816,7 +824,7 @@ def bulletin_hits(body, want):
     return hits
 
 
-def krs_bulletin(pages, out_pages, events, prev_state, *, now, stamp, get, sleep, budget=None, robots=None):
+def krs_bulletin(pages, out_pages, events, prev_state, *, now, stamp, get, sleep, budget=None, robots=None, limited=None):
     """폴란드 법원 등기 감시 법인(pl-krs)을 일일 변경 목록에서 찾는다 → (state, 새 이벤트, check). 감시 법인이 없으면 (None, [], None).
     읽는 날: 직전에 읽은 마지막 날(한 번 더 — 읽을 때 하루 중이었을 수 있다)부터 바르샤바 어제까지, 많아야 BULLETIN_BACK_DAYS+1일."""
     want = {}
@@ -844,6 +852,9 @@ def krs_bulletin(pages, out_pages, events, prev_state, *, now, stamp, get, sleep
     rp, rerr = robots[host]
     if rp is None or not robots_allows(rp, KRS_BULLETIN.format(day=yesterday.isoformat())):
         err = rerr or "robots.txt가 막음 — 읽지 않음"
+        yesterday = start - dt.timedelta(days=1)          # 이번 실행은 안 읽는다
+    elif "pl-krs" in (limited or {}):                     # 12-17: 같은 등기(KRS)가 이번 실행에서 호출 제한(429)을 줬다
+        err = f"호출 제한(HTTP 429) — {limited['pl-krs']} 조회에서 받아 이번 실행은 읽지 않음"
         yesterday = start - dt.timedelta(days=1)          # 이번 실행은 안 읽는다
     day = start
     while day <= yesterday:
@@ -1297,11 +1308,17 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                 have.add(e["id"])
 
     retry_budget = {"left": REGISTRY_RETRIES}   # 등기 일시 오류에 다시 묻는 횟수(실행 전체)
+    limited = {}                                 # 호출 제한(429)을 준 등기 → 그 법인 이름(이번 실행은 더 부르지 않는다)
     queue, later, slept = list(pages), [], False
     for p in queue:                                  # 등기 일시 오류로 못 읽은 법인은 끝에 한 번 더(queue 뒤에 붙인다)
         again = p.get("_again") is True
         if again:
             p = {k: v for k, v in p.items() if k != "_again"}
+            if p.get("registry") in limited:         # 그 사이 같은 등기가 호출 제한(429)을 줬다 — 첫 시도의 실패 줄을 두고 다시 묻지 않는다
+                for r in out_pages:
+                    if r.get("id") == p["id"] and r.get("status") == "failed":
+                        r["error"] = f"{r.get('error')}(끝에 다시 묻지 않음 — 그 사이 이 등기가 호출 제한(HTTP 429))"
+                continue
             if not slept:
                 sleep(REGISTRY_LATER_WAIT)
                 slept = True
@@ -1323,6 +1340,22 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             out_pages.append(rec)
 
         reg = p.get("registry")
+        if reg and not again and old:
+            def _at(x):
+                try:
+                    t = dt.datetime.fromisoformat(str(x or ""))
+                except ValueError:
+                    return None
+                return t if t.tzinfo else None
+            last, hit = _at(old.get("checkedAt")), _at(old.get("limitedAt"))
+            if old.get("status") == "ok" and last and dt.timedelta(0) <= now - last < REGISTRY_MIN_GAP:
+                out_pages.append({**old, "reused": True})          # 직전 정상 조회를 그대로(조회 시각도 그때 것)
+                continue
+            if old.get("limited") and hit and dt.timedelta(0) <= now - hit < REGISTRY_MIN_GAP:
+                until = (hit + REGISTRY_MIN_GAP).astimezone(KST)
+                keep_old(status="waiting", reason=f"{REGISTRY_LABEL[reg]} 호출 제한(HTTP 429) 뒤 쉼 — {until:%m-%d %H:%M} 뒤 다시",
+                         limited=True, limitedAt=old["limitedAt"])
+                continue
         fetch_url = REGISTRY_API[reg].format(ico=p["ico"]) if reg else p["url"]   # 등기는 API 주소의 robots.txt를 본다
         host = urlparse(fetch_url).netloc.lower()
         if host not in robots:
@@ -1454,9 +1487,18 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             out_pages.append(rec)
             continue
         if reg:
+            if reg in limited:
+                keep_old(status="waiting", reason=f"{REGISTRY_LABEL[reg]} 호출 제한(HTTP 429) — {limited[reg]} 조회에서 받아 이번 실행은 더 묻지 않음",
+                         limited=True, limitedAt=stamp)
+                continue
             res = registry_fetch(p, get=get, today=now.date().isoformat(), sleep=sleep, budget=retry_budget)
             sleep(PAUSE)
             if res["status"] != "ok":
+                if REGISTRY_LIMITED.search(str(res.get("error") or "")):
+                    limited[reg] = p.get("label") or p.get("company") or p["id"]
+                    keep_old(status="failed", error=res["error"] + (f"(끝에 {REGISTRY_LATER_WAIT:.0f}초 뒤 다시 물었을 때)" if again else "")
+                             + f" — 이 등기는 {REGISTRY_MIN_GAP.seconds // 3600}시간 쉼", limited=True, limitedAt=stamp)
+                    continue
                 if not again and len(later) < REGISTRY_LATER_MAX and REGISTRY_TRANSIENT.search(str(res.get("error") or "")):
                     later.append(p["id"])
                     queue.append({**p, "_again": True})
@@ -1545,7 +1587,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
         rec.update(status="ok", people=people, terms=terms, dated=dated, count=len(people), lastOk=stamp, finalUrl=res["final"], parser=PARSER)
         out_pages.append(rec)
     bulletin, b_new, b_check = krs_bulletin(pages, out_pages, events, (previous or {}).get("krsBulletin"), now=now, stamp=stamp, get=get,
-                                            sleep=sleep, budget=retry_budget, robots=robots)
+                                            sleep=sleep, budget=retry_budget, robots=robots, limited=limited)
     add(b_new)
     by_id = {p["id"]: p for p in pages}
     annotate_pairs(events, out_pages, by_id, stamp)
@@ -1554,6 +1596,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
     bad = [p for p in out_pages if p.get("status") != "ok"]
     # radar_today 수집 상태 줄(digest.mjs는 checks의 실패를 '일부 실패 N건(…) — 해당 부분 0건은 미확인'으로 적는다)
     checks = [{"source": p.get("label") or p["id"], "status": "ok"} if p.get("status") == "ok" else
+              {"source": p.get("label") or p["id"], "status": "waiting", "reason": p.get("reason") or "대기"} if p.get("status") == "waiting" else
               {"source": p.get("label") or p["id"], "status": p.get("status") or "failed", "error": p.get("error") or p.get("note") or "미확인"}
               for p in out_pages]
     if b_check:
@@ -1588,7 +1631,8 @@ def page_line(p):
                 + (f" · 날짜 없는 사이트맵 기준선 {d['baseline']}개(이번엔 안 엶)" if d.get("baseline") else "")
                 + (f" · 바뀐 규칙으로 다시 보고 내림 {d['retracted']}" if d.get("retracted") else "")
                 + (f" · 기준 {b.get('source')} {b.get('count', 0)}건" if b else ""))
-    return (f"{p['id']} {p.get('status')}{'(' + p['error'] + ')' if p.get('error') else ''}{'(' + p['note'] + ')' if p.get('note') else ''}{moved}"
+    return (f"{p['id']} {p.get('status')}{'(' + p['error'] + ')' if p.get('error') else ''}{'(' + p['note'] + ')' if p.get('note') else ''}"
+            f"{'(' + p['reason'] + ')' if p.get('reason') else ''}{'(직전 조회 ' + str(p.get('checkedAt'))[5:16] + ' 결과 그대로)' if p.get('reused') else ''}{moved}"
             f" · 이번에 읽은 이름 {p.get('found', 0)}(대표급 {p.get('top', 0)}) · 지문 {p.get('fp', '-')}"
             + (f" · 등기 {d.get('registry')} 구성원 {d.get('members')}"
                + (f" · 마지막 등기 기록 {d.get('lastEntry')}번 {d.get('lastEntryDate')} · API 기준일 {d.get('asOf')}" if d.get("lastEntry") else "")
@@ -1613,7 +1657,9 @@ def summary(doc):
     # 12-17: 폴란드 등기 일일 변경 목록 — 읽은 날·이번에 잡힌 감시 법인 기록 수만(법인 번호·이름은 안 찍는다)
     kline = (f" · 폴란드 등기 일일 목록 {kc['status']}(읽은 날 {', '.join(d[5:] for d in kb.get('read') or []) or '없음'}"
              f"{' · ' + kc['error'] if kc.get('error') else ''}) 감시 법인 새 기록 {sum(1 for e in new if e.get('kind') == 'entry')}건" if kc else "")
-    return (f"상태 {doc.get('status')} · 페이지 {len(pages)}(정상 {sum(1 for p in pages if p.get('status') == 'ok')}) · "
+    reused, waiting = sum(1 for p in pages if p.get("reused")), sum(1 for p in pages if p.get("status") == "waiting")
+    return (f"상태 {doc.get('status')} · 페이지 {len(pages)}(정상 {sum(1 for p in pages if p.get('status') == 'ok')}"
+            f"{f' — 등기 직전 결과 그대로 {reused}' if reused else ''}{f' · 등기 호출 제한 대기 {waiting}' if waiting else ''}) · "
             f"이번 새 변화 {len(new)}(A {sum(1 for e in new if e.get('tier') == 'A')})"
             + (f" · 짝 비교 {len(pairs)}(명단 엇갈림 {odd}) · 한쪽만 바뀐 변화 {one_side}" if pairs else "") + kline)
 
