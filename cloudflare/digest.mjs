@@ -5,6 +5,7 @@ import { FAIL_TRACK_START, readFeed, readFeeds, weekdayHours } from './screen.mj
 import { storeOp } from './store.mjs';
 import { EXCLUDING, alertBeforeArticle, entryLabel, loadLedger, matchHandled } from './handled.mjs';
 import { dispatchHealth } from './dispatch.mjs';
+import { lineText } from './gloss.mjs';
 import { browserHealth } from './local_browser.mjs';
 import { alertHealth, taskHealth } from './alert_health.mjs';
 import { runsHealth } from './gh_runs.mjs';
@@ -144,8 +145,6 @@ function baselineOf(rows, key = 'firstSeen') {
 // A로 올리고 나라+품목+반덤핑으로 대조한다. 일련번호만 바뀐 줄·옛 공지·업종 밖 품목·인도 DGTR 절차 공지는 위 규칙 그대로(C).
 const INIT_PRODUCT_KO = /전기강판|냉연|열연|아연도금|도금강판|도금 강판|컬러강판|스테인리스|탄소강 강판|강연선|형강|후판|선재|강관|타이어|케이블|PVC|PET|카프로락탐|폴리아미드 필름|알루미늄박|철강/;
 export const INIT_MAX_DAYS = 14;
-// 대만 관무서 사건 표 줄 끝의 첨부 이름(申請書 公開版·Part1~10·應訴申請表·odt檔案·pdf檔案)은 화면에서 뗀다(12-07 — 사실 줄이 첨부 이름으로 길어졌다)
-export const lineText = (e) => (/^tw-ad-/.test(String(e?.pageId ?? '')) ? String(e?.text ?? '').replace(/\s+(?:申請書|應訴申請表|附件|Part\s*\d|odt檔案|pdf檔案)[\s\S]*$/, '') : String(e?.text ?? ''));
 export function foreignInitiation(e) {
   const text = String(e?.text ?? '');
   const gloss = foreignGloss(e?.pageId, text);
