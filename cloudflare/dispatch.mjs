@@ -2,7 +2,7 @@
 // so a Cloudflare cron (every 10 minutes, all day) asks GitHub to run each
 // watch at its slot through workflow_dispatch. GitHub's cron stays as a fallback. Results go to a private log blob.
 import { storeOp } from './store.mjs';
-import { pollDue, pollRuns } from './gh_runs.mjs';
+import { pollDue, pollRuns, rerunCandidates } from './gh_runs.mjs';
 
 const REPO = 'shhong9173-art/seoul-reporting-radar';
 const KST_MS = 9 * 3600000;
@@ -233,9 +233,38 @@ export async function runSchedule(env, when, deps = {}) {
   const entries = await requestSlots(env, when, deps);
   // GitHub 실행 실패 감시(gh_runs.mjs): 매시 00·30분 칸, 요청을 보낸 뒤. 실패해도 다음 칸에 다시 읽는다.
   if (pollDue(when)) {
-    try { await pollRuns(env, when, deps.fetch ?? fetch); } catch { /* 저장소 오류 등 — radar_today가 '확인이 멈춤'으로 알림 */ }
+    let polled = null;
+    try { polled = await pollRuns(env, when, deps.fetch ?? fetch); } catch { /* 저장소 오류 등 — radar_today가 '확인이 멈춤'으로 알림 */ }
+    if (polled?.status === 'ok' && env?.GITHUB_DISPATCH_TOKEN) {
+      try { entries.push(...await rerunFailed(env, when, polled.workflows, deps)); } catch { /* 다음 확인에서 */ }
+    }
   }
   return entries;
+}
+
+// 12-18: 실패한 수집 실행 한 번 다시 요청(gh_runs.mjs RERUN_ON_FAIL). 같은 실패 실행에는 한 번만(요청 기록 rerunOf),
+// 그 워크플로의 예약 칸이 20분 전~60분 뒤에 있으면 그 칸에 맡긴다(겹쳐 돌지 않게). 한 확인에 3곳까지.
+const RERUN_PER_POLL = 3;
+export function slotNear(workflow, when) {
+  for (let m = -20; m <= 60; m += 10) if (dueAt(new Date(when.getTime() + m * 60000)).includes(workflow)) return true;
+  return false;
+}
+export function rerunDue(workflows, log, when) {
+  const asked = new Set((Array.isArray(log) ? log : []).map((e) => e?.rerunOf).filter(Boolean));
+  return rerunCandidates(workflows, when.getTime()).filter((c) => !asked.has(c.runId) && !slotNear(c.workflow, when)).slice(0, RERUN_PER_POLL);
+}
+async function rerunFailed(env, when, workflows, deps) {
+  const ctx = { env, now: when };
+  const { row } = await storeOp(ctx, 'blobs.get', { name: LOG_BLOB });
+  let log = [];
+  try { log = row ? JSON.parse(row.body) : []; } catch { log = []; }
+  const due = rerunDue(workflows, log, when);
+  if (!due.length) return [];
+  const doFetch = deps.fetch ?? fetch;
+  const out = [];
+  for (const c of due) out.push({ at: when.toISOString(), workflow: c.workflow, ...await requestRun(env, c.workflow, doFetch, deps.sleep), rerunOf: c.runId });
+  await appendLog(ctx, out);
+  return out;
 }
 
 // 11-30: 놓친 칸 메우기 — 3초 뒤 다시 요청도 실패한 칸(5xx·연결 끊김)을 다음 10분 칸에서 한 번 더 요청한다(GitHub 장애가 몇 분 이어질 때).

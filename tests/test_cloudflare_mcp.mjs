@@ -21,8 +21,8 @@ import { publicationDate, verifyEvidence } from '../cloudflare/evidence.mjs';
 import { allowedUrl, binaryKind, dartViewerDocs, relayKey } from '../cloudflare/live_tools.mjs';
 import { foreignGloss } from '../cloudflare/gloss.mjs';
 import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, weekdayHours } from '../cloudflare/screen.mjs';
-import { catchUpDue, dueAt, newsDue, nextSlot, runSchedule, SLOTS } from '../cloudflare/dispatch.mjs';
-import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_runs.mjs';
+import { catchUpDue, dueAt, newsDue, nextSlot, rerunDue, runSchedule, slotNear, SLOTS } from '../cloudflare/dispatch.mjs';
+import { failStreak, mergeRuns, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
 import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
@@ -1472,6 +1472,40 @@ test('해외 페이지·파트너 공시·무역구제·미 소송 머리(12-12)
   assert.match(partner, /해외 파트너 공시 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 19:00 KST\)/);
   assert.doesNotMatch(trade, /이 결과 뒤 GitHub 실행/);
   assert.match(lit, /미국 소송·ITC 337조 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-12 19:00 KST\)/);
+});
+
+test('실패한 수집 실행 한 번 다시 요청(12-18): 국내 공공 원천 워크플로가 처음 실패하면 20분~3시간 사이 한 번만, 예약 칸 가까우면 그 칸에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const run = (id, file, at, c, e = 'workflow_dispatch') => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: e });
+  // 12-17(목) 17:20 KST 회생·파산 실패(앞 실행 성공) · 미국 EPA 실패(다시 요청 대상 아님) · 국회 법안 두 번 연속 실패(다시 요청한 것도 실패)
+  const list = [run(10, 'kr-insolvency.yml', '2026-12-16T22:20:00Z', 'success'), run(11, 'kr-insolvency.yml', '2026-12-17T08:20:00Z', 'failure'),
+    run(20, 'us-epa.yml', '2026-12-17T08:20:00Z', 'failure', 'schedule'),
+    run(30, 'assembly-bills.yml', '2026-12-17T07:40:00Z', 'failure'), run(31, 'assembly-bills.yml', '2026-12-17T08:30:00Z', 'failure')];
+  const asked = [];
+  const fetchMock = async (url) => {
+    if (url.includes('/actions/runs?')) return Response.json({ workflow_runs: list });
+    if (url.includes('/dispatches')) { asked.push(url.split('/workflows/')[1].split('/')[0]); return new Response(null, { status: 204 }); }
+    return new Response('{}', { status: 404 });
+  };
+  const at1800 = new Date('2026-12-17T09:00:00Z');               // 18:00 KST — 실패 40분 뒤, 회생·파산 예약 칸(07:20·17:20) 멀다
+  const res = await runSchedule(opts.env, at1800, { fetch: fetchMock, sleep: async () => {} });
+  assert.deepEqual(asked.filter((w) => w === 'kr-insolvency.yml'), ['kr-insolvency.yml']);
+  assert.ok(!asked.includes('us-epa.yml') && !asked.includes('assembly-bills.yml'), asked.join(','));
+  assert.deepEqual(res.filter((e) => e.rerunOf).map((e) => [e.workflow, e.status, e.rerunOf]), [['kr-insolvency.yml', 'ok', 11]]);
+  // 30분 뒤 확인: 같은 실패에는 다시 안 한다(요청 기록)
+  asked.length = 0;
+  await runSchedule(opts.env, new Date('2026-12-17T09:30:00Z'), { fetch: fetchMock, sleep: async () => {} });
+  assert.ok(!asked.includes('kr-insolvency.yml'), asked.join(','));
+  // 순수 함수: 20분이 안 됐거나 3시간 넘으면 안 함, 예약 칸 가까우면(17:20 칸 직전) 그 칸에 맡김
+  const wf = { 'kr-insolvency.yml': { runs: [{ id: 11, at: '2026-12-17T08:20:00Z', c: 'failure', e: 'workflow_dispatch' }, { id: 10, at: '2026-12-16T22:20:00Z', c: 'success', e: 'schedule' }] } };
+  assert.deepEqual(rerunCandidates(wf, Date.parse('2026-12-17T08:30:00Z')), []);
+  assert.deepEqual(rerunCandidates(wf, Date.parse('2026-12-17T12:00:00Z')), []);
+  assert.equal(rerunCandidates(wf, Date.parse('2026-12-17T09:00:00Z')).length, 1);
+  assert.ok(slotNear('kr-insolvency.yml', new Date('2026-12-17T08:10:00Z')));   // 17:10 KST — 17:20 칸이 10분 뒤
+  assert.deepEqual(rerunDue(wf, [], new Date('2026-12-17T08:10:00Z')), []);
+  assert.deepEqual(rerunDue(wf, [{ rerunOf: 11 }], new Date('2026-12-17T09:00:00Z')), []);
+  // push(시험) 실행 실패는 다시 요청 안 함
+  assert.deepEqual(rerunCandidates({ 'kr-insolvency.yml': { runs: [{ id: 12, at: '2026-12-17T08:20:00Z', c: 'failure', e: 'push' }] } }, Date.parse('2026-12-17T09:00:00Z')), []);
 });
 
 test('미국 관보 232조 줄(12-06): 품목이 사업보고서에 가장 많이 나온 출입처 + 품목으로 보도 대조', async () => {

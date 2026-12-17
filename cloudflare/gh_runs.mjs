@@ -21,6 +21,28 @@ const STALE_MS = 2 * 3600000;            // 확인이 두 시간 넘게 없으�
 
 const kst = (ms) => new Date(ms + KST_MS).toISOString().slice(5, 16).replace('T', ' ');
 
+// 12-18: 국내 공공 누리집이 GitHub 실행기에 잠깐 연결 시간 초과를 주는 일이 잦다 — 한 주에 회생·파산·국회 법안·국회·지방의회 회의록·
+// 공장등록·에너지·사업장 인력·통합환경허가 실행이 통째로 실패(12-17 회생·파산 17:20 34곳 중 33곳 ConnectTimeout, 국회 법안 17:40 목록
+// ConnectTimeout). 다음 칸은 9~15시간 뒤다. 이 워크플로들만, 예약·요청 실행이 처음 실패하면(연속 실패 1회) 끝난 지 20분~3시간 사이에 한 번만
+// 다시 요청한다(dispatch.mjs rerunFailed — 같은 실패 실행에는 한 번, 다시 요청한 실행도 실패하면 연속 실패 2회라 더 안 한다).
+// 호출 제한(429)을 받는 해외 원천·20분마다 도는 뉴스·늘 같은 이유로 실패하는 원천(fueleconomy 503)은 넣지 않는다.
+export const RERUN_ON_FAIL = new Set(['kr-insolvency.yml', 'assembly-bills.yml', 'assembly-minutes.yml', 'council-minutes.yml', 'kr-official.yml',
+  'kr-energy.yml', 'kr-workforce.yml', 'ieps-permits.yml']);
+const RERUN_MIN_MS = 20 * 60000;
+const RERUN_MAX_MS = 3 * 3600000;
+export function rerunCandidates(workflows, nowMs) {
+  const out = [];
+  for (const [file, w] of Object.entries(workflows ?? {})) {
+    if (!RERUN_ON_FAIL.has(file)) continue;
+    const last = w?.runs?.[0];
+    if (!last || !FAIL.has(last.c) || !['schedule', 'workflow_dispatch'].includes(last.e) || failStreak(w) !== 1) continue;
+    const age = nowMs - Date.parse(last.at ?? '');
+    if (!(age >= RERUN_MIN_MS && age <= RERUN_MAX_MS)) continue;
+    out.push({ workflow: file, runId: last.id, at: last.at });
+  }
+  return out;
+}
+
 export function pollDue(when) {
   const m = new Date(when.getTime() + KST_MS).getUTCMinutes();
   return Math.floor(m / 10) === 0 || Math.floor(m / 10) === 3;  // 매시 00·30분 칸
@@ -97,7 +119,7 @@ export async function pollRuns(env, when, doFetch = fetch) {
   if (status === 'ok') await addReasons(env, workflows, doFetch);
   const doc = { checkedAt: when.toISOString(), status, ...(status === 'ok' ? { okAt: when.toISOString() } : { okAt: base.okAt ?? null }), workflows };
   await storeOp(ctx, 'blobs.put', { name: BLOB, body: JSON.stringify(doc) });
-  return { status, runs: runs.length };
+  return { status, runs: runs.length, workflows };
 }
 
 // 11-30: '2회 연속 실패'만으로는 까닭을 몰랐다(미 의견서 — 로그에는 '실패 이유 HTTP 500 ×30'). 연달아 실패한 워크플로의 마지막 실패
