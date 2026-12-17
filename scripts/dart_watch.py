@@ -119,6 +119,10 @@ class TransientDartError(RuntimeError):
     """Network/5xx/DART maintenance or rate answers: worth a retry, never '0건'."""
 
 
+class DartRateLimited(TransientDartError):
+    """12-17: DART 020(요청 제한 초과 — 키의 하루 한도) — 다시 물어도 안 풀린다. 다시 묻지 않는다(다음 실행에, 0건 아님)."""
+
+
 # 020 요청 제한 초과 · 800 시스템 점검 · 900 정의되지 않은 오류
 TRANSIENT_STATUS = {"020", "800", "900"}
 
@@ -134,9 +138,13 @@ def get_json(params, *, get=None, sleep=time.sleep, attempts=3):
                 raise TransientDartError(f"HTTP {r.status_code}")
             r.raise_for_status()
             j = r.json()
+            if j.get("status") == "020":
+                raise DartRateLimited(f"DART 020: {j.get('message')}")
             if j.get("status") in TRANSIENT_STATUS:
                 raise TransientDartError(f"DART {j.get('status')}: {j.get('message')}")
             return j
+        except DartRateLimited:
+            raise
         except (requests.RequestException, TransientDartError, ValueError) as e:
             last = e if isinstance(e, TransientDartError) else TransientDartError(type(e).__name__)
             if attempt + 1 < attempts:

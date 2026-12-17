@@ -90,6 +90,10 @@ class TransientError(RuntimeError):
     pass
 
 
+class RateLimited(TransientError):
+    """12-17: DART 020(요청 제한 초과 — 키의 하루 한도). 다시 물어도 안 풀리고 호출만 더 쓴다 — 다시 묻지 않는다(다음 실행에)."""
+
+
 
 def subject_josa(word):
     """주격 조사 '이'·'가'를 앞 글자 받침으로 고른다(11-23 단독 데스크: '두산에너빌리티이(가) 공급계약 상대'). 한글이 아니면 '이(가)' 그대로."""
@@ -136,11 +140,15 @@ def call(endpoint, params, *, get=None, sleep=time.sleep, attempts=3):
             status = str(body.get("status"))
             if status == "013":
                 return "no_data", None
-            if status in ("020", "800", "900"):
+            if status == "020":
+                raise RateLimited(f"DART {status}: {body.get('message')}")
+            if status in ("800", "900"):
                 raise TransientError(f"DART {status}: {body.get('message')}")
             if status != "000":
                 raise RuntimeError(f"DART {status}: {body.get('message')}")
             return "ok", body
+        except RateLimited:
+            raise
         except TransientError as e:
             last = e
         except errors as e:
