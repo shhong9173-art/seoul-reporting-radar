@@ -29,6 +29,7 @@ DETAIL_DATES = {"ntis": {}}
 DETAIL_DATES_MAX = 800
 # Bing's fallback repeatedly returned off-domain results across official sources.
 # It is opt-in until source-level result quality is independently revalidated.
+# 12-17: 빙 웹 검색 화면(www.bing.com/search)은 robots.txt가 모든 수집기에 막는다(주간 robots 점검) — 켜지 않는다(뉴스 RSS /news/search는 허용)
 ENABLE_BING_FALLBACK = os.environ.get("ENABLE_BING_FALLBACK", "").strip() == "1"
 
 TARGET_COMPANIES = [

@@ -1,22 +1,100 @@
 {
   "note": "robots.txt가 막지만 감시가 부르지 않거나(화면에 보이는 주소) 인증키로 쓰는 공식 API, 또는 기자 결정 대기인 주소 — 12-17 점검. 주간 robots 점검(scripts/robots_audit.py)은 여기 적힌 주소를 세지 않는다.",
   "ack": [
-    {"host": "finstat.sk", "path": "/", "why": "화면에 보이는 출처 주소(부르지 않음) — dividend_period_gap.py"},
-    {"host": "www.kipris.or.kr", "path": "/", "why": "화면에 보이는 출처 주소(부르지 않음) — 특허는 KIPRIS Plus 공식 API(plus.kipris.or.kr)"},
-    {"host": "www.ntis.go.kr", "path": "/rndopen/openApi/", "why": "NTIS 공식 Open API(인증키)"},
-    {"host": "www.ntis.go.kr", "path": "/ThSearchProjectList.do", "why": "기자 결정 대기(12-17 보고) — NTIS 웹 화면 수집"},
-    {"host": "www.ntis.go.kr", "path": "/ThSearchResultAnnouncementList.do", "why": "기자 결정 대기(12-17 보고) — NTIS 웹 화면 수집"},
-    {"host": "www.ntis.go.kr", "path": "/rndgate/", "why": "기자 결정 대기(12-17 보고) — NTIS 웹 화면 주소"},
-    {"host": "case.ftc.go.kr", "path": "/", "why": "기자 결정 대기(12-17 보고) — 공정위 의결서 감시. 법제처 공유서비스 target=ftc는 최근 결정이 몇 달 늦음(탐침 12-17)"},
-    {"host": "electrek.co", "path": "/", "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"},
-    {"host": "cnevpost.com", "path": "/", "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"},
-    {"host": "www.electrive.com", "path": "/", "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"},
-    {"host": "www.pv-magazine.com", "path": "/", "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"},
-    {"host": "www.tyrepress.com", "path": "/", "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"},
-    {"host": "www.autonews.com", "path": "/", "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"},
-    {"host": "europe.autonews.com", "path": "/", "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"},
-    {"host": "www.tirebusiness.com", "path": "/", "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"},
-    {"host": "echodata.epa.gov", "path": "/", "why": "EPA ECHO 웹 서비스 — 감시가 실행 중 robots.txt를 보고 읽지 않음(#1972), 내려받기 파일로 대체(#1977)"},
-    {"host": "news.google.com", "path": "/", "why": "기자 결정 대기(12-17 보고) — 구글 뉴스 RSS(11-12 기자 승인 구글 중계 포함)"}
+    {
+      "host": "finstat.sk",
+      "path": "/",
+      "why": "화면에 보이는 출처 주소(부르지 않음) — dividend_period_gap.py"
+    },
+    {
+      "host": "www.kipris.or.kr",
+      "path": "/",
+      "why": "화면에 보이는 출처 주소(부르지 않음) — 특허는 KIPRIS Plus 공식 API(plus.kipris.or.kr)"
+    },
+    {
+      "host": "www.ntis.go.kr",
+      "path": "/rndopen/openApi/",
+      "why": "NTIS 공식 Open API(인증키)"
+    },
+    {
+      "host": "www.ntis.go.kr",
+      "path": "/ThSearchProjectList.do",
+      "why": "기자 결정 대기(12-17 보고) — NTIS 웹 화면 수집"
+    },
+    {
+      "host": "www.ntis.go.kr",
+      "path": "/ThSearchResultAnnouncementList.do",
+      "why": "기자 결정 대기(12-17 보고) — NTIS 웹 화면 수집"
+    },
+    {
+      "host": "www.ntis.go.kr",
+      "path": "/rndgate/",
+      "why": "기자 결정 대기(12-17 보고) — NTIS 웹 화면 주소"
+    },
+    {
+      "host": "case.ftc.go.kr",
+      "path": "/",
+      "why": "기자 결정 대기(12-17 보고) — 공정위 의결서 감시. 법제처 공유서비스 target=ftc는 최근 결정이 몇 달 늦음(탐침 12-17)"
+    },
+    {
+      "host": "electrek.co",
+      "path": "/",
+      "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"
+    },
+    {
+      "host": "cnevpost.com",
+      "path": "/",
+      "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"
+    },
+    {
+      "host": "www.electrive.com",
+      "path": "/",
+      "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"
+    },
+    {
+      "host": "www.pv-magazine.com",
+      "path": "/",
+      "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"
+    },
+    {
+      "host": "www.tyrepress.com",
+      "path": "/",
+      "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"
+    },
+    {
+      "host": "www.autonews.com",
+      "path": "/",
+      "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"
+    },
+    {
+      "host": "europe.autonews.com",
+      "path": "/",
+      "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"
+    },
+    {
+      "host": "www.tirebusiness.com",
+      "path": "/",
+      "why": "외신 수집이 실행 중 robots.txt를 보고 읽지 않음(#1973)"
+    },
+    {
+      "host": "echodata.epa.gov",
+      "path": "/",
+      "why": "EPA ECHO 웹 서비스 — 감시가 실행 중 robots.txt를 보고 읽지 않음(#1972), 내려받기 파일로 대체(#1977)"
+    },
+    {
+      "host": "news.google.com",
+      "path": "/",
+      "why": "기자 결정 대기(12-17 보고) — 구글 뉴스 RSS(11-12 기자 승인 구글 중계 포함)"
+    },
+    {
+      "host": "openapi.naver.com",
+      "path": "/v1/search",
+      "why": "네이버 검색 공식 API(인증키 — Client ID·Secret)"
+    },
+    {
+      "host": "www.bing.com",
+      "path": "/search",
+      "why": "빙 웹 검색 화면 — pre_scoop_radar의 ENABLE_BING_FALLBACK이 1일 때만 부르는데 어느 워크플로도 켜지 않는다(기본 꺼짐). robots.txt가 막으니 켜지 않는다(뉴스 RSS /news/search는 허용)"
+    }
   ]
 }
