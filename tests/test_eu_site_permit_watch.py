@@ -677,6 +677,17 @@ class HungaryTest(unittest.TestCase):
                                              "iktsz. egységes környezethasználati engedély alá tartozó tevékenység 2026.11.25-i helyszíni ellenőrzéséről készült jelentés.",
                                     "summary": None, "category": "Hirdetmény - környezetvédelmi, Jelentések"}), ("환경 현장 점검 보고(당국 점검)", "B"))
 
+    def test_nature_permit_is_not_emission_start_12_13(self):
+        # 12-13: 2024-07-02 공장 안 제비 둥지 제거 허가가 '환경 허가 절차 시작(대기 배출…)' A로 떴다
+        nest = {"title": "FE/KTF/10466-2/2024. iktsz., a Hankook Tire Magyarország Gyártó és Kereskedelmi Kft. kérelmére a Rácalmás, Hankook tér 1. szám alatti gyárban lévő "
+                         "fecskefészkek eltávolításának engedélyezése tárgyában tájékoztatás.", "summary": None,
+                "category": "Hirdetmény - környezetvédelmi, Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási"}
+        self.assertEqual(w.hu_kind(nest), ("자연 보호 허가(둥지 제거·벌목 등 — 공장 증설·배출과 별개)", "C"))
+        # 분류 칸에만 'természetvédelmi'가 있는 대기 배출 공고는 그대로
+        air = {"title": "FE/KTF/7638/2026. ügysz., a Hankook Tire Magyarország Gyártó Kft. kérelmére a Rácalmás, Hankook tér 1., 053/9 hrsz-ú tph-en tervezett helyhez kötött "
+                        "légszennyező pontforrások levegőtisztaság-védelmi létesítési engedélye / tájékoztatás.", "summary": None, "category": nest["category"]}
+        self.assertEqual(w.hu_kind(air), ("환경 허가 절차 시작(대기 배출·통합 환경 허가 등)", "A"))
+
     def test_run_baseline_new_and_paging(self):
         get, calls = fake(PAGE, hu={0: hu_page(self.AIR, HU_FIRE_OLD, more=True), 1: hu_page(self.TBR, self.BROCHURE, self.OTHER)})
         doc = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)

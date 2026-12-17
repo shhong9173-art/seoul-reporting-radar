@@ -90,6 +90,8 @@ HU_BUILD = re.compile(r"építési engedély|használatbavétel|vízjogi|épít�
 HU_FIRE = re.compile(r"tűzolt|tűzjelz|tűzvédelm|füst", re.I)
 HU_PHASE = re.compile(r"\d+\.\s*ütem|bővít|gyártósor", re.I)
 HU_INSPECT = re.compile(r"helyszíni\s+ellenőrz|ellenőrzéséről|ellenőrzésről", re.I)
+# 12-13: 2024-07-02 'gyárban lévő fecskefészkek eltávolításának engedélyezése'(공장 안 제비 둥지 제거 허가)가 kérelmére 때문에 '환경 허가 절차 시작(대기 배출…)' A로 떴다 — 자연 보호 허가는 공장 증설·배출과 별개라 C
+HU_NATURE = re.compile(r"fecske|fészk|madár|denevér|fakivágás", re.I)
 # 12-08 멕시코 환경부(SEMARNAT) 환경영향평가 주간 관보(Gaceta Ecológica, DGIRA) — 제철·석유화학·전력 등 연방 소관 사업의 새 신청
 # (PROYECTOS INGRESADOS AL PEIA)·결정(RESOLUTIVOS)이 신청인(promovente)·사업 이름과 함께 실린다(포스코 멕시코 알타미라 도금강판 등).
 # 탐침(#1564·#1565·#1566): 목록 화면(www.semarnat.gob.mx/gobmx/transparencia/gaceta.html)은 robots.txt가 막아 읽지 않는다.
@@ -724,6 +726,8 @@ def hu_cards(page):
 def hu_kind(x):
     """제목·안내·분류로 단계와 등급. 환경 허가 절차 시작 A, 환경 결정·건축·용수 허가·증설 단계 건물 소방 B, 그 밖의 소방·안내 C."""
     t = " ".join(v for v in (x.get("title"), x.get("summary"), x.get("category")) if v)
+    if HU_NATURE.search(" ".join(v for v in (x.get("title"), x.get("summary")) if v)):
+        return "자연 보호 허가(둥지 제거·벌목 등 — 공장 증설·배출과 별개)", "C"
     if HU_ENV.search(t):
         if HU_INSPECT.search(x.get("title") or ""):   # 12-07 첫 실행: 'FE/KTF/11783-4/2026 … 2026.11.25-i helyszíni ellenőrzéséről készült jelentés'
             return "환경 현장 점검 보고(당국 점검)", "B"
