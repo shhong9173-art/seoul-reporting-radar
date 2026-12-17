@@ -3010,7 +3010,12 @@ export async function stacksSection(ctx, q, days, limit) {
     g.n += 1;
     back.set(key, g);
   }
-  out.push(`- 감지된 변화 · 최근 ${days}일 ${ev.length}건(빠졌다 다시 나타난 것 ${ev.length - open.length}건은 아래에 사업장·날짜별로 접음)`);
+  // 12-13: 수집기는 이벤트를 새것부터 300건만 저장한다(kr_stack_watch.py) — 상한에 닿아 가장 옛 저장 이벤트가 조회 시작보다 새것이면
+  // 그 앞 변화는 잘려 없다('최근 14일 300건'이 14일 전부가 아니었다). 0건 아님이 아니라 그 앞은 미확인.
+  const stored = doc.events ?? [];
+  const oldest = stored.length >= 300 ? stored.reduce((m, e) => (String(e.detectedAt) < m ? String(e.detectedAt) : m), String(stored[0]?.detectedAt ?? '')) : '';
+  const capNote = oldest && oldest > from ? ` · 저장 상한 ${stored.length}건에 닿아 ${oldest.slice(5, 16).replace('T', ' ')} 앞 변화는 잘림(미확인)` : '';
+  out.push(`- 감지된 변화 · 최근 ${days}일 ${ev.length}건(빠졌다 다시 나타난 것 ${ev.length - open.length}건은 아래에 사업장·날짜별로 접음)${capNote}`);
   for (const e of open.slice(0, limit)) out.push(`  ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.kind} · ${e.company}: ${e.text}`);
   if (open.length > limit) out.push(`  … 남은 ${open.length - limit}건(company 낱말·days로 좁히기)`);
   if (back.size) {

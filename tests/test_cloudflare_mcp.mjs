@@ -2433,6 +2433,26 @@ test('단독 데스크: 같은 무역위 사건(같은 품목)의 무역위 보�
   assert.equal(sameKtcKey({ id: 'motir:2', fact: '산업통상부 보도자료: 무역위, 중국산 석도강판 덤핑조사 최종판정' }), 'ktc|석도강판');   // 품목 묶음이 다르면 다른 사건
 });
 
+test('kr_official stacks: 저장 이벤트가 상한 300건에 닿아 조회 기간 앞쪽이 잘렸으면 감지된 변화 머리에 적는다(12-13 최근 14일 300건)', async () => {
+  const env = PRIVATE().env;
+  const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
+  const ev = (n, h) => ({ id: `stk:x:${n}`, kind: '배출구 멈춤 신호', tier: 'C', company: '포스코', site: '㈜포스코 광양제철소', detectedAt: at(h), text: `배출구 ${n}번 멈춤` });
+  const base = { schema: 'kr_stacks/v1', generatedAt: new Date().toISOString(), status: 'complete', baselineSince: '2026-10-30T12:20:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 1, terms: '30/30' }], rules: [],
+    sites: [{ id: 'b', company: '포스코', name: '㈜포스코 광양제철소', area: '전라남도', meaningful: 0, stopped: [], stacks: {} }] };
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const post = (doc) => worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  // 300건이 모두 최근 50시간 안 — 14일 조회의 앞쪽은 저장에서 잘렸다
+  assert.equal((await post({ ...base, events: Array.from({ length: 300 }, (_, i) => ev(i, 1 + i / 6)) })).status, 200);
+  const r = await call('kr_official', { section: 'stacks', limit: 1 }, opts);
+  assert.match(r.text, /- 감지된 변화 · 최근 14일 300건\(빠졌다 다시 나타난 것 0건은 아래에 사업장·날짜별로 접음\) · 저장 상한 300건에 닿아 \d\d-\d\d \d\d:\d\d 앞 변화는 잘림\(미확인\)/);
+  // 상한 아래이거나 days가 저장 범위 안이면 적지 않는다
+  const short = await call('kr_official', { section: 'stacks', limit: 1, days: 1 }, opts);
+  assert.doesNotMatch(short.text, /저장 상한/);
+  assert.equal((await post({ ...base, events: [ev(1, 2), ev(2, 3)] })).status, 200);
+  assert.doesNotMatch((await call('kr_official', { section: 'stacks', limit: 1 }, opts)).text, /저장 상한/);
+});
+
 test('scoop candidates: business-report number clues (DART_METRIC) are leads, not the filing type on top of the desk', async () => {
   // 11-22 운영: SK이노베이션 '해외판매'(SK온 3분기 누적 5,643,930→5,090,699백만원)·금호석유화학 '하 역/서비스'가 공시 주소만으로
   // 단독 데스크 '공시(정정 중 큰 변경·소송·계약)' 실적 유형 맨 위에 6일째 떴다 — 정기보고서 표 숫자 비교라 취재 단서(11-18 기자 결정)
