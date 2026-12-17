@@ -3085,9 +3085,15 @@ export async function krOfficial(ctx, args) {
     if (!eia.length) out.push('새 단계 없음(첫 실행은 기준선, 조회 실패면 미확인).');
   }
   out.push(...insolvency);
-  out.push('\n다음: 새 공장·변경은 회사·지자체에 가동 시점·투자액·인력 확인 → news_check. 입법예고는 원문(관보 PDF)에서 시행일·대상 확인. 법제처 확정 발령은 law.go.kr 원문의 신구조문·개정이유로 무엇이 바뀌었는지 확인. 환경영향평가는 EIASS에서 사업코드로 평가서 원문(규모·일정) 확인.'
+  // 12-13: section=gazette·law·factory에도 다른 구역 규칙(공장등록·법제처·환경영향평가)과 다음 줄 전부가 붙었다 — 고른 구역 것과 공통만
+  const nextBy = { factory: '새 공장·변경은 회사·지자체에 가동 시점·투자액·인력 확인 → news_check.', gazette: '입법예고는 원문(관보 PDF)에서 시행일·대상 확인.',
+    law: '법제처 확정 발령은 law.go.kr 원문의 신구조문·개정이유로 무엇이 바뀌었는지 확인.', eia: '환경영향평가는 EIASS에서 사업코드로 평가서 원문(규모·일정) 확인.' };
+  out.push(`\n다음: ${section ? nextBy[section] : Object.values(nextBy).join(' ')}`
     + (insolvency.length ? ' 회생·파산은 공고 원문(관리인·신청일)과 공장 주소 대조 → 출입처 DART 사업보고서 주요 매입처·협력사 확인(dart_find_text) → 회사·출입처에 거래 규모·대체 공급 확인 → news_check.' : ''));
-  return textResult(out.join('\n'));
+  const ruleWords = { factory: /공장등록|회사명 검색|목록에서 빠짐/, gazette: /관보 입법예고/, law: /법제처/, eia: /환경영향평가/ };
+  const docRules = new Set((doc.rules ?? []).map((r) => `규칙: ${r}`));
+  const keep = (l) => !section || !docRules.has(l) || ruleWords[section].test(l) || !Object.values(ruleWords).some((w) => w.test(l));
+  return textResult(out.filter(keep).join('\n'));
 }
 
 // 법제처 확정 발령(law_rules_watch.py): 출입 업종 행정규칙·법령의 새 일련번호와 법제처 법령해석례. 입법예고(관보)의 다음 단계.

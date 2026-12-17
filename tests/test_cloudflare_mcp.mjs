@@ -3048,6 +3048,26 @@ test('scoop_desk 글자 예산: 뒤 구역(5. 이미 처리한 건·규칙)을 �
   assert.doesNotMatch(sec1.slice(firstShort), /\n   원문: /);
 });
 
+test('kr_official section=gazette: only the gazette rule and the shared rule, and a gazette-only next line (12-13)', async () => {
+  const env = PRIVATE().env;
+  const doc = { schema: 'kr_official/v1', generatedAt: '2026-12-11T08:10:00+09:00', checks: [{ source: '관보 입법예고', status: 'ok', returned: 1 }],
+    rules: ['공장등록 정보는 지자체 등록 기준이다.', '회사명 검색은 이름 규칙으로 계열사를 거른다.', "'목록에서 빠짐'은 폐업·이전일 수 있다.",
+      '관보 입법예고는 공개 공고다.', '법제처 행정규칙·법령·해석례는 확정 발령 목록이다.', '환경영향평가는 사업명에 출입처 이름이 든 것만이다.', '조회 실패는 0건이 아니라 미확인.'],
+    factories: [], events: [],
+    gazette: [{ id: 'gz:1', date: '2026-12-10', org: '국토교통부', teams: ['자동차'], title: '국토교통부공고제2026-1590호(화물자동차 운수사업법 시행규칙 일부개정령안 입법예고)', url: 'https://gwanbo.go.kr/x' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const g = (await call('kr_official', { section: 'gazette' }, opts)).text;
+  assert.match(g, /규칙: 관보 입법예고는 공개 공고다/);
+  assert.match(g, /규칙: 조회 실패는 0건이 아니라 미확인/);
+  assert.doesNotMatch(g, /규칙: (공장등록|회사명 검색|'목록에서 빠짐'|법제처|환경영향평가)/);
+  assert.match(g, /다음: 입법예고는 원문\(관보 PDF\)에서 시행일·대상 확인\.$/m);
+  assert.doesNotMatch(g, /다음:.*(새 공장|EIASS|law\.go\.kr)/);
+  const all = (await call('kr_official', {}, opts)).text;
+  assert.equal((all.match(/^규칙: /gm) ?? []).length, 7);
+  assert.match(all, /다음: 새 공장·변경은.*입법예고는.*법제처.*EIASS/);
+});
+
 test('radar_today 글자 예산: 넘치는 항목은 한 줄로 줄여 끝까지 보인다(11-23 월요일 72시간 화면이 B 중간에서 잘림)', async () => {
   const opts = PRIVATE();
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
