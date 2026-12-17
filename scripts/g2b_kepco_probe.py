@@ -20,13 +20,21 @@ import time
 KST = dt.timezone(dt.timedelta(hours=9))
 BID = "https://apis.data.go.kr/1230000/ad/BidPublicInfoService/getBidPblancListInfoThng"
 STD = "https://apis.data.go.kr/1230000/ao/PubDataOpnStdService/"
-KEPCO = re.compile(r"한국전력공사|한전|한국수력원자력|한국(?:남동|중부|서부|남부|동서)발전")
+# '대한전문건설협회'의 '한전'은 빼고(12-18 1차 탐침), 한전 계열 이름만
+KEPCO = re.compile(r"한국전력공사|(?<!대)한전(?!문)|한국수력원자력|한국(?:남동|중부|서부|남부|동서)발전")
 PAGES = 3
 ROWS = 999
+# 기관 이름 칸만 — 담당자 이름 칸(ntceInsttOfclNm 등)은 공개 로그에 찍지 않는다(12-18 1차 탐침이 담당자 이름까지 붙여 찍어 실행 기록을 지웠다)
+AGENCY_FIELDS = ("ntceInsttNm", "dminsttNm", "dmndInsttNm", "ntceInsttNm1", "cntrctInsttNm")
 
 
 def agency_of(row):
-    return " ".join(str(v) for k, v in row.items() if re.search(r"[Ii]nstt.*Nm$", k) and v)
+    seen = []
+    for k in AGENCY_FIELDS:
+        v = str(row.get(k) or "").strip()
+        if v and v not in seen:
+            seen.append(v)
+    return " · ".join(seen)
 
 
 def rows_of(payload):
@@ -41,11 +49,11 @@ def rows_of(payload):
     return str(head.get("resultCode") or ""), str(head.get("resultMsg") or "")[:60], body.get("totalCount"), items or []
 
 
-def probe(get, key, label, url, params, out=print, sleep=time.sleep):
+def probe(get, key, label, url, params, out=print, sleep=time.sleep, rows_per_page=ROWS, pages=PAGES):
     rows, total, code, msg, status = [], None, "", "", None
-    for page in range(1, PAGES + 1):
+    for page in range(1, pages + 1):
         try:
-            r = get(url, params={"serviceKey": key, "pageNo": page, "numOfRows": ROWS, "type": "json", **params}, timeout=60)
+            r = get(url, params={"serviceKey": key, "pageNo": page, "numOfRows": rows_per_page, "type": "json", **params}, timeout=90)
         except Exception as e:  # noqa: BLE001
             out(f"::notice title=g2b-kepco-probe::{label} {page}쪽 예외 {type(e).__name__}")
             break
@@ -60,7 +68,7 @@ def probe(get, key, label, url, params, out=print, sleep=time.sleep):
             return
         code, msg, total, got = rows_of(payload)
         rows += got
-        if code not in ("00", "000") or len(got) < ROWS:
+        if code not in ("00", "000") or len(got) < rows_per_page:
             break
         sleep(1.0)
     k = [x for x in rows if KEPCO.search(agency_of(x))]
@@ -85,8 +93,19 @@ def main():
     begin = (now - dt.timedelta(days=6)).strftime("%Y%m%d0000")
     end = now.strftime("%Y%m%d%H%M")
     probe(requests.get, key, "입찰공고정보서비스(물품)", BID, {"inqryDiv": 1, "inqryBgnDt": begin, "inqryEndDt": end})
-    probe(requests.get, key, "개방표준 입찰공고", STD + "getDataSetOpnStdBidPblancInfo", {"bidNtceBgnDt": begin, "bidNtceEndDt": end})
-    probe(requests.get, key, "개방표준 낙찰(물품)", STD + "getDataSetOpnStdScsbidInfo", {"bsnsDivCd": 1, "opengBgnDt": begin, "opengEndDt": end})
+    # 12-18 1차: 개방표준 두 오퍼레이션이 ConnectionError — 하루치·100줄로 줄여 접근 여부부터
+    day = (now - dt.timedelta(days=1)).strftime("%Y%m%d0000")
+    for label, op, ps in (("개방표준 입찰공고", "getDataSetOpnStdBidPblancInfo", {"bidNtceBgnDt": day, "bidNtceEndDt": end}),
+                          ("개방표준 낙찰(물품)", "getDataSetOpnStdScsbidInfo", {"bsnsDivCd": 1, "opengBgnDt": day, "opengEndDt": end})):
+        for attempt in (1, 2):
+            lines = []
+            probe(requests.get, key, label, STD + op, ps, out=lines.append, rows_per_page=100, pages=2)
+            if attempt == 1 and any("예외 ConnectionError" in x for x in lines):
+                time.sleep(20)
+                continue
+            for x in lines:
+                print(x)
+            break
 
 
 if __name__ == "__main__":
