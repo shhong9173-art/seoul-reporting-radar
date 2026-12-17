@@ -89,7 +89,7 @@ class Epa(unittest.TestCase):
     def test_failure_keeps_previous(self):
         prev = {"vehicles": [{"id": "epa:9", "created": "2026-10-01", "firstSeen": "2026-10-01T06:20:00+09:00", "evMotor": "160  kW PMSM"}], "seenIds": ["9"]}
         doc = go(BASE, previous=prev, code=503)
-        self.assertEqual((doc["status"], doc["checks"][0]["error"]), ("failed", "HTTP 503"))
+        self.assertEqual((doc["status"], doc["checks"][0]["error"].split(" · ")[0]), ("failed", "HTTP 503"))   # 12-17: 뒤에 확인된 사정
         self.assertEqual([v["id"] for v in doc["vehicles"]], ["epa:9"])
         self.assertEqual(doc["vehicles"][0]["evMotor"], "160 kW PMSM")        # 12-17: 실패가 이어져도 저장분 띄어쓰기는 고친다
 
@@ -233,3 +233,12 @@ class TestCars(unittest.TestCase):
         self.assertEqual(w.tc_fuel("SANTA FE HYBRID", "Tier 2 Cert Gasoline"), "하이브리드")
         self.assertEqual(w.tc_base("IONIQ 5 N AWD"), "IONIQ 5 N")
         self.assertEqual((w.tc_base("TUCSON HYBRID AWD"), w.tc_base("KONA ELECTRIC"), w.tc_base("EV9 GT AWD")), ("TUCSON", "KONA", "EV9 GT"))
+
+
+class KnownCause(unittest.TestCase):
+    def test_503_carries_the_confirmed_cause_after_a_dot_12_17(self):
+        # 수집 상태 줄은 3회 넘게 연속 실패한 원천의 오류에서 ' · ' 뒤를 '확인된 사정'으로 붙인다
+        self.assertEqual(w.fail_text(RuntimeError("HTTP 503")).split(" · ")[1].split(" — ")[0],
+                         "12-11부터 GitHub 실행기에 robots.txt까지 HTTP 503(탐침 12-11·12-17 확인)")
+        self.assertEqual(w.fail_text(RuntimeError("HTTP 404")), "HTTP 404")
+        self.assertEqual(w.fail_text(TimeoutError()), "TimeoutError")
