@@ -2106,3 +2106,21 @@ class UsWarn(unittest.TestCase):
         self.assertEqual(g["hint"], "1줄뿐 · 첫 줄 12/02/2026 Hanwha Q CELLS Georgia, Inc.")   # 줄이 적으면 다음 고침에 쓸 단서
         self.assertNotIn("alwarn", doc["seen"])
         self.assertNotIn("xxwarn", doc["probes"])
+
+
+class LogTag(unittest.TestCase):
+    def test_public_log_tells_skipped_unchanged_and_file_date_12_18(self):
+        # 12-18 07:00: 'EPA ECHO 집행·준수 이력 ok(198)'만으로는 건너뜀·새로 내려받음·304를 가릴 수 없었다
+        self.assertEqual(w.check_tag({"source": "EPA ECHO 집행·준수 이력", "status": "ok", "returned": 198, "skipped": True,
+                                      "lastFull": "2026-12-17T21:51:00+09:00"}),
+                         "EPA ECHO 집행·준수 이력 ok(198, 건너뜀 — 마지막 전체 12-17 21:51)")
+        self.assertEqual(w.check_tag({"source": "EPA ECHO 집행·준수 이력", "status": "ok", "returned": 0, "via": "exporter", "unchanged": True,
+                                      "note": "주간 파일 그대로(Sun, 14 Dec 2026 06:00:00 GMT)"}),
+                         "EPA ECHO 집행·준수 이력 ok(0, 파일 그대로(304))")
+        self.assertEqual(w.check_tag({"source": "EPA 연방 집행 사건(ICIS FE&C)", "status": "ok", "returned": 2, "via": "download",
+                                      "note": "주간 파일 Sun, 14 Dec 2026 06:00:00 GMT"}),
+                         "EPA 연방 집행 사건(ICIS FE&C) ok(2, 주간 파일 Sun, 14 Dec 2026 06:00:00 GMT)")
+        self.assertEqual(w.check_tag({"source": "앨라배마 ADEM 공고", "status": "failed", "returned": 0, "error": "HTTP 503"}),
+                         "앨라배마 ADEM 공고 failed(0, HTTP 503)")
+        self.assertEqual(w.check_tag({"source": "조지아 EPD 주간 공고", "status": "ok", "returned": 3, "note": "새 주 없음"}),
+                         "조지아 EPD 주간 공고 ok(3)")                                     # 다른 원천의 설명은 찍지 않는다(지금과 같음)
