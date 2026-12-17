@@ -402,6 +402,19 @@ class Building(unittest.TestCase):
         dawn = dict(morning, generatedAt=NOW.replace(hour=3).isoformat())
         self.assertIsNone(b.retry_lots(dawn, NOW, env={}))                                           # 새벽 push 실행이 있었어도 아침 칸은 전체
 
+    def test_push_runs_only_continue_never_a_full_run_12_17(self):
+        # 12-17: 머지 push 실행 세 번이 모두 전체 실행이라 이어 묻기로 줄인 남은 번지(205)를 매번 처음부터 되돌렸다
+        prev = {"baselineSince": "2026-10-26T07:50:00+09:00", "generatedAt": (NOW + dt.timedelta(days=3)).isoformat(),
+                "archFailed": [{"parcel": "가상시 가상동 2"}], "archLeft": [{"company": "현대차", "plant": "가상 공장", "parcel": "가상시 가상동 1"}]}
+        push = {"GITHUB_EVENT_NAME": "push"}
+        thu = NOW + dt.timedelta(days=3, hours=9)                                                    # 목요일 16:45
+        self.assertEqual(b.retry_lots(prev, thu, env=push), {"가상시 가상동 1", "가상시 가상동 2"})
+        self.assertEqual(b.retry_lots(dict(prev, archFailed=[], archLeft=[]), thu, env=push), set())   # 남은 게 없으면 건너뜀
+        self.assertEqual(b.retry_lots(prev, NOW, env=push), {"가상시 가상동 1", "가상시 가상동 2"})     # 월요일 아침 push도 전체가 아니다
+        self.assertIsNone(b.retry_lots(prev, NOW, env={"GITHUB_EVENT_NAME": "schedule"}))           # 월요일 예약은 전체
+        self.assertIsNone(b.retry_lots(prev, thu, env={**push, "FORCE_RUN": "1"}))                    # 강제는 전체
+        self.assertIsNone(b.retry_lots({"generatedAt": thu.isoformat()}, thu, env=push))             # 기준선이 없으면 전체
+
     def test_stale_factories_are_still_watched_12_17(self):
         # 12-17: 공장등록 질의가 실패한 회사의 공장(kr-official stale=True — 지난 기록 유지)을 빼서 311→194곳, 허가 593건이 숨김이 됐다
         official = {"factories": [dict(FACS[0], stale=True), FACS[1], {"id": "fac:x"}, {"rnAdres": "주소만"}]}
