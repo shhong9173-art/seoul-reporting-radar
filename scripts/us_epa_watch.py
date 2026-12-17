@@ -302,7 +302,11 @@ def run(*, now, previous=None, get=None, sleep=time.sleep):
             raise RuntimeError("현대차·기아·제네시스 행 없음")
         check = {"source": "EPA fueleconomy.gov 차량 파일", "status": "ok", "rows": len(rows), "fileModified": getattr(r, "headers", {}).get("Last-Modified")}
     except Exception as e:
-        # 12-17: fueleconomy.gov만 실패하고 시험 차량 목록이 정상이면 부분 결과로 저장한다(앞 등록 결과는 그대로)
+        # 12-17: fueleconomy.gov만 실패하고 시험 차량 목록이 정상이면 부분 결과로 저장한다(앞 등록 결과는 그대로).
+        # 원파일 모터 칸의 겹친 띄어쓰기('160  kW PMSM')는 성공 때만 고쳐 왔다 — 실패가 이어지면 저장분이 그대로라 여기서도 고친다
+        for v in prev_items.values():
+            if v.get("evMotor"):
+                v["evMotor"] = " ".join(str(v["evMotor"]).split())
         return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if tc_check["status"] == "ok" else "failed",
                 "checks": [{"source": "EPA fueleconomy.gov 차량 파일", "status": "failed", "error": str(e)[:80] or type(e).__name__}, vpic_check, tc_check],
                 "vehicles": list(prev_items.values()), "seenIds": sorted(seen), **vpic, **tc, "rules": RULES, "confirmedScoops": 0}

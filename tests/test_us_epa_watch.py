@@ -87,10 +87,11 @@ class Epa(unittest.TestCase):
         self.assertEqual(by["epa:5"]["kind"], "연식 변경")  # row gone from the file: left as stored
 
     def test_failure_keeps_previous(self):
-        prev = {"vehicles": [{"id": "epa:9", "created": "2026-10-01", "firstSeen": "2026-10-01T06:20:00+09:00"}], "seenIds": ["9"]}
+        prev = {"vehicles": [{"id": "epa:9", "created": "2026-10-01", "firstSeen": "2026-10-01T06:20:00+09:00", "evMotor": "160  kW PMSM"}], "seenIds": ["9"]}
         doc = go(BASE, previous=prev, code=503)
         self.assertEqual((doc["status"], doc["checks"][0]["error"]), ("failed", "HTTP 503"))
         self.assertEqual([v["id"] for v in doc["vehicles"]], ["epa:9"])
+        self.assertEqual(doc["vehicles"][0]["evMotor"], "160 kW PMSM")        # 12-17: 실패가 이어져도 저장분 띄어쓰기는 고친다
 
     def test_created_dates(self):
         self.assertEqual(w.created("Wed Sep 16 00:00:00 EDT 2026"), "2026-09-16")
