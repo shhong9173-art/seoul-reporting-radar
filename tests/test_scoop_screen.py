@@ -195,6 +195,34 @@ class Selection(unittest.TestCase):
         # 긴 회사 이름부터 지운다(한국타이어앤테크놀로지 → '앤테크놀로지'가 낱말로 남던 것)
         self.assertEqual(s.terms_from("한국타이어앤테크놀로지 · 생산설비", "한국타이어"), ["생산설비"])
 
+    def test_scout_contract_headline_is_searched_by_the_contract_name_12_12(self):
+        # 12-12 운영: 레이더 기사 틀 「S-OIL, 신규 계약 28.46조원…고객사·물량은」을 'S-OIL 신규 계약'으로 찾아, 요약에 '신규'·'계약'이 있는
+        # 온산공장 자가발전 기사가 근거로 붙었다(관련 보도 있음). 원문(20261211800354) 체결계약명은 '정유제품 공급계약'
+        now = dt.datetime(2026, 12, 12, 8, 18, tzinfo=KST)
+        clues = {"items": [{"id": "soil", "team": "t", "published": "2026-12-11", "source": "레이더", "companies": ["S-OIL"],
+                            "routine": False, "tier": "공개 원자료 추적", "title": "S-OIL, 신규 계약 28.46조원…고객사·물량은",
+                            "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261211800354"}]}
+        row = next(r for r in s.select(clues, {}, now=now) if r["id"] == "clue:soil")
+        self.assertEqual((row["bodyTitle"], row["terms"]), (True, []))   # 틀 말로 찾지 않는다
+        # 원문 요점 읽기가 공급계약 공시로 읽는다(제목은 공시 이름이 아니다)
+        import dart_filing_facts as f
+        def fail(*a, **k):
+            raise OSError("offline")
+        f.enrich([row], "k", {}, fetch_documents=fail, get=None)
+        self.assertEqual(row["filing"]["type"], "공급계약")
+        row["filing"] = {"type": "공급계약", "facts": [["체결계약명", "정유제품 공급계약"], ["계약상대", "Aramco Trading Singapore PTE. LTD."]]}
+        kept, count = s.apply_body_titles([row])
+        self.assertEqual(count["read"], 1)
+        self.assertEqual(s.queries(kept[0])[0], "S-OIL 정유제품")
+        other = {"title": "S-OIL, 온산공장 자가발전 확대…샤힌 가동 앞두고 전력비 부담 낮춘다",
+                 "text": "S-OIL이 신규 발전설비 계약을 맺고", "url": "o", "date": "2026-12-11"}
+        self.assertEqual(s.judge(kept[0], channels([other]), now=now)[0], "미보도 후보")
+        same = {"title": "S-OIL, 아람코 트레이딩에 28조 정유제품 공급", "text": "", "url": "a", "date": "2026-12-11"}
+        self.assertEqual(s.judge(kept[0], channels([same]), now=now)[0], "관련 보도 있음")
+        # 원문 링크가 없는 같은 틀은 그대로(형식 공시가 아니다)
+        clues["items"][0]["url"] = "https://example.com/x"
+        self.assertFalse(next(r for r in s.select(clues, {}, now=now) if r["id"] == "clue:soil").get("bodyTitle"))
+
     def test_english_contract_names_search_by_supply_region(self):
         # 11-22 운영: 대한전선 20261116800835 'SUPPLY AND INSTALLATION OF 400kV POWER CABLES …(NDC460)'을 '대한전선 SUPPLY',
         # '대한전선 SUPPLY AND'로 찾았다 — 기사는 「대한전선, 2,717억원 규모 싱가포르 400kV 초고압 케이블 수주」
