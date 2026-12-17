@@ -290,6 +290,17 @@ class SitemapProbe(unittest.TestCase):
         self.assertFalse(rb.allowed("https://pub.example/feed/"))
         self.assertTrue(any("막는 규칙 — claudebot·anthropic-ai ← [User-agent: ClaudeBot, anthropic-ai] Disallow: /" in x for x in lines))
 
+    def test_robots_only_mode_does_not_call_the_urls_12_17(self):
+        calls, lines = [], []
+
+        def get(url, headers=None, timeout=None):
+            calls.append(url)
+            return R(200, text="User-agent: *\nDisallow: /x\n") if url.endswith("/robots.txt") else R(200, text="body")
+        p.url_check(["mode:robots", "https://a.example/ok", "https://a.example/x", "https://b.example/y"], get=get, out=lines.append, sleep=lambda s: None)
+        self.assertEqual(calls, ["https://a.example/robots.txt", "https://b.example/robots.txt"])
+        self.assertTrue(any("a.example/ok 허용 True" in x for x in lines))
+        self.assertTrue(any("a.example/x 허용 False" in x for x in lines))
+
     def test_old_parser_and_rfc9309_must_both_allow_12_17(self):
         # 3.12 robotparser는 'Allow: /' 다음 'Disallow: /search'면 /search를 허용 — RFC 9309(가장 긴 규칙)는 막는다
         lines = []
