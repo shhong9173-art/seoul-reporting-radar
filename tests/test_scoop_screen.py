@@ -438,6 +438,27 @@ class Screen(unittest.TestCase):
         self.assertEqual(doc["confirmedScoops"], 0)
         self.assertEqual(sum(doc["counts"].values()), len(rows))
 
+    def test_share_deal_closing_date_correction_is_checked_as_closing_12_12(self):
+        # 12-12 운영: 포스코홀딩스 20261211800322 정정(취득예정일자 확정)이 '착공'으로 찾아 「…지분 30% 취득…1조원 투자 마무리」를 못 봤다
+        now = dt.datetime(2026, 12, 12, 8, 0, tzinfo=KST)
+        fix = {"reason": "회사명, 대표자, 자본금, 발행주식수, 취득주식수 등 확정에 따른 정정",
+               "changes": [["취득예정일자", "-", "2026-12-11"]], "material": ["취득예정일자 확정"]}
+        row = {"id": "clue:mp", "kind": "단서", "company": "포스코홀딩스", "title": "포스코홀딩스 [기재정정]타법인주식및출자증권취득결정(자율공시)",
+               "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261211800322", "published": "2026-12-11",
+               "terms": ["MinPos Pty Ltd.", "지분"], "alts": {}, "verdict": "관련 보도 있음", "filing": {"type": "타법인주식취득", "correction": fix}}
+        cc = s.correction_check_of(row)
+        self.assertEqual((cc["terms"], cc["queries"][1]), (["완료"], "포스코홀딩스 지분 완료"))
+
+        def get(url, params=None, headers=None, timeout=None):
+            if "naverapihub" in url:
+                return R(200, {"items": [{"title": "포스코홀딩스, 호주 리튬 중간지주사 지분 30% 취득…1조원 투자 마무리",
+                                          "description": "MinPos Pty Ltd. 지분 30%를 1조94억원에 취득", "originallink": "https://n/mp",
+                                          "pubDate": "Fri, 11 Dec 2026 17:00:00 +0900"}]})
+            return R(200, content=b"<rss><channel></channel></rss>")
+        with patch.dict(os.environ, {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}):
+            rows, n = s.check_corrections([row], now=now, get=get, sleep=lambda x: None)
+        self.assertEqual((n, rows[0]["correctionCheck"]["word"], rows[0]["correctionCheck"]["verdict"]), (1, "완료", "관련 보도 있음"))
+
     def test_material_correction_is_checked_for_its_own_coverage(self):
         # 두산에너빌리티 20261026800529(10-31 운영): 원 계약 기사는 있으나 정정(계약기간 종료일 +7개월) 기사는 따로 찾아야 했다
         now = dt.datetime(2026, 10, 31, 7, 10, tzinfo=KST)
@@ -519,6 +540,10 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.change_word({"material": ["취득예정일자 -36개월"], "reason": "취득완료(취득가액 및 취득일자 확정)에 따른 정정"}), "완료")
         self.assertIsNone(s.change_word({"changes": [["a", "1", "2"]]}))
         self.assertEqual(s.change_word({"material": ["계약기간 확정"]}), "착공")  # 착공지시서 수령으로 기간이 정해짐
+        # 12-12 포스코홀딩스 MinPos 지분 취득 정정: 취득예정일자가 정해짐 → 거래 마무리('완료'), 계약기간이 섞이면 그대로 착공
+        self.assertEqual(s.change_word({"material": ["취득예정일자 확정"]}, "타법인주식취득"), "완료")
+        self.assertIn("마무리", s.CHANGE_WORDS[s.change_word({"material": ["취득예정일자 확정"]})])
+        self.assertEqual(s.change_word({"material": ["계약기간 - 시작일 확정", "취득예정일자 확정"]}), "착공")
         self.assertEqual(s.change_word({"material": ["사유에 소송·판결"]}), "판결")  # 11-11 영풍 조업정지 취소소송 1심 정정
         self.assertIn("승소", s.CHANGE_WORDS["판결"])
         self.assertIsNone(s.change_word({"material": ["계약상대 공개(현대건설)", "공시유보 해제"]}))  # 기사는 상대 이름을 쓴다
