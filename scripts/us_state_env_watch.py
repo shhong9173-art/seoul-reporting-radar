@@ -1186,6 +1186,11 @@ def la_coastal(get):
 # ---------- 버지니아 해양자원위원회(VMRC) 습지·수면 허가 공고·안건(12-07) ----------
 VMRC_SITE = "https://mrc.virginia.gov"
 VMRC_CAL = VMRC_SITE + "/calendar.shtm"
+# 12-17: 일정 화면이 다음 해(2027) 일정으로 넘어가고 지난 공고·안건은 해마다 따로 쪽(calendar2026.shtm)으로 옮겨졌다 — 12-16 22시부터
+# '공고·안건 링크 0개'. 탐침(12-17 url-check 고리 꼴): calendar2026.shtm에 HM_PN 9·caYYYYMMDD 11·최종 회의록 6(역슬래시 대신 '/').
+# 최근 VMRC_RECENT_DAYS 안의 해 쪽(이번 해·지난해)도 함께 읽는다
+VMRC_YEAR = VMRC_SITE + "/calendar{year}.shtm"
+VMRC_YEAR_LINK = re.compile(r'href=["\'](?:https?://mrc\.virginia\.gov)?/?calendar(\d{4})\.shtm["\']', re.I)
 # 일정 화면 링크는 '\\Notices\\2026\\HM_PN_09-22-2026.shtm'·'%5CCommission_Agendas%5Cca20261027.shtm'처럼 역슬래시로 적혀 있다
 # 12-07: 위원회 최종 회의록(VMRC_FINAL_minutes_MM-DD-YYYY.pdf)도 — 허가 신청이 의결(승인·조건부 승인·거부)된 기록
 VMRC_LINK = re.compile(r'href=["\']([^"\']*?(?:(?:Notices(?:%5C|\\|/)+\d{4}(?:%5C|\\|/)+HM_PN_(\d{2})-(\d{2})-(\d{4})|'
@@ -1264,7 +1269,8 @@ def va_mrc(now, seen, get, sleep, first):
     """새 공고·안건을 한 실행에 3개까지. 첫 실행은 보이는 링크를 모두 본 것으로(기준선) 두고 최근 2개만 목록용으로 읽는다.
     robots.txt가 막으면 status 'blocked'(probes에만 — 우회 안 함)."""
     src = "버지니아 해양자원위원회(VMRC) 습지·수면 허가 공고·안건"
-    ok, why, delay = robots_allows(get, VMRC_SITE, ("/calendar.shtm", "/Notices/2026/HM_PN_01-01-2026.shtm", "/Commission_Agendas/ca20260101.shtm"))
+    ok, why, delay = robots_allows(get, VMRC_SITE, ("/calendar.shtm", f"/calendar{now.year}.shtm", "/Notices/2026/HM_PN_01-01-2026.shtm",
+                                                    "/Commission_Agendas/ca20260101.shtm"))
     if ok is False:
         return [], [], {"source": src, "status": "blocked", "returned": 0, "error": why}
     if ok is None:
@@ -1279,11 +1285,22 @@ def va_mrc(now, seen, get, sleep, first):
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
         links = vmrc_links(r.text)
+        cutoff = (now.date() - dt.timedelta(days=VMRC_RECENT_DAYS)).isoformat()
+        # 해마다 쪽: 일정 화면이 가리키는 해 쪽 가운데 조회 창(오늘부터 VMRC_RECENT_DAYS일 전)이 걸친 해만
+        years = sorted({int(y) for y in VMRC_YEAR_LINK.findall(r.text) if int(cutoff[:4]) <= int(y) <= now.year}, reverse=True)[:2]
+        pages = 0
+        for y in years:
+            sleep(max(PAUSE, delay))
+            ry = get(VMRC_YEAR.format(year=y), headers=UA, timeout=40)
+            if ry.status_code != 200:
+                raise RuntimeError(f"{y}년 일정 쪽 HTTP {ry.status_code}")
+            pages += 1
+            have = {u for u, _, _ in links}
+            links = sorted(links + [x for x in vmrc_links(ry.text) if x[0] not in have], key=lambda x: x[2], reverse=True)
         if not links:
             raise RuntimeError("공고·안건 링크 0개 — 형식 바뀜일 수 있음")
     except Exception as e:  # noqa: BLE001
         return [], [], {"source": src, "status": "failed", "returned": 0, "error": type(e).__name__ if not isinstance(e, RuntimeError) else str(e)}
-    cutoff = (now.date() - dt.timedelta(days=VMRC_RECENT_DAYS)).isoformat()
     todo = [x for x in links if x[0] not in seen and x[2] >= cutoff]
     old = [x[0] for x in links if x[0] not in seen and x[2] < cutoff]
     pick = todo[:2] if first else todo[:VMRC_MAX]
@@ -1319,6 +1336,7 @@ def va_mrc(now, seen, get, sleep, first):
             if not first:
                 got = [g for g in got if g != u]     # 못 읽은 문서는 다음 실행에 다시
     check = {"source": src, "status": "partial" if failed else "ok", "returned": numbers, "documents": len(pick),
+             **({"yearPages": years} if years else {}),
              "pending": 0 if first else max(0, len(todo) - VMRC_MAX), **({"error": "; ".join(failed[:3])} if failed else {})}
     if shapeless:   # 문서는 열렸는데 VMRC 번호를 하나도 못 읽음 — 화면 모양 확인(실패로 치지 않는다)
         check["hint"] = f"VMRC 번호 0개 문서 {len(shapeless)}개({', '.join(shapeless[:3])})"
