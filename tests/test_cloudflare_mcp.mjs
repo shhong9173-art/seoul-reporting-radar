@@ -12234,8 +12234,9 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
   // 12-12: 늦게 처음 본 옛 기록은 목록 번호가 커도(나중에 읽힘) 제때 본 기록 뒤로 — 구역 보기·전체 보기 모두
   assert.ok(t.indexOf('2026-11-24 임시주총 · 현대모비스') < t.indexOf(`${oldMeet} 정기주총 · 고려아연`));
   const full = (await call('kr_signals', {}, opts)).text;
-  assert.ok(full.indexOf('2026-11-27 임시주총 · 현대위아') > 0);
-  assert.ok(full.indexOf(`${oldMeet} 정기주총 · 고려아연`) < 0 || full.indexOf('2026-11-27 임시주총 · 현대위아') < full.indexOf(`${oldMeet} 정기주총 · 고려아연`));
+  // 통합 맞춤: 다른 PR(12-13)이 주총일을 처음 본 날 기준(wiaMeet)으로 바꿔 고정 날짜(2026-11-27) 대신 wiaMeet
+  assert.ok(full.indexOf(`${wiaMeet} 임시주총 · 현대위아`) > 0);
+  assert.ok(full.indexOf(`${oldMeet} 정기주총 · 고려아연`) < 0 || full.indexOf(`${wiaMeet} 임시주총 · 현대위아`) < full.indexOf(`${oldMeet} 정기주총 · 고려아연`));
   assert.match(t, new RegExp(`${aheadDay} 임시주총 · 기아 \\(기아 \\(주\\)\\) · 안건 1건 — 기권 · 처음 본 날 \\d{4}-\\d{2}-\\d{2}\\(주총 전 공개\\)`));
   assert.doesNotMatch(t, new RegExp(`${wiaMeet} 임시주총 · 현대위아[^\\n]*주총 전 공개`));
   assert.match(t, new RegExp(`- \\[신규\\] ${lgMeet} 정기주총 · LG화학 \\(엘지화학 \\(주\\)\\) · 안건 2건 — 반대·찬성[^\\n]*\\n   제2-1호 사외이사 선임의 건: 반대 — 사유 「독립성 훼손 우려」 \\(세부기준 31조\\)\\n   그 밖 1건 찬성`));

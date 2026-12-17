@@ -177,7 +177,9 @@ class Link(unittest.TestCase):
         self.assertEqual(u.produced_for(x), "2017.06.24~2026.02.19")
         pilot = {**x, "model": "PILOT, ODYSSEY", "title": "[혼다] PILOT 등 2차종 - 스타터 모터 관련 무상수리"}
         self.assertEqual(u.us_models(pilot), ("HONDA", ["PILOT"]))
-        self.assertEqual(u.model_years(u.produced_for(pilot)), [2018, 2021, 2023])   # PILOT 줄 2018-09~2022-08
+        # PILOT 줄 2018-09~2022-08 — 통합 맞춤: 다른 PR(12-13 '생산 달을 보고 연식 고르기')이 연식 규칙을 바꿈.
+        # 생산 해 2018~2022 다섯 개가 3개를 넘어 그 안에서 처음·가운데·끝
+        self.assertEqual(u.model_years(u.produced_for(pilot)), [2018, 2020, 2022])
         # 차종별 줄이 없으면 공지 전체 생산기간
         self.assertEqual(u.produced_for({**x, "reason": "스타터 모터"}), "2017-06-24 ~ 2026-02-19")
         # 이미 PILOT으로 조회해 저장한 공지는 한 번 다시 본다
