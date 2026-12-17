@@ -726,6 +726,42 @@ class Echo(unittest.TestCase):
         rows, check, fs = us_echo.cases(get, w.beat_of, {"etag": '"e"'}, today=NOW.date())
         self.assertEqual((check["status"], fs), ("failed", {"etag": '"e"'}))
 
+    def test_head_says_same_file_so_no_big_download_12_18(self):
+        # 12-18 08:02: echo_exporter.zip(428MB)이 12-13자 그대로인데 조건부 요청에 200으로 통째 다시 받았다 — HEAD로 먼저 본다
+        fs = {"etag": '"abc"', "lastModified": "Sun, 13 Dec 2026 05:36:13 GMT", "bytes": 448790528}
+
+        class H:
+            def __init__(self, status=200, **headers):
+                self.status_code, self.headers = status, headers
+        same_etag = lambda url, **k: H(ETag='"abc"', **{"Last-Modified": "x"})                     # noqa: E731
+        same_date = lambda url, **k: H(**{"Last-Modified": fs["lastModified"], "Content-Length": "448790528"})   # noqa: E731
+        new_date = lambda url, **k: H(ETag='"def"', **{"Last-Modified": "Sun, 20 Dec 2026 05:30:00 GMT"})   # noqa: E731
+        other_size = lambda url, **k: H(**{"Last-Modified": fs["lastModified"], "Content-Length": "1"})   # noqa: E731
+        self.assertTrue(us_echo.same_file(same_etag, us_echo.EXPORTER, fs))
+        self.assertTrue(us_echo.same_file(same_date, us_echo.EXPORTER, fs))
+        self.assertFalse(us_echo.same_file(new_date, us_echo.EXPORTER, fs))
+        self.assertFalse(us_echo.same_file(other_size, us_echo.EXPORTER, fs))
+        self.assertFalse(us_echo.same_file(lambda url, **k: H(405), us_echo.EXPORTER, fs))            # HEAD를 안 받으면 조건부 GET으로
+        self.assertFalse(us_echo.same_file(same_etag, us_echo.EXPORTER, {}))                          # 지난 파일 기억이 없으면 받는다
+        self.assertFalse(us_echo.same_file(None, us_echo.EXPORTER, fs))
+
+        def boom(url, **k):
+            raise type("ConnectTimeout", (Exception,), {})("x")
+        self.assertFalse(us_echo.same_file(boom, us_echo.EXPORTER, fs))
+        # 같은 파일이면 내려받기 주소를 부르지 않고 '그대로'(robots.txt만 본다)
+        get, calls = fake(set(), echo={"HANKOOK": [HK]})
+        facs, check, out_fs = us_echo.exporter_facilities(get, w.beat_of, fs, head=same_date)
+        self.assertEqual((facs, check["unchanged"], out_fs), ([], True, fs))
+        self.assertIn("HEAD", check["note"])
+        self.assertNotIn(us_echo.EXPORTER, calls)
+        rows, check, _ = us_echo.cases(get, w.beat_of, fs, today=NOW.date(), head=same_etag)
+        self.assertEqual((rows, check["unchanged"]), ([], True))
+        self.assertNotIn(us_echo.CASES, calls)
+        # 다른 파일이면 지금처럼 받는다
+        facs, check, out_fs = us_echo.exporter_facilities(get, w.beat_of, fs, head=new_date)
+        self.assertIn(us_echo.EXPORTER, calls)
+        self.assertFalse(check.get("unchanged"))
+
     def test_exporter_failures_and_robots_12_17(self):
         get, calls = fake(set(), echo={"HANKOOK": [HK]}, echo_robots="User-agent: *\nDisallow: /files/\n")
         facs, check, fs = us_echo.exporter_facilities(get, w.beat_of, None)
