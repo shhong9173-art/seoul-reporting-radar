@@ -1,0 +1,25 @@
+name: Robots.txt Audit of Watched Sources
+# 12-17: 감시 코드가 쓰는 주소의 robots.txt를 주 1회 점검(옛 파서·RFC 9309) — 새로 막힌 주소가 있으면 실패(radar_health에 보임).
+# 확인해 둔 주소는 data/robots_ack.json. 로그는 호스트·경로 앞부분·막는 규칙만, 저장 안 함.
+on:
+  schedule:
+    - cron: '17 23 * * 0'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "requests>=2.31,<3"
+      - run: python -m unittest tests.test_robots_audit tests.test_robots_rfc -v
+      - name: Audit robots.txt of watched sources (hosts and rules only)
+        run: python scripts/robots_audit.py
