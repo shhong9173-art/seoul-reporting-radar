@@ -41,19 +41,23 @@ OPINION_DAYS = 21
 OPINION_SOURCE = "CourtListener 판결(국제무역법원·연방순회항소법원)"
 DETAIL_BUDGET = 3   # docket details (원심·사건 유형) of new Federal Circuit cases per run
 TEXT_BUDGET = 3     # opinion texts (판결 요지 한 줄) per run
-HOLDING = re.compile(r"\[\s*((?:Sustain|Remand|Grant|Den(?:y|ie)|Affirm|Revers|Vacat|Dismiss)[^\]]{0,600})\]", re.I)
+HOLDING = re.compile(r"\[\s*((?:Sustain|Remand|Grant|Den(?:y|ie)|Affirm|Revers|Vacat|Dismiss|Amend|Enter)[^\]]{0,600})\]", re.I)
+# 12-18: 판결문 첫머리 요지는 늘 '[…ing …]'(동명사)로 시작한다. 위 동사가 아니면(Ordering·Holding 등) 동명사 괄호를 요지로 쓰고
+# 낱말 풀이는 '기타'로 둔다(KG스틸 Slip Op. 26-130 '요지 미추출' — 항소법원 판결 뒤 앞선 판결을 고친 판결).
+HOLDING_ANY = re.compile(r"\[\s*([A-Z][a-z]+ing\b[^\]]{20,600})\]")
 # Federal Circuit opinions end with the disposition in capitals ("AFFIRMED", "REVERSED AND REMANDED").
 _D = r"(?:AFFIRMED|REVERSED|VACATED|DISMISSED|REMANDED)(?:-IN-PART| IN PART)?"
 DISPOSITION = re.compile(rf"^[ \t]*({_D}(?:(?:,[ \t]*|[ \t]+)(?:AND[ \t]+)?{_D})*)[ \t]*\.?[ \t]*$", re.M)
-VERB = re.compile(r"(Sustain|Remand|Grant|Den(?:y|ie)|Affirm|Revers|Vacat|Dismiss)\w*(\s*-?\s*in\s*-?\s*part)?", re.I)
+VERB = re.compile(r"(Sustain|Remand|Grant|Den(?:y|ie)|Affirm|Revers|Vacat|Dismiss|Amend|Enter)\w*(\s*-?\s*in\s*-?\s*part)?", re.I)
 VERB_KO = {"sustain": "유지", "remand": "재검토 환송", "grant": "신청 인용", "deny": "신청 기각", "denie": "신청 기각",
-           "affirm": "원심 확정", "revers": "원심 파기", "vacat": "취소", "dismiss": "기각·각하"}
+           "affirm": "원심 확정", "revers": "원심 파기", "vacat": "취소", "dismiss": "기각·각하", "amend": "판결 고침", "enter": "판결 등록"}
 # The court's own list is same-day (POSCO 26-131: PDF 10-27 14:57 GMT, 경쟁지 [단독] 10-28 10:50 KST). One GET a run.
 CIT_LIST = "https://www.cit.uscourts.gov/content/slip-opinions-{year}"
 CIT_SITE = "https://www.cit.uscourts.gov"
 # 판결 PDF 자리(robots.txt 허용 — 12-18 탐침). 주 1회 robots 점검(robots_audit)이 이 호스트를 보도록 경로가 있는 상수로 둔다
 CIT_FILES = "https://www.cit.uscourts.gov/sites/cit/files/"
 CIT_PDF_TRIES = 3          # 법원 PDF에서 요지를 못 뽑으면 판결마다 이만큼만 다시
+CIT_PDF_RULE = 2           # 요지 규칙이 바뀌면(12-18 동명사 괄호) 지난 규칙으로 다 읽은 판결도 한 번 더 — 시도 수를 새로 센다
 CIT_PDF_MAX = 8_000_000
 CIT_SOURCE = "국제무역법원 누리집 판결 목록"
 CIT_ROW = re.compile(r"<tr>\s*<td[^>]*>\s*<a href=\"([^\"]+\.pdf)\">\s*(\d{2}-\d{1,3})\s*</a>\s*</td>\s*<td[^>]*>(.*?)</td>\s*"
@@ -696,12 +700,14 @@ def cit_pdf_holdings(rows, previous, *, get, sleep=time.sleep, limit=TEXT_BUDGET
         url = row.get("citPdf") or (row.get("pdf") if row.get("courtId") == "cit" else None)
         if row.get("holding") or not str(url or "").startswith((CIT_FILES, CIT_FILES.replace("https://", "http://"))):
             continue
-        tries = max(int(row.get("pdfTries") or 0), int((prev.get(row.get("id")) or {}).get("pdfTries") or 0))
+        old = prev.get(row.get("id")) or {}
+        same_rule = lambda x: int(x.get("pdfRule") or 1) == CIT_PDF_RULE
+        tries = max(int(row.get("pdfTries") or 0) if same_rule(row) else 0, int(old.get("pdfTries") or 0) if same_rule(old) else 0)
         if tries >= CIT_PDF_TRIES:
-            row["pdfTries"] = tries
+            row["pdfTries"], row["pdfRule"] = tries, CIT_PDF_RULE
             continue
         limit -= 1
-        row["pdfTries"] = tries + 1
+        row["pdfTries"], row["pdfRule"] = tries + 1, CIT_PDF_RULE
         try:
             r = get(url.replace("http://", "https://", 1), headers={"User-Agent": "Mozilla/5.0 seoul-reporting-radar"}, timeout=60)
             if r.status_code != 200:
@@ -713,14 +719,18 @@ def cit_pdf_holdings(rows, previous, *, get, sleep=time.sleep, limit=TEXT_BUDGET
             row["holdingError"] = f"법원 PDF {str(e)[:40] or type(e).__name__}"
             sleep(1.0)
             continue
-        m = HOLDING.search(clean_text(text[:8000], 8000))
+        head = clean_text(text[:8000], 8000)
+        m = HOLDING.search(head) or HOLDING_ANY.search(head)
         if m:
             full = clean_text(m.group(1), 1000)
             row["holding"] = clip(full, HOLDING_MAX)
-            row["holdingKo"] = gloss(full)
+            row["holdingKo"] = gloss(full) or "기타(원문 확인)"
             row["reading"] = reading(row)
             row["holdingFrom"] = "법원 PDF"
             row.pop("holdingError", None)
+        else:
+            # 왜 못 뽑았는지 남긴다(글자가 없는 스캔 PDF인지, 괄호 요지가 없는 판결인지)
+            row["holdingError"] = "법원 PDF 글자 없음(스캔 가능)" if len(head.strip()) < 200 else "법원 PDF 첫 두 쪽에 괄호 요지 없음"
         sleep(1.0)
     return rows
 
