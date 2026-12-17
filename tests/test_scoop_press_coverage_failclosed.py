@@ -252,7 +252,9 @@ class SameAmountMatch(unittest.TestCase):
 
     def test_money_amounts_normalise_commas_and_won(self):
         self.assertEqual(scout.money_amounts("1,980억원"),scout.money_amounts("1980억"))
-        self.assertEqual(scout.money_amounts("1조 2,000억원 · 5,000만원"),{1000000,200000})  # 1억 미만은 뺌
+        # 12-13: '1조 2,000억원'은 한 액수(1조2000억) — 따로 1조·2000억으로 세면 '1조5천억' 기사와도 1조로 맞았다
+        self.assertEqual(scout.money_amounts("1조 2,000억원 · 5,000만원"),{1200000})  # 1억 미만은 뺌
+        self.assertEqual(scout.money_amounts("1조 2,000억원"),scout.money_amounts("1.2조원"))
 
 
 if __name__=="__main__":
