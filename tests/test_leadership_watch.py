@@ -683,6 +683,98 @@ class PolishKrs(unittest.TestCase):
         self.assertNotIn("*", line)                                                            # 공개 로그엔 가린 이름도 안 찍는다
 
 
+# 12-17: 폴란드 법원 등기 일일 변경 목록(Biuletyn) — 그날 기록이 오른 법인 번호(앞 0 없는 숫자 글) 목록. 가상 번호
+def bull_get(body, bulletins, calls=None, fail=()):
+    def get(url, headers=None, timeout=None, **kw):
+        if calls is not None:
+            calls.append(url)
+        if url.endswith("/robots.txt"):
+            return R(404, "")
+        if url.startswith("https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000123456"):
+            return R(200, "", data=body)
+        if url.startswith("https://api-krs.ms.gov.pl/api/krs/Biuletyn/"):
+            day = url.rsplit("/", 1)[1]
+            if day in fail:
+                return R(503, "")
+            return R(200, "", data=bulletins.get(day, ["1", "99", "1234567"]))
+        raise AssertionError(url)
+    return get
+
+
+class KrsBulletin(unittest.TestCase):
+    def test_entry_signal_before_extract_catches_up_then_resolved(self):
+        calls = []
+        bulletins = {"2026-12-05": ["777", "123456", "123456"]}
+        # NOW = 12-10 07:20 KST = 바르샤바 12-09 23:20 → 어제 12-08까지 7일
+        first = w.run([PL_PAGE], now=NOW, get=bull_get(KRS_BEFORE, bulletins, calls), sleep=lambda s: None)
+        read = [u.rsplit("/", 1)[1] for u in calls if "/Biuletyn/" in u]
+        self.assertEqual(read, [f"2026-12-0{d}" for d in range(2, 9)])
+        [e] = [x for x in first["events"] if x["kind"] == "entry"]
+        self.assertEqual((e["tier"], e["day"], e["count"], e["press"], e["url"]),
+                         ("B", "2026-12-05", 2, [], "https://api-krs.ms.gov.pl/api/krs/Biuletyn/2026-12-05"))
+        self.assertIn("일일 변경 목록에 2026-12-05 등기 기록 2건이 올라옴", e["text"])
+        self.assertIn("기준일 2026-12-01까지라 이 기록이 아직 안 보임(발췌의 마지막 기록 40번 2023-12-27)", e["text"])
+        self.assertEqual(first["krsBulletin"]["through"], "2026-12-08")
+        self.assertEqual(first["status"], "complete")
+        self.assertIn({"source": w.BULLETIN_SOURCE, "status": "ok", "returned": 7}, first["checks"])
+        self.assertIn("폴란드 등기 일일 목록 ok(읽은 날 12-02, 12-03, 12-04, 12-05, 12-06, 12-07, 12-08) 감시 법인 새 기록 1건", w.summary(first))
+        self.assertNotIn("123456", w.summary(first))
+        # 다음 날: 직전 마지막 날(12-08)을 한 번 더 + 12-09만
+        calls2 = []
+        bulletins["2026-12-09"] = ["123456"]
+        second = w.run([PL_PAGE], now=NOW + dt.timedelta(days=1), previous=first, get=bull_get(KRS_BEFORE, bulletins, calls2), sleep=lambda s: None)
+        self.assertEqual([u.rsplit("/", 1)[1] for u in calls2 if "/Biuletyn/" in u], ["2026-12-08", "2026-12-09"])
+        self.assertEqual(sorted(x["day"] for x in second["events"] if x["kind"] == "entry"), ["2026-12-05", "2026-12-09"])
+        # 발췌가 따라잡음(기준일 12-10, 기록 75번 12-05에 대표 바뀜) — 12-05 신호는 그날 사람 변화, 12-09 신호는 발췌에 그날 기록 없음
+        after = dict(KRS_AFTER, odpis=dict(KRS_AFTER["odpis"], naglowekP=dict(KRS_AFTER["odpis"]["naglowekP"], stanZDnia="10.12.2026")))
+        third = w.run([PL_PAGE], now=NOW + dt.timedelta(days=1, hours=9), previous=second, get=bull_get(after, bulletins), sleep=lambda s: None)
+        by = {x["day"]: x for x in third["events"] if x["kind"] == "entry"}
+        self.assertEqual(by["2026-12-05"]["resolved"]["people"], "exact")
+        self.assertIn("그날 기록으로 이사회·감사회·지배인 변화가 잡힘", by["2026-12-05"]["text"])
+        self.assertEqual(by["2026-12-05"]["tier"], "B")
+        self.assertIn("같은 법인에서 직함 바뀜이 잡힘", by["2026-12-09"]["text"])     # 직함 바뀜은 어느 기록인지 모른다
+        self.assertTrue(any(x["kind"] == "removed" for x in third["events"]))
+
+    def test_entry_without_people_change_drops_to_reference(self):
+        bulletins = {"2026-12-05": ["123456"]}
+        first = w.run([PL_PAGE], now=NOW, get=bull_get(KRS_BEFORE, bulletins), sleep=lambda s: None)
+        # 발췌 기준일이 지나고 마지막 기록이 그날(12-05)인데 구성원은 그대로 — 재무제표 제출 같은 다른 기록
+        same = krs_body([(1, "16.06.2011"), (40, "27.12.2023"), (41, "05.12.2026")],
+                        KRS_BEFORE["odpis"]["dane"]["dzial2"]["reprezentacja"][0]["sklad"], as_of="09.12.2026")
+        doc = w.run([PL_PAGE], now=NOW + dt.timedelta(hours=9), previous=first, get=bull_get(same, bulletins), sleep=lambda s: None)
+        [e] = [x for x in doc["events"] if x["kind"] == "entry"]
+        self.assertEqual((e["tier"], e["resolved"]["people"], e["resolved"]["lastEntry"]), ("C", None, 41))
+        self.assertIn("이사회·감사회·지배인 변화 없음 — 다른 기록(재무제표 제출·주소·자본 등)", e["text"])
+        again = w.run([PL_PAGE], now=NOW + dt.timedelta(hours=18), previous=doc, get=bull_get(same, bulletins), sleep=lambda s: None)
+        [e2] = [x for x in again["events"] if x["kind"] == "entry"]
+        self.assertEqual(e2["text"].count("발췌 갱신"), 1)                     # 한 번만 붙인다
+
+    def test_failed_day_keeps_position_and_marks_partial(self):
+        calls, waits = [], []
+        doc = w.run([PL_PAGE], now=NOW, get=bull_get(KRS_BEFORE, {}, calls, fail=("2026-12-06",)), sleep=waits.append)
+        c = next(x for x in doc["checks"] if x["source"] == w.BULLETIN_SOURCE)
+        self.assertEqual((c["status"], c["returned"], c["error"]), ("partial", 4, "2026-12-06 HTTP 503"))
+        self.assertEqual(doc["krsBulletin"]["through"], "2026-12-05")
+        self.assertEqual(doc["status"], "partial")
+        self.assertIn(w.REGISTRY_RETRY_PAUSE, waits)                            # 일시 오류는 한 번 쉬고 다시
+        nxt = []
+        w.run([PL_PAGE], now=NOW + dt.timedelta(hours=9), previous=doc, get=bull_get(KRS_BEFORE, {}, nxt), sleep=lambda s: None)
+        self.assertEqual([u.rsplit("/", 1)[1] for u in nxt if "/Biuletyn/" in u][0], "2026-12-05")
+        self.assertIsNone(w.krs_bulletin([FEED_PAGE], [], [], None, now=NOW, stamp="x", get=None, sleep=None)[0])   # 폴란드 법인 없으면 안 읽음
+
+    def test_robots_block_or_unknown_skips_the_list(self):
+        base = bull_get(KRS_BEFORE, {"2026-12-05": ["123456"]})
+        for robots, err in ((R(200, "User-agent: *\nDisallow: /api/krs/Biuletyn/\n"), "robots.txt가 막음 — 읽지 않음"), (R(503, ""), "robots.txt HTTP 503")):
+            calls = []
+
+            def get(url, headers=None, timeout=None, robots=robots, calls=calls, **kw):
+                calls.append(url)
+                return robots if url.endswith("/robots.txt") else base(url, headers=headers, timeout=timeout)
+            st, new, c = w.krs_bulletin([PL_PAGE], [], [], {"through": "2026-12-04"}, now=NOW, stamp="s", get=get, sleep=lambda s: None)
+            self.assertEqual((new, c["status"], c["error"], st["through"]), ([], "failed", err, "2026-12-04"))
+            self.assertFalse([u for u in calls if "/Biuletyn/" in u])
+
+
 # 12-11: 본사 뉴스룸 공식 RSS — 한국 언급 + 인사 낱말만(가상 보도자료 제목·가상 이름)
 FEED_PAGE = {"id": "hq-feed", "company": "BMW코리아", "label": "가상 본사 프레스클럽", "feed": "rss", "url": "https://ex.example.com/pressclub/rss.html",
              "press": ["BMW코리아", "BMW그룹코리아"]}

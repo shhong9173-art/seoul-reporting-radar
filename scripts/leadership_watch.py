@@ -775,6 +775,131 @@ def registry_fetch(page, *, get, today, sleep=time.sleep, budget=None):
     return {"status": "ok", "people": people, "dated": dated, "ended": ended, "diag": {"registry": reg, "members": len(people)}}
 
 
+# 12-17: 폴란드 법원 등기 일일 변경 목록(Biuletyn) — 그날 등기 기록이 오른 법인 번호 목록(앞 0 없는 숫자 글, 하루 4천~5천 개·월말 수만 개).
+# 탐침(12-17 eu-registry-probe url-check): 감시 법인 4곳의 마지막 등기 기록일(HL만도 05-25·LS EV 06-25·현대차 06-30·기아 05-21) 목록에
+# 그 번호가 있었다. 공개 API 발췌(OdpisPelny)는 기준일(stanZDnia)이 2주쯤 늦어(12-17 실행: 11-30·12-01) 그 뒤 기록이 안 보인다 —
+# 목록으로 '등기 기록이 올랐다'는 것만 하루 만에 먼저 잡는다(무엇이 바뀌었는지는 모름 → B). 발췌가 따라잡으면 그 실행에서 사람 변화가 있었는지 붙인다.
+KRS_BULLETIN = "https://api-krs.ms.gov.pl/api/krs/Biuletyn/{day}"
+BULLETIN_BACK_DAYS = 7          # 첫 실행·오래 멈춘 뒤 거슬러 읽는 날 수(한 실행 호출 상한 = 이것 + 1)
+BULLETIN_SOURCE = "폴란드 법원 등기 일일 변경 목록(KRS Biuletyn)"
+PERSON_KINDS = ("added", "removed", "changed", "recent")
+
+
+def warsaw_today(now):
+    """폴란드 날짜 — 06:20 KST 실행은 바르샤바 전날 밤이라 '어제' 목록이 아직 하루 중일 수 있다."""
+    try:
+        from zoneinfo import ZoneInfo
+        return now.astimezone(ZoneInfo("Europe/Warsaw")).date()
+    except Exception:  # noqa: BLE001 — 시간대 자료가 없으면 겨울 시각(UTC+1)
+        return now.astimezone(dt.timezone(dt.timedelta(hours=1))).date()
+
+
+def bulletin_hits(body, want):
+    """목록 → {법인 번호(int): 기록 수}. 원소는 숫자 글('67315')·숫자 어느 쪽이든."""
+    hits = {}
+    for x in body:
+        try:
+            n = int(str(x).strip())
+        except ValueError:
+            continue
+        if n in want:
+            hits[n] = hits.get(n, 0) + 1
+    return hits
+
+
+def krs_bulletin(pages, out_pages, events, prev_state, *, now, stamp, get, sleep, budget=None, robots=None):
+    """폴란드 법원 등기 감시 법인(pl-krs)을 일일 변경 목록에서 찾는다 → (state, 새 이벤트, check). 감시 법인이 없으면 (None, [], None).
+    읽는 날: 직전에 읽은 마지막 날(한 번 더 — 읽을 때 하루 중이었을 수 있다)부터 바르샤바 어제까지, 많아야 BULLETIN_BACK_DAYS+1일."""
+    want = {}
+    for p in pages:
+        if p.get("registry") == "pl-krs" and str(p.get("ico") or "").isdigit():
+            want[int(p["ico"])] = p
+    if not want:
+        return None, [], None
+    state = dict(prev_state) if isinstance(prev_state, dict) else {}
+    yesterday = warsaw_today(now) - dt.timedelta(days=1)
+    start = yesterday - dt.timedelta(days=BULLETIN_BACK_DAYS - 1)
+    try:
+        through = dt.date.fromisoformat(str(state.get("through") or ""))
+    except ValueError:
+        through = None
+    if through and through > start:
+        start = min(through, yesterday)
+    recs = {r.get("id"): r for r in out_pages}
+    new, read, err = [], [], None
+    # robots.txt — 등기 페이지와 같은 주인(api-krs.ms.gov.pl)이라 실행의 robots 기억을 같이 쓴다(4xx 없음 = 허용, 5xx·연결 실패는 건너뜀)
+    robots = robots if robots is not None else {}
+    host = urlparse(KRS_BULLETIN).netloc.lower()
+    if host not in robots:
+        robots[host] = robots_parser(get, KRS_BULLETIN.format(day=yesterday.isoformat()))
+    rp, rerr = robots[host]
+    if rp is None or not robots_allows(rp, KRS_BULLETIN.format(day=yesterday.isoformat())):
+        err = rerr or "robots.txt가 막음 — 읽지 않음"
+        yesterday = start - dt.timedelta(days=1)          # 이번 실행은 안 읽는다
+    day = start
+    while day <= yesterday:
+        body, e = _get_json(get, KRS_BULLETIN.format(day=day.isoformat()), sleep, budget)
+        sleep(PAUSE)
+        if e is None and not isinstance(body, list):
+            e = "목록 꼴 아님"
+        if e:
+            err = f"{day.isoformat()} {e}"
+            break
+        read.append(day.isoformat())
+        for ico, n in bulletin_hits(body, want).items():
+            p = want[ico]
+            eid = f"ldr:{p['id']}:bulletin:{day.isoformat()}"
+            r = recs.get(p["id"]) or {}
+            d = r.get("diag") or {}
+            lag = (f" · 공개 API 발췌는 기준일 {d['asOf']}까지라 이 기록이 아직 안 보임(발췌의 마지막 기록 {d.get('lastEntry')}번 {d.get('lastEntryDate')})"
+                   if d.get("asOf") and d["asOf"] < day.isoformat() else "")
+            text = (f"{p['label']}: 폴란드 법원 등기(KRS {p['ico']}) 일일 변경 목록에 {day.isoformat()} 등기 기록 {n}건이 올라옴 — "
+                    f"무엇이 바뀌었는지(이사회·감사회·지배인·주소·자본·재무제표 제출 등)는 이 목록에 없다{lag} · "
+                    f"KRS 검색 화면(wyszukiwarka-krs.ms.gov.pl)의 무료 현재 발췌로 내용 확인")
+            old = next((x for x in events if x.get("id") == eid), None)
+            if old is not None:              # 같은 날을 다시 읽어 기록 수가 늘면 고친다(처음 읽을 때 하루 중이었던 경우)
+                if n > int(old.get("count") or 0) and not old.get("resolved"):
+                    old.update(count=n, text=text)
+                continue
+            new.append({"id": eid, "kind": "entry", "pageId": p["id"], "company": p.get("company"), "label": p["label"],
+                        "registry": "pl-krs", "day": day.isoformat(), "count": n, "tier": "B", "text": text,
+                        "url": KRS_BULLETIN.format(day=day.isoformat()), "press": [], "detectedAt": stamp, "source": "bulletin"})
+        day += dt.timedelta(days=1)
+    if read:
+        state["through"] = read[-1]
+    state["checkedAt"] = stamp
+    state["read"] = read
+    # 발췌가 따라잡았으면(기준일 ≥ 기록일) 그 법인에서 이 목록 신호 뒤 사람 변화(새 이름·빠진 이름·직함)가 잡혔는지 붙인다
+    for x in events + new:
+        if x.get("kind") != "entry" or x.get("resolved"):
+            continue
+        r = recs.get(x.get("pageId")) or {}
+        d = r.get("diag") or {}
+        if r.get("status") != "ok" or not d.get("asOf") or d["asOf"] < x["day"]:
+            continue
+        # 사람 변화의 등기 기록일: 새 이름·최근 선임은 들어온 기록일(appointed), 빠진 이름은 지워진 기록일(ended). 직함 바뀜은 어느 기록인지 모른다
+        later = [y for y in events + new if y.get("pageId") == x["pageId"] and y.get("kind") in PERSON_KINDS
+                 and str(y.get("detectedAt")) >= str(x["detectedAt"])]
+        exact = any((y.get("appointed") if y["kind"] in ("added", "recent") else y.get("ended")) == x["day"] for y in later)
+        loose = any(y["kind"] == "changed" for y in later)
+        seen = bool(d.get("lastEntryDate")) and d["lastEntryDate"] >= x["day"]
+        x["resolved"] = {"asOf": d["asOf"], "lastEntry": d.get("lastEntry"), "lastEntryDate": d.get("lastEntryDate"),
+                         "people": "exact" if exact else "maybe" if loose else None, "at": stamp}
+        if exact:
+            tail = "그날 기록으로 이사회·감사회·지배인 변화가 잡힘(같은 법인 항목)"
+        elif loose:
+            tail = "같은 법인에서 직함 바뀜이 잡힘(어느 날 기록인지는 발췌에 없음 — 같은 법인 항목)"
+        elif seen:
+            tail = "이사회·감사회·지배인 변화 없음 — 다른 기록(재무제표 제출·주소·자본 등)"
+            x["tier"] = "C"
+        else:
+            tail = "발췌에 그날 기록이 안 보임(목록과 발췌가 다름 — 미확인)"
+        x["text"] = f"{x['text']} · 발췌 갱신(기준일 {d['asOf']}, 마지막 기록 {d.get('lastEntry')}번 {d.get('lastEntryDate')}) 뒤: {tail}"
+    check = {"source": BULLETIN_SOURCE, "status": "ok" if not err else "partial" if read else "failed", "returned": len(read),
+             **({"error": err} if err else {})}
+    return state, new, check
+
+
 def make_events(page, added, removed, changed, stamp, src, day, terms=None, dated=None, note="", ended=None):
     """한 페이지의 변화 → 이벤트(사람마다 하나). src: prev(직전 상태)·wayback(웹 아카이브 사본, B로 낮춤)·dated(첫 확인의 최근 날짜).
     ended(등기만): 빠진 이름의 등기에 적힌 끝난 날 — 오래된 끝(STALE_END_DAYS)·오래된 선임일(STALE_START_DAYS)은 늦게 정리된 옛 기록이라 C."""
@@ -1345,6 +1470,9 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                                     [c for c in changed if norm(c[0]) not in shown], stamp, "wayback", wb_day, terms, dated))
         rec.update(status="ok", people=people, terms=terms, dated=dated, count=len(people), lastOk=stamp, finalUrl=res["final"], parser=PARSER)
         out_pages.append(rec)
+    bulletin, b_new, b_check = krs_bulletin(pages, out_pages, events, (previous or {}).get("krsBulletin"), now=now, stamp=stamp, get=get,
+                                            sleep=sleep, budget=retry_budget, robots=robots)
+    add(b_new)
     by_id = {p["id"]: p for p in pages}
     annotate_pairs(events, out_pages, by_id, stamp)
     pairs = pair_rows(by_id, out_pages)
@@ -1354,8 +1482,11 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
     checks = [{"source": p.get("label") or p["id"], "status": "ok"} if p.get("status") == "ok" else
               {"source": p.get("label") or p["id"], "status": p.get("status") or "failed", "error": p.get("error") or p.get("note") or "미확인"}
               for p in out_pages]
-    status = "failed" if out_pages and len(bad) == len(out_pages) else "partial" if bad else "complete"
+    if b_check:
+        checks.append(b_check)
+    status = "failed" if out_pages and len(bad) == len(out_pages) else "partial" if bad or (b_check and b_check["status"] != "ok") else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "pages": out_pages, "checks": checks, "events": events[:300], "pairs": pairs,
+            **({"krsBulletin": bulletin} if bulletin is not None else {}),
             "rules": ["공식 경영진 페이지의 이름·직함 변화는 인사 발표가 아니다 — 발령일·사유·후임은 회사 확인.",
                       "첫 확인은 기준선이다(페이지에 적힌 선임·임기 시작일이 최근 14일 안·앞날인 사람만 새 항목). "
                       "웹 아카이브 사본과 비교한 변화는 그 사이 언제 바뀌었는지 모른다(B).",
@@ -1365,7 +1496,9 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                       "회사 화면과 등기가 짝인 법인은 변화가 한쪽에만 있으면 '한쪽만 바뀜'으로 적는다 — 등기만 바뀌면 회사 발표·화면 수정 전일 수 있고, "
                       "회사 화면만 바뀌면 등기가 늦게 반영되는 것이 보통이다.",
                       "본사 뉴스룸은 한국 언급과 인사 낱말이 함께 있는 보도자료만 올린다(B — RSS는 제목·요약, 사이트맵은 본문의 인사 낱말 앞뒤 300자 안). "
-                      "사이트맵은 최근 14일 새 보도자료를 새것부터 한 실행 10개까지 연다(못 연 것은 다음 실행). 한국 법인 인사인지·발령일은 원문·회사 확인."]}
+                      "사이트맵은 최근 14일 새 보도자료를 새것부터 한 실행 10개까지 연다(못 연 것은 다음 실행). 한국 법인 인사인지·발령일은 원문·회사 확인.",
+                      "폴란드 등기 일일 변경 목록(Biuletyn)에 감시 법인 번호가 오르면 '등기 새 기록'(B)으로 올린다 — 무엇이 바뀌었는지는 모른다. "
+                      "공개 API 발췌가 기준일을 따라잡으면 사람 변화가 있었는지 붙이고, 없으면 참고(C)로 내린다."]}
 
 
 def page_line(p):
@@ -1398,9 +1531,14 @@ def summary(doc):
     pairs = doc.get("pairs") or []
     odd = sum(1 for r in pairs if r.get("registryOnly") or r.get("siteTopOnly"))
     one_side = sum(1 for e in doc.get("events", []) if (e.get("pair") or {}).get("state") in ("missing", "still"))
+    kb = doc.get("krsBulletin") or {}
+    kc = next((c for c in doc.get("checks", []) if c.get("source") == BULLETIN_SOURCE), None)
+    # 12-17: 폴란드 등기 일일 변경 목록 — 읽은 날·이번에 잡힌 감시 법인 기록 수만(법인 번호·이름은 안 찍는다)
+    kline = (f" · 폴란드 등기 일일 목록 {kc['status']}(읽은 날 {', '.join(d[5:] for d in kb.get('read') or []) or '없음'}"
+             f"{' · ' + kc['error'] if kc.get('error') else ''}) 감시 법인 새 기록 {sum(1 for e in new if e.get('kind') == 'entry')}건" if kc else "")
     return (f"상태 {doc.get('status')} · 페이지 {len(pages)}(정상 {sum(1 for p in pages if p.get('status') == 'ok')}) · "
             f"이번 새 변화 {len(new)}(A {sum(1 for e in new if e.get('tier') == 'A')})"
-            + (f" · 짝 비교 {len(pairs)}(명단 엇갈림 {odd}) · 한쪽만 바뀐 변화 {one_side}" if pairs else ""))
+            + (f" · 짝 비교 {len(pairs)}(명단 엇갈림 {odd}) · 한쪽만 바뀐 변화 {one_side}" if pairs else "") + kline)
 
 
 def main():

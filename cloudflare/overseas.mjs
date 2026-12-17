@@ -192,7 +192,8 @@ const CAT_KO = { timing: '출시 시점', limited: '한정 물량', price: '가�
 
 // 출입처 해외 법인 공식 경영진·이사회 페이지(leadership-watch, 12-10 — 선배 매체 단독 'CJ슈완스 대표 대행' 꼴): 이름·직함 변화(인사).
 // page_changes 아래 구역(section=leadership이면 이 구역만). 등급은 수집기(대표급 A, 그 밖·웹 아카이브 비교 B).
-const LDR_KIND = { added: '새 이름', removed: '빠진 이름', changed: '직함 바뀜', recent: '최근 선임(페이지에 적힌 날짜)', release: '본사 보도자료(한국 언급·인사)' };
+const LDR_KIND = { added: '새 이름', removed: '빠진 이름', changed: '직함 바뀜', recent: '최근 선임(페이지에 적힌 날짜)', release: '본사 보도자료(한국 언급·인사)',
+  entry: '등기 새 기록(일일 변경 목록 — 내용 미확인)' };
 // 12-11: 회사 화면 ↔ 상업 등기 짝(수집기 annotate_pairs) — 짝 쪽 지금 상태. 한쪽만 바뀐 변화(missing·still)는 머리줄에 '한쪽만 바뀜'
 // 12-12 page_changes: 열리지 않은 등기·페이지의 까닭이 파이썬 예외 이름 그대로 나왔다('슬로바키아 법인 등기(RPO) ReadTimeout') — 기자가 읽는 말로
 const FETCH_ERR_KO = [[/\b(?:ReadTimeout|ConnectTimeout|TimeoutError|Timeout)\b/g, '응답 시간 초과'], [/\bConnectionError\b/g, '연결 실패'], [/\bSSLError\b/g, '보안 연결 오류']];
@@ -237,6 +238,8 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
     if (e.pair) out.push(pairLine(e));
     out.push(`   원문: ${e.url}`);
     out.push(e.kind === 'release' ? '   검증 상태: 본사 공식 보도자료(자동 — 인사 낱말 둘레의 한국 언급). 한국 법인 인사인지·발령일·후임은 원문·회사 확인, 국내 보도 대조는 radar_today'
+      // 12-17: 폴란드 등기 일일 변경 목록(Biuletyn) — 법인 번호가 목록에 오른 것만 안다
+      : e.kind === 'entry' ? '   검증 상태: 폴란드 법원 등기 일일 변경 목록(KRS Biuletyn 공개 API)에 법인 번호가 오른 것만 확인(자동) — 무엇이 바뀌었는지는 모름. KRS 검색 화면(wyszukiwarka-krs.ms.gov.pl)의 무료 현재 발췌로 확인, 공개 API 발췌가 따라잡으면 사람 변화가 있었는지 이 줄에 붙음'
       : e.registry === 'pl-krs' ? '   검증 상태: 폴란드 법원 등기(KRS 공개 API) 법정 기관 구성원 비교(자동) — 이름은 API가 가림(첫 글자만), 날짜는 등기 기록일(선임일 아님). 실명은 KRS 검색 화면(wyszukiwarka-krs.ms.gov.pl)의 무료 발췌, 법인장 여부·후임은 회사 확인, 국내 보도 대조는 radar_today'
       : e.registry ? '   검증 상태: 공식 상업 등기의 법정 기관 구성원 비교(자동) — 등기에 적힌 이름·선임일. 법인장 여부·직책·후임은 회사 확인, 국내 보도 대조는 radar_today'
       : '   검증 상태: 공식 페이지의 이름·직함 비교(자동) — 인사 발표 아님. 발령일·사유·후임은 회사 확인, 국내 보도 대조는 radar_today');
