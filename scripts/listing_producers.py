@@ -19,6 +19,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import time
 from datetime import timedelta
@@ -78,6 +79,9 @@ GLOSSARY = [
     ("라텍스", r"\blatex\b", (), ["라텍스"], "화학"),
     ("태양전지·모듈", r"solar\s+(?:cells?|modules?|panels?)|photovoltaic", (), ["태양전지", "태양광 모듈"], "화학"),
     ("윤활기유", r"\bbase\s+oils?\b", (), ["윤활기유"], "화학"),
+    # 12-12 운영: 미 상무부 「Section 232 National Security Investigation of Imports of Batteries and their Derivatives」(12-16 게재)가
+    # 용어 표에 없어 출입처 단서·보도 대조('대조 안 함') 없이 B로 떴다. 배터리 사업을 적는 화학 출입처(LG화학·SK이노베이션 등)를 찾는다
+    ("배터리", r"\bbatter(?:y|ies)\b|lithium[\s-]+ion", (), ["배터리", "이차전지", "2차전지"], "화학"),
     ("열연", r"hot[\s-]+rolled", (), ["열연"], "철강"),
     ("냉연", r"cold[\s-]+rolled", (), ["냉연"], "철강"),
     ("후판", r"\bquarto\b|cut[\s-]+to[\s-]+length|(?:steel|carbon|alloy)[\w\s,-]{0,30}\bplates?\b", (), ["후판"], "철강"),
@@ -96,6 +100,20 @@ GLOSSARY = [
 ]
 _GLOSS = [(label, re.compile(rx, re.I), [re.compile(rf"(?<![A-Za-z0-9]){re.escape(a)}(?![A-Za-z0-9])") for a in abbr], terms, group)
           for label, rx, abbr, terms, group in GLOSSARY]
+# 색인에 센 낱말 묶음의 지문(12-12). 용어 표에 낱말이 늘면(새 품목) 색인을 버리지 않고, 그 낱말을 세기 전 색인인 회사만 다시 받는다.
+# 다시 받기 전까지 그 회사의 새 낱말은 'none'(보고서에 없음)이 아니라 'pending'(아직 안 셈)이다 — 세지 않은 것을 없다고 적지 않는다.
+GLOSSARY_TERMS = sorted({t for row in GLOSSARY for t in row[3]})
+GLOSSARY_VERSION = hashlib.sha1("|".join(GLOSSARY_TERMS).encode()).hexdigest()[:10]
+# 지문(gv)이 없는 색인(12-12 전)이 센 낱말 — 그 뒤 용어 표에 더한 낱말은 빼 둔다
+NEW_TERMS_12_12 = {"배터리", "이차전지", "2차전지"}
+
+
+def counted_terms(row):
+    """그 색인이 센 낱말들. 지금 지문이면 용어 표 전부, 지문이 없으면(12-12 전) 그때 표, 다른 지문이면 모름(빈 집합 — 'pending')."""
+    gv = (row or {}).get("gv")
+    if gv == GLOSSARY_VERSION:
+        return set(GLOSSARY_TERMS)
+    return set(GLOSSARY_TERMS) - NEW_TERMS_12_12 if gv is None else set()
 
 
 def products_in(text):
@@ -207,7 +225,10 @@ def build_index(previous_index, needed, key, now, *, clock=time.monotonic, fetch
     codes, start, fetched = kp.corp_codes(), clock(), 0
     for name in needed:
         cur = idx.get(name)
-        if cur and cur.get("status") in ("found", "section_not_found", "no_annual_report", "no_matching_report", "not_due"):
+        recount = bool(cur and cur.get("status") == "found" and cur.get("gv") != GLOSSARY_VERSION)   # 용어 표가 늘기 전에 센 색인
+        if recount and (cur.get("recountTries") or 0) >= FETCH_TRIES and str(cur.get("checkedAt") or "") >= (now - timedelta(days=7)).isoformat():
+            continue                                   # 다시 받기가 여러 번 실패하면 7일 뒤에(그동안 앞 색인을 그대로 쓴다)
+        if cur and not recount and cur.get("status") in ("found", "section_not_found", "no_annual_report", "no_matching_report", "not_due"):
             continue                                   # 받았거나, 받을 보고서가 없다는 답을 받았다
         if cur and (cur.get("tries") or 0) >= FETCH_TRIES and str(cur.get("checkedAt") or "") >= (now - timedelta(days=7)).isoformat():
             continue                                   # 여러 번 실패한 회사는 7일 뒤에 다시
@@ -216,8 +237,11 @@ def build_index(previous_index, needed, key, now, *, clock=time.monotonic, fetch
         got = fetch_section(name, key, year, codes, **kw)
         row = {"year": year, "iv": INDEX_VERSION, "status": got["status"], "checkedAt": stamp}
         if got["status"] == "found":
-            row.update(receiptNo=got["receiptNo"], terms=index_text(got["text"]))
+            row.update(receiptNo=got["receiptNo"], terms=index_text(got["text"]), gv=GLOSSARY_VERSION)
             fetched += 1
+        elif recount:                                  # 다시 받기 실패: 앞에 센 색인은 버리지 않는다(새 낱말만 'pending')
+            idx[name] = {**cur, "recountTries": (cur.get("recountTries") or 0) + 1, "checkedAt": stamp}
+            continue
         else:
             row.update(tries=((cur or {}).get("tries") or 0) + 1, **({"error": got["error"]} if got.get("error") else {}),
                        **({"receiptNo": got["receiptNo"]} if got.get("receiptNo") else {}))
@@ -241,6 +265,9 @@ def event_evidence(event, idx, now, procl=None):
                 rows.append({**row, "status": got.get("status") or "error"})
                 continue
             best = max(((got["terms"][t][0], got["terms"][t][1], t) for t in terms if t in got.get("terms", {})), default=None)
+            if not best and not set(terms) <= counted_terms(got):
+                rows.append({**row, "status": "pending"})      # 이 낱말을 세기 전 색인 — 다음 실행에 보고서를 다시 받아 센다
+                continue
             rows.append({**row, "status": "found" if best else "none", "receiptNo": got["receiptNo"],
                          **({"hits": best[0], "snippet": best[1], "term": best[2]} if best else {})})
         out["products"].append({"label": label, "group": group, "companies": rows})

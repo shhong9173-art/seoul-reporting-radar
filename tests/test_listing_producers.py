@@ -226,5 +226,56 @@ class Attach(unittest.TestCase):
         self.assertEqual(lp.products_of(ev("o1", other), lp.proclamation_products(doc["events"])), ([], None))
 
 
+    def test_battery_232_line_and_index_counted_before_the_word_12_12(self):
+        """12-12 운영: 미 상무부 232조 배터리 조사 고시가 용어 표에 없어 출입처 단서·보도 대조 없이 떴다.
+        용어 표에 더한 낱말은 예전 색인(지문 없음)엔 안 세어져 있다 — 그 회사는 '없음'이 아니라 '대기'로 두고 다시 받는다."""
+        bat = ("2026-12-16 미국 관보 고시 — Section 232 National Security Investigation of Imports of Batteries and their Derivatives "
+               "(상무부 BIS · 사전 공개본 12-11 17:05 미 동부 제출)")
+        self.assertEqual([p[0] for p in lp.products_in(bat)], ["배터리"])
+        self.assertEqual([p[0] for p in lp.products_in("lithium-ion battery cells from Korea RP")], ["배터리"])
+        self.assertEqual(lp.products_in("abatteries"), [])
+
+        def docf(url):
+            self.docs.append(url)
+            if "20260310356361" in url:
+                return report_zip("Advanced Materials 부문은 양극재 등 배터리 소재를 생산하며 자회사 LG에너지솔루션은 이차전지를 만든다. 배터리 수요")
+            return report_zip("주요 제품은 TDI, 가성소다, PVC이다.")
+        # 12-12 전 색인: 지문(gv)이 없고 배터리 낱말을 세지 않았다
+        old_index = {name: {"year": 2025, "iv": lp.INDEX_VERSION, "status": "found", "checkedAt": "2026-11-14T07:40:00+09:00",
+                            "receiptNo": f"20260310{code[-6:]}", "terms": {"페놀": [1, "페놀"]}}
+                     for name, code in self.codes.items() if name != "롯데케미칼"}
+        # 보고서를 못 받는 실행(fetch=False): 예전 색인의 '없음'을 믿지 않고 대기로 둔다 — 줄도 안 붙인다
+        doc = {"events": [ev("b1", bat, page="us-232")]}
+        lp.attach(doc, {"producerIndex": old_index}, "KEY", NOW, fetch=False)
+        by = {c["company"]: c["status"] for c in doc["listingProducers"]["b1"]["products"][0]["companies"]}
+        self.assertEqual((by["LG화학"], by["한화솔루션"], doc["listingProducers"]["b1"]["line"]), ("pending", "pending", ""))
+        # 예전 색인이어도 이미 센 낱말(페놀)은 그대로 '없음'·'있음'
+        doc_p = {"events": [ev("p1", "Phenol from Korea RP")]}
+        lp.attach(doc_p, {"producerIndex": old_index}, "KEY", NOW, fetch=False)
+        byp = {c["company"]: c["status"] for c in doc_p["listingProducers"]["p1"]["products"][0]["companies"]}
+        self.assertEqual((byp["LG화학"], byp["금호석유화학"]), ("found", "found"))
+        # 다음 실행: 지문이 다른 회사만 다시 받아 센다 — 배터리는 LG화학 보고서에서 찾는다
+        doc2 = {"events": [ev("b1", bat, page="us-232")]}
+        n, reports = lp.attach(doc2, {"producerIndex": old_index}, "KEY", NOW, list_fetch=self.list_fetch, doc_fetch=docf)
+        self.assertEqual((n, reports), (1, 3))
+        idx = doc2["producerIndex"]
+        self.assertEqual((idx["LG화학"]["gv"], idx["LG화학"]["terms"]["배터리"][0]), (lp.GLOSSARY_VERSION, 2))
+        self.assertIn("배터리 — LG화학 2곳 「", doc2["listingProducers"]["b1"]["line"])
+        by2 = {c["company"]: c["status"] for c in doc2["listingProducers"]["b1"]["products"][0]["companies"]}
+        self.assertEqual(by2["한화솔루션"], "none")                  # 다시 센 보고서엔 정말 없음
+        # 그다음 실행: 이미 다시 센 색인은 받지 않는다
+        self.docs.clear()
+        lp.attach({"events": [ev("b1", bat, page="us-232")]}, doc2, "KEY", NOW, list_fetch=self.list_fetch, doc_fetch=docf)
+        self.assertEqual(self.docs, [])
+        # 다시 받기가 실패해도 예전 색인(페놀)은 남는다
+        def broken(url):
+            raise ConnectionError("x")
+        doc3 = {"events": [ev("b1", bat, page="us-232"), ev("p1", "Phenol from Korea RP")]}
+        lp.attach(doc3, {"producerIndex": old_index}, "KEY", NOW, list_fetch=self.list_fetch, doc_fetch=broken)
+        self.assertEqual((doc3["producerIndex"]["LG화학"]["status"], doc3["producerIndex"]["LG화학"]["recountTries"]), ("found", 1))
+        self.assertIn("LG화학 1곳", doc3["listingProducers"]["p1"]["line"])
+        self.assertEqual({c["company"]: c["status"] for c in doc3["listingProducers"]["b1"]["products"][0]["companies"]}["LG화학"], "pending")
+
+
 if __name__ == "__main__":
     unittest.main()
