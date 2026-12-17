@@ -244,6 +244,24 @@ class SitemapProbe(unittest.TestCase):
         self.assertNotIn("SECRET", joined + " ".join(got))                     # 키 같은 질의가 있는 주소는 부르지도 않는다
         self.assertEqual(joined.count("건너뜀"), 2)
 
+    def test_slug_paths_are_masked_in_public_logs_12_17(self):
+        # 12-17: 보도자료 주소 꼬리(낱말-낱말-… 꼴)에 사람 이름이 들어 있어 공개 로그에 찍혔다(가상 이름)
+        lines = []
+
+        def get(url, headers=None, timeout=None):
+            if url.endswith("robots.txt"):
+                return R(404)
+            return R(200, text="<html><h1>x</h1></html>", content=b"x", url=url, headers={"Content-Type": "text/html"})
+        p.url_check(["https://news.example/eu/articles/press-releases/gildong-hong-managing-director.html",
+                     "https://api.example/api/krs/Biuletyn/2026-12-16"], get=get, out=lines.append, clock=iter(range(1000)).__next__,
+                    sleep=lambda s: None)
+        joined = "\n".join(lines)
+        self.assertNotIn("gildong", joined.lower())
+        self.assertIn("news.example/eu/articles/*/*.html#", joined)
+        self.assertIn("api.example/api/krs/Biuletyn/2026-12-16 HTTP 200", joined)          # 날짜·숫자 조각은 그대로
+        self.assertEqual(p.shown_path("/a/b-c-d"), p.shown_path("/a/b-c-d"))
+        self.assertNotEqual(p.shown_path("/a/b-c-d"), p.shown_path("/a/e-f-g"))              # 다른 주소는 지문으로 가른다
+
     def test_html_shape_counts_structure_without_text(self):
         html = ('<html><body><div class="view-content row"><h5 class="doc-title">FE/KTF/1/2026 Hankook Tire Gildong Hong</h5>'
                 '<table class="table"><tr><td><a href="/files/a.pdf">PDF</a></td></tr></table>'

@@ -164,7 +164,7 @@ class Robots:
         rule = self.hosts[host]
         target = (u.path or "/") + (f"?{u.query}" if u.query else "")
         ok = rule if rule in (True, None) else robots_ok(rule, target)
-        self.out(f"::notice title=eu-registry-probe::{u.netloc}{(u.path or '/')[:40]} 허용 {ok}")
+        self.out(f"::notice title=eu-registry-probe::{u.netloc}{shown_path(u.path, 40)} 허용 {ok}")
         return ok is True
 
 
@@ -492,6 +492,21 @@ def probe_sitemaps(get=None, out=print, clock=time.monotonic, sleep=time.sleep, 
     return 0
 
 
+def shown_path(path, limit=60):
+    """공개 로그에 찍는 경로 — 12-17: 보도자료 주소 꼬리(낱말-낱말-… 꼴)에 사람 이름이 들어 있었다(공개 로그에 이름 금지).
+    낱말 둘 이상을 '-'·'_'로 이은 조각(날짜·숫자 조각 빼고)은 '*'로 가리고, 같은 주소인지 가를 수 있게 경로 지문(8자)을 붙인다."""
+    path = path or "/"
+    segs = []
+    for seg in path.split("/"):
+        stem, dot, ext = seg.rpartition(".") if re.fullmatch(r".+\.(?:html?|php|aspx?|jsp|pdf|json|xml)", seg, re.I) else (seg, "", "")
+        words = [w for w in re.split(r"[-_]+", stem) if w]
+        slug = len(words) >= 2 and sum(1 for w in words if re.fullmatch(r"[^\W\d_]{2,}", w)) >= 2
+        segs.append(("*" + (dot + ext if dot else "")) if slug else seg)
+    masked = "/".join(segs)
+    tag = f"#{hashlib.sha1(path.encode()).hexdigest()[:8]}" if masked != path else ""
+    return masked[:limit] + tag
+
+
 def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep):
     """12-17: 실패가 이어지는 원천을 GitHub 실행에서 진단 — 키 없는 공개 주소만, 주소마다 robots 확인 뒤 GET 한 번.
     찍는 것: 상태·걸린 시간·크기·형·서버·최종 호스트/경로(질의 뺌)·넘겨받은 횟수·예외 종류와 짧은 글(질의 뺌). 본문은 안 찍는다."""
@@ -515,22 +530,22 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
         try:
             r = get(url, headers=UA, timeout=TIMEOUT)
         except Exception as e:  # noqa: BLE001
-            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 예외 {type(e).__name__}: "
+            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} 예외 {type(e).__name__}: "
                 f"{strip.sub('?…', str(e))[:220]} ({round(clock() - t0, 1)}초)")
             continue
         h = getattr(r, "headers", None) or {}
         fin = urlparse(str(getattr(r, "url", url) or url))
         hops = len(getattr(r, "history", None) or [])
         size = len(getattr(r, "content", None) or b"") or len(getattr(r, "text", "") or "")
-        out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} HTTP {r.status_code} · "
+        out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} HTTP {r.status_code} · "
             f"{round(clock() - t0, 1)}초 · {size}바이트 · 형 {str(h.get('Content-Type', '?'))[:40]} · 서버 {str(h.get('Server', '?'))[:30]} · "
-            f"최종 {fin.netloc}{fin.path[:60]} · 넘겨받음 {hops}번")
+            f"최종 {fin.netloc}{shown_path(fin.path)} · 넘겨받음 {hops}번")
         ctype = str(h.get("Content-Type", "")).lower()
         if "html" in ctype:
-            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 화면 꼴 — {html_shape(r.text or '')}")
+            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} 화면 꼴 — {html_shape(r.text or '')}")
         # 12-17: JSON·XML·글 응답도 표지 수를 센다(폴란드 KRS 일별 변경 목록에 감시 법인 번호가 있는지 등)
         if markers and any(k in ctype for k in ("html", "json", "xml", "text")):
-            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 표지 수 — "
+            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} 표지 수 — "
                 + " · ".join(f"{m[:40]}:{(r.text or '').count(m)}" for m in markers[:12]))
         if "json" in ctype:
             try:
@@ -539,7 +554,7 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
                 body = None
             if isinstance(body, (dict, list)):
                 t = tree(body, limit=4)
-                out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} JSON 꼴 — "
+                out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} JSON 꼴 — "
                     + " · ".join(f"{k}:{v}" for k, v in list(t.items())[:30])[:1500])
     return 0
 
