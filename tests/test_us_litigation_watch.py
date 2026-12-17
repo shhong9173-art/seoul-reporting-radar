@@ -490,11 +490,37 @@ class Itc(unittest.TestCase):
         self.assertIsNone(out[1]["holding"])                       # 요지 괄호가 없으면 그대로(다음 실행에 다시)
         self.assertEqual(out[1]["pdfTries"], 1)
         self.assertNotIn("pdfTries", out[2])                       # 항소법원·CourtListener PDF는 이 경로로 안 읽는다
-        # 세 번 못 뽑은 판결은 더 안 읽는다
-        prev = {"opinions": [{"id": "op:7", "pdfTries": 3}]}
+        # 지금 규칙으로 세 번 못 뽑은 판결은 더 안 읽는다
+        prev = {"opinions": [{"id": "op:7", "pdfTries": 3, "pdfRule": w.CIT_PDF_RULE}]}
         asked.clear()
         w.cit_pdf_holdings([dict(rows[1])], prev, get=get, sleep=lambda s: None, text_of=lambda c: "")
         self.assertEqual(asked, [])
+        # 12-18: 요지 규칙이 바뀌기 전(pdfRule 없음)에 세 번 읽은 판결은 새 규칙으로 한 번 더(KG스틸 26-130)
+        asked.clear()
+        fresh = {k: v for k, v in rows[1].items() if k not in ("pdfTries", "pdfRule", "holdingError")}   # 저장분에서 다시 읽은 줄
+        again = w.cit_pdf_holdings([fresh], {"opinions": [{"id": "op:7", "pdfTries": 3}]}, get=get, sleep=lambda s: None,
+                                   text_of=lambda c: "KG DONGBU STEEL CO. v. UNITED STATES [Amending the court's prior judgments in light of the "
+                                                     "Federal Circuit's decision in KG Dongbu Steel Co. v. Nucor Corp.] " + "x" * 300)
+        self.assertEqual(len(asked), 1)
+        self.assertEqual((again[0]["holdingKo"], again[0]["pdfTries"], again[0]["pdfRule"]), ("판결 고침", 1, w.CIT_PDF_RULE))
+
+    def test_any_gerund_bracket_is_the_holding_and_misses_say_why_12_18(self):
+        row = {"id": "cit:26-200", "courtId": "cit", "caseName": "x", "pdf": "https://www.cit.uscourts.gov/sites/cit/files/26-200.pdf", "holding": None}
+
+        class R:
+            status_code, content = 200, b"%PDF"
+        get = lambda *a, **k: R()  # noqa: E731
+        body = "Slip Op. 26-200 [Ordering the parties to file a joint status report on the remand redetermination schedule.] " + "y" * 300
+        out = w.cit_pdf_holdings([dict(row)], None, get=get, sleep=lambda s: None, text_of=lambda c: body)
+        self.assertTrue(out[0]["holding"].startswith("Ordering the parties"))
+        self.assertEqual((out[0]["holdingKo"], out[0]["holdingFrom"]), ("기타(원문 확인)", "법원 PDF"))
+        miss = w.cit_pdf_holdings([dict(row)], None, get=get, sleep=lambda s: None, text_of=lambda c: "OPINION AND ORDER " + "z" * 400)
+        self.assertEqual((miss[0]["holding"], miss[0]["holdingError"]), (None, "법원 PDF 첫 두 쪽에 괄호 요지 없음"))
+        scan = w.cit_pdf_holdings([dict(row)], None, get=get, sleep=lambda s: None, text_of=lambda c: "")
+        self.assertEqual(scan[0]["holdingError"], "법원 PDF 글자 없음(스캔 가능)")
+        # 짧은 대괄호·대문자 표기([PROPOSED])는 요지가 아니다
+        short = w.cit_pdf_holdings([dict(row)], None, get=get, sleep=lambda s: None, text_of=lambda c: "[PROPOSED] [Pending] " + "q" * 400)
+        self.assertIsNone(short[0]["holding"])
 
     def test_cit_pdf_failure_is_noted_not_fatal_12_18(self):
         rows = [{"id": "cit:26-151", "courtId": "cit", "caseName": "x", "pdf": "https://www.cit.uscourts.gov/sites/cit/files/26-151.pdf", "holding": None}]
