@@ -1883,7 +1883,7 @@ def own_day(x):
 
 
 def tier_of(x):
-    if x["source"] in ("echo", "usasp"):   # 12-08 EPA ECHO·연방 지출: 사실 줄이 정한 등급
+    if x["source"] in ("echo", "usasp", "echocase"):   # 12-08 EPA ECHO·연방 지출, 12-17 연방 집행 사건: 사실 줄이 정한 등급
         return x.get("tier") or "B"
     if x["source"] == "adem" and x.get("noticeType") == "동의명령(제재)":
         return "B"
@@ -1899,6 +1899,10 @@ def tier_of(x):
 def line(x):
     if x["source"] == "usasp":
         return (f"미국 연방 지출(USAspending) · {x['facility']} · {x['noticeType']}" + (f" · {x['reason'][:360]}" if x.get("reason") else ""))
+    if x["source"] == "echocase":
+        return (f"{x['state']} · EPA 연방 집행 사건 · {x['facility']}" + (f"({x['address']})" if x.get("address") else "")
+                + f" · {x['noticeType']}" + (f" · 피고·시설 이름 {', '.join(x.get('names') or [])[:200]}" if x.get("names") else "")
+                + (f" · {x['reason'][:360]}" if x.get("reason") else ""))
     if x["source"] == "echo":
         return (f"{x['state']} · EPA ECHO 집행·준수 이력 · {x['facility']}" + (f"({x['address']})" if x.get("address") else "")
                 + f" · {x['noticeType']}" + (f" · 요약: {x['reason'][:300]}" if x.get("reason") else ""))
@@ -2064,6 +2068,15 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
         ec_facs, ec_check = [], {"source": "EPA ECHO 집행·준수 이력", "status": "ok", "returned": len(prev.get("echoFacilities") or []), "skipped": True,
                                  "lastFull": ec_st.get("fullAt")}
     ec_rows = us_echo.fact_rows(ec_facs)
+    # 12-17 EPA 연방 집행 사건(ICIS FE&C) — 주 1회 공식 내려받기, 늦은 원천(하루 한 번, 파일이 그대로면 304)
+    cs_due, cs_st = slow_due("echoCaseRun", us_echo.CASE_SOURCE)
+    cs_file = seen.get("echoCaseFile")
+    if cs_due:
+        sleep(PAUSE)
+        cs_rows, cs_check, cs_file = us_echo.cases(get, beat_of, cs_file, today=now.date())
+        cs_st = slow_state(cs_st, cs_check)
+    else:
+        cs_rows, cs_check = [], {"source": us_echo.CASE_SOURCE, "status": "ok", "returned": 0, "skipped": True, "lastFull": cs_st.get("fullAt")}
     us_due, us_st = slow_due("usaspRun", "미국 연방 지출(USAspending) 계약·보조금·대출")
     if us_due:
         sleep(PAUSE)
@@ -2098,6 +2111,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
         stale = stale or (src == "mvn" and bool(x.get("posted")) and x["posted"] < (now.date() - dt.timedelta(days=MVN_RECENT_DAYS)).isoformat())
         stale = stale or (src in ("lasbc", "posl", "ascidb", "tnsfb", "vamrc", "tnmc") and bool(x.get("meeting")) and x["meeting"] < (now.date() - dt.timedelta(days=30)).isoformat())
         stale = stale or (src == "echo" and us_echo.stale(x, now))   # ECHO 입력 지연 — 옛 벌금·조치·점검이 처음 들어온 것은 알리지 않음
+        # 12-17 연방 집행 사건: 상태일·결론일이 180일 넘은 사건(옛 사건이 이름 규칙에 새로 걸림)은 알리지 않는다
+        stale = stale or (src == "echocase" and (not x.get("posted") or x["posted"] < (now.date() - dt.timedelta(days=us_echo.CASE_RECENT_DAYS)).isoformat()))
         stale = stale or (src == "usasp" and us_spending.stale(x, now))   # 늦게 보고된 옛 거래는 목록에만
         return stale
 
@@ -2112,12 +2127,13 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
                 else "주 해양자원위원회 허가 공고·안건" if src == "vamrc"
                 else "미국 주 대량 해고 신고(WARN)" if src in WARN_KEYS
                 else "미국 EPA 집행·준수 이력(ECHO)" if src == "echo"
+                else "미국 EPA 연방 집행 사건(ICIS FE&C)" if src == "echocase"
                 else "미국 연방 지출(계약·보조금·대출)" if src == "usasp"
                 else "주 환경청 허가·공고")
         return {"id": x["id"], "kind": kind,
                 "tier": tier, "company": x["company"], "state": x["state"], "detectedAt": stamp, "url": x["url"],
                 "text": line(x) + (" — 대형 신·증설 허가(PSD/NSR)" if src == "gap" and tier == "A"
-                                   else " — 신설·증설 낱말이 있는 신청(회사 확인)" if tier == "A" and src not in WARN_KEYS and src not in ("echo", "usasp") else "")
+                                   else " — 신설·증설 낱말이 있는 신청(회사 확인)" if tier == "A" and src not in WARN_KEYS and src not in ("echo", "usasp", "echocase") else "")
                 + (" · 주 정부 허가 발급 목록(발급≠착공·가동, 허가 내용은 설명서 원문)" if src == "gap"
                    else " · 주 상공위원회 공개 안건(심의 대상 — 승인·투자 확정 아님, 금액 칸 뜻은 원문 표 머리로 확인)" if src == "laci"
                    else " · 주 채권위원회 공개 안건(심의 대상 — 채권 승인·발행 확정 아님, 금액은 상한, 발행 주체는 주·항만 등 공공기관)" if src == "lasbc"
@@ -2131,6 +2147,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
                    else " · 주 해양자원위원회 공개 공고·안건(습지·수면 이용 허가 신청 — 허가·착공 확정 아님, 위원회 결정은 회의록)" if src == "vamrc"
                    else " · 주 정부 WARN 공개 목록(감원·폐쇄 60일 전 신고 — 인원·날짜는 회사 신고값, 일시 휴직·하청 인력 포함 여부와 사유는 원문·회사 확인)" if src in WARN_KEYS
                    else " · 미국 연방 지출 공개 기록(USAspending — 거래일·금액은 기관 보고값, 음수는 감액·취소. 지급 조건·사유·회사 영향은 지급 상세와 회사 확인)" if src == "usasp"
+                   else " · EPA 연방 집행 사건 공개 자료(ICIS FE&C 주간 내려받기 — 사건 상태·결론은 EPA 입력값, 금액은 합의·명령 기준. 위반 내용·처분 단계·회사 영향은 사건 보고서 원문과 회사 확인)" if src == "echocase"
                    else (" · EPA ECHO 공개 자료(EPA·주 환경청 입력 — 몇 주~몇 달 늦게 반영, 점검≠위반, 위반 통지≠벌금 확정. 금액·사유·처분 단계는 상세 보고서 원문과 회사 확인)"
                          + (f" · 이 시설 검색 낱말 {'·'.join(x.get('terms') or [])}" if x.get("terms") else "")) if src == "echo"
                    else " · 주 정부 공개 공고(허가 신청≠착공·투자 확정)")}
@@ -2206,6 +2223,20 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
             known[x["id"]] = {**x, "firstSeen": stamp, "lastSeen": stamp}
             events.append(event_of(x, "usasp"))
             have.add(x["id"])
+    # 12-17 EPA 연방 집행 사건: 사실 줄 id는 seen['echoCase']로만 — 처음 정상으로 읽은 실행이 기준선(자기 날짜 14일 안은 올림)
+    cs_seen, cs_first = set(seen.get("echoCase") or []), "echoCase" not in seen
+    cs_ok = cs_check["status"] in ("ok", "partial")
+    if cs_ok:
+        for x in cs_rows:
+            if x["id"] in cs_seen or x["id"] in known:
+                continue
+            if cs_first and not (own_day(x) or "") >= fresh_from:
+                continue
+            if is_stale(x, "echocase") or x["id"] in have:
+                continue
+            known[x["id"]] = {**x, "firstSeen": stamp, "lastSeen": stamp}
+            events.append(event_of(x, "echocase"))
+            have.add(x["id"])
     # 12-08 EPA ECHO 상세 보고서(법령별 요약·위반 출처): 이번 새 알림 시설과 지금 위반 표시 시설 — 7일마다, 한 실행 DFR_MAX곳.
     # 429면 그 실행은 상세 보고서를 멈춘다(호출 제한을 넘지 않음). 새 알림 글에는 법령별 요약을 붙인다.
     ec_prev = {c["rid"]: c for c in (prev.get("echoFacilities") or []) if isinstance(c, dict) and c.get("rid")}
@@ -2239,7 +2270,13 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
                     e["text"] += f" · 법령별(상세 보고서): {line_[:400]}"
     # 목록 원천은 처음 정상으로 읽은 실행이 기준선 — 실패한 실행으로 기준선을 잡으면 다음 실행에 기존 공고가 모두 새것으로 뜬다
     new_seen = {"ga": sorted(set(seen.get("ga") or []) | set(ga_got))[-60:]}
-    new_seen["echoRun"], new_seen["usaspRun"] = ec_st, us_st
+    new_seen["echoRun"], new_seen["usaspRun"], new_seen["echoCaseRun"] = ec_st, us_st, cs_st
+    if cs_file:
+        new_seen["echoCaseFile"] = cs_file
+    if cs_ok and not cs_check.get("skipped"):
+        new_seen["echoCase"] = list(dict.fromkeys(list(seen.get("echoCase") or []) + [x["id"] for x in cs_rows]))[-ECHO_SEEN_MAX:]
+    elif seen.get("echoCase") is not None:
+        new_seen["echoCase"] = seen.get("echoCase")
     if ec_file:
         new_seen["echoFile"] = ec_file
     if ec_check.get("via") == "exporter" and ec_ok and not ec_check.get("unchanged"):
@@ -2289,7 +2326,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
                      key=lambda x: str(x.get("firstSeen")), reverse=True)[:300]
     events = sorted((e for e in events if str(e.get("detectedAt")) >= keep_from), key=lambda e: e["detectedAt"], reverse=True)[:200]
     checks = [c for c in (ga_check, ad_check, ld_check, gp_check, lc_check, sb_check, ps_check, bc_check, as_check, td_check if td_check["status"] != "blocked" else None, le_check, al_check, gg_check, te_check, tn_check,
-                                  *(c for c in (lu_check, mv_check, va_check, ve_check, tm_check) if c["status"] != "blocked"), *wn_checks, ec_check, us_check) if c]
+                                  *(c for c in (lu_check, mv_check, va_check, ve_check, tm_check) if c["status"] != "blocked"), *wn_checks, ec_check, cs_check, us_check) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     # 12-08 EPA ECHO 시설 목록(지금 위반 표시를 화면에) — 이번에 못 읽은 시설은 직전 줄을 둔다(일부 실패·호출 제한)
     ec_list = {**ec_prev, **{rid: {**c, "checkedAt": stamp} for rid, c in ec_now.items()}} if ec_ok else ec_prev

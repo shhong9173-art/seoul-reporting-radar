@@ -6492,6 +6492,20 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   const fine = items2.items.find((x) => x.id === echoNote.id);
   assert.deepEqual([fine.tier, fine.check.who, fine.check.terms], ['A', '한국타이어', ['테네시', '벌금']]);
   assert.equal(watchByPrefix('echo:110000000001:pen:2026-10-28'), watchByPrefix('posl:x'));
+  // 12-17 EPA 연방 집행 사건(ICIS FE&C): '게시'로 쓰지 않음, 요약 칸 이름, 보도 대조 '벌금'(가상 사건 번호)
+  const caseNote = { id: 'echocase:04-2026-0001:concl:777', source: 'echocase', state: '테네시', company: '한국타이어', facility: 'HANKOOK TIRE MANUFACTURING TENNESSEE LP',
+    address: '1 MAIN ST, CLARKSVILLE', noticeType: 'EPA 연방 집행 사건 04-2026-0001 결론(합의·명령) 가상 CAFO · 확정 2026-10-30 · 연방 벌금 $125,000', posted: '2026-10-30',
+    reason: '사건 종류 Administrative - Formal · 상태 Active', tier: 'A', case: '04-2026-0001', url: 'https://echo.epa.gov/enforcement-case-report?id=04-2026-0001', firstSeen: now };
+  const caseEv = { id: caseNote.id, kind: '미국 EPA 연방 집행 사건(ICIS FE&C)', tier: 'A', company: '한국타이어', state: '테네시', detectedAt: now, url: caseNote.url,
+    text: '테네시 · EPA 연방 집행 사건 · HANKOOK TIRE MANUFACTURING TENNESSEE LP(1 MAIN ST, CLARKSVILLE) · EPA 연방 집행 사건 04-2026-0001 결론(합의·명령) 가상 CAFO · 확정 2026-10-30 · 연방 벌금 $125,000' };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-state-env', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ ...doc, notices: [...doc.notices, caseNote], events: [...doc.events, caseEv] }) }), env, {})).status, 200);
+  const uc = await call('us_litigation', { company: '한국타이어' }, opts);
+  assert.match(uc.text, /- \[신규\] 테네시 · 한국타이어 · HANKOOK TIRE MANUFACTURING TENNESSEE LP\(1 MAIN ST, CLARKSVILLE\) · EPA 연방 집행 사건 04-2026-0001 결론\(합의·명령\) 가상 CAFO · 확정 2026-10-30 · 연방 벌금 \$125,000\n   사건 종류·상태·요약\(ICIS FE&C 칸 그대로\): 「사건 종류 Administrative - Formal · 상태 Active」\n   원문: https:\/\/echo\.epa\.gov\/enforcement-case-report\?id=04-2026-0001/);
+  assert.doesNotMatch(uc.text, /연방 벌금 \$125,000 · 게시 2026-10-30/);
+  const itemsC = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const caseItem = itemsC.items.find((x) => x.id === caseNote.id);
+  assert.deepEqual([caseItem.tier, caseItem.check.who, caseItem.check.terms], ['A', '한국타이어', ['테네시', '벌금']]);
   // 12-08 미국 연방 지출(USAspending): 보조금 감액 A — 줄은 받는 곳·종류(거래일은 종류 글에)·기관·번호·설명, 보도 대조 회사+미국+보조금
   const usNote = { id: 'usasp:ASST_NON_DE-EE001_8900:1:2026-11-02:-12500000', source: 'usasp', state: '미국', company: 'LG화학', facility: 'LG CHEM AMERICA INC',
     noticeType: '연방 보조금 감액(음수 의무액) -12,500,000달러(거래일 2026-11-02)', posted: '2026-11-02', tier: 'A', group: '보조금',

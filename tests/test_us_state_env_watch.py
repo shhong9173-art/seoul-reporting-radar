@@ -381,7 +381,8 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
          tdec_air=TDEC_AIR, tdec_water=TDEC_WATER, led=LED_HTML, al=AL_HTML, ga=GA_HTML, tnecd=TN_ECD_HTML,
          lacup=LACUP_HTML, mvn=MVN_LIST_HTML, mvn_fail=(), alwarn=AL_WARN_HTML, tnwarn=TN_WARN_HTML, gawarn="<div>WARN</div>", cawarn=CA_WARN_XLSX,
          vawarn=None, vmrc_robots=VMRC_ROBOTS, vmrc_cal=VMRC_CAL_HTML, vmrc_docs=None,
-         vaedp_robots=VMRC_ROBOTS, vaedp=VAEDP_HTML, tnmc_robots=VMRC_ROBOTS, tnmc_docs=None, echo=None, echo_robots="User-agent: *\nDisallow: /cgi-bin/\n", echo_dfr=None, usasp=None):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
+         vaedp_robots=VMRC_ROBOTS, vaedp=VAEDP_HTML, tnmc_robots=VMRC_ROBOTS, tnmc_docs=None, echo=None, echo_robots="User-agent: *\nDisallow: /cgi-bin/\n", echo_dfr=None, usasp=None,
+         echo_cases=None):   # vawarn: 12-07 버지니아 WARN은 뺐다(robots.txt가 AI 수집기를 막음) — 인자만 남김
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
@@ -391,6 +392,11 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
             raise type("ConnectTimeout", (Exception,), {})("x")
         if url == "https://echo.epa.gov/robots.txt":     # 12-17 ECHO 주간 내려받기(echo.epa.gov) — 같은 robots 글을 쓴다
             return echo_robots if isinstance(echo_robots, R) else R(200, echo_robots)
+        if url == us_echo.CASES:
+            data, etag = cases_zip(echo_cases)
+            if (headers or {}).get("If-None-Match") == f'"{etag}"':
+                return ZipResp(b"", etag, 304)
+            return ZipResp(data, etag)
         if url == us_echo.EXPORTER:
             data, etag = exporter_zip([f for rows in (echo or {}).values() for f in rows])
             if (headers or {}).get("If-None-Match") == f'"{etag}"':
@@ -551,6 +557,39 @@ def exporter_zip(facs):
     return data, hashlib.sha1(data).hexdigest()[:12]
 
 
+CASE_COLS = {
+    "CASE_DEFENDANTS.csv": ["ACTIVITY_ID", "CASE_NUMBER", "DEFENDANT_NAME", "NAMED_IN_COMPLAINT_FLAG", "NAMED_IN_SETTLEMENT_FLAG"],
+    "CASE_FACILITIES.csv": ["ACTIVITY_ID", "CASE_NUMBER", "REGISTRY_ID", "FACILITY_NAME", "LOCATION_ADDRESS", "CITY", "STATE_CODE", "ZIP",
+                            "PRIMARY_SIC_CODE", "PRIMARY_NAICS_CODE"],
+    "CASE_ENFORCEMENTS.csv": ["ACTIVITY_ID", "ACTIVITY_NAME", "STATE_CODE", "REGION_CODE", "FISCAL_YEAR", "CASE_NUMBER", "CASE_NAME", "ACTIVITY_TYPE_CODE",
+                              "ACTIVITY_TYPE_DESC", "ACTIVITY_STATUS_CODE", "ACTIVITY_STATUS_DESC", "ACTIVITY_STATUS_DATE", "LEAD", "CASE_STATUS_DATE",
+                              "DOJ_DOCKET_NMBR", "ENF_OUTCOME_CODE", "ENF_OUTCOME_DESC", "TOTAL_PENALTY_ASSESSED_AMT", "TOTAL_COST_RECOVERY_AMT",
+                              "TOTAL_COMP_ACTION_AMT", "HQ_DIVISION", "BRANCH", "VOLUNTARY_SELF_DISCLOSURE_FLAG", "MULTIMEDIA_FLAG", "ENF_SUMMARY_TEXT"],
+    "CASE_ENFORCEMENT_CONCLUSIONS.csv": ["ACTIVITY_ID", "CASE_NUMBER", "ENF_CONCLUSION_ID", "ENF_CONCLUSION_NMBR", "ENF_CONCLUSION_ACTION_CODE",
+                                         "ENF_CONCLUSION_NAME", "SETTLEMENT_LODGED_DATE", "SETTLEMENT_ENTERED_DATE", "SETTLEMENT_FY", "PRIMARY_LAW",
+                                         "REGION_CODE", "ACTIVITY_TYPE_CODE", "FED_PENALTY_ASSESSED_AMT", "STATE_LOCAL_PENALTY_AMT", "SEP_AMT",
+                                         "COMPLIANCE_ACTION_COST", "COST_RECOVERY_AWARDED_AMT"]}
+
+
+def cases_zip(tables=None):
+    """12-17: EPA 연방 집행 사건 내려받기(case_downloads.zip) 꼴 — 표 이름 → [칸 이름: 값 사전]."""
+    import csv
+    import hashlib
+    import io
+    import zipfile
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name, cols in CASE_COLS.items():
+            buf = io.StringIO()
+            wr = csv.writer(buf)
+            wr.writerow(cols)
+            for row in (tables or {}).get(name, []):
+                wr.writerow([row.get(c, "") for c in cols])
+            z.writestr(name, buf.getvalue())
+    data = out.getvalue()
+    return data, hashlib.sha1(data).hexdigest()[:12]
+
+
 class ZipResp:
     def __init__(self, data, etag, status=200):
         self.status_code, self.data = status, data
@@ -625,6 +664,67 @@ class Echo(unittest.TestCase):
         self.assertEqual(rows["echo:110000000003:hpv:Y"]["noticeType"], "EPA ECHO 대기 고위험 위반(HPV) — 「High Priority Violation」")
         with self.assertRaises(ValueError):
             us_echo.exporter_rows(["A,B\n", "1,2\n"], w.beat_of)                                  # 칸 이름이 바뀌면 실패(0건 아님)
+
+    def test_federal_cases_new_case_and_settlement_12_17(self):
+        # 12-17: EPA 연방 집행 사건(ICIS FE&C) — 피고·시설 이름이 출입처 미국 법인인 사건(가상 사건 번호·이름)
+        def tables(extra_concl=()):
+            return {"CASE_DEFENDANTS.csv": [{"CASE_NUMBER": "04-2026-0001", "DEFENDANT_NAME": "HANKOOK TIRE MANUFACTURING TENNESSEE LP"},
+                                            {"CASE_NUMBER": "04-2026-0002", "DEFENDANT_NAME": "KIA OF CLARKSVILLE"},          # 딜러 — 규칙 밖
+                                            {"CASE_NUMBER": "04-2019-0009", "DEFENDANT_NAME": "KIA GEORGIA INC"}],
+                    "CASE_FACILITIES.csv": [{"CASE_NUMBER": "04-2026-0001", "FACILITY_NAME": "HANKOOK TIRE MANUFACTURING TENNESSEE LP",
+                                             "LOCATION_ADDRESS": "1 MAIN ST", "CITY": "CLARKSVILLE", "STATE_CODE": "TN"}],
+                    "CASE_ENFORCEMENTS.csv": [{"CASE_NUMBER": "04-2026-0001", "CASE_NAME": "HANKOOK TIRE MANUFACTURING TENNESSEE LP", "STATE_CODE": "TN",
+                                               "ACTIVITY_TYPE_DESC": "Administrative - Formal", "ACTIVITY_STATUS_DESC": "Active",
+                                               "ACTIVITY_STATUS_DATE": "10/01/2026", "LEAD": "EPA", "TOTAL_PENALTY_ASSESSED_AMT": "0"},
+                                              {"CASE_NUMBER": "04-2019-0009", "CASE_NAME": "KIA GEORGIA INC", "STATE_CODE": "GA",
+                                               "ACTIVITY_STATUS_DESC": "Closed", "ACTIVITY_STATUS_DATE": "03/01/2019"}],
+                    "CASE_ENFORCEMENT_CONCLUSIONS.csv": list(extra_concl)}
+        doc = w.run(NOW, None, get=fake({"pa1026-1"}, echo_cases=tables())[0], sleep=lambda s: None)
+        c = next(x for x in doc["checks"] if x["source"] == us_echo.CASE_SOURCE)
+        self.assertEqual((c["status"], c["returned"], c["cases"]), ("ok", 2, 2))
+        self.assertFalse([e for e in doc["events"] if e["id"].startswith("echocase:")])        # 첫 실행 기준선(10-01은 14일 밖 — NOW 11-03)
+        self.assertIn("echocase:04-2026-0001:case", doc["seen"]["echoCase"])
+        settle = {"CASE_NUMBER": "04-2026-0001", "ENF_CONCLUSION_ID": "777", "ENF_CONCLUSION_NAME": "HANKOOK TIRE CAFO",
+                  "SETTLEMENT_LODGED_DATE": "10/27/2026", "SETTLEMENT_ENTERED_DATE": "10/30/2026", "PRIMARY_LAW": "CAA",
+                  "FED_PENALTY_ASSESSED_AMT": "125000", "SEP_AMT": "0", "COMPLIANCE_ACTION_COST": "40000"}
+        doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=fake({"pa1026-1"}, echo_cases=tables([settle]))[0], sleep=lambda s: None)
+        ev = [e for e in doc2["events"] if e["id"].startswith("echocase:") and e["detectedAt"] == doc2["generatedAt"]]
+        self.assertEqual([(e["id"], e["tier"], e["kind"]) for e in ev], [("echocase:04-2026-0001:concl:777", "A", "미국 EPA 연방 집행 사건(ICIS FE&C)")])
+        t = ev[0]["text"]
+        self.assertIn("테네시 · EPA 연방 집행 사건 · HANKOOK TIRE MANUFACTURING TENNESSEE LP(1 MAIN ST, CLARKSVILLE)", t)
+        self.assertIn("결론(합의·명령) HANKOOK TIRE CAFO · 제출 2026-10-27 · 확정 2026-10-30 · 연방 벌금 $125,000 · 이행 비용 $40,000 · 법 CAA", t)
+        self.assertIn("ICIS FE&C 주간 내려받기", t)
+        self.assertNotIn("신설·증설", t)
+        self.assertEqual(ev[0]["url"], "https://echo.epa.gov/enforcement-case-report?id=04-2026-0001")
+        # 옛 사건의 결론이 처음 들어오면(180일 넘음) 알리지 않는다
+        old = {"CASE_NUMBER": "04-2019-0009", "ENF_CONCLUSION_ID": "555", "SETTLEMENT_ENTERED_DATE": "05/01/2019", "FED_PENALTY_ASSESSED_AMT": "9000"}
+        doc3 = w.run(NOW + dt.timedelta(days=2), doc2, get=fake({"pa1026-1"}, echo_cases=tables([settle, old]))[0], sleep=lambda s: None)
+        self.assertFalse([e for e in doc3["events"] if e["id"].startswith("echocase:") and e["detectedAt"] == doc3["generatedAt"]])
+
+    def test_federal_cases_rows_and_failures_12_17(self):
+        import io
+        import zipfile
+        data, _ = cases_zip({"CASE_DEFENDANTS.csv": [{"CASE_NUMBER": "X-1", "DEFENDANT_NAME": "HD HYUNDAI ELECTRIC AMERICA CORP"}],
+                             "CASE_ENFORCEMENTS.csv": [{"CASE_NUMBER": "X-1", "CASE_NAME": "HD HYUNDAI ELECTRIC AMERICA", "STATE_CODE": "AL",
+                                                        "ACTIVITY_STATUS_DATE": "10/20/2026", "TOTAL_PENALTY_ASSESSED_AMT": "$15,500"}]})
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            rows, n = us_echo.case_rows(z, w.beat_of, NOW.date())
+        self.assertEqual(n, 1)
+        r = rows[0]
+        self.assertEqual((r["id"], r["tier"], r["posted"], r["state"]), ("echocase:X-1:case", "A", "2026-10-20", "앨라배마"))
+        self.assertIn("부과 벌금 합 $15,500", r["noticeType"])
+        broken = io.BytesIO()
+        with zipfile.ZipFile(broken, "w") as z:
+            z.writestr("CASE_DEFENDANTS.csv", "A,B\n")
+        with zipfile.ZipFile(io.BytesIO(broken.getvalue())) as z, self.assertRaises(ValueError):
+            us_echo.case_rows(z, w.beat_of, NOW.date())                                          # 칸이 바뀌면 실패(0건 아님)
+        get, calls = fake(set(), echo_robots="User-agent: ClaudeBot\nDisallow: /\n")
+        rows, check, fs = us_echo.cases(get, w.beat_of, None, today=NOW.date())
+        self.assertEqual((rows, check["status"]), ([], "blocked"))
+        self.assertNotIn(us_echo.CASES, calls)
+        get, calls = fake(set(), fail=("echo.epa.gov/files",))
+        rows, check, fs = us_echo.cases(get, w.beat_of, {"etag": '"e"'}, today=NOW.date())
+        self.assertEqual((check["status"], fs), ("failed", {"etag": '"e"'}))
 
     def test_exporter_failures_and_robots_12_17(self):
         get, calls = fake(set(), echo={"HANKOOK": [HK]}, echo_robots="User-agent: *\nDisallow: /files/\n")
@@ -878,7 +978,7 @@ class Run(unittest.TestCase):
     def test_failures_are_unconfirmed_and_do_not_set_a_baseline(self):
         get, _ = fake({"pa1026-1"}, fail=("adem.alabama.gov", "deq.louisiana.gov"))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200) · 12-08 끝은 EPA ECHO·연방 지출
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "failed", "failed", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"])   # 12-06: 브라이언 카운티는 열린 날만(가짜 응답 200) · 12-08 끝은 EPA ECHO·(12-17 연방 집행 사건)·연방 지출
         self.assertEqual(doc["status"], "partial")
         self.assertNotIn("adem", doc["seen"])   # 실패한 실행은 기준선이 아니다 — 다음 성공 실행이 기준선
         get2, _ = fake({"pa1026-1"})
