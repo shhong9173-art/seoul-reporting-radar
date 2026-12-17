@@ -21,7 +21,7 @@ import { publicationDate, verifyEvidence } from '../cloudflare/evidence.mjs';
 import { allowedUrl, binaryKind, dartViewerDocs, relayKey } from '../cloudflare/live_tools.mjs';
 import { foreignGloss } from '../cloudflare/gloss.mjs';
 import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, weekdayHours } from '../cloudflare/screen.mjs';
-import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, runSchedule, slotNear, SLOTS } from '../cloudflare/dispatch.mjs';
+import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
 import { nbimSection } from '../cloudflare/overseas.mjs';
@@ -1529,6 +1529,13 @@ test('접속 장애 저장본 한 번 다시 요청(12-18): 성공한 실행이�
   assert.deepEqual(asked.filter((w) => w === 'kr-local.yml'), ['kr-local.yml']);
   assert.ok(!asked.includes('scoop-screen.yml'), asked.join(','));
   assert.deepEqual(res.filter((e) => e.rerunOf).map((e) => [e.workflow, e.status, e.rerunOf, e.rerunWhy]), [['kr-local.yml', 'ok', 40, 'outage']]);
+  // 기자가 볼 수 있게 radar_today 맨 위 상태 줄에(최근 24시간)
+  const top = await call('radar_today', {}, { ...opts, now: new Date('2026-12-17T22:40:00Z') });
+  assert.match(top.text, /자동 다시 요청\(최근 24시간\) 1건: kr-local 07:30\(앞 실행 접속 장애\)/);
+  assert.equal(rerunLine([{ at: '2026-12-17T08:50:00Z', workflow: 'kr-insolvency.yml', status: 'HTTP 502', rerunOf: 11 }], new Date('2026-12-17T09:00:00Z')),
+    '자동 다시 요청(최근 24시간) 1건: kr-insolvency 17:50(앞 실행 실패 — 요청 HTTP 502)');
+  assert.equal(rerunLine([{ at: '2026-12-16T08:50:00Z', workflow: 'kr-insolvency.yml', status: 'ok', rerunOf: 11 }], new Date('2026-12-17T09:00:00Z')), null);
+  assert.equal(rerunLine([{ at: '2026-12-17T08:50:00Z', workflow: 'news.yml', status: 'ok' }], new Date('2026-12-17T09:00:00Z')), null);
   // 30분 뒤: 같은 실행에는 다시 안 한다
   asked.length = 0;
   await runSchedule(opts.env, new Date('2026-12-17T23:00:00Z'), { fetch: fetchMock, sleep: async () => {} });
