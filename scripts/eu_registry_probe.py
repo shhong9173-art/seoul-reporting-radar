@@ -533,7 +533,14 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
     strip = re.compile(r"\?[^\s'\"]*")
     # 'marker:낱말' 항목은 주소가 아니라 화면마다 셀 표지(라벨 글자 수만 센다 — 12-17 헝가리 문서고 라벨 확인)
     markers = [u.strip()[7:] for u in urls if u.strip().startswith("marker:") and u.strip()[7:]]
-    urls = [u for u in urls if not u.strip().startswith("marker:")]
+    # 12-17: 'ua:browser' — 감시(page_watch)가 쓰는 브라우저 꼴 머리로도 받아 본다(Sun Metals 경영진 화면이 감시에선 '줄 2', 탐침에선 정상 —
+    # 서버가 머리에 따라 다른 화면을 주는지 가르려고). 기본은 탐침 이름을 밝힌 머리
+    headers = UA
+    if any(u.strip() == "ua:browser" for u in urls):
+        import page_watch
+        headers = page_watch.HEADERS
+        out("::notice title=eu-registry-probe::주소 확인 머리: 감시(page_watch)와 같은 브라우저 꼴")
+    urls = [u for u in urls if not u.strip().startswith(("marker:", "ua:"))]
     for url in urls:
         url = url.strip()
         if not url.startswith("https://") or re.search(r"(?i)(key|token|secret|auth|password|oc)=", url):
@@ -544,7 +551,7 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
         sleep(PAUSE)
         t0 = clock()
         try:
-            r = get(url, headers=UA, timeout=TIMEOUT)
+            r = get(url, headers=headers, timeout=TIMEOUT)
         except Exception as e:  # noqa: BLE001
             out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} 예외 {type(e).__name__}: "
                 f"{strip.sub('?…', str(e))[:220]} ({round(clock() - t0, 1)}초)")
