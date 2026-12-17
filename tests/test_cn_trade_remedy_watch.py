@@ -127,6 +127,8 @@ class Parse(unittest.TestCase):
         self.assertFalse(w.robots_ok("User-agent: Baiduspider\nDisallow:/css\n\nUser-Agent: *\nDisallow:/\n"))   # www.mofcom.gov.cn 꼴
         self.assertFalse(w.robots_ok("User-agent: ClaudeBot\nDisallow: /myjjdc/\n"))
         self.assertTrue(w.robots_ok("User-agent: *\nDisallow: /cms_files/\n"))
+        self.assertFalse(w.robots_ok("User-agent: *\nDisallow: *\n"))                      # 12-17: RFC 9309 패턴 — 전부 막음
+        self.assertFalse(w.robots_ok("User-agent: *\nDisallow: /*jjdc\n"))
 
 
 class Run(unittest.TestCase):

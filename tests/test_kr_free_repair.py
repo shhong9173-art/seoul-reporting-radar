@@ -281,6 +281,10 @@ class Collect(unittest.TestCase):
         self.assertEqual(f.collect(None, NOW, slow, sleep=nosleep)[1]["status"], "failed")
         down = Site(base, robots=ConnectionError("x"))
         self.assertIn("robots.txt 확인 실패", f.collect(None, NOW, down, sleep=nosleep)[1]["error"])
+        ai = Site(base, robots=Resp("User-agent: ClaudeBot\nDisallow: /\n"))               # 12-17: AI 수집기 이름을 막으면 읽지 않는다
+        check = f.collect(None, NOW, ai, sleep=nosleep)[1]
+        self.assertEqual((check["status"], ai.pages), ("failed", []))
+        self.assertIn("AI 수집기 이름 또는 RFC 9309 규칙", check["error"])
         for code in (406, 429):                                # 12-17: 요청 꼴 탓·호출 제한은 '없음'이 아니라 판단 보류
             held = Site(base, robots=Resp("", code))
             check = f.collect(None, NOW, held, sleep=nosleep)[1]

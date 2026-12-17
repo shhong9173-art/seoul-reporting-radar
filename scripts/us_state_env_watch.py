@@ -100,6 +100,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import robots_rfc  # noqa: E402
 
 from us_osha_watch import RULES  # noqa: E402
 import us_echo  # noqa: E402
@@ -1223,7 +1224,11 @@ def robots_allows(get, site, paths):
         for path in paths:
             if not rp.can_fetch(agent, site + path):
                 return False, f"robots.txt가 {agent}에게 {path}를 막음", 0
-    delay = max(float(rp.crawl_delay(a) or 0) for a in (AGENT, *AI_AGENTS))
+            # 12-17: RFC 9309(가장 긴 규칙·'*'·'$' 패턴)로도 막히면 읽지 않는다 — 3.12 robotparser는 'Disallow: *'를 못 읽는다
+            ok, rule = robots_rfc.decide(body, agent, path)
+            if not ok:
+                return False, f"robots.txt가 {agent}에게 {path}를 막음({rule})", 0
+    delay = max([float(rp.crawl_delay(a) or 0) for a in (AGENT, *AI_AGENTS)] + [robots_rfc.crawl_delay(body, (AGENT, *AI_AGENTS))])
     return True, "robots.txt 허용", delay
 
 

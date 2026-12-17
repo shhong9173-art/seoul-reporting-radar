@@ -41,6 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import page_watch  # noqa: E402  fetch·wayback·same_page 재사용(같은 차단 판정·웹 아카이브 공식 API)
+import robots_rfc  # noqa: E402
 
 KST = dt.timezone(dt.timedelta(hours=9))
 SCHEMA = "leadership_watch/v1"
@@ -1181,14 +1182,17 @@ def robots_parser(get, url, sleep=time.sleep):
     if code != 200:
         return None, f"robots.txt HTTP {code}"
     rp = urllib.robotparser.RobotFileParser()
-    rp.parse((getattr(r, "text", "") or "").splitlines())
+    rp.srr_text = getattr(r, "text", "") or ""
+    rp.parse(rp.srr_text.splitlines())
     return rp, None
 
 
 def robots_allows(rp, url):
+    """12-17: 파이썬 3.12 robotparser(처음 맞는 규칙·'*' 글자 그대로)와 RFC 9309(가장 긴 규칙·패턴)가 모두 허용해야 허용."""
     if rp == "allow-all":
         return True
-    return all(rp.can_fetch(a, url) for a in AGENTS) and rp.can_fetch("*", url)
+    return (all(rp.can_fetch(a, url) for a in AGENTS) and rp.can_fetch("*", url)
+            and robots_rfc.allowed_both(getattr(rp, "srr_text", ""), AGENTS, url))
 
 
 def stop_words(page):
@@ -1372,7 +1376,8 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             if not robots_allows(rp, p["sitemap"]):
                 keep_old(status="failed", error="robots.txt가 사이트맵을 막음 — 읽지 않음")
                 continue
-            delay = max(PAUSE, (rp.crawl_delay("*") or 0) if not isinstance(rp, str) else 0)
+            delay = max(PAUSE, (rp.crawl_delay("*") or 0) if not isinstance(rp, str) else 0,
+                        robots_rfc.crawl_delay(getattr(rp, "srr_text", ""), AGENTS) if not isinstance(rp, str) else 0)
             try:
                 r = get(p["sitemap"], headers=FEED_HEADERS, timeout=90)
                 code, raw = getattr(r, "status_code", 0), getattr(r, "content", None) or getattr(r, "text", "")

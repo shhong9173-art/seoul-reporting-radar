@@ -685,6 +685,14 @@ class Echo(unittest.TestCase):
         facs, check = us_echo.facilities(get, lambda s: None, w.beat_of, term_list=["HANKOOK"])
         self.assertEqual((facs, check["status"]), ([], "blocked"))
         self.assertFalse([c for c in calls if "get_facilities" in c])
+        # 12-17: echodata.epa.gov robots.txt 'Disallow: *' — 3.12 robotparser는 못 읽지만 RFC 9309로는 전부 막힘 → 부르지 않는다
+        get, calls = fake(set(), echo={"HANKOOK": [HK]}, echo_robots="User-agent: *\nDisallow: *\n")
+        self.assertFalse(us_echo.robots_ok(get))
+        facs, check = us_echo.facilities(get, lambda s: None, w.beat_of, term_list=["HANKOOK"])
+        self.assertEqual((facs, check["status"]), ([], "blocked"))
+        self.assertFalse([c for c in calls if "get_facilities" in c])
+        get, calls = fake(set(), echo={"HANKOOK": [HK]}, echo_robots="User-agent: ClaudeBot\nDisallow: /\n")
+        self.assertFalse(us_echo.robots_ok(get))                                               # AI 수집기 이름을 막아도 안 읽는다
         for code in (406, 429):                                # 12-17: 요청 꼴 탓·호출 제한은 '없음'이 아니라 미확인 — 부르지 않는다
             get, calls = fake(set(), echo={"HANKOOK": [HK]}, echo_robots=R(code))
             self.assertIsNone(us_echo.robots_ok(get))
@@ -1664,6 +1672,11 @@ class VirginiaMrc(unittest.TestCase):
         self.assertEqual(w.va_mrc(self.NOW, set(), fake({"pa1026-1"}, vmrc_robots=R(503))[0], lambda s: None, True)[2]["status"], "failed")
         for code in (406, 429):                                # 12-17: 요청 꼴 탓·호출 제한은 '없음'이 아니라 판단 보류
             self.assertEqual(w.va_mrc(self.NOW, set(), fake({"pa1026-1"}, vmrc_robots=R(code))[0], lambda s: None, True)[2]["status"], "failed")
+        # 12-17: 'Allow: /' 다음 'Disallow: /calendar' — 3.12 robotparser는 처음 맞는 Allow로 허용, RFC 9309(가장 긴 규칙)는 막음
+        ok, why, _ = w.robots_allows(lambda *a, **k: R(200, "User-agent: *\nAllow: /\nDisallow: /calendar\n"), w.VMRC_SITE, ("/calendar.shtm",))
+        self.assertFalse(ok)
+        self.assertIn("/calendar.shtm를 막음", why)                     # 3.12에선 RFC 쪽 규칙('Disallow: /calendar')이 괄호로 붙는다
+        self.assertEqual(w.robots_allows(lambda *a, **k: R(200, "User-agent: *\nCrawl-delay: 7\n"), w.VMRC_SITE, ("/calendar.shtm",))[2], 7.0)
         waits = []
         w.va_mrc(self.NOW, set(), fake({"pa1026-1"}, vmrc_robots="User-agent: *\nCrawl-delay: 8\n")[0], waits.append, True)
         self.assertIn(8.0, waits)                                           # 요청 간격을 따른다
