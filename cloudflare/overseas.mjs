@@ -2530,8 +2530,11 @@ export function buildingLine(x) {
   const dongs = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}동`).join('·');
   const what = [x.archGbCdNm, x.mainPurpsCdNm ?? (dongs ? `동별 ${dongs}` : null)].filter(Boolean).join(' ') || '용도 미기재';
   const where = x.sameLot === false ? `${x.factory ?? x.company} 부지와 같은 본번의 다른 필지(${x.plot})` : `${x.factory ?? x.company} 부지(${x.plot})`;
-  return `${x.kind === '새 허가' ? '건축허가' : x.kind}: ${where} · ${what} · ${area} · 허가 ${x.permitted ?? '?'}`
-    + `${x.startPlanned ? ` · 착공예정 ${x.startPlanned}` : ''}${x.started ? ` · 착공 ${x.started}` : ''}${x.useApproved ? ` · 사용승인 ${x.useApproved}` : ''}`;
+  // 12-18: 준공 줄은 사용승인일을 맨 앞에 — radar_today 한 줄 요약(글자 예산)이 끝의 '사용승인 날짜'를 잘라, 앞의 항목 날짜(준공을 처음 본 날
+  // 12-17)만 보여 그날 준공처럼 읽혔다(12-17 이어받기 실행에 9곳이 한꺼번에 '2026-12-17 · 사용승인(준공)')
+  const approvedHead = x.kind === '사용승인(준공)' && x.useApproved;
+  return `${x.kind === '새 허가' ? '건축허가' : approvedHead ? `사용승인(준공) ${x.useApproved}` : x.kind}: ${where} · ${what} · ${area} · 허가 ${x.permitted ?? '?'}`
+    + `${x.startPlanned ? ` · 착공예정 ${x.startPlanned}` : ''}${x.started ? ` · 착공 ${x.started}` : ''}${x.useApproved && !approvedHead ? ` · 사용승인 ${x.useApproved}` : ''}`;
 }
 
 // 번지 확인 공장 수(11-23 화면: '출입처 공장 309곳 중 번지 확인 317곳'). 수집기의 parcelsResolved는 지난 공장 목록에 있던 공장의 번지까지 센다

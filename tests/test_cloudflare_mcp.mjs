@@ -9403,8 +9403,10 @@ test('kr building: a permit on a beat factory parcel is A; unset datasets show a
   const r = await call('radar_today', { hours: 72 }, opts);
   assert.match(r.text, /허가 2026-07-20[^\n]* · 레이더가 처음 본 날 10-26\(허가 98일 뒤 — 건축 인허가 자료에 늦게 올라옴\) — 건축주 미표기/);
   assert.doesNotMatch(r.text, /허가 2026-10-20[^\n]*늦게 올라옴/);    // 엿새 뒤에 잡힌 허가는 그대로
-  assert.match(r.text, /사용승인 2026-09-15 · 레이더가 준공을 처음 본 날 10-26\(사용승인 41일 뒤 — 건축 인허가 자료에 늦게 올라옴\) — 건축주 미표기/);
-  assert.doesNotMatch(r.text, /사용승인 2026-10-20[^\n]*늦게 올라옴/);
+  assert.match(r.text, /사용승인\(준공\) 2026-09-15: [^\n]* · 허가 2026-08-12[^\n]* · 레이더가 준공을 처음 본 날 10-26\(사용승인 41일 뒤 — 건축 인허가 자료에 늦게 올라옴\) — 건축주 미표기/);
+  assert.doesNotMatch(r.text, /사용승인\(준공\) 2026-10-20[^\n]*늦게 올라옴/);
+  // 12-18: 준공 줄은 사용승인일이 맨 앞(한 줄 요약에 잘려도 보이게), 끝에 다시 적지 않는다
+  assert.doesNotMatch(r.text, /· 사용승인 2026-09-15/);
   // 11-23: 문턱 30일 → 7일 — 넥센타이어 창녕 10-26 허가를 11-22에 처음 봄(27일 뒤)이 '최근 72시간'에 10-26 날짜로만 떴다
   const { permitLateNote } = await import('../cloudflare/digest.mjs');
   assert.equal(permitLateNote({ permitted: '2026-10-26', firstSeen: '2026-11-22T06:45:00+09:00' }), ' · 레이더가 처음 본 날 11-22(허가 27일 뒤 — 건축 인허가 자료에 늦게 올라옴)');
