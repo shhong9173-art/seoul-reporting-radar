@@ -1053,7 +1053,9 @@ def sitemap_urls(raw, prefix):
 
 # 12-17: 보도자료 화면 끝의 '관련 글' 묶음(Explore more 등)에 다른 글의 첫머리가 붙어, 현대차 유럽 뉴스룸 「울산 EV 공장 준공」이
 # 관련 글 머리의 'appointed'로 인사 보도자료가 됐다 — 본문 뒤 관련 글 묶음 머리부터는 보지 않는다. 바뀌면 FEED_RULE을 올린다
-FEED_RULE = 2
+# 3(12-17): 본문은 <body> 안에서만(<head>의 <title>·메타 글이 본문 앞에 붙어 제목이 두 번 보였다), 자사 법인 뉴스룸(korea=false)의 대목은
+#           제목 뒤 본문 첫머리 — 현대차 유럽 뉴스룸 첫 항목(12-17)의 대목이 '제목 . 제목 Skip to main content 17.'뿐이었다. 다시 읽으면 대목도 새로 쓴다
+FEED_RULE = 3
 RELATED_HEAD = re.compile(r"(?i)\b(?:explore more|related (?:articles|news|stories|press releases|content|posts)|"
                           r"you (?:may|might) also (?:like|be interested)|"
                           r"weitere (?:artikel|meldungen|pressemitteilungen|beiträge|news)|ähnliche (?:artikel|meldungen)|das könnte sie auch interessieren|"
@@ -1067,7 +1069,8 @@ def article_text(raw):
     raw = raw if isinstance(raw, str) else (raw or b"").decode("utf-8", "replace")
     m = re.search(r"<meta[^>]+property=[\"']og:title[\"'][^>]+content=[\"']([^\"']+)", raw, re.I) or re.search(r"<title[^>]*>(.*?)</title>", raw, re.I | re.S)
     title = re.sub(r"\s+", " ", htmllib.unescape(m.group(1))).strip() if m else ""
-    body = re.sub(r"(?is)<(script|style|noscript|svg|nav|footer|header|aside)\b[^>]*>.*?</\1\s*>", " ", raw)
+    body = re.sub(r"(?is)<head\b[^>]*>.*?</head\s*>", " ", raw)     # 12-17: <title>·메타 글은 본문이 아니다
+    body = re.sub(r"(?is)<(script|style|noscript|svg|nav|footer|header|aside)\b[^>]*>.*?</\1\s*>", " ", body)
     text = re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", body))).strip()[:60000]
     start = text.find(title[:60]) if len(title) >= 12 else -1
     # 제목을 본문에서 못 찾으면 앞 1/3(남은 메뉴·안내 글)은 건너뛰고 찾는다 — 관련 글 묶음은 보통 화면 끝에 있다
@@ -1085,12 +1088,24 @@ def korea_personnel(title, text, need_korea=True):
     """인사 낱말 앞뒤 300자 안에 한국 언급 → (낱말, 대목) 또는 None.
     need_korea=False(12-17): 출입처 자사 해외 법인 뉴스룸(현대차 유럽 등)은 법인 인사 자체가 출입처 인사라 한국 언급을 따지지 않는다."""
     # 자사 법인 뉴스룸은 한국 언급 조건이 없는 대신 제목·첫머리에서만 본다(본문 깊은 곳의 지나가는 'appointed'는 인사 보도자료가 아니다)
-    blob = f"{title} . {text}" if need_korea else f"{title} . {article_lead(title, text)}"
+    lead = "" if need_korea else article_lead(title, text)
+    blob = f"{title} . {text}" if need_korea else f"{title} . {lead}"
     for m in PEOPLE_STRICT.finditer(blob):
         win = blob[max(0, m.start() - 300): m.end() + 300]
-        if not need_korea or KOREA_WORD.search(win):
+        if not need_korea:
+            # 12-17: 자사 법인 뉴스룸은 인사 낱말이 보통 제목에 있다 — 대목은 제목 뒤 본문 첫머리(제목을 두 번 싣지 않게)
+            after = lead[len(title):] if len(title) >= 12 and lead.startswith(title[:60]) else lead
+            return m.group(0), re.sub(r"\s+", " ", after).strip() or re.sub(r"\s+", " ", win).strip()
+        if KOREA_WORD.search(win):
             return m.group(0), re.sub(r"\s+", " ", win).strip()
     return None
+
+
+def release_text(page, day, title, loc, hit, need_korea):
+    """본사 보도자료 이벤트 글 — 새 항목과 규칙이 바뀐 뒤 다시 읽은 항목이 같은 꼴."""
+    where = "둘레에 한국 언급" if need_korea else "대목(출입처 자사 법인 뉴스룸)"
+    return (f"{page['label']} 보도자료({day or '날짜 없음 — 처음 본 주소'}): 「{(title or loc)[:160]}」 — 인사 낱말 '{hit[0]}' {where}: "
+            f"«{hit[1][:240]}»")
 
 
 def feed_events(page, items, seen, first, stamp, recent_from):
@@ -1332,8 +1347,11 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                     continue
                 if getattr(a, "status_code", 0) != 200:
                     continue
-                if korea_personnel(*article_text(getattr(a, "text", "") or ""), need_korea):
+                title, text = article_text(getattr(a, "text", "") or "")
+                hit = korea_personnel(title, text, need_korea)
+                if hit:
                     e["rule"] = FEED_RULE
+                    e["text"] = release_text(p, e.get("published"), title or e.get("name"), e["url"], hit, need_korea)   # 대목도 지금 규칙으로
                 else:
                     events.remove(e)
                     have.discard(e["id"])
@@ -1357,9 +1375,8 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                 hit = korea_personnel(title, text, need_korea)
                 if hit:
                     h = hashlib.sha1(f"{p['id']}|{loc}".encode()).hexdigest()[:10]
-                    where = "둘레에 한국 언급" if need_korea else "대목(출입처 자사 법인 뉴스룸)"
                     new.append({"id": f"ldr:{p['id']}:{h}", "kind": "release", "name": (title or loc)[:160], "title": "본사 보도자료",
-                                "text": f"{p['label']} 보도자료({day or '날짜 없음 — 처음 본 주소'}): 「{(title or loc)[:160]}」 — 인사 낱말 '{hit[0]}' {where}: «{hit[1][:240]}»",
+                                "text": release_text(p, day, title, loc, hit, need_korea),
                                 "tier": "B", "top": False, "pageId": p["id"], "company": p.get("company"), "label": p["label"], "url": loc,
                                 "press": list(p.get("press") or []), "detectedAt": stamp, "source": "sitemap", "published": day, "rule": FEED_RULE,
                                 "terms": ["대표", "선임"], "either": ["대표", "사장", "선임", "교체", "인사", "부임"]})
