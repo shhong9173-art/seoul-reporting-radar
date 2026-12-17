@@ -600,13 +600,15 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
         import page_watch
         headers = page_watch.HEADERS
         out("::notice title=eu-registry-probe::주소 확인 머리: 감시(page_watch)와 같은 브라우저 꼴")
-    urls = [u for u in urls if not u.strip().startswith(("marker:", "ua:"))]
+    # 12-17: 'mode:robots' — robots.txt만 보고 주소 자체는 부르지 않는다(감시 원천 여러 곳의 robots 판단만 한꺼번에 점검)
+    robots_only = any(u.strip() == "mode:robots" for u in urls)
+    urls = [u for u in urls if not u.strip().startswith(("marker:", "ua:", "mode:"))]
     for url in urls:
         url = url.strip()
         if not url.startswith("https://") or re.search(r"(?i)(key|token|secret|auth|password|oc)=", url):
             out(f"::notice title=eu-registry-probe::주소 확인 건너뜀(https 아님 또는 키 같은 질의) {urlparse(url).netloc[:60]}")
             continue
-        if not rb.allowed(url):
+        if not rb.allowed(url) or robots_only:
             continue
         sleep(PAUSE)
         t0 = clock()
