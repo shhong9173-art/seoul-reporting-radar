@@ -124,6 +124,15 @@ function fakeFetch(routes = {}) {
   return fn;
 }
 
+// 12-13: 기자 화면(/r/)·홈페이지 조각(/b/) 시험은 worker.fetch로 board를 부르는데, board는 deps 없이 전역 fetch로 운영 결과
+// (실적 비교·출입처 일정·신용등급 digests/*.json)를 raw.githubusercontent.com에서 실제로 읽었다 — 그날 운영 데이터에 따라 카드 수
+// (data-a·data-b)가 달라질 수 있었다. 이 시험 동안만 전역 fetch를 막는다(읽기 실패 → 화면은 그 부분 없음으로 처리, 운영과 같은 길).
+async function withOfflineFetch(fn) {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError('offline test'); };
+  try { return await fn(); } finally { globalThis.fetch = orig; }
+}
+
 function sqliteStorage() {
   const db = new DatabaseSync(':memory:');
   return { sql: { exec(query, ...params) {
@@ -5995,7 +6004,7 @@ test('us_recalls: NHTSA manufacturer communications by campaign — powertrain w
   assert.deepEqual(items2.items.find((x) => x.id === 'tsb:KIA:WTY052').check.terms, ['텔루라이드', '무상수리']);   // 주제 없는 통신은 그대로
 });
 
-test('reporter board /r/<token> and homepage fragment /b/open: no scripts, no referrer, cards from radar_today data with unreported marked', async () => {
+test('reporter board /r/<token> and homepage fragment /b/open: no scripts, no referrer, cards from radar_today data with unreported marked', () => withOfflineFetch(async () => {
   const env = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding() };
   const get = (path, init) => worker.fetch(new Request(ORIGIN + path, init), env, {});
   assert.equal((await get('/r/wrong-token-0123456789abc')).status, 404);
@@ -6064,9 +6073,9 @@ test('reporter board /r/<token> and homepage fragment /b/open: no scripts, no re
   assert.deepEqual(factParts('엘에스엠앤엠(주): 배출구 1개가 3번 연속 평소의 10% 아래 — 5번(평소 50.8→최근 0.18) · 정비·점검일 수 있음(회사 확인)'),
     { title: '엘에스엠앤엠(주): 배출구 1개가 3번 연속 평소의 10% 아래', details: ['5번(평소 50.8→최근 0.18)'], notes: ['정비·점검일 수 있음(회사 확인)'] });
   assert.deepEqual(factParts('금호타이어 · [기재정정]유형자산취득결정 — 정정 중 큰 변경(취득예정일자 -36개월)').title, '금호타이어 · [기재정정]유형자산취득결정');
-});
+}));
 
-test('homepage login: ID/password secrets give a 30-day signed session for /b/me; /b/open closes once login is set; lockout after repeated failures', async () => {
+test('homepage login: ID/password secrets give a 30-day signed session for /b/me; /b/open closes once login is set; lockout after repeated failures', () => withOfflineFetch(async () => {
   const H = 'https://shhong9173-art.github.io';
   const base = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding() };
   const req = (env, path, init = {}) => worker.fetch(new Request(ORIGIN + path, { ...init, headers: { Origin: H, ...(init.headers ?? {}) } }), env, {});
@@ -6114,7 +6123,7 @@ test('homepage login: ID/password secrets give a 30-day signed session for /b/me
   const pc = await req(env, '/auth/check', { method: 'OPTIONS' });
   assert.equal(pc.status, 204);
   assert.equal(pc.headers.get('Access-Control-Allow-Origin'), H);
-});
+}));
 
 test('foreign-news translation /ingest/translate: bearer only, Workers AI language model first (missing models skipped), m2m100 fallback, clean output', async () => {
   const calls = [];
