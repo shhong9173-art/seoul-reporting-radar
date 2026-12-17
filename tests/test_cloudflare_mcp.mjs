@@ -1717,6 +1717,10 @@ test('partner filings: HKEX partner deal titles reach A with Hong Kong time; rou
   assert.match(r.text, /\[신규\] 2026-10-25 18:33\(홍콩시각\) · HKEX · BAIC Motor \(01958\) · 관련 출입처 현대차/);
   assert.doesNotMatch(r.text, /NOTICE OF BOARD MEETING/);
   assert.match(r.text, /HKEX 월간 증권 변동·이사회 일정/);
+  // source=HKEX로 좁히면 숨김·다음 안내에 다른 거래소(ASX·EDGAR) 설명이 섞이지 않는다
+  assert.doesNotMatch(r.text, /숨김 — [^\n]*(ASX|EDGAR)/);
+  assert.match(r.text, /다음: HKEX 공시 PDF는 브라우저로 연다 → /);
+  assert.doesNotMatch(r.text, /다음: [^\n]*(EDGAR|ASX)/);
   const today = await call('radar_today', { hours: 72 }, opts);
   const a = today.text.split('[A · ')[1].split('[B · ')[0];
   assert.match(a, /HKEX BAIC Motor \(01958\) 18:33 홍콩시각: MAJOR TRANSACTION - EXIT OF BAIC INVESTMENT FROM ITS INVESTMENT IN BHAF \(낱말 exit,major transaction\)/);

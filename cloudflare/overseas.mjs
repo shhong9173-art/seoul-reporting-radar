@@ -625,9 +625,12 @@ export async function partnerFilings(ctx, args) {
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('\n조건에 맞는 공시 없음(위 미확인 질의는 0건 아님).');
-  if (hiddenRoutine) out.push(`(일상 공시 ${hiddenRoutine}건 숨김 — ASX 주총·임원 지분, HKEX 월간 증권 변동·이사회 일정·정기보고서, EDGAR 투자 보유 표·반복 문구: include_routine=true)`);
+  // source=EDGAR 등으로 좁혔으면 숨김·다음 안내도 그 거래소 것만 — 다른 거래소 설명이 섞이면 무엇을 숨겼는지 헷갈린다
+  const hiddenKinds = { ASX: 'ASX 주총·임원 지분', HKEX: 'HKEX 월간 증권 변동·이사회 일정·정기보고서', EDGAR: 'EDGAR 투자 보유 표·반복 문구' };
+  if (hiddenRoutine) out.push(`(일상 공시 ${hiddenRoutine}건 숨김 — ${(src ? [src] : Object.keys(hiddenKinds)).map((k) => hiddenKinds[k]).join(', ')}: include_routine=true)`);
   out.push(...awards);
-  out.push('\n다음: EDGAR 원문은 source_document(sec.gov)로, ASX·HKEX 공시 PDF는 브라우저로 연다 → 출입처 이름·지분·물량·가격·조건 문구 확인 → news_check.'
+  const openHow = src === 'EDGAR' ? 'EDGAR 원문은 source_document(sec.gov)로 연다' : src ? `${src} 공시 PDF는 브라우저로 연다` : 'EDGAR 원문은 source_document(sec.gov)로, ASX·HKEX 공시 PDF는 브라우저로 연다';
+  out.push(`\n다음: ${openHow} → 출입처 이름·지분·물량·가격·조건 문구 확인 → news_check.`
     + (awards.length ? ' 해외 낙찰은 공고 원문(TED·FTS·세계은행)에서 낙찰자·금액·계약일 확인 → 출입처 DART 단일판매·공급계약 공시 여부(dart_find_text) → news_check.' : ''));
   return textResult(out.join('\n'));
 }
