@@ -133,7 +133,8 @@ export class RadarStore {
       case 'evidence.get':
         return { row: this.all('SELECT body, created_at FROM evidence WHERE id = ?', args.id)[0] ?? null };
       case 'packages.list':
-        return { rows: this.all('SELECT name, title, state, updated_at FROM packages ORDER BY updated_at DESC LIMIT 200') };
+        // 12-12: 하루 2~3건씩 쌓이는 자동 기록(alert·afternoon·morning-날짜) 때문에 200건 한도면 기자가 처리한 옛 패키지가 목록에서 밀려난다
+        return { rows: this.all('SELECT name, title, state, updated_at FROM packages ORDER BY updated_at DESC LIMIT 2000') };
       case 'packages.get':
         return { row: this.all('SELECT * FROM packages WHERE name = ?', args.name)[0] ?? null };
       // 처리 장부(handled.mjs)용: 자동 기록(아침·오후 체크)은 빼고 제목·상태와 본문 앞부분만. 알림 기록(alert-날짜)은 끝의 '보낸 id:' 줄을 읽으려고 뒷부분.
@@ -398,15 +399,27 @@ async function call(ctx, action, args) {
   return body;
 }
 
+const AUTO_PACKAGE = /^(?:alert|afternoon|morning)-\d{8}$/;   // 예약 작업이 날마다 남기는 기록
+const AUTO_SHOWN = 6;
 const slug = (s) => String(s ?? '').trim().toLowerCase().replace(/[^a-z0-9가-힣-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 
 export async function scoopPackages(ctx, args) {
   const name = slug(args.name);
   if (!name) {
     const { rows } = await call(ctx, 'packages.list', {});
-    const out = [`취재 패키지 ${rows.length}건 · 상태: ${PACKAGE_STATES.join(' / ')}`,
+    // 12-12 운영: 151건 중 약 100건이 날마다 쌓이는 자동 기록(단독 후보 알림·오후 체크·아침 발제, '누적 0건'도)이라
+    // 기자가 처리한 패키지가 그 사이에 흩어졌다 — 기자 패키지를 먼저 다 보이고, 자동 기록은 최근 것만 보이고 나머지는 수만 센다
+    const auto = rows.filter((r) => AUTO_PACKAGE.test(r.name));
+    const own = rows.filter((r) => !AUTO_PACKAGE.test(r.name));
+    const line = (r) => `[${r.state}] ${r.name} — ${r.title} (수정 ${String(r.updated_at).slice(0, 16)})`;
+    const out = [`취재 패키지 ${rows.length}건(기자 패키지 ${own.length} · 자동 기록 ${auto.length}) · 상태: ${PACKAGE_STATES.join(' / ')}`,
       '규칙: 발제함=후속만 · 접음=내지 않음 · 보류=새 사실 붙을 때만 · 미발제·확인 필요=디벨롭 대상'];
-    for (const r of rows) out.push(`[${r.state}] ${r.name} — ${r.title} (수정 ${String(r.updated_at).slice(0, 16)})`);
+    for (const r of own) out.push(line(r));
+    if (auto.length) {
+      const shown = auto.slice(0, AUTO_SHOWN);
+      out.push(`\n[자동 기록(단독 후보 알림·오후 출입처 체크·아침 발제) ${auto.length}건${auto.length > shown.length ? ` — 최근 ${shown.length}건만, 나머지는 name으로 열기` : ''}]`);
+      for (const r of shown) out.push(line(r));
+    }
     if (!rows.length) out.push('아직 저장된 패키지 없음. package_save로 만든다.');
     return textResult(out.join('\n'));
   }
