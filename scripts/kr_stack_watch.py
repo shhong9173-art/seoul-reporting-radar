@@ -417,6 +417,13 @@ def retier_short_downs(events, hours=SHORT_DOWN_HOURS):
                             f"{(b - a).total_seconds() / 3600:.0f}시간 · 멈춘 배출구 모두 사흘 안쪽(가장 긴 {max(spans):.0f}시간) {SHORT_DOWN_NOTE}")
 
 
+def ratio_text(m, lim):
+    """기준 대비 배수 글자. 1.1배 아래는 소수 둘째 자리까지 — 12-12 운영: OCI 광양 12번 일산화탄소 50.55/50이
+    '기준의 1.0배'로 나와 넘지 않은 것처럼 읽혔다(1.01배)."""
+    r = m / lim
+    return f"{r:.2f}" if r < 1.1 else f"{r:.1f}"
+
+
 def retier_marginal(events):
     """저장된 배출허용기준 초과 이벤트 중 기준을 5% 안쪽으로 넘은 것을 한 단계 내린다(예전 규칙으로 B·A가 된 것 바로잡기)."""
     lower = {"배출허용기준 초과(측정값)": ("B", "C"), "배출허용기준 초과 지속": ("A", "B")}
@@ -1036,7 +1043,7 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
                     s.setdefault("exceedLog", [])
                     s["exceedLog"] = (s["exceedLog"] + [{"stack": code, "pollutant": p, "value": m, "limit": lim, "at": mdt}])[-EXCEED_KEEP:]
                     odd = " — 기준의 20배 넘는 값이라 측정기 이상값일 수 있음" if m > lim * 20 else ""
-                    what = f"{name} 배출구 {code}번 {POL_KO[p]} 측정값 {m:g}이 배출허용기준 {lim:g}을 넘음(기준의 {m / lim:.1f}배, 측정 {mdt}){odd}"
+                    what = f"{name} 배출구 {code}번 {POL_KO[p]} 측정값 {m:g}이 배출허용기준 {lim:g}을 넘음(기준의 {ratio_text(m, lim)}배, 측정 {mdt}){odd}"
                     tail = " · 실시간 자동측정 값(확정 전). 측정기 점검·교정 중 값일 수 있음 — 초과 판정·행정처분은 한국환경공단·관할 지자체 확인"
                     if comp_first:
                         continue
