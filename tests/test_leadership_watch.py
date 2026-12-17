@@ -1190,6 +1190,14 @@ class OwnNewsroomLead(unittest.TestCase):
         # 한국 조건 쪽은 그대로(인사 낱말 둘레 300자)
         self.assertIsNone(w.korea_personnel(title, text, True))
 
+    def test_share_buttons_at_the_lead_start_are_dropped(self):
+        # 12-17 운영(FEED_RULE 3 다시 읽기): 대목이 'E-Mail Facebook Twitter LinkedIn Dr. …'로 시작했다(가상 이름)
+        page = self.PAGE.replace("<p>17.12.2026</p>", "<ul><li>E-Mail</li><li>Facebook</li><li>Twitter</li><li>LinkedIn</li></ul>")
+        word, snip = w.korea_personnel(*w.article_text(page), False)
+        self.assertTrue(snip.startswith("Gildong Hong will lead"), snip)
+        self.assertEqual(w.SHARE_HEAD.sub("", "Share | Print Download PDF Facebook body"), "body")
+        self.assertEqual(w.SHARE_HEAD.sub("", "Xavier joins as CEO"), "Xavier joins as CEO")      # 낱말 앞머리만 같은 것은 그대로
+
     def test_old_rule_event_snippet_is_rewritten_on_recheck(self):
         xml = sitemap(("/global/td/", "2026-12-17"))
         arts = {"/global/td/": self.PAGE}
