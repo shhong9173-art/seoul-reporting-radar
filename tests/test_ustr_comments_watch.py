@@ -39,6 +39,19 @@ class Ustr(unittest.TestCase):
         self.assertEqual(w.companies_in("Korean steel producer POSCO received loans. POSCO International and LG Energy Solution are separate."), ["포스코"])   # 계열사는 출입처가 아니다
         self.assertEqual(w.companies_in("Hanwha Qcells and Hyundai Motor Group filed comments"), ["현대차", "한화솔루션"])
 
+    def test_food_refining_and_pesticide_residues_are_not_chemicals_or_refining(self):
+        # 12-12 운영: Corn Refiners Association(옥수수 습식 정제)·USA Rice(농약 잔류)가 '화학·정유' 대목으로 잡혔다
+        corn = ("CRA is the national trade association representing the U.S. corn refining (wet milling) industry. Korea revised its GM labeling rules "
+                "and proposals compress the compliance deadline for refined sugars and oils. Because testing cannot determine compliance in highly refined ingredients.")
+        rice = "Korea shifted its testing for chemical residues to a positive list, and one widely used fumigant has no import tolerance."
+        self.assertEqual([h["sectors"] for h in w.analyze(corn)["hits"]], [])
+        self.assertEqual([h["sectors"] for h in w.analyze(rice)["hits"]], [])
+        self.assertEqual(w.analyze("Corn Refiners Association comments on Korea.")["hits"], [])
+        # 석유 정제·화학은 그대로 잡는다
+        for text in ("Korean refiners exported record volumes of diesel.", "Korea's refineries run at high rates.",
+                     "Korea exports refined petroleum products to the U.S.", "Korea subsidizes chemical producers.", "Korean petrochemical makers"):
+            self.assertEqual([h["sectors"] for h in w.analyze(text)["hits"]], [["화학·정유"]], text)
+
     def collect(self, texts, previous=None, now=NOW, read_budget=50, fail=(), blocked=(), picky=(), burst=None):
         """texts: {commentId: (게시일, 제출자, 본문)}"""
         calls = []
@@ -118,6 +131,10 @@ class Ustr(unittest.TestCase):
         old = {k: v for k, v in doc.items() if k != "v"}
         redo, calls = self.collect(texts, previous=old, now=NOW + dt.timedelta(days=2))
         self.assertEqual((len([c for c in calls if "/comments/" in c]), redo["startedAt"], redo["v"]), (2, doc["startedAt"], w.VERSION))
+        # 다시 읽어도 처음 본 때는 그대로 — radar_today에 '새 항목'으로 다시 오르지 않는다(12-12 판 3)
+        firsts = {x["id"]: x["firstSeen"] for x in redo["items"]}
+        self.assertEqual(firsts["ustr:USTR-2026-0498-0102"], next(x["firstSeen"] for x in doc["items"]))   # 앞서 본 것은 그때
+        self.assertEqual(firsts["ustr:USTR-2026-0498-0147"], (NOW + dt.timedelta(days=2)).isoformat(timespec="seconds"))   # 이번에 처음 잡힌 것은 지금
 
     def test_budget_and_failures_are_waiting_not_zero(self):
         texts = {f"USTR-2026-0498-{i:04d}": ("2026-10-30", f"Group {i}", REBAR) for i in range(5)}
