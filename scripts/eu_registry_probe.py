@@ -522,7 +522,21 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
         out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} HTTP {r.status_code} · "
             f"{round(clock() - t0, 1)}초 · {size}바이트 · 형 {str(h.get('Content-Type', '?'))[:40]} · 서버 {str(h.get('Server', '?'))[:30]} · "
             f"최종 {fin.netloc}{fin.path[:60]} · 넘겨받음 {hops}번")
+        if "html" in str(h.get("Content-Type", "")).lower():
+            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 화면 꼴 — {html_shape(r.text or '')}")
     return 0
+
+
+def html_shape(html):
+    """화면 모양만(글·이름 없이): 제목 태그 수, 많이 쓰인 class 이름 14개, 단추·표·PDF 고리 수, 쪽 넘김 고리 수.
+    12-17: 헝가리 정부 문서고 결과 목록이 '단추(btn-link) 펼침'에서 다른 꼴로 바뀌어 수집기가 '결과 0건(화면 모양 바뀜?)'이었다."""
+    tags = collections.Counter(t.lower() for t in re.findall(r"<(h[1-6]|button|table|tr|article|details|summary|li)\b", html, re.I))
+    classes = collections.Counter(c for grp in re.findall(r'class=["\']([^"\']{1,200})["\']', html) for c in grp.split()
+                                  if re.fullmatch(r"[A-Za-z][\w-]{1,40}", c))
+    pdf = len(re.findall(r'href=["\'][^"\']+\.pdf', html, re.I))
+    pages = sorted({int(x) for x in re.findall(r"[?&]page=(\d{1,3})", html)})
+    top = " ".join(f"{k}:{v}" for k, v in classes.most_common(14))
+    return (f"태그 {dict(sorted(tags.items()))} · PDF 고리 {pdf} · 쪽 번호 {pages[:12]} · class 상위 {top}")[:1500]
 
 
 def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep, today=None):

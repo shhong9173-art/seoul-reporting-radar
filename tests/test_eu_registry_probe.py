@@ -244,6 +244,18 @@ class SitemapProbe(unittest.TestCase):
         self.assertNotIn("SECRET", joined + " ".join(got))                     # 키 같은 질의가 있는 주소는 부르지도 않는다
         self.assertEqual(joined.count("건너뜀"), 2)
 
+    def test_html_shape_counts_structure_without_text(self):
+        html = ('<html><body><div class="view-content row"><h5 class="doc-title">FE/KTF/1/2026 Hankook Tire Gildong Hong</h5>'
+                '<table class="table"><tr><td><a href="/files/a.pdf">PDF</a></td></tr></table>'
+                '<h5 class="doc-title">FE/KTF/2/2026</h5><a href="?combine=x&page=0">1</a><a href="?combine=x&page=1">2</a></div></body></html>')
+        shape = p.html_shape(html)
+        self.assertIn("'h5': 2", shape)
+        self.assertIn("PDF 고리 1", shape)
+        self.assertIn("쪽 번호 [0, 1]", shape)
+        self.assertIn("doc-title:2", shape)
+        self.assertNotIn("Hankook", shape)
+        self.assertNotIn("Gildong", shape)
+
     def test_gzip_sitemap_is_read(self):
         import gzip as gz
         r = R(200, text="", content=gz.compress(SM_URLS))
