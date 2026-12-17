@@ -389,12 +389,29 @@ export function nextSlot(when) {
 // One line for radar_today: how the requests went, and whether the worker can see the token right now
 // (only presence is checked — the value is never read out).
 export async function dispatchHealth(ctx) {
+  const { row } = await storeOp(ctx, 'blobs.get', { name: LOG_BLOB });
+  let log = null;
+  if (row) { try { log = JSON.parse(row.body); } catch { return '예약 요청(Cloudflare): 기록 형식 오류'; } }
+  const main = requestHealth(ctx, row ? (Array.isArray(log) ? log : []) : null);
+  const again = rerunLine(Array.isArray(log) ? log : [], ctx.now);
+  return [main, again].filter(Boolean).join(' · ') || null;
+}
+
+// 12-18: 자동 다시 요청(rerunFailed — 실패 실행·접속 장애 저장본)은 기자 모르게 돈다. 최근 24시간 것을 맨 위 상태 줄에 적는다
+// (무엇을 왜 다시 요청했는지 — 그 실행의 결과는 GitHub 실행 상태·감시 결과 나이로 본다).
+export function rerunLine(log, now) {
+  const rows = (Array.isArray(log) ? log : []).filter((e) => e?.rerunOf && now.getTime() - Date.parse(e.at ?? '') < 24 * 3600000
+    && now.getTime() >= Date.parse(e.at ?? ''));
+  if (!rows.length) return null;
+  const hm = (iso) => new Date(Date.parse(iso) + KST_MS).toISOString().slice(11, 16);
+  const one = (e) => `${String(e.workflow ?? '').replace(/\.yml$/, '')} ${hm(e.at)}(${e.rerunWhy === 'outage' ? '앞 실행 접속 장애' : '앞 실행 실패'}${e.status === 'ok' ? '' : ` — 요청 ${e.status}`})`;
+  return `자동 다시 요청(최근 24시간) ${rows.length}건: ${rows.slice(0, 4).map(one).join(', ')}${rows.length > 4 ? ' 외' : ''}`;
+}
+
+function requestHealth(ctx, log) {
   const hasToken = Boolean(ctx.env?.GITHUB_DISPATCH_TOKEN);
   const missingNow = '지금도 워커에서 GITHUB_DISPATCH_TOKEN이 보이지 않음 — Cloudflare → Workers → seoul-reporting-radar → Settings → Variables and Secrets(Build 아님)에 종류 Secret, 이름 정확히 확인';
-  const { row } = await storeOp(ctx, 'blobs.get', { name: LOG_BLOB });
-  if (!row) return hasToken ? null : `예약 요청(Cloudflare): 기록 없음 · ${missingNow}`;
-  let log = [];
-  try { log = JSON.parse(row.body); } catch { return '예약 요청(Cloudflare): 기록 형식 오류'; }
+  if (!log) return hasToken ? null : `예약 요청(Cloudflare): 기록 없음 · ${missingNow}`;
   const day = new Date(ctx.now.getTime() + KST_MS).toISOString().slice(0, 10);
   const today = log.filter((e) => new Date(Date.parse(e.at) + KST_MS).toISOString().slice(0, 10) === day);
   if (!today.length) return hasToken ? null : `예약 요청(Cloudflare): ${missingNow}`;
