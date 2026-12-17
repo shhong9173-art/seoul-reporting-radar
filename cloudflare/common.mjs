@@ -74,7 +74,10 @@ export function partyLabel(name) {
 // 원보고서 공급사 칸을 읽을 때 다음 칸 머리('Tier of Supplier: Tier 1 Supplier Type: O…')가 나라 칸에 딸려 왔다(11-29 GV80 26V766000
 // 'Korea, Republic Of Tier of Supplier: Tier 1 Supplier Type: O') — 수집 쪽 군더더기라 화면에서는 뺀다(이름·나라는 그대로)
 export function supplierBoxText(box) {
-  return String(box ?? '').replace(/\s+Tier of Supplier:[^()]*?(?=\)|$)/g, '');
+  return String(box ?? '').replace(/\s+Tier of Supplier:[^()]*?(?=\)|$)/g, '')
+    // 나라 칸이 빈 보고서는 다음 칸 머리가 나라 자리에 들어갔다(12-12 26V791 'Mercedes-Benz AG (Involved Components Component Name 1: …)',
+    // 26V765 'Takata (no longer exists) (Part 573 Safety Recall Report 26V765)') — 이미 저장된 칸도 화면에서 뺀다
+    .replace(/\s*\((?:Involved Components|Part 573 Safety Recall Report|U\.S\. Department|The information contained)[^()]*\)/g, '');
 }
 export function kstNow(now = new Date()) {
   return new Date(now.getTime() + KST_OFFSET_MS);
