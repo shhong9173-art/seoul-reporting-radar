@@ -63,6 +63,29 @@ class Epa(unittest.TestCase):
         self.assertFalse(any(v["isNew"] for v in again["vehicles"]))
         self.assertEqual(len(again["vehicles"]), 3)
 
+    def test_new_powertrain_on_existing_model_12_12(self):
+        # 2027 Seltos Hybrid: Seltos existed only as a combustion model, so the hybrid is a new powertrain, not a year change.
+        first = go(BASE + [row(7, "Kia", "Seltos AWD", 2025, base="Seltos"), row(8, "Kia", "Sorento Hybrid", 2025, "Hybrid", base="Sorento")])
+        rows = BASE + [row(7, "Kia", "Seltos AWD", 2025, base="Seltos"), row(8, "Kia", "Sorento Hybrid", 2025, "Hybrid", base="Sorento"),
+                       row(9, "Kia", "Seltos Hybrid AWD", 2027, "Hybrid", base="Seltos"),
+                       row(10, "Kia", "Sorento Hybrid AWD", 2027, "Hybrid", base="Sorento"),
+                       row(11, "Kia", "Seltos FWD", 2027, base="Seltos")]
+        by = {v["id"]: v for v in go(rows, previous=first)["vehicles"]}
+        self.assertEqual(by["epa:9"]["kind"], "새 파워트레인")
+        self.assertEqual(by["epa:9"]["compare"], {"newType": "하이브리드", "previousTypes": ["내연기관"], "since": 2025})
+        self.assertEqual(by["epa:10"]["kind"], "연식 변경")  # Sorento had a hybrid before
+        self.assertEqual(by["epa:11"]["kind"], "연식 변경")  # combustion is never a new powertrain
+
+    def test_stored_year_change_upgraded_to_new_powertrain(self):
+        rows = BASE + [row(7, "Kia", "Seltos AWD", 2025, base="Seltos"), row(9, "Kia", "Seltos Hybrid AWD", 2027, "Hybrid", base="Seltos")]
+        prev = {"vehicles": [{"id": "epa:9", "kind": "연식 변경", "created": "2026-10-20", "firstSeen": "2026-10-21T06:20:00+09:00"},
+                             {"id": "epa:5", "kind": "연식 변경", "created": "2026-10-20", "firstSeen": "2026-10-21T06:20:00+09:00"}],
+                "seenIds": ["1", "2", "3", "5", "7", "9"]}
+        by = {v["id"]: v for v in go(rows, previous=prev)["vehicles"]}
+        self.assertEqual((by["epa:9"]["kind"], by["epa:9"]["compare"]["newType"]), ("새 파워트레인", "하이브리드"))
+        self.assertFalse(by["epa:9"]["isNew"])
+        self.assertEqual(by["epa:5"]["kind"], "연식 변경")  # row gone from the file: left as stored
+
     def test_failure_keeps_previous(self):
         prev = {"vehicles": [{"id": "epa:9", "created": "2026-10-01", "firstSeen": "2026-10-01T06:20:00+09:00"}], "seenIds": ["9"]}
         doc = go(BASE, previous=prev, code=503)

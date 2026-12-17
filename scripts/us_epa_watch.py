@@ -3,7 +3,8 @@
 - 원천: fueleconomy.gov 전체 차량 파일(vehicles.csv.zip, EPA 인증 연비·전기차 주행거리, 한 달 남짓마다 갱신). 등록일(createdOn)이 있다.
 - 국내 연비 신고(한국에너지공단 수송에너지 누리집)는 해외 러너에서 접속이 거부돼(탐침 10-28 ConnectionError) 대신 미국 인증을 본다.
 - 처음 보는 차량 ID만 새 등록. 그중 같은 회사에 이전 연식이 없는 모델(baseModel)은 '새 모델', 전기차는 같은 모델 직전 연식과
-  주행거리가 다르면 '주행거리 변화', 나머지는 '연식 변경'. 첫 실행은 기준선.
+  주행거리가 다르면 '주행거리 변화', 이전 연식에 없던 전동화 방식(하이브리드·플러그인·전기·수소)이 처음 붙으면 '새 파워트레인'
+  (12-12: 2027 셀토스 하이브리드가 '연식 변경'으로만 보이던 것), 나머지는 '연식 변경'. 첫 실행은 기준선.
 - 결과는 기자 전용 저장소(us-epa)로만. 공개 로그는 건수만. 조회 실패는 0건이 아니다.
 """
 from __future__ import annotations
@@ -61,11 +62,23 @@ def rows_of(raw):
     return out
 
 
+# fueleconomy.gov atvType for electrified powertrains; '' is a plain combustion engine.
+ATV_KO = {"Hybrid": "하이브리드", "Plug-in Hybrid": "플러그인 하이브리드", "EV": "전기차", "FCV": "수소전기차"}
+
+
+def atv_ko(v):
+    return ATV_KO.get(v or "", v or "내연기관")
+
+
 def classify(x, rows):
     base, year, make = x.get("baseModel") or x.get("model"), int(x.get("year") or 0), x.get("make")
     earlier = [r for r in rows if r.get("make") == make and (r.get("baseModel") or r.get("model")) == base and int(r.get("year") or 0) < year]
     if not earlier:
         return "새 모델", None
+    atv = x.get("atvType") or ""
+    if atv in ATV_KO and not any((r.get("atvType") or "") == atv for r in earlier):
+        return "새 파워트레인", {"newType": atv_ko(atv), "previousTypes": sorted({atv_ko(r.get("atvType")) for r in earlier}),
+                                 "since": min(int(r.get("year") or 0) for r in earlier)}
     if x.get("atvType") == "EV" and num(x.get("range")):
         prev_year = max(int(r.get("year") or 0) for r in earlier)
         prev = [num(r.get("range")) for r in earlier if int(r.get("year") or 0) == prev_year and r.get("atvType") == "EV" and num(r.get("range"))]
@@ -136,6 +149,13 @@ def run(*, now, previous=None, get=None):
                 "error": str(e)[:80] or type(e).__name__}, vpic_check], "vehicles": list(prev_items.values()), "seenIds": sorted(seen), **vpic,
                 "rules": RULES, "confirmedScoops": 0}
     items = dict(prev_items)
+    by_id = {x["id"]: x for x in rows}
+    for vid, v in items.items():  # stored before '새 파워트레인' existed: re-read the kind while the row is still in the file
+        row = by_id.get(vid.split(":", 1)[-1])
+        if v.get("kind") == "연식 변경" and row:
+            kind, detail = classify(row, rows)
+            if kind == "새 파워트레인":
+                items[vid] = {**v, "kind": kind, "compare": detail}
     for x in rows:
         vid = f"epa:{x['id']}"
         if x["id"] in seen or baseline:
@@ -159,7 +179,7 @@ def run(*, now, previous=None, get=None):
 
 RULES = ["미국 EPA 인증 연비·전기차 주행거리 파일(fueleconomy.gov)에 처음 올라온 현대차·기아·제네시스 차량만. 첫 실행은 기준선.",
          "NHTSA vPIC에 현대차·기아·제네시스가 처음 등록한 모델명(VIN 해독용, 올해~2년 뒤 연식)은 'VIN 모델명 등록'. 이름 등록은 출시 확정이 아니다.",
-         "'새 모델'은 같은 회사에 이전 연식이 없는 모델 이름, '주행거리 변화'는 전기차의 직전 연식 대비 EPA 주행거리 변화. 미국 사양이며 국내 인증·출시와 다를 수 있다.",
+         "'새 모델'은 같은 회사에 이전 연식이 없는 모델 이름, '주행거리 변화'는 전기차의 직전 연식 대비 EPA 주행거리 변화, '새 파워트레인'은 이전 연식에 없던 하이브리드·플러그인·전기·수소 방식(이 파일 기준 — 미국 첫 판매는 회사 확인). 미국 사양이며 국내 인증·출시와 다를 수 있다.",
          "국내 연비 신고(에너지공단)는 kr_fuel(공공데이터포털 API)로 따로 본다. 조회 실패는 0건이 아니라 미확인."]
 
 
