@@ -200,9 +200,17 @@ def parse_detail(page_html):
             "day": h.group("day"), "start": h.group("start"), "cases": cases}
 
 
+# 12-12: 충북지노위 「이행강제금 부과회의(1차)」(LG화학 부당해고 구제신청)가 여느 심판회의처럼 '사건명은 신청 주장'으로만 나왔다.
+# 이행강제금은 노동위 구제명령을 기한 안에 이행하지 않은 사용자에게 매기는 절차(근로기준법 제33조)라, 이 회의는 앞서 구제명령이
+# 났다는 뜻이다 — 그 뜻을 적는다(명령 내용·이행 여부·부과 결정은 위원회·회사 확인).
+FINE_NOTE = (" · 이행강제금 회의 — 앞서 노동위 구제명령이 났고 사용자의 기한 안 이행 여부를 다루는 절차(근로기준법 제33조)."
+             " 구제명령 내용·불이행 여부·부과 결정은 위원회·회사 확인")
+
+
 def line(n):
+    fine = "이행강제금" in str(n.get("meeting") or "")
     return (f"{n['commissionName']} {n['meeting']} {n['day']} {n['time']} · 사건 {n['caseNo']} 「{n['caseName']}」"
-            " · 노동위 회의 일정(공개) — 사건명은 신청 주장, 내용·결정은 위원회·당사자 확인")
+            + (FINE_NOTE if fine else " · 노동위 회의 일정(공개) — 사건명은 신청 주장, 내용·결정은 위원회·당사자 확인"))
 
 
 def run(now, previous=None, get=None, sleep=time.sleep, rules=None, browser=None, holidays=None):
