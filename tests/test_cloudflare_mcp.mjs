@@ -4348,13 +4348,17 @@ test('미국 관보 일몰 재심 끝(12-08): Continuation은 B(같은 품목 �
     title: 'Welded Line Pipe From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024',
     named: [{ company: '세아제강', mentions: 2, lines: ['SeAH Steel Corporation 1.03'] }], firstSeen: at };
   const rev = { ...cont, id: 'fr:2026-24862', title: 'Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Revocation of the Countervailing Duty Order' };
+  // 12-12: 본문 첫 문단이 붙은 ITC 판정 제목(판정을 못 읽은 저장본) — 'revocation of the countervailing duty order on … India'는 철폐가 아니다
+  const itcBody = { ...cont, id: 'fr:2026-25398', agency: 'International Trade Commission',
+    title: 'Forged Steel Fittings from India and South Korea; Determinations On the basis of the record1 developed in the subject five-year reviews, the United States International Trade Commission (“Commission”) determines, pursuant to the Tariff Act of 1930 (“the Act”), that revocation of the countervailing duty order on forged steel fittings from India and the antidumping duty orders on forged steel fittin' };
   await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
-    schema: 'trade_remedy/v1', generatedAt: at, checks: [], quotas: [], events: [], federalRegister: [cont, review, rev] }) }), opts.env, {});
+    schema: 'trade_remedy/v1', generatedAt: at, checks: [], quotas: [], events: [], federalRegister: [cont, review, rev, itcBody] }) }), opts.env, {});
   const now = new Date('2026-12-07T14:40:00Z');   // 23:40 KST — 게재 전날
   const rt = (await call('radar_today', { hours: 24 }, { ...opts, now })).text;
   const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
   assert.match(sec('B'), /미국 관보\(게재 예정 12-08 · 사전 공개본\) 일몰 재심 끝: Welded Line Pipe from the Republic of Korea and the Republic of Türkiye: Continuation of Antidumping Duty Orders — 한국산 반덤핑 명령 5년 더 유지\(계속\) · 같은 품목 상무부 고시의 출입처: 세아제강/);
   assert.match(sec('A'), /일몰 재심 끝: Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Revocation of the Countervailing Duty Order — 한국산 상계관세 명령 철폐/);
+  assert.doesNotMatch(rt, /Forged Steel Fittings[^\n]*명령 철폐/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now })).json();
   const chk = items.items.find((x) => x.id === 'fr:2026-24861')?.check;
   assert.deepEqual([chk?.who, chk?.terms], ['세아제강', ['반덤핑', '연장']]);

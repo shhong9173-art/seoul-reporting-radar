@@ -1468,6 +1468,24 @@ class DutyRates(unittest.TestCase):
         # 시각을 모르면(now 없음) 예전처럼 한 번만
         self.assertEqual(REAL_PI(lambda url, headers=None, timeout=None: R(body={"results": [old]}), set())[1], None)
 
+    def test_itc_public_inspection_title_stops_before_body_and_curly_quotes_are_read_12_12(self):
+        # 12-12 운영: 「Forged Steel Fittings from India and South Korea; Determinations」 사전 공개본 — AGENCY 줄이 없어 본문 첫 문단까지
+        # 제목이 됐고, 둥근 따옴표라 판정을 못 읽어 radar_today에 '한국산 상계관세 명령 철폐'(A)로 나갔다(실제는 한국산 반덤핑 유지)
+        pi = ("[Investigation Nos. 701-TA-631 and 731-TA-1463-1464 (Review)]\nForged Steel Fittings from India and South Korea; Determinations\n"
+              "On the basis of the record1 developed in the subject five-year reviews, the United States International Trade Commission (\u201cCommission\u201d) determines, "
+              "pursuant to the Tariff Act of 1930 (\u201cthe Act\u201d), that revocation of the countervailing duty order on forged steel fittings from India and the "
+              "antidumping duty orders on forged steel fittings from India and South Korea would be likely to lead to continuation or recurrence of material injury "
+              "to an industry in the United States within a reasonably foreseeable time.\nBackground\nThe Commission instituted these reviews\n")
+        self.assertEqual(w.pi_head(w.text_lines(pi))[0], "Forged Steel Fittings from India and South Korea; Determinations")
+        o = w.itc_outcome(w.text_lines(pi))
+        self.assertEqual((o["phase"], o["korea"]), ("일몰 재심", "긍정"))
+        self.assertTrue(o["quote"].startswith("Commission (\u201cCommission\u201d) determines"))
+        self.assertEqual(w.itc_outcome(pi.replace("\u201c", '"').replace("\u201d", '"'))["korea"], "긍정")
+        # 이미 저장된 긴 제목도 같은 자리에서 자른다
+        self.assertEqual(w.pi_title_trim("Forged Steel Fittings from India and South Korea; Determinations On the basis of the record1 developed"),
+                         "Forged Steel Fittings from India and South Korea; Determinations")
+        self.assertEqual(w.pi_title_trim("Welded Line Pipe: Continuation of Antidumping Duty Orders"), "Welded Line Pipe: Continuation of Antidumping Duty Orders")
+
     def test_public_inspection_documents_come_early_and_are_reread_when_published(self):
         # 탐침 245·246(11-15): current.json의 toc_doc은 줄인 제목이다 — 진짜 제목·사건 번호는 본문 머리에서 읽는다
         pi_text = ("BILLING CODE: 3510-DS-P\nDEPARTMENT OF COMMERCE\nInternational Trade Administration\n[A-580-867]\n"
