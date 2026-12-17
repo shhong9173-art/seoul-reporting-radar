@@ -69,8 +69,11 @@ MEETING_RX = re.compile(r'data-action="(/nlrc/(?:[a-z]+/)?meetingSche/detail\.do
 ATTR_RX = re.compile(r'data-(mtg-id|mtg-sn|mtg-ymd|cmit-cd)="([^"]*)"')
 CASE_NO = r"\d{4}[가-힣]{1,6}\d{1,6}"
 CASE_RX = re.compile(rf"({CASE_NO})\s+(.+?)\s+(\d{{1,2}}:\d{{2}})(?=\s+{CASE_NO}\s|\s+목록|\s*$)")
-HEAD_RX = re.compile(r"관할위원회\s+(?P<cmit>\S+)\s+회의명\s+(?P<name>.+?)\s+회의장소\s+(?P<place>.+?)\s+회의일자\s+(?P<day>\d{4}-\d{2}-\d{2})"
-                     r"\s+회의시간\s+(?P<start>\d{1,2}:\d{2})")
+# 12-17: 경남지노위 회의 상세 2건이 12-16부터 실행마다 '읽기 실패'였다 — 회의장소가 비었거나 회의시간 칸이 다른 꼴이면 머리 규칙이 안 맞아
+# 사건 목록까지 버렸다(가설: 원문 미확인). 회의장소는 비어도, 회의시간은 없어도 읽는다(사건 표의 시각은 사건마다 따로 있다)
+HEAD_RX = re.compile(r"관할위원회\s+(?P<cmit>\S+)\s+회의명\s+(?P<name>.+?)\s+(?:회의장소\s*(?P<place>.*?)\s*)?회의일자\s+(?P<day>\d{4}-\d{2}-\d{2})"
+                     r"(?:\s+회의시간\s+(?P<start>\d{1,2}:\d{2}))?")
+DETAIL_LABELS = ("관할위원회", "회의명", "회의장소", "회의일자", "회의시간", "담당 사건정보", "사건번호")
 # 사건명에서 당사자 뒤에 오는 사건 종류의 첫 낱말
 KIND_START = re.compile(r"\s(?=(?:노동쟁의|부당|차별|교섭|공정대표|조정|중재|단체협약|구제|휴업|해고|징계|직장\s*내|복수노조|이행|해석|"
                         r"쟁의|임금|단위|사실\s*공고)\S*)")
@@ -197,8 +200,14 @@ def parse_detail(page_html):
         return None
     i = t.find("사건번호 사건명 회의시간")
     cases = [{"no": no, "name": name.strip(), "time": tm} for no, name, tm in CASE_RX.findall(t[i:] if i >= 0 else "")]
-    return {"commission": h.group("cmit"), "meeting": h.group("name").strip(), "place": h.group("place").strip()[:80],
+    return {"commission": h.group("cmit"), "meeting": h.group("name").strip(), "place": (h.group("place") or "").strip()[:80],
             "day": h.group("day"), "start": h.group("start"), "cases": cases}
+
+
+def detail_shape(page_html):
+    """못 읽은 회의 상세의 꼴 — 칸 이름이 있는지만(1/0, DETAIL_LABELS 차례). 글·이름은 안 남긴다."""
+    t = text_of(page_html)
+    return "".join("1" if lab in t else "0" for lab in DETAIL_LABELS)
 
 
 # 12-12: 충북지노위 「이행강제금 부과회의(1차)」(LG화학 부당해고 구제신청)가 여느 심판회의처럼 '사건명은 신청 주장'으로만 나왔다.
@@ -306,7 +315,7 @@ def run(now, previous=None, get=None, sleep=time.sleep, rules=None, browser=None
                 try:
                     d = get(detail_url(m), timeout=30)
                     info = parse_detail(d.text) if d.status_code == 200 else None
-                    how = None if info else (f"HTTP {d.status_code}" if d.status_code != 200 else "내용 못 읽음(화면 꼴)")
+                    how = None if info else (f"HTTP {d.status_code}" if d.status_code != 200 else f"내용 못 읽음(칸 {detail_shape(d.text)})")
                 except Exception as e:  # noqa: BLE001
                     info, how = None, type(e).__name__
                 if info:
