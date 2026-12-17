@@ -2901,6 +2901,13 @@ function health(ctx, docs) {
     // 12-01: 0건 연속이 모두 '목록 맨 위 게시일이 조회 시작 앞(3주 안)'으로 설명되고 다른 문제가 없으면 수집 상태에 싣지 않는다 —
     // 목록을 읽었고 새 공고가 없는 것이라 '확인할 곳'이 아니다(radar_health가 부산·창원·광주 법인파산을 ⚠ 확인할 곳으로 셌다)
     if (issues.length && !(onlyQuiet && quietExplained)) (onlyQuiet ? low : lines).push(`- ${w.label}: ${issues.join(' · ')} — 해당 부분 0건은 미확인`);
+    // 12-17: 같은 회의 상세가 여러 실행 연속으로 안 열려(경남지노위 2건 5회) 원천 쪽 오류로 따로 둔 것 — 고장 줄이 아니라 안내 줄로,
+    // 그 회의 사건은 못 읽었으니 미확인이라고 적는다(노동위 kr_labor_watch.py STUCK_RUNS)
+    const stuck = (d.checks ?? []).filter((c) => Number(c.stuck) > 0);
+    if (stuck.length) {
+      const n = stuck.reduce((a, c) => a + Number(c.stuck), 0);
+      info.push(`· ${w.label}: 원천에서 계속 안 열리는 회의 상세 ${n}건(${stuck.slice(0, 3).map((c) => `${c.source} ${c.stuck}`).join(', ')}${stuck.length > 3 ? ` 외 ${stuck.length - 3}곳` : ''}) — 여러 실행 연속 실패라 원천 쪽 오류로 보고 상태에는 안 셈 · 그 회의 사건은 미확인`);
+    }
     // 감시가 남긴 운영 제안(11-08 지자체: 직접 조회 실패가 잦은 시·군 → 기자 컴퓨터 대신 수집 후보)은 실패 줄과 따로
     if (typeof d.healthNote === 'string' && d.healthNote) lines.push(`- ${w.label}: ${d.healthNote.slice(0, 300)}`);
     // 11-17 기자 결정('전부 추천대로'): EDIS 첨부 본문 토큰 만료 7일 전부터 한 줄. 고장이 아니다 — 만료돼도 목록·제목·당사자는 계속 읽는다(11-15 기자: 필요할 때만 갱신)

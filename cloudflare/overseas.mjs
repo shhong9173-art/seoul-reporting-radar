@@ -2934,7 +2934,9 @@ export async function laborSection(ctx, q, days, limit) {
     `원천: 노동위원회 ${checks.length - failed.length - partial.length}/${checks.length}곳 정상 · 이번 실행 첫 화면 회의 ${c.meetings ?? '?'}건 · 오늘 읽은 회의 상세 ${c.details ?? '?'}건(사건 ${c.cases ?? '?'}, 조정 ${c['조정 사건'] ?? '?'})`
       + `${failed.length ? ` · 미확인(0건 아님): ${failed.map((x) => x.source).join(', ')}` : ''}`
       + `${partial.length ? ` · 일부 미확인: ${partial.map((x) => `${short(x)}(${x.error ?? '상세 일부 실패'})`).join(', ')}` : ''}`
-      + `${capped.length ? ` · 첫 화면 5건 상한(뒤 회의 빠졌을 수 있음): ${capped.map(short).join(', ')}` : ''}`];
+      + `${capped.length ? ` · 첫 화면 5건 상한(뒤 회의 빠졌을 수 있음): ${capped.map(short).join(', ')}` : ''}`
+      // 12-17: 여러 실행 연속으로 안 열리는 회의 상세(원천 쪽 오류로 따로 둔 것) — 그 회의 사건은 미확인
+      + `${checks.some((x) => Number(x.stuck) > 0) ? ` · 원천에서 계속 안 열리는 회의 상세(그 회의 사건 미확인): ${checks.filter((x) => Number(x.stuck) > 0).map((x) => `${short(x)} ${x.stuck}건`).join(', ')}` : ''}`];
   const cal = doc.calendar;
   const sname = (x) => short({ source: x });
   out.push(!cal || cal.status === 'unset' ? '달력(기자 컴퓨터 브라우저 수집): 없음 — 첫 화면 칸(오늘 회의, 위원회마다 5건 상한)만 읽음'

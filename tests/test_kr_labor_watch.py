@@ -284,6 +284,36 @@ class Run(unittest.TestCase):
         self.assertIn(5.0, waits)
         self.assertEqual(doc["status"], "complete")
 
+    def test_same_detail_failing_run_after_run_is_set_aside_as_source_error_12_17(self):
+        # 12-16~17 운영: 경남지노위 회의 상세 2건이 5회 연속 안 열려 위원회가 계속 '일부 실패'였다
+        get, _ = site()
+
+        def broken(url, timeout=None):
+            if "2610151732500052964" in url:
+                return R(500, "err")
+            return get(url, timeout=timeout)
+        doc, states = None, []
+        for i in range(w.STUCK_RUNS + 2):
+            doc = w.run(NOW + dt.timedelta(minutes=30 * i), doc, get=broken, sleep=lambda s: None)
+            by = {c["source"]: c for c in doc["checks"]}
+            states.append((by["경북지방노동위원회"]["status"], by["경북지방노동위원회"].get("stuck", 0)))
+        self.assertEqual(states[:w.STUCK_RUNS], [("partial", 0)] * w.STUCK_RUNS)
+        self.assertEqual(states[w.STUCK_RUNS:], [("ok", 1)] * 2)
+        by = {c["source"]: c for c in doc["checks"]}
+        self.assertIn("원천에서 안 열리는 회의 상세 1건", by["경북지방노동위원회"]["stuckNote"])
+        self.assertEqual(doc["status"], "complete")
+        f = doc["detailFails"]["06:2610151732500052964:1"]
+        self.assertEqual((f["n"], f["how"], f["commission"]), (w.STUCK_RUNS + 2, "HTTP 500", "경북지방노동위원회"))
+        # 다시 열리면 읽고 실패 기록을 지운다
+        doc = w.run(NOW + dt.timedelta(hours=4), doc, get=get, sleep=lambda s: None)
+        self.assertNotIn("06:2610151732500052964:1", doc["detailFails"])
+        self.assertIn("2026조정88", {e["caseNo"] for e in doc["events"]})
+        # 지난 회의의 실패 기록은 이틀 뒤 잊는다
+        doc2 = w.run(NOW, None, get=broken, sleep=lambda s: None)
+        self.assertIn("06:2610151732500052964:1", doc2["detailFails"])
+        doc3 = w.run(NOW + dt.timedelta(days=2), doc2, get=get, sleep=lambda s: None)
+        self.assertEqual(doc3["detailFails"], {})
+
     def test_widget_read_is_retried_once_after_timeout(self):
         # 11-06~11-20: 실행 절반가량에서 위원회 1~2곳 첫 화면 ReadTimeout — 매번 다른 곳(일시 지연)
         get, calls = site()
