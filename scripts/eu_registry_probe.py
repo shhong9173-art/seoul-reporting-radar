@@ -537,7 +537,21 @@ def html_shape(html):
     pages = sorted({int(x) for x in re.findall(r"[?&]page=(\d{1,3})", html)})
     top = " ".join(f"{k}:{v}" for k, v in classes.most_common(14))
     return (f"태그 {dict(sorted(tags.items()))} · PDF 고리 {pdf} · 쪽 번호 {pages[:12]} · class 상위 {top}"
-            f" · 첫 결과 뼈대 {skeleton(html)}")[:2400]
+            f" · 첫 결과 뼈대 {skeleton(html)} · 첫 h5 둘레 뼈대 {skeleton_around(html)}")[:4000]
+
+
+def skeleton_around(html, marker="<h5", before=500, after=2200, limit=90):
+    """첫 marker 앞 before자·뒤 after자 안의 태그·class 차례(글자 없음) — 결과 목록 한 줄의 꼴을 본다."""
+    i = html.lower().find(marker)
+    if i < 0:
+        return "-"
+    out = []
+    for t in re.finditer(r"<(/?)([a-zA-Z][\w-]*)\b([^>]*)>", html[max(0, i - before): i + after]):
+        cls = re.search(r'class=["\']([^"\']{1,120})["\']', t.group(3))
+        out.append(f"<{t.group(1)}{t.group(2).lower()}{'.' + '.'.join(cls.group(1).split()[:3]) if cls and not t.group(1) else ''}>")
+        if len(out) >= limit:
+            break
+    return "".join(out)
 
 
 def skeleton(html, limit=60):
