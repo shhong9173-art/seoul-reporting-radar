@@ -1164,27 +1164,11 @@ def publisher_refusal_rows(root: Path, now: datetime):
 
 
 def kipris_groups_note(ledger, now):
-    """12-18: 묶음별 장부(특허 700·상표 180)와, 특허를 이 달 지금까지 속도로 쓰면 언제 한도에 닿는지(그 뒤 달 끝까지 특허 공개 수집이 멈춘다).
-    12-16까지 특허 468/700(하루 ~29회) — 이 속도면 12-24쯤 한도. 상표는 월요일에만 몰려 쓰여 하루 속도로 내다보지 않는다."""
-    import calendar
+    """12-18: 묶음별 장부(특허 700·상표 180). 특허 공개 수집(patent_hunt)은 이달 남은 몫이 모자라면 요일을 걸러 쉬고 다음 실행이 직전
+    결과 날짜부터 이어 읽는다(12-17 08:30 '오늘(화·목)은 쉼') — 그래서 하루 속도로 '한도 닿는 날'을 내다보지 않는다(12-18 #2006에서 뺌)."""
     used, lim = ledger.get("groupUsed") or {}, ledger.get("groupLimits") or {}
     parts = [f"{ko} {used.get(g)}/{lim.get(g)}" for g, ko in (("patent", "특허"), ("trademark", "상표")) if used.get(g) is not None and lim.get(g)]
-    if not parts:
-        return ""
-    tail = ""
-    try:
-        y, m = (int(x) for x in str(ledger.get("month") or "").split("-"))
-        local = now.astimezone(KST) if now.tzinfo else now
-        p_used, p_lim = int(used.get("patent") or 0), int(lim.get("patent") or 0)
-        if (local.year, local.month) == (y, m) and p_used and p_lim and p_used < p_lim:
-            days_left = (p_lim - p_used) / (p_used / local.day)
-            if local.day + days_left < calendar.monthrange(y, m)[1]:
-                tail = f" — 지금 속도면 특허 {(local + timedelta(days=int(days_left))).strftime('%m-%d')}쯤 한도(그 뒤 달 끝까지 특허 공개 수집 멈춤, 다음 달 1일 초기화)"
-        elif (local.year, local.month) == (y, m) and p_lim and p_used >= p_lim:
-            tail = " — 특허 한도 닿음(다음 달 1일까지 특허 공개 수집 멈춤)"
-    except (ValueError, ZeroDivisionError):
-        pass
-    return " · 묶음별 " + " · ".join(parts) + tail
+    return (" · 묶음별 " + " · ".join(parts)) if parts else ""
 
 
 def publisher_robots_rows(root: Path, now: datetime):
