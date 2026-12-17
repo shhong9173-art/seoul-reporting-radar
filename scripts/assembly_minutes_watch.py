@@ -130,14 +130,31 @@ def call(get, key, code, **params):
     return [x for x in rows if isinstance(x, dict)], int(total or 0), None
 
 
+# 12-13: 목록 조회가 원천 서버 연결 끊김(ConnectionError·시간 초과)이면 그날 목록을 통째로 놓치고 감시가 '일부 실패'가 됐다 —
+# LIST_RETRY_WAIT초 쉬고 한 번 더 묻는다. 서버가 아예 죽은 날 오래 붙잡지 않게 실행당 LIST_RETRIES번까지.
+LIST_RETRY_WAIT = 10
+LIST_RETRIES = 2
+TRANSIENT = ("ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout", "ChunkedEncodingError", "RemoteDisconnected")
+
+
 def meetings(get, key, now, sleep=time.sleep):
     """지켜보는 위원회의 회의록 [{pid, kind, committee, meeting, date, agenda, url}], 오류 목록."""
     out, errors = {}, []
+    retries = [LIST_RETRIES]
+
+    def ask(*a, **kw):
+        rows, total, err = call(get, key, *a, **kw)
+        if err in TRANSIENT and retries[0] > 0:
+            retries[0] -= 1
+            sleep(LIST_RETRY_WAIT)
+            rows, total, err = call(get, key, *a, **kw)
+        return rows, total, err
+
     for back in range(LOOKBACK_DAYS):
         day = (now.date() - dt.timedelta(days=back)).isoformat()
         page = 1
         while True:
-            rows, total, err = call(get, key, COMMITTEE, DAE_NUM=DAE, CONF_DATE=day, pIndex=page)
+            rows, total, err = ask(COMMITTEE, DAE_NUM=DAE, CONF_DATE=day, pIndex=page)
             sleep(PAUSE)
             if err:
                 errors.append(f"{day[5:]}:{err}")
@@ -154,7 +171,7 @@ def meetings(get, key, now, sleep=time.sleep):
             if page * 100 >= total or not rows:
                 break
             page += 1
-    rows, _total, err = call(get, key, AUDIT, ERACO=ERACO)
+    rows, _total, err = ask(AUDIT, ERACO=ERACO)
     if err:
         errors.append(f"국정감사:{err}")
     since = (now.date() - dt.timedelta(days=AUDIT_DAYS)).isoformat()
