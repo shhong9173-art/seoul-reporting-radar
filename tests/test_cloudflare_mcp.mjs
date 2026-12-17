@@ -2532,6 +2532,24 @@ test('converging signals: same beat company and same city from two or more watch
   assert.deepEqual(dg.map((x) => [x.place, x.items.map((y) => y.id).sort()]), [['창원', ['d1', 'd3']]]);   // 화성 허가는 창원 묶음에 없음(화성은 감시 한 곳뿐)
 });
 
+test('kr insolvency: the same verification sentence is written once under the list, not under every notice (12-13)', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const ev = (id, company) => ({ id, source: '대법원 회생·파산 공고', kind: '회생 개시', stage: 'start', title: '회생절차 개시결정 공고', company,
+    court: '서울회생법원', caseNo: '2026회합 1', posted: '2026-10-25', tier: 'B', match: 'core', watch: null,
+    industry: { match: 'core', label: '자동차 부품', code: '30399', product: '사출', employees: 60, address: '경기도 화성시', factories: 1 },
+    url: 'https://ecfs.scourt.go.kr/sgvo/websquare/websquare.html?x', listUrl: 'https://www.scourt.go.kr/portal/notice/insolvency/insolvency.jsp',
+    firstSeen: '2026-10-25T17:20:00+09:00', baseline: false, isNew: true });
+  const doc = { schema: 'kr_insolvency/v1', generatedAt: '2026-10-25T17:20:00+09:00', status: 'complete', watchlistSize: 0, rules: [],
+    checks: [{ source: '서울회생법원 법인회생', status: 'ok', returned: 3 }], events: [ev('ins:a', '주식회사 가나'), ev('ins:b', '주식회사 다라'), ev('ins:c', '주식회사 마바')] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-insolvency', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('kr_official', { section: 'insolvency' }, opts)).text;
+  assert.equal(t.match(/법원 공고\(절차 단계\)/g)?.length, 1);
+  assert.match(t, /주식회사 마바[\s\S]*검증 상태\(모든 공고 공통\): 법원 공고\(절차 단계\)/);
+  const one = (await call('kr_official', { section: 'insolvency', limit: 1 }, opts)).text;
+  assert.match(one, /… 남은 2건\n   검증 상태\(모든 공고 공통\)/);
+});
+
 test('converging signals: background (workforce project, recent permit, stopped stack) joins a fresh item but never forms a group alone', () => {
   const now = Date.parse('2026-10-30T03:00:00Z');
   const docs = {
