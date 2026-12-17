@@ -673,6 +673,13 @@ def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, cloc
             "baselineSince": (previous or {}).get("baselineSince") or (stamp if status != "unset" else None)}
 
 
+def usable_factories(official):
+    """kr-official 저장본의 공장 목록 → 이 감시가 볼 공장. 12-17: 공장등록 질의가 실패한 회사의 공장은 kr-official이 지난 기록을
+    stale=True로 남긴다(공장이 없어진 게 아니라 이번에 다시 못 확인한 것). 전에는 그 공장을 빼서 12-17 실행에서 공장 311→194곳,
+    그 공장들의 허가 593건이 '공장 목록에서 빠짐(숨김)'이 됐다 — 목록에서 실제로 빠진 공장은 kr-official이 목록에서 지운다."""
+    return [f for f in (official or {}).get("factories") or [] if f.get("id") and f.get("rnAdres")]
+
+
 def main():
     import private_store
     now = dt.datetime.now(KST)
@@ -681,7 +688,7 @@ def main():
         print("::warning title=kr-building::MCP_ACCESS_TOKEN 미설정 — 공장 목록을 읽을 수 없어 실행하지 않음")
         return
     official = private_store.get("kr-official", token) or {}
-    factories = [f for f in official.get("factories") or [] if f.get("id") and f.get("rnAdres") and not f.get("stale")]
+    factories = usable_factories(official)
     previous = None
     try:
         previous = private_store.get("kr-building", token)
