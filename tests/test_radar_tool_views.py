@@ -508,6 +508,18 @@ class Views(unittest.TestCase):
         self.assertNotIn("해외 매체 RSS broken", rows)
         self.assertEqual(health["problemCount"], sum(1 for x in health["items"] if x["problem"]))
 
+    def test_health_says_robots_unknown_instead_of_stale_retry_time_12_17(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        write(tmp.name, "digests/global_news_feed_health_latest.json", {"publisherFeedBackoff": {
+            "offshoreWIND.biz": {"failures": 26, "since": "2026-11-25T17:30:55+09:00", "errorType": "HTTPError", "until": "2026-12-18T05:11:49+09:00",
+                                 "robotsUnknown": 429, "robotsCheckedAt": "2026-12-18T06:00:00+09:00"}}})
+        r = next(x for x in v.build_health(Path(tmp.name), NOW)["items"] if x["source"] == "해외 매체 RSS offshoreWIND.biz")
+        self.assertEqual(r["status"], "robots_unknown")
+        self.assertIn("robots.txt를 못 읽어(HTTP 429) 피드를 부르지 않음", r["note"])
+        self.assertNotIn("다음 재시도", r["note"])
+
     def test_health_lists_robots_blocked_publishers_as_info_12_17(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

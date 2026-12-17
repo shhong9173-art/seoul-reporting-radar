@@ -185,6 +185,7 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertEqual((unk["status"], unk["errorType"]), ("transport_or_xml_error", "RobotsUnknown"))
         self.assertFalse(any(c["category"] == "Electrek" for c in gc.GLOBAL_FEED_CHECKS))    # 막힘은 실패로 세지 않는다
         self.assertEqual(b["offshoreWIND.biz"]["failures"], 26)                         # 쉬는 표는 그대로(피드를 안 불렀다)
+        self.assertEqual(b["offshoreWIND.biz"]["robotsUnknown"], 429)                    # robots.txt를 못 읽어 안 읽는 중
         # 하루 안에는 robots.txt를 다시 읽지 않는다(미확인은 6시간)
         robots_calls.clear()
         rb2 = gc.PublisherRobots(rb.memo, now + timedelta(hours=5), fetch=fetch)

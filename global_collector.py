@@ -446,8 +446,9 @@ def fetch_publishers(feeds, backoff, now, parse=None, robots=None):
             if verdict is None:
                 GLOBAL_FEED_CHECKS.append({"category": name[:40], "globalFeed": True, "status": "transport_or_xml_error", "recentRows": 0,
                                            "errorType": "RobotsUnknown", "durationMs": 0})
-                if b:
-                    out[name] = b
+                # 쉬는 표는 그대로 두되(피드를 안 불렀다) robots.txt를 못 읽어 안 읽는 중임을 적는다 — 지난 '다음 재시도' 시각이 그대로 보이지 않게
+                m = (getattr(robots, "memo", None) or {}).get(name) or {}
+                out[name] = {**(b or {}), "robotsUnknown": m.get("code") or m.get("rule") or True, "robotsCheckedAt": m.get("checkedAt")}
                 continue
         if b and str(b.get("until") or "") > stamp:
             GLOBAL_FEED_CHECKS.append({"category": name[:40], "globalFeed": True, "status": "transport_or_xml_error", "recentRows": 0,

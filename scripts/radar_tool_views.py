@@ -1152,10 +1152,13 @@ def publisher_refusal_rows(root: Path, now: datetime):
         if n < PUBLISHER_REFUSAL_MIN:
             continue
         since, until = str(b.get("since") or ""), str(b.get("until") or "")
-        rows.append({"source": f"해외 매체 RSS {name}", "file": rel, "status": "refused_backoff",
+        # 12-17: robots.txt를 못 읽어(429 등) 피드를 부르지 않는 중이면 그렇게 적는다(지난 '다음 재시도' 시각을 그대로 보이지 않게)
+        robots = b.get("robotsUnknown")
+        rows.append({"source": f"해외 매체 RSS {name}", "file": rel, "status": "robots_unknown" if robots else "refused_backoff",
                      "generatedAt": None, "ageHours": None, "expectedMaxAgeHours": None, "problem": True,
                      "note": f"{n}회 연속 실패({b.get('errorType') or '오류'})" + (f", {since[:16].replace('T', ' ')}부터" if since else "")
-                             + (f" · 다음 재시도 {until[:16].replace('T', ' ')}" if until else "")
+                             + (f" · robots.txt를 못 읽어({'HTTP ' + str(robots) if isinstance(robots, int) else robots if isinstance(robots, str) else '응답 없음'}) 피드를 부르지 않음 — 6시간마다 robots.txt 다시 확인"
+                                if robots else (f" · 다음 재시도 {until[:16].replace('T', ' ')}" if until else ""))
                              + " — 이 매체의 새 기사 0건은 미확인"})
     return rows
 
