@@ -638,6 +638,27 @@ class HungaryTest(unittest.TestCase):
         self.assertEqual(ev["detectedAt"], "2026-12-07T07:00:00+09:00")          # 처음 본 때는 그대로
         self.assertEqual(doc["checks"][2]["rekinded"], 1)
 
+    def test_category_repeat_folded_12_12(self):
+        # 12-07 운영: 분류 칸이 'Hirdetmény - környezetvédelmi, Hirdetmény - környezetvédelmi, természetvédelmi, …'로 앞말을 되풀이했다
+        self.assertEqual(w.hu_category("Hirdetmény - környezetvédelmi, Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási"),
+                         "Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási")
+        self.assertEqual(w.hu_category("Hirdetmény - környezetvédelmi, Jelentések"), "Hirdetmény - környezetvédelmi, Jelentések")
+        self.assertEqual(w.hu_category("Hirdetmény - tűzvédelmi, Hirdetmény - tűzvédelmi"), "Hirdetmény - tűzvédelmi")
+        self.assertEqual(w.hu_category(None), "")
+        line = w.hu_line(w.hu_cards(hu_page(self.AIR))[0])
+        self.assertIn("분류 Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási", line)
+        self.assertEqual(line.count("Hirdetmény - környezetvédelmi"), 1)
+        # 저장된 옛 공고의 분류 칸도 다음 실행에서 접힌다(레이더 화면은 저장 칸을 그대로 보인다)
+        raw = "Hirdetmény - környezetvédelmi, Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási"
+        get, _ = fake(PAGE, hu={0: hu_page(self.AIR)})
+        prev = {"baselineAt": "2026-11-01T06:50:00+09:00", "seen": [], "probe": {"status": "ok"}, "huBaselineAt": "2026-12-07T07:00:00+09:00",
+                "notices": [{"id": "huk:207590", "media": "207590", "title": "x", "posted": "2026-11-30", "country": "헝가리", "company": "한국타이어",
+                             "kindKo": "환경 허가 절차 시작(대기 배출·통합 환경 허가 등)", "tier": "A", "category": raw,
+                             "firstSeen": "2026-12-07T07:00:00+09:00"}], "events": []}
+        doc = w.run(NOW, prev, get=get, sleep=lambda s: None, pdf=pdf_of)
+        n = {x["id"]: x for x in doc["notices"]}["huk:207590"]
+        self.assertEqual(n["category"], "Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási")
+
     def test_cards_and_kinds(self):
         cards = w.hu_cards(hu_page(self.AIR, HU_FIRE_OLD))
         self.assertEqual([c["id"] for c in cards], ["huk:207590", "huk:133987"])
@@ -655,6 +676,17 @@ class HungaryTest(unittest.TestCase):
         self.assertEqual(w.hu_kind({"title": "FE/KTF/11783-4/2026. iktsz., Hankook Tire Magyarország Kft., Rácalmás, Hankook tér 1. 053/9 hrsz-ú ing-on FE/KTF/11202-14/2025. "
                                              "iktsz. egységes környezethasználati engedély alá tartozó tevékenység 2026.11.25-i helyszíni ellenőrzéséről készült jelentés.",
                                     "summary": None, "category": "Hirdetmény - környezetvédelmi, Jelentések"}), ("환경 현장 점검 보고(당국 점검)", "B"))
+
+    def test_nature_permit_is_not_emission_start_12_13(self):
+        # 12-13: 2024-07-02 공장 안 제비 둥지 제거 허가가 '환경 허가 절차 시작(대기 배출…)' A로 떴다
+        nest = {"title": "FE/KTF/10466-2/2024. iktsz., a Hankook Tire Magyarország Gyártó és Kereskedelmi Kft. kérelmére a Rácalmás, Hankook tér 1. szám alatti gyárban lévő "
+                         "fecskefészkek eltávolításának engedélyezése tárgyában tájékoztatás.", "summary": None,
+                "category": "Hirdetmény - környezetvédelmi, Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási"}
+        self.assertEqual(w.hu_kind(nest), ("자연 보호 허가(둥지 제거·벌목 등 — 공장 증설·배출과 별개)", "C"))
+        # 분류 칸에만 'természetvédelmi'가 있는 대기 배출 공고는 그대로
+        air = {"title": "FE/KTF/7638/2026. ügysz., a Hankook Tire Magyarország Gyártó Kft. kérelmére a Rácalmás, Hankook tér 1., 053/9 hrsz-ú tph-en tervezett helyhez kötött "
+                        "légszennyező pontforrások levegőtisztaság-védelmi létesítési engedélye / tájékoztatás.", "summary": None, "category": nest["category"]}
+        self.assertEqual(w.hu_kind(air), ("환경 허가 절차 시작(대기 배출·통합 환경 허가 등)", "A"))
 
     def test_run_baseline_new_and_paging(self):
         get, calls = fake(PAGE, hu={0: hu_page(self.AIR, HU_FIRE_OLD, more=True), 1: hu_page(self.TBR, self.BROCHURE, self.OTHER)})
@@ -689,6 +721,20 @@ class HungaryTest(unittest.TestCase):
         doc3 = w.run(NOW + dt.timedelta(days=2), doc2, get=get, sleep=lambda s: None, pdf=pdf_of)
         self.assertTrue(next(x for x in doc3["notices"] if x["id"] == "huk:120000")["stale"])
         self.assertNotIn("huk:120000", [e["id"] for e in doc3["events"]])
+
+    def test_expansion_screening_is_a_12_13(self):
+        # 2024-07-25 문서고 67065: 공장 4단계 증설 사전 검토가 '환경 공고' B였다
+        x = {"title": "FE/KTF/10990/2024. Hankook Tire Magyarország Kft. rácalmási gumiabroncsgyár bővítése IV. ütem előzetes vizsgálati eljárás",
+             "summary": "FE/KTF/10990/2024. Hankook Tire Magyarország Kft. rácalmási gumiabroncsgyár bővítése IV. ütem előzetes vizsgálati eljárás a dokumentáció",
+             "category": "Hirdetmény - környezetvédelmi, Tájékoztatók"}
+        self.assertEqual(w.hu_kind(x), ("공장 증설 환경영향 사전 검토(선별) — 증설 계획 공개", "A"))
+        # 노동자 숙소 증설 선별은 B
+        y = {"title": "FE/KTF/10814-4/2024. iktsz., a Hankook Tire Magyarország Kft. Dunaújváros, Neumann János u. 3. szám alatti, 3324/21 hrsz.-ú munkásszállója III. ütemű bővítésének előzetes vizsgálata tárgyában indult közigazgatási hatósági eljárásban tájékoztatás.",
+             "summary": None, "category": "Hirdetmény - környezetvédelmi"}
+        self.assertEqual(w.hu_kind(y), ("노동자 숙소 증설 환경영향 사전 검토(선별)", "B"))
+        # 증설 낱말 없는 사전 검토는 그대로
+        z = {"title": "Hankook Tire Magyarország Kft. előzetes vizsgálat dokumentáció", "summary": "", "category": "Hirdetmény - környezetvédelmi"}
+        self.assertEqual(w.hu_kind(z), ("환경 공고", "B"))
 
     def test_failure_keeps_previous(self):
         prev = {**self.PREV, "huBaselineAt": "2026-12-01T07:00:00+09:00", "notices": [{"id": "huk:1", "company": "한국타이어", "country": "헝가리"}],

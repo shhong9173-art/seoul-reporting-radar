@@ -319,6 +319,10 @@ class HistoricalExclusiveIndexTests(unittest.TestCase):
         self.assertEqual(tracked_industry_companies("[단독] T1 떠난 '도란' 최현준, 차기 행선지는 디플러스 기아 유력"),[])
         self.assertEqual(tracked_industry_companies("[단독] [2027대입] 대기업 계약학과 2026정시 입결.. 고대 스마트모빌리티(현대차)/한대 반도체(닉스)"),[])
         self.assertEqual(tracked_industry_companies("[단독] 기아, 美 조지아 공장 증설"),["기아"])
+        # 12-12 dandok_monitor: 자사고 경쟁률 속 학교 이름·서점 영풍문고는 출입처가 아니다
+        self.assertEqual(tracked_industry_companies("[단독] [2027광역자사고 경쟁률] 인천포스코 1.27대1 ‘하락’.. 글로벌미래인재 1.91대1"),[])
+        self.assertEqual(tracked_industry_companies("[단독] 영풍문고, 대형서점 '유통 관행' 여전…새 책에 RFID 스티커 붙여"),[])
+        self.assertEqual(tracked_industry_companies("[단독] 영풍, 석포제련소 조업정지 처분 취소 소송"),["영풍"])
         # 12-06 운영: 머니투데이 「[단독] SK이노, 연말 격려금 200% 쏜다…정유사 중 첫 임금교섭 타결」이 색인에 없었다(줄임 이름)
         self.assertEqual(tracked_industry_companies("[단독] SK이노, 연말 격려금 200% 쏜다…정유사 중 첫 임금교섭 타결"),["SK이노"])
         self.assertIn("롯데케미칼",tracked_industry_companies("[단독]SK이노·롯데케미칼 외부 해킹 피해…임직원 정보 유출"))

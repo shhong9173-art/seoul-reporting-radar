@@ -2,17 +2,38 @@
 // and domestic official sources (factory registry, gazette legislative notices).
 // Data arrives through the bearer ingest; tools read it only on the private connector path.
 import { ageNote, readFeed, weekdayHours } from './screen.mjs';
+import { dmyIso } from './ahead.mjs';
 import { runFailNote } from './gh_runs.mjs';
+
+// 12-12: 저장본을 받아 줄을 돌려주는 구역은 부른 쪽에서 결과 뒤 GitHub 실행 실패 줄을 머리 바로 아래에 넣는다
+async function feedSection(ctx, feed, file, build) {
+  const doc = await readFeed(ctx, feed);
+  const lines = build(doc);
+  if (!doc || doc.broken || !lines.length) return lines;
+  const note = await runFailNote(ctx, file, doc.generatedAt);
+  if (note) lines.splice(1, 0, note);
+  return lines;
+}
 import { storeOp } from './store.mjs';
 import { kstMD, maintenanceMemo } from './stack_memo.mjs';
 import { clampInt, hasQuery, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { lastBrowserSlot } from './local_browser.mjs';
 import { AHEAD_NOTE, aheadLine, euMergerPhase1, euProceedingLines, foreignAhead } from './ahead.mjs';
-import { foreignGloss } from './gloss.mjs';
+import { foreignGloss, lineText } from './gloss.mjs';
 import { alertBeforeArticle, companiesIn, loadLedger } from './handled.mjs';
 
 const missing = (what, when) => textResult(`${what} 결과가 아직 없음 — GitHub Secrets의 MCP_ACCESS_TOKEN 설정과 다음 정기 실행(${when})을 확인. 0건이 아니라 미확인.`, true);
 const matches = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
+// 12-12: USTR 의견서 대목은 수집기가 한국 낱말 앞 380자·뒤 520자를 잘라 둔다 — 화면은 앞 360자(radar_today 300자)만 보여 줘
+// 정작 한국 낱말이 잘려 나갔다(C2T2·Silverado·송유관 협회 대목에 Korea가 안 보임). 한국 낱말 120자 앞부터 보여 준다.
+const KOREA_WORD = /(?<![Nn]orth )\bKorea(?:n|ns|'s|’s)?\b|\bKORUS\b|\bROK\b/;
+export function koreaLead(excerpt, before = 120) {
+  const t = String(excerpt ?? '');
+  const i = t.search(KOREA_WORD);
+  if (i <= before) return t;
+  const cut = t.indexOf(' ', i - before);
+  return `…${t.slice(cut >= 0 && cut < i ? cut + 1 : i - before)}`;
+}
 
 export async function usComments(ctx, args) {
   const doc = await readFeed(ctx, 'us-comments');
@@ -64,9 +85,14 @@ export function ldaTotals(doc, q = '') {
     const diff = before ? ` · ${Number(y) - 1}년 같은 분기 ${usd(before)}(${v.total >= before ? '+' : ''}${(((v.total - before) / before) * 100).toFixed(0)}%)` : before === 0 ? ` · ${Number(y) - 1}년 같은 분기 신고 금액 0` : ` · ${Number(y) - 1}년 같은 분기 신고 없음(또는 미집계)`;
     // 5천 달러 미만 신고(금액 칸 비움)만 있는 분기는 '$0'이 아니라 '$5,000 미만'(12-07 HD현대일렉트릭 Q2·Q3)
     const qv = (k) => (v.quarters[k] === 0 && v.under?.[k] ? '$5,000 미만' : `${usd(v.quarters[k])}${v.under?.[k] ? ` + 5천 달러 미만 ${v.under[k]}건` : ''}`);
-    out.push(`- ${co} ${y}년 ${qs.join('·')} ${usd(v.total)}(${qs.map((k) => `${k} ${qv(k)}`).join(' · ')})${diff} · 신고 ${v.filings}건 · 고객 ${(v.clients ?? []).slice(0, 3).join(', ')}`);
+    // 12-12: 다른 회사와 한 고객 칸으로 맡긴 신고(율촌 → LG에너지솔루션·한화솔루션) — 나눌 수 없어 합계에 넣고 몫을 밝힌다
+    const joint = Object.values(v.joint ?? {}).reduce((s, n) => s + n, 0);
+    const jointNote = joint ? ` · 이 중 ${usd(joint)}는 다른 회사와 함께 맡긴 신고(회사별로 못 나눔)` : '';
+    out.push(`- ${co} ${y}년 ${qs.join('·')} ${usd(v.total)}(${qs.map((k) => `${k} ${qv(k)}`).join(' · ')})${jointNote}${diff} · 신고 ${v.filings}건 · 고객 ${(v.clients ?? []).slice(0, 3).join(', ')}`);
   }
   out.push('   읽는 법: 신고 금액은 구간값(1만 달러 단위 반올림 등)이고 4분기 보고는 다음 해 1월 20일 마감 — 연간 비교는 그 뒤. 계열사(현대로템 등)는 뺐다');
+  // 12-13 운영: 머리줄 10곳인데 8곳만 나오고 나머지 2곳은 말없이 빠졌다
+  if (rows.length > 8) out.push(`   … 남은 ${rows.length - 8}곳(company 낱말로 좁히기)`);
   return out;
 }
 
@@ -95,6 +121,29 @@ export function ldaSection(doc, q = '', onlyNew = false, limit = 10, ctx = null)
   return out;
 }
 
+// 12-12: 같은 날 301조 결정 고시 7건이 「…Investigation of Acts, Policies, an」까지 똑같이 잘려 어느 나라 건인지 안 보이던 것 —
+// 다른 고시와 앞부분이 길게 같으면 그 같은 부분을 줄이고 다른 뒷부분을 보인다.
+export function noticeTitle(title, titles = [], max = 130) {
+  const t = String(title ?? '').replace(/\s+/g, ' ').trim();
+  let common = 0;
+  for (const o of titles) {
+    const u = String(o ?? '').replace(/\s+/g, ' ').trim();
+    if (u === t) continue;
+    let i = 0;
+    while (i < t.length && t[i] === u[i]) i += 1;
+    common = Math.max(common, i);
+  }
+  if (t.length <= max || common < 60) return t.length > max ? `${t.slice(0, max)}…` : t;
+  // keep the opening words and the words just before the split (e.g. 'Section 301 Investigation … Practices of'), drop the middle
+  const cut = t.lastIndexOf(' ', common) > 40 ? t.lastIndexOf(' ', common) + 1 : common;
+  const head = t.slice(0, t.indexOf(' ', 25) > 0 ? t.indexOf(' ', 25) : 25);
+  const lead = t.indexOf(' ', Math.max(head.length, cut - 70));
+  const bridge = lead > 0 && lead < cut ? t.slice(lead + 1, cut) : '';
+  const rest = t.slice(cut);
+  const room = max + 40 - head.length - bridge.length;
+  return `${head} … ${bridge}${rest.length > room ? `${rest.slice(0, room)}…` : rest}`;
+}
+
 // USTR 의견서 속 한국·출입 업종(ustr-comments feed, 11-15 기자 "선배가 USTR에서도 단독 나온다는데"): 다른 단체·기업이 USTR에 낸 의견서의
 // 첨부 본문에서 한국 + 출입 업종(자동차·철강·화학·전력기기) 대목. 위 목록(출입처가 직접 낸 의견서)이 일부러 빼던 쪽이다.
 async function ustrSection(ctx, q, onlyNew, limit) {
@@ -105,7 +154,8 @@ async function ustrSection(ctx, q, onlyNew, limit) {
   const s = doc.summary ?? {};
   const rows = (doc.items ?? []).filter((x) => matches(q, x.submitter, x.docketTitle, x.docketId, ...(x.companies ?? []), ...(x.sectors ?? []), ...(x.excerpts ?? [])) && (!onlyNew || !x.baseline))
     .sort((a, b) => Number(Boolean(a.baseline)) - Number(Boolean(b.baseline)) || String(b.postedDate).localeCompare(String(a.postedDate))
-      || (b.companies ?? []).length - (a.companies ?? []).length || (b.passages ?? 0) - (a.passages ?? 0));
+      || (b.companies ?? []).length - (a.companies ?? []).length || (b.passages ?? 0) - (a.passages ?? 0))
+    .map((x) => ({ ...x, excerpts: (x.excerpts ?? []).map((e) => koreaLead(e)) }));
   const fresh = rows.filter((x) => !x.baseline).length;
   const bad = (doc.checks ?? []).filter((c) => c.status === 'failed');
   const gaps = [s.waiting ? `본문 대기 ${s.waiting}건(다음 실행)` : '', s.scan ? `스캔본이라 글자를 못 뽑은 것 ${s.scan}건` : '', s.failed ? `읽기 실패 ${s.failed}건` : '',
@@ -118,7 +168,7 @@ async function ustrSection(ctx, q, onlyNew, limit) {
   for (const x of rows.slice(0, limit)) {
     out.push(`- ${x.baseline ? '' : '[신규] '}B · 게시 ${x.postedDate} · ${x.submitter} · ${(x.sectors ?? []).join('·') || '업종 낱말 없음'}${(x.companies ?? []).length ? ` · 본문에 ${x.companies.join('·')}` : ''}${x.baseline ? ' · 감시 시작 전 게시' : ''}`);
     out.push(`   도켓: ${x.docketTitle ? `「${String(x.docketTitle).replace(/\s+/g, ' ').slice(0, 120)}」` : '제목 미조회'}(${x.docketId ?? '?'}) · 한국 ${x.korea ?? '?'}곳 · 출입 업종 대목 ${x.passages ?? '?'}곳 · ${x.pages ?? '?'}쪽`);
-    for (const e of (x.excerpts ?? []).slice(0, q ? 3 : 1)) out.push(`   대목: «${String(e).slice(0, q ? 620 : 360)}»`);
+    for (const e of (x.excerpts ?? []).slice(0, q ? 3 : 1)) out.push(`   대목: «${String(e).replace(/[\ufb00-\ufb06]/g, (l) => l.normalize('NFKC')).slice(0, q ? 620 : 360)}»`);   // 앞서 저장된 대목의 합자(ﬁ·ﬂ)도 글자로
     out.push(`   원문: ${x.url} · id ${x.id}`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(company에 제출자·업종·회사 낱말로 좁히기)`);
@@ -127,9 +177,12 @@ async function ustrSection(ctx, q, onlyNew, limit) {
   const notices = (doc.notices ?? []).filter((n) => matches(q, n.title, n.docket));
   if (notices.length) {
     out.push(`[USTR 관보 고시 · 최근 ${doc.lookbackDays ?? 45}일] ${notices.length}건 — 의견 마감이 지나면 의견서가 한꺼번에 공개된다`);
-    for (const n of notices.slice(0, q ? 20 : 8)) {
-      out.push(`- ${n.date} · ${String(n.title).slice(0, 130)}${n.docket ? ` · ${n.docket}` : ''}${n.closes ? ` · 의견 마감 ${n.closes}` : ''}${n.korea ? ' · 한국 언급' : ''}${(n.sectors ?? []).length ? ` · ${n.sectors.join('·')}` : ''}\n   ${n.url ?? ''}`);
+    const shown = notices.slice(0, q ? 20 : 8);
+    for (const n of shown) {
+      out.push(`- ${n.date} · ${noticeTitle(n.title, shown.map((o) => o.title))}${n.docket ? ` · ${n.docket}` : ''}${n.closes ? ` · 의견 마감 ${n.closes}` : ''}${n.korea ? ' · 한국 언급' : ''}${(n.sectors ?? []).length ? ` · ${n.sectors.join('·')}` : ''}\n   ${n.url ?? ''}`);
     }
+    // 12-13: 22건 중 8건만 보이고 나머지가 있다는 말이 없었다
+    if (notices.length > (q ? 20 : 8)) out.push(`… 남은 고시 ${notices.length - (q ? 20 : 8)}건(company에 도켓 번호·제목 낱말로 좁히기)`);
   }
   out.push('   검증 상태: 공개 의견서 첨부 본문(자동 발췌). 낸 쪽의 주장이고 수치는 그쪽 계산이다 — 원문 PDF의 쪽·문단, 한국 통계(customs_trade), 정부·회사 입장을 확인. news_check로 보도 대조');
   return out;
@@ -141,6 +194,9 @@ const CAT_KO = { timing: '출시 시점', limited: '한정 물량', price: '가�
 // page_changes 아래 구역(section=leadership이면 이 구역만). 등급은 수집기(대표급 A, 그 밖·웹 아카이브 비교 B).
 const LDR_KIND = { added: '새 이름', removed: '빠진 이름', changed: '직함 바뀜', recent: '최근 선임(페이지에 적힌 날짜)', release: '본사 보도자료(한국 언급·인사)' };
 // 12-11: 회사 화면 ↔ 상업 등기 짝(수집기 annotate_pairs) — 짝 쪽 지금 상태. 한쪽만 바뀐 변화(missing·still)는 머리줄에 '한쪽만 바뀜'
+// 12-12 page_changes: 열리지 않은 등기·페이지의 까닭이 파이썬 예외 이름 그대로 나왔다('슬로바키아 법인 등기(RPO) ReadTimeout') — 기자가 읽는 말로
+const FETCH_ERR_KO = [[/\b(?:ReadTimeout|ConnectTimeout|TimeoutError|Timeout)\b/g, '응답 시간 초과'], [/\bConnectionError\b/g, '연결 실패'], [/\bSSLError\b/g, '보안 연결 오류']];
+export const fetchErrKo = (s) => FETCH_ERR_KO.reduce((t, [re, ko]) => t.replace(re, ko), String(s ?? ''));
 const PAIR_SHORT = { has: '짝에도 있음', missing: '짝엔 없음', still: '짝엔 남아 있음', gone: '짝에서도 빠짐', unknown: '짝 미확인' };
 function pairLine(e) {
   const p = e.pair ?? {};
@@ -159,9 +215,12 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
   const pages = (doc.pages ?? []).filter((p) => matches(q, p.company, p.label, p.url, ...(p.press ?? []), ...Object.keys(p.people ?? {})));
   const events = (doc.events ?? []).filter((e) => !(new Date(e.detectedAt).toISOString() < from) && matches(q, e.company, e.label, e.name, e.title, ...(e.press ?? [])));
   const ok = pages.filter((p) => p.status === 'ok');
+  // 12-12: 저장된 결과 뒤 GitHub 실행 실패를 구역 머리에(radar_today에만 실패 줄이 있었다)
+  const runNote = await runFailNote(ctx, 'leadership-watch.yml', doc.generatedAt);
   const out = [`\n[해외 법인 경영진(인사) · 출입처 해외 법인 공식 경영진·이사회 페이지·상업 등기(체코·슬로바키아·폴란드) · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] 변화 ${events.length}건 · 페이지 ${ok.length}/${pages.length} 읽힘`];
+  if (runNote) out.push(runNote);
   const bad = pages.filter((p) => p.status !== 'ok');
-  if (bad.length) out.push(`미확인(변화 없음 아님): ${bad.map((p) => `${p.label}(${p.error ?? p.note ?? p.status}${p.finalUrl ? ` → ${p.finalUrl}` : ''})`).join(', ')}`);
+  if (bad.length) out.push(`미확인(변화 없음 아님): ${bad.map((p) => `${p.label}(${fetchErrKo(p.error ?? p.note ?? p.status)}${p.finalUrl ? ` → ${p.finalUrl}` : ''})`).join(', ')}`);
   out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
   const pairRows = (doc.pairs ?? []).filter((r) => matches(q, r.company, r.siteLabel, r.registryLabel, ...(r.registryOnly ?? []), ...(r.siteTopOnly ?? [])));
   if (pairRows.length) {
@@ -209,6 +268,8 @@ export async function pageChanges(ctx, args) {
   const failed = pages.filter((p) => p.status === 'failed');
   const moved = pages.filter((p) => p.status === 'redirected');
   const out = [`해외 공식 페이지 변경 · 최근 ${days}일 ${events.length}건 · 페이지 ${pages.length - failed.length}/${pages.length} 열림 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`];
+  const runNote = await runFailNote(ctx, 'page-watch.yml', doc.generatedAt);
+  if (runNote) out.push(runNote);
   if (failed.length) out.push(`미확인(변화 없음 아님): ${failed.map((p) => `${p.label}(${p.error})`).join(', ')}`);
   if (moved.length) out.push(`다른 주소로 넘어가는 페이지(문구 비교 안 함 — 제 페이지로 열리면 '페이지 열림'): ${moved.map((p) => `${p.label} → ${p.finalUrl}`).join(', ')}`);
   out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
@@ -221,10 +282,13 @@ export async function pageChanges(ctx, args) {
     if (e.redirectNote) out.push(`   주의: ${e.redirectNote}`);
     // 가격 줄은 페이지에서 그 앞에 있던 차명을 붙인다(배치로 추정 — '근처 차명')
     const near = (cat, x) => (cat === 'price' && e.priceModels?.[String(x).toLowerCase()] ? `${x}(근처 차명 ${e.priceModels[String(x).toLowerCase()]})` : x);
-    for (const [cat, list] of Object.entries(e.removed ?? {})) out.push(`   − ${CAT_KO[cat] ?? cat}: ${list.slice(0, 6).map((x) => near(cat, x)).join(' / ')}`);
-    for (const [cat, list] of Object.entries(e.added ?? {})) out.push(`   + ${CAT_KO[cat] ?? cat}: ${list.slice(0, 6).map((x) => near(cat, x)).join(' / ')}`);
+    // 6개만 보이면 남은 수를 적는다(12-12: 싼타페 '가격 줄 9개 모두 +$100'인데 줄은 6개만 보여 셈이 안 맞아 보였음)
+    const shown = (cat, list) => `${list.slice(0, 6).map((x) => near(cat, x)).join(' / ')}${list.length > 6 ? ` 외 ${list.length - 6}개` : ''}`;
+    for (const [cat, list] of Object.entries(e.removed ?? {})) out.push(`   − ${CAT_KO[cat] ?? cat}: ${shown(cat, list)}`);
+    for (const [cat, list] of Object.entries(e.added ?? {})) out.push(`   + ${CAT_KO[cat] ?? cat}: ${shown(cat, list)}`);
     const uni = uniformPriceNote(e);
-    if (uni) out.push(`   ${uni.replace(/^ · /, '')}`);
+    const priceNote = uni || mostlyUniformPriceNote(e);
+    if (priceNote) out.push(`   ${priceNote.replace(/^ · /, '')}`);
     out.push(`   원문: ${e.url}`);
     out.push('   검증 상태: 페이지 문구 비교(자동). 공식 발표·변경 사유는 미확인 — 회사 확인과 과거 발표(보도자료·모터쇼) 대조 필요');
   }
@@ -262,19 +326,23 @@ async function awardSection(ctx, q, onlyNew, limit) {
   }
   const from = new Date(ctx.now.getTime() - AWARD_DAYS * 86400000).toISOString().slice(0, 10);
   const all = (doc.items ?? []).filter((x) => String(x.published ?? x.firstSeen).slice(0, 10) >= from && (!onlyNew || x.isNew)
-    && matches(q, x.company, (x.winners ?? []).join(' '), x.bidder, x.buyer, x.title, x.buyerCountry));
+    && matches(q, x.company, ...(x.companies ?? []), (x.winners ?? []).join(' '), x.bidder, x.buyer, x.title, x.buyerCountry))
+    // 12-13: 공동 낙찰(LS전선·대한전선 컨소시엄)은 첫 출입처만 적고 company=대한전선으로 찾으면 빠지던 것 — 출입처를 모두 적고 모두로 찾는다
+    .map((x) => ((x.companies ?? []).length > 1 ? { ...x, company: x.companies.join('·') } : x));
   const rank = { A: 0, B: 1, C: 2 };
   const rows = all.filter((x) => q || x.tier !== 'C').sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3)
     || String(b.published ?? '').localeCompare(String(a.published ?? '')));
   const others = all.length - rows.length;
+  const runNote = await runFailNote(ctx, 'overseas-awards.yml', doc.generatedAt);
   const out = [`\n[해외 발주처 낙찰 · ${doc.coverage ?? 'EU TED·영국 FTS·세계은행·바레인'} · 공고 최근 ${AWARD_DAYS}일] 출입처 ${rows.length}건${others ? ` · 출입처 밖 한국 기업 ${others}건(company 낱말로 보기)` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `원천: ${Object.entries(by).map(([k, b]) => `${k} ${b.ok}/${b.all} 정상${b.failed.length ? `(미확인: ${b.failed.slice(0, 3).join(', ')})` : ''}`).join(' · ')}`,
     ...Object.entries(by).filter(([, b]) => b.scope).map(([k, b]) => `범위: ${k} — ${b.scope}`),
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
     const value = x.value ? `${x.currency ?? ''} ${Number(x.value).toLocaleString('en-US', { maximumFractionDigits: 0 })}${x.valueOcr ? '(글자 인식 값 — PDF 확인)' : ''}` : '금액 미기재';
     const ids = (x.winnerIds ?? []).length ? `, 식별번호 ${x.winnerIds.join('·')}` : '';
-    out.push(`\n${x.isNew ? '[신규] ' : ''}${x.published ?? '공고일 미기재'} · ${x.source} ${x.kind} · ${x.company ?? '출입처 밖 한국 기업'} · 발주 ${x.buyer}${x.buyerCountry ? `(${x.buyerCountry})` : ''}`);
+    out.push(`\n${x.isNew ? '[신규] ' : ''}${x.published ?? (x.reportMonth ? `${x.reportMonth} 월간 낙찰 보고서` : '공고일 미기재')} · ${x.source} ${x.kind} · ${x.company ?? '출입처 밖 한국 기업'} · 발주 ${x.buyer}${x.buyerCountry ? `(${x.buyerCountry})` : ''}`);
     if (x.bidder) {  // 바레인 개찰: 응찰 회사·응찰가 공개(낙찰 아님)
       const money = (v) => `${x.currency ?? ''} ${Number(v).toLocaleString('en-US', { maximumFractionDigits: 3 })}`;
       const rank = x.rank ? `응찰가 ${x.rank}위/${x.priced}곳${x.lowest ? '(최저가)' : ''}` : '응찰가 순위 없음(가격 미공개 단계이거나 탈락)';
@@ -286,7 +354,9 @@ async function awardSection(ctx, q, onlyNew, limit) {
     }
     const more = (x.winnerCount ?? (x.winners ?? []).length) - Math.min(2, (x.winners ?? []).length);
     const who = (x.winners ?? []).slice(0, 2).join(' / ') + (more > 0 ? ` 외 ${more}곳` : '');
-    out.push(`   잡힌 사실: 낙찰자 ${who || '보고서 줄 참조'}${(x.winnerCountry ?? []).length ? `(${more > 0 ? '낙찰자 전체 국가 ' : ''}${x.winnerCountry.join('·')}${ids})` : ''} · ${x.title} · ${value}${x.priceKind ? `(${x.priceKind})` : ''}${x.concluded ? ` · 계약 ${x.concluded}` : ''}${x.report ? ` · ${x.report}` : ''}`);
+    // 바레인 월간 보고서 줄은 낙찰자 칸이 따로 없다 — 이름이 맞은 출입처를 보고서 줄 표시와 함께(digest와 같은 꼴)
+    const whoText = who || (x.company ? `${x.company}(보고서 줄${x.ocr ? ', 글자 인식' : ''})` : '보고서 줄 참조');
+    out.push(`   잡힌 사실: 낙찰자 ${whoText}${(x.winnerCountry ?? []).length ? `(${more > 0 ? '낙찰자 전체 국가 ' : ''}${x.winnerCountry.join('·')}${ids})` : ''} · ${x.title} · ${value}${x.priceKind ? `(${x.priceKind})` : ''}${x.concluded ? ` · 계약 ${x.concluded}` : ''}${x.report ? ` · ${x.report}` : ''}`);
     out.push(`   원문: ${x.url ?? '링크 없음'}${x.official ? ` · 정부전자조달망 ${x.official}` : ''}`);
     out.push(`   검증 상태: 공고의 낙찰자 칸${x.source === '바레인 입찰위원회' ? (x.ocr ? '(월간 보고서 스캔 이미지를 글자 인식(OCR)으로 읽은 줄 — 이름·금액 오독 가능, 발주처·금액·낙찰자는 PDF 원문 확인)' : '(월간 보고서 줄 — 발주처·금액은 PDF 원문 확인)') : x.official ? '(대만 PCC 공고의 得標廠商 — g0v 공개 미러로 찾음, 금액 NT$)' : ''}. 계약 범위·금액·출입처 공시·보도 여부는 원문과 news_check로 확인`);
   }
@@ -307,7 +377,9 @@ async function registrySection(ctx, q, onlyNew, limit) {
   const nA = all.filter((x) => x.tier === 'A').length;
   const nB = all.filter((x) => x.tier === 'B').length;
   const nC = all.length - nA - nB;
+  const runNote = await runFailNote(ctx, 'overseas-registry.yml', doc.generatedAt);
   const out = [`\n[해외 법인 등기 · 영국 Companies House · 보관 ${(doc.companies ?? []).length}곳(첫 실행은 1년 전 설립부터, 이번 조회는 설립 ${doc.windowStart ?? '?'} 이후)] 출입처 지배 주주 ${nA}건 · 지배 주주 미기재·본사 이름 ${nB}건 · 이름만 같은 법인 ${nC}건${q ? ` · 낱말 '${q}'로 ${rows.length}건 표시` : nC ? '(company 낱말로 보기)' : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `원천: 질의 ${checks.length - bad.length}/${checks.length} 정상${bad.length ? `(미확인: ${bad.slice(0, 3).map((c) => `${c.source}(${c.error ?? c.status})`).join(', ')})` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
@@ -368,6 +440,17 @@ export function investeeSection(ctx, doc, q, onlyNew, limit) {
   return out;
 }
 
+// 12-12 운영: 인도 법인 11-24 공시·헝가리 한국타이어 11-26 점검 보고가 12-12에도 [신규]로 떴다 — 이벤트는 120일 보관이라
+// 이벤트 id만으로 [신규]를 붙이면 넉 달 내내 새것으로 보인다. [신규]·새 항목만 보기는 수집 기준 14일 안에 처음 잡힌 것만(영국 등기 '14일 안은 새 항목'과 같은 창)
+export const NEW_EVENT_DAYS = 14;
+export function freshEventIds(doc, key = (e) => e.id, days = NEW_EVENT_DAYS) {
+  const ref = Date.parse(doc?.generatedAt ?? '');
+  return new Set((doc?.events ?? []).filter((e) => {
+    const t = Date.parse(e?.detectedAt ?? '');
+    return !Number.isFinite(ref) || !Number.isFinite(t) || ref - t <= days * 86400000;
+  }).map(key));
+}
+
 // 유럽 공장 환경영향평가(eu_site_permit_watch.py, 12-07): 슬로바키아 질리나 지방청 EIA 게시 목록의 출입처 신청(기아·현대모비스 슬로바키아 공장).
 // 제목에 회사 이름이 없는 공고가 많아 수집기가 새 PDF 표의 신청인(Navrhovateľ)·사업 이름을 읽는다. 본문 언급(이웃 공장 등, C)은 include_routine으로.
 export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = null, all = false) {
@@ -377,7 +460,7 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   const head = '[해외 공장 환경영향평가 · 슬로바키아 질리나 지방청 게시 목록(기아·현대모비스 공장 부지) · 체코 환경영향평가 정보시스템(현대차·현대모비스·넥센타이어 등) · 헝가리 정부 기관 문서고(한국타이어 라찰마시) · 멕시코 환경부 환경영향평가 주간 관보(포스코·기아·현대모비스·현대제철 등 멕시코 법인)]';
   if (!doc) return [`\n${head} 아직 수집 전 — 미확인(화~토 07:00)`];
   if (doc.broken) return [`\n${head} 저장 결과 형식 오류 — 미확인`];
-  const newIds = new Set((doc.events ?? []).map((e) => e.notice ?? e.id));
+  const newIds = freshEventIds(doc, (e) => e.notice ?? e.id);
   const base = (doc.notices ?? []).filter((x) => (!onlyNew || newIds.has(x.id))
     && matches(q, x.company, x.name, x.title, x.proposer, x.place, x.subject, x.developer, x.code, (x.places ?? []).join(' '), x.country, x.summary, x.promovente));
   const rows = base.filter((x) => all || x.tier !== 'C');
@@ -408,12 +491,21 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
     const tag = newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : '';
     const how = x.matchedBy && x.matchedBy !== '신청인' ? `(${x.matchedBy})` : '';
     if (x.country === '헝가리') {
-      out.push(`- ${tag}${x.posted ?? '게시일 미기재'} · ${x.tier} · ${x.company} · 헝가리 · ${x.kindKo ?? '공고'} · 「${String(x.title ?? '').slice(0, 300)}」`);
+      // 12-13: 감시 대상은 라찰마시 공장인데 같은 법인의 두너우이바로시 사업장(노동자 숙소, Neumann János u. 3.) 대기 허가도 같은 등급으로 섞였다 — 주소에 라찰마시가 없으면 사업장 도시를 붙인다
+      const huText = `${x.title ?? ''} ${x.summary ?? ''}`;
+      const huTown = /rácalmás/i.test(huText) ? null : huText.match(/(?:\b\d{4}\s+)?([A-ZÁÉÍÓÖŐÚÜŰ][a-záéíóöőúüű]+),\s+[^,]{2,40}?\s(?:u\.|utca|tér|út)(?=[\s,.]|$)/)?.[1];
+      out.push(`- ${tag}${x.posted ?? '게시일 미기재'} · ${x.tier} · ${x.company} · 헝가리 · ${x.kindKo ?? '공고'}${huTown ? ` · 사업장 ${huTown}(라찰마시 공장 밖 — 주소 원문 확인)` : ''} · 「${String(x.title ?? '').slice(0, 300)}」`);
       const facts = [x.summary && x.summary !== x.title && `안내 「${String(x.summary).slice(0, 300)}」`, x.category && `분류 ${x.category}`, x.source && `기관 ${x.source}`].filter(Boolean);
       if (facts.length) out.push(`   ${facts.join(' · ')}`);
       if (x.gloss) out.push(`   낱말 풀이(번역 아님): ${x.gloss}`);
       if (x.stale) out.push('   게시 14일 넘어 처음 보인 공고 — 목록에만(레이더에 안 올림)');
-      out.push(`   문서: ${(x.docs ?? []).map((d) => `${d.label}(${d.size}) ${d.url}`).join(' · ') || '없음'}${x.media ? ` · 문서고 번호 ${x.media}` : ''}`);
+      // 12-13: 문서 목록에 결정문(határozat)·절차 종료 결정(végzés … eljárás megszüntetése)이 붙어 있어도 줄은 '절차 시작'만 말했다 — 문서로 본 진행을 따로 적는다(올린 달은 문서 주소의 폴더)
+      const huMonth = (d) => String(d.url ?? '').match(/\/(20\d\d-\d\d)\//)?.[1];
+      const huStop = (x.docs ?? []).find((d) => /megsz[uü]ntet/i.test(`${d.label} ${d.url}`));
+      const huDecided = (x.docs ?? []).find((d) => /^hat[aá]rozat$/i.test(String(d.label ?? '').trim()) || /_hatarozat_/i.test(String(d.url ?? '')));
+      const huProgress = huStop ? ` · 문서로 본 진행: 절차 종료 결정(eljárás megszüntetése${huMonth(huStop) ? `, ${huMonth(huStop)} 게시` : ''}) — 취하·각하 사유는 원문 확인`
+        : huDecided ? ` · 문서로 본 진행: 결정문(határozat) 게시${huMonth(huDecided) ? `(${huMonth(huDecided)})` : ''} — 허가·조건은 원문 확인` : '';
+      out.push(`   문서: ${(x.docs ?? []).map((d) => `${d.label}(${d.size}) ${d.url}`).join(' · ') || '없음'}${x.media ? ` · 문서고 번호 ${x.media}` : ''}${huProgress}`);
       continue;
     }
     if (x.country === '멕시코') {
@@ -459,7 +551,7 @@ export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   const head = '[해외 기업결합 심사 · 중국 지방 시장감독국 간이 사건 공시(베이징·산시 — 심사 전 10일 공고) · 중국 시장감독관리총국 무조건 승인 주간 목록 · 인도 경쟁위원회(CCI) 승인 보도자료 · 미국 FTC HSR 조기 종결(연방관보 월간)]';
   if (!doc) return [`\n${head} 아직 수집 전 — 미확인(평일 12:30·19:30·23:10)`];
   if (doc.broken) return [`\n${head} 저장 결과 형식 오류 — 미확인`];
-  const newIds = new Set((doc.events ?? []).map((e) => e.id));
+  const newIds = freshEventIds(doc);
   const base = (doc.notices ?? []).filter((x) => (!onlyNew || newIds.has(x.id)) && matches(q, x.company, x.title, x.authority, x.overview, x.country));
   const rows = base.filter((x) => all || x.tier !== 'C');
   const out = [`\n${head.slice(0, -1)} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt, 80, true) : ''}] 출입처 사건 ${rows.length}건`];
@@ -477,7 +569,8 @@ export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
       out.push(`   미국 FTC HSR 조기 종결(연방관보 월간 고시): 원천 ${c.status ?? '?'}${err} · 최근 고시 ${c.listed ?? '?'}개 · 이번에 새로 읽은 고시 ${c.read ?? 0}`
         + `${c.lastDoc ? ` · 마지막 고시 ${c.lastDoc}(${c.lastPub ?? '?'} 게재${c.lastPi ? ' 예정 — 사전 공개본' : ''}${c.span ? `, ${c.span} 조기 종결분 ${c.rows ?? '?'}건` : ''})` : ''} · 출입처 사건 ${c.beat ?? 0}`
         + `${c.pi ? ` · 사전 공개본 ${c.pi}건` : ''}${c.piError ? ` · 사전 공개본 못 읽음(${c.piError})` : ''}`
-        + `${(c.graphic ?? []).length ? ` · 표가 그림이라 못 읽은 고시 ${c.graphic.join('·')}(그 달 조기 종결분은 미확인 — 원문 PDF로만)` : ''}`);
+        // 12-13: 게재일을 붙인다 — '그 달'만으로는 어느 달 조기 종결분이 빠졌는지 몰랐다
+        + `${(c.graphic ?? []).length ? ` · 표가 그림이라 못 읽은 고시 ${c.graphic.map((n) => (c.graphicPub?.[n] ? `${n}(${c.graphicPub[n]} 게재)` : n)).join('·')}(그 고시의 조기 종결분은 미확인 — 원문 PDF로만)` : ''}`);
     } else out.push(`   ${String(c.source ?? '').replace(/\(총국[^)]*\)$/, '')}: 원천 ${c.status ?? '?'}${err} · 목록 ${c.listed ?? '?'}줄(첫 쪽) · 새 줄 ${c.new ?? 0} · 출입처 사건 ${c.beat ?? 0} · 사건 화면 읽음 ${c.read ?? 0}`);
   }
   for (const x of rows.slice(0, limit)) {
@@ -510,13 +603,13 @@ export async function partnerFilings(ctx, args) {
   const limitArg = clampInt(args.limit, 1, 60, 20);
   const src = ['ASX', 'HKEX', 'EDGAR', 'NSE', 'EIA', 'MERGER'].includes(args.source) ? args.source : null;
   const routineArg = args.include_routine === true || args.include_routine === 'true';
-  if (src === 'NSE') return textResult(indiaSection(await readFeed(ctx, 'india-filings'), q, onlyNewArg, limitArg, routineArg, ctx).join('\n').trim());
-  if (src === 'EIA') return textResult(euSiteSection(await readFeed(ctx, 'eu-site-permits'), q, limitArg, onlyNewArg, ctx, routineArg).join('\n').trim());
-  if (src === 'MERGER') return textResult(mergerSection(await readFeed(ctx, 'overseas-mergers'), q, limitArg, onlyNewArg, ctx, routineArg).join('\n').trim());
-  const awards = src ? [] : [...indiaSection(await readFeed(ctx, 'india-filings'), q, onlyNewArg, limitArg, routineArg, ctx),
+  if (src === 'NSE') return textResult((await feedSection(ctx, 'india-filings', 'india-filings.yml', (d) => indiaSection(d, q, onlyNewArg, limitArg, routineArg, ctx))).join('\n').trim());
+  if (src === 'EIA') return textResult((await feedSection(ctx, 'eu-site-permits', 'eu-site-permits.yml', (d) => euSiteSection(d, q, limitArg, onlyNewArg, ctx, routineArg))).join('\n').trim());
+  if (src === 'MERGER') return textResult((await feedSection(ctx, 'overseas-mergers', 'overseas-mergers.yml', (d) => mergerSection(d, q, limitArg, onlyNewArg, ctx, routineArg))).join('\n').trim());
+  const awards = src ? [] : [...await feedSection(ctx, 'india-filings', 'india-filings.yml', (d) => indiaSection(d, q, onlyNewArg, limitArg, routineArg, ctx)),
     ...await awardSection(ctx, q, onlyNewArg, limitArg), ...await registrySection(ctx, q, onlyNewArg, limitArg),
-    ...euSiteSection(await readFeed(ctx, 'eu-site-permits'), q, limitArg, onlyNewArg, ctx, routineArg),
-    ...mergerSection(await readFeed(ctx, 'overseas-mergers'), q, limitArg, onlyNewArg, ctx, routineArg)];
+    ...await feedSection(ctx, 'eu-site-permits', 'eu-site-permits.yml', (d) => euSiteSection(d, q, limitArg, onlyNewArg, ctx, routineArg)),
+    ...await feedSection(ctx, 'overseas-mergers', 'overseas-mergers.yml', (d) => mergerSection(d, q, limitArg, onlyNewArg, ctx, routineArg))];
   const doc = await readFeed(ctx, 'partner-filings');
   if (!doc) return awards.length ? textResult([missing('해외 파트너 공시', '평일 07:00').content[0].text, ...awards].join('\n')) : missing('해외 파트너 공시', '평일 07:00');
   if (doc.broken) return textResult(['저장된 파트너 공시 결과 형식 오류 — 미확인.', ...awards].join('\n'), true);
@@ -529,7 +622,9 @@ export async function partnerFilings(ctx, args) {
     && matches(q, x.filer, x.title, (x.beat ?? []).join(' '), x.snippet));
   const rows = base.filter((x) => !onlyFlagged || (!x.routine && (x.source === 'ASX' || x.source === 'HKEX' ? (x.flags ?? []).length : true)));
   const hiddenRoutine = base.length - rows.length;
+  const runNote = await runFailNote(ctx, 'partner-filings.yml', doc.generatedAt);
   const out = [`해외 파트너 공시 · 최근 ${doc.windowDays}일 수집(보관 120일) · ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `질의 ${(doc.checks ?? []).length - failed.length}/${(doc.checks ?? []).length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.slice(0, 6).map((c) => `${c.target}(${c.error})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
@@ -544,9 +639,12 @@ export async function partnerFilings(ctx, args) {
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('\n조건에 맞는 공시 없음(위 미확인 질의는 0건 아님).');
-  if (hiddenRoutine) out.push(`(일상 공시 ${hiddenRoutine}건 숨김 — ASX 주총·임원 지분, HKEX 월간 증권 변동·이사회 일정·정기보고서, EDGAR 투자 보유 표·반복 문구: include_routine=true)`);
+  // source=EDGAR 등으로 좁혔으면 숨김·다음 안내도 그 거래소 것만 — 다른 거래소 설명이 섞이면 무엇을 숨겼는지 헷갈린다
+  const hiddenKinds = { ASX: 'ASX 주총·임원 지분', HKEX: 'HKEX 월간 증권 변동·이사회 일정·정기보고서', EDGAR: 'EDGAR 투자 보유 표·반복 문구' };
+  if (hiddenRoutine) out.push(`(일상 공시 ${hiddenRoutine}건 숨김 — ${(src ? [src] : Object.keys(hiddenKinds)).map((k) => hiddenKinds[k]).join(', ')}: include_routine=true)`);
   out.push(...awards);
-  out.push('\n다음: EDGAR 원문은 source_document(sec.gov)로, ASX·HKEX 공시 PDF는 브라우저로 연다 → 출입처 이름·지분·물량·가격·조건 문구 확인 → news_check.'
+  const openHow = src === 'EDGAR' ? 'EDGAR 원문은 source_document(sec.gov)로 연다' : src ? `${src} 공시 PDF는 브라우저로 연다` : 'EDGAR 원문은 source_document(sec.gov)로, ASX·HKEX 공시 PDF는 브라우저로 연다';
+  out.push(`\n다음: ${openHow} → 출입처 이름·지분·물량·가격·조건 문구 확인 → news_check.`
     + (awards.length ? ' 해외 낙찰은 공고 원문(TED·FTS·세계은행)에서 낙찰자·금액·계약일 확인 → 출입처 DART 단일판매·공급계약 공시 여부(dart_find_text) → news_check.' : ''));
   return textResult(out.join('\n'));
 }
@@ -567,7 +665,7 @@ export function wonEok(won) {
 export function indiaSection(doc, q = '', onlyNew = false, limit = 20, routine = false, ctx = null) {
   if (!doc) return ['\n[인도 법인 공시 · 현대차 인도법인(NSE)] 아직 수집 전 — 미확인(평일 13:10·16:10·19:10·22:10)'];
   if (doc.broken) return ['\n[인도 법인 공시 · 현대차 인도법인(NSE)] 저장 결과 형식 오류 — 미확인'];
-  const newIds = new Set((doc.events ?? []).map((e) => e.id));
+  const newIds = freshEventIds(doc);
   const base = (doc.filings ?? []).filter((x) => (!onlyNew || newIds.has(x.id)) && matches(q, x.company, x.issuer, x.subject, x.desc, x.excerpt));
   const rows = base.filter((x) => routine || x.tier !== 'C');
   const c = (doc.checks ?? [])[0] ?? {};
@@ -578,7 +676,7 @@ export function indiaSection(doc, q = '', onlyNew = false, limit = 20, routine =
     if (x.desc) out.push(`   설명: 「${String(x.desc).slice(0, 240)}」`);
     if (x.excerpt) {
       const body = stripLetterhead(x.excerpt);
-      out.push(body ? `   첨부 첫머리: 「${body.slice(0, 400)}」` : '   첨부 첫머리: 회사 머리글(등록 주소·CIN·누리집)뿐 — 본문은 원문 PDF');
+      out.push(body ? `   첨부 첫머리: 「${body.slice(0, 400)}」` : '   첨부 첫머리: 회사 머리글·받는 곳(거래소 주소)뿐 — 본문은 원문 PDF');
     } else if (x.excerptError) out.push(`   첨부: ${x.excerptError}`);
     out.push(`   원문: ${x.url}`);
   }
@@ -769,14 +867,19 @@ const applicantWords = (a) => [...(a?.names ?? []), ...(a?.beat ?? [])].join(' '
 export function ktcSection(k, q = '', limit = 15) {
   if (!k) return ['\n[국내 무역위원회] 아직 수집 전 — 미확인'];
   const out = [];
-  const lastStep = (c) => (c.timeline ?? []).at(-1) ?? null;
+  // 12-13: 진행일정 표에 날짜가 미리 찬 앞날 단계(석도강판 공청회 2027-01-21)는 '최근'이 아니라 '예정' — 기준은 수집 시각
+  const asOf = String(k.checkedAt ?? '').slice(0, 10);
+  const isAhead = (st) => Boolean(asOf) && String(st?.[1] ?? '') > asOf;
+  const lastStep = (c) => (c.timeline ?? []).filter((st) => !isAhead(st)).at(-1) ?? null;
   const live = (k.cases ?? []).filter((c) => !c.stale);
   const cases = (k.cases ?? []).filter((c) => matches(q, c.title, c.product, c.no, c.country, c.kind, applicantWords(c.applicant)));
   const active = cases.filter((c) => String(c.opened ?? '') >= '2019-01-01');
   out.push(`\n[국내 무역위원회 · 확인 ${String(k.checkedAt).slice(0, 16)}${k.stale ? ' · ⚠ 이번 조회 실패, 직전 목록' : ''}] 진행 목록 ${live.length}건`
     + ` · 2019년 이후 개시 ${active.length}건(출입 업종 품목 ${active.filter((c) => c.beat).length})${k.listComplete === false ? ' · 목록 일부만 읽음' : ''}`);
   for (const m of (k.meetings ?? []).filter((m) => !q || matches(q, m.title, (m.agenda ?? []).map((a) => `${a.text} ${applicantWords(a.applicant)}`).join(' '))).slice(0, 2)) {
-    out.push(`- 회의: ${m.title}${m.meetingOn ? ` · 개최 ${m.meetingOn}` : ''}${m.posted ? ` · 게시 ${m.posted}` : ''}${m.summary ? ` · 안건 ${m.summary}` : ''}`);
+    // 12-13: 개최일이 지났는데 그 뒤 보도자료가 없으면 결과가 아직 안 나온 것 — '개최 안내'만 남아 결과를 놓친 줄 모르던 것(480차 12-04, 12-12 확인)
+    const past = m.meetingOn && m.meetingOn < String(k.checkedAt ?? '').slice(0, 10) && !(k.news ?? []).some((n) => String(n.posted ?? '') >= m.meetingOn);
+    out.push(`- 회의: ${m.title}${m.meetingOn ? ` · 개최 ${m.meetingOn}` : ''}${m.posted ? ` · 게시 ${m.posted}` : ''}${m.summary ? ` · 안건 ${m.summary}` : ''}${past ? ' · 개최 지남 — 그 뒤 보도자료 없음(결과 미확인, 의결서·관보로 확인)' : ''}`);
     if (m.agenda) for (const a of m.agenda.slice(0, 8)) out.push(`   ${a.kind}${a.beat ? '(출입 업종 품목)' : ''}: ${a.text}${applicantNote(a.applicant, /재심/.test(a.text ?? ''))}`);
     else out.push(`   안건 미확인(${m.agendaError ?? '읽지 않음'}) — 0건 아님`);
     out.push(`   원문: ${m.url}`);
@@ -788,7 +891,7 @@ export function ktcSection(k, q = '', limit = 15) {
     // 11-20: 상세 페이지 관리정보 칸이 원문부터 빈 사건(23-2026-10호)은 목록 제목의 '○○산'에서 나라를 채운다(수집기 countryFromTitle)
     const country = c.country || (c.countryFromTitle ? `${c.countryFromTitle}(목록 제목에서 — 상세 칸 비어 있음)` : '대상국 미기재');
     out.push(`- ${c.no} · ${c.title} · ${country} · ${c.kind ?? (c.checkedAt ? '유형 칸 비어 있음(원문)' : '유형 미상')}${c.review ? `/${c.review}` : ''} · 개시 ${c.opened ?? '?'}`
-      + `${ls ? ` · 최근 ${ls[0]} ${ls[1]}` : ''}${(c.pending ?? []).length ? ` · 남은 단계 ${c.pending.join('·')}` : ''}${c.beat ? ' · 출입 업종 품목' : ''}`
+      + `${ls ? ` · 최근 ${ls[0]} ${ls[1]}` : ''}${(c.timeline ?? []).filter(isAhead).map((st) => ` · 예정 ${st[0]} ${st[1]}`).join('')}${(c.pending ?? []).length ? ` · 남은 단계 ${c.pending.join('·')}` : ''}${c.beat ? ' · 출입 업종 품목' : ''}`
       + `${c.detailError ? ` · ${c.detailError}` : ''}${c.stale ? ' · 이번 목록에서 확인 못 함' : ''}${applicantNote(c.applicant, c.review === '재심' || /재심/.test(c.title ?? ''))}`);
     out.push(`   원문: ${c.url}`);
   }
@@ -818,16 +921,21 @@ export function kitaSection(ki, events, q = '', limit = 15, fromIso = '') {
   const ev = (events ?? []).filter((e) => e.pageId === 'kita' && String(e.detectedAt) >= fromIso && matches(q, e.label, e.text, e.country, (e.companies ?? []).join(' ')));
   const rank = { A: 0, B: 1, C: 2 };
   out.push(`\n[대한 수입규제 · 무역협회 수입규제DB · 확인 ${String(ki.checkedAt).slice(0, 16)}${ki.stale ? ' · ⚠ 이번 조회 실패, 직전 목록' : ''}] 아는 사건 ${Object.keys(ki.cases ?? {}).length}건 · 감지 ${ev.length}건(기준선 ${String(ki.baselineSince ?? '').slice(0, 10)} 이후)`);
+  const seen = new Set();
   for (const e of [...ev].sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3) || String(b.detectedAt).localeCompare(String(a.detectedAt))).slice(0, limit)) {
+    seen.add(String(e.id ?? '').split(':')[1]);
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 10)} · ${e.kitaKind} · ${e.text}`);
     out.push(`   원문: ${e.url}`);
   }
+  if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   const found = (ki.recent ?? []).map((id) => ({ id, ...(ki.cases ?? {})[id] })).filter((c) => matches(q, c.country, c.item, c.type, c.category));
   // 11-22: 갱신순 목록 맨 위가 짐바브웨 섬유판·문, 마다가스카르 쌀, 미국 양고기였다 — 낱말로 좁히지 않으면 출입 업종 분류(kita_watch.BEAT_CATS)만 보이고 나머지는 수만 적는다
   const recent = q ? found : found.filter(kitaBeatCase);
   const rest = found.length - recent.length;
-  out.push(`- 최근 갱신 사건(갱신순${q ? '' : ' · 출입 업종 분류 철강/금속·화학·플라스틱/고무·전기전자·기계'}) ${Math.min(recent.length, limit)}/${recent.length}${rest ? ` · 그 밖 업종 ${rest}건(company 낱말로 보기)` : ''}:`);
-  for (const c of recent.slice(0, limit)) {
+  // 12-13: 위 감지 줄에 이미 나온 사건은 갱신 목록에서 뺀다(EU 망간 합금·복합재 수지·PET가 두 번씩 나오던 것)
+  const unseen = recent.filter((c) => !seen.has(String(c.id)));
+  out.push(`- 최근 갱신 사건(갱신순${q ? '' : ' · 출입 업종 분류 철강/금속·화학·플라스틱/고무·전기전자·기계'}) ${Math.min(unseen.length, limit)}/${recent.length}${recent.length > unseen.length ? ` · 위 감지 줄과 같은 사건 ${recent.length - unseen.length}건 뺌` : ''}${rest ? ` · 그 밖 업종 ${rest}건(company 낱말로 보기)` : ''}:`);
+  for (const c of unseen.slice(0, limit)) {
     out.push(`  ${c.updated ?? '?'} · ${c.country} ${c.type} · ${c.item} · ${c.status}${c.category ? ` · ${c.category}` : ''}${c.latestStage ? ` · 최신 ${String(c.latestStage).replace('|', ' ')}` : ''}`);
   }
   // 11-21: 이 DB의 갱신 날짜는 몰려 있다(운영: 9-27~29, 10-26~29 — 10-29 뒤 3주 갱신 없음). 오래 갱신이 없으면 '감지 0건'을 새 사건 없음으로 읽지 않게 적는다
@@ -868,7 +976,7 @@ export function edisSection(ed, q = '', limit = 15, showAll = false, fromIso = '
     const long = String(x.onBehalfOf ?? '').length > 200;
     const party = !x.onBehalfOf || String(x.firmOrganization).toUpperCase() === 'USITC' ? ''
       : (x.partyHits ?? []).length && long ? ` (공동 당사자 ${String(x.onBehalfOf).length}자 중 출입처: ${x.partyHits.join('; ')})` : ` (당사자 ${String(x.onBehalfOf).slice(0, 240)})`;
-    out.push(`- ${x.tier}${x.isNew ? ' [신규]' : ''} · 접수 ${String(x.officialReceivedDate).slice(0, 16)} · ${x.investigationNumber} ${x.documentType} · ${x.documentTitle}`);
+    out.push(`- ${x.tier}${x.isNew ? ' [신규]' : ''} · 접수 ${String(x.officialReceivedDate).slice(0, 16)} · ${x.investigationNumber} ${x.documentType}${String(x.documentTitle ?? '').trim() ? ` · ${x.documentTitle}` : ''}`);
     out.push(`   제출 ${x.firmOrganization || x.filedBy}${party} · ${x.why}${(x.companies ?? []).length ? ` · 출입처 ${x.companies.join('·')}` : ''}`);
     out.push(`   사건: ${x.investigationTitle} (${x.investigationPhase}·${x.investigationStatus})`);
     if ((x.snippets ?? []).length) out.push(`   본문(${x.pages}쪽, 공개본 첫 첨부) 발췌: ${x.snippets.map((t) => `"${t}"`).join(' / ')}`);
@@ -897,8 +1005,10 @@ export function ukNoticeSection(doc, q = '', limit = 6, ctx = null) {
     out.push(`- ${n.tier}${n.isNew ? ' [신규]' : n.baseline ? ' [기준선]' : ''} · 게시 ${n.published || '날짜 없음'} · ${n.kind}${n.number ? ` · 고시 ${n.number}` : ''} · 「${n.title}」`);
     if ((n.rates ?? []).length) out.push(`   업체별 세율(본문 표): ${n.rates.map((r) => `${r.name} ${Number(r.rate).toFixed(2)}%${r.code ? `(${r.code})` : ''}`).join(' · ')}`);
     if ((n.companies ?? []).length) out.push(`   출입처: ${n.companies.join('·')}`);
-    const rng = (r) => (r ? (r[0] === r[1] ? `${Number(r[0]).toFixed(2)}%` : `${Number(r[0]).toFixed(2)}~${Number(r[1]).toFixed(2)}%`) : '?');
-    if (n.recRange || n.verdict) out.push(`   TRA 권고 ${rng(n.recRange)} → 국무장관 확정 ${rng(n.finalRange)}${n.verdict ? `(${n.verdict})` : ''}`);
+    const rng = (r) => (r ? (r[0] === r[1] ? `${Number(r[0]).toFixed(2)}%` : `${Number(r[0]).toFixed(2)}~${Number(r[1]).toFixed(2)}%`) : '세율 숫자 없음');
+    // 12-13: 잠정 조치 권고 거부 고시(2026/17)처럼 본문에 세율이 없으면 'TRA 권고 ? → 국무장관 확정 ?'이 아니라 결정만 적는다
+    if (!n.recRange && !n.finalRange && n.verdict) out.push(`   국무장관 결정: ${n.verdict} — 이 고시 본문에 권고·확정 세율 숫자 없음(아래 대목)`);
+    else if (n.recRange || n.verdict) out.push(`   TRA 권고 ${rng(n.recRange)} → 국무장관 확정 ${rng(n.finalRange)}${n.verdict ? `(${n.verdict})` : ''}`);
     if ((n.recommendation ?? []).length) out.push(`   권고 대목: "${n.recommendation[0]}"`);
     if ((n.decision ?? []).length) out.push(`   결정 대목: "${n.decision[0]}"`);
     if ((n.term ?? []).length) out.push(`   기간 대목: ${n.term.map((t) => `"${t}"`).join(' / ')}`);
@@ -924,7 +1034,8 @@ export function thSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
     const duty = [x.koreaRate && `한국 세율 ${x.koreaRate}%(CIF 기준)`, (x.dutyFrom ?? []).length && `징수·담보 ${x.dutyFrom.join(', ')}~${x.dutyTo || '?'}`].filter(Boolean);
     if (duty.length) out.push(`   ${duty.join(' · ')}`);
     if (x.latest) out.push(`   가장 최근 공고(태국어): 「${String(x.latest).slice(0, 160)}」`);
-    if ((x.steps ?? []).length) out.push(`   최근 단계: ${x.steps.slice(-2).map((s) => `${s.no} ${(s.dates ?? []).join('·')} 「${String(s.label).slice(0, 70)}」`).join(' / ')}`);
+    // 12-13: 단계 날짜 칸에 같은 날짜가 두 번 적힌 공고가 있다(AD1005 16.1.1 '2026-06-08·2026-06-08') — 한 번만
+    if ((x.steps ?? []).length) out.push(`   최근 단계: ${x.steps.slice(-2).map((s) => `${s.no} ${[...new Set(s.dates ?? [])].join('·')} 「${String(s.label).slice(0, 70)}」`).join(' / ')}`);
     // 11-21: 상태·공고·단계 이름이 태국어 그대로 — 아는 절차 낱말만 짚는다(번역 아님)
     const g = foreignGloss('th-trade', [x.status, x.latest, ...(x.steps ?? []).slice(-2).map((s) => s.label)].filter(Boolean).join(' '));
     if (g) out.push(`   ${g}`);
@@ -967,10 +1078,13 @@ export function jpSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
     const x = list[0];
     out.push(`- ${x.productKo ?? '출입 업종 밖'}${x.index === 'SG' ? ' 세이프가드' : x.index === 'CVD' ? ' 상계관세' : ' 반덤핑'} · 가장 최근 ${x.date} ${x.kind}`
       + `${list.length > 1 ? ` · 지난 공고 ${list.slice(1, 4).map((e) => `${e.date} ${e.kind}`).join(' / ')}` : ''}`);
-    out.push(`   「${String(x.title).slice(0, 150)}」`);
+    out.push(`   「${cut(x.title, 150)}」`);
     const det = list.map((e) => e.detail ?? {});
+    // 12-12: 확정 관세 결정·조사 종료 공고가 조사 기간 공고보다 뒤면 조사는 끝났다 — 지난 조사 끝 날짜(비스페놀A 2027-02-19)를 그대로 두면 아직 조사 중으로 읽힌다
+    const untilAt = list.find((e) => e.detail?.until);
+    const closed = untilAt && list.find((e) => ['확정 관세 결정', '조사 종료(관세 안 매김)'].includes(e.kind) && String(e.date) >= String(untilAt.date));
     const facts = [det.find((d) => d.rates)?.rates && `세율 ${det.find((d) => d.rates).rates}(보도자료 본문)`, det.find((d) => d.dutyTo)?.dutyTo && `관세 부과 ${det.find((d) => d.dutyTo).dutyTo}까지`,
-      det.find((d) => d.until)?.until && `조사 기간 ${det.find((d) => d.until).until}까지`, det.find((d) => d.applicants)?.applicants && `신청 ${det.find((d) => d.applicants).applicants}`,
+      untilAt && !closed && `조사 기간 ${untilAt.detail.until}까지`, det.find((d) => d.applicants)?.applicants && `신청 ${det.find((d) => d.applicants).applicants}`,
       ...jpNamed(det)].filter(Boolean);
     if (facts.length) out.push(`   ${facts.join(' · ')}`);
     if (!x.detail?.read) out.push(`   상세 쪽 아직 못 읽음${x.detail?.error ? `(${x.detail.error})` : ''}`);
@@ -986,13 +1100,26 @@ export function jpSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
     out.push(`   원문: ${m.url}`);
   }
   const ev = (doc.events ?? []).filter((e) => String(e.detectedAt) >= String(fromIso) && matches(q, e.text, e.product));
+  // 12-13: 위 사건 목록·부회 회의에 이미 나온 공고면 제목·세율을 다시 적지 않는다(11-27 확정 관세 3건·11-20 부회가 두 번씩 나오던 것)
+  const shown = new Set([...[...cases.values()].slice(0, limit).map((l) => l[0].url), ...meets.slice(0, 3).map((m) => m.url)].filter(Boolean));
   out.push(`새 공고(감지일 기준): ${ev.length}건`);
   for (const e of ev.slice(-limit).reverse()) {
+    if (e.url && shown.has(e.url)) {
+      const held = String(e.text).match(/부회[^(]*\((\d{4}-\d{2}-\d{2}) 개최\)/);
+      out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} 감지 · ${held ? `위 부회 회의와 같음(${held[1]} 개최)` : `위 공고와 같음(${e.product || '같은 원문'})`}`);
+      continue;
+    }
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.text}`);
     out.push(`   원문: ${e.url}`);
   }
   out.push("   검증 상태: 일본 재무성 누리집 목록·보도자료 본문(자동, 일본어). 공고 종류는 제목 낱말로 가른 것. 세율은 보도자료의 범위 — 업체별 세율은 관보 정령·조사 보고서·부회 자료 원문 표. 부회 자료는 PDF에서 '適当'·기간·이름·'…を除く'만 자동으로 봤다. 회사 입장은 회사 확인");
   return out;
+}
+
+// 12-12: 본문 표 끝줄 '其他韩国公司'(그 밖의 한국 업체 일괄 세율)은 회사 이름이 아니다 — 우리말로 적는다(수집기 rate_label과 같은 규칙)
+export function cnRateLabel(r) {
+  if (r?.en) return r.en;
+  return /^其他(?:韩国)?(?:公司|企业)$/.test(String(r?.name ?? '')) ? '그 밖의 한국 업체' : String(r?.name ?? '');
 }
 
 // 중국 무역구제 공고(cn-trade-remedy feed, 12-07): 상무부 무역구제조사국 첫 화면 '贸易救济调查' 칸 — 한국이 제목·본문에 든 공고만.
@@ -1005,9 +1132,9 @@ export function cnSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
     + ` · 원천 ${c.status ?? '?'}(첫 화면 ${c.returned ?? 0}줄${c.error ? `, ${c.error}` : ''})${c.detailPending ? ` · 못 읽은 공고 ${c.detailPending}건(다음 실행에 읽음${(c.detailErrors ?? []).length ? ` — 오류 ${c.detailErrors.join(', ')}` : ''})` : ''}`
     + `${c.relayed ? ` · 중계로 읽은 요청 ${c.relayed}건(GitHub에서 연결 안 됨)` : ''}${doc.stale ? ' · ⚠ 이번 조회 실패, 직전 상태' : ''}`];
   for (const x of [...entries].sort((a, b) => String(b.detail?.issued || b.date).localeCompare(String(a.detail?.issued || a.date))).slice(0, limit)) {
-    const det = x.detail ?? {};
+    const det = { ...(x.detail ?? {}), rates: (x.detail?.rates ?? []).map((r) => ({ ...r, en: cnRateLabel(r) })) };
     out.push(`- ${x.tier} · ${det.issued || x.date} · ${x.productKo ?? x.productCn ?? '품목 미분류'} ${x.duty ?? ''} · ${x.kind}${det.docNo ? ` · ${det.docNo}` : ''}${x.korea ? '' : ' · 제목엔 한국 없음(본문에)'}`);
-    out.push(`   「${String(x.title).slice(0, 150)}」`);
+    out.push(`   「${cut(x.title, 150)}」`);
     const facts = [(det.rates ?? []).length && `한국 업체 세율 ${det.rates.slice(0, 6).map((r) => `${r.en || r.name} ${r.rate}`).join(' · ')}`,
       (det.companies ?? []).length && `본문에 출입처 ${det.companies.join('·')}`].filter(Boolean);
     if (facts.length) out.push(`   ${facts.join(' · ')}`);
@@ -1015,8 +1142,11 @@ export function cnSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
   }
   if (entries.length > limit) out.push(`… 남은 ${entries.length - limit}건`);
   const ev = (doc.events ?? []).filter((e) => String(e.detectedAt) >= String(fromIso) && matches(q, e.text, e.product));
+  const shown = new Set([...entries].sort((a, b) => String(b.detail?.issued || b.date).localeCompare(String(a.detail?.issued || a.date))).slice(0, limit).map((x) => x.url).filter(Boolean));
   out.push(`새 공고(감지일 기준): ${ev.length}건`);
   for (const e of ev.slice(-limit).reverse()) {
+    // 12-13: 위 공고 목록에 이미 나온 공고면 제목·세율을 다시 적지 않는다(PPS 일몰 재심이 두 번 나오던 것)
+    if (e.url && shown.has(e.url)) { out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} 감지 · 위 공고와 같음(${e.product || '같은 원문'})`); continue; }
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.text}`);
     out.push(`   원문: ${e.url}`);
   }
@@ -1050,7 +1180,7 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
   const all = (doc.records ?? []).filter((r) => matches(q, r.title, r.product, r.number, (r.companies ?? []).join(' '), (r.expiryRows ?? []).map((x) => x.product).join(' ')));
   const out = [`\n[EU 관보 무역구제 · 한국산 출입 업종 품목·출입처가 수출자로 나온 규정 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt) : ''}] ${all.length}건 · 원천 ${c.source ?? 'EU 관보'} ${c.status ?? '?'}(최근 21일 무역구제 문서 ${c.returned ?? 0}건${c.error ? `, ${c.error}` : ''})${c.newest ? ` · 목록의 가장 새 문서 ${String(c.newest).slice(5, 10)}${fastOk && !stalled ? '(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤는 빠른 목록으로 봄)' : '(출판청 목록은 관보 게재보다 며칠 늦다 — 그 뒤 관보는 아직 못 봄, 0건 아님)'}` : ''}${fastNote}${doc.stale ? ' · ⚠ 이번 조회 실패, 직전 상태' : ''}`];
   for (const r of all.slice(0, limit)) {
-    out.push(`- ${r.tier}${r.isNew ? ' [신규]' : r.baseline ? ' [기준선]' : ''} · ${r.date} · ${r.kind} · ${r.number}${r.korea ? ' · 한국산' : ''} · 「${String(r.title).slice(0, 220)}」`);
+    out.push(`- ${r.tier}${r.isNew ? ' [신규]' : r.baseline ? ' [기준선]' : ''} · ${r.date} · ${r.kind} · ${r.number}${r.korea ? ' · 한국산' : ''} · 「${cut(r.title, 220)}」`);
     if ((r.companies ?? []).length) out.push(`   본문에 출입처: ${r.companies.join('·')}${r.korea ? '' : ' — 제목에 한국 없음(출입처 해외 법인이 수출자일 수 있다)'}`);
     if ((r.rates ?? []).length) out.push(`   제1조 세율: ${r.rates.map((x) => `${x.exporter} ${x.rate}${x.code ? `(${x.code})` : ''}`).join(' · ')}`);
     for (const t of (r.snippets ?? []).slice(0, 2)) out.push(`   본문 대목: "${t}"`);
@@ -1087,6 +1217,7 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
     if (m.stages?.notified?.url && m.latest !== 'notified') out.push(`   사전 신고 원문: ${m.stages.notified.url}`);
     out.push(`   원문: ${m.stages?.[m.latest]?.url ?? ''}`);
   }
+  if (mergers.length > limit) out.push(`… 남은 ${mergers.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (mergers.length) out.push('   검증 상태: EU 관보 공고 제목(자동). 사전 신고는 심사 시작일 뿐 승인 아님 · 승인은 \'이의 없음\' 결정. 계열사(POSCO FLOW·POSCO International 등)는 뺐다. 거래 구조·지분·금액은 회사 확인');
   // 12-07 EU CBAM(탄소국경조정) 법령·공고 — 철강·알루미늄 수출에 걸리는 규칙(기자가 11-25 2026/2498 K-ETS 공제 인정을 다뤘다)
   const cbam = (doc.cbam ?? []).filter((r) => matches(q, r.title, r.kind, (r.topics ?? []).join(' '), 'CBAM 탄소국경조정 carbon border'));
@@ -1095,9 +1226,10 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
     // 12-07: 날짜는 채택일(관보 게재일 아님) — 2026/2498은 11-05 채택·11-16 게재. 수집 창은 채택일 최근 cbamDays일(60)
     out.push(`\n[EU 관보 CBAM(탄소국경조정) · 제목에 CBAM 규정(2023/956)이 든 법령·공고 · 채택일 최근 ${doc.cbamDays ?? 30}일 창으로 모은 목록(날짜는 채택일, 관보 게재는 며칠~몇 주 뒤)] ${cbam.length}건`);
     for (const r of cbam.slice(0, limit)) {
-      out.push(`- ${r.baseline ? '[기준선] ' : ''}${r.date} · ${r.kind} · ${r.number ?? r.celex} · 「${String(r.title).slice(0, 260)}」${(r.topics ?? []).length ? ` · 제목 낱말 풀이: ${r.topics.join(' · ')}` : ''}`);
+      out.push(`- ${r.baseline ? '[기준선] ' : ''}${r.date} · ${r.kind} · ${r.number ?? r.celex} · 「${cut(r.title, 260)}」${(r.topics ?? []).length ? ` · 제목 낱말 풀이: ${r.topics.join(' · ')}` : ''}`);
       out.push(`   원문: ${r.url}`);
     }
+    if (cbam.length > limit) out.push(`… 남은 ${cbam.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (cbam.length) out.push('   검증 상태: EU 관보 제목(자동, 번역 아님). 적용 시점·대상 품목·한국 탄소 가격(K-ETS) 공제 여부는 본문 확인. 출판청 목록은 관보 게재보다 며칠 늦다');
   }
   // 12-08 EU 집행위 무역총국 소식(policy.trade.ec.europa.eu/news_en 첫 화면) — 출판청 적재가 12-04부터 멈춰 그날 관보 규정을 못 봤다.
@@ -1108,10 +1240,11 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
       + `${doc.dgNewsError ? ` · ⚠ 이번 조회 실패(${doc.dgNewsError}) — 직전 목록` : ''}`);
     for (const x of dgn.slice(0, limit)) {
       const tags = [x.korea ? '한국 언급' : '', x.beat ? '출입 업종 품목' : '', x.safeguard ? '세이프가드(모든 나라산)' : ''].filter(Boolean);
-      out.push(`- ${x.baseline ? '[기준선] ' : ''}${x.date} · ${x.type || '소식'}${tags.length ? ` · ${tags.join(' · ')}` : ''} · 「${String(x.title).slice(0, 220)}」`
+      out.push(`- ${x.baseline ? '[기준선] ' : ''}${x.date} · ${x.type || '소식'}${tags.length ? ` · ${tags.join(' · ')}` : ''} · 「${cut(x.title, 220)}」`
         + `${x.summary ? ` — ${reverseClip(x.summary, 220)}` : ''}`);
       out.push(`   원문: ${x.url}`);
     }
+    if (dgn.length > limit) out.push(`… 남은 ${dgn.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (dgn.length) out.push('   검증 상태: 집행위 무역총국 누리집 소식(자동, 영어 원문 요약 — 번역 아님). 대상 원산지·업체별 세율·시행일은 관보 규정 본문으로 확인');
   }
   return out;
@@ -1139,7 +1272,9 @@ export function traSection(tra, q = '', limit = 15, showAll = false, fromIso = '
     out.push(`- ${d.tier}${d.isNew ? ' [신규]' : ''} · 게시 ${d.published || '날짜 없음'} · ${d.case} · ${d.party}${d.ptype && d.ptype !== d.party ? `(${d.ptype})` : ''} · 「${d.title}」`);
     out.push(`   ${d.why}${(d.companies ?? []).length ? ` · 출입처 ${d.companies.join('·')}` : ''}${(d.mentions ?? []).length ? `(본문에 나온 이름 ${d.mentions.join('·')})` : ''}${d.govMention ? ' · 본문에 한국 정부' : ''}`);
     if ((d.fileList ?? []).length) out.push(`   파일 ${d.fileList.length}개: ${d.fileList.slice(0, 5).map((f) => f.name).join(', ')}${d.fileList.length > 5 ? ' 외' : ''}`);
-    if ((d.snippets ?? []).length) out.push(`   본문 대목(${d.pdfFile ?? '첫 PDF'}, ${d.pdfPages ?? '?'}쪽 중 앞 40쪽): ${d.snippets.map((t) => `"${t}"`).join(' / ')}`);
+    // 12-13: 40쪽 이하 PDF는 다 읽었으니 '20쪽 중 앞 40쪽'이 아니라 '20쪽'(tra_file_watch.PDF_PAGES = 40, pdfPages는 전체 쪽 수)
+    const readPages = Number(d.pdfPages) > 40 ? `${d.pdfPages}쪽 중 앞 40쪽` : Number(d.pdfPages) > 0 ? `${d.pdfPages}쪽 전부` : '앞 40쪽까지';
+    if ((d.snippets ?? []).length) out.push(`   본문 대목(${d.pdfFile ?? '첫 PDF'}, ${readPages}): ${d.snippets.map((t) => `"${t}"`).join(' / ')}`);
     else if (d.pdfError) out.push(`   본문 못 읽음(${d.pdfError})`);
     else if (d.detail === 'pending') out.push('   파일 목록은 다음 실행에서 읽음(이번 실행 한도)');
     out.push(`   원문: ${d.url}`);
@@ -1165,7 +1300,18 @@ export function cbsaSection(cbsa, events, q = '', limit = 12, showAll = false, f
   const out = [`\n[캐나다 CBSA · 한국 관련 사건 ${cases.length}건(조사·종료재심·행정재심) · 확인 ${String(cbsa.checkedAt).slice(0, 16)} · 기준선 ${String(cbsa.baselineAt ?? '').slice(0, 10)}]`];
   if (failed.length) out.push(`미확인(0건 아님): ${failed.join(' · ')} — 아래는 직전에 읽은 것`);
   const shownSor = new Set();
-  const sorRows = (rows) => { const n = showAll ? 12 : 6; return `${rows.slice(0, n).map((r) => `${r.exporter} ${Object.entries(r.vals ?? {}).map(([k, v]) => `${k} ${v}`).join('·')}`).join(' · ')}${rows.length > n ? ' 외' : ''}`; };
+  // 12-13: 덤핑 표와 덤핑·보조금 표에 같은 수출자가 같은 마진으로 두 번 나오면 한 줄로 합친다('Sam Hwan Steel 덤핑 마진 0% · Sam Hwan Steel 덤핑 마진 0%·보조금 N/A')
+  const mergeSor = (rows) => {
+    const out = [];
+    for (const r of rows ?? []) {
+      const key = String(r.exporter ?? '').toLowerCase().replace(/[\s.,]+/g, ' ').trim();
+      const prev = out.find((x) => x.key === key && Object.entries(r.vals ?? {}).every(([k, v]) => !(k in x.vals) || x.vals[k] === v));
+      if (prev) Object.assign(prev.vals, r.vals ?? {});
+      else out.push({ key, exporter: r.exporter, vals: { ...(r.vals ?? {}) } });
+    }
+    return out;
+  };
+  const sorRows = (raw) => { const rows = mergeSor(raw); const n = showAll ? 12 : 6; return `${rows.slice(0, n).map((r) => `${r.exporter} ${Object.entries(r.vals ?? {}).map(([k, v]) => `${k} ${v}`).join('·')}`).join(' · ')}${rows.length > n ? ' 외' : ''}`; };
   const line = (c) => {
     const docs = [...(c.docs ?? [])].filter((d) => !/^(?:Exhibit list|Listing of counsel)/i.test(d.title)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
     const last = docs.slice(0, showAll ? 8 : 3).map((d) => `${d.date || '날짜 없음'} 「${d.title}」`).join(' · ');
@@ -1212,6 +1358,8 @@ export function cbsaSection(cbsa, events, q = '', limit = 12, showAll = false, f
     if (act) out.push(`   가장 최근 절차 줄: ${act.date || '날짜 없음'} 「${act.title}」`);
     out.push(`   원문: ${m.url}`);
   }
+  // 12-13: 머리줄은 '출입처 이름이 있는 5건'인데 limit 2건만 보이고 끝나면 나머지가 없는 줄로 읽힌다
+  if (named.length > limit) out.push(`… 남은 ${named.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (!named.length) out.push('없음');
   // 12-01: 같은 사건·같은 실행에 문서 줄이 있으면 '사건 머리 바뀜' 줄은 따로 세지 않는다(radar_today와 같음)
   const caseRun = (e) => `${String(e.id ?? '').split(':').slice(0, 2).join(':')}|${e.detectedAt}`;
@@ -1224,6 +1372,7 @@ export function cbsaSection(cbsa, events, q = '', limit = 12, showAll = false, f
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.label} · ${e.text}${(e.companies ?? []).length ? ` · 출입처 ${e.companies.join('·')}` : ''}`);
     out.push(`   원문: ${e.url}`);
   }
+  if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   out.push('   검증 상태: CBSA 누리집 목록·조치 쪽(자동). 문서 제목과 날짜만 읽었다 — 판정 내용·세율·정상가격은 원문 문서(Statement of reasons 등)에서 확인. 수출자 표의 이름은 정상가격을 받은 곳이라는 뜻이고 덤핑 판정 대상이라는 뜻이 아니다. 회사 입장은 회사 확인');
   return out;
 }
@@ -1268,6 +1417,10 @@ export function auEprSection(epr, events, q = '', limit = 8, showAll = false, fr
     const dates = AU_DATES.map(([k, ko]) => { const v = auDate(c.dates, k); return v && !/^N\/?A$/i.test(v) ? `${ko} ${v}` : null; }).filter(Boolean);
     out.push(c.archived ? `   가장 최근 공지 ${c.subject ? `「${c.subject}」` : '?'}(${c.updated || '?'}) · 문서 ${c.n ?? docs.length}건${dates.length ? ` · ${dates.join(' · ')}` : ''}`
       : `   다음 단계 ${c.milestone || '?'} · 목록 마지막 갱신 ${c.updated || '?'} · 문서 ${c.n ?? docs.length}건${dates.length ? ` · ${dates.join(' · ')}` : ''}`);
+    // 12-13: 698(KG스틸)은 최종 권고 기한 11-16이 지났는데 '다음 단계 Final Report'만 보였다 — 지난 기한과 장관 결정 대기를 적는다(시한 추정은 section=ahead와 같은 규칙)
+    const fr = !c.archived && Number.isFinite(nowMs) ? dmyIso(auDate(c.dates, 'Final recommendation due no later than')) : '';
+    const today = Number.isFinite(nowMs) ? new Date(nowMs + 9 * 3600000).toISOString().slice(0, 10) : '';
+    if (fr && fr < today) out.push(`   ⚠ 최종 권고 기한 ${fr} 지남 · 진행 목록에 남아 있음 — 장관 결정 공고(ADN) 전, 결정 시한 추정 ${new Date(Date.parse(`${fr}T00:00:00Z`) + 30 * 86400000).toISOString().slice(0, 10)}(최종 권고 기한+30일, section=ahead)`);
     const who = c.info?.Applicant ?? c.info?.Applicants;
     if (who || c.info?.['Inquiry Period']) out.push(`   ${who ? `신청인 ${who}` : ''}${who && c.info?.['Inquiry Period'] ? ' · ' : ''}${c.info?.['Inquiry Period'] ? `조사 대상 기간 ${c.info['Inquiry Period']}` : ''}`);
     if (shown.length) out.push(`   최근 문서: ${shown.map(docLine).join(' · ')}`);
@@ -1308,6 +1461,7 @@ export function auEprSection(epr, events, q = '', limit = 8, showAll = false, fr
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.label} · ${e.text}${(e.companies ?? []).length ? ` · 출입처 ${e.companies.join('·')}` : ''}`);
     out.push(`   원문: ${e.url}`);
   }
+  if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   out.push('   검증 상태: 호주 ATRC 누리집 사건 페이지를 기자 컴퓨터 브라우저로 읽은 것(자동). 문서 제목·종류·날짜와, 출입처 이름이 든 문서는 PDF에서 한국·출입처 이름이 든 문장을 그대로 옮겼다(자동 고르기 — 앞뒤 맥락·표·수치는 원문 PDF에서 확인). 의견서는 낸 쪽의 주장이고 조사기관 판단이 아니다. 제목에 회사 이름이 있다는 것만으로 그 회사가 낸 문서라고 단정하지 않는다(다른 당사자가 그 회사를 다룬 문서일 수 있다). 회사 입장은 회사 확인');
   return out;
 }
@@ -1329,6 +1483,7 @@ export function cittSection(citt, events, q = '', limit = 8, showAll = false, fr
     const issued = (c.rows ?? []).filter((r) => r.url).pop();
     out.push(`   원문: ${issued?.url ?? citt.url}`);
   }
+  if (cases.length > limit) out.push(`… 남은 ${cases.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (!cases.length) out.push('없음(쪽을 못 읽었으면 미확인)');
   const gone = (citt.gone ?? []).filter((g) => matches(q, g.no, g.title));
   if (gone.length) out.push(`진행 목록에서 빠진 사건: ${gone.map((g) => `${g.no} ${g.title}(${String(g.goneAt).slice(0, 10)} 감지)`).join(' · ')} — 결정이 나왔을 수 있음(CITT 결정 사이트에서 확인)`);
@@ -1338,8 +1493,16 @@ export function cittSection(citt, events, q = '', limit = 8, showAll = false, fr
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.label} · ${e.text}`);
     out.push(`   원문: ${e.url}`);
   }
+  if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   out.push('   검증 상태: CITT 누리집 진행 사건 쪽(자동). 문서 이름과 날짜만 읽었다 — 결정 내용(피해 인정·조치 연장 여부)은 결정문에서 확인. 일정은 CITT가 바꿀 수 있다. 표에 회사 이름이 없다 — 어느 회사가 대상인지는 CBSA 조치 쪽의 한국 수출자 표와 회사 확인');
   return out;
+}
+
+// 12-12: 미국 관보 줄의 날짜는 게재일이다 — 사전 공개본(게재 전 영업일 08:45 미 동부)은 게재일이 오늘 뒤라 trade_remedies에 '2026-12-14 · 예비 판정'처럼
+// 앞날 날짜만 보였다(radar_today는 '게재 예정'을 붙인다). 오늘(한국) 뒤 날짜면 게재 전이라고 밝힌다 — 공개는 이미 됐고 기사 시점은 지금이다.
+export function frAheadNote(x, nowMs) {
+  const todayK = new Date(nowMs + 9 * 3600000).toISOString().slice(0, 10);
+  return String(x?.date ?? '') > todayK ? ` (게재 예정 — ${x.pi ? '사전 공개본으로 이미 공개' : '게재 전 공개'})` : '';
 }
 
 export async function tradeRemedies(ctx, args) {
@@ -1363,13 +1526,18 @@ export async function tradeRemedies(ctx, args) {
     const out = [`다가오는 해외 판정 일정 — 앞으로 ${span}일 · 무역구제 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`
       + ` · EU 관보 ${eu ? `${String(eu.generatedAt ?? '').slice(0, 16)}` : '수집 전'}`, `원천: 캐나다 CBSA·CITT, 호주 ATRC 사건 페이지, EU 개시 공고(규정상 시한), 태국 사건 쪽 징수·담보 끝 날짜·단계 표, 일본 재무성 공고(잠정 관세 기간·조사 연장 날짜, 없으면 개시+1년), 미국 관보(상무부·ITC 고시에 적힌 날짜, 행정재심 예비 결과는 법정 시한, 원심 ITC 최종 판정은 상무부 최종+45일 법정 최대치)·EDIS 새 청원 접수일+법정 시한, 영국 TRA 사건 예정표(구속력 없음), 인도 DGTR 개시일+규칙(Rule 17·23), 대만 관무서 사건 표의 개시일+규정(경제부 40일·재정부 70일 — 추정). 우회 조사는 계산 안 함.`];
     out.push(`\n[날짜순] ${items.length}건`);
-    for (const a of items.slice(0, Math.max(limit, 30))) out.push(...aheadLine(a).map((l, i) => (i === 0 && !a.beat ? `${l} (출입 업종 품목 아님)` : l)));
+    // 12-12: limit을 줘도 30줄 아래로는 안 줄었다(Math.max) — 안 주면 30줄, 주면 그만큼. 잘리면 남은 건수를 적는다
+    const shownN = args.limit == null ? 30 : limit;
+    for (const a of items.slice(0, shownN)) out.push(...aheadLine(a).map((l, i) => (i === 0 && !a.beat ? `${l} (출입 업종 품목 아님)` : l)));
+    if (items.length > shownN) out.push(`… 남은 ${items.length - shownN}건(limit로 늘리기, 최대 60)`);
     if (!items.length) out.push('없음(수집을 못 읽었으면 미확인)');
     out.push(AHEAD_NOTE);
     out.push(...euProceedingLines(eu, new Date(ctx.now.getTime() + 9 * 3600000).toISOString().slice(0, 10), q, matches));
     return textResult(out.join('\n'));
   }
+  const runNote = await runFailNote(ctx, 'trade-remedy.yml', doc.generatedAt);
   const out = [`무역구제 감시(해외·국내 무역위원회) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `원천: ${checks.map((c) => `${c.source} ${c.status}(${c.returned ?? 0}${c.error ? `, ${c.error}` : ''})`).join(' · ')}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
 
@@ -1399,11 +1567,13 @@ export async function tradeRemedies(ctx, args) {
       + `${fr.some((x) => x.thirdCountry) ? ` · 그중 다른 나라산 사건(출입처 해외 법인) ${fr.filter((x) => x.thirdCountry).length}건` : ''}`
       + `${t3 ? ` · 출입처 이름 질의 ${t3.error ? `실패(${t3.error})` : `${t3.returned ?? 0}건 중 새 후보 ${t3.candidates ?? 0}`}` : ''}`);
     for (const x of sorted.slice(0, limit)) {
-      out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.date} · ${x.stage}${x.section337 ? ' · 337조' : ''}${x.thirdCountry ? ' · 다른 나라산(본문에 출입처 해외 법인 — 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님)' : ''} · ${x.title}`);
+      out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.date}${frAheadNote(x, ctx.now.getTime())} · ${x.stage}${x.section337 ? ' · 337조' : ''}${x.thirdCountry ? ' · 다른 나라산(본문에 출입처 해외 법인 — 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님)' : ''} · ${x.title}`);
       if (x.itcOutcome?.korea) out.push(`   ITC ${x.itcOutcome.phase} 판정: ${itcText(x.itcOutcome)} — 원문 "${itcQuote(x.itcOutcome.quote, 220)}"`);
       if (x.rateChange?.length) out.push(`   세율 크게 바뀜: ${rateChangeText(x)}`);
       if (x.rateTable) out.push(`   세율${rateText(x).replace(/^ · /, ' — ')}`);
-      for (const n of (x.named ?? []).slice(0, 5)) out.push(`   본문의 ${n.company}(${n.mentions}곳): ${n.lines.map((l) => `"${l}"`).join(' / ')}`);
+      // 12-12: 정정 고시는 본문에 회사 이름이 없다 — '본문의 현대제철(0곳): "정정 대상 판정…의 세율 표"'가 본문 인용처럼 보였다. 이름 출처를 밝히고 정정 문장(원문)을 붙인다
+      for (const n of (x.named ?? []).slice(0, 5)) out.push(x.namedVia && !n.mentions ? `   ${n.company}: 본문에 이름 없음 — ${x.namedVia}에서 온 이름` : `   본문의 ${n.company}(${n.mentions}곳): ${n.lines.map((l) => `"${l}"`).join(' / ')}`);
+      if (x.correction?.quote) out.push(`   정정 문장(원문): "${String(x.correction.quote).slice(0, 260)}"`);
       for (const t of (x.memoUnusual ?? []).slice(0, 3)) out.push(`   결정문 목차 — 흔치 않은 항목(관보 부록 원문): "${t}"`);
       for (const t of (x.memoNamed ?? []).slice(0, 3)) out.push(`   결정문 목차 — 출입처 이름(관보 부록 원문): "${t}"`);
       if (x.bodyError) out.push(`   본문 조회 실패(${x.bodyError}) — 업체명 미확인`);
@@ -1444,7 +1614,7 @@ export async function tradeRemedies(ctx, args) {
     if (off.length) out.push(`감시 안 함: ${off.map((p) => `${p.label}(${p.error})`).join(', ')}`);
     for (const e of ev.slice(0, limit)) {
       out.push(`- ${String(e.detectedAt).slice(0, 16)} · ${e.country} · ${e.label}`);
-      out.push(`   잡힌 사실: ${e.text}`);
+      out.push(`   잡힌 사실: ${lineText(e)}`);
       if (foreignGloss(e.pageId, e.text)) out.push(`   ${foreignGloss(e.pageId, e.text)}`);
       if (doc.dgtrCases?.[e.url]) out.push(`   사건 페이지: ${dgtrCaseNote(doc.dgtrCases[e.url], true).replace(/^DGTR 사건 페이지: /, '')}`);
       const docNote = dgtrDocNote(doc.dgtrCases?.[e.url], true);
@@ -1455,11 +1625,16 @@ export async function tradeRemedies(ctx, args) {
       if (stale) out.push(`   주의: ${staleNoticeNote(stale)}`);
       out.push(`   원문: ${e.url}`);
     }
+    if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (renumbered) out.push(`(목록 일련번호만 바뀐 재감지 ${renumbered}건은 뺐다 — 같은 줄의 첫 감지에 표시)`);
     if (!ev.length) out.push('이 기간 감지된 새 공고 줄·새 소진 없음(열리지 않은 목록은 미확인).');
   }
   out.push('\n다음: 원문은 source_document로 연다(미국 관보·EU·무역위 상세; EDIS 첨부 PDF는 토큰이 필요해 EDIS 누리집에서 문서 번호로) → 대상 품목·업체·세율·소진일·회의 안건 확인 → news_check로 보도 대조 → 회사·협회 확인.');
-  return textResult(out.join('\n'));
+  // 12-13: section=jp(일본 재무성)에도 EU 쿼터·미국 고시·무역위·무역협회 규칙 8줄이 붙었다 — 구역을 고르면 그 구역 규칙과 공통 규칙만
+  const ruleWords = { quota: /쿼터|한국 전용/, us: /미국 고시/, ktc: /무역위원회|무역위 회의/, kita: /무역협회/ };
+  const docRules = new Set((doc.rules ?? []).map((r) => `규칙: ${r}`));
+  const keep = (l) => !section || !docRules.has(l) || ruleWords[section]?.test(l) || !Object.values(ruleWords).some((w) => w.test(l));
+  return textResult(out.filter(keep).join('\n'));
 }
 
 // Change events carry only the changed fields; name·address come from the stored factory row (운영 10-28: 'KG스틸 고용
@@ -1482,13 +1657,16 @@ export async function usRecalls(ctx, args) {
   const failed = checks.filter((c) => c.status !== 'ok');
   const rows = (doc.recalls ?? []).filter((x) => (!onlyNew || x.isNew)
     && matches(q, (x.why ?? []).map((w) => `${w.name} ${w.beat ?? ''}`).join(' '), x.makes?.join(' '), x.models, x.component, x.defect, x.supplierBox));
+  const runNote = await runFailNote(ctx, 'us-recalls.yml', doc.generatedAt);
   const out = [`미국 리콜(NHTSA 전체 리콜 파일) · 접수 최근 ${doc.windowDays ?? 21}일 수집(보관 120일) · 출입처 관련 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `점검 ${checks.length - failed.length}/${checks.length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.map((c) => `${c.source}(${c.error ?? `${c.errors}건 실패`})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
     out.push(`\n${x.isNew ? '[신규] ' : ''}${x.received} · ${x.campaign} · ${(x.why ?? []).map((w) => `${partyLabel(w.name)}(${w.role})`).join(' · ')}`);
     out.push(`   잡힌 사실: ${(x.makes ?? []).join('·')} ${x.models} · ${x.component} · 대상 ${Number(x.affected ?? 0).toLocaleString('en-US')}대${x.doNotDrive ? ' · 운행 중지 권고' : ''}${x.parkOutside ? ' · 실외 주차 권고' : ''}`);
-    out.push(`   결함(원문): ${String(x.defect ?? '').slice(0, 300)}`);
+    // 12-12 운영: 300자에서 자른 원문이 'high abso'·'fail to compl'처럼 끝 표시 없이 끊겼다 — 자르면 …
+    out.push(`   결함(원문): ${cut(x.defect, 300)}`);
     if (x.supplierBox) out.push(`   원보고서 공급사 칸(원문): ${supplierBoxText(x.supplierBox)}`);
     else if (x.reportError) out.push(`   원보고서: ${x.reportError}`);
     out.push(`   원문: ${x.url}${x.report ? ` · Part 573 ${x.report}` : ''}`);
@@ -1503,11 +1681,13 @@ export async function usRecalls(ctx, args) {
   for (const x of invs.slice(0, limit)) {
     out.push(`${x.isNew ? '[신규] ' : ''}${x.closed ?? x.opened} · ${x.action} ${x.type} ${x.kind} · ${(x.why ?? []).map((w) => `${w.name}(${w.role})`).join(' · ')}`);
     out.push(`   잡힌 사실: ${x.models} · ${x.component} · 「${x.subject}」 · 개시 ${x.opened}${x.closed ? ` · 종결 ${x.closed}` : ''}${(x.recallCampaigns ?? []).length ? ` · 연결 리콜 ${x.recallCampaigns.join(',')}` : ''}`);
-    if (x.summary) out.push(`   요약(원문): ${String(x.summary).slice(0, 300)}`);
+    if (x.summary) out.push(`   요약(원문): ${cut(x.summary, 300)}`);
     if (x.minorShare) out.push(`   현대·기아·한국GM 차종은 조사 대상 ${x.minorShare.split('/')[1]}줄 중 ${x.minorShare.split('/')[0]}줄 — 다른 제조사 조사에 함께 적힌 것이라 직접 조사로 보지 않음(B)`);
     out.push(`   원문: ${x.url}`);
     out.push('   검증 상태: NHTSA 공개 자료(자동). 조사 개시는 결함 확정이 아니고 종결은 결함 없음 판정이 아님. 국내 판매 차량 해당 여부는 회사·국토부 확인');
   }
+  // 12-13: 머리 '출입처 관련 7건'인데 limit 2건만 보이고 끝나던 것 — 리콜·제조사 통신 칸처럼 남은 수를 적는다
+  if (invs.length > limit) out.push(`… 남은 ${invs.length - limit}건`);
   const cm = doc.complaints;
   const cmCheck = checks.find((c) => c.source === 'NHTSA 소비자 결함 신고');
   const spikes = (cm?.spikes ?? []).filter((x) => x.active && (!onlyNew || x.isNew)
@@ -1526,6 +1706,7 @@ export async function usRecalls(ctx, args) {
     out.push(`   원문: ${x.url}`);
     out.push('   검증 상태: 소비자가 낸 신고(자동 집계) — 결함 확정 아님. 같은 원인인지·국내 판매 차종 해당 여부는 회사·국토부 확인');
   }
+  if (spikes.length > limit) out.push(`… 남은 ${spikes.length - limit}건`);
   out.push(...tsbSection(doc.tsbs, checks.find((c) => c.source === 'NHTSA 제조사 통신(TSB)'), q, limit, onlyNew, args.show_all === true || args.show_all === 'true'));
   out.push('\n다음: NHTSA 리콜 페이지(source_document)로 대상 차대·부품 확인 — 원보고서(Part 573)·제조사 통신 PDF는 source_document가 못 읽어 링크를 직접 연다 → 국내 판매 여부·자동차리콜센터 → news_check.');
   return textResult(out.join('\n'));
@@ -1626,22 +1807,31 @@ export async function scoopReverse(ctx, args) {
   return textResult(out.join('\n'));
 }
 
+// EPA compare note: range change vs the year before, or a powertrain the model never had in the file before.
+export function epaCompare(c) {
+  if (c?.newType) return `${c.since ?? '?'}년형부터 이 파일에 ${(c.previousTypes ?? []).join('·') || '?'}만 있다가 ${c.newType} 처음`;
+  return `직전 ${c?.previousYear ?? '?'}년형 주행거리 ${(c?.previousRanges ?? []).join('/')}마일`;
+}
+
 export async function usEpa(ctx, args) {
   const doc = await readFeed(ctx, 'us-epa');
   if (!doc) return missing('미국 EPA 인증', '매일 06:20');
   if (doc.broken) return textResult('저장된 EPA 결과 형식 오류 — 미확인.', true);
   const q = String(args.company ?? '').trim();
-  const kind = ['새 모델', '주행거리 변화', '연식 변경'].includes(args.kind) ? args.kind : null;
+  const kind = ['새 모델', '주행거리 변화', '새 파워트레인', '연식 변경'].includes(args.kind) ? args.kind : null;
   const limit = clampInt(args.limit, 1, 60, 20);
   const failed = (doc.checks ?? []).filter((c) => c.status !== 'ok');
   const rows = (doc.vehicles ?? []).filter((v) => (!kind || v.kind === kind) && matches(q, v.company, v.make, v.model, v.baseModel));
+  // 12-12: us-epa.yml이 12-11 19:56 성공 뒤 2회 연속 실패인데 이 머리는 그때 결과의 '파일 정상'만 보였다(radar_today에만 실패 줄)
+  const runNote = await runFailNote(ctx, 'us-epa.yml', doc.generatedAt);
   const out = [`미국 EPA 인증(fueleconomy.gov) · 현대차·기아·제네시스 새 등록 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 60, true)}`,
+    ...(runNote ? [runNote] : []),
     failed.length ? `미확인(0건 아님): ${failed.map((c) => `${c.source}(${c.error})`).join(', ')}` : `파일 정상 · 갱신 ${(doc.checks ?? [])[0]?.fileModified ?? '?'}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const v of rows.slice(0, limit)) {
     out.push(`\n${v.isNew ? '[신규] ' : ''}${v.created ?? '?'} · ${v.kind} · ${v.year} ${v.make} ${v.model}`);
     out.push(`   잡힌 사실: ${v.vclass ?? ''} · ${v.drive ?? ''} · ${v.trany ?? ''}${v.atvType ? ` · ${v.atvType}` : ''}${v.evMotor ? ` · 모터 ${v.evMotor}` : ''}${v.range ? ` · 주행거리 ${v.range}마일` : ''}${v.comb ? ` · 복합 ${v.comb}${v.atvType === 'EV' ? 'MPGe' : 'mpg'}` : ''}`);
-    if (v.compare) out.push(`   비교: 직전 ${v.compare.previousYear}년형 주행거리 ${v.compare.previousRanges.join('/')}마일`);
+    if (v.compare) out.push(`   비교: ${epaCompare(v.compare)}`);
     out.push(`   원문: ${v.url}`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
@@ -1650,8 +1840,9 @@ export async function usEpa(ctx, args) {
   if (vins.length) {
     out.push(`\n[NHTSA vPIC 새 모델명(VIN 등록)] ${vins.length}건`);
     for (const v of vins.slice(0, limit)) out.push(`- ${v.isNew ? '[신규] ' : ''}${String(v.firstSeen).slice(0, 10)} · ${v.make} '${v.model}' · ${(v.years ?? []).join('·')}년형 · ${v.url}`);
+    if (vins.length > limit) out.push(`… 남은 ${vins.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   }
-  out.push('\n다음: 미국 사양이다 — 국내 출시·인증 여부와 사양은 회사 확인. 새 모델·주행거리 변화·새 모델명은 news_check로 보도 대조.');
+  out.push('\n다음: 미국 사양이다 — 국내 출시·인증 여부와 사양은 회사 확인. 새 모델·주행거리 변화·새 파워트레인·새 모델명은 news_check로 보도 대조.');
   return textResult(out.join('\n'));
 }
 
@@ -1664,7 +1855,9 @@ export async function krFuel(ctx, args) {
   const limit = clampInt(args.limit, 1, 60, 20);
   const c = (doc.checks ?? [])[0] ?? {};
   const rows = (doc.vehicles ?? []).filter((v) => (!kind || v.kind === kind) && matches(q, v.company, v.maker, v.model));
+  const runNote = await runFailNote(ctx, 'kr-fuel.yml', doc.generatedAt);
   const out = [`국내 자동차 표시연비 신고(에너지공단, 공공데이터포털) · 출입처 브랜드 새 신고 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 60, true)}`,
+    ...(runNote ? [runNote] : []),
     c.status === 'ok' ? `목록 정상 · 전체 ${c.rows}행 · 출입처 ${c.beatRows}행${c.note ? ` · ${c.note}` : ''}` : `미확인(0건 아님): ${c.error ?? c.status}${c.status === 'unset' ? ` — ${doc.dataset ?? ''}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const v of rows.slice(0, limit)) {
@@ -1673,7 +1866,9 @@ export async function krFuel(ctx, args) {
     if (v.compare) out.push(`   비교: 같은 모델명 이전 행 1회 충전 ${v.compare.previousRanges.join('/')}km`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
-  if (!rows.length) out.push('\n새 신고 없음(첫 실행은 기준선, 조회 실패·활용신청 전이면 미확인).');
+  // 12-12: '새 신고 0건'이 출입처가 안 낸 건지 원천 목록이 멈춘 건지 — 목록 전체에서 가장 늦은 등록일을 밝힌다
+  if (c.status === 'ok' && c.latestRegistered) out.push(`\n${rows.length ? '' : '새 신고 없음 · '}원천 목록 전체에서 가장 늦은 등록일 ${c.latestRegistered}`);
+  else if (!rows.length) out.push('\n새 신고 없음(첫 실행은 기준선, 조회 실패·활용신청 전이면 미확인).');
   out.push('\n다음: 연비 신고는 출시 확정이 아니다 — 출시 시점·가격·사양은 회사 확인. 새 모델명은 news_check로 보도 대조.');
   if (!kind) out.push(...freeRepairSection(doc, q, limit, args.show_all === true || args.show_all === 'true', ctx));
   return textResult(out.join('\n'));
@@ -1775,10 +1970,16 @@ export function dgtrDocNote(c, all = false) {
 const LETTERHEAD = /^[\s\S]{0,120}?\b(?:Regd\.?|Registered)\s*Office\s*:[\s\S]{0,600}?\bwww\.[A-Za-z0-9.-]+(?:\/[\w./-]*)?\s*/i;
 // 머리글 다음의 받는 곳(거래소 주소)도 떼고 제목(Sub:)부터 — 600자 안에 제목이 있을 때만
 const SUBJECT_START = /\b(?:Sub(?:ject)?\s*[:.\-–]|Dear\s+Sir)/i;
+// 12-12: 보도자료를 붙여 보내는 공문('Please find enclosed … Encl: As above')도 떼고, 거래소 받는 곳 주소뿐이면 본문 없음 — india_filings_watch와 같은 규칙
+const COVER_LETTER = /^[\s\S]{0,200}?\bPlease find (?:enclosed|attached)\b[\s\S]{0,500}?\bEncl(?:osures?)?\s*[:.]?\s*(?:As above|a\/a)\b\s*/i;
+const ADDRESS_ONLY = /^(?:Date\s*:[\s\S]{0,40}?)?\s*To,?\s[\s\S]{0,400}(?:Stock Exchange|Dalal Street|Exchange Plaza)/i;
 export const stripLetterhead = (t) => {
-  const s = String(t ?? '').replace(LETTERHEAD, '').trim();
+  let s = String(t ?? '').replace(LETTERHEAD, '').trim();
   const m = SUBJECT_START.exec(s.slice(0, 600));
-  return m && /Stock Exchange|BSE Limited|Dalal Street/i.test(s.slice(0, m.index)) ? s.slice(m.index) : s;
+  if (m && /Stock Exchange|BSE Limited|Dalal Street/i.test(s.slice(0, m.index))) s = s.slice(m.index);
+  else if (!SUBJECT_START.test(s) && ADDRESS_ONLY.test(s)) return '';
+  const rest = s.replace(COVER_LETTER, '').trim();
+  return rest.length >= 40 ? rest : s;
 };
 
 // 일본 공고 본문 출입처: 부과 대상에서 뺀 생산자('(注2)LG CHEM, LTD.により生産されたものを除く', 11-27 BPA 확정)는 '본문에 출입처'와 나눠 적는다
@@ -1793,6 +1994,8 @@ function jpNamed(det) {
 // 자동차리콜센터 '무상점검·수리' 게시판(kr_free_repair.py, 11-14): 연비 신고와 같은 저장소(kr-fuel)의 freeRepair 구역.
 // 무상수리는 리콜(시정조치)이 아니고 보도자료가 따로 없는 경우가 많다. 출입처 브랜드 글만 보이고 다른 브랜드는 show_all에서만.
 export const FREE_REPAIR_SOURCE = '자동차리콜센터 무상점검·수리 게시판';
+// 12-12: 주 공고 대목을 글자 수로만 자르면 'by and among the Po」'처럼 낱말 가운데서 끝났다 — 마지막 빈칸(40자 안)에서 끊고 '…'
+export const clipWords = (v, n) => { const t = String(v ?? '').trim(); if (t.length <= n) return t; const cut = t.lastIndexOf(' ', n); return `${t.slice(0, cut > n - 40 ? cut : n).trimEnd()} …`; };
 const clipText = (v, n) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n).trimEnd()}…` : t; };
 // 국내 무상수리 공지 ↔ 미국 NHTSA 리콜 자동 대조(free_repair_us.py, 11-22): 같은 차종(미국 판매 이름)·생산기간 연식을 조회해 부품 낱말이 맞은 리콜.
 // 같은 결함이라는 확인이 아니다. 미국 판매 이름을 모르는 차종은 조회하지 않았다(없음이 아님).
@@ -1821,6 +2024,12 @@ export function usTsbLine(list) {
     + list.map((m) => `${m.campaign ? `캠페인 ${m.campaign} · ` : ''}${m.kind} · 문서 ${m.doc} ${m.date}${tsbDays(m.leadDays)} · ${(m.models ?? []).join('·')} ${(m.years ?? []).join('·')} · 맞은 낱말 ${(m.parts ?? []).join('·')} · 「${clipText(m.summary ?? '', 160)}」 ${m.url}`).join('\n     ');
 }
 
+// 12-12: 무상수리 공지 4913(쏘렌토)의 기간이 '2026-12-10 ~ 2026-06-09'로 끝이 시작보다 앞이었다 — 그대로 두되 날짜를 믿기 전에 원문을 보라고 적는다
+export function backwardsRange(v) {
+  const m = /^\s*(\d{4}-\d{2}-\d{2})\s*~\s*(\d{4}-\d{2}-\d{2})/.exec(String(v ?? ''));
+  return Boolean(m && m[2] < m[1]);
+}
+const BACKWARDS = '(끝나는 날이 시작보다 앞 — 공지 오기 또는 읽기 오류일 수 있음, 첨부 고객통지문·회사 확인)';
 export function freeRepairSection(doc, q, limit, showAll, ctx) {
   const fr = doc?.freeRepair;
   const c = (doc?.checks ?? []).find((x) => x.source === FREE_REPAIR_SOURCE);
@@ -1840,7 +2049,7 @@ export function freeRepairSection(doc, q, limit, showAll, ctx) {
   for (const x of rows.slice(0, limit)) {
     out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.date || '?'} · ${x.company ? `${x.tier} · ${x.company}` : '다른 브랜드'} · ${x.title} · 글 번호 ${x.no}`);
     if (x.detail === 'ok') {
-      out.push(`   잡힌 사실: ${x.maker || '제작사 ?'} · ${x.model || '차명 ?'} · 대상 ${Number.isFinite(x.units) ? `${x.units.toLocaleString('en-US')}대` : '대수 미기재'}${x.produced ? ` · 생산기간 ${x.produced}` : ''}${x.period ? ` · 무상수리 기간 ${x.period}` : ''}`);
+      out.push(`   잡힌 사실: ${x.maker || '제작사 ?'} · ${x.model || '차명 ?'} · 대상 ${Number.isFinite(x.units) ? `${x.units.toLocaleString('en-US')}대` : '대수 미기재'}${x.produced ? ` · 생산기간 ${x.produced}${backwardsRange(x.produced) ? BACKWARDS : ''}` : ''}${x.period ? ` · 무상수리 기간 ${x.period}${backwardsRange(x.period) ? BACKWARDS : ''}` : ''}`);
       if (x.brandConflict) out.push(`   ⚠ 게시판 머리말·제작사 칸은 ${x.brandConflict.board} — ${x.brandConflict.by}은(는) ${x.brandConflict.found}(공지 오기일 수 있음, 원문·회사 확인)`);
       // swapped: 공지가 '무상점검내용'에 조치를, '조치사항'에 원인 문장을 적었다(11-22 4884) — 수집기가 바꿔 읽었으니 칸 이름을 밝힌다
       if (x.reason) out.push(`   ${x.swapped ? '원인(공지의 조치 칸 원문 — 공지가 두 칸을 바꿔 적어 바꿔 읽음)' : '내용(공지 원문)'}: 「${clipText(x.reason, 320)}」`);
@@ -1850,6 +2059,8 @@ export function freeRepairSection(doc, q, limit, showAll, ctx) {
       if (x.company && us) out.push(`   ${us}`);
       const tsb = usTsbLine(x.usTsb);
       if (x.company && tsb) out.push(`   ${tsb}`);
+      const inv = usInvLine(x.usInv);
+      if (x.company && inv) out.push(`   ${inv}`);
     } else if (x.company) out.push(`   상세 ${x.detail === 'failed' ? `못 읽음(${x.detailError ?? '실패'}) — 대수·내용 미확인` : x.detail === 'pending' ? '읽기 대기(다음 실행)' : '안 읽음'}`);
     out.push(`   원문: ${x.url} (상세 주소가 따로 없다 — 게시판에서 글 번호·제목으로 찾는다)`);
   }
@@ -1859,16 +2070,69 @@ export function freeRepairSection(doc, q, limit, showAll, ctx) {
   return out;
 }
 
+// 12-12: 같은 차종·연식·부품 낱말의 미국 결함조사(NHTSA ODI — us_recalls 저장소 120일). 조사 개시는 결함 확정이 아니고 종결은 결함 없음 판정이 아니다.
+export function usInvLine(list) {
+  if (!(list ?? []).length) return '';
+  return `미국 결함조사 대조(자동 · 같은 차종·연식·부품 낱말 — 조사는 결함 확정 아님, 같은 결함인지 미확인)\n     `
+    + list.map((m) => `${m.key} ${m.type} ${m.kind} · 개시 ${m.opened || '?'}${tsbDays(m.leadDays)}${m.closed ? ` · 종결 ${m.closed}` : ''} · ${(m.models ?? []).join('·')} · 맞은 낱말 ${(m.parts ?? []).join('·')} · 「${clipText(m.subject ?? '', 120)}」 ${m.url}`).join('\n     ');
+}
+
+// 12-12: 팰리세이드(12-04)는 가격 줄 5개 중 4개가 +$100, 하나만 +$200($50,070→$50,270)이라 '일괄 조정'이 안 붙고 아무 말도 없었다 —
+// 대부분이 같은 폭이면 그 폭과 다른 줄(옛값→새값)을 밝혀, 기자가 다른 트림 한 줄을 바로 본다. 짝은 낮은 값부터(트림 대응은 원문 확인)
+export function mostlyUniformPriceNote(e) {
+  const nums = (list) => (list ?? []).map((x) => Number(((/\$\s?([\d,]+)/.exec(String(x)) ?? [])[1] ?? '').replace(/,/g, ''))).filter((v) => v > 0).sort((a, b) => a - b);
+  const a = nums(e?.added?.price);
+  const r = nums(e?.removed?.price);
+  if (a.length < 3 || a.length !== r.length) return '';
+  const d = a.map((v, i) => v - r[i]);
+  const count = new Map();
+  for (const x of d) count.set(x, (count.get(x) ?? 0) + 1);
+  const [mode, n] = [...count].sort((x, y) => y[1] - x[1])[0];
+  const odd = d.map((x, i) => i).filter((i) => d[i] !== mode);
+  if (!mode || !odd.length || n * 2 <= a.length || odd.length > 2) return '';
+  const money = (v) => `${v > 0 ? '+' : '−'}$${Math.abs(v).toLocaleString('en-US')}`;
+  const usd = (v) => `$${v.toLocaleString('en-US')}`;
+  const rest = odd.map((i) => `${money(d[i])}(${usd(r[i])}→${usd(a[i])})`).join(', ');
+  return ` · 가격 줄 ${a.length}개 중 ${n}개 ${money(mode)}, 나머지 ${odd.length}개 ${rest} — 대부분 같은 폭, 다른 줄은 트림별 변경일 수 있음(낮은 값부터 짝지음 — 트림 대응은 원문·회사 확인)`;
+}
+
 // 12-07: 현대차 미국 차종 목록·아이오닉5·팰리세이드·싼타페 페이지 가격 줄이 12-04에 모두 +$100씩 바뀌었다 — 페이지 안 가격 줄이 둘 이상이고
 // 빠진 줄·새 줄이 같은 수이며 낮은 값부터 짝지은 차이가 모두 같으면 '일괄 조정'으로 밝힌다(차종별 인상과 구분 — 공통 요금·표기 기준 변경일 수도)
 export function uniformPriceNote(e) {
   const nums = (list) => (list ?? []).map((x) => Number(((/\$\s?([\d,]+)/.exec(String(x)) ?? [])[1] ?? '').replace(/,/g, ''))).filter((v) => v > 0).sort((a, b) => a - b);
   const a = nums(e?.added?.price);
   const r = nums(e?.removed?.price);
-  if (a.length < 2 || a.length !== r.length) return '';
-  const d = a.map((v, i) => v - r[i]);
+  const money = (v) => `${v > 0 ? '+' : '−'}$${Math.abs(v).toLocaleString('en-US')}`;
+  if (a.length >= 2 && a.length === r.length) {
+    const d = a.map((v, i) => v - r[i]);
+    if (d[0] && d.every((x) => x === d[0])) return ` · 가격 줄 ${a.length}개 모두 ${money(d[0])} — 일괄 조정(트림별 인상과 다름 — 공통 요금·표기 기준 변경일 수도, 회사 확인)`;
+  }
+  return byModelShift(e, money);
+}
+// 12-12: 차종 목록 페이지(현대차 미국 vehicles 12-04)는 모든 차종 시작가가 +$100인데 노트가 없었다 — 한 차종의 새 가격이 다른 차종의 옛 가격과
+// 같으면(싼타페 $35,300 → 다른 줄이 새로 $35,300) 그 값은 빠진 줄·새 줄 어디에도 안 남아 줄 수가 어긋난다. 가격 줄에 붙은 '근처 차명'이 빠진 줄·새 줄에
+// 한 번씩만 있는 차종끼리 짝지어, 셋 이상이 모두 같은 폭이면 그렇게 밝힌다(짝 못 지은 줄은 센다)
+function byModelShift(e, money) {
+  const models = e?.priceModels ?? {};
+  const named = (list) => {
+    const out = new Map(), seen = new Map();
+    for (const x of list ?? []) {
+      const name = models[String(x).toLowerCase()];
+      const v = Number(((/\$\s?([\d,]+)/.exec(String(x)) ?? [])[1] ?? '').replace(/,/g, ''));
+      if (!name || !(v > 0)) continue;
+      seen.set(name, (seen.get(name) ?? 0) + 1);
+      out.set(name, v);
+    }
+    for (const [n, c] of seen) if (c > 1) out.delete(n);   // 한 차종에 가격 줄이 여럿이면 짝을 모른다
+    return out;
+  };
+  const a = named(e?.added?.price), r = named(e?.removed?.price);
+  const pairs = [...a.keys()].filter((n) => r.has(n));
+  if (pairs.length < 3) return '';
+  const d = pairs.map((n) => a.get(n) - r.get(n));
   if (!d[0] || d.some((x) => x !== d[0])) return '';
-  return ` · 가격 줄 ${a.length}개 모두 ${d[0] > 0 ? '+' : '−'}$${Math.abs(d[0]).toLocaleString('en-US')} — 일괄 조정(트림별 인상과 다름 — 공통 요금·표기 기준 변경일 수도, 회사 확인)`;
+  const left = (e?.added?.price ?? []).length + (e?.removed?.price ?? []).length - 2 * pairs.length;
+  return ` · 같은 차명끼리 짝지은 시작가 ${pairs.length}개 모두 ${money(d[0])}${left > 0 ? `(짝 못 지은 가격 줄 ${left}개)` : ''} — 일괄 조정으로 보임(공통 요금·표기 기준 변경일 수도, 회사 확인)`;
 }
 
 const CIT_PIPE_RX = /\b(?:pipes?|tubes?|tubular|octg)\b/i;   // digest.mjs CIT_PIPE와 같은 규칙
@@ -1925,13 +2189,16 @@ export async function usLitigation(ctx, args) {
   // 소송 결과가 없거나 깨져도 OSHA 구역은 따로 보여 준다(다른 저장소)
   if (!doc || doc.broken) {
     const head = doc ? '저장된 소송 결과 형식 오류 — 미확인.' : missing('미국 소송·ITC', '평일 07:50').content[0].text;
-    return textResult([head, ...oshaSection(await readFeed(ctx, 'us-osha'), q, limit, onlyNew, routine, ctx), ...stateEnvSection(await readFeed(ctx, 'us-state-env'), q, limit, onlyNew, ctx)].join('\n'), true);
+    return textResult([head, ...await feedSection(ctx, 'us-osha', 'us-osha.yml', (d) => oshaSection(d, q, limit, onlyNew, routine, ctx)), ...await feedSection(ctx, 'us-state-env', 'us-state-env.yml', (d) => stateEnvSection(d, q, limit, onlyNew, ctx))].join('\n'), true);
   }
   const checks = doc.checks ?? [];
   const failed = checks.filter((c) => c.status !== 'ok');
   const base = (doc.cases ?? []).filter((x) => (!onlyNew || x.isNew) && matches(q, (x.beat ?? []).join(' '), x.caseName, x.category, x.court));
   const rows = base.filter((x) => routine || x.priority < 3);
+  // 12-12: 미 EPA·지방의회(#1762)처럼 저장된 결과 뒤 실행 실패를 머리에 — 실패는 radar_today 맨 위에만 있었다
+  const runNote = await runFailNote(ctx, 'us-litigation.yml', doc.generatedAt);
   const out = [`미국 소송·ITC 337조 · 최근 ${doc.windowDays}일 수집(보관 120일) · 출입처 당사자 사건 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `질의 ${checks.length - failed.length}/${checks.length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.slice(0, 6).map((c) => `${c.source}(${c.error})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   const ops = (doc.opinions ?? []).filter((x) => (!onlyNew || x.isNew) && matches(q, (x.beat ?? []).join(' '), x.caseName, x.holding));
@@ -1943,6 +2210,7 @@ export async function usLitigation(ctx, args) {
     if (x.reading) out.push(`   읽기(가설): ${x.reading}`);
     out.push(`   원문: ${x.url}${x.pdf ? ` · PDF ${x.pdf}` : ''}`);
   }
+  if (ops.length > limit) out.push(`… 남은 ${ops.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (!ops.length) out.push(doc.opinions ? '최근 판결 없음(판결 질의 실패면 미확인).' : '판결 감시 결과 없음 — 다음 수집(평일 07:50) 이후.');
   out.push(`\n[사건 접수 · 출입처 당사자] ${rows.length}건`);
   // 12-07: 국제무역법원 접수에는 다툰 판정 후보(접수 앞 31일 안 상무부 최종 판정 관보, 같은 출입처) — 가설
@@ -1951,7 +2219,9 @@ export async function usLitigation(ctx, args) {
     out.push(`\n${x.isNew ? '[신규] ' : ''}${x.dateFiled} · ${x.category} · ${(x.beat ?? []).join('·')}(${x.role})`);
     if (x.summary) out.push(`   한 줄: ${x.summary}`);
     out.push(`   잡힌 사실: ${x.court ?? x.courtId} ${x.docketNumber ?? ''} 「${x.caseName}」 접수${x.dateTerminated ? ` · 종결 ${x.dateTerminated}` : ''}${x.appealFrom ? ` · 원심 ${x.appealFrom}` : ''}${x.caseType ? ` · 유형 ${x.caseType}` : ''}`);
-    out.push(`   당사자 중 출입처: ${(x.matchedParties ?? []).join(', ')}${x.suitNature ? ` · 사건 유형 ${x.suitNature}` : ''}${x.cause ? ` · 근거 ${x.cause}` : ''}`);
+    // 12-12: 항소 사건 당사자 칸 'In re:  LS ELECTRIC CO., LTD.' — 머리말·겹친 칸은 떼고 같은 이름은 한 번(역할 칸이 이미 '(In re)')
+    const parties = [...new Set((x.matchedParties ?? []).map((p) => String(p).replace(/^\s*In\s+re\s*:\s*/i, '').replace(/\s+/g, ' ').trim()).filter(Boolean))];
+    out.push(`   당사자 중 출입처: ${parties.join(', ')}${x.suitNature ? ` · 사건 유형 ${x.suitNature}` : ''}${x.cause ? ` · 근거 ${x.cause}` : ''}`);
     const sus = citSuspects(x, fr);
     if (sus.length) out.push(`   ${citSuspectText(sus)}${sus[0].url ? ` · 관보 ${sus[0].url}` : ''}`);
     const prior = citPriorText(citPriorCases(x, doc.cases));
@@ -1974,8 +2244,8 @@ export async function usLitigation(ctx, args) {
     for (const n of (x.named ?? []).slice(0, 5)) out.push(`   본문의 ${n.company}(${n.mentions}곳): ${n.lines.map((l) => `"${l}"`).join(' / ')}`);
     out.push(`   원문: ${x.url}`);
   }
-  out.push(...oshaSection(await readFeed(ctx, 'us-osha'), q, limit, onlyNew, routine, ctx));
-  out.push(...stateEnvSection(await readFeed(ctx, 'us-state-env'), q, limit, onlyNew, ctx));
+  out.push(...await feedSection(ctx, 'us-osha', 'us-osha.yml', (d) => oshaSection(d, q, limit, onlyNew, routine, ctx)));
+  out.push(...await feedSection(ctx, 'us-state-env', 'us-state-env.yml', (d) => stateEnvSection(d, q, limit, onlyNew, ctx)));
   out.push('\n다음: 판결은 PDF(원문)에서 결론·세율·당사자 주장 확인 → news_check로 보도 대조. 사건은 소장(Complaint) 열람 → 청구 원인·금액·상대방 확인 → 회사 확인. ITC 고시는 source_document(federalregister.gov)로 연다. OSHA는 원문(osha.gov 점검 상세)에서 위반 기준·벌금·이의 제기 여부 확인 → 현지 보도·회사 확인.');
   return textResult(out.join('\n'));
 }
@@ -2030,6 +2300,20 @@ export function investeeBankruptcySection(doc, q = '', limit = 20, onlyNew = fal
   return out;
 }
 
+// 위반 통지가 없는 점검의 설명. 12-12 운영: 종결된 점검(한화큐셀 달튼 08-04 종결·크레이튼 04-10 종결)에도 '아직 미발부일 수 있음 — 개시 뒤 최대 6개월'이
+// 붙어 통지가 곧 나올 것처럼 읽혔다. 종결이면 통지 없이 닫힌 것, 진행 중인데 개시 뒤 6개월(통지 기한)이 지났으면 그렇다고 적는다.
+function noCitationNote(x, asOf) {
+  if (x.closed) return `(종결 ${x.closed} — 통지 없이 닫힌 점검, 원문에서 확인)`;
+  const opened = Date.parse(x.opened);
+  const now = Date.parse(asOf ?? '') || Date.now();
+  if (Number.isFinite(opened)) {
+    const limit = new Date(opened);
+    limit.setUTCMonth(limit.getUTCMonth() + 6);
+    if (now > limit.getTime()) return `(진행 중 · 개시 뒤 6개월(통지 기한 ${limit.toISOString().slice(0, 10)})이 지났는데 통지 기록 없음 — 원문에서 확인)`;
+  }
+  return '(아직 미발부일 수 있음 — 개시 뒤 최대 6개월)';
+}
+
 // 미국 OSHA 점검·위반(us_osha_watch.py): 출입처 미국 법인·공장. 사망·중대사고·사고·민원 점검과 위반 통지가 먼저, 정기·후속 점검은 include_routine.
 export function oshaSection(doc, q = '', limit = 20, onlyNew = false, routine = false, ctx = null) {
   if (!doc) return ['\n[미국 OSHA 점검·위반] 아직 수집 전 — 미확인'];
@@ -2065,7 +2349,7 @@ export function oshaSection(doc, q = '', limit = 20, onlyNew = false, routine = 
     out.push(x.atSite ? `   사업장: ${x.estab} — 출입처(${x.company}) 공장 주소 ${x.address ?? '?'} (${x.city ?? '?'}, ${x.state ?? '?'})의 하도급·협력사 점검(그 회사 점검, 출입처 책임 아님)${x.naics ? ` · NAICS ${x.naics}` : ''}`
       : `   사업장: ${x.estab} (${x.city ?? '?'}, ${x.state ?? '?'})${x.employees ? ` · 종업원 ${x.employees}명` : ''}${x.naics ? ` · NAICS ${x.naics}` : ''}`);
     out.push(v.length ? `   위반 통지 ${v.length}건(${kinds}) · 최초 벌금 합 $${(x.penaltyInitial ?? 0).toLocaleString('en-US')}${x.penaltyCurrent !== x.penaltyInitial ? ` → 현재 $${(x.penaltyCurrent ?? 0).toLocaleString('en-US')}` : ''} · 통지 ${[...new Set(v.map((y) => y.issued))].join(', ')}`
-      : '   위반 통지 없음(아직 미발부일 수 있음 — 개시 뒤 최대 6개월)');
+      : `   위반 통지 없음${noCitationNote(x, doc.generatedAt)}`);
     for (const a of (x.accidents ?? []).slice(0, 2)) out.push(`   사고 요약 ${a.date || '?'}${a.fatality ? ' · 사망' : ''}: ${String(a.desc ?? '').slice(0, 160)}${a.abstract ? ` — "${a.abstract.slice(0, 240)}"` : ''}`);
     out.push(`   원문: ${x.url}`);
   }
@@ -2085,7 +2369,7 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
   if (!doc) return ['\n[미국 주 환경 허가·공고] 아직 수집 전 — 미확인'];
   if (doc.broken) return ['\n[미국 주 환경 허가·공고] 저장 결과 형식 오류 — 미확인'];
   const checks = (doc.checks ?? []).map((c) => `${c.source} ${c.status}${c.error ? `(${c.error})` : ''}`).join(' · ');
-  const newIds = new Set((doc.events ?? []).map((e) => e.id));
+  const newIds = freshEventIds(doc);
   const rows = (doc.notices ?? []).filter((x) => (!onlyNew || newIds.has(x.id)) && matches(q, x.company, x.facility, x.state, x.noticeType, x.reason));
   const out = [`\n[미국 주 환경 허가·공고 · 출입처 미국 공장 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt, 60, true) : ''}] ${rows.length}건 · 원천 ${checks}`];
   // 12-06: 막힌 원천(브라이언 카운티 — GitHub 실행기 403)은 원천 상태에 안 넣고 목록 첫 화면 응답만 남긴다
@@ -2110,12 +2394,16 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
     // 12-08: 시설마다 한 줄 — 법령별 요약(상세 보고서, 7일마다)과 상세 보고서 주소
     const cap = q ? 20 : 6;
     for (const c of flagged.slice(0, cap)) {
-      out.push(`   · ${c.company} ${c.facility}(${c.state}${c.city ? ` ${c.city}` : ''}) — ${flags(c).join('·')}`
+      out.push(`   · ${c.company} ${echoName(c.facility)}(${c.state}${c.city ? ` ${c.city}` : ''}) — ${flags(c).join('·')}`
         + `${c.lastPenalty ? ` · 최근 벌금일 ${c.lastPenalty}${c.penalties ? `(5년 합 $${Number(c.penalties).toLocaleString('en-US')})` : ''}` : ''}`
         + `${c.dfrLine ? ` · 법령별: ${String(c.dfrLine).slice(0, 300)}${c.dfrAt ? `(${String(c.dfrAt).slice(5, 10)} 읽음)` : ''}` : ''}${c.rid ? ` · 상세 https://echo.epa.gov/detailed-facility-report?fid=${c.rid}` : ''}`);
     }
     if (flagged.length > cap) out.push(`   · … 외 ${flagged.length - cap}곳(company로 좁히기)`);
   }
+  // 12-12 운영: 2023년 조지아 대기 허가 같은 [기준선] 줄이 위에 서고 항만청 현대제철 [신규] 안건이 그 사이에 끼었다 —
+  // 신규 → 그 밖 → 기준선 차례로(같은 무리 안은 저장 순서 그대로)
+  const rank = (x) => (newIds.has(x.id) ? 0 : x.baseline ? 2 : 1);
+  rows.sort((a, b) => rank(a) - rank(b));
   for (const x of rows.slice(0, limit)) {
     const where = [x.county ? `${x.county} County` : '', x.address ?? ''].filter(Boolean).join(' · ');
     out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.state} · ${x.company} · ${x.facility}${where ? `(${where})` : ''} · ${x.noticeType ?? '공고'}`
@@ -2125,7 +2413,7 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
     if (x.operation) out.push(`   작업: ${x.operation}`);
     if (x.title) out.push(`   ${x.source === 'mvn' ? '요약' : x.source === 'lacup' ? '사업' : '문서'}: 「${x.title}」`);
     if (x.parish) out.push(`   위치: ${x.parish}`);
-    if (x.reason) out.push(`   ${x.source === 'ga' ? '신청 이유' : ['laci', 'lasbc'].includes(x.source) ? '안건 줄' : ['posl', 'bcboc', 'ascidb', 'vamrc', 'tnmc'].includes(x.source) ? '대목' : x.source === 'tnsfb' ? '사업 줄' : x.source === 'mvn' ? '공사 설명' : x.source === 'lacup' ? '공고 단락' : x.source === 'echo' ? '집행·준수 요약(ECHO 칸 그대로)' : x.source === 'usasp' ? '지급 기관·번호·거래 설명' : '공고 본문 앞부분'}: 「${String(x.reason).slice(0, ['bcboc', 'ascidb', 'tnsfb', 'vamrc', 'tnmc'].includes(x.source) ? 420 : 300)}」`);
+    if (x.reason) out.push(`   ${x.source === 'ga' ? '신청 이유' : ['laci', 'lasbc'].includes(x.source) ? '안건 줄' : ['posl', 'bcboc', 'ascidb', 'vamrc', 'tnmc'].includes(x.source) ? '대목' : x.source === 'tnsfb' ? '사업 줄' : x.source === 'mvn' ? '공사 설명' : x.source === 'lacup' ? '공고 단락' : x.source === 'echo' ? '집행·준수 요약(ECHO 칸 그대로)' : x.source === 'usasp' ? '지급 기관·번호·거래 설명' : '공고 본문 앞부분'}: 「${clipWords(x.reason, ['bcboc', 'ascidb', 'tnsfb', 'vamrc', 'tnmc'].includes(x.source) ? 420 : 300)}」`);
     out.push(`   원문: ${x.url}${x.code ? ` (${x.code})` : ''}`);
     if ((x.docs ?? []).length) out.push(`   문서: ${x.docs.map((d) => `${d.label} ${d.url}`).join(' · ')}`);
   }
@@ -2205,8 +2493,14 @@ export function retierPermit(x) {
   const own = ownNameNeighbor(x);
   return own ? { ...x, tier: own, ownNameNeighbor: true } : x;
 }
+// 12-13: 대수선·용도변경·개축 허가의 연면적도 기존 건물 전체다(LG화학 청주 대수선 484,055㎡가 새로 짓는 규모처럼 읽혔다) — 증축과 함께 표시
+export function buildingAreaNote(kind) {
+  if (kind === '증축') return '(건물 전체일 수 있음, 증축분 아님)';
+  if (['대수선', '용도변경', '개축', '재축'].includes(kind)) return `(기존 건물 전체 — ${kind} 규모 아님)`;
+  return '';
+}
 export function buildingLine(x) {
-  const area = x.totArea ? `연면적 ${Number(x.totArea).toLocaleString('en-US', { maximumFractionDigits: 0 })}㎡${x.archGbCdNm === '증축' ? '(건물 전체일 수 있음, 증축분 아님)' : ''}` : '연면적 미기재';
+  const area = x.totArea ? `연면적 ${Number(x.totArea).toLocaleString('en-US', { maximumFractionDigits: 0 })}㎡${buildingAreaNote(x.archGbCdNm)}` : '연면적 미기재';
   // 기본개요에 주용도가 없으면 동별개요(수집기가 채움)로: '가설건축물 2동' 등
   const counts = {};
   for (const d of x.dongs ?? []) counts[d.purpose ?? '용도 미기재'] = (counts[d.purpose ?? '용도 미기재'] ?? 0) + 1;
@@ -2242,7 +2536,10 @@ async function buildingSection(ctx, q, days, limit) {
   const rows = all.filter((x) => q || x.tier !== 'C').sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3)
     || Number(!!b.isNew) - Number(!!a.isNew) || String(b.permitted ?? '').localeCompare(String(a.permitted ?? '')));
   const freshCount = rows.filter((x) => x.isNew).length;
+  // 12-12: 저장된 결과 뒤 GitHub 실행 실패를 구역 머리에(radar_today에만 실패 줄이 있었다)
+  const runNote = await runFailNote(ctx, 'kr-building.yml', doc.generatedAt);
   const out = [`\n[공장 부지 건축허가 · 출입처 공장 ${doc.plants ?? '?'}곳 중 번지 확인 ${resolvedPlants(doc)}곳 · 허가일 최근 ${days}일] ${rows.length}건${freshCount ? `(이번에 새로 잡힘 ${freshCount})` : ''}${all.length - rows.length ? ` · 참고(C: 소규모·가설·이웃 건물) ${all.length - rows.length}건` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
+    ...(runNote ? [runNote] : []),
     `원천: ${checks.map((c) => `${c.source} ${c.status}${c.error ? `(${c.error})` : ''}`).join(' · ')}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   // Coverage gaps: plants whose lot is unknown and lots whose query failed have unknown permits, not none.
@@ -2253,7 +2550,8 @@ async function buildingSection(ctx, q, days, limit) {
   gap('번지 못 찾은 공장', doc.unresolved, (x) => `${x.company} ${x.plant ?? ''}(${x.road ?? '?'}, ${x.error ?? '?'})`);
   gap('조회 실패 번지', doc.archFailed, (x) => `${x.company} ${x.plant ?? ''}(${x.parcel ?? '?'}, ${x.error ?? '?'})`);
   for (const x of rows.slice(0, limit)) {
-    out.push(`- ${x.isNew ? '[신규] ' : ''}${x.permitted ?? '?'} · ${x.company} · ${x.kind}${x.bldNm ? ` · ${x.bldNm}` : ''}${x.dupes ? ` (같은 허가 ${x.dupes}줄 — 관리번호만 다름)` : ''}`);
+    // 12-13: 줄마다 등급 — 신축 1,000㎡ 이상(A)과 증축·대수선(B)이 한 목록에 섞여 머리 '11건'만으로는 어느 줄이 A인지 몰랐다
+    out.push(`- ${x.isNew ? '[신규] ' : ''}${x.permitted ?? '?'} · ${x.tier ?? '?'} · ${x.company} · ${x.kind}${x.bldNm ? ` · ${x.bldNm}` : ''}${x.dupes ? ` (같은 허가 ${x.dupes}줄 — 관리번호만 다름)` : ''}`);
     out.push(`   잡힌 사실: ${buildingLine(x)}`);
     out.push(x.otherName
       ? `   검증 상태: 건물명에 다른 회사 이름('${x.otherName}') — 출입처 공장 번지에 붙은 이웃·계열사 건물로 보임(C). 건축주는 지자체(건축과) 확인`
@@ -2291,14 +2589,24 @@ async function insolvencySection(ctx, q, days, limit) {
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const e of rows.slice(0, limit)) {
     const ind = e.industry ?? {};
-    out.push(`\n${e.isNew ? '[신규] ' : ''}${e.posted ?? '게시일 미상'} · ${e.kind} · ${e.company} · ${e.court}${e.caseNo ? ` ${e.caseNo}` : ''}${e.division ? `(${e.division})` : ''}`);
+    out.push(`\n${e.tier ? `${e.tier} · ` : ''}${e.isNew ? '[신규] ' : ''}${e.posted ?? '게시일 미상'} · ${e.kind} · ${e.company} · ${e.court}${e.caseNo ? ` ${e.caseNo}` : ''}${e.division ? `(${e.division})` : ''}`);
     out.push(`   잡힌 사실: 공고 「${e.title}」${ind.label ? ` · 공장등록 업종 ${ind.label}${ind.code ? `(${ind.code}${ind.industry ? ` ${ind.industry}` : ''})` : ''}` : ''}${ind.product ? ` · 주생산품 ${uniqueList(ind.product)}` : ''}${ind.employees != null ? ` · 종업원 ${ind.employees}명` : ''}${ind.address ? ` · ${ind.address}` : ''}${ind.factories > 1 ? ` · 같은 이름 등록 공장 ${ind.factories}곳` : ''}${identityNote(ind)}${e.watch ? ` · 협력사 명단: ${[e.watch.beat, e.watch.relation, e.watch.evidence].filter(Boolean).join(' · ')}` : ''}${!ind.label && !e.watch ? ' · 공장등록 없음(이름 낱말만)' : ''}`);
     out.push(`   원문: ${e.url ?? e.listUrl}${e.url && e.listUrl ? ` (안 열리면 ${e.listUrl} 에서 법원·사건번호로 검색)` : ''}`);
-    out.push('   검증 상태: 법원 공고(절차 단계). 같은 이름의 다른 회사일 수 있음(주소·대표자 대조). 출입처와의 거래·납품 영향은 회사·출입처 확인 필요');
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('조건에 맞는 출입 업종 회생·파산 공고 없음(위 미확인 법원·업종 조회 대기는 0건 아님).');
+  // 12-13 kr_official: 모든 공고 줄에 같은 검증 문장이 붙어 8건이면 8번 되풀이됐다 — 목록 끝에 한 번
+  else out.push('   검증 상태(모든 공고 공통): 법원 공고(절차 단계). 같은 이름의 다른 회사일 수 있음(주소·대표자 대조). 출입처와의 거래·납품 영향은 회사·출입처 확인 필요');
   return out;
+}
+
+// 12-12 운영: 울산 남구 새올 목록에는 공고번호 칸이 없어(10-30 형식) '잡힌 사실:  「…」'처럼 번호 자리가 비었다 — 상세 페이지 본문의
+// '고시공고번호 : 울산광역시 남구 공고 제2026-2027호'에서 번호를 읽는다(제목 속 허가 번호 '[제2026-28-1호, …]'는 공고 번호가 아니다)
+export function localNoticeNo(x) {
+  const no = String(x?.no ?? '').trim();
+  if (no) return no;
+  const m = /고시\s*공고\s*번호\s*:\s*([^:]{0,40}?(?:공고|고시)\s*제?\s*\d{4}\s*-\s*\d+\s*호)/.exec(String(x?.detail?.body ?? ''));
+  return m ? m[1].replace(/\s+/g, ' ').trim() : '';
 }
 
 // Notices of the cities and counties where beat plants are (kr-local feed, 새올 고시·공고), shown under kr_official.
@@ -2314,13 +2622,14 @@ async function localSection(ctx, q, days, limit) {
   const rows = all.filter((x) => q || x.tier !== 'C').sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3)
     || String(b.date ?? '').localeCompare(String(a.date ?? '')));
   const out = [`\n[지자체 고시·공고 · 출입처 공장 시·군 ${checks.length}곳 새올 목록 · 처음 본 날 최근 ${days}일] 출입처 관련 ${rows.length}건${all.length - rows.length ? ` · 참고(제철소·산업단지 계획 등) ${all.length - rows.length}건(company 낱말로 보기)` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
-    `원천: 시·군 ${checks.length - bad.length}/${checks.length} 정상${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 8).map((c) => `${c.source}(${c.status === 'failed' ? c.error ?? '실패' : c.error ? `일부 — ${String(c.error).slice(0, 70)}` : '일부'})`).join(', ')}` : ''}`,
+    `원천: 시·군 ${checks.length - bad.length}/${checks.length} 정상${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 8).map((c) => `${c.source}(${c.status === 'failed' ? c.error ?? '실패' : c.error ? `일부 — ${String(c.error).slice(0, 70)}` : '일부'})`).join(', ')}${bad.length > 8 ? ` 외 ${bad.length - 8}곳` : ''}` : ''}`,
     ...(typeof doc.healthNote === 'string' && doc.healthNote ? [doc.healthNote.slice(0, 300)] : []),
     ...(checks.some((c) => c.via) ? [`기자 컴퓨터 브라우저로 읽은 곳(해외 IP 차단): ${checks.filter((c) => c.via).map((c) => `${c.source}(${String(c.via).match(/\d{4}-\d\d-\d\dT\d\d:\d\d/)?.[0]?.replace('T', ' ') ?? '?'}${/Aside/.test(c.via) ? ' Aside' : ''})`).join(', ')}`] : []),
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
     out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[첫 조회 기준선] ' : ''}${x.date ?? '?'} · ${x.city} · ${x.company ?? '출입처 이름 없음'} · ${x.tier}`);
-    out.push(`   잡힌 사실: ${x.no ?? ''} 「${x.detail?.title ?? x.title}」 · ${x.dept ?? '담당 부서 미기재'}${x.plants ? ` (이 시·군의 출입처 공장: ${x.plants})` : ''}`);
+    const no = localNoticeNo(x);
+    out.push(`   잡힌 사실: ${no ? `${no} ` : ''}「${x.detail?.title ?? x.title}」 · ${x.dept ?? '담당 부서 미기재'}${x.plants ? ` (이 시·군의 출입처 공장: ${x.plants})` : ''}`);
     if (x.detail?.body) out.push(`   본문 앞부분(상세 페이지${x.detailVia === 'browser' ? ', 기자 컴퓨터에서 읽음' : ''}): ${x.detail.body}`);
     const outline = attachmentOutline(x);
     if (outline) out.push(`   첨부 원문에서 뽑은 사업 개요(자동${x.detailVia === 'browser' ? '·기자 컴퓨터에서 읽음' : ''} — 첨부 원문 확인): ${outline}`);
@@ -2347,7 +2656,10 @@ export async function workforceSection(ctx, q, days, limit) {
   if (!doc) return ['\n[사업장 인력(국민연금)] 결과 없음 — 미확인(평일 15:50 실행 확인)'];
   if (doc.broken) return ['\n[사업장 인력(국민연금)] 저장 형식 오류 — 미확인'];
   const m = doc.month;
+  // 12-12: kr_official 구역 머리도 저장된 결과 뒤 GitHub 실행 실패를 알린다(radar_today에만 실패 줄이 있었다)
+  const runNote = await runFailNote(ctx, 'kr-workforce.yml', doc.generatedAt);
   const out = [`\n[사업장 인력(국민연금 가입 사업장) · 자료 ${ymLabel(m)} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}]`,
+    ...(runNote ? [runNote] : []),
     `원천: ${(doc.checks ?? []).map((c) => `${c.source} ${c.status}(${c.returned ?? 0}${c.error ? `, ${c.error}` : ''}${c.note ? `, ${c.note}` : ''}${c.pending ? `, 남은 채우기 ${c.pending}곳` : ''})`).join(' · ')}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   const fmt = (n) => (n == null ? '?' : Number(n).toLocaleString('en-US'));
@@ -2373,15 +2685,36 @@ export async function workforceSection(ctx, q, days, limit) {
   const ev = (doc.events ?? []).filter((e) => String(e.detectedAt) >= from && matches(q, e.company, e.text));
   out.push(`- 감지된 변화 · 최근 ${days}일 ${ev.length}건`);
   for (const e of ev.slice(0, limit)) out.push(`  ${e.tier} · ${String(e.detectedAt).slice(0, 10)} · ${e.kind} · ${e.company}: ${e.text}`);
+  // 12-13: 변화가 limit보다 많을 때 잘린 줄 수를 알림(조용히 잘리던 것)
+  if (ev.length > limit) out.push(`  … 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   const pj = (doc.projects ?? []).filter((p) => !p.baseline && matches(q, p.company, p.title, (p.names ?? []).join(' ')));
   const base = (doc.projects ?? []).filter((p) => p.baseline && matches(q, p.company, p.title, (p.names ?? []).join(' ')));
-  out.push(`- 출입처 이름이 든 공사(시공사 현장 사업장을 공사 이름으로 묶음): 새로 잡힌 ${pj.length}건 · 첫 조회 기준선 ${base.length}건(투자 낱말 ${base.filter((p) => p.tier === 'A').length})`);
+  // 12-13: 위 감지 줄(새 공사 현장·묶음)에 「공사 이름」이 이미 나온 공사는 아래 공사 목록에서 뺀다 — 같은 공사가 두 번 나왔다
+  // (운영: 기아 3건·르노코리아·넥센타이어·현대차 2건·포스코 앞 6건). 묶음 줄의 '외 N곳'에 가려진 공사는 그대로 아래에 남는다.
+  const evText = ev.slice(0, limit).map((e) => String(e.text ?? '')).join('\n');
+  const pjAll = pj.length;
+  for (let i = pj.length - 1; i >= 0; i -= 1) if (pj[i].title && evText.includes(`「${pj[i].title}」`)) pj.splice(i, 1);
+  out.push(`- 출입처 이름이 든 공사(시공사 현장 사업장을 공사 이름으로 묶음): 새로 잡힌 ${pjAll}건${pjAll - pj.length ? `(위 감지 줄과 같은 ${pjAll - pj.length}건은 뺌)` : ''} · 첫 조회 기준선 ${base.length}건(투자 낱말 ${base.filter((p) => p.tier === 'A').length})`);
   const bySites = (a, b) => (b.sites ?? 1) - (a.sites ?? 1);
   for (const p of [...pj.sort(bySites), ...base.filter((x) => x.tier === 'A').sort(bySites)].slice(0, limit)) {
-    out.push(`  ${p.baseline ? '[기준선] ' : ''}${p.tier} · ${p.company} · 「${p.title}」 · 현장 ${p.sites ?? 1}곳 · ${ymLabel(p.month)} 자료${p.adptDt ? ` · 첫 현장 적용 ${p.adptDt}` : ''}${p.members != null ? ` · 가입자 ${p.members}명` : ''}`);
+    out.push(`  ${p.baseline ? '[기준선] ' : ''}${p.tier} · ${p.company} · 「${p.title}」 · 현장 ${p.sites ?? 1}곳 · ${ymLabel(p.month)} 자료${p.adptDt ? ` · 첫 현장 적용 ${String(p.adptDt).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3')}` : ''}${p.members != null ? ` · 가입자 ${p.members}명` : ''}`);
   }
+  const shown = pj.length + base.filter((x) => x.tier === 'A').length;
+  if (shown > limit) out.push(`  … 남은 공사 ${shown - limit}건(limit을 늘리거나 company로 좁히기)`);
   out.push('   검증 상태: 국민연금 공개 자료(자동). 가입자 수≠전체 직원 수, 본사 일괄 신고는 공장별 수치 아님. 증감 이유·공사 규모는 회사 확인 전 미확인');
   return out;
+}
+
+// 회의 이름(CLIK MTGNM)은 의회마다 모양이 다르다 — 12-13: 전북도의회는 '제2026회경제산업건설위원회제3차(2026.11.12)'처럼 회기·차수·날짜를 붙여
+// 다른 의회('제300회 본회의')와 달리 붙어 있어 읽기 어려웠다. 끝 날짜 괄호를 떼고(날짜는 줄 앞에 따로 있다) 회기·차수 앞뒤를 띄운다.
+export function councilMeetingName(name) {
+  const s = String(name ?? '').trim();
+  if (!s) return '';
+  const t = s.replace(/\s*\(\s*\d{4}\s*\.\s*\d{1,2}\s*\.\s*\d{1,2}\s*\.?\s*\)$/, '')
+    .replace(/^(제\s*\d+\s*회)(?=[^\s\d(])/, '$1 ')
+    .replace(/([^\s(])(제\s*\d+\s*차)$/, '$1 $2')
+    .trim();
+  return t || s;
 }
 
 // 지방의회 회의록(council-minutes feed): 국회도서관 지방의정포털 회의록에서 출입처 이름 대목. kr_official section=council.
@@ -2394,14 +2727,19 @@ export async function councilSection(ctx, q, days, limit, includeMinor = false) 
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
   const base = (doc.items ?? []).filter((x) => String(x.firstSeen) >= from && matches(q, x.company, x.council, x.meeting, x.agenda, ...(x.snippets ?? [])));
   const rows = base.filter((x) => includeMinor || x.tier !== 'C');
+  // 12-12: council-minutes.yml 2회 연속 실패(12-12 09:10)인데 이 구역 머리는 12-11 결과만 — 결과 뒤 실패를 머리에
+  const runNote = await runFailNote(ctx, 'council-minutes.yml', doc.generatedAt);
   const out = [`\n[지방의회 회의록 · 국회도서관 지방의정포털 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)} · 처음 본 날 최근 ${days}일] ${rows.length}건`,
+    ...(runNote ? [runNote] : []),
     `원천: ${c.source ?? '?'} ${c.status ?? '?'}(새 회의록 ${c.returned ?? 0}, 상세 ${c.opened ?? 0}${c.pending ? `, 남은 ${c.pending}` : ''}${c.error ? `, ${c.error}` : ''}${c.note ? `, ${c.note}` : ''})`];
-  for (const x of rows.slice(0, limit)) {
+  for (const x of rows.slice(0, limit).map((r) => ({ ...r, meeting: councilMeetingName(r.meeting) }))) {
     const d = String(x.date ?? '');
-    out.push(`- ${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.council} ${x.meeting ?? ''} · ${x.company}${x.old ? ' · 옛 회의(늦게 공개 — 사건 낱말 있지만 C)' : ''}${x.outside ? ' · 공장 없는 지역(사건 낱말 있지만 C)' : ''}${x.agenda ? ` · 안건 ${String(x.agenda).slice(0, 80)}` : ''}`);
+    out.push(`- ${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.council} ${x.meeting ?? ''} · ${x.company}${x.old ? ' · 옛 회의(늦게 공개 — 사건 낱말 있지만 C)' : ''}${x.outside ? ' · 공장 없는 지역(사건 낱말 있지만 C)' : ''}${x.agenda ? ` · 안건 ${cut(x.agenda, 80)}` : ''}`);
     for (const sn of (x.snippets ?? []).slice(0, 2)) out.push(`   대목: 「${String(sn).slice(0, 300)}」`);
     out.push(`   원문: ${x.url || `회의록 번호 ${x.docid}(국회도서관 지방의정포털 검색)`}`);
   }
+  // 12-13: 머리줄은 'N건'인데 limit 건만 보이고 끝나면 나머지가 없는 줄로 읽힌다(지방의회·국회 회의록·노조 성명 같음)
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (base.length > rows.length) out.push(`(사건 낱말 없는 언급 ${base.length - rows.length}건 접음 — show_all=true)`);
   if (!rows.length) out.push('조건에 맞는 회의록 없음(첫 실행은 기준선, 조회 실패면 미확인).');
   out.push('   검증 상태: 지방의회 회의록(자동). 의원 질의는 주장 — 집행부 답변·회사 확인. 회의록은 회의 뒤 몇 주 늦게 공개');
@@ -2419,18 +2757,22 @@ export async function assemblySection(ctx, q, days, limit, includeMinor = false)
   const base = (doc.items ?? []).filter((x) => String(x.firstSeen) >= from && matches(q, x.company, x.committee, x.kind, x.meeting, x.agenda, ...(x.snippets ?? [])));
   const rows = base.filter((x) => includeMinor || x.tier !== 'C');
   const comms = (c.committees ?? []).map((n) => String(n).replace(/위원회$/, '')).join('·');
+  const runNote = await runFailNote(ctx, 'assembly-minutes.yml', doc.generatedAt);
   const out = [`\n[국회 회의록 · 열린국회정보 위원회·국정감사 회의록 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)} · 처음 본 날 최근 ${days}일] ${rows.length}건`,
+    ...(runNote ? [runNote] : []),
     `원천: ${c.source ?? '?'} ${c.status ?? '?'}(지켜보는 회의록 ${c.meetings ?? 0}, 새 ${c.returned ?? 0}, 읽음 ${c.read ?? 0}/${c.opened ?? 0}${c.pending ? `, 남은 ${c.pending} — 다음 실행` : ''}${c.notPosted ? `, 파일 아직 안 올라옴 ${c.notPosted}(날마다 다시 — 0건 아님)` : ''}${c.error ? `, ${c.error}` : ''})${comms ? ` · 위원회 ${comms}(소위 포함)` : ''}`];
   const ax = c.appendix;
   if (ax) out.push(`국정감사 서면질의·답변서(회의록 부록): 지켜보는 국정감사 회의 ${ax.meetings ?? 0}곳 중 부록 올라옴 ${ax.posted ?? 0}${ax.read ? ` · 이번에 읽음 ${ax.read}` : ''}${ax.pending ? ` · 남은 ${ax.pending} — 다음 실행` : ''}${(ax.posted ?? 0) === 0 ? ' — 아직 안 올라옴(0건 아님)' : ''}`);
   const rp = c.reports;
   if (rp) out.push(`국정감사 결과·처리결과보고서: 지켜보는 위원회 목록 ${rp.listed ?? 0}건${rp.baseline ? ` · 이번에 기준선 ${rp.baseline}` : ''} · 새 ${rp.new ?? 0}${rp.read ? ` · 읽음 ${rp.read}` : ''}${rp.waiting ? ` · 파일 아직 안 열림 ${rp.waiting}(날마다 다시)` : ''}${rp.pending ? ` · 남은 ${rp.pending} — 다음 실행` : ''}`);
-  for (const x of rows.slice(0, limit)) {
+  // 위원회 이름이 이미 '…위원회'로 끝나면 종류의 '위원회'를 되풀이하지 않는다(12-13 '조세소위원회 위원회 회의록').
+  for (const x of rows.slice(0, limit).map((r) => (/위원회$/.test(String(r.committee ?? '').trim()) && /^위원회\s/.test(String(r.kind ?? '')) ? { ...r, kind: String(r.kind).replace(/^위원회\s+/, '') } : r))) {
     const d = String(x.date ?? '');
-    out.push(`- ${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.committee} ${x.kind ?? ''} · ${x.company}${x.old ? ' · 옛 회의(늦게 읽음 — 사건 낱말 있지만 C)' : ''}${x.agenda ? ` · 안건 ${String(x.agenda).slice(0, 80)}` : ''}`);
+    out.push(`- ${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.committee} ${x.kind ?? ''} · ${x.company}${x.old ? ' · 옛 회의(늦게 읽음 — 사건 낱말 있지만 C)' : ''}${x.agenda ? ` · 안건 ${cut(x.agenda, 80)}` : ''}`);
     for (const sn of (x.snippets ?? []).slice(0, includeMinor ? 3 : 2)) out.push(`   대목: 「${String(sn).slice(0, 360)}」`);
     out.push(`   원문: ${x.url ?? `회의록 ${x.pid}`}`);
   }
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (base.length > rows.length) {
     const by = {};
     for (const x of base) if (x.tier === 'C') by[x.company] = (by[x.company] ?? 0) + 1;
@@ -2450,13 +2792,16 @@ export async function unionSection(ctx, q, days, limit, includeMinor = false) {
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
   const base = (doc.posts ?? []).filter((x) => String(x.firstSeen) >= from && matches(q, x.company, x.title, x.board, x.excerpt, ...(x.companies ?? [])));
   const rows = base.filter((x) => includeMinor || x.tier !== 'C');
+  const runNote = await runFailNote(ctx, 'union-notices.yml', doc.generatedAt);
   const out = [`\n[노조 성명·보도자료 · 금속노조·화섬식품노조 공개 게시판 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] ${rows.length}건`,
+    ...(runNote ? [runNote] : []),
     `원천: ${(doc.checks ?? []).map((c) => `${c.source} ${c.status}${c.error ? `(${c.error})` : ''}${c.note ? `(${c.note})` : ''}`).join(' · ')}`];
   for (const x of rows.slice(0, limit)) {
     out.push(`- ${x.tier} · ${String(x.date ?? x.firstSeen ?? '').slice(0, 16).replace('T', ' ')} · ${x.board} · 「${x.title}」 · 출입처 ${(x.companies ?? [x.company]).join('·')}${x.inTitle ? '' : '(본문에만)'}`);
     if (x.excerpt) out.push(`   앞부분: 「${String(x.excerpt).slice(0, 220)}」`);
     out.push(`   원문: ${x.url}`);
   }
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   const follow = base.filter((x) => x.tier === 'C' && x.followOf).length;
   if (base.length > rows.length) out.push(`(${follow ? `같은 행사 뒤 글(취재요청 → 보도자료) ${follow}건 · ` : ''}이름이 본문에만 있고 사건 낱말 없는 글 ${base.length - rows.length - follow}건 접음)`);
   if (!rows.length) out.push('조건에 맞는 글 없음(첫 실행은 기준선, 조회 실패면 미확인).');
@@ -2492,7 +2837,9 @@ export async function iepsSection(ctx, q, days, limit) {
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString().slice(0, 10);
   const rows = (doc.items ?? []).filter((x) => String(x.date ?? '') >= from && matches(q, x.company, x.site, x.industry, x.kind));
   const n = (k) => rows.filter((x) => String(x.kind).startsWith(k)).length;
+  const runNote = await runFailNote(ctx, 'ieps-permits.yml', doc.generatedAt);
   const out = [`\n[통합환경허가 정보공개 · 국립환경과학원 게시판(통합허가) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}] 게시 최근 ${days}일 출입처 글 ${rows.length}건(변경허가 ${n('변경')} · 통합허가 ${n('통합')})`,
+    ...(runNote ? [runNote] : []),
     `원천: ${c.source ?? '통합환경허가 정보공개(게시판)'} ${c.status ?? '?'}(목록 ${c.returned ?? 0}줄·${c.pages ?? 0}쪽${c.error ? `, ${c.error}` : ''})`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   // 지난 글 채우기(11-21): 회사 이름 검색 첫 쪽으로 출입처 사업장의 옛 허가 글을 기준선으로 넣는다 — 진행·멈춤을 보여 준다
@@ -2529,8 +2876,10 @@ export async function sanctionSection(ctx, q, days, limit) {
   const nRows = live.reduce((n, x) => n + x.rows.filter((r) => !r.missing).length, 0);
   const show = (row, bizno) => Object.entries(row ?? {}).filter(([, v]) => !(bizno && String(v).replace(/\D/g, '') === bizno))
     .map(([k, v]) => `${k}=${String(v).slice(0, 80)}`).join(' · ');
+  const runNote = await runFailNote(ctx, 'g2b-sanctions.yml', doc.generatedAt);
   const out = [`\n[나라장터 부정당제재 · 출입처 사업자번호 조회(지금 유효한 입찰참가자격 제한만) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}]`
     + ` 지금 제재 줄이 있는 곳 ${live.length}곳(${nRows}줄)${q ? ` — "${q}"` : ''}`,
+    ...(runNote ? [runNote] : []),
     `원천: ${c.source ?? '나라장터 부정당제재업체'} ${c.status ?? '?'}(조회 ${c.ok ?? 0}/${c.of ?? 0}곳 정상${c.errors ? ` · 실패 ${Object.entries(c.errors).map(([k, n]) => `${k} ×${n}`).join(', ')}` : ''})`
       + `${(doc.fields ?? []).length ? ` · 받은 칸 ${doc.fields.join(', ')}` : ' · 받은 칸 없음(줄이 한 번도 안 왔다)'}`,
     ...(doc.checks ?? []).slice(1).map((x) => `원천: ${x.source} ${x.status}${x.error ? `(${x.error})` : ''} — 지난 값으로 조회`)];
@@ -2563,7 +2912,9 @@ export async function laborSection(ctx, q, days, limit) {
   const capped = checks.filter((c) => c.note);
   const c = doc.counts ?? {};
   const short = (x) => x.source.replace(/지방노동위원회$/, '지노위').replace(/^중앙노동위원회$/, '중노위');
+  const runNote = await runFailNote(ctx, 'kr-labor.yml', doc.generatedAt);
   const out = [`\n[노동위 회의(조정·심판) · 출입처가 사건 당사자 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}]`,
+    ...(runNote ? [runNote] : []),
     `원천: 노동위원회 ${checks.length - failed.length - partial.length}/${checks.length}곳 정상 · 이번 실행 첫 화면 회의 ${c.meetings ?? '?'}건 · 오늘 읽은 회의 상세 ${c.details ?? '?'}건(사건 ${c.cases ?? '?'}, 조정 ${c['조정 사건'] ?? '?'})`
       + `${failed.length ? ` · 미확인(0건 아님): ${failed.map((x) => x.source).join(', ')}` : ''}`
       + `${partial.length ? ` · 일부 미확인: ${partial.map((x) => `${short(x)}(${x.error ?? '상세 일부 실패'})`).join(', ')}` : ''}`
@@ -2584,6 +2935,8 @@ export async function laborSection(ctx, q, days, limit) {
   if (ahead.length) {
     out.push(`- 앞으로 열릴 출입처 회의(오늘 포함, 달력·첫 화면) ${ahead.length}건 — 미뤄지거나 취소될 수 있음`);
     for (const n of ahead.slice(0, limit)) out.push(`  ${n.day} ${n.time} · ${n.tier} · ${n.company} · ${n.commissionName} ${n.meeting} · 사건 ${n.caseNo} 「${n.caseName}」`);
+    // 12-13: limit에서 잘린 앞날 회의가 말없이 빠지던 것 — 아래 '최근 N일' 목록처럼 남은 수를 적는다
+    if (ahead.length > limit) out.push(`  … 남은 ${ahead.length - limit}건(company 낱말로 좁히기)`);
   }
   const rows = (doc.notices ?? []).filter((n) => String(n.firstSeen) >= from && matches(q, n.company, n.caseName, n.commissionName));
   out.push(`- 출입처 사건 · 최근 ${days}일 ${rows.length}건`);
@@ -2617,6 +2970,8 @@ export function attachmentOutline(x, keys = ['사업명', '공사기간', '착�
 // Stack monitoring of beat plants (kr-stacks feed, 굴뚝 자동측정 TMS): which plants have stacks that stopped, and recent events.
 // 굴뚝 측정이 마지막으로 보인 실행(사업장 lastSeen 가운데 가장 늦은 것)과, 그보다 오래되면 '지금 상태'로 읽지 않는 시간(실행 3시간 × 2)
 export const STACK_STALE_MS = 6 * 3600000;
+// 측정기 쪽 상태 글자(수집기 kr_stack_watch.INSTRUMENT_STATUS와 같음) — 설비 멈춤 근거가 아니다
+export const STACK_INSTRUMENT_STATUS = new Set(['보수중', '기기점검', '미수신', '측정자료확인중']);
 export function stackLastGood(doc) {
   return (doc?.sites ?? []).map((s) => String(s.lastSeen ?? '')).filter(Boolean).sort().at(-1) ?? null;
 }
@@ -2627,7 +2982,9 @@ export async function stacksSection(ctx, q, days, limit) {
   const sites = (doc.sites ?? []).filter((s) => matches(q, s.company, s.name, s.area));
   const stacks = sites.reduce((n, s) => n + Object.keys(s.stacks ?? {}).length, 0);
   const obsOf = (s) => Math.max(0, ...Object.values(s.stacks ?? {}).map((st) => (st.obs ?? []).length));
+  const runNote = await runFailNote(ctx, 'kr-stacks.yml', doc.generatedAt);
   const out = [`\n[굴뚝 측정(공장 가동 신호) · 출입처 사업장 ${sites.length}곳 · 배출구 ${stacks}개 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}]`,
+    ...(runNote ? [runNote] : []),
     `원천: ${(doc.checks ?? []).map((c) => `${c.source} ${c.status}(${c.returned ?? 0}${c.terms ? `, 검색 ${c.terms}` : ''}${c.error ? `, ${c.error}` : ''})`).join(' · ')} · 기준선 ${String(doc.baselineSince ?? '').slice(0, 10)}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`),
     // 화면 쪽 규칙(수집기 규칙 글에는 없다 — 수집기를 바꾸면 push 실행이 굴뚝 조회를 한 번 더 하고 '연달아 N번' 셈이 당겨진다)
@@ -2640,17 +2997,32 @@ export async function stacksSection(ctx, q, days, limit) {
     out.push(`- 정기보수 메모(기자 판정 — 이 기간 멈춤·빠짐 신호는 레이더에서 접음) ${live.length}곳: `
       + live.map(([key, m]) => `${key.split(':').slice(1).join(':')} ${kstMD(m.at)} '${m.reason}' → ${kstMD(m.until)}까지`).join(' · '));
   }
-  const down = sites.filter((s) => (s.stopped ?? []).length).sort((a, b) => (b.stopped.length / Math.max(1, b.meaningful ?? 1)) - (a.stopped.length / Math.max(1, a.meaningful ?? 1)));
+  // 12-13: '지금 멈춤' 목록에 측정기 쪽 상태 글자('기기점검' 등) 배출구까지 멈춤으로 셌다(세아창원특수강 5·400번 모두 '기기점검') — 규칙상 판단 안 하는 상태라
+  // 멈춤 수에서 빼고, 그런 배출구로만 값이 낮은 사업장은 따로 한 줄로 적는다
+  const instr = (s, c) => STACK_INSTRUMENT_STATUS.has(s.stacks?.[c]?.status?.[0]);
+  const realStops = (s) => (s.stopped ?? []).filter((c) => !instr(s, c));
+  const instStops = (s) => (s.stopped ?? []).filter((c) => instr(s, c));
+  const instNote = (s) => `측정기 쪽 상태라 멈춤에서 뺀 배출구 ${instStops(s).length}개(${instStops(s).slice(0, 6).map((c) => `${c}번 '${s.stacks[c].status[0]}'`).join(', ')})`;
+  const down = sites.filter((s) => realStops(s).length)
+    .map((s) => (instStops(s).length ? { ...s, stopped: realStops(s), note: [instNote(s), s.note].filter(Boolean).join(' · ') } : s))
+    .sort((a, b) => (b.stopped.length / Math.max(1, b.meaningful ?? 1)) - (a.stopped.length / Math.max(1, a.meaningful ?? 1)));
+  const instOnly = sites.filter((s) => (s.stopped ?? []).length && !realStops(s).length);
   // 11-29: 원천이 끊긴 실행(11-28부터 사업장 0곳)에도 '지금 멈춤'이 마지막 성공 측정 그대로 남아 '지금'처럼 읽혔다 — 그 사실을 머리에 적는다
   const lastGood = stackLastGood(doc);
   const staleNow = doc.status === 'failed' || (lastGood && nowMs - Date.parse(lastGood) > STACK_STALE_MS);
   out.push(`- 지금 멈춤으로 판단한 배출구가 있는 사업장 ${down.length}곳(관측 6번 전 사업장은 판단 안 함)`
     + (staleNow && down.length ? ` — ⚠ 이번 조회 실패·측정 줄 없음: 아래는 마지막으로 측정이 보인 실행(${lastGood && Number.isFinite(Date.parse(lastGood)) ? new Date(Date.parse(lastGood) + 9 * 3600000).toISOString().slice(5, 16).replace('T', ' ') : '시각 미상'}) 기준이라 지금 상태는 미확인` : ''));
   for (const s of down.slice(0, limit)) {
-    out.push(`  ${s.company} · ${s.name}(${s.area ?? '지역 미상'}) · 평소 움직이던 배출구 ${s.meaningful ?? '?'}개 중 멈춤 ${s.stopped.length}개: ${s.stopped.slice(0, 8).map((c) => `${c}번(측정 ${s.stacks?.[c]?.lastDt ?? '?'}${s.stacks?.[c]?.stoppedSince ? `, 멈춤 ${s.stacks[c].stoppedSince}부터${s.stacks[c].longStopFor ? '·사흘 넘음' : ''}` : ''}${s.stacks?.[c]?.status ? `, 상태 '${s.stacks[c].status[0]}'` : ''}${s.stacks?.[c]?.stopLog?.length ? `, 앞선 멈춤 ${s.stacks[c].stopLog.length}번(마지막 ${String(s.stacks[c].stopLog.at(-1)[0]).slice(5, 16)}~${String(s.stacks[c].stopLog.at(-1)[1]).slice(5, 16)})` : ''})`).join(', ')}${s.note ? ` · ⓘ ${s.note}` : ''}`);
+    out.push(`  ${s.company} · ${s.name}(${s.area ?? '지역 미상'}) · 평소 움직이던 배출구 ${s.meaningful ?? '?'}개 중 멈춤 ${s.stopped.length}개: ${s.stopped.slice(0, 8).map((c) => `${c}번(측정 ${s.stacks?.[c]?.lastDt ?? '?'}${s.stacks?.[c]?.stoppedSince ? `, 멈춤 ${s.stacks[c].stoppedSince}부터${s.stacks[c].longStopFor ? '·사흘 넘음' : ''}` : ''}${s.stacks?.[c]?.status ? `, 상태 '${s.stacks[c].status[0]}'` : ''}${s.stacks?.[c]?.stopLog?.length ? `, 앞선 멈춤 ${s.stacks[c].stopLog.length}번(마지막 ${String(s.stacks[c].stopLog.at(-1)[0]).slice(5, 16)}~${String(s.stacks[c].stopLog.at(-1)[1]).slice(5, 16)})` : ''})`).join(', ')}${s.note ? ` · ⓘ ${s.note}` : ''}`
+      // 12-13: 사업장이 통째로 목록에서 빠진 실행에도 멈춤 줄은 마지막 측정 그대로 남는다(LG화학 청주공장 측정 13:30, 다른 곳 22:30) — '지금'이 아님을 적는다
+      + `${(s.missingRuns ?? 0) > 0 ? ` · ⚠ 사업장이 지금 목록에서 빠져 있음(연속 ${s.missingRuns}번) — 위 측정은 마지막으로 보인 실행 기준, 지금 상태는 미확인` : ''}`);
   }
+  if (down.length > limit) out.push(`  … 남은 ${down.length - limit}곳(company 낱말로 좁히기)`);
   const young = sites.filter((s) => obsOf(s) < 6).length;
   if (young) out.push(`  (관측이 아직 6번이 안 된 사업장 ${young}곳 — 판단 전)`);
+  if (instOnly.length) {
+    out.push(`  (측정기 쪽 상태 글자로만 값이 낮은 사업장 ${instOnly.length}곳 — 멈춤 판단 안 함: ${instOnly.slice(0, limit).map((s) => `${s.company} ${s.name} ${instStops(s).slice(0, 6).map((c) => `${c}번 '${s.stacks[c].status[0]}'`).join(', ')}`).join(' · ')}${instOnly.length > limit ? ` 외 ${instOnly.length - limit}곳` : ''})`);
+  }
   // 측정값 칸의 상태 글자(사업장이 보낸 것): 가동중지·보수중은 설비 멈춤, 기기점검·미수신·측정자료확인중은 측정 쪽 사정(11-03 탐침 113)
   const tally = {};
   const bySite = [];
@@ -2683,6 +3055,7 @@ export async function stacksSection(ctx, q, days, limit) {
       const codes = l.sort((a, b) => a[0].length - b[0].length || a[0].localeCompare(b[0])).slice(0, 10).map(([c, st]) => `${c}번(${String(st.status[1] ?? '').slice(5)})`);
       out.push(`  ${s.company} · ${s.name}(${s.area ?? '지역 미상'}) · 배출구 ${total}개 중 ${l.length}개: ${codes.join(', ')}${l.length > 10 ? ` 외 ${l.length - 10}` : ''}${s.note ? ` · ⓘ ${s.note}` : ''}`);
     }
+    if (halts.length > limit) out.push(`  … 남은 ${halts.length - limit}곳(company 낱말로 좁히기)`);
   }
   // 지금 목록에서 빠져 있는 사업장(직전 실행에 안 보임): '빠짐' 이벤트가 풀렸는지 여기서 바로 본다
   const gone = sites.filter((s) => (s.missingRuns ?? 0) > 0).sort((a, b) => (b.missingRuns ?? 0) - (a.missingRuns ?? 0));
@@ -2690,11 +3063,13 @@ export async function stacksSection(ctx, q, days, limit) {
   for (const s of gone.slice(0, limit)) {
     out.push(`  ${s.company} · ${s.name}(${s.area ?? '지역 미상'}) · 연속 ${s.missingRuns}번 빠짐(평일 일하는 시간 ${s.workMissing ?? 0}번) · 마지막으로 보인 실행 ${String(s.lastSeen ?? '?').slice(0, 16)}`);
   }
+  if (gone.length > limit) out.push(`  … 남은 ${gone.length - limit}곳(company 낱말로 좁히기)`);
   const KO = { tsp: '먼지', sox: '황산화물', nox: '질소산화물', hcl: '염화수소', hf: '불화수소', nh3: '암모니아', co: '일산화탄소' };
   const over = sites.flatMap((s) => (s.exceedLog ?? []).map((x) => ({ ...x, site: s.name, company: s.company }))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   out.push(`- 배출허용기준 넘은 측정값(이 감시가 본 것, 사업장마다 최근 20건) ${over.length}건${over.length ? '' : ' — 없음'}`);
   for (const x of over.slice(0, limit)) out.push(`  ${x.at} · ${x.company} · ${x.site} 배출구 ${x.stack}번 ${KO[x.pollutant] ?? x.pollutant} ${x.value}(기준 ${x.limit})`);
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
+  if (over.length > limit) out.push(`  … 남은 ${over.length - limit}건(company 낱말로 좁히기)`);
   const ev = (doc.events ?? []).filter((e) => String(e.detectedAt) >= from && matches(q, e.company, e.site, e.text));
   // 빠졌다가 다시 나타난 '목록에서 빠짐'(일시적 누락)은 사업장·날짜별 한 줄로 접는다 — 11-03: 최근 14일 98건 대부분이 이것이라
   // 남은 A·B가 묻혔다. 나머지는 등급(A→B→C)·최신 순.
@@ -2710,14 +3085,21 @@ export async function stacksSection(ctx, q, days, limit) {
     g.n += 1;
     back.set(key, g);
   }
-  out.push(`- 감지된 변화 · 최근 ${days}일 ${ev.length}건(빠졌다 다시 나타난 것 ${ev.length - open.length}건은 아래에 사업장·날짜별로 접음)`);
+  // 12-13: 수집기는 이벤트를 새것부터 300건만 저장한다(kr_stack_watch.py) — 상한에 닿아 가장 옛 저장 이벤트가 조회 시작보다 새것이면
+  // 그 앞 변화는 잘려 없다('최근 14일 300건'이 14일 전부가 아니었다). 0건 아님이 아니라 그 앞은 미확인.
+  const stored = doc.events ?? [];
+  const oldest = stored.length >= 300 ? stored.reduce((m, e) => (String(e.detectedAt) < m ? String(e.detectedAt) : m), String(stored[0]?.detectedAt ?? '')) : '';
+  const capNote = oldest && oldest > from ? ` · 저장 상한 ${stored.length}건에 닿아 ${oldest.slice(5, 16).replace('T', ' ')} 앞 변화는 잘림(미확인)` : '';
+  out.push(`- 감지된 변화 · 최근 ${days}일 ${ev.length}건(빠졌다 다시 나타난 것 ${ev.length - open.length}건은 아래에 사업장·날짜별로 접음)${capNote}`);
   for (const e of open.slice(0, limit)) out.push(`  ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.kind} · ${e.company}: ${e.text}`);
+  if (open.length > limit) out.push(`  … 남은 ${open.length - limit}건(company 낱말·days로 좁히기)`);
   if (back.size) {
     out.push(`- 목록에서 빠졌다가 다시 나타남(일시적 누락) · ${back.size}묶음`);
     for (const g of [...back.values()].sort((a, b) => b.day.localeCompare(a.day)).slice(0, limit)) {
       const st = [...g.stacks].sort((a, b) => a.length - b.length || a.localeCompare(b));
       out.push(`  ${g.day} · ${g.company} · ${g.site}: ${g.whole ? '사업장 통째' + (st.length ? ' · ' : '') : ''}${st.length ? `배출구 ${st.slice(0, 12).join('·')}번${st.length > 12 ? ` 외 ${st.length - 12}` : ''}` : ''} (이벤트 ${g.n}건)`);
     }
+    if (back.size > limit) out.push(`  … 남은 ${back.size - limit}묶음(days를 줄여 보기)`);
   }
   out.push('   검증 상태: 한국환경공단 굴뚝 자동측정 실시간 값(자동)을 이 감시가 쌓은 이력. 배출구 이름·설비 종류 없음, 값 하락은 정지·정비·점검 중 무엇인지 모름 — 회사 확인 전 미확인. 기준 초과 값은 확정 전 실시간 값(측정기 점검·교정 가능) — 초과 판정·처분은 환경공단·지자체 확인');
   return out;
@@ -2758,7 +3140,10 @@ export async function krOfficial(ctx, args) {
   const limit = clampInt(args.limit, 1, 80, 20);
   const checks = (doc.checks ?? []).filter((c) => !String(c.source).startsWith('공장등록 이름 규칙'));
   const failed = checks.filter((c) => c.status !== 'ok');
+  // 12-12: 공장등록·관보 머리도 저장된 결과 뒤 GitHub 실행 실패를 알린다(radar_today에만 실패 줄이 있었다)
+  const runNote = await runFailNote(ctx, 'kr-official.yml', doc.generatedAt);
   const out = [`국내 공식 원천(공장등록·관보 입법예고) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `질의 ${checks.length - failed.length}/${checks.length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.slice(0, 6).map((c) => `${c.source}(${c.error})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   if (!section || section === 'factory') {
@@ -2770,17 +3155,21 @@ export async function krOfficial(ctx, args) {
       out.push(`- ${String(e.detectedAt).slice(0, 10)} · ${e.company} · ${e.kind}${e.tier ? ` · ${e.tier}` : ''}`);
       out.push(`   잡힌 사실: ${factoryEventText(doc, e)}`);
     }
+    if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (!ev.length) out.push('이 기간 감지된 변화 없음(조회 실패 회사는 미확인).');
     const facs = (doc.factories ?? []).filter((f) => matches(q, f.company, f.cmpnyNm, f.rnAdres, f.mainProductCn));
     // 한 번 빠진 공장은 다음 날 실행에서도 없을 때만 '목록에서 빠짐'(11-22: 빠짐 8건 중 6건이 1~2일 뒤 다시 나옴)
     const pending = facs.filter((f) => f.missingSince);
     if (pending.length) out.push(`(조회 목록에서 한 번 빠진 공장 ${pending.length}곳 — 다음 날 실행에서도 없으면 '목록에서 빠짐': ${pending.slice(0, 5).map((f) => `${f.cmpnyNm} ${String(f.missingSince).slice(5, 10)}`).join(', ')}${pending.length > 5 ? ' 등' : ''})`);
-    const recent = facs.filter((f) => (f.tags ?? []).some((t) => t.startsWith('[최근 등록')));
+    // 등록일 최신부터(12-12: 12-08 당진이 12-02 안성 앞이 아니라 회사 이름 순으로 섞여 limit에 새 공장이 잘릴 수 있었음)
+    const recent = facs.filter((f) => (f.tags ?? []).some((t) => t.startsWith('[최근 등록')))
+      .sort((a, b) => String(b.registeredOn ?? '').localeCompare(String(a.registeredOn ?? '')));
     out.push(`\n[최근 120일 등록 공장 · 등록일 기준] ${recent.length}곳 (출입처 공장 전체 ${facs.length}곳${q ? ', 낱말 거름' : ''})`);
     for (const f of recent.slice(0, limit)) {
       out.push(`- ${f.registeredOn} · ${f.company} · ${f.cmpnyNm} · ${f.rnAdres}`);
       out.push(`   주생산품 ${uniqueList(f.mainProductCn) || '미기재'} · 업종 ${f.indutyNm || '미기재'} · 고용 ${f.employees ?? '미기재'}명${f.irsttNm ? ` · ${f.irsttNm}` : ''}${f.nameCheck ? ` · ⚠ ${f.nameCheck}` : ''}`);
     }
+    if (recent.length > limit) out.push(`… 남은 ${recent.length - limit}곳(limit을 늘리거나 company로 좁히기)`);
     if (args.show_all === true || args.show_all === 'true') {
       out.push('\n[출입처 공장 목록]');
       for (const f of facs.slice(0, 200)) out.push(`- ${f.company} · ${f.cmpnyNm} · ${f.rnAdres || `주소 미기재${f.cvplChrgOrgnztNm ? `(담당 기관 ${f.cvplChrgOrgnztNm})` : ''}`} · 고용 ${f.employees ?? '?'} · 등록 ${f.registeredOn ?? '?'}${f.stale ? ' · ⚠ 이번 조회 실패, 직전 값' : ''}${f.missingSince ? ` · ⚠ ${String(f.missingSince).slice(5, 10)} 조회 목록에 없음(다음 실행 확인)` : ''}${f.nameCheck ? ` · ⚠ ${f.nameCheck}` : ''}`);
@@ -2796,6 +3185,7 @@ export async function krOfficial(ctx, args) {
       if (g.summary) out.push(`   개정이유 첫머리: ${g.summary.slice(0, 200)}`);
       out.push(`   원문: ${g.url ?? '링크 없음'}`);
     }
+    if (gz.length > limit) out.push(`… 남은 ${gz.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     out.push('   검증 상태: 관보 게재 목록(자동). 같은 날 보도자료가 나왔는지 news_check로 확인');
   }
   if (!section || section === 'law') out.push(...lawRulesSection(doc.lawRules, q, args.limit ? limit : 15, args.show_all === true || args.show_all === 'true'));
@@ -2803,12 +3193,19 @@ export async function krOfficial(ctx, args) {
     const eia = (doc.eia ?? []).filter((x) => matches(q, x.company, x.name, x.category));
     out.push(`\n[환경영향평가 · 사업명에 출입처 이름 · 새 단계] ${eia.length}건`);
     for (const x of eia.slice(0, limit)) out.push(`- ${x.isNew ? '[신규] ' : ''}${x.received} 접수 · ${x.company} · ${x.kind} ${x.stage}\n   ${x.name} · ${x.category}${x.completed ? ` · 완료 ${x.completed}` : ''} · 사업코드 ${x.code}`);
+    if (eia.length > limit) out.push(`… 남은 ${eia.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (!eia.length) out.push('새 단계 없음(첫 실행은 기준선, 조회 실패면 미확인).');
   }
   out.push(...insolvency);
-  out.push('\n다음: 새 공장·변경은 회사·지자체에 가동 시점·투자액·인력 확인 → news_check. 입법예고는 원문(관보 PDF)에서 시행일·대상 확인. 법제처 확정 발령은 law.go.kr 원문의 신구조문·개정이유로 무엇이 바뀌었는지 확인. 환경영향평가는 EIASS에서 사업코드로 평가서 원문(규모·일정) 확인.'
+  // 12-13: section=gazette·law·factory에도 다른 구역 규칙(공장등록·법제처·환경영향평가)과 다음 줄 전부가 붙었다 — 고른 구역 것과 공통만
+  const nextBy = { factory: '새 공장·변경은 회사·지자체에 가동 시점·투자액·인력 확인 → news_check.', gazette: '입법예고는 원문(관보 PDF)에서 시행일·대상 확인.',
+    law: '법제처 확정 발령은 law.go.kr 원문의 신구조문·개정이유로 무엇이 바뀌었는지 확인.', eia: '환경영향평가는 EIASS에서 사업코드로 평가서 원문(규모·일정) 확인.' };
+  out.push(`\n다음: ${section ? nextBy[section] : Object.values(nextBy).join(' ')}`
     + (insolvency.length ? ' 회생·파산은 공고 원문(관리인·신청일)과 공장 주소 대조 → 출입처 DART 사업보고서 주요 매입처·협력사 확인(dart_find_text) → 회사·출입처에 거래 규모·대체 공급 확인 → news_check.' : ''));
-  return textResult(out.join('\n'));
+  const ruleWords = { factory: /공장등록|회사명 검색|목록에서 빠짐/, gazette: /관보 입법예고/, law: /법제처/, eia: /환경영향평가/ };
+  const docRules = new Set((doc.rules ?? []).map((r) => `규칙: ${r}`));
+  const keep = (l) => !section || !docRules.has(l) || ruleWords[section].test(l) || !Object.values(ruleWords).some((w) => w.test(l));
+  return textResult(out.filter(keep).join('\n'));
 }
 
 // 법제처 확정 발령(law_rules_watch.py): 출입 업종 행정규칙·법령의 새 일련번호와 법제처 법령해석례. 입법예고(관보)의 다음 단계.
@@ -2817,14 +3214,23 @@ export function lawRulesSection(lr, q = '', limit = 15, showAll = false) {
   const rank = { B: 0, C: 1 };
   // 같은 발령번호로 단지·품목마다 따로 올라온 고시는 첫 항목에 '같은 번호 N건'으로 묶는다(수집기 grouped·siblings)
   const all = (lr.items ?? []).filter((x) => !x.grouped && matches(q, x.title, x.org, x.type, (x.teams ?? []).join(' ')));
-  const shown = (showAll ? all : all.filter((x) => x.tier === 'B'))
+  // 12-12: 같은 날 같은 제목 법령해석례 셋(민원인 - 환경친화적 자동차의 전용주차구역…, 안건 26-0762·26-0763·26-0714)이 이 구역에선 세 줄 —
+  // 오늘의 레이더(digest.mjs lawKey)처럼 첫 줄에 '외 같은 제목 n건'과 나머지 번호를 붙여 한 줄로
+  const sameKey = (x) => `${x.kind}|${String(x.title ?? '').replace(/\s+/g, ' ').trim()}|${x.date}`;
+  const same = new Map();
+  for (const x of all) same.set(sameKey(x), [...(same.get(sameKey(x)) ?? []), x]);
+  const firsts = all.filter((x) => same.get(sameKey(x))[0] === x);
+  const shown = (showAll ? firsts : firsts.filter((x) => x.tier === 'B'))
     .sort((a, b) => Number(b.isNew) - Number(a.isNew) || String(b.date).localeCompare(String(a.date)) || (rank[a.tier] ?? 2) - (rank[b.tier] ?? 2));
   const out = [`\n[법제처 확정 발령 · 출입 업종 행정규칙(고시·훈령·예규)·법령·법령해석례 · 확인 ${String(lr.checkedAt).slice(0, 16)}${lr.stale ? ' · ⚠ 이번 조회 실패, 직전 목록' : ''} · 기준선 ${String(lr.baselineSince ?? '').slice(0, 10)}] `
-    + `B ${all.filter((x) => x.tier === 'B').length}건${showAll ? '' : ` · C ${all.length - shown.length}건 숨김(show_all=true)`} · 최근 90일 안에 처음 본 것`];
+    + `B ${firsts.filter((x) => x.tier === 'B').length}건${showAll ? '' : ` · C ${firsts.length - shown.length}건 숨김(show_all=true)`} · 최근 90일 안에 처음 본 것`];
   for (const x of shown.slice(0, limit)) {
     const when = x.kind === '법령해석례' ? `회신 ${x.date}` : `${x.kind === '법령' ? '공포' : '발령'} ${x.date}${x.effective && x.effective !== x.date ? ` · 시행 ${x.effective}` : ''}`;
     out.push(`- ${x.isNew ? '[신규] ' : ''}${x.tier} · ${when} · ${x.kind}${x.type ? `(${x.type})` : ''}${x.change ? ` ${x.change}` : ''} · ${x.org}${x.asker ? ` ← 질의 ${x.asker}` : ''} · ${(x.teams ?? []).join('·')}`);
-    out.push(`   잡힌 사실: ${x.title}${x.no ? ` (${x.kind === '법령해석례' ? '안건' : x.kind === '법령' ? '공포' : '발령'}번호 ${x.no})` : ''}${x.siblings ? ` 외 같은 번호 ${x.siblings}건` : ''}`);
+    const more = same.get(sameKey(x)).slice(1);
+    const numWord = x.kind === '법령해석례' ? '안건' : x.kind === '법령' ? '공포' : '발령';
+    out.push(`   잡힌 사실: ${x.title}${x.no ? ` (${numWord}번호 ${x.no})` : ''}${x.siblings ? ` 외 같은 번호 ${x.siblings}건` : ''}`
+      + (more.length ? ` 외 같은 제목 ${more.length}건${more.some((m) => m.no) ? `(${numWord}번호 ${more.map((m) => m.no || '?').join('·')})` : ''}` : ''));
     out.push(`   원문: ${x.url}`);
   }
   if (shown.length > limit) out.push(`… 남은 ${shown.length - limit}건`);
@@ -2838,6 +3244,11 @@ const signed = (v) => (v === null || v === undefined ? '?' : `${v > 0 ? '+' : ''
 const ymd8 = (s) => (/^\d{8}/.test(String(s ?? '')) ? `${String(s).slice(0, 4)}-${String(s).slice(4, 6)}-${String(s).slice(6, 8)}` : String(s ?? ''));
 // 한전 입찰 신청 마감(bidAttendReqCloseDatetime). 수집기가 앞 12자만 저장해 '2026-11-10 18:00:00' 꼴은 '2026-11-10 1'로 남았다(11-23 kr_signals 화면:
 // '신청 마감 2026-11-10 1'). 시각이 온전할 때만 시각까지, 아니면 날짜만. 수집기 push는 한전·공정위·KOMIS 조회를 한 번 더 돌려 화면에서 고친다
+// 신청 마감 날짜(YYYY-MM-DD)가 오늘(KST)보다 앞서면 true — 날짜를 못 읽으면 false
+export function closedBefore(v, today) {
+  const d = /^(\d{4}-\d{2}-\d{2})/.exec(closeAtText(v));
+  return Boolean(d && today && d[1] < today);
+}
 export function closeAtText(v) {
   const s = String(v ?? '').trim();
   let m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(s);
@@ -2863,12 +3274,17 @@ async function energySection(ctx, q, days, limit) {
     || String(b.held ?? b.posted ?? '').localeCompare(String(a.held ?? a.posted ?? '')));
   const minor = all.length - rows.length;
   const checks = doc.checks ?? [];
+  // 12-12: 저장된 결과 뒤 GitHub 실행 실패를 구역 머리에(radar_today에만 실패 줄이 있었다)
+  const runNote = await runFailNote(ctx, 'kr-energy.yml', doc.generatedAt);
   const out = [`\n[전기위원회·원안위 · 최근 ${days}일] 출입처·주요 ${rows.length}건${minor ? ` · 기타 ${minor}건(company 낱말로 보기)` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `원천: ${checks.map((c) => `${c.source} ${c.status}${c.error ? `(${c.error})` : c.note ? `(${c.note})` : ''}`).join(' · ')}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
     const nssc = x.source === '원자력안전위원회';
-    out.push(`- ${x.isNew ? '[신규] ' : ''}${x.held ?? x.posted ?? '날짜 미상'} · ${x.source}${x.meeting ? ` ${x.meeting}` : ''} · ${x.kind}${x.company ? ` · ${x.company}` : ''}`);
+    // 12-13 화면: '원자력안전위원회 제2026-17회(10.27) 원자력안전위원회' — 회의 칸 끝에 붙은 기관 이름을 한 번만
+    const mtg = String(x.meeting ?? '').trim().replace(new RegExp(`\\s*${x.source}$`), '');
+    out.push(`- ${x.isNew ? '[신규] ' : ''}${x.held ?? x.posted ?? '날짜 미상'} · ${x.source}${mtg ? ` ${mtg}` : ''} · ${x.kind}${x.company ? ` · ${x.company}` : ''}`);
     out.push(`   잡힌 사실: ${x.title}${nssc ? (x.result ? ` → 결과 ${x.result}` : ' (상정 — 의결 결과 전)') : ''}${x.ledger ? ` · ${x.ledger}` : ''}`);
     out.push(`   원문: ${x.url ?? '링크 없음'}`);
   }
@@ -2887,9 +3303,12 @@ async function counterpartySection(ctx, q, days, limit, includeMinor = false) {
   const base = (doc.items ?? []).filter((x) => String(x.date ?? '') >= from && matches(q, x.company, x.filer, x.report, x.context, ...(x.others ?? [])));
   const rows = base.filter((x) => includeMinor || x.tier !== 'C');
   const c = doc.counts ?? {};
+  // 12-12: 저장된 결과 뒤 GitHub 실행이 실패했으면 구역 머리 바로 아래에(다른 해외·국내 도구와 같은 runFailNote)
+  const runNote = await runFailNote(ctx, 'dart-counterparty.yml', doc.generatedAt);
   const out = [`\n[타사 공시 속 출입처(거래상대) · DART 시장 전체 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)} · 접수 최근 ${days}일] ${rows.length}건`,
     `원천: ${(doc.checks ?? []).map((k) => `${k.source} ${k.status}(${k.returned ?? 0}${k.error ? `, ${k.error}` : ''}${k.pending ? `, 남은 ${k.pending}건${k.pendingWhy ? ` — ${k.pendingWhy}` : ''}` : ''})`).join(' · ')}`
       + (c.listed != null ? ` · 이번 실행 목록 ${c.listed} · 종류로 거른 후보 ${c.candidates} · 원문 ${c.opened}` : '')];
+  if (runNote) out.splice(1, 0, runNote);
   for (const x of rows.slice(0, limit)) {
     const d = String(x.date ?? '');
     out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.filer} 「${x.report}」 → ${x.company}${(x.others ?? []).length ? `(외 ${x.others.join('·')})` : ''} · ${x.role}${x.sameGroup ? ' · 같은 그룹 계열사 공시' : ''}`);
@@ -2899,18 +3318,28 @@ async function counterpartySection(ctx, q, days, limit, includeMinor = false) {
     if (x.correction) out.push(`   ${String(x.correction).slice(0, 300)}`);
     out.push(`   원문: ${x.url}`);
   }
+  // 12-13: limit보다 많으면 잘린 공시 수
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (base.length > rows.length) out.push(`(같은 그룹 계열사 공시 ${base.length - rows.length}건 접음 — include_mentions=true)`);
   if (!rows.length) out.push('조건에 맞는 공시 없음(첫 실행은 기준선, 조회 실패면 미확인).');
   // 11-27: 원문 API가 여러 실행 '파일 없음'(DART 014)인 공시는 수집기가 더 부르지 않고 제목만 남긴다 — 거래상대를 못 본 공시라 미확인으로 보인다
   const unread = (doc.unreadable ?? []).filter((u) => String(u.date ?? '') >= from && matches(q, u.filer, u.report));
-  if (unread.length) {
-    out.push(`원문을 못 읽은 공시 ${unread.length}건(DART 원문 API가 여러 실행 '파일 없음' — 거래상대를 못 봄, 미확인 · 제목만, 필요하면 원문 직접):`);
-    for (const u of unread.slice(0, 5)) {
+  // 12-12 운영: 못 읽은 9건 중 5건이 SK시그넷·메디포스트 같은 [첨부정정](본문 파일 없는 정정)이라 진짜 못 읽은 공시를 밀어냈다 —
+  // 회사로 좁히지 않았으면 첨부만 고친 정정은 맨 아래 한 줄로 접는다(본문은 원 공시 — 원 공시에 출입처가 있었으면 그때 잡혔다)
+  const attach = q ? [] : unread.filter((u) => u.attachOnly);
+  const listed = q ? unread : unread.filter((u) => !u.attachOnly);
+  if (listed.length) {
+    out.push(`원문을 못 읽은 공시 ${listed.length}건(DART 원문 API가 여러 실행 '파일 없음' — 거래상대를 못 봄, 미확인 · 제목만, 필요하면 원문 직접):`);
+    for (const u of listed.slice(0, 5)) {
       const d = String(u.date ?? '');
       // 수집기가 이름을 적기 전(11-27 첫 실행) 기록은 이름이 없다 — 접수번호 링크만
       out.push(`   ${u.filer ?? '회사 이름 미기록'} 「${u.report ?? '제목 미기록'}」(${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}${u.left ? ' · 창에서 빠질 때까지 파일 없음' : ''}${u.attachOnly ? ' · 첨부만 고친 정정 — 본문은 원 공시' : ''}) ${u.url}`);
     }
-    if (unread.length > 5) out.push(`   … ${unread.length - 5}건 더(company로 좁히기)`);
+    if (listed.length > 5) out.push(`   … ${listed.length - 5}건 더(company로 좁히기)`);
+  }
+  if (attach.length) {
+    const names = attach.slice(0, 4).map((u) => `${u.filer ?? '회사 이름 미기록'}(${String(u.date ?? '').slice(4, 6)}-${String(u.date ?? '').slice(6, 8)})`);
+    out.push(`첨부만 고친 정정 ${attach.length}건은 본문 파일이 없어 제목만(본문은 원 공시 — 원 공시에 출입처가 있었으면 그때 잡힘): ${names.join(' · ')}${attach.length > 4 ? ` 외 ${attach.length - 4}건` : ''} — 주소는 company로 좁히기`);
   }
   out.push('   검증 상태: 상대 회사의 DART 공시(자동). 출입처 쪽 조건·시점·사유는 출입처 공시·회사 확인. 이름만 같은 다른 회사일 수 있어 원문 확인');
   return out;
@@ -2926,6 +3355,21 @@ const NOTE_SEC = { after: '보고기간 후 사건', dated: '작성기준일 이
 const NOTE_RANK = { '보고기간 후 사건': 0, '작성기준일 이후 주요사항': 1, '매각예정·중단영업': 2, 제재: 3, 소송: 4, '이해관계자 거래(출자·처분)': 5, '이행보증·자금보충': 6, '연결 범위': 7, 수주: 8,
   // 12-07 타법인 출자 현황(OpenDART 표 — 경쟁지 단독 '고려아연 타이드스퀘어 3000억→30억'·'현대모비스 엔비직스 장부가 969억→0원 위기'의 원천)
   '출자 법인 장부가 감액(평가손실)': 2, '출자 전량 정리(매각·청산 등)': 5, '올해 새 출자': 6 };
+// 12-13: 보고서 전체 새 낱말은 문장 단위라 같은 사건을 보고서의 여러 대목(합병·분할 사항, 연결 범위 각주 등)에서 되풀이한 줄이 따로 나온다
+// (HL만도 3분기: '…30%의 지분을 GABRIEL INDIA LIMITED에 매각하였습니다' 3줄이 4줄 자리 중 3자리). 숫자·기호·〔표시〕를 뺀 글자의
+// 끝 30자가 같은 줄은 처음 줄 하나만 두고 몇 번 더 적혔는지 붙인다. 표 줄(rptnote)은 끝 칸 이름이 늘 같아 묶지 않는다
+function foldSameFact(lines) {
+  const out = [];
+  const at = new Map();
+  for (const l of lines ?? []) {
+    const k = String(l).startsWith('…') ? '' : String(l).replace(/〔[^〕]*〕/g, '').replace(/[^가-힣A-Za-z]/g, '').slice(-30);
+    if (k.length >= 30 && at.has(k)) { out[at.get(k)].n += 1; continue; }
+    if (k.length >= 30) at.set(k, out.length);
+    out.push({ l, n: 0 });
+  }
+  return out;
+}
+
 async function reportNotesSection(ctx, q, days, limit) {
   const doc = await readFeed(ctx, 'kr-report-notes');
   const when = '평일 06:40·13:10·18:10·19:40·21:10, 토 09:40';
@@ -2945,7 +3389,9 @@ async function reportNotesSection(ctx, q, days, limit) {
   const omitted = comps.filter(([, v]) => (v.omitted ?? []).length).map(([n, v]) => `${n}(${secNames(v.omitted)})`);
   const nobase = comps.filter(([, v]) => (v.nobase ?? []).length).map(([n, v]) => `${n}(${secNames(v.nobase)})`);
   const missing = comps.filter(([, v]) => (v.missing ?? []).length).map(([n, v]) => `${n}(${secNames(v.missing)})`);
+  const runNote = await runFailNote(ctx, 'kr-report-notes.yml', doc.generatedAt);
   const out = [`\n[정기보고서 숨은 대목 · ${doc.period?.label ?? '?'} 보고서 ← 앞 보고서 · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] 새 줄이 있는 대목 ${rows.length}건`,
+    ...(runNote ? [runNote] : []),
     `원천: OpenDART 정기보고서 원문 · 읽음 ${s.read ?? comps.length}/${s.companies ?? '?'}곳${notFiled.length ? ` · 미제출 ${notFiled.length}곳(${notFiled.slice(0, 12).join('·')}${notFiled.length > 12 ? ' …' : ''}) — 0건이 아니라 아직 안 냄` : ''}`
       + `${waiting.length ? ` · 원문 대기 ${waiting.length}곳(${waiting.slice(0, 8).join('·')}) — 다음 실행` : ''}`
       + `${bad.length ? ` · 실패 ${bad.length}곳(${bad.slice(0, 4).map((k) => `${k.source} ${k.error ?? ''}`.trim()).join(', ')}) — 미확인` : ''}`,
@@ -2964,9 +3410,10 @@ async function reportNotesSection(ctx, q, days, limit) {
     const inv = /^rptnote:[^:]+:[^:]+:inv/.test(String(e.id ?? ''));
     out.push(`- ${e.detectedAt === doc.generatedAt && !e.baseline ? '[신규] ' : e.baseline ? '[기준선] ' : ''}B · ${kstAt(e.detectedAt)} · ${e.company} · ${e.kind} · 접수 ${filed || '?'}`
       + `${e.late ? ' · 늦게 읽음(알림 안 검)' : ''}${e.baseline ? ' · 접수 14일 지나 처음 읽음(오늘의 레이더에 안 올림)' : ''}`);
-    for (const l of (e.lines ?? []).slice(0, q ? 9 : 4)) out.push(`   ${String(l).startsWith('…') ? l : `${inv ? '표 줄' : '새 줄'}: ${String(l).slice(0, q ? 600 : 300)}`}`);
+    const ls = /^rptword:/.test(String(e.id ?? '')) ? foldSameFact(e.lines) : (e.lines ?? []).map((l) => ({ l, n: 0 }));
+    for (const { l, n } of ls.slice(0, q ? 9 : 4)) out.push(`   ${String(l).startsWith('…') ? l : `${inv ? '표 줄' : '새 줄'}: ${String(l).slice(0, q ? 600 : 300)}${n ? ` (같은 사실을 보고서 다른 대목에서 ${n}번 더 적음)` : ''}`}`);
     if (inv) out.push('   읽는 법: 타법인 출자 현황 표 값 그대로(단위는 보고서 표 머리 — 백만원인 회사가 많음). 평가손익은 기초→기말 사이 장부가 평가 변동, 피출자 법인 순손익은 최근 사업연도');
-    if (!q && (e.lines ?? []).length > 4) out.push(`   … 나머지는 company=${e.company}로`);
+    if (!q && ls.length > 4) out.push(`   … 나머지는 company=${e.company}로`);
     // id를 같이 적는다 — 처리 기록(package_save item_ids)을 보고서 주소가 아니라 이 대목 id로 남기게(보고서 한 편에 여러 건이 있다)
     out.push(`   원문: ${e.url ?? '링크 없음'}${e.id ? ` · id ${e.id}` : ''}`);
   }
@@ -2995,7 +3442,9 @@ async function execSection(ctx, q, days, limit, showAll = false) {
   const failed = checks.filter((k) => k.status === 'failed');
   const waiting = checks.filter((k) => k.status === 'waiting').map((k) => k.source);
   const apiOnly = checks.filter((k) => /^API 줄만/.test(k.coverage ?? '') || /^API 줄만/.test(k.baseCoverage ?? '')).map((k) => k.source);
+  const runNote = await runFailNote(ctx, 'kr-exec.yml', doc.generatedAt);
   const out = [`\n[임원 명단 변화 · ${p.label ?? '?'} ← ${p.base?.label ?? '?'} · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)} · 최근 ${days}일] ${tally}${!showAll && !q && all.some((e) => e.tier === 'C') ? '(C는 show_all=true 또는 company 낱말로)' : ''}`,
+    ...(runNote ? [runNote] : []),
     `원천: OpenDART 정기보고서 임원 현황 · 제출 ${c.filed ?? '?'}/${c.companies ?? '?'}곳 · 마감 ${p.deadline ?? '?'}${notFiled.length ? ` · 미제출 ${notFiled.length}곳(${notFiled.slice(0, 10).join('·')}${notFiled.length > 10 ? ' …' : ''})` : ''}`
       + `${failed.length ? ` · 실패 ${failed.length}곳(${failed.slice(0, 4).map((k) => `${k.source} ${k.error ?? ''}`.trim()).join(', ')}) — 미확인` : ''}${waiting.length ? ` · 원문 대기 ${waiting.length}곳(다음 실행)` : ''}`,
     ...(apiOnly.length ? [`범위: ${apiOnly.join('·')}는 원문 표를 못 읽어 API 줄(등기임원)만 비교 — 미등기 임원 변화는 미확인`] : []),
@@ -3067,7 +3516,7 @@ async function execCheckSection(ctx, q, limit) {
         x.ceoSurname ? `의결서 피심인 대표이사 칸 '${x.ceoSurname}'(성·글자 수 같음)` : null].filter(Boolean).join(' — ');
       const career = c.source === '명단' ? `사업보고서 임원 명단 「${c.org ?? ''} ${c.role ?? ''} ${c.start}~${c.end}${c.since ? `, 재직 ${c.since}~` : ''}」${x.beforeTenure ? ' 취임 전 제재' : ''}` : `경력 「${c.org ?? ''} ${c.role ?? ''} ${c.start ?? '?'}~${c.end ?? '?'}」`;
       const absent = (c.rosterAbsent ?? []).length ? ` · 그 회사 연말 등기임원 명단(${c.rosterAbsent.join('·')})에 없음 — 미등기였거나 다른 시기` : '';
-      if (x.count) out.push(`   공식 제재(C): ${x.agency} ${x.org} 제재 ${x.count}건(${x.first}~${x.last}) · ${career} 재임 기간 미확인${absent} — 기간이 겹치는 것만 의미 있음${x.url ? ` · ${x.url}` : ''}`);
+      if (x.count) out.push(`   공식 제재(C): ${x.agency} ${x.org} 제재 ${x.count}건(${x.last && x.last !== x.first ? `${x.first}~${x.last}` : x.first}) · ${career} 재임 기간 미확인${absent} — 기간이 겹치는 것만 의미 있음${x.url ? ` · ${x.url}` : ''}`);
       else out.push(`   공식 제재${x.strong ? '' : '(C)'}: ${x.agency} ${x.date} ${x.org}${act ? ` — ${act}` : ''}${x.violation ? ` · 위반 기간 ${x.violation}${x.violationOutside ? '(재임 기간 밖)' : ''}` : ''}${x.detail ? ` · 공개안 못 읽음(${x.detail})` : ''} · ${career} ${x.timing === 'overlap' ? '기간 겹침' : '시점 미확인'}${x.url ? ` · ${x.url}` : ''}`);
       if (!x.count && x.ceoText) out.push(`     제재대상사실 최고 경영자 언급(공개안엔 이름 없음 — 그 사람이라는 근거 아님): 「${String(x.ceoText).slice(0, 160)}」`);
     }
@@ -3083,9 +3532,10 @@ async function execCheckSection(ctx, q, limit) {
     for (const p of cf.slice(0, limit)) {
       out.push(`- ${(p.flags ?? []).some((f) => f.tier === 'A') ? 'A' : (p.flags ?? []).length ? 'B' : 'C'} · ${p.company} · ${p.name}${p.birth ? ` ${p.birth}년생` : ''} ${p.reg} 후보 · ${p.report}`);
       for (const f of p.flags ?? []) out.push(`   ${f.kind}: ${f.text}`);
-      for (const x of (p.sanctions ?? []).filter((x) => !x.strong).slice(0, 2)) out.push(`   공식 제재(C): ${x.agency} ${x.count ? `${x.org} 제재 ${x.count}건(${x.first}~${x.last})` : `${x.date} ${x.org}`}`);
+      for (const x of (p.sanctions ?? []).filter((x) => !x.strong).slice(0, 2)) out.push(`   공식 제재(C): ${x.agency} ${x.count ? `${x.org} 제재 ${x.count}건(${x.last && x.last !== x.first ? `${x.first}~${x.last}` : x.first})` : `${x.date} ${x.org}`}`);
       if (p.url) out.push(`   원문: ${p.url}`);
     }
+    if (cf.length > limit) out.push(`… 남은 후보 ${cf.length - limit}명(company 낱말로 좁히기)`);
   }
   out.push('   검증 상태: 공개 공시·기사(자동). 확인할 단서일 뿐 — 결격·비위를 단정하지 않는다. 같은 이름의 다른 사람·재직기간 계산 기준은 회사·당사자 확인');
   return out;
@@ -3112,7 +3562,8 @@ async function execMarketSection(ctx, q, days, limit, showAll = false) {
       + (roster ? ` · 명단 순환 ${roster.covered ?? '?'}/${roster.universe ?? '?'}곳 본 적 있음(처음 본 회사는 기준선)` : ''),
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const e of rows.slice(0, limit)) {
-    out.push(`- ${e.baseline ? '[지난 공고·기준선] ' : e.detectedAt === doc.generatedAt ? '[신규] ' : ''}${e.tier} · ${kstAt(e.detectedAt)} · ${e.company} · ${e.source ?? ''} ${e.kind}${e.beat ? ` · 출입처 ${e.beat} 출신` : ''}`);
+    // 12-12: 대표이사 변경은 원천·종류가 같은 말이라 '대표이사 변경 대표이사 변경'으로 두 번 찍혔다 — 같으면 한 번만
+    out.push(`- ${e.baseline ? '[지난 공고·기준선] ' : e.detectedAt === doc.generatedAt ? '[신규] ' : ''}${e.tier} · ${kstAt(e.detectedAt)} · ${e.company} · ${e.source && e.source !== e.kind ? `${e.source} ` : ''}${e.kind}${e.beat ? ` · 출입처 ${e.beat} 출신` : ''}`);
     out.push(`   잡힌 사실: ${e.text}`);
     if ((e.flags ?? []).length) out.push(`   표시: ${e.flags.map((f) => `${f.kind} — ${f.text}`).join(' / ')}`);
     out.push(`   원문: ${e.url ?? '링크 없음'}`);
@@ -3213,10 +3664,20 @@ export function nbimSection(doc, q = '', limit = 4, ctx = null, days = 120, nps 
       continue;
     }
     out.push(`- ${m.date} ${kind(m.type)}${m.ahead ? '(회의일 전 — 투표 의사)' : ''} · ${m.beat}${m.related ? '(관련 기업)' : ''} (${m.company}) · 안건 ${m.items}건 — 회사 권고와 다른 표 ${m.against + m.soft}건(반대 ${m.against}·기권 등 ${m.soft})`);
-    for (const x of (m.contrary ?? []).slice(0, 4)) out.push(`   ${x.no} ${x.text}: 회사 ${x.mgmt} → NBIM ${x.vote}${x.proponent && /^share/i.test(x.proponent) ? ' (주주 제안)' : ''}${x.why ? ` — 사유 「${x.why}」` : ''}`);
+    // 12-12 운영: 고려아연 사외이사 3건이 같은 영문 사유 270자를 세 번 되풀이했고, 그 사유는 'implemented governance」'처럼
+    // 문장 중간에서 끊겨 있었다(예전 저장분) — 같은 사유는 '위와 같음', 여러 문장 글이 마침표 없이 끝나면 ' …'
+    let lastWhy = null;
+    for (const x of (m.contrary ?? []).slice(0, 4)) {
+      const w = String(x.why ?? '').trim();
+      const cut = /\.\s/.test(w) && /[A-Za-z0-9,;]$/.test(w) ? ' …' : '';
+      const why = !w ? '' : w === lastWhy ? ' — 사유 위와 같음' : ` — 사유 「${w}${cut}」`;
+      if (w) lastWhy = w;
+      out.push(`   ${x.no} ${x.text}: 회사 ${x.mgmt} → NBIM ${x.vote}${x.proponent && /^share/i.test(x.proponent) ? ' (주주 제안)' : ''}${why}`);
+    }
     if ((m.contrary ?? []).length > 4) out.push(`   … 회사 권고와 다른 표 ${(m.contrary ?? []).length - 4}건 더`);
     out.push(...npsBeside(m, nps));
   }
+  if (rows.length > limit) out.push(`… 남은 주총 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   if (!rows.length) out.push('없음');
   if ((c.notInNbim ?? []).length) out.push(`   NBIM 기록 없음(보유 안 함·상장 전 등 — 조회 실패 아님): ${c.notInNbim.join('·')}`);
   // 12-01: 투자 제외·관찰 목록(누리집 표) — 출입처가 올라 있으면 그 회사 의결권 기록이 끊긴 까닭
@@ -3229,6 +3690,15 @@ export function nbimSection(doc, q = '', limit = 4, ctx = null, days = 120, nps 
   }
   out.push('   검증 상태: NBIM 공개 의결권 기록(자동, 영문 원문 그대로). 회의일 전 기록은 투표 의사(표결 결과 아님). 지분율은 이 기록에 없다 — 회사·NBIM 확인, 같은 날 기사는 news_check');
   return out;
+}
+
+// 12-13: 머리말 부처는 수집기가 실제로 읽은 부처(briefingRead)에서 — 재정경제부·보건복지부를 더한 뒤에도 다섯 부처만 적혀 있었다.
+const BRIEFING_ORDER = ['기후에너지환경부', '국토교통부', '관세청', '조달청', '고용노동부', '재정경제부', '보건복지부'];
+const BRIEFING_SHORT = { 기후에너지환경부: '기후부', 국토교통부: '국토부', 고용노동부: '노동부', 재정경제부: '재경부', 보건복지부: '복지부' };
+export function briefingMinistries(doc) {
+  const read = (Array.isArray(doc?.briefingRead) ? doc.briefingRead : []).map(String).filter(Boolean);
+  const names = read.length ? [...BRIEFING_ORDER.filter((n) => read.includes(n)), ...read.filter((n) => !BRIEFING_ORDER.includes(n))] : BRIEFING_ORDER;
+  return names.map((n) => BRIEFING_SHORT[n] ?? n).join('·');
 }
 
 export async function krSignals(ctx, args) {
@@ -3255,7 +3725,9 @@ export async function krSignals(ctx, args) {
   const limit = clampInt(args.limit, 1, 60, 15);
   const checks = doc.checks ?? [];
   const bad = checks.filter((c) => c.status !== 'ok');
+  const runNote = await runFailNote(ctx, 'kr-signals.yml', doc.generatedAt);
   const out = [`국내 신호(공정위 의결서·심의안건·보도자료·한전 전자입찰·나라장터 낙찰·계약·국민연금 의결권·부처 보도자료·원자재 가격) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     `질의 ${checks.length - bad.length}/${checks.length} 정상${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.source}(${c.error ?? c.status}${c.pending ? `, 전문 대기 ${c.pending}건` : ''})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   if (!section || section === 'ftc') {
@@ -3277,6 +3749,7 @@ export async function krSignals(ctx, args) {
       if (d.note) out.push(`   ⚠ ${d.note}`);
       out.push(`   원문: ${d.url} · ${d.decisionNo} · 사건번호 ${(d.caseNos ?? []).join(', ')}`);
     }
+    if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (!rows.length) out.push('없음(전문 대기·목록 실패분은 미확인)');
     out.push('   검증 상태: 공정위 공개 의결서(자동 대조). 보도자료·선행 기사 여부는 news_check, 금액·감경은 원문에서 확인');
     // 12-01: 심의안건(전원회의·소회의 의안) — 의결서·보도자료보다 먼저 사건명이 공개된다
@@ -3308,6 +3781,7 @@ export async function krSignals(ctx, args) {
         out.push(`   제목: ${x.title}${(x.companies ?? []).length ? ` · 출입처 이름: ${x.companies.join('·')}` : ''}${(x.related ?? []).length ? ` · 관련 기업: ${x.related.join('·')}` : ''}`);
         out.push(`   원문: ${x.url}`);
       }
+      if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 공정위 공개 발표(누리집 게시판 목록). 의결서는 몇 달 뒤 공개 — 금액·피심인 범위는 첨부 원문에서 확인, 같은 날 기사는 news_check');
     }
@@ -3318,17 +3792,22 @@ export async function krSignals(ctx, args) {
     else {
       const rows = (doc.kepco ?? []).filter((x) => matches(q, x.name, x.company, x.place))
         .sort((a, b) => (b.price ?? 0) - (a.price ?? 0) || String(b.noticeDate).localeCompare(String(a.noticeDate)));
+      // 12-12: 한전 조회가 11-28부터 실패해 11-02·11-10에 신청 마감한 공고가 '입찰진행'으로 계속 보였다 — 오늘(KST)보다 앞선 마감엔 '(지남)'을 붙인다
+      const today = new Date(ctx.now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
       out.push(`\n[한전 전자입찰 · 전력기기·전선 자재구매(+HVDC·765kV급 공사) · 추정가격 큰 순] ${rows.length}건`);
       // 11-29: 조회가 실패하면 수집기는 예전 목록을 그대로 둔다 — 진행 상태·신청 마감이 지금과 다를 수 있다고 적는다
       if (k && k.status !== 'ok') {
         const seen = (doc.kepco ?? []).map((x) => String(x.firstSeen ?? '')).sort().pop();
         out.push(`   ⚠ 이번 조회 실패(${k.error ?? k.status}) — 아래는 ${k.lastOk ? `마지막 성공 조회(${String(k.lastOk).slice(0, 16).replace('T', ' ')})` : `예전 조회(마지막 성공 시각 미기록 · 새 공고를 마지막으로 본 때 ${seen ? seen.slice(0, 16).replace('T', ' ') : '모름'})`} 목록 그대로 — 진행 상태·신청 마감은 지금과 다를 수 있음`);
+        const gone = rows.filter((x) => closedBefore(x.closeAt, today)).length;
+        if (gone) out.push(`   그중 신청 마감이 오늘(${today})보다 앞선 공고 ${gone}건 — '입찰진행'·'공고진행'은 예전 조회 때 상태(유찰·재공고·낙찰 여부 미확인)`);
       }
       for (const x of rows.slice(0, limit)) {
         out.push(`- ${x.isNew ? '[신규] ' : ''}공고 ${ymd8(x.noticeDate)} · ${x.company} · ${x.state}${x.big ? ' · 대형' : ''} · 추정가격 ${eok(x.price)}`);
-        out.push(`   입찰건명: ${x.name}${x.closeAt ? ` · 신청 마감 ${closeAtText(x.closeAt)}` : ''}`);
+        out.push(`   입찰건명: ${x.name}${x.closeAt ? ` · 신청 마감 ${closeAtText(x.closeAt)}${closedBefore(x.closeAt, today) ? '(지남)' : ''}` : ''}`);
         out.push(`   공고번호 ${x.no}${(x.files ?? []).length ? ` · 첨부 ${x.files.slice(0, 2).join(', ')}` : ''} (원문: 한전 전자조달 srm.kepco.net에서 공고번호로)`);
       }
+      if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 발주 공고(추정가격). 낙찰사·계약금액이 아니다');
     }
@@ -3347,39 +3826,45 @@ export async function krSignals(ctx, args) {
       } else if (t?.error) out.push(`   ⚠ 본문 조회 실패(${t.error}) — 원문 확인`);
       out.push(`   원문: ${x.url}`);
     }
+    if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     if (!rows.length) out.push('없음');
     out.push('   검증 상태: 정부 공개 발표. 단독 근거가 아니다 — 같은 날 기사 확인(news_check), 엠바고 준수');
   }
   if (!section || section === 'briefing') {
     const from = new Date(ctx.now.getTime() + 9 * 3600000 - Math.min(days, 60) * 86400000).toISOString().slice(0, 10);
     const rows = (doc.briefing ?? []).filter((x) => String(x.date ?? '') >= from && matches(q, x.title, x.ministry, ...(x.companies ?? [])));
-    if (!Array.isArray(doc.briefing)) out.push('\n[부처 보도자료(기후부·국토부·관세청·조달청·노동부)] 아직 수집 전 — 미확인(0건 아님)');
+    if (!Array.isArray(doc.briefing)) out.push(`\n[부처 보도자료(${briefingMinistries(doc)})] 아직 수집 전 — 미확인(0건 아님)`);
     else {
-      out.push(`\n[부처 보도자료(정책브리핑 목록: 기후부·국토부·관세청·조달청·노동부) · 제목에 출입처 이름·업종 낱말 · 최근 ${Math.min(days, 60)}일] ${rows.length}건`);
+      out.push(`\n[부처 보도자료(정책브리핑 목록: ${briefingMinistries(doc)}) · 제목에 출입처 이름·업종 낱말 · 최근 ${Math.min(days, 60)}일] ${rows.length}건`);
       for (const x of rows.slice(0, limit)) {
         out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date} · ${x.ministry}`);
         out.push(`   제목: ${x.title}${(x.companies ?? []).length ? ` · 출입처 이름: ${x.companies.join('·')}` : ''}`);
         out.push(`   원문: ${x.url}`);
       }
+      if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 정부 공개 발표(제목만 저장). 내용·수치·엠바고는 원문에서 확인, 같은 날 기사는 news_check');
     }
   }
   if (!section || section === 'g2b') {
     const bizMap = beatBizMap(await readFeed(ctx, 'procurement-sanctions'));
+    // 12-12: 사업자번호로 보아 이름만 같은 다른 법인·개인사업자인 줄은 금액과 상관없이 뒤로 — 12-12 운영: 함양군 공사를 딴 '주식회사 영풍'(611-81-…)
+    // 3줄이 기아 렌탈·공용차 계약보다 위에 떴다(경고는 붙어 있었지만 줄 수 한도 안 자리를 먼저 차지했다)
+    const otherLast = (x) => (otherCorp(x.companies, x.bizno, bizMap) ? 1 : 0);
     const ga = checks.find((c) => c.source === '나라장터 낙찰');
     if (!Array.isArray(doc.g2bAwards)) out.push('\n[나라장터 낙찰 · 출입처가 낙찰자] 아직 수집 전 — 미확인(0건 아님)');
     else if (ga?.status === 'unset') out.push('\n[나라장터 낙찰] 미설정 — G2B_API_KEY 또는 CUSTOMS_API_KEY 필요. 0건이 아니라 미확인.');
     else {
       const from = new Date(ctx.now.getTime() + 9 * 3600000 - Math.min(days, 60) * 86400000).toISOString().slice(0, 10);
       const rows = (doc.g2bAwards ?? []).filter((x) => String(x.date ?? '') >= from && matches(q, x.title, x.winner, x.buyer, ...(x.companies ?? []), ...(x.related ?? [])))
-        .sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0));
-      out.push(`\n[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 ${Math.min(days, 60)}일 · 금액 큰 순] ${rows.length}건${ga?.error ? ` · 미확인(0건 아님): ${ga.error}` : ''}`);
+        .sort((a, b) => otherLast(a) - otherLast(b) || (b.amount ?? 0) - (a.amount ?? 0));
+      out.push(`\n[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 ${Math.min(days, 60)}일 · 금액 큰 순 · 다른 법인 의심 줄은 맨 뒤] ${rows.length}건${ga?.error ? ` · 미확인(0건 아님): ${ga.error}` : ''}`);
       for (const x of rows.slice(0, limit)) {
         const oc = otherCorp(x.companies, x.bizno, bizMap);
         out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date} · ${x.kind} · ${x.winner}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}${x.big && !oc ? ' · 큰 낙찰' : ''} · ${eok(x.amount)}${x.rate ? ` · 낙찰률 ${x.rate}%` : ''}${otherCorpNote(oc)}`);
         out.push(`   공고: 「${x.title}」 · 수요기관 ${x.buyer} · 공고번호 ${x.noticeNo}${x.bidders ? ` · 참가 ${x.bidders}곳` : ''} · 사업자번호 ${x.bizno || '?'} (원문: 나라장터에서 공고번호로)`);
       }
+      if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 조달청 낙찰정보(자동). 낙찰은 계약 체결이 아니다 — 계약·납품은 나라장터 계약정보·회사로 확인. 한전 자체 조달·수의계약은 없음');
     }
@@ -3392,28 +3877,37 @@ export async function krSignals(ctx, args) {
       const from = new Date(ctx.now.getTime() + 9 * 3600000 - cdays * 86400000).toISOString().slice(0, 10);
       const rows = doc.g2bContracts.filter((x) => (String(x.date ?? '') >= from || String(x.firstSeen ?? '').slice(0, 10) >= from)
         && matches(q, x.title, x.corp, x.buyer, x.agency, ...(x.companies ?? []), ...(x.related ?? [])))
-        .sort((a, b) => Math.max(b.amount ?? 0, b.total ?? 0) - Math.max(a.amount ?? 0, a.total ?? 0));
+        .sort((a, b) => otherLast(a) - otherLast(b) || Math.max(b.amount ?? 0, b.total ?? 0) - Math.max(a.amount ?? 0, a.total ?? 0));
       // 12-01: 같은 업체·계약명·금액·계약일인데 계약번호만 다른 줄(효성중공업 광주환경공단 DCS 공사 R26TE20390721·R26TE20431170)은 한 줄로 —
       // 재등록·정정일 수 있어 계약번호를 모두 적는다(같은 계약인지는 나라장터에서 확인)
       // 12-01 17:10 운영: 날짜까지 넣은 열쇠로는 실제 두 줄이 안 합쳐졌다(한쪽 계약일 칸이 비어 처음 본 날로 보였을 가능성) — 사업자번호 숫자·계약명(공백·전각 무시)·금액만
       const twinKey = (x) => [String(x.bizno ?? '').replace(/\D/g, '') || x.corp, String(x.title ?? '').normalize('NFKC').replace(/[\s\u200b-\u200d\ufeff]+/g, ''), Number(x.amount ?? x.total ?? 0)].join('|');
       const twins = new Map();
       for (const x of rows) twins.set(twinKey(x), [...(twins.get(twinKey(x)) ?? []), x]);
-      const shown = rows.filter((x) => twins.get(twinKey(x))[0] === x);
+      // 12-12 운영: 도림천 빗물배수터널(3차) 금액 변경 줄(R26TE20840588, 624억→613억 · 앞 계약 R26TE20762235)과 그 앞 계약 줄(624억)이 두 줄로 —
+      // 같은 업체·계약명의 줄이 '앞 계약'으로 가리킨 계약번호는 변경 줄에 합친다(변경 줄에 바뀌기 전 금액과 앞 계약 번호가 이미 있다)
+      const sameCo = (a, b) => (String(a.bizno ?? '').replace(/\D/g, '') || a.corp) === (String(b.bizno ?? '').replace(/\D/g, '') || b.corp)
+        && twinKey(a).split('|')[1] === twinKey(b).split('|')[1];
+      const replacedBy = new Map();
+      for (const x of rows) if (x.sameRef && x.prevAmount != null) for (const y of rows) if (y !== x && y.contractNo === x.sameRef && sameCo(x, y)) replacedBy.set(y, x);
+      const shown = rows.filter((x) => twins.get(twinKey(x))[0] === x && !replacedBy.has(x));
       const lateDays = (x) => { const a = Date.parse(String(x.date ?? '')), b = Date.parse(String(x.registered ?? '').slice(0, 10)); return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86400000) : 0; };
-      out.push(`\n[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 ${cdays}일 · 금액 큰 순] ${shown.length}건${shown.length !== rows.length ? `(계약번호만 다른 같은 줄 ${rows.length - shown.length}건 합침)` : ''}${gk?.error ? ` · 일부 미확인: ${gk.error}` : ''}`);
+      out.push(`\n[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 ${cdays}일 · 금액 큰 순 · 다른 법인 의심 줄은 맨 뒤] ${shown.length}건${shown.length !== rows.length ? `(계약번호만 다른 같은 줄 ${rows.length - shown.length}건 합침)` : ''}${gk?.error ? ` · 일부 미확인: ${gk.error}` : ''}`);
       for (const x of shown.slice(0, limit)) {
         const tw = twins.get(twinKey(x)).slice(1);
+        // 12-12 운영: GS칼텍스 함정유류 R26TE20551304(12-04)가 [신규]로 떴는데 같은 업체·계약명·금액 줄 R26TE20423387(07-27)을 앞서 봤다 —
+        // 앞서 본 같은 줄이 있으면 [신규]를 떼고 같은 줄 안내에 그 사정을 적는다
+        const seenTwin = x.isNew && tw.some((t) => !t.isNew);
         const amt = x.total && x.total !== x.amount ? `금회 ${eok(x.amount)}·총 ${eok(x.total)}` : eok(x.amount ?? x.total);
         const oc = otherCorp(x.companies, x.bizno, bizMap);
-        out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date || String(x.firstSeen ?? '').slice(0, 10)} · ${x.kind} · ${x.corp}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}`
+        out.push(`- ${x.isNew && !seenTwin ? '[신규] ' : ''}${x.date || String(x.firstSeen ?? '').slice(0, 10)} · ${x.kind} · ${x.corp}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}`
           + `${x.partners > 1 ? `(공동계약 ${x.partners}곳)` : ''}${x.big && !oc ? ' · 큰 계약' : ''} · ${amt} · ${x.method || '계약방법 미기재'}`
-          + `${x.prevAmount != null ? ` · 금액 바뀜 ${eok(x.prevAmount)}→${eok(x.amount)}` : ''}${x.sameRef ? ` · 같은 계약참조번호 앞 계약 ${x.sameRef}의 변경·차수` : ''}${otherCorpNote(oc)}`
+          + `${x.prevAmount != null ? ` · 금액 바뀜 ${eok(x.prevAmount)}→${eok(x.amount)}` : ''}${x.sameRef ? ` · 같은 계약참조번호 앞 계약 ${x.sameRef}의 변경·차수${[...replacedBy.values()].includes(x) ? '(앞 계약 줄은 이 줄에 합침)' : ''}` : ''}${otherCorpNote(oc)}`
           + (/단가/.test(`${x.title ?? ''} ${x.method ?? ''}`) ? ' · 단가계약(금액은 한도·추정일 수 있음)' : ''));
         out.push(`   계약: 「${x.title}」 · 수요기관 ${x.buyer || '?'} · 계약기관 ${x.agency || '?'}${x.period ? ` · 기간 ${x.period}` : ''}${x.longTerm ? ` · ${x.longTerm}` : ''}`
           + ` · 계약번호 ${x.contractNo}${x.noticeNo ? ` · 공고 ${x.noticeNo}` : ''} · 사업자번호 ${x.bizno || '?'} (원문: 나라장터에서 계약번호로)`
           + (lateDays(x) > 7 ? ` · 등록 ${String(x.registered).slice(0, 10)}(계약일보다 ${lateDays(x)}일 늦게 — 계약 자체는 새 일이 아닐 수 있음)` : ''));
-        if (tw.length) out.push(`   같은 업체·계약명·금액 줄이 계약번호만 달리 ${tw.length + 1}건(${[x, ...tw].map((t) => `${t.contractNo}${t.date ? ` 계약일 ${t.date}` : ' 계약일 칸 비어 있음'}`).join(' · ')}) — 재등록·정정일 수 있음, 같은 계약인지 나라장터에서 확인`);
+        if (tw.length) out.push(`   같은 업체·계약명·금액 줄이 계약번호만 달리 ${tw.length + 1}건(${[x, ...tw].map((t) => `${t.contractNo}${t.date ? ` 계약일 ${t.date}` : ' 계약일 칸 비어 있음'}`).join(' · ')}) — 재등록·정정일 수 있음, 같은 계약인지 나라장터에서 확인${seenTwin ? ' · 앞서 본 같은 줄이 있어 [신규] 표시 안 함' : ''}`);
       }
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 조달청 계약정보(자동, 지난 실행 이후 등록분). 업체 칸 이름 규칙 일치 — 같은 이름 다른 회사는 사업자번호로 확인. 한전 자체 조달은 없음');
@@ -3429,7 +3923,10 @@ export async function krSignals(ctx, args) {
       const rank = (x) => ((x.votes ?? []).includes('반대') ? 0 : (x.votes ?? []).some((v) => v !== '찬성') ? 1 : 2);
       const rows = doc.npsVotes.filter((x) => (String(x.firstSeen ?? '').slice(0, 10) >= from || String(x.meetingDate ?? '') >= from)
         && matches(q, x.name, ...(x.companies ?? []), ...(x.agenda ?? []).map((a) => a.title)))
-        .sort((a, b) => (section ? 0 : rank(a) - rank(b)) || String(b.firstSeen ?? '').localeCompare(String(a.firstSeen ?? '')) || (b.no ?? 0) - (a.no ?? 0));
+        // 12-12 운영: 주총 몇 달 뒤 늦게 처음 본 옛 기록 8건(3·4·7·9월 주총, 12-02 처음 봄)이 맨 위를 차지해 11-24 현대모비스·11-27 현대위아
+        // 기권이 맨 아래로 밀렸다 — 늦게 처음 본 기록은 반대·기권이어도 제때 본 기록 뒤로
+        .sort((a, b) => (npsLateDays(a) > 0) - (npsLateDays(b) > 0) || (section ? 0 : rank(a) - rank(b))
+          || String(b.firstSeen ?? '').localeCompare(String(a.firstSeen ?? '')) || (b.no ?? 0) - (a.no ?? 0));
       out.push(`\n[국민연금 의결권 행사 · 출입처 주총 · 기금운용본부 공개 목록 · 최근 ${ndays}일 · 반대·기권 먼저] ${rows.length}건${nc?.error ? ` · 미확인(0건 아님): ${nc.error}` : ''}`);
       for (const x of rows.slice(0, section ? limit : Math.min(limit, 5))) {
         const odd = (x.agenda ?? []).filter((a) => a.vote !== '찬성');
@@ -3438,15 +3935,26 @@ export async function krSignals(ctx, args) {
         const pre = seen && seen < String(x.meetingDate ?? '');
         const late = npsLateDays(x);
         out.push(`- ${x.isNew ? (late ? `[늦게 처음 봄 — 주총 ${late}일 뒤, 새 공개 아닐 수 있음] ` : '[신규] ') : ''}${x.meetingDate} ${x.kind} · ${(x.companies ?? []).join('·')} (${x.name}) · 안건 ${(x.agenda ?? []).length}건 — ${(x.votes ?? []).join('·') || '표 미확인'} · 처음 본 날 ${seen}${pre ? '(주총 전 공개)' : ''}`);
-        for (const a of (odd.length ? odd : (x.agenda ?? [])).slice(0, 4)) out.push(`   ${a.no} ${a.title}: ${a.vote}${a.reason ? ` — 사유 「${a.reason}」` : ''}${a.basis ? ` (${a.basis})` : ''}`);
+        // 12-13 화면: 고려아연 안건 7건 중 4건만, 태광 반대·미행사 7건 중 4건만 보이고 나머지 수가 없었다(미행사 3건이 사라짐)
+        const listed = odd.length ? odd : (x.agenda ?? []);
+        for (const a of listed.slice(0, 4)) out.push(`   ${a.no} ${a.title}: ${a.vote}${a.reason ? ` — 사유 「${a.reason}」` : ''}${a.basis ? ` (${a.basis})` : ''}`);
+        const unlisted = listed.slice(4);
+        if (unlisted.length && !odd.length) out.push(`   그 밖 ${unlisted.length}건 찬성`);
+        else if (unlisted.length) out.push(`   그 밖 찬성 아닌 안건 ${unlisted.length}건(${[...unlisted.reduce((m, a) => m.set(a.vote, (m.get(a.vote) ?? 0) + 1), new Map())].map(([v, n]) => `${v} ${n}`).join('·')}) — 원문에서 확인`);
         if (odd.length && (x.agenda ?? []).length > odd.length) out.push(`   그 밖 ${(x.agenda ?? []).length - odd.length}건 찬성`);
         if (x.detailError) out.push(`   ⚠ 상세 표 못 읽음(${x.detailError}) — 원문에서 확인`);
         out.push(`   원문: ${x.url}`);
       }
+      const npsShown = section ? limit : Math.min(limit, 5);
+      if (rows.length > npsShown) out.push(`… 남은 ${rows.length - npsShown}건(limit을 늘리거나 company로 좁히기)`);
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 국민연금 기금운용본부 공개 기록(자동). 주총 뒤 올라오는 것이 많다 — 사전 공개인지는 게시 시점·주총일로 본다. 반대 사유는 표 그대로, 같은 날 기사는 news_check');
     }
-    out.push(...nbimSection(await readFeed(ctx, 'nbim-votes'), q, section ? limit : Math.min(limit, 4), ctx, days, doc.npsVotes));
+    const nbimDoc = await readFeed(ctx, 'nbim-votes');
+    const nbim = nbimSection(nbimDoc, q, section ? limit : Math.min(limit, 4), ctx, days, doc.npsVotes);
+    const nbimNote = nbimDoc && !nbimDoc.broken && nbim.length ? await runFailNote(ctx, 'nbim-votes.yml', nbimDoc.generatedAt) : '';
+    if (nbimNote) nbim.splice(1, 0, nbimNote);
+    out.push(...nbim);
   }
   if (!section || section === 'province') {
     const from = new Date(ctx.now.getTime() + 9 * 3600000 - Math.min(days, 60) * 86400000).toISOString().slice(0, 10);
@@ -3460,6 +3968,7 @@ export async function krSignals(ctx, args) {
         out.push(`   제목: ${x.title}${(x.companies ?? []).length ? ` · 출입처 이름: ${x.companies.join('·')}` : ''}`);
         out.push(`   원문: ${x.url}`);
       }
+      if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
       if (!rows.length) out.push('없음');
       out.push('   검증 상태: 지자체 공개 발표(제목만 저장). 투자 규모·일정은 지자체 주장 — 회사 확인, 같은 날 기사는 news_check');
     }
@@ -3467,9 +3976,11 @@ export async function krSignals(ctx, args) {
   if (!section || section === 'price') {
     const rows = (doc.prices ?? []).filter((p) => matches(q, p.name, p.id, ...(p.beats ?? [])));
     out.push(`\n[원자재 가격 · KOMIS 게시값 · 같은 기준·단위만 비교] ${rows.length}종`);
+    // 12-13 화면: 금·은 기준이 KOMIS 원문 이름 그대로('은 London Silver Market Fixing Ltd- LBMA Fixing Price/USD(USD/troz)') — 같은 기준을 짧게(LBMA 고시가·오후 고시가)
+    const basisKo = (b) => String(b ?? '').replace(/^London (?:Gold|Silver) Market Fixing Ltd-\s*LBMA (PM |AM )?Fixing Price\/USD$/i, (_m, pm) => `LBMA ${pm?.trim().toUpperCase() === 'PM' ? '오후 ' : pm ? '오전 ' : ''}고시가`);
     for (const p of rows) {
       const s = p.summary ?? {};
-      out.push(`- ${p.name} ${p.basis}(${p.unit}) · ${s.date ?? '?'} ${Number(s.price ?? 0).toLocaleString('en-US')}${p.stale ? ' · ⚠ 이번 조회 실패, 직전 값' : ''}`);
+      out.push(`- ${p.name} ${basisKo(p.basis)}(${p.unit}) · ${s.date ?? '?'} ${Number(s.price ?? 0).toLocaleString('en-US')}${p.stale ? ' · ⚠ 이번 조회 실패, 직전 값' : ''}`);
       out.push(`   전일 ${signed(s.day)} · 1주 ${signed(s.week)} · 한 달(${s.monthFrom ?? '?'}~) ${signed(s.month)} · 연초(${s.ytdFrom ?? '?'}~) ${signed(s.ytd)}${s.stock ? ` · LME 재고 ${Number(s.stock).toLocaleString('en-US')}(한 달 ${signed(s.stockMonth)})` : ''}`);
       if (s.high && s.low) out.push(`   조회 범위(${(s.span ?? []).join('~')}) 최고 ${s.high.date} ${Number(s.high.price).toLocaleString('en-US')} · 최저 ${s.low.date} ${Number(s.low.price).toLocaleString('en-US')}${p.sinceNote ? ` · ${p.sinceNote}` : ''}`);
       if ((p.signals ?? []).length) out.push(`   신호: ${p.signals.map((x) => x.text).join(' / ')}`);
@@ -3478,13 +3989,25 @@ export async function krSignals(ctx, args) {
     out.push('   검증 상태: KOMIS(한국광해광업공단) 게시 가격. 기사에 쓸 땐 같은 기준(LME CASH 등)·날짜를 그대로, "역대"는 쓰지 않는다');
   }
   out.push(...energy);
-  out.push('\n다음: 공정위는 원문(개방문서)에서 피심인·주문·과징금 확인 → news_check(사건명 낱말·회사명) → 회사 확인. 가격은 출입처 실적·판가 영향은 회사·IR로 확인.'
+  // 12-13: 다음 줄도 고른 구역에 맞게(산업부·시·도 구역 끝에 공정위·가격 안내만 붙던 것)
+  const nextFtc = '공정위는 원문(개방문서)에서 피심인·주문·과징금 확인 → news_check(사건명 낱말·회사명) → 회사 확인.';
+  const nextPrice = '가격은 출입처 실적·판가 영향은 회사·IR로 확인.';
+  out.push(`\n다음: ${!section ? `${nextFtc} ${nextPrice}` : section === 'ftc' || section === 'ftc_press' ? nextFtc : section === 'price' ? nextPrice
+    : '원문에서 대상·금액·일정 확인 → news_check(회사명·제목 낱말)로 같은 날 기사 대조 → 회사 확인.'}`
     + (energy.length ? ' 전기위원회 허가는 개최결과 PDF·허가대장에서 사업자·용량 확인 → 사업자·지자체 확인. 원안위는 안건 원문(PDF)과 결과 확인.' : ''));
-  return textResult(out.join('\n'));
+  // 12-13 kr_signals: section=province 하나만 물어도 공정위·한전·나라장터·국민연금·원자재 규칙 14줄이 다 붙어 3건짜리 구역을 덮었다 —
+  // 구역을 고르면 수집기 규칙(doc.rules) 가운데 그 구역 규칙과 어느 구역에도 안 걸리는 공통 규칙('조회 실패는 …')만 남긴다
+  const ruleWords = { ftc: /공정위 (?:의결서|심의안건)|발주처|주문 발췌/, ftc_press: /공정위 보도/, kepco: /한전 공고|추정가격/, g2b: /나라장터/,
+    motir: /산업통상부/, briefing: /정책브리핑/, province: /시·도/, price: /원자재|KOMIS/, nps: /국민연금|노르웨이|NBIM/ };
+  const docRules = new Set((doc.rules ?? []).map((r) => `규칙: ${r}`));
+  const keep = (l) => !section || !docRules.has(l) || ruleWords[section].test(l) || !Object.values(ruleWords).some((w) => w.test(l));
+  return textResult(out.filter(keep).join('\n'));
 }
 
 const pct2 = (v) => (v === null || v === undefined ? '?' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
 const fmtN = (v) => (v === null || v === undefined ? '?' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }));
+// 12-12: 점유율은 KAIDA 발표처럼 소수 둘째 자리까지 고정 — '점유 1.7%'와 '1.94%'가 한 목록에 섞여 자릿수가 들쭉날쭉했다.
+const fmtShare = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? '?' : Number(v).toFixed(2));
 
 // 국내 월간 통계: ECOS 품목별 물가지수 · KOSIS(철강협회 생산·광공업동향) · KAIDA 수입 승용차 브랜드별 신규등록
 export async function krStats(ctx, args) {
@@ -3497,7 +4020,9 @@ export async function krStats(ctx, args) {
   const onlySignals = !(args.show_all === true || args.show_all === 'true');
   const checks = doc.checks ?? [];
   const bad = checks.filter((c) => c.status !== 'ok');
+  const runNote = await runFailNote(ctx, 'kr-stats.yml', doc.generatedAt);   // 12-12: 저장된 결과 뒤 실행 실패
   const out = [`국내 월간 통계(한국은행 ECOS 물가·KOSIS 생산·관세청 HS6 수출입·US Census·KAIDA 수입차·현대차·기아 판매) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 60)}`,
+    ...(runNote ? [runNote] : []),
     `질의 ${checks.length - bad.length}/${checks.length} 정상${bad.length ? ` · 미확인(0건 아님): ${bad.map((c) => `${c.source}(${c.error ?? c.status})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   if (!section || section === 'kaida') {
@@ -3505,10 +4030,16 @@ export async function krStats(ctx, args) {
     const rows = (k.brands ?? []).filter((b) => matches(q, b.brand, b.beat));
     out.push(`\n[수입 승용차 신규등록 · KAIDA ${k.period ?? '?'} · 전체 ${fmtN(k.total)}대 · 출입처와 주요 브랜드]`);
     for (const b of rows.slice(0, limit)) {
-      out.push(`- ${b.rank}위 ${b.brand}${b.beat ? `(${b.beat})` : ''} ${fmtN(b.units)}대 · 점유 ${fmtN(b.share)}% · 직전 달 ${b.prevRank ?? '?'}위 · 전년 같은 달 대비 ${pct2(b.yoy)}`);
+      out.push(`- ${b.rank}위 ${b.brand}${b.beat ? `(${b.beat})` : ''} ${fmtN(b.units)}대 · 점유 ${fmtShare(b.share)}% · 직전 달 ${b.prevRank ?? '?'}위 · 전년 같은 달 대비 ${pct2(b.yoy)}`);
     }
     const sig = (k.signals ?? []).filter((s) => matches(q, s.brand, s.text));
-    if (sig.length) out.push(`   출입처 신호: ${sig.map((s) => s.text).join(' / ')}`);
+    // 12-13 화면: 신호 10개(벤츠·폭스바겐·혼다)가 ' / '로 한 줄에 이어져 어느 브랜드 얘기인지 찾기 어려웠다 — 브랜드가 둘 이상이면 브랜드마다 한 줄
+    const byBrand = new Map();
+    for (const s of sig) byBrand.set(s.brand ?? '', [...(byBrand.get(s.brand ?? '') ?? []), s.text]);
+    if (byBrand.size > 1) {
+      out.push(`   출입처 신호 ${sig.length}건(브랜드마다 한 줄):`);
+      for (const texts of byBrand.values()) out.push(`   - ${texts.join(' / ')}`);
+    } else if (sig.length) out.push(`   출입처 신호: ${sig.map((s) => s.text).join(' / ')}`);
     out.push('   검증 상태: KAIDA 회원사 신규등록(월 1회 공개). 같은 날 협회 보도자료가 나온다 — 순위·기록은 보도 대조 필수');
   }
   // 11-22: 미국 수입액(백만달러)에 원화를 붙인다 — 기사는 원화를 같이 쓴다(출입처 외신 줄과 같은 한국은행 매매기준율, global-beat 저장분).
@@ -3528,6 +4059,8 @@ export async function krStats(ctx, args) {
       if ((s.signals ?? []).length) out.push(`   신호: ${s.signals.map((x) => x.text).join(' / ')}`);
       out.push(`   관련 출입처: ${(s.beats ?? []).join('·')} · 원표: ${s.source}${s.officialName ? ` 「${s.officialName}」` : ''}`);
     }
+    // 12-13: 머리줄은 '14개 계열'인데 limit 개만 보이고 끝나면 나머지가 없는 줄로 읽힌다
+    if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}개 계열(limit을 늘리거나 company로 좁히기)`);
     if (!rows.length) out.push('없음');
   };
   if (!section || section === 'price') showSeries('price', '물가지수 · 한국은행 ECOS 품목별(생산자·수출·수입물가)');
@@ -3543,10 +4076,15 @@ export async function krStats(ctx, args) {
     const lm = (key) => files.find((f) => `${f.maker}:${f.kind}` === key && f.latest === (cs.latest ?? {})[key])?.lastModified;
     out.push(`\n[완성차 모델별·공장별 판매 · 현대차·기아 IR 엑셀] 최신 ${Object.entries(cs.latest ?? {}).map(([k, v]) => `${name[k] ?? k} ${v}`).join(' · ') || '없음(아직 수집 전)'}`);
     for (const r of cs.rules ?? []) out.push(`   규칙: ${r}`);
-    const sig = (cs.signals ?? []).filter((x) => matches(q, x.maker, x.label, x.scope, x.text));
+    // 12-12: 수집기는 파일(회사·구분)마다 A 먼저 정렬해 이어 붙인다 — 현대차 모델 B·C 뒤에 해외 공장 A가 오고(인도네시아 스타게이저 끊김 5번째),
+    // limit에 잘리면 A가 안 보일 수 있다. 화면에서 등급순으로 다시 세운다(같은 등급 안은 저장 순서).
+    const rank = { A: 0, B: 1, C: 2 };
+    const sig = (cs.signals ?? []).filter((x) => matches(q, x.maker, x.label, x.scope, x.text))
+      .map((x, i) => [x, i]).sort((a, b) => ((rank[a[0].tier] ?? 3) - (rank[b[0].tier] ?? 3)) || a[1] - b[1]).map(([x]) => x);
     if (sig.length) {
       out.push(`   최신 달 신호 ${sig.length}건(A 먼저):`);
       for (const x of sig.slice(0, limit)) out.push(`   - ${x.tier} · ${x.signal}: ${x.text}`);
+      if (sig.length > limit) out.push(`   … 남은 ${sig.length - limit}건(company로 모델·공장 좁히기)`);
     } else out.push('   최신 달 신호 없음(급감·끊김·급증·첫 판매 조건에 든 계열 없음)');
     if (q || !onlySignals) {
       const rows = (cs.series ?? []).filter((x) => matches(q, x.label, x.scope, x.maker === 'hmc' ? '현대차' : '기아'));
@@ -3556,12 +4094,24 @@ export async function krStats(ctx, args) {
         out.push(`   - ${x.maker === 'hmc' ? '현대차' : '기아'} ${x.scope} · ${x.label}: ${ms.map((m) => `${m.slice(2)} ${fmtN(x.months[m])}`).join(' / ')}`);
       }
     }
-    const src = Object.keys(name).filter((k) => lm(k)).map((k) => `${name[k]} 엑셀 최종수정 ${lm(k)}`);
+    // 12-13 화면: 'Tue, 17 Nov 2026 01:32:42 GMT' 영어 원문 그대로였다 — 한국 시각으로(못 읽으면 원문 그대로)
+    const kstLm = (v) => (Number.isFinite(Date.parse(v)) ? `${new Date(Date.parse(v) + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ')} KST` : v);
+    const src = Object.keys(name).filter((k) => lm(k)).map((k) => `${name[k]} 엑셀 최종수정 ${kstLm(lm(k))}`);
     if (src.length) out.push(`   원천: ${src.join(' · ')} — 현대차 ${'https://www.hyundai.com/worldwide/ko/company/ir/ir-resources/sales-results'} · 기아 ${'https://worldwide.kia.com/ko/company/investor-relations/library/performance-and-plans'}`);
     out.push('   검증 상태: 회사 IR 공개 엑셀(잠정치). 이유는 엑셀에 없다 — 단종·생산 중단·물량 조정·재고 조정은 회사 확인. 국내 모델별 수치는 매달 1일 보도자료로 이미 났을 수 있다(news_check).');
   }
   out.push(section === 'carsales'
     ? '\n다음: 신호가 있으면 IR 엑셀 원본에서 같은 행·같은 달을 다시 본다 → news_check(회사+차명+감산·단종·생산 중단) → 회사에 생산·물량 계획 확인. 이유를 짐작해 쓰지 않는다.'
     : '\n다음: 신호가 있으면 원표(ECOS·KOSIS·Census)에서 같은 기준·기간으로 다시 뜬다 → news_check(품목·숫자) → 회사에 판가·가동·재고 대응 확인. 지수는 수준이 아니라 변화다.');
-  return textResult(out.join('\n'));
+  // 12-13 kr_stats: section=customs(관세청 HS6)에도 KAIDA·미국 Census·수출입물가 규칙이 붙었다 — 구역을 고르면 그 구역 규칙과 공통 규칙만
+  const ruleWords = { kaida: /KAIDA/, us_imports: /Census/, price: /수출입물가/ };
+  const docRules = new Set((doc.rules ?? []).map((r) => `규칙: ${r}`));
+  const keep = (l) => !section || !docRules.has(l) || ruleWords[section]?.test(l) || !Object.values(ruleWords).some((w) => w.test(l));
+  return textResult(out.filter(keep).join('\n'));
+}
+
+// EPA ECHO 시설 이름 칸: 겹친 띄어쓰기와 깨진 줄표(' ? ')가 그대로 온다 — 12-12 화면 'MANDO AMERICA  CORPORATION ? G2'(원래 'MANDO AMERICA CORPORATION – G2'로 보임).
+// 띄어쓰기를 하나로, 양옆이 띄어진 물음표 하나는 줄표로만 바꾼다(이름에 붙은 물음표·다른 글자는 그대로).
+export function echoName(name) {
+  return String(name ?? '').replace(/\s+/g, ' ').replace(/ \? /g, ' - ').trim();
 }

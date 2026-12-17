@@ -5,6 +5,7 @@ import { FAIL_TRACK_START, readFeed, readFeeds, weekdayHours } from './screen.mj
 import { storeOp } from './store.mjs';
 import { EXCLUDING, alertBeforeArticle, entryLabel, loadLedger, matchHandled } from './handled.mjs';
 import { dispatchHealth } from './dispatch.mjs';
+import { lineText } from './gloss.mjs';
 import { browserHealth } from './local_browser.mjs';
 import { alertHealth, taskHealth } from './alert_health.mjs';
 import { runsHealth } from './gh_runs.mjs';
@@ -12,13 +13,15 @@ import { MAINT_KINDS, MAINT_RE, kstMD, maintFolded, maintenanceMemo, stackSiteKe
 export { MAINT_KINDS, MAINT_RE, maintFolded, maintenanceMemo, stackSiteKey };
 import { MAX_TEXT, beatName, clampInt, fetchJson, hasQuery, kstSeenDay, partyLabel, safeEqual, subjectJosa, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { peerLines } from './radar_tools.mjs';
+import { ownFilingNote, ownFilingOnly } from './patents_abroad.mjs';
 import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
 import { foreignAhead } from './ahead.mjs';
+import { koreaLead } from './overseas.mjs';
 import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
-import { basisNote, classLabel, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
+import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { STACK_STALE_MS, attachmentOutline, beatBizMap, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, attachmentOutline, beatBizMap, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -144,8 +147,6 @@ function baselineOf(rows, key = 'firstSeen') {
 // A로 올리고 나라+품목+반덤핑으로 대조한다. 일련번호만 바뀐 줄·옛 공지·업종 밖 품목·인도 DGTR 절차 공지는 위 규칙 그대로(C).
 const INIT_PRODUCT_KO = /전기강판|냉연|열연|아연도금|도금강판|도금 강판|컬러강판|스테인리스|탄소강 강판|강연선|형강|후판|선재|강관|타이어|케이블|PVC|PET|카프로락탐|폴리아미드 필름|알루미늄박|철강/;
 export const INIT_MAX_DAYS = 14;
-// 대만 관무서 사건 표 줄 끝의 첨부 이름(申請書 公開版·Part1~10·應訴申請表·odt檔案·pdf檔案)은 화면에서 뗀다(12-07 — 사실 줄이 첨부 이름으로 길어졌다)
-export const lineText = (e) => (/^tw-ad-/.test(String(e?.pageId ?? '')) ? String(e?.text ?? '').replace(/\s+(?:申請書|應訴申請表|附件|Part\s*\d|odt檔案|pdf檔案)[\s\S]*$/, '') : String(e?.text ?? ''));
 export function foreignInitiation(e) {
   const text = String(e?.text ?? '');
   const gloss = foreignGloss(e?.pageId, text);
@@ -188,7 +189,8 @@ export function lineDates(text) {
   }
   return out;
 }
-const NON_BEAT_PRODUCT = /\b(?:paper(?:board)?|kraft|tissue|kertas|karton|giấy|ceramic|keramik|porcelain|ubin|gạch|tiles?|plywood|kayu|wood(?:en)?|gỗ|sugar|gula|flour|tepung|bột mì)\b/i;
+// 12-12: 미국 관보 232조 줄의 드론(Unmanned Aircraft Systems) 온쇼어링 절차가 B로 떴다 — 항공기·드론·의약품·목재(lumber·timber)도 업종 밖
+const NON_BEAT_PRODUCT = /\b(?:paper(?:board)?|kraft|tissue|kertas|karton|giấy|ceramic|keramik|porcelain|ubin|gạch|tiles?|plywood|kayu|wood(?:en)?|gỗ|sugar|gula|flour|tepung|bột mì|unmanned aircraft|drones?|aircraft|jet engines?|pharmaceuticals?|lumber|timber)\b/i;
 const BEAT_PRODUCT = /\b(?:steel|baja|besi|thép|iron|alumin(?:i)?um|zinc|seng|copper|tembaga|đồng|nickel|cable|kabel|wire|tyres?|tires?|ban|polymer|poly\w+|resin|chemical|kimia|acid|asam|glycol|glikol|styrene|stirena|plastic|plastik|PVC|PET|transformer|turbine|solar)\b/i;
 
 function isFresh(x, cut, cutDay, base, dateKey) {
@@ -204,6 +206,12 @@ function isFresh(x, cut, cutDay, base, dateKey) {
 // Press-check hints (radar_press_check.py): the subject a story would name and the words it would use. Only items whose
 // subject is a beat company (or a bill's law name) get one; the checker screens nothing else. Hints are search words,
 // not facts — the item's own line stays as collected.
+// 타사 공시 속 출입처(dart-counterparty)의 양수도·합병·분할 기사 낱말(12-11) — 공시 회사 이름(must)과 함께 볼 때만 쓴다
+const COUNTERPARTY_DEAL_ALT = {
+  인수: ['인수', '매각', 'M&A', '양수', '양도', '넘겨', '넘긴', '넘기', '통합', '재편', '출자', '합병', '분할', '이관', '사업 이전', '구조조정'],
+  합병: ['합병', '통합', '흡수', '재편', '구조조정'],
+  분할: ['분할', '물적분할', '인적분할', '분사', '떼어', '재편', '구조조정'],
+};
 const ALT = {
   // 출입처 외신 사건 낱말(global_collector.py KO_EVENTS)
   원자로: ['원자로', '원전', 'SMR', '소형모듈원전', '소형원전', '원자로 용기'], 해상풍력: ['해상풍력', '풍력'], 해저케이블: ['해저케이블', '해저 케이블', 'HVDC', '케이블'], 변압기: ['변압기', '전력기기'], 모노파일: ['모노파일', '하부구조물'], 제련소: ['제련소', '제련'], 투자: ['투자', '증설', '건설'], MOU: ['MOU', '양해각서', '협약', '협력'], 입찰: ['입찰', '경쟁입찰'], 인수: ['인수', '매각', 'M&A'], 파업: ['파업', '노조', '쟁의'], 감산: ['감산', '생산 중단', '가동 중단'], ESS: ['ESS', '에너지저장'], 전고체: ['전고체', '고체 배터리', '고체배터리', '고체전지'], 태양광: ['태양광', '폴리실리콘', '모듈'], 철강: ['철강', '강판', '열연', '냉연'], 배터리: ['배터리', '이차전지'], 타이어: ['타이어'],
@@ -333,7 +341,16 @@ export function insolvencyLine(e) {
 // 부처 보도자료 제목의 사건 낱말(12-06) — 기사 제목은 부처 이름보다 이 낱말을 쓴다
 // 미국 관보 결정문 목차의 흔치 않은 보조금 쟁점(11-27 경쟁지 [단독] '애들 보육비가 철강 보조금?…포스코·현대제철 직장어린이집까지 겨눈 美')
 const TRADE_SUBSIDY_ALT = ['보조금', '상계관세', '어린이집', '직장', '지원'];
-const frCheck = (h) => (h?.terms?.includes('보조금') ? { ...h, alts: { ...h.alts, 보조금: TRADE_SUBSIDY_ALT } } : h);
+// 상계관세만 다룬 미국 고시(제목에 Countervailing만)는 제목에 '덤핑'만 있고 미국·상계 표시가 없는 기사를 다른 건으로 본다(12-12 운영: 미국 열연
+// 상계관세 2024년분 예비(포스코 1.10%·현대제철 0.66%)가 국내 무역위 열연 반덤핑 기사 「파는 포스코 사는 동국씨엠…열연강판 반덤핑 셈법 갈렸다」로
+// '관련 보도 있음'이 됐다). 예외 낱말이 같이 있으면(「美, 포스코 열연 반덤핑·상계관세…」) 같은 건일 수 있어 그대로 센다
+export const US_CVD_UNLIKE = { 덤핑: ['美', '미국', '상무부', '상계', '보조금'] };
+const cvdOnly = (title) => /countervailing/i.test(String(title ?? '')) && !/anti-?dumping|less[- ]than[- ]fair/i.test(String(title ?? ''));
+const frCheck = (h, title = '') => {
+  if (!h) return h;
+  const out = h.terms?.includes('보조금') ? { ...h, alts: { ...h.alts, 보조금: TRADE_SUBSIDY_ALT } } : h;
+  return cvdOnly(title) ? { ...out, unlike: { ...(out.unlike ?? {}), ...US_CVD_UNLIKE } } : out;
+};
 // 미국 관보 232조·해외 무역구제 목록 줄의 보도 대조(12-06): 품목 낱말이 사업보고서에 가장 많이 나온 출입처 + 품목(필수어) + '관세'(반덤핑·상계관세 포함)
 export const us232Check = (lp) => {
   const p = (lp?.products ?? []).map((x) => ({ label: x.label, top: (x.companies ?? []).filter((c) => c.status === 'found').sort((a, b) => b.hits - a.hits)[0] }))
@@ -488,16 +505,25 @@ export function kitaHint(e) {
   if (!word || !country || !item || VAGUE_ITEM.test(item) || !(/[가-힣]/.test(item) || /^[A-Z][A-Z0-9]{1,5}$/.test(item))) return undefined;
   return withSince(hint(item, [word, country], [country]), kitaDay(e));
 }
+// 관세 규칙 입법예고의 출입 업종 품목 낱말(철강·비철·화학·전력기기·자동차 부품) — INIT_PRODUCT_KO보다 넓게
+const KO_TARIFF_BEAT = new RegExp(`${INIT_PRODUCT_KO.source}|봉강|철근|강판|강재|빌릿|슬래브|합금철|아연|알루미늄|구리|니켈|흑연전극|폴리|에틸렌|프로필렌|`
+  + '부타디엔|페놀|아세톤|벤젠|톨루엔|자일렌|스티렌|아크릴|에폭시|수지|고무|글리콜|메틸|이소시아네이트|나프타|가성소다|태양광|실리콘|변압기|전선|차단기|'
+  + '배터리|양극재|음극재|전해액|자동차|부품');
 // 관세 부과 규칙(11-30): 법제처 확정 발령 「중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙」(재정경제부령 제정)이 B인데
 // 자동 대조가 없었다 — 기사는 'H형강 반덤핑 관세 5년'으로 난다. '…에 대한 덤핑방지관세·상계관세·긴급관세' 규칙만, 품목 첫 낱말로
 // 긴 정식 품목명 → 기사·보도자료가 쓰는 이름들(12-07). 「중국산 아연 및 아연합금 표면처리 냉간압연 제품」은 무역위 보도자료가 '아연도금냉연'으로
 // 줄여 썼다(10-23 최종판정) — 첫 낱말 '아연'은 고려아연 기사에도 걸린다. 첫 이름이 검색 주어, 기사엔 그중 하나만 있으면 된다
-const TRADE_ALIAS = [[/아연.{0,12}표면\s*처리.{0,6}냉간\s*압연|아연\s*도금\s*냉연/, ['아연도금냉연', '아연도금 냉연', '아연 표면처리', '아연도금강판']]];
+// 「인쇄제판용 평면 모양 사진플레이트」(12-11 입법예고)의 첫 낱말 '인쇄제판용'보다 '사진플레이트'가 기사에서 갈라 찾기 쉽다 — 둘 다 받는다
+const TRADE_ALIAS = [[/아연.{0,12}표면\s*처리.{0,6}냉간\s*압연|아연\s*도금\s*냉연/, ['아연도금냉연', '아연도금 냉연', '아연 표면처리', '아연도금강판']],
+  [/사진\s*플레이트/, ['사진플레이트', '사진 플레이트', '인쇄제판용']]];
 export function tariffRuleHint(title) {
   // 12-01: '중국산 봉강에 대한 잠정덤핑방지관세 부과'(재경부 고시)가 '잠정' 앞말 때문에 안 맞아 대조 안 함 — 11-30 기사(snmnews)가 있었다
   // 12-07: 관보 입법예고 제목은 '재정경제부공고제2026-290호(「…에 대한 덤핑방지관세 부과에 관한 규칙」 제정안 입법예고)' — 낫표 안을 본다
+  // 12-12: 낫표 없는 입법예고 제목 '재정경제부공고제2026-293호(중국산 인쇄제판용 평면 모양 사진플레이트에 대한 덤핑방지관세 부과에 관한 규칙
+  // 입법예고)'는 공고 번호까지 품목으로 읽혀 검색 주어가 '재정경제부공고제2026-293호('가 됐다 — 앞의 '…공고제N호(' 를 떼고 본다
   const quoted = (/「([^」]+)」/.exec(String(title ?? '')) ?? [])[1];
-  const m = /^(.+?)에\s*대한\s*(잠정\s*)?(덤핑방지관세|상계관세|긴급관세)/.exec(String(quoted ?? title ?? ''));
+  const bare = String(title ?? '').replace(/^\S*?공고\s*제?\s*[\d-]+\s*호\s*\(/, '');
+  const m = /^(.+?)에\s*대한\s*(잠정\s*)?(덤핑방지관세|상계관세|긴급관세)/.exec(String(quoted ?? bare));
   if (!m) return undefined;
   const word = m[3] === '덤핑방지관세' ? '반덤핑' : m[3] === '상계관세' ? '상계관세' : '세이프가드';
   // 12-07: 확정 관세 규칙(앞말 '잠정' 없음)인데 기사 제목이 '잠정 관세 연장'이면 같은 품목의 다른 단계 — 12-04 「재경부, 중국산 아연도금강판
@@ -964,10 +990,16 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       url: x.url, check: hint(x.company, [words[0] ?? '환경영향평가', '환경영향평가']) });
   }
   const gzBase = baselineOf(kr?.gazette ?? []);
+  // 12-12: 관세 규칙 입법예고는 제목의 '관세' 낱말만으로 '공통' 팀이 붙어 품목과 상관없이 B였다(「중국산 인쇄제판용 평면 모양 사진플레이트에 대한
+  // 덤핑방지관세 부과에 관한 규칙」) — 팀이 '공통'뿐이고 품목이 출입 업종 품목이 아니면 참고(C). 후판·PET 수지처럼 팀 낱말에 없는 업종 품목은 B 그대로
+  const offBeatTariff = (g) => /덤핑방지관세|상계관세|긴급관세/.test(String(g.title ?? '')) && (g.teams ?? []).every((t) => t === '공통')
+    && !KO_TARIFF_BEAT.test((/「([^」]+)」/.exec(String(g.title ?? '')) ?? [])[1] ?? String(g.title ?? ''));
   for (const g of kr?.gazette ?? []) {
     // 12-07: 덤핑방지관세·상계관세 부과 규칙 입법예고(「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」)는
     // 품목 낱말로 보도 대조 — 출입처(동국씨엠·KG스틸 등)가 신청한 사건의 마지막 단계다
-    if (fresh(g, gzBase, 'date')) push('B', W['kr-official'], { kind: '관보 입법예고', id: g.id, date: g.date, company: (g.teams ?? []).join('·'), fact: `관보 입법예고 ${g.org}: ${g.title}`, url: g.url,
+    const off = offBeatTariff(g);
+    if (fresh(g, gzBase, 'date')) push(off ? 'C' : 'B', W['kr-official'], { kind: '관보 입법예고', id: g.id, date: g.date, company: (g.teams ?? []).join('·'),
+      fact: `관보 입법예고 ${g.org}: ${g.title}${off ? ' — 출입 업종 품목이 아닌 관세 규칙(참고)' : ''}`, url: g.url,
       check: tariffRuleHint(g.title) });
   }
   // 법제처 확정 발령: 출입 업종 부처의 행정규칙(고시·훈령·예규) 새 제정·개정은 B, 관세청 통관 사무처럼 공통 낱말만 걸린 것·법령 일부개정은 C(수집기 등급).
@@ -1364,7 +1396,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         // 베트남어·인도네시아어 줄은 아는 낱말만 짚는다(11-21, gloss.mjs) — 번역 아님
         + (foreignGloss(e.pageId, e.text) ? ` · ${foreignGloss(e.pageId, e.text)}` : '')
         + (staleLine ? ` · ${staleNoticeNote(staleLine)}` : '')
-        + (nonBeat ? ' · 출입처 업종 밖 품목(종이·세라믹·목재·식품)이라 참고' : ''), url: e.url,
+        + (nonBeat ? ' · 출입처 업종 밖 품목(종이·세라믹·목재·식품·항공기·드론·의약품)이라 참고' : ''), url: e.url,
       // 12-06: 미국 관보 232조 줄은 보도 대조가 없었다('대조 안 함') — 폴리실리콘 온쇼어링 협정 신청 절차(12-08 게재, 사전 공개 12-04)는
       // 토요경제가 12-05 「…美, 폴리실리콘 관세 면제 8일 접수」로 썼다. 품목 낱말이 사업보고서에 나온 출입처(가장 많이 나온 곳)와 품목으로 대조한다
       // 12-06 오후: 다른 나라 무역구제 목록 줄(인도 DGTR·인도네시아 KADI 등)도 같은 출입처 단서가 붙으면 같은 방식으로 대조한다
@@ -1425,8 +1457,11 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     }
     // 12-08: 상무부 일몰 재심 끝 공고 — 「Welded Line Pipe from the Republic of Korea and … Türkiye: Continuation of Antidumping Duty Orders」(12-08 게재 예정)가
     // 출입처 이름이 없어 C '미국 관보 기타'였다. 명령 계속(5년 더)은 B, 철폐는 A. 이름은 같은 품목 상무부 고시의 출입처를 빌린다(ITC 판정과 같은 방식)
-    const sunsetEnd = /Continuation of (?:the )?(?:Antidumping|Countervailing)(?: Duty)? Orders?|Revocation of (?:the )?(?:Antidumping|Countervailing)(?: Duty)? Orders?/i.exec(String(x.title ?? ''));
-    if (sunsetEnd && x.koreaInTitle && x.beatProduct && !(x.named ?? []).length) {
+    // 12-12: ITC 판정 사전 공개본 제목에 본문 첫 문단이 붙어 'that revocation of the countervailing duty order on … India and the
+    // antidumping duty orders on … South Korea would be likely to lead …'(유지 판정)이 '한국산 상계관세 명령 철폐'(A)로 나갔다 —
+    // 상무부 공고 제목의 ': Continuation of … Orders' 꼴만, ITC 판정(; Determinations)은 빼고 본다
+    const sunsetEnd = /:\s*(?:Continuation|Revocation) of (?:the )?(?:Antidumping|Countervailing)(?: Duty)? Orders?\b/i.exec(String(x.title ?? ''));
+    if (sunsetEnd && !/;\s*Determinations?\b/i.test(String(x.title ?? '')) && x.koreaInTitle && x.beatProduct && !(x.named ?? []).length) {
       const revoke = /Revocation/i.test(sunsetEnd[0]);
       const duty = /Countervailing/i.test(sunsetEnd[0]) ? '상계관세' : '반덤핑';
       const who = byProduct.get(productOf(x.title)) ?? [];
@@ -1459,7 +1494,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       // 보도 대조는 품목 낱말까지(11-05 강관 최종이 '현대제철 관세' 일반 기사로 '관련 보도 있음'이 됐다) — 품목이 없는 기사는 약한 근거로만 남는다
       // 12-08: 같은 고시의 다른 한국 업체(rateTable.peers — 일진제강 등) 이름으로 쓴 기사도 같은 판정의 보도로 잡는다(aka)
       check: frCheck(hint(who[0], ['관세', changed.length ? (x.rateTable?.kind === '상계관세' ? '상계관세' : '반덤핑') : odd.length ? '보조금' : '판정'], [], productKo(x.title)?.words ?? [], [], productKo(x.title)?.words ?? [],
-        x.rateTable?.peers ?? [])) });
+        x.rateTable?.peers ?? []), x.title) });
   }
 
   const lit = docs['us-litigation'];
@@ -1700,9 +1735,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
 
   for (const v of docs['us-epa']?.vehicles ?? []) {
     if (!recent(v.firstSeen) && !(all || String(v.created ?? '') >= cutDay)) continue;  // first seen in the window, or registered in it
-    const tier = v.kind === '새 모델' ? 'A' : v.kind === '주행거리 변화' ? 'B' : 'C';
+    const tier = v.kind === '새 모델' ? 'A' : ['주행거리 변화', '새 파워트레인'].includes(v.kind) ? 'B' : 'C';
     const range = v.range ? ` · EPA 주행거리 ${v.range}마일` : '';
-    const cmp = v.compare ? ` (직전 ${v.compare.previousYear}년형 ${v.compare.previousRanges.join('/')}마일)` : '';
+    const cmp = v.compare?.newType ? ` (${epaCompare(v.compare)})` : v.compare ? ` (직전 ${v.compare.previousYear}년형 ${v.compare.previousRanges.join('/')}마일)` : '';
     push(tier, W['us-epa'], { kind: `EPA ${v.kind}`, id: v.id, date: v.created ?? v.firstSeen, company: v.company,
       fact: `미국 EPA 등록(${v.kind}): ${v.year} ${v.make} ${v.model}${v.atvType ? ` · ${v.atvType}` : ''}${range}${cmp}${v.comb ? ` · 복합 ${v.comb}${v.atvType === 'EV' ? 'MPGe' : 'mpg'}` : ''} · 등록 ${v.created ?? '?'}`,
       url: v.url, check: tier === 'C' ? undefined : hint(v.company, [String(v.baseModel ?? '').split(' ')[0], 'EPA']) });
@@ -1929,7 +1964,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const cnt = {};
     for (const v of xs) cnt[why(v)] = (cnt[why(v)] ?? 0) + 1;
     const big = [...xs].sort((a, b) => (Number(b.totArea) || 0) - (Number(a.totArea) || 0))[0];
-    const bigNote = Number(big.totArea) >= 1000 ? ` · 가장 큰 줄 ${fmt(big.totArea)}㎡(${big.archGbCdNm ?? '구분 미기재'}${big.archGbCdNm === '증축' ? ' — 건물 전체일 수 있음' : ''}, 허가 ${big.permitted ?? '?'}, ${LABEL[why(big)]}, id ${big.id})` : '';
+    const bigNote = Number(big.totArea) >= 1000 ? ` · 가장 큰 줄 ${fmt(big.totArea)}㎡(${big.archGbCdNm ?? '구분 미기재'}${big.archGbCdNm === '증축' ? ' — 건물 전체일 수 있음' : ['대수선', '용도변경', '개축', '재축'].includes(big.archGbCdNm) ? ' — 기존 건물 전체' : ''}, 허가 ${big.permitted ?? '?'}, ${LABEL[why(big)]}, id ${big.id})` : '';
     const lotQ = String(head.plot ?? '').split(/\s+/).slice(-2).join(' ');
     push('C', W['kr-building'], { kind: '건축 참고 허가 묶음', id: `bdlot:${head.id}`, date: head.permitted ?? head.firstSeen, company: head.company,
       fact: `같은 번지 참고(C) 건축허가 ${xs.length}건 묶음: ${head.factory ?? head.company} 부지(${head.plot})${kinds ? ` · ${kinds}` : ''}`
@@ -2172,8 +2207,12 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const filer = String(e.filer ?? '').replace(/주식회사|㈜|\(주\)/g, '').trim();
     // 대조 시작일은 접수일(11-30): 접수번호 앞 8자리 — 원문 API가 늦게 파일을 주면(파일 없음 대기, 그날 접수한 전자공시는 다음 날까지 — 11-30 탐침) 감지가 하루 넘게 늦을 수 있다
     const filed = /^dcp:(\d{4})(\d{2})(\d{2})\d{6}$/.exec(String(e.id ?? ''));
+    const h = hint(e.company, [word], [], filer ? [filer] : []);
+    // 12-11: 양수도·합병·분할은 기사 제목이 '인수·매각'보다 통합·재편·출자·양도로 쓴다 — 여천NCC 「영업양수결정」(한화솔루션 여수 PE 9,017억)이
+    // 「한화솔루션, 여천NCC에 2725억 투입…석화 통합 속도」 등 4일 새 기사 100건 넘게 났는데 '미보도 후보'였다. 공시 회사(must)가 기사에 있어야 하니 넓혀도 다른 건이 덜 붙는다
+    const deal = h && COUNTERPARTY_DEAL_ALT[word] ? { ...h, alts: { ...h.alts, [word]: COUNTERPARTY_DEAL_ALT[word] } } : h;
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['dart-counterparty'], { kind: e.kind ?? '타사 공시', id: e.id, date: e.detectedAt, company: e.company,
-      fact: e.text, url: e.url, check: withSince(hint(e.company, [word], [], filer ? [filer] : []), filed ? `${filed[1]}-${filed[2]}-${filed[3]}` : null) });
+      fact: e.text, url: e.url, check: withSince(deal, filed ? `${filed[1]}-${filed[2]}-${filed[3]}` : null) });
   }
 
   // 인도 법인 공시(NSE): 현대차 인도법인 — 인수·설비·로열티 A, 이사회 결과·보도자료·임원 변경 B. 기사 제목엔 '인도'가 있어야 같은 건
@@ -2460,19 +2499,19 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const sectors = (x.sectors ?? []).join('·');
     push('B', W['ustr-comments'], { kind: 'USTR 의견서', id: x.id, date: x.postedDate, company: names.join('·'), named: names.length > 0, url: x.url,
       fact: `${x.submitter} → USTR${x.docketTitle ? ` 「${String(x.docketTitle).replace(/\s+/g, ' ').slice(0, 90)}」` : ` ${x.docketId ?? ''}`} 의견서(게시 ${x.postedDate})에 한국${sectors ? ` + ${sectors}` : ''} 대목 ${x.passages ?? (x.excerpts ?? []).length}곳`
-        + `${names.length ? ` · 본문에 ${names.join('·')}` : ''}: 「${String((x.excerpts ?? [])[0] ?? '').slice(0, 300)}」 (낸 쪽의 주장 — USTR 판단이 아니다. 발췌는 영어 원문)`,
+        + `${names.length ? ` · 본문에 ${names.join('·')}` : ''}: 「${koreaLead((x.excerpts ?? [])[0]).slice(0, 300)}」 (낸 쪽의 주장 — USTR 판단이 아니다. 발췌는 영어 원문)`,
       check: names.length ? hint(names[0], ['USTR', '의견서', '무역장벽']) : undefined });
   }
 
   // Weekly feed: a new filing stays on the digest for 7 days from first sighting (or until judged).
-  for (const f of docs.trademarks?.filings ?? []) {
-    if (!f.isNew) continue;
-    const at = f.addedClassesAt ?? f.firstSeen;
-    if (!all && !(Date.parse(at) >= Math.min(cut, now - 7 * 86400000))) continue;
+  // 12-12: 글자 없는 도형 상표는 trademarks 도구처럼 같은 회사·같은 날·이어진 출원번호를 한 줄로(22시 화면: 현대위아 11-27 도형 상표
+  // 상품류 6개가 C 6줄 — 4020260259561~563·581~583)
+  const tmNew = (docs.trademarks?.filings ?? []).filter((f) => f.isNew && (all || Date.parse(f.addedClassesAt ?? f.firstSeen) >= Math.min(cut, now - 7 * 86400000)));
+  for (const f of foldFigurative(tmNew)) {
     const classes = (f.classes ?? []).map(classLabel).join(', ');
     push(f.tier === 'B' ? 'B' : 'C', W.trademarks, { kind: f.titleNew ? '상표 새 이름' : '상표 출원', id: f.id, date: f.applicationDate, company: f.company,
       fact: `상표 출원 「${f.title}」 ${classes}${f.addedClassesAt ? ' — 같은 이름 상품류 추가' : ''}${f.titleNew ? ' — 감시 시작 이후 처음 보는 이름' : ''} (출원 ${f.applicationDate}, 출원번호 ${(f.applicationNumbers ?? [])[0] ?? '?'}${(f.applicationNumbers ?? []).length > 1 ? ` 외 ${f.applicationNumbers.length - 1}` : ''})`,
-      check: hint(f.company, ['상표', f.title]) });
+      check: hint(f.company, ['상표', String(f.title).startsWith(FIGURE) ? FIGURE : f.title]) });
   }
   // 유럽 상표 출원(EUIPO, 같은 주 1회 실행의 'eu' 칸): 처음 보는 이름+업종 핵심 상품류 B, 그 밖의 새 출원 C.
   // 같은 회사·같은 이름·같은 출원일은 한 줄(trademarks 도구와 같은 groupSameName) — 11-22 화면: 'Genesis Magma'·'Hyundai Essential Parts'·'Essential by Hyundai'가
@@ -2544,7 +2583,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const ids = group.map((g) => g.id).join('·');
     push(nf ? 'B' : 'C', W['epo-patents'], { kind: `${f.country === 'WO' ? '국제특허(PCT) 공개' : '유럽특허 공개'}${nf ? '(처음 보는 기술 분야)' : ''}`, id: `epo:${f.id}`, date: f.date, company: (f.companies ?? []).join('·'),
       fact: `${f.country === 'WO' ? '국제특허(PCT·WO)' : '유럽특허(EP)'} 공개 ${kr?.title ? `「${kr.title}」(영문 「${f.title ?? '?'}」)` : `「${f.title ?? '제목 없음'}」`} (공개 ${f.date ?? '?'}, ${ids}${(f.ipc ?? []).length ? `, IPC ${f.ipc.slice(0, 2).join('·')}` : ''}`
-        + `${kr ? `, 국내 공개 ${kr.publicationNumber ?? kr.applicationNumber}(${kr.publicationDate ?? '?'})` : krp ? `, 국내 우선권 출원 ${krp}` : krPct ? `, 우선권 한국 특허청 PCT ${krPct}` : pct ? `, 우선권 PCT ${pct[0]}(먼저 낸 곳 미확인)` : abroad ? `, 외국 출원 우선권(${abroad.join('·')}) — 국내보다 해외 먼저일 수 있음` : pr[0] ? `, 우선권 ${pr[0].number}` : ''})`
+        + `${kr ? `, 국내 공개 ${kr.publicationNumber ?? kr.applicationNumber}(${kr.publicationDate ?? '?'})` : krp ? `, 국내 우선권 출원 ${krp}` : krPct ? `, 우선권 한국 특허청 PCT ${krPct}` : pct ? `, 우선권 PCT ${pct[0]}(먼저 낸 곳 미확인)` : abroad && ownFilingOnly(group.find((g) => g.priorityAbroad)) ? `, ${ownFilingNote(group.find((g) => g.priorityAbroad))} — 국내 출원이 없을 수 있음` : abroad ? `, 외국 출원 우선권(${abroad.join('·')}) — 국내보다 해외 먼저일 수 있음` : pr[0] ? `, 우선권 ${pr[0].number}` : ''})`
         + `${nf ? ` · 처음 보는 기술 분야(이력 ${docs['epo-patents']?.ipcHistorySince ?? '?'}부터): ${nf} — 새 사업 단서일 뿐 진출 확정 아님` : ''}`,
       url: f.url });
   }
@@ -2774,7 +2813,16 @@ function health(ctx, docs) {
       // 12-08: EU 관보 01:10 실행 'CBAM 목록 HTTPSConnectionPool(host=…'처럼 연결이 끊겨 일부만 못 읽은 것 — 원천 쪽 일시 장애일 수 있다
         : !c.calendarOnly && /HTTPSConnectionPool|ConnectionError|ConnectTimeout|ReadTimeout|RemoteDisconnected|Max retries/.test(String(c.error ?? '')) && c.status === 'partial'
           ? ` — 원천 서버 연결 끊김${(() => { const m = String(c.error).match(/^([^ ]+(?: [^ ]+)?) (?=HTTPS|Connection|Read|Connect|Remote|Max)/); return m ? `(${m[1]})` : ''; })()} · 다음 실행에 다시` : '');
-    const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? '' : why(c)}`;
+    // 12-11: 연속 실패가 3번 안 된 원천은 몇 번째인지 붙인다 — 12-11 20시 radar_health '확인할 곳 6곳' 가운데 넷(슬로바키아 등기 RPO 503 셋·
+    // 튀르키예 관보 ConnectTimeout)은 직전 실행까지 정상이던 한 번 실패였는데, 이름만 보여 며칠째 고장인 곳(국회 회의록 7회)과 구분이 안 됐다
+    const fresh = (c) => {
+      const f = streak(c);
+      if (!f || !(f.n >= 1 && f.n < 3) || !Number.isFinite(Date.parse(f.since)) || Date.parse(f.since) < Date.parse(FAIL_TRACK_START) + 6 * 3600000) return '';
+      return f.n === 1 ? '이번 실행 처음 실패' : '2회 연속 실패';
+    };
+    // 이유가 이미 붙는 '일부'(관보 확인 화면·호출 제한·연결 끊김 — 모두 '다음 실행에' 문구가 있다)는 그대로 둔다
+    const tail = (c) => why(c) || (fresh(c) ? ` — ${fresh(c)}` : '');
+    const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? '' : tail(c)}`;
     const head = (c) => String(c.source ?? '').split(' ')[0];
     const bunch = new Map();
     for (const c of shown) if (!streakNote(c) && String(c.source ?? '').includes(' ')) bunch.set(head(c), [...(bunch.get(head(c)) ?? []), c]);
@@ -3262,7 +3310,10 @@ export async function radarTodayData(ctx, args) {
   // 남아 단독 데스크에서 '이미 보도'로 걷혔다(Nikkei '현대차 투자', #1072). 단독 후보 심사 항목(x.verdict)은 자기 대조 결과를 쓴다.
   for (const x of found) if (!x.check && !x.verdict) checked.delete(String(x.id));
   const pressOf = (x) => x.verdict ?? checked.get(String(x.id))?.verdict;
-  const rank = (x) => PRESS_RANK[pressOf(x)] ?? 1;
+  // 12-12: 즉시 알림 검토가 '이미 기사 있음'으로 뺀 항목은 자동 대조가 '미보도 후보'여도 '관련 보도 있음'처럼 뒤로 둔다 — 알림 검토가 자동 대조보다 나중에
+  // 기사를 찾았다(12-12 운영: 한화솔루션 영업양수·DL케미칼 채무보증 단서가 A 맨 위 '미보도 후보'인데 줄 끝은 〔알림 검토 12-12: 이미 기사 있어 안 보냄〕).
+  for (const x of found) if (x.alertSkip && pressOf(x) === '미보도 후보') x.alertSkipLater = true;
+  const rank = (x) => (x.alertSkip ? Math.max(PRESS_RANK[pressOf(x)] ?? 1, PRESS_RANK['관련 보도 있음']) : PRESS_RANK[pressOf(x)] ?? 1);
   const byTier = (t) => all.filter((x) => x.tier === t)
     .sort((a, b) => rank(a) - rank(b) || String(b.date ?? '').localeCompare(String(a.date ?? '')));
   const byTierRows = { A: byTier('A'), B: byTier('B'), C: byTier('C') };
@@ -3362,7 +3413,7 @@ export function rivalPaceLine(rev, nowMs = Date.now()) {
 export const ledgerMark = (x) => `${x.handled ? ` 〔이미 처리: ${entryLabel(x.handled.entry)} — 단독 추천에서 뺀다〕` : ''}`
   + `${x.similar ? ` 〔비슷한 건 처리 이력: ${entryLabel(x.similar)} — 새 사실인지 확인〕` : ''}`
   + `${x.prior ? ` 〔앞서 추천: ${x.prior.subject || x.prior.key}(패키지 ${x.prior.key})〕` : ''}`
-  + `${x.priorSimilar ? ` 〔앞서 추천한 비슷한 건: ${x.priorSimilar.subject || x.priorSimilar.key}(패키지 ${x.priorSimilar.key}${x.priorSimilar.at ? `, ${kstMD(x.priorSimilar.at)}` : ''}) — 그 뒤 새로 잡힘, 이어지는 새 사실인지 확인〕` : ''}${x.alerted ? ` 〔즉시 알림 보냄 ${x.alerted}〕` : ''}${x.alertSkip ? ` 〔알림 검토 ${x.alertSkip}: 이미 기사 있어 안 보냄〕` : ''}`;
+  + `${x.priorSimilar ? ` 〔앞서 추천한 비슷한 건: ${x.priorSimilar.subject || x.priorSimilar.key}(패키지 ${x.priorSimilar.key}${x.priorSimilar.at ? `, ${kstMD(x.priorSimilar.at)}` : ''}) — 그 뒤 새로 잡힘, 이어지는 새 사실인지 확인〕` : ''}${x.alerted ? ` 〔즉시 알림 보냄 ${x.alerted}〕` : ''}${x.alertSkip ? ` 〔알림 검토 ${x.alertSkip}: 이미 기사 있어 안 보냄${x.alertSkipLater ? ' — 자동 대조 \'미보도 후보\'보다 나중에 기사 확인, 미보도로 보지 않음' : ''}〕` : ''}`;
 
 // '…로/으로' — 끝 글자에 받침이 있으면(ㄹ 받침은 빼고) '으로'(12-01 화면: 'company=고려아연로')
 export const roJosa = (word) => {
@@ -3410,6 +3461,9 @@ export async function radarTodayText(ctx, args) {
   let squeezed = 0;
   let cut = 0;
   const add = (...lines) => { for (const l of lines) { out.push(l); used += l.length + 1; } };
+  // 12-12: 경쟁 속도 줄이 관보 항목마다 같은 글로 네 번 붙었다 — 첫 항목에만 온전히, 그 뒤는 짧게
+  const pace = rivalPaceLine(rev, d.now.getTime());
+  let paceShown = false;
   for (const [t, title] of tiers) {
     const rows = d.tiers[t];
     if (t === 'C' && !showC) {
@@ -3419,7 +3473,9 @@ export async function radarTodayText(ctx, args) {
     if (t === 'C') left = shown('C');
     add(`\n[${t} · ${title}] ${rows.length}건`);
     if (press && !press.broken && rows.length) {
-      const n = (v) => rows.filter((x) => checked.get(String(x.id))?.verdict === v).length;
+      // 12-13: 단독 후보 심사 줄은 자동 대조(radar-check) 대상이 아니고 심사 자체의 보도 대조 결과를 갖는다 — 그 결과도 센다
+      // (12-13 00:23 화면: A 머리 '미보도 후보 0'인데 아래 단독 후보 심사 3줄이 모두 「보도 대조 '미보도 후보'」)
+      const n = (v) => rows.filter((x) => (checked.get(String(x.id))?.verdict ?? (x.watch === WATCHES[0].label ? x.verdict : undefined)) === v).length;
       const none = rows.filter((x) => x.watch !== WATCHES[0].label && !checked.has(String(x.id))).length;
       add(`(보도 대조 자동 ${kstStamp(press.generatedAt)}: 미보도 후보 ${n('미보도 후보')} · 관련 보도 있음 ${n('관련 보도 있음') + n('같은 수치 선행')} · 미확인 ${n('미확인')} · 대조 안 함 ${none} — 미보도 후보부터)`);
     }
@@ -3428,7 +3484,7 @@ export async function radarTodayText(ctx, args) {
       const block = [`- ${when}${x.watch}${x.company ? ` · ${x.company}` : ''}`, `   ${x.fact}`];
       // 기사 준비(무역구제 등): 다음 절차·회사에 물을 것
       if (x.point) block.push(`   〔기사 포인트〕 ${x.point}`);
-      if (/^fr:/.test(String(x.id)) && (x.tier === 'A' || x.tier === 'B') && rivalPaceLine(rev, d.now.getTime())) block.push(`   ${rivalPaceLine(rev, d.now.getTime())}`);
+      if (/^fr:/.test(String(x.id)) && (x.tier === 'A' || x.tier === 'B') && pace) block.push(`   ${paceShown ? '〔경쟁 속도〕 위 관보 항목과 같음' : pace}`);
       if (x.next) block.push(`   〔기사 준비〕 다음 절차: ${x.next}`);
       if (x.ask) block.push(`   물을 것: ${x.ask}`);
       block.push(...pressLines(checked.get(String(x.id)), kstStamp(press?.generatedAt), press?.generatedAt, x.fact));
@@ -3437,7 +3493,7 @@ export async function radarTodayText(ctx, args) {
       const size = block.reduce((a, l) => a + l.length + 1, 0);
       left -= 1;
       // 한 번 줄이기 시작하면 그 뒤(아래 등급 포함)는 모두 한 줄 — 긴 항목만 한 줄이 되고 짧은 다음 항목이 다시 온전한 꼴로 섞이지 않게(11-23 02:29 단독 데스크)
-      if (!squeezed && !cut && used + size + left * COMPACT <= ITEM_BUDGET) { add(...block); continue; }
+      if (!squeezed && !cut && used + size + left * COMPACT <= ITEM_BUDGET) { add(...block); if (pace && block.includes(`   ${pace}`)) paceShown = true; continue; }
       const v = checked.get(String(x.id))?.verdict;
       const line = `- ${when}${x.watch}${x.company ? ` · ${x.company}` : ''} · ${clipAt(x.fact, 70)}${v ? ` · 〔${v}〕` : ''} · id ${x.id}`;
       // 한 줄로도 넘치면(뒤 구역 몫 3,000자는 남긴다) 거기서 멈추고 남은 수만 적는다

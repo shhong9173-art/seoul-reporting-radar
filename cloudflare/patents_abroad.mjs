@@ -1,11 +1,17 @@
 // 출입처 유럽(EP)·국제(WO) 특허 공개(EPO OPS 3.2, epo_ops_watch.py 주 1회 토 06:40). 저장된 결과만 읽는다 — 여기서 EPO를 부르지 않는다.
 // EPO OPS 약관 3.2: 자료 그 자체를 공개하지 않는다 — 기자 전용 연결(private)에서만 보인다.
 import { ageNote, readFeed } from './screen.mjs';
+import { runFailNote } from './gh_runs.mjs';
 import { clampInt, hasQuery, textResult } from './common.mjs';
 
 const KST_MS = 9 * 3600000;
 const has = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
 const KIND = { EP: '유럽특허(EP) 공개', WO: '국제특허(PCT·WO) 공개' };
+// 12-13 화면: 'EPO 서버 신호(마지막 응답): overloaded · 검색 green' — EPO 응답 머리(X-Throttling-Control)의 영어 그대로였다.
+// 서버 상태 idle·busy·overloaded, 서비스 신호 green(여유)·yellow·red(제한)·black(차단) — 기자가 읽는 말로(모르는 값은 그대로)
+const EPO_STATE = { idle: '한가', busy: '바쁨', overloaded: '과부하' };
+const EPO_LIGHT = { green: '여유', yellow: '느려짐', red: '제한', black: '차단' };
+const epoKo = (t) => String(t).replace(/\b(idle|busy|overloaded|green|yellow|red|black)\b/g, (w) => EPO_STATE[w] ?? EPO_LIGHT[w]);
 // IPC 앞 네 자리만 — 기자가 '무슨 기술인지' 가늠하는 정도. 정확한 분류명은 원문에서.
 const IPC = {
   B60L: '전기차 동력·충전', B60K: '차량 동력 배치', B60W: '차량 통합 제어', B62D: '차체·조향', B60R: '차량 전기·안전 장치', B60H: '차량 공조',
@@ -14,11 +20,27 @@ const IPC = {
   C21C: '제강', B21B: '압연', C08L: '고분자 조성물', C08F: '고분자 중합', C08K: '고분자 첨가제', C08J: '고분자 가공', C10G: '석유 정제',
   C07C: '유기 화합물', B01J: '촉매', C01B: '비금속 화합물', C01G: '금속 화합물(전구체)', G06N: 'AI·학습', G06Q: '사업 방법', G05D: '자율 제어',
   G01R: '전기 측정', B25J: '로봇', F01D: '터빈', G21C: '원자로', F02C: '가스터빈', C25B: '전기분해(수소)', H01L: '반도체',
+  // 12-12 실제 공개에 자주 나오는데 풀이가 없던 분류(IPC 소분류 이름 기준)
+  A62C: '소화·방화', A62D: '소화 약제·유해물 방호', G01S: '레이더·라이다 측위', H04N: '영상 통신·부호화', H04L: '디지털 통신',
+  H04W: '무선 통신망', H05K: '회로기판·전자기기 외함', C09D: '도료·코팅제', C09K: '기능성 소재(액정·발광 등)', G02F: '광 제어 소자(액정 등)',
+  B64C: '항공기', F17C: '고압가스 용기·충전', H10K: '유기 전자 소자', H10F: '태양전지·광 반도체', H02S: '태양광 발전',
+  C07D: '헤테로고리 화합물', C07F: '유기금속 등 화합물', C01D: '알칼리금속 화합물(리튬 등)', C23C: '코팅·증착', G06T: '영상 처리',
+  G06F: '데이터 처리', G01N: '재료 분석', B60Q: '차량 조명·신호', H01Q: '안테나', F16K: '밸브', B32B: '적층체', C08G: '고분자(축합 중합)',
+  F28D: '열교환기', F28F: '열교환기',
 };
 const ipcLabel = (code) => {
   const k = String(code ?? '').slice(0, 4);
   return IPC[k] ? `${code}(${IPC[k]})` : code;
 };
+
+// 12-12: EPO 서지는 우선권 주장이 없는 출원도 제 출원(같은 관청·같은 출원일)을 우선권 칸에 적는다 — 그때는 '외국 출원 우선권'이 아니라
+// 그 관청에 처음 낸 출원이다(12-12 화면: 현대차·기아·GRZ TECH 「AUTOMATIC REGENERATION SETUP…」 EP 출원 2025-06-02, 우선권 EP…(2025-06-02))
+export function ownFilingOnly(f) {
+  const prios = f?.priorities ?? (f?.priority ? [f.priority] : []);
+  return prios.length > 0 && prios.every((p) => (p.country ?? String(p.number ?? '').slice(0, 2)) === f.country && p.date && p.date === f.applicationDate);
+}
+const OFFICE_KO = { EP: '유럽특허청(EP)', WO: '국제출원(PCT)' };
+export const ownFilingNote = (f) => `우선권 주장 없이 ${OFFICE_KO[f.country] ?? f.country}에 처음 낸 출원(우선권 칸은 제 출원)`;
 
 export async function patentsAbroad(ctx, args) {
   const doc = await readFeed(ctx, 'epo-patents');
@@ -37,10 +59,13 @@ export async function patentsAbroad(ctx, args) {
   const waiting = checks.filter((c) => c.status === 'waiting');
   const bad = checks.filter((c) => !['ok', 'waiting'].includes(c.status));
   const th = doc.throttle ?? {};
+  // 12-12: 주 1회 감시는 한 번 실패가 한 주 공백인데, 저장된 결과 머리만으로는 그 뒤 실패를 몰랐다
+  const runNote = await runFailNote(ctx, 'epo-ops-watch.yml', doc.generatedAt);
   const out = [`해외 특허 공개(유럽 EP·국제 WO · EPO OPS) · 출입처 ${checks.length}곳 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
+    runNote,
     `조회 정상 ${ok.length}/${checks.length}${waiting.length ? ` · 대기 ${waiting.length}곳(${[...new Set(waiting.map((c) => c.reason))].join(', ')}) — 같은 주말 재시도 칸(토 14:40·일 06:40)에 그 회사만 다시` : ''}`
       + `${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.status})`).join(', ')}` : ''}`,
-    th.state || th.search ? `EPO 서버 신호(마지막 응답): ${th.state ?? '?'} · 검색 ${th.search ?? '?'}${th.perMinute != null ? `(분당 ${th.perMinute})` : ''}${th.stopped ? ` · 멈춤: ${th.stopped}` : ''}` : '',
+    th.state || th.search ? `EPO 서버 신호(마지막 응답): ${EPO_STATE[th.state] ?? th.state ?? '?'} · 검색 ${EPO_LIGHT[th.search] ?? th.search ?? '?'}${th.perMinute != null ? `(분당 ${th.perMinute})` : ''}${th.stopped ? ` · 멈춤: ${epoKo(th.stopped)}` : ''}` : '',
     doc.retry ? `재시도 ${String(doc.retry.at).slice(5, 16)}: ${(doc.retry.companies ?? []).join(', ')} — 나머지 회사는 직전 결과` : '',
     `창: 공개일 기준 — 회사 첫 조회 ${doc.window?.firstDays ?? 120}일(기준선), 이후 매주 최근 ${doc.window?.weeklyDays ?? 35}일을 겹쳐 읽음`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)].filter(Boolean);
@@ -62,9 +87,12 @@ export async function patentsAbroad(ctx, args) {
   const rows = (doc.filings ?? [])
     .filter((f) => all || f.isNew)
     .filter((f) => String(all ? f.date ?? f.firstSeen : f.firstSeen ?? '').slice(0, 10) >= from)
+    // 12-13: 우선권은 날짜 차례로 — EPO 서지가 PCT를 먼저 적어(EP4851324A1: WO2024IB63283(2024-12-30), KR20230182690(2023-12-15)) 넷 이상이면 제일 먼저 낸 출원이 잘렸다
+    .map((f) => ((f.priorities ?? []).length > 1 ? { ...f, priorities: [...f.priorities].sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999'))) } : f))
     .filter((f) => has(q, ...(f.companies ?? [])) && has(word, f.title, f.kr?.title, ...(f.ipc ?? []), ...(f.applicants ?? [])) && (!office || f.country === office))
     .filter((f) => !link || (link === 'kr' ? f.kr : link === 'abroad' ? f.priorityAbroad : link === 'new_field' ? f.newField : true))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.id).localeCompare(String(b.id)));
+  const headAt = out.length;
   out.push(`\n[${all ? '저장된 공개' : '새로 본 공개'} · 최근 ${days}일${q ? ` · ${q}` : ''}${word ? ` · "${word}"` : ''}${office ? ` · ${office}` : ''}] ${rows.length}건`);
   // 같은 패밀리(EP와 WO 등)는 한 묶음으로 보인다
   const fam = new Map();
@@ -73,6 +101,8 @@ export async function patentsAbroad(ctx, args) {
     if (!fam.has(k)) fam.set(k, []);
     fam.get(k).push(f);
   }
+  // 12-13: 머리는 공개 건수, 꼬리 '남은 N묶음'은 패밀리 수라 같은 패밀리(EP·WO)가 묶이면 두 수가 맞지 않았다 — 묶음 수를 머리에 함께
+  if (fam.size !== rows.length) out[headAt] += ` · 같은 패밀리를 묶어 ${fam.size}묶음`;
   let shown = 0;
   for (const [, group] of fam) {
     if (shown >= limit) break;
@@ -85,7 +115,7 @@ export async function patentsAbroad(ctx, args) {
     out.push(`- ${f.isNew ? '[새 공개] ' : ''}${newField ? '[처음 보는 기술 분야] ' : ''}${(f.companies ?? []).join('·')} · ${kr?.title ? `「${kr.title}」(국내 공개 제목) · 영문 ${en}` : en}`);
     out.push(`   ${ids} · 출원인 ${(f.applicants ?? []).filter((n) => !/^[A-Z0-9 ,.&()'-]+$/.test(n) || !(f.applicants ?? []).some((m) => m !== n && m.toUpperCase() === n)).slice(0, 4).join(' / ') || '?'}`);
     const prios = f.priorities ?? (f.priority ? [f.priority] : []);
-    out.push(`   IPC ${(f.ipc ?? []).map(ipcLabel).join(', ') || '미기재'} · 출원 ${f.applicationDate ?? '?'}${prios.length ? ` · 우선권 ${prios.slice(0, 3).map((p) => `${p.number}(${p.date ?? '?'})`).join(', ')}` : ''} · 처음 본 날 ${String(f.firstSeen ?? '').slice(0, 10)}`);
+    out.push(`   IPC ${ipcLabels(f.ipc) || '미기재'} · 출원 ${f.applicationDate ?? '?'}${prios.length ? ` · 우선권 ${prios.slice(0, 3).map((p) => `${p.number}(${p.date ?? '?'})`).join(', ')}` : ''} · 처음 본 날 ${String(f.firstSeen ?? '').slice(0, 10)}`);
     const krp = group.find((g) => g.krPriority)?.krPriority;
     const abroad = group.find((g) => g.priorityAbroad)?.priorityAbroad;
     const krPct = group.find((g) => g.krPct)?.krPct;
@@ -94,7 +124,11 @@ export async function patentsAbroad(ctx, args) {
     else if (krp) out.push(`   국내 우선권 출원 ${krp} — 레이더 KIPRIS 창(최근 약 35일 공개) 밖: 국내 미공개이거나 더 일찍 공개 — KIPRIS에서 출원번호로 확인`);
     else if (krPct) out.push(`   우선권 ${krPct} — 한국 특허청에 낸 국제출원(PCT)이 먼저(국내 출원 여부는 Espacenet 패밀리·KIPRIS에서)`);
     else if (pct) out.push(`   우선권 ${pct.join(', ')} — 국제사무국 등에 낸 국제출원(PCT)이 먼저 — 국내 출원 여부·먼저 낸 곳 미확인`);
+    else if (abroad && ownFilingOnly(group.find((g) => g.priorityAbroad))) out.push(`   ⚑ ${ownFilingNote(group.find((g) => g.priorityAbroad))} — 국내 출원이 없을 수 있음(해외 연구소·현지 공동 출원 등) — 회사 확인`);
     else if (abroad) out.push(`   ⚑ 외국 출원 우선권(${abroad.join('·')}) — 국내 출원 없이 해외에서 먼저 냈을 수 있음(해외 연구소 등) — 회사 확인`);
+    // 12-13: 현대차·기아 수소 저장 특허의 공동 출원인 GRZ TECH SA(외부 회사)가 출원인 칸 넷째 자리 뒤로 묻혔다
+    const outside = group.find((g) => g.outsideApplicants?.length)?.outsideApplicants;
+    if (outside) out.push(`   ⚑ 출입처 밖 공동 출원인: ${outside.join(' / ')} — 공동 연구·기술 협력 단서(관계·계약은 회사 확인)`);
     if (newField) out.push(`   ⚑ 처음 보는 기술 분야: ${Object.entries(newField).map(([c, v]) => `${c} ${v.map(ipcLabel).join(', ')}`).join(' · ')} — 이 회사 EP·WO·국내 공개 이력(${doc.ipcHistorySince}부터)에 없던 IPC. 새 사업 단서일 뿐 진출 확정 아님`);
     out.push(`   원문: ${f.url}`);
   }
@@ -103,4 +137,22 @@ export async function patentsAbroad(ctx, args) {
   out.push('\n검증 상태: EPO OPS 서지(자동 수집). 원문은 Espacenet 링크에서 청구항·도면·패밀리(국내 KR 출원) 확인.');
   out.push('다음: 국내 공개가 이어진 것은 KIPRIS 원문(청구항)부터, 아니면 우선권 KR 번호로 KIPRIS 확인 → news_check(회사+기술 낱말, 한글 제목 낱말) → 회사에 "출원 사실과 적용 계획(양산·제품 연결 여부)" 확인. 공개만으로 개발 완료·양산을 쓰지 않는다.');
   return textResult(out.join('\n'));
+}
+
+// 12-12: 'H01M 10/052(전지), H01M 10/056(전지), H01M 10/0562(전지), …'처럼 같은 분류 풀이가 줄마다 되풀이됐다 —
+// 앞 네 자리(분류)가 같은 부호는 'H01M 10/052·10/056(전지)'로 한 번만 풀이한다. 부호는 하나도 빼지 않는다.
+export function ipcLabels(codes) {
+  const groups = new Map();
+  for (const code of codes ?? []) {
+    const s = String(code ?? '').trim();
+    if (!s) continue;
+    const k = s.slice(0, 4);
+    if (!groups.has(k)) groups.set(k, []);
+    const rest = s.slice(4).trim();
+    if (rest) groups.get(k).push(rest);
+  }
+  return [...groups].map(([k, rests]) => {
+    const body = rests.length ? `${k} ${rests.join('·')}` : k;
+    return IPC[k] ? `${body}(${IPC[k]})` : body;
+  }).join(', ');
 }

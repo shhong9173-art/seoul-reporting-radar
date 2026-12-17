@@ -1,4 +1,4 @@
-import { irNote } from '../cloudflare/trademarks.mjs';
+import { classLabel, crossOfficeIndex, crossOfficeNote, irNote } from '../cloudflare/trademarks.mjs';
 import { CAL_PATH, calendarLines, calendarRows, dayLabel } from '../cloudflare/calendar.mjs';
 import { RATING_PATH, historyLines, ratingLines, ratingRecent, ratingTodayLines } from '../cloudflare/ratings.mjs';
 import { DAILY_TASKS, alertGaps, alertRuns, taskGap } from '../cloudflare/alert_health.mjs';
@@ -24,6 +24,7 @@ import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, w
 import { catchUpDue, dueAt, newsDue, nextSlot, runSchedule, SLOTS } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, pickReason, pollDue } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
+import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { cleanOutput, cleanSummary, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
 import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
@@ -94,7 +95,10 @@ const VIEWS = {
         ratioChange: 0.05, tags: [], reason: '단순투자', routine: true, url: 'https://dart.fss.or.kr/y' },
       // 11-19 운영 꼴: 10% 이상 주주 첫 보고(증감 칸 = 보유 전체)
       { company: '현대제철', team: '철강·비철', kind: '임원·주요주주', date: '2026-10-24', receiptNo: '20261024000277', reporter: '국민연금공단', role: '10%이상주주',
-        ratio: 10, ratioChange: 10, firstReport: true, tags: ['[10% 이상 주주로 첫 보고 · 보유 10.00%]'], routine: false, url: 'https://dart.fss.or.kr/w' }] },
+        ratio: 10, ratioChange: 10, firstReport: true, tags: ['[10% 이상 주주로 첫 보고 · 보유 10.00%]'], routine: false, url: 'https://dart.fss.or.kr/w' },
+      // 12-12 운영 꼴: 비율 그대로인 계약 변경 보고(LS 구자열)
+      { company: 'LS', team: '전력·에너지', kind: '대량보유(5%)', date: '2026-10-25', receiptNo: '20261025000618', reporter: '구자열',
+        ratio: 33.11, ratioChange: 0, tags: ['[사유: 특별관계자·계약]'], reason: '특별관계자 보유주식에 관한 계약 변경', routine: false, url: 'https://dart.fss.or.kr/v' }] },
 };
 
 const RSS = `<?xml version="1.0"?><rss version="2.0"><channel>
@@ -118,6 +122,15 @@ function fakeFetch(routes = {}) {
   };
   fn.calls = calls;
   return fn;
+}
+
+// 12-13: 기자 화면(/r/)·홈페이지 조각(/b/) 시험은 worker.fetch로 board를 부르는데, board는 deps 없이 전역 fetch로 운영 결과
+// (실적 비교·출입처 일정·신용등급 digests/*.json)를 raw.githubusercontent.com에서 실제로 읽었다 — 그날 운영 데이터에 따라 카드 수
+// (data-a·data-b)가 달라질 수 있었다. 이 시험 동안만 전역 fetch를 막는다(읽기 실패 → 화면은 그 부분 없음으로 처리, 운영과 같은 길).
+async function withOfflineFetch(fn) {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError('offline test'); };
+  try { return await fn(); } finally { globalThis.fetch = orig; }
 }
 
 function sqliteStorage() {
@@ -177,6 +190,33 @@ test('private tools need the exact token; wrong or unset tokens look like 404', 
   assert.equal(blocked.body.error.code, -32602);
 });
 
+test('radar_clues 12-12: 공식 단서 분류의 원천 부호(FOREIGN_NOTICE·DART_METRIC)는 한국어 이름으로, 정기보고서 수치 줄은 보고서 주소만으로 처리 표시 안 함', async () => {
+  const saved = VIEWS['tools/clues.json'];
+  VIEWS['tools/clues.json'] = { generatedAt: '2026-10-25T23:30:00Z', items: [
+    { id: 'b1', team: '철강·비철', published: '2026-10-24', source: 'FOREIGN_NOTICE', title: 'Carbon and Alloy Steel Cut-to-Length Plate From the Republic of Korea: Final Results',
+      url: 'https://www.federalregister.gov/documents/2026/10/24/x', companies: ['현대제철'], tier: '취재 단서·단독 미확정', routine: false, note: '',
+      firstSeen: '2026-10-25T10:00:00+09:00', coverage: { status: 'none_in_index', label: '', matches: [] } },
+    { id: 'b2', team: '전력·에너지', published: '2026-10-24', source: 'DART_METRIC', title: '일진전기 · 전력 및 절연선/화성 — 공식 2025→2026 동일기간·단위 숫자 207807 → 322431 (백만원)',
+      url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261111000194', companies: ['일진전기'], tier: '취재 단서·단독 미확정', routine: false, note: '',
+      firstSeen: '2026-10-25T10:00:00+09:00', coverage: { status: 'not_compared', label: '', matches: [] } },
+  ] };
+  try {
+    const t = (await call('radar_clues', { days: 3 })).text;
+    assert.match(t, /2026-10-24 \| 해외 관보·공고 \| Carbon and Alloy Steel/);
+    assert.match(t, /2026-10-24 \| DART 사업보고서 수치 \| 일진전기/);
+    assert.doesNotMatch(t, /FOREIGN_NOTICE|DART_METRIC/);
+  } finally {
+    VIEWS['tools/clues.json'] = saved;
+  }
+  // 같은 사업보고서 주소를 적은 다른 패키지(처리 장부)로 이 수치 줄이 〔이미 처리〕로 찍히면 안 된다(예전 부호 'DART_METRIC'과 같게)
+  const L = ledgerEntries([{ name: 'iljin-backlog', title: '[접음] 일진전기 해외 수주 잔고', state: '접음', updated_at: '2026-11-12T05:00:00Z',
+    created_at: '2026-11-12T05:00:00Z', body: '원문 https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261111000194' }], []);
+  const row = (label) => `2026-10-24 | ${label} | 일진전기 · 전력 및 절연선/화성 — 공식 2025→2026 동일기간·단위 숫자 207807 → 322431 (백만원) | 대조 안 함 | 취재 단서·단독 미확정 [id:b2]\n   https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261111000194`;
+  assert.equal(annotateHandled(row('DART 사업보고서 수치'), L).marked, 0);
+  assert.equal(annotateHandled(row('DART_METRIC'), L).marked, 0);
+  assert.equal(annotateHandled(row('DART'), L).marked, 1, '보통 DART 공시 줄은 같은 주소면 처리 표시');
+});
+
 test('clues filter by days and team, hide procedural filings, keep the 0-건 rule visible', async () => {
   const all = await call('radar_clues', { days: 3 });
   assert.match(all.text, /색인 0건은 미보도 증거가 아님/);
@@ -191,6 +231,19 @@ test('clues filter by days and team, hide procedural filings, keep the 0-건 rul
   const recent = await call('radar_clues', { since_hours: 24 });
   assert.match(recent.text, /동국씨엠/);
   assert.doesNotMatch(recent.text, /현대제철 · 단일/);
+});
+
+test('radar_stats amounts keep the exact numbers with commas and add a Korean-scale reading (12-12: 14018013 → 32653498 달러)', async () => {
+  const { statAmounts, koAmount } = await import('../cloudflare/radar_tools.mjs');
+  assert.equal(statAmounts({ prior: '14018013', current: '32653498', unit: '달러' }), '14,018,013 → 32,653,498 달러(약 1,402만 → 3,265만 달러)');
+  assert.equal(statAmounts({ prior: '359092', current: '737368', unit: '백만원' }), '359,092 → 737,368 백만원(약 3,591억 → 7,374억 원)');
+  assert.equal(statAmounts({ prior: '900626', current: '1947739', unit: '천달러' }), '900,626 → 1,947,739 천달러(약 9억 → 19.5억 달러)');
+  assert.equal(statAmounts({ prior: '2337002338', current: '4831692105', unit: '달러' }), '2,337,002,338 → 4,831,692,105 달러(약 23.4억 → 48.3억 달러)');
+  assert.equal(statAmounts({ prior: '12.5', current: '30', unit: '%' }), '12.5 → 30 %');           // 모르는 단위는 쉼표만
+  assert.equal(statAmounts({ prior: null, current: '5', unit: '대' }), '? → 5 대');                   // 빈 값은 그대로 '?'
+  assert.equal(statAmounts({ prior: '120', current: '300', unit: '달러' }), '120 → 300 달러');       // 1만 미만은 풀어 쓰지 않음
+  assert.equal(koAmount(1.25e12), '1.3조');
+  assert.match((await call('radar_stats', { team: '철강' })).text, /1,814 → 2,588 천달러\(약 181만 → 259만 달러\) \(42\.6%\)/);
 });
 
 test('big picture, stats, dandok and health render the published views', async () => {
@@ -210,6 +263,9 @@ test('governance_changes shows stake moves, hides routine reports and keeps fail
   assert.match(r.text, /현대제철 \| 임원·주요주주 \| 국민연금공단\(10%이상주주\) 첫 보고\(직전 보고 없음 — 증감 칸은 보유 전체\) → 10% \[10% 이상 주주로 첫 보고 · 보유 10\.00%\]/);
   assert.doesNotMatch(r.text, /\+10%p/);
   assert.match(r.text, /KG스틸 \| 임원 집단 보고 \| 임원·주요주주 15명 순증감 \+134,222주 \[같은 날 15명 보고\]/);
+  // 12-12: 증감 0이면 '0%p → 33.11%'(0에서 오른 것처럼)가 아니라 '비율 그대로'
+  assert.match(r.text, /LS \| 대량보유\(5%\) \| 구자열 비율 그대로\(증감 0%p — 보고 사유 확인\) · 보고서 기재 보유비율 33\.11%/);
+  assert.doesNotMatch(r.text, /구자열 0%p/);
   assert.match((await call('governance_changes', { include_routine: true })).text, /국민연금공단/);
 });
 
@@ -231,6 +287,26 @@ test('earnings_compare shows same-period deltas and keeps not-filed and failed a
   assert.ok(r.text.indexOf('[업종 비교') < r.text.indexOf('■ 철강·비철'));
   assert.doesNotMatch((await call('earnings_compare', { team: '자동차' })).text, /금호석유화학 \+2\.1%p/);
   assert.match(r.text, /\[임원 보수 · 5억 이상·미등기임원·직원 평균\] 결과 없음\(첫 수집 전 또는 실패\) — 0이 아니라 미확인/);
+});
+
+test('earnings_compare(12-12): 본문 증감률은 꼬리표처럼 소수 한 자리, 꼬리표 없는 회사 줄은 끝 공백 없음', async () => {
+  const key = 'digests/earnings_compare_latest.json';
+  const saved = VIEWS[key];
+  VIEWS[key] = { generatedAt: '2026-12-12T11:54:00+09:00', status: 'complete', period: { label: '2026년 3분기', deadline: '2026-11-14' },
+    counts: { filed: 2, not_filed: 0, failed: 0 },
+    companies: [
+      { company: '현대위아', team: '자동차', status: 'filed', basis: '연결', filedOn: '2026-11-13', tags: ['[평균급여 -27.0%]'],
+        employees: { count: 2934, changePct: 4, avgSalary: 70290000, salaryPct: -27 }, capex: { current: 291200000000, prior: 135700000000, changePct: 114.6 } },
+      { company: 'HL만도', team: '자동차', status: 'filed', basis: '연결', filedOn: '2026-11-16', tags: [],
+        employees: { count: 3790, changePct: -0.9 }, capex: { current: 184700000000, prior: 214100000000, changePct: -31 } }] };
+  try {
+    const t = (await call('earnings_compare', {})).text;
+    assert.match(t, /직원 2,934명\(전년 같은 보고서 대비 \+4\.0%\)/);
+    assert.match(t, /1인 평균 급여\(누적\) 7,029만원\(전년 같은 보고서 대비 -27\.0%\)/);
+    assert.match(t, /설비투자\(유형자산 취득, 누적\) 2,912억원\(전년 같은 기간 1,357억원 대비 \+114\.6%\)/);
+    assert.match(t, /1,847억원\(전년 같은 기간 2,141억원 대비 -31\.0%\)/);
+    assert.match(t, /\nHL만도\(연결, 2026-11-16 제출\)\n/);
+  } finally { VIEWS[key] = saved; }
 });
 
 test('earnings_compare 임원 보수(12-04): 5억 이상·새로 넘은 사람·크게 바뀐 사람·미등기임원/직원 배수, 미제출·실패 구분', async () => {
@@ -270,6 +346,23 @@ test('earnings_compare 임원 보수(12-04): 5억 이상·새로 넘은 사람·
   } finally { delete VIEWS['digests/exec_pay_latest.json']; }
 });
 
+test('earnings_compare 임원 보수(12-12): 잘린 명단은 외 N명, 이름 칸 안 줄바꿈은 한 칸으로', async () => {
+  const ppl = ['가', '나', '다', '라', '마'].map((name, i) => ({ name, position: '상무', amount: (9 - i) * 1e8 }));
+  const leads = Array.from({ length: 12 }, (_, i) => ({ company: '기아', kind: '새로 5억 넘음', name: `사람${i}`, position: '상무', amount: 6e8 }));
+  VIEWS['digests/exec_pay_latest.json'] = { schema: 'exec_pay/v1', generatedAt: '2026-12-08T08:02:00+09:00', status: 'complete',
+    period: { year: 2026, report: '11012', label: '2026년 반기', compareTo: '2025년 반기' }, counts: { filed: 1, not_filed: 0, failed: 0 },
+    companies: [{ company: '기아', team: '자동차', status: 'filed', current: { tablesRead: ['원문 표(당기)'], people: ppl },
+      diff: { gone: [{ name: '무뇨스 바르셀로\n호세 안토니오' }, { name: '이동석' }] } }],
+    leads };
+  try {
+    const t = (await call('earnings_compare', { section: 'pay' })).text;
+    assert.match(t, /기아 — 5억 이상 5명: 가\(상무\) 9\.0억원 · 나\(상무\) 8\.0억원 · 다\(상무\) 7\.0억원 · 라\(상무\) 6\.0억원 외 1명 〔보고서 원문 표/);
+    assert.match(t, /전년 명단에서 빠짐 무뇨스 바르셀로 호세 안토니오·이동석$/m);
+    assert.match(t, /  … 외 2명\(company=회사이름으로 좁혀 보기\)/);
+    assert.doesNotMatch(t, /사람10/);
+  } finally { delete VIEWS['digests/exec_pay_latest.json']; }
+});
+
 test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 최근 14일 것만, 지급보증 사채는 비교 안 함, earnings_compare에 회사별 최신', async () => {
   // NOW = 2026-10-26 09:00 KST
   const v = { schema: 'bond_ratings/v1', generatedAt: '2026-10-26T07:40:00+09:00', status: 'complete',
@@ -297,7 +390,9 @@ test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 �
   const e = ratingLines(v).join('\n');
   assert.match(e, /신고서 5건 · 등급 읽음 4 · 지급보증 사채 1 · 못 읽음·대기 1/);
   assert.match(e, /- 앞 신고서와 등급·전망이 다른 것 2건/);
-  assert.match(e, /현대제철 — 한신평 AA-\(안정적\) · 한기평 AA\(부정적\) · 2026-10-20 제302회 신고서\(하향\)/);
+  // 12-13: 같은 신고서의 국내 평가사 등급이 다르면 표시(금호타이어 한신평 A+ · NICE A), 같으면 없음
+  assert.match(e, /현대제철 — 한신평 AA-\(안정적\) · 한기평 AA\(부정적\) 〔국내 평가사마다 등급 다름〕 · 2026-10-20 제302회 신고서\(하향\)/);
+  assert.match(e, /^LS — NICE AA-\(긍정적\) · 2026-03-01 신고서/m);
   assert.match(e, /지급보증 사채\(비교 안 함\): 롯데케미칼 제64회 NICE AAA/);
   assert.doesNotMatch(e, /롯데케미칼 — /);   // 보증 사채 AAA를 회사 등급으로 쓰지 않는다
   assert.match(e, /등급 못 읽음·대기 1건: 포스코홀딩스 2026-10-23 원문 아직 안 읽음\(다음 실행\)/);
@@ -318,7 +413,7 @@ test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 �
       영풍: { noTable: ['20260814000009'], note: '표 없음' },
       태광: { rcept: '20260814000010', rows: [], unparsed: '당사는…', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814000010', note: '표는 있는데 줄을 못 읽음 — 원문 확인' } } };
   const hl = historyLines(hist, { nowMs: NOW.getTime() }).join('\n');
-  assert.match(hl, /\[신용평가 내역 · 출입처 반기·사업보고서 '신용평가에 관한 사항'\(최근 3년\)\] 표 읽음 4곳 · 표 못 읽음·없음 3곳 · 미확인\(0건 아님\): DART 정기보고서 원문\(신용평가에 관한 사항\) partial 대기 1곳/);
+  assert.match(hl, /\[신용평가 내역 · 출입처 반기·사업보고서 '신용평가에 관한 사항'\(최근 3년\)\] 표 읽음 4곳 · 표 못 읽음·없음 3곳 · 미확인\(0건 아님\): DART 정기보고서 원문\(신용평가에 관한 사항\) 대기 1곳/);
   assert.match(hl, /- 최근 1년 회사채 등급·전망 변동 1건/);   // 1년 밖·단기(기업어음)는 빼고
   assert.match(hl, /  · 2026-06-18 LG화학 한기평 AA\+→AA\(하향, 정기평가\) — 반기보고서 \(2026\.06\)/);
   assert.match(hl, /LG화학 — 회사채 NICE AA\+ · 한기평 AA · 한신평 AA\+ · S&P BBB 〔국내 평가사마다 등급 다름〕 · 반기보고서 \(2026\.06\) 기준/);
@@ -336,8 +431,9 @@ test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 �
   // 회사로 거르면 다른 회사의 실패·대기는 안 보인다
   const hq = historyLines({ ...hist, checks: [{ source: '원문', status: 'partial', failed: ['태광산업(DART 014 파일 없음)'], pending: ['영풍'] }] }, { q: 'LG화학', nowMs: NOW.getTime() }).join('\n');
   assert.doesNotMatch(hq, /태광산업|대기 1곳/);
-  assert.match(historyLines({ ...hist, checks: [{ source: '원문', status: 'partial', failed: ['태광산업(DART 014 파일 없음)'] }] }, { q: '태광', nowMs: NOW.getTime() }).join(''), /미확인\(0건 아님\): 원문 partial 태광산업/);
+  assert.match(historyLines({ ...hist, checks: [{ source: '원문', status: 'partial', failed: ['태광산업(DART 014 파일 없음)'] }] }, { q: '태광', nowMs: NOW.getTime() }).join(''), /미확인\(0건 아님\): 원문 일부 실패 태광산업/);
   assert.match(ratingLines({ ...v, history: hist }).join('\n'), /LG화학 — 회사채 NICE AA\+/);
+  assert.match(ratingLines({ ...v, checks: [{ source: '증권신고서 원문', status: 'error', failed: ['GS 제22회'] }] }).join('\n'), /미확인\(0건 아님\): 증권신고서 원문 실패 GS 제22회/);   // 12-12: 상태는 읽는 말로
   // 12-05: 새 반기·사업보고서에 처음 적힌 평가(newChanges) — 처음 본 지 14일 안, 회사채·기업신용만 radar_today 칸
   const histNew = { ...hist, companies: { ...hist.companies, LG화학: { ...hist.companies.LG화학,
     newChanges: [{ date: '2026-06-18', agency: '한기평', cat: '회사채', from: 'AA+', to: 'AA', kind: '정기평가', dir: 'down', detectedAt: '2026-10-25T18:40:00+09:00' },
@@ -368,12 +464,38 @@ test('신용등급(12-04): 회사채 신고서 등급 변동은 radar_today에 �
   assert.match((await call('earnings_compare', {})).text, /\[신용등급 · 회사채 증권신고서\] 결과 없음/);
 });
 
+test('earnings_compare (12-12): a value the peer comparison left out says why on the company line (HD현대일렉트릭 평균 급여 -49.3%)', async () => {
+  const view = { generatedAt: '2026-12-12T11:54:00+09:00', status: 'complete', unresolvedCompanies: [],
+    period: { year: 2026, report: '11014', label: '2026년 3분기', deadline: '2026-11-14' }, counts: { filed: 2, not_filed: 0, failed: 0 },
+    companies: [
+      { company: 'HD현대일렉트릭', team: '전력·에너지', status: 'filed', basis: '연결', filedOn: '2026-11-16', url: 'https://dart.fss.or.kr/h',
+        employees: { count: 2207, priorCount: 2207, changePct: 0, asOf: '2026-06-30', avgSalary: 21260000, salaryPct: -49.3 }, tags: ['[평균급여 -49.3%]'] },
+      { company: 'LS', team: '전력·에너지', status: 'filed', basis: '연결', filedOn: '2026-11-16', url: 'https://dart.fss.or.kr/l',
+        employees: { count: 95, priorCount: 94, changePct: 1.1, avgSalary: 97250000, salaryPct: 31.5 }, tags: [] }],
+    peers: { groups: [{ group: '전력기기·전선', members: ['HD현대일렉트릭', 'LS'], filed: ['HD현대일렉트릭', 'LS'], metrics: {},
+      skipped: [['HD현대일렉트릭', 'salaryPct', '평균 급여 -49.3% — 공시 급여 총액·기간 확인 전 업종 비교에서 뺌']] }], leads: [] } };
+  const fetch = fakeFetch({ [DATA + 'digests/earnings_compare_latest.json']: Response.json(view) });
+  const t = (await call('earnings_compare', { section: 'earnings' }, { fetch })).text;
+  assert.match(t, /1인 평균 급여\(누적\) 2,126만원[^\n]*\n(?:[^\n]*\n)*?   업종 비교에서 뺀 값: 평균 급여 -49\.3% — 공시 급여 총액·기간 확인 전 업종 비교에서 뺌\n   https:\/\/dart\.fss\.or\.kr\/h/);
+  assert.equal((t.match(/업종 비교에서 뺀 값/g) ?? []).length, 1);   // LS 줄엔 없다
+});
+
 test('radar_today: 실적 업종 비교 후보는 최근 72시간 안에 처음 본 것만', async () => {
   const r = (await call('radar_today', {}, PRIVATE())).text;
   assert.match(r, /\[업종 비교 · 데이터 기사 후보 — 2026년 3분기 공시 수치\] 1건/);
   assert.match(r, /금호석유화학 \+2\.1%p/);
   assert.doesNotMatch(r, /한화솔루션 \+95\.0%/);   // 10-20에 처음 본 후보는 radar_today에서 뺀다(earnings_compare에는 남음)
   assert.ok(r.indexOf('[업종 비교') < r.indexOf('[A · '));
+});
+
+test('신용등급 회사별 최신 칸 남은 곳 수(12-13)', () => {
+  const latest = Object.fromEntries([1, 2, 3, 4].map((n) => [`회사${n}`, { 회사채: { 한신평: 'AA' } }]));
+  const v = { generatedAt: '2026-12-12T11:48:00Z', filings: [], latest };
+  const t = ratingLines(v, { limit: 3 }).join('\n');
+  assert.match(t, /회사3 — [^\n]*\n… 남은 1곳\(company로 좁히거나 limit을 늘려 보기\)/);
+  assert.doesNotMatch(t, /회사4 — /);
+  assert.doesNotMatch(ratingLines(v, { limit: 4 }).join('\n'), /… 남은 \d+곳\(company로/);
+  assert.doesNotMatch(ratingLines(v, { q: '회사2', limit: 3 }).join('\n'), /… 남은 \d+곳\(company로/);
 });
 
 test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로 14일 — 고정 일정·공시 일정·노동위 회의, 5·10단위, 못 읽은 공시', async () => {
@@ -457,6 +579,21 @@ test('출입처 일정 달력(12-04): radar_today 수집 상태 아래 앞으로
   assert.match((await call('radar_today', {}, PRIVATE())).text, /\[앞으로 14일 · 출입처 일정\] 달력 자료 없음/);
 });
 
+test('kr_stats 12-12: KAIDA 점유율을 소수 둘째 자리로 맞춘다(1.7%와 1.94%가 섞이지 않게)', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'kr_stats/v1', generatedAt: '2026-12-12T07:30:00+09:00', checks: [{ source: 'KAIDA 수입 승용차 신규등록', status: 'ok', read: 1, months: 1, latest: '2026-11' }],
+    rules: [], series: [], kaidaMonths: {}, events: [], confirmedScoops: 0,
+    kaida: { period: '2026-11', total: 30000, brands: [{ brand: 'Volvo', units: 1400, share: 4.7, rank: 5, prevRank: 5, yoy: 1 },
+      { brand: 'Polestar', units: 582, share: 1.94, rank: 9, prevRank: 10, yoy: 2 },
+      { brand: 'Porsche', units: 900, share: 3, rank: 7, prevRank: 7, yoy: 0 }, { brand: 'Lexus', units: 10, share: null, rank: 20, prevRank: 20, yoy: 0 }] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const k = await call('kr_stats', { section: 'kaida' }, opts);
+  assert.match(k.text, /Volvo 1,400대 · 점유 4\.70% /);
+  assert.match(k.text, /Polestar 582대 · 점유 1\.94% /);
+  assert.match(k.text, /Porsche 900대 · 점유 3\.00% /);
+  assert.match(k.text, /Lexus 10대 · 점유 \?% /);
+});
+
 test('news_check: public naver is unavailable so the verdict stays 미확인', async () => {
   const fetch = fakeFetch({ 'https://news.google.com/': new Response(RSS) });
   const r = await call('news_check', { q: '동국씨엠 부산공장', days: 30 }, { fetch });
@@ -464,6 +601,21 @@ test('news_check: public naver is unavailable so the verdict stays 미확인', a
   assert.match(r.text, /구글 뉴스: 1건/);
   assert.match(r.text, /★단독/);
   assert.doesNotMatch(r.text, /오래된 기사/);
+});
+
+test('신용평가 내역(12-13): 같은 회사의 같은 등급 변동은 평가사를 한 줄에 모은다(HD현대일렉트릭 A+→AA- 세 줄이던 것)', () => {
+  const ch = (date, agency, kind = '정기평가') => ({ date, agency, cat: '회사채', from: 'A+', to: 'AA-', kind, dir: 'up' });
+  const hist = { checks: [], companies: {
+    HD현대일렉트릭: { report: '반기보고서 (2026.06)', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003228', rows: [{}],
+      latest: { 회사채: { 한기평: { grade: 'AA-' }, NICE: { grade: 'AA-' }, 한신평: { grade: 'AA-' } } },
+      changes: [ch('2026-03-25', '한기평'), ch('2026-03-23', 'NICE'), ch('2026-03-23', '한신평', '본평가')] },
+    LG화학: { report: '반기보고서 (2026.06)', url: 'https://x', rows: [{}], latest: { 회사채: { 한기평: { grade: 'AA' } } },
+      changes: [{ date: '2026-06-18', agency: '한기평', cat: '회사채', from: 'AA+', to: 'AA', kind: '정기평가', dir: 'down' }] } } };
+  const hl = historyLines(hist, { nowMs: NOW.getTime() }).join('\n');
+  assert.match(hl, /- 최근 1년 회사채 등급·전망 변동 4건/);   // 건수는 평가 하나하나
+  assert.match(hl, /  · 2026-03-25 HD현대일렉트릭 한기평·NICE·한신평 A\+→AA-\(상향, 정기평가·본평가\) — 평가일 한기평 2026-03-25 · NICE 2026-03-23 · 한신평 2026-03-23 — 반기보고서 \(2026\.06\)/);
+  assert.equal((hl.match(/· 2026-03-2\d HD현대일렉트릭/g) ?? []).length, 1);
+  assert.match(hl, /  · 2026-06-18 LG화학 한기평 AA\+→AA\(하향, 정기평가\) — 반기보고서/);   // 평가사 하나면 그대로
 });
 
 test('news_check: all channels ok and empty is not proof of non-coverage', async () => {
@@ -482,6 +634,19 @@ test('news_check: all channels ok and empty is not proof of non-coverage', async
   // 다른 실패(시간 초과 등)는 그대로 failed
   const slow = fakeFetch({ 'https://news.google.com/': () => { throw Object.assign(new Error('t'), { name: 'TimeoutError' }); } });
   assert.match((await call('news_check', { q: '낱말 두개' }, { ...PRIVATE(), fetch: slow })).text, /구글 뉴스: failed — 시간 초과/);
+});
+
+test('수입차 등록 신호(12-13): 브랜드가 둘 이상이면 브랜드마다 한 줄(벤츠·폭스바겐·혼다 신호 10개가 한 줄이던 것)', async () => {
+  const opts = PRIVATE();
+  const sig = (brand, text) => ({ brand, kind: 'x', text, top: false });
+  const doc = { schema: 'kr_stats/v1', generatedAt: '2026-10-26T07:30:00+09:00', checks: [], rules: [], series: [], kaidaMonths: {}, events: [], confirmedScoops: 0,
+    kaida: { period: '2026-11', total: 33025, brands: [{ brand: 'Mercedes-Benz', beat: '메르세데스-벤츠 코리아', units: 4009, share: 12.14, rank: 3, prevRank: 2, yoy: -34.7 }],
+      signals: [sig('Mercedes-Benz', 'Mercedes-Benz 신규등록 4,009대 · 전년 같은 달(2025-11, 6,139) 대비 -34.7%'), sig('Mercedes-Benz', '순위 맞바꿈: BMW 3위 → 2위 · Mercedes-Benz 2위 → 3위'),
+        sig('Volkswagen', 'Volkswagen 순위 8위 → 9위'), sig('Volkswagen', 'Volkswagen 신규등록 810대 · 전년 같은 달(2025-11, 452) 대비 +79.2%'), sig('Honda', 'Honda 신규등록 4대 · 2022-11 이후 최저(조회 범위 안)')] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const k = (await call('kr_stats', { section: 'kaida' }, opts)).text;
+  assert.match(k, /   출입처 신호 5건\(브랜드마다 한 줄\):\n   - Mercedes-Benz 신규등록 4,009대 · [^\n]* \/ 순위 맞바꿈: BMW 3위 → 2위 · Mercedes-Benz 2위 → 3위\n   - Volkswagen 순위 8위 → 9위 \/ Volkswagen 신규등록 810대[^\n]*\n   - Honda 신규등록 4대/);
+  assert.doesNotMatch(k, /출입처 신호: /);
 });
 
 test('news_check: 구글이 막히면 GitHub 경유로 맡기고, 받아 둔 결과를 구글 채널로 쓴다(11-12)', async () => {
@@ -559,6 +724,19 @@ test('news_check: the collector status of the [단독] index counts as healthy; 
     assert.match(r.text, /\[단독\] 색인: failed — 단독 색인 실패·오래됨·생성일 미확인/);
     assert.match(r.text, /판정: 미확인/);
   }
+});
+
+test('국회 법안 12-12: 꼬리 수는 발의일 기준이라고 밝힌다(머리 새 발의는 잡은 날 기준 — 12-04 발의가 최근 7일에 섞여 수가 달랐음)', async () => {
+  const opts = PRIVATE();
+  const bill = (id, date) => ({ id, name: '철강산업 특별법 일부개정법률안', law: '철강산업 특별법', proposedOn: date, lead: '갑', core: '철강·비철', stageIndex: 0, stage: '발의', url: `https://x/${id}` });
+  const doc = { schema: 'assembly_bills/v1', generatedAt: '2026-10-26T08:40:00+09:00', status: 'complete', baselineSince: '2026-10-01T08:40:00+09:00', checks: [], rules: [], confirmedScoops: 0,
+    bills: [bill('PRC_X1', '2026-10-15'), bill('PRC_X2', '2026-10-24')],
+    events: [{ id: 'e1', billId: 'PRC_X1', kind: '발의', detectedAt: '2026-10-25T08:40:00+09:00', date: '2026-10-15', core: '철강·비철', law: '철강산업 특별법', lead: '갑' },
+      { id: 'e2', billId: 'PRC_X2', kind: '발의', detectedAt: '2026-10-25T08:40:00+09:00', date: '2026-10-24', core: '철강·비철', law: '철강산업 특별법', lead: '을' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/assembly-bills', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('assembly_bills', { days: 7 }, opts)).text;
+  assert.match(t, /\[새 발의 · 최근 7일 · 출입처 직결 법\(core\)\] 2묶음/);
+  assert.match(t, /발의일 기준 최근 7일 1건\(관련 낱말 포함 — 위 '새 발의'는 레이더가 잡은 날 기준이라 그 전 발의도 섞임\)/);
 });
 
 test('news_check: Bing stands in for Google and unwraps the original link', async () => {
@@ -657,6 +835,16 @@ test('news_check: Naver goes through API HUB first and old Developers Center key
   const x = await call('news_check', { q: '현대제철 전기로', days: 30 }, { ...env, fetch: refused });
   assert.match(x.text, /네이버 뉴스: failed — 키 거부\(API HUB HTTP 401, 개발자센터 HTTP 401\)/);
   assert.match(x.text, /판정: 미확인/);
+});
+
+test('신용평가 내역 12-12: limit으로 잘린 회사 수를 적는다(30곳 중 12곳만 말없이 보이던 것)', () => {
+  const co = (g) => ({ report: '반기보고서 (2026.06)', url: 'https://x', rows: [{}], changes: [], latest: { 회사채: { NICE: { grade: g, outlook: '' } } } });
+  const h = { checks: [], companies: { 가사: co('AA'), 나사: co('A+'), 다사: co('A'), 라사: { report: 'r', url: 'https://x', rows: [{}], changes: [], latest: {} }, 마사: co('BBB') } };
+  const two = historyLines(h, { limit: 2, nowMs: Date.parse('2026-12-12T00:00:00Z') }).join('\n');
+  assert.match(two, /^나사 — 회사채 NICE A\+/m);
+  assert.doesNotMatch(two, /^다사 — /m);
+  assert.match(two, /… 등급 줄 2곳 더\(company로 좁히거나 limit을 늘려 보기\)/);   // 다사·마사(등급 없는 라사는 세지 않음)
+  assert.doesNotMatch(historyLines(h, { limit: 40, nowMs: Date.parse('2026-12-12T00:00:00Z') }).join('\n'), /곳 더/);
 });
 
 test('source_document reads the DART filing body instead of the frame page', async () => {
@@ -864,6 +1052,14 @@ test('dart tools require the private connection and a key, and search inside doc
   assert.match(f.text, /조회 실패\(0건 아님\)/);
 });
 
+test('HTML entities common in press releases (arrows, ×, °) decode to their characters', async () => {
+  // 12-12 운영: 산업부 11월 수출입동향 원문이 '1 위 1,216 (‘26.11 월 ) &rarr; 2 위 1,213'으로 남았다
+  const { decodeEntities, htmlToText } = await import('../cloudflare/common.mjs');
+  assert.equal(decodeEntities('45.0 &rarr; 46.5 &larr; &uarr;&darr; 3&times;4 25&deg;C &plusmn;1'), '45.0 → 46.5 ← ↑↓ 3×4 25°C ±1');
+  assert.equal(htmlToText('<p>1 위 1,216 &rarr; 2 위 1,213</p>'), '1 위 1,216 → 2 위 1,213');
+  assert.equal(decodeEntities('&unknownthing; &amp;'), '&unknownthing; &');   // 모르는 이름은 그대로
+});
+
 test('MS949 pages decode through the built-in CP949 table', async () => {
   const { decodeBytes } = await import('../cloudflare/common.mjs');
   const bytes = new Uint8Array([0x3c, 0x70, 0x3e, 0xb5, 0xbf, 0xb1, 0xb9, 0xbe, 0xbe, 0xbf, 0xa5, 0x20, 0x50, 0x42, 0x52, 0x3c, 0x2f, 0x70, 0x3e]);
@@ -880,6 +1076,26 @@ test('MS949 pages decode through the built-in CP949 table', async () => {
   assert.match(got.charset, /실제 UTF-8/);
   assert.match(decodeBytes(lie, 'text/html; charset=EUC-KR').charset, /실제 UTF-8/);
   assert.equal(decodeBytes(new TextEncoder().encode('<meta charset="euc-kr">ascii only'), '').charset, 'euc-kr (CP949 표)');
+});
+
+test('radar_today 12-12: 경쟁 속도 줄은 첫 관보 항목에만 온전히(같은 글이 관보 항목마다 되풀이되던 것)', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const fr = (id, title, company) => ({ id, date: '2026-10-24', stage: '최종 판정', title, url: `https://www.federalregister.gov/d/${id.slice(3)}`,
+    named: [{ company, mentions: 2, lines: ['POSCO'] }], firstSeen: '2026-10-25T07:40:00+09:00' });
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: '2026-10-25T07:40:00+09:00', checks: [], quotas: [], events: [],
+    federalRegister: [fr('fr:2026-30001', 'Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Final Results of Countervailing Duty Administrative Review', '포스코'),
+      fr('fr:2026-30002', 'Certain Cold-Rolled Steel Flat Products From the Republic of Korea: Final Results of Countervailing Duty Administrative Review', '현대제철')] }) }), env, {});
+  const cap = (id, lead, pub) => ({ articleId: id, title: `[단독] ${id}`, published: pub, source: '토요경제', companies: ['포스코'], verdict: '먼저 잡은 후보',
+    best: { source: 'trade-remedy', label: '무역구제·미국 관보', id: `fr:${id}`, text: 'Countervailing Duty', seen: '2026-10-20T00:00:00+09:00', leadHours: lead, why: [] } });
+  await worker.fetch(new Request(ORIGIN + '/ingest/reverse-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'reverse_check/v1', generatedAt: '2026-10-25T07:20:00+09:00', windowDays: 30,
+    articles: [cap('p1', 8.6, '2026-10-21T07:35:00+09:00'), cap('p2', 20, '2026-10-22T07:35:00+09:00')] }) }), env, {});
+  const r = (await call('radar_today', { hours: 72 }, opts)).text;
+  assert.equal((r.match(/〔경쟁 속도〕 최근 30일 경쟁지가 미국 관보 판정으로 쓴 단독 2건/g) ?? []).length, 1);
+  assert.equal((r.match(/〔경쟁 속도〕 위 관보 항목과 같음/g) ?? []).length, 1);
+  assert.ok(r.indexOf('단독 2건 — 레이더가') < r.indexOf('위 관보 항목과 같음'));
 });
 
 test('zip reader handles stored and deflated entries', async () => {
@@ -910,6 +1126,19 @@ async function verifiedFixture(opts, { date = '2026-10-24', news = {}, body = nu
     company_disclosed: false, comparison: '이전 자료와 비교할 항목', impact: '공급 영향 추가 확인', questions: ['일정?', '공개된 투자 범위?'] };
 }
 const evidencePrivate = () => PRIVATE({ NAVER_CLIENT_ID: 'test-id', NAVER_CLIENT_SECRET: 'test-secret' });
+
+test('지분공시·실적 비교표 12-12: 머리줄에 몇 시간 전인지와 한국어 상태(상태 complete가 영어로 뜨던 것)', async () => {
+  const g = await call('governance_changes', { days: 14 });
+  assert.match(g.text, /수집 2026-10-26T07:40\(1\.3시간 전\) · 상태 일부 실패/);
+  assert.doesNotMatch(g.text, /상태 partial/);
+  const e = await call('earnings_compare', { section: 'earnings' }, { now: new Date('2026-11-14T00:00:00Z') });
+  assert.match(e.text, /수집 2026-11-13T18:40\(14\.3시간 전\) · 상태 일부 실패/);
+  const saved = VIEWS['digests/governance_latest.json'];
+  try {
+    VIEWS['digests/governance_latest.json'] = { ...saved, status: 'complete' };
+    assert.match((await call('governance_changes', { days: 14 })).text, /· 상태 완료/);
+  } finally { VIEWS['digests/governance_latest.json'] = saved; }
+});
 
 test('candidate_check refuses caller assertions and uses real tool receipts', async () => {
   const thin = checkCandidate({ title: '현대제철, 전기로 2배 확대', companies: ['현대제철'] });
@@ -946,6 +1175,18 @@ test('receipts bind source URL, hash, dates, excerpts, company and search querie
   const sub = await call('candidate_submit', { candidates: [{ ...c, source_evidence_id: 'fake' }] }, opts);
   assert.match(sub.text, /\[조사대기\]/);
   assert.doesNotMatch(sub.text, /\[추천\]/);
+});
+
+test('trademarks 12-12: 같은 이름 묶음은 처음 보는 이름과 핵심 상품류가 다른 줄에 있어도 B', async () => {
+  const { groupSameName } = await import('../cloudflare/trademarks.mjs');
+  // 12-11 화면: 유럽 「Hyundai Essential Parts」 04·12·35·37류가 '[C · 처음 보는 이름]' — 처음 보는 이름은 35류 줄에, 12류 줄은 핵심이지만 이름은 이미 봄
+  const eu = (n, c, titleNew) => ({ company: '현대자동차', title: 'Hyundai Essential Parts', applicationDate: '2026-11-11', applicationNumber: String(19448518 + n),
+    classes: [c], coreClasses: ['12', '37'].includes(c) ? [c] : [], tier: 'C', titleNew, isNew: true });
+  const [g] = groupSameName([eu(0, '35', true), eu(1, '04', false), eu(2, '12', false), eu(3, '37', false)]);
+  assert.deepEqual([g.tier, g.titleNew, g.classes], ['B', true, ['04', '12', '35', '37']]);
+  // 핵심 상품류가 없으면 C 그대로, 이름이 처음이 아니면 C 그대로
+  assert.equal(groupSameName([eu(0, '35', true), eu(1, '04', false)])[0].tier, 'C');
+  assert.equal(groupSameName([eu(0, '35', false), eu(2, '12', false)])[0].tier, 'C');
 });
 
 test('old, missing and future publication dates do not get refreshed by retrieval', async () => {
@@ -1009,6 +1250,14 @@ test('packages, daily limit and feedback live in the private store', async () =>
   const list = await call('scoop_packages', {}, opts);
   assert.match(list.text, /\[발제함\] ls-부산-capa/);
   assert.match((await call('scoop_packages', { name: 'ls-부산-capa' }, opts)).text, /근거2/);
+  // 12-12 운영: 자동 기록(alert·afternoon·morning-날짜)이 기자 패키지 사이에 흩어졌다 — 기자 패키지 먼저, 자동 기록은 최근 6건만
+  for (let d = 1; d <= 8; d++) await call('package_save', { name: `afternoon-202612${String(d).padStart(2, '0')}`, title: `오후 출입처 체크 12-${d}`, state: '미발제·확인 필요', body: 'x' }, opts);
+  const folded = (await call('scoop_packages', {}, opts)).text;
+  assert.match(folded, /취재 패키지 9건\(기자 패키지 1 · 자동 기록 8\)/);
+  assert.ok(folded.indexOf('ls-부산-capa') < folded.indexOf('[자동 기록'));
+  assert.match(folded, /\[자동 기록\(단독 후보 알림·오후 출입처 체크·아침 발제\) 8건 — 최근 6건만, 나머지는 name으로 열기\]/);
+  assert.equal((folded.match(/afternoon-202612/g) ?? []).length, 6);
+  assert.match((await call('scoop_packages', { name: 'afternoon-20261201' }, opts)).text, /오후 출입처 체크 12-1/);   // 숨긴 것도 이름으로 열린다
   assert.ok((await call('package_save', { name: 'x', title: 't', state: '모름', body: 'b' }, opts)).isError);
   Object.assign(opts.env, { NAVER_CLIENT_ID: 'test-id', NAVER_CLIENT_SECRET: 'test-secret' });
   const base = await verifiedFixture(opts);
@@ -1079,6 +1328,19 @@ test('scoop screening arrives only through the bearer ingest and is read on the 
   assert.equal(wrongSchema.status, 400);
 });
 
+test('USTR 의견서 대목 (12-12): 앞서 저장된 대목의 PDF 합자(ﬁ·ﬂ)도 글자로', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const doc = { schema: 'ustr_comments/v1', generatedAt: now, startedAt: now, status: 'ok', lookbackDays: 45, checks: [], summary: { known: 1, korea: 1, items: 1 },
+    items: [{ id: 'ustr:USTR-2026-0661-0055', commentId: 'USTR-2026-0661-0055', tier: 'B', submitter: 'Coalition on Carbon, Trade, and Technology (C2T2)', docketId: 'USTR-2026-0661',
+      docketTitle: 'CBAM', postedDate: '2026-11-09', url: 'https://www.regulations.gov/comment/USTR-2026-0661-0055', korea: 5, pages: 10, sectors: ['철강·비철'], companies: [],
+      excerpts: ['voluntary markets that deliver veri\ufb01able emission values for Korean steel. Di\ufb00erences in each nation\u2019s carbon market will in\ufb02uence costs'], passages: 2, firstSeen: now, baseline: true }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/ustr-comments', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('us_comments', {}, opts)).text;
+  assert.match(r, /대목: «voluntary markets that deliver verifiable emission values for Korean steel\. Differences in each nation’s carbon market will influence costs»/);
+  assert.doesNotMatch(r, /[\ufb00-\ufb06]/);
+});
+
 test('us_comments reads the private regulations.gov feed', async () => {
   const env = PRIVATE().env;
   const doc = { schema: 'us_comments/v1', generatedAt: '2026-10-26T08:20:00+09:00', lookbackDays: 180, keyType: 'DEMO_KEY',
@@ -1132,7 +1394,32 @@ test('page_changes shows before/after lines from the private page-watch feed', a
     ' · 가격 줄 3개 모두 +$100 — 일괄 조정(트림별 인상과 다름 — 공통 요금·표기 기준 변경일 수도, 회사 확인)');
   assert.equal(uniformPriceNote({ added: { price: ['$35,350 MSRP', '$37,950 MSRP'] }, removed: { price: ['$35,250 MSRP', '$37,750 MSRP'] } }), '');   // 폭이 다르면 안 붙인다
   assert.equal(uniformPriceNote({ added: { price: ['$27,600 * Starting MSRP'] }, removed: { price: ['$26,900 * Starting MSRP'] } }), '');   // 한 줄은 일괄인지 모른다
+  // 12-12: 차종 목록 — 싼타페 새 가격($35,400)과 다른 줄 옛 가격이 겹치면 줄 수가 어긋난다. 근처 차명끼리 짝지어 본다
+  const list = { added: { price: ['$25,600 * Starting MSRP', '$27,700 * Starting MSRP', '$30,400 * Starting MSRP', '$35,350 * Starting MSRP', '$36,750 * Starting MSRP'] },
+    removed: { price: ['$25,500 * Starting MSRP', '$27,600 * Starting MSRP', '$30,300 * Starting MSRP', '$35,250 * Starting MSRP', '$35,400 * Starting MSRP', '$36,650 * Starting MSRP'] },
+    priceModels: { '$25,600 * starting msrp': 'KONA', '$25,500 * starting msrp': 'KONA', '$27,700 * starting msrp': 'SONATA', '$27,600 * starting msrp': 'SONATA',
+      '$30,400 * starting msrp': 'SANTA CRUZ', '$30,300 * starting msrp': 'SANTA CRUZ', '$35,350 * starting msrp': 'IONIQ 5', '$35,250 * starting msrp': 'IONIQ 5',
+      '$35,400 * starting msrp': 'TUCSON Hybrid', '$36,750 * starting msrp': 'SANTA FE Hybrid', '$36,650 * starting msrp': 'SANTA FE Hybrid' } };
+  assert.equal(uniformPriceNote(list), ' · 같은 차명끼리 짝지은 시작가 5개 모두 +$100(짝 못 지은 가격 줄 1개) — 일괄 조정으로 보임(공통 요금·표기 기준 변경일 수도, 회사 확인)');
+  // 한 차종이라도 폭이 다르면(트림별 인상) 안 붙인다
+  assert.equal(uniformPriceNote({ ...list, added: { price: list.added.price.map((x) => x.replace('$36,750', '$36,850')) },
+    priceModels: { ...list.priceModels, '$36,850 * starting msrp': 'SANTA FE Hybrid' } }), '');
   assert.match(r.text, /현대차 미국 아이오닉6 N: Coming Spring 2027 · extremely limited availability/);
+});
+
+test('page price change (12-12): mostly-uniform price shift names the odd line (팰리세이드 12-04)', async () => {
+  const { mostlyUniformPriceNote, uniformPriceNote } = await import('../cloudflare/overseas.mjs');
+  const e = { removed: { price: ['$39,735 MSRP', '$42,240 MSRP', '$45,600 MSRP', '$50,070 MSRP', '$54,860 MSRP'] },
+    added: { price: ['$39,835 MSRP', '$42,340 MSRP', '$45,700 MSRP', '$50,270 MSRP', '$54,960 MSRP'] } };
+  assert.equal(uniformPriceNote(e), '');
+  assert.equal(mostlyUniformPriceNote(e),
+    ' · 가격 줄 5개 중 4개 +$100, 나머지 1개 +$200($50,070→$50,270) — 대부분 같은 폭, 다른 줄은 트림별 변경일 수 있음(낮은 값부터 짝지음 — 트림 대응은 원문·회사 확인)');
+  // 모두 같은 폭이면 일괄 조정 쪽이 맡는다
+  assert.equal(mostlyUniformPriceNote({ removed: { price: ['$1,000', '$2,000', '$3,000'] }, added: { price: ['$1,100', '$2,100', '$3,100'] } }), '');
+  // 절반 이하만 같으면·두 줄뿐이면·줄 수가 다르면 말하지 않는다
+  assert.equal(mostlyUniformPriceNote({ removed: { price: ['$1,000', '$2,000', '$3,000', '$4,000'] }, added: { price: ['$1,100', '$2,100', '$3,300', '$4,400'] } }), '');
+  assert.equal(mostlyUniformPriceNote({ removed: { price: ['$1,000', '$2,000'] }, added: { price: ['$1,100', '$2,300'] } }), '');
+  assert.equal(mostlyUniformPriceNote({ removed: { price: ['$1,000', '$2,000', '$3,000'] }, added: { price: ['$1,100', '$2,100'] } }), '');
 });
 
 test('page price change (12-06): model from the page name is required, no model → no press check', async () => {
@@ -1160,6 +1447,31 @@ test('page price change (12-06): model from the page name is required, no model 
   const sf = its2.items.find((x) => String(x.id).startsWith('santa-fe:'))?.check;
   assert.deepEqual([sf?.terms, sf?.alts?.['가격 인상']?.includes('달러 인상')], [['싼타페', '가격 인상', '미국'], true]);
   assert.ok(!sf?.alts?.['가격 인상']?.includes('인상'));   // 12-06: 맨 '인상'(모습)은 「더 뉴 싼타페…인상 바꿨다」에 걸렸다
+});
+
+test('해외 페이지·파트너 공시·무역구제·미 소송 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 도구 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const at = '2026-12-11T07:00:00+09:00';
+  await post('page-watch', { schema: 'page_watch/v1', generatedAt: at, status: 'complete', rules: [], pages: [], events: [] });
+  await post('partner-filings', { schema: 'partner_filings/v1', generatedAt: at, windowDays: 30, checks: [{ source: 'HKEX', target: 'BAIC Motor(01958)', status: 'ok', returned: 0 }], items: [], rules: [] });
+  await post('trade-remedy', { schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [{ source: '미국 관보 232조', status: 'ok' }], events: [], rules: [] });
+  await post('us-litigation', { schema: 'us_litigation/v1', generatedAt: at, windowDays: 30, checks: [{ source: 'CourtListener', status: 'ok' }], cases: [], itc: [], opinions: [], rules: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('page_changes', {}, now)).text, (await call('partner_filings', {}, now)).text, (await call('trade_remedies', {}, now)).text,
+    (await call('us_litigation', {}, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'page-watch.yml', '2026-12-10T22:00:00Z', 'success'), run(2, 'page-watch.yml', '2026-12-11T22:00:00Z', 'failure'),
+    run(3, 'partner-filings.yml', '2026-12-10T22:00:00Z', 'success'), run(4, 'partner-filings.yml', '2026-12-12T10:00:00Z', 'timed_out'),
+    run(5, 'trade-remedy.yml', '2026-12-12T03:00:00Z', 'success'),   // 결과 뒤 성공 — 줄 없음
+    run(6, 'us-litigation.yml', '2026-12-10T22:00:00Z', 'success'), run(7, 'us-litigation.yml', '2026-12-11T10:00:00Z', 'failure'), run(8, 'us-litigation.yml', '2026-12-12T10:00:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [page, partner, trade, lit] = await texts();
+  assert.match(page, /해외 공식 페이지 변경 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 07:00 KST\) — 아래는 12-11 07:00 결과/);
+  assert.match(partner, /해외 파트너 공시 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 19:00 KST\)/);
+  assert.doesNotMatch(trade, /이 결과 뒤 GitHub 실행/);
+  assert.match(lit, /미국 소송·ITC 337조 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-12 19:00 KST\)/);
 });
 
 test('미국 관보 232조 줄(12-06): 품목이 사업보고서에 가장 많이 나온 출입처 + 품목으로 보도 대조', async () => {
@@ -1206,7 +1518,22 @@ test('무역구제 목록 줄(12-07): 출입처 업종 밖 품목(백판지 등)
   assert.match(sec('B'), /Baja Lembaran Canai Dingin/);
   assert.match(sec('B'), /Impor Ban Truk/);
   assert.doesNotMatch(sec('B'), /Kertas Karton Dupleks/);
-  assert.match(sec('C'), /Kertas Karton Dupleks[^\n]*출입처 업종 밖 품목\(종이·세라믹·목재·식품\)이라 참고/);
+  assert.match(sec('C'), /Kertas Karton Dupleks[^\n]*출입처 업종 밖 품목\(종이·세라믹·목재·식품·항공기·드론·의약품\)이라 참고/);
+});
+
+test('미국 관보 232조 줄(12-12): 드론(Unmanned Aircraft Systems) 온쇼어링 절차는 업종 밖 참고(C), 배터리 232 조사는 B', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-12T09:30:00+09:00';
+  const ev = (id, text) => ({ id: `us-232:${id}`, pageId: 'us-232', country: '미국', label: '미국 관보 232조 — 대통령 포고문·상무부(BIS·ITA) 규칙·고시', detectedAt: at, text, url: `https://www.federalregister.gov/public-inspection/${id}/x` });
+  const uas = ev('2026-25491', '2026-12-15 미국 관보 고시 — Procedures to Apply for Company-Specific Onshoring Agreements to Obtain Tariff Adjustments for Unmanned Aircraft Systems under Proclamation 11055 (상무부 BIS · 사전 공개본 12-11 16:15 미 동부 제출)');
+  const bat = ev('2026-25552', '2026-12-16 미국 관보 고시 — Section 232 National Security Investigation of Imports of Batteries and their Derivatives (상무부 BIS · 사전 공개본 12-11 17:05 미 동부 제출)');
+  const doc = { schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [], events: [uas, bat], listingProducers: {} };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const rt = (await call('radar_today', { hours: 24, include_minor: true, limit: 30 }, { ...opts, now: new Date('2026-12-12T05:00:00Z') })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  assert.match(sec('B'), /Imports of Batteries and their Derivatives/);
+  assert.doesNotMatch(sec('B'), /Unmanned Aircraft Systems/);
+  assert.match(sec('C'), /Unmanned Aircraft Systems[^\n]*출입처 업종 밖 품목/);
 });
 
 test('해외 무역구제 조사 개시(12-07): 대만 한국·중국산 냉연 반덤핑 개시 새 줄은 A — 나라+품목+반덤핑으로 대조, 옛 날짜·날짜 없는 줄은 B', async () => {
@@ -1236,6 +1563,21 @@ test('해외 무역구제 조사 개시(12-07): 대만 한국·중국산 냉연 
   assert.match(desk, /해외 무역구제 조사 개시\(한국산 출입 업종 품목\)[\s\S]*特定冷軋扁軋鋼品/);
   assert.equal(foreignInitiation({ ...dg, text: `${dg.text} 05/12/2026` })?.product, '스테인리스강');   // 영어 줄도 감지 14일 안 날짜가 있으면 올린다
   assert.deepEqual(lineDates('115.12.7 · 2026-11-02 · 31/10/2026 · 10/31/2026'), ['2026-12-07', '2026-11-02', '2026-10-31', '2026-10-31']);
+});
+
+test('trade_remedies 공고 변화 (12-12): 대만 관무서 사건 줄 끝의 첨부 이름(申請書·Part1~10·odt檔案)은 잡힌 사실에서 뗀다', async () => {
+  const opts = PRIVATE();
+  const tw = { id: 'tw-ad-cases:特定冷軋扁軋鋼品 — 韓國', pageId: 'tw-ad-cases', country: '대만', label: '대만 관무서 반덤핑 조사 사건(近年調查案件)', detectedAt: '2026-12-07T20:00:00+09:00',
+    text: '近年調查案件-反傾銷稅案 特定冷軋扁軋鋼品 — 韓國 中國大陸 115.12.7 自即日起進行調查 台財關字第1151032545號公告 申請書 公開版 申請書附件_公開版 Part1 Part2 應訴申請表-中文版(出口商/製造商) odt檔案 pdf檔案',
+    url: 'https://web.customs.gov.tw/singlehtml/717?cntId=cus1_79267_717' };
+  const doc = { schema: 'trade_remedy/v1', generatedAt: '2026-12-07T20:00:00+09:00', quotas: [], notices: [], checks: [{ source: '대만 관무서', status: 'ok' }],
+    pages: [{ id: 'tw-ad-cases', label: '대만 관무서 반덤핑 조사 사건(近年調查案件)', country: '대만', status: 'ok', url: tw.url, lines: {} }], events: [tw], listingProducers: {} };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('trade_remedies', { section: 'notices' }, { ...opts, now: new Date('2026-12-08T00:00:00Z') })).text;
+  const line = r.split('\n').find((l) => l.includes('잡힌 사실: 近年調查案件')) ?? '';
+  assert.match(line, /特定冷軋扁軋鋼品 — 韓國 中國大陸 115\.12\.7 自即日起進行調查 台財關字第1151032545號公告$/);
+  assert.doesNotMatch(r, /申請書|odt檔案|Part1/);
+  assert.match(r, /115\.12\.7 = 2026-12-07\(민국 연도\)/);                        // 낱말 풀이는 그대로
 });
 
 test('해외 무역구제 확정 조치(12-07): 대만 한국산 전기강판 관세 부과·부과 안 함 새 줄은 A, 현행 부과 표 줄·한국 없는 부과 줄은 그대로', async () => {
@@ -1290,6 +1632,31 @@ test('대만 반덤핑 조사 일정(12-07): 사건 표의 한국 개시 줄 →
   assert.match(t, /- ~2027-03-27 · 대만 재정부·경제부 · 재정부 덤핑 예비 판정·잠정 관세 결정 최대/);
   assert.doesNotMatch(t, /電磁鋼品[^\n]*한국산 반덤핑 조사/);                       // 예비 판정 줄이 이미 있는 사건은 뺀다
   assert.match(t, /대만 관무서 사건 표의 개시일\+규정/);
+  // 12-12: limit=1이면 1줄과 남은 건수(전에는 30줄 아래로 안 줄었다)
+  const one = (await call('trade_remedies', { section: 'ahead', days: 120, limit: 1 }, { ...opts, now: new Date('2026-12-07T12:00:00Z') })).text;
+  assert.match(one, /\[날짜순\] 2건/);
+  assert.match(one, /- ~2027-01-16 · 대만/);
+  assert.doesNotMatch(one, /- ~2027-03-27 · 대만/);
+  assert.match(one, /… 남은 1건\(limit로 늘리기, 최대 60\)/);
+  assert.doesNotMatch(t, /… 남은/);
+});
+
+test('page_changes says how many lines are hidden past the first six (12-12 Santa Fe: 9 price lines, 6 shown)', async () => {
+  const env = PRIVATE().env;
+  const old = [35300, 36650, 37840, 38940, 42290, 44850, 46100, 48900, 50250].map((v) => `$${v.toLocaleString('en-US')} MSRP`);
+  const neu = old.map((x) => `$${(Number(x.replace(/[^\d]/g, '')) + 100).toLocaleString('en-US')} MSRP`);
+  const doc = { schema: 'page_watch/v1', generatedAt: '2026-12-04T06:07:00+09:00', status: 'ok',
+    pages: [{ id: 'hyundai-us-santa-fe', company: '현대차', label: '현대차 미국 싼타페', url: 'https://www.hyundaiusa.com/us/en/vehicles/santa-fe', status: 'ok', signals: {} }],
+    events: [{ pageId: 'hyundai-us-santa-fe', scope: 'page', company: '현대차', label: '현대차 미국 싼타페', url: 'https://www.hyundaiusa.com/us/en/vehicles/santa-fe',
+      detectedAt: new Date(Date.now() - 3600000).toISOString(), baselineSource: '직전 확인', baselineDate: '2026-12-03',
+      removed: { price: old, model: ['2026 SANTA FE'] }, added: { price: neu } }] };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/page-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const r = (await call('page_changes', {}, { path: `/mcp/${TOKEN}`, env })).text;
+  assert.match(r, /− 가격: \$35,300 MSRP( \/ [^\n]*){5} 외 3개\n/);
+  assert.match(r, /\+ 가격: \$35,400 MSRP( \/ [^\n]*){5} 외 3개\n/);
+  assert.match(r, /가격 줄 9개 모두 \+\$100/);
+  assert.doesNotMatch(r, /2026 SANTA FE 외/);   // 6개 이하 목록엔 붙이지 않음
 });
 
 test('page_changes: a redirected page is not a failure, moved/opened are events, old changes of a redirected address are C', async () => {
@@ -1365,6 +1732,10 @@ test('partner filings: HKEX partner deal titles reach A with Hong Kong time; rou
   assert.match(r.text, /\[신규\] 2026-10-25 18:33\(홍콩시각\) · HKEX · BAIC Motor \(01958\) · 관련 출입처 현대차/);
   assert.doesNotMatch(r.text, /NOTICE OF BOARD MEETING/);
   assert.match(r.text, /HKEX 월간 증권 변동·이사회 일정/);
+  // source=HKEX로 좁히면 숨김·다음 안내에 다른 거래소(ASX·EDGAR) 설명이 섞이지 않는다
+  assert.doesNotMatch(r.text, /숨김 — [^\n]*(ASX|EDGAR)/);
+  assert.match(r.text, /다음: HKEX 공시 PDF는 브라우저로 연다 → /);
+  assert.doesNotMatch(r.text, /다음: [^\n]*(EDGAR|ASX)/);
   const today = await call('radar_today', { hours: 72 }, opts);
   const a = today.text.split('[A · ')[1].split('[B · ')[0];
   assert.match(a, /HKEX BAIC Motor \(01958\) 18:33 홍콩시각: MAJOR TRANSACTION - EXIT OF BAIC INVESTMENT FROM ITS INVESTMENT IN BHAF \(낱말 exit,major transaction\)/);
@@ -1373,6 +1744,19 @@ test('partner filings: HKEX partner deal titles reach A with Hong Kong time; rou
   const hk = items.items.find((x) => x.id === 'hkex:01958:11906001');
   assert.deepEqual(hk.check.terms, ['BAIC', '합작']);
   assert.deepEqual(hk.check.alts.BAIC, ['BAIC', '베이징자동차', '베이징기차', '北汽']);
+});
+
+test('trade_remedies ktc: 개최일이 지났는데 그 뒤 보도자료가 없는 회의는 결과 미확인 표시', async () => {
+  const { ktcSection } = await import('../cloudflare/overseas.mjs');
+  const meet = (n, on) => ({ id: `m${n}`, title: `제${n}차 무역위원회 개최 안내`, posted: '2026-11-30', meetingOn: on, agenda: [], url: `https://www.ktc.go.kr/m${n}` });
+  const base = { checkedAt: '2026-12-12T09:30:00+09:00', cases: [], news: [{ title: '유공자 포상', posted: '2026-12-03' }] };
+  const past = ktcSection({ ...base, meetings: [meet(480, '2026-12-04')] }).join('\n');
+  assert.match(past, /- 회의: 제480차 무역위원회 개최 안내 · 개최 2026-12-04 · 게시 2026-11-30 · 개최 지남 — 그 뒤 보도자료 없음\(결과 미확인, 의결서·관보로 확인\)/);
+  // 회의 뒤 보도자료가 나왔거나 회의가 아직이면 표시하지 않는다
+  const after = ktcSection({ ...base, news: [{ title: '예비판정', posted: '2026-12-05' }], meetings: [meet(480, '2026-12-04')] }).join('\n');
+  assert.doesNotMatch(after, /개최 지남/);
+  const ahead = ktcSection({ ...base, meetings: [meet(481, '2026-12-18')] }).join('\n');
+  assert.doesNotMatch(ahead, /개최 지남/);
 });
 
 test('trade_remedies shows quota exhaustion, named US notices and listing changes from the private feed', async () => {
@@ -1420,6 +1804,29 @@ test('trade_remedies shows quota exhaustion, named US notices and listing change
   assert.ok((await call('trade_remedies', {}, PRIVATE())).isError);
 });
 
+test('trade_remedies us (12-12): a notice dated after today says it is not published yet (사전 공개본 열연 상계관세 12-14)', async () => {
+  const env = PRIVATE().env;
+  const day = (n) => new Date(NOW.getTime() + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10);  // NOW = 10-26 09:00 KST
+  const doc = { schema: 'trade_remedy/v1', generatedAt: new Date().toISOString(), baselineSince: '2026-10-26T21:33:00+09:00', quarter: '2026-10-01', rules: [],
+    checks: [{ source: '미국 관보', status: 'ok', returned: 2 }], quotas: [], pages: [], events: [],
+    federalRegister: [
+      { id: 'fr:2026-25275', date: day(2), stage: '예비 판정', pi: true, title: 'Certain Hot-Rolled Steel Flat Products from the Republic of Korea: Preliminary Results',
+        url: 'https://www.federalregister.gov/public-inspection/2026-25275/x', named: [{ company: '포스코', mentions: 9, lines: ['POSCO'] }] },
+      { id: 'fr:2026-25113', date: day(-2), stage: '예비 판정', title: 'Certain Cold-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results',
+        url: 'https://www.federalregister.gov/d/2026-25113', named: [{ company: '현대제철', mentions: 2, lines: ['Hyundai Steel Company'] }] }] };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const r = await call('trade_remedies', { section: 'us' }, { path: `/mcp/${TOKEN}`, env });
+  assert.ok(r.text.includes(`${day(2)} (게재 예정 — 사전 공개본으로 이미 공개) · 예비 판정 · Certain Hot-Rolled`), r.text);
+  assert.ok(r.text.includes(`${day(-2)} · 예비 판정 · Certain Cold-Rolled`), r.text);
+  const { frAheadNote } = await import('../cloudflare/overseas.mjs');
+  const now = Date.parse('2026-12-12T13:00:00Z');  // 한국 12-12 22:00
+  assert.equal(frAheadNote({ date: '2026-12-14' }, now), ' (게재 예정 — 게재 전 공개)');
+  assert.equal(frAheadNote({ date: '2026-12-12', pi: true }, now), '');
+  assert.equal(frAheadNote({ date: '2026-12-13', pi: true }, Date.parse('2026-12-12T16:00:00Z')), '');  // 한국은 이미 12-13
+  assert.equal(frAheadNote({}, now), '');
+});
+
 test('trade_remedies and radar_today drop rows re-caught only because the list renumbered (DGTR 10-28·10-31)', async () => {
   const env = PRIVATE().env;
   const t = (h) => new Date(Date.now() - h * 3600000).toISOString();
@@ -1442,6 +1849,19 @@ test('trade_remedies and radar_today drop rows re-caught only because the list r
   const c = today.text.split('[C · ')[1] ?? '';
   assert.match(c, /3 - Ongoing Investigation[^\n]*목록 일련번호만 바뀌어 1번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음/);
   assert.doesNotMatch(today.text.split('[C · ')[0], /Isopropyl/);
+});
+
+test('partner_filings EIA 헝가리: 주소에 라찰마시가 없는 같은 법인 공고(두너우이바로시 사업장)는 사업장 도시를 붙인다', async () => {
+  const { euSiteSection } = await import('../cloudflare/overseas.mjs');
+  const base = { country: '헝가리', company: '한국타이어', tier: 'A', kindKo: '환경 허가 절차 시작(대기 배출·통합 환경 허가 등)', posted: '2026-06-30' };
+  const doc = { generatedAt: '2026-12-12T20:35:00+09:00', checks: [], events: [], notices: [
+    { ...base, id: 'huk:182686', title: 'FE/KTF/8223/2026. ügysz., a Hankook Tire Magyarország Kft. kérelmére Dunaújváros, Neumann János u. 3. szám alatti tph-en lévő helyhez kötött légszennyező pontforrások levegőtisztaság-védelmi működtetési engedélye / tájékoztatás.' },
+    { ...base, id: 'huk:179751', posted: '2026-06-11', title: 'FE/KTF/7638/2026. ügysz., a Hankook Tire Magyarország Gyártó Kft. kérelmére a Rácalmás, Hankook tér 1., 053/9 hrsz-ú tph-en tervezett helyhez kötött légszennyező pontforrások levegőtisztaság-védelmi létesítési engedélye / tájékoztatás.' },
+    { ...base, id: 'huk:999', posted: '2026-05-01', title: 'FE/KTF/1/2026. Hankook Tire Magyarország Kft. kérelme', summary: 'tájékoztatás' }] };
+  const p = euSiteSection(doc, '', 20).join('\n');
+  assert.match(p, /2026-06-30 · A · 한국타이어 · 헝가리 · 환경 허가 절차 시작\(대기 배출·통합 환경 허가 등\) · 사업장 Dunaújváros\(라찰마시 공장 밖 — 주소 원문 확인\) · 「FE\/KTF\/8223/);
+  assert.doesNotMatch(p, /2026-06-11[^\n]*사업장 /);
+  assert.doesNotMatch(p, /2026-05-01[^\n]*사업장 /);
 });
 
 test('호주 TRN 옛 공지 재감지(11-23): 줄 끝 공지 날짜가 감지보다 30일 넘게 앞이면 C로 내리고 날짜를 적는다 — 최근 공지는 B 그대로', async () => {
@@ -1470,6 +1890,25 @@ test('호주 TRN 옛 공지 재감지(11-23): 줄 끝 공지 날짜가 감지보
   assert.equal(staleNoticeLine({ pageId: 'in-dgtr', text: 'Ongoing Investigation ... 04/05/2026', detectedAt: '2026-11-17T10:45:00+09:00' }), null);
   assert.deepEqual(staleNoticeLine({ pageId: 'au-trn', text: 'x 04/05/2026', detectedAt: '2026-11-17T10:45:00+09:00' }), { day: '2026-05-04', gap: 197 });
   assert.equal(staleNoticeLine({ pageId: 'au-trn', text: 'x 31/13/2026', detectedAt: '2026-11-17T10:45:00+09:00' }), null);
+});
+
+test('trade_remedies us: correction notice names the source of a company name instead of quoting it as body text (12-12)', async () => {
+  // 12-12 운영: 11-16 유정용 강관 정정 고시가 '본문의 현대제철(0곳): "정정 대상 판정(2026-09-24)의 세율 표"'로 보였다 — 본문 인용이 아닌데 따옴표로 보였다
+  const env = PRIVATE().env;
+  const fixRow = { id: 'fr:2026-23258', date: '2026-11-16', stage: '최종 판정', url: 'https://www.federalregister.gov/d/2026-23258',
+    title: 'Certain Oil Country Tubular Goods From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024; Correction',
+    named: [{ company: '현대제철', mentions: 0, lines: ['정정 대상 판정(2026-09-24)의 세율 표'] }], namedVia: '정정 대상 판정(2026-09-24)의 세율 표',
+    correction: { fixes: [['non-examined companies', 19.49]], quote: 'correct the weighted-average dumping margin (percent) value for: (2) the non-examined companies to 19.49 percent.' },
+    rateTable: { kind: '반덤핑', othersRate: 19.49, rows: 2, correction: true, rates: { 현대제철: { rate: 19.49, name: '비선정 업체', via: '비선정' } } },
+    prior: { docket: 'A-580-870', final: { id: 'fr:2026-19529', date: '2026-09-24', rates: { 현대제철: 19.87 }, othersRate: 19.87 } }, firstSeen: '2026-11-16T07:40:00+09:00' };
+  const plain = { id: 'fr:2026-24848', date: '2026-12-08', stage: '예비 판정', url: 'https://www.federalregister.gov/d/2026-24848',
+    title: 'Certain Oil Country Tubular Goods From the Republic of Korea: Preliminary Results', named: [{ company: '세아제강', mentions: 2, lines: ['SeAH Steel Corporation'] }] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: '2026-12-12T07:40:00+09:00', checks: [], quotas: [], events: [], federalRegister: [fixRow, plain] }) }), env, {});
+  const r = (await call('trade_remedies', { section: 'us' }, { path: `/mcp/${TOKEN}`, env })).text;
+  assert.match(r, /\n   현대제철: 본문에 이름 없음 — 정정 대상 판정\(2026-09-24\)의 세율 표에서 온 이름\n   정정 문장\(원문\): "correct the weighted-average dumping margin \(percent\) value for: \(2\) the non-examined companies to 19\.49 percent\."/);
+  assert.doesNotMatch(r, /본문의 현대제철\(0곳\)/);
+  assert.match(r, /\n   본문의 세아제강\(2곳\): "SeAH Steel Corporation"/);   // 본문에 이름이 있는 고시는 그대로
 });
 
 test('trade_remedies ktc: meeting agenda before the meeting, recent cases with last step, old cases hidden; radar_today tiers by beat product', async () => {
@@ -1579,6 +2018,18 @@ test('trade_remedies ktc: meeting agenda before the meeting, recent cases with l
   assert.equal(ktcNewDumping(ev(ehaText, { ktcKind: 'step' })), false);                                // 진행일정은 새 조사 아님
 });
 
+test('trade_remedies ktc: 진행일정의 앞날 단계는 최근이 아니라 예정(12-13 석도강판 공청회 2027-01-21)', async () => {
+  const { ktcSection } = await import('../cloudflare/overseas.mjs');
+  const c = (no, title, timeline, pending) => ({ id: no, no, title, country: '중국', kind: '반덤핑조사', review: '원심', opened: timeline[0][1], beat: true, url: `https://k/${no}`, timeline, pending });
+  const k = { checkedAt: '2026-12-12T09:30', cases: [
+    c('구제23-2026-5호', '중국산 석도강판', [['조사개시', '2026-07-10'], ['예비판정', '2026-11-26'], ['공청회', '2027-01-21']], ['최종판정']),
+    c('구제23-2026-2호', '중국 및 대만산 고체 수산화나트륨', [['조사개시', '2026-04-07'], ['공청회', '2026-12-01']], ['최종판정'])] };
+  const text = ktcSection(k).join('\n');
+  assert.match(text, /중국산 석도강판 · 중국 · 반덤핑조사\/원심 · 개시 2026-07-10 · 최근 예비판정 2026-11-26 · 예정 공청회 2027-01-21 · 남은 단계 최종판정/);
+  assert.doesNotMatch(text, /최근 공청회 2027-01-21/);
+  assert.ok(text.indexOf('고체 수산화나트륨') < text.indexOf('석도강판'));  // 최근 단계 날짜(12-01 > 11-26) 순
+});
+
 test('무역위 새 반덤핑 조사(출입 업종 품목)는 A — 신청인 확인 문구·유형 코드 표시·품목 이름 보도 대조(11-11 2-EHA)', async () => {
   const env = PRIVATE().env;
   const recent = new Date(NOW.getTime() - 3600000).toISOString();
@@ -1608,6 +2059,24 @@ test('무역위 새 반덤핑 조사(출입 업종 품목)는 A — 신청인 �
   assert.match(b, /무역구제 · 동국씨엠·KG스틸\n   무역위 보도자료: 무역위, 중국산 아연도금냉연, 옵셋인쇄판 덤핑조사 최종판정 \(등록 2026-10-26\) · 첨부 PDF의 신청인 — 중국산 아연도금냉연: 동국씨엠, 케이지스틸, 세아씨엠/);
   assert.deepEqual(items.items.find((x) => x.id === 'ktc:news:00002297').check, { who: '동국씨엠', terms: ['반덤핑', '무역위원회'], alts: { 반덤핑: ['반덤핑', '덤핑'] } });
   assert.equal(items.items.find((x) => x.id === 'ktc:case:00000873').tier, 'A');
+});
+
+test('단독 후보 심사(12-13): limit이 찬 뒤의 갈래는 줄 없는 머리 대신 맨 아래 남은 수(미확인 (1) 머리만 뜨던 것)', async () => {
+  const env = PRIVATE().env;
+  const iso = new Date(Date.now() - 3600000).toISOString();
+  const cand = (n, verdict) => ({ id: `clue:cut${n}`, kind: '단서', source: 'DART', company: '한화솔루션', title: `한화솔루션 · 시험 공시 ${n}`, verdict, published: '2026-12-11' });
+  const doc = { schema: 'scoop_screen/v1', generatedAt: iso, counts: {}, candidates: [
+    cand(1, '미보도 후보'), cand(2, '미보도 후보'), cand(3, '관련 보도 있음'), cand(4, '관련 보도 있음'), cand(5, '관련 보도 있음'), cand(6, '미확인')] };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const s = await call('scoop_screen', { limit: 3 }, { path: `/mcp/${TOKEN}`, env });
+  assert.match(s.text, /■ 미보도 후보 \(2\)\n/);
+  assert.match(s.text, /■ 관련 보도 있음 \(3, 앞 1건\)/);
+  assert.doesNotMatch(s.text, /■ 미확인/);
+  assert.match(s.text, /limit 3에서 잘려 안 보인 후보: 관련 보도 있음 2 · 미확인 1건/);
+  const all = await call('scoop_screen', {}, { path: `/mcp/${TOKEN}`, env });
+  assert.match(all.text, /■ 미확인 \(1\)\n/);
+  assert.doesNotMatch(all.text, /잘려 안 보인/);
 });
 
 test('kr_official workforce: member counts ranked by monthly drop with year-ago, events and new construction sites; radar_today tiers', async () => {
@@ -1643,7 +2112,7 @@ test('kr_official workforce: member counts ranked by monthly drop with year-ago,
   assert.ok(r.text.indexOf('포항1공장 · 가입자') < r.text.indexOf('AutoLand화성 · 가입자'));
   assert.match(r.text, /현대제철 순천공장 · 가입자 310명 \(지난달 미수집\)/);
   assert.match(r.text, /새로 잡힌 1건 · 첫 조회 기준선 2건\(투자 낱말 1\)/);
-  assert.match(r.text, /A · 현대제철 · 「현대제철 당진 전기로 신설공사」 · 현장 1곳 · 2026-09 자료 · 첫 현장 적용 20260905 · 가입자 41명/);
+  assert.match(r.text, /A · 현대제철 · 「현대제철 당진 전기로 신설공사」 · 현장 1곳 · 2026-09 자료 · 첫 현장 적용 2026-09-05 · 가입자 41명/);
   assert.match(r.text, /\[기준선\] A · 기아 · 「기아 오토랜드 화성 PBV 2공장 신축공사」 · 현장 7곳/);
   assert.doesNotMatch(r.text, /기아 화성 전기공사/);
   const kia = await call('kr_official', { section: 'workforce', company: '기아' }, opts);
@@ -1655,6 +2124,26 @@ test('kr_official workforce: member counts ranked by monthly drop with year-ago,
   assert.match(a, /사업장 인력\(국민연금\)[\s\S]*국민연금 가입자 1,252→1,150명/);
   const b = today.text.split('[B · ')[1].split('[C · ')[0];
   assert.match(b, /기아 이름이 든 새 공사 3건/);
+});
+
+test('patents_abroad 12-12: 우선권 칸이 제 출원뿐이면 외국 출원 우선권이 아니라 그 관청에 처음 낸 출원', async () => {
+  const opts = PRIVATE();
+  const pub = (id, title, extra) => ({ id, country: 'EP', number: id.slice(2, -2), kind: 'A1', date: '2026-12-09', title, titleLang: 'en', applicants: ['HYUNDAI MOTOR CO LTD'],
+    ipc: ['C01B 3/00'], family: id, companies: ['현대자동차'], firstSeen: '2026-12-12T06:40:00+09:00', isNew: true, url: `https://worldwide.espacenet.com/patent/search?q=pn%3D${id}`, ...extra });
+  const doc = { schema: 'epo_patents/v1', generatedAt: '2026-12-12T06:40:00+09:00', status: 'ok', window: { to: '2026-12-12' }, checks: [{ company: '현대자동차', status: 'ok', total: 2, got: 2, matched: 2 }],
+    filings: [pub('EP4851104A1', 'METAL HYDRIDE STORAGE', { applicationDate: '2025-06-02', priorities: [{ number: 'EP20250180177', date: '2025-06-02', country: 'EP' }], priorityAbroad: ['EP'] }),
+      pub('EP4851999A1', 'US FIRST SEAT', { applicationDate: '2026-01-10', priorities: [{ number: 'US202519000001', date: '2025-05-30', country: 'US' }], priorityAbroad: ['US'] })],
+    fresh: ['EP4851104A1', 'EP4851999A1'], seen: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const at = { ...opts, now: new Date('2026-12-12T00:00:00Z') };
+  const t = (await call('patents_abroad', {}, at)).text;
+  const own = t.split('METAL HYDRIDE STORAGE')[1].split('원문:')[0];
+  assert.match(own, /⚑ 우선권 주장 없이 유럽특허청\(EP\)에 처음 낸 출원\(우선권 칸은 제 출원\) — 국내 출원이 없을 수 있음/);
+  assert.doesNotMatch(own, /외국 출원 우선권/);
+  assert.match(t.split('US FIRST SEAT')[1].split('원문:')[0], /⚑ 외국 출원 우선권\(US\)/);
+  const r = (await call('radar_today', { include_minor: true }, at)).text;
+  assert.match(r, /「METAL HYDRIDE STORAGE」[^\n]*우선권 주장 없이 유럽특허청\(EP\)에 처음 낸 출원\(우선권 칸은 제 출원\) — 국내 출원이 없을 수 있음/);
+  assert.match(r, /「US FIRST SEAT」[^\n]*외국 출원 우선권\(US\) — 국내보다 해외 먼저일 수 있음/);
 });
 
 test('kr_official stacks: plants with stopped stacks first, events, young sites not judged; radar_today A for a plant-wide stop', async () => {
@@ -1694,10 +2183,11 @@ test('kr_official stacks: plants with stopped stacks first, events, young sites 
   // 설정 메모(siteNotes)가 있는 사업장은 '가동중지' 줄에 메모를 붙인다
   assert.match(r.text, /SK이노베이션 · 에스케이이노베이션 주식회사\(전라남도\) · 배출구 1개 중 1개: 1번\(10-31 08:00\) · ⓘ 발전 사업장으로 보임\(공장등록 화력 발전업\)/);
   assert.match(r.text, /- 지금 목록에서 빠져 있는 사업장 1곳\n  동국제강 · 동국제강㈜ 포항공장\(경상북도\) · 연속 3번 빠짐\(평일 일하는 시간 1번\) · 마지막으로 보인 실행 2026-10-31T06:20/);
-  assert.match(r.text, /멈춤으로 판단한 배출구가 있는 사업장 2곳/);
-  assert.ok(r.text.indexOf('포항2공장(경상북도)') < r.text.indexOf('광양제철소(전라남도)'));  // 멈춘 비율 높은 순
+  // 12-13: 광양 17번은 '보수중'(측정기 쪽 상태)이라 멈춤으로 세지 않고 따로 한 줄 — 멈춤 판단 사업장은 포항2공장 하나
+  assert.match(r.text, /멈춤으로 판단한 배출구가 있는 사업장 1곳/);
+  assert.ok(r.text.indexOf('포항2공장(경상북도)') < r.text.indexOf('측정기 쪽 상태 글자로만 값이 낮은 사업장 1곳'));
   assert.match(r.text, /평소 움직이던 배출구 2개 중 멈춤 2개: 1번\(측정 2026-10-31 09:00\), 2번\(측정 2026-10-31 09:00, 앞선 멈춤 2번\(마지막 10-25 06:00~10-26 09:00\)\)/);
-  assert.match(r.text, /멈춤 1개: 17번\(측정 2026-10-31 09:00, 멈춤 2026-10-27 21:00부터·사흘 넘음, 상태 '보수중'\)/);
+  assert.match(r.text, /측정기 쪽 상태 글자로만 값이 낮은 사업장 1곳 — 멈춤 판단 안 함: 포스코 ㈜포스코 광양제철소 17번 '보수중'/);
   assert.match(r.text, /- 측정값 대신 상태 글자가 온 배출구: 가동중지 2 · 미수신 1 · 보수중 1 \(가동중지 = 사업장이 보낸 시설 멈춤 신고, 보수중·기기점검·미수신·측정자료확인중 = 측정기 쪽 상태\)\n  포스코 · ㈜포스코 광양제철소 · 미수신 1 · 보수중 1 · 가동중지 1/);
   assert.match(r.text, /관측이 아직 6번이 안 된 사업장 2곳/);
   assert.match(r.text, /A · .* · 사업장 가동 중단 신호 · 현대제철/);
@@ -1719,6 +2209,18 @@ test('kr_official stacks: plants with stopped stacks first, events, young sites 
   assert.match(a, /광양제철소 배출구 40번 질소산화물 측정값 70\.5이 배출허용기준 50을 넘음/);
 });
 
+test('radar_today A 머리 보도 대조 수(12-13): 단독 후보 심사 줄의 심사 대조 결과도 센다', async () => {
+  const env = PRIVATE().env;
+  const iso = (h) => new Date(Date.now() - h * 3600000).toISOString();
+  const post = (feed, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  await post('scoop-screen', { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: [
+    { id: 'clue:n1', kind: '단서', company: '기아', title: '기아 · 신규시설투자등', verdict: '미보도 후보', published: iso(3).slice(0, 10), firstSeen: iso(2) },
+    { id: 'clue:n2', kind: '단서', company: '포스코', title: '포스코 · 타인에대한담보제공결정', verdict: '미보도 후보', published: iso(3).slice(0, 10), firstSeen: iso(2) }] });
+  await post('radar-check', { schema: 'radar_check/v1', generatedAt: iso(1), items: [] });
+  const a = (await call('radar_today', {}, { path: `/mcp/${TOKEN}`, env })).text.split('[A · ')[1].split('[B · ')[0];
+  assert.match(a, /\(보도 대조 자동 [^)]*?: 미보도 후보 2 · 관련 보도 있음 0 · 미확인 0 · 대조 안 함 0/);
+});
+
 test('radar_today: scoop candidates count as new only when first screened inside the window', async () => {
   const env = PRIVATE().env;
   const now = Date.now();
@@ -1736,6 +2238,23 @@ test('radar_today: scoop candidates count as new only when first screened inside
   assert.doesNotMatch(a, /상변태 기반 판재 냉각/);
   const s = await call('scoop_screen', {}, { path: `/mcp/${TOKEN}`, env });
   assert.match(s.text, /상변태 기반 판재 냉각/);  // 후보 목록에는 남는다
+});
+
+test('radar_today(12-12): 즉시 알림 검토가 이미 기사 있어 뺀 단서는 자동 대조가 미보도 후보여도 진짜 미보도 후보 뒤로, 줄 끝에 나중 확인이라고 적는다', async () => {
+  const opts = PRIVATE();
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  const doc = { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: [
+    { id: 'clue:skip', kind: '단서', company: '한화솔루션', title: '한화솔루션 · 영업양수결정(자율공시)', verdict: '미보도 후보', published: day, firstSeen: iso(2) },
+    { id: 'clue:keep', kind: '단서', company: '한화솔루션', title: '한화솔루션 · 타인에대한담보제공결정', verdict: '미보도 후보', published: day, firstSeen: iso(3) }] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {});
+  const ymd = day.replace(/-/g, '');
+  await call('package_save', { name: `alert-${ymd}`, state: '미발제·확인 필요', title: '단독 후보 즉시 알림', body: '[단독 후보 알림 12:46] 1건\n제외 id: clue:skip\n보낸 id: x:1' }, opts);
+  const a = (await call('radar_today', {}, opts)).text.split('[A · ')[1].split('[B · ')[0];
+  assert.ok(a.indexOf('타인에대한담보제공결정') < a.indexOf('영업양수결정'), a);
+  assert.match(a, new RegExp(`id clue:skip 〔알림 검토 ${day.slice(5)}: 이미 기사 있어 안 보냄 — 자동 대조 '미보도 후보'보다 나중에 기사 확인, 미보도로 보지 않음〕`));
+  assert.doesNotMatch(a, /id clue:keep 〔알림 검토/);
 });
 
 test('단독 데스크: 자회사·지주가 같은 날 같은 내용으로 따로 낸 공시(11-27 OCI·OCI홀딩스 과산화수소 계약금액 변경)는 한 줄로 접는다', async () => {
@@ -1765,6 +2284,24 @@ test('단독 데스크: 자회사·지주가 같은 날 같은 내용으로 따�
   assert.equal(sameRecallKey({ id: 'x', fact: 'DART 공시' }), null);
 });
 
+test('kr_official workforce: 위 감지 줄에 이름이 나온 공사는 아래 공사 목록에서 빼고 뺀 수를 적는다(12-13 기아 3건 두 번)', async () => {
+  const env = PRIVATE().env;
+  const recent = new Date(Date.now() - 3600000).toISOString();
+  const doc = { schema: 'kr_workforce/v1', generatedAt: new Date().toISOString(), status: 'ok', month: '202610', scanStatus: 'complete',
+    checks: [{ source: '국민연금 사업장(출입처 검색)', status: 'ok', returned: 1 }], rules: [], sites: [],
+    projects: [
+      { id: 'p1', company: '기아', title: '기아) 덕평 출고센터 대수선 설비공사', sites: 1, month: '202610', tier: 'B', adptDt: '20260515', members: 0, baseline: false },
+      { id: 'p2', company: '포스코', title: '포스코(포항) 후판 평탄도계 기계공사', sites: 1, month: '202610', tier: 'B', members: 4, baseline: false }],
+    events: [{ id: 'wf:projs:기아:202610:1', kind: '새 공사 현장 묶음', tier: 'B', company: '기아', month: '202610', detectedAt: recent,
+      text: '기아 이름이 든 새 공사 1건(2026-10 자료): 「기아) 덕평 출고센터 대수선 설비공사」(첫 현장 적용 2026-05-15, 가입자 0명)' }] };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const r = await call('kr_official', { section: 'workforce' }, { path: `/mcp/${TOKEN}`, env });
+  assert.match(r.text, /새로 잡힌 2건\(위 감지 줄과 같은 1건은 뺌\) · 첫 조회 기준선 0건/);
+  assert.equal(r.text.split('「기아) 덕평 출고센터 대수선 설비공사」').length - 1, 1);   // 감지 줄에만
+  assert.match(r.text, /B · 포스코 · 「포스코\(포항\) 후판 평탄도계 기계공사」 · 현장 1곳/);
+});
+
 test('오늘의 레이더: 앞선 기사만 있어 미보도 후보로 올린 공식 문서는 그렇다고 적는다(12-06 기자 결정)', async () => {
   const env = PRIVATE().env;
   const now = Date.now();
@@ -1778,6 +2315,28 @@ test('오늘의 레이더: 앞선 기사만 있어 미보도 후보로 올린 �
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(screen) }), env, {})).status, 200);
   const r = (await call('radar_today', { company: 'OCI' }, { path: `/mcp/${TOKEN}`, env })).text;
   assert.match(r, /OCI홀딩스 · \[기재정정\]투자판단관련주요경영사항 \(단서\) — 보도 대조 '미보도 후보' · 앞선 기사만 있음\(가장 늦은 2026-03-18 — 문서 날짜 뒤 기사 못 찾음\)/);
+});
+
+// 12-12 운영: 알림 검토가 이미 기사 있다고 뺀 단서가 단독 데스크 1구역 맨 위에 '미보도 후보'로 떴다
+test('단독 데스크(12-12): 즉시 알림 검토가 이미 기사 있어 뺀 단서는 같은 유형의 진짜 미보도 후보 뒤로, 숨기지는 않는다', async () => {
+  const env = PRIVATE().env;
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  const cand = (id, title, h) => ({ id, kind: '단서', source: 'DART', company: '한화솔루션', title, verdict: '미보도 후보', published: day, firstSeen: iso(h),
+    url: `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=2026121200${h}000` });
+  const doc = { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: [
+    cand('clue:skip', '한화솔루션 · 영업양수결정(자율공시)', 2),
+    cand('clue:keep', '한화솔루션 · 타인에대한담보제공결정', 3)] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const ymd = day.replace(/-/g, '');
+  const before = (await call('scoop_desk', {}, opts)).text.split('[1. 새 후보')[1].split('[2. ')[0];
+  assert.ok(before.indexOf('영업양수결정') < before.indexOf('타인에대한담보제공결정'), before);   // 알림 검토 전: 최근 것이 위
+  await call('package_save', { name: `alert-${ymd}`, state: '미발제·확인 필요', title: '단독 후보 즉시 알림', body: '[단독 후보 알림 12:46] 1건\n제외 id: clue:skip\n보낸 id: x:1' }, opts);
+  const fresh = (await call('scoop_desk', {}, opts)).text.split('[1. 새 후보')[1].split('[2. ')[0];
+  assert.ok(fresh.indexOf('타인에대한담보제공결정') < fresh.indexOf('영업양수결정'), fresh);
+  assert.match(fresh, /id clue:skip[^\n]*〔알림 검토 \d\d-\d\d: 이미 기사 있어 안 보냄/);
 });
 
 test('단독 데스크: 같은 미국 리콜을 단독 후보 심사와 미국 리콜 감시가 따로 잡으면 미국 리콜 줄을 남긴다(11-29 GV80 26V766000)', async () => {
@@ -1819,6 +2378,10 @@ test('단독 데스크: 같은 미국 리콜을 단독 후보 심사와 미국 �
   assert.doesNotMatch(warned, /임원 명단·정기보고서류/);
   const { supplierBoxText } = await import('../cloudflare/common.mjs');
   assert.equal(supplierBoxText('SK On Co., Ltd. (Korea, Republic Of Tier of Supplier: Tier 1) / Bosch (Germany)'), 'SK On Co., Ltd. (Korea, Republic Of) / Bosch (Germany)');
+  // 12-12: 나라 칸이 빈 보고서는 다음 칸 머리가 괄호로 붙어 저장됐다 — 화면에서 뺀다(이름은 그대로)
+  assert.equal(supplierBoxText('Mercedes-Benz AG (Involved Components Component Name 1: STEERING COLUMN Compon)'), 'Mercedes-Benz AG');
+  assert.equal(supplierBoxText('Takata (no longer exists) (Part 573 Safety Recall Report 26V765)'), 'Takata (no longer exists)');
+  assert.equal(supplierBoxText('ZF Group (Korea, Republic Of)'), 'ZF Group (Korea, Republic Of)');
 });
 
 test('단독 데스크: 같은 ITC 판정을 EDIS 문서와 관보 고시가 따로 잡으면 관보 줄을 남기고, 인용은 결론 절까지(11-29 701-525 용접 강관)', async () => {
@@ -1878,6 +2441,29 @@ test('단독 데스크: 같은 ITC 판정을 EDIS 문서와 관보 고시가 따
   assert.match(frText.split('[C · ')[1], /F\.R\. Notice of Determinations[^\n]*관보 게재본 — 앞선 판정 공고\(11-23 접수, 문서 901574\)와 같은 판정/);
 });
 
+test('굴뚝 측정 칸마다 남은 수(12-13)', async () => {
+  // 12-13 운영: 멈춤·가동중지·빠짐·기준 초과·변화 칸이 limit 줄만 보이고 나머지는 말없이 빠졌다
+  const env = PRIVATE().env;
+  const recent = new Date(Date.now() - 3600000).toISOString();
+  const site = (i) => ({ id: `s${i}`, company: '현대제철', name: `공장${i}`, area: '충청남도', meaningful: 2, stopped: ['1'], missingRuns: 1, workMissing: 0,
+    lastSeen: '2026-12-12T06:20:00+09:00',
+    stacks: { 1: { lastDt: '2026-12-12 09:00', obs: Array(9).fill(['x', 0]) }, 2: { obs: [], status: ['가동중지', '2026-12-12 08:00'] } },
+    exceedLog: [{ stack: '1', pollutant: 'nox', value: 61, limit: 50, at: `2026-12-12 0${i}:00` }] });
+  const doc = { schema: 'kr_stacks/v1', generatedAt: '2026-12-12T09:20:00+09:00', status: 'complete', baselineSince: '2026-12-01T12:20:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 3, terms: '24/24' }], rules: [],
+    sites: [1, 2, 3].map(site),
+    events: [1, 2, 3].map((i) => ({ id: `stk:down:s${i}`, kind: '사업장 가동 중단 신호', tier: 'B', company: '현대제철', site: `공장${i}`, detectedAt: recent, text: `공장${i} 멈춤` })) };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const r = await call('kr_official', { section: 'stacks', limit: 2 }, opts);
+  assert.equal((r.text.match(/  … 남은 1곳\(company 낱말로 좁히기\)/g) ?? []).length, 3);   // 멈춤·가동중지·빠짐
+  assert.equal((r.text.match(/  … 남은 1건\(company 낱말로 좁히기\)/g) ?? []).length, 1);   // 기준 초과
+  assert.match(r.text, /  … 남은 1건\(company 낱말·days로 좁히기\)/);
+  const all = await call('kr_official', { section: 'stacks', limit: 3 }, opts);
+  assert.doesNotMatch(all.text, /… 남은 \d+(곳|건)\(company/);
+});
+
 test('단독 데스크: 같은 무역위 사건(같은 품목)의 무역위 보도자료가 이미 보도면 산업부 보도자료·회의 안내 줄도 이미 보도로 걷는다(11-29 PVC·석도강판)', async () => {
   const env = PRIVATE().env;
   const now = Date.now();
@@ -1900,6 +2486,26 @@ test('단독 데스크: 같은 무역위 사건(같은 품목)의 무역위 보�
   const { sameKtcKey } = await import('../cloudflare/desk.mjs');
   assert.equal(sameKtcKey({ id: 'motir:1', fact: `산업통상부 보도자료: ${title} (엠바고: 27조간)` }), 'ktc|석도강판|폴리염화비닐');
   assert.equal(sameKtcKey({ id: 'motir:2', fact: '산업통상부 보도자료: 무역위, 중국산 석도강판 덤핑조사 최종판정' }), 'ktc|석도강판');   // 품목 묶음이 다르면 다른 사건
+});
+
+test('kr_official stacks: 저장 이벤트가 상한 300건에 닿아 조회 기간 앞쪽이 잘렸으면 감지된 변화 머리에 적는다(12-13 최근 14일 300건)', async () => {
+  const env = PRIVATE().env;
+  const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
+  const ev = (n, h) => ({ id: `stk:x:${n}`, kind: '배출구 멈춤 신호', tier: 'C', company: '포스코', site: '㈜포스코 광양제철소', detectedAt: at(h), text: `배출구 ${n}번 멈춤` });
+  const base = { schema: 'kr_stacks/v1', generatedAt: new Date().toISOString(), status: 'complete', baselineSince: '2026-10-30T12:20:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 1, terms: '30/30' }], rules: [],
+    sites: [{ id: 'b', company: '포스코', name: '㈜포스코 광양제철소', area: '전라남도', meaningful: 0, stopped: [], stacks: {} }] };
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const post = (doc) => worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  // 300건이 모두 최근 50시간 안 — 14일 조회의 앞쪽은 저장에서 잘렸다
+  assert.equal((await post({ ...base, events: Array.from({ length: 300 }, (_, i) => ev(i, 1 + i / 6)) })).status, 200);
+  const r = await call('kr_official', { section: 'stacks', limit: 1 }, opts);
+  assert.match(r.text, /- 감지된 변화 · 최근 14일 300건\(빠졌다 다시 나타난 것 0건은 아래에 사업장·날짜별로 접음\) · 저장 상한 300건에 닿아 \d\d-\d\d \d\d:\d\d 앞 변화는 잘림\(미확인\)/);
+  // 상한 아래이거나 days가 저장 범위 안이면 적지 않는다
+  const short = await call('kr_official', { section: 'stacks', limit: 1, days: 1 }, opts);
+  assert.doesNotMatch(short.text, /저장 상한/);
+  assert.equal((await post({ ...base, events: [ev(1, 2), ev(2, 3)] })).status, 200);
+  assert.doesNotMatch((await call('kr_official', { section: 'stacks', limit: 1 }, opts)).text, /저장 상한/);
 });
 
 test('scoop candidates: business-report number clues (DART_METRIC) are leads, not the filing type on top of the desk', async () => {
@@ -1943,6 +2549,21 @@ test('scoop candidates: business-report number clues (DART_METRIC) are leads, no
   assert.match(desk.text, /취재 단서\(단독 추천 안 함\) 1/);
   const weak = await call('scoop_desk', { include_weak: true }, opts);
   assert.match(weak.text, /해외판매/);    // 걷어낸 쪽에 그대로 남는다
+});
+
+test('partner_filings EIA 헝가리: 문서에 결정문·절차 종료 결정이 붙은 공고는 문서로 본 진행을 적는다', async () => {
+  const { euSiteSection } = await import('../cloudflare/overseas.mjs');
+  const base = { country: '헝가리', company: '한국타이어', tier: 'A', kindKo: '환경 허가 절차 시작(대기 배출·통합 환경 허가 등)', title: 'Hankook Tire Magyarország Kft. Rácalmás, Hankook tér 1.' };
+  const u = (m, f) => `https://kormanyhivatalok.hu/system/files/dokumentum/fejer/${m}/${f}`;
+  const doc = { generatedAt: '2026-12-12T20:35:00+09:00', checks: [], events: [], notices: [
+    { ...base, id: 'huk:137416', posted: '2025-10-15', docs: [{ label: 'tájékoztatás', size: '1.13 MB', url: u('2025-10', 'fe_ktf_10640_2_2025_honlap_taj_alairt.pdf') }, { label: 'végzés', size: '1.07 MB', url: u('2025-10', 'fe_ktf_10640_9_2025_eljaras-megszuntetese_alairt.pdf') }] },
+    { ...base, id: 'huk:192644', posted: '2026-08-28', docs: [{ label: 'tájékoztatás', size: '1.12 MB', url: u('2026-08', 'fe_ktf_9879_2_2026_honlap_taj_alairt.pdf') }, { label: 'határozat', size: '696 KB', url: u('2026-09', 'fe_ktf_9879_8_2026_hatarozat_alairt.pdf') }, { label: 'határozat melléklete', size: '16.18 KB', url: u('2026-09', 'fe_ktf_9879_8_2026_hatarertek_melleklet.pdf') }] },
+    { ...base, id: 'huk:207590', posted: '2026-11-17', docs: [{ label: 'Tájékoztatás', size: '1.12 MB', url: u('2026-11', 'fe_ktf_12115_2_2026_honlap_taj_alairt.pdf') }] }] };
+  const p = euSiteSection(doc, '', 20).join('\n');
+  assert.match(p, /문서: [^\n]*eljaras-megszuntetese_alairt\.pdf · 문서로 본 진행: 절차 종료 결정\(eljárás megszüntetése, 2025-10 게시\) — 취하·각하 사유는 원문 확인/);
+  assert.match(p, /문서: [^\n]*hatarertek_melleklet\.pdf · 문서로 본 진행: 결정문\(határozat\) 게시\(2026-09\) — 허가·조건은 원문 확인/);
+  assert.match(p, /문서: [^\n]*fe_ktf_12115_2_2026_honlap_taj_alairt\.pdf\n|문서: [^\n]*fe_ktf_12115_2_2026_honlap_taj_alairt\.pdf$/);
+  assert.doesNotMatch(p, /12115_2_2026_honlap_taj_alairt\.pdf · 문서로 본 진행/);
 });
 
 test('scoop candidates: a correction filing shows what changed before the same-counterparty comparison', async () => {
@@ -1996,6 +2617,24 @@ test('scoop candidates: a correction filing shows what changed before the same-c
   assert.match(r4.text, /정정 내용 보도 대조: 관련 보도 있음 — 2026-10-29 「두산에너빌리티, 영광 야월 해상풍력 계약기간 7개월 연장」\(같은 내용인지 열어 볼 것\)/);
 });
 
+test('kr_signals section=province: only the province rule and the shared rule, not all 14 collector rules (12-13)', async () => {
+  const opts = PRIVATE();
+  const rules = ['공정위 의결서는 의결일과 파일 등록이 다르다.', "'발주처'는 출입처가 입찰을 낸 쪽이다.", '한전 공고의 추정가격은 발주 예정 금액이다.',
+    '시·도 보도자료(울산·충남·전남광주)는 지자체 발표다.', '나라장터 낙찰은 계약 체결이 아니다. 한전 자체 조달은 이 목록에 없다.', '국민연금 의결권 행사내역은 공개 기록이다.',
+    '원자재 가격은 KOMIS 게시값이다.', '조회 실패는 0건이 아니라 미확인.'];
+  const res = await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: new Date(NOW.getTime() - 3600000).toISOString(), checks: [], ftc: [], kepco: [], prices: [], rules,
+      province: [{ id: 'province:1', title: '현대차 미래 이동수단 전환 지원', date: '2026-10-28', region: '울산광역시', companies: ['현대차'], url: 'https://www.ulsan.go.kr/x' }] }) }), opts.env, {});
+  assert.equal(res.status, 200);
+  const pv = (await call('kr_signals', { section: 'province' }, opts)).text;
+  assert.deepEqual(pv.split('\n').filter((l) => l.startsWith('규칙: ')), ['규칙: 시·도 보도자료(울산·충남·전남광주)는 지자체 발표다.', '규칙: 조회 실패는 0건이 아니라 미확인.']);
+  assert.match(pv, /\n다음: 원문에서 대상·금액·일정 확인 → news_check/);
+  assert.doesNotMatch(pv, /다음: 공정위는/);   // 시·도 구역 끝에 공정위·가격 안내가 붙지 않는다
+  assert.match((await call('kr_signals', { section: 'kepco' }, opts)).text, /규칙: 한전 공고의 추정가격[^\n]*\n규칙: 조회 실패는/);   // 나라장터 규칙 속 '한전'은 한전 구역이 아니다
+  const all = (await call('kr_signals', {}, opts)).text;
+  assert.equal(all.split('\n').filter((l) => l.startsWith('규칙: ') && rules.some((r) => l === `규칙: ${r}`)).length, 8);   // 구역을 안 고르면 전부
+});
+
 test('converging signals: same beat company and same city from two or more watches, place from the text, C and other tools ignored', () => {
   const t = (h) => new Date(Date.parse('2026-10-30T03:00:00Z') - h * 3600000).toISOString();
   const items = [
@@ -2019,6 +2658,24 @@ test('converging signals: same beat company and same city from two or more watch
     { id: 'd3', tier: 'B', tool: 'kr_official', watch: '지자체 고시·공고', company: '두산에너빌리티', date: '2026-10-29', fact: '창원시 공고 「두산에너빌리티(주) 공장 증설」' }];
   const dg = convergence(dsn, { cut: Date.parse('2026-10-29T15:00:00Z') });
   assert.deepEqual(dg.map((x) => [x.place, x.items.map((y) => y.id).sort()]), [['창원', ['d1', 'd3']]]);   // 화성 허가는 창원 묶음에 없음(화성은 감시 한 곳뿐)
+});
+
+test('kr insolvency: the same verification sentence is written once under the list, not under every notice (12-13)', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const ev = (id, company) => ({ id, source: '대법원 회생·파산 공고', kind: '회생 개시', stage: 'start', title: '회생절차 개시결정 공고', company,
+    court: '서울회생법원', caseNo: '2026회합 1', posted: '2026-10-25', tier: 'B', match: 'core', watch: null,
+    industry: { match: 'core', label: '자동차 부품', code: '30399', product: '사출', employees: 60, address: '경기도 화성시', factories: 1 },
+    url: 'https://ecfs.scourt.go.kr/sgvo/websquare/websquare.html?x', listUrl: 'https://www.scourt.go.kr/portal/notice/insolvency/insolvency.jsp',
+    firstSeen: '2026-10-25T17:20:00+09:00', baseline: false, isNew: true });
+  const doc = { schema: 'kr_insolvency/v1', generatedAt: '2026-10-25T17:20:00+09:00', status: 'complete', watchlistSize: 0, rules: [],
+    checks: [{ source: '서울회생법원 법인회생', status: 'ok', returned: 3 }], events: [ev('ins:a', '주식회사 가나'), ev('ins:b', '주식회사 다라'), ev('ins:c', '주식회사 마바')] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-insolvency', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('kr_official', { section: 'insolvency' }, opts)).text;
+  assert.equal(t.match(/법원 공고\(절차 단계\)/g)?.length, 1);
+  assert.match(t, /주식회사 마바[\s\S]*검증 상태\(모든 공고 공통\): 법원 공고\(절차 단계\)/);
+  const one = (await call('kr_official', { section: 'insolvency', limit: 1 }, opts)).text;
+  assert.match(one, /… 남은 2건\n   검증 상태\(모든 공고 공통\)/);
 });
 
 test('converging signals: background (workforce project, recent permit, stopped stack) joins a fresh item but never forms a group alone', () => {
@@ -2082,6 +2739,25 @@ test('converging signals: background (workforce project, recent permit, stopped 
   assert.ok(convergence([{ ...suit, fact: `${suit.fact} · 현대제철 창원공장 과태료` }, stackCw], { cut: Date.parse('2026-10-29T03:00:00Z') }).some((x) => x.place === '창원'));   // 공장 이름이 함께 있으면 묶는다
 });
 
+test('캐나다 판정 이유서: 덤핑 표와 덤핑·보조금 표에 같은 마진으로 두 번 나온 수출자는 한 번만(12-13 철강 밴드 Sam Hwan)', async () => {
+  const at = new Date(NOW.getTime() - 3600000).toISOString();
+  const day = (n) => new Date(NOW.getTime() + n * 86400000).toISOString().slice(0, 10);
+  const fd = 'https://www.cbsa-asfc.gc.ca/sima-lmsi/i-e/ss2025/ss2025-fd-eng.html';
+  const cbsa = { checkedAt: at, baselineAt: at, lists: { 'i-e': { status: 'ok', kind: '조사', cases: {} } }, measures: {}, sor: {
+    [fd]: { v: 1, readAt: at, date: day(-300), title: 'Statement of reasons—Final decisions', case: 'Steel Strapping: Dumping (China, South Korea, Türkiye and Vietnam) and subsidy (China)',
+      rows: [{ exporter: 'Sam Hwan Steel Co., Ltd.', vals: { '덤핑 마진': '0%' }, table: 'Table 1: Margins of dumping' },
+        { exporter: 'Sam Hwan Steel Co., Ltd.', vals: { '덤핑 마진': '0%', 보조금: 'N/A' }, table: 'Table 5: Summary' },
+        { exporter: 'Other Steel Co., Ltd.', vals: { '덤핑 마진': '3.1%' }, table: 'Table 1' },
+        { exporter: 'Other Steel Co., Ltd.', vals: { '덤핑 마진': '4.2%' }, table: 'Table 5' },      // 마진이 다르면 합치지 않는다
+        { exporter: 'All other exporters', vals: { '덤핑 마진': '25.1%', 보조금: 'N/A' }, table: 'Table 5' }] } } };
+  const o = PRIVATE();
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [], events: [], cbsa }) }), o.env, {})).status, 200);
+  const sec = (await call('trade_remedies', { section: 'cbsa' }, o)).text;
+  assert.match(sec, /\n   한국 수출자: Sam Hwan Steel Co\., Ltd\. 덤핑 마진 0%·보조금 N\/A · Other Steel Co\., Ltd\. 덤핑 마진 3\.1% · Other Steel Co\., Ltd\. 덤핑 마진 4\.2% · All other exporters 덤핑 마진 25\.1%·보조금 N\/A — /);
+  assert.equal((sec.match(/Sam Hwan/g) ?? []).length, 1);
+});
+
 test('굴뚝 즉시 알림 대상(11-04·11-08 기자 결정): 다른 감시가 같은 공장 이름을 가리키거나 배출구 절반 넘게 사흘 넘게 가동중지일 때만 표시', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -2117,6 +2793,21 @@ test('굴뚝 즉시 알림 대상(11-04·11-08 기자 결정): 다른 감시가 
     const r2 = (await call('radar_today', args, opts)).text;
     assert.doesNotMatch(r2.split('\n').find((l) => l.includes('id stk:down:현대제철:현대제철(주)순천공장:d') && l.includes('자세히:')), /즉시 알림 대상/);
   }
+});
+
+test('영국 고시: 세율 없는 권고 거부 고시는 물음표 대신 결정만(12-13 후판 잠정 조치 거부 2026/17)', async () => {
+  const { ukNoticeSection } = await import('../cloudflare/overseas.mjs');
+  const ukDoc = (notices) => ({ generatedAt: '2026-12-13T01:40:00+09:00', checks: [{ source: 'gov.uk 무역구제 고시 모음', status: 'ok', returned: 62, korea: 3 }], notices });
+  const text = ukNoticeSection(ukDoc([
+    { tier: 'A', baseline: true, published: '2026-06-09', kind: 'TRA 권고 거부', number: '2026/17', title: 'rejection of the TRA’s recommendation to apply a provisional anti-dumping measure on hot-rolled steel plate originating from South Korea',
+      verdict: '권고 거부·다르게 결정', decision: ['The Secretary of State has decided to reject the TRA ’s recommendation to apply a provisional anti-dumping measure.'], url: 'https://www.gov.uk/x/2026-17' },
+    { tier: 'A', baseline: true, published: '2026-11-18', kind: '확정 조치', number: '2026/32', title: 'definitive anti-dumping measure on hot-rolled steel plate originating from South Korea',
+      recRange: [5.98, 25.71], finalRange: [7.04, 23.07], verdict: '권고 거부·다르게 결정', url: 'https://www.gov.uk/x/2026-32' },
+    { tier: 'A', published: '2026-12-01', kind: '확정 조치', number: '2026/40', title: 'definitive measure', finalRange: [3.1, 3.1], url: 'https://www.gov.uk/x/2026-40' }])).join('\n');
+  assert.doesNotMatch(text, /\?/);
+  assert.match(text, /고시 2026\/17 · [^\n]*\n   국무장관 결정: 권고 거부·다르게 결정 — 이 고시 본문에 권고·확정 세율 숫자 없음\(아래 대목\)\n   결정 대목: "The Secretary of State has decided to reject/);
+  assert.match(text, /\n   TRA 권고 5\.98~25\.71% → 국무장관 확정 7\.04~23\.07%\(권고 거부·다르게 결정\)\n/);            // 숫자가 있으면 그대로
+  assert.equal((text.match(/\n   TRA 권고 /g) ?? []).length, 1);                                                     // 권고도 결정도 없는 고시(2026/40)는 전처럼 줄 없음
 });
 
 test('정기보수 메모(11-08): 기자가 굴뚝 항목을 정기보수 사유로 판정하면 그 사업장 멈춤·빠짐 신호를 30일(또는 적힌 날까지) 접는다', async () => {
@@ -2202,6 +2893,19 @@ test('정기보수 메모(11-08): 기자가 굴뚝 항목을 정기보수 사유
   assert.match(st, /- 정기보수 메모\(기자 판정 — 이 기간 멈춤·빠짐 신호는 레이더에서 접음\) 1곳: 현대제철\(주\)순천공장 \d\d-\d\d '회사 확인\(기자\): 순천공장 정기 보수를 순차 진행 중' → \d\d-\d\d까지/);
 });
 
+test('kr_stats section=customs: KAIDA·Census·export-price rules stay in their own sections (12-13)', async () => {
+  const opts = PRIVATE();
+  const rules = ['같은 품목·같은 지수 기준·같은 단위 안에서만 비교한다.', '수출입물가는 원화 기준(환율 효과 포함)이다.', 'KAIDA는 수입 승용차 신규등록(회원사 기준)이다.',
+    '미국 수입(Census)은 한국산 일반수입액이다.', '조회 실패·미설정은 0건이 아니라 미확인.'];
+  const doc = { schema: 'kr_stats/v1', generatedAt: new Date(NOW.getTime() - 3600000).toISOString(), status: 'complete', checks: [], series: [], kaida: {}, events: [], rules, confirmedScoops: 0 };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const ruleLines = async (args) => (await call('kr_stats', args, opts)).text.split('\n').filter((l) => l.startsWith('규칙: '));
+  assert.deepEqual(await ruleLines({ section: 'customs' }), ['규칙: 같은 품목·같은 지수 기준·같은 단위 안에서만 비교한다.', '규칙: 조회 실패·미설정은 0건이 아니라 미확인.']);
+  assert.ok((await ruleLines({ section: 'kaida' })).includes('규칙: KAIDA는 수입 승용차 신규등록(회원사 기준)이다.'));
+  assert.ok(!(await ruleLines({ section: 'kaida' })).some((l) => /Census|수출입물가/.test(l)));
+  assert.equal((await ruleLines({})).length, 5);   // 구역을 안 고르면 전부
+});
+
 test('굴뚝 화면: 원천이 끊긴 실행이면 \'지금 멈춤\' 머리에 마지막 측정 실행 기준이라고 적는다(11-29 CleanSYS 0줄)', async () => {
   const opts = PRIVATE();
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
@@ -2216,6 +2920,13 @@ test('굴뚝 화면: 원천이 끊긴 실행이면 \'지금 멈춤\' 머리에 �
     checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 9 }], sites: [{ ...site, lastSeen: at(1) }], events: [] });
   const ok = (await call('kr_official', { section: 'stacks' }, opts)).text;
   assert.match(ok, /- 지금 멈춤으로 판단한 배출구가 있는 사업장 1곳\(관측 6번 전 사업장은 판단 안 함\)\n/);
+});
+
+test('정책브리핑 머리말(12-13): 수집기가 읽은 부처를 적는다 — 재정경제부·보건복지부를 더한 뒤에도 다섯 부처만 적히던 것', async () => {
+  const { briefingMinistries } = await import('../cloudflare/overseas.mjs');
+  assert.equal(briefingMinistries({ briefingRead: ['고용노동부', '관세청', '국토교통부', '기후에너지환경부', '보건복지부', '재정경제부', '조달청'] }), '기후부·국토부·관세청·조달청·노동부·재경부·복지부');
+  assert.equal(briefingMinistries({ briefingRead: ['국토교통부', '산업통상부'] }), '국토부·산업통상부');   // 읽은 부처만, 모르는 이름은 그대로 끝에
+  assert.equal(briefingMinistries({}), '기후부·국토부·관세청·조달청·노동부·재경부·복지부');   // 예전 결과(읽은 부처 기록 없음)는 설정 일곱 부처
 });
 
 test('정기보수 메모로 접은 사업장의 멈춤·빠짐 줄은 한 줄로 묶는다(11-23 현대제철 순천 C 석 줄)', async () => {
@@ -2242,6 +2953,24 @@ test('정기보수 메모로 접은 사업장의 멈춤·빠짐 줄은 한 줄�
   // 메모로 접힌 줄이 하나뿐이면 묶지 않는다(앞 테스트의 '사업장 가동 중단 신호 · ⓘ 기자 판정' 꼴 그대로)
 });
 
+test('노동위 앞으로 열릴 회의(12-13): limit에서 잘리면 남은 수 — 머리는 3건인데 2줄만 보이고 말이 없던 것', async () => {
+  const opts = PRIVATE();
+  const day = (d) => new Date(NOW.getTime() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const seen = new Date(NOW.getTime() - 86400000).toISOString();
+  const n = (no, company, d) => ({ id: `labor:07:${no}:${day(d)}`, company, commission: '경남', commissionName: '경남지방노동위원회', meeting: '심판회의', day: day(d), time: '14:00',
+    caseNo: no, caseName: `${company} 부당해고 구제신청`, tier: 'B', url: `https://www.nlrc.go.kr/nlrc/gyeongnam/meetingSche/detail.do?mtgId=${no}`, firstSeen: seen });
+  const notices = [n('2026부해901', '한국GM', 1), n('2026부해902', 'LG화학', 4), n('2026부해903', '두산에너빌리티', 2)];
+  const doc = { schema: 'kr_labor/v1', generatedAt: seen, status: 'complete', checks: [{ source: '경남지방노동위원회', status: 'ok', returned: 3 }], counts: {}, seen: {}, notices, events: [], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-labor', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const k = (await call('kr_official', { section: 'labor', limit: 2 }, opts)).text;
+  const ahead = k.split('- 앞으로 열릴 출입처 회의')[1].split('- 출입처 사건')[0];
+  assert.match(ahead, /^\(오늘 포함, 달력·첫 화면\) 3건/);
+  assert.match(ahead, new RegExp(`  ${day(1)} 14:00 · B · 한국GM[^\\n]*\\n  ${day(2)} 14:00 · B · 두산에너빌리티[^\\n]*\\n  … 남은 1건\\(company 낱말로 좁히기\\)\\n$`));
+  assert.doesNotMatch(ahead, /LG화학/);
+  const all = (await call('kr_official', { section: 'labor', limit: 3 }, opts)).text.split('- 출입처 사건')[0];
+  assert.doesNotMatch(all, /남은/);   // 다 보이면 남은 줄 없음
+});
+
 test('같은 사업장 배출구 목록 빠짐(C)은 한 줄로 묶는다(11-23 S-OIL 온산 4·51·6·69번 넉 줄)', async () => {
   const opts = PRIVATE();
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
@@ -2256,6 +2985,16 @@ test('같은 사업장 배출구 목록 빠짐(C)은 한 줄로 묶는다(11-23 
   assert.match(c, /id stkgone:stk:gone:S-OIL:S-OIL\(주\)온산공장:6:/);
   assert.equal((c.match(/S-OIL㈜ 온산공장 배출구 51번이/g) ?? []).length, 0);   // 묶은 줄은 따로 안 나온다
   assert.match(c, /배출구 7번이 굴뚝 자동측정 목록에서 2번 연속 빠짐[^\n]*\n   자세히: kr_official · id stk:gone:GS칼텍스:/);   // 한 줄뿐인 사업장은 그대로
+});
+
+test('공장 부지 건축허가(12-13): 대수선·용도변경 연면적도 기존 건물 전체라고 적는다(LG화학 청주 대수선 484,055㎡)', async () => {
+  const { buildingAreaNote, buildingLine } = await import('../cloudflare/overseas.mjs');
+  assert.equal(buildingAreaNote('증축'), '(건물 전체일 수 있음, 증축분 아님)');
+  assert.equal(buildingAreaNote('대수선'), '(기존 건물 전체 — 대수선 규모 아님)');
+  assert.equal(buildingAreaNote('용도변경'), '(기존 건물 전체 — 용도변경 규모 아님)');
+  assert.equal(buildingAreaNote('신축'), '');
+  const x = { company: 'LG화학', plot: '충청북도 청주시 흥덕구 옥산면 남촌리 1114-1번지', archGbCdNm: '대수선', mainPurpsCdNm: '공장', totArea: 484055, permitted: '2026-10-20', kind: '허가' };
+  assert.match(JSON.stringify(buildingLine(x)), /연면적 484,055㎡\(기존 건물 전체 — 대수선 규모 아님\)/);
 });
 
 test('같은 사업장 참고(C) 굴뚝 멈춤·가동중지 전환·해제 줄이 셋 이상이면 한 줄로 묶는다(11-23 동국씨엠 부산 59번 C 다섯 줄)', async () => {
@@ -2288,6 +3027,18 @@ test('같은 사업장 참고(C) 굴뚝 멈춤·가동중지 전환·해제 줄�
   assert.match(c, /오씨아이 주식회사 군산공장: 멈췄던 배출구/);
 });
 
+test('앞으로 14일 해외 무역구제 시한(12-13): 출입처 이름이 없으면 나라를 두 번 적지 않는다 — 이름이 있으면 나라·기관 그대로', () => {
+  const now = Date.parse('2026-12-12T16:16:00Z');
+  const ahead = [
+    { date: '2026-12-22', approx: true, country: '대만', agency: '재정부·경제부', src: 'tw', beat: true, who: [], whoNote: '', what: '반덤핑 관세 부과(또는 부과 안 함) 고시 예상 창', title: '冷軋扁軋非方向性電磁鋼品(전기강판 · 냉연) — 한국산 반덤핑', url: 'https://web.customs.gov.tw/x' },
+    { date: '2026-12-14', country: '캐나다', agency: 'CBSA', src: 'ca', beat: true, who: ['세아제강'], whoNote: '시행 중 조치 한국 수출자 표', what: '행정재심 결론 예정', title: 'Carbon and alloy steel line pipe 2', url: 'https://www.cbsa-asfc.gc.ca/x' },
+  ];
+  const t = calendarLines(calendarRows(null, null, now, '', null, null, ahead)).join('\n');
+  assert.match(t, /- 12-22\(화\) · 해외 무역구제 시한 · 대만 · 재정부·경제부 · 반덤핑 관세 부과/);
+  assert.doesNotMatch(t, /· 대만 · 대만 /);
+  assert.match(t, /- 12-14\(월\) · 해외 무역구제 시한 · 세아제강 · 캐나다 CBSA · 행정재심 결론 예정/);
+});
+
 test('같은 사업장 참고(C) 배출허용기준 초과 줄이 셋 이상이면 배출구·물질별 횟수·최대값으로 한 줄(11-23 세아창원특수강 193번 NOx)', async () => {
   const opts = PRIVATE();
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
@@ -2307,6 +3058,27 @@ test('같은 사업장 참고(C) 배출허용기준 초과 줄이 셋 이상이�
   assert.match(c, /포항제철소 배출구 228번 질소산화물 측정값 154\.71/);   // 한 줄뿐인 사업장은 그대로
 });
 
+test('해외 발주처 낙찰(12-13): 공동 낙찰은 출입처를 모두 적고 둘째 출입처 이름으로도 찾는다(LS전선·대한전선 Energinet 400kV)', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'overseas_awards/v1', generatedAt: '2026-12-12T10:46:00+09:00', status: 'complete', coverage: 'EU TED',
+    checks: [{ source: 'EU TED', query: '한국 국적 낙찰자', status: 'ok', returned: 5, matched: 2 }], rules: [],
+    items: [
+      { id: 'ted:577231-2026', source: 'EU TED', published: '2026-11-20', kind: '낙찰', buyer: 'Energinet Eltransmission A/S', buyerCountry: 'DNK',
+        winners: ['LS Cable & System Ltd / Taihan Cable & Solution Co., Ltd.'], winnerCountry: ['KOR'], winnerIds: [], company: 'LS전선', companies: ['LS전선', '대한전선'],
+        title: 'Lot 1 - NEA - Procurement of 400 kV cable systems', value: 128605731, currency: 'EUR', concluded: '2026-08-04', url: 'https://ted.europa.eu/en/notice/-/detail/577231-2026', tier: 'A' },
+      { id: 'ted:655836-2026', source: 'EU TED', published: '2026-11-19', kind: '낙찰', buyer: 'Energinet Eltransmission A/S', buyerCountry: 'DNK',
+        winners: ['LS Cable & System Ltd'], winnerCountry: ['KOR'], winnerIds: [], company: 'LS전선', companies: ['LS전선'],
+        title: '220 kV Submarine cable systems', value: 20578268, currency: 'EUR', concluded: '2026-09-21', url: 'https://ted.europa.eu/en/notice/-/detail/655836-2026', tier: 'A' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/overseas-awards', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const all = (await call('partner_filings', {}, opts)).text;
+  assert.match(all, /2026-11-20 · EU TED 낙찰 · LS전선·대한전선 · 발주 Energinet/);
+  assert.match(all, /2026-11-19 · EU TED 낙찰 · LS전선 · 발주 Energinet/);   // 혼자 낙찰은 그대로
+  const taihan = (await call('partner_filings', { company: '대한전선' }, opts)).text;
+  assert.match(taihan, /출입처 1건/);
+  assert.match(taihan, /LS전선·대한전선 · 발주 Energinet[^\n]*\n   잡힌 사실: 낙찰자 LS Cable & System Ltd \/ Taihan Cable/);
+  assert.doesNotMatch(taihan, /220 kV Submarine/);
+});
+
 test('굴뚝 줄 ↔ 기자 기사(11-23): 같은 출입처·같은 시·군 설비 공사 기사를 줄 끝에 적는다 — KG스틸 당진 PLTCM 합리화 준공', async () => {
   const { stackOwnArticleNotes } = await import('../cloudflare/digest.mjs');
   const nowMs = Date.parse('2026-11-23T07:30:00+09:00');
@@ -2324,6 +3096,14 @@ test('굴뚝 줄 ↔ 기자 기사(11-23): 같은 출입처·같은 시·군 설
   assert.doesNotMatch(tiers.C[0].fact, /기자 기사/);   // 굴뚝 줄만
   assert.equal(stackOwnArticleNotes(tiers, mine, nowMs), 0);   // 두 번 붙이지 않는다
   assert.equal(stackOwnArticleNotes(tiers, null, nowMs), 0);
+});
+
+test('주생산품 목록: 빈 자리 표시 \'-\' 칸은 빼기(12-13 회생 공고 삼성테크 \'-, 다이아후렘\')', async () => {
+  const { uniqueList } = await import('../cloudflare/common.mjs');
+  assert.equal(uniqueList('-, 다이아후렘, 감압밸브.유량계'), '다이아후렘, 감압밸브.유량계');
+  assert.equal(uniqueList('-'), '');
+  assert.equal(uniqueList('자동차 부품, 자동차부품 등, -'), '자동차 부품');
+  assert.equal(uniqueList('U-볼트, 2-에틸헥산올'), 'U-볼트, 2-에틸헥산올');   // 낱말 속 줄표는 그대로
 });
 
 test('되풀이 초과: 같은 배출구·같은 물질이 최근 7일 따로 시작한 초과 4번 이상이면 B 한 줄(11-23 두산에너빌리티 30번 NOx 5번)', async () => {
@@ -2353,6 +3133,25 @@ test('되풀이 초과: 같은 배출구·같은 물질이 최근 7일 따로 �
   assert.deepEqual(items.items.find((y) => /^stkrep:/.test(y.id)).check.terms.slice(-2), ['배출허용기준', '초과']);   // 보도 대조 낱말
 });
 
+test('보고서 전체 새 낱말: 같은 사실을 보고서 여러 대목에서 되풀이한 줄은 kr_signals report에 한 번만(12-13 HL만도 3줄)', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const lines = ['〔청산〕 (2) 합병.분할.자산양수도.청산 등에 관한 사항HL Klemove India Private Limited는 2026년 8월 24일 약 30%의 지분을 GABRIEL INDIA LIMITED에 매각하였습니다.',
+    '〔매각〕 (*1) 이하 약칭 사용(*2) 2026년 8월 24일 30%의 지분을 GABRIEL INDIA LIMITED에 매각하였습니다.',
+    '〔매각〕 (2) 합병, 분할, 자산양수도, 영업양수도HL Klemove India Private Limited는 2026년 8월 24일 약 30%의 지분을 GABRIEL INDIA LIMITED에 매각하였습니다.',
+    '〔과징금〕 당분기 중 공정거래위원회로부터 과징금 처분을 받았습니다.'];
+  const doc = { schema: 'kr_report_notes/v1', generatedAt: now, status: 'complete', period: { year: 2026, report: '11014', label: '2026년 3분기(9-30 기준)' },
+    checks: [{ source: 'HL만도', status: 'ok', returned: 1 }], companies: {}, summary: { companies: 39, read: 1 },
+    events: [{ id: 'rptword:20261116000213', kind: '보고서 전체 새 낱말', company: 'HL만도', tier: 'B', url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000213',
+      detectedAt: now, filed: '20261116', period: '2026년 3분기(9-30 기준)', lines, text: 'HL만도 보고서 전체 새 줄' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-report-notes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const k = (await call('kr_signals', { section: 'report' }, opts)).text;
+  assert.equal((k.match(/GABRIEL INDIA LIMITED에 매각/g) ?? []).length, 1);
+  assert.match(k, /새 줄: 〔청산〕 \(2\) 합병[^\n]*매각하였습니다\. \(같은 사실을 보고서 다른 대목에서 2번 더 적음\)/);
+  assert.match(k, /새 줄: 〔과징금〕 당분기 중 공정거래위원회로부터 과징금 처분을 받았습니다\.\n/);   // 다른 사실은 그대로
+  assert.doesNotMatch(k, /나머지는 company=HL만도로/);   // 묶은 뒤 2줄이라 더 볼 것 없음
+});
+
 test('scoop_desk 글자 예산: 뒤 구역(5. 이미 처리한 건·규칙)을 먼저 적고 후보는 남은 자리에(11-23)', async () => {
   const opts = PRIVATE();
   const iso = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
@@ -2376,6 +3175,26 @@ test('scoop_desk 글자 예산: 뒤 구역(5. 이미 처리한 건·규칙)을 �
   // 한 번 한 줄로 줄이기 시작하면 그 뒤에 온전한 꼴이 다시 섞이지 않는다
   const firstShort = sec1.search(/\n- A · [^\n]*… · id kia-us-ev/);
   assert.doesNotMatch(sec1.slice(firstShort), /\n   원문: /);
+});
+
+test('kr_official section=gazette: only the gazette rule and the shared rule, and a gazette-only next line (12-13)', async () => {
+  const env = PRIVATE().env;
+  const doc = { schema: 'kr_official/v1', generatedAt: '2026-12-11T08:10:00+09:00', checks: [{ source: '관보 입법예고', status: 'ok', returned: 1 }],
+    rules: ['공장등록 정보는 지자체 등록 기준이다.', '회사명 검색은 이름 규칙으로 계열사를 거른다.', "'목록에서 빠짐'은 폐업·이전일 수 있다.",
+      '관보 입법예고는 공개 공고다.', '법제처 행정규칙·법령·해석례는 확정 발령 목록이다.', '환경영향평가는 사업명에 출입처 이름이 든 것만이다.', '조회 실패는 0건이 아니라 미확인.'],
+    factories: [], events: [],
+    gazette: [{ id: 'gz:1', date: '2026-12-10', org: '국토교통부', teams: ['자동차'], title: '국토교통부공고제2026-1590호(화물자동차 운수사업법 시행규칙 일부개정령안 입법예고)', url: 'https://gwanbo.go.kr/x' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const g = (await call('kr_official', { section: 'gazette' }, opts)).text;
+  assert.match(g, /규칙: 관보 입법예고는 공개 공고다/);
+  assert.match(g, /규칙: 조회 실패는 0건이 아니라 미확인/);
+  assert.doesNotMatch(g, /규칙: (공장등록|회사명 검색|'목록에서 빠짐'|법제처|환경영향평가)/);
+  assert.match(g, /다음: 입법예고는 원문\(관보 PDF\)에서 시행일·대상 확인\.$/m);
+  assert.doesNotMatch(g, /다음:.*(새 공장|EIASS|law\.go\.kr)/);
+  const all = (await call('kr_official', {}, opts)).text;
+  assert.equal((all.match(/^규칙: /gm) ?? []).length, 7);
+  assert.match(all, /다음: 새 공장·변경은.*입법예고는.*법제처.*EIASS/);
 });
 
 test('radar_today 글자 예산: 넘치는 항목은 한 줄로 줄여 끝까지 보인다(11-23 월요일 72시간 화면이 B 중간에서 잘림)', async () => {
@@ -2410,6 +3229,20 @@ test('radar_today 글자 예산: 넘치는 항목은 한 줄로 줄여 끝까지
   assert.match(r2.split('[C · ')[1], /\n- [^\n]* · id stk:exceed:포스코:/);                                  // C는 남은 자리에 한 줄로
 });
 
+test('trade_remedies section=jp: EU quota, US, KTC and KITA rules stay in their own sections (12-13)', async () => {
+  const env = PRIVATE().env;
+  const doc = { schema: 'trade_remedy/v1', generatedAt: '2026-12-12T09:30:00+09:00', quotas: [], notices: [], events: [], checks: [{ source: 'EU TARIC', status: 'ok' }],
+    rules: ['쿼터 수치는 EU TARIC 집계다.', "'한국 전용'은 원산지가 한국만인 쿼터다.", '미국 고시에 업체명이 나와도 세율은 원문 표에서 확인한다.',
+      '무역위원회 누리집에는 신청인 이름이 대개 없다.', '무역위 회의 안건은 회의 전 공개 개요다.', '무역협회 수입규제DB는 2차 자료다.', '조회 실패는 0건이 아니라 미확인.'] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const rules = async (args) => ((await call('trade_remedies', args, opts)).text.match(/^규칙: .*/gm) ?? []);
+  assert.deepEqual(await rules({ section: 'jp' }), ['규칙: 조회 실패는 0건이 아니라 미확인.']);
+  assert.deepEqual(await rules({ section: 'ktc' }), ['규칙: 무역위원회 누리집에는 신청인 이름이 대개 없다.', '규칙: 무역위 회의 안건은 회의 전 공개 개요다.', '규칙: 조회 실패는 0건이 아니라 미확인.']);
+  assert.equal((await rules({ section: 'quota' })).length, 3);
+  assert.equal((await rules({})).length, 7);
+});
+
 test('굴뚝 겹친 신호 공장 이름 맞춤: 같은 시군의 다른 공장 이름은 증거 아님, 같은 공장 이름은 맞음 표시, 숫자뿐인 공장 이름은 무시', () => {
   assert.deepEqual(plantTokens('롯데케미칼㈜울산2공장'), ['울산2공장']);
   assert.deepEqual(plantTokens('㈜엘지화학 여수공장(용성1단지)'), ['여수공장', '용성1단지']);
@@ -2422,6 +3255,20 @@ test('굴뚝 겹친 신호 공장 이름 맞춤: 같은 시군의 다른 공장 
   assert.equal(stackAlert(x, g('울주군 공고 「롯데케미칼 울산1공장 증설 공사」'), doc, Date.now()), null);   // 다른 공장
   assert.match(stackAlert(x, g('울주군 공고 「롯데케미칼 울산2공장 설비 철거」'), doc, Date.now()), /공장 이름까지 맞음/);
   assert.equal(stackAlert(x, g('롯데케미칼(울산광역시 남구) 국민연금 가입자 -40명', '사업장 인력(국민연금)'), doc, Date.now()), null);   // 11-08: 시군까지만 맞으면 아님
+});
+
+test('굴뚝 화면: 사업장이 통째로 목록에서 빠져 있으면 지금 멈춤 줄에 마지막 측정 기준이라고 적는다(12-13 LG화학 청주공장)', async () => {
+  const opts = PRIVATE();
+  const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
+  const gone = { id: 'LG화학:㈜엘지화학 청주공장', company: 'LG화학', name: '㈜엘지화학 청주공장', area: '충청북도', meaningful: 1, stopped: ['5'], missingRuns: 3, workMissing: 0, lastSeen: at(9),
+    stacks: { 5: { lastDt: '2026-12-12 13:30', stoppedSince: '2026-12-10 23:00' } } };
+  const here = { id: '세아:㈜세아제강 창원공장', company: '세아', name: '㈜세아제강 창원공장', area: '경상남도', meaningful: 2, stopped: ['2'], lastSeen: at(1),
+    stacks: { 2: { lastDt: '2026-12-12 22:30', stoppedSince: '2026-12-12 17:00' }, 1: { lastDt: '2026-12-12 22:30' } } };
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ schema: 'kr_stacks/v1', generatedAt: at(1), status: 'complete',
+    baselineSince: '2026-10-01T00:00:00+09:00', checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 1 }], sites: [gone, here], events: [] }) }), opts.env, {});
+  const st = (await call('kr_official', { section: 'stacks' }, opts)).text;
+  assert.match(st, /  LG화학 · ㈜엘지화학 청주공장\(충청북도\) · 평소 움직이던 배출구 1개 중 멈춤 1개: 5번\(측정 2026-12-12 13:30[^\n]* · ⚠ 사업장이 지금 목록에서 빠져 있음\(연속 3번\) — 위 측정은 마지막으로 보인 실행 기준, 지금 상태는 미확인\n/);
+  assert.doesNotMatch(st.split('\n').find((l) => l.includes('세아제강 창원공장') && l.includes('멈춤 1개')) ?? '', /목록에서 빠져 있음/);   // 측정되는 사업장은 그대로
 });
 
 test('겹친 신호 공장별 묶음: 같은 시군의 다른 공장 이름은 따로, 회사 이름이 붙은 공장 이름은 같은 공장, 일반 낱말 공장은 무시', () => {
@@ -2463,6 +3310,23 @@ test('겹친 신호 공장별 묶음: 같은 시군의 다른 공장 이름은 �
   assert.deepEqual(splitByPlant({ company: '롯데케미칼', place: '여수', items: two }).map((g) => g.items.map((x) => x.id)), [['y1', 'y6'], ['y5', 'y6']]);
 });
 
+test('중국 무역구제: 위 공고 목록에 나온 공고는 새 공고 줄에서 제목·세율을 다시 적지 않는다(12-13 PPS 일몰 재심 두 번)', async () => {
+  const { cnSection } = await import('../cloudflare/overseas.mjs');
+  const url = 'https://trb.mofcom.gov.cn/myjjdc/art/2026/art_pps.html';
+  const title = '商务部公告2026年第62号 公布对原产于日本、美国、韩国和马来西亚的进口聚苯硫醚所适用反倾销措施的期终复审裁定';
+  const doc = { generatedAt: '2026-12-12T15:07:00+09:00', checks: [{ status: 'ok', returned: 6 }],
+    entries: [{ tier: 'B', date: '2026-11-30', title, productKo: '폴리페닐렌설파이드(PPS)', duty: '반덤핑', kind: '일몰 재심 판정', korea: true, url,
+      detail: { issued: '2026-11-30', docNo: '商务部公告2026年第62号', rates: [{ en: 'HDC POLYALL Co.,Ltd.', rate: '32.7%' }] } }],
+    events: [{ tier: 'B', detectedAt: '2026-12-07T11:27', product: '폴리페닐렌설파이드(PPS)', url, text: `중국 상무부 무역구제 공고(반덤핑) — 일몰 재심 판정: 「${title}」 · 한국 업체 세율 HDC POLYALL Co.,Ltd. 32.7%` },
+      { tier: 'B', detectedAt: '2026-12-08T09:00', product: '스테인리스', url: 'https://trb.mofcom.gov.cn/other.html', text: '다른 공고 「不锈钢」' }] };
+  const text = cnSection(doc, '', 2, null, '').join('\n');
+  assert.equal(text.split(title).length - 1, 1, text);
+  assert.equal(text.split('HDC POLYALL').length - 1, 1, text);
+  assert.match(text, /2026-12-07T11:27 감지 · 위 공고와 같음\(폴리페닐렌설파이드\(PPS\)\)/);
+  // 목록에 안 나온 공고는 예전처럼 전부
+  assert.match(text, /다른 공고 「不锈钢」\n   원문: https:\/\/trb\.mofcom\.gov\.cn\/other\.html/);
+});
+
 test('converging signals: the new item comes first and background from one watch is one line (10-31 금호타이어 함평)', () => {
   const g = { company: '금호타이어', place: '함평', items: [
     { id: 'bg:wf:a', background: true, tier: 'A', watch: '사업장 인력(국민연금)', date: '2026-10-30T09:43:00+09:00', fact: '국민연금 공사 현장 「금호타이어함평공장정련동외철근콘크리트공사」 현장 1곳' },
@@ -2488,6 +3352,17 @@ test('converging signals: the new item comes first and background from one watch
   assert.equal(r3.more, 0);
 });
 
+test('태국 무역구제: 단계 날짜 칸의 같은 날짜는 한 번만(12-13 AD1005 16.1.1 2026-06-08 두 번)', async () => {
+  const { thSection } = await import('../cloudflare/overseas.mjs');
+  const doc = { generatedAt: '2026-12-12T15:11:00+09:00', checks: [{ status: 'ok', returned: 50, korea: 1 }],
+    cases: [{ code: 'AD1005', productKo: '열연강판', product: 'เหล็กแผ่นรีดร้อน', status: 'ใช้มาตรการ', date: '2026-06-04', read: true,
+      steps: [{ no: '16.1.1', dates: ['2026-06-08', '2026-06-08'], label: 'ประกาศกรมการค้าต่างประเทศ' }, { no: '16.1.2', dates: ['2026-06-09', '2027-06-08', '2026-06-08'], label: 'ประกาศคณะกรรมการ' }] }], events: [] };
+  const text = thSection(doc, '', 5, null, '').join('\n');
+  assert.match(text, /최근 단계: 16\.1\.1 2026-06-08 「/);
+  // 서로 다른 날짜는 그대로
+  assert.match(text, /16\.1\.2 2026-06-09·2027-06-08·2026-06-08 「/);
+});
+
 test('겹친 신호(12-01): 새 항목 없는 지난 묶음은 대표 한 줄만, company로 좁히면 전부', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 2 * 3600000).toISOString();
@@ -2506,6 +3381,15 @@ test('겹친 신호(12-01): 새 항목 없는 지난 묶음은 대표 한 줄만
   const full = (await call('radar_today', { company: '기아' }, { path: `/mcp/${TOKEN}`, env, now: new Date() })).text.split('[겹친 신호')[1].split('[A · ')[0];
   assert.equal((full.match(/ · id /g) ?? []).length, 2);
   assert.doesNotMatch(full, /접음/);
+});
+
+test('지자체 공고: 목록에 공고번호 칸이 없으면 상세 본문의 고시공고번호(12-12 울산 남구)', async () => {
+  const { localNoticeNo } = await import('../cloudflare/overseas.mjs');
+  const body = '담당부서 : 건설과 담당자 : 김도현 등록일 : 2026-11-23 공고문.xlsx 고시공고구분 : 공고(일반공고) 고시공고번호 : 울산광역시 남구 공고 제2026-2027호 「도로법」제61조 …';
+  assert.equal(localNoticeNo({ no: null, title: '도로점용(굴착) 변경 허가 공고[제2026-28-1호, 태광산업(주)]', detail: { body } }), '울산광역시 남구 공고 제2026-2027호');
+  assert.equal(localNoticeNo({ no: '울주군 공고 제2026-3062호', detail: { body } }), '울주군 공고 제2026-3062호');   // 목록 번호가 있으면 그대로
+  assert.equal(localNoticeNo({ no: null, title: '도로점용 허가 공고[제2026-28-1호]' }), '');                       // 상세 없음 — 제목 속 허가 번호는 쓰지 않음
+  assert.equal(localNoticeNo({ no: null, detail: { body: '고시공고번호 : 미기재' } }), '');
 });
 
 test('radar_today shows converging signals above the tiers', async () => {
@@ -2556,6 +3440,20 @@ test('radar_today shows converging signals above the tiers', async () => {
   assert.equal(clipAt('짧은 줄', 110), '짧은 줄');
 });
 
+test('사업장 인력 감지된 변화·새 공사 칸(12-13): limit보다 많으면 남은 수', async () => {
+  const env = PRIVATE().env;
+  const recent = new Date(Date.now() - 2 * 3600000).toISOString();
+  const events = [1, 2, 3, 4, 5].map((i) => ({ id: `wf:ev:${i}`, kind: '가입자 감소', tier: 'B', company: '기아', month: '202610', detectedAt: recent, text: `기아 사업장${i} 가입자 100→90명` }));
+  const projects = [1, 2, 3, 4].map((i) => ({ id: `wf:pj:${i}`, company: '기아', title: `기아 공사${i}`, sites: i, tier: 'A', month: '202610', firstSeen: recent }));
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_workforce/v1', generatedAt: recent, month: '202610', sites: [], checks: [], events, projects }) }), env, {});
+  const r = await call('kr_official', { section: 'workforce', limit: 2 }, { path: `/mcp/${TOKEN}`, env });
+  assert.match(r.text, /- 감지된 변화 · 최근 \d+일 5건\n(  [^\n]+\n){2}  … 남은 3건\(limit을 늘리거나 company로 좁히기\)/);
+  assert.match(r.text, /… 남은 공사 2건\(limit을 늘리거나 company로 좁히기\)/);
+  const all = await call('kr_official', { section: 'workforce', limit: 5 }, { path: `/mcp/${TOKEN}`, env });
+  assert.doesNotMatch(all.text, /남은 \d+건\(limit|남은 공사/);
+});
+
 test('workforce: a small rise is reference (C, no press check), a small drop stays B', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 2 * 3600000).toISOString();
@@ -2575,6 +3473,18 @@ test('workforce: a small rise is reference (C, no press check), a small drop sta
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, {})).json();
   assert.equal(items.items.find((x) => x.id === 'wf:delta:up'), undefined);
   assert.deepEqual(items.items.find((x) => x.id === 'wf:delta:down').check.terms, ['감원']);
+});
+
+test('us_litigation 판결 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
+  const opts = PRIVATE();
+  const five = (mk) => [1, 2, 3, 4, 5].map(mk);
+  const doc = { schema: 'us_litigation/v1', generatedAt: NOW.toISOString(), checks: [], cases: [],
+    opinions: five((i) => ({ id: `op:${i}`, beat: ['포스코'], courtId: 'cit', caseName: `POSCO v. United States ${i}`, docketNumber: `24-0000${i}`, dateFiled: '2026-12-01', role: '원고', url: `https://cl/op/${i}`, isNew: true })),
+    itc: five((i) => ({ id: `fr:2026-${i}`, date: '2026-12-01', stage: '조사 개시', title: `Certain Headlamps ${i}`, url: `https://www.federalregister.gov/d/2026-${i}`, named: [{ company: '현대모비스', mentions: 1, lines: ['Hyundai Mobis Co., Ltd.'] }], isNew: true })) };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('us_litigation', { limit: 2 }, opts)).text;
+  assert.match(t, /\[판결 · [^\]]*\] 5건\n[\s\S]*\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n[\s\S]*\[ITC 337조 · 출입처 이름이 나온 고시\] 5건\n/);
+  assert.doesNotMatch((await call('us_litigation', { limit: 5 }, opts)).text, /… 남은 \d+건\(limit을 늘리거나/);
 });
 
 test('us_litigation shows party cases by priority, folds routine ones, and lists ITC 337 names', async () => {
@@ -2627,6 +3537,17 @@ test('us_litigation shows party cases by priority, folds routine ones, and lists
   assert.ok((await call('us_litigation', {}, PRIVATE())).isError);
 });
 
+
+test('us_litigation 당사자 칸: In re 머리말·겹친 칸을 떼고 같은 이름은 한 번(12-12 \'In re:  LS ELECTRIC CO., LTD.\')', async () => {
+  const env = PRIVATE().env;
+  const doc = { schema: 'us_litigation/v1', generatedAt: '2026-10-27T07:50:00+09:00', windowDays: 45, checks: [], itc: [], opinions: [],
+    cases: [{ id: 'cl:75019340', beat: ['LS일렉트릭'], caseName: 'In re: LS Electric Co., Ltd.', court: 'CAFC', courtId: 'cafc', docketNumber: '27-1067',
+      dateFiled: '2026-10-22', category: '연방순회항소법원', priority: 0, role: '신청·항소인(In re)', url: 'https://cl/75019340', isNew: true,
+      matchedParties: ['In re:  LS ELECTRIC CO., LTD.', 'LS  ELECTRIC CO., LTD.'] }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('us_litigation', {}, { path: `/mcp/${TOKEN}`, env });
+  assert.match(r.text, /\n   당사자 중 출입처: LS ELECTRIC CO\., LTD\.\n/);
+});
 test('kr_official shows factory changes, recent registrations and beat gazette notices', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 3600000).toISOString();
@@ -2665,6 +3586,27 @@ test('kr_official shows factory changes, recent registrations and beat gazette n
   assert.ok((await call('kr_official', {}, PRIVATE())).isError);
 });
 
+test('kr_official lists recently registered factories newest first, so limit keeps the newest (12-12)', async () => {
+  const env = PRIVATE().env;
+  const fac = (id, company, name, on) => ({ id, company, cmpnyNm: name, rnAdres: '주소', registeredOn: on, employees: 10, tags: [`[최근 등록 ${on}]`] });
+  const doc = { schema: 'kr_official/v1', generatedAt: '2026-12-11T08:10:00+09:00', checks: [{ source: '공장등록', status: 'ok', returned: 4 }],
+    factories: [fac('fac:1', 'HD현대일렉트릭', '에이치디현대일렉트릭(주)', '2026-09-02'), fac('fac:2', 'HL만도', '에이치엘만도(주)', '2026-10-15'),
+      fac('fac:3', 'LG화학', '(주)엘지화학', '2026-12-02'), fac('fac:4', '현대차', '현대자동차(주)HMG Energy Park Anseong', '2026-12-08')],
+    gazette: [], events: [] };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const block = (t) => t.split('[최근 120일 등록 공장')[1].split('검증 상태')[0];
+  const r = block((await call('kr_official', { section: 'factory' }, opts)).text);
+  const order = ['2026-12-08', '2026-12-02', '2026-10-15', '2026-09-02'].map((d) => r.indexOf(`- ${d} ·`));
+  assert.ok(order.every((i) => i > 0), r);
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  const two = block((await call('kr_official', { section: 'factory', limit: 2 }, opts)).text);
+  assert.match(two, /- 2026-12-08 · 현대차/);
+  assert.match(two, /- 2026-12-02 · LG화학/);
+  assert.doesNotMatch(two, /2026-09-02/);
+});
+
 test('relay fetches only fixed trade-remedy hosts, only with the bearer token', async () => {
   const env = { MCP_ACCESS_TOKEN: TOKEN };
   const seen = [];
@@ -2683,6 +3625,18 @@ test('relay fetches only fixed trade-remedy hosts, only with the bearer token', 
   assert.equal(seen.length, 2);
   const down = await handleIngest(req('https://www.dgtr.gov.in/en/x'), env, { fetch: async () => { throw Object.assign(new Error('t'), { name: 'TimeoutError' }); } });
   assert.equal(down.status, 504);
+});
+
+test('신용평가 내역(12-13): 원문을 못 받은 회사는 \'표 없음\'에 넣지 않는다(태광산업 DART 014 파일 없음)', () => {
+  const h = { checks: [{ source: '원문', status: 'partial', failed: ['태광산업(DART 014 파일 없음)'] }],
+    companies: {
+      LS: { report: '반기보고서 (2026.06)', url: 'https://x', rows: [{}], latest: { 회사채: { 한신평: { grade: 'A+', outlook: '' } } }, changes: [] },
+      태광산업: { note: '표 없음' },
+      영풍: { noTable: ['20260814000009'], note: '표 없음' } } };
+  const out = historyLines(h, { nowMs: Date.parse('2026-12-12T15:00:00Z') }).join('\n');
+  assert.match(out, /미확인\(0건 아님\): 원문 .*태광산업\(DART 014 파일 없음\)/);
+  assert.match(out, /표 없음\(최근 반기·사업보고서 — 등급이 없는 회사일 수 있음\): 영풍$/m);
+  assert.doesNotMatch(out, /등급이 없는 회사일 수 있음\): .*태광산업/);
 });
 
 test('radar_today merges the private watches, ranks new items and lists failed or stale watches first', async () => {
@@ -2754,6 +3708,28 @@ test('radar_today merges the private watches, ranks new items and lists failed o
   assert.match(empty.text, /단독 후보 심사: 결과 없음 — 미확인/);
 });
 
+test('일본 무역구제: 위 사건 목록·부회 회의에 나온 공고는 새 공고 줄에서 한 줄로(12-13 11-27 확정 관세·11-20 부회 두 번씩)', async () => {
+  const { jpSection } = await import('../cloudflare/overseas.mjs');
+  const u1 = 'https://www.mof.go.jp/policy/customs_tariff/trade/plan/futou/ka20261127-1.html';
+  const u9 = 'https://www.mof.go.jp/about_mof/councils/customs_foreign_exchange/sub-of_customs/proceedings_tokusyu/material/kanb20261120.html';
+  const title = '大韓民国産及び中華人民共和国産溶融亜鉛めっき鋼帯及び鋼板に対する不当廉売関税の課税を決定しました';
+  const doc = { generatedAt: '2026-12-12T13:06:00+09:00', checks: [{ source: '일본 재무성 반덤핑', status: 'ok', returned: 25, korea: 14 }, { source: '일본 재무성 특수관세부회 배포자료', status: 'ok', returned: 14 }],
+    entries: [{ case: 'gi', date: '2026-11-27', kind: '확정 관세 결정', title, productKo: '용융아연도금강판', index: 'AD', url: u1, detail: { read: true, rates: '29.2~55.3%' } }],
+    council: { meetings: [{ date: '2026-11-20', url: u9, items: [{ title: '溶融亜鉛', productKo: '용융아연도금강판', kind: '관세 부과(확정)', pdf: { read: true, recommends: true, years: 5, companies: ['포스코'] } }] }] },
+    events: [
+      { tier: 'B', detectedAt: '2026-11-25T09:00', product: '스테인리스', url: 'https://www.mof.go.jp/other.html', text: '다른 공고 「ステンレス」' },
+      { tier: 'A', detectedAt: '2026-11-21T18:07', url: u9, text: '일본 재무성 특수관세부회 회의 자료(2026-11-20 개최) — 한국산 안건 1건: ① 용융아연도금강판 관세 부과(확정) · 본문 출입처 포스코' },
+      { tier: 'A', detectedAt: '2026-11-27T16:40', product: '용융아연도금강판', url: u1, text: `일본 재무성 무역구제 공고 — 확정 관세 결정: 「${title}」 · 세율 29.2~55.3%` }] };
+  const text = jpSection(doc, '', 5, null, '').join('\n');
+  assert.equal(text.split(title).length - 1, 1, text);
+  assert.equal(text.split('29.2~55.3%').length - 1, 1, text);
+  assert.match(text, /- A · 2026-11-27T16:40 감지 · 위 공고와 같음\(용융아연도금강판\)/);
+  assert.match(text, /- A · 2026-11-21T18:07 감지 · 위 부회 회의와 같음\(2026-11-20 개최\)/);
+  assert.doesNotMatch(text, /한국산 안건 1건: ①/);
+  // 위에 안 나온 공고는 예전처럼 전부
+  assert.match(text, /다른 공고 「ステンレス」\n   원문: https:\/\/www\.mof\.go\.jp\/other\.html/);
+});
+
 test('해외 페이지 연식·차명 줄(11-21)도 보도 대조 낱말 — 제네시스 페이지는 제네시스+차명', async () => {
   const opts = PRIVATE();
   const at = new Date('2026-11-20T06:00:00Z');
@@ -2777,6 +3753,21 @@ test('해외 페이지 연식·차명 줄(11-21)도 보도 대조 낱말 — 제
   // 12-06: 아이오닉은 번호까지('아이오닉' 하나면 다른 아이오닉 기사가 붙는다), 띄어 쓴 꼴도 같은 차명
   const n = items.items.find((x) => String(x.id).startsWith('hyundai-us-ioniq-5-n:'));
   assert.deepEqual([n.check.terms, n.check.alts['아이오닉5 N']], [['아이오닉5 N'], ['아이오닉5 N', '아이오닉 5 N', '아이오닉5N', '아이오닉 5N']]);
+});
+
+test('원자재 가격(12-13): 금·은 기준은 KOMIS 원문 긴 이름 대신 LBMA 고시가로 짧게', async () => {
+  const opts = PRIVATE();
+  const sm = { date: '2026-12-10', price: 45.5, day: 0.62, week: -1.28, month: -13.71, monthFrom: '2026-11-11', ytd: -38.7, ytdFrom: '2026-01-02' };
+  const doc = { schema: 'kr_signals/v1', generatedAt: '2026-12-12T08:42:00+09:00', checks: [{ source: 'KOMIS 은', status: 'ok', rows: 700 }],
+    prices: [{ id: 'silver', name: '은', basis: 'London Silver Market Fixing Ltd- LBMA Fixing Price/USD', unit: 'USD/troz', beats: ['고려아연'], summary: sm },
+      { id: 'gold', name: '금', basis: 'London Gold Market Fixing Ltd- LBMA PM Fixing Price/USD', unit: 'USD/troz', beats: ['고려아연'], summary: { ...sm, price: 3743.25 } },
+      { id: 'zinc', name: '아연', basis: 'LME CASH', unit: 'USD/ton', beats: ['고려아연'], summary: { ...sm, price: 3550 } }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('kr_signals', { section: 'price' }, opts)).text;
+  assert.match(t, /- 은 LBMA 고시가\(USD\/troz\) · 2026-12-10 45\.5/);
+  assert.match(t, /- 금 LBMA 오후 고시가\(USD\/troz\) · 2026-12-10 3,743\.25/);
+  assert.match(t, /- 아연 LME CASH\(USD\/ton\)/);
+  assert.doesNotMatch(t, /Market Fixing Ltd/);
 });
 
 test('radar_today ranks EDGAR mentions by deal words and hides items the reporter already judged', async () => {
@@ -2828,6 +3819,17 @@ test('radar_today ranks EDGAR mentions by deal words and hides items the reporte
   const all = await call('radar_today', { include_judged: true }, opts);
   assert.match(all.text, /고정자 냉각 장치[\s\S]*id p1 〔판정: 봤음〕/);
   assert.ok((await call('candidate_feedback', { verdict: '씀' }, opts)).isError);  // ids and reason still required
+});
+
+test('무역협회 수입규제DB: 위 감지 줄에 나온 사건은 최근 갱신 목록에서 뺀다(12-13 EU 망간 합금·PET 두 번)', async () => {
+  const { kitaSection } = await import('../cloudflare/overseas.mjs');
+  const ki = { checkedAt: '2026-12-12T09:30:00+09:00', baselineSince: '2026-10-30', recent: ['T1', 'T2'],
+    cases: { T1: { country: 'EU', type: '세이프가드', item: '망간 및 실리콘 합금 원소', status: '규제중', category: '철강/금속', updated: '2026-11-27' },
+      T2: { country: '인도', type: '반덤핑', item: '냉연강판', status: '조사중', category: '철강/금속', updated: '2026-11-20' } } };
+  const events = [{ id: 'kita:T1:stage', pageId: 'kita', tier: 'B', detectedAt: '2026-11-27T09:00', kitaKind: '새 대한 수입규제', country: 'EU', url: 'https://eur-lex.europa.eu/x', text: 'EU 세이프가드 · 망간 및 실리콘 합금 원소 — 재심 개시' }];
+  const text = kitaSection(ki, events, '', 15, '2026-10-01').join('\n');
+  assert.equal(text.split('망간 및 실리콘 합금 원소').length - 1, 1, text);
+  assert.match(text, /최근 갱신 사건\([^)]*\) 1\/2 · 위 감지 줄과 같은 사건 1건 뺌:\n  2026-11-20 · 인도 반덤핑 · 냉연강판/);
 });
 
 test('Cloudflare cron asks GitHub to run each watch at its KST weekday slot and logs the result', async () => {
@@ -2906,6 +3908,21 @@ test('Cloudflare cron asks GitHub to run each watch at its KST weekday slot and 
   assert.match(fresh.text, /예약 요청\(Cloudflare\): 기록 없음 · 지금도 워커에서 GITHUB_DISPATCH_TOKEN이 보이지 않음/);
   const freshWithToken = await call('radar_today', {}, PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' }));
   assert.doesNotMatch(freshWithToken.text, /예약 요청\(Cloudflare\)/);
+});
+
+test('호주 공개기록: 최종 권고 기한이 지난 진행 사건엔 장관 결정 대기 줄(12-13 698 KG스틸 11-16 지남)', async () => {
+  const { auEprSection } = await import('../cloudflare/overseas.mjs');
+  const epr = { status: 'ok', fetchedAt: '2026-12-11T07:14:00Z', baselineAt: '2026-11-15', listTotal: 30, cases: {
+    698: { title: '698 - Aluminium zinc coated steel', kind: 'Continuation', milestone: 'Final Report', updated: '2026-10-15', n: 17, docs: [],
+      dates: { 'Initiation Date': '10 February 2026', 'Final recommendation due no later than': '16 November 2026' } },
+    706: { title: '706 - Zinc coated steel', kind: 'Investigation', milestone: 'SEF', updated: '2026-11-18', n: 25, docs: [],
+      dates: { 'Final recommendation due no later than': '19 April 2027' } },
+    688: { title: '688 - Flat rolled', archived: true, updated: '2026-09-24', docs: [], dates: { 'Final recommendation due no later than': '26 August 2026' } } } };
+  const text = auEprSection(epr, [], '', 8, false, '', Date.parse('2026-12-12T18:00:00Z')).join('\n');
+  assert.match(text, /- 사건 698 [^\n]*\n   다음 단계 Final Report [^\n]*최종 권고 기한 16 November 2026\n   ⚠ 최종 권고 기한 2026-11-16 지남 · 진행 목록에 남아 있음 — 장관 결정 공고\(ADN\) 전, 결정 시한 추정 2026-12-16/);
+  assert.equal(text.split('⚠ 최종 권고 기한').length - 1, 1, text);   // 기한 전(706)·종결(688)은 없음
+  // 지금 시각을 모르면 적지 않는다
+  assert.doesNotMatch(auEprSection(epr, [], '', 8, false, '', null).join('\n'), /⚠ 최종 권고 기한/);
 });
 
 test('DART lead facts and prior comparison show in scoop_screen, and routine filings drop to B in radar_today', async () => {
@@ -3014,6 +4031,24 @@ test('주간 점검: 즉시 알림 성적(보낸 id ↔ 판정), 킬이 몰린 �
   assert.match(r, /- 굴뚝 측정\(공장 가동 신호\) 1 — 킬 1 · 11-08 기준 변경 뒤 보낸 것 0건/);
 });
 
+test('한전 전자입찰(12-12): 조회 실패로 남은 예전 목록에서 신청 마감이 지난 공고에 (지남)·건수를 붙인다', async () => {
+  const opts = { ...PRIVATE(), now: new Date('2026-12-12T03:00:00Z') };
+  const mk = (no, closeAt, state) => ({ id: `kepco:COM01:${no}`, no, company: '한국전력공사', name: `자재 ${no}`, price: 1000000000, noticeDate: '20261104', closeAt, state, firstSeen: '2026-11-04T07:47:00+09:00' });
+  const doc = { schema: 'kr_signals/v1', generatedAt: '2026-12-12T07:47:00+09:00', ftc: [], prices: [], events: [],
+    kepco: [mk('G1', '202611101000', '입찰진행'), mk('G2', '202611161400', '공고진행'), mk('G3', '202612201000', '입찰진행')],
+    checks: [{ source: '한전 전자입찰', status: 'failed', error: 'ConnectTimeout', lastOk: '2026-11-27T07:47:00+09:00' }] };
+  const put = (d) => worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(d) }), opts.env, {});
+  assert.equal((await put(doc)).status, 200);
+  let t = (await call('kr_signals', { section: 'kepco' }, opts)).text;
+  assert.match(t, /그중 신청 마감이 오늘\(2026-12-12\)보다 앞선 공고 2건/);
+  assert.match(t, /자재 G1 · 신청 마감 2026-11-10 10:00\(지남\)/);
+  assert.match(t, /자재 G3 · 신청 마감 2026-12-20 10:00\n/);
+  assert.equal((await put({ ...doc, checks: [{ source: '한전 전자입찰', status: 'ok', returned: 3, kept: 3 }] })).status, 200);
+  t = (await call('kr_signals', { section: 'kepco' }, opts)).text;
+  assert.doesNotMatch(t, /그중 신청 마감이/);
+  assert.match(t, /2026-11-10 10:00\(지남\)/);
+});
+
 test('한전 전자입찰 조회가 실패하면 예전 목록이라고 적는다(11-29: 11-24부터 ConnectTimeout인데 입찰진행·마감 11-10이 그대로 보였다)', async () => {
   const opts = PRIVATE();
   const bid = { id: 'kepco:COM01:G012606154', no: 'G012606154', company: '한국전력공사', name: '345kV 전력케이블(PVC,1C,2000SQ) 65,598M 및 부속자재', price: 61162426865, big: true,
@@ -3028,6 +4063,21 @@ test('한전 전자입찰 조회가 실패하면 예전 목록이라고 적는�
   assert.match(t, /예전 조회\(마지막 성공 시각 미기록 · 새 공고를 마지막으로 본 때 2026-11-04 07:47\) 목록 그대로/);
   assert.equal((await put({ ...base, checks: [{ source: '한전 전자입찰', status: 'ok', returned: 3, kept: 1, lastOk: '2026-11-28T01:47:00+09:00' }] })).status, 200);
   assert.doesNotMatch((await call('kr_signals', { section: 'kepco' }, opts)).text, /이번 조회 실패/);
+});
+
+test('kr_signals 칸(12-13): limit보다 많으면 남은 수를 적는다(한전 입찰·산업부 보도자료)', async () => {
+  const opts = PRIVATE();
+  const today = new Date(NOW.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+  const five = (mk) => [1, 2, 3, 4, 5].map(mk);
+  const doc = { schema: 'kr_signals/v1', generatedAt: NOW.toISOString(), ftc: [], prices: [], events: [], checks: [{ source: '한전 전자입찰', status: 'ok', returned: 5 }],
+    kepco: five((i) => ({ id: `kepco:COM01:G0${i}`, no: `G0${i}`, company: '한국전력공사', name: `345kV 전력케이블 ${i}`, price: i * 1e9, noticeDate: '20261201', state: '입찰진행', firstSeen: NOW.toISOString() })),
+    motir: five((i) => ({ id: `motir:9${i}`, title: `철강 수출 동향 ${i}`, kind: '보도자료', dept: '철강세라믹과', date: today, companies: [], url: `https://www.motir.go.kr/x/${i}` })) };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  for (const section of ['kepco', 'motir']) {
+    const text = (await call('kr_signals', { section, limit: 2 }, opts)).text;
+    assert.match(text, /\] 5건\n[\s\S]*\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n/, section);
+    assert.doesNotMatch((await call('kr_signals', { section, limit: 5 }, opts)).text, /… 남은 \d+건\(limit을 늘리거나/, section);
+  }
 });
 
 test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, and radar_today ranks them', async () => {
@@ -3148,13 +4198,15 @@ test('kr_signals shows FTC decisions by role, KEPCO bids and commodity prices, a
   assert.match(fp.text, /\[신규\] 2026-10-24 · 제조하도급과 · 보도\n   제목: 현대자동차 \(주\) 의 하도급법 위반행위 제재 · 출입처 이름: 현대차/);
   assert.doesNotMatch(fp.text, /\[한전 전자입찰|\[산업통상부 보도|\[공정위 의결서/);  // section only
   const bf = await call('kr_signals', { section: 'briefing' }, opts);
-  assert.match(bf.text, /\[부처 보도자료\(정책브리핑 목록: 기후부·국토부·관세청·조달청·노동부\) · 제목에 출입처 이름·업종 낱말 · 최근 60일\] 2건/);
+  assert.match(bf.text, /\[부처 보도자료\(정책브리핑 목록: 기후부·국토부·관세청·조달청·노동부·재경부·복지부\) · 제목에 출입처 이름·업종 낱말 · 최근 60일\] 2건/);
   assert.match(bf.text, /\[신규\] 2026-10-24 · 국토교통부\n   제목: 기아 등 5개사 12개 차종 3만 2천여 대 자발적 시정조치\(리콜\) · 출입처 이름: 기아/);
   const g2 = await call('kr_signals', { section: 'g2b' }, opts);
-  assert.match(g2.text, /\[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 60일 · 금액 큰 순\] 3건/);
+  assert.match(g2.text, /\[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 60일 · 금액 큰 순 · 다른 법인 의심 줄은 맨 뒤\] 3건/);
+  // 12-12: 이름만 같은 다른 법인(영풍 408-81-…, 31억)은 금액이 커도 출입처 낙찰(엘에스전선 20.7억) 뒤로
+  { const aw = g2.text.split('[나라장터 낙찰')[1].split('[나라장터 계약')[0]; assert.ok(aw.indexOf('엘에스전선') < aw.indexOf('주식회사 영풍'), aw); }
   assert.match(g2.text, /2026-10-24 · 공사 · 주식회사 영풍 · 3,100,000,000원\(약 31억원\) · 낙찰률 90\.506% · ⚠ 사업자번호 408-81-09918가 출입처 영풍 본사 번호와 다름/);
   assert.match(g2.text, /\[신규\] 2026-10-24 · 물품 · 엘에스전선 주식회사 · 큰 낙찰 · 2,073,720,000원\(약 20\.7억원\) · 낙찰률 87\.745%\n   공고: 「다목적 방사광가속기/);
-  assert.match(g2.text, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순\] 4건/);
+  assert.match(g2.text, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순 · 다른 법인 의심 줄은 맨 뒤\] 4건/);
   assert.match(g2.text, /\[신규\] 2026-10-24 · 물품 · 현대제철 주식회사 · 큰 계약 · 52,300,000,000원\(약 523억원\) · 제한경쟁 · 단가계약\(금액은 한도·추정일 수 있음\)\n   계약: 「철근 단가계약\(2026년 하반기\)」 · 수요기관 조달청/);
   assert.match(g2.text, /2025-05-02 · 공사 · 효성중공업 주식회사·\(주\) 대한전기\(공동계약 2곳\) · 큰 계약 · 금회 3,100,000,000원\(약 31억원\)·총 9,800,000,000원\(약 98억원\) · 제한경쟁 · 금액 바뀜 2,500,000,000원\(약 25억원\)→3,100,000,000원\(약 31억원\)/);
   const pv = await call('kr_signals', { section: 'province' }, opts);
@@ -3270,6 +4322,23 @@ test('kr_stats shows KAIDA ranks, price and production series with signals, and 
   assert.deepEqual(dueAt(new Date('2026-10-26T22:30:00Z')), ['kr-stats.yml']);  // Tue 07:30 KST
 });
 
+test('상표(12-12): radar_today도 글자 없는 도형 상표를 같은 회사·같은 날·이어진 출원번호끼리 한 줄로', async () => {
+  const opts = PRIVATE();
+  const fig = (num, cls) => ({ id: `tm:현대위아:#${num}:20261127`, company: '현대위아', related: false, title: '(문자 없는 도형 상표)', applicationDate: '2026-11-27',
+    applicationNumbers: [String(num)], newNumbers: [String(num)], classes: [cls], coreClasses: [], statuses: ['출원'], agent: '대리인', applicants: '현대위아 주식회사',
+    isNew: true, titleNew: false, tier: 'C', firstSeen: '2026-12-07T07:10:00+09:00' });
+  const doc = { schema: 'trademarks/v1', generatedAt: '2026-12-07T07:10:00+09:00', status: 'complete', window: { from: '2026-09-08', to: '2026-12-07' }, baselineSince: '2026-10-01T07:10:00+09:00',
+    checks: [{ source: '상표 현대위아', status: 'ok', rawTotal: 6, kept: 6 }], fresh: [], seen: {}, titles: {}, rules: [],
+    filings: [fig(4020260259582, '09'), fig(4020260259562, '39'), fig(4020260259581, '07'), fig(4020260259563, '42'), fig(4020260259561, '37'), fig(4020260259583, '12'), fig(4020260259599, '35')] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('radar_today', { include_minor: true, limit: 30, hours: 168 }, { ...opts, now: new Date('2026-12-12T22:13:00+09:00') })).text;
+  const lines = r.split('\n').filter((l) => /상표 출원 「\(문자 없는 도형 상표\)/.test(l));
+  assert.equal(lines.length, 3);   // 561~563 · 581~583 · 599(홀로)
+  assert.match(r, /상표 출원 「\(문자 없는 도형 상표\) · 같은 날 이어진 출원번호 3건 — 같은 도형일 수 있음\(견본 이미지 확인\)」 37류\(건설·수리\), 39류\(운송·물류\), 42류\(과학기술·SW 서비스\) \(출원 2026-11-27, 출원번호 4020260259561 외 2\)/);
+  assert.match(r, /「\(문자 없는 도형 상표\) · 같은 날 이어진 출원번호 3건[^」]*」 07류\(기계·엔진\), 09류\(전기·전자·SW\), 12류\(차량·부품\) \(출원 2026-11-27, 출원번호 4020260259581 외 2\)/);
+  assert.match(r, /상표 출원 「\(문자 없는 도형 상표\)」 35류[^\n]*출원번호 4020260259599\)/);
+});
+
 test('radar_today folds three or more same-release monthly-stat C lines into one row; B lines, other families and pairs stay apart', async () => {
   // 11-23 72시간 화면: 생산자물가 2026-10 '전년 대비 큰 변동'(C)이 품목마다 한 줄씩 15줄 — 같은 발표는 한 줄, 품목마다 신호 한 토막
   const opts = PRIVATE();
@@ -3324,11 +4393,17 @@ test('kr_stats carsales: latest-month signals A first, model months on query, ra
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const k = await call('kr_stats', { section: 'carsales' }, opts);
   assert.match(k.text, /\[완성차 모델별·공장별 판매 · 현대차·기아 IR 엑셀\] 최신 현대차 모델별\(국내 판매·국내 공장 수출\) 2026-10 · 현대차 해외 공장별 2026-10 · 기아 모델별\(국내 판매·국내 공장 수출\) 2026-08/);
-  assert.match(k.text, /최신 달 신호 2건\(A 먼저\):\n   - B · 급감: 현대차 국내 판매 · Sonata/);  // 저장 순서 그대로(수집기가 A 먼저 정렬)
+  // 12-12: 저장 순서(B 다음 A)가 아니라 등급순 — 수집기는 회사·구분마다만 정렬해 이어 붙인다
+  assert.match(k.text, /최신 달 신호 2건\(A 먼저\):\n   - A · 판매 끊김: 현대차 미국 앨라배마 공장 현지 판매 · Santa-Fe \(MX5a\)[^\n]*\n   - B · 급감: 현대차 국내 판매 · Sonata/);
+  assert.match((await call('kr_stats', { section: 'carsales', limit: 1 }, opts)).text, /최신 달 신호 2건\(A 먼저\):\n   - A · 판매 끊김/);  // limit에 A가 잘리지 않음
   assert.doesNotMatch(k.text, /계열 \d+개/);  // 낱말 없이 부르면 계열 값은 안 펼침
-  assert.match(k.text, /현대차 모델별\(국내 판매·국내 공장 수출\) 엑셀 최종수정 Fri, 13 Nov 2026/);  // 지난해 파일(Mon, 26 Jan)이 아니라 최신 달 파일
+  assert.match(k.text, /현대차 모델별\(국내 판매·국내 공장 수출\) 엑셀 최종수정 2026-11-13 20:28 KST/);  // 지난해 파일(Mon, 26 Jan)이 아니라 최신 달 파일, 한국 시각
   assert.doesNotMatch(k.text, /26 Jan 2026/);
   assert.doesNotMatch(k.text, /\[수입 승용차|\[물가지수/);
+  // 12-12 운영: '최신 달 신호 14건'인데 12건만 보이고 나머지가 있다는 줄이 없었다
+  const k1 = await call('kr_stats', { section: 'carsales', limit: 1 }, opts);
+  assert.match(k1.text, /최신 달 신호 2건\(A 먼저\):\n   - [AB] · [^\n]*\n   … 남은 1건\(company로 모델·공장 좁히기\)\n/);
+  assert.doesNotMatch(k.text, /… 남은 \d+건\(company로 모델/);
   assert.match(k.text, /다음: 신호가 있으면 IR 엑셀 원본에서/);
   const q = await call('kr_stats', { section: 'carsales', company: 'Sonata' }, opts);
   assert.match(q.text, /계열 1개 — 최근 6개월:\n   - 현대차 국내 판매 · Sonata \(DN8\): 26-05 2,241 \/ 26-06 2,804 \/ 26-07 2,788 \/ 26-08 1,642 \/ 26-09 2,163 \/ 26-10 400/);
@@ -3338,6 +4413,25 @@ test('kr_stats carsales: latest-month signals A first, model months on query, ra
   assert.match(a, /모델별 판매: 현대차 미국 앨라배마 공장 현지 판매 · Santa-Fe \(MX5a\) 2026-10 100대/);
   const b = r.text.split('[B · ')[1].split('[C · ')[0];
   assert.match(b, /모델별 판매: 현대차 국내 판매 · Sonata \(DN8\) 2026-10 400대/);
+});
+
+test('상표 유럽·미국(12-13): 새로 본 출원이 limit보다 많으면 남은 수를 밝힌다(유럽 6건 중 5줄만 나오던 것)', async () => {
+  const opts = PRIVATE();
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const day = new Date(Date.now() + 9 * 3600000 - 5 * 86400000).toISOString().slice(0, 10);
+  const f = (office, i) => ({ id: `${office}:${i}`, company: '현대자동차', applicationNumber: `${office === 'EU' ? '0194' : '502'}0000${i}`, title: `NAME ${office} ${i}`, applicationDate: day,
+    classes: ['12'], coreClasses: ['12'], status: 'NEW', applicants: ['HYUNDAI MOTOR COMPANY'], firstSeen: now, isNew: true, tier: 'C', via: 'signa' });
+  const doc = { schema: 'trademarks/v1', generatedAt: now, status: 'complete', window: { from: day, to: day },
+    checks: [{ source: '상표 현대자동차', status: 'ok', rawTotal: 0, kept: 0 }], filings: [], fresh: [], seen: {}, titles: {}, rules: [],
+    eu: { source: 'EUIPO', generatedAt: now, status: 'complete', checks: [{ company: '현대자동차', status: 'ok', rawTotal: 6, kept: 6 }], filings: [1, 2, 3, 4, 5, 6].map((i) => f('EU', i)) },
+    us: { source: 'USPTO', generatedAt: now, status: 'complete', checks: [{ company: '현대자동차', status: 'ok', rawTotal: 3, kept: 3 }], filings: [1, 2, 3].map((i) => f('US', i)) } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('trademarks', { limit: 5 }, opts)).text;
+  const eu = t.split('[새로 본 유럽 출원]')[1].split('검증 상태')[0];
+  const us = t.split('[새로 본 미국 출원]')[1].split('검증 상태')[0];
+  assert.equal((eu.match(/^- /gm) ?? []).length, 5);
+  assert.match(eu, /… 남은 1건\(company·name·class로 좁히기\)\n$/);
+  assert.doesNotMatch(us, /남은/);   // 3건은 다 보인다
 });
 
 test('trade_remedies kita: KITA import-regulation events A/B/C in radar_today, recent cases listed, section filter', async () => {
@@ -3382,10 +4476,12 @@ test('trade_remedies kita: KITA import-regulation events A/B/C in radar_today, r
   assert.equal(radar.items.find((x) => x.id === 'kita:ROIL2026100010:조사개시|2026-10-20').check.since, '2026-10-20');   // 출입처 업체가 나온 줄도
   const t = await call('trade_remedies', { section: 'kita' }, opts);
   assert.match(t.text, /\[대한 수입규제 · 무역협회 수입규제DB · 확인 [^\]]*\] 아는 사건 4건 · 감지 3건\(기준선 2026-10-30 이후\)\n- A · /);
-  assert.match(t.text, /최근 갱신 사건\(갱신순 · 출입 업종 분류 철강\/금속·화학·플라스틱\/고무·전기전자·기계\) 2\/2 · 그 밖 업종 2건\(company 낱말로 보기\):\n  2026-10-27 · EAEU 세이프가드 · 폴리머코팅 평판압연\(Flat Steel Products with Polymer Coating\) · 조사중 · 철강\/금속 · 최신 조사개시 2026-09-07\n  2026-10-28 · 인도 반덤핑 · 냉연강판/);
+  // 12-13: 위 감지 줄에 나온 EAEU 폴리머코팅 평판압연은 갱신 목록에서 뺀다
+  assert.match(t.text, /최근 갱신 사건\(갱신순 · 출입 업종 분류 철강\/금속·화학·플라스틱\/고무·전기전자·기계\) 1\/2 · 위 감지 줄과 같은 사건 1건 뺌 · 그 밖 업종 2건\(company 낱말로 보기\):\n  2026-10-28 · 인도 반덤핑 · 냉연강판/);
   assert.doesNotMatch(t.text, /짐바브웨 세이프가드 · 섬유판/);
   assert.doesNotMatch(t.text, /  2026-10-29 · 마다가스카르 세이프가드 · 현미/);   // 11-22: 출입 업종 밖 사건은 수만
-  assert.match((await call('trade_remedies', { section: 'kita', company: '마다가스카르' }, opts)).text, /  2026-10-29 · 마다가스카르 세이프가드 · 현미/);
+  // 낱말로 좁히면 업종 밖 사건도 — 위 감지 줄에 나왔으니 갱신 목록에선 뺀다(12-13)
+  assert.match((await call('trade_remedies', { section: 'kita', company: '마다가스카르' }, opts)).text, /- C · [^\n]* · 마다가스카르 세이프가드 · 현미 — [^\n]*\n[^\n]*\n- 최근 갱신 사건\(갱신순\) 0\/1 · 위 감지 줄과 같은 사건 1건 뺌:/);
   assert.doesNotMatch(t.text, /EU 철강 쿼터|미국 상무부/);
   const q = await call('trade_remedies', { section: 'kita', company: '포스코' }, opts);
   assert.match(q.text, /감지 1건/);
@@ -3409,7 +4505,8 @@ test('trade_remedies edis: USITC EDIS docs with snippets by tier, C hidden unles
   const docs = [
     d('898408', 'B', 'Petition', { onBehalfOf: 'Hanwha Solutions Corporation; Hanwha Q CELLS USA, Inc.', companies: ['한화솔루션'], pages: 41,
       snippets: ['Respondents respectfully request that the Commission review the ID and terminate the investigation with prejudice.'] }),
-    d('899140', 'B', 'Notice', { firmOrganization: 'USITC', officialReceivedDate: '2026/10/29 09:00:00', why: '지켜보는 조사의 위원회·판사 결정·공고', bodyError: '첨부 없음' }),
+    // 12-12 운영: 문서 제목 칸이 빈 위원회 의견(701-521 Opinion, Commission)이 '… Opinion, Commission · '처럼 빈 칸으로 끝났다
+    d('899140', 'B', 'Notice', { documentTitle: '', firmOrganization: 'USITC', officialReceivedDate: '2026/10/29 09:00:00', why: '지켜보는 조사의 위원회·판사 결정·공고', bodyError: '첨부 없음' }),
     d('900101', 'A', 'Complaint', { investigationNumber: '337-3900', investigationStatus: 'Preinstitution', onBehalfOf: 'Acme Corp.', companies: ['현대모비스'],
       why: '337 제소장 표지에 출입처 이름(피제소인 후보 — 원문 확인)', officialReceivedDate: '2026/11/02 14:00:00', pages: 4, snippets: ['Complainant requests a limited exclusion order.'] }),
     d('898800', 'C', 'Response', { onBehalfOf: 'First Solar, Inc.', why: '관련 일상 문서', securityLevel: 'Confidential' }),
@@ -3444,6 +4541,7 @@ test('trade_remedies edis: USITC EDIS docs with snippets by tier, C hidden unles
   assert.doesNotMatch(t2, /⚠ EDIS/);
   assert.doesNotMatch((await call('trade_remedies', { section: 'edis', company: '한화솔루션' }, o2)).text, /표지를 못 읽은/);
   assert.ok(t.text.indexOf('337-3900 Complaint') < t.text.indexOf('337-1494 Notice'));  // A first
+  assert.match(t.text, /· 337-1494 Notice\n/);
   assert.ok(t.text.indexOf('337-1494 Notice') < t.text.indexOf('337-1494 Petition'));  // then newest B
   assert.match(t.text, /제출 Sidley Austin LLP \(당사자 Hanwha Solutions Corporation; Hanwha Q CELLS USA, Inc\.\) · 출입처가 당사자인 서면 · 출입처 한화솔루션/);
   assert.match(t.text, /본문\(41쪽, 공개본 첫 첨부\) 발췌: "Respondents respectfully request[^"]*with prejudice\."/);
@@ -3547,7 +4645,10 @@ test('assembly bills: same-law same-day filings are one line, core laws are B, s
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/assembly-bills', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = await call('assembly_bills', {}, opts);
   assert.match(t.text, /\[새 발의 · 최근 14일 · 출입처 직결 법\(core\)\] 1묶음\n- 2026-10-25 · \[전력·에너지\] 법안 발의: 전기사업법 일부개정법률안 등 2건 — 김갑동·이을동 대표발의/);
-  assert.match(t.text, /\[단계 변화 · 최근 14일\] 2건\n- 2026-10-26 · \[철강·비철\] 법안 소관위 상정: 철강산업 경쟁력 강화 및 탄소중립 전환을 위한 특별법 일부개정법률안 \(직전 소관위 회부\) — 박병동 대표발의/);
+  assert.match(t.text, /\[단계 변화 · 최근 14일\] 2건\(소관위 회부 1건은 맨 아래 한 줄\)\n- 2026-10-26 · \[철강·비철\] 법안 소관위 상정: 철강산업 경쟁력 강화 및 탄소중립 전환을 위한 특별법 일부개정법률안 \(직전 소관위 회부\) — 박병동 대표발의/);
+  // 12-12: 소관위 회부는 줄마다 되풀이하지 않고 한 줄로
+  assert.match(t.text, /\n- 소관위 회부 1건\(발의 며칠 뒤 모든 법안이 거치는 절차 — 의안 주소는 위 새 발의 줄\): 전기사업법\(김갑동\)\n/);
+  assert.doesNotMatch(t.text, /법안 소관위 회부: 전기사업법/);
   assert.doesNotMatch(t.text, /산업안전보건법 일부개정/);
   assert.match((await call('assembly_bills', { include_related: true }, opts)).text, /산업안전보건법 일부개정법률안/);
   assert.doesNotMatch(t.text, /전남광주통합특별시/);                                    // 명칭 정비 법안은 직결 묶음에서 빠지고
@@ -3556,6 +4657,9 @@ test('assembly bills: same-law same-day filings are one line, core laws are B, s
   const bsec = r.text.split('[B · ')[1].split('[C · ')[0];
   assert.match(bsec, /국회 법안 · 전력·에너지\n   법안 발의: 전기사업법 일부개정법률안 등 2건/);
   assert.match(bsec, /법안 소관위 상정: 철강산업/);
+  // 12-12 운영: '26묶음' 아래 25줄만 보였다 — 잘렸으면 보이는 수를 함께
+  assert.match((await call('assembly_bills', { include_related: true, limit: 1 }, opts)).text, /\] 3묶음\(최근 1묶음만 보임 — limit=로 늘리기\)\n- /);
+  assert.doesNotMatch(t.text, /묶음만 보임/);
   assert.match(r.text.split('[C · ')[1], /법안 발의: 산업안전보건법 일부개정법률안/);
   assert.match(r.text.split('[C · ')[1], /법안 발의: 전남광주통합특별시 설치에 따른 지방행정체제 개편 반영을 위한/);
   assert.doesNotMatch(bsec, /전남광주통합특별시/);
@@ -3579,11 +4683,33 @@ test('assembly bills: same-law same-day filings are one line, core laws are B, s
   assert.match(ra, /법안 소관위 처리\(대안반영폐기\): 관세법 일부개정법률안 등 2건 — 문진석·최기상 대표발의 · 위원장 대안에 합쳐짐\(대안이 법사위로 — 내용은 대안 원문\)/);
   assert.equal((ra.match(/관세법 일부개정법률안/g) ?? []).length, 1);
   assert.match(ra, /법안 소관위 처리\(대안반영폐기\): 대외무역법 일부개정법률안 \(직전 소관위 상정\) — 김무역 대표발의/);
+  // 12-12: 본회의 칸이 찬 대안반영폐기는 대안이 이미 본회의 단계 — '대안이 법사위로'라고 쓰지 않는다
+  const { billLine } = await import('../cloudflare/assembly.mjs');
+  const plen = billLine({ kind: '본회의 대안반영폐기', law: '관세법', names: ['관세법 일부개정법률안'], leads: ['문진석', '최기상'], count: 2, from: '소관위 처리(대안반영폐기)' });
+  assert.match(plen, /법안 본회의 대안반영폐기: 관세법 일부개정법률안 등 2건 \(직전 소관위 처리\(대안반영폐기\)\) — 문진석·최기상 대표발의 · 위원장 대안에 합쳐짐\(대안이 본회의에서 처리된 날 함께 정리/);
+  assert.doesNotMatch(plen, /법사위로/);
   const altItems = (await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=168', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-10-26T01:00:00Z') })).json()).items;
   assert.ok(altItems.find((x) => x.id === 'bills:소관위 처리(대안반영폐기)|관세법|2026-10-26'));
   assert.ok(altItems.find((x) => x.id === 'bills:소관위 처리(대안반영폐기)|PRC_U1'));   // 한 건은 예전 id
   assert.deepEqual(dueAt(new Date('2026-10-27T23:40:00Z')), ['assembly-bills.yml']);  // Wed 08:40 KST
   assert.deepEqual(dueAt(new Date('2026-10-28T08:40:00Z')), ['earnings-compare.yml', 'assembly-bills.yml', 'dart-beat-monitor.yml']);  // Wed 17:40 KST(실적 업종 비교 11-04 추가)
+});
+
+test('assembly bills: the in-progress list names one law by one lead once (12-12)', async () => {
+  // 12-12 운영: '소관위 회부 66건: …, 석유 및 석유대체연료 사업법(전은수), …, 석유 및 석유대체연료 사업법(전은수)'가 같은 줄에 두 번
+  const opts = PRIVATE();
+  const env = opts.env;
+  const b = (id, law, lead, date) => ({ id, no: id.slice(4), name: `${law} 일부개정법률안`, law, committee: null, proposedOn: date, proposer: 'x의원 등 10인', lead,
+    core: '화학·정유', matched: [], stageIndex: 1, stage: '소관위 회부', stageAt: date,
+    url: `https://likms.assembly.go.kr/bill/billDetail.do?billId=${id}`, firstSeen: '2026-12-01T08:40:00+09:00', lastChecked: '2026-12-11T08:40:00+09:00', isNew: false });
+  const doc = { schema: 'assembly_bills/v1', generatedAt: '2026-12-11T08:40:00+09:00', status: 'complete', baselineSince: '2026-10-20T08:40:00+09:00',
+    checks: [{ source: '열린국회정보 발의법률안', status: 'ok', pages: 5, listed: 500, kept: 3 }],
+    bills: [b('PRC_P1', '석유 및 석유대체연료 사업법', '전은수', '2026-12-09'), b('PRC_P2', '국가자원안보 특별법', '전은수', '2026-12-09'),
+      b('PRC_P3', '석유 및 석유대체연료 사업법', '전은수', '2026-11-20'), b('PRC_P4', '석유 및 석유대체연료 사업법', '김원이', '2026-11-21')],
+    events: [], rules: ['국회의원 발의법률안(열린국회정보)이다.'], confirmedScoops: 0 };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/assembly-bills', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = await call('assembly_bills', {}, opts);
+  assert.match(t.text, /- 소관위 회부 4건: 석유 및 석유대체연료 사업법\(전은수\) 2건, 국가자원안보 특별법\(전은수\), 석유 및 석유대체연료 사업법\(김원이\)\n/);
 });
 
 test('상표(11-23): 같은 회사·같은 이름의 미국·유럽 출원은 등급 높은 줄 하나로 — 다른 나라 출원일·번호를 적는다', async () => {
@@ -3645,7 +4771,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   assert.match(t.text, /미확인\(0건 아님\): LG화학\(HTTP 500\)\n검색 0건\(영문 출원인 이름 형식 확인\): 포스코/);
   assert.match(t.text, /- \[B · 처음 보는 이름\] 현대자동차 · 「AERO DRIVE」 · 출원 2026-10-20 · 12류\(차량·부품\), 35류\(광고·사업관리\) · 출원번호 019000002 · 출원인 Hyundai Motor Company/);
   assert.match(t.text, /조회 정상 3\/4 · 대기 1곳\(제공기관 응답 22 뒤 72시간 대기, 2026-10-29T07:10부터 재시도\)/);
-  assert.match(t.text, /KIPRIS 호출 장부\(2026-10\): 상표 10\/150 · 전체 40\/900 — 이 저장소가 센 수, 계정 실제 사용량 아님/);
+  assert.match(t.text, /KIPRIS 호출 장부\(2026-10 · 10-26 07:10 상표 실행 때\): 상표 10\/150 · 전체 40\/900 — 이 저장소가 센 수, 계정 실제 사용량 아님/);
   assert.match(t.text, /출원인 이름 미확인 \+ 0건: KG모빌리티/);
   assert.match(t.text, /- \[B · 처음 보는 이름\] 현대자동차 · 「AERO DRIVE」 · 출원 2026-10-20\n   상품류: 12류\(차량·부품\), 35류\(광고·사업관리\) · 업종 핵심 12류/);
   assert.match(t.text, /\[C · 상품류 추가\] 현대자동차 · 「NUTRIMACY」/);
@@ -3807,6 +4933,39 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'trademarks'));  // private only
 });
 
+test('trademarks: the same name or the same figurative class set filed at another office is named on the line (12-12 Hyundai Essential Parts EU·US, figure KR·EU)', () => {
+  const cls10 = ['03', '09', '12', '14', '18', '21', '24', '25', '27', '28'];
+  const doc = {
+    filings: [
+      ...cls10.map((c, i) => ({ company: '현대자동차', title: '(문자 없는 도형 상표)', applicationDate: '2026-11-24', tier: 'C', classes: [c], applicationNumbers: [String(4020260254629 + i)] })),
+      { company: '현대자동차', title: '(문자 없는 도형 상표)', applicationDate: '2026-11-24', tier: 'C', classes: ['12'], applicationNumbers: ['4020260254800'] },
+      { company: '현대위아', title: '(문자 없는 도형 상표)', applicationDate: '2026-11-27', tier: 'C', classes: ['07', '09', '12'], applicationNumbers: ['4020260259581'] },
+    ],
+    eu: { filings: [
+      ...cls10.map((c, i) => ({ company: '현대자동차', title: '(FIGURATIVE)', applicationDate: '2026-12-03', tier: 'C', classes: [Number(c)], applicationNumber: String(19459201 + i) })),
+      ...['01', '07', '09', '11'].map((c, i) => ({ company: '현대자동차', title: 'Hyundai Essential Parts', applicationDate: '2026-11-30', tier: 'C', classes: [c], applicationNumber: String(19457088 + i) })),
+      { company: '현대자동차', title: 'GENESIS MAGMA', applicationDate: '2026-10-01', tier: 'C', classes: ['12'], applicationNumber: '19400000' },
+    ] },
+    us: { filings: [
+      ...['01', '07', '09', '11'].map((c, i) => ({ company: '현대자동차', title: 'HYUNDAI ESSENTIAL PARTS', applicationDate: '2026-11-30', tier: 'C', classes: [c], applicationNumber: String(50243911 + i) })),
+      { company: '기아', title: 'Hyundai Essential Parts', applicationDate: '2026-11-30', tier: 'C', classes: ['12'], applicationNumber: '50249999' },
+    ] },
+  };
+  const idx = crossOfficeIndex(doc);
+  assert.equal(crossOfficeNote({ company: '현대자동차', title: 'Hyundai Essential Parts', classes: ['01'] }, 'EM', idx), ' · 같은 이름을 다른 관청에도: 미국 2026-11-30');
+  assert.equal(crossOfficeNote({ company: '현대자동차', title: 'HYUNDAI ESSENTIAL PARTS', classes: ['01'] }, 'US', idx), ' · 같은 이름을 다른 관청에도: 유럽 2026-11-30');
+  // 국내 도형(이어진 출원번호 10건을 접은 줄) ↔ 유럽 도형(상품류마다 출원) — 상품류 묶음이 똑같을 때만
+  const krFig = { company: '현대자동차', title: '(문자 없는 도형 상표) · 같은 날 이어진 출원번호 10건 — 같은 도형일 수 있음(견본 이미지 확인)', classes: cls10 };
+  assert.equal(crossOfficeNote(krFig, 'KR', idx), ' · 같은 상품류 도형 상표를 다른 관청에도: 유럽 2026-12-03(같은 도형인지 견본 확인)');
+  assert.equal(crossOfficeNote({ company: '현대자동차', title: '(FIGURATIVE)', classes: cls10.map(Number) }, 'EM', idx), ' · 같은 상품류 도형 상표를 다른 관청에도: 국내 2026-11-24(같은 도형인지 견본 확인)');
+  assert.equal(crossOfficeNote({ company: '현대자동차', title: '(문자 없는 도형 상표)', classes: ['12'] }, 'KR', idx), '');      // 상품류 하나뿐인 도형은 잇지 않는다
+  assert.equal(crossOfficeNote({ company: '현대위아', title: '(문자 없는 도형 상표)', classes: ['07', '09', '12'] }, 'KR', idx), '');   // 다른 관청에 없음
+  assert.equal(crossOfficeNote({ company: '현대자동차', title: 'GENESIS MAGMA', classes: ['12'] }, 'EM', idx), '');                    // 한 관청만
+  assert.equal(crossOfficeNote({ company: '기아', title: 'Hyundai Essential Parts', classes: ['12'] }, 'US', idx), '');                // 다른 회사의 같은 이름은 아님
+  assert.equal(classLabel('24'), '24류(직물·침구)');
+  assert.equal(classLabel('27'), '27류(카펫·매트)');
+});
+
 test('patents_abroad: EPO OPS EP·WO publications are private, families grouped, throttle stops shown as unverified, radar_today lists them as C', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -3836,10 +4995,14 @@ test('patents_abroad: EPO OPS EP·WO publications are private, families grouped,
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = (await call('patents_abroad', {}, at)).text;
   assert.match(t, /조회 정상 4\/5 · 대기 1곳\(EPO 검색 black\(서버 overloaded\) — 공정 이용 규칙상 이번 실행 멈춤\) — 같은 주말 재시도 칸/);
-  assert.match(t, /EPO 서버 신호\(마지막 응답\): overloaded · 검색 black\(분당 0\)/);
+  // 12-13: EPO 신호는 읽는 말로(overloaded→과부하, black→차단), 멈춤 사유 속 영어 신호도
+  assert.match(t, /EPO 서버 신호\(마지막 응답\): 과부하 · 검색 차단\(분당 0\) · 멈춤: EPO 검색 차단\(서버 과부하\) — 공정 이용 규칙상/);
   assert.match(t, /이름 낱말만 같은 다른 출원인\(걸러 냄\): 포스코\(POSCO FUTURE M CO\., LTD\.\)/);
   assert.match(t, /조회 창 안 공개 0건: KG모빌리티 \(조회는 정상/);
   assert.match(t, /\[새로 본 공개 · 최근 30일\] 3건/);
+  // 12-13: 같은 패밀리(EP·WO)를 묶은 수를 머리에 — 꼬리 '남은 N묶음'과 단위가 맞게
+  assert.match(t, /\[새로 본 공개 · 최근 30일\] 3건 · 같은 패밀리를 묶어 2묶음\n/);
+  assert.doesNotMatch((await call('patents_abroad', { company: '포스코' }, at)).text, /같은 패밀리를 묶어/);   // 묶인 게 없으면 그대로
   assert.match(t, /국내 공개 연결\(저장된 공개 전체, 11-14 06:40\): 레이더 특허 감시\(KIPRIS\)와 이어짐 1 · 국내 우선권이지만 레이더 창 밖 1 · 한국 특허청 PCT 0 · 다른 수리관청 PCT 0 · 외국 출원 우선권 1 · 우선권 없음 0 \(KIPRIS 감시 문서 994건/);
   assert.match(t, /기술 분야 이력: 2026-07-17부터 쌓는 중 — 2027-01-13부터 '처음 보는 기술 분야' 표시/);
   assert.match(t, /- \[새 공개\] 현대자동차·기아 · 「전기차용 무선 충전 패드」\(국내 공개 제목\) · 영문 「WIRELESS CHARGING PAD FOR ELECTRIC VEHICLE」/);
@@ -3855,6 +5018,17 @@ test('patents_abroad: EPO OPS EP·WO publications are private, families grouped,
   assert.match(t, /- \[새 공개\] 현대자동차·기아 · 「전기차용 무선 충전 패드」\(국내 공개 제목\) · 영문 「WIRELESS CHARGING PAD FOR ELECTRIC VEHICLE」\n   WO2026200000A1\(국제특허\(PCT·WO\) 공개 2026-11-12\) · EP4567890A1\(유럽특허\(EP\) 공개 2026-11-11\)/);
   assert.equal((t.match(/WIRELESS CHARGING PAD/g) ?? []).length, 1);
   assert.match(t, /IPC B60L 53\/80\(전기차 동력·충전\), H01M 50\/204\(전지\) · 출원 2025-04-30 · 우선권 KR20240123456\(2024-05-02\)/);
+  // 12-13: 우선권은 날짜 차례로 — PCT가 앞에 적혀도 먼저 낸 한국 출원이 앞, 넷 이상이면 늦은 것을 자른다
+  {
+    const d2 = JSON.parse(JSON.stringify(doc));
+    d2.filings.push(pub('EP4851324A1', 'EP', '2026-11-12', 'NON-ORIENTED ELECTRICAL STEEL SHEET', { family: '90009', companies: ['포스코'], applicants: ['POSCO Co., Ltd'], ipc: ['C21D 8/12'], priority: null,
+      priorities: [{ number: 'WO2024IB63283', date: '2024-12-30' }, { number: 'KR20240100001', date: '2024-06-01' }, { number: 'KR20240100002', date: '2024-03-01' }, { number: 'KR20230182690', date: '2023-12-15' }] }));
+    await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(d2) }), env, {});
+    const t2 = (await call('patents_abroad', { query: 'ELECTRICAL STEEL' }, at)).text;
+    assert.match(t2, /우선권 KR20230182690\(2023-12-15\), KR20240100002\(2024-03-01\), KR20240100001\(2024-06-01\) · 처음 본 날/);
+    assert.doesNotMatch(t2, /WO2024IB63283/);
+    await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  }
   assert.match(t, /원문: https:\/\/worldwide\.espacenet\.com\/patent\/search\?q=pn%3DWO2026200000A1/);
   assert.doesNotMatch(t, /OLD BASELINE SEAT/);
   assert.match((await call('patents_abroad', { show_all: true, days: 120 }, at)).text, /OLD BASELINE SEAT/);
@@ -3868,6 +5042,10 @@ test('patents_abroad: EPO OPS EP·WO publications are private, families grouped,
   assert.match(r, /국제특허\(PCT·WO\) 공개 「전기차용 무선 충전 패드」\(영문 「WIRELESS CHARGING PAD FOR ELECTRIC VEHICLE」\) \(공개 2026-11-12, EP4567890A1·WO2026200000A1, IPC B60L 53\/80·H01M 50\/204, 국내 공개 1020260159700\(2026-11-05\)\)/);
   // 처음 보는 기술 분야는 B(확인할 변화), 해외 우선권 표시
   assert.match(r.split('[C · ')[0], /국제특허\(PCT·WO\) 공개 「HOT-ROLLED STEEL SHEET」 \(공개 2026-11-12, WO2026111111A1, IPC C25B 1\/04, 외국 출원 우선권\(US\) — 국내보다 해외 먼저일 수 있음\) · 처음 보는 기술 분야\(이력 2026-07-17부터\): 포스코 C25B — 새 사업 단서일 뿐 진출 확정 아님/);
+  // 12-12: 실제 공개에 잦은 소화(A62C)·라이다(G01S)·영상 부호화(H04N) 분류도 풀이를 붙인다
+  const doc2 = { ...doc, filings: [pub('EP4850769A1', 'EP', '2026-11-11', 'FIRE EXTINGUISHING DEVICE', { family: '90009', ipc: ['A62C 3/16', 'G01S 17/42', 'H04N 19/105', 'X99Z 1/00'] })], fresh: ['EP4850769A1'] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc2) }), env, {})).status, 200);
+  assert.match((await call('patents_abroad', {}, at)).text, /IPC A62C 3\/16\(소화·방화\), G01S 17\/42\(레이더·라이다 측위\), H04N 19\/105\(영상 통신·부호화\), X99Z 1\/00 · 출원/);
   const list = await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env });
   assert.ok(list.body.result.tools.some((x) => x.name === 'patents_abroad'));
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'patents_abroad'));  // 약관 3.2: 공개 연결엔 없음
@@ -3932,6 +5110,24 @@ test('live statistics: ECOS, KOSIS and customs lookups state ranges, keep varian
   assert.match(JSON.stringify(pub.body), /Unknown tool/);  // private path only
 });
 
+test('patents_abroad: 출입처 밖 공동 출원인(외부 회사·대학)을 한 줄로 (12-13 현대차·기아 + GRZ TECH SA)', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'epo_patents/v1', generatedAt: '2026-12-12T06:40:00+09:00', status: 'complete', source: 'EPO OPS 3.2',
+    window: { to: '2026-12-12', field: '공개일', firstDays: 120, weeklyDays: 35 }, baselineSince: '2026-11-07T06:40:00+09:00', baselinedCompanies: ['현대자동차'],
+    checks: [{ company: '현대자동차', status: 'ok', total: 2, got: 2, matched: 2 }],
+    filings: [{ id: 'EP4851104A1', country: 'EP', date: '2026-12-09', title: 'AUTOMATIC REGENERATION SETUP FOR METAL HYDRIDE-BASED STORAGE', titleLang: 'en',
+      applicants: ['HYUNDAI MOTOR CO LTD', 'KIA CORP', 'GRZ TECH SA', 'Hyundai Motor Company'], outsideApplicants: ['GRZ Technologies SA'], ipc: ['C01B 3/00'],
+      companies: ['현대자동차', '기아'], firstSeen: '2026-12-12T06:40:00+09:00', isNew: true, url: 'https://worldwide.espacenet.com/patent/search?q=pn%3DEP4851104A1' },
+    { id: 'EP4850947A1', country: 'EP', date: '2026-12-09', title: 'VEHICLE BODY-BATTERY ASSEMBLY', titleLang: 'en', applicants: ['HYUNDAI MOTOR CO LTD', 'KIA CORP'], ipc: ['B60K 1/04'],
+      companies: ['현대자동차', '기아'], firstSeen: '2026-12-12T06:40:00+09:00', isNew: true, url: 'https://worldwide.espacenet.com/patent/search?q=pn%3DEP4850947A1' }],
+    fresh: ['EP4851104A1', 'EP4850947A1'], seen: [], rules: [], confirmedScoops: 0 };
+  const at = { ...opts, now: new Date('2026-12-12T00:00:00Z') };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('patents_abroad', {}, at)).text;
+  assert.match(t, /   ⚑ 출입처 밖 공동 출원인: GRZ Technologies SA — 공동 연구·기술 협력 단서\(관계·계약은 회사 확인\)/);
+  assert.equal((t.match(/출입처 밖 공동 출원인/g) ?? []).length, 1);
+});
+
 test('non-MCP paths keep the canonical Pages redirect', async () => {
   const r = await worker.fetch(new Request(ORIGIN + '/scoop.json?v=1'), {}, {});
   assert.equal(r.status, 307);
@@ -3965,6 +5161,20 @@ function crc32(buf) {
   return ~c >>> 0;
 }
 
+test('kr_official 공장·관보 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
+  const opts = PRIVATE();
+  const five = (mk) => [1, 2, 3, 4, 5].map(mk);
+  const doc = { schema: 'kr_official/v1', generatedAt: NOW.toISOString(), checks: [], events: [],
+    gazette: five((i) => ({ id: `gz:${i}`, date: '2026-12-10', org: '국토교통부', teams: ['자동차'], title: `「자동차관리법 시행규칙」 입법예고 ${i}`, url: `https://gwanbo.go.kr/${i}` })),
+    factories: five((i) => ({ id: `fac:${i}`, company: '현대차', cmpnyNm: `현대자동차(주) 공장${i}`, rnAdres: `울산 북구 ${i}`, registeredOn: '2026-11-01', tags: ['[최근 등록 120일]'] })) };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const g = (await call('kr_official', { section: 'gazette', limit: 2 }, opts)).text;
+  assert.match(g, /\[관보 입법예고 · 출입처 업종 관련\] 5건\n[\s\S]*\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n   검증 상태: 관보/);
+  const f = (await call('kr_official', { section: 'factory', limit: 2 }, opts)).text;
+  assert.match(f, /\[최근 120일 등록 공장 · 등록일 기준\] 5곳[\s\S]*\n… 남은 3곳\(limit을 늘리거나 company로 좁히기\)\n/);
+  for (const section of ['gazette', 'factory']) assert.doesNotMatch((await call('kr_official', { section, limit: 5 }, opts)).text, /… 남은 \d+(건|곳)\(limit을 늘리거나/, section);
+});
+
 test('공장등록 주소 빈 칸이 채워지기만 한 줄(11-27 현대차 HMG Energy Park Anseong)은 C, 다른 변경이 함께면 그대로', async () => {
   const opts = PRIVATE();
   const ev = (id, text) => ({ id, kind: '등록 내용 변경', company: '현대차', factoryId: id, name: '현대자동차(주)HMG Energy Park Anseong', tier: 'B', text, detectedAt: '2026-11-27T08:10:00+09:00' });
@@ -3985,7 +5195,7 @@ test('공장등록 아침 실패(12-01 팩토리온 0/53)는 수집 상태에 13
     checks: [{ source: '공장등록 HL만도', company: 'HL만도', status: 'failed', error: 'ReadTimeout' }, { source: '관보 입법예고', status: 'ok', returned: 66 }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
   const t = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-01T01:30:00Z') })).text;
-  assert.match(t, /^- 공장등록·관보: 일부 실패 1건\(공장등록 HL만도\) — 평일 13:10 재시도에서 못 읽은 질의만 다시 조회\(그것도 실패하면 다음 평일 08:10\) — 해당 부분 0건은 미확인$/m);
+  assert.match(t, /^- 공장등록·관보: 일부 실패 1건\(공장등록 HL만도 — 이번 실행 처음 실패\) — 평일 13:10 재시도에서 못 읽은 질의만 다시 조회\(그것도 실패하면 다음 평일 08:10\) — 해당 부분 0건은 미확인$/m);
   // 같은 질의 묶음이 셋 넘게 실패하면 한 덩어리로, 오류 종류별 수(12-01 아침: ReadTimeout·결과코드 None·실행 시간 상한)
   const many = [['HL만도', 'ReadTimeout'], ['한국지엠', 'ReadTimeout'], ['현대제철', 'ReadTimeout'], ['GS칼텍스', '실행 시간 상한 — 다음 실행에서 조회'],
     ['LG화학', '실행 시간 상한 — 다음 실행에서 조회'], ['포스코', '결과코드 None']].map(([co, err]) => ({ source: `공장등록 ${co}`, company: co, status: err.startsWith('실행') ? 'partial' : 'failed', error: err }));
@@ -4236,7 +5446,10 @@ test('press check is dispatched after the morning watches and after the evening 
   assert.deepEqual(dueAt(new Date('2026-10-28T23:00:00Z')), ['scoop-radar.yml']);  // Thu 08:00 KST
   assert.deepEqual(dueAt(new Date('2026-10-29T06:00:00Z')), ['scoop-radar.yml']);  // Thu 15:00 KST
   assert.deepEqual(dueAt(new Date('2026-10-29T09:00:00Z')), ['scoop-radar.yml']);  // Thu 18:00 KST
-  assert.deepEqual(dueAt(new Date('2026-10-31T23:00:00Z')), []);                   // Sun 08:00 KST
+  // 12-12: 08:00·18:00 단독 판정은 주말에도(GitHub 예약이 토요일 새벽 한 번만 돌아 12시간 넘게 묵었다). 06:40·15:00은 평일만
+  assert.deepEqual(dueAt(new Date('2026-10-31T23:00:00Z')), ['scoop-radar.yml']);  // Sun 08:00 KST
+  assert.deepEqual(dueAt(new Date('2026-12-12T09:00:00Z')), ['scoop-radar.yml']);  // Sat 18:00 KST
+  assert.ok(!dueAt(new Date('2026-12-12T06:00:00Z')).includes('scoop-radar.yml'));  // Sat 15:00 KST — 평일만
   assert.deepEqual(dueAt(new Date('2026-10-28T21:10:00Z')), ['kr-fuel.yml']);      // Thu 06:10 KST
   assert.deepEqual(dueAt(new Date('2026-10-28T21:20:00Z')), ['us-epa.yml', 'leadership-watch.yml', 'kr-exec-market.yml', 'kr-stacks.yml']);       // Thu 06:20 KST(수시 임원 공시 11-05, 해외 법인 경영진 12-10)
   assert.deepEqual(dueAt(new Date('2026-10-28T09:50:00Z')), ['radar-press-check.yml']);  // Wed 18:50 KST
@@ -4304,6 +5517,25 @@ test('trade remedies: an unusual decision-memo topic in a notice naming a beat c
   assert.equal(rivalPaceLine(rev, Date.parse('2026-12-30T00:00:00Z')), '');                                        // 30일 지나면 안 셈
 });
 
+test('미국 상계관세 고시(12-12): 보도 대조는 제목에 덤핑만 있고 미국·상계 표시가 없는 기사를 다른 건으로(unlike)', async () => {
+  // 12-12 운영: 열연 상계관세 2024년분 예비(포스코 1.10%·현대제철 0.66%)가 국내 무역위 열연 반덤핑 기사로 '관련 보도 있음'이 됐다
+  const opts = PRIVATE();
+  const env = opts.env;
+  const at = '2026-12-12T09:30:00+09:00';
+  const named = [{ company: '포스코', mentions: 3, lines: ['POSCO'] }, { company: '현대제철', mentions: 2, lines: ['Hyundai Steel'] }];
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: at, checks: [], quotas: [], events: [], federalRegister: [
+      { id: 'fr:cvd', date: '2026-12-14', stage: '예비 판정', url: 'https://www.federalregister.gov/d/cvd', named, firstSeen: at,
+        title: 'Certain Hot-Rolled Steel Flat Products from the Republic of Korea: Preliminary Results and Rescission, in Part, of Countervailing Duty Administrative Review; 2024' },
+      { id: 'fr:ad', date: '2026-12-14', stage: '예비 판정', url: 'https://www.federalregister.gov/d/ad', named, firstSeen: at,
+        title: 'Certain Cut-to-Length Carbon-Quality Steel Plate from the Republic of Korea: Preliminary Results of Antidumping Duty Administrative Review; 2024-2025' }] }) }), env, {});
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-12-12T03:00:00Z') })).json();
+  const cvd = items.items.find((x) => x.id === 'fr:cvd')?.check;
+  assert.equal(cvd?.who, '포스코');
+  assert.deepEqual(cvd?.unlike, { 덤핑: ['美', '미국', '상무부', '상계', '보조금'] });
+  assert.equal(items.items.find((x) => x.id === 'fr:ad')?.check?.unlike, undefined);   // 반덤핑 고시는 그대로
+});
+
 test('무역구제 기사 포인트(11-08): 결정문 쟁점 한국어 풀이·품목 이름·세율 비교, 보도 대조는 품목 낱말까지', () => {
   assert.equal(memoGloss('Comment 5: Whether the Provision of KAUs Confers a Countervailable Benefit'), '탄소배출권(K-ETS 할당)을 보조금으로 볼지');
   assert.equal(memoGloss('Comment 8: Whether the Constructing and Operation of Workplace Nursery Program is Countervailable'), '직장어린이집 운영 지원을 보조금으로 볼지');
@@ -4348,13 +5580,17 @@ test('미국 관보 일몰 재심 끝(12-08): Continuation은 B(같은 품목 �
     title: 'Welded Line Pipe From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024',
     named: [{ company: '세아제강', mentions: 2, lines: ['SeAH Steel Corporation 1.03'] }], firstSeen: at };
   const rev = { ...cont, id: 'fr:2026-24862', title: 'Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Revocation of the Countervailing Duty Order' };
+  // 12-12: 본문 첫 문단이 붙은 ITC 판정 제목(판정을 못 읽은 저장본) — 'revocation of the countervailing duty order on … India'는 철폐가 아니다
+  const itcBody = { ...cont, id: 'fr:2026-25398', agency: 'International Trade Commission',
+    title: 'Forged Steel Fittings from India and South Korea; Determinations On the basis of the record1 developed in the subject five-year reviews, the United States International Trade Commission (“Commission”) determines, pursuant to the Tariff Act of 1930 (“the Act”), that revocation of the countervailing duty order on forged steel fittings from India and the antidumping duty orders on forged steel fittin' };
   await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
-    schema: 'trade_remedy/v1', generatedAt: at, checks: [], quotas: [], events: [], federalRegister: [cont, review, rev] }) }), opts.env, {});
+    schema: 'trade_remedy/v1', generatedAt: at, checks: [], quotas: [], events: [], federalRegister: [cont, review, rev, itcBody] }) }), opts.env, {});
   const now = new Date('2026-12-07T14:40:00Z');   // 23:40 KST — 게재 전날
   const rt = (await call('radar_today', { hours: 24 }, { ...opts, now })).text;
   const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
   assert.match(sec('B'), /미국 관보\(게재 예정 12-08 · 사전 공개본\) 일몰 재심 끝: Welded Line Pipe from the Republic of Korea and the Republic of Türkiye: Continuation of Antidumping Duty Orders — 한국산 반덤핑 명령 5년 더 유지\(계속\) · 같은 품목 상무부 고시의 출입처: 세아제강/);
   assert.match(sec('A'), /일몰 재심 끝: Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Revocation of the Countervailing Duty Order — 한국산 상계관세 명령 철폐/);
+  assert.doesNotMatch(rt, /Forged Steel Fittings[^\n]*명령 철폐/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now })).json();
   const chk = items.items.find((x) => x.id === 'fr:2026-24861')?.check;
   assert.deepEqual([chk?.who, chk?.terms], ['세아제강', ['반덤핑', '연장']]);
@@ -4636,6 +5872,30 @@ test('us_recalls: NHTSA full-file recalls with Korean links reach A; imports alo
   assert.deepEqual(dueAt(new Date('2026-10-28T08:10:00Z')), ['us-recalls.yml']);  // Wed 17:10 KST
 });
 
+test('us_recalls(12-12): 300자에서 자른 결함·조사 요약 원문 끝에 …, 짧은 원문은 그대로', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const long = `Honda is recalling certain vehicles equipped with certain Takata inflators. ${'The inflators may rupture due to propellant degradation. '.repeat(6)}`;
+  const doc = { schema: 'us_recalls/v1', generatedAt: '2026-12-12T17:10:00+09:00', windowDays: 21,
+    checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok', rows: 1 }], rules: [],
+    recalls: [
+      { id: 'nhtsa:26V765000', campaign: '26V765000', received: '2026-11-19', makes: ['HONDA'], models: 'ACCORD 2013', component: 'AIR BAGS', affected: 810592,
+        defect: long, url: 'https://www.nhtsa.gov/recalls?nhtsaId=26V765', why: [{ role: '제조사(출입처 브랜드)', beat: '혼다코리아', name: '혼다' }], firstSeen: '2026-12-12T17:10:00+09:00', isNew: true },
+      { id: 'nhtsa:26V791000', campaign: '26V791000', received: '2026-11-30', makes: ['MERCEDES-BENZ'], models: 'CLA 2027', component: 'STEERING', affected: 145,
+        defect: 'The locking pawl may be damaged.', url: 'https://www.nhtsa.gov/recalls?nhtsaId=26V791', why: [{ role: '제조사(출입처 브랜드)', beat: '벤츠코리아', name: '벤츠' }], firstSeen: '2026-12-12T17:10:00+09:00', isNew: true }],
+    invLookbackDays: 120,
+    investigations: [{ id: 'odi:DP26013', action: 'DP26013', type: '결함 청원 검토(DP)', kind: '조사 개시', opened: '2026-11-16', closed: null, models: 'HYUNDAI PALISADE 2020',
+      component: 'HVAC', subject: 'A/C Compressor Pulley Failure', summary: long, recallCampaigns: [], tier: 'B',
+      why: [{ role: '제조사(출입처 브랜드)', beat: '현대차', name: '현대차' }], beat: ['현대차'], url: 'https://www.nhtsa.gov/recalls?nhtsaId=DP26013', firstSeen: '2026-12-12T17:10:00+09:00', isNew: true }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-recalls', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('us_recalls', {}, opts)).text;
+  const defect = t.match(/결함\(원문\): ([^\n]*Takata[^\n]*)/)[1];
+  assert.ok(defect.endsWith('…') && defect.length <= 301, defect);
+  assert.match(t, /결함\(원문\): The locking pawl may be damaged\.\n/);
+  const summary = t.match(/요약\(원문\): ([^\n]*)/)[1];
+  assert.ok(summary.endsWith('…') && summary.length <= 301, summary);
+});
+
 test('us_recalls: consumer complaint spikes (pre-recall signal) are B, C after a same-part recall, and never A', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -4685,6 +5945,28 @@ test('us_recalls: consumer complaint spikes (pre-recall signal) are B, C after a
   const tl = items.items.find((x) => String(x.id).startsWith('cmpl:KIA:TELLURIDE')).check;
   assert.deepEqual(tl.terms, ['텔루라이드', '앞유리']);
   assert.ok(tl.alts['앞유리'].includes('윈드실드'));
+});
+
+test('us_recalls 결함조사·소비자 신고 급증 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
+  const opts = PRIVATE();
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const inv = (i) => ({ id: `odi:PE2600${i}`, action: 'PE26' + i, type: '예비평가(PE)', kind: '조사 개시', opened: `2026-11-0${i}`, models: `HYUNDAI MODEL${i} 2025`,
+    component: 'AIR BAGS', subject: `Subject ${i}`, why: [{ name: '현대차', role: '제조사(출입처 브랜드)', beat: '현대차' }], url: `https://www.nhtsa.gov/recalls?nhtsaId=PE2600${i}`, isNew: true });
+  const sp = (i) => ({ id: `cmpl:HYUNDAI:M${i}`, make: 'HYUNDAI', model: `M${i}`, beat: '현대차', brand: '현대차', complaints: 9, years: '2025(9)', tier: 'B',
+    parts: [{ component: 'STEERING', recent: 9, baselinePer28: 1 }], samples: [], recentRecalls: [], sameComponentRecall: [], url: 'https://api.nhtsa.gov/x',
+    firstSeen: now, lastSeen: now, active: true, isNew: true });
+  const doc = { schema: 'us_recalls/v1', generatedAt: now, windowDays: 21, checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok' }], rules: [], recalls: [],
+    investigations: [1, 2, 3, 4, 5].map(inv), complaints: { window: ['2026-11-11', '2026-12-09'], windowDays: 28, rules: [], spikes: [1, 2, 3].map(sp) } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-recalls', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('us_recalls', { limit: 2 }, opts)).text;
+  const odi = t.split('[결함조사(ODI)')[1].split('[소비자 결함 신고 급증')[0];
+  assert.match(odi, /출입처 관련 5건/);
+  assert.match(odi, /\n… 남은 3건\n/);
+  const cmp = t.split('[소비자 결함 신고 급증')[1].split('[제조사 통신')[0];
+  assert.match(cmp, /\] 3건/);
+  assert.match(cmp, /\n… 남은 1건\n/);
+  const all = (await call('us_recalls', { limit: 5 }, opts)).text;
+  assert.doesNotMatch(all.split('[결함조사(ODI)')[1].split('[제조사 통신')[0], /남은 \d+건/);
 });
 
 test('us_recalls: NHTSA manufacturer communications by campaign — powertrain warranty extension A, campaign B, C hidden unless show_all, baseline not pushed', async () => {
@@ -4742,7 +6024,7 @@ test('us_recalls: NHTSA manufacturer communications by campaign — powertrain w
   assert.deepEqual(items2.items.find((x) => x.id === 'tsb:KIA:WTY052').check.terms, ['텔루라이드', '무상수리']);   // 주제 없는 통신은 그대로
 });
 
-test('reporter board /r/<token> and homepage fragment /b/open: no scripts, no referrer, cards from radar_today data with unreported marked', async () => {
+test('reporter board /r/<token> and homepage fragment /b/open: no scripts, no referrer, cards from radar_today data with unreported marked', () => withOfflineFetch(async () => {
   const env = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding() };
   const get = (path, init) => worker.fetch(new Request(ORIGIN + path, init), env, {});
   assert.equal((await get('/r/wrong-token-0123456789abc')).status, 404);
@@ -4811,9 +6093,27 @@ test('reporter board /r/<token> and homepage fragment /b/open: no scripts, no re
   assert.deepEqual(factParts('엘에스엠앤엠(주): 배출구 1개가 3번 연속 평소의 10% 아래 — 5번(평소 50.8→최근 0.18) · 정비·점검일 수 있음(회사 확인)'),
     { title: '엘에스엠앤엠(주): 배출구 1개가 3번 연속 평소의 10% 아래', details: ['5번(평소 50.8→최근 0.18)'], notes: ['정비·점검일 수 있음(회사 확인)'] });
   assert.deepEqual(factParts('금호타이어 · [기재정정]유형자산취득결정 — 정정 중 큰 변경(취득예정일자 -36개월)').title, '금호타이어 · [기재정정]유형자산취득결정');
+}));
+
+test('USTR 관보 고시가 8건을 넘으면 남은 수를 적는다(12-13: 22건 중 8건만 보이던 것)', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const notices = Array.from({ length: 11 }, (_, i) => ({ date: '2026-12-03', title: `Notice ${i + 1} Section 301`, docket: `Docket No. USTR-2026-07${String(i).padStart(2, '0')}`,
+    url: `https://www.federalregister.gov/d/2026-2455${i}`, korea: false, sectors: [] }));
+  const doc = { schema: 'ustr_comments/v1', generatedAt: now, startedAt: now, status: 'ok', lookbackDays: 45, checks: [{ source: 'USTR 의견서 목록 1쪽', status: 'ok', returned: 10 }],
+    summary: { listed: 10, readNow: 10, waiting: 0, known: 10, scan: 0, nopdf: 0, failed: 0, korea: 0, items: 0, fresh: 0 }, notices, items: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/ustr-comments', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const u = (await call('us_comments', {}, opts)).text;
+  assert.match(u, /\[USTR 관보 고시 · 최근 45일\] 11건/);
+  assert.match(u, /Notice 8 Section 301/);
+  assert.doesNotMatch(u, /Notice 9 Section 301/);
+  assert.match(u, /… 남은 고시 3건\(company에 도켓 번호·제목 낱말로 좁히기\)/);
+  const q = (await call('us_comments', { company: 'Section 301' }, opts)).text;   // 낱말로 좁히면 20건까지
+  assert.match(q, /Notice 11 Section 301/);
+  assert.doesNotMatch(q, /남은 고시/);
 });
 
-test('homepage login: ID/password secrets give a 30-day signed session for /b/me; /b/open closes once login is set; lockout after repeated failures', async () => {
+test('homepage login: ID/password secrets give a 30-day signed session for /b/me; /b/open closes once login is set; lockout after repeated failures', () => withOfflineFetch(async () => {
   const H = 'https://shhong9173-art.github.io';
   const base = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding() };
   const req = (env, path, init = {}) => worker.fetch(new Request(ORIGIN + path, { ...init, headers: { Origin: H, ...(init.headers ?? {}) } }), env, {});
@@ -4861,7 +6161,7 @@ test('homepage login: ID/password secrets give a 30-day signed session for /b/me
   const pc = await req(env, '/auth/check', { method: 'OPTIONS' });
   assert.equal(pc.status, 204);
   assert.equal(pc.headers.get('Access-Control-Allow-Origin'), H);
-});
+}));
 
 test('foreign-news translation /ingest/translate: bearer only, Workers AI language model first (missing models skipped), m2m100 fallback, clean output', async () => {
   const calls = [];
@@ -5127,6 +6427,7 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   assert.match(u.text, /\[미국 주 환경 허가·공고 · 출입처 미국 공장 · 확인 [^\]]+\] 13건 · 원천 조지아 EPD 주간 공고 ok · 앨라배마 ADEM 공고 ok · 루이지애나 LDEQ 공고 ok/);
   assert.match(u.text, /- \[기준선\] 조지아 · 한화솔루션 · Hanwha Q Cells Georgia, Inc\.\(Bartow County · 100 Qcells Pkwy, White, 30184\) · Permit Application · 신청 30376 · 공고 주 2026-10-05 · 의견 마감 2026-11-06/);
   assert.match(u.text, /- \[신규\] 조지아 · 현대차 · Hyundai Motor Group Metaplant America LLC/);
+  assert.ok(u.text.indexOf('- [신규] 조지아 · 현대차') < u.text.indexOf('- [기준선] 조지아 · 한화솔루션'));   // 12-12: 신규가 기준선보다 먼저
   assert.match(u.text, /신청 이유: 「The addition of a rotary concentrator/);
   assert.match(u.text, /- 조지아 · 현대차 · Hyundai Motor Group Metaplant America LLC · 대기 허가 발급\(PSD\/NSR\) · 허가 3711-029-0015-P-02-0\(시설 029-00015\) · 발급 2026-10-20\n   원문: https:\/\/air\.gaepd\.org\/Permits\/View\/OP-31000\n   문서: Narrative https:\/\/air\.gaepd\.org\/Permits\/View\/ON-31000/);
   assert.match(u.text, /- 루이지애나 · 롯데케미칼 · Lotte Chemical Louisiana LLC Calcasieu · 상공위원회 안건\(세제 감면·고용 인센티브\) · 신청 20240515-A-ITE · 회의 2026-12-10 · 금액 칸 첫 값 \$3,902,899\n   안건 줄: 「20240515-A-ITE Lotte/);
@@ -5262,6 +6563,32 @@ test('노동위 회의(kr-labor): radar_today에 조정·부당노동행위 A·�
   assert.match(r.text, /노동위 회의\(조정·심판\): 일부 실패 3건\(서울지방노동위원회, 경남지방노동위원회, 부산지방노동위원회\(첫 화면만 실패 — 달력 회의는 읽음\)\)/);
 });
 
+test('kr_official 건축허가·통합환경허가·부정당제재·굴뚝 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 구역 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('kr-building', { schema: 'kr_building/v1', generatedAt: '2026-12-07T07:50:00+09:00', status: 'complete', plants: 10, parcelsResolved: 10, rules: [],
+    checks: [{ source: '건축HUB 건축인허가', status: 'ok' }], permits: [], events: [] });
+  await post('ieps-permits', { schema: 'ieps_permits/v1', generatedAt: '2026-12-11T13:40:00+09:00', status: 'ok', checks: [{ source: '통합환경허가 정보공개(게시판)', status: 'ok', returned: 30, pages: 3 }],
+    counts: {}, seen: [], items: [], events: [], rules: [] });
+  await post('procurement-sanctions', { schema: 'procurement_sanctions/v1', generatedAt: '2026-12-12T11:20:00+09:00', status: 'ok',
+    checks: [{ source: '나라장터 부정당제재업체', status: 'ok', ok: 1, of: 1 }], counts: {}, fields: [], companies: [], events: [], rules: [] });
+  await post('kr-stacks', { schema: 'kr_stacks/v1', generatedAt: '2026-12-12T15:00:00+09:00', status: 'complete', baselineSince: '2026-10-01T00:00:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 0 }], sites: [], events: [], rules: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => Promise.all(['building', 'ieps', 'sanction', 'stacks'].map(async (section) => (await call('kr_official', { section }, now)).text));
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'kr-building.yml', '2026-12-06T22:50:00Z', 'success'), run(2, 'kr-building.yml', '2026-12-08T04:30:00Z', 'failure'), run(3, 'kr-building.yml', '2026-12-09T04:30:00Z', 'failure'),
+    run(4, 'ieps-permits.yml', '2026-12-11T04:40:00Z', 'success'), run(5, 'ieps-permits.yml', '2026-12-12T04:40:00Z', 'failure'),
+    run(6, 'g2b-sanctions.yml', '2026-12-12T02:20:00Z', 'success'), run(8, 'g2b-sanctions.yml', '2026-12-12T07:20:00Z', 'failure'), run(7, 'kr-stacks.yml', '2026-12-12T06:00:00Z', 'success')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [bld, ieps, sanc, stacks] = await texts();
+  assert.match(bld, /\[공장 부지 건축허가 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-09 13:30 KST\) — 아래는 12-07 07:50 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n원천: /);
+  assert.match(ieps, /\[통합환경허가 정보공개 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 13:40 KST\) — 아래는 12-11 13:40 결과[^\n]*\n원천: /);
+  assert.match(sanc, /\[나라장터 부정당제재 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 16:20 KST\)[^\n]*\n원천: /);
+  assert.doesNotMatch(stacks, /이 결과 뒤 GitHub 실행/);   // 결과 뒤 실패 없음
+});
+
 test('통합환경허가 정보공개(ieps-permits, 11-21): 변경허가 B·통합허가 C, radar_today·kr_official section=ieps, 보도 대조 낱말', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -5381,6 +6708,33 @@ test('유럽 공장 환경영향평가(eu-site-permits, 12-07): 슬로바키아 
   assert.match((await call('partner_filings', { source: 'EIA', company: 'Nošovice' }, opts)).text, /출입처 공고 1건[\s\S]*MSK2510/);   // 마을 이름으로도 좁힌다
 });
 
+test('인도 공시·EU 환경영향평가·해외 기업결합·OSHA·주 환경 구역 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 구역 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('india-filings', { schema: 'india_filings/v1', generatedAt: '2026-12-12T13:10:00+09:00', status: 'complete', checks: [{ source: 'NSE 공시 RSS', status: 'ok', returned: 10 }], filings: [], events: [], rules: [] });
+  await post('eu-site-permits', { schema: 'eu_site_permits/v1', generatedAt: '2026-12-12T07:00:00+09:00', status: 'complete', checks: [], seen: [], retry: {}, notices: [], events: [], rules: [] });
+  await post('overseas-mergers', { schema: 'overseas_mergers/v1', generatedAt: '2026-12-12T12:30:00+09:00', status: 'ok', seen: {}, notices: [], rules: [], checks: [], events: [] });
+  await post('us-osha', { schema: 'us_osha/v1', generatedAt: '2026-12-12T08:00:00+09:00', status: 'complete', since: '2025-09-28', checks: [{ source: '미국 OSHA(노동부 API)', status: 'ok', returned: 0, kept: 0, calls: 1 }], inspections: [], sites: {}, events: [], dropped: [] });
+  await post('us-state-env', { schema: 'us_state_env/v1', generatedAt: '2026-12-12T08:10:00+09:00', status: 'complete', checks: [], notices: [], events: [], rules: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('partner_filings', { source: 'NSE' }, now)).text, (await call('partner_filings', { source: 'EIA' }, now)).text,
+    (await call('partner_filings', { source: 'MERGER' }, now)).text, (await call('us_litigation', {}, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'india-filings.yml', '2026-12-12T04:10:00Z', 'success'), run(2, 'india-filings.yml', '2026-12-12T07:10:00Z', 'failure'),
+    run(3, 'eu-site-permits.yml', '2026-12-11T22:00:00Z', 'success'), run(4, 'eu-site-permits.yml', '2026-12-12T09:00:00Z', 'failure'),
+    run(5, 'overseas-mergers.yml', '2026-12-12T03:30:00Z', 'success'), run(6, 'overseas-mergers.yml', '2026-12-12T10:30:00Z', 'failure'),
+    run(7, 'us-osha.yml', '2026-12-11T23:00:00Z', 'success'), run(8, 'us-osha.yml', '2026-12-12T10:00:00Z', 'failure'),
+    run(9, 'us-state-env.yml', '2026-12-11T23:10:00Z', 'success')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [india, eia, merger, lit] = await texts();
+  assert.match(india, /^\[인도 법인 공시 [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 16:10 KST\) — 아래는 12-12 13:10 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n/);
+  assert.match(eia, /^\[[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 18:00 KST\) — 아래는 12-12 07:00 결과/);
+  assert.match(merger, /^\[[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 19:30 KST\) — 아래는 12-12 12:30 결과/);
+  assert.match(lit, /\n\[미국 OSHA[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 19:00 KST\) — 아래는 12-12 08:00 결과/);
+  assert.doesNotMatch(lit.slice(lit.indexOf('[미국 주 환경')), /이 결과 뒤 GitHub 실행/);   // 실패 없는 구역엔 줄이 없다
+});
+
 test('해외 기업결합 심사(overseas-mergers, 12-08): 중국 지방 시장감독국 간이 사건 공시 — 사건 이름 출입처 A, 의견 마감·거래 개요, source=MERGER, 보도 대조 낱말', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -5435,7 +6789,10 @@ test('해외 기업결합 심사(overseas-mergers, 12-08): 중국 지방 시장�
     /마지막 고시 2026-25600\(2026-12-09 게재 예정 — 사전 공개본, 2026-11-01~2026-11-30 조기 종결분 70건\) · 출입처 사건 0 · 사전 공개본 1건/);
   // 12-10: 표가 그림으로만 실린 고시(2026-09704)는 실패가 아니라 미확인으로 따로 적는다
   assert.match(mergerSection({ ...doc, checks: [{ key: 'ftc', status: 'ok', listed: 6, read: 0, beat: 0, graphic: ['2026-09704'] }] }).join('\n'),
-    /원천 ok · 최근 고시 6개 · 이번에 새로 읽은 고시 0 · 출입처 사건 0 · 표가 그림이라 못 읽은 고시 2026-09704\(그 달 조기 종결분은 미확인 — 원문 PDF로만\)/);
+    /원천 ok · 최근 고시 6개 · 이번에 새로 읽은 고시 0 · 출입처 사건 0 · 표가 그림이라 못 읽은 고시 2026-09704\(그 고시의 조기 종결분은 미확인 — 원문 PDF로만\)/);
+  // 12-13: 게재일이 있으면 붙인다(어느 달이 빠졌는지)
+  assert.match(mergerSection({ ...doc, checks: [{ key: 'ftc', status: 'ok', listed: 6, read: 0, beat: 0, graphic: ['2026-09704', '2026-10001'], graphicPub: { '2026-09704': '2026-05-14' } }] }).join('\n'),
+    /표가 그림이라 못 읽은 고시 2026-09704\(2026-05-14 게재\)·2026-10001\(그 고시의 조기 종결분은 미확인/);
   assert.match(p, /- 2026-11-20 · A · 고려아연 · 미국 · 미 FTC HSR 조기 종결 · 「Example Holdings LLC; Korea Zinc Company, Ltd\.; Example Holdings LLC」\n {3}연방관보 게재 2026-12-07\(2026-25500, 2026-11-01~2026-11-30 조기 종결분\) · 이름 찾은 곳 거래 당사자\n/);
   assert.match(p, /- 2026-12-02 · A · 현대차 · 인도 · 경쟁위원회\(CCI\) 승인 보도자료 · 「CCI approves acquisition of the business undertaking of a tooling company by Hyundai Motor India Limited」\n {3}이름 찾은 곳 보도자료 제목\n {3}원문: https:\/\/www\.cci\.gov\.in\/combination\/press-release\/details\/722\/0/);
   assert.match(p, /- \[신규\] 2026-12-04 · A · 포스코 · 중국 · 베이징 시장감독국 간이 사건 공시 · 「浦项控股株式会社与某钢铁有限公司新设合营企业案」\n {3}의견 마감 2026-12-14\(공시일\+10일\) · 이름 찾은 곳 사건 이름\n {3}거래 개요\(공시표 원문\): 「浦项控股株式会社与某钢铁有限公司签署协议[^」]*」\n {3}원문: https:\/\/scjgj\.beijing\.gov\.cn\/[^ ]+t20261204_4967499\.html · 공시표 https:\/\/scjgj\.beijing\.gov\.cn\/[^ ]+\.docx/);
@@ -5510,6 +6867,20 @@ test('해외 법인 경영진 — 상업 등기(12-10): 체코 등기 이사 새
   const p = (await call('page_changes', { section: 'leadership' }, opts)).text;
   assert.match(p, /- [^\n]+ · B · 현대차 · 새 이름\n {3}가상 체코 공장 상업 등기 법정 기관에 새 이름: Youngho Choi[^\n]+\n {3}원문: https:\/\/or\.justice\.cz\/ias\/ui\/rejstrik-\$firma\?ico=12345678\n {3}검증 상태: 공식 상업 등기의 법정 기관 구성원 비교\(자동\)/);
   assert.equal(watchFromPackage({ name: '체코 등기', body: url }), '해외 법인 경영진(인사)');
+});
+
+test('page_changes (12-12): 열리지 않은 해외 법인 등기·경영진 페이지의 까닭은 예외 이름(ReadTimeout) 대신 읽는 말로', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const doc = { schema: 'leadership_watch/v1', generatedAt: now, status: 'partial', rules: [],
+    pages: [{ id: 'kia-sk-register', company: '기아', label: '기아 슬로바키아 공장(Kia Slovakia) 법인 등기 법정 기관', url: 'https://rpo.statistics.sk/', status: 'failed', error: '슬로바키아 법인 등기(RPO) ReadTimeout' },
+      { id: 'mobis-sk-register', company: '현대모비스', label: '현대모비스 슬로바키아 법인(Mobis Slovakia) 법인 등기 법정 기관', url: 'https://rpo.statistics.sk/', status: 'failed', error: '슬로바키아 법인 등기(RPO) HTTP 503' }],
+    checks: [], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const p = (await call('page_changes', { section: 'leadership' }, opts)).text;
+  assert.match(p, /기아 슬로바키아 공장\(Kia Slovakia\) 법인 등기 법정 기관\(슬로바키아 법인 등기\(RPO\) 응답 시간 초과\)/);
+  assert.match(p, /현대모비스 슬로바키아 법인\(Mobis Slovakia\) 법인 등기 법정 기관\(슬로바키아 법인 등기\(RPO\) HTTP 503\)/);   // HTTP 번호는 그대로
+  assert.doesNotMatch(p, /ReadTimeout/);
 });
 
 test('해외 법인 경영진 — 회사 화면↔등기 짝·옛 기록 정리(12-11): 한쪽만 바뀜 표시·명단 대조 줄·처음 상태, 옛 기록 정리는 C로 B 뒤', async () => {
@@ -5587,6 +6958,23 @@ test('해외 법인 경영진 — 본사 보도자료 RSS(12-11): 한국 언급�
   const item = radar.items.find((x) => x.id === 'ldr:hq-feed:0123456789');
   assert.deepEqual([item.check.who, item.check.terms, item.check.aka], ['BMW코리아', ['대표', '선임'], ['BMW그룹코리아']]);
   assert.match((await call('radar_today', {}, opts)).text, /본사 인사 보도자료|가상 본사 프레스클럽 보도자료\(2026-12-09\)/);
+});
+
+// 12-12 운영: 4902 혼다 스타터 모터 무상수리와 NHTSA EA26007(재시동 안 됨 공학분석)이 따로 놀았다 — 무상수리 줄에 결함조사 대조를 붙인다
+test('kr_fuel 무상수리(12-12): 같은 차종·연식·부품 낱말의 미국 결함조사(ODI)를 공지 아래에 붙임', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'kr_fuel/v1', generatedAt: '2026-12-12T20:01:00+09:00', fuelAt: '2026-12-12T20:01:00+09:00', status: 'complete', vehicles: [], rules: [],
+    checks: [{ source: '에너지공단 자동차 표시연비(공공데이터포털 15139827)', status: 'ok', rows: 1, beatRows: 1 },
+      { source: '자동차리콜센터 무상점검·수리 게시판', status: 'ok', returned: 5, pages: 1, total: 4212, newPosts: 0, newBeat: 0 }],
+    freeRepair: { checkedAt: '2026-12-12T20:01:00+09:00', total: 4212, rules: [], items: [{ id: 'grts:4902', no: '4902', title: '[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리',
+      date: '2026-12-01', company: '혼다코리아', detail: 'ok', maker: '기아 주식회사', model: 'ODYSSEY, PILOT', units: 258, produced: '2017-06-24 ~ 2026-02-19',
+      reason: '재시동이 되지 않을 수 있음', tier: 'B', why: '출입처 브랜드 무상수리 공지', url: 'https://www.car.go.kr/ri/grts/list.do#4902', us: { status: 'no-model' },
+      usInv: [{ key: 'EA26007', type: '공학분석(EA, 격상 단계)', kind: '조사 개시', opened: '2026-11-13', closed: '', models: ['ODYSSEY 2024~2026', 'PILOT 2024~2026'],
+        parts: ['스타터'], subject: 'No Restart After Auto Start/Stop Engages', url: 'https://www.nhtsa.gov/recalls?nhtsaId=EA26007', leadDays: 18 }] }] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const text = (await call('kr_fuel', {}, opts)).text;
+  assert.match(text, /미국 결함조사 대조\(자동 · 같은 차종·연식·부품 낱말 — 조사는 결함 확정 아님, 같은 결함인지 미확인\)\n {5}EA26007 공학분석\(EA, 격상 단계\) 조사 개시 · 개시 2026-11-13\(국내 공지보다 18일 앞\) · ODYSSEY 2024~2026·PILOT 2024~2026 · 맞은 낱말 스타터 · 「No Restart After Auto Start\/Stop Engages」 https:\/\/www\.nhtsa\.gov\/recalls\?nhtsaId=EA26007/);
+  assert.ok(text.indexOf('미국 결함조사 대조') < text.indexOf('원문: https://www.car.go.kr/ri/grts/list.do#4902'));
 });
 
 test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕시코 환경부 주간 관보 — 신청인 칸 포스코 A·결정 B·사업 설명 언급 C 숨김, 관보 번호·보도 대조 낱말', async () => {
@@ -5728,6 +7116,23 @@ test('출자 법인 미국 파산(us-litigation investeeBankruptcy, 12-07): 출�
   assert.match(r2, /\[출자 법인 미국 파산 신청 · [^\]]*\] 0건 · 미확인\(출자 법인 목록 조회 실패\(HTTP 500\)\)\n조회 실패·미설정 — 0건 아님\(미확인\)\./);
 });
 
+test('NBIM 의결권(12-12): 같은 주총 같은 사유는 위와 같음, 문장 중간에서 끊긴 사유는 …', () => {
+  const cut = 'Shareholders should have the right to seek changes to the board. We will consider whether the board has implemented governance';
+  const now = new Date('2026-12-12T10:00:00Z');
+  const doc = { generatedAt: '2026-12-12T18:20:00+09:00', checks: [{ source: 'NBIM 의결권 API', status: 'ok', companies: 34, found: 30 }],
+    meetings: [{ beat: '고려아연', company: 'Korea Zinc Co., Ltd.', date: '2026-09-09', type: 'Special', items: 7, against: 3, soft: 0,
+      contrary: [{ no: '2.1', text: 'Elect A as Outside Director', mgmt: 'For', vote: 'Against', why: cut },
+        { no: '2.2', text: 'Elect B as Outside Director', mgmt: 'For', vote: 'Against', why: cut },
+        { no: '3.1', text: 'Elect C as Audit Committee Member', mgmt: 'For', vote: 'Against', why: 'Board independence concerns' },
+        { no: '4', text: 'Amend Articles', mgmt: 'For', vote: 'Against', why: 'Board independence concerns' }] }] };
+  const t = nbimSection(doc, '', 4, { now }).join('\n');
+  assert.match(t, /2\.1 Elect A as Outside Director: 회사 For → NBIM Against — 사유 「[^」]*implemented governance …」/);
+  assert.match(t, /2\.2 Elect B as Outside Director: 회사 For → NBIM Against — 사유 위와 같음\n/);
+  assert.match(t, /3\.1 Elect C as Audit Committee Member: 회사 For → NBIM Against — 사유 「Board independence concerns」\n/);
+  assert.match(t, /4 Amend Articles: 회사 For → NBIM Against — 사유 위와 같음/);
+  assert.equal((t.match(/Shareholders should/g) ?? []).length, 1);
+});
+
 test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 다른 반대 A·투표 의사 표시·관련 기업 B, kr_signals section=nps 아래 NBIM 칸', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -5739,7 +7144,9 @@ test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 �
     { id: '9002', beat: '고려아연', related: false, company: 'Korea Zinc Co., Ltd.', date: day(4), type: 'Special', items: 5, against: 2, soft: 0, ahead: true, tier: 'A', contrary, firstSeen: now, readAt: now, sig: '5:2:0' },
     { id: '7001', beat: '효성중공업', related: true, company: 'Hyosung Heavy Industries Corp.', date: day(-6), type: 'Annual', items: 1, against: 0, soft: 1, ahead: false, tier: 'B',
       contrary: [{ no: '1', text: 'Elect Outside Director', proponent: 'Management', mgmt: 'For', vote: 'Abstain', why: '' }], firstSeen: now, readAt: now, sig: '1:0:1' },
-    { id: '8001', beat: '현대차', related: false, company: 'Hyundai Motor Co.', date: day(-250), type: 'Annual', items: 9, against: 0, soft: 0, ahead: false, tier: 'C', contrary: [], firstSeen: now, readAt: now, sig: '9:0:0' },
+    // 12-13: kr_signals의 120일 창은 시험 시계(NOW, 2026-10-26) 기준인데 day()는 실제 오늘 기준이라, 2027-03 초부터 day(-250)이 창 안에 들어와
+    // 이 시험이 깨진다(날짜를 85일 앞당겨 돌려 확인) — '창 밖' 주총은 시험 시계 기준 250일 전으로
+    { id: '8001', beat: '현대차', related: false, company: 'Hyundai Motor Co.', date: new Date(NOW.getTime() + 9 * 3600000 - 250 * 86400000).toISOString().slice(0, 10), type: 'Annual', items: 9, against: 0, soft: 0, ahead: false, tier: 'C', contrary: [], firstSeen: now, readAt: now, sig: '9:0:0' },
     { id: '6001', beat: '영풍', related: false, company: 'Young Poong Corp.', date: day(9), type: 'Special', items: 0, against: 0, soft: 0, ahead: true, tier: 'C', contrary: [], firstSeen: now, readAt: now, sig: '0:0:0' }];
   const events = [
     { id: 'nbim:9002:5:2:0', tier: 'A', kind: 'NBIM 의결권', company: '고려아연', related: false, date: day(4), ahead: true, detectedAt: now, url: 'https://www.nbim.no/en/responsible-investment/voting/our-voting-records/',
@@ -5790,6 +7197,19 @@ test('노르웨이 국부펀드 의결권(nbim-votes, 12-01): 회사 권고와 �
   assert.doesNotMatch(k, /Hyundai Motor Co\./);                     // 250일 전 정기주총은 120일 창 밖
 });
 
+test('국민연금 의결권 칸(12-13): limit보다 많으면 남은 수', async () => {
+  const opts = PRIVATE();
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const day = (d) => new Date(Date.now() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const npsVotes = [1, 2, 3, 4, 5, 6].map((i) => ({ no: i, name: `회사${i}`, companies: ['현대차'], meetingDate: day(-i), kind: '임시주총', firstSeen: now,
+    votes: ['찬성'], agenda: [{ no: '제1호', title: '이사 선임의 건', vote: '찬성' }], url: `https://fund.nps.or.kr/x${i}` }));
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '국민연금 의결권 행사', status: 'ok' }], npsVotes, decisions: [], prices: [], events: [] }) }), opts.env, {});
+  const k = (await call('kr_signals', { section: 'nps', limit: 2 }, opts)).text;
+  assert.match(k, /\[국민연금 의결권 행사[^\]]*\] 6건[\s\S]*… 남은 4건\(limit을 늘리거나 company로 좁히기\)/);
+  assert.doesNotMatch((await call('kr_signals', { section: 'nps', limit: 6 }, opts)).text, /… 남은 \d+건\(limit/);
+});
+
 test('나라장터 계약 표시(12-01 운영): 계약번호만 다른 같은 줄은 한 줄로, 계약일보다 한참 늦은 등록은 표시', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -5810,11 +7230,15 @@ test('나라장터 계약 표시(12-01 운영): 계약번호만 다른 같은 �
   const ks = { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '나라장터 계약', status: 'ok' }], g2bContracts, npsVotes: [], decisions: [], prices: [], events: [] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
   const k = (await call('kr_signals', { section: 'g2b' }, opts)).text;
-  assert.match(k, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순\] 3건\(계약번호만 다른 같은 줄 1건 합침\)/);
+  assert.match(k, /\[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 60일 · 금액 큰 순 · 다른 법인 의심 줄은 맨 뒤\] 3건\(계약번호만 다른 같은 줄 1건 합침\)/);
   assert.equal((k.match(/DCS 부품 개량 공사/g) ?? []).length, 1);
   assert.match(k, new RegExp(`같은 업체·계약명·금액 줄이 계약번호만 달리 2건\\(R26TE20431170 계약일 ${day(0)} · R26TE20390721 계약일 칸 비어 있음\\) — 재등록·정정일 수 있음`));
   assert.match(k, new RegExp(`계약번호 R26TE20423387[^\\n]* · 등록 ${day(-1)}\\(계약일보다 126일 늦게 — 계약 자체는 새 일이 아닐 수 있음\\)`));
   assert.doesNotMatch(k, /R26TE20431170[^\n]*등록 /);                       // 같은 날 등록은 표시 안 함
+  // 12-12 운영(GS칼텍스 함정유류 12-04 줄이 07-27에 본 같은 줄이 있는데도 [신규]): 앞서 본 같은 줄이 있으면 [신규]를 떼고 사정을 적는다
+  assert.doesNotMatch(k, /\[신규\] [^\n]*효성중공업/);
+  assert.match(k, /R26TE20390721 계약일 칸 비어 있음\) — 재등록·정정일 수 있음, 같은 계약인지 나라장터에서 확인 · 앞서 본 같은 줄이 있어 \[신규\] 표시 안 함/);
+  assert.match(k, /\[신규\] [^\n]*에쓰-오일/);                                // 같은 줄 없는 새 줄은 그대로
   // 12-02 운영(에쓰오일 항공유 1조1,325억원 계약일 2025-10-01이 12-02 B로): radar_today에도 늦은 등록을 적고, 60일 넘게 늦은 새 줄은 C
   const r = (await call('radar_today', { include_minor: true }, opts)).text;
   const tierOf = (no) => ['A', 'B', 'C'].find((t) => (r.split(`[${t} · `)[1] ?? '').split(/\n\[[ABC] · /)[0].includes(no));
@@ -5823,6 +7247,30 @@ test('나라장터 계약 표시(12-01 운영): 계약번호만 다른 같은 �
   assert.equal(tierOf('R26TE20437026'), 'B');
   assert.match(r, /계약번호 R26TE20437026[^\n]* · 등록 [\d-]+\(계약일보다 20일 늦게/);
   assert.deepEqual([g2bLateDays({ date: '2025-10-01', registered: '2026-12-01 10:00:00' }), g2bLateDays({ date: '', registered: '2026-12-01' })], [426, 0]);
+});
+
+test('나라장터 계약 표시(12-12 운영): 금액 변경 줄이 앞 계약으로 가리킨 줄은 따로 안 보인다', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const day = (d) => new Date(Date.now() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const base = { kind: '공사', title: '도림천 일대 대심도 빗물배수터널 건설공사(3차)', corp: '효성중공업 주식회사', bizno: '5788700896', partners: 14, companies: [], related: ['효성중공업'],
+    total: 440304000000, method: '수의계약', buyer: '서울특별시 도시기반시설본부', agency: '서울특별시 도시기반시설본부', big: false, firstSeen: now, isNew: false };
+  const g2bContracts = [
+    { ...base, id: 'g2bcntrct:R26TE20840588', contractNo: 'R26TE20840588', amount: 61336000000, date: day(0), prevAmount: 62431842000, sameRef: 'R26TE20762235' },
+    { ...base, id: 'g2bcntrct:R26TE20762235', contractNo: 'R26TE20762235', amount: 62431842000, date: day(-1), sameRef: 'R26TE20606064' },
+    // 앞 계약 번호가 같아도 다른 업체 줄은 그대로
+    { ...base, id: 'g2bcntrct:R26TE20762299', contractNo: 'R26TE20762235', corp: '다른건설 주식회사', bizno: '1112233333', amount: 5000000000, date: day(-1) },
+    // 다른 차수(2차)는 그대로
+    { ...base, id: 'g2bcntrct:R26TE20562325', contractNo: 'R26TE20562325', title: '도림천 일대 대심도 빗물배수터널 건설공사(2차)', amount: 44771000000, date: day(-2) }];
+  const ks = { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '나라장터 계약', status: 'ok' }], g2bContracts, npsVotes: [], decisions: [], prices: [], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
+  const k = (await call('kr_signals', { section: 'g2b' }, opts)).text;
+  assert.equal((k.match(/계약번호 R26TE20762235/g) ?? []).length, 1);   // 다른 업체 줄 하나만
+  assert.match(k, /금액 바뀜 62,431,842,000원\(약 624억원\)→61,336,000,000원\(약 613억원\) · 같은 계약참조번호 앞 계약 R26TE20762235의 변경·차수\(앞 계약 줄은 이 줄에 합침\)/);
+  assert.match(k, /다른건설 주식회사/);
+  assert.match(k, /빗물배수터널 건설공사\(2차\)/);
+  assert.doesNotMatch(k, /R26TE20606064의 변경·차수/);
 });
 
 test('나라장터 부정당제재(procurement-sanctions, 11-29): 새 줄 A·바뀜 B·관련 기업 C, 받은 칸 그대로, 미확인 곳, kr_official section=sanction', async () => {
@@ -5906,9 +7354,12 @@ test('인도 법인 공시(india-filings): radar_today에 설비 A·이사회 B,
   const nse = await call('partner_filings', { source: 'NSE' }, opts);
   assert.match(nse.text, /\[인도 법인 공시 · 현대차 인도법인\(NSE\) · 확인 [^\]]+\] 2건 · 원천 NSE 공시 RSS ok · RSS가 덮는 시간 2026-11-03T03:30 ~ 2026-11-03T21:03/);
   assert.match(nse.text, /- \[신규\] A · [^\n]+ KST · Hyundai Motor India Limited · Updates\n   설명: 「Hyundai Motor India Limited has informed the Exchange regarding capacity expansion at Talegaon plant\.」\n   첨부 첫머리: 「Talegaon plant capacity will be increased」/);
-  assert.match(nse.text, /Outcome of Board Meeting\n   설명: [^\n]*\n   첨부 첫머리: 회사 머리글\(등록 주소·CIN·누리집\)뿐 — 본문은 원문 PDF/);
+  assert.match(nse.text, /Outcome of Board Meeting\n   설명: [^\n]*\n   첨부 첫머리: 회사 머리글·받는 곳\(거래소 주소\)뿐 — 본문은 원문 PDF/);
   assert.equal(stripLetterhead('Hyundai Motor India Ltd. Regd. Office: Plot No. H-1, India. CIN L29309TN1996PLC035377 www.hyundai.com/in/en Sub: price increase'), 'Sub: price increase');
   assert.equal(stripLetterhead('Regd. Office: x www.hyundai.com/in/en Date: Nov 24 To, National Stock Exchange of India Limited … BSE Limited Dalal Street, Mumbai Sub: price increase'), 'Sub: price increase');
+  // 12-12 운영: 보도자료를 붙여 보내는 공문은 떼고, 거래소 받는 곳 주소뿐이면 본문 없음
+  assert.equal(stripLetterhead("Dear Sir/Ma’am Sub: Press Release Please find enclosed herewith a copy of the Press Release being issued by the Company. Kindly take the same on record. Thanking you, For Hyundai Motor India Limited Pradeep Chugh Company Secretary & Compliance Officer Encl: As above Hyundai Motor India Drives Happiness to 10 Million Indian Families"), 'Hyundai Motor India Drives Happiness to 10 Million Indian Families');
+  assert.equal(stripLetterhead('Date: November 24, 2026 To, National Stock Exchange of India Limited Exchange Plaza, C-1, Block G Bandra Kurla Complex Bandra (E), Mumbai – 400 051 BSE Limited Phiroze Jeejeebhoy Towers Dalal Street,'), '');
   assert.match(nse.text, /C 1건 숨김 — include_routine=true/);
   assert.doesNotMatch(nse.text, /Transcript/);
   assert.match((await call('partner_filings', { source: 'NSE', include_routine: true }, opts)).text, /\[기준선\] C · [^\n]+ · Analysts\/Institutional Investor Meet/);
@@ -5949,6 +7400,21 @@ test('임원 명단 변화(kr-exec): radar_today A·B(사람 이름 필수 대�
   assert.match((await call('kr_signals', {}, opts)).text, /\[임원 명단 변화 · 2026년 3분기\(9-30 기준\) ← 2026년 반기\(6-30 기준\) · 확인 [^\]]+ · 최근 14일\] A 1/);
 });
 
+test('지분공시·공시 시즌 비교표 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 기자 전용 연결에만', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const at = { ...opts, fetch: fakeFetch(), now: new Date('2026-11-14T21:05:00+09:00') };
+  const texts = async (o) => [(await call('governance_changes', { days: 30 }, o)).text, (await call('earnings_compare', {}, o)).text];
+  for (const t of await texts(at)) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'governance-watch.yml', '2026-10-25T22:40:00Z', 'success'), run(2, 'governance-watch.yml', '2026-11-12T22:40:00Z', 'failure'), run(3, 'governance-watch.yml', '2026-11-13T22:40:00Z', 'failure'),
+    run(4, 'earnings-compare.yml', '2026-11-13T09:40:00Z', 'success'), run(5, 'earnings-compare.yml', '2026-11-14T09:40:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-11-14T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [gov, earn] = await texts(at);
+  assert.match(gov, /^지분·지배구조 공시 · [^\n]*\n\[기자 전용\] ⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 11-14 07:40 KST\) — 아래는 10-26 07:40 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n수집 /);
+  assert.match(earn, /^공시 시즌 비교표 · [^\n]*\n\[기자 전용\] ⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 11-14 18:40 KST\) — 아래는 11-13 18:40 결과/);
+  for (const t of await texts({ fetch: fakeFetch(), now: at.now })) assert.doesNotMatch(t, /GitHub/);   // 공개 연결엔 없음
+});
+
 test('USTR 의견서 속 한국 오래됨(11-30): 토 09:20 결과가 월 저녁까지 그대로면(평일 20시간) 수집 상태 맨 위에', async () => {
   const opts = PRIVATE();
   const sat = '2026-11-28T09:20:00+09:00';
@@ -5960,6 +7426,33 @@ test('USTR 의견서 속 한국 오래됨(11-30): 토 09:20 결과가 월 저녁
   assert.match(await top('2026-11-30T21:00:00+09:00'), /- USTR 의견서 속 한국: ⚠ \d+시간 전 결과/);  // 월 07:20 실패 뒤 저녁
 });
 
+test('타사 공시 속 출입처·주총 이사 후보·NBIM 칸(12-13): limit보다 많으면 남은 수', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const ymd = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const day = (d) => new Date(Date.now() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const post = (feed, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  await post('dart-counterparty', { schema: 'dart_counterparty/v1', generatedAt: now, checks: [{ source: 'OpenDART', status: 'ok', returned: 5 }], events: [],
+    items: [1, 2, 3, 4, 5].map((i) => ({ id: `cp:${i}`, tier: 'B', date: ymd.replace(/-/g, ''), filer: `타사${i}`, report: '단일판매ㆍ공급계약체결', company: '현대제철', role: '계약상대', context: `현대제철 공급 ${i}`, url: `https://dart.fss.or.kr/cp${i}` })) });
+  const cp = (await call('kr_signals', { section: 'counterparty', limit: 2 }, opts)).text;
+  assert.match(cp, /… 남은 3건\(limit을 늘리거나 company로 좁히기\)/);
+  assert.doesNotMatch((await call('kr_signals', { section: 'counterparty', limit: 5 }, opts)).text, /남은 \d+건/);
+  const flag = { kind: '법정 한도: 재직 6년 초과 가능', tier: 'B', text: '재직 7년' };
+  await post('kr-exec-check', { schema: 'kr_exec_check/v1', generatedAt: now, status: 'complete', checks: [], counts: {}, people: [], events: [], rules: [],
+    candidates: [1, 2, 3, 4].map((i) => ({ company: '기아', name: `후보${i}`, reg: '사외이사', report: '주주총회소집공고', flags: [flag] })) });
+  const ex = (await call('kr_signals', { section: 'exec', limit: 2 }, opts)).text;
+  assert.match(ex, /\[주총 이사 후보 점검\] 후보 4명 · 표시 4명[\s\S]*… 남은 후보 2명\(company 낱말로 좁히기\)/);
+  assert.doesNotMatch((await call('kr_signals', { section: 'exec', limit: 4 }, opts)).text, /남은 후보/);
+  const meetings = [1, 2, 3, 4, 5].map((i) => ({ id: `m${i}`, beat: '고려아연', related: false, company: 'Korea Zinc Co., Ltd.', date: day(-i), type: 'Annual', items: 3, against: 1, soft: 0, ahead: false, tier: 'B',
+    contrary: [{ no: '1', text: 'Elect Director', proponent: 'Management', mgmt: 'For', vote: 'Against', why: '' }], firstSeen: now, readAt: now, sig: '3:1:0' }));
+  await post('nbim-votes', { schema: 'nbim_votes/v1', generatedAt: now, status: 'ok', checks: [{ source: 'NBIM 의결권 API', status: 'ok', companies: 34, found: 31 }], companies: [], meetings, events: [], rules: [] });
+  await post('kr-signals', { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [], npsVotes: [], decisions: [], prices: [], events: [] });
+  const nb = (await call('kr_signals', { section: 'nps', limit: 2 }, opts)).text;
+  assert.match(nb, /… 남은 주총 3건\(limit을 늘리거나 company로 좁히기\)/);
+  assert.doesNotMatch((await call('kr_signals', { section: 'nps', limit: 5 }, opts)).text, /남은 주총/);
+});
+
 test('평일 네 번 도는 감시 오래됨(11-30): 타사 공시 속 출입처 금 10:50 결과가 월 저녁까지 그대로면(평일 30시간) 표시', async () => {
   const opts = PRIVATE();
   const fri = '2026-11-27T10:50:00+09:00';
@@ -5968,6 +7461,17 @@ test('평일 네 번 도는 감시 오래됨(11-30): 타사 공시 속 출입처
   const top = async (iso) => (await call('radar_today', { hours: 24 }, { ...opts, now: new Date(iso) })).text.split('\n[')[1];
   assert.doesNotMatch(await top('2026-11-30T10:00:00+09:00'), /타사 공시 속 출입처\(거래상대\): ⚠/);
   assert.match(await top('2026-11-30T19:00:00+09:00'), /- 타사 공시 속 출입처\(거래상대\): ⚠ \d+시간 전 결과/);
+});
+
+test('USTR 관보 고시: 앞부분이 같은 긴 제목은 같은 부분을 줄이고 나라 이름이 보이게 (12-12 301조 결정 7건)', async () => {
+  const { noticeTitle } = await import('../cloudflare/overseas.mjs');
+  const b = 'Notice of Determination and Request for Comments Concerning Proposed Action in the Section 301 Investigation of Acts, Policies, and Practices of ';
+  const ts = [`${b}Brazil Related to Structural Excess Capacity`, `${b}the Republic of Korea Related to Structural Excess Capacity in Industrial Sectors`,
+    'Technical Corrections to the Harmonized Tariff Schedule of the United States'];
+  assert.equal(noticeTitle(ts[0], ts), 'Notice of Determination and … in the Section 301 Investigation of Acts, Policies, and Practices of Brazil Related to Structural Excess Capacity');
+  assert.match(noticeTitle(ts[1], ts), /^Notice of Determination and … in the Section 301 Investigation of Acts, Policies, and Practices of the Republic of Korea Related to/);
+  assert.equal(noticeTitle(ts[2], ts), ts[2]);                                   // 짧은 제목은 그대로
+  assert.equal(noticeTitle(ts[1], [ts[1]]), `${ts[1].slice(0, 130)}…`);          // 같은 앞부분 고시가 없으면 예전처럼 130자
 });
 
 test('USTR 의견서 속 한국(ustr-comments): 새로 게시된 것만 radar_today B, 본문에 출입처 이름이면 문서 알림, us_comments 아래 구역', async () => {
@@ -6011,6 +7515,31 @@ test('USTR 의견서 속 한국(ustr-comments): 새로 게시된 것만 radar_to
   const steel = await call('us_comments', { company: 'steel', only_new: true }, opts);
   assert.match(steel.text, /\] 1건\(감시 시작 뒤 새로 게시 1건\)/);
   assert.match((await call('us_comments', {}, PRIVATE())).text, /아직 수집 전|미 연방 의견서/);   // 저장본이 없으면 미확인
+});
+
+test('USTR 의견서 대목 12-12: 수집기가 한국 낱말 앞 380자부터 잘라 둔 대목은 한국 낱말 조금 앞부터 보여 준다', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const today = new Date(NOW.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+  const lead = 'and associated compliance procedures necessary for commercial supply of other products to distant markets and partners. '.repeat(4).slice(0, 380);
+  const excerpt = `${lead}South Korea imported approximately 111 million metric tons of steelmaking coal while Hyundai Steel expanded its electric arc furnace capacity.`;
+  const doc = { schema: 'ustr_comments/v1', generatedAt: now, startedAt: now, status: 'ok', lookbackDays: 45, checks: [{ source: 'USTR 의견서 목록 1쪽', status: 'ok', returned: 250 }],
+    summary: { listed: 250, readNow: 1, waiting: 0, known: 1, scan: 0, nopdf: 0, failed: 0, korea: 1, items: 2, fresh: 2 }, rules: [], notices: [],
+    items: [{ id: 'ustr:USTR-2026-0498-0029', commentId: 'USTR-2026-0498-0029', tier: 'B', submitter: 'National Mining Association', docketId: 'USTR-2026-0498', docketTitle: 'NTE 2027',
+      postedDate: today, url: 'https://www.regulations.gov/comment/USTR-2026-0498-0029', korea: 15, pages: 27, sectors: ['철강·비철'], companies: ['현대제철'], excerpts: [excerpt], passages: 4, firstSeen: now, baseline: false },
+    { id: 'ustr:USTR-2026-0498-0030', commentId: 'USTR-2026-0498-0030', tier: 'B', submitter: 'Short Lead Council', docketId: 'USTR-2026-0498', docketTitle: 'NTE 2027',
+      postedDate: today, url: 'https://www.regulations.gov/comment/USTR-2026-0498-0030', korea: 2, pages: 3, sectors: ['자동차'], companies: [], excerpts: ['Exports to Korea face barriers on automobiles.'], passages: 1, firstSeen: now, baseline: false }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/ustr-comments', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const u = (await call('us_comments', {}, opts)).text;
+  const line = u.split('\n').find((l) => l.includes('대목: «') && l.includes('South Korea'));
+  assert.ok(line, '기본 화면 대목에 한국 낱말이 보인다');
+  assert.match(line, /대목: «…[a-z]/);                                                   // 앞을 줄인 표시, 낱말 첫머리부터
+  assert.ok(line.indexOf('South Korea') - line.indexOf('«') < 140);
+  assert.match(u, /대목: «Exports to Korea face barriers on automobiles\.»/);            // 한국 낱말이 앞에 있으면 그대로
+  assert.match((await call('us_comments', { company: 'compliance procedures' }, opts)).text, /National Mining Association/);   // 찾기는 저장된 대목 전체로
+  const today2 = (await call('radar_today', {}, opts)).text;
+  const nma = today2.split('\n- ').find((x) => x.includes('National Mining Association'));
+  assert.match(nma, /본문에 현대제철: 「…[^」]*South Korea imported/);
 });
 
 test('정기보고서 숨은 대목(kr-report-notes): radar_today B — 매각·철수 줄만 문서 알림(12-02), 제재·소송은 취재 단서, kr_signals report 구역·생략 대목 미확인', async () => {
@@ -6198,6 +7727,8 @@ test('수시 임원 공시·타사 임원 명단(kr-exec-market): radar_today A�
       { id: 'execm:20261104000229|appointed|김전무', tier: 'B', kind: '독립이사 선임', company: '부품사', beat: '현대차', source: '독립이사 신고', detectedAt: now,
         url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261104000229', text: '부품사 독립이사 선임 신고(2026-11-04 접수) — 김전무 1962년생 · 경력 「현대자동차 구매본부장(전무)」',
         person: { name: '김전무' }, flags: [{ kind: '출입처 출신', text: '경력 「현대자동차 구매본부장(전무)」 · 같은 업종 회사' }] },
+      { id: 'execm:20261126800558|성낙섭', tier: 'B', kind: '대표이사 변경', company: '현대모비스', source: '대표이사 변경', detectedAt: now,
+        url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800558', text: '현대모비스 대표이사 변경 공시(2026-11-26) — 변경 전 「정의선, 이규석」 → 변경 후 「정의선, 성낙섭」', person: { name: '성낙섭' }, flags: [] },
       { id: 'execm:00999009|202611012|x', tier: 'C', kind: '타사 등기임원', company: '작은회사', source: '임원 현황', detectedAt: now, url: 'https://dart.fss.or.kr/x', text: '작은회사 … 박작은', person: { name: '박작은' }, flags: [] },
       { id: 'execm:20260811000705|지난후보', tier: 'B', kind: '이사 후보', company: '고려아연', source: '주총 소집공고', detectedAt: now, baseline: true, filed: '2026-08-11',
         url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260811000705', text: '고려아연 주총 소집공고(2026-08-11) 이사 후보 — 지난후보 1960년생 독립이사', person: { name: '지난후보' },
@@ -6214,7 +7745,8 @@ test('수시 임원 공시·타사 임원 명단(kr-exec-market): radar_today A�
   assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must], ['부품사', ['김전무', '인사'], ['김전무']]);
   const k = await call('kr_signals', { section: 'exec' }, opts);
   assert.match(k.text, /\[임원 명단 변화\(정기보고서\)\] 아직 수집 전/);
-  assert.match(k.text, /\[수시 임원 공시·타사 임원 명단 · 확인 [^\]]+ · 최근 60일\] A 1 · B 2 · C 1\(C는 show_all=true 또는 company 낱말로\)/);
+  assert.match(k.text, /\[수시 임원 공시·타사 임원 명단 · 확인 [^\]]+ · 최근 60일\] A 1 · B 3 · C 1\(C는 show_all=true 또는 company 낱말로\)/);
+  assert.match(k.text, /- \[신규\] B · [\d-]+ [\d:]+ · 현대모비스 · 대표이사 변경\n   잡힌 사실: 현대모비스 대표이사 변경 공시/);   // 12-12: 원천·종류가 같으면 한 번만
   assert.match(k.text, /명단 순환 800\/4013곳 본 적 있음\(처음 본 회사는 기준선\)/);
   assert.match(k.text, /- \[신규\] B · [\d-]+ [\d:]+ · 부품사 · 독립이사 신고 독립이사 선임 · 출입처 현대차 출신\n   잡힌 사실: 부품사 독립이사 선임 신고/);
   assert.doesNotMatch(k.text, /박작은/);
@@ -6392,7 +7924,8 @@ test('영국 TRA 공개기록(11-13): 출입처·한국 정부가 낸 문서와 
   assert.match(t, /\[영국 TRA 공개기록 · 한국산 진행 조사 1건 · 확인 [^\]]+ · 기준선 2026-10-20\]\n- AD0092 Suspension Polyvinyl Chloride from China, Mexico, and South Korea · Dumping Investigation · 개시 2026-08-04 · 목록 갱신 2026-10-25 · 공개기록 29줄\(낸 곳 14곳\) · 출입처 당사자 LG화학·한화솔루션 · 한국 정부 참여\n   원문: https:\/\/public-file/);
   assert.match(t, /문서\(게시일 기준\): A·B 2건 · 그 밖 C 1건 숨김\(show_all=true\)/);
   assert.match(t, /- A \[신규\] · 게시 2026-10-25 · AD0092 · LG Chem, Ltd\.\(Exporter\) · 「General」\n   출입처가 낸 문서 · 출입처 LG화학\n   파일 1개: 0-LGC-Request-for-Immediate-Termination\.pdf\n   본문 못 읽음\(글자 없음\(스캔 이미지일 수 있음\)\)\n   원문: /);
-  assert.match(t, /   본문 대목\(CD-01890_Note\.pdf, 3쪽 중 앞 40쪽\): "If so, the normal value for LG Chem, Ltd\. and Hanwha Solutions Corporation/);
+  assert.match(t, /   본문 대목\(CD-01890_Note\.pdf, 3쪽 전부\): "If so, the normal value for LG Chem, Ltd\. and Hanwha Solutions Corporation/);
+  assert.doesNotMatch(t, /3쪽 중 앞 40쪽/);                // 12-13: 40쪽 이하는 다 읽은 것
   assert.doesNotMatch(t, /Tianjin Bohua/);
   assert.match((await call('trade_remedies', { section: 'tra', show_all: true }, opts)).text, /- C \[신규\] · 게시 2026-10-24 · AD0092 · Tianjin Bohua/);
   assert.match((await call('trade_remedies', { section: 'tra', company: 'LG화학' }, opts)).text, /문서\(게시일 기준\): A·B 2건/);
@@ -6614,6 +8147,8 @@ test('문제 임원 점검(kr-exec-check): radar_today A·B(단서 표시), kr_s
     career: { org: '한빛카드', role: '대표이사', start: 2019, end: 2021 } },
   { agency: '금감원', org: '오성증권㈜', date: '2015-01-01', timing: 'timing_unknown', strong: false, count: 3, first: '2013-02-01', last: '2015-01-01', url: 'https://www.fss.or.kr/y', career: { org: '오성증권', role: '사장', start: null, end: null, rosterAbsent: [2014, 2015] } },
   { agency: '금감원', org: '한빛은행', date: '2021-03-01', timing: 'overlap', strong: false, inst: '기관주의', violation: '2016-01~2018-09', violationOutside: true, ceoText: '…한빛은행은 前 은행장 甲 재임 중 내부통제기준을…', url: 'https://www.fss.or.kr/z', career: { org: '한빛은행', role: '은행장', start: 2020, end: 2021, source: '명단' } }];
+  // 12-13: 제재 1건이면 날짜 하나만('2026-07-08~2026-07-08'로 찍히던 것)
+  sanc.people[0].sanctions.push({ agency: '개인정보위', org: '한빛일보', date: '2026-07-08', timing: 'timing_unknown', strong: false, count: 1, first: '2026-07-08', last: '2026-07-08', career: { org: '한빛일보', role: '회장', start: null, end: 2026 } });
   sanc.events.push({ id: 'execc:cccc', reviewStatus: 'active', tier: 'B', kind: sflag.kind, company: '현대차', detectedAt: now, url: 'https://dart.fss.or.kr/x1', person: { name: '김오래' }, flags: [sflag],
     text: `현대차 이사(사외이사) 김오래 1955년생 — ${sflag.kind}: ${sflag.text}` });
   await worker.fetch(new Request(ORIGIN + '/ingest/kr-exec-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(sanc) }), env, {});
@@ -6622,6 +8157,7 @@ test('문제 임원 점검(kr-exec-check): radar_today A·B(단서 표시), kr_s
   const sScreen = (await call('kr_signals', { section: 'exec', company: '김오래' }, opts)).text;
   assert.match(sScreen, /   공식 제재: 개인정보위 2022-03-18 한빛카드 — 안전조치의무 — 과징금 7,088만원 · 경력 「한빛카드 대표이사 2019~2021」 기간 겹침 · https:\/\/www\.pipc\.go\.kr\/x/);
   assert.match(sScreen, /   공식 제재\(C\): 금감원 오성증권㈜ 제재 3건\(2013-02-01~2015-01-01\) · 경력 「오성증권 사장 \?~\?」 재임 기간 미확인 · 그 회사 연말 등기임원 명단\(2014·2015\)에 없음/);
+  assert.match(sScreen, /   공식 제재\(C\): 개인정보위 한빛일보 제재 1건\(2026-07-08\) · 경력 「한빛일보 회장 \?~2026」 재임 기간 미확인/);
   assert.match(sScreen, /   공식 제재\(C\): 금감원 2021-03-01 한빛은행 — 기관주의 · 위반 기간 2016-01~2018-09\(재임 기간 밖\) · 사업보고서 임원 명단 「한빛은행 은행장 2020~2021」 기간 겹침/);
   assert.match(sScreen, /기간 겹침 · https:\/\/www\.fss\.or\.kr\/z\n     제재대상사실 최고 경영자 언급\(공개안엔 이름 없음 — 그 사람이라는 근거 아님\): 「…한빛은행은 前 은행장 甲 재임 중 내부통제기준을…」/);
   // 공정위 원문 요약(과징금·사건명·의결서 대표이사 칸)과 주총 이사 후보 점검
@@ -6733,7 +8269,10 @@ test('타사 공시 속 출입처(dart-counterparty): radar_today A·대조 낱�
   assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /타사 공시 속 출입처\(거래상대\) · LG화학\n   국도화학 공시 「영업양수결정\(종속회사의주요경영사항\)」\(20261026\) — LG화학이\(가\) 자산·영업·지분 거래 상대 · 금액 78,437,000,000원\(약 784억원\)/);
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hit = radar.items.find((x) => x.id === 'dcp:20261026800562');
-  assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must, hit.check.alts['인수']], ['LG화학', ['인수'], ['국도화학'], ['인수', '매각', 'M&A']]);
+  assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must], ['LG화학', ['인수'], ['국도화학']]);
+  // 12-11: 양수도 기사는 '통합·재편·출자·양도'로도 쓴다(여천NCC ↔ 한화솔루션 여수 PE — 「한화솔루션, 여천NCC에 2725억 투입…석화 통합 속도」)
+  assert.deepEqual(hit.check.alts['인수'].slice(0, 3), ['인수', '매각', 'M&A']);
+  for (const w of ['양수', '양도', '통합', '재편', '출자']) assert.ok(hit.check.alts['인수'].includes(w), w);
   assert.equal(hit.check.since, '2026-10-26');   // 11-30: 대조 시작일은 접수일(접수번호 앞 8자리)
   const k = await call('kr_signals', { section: 'counterparty' }, opts);
   assert.match(k.text, /\[타사 공시 속 출입처\(거래상대\) · DART 시장 전체 · 확인 [^\]]+ · 접수 최근 30일\] 2건/);
@@ -6748,8 +8287,12 @@ test('타사 공시 속 출입처(dart-counterparty): radar_today A·대조 낱�
   assert.match(k.text, /SGC E&C 「\[기재정정\]단일판매ㆍ공급계약체결\(자율공시\)」 → OCI · 공급계약 상대\n   원문 발췌: 「계약상대 OCI TOKUYAMA SEMICONDUCTOR MATERIALS Sdn\. Bhd\.」 · 금액 128,764,176,527원\([^)]+\)\n   정정: 계약금액 총액 1,014억→1,288억\(\+26\.9%\) · 큰 변경: 계약금액 총액 \+27%\n   원문: /);
   assert.match(k.text, /같은 그룹 계열사 공시 1건 접음 — include_mentions=true/);
   assert.match(k.text, /   회사 이름 미기록 「제목 미기록」\(2026-10-26 · 창에서 빠질 때까지 파일 없음\) https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=20261026900998/);
-  assert.match(k.text, /   케스피온 「\[첨부정정\]주요사항보고서\(유형자산양도결정\)」\(2026-10-26 · 첨부만 고친 정정 — 본문은 원 공시\) https:/);   // 11-30
-  assert.match(k.text, /원문을 못 읽은 공시 3건\(DART 원문 API가 여러 실행 '파일 없음' — 거래상대를 못 봄, 미확인 · 제목만, 필요하면 원문 직접\):\n   어떤부품 「단일판매ㆍ공급계약체결」\(2026-10-26\) https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=20261026900999/);
+  // 12-12: 첨부만 고친 정정은 맨 아래 한 줄로 접고 진짜 못 읽은 공시만 센다 — 회사로 좁히면 주소까지(11-30 줄)
+  assert.match(k.text, /첨부만 고친 정정 1건은 본문 파일이 없어 제목만\(본문은 원 공시 — 원 공시에 출입처가 있었으면 그때 잡힘\): 케스피온\(10-26\) — 주소는 company로 좁히기/);
+  assert.doesNotMatch(k.text, /   케스피온 「/);
+  assert.match((await call('kr_signals', { section: 'counterparty', company: '케스피온' }, opts)).text,
+    /원문을 못 읽은 공시 1건[^\n]*\n   케스피온 「\[첨부정정\]주요사항보고서\(유형자산양도결정\)」\(2026-10-26 · 첨부만 고친 정정 — 본문은 원 공시\) https:/);
+  assert.match(k.text, /원문을 못 읽은 공시 2건\(DART 원문 API가 여러 실행 '파일 없음' — 거래상대를 못 봄, 미확인 · 제목만, 필요하면 원문 직접\):\n   어떤부품 「단일판매ㆍ공급계약체결」\(2026-10-26\) https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=20261026900999/);
   assert.doesNotMatch((await call('kr_signals', { section: 'counterparty', company: 'LG화학' }, opts)).text, /원문을 못 읽은 공시/);   // 회사로 좁히면 그 회사 제목만
   assert.match((await call('kr_signals', { section: 'counterparty', include_mentions: true }, opts)).text, /현대글로비스 「단일판매ㆍ공급계약체결」 → 현대차 · 공급계약 상대 · 같은 그룹 계열사 공시/);
   // 11-30: 원문 API가 아직 파일을 안 준 공시(파일 없음, 세 번 전)는 실패가 아니라 대기 — 수집 상태에 이유를 적고 '일부 실패'로 안 센다
@@ -6939,6 +8482,25 @@ test('지분·자사주 변동(governance): 임원 집단 보고·일상 아닌 
   assert.deepEqual(items.items.find((x) => x.id === 'treasury:20261015000414').check.terms, ['자사주']);
 });
 
+test('지방의회·국회 회의록·노조 성명 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const post = (feed, body) => worker.fetch(new Request(ORIGIN + '/ingest/' + feed, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(body) }), env, {});
+  const five = (mk) => [1, 2, 3, 4, 5].map(mk);
+  assert.equal((await post('council-minutes', { schema: 'council_minutes/v1', generatedAt: now, status: 'complete', events: [], checks: [{ source: '국회도서관 지방의회 회의록(CLIK)', status: 'ok', returned: 5, opened: 5 }],
+    items: five((i) => ({ id: `clik:C${i}`, company: '기아', council: '화성시의회', meeting: `제30${i}회 본회의`, date: '20261120', tier: 'A', docid: `C${i}`, snippets: ['기아 공장 증설'], firstSeen: now })) })).status, 200);
+  assert.equal((await post('assembly-minutes', { schema: 'assembly_minutes/v1', generatedAt: now, status: 'complete', events: [], checks: [{ source: '열린국회정보 회의록', status: 'ok', meetings: 5, returned: 5, opened: 5, read: 5 }],
+    items: five((i) => ({ id: `nam:${i}:현대제철`, company: '현대제철', kind: '위원회 회의록', committee: '산업통상자원중소벤처기업위원회', date: '20261120', tier: 'A', pid: String(i), snippets: ['현대제철 가동 중단'], firstSeen: now })) })).status, 200);
+  assert.equal((await post('union-notices', { schema: 'union_notices/v1', generatedAt: now, status: 'complete', seen: {}, events: [], checks: [{ source: '금속노조 보도자료/성명', status: 'ok', returned: 5 }],
+    posts: five((i) => ({ id: `un:ce_B12:${i}`, board: '금속노조 보도자료/성명', title: `[성명] 현대차 파업 ${i}`, date: now, companies: ['현대차'], company: '현대차', tier: 'A', inTitle: true, url: `https://www.kmwu.kr/x/${i}`, firstSeen: now })) })).status, 200);
+  for (const section of ['council', 'assembly', 'labor']) {
+    const text = (await call('kr_official', { section, limit: 2 }, opts)).text;
+    assert.match(text, /\] 5건\n[\s\S]*\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n/, section);
+    assert.doesNotMatch((await call('kr_official', { section, limit: 5 }, opts)).text, /… 남은 \d+건\(limit을 늘리거나/, section);
+  }
+});
+
 test('기자 기사 자동 대조(my-articles): radar_today 항목에 기자 기사 표시, candidate_weekly_review 끝에 감시별 먼저 잡은 수(판정과 별개)', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -6973,6 +8535,26 @@ test('기자 기사 자동 대조(my-articles): radar_today 항목에 기자 기
   assert.match(w.text, /감시별\(먼저 잡은 후보\): 지방의회 회의록 1/);
   assert.match(w.text, /레이더: [^\n]*지방의회 회의록 — [^\n]*\(26\.5시간 앞, 겹친 낱말 신차·야적\) · id clik:CLIKC1/);
   assert.match(w.text, /안 쓴 항목은 킬이 아니다/);
+});
+
+test('지방의회·국회 회의록: 80자에서 자른 안건 끝에 …(12-12 강원도의회 안건이 \'2. 강원특별\'에서 끊김), 짧은 안건은 그대로', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const long = '1. 강원특별자치도 한국AIㆍ반도체교육원 설치 및 관리ㆍ운영에 관한 조례안(조성호 의원 대표발의)(조성호ㆍ전찬성ㆍ하석균 의원 발의)2. 강원특별자치도 산업단지 조례안';
+  const it = { id: 'clik:CLIKL', company: 'LS전선', council: '강원특별자치도의회', meeting: '기타', date: '20261123', agenda: long,
+    snippets: ['지방투자촉진보조금 동해시 1개 업체 LS전선입니다.'], tier: 'A', docid: 'CLIKL', url: '', firstSeen: now };
+  const doc = { schema: 'council_minutes/v1', generatedAt: now, status: 'complete', items: [it, { ...it, id: 'clik:CLIKS', company: '기아', agenda: '1. 시정에 관한 질문' }],
+    checks: [{ source: '국회도서관 지방의회 회의록(CLIK)', status: 'ok', returned: 2, opened: 2 }], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/council-minutes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const text = (await call('kr_official', { section: 'council' }, opts)).text;
+  assert.match(text, /LS전선 · 안건 1\. 강원특별자치도 한국AI[^\n]{60,80}…\n/);
+  assert.match(text, /기아 · 안건 1\. 시정에 관한 질문\n/);
+  const asm = { schema: 'assembly_minutes/v1', generatedAt: now, status: 'complete', checks: [{ source: '국회 회의록', status: 'ok' }], events: [],
+    items: [{ id: 'na:1', company: '현대차', committee: '산업통상자원중소벤처기업위원회', kind: '회의록', date: '20261120', agenda: long, snippets: ['현대차'], tier: 'A', firstSeen: now }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/assembly-minutes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(asm) }), env, {})).status, 200);
+  const at = (await call('kr_official', { section: 'assembly' }, opts)).text;
+  assert.match(at, /현대차 · 안건 1\. 강원특별자치도[^\n]{60,80}…\n/);
 });
 
 test('지방의회 회의록(council-minutes): 키 없으면 미설정(0건 아님), 있으면 A·대조 낱말(의회 이름 필수)·kr_official council 구역', async () => {
@@ -7021,6 +8603,33 @@ test('지방의회 회의록(council-minutes): 키 없으면 미설정(0건 아�
   assert.match(k.text, /사건 낱말 없는 언급 1건 접음 — show_all=true/);
 });
 
+test('kr_official 사업장 인력·국회 회의록·노동위·노조 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 구역 머리에 — radar_today에만 실패 줄이 있던 것', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('kr-workforce', { schema: 'kr_workforce/v1', generatedAt: '2026-12-11T15:50:00+09:00', month: '202611', sites: [], projects: [], events: [],
+    checks: [{ source: '국민연금 가입 사업장', status: 'ok', returned: 0 }] });
+  await post('assembly-minutes', { schema: 'assembly_minutes/v1', generatedAt: '2026-12-12T09:50:00+09:00', status: 'complete', items: [], events: [],
+    checks: [{ source: '열린국회정보 회의록', status: 'ok', meetings: 0, returned: 0, opened: 0, read: 0 }] });
+  await post('kr-labor', { schema: 'kr_labor/v1', generatedAt: '2026-12-11T08:20:00+09:00', status: 'complete', checks: [{ source: '중앙노동위원회', status: 'ok', returned: 0 }],
+    counts: {}, seen: {}, notices: [], events: [], rules: [] });
+  await post('union-notices', { schema: 'union_notices/v1', generatedAt: '2026-12-12T09:30:00+09:00', status: 'complete', seen: {}, posts: [], events: [],
+    checks: [{ source: '금속노조 보도자료/성명', status: 'ok', returned: 15 }] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('kr_official', { section: 'workforce' }, now)).text, (await call('kr_official', { section: 'assembly' }, now)).text,
+    (await call('kr_official', { section: 'labor' }, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'kr-workforce.yml', '2026-12-11T06:50:00Z', 'success'), run(2, 'kr-workforce.yml', '2026-12-12T06:50:00Z', 'failure'),
+    run(3, 'kr-labor.yml', '2026-12-10T23:20:00Z', 'success'), run(4, 'kr-labor.yml', '2026-12-11T23:20:00Z', 'failure'),
+    run(5, 'assembly-minutes.yml', '2026-12-12T00:50:00Z', 'success'), run(6, 'union-notices.yml', '2026-12-12T00:30:00Z', 'success')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [wf, asm, lab] = await texts();
+  assert.match(wf, /\[사업장 인력\(국민연금 가입 사업장\) · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 15:50 KST\) — 아래는 12-11 15:50 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n원천: /);
+  assert.match(lab, /\[노동위 회의\(조정·심판\) · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 08:20 KST\) — 아래는 12-11 08:20 결과[^\n]*\n원천: 노동위원회/);
+  assert.doesNotMatch(asm, /이 결과 뒤 GitHub 실행/);   // 결과 뒤 실패 없음
+  assert.doesNotMatch(lab.split('[노조 성명')[1] ?? '', /이 결과 뒤 GitHub 실행/);
+});
+
 test('국회 회의록(assembly-minutes): 미설정은 0건 아님, A는 레이더 B·대조 낱말, kr_official assembly 구역(발언자·쪽·접은 수)', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -7056,11 +8665,27 @@ test('국회 회의록(assembly-minutes): 미설정은 0건 아님, A는 레이�
   assert.equal(items.items.find((x) => x.id === 'napdoc:150001')?.check?.since, undefined);   // 서면질의·답변서는 올라온 날(처음 공개) 그대로
   const k = await call('kr_official', { section: 'assembly' }, opts);
   assert.match(k.text, /\[국회 회의록 · 열린국회정보 위원회·국정감사 회의록 · 확인 [^\]]+\] 1건\n원천: 열린국회정보 회의록\(위원회·국정감사\) ok\(지켜보는 회의록 12, 새 12, 읽음 12\/12, 파일 아직 안 올라옴 3\(날마다 다시 — 0건 아님\)\) · 위원회 산업통상자원중소벤처기업·정무\(소위 포함\)\n국정감사 서면질의·답변서\(회의록 부록\): 지켜보는 국정감사 회의 29곳 중 부록 올라옴 0 — 아직 안 올라옴\(0건 아님\)\n국정감사 결과·처리결과보고서: 지켜보는 위원회 목록 61건 · 새 1 · 읽음 1 · 파일 아직 안 열림 1\(날마다 다시\)\n/);
-  assert.match(k.text, /- A · 2026-11-09 · 산업통상자원중소벤처기업위원회 위원회 회의록 · 현대제철 · 안건 1\. 2027년도 예산안\n   대목: 「62쪽 · 산업통상부장관 김정관 · 현대제철 당진/);
+  assert.match(k.text, /- A · 2026-11-09 · 산업통상자원중소벤처기업위원회 회의록 · 현대제철 · 안건 1\. 2027년도 예산안\n   대목: 「62쪽 · 산업통상부장관 김정관 · 현대제철 당진/);
   assert.match(k.text, /사건 낱말 없거나 옛 회의인 언급 2건 접음 — 포스코 1·현대차 1 · show_all=true/);
   const all = await call('kr_official', { section: 'assembly', show_all: true, company: '포스코' }, opts);
   assert.match(all.text, /- C · 2026-10-22 · 산업통상자원중소벤처기업위원회 국정감사 회의록 · 포스코 · 옛 회의\(늦게 읽음 — 사건 낱말 있지만 C\)/);
   assert.match((await call('kr_official', {}, opts)).text, /\[국회 회의록 · /);
+});
+
+test('지방의회 회의록 화면: 회기·차수·날짜가 붙은 회의 이름 띄우기(12-13 전북도의회 \'제2026회경제산업건설위원회제3차(2026.11.12)\')', async () => {
+  const { councilMeetingName } = await import('../cloudflare/overseas.mjs');
+  assert.equal(councilMeetingName('제2026회경제산업건설위원회제3차(2026.11.12)'), '제2026회 경제산업건설위원회 제3차');
+  for (const same of ['제300회 본회의', '행정복지위원회', '기타', '제401회 임시회 제1차 본회의']) assert.equal(councilMeetingName(same), same);
+  assert.equal(councilMeetingName(null), '');
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const it = { id: 'clik:CLIKR1:현대차', company: '현대차', term: '현대차', council: '전북특별자치도의회', meeting: '제2026회경제산업건설위원회제3차(2026.11.12)', date: '20261112',
+    snippets: ['지금 현대차 지원 저희가 대규모 투자 얼마까지 올렸죠? 1000억입니다.'], tier: 'A', docid: 'CLIKR1', url: '', firstSeen: now };
+  await worker.fetch(new Request(ORIGIN + '/ingest/council-minutes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'council_minutes/v1', generatedAt: now, status: 'complete', items: [it], events: [], checks: [{ source: '국회도서관 지방의회 회의록(CLIK)', status: 'ok', returned: 1, opened: 1 }] }) }), opts.env, {});
+  const k = (await call('kr_official', { section: 'council' }, opts)).text;
+  assert.match(k, /- A · 2026-11-12 · 전북특별자치도의회 제2026회 경제산업건설위원회 제3차 · 현대차\n/);
+  assert.match((await call('kr_official', { section: 'council', company: '경제산업건설위원회제3차' }, opts)).text, /전북특별자치도의회 제2026회 경제산업건설위원회 제3차/);   // 찾기는 원래 이름으로도
 });
 
 test('경쟁지 단독 역추적: 종류·매체별 집계(scoop_reverse·주간 점검)', async () => {
@@ -7181,6 +8806,21 @@ test('us_epa: a new model is A, an EV range change B, carryover C; tool shows EP
   assert.ok(!items.items.find((x) => x.id === 'epa:4'));
 });
 
+test('us_epa: a hybrid new to an existing model is 새 파워트레인 (B), not a carryover (12-12 Seltos)', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'us_epa/v1', generatedAt: '2026-12-11T19:56:00+09:00', checks: [{ source: 'EPA fueleconomy.gov 차량 파일', status: 'ok', fileModified: 'Fri, 20 Nov 2026 14:30:38 GMT' }],
+    vehicles: [{ id: 'epa:9', company: '기아', make: 'Kia', year: '2027', model: 'Seltos Hybrid AWD', baseModel: 'Seltos', atvType: 'Hybrid', range: null, comb: 40,
+      vclass: 'Small Sport Utility Vehicle 4WD', drive: 'All-Wheel Drive', trany: 'Automatic (AM-S6)', created: '2026-12-10', kind: '새 파워트레인',
+      compare: { newType: '하이브리드', previousTypes: ['내연기관'], since: 2021 }, url: 'https://www.fueleconomy.gov/x', firstSeen: '2026-12-11T19:56:00+09:00', isNew: true }], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-epa', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = await call('radar_today', { hours: 72, include_minor: true }, opts);
+  assert.match(r.text.split('[B · ')[1].split(/\n\[[ABC] · /)[0], /미국 EPA 등록\(새 파워트레인\): 2027 Kia Seltos Hybrid AWD · Hybrid \(2021년형부터 이 파일에 내연기관만 있다가 하이브리드 처음\) · 복합 40mpg/);
+  const t = await call('us_epa', { kind: '새 파워트레인' }, opts);
+  assert.match(t.text, /새 등록 1건/);
+  assert.match(t.text, /비교: 2021년형부터 이 파일에 내연기관만 있다가 하이브리드 처음/);
+  assert.match((await call('us_epa', { kind: '연식 변경' }, opts)).text, /새 등록 0건/);
+});
+
 test('kr_fuel: a new model name is A, an EV range change B, other rows C; unset key is 미확인', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -7212,6 +8852,16 @@ test('kr_fuel: a new model name is A, an EV range change B, other rows C; unset 
   assert.match((await call('kr_fuel', {}, opts)).text, /미확인\(0건 아님\): 공공데이터포털 활용신청 필요/);
 });
 
+test('kr_fuel (12-12): with no new filing the screen says the latest registration date in the whole list, so a stalled source is visible', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'kr_fuel/v1', generatedAt: '2026-10-26T06:10:00+09:00', status: 'complete', dataset: 'https://www.data.go.kr/data/15139827/openapi.do', vehicles: [], rules: [],
+    checks: [{ source: '에너지공단 자동차 표시연비(공공데이터포털 15139827)', status: 'ok', rows: 3732, beatRows: 1884, latestRegistered: '2026-07-14' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('kr_fuel', {}, opts)).text;
+  assert.match(t, /새 신고 없음 · 원천 목록 전체에서 가장 늦은 등록일 2026-07-14/);
+  assert.doesNotMatch(t, /첫 실행은 기준선, 조회 실패/);
+});
+
 test('free repair press words: Benz class letters become E클래스 and the alert quick check searches the brand name (12-07 E 200 AV)', async () => {
   const opts = PRIVATE({ NAVER_CLIENT_ID: 'i', NAVER_CLIENT_SECRET: 's' });
   const env = opts.env;
@@ -7234,6 +8884,22 @@ test('free repair press words: Benz class letters become E클래스 and the aler
   // 12-07 운영: 경품 기사 「타이어뱅크 '쏨데이' 5번째 1등 당첨자에 벤츠 E클래스」 — 사건 낱말(무상수리)이 없다
   const miss = (await call('scoop_desk', { alerts: true, hours: 96 }, { ...opts, fetch: naver(["타이어뱅크 '쏨데이' 5번째 1등 당첨자에 벤츠 E클래스", '메르세데스 F1 팀, 새 시즌 준비']) })).text;
   assert.match(miss, /알림 직전 네이버 대조\(자동 대조 전, "벤츠 무상수리" 최근 \d+일\): 제목에 회사·낱말이 든 기사 없음/);
+});
+
+test('kr_fuel 무상수리 기간(12-12): 끝나는 날이 시작보다 앞이면 오기일 수 있다고 적는다 — 쏘렌토 4913', async () => {
+  const opts = PRIVATE();
+  const row = (no, period) => ({ id: `grts:${no}`, no: String(no), ctype: 'O', title: `[기아] 쏘렌토 - 엔진 인테이크 호스 관련 무상수리 ${no}`, source: '국토교통부', date: '2026-12-09',
+    company: '기아', firstSeen: '2026-12-10T06:10:00+09:00', isNew: true, baseline: false, url: `https://www.car.go.kr/ri/grts/list.do#${no}`, detail: 'ok', maker: '기아 주식회사',
+    model: '쏘렌토 (MQ4 PE)', units: 840, produced: '2026-08-13 ~ 2026-09-04', period, reason: '엔진 인테이크 호스 니플부 성형 불량', tier: 'B', why: '출입처 브랜드 무상수리 공지' });
+  const doc = { schema: 'kr_fuel/v1', generatedAt: '2026-12-12T06:10:00+09:00', fuelAt: '2026-12-12T06:10:00+09:00', status: 'complete', vehicles: [], rules: [],
+    checks: [{ source: '자동차리콜센터 무상점검·수리 게시판', status: 'ok', returned: 5, pages: 1, total: 4212, newPosts: 0, newBeat: 0 }],
+    freeRepair: { checkedAt: '2026-12-12T06:10:00+09:00', total: 4212, rules: [], items: [row(4913, '2026-12-10 ~ 2026-06-09'), row(4912, '2026-12-10 ~ 2028-06-09'), row(4911, '2026-12-10 ~')] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('kr_fuel', {}, opts)).text;
+  assert.match(t, /무상수리 기간 2026-12-10 ~ 2026-06-09\(끝나는 날이 시작보다 앞 — 공지 오기 또는 읽기 오류일 수 있음, 첨부 고객통지문·회사 확인\)/);
+  assert.match(t, /무상수리 기간 2026-12-10 ~ 2028-06-09\n/);
+  assert.match(t, /무상수리 기간 2026-12-10 ~\n/);
+  assert.equal((t.match(/끝나는 날이 시작보다 앞/g) ?? []).length, 1);
 });
 
 test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 레이더에 — 기준선·다른 브랜드는 화면에만, 실패는 미확인', async () => {
@@ -7327,6 +8993,25 @@ test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 
   assert.deepEqual(dueAt(new Date('2026-10-31T02:30:00Z')), []);                // Sat 11:30 KST — 주말은 아침 한 번만
 });
 
+test('관보 관세 규칙 입법예고: 출입 업종 품목이 아니면 참고(C), 후판·PET 수지는 B 그대로 (12-12)', async () => {
+  const opts = PRIVATE();
+  const g = (id, title, teams = ['공통']) => ({ id, date: '2026-10-24', org: '재정경제부', teams, title, firstSeen: '2026-10-25T08:10:00+09:00', url: `https://gwanbo.go.kr/${id}` });
+  const doc = { schema: 'kr_official/v1', generatedAt: '2026-10-25T08:10:00+09:00', checks: [{ source: '관보 입법예고', status: 'ok' }], factories: [], events: [],
+    gazette: [g('gz:p1', '재정경제부공고제2026-293호(중국산 인쇄제판용 평면 모양 사진플레이트에 대한 덤핑방지관세 부과에 관한 규칙 입법예고)'),
+      g('gz:p2', '재정경제부공고제2026-294호(「중국산 탄소강 후판에 대한 덤핑방지관세 부과에 관한 규칙」 제정안 입법예고)'),
+      g('gz:p3', '재정경제부공고제2026-295호(중국산 폴리에틸렌테레프탈레이트(PET) 수지에 대한 덤핑방지관세 부과에 관한 규칙 입법예고)'),
+      g('gz:p4', '재정경제부공고제2026-296호(「무역조정 지원 등에 관한 법률 시행령」 일부개정령안 입법예고)')] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = await call('radar_today', { hours: 72, include_minor: true }, opts);
+  const sec = (t) => r.text.split(`[${t} · `)[1].split(/\n\[[ABC] · /)[0];
+  assert.match(sec('C'), /사진플레이트에 대한 덤핑방지관세 부과에 관한 규칙 입법예고\) — 출입 업종 품목이 아닌 관세 규칙\(참고\)/);
+  assert.doesNotMatch(sec('B'), /사진플레이트/);
+  assert.match(sec('B'), /탄소강 후판에 대한 덤핑방지관세/);
+  assert.match(sec('B'), /PET\) 수지에 대한 덤핑방지관세/);
+  assert.match(sec('B'), /무역조정 지원 등에 관한 법률 시행령/);   // 관세 규칙이 아닌 공통 공고는 그대로
+  assert.doesNotMatch(sec('B'), /후판[^\n]*참고\)/);
+});
+
 test('overseas awards: a beat company in the TED winner field is A; other Korean winners stay in the tool', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -7401,6 +9086,9 @@ test('overseas awards: a Bahrain opened bid is a bid, not an award — lowest bi
   const t = await call('partner_filings', { company: '일진' }, opts);
   assert.match(t.text, /\[신규\] 2026-10-25 · 바레인 입찰위원회 개찰 개찰\(응찰\) · 일진전기 · 발주 Electricity and Water Authority \(Planning\)\(BHR\)\n   잡힌 사실: 응찰 ILJIN ELECTRIC BHD 35,004,118\.33 · 상태 Accepted · 응찰가 1위\/3곳\(최저가\) · 응찰 3곳 · 다른 응찰 TAIHAN ELECTRIC WIRE CO LTD BHD 45,648,300 \/ LS CABLE AND SYSTEM LTD BHD 46,659,985\.55/);
   assert.match(t.text, /검증 상태: 입찰위원회 개찰 결과\(응찰가 공개\) — 낙찰 아님/);
+  // 월간 보고서 줄: 공고일 대신 보고서 달, 낙찰자는 이름이 맞은 출입처(글자 인식 표시) — '보고서 줄 참조'만 남기지 않는다
+  assert.match(t.text, /\[신규\] 2026-08 월간 낙찰 보고서 · 바레인 입찰위원회 낙찰\(월간 보고서\) · 일진전기[^\n]*\n   잡힌 사실: 낙찰자 일진전기\(보고서 줄, 글자 인식\) · ILJINELECTRIC COLTD/);
+  assert.doesNotMatch(t.text, /공고일 미기재|낙찰자 보고서 줄 참조/);
   assert.match(t.text, /\n범위: 바레인 입찰위원회 개찰 — 목록 40건\(개찰 2026-10-01~2026-10-25\) · 새 개찰 3 · 상세 3\n/);
   const all = await call('partner_filings', {}, opts);
   assert.match(all.text, /2026-09-01 · 바레인 입찰위원회 개찰 개찰\(응찰\) · LS일렉트릭[^\n]*\n   잡힌 사실: 응찰 LS ELECTRIC CO\., LTD\. 응찰가 미공개 · 상태 Accepted · 응찰가 순위 없음/);
@@ -7439,6 +9127,9 @@ test('kr insolvency: a beat-industry manufacturer entering court proceedings is 
   assert.match(t.text, /종업원 22명 · 대구광역시 서구 염색공단천로 · 같은 이름 등록 공장 13곳 · ⚠ 공장 주소가 관할 법원 지역 밖/);
   assert.match(t.text, /원천: 법원 목록 1\/2 정상\(미확인: 부산회생법원 법인회생\(ConnectTimeout\)\) · 회생회사 M&A 공고 제조업\(기계,금속,중공업\) ok · 공장등록 업종 조회 partial\(업종 조회 대기 68곳 — 다음 실행\) · 협력사 명단 비어 있음/);
   assert.match(t.text, /\[신규\] 2026-10-25 · 회생 개시 · 주식회사 엠디스틸 · 서울회생법원 2026회합 1129\(제17부\)\n   잡힌 사실: 공고 「회생절차 개시결정 공고」 · 공장등록 업종 1차 철강\(24121 냉간 압연 및 압출 제품 제조업\) · 주생산품 냉연강판 · 종업원 85명/);
+  // 12-12 운영: A가 먼저 오는데 줄에 등급이 없어 11-19 공고가 12-11 공고보다 위에 있는 까닭이 안 보였다 — 줄 앞에 등급
+  assert.match(t.text, /\nA · \[신규\] 2026-10-25 · 회생 개시 · 주식회사 엠디스틸/);
+  assert.match(t.text, /\nB · \[신규\] 2026-10-25 · 포괄적 금지명령 · 주식회사 한빛오토텍/);
   assert.doesNotMatch(t.text, /메탈153/);
   assert.match((await call('kr_official', { section: 'insolvency', company: '메탈' }, opts)).text, /주식회사 메탈153/);
   // without the kr-official feed the insolvency section still shows
@@ -7450,6 +9141,33 @@ test('kr insolvency: a beat-industry manufacturer entering court proceedings is 
     ['파산', '파산', '매각', '회생', '회생']);
   assert.deepEqual(dueAt(new Date('2026-10-28T22:20:00Z')), ['beat-calendar.yml', 'kr-insolvency.yml', 'reverse-check.yml', 'us-ustr.yml']);  // Thu 07:20 KST(+ 경쟁지 단독 역추적 11-03, USTR 의견서 11-15, 출입처 일정 달력 12-04)
   assert.deepEqual(dueAt(new Date('2026-10-29T08:20:00Z')), ['kr-insolvency.yml']);  // Thu 17:20 KST
+});
+
+test('kr_signals 머리·전기위원회·임원 명단·정기보고서 구역(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('kr-signals', { schema: 'kr_signals/v1', generatedAt: '2026-12-11T18:00:00+09:00', checks: [{ source: '공정위 의결서', status: 'ok' }], ftc: [], prices: [], kepco: [], events: [] });
+  await post('kr-energy', { schema: 'kr_energy/v1', generatedAt: '2026-12-12T18:10:00+09:00', status: 'complete', rules: [], checks: [{ source: '전기위원회 개최결과', status: 'ok', returned: 11 }], items: [] });
+  await post('kr-exec', { schema: 'kr_exec/v1', generatedAt: '2026-12-10T07:00:00+09:00', status: 'complete', season: 'mid',
+    period: { year: 2026, report: '11014', label: '2026년 3분기(9-30 기준)', base: { year: 2026, report: '11012', label: '2026년 반기(6-30 기준)' }, deadline: '2026-11-14' },
+    checks: [], counts: { companies: 0, filed: 0 }, seen: {}, rosters: {}, events: [], rules: [] });
+  await post('kr-report-notes', { schema: 'kr_report_notes/v1', generatedAt: '2026-12-12T07:00:00+09:00', status: 'complete', period: { year: 2026, report: '11014', label: '2026년 3분기(9-30 기준)' },
+    checks: [], companies: {}, summary: { companies: 0, read: 0 }, events: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => Promise.all(['ftc', 'energy', 'exec', 'report'].map(async (section) => (await call('kr_signals', { section }, now)).text));
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'kr-signals.yml', '2026-12-11T09:00:00Z', 'success'), run(2, 'kr-signals.yml', '2026-12-12T00:00:00Z', 'failure'), run(3, 'kr-signals.yml', '2026-12-12T09:00:00Z', 'failure'),
+    run(4, 'kr-energy.yml', '2026-12-12T09:10:00Z', 'success'),
+    run(5, 'kr-exec.yml', '2026-12-09T22:00:00Z', 'success'), run(6, 'kr-exec.yml', '2026-12-11T22:00:00Z', 'failure'),
+    run(7, 'kr-report-notes.yml', '2026-12-11T22:00:00Z', 'success'), run(8, 'kr-report-notes.yml', '2026-12-12T03:00:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [sig, energy, exec, report] = await texts();
+  assert.match(sig, /^국내 신호\([^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-12 18:00 KST\) — 아래는 12-11 18:00 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n질의 /);
+  assert.match(exec, /\[임원 명단 변화 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 07:00 KST\) — 아래는 12-10 07:00 결과[^\n]*\n원천: OpenDART/);
+  assert.match(report, /\[정기보고서 숨은 대목 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 12:00 KST\)[^\n]*\n원천: OpenDART 정기보고서 원문/);
+  assert.match(energy, /\[전기위원회·원안위 · /);
+  assert.doesNotMatch(energy, /이 결과 뒤 GitHub 실행/);   // 결과 뒤 실패 없음
 });
 
 test('kr energy: beat-group power permits and nuclear agenda results show in radar_today and kr_signals', async () => {
@@ -7475,6 +9193,7 @@ test('kr energy: beat-group power permits and nuclear agenda results show in rad
   assert.match(t.text, /\[전기위원회·원안위 · 최근 60일\] 출입처·주요 3건 · 기타 1건/);
   assert.match(t.text, /- \[신규\] 2026-10-24 · 전기위원회 제329차 · 조건부 허가 · GS\n   잡힌 사실: GS 당진 바이오 발전사업/);
   assert.match(t.text, /고리 원자력발전소 3·4호기 계속운전 허가\(안\) → 결과 원안의결/);
+  assert.match(t.text, /2026-10-27 · 원자력안전위원회 제2026-17회\(10\.27\) · 심의·의결 안건/);  // 12-13: 회의 칸 끝 기관 이름을 두 번 쓰지 않는다
   assert.match((await call('kr_signals', {}, opts)).text, /공정위 의결서·한전 입찰·원자재 가격 결과가 아직 없음[\s\S]*\[전기위원회·원안위/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   assert.deepEqual(items.items.find((x) => x.id === 'korec:329:gs').check.terms, ['허가']);
@@ -7600,8 +9319,11 @@ test('kr building: a permit on a beat factory parcel is A; unset datasets show a
   assert.equal(resolvedPlants({ plants: 309, parcelsResolved: 317, unresolved: Array(80).fill({}) }), 309);   // 상한에 닿으면 공장 수를 넘지 않게만
   assert.equal(resolvedPlants({ plants: 309, parcelsResolved: 200, unresolved: Array(80).fill({}) }), 200);
   // 같은 등급 안에서 새로 잡힌 것부터(지난주 기준선 bld:0은 A 맨 뒤)
-  const order = [...t.text.matchAll(/^- (\[신규\] )?\S+ · KG스틸/gm)].map((m) => !!m[1]);
+  const order = [...t.text.matchAll(/^- (\[신규\] )?\S+ · [ABC] · KG스틸/gm)].map((m) => !!m[1]);
   assert.deepEqual(order, [true, true, false, true, true, true]);   // 11-22: 준공 두 건(bld:9·bld:10)이 B 뒤에
+  // 12-13: 줄마다 등급(A 신축 1,000㎡ 이상 · B 증축 등) — 머리 건수만으로는 어느 줄이 A인지 몰랐다
+  assert.deepEqual([...t.text.matchAll(/^- (?:\[신규\] )?\S+ · ([ABC]) · KG스틸/gm)].map((m) => m[1]).slice(0, 1), ['A']);
+  assert.match(t.text, /^- (?:\[신규\] )?\S+ · B · KG스틸/m);
   assert.doesNotMatch(t.text, /공장 목록에서 빠진 공장/);
   const named = await call('kr_official', { section: 'building', company: '이웃화학' }, opts);  // C는 낱말로 좁힐 때만
   assert.match(named.text, /검증 상태: 건물명에 다른 회사 이름\('이웃화학'\) — 출입처 공장 번지에 붙은 이웃·계열사 건물로 보임\(C\)/);
@@ -7649,6 +9371,23 @@ test('kr building: permits of a plant no longer in the plant list are hidden bef
   assert.equal((t.text.match(/\(주\)포스코 부지/g) ?? []).length, 1);
   assert.match(t.text, /\(같은 허가 2줄 — 관리번호만 다름\)/);
   assert.equal((r.text.match(/\(주\)포스코 부지/g) ?? []).length, 1);
+});
+
+test('굴뚝 화면: \'지금 멈춤\'에서 측정기 쪽 상태(기기점검 등) 배출구는 멈춤으로 세지 않는다(12-13 세아창원특수강 5·400번 기기점검)', async () => {
+  const opts = PRIVATE();
+  const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
+  const seah = { id: '세아:㈜세아창원특수강', company: '세아', name: '㈜세아창원특수강', area: '경상남도', meaningful: 6, stopped: ['5', '400'], lastSeen: at(1),
+    stacks: { 5: { lastDt: '2026-12-13 05:00', stoppedSince: '2026-12-12 11:00', status: ['기기점검', at(2)] }, 400: { lastDt: '2026-12-13 05:00', stoppedSince: '2026-12-12 20:00', status: ['기기점검', at(2)] } } };
+  const dk = { id: '동국제강:동국제강㈜', company: '동국제강', name: '동국제강㈜', area: '충청남도', meaningful: 5, stopped: ['7', '9'], lastSeen: at(1),
+    stacks: { 7: { lastDt: '2026-12-13 05:00', stoppedSince: '2026-12-10 11:00', status: ['가동중지', at(3)] }, 9: { lastDt: '2026-12-13 05:00', stoppedSince: '2026-12-08 08:00', status: ['기기점검', at(3)] } } };
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'kr_stacks/v1', generatedAt: at(1), status: 'complete', baselineSince: '2026-10-01T00:00:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 9 }], sites: [seah, dk], events: [] }) }), opts.env, {});
+  const st = (await call('kr_official', { section: 'stacks' }, opts)).text;
+  assert.match(st, /- 지금 멈춤으로 판단한 배출구가 있는 사업장 1곳\(관측 6번 전 사업장은 판단 안 함\)\n/);
+  assert.match(st, /  동국제강 · 동국제강㈜\(충청남도\) · 평소 움직이던 배출구 5개 중 멈춤 1개: 7번\(측정 2026-12-13 05:00, 멈춤 2026-12-10 11:00부터, 상태 '가동중지'\) · ⓘ 측정기 쪽 상태라 멈춤에서 뺀 배출구 1개\(9번 '기기점검'\)/);
+  assert.match(st, /  \(측정기 쪽 상태 글자로만 값이 낮은 사업장 1곳 — 멈춤 판단 안 함: 세아 ㈜세아창원특수강 5번 '기기점검', 400번 '기기점검'\)/);
+  assert.doesNotMatch(st, /  세아 · ㈜세아창원특수강\(경상남도\) · 평소 움직이던/);
 });
 
 test('kr stacks: an earlier daily shutdown line of the same site drops to C under the later one', async () => {
@@ -7728,6 +9467,29 @@ test('kr building: three or more small (C) permits on one parcel fold into one C
   assert.match(r.text.split('[B · ')[1].split('[C · ')[0], /연면적 49,112㎡/);    // B는 묶지 않는다
   const t = await call('kr_official', { section: 'building', company: '동촌동' }, opts);
   assert.equal((t.text.match(/^- /gm) ?? []).length, 5);                           // 도구에서는 하나씩
+});
+
+test('해외 법인 경영진·해외 낙찰·영국 법인 등기 구역 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 구역 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('leadership-watch', { schema: 'leadership_watch/v1', generatedAt: '2026-12-12T06:20:00+09:00', status: 'complete', rules: [], checks: [], events: [],
+    pages: [{ id: 'kraton-leadership', company: 'DL케미칼', label: 'Kraton 경영진', url: 'https://kraton.com/about/leadership/', status: 'ok', count: 1, people: { 'John Doe': 'CEO' } }] });
+  await post('overseas-awards', { schema: 'overseas_awards/v1', generatedAt: '2026-12-11T17:30:00+09:00', status: 'complete', coverage: 'EU TED',
+    checks: [{ source: 'EU TED', query: '한국 국적 낙찰자', status: 'ok', returned: 0, matched: 0 }], rules: [], items: [] });
+  await post('overseas-registry', { schema: 'overseas_registry/v1', generatedAt: '2026-12-12T06:00:00+09:00', status: 'complete', windowStart: '2025-12-12', rules: [],
+    checks: [{ source: '영국 Companies House hyosung', status: 'ok', returned: 0, matched: 0 }], companies: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('page_changes', { section: 'leadership' }, now)).text, (await call('partner_filings', {}, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'leadership-watch.yml', '2026-12-11T21:20:00Z', 'success'), run(2, 'leadership-watch.yml', '2026-12-12T07:40:00Z', 'failure'),
+    run(3, 'overseas-awards.yml', '2026-12-11T08:30:00Z', 'success'), run(4, 'overseas-awards.yml', '2026-12-11T21:50:00Z', 'failure'),
+    run(5, 'overseas-registry.yml', '2026-12-11T21:00:00Z', 'success'), run(6, 'overseas-registry.yml', '2026-12-12T05:00:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [lead, partner] = await texts();
+  assert.match(lead, /\[해외 법인 경영진\(인사\) · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 16:40 KST\) — 아래는 12-12 06:20 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n/);
+  assert.match(partner, /\[해외 발주처 낙찰 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 06:50 KST\) — 아래는 12-11 17:30 결과[^\n]*\n원천: EU TED/);
+  assert.match(partner, /\[해외 법인 등기 · 영국 Companies House[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 14:00 KST\) — 아래는 12-12 06:00 결과[^\n]*\n원천: 질의 /);
 });
 
 test('overseas registry: a new UK company with a beat parent as PSC is A; a missing key is 미설정', async () => {
@@ -7836,6 +9598,24 @@ test('overseas registry: an investee renamed in administration (E REALISATIONS 2
   assert.match(t, /\(지금 정상 아닌 출자 법인 1곳 — 감시 시작 전부터의 상태 포함: E REALISATIONS 2026 LTD\.\(09958534, 옛 이름 ENVISICS LTD\.\) 법정관리 · 출자 현대모비스\)/);
 });
 
+test('공장등록·관보 머리와 NBIM 의결권 칸(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('kr-official', { schema: 'kr_official/v1', generatedAt: '2026-12-12T08:10:00+09:00', checks: [{ source: '공장등록 포스코', status: 'ok' }], factories: [], events: [], gazette: [], rules: [] });
+  await post('kr-signals', { schema: 'kr_signals/v1', generatedAt: '2026-12-12T07:30:00+09:00', status: 'complete', checks: [{ source: '국민연금 의결권 행사', status: 'ok' }], npsVotes: [], decisions: [], prices: [], events: [] });
+  await post('nbim-votes', { schema: 'nbim_votes/v1', generatedAt: '2026-12-11T18:20:00+09:00', status: 'ok', checks: [{ source: 'NBIM 의결권 API', status: 'ok', companies: 34, found: 31 }], companies: [], meetings: [], events: [], rules: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('kr_official', {}, now)).text, (await call('kr_signals', { section: 'nps' }, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'kr-official.yml', '2026-12-11T23:10:00Z', 'success'), run(2, 'kr-official.yml', '2026-12-12T05:10:00Z', 'failure'), run(3, 'kr-official.yml', '2026-12-12T08:10:00Z', 'failure'),
+    run(4, 'nbim-votes.yml', '2026-12-11T09:20:00Z', 'success'), run(5, 'nbim-votes.yml', '2026-12-12T09:20:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [off, sig] = await texts();
+  assert.match(off, /^국내 공식 원천\(공장등록·관보 입법예고\) · 확인 [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-12 17:10 KST\) — 아래는 12-12 08:10 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n질의 1\/1 정상/);
+  assert.match(sig, /\n\[노르웨이 국부펀드\(NBIM\) 의결권 [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 18:20 KST\) — 아래는 12-11 18:20 결과/);
+});
+
 test('kr_official: 환경영향평가 new stage of a beat project is A and listed in the tool', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -7934,18 +9714,27 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   const zinc = tariffRuleHint('재정경제부공고제2026-290호(「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」 제정안 입법예고)');
   assert.deepEqual([zinc.who, zinc.terms, zinc.names], ['아연도금냉연', ['반덤핑', '관세'], ['아연도금냉연', '아연도금 냉연', '아연 표면처리', '아연도금강판']]);
   assert.equal(tariffRuleHint('국토교통부공고제2026-1576호(제로에너지건축물 인증에 관한 규칙 일부개정령안 입법예고)'), undefined);
+  // 12-12: 낫표 없는 입법예고 제목 — 공고 번호가 검색 주어가 되면 안 된다
+  const plate = tariffRuleHint('재정경제부공고제2026-293호(중국산 인쇄제판용 평면 모양 사진플레이트에 대한 덤핑방지관세 부과에 관한 규칙 입법예고)');
+  assert.deepEqual([plate.who, plate.terms, plate.names], ['사진플레이트', ['반덤핑', '관세'], ['사진플레이트', '사진 플레이트', '인쇄제판용']]);
+  assert.equal(tariffRuleHint('재정경제부공고제2026-294호(중국산 봉강에 대한 덤핑방지관세 부과에 관한 규칙 입법예고)').who, '봉강');
   const tariff = { ...doc, lawRules: { ...doc.lawRules, items: [it('law:292327', '법령', 'B', '중국산 에이치(H) 형강에 대한 덤핑방지관세의 부과에 관한 규칙',
     { org: '재정경제부', type: '재정경제부령', change: '제정', teams: ['공통'] })] } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(tariff) }), env, {})).status, 200);
   const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, {})).json();
   assert.equal(radar.items.find((x) => x.id === 'law:292327').check.who, 'H형강');
   // 같은 날 같은 제목 해석례 셋은 한 줄
-  const ev = (id) => it(id, '법령해석례', 'B', '민원인 - 환경친화적 자동차의 전용주차구역에 주차할 수 있는 자동차의 범위', { org: '법제처', type: null, change: null });
+  const ev = (id) => it(id, '법령해석례', 'B', '민원인 - 환경친화적 자동차의 전용주차구역에 주차할 수 있는 자동차의 범위', { org: '법제처', type: null, change: null, no: `26-${id.slice(-4)}` });
   const triple = { ...doc, lawRules: { ...doc.lawRules, items: [ev('expc:344397'), ev('expc:344379'), ev('expc:344355')] } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(triple) }), env, {})).status, 200);
   const rt = (await call('radar_today', {}, opts)).text;
   assert.equal(rt.match(/환경친화적 자동차의 전용주차구역/g).length, 1);
   assert.match(rt, /전용주차구역에 주차할 수 있는 자동차의 범위 외 같은 제목 2건 — 회신/);
+  // 12-12: kr_official section=law 구역도 한 줄(앞서는 세 줄) — 나머지 안건번호를 붙인다
+  const lawT = (await call('kr_official', { section: 'law' }, opts)).text;
+  assert.equal(lawT.match(/환경친화적 자동차의 전용주차구역/g).length, 1);
+  assert.match(lawT, /\] B 1건 · C 0건 숨김/);
+  assert.match(lawT, /자동차의 범위 \(안건번호 26-4397\) 외 같은 제목 2건\(안건번호 26-4379·26-4355\)/);
   // 12-01: 법제처 목록에 늦게 올라온 발령 — 이레 넘으면 참고(C), 사흘 넘으면 '늦게 올라옴' 표시
   // 12-02: 발령일은 한국 날짜로 뺀다(레이더가 처음 본 날도 한국 날짜) — UTC로 빼면 09~10시 KST에 '발령 6일 뒤'가 돼 시험이 깨졌다
   const ago = (d) => new Date(Date.parse(recent) + 9 * 3600000 - d * 86400000).toISOString().slice(0, 10);
@@ -7998,6 +9787,17 @@ test('us_litigation osha: OSHA inspections ranked fatality first, routine hidden
   assert.match(t2, /\] 1건\(점검 번호 2개\) · 정기·후속·모니터링 점검과 공장 주소 하도급의 일반 점검 0건 숨김/);
   assert.match(t2, /개시 2026-08-11 · 두산에너빌리티 · 민원\(B\) 점검 2건\(같은 날 같은 사업장 — 업종 코드만 다름\) · 진행 중\n   사업장: DOOSAN TURBOMACHINERY SERVICES, INC\. \(LA PORTE, TX\) · 종업원 235명 · NAICS 333611·332710/);
   assert.match(t2, /원문: https:\/\/www\.osha\.gov\/ords\/imis\/establishment\.inspection_detail\?id=349104612 · https:\/\/www\.osha\.gov\/ords\/imis\/establishment\.inspection_detail\?id=349104604/);
+  // 위반 통지가 없는 점검: 종결이면 '통지 없이 닫힘', 진행 중이면 개시 뒤 6개월 안인지 본다(12-12 운영: 종결 점검에도 '아직 미발부일 수 있음')
+  const asOf = '2026-12-12T06:40:00Z';
+  const quiet = (id, estab, opened, closed) => x(id, '한화솔루션', estab, 'C', '회부', opened, { city: 'DALTON', closed });
+  const doc3 = { ...doc, generatedAt: asOf, inspections: [quiet('3001', 'HANWHA Q CELLS USA, INC.', '2026-02-13', '2026-08-04'),
+    quiet('3002', 'HANWHA Q CELLS DALTON', '2026-11-09', null), quiet('3003', 'HANWHA Q CELLS OLD', '2026-05-20', null)], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-osha', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc3) }), env, {})).status, 200);
+  const t3 = (await call('us_litigation', { company: 'HANWHA' }, opts)).text;
+  assert.match(t3, /HANWHA Q CELLS USA, INC\.[^\n]*\n   위반 통지 없음\(종결 2026-08-04 — 통지 없이 닫힌 점검, 원문에서 확인\)/);
+  assert.match(t3, /HANWHA Q CELLS DALTON[^\n]*\n   위반 통지 없음\(아직 미발부일 수 있음 — 개시 뒤 최대 6개월\)/);
+  assert.match(t3, /HANWHA Q CELLS OLD[^\n]*\n   위반 통지 없음\(진행 중 · 개시 뒤 6개월\(통지 기한 2026-11-20\)이 지났는데 통지 기록 없음 — 원문에서 확인\)/);
+  assert.doesNotMatch(t3.split('HANWHA Q CELLS USA')[1].split('원문:')[0], /아직 미발부/);
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-osha', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', { include_minor: true }, opts);
   const sec = (k) => r.text.split(`[${k} · `)[1].split(/\n\[[ABC] · /)[0];
@@ -8200,7 +10000,7 @@ test('연속 실패(11-27 한전 전자입찰 나흘째): 원천마다 몇 번�
   await post('2026-11-29T08:30:00+09:00', [{ source: K, status: 'failed', error: 'ConnectTimeout' }]);
   await post('2026-11-29T15:20:00+09:00', both);
   const h = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-11-29T07:00:00Z') })).text;
-  assert.match(h, /^- 공정위·한전·원자재: 일부 실패 2건\(한전 전자입찰 — 3회 연속 실패, 11-28 15:20부터, 시·도 보도자료\)/m);
+  assert.match(h, /^- 공정위·한전·원자재: 일부 실패 2건\(한전 전자입찰 — 3회 연속 실패, 11-28 15:20부터, 시·도 보도자료 — 이번 실행 처음 실패\)/m);
   // 기록을 시작한 첫 실행 무렵부터 실패 중이면 그보다 앞일 수 있다고 적는다
   const opts2 = PRIVATE();
   const post2 = (at) => worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
@@ -8218,6 +10018,43 @@ test('연속 실패(11-27 한전 전자입찰 나흘째): 원천마다 몇 번�
     body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: '2026-11-28T17:20:00+09:00', status: 'partial', checks: [{ source: K, status: 'failed', error: `ConnectTimeout · ${note}` }], decisions: [], events: [], prices: [] }) }), opts2.env, {});
   const h3 = (await call('radar_today', { hours: 24 }, { ...opts2, now: new Date('2026-11-28T09:00:00Z') })).text;
   assert.match(h3, /한전 전자입찰 — 5회 연속 실패, 11-27 20:20\(기록 시작\) 전부터 · 확인된 사정: 11-30 기자 컴퓨터\(국내\)에서도 전력데이터개방포털 전체가 \/503\.html\(서비스 일시 중단\)로 넘어감\) — 해당 부분 0건은 미확인/);
+});
+
+test('수집 상태(12-11): 연속 실패가 3번 안 된 원천은 처음 실패·2회 연속을 붙여 며칠째 고장인 곳과 가른다', async () => {
+  const opts = PRIVATE();
+  const post = (at, checks) => worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: at, status: 'partial', checks, decisions: [], events: [], prices: [] }) }), opts.env, {});
+  const S = '슬로바키아 법인 등기(RPO)';
+  const K = '한전 전자입찰';
+  const fail = (source, error) => ({ source, status: 'failed', error });
+  // 직전까지 정상 → 한 번 실패
+  await post('2026-12-10T15:20:00+09:00', [{ source: S, status: 'ok', returned: 7 }, fail(K, 'HTTP 503')]);
+  await post('2026-12-11T08:30:00+09:00', [{ source: S, status: 'ok', returned: 7 }, fail(K, 'HTTP 503')]);
+  await post('2026-12-11T15:20:00+09:00', [fail(S, 'HTTP 503'), fail(K, 'HTTP 503')]);
+  const h = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-11T07:00:00Z') })).text;
+  assert.match(h, /일부 실패 2건\(한전 전자입찰 — 3회 연속 실패, 12-10 15:20부터, 슬로바키아 법인 등기\(RPO\) — 이번 실행 처음 실패\)/);
+  // 다음 실행도 실패 → 2회 연속
+  await post('2026-12-11T16:20:00+09:00', [fail(S, 'ReadTimeout'), fail(K, 'HTTP 503')]);
+  const h2 = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-11T08:00:00Z') })).text;
+  assert.match(h2, /슬로바키아 법인 등기\(RPO\) — 2회 연속 실패\)/);
+  // 세 번째부터는 원래처럼 'n회 연속 실패, 언제부터'
+  await post('2026-12-11T17:20:00+09:00', [fail(S, 'ReadTimeout'), fail(K, 'HTTP 503')]);
+  const h3 = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-11T09:00:00Z') })).text;
+  assert.match(h3, /슬로바키아 법인 등기\(RPO\) — 3회 연속 실패, 12-11 15:20부터/);
+  assert.doesNotMatch(h3, /처음 실패|2회 연속 실패/);
+  // 정상이 되면 지워지고, 그 뒤 다시 실패하면 다시 '처음'
+  await post('2026-12-11T18:20:00+09:00', [{ source: S, status: 'ok', returned: 7 }, fail(K, 'HTTP 503')]);
+  await post('2026-12-11T19:20:00+09:00', [fail(S, 'HTTP 503'), fail(K, 'HTTP 503')]);
+  const h4 = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-11T11:00:00Z') })).text;
+  assert.match(h4, /슬로바키아 법인 등기\(RPO\) — 이번 실행 처음 실패\)/);
+  // 이유가 이미 붙는 '일부'(연결 끊김 — 다음 실행에 다시)는 그대로 둔다
+  const opts2 = PRIVATE();
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: '2026-12-11T15:20:00+09:00', status: 'partial',
+      checks: [{ source: 'EU 관보', status: 'partial', error: 'CBAM 목록 HTTPSConnectionPool(host=x) Max retries' }], decisions: [], events: [], prices: [] }) }), opts2.env, {});
+  const h5 = (await call('radar_today', { hours: 24 }, { ...opts2, now: new Date('2026-12-11T07:00:00Z') })).text;
+  assert.match(h5, /EU 관보 — 원천 서버 연결 끊김\(CBAM 목록\) · 다음 실행에 다시\)/);
+  assert.doesNotMatch(h5, /처음 실패/);
 });
 
 test('kr local notices: a beat plant notice in a city is A, a city baseline is hidden, kr_official section=local lists it', async () => {
@@ -8254,6 +10091,14 @@ test('kr local notices: a beat plant notice in a city is A, a city baseline is h
   assert.match(t.text, /이 시·군의 출입처 공장: 고려아연·LS MnM·현대차/);
   assert.doesNotMatch((await call('kr_official', { section: 'local', company: '예산' }, opts)).text, /양수인가/);
   assert.doesNotMatch((await call('radar_today', { hours: 72, include_minor: true }, opts)).text, /양수인가/);
+  // 12-12 운영: 시·군 27곳 실패인데 화면에는 8곳만 적히고 나머지가 있다는 표시가 없었다(radar_health는 '외 24곳')
+  const many = { ...doc, checks: [...doc.checks, ...Array.from({ length: 8 }, (_, i) => ({ source: `시군${i + 1}`, status: 'failed', error: 'ConnectTimeout' }))] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(many) }), env, {});
+  const tm = (await call('kr_official', { section: 'local' }, opts)).text;
+  assert.match(tm, /원천: 시·군 1\/12 정상 · 미확인\(0건 아님\): 포항시\(ReadTimeout\), [^\n]*시군5\(ConnectTimeout\) 외 3곳\n/);
+  assert.doesNotMatch(tm, /시군6\(/);
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.doesNotMatch((await call('kr_official', { section: 'local' }, opts)).text, /ConnectTimeout\) 외|\(일부\) 외/);
   // 상세 페이지를 읽은 공고: 전체 제목·본문 앞부분·첨부 파일 이름, 대조 낱말은 전체 제목에서(10-31 울주 68156)
   doc.items.push(it('local:울주군:68156', { no: '울산광역시 울주군 공고 제2026-2760호', title: '건설공사 안전점검 수행기관 지정 공고[온산 고려아연(주), #2ASU O...',
     detail: { title: '건설공사 안전점검 수행기관 지정 공고[온산 고려아연(주), #2ASU O2 COMPRESSOR ROOM 토건공사]',
@@ -8471,6 +10316,30 @@ test('us_comments 머리(11-30): 저장된 결과 뒤 GitHub 실행이 실패했
   assert.match(t, /\[USTR 의견서 속 한국·출입 업종 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 11-30 07:20 KST\) — 아래는 11-28 09:20 결과/);
 });
 
+test('국회 법안·해외 특허·상표 머리(12-12): 저장된 결과 뒤 GitHub 실행이 실패했으면 그 줄 — 토 08:40 국회 실패 뒤에도 금 17:40 \'ok\'만 보이던 것', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('assembly-bills', { schema: 'assembly_bills/v1', generatedAt: '2026-12-11T17:40:00+09:00', status: 'complete', baselineSince: '2026-10-01T08:40:00+09:00',
+    checks: [{ source: '열린국회정보 발의법률안', status: 'ok', listed: 500, kept: 36 }], bills: [], events: [], rules: [] });
+  await post('epo-patents', { schema: 'epo_patents/v1', generatedAt: '2026-12-05T06:40:00+09:00', status: 'complete', checks: [{ company: '현대자동차', status: 'ok', total: 0, got: 0, matched: 0 }],
+    filings: [], fresh: [], seen: [], rules: [] });
+  await post('trademarks', { schema: 'trademarks/v1', generatedAt: '2026-12-07T07:10:00+09:00', status: 'complete', window: { from: '2026-09-08', to: '2026-12-07' },
+    checks: [{ source: '상표 현대자동차', status: 'ok', rawTotal: 0, kept: 0 }], filings: [], fresh: [], seen: {}, titles: {}, rules: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  // 실패 기록 전에는 아무 줄도 없다
+  for (const tool of ['assembly_bills', 'patents_abroad', 'trademarks']) assert.doesNotMatch((await call(tool, {}, now)).text, /이 결과 뒤 GitHub 실행/);
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'assembly-bills.yml', '2026-12-11T08:40:00Z', 'success'), run(2, 'assembly-bills.yml', '2026-12-12T01:51:00Z', 'failure'),
+    run(3, 'epo-ops-watch.yml', '2026-12-04T21:40:00Z', 'success'), run(4, 'epo-ops-watch.yml', '2026-12-11T21:40:00Z', 'failure'),
+    run(5, 'trademark-watch.yml', '2026-12-06T22:10:00Z', 'success')];   // 상표는 결과 뒤 실패 없음
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  assert.match((await call('assembly_bills', {}, now)).text,
+    /확인 2026-12-11T17:40[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 10:51 KST\) — 아래는 12-11 17:40 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n열린국회정보 발의법률안 ok/);
+  assert.match((await call('patents_abroad', {}, now)).text,
+    /확인 2026-12-05T06:40[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 06:40 KST\) — 아래는 12-05 06:40 결과/);
+  assert.doesNotMatch((await call('trademarks', {}, now)).text, /이 결과 뒤 GitHub 실행/);
+});
+
 test('GitHub 연속 실패(11-30): 저장 안 하는 push 시험 실행의 성공은 연속 실패를 끊지 않는다(USTR 의견서)', () => {
   const run = (id, file, at, c, e) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: e });
   const wf = mergeRuns({}, [run(1, 'us-ustr.yml', '2026-11-28T00:20:00Z', 'success', 'workflow_dispatch'), run(2, 'us-ustr.yml', '2026-11-29T22:20:00Z', 'failure', 'schedule'),
@@ -8493,6 +10362,30 @@ test('GitHub 연속 실패(11-30): 저장 안 하는 push 시험 실행의 성�
   // 기억한 마지막 성공이 진짜 성공이면 그대로(남은 실행 밖으로 밀려났어도)
   const keep = mergeRuns({ 'p.yml': { name: 'p', lastSuccessAt: '2026-11-01T00:00:00Z', runs: [{ id: 9, at: '2026-11-30T00:00:00Z', c: 'failure', e: 'schedule' }] } }, [], Date.parse('2026-12-01T00:00:00Z'));
   assert.equal(keep['p.yml'].lastSuccessAt, '2026-11-01T00:00:00Z');
+});
+
+test('미 EPA·미 리콜·국내 연비·지방의회 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 도구 머리에 — us-epa 2회 연속 실패인데 \'파일 정상\'만 보이던 것', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('us-epa', { schema: 'us_epa/v1', generatedAt: '2026-12-11T19:56:00+09:00', status: 'complete', checks: [{ source: 'fueleconomy.gov', status: 'ok', fileModified: 'Fri, 20 Nov 2026 14:30:38 GMT' }], vehicles: [], rules: [] });
+  await post('us-recalls', { schema: 'us_recalls/v1', generatedAt: '2026-12-12T17:10:00+09:00', windowDays: 21, checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok' }], recalls: [], investigations: [], rules: [] });
+  await post('kr-fuel', { schema: 'kr_fuel/v1', generatedAt: '2026-12-12T06:10:00+09:00', status: 'complete', checks: [{ source: '에너지공단 연비', status: 'ok', rows: 10, beatRows: 2 }], vehicles: [], rules: [] });
+  await post('council-minutes', { schema: 'council_minutes/v1', generatedAt: '2026-12-11T09:10:00+09:00', status: 'complete', items: [], events: [],
+    checks: [{ source: '국회도서관 지방의회 회의록(CLIK)', status: 'ok', returned: 0, opened: 0 }] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('us_epa', {}, now)).text, (await call('us_recalls', {}, now)).text, (await call('kr_fuel', {}, now)).text,
+    (await call('kr_official', { section: 'council' }, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'us-epa.yml', '2026-12-11T10:56:00Z', 'success'), run(2, 'us-epa.yml', '2026-12-11T21:20:00Z', 'failure'), run(3, 'us-epa.yml', '2026-12-12T11:13:00Z', 'failure'),
+    run(4, 'council-minutes.yml', '2026-12-11T00:10:00Z', 'success'), run(5, 'council-minutes.yml', '2026-12-12T00:10:00Z', 'failure'),
+    run(6, 'us-recalls.yml', '2026-12-12T08:10:00Z', 'success'), run(7, 'kr-fuel.yml', '2026-12-11T21:10:00Z', 'success')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [epa, recalls, fuel, council] = await texts();
+  assert.match(epa, /확인 2026-12-11T19:56[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-12 20:13 KST\) — 아래는 12-11 19:56 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n파일 정상/);
+  assert.match(council, /\[지방의회 회의록 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 09:10 KST\) — 아래는 12-11 09:10 결과/);
+  assert.doesNotMatch(recalls, /이 결과 뒤 GitHub 실행/);   // 결과 뒤 실패 없음
+  assert.doesNotMatch(fuel, /이 결과 뒤 GitHub 실행/);
 });
 
 test('GitHub 연속 실패 까닭(11-30 미 의견서 HTTP 500 ×30): 마지막 실패 실행의 주석·실패 단계를 한 번 읽어 radar_today 줄에', async () => {
@@ -8540,7 +10433,7 @@ test('GitHub 연속 실패(11-24 Auto Desk 19회): 남긴 8번이 전부 실패�
   assert.match(today, /^- ⚠ GitHub 실행 8회 이상 연속 실패: Auto Desk News Update\(auto-desk\.yml\) · 마지막 실패 11-24 10:50 KST · 마지막 성공 11-24 04:30 KST/m);
   const fetch = fakeFetch();
   const h = (await call('radar_health', {}, { ...opts, fetch, now })).text;
-  assert.match(h.split('\n')[0], / · \[기자 전용\] GitHub 연속 실패 1개$/);
+  assert.match(h.split('\n')[0], / · \[기자 전용\] GitHub 연속 실패 1개( · \[기자 전용\] 감시 확인할 곳 \d+곳)?$/);
   assert.match(h, /\n\[기자 전용\] ⚠ GitHub 실행 8회 이상 연속 실패: Auto Desk News Update/);
   // 11-30: 저장 크기 상위(크기만) — 기자 전용
   assert.match(h, /\n\[기자 전용\] · 저장 크기 상위\(워커 자원 한도 점검용\): [a-z0-9_-]+ \d+\.\dM자[^\n]* · 전체 \d+개 \d+\.\dM자$/m);
@@ -8553,7 +10446,7 @@ test('GitHub 연속 실패(11-24 Auto Desk 19회): 남긴 8번이 전부 실패�
   await runSchedule(opts.env, new Date('2026-11-24T02:30:00Z'), { fetch: async (url) => (url.includes('/actions/runs?')
     ? Response.json({ workflow_runs: [...list, run(200, '2026-11-24T02:10:00Z', 'success')] }) : new Response(null, { status: 204 })) });
   const fixed = (await call('radar_health', {}, { ...opts, fetch, now: new Date('2026-11-24T02:35:00Z') })).text;
-  assert.match(fixed.split('\n')[0], /문제 \d+곳$/);
+  assert.match(fixed.split('\n')[0], /문제 \d+곳( · \[기자 전용\] 감시 확인할 곳 \d+곳)?$/);   // GitHub 줄만 빠짐
   assert.doesNotMatch(fixed, /GitHub/);
 });
 
@@ -8568,6 +10461,10 @@ test('radar_health(기자 전용): 감시 수집 상태도 싣는다(11-29 Clean
   assert.match(h, /\n\[기자 전용\] 감시 \d+곳 수집 상태: 확인할 곳 \d+곳\(radar_today 맨 위와 같음 — 실패·오래됨은 0건이 아니라 미확인\)\n/);
   assert.match(h, /\n\[기자 전용\] ⚠ 굴뚝 측정\(공장 가동 신호\): 일부 실패 1건\(굴뚝 자동측정\(CleanSYS\)\)/);
   assert.equal(h.split('\n')[2].startsWith('[기자 전용] 감시'), true);   // 첫 줄·규칙 바로 아래
+  // 12-12: 첫 줄에도 감시 확인할 곳 수 — '문제 0곳'만 보이던 것(공개 원천 수는 그대로 따로)
+  const warnN = h.match(/수집 상태: 확인할 곳 (\d+)곳/)[1];
+  assert.match(h.split('\n')[0], new RegExp(`^원천 상태 · [^\n]* · 문제 \\d+곳[^\n]* · \\[기자 전용\\] 감시 확인할 곳 ${warnN}곳$`));
+  assert.doesNotMatch((await call('radar_health', {}, { fetch, now })).text.split('\n')[0], /감시 확인할 곳/);
   assert.doesNotMatch((await call('radar_health', {}, { fetch, now })).text, /감시 \d+곳 수집 상태|CleanSYS/);   // 공개 연결에는 없음
 });
 
@@ -8655,6 +10552,23 @@ test('보기 도구의 목록 밖 인자(11-23): kr_signals section=\'notes\'가
   assert.doesNotMatch((await call('kr_signals', { section: 'report' }, opts)).text, /도구 인자 오류/);   // 목록 안 값은 그대로
   const { enumMismatch } = await import('../cloudflare/mcp.mjs');
   assert.equal(enumMismatch({ properties: { section: { type: 'string', enum: ['a'] } } }, { section: '' }), null);   // 빈 값은 기본 화면
+});
+
+test('보기 도구의 없는 인자(12-12): kr_official q=\'여수\'는 조용히 버려져 전체 화면이 여수로 좁힌 결과처럼 보였다 — 맨 앞에 밝힌다', async () => {
+  const opts = PRIVATE();
+  const r = await call('kr_signals', { section: 'report', q: '여수' }, opts);
+  assert.match(r.text, /^\(이 도구에 없는 인자 q — 무시함\. 아래는 그 인자로 거르지 않은 결과다\. 이 도구의 좁히기 인자: section·company·days·limit\)\n/);
+  assert.doesNotMatch((await call('kr_signals', { section: 'report', company: '여수' }, opts)).text, /없는 인자/);   // 있는 인자는 그대로
+  assert.doesNotMatch((await call('kr_signals', { section: 'report', q: '' }, opts)).text, /없는 인자/);          // 빈 값은 문제 아님
+  const { argHints, narrowKeys } = await import('../cloudflare/mcp.mjs');
+  const schema = { properties: { company: { type: 'string' }, show_all: { type: 'boolean' }, limit: { type: 'integer' } } };
+  assert.deepEqual(narrowKeys(schema), ['company', 'limit']);   // 넓히는 참·거짓 인자는 빼고
+  // 2만 자 잘림 안내: 어느 도구에나 'q=·limit=·team='을 권하던 것을 그 도구의 실제 인자로
+  const cut = { content: [{ type: 'text', text: 'x\n…(응답 예산 2만 자 초과로 잘림. q=·limit=·team=으로 좁혀 다시 조회)' }] };
+  assert.equal(argHints(schema, {}, cut).content[0].text, 'x\n…(응답 예산 2만 자 초과로 잘림. company=·limit=으로 좁혀 다시 조회)');
+  const same = { content: [{ type: 'text', text: '그대로' }] };
+  assert.equal(argHints(schema, { company: 'LG' }, same), same);   // 바꿀 것 없으면 같은 객체
+  assert.equal(argHints(schema, { q: 'x' }, { content: [] }).content.length, 0);   // 글 없는 결과는 손대지 않음
 });
 
 test('local_notice_submit: the reporter computer posts browser-read 새올 rows for fixed cities, kr-local runs once an hour at most', async () => {
@@ -8900,6 +10814,41 @@ test('처리 장부(11-21): 공고 원문 인용 줄(영어)·검증 상태 안�
   assert.equal(matchHandled(ev, L), null);
   // 같은 패키지의 실제 건(중국 합작사 지분 이관)은 그대로 맞는다
   assert.equal(annotateHandled('- 2026-11-14 · 포스코 · BX STEEL POSCO 냉연 합작사 지분 이관(포스코홀딩스→포스코)', L).marked, 1);
+});
+
+test('처리 장부(12-12): 단독 후보 심사의 보도 대조·검색된 기사(↳) 줄 낱말로 다른 건의 〔이미 처리〕를 붙이지 않는다', () => {
+  // 12-12 운영 scoop_screen: 美 후판 반덤핑 최종(포스코) 덩어리가 검색된 기사 「대만, 韓·中 냉연강판 반덤핑 조사…」 때문에 中 합작사 지분 이관 접음 패키지에 붙었다
+  const L = ledgerEntries([{ name: 'posco-cn-jv-transfer', title: '[접음] 포스코홀딩스→포스코 中 합작사(BX STEEL POSCO 냉연 등 2곳) 지분 이관', state: '접음',
+    updated_at: '2026-11-16T05:00:00Z', created_at: '2026-11-16T05:00:00Z', body: '' }], []);
+  const block = ['■ 관련 보도 있음 (39)',
+    '5. [철강·비철] 포스코',
+    '   잡힌 사실: Carbon and Alloy Steel Cut-to-Length Plate From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2024-2025 (단서 · FOREIGN_NOTICE · 2026-12-10)',
+    '   원문: https://www.federalregister.gov/documents/2026/12/10/2026-25015/carbon-and-alloy-steel-cut-to-length-plate-from-the-republic-of-korea-final-results-of-antidumping',
+    '   보도 대조: 질의 "포스코 반덤핑", "포스코 반덤핑 후판" · 네이버(API HUB) ok 100건 · 빙 ok 17건 · 구글 ok 44건',
+    '     ↳ 2026-12-10 [naver] 포스코·포스코인터내셔널, 美 후판 반덤핑 관세 0.60% 확정 — 낱말(반덤핑, 후판) — 동일 사건 미확정 https://sateconomy.co.kr/news/view/1065593054690256',
+    '     ↳ 2026-12-10 [naver] 대만, 韓·中 냉연강판 반덤핑 조사 착수…포스코 현대 등 국내 4개사 — 낱말(반덤핑) — 동일 사건 미확정 http://www.ferrotimes.com/news/articleView.html?idxno=51992',
+    '   검증 상태: 자동 심사(원문 본문·회사 확인 전)',
+    '   id clue:b1a40f5aa8664601'].join('\n');
+  assert.equal(annotateHandled(block, L).marked, 0);
+  // radar_today의 '보도 대조(자동 …):' 줄도 같다
+  assert.equal(annotateHandled(['- 2026-12-10 · 무역구제 · 포스코', '   후판 반덤핑 최종 0.60%',
+    '   보도 대조(자동 12-12 11:55): 관련 보도 있음 — "포스코 中 냉연"', '     ↳ 2026-12-10 [naver] 대만, 韓·中 냉연강판 반덤핑 조사'].join('\n'), L).marked, 0);
+  // 같은 패키지의 실제 건은 그대로 맞는다
+  assert.equal(annotateHandled('- 2026-11-14 · 포스코 · BX STEEL POSCO 냉연 합작사 지분 이관(포스코홀딩스→포스코)', L).marked, 1);
+});
+
+test('처리 장부(12-12): 통계 계열의 \'관련 출입처\' 참고 줄 낱말로 다른 건의 〔이미 처리〕를 붙이지 않는다', () => {
+  // 12-12 운영: kr_stats KOSIS 프로필렌 생산량 계열이 '관련 출입처: … S-OIL' 줄 때문에 S-OIL 프로필렌 공급배관 접음 패키지에 붙었다
+  const L = ledgerEntries([{ name: 'taekwang-soil-propylene-pipe', title: '[접음] 태광산업, S-OIL 프로필렌 공급배관 공사', state: '접음',
+    updated_at: '2026-11-08T05:00:00Z', created_at: '2026-11-08T05:00:00Z', body: '' }], []);
+  const block = ['[생산·재고 · KOSIS(철강협회·광공업동향)] 1개 계열',
+    '- 프로필렌 생산량(광공업동향) · 2026-10 592,073(M/T) · 전월 +1.5% · 전년 같은 달 -11.0%',
+    '   조회 범위(2016-01~2026-10) 최고 2021-08 849,061 · 최저 2026-05 539,135',
+    '   신호: 전년 같은 달 대비 8개월 연속 감소',
+    '   관련 출입처: LG화학·롯데케미칼·S-OIL · 원표: KOSIS 「프로필렌 품목별생산량」'].join('\n');
+  assert.equal(annotateHandled(block, L).marked, 0);
+  // 같은 패키지의 실제 건(공급배관 공사)은 그대로 맞는다
+  assert.equal(annotateHandled('- 2026-11-07 · S-OIL · 태광산업 울산공장 프로필렌 공급배관 공사 도로점용 허가', L).marked, 1);
 });
 
 test('처리 장부(11-13): 기자가 접음·보류·발제함으로 남긴 패키지와 이어진 항목은 radar_today에서 숨기고 구역 도구엔 〔이미 처리〕를 붙인다', async () => {
@@ -9377,6 +11326,21 @@ test('캐나다 판정 이유서의 한국 수출자 마진과 CITT 진행 사�
   assert.match((await call('trade_remedies', { section: 'cbsa' }, o2)).text, /\[캐나다 CITT 진행 사건 일정\] 아직 수집 전 — 미확인/);
 });
 
+test('캐나다 CBSA 시행 중 조치 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
+  const at = new Date(NOW.getTime() - 3600000).toISOString();
+  const measures = {};
+  for (const [i, code] of ['AA', 'BB', 'CC', 'DD', 'EE'].entries()) {
+    measures[`https://www.cbsa-asfc.gc.ca/sima-lmsi/mif-mev/${code.toLowerCase()}-eng.html`] = { code, product: `Steel product ${code}`, type: 'Dumping', companies: ['포스코'], actions: [],
+      exporters: [{ name: 'POSCO', since: '2014-03', revised: `2026-0${i + 1}` }] };
+  }
+  const o = PRIVATE();
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [], events: [], cbsa: { checkedAt: at, baselineAt: at, lists: {}, measures } }) }), o.env, {})).status, 200);
+  const sec = (await call('trade_remedies', { section: 'cbsa', limit: 2 }, o)).text;
+  assert.match(sec, /출입처 이름이 있는 5건\(마지막 개정이 최근인 순\):\n- EE [\s\S]*\n- DD [\s\S]*원문: [^\n]*dd-eng\.html\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n/);
+  assert.doesNotMatch((await call('trade_remedies', { section: 'cbsa', limit: 5 }, o)).text, /… 남은 \d+건\(limit을 늘리거나/);
+});
+
 test('캐나다 CBSA 사건 문서·시행 중 조치(11-14): 진행 중 사건은 결론 예정일 순, 수출자 표의 출입처 이름, 출입처 이름이 든 것은 A·실적 유형, 그 밖의 문서는 B·절차 문서는 C', async () => {
   const at = new Date(NOW.getTime() - 3600000).toISOString();
   const day = (n) => new Date(NOW.getTime() + n * 86400000).toISOString().slice(0, 10);
@@ -9779,7 +11743,7 @@ test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기�
         quote: '19 U.S.C. 1675(a)(3)(A) — 최종 결과는 예비 결과 게재일부터 120일 안(연장하면 180일까지). 이 고시 본문에는 최종 시한 문장 없음',
         title: 'Large Power Transformers From the Republic of Korea: Preliminary Results of Antidumping Duty Administrative Review; 2024-2025',
         url: 'https://www.federalregister.gov/d/2026-22343', named: ['HD현대일렉트릭', 'LS일렉트릭'], beat: true },
-      { case: 'A-580-920', kind: 'final', date: '2027-03-25', how: '관보 게재일+135일', pub: '2026-11-10', quote: 'Accordingly, Commerce will make its final determination no later than 135 days after the date of publication of this preliminary determination',
+      { case: 'A-580-920', kind: 'final', date: '2027-03-25', how: '관보 게재일+135일', pub: '2026-11-10', quote: 'Accordingly, Commerce will make its final determination no later than 135 days after the date of publication of this preliminary determination, unless the deadline is otherwise extended for the reasons stated in this notice',
         title: 'Polytetramethylene Ether Glycol From the Republic of Korea: Preliminary Affirmative Determination of Sales at Less Than Fair Value, Postponement of Final Determination', url: 'https://www.federalregister.gov/d/2026-22941', named: [], beat: false },
       { case: 'A-580-917', kind: 'hearing', date: '2026-12-29', how: '관보 명시', pub: '2026-11-18', quote: 'Hearing.-- The Commission will hold a hearing … beginning at 9:30 a.m. on December 29, 2026.',
         title: 'Certain Steel Wheels From the Republic of Korea; Scheduling of the Final Phase of Antidumping Duty Investigation', url: 'https://www.federalregister.gov/d/2026-9', named: [], beat: true },
@@ -9816,7 +11780,7 @@ test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기�
         steps: [{ date: '2026-10-23', kind: '수입 등록', number: '2026/2345', step: 'registration' }],
         deadlines: [{ key: 'pre', label: '잠정 관세 사전 공개(보통 시점 — 잠정 관세 4주 전 당사자에게)', date: '2027-03-26', basis: '기본규정 제19a조(4주)·제7조 1항(보통 7개월)' },
           { key: 'prov', label: '잠정 관세 보통 시한(7개월)', date: '2027-04-23', basis: '기본규정 제7조 1항' }],
-        schedule: ['In accordance with Article 7(1) of the basic Regulation, provisional duties may be imposed normally not later than 7 months'] },
+        schedule: ['In accordance with Article 7(1) of the basic Regulation, provisional duties may be imposed normally not later than 7 months', 'The investigation will be concluded within 14 months. 9.'] },
       { id: 'euproc:x1', celex: '52026XC01111', date: '2026-05-20', product: 'stainless steel cold-rolled flat products', type: 'ad', typeKo: '반덤핑 조사', korea: true, beat: true, stage: 'open', title: 't', url: `${eurl}52026XC01111`,
         steps: [], deadlines: [{ key: 'prov', label: '잠정 관세 보통 시한(7개월)', date: '2026-12-20', basis: '기본규정 제7조 1항' }] },
       { id: 'euproc:x2', celex: '52026XC02222', date: '2026-05-21', product: 'cellulose ethers', type: 'ad', typeKo: '반덤핑 조사', korea: true, beat: false, stage: 'open', title: 't', url: `${eurl}52026XC02222`,
@@ -9874,6 +11838,8 @@ test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기�
   assert.match(t, /- ~2027-04-19 · 미국 상무부 · 반덤핑 예비 판정\(법정 — 개시 140일, 연장 시 190일\) · Paper File Folders from Korea/);
   assert.doesNotMatch(t, /Certain Widgets/);
   // 11-21: 원심 조사의 상무부 최종 시한 → ITC 최종 피해 판정 법정 시한(+45일). 행정재심(대형 변압기·못)에는 붙이지 않는다
+  // 12-12: 200자에서 자른 근거 인용은 ' …'로 끝난다(따옴표 안이 원문 전체처럼 보이지 않게)
+  assert.match(t, /근거: 관보 게재일\+135일 — "Accordingly, Commerce will make[^"\n]*otherwise extended for the reason …" · 원문: /);
   assert.match(t, /- ~2027-05-09 · 미국 ITC · ITC 최종 피해 판정\(법정 — 상무부 최종 긍정 판정 뒤 45일 안, 상무부 최종이 부정이면 없음\) · Polytetramethylene Ether Glycol From the Republic of Korea · Preliminary Affirmative Determination of Sales at Less Than Fair Value\(상무부 최종 시한 2027-03-25\) \(출입 업종 품목 아님\)\n   근거: 19 U\.S\.C\. 1673d\(b\)\(2\)/);
   assert.doesNotMatch(t, /ITC 최종 피해 판정[^\n]*(?:Large Power|Steel Nails)/);
   assert.match(t, /- 2027-04-07 · 미국 상무부 · 최종 판정·결과 시한\(연장 추정 — 법정 120일 2026-12-08 지나도록 판정 고시 없음, 법정 최대 180일\) · Certain Steel Nails From the Republic of Korea \(2024-2025\)/);
@@ -9888,6 +11854,7 @@ test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기�
   assert.match(t, /- 2026-03-27 개시 · 세이프가드 조사 · grain-oriented [^\n]* · 제목에 나라 없음\(세이프가드\) · 잠정 조치 나옴 · 지난 단계 2026-09-18 세이프가드 잠정 조치 2026\/2133 · 다음 시한 2026-12-27/);
   assert.match(t, /- 2026-10-30 개시 · 세이프가드 조사 · new hybrid vehicles[^\n]* · 진행\(잠정 조치 전\) · 다음 시한 2027-07-30/);
   assert.match(t, /\[EU 진행 사건 — [^\n]*\] 6건\n- 2026-09-23 개시 · 반덤핑 조사 · Polyvinyl chloride \(PVC\) · 진행\(잠정 관세 전\) · 지난 단계 2026-10-23 수입 등록 2026\/2345 · 다음 시한 2027-03-26 잠정 관세 사전 공개[^\n]*\n   개시 공고의 일정 문장: "In accordance with Article 7\(1\)/);
+  assert.match(t, / \/ "The investigation will be concluded within 14 months\."\n/);  // 12-12: 저장된 끝의 다음 절 번호(' 9.')는 뗀다
   assert.match(t, /- 2025-10-17 개시 · 종료재심 · heavyweight thermal paper \(출입 업종 품목 아님\) · 끝남\(최근 60일\) · 지난 단계 2026-10-19 확정 관세 연장\(종료재심 결과\) 2026\/2311\n/);
   assert.match((await call('trade_remedies', { section: 'ahead', company: 'hybrid' }, opts)).text, /\[날짜순\] 0건/);   // 기본 90일 — 하이브리드 시한(2027-07-30)은 밖
 });
@@ -9904,7 +11871,7 @@ test('radar_today 앞으로 14일(12-08): 출입 업종 품목 해외 무역구�
       p('52026XC02502', 'cold-rolled flat steel products', true, '2027-01-30')], historyAt: at }) }), opts.env, {});
   const rt = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-07T16:30:00Z') })).text;
   const cal = rt.split('[앞으로 14일 · 출입처 일정')[1]?.split('\n[')[0] ?? '';
-  assert.match(cal, /- 12-15\(화\) · 해외 무역구제 시한 · EU · EU 집행위 · 반덤핑 조사 잠정 관세 보통 시한\(7개월\) · hot-rolled flat steel products\(개시 2026-05-15\) · 제목에 한국 · 규정상 시한·누리집 표기 — 발표 예정일 아님 · https:\/\/eur-lex/);
+  assert.match(cal, /- 12-15\(화\) · 해외 무역구제 시한 · EU · 집행위 · 반덤핑 조사 잠정 관세 보통 시한\(7개월\) · hot-rolled flat steel products\(개시 2026-05-15\) · 제목에 한국 · 규정상 시한·누리집 표기 — 발표 예정일 아님 · https:\/\/eur-lex/);
   assert.doesNotMatch(cal, /cellulose ethers|cold-rolled flat/);                  // 업종 밖 품목·14일 밖
   assert.match(cal, /달력 자료 없음\(첫 수집 전이거나 읽기 실패\) — 일정이 없다는 뜻이 아니라 미확인\(기일·창립·공시 일정\) · 노동위·노조·미국 공공기관 회의·해외 무역구제 시한만/);   // 달력이 없어도 따로 모은 줄은 보인다
 });
@@ -10000,6 +11967,24 @@ test('베트남·인도네시아 무역구제 소식 줄 낱말 풀이(11-21): �
   assert.equal(res.status, 200);
   assert.match((await call('radar_today', {}, opts)).text, /베트남 무역구제청\(TRAV\) 소식: Cục Phòng vệ[^\n]* · 베트남어 낱말 풀이: 범위 재심\(대상 품목 범위\) · 신청서 접수 · 반덤핑 · 도금강판 · 한국 · 중국/);
   assert.match((await call('trade_remedies', { section: 'notices' }, opts)).text, /   잡힌 사실: Cục Phòng vệ[^\n]*\n   베트남어 낱말 풀이: 범위 재심/);
+});
+
+test('trade_remedies EU 기업결합·공고 변화 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
+  const opts = PRIVATE();
+  const at = new Date(NOW.getTime() - 3600000).toISOString();
+  const five = (mk) => [1, 2, 3, 4, 5].map(mk);
+  const events = five((i) => ({ id: `ustr:${i}`, pageId: 'ustr', country: '미국', label: '미국 USTR 공고', tier: 'B', detectedAt: at, url: `https://ustr.gov/${i}`, text: `철강 공고 ${i}` }));
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [], events }) }), opts.env, {})).status, 200);
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-trade-defence', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'eu_trade_defence/v1', generatedAt: at, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 5 }], records: [], events: [],
+      mergers: five((i) => ({ case: `M.1240${i}`, parties: `POSCO / JV${i}`, companies: ['포스코'], latest: 'notified',
+        stages: { notified: { date: '2026-12-01', celex: `52026M1240${i}`, url: `https://eur-lex.europa.eu/${i}`, kind: '사전 신고' } } })) }) }), opts.env, {})).status, 200);
+  const eu = (await call('trade_remedies', { section: 'eu', limit: 2 }, opts)).text;
+  assert.match(eu, /\[EU 기업결합 [^\]]*\] 5건[\s\S]*\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n/);
+  const nt = (await call('trade_remedies', { section: 'notices', limit: 2 }, opts)).text;
+  assert.match(nt, /철강 공고 [\s\S]*\n… 남은 3건\(limit을 늘리거나 company로 좁히기\)\n/);
+  for (const section of ['eu', 'notices']) assert.doesNotMatch((await call('trade_remedies', { section, limit: 5 }, opts)).text, /… 남은 \d+건\(limit을 늘리거나/, section);
 });
 
 test('EU 기업결합(11-21): 출입처가 당사자인 사전 신고·승인은 A(회사+EU+기업결합 대조), section=eu에 사건 단계', async () => {
@@ -10131,7 +12116,8 @@ test('일본 무역구제 공고(11-21): 한국산 출입 업종 가결정은 A,
   assert.match(t, /- 비스페놀A 반덤핑 · 가장 최근 2026-11-20 예비 판정\(가결정\)\n   「[^」]*」\n   세율 2\.4~8\.7%\(보도자료 본문\) · 부과 대상에서 제외 LG화학\(보도자료 '…を除く'\)\n/);
   assert.doesNotMatch(t, /본문에 출입처 LG화학/);
   assert.match(t, /- 열연강판 반덤핑 · 가장 최근 2026-06-01 조사 개시\n   「[^」]*」\n   신청 日本製鉄株式会社、JFEスチール株式会社\n/);
-  assert.match(t, /새 공고\(감지일 기준\): 1건\n- A · [^\n]* · 일본 재무성 무역구제 공고[^\n]*\n   원문: https:\/\/www\.mof\.go\.jp\/[^\n]*ka20261120\.html/);
+  // 12-13: 위 사건 목록에 나온 공고라 새 공고 줄은 한 줄(제목·세율 되풀이 없음)
+  assert.match(t, /새 공고\(감지일 기준\): 1건\n- A · [^\n]* 감지 · 위 공고와 같음\(비스페놀A\)\n/);
   assert.match(t, /\[특수관세부회 배포자료 — [^\]]+\] 한국산 안건이 있는 회의 1건 · 목록 아직 안 읽음\n- 2026-11-20 개최 · 한국산 안건 2건 — ① 용융아연도금강판 관세 부과\(확정\) · 자료에 '適当'\(부과가 적당\) · 기간 5년 · 본문 출입처 포스코·KG스틸 \/ ② 비스페놀A 관세 부과\(확정\) · 자료에 '適当'\(부과가 적당\) · 기간 5년 · 부과 대상에서 제외 LG화학\(자료 '…を除く'\)\n   원문: https:\/\/www\.mof\.go\.jp\/about_mof\/[^\n]*kanb20261120\.html/);
   assert.doesNotMatch(t, /\[태국 무역구제 공고/);
   assert.match((await call('trade_remedies', {}, opts)).text, /\[일본 무역구제 공고 · /);
@@ -10145,6 +12131,29 @@ test('일본 무역구제 공고(11-21): 한국산 출입 업종 가결정은 A,
   assert.match(a, /- ~2027-06-01 · 일본 재무성·경산성 · 조사 기간 끝\(원칙 1년 — 연장하면 최대 2027-12-01\) · 열연강판 반덤핑\(개시 2026-06-01\)\n   근거: 관세정률법/);
   assert.match(a, /- ~2026-12-25 · 일본 재무성·경산성 · 일몰 재심\(과세 기간 연장 조사\) 결론\(원칙 1년\) · 수산화칼륨 반덤핑\(재심 개시 2025-12-25\) \(출입 업종 품목 아님\)/);
   assert.match(a, /원천: [^\n]*일본 재무성 공고\(잠정 관세 기간·조사 연장 날짜, 없으면 개시\+1년\)/);
+});
+
+test('일본 무역구제 사건 줄 12-12: 확정 관세 결정 뒤에는 지난 조사 기간 끝 날짜를 안 붙인다', async () => {
+  const at = new Date('2026-12-12T04:00:00Z');
+  const opts = { ...PRIVATE(), now: at };
+  const recent = new Date(at.getTime() - 20 * 60000).toISOString();
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: recent, quotas: [], notices: [], events: [], checks: [] }) }), opts.env, {});
+  const F = 'https://www.mof.go.jp/policy/customs_tariff/trade/plan/futou/';
+  const e = (slug, date, kind, productKo, cas, detail) => ({ url: `${F}${slug}.html`, title: `大韓民国産${productKo}に対する不当廉売関税`, date, index: 'AD',
+    indexLabel: '반덤핑(不当廉売関税)', kind, korea: true, productKo, productWords: [], beat: true, tier: 'A', case: cas, detail: { read: true, ...detail } });
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/jp-trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'jp_trade_remedy/v1', generatedAt: recent, status: 'ok', detailPending: 0, checks: [{ source: '일본 재무성 반덤핑(不当廉売関税)', status: 'ok', returned: 5, korea: 4 }],
+    entries: [
+      e('ka20261127-2', '2026-11-27', '확정 관세 결정', '비스페놀A', 'BPA', { rates: '2.4~8.7%', dutyTo: '2031-12-02' }),
+      e('ka20260724-3', '2026-07-24', '조사 기간 연장', '비스페놀A', 'BPA', { until: '2027-02-19' }),
+      e('ka20260724-4', '2026-07-24', '조사 기간 연장', '냉연강판', 'CR', { until: '2027-06-01' }),
+      e('ka20260601-2', '2026-06-01', '조사 개시', '냉연강판', 'CR', {})],
+    council: { checkedAt: recent, meetings: [] }, events: [] }) }), opts.env, {})).status, 200);
+  const t = (await call('trade_remedies', { section: 'jp' }, opts)).text;
+  assert.match(t, /- 비스페놀A 반덤핑 · 가장 최근 2026-11-27 확정 관세 결정[^\n]*\n   「[^」]*」\n   세율 2\.4~8\.7%\(보도자료 본문\) · 관세 부과 2031-12-02까지\n/);
+  assert.doesNotMatch(t, /조사 기간 2027-02-19까지/);
+  assert.match(t, /- 냉연강판 반덤핑 · 가장 최근 2026-07-24 조사 기간 연장[^\n]*\n   「[^」]*」\n   조사 기간 2027-06-01까지\n/);
 });
 
 test('무역위 사건 상세 칸이 원문부터 빈 사건(11-20): 목록 제목의 나라·유형 칸 비어 있음 표시', async () => {
@@ -10196,12 +12205,16 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
   const aheadDay = new Date(Date.now() + 9 * 3600000 + 5 * 86400000).toISOString().slice(0, 10);
   const seenDay = new Date(Date.parse(recent) + 9 * 3600000).toISOString().slice(0, 10);
   const oldMeet = new Date(Date.parse(`${seenDay}T00:00:00Z`) - 40 * 86400000).toISOString().slice(0, 10);
+  // 12-13: 주총일을 고정 날짜(현대위아 2026-11-27·LG화학 2026-12-03)로 두면 처음 본 날(지금)과 30일 넘게 벌어지는 12-28부터
+  // '늦게 처음 본 옛 기록'(NPS_LATE_DAYS)이 돼 이 시험이 깨진다 — 처음 본 날 기준 16일·10일 전(12-13에 쓴 두 날짜와 같은 간격)
+  const wiaMeet = new Date(Date.parse(`${seenDay}T00:00:00Z`) - 16 * 86400000).toISOString().slice(0, 10);
+  const lgMeet = new Date(Date.parse(`${seenDay}T00:00:00Z`) - 10 * 86400000).toISOString().slice(0, 10);
   const doc = { schema: 'kr_signals/v1', generatedAt: recent, status: 'complete', prices: [], events: [],
     checks: [{ source: '국민연금 의결권 행사', status: 'ok', listed: 20, read: 3, kept: 2 }],
     npsVotes: [
-      { id: 'nps:01121:2026-11-27:임시주총', no: 705, name: '현대위아 (주)', companies: ['현대위아'], code: '01121', meetingDate: '2026-11-27', kind: '임시주총',
+      { id: `nps:01121:${wiaMeet}:임시주총`, no: 705, name: '현대위아 (주)', companies: ['현대위아'], code: '01121', meetingDate: wiaMeet, kind: '임시주총',
         agenda: [{ no: '제1호', title: '영업양도 승인의 건', vote: '기권', reason: '주식매수청구권 확보', basis: '세부기준 39조' }], votes: ['기권'], url, firstSeen: recent, isNew: true },
-      { id: 'nps:05191:2026-12-03:정기주총', no: 706, name: '엘지화학 (주)', companies: ['LG화학'], code: '05191', meetingDate: '2026-12-03', kind: '정기주총',
+      { id: `nps:05191:${lgMeet}:정기주총`, no: 706, name: '엘지화학 (주)', companies: ['LG화학'], code: '05191', meetingDate: lgMeet, kind: '정기주총',
         agenda: [{ no: '제1호', title: '재무제표 승인의 건', vote: '찬성', reason: '', basis: '' }, { no: '제2-1호', title: '사외이사 선임의 건', vote: '반대', reason: '독립성 훼손 우려', basis: '세부기준 31조' }],
         votes: ['반대', '찬성'], url: url.replace('01121', '05191'), firstSeen: recent, isNew: true },
       { id: 'nps:01233:2026-11-24:임시주총', no: 702, name: '현대모비스 (주)', companies: ['현대모비스'], code: '01233', meetingDate: '2026-11-24', kind: '임시주총',
@@ -10209,7 +12222,7 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
       { id: 'nps:00549:2026-11-01:임시주총', no: 650, name: '포스코홀딩스 (주)', companies: ['포스코홀딩스'], code: '00549', meetingDate: '2026-11-01', kind: '임시주총',
         agenda: [{ no: '제1호', title: '정관 변경의 건', vote: '찬성', reason: '', basis: '' }], votes: ['찬성'], url, firstSeen: old, isNew: true },
       // 12-02: 목록 번호 재정렬로 더 읽은 쪽의 옛 기록(주총 40일 뒤 처음 봄) — 반대라도 레이더 새 항목 아님
-      { id: `nps:13000:${oldMeet}:정기주총`, no: 600, name: '고려아연 (주)', companies: ['고려아연'], code: '13000', meetingDate: oldMeet, kind: '정기주총',
+      { id: `nps:13000:${oldMeet}:정기주총`, no: 800, name: '고려아연 (주)', companies: ['고려아연'], code: '13000', meetingDate: oldMeet, kind: '정기주총',
         agenda: [{ no: '제2-1호', title: '사외이사 선임의 건', vote: '반대', reason: '감시 의무 소홀', basis: '세부기준 31조' }], votes: ['반대'], url, firstSeen: recent, isNew: true },
       // 12-01: 처음 본 날이 주총일보다 앞 — 주총 전 공개(사전공시)
       { id: `nps:00270:${aheadDay}:임시주총`, no: 707, name: '기아 (주)', companies: ['기아'], code: '00270', meetingDate: aheadDay, kind: '임시주총',
@@ -10218,19 +12231,25 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
   const t = (await call('kr_signals', { section: 'nps' }, opts)).text;
   assert.match(t, /\[국민연금 의결권 행사 · 출입처 주총 · 기금운용본부 공개 목록 · 최근 60일 · 반대·기권 먼저\] 6건/);
   assert.match(t, new RegExp(`- \\[늦게 처음 봄 — 주총 40일 뒤, 새 공개 아닐 수 있음\\] ${oldMeet} 정기주총 · 고려아연`));
+  // 12-12: 늦게 처음 본 옛 기록은 목록 번호가 커도(나중에 읽힘) 제때 본 기록 뒤로 — 구역 보기·전체 보기 모두
+  assert.ok(t.indexOf('2026-11-24 임시주총 · 현대모비스') < t.indexOf(`${oldMeet} 정기주총 · 고려아연`));
+  const full = (await call('kr_signals', {}, opts)).text;
+  // 통합 맞춤: 다른 PR(12-13)이 주총일을 처음 본 날 기준(wiaMeet)으로 바꿔 고정 날짜(2026-11-27) 대신 wiaMeet
+  assert.ok(full.indexOf(`${wiaMeet} 임시주총 · 현대위아`) > 0);
+  assert.ok(full.indexOf(`${oldMeet} 정기주총 · 고려아연`) < 0 || full.indexOf(`${wiaMeet} 임시주총 · 현대위아`) < full.indexOf(`${oldMeet} 정기주총 · 고려아연`));
   assert.match(t, new RegExp(`${aheadDay} 임시주총 · 기아 \\(기아 \\(주\\)\\) · 안건 1건 — 기권 · 처음 본 날 \\d{4}-\\d{2}-\\d{2}\\(주총 전 공개\\)`));
-  assert.doesNotMatch(t, /2026-11-27 임시주총 · 현대위아[^\n]*주총 전 공개/);
-  assert.match(t, /- \[신규\] 2026-12-03 정기주총 · LG화학 \(엘지화학 \(주\)\) · 안건 2건 — 반대·찬성[^\n]*\n   제2-1호 사외이사 선임의 건: 반대 — 사유 「독립성 훼손 우려」 \(세부기준 31조\)\n   그 밖 1건 찬성/);
+  assert.doesNotMatch(t, new RegExp(`${wiaMeet} 임시주총 · 현대위아[^\\n]*주총 전 공개`));
+  assert.match(t, new RegExp(`- \\[신규\\] ${lgMeet} 정기주총 · LG화학 \\(엘지화학 \\(주\\)\\) · 안건 2건 — 반대·찬성[^\\n]*\\n   제2-1호 사외이사 선임의 건: 반대 — 사유 「독립성 훼손 우려」 \\(세부기준 31조\\)\\n   그 밖 1건 찬성`));
   assert.match(t, /현대위아[^\n]*\n   제1호 영업양도 승인의 건: 기권 — 사유 「주식매수청구권 확보」 \(세부기준 39조\)\n   원문: https:\/\/fund\.nps\.or\.kr/);
   assert.match(t, /검증 상태: 국민연금 기금운용본부 공개 기록/);
   const r = (await call('radar_today', { hours: 72, include_minor: true }, opts)).text;
   const a = r.split('[A · ')[1].split('[B · ')[0];
   const b = r.split('[B · ')[1].split('[C · ')[0];
-  assert.match(a, /공정위·한전·원자재 · LG화학\n   국민연금 의결권 행사: LG화학 2026-12-03 정기주총 — 제2-1호 「사외이사 선임의 건」 반대\(사유 '독립성 훼손 우려'\) · 기금운용본부 공개 기록/);
-  assert.match(a, /자세히: kr_signals · id nps:05191:2026-12-03:정기주총/);
-  assert.match(b, /국민연금 의결권 행사: 현대위아 2026-11-27 임시주총 — 제1호 「영업양도 승인의 건」 기권\(사유 '주식매수청구권 확보'\)/);
+  assert.match(a, new RegExp(`공정위·한전·원자재 · LG화학\\n   국민연금 의결권 행사: LG화학 ${lgMeet} 정기주총 — 제2-1호 「사외이사 선임의 건」 반대\\(사유 '독립성 훼손 우려'\\) · 기금운용본부 공개 기록`));
+  assert.match(a, new RegExp(`자세히: kr_signals · id nps:05191:${lgMeet}:정기주총`));
+  assert.match(b, new RegExp(`국민연금 의결권 행사: 현대위아 ${wiaMeet} 임시주총 — 제1호 「영업양도 승인의 건」 기권\\(사유 '주식매수청구권 확보'\\)`));
   assert.match(b, new RegExp(`국민연금 의결권 행사: 기아 ${aheadDay} 임시주총 — [^\\n]* · 기금운용본부 공개 기록\\(주총 전 공개 — 처음 본 날 ${seenDay}, 주총 ${aheadDay}\\)`));
-  assert.match(b, /국민연금 의결권 행사: 현대위아 2026-11-27[^\n]*기금운용본부 공개 기록\(주총 뒤 게시가 많음\)/);
+  assert.match(b, new RegExp(`국민연금 의결권 행사: 현대위아 ${wiaMeet}[^\\n]*기금운용본부 공개 기록\\(주총 뒤 게시가 많음\\)`));
   assert.doesNotMatch(r, /국민연금 의결권 행사: 현대모비스/);   // 첫 실행 기준선
   assert.doesNotMatch(r, /국민연금 의결권 행사: 포스코홀딩스/);  // 처음 본 날이 범위 밖
   assert.doesNotMatch(r, /국민연금 의결권 행사: 고려아연/);      // 12-02: 주총 40일 뒤 처음 본 옛 기록은 새 항목 아님
@@ -10245,6 +12264,25 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
   assert.equal(kstSeenDay('2026-12-01T22:39:00Z'), '2026-12-02');
   assert.equal(kstSeenDay('2026-12-02T07:39:00+09:00'), '2026-12-02');
   assert.equal(kstSeenDay(''), '');
+});
+
+test('국민연금 의결권(12-13): 안건이 4건을 넘으면 남은 수를 밝힌다 — 전부 찬성이면 그 밖 찬성, 반대·미행사가 많으면 표별 남은 수', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const recent = new Date(Date.now() - 2 * 3600000).toISOString();
+  const meet = new Date(Date.now() + 9 * 3600000 - 10 * 86400000).toISOString().slice(0, 10);
+  const ag = (n, vote, extra = {}) => ({ no: `제${n}호`, title: `안건 ${n}`, vote, ...extra });
+  const npsVotes = [
+    { no: 1, meetingDate: meet, kind: '임시주총', name: '고려아연 (주)', companies: ['고려아연'], votes: ['찬성'], firstSeen: recent, url: 'https://fund.nps.or.kr/a',
+      agenda: [1, 2, 3, 4, 5, 6, 7].map((n) => ag(n, '찬성')) },
+    { no: 2, meetingDate: meet, kind: '정기주총', name: '태광산업 (주)', companies: ['태광'], votes: ['미행사', '반대', '찬성'], firstSeen: recent, url: 'https://fund.nps.or.kr/b',
+      agenda: [...[1, 2, 3, 4].map((n) => ag(n, '반대', { reason: '주주가치 훼손' })), ...[5, 6, 7].map((n) => ag(n, '미행사')), ...[8, 9, 10].map((n) => ag(n, '찬성'))] },
+  ];
+  const ks = { schema: 'kr_signals/v1', generatedAt: recent, status: 'complete', checks: [{ source: '국민연금 의결권 행사', status: 'ok' }], npsVotes, decisions: [], prices: [], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
+  const k = (await call('kr_signals', { section: 'nps' }, opts)).text;
+  assert.match(k, /   제4호 안건 4: 찬성\n   그 밖 3건 찬성\n   원문: https:\/\/fund\.nps\.or\.kr\/a/);
+  assert.match(k, /   제4호 안건 4: 반대 — 사유 「주주가치 훼손」\n   그 밖 찬성 아닌 안건 3건\(미행사 3\) — 원문에서 확인\n   그 밖 3건 찬성\n   원문: https:\/\/fund\.nps\.or\.kr\/b/);
 });
 
 test('정책브리핑 보건복지부(12-01): 국민연금 의결권 행사 방향 결정은 출입처 이름이면 B, 보도 대조 낱말은 국민연금', async () => {
@@ -10306,6 +12344,24 @@ test('공정위 심의안건(12-01): kr_signals section=ftc에 심의 예정 출
   assert.doesNotMatch(r, /2026경제0102/);   // 첫 실행 기준선
 });
 
+test('국내 월간 통계·타사 공시 속 출입처 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 도구·구역 머리에', async () => {
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const at = '2026-12-11T07:30:00+09:00';
+  await post('kr-stats', { schema: 'kr_stats/v1', generatedAt: at, status: 'complete', checks: [{ source: 'ECOS', status: 'ok' }], events: [], series: [] });
+  await post('dart-counterparty', { schema: 'dart_counterparty/v1', generatedAt: at, checks: [{ source: 'OpenDART 공시검색(시장 전체 B·I)', status: 'ok', returned: 300 }], items: [], events: [] });
+  const now = { ...opts, now: new Date('2026-12-12T21:05:00+09:00') };
+  const texts = async () => [(await call('kr_stats', {}, now)).text, (await call('kr_signals', { section: 'counterparty' }, now)).text];
+  for (const t of await texts()) assert.doesNotMatch(t, /이 결과 뒤 GitHub 실행/);   // 실패 기록 전에는 아무 줄도 없다
+  const run = (id, file, at, c) => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: 'schedule' });
+  const list = [run(1, 'kr-stats.yml', '2026-12-10T22:30:00Z', 'success'), run(2, 'kr-stats.yml', '2026-12-11T22:30:00Z', 'failure'),
+    run(3, 'dart-counterparty.yml', '2026-12-10T22:30:00Z', 'success'), run(4, 'dart-counterparty.yml', '2026-12-11T04:50:00Z', 'failure'), run(5, 'dart-counterparty.yml', '2026-12-11T07:50:00Z', 'failure')];
+  await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
+  const [stats, cp] = await texts();
+  assert.match(stats, /^국내 월간 통계[^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 07:30 KST\) — 아래는 12-11 07:30 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n질의 1\/1 정상/);
+  assert.match(cp, /\[타사 공시 속 출입처\(거래상대\) · DART 시장 전체 · [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-11 16:50 KST\)[^\n]*\n원천: OpenDART/);
+});
+
 test('kr_stats section=customs(12-01): 관세청 HS6 월별 계열은 US Census 칸이 아니라 따로', async () => {
   const opts = PRIVATE();
   const doc = { schema: 'kr_stats/v1', generatedAt: '2026-10-26T07:30:00+09:00', status: 'complete', checks: [{ source: '관세청 HS6 월별(저장소)', status: 'ok' }], events: [],
@@ -10318,6 +12374,22 @@ test('kr_stats section=customs(12-01): 관세청 HS6 월별 계열은 US Census 
   assert.match(t, /\[관세청 HS6 월별 수출입 · 국가 전체·미국향 수출·중국산 수입\(기업 귀속 미확인\)\] 1개 계열/);
   assert.match(t, /- HS854460 1,000V 초과 전기 도체\(HS6\) 미국향 수출 · 2026-10 81,653\.2\(천달러\)[^\n]*전년 같은 달 \+116\.1%/);
   assert.doesNotMatch(t, /미국 수입 변압기/);
+});
+
+test('kr_stats 계열 칸(12-13): limit보다 많으면 남은 계열 수를 적는다', async () => {
+  const opts = PRIVATE();
+  const mk = (i) => ({ id: `kosis-${i}`, source: 'KOSIS', label: `생산 계열 ${i}`, unit: '천톤', kind: 'volume', beats: ['포스코'],
+    summary: { period: '2026-09', value: 100 + i, mom: 1, yoy: 2 }, signals: [{ kind: '연속 증가', text: `전년 같은 달 대비 ${i}개월 연속 증가` }] });
+  const doc = { schema: 'kr_stats/v1', generatedAt: '2026-10-26T07:30:00+09:00', status: 'complete', checks: [{ source: 'KOSIS', status: 'ok' }], events: [],
+    series: [1, 2, 3, 4, 5].map(mk) };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('kr_stats', { section: 'production', limit: 3 }, opts)).text;
+  assert.match(t, /\] 5개 계열\(신호 있는 것만/);
+  assert.match(t, /- 생산 계열 3 /);
+  assert.doesNotMatch(t, /- 생산 계열 4 /);
+  assert.match(t, /… 남은 2개 계열\(limit을 늘리거나 company로 좁히기\)/);
+  const all = (await call('kr_stats', { section: 'production', limit: 5 }, opts)).text;
+  assert.doesNotMatch(all, /남은 \d+개 계열/);
 });
 
 test('관세청 HS6 월간 기록(12-01): radar_today B, 보도 대조는 품목 낱말+수출', async () => {
@@ -10381,7 +12453,7 @@ test('중국 무역구제 공고(12-07): 출입처 이름이 든 예비 판정�
 
   const t = (await call('trade_remedies', { section: 'cn' }, opts)).text;
   assert.match(t, /\[중국 무역구제 공고 · 상무부 무역구제조사국\(한국이 든 반덤핑·반보조금·보장조치\) · 확인 [^\]]+\] 공고 2건 · 원천 partial\(첫 화면 6줄\) · 못 읽은 공고 1건\(다음 실행에 읽음 — 오류 art_7eb066e22cda HTTP 502\) · 중계로 읽은 요청 2건\(GitHub에서 연결 안 됨\)/);
-  assert.match(t, /- A · 2026-12-08 · 니트릴고무\(NBR\) 반덤핑 · 예비 판정 · 商务部公告2026年第70号\n   「[^」]+」\n   한국 업체 세율 Kumho Petrochemical Co\., Ltd\. 12\.5% · LG Chem, Ltd\. 15\.1% · 其他韩国公司 40\.2% · 본문에 출입처 LG화학·금호석유화학\n   원문: https:\/\/trb\.mofcom\.gov\.cn\//);
+  assert.match(t, /- A · 2026-12-08 · 니트릴고무\(NBR\) 반덤핑 · 예비 판정 · 商务部公告2026年第70号\n   「[^」]+」\n   한국 업체 세율 Kumho Petrochemical Co\., Ltd\. 12\.5% · LG Chem, Ltd\. 15\.1% · 그 밖의 한국 업체 40\.2% · 본문에 출입처 LG화학·금호석유화학\n   원문: https:\/\/trb\.mofcom\.gov\.cn\//);
   assert.match(t, /새 공고\(감지일 기준\): 2건\n- A · /);
   assert.doesNotMatch(t, /\[일본 무역구제 공고/);
   assert.match((await call('trade_remedies', {}, opts)).text, /\[중국 무역구제 공고 · /);
@@ -10436,6 +12508,16 @@ test('미국 로비 공개(LDA, 12-07): 출입처 새 등록(LD-1)은 A(회사+�
   assert.doesNotMatch((await call('scoop_desk', { alerts: true, hours: 240 }, opts)).text, /알림 직전 네이버/);   // 키가 없으면 적지 않는다
 });
 
+test('연간 로비 금액: 다른 회사와 함께 맡긴 신고 몫을 밝힘 (12-12 율촌 → LG에너지솔루션·한화솔루션)', async () => {
+  const { ldaTotals } = await import('../cloudflare/overseas.mjs');
+  const doc = { totalsAt: '2026-12-07T05:40:00+09:00', totals: { 2026: { 한화솔루션: { total: 1160000, quarters: { Q1: 330000, Q2: 490000, Q3: 340000 }, joint: { Q2: 150000, Q3: 100000 },
+    clients: ['HANWHA Q CELLS AMERICA INC.', 'YULCHON, LLC (FOR LG ENERGY SOLUTION, LTD. AND HANWHA SOLUTIONS CORP.)'], filings: 18 },
+    포스코: { total: 1015350, quarters: { Q1: 338450, Q2: 338450, Q3: 338450 }, clients: ['POSCO'], filings: 9 } } } };
+  const t = ldaTotals(doc).join('\n');
+  assert.match(t, /- 한화솔루션 2026년 Q1·Q2·Q3 \$1,160,000\(Q1 \$330,000 · Q2 \$490,000 · Q3 \$340,000\) · 이 중 \$250,000는 다른 회사와 함께 맡긴 신고\(회사별로 못 나눔\) · 2025년/);
+  assert.doesNotMatch(t.split('\n').find((l) => l.startsWith('- 포스코')), /함께 맡긴/);
+});
+
 test('EU 관보 빠른 목록(12-07): 출판청 적재 알림 상태를 머리줄에 — 정상이면 "그 뒤는 빠른 목록으로 봄", 실패면 출판청 목록만', async () => {
   const opts = PRIVATE();
   const now = new Date(NOW.getTime() - 3600000).toISOString();
@@ -10461,6 +12543,17 @@ test('EU 관보 빠른 목록(12-07): 출판청 적재 알림 상태를 머리�
   assert.match(t, /그 뒤 관보는 아직 못 봄, 0건 아님\) · 빠른 목록\(출판청 적재 알림\) ok/);   // 머리줄도 '빠른 목록으로 봄'이라 하지 않는다
 });
 
+test('연간 로비 금액 남은 곳 수(12-13)', async () => {
+  const { ldaTotals } = await import('../cloudflare/overseas.mjs');
+  const co = (n) => [`회사${n}`, { total: 1000 * (20 - n), quarters: { Q3: 1000 * (20 - n) }, clients: [`C${n}`], filings: 1 }];
+  const doc = { totals: { 2026: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(co)) }, totalsAt: '2026-12-07T00:00:00Z' };
+  const t = ldaTotals(doc).join('\n');
+  assert.match(t, /\] 10곳 — /);
+  assert.match(t, /- 회사8 [^\n]*\n   읽는 법[^\n]*\n   … 남은 2곳\(company 낱말로 좁히기\)$/);
+  assert.doesNotMatch(t, /회사9/);
+  assert.doesNotMatch(ldaTotals({ totals: { 2026: Object.fromEntries([1, 2, 3].map(co)) } }).join('\n'), /남은/);
+});
+
 test('EU CBAM(12-07): 관보 CBAM 법령은 radar_today B·보도 대조 CBAM/탄소국경조정, trade_remedies eu에 목록', async () => {
   const opts = PRIVATE();
   const now = new Date(NOW.getTime() - 3600000).toISOString();
@@ -10484,6 +12577,24 @@ test('EU CBAM(12-07): 관보 CBAM 법령은 radar_today B·보도 대조 CBAM/�
   assert.match(t, /\[EU 관보 CBAM\(탄소국경조정\) · 제목에 CBAM 규정\(2023\/956\)이 든 법령·공고 · 채택일 최근 60일 창으로 모은 목록\(날짜는 채택일, 관보 게재는 며칠~몇 주 뒤\)\] 1건\n- 2026-12-03 · 위임규정 · 2026\/2700 · 「Commission Delegated Regulation/);
   assert.match(t, /제목 낱말 풀이: 기본값\(내재 배출량\) · 검증·검증기관/);
   assert.doesNotMatch((await call('trade_remedies', { section: 'eu', company: '포스코' }, opts)).text, /EU 관보 CBAM/);   // 다른 낱말로 거르면 빈 CBAM 구역은 안 보인다
+});
+
+test('EU CBAM 제목(12-12): 260자에서 자른 관보 제목 끝에 … — \'conversion of t\'로 끊겨 전문처럼 보이던 것', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const title = 'Commission Implementing Regulation (EU) 2026/2498 of 5 November 2026 laying down rules for the application of Regulation (EU) 2023/956 '
+    + 'of the European Parliament and of the Council as regards the conversion of the carbon price effectively paid in a third country into a reduction '
+    + 'of the number of CBAM certificates to be surrendered';
+  assert.ok(title.length > 260);
+  const doc = { schema: 'eu_trade_defence/v1', generatedAt: now, status: 'ok', checks: [{ source: 'EU 관보(Cellar SPARQL)', status: 'ok', returned: 17 }], records: [], events: [],
+    cbam: [{ celex: '32026R2498', date: '2026-11-05', title, kind: '시행규정', topics: [], number: '2026/2498',
+      url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R2498', firstSeen: now, baseline: true }], cbamDays: 60 };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/eu-trade-defence', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [], events: [] }) }), opts.env, {})).status, 200);
+  const line = (await call('trade_remedies', { section: 'eu' }, opts)).text.split('\n').find((l) => l.includes('2026/2498 · 「')) ?? '';
+  assert.match(line, /as regards the conversion of[^」]*…」$/);
+  assert.ok(line.split('「')[1].length <= 262);
 });
 
 test('EU 집행위 무역총국 소식(12-08): 출입 업종 품목 소식은 radar_today B·품목으로 보도 대조, trade_remedies eu에 소식 칸', async () => {
@@ -10572,4 +12683,50 @@ test('EU 기업결합 1단계 심사 기한(12-07): 사전 신고 뒤 결정 전
     records: [], events: [], mergers: [merger('cleared')] });
   assert.doesNotMatch((await call('trade_remedies', { section: 'ahead' }, opts)).text, /1단계 심사 기한/);
   assert.doesNotMatch((await call('trade_remedies', { section: 'eu' }, opts)).text, /1단계 심사 기한/);
+});
+
+test('us state notice excerpt is clipped at a word edge, not mid-word (12-12 Port of South Louisiana)', async () => {
+  const { clipWords } = await import('../cloudflare/overseas.mjs');
+  const snip = '… Agreement to construct and lease facilities by and between the Port of South Louisiana and Hyundai -Posco Louisiana Steel, LLC 3) Exhibit C: Cooperative Endeavor Agreement by and among the Port, the State and the Parish …';
+  const n = snip.indexOf('the Port,') + 6;          // 글자 수로만 자르면 '… by and among the Po'
+  assert.match(snip.slice(0, n), /the Po$/);
+  const out = clipWords(snip, n);
+  assert.ok(out.length <= n + 2, out);
+  assert.match(out, /by and among the …$/);
+  assert.equal(clipWords('short text', 300), 'short text');
+});
+
+test('해외 구역 [신규](12-12 운영): 이벤트를 120일 보관해도 [신규]·새 항목만 보기는 수집 기준 14일 안에 처음 잡힌 것만', async () => {
+  const { freshEventIds, indiaSection } = await import('../cloudflare/overseas.mjs');
+  const gen = '2026-12-12T13:10:00+09:00';
+  const f = (id, published) => ({ id, company: '현대차(인도 법인)', issuer: 'Hyundai Motor India Limited', subject: 'Press Release', desc: `desc ${id}`, tier: 'B', published, url: `https://nsearchives.nseindia.com/corporate/${id}` });
+  const doc = { schema: 'india_filings/v1', generatedAt: gen, status: 'complete', checks: [{ status: 'ok' }],
+    filings: [f('nse:new.pdf', '2026-12-09T19:10:00+09:00'), f('nse:old.pdf', '2026-11-24T15:57:00+09:00')],
+    events: [{ id: 'nse:new.pdf', tier: 'B', detectedAt: '2026-12-09T19:10:05+09:00' }, { id: 'nse:old.pdf', tier: 'B', detectedAt: '2026-11-24T16:10:05+09:00' }] };
+  assert.deepEqual([...freshEventIds(doc)], ['nse:new.pdf']);
+  const t = indiaSection(doc).join('\n');
+  assert.match(t, /- \[신규\] B · 2026-12-09 19:10 KST/);
+  assert.match(t, /\n- B · 2026-11-24 15:57 KST/);   // 18일 전 처음 잡힌 줄은 [신규] 없이
+  assert.doesNotMatch(indiaSection(doc, '', true).join('\n'), /2026-11-24/);   // 새 항목만 보기도 14일 안만
+  // 날짜를 못 읽는 이벤트는 예전처럼 새것으로 둔다(놓치는 쪽보다 낫다)
+  assert.deepEqual([...freshEventIds({ generatedAt: gen, events: [{ id: 'x' }] })], ['x']);
+  assert.deepEqual([...freshEventIds({ events: [{ id: 'y', detectedAt: '2026-01-01T00:00:00+09:00' }] })], ['y']);
+  // 체코 이벤트는 공고 id(notice)로 잇는다
+  assert.deepEqual([...freshEventIds({ generatedAt: gen, events: [{ id: 'cz:1:ev', notice: 'cz:1', detectedAt: '2026-12-01T07:00:00+09:00' }] }, (e) => e.notice ?? e.id)], ['cz:1']);
+});
+
+test('radar_big_picture(기자 전용): 문제 원천에 감시 수집 실패도 센다(12-12 \'없음\'인데 radar_health는 확인할 곳 6곳)', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() + 3600000);
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'kr_stacks/v1', generatedAt: NOW.toISOString(), status: 'failed', baselineSince: '2026-10-01T00:00:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'failed', returned: 0, error: '원천 자료 끊김 의심' }], sites: [], events: [] }) }), opts.env, {});
+  const fetch = fakeFetch();
+  const b = (await call('radar_big_picture', {}, { ...opts, fetch, now })).text;
+  const part = b.split('■ 문제 원천')[1];
+  const n = (await call('radar_health', {}, { ...opts, fetch, now })).text.match(/수집 상태: 확인할 곳 (\d+)곳/)[1];
+  assert.match(part, new RegExp(`\\n- \\[기자 전용\\] 감시 확인할 곳 ${n}곳\\(실패·오래됨 등 — 그 부분 0건은 미확인\\): [^\\n]+ — 자세히 radar_health\\n`));
+  assert.match(part, /외 \d+곳 — 자세히/);   // 8곳 넘으면 이름은 8개까지
+  assert.doesNotMatch(part, /\n- 없음\n/);
+  assert.doesNotMatch((await call('radar_big_picture', {}, { fetch, now })).text, /\[기자 전용\]/);   // 공개 연결에는 없음
 });

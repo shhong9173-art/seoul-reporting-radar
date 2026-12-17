@@ -471,14 +471,30 @@ def peers(companies, period_label, previous=None):
                     why = "업종과 차이 큼"
                 if not why:
                     continue
+                # 12-13: 나머지 가운데 같은 쪽으로 똑같이 멀리 간 회사(HD현대일렉트릭 +145.6%·대한전선 +114.5%)가 있으면
+                # 두 줄이 서로를 '나머지'로 세며 각자 '만 크게 다른가'로 뜨던 것 — 더 멀리 간 쪽 한 줄에 함께 적는다
+                twins = []
+                if why == "업종과 차이 큼":
+                    mr = statistics.median(rest)
+                    side = 1 if v > mr else -1
+                    twins = [(m, x) for m, x in vals if m != n and (x - mr) * side >= gap]
+                    if any((x, m) > (v, n) if side > 0 else (-x, m) > (-v, n) for m, x in twins):
+                        continue
+                    # 절반 넘게 같은 쪽이면 튄 회사가 아니라 업종이 갈린 것 — 값이 큰 쪽(멀리 간 쪽)만 남긴다
+                    mine = [v] + [x for _, x in twins]
+                    others = [x for m, x in vals if m != n and m not in dict(twins)]
+                    if 2 * len(mine) >= len(vals) and (not others or statistics.mean(map(abs, mine)) <= statistics.mean(map(abs, others))):
+                        continue
                 lid = f"{period_label}:{group}:{metric}:{n}"
                 lo, hi = min(rest), max(rest)
+                also = f"({'·'.join(f'{m}도 {fmt_value(metric, x)}' for m, x in twins)})" if twins else ""
                 text = (f"{group} {len(vals)}곳 {period_label} {label}: {n} {fmt_value(metric, v)} — 나머지 {len(rest)}곳 "
-                        f"{fmt_value(metric, lo)}~{fmt_value(metric, hi)}(나머지 중앙값 {fmt_value(metric, statistics.median(rest))}) · {why}")
+                        f"{fmt_value(metric, lo)}~{fmt_value(metric, hi)}(나머지 중앙값 {fmt_value(metric, statistics.median(rest))}) · {why}{also}")
+                who = "·".join([n] + [m for m, _ in twins])
                 c = by_name[n]
                 leads.append({"id": lid, "group": group, "metric": metric, "label": label, "company": n, "value": v, "why": why,
                               "rest": [[m, x] for m, x in vals if m != n], "text": text, "url": c.get("url"), "filedOn": c.get("filedOn"),
-                              "question": f"왜 {group}에서 {n}만 {subject_josa(label)} {'다른 방향' if why == '혼자 반대 방향' else '크게 다른가'} — 회사 IR·공시 원문(사업의 내용·주석)으로 먼저 확인할 것",
+                              "question": f"왜 {group}에서 {who}만 {subject_josa(label)} {'다른 방향' if why == '혼자 반대 방향' else '크게 다른가'} — 회사 IR·공시 원문(사업의 내용·주석)으로 먼저 확인할 것",
                               "firstSeen": seen.get(lid)})
         groups.append(g)
     order = {"혼자 반대 방향": 0, "업종과 차이 큼": 1}
@@ -501,7 +517,15 @@ def build(key, *, year, report, now=None, get=None, sleep=time.sleep, registry=N
         return base_get(url, params={"crtfc_key": key, **params}, **kw)
     now = now or dt.datetime.now(KST)
     companies, unresolved = [], []
-    for team, names in list(gw.BEATS) + EXTRA:
+    # 12-12: EXTRA를 맨 끝에 따로 붙이면 HD현대오일뱅크가 화학·소재 뒤로 가 화면에 '■ 전력·에너지'가 두 번 나왔다 — 같은 팀 묶음 끝에 넣는다
+    beats = [(team, list(names)) for team, names in gw.BEATS]
+    for team, names in EXTRA:
+        same = next((b for b in beats if b[0] == team), None)
+        if same:
+            same[1].extend(n for n in names if n not in same[1])
+        else:
+            beats.append((team, list(names)))
+    for team, names in beats:
         codes, missing = gw.resolve_codes(names, registry, table)
         codes.pop("_spellings", None)
         unresolved += missing

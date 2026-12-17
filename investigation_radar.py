@@ -1,5 +1,6 @@
 from __future__ import annotations
 import json, re
+from decimal import Decimal
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
@@ -21,7 +22,8 @@ SIGNALS={
  '가격·원가':('가격','원가','마진','스프레드','관세','반덤핑'),
  '사업재편':('철수','매각','재편','구조조정','거점축소','합병','분할','합작'),
  '기술·상용화':('양산','상용화','개발','자율주행','로보택시','로봇','배터리','소재')}
-NUM_RE=re.compile(r'(?<!\\d)(?:\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)(?:조원|억원|만원|만대|천대|대|명|%|GWh|MWh|kWh|톤|km|MW|GW|달러|USD|EUR)(?!\\w)',re.I)
+# 12-13: 원시 문자열에 역슬래시를 두 번 써(r'\\d') 숫자 대신 '\d' 글자를 찾아 기사 숫자를 하나도 못 뽑았다 — 그래서 공시 금액이 늘 '미보도'로 나옴
+NUM_RE=re.compile(r'(?<!\d)(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?:조원|억원|만원|만대|천대|대|명|%|GWh|MWh|kWh|톤|km|MW|GW|달러|USD|EUR)(?!\w)',re.I)
 ALIASES={'현대차':('현대자동차','Hyundai'),'기아':('기아자동차','Kia'),'제네시스':('Genesis',),'현대모비스':('MOBIS','Hyundai Mobis'),'현대위아':('Hyundai WIA',),'현대트랜시스':('Hyundai TRANSYS',),'HL만도':('HL Mando',),'포스코':('POSCO','포스코홀딩스'),'현대제철':('Hyundai Steel',),'HD현대일렉트릭':('HD Hyundai Electric',),'효성중공업':('Hyosung Heavy Industries',),'LS ELECTRIC':('LS Electric',),'LS전선':('LS Cable',),'대한전선':('Taihan',),'LG에너지솔루션':('LG Energy Solution','LGES'),'삼성SDI':('Samsung SDI',),'SK온':('SK On',),'두산에너빌리티':('Doosan Enerbility',),'GS칼텍스':('GS Caltex',)}
 COMPETITORS={'완성차':['현대차','기아'],'부품':['현대모비스','현대위아','현대트랜시스','HL만도'],'배터리':['LG에너지솔루션','삼성SDI','SK온'],'철강':['포스코','현대제철'],'전력기기':['HD현대일렉트릭','효성중공업','LS ELECTRIC'],'전선·전력':['LS전선','대한전선'],'에너지':['두산에너빌리티','GS칼텍스'],'재생에너지':['두산에너빌리티'],'화학·소재':['GS칼텍스']}
 GLOBAL_KW={'완성차':('automotive','EV','vehicle','tariff'),'부품':('supplier','auto parts','automotive'),'배터리':('battery','EV','lithium'),'철강':('steel','iron','tariff'),'비철금속':('copper','aluminum','zinc','nickel'),'전력기기':('grid','transformer','HVDC','power equipment','data center'),'전선·전력':('cable','HVDC','grid'),'에너지':('energy','gas','turbine'),'재생에너지':('wind','renewable','offshore wind'),'화학·소재':('chemical','material','petrochemical')}
@@ -50,12 +52,30 @@ def dart_for(c,days=60):
 def numeric_for(c):
     return [d for d in numeric if (lambda corp: bool(corp and (corp==c or c in corp or corp in c)))(str(d.get('corpName') or ''))]
 def money_vals(r):return [str(n) for n in (r.get('numbers') or []) if re.search(r'(조원|억원|만원|달러|USD|EUR)$',str(n))]
+# 12-13: 공시 '9,017억원'과 기사 '9017억'·'9천17억'·'9,017억 원'·'0.9조'를 글자로만 비교해, 이미 실린 금액도
+# '공시 미보도 숫자'가 될 수 있었다(이 저장소 기사 제목은 '억' 뒤 '원'을 빼는 쪽이 더 많다). 원화 금액은 값으로 맞춘다
+WON_UNIT={'조':10**12,'억':10**8,'백만':10**6,'만':10**4}  # 공시 표는 '15,000백만원'(=150억원)으로도 적는다
+THOUSANDS_RE=re.compile(r'(\d+)\s*천\s*(?:(\d)\s*백\s*)?(\d{1,3})?(?=\s*(?:조|억|만))')
+JO_EOK_RE=re.compile(r'(?<![\d.,])(\d[\d,]*)\s*조\s*(\d[\d,]*)\s*억')
+MONEY_RE=re.compile(r'(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(조|억|백만|만)\s*원?')
+def money_keys(s):
+    s=THOUSANDS_RE.sub(lambda m:str(int(m[1])*1000+int(m[2] or 0)*100+int(m[3] or 0)),str(s or ''))
+    s=JO_EOK_RE.sub(lambda m:f"{int(m[1].replace(',',''))*10000+int(m[2].replace(',',''))}억",s)
+    return {int(Decimal(m[1].replace(',',''))*WON_UNIT[m[2]]) for m in MONEY_RE.finditer(s)}
+def article_money(c):return {k for x in recent_news(c,60) for k in money_keys(text(x))}
+def fresh_money(r,c):
+    seen=article_numbers(c);money=article_money(c);out=[]
+    for n in money_vals(r):
+        keys=money_keys(n)
+        if (keys and keys<=money) or (not keys and n in seen) or n in out:continue
+        out.append(n)
+    return out
 def article_numbers(c):return {n for x in recent_news(c,60) for n in numbers(text(x))}
 def uncovered(c):
-    seen=article_numbers(c); out=[]
+    out=[]
     for r in numeric_for(c):
-        for n in money_vals(r):
-            if n not in seen and n not in out:out.append(n)
+        for n in fresh_money(r,c):
+            if n not in out:out.append(n)
     return out
 def globals_for(c,cat):
     aliases=(c,)+ALIASES.get(c,()); kws=GLOBAL_KW.get(cat,()); out=[]
@@ -75,7 +95,7 @@ cands=[]
 # A. 공시의 새 금액이 최근 기사에서 충분히 설명되지 않은 후보
 for r in numeric:
     c=str(r.get('corpName') or '')
-    fresh=[n for n in money_vals(r) if n not in article_numbers(c)]
+    fresh=fresh_money(r,c)
     if not c or not fresh:continue
     rel=[x for x in recent_news(c,45) if signals(text(x))]
     if not rel:continue

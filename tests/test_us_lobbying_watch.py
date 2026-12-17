@@ -87,6 +87,16 @@ class Rules(unittest.TestCase):
         k = w.event_text(w.row_of(KIA_Q3))
         self.assertIn("자체 로비(회사가 직접 등록) · 2026 3rd Quarter (Jul 1 - Sep 30) · 보고 금액 $420,000(자체 지출) · 쟁점 자동차", k)
 
+    def test_long_specific_issue_is_marked_cut(self):   # 12-12 기아·현대차 LD-1(HMG WASHINGTON DC) 쟁점이 'Review of the United St'에서 끊겨 보임
+        long_desc = ("H.R. 8730/S. 4429, Connected Vehicle Security Act of 2026, Emerging technology policy; Trade and tariff issues impacting "
+                     "the automotive industry, Section 232 investigation on industrial machinery, Review of the United States-Mexico-Canada Agreement.")
+        acts = [{"general_issue_code": "TRD", "general_issue_code_display": "Trade (domestic/foreign)", "description": long_desc, "government_entities": []}]
+        t = w.event_text(w.row_of(filing("y", "KIA CORPORATION", "HMG WASHINGTON DC, LLC", "2026-12-04", acts=acts)))
+        self.assertIn("Review of the United St …»", t)
+        short = w.event_text(w.row_of(HMA_NEW))
+        self.assertIn("Section 232 tariffs on automobiles and parts.»", short)
+        self.assertNotIn(" …»", short)
+
 
 class Run(unittest.TestCase):
     def setUp(self):   # 연간 합계 질의는 Totals에서 따로 본다
@@ -237,6 +247,14 @@ class Totals(unittest.TestCase):
         small = w.totals_of([q_report("s", "HD HYUNDAI ELECTRIC CO. LTD.", "SQUIRE PATTON BOGGS", "Q3", "2026-10-15")], 2026)
         self.assertEqual(small["HD현대일렉트릭"], {"total": 0, "quarters": {"Q3": 0}, "clients": ["HD HYUNDAI ELECTRIC CO. LTD."], "filings": 1, "under": {"Q3": 1}})
         self.assertIn("보고 금액 $5,000 미만(또는 미기재)", w.event_text(w.row_of(q_report("s", "HD HYUNDAI ELECTRIC CO. LTD.", "SQUIRE PATTON BOGGS", "Q3", "2026-10-15"))))
+
+    def test_joint_client_amount_kept_but_noted_12_12(self):
+        rows = [q_report("j", "YULCHON, LLC (FOR LG ENERGY SOLUTION, LTD. AND HANWHA SOLUTIONS CORP.)", "YULCHON, LLC", "Q3", "2026-10-20", income="120000.00"),
+                q_report("k", "HANWHA Q CELLS AMERICA INC.", "AKIN GUMP", "Q3", "2026-10-20", income="220000.00"),
+                q_report("l", "LS CABLE AND SYSTEM LTD.", "X", "Q3", "2026-10-20", income="80000.00")]
+        t = w.totals_of(rows, 2026)
+        self.assertEqual((t["한화솔루션"]["total"], t["한화솔루션"]["joint"]), (340000, {"Q3": 120000}))
+        self.assertNotIn("joint", t["LS전선"])   # 회사 이름 속 AND는 여러 회사가 아니다
 
     def test_weekly_and_daily_in_report_season(self):
         now = dt.datetime(2026, 12, 7, 9, 0, tzinfo=w.KST)

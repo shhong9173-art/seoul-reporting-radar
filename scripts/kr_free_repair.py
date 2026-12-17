@@ -143,10 +143,35 @@ def fix_brand(item):
     return item
 
 
+def repost_key(item):
+    """같은 공지를 다시 올린 글을 알아보는 열쇠 — 출입처 글이고 상세를 읽어 대수·생산기간이 있을 때만(제목은 띄어쓰기 빼고)."""
+    if not item.get("company") or item.get("detail") != "ok" or not item.get("units") or not item.get("produced"):
+        return None
+    return (item["company"], re.sub(r"\s+", "", str(item.get("title") or "")), item["units"], re.sub(r"\s+", "", str(item["produced"])))
+
+
+def mark_reposts(items):
+    """12-12 운영: 국토부가 같은 공지를 며칠 뒤 다시 올렸다(4886→4888 싼타페 도어 사이드 웨더 스트립, 4885→4887 쏘나타 후측방 레이더 —
+    제목·대상 대수·생산기간이 같고, 4887은 내용·조치 칸만 바꿔 적음). 두 글이 다 B로 떠 같은 무상수리를 두 번 알렸다.
+    먼저 올린 글(번호가 작은 글)만 남기고 나중 글에는 repostOf(먼저 글 번호)를 단다 — classify가 C로 내려 레이더에 다시 올리지 않는다."""
+    first = {}
+    for x in sorted(items, key=lambda x: int(x.get("no") or 0)):
+        x.pop("repostOf", None)
+        k = repost_key(x)
+        if not k:
+            continue
+        if k in first:
+            x["repostOf"] = first[k]
+        else:
+            first[k] = x["no"]
+
+
 def classify(item):
-    """(등급, 이유). 출입처 브랜드가 아니면 C."""
+    """(등급, 이유). 출입처 브랜드가 아니면 C. 같은 공지를 다시 올린 글(repostOf)도 C."""
     if not item.get("company"):
         return "C", "출입처 브랜드 아님"
+    if item.get("repostOf"):
+        return "C", f"재게시 — 글 번호 {item['repostOf']}과(와) 제목·대상 대수·생산기간이 같은 공지(먼저 올린 글로 알림)"
     units = item.get("units") or 0
     body = PEDAL_ACTION.sub(" ", f"{item.get('title', '')} {item.get('reason', '')}")
     words = sorted({m.group(0).replace(" ", "") for m in SAFETY.finditer(body)})
@@ -283,6 +308,8 @@ def collect(prev, now, session, *, sleep=time.sleep):
     for rec in items.values():
         if rec.get("detail") == "ok":
             fix_brand(rec)
+    mark_reposts(items.values())
+    for rec in items.values():
         rec["tier"], rec["why"] = classify(rec)
     keep_from = (now - dt.timedelta(days=KEEP_DAYS)).date().isoformat()
     kept = sorted((x for x in items.values() if (x.get("date") or x["firstSeen"][:10]) >= keep_from), key=lambda x: (x.get("date") or "", int(x["no"])), reverse=True)[:300]

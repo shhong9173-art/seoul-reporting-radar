@@ -150,6 +150,11 @@ def list_parts(s):
     return out
 
 
+def plain_key(k):
+    """비교 키에서 괄호 설명((석유함량 70%미만) 등)을 뺀 품목 이름."""
+    return re.sub(r"[(（][^)）]*[)）]", "", k)
+
+
 def more_kinds(s):
     m = MORE_KINDS.search(s or "")
     return int(m.group(1)) if m else 0
@@ -174,9 +179,14 @@ def field_change(label, old, new):
         # 업종 '외 13 종'→'외 14 종': 적힌 업종은 같고 개수만 바뀜
         return (f"{label} 수 {more_kinds(old) + len(o)}→{more_kinds(new) + len(n)}종"
                 "(앞에 적힌 업종은 같음, 늘거나 준 업종 이름은 원문 확인)"), "B"
-    added = [p for p, k in np_ if k not in o]
-    removed = [p for p, k in op if k not in n]
-    detail = " · ".join(x for x in (f"추가 {', '.join(added)}" if added else "", f"빠짐 {', '.join(removed)}" if removed else "") if x)
+    # 괄호 설명만 붙거나 바뀐 품목은 새 품목이 아니다(12-12 운영: LG화학 당진 '방향족 탄화수소 석유화학 중간제품'→
+    # '… 중간제품(석유함량 70%미만)'이 주생산품 '새 품목'으로 A가 됐다) — 괄호를 뺀 이름이 같으면 따로 적고 B
+    ob, nb = {plain_key(k) for k in o}, {plain_key(k) for k in n}
+    requal = [p for p, k in np_ if k not in o and plain_key(k) in ob]
+    added = [p for p, k in np_ if k not in o and plain_key(k) not in ob]
+    removed = [p for p, k in op if k not in n and plain_key(k) not in nb]
+    detail = " · ".join(x for x in (f"추가 {', '.join(added)}" if added else "", f"빠짐 {', '.join(removed)}" if removed else "",
+                                    f"괄호 설명만 바뀜 {', '.join(requal)}" if requal else "") if x)
     tier = "A" if label == "주생산품" and added else "B"
     return f"{label} '{old or '-'}'→'{new or '-'}'" + (f" ({detail})" if detail else ""), tier
 
@@ -215,7 +225,9 @@ def settle_reappearances(events):
     for e in events:  # 다시 나온 공장 문장: '처음 잡힘' 설명은 맞지 않고, 주생산품 반복은 한 번만(여러 번 돌아도 같은 결과)
         if e.get("kind") == "목록에 다시 나옴":
             text = str(e.get("text") or "").replace(OLD_REG_NOTE, "")
-            e["text"] = re.sub(r"주생산품 (.*?) · 등록", lambda m: f"주생산품 {dedupe_list(m.group(1))} · 등록", text, count=1)
+            text = re.sub(r"주생산품 (.*?) · 등록", lambda m: f"주생산품 {dedupe_list(m.group(1))} · 등록", text, count=1)
+            # 12-12: 주소 칸이 빈 공장은 ' ·  · '로 저장됐다(HMG Energy Park Anseong 11-24 '현대자동차(주) ·  · 주생산품')
+            e["text"] = re.sub(r" · \s* · 주생산품", " · 주소 미기재 · 주생산품", text, count=1)
     return events
 
 
@@ -245,6 +257,28 @@ def retier(e):
         return dict(e, tier="C", text=text + " — 순서·표기만 바뀜(같은 항목, 10-30 다시 판정)")
     tier = "A" if "A" in tiers else "B"
     return dict(e, tier=lower(tier) if str(e.get("company") or "").endswith("(관련)") else tier)
+
+
+# 12-12 운영: LG화학 당진 '등록 내용 변경'이 공공데이터포털 주생산품 칸의 같은 품목 세 번 반복을 그대로 옮겨
+# "주생산품 '합성수지, 무기화학물질, 합성섬유, 합성수지, 무기화학물질, 합성섬유, 합성수지, …'→'…'"로 길게 적혔다.
+# 바뀐 사실(추가·빠짐)은 그대로 두고, 앞뒤 목록에서 같은 항목만 한 번씩으로 줄인다(예전 사건도 매번 같은 결과).
+CHANGE_LIST = re.compile(r"(주생산품|업종) '([^']*)'→'([^']*)'")
+
+
+def dedupe_keep_more(s):
+    """반복 항목이 있을 때만 한 번씩으로 줄이고 끝의 '외 N 종'은 남긴다. 반복이 없으면 원래 글자 그대로."""
+    keys = [k for _, k in list_parts(s)]
+    if len(keys) == len(set(keys)):
+        return s
+    n = more_kinds(s)
+    return dedupe_list(s) + (f" 외 {n} 종" if n else "")
+
+
+def dedupe_change_lists(events):
+    for e in events:
+        if e.get("kind") == "등록 내용 변경" and isinstance(e.get("text"), str):
+            e["text"] = CHANGE_LIST.sub(lambda m: f"{m.group(1)} '{dedupe_keep_more(m.group(2))}'→'{dedupe_keep_more(m.group(3))}'", e["text"])
+    return events
 
 
 def rule_sig(c):
@@ -353,7 +387,7 @@ def factories(cfg, key, now, previous, *, get=None, sleep=time.sleep, deadline=N
                 fresh_reg = bool(f.get("registeredOn")) and f["registeredOn"] >= recent_from
                 tier = "A" if fresh_reg or not f.get("registeredOn") else "B"
                 events.append({"id": f"{fid}:new", "kind": "새 공장", "company": f["company"], "factoryId": fid, "name": f["cmpnyNm"],
-                               "text": f"{f['cmpnyNm']} · {f['rnAdres']} · 주생산품 {dedupe_list(f['mainProductCn']) or '미기재'} · 등록 {f.get('registeredOn') or '미기재'}"
+                               "text": f"{f['cmpnyNm']} · {(f.get('rnAdres') or '').strip() or '주소 미기재'} · 주생산품 {dedupe_list(f['mainProductCn']) or '미기재'} · 등록 {f.get('registeredOn') or '미기재'}"
                                        + ("" if tier == "A" else OLD_REG_NOTE),
                                "registeredOn": f.get("registeredOn"), "tier": lower(tier) if f["company"].endswith("(관련)") else tier,
                                "detectedAt": stamp})
@@ -437,6 +471,18 @@ def teams_of(text):
     return [t for t, rx in TEAMS.items() if re.search(rx, text or "")]
 
 
+# 12-12: 기관 직제(조직·정원) 규정은 기관 이름 속 낱말로 걸렸다 — 「관세청과 그 소속기관 직제 시행규칙」(관세 → 공통),
+# 「기후에너지환경부와 그 소속기관 직제 시행규칙」(에너지 → 전력·에너지). 출입 업종 규칙이 아니라 정부 조직 개편이라 뺀다(제목·개정이유 모두)
+ORG_CHART = re.compile(r"직제")
+
+
+def gazette_teams(title, reason, org):
+    subject = subject_of(title)
+    if ORG_CHART.search(subject):
+        return [], []
+    return teams_of(subject), (teams_of(reason) if BEAT_MINISTRIES.search(org or "") else [])
+
+
 def gazette(key, now, previous, *, get=None, sleep=time.sleep):
     prev = {x["id"]: x for x in (previous or {}).get("gazette", []) if isinstance(x, dict) and x.get("id")}
     had_state = bool(prev) or bool(previous)
@@ -468,8 +514,7 @@ def gazette(key, now, previous, *, get=None, sleep=time.sleep):
         title = str(x.get("cntntSj") or "")
         org = str(x.get("pblcnInstNm") or "")
         reason = re.sub(r"\s+", " ", str(x.get("rvsnRsnMainCn") or "")).strip()
-        in_title = teams_of(subject_of(title))
-        in_reason = teams_of(reason) if BEAT_MINISTRIES.search(org) else []
+        in_title, in_reason = gazette_teams(title, reason, org)
         teams = sorted(set(in_title) | set(in_reason))
         if not teams:
             continue
@@ -486,8 +531,7 @@ def gazette(key, now, previous, *, get=None, sleep=time.sleep):
         if gid in kept or str(old.get("date") or "") < keep_from:
             continue
         # re-check kept notices with the current rules (earlier runs matched issuer names such as 산업통상부)
-        teams = sorted(set(teams_of(subject_of(old.get("title")))) |
-                       set(teams_of(old.get("summary")) if BEAT_MINISTRIES.search(old.get("org") or "") else []))
+        teams = sorted(set().union(*gazette_teams(old.get("title"), old.get("summary"), old.get("org"))))
         if teams:
             kept[gid] = dict(old, teams=teams, isNew=False)
     check = {"source": "관보 입법예고", "status": "failed" if err else "ok", "returned": len(rows), "kept": len(kept),
@@ -629,6 +673,7 @@ def run(cfg, key, *, now, previous=None, get=None, sleep=time.sleep, post=None, 
     seen = {e.get("id") for e in events}
     events += [e for e in fac_events if e["id"] not in seen]
     settle_reappearances(events)
+    dedupe_change_lists(events)
     events.sort(key=lambda e: e["detectedAt"], reverse=True)
     failed = [c for c in checks if c["status"] != "ok"]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,

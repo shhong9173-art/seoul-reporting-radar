@@ -123,8 +123,20 @@ def aggregate(rows):
     return (recent_from, end), {"parts": agg, "fire": model_fire}
 
 
+# NHTSA 온라인 신고서가 답 앞에 붙이는 질문 문구(12-13: 기아 카니발 하이브리드 신고 발췌 220자 절반이
+# 'What component or system failed …?' 같은 서식 질문이었다) — 질문은 떼고 답만 ' · '로 잇는다.
+FORM_PROMPTS = re.compile(
+    r"\s*(?:What component or system failed or malfunctioned, and is it available for inspection upon request\?"
+    r"|How was your safety or the safety of others put at risk\?"
+    r"|Has the problem been reproduced or confirmed by a dealer or independent service center\?"
+    r"|Has the vehicle or the component been inspected by the police, insurance representatives or others\?"
+    r"|Were there any warning lamps, messages or other symptoms of the problem prior to the failure, and when did they first appear\?)\s*",
+    re.I)
+
+
 def short(text, n=220):
     t = re.sub(r"\s+", " ", (text or "").encode("latin-1", "ignore").decode("utf-8", "ignore")).strip()
+    t = " · ".join(x for x in FORM_PROMPTS.split(t) if x.strip()).strip()
     return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + " …"
 
 

@@ -171,14 +171,16 @@ def part573(campaign, *, get, sleep):
     # Part 573 form (checked 2026-10-28 on 26V698·26V664): 'Component Manufacturer Tier of Supplier: … Supplier Type: … Name: …
     # Address: … Country: …' then 'Involved Components'. Several boxes are possible.
     sups = []
-    for m in re.finditer(r"Component Manufacturer\s+Tier of Supplier:.*?Name:\s*(.+?)\s+Address:.*?Country:\s*(.+?)(?=\s+(?:Involved Components|Component Manufacturer|"
+    for m in re.finditer(r"Component Manufacturer\s+Tier of Supplier:.*?Name:\s*(.+?)\s+Address:.*?Country:(.*?)(?=\s+(?:Involved Components|Component Manufacturer|"
                          r"Part 573|U\.S\. Department)|$)", text, re.S):
         # A page break between the boxes inserts the form header ('Part 573 Safety Recall Report 26V663 The information …') — cut it.
         cut = lambda v: re.split(r"\s+(?:Part 573 Safety Recall Report|U\.S\. Department of Transportation|The information contained)", v)[0].strip()  # noqa: E731
         sup = {"name": cut(m.group(1))[:120], "country": cut(m.group(2))[:60]}
         if sup not in sups:
             sups.append(sup)
-    box = " / ".join(f"{x['name']} ({x['country']})" for x in sups[:3]) or None
+    # 나라 칸이 빈 보고서(12-12 운영: 26V791 벤츠·26V775 BMW 'Mercedes-Benz AG'·'BMW AG', 26V765 혼다 'Takata')는 다음 칸 머리
+    # ('Involved Components Component Name 1: …'·'Part 573 Safety Recall Report …')가 나라로 읽혔다 — 빈 나라는 비워 둔다.
+    box = " / ".join(f"{x['name']} ({x['country']})" if x["country"] else x["name"] for x in sups[:3]) or None
     korean = [ko for ko, _ in suppliers_in(" ".join(x["name"] for x in sups))]
     korean += [x["name"] for x in sups if re.search(r"Korea", x["country"], re.I) and not suppliers_in(x["name"])]
     return {"report": url, "supplierBox": box, "suppliers": sups[:3], "supplierKorean": korean}, None

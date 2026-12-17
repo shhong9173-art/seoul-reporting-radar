@@ -1,6 +1,7 @@
 // 국회 법안(열린국회정보 국회의원 발의법률안, 평일 08:40·17:40 수집). 저장된 결과만 읽는다.
 import { ageNote, readFeed } from './screen.mjs';
 import { clampInt, hasQuery, textResult } from './common.mjs';
+import { runFailNote } from './gh_runs.mjs';
 
 const KST_MS = 9 * 3600000;
 const has = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
@@ -40,7 +41,11 @@ export function adminCleanupBill(g) {
 export function billLine(g) {
   const who = g.leads.length ? ` — ${g.leads.slice(0, 4).join('·')}${g.leads.length > 4 ? ` 외 ${g.leads.length - 4}` : ''} 대표발의` : '';
   if (g.kind === '발의') return `법안 발의: ${g.names[0] ?? g.law}${g.count > 1 ? ` 등 ${g.count}건` : ''}${who}`;
-  const merged = ALT_MERGED.test(String(g.kind ?? '')) ? ' · 위원장 대안에 합쳐짐(대안이 법사위로 — 내용은 대안 원문)' : '';
+  // 12-12: 소관위 단계에선 대안이 법사위로 가지만, 본회의 칸(PROC_DT)이 찬 '본회의 대안반영폐기'는 대안이 본회의에서 처리된 날 함께 정리된 것이다
+  // (radar 12-02 관세법 2건 — '대안이 법사위로'는 이미 지난 단계라 틀린 안내였다).
+  const merged = !ALT_MERGED.test(String(g.kind ?? '')) ? ''
+    : /^본회의/.test(String(g.kind)) ? ' · 위원장 대안에 합쳐짐(대안이 본회의에서 처리된 날 함께 정리 — 대안 의결 결과·내용은 대안 원문)'
+      : ' · 위원장 대안에 합쳐짐(대안이 법사위로 — 내용은 대안 원문)';
   return `법안 ${g.kind}: ${g.names[0] ?? g.law}${g.count > 1 ? ` 등 ${g.count}건` : ''}${g.from ? ` (직전 ${g.from})` : ''}${who}${merged}`;
 }
 
@@ -56,7 +61,10 @@ export async function assemblyBills(ctx, args) {
   const sinceDay = new Date(ctx.now.getTime() + KST_MS - days * 86400000).toISOString().slice(0, 10);
   const checks = doc.checks ?? [];
   const bad = checks.filter((c) => !['ok', 'unset'].includes(c.status));
+  // 12-12: 토 08:40 실행이 열린국회정보 ConnectTimeout으로 실패(이전 결과 유지)했는데 머리는 금 17:40 결과의 'ok'만 — 다음 실행은 월요일
+  const runNote = await runFailNote(ctx, 'assembly-bills.yml', doc.generatedAt);
   const out = [`국회 법안(국회의원 발의법률안 · 출입 업종) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+    ...(runNote ? [runNote] : []),
     checks.map((c) => `${c.source} ${c.status}${c.listed !== undefined ? ` ${c.listed}건 중 업종 ${c.kept}건` : ''}${c.checked !== undefined ? ` ${c.checked}/${c.tracked}건 재확인` : ''}${c.error ? `(${c.error})` : ''}`).join(' · '),
     ...(bad.length ? [`미확인(0건 아님): ${bad.map((c) => c.source).join(', ')}`] : []),
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
@@ -66,16 +74,25 @@ export async function assemblyBills(ctx, args) {
   const ev = groupBillEvents(doc, { since }).filter((g) => (!coreOnly || (g.core && !adminCleanupBill(g))) && has(q, g.law, ...g.names, ...g.leads));
   const newOnes = ev.filter((g) => g.kind === '발의').sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const moved = ev.filter((g) => g.kind !== '발의').sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  out.push(`\n[새 발의 · 최근 ${days}일${coreOnly ? ' · 출입처 직결 법(core)' : ''}] ${newOnes.length}묶음`);
+  // 12-12 운영: 26묶음이라 적고 25줄만 보였다(limit 기본 25) — 보이는 수를 함께 적는다
+  out.push(`\n[새 발의 · 최근 ${days}일${coreOnly ? ' · 출입처 직결 법(core)' : ''}] ${newOnes.length}묶음${newOnes.length > limit ? `(최근 ${limit}묶음만 보임 — limit=로 늘리기)` : ''}`);
   for (const g of newOnes.slice(0, limit)) {
     out.push(`- ${g.date} · ${g.core ? `[${g.core}] ` : ''}${billLine(g)}`);
     if (g.urls[0]) out.push(`   의안: ${g.urls[0]}${g.urls.length > 1 ? ` 외 ${g.urls.length - 1}` : ''}`);
   }
   if (!newOnes.length) out.push('없음');
-  out.push(`\n[단계 변화 · 최근 ${days}일] ${moved.length}건`);
-  for (const g of moved.slice(0, limit)) {
+  // 12-12 운영: 단계 변화 23건 중 20건이 위 새 발의를 그대로 되풀이한 '소관위 회부(직전 발의)'였다 — 회부는 발의 며칠 뒤 모든 법안이
+  // 거치는 절차라(radar_today도 C) 한 줄로 접고, 상정·처리·법사위·본회의만 줄마다 보인다
+  const referred = moved.filter((g) => g.kind === '소관위 회부');
+  const stepped = moved.filter((g) => g.kind !== '소관위 회부');
+  out.push(`\n[단계 변화 · 최근 ${days}일] ${moved.length}건${referred.length ? `(소관위 회부 ${referred.length}건은 맨 아래 한 줄)` : ''}`);
+  for (const g of stepped.slice(0, limit)) {
     out.push(`- ${g.date} · ${g.core ? `[${g.core}] ` : ''}${billLine(g)}${g.committee ? ` · ${g.committee}` : ''}`);
     if (g.urls[0]) out.push(`   의안: ${g.urls[0]}`);
+  }
+  if (referred.length) {
+    const names = referred.map((g) => `${g.law}(${g.leads[0] ?? '?'})`);
+    out.push(`- 소관위 회부 ${referred.length}건(발의 며칠 뒤 모든 법안이 거치는 절차 — 의안 주소는 위 새 발의 줄): ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` 외 ${names.length - 6}` : ''}`);
   }
   if (!moved.length) out.push('없음');
 
@@ -84,10 +101,18 @@ export async function assemblyBills(ctx, args) {
     out.push(`\n[진행 중(소관위 회부 이후) · 단계별] ${open.length}건`);
     const byStage = {};
     for (const b of open) (byStage[b.stage] ??= []).push(b);
-    for (const [stage, rows] of Object.entries(byStage)) out.push(`- ${stage} ${rows.length}건: ${rows.slice(0, 5).map((b) => `${b.law}(${b.lead || '?'})`).join(', ')}${rows.length > 5 ? ' …' : ''}`);
+    for (const [stage, rows] of Object.entries(byStage)) {
+      // 12-12 운영: '소관위 회부 66건: …, 석유 및 석유대체연료 사업법(전은수), …, 석유 및 석유대체연료 사업법(전은수)' — 같은 의원이 같은 법을 두 번
+      // 고친 법안이 한 줄에 같은 이름으로 두 번 보였다. 같은 법·같은 대표발의자는 한 이름에 'N건'으로 묶는다
+      const names = new Map();
+      for (const b of rows) { const k = `${b.law}(${b.lead || '?'})`; names.set(k, (names.get(k) ?? 0) + 1); }
+      const shown = [...names].map(([k, n]) => (n > 1 ? `${k} ${n}건` : k));
+      out.push(`- ${stage} ${rows.length}건: ${shown.slice(0, 5).join(', ')}${shown.length > 5 ? ' …' : ''}`);
+    }
   }
   const recent = (doc.bills ?? []).filter((b) => b.proposedOn >= sinceDay).length;
-  out.push(`\n(저장된 업종 법안 ${doc.bills?.length ?? 0}건 · 최근 ${days}일 발의 ${recent}건${coreOnly ? ' · 관련 낱말(C)까지 보려면 include_related=true' : ''})`);
+  // 12-12: 위 '새 발의' 묶음은 레이더가 잡은 날 기준(12-04 발의가 '최근 7일'에 15묶음으로) — 여기 수는 발의일 기준이라 수가 다르다는 걸 밝힌다
+  out.push(`\n(저장된 업종 법안 ${doc.bills?.length ?? 0}건 · 발의일 기준 최근 ${days}일 ${recent}건(관련 낱말 포함 — 위 '새 발의'는 레이더가 잡은 날 기준이라 그 전 발의도 섞임)${coreOnly ? ' · 관련 낱말(C)까지 보려면 include_related=true' : ''})`);
   out.push('검증 상태: 열린국회정보 공개 의정 정보(자동 수집, 법안 이름으로 분류). 내용·출입처 영향은 의안 원문의 제안이유로 확인.');
   out.push('다음: 의안 링크에서 제안이유·주요내용 확인 → 대표발의 의원실·소관 부처 입장 → news_check(법안명·핵심 낱말) → 출입처에 영향 질의.');
   return textResult(out.join('\n'));

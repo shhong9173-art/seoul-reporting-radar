@@ -119,6 +119,7 @@ NOS = [
     (r"^7[0-9]{2}", "노동", 2), (r"^89[0-9]", "기타 법령", 2), (r"^3[0-9]{2}", "제조물책임·상해", 3),
     (r"^44[0-9]", "고용 차별(개인)", 3), (r"^4[0-9]{2}", "기타 민사", 2),
 ]
+MMWA = re.compile(r"Magnuson|Lemon", re.I)
 CONSUMER_CAUSE = re.compile(r"Magnuson|Warranty|Product Liabil|Personal Inj|Motor Vehicle|Lemon", re.I)
 # 11-21: 소송 종류·사유 칸이 빈 접수 직후 사건 'Scott Cooper as conservator for Nathan Ballenger v. Hyundai Motor America'가 '분류 없음'(B)으로
 # 이틀 연달아(사건번호 둘) 떴다. 후견인·유족·유산관리인이 원고인 사건명은 상해·사망 사고 소송(제조물책임) — 소비자 소송과 같이 일상(C)
@@ -213,6 +214,10 @@ def classify(x):
         return "병합·집단 소송", 1
     if re.search(r"Schedule A|Unincorporated Associations", case, re.I):
         return "위조품 단속(상표)", 3
+    # 12-13: 'Liu v. Kia America'(190 계약)·'Thibodeaux v. Kia America'(890 기타 법령)처럼 근거가 매그너슨-모스 보증법(소비자 제품 보증 —
+    # 레몬법 소송)인 사건이 종류 칸만 보고 계약·기타 법령(B)으로 떴다. 이 법은 소비자만 쓰는 법이라 종류 칸보다 먼저 소비자 소송으로 접는다
+    if MMWA.search(cause):
+        return "소비자·제조물책임", 3
     for rx, name, pri in NOS:
         if re.match(rx, nos):
             return name, pri
@@ -333,6 +338,21 @@ def cl_call(url, token, budget, *, params=None, get=None, sleep=time.sleep):
 
 def clean_text(v, n=400):
     return re.sub(r"\s+", " ", re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", str(v or ""))).strip()[:n]
+
+
+HOLDING_MAX = 300
+
+
+def clip(v, n):
+    """clean_text, but a cut text ends in '…' so a clause cut mid-word ('… antidumping an') isn't read as the whole ruling."""
+    t = clean_text(v, 10 ** 6)
+    return t if len(t) <= n else t[:n].rstrip() + "…"
+
+
+def marked(holding):
+    """A summary stored before the cut mark: exactly HOLDING_MAX characters means it was cut (12-12 SeAH Slip Op. 26-141)."""
+    h = holding or None
+    return h + "…" if h and len(h) == HOLDING_MAX and not h.endswith("…") else h
 
 
 def beat_in(text):
@@ -534,7 +554,7 @@ def opinions(token, now, previous, budget, *, get=None, sleep=time.sleep):
                "caseName": x.get("caseName") or "", "docketNumber": x.get("docketNumber"), "dateFiled": x.get("dateFiled"),
                "slipOp": slip_of(caption, op.get("download_url")) or old.get("slipOp"), "role": "원고" if plaintiff else "피고·참가인 등",
                "url": CL_SITE + (x.get("absolute_url") or ""), "pdf": op.get("download_url"),
-               "holding": old.get("holding"), "holdingKo": old.get("holdingKo"), "reading": old.get("reading"),
+               "holding": marked(old.get("holding")), "holdingKo": old.get("holdingKo"), "reading": old.get("reading"),
                "firstSeen": old.get("firstSeen") or now.isoformat(timespec="seconds")}
         if not old and texts > 0 and op.get("id") and not budget.stop:
             texts -= 1
@@ -543,8 +563,9 @@ def opinions(token, now, previous, budget, *, get=None, sleep=time.sleep):
             m = HOLDING.search(clean_text(raw[:8000], 8000)) if row["courtId"] == "cit" else None
             d = DISPOSITION.findall(raw[-6000:]) if row["courtId"] == "cafc" else []
             if m or d:
-                row["holding"] = clean_text(m.group(1) if m else d[-1], 300)
-                row["holdingKo"] = gloss(row["holding"])
+                full = clean_text(m.group(1) if m else d[-1], 1000)
+                row["holding"] = clip(full, HOLDING_MAX)
+                row["holdingKo"] = gloss(full)    # verbs past the shown cut ('…, and remanding in part') still count
                 row["reading"] = reading(row)
             elif terr:
                 row["holdingError"] = terr
@@ -601,7 +622,7 @@ def cit_direct(now, previous, *, get=None, sleep=None):
                          "docketNumber": clean_text(re.sub(r"<[^>]+>", " ", court_no), 40), "dateFiled": filed.isoformat(), "slipOp": slip,
                          "judge": clean_text(re.sub(r"<[^>]+>", " ", judge), 40), "role": "원고" if plaintiff else "피고·참가인 등",
                          "url": CIT_SITE + pdf if pdf.startswith("/") else pdf, "pdf": CIT_SITE + pdf if pdf.startswith("/") else pdf,
-                         "holding": old.get("holding"), "holdingKo": old.get("holdingKo"), "reading": old.get("reading"),
+                         "holding": marked(old.get("holding")), "holdingKo": old.get("holdingKo"), "reading": old.get("reading"),
                          "firstSeen": old.get("firstSeen") or now.isoformat(timespec="seconds"), "via": "cit"})
     return rows, {"source": CIT_SOURCE, "kind": "opinions-direct", "status": "ok", "own": len(rows)}
 
@@ -614,6 +635,43 @@ def slip_of(caption, pdf=None):
         return m.group(1)
     m = re.search(r"cit\.uscourts\.gov/\S*?/(\d{2}-\d{1,3})\.pdf$", str(pdf or ""), re.I)
     return m.group(1) if m else None
+
+
+HOLDING_RETRIES = 3   # 요지를 못 뽑은 판결은 다음 실행들에서 이만큼 더 읽는다
+
+
+def retry_holdings(rows, token, now, previous, budget, *, get=None, sleep=time.sleep, limit=TEXT_BUDGET):
+    """12-12 운영: KG스틸(KG Dongbu Steel) Slip Op. 26-130 요지가 '미추출'로 남았다 — 판결문 전문은 처음 본 실행에 한 번만
+    읽는데, 그때 CourtListener 전문(plain_text)이 비었거나 요지 괄호가 없으면 다시 읽지 않았다. 요지 없는 CourtListener 판결을
+    다음 실행들에서 몇 번 더 읽는다(이번 실행에 처음 본 줄은 opinions()가 이미 읽었으니 뺀다)."""
+    stamp = now.isoformat(timespec="seconds")
+    prev = {x.get("id"): x for x in (previous or {}).get("opinions", []) if isinstance(x, dict)}
+    for row in rows:
+        if limit <= 0 or budget.stop:
+            break
+        rid = str(row.get("id") or "")
+        if row.get("holding") or not rid.startswith("op:") or row.get("courtId") not in ("cit", "cafc"):
+            continue
+        if str(row.get("firstSeen") or "") >= stamp:
+            continue
+        tries = max(int(row.get("holdingTries") or 0), int((prev.get(rid) or {}).get("holdingTries") or 0))
+        if tries >= HOLDING_RETRIES:
+            row["holdingTries"] = tries
+            continue
+        limit -= 1
+        row["holdingTries"] = tries + 1
+        got, err = cl_call(f"{CL_BASE}/opinions/", token, budget, params={"cluster": rid[3:], "fields": "plain_text"}, get=get, sleep=sleep)
+        raw = " ".join(str((o or {}).get("plain_text") or "") for o in (got or {}).get("results") or [])
+        m = HOLDING.search(clean_text(raw[:8000], 8000)) if row["courtId"] == "cit" else None
+        d = DISPOSITION.findall(raw[-6000:]) if row["courtId"] == "cafc" else []
+        if m or d:
+            row["holding"] = clean_text(m.group(1) if m else d[-1], 300)
+            row["holdingKo"] = gloss(row["holding"])
+            row["reading"] = reading(row)
+            row.pop("holdingError", None)
+        elif err:
+            row["holdingError"] = err
+    return rows
 
 
 def merge_opinions(cl_rows, cit_rows):
@@ -905,6 +963,7 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None
     found, checks = litigation(token, now, previous, get=get, sleep=sleep, budget=budget, mentions=mentions)
     dropped = mentions.pop("_dropped", {})
     rulings, ocheck = opinions(token, now, previous, budget, get=get, sleep=sleep)
+    rulings = retry_holdings(rulings, token, now, previous, budget, get=get, sleep=sleep)
     checks.append(ocheck)
     cit_rows, ccheck = cit_direct(now, previous, get=get, sleep=sleep)
     checks.append(ccheck)
@@ -934,6 +993,8 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None
             x = {**x, "beat": beat}
         if not x.get("baseline") and late_first_read(x):
             x = {**x, "baseline": True}
+        if MMWA.search(str(x.get("cause") or "")) and x.get("priority") != 3:   # 12-13: 남겨 둔 레몬법 사건도 접는다
+            x = {**x, "category": "소비자·제조물책임", "priority": 3}
         found[did] = x
     cases = sorted(found.values(), key=lambda x: (x["priority"], -int(re.sub(r"\D", "", x.get("dateFiled") or "0") or 0)))
     for x in cases:

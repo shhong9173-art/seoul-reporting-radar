@@ -160,7 +160,10 @@ GENERIC_WORDS = {"공장", "배터리", "미국", "생산", "가격", "투자", 
                  # 11-30: 「[단독분석] 철강 4사 AI 전환 투자」 ↔ 미국 상장사 ROZE AI F-1/A(회사 이름 'AI')가 '먼저 잡은 후보'로 떴다
                  "AI", "전환",
                  # 12-06: '로비'는 국내 항목(노조 성명·회의록)에선 건물 로비(농성)가 대부분 — 대관 로비 기사와 잇는 근거가 못 된다
-                 "로비"}
+                 "로비",
+                 # 12-12: '전기차'는 현대차·기아 무상수리·연비·인증 항목 대부분에 든다 — 「[단독] 현대차, BYD 배터리까지 뜯어본다…정의선의 中
+                 # 전기차 승부수」(12-10)가 12-01 무상수리 공지 '아이오닉6 등 4차종 무선충전 유닛'과 '배터리·전기차'로 '먼저 잡은 후보'가 됐다
+                 "전기차"}
 
 
 def has_word(w, text):
@@ -200,7 +203,15 @@ PLACE_WORDS = set(KR_PLACES) | {name for name, _ in US_PLACES}   # 지명만 겹
 # 판결끼리 연결은 제목이 중재 사건이면 항목에도 중재가, 제목에 미국 밖 나라가 있으면(미국 없이) 미국 법원 항목이 아니어야 센다.
 DOMESTIC_SOURCES = {"kr-building", "kr-stacks", "kr-local", "kr-workforce", "kr-official", "council-minutes", "kr-free-repair"}
 FOREIGN = r"(?:中|중국|美|미국|日|일본|印|인도(?!네)|베트남|인니|인도네시아|카자흐\w*|러시아|브라질|멕시코|캐나다|호주|유럽|EU|英|영국|독일|폴란드|헝가리|체코|슬로바키아|튀르키예|터키|사우디|UAE|태국|말레이시아|필리핀|인도|북미|남미|중남미)"
-FOREIGN_SITE = re.compile(FOREIGN + r"\s*(?:현지\s*)?(?:공장|법인|사업장|생산\s*기지|라인)|(?:현지|해외)\s*(?:공장|법인|생산)")
+# 12-12 역추적: 「[단독]현대차, 인도 텔랑가나 연구센터 착공...1조2000억 투자」(나라와 시설 사이에 주 이름)가 11-22 충북 옥천 건축허가와,
+# 「[단독] 제네시스 '메이드 인 인디아' 가속…첸나이 생산 앞두고 韓실무통 파견」(도시 이름만)이 12-01 금속노조 결의대회 성명('파견')과
+# '먼저 잡은 후보'가 됐다 — 나라 뒤 지명 한 낱말·연구시설·착공·준공도 해외 시설로, 출입처 해외 공장 도시 이름 뒤 생산·공장도 해외로 본다.
+# 사이 낱말이 조사로 끝나거나 수출·관세·시장 같은 말이면('美 관세에 공장'·'美 수출 공장') 국내 공장 기사일 수 있어 뺀다
+FOREIGN_CITY = r"(?:첸나이|아난타푸르|텔랑가나|푸네|몬테레이|누에보레온|이즈미트|노쇼비체|질리나|피라시카바|칼루가|엘라벨|서배너)"
+FOREIGN_SITE = re.compile(r"(?:" + FOREIGN + r"|인디아)\s*(?:(?!수출|수입|관세|시장|대응|겨냥|전용|수요|정부|공략)[가-힣]{1,7}[가-힣](?<![에로의은는이가을를과와도])\s*(?:주\s*)?)?(?:현지\s*)?(?:공장|법인|사업장|생산\s*기지|라인|연구\s*(?:소|센터)|R&D\s*센터|착공|준공)"
+                          r"|(?:현지|해외)\s*(?:공장|법인|생산)|" + FOREIGN_CITY + r"\s*(?:공장|법인|생산|연구\s*(?:소|센터)|착공|준공)")
+# 해외 시설 기사와 잇지 않는 국내 원천 — 장소 원천에 더해 국내 노조 성명·노동위 회의(12-12)
+FOREIGN_SKIP = DOMESTIC_SOURCES | {"union-notices", "kr-labor"}
 NON_US_COUNTRY = re.compile(r"中|중국|日|일본|印|인도(?!네)|베트남|인니|인도네시아|카자흐|러시아|브라질|멕시코|캐나다|호주|유럽|EU|英|영국|독일|폴란드|튀르키예|터키|사우디|UAE|태국|말레이시아")
 US_WORD = re.compile(r"美|미국|연방|국제무역법원|CIT|ITC|상무부")
 # 해외 발주처 낙찰(TED·영국·세계은행·바레인·대만) 항목은 기사 제목이 해외 사업일 때만 잇는다(11-21 기자 기사 대조: 「LS전선, 한전 '화원-안좌'
@@ -659,6 +670,14 @@ def doc_key(url):
 URLISH = re.compile(r"https?://\S*|\bwww\.\S*|\b[\w-]+\.(?:co\.kr|com|net|org|kr)\b\S*", re.I)
 
 
+def outlet_name(name):
+    """12-12 scoop_reverse: 색인이 매체 이름 칸에 주소를 넣은 것('https://www.the-today.com/')은 도메인으로 — 매체별 표에
+    'https://www.the-today.com/ 7'과 'the-today.com 5'가 따로 섰다."""
+    s = str(name or "").strip()
+    m = re.fullmatch(r"(?:https?://)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})/?", s, re.I)
+    return m.group(1).lower() if m else (s or None)
+
+
 def nouns(title):
     t = URLISH.sub(" ", title)
     t = re.sub(r"\[[^\]]*\]|\([^)]*\)|\s+-\s+[^-]{0,40}$", " ", t)
@@ -700,7 +719,7 @@ def match(article, items):
     tcountries = trade_countries(title) if "관세·무역구제" in concepts else set()
     tproducts = steel_products(bare) if "관세·무역구제" in concepts else set()
     for m in ([] if not_fact else same):
-        if foreign_site and m["source"] in DOMESTIC_SOURCES:
+        if foreign_site and m["source"] in FOREIGN_SKIP:
             continue   # 해외 공장·법인 기사 ↔ 국내 장소 항목(11-21 ①) — 같은 회사 항목으로만 센다
         if m["source"] in AWARD_SOURCES and (not ABROAD.search(title) or DOMESTIC_BUYER.search(title)):
             continue   # 국내 발주 기사 ↔ 해외 발주처 낙찰 항목 — 같은 회사 항목으로만 센다
@@ -755,6 +774,12 @@ def match(article, items):
             continue
         if us_loose and len(specific) < 2:
             continue   # 주 이름 없는 '美' 기사 ↔ 주 정부·항만청 항목은 사건 낱말 둘 이상일 때만(12-06)
+        # 12-12: 정기보고서 숨은 대목은 한 항목에 여러 건(매각예정 8줄·소송 여러 줄)이 들어 있어 흔한 사건 낱말이 늘 겹친다 —
+        # 「[단독] 글로벌 트레이딩社 비톨, SK인천석화 지분 절반 인수…SK이노와 공동 경영」이 SK이노 매각예정 8줄(산둥 주유소·BESK 등,
+        # SK인천석화 없음)과 '지분·합작·거래·공동'으로, 「[단독] LG화학·LG에너지솔루션, 美 제조물책임 소송 피소」가 LG화학 '계류중인 소송사건
+        # 14건' 줄과 '소송·판결·피소'로 '먼저 잡은 후보'가 됐다. 세 글자 넘는 낱말(시마론·특수사업부)·영문 이름·같은 숫자가 겹칠 때만 잇는다
+        if m["source"] == "kr-report-notes" and not same_nums and not any(len(w) >= 3 or re.search(r"[A-Za-z0-9]", w) for w in specific):
+            continue
         score += 1 if same_nums else 0   # 사건 낱말이 겹친 항목끼리는 숫자까지 같은 쪽을 고른다
         if score > best_score or (score == best_score and best and m["seen"] > best["seen"]):
             best, best_score = {**m, "why": hit_c + hit_s + hit_w, **({"numbers": {"article": art_nums, "found": same_nums, "comparable": comparable}} if art_nums else {})}, score
@@ -807,7 +832,7 @@ def run(trace, docs, clues, *, now):
         verdict, best, n = match(a, items)
         clean_title = re.sub(r"\s+-\s+[^-]{1,40}$", "", a.get("title") or "")
         rows.append({"articleId": a.get("articleId"), "title": clean_title[:200], "published": a.get("published"),
-                     "source": a.get("sourceName"), "companies": a.get("companies") or [], "kind": a.get("kind"),
+                     "source": outlet_name(a.get("sourceName")), "companies": a.get("companies") or [], "kind": a.get("kind"),
                      "type": kind_of(re.sub(r"^\s*[\[(【][^\])】]*단독[^\])】]*[\])】]\s*", "", clean_title)), "verdict": verdict,
                      "best": best, "sameCompanyItems": n})
     rows.sort(key=lambda r: r["published"] or "", reverse=True)

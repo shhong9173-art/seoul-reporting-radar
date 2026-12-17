@@ -106,11 +106,37 @@ class Signals(unittest.TestCase):
         self.assertIn("개월 연속 증가", texts["연속 증감"])
         self.assertEqual((summary["period"], summary["value"], summary["lastYear"]), ("2026-09", 190, 132))
 
+    def test_yoy_rounded_once_so_summary_and_signal_agree(self):
+        # 12-12 운영: 美 수입 한국산 열연강판 46.48 vs 전년 12.52 → 원값 +271.246%. 둘째 자리 저장(271.25)을 화면이 +271.3%로 다시 반올림해
+        # 같은 줄 신호 글 +271.2%와 어긋났다
+        ps = months("2024-10", "2026-10")
+        pts = [{"p": p, "v": 20.0} for p in ps]
+        pts[ps.index("2025-10")]["v"] = 12.52
+        pts[-1]["v"] = 46.48
+        summary, sig = w.series_signals(pts, CFG["signals"], 10)
+        self.assertEqual(summary["yoy"], 271.2)
+        self.assertEqual({s["kind"]: s["text"] for s in sig}["전년 대비 큰 변동"], "전년 같은 달(2025-10, 12.52) 대비 +271.2%")
+        self.assertEqual(summary["mom"], 132.4)   # 46.48 / 20 → +132.4%
+
     def test_no_record_when_last_higher_value_is_recent(self):
         pts = [{"p": p, "v": 100} for p in months("2024-01", "2026-08")] + [{"p": "2026-09", "v": 99}]
         pts[-2]["v"] = 98  # last month was lower → '최저' only if the low gap is long
         _, sig = w.series_signals(pts, CFG["signals"], 10)
         self.assertEqual([s["kind"] for s in sig], [])
+
+    def test_big_values_are_written_out_12_13(self):
+        # 12-13 화면: 하이브리드 승용차 수출(천달러) 전년 같은 달이 '1.22857e+06'으로 찍혔다
+        ps = months("2024-01", "2026-10")
+        vals = [800000.0] * len(ps)
+        vals[ps.index("2024-01")] = 2000000.5             # 오래된 최고
+        vals[ps.index("2025-10")] = 1228570.0
+        vals[-1] = 1975257.7
+        pts = [{"p": p, "v": v} for p, v in zip(ps, vals)]
+        _, sig = w.series_signals(pts, CFG["signals"], 10)
+        texts = {s["kind"]: s["text"] for s in sig}
+        self.assertEqual(texts["전년 대비 큰 변동"], "전년 같은 달(2025-10, 1,228,570) 대비 +60.8%")
+        self.assertEqual(texts["최고(기간)"], "2024-01(2,000,000.5) 이후 최고 — 33개월 만")
+        self.assertEqual((w.num_text(16796.5), w.num_text(132), w.num_text(0.25)), ("16,796.5", "132", "0.25"))
 
 
 class Sources(unittest.TestCase):
@@ -178,6 +204,27 @@ class KaidaWatch(unittest.TestCase):
         _, sig = w.kaida_signals(months_, cfg, cfg["signals"])
         honda = [s["text"] for s in sig if s["brand"] == "Honda" and s["kind"] == "순위 역전"]
         self.assertEqual(honda, ["순위 역전: Honda 5위 → 10위(2026-09) — 직전 달 Honda보다 아래였던 5곳(BYD 5위·Jeep 6위·Lincoln 7위 외 2곳)이 앞섬"])
+
+    def test_rank_move_is_not_repeated_when_the_overtake_line_says_it_12_12(self):
+        # 12-12 운영: 'Honda 순위 15위 → 25위'와 '순위 역전: Honda 15위 → 25위 — …10곳이 앞섬',
+        # 'Volkswagen 순위 8위 → 9위'와 '순위 역전: Porsche 7위 · Volkswagen 9위 — 직전 달은 Volkswagen 8위 · Porsche 9위'가 같은 이동을 두 번 적었다
+        t = {}
+        small = [("Jeep", 150), ("Lincoln", 140), ("Peugeot", 130), ("Ford", 120)]
+        for p_ in months("2022-10", "2026-08"):
+            t[p_] = [("Mercedes-Benz", 7000), ("BMW", 6500), ("Audi", 1500), ("Volkswagen", 1200), ("Porsche", 1100), ("Honda", 300), ("BYD", 200), *small]
+        t["2026-09"] = [("Mercedes-Benz", 7000), ("BMW", 6500), ("Audi", 1500), ("Volkswagen", 1000), ("Porsche", 1150), ("Honda", 4), ("BYD", 250), *small]
+        cfg = json.loads(json.dumps(CFG))
+        months_, _ = w.kaida(cfg, NOW, None, http(kaida_months(t)))
+        _, sig = w.kaida_signals(months_, cfg, cfg["signals"])
+        texts = [s["text"] for s in sig]
+        self.assertIn("순위 역전: Porsche 4위 · Volkswagen 5위(2026-09) — 직전 달은 Volkswagen 4위 · Porsche 5위", texts)
+        self.assertNotIn("Volkswagen 순위 4위 → 5위(2026-08 → 2026-09)", texts)
+        self.assertTrue(any(x.startswith("순위 역전: Honda 6위 → 11위(2026-09)") for x in texts), texts)
+        self.assertNotIn("Honda 순위 6위 → 11위(2026-08 → 2026-09)", texts)
+        # 역전 줄이 이동을 다 담지 못하면(내려간 칸 수 > 앞선 출입처 밖 브랜드 수) 순위 변화 줄은 남는다
+        months2, _ = w.kaida(cfg, NOW, None, http(kaida_months(self.table())))
+        _, sig2 = w.kaida_signals(months2, cfg, cfg["signals"])
+        self.assertIn("Audi 순위 3위 → 6위(2026-08 → 2026-09)", [s["text"] for s in sig2])
 
     def test_next_runs_read_only_the_newest_two_months(self):
         cfg = json.loads(json.dumps(CFG))
@@ -249,6 +296,16 @@ class RunDoc(unittest.TestCase):
         self.assertEqual((ecos["status"], ecos["failed"]), ("failed", 1))
         self.assertIn("HTTP 500", ecos["error"])
         self.assertTrue(next(s for s in d2["series"] if s["id"] == cfg["ecos"][0]["id"])["stale"])
+
+    def test_kaida_rule_does_not_call_a_listed_brand_non_member_12_13(self):
+        # 12-13: KAIDA 표 1위가 Tesla(12,706대)인데 규칙은 '테슬라 등 비회원 브랜드는 빠질 수 있다'고 적었다
+        cfg = self.small_cfg()
+        table = {p: [("Tesla", 9000), ("BMW", 6000)] for p in months("2022-10", "2026-08")}
+        d = run(cfg, now=NOW, previous=None, http=http(self.route([], [], table)), ecos_key="", kosis_key="")
+        self.assertIn("Tesla", [b["brand"] for b in d["kaida"]["brands"]])
+        rule = next(r for r in d["rules"] if r.startswith("KAIDA"))
+        self.assertNotIn("테슬라", rule)
+        self.assertIn("0대가 아니라 집계 밖", rule)
 
 
 def census_rows(values, cty="5800", hs="8504"):
@@ -361,6 +418,9 @@ class Hs6Monthly(unittest.TestCase):
         d1 = w.run(cfg, now=NOW, previous=None, http=h, car_sales=False, hs6=self.digest())
         ids = sorted(x["id"] for x in d1["series"] if x["id"].startswith("hs6-"))
         self.assertEqual(ids, ["hs6-854460-all-export", "hs6-854460-us-export"])    # 500만달러 미만 계열(850434)은 뺌
+        names = {x["id"]: x["officialName"] for x in d1["series"] if x["id"].startswith("hs6-")}
+        self.assertEqual(names["hs6-854460-us-export"], "관세청 품목별 수출입실적(HS6·월, 미국향)")   # 12-12: 미국 한정을 '국가 전체'로 적지 않음
+        self.assertEqual(names["hs6-854460-all-export"], "관세청 품목별 수출입실적(HS6·월, 국가 전체)")
         self.assertEqual([c["source"] for c in d1["checks"] if "HS6" in c["source"]], ["관세청 HS6 월별(저장소)"])
         self.assertFalse([e for e in d1["events"] if e["series"].startswith("hs6-")])   # 첫 실행은 기준선
         d2 = w.run(cfg, now=NOW + dt.timedelta(days=30), previous=d1, http=h, car_sales=False, hs6=self.digest(190000, 90000, through="2026-11"))

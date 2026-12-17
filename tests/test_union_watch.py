@@ -86,6 +86,24 @@ class Parse(unittest.TestCase):
         # 표지가 없는 글(화섬식품노조 모양)은 그대로
         self.assertTrue(w.parse_post(POSTS[("bodo", "469")])["body"])
 
+    def test_body_lead_skips_title_and_press_contact_header(self):
+        # 12-12 운영: 금속노조 글 넷 모두 '앞부분'이 제목 되풀이·배포 머리·대변인 휴대전화로 채워졌다
+        title = "[취재요청] 포스코 사내하청업체 기획폐업 규탄 기자회견"
+        body = (f"{title} 전국금속노동조합 포항지부 2026년 12월 9일 배포 | 지부장 홍길동 | 전화 054)000-0000 | 담당 김철수 부장 010-0000-0000 "
+                "포스코 사내하청업체가 불법파견 소송 중인 노동자들을 겨냥해 기획폐업을 했다고 지부는 주장했다.")
+        self.assertTrue(w.body_lead(body, title).startswith("포스코 사내하청업체가 불법파견 소송 중인"))
+        body2 = ("금속노조 대변인 010-0000-0000 press@example.org | 텔레그램 t.me/example [기자회견문] 한국지엠과 산업은행의 협약 만료를 앞두고 "
+                 "글로벌 GM의 한국사업장 운영행태가 또다시 위태로운 국면으로 치닫고 있다.")
+        self.assertTrue(w.body_lead(body2, "[보도자료] 규탄 기자회견").startswith("[기자회견문] 한국지엠과"))
+        plain = "금호타이어 광주공장에서 2일 밤 노동자가 설비에 끼이는 사고가 났다. 문의 010-0000-0000"
+        self.assertEqual(w.body_lead(plain, "[보도자료] 금호타이어 사고"), plain)   # 머리 칸 낱말이 없으면 그대로
+        get, _ = fake({"ce_B12": kmwu_list(["220890"]), "bodo": kctfu_list("bodo", [])}, posts={**POSTS, ("ce_B12", "220890"): kmwu_post(title, body)})
+        prev = w.run(NOW, get=fake({"ce_B12": kmwu_list([]), "bodo": kctfu_list("bodo", [])})[0], sleep=lambda s: None)
+        doc = w.run(NOW + dt.timedelta(hours=3), prev, get=get, sleep=lambda s: None)
+        post = next(p for p in doc["posts"] if p["id"].endswith(":220890"))
+        self.assertTrue(post["excerpt"].startswith("포스코 사내하청업체가"))
+        self.assertNotIn("010-", post["excerpt"])
+
     def test_names_and_tiers(self):
         self.assertEqual(w.beats_in("포스코퓨처엠 지회"), [])
         self.assertEqual(w.beats_in("포스코 노사, 임단협 본교섭 재개"), ["포스코"])

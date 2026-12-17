@@ -331,6 +331,22 @@ def confirm_tenure(rec, roles, found, birth, *, key, get, sleep, idx_fn, now, ol
     return tenure
 
 
+def one_role_per_record(found):
+    """같은 제재가 같은 회사의 두 경력 자리(예: GS리테일 사장 2013~2015·대표이사 2016~2024)에 같이 붙으면 한 자리만 —
+    제재일이 재임 기간 안인 자리 > 기간 뒤 유예(lag)로 걸린 자리 > 시점 미확인 자리. 12-13 실제: 2017 공정위 제재가 '사장(2013~2015)'로 B에 올랐다."""
+    def rank(m):
+        role, y = m["role"], int(m["record"]["date"][:4])
+        if m["timing"] != "overlap":
+            return 0
+        return 2 if role.get("start") and role.get("end") and role["start"] <= y <= role["end"] else 1
+    best = {}
+    for m in found:
+        rid = m["record"]["id"]
+        if rid not in best or rank(m) > rank(best[rid]):
+            best[rid] = m
+    return list(best.values())
+
+
 def link_sanctions(people, state, *, web_get, budget, key=None, get=None, sleep=time.sleep, table=None, now=None, old_people=None):
     """경력 칸 최고 경영 자리(회사·기간) × 공식 제재(금감원·개인정보위). 기간이 겹치고 무거운 처분(금감원 임원 조치·개인정보위 과징금)이면 B,
     그 밖(회사만 제재·시점 미확인)은 C — 목록에만. 공개 기록엔 개인 이름이 없다: 그 사람이 제재 대상이었는지는 확인 대상."""
@@ -364,7 +380,7 @@ def link_sanctions(people, state, *, web_get, budget, key=None, get=None, sleep=
                 continue
         matched += 1
         out = []
-        for m in found:
+        for m in one_role_per_record(found):
             r, role = m["record"], m["role"]
             item = {"agency": r["agency"], "org": r["org"], "date": r["date"], "url": r.get("url"), "timing": m["timing"],
                     "career": {**{k: role[k] for k in ("org", "role", "start", "end")},
@@ -435,7 +451,8 @@ def link_sanctions(people, state, *, web_get, budget, key=None, get=None, sleep=
         known.sort(key=lambda x: x["date"], reverse=True)
         known.sort(key=lambda x: not x["strong"])
         rec["sanctions"] = known[:4] + sorted(groups.values(), key=lambda g: g["last"], reverse=True)[:2]
-        strong = [x for x in out if x["strong"]]
+        # 12-13: 머리 줄도 목록과 같은 순서(최근 제재 먼저) — 목록 4줄 밖 옛 제재가 머리에 오르던 것(GS 허연수 2017 공정위)
+        strong = sorted((x for x in out if x["strong"]), key=lambda x: x["date"], reverse=True)
         if strong:
             def line(x):
                 c = x["career"]

@@ -607,11 +607,28 @@ def sbc_rows(text, url, meeting=None):
     return out
 
 
-def sbc_links(get):
+def sbc_list(get, sleep, url):
+    """12-12: 행정청 게시판이 HTTP 503 한 번으로 그 실행 내내 '일부 실패'가 됐다(12-12 20:48 실행) — 서버 일시 오류(5xx)·연결
+    단계 실패만 20초 쉬고 한 번 더. 4xx·두 번째 실패는 그대로 실패로 적는다"""
+    for attempt in range(2):
+        try:
+            r = get(url, headers=UA, timeout=40 if attempt == 0 else 75)
+        except Exception as e:  # noqa: BLE001
+            if attempt == 0 and type(e).__name__ in ("ReadTimeout", "ConnectTimeout", "ConnectionError", "Timeout"):
+                sleep(20)
+                continue
+            raise
+        if attempt == 0 and 500 <= r.status_code < 600:
+            sleep(20)
+            continue
+        return r
+
+
+def sbc_links(get, sleep=lambda s: None):
     """(새로 볼 수 있는 안건 링크 [(주소, 종류, 파일 이름 회의일)], 점검 실패 목록)"""
     links, failed = [], []
     try:
-        r = get(LASBC_DOA, headers=UA, timeout=40)
+        r = sbc_list(get, sleep, LASBC_DOA)
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
         for href, mo, d, y in LASBC_DOA_PDF.findall(r.text):
@@ -623,7 +640,7 @@ def sbc_links(get):
     except Exception as e:  # noqa: BLE001
         failed.append(f"행정청 게시판:{type(e).__name__ if not isinstance(e, RuntimeError) else e}")
     try:
-        r = get(LASBC_TREASURY, headers=UA, timeout=40)
+        r = sbc_list(get, sleep, LASBC_TREASURY)
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
         tr = [(m.group(1), re.sub(r"<[^>]+>|\s+", " ", m.group(2)).strip()) for m in LASBC_TR_LINK.finditer(r.text)]
@@ -639,7 +656,7 @@ def louisiana_sbc(now, seen, get, sleep, first):
     """새 안건 PDF를 한 실행에 2개까지. 첫 실행은 지금 보이는 링크를 모두 본 것으로 두고(기준선) 최근 2개만 목록용으로 읽는다.
     (출입처 줄, 본 것으로 둘 주소, 점검)"""
     src = "루이지애나 채권위원회 안건"
-    links, failed = sbc_links(get)
+    links, failed = sbc_links(get, sleep)
     if len(failed) == 2:
         return [], [], {"source": src, "status": "failed", "returned": 0, "error": "; ".join(failed)}
     cutoff = (now.date() - dt.timedelta(days=LASBC_RECENT_DAYS)).isoformat()
@@ -679,6 +696,19 @@ def louisiana_sbc(now, seen, get, sleep, first):
 
 # ---------- 포트 오브 사우스 루이지애나 이사회 안건·공고(12-06) ----------
 
+def around(t, st, en, pad):
+    """t[st-pad:en+pad]를 낱말 경계로 맞춘 대목 — 12-12 운영: 항만청 안건 대목이 'sh Riverpark Megadock …'·'nd the State …'처럼
+    낱말 가운데서 시작했다. 잘린 앞뒤 조각 낱말은 버리고, 잘린 쪽에 '…'을 붙인다(대목 가운데 이름은 그대로)."""
+    a, b = max(0, st - pad), min(len(t), en + pad)
+    if a > 0 and not t[a - 1].isspace():
+        sp = t.find(" ", a, st)
+        a = sp + 1 if sp >= 0 else a
+    if b < len(t) and not t[b].isspace():
+        sp = t.rfind(" ", en, b)
+        b = sp if sp >= 0 else b
+    return f"{'… ' if a > 0 else ''}{t[a:b].strip()}{' …' if b < len(t) else ''}"
+
+
 def posl_kind(name):
     n = name.lower()
     return ("공청회 공고" if "public_hearing" in n or "notice" in n else "회의록" if "minutes" in n else "첨부 자료" if "exhibit" in n
@@ -692,7 +722,7 @@ def posl_rows(text, name, url, meeting):
     for ko, rx in POSL_BEAT:
         m = rx.search(t)
         if m:
-            snip = t[max(0, m.start() - 200): m.end() + 200].strip()
+            snip = around(t, m.start(), m.end(), 200)
             cap = re.search(r"(?:not exceeding|up to)\s+[^$]{0,40}\$[\d,]{4,}(?:\.\d+)?", snip, re.I) or re.search(r"\$[\d,]{7,}", snip)
             return [{"company": ko, "snippet": snip, "amount": cap.group(0) if cap else None}]
     if not t and (re.search(r"hyundai", name, re.I) and re.search(r"bond|steel|hpls", name, re.I) or re.search(r"megadoc", name, re.I)):
@@ -777,9 +807,10 @@ def bc_rows(text, beat=None):
             break
     if not picked:
         return []
-    snips = [t[max(0, st - 180): en + 180].strip() for st, en, _ in picked]
+    snips = [around(t, st, en, 180).removeprefix("… ").removesuffix(" …") for st, en, _ in picked]
+    head, tail = picked[0][0] - 180 > 0, picked[-1][1] + 180 < len(t)
     amount = next((m.group(0) for m in (re.search(r"\$\s?[\d,]{4,}(?:\.\d+)?(?:\s?(?:million|billion))?", sn, re.I) for sn in snips) if m), None)
-    return [{"company": picked[0][2], "snippet": " … ".join(snips), "amount": amount}]
+    return [{"company": picked[0][2], "snippet": f"{'… ' if head else ''}{' … '.join(snips)}{' …' if tail else ''}", "amount": amount}]
 
 
 def bryan_county(now, seen, get, sleep, first):

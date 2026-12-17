@@ -31,6 +31,12 @@ def nums(it):
 def lines(it): return [compact(x) for x in (it.get('lines') or []) if compact(x)]
 def sources(it): return list(dict.fromkeys(str(x) for x in (it.get('sources') or []) if x))
 def blob(it): return norm(' '.join(lines(it)))
+# 12-13: investigation_radar.py가 붙이는 '할 일' 줄('공시 숫자를 기존 투자·생산·수주 계획과 대조해…', '…신호가 동시에 확인됨')은
+# 근거가 아닌데 그 안의 '수주'·'투자' 낱말이 제목 주장을 받쳐 줬다 — 영업양도·지분 매각 기사뿐인 한화솔루션이
+# '수주 늘자 2,725억원 투자…생산능력 확충이 관건'으로 통과했다. 제목 주장은 원문·기사 줄로만 받친다
+TODO_LINES=('공시 숫자를 기존','원재료·전력·관세 변화를 붙여','수주잔고·가동률·생산능력을 연결해','재편 전후 공장·인력·자산 변화를 비교해',
+            '경쟁사와 투자·생산·수주 속도를 비교','기존 사업계획·공시 수치와','국내 공시·수주·생산 자료와 연결해','최근 30일')
+def evidence_blob(it): return norm(' '.join(x for x in lines(it) if not x.startswith(TODO_LINES) and not x.startswith('경쟁사 ')))
 
 def phrase_supported(headline, evidence):
     h=norm(headline); b=norm(evidence)
@@ -45,11 +51,10 @@ def phrase_supported(headline, evidence):
     return any(w in h for w in ISSUE_WORDS)
 
 def title_upgrade(it):
-    h=compact(it.get('headline')); c=compact(it.get('company')); b=blob(it); ns=nums(it); n=ns[0] if ns else ''
+    h=compact(it.get('headline')); c=compact(it.get('company')); b=evidence_blob(it); ns=nums(it); n=ns[0] if ns else ''
     # Causal headline is allowed only when the evidence supports both sides.
-    if ('수주 늘자' in norm(h) or '수주 증가' in norm(h)) and not (('수주' in b or '계약' in b) and any(k in b for k in ('투자','출자','증설','capex'))):
-        return f'{c}, {n} 투자…어디에 얼마나 쓰나' if n else f'{c}, 투자 확대…어디에 얼마나 쓰나'
-    if any(p in h for p in BAD_TITLE_PATTERNS):
+    causal_bad=('수주 늘자' in norm(h) or '수주 증가' in norm(h)) and not (('수주' in b or '계약' in b) and any(k in b for k in ('투자','출자','증설','capex')))
+    if causal_bad or any(p in h for p in BAD_TITLE_PATTERNS):
         if ('수주' in b or '계약' in b) and any(k in b for k in ('투자','증설','출자','capex')):
             return f'{c}, 수주 늘자 {n} 투자…생산능력 확충이 관건' if n else f'{c}, 수주 늘자 투자 확대…생산능력 확충이 관건'
         if any(k in b for k in ('원가','가격','원료','전력','관세')) and any(k in b for k in ('투자','증설')):
@@ -58,6 +63,8 @@ def title_upgrade(it):
             return f'{c}, 사업재편 본격화…줄이는 사업·키우는 사업은'
         if any(k in b for k in ('생산능력','증설','라인','공장','가동')):
             return f'{c}, 생산능력 키운다…증설이 수익성으로 이어질까'
+        # 근거 줄이 가리키는 다른 변화가 없을 때만 예전 꼴(12-13: 근거에 재편·원가·생산이 있으면 그쪽 제목을 먼저)
+        if causal_bad: return f'{c}, {n} 투자…어디에 얼마나 쓰나' if n else f'{c}, 투자 확대…어디에 얼마나 쓰나'
         if n: return f'{c}, {n} 투자 확대…실제 사업 변화는'
         return f'{c}, 사업 변화 포착…무엇이 달라졌나'
     return h
@@ -78,10 +85,10 @@ for raw in items:
     it['headline']=title_upgrade(it)
     if not evidence_ok(it):
         continue
-    if not phrase_supported(it['headline'], blob(it)):
+    if not phrase_supported(it['headline'], evidence_blob(it)):
         continue
     # A causal claim must be supported by both components in the evidence.
-    h=norm(it['headline']); b=blob(it)
+    h=norm(it['headline']); b=evidence_blob(it)
     if '수주 늘자' in h or '수주 증가' in h:
         if not (('수주' in b or '계약' in b) and any(k in b for k in ('투자','출자','증설','capex'))):
             continue

@@ -76,6 +76,17 @@ class Tender(unittest.TestCase):
   # 지명 속 '전선'(순천 황전면 선변)은 전력망이 아니다
   self.assertEqual(p.tags("2026년 황전선변 소규모 산사태 복구사업"),[])
   self.assertEqual(p.tags("창동신창시장 노후전선정비사업"),["grid"])
+ def test_department_names_and_kepco_line_are_not_sector_words_12_12(self):
+  # 12-12 운영: 부서 이름 속 '원전'·'한전+선로'가 조달 칸 취재 단서로 올라갔다
+  self.assertEqual(p.tags("원전사업처 휴게공간 바닥 타일, 필름 및 블라인드 설치공사"),[])
+  self.assertEqual(p.tags("원전사업처 북카페(휴게실, 회의실 등) 환경개선공사"),[])
+  self.assertEqual(p.tags("접경지역 복합공동체 마을 조성사업 한전선로 세대 인입공사"),[])
+  # 진짜 원전·전선 공고와 회사 이름 '대한전선'은 그대로
+  self.assertEqual(p.tags("신한울 원전 3,4호기 주기기 운송"),["energy"])
+  self.assertEqual(p.tags("원전사업 해외 시험설비 구축"),["energy"])
+  self.assertEqual(p.tags("원전사업처 154kV 변압기 교체"),["transformer"])
+  self.assertEqual(p.tags("대한전선 지중 전력케이블 구매"),["grid"])
+  self.assertEqual(p.tags("노후전선 교체공사"),["grid"])
  def test_no_results_are_valid_only_with_provider_zero(self):
   rows,checked=p.query("goods","fake","202610130000","202610132359",get=lambda _:{"response":{"header":{"resultCode":"00"},"body":{"items":[],"totalCount":0}}})
   self.assertEqual(rows,[])
@@ -186,8 +197,8 @@ class Tender(unittest.TestCase):
   checks=ctx.exception.checks
   self.assertEqual(checks[0]["errorMessage"],"Official result truncated by pagination cap")
   note=p.failure_note({"providerChecks":checks})
-  self.assertIn("not a key-permission signal",note)
-  self.assertIn("refused the key",p.failure_note({"providerChecks":[{"providerMessage":"HTTP 403 30 등록되지 않은 서비스키"}]}))
+  self.assertIn("키 권한 문제는 아님",note)
+  self.assertIn("키를 거절함",p.failure_note({"providerChecks":[{"providerMessage":"HTTP 403 30 등록되지 않은 서비스키"}]}))
  def test_success_status_does_not_carry_failure_note(self):
   import os,tempfile
   from unittest.mock import patch
@@ -198,5 +209,8 @@ class Tender(unittest.TestCase):
     p.main()
    status=json.loads(Path(st).read_text(encoding="utf-8"))
   self.assertEqual(status["status"],"checked")
-  self.assertNotIn("permission",status["note"])
+  self.assertNotIn("승인",status["note"])
+  # 12-12: radar_health에 그대로 나가는 메모 — 영어가 아니라 한국어, 낙찰·계약 아님을 밝힌다
+  self.assertNotRegex(status["note"],r"[A-Za-z]{4,}")
+  self.assertIn("낙찰·계약이 아님",status["note"])
 if __name__=="__main__":unittest.main()

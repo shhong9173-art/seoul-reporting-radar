@@ -955,6 +955,24 @@ class BondCommission(unittest.TestCase):
         self.assertEqual(w.posl_rows("Riverplex MegaPark roadway lighting", "x.pdf", "u", "2026-07-22"), [])
         self.assertEqual(w.posl_rows("", "2026_08_01_PortSL_Megadoc_Bid_Tab.pdf", "u", "2026-08-01")[0]["company"], "현대제철")
 
+    def test_excerpts_start_and_end_on_word_edges_12_12(self):
+        # 12-12 운영: 항만청 특별 회의 안건 대목이 'sh Riverpark Megadock …'처럼 낱말 가운데서 시작했다
+        t = ("Resolution authorizing the Ascension Parish Riverpark Megadock Project (Project Henry) to include: 1) Exhibit A: Master trust indenture "
+             "2) Exhibit B: Agreement to construct and lease facilities by and between the Port of South Louisiana and Hyundai-Posco Louisiana Steel, LLC "
+             "3) Exhibit C: Cooperative Endeavor Agreement by and among the Port, the State of Louisiana and the Parish of Ascension, together with other matters relating thereto; "
+             "and further providing for the execution of all documents necessary in connection with the foregoing by the Executive Director and Chairman")
+        snip = w.posl_rows(t, "2026_12_02_PortSL_Special_Meeting_Agenda.pdf", "u", "2026-12-02")[0]["snippet"]
+        self.assertTrue(snip.startswith("… "), snip)
+        self.assertTrue(snip.endswith(" …"), snip)
+        core = snip.removeprefix("… ").removesuffix(" …")
+        words = set(t.split())
+        self.assertIn(core.split()[0], words)      # 첫 낱말·끝 낱말이 원문 낱말 그대로(조각 아님)
+        self.assertIn(core.split()[-1], words)
+        self.assertIn("Hyundai-Posco Louisiana Steel", snip)
+        self.assertEqual(w.posl_rows("lease for the HPLS dock", "x.pdf", "u", "2026-07-22")[0]["snippet"], "lease for the HPLS dock")   # 짧으면 표시 없음
+        row = w.bc_rows("x" * 5 + " " + t.replace("Hyundai-Posco", "Hyundai Steel"), w.ASC_BEAT)[0]["snippet"]
+        self.assertIn(row.removeprefix("… ").split()[0], words | {"xxxxx"})
+
     def test_sbc_rows_real_items_beat_names_and_cap(self):
         rows = w.sbc_rows(SBC_0917, "u")
         self.assertEqual([(r["itemNo"], r["company"], r["meeting"], r["amount"]) for r in rows],
@@ -1016,6 +1034,34 @@ class BondCommission(unittest.TestCase):
         self.assertFalse([c for c in calls if "MeetingNotices/422_" in c])        # 09-17 회의 공고는 45일 넘어 받지 않음
         self.assertFalse([e for e in doc["events"] if e["id"].startswith("lasbc:")])   # 09-17 안건(60일 전 회의)은 목록에만
         self.assertTrue([x for x in doc["notices"] if x["id"] == "lasbc:S26-027:2026-09-17"])
+
+    def test_list_server_error_or_connect_failure_is_retried_once_12_12(self):
+        # 12-12 20:48 실행: 행정청 게시판 HTTP 503 한 번으로 '일부 실패' — 5xx·연결 실패는 20초 쉬고 한 번 더, 4xx는 그대로
+        def flaky(first, host):
+            get, calls = fake({"pa1026-1"})
+            hit = []
+
+            def g(url, headers=None, timeout=None, params=None):
+                if host in url and not hit and "MeetingNotices/" not in url and "usrfiles" not in url:
+                    hit.append(url)
+                    calls.append(url)
+                    if isinstance(first, int):
+                        return R(first)
+                    raise type(first, (Exception,), {})("x")
+                return get(url, headers=headers, timeout=timeout, params=params)
+            return g, calls
+        for first, host in ((503, "doa.louisiana.gov"), ("ConnectionError", "doa.louisiana.gov"), (502, "treasury.la.gov")):
+            g, calls = flaky(first, host)
+            naps = []
+            doc = w.run(NOW, None, get=g, sleep=naps.append)
+            c = [x for x in doc["checks"] if x["source"] == "루이지애나 채권위원회 안건"][0]
+            self.assertEqual(c["status"], "ok", (first, host, c))
+            self.assertEqual(len([u for u in calls if host in u and "MeetingNotices/" not in u and "usrfiles" not in u]), 2)
+            self.assertIn(20, naps)
+        g, calls = flaky(403, "doa.louisiana.gov")
+        c = [x for x in w.run(NOW, None, get=g, sleep=lambda s: None)["checks"] if x["source"] == "루이지애나 채권위원회 안건"][0]
+        self.assertEqual((c["status"], c["error"]), ("partial", "행정청 게시판:HTTP 403"))   # 4xx는 다시 묻지 않는다
+        self.assertEqual(len([u for u in calls if "doa.louisiana.gov" in u and "MeetingNotices/" not in u]), 1)
 
     def test_list_failures_are_unconfirmed(self):
         get, _ = fake({"pa1026-1"}, fail=("doa.louisiana.gov", "treasury.la.gov"))

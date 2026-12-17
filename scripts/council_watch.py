@@ -66,10 +66,50 @@ A_WORDS = re.compile(r"인허가|허가|불법|위반|행정처분|오염|(?<!�
                      r"|증설|신설|폐쇄|철수|매각|사고|사망|야적(?!장)|지방세(?!\s?연구원)|체납"
                      r"|(?:공장|본사|사업장|본부|라인|설비|생산)\s?이전|이전\s?(?:계획|추진|검토|부지|협의)|이전하(?:겠|기로|려|는|면)")
 PATTERNS = [(term, comp, re.compile(pat)) for term, comp, pat in TERMS]
+# 12-12 운영: 울주군의회 행정복지위(11-26) '오늘 아침에 S-OIL 쪽에도 멧돼지가 나타났다는 그런 민원도'(멧돼지 출몰 민원)가
+# '민원'으로 A — 회사 일이 아니다. 대목의 사건 낱말이 '민원'뿐이고 야생동물 이야기면 사건으로 보지 않는다(오염·사고 등은 그대로).
+WILDLIFE = re.compile(r"멧돼지|고라니|유해\s?야생|야생\s?(?:동물|조수)")
+
+
+def near_event(window):
+    found = [m.group() for m in A_WORDS.finditer(window or "")]
+    if not found:
+        return False
+    return not (WILDLIFE.search(window) and all(w.startswith("민원") for w in found))
 
 
 def tidy(s):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(s or "")))).strip()
+
+
+# 12-13 운영: 충남도의회 도시안전건설소방위(11-12) '서산 쪽에 현대오일뱅크나 … ○위원장 이철수 알겠습니다'가 위원장 이름 속
+# '철수'로 A. 회의록 발언자 표시(○·↘ 뒤 직함 + 이름, '이철수 위원장'·'김철수의원')의 이름은 사건 낱말로 보지 않는다.
+SPEAKER = re.compile(r"([○◯↘]\s*[가-힣]*?(?:위원장|위원|의원|의장|국장|과장|본부장|원장|직무대리|군수|구청장|도지사|지사|청장|실장|부장|시장)\s*)([가-힣]{2,4})(?=\s|$)"
+                     r"|([가-힣]{2,4})(?=\s?(?:부?위원장|위원|의원|의장)(?!(?!님)[가-힣]))")
+
+
+def unspeaker(text):
+    """발언자 이름을 같은 길이의 □로 가린다(직함은 남긴다 — 자리가 그대로라 찾은 위치를 원문에 그대로 쓸 수 있다)."""
+    return SPEAKER.sub(lambda m: (m.group(1) or "") + "□" * len(m.group(2) or m.group(3)), text or "")
+
+
+class _EventWords:
+    """A_WORDS를 쓰는 모든 곳(hits·rejudge)이 발언자 이름을 가린 뒤 찾게 한다."""
+
+    def __init__(self, rx):
+        self.rx = rx
+
+    def search(self, text, *a):
+        return self.rx.search(unspeaker(text), *a)
+
+    def finditer(self, text, *a):
+        return self.rx.finditer(unspeaker(text), *a)
+
+    def findall(self, text, *a):
+        return self.rx.findall(unspeaker(text), *a)
+
+
+A_WORDS = _EventWords(A_WORDS)
 
 
 # 출입처 공장이 있는 지역 의회만 A(11-04 운영 첫 본문: 밀양시의회 결산 회의에서 의원이 "포스코 같은 경우 대기업에서는 한 곳에
@@ -172,7 +212,7 @@ def hits(text, rx, n=2, width=150):
         if k >= 60:
             break
         s = text[max(0, m.start() - width): m.end() + width].strip()
-        (near_a if A_WORDS.search(text[max(0, m.start() - NEAR): m.end() + NEAR]) else plain).append(s)
+        (near_a if near_event(text[max(0, m.start() - NEAR): m.end() + NEAR]) else plain).append(s)
     out = []
     for s in near_a + plain:
         if not any(s[:40] in o for o in out):
@@ -233,6 +273,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, regions=Non
     tries = {k: v for k, v in (prev.get("tries") or {}).items() if isinstance(v, int)}
     depth = int(prev.get("listCount") or 30) if not first else LIST_COUNT   # 이전 실행이 본 목록 길이(11-04 전은 30)
     errors, fresh, fatal = [], [], False
+    list_failed = 0   # 목록(검색어) 조회 실패 수 — 실행 전체 '실패'는 이것으로만 가른다
     listed = 0   # 낱말마다 받은 목록 줄 수 합(이미 본 회의록 포함) — 새 회의록 0건이 '목록은 왔는데 새 것 없음'인지 가른다
     for i, (term, comp, pat) in enumerate(TERMS):
         if i:
@@ -243,10 +284,12 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, regions=Non
             body = unwrap(r.json())
         except Exception as e:  # noqa: BLE001
             errors.append(f"{term}:{type(e).__name__}")
+            list_failed += 1
             continue
         code = str(body.get("RESULT_CODE") or "")
         if code and code != "SUCCESS":
             errors.append(f"{term}:{code} {str(body.get('RESULT_MESSAGE') or '')[:30]}")
+            list_failed += 1
             if code in ("ERROR01", "ERROR09", "ERROR10"):   # 키 오류·하루 한도 — 더 묻지 않는다
                 fatal = True
                 break
@@ -319,7 +362,9 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, regions=Non
             if e.get("id") in known:
                 known[e["id"]] = {**known[e["id"]], "tier": "C", "outside": True}
     keep = (now - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
-    status = "failed" if fatal or (errors and len(errors) >= len(TERMS)) else "partial" if errors else "complete"
+    # 12-13: 전에는 상세 실패까지 세어 검색어 수(35) 이상이면 '실패'로 보고 저장하지 않았다 — 한 실행 상세 상한(60)이 더 커서
+    # 목록은 모두 왔는데 상세만 35번 넘게 실패하면 실행 전체가 실패가 되고, 세 번 넘김 횟수(tries)도 저장되지 않아 같은 회의록에서 계속 실패했다.
+    status = "failed" if fatal or list_failed >= len(TERMS) else "partial" if errors else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "baselineAt": prev.get("baselineAt") or stamp, "listCount": LIST_COUNT,
             "checks": [{"source": "국회도서관 지방의회 회의록(CLIK)", "status": "failed" if status == "failed" else "partial" if errors else "ok",
                         "returned": len(fresh), "opened": opened, **({"pending": pending} if pending else {}),
@@ -339,6 +384,16 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, regions=Non
                       "그 출입처 공장이 없는 지역 의회(공장등록 주소 기준)의 대목은 사건 낱말이 있어도 C — 비유·일반론일 때가 많다.",
                       "포털 검색은 낱말을 쪼개 찾는다 — 본문의 회사 이름으로 다시 확인. 검색어마다 회의일 순 최신 60건만 봐서, 늦게 공개된 오래 전 회의는 빠질 수 있다(미확인).",
                       "회의록은 회의 뒤 몇 주 늦게 올라온다 — 회의일과 공개일이 다르다. 첫 실행은 기준선, 조회 실패·한도 초과는 미확인."]}
+
+
+def failure_kinds(error):
+    """오류 칸('검색어:예외이름' 또는 '검색어:결과코드 메시지')을 종류별 건수로 — 로그엔 건수만(12-11 15:15 UTC 실행이 '조회 실패'로만 끝나 원인을 알 수 없었다)."""
+    kinds = {}
+    for part in str(error or "").split("; "):
+        k = part.split(":", 1)[1] if ":" in part else part
+        k = k.split(" ", 1)[0].split("(", 1)[0].strip() or "알 수 없음"
+        kinds[k] = kinds.get(k, 0) + 1
+    return ", ".join(f"{k} {n}건" for k, n in sorted(kinds.items(), key=lambda x: -x[1]))
 
 
 def main():
@@ -373,6 +428,7 @@ def main():
         print("::warning title=council-minutes-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return
     if doc["status"] == "failed":
+        print(f"::warning title=council-minutes-failed::실패 종류(앞 4개 검색어) — {failure_kinds(c.get('error'))}")
         sys.exit("지방의회 회의록 조회 실패 — 이전 결과 유지(0 아님)")
     status = private_store.put("council-minutes", doc, token)
     print(f"::notice title=council-minutes-push::기자 전용 저장소 전송 HTTP {status}")

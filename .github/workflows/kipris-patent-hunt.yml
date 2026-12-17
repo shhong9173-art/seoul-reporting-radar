@@ -54,7 +54,13 @@ jobs:
                       stamps.append(dt.datetime.fromisoformat(str(v)))
               last = max(stamps)
               age = (dt.datetime.now(dt.timezone.utc) - last).total_seconds() / 3600
-              if os.environ.get("EVENT") == "schedule" and age < 6:
+              # 12-14: 지금부터가 아니라 이 예약 칸부터 6시간 — 6시간 넘게 늦은 사본이 같은 날 KIPRIS를 다시 불렀다(11-22~12-13 10회).
+              import sys
+              sys.path.insert(0, "scripts")
+              import private_store
+              slot = private_store.scheduled_slot(dt.datetime.now(dt.timezone.utc)) if os.environ.get("EVENT") == "schedule" else None
+              recent = age < 6 if slot is None else 0 <= age and (slot - last).total_seconds() / 3600 < 6
+              if os.environ.get("EVENT") == "schedule" and recent:
                   skip = "true"
                   print(f"::notice title=kipris-late-schedule::직전 KIPRIS 응답이 {age:.1f}시간 전 — 늦게 온 예약 실행이라 건너뜀")
           except (OSError, ValueError, TypeError) as e:

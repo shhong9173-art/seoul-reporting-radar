@@ -136,6 +136,22 @@ class Euipo(unittest.TestCase):
         self.assertEqual(sorted(d2["fresh"]), ["euipo:019000002", "euipo:019000003"])
         self.assertTrue(by["019000002"]["url"].endswith("/019000002"))
 
+    def test_same_name_per_class_rows_all_first_seen(self):
+        """12-13: 같은 이름을 상품류마다 한 출원번호로 낸 것 — 핵심 상품류 줄이 비핵심 줄 뒤에 와도 '처음 보는 이름'·B."""
+        d1 = eu.run(CFG, None, NOW, client_id="C", secret="S", post=Fake({}).post, get=Fake({}).get)
+        later = NOW + dt.timedelta(days=7)
+        rows = {"Hyundai Motor Company": [tm("019000020", "Essential Parts", "2026-11-11", [35]), tm("019000021", "Essential Parts", "2026-11-11", [12])]}
+        f2 = Fake(rows)
+        d2 = eu.run(CFG, d1, later, client_id="C", secret="S", post=f2.post, get=f2.get)
+        by = {f["applicationNumber"]: f for f in d2["filings"]}
+        self.assertEqual((by["019000020"]["titleNew"], by["019000020"]["tier"]), (True, "C"))   # 35류만 — 핵심 아님
+        self.assertEqual((by["019000021"]["titleNew"], by["019000021"]["tier"]), (True, "B"))
+        rows3 = {"Hyundai Motor Company": [tm("019000030", "Essential Parts", "2026-11-30", [12])]}
+        f3 = Fake(rows3)
+        d3 = eu.run(CFG, d2, later + dt.timedelta(days=7), client_id="C", secret="S", post=f3.post, get=f3.get)
+        new3 = next(f for f in d3["filings"] if f["applicationNumber"] == "019000030")
+        self.assertEqual((new3["isNew"], new3["titleNew"], new3["tier"]), (True, False, "C"))   # 다음 실행에선 이미 본 이름
+
     def test_weekday_retry_only_unsettled_companies(self):
         blocked = eu.run(CFG, None, NOW, client_id="C", secret="S", post=Fake(search_status=403).post, get=Fake(search_status=403).get)
         prev = dict(blocked)
@@ -145,6 +161,20 @@ class Euipo(unittest.TestCase):
         self.assertEqual(f.searches, ['applicants.name=="*POSCO*"'])
         self.assertEqual([c["status"] for c in d["checks"]], ["ok", "ok"])
         self.assertTrue(next(c for c in d["checks"] if c["company"] == "포스코").get("baseline"))
+
+    def test_figurative_mark_is_not_a_new_name_12_12(self):
+        first = Fake({"Hyundai Motor Company": [tm("019000001", "PLEOS", "2026-09-10", [9, 12])]})
+        d1 = eu.run(CFG, None, NOW, client_id="C", secret="S", post=first.post, get=first.get)
+        fig = {**tm("019000005", "", "2026-11-03", [12]), "markFeature": "FIGURATIVE"}
+        fig.pop("wordMarkSpecification")
+        second = Fake({"Hyundai Motor Company": [fig, tm("019000001", "PLEOS", "2026-09-10", [9, 12])]})
+        d2 = eu.run(CFG, d1, NOW + dt.timedelta(days=7), client_id="C", secret="S", post=second.post, get=second.get)
+        f = next(x for x in d2["filings"] if x["applicationNumber"] == "019000005")
+        self.assertEqual((f["title"], f["isNew"], f["titleNew"], f["tier"]), ("(FIGURATIVE)", True, False, "C"))
+        f.update(titleNew=True, tier="B")                 # 고치기 전에 저장된 모양
+        d3 = eu.run(CFG, d2, NOW + dt.timedelta(days=8), client_id="C", secret="S", post=second.post, get=second.get)
+        f = next(x for x in d3["filings"] if x["applicationNumber"] == "019000005")
+        self.assertEqual((f["titleNew"], f["tier"]), (False, "C"))
 
     def test_signa_reads_while_euipo_is_blocked(self):
         # 11-09: EUIPO 운영 검색 403(구독 승인 대기) 동안 SIGNA_API_KEY로 같은 회사를 읽는다(11-09 탐침 응답 모양)

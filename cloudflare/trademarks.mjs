@@ -1,12 +1,13 @@
 // 출입처 상표 출원(KIPRIS Plus 상표 출원 속보, 주 1회 수집). 저장된 결과만 읽는다 — 여기서 KIPRIS를 부르지 않는다.
 import { ageNote, readFeed } from './screen.mjs';
+import { runFailNote } from './gh_runs.mjs';
 import { clampInt, hasQuery, textResult } from './common.mjs';
 
 const KST_MS = 9 * 3600000;
 const matches = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
 const CLASS = {
   '01': '화학품', '03': '화장품·세제', '04': '연료·윤활유', '06': '금속재', '07': '기계·엔진', '09': '전기·전자·SW', '11': '조명·냉난방·태양광',
-  12: '차량·부품', 14: '귀금속', 16: '인쇄물', 17: '고무·절연재', 18: '가죽·가방', 19: '비금속 건축재', 21: '생활용품', 25: '의류',
+  12: '차량·부품', 14: '귀금속', 16: '인쇄물', 17: '고무·절연재', 18: '가죽·가방', 19: '비금속 건축재', 21: '생활용품', 24: '직물·침구', 25: '의류', 27: '카펫·매트',
   28: '완구·스포츠', 35: '광고·사업관리', 36: '금융·부동산', 37: '건설·수리', 38: '통신', 39: '운송·물류', 40: '재료 가공',
   41: '교육·오락', 42: '과학기술·SW 서비스', 43: '음식·숙박',
 };
@@ -58,11 +59,15 @@ export async function trademarks(ctx, args) {
   const waiting = checks.filter((c) => c.status === 'waiting');
   const bad = checks.filter((c) => !['ok', 'waiting'].includes(c.status));
   const kip = doc.kipris ?? {};
+  // 12-12: 주 1회(월) 감시 — 저장된 결과 뒤 GitHub 실행이 실패했으면 머리에(국회 법안·해외 특허와 같이)
+  const runNote = await runFailNote(ctx, 'trademark-watch.yml', doc.generatedAt);
   const out = [`상표 출원(출입처 ${checks.length}곳 · 출원일 ${doc.window?.from ?? '?'}~${doc.window?.to ?? '?'}) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
+    runNote,
     `조회 정상 ${ok.length}/${checks.length}${waiting.length ? ` · 대기 ${waiting.length}곳(${[...new Set(waiting.map((c) => waitReason(c.reason)))].join(', ')}${waiting[0]?.until ? `, ${String(waiting[0].until).slice(0, 16)}부터 재시도` : ''})` : ''}`
       + `${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.source.replace('상표 ', '')}(${c.error ?? c.status})`).join(', ')}` : ''}`,
     doc.retry ? `평일 재시도 ${String(doc.retry.at).slice(5, 16)}: ${(doc.retry.companies ?? []).join(', ')} — 월요일에 실패·대기한 회사만 다시 조회(나머지는 월요일 결과)` : '',
-    kip.month ? `KIPRIS 호출 장부(${kip.month}): 상표 ${kip.groupUsed?.trademark ?? '?'}/${kip.groupLimits?.trademark ?? '?'} · 전체 ${kip.counted ?? '?'}/${kip.monthlyLimit ?? '?'} — 이 저장소가 센 수, 계정 실제 사용량 아님` : '',
+    // 12-13: 상표 화면은 12-07 실행의 장부(전체 269/900)를, radar_health는 최신 장부(402/900)를 보여 줘 숫자가 달랐다 — 어느 실행 때 수인지 밝힌다
+    kip.month ? `KIPRIS 호출 장부(${kip.month}${doc.generatedAt ? ` · ${String(doc.generatedAt).slice(5, 16).replace('T', ' ')} 상표 실행 때` : ''}): 상표 ${kip.groupUsed?.trademark ?? '?'}/${kip.groupLimits?.trademark ?? '?'} · 전체 ${kip.counted ?? '?'}/${kip.monthlyLimit ?? '?'} — 이 저장소가 센 수, 계정 실제 사용량 아님` : '',
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)].filter(Boolean);
   if (!doc.baselineSince) out.push('\n아직 기준선 없음(첫 성공 실행 전) — 새 출원 판단은 첫 성공 다음 주부터.');
   const unverified = checks.filter((c) => c.nameVerified === false && c.status === 'ok' && !c.rawTotal);
@@ -77,16 +82,17 @@ export async function trademarks(ctx, args) {
     .filter((f) => matches(q, f.company) && matches(name, f.title) && (!args.class || (f.classes ?? []).includes(cls))))
     .sort((a, b) => (a.tier ?? 'Z').localeCompare(b.tier ?? 'Z') || String(b.applicationDate).localeCompare(String(a.applicationDate)));
   out.push(`\n[${all ? '저장된 출원' : '새로 본 출원'} · 최근 ${days}일${q ? ` · ${q}` : ''}${name ? ` · 이름 "${name}"` : ''}${args.class ? ` · ${classLabel(cls)}` : ''}] ${rows.length}건(같은 날 같은 이름은 한 건)`);
+  const cross = crossOfficeIndex(doc);
   for (const f of rows.slice(0, limit)) {
     const tag = f.isNew ? `[${f.tier ?? 'C'}${f.titleNew ? ' · 처음 보는 이름' : ''}${f.addedClassesAt ? ' · 상품류 추가' : ''}] ` : '';
     out.push(`- ${tag}${f.company}${f.related ? '(관련 기업)' : ''} · 「${f.title}」 · 출원 ${f.applicationDate}`);
     out.push(`   상품류: ${(f.classes ?? []).map(classLabel).join(', ') || '미기재'}${(f.coreClasses ?? []).length ? ` · 업종 핵심 ${f.coreClasses.join('·')}류` : ''} · 상태 ${(f.statuses ?? []).join('·') || '?'}`);
-    out.push(`   출원번호 ${(f.applicationNumbers ?? []).slice(0, 6).join(', ')}${(f.applicationNumbers ?? []).length > 6 ? ` 외 ${f.applicationNumbers.length - 6}건` : ''} · 처음 본 날 ${String(f.firstSeen ?? '').slice(0, 10)}${f.applicants && !f.applicants.includes('|') ? '' : ` · 공동 출원인 ${f.applicants}`}`);
+    out.push(`   출원번호 ${(f.applicationNumbers ?? []).slice(0, 6).join(', ')}${(f.applicationNumbers ?? []).length > 6 ? ` 외 ${f.applicationNumbers.length - 6}건` : ''} · 처음 본 날 ${String(f.firstSeen ?? '').slice(0, 10)}${f.applicants && !f.applicants.includes('|') ? '' : ` · 공동 출원인 ${f.applicants}`}${crossOfficeNote(f, 'KR', cross)}`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(company·name·class로 좁히기)`);
   if (!rows.length) out.push(waiting.length || bad.length ? '없음 — 다만 대기·실패한 회사는 미확인' : '없음');
-  out.push(...euSection(doc.eu, { q, name, cls: args.class ? cls : '', all, from, limit, nowMs: ctx.now.getTime() }));
-  out.push(...euSection(doc.us, { q, name, cls: args.class ? cls : '', all, from, limit, office: 'US', nowMs: ctx.now.getTime() }));
+  out.push(...euSection(doc.eu, { q, name, cls: args.class ? cls : '', all, from, limit, nowMs: ctx.now.getTime(), cross }));
+  out.push(...euSection(doc.us, { q, name, cls: args.class ? cls : '', all, from, limit, office: 'US', nowMs: ctx.now.getTime(), cross }));
   out.push('\n검증 상태: KIPRIS 공개 출원 정보(자동 수집). 원문은 KIPRIS(kipris.or.kr)에서 출원번호로 조회 — 견본 이미지·지정상품 확인.');
   out.push('다음: 같은 이름 과거 출원(KIPRIS 상표명 검색) → news_check(상표명·회사명) → 회사에 "출원 사실과 용도(차명·서비스명·방어 출원)" 확인. 상표 출원만으로 출시·진출을 쓰지 않는다.');
   return textResult(out.join('\n'));
@@ -139,12 +145,54 @@ export function groupSameName(rows) {
   return [...groups.values()].map((fs) => {
     if (fs.length === 1) return fs[0];
     const best = [...fs].sort((a, b) => (TIER_RANK[a.tier] ?? 3) - (TIER_RANK[b.tier] ?? 3))[0];
-    return { ...best, classes: [...new Set(fs.flatMap((f) => f.classes ?? []))].sort(), titleNew: fs.some((f) => f.titleNew), isNew: fs.some((f) => f.isNew),
+    // 12-12: 수집기는 같은 이름을 상품류마다 한 줄씩 받아 '처음 보는 이름'을 첫 줄에만 붙이고 등급(B=처음 보는 이름+핵심 상품류)도 줄마다 매긴다.
+    // 그래서 첫 줄이 비핵심 상품류(35류)면 묶음 전체가 C로 떴다(12-11 화면: 유럽 「Hyundai Essential Parts」 04·12·35·37류 '[C · 처음 보는 이름]',
+    // 같은 출원 미국은 B). 묶음에서 처음 보는 이름과 핵심 상품류가 함께 있으면 B로 본다
+    const tier = TIER_RANK[best.tier] <= 1 || !fs.some((f) => f.titleNew) || !fs.some((f) => (f.coreClasses ?? []).length) ? best.tier : 'B';
+    return { ...best, tier, classes: [...new Set(fs.flatMap((f) => f.classes ?? []))].sort(), titleNew: fs.some((f) => f.titleNew), isNew: fs.some((f) => f.isNew),
       moreNumbers: fs.filter((f) => f !== best).map((f) => f.applicationNumber) };
   });
 }
 
-function euSection(eu, { q, name, cls, all, from, limit, office = 'EM', nowMs = Date.now() }) {
+// 12-12: 같은 회사가 같은 이름을 다른 관청(국내·유럽·미국)에도 낸 줄 — 한 나라 출원보다 브랜드 준비 신호가 세다(12-12 화면: 'Hyundai Essential Parts'·
+// 'Essential by Hyundai'가 유럽·미국에 같은 날 11-30, 현대차 도형 상표가 국내 11-24·유럽 12-03에 같은 상품류 10개로). 글자 없는 도형은 이름이 없어
+// 같은 상품류 묶음(3개 이상)이 똑같을 때만 잇고 '같은 도형인지 견본 확인'을 붙인다. 출원 사실만 — 같은 상표인지는 원문 견본·지정상품으로
+const OFFICE_KO = { KR: '국내', EM: '유럽', US: '미국' };
+const isFigure = (t) => String(t ?? '').startsWith(FIGURE) || /^\(?\s*figurative\s*\)?$/i.test(String(t ?? '').trim());
+export const crossKey = (f) => {
+  if (isFigure(f.title)) {
+    const cls = [...new Set((f.classes ?? []).map((c) => String(c).padStart(2, '0')))].sort();
+    return cls.length >= 3 ? `${f.company}|도형|${cls.join(',')}` : '';
+  }
+  const t = String(f.title ?? '').toLowerCase().replace(/[^0-9a-z가-힣]+/g, '');
+  return t.length >= 3 ? `${f.company}|${t}` : '';
+};
+export function crossOfficeIndex(doc) {
+  const idx = new Map();
+  const add = (office, rows) => {
+    for (const f of rows) {
+      const k = crossKey(f);
+      if (!k) continue;
+      if (!idx.has(k)) idx.set(k, []);
+      idx.get(k).push({ office, date: String(f.applicationDate ?? '') });
+    }
+  };
+  add('KR', foldFigurative(doc?.filings ?? []));
+  add('EM', groupSameName(doc?.eu?.filings ?? []));
+  add('US', groupSameName(doc?.us?.filings ?? []));
+  return idx;
+}
+export function crossOfficeNote(f, office, idx) {
+  const k = crossKey(f);
+  const others = k ? (idx?.get(k) ?? []).filter((x) => x.office !== office) : [];
+  if (!others.length) return '';
+  const seen = [...new Map(others.map((x) => [`${x.office}|${x.date}`, x])).values()]
+    .sort((a, b) => a.date.localeCompare(b.date)).map((x) => `${OFFICE_KO[x.office]} ${x.date || '출원일 ?'}`);
+  return isFigure(f.title) ? ` · 같은 상품류 도형 상표를 다른 관청에도: ${seen.join('·')}(같은 도형인지 견본 확인)`
+    : ` · 같은 이름을 다른 관청에도: ${seen.join('·')}`;
+}
+
+function euSection(eu, { q, name, cls, all, from, limit, office = 'EM', nowMs = Date.now(), cross = null }) {
   if (!eu) return [];
   const T = OFFICE_TEXT[office] ?? OFFICE_TEXT.EM;
   const checks = eu.checks ?? [];
@@ -190,9 +238,11 @@ function euSection(eu, { q, name, cls, all, from, limit, office = 'EM', nowMs = 
   out.push(`[${all ? `저장된 ${T.short} 출원` : `새로 본 ${T.short} 출원`}] ${rows.length}건`);
   for (const f of rows.slice(0, limit)) {
     out.push(`- ${f.isNew ? `[${f.tier ?? 'C'}${f.titleNew ? ' · 처음 보는 이름' : ''}] ` : ''}${f.company} · 「${f.title}」 · 출원 ${f.applicationDate || '?'} · ${(f.classes ?? []).map(classLabel).join(', ') || '상품류 미기재'}`
-      + ` · 출원번호 ${f.applicationNumber}${(f.moreNumbers ?? []).length ? ` 외 ${f.moreNumbers.length}건(상품류마다 출원)` : ''}${f.route ? `(${f.route})` : ''} · 출원인 ${(f.applicants ?? []).join(' | ') || '?'} · 상태 ${f.status ?? '?'}${basisNote(f)}${irNote(f)}${goodsNote(f)}${f.via === 'signa' ? ' · Signa' : ''}`);
+      + ` · 출원번호 ${f.applicationNumber}${(f.moreNumbers ?? []).length ? ` 외 ${f.moreNumbers.length}건(상품류마다 출원)` : ''}${f.route ? `(${f.route})` : ''} · 출원인 ${(f.applicants ?? []).join(' | ') || '?'} · 상태 ${f.status ?? '?'}${basisNote(f)}${irNote(f)}${crossOfficeNote(f, office, cross)}${goodsNote(f)}${f.via === 'signa' ? ' · Signa' : ''}`);
   }
   if (!rows.length) out.push((eu.blocked && eu.provider !== 'signa') || bad.length || waitingEu.length ? '없음 — 다만 대기·실패한 회사는 미확인' : '없음');
+  // 12-13 화면: '[새로 본 유럽 출원] 6건' 아래 5줄만 나오고 남은 수가 없었다(미국도 같음) — 국내 칸처럼 남은 수를 밝힌다
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(company·name·class로 좁히기)`);
   out.push(`검증 상태: ${T.verify}(자동 수집${eu.provider === 'signa' ? ', Signa 2차 자료 — 불완전·부정확할 수 있음' : ''}). ${T.how}`);
   return out;
 }

@@ -262,6 +262,19 @@ class Proceedings(unittest.TestCase):
         self.assertTrue(any("no later than nine months from the date of initiation" in t for t in p2["52026XC05780"]["schedule"]))
         self.assertTrue(any("200 days" in t for t in p2["52026XC05780"]["schedule"]))
 
+    def test_beat_product_words_inside_common_words_do_not_count_12_12(self):
+        # 12-12 운영: 감열지 종료재심 개시 공고가 'applicable'의 cable로 출입 업종 품목이 됐다
+        get, _ = fake(BASE + HIST, bodies={"52026XC04912": BODY_PVC, "52026XC05780": BODY_HYB})
+        p = {x["celex"]: x for x in w.run(NOW, None, get=get, sleep=lambda s: None)["proceedings"]}
+        self.assertFalse(p["52025XC05537"]["beat"])
+        for t in ("measures applicable to imports of heavyweight thermal paper", "the entire product scope", "environmental review",
+                  "misleading declarations", "in the absence of cooperation", "using the template"):
+            self.assertIsNone(w.BEAT_PRODUCT.search(t), t)
+        self.assertIsNone(w.THIRD_PRODUCT.search("the entire product scope"))
+        for t in ("power cables", "new pneumatic tyres", "tires for cars", "iron or non-alloy steel", "lead-acid batteries", "ABS resin",
+                  "PET film", "heavy plate", "welded tubes", "wire rod"):
+            self.assertIsNotNone(w.BEAT_PRODUCT.search(t), t)
+
     def test_third_country_new_investigations_of_beat_overseas_products_12_08(self):
         ti = "Notice of initiation of an anti-subsidy proceeding concerning imports of new pneumatic tyres, of rubber, of a kind used for motor cars originating in the People’s Republic of China"
         tv = "Notice of initiation of an anti-dumping proceeding concerning imports of certain cold-rolled flat steel products originating in India, Japan, Taiwan, Türkiye and Vietnam"
@@ -528,6 +541,17 @@ class Proceedings(unittest.TestCase):
         # 운영 11-19: 절 제목 뒤 공백이 따옴표 안에 남았다(" If the Commission …")
         self.assertEqual(w.schedule_quote("8. SCHEDULE OF THE INVESTIGATION  If the Commission determines that measures are necessary, no later than nine months from the date of initiation. Other."),
                          ["If the Commission determines that measures are necessary, no later than nine months from the date of initiation."])
+
+    def test_schedule_quote_drops_next_section_number_12_12(self):
+        # 운영 12-12: 하이브리드 승용차 세이프가드 '… shall not exceed 200 days. 9.', 합금철 재심 '… European Union . 7.'
+        got = w.schedule_quote("SCHEDULE OF THE INVESTIGATION If measures are necessary, no later than nine months from the date of initiation. "
+                               "The duration of such measures shall not exceed 200 days. 9. Processing of personal data")
+        self.assertEqual(got, ["If measures are necessary, no later than nine months from the date of initiation.",
+                               "The duration of such measures shall not exceed 200 days."])
+        got = w.schedule_quote("SCHEDULE OF THE REVIEW The Commission will normally conclude the review investigation within 6 months of the date of "
+                               "publication of this Notice in the Official Journal of the European Union . 7. Submission of information")
+        self.assertEqual(got, ["The Commission will normally conclude the review investigation within 6 months of the date of publication of this Notice "
+                               "in the Official Journal of the European Union ."])
 
 
 if __name__ == "__main__":

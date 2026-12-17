@@ -11,11 +11,38 @@ NUM_RX = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(%|％|조\s*원|억\s*원|조(?!\s
 NUM_UNIT = {"％": "%", "조원": "억", "조": "억", "억원": "억", "만대": "만대", "만톤": "만톤"}
 
 
+# 12-13: 제목은 '1조5천억'·'2천500억'·'3천억'처럼 천·백을 한글로 쓴다 — 읽지 못해 '1조5천억'을 1조(1만억)로, '2천500억'을 500억으로 세고
+# 레이더 글의 1조5000억원과 '숫자 다름'으로 적었다. 천·백이 든 금액·물량은 한 값으로 먼저 읽는다
+KOR_AMOUNT = re.compile(r"(?:(\d[\d,]*)\s*조\s*)?(?:(\d+)\s*천\s*)?(?:(\d+)\s*백\s*)?(\d{1,3})?\s*"
+                        r"(억(?!\s*(?:달러|유로|위안|엔|파운드))\s*원?|만\s*(?:대|톤))(대)?")
+
+
+def _korean_amounts(text):
+    """천·백이 든 금액·물량 → [(값, 단위, 원문, '대' 여부)], 읽은 자리를 비운 글."""
+    out = []
+
+    def take(m):
+        jo, cheon, baek, rest, unit, band = m.groups()
+        if cheon is None and baek is None:
+            return m.group(0)
+        v = int(cheon or 0) * 1000 + int(baek or 0) * 100 + int(rest or 0)
+        u = re.sub(r"\s+", "", unit)
+        if u.startswith("억"):
+            v, u = v + int(jo.replace(",", "")) * 10000 if jo else v, "억"
+        elif jo:
+            return m.group(0)
+        if v:
+            out.append((v, u, m.group(0).strip(), bool(band)))
+        return " "
+    return out, KOR_AMOUNT.sub(take, text or "")
+
+
 def numbers_in(text):
     """[(값, 단위, 원문, '대' 여부)] — 조는 억으로 바꾼다('1조2000억'은 한 값). 0은 흔해서 뺀다(휴스틸 0%)."""
+    kor, text = _korean_amounts(text)
     both = re.compile(r"(\d[\d,]*)\s*조\s*(\d[\d,]*)\s*억(?!\s*(?:달러|유로|위안|엔|파운드))\s*원?")
-    out = [(int(m.group(1).replace(",", "")) * 10000 + int(m.group(2).replace(",", "")), "억", m.group(0).strip(), False)
-           for m in both.finditer(text or "")]
+    out = kor + [(int(m.group(1).replace(",", "")) * 10000 + int(m.group(2).replace(",", "")), "억", m.group(0).strip(), False)
+                 for m in both.finditer(text or "")]
     t = both.sub(" ", text or "")
     for m in NUM_RX.finditer(t):
         try:

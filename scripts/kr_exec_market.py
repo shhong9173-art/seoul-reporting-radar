@@ -149,6 +149,24 @@ def refresh_owner_flags(e):
     return out
 
 
+def drop_unchanged_ceo(events):
+    """저장된 대표이사 변경 줄 중 변경 전에도 대표였던 사람 줄을 뺀다(같은 공시에 새로 오른 사람 줄이 있을 때만). 새 공시는 12-01부터
+    읽을 때 걸렀지만 그 전에 저장된 줄은 남아 12-12에도 현대차(20261130800361) 세 줄·현대모비스(20261126800558) 두 줄로 떴다."""
+    groups = {}
+    for e in events:
+        if e.get("kind") == "대표이사 변경":
+            groups.setdefault(e.get("url"), []).append(e)
+    drop = set()
+    for rows in groups.values():
+        m = re.search(r"변경 전 「(.*?)」", str(rows[0].get("text") or ""))
+        before = kx.name_key(m.group(1)) if m else ""
+        stayed = [e for e in rows if before and kx.name_key((e.get("person") or {}).get("name")) and
+                  kx.name_key((e.get("person") or {}).get("name")) in before]
+        if stayed and len(stayed) < len(rows):
+            drop.update(id(e) for e in stayed)
+    return [e for e in events if id(e) not in drop]
+
+
 # ---------- career rules ----------
 
 def segments(text):
@@ -841,7 +859,7 @@ def run(key, *, now=None, previous=None, get=None, sleep=time.sleep, registry=No
     if fixed:
         checks.append({"source": "이사 후보 결격 칸 다시 판정", "status": "ok", "returned": fixed})
     keep = (now - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
-    events = [e for e in list(old.values()) + new if str(e.get("detectedAt", "")) >= keep]
+    events = [e for e in drop_unchanged_ceo(list(old.values())) + new if str(e.get("detectedAt", "")) >= keep]
     events.sort(key=lambda e: (e.get("detectedAt", ""), {"A": 0, "B": 1, "C": 2}.get(e.get("tier"), 3)), reverse=True)
     ok = sum(1 for c in checks if c["status"] == "ok")
     status = "complete" if ok == len(checks) else "failed" if not any(c["status"] in ("ok", "partial") for c in checks) else "partial"

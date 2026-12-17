@@ -83,6 +83,16 @@ class Parse(unittest.TestCase):
         self.assertEqual(d["cases"][1]["name"], "주식회사 케이티엠앤에스 부당희망퇴직거부 구제 재심신청")
         self.assertIsNone(w.parse_detail("<html>Error 죄송합니다. 해당 페이지를 찾을 수 없습니다.</html>"))   # POST 오류 쪽(11-03 탐침 131)
 
+    def test_enforcement_fine_meeting_says_a_relief_order_came_first_12_12(self):
+        # 12-12: 충북지노위 '이행강제금 부과회의(1차)'(LG화학 부당해고 구제신청)가 여느 심판회의처럼만 적혔다
+        n = {"commissionName": "충북지방노동위원회", "meeting": "이행강제금 부과회의(1차)", "day": "2026-12-17", "time": "17:00",
+             "caseNo": "2026부해332", "caseName": "주식회사 엘지화학 부당해고 구제신청"}
+        text = w.line(n)
+        self.assertIn("앞서 노동위 구제명령이 났고", text)
+        self.assertIn("근로기준법 제33조", text)
+        self.assertNotIn("사건명은 신청 주장", text)
+        self.assertIn("사건명은 신청 주장", w.line({**n, "meeting": "심판회의"}))
+
     def test_party_and_beat_rules(self):
         self.assertEqual(w.party_of("현대자동차 주식회사 부당해고 구제 재심신청"), "현대자동차 주식회사")
         self.assertEqual(w.norm_party("주식회사 페퍼저축은행 (PEPPER SAVINGS BANK)"), "페퍼저축은행")

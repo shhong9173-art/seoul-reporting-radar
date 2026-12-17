@@ -112,6 +112,17 @@ def day(value):
     return parsed.astimezone(KST).strftime("%Y-%m-%d") if parsed else None
 
 
+def receipt_day(receipt):
+    """DART 접수번호(14자리) 앞 8자리 = 접수일. 날짜가 아니면 None."""
+    m = re.fullmatch(r"(\d{4})(\d{2})(\d{2})\d{6}", str(receipt or ""))
+    if not m:
+        return None
+    try:
+        return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), tzinfo=KST).isoformat()
+    except ValueError:
+        return None
+
+
 def https_url(value):
     if isinstance(value, str) and re.match(r"https://[^\s/]+\.[^\s]+", value):
         return value
@@ -183,7 +194,8 @@ ROUTINE_RE = re.compile(r"기업설명회|IR\)?개최|주주명부폐쇄|주주�
                         # 공정거래법 대규모기업집단 정기 공시(계열사 간 거래·금융거래·자율준수 안내). 10-29~30 운영: 단서 78건 중
                         # 11건(현대차 5·GS칼텍스 3·한화솔루션 2·효성중공업 1)이 이것이라 자동차 칸 맨 앞을 채웠다.
                         # 출자·자금대여·담보제공은 새 법인·지원일 수 있어 그대로 둔다.
-                        r"특수관계인(?:으로부터|에대한|과의|에게)(?:채권|부동산|내부거래|수익증권|유가증권|상품)|"
+                        # 12-12 운영: 「특수관계인으로부터기타유가증권매수」(현대차·기아)는 '기타'가 끼어 안 걸려 자동차 칸 맨 앞을 채웠다
+                        r"특수관계인(?:으로부터|에대한|과의|에게)(?:채권|부동산|내부거래|수익증권|(?:기타)?유가증권|상품)|"
                         r"약관에의한금융거래|공정거래자율준수프로그램|"
                         r"동일인등출자계열회사와의")
 
@@ -268,8 +280,10 @@ def from_industry_hunt(data):
         match = re.search(r"rcpNo=(\d{14})", str(x.get("url") or ""))
         if match:
             receipt = match.group(1)
+        # 12-12 운영 radar_clues(최근 3일): 일진전기 사업보고서 수치 단서(DART_METRIC, 접수 2026-11-11)가 '게시일 미표기'로
+        # 처음 본 시각 기준 창에 들어와 '최근 3일' 단서처럼 떴다. DART 접수번호 앞 8자리가 접수일이라 그 날짜를 게시일로 쓴다.
         out.append(clue(kind=kind, source=source or "공식", title=f"{x.get('headline')} — {x.get('fact')}",
-                        url=x.get("url"), published=None, companies=companies, tier=TIER_LEAD,
+                        url=x.get("url"), published=receipt_day(receipt), companies=companies, tier=TIER_LEAD,
                         signal="industry_official_hunt", note=x.get("verification"),
                         receipt=receipt, key=f"{source}|{x.get('headline')}|{x.get('fact')}"))
     return out
@@ -287,6 +301,22 @@ def from_nhtsa(data):
                         tier=TIER_PUBLIC, signal=str(x.get("kind") or ""), key=x.get("id"),
                         note="미국 공개 자료(국내 동일 결함 증거 아님)"))
     return out
+
+
+def from_industry_hunt_ids(data):
+    """같은 제목·같은 수요기관의 서로 다른 나라장터 공고는 단서 id가 같았다 — 겹친 줄만 원문 주소로 갈라 준다.
+
+    12-12 운영 radar_clues: 화천군 「접경지역 복합공동체 마을 조성사업 한전선로 세대 인입공사」 두 공고(R26BK01890275·R26BK01897221)가
+    한 id(35308ae7267b8ddc)로 떴다 — 킬·보류 기록(candidate_feedback)이 두 공고에 함께 걸린다. 겹치지 않는 줄의 id는 그대로 둔다.
+    """
+    rows = from_industry_hunt(data)
+    count = {}
+    for r in rows:
+        count[r["id"]] = count.get(r["id"], 0) + 1
+    for r in rows:
+        if count[r["id"]] > 1 and r.get("url"):
+            r["id"] = clue_id(r["id"], r["url"])
+    return rows
 
 
 def from_crossborder(data):
@@ -449,6 +479,8 @@ def from_governance(data):
         change = x.get("ratioChange")
         # 첫 보고(10% 선을 넘어 처음 낸 임원·주요주주 보고)는 증감이 보유 전체라 '+10.00%p'가 아니다(governance_watch.insider_item firstReport)
         delta = f" {change:+.2f}%p" if isinstance(change, (int, float)) and not x.get("firstReport") else ""
+        if delta and change == 0:  # 12-12: 계약 변경 보고가 '+0.00%p'로 — 비율은 그대로
+            delta = " 비율 그대로"
         who = x.get("reporter") or ""
         role = f"({x['role']})" if x.get("role") else ""
         row = clue(kind=None, source="DART 지분공시", title=f"{x.get('company')} · {x.get('kind')} · {who}{role}{delta}",
@@ -486,7 +518,7 @@ ADAPTERS = (
     ("digests/dart_beat_monitor_latest.json", from_dart_beat),
     ("digests/latest.json", from_morning),
     ("digests/recent_contracts_latest.json", from_contracts),
-    ("digests/industry_official_hunt_latest.json", from_industry_hunt),
+    ("digests/industry_official_hunt_latest.json", from_industry_hunt_ids),
     ("digests/nhtsa_official_latest.json", from_nhtsa),
     ("digests/crossborder_source_gap_latest.json", from_crossborder),
     ("digests/patent_reporting_triage_latest.json", from_patents),
@@ -730,13 +762,17 @@ def from_tenday(data):
             pass
         item = str(x.get("item") or "")
         team = ("철강·비철" if "철강" in item else "자동차" if ("승용차" in item or "자동차" in item) else
-                "전력·에너지" if any(k in item for k in ("가스", "석유", "전기", "전력")) else
+                "전력·에너지" if any(k in item for k in ("가스", "석유", "원유", "석탄", "전기", "전력")) else
                 "화학·소재" if any(k in item for k in ("화학", "플라스틱", "합성수지")) else "그 외")
-        out.append(stat(kind="customs_tenday", label=f"{item} 수출 {x.get('month', '')[:4]}.{x.get('month', '')[4:]} {x.get('periodLabel')}일 (관세청 10일 잠정치)",
+        # 12-12 운영: 수입 잠정치(imp_item — 원유·가스·석탄·수입 승용차)까지 '수출'로 적혀 '원유 수출 33억 달러'처럼 읽혔다.
+        # 수입 줄은 '수입'으로, 같은 품목 이름(석유제품·승용차)이 수출과 겹치지 않게 id 열쇠도 나눈다(수출 줄 id는 그대로).
+        imported = x.get("series") == "imp_item"
+        flow = "수입" if imported else "수출"
+        out.append(stat(kind="customs_tenday", label=f"{item} {flow} {x.get('month', '')[:4]}.{x.get('month', '')[4:]} {x.get('periodLabel')}일 (관세청 10일 잠정치)",
                         team=team, period=f"{x.get('month')}-{x.get('cutoff')}", current=x.get("amountKUsd"),
                         prior=x.get("priorYearAmountKUsd"), unit="천달러", change=change,
                         source="관세청 수출입 10일 잠정치", urls=[x.get("sourceUrl")], generated=stamp(data),
-                        caveat="잠정치·품목군 합계(개별 기업 실적 아님)", tags=extra, key=item))
+                        caveat="잠정치·품목군 합계(개별 기업 실적 아님)", tags=extra, key=f"수입 {item}" if imported else item))
     return out
 
 
@@ -762,11 +798,15 @@ def from_customs_five(data):
                     any(k in name for k in ("철강", "비철", "구리", "아연", "알루미늄", "니켈")) else
                     "자동차" if code[:2] in {"87", "40"} else
                     "전력·에너지" if code[:2] in {"85", "84", "27"} else "화학·소재")
-            label = f"{row.get('market') or ''} {row.get('name')}(HS{code}) {row.get('flow')} {row.get('month')}"
+            # 12-12 radar_stats: '충남 전기기기(HS85) 수출 202610' — 다른 통계 줄(2026.11)과 달의 꼴을 맞추고,
+            # 비교 기준(수집기 compare: 전년 같은 달·같은 분류)을 주의에 적는다(id 열쇠는 그대로)
+            month = str(row.get("month") or "")
+            shown = f"{month[:4]}.{month[4:]}" if re.fullmatch(r"\d{6}", month) else month
+            label = f"{row.get('market') or ''} {row.get('name')}(HS{code}) {row.get('flow')} {shown}"
             out.append(stat(kind="customs_regional", label=label.strip(), team=team, period=row.get("month"),
                             current=row.get("current"), prior=row.get("previous"), unit=svc.get("unit") or "",
                             change=change, source=f"관세청 {svc.get('name')}", urls=[row.get("sourceUrl")],
-                            generated=stamp(data), caveat="지역·HS2 품목군(기업 귀속 미확인)",
+                            generated=stamp(data), caveat="지역·HS2 품목군(기업 귀속 미확인). 전년 같은 달 대비",
                             key=f"{svc.get('id')}|{row.get('market')}|{code}|{row.get('flow')}"))
     return out
 
@@ -826,10 +866,12 @@ def from_hs6_monthly(data):
             tags = [f"[관측 구간 최대: {months[0][:4]}.{months[0][4:]}~]"] if len(before) >= 12 and cur > max(before) else []
             if not tags and (change is None or abs(change) < 30):
                 continue
+            # 12-12 radar_stats: '미국향 수출' 줄 출처·주의에도 '국가 전체'(모든 상대국 합계라는 뜻)가 붙어 미국 한정인지 헷갈렸다.
+            scope = f"한국 전체의 {where.strip()}" if where else "국가 전체"
             out.append(stat(kind="customs_hs6_month", label=f"HS{x.get('hs6')} {x.get('label')} {where}{name} {last[:4]}.{last[4:]}",
                             team=x.get("team") or "그 외", period=last, current=f"{cur:.0f}", prior=f"{prior:.0f}" if prior else None,
-                            unit="달러", change=change, source="관세청 품목별 수출입실적(HS6·월, 국가 전체)", urls=[x.get("sourceUrl")],
-                            generated=stamp(data), caveat="국가 전체 HS6 품목군(기업 귀속 미확인). 전년 같은 달 대비", tags=tags,
+                            unit="달러", change=change, source=f"관세청 품목별 수출입실적(HS6·월, {scope})", urls=[x.get("sourceUrl")],
+                            generated=stamp(data), caveat=f"{scope} HS6 품목군(기업 귀속 미확인). 전년 같은 달 대비", tags=tags,
                             key=f"{x.get('hs6')}|{where.strip() or 'ALL'}|{flow}"))
     return out
 
@@ -889,6 +931,12 @@ def from_peer(data):
     return out
 
 
+def rank_stats(rows):
+    """세기순 — 세기는 변화율을 100에서 자르므로(2배 넘으면 모두 같은 몫), 같은 세기 안에서는 변화 폭이 큰 줄을 먼저.
+    12-12 운영: radar_stats에서 [8.3배] 배전·제어반 수출이 [2.1배]·[2.3배] 뒤, [4.1배] H형강이 [2.5배] 줄들 뒤에 섰다(수집 순서대로)."""
+    return sorted(rows, key=lambda r: (r["strength"], abs(r.get("changePercent") or 0)), reverse=True)
+
+
 def build_stats(root: Path, now: datetime):
     rows = []
     rows += from_tenday(load(root / "digests/customs_tenday_latest.json"))
@@ -901,7 +949,7 @@ def build_stats(root: Path, now: datetime):
                                 "dart_business_annual", "DART 사업보고서 사업의 내용", "findings")
     rows += from_peer(load(root / "digests/peer_financial_latest.json"))
     seen, unique = set(), []
-    for row in sorted(rows, key=lambda r: r["strength"], reverse=True):
+    for row in rank_stats(rows):
         if row["id"] in seen:
             continue
         seen.add(row["id"])
@@ -917,6 +965,14 @@ def strip_publisher(title):
     """구글 뉴스 제목 끝 매체 꼬리 떼기 — 역추적과 같은 규칙(exclusive_reverse_trace.strip_publisher)."""
     from scripts.exclusive_reverse_trace import strip_publisher as strip
     return strip(title)
+
+
+def outlet_name(name):
+    """구글 뉴스 RSS가 매체 이름 칸에 주소를 넣은 것('https://www.the-today.com/')은 도메인('the-today.com')으로 — 같은 매체가
+    이름 두 가지로 갈려 보이지 않게(12-12 dandok_monitor: 'https://www.the-today.com/'와 'the-today.com'이 섞여 나옴)."""
+    s = str(name or "").strip()
+    m = re.fullmatch(r"(?:https?://)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})/?", s, re.I)
+    return m.group(1).lower() if m else (s or None)
 
 
 def fold_same_outlet(rows):
@@ -967,7 +1023,7 @@ def build_dandok(root: Path, now: datetime, keep_days=120):
         seen.add(key)
         # '제네시스'·'현대차'가 둘 다 현대차로 바뀌면 '(현대차·현대차)'로 두 번 붙었다(11-22) — 한 번만
         companies = list(dict.fromkeys(c for c in (beat_name(c) for c in x.get("companies") or []) if c))
-        rows.append({"published": published, "source": x.get("sourceName"), "title": title[:200],
+        rows.append({"published": published, "source": outlet_name(x.get("sourceName")), "title": title[:200],
                      "url": x.get("url"), "companies": companies, "team": team_for(companies)})
     rows.sort(key=lambda r: r["published"], reverse=True)
     rows = fold_same_outlet(rows)
@@ -983,8 +1039,11 @@ def age_hours(value, now):
 
 
 HEALTH_FILES = (
-    ("레이더 단독 판정(scoop.json)", "scoop.json", 12),
-    ("공식 원자료 직접 수집(pre_scoop.json)", "pre_scoop.json", 12),
+    # 12-12(토) 15:38: 금요일 밤 GitHub 예약 판(03:02)이 12.6시간으로 '⚠ 레이더 단독 판정'이 떴다. 정시 요청(dispatch.mjs)은 평일
+    # 06:40·08:00·15:00·18:00뿐이고 주말엔 늦게 오는 GitHub 예약('7,37 * * * *', 12-06 토는 8~9시간 간격)만 남는다 — 주말 시간은 빼고 센다.
+    # 13시간: 평일 밤 18:00 칸 → 다음 날 06:40 칸이 12시간 40분이라 12시간이면 GitHub 예약이 밤에 안 돈 날 아침마다 거짓 ⚠.
+    ("레이더 단독 판정(scoop.json)", "scoop.json", 13, "weekday-slots"),
+    ("공식 원자료 직접 수집(pre_scoop.json)", "pre_scoop.json", 13, "weekday-slots"),
     ("자동차 뉴스 수집", "digests/auto_news_feed_health_latest.json", 12),
     ("DART 출입처 공시", "digests/dart_beat_run_health_latest.json", 30),
     ("공식 사건 분류", "digests/official_event_triage_latest.json", 30),
@@ -1014,6 +1073,37 @@ def weekend_hours(value, now):
     return round(max(total, 0.0), 1)
 
 
+# 12-12 radar_health: 원천 상태 줄에 'source_requests_completed'·'dart_official_source_execution_health' 같은 내부 상태 낱말이 그대로 나왔고,
+# 자동차 뉴스 수집의 'incomplete_queries_or_provider_errors'(일부 질의 실패)와 DART 출입처 공시의 실제 결과(executionResult —
+# status는 늘 같은 낱말)는 ⚠로 세지 않았다. 결과 낱말을 한국어로 풀고 실패·누락은 문제로 센다.
+HEALTH_RESULT_FIELD = {"digests/dart_beat_run_health_latest.json": "executionResult"}
+HEALTH_STATUS_KO = {
+    "source_requests_completed": "정상(질의 모두 응답)",
+    "incomplete_queries_or_provider_errors": "일부 질의 실패·누락",
+    "checked_but_insufficient_recent_news": "받았지만 최근 기사 적음",
+    "official_list_published": "정상(공시 목록 발행)",
+    "official_list_published_registry_refresh_incomplete": "공시 목록 발행 · 회사 코드 갱신은 못 함",
+    "official_list_published_event_queue_unsynchronized": "공시 목록 발행 · 공식 사건 분류에 아직 안 들어감",
+    "failed_or_skipped_last_execution_old_data_preserved": "마지막 실행 실패·건너뜀 — 예전 자료 그대로",
+    "official_date_triage": "정상",
+    "observed_domestic_press_index_not_complete_coverage": "정상(전수 색인 아님)",
+    "historical_industry_exclusive_rss_partial_index": "정상(RSS 일부 색인)",
+    "official_provisional_10day_context_not_exclusive": "정상(잠정치)",
+}
+HEALTH_STATUS_BAD = {"incomplete_queries_or_provider_errors", "failed_or_skipped_last_execution_old_data_preserved"}
+
+
+def read_health_status(root: Path, row):
+    """원천 상태 줄의 결과 낱말을 한국어로, 실패·누락 결과는 문제로(원래 낱말은 statusCode에 남긴다)."""
+    field = HEALTH_RESULT_FIELD.get(row.get("file"))
+    raw = str((load(root / row["file"]) or {}).get(field) or row["status"]) if field else row["status"]
+    if raw in HEALTH_STATUS_KO:
+        row["statusCode"], row["status"] = raw, HEALTH_STATUS_KO[raw]
+    if raw in HEALTH_STATUS_BAD:
+        row["problem"] = True
+    return row
+
+
 SIZE_WARN = 0.8
 
 
@@ -1041,21 +1131,53 @@ def publish_size_rows(root: Path):
     return rows
 
 
+PUBLISHER_REFUSAL_MIN = 3
+
+
+def publisher_refusal_rows(root: Path, now: datetime):
+    """해외 매체 RSS가 계속 거절할 때(12-13): offshoreWIND.biz·Offshore Energy가 11-25부터 21회 연속 HTTPError였는데
+    외신 수집은 매체를 쉬게 하고(publisherFeedBackoff) 넘어가서 이 도구는 '문제 0곳'이었다. 해상풍력 외신 0건은 미확인이다.
+    한두 번 실패(시간 초과 등)는 다음 실행에 다시 읽으므로 PUBLISHER_REFUSAL_MIN회부터 싣는다."""
+    rel = "digests/global_news_feed_health_latest.json"
+    doc = load(root / rel) or {}
+    backoff = doc.get("publisherFeedBackoff") if isinstance(doc, dict) else None
+    rows = []
+    for name, b in sorted((backoff or {}).items()):
+        if not isinstance(b, dict):
+            continue
+        try:
+            n = int(b.get("failures") or 0)
+        except (TypeError, ValueError):
+            continue
+        if n < PUBLISHER_REFUSAL_MIN:
+            continue
+        since, until = str(b.get("since") or ""), str(b.get("until") or "")
+        rows.append({"source": f"해외 매체 RSS {name}", "file": rel, "status": "refused_backoff",
+                     "generatedAt": None, "ageHours": None, "expectedMaxAgeHours": None, "problem": True,
+                     "note": f"{n}회 연속 실패({b.get('errorType') or '오류'})" + (f", {since[:16].replace('T', ' ')}부터" if since else "")
+                             + (f" · 다음 재시도 {until[:16].replace('T', ' ')}" if until else "")
+                             + " — 이 매체의 새 기사 0건은 미확인"})
+    return rows
+
+
 def build_health(root: Path, now: datetime):
     rows = []
     for label, rel, max_age, *flags in HEALTH_FILES:
         data = load(root / rel)
         generated = stamp(data)
         age = age_hours(generated, now)
-        off = weekend_hours(generated, now) if "weekdays" in flags and age is not None else 0.0
+        off = weekend_hours(generated, now) if {"weekdays", "weekday-slots"} & set(flags) and age is not None else 0.0
         status = str((data or {}).get("status") or ("missing" if data is None else "ok"))
         problem = data is None or age is None or age - off > max_age or status in ("degraded", "source_error", "not_connected")
         row = {"source": label, "file": rel, "status": status, "generatedAt": generated,
                "ageHours": age, "expectedMaxAgeHours": max_age, "problem": bool(problem)}
         if off:
-            row["note"] = f"평일(월~금)만 갱신 — 주말 {off}시간 빼면 {round(age - off, 1)}시간"
+            lead = "평일(월~금)만 갱신" if "weekdays" in flags else "정시 실행은 평일만(주말엔 늦게 오는 GitHub 예약뿐)"
+            row["note"] = f"{lead} — 주말 {off}시간 빼면 {round(age - off, 1)}시간"
         rows.append(row)
     rows.extend(publish_size_rows(root))
+    for row in rows:
+        read_health_status(root, row)
     g2b = load(root / "digests/g2b_source_status_latest.json") or {}
     rows.append({"source": "나라장터 입찰공고", "file": "digests/g2b_source_status_latest.json",
                  "status": g2b.get("status", "missing"), "generatedAt": g2b.get("generatedAt"),
@@ -1092,6 +1214,7 @@ def build_health(root: Path, now: datetime):
                          "generatedAt": obs.get("lastOk"), "ageHours": age_hours(obs.get("lastOk"), now),
                          "expectedMaxAgeHours": 12, "problem": True,
                          "note": f"연속 실패·부분 {obs.get('failStreak')}회, 마지막 실패 {obs.get('lastFail')}"})
+    rows.extend(publisher_refusal_rows(root, now))
     return {"schema": SCHEMA, "generatedAt": now.isoformat(timespec="seconds"),
             "rule": "수집 실패·미연결·부분 수집은 0건이 아니다. 이 목록의 문제 원천에서 나온 '없음'은 미확인으로 적는다.",
             "problemCount": sum(1 for r in rows if r["problem"]), "items": rows}

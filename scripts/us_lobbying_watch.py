@@ -243,7 +243,9 @@ def event_text(r):
     if r.get("issues"):
         bits.append("쟁점 " + "·".join(r["issues"][:6]))
     if r.get("descriptions"):
-        bits.append(f"구체 쟁점 «{r['descriptions'][0][:220]}»")
+        # 12-12: 220자에서 자른 쟁점이 «… Review of the United St»처럼 낱말 중간에서 끝나 원문이 거기까지인 것처럼 보였다 — 자르면 … 표시
+        d = str(r["descriptions"][0])
+        bits.append(f"구체 쟁점 «{d[:220].rstrip()}{' …' if len(d) > 220 else ''}»")
     if r.get("entities"):
         bits.append("접촉 기관 " + ", ".join(r["entities"][:4]))
     ni = r.get("newIssues")
@@ -307,6 +309,11 @@ def quarter_of(f):
     return f"Q{m.group(1)}" if m else None
 
 
+# 12-12: 한 로비 회사가 여러 회사를 한 고객 칸으로 맡은 신고 — 「YULCHON, LLC (FOR LG ENERGY SOLUTION, LTD. AND HANWHA
+# SOLUTIONS CORP.)」의 금액이 한화솔루션 합계에 통째로 들어갔다. 금액을 회사별로 나눌 수 없으니 합계에 넣되 그 몫을 따로 적는다.
+JOINT = re.compile(r"\((?:FOR|ON BEHALF OF)\b[^)]*\b(?:LTD|CORP|INC|CO|LLC|COMPANY|CORPORATION)\.?,?\s+(?:AND|&)\s+[^)]+\)", re.I)
+
+
 def totals_of(filings, year):
     """분기 보고 목록 → {회사: {total, quarters{Q1..}, clients, filings}} (중복·이중 계산 제거)."""
     latest = {}
@@ -329,7 +336,7 @@ def totals_of(filings, year):
     per = {}
     for (reg, cli, q), (f, beat, self_filed) in latest.items():
         amt = money(f.get("expenses")) if self_filed else money(f.get("income"))
-        slot = per.setdefault((beat, cli, q), {"self": None, "outside": 0, "n": 0, "under": 0})
+        slot = per.setdefault((beat, cli, q), {"self": None, "outside": 0, "n": 0, "under": 0, "joint": bool(JOINT.search(cli))})
         slot["n"] += 1
         if amt is None:
             slot["under"] += 1   # 5천 달러 미만(금액 칸 비움) — 0으로 더하고 따로 센다
@@ -346,6 +353,9 @@ def totals_of(filings, year):
         c["filings"] += v["n"]
         if v["under"]:
             c["under"][q] = c["under"].get(q, 0) + v["under"]
+        if v["joint"] and amt:
+            c.setdefault("joint", {})
+            c["joint"][q] = c["joint"].get(q, 0) + amt
         if cli.upper() not in c["clients"]:
             c["clients"].append(cli.upper())
     for c in out.values():

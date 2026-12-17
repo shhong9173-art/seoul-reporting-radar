@@ -124,6 +124,18 @@ class Capture(unittest.TestCase):
         self.assertEqual(r.nouns("[단독] 포스코, 철원 합작 - https://www.the-today."), {"포스코", "철원", "합작"})
         self.assertEqual(r.nouns("현대차 美 로비 - 토요경제"), {"현대차", "로비"})   # 매체 이름 꼬리는 그대로 지운다
 
+    def test_outlet_given_as_an_address_is_one_outlet_12_12(self):
+        # 12-12 scoop_reverse: 매체별에 'https://www.the-today.com/ 7'과 'the-today.com 5'가 따로 섰다(제목 끝 주소 꼬리는 #1720이 역추적에서 뗀다)
+        trace = {"generatedAt": "2026-12-12T12:29:00+09:00", "items": [
+            {"articleId": "t1", "title": "[단독] 기아, 에콰도르서 15개월 연속 판매 1위",
+             "published": "2026-12-10T10:14:00+09:00", "sourceName": "https://www.the-today.com/", "companies": ["기아"]},
+            {"articleId": "t2", "title": "[단독] 세아제강·현대제철, 美 강관 덤핑률 4.20% 제소 - the-today.com",
+             "published": "2026-12-09T07:38:00+09:00", "sourceName": "the-today.com", "companies": ["현대제철"]}]}
+        doc = r.run(trace, {}, {"items": []}, now=dt.datetime(2026, 12, 12, 12, 29, tzinfo=r.KST))
+        self.assertEqual({a["source"] for a in doc["articles"]}, {"the-today.com"})
+        self.assertEqual(doc["byOutlet"]["the-today.com"]["total"], 2)
+        self.assertEqual(r.outlet_name("뉴스저널리즘"), "뉴스저널리즘")
+
     def test_japan_council_item_counts_for_a_bpa_exclusive(self):
         # 11-22 운영: 토요경제 [단독](11-21 22:12)이 '같은 회사 항목만' — 레이더는 11-20 일본 특수관세부회 자료를 A로 잡고 11-21 18:43 알림까지 보냈다
         trace = {"generatedAt": "2026-11-22T07:20:00+09:00", "items": [
@@ -341,6 +353,33 @@ class Capture(unittest.TestCase):
         self.assertTrue(r.FOREIGN_SITE.search("현대차 인도 공장 증설"))
         self.assertFalse(r.FOREIGN_SITE.search("인도네시아"))
 
+    def test_foreign_site_with_place_word_or_city_12_12(self):
+        # 12-12 역추적(실제 제목): 나라와 시설 사이에 주 이름이 있거나 도시 이름만 있는 해외 시설 기사가 국내 건축허가·노조 성명과 묶였다
+        items = [r.mem("kr-building", "bld:1000000000000001046383", ["현대차"],
+                       "공장 건축허가 증축 자동차관련시설 충청북도 옥천군 옥천읍 구일리 837번지 증설 신축 plant factory", "2026-11-22T03:39:00+09:00"),
+                 r.mem("union-notices", "un:ce_B12:220939", ["현대차"],
+                       "노조 성명 「[취재요청] 현대차비정규직지회 직접고용·해고자복직 촉구 결의대회」 불법파견 공장 생산 파견", "2026-12-01T12:30:00+09:00")]
+        v = lambda title: r.match({"title": title, "companies": ["현대차"], "published": "2026-12-10T06:41:00+09:00"}, items)[0]  # noqa: E731
+        self.assertEqual(v("[단독]현대차, 인도 텔랑가나 연구센터 착공...1조2000억 투자"), "같은 회사 항목만")
+        self.assertEqual(v("[단독] 현대차 '메이드 인 인디아' 가속…첸나이 생산 앞두고 韓실무통 파견"), "같은 회사 항목만")
+        # 국내 공장 기사는 그대로 잇는다
+        self.assertEqual(v("[단독] 현대차, 옥천 자동차관련시설 증축 착공"), "먼저 잡은 후보")
+        self.assertTrue(r.FOREIGN_SITE.search("현대차 美 조지아 공장"))
+        # 사이 낱말이 조사로 끝나거나 수출·관세 같은 말이면 해외 시설로 보지 않는다(국내 공장 기사일 수 있다)
+        self.assertFalse(r.FOREIGN_SITE.search("美 관세에 공장 증설"))
+        self.assertFalse(r.FOREIGN_SITE.search("美 수출 공장 증설"))
+
+    def test_ev_word_alone_is_not_same_event_12_12(self):
+        # 12-12 역추적(실제 제목): '전기차'·'배터리'만 겹친 무상수리 공지가 BYD 배터리 분해 기사와 묶였다
+        items = [r.mem("kr-free-repair", "grts:4895", ["현대차"],
+                       ("국내 무상수리 무상점검 공지 [현대] 아이오닉6 등 4차종 - 무선충전 유닛(WPC) 관련 무상수리 아이오닉6 (CE PE), 스타리아 (US4 PE), "
+                        "스타리아 하이브리드 (US4 HEV PE), 스타리아 전기차 (US4 EV) 무선충전 유닛(WPC) 소프트웨어 로직 설정 미흡으로 인해 12V 배터리 방전 가능성"),
+                       "2026-12-01T14:30:00+09:00")]
+        v = lambda title: r.match({"title": title, "companies": ["현대차"], "published": "2026-12-10T12:33:00+09:00"}, items)[0]  # noqa: E731
+        self.assertEqual(v("[단독] 현대차, BYD 배터리까지 뜯어본다…정의선의 中 전기차 승부수"), "같은 회사 항목만")
+        # 같은 사건 낱말(무선충전·아이오닉6)이 겹치면 그대로 잇는다
+        self.assertEqual(v("[단독] 현대차 아이오닉6 전기차 무선충전 무상수리"), "먼저 잡은 후보")
+
     def test_same_article_other_headline_counts_once_12_01(self):
         trace = {"items": [
             {"articleId": "n1", "title": "[단독] 정유사 44조원 담합 심의, 내년으로 미뤄져…SK·HD현대오일뱅크 기한 연장 요청", "published": "2026-10-28T09:34:00+09:00",
@@ -438,6 +477,11 @@ class Capture(unittest.TestCase):
         self.assertEqual(r.same_numbers("고려아연, 美 통합제련소 전력 사용 승인…10조원 프로젝트 순항", item), (["10조원"], ["10조원"], True))
         self.assertEqual(r.same_numbers("1조원 투자", "투자 1조2000억원"), (["1조원"], [], True))          # 20% 차이는 다름
         self.assertEqual(r.same_numbers("4882억 공급계약 해지", "계약 4,950억원"), (["4882억"], [], True))   # 둥글지 않은 숫자는 1%
+        # 12-13: 제목의 한글 천·백 — '1조5천억'을 1조로, '2천500억'을 500억으로 읽어 같은 금액을 '다름'으로 적던 것
+        self.assertEqual(r.same_numbers("포스코 1조5천억 투자", "투자금액 1조5000억원"), (["1조5천억"], ["1조5천억"], True))
+        self.assertEqual(r.same_numbers("LG화학 2천500억 매각", "매각 금액 2,500억원"), (["2천500억"], ["2천500억"], True))
+        self.assertEqual([x[:2] for x in r.numbers_in("3천억대 증설·4백억·1천2백억원·연 1천만 톤·2천억달러")], [(3000, "억"), (400, "억"), (1200, "억"), (1000, "만톤")])
+        self.assertEqual(r.same_numbers("3천억 투자", "투자 1조5000억원"), (["3천억"], [], True))
         self.assertEqual([x[2] for x in r.numbers_in("74억달러(약 9조8479억원) · 3억 유로")], ["9조8479억원"])  # 달러·유로 금액은 원화로 안 셈
         self.assertEqual(r.doc_key("https://www.federalregister.gov/documents/2026/11/05/2026-22630/circular"), "fr:2026-22630")
         self.assertEqual(r.doc_key("https://www.federalregister.gov/d/2026-22630"), "fr:2026-22630")
@@ -661,6 +705,28 @@ class Governance(unittest.TestCase):
                    "65세 정년연장 입법 촉구 기자회견」", "2026-11-16T12:30:00+09:00")
         self.assertEqual(r.match({"title": "[단독]현대차 ‘65세 정년’ 청구서 … 퇴직 앞둔 4073명에 8810년치 급여 1.15조", "companies": ["현대차"],
                                   "published": "2026-12-03T10:33:00+09:00"}, [pc])[0], "먼저 잡은 후보")
+
+    def test_report_note_needs_a_specific_word_12_12(self):
+        # 12-12 운영: 여러 건이 든 정기보고서 숨은 대목이 흔한 낱말만으로 '먼저 잡은 후보'가 됐다
+        held = r.mem("kr-report-notes", "rptnote:00631518:202611014:held", ["SK이노베이션"],
+                     "매각예정·중단영업 SK이노베이션 2026년 3분기(9-30 기준) 보고서에 새로 적힌 매각예정·중단영업 8줄 — 연결실체는 2026년 8월 19일자로 "
+                     "공동기업투자주식 Shandong SK Hightech Oil Co., Ltd.의 지분매각계약을 체결함에 따라 관련 자산을 매각예정자산으로 분류하였습니다. "
+                     "합작운영 종료계약을 체결하였습니다. 거래", "2026-11-16T18:11:00+09:00")
+        vitol = {"title": "[단독] 글로벌 트레이딩社 비톨, SK인천석화 지분 절반 인수…SK이노와 공동 경영 [시그널]", "companies": ["SK이노베이션"],
+                 "published": "2026-12-09T14:15:00+09:00"}
+        self.assertEqual(r.match(vitol, [held])[0], "같은 회사 항목만")
+        suit = r.mem("kr-report-notes", "rptnote:00356361:202611014:suit", ["LG화학"],
+                     "소송 LG화학 2026년 3분기(9-30 기준) 보고서에 새로 적힌 소송 3줄 — ② 상기 소송 이외 계류중인 소송사건은 회사와 일부 종속기업이 "
+                     "제소한 건이 14건, 피소 사건이 23건(관련금액 USD 234백만)입니다", "2026-11-16T18:11:00+09:00")
+        pl = {"title": "[단독] LG화학·LG에너지솔루션, 美 제조물책임 소송 피소", "companies": ["LG화학", "LG에너지솔루션"],
+              "published": "2026-12-09T19:30:00+09:00"}
+        self.assertEqual(r.match(pl, [suit])[0], "같은 회사 항목만")
+        # 사업 이름처럼 세 글자 넘는 낱말이 겹치면 그대로 잇는다(한화솔루션 시마론 공장 매각)
+        tank = r.mem("kr-report-notes", "rptnote:00162461:202611014:held", ["한화솔루션"],
+                     "매각예정·중단영업 한화솔루션 2026년 3분기 보고서 — 고압탱크 사업부 라인 가동 중단 및 사업장 매각 결정, 미국 시마론 오펠라이카 공장의 운영 중단",
+                     "2026-11-15T18:08:00+09:00")
+        self.assertEqual(r.match({"title": "[단독] 美시마론 팔고 공장도 매물로… 한화솔루션, 수소탱크 사업 손뗀다", "companies": ["한화솔루션"],
+                                  "published": "2026-12-02T06:00:00+09:00"}, [tank])[0], "먼저 잡은 후보")
 
     def test_us_state_item_matches_country_only_title_with_two_event_words_12_06(self):
         # 12-03 thetracker 「[단독]현대제철·포스코 美 제철소, 부두 건설 탄력...항만청 5300억 채권 발행 승인」 ↔ 11-24 항만청 공청회 공고(제목에 '루이지애나' 없음)

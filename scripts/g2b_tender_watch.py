@@ -97,7 +97,11 @@ def parse_result(payload):
 def _term(t):
  if re.fullmatch(r"[A-Za-z]+",t):return re.compile(rf"(?<![A-Za-z]){t}(?![A-Za-z])")
  # 11-27: '2026년 황전선변 소규모 산사태 복구사업'(순천 황전면 선변)의 '전선'이 전력망으로 잡혔다 — 지명 앞 글자 '황'도 막는다
- if t=="전선":return re.compile(r"(?<![경수배충황])전선(?!관)")
+ # 12-12 운영: 화천군 '마을 조성사업 한전선로 세대 인입공사'의 '한전+선로'도 전력망으로 잡혔다 — '한' 앞은 막되 회사명 '대한전선'은 둔다
+ if t=="전선":return re.compile(r"(?<![경수배충황])(?<!(?<!대)한)전선(?!관)")
+ # 12-12 운영: 한전KDN '원전사업처 휴게공간 바닥 타일…'·'원전사업처 북카페 환경개선공사'가 부서 이름 속 '원전'만으로 조달 칸 취재 단서에 올라갔다 —
+ # 부서·조직 이름(원전사업처·원전사업본부·원전사업단·원전사업실)은 원전 사업 공고가 아니다. 다른 낱말(변압기 등)이 함께 맞으면 그대로
+ if t=="원전":return re.compile(r"원전(?!사업(?:처|본부|단|실))")
  return re.compile(re.escape(t))
 TECH_RX={name:[_term(t) for t in terms] for name,terms in TECH.items()}
 def tags(title):
@@ -256,8 +260,8 @@ def failure_note(source):
  """Say what the failure actually was; a key-permission note only when the provider said so."""
  texts=[str(c.get("providerMessage") or "") for c in source.get("providerChecks") or []]+[str(source.get("providerMessage") or "")]
  if any(re.search(r"(^|\D)30(\D|$)|등록되지 않은|SERVICE_KEY|SERVICE ACCESS DENIED",t) for t in texts):
-  return "Provider refused the key for this dataset (permission not active or key not registered). No 0-count claim."
- return "Provider call failed (see providerChecks errorType/errorMessage); not a key-permission signal by itself. No 0-count claim."
+  return "조달청이 이 데이터셋 키를 거절함(활용 승인 전이거나 등록 안 된 키) — 0건이 아니라 미확인."
+ return "조달청 조회 실패(providerChecks의 errorType·errorMessage 참고) — 이것만으로 키 권한 문제는 아님. 0건이 아니라 미확인."
 def main():
  p=argparse.ArgumentParser()
  p.add_argument("--out",default="digests/g2b_tender_latest.json")
@@ -275,9 +279,9 @@ def main():
          "source":"PPS KONEPS dataset 15129394",
          "keySource":key_source,
          "keyForm":key_form if key else None,
-         "note":("No G2B_API_KEY or shared data.go.kr key in this run. No 0-count claim."
+         "note":("이번 실행에 G2B_API_KEY·공공데이터포털 공용 키가 없음 — 0건이 아니라 미확인."
                  if not key else
-                 "Key present; a provider error means the dataset permission is not active for this key yet. No 0-count claim.")}
+                 "키는 있음 — 조달청 오류면 이 키의 데이터셋 활용 승인이 아직 안 된 것. 0건이 아니라 미확인.")}
  if key:
   try:
    report=build(key,previous=prev)
@@ -285,7 +289,8 @@ def main():
    temp.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
    temp.replace(out)
    source["status"]="checked";source["checkedKinds"]=len(report["checks"])
-   source["note"]="Provider answered for every work type in the window; notices are not awards or contracts."
+   # 12-12: radar_health 나라장터 입찰공고 줄에 영어 메모가 그대로 나왔다 — 기자가 읽는 메모는 한국어로
+   source["note"]="조회 기간의 모든 업무 구분(물품·공사·용역 등)에 조달청이 답함 — 입찰공고는 낙찰·계약이 아님."
   except (ValueError,OSError,TimeoutError,TypeError) as e:
    source["status"]="source_error";source["errorType"]=type(e).__name__
    if isinstance(e,ProviderCallsFailed):source["providerChecks"]=e.checks

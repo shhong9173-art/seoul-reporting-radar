@@ -102,6 +102,18 @@ def unspace_cell(value):
     return v.replace(" ","") if re.fullmatch(r"(?:[가-힣] )+[가-힣]",v) else v
 
 
+# 12-12 운영: 「동국제강 생산중단」 단서에 공급계약용 메모('계약금액·거래 상대방·기간은 별도 원문 확인')가 붙었다 —
+# recent_contracts는 공급계약만이 아니라 신규시설투자·생산중단·재개 공시도 모은다(dart_lineage.ALLOWED_TERMS). 공시 종류에 맞는 확인 항목을 적는다.
+def unverified_terms(category,report=""):
+    kind=f"{category or ''} {report or ''}"
+    if "생산중단" in kind or "생산재개" in kind:
+        word="재개" if "생산재개" in kind else "중단"
+        return f"생산{word} 분야·사유·기간·매출 비중은 별도 원문 확인"
+    if "시설투자" in kind:
+        return "투자금액·투자기간·투자 목적은 별도 원문 확인"
+    return "계약금액·거래 상대방·기간은 별도 원문 확인"
+
+
 def event(kind,identifier,when,headline,company,fact,url,verification):
     if not isinstance(headline,str) or not headline.strip():
         return None
@@ -177,7 +189,7 @@ def build(sources,*,now=None,previous=None):
         correction=item.get("isCorrection") is True
         headline=company+" · "+str(item.get("category") or "공시")+" · "+str(item.get("report") or "원문")[:90].strip()
         fact=("기존 공시의 정정 접수번호 확인(정정 전후 동일 사건·계약 조건 검토 필요)" if correction
-              else "DART 공식 접수번호와 공시 제목 확인 · 계약금액·거래 상대방·기간은 별도 원문 확인")
+              else "DART 공식 접수번호와 공시 제목 확인 · "+unverified_terms(item.get("category"),item.get("report")))
         lead=event("DART_FILING",receipt,dt,headline,company,fact,url,
                    "공시 원문 필드, 원·정정 공시, 기보도 및 해당 회사 영향·상대방 확인")
         if lead:

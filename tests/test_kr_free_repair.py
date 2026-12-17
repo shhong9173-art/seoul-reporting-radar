@@ -189,6 +189,30 @@ class Collect(unittest.TestCase):
         third, _ = f.collect(sec, NOW + dt.timedelta(hours=8), Site([TASMAN, OLD_HYUNDAI] + OLD, DETAILS), sleep=nosleep)
         self.assertEqual(next(i for i in third["items"] if i["no"] == "4875")["action"], "ECU 데이터 리프로그래밍")   # 두 번 바꾸지 않음
 
+    def test_same_notice_posted_again_is_not_announced_twice_12_12(self):
+        # 12-12 운영: 4886·4888 싼타페 웨더 스트립(제목·대수·생산기간 같음)이 둘 다 B로 떴다 — 나중 글은 재게시로 C
+        title = "[현대] 싼타페 등 2차종 - 도어 사이드 웨더 스트립 관련 무상수리"
+        first_post, again_post = ("4886", title, "2026-11-20"), ("4888", title.replace("등 2차종", "등  2차종"), "2026-11-23")
+        other = ("4887", "[현대] 싼타페 - 테일게이트 관련 무상수리", "2026-11-23")
+        wd = detail_page("현대자동차(주)", "싼타페 (MX5)", "2,370 대", "도어 웨더스트립과 차체간 점착 소음 발생 가능성", produced="2026-01-21 ~ 2026-09-04")
+        details = {"4886": wd, "4888": wd.replace("발생 가능성", "발생할 수 있는 가능성"),
+                   "4887": detail_page("현대자동차(주)", "싼타페 (MX5)", "2,370 대", "테일게이트 소음", produced="2026-01-21 ~ 2026-09-04")}
+        now = dt.datetime(2026, 11, 20, 16, 30, tzinfo=KST)
+        sec, _ = f.collect(None, now, Site([first_post] + OLD, details), sleep=nosleep)
+        sec, _ = f.collect(sec, now + dt.timedelta(days=3), Site([again_post, other, first_post] + OLD, details), sleep=nosleep)
+        by = {x["no"]: x for x in sec["items"]}
+        self.assertEqual(by["4886"]["tier"], "B")
+        self.assertNotIn("repostOf", by["4886"])
+        self.assertEqual((by["4888"]["tier"], by["4888"]["repostOf"]), ("C", "4886"))
+        self.assertIn("재게시", by["4888"]["why"])
+        self.assertIn("4886", by["4888"]["why"])
+        self.assertEqual(by["4887"]["tier"], "B")       # 제목이 다른 같은 차종 공지는 따로 센다
+        self.assertNotIn("repostOf", by["4887"])
+        # 다음 실행에도 같다(두 번 붙이지 않음)
+        again, _ = f.collect(sec, now + dt.timedelta(days=3, hours=3), Site([again_post, other, first_post] + OLD, details), sleep=nosleep)
+        self.assertEqual({x["no"]: x.get("repostOf") for x in again["items"] if x["no"] in ("4886", "4887", "4888")},
+                         {"4886": None, "4887": None, "4888": "4886"})
+
     def test_failures_keep_previous_and_are_not_zero(self):
         first, _ = f.collect(None, NOW, Site([TASMAN] + OLD, DETAILS), sleep=nosleep)
         sec, check = f.collect(first, NOW + dt.timedelta(hours=5), Site([K8, TASMAN] + OLD, fail_list=500), sleep=nosleep)

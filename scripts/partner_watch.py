@@ -124,7 +124,8 @@ def glossary(sn, phrases):
 #     'POSCO-KB Shipbuilding Fund Fee and commission income'(관계사 거래 표)
 #  ② 고객사 이름 나열 — Adient 10-K 'longstanding relationships with … BMW, Mercedes-Benz Group, Ford …, Hyundai Motor Company, … Kia Corporation'
 FIN_GROUP = re.compile(r"KB Financial Group|Woori Financial Group|Shinhan Financial Group|Hana Financial Group", re.I)
-LIST_CUE = re.compile(r"\b(?:including|such as|customers?\b|OEMs?\b|partners?\b|relationships with|include[sd]?(?=\s*:))", re.I)
+# 12-12: 지역 은행 8-K의 지역 소개 'Key Employers : Maxwell Gunter Air Force Base, …, Hyundai Motor Manufacturing, …'(ServisFirst)가 B로 떴다
+LIST_CUE = re.compile(r"\b(?:including|such as|customers?\b|OEMs?\b|partners?\b|employers?\b|relationships with|include[sd]?(?=\s*:))", re.I)
 BULLET = re.compile(r"[●•▪◦■]")
 
 
@@ -139,6 +140,23 @@ def name_list(sent):
     11-22: Forge Nano S-1 'partners … include: ● Volkswagen ● Hanwha Aerospace ● General Motors ● LG Chem ● Air Liquide ●
     Mitsui Kinzoku'가 뒤따른 'commercial agreements' 낱말 때문에 A로 떴다(같은 회사 10-27 8-K 투자 계약은 이미 잡힘)."""
     return sent.count(",") + len(BULLET.findall(sent)) >= 5 and bool(LIST_CUE.search(sent))
+
+
+# 업계 일반 서술 속 이름(12-12 partner_filings 실제 화면: GrowHub F-1 '…continued growth in EV sales by Hyundai Motor, Kia and other
+# manufacturers'가 같은 문장의 'investment in EV production capacity' 때문에 A로 떴다) — 출입처 이름 바로 뒤에 'and other
+# manufacturers'처럼 '그 밖의 업체들'이 붙으면 시장 설명이다. 두 회사 사이 계약 낱말(agreement·contract 등)이 같은 문장에 있으면 접지 않는다.
+OTHERS_TAIL = re.compile(r"(?:\s*,?\s*(?:and\s+)?[A-Z][\w&.-]*(?:\s+[A-Z][\w&.-]*){0,3}){0,3}"   # 'Group'·', Kia' 같은 이어진 이름
+                         r"(?:,\s*|\s+)(?:and|or)\s+other\s+(?:[a-z-]+\s+){0,2}"
+                         r"(?:manufacturers|automakers|carmakers|OEMs|producers|steelmakers|companies|suppliers|players|brands)\b")
+STRONG_DEAL = re.compile(r"\b(?:agreements?|contracts?|purchase orders?|orders?|offtake|off-take|joint ventures?|memorandum|MOU|licen[cs]e|"
+                         r"acquisition|acquired?|merger)\b", re.I)
+
+
+def industry_mention(sent, phrases):
+    """출입처 이름(쉼표로 이어진 다른 이름 몇 개 포함) 바로 다음에 'and other manufacturers' 꼴이 붙고, 계약 낱말이 없는 문장."""
+    if STRONG_DEAL.search(sent):
+        return False
+    return any(OTHERS_TAIL.match(sent, m.end()) for ph in phrases for m in re.finditer(re.escape(ph), sent, re.I))
 
 
 def classify(it):
@@ -164,6 +182,9 @@ def classify(it):
             return
         if all(name_list(x) for x in sents):
             it["routine"] = "여러 회사 이름 나열(고객사·거래처 목록) 속 하나 — 출입처와의 새 거래 문구 아님"
+            return
+        if all(industry_mention(x, it.get("phrases") or []) for x in sents):
+            it["routine"] = "업계 일반 서술('출입처 등 그 밖의 업체들') 속 이름 — 출입처와의 거래 문구 아님"
             return
     if len(GUARANTEE_ROW.findall(sn)) >= 3:
         it["routine"] = "보증 표(보증 종류·금액·수혜자 칸) 속 수혜자 이름 — 고객 계약에 딸린 이행·하자 보증 줄, 새 거래 문구 아님"
@@ -321,7 +342,8 @@ def hkex_rows(body):
     for x in rows if isinstance(rows, list) else []:
         m = re.match(r"(\d{2})/(\d{2})/(\d{4})(?:\s+(\d{2}:\d{2}))?", str(x.get("DATE_TIME") or ""))
         out.append({"date": f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else "", "time": (m.group(4) if m else None),
-                    "title": re.sub(r"\s+", " ", str(x.get("TITLE") or "")).strip(), "category": re.sub(r"<[^>]+>", " ", str(x.get("LONG_TEXT") or "")).strip()[:200],
+                    # 12-12: 제목이 HTML 문자 참조 그대로 왔다('BHAF &#x2f; PROPOSED …', 'SHAREHOLDERS&#x27; MEETINGS') — 풀어서 저장
+                    "title": re.sub(r"\s+", " ", html.unescape(str(x.get("TITLE") or ""))).strip(), "category": re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(x.get("LONG_TEXT") or "")))).strip()[:200],
                     "url": HKEX_SITE + x["FILE_LINK"] if str(x.get("FILE_LINK") or "").startswith("/") else x.get("FILE_LINK"),
                     "newsId": str(x.get("NEWS_ID") or "")})
     return out
@@ -353,6 +375,12 @@ def edgar_search(phrase, start, end, *, get=None):
     return get_json("https://efts.sec.gov/LATEST/search-index",
                     params={"q": f'"{phrase}"', "dateRange": "custom", "startdt": start, "enddt": end, "forms": FORMS},
                     headers={"User-Agent": SEC_UA, "Accept": "application/json"}, get=get)
+
+
+def edgar_title(h):
+    """서식과 문서 설명. 본문 문서는 설명이 서식 이름 그대로라 '10-Q 10-Q'로 두 번 나오던 것(12-13)을 한 번만."""
+    form, desc = str(h.get("form") or "").strip(), str(h.get("description") or "").strip()
+    return form if not desc or desc.upper() == form.upper() else f"{form} {desc}".strip()
 
 
 def edgar_hits(body, phrase):
@@ -436,6 +464,10 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, snippet_budget=2
                           "relation": p["relation"], "relationEvidence": p["evidence"], "date": a["date"], "time": a["time"],
                           "title": a["title"], "category": a["category"], "url": a["url"], "flags": flags,
                           **({"routine": routine} if routine else {}), "firstSeen": old.get("firstSeen") or stamp}
+    # 조회 창(30일)을 벗어나 다시 읽지 않는 저장분 HKEX 제목도 문자 참조를 푼다
+    for it in items.values():
+        if it.get("source") == "HKEX" and "&" in str(it.get("title") or ""):
+            it["title"] = html.unescape(it["title"])
     beat_names = [ph for _, ph in cfg.get("edgarPhrases", [])]
     # 저장분 중 출입처 자신의 공시(이 규칙 전에 다른 출입처 이름으로 잡힌 것)는 화면에서 뺀다
     for it in items.values():
@@ -466,7 +498,7 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, snippet_budget=2
             base = (bool(old.get("baseline")) if h["id"] in prev else
                     bool(known) and all(p not in known for p in phrases) and (h.get("date") or "") < new_from)
             items[h["id"]] = {**old, **h, "source": "EDGAR", "beat": beats, "phrases": phrases,
-                              "title": f"{h['form']} {h['description']}".strip(), "firstSeen": old.get("firstSeen") or stamp,
+                              "title": edgar_title(h), "firstSeen": old.get("firstSeen") or stamp,
                               **({"baseline": True} if base else {})}
         checks.append({"source": "EDGAR", "target": phrase, "status": "ok", "returned": len(hits), "kept": kept})
     # Context sentences for new EDGAR documents (budgeted). 발췌를 받은 문서도 약칭 정의를 아직 안 본 것은 한 번 다시 연다(실행당 8건).

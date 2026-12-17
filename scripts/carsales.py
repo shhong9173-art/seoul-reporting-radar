@@ -299,6 +299,25 @@ def scope_totals(rows):
     return tot
 
 
+def drivers(total, rows, ym, drop):
+    """공장 합계가 줄어든 달, 감소분의 30% 넘게 차지한 모델(최대 2개). 같은 공장의 모델 끊김·급감 줄과 공장 급감 줄을 잇는다
+    (12-13 화면: 인도네시아 공장 합계 급감 B가 스타게이저 현지 판매 끊김 A·수출 급감 B와 따로 떠서 같은 일인지 알 수 없었다)."""
+    if drop <= 0:
+        return ""
+    head = total["scope"]
+    out = []
+    for s in rows:
+        if s is total or s.get("total") or not (s["scope"] == head or s["scope"].startswith(head + " ")):  # '인도 공장'은 '인도네시아 공장'을 품지 않는다
+            continue
+        b = _base(s["months"], ym)[1]
+        v = s["months"].get(ym) or 0
+        if b is not None and b - v >= drop * 0.3:
+            part = s["scope"][len(total["scope"]):].strip()
+            out.append((b - v, f"{s['label']}" + (f"({part})" if part else "") + f" {fmt(b)}→{fmt(v)}대"))
+    out.sort(key=lambda x: -x[0])
+    return f" · 줄어든 {fmt(drop)}대의 대부분: {' · '.join(t for _, t in out[:2])}" if out else ""
+
+
 def signals(series, maker, kind, ym):
     """그 달 신호. 같은 회사·구분 안에서만 비교한다.
     구분 전체가 함께 줄어든 달(파업·휴가·선적 일정)은 모델마다 띄우지 않고 '구분 전체 급감' 한 줄로 묶는다 — 구분 전체보다 확실히 더 줄어든 모델만 따로."""
@@ -349,6 +368,8 @@ def signals(series, maker, kind, ym):
                 deep = base >= PLANT_DEEP_BASE and v <= base * PLANT_DEEP and (yoy is None or v <= yoy * PLANT_DEEP)
                 sig = ("공장 급감", "A" if deep else "B", f"{name} — 직전 3개월 평균 {fmt(base)}대의 {_ratio(v, base)}{ytxt}"
                        + (f"({_ratio(v, yoy)})" if yoy else "") + (". 공장 합계가 평소의 40% 아래" if deep else ""))
+            if sig and sig[0] == "공장 급감":  # 멈춤은 모델 모두가 함께 멈춘 것 — 덧붙일 게 없다
+                sig = (sig[0], sig[1], sig[2] + drivers(s, rows, ym, base - v))
         elif low_before and v < (base or 0):
             pass
         elif base is not None and base >= STOP_BASE and v <= base * STOP_RATIO and prev[0] >= base * 0.2:
@@ -495,6 +516,9 @@ def collect(prev, now, http, *, baseline):
                                "company": x["maker"], "detectedAt": stamp, "text": f"{x['text']} (IR 엑셀)", "url": PAGES[maker],
                                "keyword": ("공장" if x["label"] == "공장 합계" else ("수출" if "수출" in x["scope"] else "판매") if x["label"] == "전체"
                                            else keyword(x["label"]))})
+    # 12-12: signals()는 회사·구분마다 A 먼저 정렬한다 — 이어 붙인 전체도 등급순으로(현대차 모델 B·C 뒤에 해외 공장 A가 오던 것)
+    order = {"A": 0, "B": 1, "C": 2}
+    sigs.sort(key=lambda x: order.get(x["tier"], 3))
     status = "ok" if not fails and not errors else ("failed" if not ok else "partial")
     check = {"source": "완성차 판매(현대차·기아 IR)", "status": status, "ok": ok, "failed": fails,
              "latest": " · ".join(f"{MAKERS[k.split(':')[0]]} {'모델' if k.endswith('model') else '공장'} {v}" for k, v in sorted(latest.items())),

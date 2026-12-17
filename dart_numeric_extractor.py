@@ -232,7 +232,7 @@ def fetch_dart_viewer_text(receipt_no: str, diagnostics: dict | None = None) -> 
         for marker in ("viewdoc", "viewer.do", "iframe", "dcmno", "document_no"):
             at = lowered.find(marker)
             if at >= 0:
-                excerpt = re.sub(r"\\s+", " ", main_html[max(0, at - 220):min(len(main_html), at + 420)]).strip()
+                excerpt = re.sub(r"\s+", " ", main_html[max(0, at - 220):min(len(main_html), at + 420)]).strip()
                 excerpts.append({"marker": marker, "excerpt": excerpt[:520]})
         diag["mainPageExcerpts"] = excerpts[:5]
         # Capture the actual script initialization around this filing number
@@ -240,7 +240,7 @@ def fetch_dart_viewer_text(receipt_no: str, diagnostics: dict | None = None) -> 
         receipt_positions = [m.start() for m in re.finditer(re.escape(receipt_no), main_html)]
         diag["receiptOccurrences"] = len(receipt_positions)
         diag["receiptExcerpts"] = [
-            re.sub(r"\\s+", " ", main_html[max(0, pos - 160):pos + 270])[:430]
+            re.sub(r"\s+", " ", main_html[max(0, pos - 160):pos + 270])[:430]
             for pos in receipt_positions[:5]
         ]
         diag["tocAssignmentCount"] = len(re.findall(r"\[\s*['\"](?:rcpNo|dcmNo|eleId|offset|length|dtd)['\"]\s*\]", main_html))
@@ -271,7 +271,9 @@ def fetch_dart_viewer_text(receipt_no: str, diagnostics: dict | None = None) -> 
             continue
         seen.add(key)
         context = main_html[max(0, match.start() - 1200):match.start()]
-        labels = re.findall(r"""\\btext\s*:\s*(['"])(.{1,120}?)\1""", context, re.I | re.S)
+        # 12-13: 원시 문자열에 역슬래시를 두 번 써(r"\\btext") '\btext' 글자를 찾느라 목차 이름(label)이 늘 비어,
+        # 주요사항(공급계약·시설투자 등) 문서를 먼저 읽는 순서가 안 먹고 앞 4개만 읽었다
+        labels = re.findall(r"""\btext\s*:\s*(['"])(.{1,120}?)\1""", context, re.I | re.S)
         label = html.unescape(labels[-1][1]).strip() if labels else ""
         params["label"] = re.sub(r"<[^>]+>", " ", label).strip()
         params["tocNo"] = params.pop("toc", "") or ""

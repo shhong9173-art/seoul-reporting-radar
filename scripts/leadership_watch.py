@@ -725,24 +725,38 @@ def krs_people(body, today):
     return people, dated, ended, diag
 
 
-def _get_json(get, url):
-    """(JSON 또는 None, 오류)."""
-    try:
-        r = get(url, headers={**page_watch.HEADERS, "Accept": "application/json"}, timeout=60)
-    except Exception as e:  # noqa: BLE001
-        return None, type(e).__name__
-    if getattr(r, "status_code", 0) != 200:
-        return None, f"HTTP {getattr(r, 'status_code', 0)}"
+REGISTRY_RETRY_PAUSE = 10.0
+# 한 실행에서 다시 묻는 횟수 상한 — 등기 전체가 멈춘 날 법인 11곳마다 기다리면 작업 시간 10분(평소 3~6분)을 넘는다
+REGISTRY_RETRIES = 2
+
+
+def _get_json(get, url, sleep=None, budget=None):
+    """(JSON 또는 None, 오류). sleep과 남은 횟수(budget={"left": n})를 주면 일시 오류(연결 끊김·시간 초과·HTTP 429·5xx)에 한 번만 잠시 쉬고 다시 묻는다 —
+    12-11 10:59 UTC 슬로바키아 RPO가 503·ReadTimeout으로 기아·모비스·현대제철 법인 3곳을 한꺼번에 '일부 실패'로 만들었다(앞뒤 실행은 정상)."""
+    for attempt in (0, 1):
+        try:
+            r = get(url, headers={**page_watch.HEADERS, "Accept": "application/json"}, timeout=60)
+        except Exception as e:  # noqa: BLE001
+            err, transient = type(e).__name__, True
+        else:
+            code = getattr(r, "status_code", 0)
+            if code == 200:
+                break
+            err, transient = f"HTTP {code}", code == 429 or 500 <= code < 600
+        if attempt or not transient or sleep is None or not budget or budget.get("left", 0) <= 0:
+            return None, err
+        budget["left"] -= 1
+        sleep(REGISTRY_RETRY_PAUSE)
     try:
         return r.json(), None
     except ValueError:
         return None, "JSON 아님"
 
 
-def registry_fetch(page, *, get, today, sleep=time.sleep):
+def registry_fetch(page, *, get, today, sleep=time.sleep, budget=None):
     """등기 API GET → dict(status ok|failed, people, dated, diag, error). 슬로바키아 RPO는 IČO로 찾은 법인 번호로 법인 기록(지난 기록 포함)을 한 번 더."""
     reg, label = page["registry"], REGISTRY_LABEL[page["registry"]]
-    body, err = _get_json(get, REGISTRY_API[reg].format(ico=page["ico"]))
+    body, err = _get_json(get, REGISTRY_API[reg].format(ico=page["ico"]), sleep, budget)
     if err:
         return {"status": "failed", "error": f"{label} {err}"}
     if reg == "sk-rpo":
@@ -750,7 +764,7 @@ def registry_fetch(page, *, get, today, sleep=time.sleep):
         if len(ids) != 1:
             return {"status": "failed", "error": f"{label} IČO로 찾은 법인 {len(ids)}곳"}
         sleep(PAUSE)
-        body, err = _get_json(get, RPO_ENTITY.format(id=ids[0]))
+        body, err = _get_json(get, RPO_ENTITY.format(id=ids[0]), sleep, budget)
         if err:
             return {"status": "failed", "error": f"{label} 법인 기록 {err}"}
     if reg == "pl-krs":
@@ -1083,6 +1097,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                 events.append(e)
                 have.add(e["id"])
 
+    retry_budget = {"left": REGISTRY_RETRIES}   # 등기 일시 오류에 다시 묻는 횟수(실행 전체)
     for p in pages:
         rec = {k: p[k] for k in ("id", "company", "label", "url", "press", "feed") if p.get(k)}
         rec["checkedAt"] = stamp
@@ -1186,7 +1201,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             out_pages.append(rec)
             continue
         if reg:
-            res = registry_fetch(p, get=get, today=now.date().isoformat(), sleep=sleep)
+            res = registry_fetch(p, get=get, today=now.date().isoformat(), sleep=sleep, budget=retry_budget)
             sleep(PAUSE)
             if res["status"] != "ok":
                 keep_old(status="failed", error=res["error"])

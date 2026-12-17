@@ -90,6 +90,8 @@ HU_BUILD = re.compile(r"építési engedély|használatbavétel|vízjogi|épít�
 HU_FIRE = re.compile(r"tűzolt|tűzjelz|tűzvédelm|füst", re.I)
 HU_PHASE = re.compile(r"\d+\.\s*ütem|bővít|gyártósor", re.I)
 HU_INSPECT = re.compile(r"helyszíni\s+ellenőrz|ellenőrzéséről|ellenőrzésről", re.I)
+# 12-13: 2024-07-02 'gyárban lévő fecskefészkek eltávolításának engedélyezése'(공장 안 제비 둥지 제거 허가)가 kérelmére 때문에 '환경 허가 절차 시작(대기 배출…)' A로 떴다 — 자연 보호 허가는 공장 증설·배출과 별개라 C
+HU_NATURE = re.compile(r"fecske|fészk|madár|denevér|fakivágás", re.I)
 # 12-08 멕시코 환경부(SEMARNAT) 환경영향평가 주간 관보(Gaceta Ecológica, DGIRA) — 제철·석유화학·전력 등 연방 소관 사업의 새 신청
 # (PROYECTOS INGRESADOS AL PEIA)·결정(RESOLUTIVOS)이 신청인(promovente)·사업 이름과 함께 실린다(포스코 멕시코 알타미라 도금강판 등).
 # 탐침(#1564·#1565·#1566): 목록 화면(www.semarnat.gob.mx/gobmx/transparencia/gaceta.html)은 robots.txt가 막아 읽지 않는다.
@@ -716,7 +718,7 @@ def hu_cards(page):
         docs = [{"label": tidy(lab), "url": HU_SITE + html.unescape(href), "size": tidy(size)}
                 for href, lab, size in re.findall(r'<a href="(/system/files/dokumentum/[^"]+)"[^>]*>(.*?)</a>\s*</span>\s*</td>\s*<td>([^<]*)</td>', body, re.S)]
         out.append({"id": f"huk:{mid.group(1)}", "media": mid.group(1), "title": title, "posted": iso(posted.group(3), posted.group(2), posted.group(1)) if posted else None,
-                    "summary": tidy(summ.group(1)) if summ else None, "category": tidy(cat.group(1)) if cat else None,
+                    "summary": tidy(summ.group(1)) if summ else None, "category": hu_category(tidy(cat.group(1))) or None if cat else None,
                     "source": tidy(src.group(1)) if src else None, "docs": docs[:4]})
     return out
 
@@ -724,9 +726,16 @@ def hu_cards(page):
 def hu_kind(x):
     """제목·안내·분류로 단계와 등급. 환경 허가 절차 시작 A, 환경 결정·건축·용수 허가·증설 단계 건물 소방 B, 그 밖의 소방·안내 C."""
     t = " ".join(v for v in (x.get("title"), x.get("summary"), x.get("category")) if v)
+    if HU_NATURE.search(" ".join(v for v in (x.get("title"), x.get("summary")) if v)):
+        return "자연 보호 허가(둥지 제거·벌목 등 — 공장 증설·배출과 별개)", "C"
     if HU_ENV.search(t):
         if HU_INSPECT.search(x.get("title") or ""):   # 12-07 첫 실행: 'FE/KTF/11783-4/2026 … 2026.11.25-i helyszíni ellenőrzéséről készült jelentés'
             return "환경 현장 점검 보고(당국 점검)", "B"
+        # 12-13: 'rácalmási gumiabroncsgyár bővítése IV. ütem előzetes vizsgálati eljárás'(공장 4단계 증설 환경영향 선별)가 신청 낱말이 없어 '환경 공고' B로 묻혔다
+        if re.search(r"előzetes\s+vizsgálat", t, re.I) and HU_PHASE.search(t):
+            if re.search(r"munkásszáll", t, re.I):
+                return "노동자 숙소 증설 환경영향 사전 검토(선별)", "B"
+            return "공장 증설 환경영향 사전 검토(선별) — 증설 계획 공개", "A"
         if HU_DECISION.search(x.get("title") or "") and not HU_START.search(x.get("title") or ""):
             return "환경 허가 결정", "B"
         if HU_START.search(t):
@@ -749,12 +758,22 @@ def hu_gloss(*texts):
     return " · ".join(f"{w}={ko}" for w, ko in out[:8])
 
 
+def hu_category(s):
+    """문서고 '분류' 칸 → 겹친 분류어 하나로. 12-07 운영: 'Hirdetmény - környezetvédelmi, Hirdetmény - környezetvédelmi, természetvédelmi,
+    hulladékgazdálkodási' — 분류어 두 개('…környezetvédelmi'와 '…környezetvédelmi, természetvédelmi, …')가 붙어 앞말이 되풀이돼 읽혔다.
+    분류어는 대문자로 시작하므로 그 앞 쉼표에서만 자르고, 다른 분류어의 앞부분일 뿐인 것은 뺀다(순서 유지)."""
+    terms = [t.strip() for t in re.split(r",\s*(?=[A-ZÁÉÍÓÖŐÚÜŰ])", str(s or "")) if t.strip()]
+    keep = [t for i, t in enumerate(terms)
+            if t not in terms[:i] and not any(o != t and o.startswith(t + ",") for o in terms)]
+    return ", ".join(keep)
+
+
 def hu_line(x):
     doc = (x.get("docs") or [None])[0]
     return " · ".join(p for p in (
         f"헝가리 {x.get('source') or '정부 기관'} {x.get('kindKo') or '공고'}({x.get('posted') or '게시일 미기재'} 게시) · 「{(x.get('title') or '')[:300]}」",
         x.get("summary") and x["summary"] != x.get("title") and f"안내 「{x['summary'][:300]}」",
-        x.get("category") and f"분류 {x['category'][:120]}",
+        x.get("category") and f"분류 {hu_category(x['category'])[:120]}",
         doc and f"문서 {doc['label']}({doc['size']})",
         x.get("gloss") and f"낱말 풀이 {x['gloss']}") if p)
 
@@ -797,6 +816,8 @@ def hungary(now, prev, get, sleep, stamp):
         if c["id"] in known:
             k = known[c["id"]]
             k["lastSeen"] = stamp
+            if c.get("category") and c["category"] != k.get("category"):
+                k["category"] = c["category"]   # 저장된 분류 칸도 겹친 앞말을 접은 꼴로(12-12) — 레이더 화면은 이 칸을 그대로 보인다
             # 분류 규칙이 바뀌면 저장된 공고에도 다시 매긴다(12-07: 11-26 현장 점검 보고가 #1507 전 규칙의 '환경 공고'로 남았다) — 사건 글자도 같이
             ko, tier = hu_kind(c)
             g = hu_gloss(c["title"], c.get("summary"))
@@ -1085,7 +1106,7 @@ RULES = [
     "번호를 직접 잇는다(한 실행에 마지막 번호 위로 3호까지). 사업 열쇠마다 신청인 칸(열쇠 뒤)에 출입처 멕시코 법인 이름이 있으면 새 신청 접수 A·결정 B, 사업 설명에만 나오면 C. "
     "첫 실행은 기준선(게재일 14일 안 호의 출입처 줄은 새 항목). 신청·결정은 허가·착공 확정이 아니다.",
     "헝가리 정부 기관 문서고(kormanyhivatalok.hu): 'Hankook'으로 거른 공고(GET 거르기 화면, 결과 쪽 모두) 중 출입처 법인 이름·공장 주소(Hankook tér)가 든 것 — "
-    "환경 허가 절차 시작(대기 배출·통합 환경 허가 등) A, 환경 결정·건축·용수 허가·증설 단계 건물 소방 설비 B, 그 밖의 소방·안내 C. 첫 실행은 기준선(게시 14일 안은 새 항목).",
+    "환경 허가 절차 시작(대기 배출·통합 환경 허가 등)·공장 증설 환경영향 사전 검토 A, 환경 결정·건축·용수 허가·증설 단계 건물 소방 설비 B, 그 밖의 소방·안내 C. 첫 실행은 기준선(게시 14일 안은 새 항목).",
 ]
 
 

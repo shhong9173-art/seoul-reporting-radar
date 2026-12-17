@@ -26,7 +26,7 @@ GAP = 1.0            # 조회 사이 간격(초)
 TRIES = 3            # 실패한 공지는 이 횟수까지 다음 실행이 다시
 MAX_MODELS, MAX_YEARS, MAX_MATCHES = 2, 3, 3
 LEAD_DAYS = 60       # 미국 리콜이 국내 공지보다 이만큼 앞서면 A(kr_free_repair.classify)
-PARTS_VERSION = 3     # 부품 낱말 판: 바뀌면 지금 낱말이 저장된 낱말과 다른 공지만 다시 본다(2: 11-27 주행·주차 보조·스프링, 3: 12-01 무선충전·스타터, 제목 부품 우선, '브레이크 페달을 떼어도' 뺌)
+PARTS_VERSION = 4     # 부품 낱말 판: 바뀌면 지금 낱말이 저장된 낱말과 다른 공지만 다시 본다(2: 11-27 주행·주차 보조·스프링, 3: 12-01 무선충전·스타터, 제목 부품 우선, '브레이크 페달을 떼어도' 뺌, 4: 12-12 흡기·진공 펌프·공조)
 MODEL_VERSION = 2    # 차종 목록 판: 바뀌면 '조회 안 함'(no-model)으로 적은 공지를 다시 본다(2: 11-22 혼다·한국GM·폭스바겐·아우디)
 
 # (국내 차명 규칙, 미국 제조사, 미국 차명, 하이브리드 차명, 전기차 차명). 국내 전용 차종(그랜저·캐스퍼·스타리아·레이·모닝·K8·K9·타스만 등)은 없다.
@@ -125,6 +125,10 @@ PARTS = [
     ("주행 보조", r"주행\s*보조|운전자\s*보조|(?<![A-Z])ADAS(?![A-Z])|스마트\s*크루즈|차로\s*유지", r"(?:DRIVER\s*-?\s*ASSIST|(?<![A-Z])ADAS(?![A-Z]))(?![^.]{0,30}(?:PARK|PRK))|FORWARD COLLISION|LANE KEEP|LANE DEPARTURE|SMART CRUISE|ADAPTIVE CRUISE|HIGHWAY DRIVING", True),
     ("주차 보조", r"주차\s*보조|주차\s*거리|초음파\s*센서", r"PARK(?:ING)?\s*(?:ASSIST|AID|DISTANCE)|PARKING SENSOR|ULTRASONIC", True),
     ("스프링", r"(?:리어|프런트|프론트|코일|현가)\s*스프링", r"SUSPENSION\S*?SPRING|COIL SPRINGS?|(?:REAR|FRONT)\s*(?:COIL\s*)?SPRINGS?", True),
+    # 12-12: 4913 쏘렌토 '엔진 인테이크 호스'(EVP 부하)·4904 투싼 하이브리드 '공조 제어기(ATCU)'가 부품 낱말 없음으로 대조를 건너뛰었다
+    ("흡기", r"인테이크|흡기", r"INTAKE", True),
+    ("진공 펌프", r"진공\s*펌프|(?<![A-Z])EVP(?![A-Z])", r"VACUUM PUMP|(?<![A-Z])EVP(?![A-Z])", True),
+    ("공조", r"공조|에어컨|(?<![A-Z])F?ATCU?(?![A-Z])", r"(?<![A-Z])HVAC(?![A-Z])|CLIMATE CONTROL|AIR\s*-?\s*CONDITION|(?<![A-Z])ATCU(?![A-Z])", True),
     ("시트", r"시트(?!\s*벨트)", r"\bSEATS?\b(?!\s*BELT)", False),
     ("도어", r"도어", r"\bDOORS?\b", False),
 ]
@@ -139,34 +143,63 @@ MAKER_OF = {"HYUNDAI": "현대차", "GENESIS": "현대차", "KIA": "기아", "HO
             "VOLKSWAGEN": "폭스바겐코리아", "AUDI": "아우디코리아"}
 
 
-def us_models(item):
-    """(제조사, [미국 차명 ≤2]) 또는 None. 차명 칸·제목에서 찾는다. 공지에 출입처가 적혀 있으면 그 브랜드 차종만."""
+def _family(item):
+    """(제조사, [미국 차명 ≤2], 국내 차명 규칙) 또는 None.
+    12-12: 차명 칸·제목에 먼저 적힌 차종을 고른다 — 4902 「ODYSSEY 등 2차종」(차명 ODYSSEY, PILOT)이 표 순서대로 PILOT만 조회했다."""
     text = f"{item.get('model') or ''} {item.get('title') or ''}"
     company = item.get("company")
+    best = None
     for rx, make, base, hyb, ev in _MODELS:
         if company and MAKER_OF.get(make) != company:
             continue
-        if not rx.search(text):
+        m = rx.search(text)
+        if not m or (best and best[0] <= m.start()):
             continue
         names = [base]
         if hyb and HYBRID.search(text):
             names.append(hyb)
         if ev and ELECTRIC.search(text):
             names = [ev] + names
-        return make, names[:MAX_MODELS]
-    return None
+        best = (m.start(), make, names[:MAX_MODELS], rx)
+    return best[1:] if best else None
+
+
+def us_models(item):
+    """(제조사, [미국 차명 ≤2]) 또는 None. 차명 칸·제목에서 찾는다. 공지에 출입처가 적혀 있으면 그 브랜드 차종만."""
+    got = _family(item)
+    return got[:2] if got else None
+
+
+PER_MODEL = re.compile(r"([^:<>~]{1,40}?)\s*:\s*(20\d{2}[.-]\d{1,2}[.-]\d{1,2}\s*~\s*20\d{2}[.-]\d{1,2}[.-]\d{1,2})")
+
+
+def produced_for(item):
+    """조회할 차종의 생산기간 — 공지 내용의 '<대상차량별 생산일자> 차명: 시작~끝'에 그 차종 줄이 있으면 그것, 없으면 공지 전체 생산기간.
+    12-12: 4902는 전체 2017-06~2026-02(ODYSSEY) 안에 PILOT 2018-09~2022-08이 들어 있었다."""
+    got = _family(item)
+    reason = str(item.get("reason") or "")
+    at = reason.find("대상차량별")
+    if got and at >= 0:
+        for label, span in PER_MODEL.findall(reason[at:]):
+            if got[2].search(label):
+                return span
+    return item.get("produced")
 
 
 def model_years(produced):
-    """생산기간 'YYYY-MM-DD ~ YYYY-MM-DD' → 미국 연식 후보(≤3: 처음·가운데·끝). 하반기 생산은 다음 연식일 수 있어 끝 해 +1까지."""
-    ys = [int(y) for y in re.findall(r"(20\d{2})[-.]\d{1,2}", str(produced or ""))]
-    if not ys:
+    """생산기간 'YYYY-MM-DD ~ YYYY-MM-DD' → 미국 연식 후보(≤3). 하반기 생산은 다음 연식일 수 있어 끝 해 +1까지.
+    12-13: 달을 보지 않고 처음·가운데·끝을 골라 카니발(2023-11~2026-05)을 2023·2025·2027년형으로 조회했다 — 실제 연식 2024·2026을 건너뜀.
+    10월 이후에 시작한 생산은 그해 연식을 빼고, 끝 해 +1은 자리가 남을 때만 붙인다. 생산 해가 3개를 넘으면 그 안에서 처음·가운데·끝."""
+    ym = [(int(y), int(m)) for y, m in re.findall(r"(20\d{2})[-.](\d{1,2})", str(produced or ""))]
+    if not ym:
         return []
-    lo, hi = min(ys), max(ys)
-    cand = list(range(lo, hi + 2))
-    if len(cand) <= MAX_YEARS:
-        return cand
-    return sorted({cand[0], cand[len(cand) // 2], cand[-1]})
+    (ly, lm), (hy, _hm) = min(ym), max(ym)
+    lo = ly + 1 if lm >= 10 else ly
+    core = list(range(lo, max(lo, hy) + 1))
+    if len(core) > MAX_YEARS:
+        return sorted({core[0], core[len(core) // 2], core[-1]})
+    cand = core + ([hy + 1] if hy + 1 > core[-1] else [])
+    return cand if len(cand) <= MAX_YEARS else core
 
 
 def domestic_parts(item):
@@ -248,6 +281,12 @@ def _fetch(get, make, model, year):
     return [{**x, "_model": model, "_year": year} for x in rows if isinstance(x, dict)]
 
 
+def repicked(x):
+    """저장된 조회 차종·연식이 지금 고를 차종·연식과 다른가."""
+    got = us_models(x)
+    return bool(got) and (got[1] != x["us"].get("models") or model_years(produced_for(x)) != x["us"].get("years"))
+
+
 def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
     """출입처·상세 읽은 공지에 us 칸을 채운다(새 글부터, 한 번). 돌려줌: 점검 {calls, checked, linked, failed, waiting}."""
     stamp = now.isoformat(timespec="seconds")
@@ -264,7 +303,9 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
                  or (x["us"].get("status") in ("ok", "partial") and "parts" in x["us"] and x["us"].get("pv") != PARTS_VERSION
                      and sorted(label for label, _, _ in domestic_parts(x)) != sorted(x["us"].get("parts") or []))
                  # 12-01: 게시판 브랜드 오기를 고친 공지(kr_free_repair.fix_brand — 4902 '[기아] ODYSSEY'→혼다)는 고친 브랜드 차종으로 한 번 다시 본다
-                 or (x.get("brandConflict") and x["us"].get("company") != x.get("company")))]
+                 or (x.get("brandConflict") and x["us"].get("company") != x.get("company"))
+                 # 12-12: 고를 차종·연식 규칙이 바뀐 공지(먼저 적힌 차종·차종별 생산일자)는 한 번 다시 본다
+                 or (x["us"].get("status") in ("ok", "partial") and x["us"].get("models") and repicked(x)))]
     todo.sort(key=lambda x: (x.get("date") or "", int(x.get("no") or 0)), reverse=True)
     calls = checked = linked = failed = waiting = 0
     for x in todo:
@@ -272,7 +313,7 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
         if not found:
             x["us"] = {"at": stamp, "status": "no-model", "v": MODEL_VERSION, "company": x.get("company")}
             continue
-        years = model_years(x.get("produced"))
+        years = model_years(produced_for(x))
         if not years:
             x["us"] = {"at": stamp, "status": "no-years", "models": found[1], "company": x.get("company")}
             continue
@@ -319,8 +360,11 @@ def link_tsbs(items, tsbs):
         if not found or not parts:
             continue
         names = set(found[1])
-        years = {str(y) for y in model_years(x.get("produced"))}
+        years = {str(y) for y in model_years(produced_for(x))}
         keep = {m["key"]: m for m in x.get("usTsb") or [] if isinstance(m, dict) and m.get("key")}
+        # 12-13: 리콜 조회는 호출 수 때문에 연식을 처음·가운데·끝만 고르지만, 통신은 저장소 안 대조라 그 사이 연식도 다 본다
+        # (예: 팰리세이드 2019~2022 생산은 2019·2021·2023만으로 걸러 2020·2022년형만 적힌 통신을 놓칠 수 있었다)
+        years = {str(y) for y in range(min(map(int, years)), max(map(int, years)) + 1)} if years else years
         for t in tsbs or []:
             keep.pop(t.get("campaign") or t.get("doc") or t.get("id"), None)    # 창에 있는 통신은 아래에서 다시 맞춘다
             rows = [m for m in t.get("models") or [] if str(m.get("model") or "").upper() in names and (not years or years & {str(y) for y in m.get("years") or []})]
@@ -347,6 +391,70 @@ def link_tsbs(items, tsbs):
             x.pop("usTsb", None)
     return hit
 
+
+
+# 12-12: 4902 혼다 ODYSSEY·PILOT 스타터 모터 무상수리(재시동 안 됨)와 같은 증상의 NHTSA 공학분석 EA26007(혼다 오토 스타트·스톱
+# 재시동 안 됨, PILOT·ODYSSEY 2024~2026, 부품 STARTER ASSEMBLY, 11-13 개시)이 us_recalls에만 있고 무상수리 줄에는 안 붙었다 — 리콜·통신만 맞췄다.
+# us-recalls 저장소의 결함조사(investigations, 최근 120일)도 같은 차종·연식·부품 낱말로 맞춘다. 조사는 결함 확정이 아니라 등급은 그대로.
+_INV_MODEL = re.compile(r"^(.+?)\s+(\d{4})(?:~(\d{4}))?$")
+
+
+def _inv_models(line):
+    """us_recall_watch.model_line 꼴 'HONDA PILOT 2024~2026, HYUNDAI ELANTRA 2016 외 2' → [(MAKE MODEL, 처음 해, 끝 해)]."""
+    out = []
+    for part in re.sub(r"\s외\s\d+$", "", str(line or "")).split(", "):
+        m = _INV_MODEL.match(part.strip())
+        if m:
+            out.append((m.group(1).upper(), int(m.group(2)), int(m.group(3) or m.group(2))))
+    return out
+
+
+def link_investigations(items, invs):
+    """미국 결함조사(us-recalls 저장소 investigations — 최근 120일 개시·종결)와 같은 차종·연식·부품 낱말.
+    공지 차명·제목에 나온 미국 차명은 전부 본다(us_models는 첫 차종 하나). 창에 있는 조사는 지금 규칙으로 다시 맞추고, 창에서 빠진 기록은 남긴다.
+    invs가 비면(저장소 조회 실패 등) 아무것도 바꾸지 않는다. 돌려줌: 맞은 공지 수."""
+    if not invs:
+        return sum(1 for x in items if x.get("usInv"))
+    hit = 0
+    for x in items:
+        if not (x.get("company") and x.get("detail") == "ok"):
+            continue
+        text = f"{x.get('model') or ''} {x.get('title') or ''}"
+        names = set()
+        for rx, make, base, hyb, ev in _MODELS:
+            if MAKER_OF.get(make) == x["company"] and rx.search(text):
+                names |= {f"{make} {n}" for n in (base, hyb, ev) if n}
+        parts = domestic_parts(x) if names else []
+        if not names or not parts:
+            x.pop("usInv", None)
+            continue
+        ys = [int(y) for y in re.findall(r"(20\d{2})[-.]\d{1,2}", str(x.get("produced") or ""))]
+        lo, hi = (min(ys), max(ys) + 1) if ys else (0, 9999)
+        keep = {m["key"]: m for m in x.get("usInv") or [] if isinstance(m, dict) and m.get("key")}
+        for v in invs:
+            key = v.get("action") or v.get("id")
+            keep.pop(key, None)
+            rows = [(n, a, b) for n, a, b in _inv_models(v.get("models")) if n in names and a <= hi and b >= lo]
+            if not key or not rows:
+                continue
+            hay = f"{v.get('component') or ''} {v.get('subject') or ''} {v.get('summary') or ''}"
+            got = [label for label, en, strong in parts if en.search(hay)]
+            if not any(strong for label, en, strong in parts if label in got):
+                continue
+            lead = None
+            try:
+                lead = (dt.date.fromisoformat(str(x.get("date"))[:10]) - dt.date.fromisoformat(str(v.get("opened"))[:10])).days
+            except ValueError:
+                pass
+            keep[key] = {"key": key, "type": v.get("type") or "", "kind": v.get("kind") or "", "opened": v.get("opened") or "", "closed": v.get("closed") or "",
+                         "models": [f"{n.split(' ', 1)[1]} {a}" + (f"~{b}" if b != a else "") for n, a, b in rows], "parts": got,
+                         "subject": str(v.get("subject") or "")[:160], "url": v.get("url") or "", "leadDays": lead}
+        if keep:
+            x["usInv"] = sorted(keep.values(), key=lambda m: (m.get("opened") or "9999", m["key"]))[:MAX_MATCHES]
+            hit += 1
+        else:
+            x.pop("usInv", None)
+    return hit
 
 # 넓은 부품 낱말: 같은 차종의 다른 결함 리콜에도 흔히 나온다(제동 계통·배선·변속기·조향) — 화면엔 보이되 이 낱말만 맞은 대조로는 A로 올리지 않는다
 # 11-27 '주행 보조'도 넓다(전방 충돌·차로 유지·적응형 크루즈를 한데 묶은 낱말)

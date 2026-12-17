@@ -99,6 +99,13 @@ class Factory(unittest.TestCase):
         f = next(x for x in doc["factories"] if x["id"] == "fac:12")
         self.assertIn("[최근 등록 2026-09-15]", f["tags"])
 
+    def test_new_factory_with_blank_address_12_12(self):
+        # 12-12 운영: HMG Energy Park Anseong은 주소 칸이 비어 '현대자동차(주) ·  · 주생산품'으로 저장됐다
+        first = run()
+        doc = run(previous=first, posco=POSCO + [fac("6", "(주)포스코 새 공장", addr="", reg="20261001")], now=NOW + dt.timedelta(days=1))
+        e = next(e for e in doc["events"] if e["kind"] == "새 공장" and e["factoryId"] == "fac:6")
+        self.assertTrue(e["text"].startswith("(주)포스코 새 공장 · 주소 미기재 · 주생산품 열연강판"), e["text"])
+
     def test_changes_new_and_gone(self):
         first = run()
         changed = [fac("1", "(주)포스코 포항제철소", emp="8000", product="열연강판, 전기강판"), fac("5", "(주)포스코 포항 수소환원제철 공장", reg="20251001")]
@@ -167,6 +174,22 @@ class Factory(unittest.TestCase):
         doc = run(previous=first, posco=fewer, now=NOW + dt.timedelta(days=1))
         self.assertEqual(next(e for e in doc["events"] if e["kind"] == "등록 내용 변경")["tier"], "B")  # 빠지기만 함·업종 수
 
+    def test_product_qualifier_only_is_not_a_new_product_12_12(self):
+        # 12-12 운영: LG화학 당진 주생산품에 '(석유함량 70%미만)'만 붙은 것이 새 품목(A)으로 떴다
+        old = [fac("1", "(주)포스코 포항제철소", product="합성수지, 무기화학물질, 지방족/방향족 탄화수소 석유화학 중간제품")]
+        first = run(posco=old)
+        qual = [fac("1", "(주)포스코 포항제철소", product="합성수지, 무기화학물질, 지방족/방향족 탄화수소 석유화학 중간제품(석유함량 70%미만)")]
+        ch = next(e for e in run(previous=first, posco=qual, now=NOW + dt.timedelta(days=1))["events"] if e["kind"] == "등록 내용 변경")
+        self.assertEqual(ch["tier"], "B")
+        self.assertIn("(괄호 설명만 바뀜 방향족 탄화수소 석유화학 중간제품(석유함량 70%미만))", ch["text"])
+        self.assertNotIn("추가 ", ch["text"])
+        self.assertNotIn("빠짐 ", ch["text"])
+        # 괄호 설명과 함께 새 품목이 붙으면 그대로 A
+        both = [fac("1", "(주)포스코 포항제철소", product="합성수지, 무기화학물질, 지방족/방향족 탄화수소 석유화학 중간제품(석유함량 70%미만), 수소")]
+        ch = next(e for e in run(previous=first, posco=both, now=NOW + dt.timedelta(days=1))["events"] if e["kind"] == "등록 내용 변경")
+        self.assertEqual(ch["tier"], "A")
+        self.assertIn("추가 수소", ch["text"])
+
     def test_stored_events_without_tier_are_rejudged_and_related_companies_are_lower(self):
         prev = run()
         reorder = {"id": "fac:x:2026-10-29", "kind": "등록 내용 변경", "company": "LS일렉트릭", "factoryId": "fac:x", "detectedAt": "2026-10-29T08:10:00+09:00",
@@ -203,6 +226,10 @@ class Factory(unittest.TestCase):
                       text="(주)포스코 광양제철소 · 전라남도 광양시 · 주생산품 액슬 등 구동부품, 액슬 등 구동부품, 화포 및 함포 · 등록 1973-07-03" + w.OLD_REG_NOTE)
         cleaned = w.settle_reappearances([next(e for e in back["events"] if e["kind"] == "목록에서 빠짐" and e["factoryId"] == "fac:4"), stored])
         self.assertEqual(cleaned[1]["text"], "(주)포스코 광양제철소 · 전라남도 광양시 · 주생산품 액슬 등 구동부품, 화포 및 함포 · 등록 1973-07-03")
+        # 12-12 운영: 주소 칸이 빈 공장 저장분 'HMG Energy Park Anseong · 현대자동차(주) ·  · 주생산품' → 빈 칸 대신 '주소 미기재'
+        blank = dict(stored, settled=False, text="현대자동차(주) ·  · 주생산품 자동차용 배터리셀, 자동차용 배터리셀 · 등록 미기재")
+        cleaned = w.settle_reappearances([next(e for e in back["events"] if e["kind"] == "목록에서 빠짐" and e["factoryId"] == "fac:4"), blank])
+        self.assertEqual(cleaned[1]["text"], "현대자동차(주) · 주소 미기재 · 주생산품 자동차용 배터리셀 · 등록 미기재")
         again = run(previous=back, now=NOW + dt.timedelta(days=4))  # 다시 판정하지 않음(문장이 두 번 붙지 않음)
         g = next(e for e in again["events"] if e["kind"] == "목록에서 빠짐" and e["factoryId"] == "fac:4")
         self.assertEqual(g["text"].count("다시 나옴"), 1)
@@ -251,6 +278,23 @@ class Factory(unittest.TestCase):
                "text": "현대위아(주)창원3공장 · 경남 · 주생산품 x · 등록 2001-05-01"}
         self.assertEqual(w.retier(old)["tier"], "B")
         self.assertEqual(w.retier(dict(old, text="… · 등록 2026-09-01"))["tier"], "A")
+
+    def test_repeated_items_in_a_change_are_listed_once_12_12(self):
+        # 12-12 운영: LG화학 당진 주생산품 칸이 같은 품목을 세 번 반복해 '등록 내용 변경' 문장이 길게 적혔다
+        rep = "합성수지, 무기화학물질, 합성섬유, 합성수지, 무기화학물질, 합성섬유, 합성수지, 무기화학물질, 합성섬유"
+        old = [fac("1", "(주)포스코 포항제철소", product=rep, induty="제철업, 제철업 외 13 종")]
+        first = run(posco=old)
+        more = [fac("1", "(주)포스코 포항제철소", product=rep + ", 석유화학 중간제품", induty="제철업, 제철업 외 13 종")]
+        doc = run(previous=first, posco=more, now=NOW + dt.timedelta(days=1))
+        ch = next(e for e in doc["events"] if e["kind"] == "등록 내용 변경")
+        self.assertEqual(ch["tier"], "A")
+        self.assertIn("주생산품 '합성수지, 무기화학물질, 합성섬유'→'합성수지, 무기화학물질, 합성섬유, 석유화학 중간제품' (추가 석유화학 중간제품)", ch["text"])
+        # 예전에 저장된 사건 글도 다음 실행에서 줄인다 — 업종 끝의 '외 N 종'은 남기고, 반복 없는 목록은 글자 그대로
+        stored = dict(ch, id="fac:1:old", text=f"주생산품 '{rep}'→'{rep}, 석유화학 중간제품' (추가 석유화학 중간제품) · 업종 '제철업, 제철업 외 13 종'→'제강업 외 13 종'")
+        again = run(previous=dict(doc, events=[stored]), posco=more, now=NOW + dt.timedelta(days=2))
+        t = next(e for e in again["events"] if e["id"] == "fac:1:old")["text"]
+        self.assertEqual(t, "주생산품 '합성수지, 무기화학물질, 합성섬유'→'합성수지, 무기화학물질, 합성섬유, 석유화학 중간제품' (추가 석유화학 중간제품)"
+                            " · 업종 '제철업 외 13 종'→'제강업 외 13 종'")
 
     def test_failed_query_keeps_records_and_does_not_report_gone(self):
         first = run()
@@ -313,10 +357,13 @@ class RealNameRules(unittest.TestCase):
         rules = {c["company"]: re.compile(c["accept"]) for c in cfg["companies"]}
         keep = {"현대차": ["현대자동차(주)", "현대자동차 철분말공장", "현대자동차(주)시트사업부", "현대자동차(주) 전주공장", "현대자동차(주)광주하이테크센터"],
                 "현대위아": ["현대위아(주)", "현대위아(주)창원1공장", "현대위아(주) 창원4공장"],
-                "금호타이어": ["금호타이어(주)", "금호타이어(주) 곡성공장"]}
+                "금호타이어": ["금호타이어(주)", "금호타이어(주) 곡성공장"],
+                "한국GM": ["한국지엠(주)", "한국지엠(주) 창원공장", "한국지엠주식회사 부평공장"]}
         drop = {"현대차": ["(주)현대자동차 충청써비스", "현대자동차써비스(주)", "현대자동차부품대리점"],
                 "현대위아": ["(주)현대위아경수", "현대위아경남총판(주)", "현대위아마창판매", "현대위아케이제이머신(주)", "현대위아테크"],
-                "금호타이어": ["금호타이어 대산점", "금호타이어케이티에스(KTS)향남점"]}   # 타이어 가게
+                "금호타이어": ["금호타이어 대산점", "금호타이어케이티에스(KTS)향남점"],   # 타이어 가게
+                # 12-09 운영: '한국지엠동광주서비스(주)'(정비 협력사, 주생산품 응용소프트웨어)가 한국GM 새 공장 A로 올라왔다
+                "한국GM": ["한국지엠동광주서비스(주)", "한국지엠 부평써비스(주)", "한국지엠정비(주)"]}
         for co in keep:
             self.assertTrue(all(rules[co].search(w.norm(n)) for n in keep[co]), co)
             self.assertEqual([n for n in drop[co] if rules[co].search(w.norm(n))], [], co)
@@ -388,6 +435,16 @@ class GazetteSubject(unittest.TestCase):
         self.assertEqual(w.teams_of(w.subject_of("국토교통부공고제2026-1500호(「자동차관리법 시행규칙」일부개정령안 입법예고)")), ["자동차"])
         self.assertEqual(w.teams_of(w.subject_of("기후에너지환경부공고제2026-77호(「국가기간 전력망 확충 특별법 시행령」 제정령안 입법예고)")), ["전력·에너지"])
         self.assertEqual(w.subject_of("제목에 공고번호가 없는 경우"), "제목에 공고번호가 없는 경우")
+
+    def test_org_chart_rules_are_not_beat_rules_12_12(self):
+        # 12-12 kr_official 관보: 기관 직제 규정이 기관 이름 속 '관세'·'에너지'로 공통·전력·에너지 입법예고에 올라왔다
+        for title, org in [("관세청공고제2026-172호(「관세청과 그 소속기관 직제 시행규칙」 일부개정령안 입법예고)", "관세청"),
+                           ("기후에너지환경부공고제2026-1088호(기후에너지환경부와 그 소속기관 직제 시행규칙 일부개정령안 입법예고)", "기후에너지환경부"),
+                           ("행정안전부공고제2026-1565호(관세청과 그 소속기관 직제 일부개정령안 입법예고)", "행정안전부")]:
+            self.assertEqual(w.gazette_teams(title, "무역·관세 행정 수요 증가에 따라 에너지 정책 기구 보강", org), ([], []), title)
+        # 직제가 아닌 출입 업종 규칙은 그대로
+        self.assertEqual(w.gazette_teams("기후에너지환경부공고제2026-1067호(｢전기사업법 시행규칙｣ 일부개정령안 입법예고)", "", "기후에너지환경부")[0], ["전력·에너지"])
+        self.assertEqual(w.gazette_teams("재정경제부공고제2026-283호(「관세법 제68조에 따른 특별긴급관세 부과에 관한 규칙」 일부개정령안 입법예고)", "", "재정경제부")[0], ["공통"])
 
     def test_previously_kept_false_matches_are_dropped(self):
         first = run()

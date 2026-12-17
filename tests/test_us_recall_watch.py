@@ -160,6 +160,19 @@ class Watch(unittest.TestCase):
         honda_like = next(x for x in doc["recalls"] if x["campaign"] == "26V698000")
         self.assertEqual(honda_like["suppliers"], [{"name": "TEK CORPORATION", "country": "Japan"}])
 
+    def test_empty_country_does_not_take_the_next_box_12_12(self):
+        # 26V791 (Mercedes-Benz) and 26V765 (Takata) on 12-12: the Country box was empty, and the next box's header was read as the country.
+        text = ("Component Manufacturer Tier of Supplier: Tier 1 Supplier Type: OEM Name: Mercedes-Benz AG Address: Mercedesstrasse 120 Stuttgart "
+                "Country: Involved Components Component Name 1: STEERING COLUMN Component Description: locking pawl")
+        doc = self.go(pdf_text=text)
+        x = next(x for x in doc["recalls"] if x["campaign"] == "26V698000")
+        self.assertEqual(x["suppliers"], [{"name": "Mercedes-Benz AG", "country": ""}])
+        self.assertEqual(x["supplierBox"], "Mercedes-Benz AG")
+        text = ("Component Manufacturer Tier of Supplier: Supplier Type: Name: Takata (no longer exists) Address: n/a Country: "
+                "Part 573 Safety Recall Report 26V765 Page 4")
+        x = next(x for x in self.go(pdf_text=text)["recalls"] if x["campaign"] == "26V698000")
+        self.assertEqual(x["supplierBox"], "Takata (no longer exists)")
+
     def test_reports_are_read_once_and_new_items_marked(self):
         first = self.go()
         first["recalls"] = [x for x in first["recalls"] if x["campaign"] != "26V700000"]
@@ -308,6 +321,13 @@ class Complaints(unittest.TestCase):
         self.assertEqual(cm.short("doesn\u00e2\u0080\u0099t   work"), "doesn\u2019t work")
         self.assertLessEqual(len(cm.short("word " * 200)), 222)
 
+    def test_text_excerpt_drops_complaint_form_prompts(self):
+        raw = ("What component or system failed or malfunctioned, and is it available for inspection upon request? "
+               "Unable to determine cause, Yes it's available at body shop How was your safety or the safety of others "
+               "put at risk? Yes, the car lost power")
+        self.assertEqual(cm.short(raw), "Unable to determine cause, Yes it's available at body shop · Yes, the car lost power")
+        self.assertEqual(cm.short("Power sliding door closed on my hand."), "Power sliding door closed on my hand.")
+
     def test_file_spans_cover_the_baseline(self):
         self.assertEqual(cm.spans(NOW), ["2025-2026", "2026-2027"])
         self.assertEqual(cm.spans(dt.datetime(2027, 2, 1, tzinfo=KST)), ["2025-2026", "2026-2027", "2027-2028"])
@@ -434,6 +454,26 @@ class Tsbs(unittest.TestCase):
         self.assertEqual(check["new"], 0)
         self.assertFalse(any(not x.get("ids") for x in doc["items"]))
         self.assertEqual(next(x for x in doc["items"] if x["id"] == "KIA:WTY050")["firstSeen"], "2026-11-01T12:36:00+09:00")
+
+    def test_ota_notice_sharing_a_campaign_code_joins_that_campaign_12_12(self):
+        # 12-12 운영: 기아 EV6 PI2605(8월 TSB)와 11월 OTA 공지(캠페인 칸 'PI2605/PI2606')가 두 건으로 떴다
+        bms = [tsb("11036781", "KIA", "EV6", "2025", "Service Bulletin/Repair Instructions", "TECHNICAL SERVICE BULLETIN: PRODUCT IMPROVEMENT CAMPAIGN: "
+                   "BMU LOGIC IMPROVEMENT (PI2605) - BMS software update for moisture intrusion into the high-voltage battery.", added="20260828",
+                   doc="PI2605_TSB", campaign="PI2605")]
+        ota = [tsb("11040228", "KIA", "EV6", "2026", "Over the Air", "RELEASE NOTES: OVER-THE-AIR: PRODUCT IMPROVEMENT CAMPAIGN: BMS and Advance 12V Battery "
+                   "Diagnosis OTA Software Update (PI2605/PI2606)", added="20261124", doc="OTA_PI2605_PI2606_RELEASE", campaign="PI2605/PI2606")]
+        first, _ = tb.collect(NOW, None, get=tget(TSB + bms))
+        self.assertIn("KIA:PI2605", {x["id"] for x in first["items"]})
+        # 옛 실행이 따로 담아 둔 'PI2605/PI2606' 묶음도 합쳐지면 사라진다
+        stale = dict(first, items=first["items"] + [{"id": "KIA:PI2605/PI2606", "ids": ["11040228"], "added": "2026-11-24", "lastAdded": "2026-11-24",
+                                                     "firstSeen": "2026-11-30T09:00:00+09:00"}])
+        second, check = tb.collect(NOW + dt.timedelta(days=40), stale, get=tget(TSB + bms + ota))
+        ids = [x["id"] for x in second["items"] if "PI2605" in x["id"]]
+        self.assertEqual(ids, ["KIA:PI2605"])
+        pi = next(x for x in second["items"] if x["id"] == "KIA:PI2605")
+        self.assertEqual((pi["docCount"], pi["ids"], pi["isNew"]), (2, ["11036781", "11040228"], False))
+        self.assertEqual(pi["firstSeen"], next(x for x in first["items"] if x["id"] == "KIA:PI2605")["firstSeen"])
+        self.assertEqual(tb.campaign_codes("pi2605 / PI2606"), ["PI2605", "PI2606"])
 
     def test_spans_and_missing_files(self):
         self.assertEqual(tb.spans(NOW), ["2025-2026", "2026-2027"])

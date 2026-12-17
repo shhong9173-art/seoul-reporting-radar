@@ -4,7 +4,7 @@ import {
 } from './common.mjs';
 import { alertHealth, taskHealth } from './alert_health.mjs';
 import { browserHealth, lastBrowserSlot } from './local_browser.mjs';
-import { runsHealth } from './gh_runs.mjs';
+import { runFailNote, runsHealth } from './gh_runs.mjs';
 import { storeOp } from './store.mjs';
 import { RATING_PATH, ratingLines } from './ratings.mjs';
 
@@ -14,11 +14,18 @@ const SHORT_COVERAGE = {
   not_compared: '대조 안 함',
   index_unavailable: '대조 불가',
 };
+// 공식 단서 분류(official_event_triage)의 원천 부호는 화면에서 한국어로 — 12-12 radar_clues에 'FOREIGN_NOTICE'·'DART_METRIC'이 그대로 떴다.
+// 뷰(tools/clues.json)의 source는 그대로 둔다(digest·처리 장부가 그 부호로 고른다).
+const SOURCE_LABEL = { FOREIGN_NOTICE: '해외 관보·공고', DART_METRIC: 'DART 사업보고서 수치', DART_DELTA: 'DART 사업보고서 비교' };
 
 function viewAge(view, now) {
   const at = Date.parse(view?.generatedAt ?? '');
   return Number.isFinite(at) ? `${Math.round((now - at) / 3600000 * 10) / 10}시간 전` : '생성 시각 불명';
 }
+
+// 12-12: 지분공시·실적 비교표 머리줄이 '수집 2026-12-11T20:47 · 상태 complete'처럼 몇 시간 전인지 없이 영어 상태로 떴다 — 읽는 말로
+const RUN_STATUS = { complete: '완료', ok: '정상', partial: '일부 실패', failed: '실패', error: '실패' };
+const collectedLine = (v, now) => `수집 ${String(v.generatedAt ?? '').slice(0, 16)}(${viewAge(v, now)}) · 상태 ${RUN_STATUS[v.status] ?? v.status ?? '?'}`;
 
 export async function bigPicture(ctx) {
   const v = await fetchJson(ctx, 'tools/big_picture.json');
@@ -39,7 +46,17 @@ export async function bigPicture(ctx) {
   for (const h of v.healthProblems ?? []) {
     lines.push(`- ${h.source}: ${h.status}${h.ageHours != null ? ` · ${h.ageHours}시간 전` : ''}${h.note ? ` · ${h.note}` : ''}`);
   }
-  if (!(v.healthProblems ?? []).length) lines.push('- 없음');
+  // 12-12: 공개 원천 파일만 보면 '없음'인데 같은 시각 radar_health는 감시 6곳 일부 실패(한전 입찰 40회 연속 등) — 기자 전용 연결에선 감시 수집 상태도 센다
+  let watchWarn = [];
+  if (ctx.private) {
+    const wh = await import('./digest.mjs').then((m) => m.watchHealthLines(ctx)).catch(() => null);
+    watchWarn = wh ? wh.lines.filter((x) => !x.startsWith('· ')) : ['- 감시 수집 상태: 읽기 실패 — 미확인'];
+    if (watchWarn.length) {
+      lines.push(`- [기자 전용] 감시 확인할 곳 ${watchWarn.length}곳(실패·오래됨 등 — 그 부분 0건은 미확인): `
+        + `${watchWarn.slice(0, 8).map((x) => x.replace(/^- /, '').split(':')[0]).join(' · ')}${watchWarn.length > 8 ? ` 외 ${watchWarn.length - 8}곳` : ''} — 자세히 radar_health`);
+    }
+  }
+  if (!(v.healthProblems ?? []).length && !watchWarn.length) lines.push('- 없음');
   lines.push('\n다음: radar_clues(days=3) → radar_stats() → dandok_monitor(days=7)');
   return textResult(lines.join('\n'));
 }
@@ -79,7 +96,7 @@ export async function clues(ctx, args) {
     out.push(`\n■ ${team} (${group.length}건${group.length > shown.length ? `, 앞 ${shown.length}건` : ''})`);
     for (const r of shown) {
       const cov = SHORT_COVERAGE[r.coverage?.status] ?? r.coverage?.label ?? '';
-      out.push(`${r.published ?? '게시일 미표기'} | ${r.source} | ${r.title} | ${cov} | ${r.tier} [id:${r.id}]`);
+      out.push(`${r.published ?? '게시일 미표기'} | ${SOURCE_LABEL[r.source] ?? r.source} | ${r.title} | ${cov} | ${r.tier} [id:${r.id}]`);
       if (r.url) out.push(`   ${r.url}`);
       if (r.note) out.push(`   메모: ${r.note}`);
       for (const m of (r.coverage?.matches ?? []).slice(0, 2)) {
@@ -92,6 +109,30 @@ export async function clues(ctx, args) {
   return textResult(out.join('\n'));
 }
 
+// 12-12 화면: 통계 줄 숫자가 '14018013 → 32653498 달러'처럼 쉼표 없이 나와 크기를 읽기 어려웠다. 원 숫자는 그대로(쉼표만) 두고,
+// 단위를 아는 경우(달러·천 달러·백만원·원) 뒤에 '약 1,402만 → 3,265만 달러'를 붙인다. 숫자가 아니면 손대지 않는다
+const STAT_UNIT = { 달러: [1, '달러'], '천 달러': [1e3, '달러'], 천달러: [1e3, '달러'], '백만 달러': [1e6, '달러'], 백만달러: [1e6, '달러'],
+  원: [1, '원'], 천원: [1e3, '원'], '천 원': [1e3, '원'], 백만원: [1e6, '원'], '백만 원': [1e6, '원'], 억원: [1e8, '원'], '억 원': [1e8, '원'] };
+const asNum = (x) => (x == null || String(x).trim() === '' || !Number.isFinite(Number(String(x).replace(/,/g, ''))) ? null : Number(String(x).replace(/,/g, '')));
+const commas = (x) => { const n = asNum(x); return n == null ? String(x ?? '?') : n.toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+export function koAmount(n) {
+  const a = Math.abs(n);
+  const one = (v, unit) => `${(v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('en-US')}${unit}`;
+  if (a >= 1e12) return one(n / 1e12, '조');
+  if (a >= 1e8) return one(n / 1e8, '억');
+  if (a >= 1e4) return `${Math.round(n / 1e4).toLocaleString('en-US')}만`;
+  return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+export function statAmounts(s) {
+  const unit = String(s.unit ?? '').trim();
+  const base = `${commas(s.prior)} → ${commas(s.current)}${unit ? ` ${unit}` : ''}`;
+  const u = STAT_UNIT[unit];
+  const p = asNum(s.prior);
+  const c = asNum(s.current);
+  if (!u || p == null || c == null || Math.max(Math.abs(p), Math.abs(c)) * u[0] < 1e4) return base;
+  return `${base}(약 ${koAmount(p * u[0])} → ${koAmount(c * u[0])} ${u[1]})`;
+}
+
 export async function stats(ctx, args) {
   const v = await fetchJson(ctx, 'tools/stats.json');
   const limit = clampInt(args.limit, 1, 80, 25);
@@ -102,12 +143,37 @@ export async function stats(ctx, args) {
     ...(v.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const s of rows.slice(0, limit)) {
     out.push(`\n${(s.tags ?? []).join('')} ${s.label}`);
-    out.push(`   ${s.prior ?? '?'} → ${s.current ?? '?'} ${s.unit ?? ''} (${s.changePercent ?? '?'}%) · ${s.period} · ${s.source}`);
+    out.push(`   ${statAmounts(s)} (${s.changePercent ?? '?'}%) · ${s.period} · ${s.source}`);
     if (s.caveat) out.push(`   주의: ${s.caveat}`);
     for (const u of (s.sourceUrls ?? []).slice(0, 2)) out.push(`   ${u}`);
   }
   if (rows.length > limit) out.push(`\n… 남은 ${rows.length - limit}건`);
   return textResult(out.join('\n'));
+}
+
+// 12-12: 「[단독] '26조 유가 담합 혐의' 구속된 현대오일뱅크 팀장 보석으로 풀려나」가 biz.chosun.com과 Chosunbiz(같은 매체의 두 이름)로
+// 두 줄 떴다. 같은 날·같은 출입처에 제목 낱말이 거의 같은(80% 이상 겹침) 줄은 한 줄로 접고 다른 출처를 '같은 기사'로 붙인다.
+// 제목이 다른 전재(파이낸셜뉴스·부산파이낸셜뉴스처럼 고쳐 쓴 제목)는 접지 않는다.
+const headlineWords = (title) => new Set(String(title ?? '').replace(/\[단독\]/g, ' ').split(/[^0-9A-Za-z가-힣]+/).filter((w) => w.length >= 2));
+function sameHeadline(a, b) {
+  if (a.published !== b.published || (a.companies ?? []).join('·') !== (b.companies ?? []).join('·')) return false;
+  const x = headlineWords(a.title);
+  const y = headlineWords(b.title);
+  if (x.size < 3 || y.size < 3) return false;
+  const both = [...x].filter((w) => y.has(w)).length;
+  return both / (x.size + y.size - both) >= 0.8;
+}
+export function foldSameHeadline(rows) {
+  const out = [];
+  for (const r of rows) {
+    const first = out.find((o) => sameHeadline(o, r));
+    if (first) {
+      if (r.source && r.source !== first.source && !first.also.includes(r.source)) first.also.push(r.source);
+      continue;
+    }
+    out.push({ ...r, also: [] });
+  }
+  return out;
 }
 
 export async function dandok(ctx, args) {
@@ -118,12 +184,15 @@ export async function dandok(ctx, args) {
   const teams = teamsFromParam(args.team);
   const rows = (v.items ?? []).filter((r) => r.published >= from && (!teams.size || teams.has(r.team)) &&
     matchesQuery(args.q, r.title, r.source, r.companies));
-  const out = [`[단독] 흐름 · 최근 ${days}일 · ${rows.length}건 (색인 갱신 ${viewAge({ generatedAt: v.sourceGeneratedAt }, ctx.now)})`,
+  const lines = foldSameHeadline(rows);
+  const folded = rows.length - lines.length;
+  const out = [`[단독] 흐름 · 최근 ${days}일 · ${rows.length}건${folded ? `(같은 기사 ${folded}건은 한 줄로)` : ''} (색인 갱신 ${viewAge({ generatedAt: v.sourceGeneratedAt }, ctx.now)})`,
     `주의: ${v.note}`];
-  for (const r of rows.slice(0, limit)) {
-    out.push(`${r.published} | ${r.source} | ${r.title}${r.companies?.length ? ` (${r.companies.join('·')})` : ''}`);
+  for (const r of lines.slice(0, limit)) {
+    const also = r.also?.length ? ` · 같은 기사 ${r.also.join(', ')}` : '';
+    out.push(`${r.published} | ${r.source} | ${r.title}${r.companies?.length ? ` (${r.companies.join('·')})` : ''}${also}`);
   }
-  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건: q=로 좁혀 다시 조회`);
+  if (lines.length > limit) out.push(`… 남은 ${lines.length - limit}줄: q=로 좁혀 다시 조회`);
   return textResult(out.join('\n'));
 }
 
@@ -156,6 +225,9 @@ export async function health(ctx) {
     // 12-01: '· '로 시작하는 줄은 고장이 아닌 안내(읽기 대기만) — 확인할 곳으로 세지 않는다
     const warn = wh.lines.filter((x) => !x.startsWith('· '));
     const note = wh.lines.filter((x) => x.startsWith('· '));
+    // 12-12: 첫 줄이 '문제 0곳 · GitHub 연속 실패 2개'인데 바로 아래 감시 확인할 곳은 8곳이었다 — 첫 줄 문제 수는 공개 원천만 센다.
+    // 첫 줄만 읽어도 기자 전용 감시 실패가 보이게 따로 센다(합치지 않음 — 공개 연결의 '문제 N곳'과 뜻을 같게)
+    if (warn.length) out[0] += ` · [기자 전용] 감시 확인할 곳 ${warn.length}곳`;
     out.splice(2, 0, `[기자 전용] 감시${wh.total ? ` ${wh.total}곳` : ''} 수집 상태: ${warn.length ? `확인할 곳 ${warn.length}곳(radar_today 맨 위와 같음 — 실패·오래됨은 0건이 아니라 미확인)` : '이상 없음'}`,
       ...warn.map((x) => `[기자 전용] ⚠ ${x.replace(/^- /, '')}`), ...note.map((x) => `[기자 전용] ${x}`));
     const slot = lastBrowserSlot(ctx.now.getTime());
@@ -189,18 +261,24 @@ export async function governance(ctx, args) {
   });
   const failed = (v.checks ?? []).filter((c) => c.status === 'failed');
   const out = [`지분·지배구조 공시 · 최근 ${days}일 · ${rows.length}건${hidden ? ` (단순 보고 ${hidden}건 숨김 — 기관 단순·약식, 소액 임원 보고: include_routine=true)` : ''}`,
-    `수집 ${String(v.generatedAt ?? '').slice(0, 16)} · 상태 ${v.status}` +
+    collectedLine(v, ctx.now) +
       (failed.length ? ` · 조회 실패 ${[...new Set(failed.map((c) => c.company))].join('·')}(0건 아님)` : '') +
       ((v.unresolvedCompanies ?? []).length ? ` · 고유번호 미해결 ${v.unresolvedCompanies.join('·')}` : '') +
       (Object.keys(v.dartSpellings ?? {}).length ? ` · DART 표기 ${Object.entries(v.dartSpellings).map(([a, b]) => `${a}→${b}`).join('·')}` : ''),
     '규칙: 공개 공시이며 지분 변동 자체는 단독이 아님. 보고자 관계·개인별 지분은 원문 표에서 확인.'];
+  // 12-12: 기자 전용 — 저장된 결과 뒤 GitHub 실행이 실패했으면 머리 아래에(다른 도구와 같은 줄, 공개 연결엔 GitHub 안 보임)
+  const runNote = ctx.private ? await runFailNote(ctx, 'governance-watch.yml', v.generatedAt) : '';
+  if (runNote) out.splice(1, 0, `[기자 전용] ${runNote}`);
   for (const x of rows.slice(0, limit)) {
     // 첫 보고(11-22): 증감 칸이 보유 전체와 같다 — '+10%p'처럼 쓰면 10%p를 산 것으로 읽힌다
     const delta = x.firstReport ? ' 첫 보고(직전 보고 없음 — 증감 칸은 보유 전체)'
+      // 12-12 운영: LS 구자열 5% 보고(사유 '특별관계자 보유주식에 관한 계약 변경')가 '0%p → 33.11%'로 떠 비율이 0에서 올라간 것처럼 읽혔다 — 0이면 '그대로'
+      : x.ratioChange === 0 ? ' 비율 그대로(증감 0%p — 보고 사유 확인)'
       : typeof x.ratioChange === 'number' ? ` ${x.ratioChange > 0 ? '+' : ''}${x.ratioChange}%p`
       : (x.groupKey && typeof x.sharesChange === 'number' ? ` 순증감 ${x.sharesChange > 0 ? '+' : ''}${x.sharesChange.toLocaleString('en-US')}주` : '');
     // 5% reports state the holder group's combined ratio (보고자+특별관계자); insider reports are per person.
-    const ratio = typeof x.ratio !== 'number' ? '' : x.kind === '대량보유(5%)' ? ` → 보고서 기재 보유비율 ${x.ratio}%(특별관계자 포함 가능)` : ` → ${x.ratio}%`;
+    const arrow = !x.firstReport && x.ratioChange === 0 ? ' ·' : ' →';
+    const ratio = typeof x.ratio !== 'number' ? '' : x.kind === '대량보유(5%)' ? `${arrow} 보고서 기재 보유비율 ${x.ratio}%(특별관계자 포함 가능)` : `${arrow} ${x.ratio}%`;
     out.push(`${x.date} | ${x.company} | ${x.kind} | ${x.reporter}${x.role ? `(${x.role})` : ''}${delta}${ratio} ${(x.tags ?? []).join('')}`);
     if (x.reason) out.push(`   사유: ${x.reason}`);
     if (x.url) out.push(`   ${x.url}`);
@@ -261,8 +339,10 @@ export async function earnings(ctx, args) {
   const c = v.counts ?? {};
   const out = [`공시 시즌 비교표 · ${v.period?.label ?? ''} (제출 마감 ${v.period?.deadline ?? '?'}) · 제출 ${c.filed ?? 0} · 미제출 ${c.not_filed ?? 0} · 조회 실패 ${c.failed ?? 0}` +
       ((v.unresolvedCompanies ?? []).length ? ` · 고유번호 미해결 ${v.unresolvedCompanies.join('·')}` : ''),
-    `수집 ${String(v.generatedAt ?? '').slice(0, 16)} · 상태 ${v.status}`,
+    collectedLine(v, ctx.now),
     '규칙: 같은 보고기간의 전년 동기와만 비교. 회사마다 연결/별도 기준이 다를 수 있음. 비율 변화는 취재 질문이지 원인·단독이 아님. 미제출·실패는 0이 아님.'];
+  const runNote = ctx.private ? await runFailNote(ctx, 'earnings-compare.yml', v.generatedAt) : '';   // 12-12: 기자 전용
+  if (runNote) out.splice(1, 0, `[기자 전용] ${runNote}`);
   // 업종 비교(11-04): 같은 업종 3곳 넘게 제출하면 혼자 반대 방향·업종과 차이 큰 회사를 데이터 기사 후보로(누가 웃나·왜 혼자)
   out.push(...peerLines(v, { teams, q: args.company ?? args.q }));
   const rows = (v.companies ?? []).filter((x) => (!teams.size || teams.has(x.team))
@@ -275,20 +355,23 @@ export async function earnings(ctx, args) {
     if (x.status === 'not_filed') { out.push(`${x.company} — ${v.period?.label ?? ''} 보고서 미제출(아직 없음)`); continue; }
     if (x.status === 'failed') { out.push(`${x.company} — 조회 실패(0 아님): ${x.error ?? ''}`); continue; }
     if (x.status !== 'filed') { out.push(`${x.company} — 비교 가능한 계정 없음(${x.status})`); continue; }
-    const head = `${x.company}(${x.basis}, ${x.filedOn ?? '?'} 제출) ${(x.tags ?? []).join('')}`;
-    out.push(head);
+    out.push(`${x.company}(${x.basis}, ${x.filedOn ?? '?'} 제출) ${(x.tags ?? []).join('')}`.trimEnd());
+    // 12-12 운영: 꼬리표는 '[평균급여 -27.0%]'인데 본문은 '-27%'로 달리 보였다 — 본문 증감률도 소수 한 자리로
+    const pctTxt = (n) => `${n > 0 ? '+' : ''}${n.toFixed(1)}%`;
     if (x.quarter) out.push(`   3개월: ${ratioLine(x.quarter) || '비율 미확인'}`);
     if (x.cumulative) out.push(`   누적: ${ratioLine(x.cumulative) || '비율 미확인'}`);
     if (x.annual) out.push(`   연간: ${ratioLine(x.annual) || '비율 미확인'}`);
     const e = x.employees ?? {};
     if (typeof e.count === 'number') {
-      out.push(`   직원 ${e.count.toLocaleString('en-US')}명${typeof e.changePct === 'number' ? `(전년 같은 보고서 대비 ${e.changePct > 0 ? '+' : ''}${e.changePct}%)` : '(전년 미확인)'}${e.asOf ? ` · 기준 ${e.asOf}` : ''}${e.note ? ` · ${e.note}` : ''}`);
+      out.push(`   직원 ${e.count.toLocaleString('en-US')}명${typeof e.changePct === 'number' ? `(전년 같은 보고서 대비 ${pctTxt(e.changePct)})` : '(전년 미확인)'}${e.asOf ? ` · 기준 ${e.asOf}` : ''}${e.note ? ` · ${e.note}` : ''}`);
     } else if (e.note || e.error) out.push(`   직원 수 미확인: ${e.note ?? e.error}`);
-    if (typeof e.avgSalary === 'number') out.push(`   1인 평균 급여(누적) ${Math.round(e.avgSalary / 10000).toLocaleString('en-US')}만원${typeof e.salaryPct === 'number' ? `(전년 같은 보고서 대비 ${e.salaryPct > 0 ? '+' : ''}${e.salaryPct}%)` : ''}`);
+    if (typeof e.avgSalary === 'number') out.push(`   1인 평균 급여(누적) ${Math.round(e.avgSalary / 10000).toLocaleString('en-US')}만원${typeof e.salaryPct === 'number' ? `(전년 같은 보고서 대비 ${pctTxt(e.salaryPct)})` : ''}`);
     const cx = x.capex ?? {};
-    if (typeof cx.current === 'number') out.push(`   설비투자(유형자산 취득, 누적) ${Math.round(cx.current / 1e8).toLocaleString('en-US')}억원${typeof cx.changePct === 'number' ? `(전년 같은 기간 ${Math.round(cx.prior / 1e8).toLocaleString('en-US')}억원 대비 ${cx.changePct > 0 ? '+' : ''}${cx.changePct}%)` : cx.note ? ` · ${cx.note}` : ''}`);
+    if (typeof cx.current === 'number') out.push(`   설비투자(유형자산 취득, 누적) ${Math.round(cx.current / 1e8).toLocaleString('en-US')}억원${typeof cx.changePct === 'number' ? `(전년 같은 기간 ${Math.round(cx.prior / 1e8).toLocaleString('en-US')}억원 대비 ${pctTxt(cx.changePct)})` : cx.note ? ` · ${cx.note}` : ''}`);
     if (x.warning) out.push(`   주의: ${x.warning}`);
     if (x.derived?.sga) out.push(`   판관비 = ${x.derived.sga}`);
+    // 12-12: 업종 비교가 자료 이상으로 뺀 값(HD현대일렉트릭 직원 그대로인데 평균 급여 -49.3%)도 회사 줄엔 꼬리표·증감률만 보였다 — 뺀 까닭을 붙인다
+    for (const why of new Set((v.peers?.groups ?? []).flatMap((g) => g.skipped ?? []).filter((s) => s?.[0] === x.company).map((s) => s[2]))) out.push(`   업종 비교에서 뺀 값: ${why}`);
     if (x.unmatched) out.push(`   계정 못 찾음(비율 미산출): ${(x.unmatched.metrics ?? []).map((m) => ({ cost: '매출원가', sga: '판관비', operating: '영업이익' }[m] ?? m)).join('·')}`);
     if (x.url) out.push(`   ${x.url}`);
   }
@@ -306,6 +389,8 @@ export async function earnings(ctx, args) {
 // 임원 보수(12-04 기자 '전부 다 바로 시작해', exec_pay.py 공개 결과): 사업·반기보고서 5억 이상 개인별 보수·미등기임원 평균·직원 평균 —
 // 같은 보고서 종류의 전년과 비교(반기는 1~6월 누적). 새로 5억 넘은 사람·크게 바뀐 사람을 먼저.
 const eok = (v) => (typeof v === 'number' ? `${(v / 1e8).toFixed(1)}억원` : '?');
+// 12-12 운영: DART 표 칸 안 줄바꿈('무뇨스 바르셀로\n호세 안토니오')이 이름에 남아 줄이 끊겼다 — 한 칸으로
+const one = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 export async function payLines(ctx, { teams = new Set(), q = '', limit = 40 } = {}) {
   let v;
   try { v = await fetchJson(ctx, 'digests/exec_pay_latest.json'); } catch {
@@ -321,8 +406,10 @@ export async function payLines(ctx, { teams = new Set(), q = '', limit = 40 } = 
   if (leads.length) {
     out.push(`- 새로 5억 넘은 사람·보수 크게 바뀐 사람 ${leads.length}명(공시 값 — 퇴직금·성과급 포함 여부는 원문 산정기준)`);
     for (const x of leads.slice(0, 10)) {
-      out.push(`  · ${x.company} ${x.name}(${x.position || '직위 미기재'}) ${eok(x.amount)} — ${x.kind}${x.prior ? `(전년 ${eok(x.prior)}, ${x.pct > 0 ? '+' : ''}${x.pct}%)` : ''}`);
+      out.push(`  · ${x.company} ${one(x.name)}(${one(x.position) || '직위 미기재'}) ${eok(x.amount)} — ${x.kind}${x.prior ? `(전년 ${eok(x.prior)}, ${x.pct > 0 ? '+' : ''}${x.pct}%)` : ''}`);
     }
+    // 12-12 운영: '51명'이라 해 놓고 10명만 보여 나머지가 없는 줄 알기 쉬웠다
+    if (leads.length > 10) out.push(`  … 외 ${leads.length - 10}명(company=회사이름으로 좁혀 보기)`);
   }
   let shown = 0;
   for (const x of (v.companies ?? []).filter((r) => keep(r.company, r.team))) {
@@ -332,17 +419,19 @@ export async function payLines(ctx, { teams = new Set(), q = '', limit = 40 } = 
     if (x.status === 'failed') { out.push(`${x.company} — 조회 실패(0 아님): ${(x.current?.errors ?? []).join(' / ')}`); continue; }
     const cur = x.current ?? {};
     const ppl = cur.people ?? [];
-    const top = ppl.slice(0, 4).map((r) => `${r.name}(${r.position || '?'}) ${eok(r.amount)}`).join(' · ');
+    // 12-12 운영: 기아 '5억 이상 5명'에 4명만 보였다 — 잘린 사람 수를 적는다
+    const top = ppl.slice(0, 4).map((r) => `${one(r.name)}(${one(r.position) || '?'}) ${eok(r.amount)}`).join(' · ')
+      + (ppl.length > 4 ? ` 외 ${ppl.length - 4}명` : '');
     const u = cur.unregistered ?? {};
     const e = cur.employees ?? {};
     const d = x.diff ?? {};
     const gap = typeof d.gap === 'number' ? ` → 미등기임원 평균이 직원 평균의 ${d.gap}배${typeof d.gapPrior === 'number' ? `(전년 ${d.gapPrior}배)` : ''}` : '';
     // 12-04 운영: 2026년 반기는 보수 API가 35곳 모두 비어 '5억 이상 0명(보수 표 미확인)'으로 보였다 — 표를 못 읽었으면 명수를 쓰지 않는다
-    if (cur.noneStated) out.push(`${x.company} — 5억 이상 받은 이사 없음(보고서 원문에 명시)${(d.gone ?? []).length ? ` · 전년 명단 ${d.gone.map((r) => r.name).join('·')}은 이번엔 5억 미만이거나 퇴임(원문 확인)` : ''}`);
+    if (cur.noneStated) out.push(`${x.company} — 5억 이상 받은 이사 없음(보고서 원문에 명시)${(d.gone ?? []).length ? ` · 전년 명단 ${d.gone.map((r) => one(r.name)).join('·')}은 이번엔 5억 미만이거나 퇴임(원문 확인)` : ''}`);
     else if (cur.emptyTable) out.push(`${x.company} — 개인별 보수 표에 이름 없이 '-'만(빈 표 — 5억 이상 받은 사람이 없는 것으로 보임, '없다'는 문장은 없음 — 원문 확인)`);
     else if (!(cur.tablesRead ?? []).length) out.push(`${x.company} — 개인별 보수 표 못 읽음(API 자료 없음·원문 표도 못 읽음) — 0명이 아니라 미확인${(cur.errors ?? []).length ? `: ${cur.errors.join(' / ')}` : ''}`);
     else out.push(`${x.company} — 5억 이상 ${ppl.length}명${top ? `: ${top}` : ''}${(cur.tablesRead ?? []).includes('원문 표(당기)') ? ' 〔보고서 원문 표 — API 미제공〕' : ''}`
-      + `${(d.gone ?? []).length ? ` · 전년 명단에서 빠짐 ${d.gone.map((r) => r.name).join('·')}` : ''}`);
+      + `${(d.gone ?? []).length ? ` · 전년 명단에서 빠짐 ${d.gone.map((r) => one(r.name)).join('·')}` : ''}`);
     if (u.avg || e.avg) out.push(`   미등기임원 ${typeof u.count === 'number' ? `${u.count}명 ` : ''}평균 ${eok(u.avg)} · 직원 ${typeof e.count === 'number' ? `${e.count.toLocaleString('en-US')}명 ` : ''}평균 ${eok(e.avg)}${gap}`);
     if (x.url) out.push(`   ${x.url}`);
   }

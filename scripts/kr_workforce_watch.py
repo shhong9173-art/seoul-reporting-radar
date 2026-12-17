@@ -47,6 +47,9 @@ SIDO = {"11": "서울", "26": "부산", "27": "대구", "28": "인천", "29": "�
 # 시공사·용역사가 출입처 이름을 넣어 만든 현장 사업장의 모양
 PROJECT_SHAPE = re.compile(r"/|-\s*\((?:일용|상용)\)|\((?:일용|상용)\)|현장|공사|PJT|프로젝트", re.I)
 HOUSING = re.compile(r"아파트|더샵|주택|재개발|재건축|오피스텔|힐스테이트|자이|푸르지오|래미안|어린이집|학교")
+# 12-13: 출입처 이름으로 시작하는 '/일용/' 현장('대한전선(주)/일용/24년 현대제철 당진 LNG 자가발전사업, 초고압케이블')은
+# 출입처가 직접 낸 공사·납품 현장 사업장이다 — 새 공장·사무소(A)가 아니니 '새 자사 공사 현장'(B)으로 낸다
+OWN_FIELD = re.compile(r"/\s*(?:일용|상용|용역)\s*/|\((?:일용|상용)\)")
 INVEST = re.compile(r"신설|증설|신축|신공장|신규\s*(?:공장|라인|설비)|공장\s*건설|건설공사|구축|프로젝트|PJT|자가발전|발전소|발전사업", re.I)
 # 투자 낱말이 있어도 공장·설비 쪽이어야 A(대리점·서비스센터·기숙사·사옥 신축은 B)
 PLANT = re.compile(r"공장|제철소|제련소|라인|플랜트|프로젝트|PJT|설비|전기로|고로|공정|발전|배터리|전지|연구소|생산|사업장|단지|부지|소재|기지|터미널", re.I)
@@ -56,7 +59,10 @@ SERVICE = re.compile(r"서비스|쎈터|센터(?!\w*건설)|대리점|판매|전
 PROJECT_END = re.compile(r"^(.*?(?:프로젝트|PJT))|^(.*?(?:건설공사|사업(?![소장])))", re.I)
 MAINT = re.compile(r"보수|개선|교체|정비|유지|철거|해체|청소|도장|단가|보강|이설|수리|점검|관리|용역|방수|조경|석면|폐기물|경비|미화|급식")
 CONSTRUCTION = re.compile(r"공사|설치|PJT|프로젝트|건설|구축|현장|신축|신설|증설", re.I)
-SPLIT = re.compile(r"/|-?\s*\((?:일용|상용)\)\s*")
+# 12-12 운영: '미주설비(주)-일용 현대제철 당진제철소 LNG자가발전 사업 / HVAC공사'처럼 괄호 없이 '-일용 '으로 붙인 시공사 이름이
+# 공사 이름에 남아 시공사마다 다른 공사로 갈렸다 — '-일용 '·'-상용 '도 나눈다
+SPLIT = re.compile(r"/|-?\s*\((?:일용|상용)\)\s*|-\s*(?:일용|상용)\s+")
+LEGACY_PREFIX = re.compile(r"-\s*(?:일용|상용)\s+")
 
 
 # 공공데이터포털 게이트웨이 코드 중 일시 오류: 04 HTTP_ERROR, 05 SERVICE_TIMEOUT_ERROR. 키·권한·한도(20·22·30 등)는 다시 부르지 않는다.
@@ -210,6 +216,13 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
     sites = {s["id"]: s for s in prev.get("sites") or [] if isinstance(s, dict) and s.get("id")}
     seen_projects = set(prev.get("projectSeen") or [])
     projects = {p["id"]: p for p in prev.get("projects") or [] if isinstance(p, dict) and p.get("id")}
+    # 위 SPLIT 고침 전에 '시공사(주)-일용 …' 이름 그대로 저장한 공사: 고친 이름의 열쇠로 찾아 같은 공사에 붙인다(새 공사로 다시 알리지 않게)
+    legacy = {}
+    for p in projects.values():
+        if LEGACY_PREFIX.search(str(p.get("title") or "")):
+            fixed = re.sub(r"\s+", " ", LEGACY_PREFIX.split(str(p["title"]), maxsplit=1)[-1]).strip(" ,-·_")
+            if fixed:
+                legacy.setdefault(f"{p['company']}:{norm(fixed).lower()}:{str(p.get('region') or '')[:2]}", p["id"])
     keep_from = (now - dt.timedelta(days=KEEP_EVENTS_DAYS)).isoformat()
     events = [e for e in prev.get("events") or [] if isinstance(e, dict) and e.get("detectedAt", "") >= keep_from]
     known_events = {e["id"] for e in events}
@@ -281,6 +294,7 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                             if not title:
                                 continue
                             key = f"{comp['company']}:{norm(title).lower()}:{region[:2]}"
+                            key = legacy.get(key, key)
                             if key in projects:  # 이미 아는 공사에 시공사·공종 현장이 하나 더
                                 pr = projects[key]
                                 pr["sites"] = pr.get("sites", 1) + 1
@@ -330,9 +344,11 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                 if s.get("_new") and s["company"] not in new_set:
                     adpt = str(s.get("adptDt") or "")
                     if adpt and adpt[:6] >= month_before(latest, 6):
-                        emit(f"wf:new:{sid}", "새 자사 사업장", "A", s["company"], latest,
+                        field = bool(OWN_FIELD.search(s["name"]))
+                        emit(f"wf:new:{sid}", "새 자사 공사 현장" if field else "새 자사 사업장", "B" if field else "A", s["company"], latest,
                              f"{s['name']}({region_label(s['region'], s.get('addr'))}) 국민연금 사업장 새로 적용 {adpt[:4]}-{adpt[4:6]}-{adpt[6:8]}"
-                             f" · 가입자 {((s['history'].get(latest) or {}).get('members'))}명 · 업종 {s.get('industry') or '미상'} — {ym_label(latest)} 자료")
+                             f" · 가입자 {((s['history'].get(latest) or {}).get('members'))}명 · 업종 {s.get('industry') or '미상'} — {ym_label(latest)} 자료"
+                             + (" · 이름이 '일용' 현장 꼴 — 새 공장·사무소가 아니라 출입처가 낸 공사·납품 현장으로 보임(공사 내용은 회사 확인)" if field else ""))
                 elif s.get("_was") == "1" and s.get("status") == "2":
                     emit(f"wf:quit:{sid}:{latest}", "사업장 탈퇴", "A", s["company"], latest,
                          f"{s['name']}({region_label(s['region'], s.get('addr'))}) 국민연금 사업장 탈퇴로 바뀜(탈퇴일 {s.get('scsnDt') or '미상'}) — {ym_label(latest)} 자료")
@@ -378,10 +394,13 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                     r.update(adptDt=d0.get("adptDt"), members=num(d0.get("jnngpCnt")), industry=d0.get("vldtVlKrnNm"))
                 for r in [r for r in recs if r["tier"] == "A"]:
                     emit(f"wf:proj:{r['id']}", "새 공사 현장", "A", company, latest, _project_line(r))
-                bs = [r for r in recs if r["tier"] == "B"]
+                # 1년 넘은 현장(이번에 처음 잡힘)은 묶음 뒤로 — 6곳만 보여 줄 때 실제 새 공사가 먼저 보이게
+                bs = sorted([r for r in recs if r["tier"] == "B"], key=old_site)
                 if bs:
+                    n_old = sum(map(old_site, bs))
                     emit(f"wf:projs:{company}:{latest}:{len(bs)}", "새 공사 현장 묶음", "B", company, latest,
-                         f"{company} 이름이 든 새 공사 {len(bs)}건({ym_label(latest)} 자료): "
+                         f"{company} 이름이 든 새 공사 {len(bs)}건({ym_label(latest)} 자료"
+                         + (f", 그중 {n_old}건은 첫 현장 적용이 1년 넘은 현장" if n_old else "") + "): "
                          + " / ".join(_project_line(r, short=True) for r in bs[:6]) + (f" 외 {len(bs) - 6}곳" if len(bs) > 6 else ""))
         for s in sites.values():
             s.pop("_new", None)
@@ -449,9 +468,24 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                 companies=sorted(prev_companies | scanned_companies), held=held)
 
 
+OLD_SITE_MONTHS = 12
+
+
+def old_site(r):
+    """12-12 운영: '새 공사' 묶음에 첫 현장 적용이 2024-09처럼 1년도 더 전인 현장이 새 공사처럼 섞였다(이번에 처음 잡혔을 뿐).
+    자료 달보다 OLD_SITE_MONTHS개월 넘게 앞서 적용된 현장이면 True — 적용일을 모르면 False."""
+    adpt, ym = str(r.get("adptDt") or ""), str(r.get("month") or "")
+    if not (len(adpt) == 8 and adpt.isdigit() and len(ym) == 6 and ym.isdigit()):
+        return False
+    gap = (int(ym[:4]) - int(adpt[:4])) * 12 + int(ym[4:6]) - int(adpt[4:6])
+    return gap > OLD_SITE_MONTHS
+
+
 def _project_line(r, short=False):
     adpt = str(r.get("adptDt") or "")
     when = f"첫 현장 적용 {adpt[:4]}-{adpt[4:6]}-{adpt[6:8]}" if len(adpt) == 8 else "적용일 미확인"
+    if old_site(r):
+        when += "·1년 넘은 현장, 이번에 처음 잡힘"
     members = r["members"] if r.get("members") is not None else "?"
     sites = f", 현장 {r['sites']}곳" if r.get("sites", 1) > 1 else ""
     if short:

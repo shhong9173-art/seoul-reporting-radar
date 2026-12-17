@@ -76,7 +76,8 @@ def beat_of(name):
 # 12-10 인사 감시: 이사·핵심 임원(KMP)·고위 경영진 변경 공시 가운데 MD·CEO·회장(이사회 의장)의 선임·사임이면 A(그 밖 임원 변경은 B 그대로).
 # 공시 설명(RSS)에 직함이 있거나, 첨부 PDF 첫머리에 '… appointed as Managing Director'·'cessation of Mr X as CEO'처럼 그 직함의 선임·사임이 적힌 것만 —
 # 'will report to the Managing Director'처럼 직함이 곁들여 나온 것은 아니다.
-PERSONNEL = re.compile(r"change in (?:directors?|key managerial|management|senior management)|kmp|appointment|cessation|resignation|"
+# 12-13: 'kmp' 앞뒤의 \b가 원시 문자열 안에서 글자 그대로가 아니라 백스페이스 문자(\x08)로 들어가 있어 'KMP'만 적힌 공시를 임원 변경으로 못 봤다
+PERSONNEL = re.compile(r"change in (?:directors?|key managerial|management|senior management)|\bkmp\b|appointment|cessation|resignation|"
                        r"re-?designation|succession", re.I)
 TOP_ROLE = r"(?:managing director|chief executive(?: officer)?|\bceo\b|chair(?:man|person)\b)"
 TOP_IN_DESC = re.compile(TOP_ROLE, re.I)
@@ -120,10 +121,22 @@ LETTERHEAD = re.compile(r"^.{0,120}?\b(?:Regd\.?|Registered)\s*Office\s*:.{0,600
 SUBJECT_START = re.compile(r"\b(?:Sub(?:ject)?\s*[:.\-–]|Dear\s+Sir)", re.I)
 
 
+# 12-12 운영: 보도자료·공시를 붙여 보내는 공문(「Dear Sir/Ma'am Sub: Press Release Please find enclosed herewith a copy … Company Secretary &
+# Compliance Officer Encl: As above」)이 첫머리 400자를 채워 보도자료 본문이 안 보였다 — 'Please find enclosed … Encl: As above'까지 떼고 그 뒤부터
+COVER_LETTER = re.compile(r"^.{0,200}?\bPlease find (?:enclosed|attached)\b.{0,500}?\bEncl(?:osures?)?\s*[:.]?\s*(?:As above|a/a)\b\s*", re.S | re.I)
+# 거래소 받는 곳 주소(「Date: … To, National Stock Exchange … Dalal Street,」)로 시작하고 어디에도 제목(Sub:)이 없으면 본문이 없는 것
+ADDRESS_ONLY = re.compile(r"^(?:Date\s*:.{0,40}?)?\s*To,?\s.{0,400}(?:Stock Exchange|Dalal Street|Exchange Plaza)", re.S | re.I)
+
+
 def strip_letterhead(text):
     t = LETTERHEAD.sub("", text, count=1).strip()
     m = SUBJECT_START.search(t[:600])
-    return t[m.start():] if m and re.search(r"Stock Exchange|BSE Limited|Dalal Street", t[:m.start()], re.I) else t
+    if m and re.search(r"Stock Exchange|BSE Limited|Dalal Street", t[:m.start()], re.I):
+        t = t[m.start():]
+    elif not SUBJECT_START.search(t) and ADDRESS_ONLY.match(t):
+        return ""
+    rest = COVER_LETTER.sub("", t, count=1).strip()
+    return rest if len(rest) >= 40 else t
 
 
 def pdf_head(content, n=600):

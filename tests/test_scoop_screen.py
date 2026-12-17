@@ -195,6 +195,34 @@ class Selection(unittest.TestCase):
         # 긴 회사 이름부터 지운다(한국타이어앤테크놀로지 → '앤테크놀로지'가 낱말로 남던 것)
         self.assertEqual(s.terms_from("한국타이어앤테크놀로지 · 생산설비", "한국타이어"), ["생산설비"])
 
+    def test_scout_contract_headline_is_searched_by_the_contract_name_12_12(self):
+        # 12-12 운영: 레이더 기사 틀 「S-OIL, 신규 계약 28.46조원…고객사·물량은」을 'S-OIL 신규 계약'으로 찾아, 요약에 '신규'·'계약'이 있는
+        # 온산공장 자가발전 기사가 근거로 붙었다(관련 보도 있음). 원문(20261211800354) 체결계약명은 '정유제품 공급계약'
+        now = dt.datetime(2026, 12, 12, 8, 18, tzinfo=KST)
+        clues = {"items": [{"id": "soil", "team": "t", "published": "2026-12-11", "source": "레이더", "companies": ["S-OIL"],
+                            "routine": False, "tier": "공개 원자료 추적", "title": "S-OIL, 신규 계약 28.46조원…고객사·물량은",
+                            "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261211800354"}]}
+        row = next(r for r in s.select(clues, {}, now=now) if r["id"] == "clue:soil")
+        self.assertEqual((row["bodyTitle"], row["terms"]), (True, []))   # 틀 말로 찾지 않는다
+        # 원문 요점 읽기가 공급계약 공시로 읽는다(제목은 공시 이름이 아니다)
+        import dart_filing_facts as f
+        def fail(*a, **k):
+            raise OSError("offline")
+        f.enrich([row], "k", {}, fetch_documents=fail, get=None)
+        self.assertEqual(row["filing"]["type"], "공급계약")
+        row["filing"] = {"type": "공급계약", "facts": [["체결계약명", "정유제품 공급계약"], ["계약상대", "Aramco Trading Singapore PTE. LTD."]]}
+        kept, count = s.apply_body_titles([row])
+        self.assertEqual(count["read"], 1)
+        self.assertEqual(s.queries(kept[0])[0], "S-OIL 정유제품")
+        other = {"title": "S-OIL, 온산공장 자가발전 확대…샤힌 가동 앞두고 전력비 부담 낮춘다",
+                 "text": "S-OIL이 신규 발전설비 계약을 맺고", "url": "o", "date": "2026-12-11"}
+        self.assertEqual(s.judge(kept[0], channels([other]), now=now)[0], "미보도 후보")
+        same = {"title": "S-OIL, 아람코 트레이딩에 28조 정유제품 공급", "text": "", "url": "a", "date": "2026-12-11"}
+        self.assertEqual(s.judge(kept[0], channels([same]), now=now)[0], "관련 보도 있음")
+        # 원문 링크가 없는 같은 틀은 그대로(형식 공시가 아니다)
+        clues["items"][0]["url"] = "https://example.com/x"
+        self.assertFalse(next(r for r in s.select(clues, {}, now=now) if r["id"] == "clue:soil").get("bodyTitle"))
+
     def test_english_contract_names_search_by_supply_region(self):
         # 11-22 운영: 대한전선 20261116800835 'SUPPLY AND INSTALLATION OF 400kV POWER CABLES …(NDC460)'을 '대한전선 SUPPLY',
         # '대한전선 SUPPLY AND'로 찾았다 — 기사는 「대한전선, 2,717억원 규모 싱가포르 400kV 초고압 케이블 수주」
@@ -438,6 +466,27 @@ class Screen(unittest.TestCase):
         self.assertEqual(doc["confirmedScoops"], 0)
         self.assertEqual(sum(doc["counts"].values()), len(rows))
 
+    def test_share_deal_closing_date_correction_is_checked_as_closing_12_12(self):
+        # 12-12 운영: 포스코홀딩스 20261211800322 정정(취득예정일자 확정)이 '착공'으로 찾아 「…지분 30% 취득…1조원 투자 마무리」를 못 봤다
+        now = dt.datetime(2026, 12, 12, 8, 0, tzinfo=KST)
+        fix = {"reason": "회사명, 대표자, 자본금, 발행주식수, 취득주식수 등 확정에 따른 정정",
+               "changes": [["취득예정일자", "-", "2026-12-11"]], "material": ["취득예정일자 확정"]}
+        row = {"id": "clue:mp", "kind": "단서", "company": "포스코홀딩스", "title": "포스코홀딩스 [기재정정]타법인주식및출자증권취득결정(자율공시)",
+               "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261211800322", "published": "2026-12-11",
+               "terms": ["MinPos Pty Ltd.", "지분"], "alts": {}, "verdict": "관련 보도 있음", "filing": {"type": "타법인주식취득", "correction": fix}}
+        cc = s.correction_check_of(row)
+        self.assertEqual((cc["terms"], cc["queries"][1]), (["완료"], "포스코홀딩스 지분 완료"))
+
+        def get(url, params=None, headers=None, timeout=None):
+            if "naverapihub" in url:
+                return R(200, {"items": [{"title": "포스코홀딩스, 호주 리튬 중간지주사 지분 30% 취득…1조원 투자 마무리",
+                                          "description": "MinPos Pty Ltd. 지분 30%를 1조94억원에 취득", "originallink": "https://n/mp",
+                                          "pubDate": "Fri, 11 Dec 2026 17:00:00 +0900"}]})
+            return R(200, content=b"<rss><channel></channel></rss>")
+        with patch.dict(os.environ, {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}):
+            rows, n = s.check_corrections([row], now=now, get=get, sleep=lambda x: None)
+        self.assertEqual((n, rows[0]["correctionCheck"]["word"], rows[0]["correctionCheck"]["verdict"]), (1, "완료", "관련 보도 있음"))
+
     def test_material_correction_is_checked_for_its_own_coverage(self):
         # 두산에너빌리티 20261026800529(10-31 운영): 원 계약 기사는 있으나 정정(계약기간 종료일 +7개월) 기사는 따로 찾아야 했다
         now = dt.datetime(2026, 10, 31, 7, 10, tzinfo=KST)
@@ -519,6 +568,10 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.change_word({"material": ["취득예정일자 -36개월"], "reason": "취득완료(취득가액 및 취득일자 확정)에 따른 정정"}), "완료")
         self.assertIsNone(s.change_word({"changes": [["a", "1", "2"]]}))
         self.assertEqual(s.change_word({"material": ["계약기간 확정"]}), "착공")  # 착공지시서 수령으로 기간이 정해짐
+        # 12-12 포스코홀딩스 MinPos 지분 취득 정정: 취득예정일자가 정해짐 → 거래 마무리('완료'), 계약기간이 섞이면 그대로 착공
+        self.assertEqual(s.change_word({"material": ["취득예정일자 확정"]}, "타법인주식취득"), "완료")
+        self.assertIn("마무리", s.CHANGE_WORDS[s.change_word({"material": ["취득예정일자 확정"]})])
+        self.assertEqual(s.change_word({"material": ["계약기간 - 시작일 확정", "취득예정일자 확정"]}), "착공")
         self.assertEqual(s.change_word({"material": ["사유에 소송·판결"]}), "판결")  # 11-11 영풍 조업정지 취소소송 1심 정정
         self.assertIn("승소", s.CHANGE_WORDS["판결"])
         self.assertIsNone(s.change_word({"material": ["계약상대 공개(현대건설)", "공시유보 해제"]}))  # 기사는 상대 이름을 쓴다
@@ -604,6 +657,23 @@ class Screen(unittest.TestCase):
         self.assertTrue(s.sports_article({"url": "https://n.news.naver.com/x", "title": "KBL 현대모비스 3연승"}))
         self.assertFalse(s.sports_article({"url": "https://www.etnews.com/2026/1", "title": "현대차 노조, 파업 시즌 돌입"}))
 
+    def test_counterparty_deal_headline_words(self):
+        # 12-11 운영: 여천NCC 「영업양수결정」(한화솔루션 여수 PE)이 '미보도 후보' — 기사 제목은 '인수·매각'이 아니라 '투입·통합'으로 썼다.
+        # 레이더(digest.mjs)가 타사 공시 양수도 항목의 '인수' 낱말 묶음을 넓혀 보낸다(통합·재편·출자·양수·양도 …)
+        art = {"title": "한화솔루션, 여천NCC에 2725억 투입…석화 통합 속도", "url": "https://example.com/news/1", "date": "2026-12-11",
+               "text": "한화솔루션이 여수 PE 사업을 여천NCC에 넘기는 석유화학 재편을 진행한다."}
+        now = dt.datetime(2026, 12, 11, 21, 30, tzinfo=KST)
+        old = {"id": "dcp:20261211000375", "company": "한화솔루션", "terms": ["인수"], "alts": {"인수": ["인수", "매각", "M&A"]}, "must": ["여천NCC"],
+               "numbers": [], "unit": "", "strict": True, "generic": [], "since": "2026-12-11", "title": "x"}
+        self.assertEqual(s.judge(old, channels([art]), now=now)[0], "미보도 후보")
+        deal = ["인수", "매각", "M&A", "양수", "양도", "넘겨", "넘긴", "넘기", "통합", "재편", "출자", "합병", "분할", "이관", "사업 이전", "구조조정"]
+        verdict, ev = s.judge({**old, "alts": {"인수": deal}}, channels([art]), now=now)
+        self.assertEqual(verdict, "관련 보도 있음")
+        self.assertTrue(ev[0]["why"].startswith("제목에 회사·낱말(인수)"))
+        # 공시 회사(must)가 없는 기사는 여전히 다른 건일 수 있다
+        other = {**art, "title": "한화솔루션, 태양광 사업 통합 속도", "text": "한화솔루션이 태양광 사업을 재편한다."}
+        self.assertEqual(s.judge({**old, "alts": {"인수": deal}}, channels([other]), now=now)[0], "미보도 후보")
+
     def test_roundup_headline_counts_when_the_body_names_the_item(self):
         # 11-30 운영: 일본 수산화칼륨 일몰 연장 항목에 묶음 기사 「…日 반덤핑 3건 최종 결정」이 '본문에만'으로 붙어 미보도 후보
         art = {"title": "LG화학은 제외, 포스코·KG스틸·유니드는 관세 유지…日 반덤핑 3건 최종 결정", "url": "https://sateconomy.co.kr/news/view/1",
@@ -648,6 +718,46 @@ class Screen(unittest.TestCase):
         # 설명에 숫자가 없거나 다른 원천이면 그대로
         self.assertEqual(s.from_clue({**clue, "note": None})["numbers"], [])
         self.assertEqual(s.from_clue({**clue, "source": "DART"})["title"], "SK이노베이션 · 해외판매")
+
+    def test_stake_filing_clue_is_searched_by_holder_and_stake_12_12(self):
+        # 12-12 운영: '영풍 · 대량보유(5%) · 영풍개발 +0.13%p'가 회사 이름을 지운 '개발'로 "영풍 개발"을 찾았다
+        base = {"id": "a47ece68528d3173", "team": "철강·비철", "published": "2026-12-03", "source": "DART 지분공시",
+                "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261203000018", "companies": ["영풍"], "tier": "공개 원자료 추적"}
+        c = s.from_clue({**base, "title": "영풍 · 대량보유(5%) · 영풍개발 +0.13%p"})
+        self.assertEqual((c["terms"], c["must"], c["since"], s.queries(c)), (["영풍개발", "지분"], ["영풍개발"], "2026-12-03",
+                                                                          ["영풍 영풍개발", "영풍 영풍개발 지분"]))
+        insider = s.from_clue({**base, "title": "영풍 · 임원·주요주주 · 장세환(10%이상주주) +1.47%p"})
+        self.assertEqual(insider["terms"], ["장세환", "지분"])
+        self.assertEqual(s.from_clue({**base, "companies": ["현대모비스"], "title": "현대모비스 · 대량보유(5%) · 기아 +0.33%p"})["terms"], ["기아", "지분"])
+        self.assertEqual(s.from_clue({**base, "companies": ["현대차"], "title": "현대차 · 대량보유(5%) · 국민연금공단 -1.02%p"})["alts"]["국민연금공단"],
+                         ["국민연금공단", "국민연금"])
+        # 보고자가 그 회사 자신이면 지금처럼 제목 낱말
+        self.assertNotEqual(s.from_clue({**base, "title": "영풍 · 대량보유(5%) · 영풍 +0.10%p"}).get("must"), ["영풍"])
+        ch = lambda *items: channels([{"title": t, "text": d, "date": "2026-12-03", "url": f"https://n/{i}"}
+                                      for i, (t, d) in enumerate(items)])
+        now = dt.datetime(2026, 12, 12, 8, 0, tzinfo=KST)
+        self.assertEqual(s.judge(c, ch(("영풍개발 등, 영풍 지분 56.42%로 확대", "경영권 영향 목적")), now=now)[0], "관련 보도 있음")
+        # 회사 이름과 '개발'만 겹친 다른 기사는 근거가 아니다
+        self.assertEqual(s.judge(c, ch(("영풍, 석포제련소 신기술 개발 착수", "환경 개선")), now=now)[0], "미보도 후보")
+        self.assertEqual(s.judge(insider, ch(("주요주주 장세환, 영풍 주식 보유 증가", "")), now=now)[0], "관련 보도 있음")
+
+    def test_patent_is_searched_by_its_technical_word_not_generic_words_12_12(self):
+        # 12-12 운영: 특허 제목의 일반 낱말("기아 차량", "기아 차량 도어용")로 찾아 PBV 기술 공개·대통령 표창 기사가 '관련 보도 있음' 근거가 됐다
+        base = {"team": "특허", "published": "2026-12-09", "source": "KIPRIS 공개특허", "companies": ["기아"], "tier": "공개 원자료 추적",
+                "url": "https://doi.org/10.8080/1020260174333"}
+        hinge = s.from_clue({**base, "id": "p1", "title": "차량 도어용 힌지 모듈 및 이를 포함하는 차량 (기아, 현대자동차)"})
+        self.assertEqual((hinge["terms"], hinge["must"]), (["힌지", "도어"], ["힌지"]))
+        self.assertEqual(s.queries(hinge)[:2], ["기아 힌지", "기아 힌지 도어"])
+        anode = s.from_clue({**base, "id": "p2", "title": "이차전지용 음극재 및 이의 제조방법 (기아, 현대자동차)"})
+        self.assertEqual(anode["terms"][:2], ["음극재", "이차전지"])
+        # 기술 낱말이 없는 특허는 심사하지 않는다(낱말 없는 단서와 같음)
+        self.assertEqual(s.from_clue({**base, "id": "p3", "title": "차량 제어 시스템 및 이를 이용하는 차량 제어 방법 (기아, 현대자동차)"})["terms"], [])
+        ch = lambda *items: channels([{"title": t, "text": d, "date": "2026-12-09", "url": f"https://n/{i}"} for i, (t, d) in enumerate(items)])
+        now = dt.datetime(2026, 12, 12, 8, 0, tzinfo=KST)
+        self.assertNotEqual(s.judge(hinge, ch(("현대차·기아, 코리아 테크 페스티벌서 PBV 핵심 기술 공개", "차량 도어 모듈 등")), now=now)[0], "관련 보도 있음")
+        self.assertEqual(s.judge(hinge, ch(("기아, 차량 도어 힌지 신기술 특허", "도어 힌지 모듈")), now=now)[0], "관련 보도 있음")
+        # 기술 낱말이 있는 특허 단서(10-12 고정자 냉각 장치)는 지금처럼
+        self.assertEqual(s.from_clue({**base, "id": "p4", "title": "고정자 냉각 장치 (기아, 현대자동차)"})["terms"], ["고정자", "냉각"])
 
     def test_domestic_recall_is_searched_by_model_strictly(self):
         # 10-31 운영 단서(clues.json 384a5fb21a248f1e) + 공지 줄(scoop.json details)
@@ -737,6 +847,19 @@ class Screen(unittest.TestCase):
         self.assertIsNone(s.stake_terms({**row, "filing": {"type": "공급계약", "facts": facts}}))
         # 원문을 못 읽어도 제목 낱말은 기사 말로 바뀐다
         self.assertEqual(s.news_terms(["타법인주식및출자증권처분"])[0], ["지분 매각"])
+
+    def test_yeosu_restructuring_filings_use_headline_words(self):
+        # 12-12 운영: 여수 석화 재편 공시 단서(한화솔루션 영업양수결정·DL케미칼 비유동자산처분·타인을위한채무보증)가 공시 말 그대로 찾아 '미보도 후보'
+        for body, company, first in [("영업양수결정(자율공시)(종속회사의주요경영사항)", "한화솔루션", "인수"), ("비유동자산처분결정", "DL케미칼", "매각"),
+                                     ("타인을위한채무보증결정", "DL케미칼", "채무보증")]:
+            self.assertEqual(s.news_terms(s.terms_from(body, company))[0], [first], body)
+        self.assertEqual(s.news_terms(["영업양도"])[0], ["영업양도"])      # 영업양도는 그대로
+        terms, alts = s.news_terms(s.terms_from("영업양수결정(자율공시)(종속회사의주요경영사항)", "한화솔루션"))
+        row = {"id": "clue:a2e2", "kind": "단서", "company": "한화솔루션", "title": "한화솔루션 · 영업양수결정(자율공시)", "terms": terms, "alts": alts,
+               "numbers": [], "ratios": [], "unit": "", "strength": 1, "published": "2026-12-11"}
+        hit = {"title": "한화솔루션, 여천NCC에 2725억 투입…석화 통합 속도", "text": "", "url": "y", "date": "2026-12-11"}
+        verdict, ev = s.judge(row, channels([hit]), now=dt.datetime(2026, 12, 12, 11, 55, tzinfo=KST))
+        self.assertEqual((verdict, [e["url"] for e in ev]), ("관련 보도 있음", ["y"]))
 
     def test_production_halt_matches_shutdown_order_headlines(self):
         # 11-02 운영: 영풍 [기재정정]생산중단(석포 조업정지)이 '미보도 후보' — 같은 날 [단독] '영풍, 조업정지 10일 취소소송 1심 승소'

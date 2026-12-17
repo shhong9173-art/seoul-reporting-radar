@@ -305,14 +305,18 @@ export async function scoopScreen(ctx, args) {
   const out = [`단독 후보 심사 · ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`
     + ` · 후보 ${doc.candidates.length} · ${VERDICTS.map((v) => `${v} ${c[v] ?? 0}${v === '관련 보도 있음' && doc.earlierOnly ? `(그중 문서 날짜보다 앞선 기사만 ${doc.earlierOnly})` : ''}${v === '미보도 후보' && doc.promotedEarlier ? `(그중 앞선 기사만 있던 공식 문서 ${doc.promotedEarlier})` : ''}`).join(' · ')}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
-  let shown = 0; let hidden = 0;
+  let shown = 0; let hidden = 0; const cut = [];
   for (const v of want) {
     const group = doc.candidates.filter((x) => x.verdict === v && (!q || String(x.company).includes(q) || String(x.title).includes(q))
       && (!team || x.team === team));
     const visible = group.filter((x) => includeKilled || verdictOf.get(x.id)?.verdict !== '킬');
     hidden += group.length - visible.length;
     if (!visible.length) continue;
-    out.push(`\n■ ${v} (${visible.length})`);
+    // 12-13: limit이 찬 뒤의 갈래는 줄 없는 머리만 뜨던 것 — 머리를 빼고 맨 아래에 남은 수로
+    const take = Math.min(visible.length, limit - shown);
+    if (take < visible.length) cut.push(`${v} ${visible.length - take}`);
+    if (!take) continue;
+    out.push(`\n■ ${v} (${visible.length}${take < visible.length ? `, 앞 ${take}건` : ''})`);
     for (const x of visible) {
       if (shown >= limit) break;
       shown++;
@@ -345,6 +349,7 @@ export async function scoopScreen(ctx, args) {
       out.push(`   id ${x.id}`);
     }
   }
+  if (cut.length) out.push(`\n… limit ${limit}에서 잘려 안 보인 후보: ${cut.join(' · ')}건 — limit=(최대 60)이나 verdict=로 다시 조회`);
   if (hidden) out.push(`\n(기자가 '킬'로 판정한 ${hidden}건 숨김: include_killed=true)`);
   if (!shown) out.push('\n조건에 맞는 후보 없음.');
   out.push('\n다음: 미보도 후보는 source_document·dart_find_text로 원문 → news_check로 낱말 바꿔 재검색 → candidate_check. 보고는 잡힌 사실/기사 가치/확인 질문/원문/판단 순. 판정은 candidate_feedback(item_id=id).');

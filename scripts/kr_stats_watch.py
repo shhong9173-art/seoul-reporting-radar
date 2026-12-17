@@ -205,6 +205,12 @@ def census_series(s, key, since, now, http):
     return [p for p in pts if p["p"]], "백만달러", f"US Census 수입 {s.get('level', 'HS4')} {s['hs']} · KOREA, SOUTH · GEN_VAL_MO"
 
 
+def num_text(v):
+    """값 그대로(천 단위 쉼표, 소수는 있는 만큼). ':,g'는 유효숫자 6자리라 12-13 화면에 하이브리드 승용차 수출 전년 같은 달이
+    '1.22857e+06'(천달러)으로 찍히고 끝자리도 깎였다."""
+    return f"{v:,.4f}".rstrip("0").rstrip(".") if isinstance(v, float) else f"{v:,}"
+
+
 def series_signals(pts, rules, yoy_pct):
     """pts oldest→newest. Statements about the newest month only, each with the dates and values it rests on."""
     if len(pts) < 2:
@@ -213,8 +219,10 @@ def series_signals(pts, rules, yoy_pct):
     by = {p["p"]: p["v"] for p in pts}
     prev = pts[-2]
     ly = by.get(prev_ym(cur["p"], 12))
-    mom = round((cur["v"] - prev["v"]) / prev["v"] * 100, 2) if prev["v"] else None
-    yoy = round((cur["v"] - ly) / ly * 100, 2) if ly else None
+    # 12-12 운영: 둘째 자리로 반올림해 저장하고(271.25) 화면이 다시 첫째 자리로 반올림하자(+271.3%) 같은 줄의 신호 글(+271.2%, 원값 271.246)과
+    # 0.1이 어긋났다(美 수입 한국산 열연강판). 처음부터 원값을 첫째 자리로 한 번만 반올림해 저장하고, 신호 글도 그 값을 쓴다.
+    mom = round((cur["v"] - prev["v"]) / prev["v"] * 100, 1) if prev["v"] else None
+    yoy = round((cur["v"] - ly) / ly * 100, 1) if ly else None
     out = []
     gap = rules.get("recordGapMonths", 12)
     for high in (True, False):
@@ -225,9 +233,9 @@ def series_signals(pts, rules, yoy_pct):
         elif prior is not None and months_between(prior["p"], cur["p"]) >= gap:
             n = months_between(prior["p"], cur["p"])
             same = prior["v"] == cur["v"]
-            out.append({"kind": f"{word}(기간)", "text": f"{prior['p']}({prior['v']:,g}) 이후 {word} — {n}개월 만" + (" (그 달과 같은 값)" if same else "")})
+            out.append({"kind": f"{word}(기간)", "text": f"{prior['p']}({num_text(prior['v'])}) 이후 {word} — {n}개월 만" + (" (그 달과 같은 값)" if same else "")})
     if yoy is not None and abs(yoy) >= yoy_pct:
-        out.append({"kind": "전년 대비 큰 변동", "text": f"전년 같은 달({prev_ym(cur['p'], 12)}, {ly:,g}) 대비 {yoy:+.1f}%"})
+        out.append({"kind": "전년 대비 큰 변동", "text": f"전년 같은 달({prev_ym(cur['p'], 12)}, {num_text(ly)}) 대비 {yoy:+.1f}%"})
     streak, sign = 0, None
     for p in reversed(pts):
         base = by.get(prev_ym(p["p"], 12))
@@ -268,6 +276,16 @@ def kaida_signals(months, cfg, rules):
         rows.append(r)
         if brand not in beats:
             continue
+        # a non-beat brand passing a beat brand this month
+        overt = sorted(((other, orank) for other, orank in rank.items()
+                        if other not in beats and other in prank and brand in prank and orank < rank[brand] and prank[other] > prank[brand]),
+                       key=lambda t: t[1])
+        # 12-12 운영: 'Honda 순위 15위 → 25위'와 '순위 역전: Honda 15위 → 25위 — …10곳이 앞섬', 'Volkswagen 순위 8위 → 9위'와
+        # '순위 역전: Porsche 7위 · Volkswagen 9위 — 직전 달은 Volkswagen 8위 · Porsche 9위'가 같은 순위 이동을 두 번 적었다 —
+        # 역전 줄이 순위 이동을 다 담으면(여럿을 한 줄로 묶었거나, 내려간 칸 수만큼 앞선 곳이 다 적혔으면) 순위 변화 줄은 뺀다
+        drop = (r["rank"] or 0) - (r["prevRank"] or 0)
+        moved_in_overtake = bool(overt) and (len(overt) > 2 or drop == len(overt))
+        move_top = False
         if r["prevRank"] and r["rank"] != r["prevRank"]:
             # 출입처 두 브랜드가 순위를 맞바꾸면 한 줄(올라간 쪽 이름으로) — 11-03: BMW 2→3위·벤츠 3→2위가 B 두 줄
             mate = next((b for b in beats if b != brand and b in rank and b in prank
@@ -278,24 +296,23 @@ def kaida_signals(months, cfg, rules):
                 text = f"{brand} 순위 {r['prevRank']}위 → {r['rank']}위({prev_ym(cur_p)} → {cur_p})"
                 if mate:
                     text = f"순위 맞바꿈: {brand} {r['prevRank']}위 → {r['rank']}위 · {mate} {prank[mate]}위 → {rank[mate]}위({prev_ym(cur_p)} → {cur_p})"
-                out.append({"brand": brand, "kind": "순위 변화", "text": text, "top": min(r["rank"], r["prevRank"]) <= 3})
+                if moved_in_overtake and not mate:
+                    move_top = min(r["rank"], r["prevRank"]) <= 3  # 역전 줄이 그 무게를 넘겨받는다
+                else:
+                    out.append({"brand": brand, "kind": "순위 변화", "text": text, "top": min(r["rank"], r["prevRank"]) <= 3})
         for s in sig:
             if s["kind"] in ("조회 범위 최고", "조회 범위 최저", "최고(기간)", "최저(기간)", "전년 대비 큰 변동"):
                 out.append({"brand": brand, "kind": s["kind"], "text": f"{brand} 신규등록 {r['units']:,.0f}대 · {s['text']}", "top": s["kind"] != "전년 대비 큰 변동"})
-        # a non-beat brand passing a beat brand this month
-        overt = sorted(((other, orank) for other, orank in rank.items()
-                        if other not in beats and other in prank and brand in prank and orank < rank[brand] and prank[other] > prank[brand]),
-                       key=lambda t: t[1])
         if len(overt) > 2:
             # 12-01: Honda 15위 → 25위(11월 4대)에 '순위 역전' 줄이 11개(Jeep·Lincoln·…·Ford 하나씩) — 셋 넘으면 한 줄로
             names = "·".join(f"{o} {r_}위" for o, r_ in overt[:3]) + (f" 외 {len(overt) - 3}곳" if len(overt) > 3 else "")
             out.append({"brand": brand, "kind": "순위 역전",
                         "text": f"순위 역전: {brand} {prank[brand]}위 → {rank[brand]}위({cur_p}) — 직전 달 {brand}보다 아래였던 {len(overt)}곳({names})이 앞섬",
-                        "top": rank[brand] <= 5})
+                        "top": rank[brand] <= 5 or move_top})
         else:
             for other, orank in overt:
                 out.append({"brand": brand, "kind": "순위 역전", "text": f"순위 역전: {other} {orank}위 · {brand} {rank[brand]}위({cur_p}) — 직전 달은 {brand} {prank[brand]}위 · {other} {prank[other]}위",
-                            "top": rank[brand] <= 5})
+                            "top": rank[brand] <= 5 or move_top})
     return sorted(rows, key=lambda r: r["rank"] or 99), out
 
 
@@ -332,8 +349,12 @@ def hs6_series(cfg, digest):
                 continue
             out.append(({"id": f"hs6-{code}-{cc}-{flow}", "label": f"HS{code} {x.get('label')} {word_}", "beats": beats, "kind": "customs", "yoyPct": 30,
                          **({"keyword": word} if word else {})},
-                        pts, "천달러", "관세청 품목별 수출입실적(HS6·월, 국가 전체)"))
+                        pts, "천달러", f"관세청 품목별 수출입실적(HS6·월, {SCOPE.get(cc, '국가 전체')})"))
     return out
+
+
+# 12-12: 미국향·중국산 줄의 출처에도 '국가 전체'(모든 상대국 합계)가 붙어 미국·중국 한정인지 헷갈렸다.
+SCOPE = {"all": "국가 전체", "us": "미국향", "cn": "중국산"}
 
 
 def load_hs6(path=None):
@@ -369,7 +390,7 @@ def run(cfg, *, now, previous=None, http=None, ecos_key="", kosis_key="", census
                 if eid not in have:
                     events.append({"id": eid, "kind": "월간 통계", "signal": x["kind"], "series": s["id"], "period": summary["period"],
                                    "company": "·".join(s.get("beats", [])), "detectedAt": stamp, **({"keyword": s["keyword"]} if s.get("keyword") else {}),
-                                   "text": f"{s['label']} {summary['period']} {summary['value']:,g}({unit}) · {x['text']}"})
+                                   "text": f"{s['label']} {summary['period']} {num_text(summary['value'])}({unit}) · {x['text']}"})
                     have.add(eid)
 
     for src, items, key, fetch in (("ECOS", cfg.get("ecos", []), ecos_key, ecos_series), ("KOSIS", cfg.get("kosis", []), kosis_key, kosis_series),
@@ -448,7 +469,7 @@ def run(cfg, *, now, previous=None, http=None, ecos_key="", kosis_key="", census
             "rules": ["같은 품목·같은 지수 기준·같은 단위 안에서만 비교한다. 지수는 수준이 아니라 기준 시점 대비 변화다.",
                       "'그 달 이후 최고·최저'는 조회 범위(설정 시작월 이후) 안의 사실이다. '역대'는 원 통계표 전체 이력으로 따로 확인한다.",
                       "수출입물가는 원화 기준(환율 효과 포함)이다. 계약통화 기준은 한국은행 원표에서 확인한다.",
-                      "KAIDA는 수입 승용차 신규등록(회원사 기준)이다. 테슬라 등 비회원 브랜드는 빠질 수 있다.",
+                      "KAIDA는 수입 승용차 신규등록(협회 회원사 기준)이다. 목록에 없는 브랜드는 0대가 아니라 집계 밖일 수 있다.",  # 12-13: 테슬라는 표 1위로 나오는데 '테슬라 등 비회원'이라 적던 것
                       "미국 수입(Census)은 한국산 일반수입액(GEN_VAL_MO, 달러 명목)이다. 물량·단가·관세 영향은 따로 확인하고, 월별 변동이 크니 누적·전년 대비로 본다.",
                       "통계 발표 날 보도자료가 함께 나오는 경우가 많다. 같은 수치 기사는 news_check로 먼저 본다.",
                       "조회 실패·미설정은 0건이 아니라 미확인."],

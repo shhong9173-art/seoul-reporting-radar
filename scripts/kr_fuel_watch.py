@@ -211,7 +211,9 @@ def run(key, *, now, previous=None, get=None, sleep=time.sleep):
         c = company_of(row)
         if c:
             beat.append((row_key(row), slim(row, c)))
-    check = {"source": SOURCE, "status": "ok", "rows": total, "beatRows": len(beat)}
+    # 12-12 kr_fuel: '새 신고 0건'만으로는 출입처가 안 냈는지 원천 목록이 멈췄는지 모른다 — 목록 전체의 가장 늦은 등록일을 남긴다
+    regs = [d for d in (ymd(r.get("DATA_REG_DT")) for r in rows) if d]
+    check = {"source": SOURCE, "status": "ok", "rows": total, "beatRows": len(beat), **({"latestRegistered": max(regs)} if regs else {})}
     baseline = not seen
     fresh = [(k, x) for k, x in beat if k not in seen]
     bulk = not baseline and len(fresh) > BULK_LIMIT
@@ -281,7 +283,7 @@ def run_any(keys, **kw):
     return (doc if keys else run("", **kw)), None, refused
 
 
-def build(previous, now, keys, *, get=None, session=None, sleep=time.sleep, us_get=None, tsbs=None):
+def build(previous, now, keys, *, get=None, session=None, sleep=time.sleep, us_get=None, tsbs=None, invs=None):
     """한 번 실행의 저장 문서. 돌려줌: (doc, {keyName, refused, fuelFailed, free}).
     연비 목록과 무상점검·수리 게시판(kr_free_repair.py)은 따로 읽는다 — 한쪽이 실패해도 다른 쪽은 저장한다."""
     import kr_free_repair
@@ -307,6 +309,9 @@ def build(previous, now, keys, *, get=None, session=None, sleep=time.sleep, us_g
         # 미국 제조사 통신(서비스 캠페인·보증 연장, us-recalls 저장소 120일)과도 맞춘다 — 조회 없이 저장소끼리
         if tsbs is not None:
             fcheck["us"]["tsbLinked"] = free_repair_us.link_tsbs(free.get("items") or [], tsbs)
+        # 12-12: 미국 결함조사(ODI, us-recalls 저장소 120일)도 — 4902 혼다 스타터 무상수리 ↔ EA26007 재시동 안 됨 조사가 안 이어졌다
+        if invs is not None:
+            fcheck["us"]["invLinked"] = free_repair_us.link_investigations(free.get("items") or [], invs)
         for x in free.get("items") or []:
             x["tier"], x["why"] = kr_free_repair.classify(x)
         doc["freeRepair"] = free
@@ -333,13 +338,15 @@ def main():
             print(f"::warning title=kr-fuel-state::이전 상태 조회 실패({e}) — 이번 실행은 기준선")
     if private_store.late_scheduled_duplicate(previous, now):
         return
-    tsbs = None
+    tsbs = invs = None
     if token:
-        try:   # 미국 제조사 통신(us_recall_watch.py가 저장) — 무상수리 공지와 맞추는 데만 쓴다
-            tsbs = ((private_store.get("us-recalls", token) or {}).get("tsbs") or {}).get("items") or []
+        try:   # 미국 제조사 통신·결함조사(us_recall_watch.py가 저장) — 무상수리 공지와 맞추는 데만 쓴다
+            us_doc = private_store.get("us-recalls", token) or {}
+            tsbs = (us_doc.get("tsbs") or {}).get("items") or []
+            invs = us_doc.get("investigations") or []
         except private_store.StoreError as e:
             print(f"::warning title=kr-fuel-tsbs::미국 제조사 통신 저장소 조회 실패({e}) — 이번 실행은 통신 대조 안 함")
-    doc, info = build(previous, now, keys, tsbs=tsbs)
+    doc, info = build(previous, now, keys, tsbs=tsbs, invs=invs)
     fcheck = doc["checks"][1]
     fitems = (info["free"] or {}).get("items", [])
     print(f"::notice title=kr-free-repair::무상점검·수리 게시판 상태 {fcheck['status']} · 목록 {fcheck.get('pages', 0)}쪽 {fcheck.get('returned', 0)}건(전체 {fcheck.get('total')}) · "

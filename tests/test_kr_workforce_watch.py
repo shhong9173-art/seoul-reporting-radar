@@ -138,6 +138,26 @@ class WorkforceTest(unittest.TestCase):
         self.assertEqual(w.project_tier("현대제철 당진 사무동 청소"), "C")
         self.assertEqual(w.month_before("202601"), "202512")
 
+    def test_dash_ilyong_contractor_prefix_is_split_and_old_records_reused_12_12(self):
+        import re
+        steel = re.compile("현대제철")
+        # 12-12 운영: 괄호 없는 '-일용 ' — 시공사 이름이 공사 이름에 남아 '적용일 미확인' A로 따로 떴다
+        self.assertEqual(w.project_key("미주설비(주)-일용 현대제철 당진제철소 LNG자가발전 사업 / HVAC공사", steel), "현대제철 당진제철소 LNG자가발전 사업")
+        self.assertEqual(w.project_key("한빛설비(주)-상용 현대제철 당진 수소환원 실증 설비 사업 전기공사", steel), "현대제철 당진 수소환원 실증 설비 사업")
+        r, d, p = world()
+        first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        region = next(x for x in first["projects"] if "자가발전" in x["title"])["region"]
+        old_title = "미주설비(주)-일용 현대제철 당진 수소환원 실증 설비 사업"
+        first["projects"].append({"id": f"현대제철:{w.norm(old_title).lower()}:{region[:2]}", "company": "현대제철", "title": old_title,
+                                  "names": [old_title + " / HVAC공사"], "sites": 1, "region": region, "month": "202609", "tier": "A",
+                                  "firstSeen": "2026-10-01T09:00:00+09:00", "baseline": False})
+        r2, d2, p2 = world(oct_data=True)
+        r2.append(rec(3108, "202610", "한빛설비(주)-일용 현대제철 당진 수소환원 실증 설비 사업 / 전기공사", "44", "270"))
+        doc = w.run(CFG, now=NOW + dt.timedelta(days=20), previous=first, api=FakeApi(r2, d2, p2), clock=Clock())
+        self.assertNotIn("수소환원", json.dumps(doc["events"], ensure_ascii=False))   # 이미 알린 공사를 새 공사로 다시 알리지 않는다
+        old = next(x for x in doc["projects"] if x["title"] == old_title)
+        self.assertEqual(old["sites"], 2)
+
     def test_baseline_backfill_then_delta(self):
         r, d, p = world()
         api = FakeApi(r, d, p)
@@ -188,6 +208,22 @@ class WorkforceTest(unittest.TestCase):
         lng = next(x for x in doc["projects"] if "자가발전" in x["title"])
         self.assertEqual((lng["sites"], lng["baseline"]), (2, True))
 
+    def test_old_site_in_new_project_bundle_is_marked_and_sorted_last_12_12(self):
+        # 12-12 운영: '새 공사 현장 묶음'에 첫 현장 적용 2024-09-27·가입자 0명 현장이 새 공사처럼 섞였다(처음 잡혔을 뿐)
+        self.assertTrue(w.old_site({"adptDt": "20240927", "month": "202610"}))
+        self.assertFalse(w.old_site({"adptDt": "20251015", "month": "202610"}))   # 12개월 — 아직 새 현장으로 본다
+        self.assertFalse(w.old_site({"adptDt": None, "month": "202610"}))
+        r, d, p = world()
+        first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        r2, d2, p2 = world(oct_data=True)
+        r2.append(rec(3109, "202610", "한결전기(주)/일용/현대제철 당진 냉연 전기공사", "44", "270"))
+        d2[3109] = det(0, "20240927", "전기공사업")
+        doc = w.run(CFG, now=NOW + dt.timedelta(days=20), previous=first, api=FakeApi(r2, d2, p2), clock=Clock())
+        text = next(e["text"] for e in doc["events"] if e["kind"] == "새 공사 현장 묶음")
+        self.assertIn("새 공사 2건(2026-10 자료, 그중 1건은 첫 현장 적용이 1년 넘은 현장): 「당진 현대제철 전기공사」", text)
+        self.assertIn("(첫 현장 적용 2024-09-27·1년 넘은 현장, 이번에 처음 잡힘, 가입자 0명)", text)
+        self.assertLess(text.index("당진 현대제철 전기공사"), text.index("냉연"))
+
     def test_failures_are_unconfirmed(self):
         r, d, p = world()
         first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
@@ -233,6 +269,26 @@ class WorkforceTest(unittest.TestCase):
         gone = [e for e in back["events"] if e["kind"] == "자사 사업장 목록에서 빠짐"]
         self.assertEqual([("당진공장" in e["text"], "미뤘다가" in e["text"]) for e in gone], [(True, False)])
         self.assertNotIn("goneHeld", back)
+
+    def test_own_field_site_is_not_new_plant(self):
+        # 12-13 실제: '대한전선(주)/일용/24년 현대제철 당진 LNG 자가발전사업, 초고압케이블'(가입자 4명)이 '새 자사 사업장' A로 나오던 것
+        cfg = {"sentinel": "현대제철(주)", "companies": [
+            c for c in json.loads(w.CONFIG.read_text(encoding="utf-8"))["companies"] if c["company"] in ("현대제철", "대한전선")]}
+        r, d, p = world()
+        r += [rec(1201, ym, "대한전선(주)", "44", "270") for ym in ("202608", "202609")]
+        d[1201] = det(500, "19550221", "절연선 제조업")
+        first = w.run(cfg, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        r2, d2, p2 = world(oct_data=True)
+        r2 += [rec(1201, ym, "대한전선(주)", "44", "270") for ym in ("202608", "202609", "202610")]
+        r2.append(rec(3201, "202610", "대한전선(주)/일용/24년 현대제철 당진 LNG 자가발전사업, 초고압케이블", "44", "270"))
+        d2[1201], d2[3201] = det(500, "19550221", "절연선 제조업"), det(4, "20260901", "기타 절연선 및 케이블 제조업")
+        doc = w.run(cfg, now=NOW + dt.timedelta(days=20), previous=first, api=FakeApi(r2, d2, p2), clock=Clock())
+        got = {(e["tier"], e["kind"], e["company"]): e["text"] for e in doc["events"] if e["company"] in ("대한전선", "현대제철") and "자사" in e["kind"]}
+        self.assertIn(("A", "새 자사 사업장", "현대제철"), got)  # 순천공장은 그대로 A
+        self.assertNotIn(("A", "새 자사 사업장", "대한전선"), got)
+        field = got[("B", "새 자사 공사 현장", "대한전선")]
+        self.assertIn("가입자 4명", field)
+        self.assertIn("새 공장·사무소가 아니라 출입처가 낸 공사·납품 현장으로 보임", field)
 
     def test_time_budget_leaves_history_for_later(self):
         r, d, p = world()
@@ -330,7 +386,8 @@ class MainRunTest(unittest.TestCase):
                 return 1, [{"dataCrtYm": "202610"}]
 
         out = io.StringIO()
-        env = {"DATA_GO_KR_KEY": "k", "MCP_ACCESS_TOKEN": "t", "GITHUB_EVENT_NAME": event}
+        # GITHUB_EVENT_PATH 비움: 예약 실행 중의 테스트 단계에서 실제 예약 칸이 끼어들지 않게(시각 기준 옛 규칙으로 검사).
+        env = {"DATA_GO_KR_KEY": "k", "MCP_ACCESS_TOKEN": "t", "GITHUB_EVENT_NAME": event, "GITHUB_EVENT_PATH": ""}
         with mock.patch.dict(os.environ, env), mock.patch.object(sys, "argv", ["kr_workforce_watch.py"]), \
                 mock.patch.object(private_store, "get", return_value=previous), \
                 mock.patch.object(private_store, "put", return_value=200) as put, \

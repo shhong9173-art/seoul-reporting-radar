@@ -148,6 +148,35 @@ class Governance(unittest.TestCase):
         self.assertEqual(by["20261002000013"]["tags"], [])
         self.assertFalse(by["20261002000013"]["routine"])  # controlling-group move stays visible
 
+    def test_special_relation_dissolved_is_a_control_reason_12_12(self):
+        rows = [
+            {"rcept_no": "20261130001504", "rcept_dt": "2026-10-20", "repror": "현대모비스", "report_tp": "일반",
+             "stkrt": "30.86", "stkrt_irds": "0.19", "report_resn": "특별관계 해소"},
+            {"rcept_no": "20261202000150", "rcept_dt": "2026-10-20", "repror": "기아", "report_tp": "일반",
+             "stkrt": "33.03", "stkrt_irds": "0.33", "report_resn": "특별관계자 변동"},
+        ]
+        r = self.build({("majorstock.json", "00145880"): {"status": "000", "list": rows}})
+        by = {x["receiptNo"]: x for x in r["items"]}
+        self.assertEqual(by["20261130001504"]["tags"], ["[사유: 특별관계]"])
+        self.assertEqual(by["20261202000150"]["tags"], ["[사유: 특별관계자]"])   # 원래 꼴 그대로
+
+    def test_stake_reasons_on_separate_lines_stay_apart(self):
+        rows = [{"rcept_no": "20261210000001", "rcept_dt": "2026-12-10", "repror": "고려아연", "report_tp": "일반",
+                 "stkrt": "16.0", "stkrt_irds": "0.00",
+                 "report_resn": "- 보유주식 수 변동\r\n- 보유주식 등에 관한 계약의 변경\n"},
+                {"rcept_no": "20261210000002", "rcept_dt": "2026-12-10", "repror": "LS", "report_tp": "일반",
+                 "stkrt": "32.0", "stkrt_irds": "0.00",
+                 "report_resn": "특별관계자 보유주식수 변동\n\n특별관계자   보유주식에 관한 계약 변경"},
+                {"rcept_no": "20261210000003", "rcept_dt": "2026-12-10", "repror": "태광", "report_tp": "일반",
+                 "stkrt": "60.0", "stkrt_irds": "0.00", "report_resn": "- 장내매도"}]
+        r = self.build({("majorstock.json", "00145880"): {"status": "000", "list": rows}})
+        by = {x["receiptNo"]: x for x in r["items"]}
+        self.assertEqual(by["20261210000001"]["reason"], "보유주식 수 변동 · 보유주식 등에 관한 계약의 변경")
+        self.assertEqual(by["20261210000002"]["reason"], "특별관계자 보유주식수 변동 · 특별관계자 보유주식에 관한 계약 변경")
+        self.assertEqual(by["20261210000003"]["reason"], "장내매도")
+        self.assertIn("[사유: 계약]", by["20261210000001"]["tags"])
+        self.assertIn("[사유: 특별관계자·계약]", by["20261210000002"]["tags"])
+
     def test_first_report_is_not_a_full_change(self):
         # 11-19 운영: 국민연금공단 현대제철 '10%이상주주' 첫 보고 — 증감 칸 10.00%p = 보유 10.00% → '[지분율 +10.00%p]'가 아니라 첫 보고
         rows = [{"rcept_no": "20261119000277", "rcept_dt": "2026-11-19", "repror": "국민연금공단", "isu_exctv_rgist_at": "-",
@@ -164,6 +193,19 @@ class Governance(unittest.TestCase):
         self.assertFalse(first["routine"])
         self.assertNotIn("firstReport", later)
         self.assertEqual(later["tags"], ["[지분율 +1.24%p]"])
+
+    def test_treasury_cancellation_reason_comes_first(self):
+        # 12-12 운영: 태광 대신인터내셔날 — 자기주식 소각으로 오른 비율이 [사유: 특수관계]만 붙어 매수로 읽혔다
+        rows = [{"rcept_no": "20261201000066", "rcept_dt": "2026-10-20", "repror": "대신인터내셔날", "report_tp": "일반",
+                 "stkrt": "47.18", "stkrt_irds": "1.07",
+                 "report_resn": "장내매수 및 자기주식 소각으로 인한 지분율 변동\n특수관계인 장내매도"},
+                {"rcept_no": "20261201000067", "rcept_dt": "2026-10-20", "repror": "대신인터내셔날", "report_tp": "일반",
+                 "stkrt": "47.30", "stkrt_irds": "0.12", "report_resn": "장내매수"}]
+        r = self.build({("majorstock.json", "00145880"): {"status": "000", "list": rows}})
+        by = {x["receiptNo"]: x for x in r["items"]}
+        self.assertIn("[사유: 자사주 소각·특수관계]", by["20261201000066"]["tags"])
+        self.assertIn("[지분율 +1.07%p]", by["20261201000066"]["tags"])
+        self.assertEqual(by["20261201000067"]["tags"], [])
 
     def test_beat_name_tries_exact_dart_spelling_only(self):
         codes, missing = g.resolve_codes(["동성케미칼"], {"companies": {}}, {"동성케미컬": [["00999999", "102260"]]})

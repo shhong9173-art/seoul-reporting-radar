@@ -50,9 +50,17 @@ def firm_rx():
     return re.compile("|".join(f"(?:{pat})" for _, pat in trade_remedy_watch.BEAT_NAMES), re.I)
 
 
+# 12-13: 회사 이름·번호의 약어 마침표에서 문장을 끊지 않는다 — 'DONGKUK STEEL MILL CO. | Ltd 3 …', 'Dongkuk Steel Mill Co., Ltd. | (Dongkuk), an exporter',
+# 'Investigation No. | 706'처럼 대목이 두 동강 나 둘째 토막이 'Ltd'·'(Dongkuk)'로 시작하던 것
+NO_BREAK = re.compile(r"\b(?:(?:Co|CO|Corp|CORP|Inc|INC|Pty|PTY)\.\s+(?=Ltd\b|LTD\b|Limited\b|LIMITED\b|\()"
+                      r"|(?:Ltd|LTD|Limited|LIMITED|Inc|Corp|Co|CO)\.\s+(?=\()"
+                      r"|(?:No|NO|Nos)\.\s+(?=\d)|(?:Mr|Mrs|Ms|Dr|Messrs)\.\s+(?=[A-Z]))")
+
+
 def sentences(text):
     flat = re.sub(r"\s+", " ", re.sub(r"-\n\s*", "", text.replace("\f", "\n")))
-    return [x.strip() for x in re.split(r"(?<=[.;:?!])\s+(?=[A-Z(“\"‘'\d])", flat) if len(x.strip()) >= 25]
+    flat = NO_BREAK.sub(lambda m: m.group(0).rstrip() + "\x00", flat)
+    return [x.strip().replace("\x00", " ") for x in re.split(r"(?<=[.;:?!])\s+(?=[A-Z(“\"‘'\d])", flat) if len(x.strip()) >= 25]
 
 
 def excerpts(text, rx=None):

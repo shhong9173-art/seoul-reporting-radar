@@ -117,7 +117,10 @@ export const SLOTS = [
   { at: '07:50', workflow: 'kr-building.yml', days: [1] },
   // 건축허가 평일 재시도: 월요일 실행에서 조회 실패한 번지만 다시(11-03: 빈 응답 3·HTTP 503 1개 번지가 한 주 미확인). 실패 번지가 없으면 스크립트가 건너뛴다.
   { at: '13:30', workflow: 'kr-building.yml', days: [2, 3, 4, 5] },
-  { at: '08:00', workflow: 'scoop-radar.yml' },
+  // 12-12(토): 주말엔 단독 판정·공식 원자료(scoop.json·pre_scoop.json)를 GitHub 예약('7,37 * * * *')만 믿었다 — 금 18:00 뒤
+  // 토 02:58 한 번만 돌아 15:53 원천 상태에 '12.6시간 전' ⚠가 떴다(지난 주말엔 8~9시간마다 돌았다). 08:00·18:00은 주말에도 요청한다
+  // (주말 21:00 보도 대조·월요일 아침 발제가 새 판정을 읽게). 06:40·15:00은 평일만.
+  { at: '08:00', workflow: 'scoop-radar.yml', daily: true },
   { at: '08:10', workflow: 'kr-official.yml' },
   { at: '08:10', workflow: 'official-overseas-contracts.yml' },
   { at: '08:20', workflow: 'us-comments.yml' },
@@ -182,7 +185,7 @@ export const SLOTS = [
   { at: '17:30', workflow: 'overseas-awards.yml' },
   { at: '17:40', workflow: 'assembly-bills.yml' },
   { at: '17:40', workflow: 'dart-beat-monitor.yml', daily: true },
-  { at: '18:00', workflow: 'scoop-radar.yml' },
+  { at: '18:00', workflow: 'scoop-radar.yml', daily: true },
   { at: '18:10', workflow: 'kr-energy.yml' },
   { at: '18:30', workflow: 'page-watch.yml' },
   { at: '18:50', workflow: 'radar-press-check.yml' },

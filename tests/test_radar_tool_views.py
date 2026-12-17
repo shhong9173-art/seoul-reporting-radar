@@ -63,7 +63,17 @@ def fixture(root, with_index=True):
                         "items": [{"name": "철강제품", "amountKUsd": str(1000 + m)}]} for m in range(1, 10)],
           "focus": [{"series": "exp_item", "item": "철강제품", "month": "202610", "cutoff": 20, "periodLabel": "01~20",
                      "amountKUsd": "2588", "priorYearAmountKUsd": "1814", "yoyPercent": 42.6,
-                     "sourceUrl": "https://www.data.go.kr/data/15157908/openapi.do"}]})
+                     "sourceUrl": "https://www.data.go.kr/data/15157908/openapi.do"},
+                    # 12-12: 수입 잠정치 줄(원유·같은 이름 승용차)이 '수출'로 적히던 것
+                    {"series": "imp_item", "item": "원유", "month": "202610", "cutoff": 20, "periodLabel": "01~20",
+                     "amountKUsd": "3322484", "priorYearAmountKUsd": "2060159", "yoyPercent": 61.3,
+                     "sourceUrl": "https://www.data.go.kr/data/15157901/openapi.do"},
+                    {"series": "exp_item", "item": "승용차", "month": "202610", "cutoff": 20, "periodLabel": "01~20",
+                     "amountKUsd": "4100000", "priorYearAmountKUsd": "2500000", "yoyPercent": 64.0,
+                     "sourceUrl": "https://www.data.go.kr/data/15157908/openapi.do"},
+                    {"series": "imp_item", "item": "승용차", "month": "202610", "cutoff": 20, "periodLabel": "01~20",
+                     "amountKUsd": "705443", "priorYearAmountKUsd": "435800", "yoyPercent": 61.9,
+                     "sourceUrl": "https://www.data.go.kr/data/15157901/openapi.do"}]})
     write(root, "digests/recent_metric_changes_latest.json", {"generatedAt": "2026-10-23T21:00:00+09:00", "items": [
         {"company": "엘에스일렉트릭", "topic": "productionCapacity", "rowIdentity": ["부산", "변압기"], "priorValue": "100",
          "currentValue": "211", "percentChange": 111.0, "unit": "백만원", "period": "06", "fromYear": 2025, "toYear": 2026,
@@ -133,6 +143,17 @@ class Views(unittest.TestCase):
         self.assertTrue(rows[0]["note"].startswith("레이더 단독 판정은 후보로 올렸지만 공개 공시 자체는 단독이 아님"))
         self.assertTrue(rows[0]["url"].startswith("https://dart.fss.or.kr/"))
         self.assertEqual(rows[0]["id"], v.clue_id("레이더", "c5"))  # 단서 id는 예전 그대로(판정·처음 본 날 유지)
+
+    def test_industry_hunt_dart_leads_take_the_receipt_date(self):
+        # 12-12 운영: 일진전기 수치 단서(접수 2026-11-11)가 '게시일 미표기'로 '최근 3일' 단서에 떴다
+        rows = v.from_industry_hunt({"leads": [
+            {"source": "DART_METRIC", "headline": "일진전기 · 전력 및 절연선/화성", "fact": "207807 → 322431 (백만원)",
+             "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261111000194", "verification": "원문 숫자 변동"},
+            {"source": "CUSTOMS", "headline": "관세청 수출", "fact": "변압기", "url": "https://unipass.customs.go.kr/x"},
+            {"source": "DART", "headline": "잘못된 번호", "fact": "x", "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261399000001"}]})
+        self.assertEqual([(r["published"], r["receiptNo"]) for r in rows],
+                         [("2026-11-11", "20261111000194"), (None, None), (None, "20261399000001")])
+        self.assertEqual(rows[0]["id"], v.clue_id("DART_METRIC", "20261111000194"))  # id는 예전 그대로
 
     def test_non_filing_scoop_items_keep_their_label(self):
         rows = v.from_scoop({"items": [{"id": "c6", "kind": "인허가·환경", "title": "고려아연 온산 새 설비 공고", "companies": ["고려아연"],
@@ -227,11 +248,22 @@ class Views(unittest.TestCase):
         # 지분공시 줄이 먼저 오면 제목에 보고자가 이미 있다 — 메모에 다시 적지 않는다
         self.assertNotIn("보고자", v.merge_clues(gov + dart)[0]["note"])
 
+    def test_governance_zero_change_reads_unchanged_12_12(self):
+        # 12-12 운영: LS 구자열 5% 보고(특별관계자 계약 변경) — 증감 0을 '+0.00%p'로 쓰지 않는다
+        gov = v.from_governance({"items": [{"company": "LS", "team": "전력·에너지", "kind": "대량보유(5%)", "date": "2026-12-11",
+                                            "receiptNo": "20261211000618", "reporter": "구자열", "ratio": 33.11, "ratioChange": 0.0,
+                                            "tags": ["[사유: 특별관계자·계약]"], "routine": False}]})
+        self.assertEqual(gov[0]["title"], "LS · 대량보유(5%) · 구자열 비율 그대로")
+        gov = v.from_governance({"items": [{"company": "LS", "kind": "대량보유(5%)", "date": "2026-12-11", "receiptNo": "1",
+                                            "reporter": "구자열", "ratioChange": -0.5}]})
+        self.assertEqual(gov[0]["title"], "LS · 대량보유(5%) · 구자열 -0.50%p")
+
     def test_group_affiliate_disclosures_are_routine(self):
         # 10-29~30 운영 제목(공정거래법 대규모기업집단 정기 공시)
         for t in ["현대자동차 · 특수관계인으로부터채권매수", "현대자동차 · 특수관계인에대한부동산임대", "현대자동차 · 특수관계인과의내부거래",
                   "현대자동차 · 약관에의한금융거래시계열금융회사의거래상대방의공시", "현대자동차 · 공정거래자율준수프로그램운영현황(안내공시)",
-                  "GS칼텍스 · 동일인등출자계열회사와의상품ㆍ용역거래변경", "두산에너빌리티 · 특수관계인과의수익증권거래"]:
+                  "GS칼텍스 · 동일인등출자계열회사와의상품ㆍ용역거래변경", "두산에너빌리티 · 특수관계인과의수익증권거래",
+                  "현대자동차 · 특수관계인으로부터기타유가증권매수", "기아 · 특수관계인으로부터기타유가증권매수"]:  # 12-12 운영
             self.assertTrue(v.ROUTINE_RE.search(t), t)
         for t in ["현대자동차 · 현금ㆍ현물배당결정", "OCI홀딩스 · 정기·주요공시 · 주식소각결정", "두산에너빌리티 · 풍문또는보도에대한해명",
                   "LS전선 · 정기·주요공시 · [기재정정]주요사항보고서(교환사채권발행결정)", "현대오토에버 · 정기·주요공시 · 타법인주식및출자증권취득결정",
@@ -262,12 +294,18 @@ class Views(unittest.TestCase):
 
     def test_stats_keep_scope_and_only_observed_maximum(self):
         stats = self.build()["stats"]["items"]
-        steel = next(s for s in stats if s["kind"] == "customs_tenday")
+        steel = next(s for s in stats if s["kind"] == "customs_tenday" and s["label"].startswith("철강제품"))
         self.assertIn("[급변]", steel["tags"])
         self.assertTrue(any(t.startswith("[관측 구간 최대") for t in steel["tags"]))
         self.assertNotIn("역대", json.dumps(steel["tags"], ensure_ascii=False))
         self.assertIn("기업 실적 아님", steel["caveat"])
         labels = [s["label"] for s in stats]
+        tenday = {s["label"]: s for s in stats if s["kind"] == "customs_tenday"}
+        self.assertIn("원유 수입 2026.10 01~20일 (관세청 10일 잠정치)", tenday)
+        self.assertNotIn("원유 수출 2026.10 01~20일 (관세청 10일 잠정치)", tenday)
+        self.assertEqual(tenday["원유 수입 2026.10 01~20일 (관세청 10일 잠정치)"]["team"], "전력·에너지")
+        cars = [tenday["승용차 수출 2026.10 01~20일 (관세청 10일 잠정치)"], tenday["승용차 수입 2026.10 01~20일 (관세청 10일 잠정치)"]]
+        self.assertNotEqual(cars[0]["id"], cars[1]["id"])   # 같은 품목 이름이라도 수출·수입은 다른 줄
         self.assertTrue(any("LS일렉트릭 생산능력" in x for x in labels))
         self.assertIn("HL만도 부문 매출 (인도 / 제품, 상품, 기타매출)", labels)
         self.assertIn("금호석유화학 부문 매출 (주요종속회사:금호티앤엘(주) / 운송 / 서비스)", labels)
@@ -299,6 +337,11 @@ class Views(unittest.TestCase):
     def test_dandok_publisher_tails_are_stripped(self):
         # 11-22 dandok_monitor: ' - 머니투데이'가 두 번 붙은 제목, ' By EBN'·' By The Guru - In…' 꼬리
         self.assertEqual(v.strip_publisher("[단독]'TF' 보면 현대차그룹 미래 보인다..대거 신설 - 머니투데이 - 머니투데이"), "[단독]'TF' 보면 현대차그룹 미래 보인다..대거 신설")
+        # 12-12: 매체 칸에 주소가 온 줄은 도메인으로, 이름은 그대로
+        self.assertEqual(v.outlet_name("https://www.the-today.com/"), "the-today.com")
+        self.assertEqual(v.outlet_name("the-today.com"), "the-today.com")
+        self.assertEqual(v.outlet_name("한국경제"), "한국경제")
+        self.assertIsNone(v.outlet_name(None))
         self.assertEqual(v.strip_publisher("[단독] 현대차, 하이브리드 승부수...열효율 45% ’린번 엔진’ 꺼냈다 By EBN"), "[단독] 현대차, 하이브리드 승부수...열효율 45% ’린번 엔진’ 꺼냈다")
         self.assertEqual(v.strip_publisher("[단독] 포스코인터, 러시아서 ’떼인 돈’ 받는다 By The Guru - In"), "[단독] 포스코인터, 러시아서 ’떼인 돈’ 받는다")
         self.assertEqual(v.strip_publisher("[단독] 현대제철, 인천 전기로 신설…2028년 가동 목표 - 매일경제"), "[단독] 현대제철, 인천 전기로 신설…2028년 가동 목표")
@@ -332,6 +375,29 @@ class Views(unittest.TestCase):
         self.assertTrue(row["problem"])
         self.assertNotIn("note", row)
 
+    def test_scoop_files_do_not_warn_on_weekend_but_still_warn_when_weekday_slot_missed(self):
+        # 12-12(토) 15:38: 금요일 밤 판(03:02)이 12.6시간으로 '⚠ 레이더 단독 판정' — 정시 요청은 평일 칸뿐이다
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        for rel in ("scoop.json", "pre_scoop.json"):
+            write(tmp.name, rel, {"generatedAt": "2026-12-12T03:02:26+09:00", "status": "ok"})
+        saturday = datetime(2026, 12, 12, 15, 38, tzinfo=KST)
+        rows = {r["source"]: r for r in v.build_health(Path(tmp.name), saturday)["items"]}
+        for label in ("레이더 단독 판정(scoop.json)", "공식 원자료 직접 수집(pre_scoop.json)"):
+            self.assertFalse(rows[label]["problem"], label)
+            self.assertEqual(rows[label]["ageHours"], 12.6)
+            self.assertIn("정시 실행은 평일만(주말엔 늦게 오는 GitHub 예약뿐) — 주말 12.6시간 빼면 0.0시간", rows[label]["note"])
+        # 평일 밤 18:00 칸 → 다음 날 06:40 칸(12시간 40분) 사이엔 알리지 않는다
+        write(tmp.name, "scoop.json", {"generatedAt": "2026-12-09T18:03:00+09:00", "status": "ok"})
+        row = {r["source"]: r for r in v.build_health(Path(tmp.name), datetime(2026, 12, 10, 6, 40, tzinfo=KST))["items"]}["레이더 단독 판정(scoop.json)"]
+        self.assertFalse(row["problem"])
+        self.assertNotIn("note", row)
+        # 월요일 아침 칸까지 놓치면 알린다(금요일 18:00 판, 월요일 08:30: 주말 48시간을 빼도 14.5시간)
+        write(tmp.name, "scoop.json", {"generatedAt": "2026-12-11T18:00:00+09:00", "status": "ok"})
+        row = {r["source"]: r for r in v.build_health(Path(tmp.name), datetime(2026, 12, 14, 8, 30, tzinfo=KST))["items"]}["레이더 단독 판정(scoop.json)"]
+        self.assertTrue(row["problem"])
+
     def test_coverage_check_reads_month_files_and_refuses_a_broken_one(self):
         # 11-24 월별 분할: 지난 달 기사도 대조에 써야 하고, 달 파일이 어긋나면 색인 없음(0건 아님)으로
         from scripts.press_coverage_index import merge_index, write_split_index
@@ -352,6 +418,32 @@ class Views(unittest.TestCase):
         shard.write_text(shard.read_text(encoding="utf-8").replace("10월", "9월"), encoding="utf-8")
         self.assertIsNone(v.load_press_history(root))
         self.assertEqual(v.CoverageIndex(None, None).check({"companies": ["현대차"], "title": "x"})["status"], "index_unavailable")
+
+    def test_health_reads_the_result_word_and_flags_failed_runs_12_12(self):
+        # 12-12 radar_health: '자동차 뉴스 수집: source_requests_completed'처럼 내부 낱말이 그대로 나왔고, 일부 질의 실패와
+        # DART 실행 실패(executionResult — status는 늘 'dart_official_source_execution_health')는 ⚠가 안 붙었다
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        fresh = NOW.isoformat(timespec="seconds")
+        write(tmp.name, "digests/auto_news_feed_health_latest.json", {"generatedAt": fresh, "status": "incomplete_queries_or_provider_errors"})
+        write(tmp.name, "digests/dart_beat_run_health_latest.json", {"generatedAt": fresh, "status": "dart_official_source_execution_health",
+                                                                    "executionResult": "failed_or_skipped_last_execution_old_data_preserved"})
+        write(tmp.name, "digests/press_coverage_index_latest.json", {"generatedAt": fresh, "status": "observed_domestic_press_index_not_complete_coverage"})
+        rows = {r["source"]: r for r in v.build_health(Path(tmp.name), NOW)["items"]}
+        self.assertTrue(rows["자동차 뉴스 수집"]["problem"])
+        self.assertEqual(rows["자동차 뉴스 수집"]["status"], "일부 질의 실패·누락")
+        self.assertTrue(rows["DART 출입처 공시"]["problem"])
+        self.assertEqual(rows["DART 출입처 공시"]["status"], "마지막 실행 실패·건너뜀 — 예전 자료 그대로")
+        self.assertEqual(rows["DART 출입처 공시"]["statusCode"], "failed_or_skipped_last_execution_old_data_preserved")
+        self.assertFalse(rows["기보도 뉴스 색인"]["problem"])
+        self.assertEqual(rows["기보도 뉴스 색인"]["status"], "정상(전수 색인 아님)")
+        write(tmp.name, "digests/auto_news_feed_health_latest.json", {"generatedAt": fresh, "status": "source_requests_completed"})
+        write(tmp.name, "digests/dart_beat_run_health_latest.json", {"generatedAt": fresh, "status": "dart_official_source_execution_health",
+                                                                    "executionResult": "official_list_published"})
+        rows = {r["source"]: r for r in v.build_health(Path(tmp.name), NOW)["items"]}
+        self.assertEqual((rows["자동차 뉴스 수집"]["status"], rows["자동차 뉴스 수집"]["problem"]), ("정상(질의 모두 응답)", False))
+        self.assertEqual((rows["DART 출입처 공시"]["status"], rows["DART 출입처 공시"]["problem"]), ("정상(공시 목록 발행)", False))
 
     def test_publish_files_near_size_limit_are_flagged(self):
         # 11-24: 1년 기보도 색인이 12MiB 발행 상한을 넘어 Auto Desk가 19회 연속 실패 — 80%부터 미리 알린다
@@ -396,6 +488,26 @@ class Views(unittest.TestCase):
         self.assertEqual(k["status"], "waiting")
         self.assertIn("제공기관 대기 상표 2026-11-03T07:10부터", k["note"])
 
+    def test_health_lists_publisher_feeds_refused_repeatedly(self):
+        # 12-13: 해외 매체 RSS 두 곳이 11-25부터 21회 연속 거절했는데 원천 상태는 '문제 0곳'이었다
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        write(tmp.name, "digests/global_news_feed_health_latest.json", {"publisherFeedBackoff": {
+            "offshoreWIND.biz": {"failures": 21, "since": "2026-11-25T17:30:55+09:00", "errorType": "HTTPError", "until": "2026-12-13T04:31:22+09:00"},
+            "Transformers Magazine": {"failures": 1, "since": "2026-12-13T04:11:29+09:00", "errorType": "TimeoutError"},
+            "broken": "x"}})
+        health = v.build_health(Path(tmp.name), NOW)
+        rows = {r["source"]: r for r in health["items"]}
+        r = rows["해외 매체 RSS offshoreWIND.biz"]
+        self.assertTrue(r["problem"])
+        self.assertIn("21회 연속 실패(HTTPError), 2026-11-25 17:30부터", r["note"])
+        self.assertIn("다음 재시도 2026-12-13 04:31", r["note"])
+        self.assertIn("0건은 미확인", r["note"])
+        self.assertNotIn("해외 매체 RSS Transformers Magazine", rows)   # 한 번 시간 초과는 다음 실행에 다시
+        self.assertNotIn("해외 매체 RSS broken", rows)
+        self.assertEqual(health["problemCount"], sum(1 for x in health["items"] if x["problem"]))
+
     def test_big_picture_has_no_private_reporter_state(self):
         big = self.build()["big_picture"]
         blob = json.dumps(big, ensure_ascii=False)
@@ -420,6 +532,25 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class IndustryHuntIds(unittest.TestCase):
+    def test_same_title_tenders_get_own_ids_others_keep_theirs(self):
+        # 12-12 radar_clues: 같은 제목의 화천군 공고 두 건이 한 단서 id로 떴다
+        lead = lambda no: {"source": "나라장터 공공조달", "headline": "접경지역 복합공동체 마을 조성사업 한전선로 세대 인입공사",
+                           "fact": "조달청 공개 입찰공고 · 강원특별자치도 화천군 · 낙찰·계약·당사자 공급업체 미확인",
+                           "url": f"https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo={no}&bidPbancOrd=000",
+                           "verification": f"원문 공고번호 {no} 확인 후 낙찰자·계약·공급사·기보도 대조"}
+        other = dict(lead("R26BK01897752"), headline="원전사업처 휴게공간 바닥 타일 설치공사")
+        data = {"leads": [lead("R26BK01890275"), lead("R26BK01897221"), other]}
+        rows = v.from_industry_hunt_ids(data)
+        self.assertEqual(len({r["id"] for r in rows}), 3)
+        self.assertEqual(rows[2]["id"], v.from_industry_hunt(data)[2]["id"])   # 겹치지 않는 줄은 id 그대로(처음 본 날 유지)
+        self.assertEqual(rows[0]["id"], v.from_industry_hunt_ids(data)[0]["id"])  # 실행마다 같은 id
+        with tempfile.TemporaryDirectory() as d:
+            write(d, "digests/industry_official_hunt_latest.json", data)
+            built = v.build_clues(Path(d), NOW)
+            self.assertEqual(len({r["id"] for r in built["items"]}), built["count"])
+
+
 class Hs6Monthly(unittest.TestCase):
     def series(self, last_export, last_import=1e6):
         mon = {}
@@ -432,6 +563,16 @@ class Hs6Monthly(unittest.TestCase):
         mon["202610"]["exportUsd"] = str(last_export)
         mon["202610"]["importUsd"] = str(last_import)
         return mon
+
+    def test_regional_customs_month_reads_like_other_stats(self):
+        # 12-12: '충남 전기기기(HS85) 수출 202610' → 2026.10, 비교 기준(전년 같은 달)을 주의에
+        data = {"generatedAt": "2026-12-12T00:00:00Z", "services": [{"id": "regional", "name": "시도별 품목별", "unit": "천 달러", "rows": [
+            {"code": "85", "name": "전기기기", "market": "충남", "flow": "수출", "month": "202610", "current": "16449106",
+             "previous": "4596823", "changePercent": 257.8, "sourceUrl": "https://www.data.go.kr/data/15101641/openapi.do"}]}]}
+        row = v.from_customs_five(data)[0]
+        self.assertEqual(row["label"], "충남 전기기기(HS85) 수출 2026.10")
+        self.assertIn("전년 같은 달 대비", row["caveat"])
+        self.assertEqual(row["period"], "202610")
 
     def test_record_month_and_big_yoy_only(self):
         data = {"generatedAt": "2026-11-30T16:59:34+09:00", "items": [
@@ -455,5 +596,19 @@ class Hs6Monthly(unittest.TestCase):
         by = {r["label"]: r for r in v.from_hs6_monthly(data)}
         self.assertAlmostEqual(by["HS854460 1,000V 초과 전기 도체(HS6) 미국향 수출 2026.10"]["changePercent"], 116.6, places=1)
         self.assertNotEqual(by["HS854460 1,000V 초과 전기 도체(HS6) 미국향 수출 2026.10"]["id"], rec["id"])
+        us_row = by["HS854460 1,000V 초과 전기 도체(HS6) 미국향 수출 2026.10"]
+        self.assertNotIn("국가 전체", us_row["source"] + us_row["caveat"])   # 12-12: 미국 한정 줄에 '국가 전체'(모든 상대국 합계)를 붙이지 않음
+        self.assertIn("미국향", us_row["caveat"])
+        self.assertIn("국가 전체", rec["caveat"])
         data["items"][2]["byCountry"] = {"CN": {"monthly": self.series(1, 25000000)}}
         self.assertIn("HS721633 H형강 중국산 수입 2026.10", {r["label"] for r in v.from_hs6_monthly(data)})
+
+
+class StatsOrder(unittest.TestCase):
+    def test_capped_strength_ties_put_the_bigger_change_first(self):
+        # 12-12 운영: 2배 넘는 변화는 세기가 같아(100에서 자름) 수집 순서대로 섰다 — [8.3배]가 [2.3배] 뒤
+        row = lambda label, change, tags=(): v.stat(kind="hs6", label=label, team="전력·에너지", period="202611", current=1, prior=1,
+                                                    unit="달러", change=change, source="관세청", urls=[], generated="", tags=tags)
+        ranked = v.rank_stats([row("변압기", 132.9, ("[관측 구간 최대: 2024.01~]",)), row("배전·제어반", 727.6, ("[관측 구간 최대: 2024.01~]",)),
+                               row("가스", 116.3), row("H형강", 309.7), row("석탄", 87.7)])
+        self.assertEqual([r["label"] for r in ranked], ["배전·제어반", "변압기", "H형강", "가스", "석탄"])

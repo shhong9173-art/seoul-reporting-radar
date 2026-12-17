@@ -71,6 +71,19 @@ class Comments(unittest.TestCase):
         self.assertEqual(q["api_key"], "KEY")
         self.assertEqual(q["filter[postedDate][ge]"], "2026-04-30")
 
+    def test_excerpt_character_references_are_decoded_12_12(self):
+        # 12-12 us_comments 실제 화면: 'Please see Hyundai&#39;s comments attached in response to EPA&rsquo;s Proposed Rule'
+        routes = {
+            '"Hyundai Motor"': R(200, HYUNDAI),
+            "/comments/NHTSA-2026-1585-0008": R(200, {"data": {"attributes": {"comment": "<p>Please see Hyundai&#39;s comments &amp; EPA&rsquo;s rule</p>"}}, "included": []}),
+        }
+        prev = {"items": [{"id": "EPA-HQ-OAR-2025-3297-0160", "firstSeen": "2026-07-08T09:00:00+09:00", "attachments": ["https://downloads.regulations.gov/y.pdf"],
+                           "excerpt": "Please see Hyundai&#39;s comments attached in response to EPA&rsquo;s Proposed Rule"}]}
+        doc = w.collect("KEY", now=NOW, previous=prev, get=fake(routes, []), sleep=lambda s: None)
+        items = {x["id"]: x for x in doc["items"]}
+        self.assertEqual(items["NHTSA-2026-1585-0008"]["excerpt"], "Please see Hyundai's comments & EPA\u2019s rule")
+        self.assertEqual(items["EPA-HQ-OAR-2025-3297-0160"]["excerpt"], "Please see Hyundai's comments attached in response to EPA\u2019s Proposed Rule")
+
     def test_phrase_added_later_reads_old_comments_as_baseline(self):
         # 11-01: 석유화학 6곳을 더한 첫 실행에 롯데케미칼 6월 의견서가 오늘 B로 떴다
         later = dt.datetime(2026, 11, 2, 8, 20, tzinfo=KST)

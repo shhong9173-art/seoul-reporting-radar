@@ -41,6 +41,18 @@ class Signals(unittest.TestCase):
         self.assertIn("Coming 2026", removed["timing"])
         self.assertIn("Get updates", removed["status"])
 
+    def test_escaped_tags_do_not_leak_and_old_lines_with_tags_are_not_a_change_12_12(self):
+        # 12-09 운영: 기아 미국 EV6 문구에 '&lt;p&gt;'가 풀린 '<p>'가 섞여 「available towing capacity Disclaimers <p>2026」으로 보였다
+        page = f"<html><body><div data-x='y'>towing &lt;p&gt;Coming 2027&lt;/p&gt; and &lt;br/&gt;Starting MSRP $41,000 for &lt;5 seats</div>{PAD}</body></html>"
+        text = w.visible_text(page)
+        self.assertNotIn("<p>", text)
+        self.assertNotIn("<br/>", text)
+        self.assertIn("<5 seats", text)
+        sig = w.signals(text)
+        self.assertEqual(sig["timing"], ["Coming 2027"])
+        # 태그가 섞인 채 저장된 예전 문구와 걷어 낸 새 문구는 같은 줄 — 변경 아님
+        self.assertEqual(w.diff({"timing": ["Coming <p>2027"]}, {"timing": ["Coming 2027"]}), ({}, {}))
+
 
 class Run(unittest.TestCase):
     def test_first_sight_uses_wayback_baseline(self):
@@ -170,6 +182,22 @@ class Redirects(unittest.TestCase):
         self.assertIn("Coming Spring 2027", " ".join(e["added"]["timing"]))
         self.assertEqual(calls, [PAGE["url"]])
         self.assertEqual(opened["pages"][0]["status"], "ok")
+
+
+class TimingNotFeature(unittest.TestCase):
+    def test_feature_availability_and_disclaimer_lines_are_not_launch_timing_12_12(self):
+        # 12-12 운영: 사양·각주 문구가 '출시 시점'으로 잡혔다
+        text = ("Available HTRAC AWD \u2060 HTRAC AWD available on all 2026 models. Heated seats available on all trims, standard 2027. "
+                "Max available towing capacity Disclaimers 2026 Kia. Engine available as: Hybrid Disclaimers 2027. "
+                "Coming Spring 2027. Available in dealerships early 2027. Expected early 2026.")
+        timing = w.signals(text)["timing"]
+        self.assertEqual(sorted(x.lower() for x in timing),
+                         ["available in dealerships early 2027", "coming spring 2027", "expected early 2026"])
+        # 예전 규칙으로 저장된 줄이 이번에 안 잡혀도 '빠짐'이 아니다 — 진짜 출시 시점 줄은 그대로 비교
+        old = {"timing": ["available on 2027", "available towing capacity Disclaimers <p>2026", "Coming 2026"]}
+        added, removed = w.diff(w.clean(old), {"timing": ["Coming Spring 2027"]})
+        self.assertEqual(removed, {"timing": ["Coming 2026"]})
+        self.assertEqual(added, {"timing": ["Coming Spring 2027"]})
 
 
 if __name__ == "__main__":

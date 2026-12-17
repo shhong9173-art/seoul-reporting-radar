@@ -71,7 +71,12 @@ class Parts(unittest.TestCase):
         for domestic in ("K8(GL3) HEV", "타스만(TK)", "스타리아 (US4 PE)", "레이 (TAM)", "쏠라티", "BMW 740 xDrive", "E 300 4MATIC", "KOLEOS (콜레오스)"):   # 미국 판매 이름 없음·차명 다름
             self.assertIsNone(u.us_models({"model": domestic}), domestic)
         self.assertEqual(u.model_years("2026-01-21 ~ 2026-09-04"), [2026, 2027])
-        self.assertEqual(u.model_years("2019-03-01 ~ 2022-05-31"), [2019, 2021, 2023])
+        self.assertEqual(u.model_years("2019-03-01 ~ 2022-05-31"), [2019, 2021, 2022])
+        # 12-13: 카니발 2023-11-07~2026-05-28을 2023·2025·2027로 조회하던 것 — 11월 시작은 다음 해 연식부터, 5월 끝은 +1 없음
+        self.assertEqual(u.model_years("2023-11-07 ~ 2026-05-28"), [2024, 2025, 2026])
+        self.assertEqual(u.model_years("2026-08-13 ~ 2026-09-04"), [2026, 2027])
+        self.assertEqual(u.model_years("2026-11-02 ~ 2026-12-20"), [2027])
+        self.assertEqual(u.model_years("2024-02-01 ~ 2025-01-31"), [2024, 2025, 2026])
         self.assertEqual(u.model_years(""), [])
         self.assertEqual([p[0] for p in u.domestic_parts(PALISADE)], ["ABS"])
         # 제목의 부품 이름 + 원인 문장(조치 칸은 안 본다)
@@ -132,6 +137,23 @@ class Link(unittest.TestCase):
         self.assertEqual((x["us"]["parts"], x["us"]["matches"]), (["스타터"], []))
         self.assertEqual(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)
 
+    def test_intake_vacuum_pump_and_hvac_part_words_12_12(self):
+        # 12-12 운영: 4913 쏘렌토 인테이크 호스·4904 투싼 하이브리드 공조 제어기가 '부품 낱말 없음'으로 미국 리콜 대조를 건너뛰었다
+        sorento = item("4913", "[기아] 쏘렌토 - 엔진 인테이크 호스 관련 무상수리", "쏘렌토 (MQ4 PE)", "2026-08-13 ~ 2026-09-04",
+                       "엔진 인테이크 호스 니플부(연결 부위) 성형 불량으로 인해 전자식 진공 펌프(EVP) 작동 부하가 증가할 수 있음", date="2026-12-09", company="기아")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(sorento)], ["흡기"])          # 제목의 부품 이름 — 원인 문장의 진공 펌프는 안 씀
+        tucson = item("4904", "[현대] 투싼 하이브리드 - 공조 제어기(ATCU) 관련 무상수리", "투싼 하이브리드(NX5 HEV)", "2026-10-01 ~ 2026-11-20",
+                      "애프터블로우 동작 후 다음 IGN ON 시 외기온 값 상승 오류가 발생될 수 있음", date="2026-12-02")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(tucson)], ["공조"])
+        evp = item("5000", "[기아] 쏘렌토 - 관련 무상수리", "쏘렌토", "2026-01-01 ~ 2026-06-01", "전자식 진공 펌프(EVP) 작동 불량 가능성")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(evp)], ["진공 펌프"])
+        intake = {"NHTSACampaignNumber": "26V400000", "Component": "ENGINE AND ENGINE COOLING", "ReportReceivedDate": "01/10/2026",
+                  "Summary": "The air intake hose may crack, which can reduce brake vacuum assist.", "Model": "SORENTO", "ModelYear": "2026"}
+        hvac = {"NHTSACampaignNumber": "26V500000", "Component": "EQUIPMENT", "ReportReceivedDate": "01/11/2026",
+                "Summary": "The HVAC control module software may display an incorrect outside temperature.", "Model": "TUCSON HYBRID", "ModelYear": "2027"}
+        self.assertEqual([m["campaign"] for m in u.match_rows([intake, hvac], u.domestic_parts(sorento))], ["26V400000"])
+        self.assertEqual([m["campaign"] for m in u.match_rows([intake, hvac], u.domestic_parts(tucson))], ["26V500000"])
+
     def test_rebranded_notice_is_linked_again_once_12_01(self):
         # 4902: 게시판 머리말 '[기아]'로 기아 차종만 찾아 'no-model' — fix_brand가 혼다로 고친 뒤 혼다 차종(ODYSSEY·PILOT)으로 한 번 다시
         x = item("4902", "[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리", "ODYSSEY, PILOT", "2017-06-24 ~ 2026-02-19",
@@ -143,6 +165,29 @@ class Link(unittest.TestCase):
         check = u.link([x], api, NOW, sleep=lambda s: None)
         self.assertGreater(check["calls"], 0)
         self.assertEqual((x["us"]["make"], x["us"]["company"]), ("HONDA", "혼다코리아"))
+        self.assertEqual(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)      # 한 번만
+
+    def test_headline_model_and_its_own_production_dates_12_12(self):
+        # 4902 꼴: 차명 칸 'ODYSSEY, PILOT' — 표 순서(PILOT 먼저)가 아니라 먼저 적힌 ODYSSEY를, 차종별 생산일자로 조회
+        reason = ("스타터 모터 출력이 저하되어 재시동이 되지 않을 수 있음 <대상차량별 생산일자> "
+                  "ODYSSEY: 2017.06.24~2026.02.19 PILOT: 2018.09.18~2022.08.12")
+        x = item("4902", "[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리", "ODYSSEY, PILOT", "2017-06-24 ~ 2026-02-19",
+                 reason, date="2026-12-01", company="혼다코리아")
+        self.assertEqual(u.us_models(x), ("HONDA", ["ODYSSEY"]))
+        self.assertEqual(u.produced_for(x), "2017.06.24~2026.02.19")
+        pilot = {**x, "model": "PILOT, ODYSSEY", "title": "[혼다] PILOT 등 2차종 - 스타터 모터 관련 무상수리"}
+        self.assertEqual(u.us_models(pilot), ("HONDA", ["PILOT"]))
+        # PILOT 줄 2018-09~2022-08 — 통합 맞춤: 다른 PR(12-13 '생산 달을 보고 연식 고르기')이 연식 규칙을 바꿈.
+        # 생산 해 2018~2022 다섯 개가 3개를 넘어 그 안에서 처음·가운데·끝
+        self.assertEqual(u.model_years(u.produced_for(pilot)), [2018, 2020, 2022])
+        # 차종별 줄이 없으면 공지 전체 생산기간
+        self.assertEqual(u.produced_for({**x, "reason": "스타터 모터"}), "2017-06-24 ~ 2026-02-19")
+        # 이미 PILOT으로 조회해 저장한 공지는 한 번 다시 본다
+        x["us"] = {"status": "ok", "company": "혼다코리아", "make": "HONDA", "models": ["PILOT"], "years": [2017, 2022, 2027],
+                   "parts": ["스타터"], "pv": u.PARTS_VERSION, "matches": []}
+        api = Api({"model=ODYSSEY": []})
+        self.assertGreater(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)
+        self.assertEqual(x["us"]["models"], ["ODYSSEY"])
         self.assertEqual(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)      # 한 번만
 
     def test_no_model_budget_and_failures(self):
@@ -257,6 +302,18 @@ class Tsbs(unittest.TestCase):
         self.assertNotIn("usTsb", k8)
         self.assertEqual(f.classify({**x, "units": 886})[0], "B")     # 제조사 통신은 등급을 올리지 않는다(11-09 기자: 美 캠페인 유형 약함)
 
+    def test_service_campaign_on_unsampled_middle_year_is_matched(self):
+        # 12-13: 생산 2019~2022 공지는 리콜 조회용 연식(처음·가운데·끝)만으로 통신을 걸러 2020년형 통신을 놓칠 수 있었다
+        x = dict(PALISADE)
+        tsb = {"id": "PB20", "campaign": "PB20", "doc": "20-01-001H TSB", "kindName": "보증 프로그램·캠페인", "mfrDate": "2026-06-01",
+               "models": [{"model": "PALISADE", "years": ["2020"]}], "components": ["SERVICE BRAKES"],
+               "summary": "Certain 2020MY Palisade vehicles: ABS module internal short circuit inspection.", "url": ""}
+        self.assertEqual(u.link_tsbs([x], [tsb]), 1)
+        self.assertEqual([(m["key"], m["years"]) for m in x["usTsb"]], [("PB20", ["2020"])])
+        far = {**tsb, "campaign": "PB17", "id": "PB17", "models": [{"model": "PALISADE", "years": ["2017"]}]}
+        y = dict(PALISADE)
+        self.assertEqual(u.link_tsbs([y], [far]), 0)                 # 생산 구간 밖 연식은 여전히 안 맞춘다
+
     def test_adas_parking_module_is_parking_assist_and_window_matches_are_rechecked(self):
         # 11-27 운영: GV60 통신 L10G(ADAS PRK 소프트웨어)가 주차 보조(4890)에도, 주행 보조(4891)에도 맞았다 — 4891은 틀린 대조
         l10g = {"id": "L10G", "campaign": "L10G", "doc": "26-01-076G DCS", "kindName": "보증 프로그램·캠페인", "mfrDate": "2026-09-25",
@@ -277,6 +334,45 @@ class Tsbs(unittest.TestCase):
         # 주행 보조 낱말은 주차 모듈 말고는 그대로
         hay = "update the Advanced Driver Assistance System (ADAS) control module software"
         self.assertTrue(any(en.search(hay) for label, en, strong in u.domestic_parts(NewPartWords.ASSIST)))
+
+
+
+class Investigations(unittest.TestCase):
+    # 12-12 운영: 4902 혼다 ODYSSEY·PILOT 스타터 모터 무상수리(12-01)와 NHTSA 공학분석 EA26007(11-13 개시, 오토 스타트·스톱 재시동 안 됨)이
+    # us_recalls에만 따로 있었다 — 무상수리 줄에 결함조사도 붙인다(조사는 결함 확정이 아니라 등급은 그대로)
+    HONDA = item("4902", "[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리", "ODYSSEY, PILOT", "2017-06-24 ~ 2026-02-19",
+                 "스타터 내부 환기가 원활하지 않아 전기 저항이 증가하고 스타터 모터 출력이 저하되어 아이들 스탑(공회전 제한) 상태에서 "
+                 "브레이크 페달을 떼어도 차량 재시동이 되지 않을 수 있음이 확인됨에 따른 무상수리", date="2026-12-01", company="혼다코리아")
+    EA = {"id": "odi:EA26007", "action": "EA26007", "type": "공학분석(EA, 격상 단계)", "kind": "조사 개시", "opened": "2026-11-13", "closed": None,
+          "models": "HONDA ACCORD 2025, HONDA ODYSSEY 2024~2026, HONDA PASSPORT 2022~2026, HONDA PILOT 2024~2026, HYUNDAI ELANTRA 2016",
+          "component": "ELECTRICAL SYSTEM:STARTER ASSEMBLY", "subject": "No Restart After Auto Start/Stop Engages",
+          "summary": "The Office of Defects Investigation (ODI) has received 701 complaints regarding the Auto Start/Stop feature.",
+          "url": "https://www.nhtsa.gov/recalls?nhtsaId=EA26007"}
+
+    def test_same_model_year_and_part_investigation_is_linked(self):
+        x = dict(self.HONDA)
+        other_part = {**self.EA, "action": "PE26001", "component": "SEAT BELTS", "subject": "Seat belt warning", "summary": "Rear seat belt warning."}
+        other_year = {**self.EA, "action": "PE26002", "models": "HONDA PILOT 2010~2012"}
+        other_make = {**self.EA, "action": "PE26003", "models": "HYUNDAI ELANTRA 2016"}
+        self.assertEqual(u.link_investigations([x], [other_part, self.EA, other_year, other_make]), 1)
+        self.assertEqual([(m["key"], m["models"], m["parts"], m["leadDays"], m["kind"]) for m in x["usInv"]],
+                         [("EA26007", ["ODYSSEY 2024~2026", "PILOT 2024~2026"], ["스타터"], 18, "조사 개시")])
+        # 저장소가 비면(조회 실패) 기록은 그대로, 창에 있던 조사가 낱말로 안 맞게 되면 뺀다
+        self.assertEqual(u.link_investigations([x], []), 1)
+        self.assertEqual(u.link_investigations([x], [other_part]), 1)          # EA26007이 창에서 빠짐 — 맞은 기록은 남는다
+        self.assertEqual(x["usInv"][0]["key"], "EA26007")
+        self.assertEqual(u.link_investigations([x], [{**self.EA, "component": "SEAT BELTS", "subject": "Seat belt", "summary": ""}]), 0)
+        self.assertNotIn("usInv", x)
+        # 출입처 아닌 공지·미국 차명 없는 공지는 안 본다, 등급은 그대로
+        k8 = item("4874", "[기아] K8 HEV - 스타터 관련 무상수리", "K8(GL3) HEV", "2021-04-23 ~ 2024-08-12", "스타터 모터 출력 저하", company="기아")
+        self.assertEqual(u.link_investigations([k8, {**self.HONDA, "company": None}], [self.EA]), 0)
+        y = dict(self.HONDA)
+        u.link_investigations([y], [self.EA])
+        self.assertEqual(f.classify({**y, "units": 258})[0], f.classify({**self.HONDA, "units": 258})[0])
+
+    def test_model_line_parsing(self):
+        self.assertEqual(u._inv_models("BMW 228I 2014~2016, KIA EV6 2025 외 5"), [("BMW 228I", 2014, 2016), ("KIA EV6", 2025, 2025)])
+        self.assertEqual(u._inv_models(""), [])
 
 
 if __name__ == "__main__":

@@ -114,6 +114,11 @@ NEWS_TERMS = {
     "교환사채권발행": ["교환사채", "교환사채권"], "전환사채권발행": ["전환사채", "전환사채권"],
     "신주인수권부사채권발행": ["신주인수권부사채"], "타인에대한채무보증": ["채무보증", "지급보증"],
     "타인에대한담보제공": ["담보 제공", "담보제공"],
+    # 12-12 운영: 여수 석화 재편(여천NCC 통합) 공시가 단서 심사에서 '미보도 후보' — 알림 검토는 '이미 기사 있어 안 보냄'.
+    # 한화솔루션 「영업양수결정」·DL케미칼 「비유동자산처분결정」·「타인을위한채무보증결정」은 위 낱말 묶음에 없어 공시 말 그대로 찾았다
+    # (기사 제목은 「한화솔루션, 여천NCC에 2725억 투입…석화 통합 속도」처럼 인수·통합·출자로 쓴다)
+    "영업양수": ["인수", "영업양수", "양수", "통합", "재편", "출자"], "비유동자산처분": ["매각", "처분", "양도", "현물출자", "출자"],
+    "타인을위한채무보증": ["채무보증", "지급보증"], "타인을위한담보제공": ["담보 제공", "담보제공"],
     "특정증권등거래": ["거래계획", "지분 매수", "지분 매도", "지분 매입", "매도 계획", "매수 계획", "처분 계획", "취득 계획"],
 }
 # 형식 공시명만 있는 제목(공정공시·자율공시·투자판단 주요경영사항·장래사업 계획): 제목 낱말로는 기사를 찾을 수 없다.
@@ -125,6 +130,11 @@ BODY_TITLE_KEYS = ("공시제목", "장래계획사항", "제목", "체결계약
 # 단일판매ㆍ공급계약 공시는 제목 낱말이 모두 상투어라 낱말이 비어 심사에서 빠졌다(10-31: 대한전선 10-27·두산에너빌리티
 # 10-26 공급계약이 단독 후보 심사·오늘의 레이더 어디에도 없었다). 원문 체결계약명으로 질의한다.
 CONTRACT_FORM = re.compile(r"단일판매\s*[ㆍ·]?\s*공급계약")
+# 12-12 운영: 레이더(scoop_scout)가 공급계약 공시에 붙인 기사 틀 「S-OIL, 신규 계약 28.46조원…고객사·물량은」을 그대로 낱말로 써서
+# 'S-OIL 신규 계약'으로 찾았다 — 낱말이 틀 말(신규·계약·고객사·물량)뿐이라 요약에 '신규'·'계약'이 있는 다른 기사(온산공장 자가발전·
+# 삼성 기사)가 근거로 붙어 '관련 보도 있음'이었다. 원문(20261211800354) 체결계약명은 '정유제품 공급계약'. DART 원문이 있으면 공급계약
+# 공시로 읽어 체결계약명으로 찾는다(못 읽으면 다른 형식명 후보처럼 심사하지 않는다 — 틀 말 질의의 결과는 근거가 아니다)
+SCOUT_CONTRACT = re.compile(r"…\s*고객사·물량(?:·기간)?은\s*$")
 PATENT_SOURCES = re.compile(r"KIPRIS|특허", re.I)
 PARTICLE = re.compile(r"(으로|에서|에게|까지|부터|의|을|를)$")  # only unambiguous endings (양도·원가·회로 stay intact)
 ACRONYM = re.compile(r"[A-Z][A-Z0-9&]{1,5}")
@@ -199,7 +209,11 @@ def ratio_forms(prior, current):
 
 # ---------- candidates ----------
 
-def terms_from(text, company):
+def terms_from_all(text, company):
+    return terms_from(text, company, cap=None)
+
+
+def terms_from(text, company, cap=4):
     t = html.unescape(str(text or ""))
     # 긴 이름부터 지운다: '한국타이어'를 먼저 지우면 '한국타이어앤테크놀로지'에서 '앤테크놀로지'가 낱말로 남는다
     for a in sorted(set(aliases(company) + [company] + list(LEGAL)), key=len, reverse=True):
@@ -222,7 +236,7 @@ def terms_from(text, company):
             words.append(w)
     # Korean words first: Korean headlines rarely use plant codes (HMTR) or acronyms alone.
     words.sort(key=lambda w: 0 if re.search(r"[가-힣]", w) else 1)
-    return words[:4]
+    return words[:cap] if cap else words
 
 
 def news_terms(terms):
@@ -237,6 +251,31 @@ def news_terms(terms):
         else:
             out.append(t)
     return list(dict.fromkeys(out)), alts
+
+
+# 12-12 운영: 특허 제목의 일반 낱말('차량 제어 시스템 및 이를 이용하는 차량 제어 방법' → "기아 차량", '차량 도어용 힌지 모듈' →
+# "기아 차량 도어용")로 찾아 PBV 기술 공개·대통령 표창 기사가 '관련 보도 있음' 근거가 됐다. 특허 공통 낱말은 빼고 '…용'은 떼어
+# 기술 낱말(음극재·힌지·복사 냉각)로 찾고, 그 낱말이 기사에 있어야 근거로 친다. 기술 낱말이 없는 특허는 낱말 없는 단서처럼 심사하지 않는다.
+PATENT_GENERIC = {"차량", "자동차", "장치", "방법", "시스템", "모듈", "제어", "제어방법", "제조방법", "이용", "이용하는", "포함", "포함하는",
+                  "이를", "이의", "위한", "구비", "구비한", "구조", "기술", "어셈블리", "유닛", "부재", "부품", "모빌리티", "차량용",
+                  "그의", "그를", "갖는", "가지는", "따른", "기반", "기반한", "적용", "적용한", "사용", "사용하는", "제공", "제공하는",
+                  "운용", "작동", "동작", "관리", "판단", "결정", "생성", "처리", "수행", "프로그램", "기록매체", "매체", "서버", "단말"}
+
+
+def patent_terms(text, company):
+    t = re.sub(r"\b및\b", " ", str(text or ""))
+    out, head, after_use = [], [], False
+    for w in terms_from_all(t, company):
+        use = len(w) >= 3 and w.endswith("용") and bool(re.search(r"[가-힣]", w))
+        w = w[:-1] if use else w
+        w = re.sub(r"(?:하는|되는|된|한)$", "", w) if len(w) >= 4 else w
+        if len(w) < 2 or w in PATENT_GENERIC or w in out:
+            after_use = after_use or use
+            continue
+        (head if after_use and not head else out).append(w)
+        after_use = use
+    # '…용 X'의 X가 발명 자체다(이차전지용 음극재 → 음극재) — 질의 앞·필수 낱말로
+    return (head + out)[:4]
 
 
 def from_clue(x):
@@ -258,8 +297,13 @@ def from_clue(x):
     if recall:
         return recall
     dart = bool(re.search(r"rcpNo=\d{14}", str(x.get("url") or "")))
+    holder = governance_holder(x, company, title)
+    if holder:
+        return holder
     if BODY_TITLE_FORMS.search(title) and dart:
         return body_pending(x, company, title)
+    if SCOUT_CONTRACT.search(title) and dart:
+        return {**body_pending(x, company, title), "report": "단일판매ㆍ공급계약체결"}
     nums, unit = set(), ""
     # 사업보고서 수치 단서(DART_METRIC)는 숫자가 제목이 아니라 설명(note)에 있다 — 'SK이노베이션 · 해외판매'만으로 찾아 숫자 대조를 못 했다
     # (11-22: SK온 3분기 누적 해외판매 5,643,930→5,090,699백만원이 제목에 없어 '같은 수치 선행' 판정이 불가능). 설명의 첫 숫자 쌍을 제목에 붙인다.
@@ -276,15 +320,44 @@ def from_clue(x):
         body = title[:m.start()]
     else:
         body, ratios = title, set()
-    terms, alts = news_terms(terms_from(body, company))
+    patent = bool(PATENT_SOURCES.search(str(x.get("source") or "")))
+    terms, alts = news_terms(patent_terms(body, company) if patent else terms_from(body, company))
     if not terms and dart and CONTRACT_FORM.search(title):
         return body_pending(x, company, title)
-    patent = bool(PATENT_SOURCES.search(str(x.get("source") or "")))
     return {"id": f"clue:{x.get('id')}", "kind": "특허" if patent else "단서", "team": x.get("team"), "company": company,
             "title": title, "url": x.get("url"), "published": x.get("published"), "source": x.get("source"),
             "tier": x.get("tier"), "terms": terms, "alts": alts, "unit": unit, "numbers": sorted(nums), "ratios": sorted(ratios),
+            **({"must": terms[:1]} if patent and terms else {}),
             "note": "특허 공개는 그 자체로 단독이 아니다 — 사업화·생산·수주 연결 확인 필요" if patent else None,
             "strength": 0.5 if patent else (3 if x.get("tier") == "취재 단서·단독 미확정" else 1)}
+
+
+# 지분공시 단서('영풍 · 대량보유(5%) · 영풍개발 +0.13%p'): 제목 낱말로 찾으면 회사 이름을 지운 뒤 '개발'만 남아 "영풍 개발"로 찾았다
+# (12-12 운영 — 같은 날 「영풍개발 등, 영풍 지분 56.42%로 확대」가 있었는데 다른 '개발' 기사가 근거로 붙음). '현대모비스 · 대량보유(5%) · 기아'도
+# "현대모비스 기아"로 찾아 두 회사가 함께 나온 아무 기사나 붙었다. 보고자 이름과 '지분'(주식·보유·매수…)으로 찾는다.
+GOV_TITLE = re.compile(r"^[^·]+·\s*(?P<kind>대량보유\(5%\)|임원·주요주주)\s*·\s*(?P<who>[^·]+?)\s*$")
+GOV_STAKE = ["지분", "주식", "보유", "매수", "매도", "매입", "처분", "증여", "지분율"]
+GOV_SHORT = {"국민연금공단": ["국민연금"]}
+
+
+def governance_holder(x, company, title):
+    if x.get("source") != "DART 지분공시":
+        return None
+    m = GOV_TITLE.match(title)
+    if not m:
+        return None
+    who = re.sub(r"\s*[+-]\d+(?:\.\d+)?%p$", "", m.group("who"))
+    who = re.sub(r"\([^)]*\)$|\s*외\s*\d+\s*(?:인|명)$", "", who).strip()
+    who = re.sub(r"^(?:주식회사|\(주\)|㈜)\s*|\s*(?:주식회사|\(주\)|㈜)$", "", who).strip()
+    if len(who) < 2 or canon(who) == company:
+        return None
+    names = list(dict.fromkeys([who] + GOV_SHORT.get(who, [])))
+    return {"id": f"clue:{x.get('id')}", "kind": "단서", "team": x.get("team"), "company": company, "title": title, "url": x.get("url"),
+            "published": x.get("published"), "source": x.get("source"), "tier": x.get("tier"), "terms": [who, "지분"],
+            "alts": {who: names, "지분": GOV_STAKE}, "strict": True, "generic": [who], "must": [who],
+            **({"since": str(x["published"])[:10]} if article_day(x.get("published")) else {}),
+            "unit": "", "numbers": [], "ratios": [], "note": None,
+            "strength": 3 if x.get("tier") == "취재 단서·단독 미확정" else 1}
 
 
 # 국내 리콜 공지(자동차리콜센터): 차종으로 찾고, 제목에 회사·'리콜'(또는 결함 부품), 제목·요약에 차종이 있어야 같은 리콜 기사로 센다.
@@ -1174,7 +1247,12 @@ def change_word(fix, kind=None):
         x = re.search(r"([+-])\d+개월$", m)
         if x:
             return "연장" if x.group(1) == "+" else "완료" if "완료" in str(fix.get("reason") or "") else "단축"
-    if any(m.endswith(" 확정") for m in big):
+    fixed = [m for m in big if m.endswith(" 확정")]
+    if fixed:
+        # 12-12: 포스코홀딩스 타법인주식취득 정정(MinPos 지분 30%)의 큰 변경이 '취득예정일자 확정'뿐이었는데 '착공'으로 찾아
+        # 「…1조원 투자 마무리」 기사를 못 보고 미보도 후보가 됐다 — 취득·처분·양수도 예정일이 정해진 건 거래 마무리다
+        if all("예정일" in m for m in fixed):
+            return "완료"
         return "착공"  # 비어 있던 계약기간이 정해짐(착공지시서 수령 등)
     return None  # 계약상대 공개·공시유보 해제: 기사는 상대 이름을 쓴다 — 변경 낱말로 찾지 않는다
 

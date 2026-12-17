@@ -55,7 +55,11 @@ SPORTS_GOLF=re.compile(
 # 대학 계약학과 입결(「대기업 계약학과 2026정시 입결.. 고대 스마트모빌리티(현대차)」). 업종 단독이 아니다.
 SPONSOR_OR_SCHOOL=re.compile(
     r"디플러스\s*기아|e\s*스포츠|이스포츠|LCK|롤드컵|프로게이머|"
-    r"대입|입결|계약학과|수시\s*모집|정시\s*모집",re.I)
+    r"대입|입결|계약학과|수시\s*모집|정시\s*모집|"
+    # 12-12: 「[2027광역자사고 경쟁률] 인천포스코 1.27대1」 — 학교 이름 속 '포스코'(인천포스코고)
+    r"자사고|자율형\s*사립고|특목고|고교\s*입시",re.I)
+# 12-12: 「[단독] 영풍문고, 대형서점 '유통 관행' 여전」이 '영풍'(고려아연 대주주 비철 제련사)으로 잡혔다 — 서점 이름만 나오면 영풍으로 세지 않는다
+YOUNGPOONG_BOOKS=re.compile(r"영풍문고")
 # 11-22: 포스코 계열사 이름만 나온 기사(「[단독] 포스코인터, 탄자니아 흑연광산 투자계약 개정…」)가 '포스코'로 잡혀 단독 흐름·큰 그림 포스코 건수에 들어갔다.
 # AGENTS.md: 계열사는 출입처가 아니다. 계열사 이름을 지운 뒤에도 '포스코'가 남을 때만 포스코로 센다(포스코필바라리튬솔루션은 기존 판단대로 둠)
 POSCO_AFFILIATE=re.compile(
@@ -92,6 +96,8 @@ def tracked_industry_companies(title):
         names=[x for x in names if x!="포스코"]
     if "제네시스" in names and "제네시스" not in GENESIS_HOMONYM.sub("",title):
         names=[x for x in names if x!="제네시스"]
+    if "영풍" in names and "영풍" not in YOUNGPOONG_BOOKS.sub("",title):
+        names=[x for x in names if x!="영풍"]
     return names
 
 

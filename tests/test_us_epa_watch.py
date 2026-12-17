@@ -41,7 +41,7 @@ class R:
 
 
 def go(rows, previous=None, code=200):
-    return w.run(now=NOW, previous=previous, get=lambda *a, **k: R(code, zipped(rows)))
+    return w.run(now=NOW, previous=previous, get=lambda *a, **k: R(code, zipped(rows)), sleep=lambda s: None)
 
 
 class Epa(unittest.TestCase):
@@ -62,6 +62,29 @@ class Epa(unittest.TestCase):
         again = go(rows, previous=doc)
         self.assertFalse(any(v["isNew"] for v in again["vehicles"]))
         self.assertEqual(len(again["vehicles"]), 3)
+
+    def test_new_powertrain_on_existing_model_12_12(self):
+        # 2027 Seltos Hybrid: Seltos existed only as a combustion model, so the hybrid is a new powertrain, not a year change.
+        first = go(BASE + [row(7, "Kia", "Seltos AWD", 2025, base="Seltos"), row(8, "Kia", "Sorento Hybrid", 2025, "Hybrid", base="Sorento")])
+        rows = BASE + [row(7, "Kia", "Seltos AWD", 2025, base="Seltos"), row(8, "Kia", "Sorento Hybrid", 2025, "Hybrid", base="Sorento"),
+                       row(9, "Kia", "Seltos Hybrid AWD", 2027, "Hybrid", base="Seltos"),
+                       row(10, "Kia", "Sorento Hybrid AWD", 2027, "Hybrid", base="Sorento"),
+                       row(11, "Kia", "Seltos FWD", 2027, base="Seltos")]
+        by = {v["id"]: v for v in go(rows, previous=first)["vehicles"]}
+        self.assertEqual(by["epa:9"]["kind"], "새 파워트레인")
+        self.assertEqual(by["epa:9"]["compare"], {"newType": "하이브리드", "previousTypes": ["내연기관"], "since": 2025})
+        self.assertEqual(by["epa:10"]["kind"], "연식 변경")  # Sorento had a hybrid before
+        self.assertEqual(by["epa:11"]["kind"], "연식 변경")  # combustion is never a new powertrain
+
+    def test_stored_year_change_upgraded_to_new_powertrain(self):
+        rows = BASE + [row(7, "Kia", "Seltos AWD", 2025, base="Seltos"), row(9, "Kia", "Seltos Hybrid AWD", 2027, "Hybrid", base="Seltos")]
+        prev = {"vehicles": [{"id": "epa:9", "kind": "연식 변경", "created": "2026-10-20", "firstSeen": "2026-10-21T06:20:00+09:00"},
+                             {"id": "epa:5", "kind": "연식 변경", "created": "2026-10-20", "firstSeen": "2026-10-21T06:20:00+09:00"}],
+                "seenIds": ["1", "2", "3", "5", "7", "9"]}
+        by = {v["id"]: v for v in go(rows, previous=prev)["vehicles"]}
+        self.assertEqual((by["epa:9"]["kind"], by["epa:9"]["compare"]["newType"]), ("새 파워트레인", "하이브리드"))
+        self.assertFalse(by["epa:9"]["isNew"])
+        self.assertEqual(by["epa:5"]["kind"], "연식 변경")  # row gone from the file: left as stored
 
     def test_failure_keeps_previous(self):
         prev = {"vehicles": [{"id": "epa:9", "created": "2026-10-01", "firstSeen": "2026-10-01T06:20:00+09:00"}], "seenIds": ["9"]}
@@ -100,6 +123,16 @@ class Epa(unittest.TestCase):
         self.assertEqual([(x["company"], x["model"], x["kind"], x["isNew"]) for x in second["vpicModels"]], [("기아", "EV4", "VIN 모델명 등록", True)])
         third = w.run(now=NOW, previous=second, get=get)
         self.assertEqual([x["isNew"] for x in third["vpicModels"]], [False])
+
+    def test_motor_text_double_spaces_collapsed(self):
+        # 12-12 화면: 원파일 evMotor '160  kW PMSM'이 그대로 나와 '모터 160  kW PMSM'
+        first = go(BASE)
+        ev9 = dict(row(7, "Kia", "EV9 Long Range RWD", 2027, "EV", "305", base="EV9"), evMotor="160  kW PMSM")
+        doc = go(BASE + [ev9], previous=first)
+        self.assertEqual({v["id"]: v for v in doc["vehicles"]}["epa:7"]["evMotor"], "160 kW PMSM")
+        prev = dict(doc, vehicles=[dict(v, evMotor="74 and 165  kW PMSM (IPM)") for v in doc["vehicles"]])
+        again = go(BASE + [ev9], previous=prev)
+        self.assertEqual(again["vehicles"][0]["evMotor"], "74 and 165 kW PMSM (IPM)")
 
 
 if __name__ == "__main__":

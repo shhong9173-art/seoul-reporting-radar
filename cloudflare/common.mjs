@@ -74,7 +74,10 @@ export function partyLabel(name) {
 // 원보고서 공급사 칸을 읽을 때 다음 칸 머리('Tier of Supplier: Tier 1 Supplier Type: O…')가 나라 칸에 딸려 왔다(11-29 GV80 26V766000
 // 'Korea, Republic Of Tier of Supplier: Tier 1 Supplier Type: O') — 수집 쪽 군더더기라 화면에서는 뺀다(이름·나라는 그대로)
 export function supplierBoxText(box) {
-  return String(box ?? '').replace(/\s+Tier of Supplier:[^()]*?(?=\)|$)/g, '');
+  return String(box ?? '').replace(/\s+Tier of Supplier:[^()]*?(?=\)|$)/g, '')
+    // 나라 칸이 빈 보고서는 다음 칸 머리가 나라 자리에 들어갔다(12-12 26V791 'Mercedes-Benz AG (Involved Components Component Name 1: …)',
+    // 26V765 'Takata (no longer exists) (Part 573 Safety Recall Report 26V765)') — 이미 저장된 칸도 화면에서 뺀다
+    .replace(/\s*\((?:Involved Components|Part 573 Safety Recall Report|U\.S\. Department|The information contained)[^()]*\)/g, '');
 }
 export function kstNow(now = new Date()) {
   return new Date(now.getTime() + KST_OFFSET_MS);
@@ -97,9 +100,11 @@ export function clampInt(value, lo, hi, fallback) {
   return Math.min(hi, Math.max(lo, n));
 }
 
+// 잘림 안내의 좁히기 인자는 기본값이다 — mcp.mjs(argHints)가 도구마다 실제 인자 이름으로 바꾼다(12-12: kr_official엔 q·team이 없다).
+export const TRUNC_NARROW = 'q=·limit=·team=으로 좁혀 다시 조회';
 export function textResult(text, isError = false) {
   const body = text.length > MAX_TEXT
-    ? text.slice(0, MAX_TEXT) + '\n…(응답 예산 2만 자 초과로 잘림. q=·limit=·team=으로 좁혀 다시 조회)'
+    ? text.slice(0, MAX_TEXT) + `\n…(응답 예산 2만 자 초과로 잘림. ${TRUNC_NARROW})`
     : text;
   return { content: [{ type: 'text', text: body }], ...(isError ? { isError: true } : {}) };
 }
@@ -130,7 +135,11 @@ export async function safeEqual(a, b) {
 }
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', hellip: '…',
-  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—' };
+  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—',
+  // 12-12 운영: 산업부 수출입동향 원문의 순위·가격 추이가 '1,216 &rarr; 1,213'으로 남았다 — 보도자료에 흔한 화살표·기호
+  rarr: '→', larr: '←', uarr: '↑', darr: '↓', harr: '↔', times: '×', divide: '÷', plusmn: '±', deg: '°', bull: '•',
+  laquo: '«', raquo: '»', permil: '‰', sup2: '²', sup3: '³', le: '≤', ge: '≥', sim: '∼', trade: '™', reg: '®', copy: '©',
+  ensp: ' ', emsp: ' ', thinsp: ' ' };
 export function decodeEntities(text) {
   return String(text ?? '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code) => {
     if (code[0] === '#') {
@@ -256,7 +265,8 @@ export function uniqueList(text) {
   const out = [];
   for (const part of String(text ?? '').split(/\s*[,，、]\s*/)) {
     const key = part.replace(/\s+/g, '').replace(/등$/, '').toLowerCase();
-    if (!part.trim() || seen.has(key)) continue;
+    // 12-13: 공장등록 주생산품 첫 칸이 빈 자리 표시 '-'인 공장('-, 다이아후렘, 감압밸브.유량계')
+    if (!part.trim() || /^[-–—·.]+$/.test(part.trim()) || seen.has(key)) continue;
     seen.add(key);
     out.push(part.trim());
   }

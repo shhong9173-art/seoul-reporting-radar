@@ -373,5 +373,21 @@ class ApplicantRules(unittest.TestCase):
         self.assertEqual(stored[1]["companies"], ["포스코", "현대자동차"])                       # 넘겨받은 목록은 고치지 않는다
 
 
+    def test_outside_coapplicants_12_13(self):
+        cfg = {"companies": [{"company": "현대자동차", "query": "Hyundai Motor", "accept": "HYUNDAI MOTOR"},
+                             {"company": "기아", "query": "Kia", "accept": r"^KIA (?:CORP|CORPORATION)$"}]}
+        stored = [{"id": "EP4851104A1", "companies": ["현대자동차", "기아"],
+                   "applicants": ["HYUNDAI MOTOR CO LTD", "KIA CORP", "GRZ TECH SA", "Hyundai Motor Company", "Kia Corporation", "GRZ Technologies SA"]},
+                  {"id": "EP4850947A1", "companies": ["현대자동차"], "applicants": ["HYUNDAI MOTOR CO LTD", "Hyundai Motor Company"], "outsideApplicants": ["옛 값"]},
+                  {"id": "EP9", "companies": ["현대자동차"], "applicants": ["HYUNDAI MOTOR CO LTD", "SEOUL NAT UNIV R&DB FOUND"]}]
+        out, fixed, dropped = w.recheck(stored, cfg)
+        o = {f["id"]: f for f in out}
+        self.assertEqual(o["EP4851104A1"]["outsideApplicants"], ["GRZ Technologies SA"])      # 원래 표기만, 한 번
+        self.assertNotIn("outsideApplicants", o["EP4850947A1"])                                # 외부 없으면 옛 값도 지움
+        self.assertEqual(o["EP9"]["outsideApplicants"], ["SEOUL NAT UNIV R&DB FOUND"])        # 대문자 약칭뿐이면 그것
+        self.assertEqual((fixed, dropped), (0, 0))
+        self.assertNotIn("outsideApplicants", stored[0])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -219,10 +219,31 @@ TOPIC_RE=re.compile(r"자동차|전기차|하이브리드|PBV|자율주행|ADAS|
 MONEY_RE=re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(조|억|만)\s*(?:원)?")
 
 
+# 12-13: 기사 제목은 '2천852억'·'1천980억'·'1조5천억'처럼 천·백을 한글로 쓴다 — 852억·980억·1조로 읽어 공시 제목 '2,852억원'과
+# 같은 액수로 못 맞췄다(기보도 대조 실패). '1조5천억'과 '1조2천억'은 둘 다 1조로 읽혀 같은 액수로 맞기도 했다.
+KOR_MONEY_RE=re.compile(r"(?<![\d.,])(\d+)\s*천\s*(?:(\d)\s*백\s*)?(\d{1,3})?(?=\s*(?:억|만))|(?<![\d.,])(\d+)\s*백\s*(\d{1,2})?(?=\s*(?:억|만))")
+JO_EOK_RE=re.compile(r"(?<![\d.,])(\d[\d,]*)\s*조\s*(\d[\d,]*)\s*억")
+
+
+def _korean_digits(text):
+    def take(m):
+        if m.group(1) is not None:
+            return str(int(m.group(1))*1000+int(m.group(2) or 0)*100+int(m.group(3) or 0))
+        return str(int(m.group(4))*100+int(m.group(5) or 0))
+    return KOR_MONEY_RE.sub(take,text)
+
+
 def money_amounts(text):
-    """1억 이상 액수를 백만원 단위 정수로(제목끼리 같은 사건 비교용)."""
+    """1억 이상 액수를 백만원 단위 정수로(제목끼리 같은 사건 비교용). '1조5000억'은 한 액수."""
     out=set()
-    for n,u in MONEY_RE.findall(str(text or "")):
+    t=_korean_digits(str(text or ""))
+    for jo,eok in JO_EOK_RE.findall(t):
+        try:
+            out.add(round((float(jo.replace(",",""))*1e12+float(eok.replace(",",""))*1e8)/1e6))
+        except ValueError:
+            pass
+    t=JO_EOK_RE.sub(" ",t)
+    for n,u in MONEY_RE.findall(t):
         try:
             v=float(n.replace(",",""))*{"조":1e12,"억":1e8,"만":1e4}[u]
         except ValueError:
@@ -619,6 +640,19 @@ def won_amount(blob):
     if v>=10000:return f"{v/1e4:,.0f}만원"
     return f"{v:,}원"
 
+def large_amount(numbers):
+    """1000억원 이상 금액이 있나. 12-13: '2조원'·'1.2조원'(won_amount가 만드는 꼴)을 숫자 2·1.2로 읽어 1000에 못 미친다고 봤다 —
+    1조원 넘는 계약이 '큰 금액 아님'이 되어 통상 계약으로 걸러질 수 있었다. 조원은 억으로 바꿔 센다."""
+    for n in numbers or []:
+        for m in re.finditer(r"(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(조|억)\s*원",str(n)):
+            try:
+                v=float(m.group(1).replace(",",""))
+            except ValueError:
+                continue
+            if (v*10000 if m.group(2)=="조" else v)>=1000:
+                return True
+    return False
+
 def won_amount_value(blob):
     """Return an explicitly stated amount in won as an integer, or None."""
     m=re.search(
@@ -649,6 +683,13 @@ def dart_title(corp,report,blob,nums):
         return f"{corp}, 사업부문 물적분할 결정"
     if "생산중단" in report or "영업정지" in report:
         if "10일의 조업정지 처분을 취소" in blob:return f"{corp}, 석포제련소 10일 조업정지 처분 취소"+(f"…매출비중 {pct}" if pct else "")
+        # 12-13 운영: 동국제강 20261211800947(포항제강소 CS공장 수처리시설 화재)이 '생산중단 관련 새 결정…실제 사업재편 내용은'으로
+        # 떴다 — 공시 본문의 중단 분야·사유·매출 비중을 제목에 싣는다
+        area=re.search(r"생산중단분야[\s|]+(.{2,60}?)[\s|]+\d+\.\s*생산중단내역",blob)
+        why=re.search(r"생산중단사유[\s|]+(.{2,80}?)[\s|]+\d+\.\s*향후대책",blob)
+        if area:
+            reason=re.sub(r"\s*(?:으로|로)\s*인(?:한|해)\s*(?:생산\s*)?중단$","",why.group(1).strip()) if why else ""
+            return f"{corp}, {area.group(1).strip()} 생산중단"+(f"…{reason}" if reason else "")+(f"(매출 대비 {pct})" if pct else "")
         return f"{corp}, 생산중단 관련 새 결정"
     if "신규시설투자" in report or "시설투자" in report:
         m=re.search(r"투자대상\s+(.{2,100}?)(?:\s+2\.|\s+투자내역)",blob)
@@ -728,6 +769,10 @@ def source_tier(x):
     if x.get("category")=="기업 원자료":return 2
     return 1
 
+# 회사 뉴스룸·보도자료 주소(이미 공개된 발표 — 단독 후보 아님). 12-13: 원시 문자열에 역슬래시를 두 번 써(r"newsroom\\.")
+# 'newsroom\.'이라는 글자를 찾느라 newsroom.posco.com 같은 뉴스룸 하위 도메인 글이 걸러지지 않던 것 고침
+PUBLIC_RELEASE_URL_RE=re.compile(r"newsroom\.|/newsroom/|/pr/|/press/|/press-release",re.I)
+
 def extract_person(blob,corp):
     pats=[
         r"성명\\s+([가-힣A-Za-z·]{2,12})[^\\n]{0,80}?(?:직책|직위)\\s+([가-힣A-Za-z·\\s]{2,30})",
@@ -766,6 +811,7 @@ def scoop_headline(x,kind,corp,blob,nums):
     if kind=="통상·관세":return f"{base}…국내 출입처 수출·원가 영향은"
     if kind=="사업재편":
         if "물적분할" in base:return f"{corp}, 사업부문 물적분할…분할 대상·향후 사업은"
+        if re.search(r"생산중단|조업정지|영업정지|가동중단|생산조정",base):return f"{base}…재개 시점·영향은"
         return f"{base}…실제 사업재편 내용은"
     if kind=="신사업·투자":return f"{base}…투자 대상·가동 시점은"
     if kind=="계약·수주":return f"{corp}, 신규 계약 {nums[0]}…고객사·물량은" if nums else f"{base}…고객사·물량·기간은"
@@ -906,7 +952,7 @@ def build_lead_signals(primary, data, now, limit=12):
         source_name=str(x.get("sourceName") or "")
         group_hint=source_group(x)
         public_company_source=(group_hint=="기업" and bool(x.get("official")))
-        public_release_url=bool(re.search(r"newsroom\\.|/newsroom/|/pr/|/press/|/press-release",url,re.I))
+        public_release_url=bool(PUBLIC_RELEASE_URL_RE.search(url))
         if re.search(r"뉴스룸|보도자료|press release|newsroom",source_name,re.I) or public_company_source or public_release_url:
             diag["noise"]+=1; continue
         if noise_re.search(title):
@@ -1307,6 +1353,8 @@ def main():
         material=any(k in report for k in ("회사분할","영업정지","생산중단","신규시설투자","타법인주식및출자증권취득결정","유상증자","영업양수도","합병","대표이사","임원","이사선임","소송","주요사항보고","자기주식처분결정","자기주식취득","주식소각","금전대여","채무인수","전환사채","교환사채"))
         contract_report=("단일판매ㆍ공급계약체결" in report)
         if contract_report:dart_suppression["contract_reports_seen"]+=1
+        # 생산중단·영업정지: 수치 추출 조각(매출액 두 줄)에는 중단 분야·사유가 없다 — 제목에 쓰려면 본문을 읽는다(12-13)
+        halt_report=("생산중단" in report or "영업정지" in report)
         hold=review_hold(d,monitor)
         if hold is not None:
             category={
@@ -1338,7 +1386,7 @@ def main():
         if not direct_beat_company_hits({"corpName":corp_name},corp_name):
             record_drop_example(dart_suppression_examples,"company_not_tracked",d,"공시 회사가 실제 직접 담당 출입처에 해당하지 않음")
             continue
-        blob,nums=dart_fact(d,numeric,force_document=contract_report)
+        blob,nums=dart_fact(d,numeric,force_document=contract_report or halt_report)
         joined_dart=str(d.get("signalText",""))+" "+blob
         numeric_row=next((r for r in numeric if r.get("receiptNo")==d.get("receiptNo")),None)
         detail_unavailable=bool(contract_report and not blob.strip() and not nums and (
@@ -1427,7 +1475,7 @@ def main():
             continue
         # Company newsroom announcements are public releases, not unpublished scoops.
         public_company_release=(source_group(x)=="기업" and bool(x.get("official")))
-        public_release_url=bool(re.search(r"newsroom\\.|/newsroom/|/pr/|/press/|/press-release",str(x.get("url") or ""),re.I))
+        public_release_url=bool(PUBLIC_RELEASE_URL_RE.search(str(x.get("url") or "")))
         if public_company_release or public_release_url or (re.search(r"뉴스룸|press release|newsroom",str(x.get("sourceName") or ""),re.I) and source_group(x)=="기업"):
             drop_stats.setdefault("public_company_release",0)
             drop_stats["public_company_release"]+=1
@@ -1584,7 +1632,7 @@ def main():
             record_drop_example(drop_examples,"contract_details_unavailable",x,"OpenDART 본문 추출 실패로 계약 구체성 검증 불가")
             continue
         if kind=="계약·수주":
-            large=any(re.search(r"(조원|억원)",str(n)) and float(re.sub(r"[^0-9.]","",str(n).replace(",","")) or 0)>=1000 for n in numbers)
+            large=large_amount(numbers)
             unusual=any(k in joined for k in ("첫","최초","북미","미국","유럽","중동","사우디","호주","대규모","장기","독점","신규 고객","신규 고객사","신규 시장","프로젝트"))
             detailed=any(k in joined for k in ("GWh","MWh","MW","GW","kV","km","톤","만대","물량","생산능력","연간 공급","공급 기간","납기"))
             party=near_fact(x.get("summary",""),"계약상대방")

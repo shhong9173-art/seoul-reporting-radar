@@ -103,6 +103,10 @@ class Run(unittest.TestCase):
         self.assertEqual(len(calls3), 1)                            # 키 오류면 더 묻지 않는다
         self.assertEqual((bad["status"], bad["checks"][0]["status"]), ("failed", "failed"))
         self.assertIn("ERROR01", bad["checks"][0]["error"])
+        # 12-11: 실패 원인을 로그에 종류·건수만 남긴다(검색어·응답 메시지는 빼고)
+        self.assertEqual(w.failure_kinds(bad["checks"][0]["error"]), "ERROR01 1건")
+        self.assertEqual(w.failure_kinds("기아자동차:ConnectTimeout; 현대제철:ConnectTimeout; 포스코:ERROR08 서버 점검; 상세 CLIKC1:ValueError(3번째, 넘김)"),
+                         "ConnectTimeout 2건, ERROR08 1건, ValueError 1건")
 
     def test_meeting_name_newline_and_empty_detail(self):
         get, _ = fake({})
@@ -179,6 +183,11 @@ class Run(unittest.TestCase):
         self.assertFalse(w.hits(soil, rx["S-OIL"])[1])
         self.assertTrue(w.hits("기아 오토랜드 인근 부지에 신차 2000대가 야적되고 있습니다", rx["기아"])[1])
         self.assertTrue(w.hits("현대제철 당진제철소 슬래그 불법 야적장 문제", rx["현대제철"])[1])
+        # 12-12 운영(울주군의회 11-26): 회사 쪽에 멧돼지가 나타났다는 민원은 사건이 아니다 — 오염 민원은 그대로
+        boar = "멧돼지를 잡아달라는 농가에서 민원전화가 들어오고 있고 오늘 아침에 S-OIL 쪽에도 멧돼지가 나타났다는 그런 민원도 들어오고 있고 지속적으로 개체수가 늘어나는 건 맞는 것 같습니다."
+        self.assertFalse(w.hits(boar, rx["S-OIL"])[1])
+        self.assertTrue(w.hits("S-OIL 공장 악취 민원이 계속 들어오고 있습니다", rx["S-OIL"])[1])
+        self.assertTrue(w.hits("멧돼지 서식지 옆 S-OIL 부지에서 기름 유출 사고가 났습니다", rx["S-OIL"])[1])
         get, _ = fake({})
         doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None)
         body = "<p>세아제강을 저희가 2023년도에 시설보조금을 줬거든요. 그때는 MOU가 안 됐었습니까?</p>"
@@ -217,6 +226,26 @@ class Run(unittest.TestCase):
         self.assertEqual((items["clik:CLIKC3447479604608255:포스코"]["tier"], events["clik:CLIKC3447479604608255:포스코"]["tier"]), ("C", "C"))
         self.assertTrue(items["clik:CLIKC3447479604608255:포스코"]["rejudged"])
         self.assertEqual((items["clik:CLIKC3447485233290849"]["tier"], events["clik:CLIKC3447485233290849"]["tier"]), ("A", "A"))
+
+    def test_speaker_name_is_not_an_event_word(self):
+        # 12-13 운영: 충남도의회 도시안전건설소방위(11-12) 대목이 위원장 이름 '이철수' 속 '철수'로 A였다 — C여야 한다
+        rx = {c: r for _t, c, r in w.PATTERNS}
+        tank = ("그런 옥외탱크가 2934개가 있고, 우리 충남에는 옥외탱크가 많은 편입니다. 왜냐하면 서산 쪽에 현대오일뱅크나 여러 가지 이런 부분이 있다 보니까 "
+                "아마 그런 걸로 파악이 되고 있습니다. ○위원장 이철수 알겠습니다. 사실 이런 거는 꼭 질의해야 할 것 같아가지고")
+        self.assertFalse(w.hits(tank, rx["HD현대오일뱅크"])[1])
+        self.assertFalse(w.hits("이철수 위원장님, 현대오일뱅크 저장소 현황을 말씀해 주세요", rx["HD현대오일뱅크"])[1])
+        self.assertFalse(w.hits("김철수의원 현대오일뱅크 저장소 현황 질의", rx["HD현대오일뱅크"])[1])
+        # 진짜 철수·발언자 뒤 사건 낱말은 그대로 A
+        self.assertTrue(w.hits("현대오일뱅크가 중국 시장 철수를 검토한다는 보도가 있습니다", rx["HD현대오일뱅크"])[1])
+        self.assertTrue(w.hits("↘ 미래첨단산업국장 양선화 현대차에게 주는 투자보조금은", rx["현대차"])[1])
+        # 저장된 A도 다음 실행에서 C로
+        rec = {"company": "HD현대오일뱅크", "council": "충청남도의회", "date": "20261112", "firstSeen": "2026-12-11T09:10:00+09:00", "tier": "A"}
+        prev = {"schema": w.SCHEMA, "baselineAt": "2026-11-03T23:12:00+09:00", "seen": {}, "listCount": 60,
+                "items": [dict(rec, id="clik:CLIKC3550542156960825", snippets=[tank])],
+                "events": [{"id": "clik:CLIKC3550542156960825", "tier": "A", "kind": "지방의회 회의록", "company": "HD현대오일뱅크",
+                            "detectedAt": "2026-12-11T09:10:00+09:00"}]}
+        doc = w.run(dt.datetime(2026, 12, 13, 9, 10, tzinfo=KST), prev, key="k", get=fake({})[0], sleep=lambda s: None)
+        self.assertEqual((doc["items"][0]["tier"], doc["events"][0]["tier"]), ("C", "C"))
 
     def test_widening_the_list_baselines_the_newly_visible_tail(self):
         # 11-04: 목록을 30→60건으로 넓힌다. 이전 실행(listCount 없음 = 30)이 못 보던 31~60번째는 열지 않고 기준선으로만

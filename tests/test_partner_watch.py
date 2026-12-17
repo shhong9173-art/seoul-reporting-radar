@@ -141,6 +141,19 @@ class Partners(unittest.TestCase):
         w.classify(deal)
         self.assertNotIn("routine", deal)                                     # 두 회사 사이 주문 문장은 접지 않는다
 
+    def test_regional_bank_key_employers_list_is_routine_12_12(self):
+        # 12-12 partner_filings 실제 화면: 지역 은행 8-K의 지역 소개(발췌 그대로)
+        bank = {"phrases": ["Hyundai Motor"], "form": "8-K", "filer": "ServisFirst Bancshares, Inc.  (SFBS)", "snippet": (
+            "…ille, Boeing, and Toyota Motor Manufacturing ▪ Montgomery, Alabama – Key Industries : U.S. and state government, U.S. Air Force , "
+            "automotive manufacturing, medical technology and education – Key Employers : Maxwell Gunter Air Force Base, State of Alabama, "
+            "Baptist Health Systems, Hyundai Motor Manufacturing, Auburn University, SiO2 Medical Products, GE Aerospace, and MOBIS Alabama Our Regions: Cent…")}
+        w.classify(bank)
+        self.assertIn("나열", bank.get("routine", ""))
+        hire = {"phrases": ["Hyundai Motor"], "form": "8-K", "filer": "X", "snippet": (
+            "Hyundai Motor Group Metaplant America will become one of the largest employers in Georgia under the supply agreement signed today.")}
+        w.classify(hire)
+        self.assertNotIn("routine", hire)   # 쉼표 나열이 아닌 문장의 'employers'는 그대로
+
     def test_legacy_asx_shape_and_failures_are_recorded(self):
         legacy = {"data": [{"document_release_date": "2026-10-25T10:00:00+1100", "header": "Binding offtake with Kia", "url": "https://www.asx.com.au/asxpdf/x.pdf",
                             "market_sensitive": True}]}
@@ -322,6 +335,13 @@ class Partners(unittest.TestCase):
         self.assertTrue(far["dealNear"])
 
 
+class EdgarTitle(unittest.TestCase):
+    def test_main_document_form_is_not_written_twice(self):
+        self.assertEqual(w.edgar_title({"form": "10-Q", "description": "10-Q"}), "10-Q")
+        self.assertEqual(w.edgar_title({"form": "10-Q", "description": ""}), "10-Q")
+        self.assertEqual(w.edgar_title({"form": "10-Q", "description": "EX-10.4"}), "10-Q EX-10.4")
+
+
 class EdgarNoise(unittest.TestCase):
     HARTFORD = ("Basic industry 1,198 1,151 1.8 % Transportation 907 844 1.3 % Other 617 610 0.9 % Total $ 25,618 $ 24,052 37.2 % "
                 "Top Ten Exposures by Issuer [1] TPG Partners X $ 309 $ 308 0.5 % Goldman Sachs Group Inc. 196 178 0.3 % "
@@ -391,6 +411,26 @@ class EdgarNoise(unittest.TestCase):
         # 발췌에 이름이 안 보이면(잘림) 판단하지 않는다
         cut = self.item("edgar:c-1:x.htm", "2026-10-21", "The Company entered into a supply agreement for cells with a customer in Asia.")
         self.assertNotIn("dealNear", self.run_with([cut])["items"][0])
+
+    def test_industry_generic_mention_is_routine_12_12(self):
+        # 12-12 partner_filings 실제 화면: GrowHub F-1 시장 설명(발췌 그대로)이 'investment in' 낱말 때문에 A
+        grow = {"phrases": ["Hyundai Motor", "Kia"], "form": "F-1", "filer": "GrowHub Ltd  (TGHL)", "snippet": (
+            "…s demand for EV-related electrolytes in North America to benefit over time from continued investment in EV production capacity, "
+            "new vehicle launches by major manufacturers, the resumption and expansion of production by certain automotive OEMs, and continued "
+            "growth in EV sales by Hyundai Motor, Kia and other manufacturers. Although the North American EV market has experienced periods of slower grow…")}
+        w.classify(grow)
+        self.assertIn("업계 일반 서술", grow.get("routine", ""))
+        # 두 회사 사이 계약 문장은 'and other manufacturers'가 붙어도 접지 않는다
+        deal = {"phrases": ["Hyundai Motor"], "form": "8-K", "filer": "X", "snippet": (
+            "We signed a multi-year supply agreement with Hyundai Motor and other manufacturers in October 2026.")}
+        w.classify(deal)
+        self.assertNotIn("routine", deal)
+        self.assertIs(deal["dealNear"], True)
+        # 'other'가 이름 뒤에 바로 붙지 않으면 그대로
+        plain = {"phrases": ["Hyundai Motor"], "form": "8-K", "filer": "X", "snippet": (
+            "Hyundai Motor invested in our plant, and other manufacturers may follow.")}
+        w.classify(plain)
+        self.assertNotIn("routine", plain)
 
     def test_financial_statement_note_is_flagged_not_hidden(self):
         doc = self.run_with([self.item("edgar:k-1:a2q26_seperatexreviewrep.htm", "2026-10-23", self.KT, filer="KT CORP", form="6-K/A")])
@@ -522,6 +562,21 @@ class Hkex(unittest.TestCase):
         self.assertEqual((c["status"], c["error"]), ("failed", "HTTP 503"))
         doc = w.run(HKEX_CFG, now=NOW, get=lambda *a, **k: R(200, {"result": "not json"}), sleep=lambda s: None)
         self.assertEqual(next(c for c in doc["checks"] if c["source"] == "HKEX")["error"], "결과 형식 불일치")
+
+    def test_title_character_references_are_decoded_12_12(self):
+        # 12-12 운영: 11-06 BAIC 공시 제목이 'BHAF &#x2f; PROPOSED …'·'SHAREHOLDERS&#x27; MEETINGS'로 보였다
+        body = {"result": json.dumps([{"DATE_TIME": "21/10/2026 18:33", "NEWS_ID": "11906009", "FILE_LINK": "/a.pdf",
+                                        "TITLE": "MAJOR TRANSACTION EXIT OF BAIC INVESTMENT FROM ITS INVESTMENT IN BHAF &#x2f; NOTICE OF THE SHAREHOLDERS&#x27; MEETINGS",
+                                        "LONG_TEXT": "Announcements and Notices - [Major Transaction &amp; Connected]"}])}
+        prev = {"items": [{"id": "hkex:01958:old", "source": "HKEX", "date": "2026-09-20", "firstSeen": "2026-09-20T07:00:00+09:00",
+                           "title": "CONNECTED TRANSACTION &#x2f; CAPITAL INJECTION"}]}
+        doc = w.run(HKEX_CFG, now=NOW, previous=prev, get=lambda *a, **k: R(200, body), sleep=lambda s: None)
+        items = {x["id"]: x for x in doc["items"]}
+        new = items["hkex:01958:11906009"]
+        self.assertEqual(new["title"], "MAJOR TRANSACTION EXIT OF BAIC INVESTMENT FROM ITS INVESTMENT IN BHAF / NOTICE OF THE SHAREHOLDERS' MEETINGS")
+        self.assertEqual(new["category"], "Announcements and Notices - [Major Transaction & Connected]")
+        self.assertIn("major transaction", new["flags"])
+        self.assertEqual(items["hkex:01958:old"]["title"], "CONNECTED TRANSACTION / CAPITAL INJECTION")   # 조회 창 밖 저장분도
 
     def test_config_partner_has_relation_evidence(self):
         cfg = json.loads(w.PARTNERS.read_text(encoding="utf-8"))

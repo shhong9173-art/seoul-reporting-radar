@@ -1,5 +1,5 @@
 // Streamable-HTTP MCP endpoint (JSON responses, no SSE) for the radar.
-import { safeEqual, textResult } from './common.mjs';
+import { safeEqual, textResult, TRUNC_NARROW } from './common.mjs';
 import { bigPicture, clues, dandok, earnings, governance, health, stats } from './radar_tools.mjs';
 import { dartFilings, dartFindText, g2bBids, newsCheck, sourceDocument } from './live_tools.mjs';
 import { candidateSubmit, packageSave, scoopPackages, FEEDBACK_VERDICTS, PACKAGE_STATES } from './store.mjs';
@@ -198,8 +198,8 @@ export const TOOLS = [
     description: '국내 자동차 표시연비 신고(에너지공단 공공데이터): 출입처 브랜드(현대차·기아·KG모빌리티·르노코리아·한국GM·벤츠·BMW·폭스바겐·아우디·혼다)의 새 연비 신고 — 같은 업체에 처음 보는 모델명, 전기차 1회 충전 주행거리 변화, 사양·연식 추가. 등록일·연비·CO2·주행거리. 출시 확정 아님. 아래에 자동차리콜센터 무상점검·수리 게시판의 출입처 브랜드 새 공지(매일 06:10, 평일 11:30·14:30·16:30)도 붙인다 — 제작사·차명·대상 대수·생산기간·내용·조치(공지 원문), 그리고 미국 NHTSA 리콜 자동 대조(같은 차종·연식·부품 낱말과 맞은 낱말, 국내 공지보다 며칠 앞인지 — 같은 결함인지는 미확인, 「12V 배터리」 같은 증상 낱말만 맞으면 표시). 게시판 머리말·제작사 칸이 첨부 파일 이름·차명과 다른 브랜드면 고치고 ⚠ 표시(공지 오기일 수 있음). 레이더에서는 대상 100대 미만이면 등급 한 단계 내림. 무상수리는 리콜이 아니고 보도자료가 따로 없는 경우가 많다. kind를 주면 연비 신고만.',
     inputSchema: obj({ company: str('회사·차종 낱말'), kind: { type: 'string', enum: ['새 모델명', '주행거리 변화', '사양·연식 추가'] }, show_all: bool('무상점검·수리: 다른 브랜드 글까지'), limit: int('줄 수', 1, 60) }) },
   { name: 'us_epa', access: 'private', handler: usEpa,
-    description: '미국 EPA 인증(fueleconomy.gov 차량 파일): 현대차·기아·제네시스의 새 EPA 등록 — 같은 회사에 이전 연식이 없는 새 모델, 전기차 주행거리 변화(직전 연식 대비), 연식 변경. 등록일·주행거리·연비. 국내 연비 신고는 kr_fuel.',
-    inputSchema: obj({ company: str('회사·차종 낱말'), kind: { type: 'string', enum: ['새 모델', '주행거리 변화', '연식 변경'] }, limit: int('줄 수', 1, 60) }) },
+    description: '미국 EPA 인증(fueleconomy.gov 차량 파일): 현대차·기아·제네시스의 새 EPA 등록 — 같은 회사에 이전 연식이 없는 새 모델, 전기차 주행거리 변화(직전 연식 대비), 새 파워트레인(이전 연식에 없던 하이브리드·플러그인·전기·수소 방식), 연식 변경. 등록일·주행거리·연비. 국내 연비 신고는 kr_fuel.',
+    inputSchema: obj({ company: str('회사·차종 낱말'), kind: { type: 'string', enum: ['새 모델', '주행거리 변화', '새 파워트레인', '연식 변경'] }, limit: int('줄 수', 1, 60) }) },
   { name: 'us_litigation', access: 'private', handler: usLitigation,
     description: '미국 소송·ITC 337조: 국제무역법원·연방순회항소법원 판결 중 출입처가 당사자로 적힌 것(판결문 첫머리 요지 원문·낱말 풀이), 출입처(미국 법인 포함)가 당사자인 연방법원 사건 접수(CourtListener, 국제무역법원·특허·계약·반독점 우선, 연방순회항소법원 사건은 원심·유형 한 줄, 소비자 소송은 접음 · 12-07 파산 법원: 출입처 미국 법인 채무자 A·관리인 소송 A·채권자 B, 당사자 아닌 회사 파산 사건 문서(30대 무담보 채권자 명단·신청서·계약 목록)에 출입처 미국 법인 이름이 나온 대목을 원문 그대로, 출입처 정기보고서 출자 법인과 본이름이 같은 채무자의 미국 파산 신청)와 본문에 출입처 이름이 나온 ITC 337조 고시, 미국 OSHA(산업안전보건청) 점검·위반 — 출입처 미국 법인·공장(현대차 앨라배마·기아 조지아·현대모비스·한국타이어 테네시·한화큐셀 등)의 사망·중대사고·사고·민원 점검, 위반 통지(고의·반복·중대)와 벌금, 사고 요약(정기·후속 점검은 include_routine). · 미국 주 환경청 허가·공고(조지아 EPD 주간 공고·앨라배마 ADEM·루이지애나 LDEQ·테네시 TDEC 대기·수질 공고(12-06) — 출입처 미국 공장의 대기 허가 신청·허가안·제재 공고, 조지아 대기 허가 발급 목록(PSD/NSR 등), 루이지애나 상공위원회 안건의 세제 감면(ITEP)·고용 인센티브 줄, 루이지애나 채권위원회 안건의 출입처 공장 채권 발행 심의 줄(금액은 상한), 포트 오브 사우스 루이지애나(항만청) 이사회 안건·공청회 공고의 출입처 대목(12-06), 루이지애나 어센션 패리시 산업개발위원회(현대제철 제철소 PILOT·채권) 안건의 출입처 대목(12-06), 테네시 주 기금위원회 안건·회의 공고의 출입처 FastTrack 보조금 사업 줄(고려아연 미국 법인 크루서블 메탈스·LG화학·한국타이어, 12-06), 루이지애나 경제개발청(LED) 보도자료·앨라배마 상무부(Made in Alabama) 소식·조지아 주지사 보도자료·테네시 경제개발부(TNECD) 소식 제목의 출입처(12-06), 루이지애나 연안관리국(DCE) 연안 이용 허가(CUP)·일치성 공고와 미 육군 공병대 뉴올리언스 지구 허가 신청 공고(습지·부두 Section 404·10)의 출입처(현대제철 제철소 부지·RiverPlex 부두, 롯데케미칼 레이크찰스, 12-06), 버지니아 해양자원위원회(VMRC) 습지·수면 허가 공청회 공고·위원회 안건의 출입처(LS전선 미국 법인 체서피크 해저케이블 공장 부두, 12-07)·버지니아 경제개발청(VEDP) 보도자료 제목의 출입처(12-07), 테네시 몽고메리 카운티(클라크스빌 — 고려아연 크루서블 메탈스·LG화학·한국타이어) 의회 안건 PDF의 출입처 대목(12-07), 앨라배마·테네시 주 대량 해고 신고(WARN) 표·캘리포니아 WARN 엑셀(현대차·기아 미국 법인·한화큐셀 미국 본사)의 출입처 미국 법인 줄(12-07), 미국 EPA ECHO 집행·준수 이력(출입처 미국 공장 시설의 새 벌금·중대 위반(SNC)·대기 고위험 위반(HPV) A, 대기 정식 집행 조치·위반 통지·위반 상태 B, 새 점검 C — 12-08), 미국 연방 지출(USAspending — 출입처 미국 법인이 받는 연방 보조금·대출 감액 A·새 지급 B, 큰 계약 B, 12-08), 매일 07:00) 구역 함께',
     inputSchema: obj({ company: str('기업·사건명·분류 낱말'), only_new: bool('신규만'), include_routine: bool('소비자·제조물책임·개인 고용·위조품 단속 사건도 보기'),
@@ -209,7 +209,7 @@ export const TOOLS = [
     inputSchema: obj({ section: { type: 'string', enum: ['factory', 'gazette', 'law', 'insolvency', 'building', 'local', 'workforce', 'stacks', 'labor', 'council', 'assembly', 'ieps', 'sanction'] }, company: str('기업·공장·법령·회생 회사 낱말'),
       days: int('최근 N일(공장 변화 기본 30·최대 120, 구역마다 다름 — 통합환경허가는 기본 180·최대 730)', 1, 730), show_all: bool('출입처 공장 전체 목록'), limit: int('구역별 줄 수', 1, 80) }) },
   { name: 'kr_signals', access: 'private', handler: krSignals,
-    description: '국내 신호: 타사 공시 속 출입처(출입처가 아닌 회사의 DART 양수도·영업양수·지분 거래·공급계약·생산중단 공시에 출입처가 거래상대·계약상대로 적힌 것 — 예: 국도화학 공시의 ㈜LG화학 대산 BPA 영업양수; section=counterparty), 공정위 의결서(출입처가 피심인·발주처·사건명에 나온 것, 주문 발췌·과징금 분할납부 등), 공정위 보도·참고·설명자료(제목에 출입처 이름·출입 업종 낱말; 의결서보다 먼저 나옴; section=ftc_press), 공정위 심의안건(전원회의·소회의 의안 한글 파일의 사건명 — 심의 전 공개, 출입처 사건이면 A, 엠바고 확인; section=ftc), 한전 전자입찰(전력기기·전선 품목, 추정가격), 나라장터 낙찰(출입처가 낙찰자인 물품·공사·용역·외자, 10억원 이상은 큰 낙찰)과 나라장터 계약(조달청 계약정보 — 출입처가 계약 업체인 수의계약·단가계약 포함, 금회·총 계약금액, 금액이 바뀐 계약; section=g2b), 국민연금 의결권 행사(기금운용본부 공개 목록의 출입처 주총 안건별 찬성·반대·기권과 반대 사유 — 반대 A·기권 B, 주총 뒤 게시가 많음)와 노르웨이 국부펀드(NBIM) 의결권(출입처 주총 안건별 회사 권고와 다른 표·반대 사유 영문 원문 — 주총 전 투표 의사 공개, 회사 권고 반대 A; section=nps), 산업통상부 보도·참고자료(출입처 업종·이름, 엠바고, 월간 수출입 동향의 출입처 품목 수출액), 기후에너지환경부·국토교통부·관세청·조달청·고용노동부·재정경제부 보도자료(정책브리핑 목록, 제목에 출입처 이름·업종 낱말; 리콜·배출가스·전력망·원전·수소·우회수출·원산지·공공비축, 재정경제부는 덤핑방지관세 부과 규칙·할당관세·유류세 등 관세·세제, 노동부는 출입처 공장 지역 지청의 감독·압수수색·중대재해·부당노동행위와 고용·산업위기 지역 등; section=briefing), 시·도 보도자료(울산·충남·전남광주: 출입처 이름이나 투자협약·증설·산업위기+업종 낱말; section=province), 원자재 가격(KOMIS: LME 아연·동·연·니켈·알루미늄, 금·은, 철광석·원료탄, 탄산리튬 — 같은 기준 비교, 조회 범위 안 최고·최저와 한 달 변동), 전기위원회 발전사업 허가(회차별 개최결과 PDF·3MW 초과 허가대장)와 원자력안전위원회 상정 안건·의결 결과(section=energy), 임원 명단 변화(출입처 분기·반기·사업보고서 \'임원 현황\'을 바로 앞 보고서와 비교 — 새로 보인·빠진 임원, 직위·등기 변경, \'보고서 제출일 현재 변동사항\'; 오너 일가(관계 칸)·경쟁사·해외 경쟁사 출신·전관·임기 중 빠짐·다른 출입처 임원 표시; 같은 칸 아래 수시 임원 공시 — 시장 전체 독립이사 선임·해임·중도퇴임 신고와 대표이사 변경 중 출입처 회사 출신(전 대표·고위 임원이면 A), 출입처 주총 소집공고 이사 후보(부실기업 경영진 여부·체납·결격 칸), 상장사 등기임원 명단 순환 조회 속 출입처 임원 출신과 출입처 출신 타사 등기임원 현황(company에 출입처·회사·사람 낱말), 문제 임원 점검(출입처 등기임원·미등기 사장급 한 사람씩: 독립이사 법정 결격 가능 — 상법 시행령 제34조⑤ 7호 6년 초과·3호 다른 회사 이사·감사 2곳 이상·1호 계열사 최근 3년 근무 — 와 과거 논란 기사); section=exec, show_all=true면 C까지), 정기보고서 숨은 대목(11-17부터 보고서 전체에서 앞 보고서에 없던 회생·가압류·영업정지·철수·매각·과징금 등 낱말 줄도 \'보고서 전체 새 낱말\'로; 출입처 분기·반기·사업보고서 재무제표 주석의 \'보고기간후사건\'(기준일 뒤 자회사 매각·인수·청산·사채 발행 등 — 전부 새 줄)·\'작성기준일 이후 발생한 주요사항\'·\'매각예정자산 및 중단영업\'과 \'제재 등과 관련된 사항\'·\'우발부채 등\'의 중요한 소송·연결대상 회사 변동, 이행보증·계약이행·자금보충 표(새 보증 상대방 — 고객 계약 이행보증 등, 자회사 차입 지급보증·PF는 빼고)·이해관계자와의 출자·처분·자산양수도 표(감자·청산 포함)·수주 표(새 계약)를 바로 앞 보고서와 비교해 새로 적힌 줄만 — 회사가 직접 적은 지분 매각·공장 운영 중단·과징금·과태료·피소·자회사 편입·제외; 표 줄에는 〔칸 이름〕을 붙이고 이번 보고 기간 날짜 줄이 먼저; section=report, company로 회사 한 곳의 새 줄 전부).',
+    description: '국내 신호: 타사 공시 속 출입처(출입처가 아닌 회사의 DART 양수도·영업양수·지분 거래·공급계약·생산중단 공시에 출입처가 거래상대·계약상대로 적힌 것 — 예: 국도화학 공시의 ㈜LG화학 대산 BPA 영업양수; section=counterparty), 공정위 의결서(출입처가 피심인·발주처·사건명에 나온 것, 주문 발췌·과징금 분할납부 등), 공정위 보도·참고·설명자료(제목에 출입처 이름·출입 업종 낱말; 의결서보다 먼저 나옴; section=ftc_press), 공정위 심의안건(전원회의·소회의 의안 한글 파일의 사건명 — 심의 전 공개, 출입처 사건이면 A, 엠바고 확인; section=ftc), 한전 전자입찰(전력기기·전선 품목, 추정가격), 나라장터 낙찰(출입처가 낙찰자인 물품·공사·용역·외자, 10억원 이상은 큰 낙찰)과 나라장터 계약(조달청 계약정보 — 출입처가 계약 업체인 수의계약·단가계약 포함, 금회·총 계약금액, 금액이 바뀐 계약; section=g2b), 국민연금 의결권 행사(기금운용본부 공개 목록의 출입처 주총 안건별 찬성·반대·기권과 반대 사유 — 반대 A·기권 B, 주총 뒤 게시가 많음)와 노르웨이 국부펀드(NBIM) 의결권(출입처 주총 안건별 회사 권고와 다른 표·반대 사유 영문 원문 — 주총 전 투표 의사 공개, 회사 권고 반대 A; section=nps), 산업통상부 보도·참고자료(출입처 업종·이름, 엠바고, 월간 수출입 동향의 출입처 품목 수출액), 기후에너지환경부·국토교통부·관세청·조달청·고용노동부·재정경제부·보건복지부 보도자료(정책브리핑 목록, 제목에 출입처 이름·업종 낱말; 리콜·배출가스·전력망·원전·수소·우회수출·원산지·공공비축, 재정경제부는 덤핑방지관세 부과 규칙·할당관세·유류세 등 관세·세제, 노동부는 출입처 공장 지역 지청의 감독·압수수색·중대재해·부당노동행위와 고용·산업위기 지역, 보건복지부는 국민연금 기금운용위·수탁자책임전문위의 주총 의결권 행사 방향 결정 등; section=briefing), 시·도 보도자료(울산·충남·전남광주: 출입처 이름이나 투자협약·증설·산업위기+업종 낱말; section=province), 원자재 가격(KOMIS: LME 아연·동·연·니켈·알루미늄, 금·은, 철광석·원료탄, 탄산리튬 — 같은 기준 비교, 조회 범위 안 최고·최저와 한 달 변동), 전기위원회 발전사업 허가(회차별 개최결과 PDF·3MW 초과 허가대장)와 원자력안전위원회 상정 안건·의결 결과(section=energy), 임원 명단 변화(출입처 분기·반기·사업보고서 \'임원 현황\'을 바로 앞 보고서와 비교 — 새로 보인·빠진 임원, 직위·등기 변경, \'보고서 제출일 현재 변동사항\'; 오너 일가(관계 칸)·경쟁사·해외 경쟁사 출신·전관·임기 중 빠짐·다른 출입처 임원 표시; 같은 칸 아래 수시 임원 공시 — 시장 전체 독립이사 선임·해임·중도퇴임 신고와 대표이사 변경 중 출입처 회사 출신(전 대표·고위 임원이면 A), 출입처 주총 소집공고 이사 후보(부실기업 경영진 여부·체납·결격 칸), 상장사 등기임원 명단 순환 조회 속 출입처 임원 출신과 출입처 출신 타사 등기임원 현황(company에 출입처·회사·사람 낱말), 문제 임원 점검(출입처 등기임원·미등기 사장급 한 사람씩: 독립이사 법정 결격 가능 — 상법 시행령 제34조⑤ 7호 6년 초과·3호 다른 회사 이사·감사 2곳 이상·1호 계열사 최근 3년 근무 — 와 과거 논란 기사); section=exec, show_all=true면 C까지), 정기보고서 숨은 대목(11-17부터 보고서 전체에서 앞 보고서에 없던 회생·가압류·영업정지·철수·매각·과징금 등 낱말 줄도 \'보고서 전체 새 낱말\'로; 출입처 분기·반기·사업보고서 재무제표 주석의 \'보고기간후사건\'(기준일 뒤 자회사 매각·인수·청산·사채 발행 등 — 전부 새 줄)·\'작성기준일 이후 발생한 주요사항\'·\'매각예정자산 및 중단영업\'과 \'제재 등과 관련된 사항\'·\'우발부채 등\'의 중요한 소송·연결대상 회사 변동, 이행보증·계약이행·자금보충 표(새 보증 상대방 — 고객 계약 이행보증 등, 자회사 차입 지급보증·PF는 빼고)·이해관계자와의 출자·처분·자산양수도 표(감자·청산 포함)·수주 표(새 계약)를 바로 앞 보고서와 비교해 새로 적힌 줄만 — 회사가 직접 적은 지분 매각·공장 운영 중단·과징금·과태료·피소·자회사 편입·제외; 표 줄에는 〔칸 이름〕을 붙이고 이번 보고 기간 날짜 줄이 먼저; section=report, company로 회사 한 곳의 새 줄 전부).',
     inputSchema: obj({ section: { type: 'string', enum: ['ftc', 'ftc_press', 'kepco', 'g2b', 'motir', 'briefing', 'province', 'price', 'energy', 'counterparty', 'exec', 'report', 'nps'] }, company: str('기업·광종·사업·사람·낱말'),
       days: int('공정위 최근 N일(기본 60)', 1, 365), include_mentions: bool('공정위 본문 언급만 있는 것도 보기'), show_all: bool('임원 명단 변화의 C(일반 미등기 변동)까지'), limit: int('구역별 줄 수', 1, 80) }) },
   { name: 'kr_stats', access: 'private', handler: krStats,
@@ -292,12 +292,33 @@ async function handleMessage(msg, ctx) {
     if (bad) return { jsonrpc: '2.0', id, result: textResult(`도구 인자 오류: ${bad.key} 값은 ${bad.allowed.join('·')} 중 하나 — 받은 값 '${bad.value}'(조회하지 않음, 미확인)`, true) };
     try {
       const result = await tool.handler(ctx, params.arguments ?? {});
-      return { jsonrpc: '2.0', id, result: ctx.private && MARK_HANDLED.has(tool.name) ? await markHandled(ctx, result) : result };
+      const marked = ctx.private && MARK_HANDLED.has(tool.name) ? await markHandled(ctx, result) : result;
+      return { jsonrpc: '2.0', id, result: /submit|save|feedback|upload/.test(tool.name) ? marked : argHints(tool.inputSchema, params.arguments ?? {}, marked) };
     } catch (e) {
       return { jsonrpc: '2.0', id, result: textResult(`도구 실행 실패: ${String(e.message ?? e)} — 이 도구의 결과는 미확인으로 적는다.`, true) };
     }
   }
   return rpcError(id, -32601, `Method not found: ${method}`);
+}
+
+// 12-12: 이 도구에 없는 인자(kr_official의 q='여수')는 조용히 버려져 거르지 않은 전체 화면이 '여수로 좁힌 결과'처럼 보였고,
+// 2만 자 잘림 안내는 어느 도구에나 'q=·limit=·team='을 권했다. 보기 도구 결과 맨 앞에 무시한 인자를 밝히고, 잘림 안내를 그 도구의 실제 좁히기 인자로 바꾼다.
+export function narrowKeys(schema) {
+  return Object.entries(schema?.properties ?? {}).filter(([, p]) => p?.type !== 'boolean').map(([k]) => k);
+}
+export function argHints(schema, args, result) {
+  const part = result?.content?.[0];
+  if (!part || part.type !== 'text' || typeof part.text !== 'string') return result;
+  const props = schema?.properties ?? {};
+  const keys = narrowKeys(schema);
+  const narrow = keys.length ? `${keys.map((k) => `${k}=`).join('·')}으로 좁혀 다시 조회` : '좁히는 인자 없음';
+  const unknown = Object.entries(args ?? {}).filter(([k, v]) => !(k in props) && v !== undefined && v !== null && v !== '').map(([k]) => k);
+  let text = part.text.replace(TRUNC_NARROW, narrow);
+  if (unknown.length) {
+    text = `(이 도구에 없는 인자 ${unknown.join('·')} — 무시함. 아래는 그 인자로 거르지 않은 결과다. 이 도구의 좁히기 인자: ${keys.join('·') || '없음'})\n${text}`;
+  }
+  if (text === part.text) return result;
+  return { ...result, content: [{ ...part, text }, ...result.content.slice(1)] };
 }
 
 // 맨 위 문자열 인자 가운데 enum이 정해진 것만 본다(배열 안 항목은 각 도구가 거른다)
