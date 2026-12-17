@@ -9409,6 +9409,15 @@ test('kr building: a permit on a beat factory parcel is A; unset datasets show a
     { source: '건축인허가', status: 'unset', error: '조회할 번지 없음 — 주소 변환 활용신청 후' }] };
   await worker.fetch(new Request(ORIGIN + '/ingest/kr-building', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(unset) }), env, {});
   assert.match((await call('radar_today', { hours: 72 }, opts)).text, /- 공장 부지 건축허가: 미설정 주소 변환\(JUSO_CONFM_KEY 없음 — 도로명주소 검색API 승인키\(business\.juso\.go\.kr\) 필요\)/);
+  // 12-17: 시간 한도로 남은 번지만 있으면 실패가 아니라 대기 — 수집 상태 안내 줄(·)과 구역 원천 줄에 '번지 대기 n곳'
+  const waiting = { ...doc, generatedAt: new Date(NOW.getTime() - 3600000).toISOString(), status: 'partial',
+    checks: [{ source: '주소 변환', status: 'ok' }, { source: '건축인허가', status: 'partial', returned: 220, pending: 180, pendingWhat: '번지', pendingUnit: '곳',
+      pendingWhy: '시간 한도 — 다음 실행(화~금 13:30 재시도·월 07:50 전체)이 오래 안 물은 번지부터 이어 물음' }] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-building', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(waiting) }), env, {});
+  const hw = (await call('radar_health', {}, opts)).text;
+  assert.match(hw, /· 공장 부지 건축허가: 건축인허가 번지 대기 180곳\(시간 한도 — 다음 실행\(화~금 13:30 재시도·월 07:50 전체\)이 오래 안 물은 번지부터 이어 물음\) — 그 부분은 아직 안 읽음\(0건 아님\)/);
+  assert.doesNotMatch(hw, /⚠ 공장 부지 건축허가/);
+  assert.match((await call('kr_official', { section: 'building' }, opts)).text, /원천: 주소 변환 ok · 건축인허가 partial\(번지 대기 180곳 — 시간 한도/);
 });
 
 test('kr building: permits of a plant no longer in the plant list are hidden before the next building run', async () => {
