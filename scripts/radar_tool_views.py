@@ -1131,6 +1131,35 @@ def publish_size_rows(root: Path):
     return rows
 
 
+PUBLISHER_REFUSAL_MIN = 3
+
+
+def publisher_refusal_rows(root: Path, now: datetime):
+    """해외 매체 RSS가 계속 거절할 때(12-13): offshoreWIND.biz·Offshore Energy가 11-25부터 21회 연속 HTTPError였는데
+    외신 수집은 매체를 쉬게 하고(publisherFeedBackoff) 넘어가서 이 도구는 '문제 0곳'이었다. 해상풍력 외신 0건은 미확인이다.
+    한두 번 실패(시간 초과 등)는 다음 실행에 다시 읽으므로 PUBLISHER_REFUSAL_MIN회부터 싣는다."""
+    rel = "digests/global_news_feed_health_latest.json"
+    doc = load(root / rel) or {}
+    backoff = doc.get("publisherFeedBackoff") if isinstance(doc, dict) else None
+    rows = []
+    for name, b in sorted((backoff or {}).items()):
+        if not isinstance(b, dict):
+            continue
+        try:
+            n = int(b.get("failures") or 0)
+        except (TypeError, ValueError):
+            continue
+        if n < PUBLISHER_REFUSAL_MIN:
+            continue
+        since, until = str(b.get("since") or ""), str(b.get("until") or "")
+        rows.append({"source": f"해외 매체 RSS {name}", "file": rel, "status": "refused_backoff",
+                     "generatedAt": None, "ageHours": None, "expectedMaxAgeHours": None, "problem": True,
+                     "note": f"{n}회 연속 실패({b.get('errorType') or '오류'})" + (f", {since[:16].replace('T', ' ')}부터" if since else "")
+                             + (f" · 다음 재시도 {until[:16].replace('T', ' ')}" if until else "")
+                             + " — 이 매체의 새 기사 0건은 미확인"})
+    return rows
+
+
 def build_health(root: Path, now: datetime):
     rows = []
     for label, rel, max_age, *flags in HEALTH_FILES:
@@ -1185,6 +1214,7 @@ def build_health(root: Path, now: datetime):
                          "generatedAt": obs.get("lastOk"), "ageHours": age_hours(obs.get("lastOk"), now),
                          "expectedMaxAgeHours": 12, "problem": True,
                          "note": f"연속 실패·부분 {obs.get('failStreak')}회, 마지막 실패 {obs.get('lastFail')}"})
+    rows.extend(publisher_refusal_rows(root, now))
     return {"schema": SCHEMA, "generatedAt": now.isoformat(timespec="seconds"),
             "rule": "수집 실패·미연결·부분 수집은 0건이 아니다. 이 목록의 문제 원천에서 나온 '없음'은 미확인으로 적는다.",
             "problemCount": sum(1 for r in rows if r["problem"]), "items": rows}

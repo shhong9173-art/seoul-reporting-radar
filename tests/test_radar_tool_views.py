@@ -488,6 +488,26 @@ class Views(unittest.TestCase):
         self.assertEqual(k["status"], "waiting")
         self.assertIn("제공기관 대기 상표 2026-11-03T07:10부터", k["note"])
 
+    def test_health_lists_publisher_feeds_refused_repeatedly(self):
+        # 12-13: 해외 매체 RSS 두 곳이 11-25부터 21회 연속 거절했는데 원천 상태는 '문제 0곳'이었다
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        write(tmp.name, "digests/global_news_feed_health_latest.json", {"publisherFeedBackoff": {
+            "offshoreWIND.biz": {"failures": 21, "since": "2026-11-25T17:30:55+09:00", "errorType": "HTTPError", "until": "2026-12-13T04:31:22+09:00"},
+            "Transformers Magazine": {"failures": 1, "since": "2026-12-13T04:11:29+09:00", "errorType": "TimeoutError"},
+            "broken": "x"}})
+        health = v.build_health(Path(tmp.name), NOW)
+        rows = {r["source"]: r for r in health["items"]}
+        r = rows["해외 매체 RSS offshoreWIND.biz"]
+        self.assertTrue(r["problem"])
+        self.assertIn("21회 연속 실패(HTTPError), 2026-11-25 17:30부터", r["note"])
+        self.assertIn("다음 재시도 2026-12-13 04:31", r["note"])
+        self.assertIn("0건은 미확인", r["note"])
+        self.assertNotIn("해외 매체 RSS Transformers Magazine", rows)   # 한 번 시간 초과는 다음 실행에 다시
+        self.assertNotIn("해외 매체 RSS broken", rows)
+        self.assertEqual(health["problemCount"], sum(1 for x in health["items"] if x["problem"]))
+
     def test_big_picture_has_no_private_reporter_state(self):
         big = self.build()["big_picture"]
         blob = json.dumps(big, ensure_ascii=False)
