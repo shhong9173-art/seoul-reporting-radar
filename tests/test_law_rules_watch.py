@@ -159,13 +159,39 @@ class Collect(unittest.TestCase):
         rows = [[admrul(f"21000002900{i:02d}", f"전기설비 규정 {i}", "20261025") for i in range(100)],
                 [admrul("2100000291000", "전기설비 규정 끝", "20261025")]]
         import requests
-        sec, check = run(None, {("admrul", "전기"): rows}, calls=calls, fail={("admrul", "가스"): [requests.ConnectionError("x")],
-                                                                              ("admrul", "석유"): [requests.ConnectionError("x"), requests.ConnectionError("y")]})
+        waits = []
+        sec, check = w.collect(None, NOW, "KEY", get=fake({("admrul", "전기"): rows}, calls=calls, fail={
+            ("admrul", "가스"): [requests.ConnectionError("x")],
+            ("admrul", "배출"): [requests.ConnectionError("x"), requests.ConnectionError("y")],                   # 12-17: 모두 끝난 뒤 30초 차례에서 회복
+            ("admrul", "석유"): [requests.ConnectionError(str(i)) for i in range(6)]}),                       # 바로·30초·60초 차례 모두 실패
+            teams_of=ko.teams_of, ministries=ko.BEAT_MINISTRIES, sleep=waits.append)
         self.assertIn((("admrul", "전기"), 2), calls)
         self.assertEqual(sum(1 for x in sec["items"] if x["title"].startswith("전기설비 규정")), 101)
         self.assertEqual(check["status"], "partial")
         self.assertIn("행정규칙 '석유' 1쪽 ConnectionError", check["error"])
         self.assertNotIn("'가스'", check["error"])  # 한 번 실패는 재시도로 통과
+        self.assertNotIn("'배출'", check["error"])
+        self.assertEqual(check["recovered"], 1)
+        self.assertEqual([x for x in waits if x >= 30], [30.0, 60.0])
+
+    def test_failed_middle_page_resumes_from_that_page_12_17(self):
+        import requests
+        rows = [[admrul(f"21000003900{i:02d}", f"전기설비 규정 {i}", "20261025") for i in range(100)],
+                [admrul("2100000391000", "전기설비 규정 끝", "20261025")]]
+        state = {"n": 0}
+        base = fake({("admrul", "전기"): rows})
+        calls = []
+
+        def get(url, params=None, timeout=None):
+            calls.append((params["target"], params["query"], params["pageNo"]))
+            if params["target"] == "admrul" and params["query"] == "전기" and params["pageNo"] == 2 and state["n"] < 2:     # 2쪽만 두 번 끊김
+                state["n"] += 1
+                raise requests.ConnectionError("cut")
+            return base(url, params, timeout)
+        sec, check = w.collect(None, NOW, "KEY", get=get, teams_of=ko.teams_of, ministries=ko.BEAT_MINISTRIES, sleep=NOSLEEP)
+        self.assertEqual((check["status"], check["recovered"]), ("ok", 1))
+        self.assertEqual(calls.count(("admrul", "전기", 1)), 1)                        # 1쪽은 다시 묻지 않는다
+        self.assertEqual(sum(1 for x in sec["items"] if x["title"].startswith("전기설비 규정")), 101)
 
     def test_error_response_and_page_cap(self):
         def get(url, params=None, timeout=None):

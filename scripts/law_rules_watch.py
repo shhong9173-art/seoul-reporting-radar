@@ -59,6 +59,7 @@ ORG_NAMES = re.compile(r"[(（]?(?:기후에너지환경부|원자력안전위�
 OFFTOPIC = re.compile(r"인사운영|인사관리|복무|직제|사무분장|위임전결|보안업무|사이버보안|운영세칙|포상|여비|감사규정|유가보조금|민원사무|정보공개|"
                       r"자동차보험|진료수가|손해배상보장")
 RETRY_ERRORS = ("ConnectionError", "ConnectTimeout", "ReadTimeout", "ChunkedEncodingError")
+RETRY_ROUNDS = (30.0, 60.0)        # 12-17: 실패한 쪽은 모두 끝난 뒤 이만큼 쉬고 그 쪽부터 다시(차례마다)
 
 
 def norm_date(v):
@@ -163,45 +164,75 @@ def collect(prev, now, key, *, get, teams_of, ministries, sleep=time.sleep, dead
     seen = set(prev.get("seen") or [])
     items = {x["id"]: x for x in prev.get("items") or [] if isinstance(x, dict) and x.get("id")}
     since = (now.date() - dt.timedelta(days=RECENT_DAYS)).isoformat()
-    errors, capped, returned, now_ids, skipped = [], [], 0, set(), []
+    errors, capped, now_ids, skipped = [], [], set(), []
+    returned = 0
+
+    def scan(kind, q, page):
+        """한 질의를 page쪽부터 끝까지(최대 MAX_PAGES). 돌려줌: 실패했으면 (쪽, 오류 글), 아니면 None."""
+        nonlocal returned
+        total = None
+        while page <= MAX_PAGES:
+            try:
+                total, recs = fetch(get, kind, q, page, key, sleep)
+            except Exception as e:  # noqa: BLE001
+                return page, str(e)[:60] if isinstance(e, RuntimeError) else type(e).__name__
+            returned += len(recs)
+            for rec in recs:
+                iid = f"{kind}:{rec['seq']}"
+                now_ids.add(iid)
+                if iid in seen or iid in items:
+                    continue
+                date = norm_date(rec.get("date"))
+                text = rec["title"]
+                org = rec.get("org") or ""
+                teams = law_teams(text, teams_of, kind)
+                if not teams or (kind != "expc" and not ministries.search(org)):
+                    continue
+                if not date or date < since:
+                    continue  # 오래된 규칙이 새 검색어로 처음 보인 것 — 새 변화 아님
+                items[iid] = {"id": iid, "kind": KIND[kind], "title": text, "date": date, "org": org,
+                              "change": rec.get("change"), "type": rec.get("type"), "no": rec.get("no"),
+                              "effective": norm_date(rec.get("effective")), "asker": rec.get("asker"), "teams": teams,
+                              "tier": tier_of(kind, rec, teams), "url": human_url(kind, rec), "query": q,
+                              "firstSeen": stamp, "isNew": not baseline}
+            if page * ROWS >= total or not recs:
+                return None
+            page += 1
+            sleep(0.3)
+        if total is not None:
+            capped.append(f"{KIND[kind]} '{q}' {total}건 중 {MAX_PAGES * ROWS}건")
+        return None
+
+    failed = []
     for kind, queries in QUERIES.items():
         for q in queries:
             if deadline is not None and time.monotonic() > deadline:
                 skipped.append(f"{KIND[kind]} '{q}'")
                 continue
-            page, total = 1, None
-            while page <= MAX_PAGES:
-                try:
-                    total, recs = fetch(get, kind, q, page, key, sleep)
-                except Exception as e:  # noqa: BLE001
-                    errors.append(f"{KIND[kind]} '{q}' {page}쪽 {str(e)[:60] if isinstance(e, RuntimeError) else type(e).__name__}")
-                    break
-                returned += len(recs)
-                for rec in recs:
-                    iid = f"{kind}:{rec['seq']}"
-                    now_ids.add(iid)
-                    if iid in seen or iid in items:
-                        continue
-                    date = norm_date(rec.get("date"))
-                    text = rec["title"]
-                    org = rec.get("org") or ""
-                    teams = law_teams(text, teams_of, kind)
-                    if not teams or (kind != "expc" and not ministries.search(org)):
-                        continue
-                    if not date or date < since:
-                        continue  # 오래된 규칙이 새 검색어로 처음 보인 것 — 새 변화 아님
-                    items[iid] = {"id": iid, "kind": KIND[kind], "title": text, "date": date, "org": org,
-                                  "change": rec.get("change"), "type": rec.get("type"), "no": rec.get("no"),
-                                  "effective": norm_date(rec.get("effective")), "asker": rec.get("asker"), "teams": teams,
-                                  "tier": tier_of(kind, rec, teams), "url": human_url(kind, rec), "query": q,
-                                  "firstSeen": stamp, "isNew": not baseline}
-                if page * ROWS >= total or not recs:
-                    break
-                page += 1
-                sleep(0.3)
-            if total is not None and page > MAX_PAGES:
-                capped.append(f"{KIND[kind]} '{q}' {total}건 중 {MAX_PAGES * ROWS}건")
+            bad = scan(kind, q, 1)
+            if bad:
+                failed.append((kind, q, *bad))
             sleep(0.3)
+    # 12-17: 12-14부터 7회 연속 같은 꼴 — 몇 쪽('전기' 3쪽·'철강' 1쪽·'배출' 2쪽)이 연결 끊김으로 2초 뒤 다시 물어도 실패.
+    # 공공데이터포털 관문이 같은 날 조달청·에너지공단 API도 잠깐씩 끊었다 — 실패한 쪽은 모두 끝난 뒤 30초·60초 쉬고 그 쪽부터 다시
+    recovered = 0
+    for wait in RETRY_ROUNDS:
+        if not failed or (deadline is not None and time.monotonic() + wait > deadline):
+            break
+        sleep(wait)
+        left = []
+        for kind, q, pg, err in failed:
+            if deadline is not None and time.monotonic() > deadline:
+                left.append((kind, q, pg, err))
+                continue
+            bad = scan(kind, q, pg)
+            if bad:
+                left.append((kind, q, *bad))
+            else:
+                recovered += 1
+            sleep(0.3)
+        failed = left
+    errors = [f"{KIND[kind]} '{q}' {pg}쪽 {err}" for kind, q, pg, err in failed]
     seen |= now_ids
     keep = (now - dt.timedelta(days=KEEP_DAYS)).isoformat()
     kept = sorted((x for x in items.values() if str(x.get("firstSeen")) >= keep), key=lambda x: (x["date"], x["id"]), reverse=True)
@@ -216,7 +247,7 @@ def collect(prev, now, key, *, get, teams_of, ministries, sleep=time.sleep, dead
     notes = errors[:3] + capped[:2] + ([f"시간 상한으로 {len(skipped)}개 질의 건너뜀"] if skipped else [])
     status = "failed" if errors and not returned else "partial" if errors or capped or skipped else "ok"
     check = {"source": "법제처 행정규칙·법령·해석례", "status": status, "returned": returned, "kept": len(kept),
-             **({"error": "; ".join(notes)[:300]} if notes else {})}
+             **({"recovered": recovered} if recovered else {}), **({"error": "; ".join(notes)[:300]} if notes else {})}
     section = {"checkedAt": stamp, "baselineSince": prev.get("baselineSince") or stamp, "items": kept[:300],
                "seen": sorted(seen)[-SEEN_MAX:]}
     return section, check
