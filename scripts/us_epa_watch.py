@@ -308,7 +308,7 @@ def run(*, now, previous=None, get=None, sleep=time.sleep):
             if v.get("evMotor"):
                 v["evMotor"] = " ".join(str(v["evMotor"]).split())
         return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if tc_check["status"] == "ok" else "failed",
-                "checks": [{"source": "EPA fueleconomy.gov 차량 파일", "status": "failed", "error": str(e)[:80] or type(e).__name__}, vpic_check, tc_check],
+                "checks": [{"source": "EPA fueleconomy.gov 차량 파일", "status": "failed", "error": fail_text(e)}, vpic_check, tc_check],
                 "vehicles": list(prev_items.values()), "seenIds": sorted(seen), **vpic, **tc, "rules": RULES, "confirmedScoops": 0}
     items = dict(prev_items)
     by_id = {x["id"]: x for x in rows}
@@ -340,6 +340,16 @@ def run(*, now, previous=None, get=None, sleep=time.sleep):
             "checks": [check, vpic_check, tc_check], "vehicles": vehicles[:300], **vpic, **tc,
             "seenIds": sorted(seen | {x["id"] for x in rows}), "baselineSince": (previous or {}).get("baselineSince") or stamp,
             "rules": RULES, "confirmedScoops": 0}
+
+
+# 12-17: 수집 상태 줄은 3회 넘게 연속 실패한 원천의 오류에서 ' · ' 뒤를 '확인된 사정'으로 붙인다. fueleconomy.gov는 12-11부터 GitHub 실행기에
+# robots.txt까지 HTTP 503을 준다(탐침 12-11·12-17 확인) — 원천 이름이 바뀐 12-17부터 연속 실패를 새로 세어 '3회 연속, 12-17부터'로만 보였다
+KNOWN_503 = "12-11부터 GitHub 실행기에 robots.txt까지 HTTP 503(탐침 12-11·12-17 확인) — 신차 인증은 시험 차량 목록(epa.gov)으로 봄"
+
+
+def fail_text(e):
+    text = str(e)[:80] or type(e).__name__
+    return f"{text} · {KNOWN_503}" if re.fullmatch(r"HTTP 503", text) else text
 
 
 RULES = ["미국 EPA 인증 연비·전기차 주행거리 파일(fueleconomy.gov)에 처음 올라온 현대차·기아·제네시스 차량만. 첫 실행은 기준선.",
