@@ -188,14 +188,14 @@ class Watch(unittest.TestCase):
     def test_unapproved_key_falls_back_and_timeouts_retry_once(self):
         api = Api(approved=("x",))
         api.timeouts["1118111111"] = 1          # 한 번 시간 초과 → 다시 불러 정상
-        api.timeouts["2228122222"] = 3          # 세 번(바로 다시 묻기·모두 끝난 뒤 둘째 차례까지) → 이 회사만 미확인
+        api.timeouts["2228122222"] = 4          # 네 번(바로 다시 묻기·모두 끝난 뒤 30초·60초 차례까지) → 이 회사만 미확인
         d = run(api, at(1))
         self.assertEqual(d["checks"][0]["keyName"], "DATA_GO_KR_KEY")
         self.assertEqual(comp(d, "현대제철")["status"], "ok")
         self.assertEqual(comp(d, "현대차")["status"], "ReadTimeout")
         self.assertEqual(d["status"], "partial")
         self.assertEqual(d["counts"]["errors"], {"ReadTimeout": 1})
-        self.assertEqual((d["counts"]["secondPass"], d["counts"].get("recovered", 0)), (1, 0))
+        self.assertEqual((d["counts"]["secondPass"], d["counts"].get("recovered", 0)), (2, 0))
         # 미확인 회사는 다음 정상 조회가 기준선
         api.rows["2228122222"] = [ROW]
         d2 = run(api, at(2), d)
@@ -213,6 +213,7 @@ class Watch(unittest.TestCase):
         waits = []
         d = w.run(at(2), None, ENV, get=api.get, sleep=waits.append, direct=DIRECT, codes=CODES, fetch_registry=lambda key: registry_zip())
         self.assertEqual(waits.count(w.SECOND_WAIT), 1)
+        self.assertNotIn(60.0, waits)                                         # 30초 차례에서 회복했으면 60초 차례는 없다
         self.assertEqual((comp(d, "현대차")["status"], d["counts"]["recovered"], d["status"]), ("ok", 1, "ok"))
 
     def test_ssl_error_and_server_busy_also_retry_once(self):
@@ -226,7 +227,10 @@ class Watch(unittest.TestCase):
         api.timeouts["1118111111"] = 2          # 두 번 연속 실패 → 모두 끝난 뒤 둘째 차례에서 정상(12-17)
         d2 = run(api, at(2), d)
         self.assertEqual((d2["status"], d2["counts"]["errors"], d2["counts"]["recovered"]), ("ok", {}, 1))
-        api.timeouts["1118111111"] = 3          # 세 번 연속이면 그 회사만 미확인
+        api.timeouts["1118111111"] = 3          # 세 번 연속 → 60초 차례에서 정상
+        d2b = run(api, at(2), d)
+        self.assertEqual((d2b["status"], d2b["counts"]["recovered"], d2b["counts"]["secondPass"]), ("ok", 1, 2))
+        api.timeouts["1118111111"] = 4          # 네 번 연속이면 그 회사만 미확인
         d3 = run(api, at(3), d2)
         self.assertEqual(d3["counts"]["errors"], {"SSLError": 1})
         self.assertEqual(d3["status"], "partial")

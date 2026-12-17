@@ -42,6 +42,9 @@ PAUSE = 1.0                      # 12-17: 0.4초 → 1초(조달청 API가 호�
 RETRY_PAUSE = 3.0
 SECOND_WAIT = 30.0               # 첫 차례에서 일시 오류가 난 곳은 모두 끝난 뒤 이만큼 쉬고 한 번 더
 SECOND_PAUSE = 2.0
+# 12-17 첫 실행: 간격 1초에서도 첫 차례 49곳 중 10곳이 끊기고 둘째 차례(30초 뒤)에 6곳만 회복 — 호출마다 끊길 확률이 있는 꼴이라
+# 남은 곳은 한 차례 더(60초 뒤). 차례마다 쉬는 시간
+SECOND_ROUNDS = (SECOND_WAIT, 60.0)
 REFRESH_DAYS = 30
 EVENT_DAYS = 60
 GONE_KEEP_DAYS = 400
@@ -355,8 +358,11 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
 
     # 12-17: 12-12부터 같은 8곳이 매 실행 ConnectionError(호출 6번에 한 번꼴 — 다시 묻기 3초 뒤도 실패). 조달청 API가 잠깐씩 연결을
     # 끊는 것으로 보고, 한 번에 몰아 묻지 않게 간격을 늘리고 실패한 곳은 모두 끝난 뒤 SECOND_WAIT초 쉬었다가 한 번 더 묻는다
-    if retry_later and key:
-        sleep(SECOND_WAIT)
+    for wait in SECOND_ROUNDS:
+        if not (retry_later and key):
+            break
+        sleep(wait)
+        left = []
         for e, rec, b in retry_later:
             st, items = call(key, b, get=get)
             counts["calls"] += 1
@@ -364,6 +370,9 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
             sleep(SECOND_PAUSE)
             if apply(e, rec, b, st, items):
                 counts["recovered"] = counts.get("recovered", 0) + 1
+            elif st in TRANSIENT:
+                left.append((e, rec, b))
+        retry_later = left
     for rec in {id(r): r for r in attempted}.values():      # API를 부른 곳만 — 마지막 상태로 센다
         if rec["status"] != "ok":
             counts["errors"][rec["status"]] = counts["errors"].get(rec["status"], 0) + 1
@@ -401,7 +410,7 @@ def log_line(doc, first=False):
     """공개 로그 한 줄 — 개수·칸 이름만(회사 이름·사업자번호·제재 내용 없음)."""
     c = doc["counts"]
     errs = ", ".join(f"{k} ×{n}" for k, n in sorted(c["errors"].items(), key=lambda kv: -kv[1]))
-    second = f" · 둘째 차례 {c['secondPass']}곳 중 회복 {c.get('recovered', 0)}" if c.get("secondPass") else ""
+    second = f" · 다시 묻기(30초·60초 뒤) {c['secondPass']}번 중 회복 {c.get('recovered', 0)}곳" if c.get("secondPass") else ""
     return (f"상태 {doc['status']} · 대상 {c['targets']}곳(사업자번호 {c['bizno']}곳) · 정상 {c['ok']}/{c['bizno']}"
             f"{' · 실패 ' + errs if errs else ''}{second} · 지금 제재 줄 {c['rows']}줄({c['withRows']}곳) · 새 {c['new']} · 바뀜 {c['changed']} · 사라짐 {c['gone']}"
             f"(보류 {c['held']}) · 사업자번호 다시 받음 {c['bizCalls']} · 칸 {', '.join(doc['fields']) or '없음'}{' · 첫 실행 기준선' if first else ''}")
