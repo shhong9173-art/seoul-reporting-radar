@@ -1,5 +1,5 @@
 // Streamable-HTTP MCP endpoint (JSON responses, no SSE) for the radar.
-import { safeEqual, textResult } from './common.mjs';
+import { safeEqual, textResult, TRUNC_NARROW } from './common.mjs';
 import { bigPicture, clues, dandok, earnings, governance, health, stats } from './radar_tools.mjs';
 import { dartFilings, dartFindText, g2bBids, newsCheck, sourceDocument } from './live_tools.mjs';
 import { candidateSubmit, packageSave, scoopPackages, FEEDBACK_VERDICTS, PACKAGE_STATES } from './store.mjs';
@@ -292,12 +292,33 @@ async function handleMessage(msg, ctx) {
     if (bad) return { jsonrpc: '2.0', id, result: textResult(`도구 인자 오류: ${bad.key} 값은 ${bad.allowed.join('·')} 중 하나 — 받은 값 '${bad.value}'(조회하지 않음, 미확인)`, true) };
     try {
       const result = await tool.handler(ctx, params.arguments ?? {});
-      return { jsonrpc: '2.0', id, result: ctx.private && MARK_HANDLED.has(tool.name) ? await markHandled(ctx, result) : result };
+      const marked = ctx.private && MARK_HANDLED.has(tool.name) ? await markHandled(ctx, result) : result;
+      return { jsonrpc: '2.0', id, result: /submit|save|feedback|upload/.test(tool.name) ? marked : argHints(tool.inputSchema, params.arguments ?? {}, marked) };
     } catch (e) {
       return { jsonrpc: '2.0', id, result: textResult(`도구 실행 실패: ${String(e.message ?? e)} — 이 도구의 결과는 미확인으로 적는다.`, true) };
     }
   }
   return rpcError(id, -32601, `Method not found: ${method}`);
+}
+
+// 12-12: 이 도구에 없는 인자(kr_official의 q='여수')는 조용히 버려져 거르지 않은 전체 화면이 '여수로 좁힌 결과'처럼 보였고,
+// 2만 자 잘림 안내는 어느 도구에나 'q=·limit=·team='을 권했다. 보기 도구 결과 맨 앞에 무시한 인자를 밝히고, 잘림 안내를 그 도구의 실제 좁히기 인자로 바꾼다.
+export function narrowKeys(schema) {
+  return Object.entries(schema?.properties ?? {}).filter(([, p]) => p?.type !== 'boolean').map(([k]) => k);
+}
+export function argHints(schema, args, result) {
+  const part = result?.content?.[0];
+  if (!part || part.type !== 'text' || typeof part.text !== 'string') return result;
+  const props = schema?.properties ?? {};
+  const keys = narrowKeys(schema);
+  const narrow = keys.length ? `${keys.map((k) => `${k}=`).join('·')}으로 좁혀 다시 조회` : '좁히는 인자 없음';
+  const unknown = Object.entries(args ?? {}).filter(([k, v]) => !(k in props) && v !== undefined && v !== null && v !== '').map(([k]) => k);
+  let text = part.text.replace(TRUNC_NARROW, narrow);
+  if (unknown.length) {
+    text = `(이 도구에 없는 인자 ${unknown.join('·')} — 무시함. 아래는 그 인자로 거르지 않은 결과다. 이 도구의 좁히기 인자: ${keys.join('·') || '없음'})\n${text}`;
+  }
+  if (text === part.text) return result;
+  return { ...result, content: [{ ...part, text }, ...result.content.slice(1)] };
 }
 
 // 맨 위 문자열 인자 가운데 enum이 정해진 것만 본다(배열 안 항목은 각 도구가 거른다)

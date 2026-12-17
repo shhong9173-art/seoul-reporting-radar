@@ -97,9 +97,11 @@ export function clampInt(value, lo, hi, fallback) {
   return Math.min(hi, Math.max(lo, n));
 }
 
+// 잘림 안내의 좁히기 인자는 기본값이다 — mcp.mjs(argHints)가 도구마다 실제 인자 이름으로 바꾼다(12-12: kr_official엔 q·team이 없다).
+export const TRUNC_NARROW = 'q=·limit=·team=으로 좁혀 다시 조회';
 export function textResult(text, isError = false) {
   const body = text.length > MAX_TEXT
-    ? text.slice(0, MAX_TEXT) + '\n…(응답 예산 2만 자 초과로 잘림. q=·limit=·team=으로 좁혀 다시 조회)'
+    ? text.slice(0, MAX_TEXT) + `\n…(응답 예산 2만 자 초과로 잘림. ${TRUNC_NARROW})`
     : text;
   return { content: [{ type: 'text', text: body }], ...(isError ? { isError: true } : {}) };
 }
