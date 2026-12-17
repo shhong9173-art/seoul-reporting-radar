@@ -659,6 +659,16 @@ class HungaryTest(unittest.TestCase):
         n = {x["id"]: x for x in doc["notices"]}["huk:207590"]
         self.assertEqual(n["category"], "Hirdetmény - környezetvédelmi, természetvédelmi, hulladékgazdálkodási")
 
+    def test_button_with_extra_class_12_17(self):
+        # 12-15부터 결과 단추 class가 'btn btn-link collapsed' — 이 꼴도 읽는다
+        card = hu_card("300001", "FE/KTF/1/2026. Hankook Tire Magyarország Kft. levegőtisztaság-védelmi engedélyezési eljárása", "2026-12-10",
+                       "Tájékoztatás eljárás indulásáról", "Hirdetmény")
+        page = hu_page(card.replace('class="btn btn-link"', 'class="btn btn-link collapsed"'))
+        [c] = w.hu_cards(page)
+        self.assertEqual((c["id"], c["posted"]), ("huk:300001", "2026-12-10"))
+        self.assertIn("Hankook Tire", c["title"])
+        self.assertEqual(len(c["docs"]), 1)
+
     def test_cards_and_kinds(self):
         cards = w.hu_cards(hu_page(self.AIR, HU_FIRE_OLD))
         self.assertEqual([c["id"] for c in cards], ["huk:207590", "huk:133987"])
