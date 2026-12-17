@@ -69,6 +69,24 @@ class HeadlineIdentity(unittest.TestCase):
         ):
             self.assertFalse(obvious_sports_homonym(title), title)
 
+    def test_basketball_score_lines_and_outlets_blocked(self):
+        # Real 2026-12-13 data.json '부품' rows that reached strategic_shifts.
+        for title in (
+            "창원 LG, 울산 현대모비스에 94-81 승리…아치 굿윈 25점 - 제민일보",
+            "[AI상보] '굿윈+타마요 46점' LG, 현대모비스 꺾고 시즌 첫 연승 - 뉴스핌",
+            "창원 LG, 현대모비스 꺾고 시즌 10승째 수확 - 재경일보",
+            "[포토] 현대모비스 박무빈 ′인사이드를 부탁해′ - 점프볼",
+            "[BK 리뷰] ‘굿윈 전반 지배+양준석 4Q 폭발’ LG, 현대모비스 누르고 시즌 첫 연승! - 바스켓코리아",
+        ):
+            self.assertTrue(obvious_sports_homonym(title), title)
+        for title in (
+            "현대모비스, 협력사 수출공급망 보증 3000억원 더해...지원 총 8000억원 - 코리아리포트",
+            "현대모비스 내년 영업이익 4조원 전망…전동화·로봇이 이끌까 - 중기이코노미",
+            "기아, 2025-2026 시즌 판매 목표 상향 - 스포츠서울",
+            "현대모비스, 램프사업 매각 - 바스켓코리아 출신 기자 칼럼 - 전자신문",
+        ):
+            self.assertFalse(obvious_sports_homonym(title), title)
+
     def test_no_company_sports_not_misclassified_as_company_news(self):
         self.assertFalse(obvious_sports_homonym("프로야구 롯데 3연승"))
 
