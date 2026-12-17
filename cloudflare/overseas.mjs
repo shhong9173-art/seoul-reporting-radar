@@ -3367,14 +3367,17 @@ export async function krSignals(ctx, args) {
   }
   if (!section || section === 'g2b') {
     const bizMap = beatBizMap(await readFeed(ctx, 'procurement-sanctions'));
+    // 12-12: 사업자번호로 보아 이름만 같은 다른 법인·개인사업자인 줄은 금액과 상관없이 뒤로 — 12-12 운영: 함양군 공사를 딴 '주식회사 영풍'(611-81-…)
+    // 3줄이 기아 렌탈·공용차 계약보다 위에 떴다(경고는 붙어 있었지만 줄 수 한도 안 자리를 먼저 차지했다)
+    const otherLast = (x) => (otherCorp(x.companies, x.bizno, bizMap) ? 1 : 0);
     const ga = checks.find((c) => c.source === '나라장터 낙찰');
     if (!Array.isArray(doc.g2bAwards)) out.push('\n[나라장터 낙찰 · 출입처가 낙찰자] 아직 수집 전 — 미확인(0건 아님)');
     else if (ga?.status === 'unset') out.push('\n[나라장터 낙찰] 미설정 — G2B_API_KEY 또는 CUSTOMS_API_KEY 필요. 0건이 아니라 미확인.');
     else {
       const from = new Date(ctx.now.getTime() + 9 * 3600000 - Math.min(days, 60) * 86400000).toISOString().slice(0, 10);
       const rows = (doc.g2bAwards ?? []).filter((x) => String(x.date ?? '') >= from && matches(q, x.title, x.winner, x.buyer, ...(x.companies ?? []), ...(x.related ?? [])))
-        .sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0));
-      out.push(`\n[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 ${Math.min(days, 60)}일 · 금액 큰 순] ${rows.length}건${ga?.error ? ` · 미확인(0건 아님): ${ga.error}` : ''}`);
+        .sort((a, b) => otherLast(a) - otherLast(b) || (b.amount ?? 0) - (a.amount ?? 0));
+      out.push(`\n[나라장터 낙찰 · 출입처가 낙찰자 · 낙찰일 최근 ${Math.min(days, 60)}일 · 금액 큰 순 · 다른 법인 의심 줄은 맨 뒤] ${rows.length}건${ga?.error ? ` · 미확인(0건 아님): ${ga.error}` : ''}`);
       for (const x of rows.slice(0, limit)) {
         const oc = otherCorp(x.companies, x.bizno, bizMap);
         out.push(`- ${x.isNew ? '[신규] ' : ''}${x.date} · ${x.kind} · ${x.winner}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}${x.big && !oc ? ' · 큰 낙찰' : ''} · ${eok(x.amount)}${x.rate ? ` · 낙찰률 ${x.rate}%` : ''}${otherCorpNote(oc)}`);
@@ -3392,7 +3395,7 @@ export async function krSignals(ctx, args) {
       const from = new Date(ctx.now.getTime() + 9 * 3600000 - cdays * 86400000).toISOString().slice(0, 10);
       const rows = doc.g2bContracts.filter((x) => (String(x.date ?? '') >= from || String(x.firstSeen ?? '').slice(0, 10) >= from)
         && matches(q, x.title, x.corp, x.buyer, x.agency, ...(x.companies ?? []), ...(x.related ?? [])))
-        .sort((a, b) => Math.max(b.amount ?? 0, b.total ?? 0) - Math.max(a.amount ?? 0, a.total ?? 0));
+        .sort((a, b) => otherLast(a) - otherLast(b) || Math.max(b.amount ?? 0, b.total ?? 0) - Math.max(a.amount ?? 0, a.total ?? 0));
       // 12-01: 같은 업체·계약명·금액·계약일인데 계약번호만 다른 줄(효성중공업 광주환경공단 DCS 공사 R26TE20390721·R26TE20431170)은 한 줄로 —
       // 재등록·정정일 수 있어 계약번호를 모두 적는다(같은 계약인지는 나라장터에서 확인)
       // 12-01 17:10 운영: 날짜까지 넣은 열쇠로는 실제 두 줄이 안 합쳐졌다(한쪽 계약일 칸이 비어 처음 본 날로 보였을 가능성) — 사업자번호 숫자·계약명(공백·전각 무시)·금액만
@@ -3401,7 +3404,7 @@ export async function krSignals(ctx, args) {
       for (const x of rows) twins.set(twinKey(x), [...(twins.get(twinKey(x)) ?? []), x]);
       const shown = rows.filter((x) => twins.get(twinKey(x))[0] === x);
       const lateDays = (x) => { const a = Date.parse(String(x.date ?? '')), b = Date.parse(String(x.registered ?? '').slice(0, 10)); return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86400000) : 0; };
-      out.push(`\n[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 ${cdays}일 · 금액 큰 순] ${shown.length}건${shown.length !== rows.length ? `(계약번호만 다른 같은 줄 ${rows.length - shown.length}건 합침)` : ''}${gk?.error ? ` · 일부 미확인: ${gk.error}` : ''}`);
+      out.push(`\n[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 ${cdays}일 · 금액 큰 순 · 다른 법인 의심 줄은 맨 뒤] ${shown.length}건${shown.length !== rows.length ? `(계약번호만 다른 같은 줄 ${rows.length - shown.length}건 합침)` : ''}${gk?.error ? ` · 일부 미확인: ${gk.error}` : ''}`);
       for (const x of shown.slice(0, limit)) {
         const tw = twins.get(twinKey(x)).slice(1);
         const amt = x.total && x.total !== x.amount ? `금회 ${eok(x.amount)}·총 ${eok(x.total)}` : eok(x.amount ?? x.total);
