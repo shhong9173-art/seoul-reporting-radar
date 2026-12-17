@@ -6813,6 +6813,29 @@ test('해외 기업결합 심사(overseas-mergers, 12-08): 중국 지방 시장�
   assert.equal(watchByPrefix('cnm:bj:20261204_4967499'), '해외 기업결합 심사');
 });
 
+test('해외 법인 경영진(leadership-watch, 12-17): 폴란드 등기 일일 변경 목록 신호(entry) — B 항목, 보도 대조 없음, page_changes 검증 상태 줄', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const url = 'https://api-krs.ms.gov.pl/api/krs/Biuletyn/2026-12-16';
+  const text = '가상 폴란드 법인 법원 등기 법정 기관: 폴란드 법원 등기(KRS 0000123456) 일일 변경 목록에 2026-12-16 등기 기록 1건이 올라옴 — 무엇이 바뀌었는지(이사회·감사회·지배인·주소·자본·재무제표 제출 등)는 이 목록에 없다 · 공개 API 발췌는 기준일 2026-12-01까지라 이 기록이 아직 안 보임(발췌의 마지막 기록 78번 2026-06-30) · KRS 검색 화면(wyszukiwarka-krs.ms.gov.pl)의 무료 현재 발췌로 내용 확인';
+  const doc = { schema: 'leadership_watch/v1', generatedAt: now, status: 'complete', rules: [],
+    pages: [{ id: 'plant-pl-register', company: '현대차', label: '가상 폴란드 법인 법원 등기 법정 기관', url: 'https://api-krs.ms.gov.pl/api/krs/OdpisAktualny/0000123456?rejestr=P&format=json',
+      press: ['현대차 폴란드'], status: 'ok', count: 2, people: {} }],
+    checks: [{ source: '가상 폴란드 법인 법원 등기 법정 기관', status: 'ok' }, { source: '폴란드 법원 등기 일일 변경 목록(KRS Biuletyn)', status: 'ok', returned: 2 }],
+    krsBulletin: { through: '2026-12-16', read: ['2026-12-15', '2026-12-16'], checkedAt: now },
+    events: [{ id: 'ldr:plant-pl-register:bulletin:2026-12-16', kind: 'entry', pageId: 'plant-pl-register', company: '현대차', label: '가상 폴란드 법인 법원 등기 법정 기관',
+      registry: 'pl-krs', day: '2026-12-16', count: 1, tier: 'B', text, url, press: [], detectedAt: now, source: 'bulletin' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('radar_today', {}, opts);
+  assert.match(r.text.split('[B · ')[1], /해외 법인 경영진\(인사\) · 현대차\n {3}가상 폴란드 법인 법원 등기 법정 기관: 폴란드 법원 등기\(KRS 0000123456\) 일일 변경 목록에 2026-12-16/);
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  assert.equal(radar.items.find((x) => x.id === 'ldr:plant-pl-register:bulletin:2026-12-16'), undefined);   // 보도 대조 낱말 없음(무엇이 바뀌었는지 모른다)
+  const p = (await call('page_changes', { section: 'leadership' }, opts)).text;
+  assert.match(p, /- [^\n]+ · B · 현대차 · 등기 새 기록\(일일 변경 목록 — 내용 미확인\)\n {3}가상 폴란드 법인[^\n]+\n {3}원문: https:\/\/api-krs\.ms\.gov\.pl\/api\/krs\/Biuletyn\/2026-12-16\n {3}검증 상태: 폴란드 법원 등기 일일 변경 목록\(KRS Biuletyn 공개 API\)에 법인 번호가 오른 것만 확인/);
+  assert.doesNotMatch(p, /이름은 API가 가림/);
+});
+
 test('해외 법인 경영진(leadership-watch, 12-10): 공식 경영진 페이지 이름·직함 변화 — 대표 대행 A, 보도 대조는 법인 국문 이름, page_changes 구역·현재 명단', async () => {
   const opts = PRIVATE();
   const env = opts.env;
