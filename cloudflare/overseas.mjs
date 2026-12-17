@@ -2,6 +2,7 @@
 // and domestic official sources (factory registry, gazette legislative notices).
 // Data arrives through the bearer ingest; tools read it only on the private connector path.
 import { ageNote, readFeed, weekdayHours } from './screen.mjs';
+import { dmyIso } from './ahead.mjs';
 import { runFailNote } from './gh_runs.mjs';
 
 // 12-12: 저장본을 받아 줄을 돌려주는 구역은 부른 쪽에서 결과 뒤 GitHub 실행 실패 줄을 머리 바로 아래에 넣는다
@@ -1387,6 +1388,10 @@ export function auEprSection(epr, events, q = '', limit = 8, showAll = false, fr
     const dates = AU_DATES.map(([k, ko]) => { const v = auDate(c.dates, k); return v && !/^N\/?A$/i.test(v) ? `${ko} ${v}` : null; }).filter(Boolean);
     out.push(c.archived ? `   가장 최근 공지 ${c.subject ? `「${c.subject}」` : '?'}(${c.updated || '?'}) · 문서 ${c.n ?? docs.length}건${dates.length ? ` · ${dates.join(' · ')}` : ''}`
       : `   다음 단계 ${c.milestone || '?'} · 목록 마지막 갱신 ${c.updated || '?'} · 문서 ${c.n ?? docs.length}건${dates.length ? ` · ${dates.join(' · ')}` : ''}`);
+    // 12-13: 698(KG스틸)은 최종 권고 기한 11-16이 지났는데 '다음 단계 Final Report'만 보였다 — 지난 기한과 장관 결정 대기를 적는다(시한 추정은 section=ahead와 같은 규칙)
+    const fr = !c.archived && Number.isFinite(nowMs) ? dmyIso(auDate(c.dates, 'Final recommendation due no later than')) : '';
+    const today = Number.isFinite(nowMs) ? new Date(nowMs + 9 * 3600000).toISOString().slice(0, 10) : '';
+    if (fr && fr < today) out.push(`   ⚠ 최종 권고 기한 ${fr} 지남 · 진행 목록에 남아 있음 — 장관 결정 공고(ADN) 전, 결정 시한 추정 ${new Date(Date.parse(`${fr}T00:00:00Z`) + 30 * 86400000).toISOString().slice(0, 10)}(최종 권고 기한+30일, section=ahead)`);
     const who = c.info?.Applicant ?? c.info?.Applicants;
     if (who || c.info?.['Inquiry Period']) out.push(`   ${who ? `신청인 ${who}` : ''}${who && c.info?.['Inquiry Period'] ? ' · ' : ''}${c.info?.['Inquiry Period'] ? `조사 대상 기간 ${c.info['Inquiry Period']}` : ''}`);
     if (shown.length) out.push(`   최근 문서: ${shown.map(docLine).join(' · ')}`);

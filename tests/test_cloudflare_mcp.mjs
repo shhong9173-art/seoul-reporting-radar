@@ -3802,6 +3802,21 @@ test('Cloudflare cron asks GitHub to run each watch at its KST weekday slot and 
   assert.doesNotMatch(freshWithToken.text, /예약 요청\(Cloudflare\)/);
 });
 
+test('호주 공개기록: 최종 권고 기한이 지난 진행 사건엔 장관 결정 대기 줄(12-13 698 KG스틸 11-16 지남)', async () => {
+  const { auEprSection } = await import('../cloudflare/overseas.mjs');
+  const epr = { status: 'ok', fetchedAt: '2026-12-11T07:14:00Z', baselineAt: '2026-11-15', listTotal: 30, cases: {
+    698: { title: '698 - Aluminium zinc coated steel', kind: 'Continuation', milestone: 'Final Report', updated: '2026-10-15', n: 17, docs: [],
+      dates: { 'Initiation Date': '10 February 2026', 'Final recommendation due no later than': '16 November 2026' } },
+    706: { title: '706 - Zinc coated steel', kind: 'Investigation', milestone: 'SEF', updated: '2026-11-18', n: 25, docs: [],
+      dates: { 'Final recommendation due no later than': '19 April 2027' } },
+    688: { title: '688 - Flat rolled', archived: true, updated: '2026-09-24', docs: [], dates: { 'Final recommendation due no later than': '26 August 2026' } } } };
+  const text = auEprSection(epr, [], '', 8, false, '', Date.parse('2026-12-12T18:00:00Z')).join('\n');
+  assert.match(text, /- 사건 698 [^\n]*\n   다음 단계 Final Report [^\n]*최종 권고 기한 16 November 2026\n   ⚠ 최종 권고 기한 2026-11-16 지남 · 진행 목록에 남아 있음 — 장관 결정 공고\(ADN\) 전, 결정 시한 추정 2026-12-16/);
+  assert.equal(text.split('⚠ 최종 권고 기한').length - 1, 1, text);   // 기한 전(706)·종결(688)은 없음
+  // 지금 시각을 모르면 적지 않는다
+  assert.doesNotMatch(auEprSection(epr, [], '', 8, false, '', null).join('\n'), /⚠ 최종 권고 기한/);
+});
+
 test('DART lead facts and prior comparison show in scoop_screen, and routine filings drop to B in radar_today', async () => {
   const opts = PRIVATE();
   const env = opts.env;
