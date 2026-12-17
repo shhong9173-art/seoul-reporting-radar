@@ -3600,6 +3600,28 @@ test('radar_today merges the private watches, ranks new items and lists failed o
   assert.match(empty.text, /단독 후보 심사: 결과 없음 — 미확인/);
 });
 
+test('일본 무역구제: 위 사건 목록·부회 회의에 나온 공고는 새 공고 줄에서 한 줄로(12-13 11-27 확정 관세·11-20 부회 두 번씩)', async () => {
+  const { jpSection } = await import('../cloudflare/overseas.mjs');
+  const u1 = 'https://www.mof.go.jp/policy/customs_tariff/trade/plan/futou/ka20261127-1.html';
+  const u9 = 'https://www.mof.go.jp/about_mof/councils/customs_foreign_exchange/sub-of_customs/proceedings_tokusyu/material/kanb20261120.html';
+  const title = '大韓民国産及び中華人民共和国産溶融亜鉛めっき鋼帯及び鋼板に対する不当廉売関税の課税を決定しました';
+  const doc = { generatedAt: '2026-12-12T13:06:00+09:00', checks: [{ source: '일본 재무성 반덤핑', status: 'ok', returned: 25, korea: 14 }, { source: '일본 재무성 특수관세부회 배포자료', status: 'ok', returned: 14 }],
+    entries: [{ case: 'gi', date: '2026-11-27', kind: '확정 관세 결정', title, productKo: '용융아연도금강판', index: 'AD', url: u1, detail: { read: true, rates: '29.2~55.3%' } }],
+    council: { meetings: [{ date: '2026-11-20', url: u9, items: [{ title: '溶融亜鉛', productKo: '용융아연도금강판', kind: '관세 부과(확정)', pdf: { read: true, recommends: true, years: 5, companies: ['포스코'] } }] }] },
+    events: [
+      { tier: 'B', detectedAt: '2026-11-25T09:00', product: '스테인리스', url: 'https://www.mof.go.jp/other.html', text: '다른 공고 「ステンレス」' },
+      { tier: 'A', detectedAt: '2026-11-21T18:07', url: u9, text: '일본 재무성 특수관세부회 회의 자료(2026-11-20 개최) — 한국산 안건 1건: ① 용융아연도금강판 관세 부과(확정) · 본문 출입처 포스코' },
+      { tier: 'A', detectedAt: '2026-11-27T16:40', product: '용융아연도금강판', url: u1, text: `일본 재무성 무역구제 공고 — 확정 관세 결정: 「${title}」 · 세율 29.2~55.3%` }] };
+  const text = jpSection(doc, '', 5, null, '').join('\n');
+  assert.equal(text.split(title).length - 1, 1, text);
+  assert.equal(text.split('29.2~55.3%').length - 1, 1, text);
+  assert.match(text, /- A · 2026-11-27T16:40 감지 · 위 공고와 같음\(용융아연도금강판\)/);
+  assert.match(text, /- A · 2026-11-21T18:07 감지 · 위 부회 회의와 같음\(2026-11-20 개최\)/);
+  assert.doesNotMatch(text, /한국산 안건 1건: ①/);
+  // 위에 안 나온 공고는 예전처럼 전부
+  assert.match(text, /다른 공고 「ステンレス」\n   원문: https:\/\/www\.mof\.go\.jp\/other\.html/);
+});
+
 test('해외 페이지 연식·차명 줄(11-21)도 보도 대조 낱말 — 제네시스 페이지는 제네시스+차명', async () => {
   const opts = PRIVATE();
   const at = new Date('2026-11-20T06:00:00Z');
@@ -11834,7 +11856,8 @@ test('일본 무역구제 공고(11-21): 한국산 출입 업종 가결정은 A,
   assert.match(t, /- 비스페놀A 반덤핑 · 가장 최근 2026-11-20 예비 판정\(가결정\)\n   「[^」]*」\n   세율 2\.4~8\.7%\(보도자료 본문\) · 부과 대상에서 제외 LG화학\(보도자료 '…を除く'\)\n/);
   assert.doesNotMatch(t, /본문에 출입처 LG화학/);
   assert.match(t, /- 열연강판 반덤핑 · 가장 최근 2026-06-01 조사 개시\n   「[^」]*」\n   신청 日本製鉄株式会社、JFEスチール株式会社\n/);
-  assert.match(t, /새 공고\(감지일 기준\): 1건\n- A · [^\n]* · 일본 재무성 무역구제 공고[^\n]*\n   원문: https:\/\/www\.mof\.go\.jp\/[^\n]*ka20261120\.html/);
+  // 12-13: 위 사건 목록에 나온 공고라 새 공고 줄은 한 줄(제목·세율 되풀이 없음)
+  assert.match(t, /새 공고\(감지일 기준\): 1건\n- A · [^\n]* 감지 · 위 공고와 같음\(비스페놀A\)\n/);
   assert.match(t, /\[특수관세부회 배포자료 — [^\]]+\] 한국산 안건이 있는 회의 1건 · 목록 아직 안 읽음\n- 2026-11-20 개최 · 한국산 안건 2건 — ① 용융아연도금강판 관세 부과\(확정\) · 자료에 '適当'\(부과가 적당\) · 기간 5년 · 본문 출입처 포스코·KG스틸 \/ ② 비스페놀A 관세 부과\(확정\) · 자료에 '適当'\(부과가 적당\) · 기간 5년 · 부과 대상에서 제외 LG화학\(자료 '…を除く'\)\n   원문: https:\/\/www\.mof\.go\.jp\/about_mof\/[^\n]*kanb20261120\.html/);
   assert.doesNotMatch(t, /\[태국 무역구제 공고/);
   assert.match((await call('trade_remedies', {}, opts)).text, /\[일본 무역구제 공고 · /);

@@ -1066,8 +1066,15 @@ export function jpSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
     out.push(`   원문: ${m.url}`);
   }
   const ev = (doc.events ?? []).filter((e) => String(e.detectedAt) >= String(fromIso) && matches(q, e.text, e.product));
+  // 12-13: 위 사건 목록·부회 회의에 이미 나온 공고면 제목·세율을 다시 적지 않는다(11-27 확정 관세 3건·11-20 부회가 두 번씩 나오던 것)
+  const shown = new Set([...[...cases.values()].slice(0, limit).map((l) => l[0].url), ...meets.slice(0, 3).map((m) => m.url)].filter(Boolean));
   out.push(`새 공고(감지일 기준): ${ev.length}건`);
   for (const e of ev.slice(-limit).reverse()) {
+    if (e.url && shown.has(e.url)) {
+      const held = String(e.text).match(/부회[^(]*\((\d{4}-\d{2}-\d{2}) 개최\)/);
+      out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} 감지 · ${held ? `위 부회 회의와 같음(${held[1]} 개최)` : `위 공고와 같음(${e.product || '같은 원문'})`}`);
+      continue;
+    }
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.text}`);
     out.push(`   원문: ${e.url}`);
   }
