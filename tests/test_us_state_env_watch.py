@@ -814,6 +814,20 @@ class Echo(unittest.TestCase):
         doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=fake({"pa1026-1"}, echo={}, fail=("echo.epa.gov/files",))[0], sleep=lambda s: None)
         self.assertEqual(doc2["echoFacilities"], doc["echoFacilities"])            # 실패한 실행은 직전 목록을 둔다
 
+    def test_full_exporter_read_replaces_the_facility_list_12_18(self):
+        # 12-18 화면: 12-08부터 이름 규칙에서 뺀 'LG CHEM MICHIGAN INC'가 지난 목록에 남아 'LG화학 … 중대 위반(SNC)' 배경 줄로 보였다
+        doc = w.run(NOW, None, get=fake({"pa1026-1"}, echo={"HANKOOK": [HK], "KIA": [KD, KG]})[0], sleep=lambda s: None)
+        stale = [{"rid": "110000000009", "company": "LG화학", "facility": "LG CHEM MICHIGAN INC", "state": "미시간", "snc": True},
+                 {"rid": "110000000777", "company": "기아", "facility": "KIA OLD SITE", "state": "조지아", "snc": False}]
+        prev = {**doc, "echoFacilities": doc["echoFacilities"] + stale}
+        # 다음 날 파일이 바뀜(한국타이어 시설만) → 그 파일이 지금 목록
+        doc2 = w.run(NOW + dt.timedelta(days=1), prev, get=fake({"pa1026-1"}, echo={"HANKOOK": [HK]})[0], sleep=lambda s: None)
+        self.assertEqual([c["company"] for c in doc2["echoFacilities"]], ["한국타이어"])
+        # 파일이 그대로(304)면 지난 목록을 두되, 이름 규칙에 걸리는 지난 줄은 뺀다
+        prev3 = {**doc2, "echoFacilities": doc2["echoFacilities"] + stale}
+        doc3 = w.run(NOW + dt.timedelta(days=2), prev3, get=fake({"pa1026-1"}, echo={"HANKOOK": [HK]})[0], sleep=lambda s: None)
+        self.assertEqual(sorted(c["facility"] for c in doc3["echoFacilities"]), sorted([doc2["echoFacilities"][0]["facility"], "KIA OLD SITE"]))
+
     def test_slow_sources_once_a_day_and_exporter_unchanged_12_17(self):
         # 12-08 하루 한 번(늦은 원천) — 12-17부터 ECHO는 주간 내려받기 파일: 파일이 그대로면(304) 시설·사실 줄을 그대로 둔다
         get, calls = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})

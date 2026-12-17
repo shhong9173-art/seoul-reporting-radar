@@ -2329,7 +2329,13 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
                                   *(c for c in (lu_check, mv_check, va_check, ve_check, tm_check) if c["status"] != "blocked"), *wn_checks, ec_check, cs_check, us_check) if c]
     status = "failed" if all(c["status"] == "failed" for c in checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     # 12-08 EPA ECHO 시설 목록(지금 위반 표시를 화면에) — 이번에 못 읽은 시설은 직전 줄을 둔다(일부 실패·호출 제한)
-    ec_list = {**ec_prev, **{rid: {**c, "checkedAt": stamp} for rid, c in ec_now.items()}} if ec_ok else ec_prev
+    # 12-18: 주간 내려받기 파일을 다 읽은 실행은 그 파일이 지금의 시설 목록이다 — 지난 목록과 합치면 이름 규칙에서 빠진 시설이 남는다
+    # (radar 화면 12-18: 12-08부터 뺀 'LG CHEM MICHIGAN INC'(LG에너지솔루션 배터리 공장 옛 이름)가 'LG화학 … 중대 위반(SNC)' 배경 줄로 남아 있었다).
+    # 파일이 그대로(304)·건너뛴 실행·웹 서비스 때는 지금처럼 지난 목록에 덧붙인다. 이름 규칙(EXCLUDE)에 걸리는 지난 줄은 어느 때든 뺀다
+    ec_full = ec_ok and ec_check.get("via") == "exporter" and not ec_check.get("unchanged") and not ec_check.get("skipped") and bool(ec_now)
+    fresh = {rid: {**c, "checkedAt": stamp} for rid, c in ec_now.items()}
+    ec_list = fresh if ec_full else ({**ec_prev, **fresh} if ec_ok else ec_prev)
+    ec_list = {rid: c for rid, c in ec_list.items() if not any(x.search(str(c.get("facility") or "")) for x, _ in us_echo.EXCLUDE)}
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "seen": new_seen,
             "notices": notices, "events": events, **({"probes": probes} if probes else {}),
             **({"echoFacilities": sorted(ec_list.values(), key=lambda c: (not us_echo.flagged(c), c.get("company") or "", c.get("facility") or ""))[:400]} if ec_list else {}),
