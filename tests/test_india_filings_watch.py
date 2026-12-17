@@ -82,6 +82,13 @@ class Letterhead(unittest.TestCase):
         self.assertEqual(w.strip_letterhead(head + to + "Sub: Advance intimation regarding price increase. Dear Sir/Madam, …"),
                          "Sub: Advance intimation regarding price increase. Dear Sir/Madam, …")
         self.assertEqual(w.strip_letterhead("Dear Sir, the board approved"), "Dear Sir, the board approved")
+        # 12-12 운영: 보도자료를 붙여 보내는 공문은 'Encl: As above'까지 떼고 보도자료 본문부터
+        cover = ("Dear Sir/Ma’am Sub: Press Release Please find enclosed herewith a copy of the Press Release being issued by Hyundai Motor Group "
+                 "Kindly take the same on record. Thanking you, For Hyundai Motor India Limited Pradeep Chugh Company Secretary & Compliance Officer Encl: As above ")
+        self.assertEqual(w.strip_letterhead(cover + "Hyundai Motor Group Breaks Ground on New R&D Center in India"),
+                         "Hyundai Motor Group Breaks Ground on New R&D Center in India")
+        self.assertEqual(w.strip_letterhead(cover + "short"), cover.strip() + " short")   # 뒤가 너무 짧으면 그대로
+        self.assertEqual(w.strip_letterhead(to.strip() + ","), "")                          # 받는 곳 주소뿐 — 본문 없음
 
 
 class Run(unittest.TestCase):
