@@ -90,6 +90,7 @@ export async function patentsAbroad(ctx, args) {
     .filter((f) => has(q, ...(f.companies ?? [])) && has(word, f.title, f.kr?.title, ...(f.ipc ?? []), ...(f.applicants ?? [])) && (!office || f.country === office))
     .filter((f) => !link || (link === 'kr' ? f.kr : link === 'abroad' ? f.priorityAbroad : link === 'new_field' ? f.newField : true))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.id).localeCompare(String(b.id)));
+  const headAt = out.length;
   out.push(`\n[${all ? '저장된 공개' : '새로 본 공개'} · 최근 ${days}일${q ? ` · ${q}` : ''}${word ? ` · "${word}"` : ''}${office ? ` · ${office}` : ''}] ${rows.length}건`);
   // 같은 패밀리(EP와 WO 등)는 한 묶음으로 보인다
   const fam = new Map();
@@ -98,6 +99,8 @@ export async function patentsAbroad(ctx, args) {
     if (!fam.has(k)) fam.set(k, []);
     fam.get(k).push(f);
   }
+  // 12-13: 머리는 공개 건수, 꼬리 '남은 N묶음'은 패밀리 수라 같은 패밀리(EP·WO)가 묶이면 두 수가 맞지 않았다 — 묶음 수를 머리에 함께
+  if (fam.size !== rows.length) out[headAt] += ` · 같은 패밀리를 묶어 ${fam.size}묶음`;
   let shown = 0;
   for (const [, group] of fam) {
     if (shown >= limit) break;

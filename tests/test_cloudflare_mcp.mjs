@@ -4930,6 +4930,9 @@ test('patents_abroad: EPO OPS EP·WO publications are private, families grouped,
   assert.match(t, /이름 낱말만 같은 다른 출원인\(걸러 냄\): 포스코\(POSCO FUTURE M CO\., LTD\.\)/);
   assert.match(t, /조회 창 안 공개 0건: KG모빌리티 \(조회는 정상/);
   assert.match(t, /\[새로 본 공개 · 최근 30일\] 3건/);
+  // 12-13: 같은 패밀리(EP·WO)를 묶은 수를 머리에 — 꼬리 '남은 N묶음'과 단위가 맞게
+  assert.match(t, /\[새로 본 공개 · 최근 30일\] 3건 · 같은 패밀리를 묶어 2묶음\n/);
+  assert.doesNotMatch((await call('patents_abroad', { company: '포스코' }, at)).text, /같은 패밀리를 묶어/);   // 묶인 게 없으면 그대로
   assert.match(t, /국내 공개 연결\(저장된 공개 전체, 11-14 06:40\): 레이더 특허 감시\(KIPRIS\)와 이어짐 1 · 국내 우선권이지만 레이더 창 밖 1 · 한국 특허청 PCT 0 · 다른 수리관청 PCT 0 · 외국 출원 우선권 1 · 우선권 없음 0 \(KIPRIS 감시 문서 994건/);
   assert.match(t, /기술 분야 이력: 2026-07-17부터 쌓는 중 — 2027-01-13부터 '처음 보는 기술 분야' 표시/);
   assert.match(t, /- \[새 공개\] 현대자동차·기아 · 「전기차용 무선 충전 패드」\(국내 공개 제목\) · 영문 「WIRELESS CHARGING PAD FOR ELECTRIC VEHICLE」/);
