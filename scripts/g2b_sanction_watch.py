@@ -38,8 +38,10 @@ KST = dt.timezone(dt.timedelta(hours=9))
 SCHEMA = "procurement_sanctions/v1"
 SOURCE = "조달청 나라장터 사용자정보 서비스 — 부정당제재업체(공공데이터포털 15129466)"
 SITE = "https://www.g2b.go.kr"
-PAUSE = 0.4
+PAUSE = 1.0                      # 12-17: 0.4초 → 1초(조달청 API가 호출 6번에 한 번꼴 연결을 끊었다)
 RETRY_PAUSE = 3.0
+SECOND_WAIT = 30.0               # 첫 차례에서 일시 오류가 난 곳은 모두 끝난 뒤 이만큼 쉬고 한 번 더
+SECOND_PAUSE = 2.0
 REFRESH_DAYS = 30
 EVENT_DAYS = 60
 GONE_KEEP_DAYS = 400
@@ -244,48 +246,12 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
     fields = set(prev.get("fields") or [])
     key, key_name, key_status = None, None, {}
     out = []
-    for e in sorted(ents.values(), key=lambda x: (x["related"], x["name"])):
-        old = prevc.get(e["name"]) or {}
-        b = (biz.get(e["corpCode"]) or {}).get("no") if e["corpCode"] else None
-        rec = {**e, "bizno": b, "rows": list(old.get("rows") or []), "gone": [g for g in old.get("gone") or [] if str(g.get("goneAt") or "") >= (now - dt.timedelta(days=GONE_KEEP_DAYS)).isoformat()],
-               "checkedAt": old.get("checkedAt"), "since": old.get("since")}
-        out.append(rec)
-        if not e["corpCode"]:
-            n0 = e["names"][0]
-            reasons = "; ".join(f"{x} {why.get(x) or '미확인'}" for x in LEGAL.get(n0, ()))
-            rec["status"] = f"DART 법인 못 찾음({reasons})" if n0 in LEGAL else "corp_code 없음"
-            continue
-        if not b:
-            rec["status"] = "사업자번호 없음" if dart_key else "DART 열쇠 없음"
-            continue
-        counts["bizno"] += 1
-        if key is None:
-            st, items = None, []
-            for name, k in keys:
-                if name in key_status:
-                    continue
-                st, items = call_once_more(k, b, get=get, sleep=sleep)
-                counts["calls"] += 1
-                sleep(PAUSE)
-                if st == "ok":
-                    key, key_name = k, name
-                    break
-                if REJECTED.match(st):     # 승인 전·거절된 열쇠 — 다음 이름의 열쇠로
-                    key_status[name] = st
-                    st = None
-                    continue
-                break                      # 시간 초과 등 — 이 회사는 미확인, 다음 회사에서 열쇠를 다시 고른다
-            if st is None:
-                rec["status"] = "열쇠 승인 안 됨" if keys else "열쇠 없음"
-                continue
-        else:
-            st, items = call_once_more(key, b, get=get, sleep=sleep)
-            counts["calls"] += 1
-            sleep(PAUSE)
+    def apply(e, rec, b, st, items):
+        """한 회사의 조회 결과를 반영(정상이면 True). 실패 상태는 둘째 차례가 끝난 뒤 센다."""
+        attempted.append(rec)
         rec["status"] = st
         if st != "ok":
-            counts["errors"][st] = counts["errors"].get(st, 0) + 1
-            continue
+            return False
         counts["ok"] += 1
         baseline = not rec["checkedAt"]
         rec["checkedAt"] = stamp
@@ -343,6 +309,64 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
         if cur:
             counts["withRows"] += 1
             counts["rows"] += len(cur)
+        return True
+
+    retry_later, attempted = [], []
+    for e in sorted(ents.values(), key=lambda x: (x["related"], x["name"])):
+        old = prevc.get(e["name"]) or {}
+        b = (biz.get(e["corpCode"]) or {}).get("no") if e["corpCode"] else None
+        rec = {**e, "bizno": b, "rows": list(old.get("rows") or []), "gone": [g for g in old.get("gone") or [] if str(g.get("goneAt") or "") >= (now - dt.timedelta(days=GONE_KEEP_DAYS)).isoformat()],
+               "checkedAt": old.get("checkedAt"), "since": old.get("since")}
+        out.append(rec)
+        if not e["corpCode"]:
+            n0 = e["names"][0]
+            reasons = "; ".join(f"{x} {why.get(x) or '미확인'}" for x in LEGAL.get(n0, ()))
+            rec["status"] = f"DART 법인 못 찾음({reasons})" if n0 in LEGAL else "corp_code 없음"
+            continue
+        if not b:
+            rec["status"] = "사업자번호 없음" if dart_key else "DART 열쇠 없음"
+            continue
+        counts["bizno"] += 1
+        if key is None:
+            st, items = None, []
+            for name, k in keys:
+                if name in key_status:
+                    continue
+                st, items = call_once_more(k, b, get=get, sleep=sleep)
+                counts["calls"] += 1
+                sleep(PAUSE)
+                if st == "ok":
+                    key, key_name = k, name
+                    break
+                if REJECTED.match(st):     # 승인 전·거절된 열쇠 — 다음 이름의 열쇠로
+                    key_status[name] = st
+                    st = None
+                    continue
+                break                      # 시간 초과 등 — 이 회사는 미확인, 다음 회사에서 열쇠를 다시 고른다
+            if st is None:
+                rec["status"] = "열쇠 승인 안 됨" if keys else "열쇠 없음"
+                continue
+        else:
+            st, items = call_once_more(key, b, get=get, sleep=sleep)
+            counts["calls"] += 1
+            sleep(PAUSE)
+        if not apply(e, rec, b, st, items) and st in TRANSIENT:
+            retry_later.append((e, rec, b))
+
+    # 12-17: 12-12부터 같은 8곳이 매 실행 ConnectionError(호출 6번에 한 번꼴 — 다시 묻기 3초 뒤도 실패). 조달청 API가 잠깐씩 연결을
+    # 끊는 것으로 보고, 한 번에 몰아 묻지 않게 간격을 늘리고 실패한 곳은 모두 끝난 뒤 SECOND_WAIT초 쉬었다가 한 번 더 묻는다
+    if retry_later and key:
+        sleep(SECOND_WAIT)
+        for e, rec, b in retry_later:
+            st, items = call(key, b, get=get)
+            counts["calls"] += 1
+            counts["secondPass"] = counts.get("secondPass", 0) + 1
+            sleep(SECOND_PAUSE)
+            if apply(e, rec, b, st, items):
+                counts["recovered"] = counts.get("recovered", 0) + 1
+    for rec in {id(r): r for r in attempted}.values():      # API를 부른 곳만 — 마지막 상태로 센다
+        if rec["status"] != "ok":
+            counts["errors"][rec["status"]] = counts["errors"].get(rec["status"], 0) + 1
     checked = [r for r in out if r.get("bizno")]
     if not keys or not checked and not dart_key:
         status = "unset"
@@ -377,8 +401,9 @@ def log_line(doc, first=False):
     """공개 로그 한 줄 — 개수·칸 이름만(회사 이름·사업자번호·제재 내용 없음)."""
     c = doc["counts"]
     errs = ", ".join(f"{k} ×{n}" for k, n in sorted(c["errors"].items(), key=lambda kv: -kv[1]))
+    second = f" · 둘째 차례 {c['secondPass']}곳 중 회복 {c.get('recovered', 0)}" if c.get("secondPass") else ""
     return (f"상태 {doc['status']} · 대상 {c['targets']}곳(사업자번호 {c['bizno']}곳) · 정상 {c['ok']}/{c['bizno']}"
-            f"{' · 실패 ' + errs if errs else ''} · 지금 제재 줄 {c['rows']}줄({c['withRows']}곳) · 새 {c['new']} · 바뀜 {c['changed']} · 사라짐 {c['gone']}"
+            f"{' · 실패 ' + errs if errs else ''}{second} · 지금 제재 줄 {c['rows']}줄({c['withRows']}곳) · 새 {c['new']} · 바뀜 {c['changed']} · 사라짐 {c['gone']}"
             f"(보류 {c['held']}) · 사업자번호 다시 받음 {c['bizCalls']} · 칸 {', '.join(doc['fields']) or '없음'}{' · 첫 실행 기준선' if first else ''}")
 
 
