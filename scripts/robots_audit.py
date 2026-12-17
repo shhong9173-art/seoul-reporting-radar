@@ -8,6 +8,10 @@ robotparser가 못 읽음, 외신 RSS 5곳의 AI 수집기 이름 막음, 구글
 - 새로 막힌 주소가 있으면 실패로 끝난다(GitHub 실행 실패 → radar_health). 로그는 호스트·경로 앞부분·막는 규칙만.
 - robots.txt를 못 읽은 호스트(5xx·406·429·연결 실패)도 호스트·이유·쓰는 파일을 알림으로 적는다(12-17 — 몇 곳인지만 보여
   어느 감시가 '미확인' 호스트를 부르는지 몰랐다). 실패로 치지는 않는다(GitHub 실행기 IP만 막는 곳이 섞여 있다).
+- 12-17 밤 수동 실행에서 국내 공공 누리집 20여 곳이 한꺼번에 연결 시간 초과(앞 실행은 13곳) — 연결이 안 된 호스트는 다 돈 뒤
+  한 번만 다시 묻고, '서버가 답했지만 robots.txt를 안 줌(5xx·429·202 등)'과 '연결 안 됨'을 나눠 적는다. 확인해 둔 주소
+  (data/robots_ack.json — 화면 링크·인증키 공식 API)뿐인 호스트는 못 읽어도 적지 않는다.
+- 서버가 중간 인증서를 안 보내는 곳(EIASS)은 감시와 같은 사슬을 붙여 다시 읽는다(검증은 끄지 않음 — 12-17 탐침에서 SSLError).
 """
 from __future__ import annotations
 
@@ -28,6 +32,15 @@ ACK = ROOT / "data" / "robots_ack.json"
 SKIP_HOSTS = {"github.com", "api.github.com", "raw.githubusercontent.com", "www.w3.org", "schema.org"}
 URL_RX = re.compile(r'"(https://[A-Za-z0-9.\-]+(?::\d+)?/[^"\s{}]*)"')
 UA = {"User-Agent": "seoul-reporting-radar (newsroom research; robots.txt audit)", "Accept": "text/plain, */*;q=0.8"}
+
+
+def _eiass_chain(get):
+    import kr_official_watch
+    return kr_official_watch.eiass_verify(get)
+
+
+# 서버가 중간 인증서를 보내지 않아 SSLError가 나는 호스트 → 감시가 붙이는 것과 같은 인증서 묶음을 만드는 함수(get을 받음)
+CHAIN_FIX = {"www.eiass.go.kr": _eiass_chain}
 
 
 def source_files(root=ROOT):
@@ -62,23 +75,48 @@ def acknowledged(ack, host, path):
     return None
 
 
-def audit(urls, get, ack, sleep=time.sleep, out=print):
-    """→ (새로 막힘 목록, 미확인 호스트 수, 확인해 둔 막힘 수)."""
-    robots, blocked, unknown, known, why_unknown = {}, [], {}, 0, {}
+def audit(urls, get, ack, sleep=time.sleep, out=print, stats=None):
+    """→ (새로 막힘 목록, 미확인 호스트 수, 확인해 둔 주소 수). stats(사전)를 주면 'unreachable'(연결 안 된 호스트 수)을 채운다."""
+    robots, blocked, unknown, known, why_unknown, unreachable, scheme = {}, [], {}, 0, {}, set(), {}
+
+    def fetch(host, scheme, verify=None):
+        try:
+            r = get(f"{scheme}://{host}/robots.txt", headers=UA, timeout=20, **({"verify": verify} if verify else {}))
+            code = r.status_code
+            robots[host] = r.text if code == 200 else (True if 400 <= code < 500 and code not in (406, 429) else None)
+            why_unknown[host] = f"HTTP {code}"
+            unreachable.discard(host)
+        except Exception as e:  # noqa: BLE001
+            if type(e).__name__ == "SSLError" and host in CHAIN_FIX and not verify:
+                try:
+                    bundle = CHAIN_FIX[host](get)
+                except Exception as e2:  # noqa: BLE001
+                    robots[host], why_unknown[host] = None, f"SSLError, 중간 인증서 {type(e2).__name__}"
+                    unreachable.add(host)
+                    return
+                return fetch(host, scheme, verify=bundle)
+            robots[host] = None
+            why_unknown[host] = type(e).__name__ + (" — 중간 인증서를 붙여도" if verify else "")
+            unreachable.add(host)
+        sleep(0.5)
+
+    for (host, _prefix), (url, _fname) in sorted(urls.items()):
+        if host not in robots:
+            scheme[host] = urlsplit(url).scheme
+            fetch(host, scheme[host])
+    if unreachable:  # 연결이 안 된 호스트는 한 번만 다시(실행기 네트워크가 잠깐 막힌 것일 수 있다)
+        sleep(5)
+        for host in sorted(unreachable):
+            fetch(host, scheme[host])
+            if host in unreachable:
+                why_unknown[host] += " — 두 번"
     for (host, prefix), (url, fname) in sorted(urls.items()):
         p = urlsplit(url)
-        if host not in robots:
-            try:
-                r = get(f"{p.scheme}://{p.netloc}/robots.txt", headers=UA, timeout=20)
-                code = r.status_code
-                robots[host] = r.text if code == 200 else (True if 400 <= code < 500 and code not in (406, 429) else None)
-                why_unknown[host] = f"HTTP {code}"
-            except Exception as e:  # noqa: BLE001
-                robots[host] = None
-                why_unknown[host] = type(e).__name__
-            sleep(0.5)
         rule = robots[host]
         if rule is None:
+            if acknowledged(ack, host, p.path or "/"):
+                known += 1
+                continue
             unknown.setdefault(host, set()).add(fname)
             continue
         if rule is True:
@@ -94,7 +132,12 @@ def audit(urls, get, ack, sleep=time.sleep, out=print):
     for host, prefix, fname, why in blocked:
         out(f"::warning title=robots-audit::{host}{prefix[:60]} ({fname}) robots.txt가 막음 — {' / '.join(why)[:300]}")
     for host, files in sorted(unknown.items()):
-        out(f"::notice title=robots-audit-unknown::{host} robots.txt 못 읽음({why_unknown.get(host) or '?'}) — {', '.join(sorted(files))[:200]}")
+        if host in unreachable:
+            out(f"::notice title=robots-audit-unreachable::{host} 연결 안 됨({why_unknown.get(host) or '?'}) — {', '.join(sorted(files))[:200]}")
+        else:
+            out(f"::notice title=robots-audit-unknown::{host} 서버가 답했지만 robots.txt를 안 줌({why_unknown.get(host) or '?'}) — {', '.join(sorted(files))[:200]}")
+    if stats is not None:
+        stats["unreachable"] = sum(1 for h in unknown if h in unreachable)
     return blocked, len(unknown), known
 
 
@@ -102,8 +145,11 @@ def main():
     import requests
     ack = json.loads(ACK.read_text(encoding="utf-8")).get("ack", []) if ACK.exists() else []
     urls = collect_urls(source_files())
-    blocked, unknown, known = audit(urls, requests.get, ack)
-    print(f"::notice title=robots-audit::주소 {len(urls)} · 새로 막힘 {len(blocked)} · 확인해 둔 막힘 {known} · robots.txt 못 읽은 호스트 {unknown}")
+    stats = {}
+    blocked, unknown, known = audit(urls, requests.get, ack, stats=stats)
+    off = stats.get("unreachable", 0)
+    print(f"::notice title=robots-audit::주소 {len(urls)} · 새로 막힘 {len(blocked)} · 확인해 둔 주소 {known} · robots.txt 못 읽은 호스트 {unknown}"
+          f"(서버 응답 {unknown - off} · 연결 안 됨 {off})")
     if blocked:
         sys.exit(f"robots.txt가 막는 주소 {len(blocked)}곳 — 감시를 멈추거나 공식 대체 원천으로 옮기고, 화면 주소뿐이면 data/robots_ack.json에 적는다")
 
