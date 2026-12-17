@@ -221,6 +221,29 @@ class SitemapProbe(unittest.TestCase):
         self.assertFalse(p.robots_ok(rules, "/sitemap_posts.xml"))           # 12-17 르노그룹 미디어 꼴(가상 규칙)
         self.assertTrue(p.robots_ok("User-agent: *\nAllow: /\n", "/sitemap_posts.xml"))
 
+    def test_url_check_reports_status_or_exception_without_query_or_keys(self):
+        lines, got = [], []
+
+        class Boom(Exception):
+            pass
+
+        def get(url, headers=None, timeout=None):
+            got.append(url)
+            if url.endswith("robots.txt"):
+                return R(404)
+            if "down.example" in url:
+                raise Boom("Max retries exceeded with url: /data.zip?token=abc (Caused by SSLError)")
+            return R(200, text="x" * 10, content=b"x" * 10, url=url, headers={"Content-Type": "application/zip", "Server": "AkamaiGHost"})
+        p.url_check(["https://ok.example/feg/data.zip", "https://down.example/data.zip", "https://ok.example/api?serviceKey=SECRET",
+                     "http://plain.example/x"], get=get, out=lines.append, clock=iter(range(1000)).__next__, sleep=lambda s: None)
+        joined = "\n".join(lines)
+        self.assertIn("주소 확인 ok.example/feg/data.zip HTTP 200", joined)
+        self.assertIn("형 application/zip · 서버 AkamaiGHost", joined)
+        self.assertIn("예외 Boom: Max retries exceeded with url: /data.zip?… (Caused by SSLError)", joined)
+        self.assertNotIn("abc", joined)
+        self.assertNotIn("SECRET", joined + " ".join(got))                     # 키 같은 질의가 있는 주소는 부르지도 않는다
+        self.assertEqual(joined.count("건너뜀"), 2)
+
     def test_gzip_sitemap_is_read(self):
         import gzip as gz
         r = R(200, text="", content=gz.compress(SM_URLS))
