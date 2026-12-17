@@ -2915,7 +2915,9 @@ export async function stacksSection(ctx, q, days, limit) {
   out.push(`- 지금 멈춤으로 판단한 배출구가 있는 사업장 ${down.length}곳(관측 6번 전 사업장은 판단 안 함)`
     + (staleNow && down.length ? ` — ⚠ 이번 조회 실패·측정 줄 없음: 아래는 마지막으로 측정이 보인 실행(${lastGood && Number.isFinite(Date.parse(lastGood)) ? new Date(Date.parse(lastGood) + 9 * 3600000).toISOString().slice(5, 16).replace('T', ' ') : '시각 미상'}) 기준이라 지금 상태는 미확인` : ''));
   for (const s of down.slice(0, limit)) {
-    out.push(`  ${s.company} · ${s.name}(${s.area ?? '지역 미상'}) · 평소 움직이던 배출구 ${s.meaningful ?? '?'}개 중 멈춤 ${s.stopped.length}개: ${s.stopped.slice(0, 8).map((c) => `${c}번(측정 ${s.stacks?.[c]?.lastDt ?? '?'}${s.stacks?.[c]?.stoppedSince ? `, 멈춤 ${s.stacks[c].stoppedSince}부터${s.stacks[c].longStopFor ? '·사흘 넘음' : ''}` : ''}${s.stacks?.[c]?.status ? `, 상태 '${s.stacks[c].status[0]}'` : ''}${s.stacks?.[c]?.stopLog?.length ? `, 앞선 멈춤 ${s.stacks[c].stopLog.length}번(마지막 ${String(s.stacks[c].stopLog.at(-1)[0]).slice(5, 16)}~${String(s.stacks[c].stopLog.at(-1)[1]).slice(5, 16)})` : ''})`).join(', ')}${s.note ? ` · ⓘ ${s.note}` : ''}`);
+    out.push(`  ${s.company} · ${s.name}(${s.area ?? '지역 미상'}) · 평소 움직이던 배출구 ${s.meaningful ?? '?'}개 중 멈춤 ${s.stopped.length}개: ${s.stopped.slice(0, 8).map((c) => `${c}번(측정 ${s.stacks?.[c]?.lastDt ?? '?'}${s.stacks?.[c]?.stoppedSince ? `, 멈춤 ${s.stacks[c].stoppedSince}부터${s.stacks[c].longStopFor ? '·사흘 넘음' : ''}` : ''}${s.stacks?.[c]?.status ? `, 상태 '${s.stacks[c].status[0]}'` : ''}${s.stacks?.[c]?.stopLog?.length ? `, 앞선 멈춤 ${s.stacks[c].stopLog.length}번(마지막 ${String(s.stacks[c].stopLog.at(-1)[0]).slice(5, 16)}~${String(s.stacks[c].stopLog.at(-1)[1]).slice(5, 16)})` : ''})`).join(', ')}${s.note ? ` · ⓘ ${s.note}` : ''}`
+      // 12-13: 사업장이 통째로 목록에서 빠진 실행에도 멈춤 줄은 마지막 측정 그대로 남는다(LG화학 청주공장 측정 13:30, 다른 곳 22:30) — '지금'이 아님을 적는다
+      + `${(s.missingRuns ?? 0) > 0 ? ` · ⚠ 사업장이 지금 목록에서 빠져 있음(연속 ${s.missingRuns}번) — 위 측정은 마지막으로 보인 실행 기준, 지금 상태는 미확인` : ''}`);
   }
   if (down.length > limit) out.push(`  … 남은 ${down.length - limit}곳(company 낱말로 좁히기)`);
   const young = sites.filter((s) => obsOf(s) < 6).length;

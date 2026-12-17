@@ -3149,6 +3149,20 @@ test('굴뚝 겹친 신호 공장 이름 맞춤: 같은 시군의 다른 공장 
   assert.equal(stackAlert(x, g('롯데케미칼(울산광역시 남구) 국민연금 가입자 -40명', '사업장 인력(국민연금)'), doc, Date.now()), null);   // 11-08: 시군까지만 맞으면 아님
 });
 
+test('굴뚝 화면: 사업장이 통째로 목록에서 빠져 있으면 지금 멈춤 줄에 마지막 측정 기준이라고 적는다(12-13 LG화학 청주공장)', async () => {
+  const opts = PRIVATE();
+  const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
+  const gone = { id: 'LG화학:㈜엘지화학 청주공장', company: 'LG화학', name: '㈜엘지화학 청주공장', area: '충청북도', meaningful: 1, stopped: ['5'], missingRuns: 3, workMissing: 0, lastSeen: at(9),
+    stacks: { 5: { lastDt: '2026-12-12 13:30', stoppedSince: '2026-12-10 23:00' } } };
+  const here = { id: '세아:㈜세아제강 창원공장', company: '세아', name: '㈜세아제강 창원공장', area: '경상남도', meaningful: 2, stopped: ['2'], lastSeen: at(1),
+    stacks: { 2: { lastDt: '2026-12-12 22:30', stoppedSince: '2026-12-12 17:00' }, 1: { lastDt: '2026-12-12 22:30' } } };
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ schema: 'kr_stacks/v1', generatedAt: at(1), status: 'complete',
+    baselineSince: '2026-10-01T00:00:00+09:00', checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 1 }], sites: [gone, here], events: [] }) }), opts.env, {});
+  const st = (await call('kr_official', { section: 'stacks' }, opts)).text;
+  assert.match(st, /  LG화학 · ㈜엘지화학 청주공장\(충청북도\) · 평소 움직이던 배출구 1개 중 멈춤 1개: 5번\(측정 2026-12-12 13:30[^\n]* · ⚠ 사업장이 지금 목록에서 빠져 있음\(연속 3번\) — 위 측정은 마지막으로 보인 실행 기준, 지금 상태는 미확인\n/);
+  assert.doesNotMatch(st.split('\n').find((l) => l.includes('세아제강 창원공장') && l.includes('멈춤 1개')) ?? '', /목록에서 빠져 있음/);   // 측정되는 사업장은 그대로
+});
+
 test('겹친 신호 공장별 묶음: 같은 시군의 다른 공장 이름은 따로, 회사 이름이 붙은 공장 이름은 같은 공장, 일반 낱말 공장은 무시', () => {
   assert.deepEqual(plantTokens('기아 화성 증설공장 착공'), []);
   assert.deepEqual(plantTokens('「금호타이어함평공장정련동외철근콘크리트공사」'), ['금호타이어함평공장']);
