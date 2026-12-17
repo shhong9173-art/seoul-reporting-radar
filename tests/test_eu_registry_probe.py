@@ -290,6 +290,14 @@ class SitemapProbe(unittest.TestCase):
         self.assertFalse(rb.allowed("https://pub.example/feed/"))
         self.assertTrue(any("막는 규칙 — claudebot·anthropic-ai ← [User-agent: ClaudeBot, anthropic-ai] Disallow: /" in x for x in lines))
 
+    def test_old_parser_and_rfc9309_must_both_allow_12_17(self):
+        # 3.12 robotparser는 'Allow: /' 다음 'Disallow: /search'면 /search를 허용 — RFC 9309(가장 긴 규칙)는 막는다
+        lines = []
+        rb = p.Robots(lambda url, headers=None, timeout=None: R(200, text="User-agent: *\nAllow: /\nDisallow: /search\n"), lines.append)
+        self.assertFalse(rb.allowed("https://ex.example/search?q=1"))
+        self.assertTrue(any("RFC 9309 막는 규칙" in x and "Disallow: /search" in x for x in lines))
+        self.assertTrue(rb.allowed("https://ex.example/news"))
+
     def test_robots_is_asked_as_text_and_406_is_not_allow_12_17(self):
         # 12-17: ORSR이 탐침 머리(Accept에 text/plain 없음)에 robots.txt를 406으로 줘서 '없음 = 허용'으로 보고 막힌 발췌를 읽었다
         seen, lines = [], []

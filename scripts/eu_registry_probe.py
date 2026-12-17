@@ -31,6 +31,8 @@ import urllib.robotparser
 import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
 
+import robots_rfc
+
 UA_NAME = "seoul-reporting-radar"
 UA = {"User-Agent": f"{UA_NAME} (newsroom research; official company register / newsroom feed reachability probe)",
       "Accept": "application/json, application/rss+xml, application/xml, text/html;q=0.8"}
@@ -206,11 +208,23 @@ class Robots:
                 self.out(f"::notice title=eu-registry-probe::{u.netloc} robots {type(e).__name__}")
         rule = self.hosts[host]
         target = (u.path or "/") + (f"?{u.query}" if u.query else "")
-        ok = rule if rule in (True, None) else robots_ok(rule, target)
-        self.out(f"::notice title=eu-registry-probe::{u.netloc}{shown_path(u.path, 40)} 허용 {ok}")
+        # 12-17: 파이썬 3.12 robotparser(처음 맞는 규칙·'*' 글자 그대로)와 RFC 9309(가장 긴 규칙·패턴)가 모두 허용해야 허용
+        old = rule if rule in (True, None) else robots_ok(rule, target)
+        rfc = rule if rule in (True, None) else robots_rfc.allowed_both(rule, AGENTS, target)
+        ok = old if old is not True else rfc
+        self.out(f"::notice title=eu-registry-probe::{u.netloc}{shown_path(u.path, 40)} 허용 {ok}"
+                 + (f"(판단 갈림 — 옛 파서 {old} · RFC 9309 {rfc})" if old != rfc else ""))
         if ok is False and isinstance(rule, str):
             why = " / ".join(f"{'·'.join(names)} ← [User-agent: {', '.join(groups) or '?'}] {r}" for names, groups, r in robots_why(rule, target))
             self.out(f"::notice title=eu-registry-probe::{u.netloc}{shown_path(u.path, 40)} 막는 규칙 — {why[:900]}")
+            seen = {}
+            for a in (*AGENTS, "*"):
+                allow, r = robots_rfc.decide(rule, a, target)
+                if not allow:
+                    seen.setdefault(r, []).append(a)
+            if seen:
+                self.out(f"::notice title=eu-registry-probe::{u.netloc}{shown_path(u.path, 40)} RFC 9309 막는 규칙 — "
+                         + " / ".join(f"{'·'.join(v)} ← {k}" for k, v in seen.items())[:900])
         return ok is True
 
 
