@@ -1055,7 +1055,10 @@ def sitemap_urls(raw, prefix):
 # 관련 글 머리의 'appointed'로 인사 보도자료가 됐다 — 본문 뒤 관련 글 묶음 머리부터는 보지 않는다. 바뀌면 FEED_RULE을 올린다
 # 3(12-17): 본문은 <body> 안에서만(<head>의 <title>·메타 글이 본문 앞에 붙어 제목이 두 번 보였다), 자사 법인 뉴스룸(korea=false)의 대목은
 #           제목 뒤 본문 첫머리 — 현대차 유럽 뉴스룸 첫 항목(12-17)의 대목이 '제목 . 제목 Skip to main content 17.'뿐이었다. 다시 읽으면 대목도 새로 쓴다
-FEED_RULE = 3
+# 4(12-17): 대목 첫머리의 공유 단추 글('E-Mail Facebook Twitter LinkedIn' — 현대차 유럽 뉴스룸 운영 첫 항목)은 뗀다
+FEED_RULE = 4
+SHARE_HEAD = re.compile(r"^(?:(?:e-?mail|facebook|twitter|x|linkedin|whatsapp|xing|instagram|youtube|share|teilen|partager|print|drucken|"
+                        r"copy link|link kopieren|download|pdf)\s*[|·•/]?\s+)+", re.I)
 RELATED_HEAD = re.compile(r"(?i)\b(?:explore more|related (?:articles|news|stories|press releases|content|posts)|"
                           r"you (?:may|might) also (?:like|be interested)|"
                           r"weitere (?:artikel|meldungen|pressemitteilungen|beiträge|news)|ähnliche (?:artikel|meldungen)|das könnte sie auch interessieren|"
@@ -1095,7 +1098,8 @@ def korea_personnel(title, text, need_korea=True):
         if not need_korea:
             # 12-17: 자사 법인 뉴스룸은 인사 낱말이 보통 제목에 있다 — 대목은 제목 뒤 본문 첫머리(제목을 두 번 싣지 않게)
             after = lead[len(title):] if len(title) >= 12 and lead.startswith(title[:60]) else lead
-            return m.group(0), re.sub(r"\s+", " ", after).strip() or re.sub(r"\s+", " ", win).strip()
+            after = SHARE_HEAD.sub("", re.sub(r"\s+", " ", after).strip())
+            return m.group(0), after or re.sub(r"\s+", " ", win).strip()
         if KOREA_WORD.search(win):
             return m.group(0), re.sub(r"\s+", " ", win).strip()
     return None
