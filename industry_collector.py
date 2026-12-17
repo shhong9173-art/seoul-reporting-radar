@@ -55,7 +55,15 @@ def clean(s):
     s=re.sub(r'<script.*?</script>|<style.*?</style>|<[^>]+>',' ',s,flags=re.I|re.S)
     return re.sub(r'\s+',' ',s).strip()
 
-def company_list(text):return [c for c in COMPANIES if c in text]
+def _company_in(name,text):
+    # 'GS' must not match inside a longer Latin word such as 'KCGS'; a following
+    # Korean character ('GS칼텍스', 'GS건설') still counts.
+    if not re.search(r'[A-Za-z]',name[:1]+name[-1:]):return name in text
+    pre=r'(?<![A-Za-z])' if re.match(r'[A-Za-z]',name[0]) else ''
+    post=r'(?![A-Za-z])' if re.match(r'[A-Za-z]',name[-1]) else ''
+    return re.search(pre+re.escape(name)+post,text) is not None
+
+def company_list(text):return [c for c in COMPANIES if _company_in(c,text)]
 
 def classify(title,desc):
     blob=(title+' '+desc).lower()
