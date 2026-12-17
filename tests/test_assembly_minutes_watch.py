@@ -421,6 +421,15 @@ class AssemblyMinutesTest(unittest.TestCase):
         self.assertFalse(doc["repBase"])          # 목록을 못 읽었으면 기준선을 아직 잡지 않는다(다음 실행이 기준선)
         self.assertEqual(doc["status"], "partial")
 
+    def test_event_label_does_not_repeat_committee_word(self):
+        # 12-13: '재정경제기획위원회 조세소위원회 위원회 회의록'처럼 '위원회'가 두 번 나왔다
+        self.assertEqual(w.meeting_label("재정경제기획위원회 조세소위원회", "위원회 회의록"), "재정경제기획위원회 조세소위원회 회의록")
+        self.assertEqual(w.meeting_label("산업통상자원중소벤처기업위원회", "국정감사 회의록"), "산업통상자원중소벤처기업위원회 국정감사 회의록")
+        self.assertEqual(w.meeting_label("예산결산특별위원회 소위", "위원회 회의록"), "예산결산특별위원회 소위 위원회 회의록")
+        doc = w.run(NOW, None, key="k", get=fake_get([]), sleep=lambda s: None, extract=extract)
+        ev = {e["id"]: e for e in doc["events"]}
+        self.assertTrue(ev["nam:57701:현대제철"]["text"].startswith("산업통상자원중소벤처기업위원회 회의록(2026-11-09) · 현대제철 대목"))
+
     def test_api_down_is_failed_not_zero(self):
         doc = w.run(NOW, None, key="k", get=lambda *a, **k: (_ for _ in ()).throw(TimeoutError()), sleep=lambda s: None, extract=extract)
         self.assertEqual(doc["status"], "failed")

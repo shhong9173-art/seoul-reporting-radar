@@ -103,6 +103,14 @@ def tidy(s):
     return re.sub(r"\s+", " ", str(s or "")).strip()
 
 
+def meeting_label(committee, kind):
+    """'조세소위원회'+'위원회 회의록' → '조세소위원회 회의록'(위원회를 되풀이하지 않음). 국정감사 회의록은 그대로."""
+    c, k = tidy(committee), tidy(kind)
+    if c.endswith("위원회") and k.startswith("위원회 "):
+        k = k[len("위원회 "):]
+    return f"{c} {k}".strip()
+
+
 def watched(name):
     return any(str(name or "").startswith(w) for w in WATCH)
 
@@ -407,7 +415,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, extract=pdf
             if tier == "A":
                 d = m["date"]
                 events.append({"id": rid, "tier": "A", "kind": "국회 회의록", "company": comp, "committee": m["committee"], "detectedAt": stamp, "url": m["url"],
-                               "text": (f"{m['committee']} {m['kind']}({d[:4]}-{d[4:6]}-{d[6:]}) · {comp} 대목 「{snips[0][:260]}」"
+                               "text": (f"{meeting_label(m['committee'], m['kind'])}({d[:4]}-{d[4:6]}-{d[6:]}) · {comp} 대목 「{snips[0][:260]}」"
                                         + (f" · 안건 {rec['agenda'][:80]}" if rec["agenda"] else "")
                                         + " · 열린국회정보 회의록 PDF · 의원 질의는 주장 — 정부 답변·회사 확인")})
     pending = left
