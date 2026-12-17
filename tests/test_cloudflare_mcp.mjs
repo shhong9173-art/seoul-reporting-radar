@@ -6095,6 +6095,24 @@ test('reporter board /r/<token> and homepage fragment /b/open: no scripts, no re
   assert.deepEqual(factParts('금호타이어 · [기재정정]유형자산취득결정 — 정정 중 큰 변경(취득예정일자 -36개월)').title, '금호타이어 · [기재정정]유형자산취득결정');
 }));
 
+test('USTR 관보 고시가 8건을 넘으면 남은 수를 적는다(12-13: 22건 중 8건만 보이던 것)', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const notices = Array.from({ length: 11 }, (_, i) => ({ date: '2026-12-03', title: `Notice ${i + 1} Section 301`, docket: `Docket No. USTR-2026-07${String(i).padStart(2, '0')}`,
+    url: `https://www.federalregister.gov/d/2026-2455${i}`, korea: false, sectors: [] }));
+  const doc = { schema: 'ustr_comments/v1', generatedAt: now, startedAt: now, status: 'ok', lookbackDays: 45, checks: [{ source: 'USTR 의견서 목록 1쪽', status: 'ok', returned: 10 }],
+    summary: { listed: 10, readNow: 10, waiting: 0, known: 10, scan: 0, nopdf: 0, failed: 0, korea: 0, items: 0, fresh: 0 }, notices, items: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/ustr-comments', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const u = (await call('us_comments', {}, opts)).text;
+  assert.match(u, /\[USTR 관보 고시 · 최근 45일\] 11건/);
+  assert.match(u, /Notice 8 Section 301/);
+  assert.doesNotMatch(u, /Notice 9 Section 301/);
+  assert.match(u, /… 남은 고시 3건\(company에 도켓 번호·제목 낱말로 좁히기\)/);
+  const q = (await call('us_comments', { company: 'Section 301' }, opts)).text;   // 낱말로 좁히면 20건까지
+  assert.match(q, /Notice 11 Section 301/);
+  assert.doesNotMatch(q, /남은 고시/);
+});
+
 test('homepage login: ID/password secrets give a 30-day signed session for /b/me; /b/open closes once login is set; lockout after repeated failures', () => withOfflineFetch(async () => {
   const H = 'https://shhong9173-art.github.io';
   const base = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding() };

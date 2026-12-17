@@ -181,6 +181,8 @@ async function ustrSection(ctx, q, onlyNew, limit) {
     for (const n of shown) {
       out.push(`- ${n.date} · ${noticeTitle(n.title, shown.map((o) => o.title))}${n.docket ? ` · ${n.docket}` : ''}${n.closes ? ` · 의견 마감 ${n.closes}` : ''}${n.korea ? ' · 한국 언급' : ''}${(n.sectors ?? []).length ? ` · ${n.sectors.join('·')}` : ''}\n   ${n.url ?? ''}`);
     }
+    // 12-13: 22건 중 8건만 보이고 나머지가 있다는 말이 없었다
+    if (notices.length > (q ? 20 : 8)) out.push(`… 남은 고시 ${notices.length - (q ? 20 : 8)}건(company에 도켓 번호·제목 낱말로 좁히기)`);
   }
   out.push('   검증 상태: 공개 의견서 첨부 본문(자동 발췌). 낸 쪽의 주장이고 수치는 그쪽 계산이다 — 원문 PDF의 쪽·문단, 한국 통계(customs_trade), 정부·회사 입장을 확인. news_check로 보도 대조');
   return out;
