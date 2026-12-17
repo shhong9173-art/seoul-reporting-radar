@@ -33,7 +33,7 @@ class Audit(unittest.TestCase):
                  "https://e.example/robots.txt": R(404)}
         lines = []
         ack = [{"host": "d.example", "path": "/api", "why": "공식 API"}]
-        blocked, unknown, known = a.audit(urls, lambda u, headers=None, timeout=None: texts[u], ack, sleep=lambda s: None, out=lines.append)
+        blocked, unknown, known = a.audit(urls, lambda u, headers=None, timeout=None, **k: texts[u], ack, sleep=lambda s: None, out=lines.append)
         self.assertEqual(sorted(b[0] for b in blocked), ["a.example", "b.example"])
         self.assertEqual((unknown, known), (1, 1))
         self.assertTrue(any("a.example/feed (x.py) robots.txt가 막음 — claudebot ← Disallow: /" in x for x in lines))
@@ -47,7 +47,7 @@ class Audit(unittest.TestCase):
             pass
         seen = []
 
-        def get(u, headers=None, timeout=None, verify=None):
+        def get(u, headers=None, timeout=None, verify=None, **k):
             seen.append((u, verify))
             if verify is None:
                 raise SSLError()
@@ -69,7 +69,7 @@ class Audit(unittest.TestCase):
         class Timeout(Exception):
             pass
 
-        def get(u, headers=None, timeout=None):
+        def get(u, headers=None, timeout=None, **k):
             calls.append(u)
             if u.startswith("https://f.example") and calls.count(u) == 1:
                 raise Timeout()                              # 첫 번째만 시간 초과 → 다시 물으면 읽힘
@@ -84,6 +84,27 @@ class Audit(unittest.TestCase):
         self.assertEqual((blocked, unknown, known, stats["unreachable"]), ([], 1, 1, 1))   # h.example은 확인해 둔 화면 링크뿐
         self.assertIn("::notice title=robots-audit-unreachable::g.example 연결 안 됨(Timeout — 두 번) — g.py", lines)
         self.assertFalse(any("h.example" in x or "f.example" in x for x in lines))
+
+    def test_body_is_read_with_a_deadline_and_cap_12_18(self):
+        class Slow:
+            status_code, encoding = 200, "utf-8"
+
+            def __init__(self):
+                self.closed = False
+
+            def iter_content(self, n):
+                yield b"User-agent: *\n"
+                yield b"Disallow: /x\n"
+                while True:
+                    yield b"#" * 8192            # 끝없이 흘리는 응답
+
+            def close(self):
+                self.closed = True
+        r = Slow()
+        t = a.body_text(r, deadline_s=5, cap=64 * 1024)
+        self.assertTrue(t.startswith("User-agent: *\nDisallow: /x"))
+        self.assertLessEqual(len(t), 64 * 1024 + 8192)
+        self.assertTrue(r.closed)
 
     def test_config_files_are_read_too_12_18(self):
         with tempfile.TemporaryDirectory() as d:

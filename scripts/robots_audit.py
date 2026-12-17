@@ -22,7 +22,9 @@ import glob
 import json
 import re
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -84,39 +86,73 @@ def acknowledged(ack, host, path):
     return None
 
 
-def audit(urls, get, ack, sleep=time.sleep, out=print, stats=None):
+# 12-18: 설정 파일 주소까지 239곳을 한 줄로 차례로 묻다 15분 실행 한도에 걸렸다(응답을 아주 느리게 흘리는 곳은 읽기 시간 초과가
+# 조각마다라 오래 붙잡힌다). 호스트마다 한 번씩(호스트 하나에 동시 요청은 없음) 6곳 나란히 묻고, 본문은 25초·512KB까지만 읽는다.
+WORKERS = 6
+BODY_DEADLINE_S = 25
+BODY_MAX = 512 * 1024
+
+
+def body_text(r, deadline_s=BODY_DEADLINE_S, cap=BODY_MAX):
+    """robots.txt 본문 — 받는 데 deadline_s초·cap바이트까지만(시험용 가짜 응답은 .text 그대로)."""
+    if not hasattr(r, "iter_content"):
+        return getattr(r, "text", "") or ""
+    start, buf = time.monotonic(), b""
+    try:
+        for chunk in r.iter_content(8192):
+            buf += chunk or b""
+            if len(buf) >= cap or time.monotonic() - start > deadline_s:
+                break
+    finally:
+        try:
+            r.close()
+        except Exception:  # noqa: BLE001
+            pass
+    return buf.decode(getattr(r, "encoding", None) or "utf-8", errors="replace")
+
+
+def audit(urls, get, ack, sleep=time.sleep, out=print, stats=None, workers=WORKERS):
     """→ (새로 막힘 목록, 미확인 호스트 수, 확인해 둔 주소 수). stats(사전)를 주면 'unreachable'(연결 안 된 호스트 수)을 채운다."""
     robots, blocked, unknown, known, why_unknown, unreachable, scheme = {}, [], {}, 0, {}, set(), {}
+    lock = threading.Lock()
 
     def fetch(host, scheme, verify=None):
         try:
-            r = get(f"{scheme}://{host}/robots.txt", headers=UA, timeout=20, **({"verify": verify} if verify else {}))
+            r = get(f"{scheme}://{host}/robots.txt", headers=UA, timeout=15, stream=True, **({"verify": verify} if verify else {}))
             code = r.status_code
-            robots[host] = r.text if code == 200 else (True if 400 <= code < 500 and code not in (406, 429) else None)
-            why_unknown[host] = f"HTTP {code}"
-            unreachable.discard(host)
+            text = body_text(r) if code == 200 else None
+            if code != 200 and hasattr(r, "close"):
+                r.close()
+            with lock:
+                robots[host] = text if code == 200 else (True if 400 <= code < 500 and code not in (406, 429) else None)
+                why_unknown[host] = f"HTTP {code}"
+                unreachable.discard(host)
         except Exception as e:  # noqa: BLE001
             if type(e).__name__ == "SSLError" and host in CHAIN_FIX and not verify:
                 try:
                     bundle = CHAIN_FIX[host](get)
                 except Exception as e2:  # noqa: BLE001
-                    robots[host], why_unknown[host] = None, f"SSLError, 중간 인증서 {type(e2).__name__}"
-                    unreachable.add(host)
+                    with lock:
+                        robots[host], why_unknown[host] = None, f"SSLError, 중간 인증서 {type(e2).__name__}"
+                        unreachable.add(host)
                     return
                 return fetch(host, scheme, verify=bundle)
-            robots[host] = None
-            why_unknown[host] = type(e).__name__ + (" — 중간 인증서를 붙여도" if verify else "")
-            unreachable.add(host)
+            with lock:
+                robots[host] = None
+                why_unknown[host] = type(e).__name__ + (" — 중간 인증서를 붙여도" if verify else "")
+                unreachable.add(host)
         sleep(0.5)
 
     for (host, _prefix), (url, _fname) in sorted(urls.items()):
-        if host not in robots:
-            scheme[host] = urlsplit(url).scheme
-            fetch(host, scheme[host])
+        scheme.setdefault(host, urlsplit(url).scheme)
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        list(pool.map(lambda h: fetch(h, scheme[h]), sorted(scheme)))
     if unreachable:  # 연결이 안 된 호스트는 한 번만 다시(실행기 네트워크가 잠깐 막힌 것일 수 있다)
         sleep(5)
-        for host in sorted(unreachable):
-            fetch(host, scheme[host])
+        again = sorted(unreachable)
+        with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+            list(pool.map(lambda h: fetch(h, scheme[h]), again))
+        for host in again:
             if host in unreachable:
                 why_unknown[host] += " — 두 번"
     for (host, prefix), (url, fname) in sorted(urls.items()):
