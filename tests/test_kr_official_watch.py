@@ -389,6 +389,16 @@ class GazetteSubject(unittest.TestCase):
         self.assertEqual(w.teams_of(w.subject_of("기후에너지환경부공고제2026-77호(「국가기간 전력망 확충 특별법 시행령」 제정령안 입법예고)")), ["전력·에너지"])
         self.assertEqual(w.subject_of("제목에 공고번호가 없는 경우"), "제목에 공고번호가 없는 경우")
 
+    def test_org_chart_rules_are_not_beat_rules_12_12(self):
+        # 12-12 kr_official 관보: 기관 직제 규정이 기관 이름 속 '관세'·'에너지'로 공통·전력·에너지 입법예고에 올라왔다
+        for title, org in [("관세청공고제2026-172호(「관세청과 그 소속기관 직제 시행규칙」 일부개정령안 입법예고)", "관세청"),
+                           ("기후에너지환경부공고제2026-1088호(기후에너지환경부와 그 소속기관 직제 시행규칙 일부개정령안 입법예고)", "기후에너지환경부"),
+                           ("행정안전부공고제2026-1565호(관세청과 그 소속기관 직제 일부개정령안 입법예고)", "행정안전부")]:
+            self.assertEqual(w.gazette_teams(title, "무역·관세 행정 수요 증가에 따라 에너지 정책 기구 보강", org), ([], []), title)
+        # 직제가 아닌 출입 업종 규칙은 그대로
+        self.assertEqual(w.gazette_teams("기후에너지환경부공고제2026-1067호(｢전기사업법 시행규칙｣ 일부개정령안 입법예고)", "", "기후에너지환경부")[0], ["전력·에너지"])
+        self.assertEqual(w.gazette_teams("재정경제부공고제2026-283호(「관세법 제68조에 따른 특별긴급관세 부과에 관한 규칙」 일부개정령안 입법예고)", "", "재정경제부")[0], ["공통"])
+
     def test_previously_kept_false_matches_are_dropped(self):
         first = run()
         first["gazette"].append({"id": "gz:old-fp", "date": NOW.date().isoformat(), "org": "산업통상부", "teams": ["공통"], "summary": "",

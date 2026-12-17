@@ -437,6 +437,18 @@ def teams_of(text):
     return [t for t, rx in TEAMS.items() if re.search(rx, text or "")]
 
 
+# 12-12: 기관 직제(조직·정원) 규정은 기관 이름 속 낱말로 걸렸다 — 「관세청과 그 소속기관 직제 시행규칙」(관세 → 공통),
+# 「기후에너지환경부와 그 소속기관 직제 시행규칙」(에너지 → 전력·에너지). 출입 업종 규칙이 아니라 정부 조직 개편이라 뺀다(제목·개정이유 모두)
+ORG_CHART = re.compile(r"직제")
+
+
+def gazette_teams(title, reason, org):
+    subject = subject_of(title)
+    if ORG_CHART.search(subject):
+        return [], []
+    return teams_of(subject), (teams_of(reason) if BEAT_MINISTRIES.search(org or "") else [])
+
+
 def gazette(key, now, previous, *, get=None, sleep=time.sleep):
     prev = {x["id"]: x for x in (previous or {}).get("gazette", []) if isinstance(x, dict) and x.get("id")}
     had_state = bool(prev) or bool(previous)
@@ -468,8 +480,7 @@ def gazette(key, now, previous, *, get=None, sleep=time.sleep):
         title = str(x.get("cntntSj") or "")
         org = str(x.get("pblcnInstNm") or "")
         reason = re.sub(r"\s+", " ", str(x.get("rvsnRsnMainCn") or "")).strip()
-        in_title = teams_of(subject_of(title))
-        in_reason = teams_of(reason) if BEAT_MINISTRIES.search(org) else []
+        in_title, in_reason = gazette_teams(title, reason, org)
         teams = sorted(set(in_title) | set(in_reason))
         if not teams:
             continue
@@ -486,8 +497,7 @@ def gazette(key, now, previous, *, get=None, sleep=time.sleep):
         if gid in kept or str(old.get("date") or "") < keep_from:
             continue
         # re-check kept notices with the current rules (earlier runs matched issuer names such as 산업통상부)
-        teams = sorted(set(teams_of(subject_of(old.get("title")))) |
-                       set(teams_of(old.get("summary")) if BEAT_MINISTRIES.search(old.get("org") or "") else []))
+        teams = sorted(set().union(*gazette_teams(old.get("title"), old.get("summary"), old.get("org"))))
         if teams:
             kept[gid] = dict(old, teams=teams, isNew=False)
     check = {"source": "관보 입법예고", "status": "failed" if err else "ok", "returned": len(rows), "kept": len(kept),
