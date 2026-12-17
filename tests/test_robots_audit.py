@@ -117,6 +117,14 @@ class Audit(unittest.TestCase):
         self.assertEqual(sorted(urls), [("a.example", "/x"), ("b.example", "/list")])   # 출처 링크만 든 설정은 안 봄
         self.assertEqual(urls[("b.example", "/list")][1], "trade_remedy_pages.json")
 
+    def test_local_notice_sites_are_built_into_urls_12_18(self):
+        got = a.dynamic_urls()
+        self.assertGreaterEqual(len(got), 30)
+        self.assertTrue(all(u.endswith("/emwp/gov/mogaha/ntis/web/ofr/action/OfrAction.do") or "selectEminwonNoticeList" in u for u, _ in got))
+        urls = a.collect_urls([], got + [("http://eminwon.example.kr/emwp/gov/x.do", "y.py")])
+        self.assertIn(("eminwon.example.kr", "/emwp/gov"), urls)      # http 주소도 받는다
+        self.assertEqual(urls[("eminwon.example.kr", "/emwp/gov")][0], "http://eminwon.example.kr/emwp/gov/x.do")
+
     def test_ack_file_parses_and_has_reasons(self):
         ack = json.loads(a.ACK.read_text(encoding="utf-8"))["ack"]
         self.assertTrue(ack and all(x.get("host") and x.get("why") for x in ack))

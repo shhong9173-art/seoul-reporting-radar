@@ -53,29 +53,46 @@ CONFIG_FILES = ("trade_remedy_pages.json", "official_page_watch.json", "leadersh
                 "overseas_partners.json", "primary_site_listing_watches.json", "primary_research_targets.json")
 
 
+def dynamic_urls():
+    """코드가 호스트와 경로를 따로 들고 이어 붙이는 감시(글자 상수로는 안 잡힘) — (주소, 파일 이름) 목록.
+    12-18: 시·군 고시·공고(새올, 40곳)는 'https://eminwon.○○.go.kr' + 목록 경로를 이어 POST한다 — 점검 밖이었다."""
+    out = []
+    try:
+        import kr_local_notice_watch as k
+        for _city, base, _beat in k.CITIES:
+            out.append((k.list_url(base), "kr_local_notice_watch.py"))
+    except Exception:  # noqa: BLE001 — 감시 모듈을 못 읽으면 그 부분만 빠진다(나머지 점검은 그대로)
+        pass
+    return out
+
+
 def source_files(root=ROOT):
     files = sorted(glob.glob(str(root / "scripts" / "*.py"))) + sorted(glob.glob(str(root / "*.py")))
     files = [f for f in files if not f.endswith(("_probe.py", "robots_audit.py")) and "/tests/" not in f]
     return files + [str(root / "data" / n) for n in CONFIG_FILES if (root / "data" / n).exists()]
 
 
-def collect_urls(files):
-    """(호스트, 경로 앞부분) → (주소, 파일 이름). 같은 호스트·같은 경로 앞부분은 하나만."""
+def collect_urls(files, extra=()):
+    """(호스트, 경로 앞부분) → (주소, 파일 이름). 같은 호스트·같은 경로 앞부분은 하나만. extra는 (주소, 파일 이름) — http 주소도 받는다."""
     out = {}
+
+    def add(u, name):
+        p = urlsplit(u)
+        host = p.netloc.lower()
+        if not host or host in SKIP_HOSTS or host.endswith("workers.dev"):
+            return
+        path = p.path or "/"
+        key = (host, path.rsplit("/", 1)[0] if path.count("/") >= 2 else path)
+        out.setdefault(key, (u, name))
     for f in files:
         try:
             text = Path(f).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
         for m in URL_RX.finditer(text):
-            u = m.group(1)
-            p = urlsplit(u)
-            host = p.netloc.lower()
-            if host in SKIP_HOSTS or host.endswith("workers.dev"):
-                continue
-            path = p.path or "/"
-            key = (host, path.rsplit("/", 1)[0] if path.count("/") >= 2 else path)
-            out.setdefault(key, (u, Path(f).name))
+            add(m.group(1), Path(f).name)
+    for u, name in extra:
+        add(u, name)
     return out
 
 
@@ -189,7 +206,7 @@ def audit(urls, get, ack, sleep=time.sleep, out=print, stats=None, workers=WORKE
 def main():
     import requests
     ack = json.loads(ACK.read_text(encoding="utf-8")).get("ack", []) if ACK.exists() else []
-    urls = collect_urls(source_files())
+    urls = collect_urls(source_files(), dynamic_urls())
     stats = {}
     blocked, unknown, known = audit(urls, requests.get, ack, stats=stats)
     off = stats.get("unreachable", 0)
