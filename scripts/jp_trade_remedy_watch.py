@@ -372,7 +372,8 @@ def council_event(m, stamp):
     marks = "①②③④⑤⑥⑦⑧"
     text = (f"일본 재무성 특수관세부회 회의 자료({m['date']} 개최) — 한국산 안건 {len(items)}건: "
             + " / ".join(f"{marks[k] if k < len(marks) else '-'} {council_item_text(i)}" for k, i in enumerate(items))
-            + f" · 자료 목록 {m['url']} (부회가 부과를 '적당'이라 답하면 각의 결정·정령 공포로 이어진다 — 세율·대상 업체는 자료 PDF 원문 표)")
+            # 12-13: 묶음 이벤트는 url이 곧 자료 목록 — 본문에 같은 주소를 또 적으면 화면·알림에 두 번 나온다(안건별 이벤트는 url이 PDF라 남긴다)
+            + " (부회가 부과를 '적당'이라 답하면 각의 결정·정령 공포로 이어진다 — 세율·대상 업체는 자료 PDF 원문 표)")
     words = []
     for i in beat or items:
         words += [w for w in i.get("productWords") or [] if w not in words]
