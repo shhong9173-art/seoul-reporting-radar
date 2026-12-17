@@ -850,7 +850,9 @@ export function ktcSection(k, q = '', limit = 15) {
   out.push(`\n[국내 무역위원회 · 확인 ${String(k.checkedAt).slice(0, 16)}${k.stale ? ' · ⚠ 이번 조회 실패, 직전 목록' : ''}] 진행 목록 ${live.length}건`
     + ` · 2019년 이후 개시 ${active.length}건(출입 업종 품목 ${active.filter((c) => c.beat).length})${k.listComplete === false ? ' · 목록 일부만 읽음' : ''}`);
   for (const m of (k.meetings ?? []).filter((m) => !q || matches(q, m.title, (m.agenda ?? []).map((a) => `${a.text} ${applicantWords(a.applicant)}`).join(' '))).slice(0, 2)) {
-    out.push(`- 회의: ${m.title}${m.meetingOn ? ` · 개최 ${m.meetingOn}` : ''}${m.posted ? ` · 게시 ${m.posted}` : ''}${m.summary ? ` · 안건 ${m.summary}` : ''}`);
+    // 12-13: 개최일이 지났는데 그 뒤 보도자료가 없으면 결과가 아직 안 나온 것 — '개최 안내'만 남아 결과를 놓친 줄 모르던 것(480차 12-04, 12-12 확인)
+    const past = m.meetingOn && m.meetingOn < String(k.checkedAt ?? '').slice(0, 10) && !(k.news ?? []).some((n) => String(n.posted ?? '') >= m.meetingOn);
+    out.push(`- 회의: ${m.title}${m.meetingOn ? ` · 개최 ${m.meetingOn}` : ''}${m.posted ? ` · 게시 ${m.posted}` : ''}${m.summary ? ` · 안건 ${m.summary}` : ''}${past ? ' · 개최 지남 — 그 뒤 보도자료 없음(결과 미확인, 의결서·관보로 확인)' : ''}`);
     if (m.agenda) for (const a of m.agenda.slice(0, 8)) out.push(`   ${a.kind}${a.beat ? '(출입 업종 품목)' : ''}: ${a.text}${applicantNote(a.applicant, /재심/.test(a.text ?? ''))}`);
     else out.push(`   안건 미확인(${m.agendaError ?? '읽지 않음'}) — 0건 아님`);
     out.push(`   원문: ${m.url}`);

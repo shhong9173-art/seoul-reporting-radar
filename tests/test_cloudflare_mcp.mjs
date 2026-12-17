@@ -1718,6 +1718,19 @@ test('partner filings: HKEX partner deal titles reach A with Hong Kong time; rou
   assert.deepEqual(hk.check.alts.BAIC, ['BAIC', '베이징자동차', '베이징기차', '北汽']);
 });
 
+test('trade_remedies ktc: 개최일이 지났는데 그 뒤 보도자료가 없는 회의는 결과 미확인 표시', async () => {
+  const { ktcSection } = await import('../cloudflare/overseas.mjs');
+  const meet = (n, on) => ({ id: `m${n}`, title: `제${n}차 무역위원회 개최 안내`, posted: '2026-11-30', meetingOn: on, agenda: [], url: `https://www.ktc.go.kr/m${n}` });
+  const base = { checkedAt: '2026-12-12T09:30:00+09:00', cases: [], news: [{ title: '유공자 포상', posted: '2026-12-03' }] };
+  const past = ktcSection({ ...base, meetings: [meet(480, '2026-12-04')] }).join('\n');
+  assert.match(past, /- 회의: 제480차 무역위원회 개최 안내 · 개최 2026-12-04 · 게시 2026-11-30 · 개최 지남 — 그 뒤 보도자료 없음\(결과 미확인, 의결서·관보로 확인\)/);
+  // 회의 뒤 보도자료가 나왔거나 회의가 아직이면 표시하지 않는다
+  const after = ktcSection({ ...base, news: [{ title: '예비판정', posted: '2026-12-05' }], meetings: [meet(480, '2026-12-04')] }).join('\n');
+  assert.doesNotMatch(after, /개최 지남/);
+  const ahead = ktcSection({ ...base, meetings: [meet(481, '2026-12-18')] }).join('\n');
+  assert.doesNotMatch(ahead, /개최 지남/);
+});
+
 test('trade_remedies shows quota exhaustion, named US notices and listing changes from the private feed', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 3600000).toISOString();
