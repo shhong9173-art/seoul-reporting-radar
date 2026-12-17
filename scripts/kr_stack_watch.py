@@ -998,7 +998,7 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
             try:
                 got[i] += fetch(t, key, get=get, sleep=sleep)
             except ApiError as e:
-                failed[i] = [(tt, f"{ee} · {RETRY_WAIT:.0f}초 뒤 다시 물어도 {e}" if tt == t else ee) for tt, ee in failed[i]]
+                failed[i] = [(tt, f"{ee}, {RETRY_WAIT:.0f}초 뒤 다시 물어도 {e}" if tt == t else ee) for tt, ee in failed[i]]
                 continue
             finally:
                 sleep(0.3)

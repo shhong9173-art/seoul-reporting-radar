@@ -252,7 +252,7 @@ class Run(unittest.TestCase):
         doc = w.run(NOW, None, get=base, sleep=lambda s: None, browser=browser)
         gb = next(c for c in doc["checks"] if c["source"] == "경북지방노동위원회")
         self.assertEqual(gb["status"], "partial")
-        self.assertIn("첫 화면 조회 실패(ConnectTimeout: x · 10초 뒤 다시 물어도 실패) — 달력 회의만 읽음", gb["error"])
+        self.assertIn("첫 화면 조회 실패(ConnectTimeout: x, 10초 뒤 다시 물어도 실패) — 달력 회의만 읽음", gb["error"])
         self.assertTrue(gb["calendarOnly"])
         self.assertIn("2026조정88", {e["caseNo"] for e in doc["events"]})
         doc = w.run(NOW, None, get=site(fail=("gyeongbuk/main.do",))[0], sleep=lambda s: None)

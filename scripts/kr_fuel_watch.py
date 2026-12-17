@@ -246,7 +246,7 @@ def run(key, *, now, previous=None, get=None, sleep=time.sleep):
         except Exception as e:  # noqa: BLE001
             err = str(e)[:100] or type(e).__name__
             if not isinstance(e, RuntimeError) or not transient(err) or wait == RETRY_ROUNDS[-1]:
-                note = f" · {len(retried)}번 다시 물어도({', '.join(f'{x:.0f}초 뒤' for x in RETRY_ROUNDS[:len(retried)])})" if retried else ""
+                note = f"({', '.join(f'{x:.0f}초' for x in RETRY_ROUNDS[:len(retried)])} 뒤 {len(retried)}번 다시 물어도 실패)" if retried else ""
                 return stop("failed", {"source": SOURCE, "status": "failed", "error": f"{err}{note}",
                                        **({"retried": len(retried), "page": state.get("page")} if retried else {})})
             retried.append(err)

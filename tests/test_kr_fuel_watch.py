@@ -170,7 +170,7 @@ class RetryRounds(unittest.TestCase):
         doc = k.run("key", now=NOW, previous=None, get=boom, sleep=waits.append)
         c = doc["checks"][0]
         self.assertEqual((doc["status"], c["retried"], c["page"]), ("failed", 2, 1))
-        self.assertEqual(c["error"], "ConnectionError · 2번 다시 물어도(30초 뒤, 60초 뒤)")
+        self.assertEqual(c["error"], "ConnectionError(30초, 60초 뒤 2번 다시 물어도 실패)")
         self.assertEqual((len(calls), [x for x in waits if x >= 30]), (6, [30.0, 60.0]))
         # 목록이 중간에 끝남·호출 제한(22)은 다시 묻지 않는다 — 호출 제한은 다른 계정 열쇠로도 넘어가지 않는다(우회 금지)
         n = []

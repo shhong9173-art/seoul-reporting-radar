@@ -277,7 +277,7 @@ def run(now, previous=None, get=None, sleep=time.sleep, rules=None, browser=None
                 widget_error = None
                 break
             except Exception as e:  # network/HTTP: unconfirmed, not zero
-                widget_error = f"{type(e).__name__}: {str(e)[:60]}" + (" · 10초 뒤 다시 물어도 실패" if attempt else "")
+                widget_error = f"{type(e).__name__}: {str(e)[:60]}" + (", 10초 뒤 다시 물어도 실패" if attempt else "")
                 ms = []
         # 11-04 첫 달력 실행: 서울지노위 첫 화면이 실패해 달력 회의 46건까지 건너뛰었다 — 첫 화면이 실패해도 달력 회의는 읽는다
         if widget_error and cal_state.get(cname, {}).get("status") not in ("ok", "stale"):
