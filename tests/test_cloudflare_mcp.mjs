@@ -7057,6 +7057,28 @@ test('해외 법인 경영진(leadership-watch, 12-10): 공식 경영진 페이�
   assert.ok(dueAt(new Date('2026-11-21T21:20:00Z')).includes('leadership-watch.yml'));    // Sun 06:20 KST(아침은 매일)
 });
 
+test('해외 법인 경영진(12-18): 이사회 의장 자리 바뀜은 "법인 + 의장"으로 보도 대조(대표·CEO 아님)', async () => {
+  // 12-18 운영: 크레이튼 이사회 의장 교체를 "크레이튼 대표"로 찾아 미보도 후보 — 기사는 「크레이튼 이사회 의장에 …」로 쓴다
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const url = 'https://kraton.com/about/board-of-directors/';
+  const ev = (id, text, extra = {}) => ({ id, kind: 'added', tier: 'A', top: true, pageId: 'kraton-board', company: 'DL케미칼', label: 'Kraton(DL케미칼 미국 자회사) 이사회',
+    url, press: ['크레이튼'], detectedAt: now, source: 'prev', baselineDate: '2026-12-17', text, ...extra });
+  const doc = { schema: 'leadership_watch/v1', generatedAt: now, status: 'complete', rules: [],
+    pages: [{ id: 'kraton-board', company: 'DL케미칼', label: 'Kraton(DL케미칼 미국 자회사) 이사회', url, press: ['크레이튼'], status: 'ok', count: 2, people: {} }],
+    checks: [{ source: 'Kraton(DL케미칼 미국 자회사) 이사회', status: 'ok' }],
+    events: [ev('ldr:kraton-board:chair1', 'Kraton(DL케미칼 미국 자회사) 이사회 공식 페이지에 새 이름: Gildong Hong — 「Senior Executive Vice President, CTO, DL Chemical / Chairman of the Board」 (직전 확인 2026-12-17 대비)'),
+      ev('ldr:kraton-board:ceo1', 'Kraton(DL케미칼 미국 자회사) 이사회 공식 페이지에 새 이름: Cheolsu Kim — 「President and Chief Executive Officer」 (직전 확인 2026-12-17 대비)'),
+      ev('ldr:kraton-board:both1', 'Kraton(DL케미칼 미국 자회사) 이사회 공식 페이지에 새 이름: Younghee Lee — 「Chairman and CEO」 (직전 확인 2026-12-17 대비)')] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const terms = (id) => radar.items.find((x) => x.id === id)?.check?.terms;
+  assert.deepEqual(terms('ldr:kraton-board:chair1'), ['의장']);
+  assert.deepEqual(terms('ldr:kraton-board:ceo1'), ['대표', 'CEO']);
+  assert.deepEqual(terms('ldr:kraton-board:both1'), ['대표', 'CEO']);      // 의장 겸 CEO면 대표로(기사는 대표 쪽으로 쓴다)
+});
+
 test('해외 법인 경영진 — 상업 등기(12-10): 체코 등기 이사 새 이름 B, 보도 대조 낱말은 법인장, 검증 문구는 등기', async () => {
   const opts = PRIVATE();
   const now = new Date(NOW.getTime() - 3600000).toISOString();

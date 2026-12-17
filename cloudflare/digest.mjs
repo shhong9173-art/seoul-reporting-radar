@@ -2652,7 +2652,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (!recent(e.detectedAt)) continue;
     const press = (e.press ?? []).filter(Boolean);
     // 12-10: 상업 등기(체코·슬로바키아 — 등기 이사 jednatel·konateľ) 사건은 수집기가 낱말을 준다(국내 기사는 「○○ 체코 법인장에 …」 꼴)
-    const terms = e.terms ?? (e.top ? ['대표', 'CEO'] : ['선임', '임원']);
+    // 12-18 운영: 크레이튼(DL케미칼 미국 자회사) 이사회 의장 교체(Kilsu Kim 'Chairman of the Board')를 "크레이튼 대표"로 찾아 미보도 후보 —
+    // 의장 자리 바뀜은 기사도 '의장'으로 쓴다(「크레이튼 이사회 의장에 …」). 대표급인데 직함이 의장이면 '의장'으로 찾는다
+    const chair = /\bChair(?:man|woman|person)?\b/i.test(e.text ?? '') && !/\b(?:CEO|Chief Executive)\b|(?<!Vice[\s-])\bPresident\b/i.test(e.text ?? '');   // 'Vice President'는 대표가 아니다
+    const terms = e.terms ?? (e.top ? (chair ? ['의장'] : ['대표', 'CEO']) : ['선임', '임원']);
     const either = e.either ?? (e.top ? ['대표', 'CEO', '사장', '의장', '대행', '교체'] : ['선임', '임원', '영입', '인사', '총괄']);
     // 12-11: 회사 화면 ↔ 등기 짝에서 한쪽만 바뀐 변화는 사실 줄 끝에 짝 쪽 상태(수집기 annotate_pairs — 매 실행 다시 봄)
     const side = ['missing', 'still'].includes(e.pair?.state)
