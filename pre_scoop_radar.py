@@ -1395,7 +1395,8 @@ def fetch_direct_factoryon(max_items=12):
         r"공장\s*(?:신설|증설|이전)|분양|처분|공급공고|임대\s*공고|생산시설",
         re.I,
     )
-    ignore_re=re.compile(r"시스템\s*점검|로그인|회원가입|개인정보|위변조|서비스\s*중단|오류\s*안내",re.I)
+    # 12-12: 「공장등록현황통계 만족도 조사 참여요청(~12.22)」이 '공장등록현황통계' 낱말로 단서에 올랐다 — 이용자 설문·경품 안내는 공장·부지 소식이 아니다
+    ignore_re=re.compile(r"시스템\s*점검|로그인|회원가입|개인정보|위변조|서비스\s*중단|오류\s*안내|만족도\s*조사|설문\s*조사|설문\s*참여|경품|이벤트",re.I)
     for path in page_paths:
         if len(out)>=max_items: break
         url=base+path
