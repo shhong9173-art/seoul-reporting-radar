@@ -140,6 +140,71 @@ class Watch(unittest.TestCase):
         self.assertIn("본문 형식 미상(20자)", html["checks"][0]["error"])
 
 
+class RetryRounds(unittest.TestCase):
+    # 12-17 11:30·14:30 실행: 목록 조회 ConnectionError(apis.data.go.kr 불안정) — 30초·60초 쉬고 멈춘 쪽부터 다시
+    def test_connection_error_mid_list_resumes_from_that_page(self):
+        many = [row("현대자동차(주)", f"모델 {i}") for i in range(2500)]
+        ok = api(many, per=1000)
+        state = {"bad": 2}
+
+        def flaky(url, params=None, headers=None, timeout=None):
+            if int(params["pageNo"]) == 2 and state["bad"]:
+                state["bad"] -= 1
+                ok.calls.append(params)
+                raise ConnectionError("x")
+            return ok(url, params=params, headers=headers, timeout=timeout)
+        waits = []
+        doc = k.run("key", now=NOW, previous=None, get=flaky, sleep=waits.append)
+        self.assertEqual((doc["status"], doc["checks"][0]["rows"]), ("complete", 2500))
+        self.assertEqual([int(p["pageNo"]) for p in ok.calls], [1, 2, 2, 2, 3])       # 1쪽은 다시 받지 않는다
+        self.assertEqual(waits.count(30.0), 1)
+        self.assertEqual(doc["checks"][0]["recovered"], "ConnectionError 뒤 1번째 다시 묻기에서 이어 받음")
+
+    def test_still_failing_after_rounds_or_not_transient(self):
+        calls = []
+
+        def boom(url, params=None, headers=None, timeout=None):
+            calls.append(params)
+            raise ConnectionError("x")
+        waits = []
+        doc = k.run("key", now=NOW, previous=None, get=boom, sleep=waits.append)
+        c = doc["checks"][0]
+        self.assertEqual((doc["status"], c["retried"], c["page"]), ("failed", 2, 1))
+        self.assertEqual(c["error"], "ConnectionError · 2번 다시 물어도(30초 뒤, 60초 뒤)")
+        self.assertEqual((len(calls), [x for x in waits if x >= 30]), (6, [30.0, 60.0]))
+        # 목록이 중간에 끝남·호출 제한(22)은 다시 묻지 않는다 — 호출 제한은 다른 계정 열쇠로도 넘어가지 않는다(우회 금지)
+        n = []
+
+        def short(url, params=None, headers=None, timeout=None):
+            n.append(1)
+            return Resp(json.dumps({"header": {"resultCode": "00"}, "body": {"items": {"item": []}, "totalCount": 50}}))
+        self.assertEqual((k.run("key", now=NOW, get=short, sleep=lambda s: None)["status"], len(n)), ("failed", 1))
+        limit = ("<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR</returnAuthMsg>"
+                 "<returnReasonCode>22</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>")
+        used = []
+
+        def limited(url, params=None, headers=None, timeout=None):
+            used.append(params["serviceKey"])
+            return Resp(limit)
+        doc, name, refused = k.run_any([("a", "KR_FUEL_API_KEY"), ("b", "DATA_GO_KR_KEY")], now=NOW, previous=None, get=limited, sleep=lambda s: None)
+        self.assertEqual((doc["status"], refused, used), ("failed", [], ["a"]))
+        self.assertIn("호출 제한(코드 22)", doc["checks"][0]["error"])
+
+    def test_gateway_timeout_code_is_retried_not_unset(self):
+        xml = ("<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg><returnAuthMsg>SERVICETIMEOUT_ERROR</returnAuthMsg>"
+               "<returnReasonCode>05</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>")
+        replies = [Resp(xml)]
+        ok = api(BASE)
+
+        def get(url, params=None, headers=None, timeout=None):
+            return replies.pop(0) if replies else ok(url, params=params, headers=headers, timeout=timeout)
+        doc = k.run("key", now=NOW, previous=None, get=get, sleep=lambda s: None)
+        self.assertEqual(doc["status"], "complete")
+        self.assertIn("게이트웨이 응답 시간 초과(코드 05)", doc["checks"][0]["recovered"])
+        self.assertTrue(k.transient("ReadTimeout") and k.transient("HTTP 503") and k.transient("ChunkedEncodingError"))
+        self.assertFalse(k.transient("HTTP 404") or k.transient("결과코드 99 x") or k.transient("목록이 중간에 끝남(0/50행)"))
+
+
 class Board:
     """가짜 무상점검·수리 게시판(목록 한 쪽, 상세 없음). down=True면 목록이 HTTP 500."""
 
