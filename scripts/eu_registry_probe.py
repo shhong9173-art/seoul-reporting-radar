@@ -500,6 +500,9 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
         get = requests.get
     rb = Robots(get, out)
     strip = re.compile(r"\?[^\s'\"]*")
+    # 'marker:낱말' 항목은 주소가 아니라 화면마다 셀 표지(라벨 글자 수만 센다 — 12-17 헝가리 문서고 라벨 확인)
+    markers = [u.strip()[7:] for u in urls if u.strip().startswith("marker:") and u.strip()[7:]]
+    urls = [u for u in urls if not u.strip().startswith("marker:")]
     for url in urls:
         url = url.strip()
         if not url.startswith("https://") or re.search(r"(?i)(key|token|secret|auth|password|oc)=", url):
@@ -522,7 +525,54 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
         out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} HTTP {r.status_code} · "
             f"{round(clock() - t0, 1)}초 · {size}바이트 · 형 {str(h.get('Content-Type', '?'))[:40]} · 서버 {str(h.get('Server', '?'))[:30]} · "
             f"최종 {fin.netloc}{fin.path[:60]} · 넘겨받음 {hops}번")
+        if "html" in str(h.get("Content-Type", "")).lower():
+            out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 화면 꼴 — {html_shape(r.text or '')}")
+            if markers:
+                out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{urlparse(url).path[:60]} 표지 수 — "
+                    + " · ".join(f"{m[:40]}:{(r.text or '').count(m)}" for m in markers[:12]))
     return 0
+
+
+def html_shape(html):
+    """화면 모양만(글·이름 없이): 제목 태그 수, 많이 쓰인 class 이름 14개, 단추·표·PDF 고리 수, 쪽 넘김 고리 수.
+    12-17: 헝가리 정부 문서고 결과 목록이 '단추(btn-link) 펼침'에서 다른 꼴로 바뀌어 수집기가 '결과 0건(화면 모양 바뀜?)'이었다."""
+    tags = collections.Counter(t.lower() for t in re.findall(r"<(h[1-6]|button|table|tr|article|details|summary|li)\b", html, re.I))
+    classes = collections.Counter(c for grp in re.findall(r'class=["\']([^"\']{1,200})["\']', html) for c in grp.split()
+                                  if re.fullmatch(r"[A-Za-z][\w-]{1,40}", c))
+    pdf = len(re.findall(r'href=["\'][^"\']+\.pdf', html, re.I))
+    pages = sorted({int(x) for x in re.findall(r"[?&]page=(\d{1,3})", html)})
+    top = " ".join(f"{k}:{v}" for k, v in classes.most_common(14))
+    return (f"태그 {dict(sorted(tags.items()))} · PDF 고리 {pdf} · 쪽 번호 {pages[:12]} · class 상위 {top}"
+            f" · 첫 결과 뼈대 {skeleton(html)} · 첫 h5 둘레 뼈대 {skeleton_around(html)}")[:4000]
+
+
+def skeleton_around(html, marker="<h5", before=500, after=2200, limit=90):
+    """첫 marker 앞 before자·뒤 after자 안의 태그·class 차례(글자 없음) — 결과 목록 한 줄의 꼴을 본다."""
+    i = html.lower().find(marker)
+    if i < 0:
+        return "-"
+    out = []
+    for t in re.finditer(r"<(/?)([a-zA-Z][\w-]*)\b([^>]*)>", html[max(0, i - before): i + after]):
+        cls = re.search(r'class=["\']([^"\']{1,120})["\']', t.group(3))
+        out.append(f"<{t.group(1)}{t.group(2).lower()}{'.' + '.'.join(cls.group(1).split()[:3]) if cls and not t.group(1) else ''}>")
+        if len(out) >= limit:
+            break
+    return "".join(out)
+
+
+def skeleton(html, limit=60):
+    """첫 <details>(없으면 첫 h5·h4·h3가 든 덩어리) 안의 태그·class만 차례로 — 글자·주소·속성 값(class 말고)은 뺀다."""
+    m = re.search(r"<details\b.*?</details>", html, re.I | re.S) or re.search(r"<(?:div|li|article)\b[^>]*>(?:(?!</?(?:div|li|article)\b).)*?<h[3-5]\b.*?</h[3-5]>",
+                                                                          html, re.I | re.S)
+    if not m:
+        return "-"
+    out = []
+    for t in re.finditer(r"<(/?)([a-zA-Z][\w-]*)\b([^>]*)>", m.group(0)):
+        cls = re.search(r'class=["\']([^"\']{1,120})["\']', t.group(3))
+        out.append(f"<{t.group(1)}{t.group(2).lower()}{'.' + '.'.join(cls.group(1).split()[:3]) if cls and not t.group(1) else ''}>")
+        if len(out) >= limit:
+            break
+    return "".join(out)
 
 
 def probe(get=None, out=print, clock=time.monotonic, sleep=time.sleep, today=None):

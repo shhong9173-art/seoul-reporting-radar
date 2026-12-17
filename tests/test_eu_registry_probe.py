@@ -244,6 +244,23 @@ class SitemapProbe(unittest.TestCase):
         self.assertNotIn("SECRET", joined + " ".join(got))                     # 키 같은 질의가 있는 주소는 부르지도 않는다
         self.assertEqual(joined.count("건너뜀"), 2)
 
+    def test_html_shape_counts_structure_without_text(self):
+        html = ('<html><body><div class="view-content row"><h5 class="doc-title">FE/KTF/1/2026 Hankook Tire Gildong Hong</h5>'
+                '<table class="table"><tr><td><a href="/files/a.pdf">PDF</a></td></tr></table>'
+                '<h5 class="doc-title">FE/KTF/2/2026</h5><a href="?combine=x&page=0">1</a><a href="?combine=x&page=1">2</a></div></body></html>')
+        shape = p.html_shape(html)
+        self.assertIn("'h5': 2", shape)
+        self.assertIn("PDF 고리 1", shape)
+        self.assertIn("쪽 번호 [0, 1]", shape)
+        self.assertIn("doc-title:2", shape)
+        self.assertNotIn("Hankook", shape)
+        self.assertNotIn("Gildong", shape)
+        det = ('<details class="card"><summary class="card-header"><h5 class="mb-0">FE/KTF/1 Hankook Gildong</h5></summary>'
+               '<div class="card-body"><span class="date">2026.12.01.</span><a href="/x.pdf">x</a></div></details>')
+        sk = p.skeleton(det)
+        self.assertEqual(sk, '<details.card><summary.card-header><h5.mb-0></h5></summary><div.card-body><span.date></span><a></a></div></details>')
+        self.assertNotIn("Hankook", p.html_shape(det))
+
     def test_gzip_sitemap_is_read(self):
         import gzip as gz
         r = R(200, text="", content=gz.compress(SM_URLS))
