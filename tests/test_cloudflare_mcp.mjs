@@ -5070,6 +5070,24 @@ test('live statistics: ECOS, KOSIS and customs lookups state ranges, keep varian
   assert.match(JSON.stringify(pub.body), /Unknown tool/);  // private path only
 });
 
+test('patents_abroad: 출입처 밖 공동 출원인(외부 회사·대학)을 한 줄로 (12-13 현대차·기아 + GRZ TECH SA)', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'epo_patents/v1', generatedAt: '2026-12-12T06:40:00+09:00', status: 'complete', source: 'EPO OPS 3.2',
+    window: { to: '2026-12-12', field: '공개일', firstDays: 120, weeklyDays: 35 }, baselineSince: '2026-11-07T06:40:00+09:00', baselinedCompanies: ['현대자동차'],
+    checks: [{ company: '현대자동차', status: 'ok', total: 2, got: 2, matched: 2 }],
+    filings: [{ id: 'EP4851104A1', country: 'EP', date: '2026-12-09', title: 'AUTOMATIC REGENERATION SETUP FOR METAL HYDRIDE-BASED STORAGE', titleLang: 'en',
+      applicants: ['HYUNDAI MOTOR CO LTD', 'KIA CORP', 'GRZ TECH SA', 'Hyundai Motor Company'], outsideApplicants: ['GRZ Technologies SA'], ipc: ['C01B 3/00'],
+      companies: ['현대자동차', '기아'], firstSeen: '2026-12-12T06:40:00+09:00', isNew: true, url: 'https://worldwide.espacenet.com/patent/search?q=pn%3DEP4851104A1' },
+    { id: 'EP4850947A1', country: 'EP', date: '2026-12-09', title: 'VEHICLE BODY-BATTERY ASSEMBLY', titleLang: 'en', applicants: ['HYUNDAI MOTOR CO LTD', 'KIA CORP'], ipc: ['B60K 1/04'],
+      companies: ['현대자동차', '기아'], firstSeen: '2026-12-12T06:40:00+09:00', isNew: true, url: 'https://worldwide.espacenet.com/patent/search?q=pn%3DEP4850947A1' }],
+    fresh: ['EP4851104A1', 'EP4850947A1'], seen: [], rules: [], confirmedScoops: 0 };
+  const at = { ...opts, now: new Date('2026-12-12T00:00:00Z') };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('patents_abroad', {}, at)).text;
+  assert.match(t, /   ⚑ 출입처 밖 공동 출원인: GRZ Technologies SA — 공동 연구·기술 협력 단서\(관계·계약은 회사 확인\)/);
+  assert.equal((t.match(/출입처 밖 공동 출원인/g) ?? []).length, 1);
+});
+
 test('non-MCP paths keep the canonical Pages redirect', async () => {
   const r = await worker.fetch(new Request(ORIGIN + '/scoop.json?v=1'), {}, {});
   assert.equal(r.status, 307);

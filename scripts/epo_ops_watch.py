@@ -212,6 +212,23 @@ def accepted(names, c):
     return [n for n in names if acc.search(n) and not (exc and exc.search(n))]
 
 
+CAPS_NAME = re.compile(r"^[A-Z0-9 ,.&()'/-]+$")
+
+
+def outside_applicants(names, rules):
+    """어느 출입처 규칙에도 안 맞는 공동 출원인(외부 회사·대학·연구소 등). EPO가 같은 출원인을 대문자 약칭(epodoc)과
+    원래 표기로 두 번 주므로 원래 표기가 있으면 그것만, 같은 이름은 한 번만 (12-13: 현대차·기아 수소 저장 특허의 GRZ TECH SA)."""
+    out = [n for n in names or [] if n and not any(accepted([n], c) for c in rules)]
+    orig = [n for n in out if not CAPS_NAME.match(n)]
+    seen, uniq = set(), []
+    for n in orig or out:
+        k = re.sub(r"[^0-9A-Z]", "", n.upper())
+        if k and k not in seen:
+            seen.add(k)
+            uniq.append(n)
+    return uniq[:4]
+
+
 def recheck(filings, cfg):
     """저장된 공개에 지금의 출원인 규칙을 다시 적용한다 — 규칙을 고친 뒤에도 예전 규칙으로 붙은 회사 표시가 남지 않게
     (11-14: 출원인 'POSCO MOBILITY SOLUTION CORP'인 공개가 포스코로 붙어 있었다 — 계열사는 출입처가 아니다).
@@ -220,6 +237,12 @@ def recheck(filings, cfg):
     out, fixed, dropped = [], 0, 0
     for f in filings:
         names, cos = f.get("applicants") or [], f.get("companies") or []
+        if names:
+            outside = outside_applicants(names, list(rules.values()))
+            if outside:
+                f = {**f, "outsideApplicants": outside}
+            elif f.get("outsideApplicants"):
+                f = {k: v for k, v in f.items() if k != "outsideApplicants"}
         if not names or not cos:
             out.append(f)
             continue
@@ -585,6 +608,8 @@ def main():
         # EPO는 부르지 않고 저장된 공개만 국내 공개(KIPRIS 감시, 날마다 바뀜)와 다시 잇는다
         doc = {k: v for k, v in previous.items() if not k.startswith("_")}
         doc["filings"], refixed, redropped = recheck(doc.get("filings") or [], cfg)      # 출원인 규칙이 바뀌었으면 저장된 공개에도 적용
+        outside_changed = ({f.get("id"): f.get("outsideApplicants") for f in previous.get("filings") or [] if isinstance(f, dict)}
+                           != {f.get("id"): f.get("outsideApplicants") for f in doc["filings"]})
         if refixed or redropped:
             doc["rechecked"] = {"at": now.isoformat(timespec="seconds"), "fixed": refixed, "dropped": redropped}
             print(f"::notice title=epo-patents-recheck::출원인 규칙 다시 적용 — 회사 표시 고침 {refixed} · 뺀 공개 {redropped}")
@@ -593,7 +618,7 @@ def main():
         after = json.dumps([(f.get("kr"), f.get("krPriority"), f.get("priorityAbroad")) for f in doc.get("filings") or []], ensure_ascii=False)
         print(f"::notice title=epo-patents::직전 결과(3일 안)가 정상 — EPO를 부르지 않음 · 국내 공개 다시 잇기 {link_note(tally, kipris)}"
               f" · 우선권 꼴 {prio_shapes(doc.get('filings') or [])}")
-        if token and (before != after or "ipcHistory" not in previous or refixed or redropped):
+        if token and (before != after or "ipcHistory" not in previous or refixed or redropped or outside_changed):
             status = private_store.put(FEED, fit(doc), token)
             print(f"::notice title=epo-patents-push::국내 공개 연결만 바꿔 저장 HTTP {status} · {size_note(doc)}")
             if status != 200:
