@@ -2672,6 +2672,18 @@ export async function workforceSection(ctx, q, days, limit) {
   return out;
 }
 
+// 회의 이름(CLIK MTGNM)은 의회마다 모양이 다르다 — 12-13: 전북도의회는 '제2026회경제산업건설위원회제3차(2026.11.12)'처럼 회기·차수·날짜를 붙여
+// 다른 의회('제300회 본회의')와 달리 붙어 있어 읽기 어려웠다. 끝 날짜 괄호를 떼고(날짜는 줄 앞에 따로 있다) 회기·차수 앞뒤를 띄운다.
+export function councilMeetingName(name) {
+  const s = String(name ?? '').trim();
+  if (!s) return '';
+  const t = s.replace(/\s*\(\s*\d{4}\s*\.\s*\d{1,2}\s*\.\s*\d{1,2}\s*\.?\s*\)$/, '')
+    .replace(/^(제\s*\d+\s*회)(?=[^\s\d(])/, '$1 ')
+    .replace(/([^\s(])(제\s*\d+\s*차)$/, '$1 $2')
+    .trim();
+  return t || s;
+}
+
 // 지방의회 회의록(council-minutes feed): 국회도서관 지방의정포털 회의록에서 출입처 이름 대목. kr_official section=council.
 export async function councilSection(ctx, q, days, limit, includeMinor = false) {
   const doc = await readFeed(ctx, 'council-minutes');
@@ -2687,7 +2699,7 @@ export async function councilSection(ctx, q, days, limit, includeMinor = false) 
   const out = [`\n[지방의회 회의록 · 국회도서관 지방의정포털 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)} · 처음 본 날 최근 ${days}일] ${rows.length}건`,
     ...(runNote ? [runNote] : []),
     `원천: ${c.source ?? '?'} ${c.status ?? '?'}(새 회의록 ${c.returned ?? 0}, 상세 ${c.opened ?? 0}${c.pending ? `, 남은 ${c.pending}` : ''}${c.error ? `, ${c.error}` : ''}${c.note ? `, ${c.note}` : ''})`];
-  for (const x of rows.slice(0, limit)) {
+  for (const x of rows.slice(0, limit).map((r) => ({ ...r, meeting: councilMeetingName(r.meeting) }))) {
     const d = String(x.date ?? '');
     out.push(`- ${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.council} ${x.meeting ?? ''} · ${x.company}${x.old ? ' · 옛 회의(늦게 공개 — 사건 낱말 있지만 C)' : ''}${x.outside ? ' · 공장 없는 지역(사건 낱말 있지만 C)' : ''}${x.agenda ? ` · 안건 ${cut(x.agenda, 80)}` : ''}`);
     for (const sn of (x.snippets ?? []).slice(0, 2)) out.push(`   대목: 「${String(sn).slice(0, 300)}」`);

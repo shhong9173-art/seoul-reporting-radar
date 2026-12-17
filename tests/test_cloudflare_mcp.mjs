@@ -8639,6 +8639,22 @@ test('국회 회의록(assembly-minutes): 미설정은 0건 아님, A는 레이�
   assert.match((await call('kr_official', {}, opts)).text, /\[국회 회의록 · /);
 });
 
+test('지방의회 회의록 화면: 회기·차수·날짜가 붙은 회의 이름 띄우기(12-13 전북도의회 \'제2026회경제산업건설위원회제3차(2026.11.12)\')', async () => {
+  const { councilMeetingName } = await import('../cloudflare/overseas.mjs');
+  assert.equal(councilMeetingName('제2026회경제산업건설위원회제3차(2026.11.12)'), '제2026회 경제산업건설위원회 제3차');
+  for (const same of ['제300회 본회의', '행정복지위원회', '기타', '제401회 임시회 제1차 본회의']) assert.equal(councilMeetingName(same), same);
+  assert.equal(councilMeetingName(null), '');
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const it = { id: 'clik:CLIKR1:현대차', company: '현대차', term: '현대차', council: '전북특별자치도의회', meeting: '제2026회경제산업건설위원회제3차(2026.11.12)', date: '20261112',
+    snippets: ['지금 현대차 지원 저희가 대규모 투자 얼마까지 올렸죠? 1000억입니다.'], tier: 'A', docid: 'CLIKR1', url: '', firstSeen: now };
+  await worker.fetch(new Request(ORIGIN + '/ingest/council-minutes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'council_minutes/v1', generatedAt: now, status: 'complete', items: [it], events: [], checks: [{ source: '국회도서관 지방의회 회의록(CLIK)', status: 'ok', returned: 1, opened: 1 }] }) }), opts.env, {});
+  const k = (await call('kr_official', { section: 'council' }, opts)).text;
+  assert.match(k, /- A · 2026-11-12 · 전북특별자치도의회 제2026회 경제산업건설위원회 제3차 · 현대차\n/);
+  assert.match((await call('kr_official', { section: 'council', company: '경제산업건설위원회제3차' }, opts)).text, /전북특별자치도의회 제2026회 경제산업건설위원회 제3차/);   // 찾기는 원래 이름으로도
+});
+
 test('경쟁지 단독 역추적: 종류·매체별 집계(scoop_reverse·주간 점검)', async () => {
   const opts = PRIVATE();
   const env = opts.env;
