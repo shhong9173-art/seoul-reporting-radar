@@ -1,0 +1,26 @@
+name: G2B KEPCO Linkage Probe
+# 12-18: 한전 전자입찰 원천(전력데이터개방포털)이 11월 말부터 503 — 조달청 API(입찰공고정보서비스·공공데이터개방표준서비스)에
+# 한전·발전사 자체조달 공고·낙찰이 연계돼 들어오는지 손으로 한 번 본다. 로그는 상태·건수·기관 이름·칸 이름·한전 계열 공고 제목 3개까지, 저장 안 함.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "requests>=2.31,<3"
+      - run: python -m unittest tests.test_g2b_kepco_probe -v
+      - name: Probe KEPCO linkage in PPS APIs (counts, agency names and field names only)
+        env:
+          G2B_API_KEY: ${{ secrets.G2B_API_KEY }}
+        run: python scripts/g2b_kepco_probe.py
