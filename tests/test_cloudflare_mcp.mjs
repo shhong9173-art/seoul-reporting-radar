@@ -2783,6 +2783,19 @@ test('정기보수 메모(11-08): 기자가 굴뚝 항목을 정기보수 사유
   assert.match(st, /- 정기보수 메모\(기자 판정 — 이 기간 멈춤·빠짐 신호는 레이더에서 접음\) 1곳: 현대제철\(주\)순천공장 \d\d-\d\d '회사 확인\(기자\): 순천공장 정기 보수를 순차 진행 중' → \d\d-\d\d까지/);
 });
 
+test('kr_stats section=customs: KAIDA·Census·export-price rules stay in their own sections (12-13)', async () => {
+  const opts = PRIVATE();
+  const rules = ['같은 품목·같은 지수 기준·같은 단위 안에서만 비교한다.', '수출입물가는 원화 기준(환율 효과 포함)이다.', 'KAIDA는 수입 승용차 신규등록(회원사 기준)이다.',
+    '미국 수입(Census)은 한국산 일반수입액이다.', '조회 실패·미설정은 0건이 아니라 미확인.'];
+  const doc = { schema: 'kr_stats/v1', generatedAt: new Date(NOW.getTime() - 3600000).toISOString(), status: 'complete', checks: [], series: [], kaida: {}, events: [], rules, confirmedScoops: 0 };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const ruleLines = async (args) => (await call('kr_stats', args, opts)).text.split('\n').filter((l) => l.startsWith('규칙: '));
+  assert.deepEqual(await ruleLines({ section: 'customs' }), ['규칙: 같은 품목·같은 지수 기준·같은 단위 안에서만 비교한다.', '규칙: 조회 실패·미설정은 0건이 아니라 미확인.']);
+  assert.ok((await ruleLines({ section: 'kaida' })).includes('규칙: KAIDA는 수입 승용차 신규등록(회원사 기준)이다.'));
+  assert.ok(!(await ruleLines({ section: 'kaida' })).some((l) => /Census|수출입물가/.test(l)));
+  assert.equal((await ruleLines({})).length, 5);   // 구역을 안 고르면 전부
+});
+
 test('굴뚝 화면: 원천이 끊긴 실행이면 \'지금 멈춤\' 머리에 마지막 측정 실행 기준이라고 적는다(11-29 CleanSYS 0줄)', async () => {
   const opts = PRIVATE();
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
