@@ -178,6 +178,152 @@ def exporter_rows(lines, beat_of, term_list=None):
     return list(out.values()), dropped
 
 
+# 12-17: EPA 연방 집행 사건(ICIS FE&C) — 주 1회 공식 내려받기(case_downloads.zip, 탐침 78MB·22개 CSV). 피고·시설 이름이 출입처 미국 법인인
+# 사건만: 새 사건(상태일 180일 안 A, 그 밖 C)과 새 결론(합의·명령 — 제출·확정일 180일 안 A). 사건 보고서 주소는 내려받기 설명서의 꼴
+# (https://echo.epa.gov/enforcement-case-report?id=사건 번호).
+CASES = "https://echo.epa.gov/files/echodownloads/case_downloads.zip"
+CASES_MAX_BYTES = 300 * 1024 * 1024
+CASE_RECENT_DAYS = 180
+CASE_PAGE = "https://echo.epa.gov/enforcement-case-report?id={case}"
+CASE_SOURCE = "EPA 연방 집행 사건(ICIS FE&C)"
+
+
+def _csv_rows(zf, name):
+    import csv
+    import io
+    member = next((i for i in zf.infolist() if i.filename.upper().endswith(name.upper())), None)
+    if member is None:
+        raise ValueError(f"{name} 없음")
+    raw = zf.open(member)
+    reader = csv.reader(io.TextIOWrapper(raw, encoding="utf-8", errors="replace", newline=""))
+    head = [h.strip().strip('"') for h in next(reader, None) or []]
+    return head, reader
+
+
+def case_rows(zf, beat_of, today, term_list=None):
+    """case_downloads.zip(열린 ZipFile) → (사실 줄, 맞은 사건 수). 피고(CASE_DEFENDANTS)·시설(CASE_FACILITIES) 이름 → 출입처."""
+    tl = [t for t in (term_list or terms()) if t]
+    rx = re.compile("|".join(re.escape(t) for t in sorted(tl, key=len, reverse=True)), re.I)
+    hits = {}
+
+    def scan(name, cols, where):
+        head, reader = _csv_rows(zf, name)
+        idx = {c: head.index(c) for c in cols if c in head}
+        if "CASE_NUMBER" not in idx or cols[1] not in idx:
+            raise ValueError(f"{name} 칸 없음")
+        for row in reader:
+            nm = row[idx[cols[1]]] if idx[cols[1]] < len(row) else ""
+            if not nm or not rx.search(nm):
+                continue
+            company = beat_of(nm)
+            if not company or any(x.search(nm) for x, _ in EXCLUDE):
+                continue
+            case = row[idx["CASE_NUMBER"]].strip()
+            h = hits.setdefault(case, {"company": company, "names": [], "facility": None})
+            if nm not in h["names"]:
+                h["names"].append(nm[:120])
+            if where == "fac" and not h["facility"]:
+                h["facility"] = {k: (row[idx[k]].strip() if k in idx and idx[k] < len(row) else "") for k in ("CITY", "STATE_CODE", "LOCATION_ADDRESS")}
+    scan("CASE_DEFENDANTS.csv", ("CASE_NUMBER", "DEFENDANT_NAME"), "def")
+    scan("CASE_FACILITIES.csv", ("CASE_NUMBER", "FACILITY_NAME", "CITY", "STATE_CODE", "LOCATION_ADDRESS"), "fac")
+    if not hits:
+        return [], 0
+    cases = {}
+    head, reader = _csv_rows(zf, "CASE_ENFORCEMENTS.csv")
+    want = ("CASE_NUMBER", "CASE_NAME", "STATE_CODE", "ACTIVITY_TYPE_DESC", "ACTIVITY_STATUS_DESC", "ACTIVITY_STATUS_DATE", "CASE_STATUS_DATE",
+            "ENF_OUTCOME_DESC", "TOTAL_PENALTY_ASSESSED_AMT", "LEAD", "ENF_SUMMARY_TEXT")
+    idx = {c: head.index(c) for c in want if c in head}
+    if "CASE_NUMBER" not in idx:
+        raise ValueError("CASE_ENFORCEMENTS.csv 칸 없음")
+    for row in reader:
+        case = row[idx["CASE_NUMBER"]].strip() if idx["CASE_NUMBER"] < len(row) else ""
+        if case in hits:
+            cases[case] = {k: (row[i].strip() if i < len(row) else "") for k, i in idx.items()}
+    concl = {}
+    head, reader = _csv_rows(zf, "CASE_ENFORCEMENT_CONCLUSIONS.csv")
+    want = ("CASE_NUMBER", "ENF_CONCLUSION_ID", "ENF_CONCLUSION_NAME", "SETTLEMENT_LODGED_DATE", "SETTLEMENT_ENTERED_DATE", "PRIMARY_LAW",
+            "FED_PENALTY_ASSESSED_AMT", "STATE_LOCAL_PENALTY_AMT", "SEP_AMT", "COMPLIANCE_ACTION_COST")
+    idx = {c: head.index(c) for c in want if c in head}
+    if "CASE_NUMBER" in idx and "ENF_CONCLUSION_ID" in idx:
+        for row in reader:
+            case = row[idx["CASE_NUMBER"]].strip() if idx["CASE_NUMBER"] < len(row) else ""
+            if case in hits:
+                concl.setdefault(case, []).append({k: (row[i].strip() if i < len(row) else "") for k, i in idx.items()})
+    recent = (today - dt.timedelta(days=CASE_RECENT_DAYS)).isoformat()
+    rows = []
+    for case, h in hits.items():
+        c = cases.get(case) or {}
+        st = STATE_KO.get((c.get("STATE_CODE") or (h["facility"] or {}).get("STATE_CODE") or "").upper(),
+                          c.get("STATE_CODE") or (h["facility"] or {}).get("STATE_CODE") or "미국")
+        fac = h["facility"] or {}
+        base = {"source": "echocase", "state": st, "company": h["company"], "facility": (c.get("CASE_NAME") or ", ".join(h["names"][:2]))[:160],
+                "address": ", ".join(x for x in (fac.get("LOCATION_ADDRESS"), fac.get("CITY")) if x)[:120],
+                "case": case, "url": CASE_PAGE.format(case=case), "names": h["names"][:4],
+                "reason": " · ".join(x for x in (f"사건 종류 {c['ACTIVITY_TYPE_DESC']}" if c.get("ACTIVITY_TYPE_DESC") else "",
+                                                 f"상태 {c['ACTIVITY_STATUS_DESC']}" if c.get("ACTIVITY_STATUS_DESC") else "",
+                                                 f"결과 {c['ENF_OUTCOME_DESC']}" if c.get("ENF_OUTCOME_DESC") else "",
+                                                 f"주도 {c['LEAD']}" if c.get("LEAD") else "",
+                                                 f"요약 {c['ENF_SUMMARY_TEXT'][:240]}" if c.get("ENF_SUMMARY_TEXT") else "") if x)}
+        day = echo_date(c.get("ACTIVITY_STATUS_DATE")) or echo_date(c.get("CASE_STATUS_DATE"))
+        pen = money(c.get("TOTAL_PENALTY_ASSESSED_AMT"))
+        rows.append({**base, "id": f"echocase:{case}:case", "noticeType": f"EPA 연방 집행 사건 {case}" + (f"(상태일 {day})" if day else "")
+                     + (f" · 부과 벌금 합 ${pen:,}" if pen else ""), "tier": "A" if day and day >= recent else "C", **({"posted": day} if day else {})})
+        for k in concl.get(case, []):
+            d = echo_date(k.get("SETTLEMENT_ENTERED_DATE")) or echo_date(k.get("SETTLEMENT_LODGED_DATE"))
+            fed, stl, sep, cac = (money(k.get(x)) for x in ("FED_PENALTY_ASSESSED_AMT", "STATE_LOCAL_PENALTY_AMT", "SEP_AMT", "COMPLIANCE_ACTION_COST"))
+            money_bits = " · ".join(x for x in (f"연방 벌금 ${fed:,}" if fed else "", f"주·지방 벌금 ${stl:,}" if stl else "",
+                                                f"환경 보완 사업(SEP) ${sep:,}" if sep else "", f"이행 비용 ${cac:,}" if cac else "") if x)
+            rows.append({**base, "id": f"echocase:{case}:concl:{k.get('ENF_CONCLUSION_ID')}",
+                         "noticeType": f"EPA 연방 집행 사건 {case} 결론(합의·명령) {k.get('ENF_CONCLUSION_NAME') or ''}".strip()
+                         + (f" · 제출 {echo_date(k.get('SETTLEMENT_LODGED_DATE'))}" if echo_date(k.get("SETTLEMENT_LODGED_DATE")) else "")
+                         + (f" · 확정 {echo_date(k.get('SETTLEMENT_ENTERED_DATE'))}" if echo_date(k.get("SETTLEMENT_ENTERED_DATE")) else "")
+                         + (f" · {money_bits}" if money_bits else "") + (f" · 법 {k['PRIMARY_LAW']}" if k.get("PRIMARY_LAW") else ""),
+                         "tier": "A" if d and d >= recent else "C", **({"posted": d} if d else {})})
+    return rows, len(hits)
+
+
+def cases(get, beat_of, file_state=None, *, today=None, term_list=None, max_bytes=CASES_MAX_BYTES):
+    """연방 집행 사건 내려받기 → (사실 줄, 원천 상태, 새 파일 상태). 파일이 그대로면(304) 줄 없음(직전 기억 그대로)."""
+    import tempfile
+    import zipfile
+    today = today or dt.date.today()
+    check = {"source": CASE_SOURCE, "status": "ok", "returned": 0, "via": "download"}
+    fs = dict(file_state or {})
+    allowed = exporter_robots(get)
+    if allowed is not True:
+        return [], {**check, "status": "failed" if allowed is None else "blocked",
+                    "error": "robots.txt 못 읽음" if allowed is None else "robots.txt가 막음 — 읽지 않음"}, fs
+    headers = dict(UA)
+    if fs.get("etag"):
+        headers["If-None-Match"] = fs["etag"]
+    if fs.get("lastModified"):
+        headers["If-Modified-Since"] = fs["lastModified"]
+    try:
+        r = get(CASES, headers=headers, timeout=TIMEOUT, stream=True)
+    except Exception as e:  # noqa: BLE001
+        return [], {**check, "status": "failed", "error": f"내려받기 {type(e).__name__}"}, fs
+    if r.status_code == 304:
+        return [], {**check, "unchanged": True, "note": f"주간 파일 그대로({fs.get('lastModified') or '?'})"}, fs
+    if r.status_code != 200:
+        return [], {**check, "status": "failed", "error": f"내려받기 HTTP {r.status_code}"}, fs
+    h = getattr(r, "headers", None) or {}
+    with tempfile.TemporaryFile() as fh:
+        n = 0
+        for chunk in r.iter_content(1 << 20):
+            n += len(chunk)
+            if n > max_bytes:
+                return [], {**check, "status": "failed", "error": f"파일이 {max_bytes >> 20}MB를 넘음 — 읽지 않음"}, fs
+            fh.write(chunk)
+        fh.seek(0)
+        try:
+            with zipfile.ZipFile(fh) as zf:
+                rows, matched = case_rows(zf, beat_of, today, term_list)
+        except (zipfile.BadZipFile, ValueError) as e:
+            return [], {**check, "status": "failed", "error": f"파일 꼴 {str(e)[:40] or type(e).__name__}"}, fs
+    return rows, {**check, "returned": len(rows), "cases": matched, "note": f"주간 파일 {h.get('Last-Modified') or '?'}"}, \
+        {"etag": h.get("ETag"), "lastModified": h.get("Last-Modified"), "bytes": n}
+
+
 def exporter_facilities(get, beat_of, file_state=None, *, term_list=None, max_bytes=EXPORTER_MAX_BYTES):
     """ECHO 공식 내려받기 파일 → (시설 목록, 원천 상태, 새 파일 상태{etag, lastModified, checkedAt}). 파일이 그대로면(304) 시설 목록은 []
     (직전 시설 줄·사실 줄을 그대로 둔다 — 새 사실 없음). 실패는 상태로만."""
