@@ -1163,6 +1163,30 @@ def publisher_refusal_rows(root: Path, now: datetime):
     return rows
 
 
+def kipris_groups_note(ledger, now):
+    """12-18: 묶음별 장부(특허 700·상표 180)와, 특허를 이 달 지금까지 속도로 쓰면 언제 한도에 닿는지(그 뒤 달 끝까지 특허 공개 수집이 멈춘다).
+    12-16까지 특허 468/700(하루 ~29회) — 이 속도면 12-24쯤 한도. 상표는 월요일에만 몰려 쓰여 하루 속도로 내다보지 않는다."""
+    import calendar
+    used, lim = ledger.get("groupUsed") or {}, ledger.get("groupLimits") or {}
+    parts = [f"{ko} {used.get(g)}/{lim.get(g)}" for g, ko in (("patent", "특허"), ("trademark", "상표")) if used.get(g) is not None and lim.get(g)]
+    if not parts:
+        return ""
+    tail = ""
+    try:
+        y, m = (int(x) for x in str(ledger.get("month") or "").split("-"))
+        local = now.astimezone(KST) if now.tzinfo else now
+        p_used, p_lim = int(used.get("patent") or 0), int(lim.get("patent") or 0)
+        if (local.year, local.month) == (y, m) and p_used and p_lim and p_used < p_lim:
+            days_left = (p_lim - p_used) / (p_used / local.day)
+            if local.day + days_left < calendar.monthrange(y, m)[1]:
+                tail = f" — 지금 속도면 특허 {(local + timedelta(days=int(days_left))).strftime('%m-%d')}쯤 한도(그 뒤 달 끝까지 특허 공개 수집 멈춤, 다음 달 1일 초기화)"
+        elif (local.year, local.month) == (y, m) and p_lim and p_used >= p_lim:
+            tail = " — 특허 한도 닿음(다음 달 1일까지 특허 공개 수집 멈춤)"
+    except (ValueError, ZeroDivisionError):
+        pass
+    return " · 묶음별 " + " · ".join(parts) + tail
+
+
 def publisher_robots_rows(root: Path, now: datetime):
     """12-17: robots.txt가 이 수집기·AI 수집기 이름을 막아 외신 수집이 읽지 않는 매체 RSS — 고장이 아니라 지킴(문제 아님, 안내 줄).
     이 매체의 새 기사 0건은 미확인이다."""
@@ -1214,6 +1238,7 @@ def build_health(root: Path, now: datetime):
                      "ageHours": age_hours(last.get("patent"), now), "expectedMaxAgeHours": 72,
                      "problem": not last.get("patent") or (age_hours(last.get("patent"), now) or 0) > 72,
                      "note": (f"이번 달({ledger.get('month')}) 장부 {ledger.get('counted')}/{ledger.get('monthlyLimit')}회(이 저장소가 센 수 — 계정 실제 사용량 아님)"
+                              f"{kipris_groups_note(ledger, now)}"
                               f" · 마지막 성공 특허 {str(last.get('patent') or '없음')[:16]} · 상표 {str(last.get('trademark') or '없음')[:16]}"
                               f" · {('제공기관 대기 ' + wait_txt) if waits else '대기 없음'}")})
     if kipris:
