@@ -1388,7 +1388,9 @@ def fetch_direct_factoryon(max_items=12):
           "recentLinks":0,"detailPagesFetched":0,"retained":0,"errors":[],"sampleRows":[]}
     DIRECT_DIAGNOSTICS["factoryon-industrial-sites"]=diag
     out=[];seen=set()
-    anchor_re=re.compile(r'<a\b[^>]+href=["\']([^"\']*)["\'][^>]*>(.*?)</a>',re.I|re.S)
+    # 12-13: href="javascript:fnSelectView('1637');"처럼 따옴표가 든 링크를 '…fnSelectView('까지만 읽어
+    # 공지 여러 건이 같은 링크로 묶여 첫 건만 남았다 — 감싼 따옴표 짝까지 읽는다
+    anchor_re=re.compile(r'<a\b[^>]+href=(["\'])(.*?)\1[^>]*>(.*?)</a>',re.I|re.S)
     date_re=re.compile(r"20\d{2}\s*[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}")
     material_re=re.compile(
         r"공장등록현황통계|산업단지|산업시설용지|산업용지|지식산업센터|공장설립|공장등록|입주계약|"
@@ -1410,9 +1412,12 @@ def fetch_direct_factoryon(max_items=12):
             continue
         for match in anchor_re.finditer(page):
             diag["anchorsScanned"]+=1
-            title=clean(match.group(2))
-            href=urllib.parse.urljoin(base,html.unescape(match.group(1).strip()))
-            if len(title)<8 or href==url or href in seen or ignore_re.search(title):
+            title=clean(match.group(3))
+            href=urllib.parse.urljoin(base,html.unescape(match.group(2).strip()))
+            # 자바스크립트 링크는 글마다 번호가 달라도 열 수 없으니 제목까지 묶어 중복을 가른다
+            is_js=href.lower().startswith("javascript:")
+            key=(href,title) if is_js else href
+            if len(title)<8 or href==url or key in seen or ignore_re.search(title):
                 continue
             if not material_re.search(title):
                 continue
@@ -1436,13 +1441,14 @@ def fetch_direct_factoryon(max_items=12):
             if dt<cutoff or dt>now+timedelta(hours=6):
                 continue
             diag["recentLinks"]+=1
-            seen.add(href)
+            seen.add(key)
             detail=""
-            try:
-                detail=clean(decode_web_bytes(get(href,timeout=8)))[:10000]
-                diag["detailPagesFetched"]+=1
-            except Exception:
-                pass
+            if not is_js:   # 자바스크립트 링크는 주소가 아니다 — 받으려다 실패만 남긴다
+                try:
+                    detail=clean(decode_web_bytes(get(href,timeout=8)))[:10000]
+                    diag["detailPagesFetched"]+=1
+                except Exception:
+                    pass
             body=title+" "+detail
             companies=target_hits(body)
             # These are leads for plant/industrial-site follow-up, not scoops by
