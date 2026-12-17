@@ -415,13 +415,15 @@ def stale_at_first_seen(p):
 
 def retry_lots(previous, now, *, env=None):
     """평일(화~금) 재시도: 월요일 실행에서 조회 실패한 번지 이름 집합. None이면 전체 실행(월요일·강제·직전 결과 없음),
-    빈 집합이면 건너뜀. 11-03: 월요일 실행에서 4개 번지(빈 응답 3·HTTP 503 1)가 실패한 채 다음 월요일까지 미확인으로 남았다."""
+    빈 집합이면 건너뜀. 11-03: 월요일 실행에서 4개 번지(빈 응답 3·HTTP 503 1)가 실패한 채 다음 월요일까지 미확인으로 남았다.
+    12-17: 시간 한도로 묻지 못한 번지(archLeft)도 — 12-14 월요일 실행 '시간 한도 — 남은 134개 번지 미조회'가 화~목 재시도에서
+    '조회 실패 번지 없음 — 건너뜀'으로 한 주 내내 남았다(radar_health '건축인허가 연속 실패')."""
     env = os.environ if env is None else env
     if str(env.get("FORCE_RUN", "")).lower() in ("1", "true", "yes") or env.get("GITHUB_EVENT_NAME") == "push":
         return None
     if now.astimezone(KST).weekday() == 0 or not isinstance(previous, dict) or not previous.get("baselineSince"):
         return None
-    return {str(x.get("parcel")) for x in previous.get("archFailed") or [] if x.get("parcel")}
+    return {str(x.get("parcel")) for x in (previous.get("archFailed") or []) + (previous.get("archLeft") or []) if x.get("parcel")}
 
 
 def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, clock=time.monotonic, juso_key=None, only=None):
@@ -534,7 +536,7 @@ def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, cloc
         if p.get("sigunguCd"):
             by_parcel.setdefault((p["sigunguCd"], p["bjdongCd"], p["platGbCd"], p["bun"]), []).append(f)
     queried = fail = arch_left = dong_lots = dong_errors = 0
-    arch_refused, errs, arch_failed = None, {}, []
+    arch_refused, errs, arch_failed, arch_left_lots = None, {}, [], []
     # rows trimmed at KEEP_MAX were the oldest: one older than everything kept is not new when it shows up again
     trim_floor = min((str(x.get("permitted") or "") for x in old.values()), default="") if len(old) >= KEEP_MAX else ""
     show_cut = (now - dt.timedelta(days=SHOW_DAYS)).date().isoformat()
@@ -551,6 +553,8 @@ def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, cloc
             continue
         if clock() - start > TOTAL_BUDGET_S:
             arch_left += 1
+            p0 = parcels.get(facs[0]["id"]) or {}
+            arch_left_lots.append({"company": facs[0]["company"], "plant": facs[0].get("cmpnyNm"), "parcel": p0.get("jibun") or p0.get("road")})
             continue
         try:
             rows = arch_rows(caller, {"sigunguCd": sg, "bjdongCd": bj, "platGbCd": gb, "bun": bun}, sleep)
@@ -662,7 +666,7 @@ def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, cloc
     status = ("unset" if statuses == {"unset"} else "failed" if statuses <= {"failed", "unset"} and "failed" in statuses
               else "partial" if statuses - {"ok"} else "complete")
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "permits": kept, "parcels": parcels,
-            "rules": RULES, "plants": len(factories), "archFailed": arch_failed[:80],
+            "rules": RULES, "plants": len(factories), "archFailed": arch_failed[:80], "archLeft": arch_left_lots[:400],
             "unresolved": [{"company": f["company"], "plant": f.get("cmpnyNm"), "road": road_query(f.get("rnAdres")),
                             "error": (parcels.get(f["id"]) or {}).get("error") or "미조회"}
                            for f in factories if not (parcels.get(f["id"]) or {}).get("sigunguCd")][:80], "parcelsResolved": sum(1 for p in parcels.values() if p.get("sigunguCd")), "baselineMarked": True, "archFirstMarked": True, "pagedMarked": True, "archPagedMarked": True,
@@ -687,10 +691,10 @@ def main():
         return
     only = retry_lots(previous, now)
     if only is not None and not only:
-        print("::notice title=kr-building::월요일 실행에 조회 실패 번지 없음 — 평일 재시도 건너뜀(결과 유지)")
+        print("::notice title=kr-building::직전 실행에 조회 실패·시간 한도로 남은 번지 없음 — 평일 재시도 건너뜀(결과 유지)")
         return
     if only:
-        print(f"::notice title=kr-building::평일 재시도 — 월요일에 조회 실패한 번지 {len(only)}곳만 다시 조회")
+        print(f"::notice title=kr-building::평일 재시도 — 직전 실행에서 조회 실패·시간 한도로 남은 번지 {len(only)}곳만 다시 조회")
     doc = run(resolve_keys(), factories, now=now, previous=previous, juso_key=os.environ.get("JUSO_CONFM_KEY", "").strip() or None, only=only)
     new = [x for x in doc["permits"] if x.get("isNew")]
     print(f"::notice title=kr-building::상태 {doc['status']} · 공장 {doc.get('plants')} · 번지 확인 {doc.get('parcelsResolved')} · "
