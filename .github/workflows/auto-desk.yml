@@ -91,6 +91,9 @@ jobs:
           python -m unittest discover -s tests -p 'test_collector_publication_dates.py' -v
           python -m unittest discover -s tests -p 'test_auto_news_feed_health.py' -v
       - name: Collect domestic auto industry news
+        env:
+          # 12-17: 외신 제목 번역은 워커(Workers AI)만 — 구글 비공식 번역 주소는 robots.txt가 막는다. 토큰은 워커 인증에만
+          MCP_ACCESS_TOKEN: ${{ secrets.MCP_ACCESS_TOKEN }}
         run: python collector.py
       - name: Validate industry RSS date and source-failure gates
         run: |

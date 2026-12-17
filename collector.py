@@ -160,11 +160,13 @@ def parse_feed(category,query,global_feed=False,source_hint='',provider='google'
     return out
 
 def translate(text):
+    """12-17: 구글 비공식 번역 주소(translate.googleapis.com/translate_a)는 robots.txt가 막고 공식 API도 아니다 — 워커(Workers AI)만.
+    워커 토큰이 없거나 번역이 안 되면 원문 그대로(전에도 Actions에서 구글 주소가 막혀 대부분 원문 그대로였다)."""
     text=clean(text)[:900]
     if not text:return ''
     try:
-        u='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ko&dt=t&q='+urllib.parse.quote(text)
-        raw=json.loads(get(u,10));return ''.join(p[0] for p in raw[0] if p and p[0]).strip()
+        from global_collector import worker_translate
+        return worker_translate(text) or text
     except Exception:return text
 
 def same_issue(a,b):
