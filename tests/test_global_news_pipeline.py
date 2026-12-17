@@ -202,6 +202,15 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertIn('"Hyundai Metaplant"', dict(gc.QUERIES)["출입처·미국 공장(루이지애나·조지아)"])
         self.assertFalse(gc.FOREIGN_OK.search("WBRZ"))
 
+    def test_us_plant_charity_drives_are_not_plant_news_12_12(self):
+        """12-12: WSFA 장난감 기부 행사가 '현대차 앨라배마 공장' B로 떴다 — 물품 모으기 행사는 공장 소식이 아니다."""
+        for t in ("Hyundai Motor Manufacturing Alabama holds 22nd annual Toys for Tots drive",
+                  "Kia Georgia employees host coat drive for local shelter", "Hyundai Metaplant food drives collect 10,000 meals"):
+            self.assertTrue(gc.US_COMMUNITY.search(t), t)
+        for t in ("Hyundai Motor Manufacturing Alabama adds third shift at Montgomery plant",
+                  "Hyundai Metaplant drives up battery output", "Kia Georgia plant to build new EV model"):
+            self.assertFalse(gc.US_COMMUNITY.search(t), t)
+
     def test_hyundai_posco_joint_venture_is_hyundai_steel_not_hyundai_motor_12_06(self):
         self.assertEqual(gc.beat_companies("Port approves $400M dock financing for Hyundai-POSCO mill"),["포스코","현대제철"])
         self.assertEqual(gc.beat_companies("Hyundai Posco Louisiana Steel signs power deal"),["포스코","현대제철"])
