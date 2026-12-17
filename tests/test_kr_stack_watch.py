@@ -1021,7 +1021,7 @@ class EndRetry(unittest.TestCase):
         doc = w.run(CFG_SMALL, now=self.t, previous=self.first, key="k", get=Api(world(self.t), down={"영풍"}), sleep=lambda s: None)
         chk = doc["checks"][0]
         self.assertEqual((doc["status"], chk["retried"], chk["recovered"]), ("partial", 1, 0))
-        self.assertIn("영풍(ReadTimeout · 30초 뒤 다시 물어도 ReadTimeout)", chk["error"])
+        self.assertIn("영풍(ReadTimeout, 30초 뒤 다시 물어도 ReadTimeout)", chk["error"])
         self.assertEqual(next(s for s in doc["sites"] if s["name"] == "㈜영풍석포제련소").get("missingRuns", 0), 0)
         # 호출 제한(HTTP 429)·열쇠 오류는 다시 묻지 않는다
         base = Api(world(self.t))
