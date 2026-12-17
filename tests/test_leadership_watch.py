@@ -1321,3 +1321,57 @@ class RobotsRetry(unittest.TestCase):
         self.assertEqual(len(n), 1)                                       # 연결 문제가 아니면 다시 묻지 않는다
         self.assertEqual(w.robots_parser(lambda *a, **k: R(503, ""), "https://ex.example.com/a", sleep=lambda s: None),
                          (None, "robots.txt HTTP 503"))                   # 5xx는 받은 대로(이번 실행 건너뜀)
+
+
+class OrsrFallback(unittest.TestCase):
+    """12-17: 슬로바키아 RPO가 자주 503 — 끝내 안 열리면 법원 상업 등기(ORSR) 현재 발췌로 등기 이사 선임일 묶음만 맞춰 본다(이름은 안 읽음)."""
+    SEARCH = '<html><body><a href="vypis.asp?ID=4321&amp;SID=2&amp;P=0">Aktuálny</a><a href="vypis.asp?ID=4321&SID=2&P=1">Úplný</a></body></html>'
+
+    @staticmethod
+    def vypis(*days):
+        rows = "".join(f"<tr><td>Kwang Su S.</td><td>Vznik funkcie: {d}</td></tr>" for d in days)
+        return (f"<html><body><span class='tl'>Obchodné meno:</span> Plant s.r.o.<span class='tl'>Štatutárny orgán:</span>"
+                f"<table>{rows}</table><span class='tl'>Konanie menom spoločnosti:</span> ...</body></html>")
+
+    def run_with(self, vypis_html, search=None, rpo_code=503):
+        sk = [REG_PAGES[1]]
+        first = w.run(sk, now=NOW - dt.timedelta(days=1), get=reg_get(), sleep=nosleep)
+        self.assertEqual(first["pages"][0]["status"], "ok")
+        calls = []
+
+        def get(url, headers=None, timeout=None, **kw):
+            calls.append(url)
+            if url.endswith("/robots.txt"):
+                return R(406, "")
+            if "/rpo/v1/" in url:
+                return R(rpo_code, "")
+            if "hladaj_ico.asp" in url:
+                return R(200, search if search is not None else self.SEARCH)
+            if "vypis.asp?ID=4321&SID=2&P=0" in url:
+                return R(200, vypis_html)
+            raise AssertionError(url)
+        return w.run(sk, now=NOW, previous=first, get=get, sleep=nosleep), calls
+
+    def test_same_start_dates_count_as_checked(self):
+        doc, calls = self.run_with(self.vypis("01.01.2024"))
+        page = doc["pages"][0]
+        self.assertEqual(page["status"], "ok")
+        self.assertIn("ORSR) 현재 발췌로 등기 이사 1명·선임일 묶음 같음 확인", page["note"])
+        self.assertTrue(page.get("people"))                                        # 직전 명단은 그대로(이름 비교는 RPO가 열리면)
+        self.assertEqual(sum("/rpo/v1/search" in u for u in calls), 2 + w.REGISTRY_RETRIES)   # 처음·끝에 다시(곧바로 다시 묻기 몫 포함) 뒤 ORSR
+        self.assertTrue(any("hladaj_ico.asp" in u for u in calls))
+        self.assertFalse([e for e in doc["events"] if e.get("pageId") == "plant-sk-register" and e["detectedAt"] == doc["generatedAt"]])
+
+    def test_different_start_dates_are_flagged_not_alerted(self):
+        doc, _ = self.run_with(self.vypis("01.01.2024", "05.12.2026"))
+        page = doc["pages"][0]
+        self.assertEqual(page["status"], "partial")
+        self.assertIn("등기 이사 2명 — 직전 명단 1명과 선임일 묶음이 다름", page["note"])
+        self.assertFalse([e for e in doc["events"] if e["detectedAt"] == doc["generatedAt"]])   # 이름 없이 사건은 안 올린다
+
+    def test_orsr_failure_keeps_the_rpo_failure(self):
+        doc, _ = self.run_with(self.vypis("01.01.2024"), search="<html>nothing</html>")
+        page = doc["pages"][0]
+        self.assertEqual(page["status"], "failed")
+        self.assertIn("(ORSR 대조도 못 함: 현재 발췌 고리 0개)", page["error"])
+        self.assertNotIn(" · ", page["error"])
