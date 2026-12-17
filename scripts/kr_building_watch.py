@@ -39,9 +39,12 @@ CONNECT_STREAK = 3  # this many connection failures in a row: the address servic
 PARCEL_TTL_DAYS = 180
 SHOW_DAYS = 400
 KEEP_MAX = 2000  # a full run keeps ~600 (10-29); trimmed rows are told apart from new ones by date (see run)
-# GitHub job timeout is 30 min: stop looking up addresses at 13 min and permits at 25 min, save what was done
-ADDR_BUDGET_S = 13 * 60
-TOTAL_BUDGET_S = 25 * 60
+# GitHub job timeout is 60 min: stop looking up addresses at 20 min and permits at 50 min, save what was done.
+# 12-18: 25분 한도로는 번지 295곳 중 ~200곳만 물어(번지마다 ~7초) 월요일 전체 실행이 늘 100곳 넘게 남겼고, 평일 13:30 재시도까지
+# 수집 상태가 'n회 연속 실패'로 남았다(12-14~12-17 6회). 한 실행에 다 묻도록 한도를 두 배로(호출 수는 같다 — 나눠 묻던 것을 한 번에).
+# 연결 끊김·시간 초과는 arch_page가 이미 2초·5초 뒤 두 번 더 묻는다(RETRY_WAITS)
+ADDR_BUDGET_S = 20 * 60
+TOTAL_BUDGET_S = 50 * 60
 BIG_AREA = 1000.0
 SMALL_AREA = 300.0
 STALE_DAYS = 90   # 처음 본 날 기준 허가·착공·준공이 모두 이보다 오래면 C(자료에 늦게 올라온 옛 허가)
