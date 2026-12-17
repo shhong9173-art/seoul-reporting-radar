@@ -6561,6 +6561,15 @@ test('노동위 회의(kr-labor): radar_today에 조정·부당노동행위 A·�
   assert.doesNotMatch((await call('kr_official', { section: 'labor', company: '포스코' }, opts)).text, /현대자동차 주식회사/);
   // 11-21: 첫 화면만 실패하고 달력 회의는 읽은 위원회는 radar_today 감시 상태 줄에 그렇게 적는다(빠진 건 달력 수집 뒤 새로 잡힌 회의뿐)
   assert.match(r.text, /노동위 회의\(조정·심판\): 일부 실패 3건\(서울지방노동위원회, 경남지방노동위원회, 부산지방노동위원회\(첫 화면만 실패 — 달력 회의는 읽음\)\)/);
+  // 12-17: 여러 실행 연속으로 안 열리는 회의 상세는 위원회 상태에 안 세고(정상) 안내 줄·구역 머리에 '그 회의 사건 미확인'으로
+  const doc2 = { ...doc, checks: [{ source: '경남지방노동위원회', status: 'ok', returned: 4, stuck: 2, stuckNote: '원천에서 안 열리는 회의 상세 2건' },
+    { source: '중앙노동위원회', status: 'ok', returned: 3 }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-labor', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc2) }), env, {})).status, 200);
+  const h = await call('radar_health', {}, opts);
+  assert.match(h.text, /· 노동위 회의\(조정·심판\): 원천에서 계속 안 열리는 회의 상세 2건\(경남지방노동위원회 2\) — 여러 실행 연속 실패라 원천 쪽 오류로 보고 상태에는 안 셈 · 그 회의 사건은 미확인/);
+  assert.doesNotMatch(h.text, /- 노동위 회의\(조정·심판\): 일부 실패/);
+  const k2 = await call('kr_official', { section: 'labor' }, opts);
+  assert.match(k2.text, /원천: 노동위원회 2\/2곳 정상 · .* · 원천에서 계속 안 열리는 회의 상세\(그 회의 사건 미확인\): 경남지노위 2건/);
 });
 
 test('kr_official 건축허가·통합환경허가·부정당제재·굴뚝 머리(12-12): 저장된 결과 뒤 GitHub 실행 실패를 그 구역 머리에', async () => {
