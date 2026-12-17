@@ -72,6 +72,10 @@ class TransientError(RuntimeError):
     pass
 
 
+class RateLimited(TransientError):
+    """12-17: DART 020(요청 제한 초과 — 키의 하루 한도) — 다시 묻지 않는다(다음 실행에)."""
+
+
 def num(value):
     """'1,234' / '-0.50' / '－' → float or None."""
     text = str(value if value is not None else "").replace(",", "").replace("－", "-").strip()
@@ -108,12 +112,16 @@ def fetch(endpoint, key, corp_code, *, get=None, sleep=time.sleep, attempts=3, p
             status = str(body.get("status"))
             if status == "013":
                 return "no_data", []
-            if status in ("020", "800", "900"):
+            if status == "020":
+                raise RateLimited(f"DART {status}: {body.get('message')}")
+            if status in ("800", "900"):
                 raise TransientError(f"DART {status}: {body.get('message')}")
             if status != "000":
                 raise RuntimeError(f"DART {status}: {body.get('message')}")
             rows = body.get("list") or []
             return "checked", [x for x in rows if isinstance(x, dict)]
+        except RateLimited:
+            raise
         except TransientError as e:
             last = e
         except errors as e:
