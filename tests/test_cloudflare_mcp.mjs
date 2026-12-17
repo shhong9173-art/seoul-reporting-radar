@@ -21,8 +21,8 @@ import { publicationDate, verifyEvidence } from '../cloudflare/evidence.mjs';
 import { allowedUrl, binaryKind, dartViewerDocs, relayKey } from '../cloudflare/live_tools.mjs';
 import { foreignGloss } from '../cloudflare/gloss.mjs';
 import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, weekdayHours } from '../cloudflare/screen.mjs';
-import { catchUpDue, dueAt, newsDue, nextSlot, rerunDue, runSchedule, slotNear, SLOTS } from '../cloudflare/dispatch.mjs';
-import { failStreak, mergeRuns, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
+import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, runSchedule, slotNear, SLOTS } from '../cloudflare/dispatch.mjs';
+import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
 import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
@@ -1506,6 +1506,56 @@ test('실패한 수집 실행 한 번 다시 요청(12-18): 국내 공공 원천
   assert.deepEqual(rerunDue(wf, [{ rerunOf: 11 }], new Date('2026-12-17T09:00:00Z')), []);
   // push(시험) 실행 실패는 다시 요청 안 함
   assert.deepEqual(rerunCandidates({ 'kr-insolvency.yml': { runs: [{ id: 12, at: '2026-12-17T08:20:00Z', c: 'failure', e: 'push' }] } }, Date.parse('2026-12-17T09:00:00Z')), []);
+});
+
+test('접속 장애 저장본 한 번 다시 요청(12-18): 성공한 실행이라도 저장본에 networkOutage가 있으면 20분 뒤 한 번, 3시간에 한 번까지', async () => {
+  // 12-18 06:30 KST 지자체 고시·공고: 40곳 중 27곳 ConnectTimeout(1분 뒤 다시도 0곳) — 실행은 성공(일부 실패), 다음 칸 16:20
+  const opts = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const run = (id, file, at, c = 'success', e = 'workflow_dispatch') => ({ id, path: `.github/workflows/${file}`, name: file, run_started_at: at, created_at: at, status: 'completed', conclusion: c, event: e });
+  const list = [run(40, 'kr-local.yml', '2026-12-17T21:30:00Z'), run(50, 'scoop-screen.yml', '2026-12-17T22:10:00Z')];
+  const ingest = async (name, doc) => (await worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify(doc) }), opts.env, {})).status;
+  assert.equal(await ingest('kr-local', { schema: 'kr_local/v1', generatedAt: '2026-12-18T06:30:41+09:00', status: 'partial', items: [],
+    checks: [{ source: '당진시', status: 'failed', error: 'ConnectTimeout' }], networkOutage: { down: 27, of: 40 } }), 200);
+  // 단독 심사 저장본은 장애 표시 없음 → 다시 요청 안 함
+  assert.equal(await ingest('scoop-screen', { schema: 'scoop_screen/v1', generatedAt: '2026-12-18T07:10:35+09:00', candidates: [], inputs: {}, counts: {} }), 200);
+  const asked = [];
+  const fetchMock = async (url) => {
+    if (url.includes('/actions/runs?')) return Response.json({ workflow_runs: list });
+    if (url.includes('/dispatches')) { asked.push(url.split('/workflows/')[1].split('/')[0]); return new Response(null, { status: 204 }); }
+    return new Response('{}', { status: 404 });
+  };
+  const res = await runSchedule(opts.env, new Date('2026-12-17T22:30:00Z'), { fetch: fetchMock, sleep: async () => {} });   // 07:30 KST — 1시간 뒤
+  assert.deepEqual(asked.filter((w) => w === 'kr-local.yml'), ['kr-local.yml']);
+  assert.ok(!asked.includes('scoop-screen.yml'), asked.join(','));
+  assert.deepEqual(res.filter((e) => e.rerunOf).map((e) => [e.workflow, e.status, e.rerunOf, e.rerunWhy]), [['kr-local.yml', 'ok', 40, 'outage']]);
+  // 30분 뒤: 같은 실행에는 다시 안 한다
+  asked.length = 0;
+  await runSchedule(opts.env, new Date('2026-12-17T23:00:00Z'), { fetch: fetchMock, sleep: async () => {} });
+  assert.ok(!asked.includes('kr-local.yml'), asked.join(','));
+  // 다시 요청한 실행(41)도 장애면 3시간 안에는 더 안 한다(다음 예약 칸에)
+  list.unshift(run(41, 'kr-local.yml', '2026-12-17T22:31:00Z'));
+  assert.equal(await ingest('kr-local', { schema: 'kr_local/v1', generatedAt: '2026-12-18T07:31:30+09:00', status: 'partial', items: [], checks: [],
+    networkOutage: { down: 20, of: 40 } }), 200);
+  await runSchedule(opts.env, new Date('2026-12-17T23:30:00Z'), { fetch: fetchMock, sleep: async () => {} });
+  assert.ok(!asked.includes('kr-local.yml'), asked.join(','));
+  // 순수 함수: 그 실행이 쓴 저장본인지(늦게 와서 건너뛴 예약 실행의 성공은 앞 실행 저장본이라 아님), 성공 실행만, 20분~3시간
+  const doc = { generatedAt: '2026-12-18T06:30:41+09:00', networkOutage: { down: 27, of: 40 } };
+  assert.ok(outageDoc(doc, '2026-12-17T21:30:00Z'));
+  assert.ok(!outageDoc(doc, '2026-12-18T01:00:00Z'));                     // 저장본이 실행 시작보다 앞(건너뛴 늦은 예약 실행)
+  assert.ok(!outageDoc({ ...doc, networkOutage: { down: 0, of: 40 } }, '2026-12-17T21:30:00Z'));
+  assert.ok(!outageDoc({ generatedAt: doc.generatedAt }, '2026-12-17T21:30:00Z'));
+  assert.ok(!outageDoc(null, '2026-12-17T21:30:00Z'));
+  const wf = { 'kr-local.yml': { runs: [{ id: 40, at: '2026-12-17T21:30:00Z', c: 'success', e: 'workflow_dispatch' }] },
+    'scoop-screen.yml': { runs: [{ id: 50, at: '2026-12-17T22:10:00Z', c: 'success', e: 'push' }] },
+    'us-epa.yml': { runs: [{ id: 60, at: '2026-12-17T21:20:00Z', c: 'success', e: 'workflow_dispatch' }] } };
+  assert.deepEqual(outageCandidates(wf, Date.parse('2026-12-17T21:40:00Z')), []);                     // 20분 전
+  assert.deepEqual(outageCandidates(wf, Date.parse('2026-12-17T22:30:00Z')).map((c) => [c.workflow, c.feed]), [['kr-local.yml', 'kr-local']]);
+  assert.deepEqual(outageCandidates(wf, Date.parse('2026-12-18T01:00:00Z')), []);                     // 3시간 넘음
+  assert.deepEqual(outageDue(wf, [{ at: '2026-12-17T22:00:00Z', workflow: 'kr-local.yml', rerunOf: 39, rerunWhy: 'outage' }], new Date('2026-12-17T22:30:00Z')), []);
+  assert.equal(outageDue(wf, [{ at: '2026-12-17T18:00:00Z', workflow: 'kr-local.yml', rerunOf: 39, rerunWhy: 'outage' }], new Date('2026-12-17T22:30:00Z')).length, 1);
+  // 모든 시·군이 실패해 저장하지 못한 실행(실패로 끝남)은 실패 다시 요청 목록이 맡는다
+  assert.equal(rerunCandidates({ 'kr-local.yml': { runs: [{ id: 42, at: '2026-12-17T21:30:00Z', c: 'failure', e: 'workflow_dispatch' }] } }, Date.parse('2026-12-17T22:30:00Z')).length, 1);
 });
 
 test('미국 관보 232조 줄(12-06): 품목이 사업보고서에 가장 많이 나온 출입처 + 품목으로 보도 대조', async () => {

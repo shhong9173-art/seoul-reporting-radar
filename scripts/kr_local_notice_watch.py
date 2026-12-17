@@ -711,9 +711,19 @@ def run(*, now, previous=None, post=None, sleep=time.sleep, cities=CITIES, brows
     failed = [c for c in checks if c["status"] == "failed"]
     status = "failed" if len(failed) == len(checks) else "partial" if any(c["status"] != "ok" for c in checks) else "complete"
     note = backup_suggestion(history)
+    outage = network_outage(checks, len(cities))
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "checks": checks, "items": items, "seen": seen,
             "rules": RULES, "cities": len(cities) + len(browser_cities), "directHistory": history,
-            **({"healthNote": note} if note else {}), **({"details": details} if details else {}), **({"secondPass": second} if second else {})}
+            **({"healthNote": note} if note else {}), **({"details": details} if details else {}), **({"secondPass": second} if second else {}),
+            **({"networkOutage": outage} if outage else {})}
+
+
+def network_outage(checks, direct):
+    """러너 쪽 접속 장애: 직접 읽는 시·군의 4분의 1 넘게 1분 뒤 다시 읽어도 연결 오류로 남았으면 {'down','of'}.
+    12-18 06:30 실행: 40곳 중 27곳 ConnectTimeout(1분 뒤 다시도 0곳) — 다음 칸은 16:20이라 열 시간 가까이 '일부 실패'였다.
+    저장본에 이 표시가 있으면 Cloudflare가 20분~3시간 뒤 한 번 다시 요청한다(cloudflare/gh_runs.mjs RERUN_ON_OUTAGE)."""
+    down = sum(1 for c in checks if c.get("status") == "failed" and c.get("error") in NET_ERRORS)
+    return {"down": down, "of": direct} if direct and down * 4 > direct else None
 
 
 def main():
@@ -754,6 +764,9 @@ def main():
           + history_notice(doc.get("directHistory")))
     if doc.get("healthNote"):
         print(f"::notice title=kr-local-backup::{doc['healthNote']}")
+    if doc.get("networkOutage"):
+        o = doc["networkOutage"]
+        print(f"::warning title=kr-local-outage::러너 쪽 접속 장애로 보임(직접 읽는 {o['of']}곳 중 {o['down']}곳 연결 오류) — Cloudflare가 20분 뒤 한 번 다시 요청")
     if not token:
         print("::warning title=kr-local-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return

@@ -927,5 +927,19 @@ class Screen(unittest.TestCase):
         self.assertEqual(seen["auth"], "Bearer tok")
 
 
+class DartOutage(unittest.TestCase):
+    def test_all_dart_reads_lost_to_connection_errors_mark_outage_12_18(self):
+        # 12-18 07:10: 원문 9건 모두 '원문 조회 실패(URLError)' — 20분 뒤 Auto Desk에선 DART 정상(러너 쪽 장애)
+        net = {"type": "단일판매ㆍ공급계약", "error": "원문 조회 실패(URLError) — 미확인"}
+        self.assertEqual(s.dart_outage([net] * 9), {"source": "DART 원문", "down": 9, "of": 9})
+        self.assertEqual(s.dart_outage([{**net, "error": "원문 조회 실패(TimeoutError) — 미확인"}] * 3)["down"], 3)
+        self.assertIsNone(s.dart_outage([net] * 2))                                                   # 두 건은 장애로 보지 않는다
+        self.assertIsNone(s.dart_outage([net] * 8 + [{"type": "x", "facts": [], "related": []}]))   # 하나라도 읽혔으면 아님
+        key = {"type": "x", "error": "원문 조회 실패(ValueError) — 미확인"}                          # ZIP 아님·키 오류는 다시 해도 같다
+        self.assertIsNone(s.dart_outage([net] * 8 + [key]))
+        self.assertIsNone(s.dart_outage([{"type": "x", "error": "원문 조회 예산 초과 — 미확인"}] * 5))
+        self.assertIsNone(s.dart_outage([]))
+
+
 if __name__ == "__main__":
     unittest.main()

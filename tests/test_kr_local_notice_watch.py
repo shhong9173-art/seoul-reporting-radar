@@ -391,6 +391,20 @@ class Local(unittest.TestCase):
         late = w.run(now=NOW, previous=None, post=post, sleep=lambda s: None, cities=cities, browser_cities=(), clock=lambda: next(ticks))
         self.assertNotIn("secondPass", late)
         self.assertEqual(sum(c["status"] == "failed" for c in late["checks"]), 3)
+        self.assertEqual(late["networkOutage"], {"down": 3, "of": 4})   # 다시 읽지 못한 채 4분의 1 넘게 연결 오류 → Cloudflare가 다시 요청
+        self.assertNotIn("networkOutage", doc)                          # 1분 뒤 다시 읽어 살아났으면 표시 없음
+        self.assertNotIn("networkOutage", one)                          # 한 곳만(사이트 탓)이면 표시 없음
+
+    def test_network_outage_marker_rules(self):
+        # 12-18 06:30: 40곳 중 27곳 ConnectTimeout, 1분 뒤 다시도 0곳 — 저장본에 표시해 Cloudflare가 20분~3시간 뒤 한 번 다시 요청
+        fail = lambda e: {"status": "failed", "error": e}
+        ok = {"status": "ok"}
+        self.assertEqual(w.network_outage([fail("ConnectTimeout")] * 27 + [ok] * 13, 40), {"down": 27, "of": 40})
+        self.assertEqual(w.network_outage([fail("ConnectionError")] * 11 + [ok] * 29, 40), {"down": 11, "of": 40})
+        self.assertIsNone(w.network_outage([fail("ConnectTimeout")] * 10 + [ok] * 30, 40))            # 4분의 1은 넘어야
+        self.assertIsNone(w.network_outage([fail("ReadTimeout")] * 20 + [ok] * 20, 40))              # 응답이 늦은 것은 사이트 탓일 수 있다
+        self.assertIsNone(w.network_outage([fail("HTTP 500")] * 30 + [ok] * 10, 40))
+        self.assertIsNone(w.network_outage([], 0))
 
     def test_cheongju_homepage_board(self):
         # 10-30 청주 홈페이지 고시공고 게시판 실제 모양(번호·공고번호·제목·부서·등록일)

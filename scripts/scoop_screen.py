@@ -1321,6 +1321,23 @@ def carry_first_seen(rows, previous, now):
     return rows
 
 
+DART_NET_FAIL = re.compile(r"원문 조회 실패\((?:URLError|TimeoutError|timeout|ConnectTimeout|ConnectionError|ReadTimeout|"
+                           r"RemoteDisconnected|ConnectionResetError|ConnectionRefusedError|IncompleteRead)\)")
+
+
+def dart_outage(filings):
+    """DART 원문 읽기가 하나도 안 되고 3건 이상이 모두 연결 오류면 {'source','down','of'} — 러너 쪽 접속 장애로 본다.
+    12-18 07:10 실행: 원문 9건 모두 URLError(20분 뒤 07:30 Auto Desk에선 DART 정상) — 다음 칸 15:10까지 아침 내내 원문 요점이 비었다.
+    저장본에 이 표시가 있으면 Cloudflare가 20분~3시간 뒤 한 번 다시 요청한다(cloudflare/gh_runs.mjs RERUN_ON_OUTAGE).
+    키 오류·ZIP 아님 같은 다른 실패가 섞이면 표시하지 않는다(다시 해도 같다)."""
+    errs = [str(x.get("error") or "") for x in filings if isinstance(x, dict) and x.get("error")]
+    read = sum(1 for x in filings if isinstance(x, dict) and x.get("facts") is not None and not x.get("error"))
+    net = [e for e in errs if DART_NET_FAIL.search(e)]
+    if read or len(net) < 3 or len(net) != len(errs):
+        return None
+    return {"source": "DART 원문", "down": len(net), "of": len(filings)}
+
+
 def report(rows, *, now, inputs):
     counts = {v: sum(1 for r in rows if r["verdict"] == v) for v in ("미보도 후보", "관련 보도 있음", "같은 수치 선행", "미확인")}
     return {"schema": SCHEMA, "generatedAt": now.isoformat(timespec="seconds"), "inputs": inputs,
@@ -1371,6 +1388,7 @@ def main():
             print(c["company"], "|", queries(c) if c["terms"] else "(원문 공시 제목을 읽은 뒤 질의)", "|", c["numbers"][:4])
         return
     dart_key = os.environ.get("DART_API_KEY", "").strip()
+    outage = None
     if dart_key:
         # Original filing facts and same-company prior comparison for DART leads that could reach the reporter.
         import requests
@@ -1390,6 +1408,9 @@ def main():
         inputs["filingFacts"] = {"read": sum(1 for x in got if x.get("facts") is not None and not x.get("error")),
                                  "routine": sum(1 for x in got if x.get("routine")), "failed": sum(1 for x in got if x.get("error"))}
         print(f"::notice title=scoop-screen-filings::DART 원문 요점 {inputs['filingFacts']['read']}건 · 일상 {inputs['filingFacts']['routine']}건 · 실패 {inputs['filingFacts']['failed']}건")
+        outage = dart_outage(got)
+        if outage:
+            print(f"::warning title=scoop-screen-outage::DART 원문 {outage['down']}건 모두 연결 오류 — 러너 쪽 접속 장애로 보고 Cloudflare가 20분 뒤 한 번 다시 요청")
     else:
         print("::warning title=scoop-screen-filings::DART_API_KEY 미설정 — 원문 요점·직전 비교 생략")
     cands, inputs["bodyTitles"] = apply_body_titles(cands)
@@ -1402,6 +1423,8 @@ def main():
     if inputs["correctionChecks"]:
         print(f"::notice title=scoop-screen-corrections::정정 중 큰 변경 {inputs['correctionChecks']}건 정정 내용으로 다시 대조")
     doc = report(rows, now=now, inputs=inputs)
+    if outage:
+        doc["networkOutage"] = outage
     if a.out:
         Path(a.out).write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
     ch = {k: sum(1 for r in rows if r["channels"][k]["status"] == "ok") for k in ("naver", "bing", "google")}
