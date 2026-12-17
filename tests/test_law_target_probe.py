@@ -21,7 +21,11 @@ class Probe(unittest.TestCase):
         lines = []
         p.probe(lambda url, params=None, timeout=None: R(XML), "k", "ftc", out=lines.append)
         self.assertEqual(len(lines), 1)
-        self.assertIn("ftc HTTP 200 · 결과 00 NORMAL · 전체 2 · 줄 2 · 칸 결정문일련번호,사건명,의결일자 · 날짜 칸 값 20261201, 20261115", lines[0])
+        self.assertIn("ftc HTTP 200 · 결과 00 NORMAL · 전체 2 · 줄 2 · 칸 결정문일련번호,사건명,의결일자 · 가장 늦은 날짜 2026-12-01, 2026-11-15", lines[0])
+        p.probe(lambda url, params=None, timeout=None: R(XML), "k", "ftc", query="현대자동차", out=lines.append)
+        self.assertIn("ftc(질의 5자) HTTP 200", lines[1])
+        self.assertNotIn("현대자동차", lines[1])
+        self.assertEqual((p.norm_day("2011.2.22."), p.norm_day("20261201"), p.norm_day("2026-12-01"), p.norm_day("0.0.0.")), ("2011-02-22", "2026-12-01", "2026-12-01", ""))
         self.assertNotIn("가상 회사", lines[0])
 
     def test_not_xml_and_errors(self):
