@@ -41,7 +41,7 @@ class R:
 
 
 def go(rows, previous=None, code=200):
-    return w.run(now=NOW, previous=previous, get=lambda *a, **k: R(code, zipped(rows)))
+    return w.run(now=NOW, previous=previous, get=lambda *a, **k: R(code, zipped(rows)), sleep=lambda s: None)
 
 
 class Epa(unittest.TestCase):
