@@ -386,7 +386,8 @@ class MainRunTest(unittest.TestCase):
                 return 1, [{"dataCrtYm": "202610"}]
 
         out = io.StringIO()
-        env = {"DATA_GO_KR_KEY": "k", "MCP_ACCESS_TOKEN": "t", "GITHUB_EVENT_NAME": event}
+        # GITHUB_EVENT_PATH 비움: 예약 실행 중의 테스트 단계에서 실제 예약 칸이 끼어들지 않게(시각 기준 옛 규칙으로 검사).
+        env = {"DATA_GO_KR_KEY": "k", "MCP_ACCESS_TOKEN": "t", "GITHUB_EVENT_NAME": event, "GITHUB_EVENT_PATH": ""}
         with mock.patch.dict(os.environ, env), mock.patch.object(sys, "argv", ["kr_workforce_watch.py"]), \
                 mock.patch.object(private_store, "get", return_value=previous), \
                 mock.patch.object(private_store, "put", return_value=200) as put, \
