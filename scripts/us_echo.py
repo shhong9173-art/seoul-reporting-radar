@@ -112,6 +112,119 @@ class Throttled(RuntimeError):
     pass
 
 
+# 12-17: ECHO 웹 서비스(echodata.epa.gov)는 robots.txt 'Disallow: *'로 모든 수집기를 막는다(3.12 robotparser는 못 읽어 12-08부터 읽어 왔다 —
+# #1972로 멈춤). EPA가 같은 시설 줄을 주 1회 공식 내려받기 파일(ECHO Exporter, echo.epa.gov/files/echodownloads — robots 허용)로 낸다.
+# 탐침(12-17 mode:zip-header): echo_exporter.zip 428MB · ETag·Last-Modified 있음 · 안의 ECHO_EXPORTER.csv 2066MB·325만 줄·133칸.
+# 웹 서비스 칸 이름(FacName 등)으로 바꿔 fact_rows·compact·summary를 그대로 쓴다(사실 줄 id가 같다). 상세 보고서(DFR)는 웹 서비스라 부르지 않는다.
+EXPORTER = "https://echo.epa.gov/files/echodownloads/echo_exporter.zip"
+EXPORTER_CSV = "ECHO_EXPORTER.csv"
+EXPORTER_MAX_BYTES = 900 * 1024 * 1024
+EXPORTER_COLS = {"RegistryID": "REGISTRY_ID", "FacName": "FAC_NAME", "FacStreet": "FAC_STREET", "FacCity": "FAC_CITY", "FacState": "FAC_STATE",
+                 "FacZip": "FAC_ZIP", "FacCounty": "FAC_COUNTY", "FacComplianceStatus": "FAC_COMPLIANCE_STATUS", "FacSNCFlg": "FAC_SNC_FLG",
+                 "FacQtrsWithNC": "FAC_QTRS_WITH_NC", "FacInspectionCount": "FAC_INSPECTION_COUNT", "FacDateLastInspection": "FAC_DATE_LAST_INSPECTION",
+                 "FacDateLastInformalAction": "FAC_DATE_LAST_INFORMAL_ACTION", "FacFormalActionCount": "FAC_FORMAL_ACTION_COUNT",
+                 "FacDateLastPenalty": "FAC_DATE_LAST_PENALTY", "FacTotalPenalties": "FAC_TOTAL_PENALTIES",
+                 "CAAComplianceStatus": "CAA_COMPLIANCE_STATUS", "CAADateLastFormalAction": "CAA_DATE_LAST_FORMAL_ACTION",
+                 "CAALastPenaltyDate": "CAA_LAST_PENALTY_DATE", "CWAComplianceStatus": "CWA_COMPLIANCE_STATUS",
+                 "RCRAComplianceStatus": "RCRA_COMPLIANCE_STATUS", "RCRAPenalties": "RCRA_PENALTIES", "CAAHpvFlag": "CAA_HPV_FLAG"}
+EXPORTER_NEED = ("REGISTRY_ID", "FAC_NAME")
+DFR_ON = False          # 상세 보고서(get_dfr)는 웹 서비스(robots.txt가 막음) — 12-17부터 부르지 않는다
+
+
+def exporter_robots(get):
+    """echo.epa.gov robots.txt가 내려받기 파일을 막지 않는지(옛 robotparser·RFC 9309 모두). 4xx(406·429 빼고)는 없음 = 허용, 그 밖은 None."""
+    try:
+        r = get("https://echo.epa.gov/robots.txt", headers={**UA, "Accept": "text/plain, */*;q=0.8"}, timeout=30)
+    except Exception:  # noqa: BLE001
+        return None
+    if 400 <= r.status_code < 500 and r.status_code not in (406, 429):
+        return True
+    if r.status_code != 200:
+        return None
+    return robots_rfc.allowed_both(r.text, robots_rfc.OUR_AGENTS, EXPORTER)
+
+
+def exporter_rows(lines, beat_of, term_list=None):
+    """ECHO_EXPORTER.csv 줄(머리 포함) → (웹 서비스 칸 이름의 시설 줄 목록, 이름 규칙에서 빠진 수). 낱말은 시설 이름에 포함되면(대소문자 무시)."""
+    import csv
+    tl = [t for t in (term_list or terms()) if t]
+    rx = re.compile("|".join(re.escape(t) for t in sorted(tl, key=len, reverse=True)), re.I)
+    reader = csv.reader(lines)
+    head = next(reader, None) or []
+    idx = {name: i for i, name in enumerate(h.strip().strip('"') for h in head)}
+    missing = [c for c in EXPORTER_NEED if c not in idx]
+    if missing:
+        raise ValueError(f"칸 없음 {','.join(missing)}")
+    cols = {k: idx[v] for k, v in EXPORTER_COLS.items() if v in idx}
+    name_i = idx["FAC_NAME"]
+    out, dropped = {}, 0
+    for row in reader:
+        if len(row) <= name_i:
+            continue
+        name = row[name_i]
+        hits = [m.group(0).upper() for m in rx.finditer(name)]
+        if not hits:
+            continue
+        company = beat_of(name)
+        if not company or any(x.search(name) for x, _ in EXCLUDE):
+            dropped += 1
+            continue
+        f = {k: (row[i].strip() if i < len(row) else "") for k, i in cols.items()}
+        rid = str(f.get("RegistryID") or "").strip()
+        if not rid:
+            continue
+        out.setdefault(rid, {**{k: f.get(k) for k in (*KEEP, "CAAHpvFlag")}, "company": company,
+                             "terms": [t for t in tl if t.upper() in name.upper()][:4]})
+    return list(out.values()), dropped
+
+
+def exporter_facilities(get, beat_of, file_state=None, *, term_list=None, max_bytes=EXPORTER_MAX_BYTES):
+    """ECHO 공식 내려받기 파일 → (시설 목록, 원천 상태, 새 파일 상태{etag, lastModified, checkedAt}). 파일이 그대로면(304) 시설 목록은 []
+    (직전 시설 줄·사실 줄을 그대로 둔다 — 새 사실 없음). 실패는 상태로만."""
+    import tempfile
+    import zipfile
+    check = {"source": "EPA ECHO 집행·준수 이력", "status": "ok", "returned": 0, "via": "exporter"}
+    fs = dict(file_state or {})
+    allowed = exporter_robots(get)
+    if allowed is not True:
+        return [], {**check, "status": "failed" if allowed is None else "blocked",
+                    "error": "robots.txt 못 읽음" if allowed is None else "robots.txt가 막음 — 읽지 않음"}, fs
+    headers = dict(UA)
+    if fs.get("etag"):
+        headers["If-None-Match"] = fs["etag"]
+    if fs.get("lastModified"):
+        headers["If-Modified-Since"] = fs["lastModified"]
+    try:
+        r = get(EXPORTER, headers=headers, timeout=TIMEOUT, stream=True)
+    except Exception as e:  # noqa: BLE001
+        return [], {**check, "status": "failed", "error": f"내려받기 {type(e).__name__}"}, fs
+    if r.status_code == 304:
+        return [], {**check, "unchanged": True, "note": f"주간 파일 그대로({fs.get('lastModified') or '?'})"}, fs
+    if r.status_code != 200:
+        return [], {**check, "status": "failed", "error": f"내려받기 HTTP {r.status_code}"}, fs
+    h = getattr(r, "headers", None) or {}
+    with tempfile.TemporaryFile() as fh:
+        n = 0
+        for chunk in r.iter_content(1 << 20):
+            n += len(chunk)
+            if n > max_bytes:
+                return [], {**check, "status": "failed", "error": f"파일이 {max_bytes >> 20}MB를 넘음 — 읽지 않음"}, fs
+            fh.write(chunk)
+        fh.seek(0)
+        try:
+            with zipfile.ZipFile(fh) as zf:
+                member = next((i for i in zf.infolist() if i.filename.upper().endswith(EXPORTER_CSV.upper())), None)
+                if member is None:
+                    return [], {**check, "status": "failed", "error": f"{EXPORTER_CSV} 없음"}, fs
+                import io
+                with zf.open(member) as raw:
+                    facs, dropped = exporter_rows(io.TextIOWrapper(raw, encoding="utf-8", errors="replace", newline=""), beat_of, term_list)
+        except (zipfile.BadZipFile, ValueError) as e:
+            return [], {**check, "status": "failed", "error": f"파일 꼴 {str(e)[:40] or type(e).__name__}"}, fs
+    new_fs = {"etag": h.get("ETag"), "lastModified": h.get("Last-Modified"), "bytes": n}
+    return facs, {**check, "returned": len(facs), "dropped": dropped, "note": f"주간 파일 {h.get('Last-Modified') or '?'}"}, new_fs
+
+
 def call(get, sleep, url, params):
     """한 번 부르고, 429면 기다렸다 한 번만 다시. 또 429면 Throttled."""
     r = get(url, params=params, headers=UA, timeout=TIMEOUT)
@@ -217,7 +330,8 @@ def compact(f):
             "caa": str(f.get("CAAComplianceStatus") or "")[:80], "cwa": str(f.get("CWAComplianceStatus") or "")[:80], "rcra": str(f.get("RCRAComplianceStatus") or "")[:80],
             "qtrsNC": f.get("FacQtrsWithNC"), "penalties": money(f.get("FacTotalPenalties")), "lastPenalty": echo_date(f.get("FacDateLastPenalty")),
             "lastInspection": echo_date(f.get("FacDateLastInspection")), "lastInformal": echo_date(f.get("FacDateLastInformalAction")),
-            "caaLastFormal": echo_date(f.get("CAADateLastFormalAction"))}
+            "caaLastFormal": echo_date(f.get("CAADateLastFormalAction")),
+            **({"hpv": True} if str(f.get("CAAHpvFlag") or "").upper() == "Y" else {})}
 
 
 def dfr_summary(res):
@@ -270,7 +384,7 @@ def dfr_line(d):
 def flagged(c):
     """지금 위반 표시(SNC·HPV·위반 확인 상태·대기/수질/폐기물 위반)가 있는 시설인지."""
     st = " ".join(str(c.get(k) or "") for k in ("status", "caa", "cwa", "rcra"))
-    return bool(c.get("snc") or re.search(r"high priority", st, re.I)
+    return bool(c.get("snc") or c.get("hpv") or re.search(r"high priority", st, re.I)
                 or any(VIOLATION.search(str(c.get(k) or "")) and not NO_VIOLATION.search(str(c.get(k) or "")) for k in ("status", "caa", "cwa", "rcra")))
 
 
@@ -319,6 +433,8 @@ def fact_rows(facs):
             add("snc", "Y", "EPA ECHO 중대 위반(SNC) 표시", "A")
         if re.search(r"high priority", str(f.get("CAAComplianceStatus") or ""), re.I):
             add("hpv", "Y", f"EPA ECHO 대기 고위험 위반(HPV) — 「{f['CAAComplianceStatus']}」", "A")
+        elif str(f.get("CAAHpvFlag") or "").upper() == "Y":          # 12-17 내려받기 파일은 HPV를 따로 칸(CAA_HPV_FLAG)으로 준다
+            add("hpv", "Y", "EPA ECHO 대기 고위험 위반(HPV) 표시", "A")
         fa = f.get("CAADateLastFormalAction")
         if fa:
             d = echo_date(fa)

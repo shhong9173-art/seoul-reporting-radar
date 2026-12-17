@@ -385,10 +385,17 @@ def fake(pdfs, adem=ADEM_HTML, ldeq=LDEQ_HTML, fail=(), gap=None, laci_page=LACI
     calls = []
     gap = gap or {"Hyundai": GAP_HYUNDAI, "Hanwha": GAP_HANWHA}
 
-    def get(url, headers=None, timeout=None, params=None):
+    def get(url, headers=None, timeout=None, params=None, stream=False):
         calls.append(url + (f"?Name={params['Name']}" if params and "Name" in params else f"?p_fn={params['p_fn']}" if params and "p_fn" in params else ""))
         if any(f in url for f in fail):
             raise type("ConnectTimeout", (Exception,), {})("x")
+        if url == "https://echo.epa.gov/robots.txt":     # 12-17 ECHO 주간 내려받기(echo.epa.gov) — 같은 robots 글을 쓴다
+            return echo_robots if isinstance(echo_robots, R) else R(200, echo_robots)
+        if url == us_echo.EXPORTER:
+            data, etag = exporter_zip([f for rows in (echo or {}).values() for f in rows])
+            if (headers or {}).get("If-None-Match") == f'"{etag}"':
+                return ZipResp(b"", etag, 304)
+            return ZipResp(data, etag)
         if url == us_spending.TX:   # 12-08 연방 지출: POST 본문(params['json'])의 이름·형식 코드 첫 값으로 거래 줄
             b = json.loads(params["json"])
             rows = (usasp or {}).get((b["filters"]["recipient_search_text"][0], b["filters"]["award_type_codes"][0]), [])
@@ -520,6 +527,39 @@ class Parse(unittest.TestCase):
         self.assertEqual(w.ga_codes(dt.datetime(2026, 1, 9, tzinfo=KST))[0], "pa1225-1")
 
 
+def exporter_zip(facs):
+    """12-17: ECHO 주간 내려받기(echo_exporter.zip) 꼴 — 웹 서비스 칸 이름 시설 줄을 내려받기 칸 이름 CSV로."""
+    import csv
+    import hashlib
+    import io
+    import zipfile
+    cols = list(dict.fromkeys(us_echo.EXPORTER_COLS.values()))
+    back = {v: k for k, v in us_echo.EXPORTER_COLS.items()}
+    buf = io.StringIO()
+    wr = csv.writer(buf)
+    wr.writerow(cols)
+    seen = set()
+    for f in facs:
+        if f["RegistryID"] in seen:
+            continue
+        seen.add(f["RegistryID"])
+        wr.writerow([f.get(back[c], "") for c in cols])
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("ECHO_EXPORTER.csv", buf.getvalue())
+    data = out.getvalue()
+    return data, hashlib.sha1(data).hexdigest()[:12]
+
+
+class ZipResp:
+    def __init__(self, data, etag, status=200):
+        self.status_code, self.data = status, data
+        self.headers = {"ETag": f'"{etag}"', "Last-Modified": "Sun, 13 Dec 2026 05:36:13 GMT"}
+
+    def iter_content(self, n):
+        yield self.data
+
+
 def efac(rid, name, state="TN", **kw):
     return {"RegistryID": rid, "FacName": name, "FacStreet": "1 MAIN ST", "FacCity": "CLARKSVILLE", "FacState": state, "FacCounty": "MONTGOMERY",
             "FacComplianceStatus": "No Violation Identified", "FacSNCFlg": "N", **kw}
@@ -551,23 +591,61 @@ class Echo(unittest.TestCase):
         facs, check = us_echo.facilities(fake(set(), echo={"LG CHEM": [lgm]})[0], lambda s: None, w.beat_of, term_list=["LG CHEM"])
         self.assertEqual((facs, check["dropped"]), ([], 1))
 
-    def test_dfr_for_flagged_and_new_alert_weekly_12_08(self):
+    def test_no_detailed_report_calls_and_old_reports_kept_12_17(self):
+        # 12-17: 상세 보고서(get_dfr)는 웹 서비스(robots.txt가 막음) — 부르지 않고, 예전에 읽어 둔 상세 보고서는 그대로 둔다
         get, calls = fake({"pa1026-1"}, echo={"HANKOOK": [HK], "KIA": [KD, KG]}, echo_dfr={"110000000003": DFR_KG})
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
+        self.assertFalse([c for c in calls if "get_dfr" in c])
         kg = next(c for c in doc["echoFacilities"] if c["rid"] == "110000000003")
-        self.assertEqual((kg["dfr"]["statutes"][0]["status"], kg["dfr"]["sources"][0]["source"], kg["dfrAt"]), ("Significant Violation", "GAR100001", doc["generatedAt"]))
-        self.assertNotIn("dfr", next(c for c in doc["echoFacilities"] if c["rid"] == "110000000001"))     # 위반 표시 없는 시설은 안 읽음
-        self.assertEqual(len([c for c in calls if "get_dfr" in c]), 1)
-        # 다음 날: 한국타이어 새 벌금 알림 → 그 시설 상세 보고서를 읽어 알림 글에 붙이고, 기아는 7일 안이라 다시 안 읽음
+        self.assertTrue(kg["snc"] and us_echo.flagged(kg))
+        prev = {**doc, "echoFacilities": [dict(c, dfr=us_echo.dfr_summary(DFR_KG), dfrAt="2026-11-30T07:00:00+09:00") if c["rid"] == "110000000003" else c
+                                          for c in doc["echoFacilities"]]}
         hk2 = {**HK, "FacDateLastPenalty": "10/28/2026", "FacTotalPenalties": "$95,000"}
-        get2, calls2 = fake({"pa1026-1"}, echo={"HANKOOK": [hk2], "KIA": [KD, KG]}, echo_dfr={"110000000001": DFR_KG, "110000000003": DFR_KG})
-        doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=get2, sleep=lambda s: None)
-        self.assertEqual(len([c for c in calls2 if "get_dfr" in c]), 1)
+        get2, calls2 = fake({"pa1026-1"}, echo={"HANKOOK": [hk2], "KIA": [KD, KG]})
+        doc2 = w.run(NOW + dt.timedelta(days=1), prev, get=get2, sleep=lambda s: None)
+        self.assertFalse([c for c in calls2 if "get_dfr" in c])
         pen = next(e for e in doc2["events"] if e["id"] == "echo:110000000001:pen:2026-10-28")
-        self.assertIn(" · 법령별(상세 보고서): 수질(CWA) 「Significant Violation」 정식 1 비정식 2", pen["text"])
+        self.assertNotIn("법령별(상세 보고서)", pen["text"])
         kg2 = next(c for c in doc2["echoFacilities"] if c["rid"] == "110000000003")
-        self.assertEqual(kg2["dfrAt"], doc["generatedAt"])                                         # 직전 상세 보고서를 그대로 둔다
+        self.assertEqual(kg2["dfrAt"], "2026-11-30T07:00:00+09:00")                                # 예전 상세 보고서는 그대로
 
+    def test_exporter_rows_map_columns_and_names_12_17(self):
+        data, _ = exporter_zip([HK, KD, KG, TR, {**HDE, "CAAHpvFlag": "Y"}])
+        import io
+        import zipfile
+        with zipfile.ZipFile(io.BytesIO(data)) as z, z.open("ECHO_EXPORTER.csv") as raw:
+            facs, dropped = us_echo.exporter_rows(io.TextIOWrapper(raw, encoding="utf-8", newline=""), w.beat_of)
+        by = {f["RegistryID"]: f for f in facs}
+        self.assertEqual(sorted(by), ["110000000001", "110000000003", "110000000005"])          # 딜러·계열사는 이름 규칙에서 빠짐
+        self.assertEqual(dropped, 1)                                                              # 딜러(낱말은 맞고 이름 규칙에서 빠짐) — 계열사는 낱말부터 안 맞음
+        self.assertEqual((by["110000000001"]["FacDateLastPenalty"], by["110000000001"]["FacTotalPenalties"]), ("03/10/2026", "$45,000"))
+        rows = {r["id"]: r for r in us_echo.fact_rows(facs)}
+        self.assertIn("echo:110000000001:pen:2026-03-10", rows)                                   # 웹 서비스 때와 같은 사실 줄 id
+        self.assertEqual(rows["echo:110000000005:hpv:Y"]["noticeType"], "EPA ECHO 대기 고위험 위반(HPV) 표시")
+        self.assertEqual(rows["echo:110000000003:hpv:Y"]["noticeType"], "EPA ECHO 대기 고위험 위반(HPV) — 「High Priority Violation」")
+        with self.assertRaises(ValueError):
+            us_echo.exporter_rows(["A,B\n", "1,2\n"], w.beat_of)                                  # 칸 이름이 바뀌면 실패(0건 아님)
+
+    def test_exporter_failures_and_robots_12_17(self):
+        get, calls = fake(set(), echo={"HANKOOK": [HK]}, echo_robots="User-agent: *\nDisallow: /files/\n")
+        facs, check, fs = us_echo.exporter_facilities(get, w.beat_of, None)
+        self.assertEqual((facs, check["status"], fs), ([], "blocked", {}))
+        self.assertNotIn(us_echo.EXPORTER, calls)
+        get, calls = fake(set(), echo={"HANKOOK": [HK]}, fail=("echo.epa.gov/files",))
+        facs, check, fs = us_echo.exporter_facilities(get, w.beat_of, {"etag": '"old"'})
+        self.assertEqual((check["status"], fs), ("failed", {"etag": '"old"'}))                   # 실패면 파일 기억을 그대로
+        get, calls = fake(set(), echo={"HANKOOK": [HK]})
+        facs, check, fs = us_echo.exporter_facilities(get, w.beat_of, None, max_bytes=10)
+        self.assertEqual(check["status"], "failed")
+        self.assertIn("MB를 넘음", check["error"])
+        # 웹 서비스에서 바꾼 첫 실행은 기준선 — 날짜가 14일 안인 사실만 올린다
+        prev = {"generatedAt": (NOW - dt.timedelta(days=2)).isoformat(), "notices": [], "events": [], "checks": [],
+                "seen": {"ga": [], "echo": ["echo:110000000001:pen:2026-03-10"], "echoFacs": ["110000000001"]}}
+        hk3 = {**HK, "FacComplianceStatus": "Violation Identified"}                                # 칸 글이 조금 달라 새 id
+        doc = w.run(NOW, prev, get=fake({"pa1026-1"}, echo={"HANKOOK": [hk3]})[0], sleep=lambda s: None)
+        new = sorted(e["id"] for e in doc["events"] if e["id"].startswith("echo:") and e["detectedAt"] == doc["generatedAt"])
+        self.assertEqual(new, ["echo:110000000001:insp:2026-10-25"])                              # 상태 줄은 기준선, 14일 안 점검만
+        self.assertEqual(doc["seen"]["echoSrc"], "exporter")
 
     def test_rows_rules_and_tiers_12_08(self):
         facs, check = us_echo.facilities(fake(set(), echo={"HANKOOK": [HK], "KIA": [KD, KG], "HYUNDAI MOTOR": [TR]})[0], lambda s: None, w.beat_of,
@@ -602,7 +680,7 @@ class Echo(unittest.TestCase):
         self.assertIn("echo:110000000001:pen:2026-10-28", {x["id"] for x in doc2["notices"]})       # 알릴 줄만 목록에
         self.assertNotIn("echo:110000000003:pen:2026-01-15", {x["id"] for x in doc2["notices"]})
         # ECHO 조회 실패 — 기억은 그대로, 다음 정상 실행에 옛 사실을 새것으로 올리지 않는다
-        doc3 = w.run(NOW + dt.timedelta(days=2), doc2, get=fake({"pa1026-1"}, echo=echo2, fail=("echodata.epa.gov",))[0], sleep=lambda s: None)
+        doc3 = w.run(NOW + dt.timedelta(days=2), doc2, get=fake({"pa1026-1"}, echo=echo2, fail=("echo.epa.gov/files",))[0], sleep=lambda s: None)
         self.assertEqual(next(c["status"] for c in doc3["checks"] if c["source"] == "EPA ECHO 집행·준수 이력"), "failed")
         self.assertEqual(doc3["seen"]["echo"], doc2["seen"]["echo"])
         doc4 = w.run(NOW + dt.timedelta(days=3), doc3, get=fake({"pa1026-1"}, echo=echo2)[0], sleep=lambda s: None)
@@ -633,52 +711,42 @@ class Echo(unittest.TestCase):
         self.assertEqual([(c["company"], c["snc"], c["caa"], us_echo.flagged(c)) for c in doc["echoFacilities"]],
                          [("기아", True, "High Priority Violation", True), ("한국타이어", False, "", False)])
         self.assertEqual((doc["echoFacilities"][1]["lastPenalty"], doc["echoFacilities"][1]["penalties"]), ("2026-03-10", 45000))
-        doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=fake({"pa1026-1"}, echo={}, fail=("echodata.epa.gov",))[0], sleep=lambda s: None)
+        doc2 = w.run(NOW + dt.timedelta(days=1), doc, get=fake({"pa1026-1"}, echo={}, fail=("echo.epa.gov/files",))[0], sleep=lambda s: None)
         self.assertEqual(doc2["echoFacilities"], doc["echoFacilities"])            # 실패한 실행은 직전 목록을 둔다
 
-    def test_slow_sources_once_a_day_and_resume_after_429_12_08(self):
+    def test_slow_sources_once_a_day_and_exporter_unchanged_12_17(self):
+        # 12-08 하루 한 번(늦은 원천) — 12-17부터 ECHO는 주간 내려받기 파일: 파일이 그대로면(304) 시설·사실 줄을 그대로 둔다
         get, calls = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
-        self.assertTrue([c for c in calls if "get_facilities" in c] and [c for c in calls if "spending_by_transaction" in c])
+        self.assertTrue([c for c in calls if c == us_echo.EXPORTER] and [c for c in calls if "spending_by_transaction" in c])
+        self.assertFalse([c for c in calls if c.startswith(us_echo.ECHO)])                       # 웹 서비스(robots.txt가 막음)는 안 부른다
         self.assertEqual((doc["seen"]["echoRun"]["fullAt"], doc["seen"]["usaspRun"]["fullAt"]), (doc["generatedAt"], doc["generatedAt"]))
+        self.assertEqual((doc["seen"]["echoSrc"], bool(doc["seen"]["echoFile"]["etag"])), ("exporter", True))
         get2, calls2 = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
         doc2 = w.run(NOW + dt.timedelta(hours=2), doc, get=get2, sleep=lambda s: None)            # 하루 안 — 부르지 않고 직전 목록
-        self.assertFalse([c for c in calls2 if "get_facilities" in c or "spending_by_transaction" in c or "robots.txt" in c and "epa.gov" in c])
+        self.assertFalse([c for c in calls2 if c == us_echo.EXPORTER or "spending_by_transaction" in c or "robots.txt" in c and "epa.gov" in c])
         ec = next(c for c in doc2["checks"] if c["source"] == "EPA ECHO 집행·준수 이력")
         self.assertEqual((ec["status"], ec.get("skipped"), ec["returned"]), ("ok", True, 1))
         self.assertEqual(doc2["echoFacilities"], doc["echoFacilities"])
-        # 다음 날 ECHO가 두 번째 낱말에서 429 — 멈춘 자리를 기억하고 3시간 뒤 거기서부터
-        base_get, _ = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
-        order = []
-
-        def throttled(url, headers=None, timeout=None, params=None):
-            if url == us_echo.FACILITIES:
-                order.append(params["p_fn"])
-                if len(order) >= 2:
-                    return R(429, "slow")
-            return base_get(url, headers=headers, timeout=timeout, params=params)
-        doc3 = w.run(NOW + dt.timedelta(days=1), doc2, get=throttled, sleep=lambda s: None)
-        nxt = doc3["seen"]["echoRun"]["next"]
-        self.assertEqual(us_echo.terms()[nxt], order[1])
-        self.assertEqual(doc3["seen"]["echoRun"]["fullAt"], doc["generatedAt"])
-        order.clear()
-        w.run(NOW + dt.timedelta(days=1, hours=1), doc3, get=throttled, sleep=lambda s: None)       # 3시간 안 — 부르지 않음
-        self.assertEqual(order, [])
-        get5, calls5 = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
-        doc5 = w.run(NOW + dt.timedelta(days=1, hours=4), doc3, get=get5, sleep=lambda s: None)
-        first = [c.split("?p_fn=")[1] for c in calls5 if "get_facilities" in c][0]
-        self.assertEqual((first, doc5["seen"]["echoRun"].get("next"), doc5["seen"]["echoRun"]["fullAt"]), (us_echo.terms()[nxt], None, doc5["generatedAt"]))
+        # 다음 날: 파일이 그대로(ETag 같음 → 304) — 새 사실 없음, 시설 목록 그대로, 원천 정상
+        get3, calls3 = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
+        doc3 = w.run(NOW + dt.timedelta(days=1), doc2, get=get3, sleep=lambda s: None)
+        ec3 = next(c for c in doc3["checks"] if c["source"] == "EPA ECHO 집행·준수 이력")
+        self.assertEqual((ec3["status"], ec3.get("unchanged")), ("ok", True))
+        self.assertEqual(doc3["echoFacilities"], doc["echoFacilities"])
+        self.assertFalse([e for e in doc3["events"] if e["id"].startswith("echo:") and e["detectedAt"] == doc3["generatedAt"]])
+        self.assertEqual(doc3["seen"]["echoFile"], doc["seen"]["echoFile"])
 
     def test_slow_state_inherited_from_earlier_checks_12_08(self):
         prev = {"generatedAt": (NOW - dt.timedelta(hours=1)).isoformat(), "seen": {"ga": [], "echo": []}, "notices": [], "events": [],
                 "checks": [{"source": "EPA ECHO 집행·준수 이력", "status": "partial", "returned": 7}]}
         get, calls = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
         doc = w.run(NOW, prev, get=get, sleep=lambda s: None)                                     # 1시간 전 429로 멈춘 실행 — 3시간 안이라 안 부름
-        self.assertFalse([c for c in calls if "get_facilities" in c])
+        self.assertFalse([c for c in calls if "get_facilities" in c or c == us_echo.EXPORTER])
         self.assertEqual(doc["seen"]["echoRun"], {"tryAt": prev["generatedAt"], "next": 0})
         get2, calls2 = fake({"pa1026-1"}, echo={"HANKOOK": [HK]})
         w.run(NOW + dt.timedelta(hours=3), doc, get=get2, sleep=lambda s: None)
-        self.assertTrue([c for c in calls2 if "get_facilities" in c])
+        self.assertTrue([c for c in calls2 if c == us_echo.EXPORTER])
 
     def test_robots_block_reads_nothing_12_08(self):
         get, calls = fake(set(), echo={"HANKOOK": [HK]}, echo_robots="User-agent: *\nDisallow: /echo/\n")
@@ -817,7 +885,7 @@ class Run(unittest.TestCase):
         doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None)
         self.assertFalse([e for e in doc2["events"] if e["id"].startswith(("adem:", "ldeq:"))])
         get3, _ = fake(set(), fail=("epd.georgia.gov", "adem.alabama.gov", "deq.louisiana.gov", "air.gaepd.org", "opportunitylouisiana.gov", "doa.louisiana.gov", "treasury.la.gov", "portsl.com", "bryancountyga.gov", "ascensionedc.com", "comptroller.tn.gov", "www.tn.gov", "madeinalabama.com", "gov.georgia.gov", "tnecd.com", "dce.louisiana.gov", "mvn.usace.army.mil",
-                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov", "mrc.virginia.gov", "vedp.org", "montgomerytn.gov", "echodata.epa.gov", "api.usaspending.gov"))
+                                    "workforce.alabama.gov", "www.tn.gov/workforce", "edd.ca.gov", "mrc.virginia.gov", "vedp.org", "montgomerytn.gov", "echodata.epa.gov", "echo.epa.gov/files", "api.usaspending.gov"))
         self.assertEqual(w.run(NOW, None, get=get3, sleep=lambda s: None)["status"], "failed")
 
 

@@ -2054,9 +2054,11 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
         return {"tryAt": stamp, **({"next": check["next"]} if check.get("next") is not None else {}),
                 **({"fullAt": stamp} if check["status"] == "ok" else {"fullAt": st["fullAt"]} if st.get("fullAt") else {})}
     ec_due, ec_st = slow_due("echoRun", "EPA ECHO 집행·준수 이력")
+    ec_file = seen.get("echoFile")
     if ec_due:
         sleep(PAUSE)
-        ec_facs, ec_check = us_echo.facilities(get, sleep, beat_of, start=ec_st["next"] if ec_st.get("next") is not None else now.toordinal())   # 12-08 EPA ECHO
+        # 12-17: 웹 서비스(echodata.epa.gov)는 robots.txt가 막는다 — 같은 시설 줄을 주 1회 공식 내려받기 파일(ECHO Exporter)로 읽는다
+        ec_facs, ec_check, ec_file = us_echo.exporter_facilities(get, beat_of, ec_file)
         ec_st = slow_state(ec_st, ec_check)
     else:
         ec_facs, ec_check = [], {"source": "EPA ECHO 집행·준수 이력", "status": "ok", "returned": len(prev.get("echoFacilities") or []), "skipped": True,
@@ -2169,6 +2171,10 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
     # 처음 정상으로 읽은 실행(첫 실행)과 처음 보는 시설(이름 규칙을 넓혀 새로 잡혔거나 지난 실행에 그 낱말 조회가 실패한 시설)은 기준선 —
     # 단 자기 날짜가 14일 안인 사실(벌금·조치·점검일)은 올린다(AGENTS.md). 날짜 없는 상태(SNC·HPV·위반 상태)는 아는 시설에서 바뀔 때만.
     ec_seen, ec_facs_seen, ec_first = set(seen.get("echo") or []), set(seen.get("echoFacs") or []), "echo" not in seen
+    # 12-17: 원천을 웹 서비스에서 주간 내려받기 파일로 바꾼 첫 실행은 기준선(칸 글이 조금만 달라도 사실 줄 id가 바뀌어 옛 사실이 새것처럼 뜬다)
+    # — 자기 날짜가 14일 안인 사실만 올린다
+    if ec_check.get("via") == "exporter" and seen.get("echoSrc") != "exporter":
+        ec_first = True
     ec_ok = ec_check["status"] in ("ok", "partial")
     if ec_ok:
         for x in ec_rows:
@@ -2207,7 +2213,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
     for rid, c in ec_now.items():
         if (ec_prev.get(rid) or {}).get("dfr") is not None:
             c["dfr"], c["dfrAt"], c["dfrLine"] = ec_prev[rid]["dfr"], ec_prev[rid].get("dfrAt"), us_echo.dfr_line(ec_prev[rid]["dfr"])
-    if ec_ok:
+    if ec_ok and us_echo.DFR_ON:                    # 12-17: 상세 보고서는 웹 서비스(robots.txt가 막음) — 부르지 않는다
         new_rids = [e["id"].split(":")[1] for e in events if str(e.get("id", "")).startswith("echo:") and e.get("detectedAt") == stamp
                     and e.get("tier") in ("A", "B")]   # 점검(C) 알림은 상세 보고서까지 안 읽는다
         old_from = (now - dt.timedelta(days=us_echo.DFR_EVERY_DAYS)).isoformat()
@@ -2234,6 +2240,12 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay=None, post=None
     # 목록 원천은 처음 정상으로 읽은 실행이 기준선 — 실패한 실행으로 기준선을 잡으면 다음 실행에 기존 공고가 모두 새것으로 뜬다
     new_seen = {"ga": sorted(set(seen.get("ga") or []) | set(ga_got))[-60:]}
     new_seen["echoRun"], new_seen["usaspRun"] = ec_st, us_st
+    if ec_file:
+        new_seen["echoFile"] = ec_file
+    if ec_check.get("via") == "exporter" and ec_ok and not ec_check.get("unchanged"):
+        new_seen["echoSrc"] = "exporter"
+    elif seen.get("echoSrc"):
+        new_seen["echoSrc"] = seen["echoSrc"]
     if us_ok:
         new_seen["usasp"] = list(dict.fromkeys(list(seen.get("usasp") or []) + [x["id"] for x in us_rows]))[-USASP_SEEN_MAX:]
     elif seen.get("usasp") is not None:
