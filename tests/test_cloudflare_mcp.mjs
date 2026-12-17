@@ -3244,6 +3244,17 @@ test('converging signals: the new item comes first and background from one watch
   assert.equal(r3.more, 0);
 });
 
+test('태국 무역구제: 단계 날짜 칸의 같은 날짜는 한 번만(12-13 AD1005 16.1.1 2026-06-08 두 번)', async () => {
+  const { thSection } = await import('../cloudflare/overseas.mjs');
+  const doc = { generatedAt: '2026-12-12T15:11:00+09:00', checks: [{ status: 'ok', returned: 50, korea: 1 }],
+    cases: [{ code: 'AD1005', productKo: '열연강판', product: 'เหล็กแผ่นรีดร้อน', status: 'ใช้มาตรการ', date: '2026-06-04', read: true,
+      steps: [{ no: '16.1.1', dates: ['2026-06-08', '2026-06-08'], label: 'ประกาศกรมการค้าต่างประเทศ' }, { no: '16.1.2', dates: ['2026-06-09', '2027-06-08', '2026-06-08'], label: 'ประกาศคณะกรรมการ' }] }], events: [] };
+  const text = thSection(doc, '', 5, null, '').join('\n');
+  assert.match(text, /최근 단계: 16\.1\.1 2026-06-08 「/);
+  // 서로 다른 날짜는 그대로
+  assert.match(text, /16\.1\.2 2026-06-09·2027-06-08·2026-06-08 「/);
+});
+
 test('겹친 신호(12-01): 새 항목 없는 지난 묶음은 대표 한 줄만, company로 좁히면 전부', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 2 * 3600000).toISOString();

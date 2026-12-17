@@ -1000,7 +1000,8 @@ export function thSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
     const duty = [x.koreaRate && `한국 세율 ${x.koreaRate}%(CIF 기준)`, (x.dutyFrom ?? []).length && `징수·담보 ${x.dutyFrom.join(', ')}~${x.dutyTo || '?'}`].filter(Boolean);
     if (duty.length) out.push(`   ${duty.join(' · ')}`);
     if (x.latest) out.push(`   가장 최근 공고(태국어): 「${String(x.latest).slice(0, 160)}」`);
-    if ((x.steps ?? []).length) out.push(`   최근 단계: ${x.steps.slice(-2).map((s) => `${s.no} ${(s.dates ?? []).join('·')} 「${String(s.label).slice(0, 70)}」`).join(' / ')}`);
+    // 12-13: 단계 날짜 칸에 같은 날짜가 두 번 적힌 공고가 있다(AD1005 16.1.1 '2026-06-08·2026-06-08') — 한 번만
+    if ((x.steps ?? []).length) out.push(`   최근 단계: ${x.steps.slice(-2).map((s) => `${s.no} ${[...new Set(s.dates ?? [])].join('·')} 「${String(s.label).slice(0, 70)}」`).join(' / ')}`);
     // 11-21: 상태·공고·단계 이름이 태국어 그대로 — 아는 절차 낱말만 짚는다(번역 아님)
     const g = foreignGloss('th-trade', [x.status, x.latest, ...(x.steps ?? []).slice(-2).map((s) => s.label)].filter(Boolean).join(' '));
     if (g) out.push(`   ${g}`);
