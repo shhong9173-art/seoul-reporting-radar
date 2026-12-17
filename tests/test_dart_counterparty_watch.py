@@ -88,6 +88,22 @@ class Judge(unittest.TestCase):
         self.assertEqual(w.eok(78437000000), "약 784억원")
         self.assertEqual(w.eok(1250000000000), "약 1조2500억원")
 
+    def test_named_counterparty_cell_comes_first_12_12(self):
+        """12-12 운영: 여천NCC 영업양수(20261211000375)의 거래상대방은 DL케미칼(주)인데, 본문 '향후 회사구조개편' 문장에 나오는
+        한화솔루션이 출입처 이름 표 순서로 먼저 잡혀 '한화솔루션이 거래 상대'로 떴다. 칸이 다른 회사면 거래 상대라고 하지 않는다."""
+        row = {"corp_name": "여천NCC", "report_nm": "주요사항보고서(영업양수결정)", "rcept_no": "20261211000375", "rcept_dt": "20261211"}
+        yncc = ("<html><body>영업양수 결정 <table><tr><td>1. 양수영업</td><td>디엘케미칼㈜의 폴리에틸렌(Polyethylene) 사업부</td></tr>"
+                "<tr><td>3. 양수가액(원)</td><td>901,700,000,000</td></tr><tr><td>7. 거래상대방</td><td>회사명(성명)</td><td>DL케미칼(주)</td></tr>"
+                "<tr><td>자본금(원)</td><td>50,284,295,000</td></tr></table> 18. 향후 회사구조개편에 관한 계획 향후 DL케미칼㈜, 한화솔루션㈜의 사업부문 "
+                "현물출자 및 롯데케미칼㈜의 여수 사업부문 분할·합병 등을 통해 3개사가 공동으로 운영</body></html>")
+        found, role, ctx, amount = w.judge(row, [yncc])
+        self.assertEqual((found, role, amount), (["DL케미칼", "한화솔루션", "롯데케미칼"], "자산·영업·지분 거래 상대", 901700000000))
+        self.assertIn("디엘케미칼㈜의 폴리에틸렌", ctx)
+        other = yncc.replace("<td>DL케미칼(주)</td>", "<td>여천엔씨씨(주)</td>")
+        found, role, _, _ = w.judge(dict(row, corp_name="DL"), [other])
+        self.assertEqual(role, "거래 공시 본문에 이름(거래상대방은 다른 회사)")
+        self.assertEqual(w.tier_of(role, 901700000000, False), "B")
+
     def test_name_rules(self):
         self.assertEqual(w.beats_in("주식회사 포스코퓨처엠"), [])
         self.assertEqual(w.beats_in("㈜포스코 광양제철소"), ["포스코"])
