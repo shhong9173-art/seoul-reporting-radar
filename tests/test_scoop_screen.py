@@ -731,6 +731,10 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.from_clue({**base, "companies": ["현대모비스"], "title": "현대모비스 · 대량보유(5%) · 기아 +0.33%p"})["terms"], ["기아", "지분"])
         self.assertEqual(s.from_clue({**base, "companies": ["현대차"], "title": "현대차 · 대량보유(5%) · 국민연금공단 -1.02%p"})["alts"]["국민연금공단"],
                          ["국민연금공단", "국민연금"])
+        # 12-18: 증감 0 보고('비율 그대로')도 보고자 이름만으로 찾는다
+        zero = s.from_clue({**base, "companies": ["금호석유화학"], "title": "금호석유화학 · 임원·주요주주 · 홍길동(비등기임원 부사장 사실상지배주주) 비율 그대로"})
+        self.assertEqual((zero["terms"], zero["must"]), (["홍길동", "지분"], ["홍길동"]))
+        self.assertEqual(s.from_clue({**base, "companies": ["KG스틸"], "title": "KG스틸 · 대량보유(5%) · KG에코솔루션 비율 그대로"})["terms"], ["KG에코솔루션", "지분"])
         # 보고자가 그 회사 자신이면 지금처럼 제목 낱말
         self.assertNotEqual(s.from_clue({**base, "title": "영풍 · 대량보유(5%) · 영풍 +0.10%p"}).get("must"), ["영풍"])
         ch = lambda *items: channels([{"title": t, "text": d, "date": "2026-12-03", "url": f"https://n/{i}"}

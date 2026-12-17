@@ -346,7 +346,9 @@ def governance_holder(x, company, title):
     m = GOV_TITLE.match(title)
     if not m:
         return None
-    who = re.sub(r"\s*[+-]\d+(?:\.\d+)?%p$", "", m.group("who"))
+    # 12-18: 증감이 0이면 단서 제목 끝이 '비율 그대로'(radar_tool_views, 12-12) — 이것까지 떼야 보고자 이름만 남는다. 안 떼면
+    # '홍길동(사실상지배주주) 비율 그대로'로 찾아 늘 '미보도 후보'가 나왔다(12-18 단독 데스크 금호석유화학·KG스틸 지분공시 A)
+    who = re.sub(r"\s*(?:[+-]\d+(?:\.\d+)?%p|비율\s*그대로)$", "", m.group("who"))
     who = re.sub(r"\([^)]*\)$|\s*외\s*\d+\s*(?:인|명)$", "", who).strip()
     who = re.sub(r"^(?:주식회사|\(주\)|㈜)\s*|\s*(?:주식회사|\(주\)|㈜)$", "", who).strip()
     if len(who) < 2 or canon(who) == company:
