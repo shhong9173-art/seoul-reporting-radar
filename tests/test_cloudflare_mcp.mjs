@@ -3202,6 +3202,23 @@ test('겹친 신호 공장별 묶음: 같은 시군의 다른 공장 이름은 �
   assert.deepEqual(splitByPlant({ company: '롯데케미칼', place: '여수', items: two }).map((g) => g.items.map((x) => x.id)), [['y1', 'y6'], ['y5', 'y6']]);
 });
 
+test('중국 무역구제: 위 공고 목록에 나온 공고는 새 공고 줄에서 제목·세율을 다시 적지 않는다(12-13 PPS 일몰 재심 두 번)', async () => {
+  const { cnSection } = await import('../cloudflare/overseas.mjs');
+  const url = 'https://trb.mofcom.gov.cn/myjjdc/art/2026/art_pps.html';
+  const title = '商务部公告2026年第62号 公布对原产于日本、美国、韩国和马来西亚的进口聚苯硫醚所适用反倾销措施的期终复审裁定';
+  const doc = { generatedAt: '2026-12-12T15:07:00+09:00', checks: [{ status: 'ok', returned: 6 }],
+    entries: [{ tier: 'B', date: '2026-11-30', title, productKo: '폴리페닐렌설파이드(PPS)', duty: '반덤핑', kind: '일몰 재심 판정', korea: true, url,
+      detail: { issued: '2026-11-30', docNo: '商务部公告2026年第62号', rates: [{ en: 'HDC POLYALL Co.,Ltd.', rate: '32.7%' }] } }],
+    events: [{ tier: 'B', detectedAt: '2026-12-07T11:27', product: '폴리페닐렌설파이드(PPS)', url, text: `중국 상무부 무역구제 공고(반덤핑) — 일몰 재심 판정: 「${title}」 · 한국 업체 세율 HDC POLYALL Co.,Ltd. 32.7%` },
+      { tier: 'B', detectedAt: '2026-12-08T09:00', product: '스테인리스', url: 'https://trb.mofcom.gov.cn/other.html', text: '다른 공고 「不锈钢」' }] };
+  const text = cnSection(doc, '', 2, null, '').join('\n');
+  assert.equal(text.split(title).length - 1, 1, text);
+  assert.equal(text.split('HDC POLYALL').length - 1, 1, text);
+  assert.match(text, /2026-12-07T11:27 감지 · 위 공고와 같음\(폴리페닐렌설파이드\(PPS\)\)/);
+  // 목록에 안 나온 공고는 예전처럼 전부
+  assert.match(text, /다른 공고 「不锈钢」\n   원문: https:\/\/trb\.mofcom\.gov\.cn\/other\.html/);
+});
+
 test('converging signals: the new item comes first and background from one watch is one line (10-31 금호타이어 함평)', () => {
   const g = { company: '금호타이어', place: '함평', items: [
     { id: 'bg:wf:a', background: true, tier: 'A', watch: '사업장 인력(국민연금)', date: '2026-10-30T09:43:00+09:00', fact: '국민연금 공사 현장 「금호타이어함평공장정련동외철근콘크리트공사」 현장 1곳' },

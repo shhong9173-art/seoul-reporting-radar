@@ -1100,8 +1100,11 @@ export function cnSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
   }
   if (entries.length > limit) out.push(`… 남은 ${entries.length - limit}건`);
   const ev = (doc.events ?? []).filter((e) => String(e.detectedAt) >= String(fromIso) && matches(q, e.text, e.product));
+  const shown = new Set([...entries].sort((a, b) => String(b.detail?.issued || b.date).localeCompare(String(a.detail?.issued || a.date))).slice(0, limit).map((x) => x.url).filter(Boolean));
   out.push(`새 공고(감지일 기준): ${ev.length}건`);
   for (const e of ev.slice(-limit).reverse()) {
+    // 12-13: 위 공고 목록에 이미 나온 공고면 제목·세율을 다시 적지 않는다(PPS 일몰 재심이 두 번 나오던 것)
+    if (e.url && shown.has(e.url)) { out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} 감지 · 위 공고와 같음(${e.product || '같은 원문'})`); continue; }
     out.push(`- ${e.tier} · ${String(e.detectedAt).slice(0, 16)} · ${e.text}`);
     out.push(`   원문: ${e.url}`);
   }
