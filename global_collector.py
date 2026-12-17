@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from scripts.rss_concurrent import collect_feeds
 from scripts.global_news_pipeline import shortlist_with_beats, summarize_selected, translate_selected
 from scripts.auto_news_feed_health import build as build_feed_health, persist as persist_feed_health
+from scripts import robots_rfc
 
 KST = ZoneInfo("Asia/Seoul")
 DATA = Path("data.json")
@@ -374,13 +375,90 @@ def load_backoff(path=FEED_HEALTH):
     return {k: v for k, v in (b or {}).items() if isinstance(v, dict)}
 
 
-def fetch_publishers(feeds, backoff, now, parse=None):
-    """매체 RSS를 차례로 읽는다. 쉬는 중인 매체는 건너뛰고, 실패하면 쉬는 시간을 두 배로. (기사 줄, 새 쉬는 표)."""
+# 12-17: 매체 RSS도 robots.txt를 지킨다. 탐침(12-17 mode:robots): electrek·cnevpost·electrive·pv-magazine·tyrepress가 robots.txt로
+# AI 수집기 이름(ClaudeBot·anthropic-ai·Claude-Web)을 막는데 이 수집은 15~20분마다 읽어 왔다. 매체마다 하루 한 번 robots.txt를 읽어
+# (기억은 피드 상태 파일 publisherRobots) 이 수집기 이름·AI 수집기 이름·*에 3.12 robotparser와 RFC 9309가 모두 허용할 때만 읽는다.
+# 막히면 읽지 않고(실패 아님 — 상태 줄에 '막힘'), robots.txt를 못 읽으면(5xx·406·429·연결 실패) 이번에는 읽지 않는다(미확인 — 6시간 뒤 다시)
+ROBOTS_AGENTS = ("AutoIndustryGlobalRadar", *robots_rfc.OUR_AGENTS)
+ROBOTS_TTL_HOURS, ROBOTS_UNKNOWN_TTL_HOURS = 24, 6
+
+
+def _robots_fetch(url: str):
+    """(HTTP 코드, 글) — robots.txt는 글 꼴로 받는다(12-17 ORSR: Accept에 text/plain이 없으면 406)."""
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 AutoIndustryGlobalRadar/1.1", "Accept": "text/plain, */*;q=0.8"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+
+
+class PublisherRobots:
+    """매체 피드 주소 → True(읽어도 됨)/False(robots.txt가 막음)/None(robots.txt를 못 읽음 — 이번엔 안 읽음). 판단은 memo에 TTL과 함께."""
+
+    def __init__(self, memo, now, fetch=None):
+        self.memo = {k: dict(v) for k, v in (memo or {}).items() if isinstance(v, dict)}
+        self.now, self.fetch = now, fetch or _robots_fetch
+
+    def __call__(self, name, url):
+        m = self.memo.get(name)
+        if m and m.get("url") == url:
+            try:
+                age = (self.now - datetime.fromisoformat(str(m.get("checkedAt")))).total_seconds() / 3600
+            except (TypeError, ValueError):
+                age = None
+            ttl = ROBOTS_UNKNOWN_TTL_HOURS if m.get("allowed") is None else ROBOTS_TTL_HOURS
+            if age is not None and 0 <= age < ttl:
+                return m.get("allowed")
+        u = urllib.parse.urlsplit(url)
+        path = (u.path or "/") + (f"?{u.query}" if u.query else "")
+        rule, code = None, None
+        try:
+            code, text = self.fetch(f"{u.scheme}://{u.netloc}/robots.txt")
+            if code == 200:
+                allowed = robots_rfc.allowed_both(text, ROBOTS_AGENTS, path)
+                if not allowed:
+                    hits = [(a, robots_rfc.decide(text, a, path)[1]) for a in (*ROBOTS_AGENTS, "*") if not robots_rfc.decide(text, a, path)[0]]
+                    rule = " / ".join(f"{a} ← {r}" for a, r in hits[:4]) or "옛 robotparser 판단"
+            else:
+                allowed = True if 400 <= int(code) < 500 and int(code) not in (406, 429) else None
+        except Exception as exc:  # noqa: BLE001
+            allowed, rule = None, type(exc).__name__
+        self.memo[name] = {"url": url, "checkedAt": self.now.isoformat(timespec="seconds"), "allowed": allowed,
+                           **({"rule": rule[:200]} if rule else {}), **({"code": code} if code is not None else {})}
+        return allowed
+
+    def blocked(self):
+        return sorted(k for k, v in self.memo.items() if v.get("allowed") is False)
+
+
+def load_robots_memo(path=FEED_HEALTH):
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    m = doc.get("publisherRobots") if isinstance(doc, dict) else None
+    return {k: v for k, v in (m or {}).items() if isinstance(v, dict)}
+
+
+def fetch_publishers(feeds, backoff, now, parse=None, robots=None):
+    """매체 RSS를 차례로 읽는다. robots.txt가 막은 매체는 읽지 않고(실패 아님), 못 읽으면 이번엔 건너뛴다(미확인).
+    쉬는 중인 매체는 건너뛰고, 실패하면 쉬는 시간을 두 배로. (기사 줄, 새 쉬는 표)."""
     parse = parse or parse_publisher
     rows, out = [], {}
     stamp = now.isoformat(timespec="seconds")
     for name, url in feeds:
         b = backoff.get(name)
+        if robots is not None:
+            verdict = robots(name, url)
+            if verdict is False:
+                continue                                 # robots.txt가 막음 — 읽지 않는다(상태는 publisherRobots)
+            if verdict is None:
+                GLOBAL_FEED_CHECKS.append({"category": name[:40], "globalFeed": True, "status": "transport_or_xml_error", "recentRows": 0,
+                                           "errorType": "RobotsUnknown", "durationMs": 0})
+                if b:
+                    out[name] = b
+                continue
         if b and str(b.get("until") or "") > stamp:
             GLOBAL_FEED_CHECKS.append({"category": name[:40], "globalFeed": True, "status": "transport_or_xml_error", "recentRows": 0,
                                        "errorType": "BackoffAfterRefusal", "durationMs": 0})
@@ -842,7 +920,8 @@ def main() -> None:
     _,raw_globals=collect_feeds([],QUERIES,
         lambda cat,q,global_feed=False,source_hint="":parse(source_hint,q),
         on_error=unexpected_feed_error,workers=3)
-    publisher_rows,backoff=fetch_publishers(PUBLISHER_FEEDS,load_backoff(),datetime.now(KST))   # 매체 RSS를 차례로(한 곳당 한 번)
+    robots=PublisherRobots(load_robots_memo(),datetime.now(KST))
+    publisher_rows,backoff=fetch_publishers(PUBLISHER_FEEDS,load_backoff(),datetime.now(KST),robots=robots)   # 매체 RSS를 차례로(한 곳당 한 번)
     raw_globals=attach_publisher_text(raw_globals,publisher_rows)
     candidates=shortlist_with_beats(raw_globals,limit=60,beat_limit=20)
     unique=translate_selected(candidates,translate,
@@ -850,9 +929,10 @@ def main() -> None:
     unique=summarize_selected(unique,worker_summarize,previous=previous_global,workers=2)
     unique=[x for x in unique if x.get("koTitle") and
             x.get("translationStatus")!="translation_failed"]
-    diagnostic=build_feed_health(GLOBAL_FEED_CHECKS,expected=len(QUERIES)+len(PUBLISHER_FEEDS),
+    diagnostic=build_feed_health(GLOBAL_FEED_CHECKS,expected=len(QUERIES)+len(PUBLISHER_FEEDS)-len(robots.blocked()),
         news_items=len(unique),now=datetime.now(KST),threshold=1)
     diagnostic["publisherFeedBackoff"]=backoff
+    diagnostic["publisherRobots"]=robots.memo
     import os as _os
     try:
         _prev_fx=(json.loads(FEED_HEALTH.read_text(encoding="utf-8")) or {}).get("fx")

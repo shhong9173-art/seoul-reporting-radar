@@ -1160,6 +1160,20 @@ def publisher_refusal_rows(root: Path, now: datetime):
     return rows
 
 
+def publisher_robots_rows(root: Path, now: datetime):
+    """12-17: robots.txt가 이 수집기·AI 수집기 이름을 막아 외신 수집이 읽지 않는 매체 RSS — 고장이 아니라 지킴(문제 아님, 안내 줄).
+    이 매체의 새 기사 0건은 미확인이다."""
+    rel = "digests/global_news_feed_health_latest.json"
+    doc = load(root / rel) or {}
+    memo = doc.get("publisherRobots") if isinstance(doc, dict) else None
+    blocked = sorted(n for n, m in (memo or {}).items() if isinstance(m, dict) and m.get("allowed") is False)
+    if not blocked:
+        return []
+    return [{"source": f"해외 매체 RSS {', '.join(blocked)}", "file": rel, "status": "robots_blocked",
+             "generatedAt": None, "ageHours": None, "expectedMaxAgeHours": None, "problem": False,
+             "note": f"{len(blocked)}곳은 robots.txt가 AI 수집기 이름 등을 막아 읽지 않음(하루 한 번 robots.txt 다시 확인) — 이 매체들의 새 기사 0건은 미확인"}]
+
+
 def build_health(root: Path, now: datetime):
     rows = []
     for label, rel, max_age, *flags in HEALTH_FILES:
@@ -1215,6 +1229,7 @@ def build_health(root: Path, now: datetime):
                          "expectedMaxAgeHours": 12, "problem": True,
                          "note": f"연속 실패·부분 {obs.get('failStreak')}회, 마지막 실패 {obs.get('lastFail')}"})
     rows.extend(publisher_refusal_rows(root, now))
+    rows.extend(publisher_robots_rows(root, now))
     return {"schema": SCHEMA, "generatedAt": now.isoformat(timespec="seconds"),
             "rule": "수집 실패·미연결·부분 수집은 0건이 아니다. 이 목록의 문제 원천에서 나온 '없음'은 미확인으로 적는다.",
             "problemCount": sum(1 for r in rows if r["problem"]), "items": rows}
