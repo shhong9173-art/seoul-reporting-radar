@@ -31,6 +31,18 @@ class OfficialSourceTests(unittest.TestCase):
         self.assertIn("미확인",ans["items"][0]["notProven"])
         self.assertNotIn("허가 확정",ans["items"][0]["exclusiveStatus"])
 
+    def test_trade_remedy_notice_memo_not_permit(self):
+        # 12-11 Steel Nails 반덤핑 명령 연장 고시에 '지역 공장허가 취득' 메모가 붙던 것
+        r={"document_number":"2026-25147",
+           "title":"Certain Steel Nails From the Republic of Korea, Malaysia, the Sultanate of Oman, Taiwan, and the Socialist Republic of Vietnam: Continuation of Antidumping Duty Orders",
+           "abstract":"","publication_date":"2026-12-11",
+           "html_url":"https://www.federalregister.gov/documents/2026/12/11/2026-25147/certain-steel-nails"}
+        ans=overseas.federal_register("Korea","2026-11-13",fetch=lambda req:{"results":[r],"count":1})
+        memo=ans["items"][0]["notProven"]
+        self.assertNotIn("공장허가",memo)
+        self.assertIn("무역구제 고시",memo)
+        self.assertIn("대상 업체",memo)
+
     def test_no_inference_from_fulltext_only(self):
         r={"document_number":"2026-12345","title":"Generic energy policy",
            "abstract":"Discussion of regulations","publication_date":"2026-10-12",
