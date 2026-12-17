@@ -784,66 +784,6 @@ def registry_fetch(page, *, get, today, sleep=time.sleep, budget=None):
     return {"status": "ok", "people": people, "dated": dated, "ended": ended, "diag": {"registry": reg, "members": len(people)}}
 
 
-# 12-17: 슬로바키아 RPO가 자주 HTTP 503(12-17 16:32~19:50 실행 여섯 번, 12-12·12-13 아침 실행도 3곳 모두) — RPO가 끝내 안 열리면
-# 법원 상업 등기(ORSR, www.orsr.sk) 현재 발췌로 등기 이사(Štatutárny orgán)의 수·선임일(Vznik funkcie) 묶음만 직전 명단과 맞춰 본다.
-# 이름은 읽지 않는다(같은 사람이 새로 선임되면 선임일이 생기므로 묶음이 같으면 바뀌지 않은 것). 탐침(eu_registry_probe — 12-11·12-17)에서
-# 현대제철 슬로바키아 'RPO 지금 유효 8 · 선임일 묶음 같음'을 확인한 방식. robots.txt는 406(없음 = 허용). 화면 글자는 cp1250
-ORSR_SEARCH = "https://www.orsr.sk/hladaj_ico.asp?ICO={ico}&SID=0"
-ORSR_BASE = "https://www.orsr.sk/"
-ORSR_LINK = re.compile(r"vypis\.asp\?ID=(\d+)&(?:amp;)?SID=(\d+)&(?:amp;)?P=0", re.I)
-ORSR_SECTION = re.compile(r"tatut\w*\s+org\w*(.*?)(?:<span\s+class=[\"']?tl|$)", re.I | re.S)
-ORSR_START = re.compile(r"Vznik\s+funkcie:?\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})", re.I)
-
-
-def _cp1250(r):
-    raw = getattr(r, "content", None)
-    if isinstance(raw, (bytes, bytearray)) and raw:
-        try:
-            return raw.decode("cp1250")
-        except UnicodeDecodeError:
-            pass
-    return getattr(r, "text", "") or ""
-
-
-def orsr_check(page, old, *, get, sleep, robots):
-    """RPO 대신 ORSR 현재 발췌 → (같음 True|다름 False|못 봄 None, 메모). 직전 명단의 등기 이사(konateľ) 선임일 묶음과 견준다."""
-    mine = sorted(str(v.get("date")) for n, v in (old.get("dated") or {}).items()
-                  if isinstance(v, dict) and v.get("date") and "konate" in str((old.get("people") or {}).get(n, "")).lower())
-    if not mine:
-        return None, "대조할 직전 등기 이사 선임일 없음"
-    host = urlparse(ORSR_BASE).netloc.lower()
-    if host not in robots:
-        robots[host] = robots_parser(get, ORSR_BASE, sleep=sleep)
-    rp, rerr = robots[host]
-    url = ORSR_SEARCH.format(ico=page["ico"])
-    if rp is None or not robots_allows(rp, url):
-        return None, rerr or "robots.txt가 막음"
-    try:
-        r = get(url, headers=page_watch.HEADERS, timeout=30)
-    except Exception as e:  # noqa: BLE001
-        return None, type(e).__name__
-    code = getattr(r, "status_code", 0)
-    links = sorted(set(ORSR_LINK.findall(_cp1250(r)))) if code == 200 else []
-    if len(links) != 1:
-        return None, f"현재 발췌 고리 {len(links)}개" + (f", HTTP {code}" if code != 200 else "")
-    sleep(PAUSE)
-    vurl = f"{ORSR_BASE}vypis.asp?ID={links[0][0]}&SID={links[0][1]}&P=0"
-    if not robots_allows(rp, vurl):
-        return None, "robots.txt가 막음"
-    try:
-        v = get(vurl, headers=page_watch.HEADERS, timeout=30)
-    except Exception as e:  # noqa: BLE001
-        return None, f"발췌 {type(e).__name__}"
-    m = ORSR_SECTION.search(_cp1250(v)) if getattr(v, "status_code", 0) == 200 else None
-    if not m:
-        return None, "발췌에 법정 기관 구역 없음"
-    starts = sorted(f"{y}-{int(mo):02d}-{int(d):02d}" for d, mo, y in ORSR_START.findall(m.group(1)))
-    same = starts == mine
-    return same, (f"법원 상업 등기(ORSR) 현재 발췌로 등기 이사 {len(starts)}명·선임일 묶음 같음 확인(이름 비교는 RPO가 열리면)" if same else
-                  f"법원 상업 등기(ORSR) 현재 발췌 등기 이사 {len(starts)}명 — 직전 명단 {len(mine)}명과 선임일 묶음이 다름"
-                  "(바뀌었을 수 있음, RPO가 열리면 이름 비교)")
-
-
 # 12-17: 폴란드 법원 등기 일일 변경 목록(Biuletyn) — 그날 등기 기록이 오른 법인 번호 목록(앞 0 없는 숫자 글, 하루 4천~5천 개·월말 수만 개).
 # 탐침(12-17 eu-registry-probe url-check): 감시 법인 4곳의 마지막 등기 기록일(HL만도 05-25·LS EV 06-25·현대차 06-30·기아 05-21) 목록에
 # 그 번호가 있었다. 공개 API 발췌(OdpisPelny)는 기준일(stanZDnia)이 2주쯤 늦어(12-17 실행: 11-30·12-01) 그 뒤 기록이 안 보인다 —
@@ -1512,24 +1452,10 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             res = registry_fetch(p, get=get, today=now.date().isoformat(), sleep=sleep, budget=retry_budget)
             sleep(PAUSE)
             if res["status"] != "ok":
-                queued = False
                 if not again and len(later) < REGISTRY_LATER_MAX and REGISTRY_TRANSIENT.search(str(res.get("error") or "")):
                     later.append(p["id"])
                     queue.append({**p, "_again": True})
-                    queued = True
-                err = res["error"] + (f"(끝에 {REGISTRY_LATER_WAIT:.0f}초 뒤 다시 물어도 실패)" if again else "")
-                # 12-17: 슬로바키아 RPO가 끝내 안 열리면(다시 물을 차례가 없거나 다시 물어도 실패) ORSR 현재 발췌로 등기 이사 선임일 묶음만 맞춰 본다
-                if reg == "sk-rpo" and not queued and old.get("people"):
-                    same, note = orsr_check(p, old, get=get, sleep=sleep, robots=robots)
-                    sleep(PAUSE)
-                    if same is True:
-                        keep_old(status="ok", note=f"RPO 안 열림({res['error']}) — {note}", orsr=stamp)
-                        continue
-                    if same is False:
-                        keep_old(status="partial", note=f"RPO 안 열림({res['error']}) — {note}", orsr=stamp)
-                        continue
-                    err += f"(ORSR 대조도 못 함: {note})"
-                keep_old(status="failed", error=err)
+                keep_old(status="failed", error=res["error"] + (f"(끝에 {REGISTRY_LATER_WAIT:.0f}초 뒤 다시 물어도 실패)" if again else ""))
                 continue
             if again:
                 rec["laterRetry"] = True             # 끝에 다시 물어 읽음
