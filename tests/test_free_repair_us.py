@@ -300,6 +300,18 @@ class Tsbs(unittest.TestCase):
         self.assertNotIn("usTsb", k8)
         self.assertEqual(f.classify({**x, "units": 886})[0], "B")     # 제조사 통신은 등급을 올리지 않는다(11-09 기자: 美 캠페인 유형 약함)
 
+    def test_service_campaign_on_unsampled_middle_year_is_matched(self):
+        # 12-13: 생산 2019~2022 공지는 리콜 조회용 연식(처음·가운데·끝)만으로 통신을 걸러 2020년형 통신을 놓칠 수 있었다
+        x = dict(PALISADE)
+        tsb = {"id": "PB20", "campaign": "PB20", "doc": "20-01-001H TSB", "kindName": "보증 프로그램·캠페인", "mfrDate": "2026-06-01",
+               "models": [{"model": "PALISADE", "years": ["2020"]}], "components": ["SERVICE BRAKES"],
+               "summary": "Certain 2020MY Palisade vehicles: ABS module internal short circuit inspection.", "url": ""}
+        self.assertEqual(u.link_tsbs([x], [tsb]), 1)
+        self.assertEqual([(m["key"], m["years"]) for m in x["usTsb"]], [("PB20", ["2020"])])
+        far = {**tsb, "campaign": "PB17", "id": "PB17", "models": [{"model": "PALISADE", "years": ["2017"]}]}
+        y = dict(PALISADE)
+        self.assertEqual(u.link_tsbs([y], [far]), 0)                 # 생산 구간 밖 연식은 여전히 안 맞춘다
+
     def test_adas_parking_module_is_parking_assist_and_window_matches_are_rechecked(self):
         # 11-27 운영: GV60 통신 L10G(ADAS PRK 소프트웨어)가 주차 보조(4890)에도, 주행 보조(4891)에도 맞았다 — 4891은 틀린 대조
         l10g = {"id": "L10G", "campaign": "L10G", "doc": "26-01-076G DCS", "kindName": "보증 프로그램·캠페인", "mfrDate": "2026-09-25",

@@ -362,6 +362,9 @@ def link_tsbs(items, tsbs):
         names = set(found[1])
         years = {str(y) for y in model_years(produced_for(x))}
         keep = {m["key"]: m for m in x.get("usTsb") or [] if isinstance(m, dict) and m.get("key")}
+        # 12-13: 리콜 조회는 호출 수 때문에 연식을 처음·가운데·끝만 고르지만, 통신은 저장소 안 대조라 그 사이 연식도 다 본다
+        # (예: 팰리세이드 2019~2022 생산은 2019·2021·2023만으로 걸러 2020·2022년형만 적힌 통신을 놓칠 수 있었다)
+        years = {str(y) for y in range(min(map(int, years)), max(map(int, years)) + 1)} if years else years
         for t in tsbs or []:
             keep.pop(t.get("campaign") or t.get("doc") or t.get("id"), None)    # 창에 있는 통신은 아래에서 다시 맞춘다
             rows = [m for m in t.get("models") or [] if str(m.get("model") or "").upper() in names and (not years or years & {str(y) for y in m.get("years") or []})]
