@@ -53,6 +53,8 @@ EIA_KINDS = [  # (분류, urlString, viewName) — 누리집 검색 화면이 �
 # 12-07 운영: 아침 실행이 날마다 시간 상한에 걸렸다(12-07 08:10 실행 1169초 — 공장등록 53개 중 8개, 환경영향평가 뒤쪽이 '실행 시간 상한'으로
 # 13:10 재시도에 넘어가 오늘의 레이더 맨 위에 매일 '일부 실패'). 작업 상한을 25→36분으로 늘리고 몫을 넓힌다(호출 수는 같다 — 못 읽은 질의를 낮에 읽던 것을 아침에)
 FACTORY_BUDGET = 16 * 60
+FACTORY_RETRY_WAIT = 30.0   # 12-17: 일시 오류로 실패한 회사는 끝에 이만큼 쉬고 한 번 더(시간 상한 안)
+FACTORY_TRANSIENT = re.compile(r"ConnectionError|ConnectTimeout|ReadTimeout|SSLError|ChunkedEncodingError|RemoteDisconnected|HTTP 5\d\d")
 FACTORY_DOWN_AFTER = 3   # 연달아 하나도 안 읽힌 회사가 이만큼이면 나머지 공장등록 질의는 다음 실행으로
 EIA_BUDGET = 24 * 60
 LAW_BUDGET = 30 * 60  # 법제처 질의는 EIASS 뒤에, 시작부터 30분까지만(작업 시간 상한 36분)
@@ -310,6 +312,55 @@ def factories(cfg, key, now, previous, *, get=None, sleep=time.sleep, deadline=N
         resume = (previous or {}).get("factoryResume") or resume_from((previous or {}).get("checks") or [])   # 커서 저장 전 결과는 점검 줄로
         k = names.index(resume) if resume in names else now.toordinal() % len(companies)
         companies = companies[k:] + companies[:k]
+    def scan_company(c):
+        """한 회사의 질의를 모두 묻는다 → (점검 줄, 공장, 남김, 거름, 모두 정상?). 12-17: 늦게 다시 묻기에도 쓴다."""
+        mine, facs_out = [], {}
+        accept = re.compile(c["accept"])
+        # common names (e.g. 태광산업) are shared by unrelated small firms: an industry rule narrows them
+        industry = re.compile(c["industryAccept"]) if c.get("industryAccept") else None
+        kept = dropped = 0
+        ok = True
+        for q in c["queries"]:
+            page, total, got = 1, None, 0
+            while page <= MAX_PAGES:
+                text, err = call(FACTORY_API, {"serviceKey": key, "pageNo": page, "numOfRows": ROWS, "type": "json", "cmpnyNm": q},
+                                 get=get, sleep=sleep)
+                if err:
+                    mine.append({"source": f"공장등록 {q}", "company": c["company"], "status": "failed", "error": err})
+                    ok = False
+                    break
+                try:
+                    code, total, items = parse_factories(text)
+                except (ET.ParseError, ValueError) as e:
+                    mine.append({"source": f"공장등록 {q}", "company": c["company"], "status": "failed", "error": f"형식 오류 {type(e).__name__}"})
+                    ok = False
+                    break
+                if code not in ("00", "0", "NORMAL_SERVICE"):
+                    msg = re.search(r"<(?:resultMsg|returnAuthMsg)>([^<]+)|\"resultMsg\"\s*:\s*\"([^\"]{1,60})", text)
+                    mine.append({"source": f"공장등록 {q}", "company": c["company"], "status": "failed",
+                                   "error": f"결과코드 {code or '?'} {(msg.group(1) or msg.group(2)) if msg else ''}".strip()})
+                    ok = False
+                    break
+                for it in items:
+                    got += 1
+                    if not it["fctryManageNo"] or not accept.search(norm(it["cmpnyNm"])) or (
+                            industry and not industry.search(f"{it['indutyNm']} {it['mainProductCn']}")):
+                        dropped += 1
+                        continue
+                    kept += 1
+                    fid = f"fac:{it['fctryManageNo']}"
+                    facs_out[fid] = {"id": fid, "company": c["company"], **it, **({"nameCheck": c["nameCheck"]} if c.get("nameCheck") else {}), "registeredOn": ymd(it["frstFctryRegistDe"]),
+                                "employees": emp(it["allEmplyCo"]), "firstSeen": prev.get(fid, {}).get("firstSeen") or stamp}
+                if got >= total or not items:
+                    break
+                page += 1
+            else:
+                mine.append({"source": f"공장등록 {q}", "company": c["company"], "status": "partial", "error": f"{MAX_PAGES}쪽 초과({total}건)"})
+                ok = False
+            if ok:
+                mine.append({"source": f"공장등록 {q}", "company": c["company"], "status": "ok", "returned": got})
+        return mine, facs_out, kept, dropped, ok
+
     down = 0   # 질의가 하나도 안 읽힌 회사가 연달아 몇 곳인지(제공기관 응답 이상)
     for c in companies:
         if deadline is not None and time.monotonic() > deadline:
@@ -325,55 +376,32 @@ def factories(cfg, key, now, previous, *, get=None, sleep=time.sleep, deadline=N
                                "error": f"제공기관 응답 이상(앞 {FACTORY_DOWN_AFTER}곳 연속 실패) — 다음 실행에서 조회"})
             rule_counts[c["company"]] = {"kept": 0, "dropped": 0}
             continue
-        accept = re.compile(c["accept"])
-        # common names (e.g. 태광산업) are shared by unrelated small firms: an industry rule narrows them
-        industry = re.compile(c["industryAccept"]) if c.get("industryAccept") else None
-        kept = dropped = 0
-        ok = True
-        for q in c["queries"]:
-            page, total, got = 1, None, 0
-            while page <= MAX_PAGES:
-                text, err = call(FACTORY_API, {"serviceKey": key, "pageNo": page, "numOfRows": ROWS, "type": "json", "cmpnyNm": q},
-                                 get=get, sleep=sleep)
-                if err:
-                    checks.append({"source": f"공장등록 {q}", "company": c["company"], "status": "failed", "error": err})
-                    ok = False
-                    break
-                try:
-                    code, total, items = parse_factories(text)
-                except (ET.ParseError, ValueError) as e:
-                    checks.append({"source": f"공장등록 {q}", "company": c["company"], "status": "failed", "error": f"형식 오류 {type(e).__name__}"})
-                    ok = False
-                    break
-                if code not in ("00", "0", "NORMAL_SERVICE"):
-                    msg = re.search(r"<(?:resultMsg|returnAuthMsg)>([^<]+)|\"resultMsg\"\s*:\s*\"([^\"]{1,60})", text)
-                    checks.append({"source": f"공장등록 {q}", "company": c["company"], "status": "failed",
-                                   "error": f"결과코드 {code or '?'} {(msg.group(1) or msg.group(2)) if msg else ''}".strip()})
-                    ok = False
-                    break
-                for it in items:
-                    got += 1
-                    if not it["fctryManageNo"] or not accept.search(norm(it["cmpnyNm"])) or (
-                            industry and not industry.search(f"{it['indutyNm']} {it['mainProductCn']}")):
-                        dropped += 1
-                        continue
-                    kept += 1
-                    fid = f"fac:{it['fctryManageNo']}"
-                    out[fid] = {"id": fid, "company": c["company"], **it, **({"nameCheck": c["nameCheck"]} if c.get("nameCheck") else {}), "registeredOn": ymd(it["frstFctryRegistDe"]),
-                                "employees": emp(it["allEmplyCo"]), "firstSeen": prev.get(fid, {}).get("firstSeen") or stamp}
-                if got >= total or not items:
-                    break
-                page += 1
-            else:
-                checks.append({"source": f"공장등록 {q}", "company": c["company"], "status": "partial", "error": f"{MAX_PAGES}쪽 초과({total}건)"})
-                ok = False
-            if ok:
-                checks.append({"source": f"공장등록 {q}", "company": c["company"], "status": "ok", "returned": got})
+        mine, got, kept, dropped, ok = scan_company(c)
+        checks += mine
+        out.update(got)
         if ok:
             complete_companies.add(c["company"])
-        mine = [x for x in checks if x.get("company") == c["company"]]
         down = down + 1 if mine and not any(x["status"] == "ok" for x in mine) and any(x["status"] == "failed" for x in mine) else 0
         rule_counts[c["company"]] = {"kept": kept, "dropped": dropped}
+    # 12-17: 일시 오류(연결 끊김·시간 초과·5xx)로 실패한 회사는 다른 회사를 다 물은 뒤 FACTORY_RETRY_WAIT초 쉬고 한 번 더(시간 상한 안).
+    # 12-17 낮 재시도 실행이 질의 39/55 — 실패 16개 가운데 연결 끊김(ConnectionError·SSLError)은 곧바로 끝나 시간을 거의 안 쓴다
+    again = [c for c in companies if c["company"] not in complete_companies
+             and any(x.get("company") == c["company"] and x["status"] == "failed" and FACTORY_TRANSIENT.search(str(x.get("error") or ""))
+                     for x in checks)]
+    # 제공기관 응답 이상으로 뒤 회사를 건너뛴 실행(FACTORY_DOWN_AFTER)은 다시 묻지 않는다 — 낮 재시도 칸에 맡긴다(12-01 설계)
+    if again and down < FACTORY_DOWN_AFTER and (deadline is None or time.monotonic() + FACTORY_RETRY_WAIT < deadline):
+        sleep(FACTORY_RETRY_WAIT)
+        for c in again:
+            if deadline is not None and time.monotonic() > deadline:
+                break
+            mine, got, kept, dropped, ok = scan_company(c)
+            out.update(got)
+            checks = [x for x in checks if x.get("company") != c["company"]] + [
+                dict(x, retried=True, **({} if x["status"] == "ok" else {"error": f"{x.get('error')}(끝에 {FACTORY_RETRY_WAIT:.0f}초 뒤 다시 물어도 실패)"}))
+                for x in mine]
+            if ok:
+                complete_companies.add(c["company"])
+                rule_counts[c["company"]] = {"kept": kept, "dropped": dropped}
     # changes against the previous private state
     for fid, f in out.items():
         old = prev.get(fid)
@@ -753,7 +781,11 @@ def main():
     rules = " ".join(f"{co}={v['kept']}/{v['kept'] + v['dropped']}" for co, v in doc["ruleCounts"].items())
     errors = sorted({c.get("error") for c in doc["checks"] if c.get("error")})
     g = next(c for c in doc["checks"] if c["source"] == "관보 입법예고")
-    print(f"::notice title=kr-official::공장등록 질의 {ok}/{len(fac_checks)} · 출입처 공장 {len(doc['factories'])}곳(최근 등록 {recent}) · "
+    rt = [c for c in fac_checks if c.get("retried")]
+    rt_ok = sum(1 for c in rt if c["status"] == "ok")
+    print(f"::notice title=kr-official::공장등록 질의 {ok}/{len(fac_checks)}"
+          + (f"(끝에 다시 물은 질의 {len(rt)} 중 회복 {rt_ok})" if rt else "")
+          + f" · 출입처 공장 {len(doc['factories'])}곳(최근 등록 {recent}) · "
           f"이번 변경 이벤트 {new_ev} · 관보 입법예고 {g['status']} {g.get('returned', 0)}건 중 관련 {g.get('kept', 0)}건"
           f"{' · 오류 ' + ', '.join(errors)[:300] if errors else ''}")
     print(f"::notice title=kr-official-rules::회사별 채택/조회 {rules}")
