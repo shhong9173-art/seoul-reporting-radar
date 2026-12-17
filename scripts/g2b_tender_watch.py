@@ -201,13 +201,19 @@ class ProviderCallsFailed(ValueError):
  def __init__(self,checks):
   super().__init__("Provider calls failed; old complete snapshot must be preserved")
   self.checks=checks
+# 12-17: 하루 1회(평일 09:35) 실행이 물품·공사 둘 다 URLError로 실패해 그날 입찰공고가 통째로 미확인이었다(조달청·법제처·에너지공단 등
+# apis.data.go.kr가 12-12부터 불안정 — 부정당제재 #1930, 법령 #1936과 같은 방식). 연결 오류·일시 게이트웨이 장애로 실패한 업무 구분만
+# 다른 구분을 다 물은 뒤 ROUNDS초 쉬고 다시 묻는다(작업 상한 16분 안). 거절(HTTP 4xx·키·한도·형식)은 다시 부르지 않는다
+ROUNDS=(60,120)
+def retryable(e):
+ if isinstance(e,ProviderError):return transient_gateway(e)
+ return isinstance(e,TRANSIENT) and not isinstance(e,HTTPError)
 def build(key,get=fetch,now=None,previous=None,sleep=time.sleep):
  now=now or datetime.now(KST)
  # 창 끝을 '오늘 23:59'가 아니라 실행 5분 전으로: 넘기는 사이 새 공고가 붙어 totalCount가 바뀌는 일을 줄인다.
  end=(now-timedelta(minutes=5)).strftime("%Y%m%d%H%M")
  start=(now-timedelta(days=1)).strftime("%Y%m%d")+"0000"
- checks=[];leads=[];errors=0
- for kind in OPERATIONS:
+ def attempt(kind):
   try:
    try:
     rows,check=query(kind,key,start,end,get=get,sleep=sleep)
@@ -215,14 +221,24 @@ def build(key,get=fetch,now=None,previous=None,sleep=time.sleep):
     if str(e)!="Official totalCount changed mid-pagination":raise
     rows,check=query(kind,key,start,end,get=get,sleep=sleep)  # 한 번만 처음부터 다시
     check["restarted"]=True
-   checks.append(check);leads.extend(rows)
+   return rows,check,None
   except (OSError,TimeoutError,ValueError,TypeError) as e:
-   errors+=1
    check={"workType":kind,"status":"source_error","errorType":type(e).__name__}
    if isinstance(e,ProviderError):check["providerMessage"]=str(e)[:160]
    elif str(e) in SAFE_MESSAGES:check["errorMessage"]=str(e)
-   checks.append(check)
- if errors:raise ProviderCallsFailed(checks)
+   return [],check,e
+ results={kind:attempt(kind) for kind in OPERATIONS}
+ for n,wait in enumerate(ROUNDS,1):
+  again=[k for k,(_,_,e) in results.items() if e is not None and retryable(e)]
+  if not again:break
+  sleep(wait)
+  for kind in again:
+   rows,check,e=attempt(kind)
+   check["laterRounds"]=n   # 늦게 다시 물은 횟수(이 번째에 성공했거나 여기까지 실패)
+   results[kind]=(rows,check,e)
+ checks=[results[k][1] for k in OPERATIONS]
+ leads=[r for k in OPERATIONS for r in results[k][0]]
+ if any(results[k][2] is not None for k in OPERATIONS):raise ProviderCallsFailed(checks)
  seen=set();unique=[]
  for row in leads:
   k=(row["noticeId"],row["revision"],row["workType"])

@@ -157,6 +157,33 @@ class Tender(unittest.TestCase):
    self.assertTrue(p.transient_gateway(p.ProviderError(msg)))
   for msg in ("gateway 22 LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR","gateway 30 SERVICE_KEY_IS_NOT_REGISTERED_ERROR","HTTP 403"):
    self.assertFalse(p.transient_gateway(p.ProviderError(msg)))
+ def test_both_kinds_down_are_asked_again_later_12_17(self):
+  # 12-17 09:33 운영: 물품·공사 둘 다 URLError(apis.data.go.kr 불안정) — 하루 1회라 그날 통째로 미확인이었다
+  from urllib.error import URLError
+  state={"down":True};calls=[];waits=[]
+  def flaky(uri):
+   calls.append(uri)
+   if state["down"]:raise URLError("closed")
+   return make()
+  def sleep(s):
+   waits.append(s)
+   if s==p.ROUNDS[0]:state["down"]=False   # 1분 뒤 다시 열림
+  out=p.build("fake-key",get=flaky,now=NOW,sleep=sleep)
+  self.assertEqual([(c["status"],c.get("laterRounds")) for c in out["checks"]],[("checked",1),("checked",1)])
+  self.assertEqual(waits,[p.RETRY_WAIT,p.RETRY_WAIT,p.ROUNDS[0]])
+  self.assertEqual(len(calls),6)        # 구분마다 처음 2번(곧바로 한 번 더 포함) + 늦게 1번
+  # 끝까지 안 열리면 두 번(1분·2분 뒤)까지만 묻고 실패
+  waits2=[]
+  def down(uri):raise URLError("closed")
+  with self.assertRaises(p.ProviderCallsFailed) as ctx:p.build("fake-key",get=down,now=NOW,sleep=waits2.append)
+  self.assertEqual([c.get("laterRounds") for c in ctx.exception.checks],[2,2])
+  self.assertEqual([w for w in waits2 if w>=60],list(p.ROUNDS))
+  # 한도·키 거절은 늦게도 다시 부르지 않는다
+  n=[]
+  def limited(uri):
+   n.append(uri);raise p.ProviderError("gateway 22 LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR")
+  with self.assertRaises(p.ProviderCallsFailed) as ctx:p.build("fake-key",get=limited,now=NOW,sleep=lambda s:None)
+  self.assertEqual((len(n),[c.get("laterRounds") for c in ctx.exception.checks]),(2,[None,None]))
  def test_non_json_body_shape_has_no_url_or_key(self):
   self.assertEqual(p.body_shape(""),"empty")
   self.assertEqual(p.body_shape("<html><head><title>Service Unavailable</title></head><body>x</body></html>")[:27],"HTML 'Service Unavailable' ")
