@@ -124,6 +124,64 @@ class AssemblyMinutesTest(unittest.TestCase):
         self.assertIn("57701", doc["seen"])          # 세 번째에 넘김
         self.assertNotIn("57701", doc.get("tries", {}))
 
+    def test_unreachable_site_waits_without_counting_as_failure(self):
+        # 12-08~12-11: GitHub에서 record.assembly.go.kr PDF가 ConnectTimeout — 세 번 만에 넘겨 회의록을 영영 안 읽던 문제
+        class ConnectTimeout(Exception):
+            pass
+        calls = []
+        def get(url, params=None, headers=None, timeout=None):
+            if url == w.API + w.COMMITTEE:
+                return Resp(committee_rows(params["CONF_DATE"], ROWS_1109) if params["CONF_DATE"] == "2026-11-09" else NO)
+            if url.startswith(w.API + "AUDITREPORT") or url == w.API + w.APPENDIX:
+                return Resp(NO)
+            if url == w.API + w.AUDIT:
+                return Resp(AUDIT_ROWS)
+            calls.append(url)
+            self.assertEqual(timeout, w.PDF_TIMEOUT)
+            raise ConnectTimeout("connect timeout")
+        doc = None
+        for _ in range(4):
+            calls.clear()
+            doc = w.run(NOW, doc, key="k", get=get, sleep=lambda s: None, extract=extract)
+            c = doc["checks"][0]
+            self.assertEqual(len(calls), 1)            # 한 번 닿지 않으면 나머지는 받지 않는다
+            self.assertEqual((doc["status"], c["unreachable"], c["opened"]), ("partial", 2, 0))
+            self.assertIn("회의록 사이트 접속 안 됨(ConnectTimeout) — 2건 다음 실행에 다시", c["error"])
+        self.assertNotIn("57701", doc["seen"])        # 네 번째에도 넘기지 않음
+        self.assertNotIn("57437", doc["seen"])
+        self.assertFalse(doc.get("tries"))
+        doc = w.run(NOW, doc, key="k", get=fake_get([]), sleep=lambda s: None, extract=extract)   # 사이트가 돌아오면 읽는다
+        c = doc["checks"][0]
+        self.assertEqual((doc["status"], c["read"]), ("complete", 2))
+        self.assertNotIn("unreachable", c)
+        self.assertTrue(any(x["id"] == "nam:57437:포스코" for x in doc["items"]))
+
+    def test_read_timeout_still_counts_toward_give_up(self):
+        class ReadTimeout(Exception):
+            pass
+        self.assertFalse(w.unreachable(ReadTimeout()))
+        class ConnectionError(Exception):  # requests.ConnectionError와 같은 이름
+            pass
+        self.assertTrue(w.unreachable(ConnectionError()))
+        import requests
+        self.assertTrue(w.unreachable(requests.exceptions.ConnectTimeout()))
+        self.assertFalse(w.unreachable(requests.exceptions.ReadTimeout()))
+        self.assertFalse(w.unreachable(ValueError("PDF 아님 HTTP 500")))
+
+    def test_skipped_unreachable_minutes_are_requeued_once(self):
+        # 앞 판(unreachV 없음)에서 넘긴 회의록: 대목이 없으면 다시 읽고, 대목이 남은 회의록은 다시 읽지 않는다
+        urls = []
+        prev = {"schema": w.SCHEMA, "rulesV": w.RULES_V, "seen": {"57701": "20261109", "57437": "20261022"},
+                "items": [{"id": "nam:57701:현대차", "company": "현대차", "pid": "57701", "snippets": ["현대자동차 그룹이 새만금에"],
+                           "firstSeen": "2026-11-18T01:56:00+09:00"}]}
+        doc = w.run(NOW, prev, key="k", get=fake_get(urls), sleep=lambda s: None, extract=extract)
+        pdfs = [u for u, _ in urls if "pdf.do" in u]
+        self.assertEqual(pdfs, [w.PDF.format("57437")])
+        self.assertEqual(doc["unreachV"], w.UNREACH_V)
+        urls2 = []
+        w.run(NOW, doc, key="k", get=fake_get(urls2), sleep=lambda s: None, extract=extract)
+        self.assertFalse(any("pdf.do" in u for u, _ in urls2))
+
     def test_not_posted_file_waits_without_counting_as_failure(self):
         # 11-18 첫 실행: 국정감사 회의록 12개가 파일 대신 '원본 회의록 파일이 등록되지 않았습니다' 알림을 돌려줬다
         alert = "<script type='text/javascript'>alert('내려받을 원본 회의록 파일이 등록되지 않았습니다.');history.back();</script>".encode("utf-8")
@@ -166,7 +224,7 @@ class AssemblyMinutesTest(unittest.TestCase):
         self.assertTrue(rx.search("만도 평택공장에서"))
         bad = {"id": "nam:57378:HL만도", "company": "HL만도", "snippets": ["51쪽 · 어기구 위원 · AIDC만도 18.4GW"], "tier": "C", "firstSeen": "2026-11-18T01:56:00+09:00"}
         ok = {"id": "nam:57375:HL만도", "company": "HL만도", "snippets": ["102쪽 · 서왕진 위원 · HL만도 평택공장 하청노동자"], "tier": "C", "firstSeen": "2026-11-18T01:56:00+09:00"}
-        prev = {"schema": w.SCHEMA, "rulesV": w.RULES_V, "items": [bad, ok], "events": [{"id": "nam:57378:HL만도", "tier": "A", "detectedAt": "2026-11-18T01:56:00+09:00"}],
+        prev = {"schema": w.SCHEMA, "rulesV": w.RULES_V, "unreachV": w.UNREACH_V, "items": [bad, ok], "events": [{"id": "nam:57378:HL만도", "tier": "A", "detectedAt": "2026-11-18T01:56:00+09:00"}],
                 "seen": {"57701": "20261109", "57437": "20261022"}}
         doc = w.run(NOW, prev, key="k", get=fake_get([]), sleep=lambda s: None, extract=extract)
         ids = {x["id"] for x in doc["items"]}
