@@ -347,9 +347,16 @@ const TRADE_SUBSIDY_ALT = ['보조금', '상계관세', '어린이집', '직장'
 // '관련 보도 있음'이 됐다). 예외 낱말이 같이 있으면(「美, 포스코 열연 반덤핑·상계관세…」) 같은 건일 수 있어 그대로 센다
 export const US_CVD_UNLIKE = { 덤핑: ['美', '미국', '상무부', '상계', '보조금'] };
 const cvdOnly = (title) => /countervailing/i.test(String(title ?? '')) && !/anti-?dumping|less[- ]than[- ]fair/i.test(String(title ?? ''));
+// 12-19: 미국 관보 판정은 제목에 다른 나라 이름이 있고 미국 표시가 없는 기사를 다른 건으로 본다(약한 근거로만 남김) — 12-16 미국 송유관 반덤핑
+// 연례재심 최종(fr:2026-25716, 23:00 수집)이 그날 「캐나다, 휴스틸·현대스틸파이프 '반덤핑 칼날'…」(캐나다 반덤핑 기사)로 '관련 보도 있음'이 돼
+// 23:43 즉시 알림에서 빠졌고, 경쟁지가 23:34 [단독] 「美, 한국산 송유관 반덤핑 관세 0%→…」을 냈다
+const US_MARK = ['美', '미국', '상무부', 'ITC', '국제무역위'];
+export const US_FOREIGN_UNLIKE = Object.fromEntries(['캐나다', '加', '호주', '濠', '인도', '印', 'EU', '유럽', '영국', '英', '중국', '中', '일본', '日', '베트남',
+  '태국', '말레이시아', '인도네시아', '인니', '튀르키예', '터키', '멕시코', '브라질', '대만', '남아공', '사우디', '파키스탄', '필리핀'].map((k) => [k, US_MARK]));
+const usOnly = (h) => (h ? { ...h, unlike: { ...US_FOREIGN_UNLIKE, ...(h.unlike ?? {}) } } : h);
 const frCheck = (h, title = '') => {
   if (!h) return h;
-  const out = h.terms?.includes('보조금') ? { ...h, alts: { ...h.alts, 보조금: TRADE_SUBSIDY_ALT } } : h;
+  const out = usOnly(h.terms?.includes('보조금') ? { ...h, alts: { ...h.alts, 보조금: TRADE_SUBSIDY_ALT } } : h);
   return cvdOnly(title) ? { ...out, unlike: { ...(out.unlike ?? {}), ...US_CVD_UNLIKE } } : out;
 };
 // 미국 관보 232조·해외 무역구제 목록 줄의 보도 대조(12-06): 품목 낱말이 사업보고서에 가장 많이 나온 출입처 + 품목(필수어) + '관세'(반덤핑·상계관세 포함)
@@ -810,9 +817,9 @@ function itcHint(who, title, itc) {
 // 12-08: 상무부 일몰 재심 끝 공고(Continuation·Revocation of … Order) — 출입처 이름이 없으면 품목 한국어 이름을 주어로, 기사 제목의 '한국'을 필수로
 function sunsetHint(who, title, revoke, duty) {
   const word = revoke ? '철폐' : '연장';
-  if (who) return hint(who, [duty, word]);
+  if (who) return usOnly(hint(who, [duty, word]));
   const pk = productKo(title);
-  return pk ? hint(pk.ko, [duty, word], [], ['한국'], [...new Set([pk.ko, ...(pk.words ?? [])])]) : undefined;
+  return pk ? usOnly(hint(pk.ko, [duty, word], [], ['한국'], [...new Set([pk.ko, ...(pk.words ?? [])])])) : undefined;
 }
 function factoryHint(company, kind, text) {
   const city = plantTown(text) ?? cityOf(text);
