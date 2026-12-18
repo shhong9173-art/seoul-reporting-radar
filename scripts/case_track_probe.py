@@ -120,13 +120,41 @@ def probe_courtlistener(get, out, sleep, token):
     return rep
 
 
-def probe(get=None, out=print, sleep=time.sleep, token=None):
+SEARCH_NAMES = ("Hyundai Motor", "Kia America", "POSCO")
+DOCKET_NO = re.compile(r"docketfiles/html/public/(\d{2}[-A]\d{1,5})\.html", re.I)
+
+
+def probe_scotus_search(get, out, sleep):
+    """12-18 둘째: 대법원 사건 검색(GET search.aspx?Search=…&type=Docket)이 사건 번호를 주는지 — 새 상고를 찾을 수 있나(26-697은 12-02 등록)."""
+    paths = [f"/search.aspx?Search={n.replace(' ', '+')}&type=Docket" for n in SEARCH_NAMES]
+    if not robots(get, SCOTUS, paths, out, "대법원 검색"):
+        return {}
+    rep = {}
+    for n, path in zip(SEARCH_NAMES, paths):
+        sleep(PAUSE)
+        try:
+            r = get(SCOTUS + path, headers=UA, timeout=TIMEOUT)
+        except Exception as e:  # noqa: BLE001
+            out(f"::notice title=case-track-probe::대법원 검색 {n} {type(e).__name__}")
+            continue
+        nos = list(dict.fromkeys(DOCKET_NO.findall(r.text or "")))
+        recent = [x for x in nos if x.startswith(("26-", "26A", "25-", "25A"))]
+        rep[n] = nos
+        out(f"::notice title=case-track-probe::대법원 검색 {n} HTTP {r.status_code}({len(r.text or '')}자) · 사건 번호 {len(nos)}개 · 2025~26년 {recent[:12]}"
+            f" · 쪽 넘김 낱말 {'있음' if re.search(r'Next|page=|pg=', r.text or '', re.I) else '없음'}")
+    return rep
+
+
+def probe(get=None, out=print, sleep=time.sleep, token=None, search_only=False):
     if get is None:
         import requests
         get = requests.get
+    if search_only:
+        return {"search": probe_scotus_search(get, out, sleep)}
     return {"scotus": probe_scotus(get, out, sleep), "cl": probe_courtlistener(get, out, sleep, token)}
 
 
 if __name__ == "__main__":
-    probe(token=os.environ.get("COURTLISTENER_TOKEN", "").strip())
+    # 12-18 둘째 실행: 사건 기록 갈래는 첫 실행(#2108)에서 확인했다 — 이번에는 검색만
+    probe(token=os.environ.get("COURTLISTENER_TOKEN", "").strip(), search_only=True)
     sys.exit(0)
