@@ -1908,7 +1908,11 @@ export async function krFuel(ctx, args) {
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   // 12-12: '새 신고 0건'이 출입처가 안 낸 건지 원천 목록이 멈춘 건지 — 목록 전체에서 가장 늦은 등록일을 밝힌다
-  if (c.status === 'ok' && c.latestRegistered) out.push(`\n${rows.length ? '' : '새 신고 없음 · '}원천 목록 전체에서 가장 늦은 등록일 ${c.latestRegistered}`);
+  // 12-19 운영: 가장 늦은 등록일이 2024-11-29(2년 전)인데 '목록 정상 · 새 신고 없음'으로만 보였다 — 90일 넘게 새 행이 없으면
+  // 원천 목록이 갱신을 멈췄을 수 있다고 밝히고 '새 신고 없음'을 미확인으로 적는다(출입처가 신고를 안 냈다는 근거가 아님)
+  const regLag = c.latestRegistered && doc.generatedAt ? Math.floor((Date.parse(String(doc.generatedAt).slice(0, 10)) - Date.parse(c.latestRegistered)) / 86400000) : null;
+  const staleSrc = Number.isFinite(regLag) && regLag >= 90;
+  if (c.status === 'ok' && c.latestRegistered) out.push(`\n${rows.length ? '' : staleSrc ? '새 신고 없음(미확인) · ' : '새 신고 없음 · '}원천 목록 전체에서 가장 늦은 등록일 ${c.latestRegistered}${staleSrc ? ` — ${regLag}일째 새 등록 없음: 원천 목록이 갱신을 멈췄을 수 있어 이 원천으로는 새 연비 신고를 못 잡는다(출입처가 신고를 안 냈다는 뜻 아님)` : ''}`);
   else if (!rows.length) out.push('\n새 신고 없음(첫 실행은 기준선, 조회 실패·활용신청 전이면 미확인).');
   out.push('\n다음: 연비 신고는 출시 확정이 아니다 — 출시 시점·가격·사양은 회사 확인. 새 모델명은 news_check로 보도 대조.');
   if (!kind) out.push(...freeRepairSection(doc, q, limit, args.show_all === true || args.show_all === 'true', ctx));
