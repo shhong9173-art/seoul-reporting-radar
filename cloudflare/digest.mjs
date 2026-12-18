@@ -998,13 +998,40 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   // 덤핑방지관세 부과에 관한 규칙」) — 팀이 '공통'뿐이고 품목이 출입 업종 품목이 아니면 참고(C). 후판·PET 수지처럼 팀 낱말에 없는 업종 품목은 B 그대로
   const offBeatTariff = (g) => /덤핑방지관세|상계관세|긴급관세/.test(String(g.title ?? '')) && (g.teams ?? []).every((t) => t === '공통')
     && !KO_TARIFF_BEAT.test((/「([^」]+)」/.exec(String(g.title ?? '')) ?? [])[1] ?? String(g.title ?? ''));
+  // 12-18: 화학 팀 낱말 '폐기물'이 「건설폐기물의 재활용촉진에 관한 법률」 시행령·시행규칙 입법예고를 B 두 줄로 올렸다 — 건설 폐자재·순환골재
+  // 규정이라 출입 업종 밖. 화학 팀만 걸렸고 제목·개정이유의 폐기물 낱말이 모두 '건설폐기물'이며 다른 화학 낱말이 없으면 참고(C)
+  const offBeatWaste = (g) => {
+    const text = `${g.title ?? ''} ${g.summary ?? ''}`;
+    return (g.teams ?? []).length > 0 && (g.teams ?? []).every((t) => t === '화학') && /건설\s*폐기물/.test(text)
+      && !/화학물질|화학제품|석유화학|플라스틱|화평법|화관법|순환경제/.test(text) && !/폐기물/.test(text.replace(/건설\s*폐기물/g, ''));
+  };
+  // 12-18: 같은 부처·같은 날 같은 법의 법률·시행령·시행규칙 입법예고는 한 줄(공고 번호만 다름). 등급 높은 줄(같으면 앞 번호)의 id
+  const gzBare = (t) => String(t ?? '').replace(/^\S*?공고\s*제?\s*[\d-]+\s*호\s*\(/, '').replace(/[「」]/g, '');
+  const gzLaw = (t) => gzBare(t).replace(/\s*(?:시행령|시행규칙|(?:일부|전부)?\s*개정|제정|폐지).*$/, '').replace(/\s+/g, ' ').trim();
+  const gzPart = (t) => (/시행규칙/.test(gzBare(t)) ? '시행규칙' : /시행령/.test(gzBare(t)) ? '시행령' : '법률');
+  const gzNo = (t) => (/공고\s*제?\s*([\d-]+)\s*호/.exec(String(t ?? '')) ?? [])[1];
+  const gzRows = [];
   for (const g of kr?.gazette ?? []) {
+    if (!fresh(g, gzBase, 'date')) continue;
     // 12-07: 덤핑방지관세·상계관세 부과 규칙 입법예고(「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」)는
     // 품목 낱말로 보도 대조 — 출입처(동국씨엠·KG스틸 등)가 신청한 사건의 마지막 단계다
     const off = offBeatTariff(g);
-    if (fresh(g, gzBase, 'date')) push(off ? 'C' : 'B', W['kr-official'], { kind: '관보 입법예고', id: g.id, date: g.date, company: (g.teams ?? []).join('·'),
-      fact: `관보 입법예고 ${g.org}: ${g.title}${off ? ' — 출입 업종 품목이 아닌 관세 규칙(참고)' : ''}`, url: g.url,
-      check: tariffRuleHint(g.title) });
+    const waste = !off && offBeatWaste(g);
+    gzRows.push({ g, tier: off || waste ? 'C' : 'B', note: off ? ' — 출입 업종 품목이 아닌 관세 규칙(참고)' : waste ? ' — 건설폐기물 규정(출입 업종 밖일 수 있음 · 참고)' : '' });
+  }
+  const gzGroups = new Map();
+  for (const r of gzRows) {
+    const law = gzLaw(r.g.title);
+    const k = law.length >= 6 ? `${r.g.org}|${r.g.date}|${law}` : `id|${r.g.id}`;
+    if (!gzGroups.has(k)) gzGroups.set(k, []);
+    gzGroups.get(k).push(r);
+  }
+  for (const group of gzGroups.values()) {
+    group.sort((a, b) => (a.tier === b.tier ? 0 : a.tier === 'B' ? -1 : 1) || String(gzNo(a.g.title) ?? '').localeCompare(String(gzNo(b.g.title) ?? '')));
+    const [{ g, tier, note }, ...rest] = group;
+    const also = rest.length ? ` · 같은 날 같은 법 ${rest.map((r) => `${gzPart(r.g.title)}${gzNo(r.g.title) ? `(공고 제${gzNo(r.g.title)}호)` : ''}`).join('·')} 입법예고도 — 한 줄로 묶음` : '';
+    push(tier, W['kr-official'], { kind: '관보 입법예고', id: g.id, date: g.date, company: [...new Set(group.flatMap((r) => r.g.teams ?? []))].join('·'),
+      fact: `관보 입법예고 ${g.org}: ${g.title}${note}${also}`, url: g.url, check: tariffRuleHint(g.title) });
   }
   // 법제처 확정 발령: 출입 업종 부처의 행정규칙(고시·훈령·예규) 새 제정·개정은 B, 관세청 통관 사무처럼 공통 낱말만 걸린 것·법령 일부개정은 C(수집기 등급).
   const lawItems = kr?.lawRules?.items ?? [];
