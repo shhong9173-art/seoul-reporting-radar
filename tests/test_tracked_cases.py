@@ -102,6 +102,11 @@ class Tracked(unittest.TestCase):
         self.assertEqual(t.tier_of("courtlistener", "STIPULATION to Extend Time to file objection")[0], "A")   # 이의 기한은 합의 절차
         self.assertEqual(t.tier_of("courtlistener", "MINUTES OF Status Conference")[0], "B")
         self.assertEqual(t.tier_of("scotus", "Brief of respondent in opposition filed.")[0], "B")
+        # 12-18 운영: 기한 연장 신청·허가는 절차(C), 집행 정지 신청 결정은 A
+        self.assertEqual(t.tier_of("scotus", "Application (26A342) granted by Justice Kagan extending the time to file until November 26, 2026.")[0], "C")
+        self.assertEqual(t.tier_of("scotus", "Application (26A342) to extend the time to file a petition for a writ of certiorari from September 27, 2026 to October 28, 2026, submitted to Justice Kagan.")[0], "C")
+        self.assertEqual(t.tier_of("scotus", "Application (26A999) for stay of mandate granted by Justice Kagan.")[0], "A")
+        self.assertEqual(t.tier_of("scotus", "Amicus brief of Washington Legal Foundation submitted.")[0], "B")
         self.assertEqual(t.conference_of("DISTRIBUTED for Conference of 1/8/2027."), "2027-01-08")
         self.assertEqual(t.scotus_date("Dec 16 2026"), "2026-12-16")
 

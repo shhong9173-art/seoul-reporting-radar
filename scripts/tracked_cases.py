@@ -29,7 +29,9 @@ SEEN_MAX = 400
 MONTHS = {m: i for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 1)}
 CONFERENCE = re.compile(r"DISTRIBUTED for Conference of (\d{1,2})/(\d{1,2})/(20\d{2})", re.I)
 SCOTUS_A = re.compile(r"DISTRIBUTED for Conference|Petition DENIED|Petition GRANTED|certiorari (?:is )?(?:denied|granted)|"
-                      r"invit\w* the Solicitor General|JUDGMENT ISSUED|Rehearing DENIED|Application .* (?:granted|denied)", re.I)
+                      r"invit\w* the Solicitor General|JUDGMENT ISSUED|Rehearing DENIED|Application .*\b(?:stay|injunction)\b.* (?:granted|denied)", re.I)
+# 12-18 운영: 상고 기한 연장 신청·허가('Application (26A342) granted by Justice Kagan extending the time …')가 A로 떴다 — 기한 연장은 절차(C)
+SCOTUS_C = re.compile(r"extend(?:ing)? (?:further )?the time|extension of time|Blanket Consent|consent to the filing of amicus", re.I)
 CL_A = re.compile(r"settle|approv|judgment|verdict|dismiss|certif|injunction|sanction|bellwether|trial|remand|mandate|appeal|"
                   r"objection|fairness hearing|final order|summary judgment|mediat", re.I)
 CL_C = re.compile(r"notice of appearance|pro hac vice|substitution of attorney|withdraw\w* (?:as )?(?:attorney|counsel)|transcript|"
@@ -59,7 +61,9 @@ def conference_of(text):
 
 def tier_of(source, text):
     if source == "scotus":
-        return ("A", "대법원 회의 배정·결정") if SCOTUS_A.search(text) else ("B", "대법원 사건 기록")
+        if SCOTUS_A.search(text):
+            return "A", "대법원 회의 배정·결정"
+        return ("C", "절차 기록(기한 연장 등)") if SCOTUS_C.search(text) else ("B", "대법원 사건 기록")
     if CL_C.search(text) and not CL_A.search(text):
         return "C", "절차 기록(대리인·기한·사본 등)"
     if CL_A.search(text):
@@ -245,6 +249,9 @@ def collect(cases, token, now, previous, *, cl_call, budget, get=None, sleep=tim
                                  "isNew": bool(announce), "baseline": not announce}
         if not err:
             seen[case["id"]] = order[-SEEN_MAX:]
+        for x in entries.values():     # 등급 규칙을 고치면 저장된 기록도 따라 바뀐다('찾음' 줄은 그대로)
+            if x.get("key") != "found":
+                x["tier"], x["why"] = tier_of(case["source"], x.get("text") or "")
         kept = sorted(entries.values(), key=lambda x: (x.get("date") or "", x.get("number") or 0), reverse=True)[:KEEP_ENTRIES]
         conf = next((x.get("conference") for x in kept if x.get("conference")), None)
         out_cases.append({**{k: case.get(k) for k in ("id", "label", "beat", "source", "url", "checkTerms", "why", "docket", "case", "discovered")},
