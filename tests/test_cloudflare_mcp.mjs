@@ -9668,6 +9668,49 @@ test('kr_fuel: a new model name is A, an EV range change B, other rows C; unset 
   assert.match((await call('kr_fuel', {}, opts)).text, /미확인\(0건 아님\): 공공데이터포털 활용신청 필요/);
 });
 
+test('kr_fuel 전파인증(12-18): 화제성 인증·처분은 A, 같은 날 같은 회사 여러 건은 한 줄(옛 id), 기준선·상호 확인 전은 숨김', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const cert = (id, company, firm, model, tier, extra = {}) => ({ id, appNo: id.slice(4), date: '2026-10-25', kind: '적합인증', device: '특정소출력 무선기기', model, firm, nation: '한국',
+    company, tier, why: tier === 'A' ? "화제성 낱말 '로봇'" : '출입처 새 전파인증', firstSeen: '2026-10-26T06:10:00+09:00', isNew: true, baseline: false, detail: 'ok',
+    url: `https://www.rra.go.kr/ko/license/A_b_popup.do?app_no=${id.slice(4)}`, ...extra });
+  const items = [
+    cert('rra:A1', '현대차', '현대자동차(주)', 'RION 로봇 제어기', 'A', { modelFull: 'RION-RC1', certNo: 'R-R-HMC-RION1', firmFull: '현대자동차(주)' }),
+    ...[1, 2, 3, 4].map((i) => cert(`rra:B${i}`, '현대모비스', '(주)현대모비스', `MRR-3${i}`, 'B', { device: '차량용 레이더' })),
+    cert('rra:B5', '기아', '기아 주식회사', 'SK-9', 'B', { device: '스마트키' }),
+    cert('rra:K0', '기아', '기아 주식회사', 'OLD-1', 'B', { isNew: false, baseline: true, date: '2026-10-01' }),
+    cert('rra:T1', '현대차', '현대자동...', 'TRUNC-1', 'B', { nameCheck: true, detail: 'pending' }),
+    { id: 'rrad:6625', seq: '6625', disposition: true, firm: '현대모비스(주)', certNo: 'R-R-MBS-X1', model: 'MD-1', date: '2026-10-25', result: '시정명령', notice: '-',
+      reason: '인증받은 내용과 다르게 변경', company: '현대모비스', tier: 'A', why: '전파인증 처분(시정명령)', firstSeen: '2026-10-26T06:10:00+09:00', isNew: true, baseline: false,
+      url: 'https://www.rra.go.kr/ko/license/A_d_list_view.do?nb_seq=6625&nb_type=5' }];
+  const doc = { schema: 'kr_fuel/v1', generatedAt: '2026-10-26T06:10:00+09:00', status: 'complete', vehicles: [],
+    checks: [{ source: '에너지공단 자동차 표시연비(공공데이터포털 15139827)', status: 'ok', rows: 9000, beatRows: 3100 },
+      { source: '국립전파연구원 적합성평가(전파인증) 새 목록·처분 목록', status: 'ok', pages: 3, rows: 30, newRows: 12, newBeat: 6, dispRows: 10, newDisp: 1, newBeatDisp: 1, stop: '본 인증만 나온 쪽' }],
+    radioCerts: { source: '국립전파연구원 적합성평가(전파인증) 새 목록·처분 목록', generatedAt: '2026-10-26T06:10:00+09:00', latest: '2026-10-25', items,
+      rules: ['전파인증(적합성평가)은 전파를 쓰는 기기를 팔기 전에 받는 인증이다 — 출시·양산 확정이 아니다.'] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('radar_today', { hours: 72, include_minor: true, limit: 30 }, opts);
+  const sec = (t) => r.text.split(`[${t} · `)[1].split(/\n\[[ABC] · /)[0];
+  assert.match(sec('A'), /국내 전파인증 · 현대차\n\s+국립전파연구원 전파인증\(적합인증\) — 화제성 낱말 '로봇': 현대자동차\(주\) · 특정소출력 무선기기 · 모델 RION-RC1 · 인증번호 R-R-HMC-RION1 · 제조국 한국 · 인증일 2026-10-25/);
+  assert.match(sec('A'), /국립전파연구원 전파인증 처분\(시정명령\): 현대모비스\(주\) · 인증번호 R-R-MBS-X1 · 모델 MD-1 · 처분일 2026-10-25 · 처분 사유 「인증받은 내용과 다르게 변경」/);
+  assert.match(sec('B'), /국립전파연구원 전파인증 4건\(2026-10-25\): \(주\)현대모비스 — 차량용 레이더 모델 MRR-31 \/ 차량용 레이더 모델 MRR-32 \/ 차량용 레이더 모델 MRR-33 \/ 차량용 레이더 모델 MRR-34 — 전부는 kr_fuel/);
+  assert.match(sec('B'), /국립전파연구원 전파인증\(적합인증\): 기아 주식회사 · 스마트키 · 모델 SK-9/);
+  assert.doesNotMatch(r.text, /OLD-1|TRUNC-1/);                                  // 기준선·상호 확인 전은 숨김
+  const ri = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const a1 = ri.items.find((x) => x.id === 'rra:A1');
+  assert.deepEqual([a1.check.terms, a1.check.must], [['RION', '전파인증'], ['RION']]);
+  // 묶인 줄은 옛 id(aka)로 판정이 이어진다 — 묶이기 전 줄 하나로 '봤음'을 남기면 묶음 줄이 숨는다
+  await call('candidate_feedback', { item_id: 'rra:B2', verdict: '봤음', reason: '모비스 레이더 인증 확인' }, opts);
+  assert.doesNotMatch((await call('radar_today', { hours: 72, include_minor: true, limit: 30 }, opts)).text, /전파인증 4건\(2026-10-25\)/);
+  const t = (await call('kr_fuel', {}, opts)).text;
+  assert.match(t, /\[국내 전파인증\(국립전파연구원 적합성평가\)\] 출입처 새 인증 6건 · 처분 1건 · 확인 2026-10-26T06:10/);
+  assert.match(t, /목록 정상 · 이번 실행 새 목록 3쪽 30건\(처음 본 12, 출입처 6\) · 처분 목록 10건\(처음 본 1, 출입처 1\) · 멈춘 곳: 본 인증만 나온 쪽/);
+  assert.match(t, /- \[신규\] 2026-10-25 · A · 현대차 · 화제성 낱말 '로봇' · 적합인증 · 현대자동차\(주\)\n   잡힌 사실: 특정소출력 무선기기 · 모델 RION-RC1 · 인증번호 R-R-HMC-RION1 · 제조국 한국/);
+  assert.match(t, /처분 시정명령 · 현대모비스\(주\) · 인증번호 R-R-MBS-X1 · 모델 MD-1\n   처분 사유: 인증받은 내용과 다르게 변경/);
+  assert.doesNotMatch(t, /OLD-1|TRUNC-1/);
+  assert.match((await call('kr_fuel', { show_all: true }, opts)).text, /\[기준선\] 2026-10-01 · B · 기아/);
+});
+
 test('kr_fuel (12-12): with no new filing the screen says the latest registration date in the whole list, so a stalled source is visible', async () => {
   const opts = PRIVATE();
   const doc = { schema: 'kr_fuel/v1', generatedAt: '2026-10-26T06:10:00+09:00', status: 'complete', dataset: 'https://www.data.go.kr/data/15139827/openapi.do', vehicles: [], rules: [],
