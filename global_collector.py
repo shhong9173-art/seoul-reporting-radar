@@ -52,6 +52,25 @@ QUERIES = [
     ("출입처·미국 공장(테네시·버지니아)", '"LG Chem Clarksville" OR "Hankook Tire Clarksville" OR "Crucible Metals" OR "LS GreenLink"'),
 ]
 
+# 12-18: 출입처 회사 하나씩 검색(관련도 순) — 구글 뉴스를 끈 뒤(robots.txt) 빙은 검색 하나에 최신 12건 남짓만 줘서, 회사 6~8곳을 OR로 묶은
+# 출입처 검색이 매체 거르기(FOREIGN_OK)를 지나 남는 외신이 실행당 6건에서 3건으로 줄었다(11:05 첫 빙 실행: 받은 96건 중 매체 65·국내 22 버림).
+# 실행마다 회사 6곳을 차례로(15분마다 → 약 1시간 45분에 한 바퀴) 관련도 순으로 묻는다 — 큰 외신 기사가 먼저 온다. 7일 창·매체 거르기는 같다
+BEAT_COMPANIES_EN = []
+for _label, _q in [q for q in QUERIES if q[0].startswith("출입처·") and not q[0].startswith("출입처·미국 공장")]:
+    BEAT_COMPANIES_EN += [n for n in re.findall(r'"([^"]+)"', _q) if not n.startswith("Korean ")]
+BEAT_COMPANIES_EN = list(dict.fromkeys(BEAT_COMPANIES_EN))
+BEAT_ROTATION_PER_RUN = 6
+
+
+def beat_rotation(now, per_run=BEAT_ROTATION_PER_RUN):
+    """이번 실행에 하나씩 물을 출입처 회사 검색 [(이름표, 검색어)] — 15분 칸마다 다음 묶음."""
+    if not BEAT_COMPANIES_EN:
+        return []
+    chunks = [BEAT_COMPANIES_EN[i:i + per_run] for i in range(0, len(BEAT_COMPANIES_EN), per_run)]
+    pick = chunks[int(now.timestamp() // 900) % len(chunks)]
+    return [(f"출입처·회사 {n}"[:40], f'"{n}"') for n in pick]
+
+
 # 출입처 검색(매체 제한 없음)은 이 외신 매체만 받는다 — 11-01 탐침 63: 매체 제한 없이 찾으니 48건 중 국내 한글 기사(헤럴드경제·매일경제·조선일보 등)와
 # 주가 모음 사이트(BigGo Finance·TradingView·Yahoo Finance)가 대부분이었다.
 FOREIGN_OK = re.compile(r"reuters|bloomberg|nikkei|financial times|\bft\b|wall street journal|\bwsj\b|cnbc|associated press|\bap news\b|economist|fortune|barron|"
@@ -721,7 +740,7 @@ def worker_summarize(title: str, text: str) -> str:
 def parse(source: str, query: str) -> list[dict]:
     started=time.monotonic()
     # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS(en-US, 최신순) — 구글 꼴로 바꿔 아래 해석 그대로
-    url = news_search_url(query, global_feed=True)
+    url = news_search_url(query, global_feed=True, recent=not source.startswith("출입처·회사"))
     try:
         root = ET.fromstring(bing_as_google_rss(get(url)))
         if root.tag!="rss" or root.find("channel") is None:
@@ -856,7 +875,7 @@ def push_beat(rows: list[dict], stamp: str, fx=None) -> None:
         print(f"::warning title=global-beat-push::기자 전용 저장소 전송 실패({type(exc).__name__}) — 레이더의 출입처 외신은 이전 결과")
 
 
-def feed_error_summary(checks):
+def feed_error_summary(checks, extra=0):   # extra: 이번 실행의 출입처 회사 차례 검색 수(12-18)
     """로그 한 줄: 뉴스 검색(12-18부터 빙 — 구글 뉴스 끔) 오류와 매체 RSS 오류·거절 대기를 나눠 센다.
     12-06: 'RSS query errors 5/17'은 검색 17개 중 5개 실패처럼 읽혔지만 실제로는 GitHub 접속을 거절하는 매체 RSS 5곳이 쉬는 중이었다."""
     pubs = {name[:40] for name, _ in PUBLISHER_FEEDS}
@@ -864,7 +883,7 @@ def feed_error_summary(checks):
     backoff = sum(1 for c in err if c.get("errorType") == "BackoffAfterRefusal")
     pub_err = sum(1 for c in err if c.get("category") in pubs and c.get("errorType") != "BackoffAfterRefusal")
     query_err = len(err) - backoff - pub_err
-    return (f"빙 뉴스 검색 오류 {query_err}/{len(QUERIES)} · 매체 RSS 오류 {pub_err}/{len(PUBLISHER_FEEDS)} · "
+    return (f"빙 뉴스 검색 오류 {query_err}/{len(QUERIES) + extra} · 매체 RSS 오류 {pub_err}/{len(PUBLISHER_FEEDS)} · "
             f"거절로 쉬는 매체 RSS {backoff}")
 
 
@@ -916,7 +935,8 @@ def main() -> None:
     except (OSError,ValueError):previous_global=[]
 
     # Twelve independent source-bound queries: max 3 simultaneous RSS fetches.
-    _,raw_globals=collect_feeds([],QUERIES,
+    rotation=beat_rotation(datetime.now(KST))
+    _,raw_globals=collect_feeds([],QUERIES+rotation,
         lambda cat,q,global_feed=False,source_hint="":parse(source_hint,q),
         on_error=unexpected_feed_error,workers=3)
     robots=PublisherRobots(load_robots_memo(),datetime.now(KST))
@@ -928,7 +948,7 @@ def main() -> None:
     unique=summarize_selected(unique,worker_summarize,previous=previous_global,workers=2)
     unique=[x for x in unique if x.get("koTitle") and
             x.get("translationStatus")!="translation_failed"]
-    diagnostic=build_feed_health(GLOBAL_FEED_CHECKS,expected=len(QUERIES)+len(PUBLISHER_FEEDS)-len(robots.blocked()),
+    diagnostic=build_feed_health(GLOBAL_FEED_CHECKS,expected=len(QUERIES)+len(rotation)+len(PUBLISHER_FEEDS)-len(robots.blocked()),
         news_items=len(unique),now=datetime.now(KST),threshold=1)
     diagnostic["publisherFeedBackoff"]=backoff
     diagnostic["publisherRobots"]=robots.memo
@@ -981,7 +1001,7 @@ def main() -> None:
           f"publisher RSS rows {len(publisher_rows)}")
     print(f"global radar: {len(unique)} source-filtered translated records; "
           f"{reused} exact-title/URL/summary translations reused; "
-          f"{feed_error_summary(GLOBAL_FEED_CHECKS)}; "
+          f"{feed_error_summary(GLOBAL_FEED_CHECKS, extra=len(rotation))}; "
           f"total feed {len(merged)}")
 
 

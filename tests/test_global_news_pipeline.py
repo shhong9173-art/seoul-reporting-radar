@@ -740,3 +740,42 @@ class GlobalCollectorBeatTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+class BeatRotation(unittest.TestCase):
+    """12-18: 빙은 검색 하나에 최신 12건 남짓 — 출입처 회사를 하나씩(관련도 순) 차례로 묻는다."""
+    def test_rotation_covers_every_company_six_per_slot(self):
+        import datetime as _dt
+        names = gc.BEAT_COMPANIES_EN
+        self.assertIn("POSCO", names)
+        self.assertIn("Kumho Tire", names)
+        self.assertNotIn("Korean refiner", names)                                   # 일반 낱말은 회사가 아니다
+        self.assertFalse(any("Clarksville" in n for n in names))                     # 미국 공장 검색은 따로
+        base = _dt.datetime(2026, 12, 18, 11, 0, tzinfo=gc.KST)
+        seen, slots = [], -(-len(names) // gc.BEAT_ROTATION_PER_RUN)
+        for i in range(slots):
+            rot = gc.beat_rotation(base + _dt.timedelta(minutes=15 * i))
+            self.assertLessEqual(len(rot), gc.BEAT_ROTATION_PER_RUN)
+            self.assertTrue(all(label.startswith("출입처·회사 ") and q.startswith('"') for label, q in rot))
+            seen += [q.strip('"') for _, q in rot]
+        self.assertEqual(sorted(seen), sorted(names))                                # 한 바퀴에 모두 한 번씩
+
+    def test_company_queries_use_relevance_order_and_keep_beat_filters(self):
+        import datetime as _dt
+        asked = []
+        now = _dt.datetime.now(gc.KST).strftime("%a, %d %b %Y %H:%M:%S +0900")
+        xml = ('<rss xmlns:News="https://www.bing.com/news/search?q=x&amp;format=rss"><channel>'
+               f"<item><title>POSCO weighs new mill</title><link>https://press.example/p1</link><pubDate>{now}</pubDate>"
+               "<description>POSCO steel</description><News:Source>Reuters</News:Source></item>"
+               f"<item><title>POSCO shares</title><link>https://agg.example/p2</link><pubDate>{now}</pubDate>"
+               "<description>POSCO</description><News:Source>Stock Aggregator</News:Source></item></channel></rss>").encode()
+        orig = gc.get
+        try:
+            gc.get = lambda url, timeout=15: asked.append(url) or xml
+            rows = gc.parse("출입처·회사 POSCO", '"POSCO"')
+            gc.parse("출입처·철강비철", '"POSCO" OR "Hyundai Steel"')
+        finally:
+            gc.get = orig
+        self.assertNotIn("sortbydate", asked[0])                                     # 회사 하나 검색: 관련도 순
+        self.assertIn("sortbydate", asked[1])                                        # 묶음 검색: 최신순 그대로
+        self.assertEqual([r["title"] for r in rows], ["POSCO weighs new mill"])     # 출입처 검색의 외신 매체 거르기는 같다
