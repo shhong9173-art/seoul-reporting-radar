@@ -257,6 +257,17 @@ class Capture(unittest.TestCase):
         self.assertFalse(r.US_NOTICE.search("POSCO from Korea announced: new plant"))
         self.assertFalse(r.US_NOTICE.search("imposing a definitive anti-dumping duty on imports originating in the Republic of Korea"))
 
+    def test_us_only_watches_get_the_trade_country_filter_12_18(self):
+        # #2081 뒤 19:23 운영: 같은 일본 가격약속 기사가 이번엔 미국 로비 공개(LDA) POSCO AMERICA 분기 보고와 이어졌다 — 미국 안에서만 나오는
+        # 감시 항목은 나라 '미국'
+        lda = r.mem("us-lobbying", "lda:posco-america:2026q3", ["포스코"],
+                    "분기 보고(LD-2) 로비 미국 미국 로비 공개(LDA) 분기 보고(LD-2): POSCO AMERICA ← 로비 회사 AKIN GUMP STRAUSS HAUER & FELD · "
+                    "2026 3rd Quarter · 쟁점 TRD: antidumping and countervailing duties on hot-rolled steel, price", "2026-12-07T11:52:00+09:00")
+        self.assertEqual(r.trade_item_countries(lda), {"미국"})
+        v = lambda title: r.match({"title": title, "companies": ["포스코", "현대제철"], "published": "2026-12-17T10:04:00+09:00"}, [lda])[0]  # noqa: E731
+        self.assertEqual(v("[단독] 철강 가격약속 수락 전례 없는 日…13社 전원 퇴짜, 韓 열연·냉..."), "같은 회사 항목만")
+        self.assertEqual(v("[단독] 포스코, 美 열연 상계관세 대응 로비 확대"), "먼저 잡은 후보")
+
     def test_us_patent_publication_counts_for_the_patent_exclusive_12_18(self):
         # 12-15 뉴스저널리즘 [단독] 「한화솔루션, 차세대 태양전지 효율 높일 신소재 美 특허 2건 공개」 — 레이더가 그 전에 미국 공개를 새로 봤다면 먼저 잡은 후보
         trace = {"generatedAt": "2026-12-16T07:20:00+09:00", "items": [

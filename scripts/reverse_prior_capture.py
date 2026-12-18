@@ -259,6 +259,9 @@ PLANT_TITLE = re.compile(r"공장|(?<![온프드])라인|설비|증설|착공|�
 # 11-27 일본 재무성 확정 관세 공고와 '반덤핑' 낱말로 '먼저 잡은 후보'가 됐다. 제목에 나라가 있고, 항목의 나라(감시 원천의 나라 + 항목 글에
 # 나온 나라 — 미국 관보의 'Vietnam' 우회수출처럼 원산지·우회국도 센다)와 하나도 안 겹치면 같은 회사 항목으로만 센다. 제목에 나라가 없거나
 # 국내 무역위 품목 항목은 그대로 둔다(국내 조사 기사는 원산지 나라만 쓰기 때문).
+# 12-18: 미국 안에서만 나오는 감시(로비 공개·의견서·리콜·EPA·OSHA·주 정부) 항목도 나라 '미국'으로 거른다 — 「[단독] 철강 가격약속 수락 전례 없는 日…」이
+# 미국 관보 셋(#2077·#2079·#2081)을 걸러 내자 이번엔 미국 로비 공개(LDA) POSCO AMERICA 분기 보고와 이어졌다
+US_ONLY_SOURCES = {"us-lobbying", "us-comments", "us-recalls", "us-tsbs", "us-epa", "us-osha", "us-state-env"}
 TRADE_SOURCE_COUNTRY = {"trade-remedy": "미국", "us-litigation": "미국", "jp-trade-remedy": "일본", "eu-trade-defence": "EU",
                         "uk-trade-notices": "영국", "th-trade-remedy": "태국"}
 TRADE_COUNTRIES = [
@@ -306,7 +309,7 @@ US_NOTICE = re.compile(r"\bFrom (?:the Republic of |South )?Korea\b[^:\n]{0,80}:
 def trade_item_countries(m):
     # 12-07: 무역구제 감시(trade-remedy) 묶음엔 미국 관보 말고도 영국 TRA 공개기록·대만·인도 목록·무역협회 DB 이벤트가 든다 — 원천 기본값
     # '미국'을 다 붙이면 영국 TRA 열연 후판 문서가 「美 열연강판 덤핑마진율」 기사와 '먼저 잡은 후보'가 됐다. 이벤트 나라(own)가 있으면 그것을 쓴다
-    own = m["own"] if "own" in m else TRADE_SOURCE_COUNTRY.get(m["source"])
+    own = m["own"] if "own" in m else TRADE_SOURCE_COUNTRY.get(m["source"]) or ("미국" if m["source"] in US_ONLY_SOURCES else None)
     return (({own} if own else set()) | {n for n, _, i in TRADE_COUNTRIES if i.search(m["text"])}
             | ({"미국"} if US_NOTICE.search(m["text"]) else set()))
 
@@ -824,7 +827,8 @@ def match(article, items):
         if m["source"] in AWARD_SOURCES and (not ABROAD.search(title) or DOMESTIC_BUYER.search(title)):
             continue   # 국내 발주 기사 ↔ 해외 발주처 낙찰 항목 — 같은 회사 항목으로만 센다
         # 무역구제 감시 항목 + 미국 관보 단서 + 어느 감시든 미국 상무부 관보 제목 꼴(12-18)
-        trade_item = m["source"] in TRADE_SOURCE_COUNTRY or bool(m.get("own")) or bool(US_NOTICE.search(m["text"]))
+        trade_item = (m["source"] in TRADE_SOURCE_COUNTRY or m["source"] in US_ONLY_SOURCES or bool(m.get("own"))
+                      or bool(US_NOTICE.search(m["text"])))
         if tcountries and trade_item and not (tcountries & trade_item_countries(m)):
             continue   # 다른 나라 무역구제 항목(12-06) — 같은 회사 항목으로만 센다
         if tproducts and trade_item:
