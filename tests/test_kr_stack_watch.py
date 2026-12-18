@@ -388,6 +388,20 @@ class StackTest(unittest.TestCase):
         self.assertIn("1", site["stopped"])
         self.assertEqual(site["stacks"]["1"]["usual"], 20.0)
 
+    def test_new_stop_does_not_start_before_the_last_logged_stop_ended_12_19(self):
+        # 12-19 운영: 여수 용성1단지 52번 '멈춤 11-23 05:00부터'인데 앞선 멈춤 기록은 11-23 23:00~11-26 02:00 — 새 멈춤 시작이
+        # 앞선 멈춤의 끝보다 앞일 수 없다
+        t = T0
+        st = {"obs": [[(t + dt.timedelta(hours=3 * i)).strftime("%Y-%m-%d %H:%M"), 0.0] for i in range(32)]}
+        st["lastDt"] = st["obs"][-1][0]
+        self.assertEqual(w.stopped_since(st, 41.0), t)   # 기록이 없으면 예전처럼 창 맨 앞까지
+        end = t + dt.timedelta(hours=3 * 20)
+        st["stopLog"] = [[(t + dt.timedelta(hours=3)).strftime("%Y-%m-%d %H:%M"), end.strftime("%Y-%m-%d %H:%M")]]
+        self.assertEqual(w.stopped_since(st, 41.0), end + dt.timedelta(hours=3))
+        # 앞선 멈춤이 관측 창보다 먼저 끝났으면 영향 없음
+        st["stopLog"] = [[(t - dt.timedelta(days=9)).strftime("%Y-%m-%d %H:%M"), (t - dt.timedelta(days=8)).strftime("%Y-%m-%d %H:%M")]]
+        self.assertEqual(w.stopped_since(st, 41.0), t)
+
     def test_a_stack_stopped_before_the_usual_value_was_kept_is_recovered(self):
         # 11-02 11:07 운영: 포스코 광양 129·135번(10-31부터 0)이 멈춤 목록에서 빠졌다 — 평소 값을 붙들기 전에 멈춘 배출구
         t = T0
