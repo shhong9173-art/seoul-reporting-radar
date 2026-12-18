@@ -52,10 +52,12 @@ export function calendarRows(cal, labor, nowMs, q = '', union = null, stateEnv =
   // 12-08: 해외 무역구제 시한(출입 업종 품목 — trade_remedies section=ahead와 같은 계산). 규정상 시한·누리집 표기·추정이지 발표 예정일이 아니다
   for (const a of ahead ?? []) {
     if (!a?.date || a.date < today || a.date > last || !has(q, a.title, a.what, a.country, ...(a.who ?? []))) continue;
-    rows.push({ id: `ahead:${a.src}:${a.date}:${String(a.title).slice(0, 40)}`, date: a.date, time: '', kind: '해외 무역구제 시한', company: (a.who ?? []).length ? a.who.join('·') : a.country,
+    // 12-18: 미국 대법원 회의(추적 사건 — ahead.mjs src 'scotus')는 무역구제 시한이 아니라 법원 일정
+    const court = a.src === 'scotus';
+    rows.push({ id: `ahead:${a.src}:${a.date}:${String(a.title).slice(0, 40)}`, date: a.date, time: '', kind: court ? '미국 법원 일정' : '해외 무역구제 시한', company: (a.who ?? []).length ? a.who.join('·') : a.country,
       // 12-13: 출입처 이름이 없으면 회사 칸에 나라가 들어가 '· 대만 · 대만 재정부·경제부'처럼 나라를 두 번 적던 것 — 그때는 기관만
       title: `${(a.who ?? []).length ? `${a.country} ` : ''}${a.agency} · ${a.what} · ${a.title}${a.whoNote && !(a.who ?? []).length ? ` · ${a.whoNote}` : ''}`, detail: '', url: a.url ?? '',
-      source: a.approx ? '추정 — 발표 예정일 아님' : '규정상 시한·누리집 표기 — 발표 예정일 아님', from: 'ahead' });
+      source: court ? '사건 기록의 회의 배정 — 결과는 회의 뒤 명령 목록(미뤄질 수 있음)' : a.approx ? '추정 — 발표 예정일 아님' : '규정상 시한·누리집 표기 — 발표 예정일 아님', from: 'ahead' });
   }
   rows.sort((a, b) => `${a.date} ${a.time || '99:99'}`.localeCompare(`${b.date} ${b.time || '99:99'}`) || String(a.kind).localeCompare(String(b.kind)));
   // 다가오는 5·10단위 주년(달력 범위 밖, 1년 안) — 기획 기사 준비용. 12-06: DART 설립일의 '법인 설립 n주년'(5·10단위만)이 더해져 6개까지

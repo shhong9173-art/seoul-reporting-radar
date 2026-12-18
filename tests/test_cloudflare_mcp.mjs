@@ -3834,6 +3834,10 @@ test('us_litigation 주요 사건 추적(12-18): 진행 중인 사건의 새 기
   assert.match(t, /- 현대차·기아 도난 소송 집단 합의 이의 상고\(미국 대법원 26-661\) · 현대차·기아 · 확인 2026-12-18T22:10 · 대법원 회의 2027-01-08/);
   assert.match(t, /   \[신규\] 2026-12-17 · 기록 2091번 · A · 「ORDER GRANTING Final Approval/);
   assert.match(t, /   2026-10-01 · 기록 2050번 · B · 「old entry」/);
+  // 대법원 회의 날짜는 14일 안에 들어오면 '앞으로 14일 출입처 일정'에 뜬다
+  const later = (await call('radar_today', {}, { ...opts, now: new Date('2026-12-28T00:00:00Z') })).text;
+  assert.match(later, /- 01-08\(금\) · 미국 법원 일정 · 현대차·기아 · 미국 대법원 · 회의\(상고 심리 여부 결정 — 비공개\) · 현대차·기아 도난 소송 집단 합의 이의 상고\(미국 대법원 26-661\) · 사건 기록의 회의 배정 — 결과는 회의 뒤 명령 목록/);
+  assert.doesNotMatch(r, /미국 법원 일정/);                                            // 12-18에는 21일 뒤라 아직 아님
 });
 
 test('us_litigation 판결 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
