@@ -262,7 +262,7 @@ export function outageDue(workflows, log, when) {
   const asked = new Set(rows.map((e) => e?.rerunOf).filter(Boolean));
   const recent = new Set(rows.filter((e) => e?.rerunWhy === 'outage' && when.getTime() - Date.parse(e.at ?? '') < OUTAGE_GAP_MS).map((e) => e.workflow));
   return outageCandidates(workflows, when.getTime())
-    .filter((c) => !asked.has(c.runId) && !recent.has(c.workflow) && !slotNear(c.workflow, when)).slice(0, RERUN_PER_POLL);
+    .filter((c) => !asked.has(c.runId) && !recent.has(c.workflow) && !slotNear(c.workflow, when)).slice(0, RERUN_PER_POLL * 2);
 }
 async function rerunFailed(env, when, workflows, deps) {
   const ctx = { env, now: when };
@@ -271,10 +271,15 @@ async function rerunFailed(env, when, workflows, deps) {
   try { log = row ? JSON.parse(row.body) : []; } catch { log = []; }
   const due = rerunDue(workflows, log, when);
   const outage = [];
+  const docs = new Map();
   for (const c of outageDue(workflows, log, when)) {
-    let doc = null;
-    try { doc = await readFeed(ctx, c.feed); } catch { doc = null; }
-    if (outageDoc(doc, c.at)) outage.push(c);
+    if (outage.some((o) => o.workflow === c.workflow)) continue;   // 워크플로마다 한 번
+    if (!docs.has(c.feed)) {
+      let doc = null;
+      try { doc = await readFeed(ctx, c.feed); } catch { doc = null; }
+      docs.set(c.feed, doc);
+    }
+    if (outageDoc(docs.get(c.feed), c.at)) outage.push(c);
   }
   if (!due.length && !outage.length) return [];
   const doFetch = deps.fetch ?? fetch;

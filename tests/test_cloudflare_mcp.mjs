@@ -1582,6 +1582,19 @@ test('접속 장애 저장본 한 번 다시 요청(12-18): 성공한 실행이�
   assert.deepEqual(outageCandidates(wf, Date.parse('2026-12-18T01:00:00Z')), []);                     // 3시간 넘음
   assert.deepEqual(outageDue(wf, [{ at: '2026-12-17T22:00:00Z', workflow: 'kr-local.yml', rerunOf: 39, rerunWhy: 'outage' }], new Date('2026-12-17T22:30:00Z')), []);
   assert.equal(outageDue(wf, [{ at: '2026-12-17T18:00:00Z', workflow: 'kr-local.yml', rerunOf: 39, rerunWhy: 'outage' }], new Date('2026-12-17T22:30:00Z')).length, 1);
+  // 12-18 보강: GitHub 예약이 늦게 와서 건너뛰고 '성공'으로 끝나도(저장본은 앞 실행 것) 앞 실행의 장애를 본다
+  const opts2 = PRIVATE({ GITHUB_DISPATCH_TOKEN: 'ghp_test' });
+  const list2 = [run(40, 'kr-local.yml', '2026-12-17T21:30:00Z'), run(45, 'kr-local.yml', '2026-12-17T22:05:00Z', 'success', 'schedule')];
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_local/v1', generatedAt: '2026-12-18T06:30:41+09:00', status: 'partial', items: [], checks: [], networkOutage: { down: 27, of: 40 } }) }), opts2.env, {})).status, 200);
+  const asked2 = [];
+  const fetch2 = async (url) => {
+    if (url.includes('/actions/runs?')) return Response.json({ workflow_runs: list2 });
+    if (url.includes('/dispatches')) { asked2.push(url.split('/workflows/')[1].split('/')[0]); return new Response(null, { status: 204 }); }
+    return new Response('{}', { status: 404 });
+  };
+  const res2 = await runSchedule(opts2.env, new Date('2026-12-17T22:30:00Z'), { fetch: fetch2, sleep: async () => {} });
+  assert.deepEqual(res2.filter((e) => e.rerunOf).map((e) => [e.workflow, e.rerunOf, e.rerunWhy]), [['kr-local.yml', 40, 'outage']]);   // 한 번만, 앞 실행으로
   // 모든 시·군이 실패해 저장하지 못한 실행(실패로 끝남)은 실패 다시 요청 목록이 맡는다
   assert.equal(rerunCandidates({ 'kr-local.yml': { runs: [{ id: 42, at: '2026-12-17T21:30:00Z', c: 'failure', e: 'workflow_dispatch' }] } }, Date.parse('2026-12-17T22:30:00Z')).length, 1);
 });
