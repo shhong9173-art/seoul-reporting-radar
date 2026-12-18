@@ -169,7 +169,7 @@ export async function handleIngest(request, env, deps = {}) {
 // 읽기용 축약본(12-18): 오늘의 레이더·radar-items·수집 상태·항목 찾기는 감시 50곳 문서를 한꺼번에 푼다(전체 1,210만 자 — 배포 뒤 점검의
 // Cloudflare 1102 자원 한도). 가장 큰 세 문서의 대부분은 그 도구들이 안 읽는 칸이다 — 굴뚝 1.2M자는 배출구마다 쌓은 측정 이력, 문제 임원 점검
 // 1.1M자는 임원 명단·후보·제재 표, 공장 부지 건축허가 1.1M자는 공장 필지 표·남은 번지. 받을 때 그 칸을 뺀 사본을 함께 두고, 감시를 한꺼번에
-// 읽는 도구만 사본을 읽는다(readFeeds lite). 하나씩 자세히 보는 도구(kr_official·kr_signals)는 원본 그대로.
+// 읽는 도구만 사본을 읽는다(readFeeds lite). 하나씩 자세히 보는 도구(kr_official·kr_signals·patents_abroad)는 원본 그대로.
 export const LITE_SUFFIX = ':lite';
 const omit = (d, keys) => Object.fromEntries(Object.entries(d ?? {}).filter(([k]) => !keys.includes(k)));
 // 굴뚝 사업장: 배경 줄(지금 멈춘 배출구)과 즉시 알림 판단(stackAlert — '가동중지' 신고·멈춘 배출구의 멈춘 뒤 측정값)이 읽는 배출구만 남긴다.
@@ -190,6 +190,9 @@ export const LITE = {
   'kr-stacks': (d) => ({ ...d, sites: (d.sites ?? []).map(liteStackSite) }),
   'kr-exec-check': (d) => omit(d, ['people', 'candidates', 'sanctions']),
   'kr-building': (d) => omit(d, ['parcels', 'archLeft', 'archFailed', 'unresolved']),
+  // 해외 특허 공개 0.9M자: 레이더는 새로 본 공개(isNew)와 이력 시작일(ipcHistorySince)만 읽는다 — 본 번호 목록(seen, 최대 8천 개)·회사별 기술 분야 이력·
+  // 지난 공개는 patents_abroad가 원본에서 읽는다
+  'epo-patents': (d) => ({ ...omit(d, ['seen', 'ipcHistory']), filings: (d.filings ?? []).filter((f) => f?.isNew) }),
 };
 
 // 조용한 0건(형식 변경 의심, 11-08): 감시가 '정상'으로 끝났는데 원천이 아무것도 안 돌려주면 실패 감시(#736)로도 안 잡힌다.

@@ -2656,7 +2656,13 @@ test('읽기용 축약본(12-18): 큰 문서 세 곳은 받을 때 축약본을 
   const building = { schema: 'kr_building/v1', generatedAt: '2026-12-18T07:50:00+09:00', status: 'complete', checks: [{ source: '건축인허가', status: 'ok', returned: 1 }],
     permits: [], parcels: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`f${i}`, { sigunguCd: '44270', bjdongCd: '25000', lots: ['1', '2', '3'] }])),
     archLeft: Array.from({ length: 30 }, (_, i) => `lot${i}`), archFailed: [], unresolved: [{ company: 'KG스틸', error: '미조회' }], plants: 30 };
-  for (const [name, doc] of [['kr-stacks', stacks], ['kr-exec-check', exec], ['kr-building', building]]) {
+  const pub = (id, isNew, family) => ({ id, country: id.slice(0, 2), date: '2026-12-16', title: `GADGET ${id}`, applicants: ['HYUNDAI MOTOR CO LTD'], ipc: ['B60L 53/80'],
+    family, companies: ['현대자동차'], firstSeen: isNew ? '2026-12-17T06:40:00+09:00' : '2026-11-01T06:40:00+09:00', isNew, url: `https://worldwide.espacenet.com/${id}` });
+  const epo = { schema: 'epo_patents/v1', generatedAt: '2026-12-17T06:40:00+09:00', status: 'complete', checks: [{ company: '현대자동차', status: 'ok', total: 3, got: 3, matched: 3 }],
+    filings: [pub('EP4900001A1', true, 'f1'), pub('WO2026900002A1', true, 'f1'), ...Array.from({ length: 30 }, (_, i) => pub(`EP48000${String(i).padStart(2, '0')}A1`, false, `o${i}`))],
+    fresh: ['EP4900001A1', 'WO2026900002A1'], seen: Array.from({ length: 500 }, (_, i) => `EP47${String(i).padStart(5, '0')}A1`),
+    ipcHistory: { 현대자동차: Array.from({ length: 200 }, (_, i) => `B${String(i).padStart(2, '0')}X`) }, ipcHistorySince: '2026-07-17', rules: [] };
+  for (const [name, doc] of [['kr-stacks', stacks], ['kr-exec-check', exec], ['kr-building', building], ['epo-patents', epo]]) {
     const r = await post(name, doc);
     assert.equal(r.status, 200);
     const body = await r.json();
@@ -2673,6 +2679,8 @@ test('읽기용 축약본(12-18): 큰 문서 세 곳은 받을 때 축약본을 
   assert.deepEqual(['people', 'candidates', 'sanctions'].filter((k) => k in le), []);
   assert.deepEqual(['parcels', 'archLeft', 'archFailed', 'unresolved'].filter((k) => k in lb), []);
   assert.deepEqual([le.events.length, le.counts.people, lb.plants], [1, 40, 30]);
+  const lp = await lite('epo_patents');
+  assert.deepEqual([lp.filings.map((f) => f.id), 'seen' in lp, 'ipcHistory' in lp, lp.ipcHistorySince], [['EP4900001A1', 'WO2026900002A1'], false, false, '2026-07-17']);
   // 원본은 그대로(하나씩 보는 도구·수집기의 이전 문서 읽기)
   const full = await (await worker.fetch(new Request(ORIGIN + '/ingest/kr-exec-check', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, {})).json();
   assert.equal(full.people.length, 40);
@@ -2689,13 +2697,14 @@ test('읽기용 축약본(12-18): 큰 문서 세 곳은 받을 때 축약본을 
   const screen = async () => (await call('radar_today', { include_minor: true, limit: 60, hours: 72 }, { ...opts, now })).text;
   const withLite = await screen();
   assert.match(withLite, /케이지스틸㈜ 당진공장 배출구 멈춤 2개/);
-  for (const blob of ['kr_stacks', 'kr_exec_check', 'kr_building']) await storeOp(ctx, 'blobs.delete', { name: blob + LITE_SUFFIX });
+  assert.match(withLite, /GADGET (EP4900001A1|WO2026900002A1)/);                            // 새로 본 특허 공개는 축약본에도
+  for (const blob of ['kr_stacks', 'kr_exec_check', 'kr_building', 'epo_patents']) await storeOp(ctx, 'blobs.delete', { name: blob + LITE_SUFFIX });
   assert.equal(await screen(), withLite);
   // 다시 받으면 축약본이 새로 생긴다
   await post('kr-stacks', stacks);
   assert.ok(await storeRaw(ctx, 'kr_stacks' + LITE_SUFFIX));
   const h = (await call('radar_health', {}, opts)).text;
-  assert.match(h, /· 읽기용 축약본\(오늘의 레이더·수집 상태가 원본 대신 읽음\): kr_stacks 0\.\d\dM자 → 0\.\d\dM자 · kr_exec_check 축약본 없음\(다음 수집 때 생김 — 그동안 원본\) · kr_building 축약본 없음/);
+  assert.match(h, /· 읽기용 축약본\(오늘의 레이더·수집 상태가 원본 대신 읽음\): kr_stacks 0\.\d\dM자 → 0\.\d\dM자 · kr_exec_check 축약본 없음\(다음 수집 때 생김 — 그동안 원본\) · kr_building 축약본 없음[^·]*· epo_patents 축약본 없음/);
 });
 
 test('kr_official stacks: 저장 이벤트가 상한 300건에 닿아 조회 기간 앞쪽이 잘렸으면 감지된 변화 머리에 적는다(12-13 최근 14일 300건)', async () => {
