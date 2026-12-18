@@ -93,6 +93,13 @@ export const DESK_TYPES = [
     test: (x) => x.watch === W.official && /^공장 (?:목록에서 빠짐|등록 내용 변경|고용)/.test(x.kind ?? '') },
   { key: 'smallinsolv', strength: 'weak', label: '거래 관계 모르는 소규모 회생·파산', why: '출입처 협력사 명단에 없고 종업원 수 명~십수 명', test: (x) => x.watch === W.insolv && x.tier !== 'A' },
   { key: 'consumer', strength: 'weak', label: '미국 소비자·개인 소송', why: '출입처 미국 법인을 상대로 한 일상 소송', test: (x) => x.watch === W.court && x.tier === 'C' },
+  // 12-18: 화제성 특허 공개(로봇·화재·원전·차세대 태양전지·소리 등 — radar_tool_views.patent_buzz·epo_ops_watch.buzz_of)는 참고 자료에서 따로.
+  // 경쟁지 특허 [단독]을 레이더는 공개를 본 뒤 앞서 봤다(자동 역추적: 기아 로봇 타스크 12-14 → 12-16 비즈월드, 현대모비스 가상 엔진음 12-16 → 12-17
+  // 헤럴드경제, 현대차·기아 이동형 충전기 11-30 09:00 → 09:47 EBN). 줄마다 〔경쟁 속도〕(최근 30일 건수·시간)가 붙는다
+  { key: 'patentbuzz', strength: 'normal', label: '화제성 특허 공개(로봇·화재·원전·차세대 태양전지·소리 등)',
+    why: '경쟁지 특허 단독이 공개 뒤 1~3일 안에 나옴 — 12-14~12-17 기아 로봇 타스크·현대모비스 가상 엔진음을 레이더가 31.9~49.7시간 앞서 봄(자동 역추적)',
+    note: '특허 공개만으로는 단독이 아님 — 같은 기술 기존 보도·제품 적용·사업화 계획을 회사에 확인',
+    test: (x) => x.tier !== 'A' && ((x.watch === W.screen && x.kind === '특허' && /화제성/.test(x.fact ?? '')) || (x.watch === W.epo && /화제성/.test(x.kind ?? ''))) },
   { key: 'reference', strength: 'weak', label: '참고 자료(상표·특허 공개·통계·외신·EPA·연비)', why: '그 자체로 사건이 아님 — 다른 단서와 겹칠 때만',
     // 단독 후보 심사(scoop_screen)가 넘긴 국내 공개특허도 같은 유형 — 11-23 단독 데스크 '그 밖' 후보에 현대제철 수소취성 평가 방법 특허(B)가
     // 떴다(같은 화면 해외 특허 공개(EP·WO)는 이 유형으로 걷어냄). 레이더 줄에도 '특허 공개만으로는 단독이 아님'이 적혀 있다
@@ -121,6 +128,7 @@ export function deskType(x) {
 }
 
 const RANK = { strong: 0, normal: 1, weak: 2 };
+const PATENT_BUZZ_SHOWN = 3;
 const dayOf = (x) => String(x.date ?? '').slice(0, 10);
 // 같은 공시 내용 열쇠: 같은 날 + 줄의 '주요내용' 뒤 글(띄어쓰기 빼고 30자 넘게) — 회사 이름은 넣지 않는다(자회사·지주가 같은 내용을 따로 공시)
 export function sameFilingKey(x) {
@@ -259,6 +267,8 @@ export async function scoopDesk(ctx, args) {
     const k = listRow ? `${r.x.kind}|${r.x.url}` : `${r.x.watch}|${r.x.company}|${r.x.kind}|${dayOf(r.x)}`;
     seen.set(k, (seen.get(k) ?? 0) + 1);
     if (seen.get(k) > (listRow ? 1 : 2)) { folded += 1; continue; }
+    // 12-18: 화제성 특허는 날마다 최대 셋(KIPRIS)·주 1회 해외 공개가 쌓인다 — 최근 셋만 후보에(나머지는 radar_today·patents_abroad)
+    if (r.type.key === 'patentbuzz' && shown.filter((y) => y.type.key === 'patentbuzz').length >= PATENT_BUZZ_SHOWN) { folded += 1; continue; }
     shown.push(r);
   }
 

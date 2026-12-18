@@ -9500,6 +9500,25 @@ test('경쟁 속도(12-18): 특허 줄에도 — 경쟁지가 특허 공개로 �
   assert.doesNotMatch(t, /미국 관보 판정으로 쓴 단독/);                           // 관보 역추적이 없으면 관보 줄도 없다
 });
 
+test('단독 데스크(12-18): 화제성 특허는 보통 유형으로 후보에 — 최근 셋만, 경쟁 속도·볼 것이 붙는다', async () => {
+  const base = PRIVATE();
+  const now = Date.now();
+  const opts = { ...base, now: new Date(now) };
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  const day = (d) => new Date(now + 9 * 3600000 - d * 86400000).toISOString().slice(0, 10);
+  const post = (feed, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), base.env, {});
+  const co = ['기아', '현대모비스', '한화솔루션', 'HD현대일렉트릭', 'LG화학'];
+  assert.equal((await post('scoop-screen', { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: co.map((c, i) => (
+    { id: `clue:pb${i}`, kind: '특허', source: 'KIPRIS 공개특허', company: c, title: `특허 ${i} (${c}) 〔화제성: 로봇〕`, verdict: '미보도 후보', published: day(i + 1), firstSeen: iso(2 + i),
+      url: `https://doi.org/10.8080/10202500007${i}` })).concat([{ id: 'clue:plain', kind: '특허', source: 'KIPRIS 공개특허', company: '현대제철', title: '고압수소가스 평가 방법 (현대제철)',
+      verdict: '미보도 후보', published: day(1), firstSeen: iso(2), url: 'https://doi.org/10.8080/1020250000999' }]) })).status, 200);
+  const desk = (await call('scoop_desk', {}, opts)).text;
+  const first = desk.split('[1. 새 후보')[1].split('[2. ')[0].split('[3. ')[0];
+  assert.equal((first.match(/화제성 특허 공개\(로봇·화재·원전·차세대 태양전지·소리 등\)/g) ?? []).length, 3);   // 다섯 중 최근 셋
+  assert.match(first, /〔볼 것〕 특허 공개만으로는 단독이 아님/);
+  assert.doesNotMatch(first, /고압수소가스/);                                                       // 화제성 없는 특허는 참고 자료(걷어냄)
+});
+
 test('us_epa: a new model is A, an EV range change B, carryover C; tool shows EPA facts', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -11851,6 +11870,12 @@ test('단독 데스크(11-13): 처리한 것·이미 보도된 것·여러 번 �
   assert.equal(deskType({ watch: '공장등록·관보', kind: '관보 입법예고', tier: 'B' }).key, 'gazette');
   // 11-23: 단독 후보 심사가 넘긴 국내 공개특허(B)도 참고 자료 — 해외 특허 공개와 같은 유형. 다른 단독 후보 심사 줄은 그대로
   assert.equal(deskType({ watch: '단독 후보 심사', kind: '특허', tier: 'B', fact: '고압수소가스 … (현대제철) (특허) — 보도 대조 \'미보도 후보\'' }).key, 'reference');
+  // 12-18: 화제성 특허(단독 후보 심사 '특허' 줄의 〔화제성: …〕, 해외 특허 공개 '(화제성: …)')는 참고 자료에서 따로 — 보통 유형(경쟁지 특허 단독 근거)
+  const buzz = deskType({ watch: '단독 후보 심사', kind: '특허', tier: 'B', fact: '로봇 타스크 제어 방법 및 장치 (기아) 〔화제성: 로봇〕 (특허) — 보도 대조 \'미보도 후보\'' });
+  assert.deepEqual([buzz.key, buzz.strength], ['patentbuzz', 'normal']);
+  assert.match(buzz.note, /특허 공개만으로는 단독이 아님/);
+  assert.equal(deskType({ watch: '해외 특허 공개(EP·WO·US)', kind: '유럽 EP(화제성: 로봇)', tier: 'B' }).key, 'patentbuzz');
+  assert.equal(deskType({ watch: '해외 특허 공개(EP·WO·US)', kind: '유럽 EP', tier: 'C' }).key, 'reference');
   assert.equal(deskType({ watch: '단독 후보 심사', kind: '리콜', tier: 'B' }).strength, 'normal');
   assert.notEqual(deskType({ watch: '단독 후보 심사', kind: 'DART 공급계약', tier: 'B' }).key, 'reference');
   assert.equal(deskType({ watch: '공장등록·관보', kind: '법제처 행정규칙', tier: 'B' }).strength, 'weak');
