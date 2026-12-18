@@ -2217,6 +2217,38 @@ test('kr_official workforce: member counts ranked by monthly drop with year-ago,
   assert.match(b, /기아 이름이 든 새 공사 3건/);
 });
 
+test('옛 id(12-18): 같은 패밀리의 다른 공개로 대표가 바뀌어도 판정이 이어진다(EPO), 나라별로 묶인 상표 줄도', async () => {
+  const opts = { ...PRIVATE(), now: new Date('2026-12-19T00:00:00Z') };
+  const env = opts.env;
+  const base = { country: 'EP', kind: 'A1', date: '2026-12-10', title: 'METHOD FOR CONTROLLING A ROBOT HAND', titleLang: 'en', applicants: ['HYUNDAI MOTOR COMPANY'],
+    ipc: ['B25J 15/00'], family: '91001', companies: ['현대자동차'], isNew: true, buzz: { topic: '로봇', weight: 4, word: '로봇' } };
+  const ep = { ...base, id: 'EP4999001A1', number: '4999001', firstSeen: '2026-12-17T06:40:00+09:00', url: 'https://e/ep' };
+  const us = { ...base, id: 'US2026130001A1', country: 'US', number: '2026130001', firstSeen: '2026-12-19T06:40:00+09:00', url: 'https://e/us',
+    kr: { title: '로봇 손 제어 방법', publicationNumber: '1020260170001', publicationDate: '2026-12-01' } };
+  const doc = { schema: 'epo_patents/v1', generatedAt: '2026-12-19T06:40:00+09:00', status: 'complete', source: 'EPO OPS 3.2', window: { to: '2026-12-19' },
+    baselineSince: '2026-11-07T06:40:00+09:00', checks: [], usChecks: [], filings: [ep, us], fresh: [], seen: [], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const before = (await call('radar_today', { hours: 72 }, opts)).text;
+  assert.match(before, /id epo:US2026130001A1/);                                      // 국내 공개와 이어진 미국 공개가 대표
+  await call('candidate_feedback', { item_id: 'epo:EP4999001A1', verdict: '킬', reason: '같은 패밀리 유럽 공개로 이미 판정' }, opts);
+  const after = (await call('radar_today', { hours: 72 }, opts)).text;
+  assert.doesNotMatch(after, /id epo:US2026130001A1/);                                // 유럽 공개 id로 한 판정이 대표 줄에도
+  // 상표: 미국·유럽 같은 이름은 등급 높은 줄 하나로 묶인다 — 묶여 빠진 유럽 줄 id로 한 판정도 남은 줄에
+  const f = (office, num, title, tier) => ({ id: `${office === 'EU' ? 'euipo' : 'uspto'}:${num}`, company: '현대자동차', applicationNumber: num, title, applicationDate: '2026-12-15',
+    classes: ['12'], coreClasses: ['12'], status: 'NEW', applicants: ['HYUNDAI MOTOR COMPANY'], firstSeen: '2026-12-18T07:20:00+09:00', isNew: true, titleNew: tier === 'B', tier, via: 'signa' });
+  const tm = { schema: 'trademarks/v1', generatedAt: '2026-12-18T07:10:00+09:00', status: 'complete', window: { from: '2026-09-18', to: '2026-12-18' }, baselineSince: '2026-10-01T07:10:00+09:00',
+    checks: [{ source: '상표 현대자동차', status: 'ok', rawTotal: 0, kept: 0 }], filings: [], fresh: [], seen: {}, titles: {}, rules: [],
+    eu: { source: 'EUIPO', generatedAt: '2026-12-18T07:20:00+09:00', status: 'complete', checks: [], filings: [f('EU', '019500101', 'Aero Glide', 'C')] },
+    us: { source: 'USPTO', generatedAt: '2026-12-18T07:30:00+09:00', status: 'complete', checks: [], filings: [f('US', '99500101', 'AERO GLIDE', 'C')] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(tm) }), env, {})).status, 200);
+  const t1 = (await call('radar_today', { hours: 72, include_minor: true, limit: 40 }, opts)).text;
+  const lead = /상표 출원 「(?:Aero Glide|AERO GLIDE)」[^\n]*같은 이름 다른 나라 출원[\s\S]*?id ((?:euipo|uspto):\d+)/.exec(t1);
+  assert.ok(lead, t1.slice(0, 400));
+  const other = lead[1].startsWith('euipo') ? 'uspto:99500101' : 'euipo:019500101';
+  await call('candidate_feedback', { item_id: other, verdict: '봤음', reason: '묶이기 전 줄로 판정' }, opts);
+  assert.doesNotMatch((await call('radar_today', { hours: 72, include_minor: true, limit: 40 }, opts)).text, /AERO GLIDE|Aero Glide/);
+});
+
 test('patents_abroad 12-18: 미국(US) 공개 — 회사별 조회 상태 줄, 레이더 줄은 미국특허 공개, office=US로 거르기', async () => {
   const opts = PRIVATE();
   const env = opts.env;

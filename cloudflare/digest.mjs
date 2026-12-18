@@ -2627,6 +2627,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       g.sort((a, b) => (a.tier === b.tier ? 0 : a.tier === 'B' ? -1 : 1) || String(a.date ?? '').localeCompare(String(b.date ?? '')));
       const [lead, ...rest] = g;
       lead.fact += ` · 같은 이름 다른 나라 출원: ${rest.map((x) => `${jur(x)} ${x.date ?? '?'}(${numOf(x) ?? '?'})`).join(' · ')} — 여러 나라에 같은 이름(한 줄로 묶음, 하나씩은 trademarks)`;
+      lead.aka = [...(lead.aka ?? []), ...rest.map((x) => x.id), ...rest.flatMap((x) => x.aka ?? [])];   // 12-18: 묶인 줄 id로 남은 판정·알림도 이 줄에
       for (const x of rest) drop.add(x);
     }
     if (drop.size) for (let i = items.length - 1; i >= 0; i -= 1) if (drop.has(items[i])) items.splice(i, 1);
@@ -2657,6 +2658,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       lead.fact = `${jur(lead)} 상표 출원 ${g.length}건(같은 날 ${lead.date}): ${titles.map((t) => `「${t}」`).join('·')} — 같은 날 한꺼번에 낸 이름들(한 줄로 묶음 · 상품류·번호·출원인은 trademarks)`
         + `${abroad.length ? ` · 다른 나라에도 같은 이름: ${abroad.map((t) => `「${t}」`).join('·')}` : ''}`;
       if (stem.length >= 3) lead.check = hint(lead.company, ['상표', stem]);
+      lead.aka = [...(lead.aka ?? []), ...rest.map((x) => x.id), ...rest.flatMap((x) => x.aka ?? [])];
       for (const x of rest) drop2.add(x);
     }
     if (drop2.size) for (let i = items.length - 1; i >= 0; i -= 1) if (drop2.has(items[i])) items.splice(i, 1);
@@ -2718,7 +2720,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // (경쟁지 '美 특허 공개' 기사 제목은 '특허'를 쓴다 — 12-15 「한화솔루션, 차세대 태양전지 효율 높일 신소재 美 특허 2건 공개」)
     const bz = group.find((g) => g.buzz)?.buzz;
     const firm = (f.companies ?? [])[0];
-    push(nf || bz ? 'B' : 'C', W['epo-patents'], { kind: `${office[0]}${nf ? '(처음 보는 기술 분야)' : bz ? `(화제성: ${bz.topic})` : ''}`, id: `epo:${f.id}`, date: f.date, company: (f.companies ?? []).join('·'),
+    // 12-18: 같은 패밀리의 다른 공개 id도 이 줄의 옛 id(aka) — 대표 공개가 바뀌어도(미국 공개가 늦게 붙는 등) 판정·알림·처리 기록이 이어지게
+    push(nf || bz ? 'B' : 'C', W['epo-patents'], { kind: `${office[0]}${nf ? '(처음 보는 기술 분야)' : bz ? `(화제성: ${bz.topic})` : ''}`, id: `epo:${f.id}`,
+      aka: group.filter((g) => g !== f).map((g) => `epo:${g.id}`), date: f.date, company: (f.companies ?? []).join('·'),
       ...(bz && firm ? { check: hint(firm, [bz.word, '특허']) } : {}),
       fact: `${office[1]} 공개 ${kr?.title ? `「${kr.title}」(영문 「${f.title ?? '?'}」)` : `「${f.title ?? '제목 없음'}」`} (공개 ${f.date ?? '?'}, ${ids}${(f.ipc ?? []).length ? `, IPC ${f.ipc.slice(0, 2).join('·')}` : ''}`
         + `${kr ? `, 국내 공개 ${kr.publicationNumber ?? kr.applicationNumber}(${kr.publicationDate ?? '?'})` : krp ? `, 국내 우선권 출원 ${krp}` : krPct ? `, 우선권 한국 특허청 PCT ${krPct}` : pct ? `, 우선권 PCT ${pct[0]}(먼저 낸 곳 미확인)` : abroad && ownFilingOnly(group.find((g) => g.priorityAbroad)) ? `, ${ownFilingNote(group.find((g) => g.priorityAbroad))} — 국내 출원이 없을 수 있음` : abroad ? `, 외국 출원 우선권(${abroad.join('·')}) — 국내보다 해외 먼저일 수 있음` : pr[0] ? `, 우선권 ${pr[0].number}` : ''})`
