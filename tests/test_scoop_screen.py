@@ -947,6 +947,18 @@ class Screen(unittest.TestCase):
         robot = ch(("기아, 로봇 사업 확대", "아틀라스", "2026-12-16"))
         self.assertEqual(s.judge(buzz, robot, now=dt.datetime(2026, 12, 18, 8, 0, tzinfo=KST))[0], "미보도 후보")
 
+    def test_nhtsa_single_complaint_is_not_screened(self):
+        # 12-18 20:33 심사 '미보도 후보' 4번째(clues.json 266d6c3eab239ea2) — 번호뿐인 미국 소비자 불만 한 건
+        complaint = {"id": "266d6c3eab239ea2", "team": "해외", "published": "2026-12-04", "source": "NHTSA", "tier": "취재 단서·단독 미확정",
+                     "title": "Hyundai IONIQ 5 · 11730691", "companies": ["현대차"],
+                     "url": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Hyundai&model=IONIQ+5&modelYear=2026",
+                     "note": "이미 공개된 미국 complaints · API 검색 결과(원문 상세 공고 링크 아님)"}
+        self.assertIsNone(s.from_clue(complaint))
+        # 리콜 번호(26V047000)는 그대로 심사 대상
+        recall = {**complaint, "title": "Hyundai IONIQ 5 · 26V047000",
+                  "url": "https://api.nhtsa.gov/recalls/recallsByVehicle?make=Hyundai&model=IONIQ+5&modelYear=2026"}
+        self.assertIsNotNone(s.from_clue(recall))
+
     def test_domestic_recall_is_searched_by_model_strictly(self):
         # 10-31 운영 단서(clues.json 384a5fb21a248f1e) + 공지 줄(scoop.json details)
         clue = {"id": "384a5fb21a248f1e", "team": "자동차", "published": "2026-10-30", "source": "자동차리콜센터(국토교통부·자동차안전연구원)",
