@@ -2660,6 +2660,32 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       for (const x of rest) drop2.add(x);
     }
     if (drop2.size) for (let i = items.length - 1; i >= 0; i -= 1) if (drop2.has(items[i])) items.splice(i, 1);
+    // 12-18: 처음 보는 이름(B)을 다른 나라 관청에도 낸 것(이번 화면 밖 지난 출원 포함)은 A — 12-17 현대경제신문 [단독] 「현대차, 美·유럽에
+    // 정비부품 상표 '에센셜' 출원」을 레이더는 11-16 유럽·11-23 미국 '새 이름' B로 따로 봤다(서로 다른 주라 위 나라별 묶음이 안 걸림).
+    // 같은 새 이름을 여러 나라에 낸 것은 해외 브랜드·제품 준비 신호(출원은 출시 확정 아님 — 방어 출원일 수 있음)
+    const offices = new Map();
+    const addOffice = (rows, name) => {
+      for (const f of rows ?? []) {
+        const t = String(f?.title ?? '');
+        if (!t || t.startsWith(FIGURE) || /^\(?FIGURATIVE\)?$/i.test(t)) continue;
+        const k = `${f.company}|${tmNorm(t)}`;
+        if (!offices.has(k)) offices.set(k, new Map());
+        const m = offices.get(k);
+        const d = String(f.applicationDate ?? '');
+        if (!m.has(name) || (d && d < m.get(name))) m.set(name, d);
+      }
+    };
+    addOffice(docs.trademarks?.filings, '국내');
+    addOffice(docs.trademarks?.eu?.filings, '유럽');
+    addOffice(docs.trademarks?.us?.filings, '미국');
+    for (const x of items.filter((y) => y.watch === W.trademarks.label && y.tier === 'B' && /새 이름/.test(y.kind ?? ''))) {
+      const t = titleOf(x);
+      const m = t && offices.get(`${x.company}|${tmNorm(t)}`);
+      if (!m || m.size < 2) continue;
+      x.tier = 'A';
+      x.multiOffice = [...m.keys()];
+      x.fact += ` · 〔여러 나라 같은 새 이름: ${[...m].map(([o, d]) => `${o} ${d || '?'}`).join(' · ')} — 해외 브랜드·제품 준비 신호일 수 있음(출원은 출시 확정 아님, 회사 확인)〕`;
+    }
   }
 
   // 해외 특허 공개(EPO OPS, 주 1회 토요일): 새로 본 EP·WO·US 공개는 참고(C) — 공개는 출원 약 18개월 뒤라 개발 완료·양산이 아니다.
