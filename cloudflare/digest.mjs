@@ -421,6 +421,17 @@ export function gbPeople(koTitle) {
   for (const m of t.matchAll(/((?:[가-힣]{2,6}\s){0,2}[가-힣]{2,6})\s+(?:승진|임명|선임|발탁|내정|영입)/g)) take(m[1]);
   return [...new Set(out)].slice(0, 4);
 }
+// 12-19 운영: EC&M 「LS일렉트릭, 1억6800만달러 투자해 Utah 변전설비 캠퍼스 확장」 — 번역기가 주 이름을 영어(Utah)로 남겨 나라·주 낱말(GB_COUNTRY)로
+// 못 잡고 라틴 고유어로 잡혀 "LS일렉트릭 Utah 투자"로 대조·필수어 'Utah' — 국내 기사는 '유타'라 「LS일렉트릭, 美유타 증설」 같은 기사를 못 맞춰
+// '미보도 후보'. 대조 낱말을 고를 때만 영어 지명을 국내 기사 표기로 바꾼다(화면의 번역 제목은 그대로).
+const GB_EN_PLACES = [['South Carolina', '사우스캐롤라이나'], ['North Carolina', '노스캐롤라이나'], ['New Jersey', '뉴저지'], ['Nuevo Leon', '누에보레온'],
+  ['Nuevo León', '누에보레온'], ['Alabama', '앨라배마'], ['Georgia', '조지아'], ['Texas', '텍사스'], ['Tennessee', '테네시'], ['Michigan', '미시간'],
+  ['Ohio', '오하이오'], ['Kentucky', '켄터키'], ['Indiana', '인디애나'], ['Arizona', '애리조나'], ['Louisiana', '루이지애나'], ['California', '캘리포니아'],
+  ['Illinois', '일리노이'], ['Pennsylvania', '펜실베이니아'], ['Virginia', '버지니아'], ['Nevada', '네바다'], ['Mississippi', '미시시피'],
+  ['Oklahoma', '오클라호마'], ['Kansas', '캔자스'], ['Wisconsin', '위스콘신'], ['Minnesota', '미네소타'], ['Iowa', '아이오와'], ['Utah', '유타'],
+  ['Colorado', '콜로라도'], ['Ontario', '온타리오'], ['Quebec', '퀘벡'], ['Mexico', '멕시코'], ['Canada', '캐나다'], ['Poland', '폴란드'],
+  ['Czech', '체코'], ['Hungary', '헝가리'], ['Slovakia', '슬로바키아'], ['Vietnam', '베트남'], ['India', '인도'], ['Indonesia', '인도네시아']];
+export const gbPlaceKo = (koTitle) => GB_EN_PLACES.reduce((t, [en, ko]) => t.replace(new RegExp(`(?<![A-Za-z])${en}(?![A-Za-z])`, 'g'), ko), String(koTitle ?? ''));
 export const gbHint = (who, terms, country, published, koTitle = '') => {
   const names = country ? [] : [...gbNames(koTitle), ...gbKoModels(koTitle), ...(terms.includes('인사') ? gbPeople(koTitle) : [])];
   if (!country && !names.length && terms.every((t) => GB_BROAD.has(t))) return undefined;
@@ -1777,7 +1788,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         // 게재 사흘 넘게 뒤에 처음 잡힌 기사(출입처 이름 검색은 7일 전 기사까지 읽는다) — 11-22 운영: upi 11-17 고려아연 기사가 11-21 이후 '새 항목' B
         + (Date.parse(x.firstSeen) - Date.parse(x.published) > 3 * 86400000
           ? ` · 레이더가 처음 본 날 ${kstDate(Date.parse(x.firstSeen)).slice(5)}(게재 ${Math.floor((Date.parse(x.firstSeen) - Date.parse(x.published)) / 86400000)}일 뒤 — 외신 검색에 늦게 잡힘)` : ''),
-      url: x.url, check: terms.length && companies.length ? gbHint(ordered[0], terms, (GB_COUNTRY.exec(String(x.koTitle ?? '')) ?? [])[0] ?? gbDomesticPlace(x.koTitle), x.published, x.koTitle) : undefined });
+      url: x.url, check: terms.length && companies.length ? gbHint(ordered[0], terms, (GB_COUNTRY.exec(gbPlaceKo(x.koTitle)) ?? [])[0] ?? gbDomesticPlace(x.koTitle), x.published, gbPlaceKo(x.koTitle)) : undefined });
   }
 
   // 같은 내용 외신 접기(11-22): 같은 출입처·같은 대조 낱말·같은 필수어(상대 회사 영문 이름·나라)로 사흘 안에 난 B 외신은 같은 기사일 가능성이 높다 —
