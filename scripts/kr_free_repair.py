@@ -59,7 +59,10 @@ BRANDS = [
 # 상용차 법인(현대·기아가 아닌 이름에 '현대'가 든 곳)·다른 브랜드가 걸리지 않게 먼저 뺀다
 NOT_BEAT = re.compile(r"볼보|포르쉐|테슬라|BYD|비와이디|만트럭|스카니아|다임러트럭|타타대우|에프엘오토|포드|토요타|렉서스|닛산|재규어|랜드로버|스텔란티스|지프|푸조|"
                       r"폴스타|이스즈|이베코|현대건설기계|HD현대|현대에버다임|기아대책", re.I)
-SAFETY = re.compile(r"화재|발화|시동\s*꺼|주행\s*중\s*(?:정지|멈|시동)|동력\s*(?:상실|손실)|제동|브레이크|조향|에어백|가속\s*불|안전벨트|좌석안전띠|연료\s*누|누유|전복|이탈")
+# 12-19: 공지는 조사를 붙여 쓴다 — 4922 BMW 520d '구동력이 상실'이 안전 낱말로 안 잡혔다. '시동이 꺼'·'동력이 상실'·'연료가 누출'도 잡는다
+SAFETY = re.compile(r"화재|발화|시동\s*(?:이\s*)?꺼|주행\s*중\s*(?:정지|멈|시동)|동력\s*(?:이|을|의)?\s*(?:상실|손실)|제동|브레이크|조향|에어백|가속\s*불|"
+                    r"안전벨트|좌석안전띠|연료\s*(?:가\s*)?누(?:유|출|설)?|누유|전복|이탈")
+SAFETY_PARTICLE = re.compile(r"(시동|동력|연료)(?:이|가|을|의)")
 # 12-01: '브레이크 페달을 떼어도 재시동이 되지 않을 수 있음'(4902 스타터 모터)처럼 운전 동작을 적은 대목은 제동 결함 낱말이 아니다
 PEDAL_ACTION = re.compile(r"브레이크\s*페달\s*(?:을|를)?\s*(?:떼|밟|놓)\w*")
 # 12-01: 4902 공지는 머리말·제작사 칸이 '[기아]'·'기아 주식회사'인데 차명은 ODYSSEY·PILOT, 첨부는 '혼다_스타터 모터 무상수리 고객통지문.pdf'였다
@@ -176,7 +179,7 @@ def classify(item):
         return "C", f"재게시 — 글 번호 {item['repostOf']}과(와) 제목·대상 대수·생산기간이 같은 공지(먼저 올린 글로 알림)"
     units = item.get("units") or 0
     body = PEDAL_ACTION.sub(" ", f"{item.get('title', '')} {item.get('reason', '')}")
-    words = sorted({m.group(0).replace(" ", "") for m in SAFETY.finditer(body)})
+    words = sorted({SAFETY_PARTICLE.sub(r"\1", m.group(0).replace(" ", "")) for m in SAFETY.finditer(body)})
     # 미국 같은 차종·부품 낱말 리콜이 두 달 넘게 앞섬(free_repair_us.py, 11-22) — 11-04 「팰리세이드 ABS 무상수리⋯美보다 11개월 늦어」 꼴
     import free_repair_us
     us = free_repair_us.lead_note(item)
