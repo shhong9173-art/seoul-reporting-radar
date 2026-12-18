@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import collections
 import html
 import json
 import re
@@ -314,22 +315,46 @@ def looks_korean(text: str) -> bool:
 WORKER_TRANSLATE = "https://seoul-reporting-radar.shhong9173.workers.dev/ingest/translate"
 
 
-def worker_translate(text: str) -> str:
-    """워커(Cloudflare Workers AI)에 번역을 맡긴다 — MCP_ACCESS_TOKEN이 있을 때만. 실패하면 빈 문자열(다음 번역기로)."""
+# 12-18: 워커 번역·요약이 실패한 이유를 건수로 센다(HTTP 상태·예외 이름·워커가 돌려준 모델별 이유 앞부분) — 12-17 밤부터 워커 번역이
+# 0건이었는데 로그에 이유가 없었다. 키·토큰·기사 글은 남기지 않는다
+WORKER_FAILS = collections.Counter()
+_WORKER_FAILS_LOCK = threading.Lock()
+
+
+def _worker_fail(reason):
+    with _WORKER_FAILS_LOCK:
+        WORKER_FAILS[re.sub(r"\s+", " ", str(reason or "이유 없음"))[:160]] += 1
+
+
+def _worker_post(body, timeout):
+    """워커 번역 경로 호출 → 첫 결과(dict) 또는 None(실패 이유는 WORKER_FAILS에)."""
     import os
     token = os.environ.get("MCP_ACCESS_TOKEN", "").strip()
     if not token:
-        return ""
-    req = urllib.request.Request(WORKER_TRANSLATE, data=json.dumps({"texts": [text]}).encode(), method="POST",
+        return None
+    req = urllib.request.Request(WORKER_TRANSLATE, data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
                                           "User-Agent": "seoul-reporting-radar global_collector"})
     try:
-        with urllib.request.urlopen(req, timeout=40) as r:
-            res = (json.loads(r.read()).get("results") or [{}])[0]
-    except Exception:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return (json.loads(r.read()).get("results") or [{}])[0]
+    except urllib.error.HTTPError as e:
+        _worker_fail(f"HTTP {e.code}")
+    except Exception as e:  # noqa: BLE001
+        _worker_fail(type(e).__name__)
+    return None
+
+
+def worker_translate(text: str) -> str:
+    """워커(Cloudflare Workers AI)에 번역을 맡긴다 — MCP_ACCESS_TOKEN이 있을 때만. 실패하면 빈 문자열(다음 번역기로)."""
+    res = _worker_post({"texts": [text]}, 40)
+    if res is None:
         return ""
     ko = str(res.get("ko") or "").strip()
-    return ko if res.get("status", "").startswith("translated_ai") and looks_korean(ko) else ""
+    if res.get("status", "").startswith("translated_ai") and looks_korean(ko):
+        return ko
+    _worker_fail(res.get("reason") or res.get("status") or "응답 없음")
+    return ""
 
 
 def translate(text: str) -> tuple[str, str]:
@@ -725,20 +750,16 @@ def attach_publisher_text(google_rows: list[dict], publisher_rows: list[dict]) -
 
 def worker_summarize(title: str, text: str) -> str:
     """워커(Workers AI)로 매체 RSS 본문 발췌를 한국어 2~3문장 요약. 실패하면 빈 문자열."""
-    import os
-    token = os.environ.get("MCP_ACCESS_TOKEN", "").strip()
-    if not token or not text.strip():
+    if not text.strip():
         return ""
-    req = urllib.request.Request(WORKER_TRANSLATE, data=json.dumps({"kind": "summary", "texts": [f"{title}\n\n{text}"]}).encode(), method="POST",
-                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
-                                          "User-Agent": "seoul-reporting-radar global_collector"})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            res = (json.loads(r.read()).get("results") or [{}])[0]
-    except Exception:
+    res = _worker_post({"kind": "summary", "texts": [f"{title}\n\n{text}"]}, 60)
+    if res is None:
         return ""
     ko = str(res.get("ko") or "").strip()
-    return ko if res.get("status") == "summarized_ai" and looks_korean(ko) else ""
+    if res.get("status") == "summarized_ai" and looks_korean(ko):
+        return ko
+    _worker_fail("요약 " + str(res.get("reason") or res.get("status") or "응답 없음"))
+    return ""
 
 
 # 12-18: 구글 뉴스를 끈 뒤 외신 검색은 빙 하나(실행마다 26번) — 빙이 HTTP 429·503을 BING_STOP_AFTER번 잇따라 돌려주면 이번 실행에서는
@@ -994,8 +1015,7 @@ def main() -> None:
     unique=translate_selected(candidates,translate,
         previous=previous_global,workers=2)
     unique=summarize_selected(unique,worker_summarize,previous=previous_global,workers=2)
-    unique=[x for x in unique if x.get("koTitle") and
-            x.get("translationStatus")!="translation_failed"]
+    # 12-18: 번역이 모두 실패한 기사도 영어 원제로 싣는다(global_news_pipeline.translate_selected) — 버리면 번역기가 막힌 날 외신이 사라진다
     diagnostic=build_feed_health(GLOBAL_FEED_CHECKS,expected=len(QUERIES)+len(rotation)+len(PUBLISHER_FEEDS)-len(robots.blocked()),
         news_items=len(unique),now=datetime.now(KST),threshold=1)
     diagnostic["publisherFeedBackoff"]=backoff
@@ -1043,6 +1063,9 @@ def main() -> None:
     for x in unique:
         statuses[x.get("translationStatus")]=statuses.get(x.get("translationStatus"),0)+1
     print(f"global translation status counts: {statuses}")
+    if WORKER_FAILS:
+        print(f"global worker translation failures: {sum(WORKER_FAILS.values())} — "
+              + " / ".join(f"{k} ×{v}" for k, v in WORKER_FAILS.most_common(3)))
     print(f"global not-news dropped: {len(NOT_NEWS_DROPPED)} (판매·광고·팟캐스트 안내·광고성 주소)")
     print(f"global numbers not in source: {sum(1 for x in unique if x.get('numbersNotInSource'))} items")
     print(f"global summaries: {sum(1 for x in unique if x.get('summaryTranslationStatus')=='summarized_ai')} AI 요약 / "

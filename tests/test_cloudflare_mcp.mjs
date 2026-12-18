@@ -26,7 +26,7 @@ import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
 import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
-import { cleanOutput, cleanSummary, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
+import { cleanOutput, cleanSummary, llmText, LLM_MODELS, MT_MODEL, prescaleMoney } from '../cloudflare/translate.mjs';
 import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
@@ -6442,10 +6442,44 @@ test('foreign-news translation /ingest/translate: bearer only, Workers AI langua
   const mtBefore = calls.filter((m) => m === MT_MODEL).length;
   const s1 = await (await post({ kind: 'summary', texts: ['Hyundai Alabama\n\nHyundai will invest $450m.', 'FAIL summary text'] })).json();
   assert.deepEqual(s1.results.map((x) => [x.ko, x.status]), [['현대차가 앨라배마 공장에 4억5000만달러를 투자한다. 신형 투싼을 생산한다.', 'summarized_ai'], ['', 'failed']]);
+  // 12-18: 실패 결과에 모델마다 이유(오류 글·응답 꼴) — 키·토큰은 없다
+  assert.ok(/llama-4-scout-17b-16e-instruct: No such model/.test(s1.results[1].reason) && /쓸 한국어 없음/.test(s1.results[1].reason), s1.results[1].reason);
+  assert.ok(!s1.results[1].reason.includes(TOKEN));
   assert.equal(calls.filter((m) => m === MT_MODEL).length, mtBefore);   // 요약 실패는 번역 전용 모델로 대신하지 않는다
   assert.equal(cleanSummary('요약:\n- 현대차가 미국 앨라배마 공장에 4억5000만달러를 투자한다.\n- 신형 투싼을 생산한다.'), '현대차가 미국 앨라배마 공장에 4억5000만달러를 투자한다. 신형 투싼을 생산한다.');
   assert.equal(cleanSummary('Too short English'), '');
   assert.equal(cleanOutput('샤오미, 선우다 EVB 투자 계획 발표… 배터리 협력 강화 -'), '샤오미, 선우다 EVB 투자 계획 발표… 배터리 협력 강화');
+});
+
+test('외신 번역 12-18: OpenAI 꼴 응답(choices)도 읽고, 모두 실패하면 모델마다 이유를 돌려준다', async () => {
+  assert.equal(llmText({ response: '가' }), '가');
+  assert.equal(llmText({ result: { response: '나' } }), '나');
+  assert.equal(llmText({ choices: [{ message: { content: '다' } }] }), '다');
+  assert.equal(llmText({ response: { nested: true } }), '');
+  const env = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding(), AI: { run: async (model) => {
+    if (model === MT_MODEL) throw new Error('AiError: 4006: you have used up your daily free allocation of 10,000 neurons');
+    return { choices: [{ message: { content: model === LLM_MODELS[0] ? 'English only' : '현대차, 美 앨라배마 공장 증설' } }] };
+  } } };
+  const post = (texts) => worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ texts }) }), env, {});
+  const ok = await (await post(['Hyundai expands Alabama plant'])).json();
+  assert.deepEqual([ok.results[0].ko, ok.results[0].status], ['현대차, 美 앨라배마 공장 증설', 'translated_ai']);
+  const down = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding(), AI: { run: async () => { throw new Error('AiError: 4006: you have used up your daily free allocation of 10,000 neurons, please upgrade'); } } };
+  const r = await (await worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ texts: ['Kia recall'] }) }), down, {})).json();
+  assert.equal(r.results[0].status, 'failed');
+  assert.ok(/4006: you have used up your daily free allocation/.test(r.results[0].reason), r.results[0].reason);
+  assert.ok(r.results[0].reason.length <= 300);
+});
+
+test('출입처 외신 12-18: 번역 안 된 외신은 영어 원제로 — AI 번역이라고 적지 않는다', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const doc = { schema: 'global_beat/v1', generatedAt: now, checks: [{ source: '외신 수집', status: 'ok' }], feedErrors: [], items: [
+    { id: 'gl:raw', url: 'https://www.reuters.com/business/autos/x', title: 'Hyundai Motor weighs new Georgia battery line', koTitle: '', koSummary: '',
+      source: 'Reuters', published: now, firstSeen: now, beatCompanies: ['현대차'], titleCompanies: ['현대차'], checkTerms: [] }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/global-beat', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = await call('radar_today', { include_minor: true }, opts);
+  assert.match(r.text, /외신 Reuters "Hyundai Motor weighs new Georgia battery line" \(번역 안 됨 — 영어 원제, 다음 수집 때 다시 번역\)/);
+  assert.doesNotMatch(r.text, /「」/);
 });
 
 test('출입처 외신 (global-beat): event words → B with press-check hint, none → C, old baseline items stay out', async () => {
