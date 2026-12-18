@@ -524,6 +524,9 @@ def refresh_pipc(state, *, get, now, max_posts=40, read_pdf=None, pause=None):
 
 # ---------- 공정위 ----------
 
+# 12-18 기자 결정: 공정위 의결서(case.ftc.go.kr)는 robots.txt가 모든 수집기를 막아 부르지 않는다 — 문제 임원 점검은 이미 받은 의결서 목록(2016년부터)만
+# 대조에 쓰고, 새 의결서·사건 상세는 더 받지 않는다(kr_exec_check가 이 표시를 본다)
+FTC_CASE_OFF = True
 FTC_LIST = "https://case.ftc.go.kr/ocp/co/ltfr.do"
 FTC_SINCE = "2016-01-01"
 

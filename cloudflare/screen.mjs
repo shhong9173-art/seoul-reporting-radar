@@ -215,7 +215,8 @@ const median = (xs) => { const v = [...xs].sort((a, b) => a - b); return v.lengt
 // 이번 실행 checks에 없으면) 지운다. 쉬는 날 실행은 세지 않고 그대로 둔다.
 export const FAIL_TRACK_START = '2026-11-27T11:00:00Z';
 const FAIL_KEEP = 60;
-const NOT_FAILED = ['ok', 'unset', 'waiting', 'checked', 'no_data'];
+// 'off'(12-18): 기자 결정으로 끈 원천(robots.txt가 막는 곳) — 실패가 아니다
+const NOT_FAILED = ['ok', 'unset', 'waiting', 'checked', 'no_data', 'off'];
 export function failedCheck(c) {
   return Boolean(c?.status) && !NOT_FAILED.includes(c.status) && !(c.status === 'partial' && !c.error && c.pending);
 }

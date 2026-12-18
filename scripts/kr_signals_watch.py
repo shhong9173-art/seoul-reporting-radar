@@ -41,6 +41,10 @@ SCHEMA = "kr_signals/v1"
 CONFIG = ROOT / "data" / "kr_signals.json"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 
+# 12-18 기자 결정(robots.txt가 막는 원천 정리): 공정위 의결서(case.ftc.go.kr — robots.txt가 모든 수집기를 막음)는 부르지 않는다.
+# 같은 감시의 공정위 보도자료·심의안건(www.ftc.go.kr, 허용)이 대신한다. 잃는 것: 의결서가 공개되자마자 잡는 기능. 이미 받은 의결서 목록은 그대로 둔다
+FTC_CASE_OFF = True
+FTC_CASE_OFF_NOTE = "끔(12-18 기자 결정 — robots.txt가 막는 원천, 공정위 보도자료·심의안건으로 대신)"
 FTC_LIST = "https://case.ftc.go.kr/ocp/co/ltfr.do"
 FTC_TEXT = "https://case.ftc.go.kr/com/dscv/dscvHtmlView.do"
 FTC_VIEW = "https://case.ftc.go.kr/ocp/co/openDocView.do"
@@ -1270,7 +1274,12 @@ def nps_votes(cfg, now, previous, http):
 def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
     http = http or Http()
     stamp = now.isoformat(timespec="seconds")
-    decisions, seen, fcheck = ftc(cfg, now, previous, http)
+    if FTC_CASE_OFF:
+        decisions = [d for d in (previous or {}).get("decisions", []) if isinstance(d, dict)]
+        seen = list((previous or {}).get("ftcSeen", []))
+        fcheck = {"source": "공정위 의결서", "status": "off", "note": FTC_CASE_OFF_NOTE}
+    else:
+        decisions, seen, fcheck = ftc(cfg, now, previous, http)
     bids, bid_events, kcheck = kepco(cfg, kepco_key, now, previous, http)
     prices, px_events, pchecks = komis(cfg, now, previous, http)
     releases, mcheck = motir(cfg, now, previous, http)
@@ -1287,7 +1296,7 @@ def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
     have = {e.get("id") for e in events}
     events += [e for e in bid_events + px_events if e["id"] not in have]
     events.sort(key=lambda e: e["detectedAt"], reverse=True)
-    failed = [c for c in checks if c["status"] not in ("ok", "unset")]
+    failed = [c for c in checks if c["status"] not in ("ok", "unset", "off")]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,
             "baselineSince": (previous or {}).get("baselineSince") or stamp,
             "decisions": decisions, "ftcSeen": seen, "kepco": bids, **({"kepcoAt": kcheck["lastOk"]} if kcheck.get("lastOk") else {}), "motir": releases, "ftcPress": press, "briefing": briefs, "briefingRead": bcheck.get("read", []),
