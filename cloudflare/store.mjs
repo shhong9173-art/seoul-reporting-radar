@@ -339,6 +339,11 @@ export class RadarStore {
         this.sql.exec(`DELETE FROM tr_cache WHERE key NOT IN (SELECT key FROM tr_cache ORDER BY created_at DESC LIMIT ${TR_CACHE_KEEP})`);
         return { saved };
       }
+      // 오늘(00:00 UTC부터) 새로 저장한 번역 수·전체 줄 수(12-18) — Workers AI 무료 한도를 하루에 얼마나 쓰는지 보려고. 번역문은 안 돌려준다
+      case 'trcache.stats': {
+        const r = this.all('SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS today FROM tr_cache', String(args.since ?? ''))[0] ?? {};
+        return { total: Number(r.total ?? 0), today: Number(r.today ?? 0) };
+      }
       case 'login.count': {
         this.sql.exec('DELETE FROM login_fail WHERE at < ?', args.purgeBefore);
         const ip = this.all('SELECT COUNT(*) AS n FROM login_fail WHERE ip = ? AND at >= ?', args.ip, args.since)[0]?.n ?? 0;

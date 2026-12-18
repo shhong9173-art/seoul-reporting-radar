@@ -2657,6 +2657,13 @@ test('읽기용 축약본(12-18): 큰 문서 세 곳은 받을 때 축약본을 
   assert.ok(await storeRaw(ctx, 'kr_stacks' + LITE_SUFFIX));
   const h = (await call('radar_health', {}, opts)).text;
   assert.match(h, /· 읽기용 축약본\(오늘의 레이더·수집 상태가 원본 대신 읽음\): kr_stacks 0\.\d\dM자 → 0\.\d\dM자 · kr_exec_check 축약본 없음\(다음 수집 때 생김 — 그동안 원본\) · kr_building 축약본 없음[^·]*· epo_patents 축약본 없음/);
+  // 12-18: 외신 번역 저장 눈금 — 오늘(00:00 UTC부터) 새로 저장한 수와 전체 줄 수만
+  const key = 'a'.repeat(32);
+  await storeOp({ env: opts.env, now: new Date(NOW.getTime() - 3 * 86400000) }, 'trcache.put', { rows: [{ key: 'b'.repeat(32), ko: '옛 번역', status: 'translated_ai', model: 'm' }] });
+  await storeOp({ env: opts.env, now: NOW }, 'trcache.put', { rows: [{ key, ko: '새 번역', status: 'translated_ai', model: 'm' }, { key: 'not-hex', ko: '버림' }] });
+  const h2 = (await call('radar_health', {}, opts)).text;
+  assert.match(h2, /\[기자 전용\] · 외신 번역 저장\(Workers AI 무료 한도 아끼기\): 오늘\(09:00 KST부터\) 새 AI 번역 1건 · 저장 2줄/);
+  assert.doesNotMatch(h2, /새 번역|옛 번역/);
 });
 
 test('kr_official stacks: 저장 이벤트가 상한 300건에 닿아 조회 기간 앞쪽이 잘렸으면 감지된 변화 머리에 적는다(12-13 최근 14일 300건)', async () => {
