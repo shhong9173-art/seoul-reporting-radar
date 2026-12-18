@@ -67,11 +67,21 @@ def tier_of(source, text):
     return "B", "사건 기록"
 
 
-def _scotus(case, get, sleep):
+RELATED = re.compile(r"\b\d{2}[-A]\d{1,5}\b", re.I)
+
+
+def related_of(doc):
+    """대법원 사건 JSON의 이어진 사건 번호(RelatedCaseNumber — 상고 기한 연장 신청 26A342 ↔ 상고 26-697 같은)."""
+    return sorted({x.upper() for x in RELATED.findall(str((doc or {}).get("RelatedCaseNumber") or ""))})
+
+
+def _scotus(case, get, sleep, linked=None):
     r = get(SCOTUS_JSON.format(case=case["case"]), headers=UA, timeout=40)
     if r.status_code != 200:
         raise RuntimeError(f"HTTP {r.status_code}")
     doc = r.json() or {}
+    if linked is not None:
+        linked.update(related_of(doc))
     out = []
     for x in doc.get("ProceedingsandOrder") or []:
         if not isinstance(x, dict):
@@ -159,7 +169,8 @@ def discover(known_nos, prev, now, get, sleep, years=None):
         if not isinstance(doc, dict):
             continue          # 못 읽은 번호는 다음 실행에 다시
         beats = party_beats(doc)
-        if not beats:
+        # 12-18 첫 운영: 상고 기한 연장 신청 26A342가 이미 추적하는 상고 26-697과 이어진 사건인데 따로 더해졌다 — 이어진 사건은 기억만
+        if not beats or set(related_of(doc)) & {str(n).upper() for n in known_nos}:
             not_beat.append(f"scotus-{no.lower()}")
             continue
         docketed = scotus_date(re.sub(r",", "", str(doc.get("DocketedDate") or ""))) or ""
@@ -193,13 +204,14 @@ def collect(cases, token, now, previous, *, cl_call, budget, get=None, sleep=tim
     seen = {k: list(v) for k, v in (prev.get("seen") or {}).items() if isinstance(v, list)}
     recent_from = (now.date() - dt.timedelta(days=RECENT_NEW_DAYS)).isoformat()
     out_cases, checks = [], []
+    linked = set()          # 추적 중인 대법원 사건과 이어진 번호 — 자동 발견 목록에서 뺀다
     for case in cases:
         old = prev_cases.get(case["id"]) or {}
         first = case["id"] not in seen
         order = list(seen.get(case["id"]) or [])
         known = set(order)
         try:
-            rows = _scotus(case, get, sleep) if case["source"] == "scotus" else _courtlistener(case, token, cl_call, budget, get, sleep)
+            rows = _scotus(case, get, sleep, linked) if case["source"] == "scotus" else _courtlistener(case, token, cl_call, budget, get, sleep)
             err = None
         except Exception as e:  # noqa: BLE001
             rows, err = [], str(e)[:80] or type(e).__name__
@@ -231,4 +243,11 @@ def collect(cases, token, now, previous, *, cl_call, budget, get=None, sleep=tim
             sleep(1.0)
     if disc_check:
         checks.append(disc_check)
+    # 자동 발견한 사건이 추적 중인 다른 대법원 사건과 이어진 번호면(연장 신청 ↔ 상고) 따로 추적하지 않는다 — 기억만
+    drop = {c["id"] for c in discovered if str(c.get("case") or "").upper() in linked
+            and any(str(o.get("case") or "").upper() != str(c.get("case") or "").upper() for o in out_cases if o.get("source") == "scotus")}
+    if drop:
+        discovered = [c for c in discovered if c["id"] not in drop]
+        out_cases = [c for c in out_cases if c["id"] not in drop]
+        not_beat = (not_beat + sorted(drop))[-500:]
     return {"generatedAt": stamp, "cases": out_cases, "seen": seen, "discovered": discovered, "notBeat": not_beat}, checks
