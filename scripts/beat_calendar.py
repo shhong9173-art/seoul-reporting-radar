@@ -40,7 +40,7 @@ LOOKBACK_DAYS = 45     # 이 기간에 낸 공시의 앞날 일정
 # 12-04 첫 실행(push, 건수만): 일정 공시 대부분이 지난 IR(3분기 실적 설명회)이라 원문 예산 30건이 지난 일정에 쓰였고, 지난 일정은 결과에서
 # 빠져 다음 실행에 또 읽혔다(날짜 못 읽은 공시 27건 = 대부분 '아직 안 읽음'). 이제 읽은 공시는 날짜가 지났어도 접수번호 캐시에 남기고,
 # 원문은 새 접수부터 읽는다. 파서가 바뀌면(PARSER) 날짜 못 읽은 것만 다시 읽는다
-PARSER = 2
+PARSER = 3
 AHEAD_DAYS = 400       # 고정 일정을 펼치는 범위(다가오는 5·10단위 주년을 1년 넘게 본다)
 DOC_BUDGET = 30        # 한 실행에 여는 원문 수(앞서 읽은 접수번호는 다시 안 연다)
 PAUSE = 0.4
@@ -86,6 +86,10 @@ LABELS = {
 }
 PURPOSE = re.compile(r"(?:개최\s*목적|IR\s*목적|목\s*적)\s*[:：]?\s*(.{4,80}?)(?=\s+(?:\d\.|[가-하]\.|참가\s*대상|개최\s*방법|개최\s*장소|주요\s*내용|$))")
 DATE = re.compile(r"(20\d{2})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?")
+# 12-18: 현대모비스 「[기재정정]주주총회소집결의」의 '정정일자 2026-12-18'을 '일자' 라벨로 읽어 주총을 12-18로 띄웠다(실제 2027-01-14 09:00).
+# 라벨 바로 앞이 정정·기준·결의·결정·제출·작성·보고·공시·변경이면 일정 날짜가 아니다.
+NOT_EVENT_LABEL = re.compile(r"(?:정정|기준|결의|결정|제출|작성|보고|공시|변경)\s*$")
+TEMP_MEETING = re.compile(r"구\s*분\s*[|:：]?\s*임시\s*주주총회")
 TIME = re.compile(r"(오전|오후|AM|PM)?\s*(\d{1,2})\s*(?:[:시]\s*(\d{2})?\s*분?)")
 
 
@@ -329,6 +333,8 @@ def parse_event_date(text, kind, filed):
     lab = re.compile(rf"(?:{LABELS[kind]})\s*[:：]?")
     lo, hi = add_days(filed, -30), add_days(filed, 150)
     for m in lab.finditer(text or ""):
+        if NOT_EVENT_LABEL.search(text[max(0, m.start() - 6): m.start()]):
+            continue
         tail = text[m.end(): m.end() + 80]
         dm = DATE.search(tail)
         if not dm:
@@ -426,8 +432,8 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
             base = {"rcept": rcept, "company": show_name(name), "kind": k, "report": re.sub(r"\s+", " ", r.get("report_nm") or "").strip(),
                     "filed": filed.isoformat(), "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}"}
             old = prev.get(rcept)
-            if old and old.get("parser") != PARSER and not old.get("date"):
-                old = None                      # 파서가 바뀌었으면 날짜 못 읽은 공시는 다시 읽는다
+            if old and old.get("parser") != PARSER and (not old.get("date") or re.match(r"일\s*자", old.get("quote") or "")):
+                old = None                      # 파서가 바뀌었으면 날짜 못 읽은 공시·맨 '일자' 라벨로 읽은 공시(12-18 정정일자 오인)는 다시 읽는다
             if old and (old.get("date") or old.get("triesLeft", 1) <= 0):
                 out_f.append({**old, **{k2: base[k2] for k2 in ("company", "kind", "report", "filed", "url")}})
                 cached += 1
@@ -447,7 +453,8 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
             got = parse_event_date(text, k, filed)
             if got:
                 d, hhmm, quote = got
-                out_f.append({**base, "date": d, "time": hhmm, "quote": quote, "purpose": purpose_of(text) if k == "IR" else "", "parser": PARSER})
+                out_f.append({**base, "date": d, "time": hhmm, "quote": quote, "purpose": purpose_of(text) if k == "IR" else "", "parser": PARSER,
+                              **({"temporary": True} if k == "주총" and TEMP_MEETING.search(text) else {})})
             else:
                 unparsed += 1
                 out_f.append({**base, "date": None, "note": "원문에서 일정 날짜를 못 읽음 — 원문 확인", "triesLeft": 0, "parser": PARSER})
@@ -474,7 +481,7 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
         if f.get("date") and f["date"] >= keep_from and (f["company"], f["kind"], f["date"]) not in seen:
             seen.add((f["company"], f["kind"], f["date"]))
             title = {"IR": "기업설명회(IR)", "실적 발표 예정": "실적 발표 예정(공시 예고)", "주총": "주주총회"}[f["kind"]]
-            if f["kind"] == "주총" and "임시" in f.get("report", ""):
+            if f["kind"] == "주총" and ("임시" in f.get("report", "") or f.get("temporary")):
                 title = "임시주주총회"
             events.append({"id": f"dart:{f['rcept']}", "date": f["date"], "time": f.get("time", ""), "kind": f["kind"],
                            "company": f["company"], "title": title, "n": None, "nLabel": "", "round": False,
