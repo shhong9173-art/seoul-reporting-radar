@@ -78,6 +78,27 @@ US_MODELS = [
     (r"(?<![A-Z])ID\.?\s*4(?![0-9])", "VOLKSWAGEN", "ID.4", None, None),
     (r"Q4\s*(?:\d{2}\s*)?(?:Sportback\s*)?e-?tron", "AUDI", "Q4 E-TRON", None, None),
 ]
+# 12-19: 미국 차명이 연식에 따라 달랐던 차종 — (제조사, 지금 미국 차명) → (이 연식까지, 그때 미국 차명).
+# 기아 K5 1.6T 무상수리(4916, 생산 2019-07~)를 'K5 2019'로 조회해 NHTSA가 모른다(HTTP 400)고만 적었다 — 미국은 2020년형까지 옵티마, K4는 2024년형까지 포르테
+US_OLD_NAMES = {("KIA", "K5"): (2020, "OPTIMA"), ("KIA", "K4"): (2024, "FORTE")}
+
+
+def us_name(make, model, year):
+    """그 연식의 미국 차명(연식에 따라 달랐던 차종만 바뀜)."""
+    old = US_OLD_NAMES.get((make, model))
+    return old[1] if old and int(year) <= old[0] else model
+
+
+def renamed(us):
+    """저장된 '모르는 차명·연식'에 지금이면 다른 미국 차명으로 조회할 것이 있는가 — 한 번 다시 본다."""
+    make = us.get("make")
+    for u_ in us.get("unknown") or []:
+        m = re.match(r"(.+) (\d{4})$", str(u_))
+        if m and us_name(make, m.group(1), m.group(2)) != m.group(1):
+            return True
+    return False
+
+
 HYBRID = re.compile(r"하이브리드|HEV(?!\w)|\bHybrid\b", re.I)
 ELECTRIC = re.compile(r"일렉트릭|전기차|(?<![A-Z])EV(?![0-9A-Z])|Electric", re.I)
 
@@ -308,7 +329,9 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
                  # 12-01: 게시판 브랜드 오기를 고친 공지(kr_free_repair.fix_brand — 4902 '[기아] ODYSSEY'→혼다)는 고친 브랜드 차종으로 한 번 다시 본다
                  or (x.get("brandConflict") and x["us"].get("company") != x.get("company"))
                  # 12-12: 고를 차종·연식 규칙이 바뀐 공지(먼저 적힌 차종·차종별 생산일자)는 한 번 다시 본다
-                 or (x["us"].get("status") in ("ok", "partial") and x["us"].get("models") and repicked(x)))]
+                 or (x["us"].get("status") in ("ok", "partial") and x["us"].get("models") and repicked(x))
+                 # 12-19: 지난 연식의 다른 미국 차명(K5→OPTIMA)으로 조회할 '모르는 연식'이 남은 공지는 한 번 다시 본다
+                 or (x["us"].get("status") in ("ok", "partial") and renamed(x["us"])))]
     todo.sort(key=lambda x: (x.get("date") or "", int(x.get("no") or 0)), reverse=True)
     calls = checked = linked = failed = waiting = 0
     for x in todo:
@@ -321,7 +344,8 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
             x["us"] = {"at": stamp, "status": "no-years", "models": found[1], "company": x.get("company")}
             continue
         make, names = found
-        pairs = [(m, y) for m in names for y in years]
+        pairs = list(dict.fromkeys((us_name(make, m, y), y) for m in names for y in years))
+        asked = sorted({f"{m} {y}→{us_name(make, m, y)}" for m in names for y in years if us_name(make, m, y) != m})
         if calls + len(pairs) > budget:
             waiting += 1
             continue
@@ -342,7 +366,7 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
         x["us"] = {"at": stamp, "status": status, "company": x.get("company"), "make": make, "models": names, "years": years,
                    "parts": [label for label, _, _ in parts], "pv": PARTS_VERSION, "campaigns": len({r.get("NHTSACampaignNumber") for r in rows if r.get("NHTSACampaignNumber")}),
                    "matches": match_rows(rows, parts, x.get("date")) if parts else [],
-                   **({"unknown": unknown} if unknown else {}),
+                   **({"unknown": unknown} if unknown else {}), **({"asked": asked} if asked else {}),
                    **({"error": "; ".join(errors)[:160], "tries": prev_tries + 1} if errors else {})}
         checked += 1
         failed += status == "failed"
