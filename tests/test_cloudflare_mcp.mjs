@@ -26,7 +26,7 @@ import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
 import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
-import { cleanOutput, cleanSummary, llmText, LLM_MODELS, MT_MODEL, prescaleMoney, trCacheKey } from '../cloudflare/translate.mjs';
+import { BATCH_MAX, cleanOutput, cleanSummary, llmText, LLM_MODELS, MT_MODEL, numbersKept, parseBatch, prescaleMoney, trCacheKey } from '../cloudflare/translate.mjs';
 import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
@@ -6487,6 +6487,48 @@ test('외신 번역 12-18: OpenAI 꼴 응답(choices)도 읽고, 모두 실패�
   assert.equal(r.results[0].status, 'failed');
   assert.ok(/4006: you have used up your daily free allocation/.test(r.results[0].reason), r.results[0].reason);
   assert.ok(r.results[0].reason.length <= 300);
+});
+
+test('외신 제목 묶음 번역 12-18: 지시문 한 번에 여러 제목, 번호·숫자가 어긋난 줄은 하나씩 다시, 저장한 제목은 묶음에 안 넣는다', async () => {
+  assert.deepEqual(parseBatch('1. 가\n2) 나\n설명 줄\n3: 다', 3), ['가', '나', '다']);
+  assert.equal(parseBatch('1. 가\n1. 나', 2), null);                     // 번호 겹침 — 묶음 전체를 믿지 않는다
+  assert.equal(parseBatch('1. 가\n9. 나', 2), null);                     // 범위 밖
+  assert.ok(numbersKept('Hyundai to invest 4억5000만달러 in 2026', '현대차, 2026년 4억5000만달러 투자'));
+  assert.ok(numbersKept('POSCO adds 1,200 jobs', '포스코, 일자리 1200개'));
+  assert.ok(!numbersKept('Kia recalls 350 units', '기아, 300대 리콜'));
+  const calls = [];
+  const env = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding(), AI: { run: async (model, input) => {
+    const user = input.messages?.[1]?.content ?? input.text;
+    calls.push({ model, batch: input.messages?.[0]?.content.includes('번호와 함께'), user });
+    if (input.messages?.[0]?.content.includes('번호와 함께')) {
+      // 묶음: 셋째 줄은 숫자가 틀림(원문 350 → 300) — 그 줄만 하나씩 다시
+      return { response: user.split('\n').map((l, i) => `${i + 1}. ${['현대차, 美 공장 증설', '기아, 新 전기차 공개', '기아, 300대 리콜'][i] ?? '포스코, 새 제철소'}`).join('\n') };
+    }
+    return { response: user.includes('350') ? '기아, 350대 리콜' : '현대모비스, 수주' };
+  } } };
+  const post = (texts) => worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ texts, batch: true }) }), env, {});
+  const r = await (await post(['Hyundai expands US plant', 'Kia unveils new EV', 'Kia recalls 350 units'])).json();
+  assert.deepEqual(r.results.map((x) => x.ko), ['현대차, 美 공장 증설', '기아, 新 전기차 공개', '기아, 350대 리콜']);
+  assert.deepEqual(r.results.map((x) => Boolean(x.batch)), [true, true, false]);
+  assert.equal(calls.filter((c) => c.batch).length, 1);                                      // 지시문 한 번에 셋
+  assert.equal(calls.filter((c) => !c.batch).length, 1);                                     // 숫자 틀린 줄만 하나씩
+  // 저장한 제목은 묶음에 안 넣는다 — 새 제목 하나만 남으면 묶지 않고 하나씩
+  calls.length = 0;
+  const r2 = await (await post(['Hyundai expands US plant', 'Hyundai Mobis wins order'])).json();
+  assert.deepEqual(r2.results.map((x) => [x.ko, Boolean(x.cached)]), [['현대차, 美 공장 증설', true], ['현대모비스, 수주', false]]);
+  assert.equal(calls.filter((c) => c.batch).length, 0);
+  // 한 번에 BATCH_MAX개까지 — 넘으면 묶음을 나눈다
+  calls.length = 0;
+  const many = Array.from({ length: BATCH_MAX + 2 }, (_, i) => `POSCO headline number ${String.fromCharCode(65 + i)}`);
+  await post(many);
+  assert.equal(calls.filter((c) => c.batch).length, 2);
+  assert.ok(calls.filter((c) => c.batch).every((c) => c.user.split('\n').length <= BATCH_MAX));
+  // 한도 소진이면 묶음 실패 뒤 나머지를 부르지 않는다
+  const down = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding(), AI: { run: async () => { calls.push('down'); throw new Error('AiError: 4006: you have used up your daily free allocation of 10,000 neurons'); } } };
+  calls.length = 0;
+  const r3 = await (await worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ texts: ['A one', 'B two', 'C three'], batch: true }) }), down, {})).json();
+  assert.ok(r3.results.every((x) => x.status === 'failed' && /4006/.test(x.reason)));
+  assert.ok(calls.length <= LLM_MODELS.length);                                               // 묶음 한 번만(모델마다) — 제목마다 안 부른다
 });
 
 test('외신 번역 12-18: 이 계정에서 쓸 수 없는 모델(5018)은 다시 부르지 않는다', async () => {

@@ -14,7 +14,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from scripts.rss_concurrent import collect_feeds
-from scripts.global_news_pipeline import shortlist_with_beats, summarize_selected, translate_selected
+from scripts.global_news_pipeline import same_text_identity, shortlist_with_beats, summarize_selected, translate_selected
 from scripts.auto_news_feed_health import build as build_feed_health, persist as persist_feed_health
 from scripts import robots_rfc
 from scripts.news_rss_provider import bing_as_google_rss, news_search_url
@@ -402,6 +402,31 @@ def translation_summary(rows):
     return out
 
 
+def _worker_post_many(body, timeout):
+    """워커 번역 경로 호출 → 결과 목록(입력 순서) 또는 None(실패 이유는 WORKER_FAILS에)."""
+    import os
+    token = os.environ.get("MCP_ACCESS_TOKEN", "").strip()
+    if not token:
+        return None
+    with _WORKER_FAILS_LOCK:
+        if _WORKER_STATE["quotaOut"]:
+            _WORKER_STATE["skipped"] += 1
+            return None
+    req = urllib.request.Request(WORKER_TRANSLATE, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
+                                          "User-Agent": "seoul-reporting-radar global_collector"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            res = json.loads(r.read()).get("results")
+    except urllib.error.HTTPError as e:
+        _worker_fail(f"HTTP {e.code}")
+        return None
+    except Exception as e:  # noqa: BLE001
+        _worker_fail(type(e).__name__)
+        return None
+    return res if isinstance(res, list) and len(res) == len(body.get("texts") or []) else None
+
+
 def worker_translate(text: str) -> str:
     """워커(Cloudflare Workers AI)에 번역을 맡긴다 — MCP_ACCESS_TOKEN이 있을 때만. 실패하면 빈 문자열(다음 번역기로)."""
     res = _worker_post({"texts": [text]}, 40)
@@ -432,10 +457,41 @@ def remember_fallbacks(previous):
     return out
 
 
+# 12-18: 제목 묶음 번역 — 이번 실행에서 새로 옮길 제목을 워커에 16개씩 한 요청으로(워커가 8개씩 지시문 한 번에 옮긴다, translate.mjs
+# BATCH_MAX). 제목 하나마다 긴 지시문을 보내던 것이 Workers AI 무료 한도를 빨리 썼다. 받은 번역은 아래 translate()가 먼저 쓴다
+PRE_TITLES: dict[str, str] = {}
+PRE_TITLE_REQUEST = 16
+
+
+def pretranslate_titles(rows, previous):
+    """지난 번역을 다시 쓸 줄(same_text_identity)을 빼고 남은 제목을 묶어 워커에 — {정리한 제목: 번역}. 실패는 WORKER_FAILS에(그 제목은 하나씩)."""
+    cache = {x.get("url"): x for x in previous if isinstance(x, dict)} if isinstance(previous, list) else {}
+    titles = list(dict.fromkeys(clean(r.get("title") or "")[:1000] for r in rows
+                                if isinstance(r, dict) and r.get("title") and not same_text_identity(r, cache.get(r.get("url")))))
+    titles = [t for t in titles if t and not (looks_korean(t) and not re.search(r"[A-Za-z]{3,}", t))]
+    out = {}
+    for i in range(0, len(titles), PRE_TITLE_REQUEST):
+        part = titles[i:i + PRE_TITLE_REQUEST]
+        res = _worker_post_many({"texts": part, "batch": True}, 90)
+        if res is None:
+            break
+        for t, r in zip(part, res):
+            ko = str((r or {}).get("ko") or "").strip()
+            if str((r or {}).get("status") or "").startswith("translated_ai") and looks_korean(ko):
+                out[t] = ko
+            elif r and r.get("status") == "failed":
+                _worker_fail(r.get("reason") or "failed")
+        if _WORKER_STATE["quotaOut"]:
+            break
+    return out
+
+
 def translate(text: str) -> tuple[str, str]:
     text = clean(text)[:1000]
     if not text:
         return "", "empty"
+    if text in PRE_TITLES:
+        return PRE_TITLES[text], "translated_ai"
     if looks_korean(text) and not re.search(r"\b(the|and|of|to|for|with|after|before|reportedly|starts|launches|says)\b", text, re.I):
         return text, "already_ko"
     # 11-01: 구글 비공식 번역 주소가 Actions에서 막혀 거의 전부 보조 번역기로 넘어갔다 — 워커(Workers AI)를 먼저 쓴다.
@@ -1093,6 +1149,8 @@ def main() -> None:
     candidates=shortlist_with_beats(raw_globals,limit=60,beat_limit=20)
     FALLBACK_PREV.clear()
     FALLBACK_PREV.update(remember_fallbacks(previous_global))
+    PRE_TITLES.clear()
+    PRE_TITLES.update(pretranslate_titles(candidates, previous_global))
     unique=translate_selected(candidates,translate,
         previous=previous_global,workers=2)
     unique=summarize_selected(unique,worker_summarize,previous=previous_global,workers=2)
@@ -1148,6 +1206,8 @@ def main() -> None:
     if WORKER_FAILS:
         print(f"global worker translation failures: {sum(WORKER_FAILS.values())} — "
               + " / ".join(f"{k} ×{v}" for k, v in WORKER_FAILS.most_common(3)))
+    if PRE_TITLES:
+        print(f"global batch titles: 제목 {len(PRE_TITLES)}개를 묶음 번역으로(지시문 한 번에 8개까지)")
     if _WORKER_STATE["quotaOut"]:
         print(f"global worker quota: Workers AI 무료 일일 한도 소진(4006) — 이번 실행에서 워커 번역·요약 {_WORKER_STATE['skipped']}번 더 부르지 않음"
               f" · 지난 보조 번역 다시 씀 {sum(1 for x in unique if x.get('translationStatus') == 'translated_fallback' and clean(x.get('title') or '')[:1000] in FALLBACK_PREV)}")

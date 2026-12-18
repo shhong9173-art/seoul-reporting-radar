@@ -899,6 +899,11 @@ class SiteQueriesGrouped(unittest.TestCase):
         self.assertEqual(bing_query('"POSCO" OR "Hyundai Steel"'), '"POSCO" OR "Hyundai Steel"')
 
 
+def gc_pipeline_version():
+    from scripts.global_news_pipeline import AI_TRANSLATION_VERSION
+    return AI_TRANSLATION_VERSION
+
+
 class WorkerTranslateFailures(unittest.TestCase):
     """12-18: 워커 번역이 실패한 이유(HTTP 상태·예외 이름·워커가 돌려준 이유)를 건수로 센다 — 키·기사 글은 남기지 않는다."""
     def setUp(self):
@@ -954,6 +959,42 @@ class WorkerTranslateFailures(unittest.TestCase):
             "요약 gemma-3-12b-it: 응답 꼴 usage": 1})
         self.assertFalse(any("test-token" in k or "Hyundai plant" in k for k in gc.WORKER_FAILS))
         self.assertFalse(gc._WORKER_STATE["quotaOut"])
+
+    def test_pretranslate_titles_in_batches_and_skip_reused(self):
+        # 12-18: 새로 옮길 제목만 묶어 워커에(16개씩 한 요청, batch:true) — 지난 번역을 다시 쓸 줄은 보내지 않는다
+        import io
+        import json as _json
+        bodies = []
+
+        class Resp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake(req, timeout=None):
+            body = _json.loads(req.data.decode())
+            bodies.append(body)
+            res = [{"ko": f"번역 {t[-2:]}", "status": "translated_ai", "batch": True} if "fail" not in t else
+                   {"ko": "", "status": "failed", "reason": "gemma-3-12b-it: 묶음 번호 꼴 어긋남"} for t in body["texts"]]
+            return Resp(_json.dumps({"results": res}).encode())
+        gc.urllib.request.urlopen = fake
+        rows = [{"title": f"Hyundai headline {i:02d}", "url": f"https://e/{i}", "summary": ""} for i in range(20)]
+        rows.append({"title": "Kia fail case", "url": "https://e/fail", "summary": ""})
+        reused = {"title": "Old one", "url": "https://e/old", "summary": "", "koTitle": "옛 번역", "koSummary": "",
+                  "translationStatus": "translated_ai", "translationVersion": gc_pipeline_version()}
+        rows.append(dict(reused, koTitle=None, translationStatus=None))
+        out = gc.pretranslate_titles(rows, [reused])
+        self.assertEqual([len(b["texts"]) for b in bodies], [16, 5])                    # 21개 → 16 + 5, 'Old one'은 안 보냄
+        self.assertTrue(all(b["batch"] is True for b in bodies))
+        self.assertNotIn("Old one", [t for b in bodies for t in b["texts"]])
+        self.assertEqual(out["Hyundai headline 07"], "번역 07")
+        self.assertNotIn("Kia fail case", out)                                            # 못 받은 제목은 하나씩(translate)
+        gc.PRE_TITLES.update(out)
+        self.assertEqual(gc.translate("Hyundai headline 07"), ("번역 07", "translated_ai"))
+        self.assertIn("gemma-3-12b-it: 묶음 번호 꼴 어긋남", gc.WORKER_FAILS)
+        gc.PRE_TITLES.clear()
 
     def test_translation_summary_counts_only(self):
         gc._worker_fail("llama-4-scout-17b-16e-instruct: 4006: you have used up your daily free allocation")
