@@ -100,6 +100,22 @@ def letters(s):
     return re.sub(r"[^가-힣A-Za-z]", "", str(s or ""))
 
 
+TAGGED = re.compile(r"^((?:〔출입처 외 [^〕]*〕 )?)〔([^〕]+)〕 (.*)$", re.S)
+
+
+def retag(line):
+    """12-19: 소제목 규칙(12-12) 전에 저장된 줄도 다시 매긴다 — HL만도 3분기보고서 줄이 '〔청산〕'(실제는 지분 매각)으로 남아 있었다.
+    소제목 안에서만 나온 낱말이면 소제목을 지운 글에서 다시 찾은 낱말로, 없으면 그대로."""
+    m = TAGGED.match(str(line))
+    if not m or m.group(2) not in WORDS:
+        return line
+    rest = HEADING.sub(" ", m.group(3))
+    if m.group(2) in rest:
+        return line
+    word = next((k for k in WORDS if k in rest), m.group(2))
+    return f"{m.group(1)}〔{word}〕 {m.group(3)}"
+
+
 def run(doc, token, *, post, now=None):
     """(바뀐 문서, 건수). doc은 기자 전용 저장소의 kr-report-notes 문서(그대로 고쳐서 돌려준다)."""
     now = now or dt.datetime.now(KST)
@@ -110,6 +126,9 @@ def run(doc, token, *, post, now=None):
     dy, base_report = kx.BASE.get(report, (0, report))
     since_month = (int(year or now.year) + dy, int(rn.MONTH.get(base_report, "01")))
     events = [e for e in doc.get("events") or [] if isinstance(e, dict)]
+    for e in events:
+        if e.get("kind") == KIND and isinstance(e.get("lines"), list):
+            e["lines"] = [retag(l) for l in e["lines"]]
     counts = {"eligible": 0, "already": 0, "scanned": 0, "missing": 0, "failed": 0, "events": 0, "lines": 0}
     headers = ps._headers(token)
     fresh = []
