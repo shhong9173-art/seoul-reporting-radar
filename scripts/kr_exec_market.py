@@ -167,6 +167,25 @@ def drop_unchanged_ceo(events):
     return [e for e in events if id(e) not in drop]
 
 
+
+# 12-19 운영: SFA넥셀 대표이사 변경(김동진 → 김성현, 변경일 12-15)이 같은 날 접수번호 두 개(20261215900995·20261215901382 —
+# 같은 내용을 다시 낸 공시)로 A 두 줄이 떴다. 접수번호만 다르고 회사·변경 전후·변경일·사람·경력이 같은 줄(공시일 표기 빼고 글이 같은 줄)은
+# 먼저 잡힌 한 줄만 남긴다. 정정 공시로 내용이 바뀌었으면 글이 달라 그대로 뜬다.
+FILED = re.compile(r"(공시|신고)\(\d{4}-\d{2}-\d{2}(?: 접수)?")
+DUP_KINDS = ("대표이사 변경", "독립이사 선임", "독립이사 해임·중도퇴임")
+
+
+def drop_duplicate_filings(events):
+    seen, out = set(), []
+    for e in events:
+        if e.get("kind") in DUP_KINDS:
+            k = (e.get("kind"), e.get("company"), FILED.sub(r"\1(", str(e.get("text") or "")), (e.get("person") or {}).get("name"))
+            if k in seen:
+                continue
+            seen.add(k)
+        out.append(e)
+    return out
+
 # ---------- career rules ----------
 
 def segments(text):
@@ -859,7 +878,7 @@ def run(key, *, now=None, previous=None, get=None, sleep=time.sleep, registry=No
     if fixed:
         checks.append({"source": "이사 후보 결격 칸 다시 판정", "status": "ok", "returned": fixed})
     keep = (now - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
-    events = [e for e in drop_unchanged_ceo(list(old.values())) + new if str(e.get("detectedAt", "")) >= keep]
+    events = [e for e in drop_duplicate_filings(drop_unchanged_ceo(list(old.values())) + new) if str(e.get("detectedAt", "")) >= keep]
     events.sort(key=lambda e: (e.get("detectedAt", ""), {"A": 0, "B": 1, "C": 2}.get(e.get("tier"), 3)), reverse=True)
     ok = sum(1 for c in checks if c["status"] == "ok")
     status = "complete" if ok == len(checks) else "failed" if not any(c["status"] in ("ok", "partial") for c in checks) else "partial"

@@ -164,6 +164,23 @@ class Parsers(unittest.TestCase):
         names = [e["person"]["name"] for e in out["events"] if e["kind"] == "대표이사 변경"]
         self.assertEqual(sorted(names), ["성낙섭", "최현수"])     # 공동→단독처럼 새 사람이 없으면 그대로
 
+    def test_same_change_filed_twice_kept_once_12_19(self):
+        # 12-19 운영: SFA넥셀 대표이사 변경이 같은 날 접수번호 두 개로 A 두 줄 — 내용이 같으면 한 줄만
+        def ev(rc, filed="2026-12-15", after="김성현"):
+            return {"id": f"execm:{rc}|{after}", "kind": "대표이사 변경", "tier": "A", "source": "대표이사 변경", "company": "SFA넥셀",
+                    "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rc}",
+                    "text": f"SFA넥셀 대표이사 변경 공시({filed}) — 변경 전 「김동진」 → 변경 후 「{after}」 · 변경일 2026-12-15 · {after} 경력 「LG화학 전무」",
+                    "person": {"name": after}, "flags": [], "detectedAt": "2026-12-15T18:20:00+09:00"}
+        prev = {"schema": km.SCHEMA, "events": [ev("20261215901382"), ev("20261215900995"), ev("20261216000001", filed="2026-12-16"),
+                                                 ev("20261216000002", after="박정정")]}
+        out = run(Fake([], {}), skip_roster=True, previous=prev)
+        got = [e["id"] for e in out["events"] if e["kind"] == "대표이사 변경"]
+        self.assertEqual(got, ["execm:20261215901382|김성현", "execm:20261216000002|박정정"])   # 정정으로 내용이 바뀐 줄은 남는다
+        # 독립이사 신고도 같은 규칙, 다른 사람은 그대로
+        d = lambda rc, n: {"kind": "독립이사 해임·중도퇴임", "company": "넥센타이어", "person": {"name": n},  # noqa: E731
+                           "text": f"넥센타이어 독립이사 해임·중도퇴임 신고(2026-12-1{rc} 접수, 변경일 2026-12-16) — {n}"}
+        self.assertEqual(len(km.drop_duplicate_filings([d(6, "김재홍"), d(7, "김재홍"), d(6, "이다른")])), 2)
+
     def test_stored_owner_flag_refreshed_12_01(self):
         stored = {"id": "execm:20261130800361|무뇨스바르셀로호세안토니오", "kind": "대표이사 변경", "tier": "B", "source": "대표이사 변경",
                   "person": {"name": "무뇨스 바르셀로 호세 안토니오", "rel": "최대주주의 특수관계인"},
