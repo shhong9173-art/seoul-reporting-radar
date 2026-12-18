@@ -1,6 +1,7 @@
 """Partner filings: ASX (two JSON shapes) and EDGAR hits, own filings dropped, failures recorded, snippets budgeted."""
 import datetime as dt
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -582,3 +583,7 @@ class Hkex(unittest.TestCase):
         cfg = json.loads(w.PARTNERS.read_text(encoding="utf-8"))
         for p in cfg["hkex"]:
             self.assertTrue(p["relation"] and p["evidence"].startswith("https://") and isinstance(p["stockId"], int))
+        # 12-18: ASX도 관계 근거(URL)와 출입처가 있어야 한다 — 앤슨 리소스(ASN)는 포스코홀딩스 유타 리튬 실증 계약(2026-06-11 ASX 공시)
+        for p in cfg["asx"]:
+            self.assertTrue(p["relation"] and p["evidence"].startswith("https://") and p["beat"] and re.fullmatch(r"[A-Z0-9]{2,5}", p["code"]), p["code"])
+        self.assertIn("ASN", [p["code"] for p in cfg["asx"]])
