@@ -197,7 +197,10 @@ const LDR_KIND = { added: '새 이름', removed: '빠진 이름', changed: '직�
 // 12-11: 회사 화면 ↔ 상업 등기 짝(수집기 annotate_pairs) — 짝 쪽 지금 상태. 한쪽만 바뀐 변화(missing·still)는 머리줄에 '한쪽만 바뀜'
 // 12-12 page_changes: 열리지 않은 등기·페이지의 까닭이 파이썬 예외 이름 그대로 나왔다('슬로바키아 법인 등기(RPO) ReadTimeout') — 기자가 읽는 말로
 const FETCH_ERR_KO = [[/\b(?:ReadTimeout|ConnectTimeout|TimeoutError|Timeout)\b/g, '응답 시간 초과'], [/\bConnectionError\b/g, '연결 실패'], [/\bSSLError\b/g, '보안 연결 오류']];
-export const fetchErrKo = (s) => FETCH_ERR_KO.reduce((t, [re, ko]) => t.replace(re, ko), String(s ?? ''));
+// 12-19 운영: 문제 임원 점검 '미확인' 줄이 'ConnectTimeout: HTTPSConnectionPool(host='www.pipc.go.kr', port=443): Max re'처럼 파이썬 연결 풀 글을
+// 잘린 채 그대로 보였다 — 연결 풀 글은 주소(host)만 남긴다
+const POOL_ERR = /:?\s*HTTPS?ConnectionPool\(host='?([^',)\s]+)'?[\s\S]*$/;
+export const fetchErrKo = (s) => FETCH_ERR_KO.reduce((t, [re, ko]) => t.replace(re, ko), String(s ?? '').replace(POOL_ERR, (_, host) => ` — ${host}`)).trim();
 const PAIR_SHORT = { has: '짝에도 있음', missing: '짝엔 없음', still: '짝엔 남아 있음', gone: '짝에서도 빠짐', unknown: '짝 미확인' };
 function pairLine(e) {
   const p = e.pair ?? {};
@@ -3627,7 +3630,7 @@ async function execCheckSection(ctx, q, limit) {
   const n = [0, 1, 2, 3, 4].map((k) => flagged.filter((p) => rank(p) === k).length);
   const extra = [[2, 'C(본문 언급·공식 제재)'], [3, '기사 미확인'], [4, '참고']].filter(([k]) => n[k]).map(([k, t]) => ` · ${t} ${n[k]}명`).join('');
   const out = [`\n[문제 임원 점검 · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)}] 점검 ${c.people ?? '?'}명(사외·독립이사 ${c.outside ?? '?'}) · 표시 ${n[0] + n[1]}명${q ? '' : `(A ${n[0]})`}${extra}`,
-    ...(bad.length ? [`미확인: ${bad.map((k) => `${k.source}(${k.error ?? k.status})`).join(', ')}`] : []),
+    ...(bad.length ? [`미확인: ${bad.map((k) => `${k.source}(${k.error ? fetchErrKo(k.error) : ({ partial: '일부만 읽음', failed: '실패' }[k.status] ?? k.status)})`).join(', ')}`] : []),
     // 11-21: 같은 판에선 다시 안 여는 원천 글(그림 첨부·꼴 다른 표) — 실패 줄이 아니라 범위 밖 표시(그 글의 회사는 대조 안 됨)
     ...(doc.checks ?? []).filter((k) => k.note && ['ok', 'no_data'].includes(k.status)).map((k) => `읽지 않는 글: ${k.source} — ${k.note}`),
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
