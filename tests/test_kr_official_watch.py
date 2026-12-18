@@ -441,6 +441,34 @@ class CommonNames(unittest.TestCase):
         self.assertEqual(next(c for c in doc["checks"] if c["source"] == "관보 입법예고")["status"], "ok")
 
 
+class MiddayRetryKeepsGazette(unittest.TestCase):
+    """12-18: 낮 재시도는 오늘 아침 정상으로 읽은 관보를 다시 묻지 않는다(재시도의 연결 실패가 아침 정상을 '실패'로 바꾸지 않게)."""
+    def test_retry_reuses_morning_gazette_but_refetches_when_morning_failed(self):
+        morning = run()
+        g0 = next(c for c in morning["checks"] if c["source"] == "관보 입법예고")
+        self.assertEqual(g0["status"], "ok")
+        calls = []
+        noon = NOW.replace(hour=13, minute=10)
+        doc = w.run(CFG, "k", now=noon, previous=morning, get=fake(gazette_code=503, calls=calls), sleep=lambda s: None, retry=True)
+        self.assertFalse([u for u, _ in calls if u == w.GAZETTE_API])                      # 관보는 안 묻는다
+        g = next(c for c in doc["checks"] if c["source"] == "관보 입법예고")
+        self.assertEqual((g["status"], g["kept"]), ("ok", g0["kept"]))
+        self.assertIn("아침 정상으로 읽어 다시 묻지 않음", g["note"])
+        self.assertEqual([x["id"] for x in doc["gazette"]], [x["id"] for x in morning["gazette"]])
+        self.assertFalse(any(x["isNew"] for x in doc["gazette"]))
+        # 아침 관보가 실패였으면 낮에 다시 묻는다
+        bad = run(gazette_code=503)
+        self.assertEqual(next(c for c in bad["checks"] if c["source"] == "관보 입법예고")["status"], "failed")
+        calls.clear()
+        again = w.run(CFG, "k", now=noon, previous=bad, get=fake(calls=calls), sleep=lambda s: None, retry=True)
+        self.assertTrue([u for u, _ in calls if u == w.GAZETTE_API])
+        self.assertEqual(next(c for c in again["checks"] if c["source"] == "관보 입법예고")["status"], "ok")
+        # 어제 결과면(날짜가 다르면) 재시도라도 다시 묻는다
+        calls.clear()
+        w.run(CFG, "k", now=noon + dt.timedelta(days=1), previous=morning, get=fake(calls=calls), sleep=lambda s: None, retry=True)
+        self.assertTrue([u for u, _ in calls if u == w.GAZETTE_API])
+
+
 class PetrochemFactoryRules(unittest.TestCase):
     def test_petrochem_and_refining_names_from_the_real_registry(self):
         # 11-03 탐침 123(공장등록 실제 응답): 석유화학·정유 6곳(11-01 출입처)을 공장 감시에 넣기 전 이름 규칙 확인
