@@ -17,6 +17,7 @@ from scripts.dart_affiliate_scoop_gate import review_hold
 from scripts.dart_specific_media import exact_contract_evidence, precise_press_queries, likely_same_contract_indexed
 from scripts.public_reporting_questions import public_questions, public_lead_questions, validate_public_policy
 from scripts.press_coverage_gate import load_index as load_press_index, prior_coverage_candidates
+from scripts.news_rss_provider import bing_as_google_rss, naver_rss, news_search_url
 
 KST=timezone(timedelta(hours=9))
 DATA=Path("data.json"); DART=Path("dart.json"); NUM=Path("dart_numeric.json")
@@ -392,16 +393,26 @@ RSS_QUERY_DIAGNOSTICS={"ok":0,"empty":0,"failed":0,"primaryFailed":0,"coverageFa
                        "invalidDateRows":0,"futureDateRows":0,
                        "dateRejectedQueries":0}
 
+def news_rss_bytes(query):
+    """12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 네이버 뉴스 API(관련도 순 — 지난 기사까지)를 먼저,
+    키가 없거나 실패하면 빙 뉴스 RSS(관련도 순). 둘 다 구글 꼴 RSS로 돌려준다(아래 해석 코드 그대로)."""
+    try:
+        return naver_rss(query,sort="sim")
+    except Exception:
+        return bing_as_google_rss(get(news_search_url(query,recent=False)))
+
 def google_rss(category,query,max_items=8,lookback_days=PRIMARY_LOOKBACK_DAYS):
     now=datetime.now(KST)
     # Primary-source queries stay tight; coverage queries intentionally look much further back.
-    after=(now-timedelta(days=lookback_days)).strftime("%Y-%m-%d")
-    q=query+" after:"+after
-    url="https://news.google.com/rss/search?q="+urllib.parse.quote(q)+"&hl=ko&gl=KR&ceid=KR:ko"
+    # 12-18: 공식 누리집 site: 검색(category가 coverage가 아닌 것)은 끈다 — 구글 뉴스만 하던 일이고 빙·네이버 뉴스는 그 누리집을 색인하지 않는다
+    if category!="coverage":
+        RSS_QUERY_DIAGNOSTICS["googleOff"]=RSS_QUERY_DIAGNOSTICS.get("googleOff",0)+1
+        return []
+    q=query
     try:
-        root=ET.fromstring(get(url))
+        root=ET.fromstring(news_rss_bytes(q))
         if root.tag!="rss" or root.find("channel") is None:
-            raise ValueError("google_rss_invalid_channel")
+            raise ValueError("news_rss_invalid_channel")
     except Exception:
         RSS_QUERY_DIAGNOSTICS["failed"]+=1
         if category=="coverage":
@@ -431,7 +442,7 @@ def google_rss(category,query,max_items=8,lookback_days=PRIMARY_LOOKBACK_DAYS):
             continue
         timestamp_valid_rows+=1
         if dt<cutoff:continue
-        # Drop clearly stale source documents that Google can re-surface with a new feed timestamp.
+        # Drop clearly stale source documents that a news index can re-surface with a new feed timestamp.
         stale_marker=re.search(r"(?:^|[\s\[\(])20(?:0\d|1\d|2[0-4])(?:년|년도)",title)
         if stale_marker:continue
         label,domain_official=domain_for(link)

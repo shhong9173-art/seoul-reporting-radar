@@ -71,6 +71,9 @@ jobs:
       - name: Screen scoop candidates and build lead diagnostics
         env:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          # 12-18: 기보도 대조는 네이버 뉴스 API(관련도 순) 먼저, 없으면 빙 — 구글 뉴스 RSS 끔(robots.txt)
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
         run: python scoop_scout.py
       - name: Validate isolated radar outputs
         run: |

@@ -39,6 +39,9 @@ BEATS={
     "petchem_refining":"LG화학 OR 롯데케미칼 OR 금호석유화학 OR 에쓰오일 OR SK이노베이션 OR HD현대오일뱅크",
 }
 RSS_URL="https://news.google.com/rss/search?q={q}&hl=ko&gl=KR&ceid=KR:ko"
+# 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 달별·최근 창 검색을 멈춘다 — 빙·네이버는 기간(after:·before:) 검색이 없어
+# 달별 색인을 대신할 수 없다. 이미 쌓인 13개월 색인은 그대로 두고(지우지 않음), 새 [단독] 제목은 네이버 최근('단독 {회사}' 최신 100건)으로만 더한다
+GOOGLE_OFF=True
 MONTHS=13
 QUERIES_PER_RUN=6   # 한 실행에 한 달치 출입 묶음 전부(11-01 석유화학·정유 묶음 추가로 5→6)
 RECENT_WINDOW_DAYS=4
@@ -421,13 +424,14 @@ def _previous_valid(prior):
             raise ValueError("unsafe_history_row")
 
 
-def merge_history(prior,observed,checks,*,now,recent_checks=None,naver=None):
+def merge_history(prior,observed,checks,*,now,recent_checks=None,naver=None,google_off=False):
     _previous_valid(prior)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("timezone_required")
     if not isinstance(observed,list) or len(observed)>1_000:
         raise ValueError("too_many_observed_rows")
-    if not isinstance(checks,list) or len(checks)>10 or not checks:
+    # 구글을 끈 뒤(12-18)에는 달별 창 검색이 없다 — 빈 진단이 정상
+    if not isinstance(checks,list) or len(checks)>10 or (not checks and not google_off):
         raise ValueError("missing_query_health")
     recent_checks=[] if recent_checks is None else recent_checks
     if (not isinstance(recent_checks,list) or len(recent_checks)>len(BEATS)
@@ -551,6 +555,7 @@ def merge_history(prior,observed,checks,*,now,recent_checks=None,naver=None):
         "humanReviewedYPN":0,
         "confirmedScoops":0,
         **({"naverRecent":naver} if naver else ({"naverRecent":(prior or {}).get("naverRecent")} if (prior or {}).get("naverRecent") else {})),
+        **({"googleNews":"off(12-18 robots.txt) — 달별·최근 창 구글 검색 멈춤, 이미 쌓인 색인은 그대로, 새 제목은 네이버 최근으로만"} if google_off else {}),
         "warning":"Google 뉴스 RSS(+최근 4일 네이버 뉴스 API)에서 관측된 불완전한 365일 기사 제목 색인. 기아호적·포스코이앤씨 건설·스포츠 등 동명이의어 오분류는 제외. 빈 검색은 미보도 증명 아님. 기사 전문·정확한 발행일·원자료·단독성은 별도 검증",
     }
 
@@ -574,6 +579,8 @@ def main():
     windows=(recent_searches(now) if args.batch is None else [])
     windows+=planned_searches(now,batch=args.batch,limit=args.max_queries,
                               previous=previous)
+    if GOOGLE_OFF:
+        windows=[]
     for window in windows:
         try:
             result,stats=parse_observed_headlines(fetch_rss(window["url"]),window,now=now)
@@ -591,7 +598,7 @@ def main():
         rows,naver=naver_recent(now,known)
         observed.extend(rows)
     result=merge_history(previous,observed,checks,now=now,
-                         recent_checks=recent_checks,naver=naver)
+                         recent_checks=recent_checks,naver=naver,google_off=GOOGLE_OFF)
     path.parent.mkdir(parents=True,exist_ok=True)
     tmp=path.with_suffix(path.suffix+".tmp")
     tmp.write_text(json.dumps(result,ensure_ascii=False,separators=(",",":"))

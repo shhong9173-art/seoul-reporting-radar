@@ -11,6 +11,7 @@ import html
 import os
 import re
 import urllib.parse
+import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
 THROTTLE_ERRORS = frozenset({"HTTPError_503", "HTTPError_429"})
@@ -78,7 +79,7 @@ def _plain(text):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", str(text or "")))).strip()
 
 
-def naver_rss(query, *, search=None, display=100):
+def naver_rss(query, *, search=None, display=100, sort="date"):
     """네이버 뉴스 검색(최신순) 결과를 RSS 꼴 바이트로 — 수집기의 RSS 해석·거르기·날짜 검사를 그대로 쓰게.
     제목·요약은 태그·HTML 문자를 풀고, 주소는 원문(originallink)을 먼저, 매체는 도메인으로. 키가 없으면 NaverNotConfigured."""
     if search is None:
@@ -91,7 +92,7 @@ def naver_rss(query, *, search=None, display=100):
         except ImportError:  # scripts/ 안에서 직접 돌 때
             import naver_api
         search = lambda params: naver_api.news_search(cid, sec, params, timeout=15)[1]
-    items = search({"query": naver_query(query), "display": display, "sort": "date"}) or []
+    items = search({"query": naver_query(bing_query(query)), "display": display, "sort": sort}) or []
     out = ['<rss version="2.0"><channel>']
     for it in items:
         link = str(it.get("originallink") or it.get("link") or "").strip()
@@ -102,7 +103,7 @@ def naver_rss(query, *, search=None, display=100):
     return "".join(out).encode("utf-8")
 
 
-def feed_url(provider, query, global_feed=False):
+def feed_url(provider, query, global_feed=False, recent=True):
     q = urllib.parse.quote(query)
     if provider == "google":
         lang, gl = ("en-US", "US") if global_feed else ("ko", "KR")
@@ -112,7 +113,7 @@ def feed_url(provider, query, global_feed=False):
         # 최신순(빙 화면의 '최신순') — 관련도 순은 날짜가 섞여 72시간 창에서 많이 버려진다(scoop_screen 11-03 탐침)
         lang, cc = ("en-US", "US") if global_feed else ("ko-KR", "KR")
         return ("https://www.bing.com/news/search?q=" + q + "&format=rss&setlang=" + lang + "&cc=" + cc
-                + "&qft=sortbydate%3d%221%22")
+                + ("&qft=sortbydate%3d%221%22" if recent else ""))
     raise ValueError("unknown_provider")
 
 
@@ -156,3 +157,36 @@ def throttle_counts(checks):
         k = str(c.get("errorType") or "")
         out[k] = out.get(k, 0) + 1
     return dict(sorted(out.items()))
+
+
+# 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS를 부르던 나머지 감시는 빙 뉴스 RSS(robots.txt 허용 — /news/search)로.
+# 예전 구글 꼴(제목 '기사 제목 - 매체', <source>매체</source>, 원문 주소 링크)을 읽던 해석 코드를 그대로 쓰도록 빙 응답을 그 꼴로 바꾼다.
+GOOGLE_ONLY_OPS = re.compile(r"(?<!\S)(?:when:\d+[hdmy]|after:\S+|before:\S+)(?!\S)", re.I)
+
+
+def bing_query(query):
+    """구글 뉴스 검색어 → 빙 뉴스 검색어: 구글 전용 기간 연산자(when:7d·after:·before:)는 뺀다(빙은 낱말로 읽어 0건이 된다).
+    OR·site:·따옴표는 빙도 읽는다. 기간은 받은 기사의 날짜로 각 감시가 거른다."""
+    return re.sub(r"\s+", " ", GOOGLE_ONLY_OPS.sub(" ", str(query or ""))).strip()
+
+
+def news_search_url(query, *, global_feed=False, recent=True):
+    """예전 구글 뉴스 검색 주소 자리에 쓰는 빙 뉴스 RSS 주소(국내 ko-KR · 외신 en-US). recent=False면 관련도 순(지난 기사 대조용)."""
+    return feed_url("bing", bing_query(query), global_feed, recent)
+
+
+def bing_as_google_rss(raw):
+    """빙 뉴스 RSS 응답 → 구글 뉴스 RSS 꼴 바이트. RSS가 아니면 ValueError(각 감시의 '형식 오류'로 남는다)."""
+    root = ET.fromstring(raw)
+    if root.tag != "rss" or root.find("channel") is None:
+        raise ValueError("rss_channel_missing")
+    out = ['<rss version="2.0"><channel>']
+    for it in root.findall("./channel/item"):
+        title = (it.findtext("title") or "").strip()
+        src = item_source(it, "bing")
+        link = item_link("bing", it.findtext("link"))
+        out.append("<item><title>" + escape(f"{title} - {src}" if src else title) + "</title><link>" + escape(link) + "</link><pubDate>"
+                   + escape((it.findtext("pubDate") or "").strip()) + "</pubDate><description>" + escape(it.findtext("description") or "")
+                   + "</description>" + (f"<source>{escape(src)}</source>" if src else "") + "</item>")
+    out.append("</channel></rss>")
+    return "".join(out).encode("utf-8")

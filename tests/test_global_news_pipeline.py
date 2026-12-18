@@ -654,20 +654,25 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertEqual(s("Doosan wins order - Korea's big week","Reuters"),"Doosan wins order - Korea's big week")   # 매체 이름이 아니면 안 뗀다
         self.assertEqual(s("Doosan wins order - Reuters",""),"Doosan wins order - Reuters")
 
-    def test_google_rows_drop_outlet_suffix_and_match_publisher_rss(self):
+    def test_bing_rows_keep_clean_title_and_match_publisher_rss(self):
+        # 12-18: 외신 검색은 빙 뉴스 RSS(구글 뉴스 RSS 끔 — robots.txt). 빙 링크는 apiclick.aspx?url=원문, 매체는 News:Source
         import datetime as _dt
         now=_dt.datetime.now(gc.KST).strftime("%a, %d %b %Y %H:%M:%S +0900")
-        xml=("<rss><channel>"
-             f"<item><title>Three in a row – Nexen Tire receives EcoVadis Gold medal - Tyrepress</title><link>https://news.google.com/rss/articles/n</link>"
-             f"<pubDate>{now}</pubDate><description>Nexen Tire tyre sustainability rating</description><source url=\"https://www.tyrepress.com\">Tyrepress</source></item>"
+        link="http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3a%2f%2fwww.tyrepress.com%2f2026%2f10%2fthree-in-a-row%2f&amp;c=1"
+        xml=('<rss xmlns:News="https://www.bing.com/news/search?q=x&amp;format=rss"><channel>'
+             f"<item><title>Three in a row – Nexen Tire receives EcoVadis Gold medal</title><link>{link}</link>"
+             f"<pubDate>{now}</pubDate><description>Nexen Tire tyre sustainability rating</description><News:Source>Tyrepress</News:Source></item>"
              "</channel></rss>").encode()
+        asked=[]
         orig=gc.get
         try:
-            gc.get=lambda url,timeout=15: xml
+            gc.get=lambda url,timeout=15: asked.append(url) or xml
             g=gc.parse("타이어","Nexen Tire")
         finally:
             gc.get=orig
+        self.assertTrue(asked[0].startswith("https://www.bing.com/news/search?q=Nexen") and "setlang=en-US" in asked[0])
         self.assertEqual([r["title"] for r in g],["Three in a row – Nexen Tire receives EcoVadis Gold medal"])
+        self.assertEqual([r["url"] for r in g],["https://www.tyrepress.com/2026/10/three-in-a-row/"])
         p=[{**item("Three in a row – Nexen Tire receives EcoVadis Gold medal","https://www.tyrepress.com/2026/10/three-in-a-row/",summary=""),
             "articleText":"Nexen Tire has been awarded …","summarySource":"Tyrepress RSS"}]
         out=gc.attach_publisher_text(g,p)
