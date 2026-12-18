@@ -265,6 +265,52 @@ def redo_corrections(known, events, now, *, get, key, sleep):
     return n
 
 
+PARTY_ROLE = "자산·영업·지분 거래 상대"
+
+
+def redo_parties(known, events, now, *, get, key, sleep):
+    """'거래상대방 회사명(성명)' 칸을 먼저 보는 규칙(12-12) 전에 저장된 거래 공시 — 접수 30일 안 '자산·영업·지분 거래 상대' 항목은
+    원문을 한 번 다시 읽어 출입처·역할을 지금 규칙으로 다시 정한다(알림 글에도). 12-19 04:30 kr_signals(counterparty): 여천NCC 영업양수
+    (20261211000375, 거래상대방 DL케미칼(주))가 여전히 '→ 한화솔루션(외 DL케미칼·롯데케미칼) · 자산·영업·지분 거래 상대'로, DL의 영업양도결정
+    (20261210800991, 거래상대방 여천NCC)도 '자산·영업·지분 거래 상대'로 남아 있었다 — 저장된 항목은 다시 판정하지 않았기 때문.
+    등급은 정정 다시 읽기와 같이 접수 사흘 안이면 그대로, 그보다 오래된 항목만 새 역할로 다시 매긴다. 원문을 못 받으면 다음 실행에 다시."""
+    since = (now - dt.timedelta(days=REDO_DAYS)).strftime("%Y%m%d")
+    keep_tier = (now - dt.timedelta(days=REDO_KEEP_TIER_DAYS)).strftime("%Y%m%d")
+    todo = sorted((r for r in known.values() if r.get("role") == PARTY_ROLE and not r.get("partyRead") and r.get("rceptNo")
+                   and not ATTACH_ONLY.search(r.get("report") or "") and str(r.get("date") or "") >= since),
+                  key=lambda r: str(r.get("date") or ""), reverse=True)
+    n = 0
+    for r in todo[:REDO_MAX]:
+        sleep(PAUSE)
+        try:
+            docs = documents(get, key, r["rceptNo"])
+        except Exception:  # noqa: BLE001 — 다음 실행에 다시
+            continue
+        r["partyRead"] = True
+        res = judge({"report_nm": r.get("report") or "", "corp_name": r.get("filer") or ""}, docs)
+        if not res:
+            continue
+        found, role, ctx, _ = res
+        if found[0] == r.get("company") and role == r.get("role"):
+            continue
+        old = f" — {subject_josa(r.get('company'))} {r.get('role')}"
+        same = bool(GROUP.get(found[0]) and re.search(GROUP[found[0]], re.sub(r"^(?:주식회사|㈜|\(주\))\s*", "", r.get("filer") or "")))
+        tier = r.get("tier")
+        if str(r.get("date") or "") < keep_tier:
+            tier = tier_of(role, r.get("amount"), same)
+            if tier in ("A", "B") and "큰 변경 없음" in str(r.get("correction") or ""):
+                tier = {"A": "B", "B": "C"}[tier]
+        r.update(company=found[0], others=found[1:], role=role, context=re.sub(r"\s+", " ", ctx)[:260], sameGroup=same,
+                 reparty={"company": r.get("company"), "role": r.get("role"), "tier": r.get("tier")}, tier=tier)
+        for e in events:
+            if e.get("id") != r["id"]:
+                continue
+            e.update(company=found[0], kind=f"타사 공시 · {role}", tier=tier)
+            e["text"] = str(e.get("text") or "").replace(old, f" — {subject_josa(found[0])} {role}", 1)
+        n += 1
+    return n
+
+
 def tier_of(role, amount, same_group):
     if same_group:
         return "C"
@@ -391,6 +437,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
     first = not prev.get("baselineAt")
     rows, errors = list_filings(get, sleep, key, now, holidays)
     redone = redo_corrections(known, events, now, get=get, key=key, sleep=sleep)
+    reparty = redo_parties(known, events, now, get=get, key=key, sleep=sleep)
     cand = [x for x in rows if KIND.search(x.get("report_nm") or "") and not SKIP_KIND.search(x.get("report_nm") or "")
             and not beats_in(x.get("corp_name") or "") and x.get("rcept_no") not in seen]
     cand.sort(key=lambda x: (0 if DEAL.search(x["report_nm"]) else 1, x["rcept_no"]), reverse=False)
@@ -447,7 +494,8 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
         rec = {"id": fid, "company": beat, "others": found[1:], "filer": x["corp_name"], "report": re.sub(r"\s+", " ", x["report_nm"]).strip(),
                "rceptNo": x["rcept_no"], "date": x.get("rcept_dt"), "role": role, "context": re.sub(r"\s+", " ", ctx)[:260],
                "amount": amount, "tier": tier, "sameGroup": same, "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={x['rcept_no']}",
-               **({"correction": fix_note} if fix_note else {}), "firstSeen": stamp, **({"baseline": True} if first else {})}
+               **({"correction": fix_note} if fix_note else {}), "firstSeen": stamp, **({"baseline": True} if first else {}),
+               **({"partyRead": True} if role == PARTY_ROLE else {})}
         known[fid] = rec
         if not first and tier in ("A", "B"):
             events.append({"id": fid, "tier": tier, "kind": f"타사 공시 · {role}", "company": beat, "filer": x["corp_name"], "report": rec["report"],
@@ -486,6 +534,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
                         **({"unreadable": gave_up, "note": f"원문 API가 {NO_DOC_TRIES}번(다른 실행) '파일 없음'이거나 그대로 공시검색 창에서 빠진 공시, 첨부만 고친 정정([첨부정정]·[첨부추가] — 본문 파일 없음) {gave_up}건은 더 부르지 않음 — 제목만 남김(거래상대 판정 못 함, 미확인)"}
                            if gave_up else {})}],
             "counts": {"listed": len(rows), "candidates": len(cand), "opened": opened, "matched": sum(1 for x in known.values() if x["firstSeen"] == stamp),
+                       **({"reparty": reparty} if reparty else {}),
                        **({"lateRead": len(lags), "lateReadMaxH": max(lags), "lateReadH": sorted(lags)[:20]} if lags else {})},
             "seen": seen,
             "docFails": fails,

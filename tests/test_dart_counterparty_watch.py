@@ -104,6 +104,52 @@ class Judge(unittest.TestCase):
         self.assertEqual(role, "거래 공시 본문에 이름(거래상대방은 다른 회사)")
         self.assertEqual(w.tier_of(role, 901700000000, False), "B")
 
+    def test_stored_deal_is_rejudged_once_12_19(self):
+        """12-19 04:30 kr_signals: 12-12 규칙 전에 저장된 여천NCC 영업양수(20261211000375)가 여전히 '→ 한화솔루션'으로 남아 있었다.
+        접수 30일 안 '자산·영업·지분 거래 상대' 항목은 원문을 한 번 다시 읽어 출입처·역할을 다시 정하고(알림 글에도), 다음 실행엔 다시 안 연다."""
+        yncc = ("<html><body>영업양수 결정 <table><tr><td>1. 양수영업</td><td>디엘케미칼㈜의 폴리에틸렌(Polyethylene) 사업부</td></tr>"
+                "<tr><td>3. 양수가액(원)</td><td>901,700,000,000</td></tr><tr><td>7. 거래상대방</td><td>회사명(성명)</td><td>DL케미칼(주)</td></tr>"
+                "<tr><td>자본금(원)</td><td>50,284,295,000</td></tr></table> 18. 향후 회사구조개편에 관한 계획 향후 DL케미칼㈜, 한화솔루션㈜의 사업부문 "
+                "현물출자 및 롯데케미칼㈜의 여수 사업부문 분할·합병 등을 통해 3개사가 공동으로 운영</body></html>")
+        dl = yncc.replace("<td>DL케미칼(주)</td>", "<td>여천엔씨씨(주)</td>")
+        rec = {"id": "dcp:20261211000375", "company": "한화솔루션", "others": ["DL케미칼", "롯데케미칼"], "filer": "여천NCC",
+               "report": "주요사항보고서(영업양수결정)", "rceptNo": "20261211000375", "date": "20261211", "role": "자산·영업·지분 거래 상대",
+               "tier": "A", "context": "향후 DL케미칼㈜, 한화솔루션㈜의", "amount": 901700000000, "firstSeen": "2026-12-11T10:55:00+09:00"}
+        rec2 = dict(rec, id="dcp:20261210800991", rceptNo="20261210800991", filer="DL", report="영업양도결정(종속회사의주요경영사항)", date="20261210",
+                    firstSeen="2026-12-10T19:55:00+09:00")
+        fresh = dict(rec, id="dcp:20261218000001", rceptNo="20261218000001", date="20261218", firstSeen="2026-12-18T10:55:00+09:00")
+        old = dict(rec, id="dcp:20261101000001", rceptNo="20261101000001", date="20261101", firstSeen="2026-11-01T10:55:00+09:00")
+        ev = {"id": rec["id"], "tier": "A", "kind": "타사 공시 · 자산·영업·지분 거래 상대", "company": "한화솔루션", "detectedAt": rec["firstSeen"],
+              "text": "여천NCC 공시 「주요사항보고서(영업양수결정)」(20261211) — 한화솔루션이 자산·영업·지분 거래 상대 · 금액 901,700,000,000원(약 9,017억원) · 원문 「…」"}
+        ev2 = dict(ev, id=rec2["id"], text="DL 공시 「영업양도결정(종속회사의주요경영사항)」(20261210) — 한화솔루션이 자산·영업·지분 거래 상대 · 원문 「…」")
+        items = [rec, rec2, fresh, old]
+        prev = {"schema": w.SCHEMA, "baselineAt": "2026-11-01T00:00:00+09:00", "items": items, "events": [ev, ev2],
+                "seen": {x["rceptNo"]: x["date"] for x in items}}
+        now = dt.datetime(2026, 12, 19, 10, 55, tzinfo=KST)
+        get, calls = fake([], docs={rec["rceptNo"]: yncc, rec2["rceptNo"]: dl, fresh["rceptNo"]: yncc, old["rceptNo"]: yncc})
+        doc = w.run(now, prev, key="k", get=get, sleep=lambda s: None)
+        got = {x["id"]: x for x in doc["items"]}
+        a = got[rec["id"]]
+        self.assertEqual((a["company"], a["others"], a["role"], a["tier"]), ("DL케미칼", ["한화솔루션", "롯데케미칼"], "자산·영업·지분 거래 상대", "A"))
+        self.assertEqual(a["reparty"]["company"], "한화솔루션")
+        self.assertIn("디엘케미칼㈜의 폴리에틸렌", a["context"])
+        b = got[rec2["id"]]
+        self.assertEqual((b["role"], b["tier"]), ("거래 공시 본문에 이름(거래상대방은 다른 회사)", "B"))
+        evs = {e["id"]: e for e in doc["events"]}
+        self.assertIn("— DL케미칼이 자산·영업·지분 거래 상대 · 금액", evs[rec["id"]]["text"])
+        self.assertEqual((evs[rec["id"]]["company"], evs[rec["id"]]["tier"]), ("DL케미칼", "A"))
+        self.assertIn("— 한화솔루션이 거래 공시 본문에 이름(거래상대방은 다른 회사) · 원문", evs[rec2["id"]]["text"])
+        self.assertEqual((evs[rec2["id"]]["tier"], evs[rec2["id"]]["kind"]), ("B", "타사 공시 · 거래 공시 본문에 이름(거래상대방은 다른 회사)"))
+        # 사흘 안 항목은 출입처·역할만 고치고 등급은 그대로, 30일 넘은 항목은 열지 않는다
+        self.assertEqual((got[fresh["id"]]["company"], got[fresh["id"]]["tier"]), ("DL케미칼", "A"))
+        opened = {p["rcept_no"] for u, p in calls if u == w.DOC_API}
+        self.assertNotIn(old["rceptNo"], opened)
+        self.assertEqual(doc["counts"]["reparty"], 3)
+        # 한 번만 — 다음 실행은 다시 열지 않는다
+        get2, calls2 = fake([], docs={})
+        w.run(now + dt.timedelta(hours=3), doc, key="k", get=get2, sleep=lambda s: None)
+        self.assertFalse([p for u, p in calls2 if u == w.DOC_API])
+
     def test_name_rules(self):
         self.assertEqual(w.beats_in("주식회사 포스코퓨처엠"), [])
         self.assertEqual(w.beats_in("㈜포스코 광양제철소"), ["포스코"])
