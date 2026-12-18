@@ -75,16 +75,23 @@ def audit(news,history,*,now,hours=72,limit=25):
         return out
     from_news=selected(news)
     from_history=selected(history["items"])
-    # 같은 주소이거나 같은 제목 열쇠면 양쪽에서 본 기사(12-18: 구글 시절 색인 줄과 매체 원문 주소 줄을 제목으로 잇는다)
-    news_titles={title_key(a["title"]) for a in from_news.values()}
-    history_titles={title_key(a["title"]) for a in from_history.values()}
-    in_history=lambda k,a:k in from_history or title_key(a["title"]) in history_titles
-    in_news=lambda k,a:k in from_news or title_key(a["title"]) in news_titles
-    news_only=sorted((a for k,a in from_news.items() if not in_history(k,a)),
+    # 같은 주소, 없으면 같은 제목 열쇠로 한 줄씩 짝짓는다(12-18: 구글 시절 색인 줄과 매체 원문 주소 줄을 제목으로 잇는다).
+    # 한 줄은 한 번만 짝지어 '양쪽 + 한쪽만 = 그쪽 전체'가 늘 맞는다(발행 검사 publish_newsroom_outputs가 이 셈을 본다 —
+    # 12-18 11:56 Auto Desk: 같은 제목 색인 줄 둘이 메인 뉴스 한 줄에 함께 걸려 셈이 어긋나 발행이 멈췄다)
+    hist_left=dict(from_history)
+    by_title={}
+    for k,a in from_history.items():
+        by_title.setdefault(title_key(a["title"]),[]).append(k)
+    joint=[]
+    for k,a in from_news.items():
+        hit=k if k in hist_left else next((h for h in by_title.get(title_key(a["title"]),[]) if h in hist_left),None)
+        if hit is not None:
+            del hist_left[hit]
+            joint.append(k)
+    joined=set(joint)
+    news_only=sorted((a for k,a in from_news.items() if k not in joined),
                       key=lambda a:a["published"],reverse=True)
-    historical_only=sorted((a for k,a in from_history.items() if not in_news(k,a)),
-                           key=lambda a:a["published"],reverse=True)
-    joint=[k for k,a in from_news.items() if in_history(k,a)]
+    historical_only=sorted(hist_left.values(),key=lambda a:a["published"],reverse=True)
     return {
        "status":STATUS,"generatedAt":now.astimezone(KST).isoformat(timespec="seconds"),
        "historySourceAt":history["generatedAt"],
