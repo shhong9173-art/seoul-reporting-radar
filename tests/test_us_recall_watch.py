@@ -475,6 +475,24 @@ class Tsbs(unittest.TestCase):
         self.assertEqual(pi["firstSeen"], next(x for x in first["items"] if x["id"] == "KIA:PI2605")["firstSeen"])
         self.assertEqual(tb.campaign_codes("pi2605 / PI2606"), ["PI2605", "PI2606"])
 
+    def test_kia_product_improvement_campaign_bulletin_is_a_campaign_12_19(self):
+        # 12-19 운영: 기아 EV9 PI2604(3열 안전띠)·EV6 PI2606이 NHTSA 종류 '서비스 공지'라 서비스 공지 B로 떴다 — 캠페인이다(11-12 결정대로 C)
+        pi = [tsb("11038746", "KIA", "EV9", "2025", "Service Bulletin/Repair Instructions", "TECHNICAL SERVICE BULLETIN: PRODUCT IMPROVEMENT CAMPAIGN: "
+                  "3RD ROW SEAT BELT REPLACEMENT (PI2604) - replace both third-row seat belt retractor assemblies.", doc="PI2604_TSB", campaign="PI2604"),
+              tsb("11038747", "KIA", "EV9", "2025", "Service Bulletin/Repair Instructions", "PRODUCT IMPROVEMENT CAMPAIGN: OWNER NOTIFICATION (PI2604) - "
+                  "seat belt retractor.", doc="PI2604_OWNR", campaign="PI2604"),
+              # 캠페인 번호가 있어도 요약이 캠페인 이름으로 시작하지 않는 수리 지침은 그대로(안전 낱말이면 B)
+              tsb("11036630", "KIA", "TELLURIDE", "2027", "Service Bulletin/Repair Instructions", "TECHNICAL SERVICE BULLETIN: ELECTRIC OIL PUMP "
+                  "REPLACEMENT (CA2604) - may enter into a reduced power mode with the transaxle in 5th gear.", doc="TSB_TRA117", campaign="CA2604"),
+              # 본문 중간에 캠페인을 언급만 한 서비스 공지도 그대로
+              tsb("11036631", "HYUNDAI", "TUCSON", "2025", "Service Bulletin/Repair Instructions", "Engine may stall at idle. Confirm that "
+                  "Service Campaign 9C7 has been completed before diagnosis.", doc="26-EM-001H")]
+        doc, _ = tb.collect(NOW, None, get=tget(pi))
+        by = {x["id"]: x for x in doc["items"]}
+        self.assertEqual((by["KIA:PI2604"]["tier"], by["KIA:PI2604"]["kindName"], by["KIA:PI2604"]["docCount"]), ("C", "서비스 캠페인", 2))
+        self.assertEqual((by["KIA:CA2604"]["tier"], by["KIA:CA2604"]["kindName"]), ("B", "서비스 공지(수리 지침)"))
+        self.assertEqual(by["HMA:doc:26-EM-001H"]["tier"], "B")
+
     def test_spans_and_missing_files(self):
         self.assertEqual(tb.spans(NOW), ["2025-2026", "2026-2027"])
         self.assertEqual(tb.spans(dt.datetime(2027, 3, 1, tzinfo=KST)), ["2026-2027", "2027-2028", "2025-2027"])

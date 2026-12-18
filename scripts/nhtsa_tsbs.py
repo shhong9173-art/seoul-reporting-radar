@@ -37,6 +37,10 @@ SAFETY = re.compile(r"\bFIRE\b|FLAME|SMOKE|\bSTALL|LOSS OF (?:MOTIVE |DRIVE |PRO
                     r"FUEL (?:LEAK|ODOR|SMELL)|AIR ?BAGS?\b|\bSRS\b|BRAKE (?:FAIL|LOSS|ASSIST|BOOSTER|FLUID LEAK)|LOSS OF (?:BRAK|STEER)|"
                     r"STEERING (?:LOSS|ASSIST|FAIL|COLUMN|GEAR|RACK)|SEAT ?BELT|THERMAL|OVERHEAT|\bCRASH(?! ?PAD)|INJUR|HIGH[- ]VOLTAGE|"
                     r"WHEEL (?:DETACH|SEPARAT)|COOLANT LEAK", re.I)
+# 12-19: 기아는 제품 개선 캠페인(PI)·서비스 액션(SA) 문서를 NHTSA에 '서비스 공지' 종류로 낸다(EV6 PI2606·EV9 PI2604가 서비스 공지 B로 떴다).
+# 요약 첫머리가 캠페인 이름이면 서비스 캠페인으로 본다 — 11-12 기자 결정대로 C. 본문 중간의 '캠페인' 언급은 보지 않는다.
+CAMPAIGN_TITLE = re.compile(r"^(?:TECHNICAL SERVICE BULLETIN:\s*|RELEASE NOTES:\s*OVER[- ]THE[- ]AIR:\s*)?"
+                            r"(?:PRODUCT IMPROVEMENT CAMPAIGN|(?:VOLUNTARY )?SERVICE (?:CAMPAIGN|ACTION))\b", re.I)
 RENOTICE = re.compile(r"RENOTIFICATION|RE-NOTIFICATION|REMINDER", re.I)
 FORM = re.compile(r"REIMBURSEMENT (?:REQUEST )?FORM|QUESTION AND ANSWER|\bQ ?& ?A\b", re.I)
 DOC_TAIL = re.compile(r"(?:[\s_-]+(?:TSB|DCS|WEBDCS|DL|OWNR\w*|DPSM|DP|QA|REIMB\w*|LETTER))+$", re.I)
@@ -197,9 +201,10 @@ def build(key, parts):
     text = " ".join(x["summary"] for x in parts)
     types = sorted({x["type"] for x in parts})
     other = sum(x.get("otherRows", 0) for x in parts)
+    tier_types = types + [CAMPAIGN_T] if any(CAMPAIGN_TITLE.match(x["summary"].strip()) for x in parts) else types
     if EXTENSION.search(text):
         kind = "보증 연장"
-    elif CAMPAIGN_T in types:
+    elif CAMPAIGN_T in tier_types:
         kind = KIND[CAMPAIGN_T]
     else:
         kind = KIND.get(main["type"], main["type"] or "?")
@@ -210,7 +215,7 @@ def build(key, parts):
            "companies": sorted(companies), "brands": sorted(brands),
            "models": [{"model": m, "years": sorted(ys)} for m, ys in sorted(models.items())][:20], "modelCount": len(models),
            "components": sorted(comps)[:8], "systems": sorted(systems)[:6], "otherRows": other,
-           "tier": tier_of(text, types, companies, other), "url": PDF.format(year=main["added"][:4], id=main["id"])}
+           "tier": tier_of(text, tier_types, companies, other), "url": PDF.format(year=main["added"][:4], id=main["id"])}
     if RENOTICE.search(text):
         rec["renotice"] = True
     return {k: v for k, v in rec.items() if v not in ("", None)}
@@ -273,5 +278,6 @@ RULES = ["NHTSA 제조사 통신 파일(TSB·서비스 캠페인·보증 프로�
          "등급(11-12 기자 결정 — 보증 연장·서비스 캠페인은 한 단계 내림): 보증 연장(특별 보증) 원문에 엔진 손상·터보차저·고전압 배터리·ICCU·변속기 같은 "
          "동력계통이 나오면 B(예전 A), 그 밖 보증 연장·서비스 캠페인·보증 프로그램은 C(예전 B). 캠페인이 아닌 서비스 공지 가운데 화재·시동 꺼짐·에어백·"
          "제동·조향·고전압 등 안전 낱말이 든 통신은 B 그대로, 나머지·재통지 C. GM이 다른 차종과 함께 낸 공통 통신은 C. "
-         "등급 낱말은 요약 원문에서만 찾는다(부품 분류 칸은 넓다).",
+         "등급 낱말은 요약 원문에서만 찾는다(부품 분류 칸은 넓다). 요약 첫머리가 제품 개선 캠페인·서비스 캠페인·서비스 액션이면 "
+         "NHTSA 종류가 서비스 공지여도 서비스 캠페인으로 본다(기아 PI·SA).",
          "제조사가 딜러·소유주에게 보낸 통신이라 결함 인정·리콜이 아니다. 국내 판매 차량 해당 여부·국내 무상수리 여부는 회사 확인 대상이다."]
