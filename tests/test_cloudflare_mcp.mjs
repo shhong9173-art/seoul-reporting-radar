@@ -14161,3 +14161,14 @@ test('무상수리 미국 리콜 대조(12-19): 처음·가운데·끝만 조회
   assert.doesNotMatch(usLinkLine({ ...us, years: [2024, 2025, 2026] }), /호출 수 때문에/);   // 이어진 연식은 그대로
   assert.doesNotMatch(usLinkLine({ ...us, years: [2026] }), /호출 수 때문에/);
 });
+
+test('출입처 일정 company 좁히기(12-19): 짧은 영문 낱말 LS는 영문 제목 속 ls(steels)에 걸리지 않는다', () => {
+  const ahead = [
+    { src: 'uk', date: '2026-10-30', title: 'Hot-rolled flat steels', what: '예비판정 시한', country: '영국', agency: '영국 무역구제청', who: [] },
+    { src: 'us', date: '2026-10-31', title: 'Copper wire', what: '최종판정 시한', country: '미국', agency: '미국 상무부', who: ['LS전선'] },
+  ];
+  const ids = (q) => calendarRows({ events: [], generatedAt: NOW.toISOString() }, null, NOW.getTime(), q, null, null, ahead).rows.map((r) => r.date);
+  assert.deepEqual(ids('LS'), ['2026-10-31']);
+  assert.deepEqual(ids('steel'), ['2026-10-30']);   // 짧지 않은 낱말은 그대로 포함 여부
+  assert.deepEqual(ids(''), ['2026-10-30', '2026-10-31']);
+});

@@ -6,7 +6,7 @@
 //  ① 기자가 이미 처리한 것(처리 장부)과 판정한 것, ② 자동 보도 대조가 '관련 보도 있음'인 것, ③ 기자가 여러 번 킬한 유형을 걷어내고
 //  ④ 기자가 실제로 단독을 쓴 유형부터 보여 준다.
 // 유형 표(DESK_TYPES)의 근거는 기자의 판정 기록이다 — 바꾸는 건 기자가 정한다.
-import { MAX_TEXT, clampInt, textResult } from './common.mjs';
+import { MAX_TEXT, clampInt, matchesQuery, textResult } from './common.mjs';
 import { clipAt, isPatentItem, kstStamp, ktcHint, ledgerMark, motirTradeHint, noteAlertable, pressLines, radarTodayData, rivalPaceLine } from './digest.mjs';
 import { EXCLUDING, companiesIn, entryLabel } from './handled.mjs';
 import { AHEAD_NOTE, aheadLine, foreignAhead } from './ahead.mjs';
@@ -421,8 +421,8 @@ export async function scoopDesk(ctx, args) {
   };
 
   // company로 좁혀 물었으면 일정도 그 낱말이 든 사건만(11-13 운영: company=포스코에 한화솔루션 신청 사건 일정이 붙었다)
-  const qWords = String(args.company ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-  const ahead = ktcAhead(d.docs, nowMs).filter((a) => qWords.every((w) => `${a.title} ${a.no ?? ''} ${a.beat.join(' ')}`.toLowerCase().includes(w)));
+  // 12-19: 짧은 영문 낱말(LS·SK)은 낱말 경계로(common matchesQuery) — 'steels' 속 ls에 걸리지 않게
+  const ahead = ktcAhead(d.docs, nowMs).filter((a) => matchesQuery(args.company, a.title, a.no, a.beat));
   if (ahead.length) {
     out.push(`\n[2. 다가오는 일정 — 출입처가 신청인인 무역위 사건, 앞으로 21일] ${ahead.length}건`);
     for (const a of ahead) out.push(`- ${a.date} ${a.step} · ${a.no ?? ''} ${clipAt(a.title, 60)} · 신청인 출입처 ${a.beat.join('·')}${a.review ? '(재심 건 — 그 보도자료 때 신청인)' : ''} · 원문: ${a.url}`);
@@ -430,7 +430,7 @@ export async function scoopDesk(ctx, args) {
   }
   // 11-19('단독을 위해서 더 노력해봐'): 해외 판정도 나오기 전에 — 한국산·출입처 사건의 결론 예정일·규정상 시한(EU는 출입 업종 품목만)
   const abroad = foreignAhead(d.docs, nowMs, { days: 45 }).filter((a) => a.beat)
-    .filter((a) => qWords.every((w) => `${a.title} ${a.what} ${(a.who ?? []).join(' ')} ${a.country}`.toLowerCase().includes(w)));
+    .filter((a) => matchesQuery(args.company, a.title, a.what, a.who ?? [], a.country));
   if (abroad.length) {
     out.push(`\n[2-2. 다가오는 해외 판정 — 한국산·출입처 사건, 앞으로 45일(호주는 기한 지난 장관 결정 대기 포함)] ${abroad.length}건`);
     for (const a of abroad.slice(0, 10)) out.push(...aheadLine(a));

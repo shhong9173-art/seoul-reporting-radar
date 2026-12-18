@@ -1,3 +1,4 @@
+import { hasQuery } from './common.mjs';
 // 출입처 신용등급(12-04 기자 '전부 다 바로 시작해 너가 추천한대로'): bond_ratings.py가 만든 공개 결과(digests/bond_ratings_latest.json).
 // 회사채 증권신고서(채무증권) 제1부 '평가의 결과' 표의 평가사별 등급을 발행마다 모아 같은 회사 앞 신고서(무보증)와 비교한다.
 // 은행 지급보증 사채(롯데케미칼 63·64회 AAA 등)는 회사 자체 등급이 아니라 비교하지 않는다. 회사채를 안 낸 사이의 정기·수시 평가는 안 잡힌다.
@@ -8,7 +9,8 @@ export const RATING_DAYS = 14;
 const KST = 9 * 3600000;
 const MOVED = new Set(['down', 'up', 'mixed', 'outlook']);
 const LABEL = { down: '하향', up: '상향', mixed: '평가사별 엇갈림', outlook: '전망 변경', first: '첫 기록', same: '앞 신고서와 같음', guaranteed: '지급보증 사채(회사 자체 등급 아님)' };
-const has = (q, ...f) => !q || f.some((x) => String(x ?? '').toLowerCase().includes(String(q).toLowerCase()));
+// 12-19: 짧은 영문 회사 낱말은 낱말 경계로(common hasQuery)
+const has = (q, ...f) => !q || f.some((x) => hasQuery(x, q));
 const grades = (r) => Object.entries(r ?? {}).map(([ag, x]) => `${ag} ${x.grade}${x.outlook ? `(${x.outlook})` : ''}`).join(' · ');
 const series = (f) => (f.series ? ` 제${f.series}회` : '');
 // 12-12 화면: 미확인 줄에 수집 상태가 영어 그대로('원문(신용평가에 관한 사항) partial 태광산업') — 기자가 읽는 말로(실패 없이 대기만 남은 것은 '대기 n곳'만)
