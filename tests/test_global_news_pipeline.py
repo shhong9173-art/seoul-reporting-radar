@@ -761,7 +761,7 @@ class BeatRotation(unittest.TestCase):
         base = _dt.datetime(2026, 12, 18, 11, 0, tzinfo=gc.KST)
         seen, slots = [], -(-len(names) // gc.BEAT_ROTATION_PER_RUN)
         for i in range(slots):
-            rot = gc.beat_rotation(base + _dt.timedelta(minutes=15 * i))
+            rot = [r for r in gc.beat_rotation(base + _dt.timedelta(minutes=15 * i)) if not r[0].startswith("출입처·외신 ")]
             self.assertLessEqual(len(rot), gc.BEAT_ROTATION_PER_RUN)
             self.assertTrue(all(label.startswith("출입처·회사 ") and q.startswith('"') for label, q in rot))
             seen += [q.strip('"') for _, q in rot]
@@ -786,6 +786,50 @@ class BeatRotation(unittest.TestCase):
         self.assertNotIn("sortbydate", asked[0])                                     # 회사 하나 검색: 관련도 순
         self.assertIn("sortbydate", asked[1])                                        # 묶음 검색: 최신순 그대로
         self.assertEqual([r["title"] for r in rows], ["POSCO weighs new mill"])     # 출입처 검색의 외신 매체 거르기는 같다
+
+
+class BeatOutletQueries(unittest.TestCase):
+    """12-18: 큰 외신 매체 지정 + 출입처 이름 묶음을 실행마다 둘씩 차례로(매체 셋 × 묶음 둘)."""
+    def test_outlet_groups_cover_beat_names_and_rotate_two_per_slot(self):
+        import datetime as _dt
+        qs = gc.beat_outlet_queries()
+        self.assertEqual(len(qs), 6)
+        self.assertTrue(all(label.startswith("출입처·외신 ") and len(label) <= 40 for label, _ in qs))
+        for _, q in qs:
+            self.assertRegex(q, r'^site:[a-z.]+ \(".+"\)$')                                   # 매체 지정 + 괄호 묶음(빙)
+            self.assertNotIn("Korean ", q)                                                      # 일반 낱말은 회사가 아니다
+        names = set()
+        for _, q in qs:
+            names |= set(gc.re.findall(r'"([^"]+)"', q))
+        self.assertEqual(names, set(gc.BEAT_COMPANIES_EN))                                      # 출입처 이름 검색과 같은 이름들
+        base = _dt.datetime(2026, 12, 18, 11, 0, tzinfo=gc.KST)
+        seen = []
+        for i in range(3):
+            rot = gc.beat_rotation(base + _dt.timedelta(minutes=15 * i))
+            self.assertEqual(len(rot), gc.BEAT_ROTATION_PER_RUN + gc.BEAT_OUTLET_PER_RUN)
+            seen += [label for label, _ in rot if label.startswith("출입처·외신 ")]
+        self.assertEqual(sorted(seen), sorted(label for label, _ in qs))                         # 세 칸에 한 바퀴
+
+    def test_outlet_rows_pass_beat_filters(self):
+        import datetime as _dt
+        now = _dt.datetime.now(gc.KST).strftime("%a, %d %b %Y %H:%M:%S +0900")
+        old = (_dt.datetime.now(gc.KST) - _dt.timedelta(days=9)).strftime("%a, %d %b %Y %H:%M:%S +0900")
+        xml = ('<rss xmlns:News="https://www.bing.com/news/search?q=x&amp;format=rss"><channel>'
+               f"<item><title>Korea Zinc weighs US smelter expansion</title><link>https://www.reuters.com/markets/a</link><pubDate>{now}</pubDate>"
+               "<description>Korea Zinc said</description><News:Source>Reuters</News:Source></item>"
+               f"<item><title>POSCO earnings</title><link>https://www.reuters.com/markets/b</link><pubDate>{old}</pubDate>"
+               "<description>POSCO</description><News:Source>Reuters</News:Source></item></channel></rss>").encode()
+        asked = []
+        orig = gc.get
+        try:
+            gc.get = lambda url, timeout=15: asked.append(url) or xml
+            label, q = gc.beat_outlet_queries()[0]
+            rows = gc.parse(label, q)
+        finally:
+            gc.get = orig
+        self.assertIn("sortbydate", asked[0])                                                   # 최신순
+        self.assertEqual([r["title"] for r in rows], ["Korea Zinc weighs US smelter expansion"])   # 7일 넘은 기사는 버림
+        self.assertTrue(rows[0].get("globalBeat") or rows[0].get("beatCompanies"))
 
 
 class GlobalBingBreaker(unittest.TestCase):
