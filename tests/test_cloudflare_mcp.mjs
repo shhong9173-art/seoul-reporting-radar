@@ -1288,6 +1288,9 @@ test('scoop screening arrives only through the bearer ingest and is read on the 
   assert.doesNotMatch(after.text, /현대위아 · 영업양도결정/);
   assert.match(after.text, /킬'로 판정한 1건 숨김/);
   assert.match((await call('scoop_screen', { include_killed: true }, opts)).text, /기자 판정: 킬 — 이미 남/);
+  // 12-19: company는 대소문자를 가리지 않고, 짧은 영문 낱말은 낱말 경계로(HMTR 속 TR에 안 걸림)
+  assert.match((await call('scoop_screen', { company: 'hmtr' }, opts)).text, /현대자동차 · HMTR/);
+  assert.doesNotMatch((await call('scoop_screen', { company: 'TR' }, opts)).text, /현대자동차 · HMTR/);
   const empty = await call('scoop_screen', {}, PRIVATE());
   assert.ok(empty.isError);
   const get = (name, headers = { Authorization: `Bearer ${TOKEN}` }) => worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { headers }), env, {});

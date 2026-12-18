@@ -1,7 +1,7 @@
 // Scoop screening results: written by GitHub Actions through a bearer-token ingest,
 // read only through the private connector path. Never in the public repo or Pages.
 import { storeOp, storeParsed, storeRaw, storeRawPut } from './store.mjs';
-import { clampInt, kstStamp, safeEqual, textResult } from './common.mjs';
+import { clampInt, hasQuery, kstStamp, safeEqual, textResult } from './common.mjs';
 
 const MAX_BODY = 2_000_000;
 const VERDICTS = ['미보도 후보', '관련 보도 있음', '미확인', '같은 수치 선행'];
@@ -359,7 +359,7 @@ export async function scoopScreen(ctx, args) {
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   let shown = 0; let hidden = 0; const cut = [];
   for (const v of want) {
-    const group = doc.candidates.filter((x) => x.verdict === v && (!q || String(x.company).includes(q) || String(x.title).includes(q))
+    const group = doc.candidates.filter((x) => x.verdict === v && (!q || hasQuery(x.company, q) || hasQuery(x.title, q))
       && (!team || x.team === team));
     const visible = group.filter((x) => includeKilled || verdictOf.get(x.id)?.verdict !== '킬');
     hidden += group.length - visible.length;
