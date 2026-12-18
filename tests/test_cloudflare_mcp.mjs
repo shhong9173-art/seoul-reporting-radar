@@ -6900,6 +6900,9 @@ test('출입처 외신 (global-beat): event words → B with press-check hint, n
     it('gl:honda', { title: 'Honda confirms $3 billion assembly plant in Ohio that will add 2,000 jobs', koTitle: '혼다, 30억달러 규모 오하이오 조립 공장 신설',
       beatCompanies: ['현대차'], titleCompanies: [], checkTerms: ['공장'] }),
     it('gl:hy', { title: 'Hyundai Motor opens Georgia battery line', koTitle: '현대차, 조지아 배터리 라인 가동', beatCompanies: ['현대차'], titleCompanies: ['현대차'], checkTerms: ['배터리'] }),
+    // 12-19 운영: 번역기가 주 이름을 영어로 남김(EC&M 'LS ELECTRIC … Utah Switchgear Campus') — 대조 낱말은 국내 기사 표기 '유타'로
+    it('gl:ut', { title: 'LS ELECTRIC to Invest $168 Million to Expand Utah Switchgear Campus', koTitle: 'LS일렉트릭, 1억6800만달러 투자해 Utah 변전설비 캠퍼스 확장',
+      beatCompanies: ['LS일렉트릭'], titleCompanies: ['LS일렉트릭'], checkTerms: ['투자'] }),
     it('gl:ko', { title: 'Korean automaker opens plant', koTitle: '현대차, 멕시코 공장 가동', beatCompanies: ['현대차'], titleCompanies: [], checkTerms: ['공장'] }),
     // 11-10 운영: 제목 주체는 기아 — 출입처 목록 순서(현대차 먼저)가 아니라 제목에 나온 회사로 대조
     it('gl:kia', { title: 'Kia to build new EV plant in Gwangju', koTitle: '기아, 광주에 새 전기차 공장 짓는다', beatCompanies: ['현대차', '기아'], titleCompanies: ['기아'], checkTerms: ['공장'] }),
@@ -6937,6 +6940,9 @@ test('출입처 외신 (global-beat): event words → B with press-check hint, n
   const hit = items.items.find((x) => x.id === 'gl:a');
   assert.deepEqual([hit.tier, hit.check.who, hit.check.terms, hit.check.alts['원자로'].includes('SMR')], ['B', '두산에너빌리티', ['원자로'], true]);
   assert.ok(!items.items.find((x) => x.id === 'gl:b'));   // 참고(C)는 보도 대조 안 함
+  const ut = items.items.find((x) => x.id === 'gl:ut');
+  assert.deepEqual([ut.check.terms, ut.check.places, ut.check.must], [['투자', '유타'], ['유타'], ['유타']]);
+  assert.match(r.text, /LS일렉트릭, 1억6800만달러 투자해 Utah 변전설비 캠퍼스 확장/);   // 화면의 번역 제목은 그대로
   const cz = items.items.find((x) => x.id === 'gl:cz');
   assert.deepEqual([cz.check.terms, cz.check.places, cz.check.must], [['원자로', '체코'], ['체코'], ['체코']]);
   // 외신은 국내 기사보다 늦게 나오는 일이 많아 대조 시작을 게재일 7일 전으로(대조기가 3일을 더 당긴다)
