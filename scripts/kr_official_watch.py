@@ -671,13 +671,26 @@ def resume_from(checks):
     return next((c["company"] for c in checks if c.get("company") and str(c.get("error") or "").startswith(("실행 시간 상한", "제공기관 응답 이상"))), None)
 
 
-def run(cfg, key, *, now, previous=None, get=None, sleep=time.sleep, post=None, budget=False, law_key=None, law_get=None):
+def kept_gazette(previous, now):
+    """12-18: 낮 재시도(공장등록 못 읽은 질의)는 오늘 아침 정상으로 읽은 관보 입법예고를 다시 묻지 않는다 — 12-18 13:10 재시도에서 관보만
+    ConnectionError가 나 아침에 정상이던 관보가 '실패'로 바뀌었다. 오늘(KST) 앞 실행이 정상일 때만 (그 목록, 그 상태 + 사정) 아니면 None."""
+    if not isinstance(previous, dict) or str(previous.get("generatedAt") or "")[:10] != now.date().isoformat():
+        return None
+    prev = next((c for c in previous.get("checks") or [] if isinstance(c, dict) and c.get("source") == "관보 입법예고"), None)
+    if not prev or prev.get("status") != "ok":
+        return None
+    items = [dict(x, isNew=False) for x in previous.get("gazette") or [] if isinstance(x, dict) and x.get("id")]
+    return items, {**prev, "note": "낮 재시도 — 오늘 아침 정상으로 읽어 다시 묻지 않음(아침 결과)"}
+
+
+def run(cfg, key, *, now, previous=None, get=None, sleep=time.sleep, post=None, budget=False, law_key=None, law_get=None, retry=False):
     stamp = now.isoformat(timespec="seconds")
     t0 = time.monotonic()
     facs, checks, fac_events, sigs, rule_counts = factories(cfg, key, now, previous, get=get, sleep=sleep,
                                                             deadline=t0 + FACTORY_BUDGET if budget else None)
     resume = resume_from(checks)
-    gz, gcheck = gazette(key, now, previous, get=get, sleep=sleep)
+    kept = kept_gazette(previous, now) if retry else None
+    gz, gcheck = kept if kept else gazette(key, now, previous, get=get, sleep=sleep)
     checks.append(gcheck)
     if get is None or post is not None:  # 시험에서 get만 넘기면 EIASS는 건드리지 않는다
         eia_items, eia_seen, eia_checks = eia(cfg, now, previous, post=post, get=get, sleep=sleep,
@@ -771,7 +784,7 @@ def main():
     if now.hour >= RETRY_FROM_HOUR:
         print(f"::notice title=kr-official-retry::낮 재시도 — {why}")
     t0 = time.monotonic()
-    doc = run(cfg, key, now=now, previous=previous, budget=True, law_key=law_key)
+    doc = run(cfg, key, now=now, previous=previous, budget=True, law_key=law_key, retry=now.hour >= RETRY_FROM_HOUR)
     print(f"::notice title=kr-official-time::실행 {round(time.monotonic() - t0)}초 · 시간 상한으로 건너뛴 질의 "
           f"{sum(1 for c in doc['checks'] if '시간 상한' in str(c.get('error')))}건")
     fac_checks = [c for c in doc["checks"] if c["source"].startswith("공장등록 ")]
