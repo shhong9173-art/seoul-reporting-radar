@@ -7,7 +7,7 @@
 //  ④ 기자가 실제로 단독을 쓴 유형부터 보여 준다.
 // 유형 표(DESK_TYPES)의 근거는 기자의 판정 기록이다 — 바꾸는 건 기자가 정한다.
 import { MAX_TEXT, clampInt, textResult } from './common.mjs';
-import { clipAt, kstStamp, ktcHint, ledgerMark, motirTradeHint, noteAlertable, pressLines, radarTodayData, rivalPaceLine } from './digest.mjs';
+import { clipAt, isPatentItem, kstStamp, ktcHint, ledgerMark, motirTradeHint, noteAlertable, pressLines, radarTodayData, rivalPaceLine } from './digest.mjs';
 import { EXCLUDING, companiesIn, entryLabel } from './handled.mjs';
 import { AHEAD_NOTE, aheadLine, foreignAhead } from './ahead.mjs';
 import { naverNews } from './live_tools.mjs';
@@ -278,7 +278,7 @@ export async function scoopDesk(ctx, args) {
     if (type.why) out.push(`   〔이 유형 실적〕 ${type.why}`);
     if (type.note) out.push(`   〔볼 것〕 ${type.note}`);
     if (x.point) out.push(`   〔기사 포인트〕 ${x.point}`);
-    const pace = /^fr:/.test(String(x.id)) ? rivalPaceLine(d.rev, nowMs) : '';
+    const pace = /^fr:/.test(String(x.id)) ? rivalPaceLine(d.rev, nowMs) : isPatentItem(x) ? rivalPaceLine(d.rev, nowMs, 'patent') : '';
     if (pace) out.push(`   ${pace}`);
     if (x.ask) out.push(`   물을 것: ${x.ask}`);
     const press = pressLines(r.rec, kstStamp(d.press?.generatedAt), d.press?.generatedAt, x.fact);

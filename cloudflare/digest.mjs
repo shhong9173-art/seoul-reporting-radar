@@ -3559,16 +3559,25 @@ function safeAhead(docs, nowMs) {
 // 경쟁 속도(11-21): 최근 30일 경쟁지가 미국 관보 판정(상무부 반덤핑·상계관세 고시)을 근거로 쓴 단독이 레이더가 잡은 뒤 몇 시간 만에 나왔는지.
 // 11-21 냉연강판 상계관세 예비 — 레이더 11-20 23:00·알림 23:43 → 토요경제 [단독] 11-21 07:35. 관보 사전 공개 문서는 다음 날 아침 전에 기사가 된다.
 // 역추적 '먼저 잡은 후보' 가운데 레이더 항목이 관보 판정(fr:… 또는 단서 글의 Antidumping·Countervailing)인 것만 센다.
-export function rivalPaceLine(rev, nowMs = Date.now()) {
+// 12-18: 특허 공개도 — 역추적에 국내 특허(KIPRIS)를 넣자 경쟁지 특허 [단독]이 레이더가 공개를 본 뒤 0.8~50시간에 나왔다
+// (가상 엔진음 31.9·로봇 타스크 49.7·이동형 충전 0.8시간). 화제성 특허 줄에 같은 꼴로 붙인다
+const PACE_KINDS = {
+  fr: { test: (a) => /^fr:/.test(String(a.best.id)) || /Antidumping|Countervailing|Anti-Dumping/i.test(String(a.best.text ?? '')), what: '미국 관보 판정으로 쓴 단독' },
+  patent: { test: (a) => /^(?:kipris|epo)-patents$/.test(String(a.best.source ?? '')), what: '특허 공개(국내·해외)로 쓴 단독' },
+};
+export const isPatentItem = (x) => x?.kind === '특허'
+  || (/화제성/.test(String(x?.kind ?? '')) && x?.watch === WATCHES.find((w) => w.feed === 'epo-patents')?.label);
+
+export function rivalPaceLine(rev, nowMs = Date.now(), kind = 'fr') {
   const from = nowMs - 30 * 86400000;
-  const rows = (rev?.articles ?? []).filter((a) => a.verdict === '먼저 잡은 후보' && a.best && Date.parse(a.published) >= from
-    && (/^fr:/.test(String(a.best.id)) || /Antidumping|Countervailing|Anti-Dumping/i.test(String(a.best.text ?? ''))));
+  const pk = PACE_KINDS[kind] ?? PACE_KINDS.fr;
+  const rows = (rev?.articles ?? []).filter((a) => a.verdict === '먼저 잡은 후보' && a.best && Date.parse(a.published) >= from && pk.test(a));
   if (rows.length < 2) return '';
   const lead = rows.map((a) => Number(a.best.leadHours)).filter(Number.isFinite).sort((p, q) => p - q);
   const med = lead.length % 2 ? lead[(lead.length - 1) / 2] : (lead[lead.length / 2 - 1] + lead[lead.length / 2]) / 2;
   const by = {};
   for (const a of rows) by[a.source ?? '?'] = (by[a.source ?? '?'] ?? 0) + 1;
-  return `〔경쟁 속도〕 최근 30일 경쟁지가 미국 관보 판정으로 쓴 단독 ${rows.length}건 — 레이더가 잡은 뒤 빠르면 ${Math.round(lead[0] * 10) / 10}시간, 중간 ${Math.round(med)}시간(`
+  return `〔경쟁 속도〕 최근 30일 경쟁지가 ${pk.what} ${rows.length}건 — 레이더가 잡은 뒤 빠르면 ${Math.round(lead[0] * 10) / 10}시간, 중간 ${Math.round(med)}시간(`
     + `${Object.entries(by).sort((p, q) => q[1] - p[1]).map(([k, n]) => `${k} ${n}`).join('·')})`;
 }
 
@@ -3626,6 +3635,8 @@ export async function radarTodayText(ctx, args) {
   // 12-12: 경쟁 속도 줄이 관보 항목마다 같은 글로 네 번 붙었다 — 첫 항목에만 온전히, 그 뒤는 짧게
   const pace = rivalPaceLine(rev, d.now.getTime());
   let paceShown = false;
+  const patentPace = rivalPaceLine(rev, d.now.getTime(), 'patent');
+  let patentPaceShown = false;
   for (const [t, title] of tiers) {
     const rows = d.tiers[t];
     if (t === 'C' && !showC) {
@@ -3647,6 +3658,7 @@ export async function radarTodayText(ctx, args) {
       // 기사 준비(무역구제 등): 다음 절차·회사에 물을 것
       if (x.point) block.push(`   〔기사 포인트〕 ${x.point}`);
       if (/^fr:/.test(String(x.id)) && (x.tier === 'A' || x.tier === 'B') && pace) block.push(`   ${paceShown ? '〔경쟁 속도〕 위 관보 항목과 같음' : pace}`);
+      if (isPatentItem(x) && (x.tier === 'A' || x.tier === 'B') && patentPace) block.push(`   ${patentPaceShown ? '〔경쟁 속도〕 위 특허 항목과 같음' : patentPace}`);
       if (x.next) block.push(`   〔기사 준비〕 다음 절차: ${x.next}`);
       if (x.ask) block.push(`   물을 것: ${x.ask}`);
       block.push(...pressLines(checked.get(String(x.id)), kstStamp(press?.generatedAt), press?.generatedAt, x.fact));
@@ -3655,7 +3667,12 @@ export async function radarTodayText(ctx, args) {
       const size = block.reduce((a, l) => a + l.length + 1, 0);
       left -= 1;
       // 한 번 줄이기 시작하면 그 뒤(아래 등급 포함)는 모두 한 줄 — 긴 항목만 한 줄이 되고 짧은 다음 항목이 다시 온전한 꼴로 섞이지 않게(11-23 02:29 단독 데스크)
-      if (!squeezed && !cut && used + size + left * COMPACT <= ITEM_BUDGET) { add(...block); if (pace && block.includes(`   ${pace}`)) paceShown = true; continue; }
+      if (!squeezed && !cut && used + size + left * COMPACT <= ITEM_BUDGET) {
+        add(...block);
+        if (pace && block.includes(`   ${pace}`)) paceShown = true;
+        if (patentPace && block.includes(`   ${patentPace}`)) patentPaceShown = true;
+        continue;
+      }
       const v = checked.get(String(x.id))?.verdict;
       const line = `- ${when}${x.watch}${x.company ? ` · ${x.company}` : ''} · ${clipAt(x.fact, 70)}${v ? ` · 〔${v}〕` : ''} · id ${x.id}`;
       // 한 줄로도 넘치면(뒤 구역 몫 3,000자는 남긴다) 거기서 멈추고 남은 수만 적는다
