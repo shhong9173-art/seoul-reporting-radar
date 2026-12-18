@@ -1199,7 +1199,8 @@ def translation_rows(root: Path, now: datetime):
     quota = tr.get("quotaOut") is True
     if not (quota or fallback or failed):
         return []
-    why = ("Workers AI 무료 일일 한도 소진(4006) — 매일 09:00 KST(00:00 UTC)에 다시 참" if quota
+    # 12-18: 문서상 00:00 UTC(09:00 KST)에 다시 차지만, 12-18엔 09:00 뒤에도 4006이 이어지다 13:25께 풀렸다 — 시각을 단정하지 않는다
+    why = ("Workers AI 무료 일일 한도 소진(4006) — 한도가 다시 차면 다음 수집부터 AI 번역으로 돌아감" if quota
            else f"워커 번역 실패({str(tr.get('topReason') or '이유 없음')[:80]})")
     return [{"source": "외신 번역", "file": rel, "status": "quota_out" if quota else "degraded_translation",
              "generatedAt": doc.get("generatedAt"), "ageHours": age_hours(doc.get("generatedAt"), now), "expectedMaxAgeHours": None,

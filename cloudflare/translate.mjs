@@ -161,7 +161,7 @@ export async function translateRoute(request, env) {
   return Response.json({ results }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
-// Workers AI 무료 일일 한도 소진(4006 'daily free allocation') — 00:00 UTC(09:00 KST)에 다시 찬다
+// Workers AI 무료 일일 한도 소진(4006 'daily free allocation') — 문서상 00:00 UTC에 다시 차지만 12-18엔 13:25 KST께 풀렸다(시각을 단정하지 않음)
 export const QUOTA_OUT = /\b4006\b|daily free allocation/i;
 
 // 번역 저장 열쇠: (종류·지시문·원문)의 SHA-256 앞 32자 — 지시문을 고치면 열쇠가 바뀌어 다시 번역한다

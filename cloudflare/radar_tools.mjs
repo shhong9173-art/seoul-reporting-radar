@@ -248,7 +248,7 @@ export async function health(ctx) {
       out.push(`[기자 전용] · 읽기용 축약본(오늘의 레이더·수집 상태가 원본 대신 읽음): ${blobs.map((b) => (n.has(b + LITE_SUFFIX)
         ? `${b} ${n.has(b) ? `${m(n.get(b))} → ` : ''}${m(n.get(b + LITE_SUFFIX))}` : `${b} 축약본 없음(다음 수집 때 생김 — 그동안 원본)`)).join(' · ')}`);
     }
-    // 12-18: 외신 번역 저장(translate.mjs tr_cache) — Workers AI 무료 일일 한도(10,000 neurons, 00:00 UTC = 09:00 KST에 다시 참)를 아끼려고
+    // 12-18: 외신 번역 저장(translate.mjs tr_cache) — Workers AI 무료 일일 한도(10,000 neurons)를 아끼려고. '오늘'은 문서상 재충전 시각인 00:00 UTC부터 센다
     // 같은 글은 다시 번역하지 않는다. 오늘 새로 번역해 저장한 수가 한도를 하루에 얼마나 쓰는지의 눈금이다(번역문은 안 보임)
     const tc = await storeOp(ctx, 'trcache.stats', { since: new Date(Math.floor(ctx.now.getTime() / 86400000) * 86400000).toISOString() }).catch(() => null);
     if (tc) out.push(`[기자 전용] · 외신 번역 저장(Workers AI 무료 한도 아끼기): 오늘(09:00 KST부터) 새 AI 번역 ${tc.today}건 · 저장 ${tc.total}줄(같은 글은 다시 번역 안 함)`);
