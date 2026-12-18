@@ -2,7 +2,7 @@
 
 Exact DART receipt, same-issuer original reference and separately retrieved
 official documents are required for an amended-vs-original comparison.
-Google News RSS hits are discovery results, NOT verified prior coverage of the
+Bing News RSS hits (12-18: Google News off) are discovery results, NOT verified prior coverage of the
 same contract, and zero results NEVER proves an unpublished exclusive.
 """
 from __future__ import annotations

@@ -40,6 +40,26 @@ class CompareRecentObservedExclusives(unittest.TestCase):
         self.assertEqual(out["newsOnlyObserved"],0)
         self.assertFalse(out["domesticUnreportedProved"])
 
+    def test_publisher_urls_after_google_off_12_18(self):
+        # 구글을 끈 뒤 메인 뉴스는 매체 원문 주소(네이버 originallink) — 버리지 않는다
+        pub=dict(item("[단독] 현대제철 사고 - 한국경제","x"),url="https://www.hankyung.com/article/2026101912345")
+        http=dict(item("[단독] 천보 배터리 수출","y"),url="http://www.newsis.com/view/?id=NISX20261019")
+        out=audit([pub,http],hist([]),now=NOW)
+        self.assertEqual(out["newsIndexObservedExclusive"],2)
+        self.assertEqual(out["newsOnlyObserved"],2)
+        for bad in ("https://example.test/a","https://127.0.0.1/a","javascript:alert(1)","https://u:p@news.example.com/a"):
+            self.assertEqual(audit([dict(pub,url=bad)],hist([]),now=NOW)["newsIndexObservedExclusive"],0,bad)
+
+    def test_same_story_matched_by_title_across_google_and_publisher_urls(self):
+        g=item("[단독] 현대제철 사고 - 한국경제","steel")                                      # 구글 시절 색인 줄
+        pub=dict(item("[단독] 현대제철 사고","z"),url="https://www.hankyung.com/article/2026101912345")
+        other=dict(item("[단독] 기아 새 공장","k"),url="https://www.mk.co.kr/news/1")
+        out=audit([pub,other],hist([g]),now=NOW)
+        self.assertEqual(out["observedInBoth"],1)
+        self.assertEqual(out["newsOnlyObserved"],1)
+        self.assertEqual(out["historyOnlyObserved"],0)
+        self.assertEqual(out["newsOnlyExamples"][0]["title"],"[단독] 기아 새 공장")
+
     def test_corrupt_historical_source_never_marked_empty(self):
         for bad in [None,{},{"status":"unavailable","items":[],"itemCount":0},
                     {**hist([]),"itemCount":4},

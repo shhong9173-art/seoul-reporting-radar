@@ -19,7 +19,6 @@ except ImportError:  # scripts/ 안에서 직접 돌 때
 
 KST=timezone(timedelta(hours=9))
 OFFICIAL="https://www.car.go.kr/ri/stat/list.do"
-RSS="https://news.google.com/rss/search"
 TARGETS={"26V664000":("G80","제네시스"),"26V588000":("아이오닉9",)}
 MAX_BYTES=500_000
 
@@ -40,7 +39,7 @@ def get(url):
     u=urlsplit(url)
     if (u.scheme,u.hostname,u.path) not in (
         ("https","www.car.go.kr","/ri/stat/list.do"),
-        ("https","news.google.com","/rss/search")):
+        ("https","www.bing.com","/news/search")):   # 12-18: 구글 뉴스 RSS 대신 빙 뉴스 RSS(robots.txt 허용)
         raise ValueError("source_url_not_allowlisted")
     with urlopen(Request(url,headers={
         "User-Agent":"industry-newsroom-public-evidence-screen/1.0",

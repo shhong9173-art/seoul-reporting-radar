@@ -190,3 +190,25 @@ def bing_as_google_rss(raw):
                    + "</description>" + (f"<source>{escape(src)}</source>" if src else "") + "</item>")
     out.append("</channel></rss>")
     return "".join(out).encode("utf-8")
+
+
+# 12-18: 구글 뉴스를 끈 뒤 기사 주소는 매체 원문(네이버 originallink·빙 원문)이다. 예전처럼 'https://news.google.com/'으로 시작하는 주소만
+# 받던 검사는 빙·네이버 기사를 모두 버렸다(특허·투자 탐색의 보도 확인, [단독] 색인 대조 — 12-18 11:03부터 0건).
+# 여기서는 기사 주소로 받아도 되는 꼴만 본다: http(s), 점이 있는 호스트 이름(IP·예약 도메인 아님), 계정 정보 없음, 1200자 이하.
+# 예전에 쌓인 구글 뉴스 주소도 그대로 받는다(남은 저장본).
+_RESERVED_TLDS = frozenset({"test", "example", "invalid", "localhost", "local", "internal", "lan", "home", "corp"})
+
+
+def public_article_url(url):
+    if not isinstance(url, str) or not url or len(url) > 1200 or any(c.isspace() or ord(c) < 32 for c in url):
+        return False
+    try:
+        u = urllib.parse.urlsplit(url)
+        port = u.port
+    except ValueError:
+        return False
+    host = (u.hostname or "").rstrip(".").lower()
+    if (u.scheme not in ("https", "http") or not host or "." not in host or u.username or u.password
+            or port not in (None, 80, 443) or ":" in host or re.fullmatch(r"[\d.]+", host)):
+        return False
+    return host.rsplit(".", 1)[-1] not in _RESERVED_TLDS
