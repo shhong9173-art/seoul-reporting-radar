@@ -210,6 +210,8 @@ def main():
     doc = run(items, now=now, previous=previous, older=older)
     ch = {k: sum(1 for r in doc["items"] if r.get("checkedAt") == doc["generatedAt"] and r["channels"].get(k, {}).get("status") == "ok")
           for k in ("naver", "bing", "google")}
+    if ss.google_note():
+        print(f"::warning title=radar-check-google::{ss.google_note()}")
     # Public log: counts only — never companies, titles or queries.
     print(f"::notice title=radar-check::항목 {doc['received']}(사건 낱말 없어 대조 안 함 {doc['noEventWord']}) · 대조 {doc['screened']}(규칙 바뀌어 다시 {doc['rechecked']} · 늦게 처음 {doc['late']}) · "
           + " · ".join(f"{k} {v}" for k, v in doc["counts"].items())

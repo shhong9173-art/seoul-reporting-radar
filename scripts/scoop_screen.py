@@ -857,8 +857,34 @@ def bing(q, *, get=None, sleep=time.sleep):
     return {**base, "items": base["items"] + extra}
 
 
+# 12-18: 구글 뉴스가 이 실행을 HTTP 429·503으로 막기 시작하면(GOOGLE_STOP_AFTER번 잇따르면) 이번 실행에서는 더 부르지 않는다 —
+# 호출 제한에 걸린 곳을 계속 두드리지 않는다(12-17 18:50 Auto Desk: 22개 모두 503·429). 그 뒤 구글 채널은 '실패'(0건 아님)로 남고
+# 판정은 네이버 + 빙으로 한다(구글만 실패면 판정에 영향 없음). 성공 한 번이면 셈을 처음부터.
+GOOGLE_STOP_AFTER = 3
+_GOOGLE = {"blocked": 0, "stopped": False, "skipped": 0}
+
+
+def reset_google():
+    _GOOGLE.update(blocked=0, stopped=False, skipped=0)
+
+
+def google_note():
+    """공개 로그 한 줄(건수만) — 이번 실행에서 구글을 멈췄으면."""
+    return (f"구글 뉴스가 {GOOGLE_STOP_AFTER}번 잇따라 HTTP 429·503 — 이번 실행에서 {_GOOGLE['skipped']}번 더 부르지 않음(구글 채널은 실패로, 판정은 네이버·빙)"
+            if _GOOGLE["stopped"] else None)
+
+
 def google(q, *, get=None):
-    return rss(f"https://news.google.com/rss/search?q={quote(q + ' when:365d')}&hl=ko&gl=KR&ceid=KR:ko", get=get)
+    if _GOOGLE["stopped"]:
+        _GOOGLE["skipped"] += 1
+        return {"status": "failed", "error": "구글 차단 — 이번 실행은 더 안 부름", "items": []}
+    out = rss(f"https://news.google.com/rss/search?q={quote(q + ' when:365d')}&hl=ko&gl=KR&ceid=KR:ko", get=get)
+    if out["status"] != "ok" and out.get("error") in ("HTTP 429", "HTTP 503"):
+        _GOOGLE["blocked"] += 1
+        _GOOGLE["stopped"] = _GOOGLE["blocked"] >= GOOGLE_STOP_AFTER
+    elif out["status"] == "ok":
+        _GOOGLE["blocked"] = 0
+    return out
 
 
 # ---------- judging ----------
@@ -1435,6 +1461,8 @@ def main():
     if a.out:
         Path(a.out).write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
     ch = {k: sum(1 for r in rows if r["channels"][k]["status"] == "ok") for k in ("naver", "bing", "google")}
+    if google_note():
+        print(f"::warning title=scoop-screen-google::{google_note()}")
     # Public log: counts only — never titles, companies or queries.
     print(f"::notice title=scoop-screen::후보 {len(rows)} · " + " · ".join(f"{k} {v}" for k, v in doc["counts"].items())
           + f" · 채널 정상 naver {ch['naver']}/{len(rows)} bing {ch['bing']}/{len(rows)} google {ch['google']}/{len(rows)}")
