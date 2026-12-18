@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T15:28:44+09:00",
+  "generatedAt": "2026-12-18T17:45:02+09:00",
   "status": "reporter_evidence_queue_not_exclusive",
   "sourceCoverage": "partial_source_coverage_not_zero_news",
   "sourceHealth": {
@@ -16,8 +16,8 @@
     },
     "dartBeat": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-18T07:44:58+09:00",
-      "rows": 42,
+      "generatedAt": "2026-12-18T17:44:15+09:00",
+      "rows": 45,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
       "uninspectedRelevantDetails": 0
@@ -59,7 +59,7 @@
     }
   },
   "countsByEvidenceTier": {
-    "new_official_receipt_review": 3,
+    "new_official_receipt_review": 4,
     "new_official_list_heading_review": 0,
     "verified_historical_investment_delta": 3,
     "verified_historical_numeric_delta": 42,
@@ -71,13 +71,13 @@
     "recentFrom": "2026-12-16",
     "through": "2026-12-18"
   },
-  "checkedOfficialRecentCandidates": 3,
+  "checkedOfficialRecentCandidates": 4,
   "recentOfficialTitleOnlyCount": 0,
-  "todayOnlyCount": 3,
+  "todayOnlyCount": 4,
   "historicalResearchCount": 52,
   "unlinkedHistoryTextMatchCount": 1,
   "correctionHistorySourceGate": "reviewed_unlinked_candidates_only",
-  "totalRows": 55,
+  "totalRows": 56,
   "excluded": {
     "invalid_original_identity": 0,
     "old_and_not_relevant": 0,
@@ -88,6 +88,44 @@
   "approvedArticles": 0,
   "warning": "공식 발행일≠수집일, 투자 종료 예정월 변경≠실제 지연, 정정문 변경란≠원공시 대조, 보도 검색 0건≠미보도. 미수집/부분수집≠사건 0건.",
   "items": [
+    {
+      "id": "new_official_receipt_review:DART:20261218800784",
+      "tier": "new_official_receipt_review",
+      "tierLabel": "최근 공식 접수 확인·본문 검증 전",
+      "company": "효성중공업",
+      "title": "효성중공업 · 청담동 오피스 신축공사 (계열사 거래)",
+      "officialDocumentDate": "2026-12-18",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "공식 DART 원문 표 확인: 청담동 오피스 신축공사 · 계약금액 255,300,000,000원 · 상대 트리니티에셋매니지먼트 주식회사 · 관계 계열회사. 실제 외부 신규고객 수주·출하·매출 실현은 미확인.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218800784"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "동일 계약 보도 기사 전문·첫 공시 날짜 확인",
+        "공시 표상 계약상대·관계·금액·기간 확인",
+        "공개된 최종 고객 자료와 발행법인 구분",
+        "내부 공급망 변경·장래 매출은 추정하지 않음"
+      ],
+      "officialTableTermsRetrieved": true,
+      "verifiedOfficialTableFields": {
+        "contract_subject": "청담동 오피스 신축공사",
+        "contract_amount": "255,300,000,000",
+        "counterparty": "트리니티에셋매니지먼트 주식회사",
+        "counterparty_relationship": "계열회사",
+        "supply_region": "서울특별시 강남구 청담동 52번지"
+      },
+      "inGroupCounterpartyPerIssuerFiling": true,
+      "externalNewCustomerVerified": false,
+      "actualShipmentsVerified": false,
+      "pressIndexNoHitsIsNotNoCoverage": true,
+      "editorialPriority": "related_party_reference_only"
+    },
     {
       "id": "new_official_receipt_review:DART:20261217800690",
       "tier": "new_official_receipt_review",
