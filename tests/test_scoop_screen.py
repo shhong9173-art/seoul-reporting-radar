@@ -368,6 +368,48 @@ class R:
         return self.body
 
 
+class GoogleBreaker(unittest.TestCase):
+    """12-18: 구글이 이 실행을 429·503으로 막기 시작하면 세 번째부터 더 부르지 않는다(호출 제한 존중)."""
+    def setUp(self):
+        s.reset_google()
+
+    def tearDown(self):
+        s.reset_google()
+
+    def test_stops_after_three_blocks_and_resets_on_success(self):
+        calls = []
+
+        class R:
+            def __init__(self, code, body=b""):
+                self.status_code, self.content = code, body
+
+        ok = b"<rss><channel><item><title>t</title><link>https://a.example/1</link></item></channel></rss>"
+        answers = [503, 200, 429, 429, 503]
+
+        def get(url, headers=None, timeout=None):
+            calls.append(url)
+            code = answers.pop(0) if answers else 200
+            return R(code, ok if code == 200 else b"")
+        self.assertEqual(s.google("포스코 철강", get=get)["error"], "HTTP 503")
+        self.assertEqual(s.google("포스코 철강", get=get)["status"], "ok")          # 성공하면 셈을 처음부터
+        for _ in range(3):
+            s.google("포스코 철강", get=get)                                           # 429·429·503 — 세 번 잇따름
+        self.assertEqual(len(calls), 5)
+        r = s.google("포스코 철강", get=get)
+        self.assertEqual((r["status"], len(calls)), ("failed", 5))                     # 더 부르지 않는다
+        self.assertIn("이번 실행은 더 안 부름", r["error"])
+        self.assertIn("1번 더 부르지 않음", s.google_note())
+        s.reset_google()
+        self.assertIsNone(s.google_note())
+
+    def test_other_failures_do_not_trip_it(self):
+        class R:
+            status_code, content = 404, b""
+        for _ in range(5):
+            s.google("포스코", get=lambda *a, **k: R())
+        self.assertIsNone(s.google_note())
+
+
 class BingNewest(unittest.TestCase):
     """11-03 탐침 127: 빙 RSS 기본 결과는 관련도 순이라 최근 기사가 빠질 수 있다 — 최신순도 받아 겹침을 빼고 붙인다."""
     @staticmethod
