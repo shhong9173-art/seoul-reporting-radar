@@ -94,12 +94,19 @@ jobs:
         env:
           # 12-17: 외신 제목 번역은 워커(Workers AI)만 — 구글 비공식 번역 주소는 robots.txt가 막는다. 토큰은 워커 인증에만
           MCP_ACCESS_TOKEN: ${{ secrets.MCP_ACCESS_TOKEN }}
+          # 12-18: 국내 검색어는 네이버 뉴스 API 1순위(구글 뉴스 RSS 끔 — robots.txt), 실패·부족하면 빙
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
         run: python collector.py
       - name: Validate industry RSS date and source-failure gates
         run: |
           python -m unittest discover -s tests -p 'test_industry_news_guard.py' -v
           python -m unittest discover -s tests -p 'test_industry_collector_dates.py' -v
+          python -m unittest discover -s tests -p 'test_news_naver_first.py' -v
       - name: Collect expanded industrial desk radar
+        env:
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
         run: python industry_collector.py
       - name: Merge expanded industrial desk radar
         run: python merge_industry.py
