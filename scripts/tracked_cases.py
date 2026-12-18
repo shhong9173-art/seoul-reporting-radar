@@ -102,7 +102,78 @@ def _courtlistener(case, token, cl_call, budget, get, sleep):
     return out
 
 
-def collect(cases, token, now, previous, *, cl_call, budget, get=None, sleep=time.sleep):
+# 12-18 대법원 새 사건 찾기: 사건 검색(GET search.aspx?Search=…&type=Docket — robots 허용·요청 간격 1초, 탐침 #2112: 'Hyundai Motor'로
+# 26-697·26-661이 나옴)에서 최근 두 해 사건 번호를 모아, 처음 보는 번호는 사건 JSON을 한 번 읽어 당사자 칸에 출입처 법인 이름이 있을 때만
+# 추적 사건으로 더한다(자동 발견 — 기자 전용 저장소에만, 설정 파일은 그대로). 출입처가 아닌 번호는 기억해 다시 읽지 않는다.
+SEARCH = "https://www.supremecourt.gov/search.aspx?Search={q}&type=Docket"
+SEARCH_NAMES = (("현대차", "Hyundai Motor"), ("기아", "Kia America"), ("기아", "Kia Corporation"), ("포스코", "POSCO"),
+                ("현대제철", "Hyundai Steel"), ("LG화학", "LG Chem"), ("한화솔루션", "Hanwha"), ("한국타이어", "Hankook"))
+PARTY_NAMES = [
+    ("현대차", r"Hyundai Motor (?:America|Company|Co\b|Manufacturing)|Genesis Motor America"),
+    ("기아", r"\bKia (?:America|Corporation|Corp\b|Motors (?:America|Corporation|Manufacturing)|Georgia)"),
+    ("포스코", r"\bPOSCO\b(?!\s*(?:International|Future|E&C|DX))"), ("현대제철", r"Hyundai Steel"), ("LG화학", r"\bLG Chem\b"),
+    ("한화솔루션", r"Hanwha (?:Q ?CELLS|Solutions)|\bQ ?CELLS\b"), ("한국타이어", r"Hankook Tire"), ("현대모비스", r"Hyundai Mobis|\bMobis\b"),
+    ("세아제강", r"SeAH Steel"), ("고려아연", r"Korea Zinc"), ("SK이노베이션", r"\bSK Innovation"),
+]
+DOCKET_NO = re.compile(r"docketfiles/html/public/(\d{2}[-A]\d{1,5})\.html", re.I)
+DISCOVER_GAP = 1.5      # robots 요청 간격 1초보다 넉넉히
+NEW_CASE_DAYS = 60      # 사건 등록이 이보다 최근이면 '새 사건 찾음'을 A로
+
+
+def party_beats(doc):
+    text = " ".join(str(doc.get(k) or "") for k in ("PetitionerTitle", "RespondentTitle", "AttorneyHeaderPetitioner", "AttorneyHeaderRespondent"))
+    for k in ("Petitioner", "Respondent", "Other"):
+        for x in doc.get(k) or []:
+            if isinstance(x, dict):
+                text += " " + " ".join(str(v) for v in x.values() if isinstance(v, str))
+    return sorted({ko for ko, rx in PARTY_NAMES if re.search(rx, text, re.I)})
+
+
+def discover(known_nos, prev, now, get, sleep, years=None):
+    """known_nos: 이미 추적하는 대법원 사건 번호. 돌려줌: (새로 찾은 사건 설정 목록, 출입처 아님으로 본 번호 목록, 점검 줄)."""
+    years = years or {str(now.year % 100), str((now.year - 1) % 100)}
+    skip = {f"scotus-{str(n).lower()}" for n in known_nos} | set(prev.get("notBeat") or [])
+    found_nos, errors, searched = [], [], 0
+    for ko, q in SEARCH_NAMES:
+        sleep(DISCOVER_GAP)
+        try:
+            r = get(SEARCH.format(q=q.replace(" ", "+")), headers=UA, timeout=40)
+            if r.status_code != 200:
+                raise RuntimeError(f"HTTP {r.status_code}")
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"{q} {str(e)[:40] or type(e).__name__}")
+            continue
+        searched += 1
+        for no in DOCKET_NO.findall(r.text or ""):
+            no = no.upper()
+            if no[:2] in years and f"scotus-{no.lower()}" not in skip and no not in found_nos:
+                found_nos.append(no)
+    new_cases, not_beat = [], []
+    for no in found_nos[:10]:
+        sleep(DISCOVER_GAP)
+        try:
+            r = get(SCOTUS_JSON.format(case=no), headers=UA, timeout=40)
+            doc = r.json() if r.status_code == 200 else None
+        except Exception:  # noqa: BLE001
+            doc = None
+        if not isinstance(doc, dict):
+            continue          # 못 읽은 번호는 다음 실행에 다시
+        beats = party_beats(doc)
+        if not beats:
+            not_beat.append(f"scotus-{no.lower()}")
+            continue
+        docketed = scotus_date(re.sub(r",", "", str(doc.get("DocketedDate") or ""))) or ""
+        title = re.sub(r"\s+", " ", str(doc.get("PetitionerTitle") or "")).strip()
+        new_cases.append({"id": f"scotus-{no.lower()}", "label": f"미국 대법원 {no} — {'·'.join(beats)} 당사자(자동 발견)", "beat": beats, "source": "scotus",
+                          "case": no, "url": f"https://www.supremecourt.gov/search.aspx?filename=/docket/docketfiles/html/public/{no}.html",
+                          "checkTerms": ["대법원", "미국"], "why": f"대법원 사건 검색으로 {now.date().isoformat()} 찾음 · 사건 등록 {docketed or '?'} · 상고인 칸 「{title[:120]}」",
+                          "discovered": now.isoformat(timespec="seconds"), "docketed": docketed})
+    check = {"source": "주요 사건 추적 대법원 새 사건 찾기", "status": "failed" if not searched else ("partial" if errors else "ok"),
+             "searched": searched, "candidates": len(found_nos), "found": len(new_cases), **({"error": "; ".join(errors)} if errors else {})}
+    return new_cases, not_beat, check
+
+
+def collect(cases, token, now, previous, *, cl_call, budget, get=None, sleep=time.sleep, discover_new=False):
     """cases: load_config() 결과. previous: 지난 doc['tracked'] 또는 None. 돌려줌: (tracked 구역, 점검 줄 목록)."""
     if get is None:
         import requests
@@ -110,6 +181,15 @@ def collect(cases, token, now, previous, *, cl_call, budget, get=None, sleep=tim
     stamp = now.isoformat(timespec="seconds")
     prev = previous or {}
     prev_cases = {c.get("id"): c for c in prev.get("cases") or [] if isinstance(c, dict)}
+    discovered = [c for c in prev.get("discovered") or [] if isinstance(c, dict) and c.get("id")]
+    not_beat = list(prev.get("notBeat") or [])
+    disc_check = None
+    if discover_new:
+        found, nb, disc_check = discover({c.get("case") for c in list(cases) + discovered if c.get("source") == "scotus" and c.get("case")},
+                                         prev, now, get, sleep)
+        discovered += found
+        not_beat = (not_beat + nb)[-500:]
+    cases = list(cases) + [c for c in discovered if c["id"] not in {x["id"] for x in cases}]
     seen = {k: list(v) for k, v in (prev.get("seen") or {}).items() if isinstance(v, list)}
     recent_from = (now.date() - dt.timedelta(days=RECENT_NEW_DAYS)).isoformat()
     out_cases, checks = [], []
@@ -125,6 +205,12 @@ def collect(cases, token, now, previous, *, cl_call, budget, get=None, sleep=tim
             rows, err = [], str(e)[:80] or type(e).__name__
         checks.append({"source": f"주요 사건 추적 {case['id']}", "status": "failed" if err else "ok", "returned": len(rows), **({"error": err} if err else {})})
         entries = {x["key"]: x for x in old.get("entries") or [] if isinstance(x, dict) and x.get("key")}
+        if case.get("discovered") and case["id"] not in prev_cases:
+            # 자동 발견한 사건은 '찾음' 한 줄을 먼저 — 등록이 NEW_CASE_DAYS일 안이면 A(출입처가 당사자인 대법원 새 사건)
+            recent_case = (case.get("docketed") or "") >= (now.date() - dt.timedelta(days=NEW_CASE_DAYS)).isoformat()
+            entries["found"] = {"key": "found", "id": f"track:{case['id']}:found", "date": case.get("docketed") or now.date().isoformat(),
+                                "text": f"출입처가 당사자인 대법원 사건을 새로 찾음 — {case.get('why') or ''}", "tier": "A" if recent_case else "B",
+                                "why": "대법원 새 사건(자동 발견)", "firstSeen": stamp, "isNew": True, "baseline": False}
         for r in rows:
             if r["key"] in known:
                 continue
@@ -138,9 +224,11 @@ def collect(cases, token, now, previous, *, cl_call, budget, get=None, sleep=tim
             seen[case["id"]] = order[-SEEN_MAX:]
         kept = sorted(entries.values(), key=lambda x: (x.get("date") or "", x.get("number") or 0), reverse=True)[:KEEP_ENTRIES]
         conf = next((x.get("conference") for x in kept if x.get("conference")), None)
-        out_cases.append({**{k: case.get(k) for k in ("id", "label", "beat", "source", "url", "checkTerms", "why", "docket", "case")},
+        out_cases.append({**{k: case.get(k) for k in ("id", "label", "beat", "source", "url", "checkTerms", "why", "docket", "case", "discovered")},
                           "checkedAt": stamp if not err else old.get("checkedAt"), "status": "failed" if err else "ok",
                           **({"error": err} if err else {}), **({"conference": conf} if conf else {}), "entries": kept})
         if case is not cases[-1]:
             sleep(1.0)
-    return {"generatedAt": stamp, "cases": out_cases, "seen": seen}, checks
+    if disc_check:
+        checks.append(disc_check)
+    return {"generatedAt": stamp, "cases": out_cases, "seen": seen, "discovered": discovered, "notBeat": not_beat}, checks

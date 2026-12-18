@@ -1697,3 +1697,12 @@
   - 12-18 21:36 첫 실행 결과:
     - Louisiana Illuminator: robots.txt가 ClaudeBot·anthropic-ai·Claude-Web을 막아 읽지 않음(robots 차단 목록에 남는다).
     - The Lens NOLA·The Current GA: 허용·정상(그 시각 출입처 글 없음).
+- 진행 중인 주요 소송 추적(us_litigation 화면 앞 구역 '주요 사건 추적', radar_today '미국 소송·ITC'):
+  - 대상: `data/tracked_cases.json`의 사건 — 도난 소송 MDL 3052, 대법원 26-661·26-697.
+  - 읽는 곳: 대법원 사건 JSON, CourtListener 사건 기록 API(토큰). 사건마다 실행당 한 번(#2109·#2111).
+  - 등급: 합의·승인·판결·대법원 회의 배정은 A.
+  - 대법원 회의 날짜는 '앞으로 14일 출입처 일정'에 '미국 법원 일정'으로 뜬다(#2110).
+  - 대법원 새 사건 찾기(#2113):
+    - 사건 검색(Hyundai Motor·Kia America·POSCO 등 8개 낱말, 최근 두 해 번호)에서 처음 보는 번호는 사건 JSON을 한 번 읽는다.
+    - 당사자 칸에 출입처 법인 이름이 있으면 추적 사건으로 더한다(저장소에만). 등록 60일 안이면 '새로 찾음' A.
+    - 출입처가 아닌 번호는 기억해 다시 읽지 않는다.
