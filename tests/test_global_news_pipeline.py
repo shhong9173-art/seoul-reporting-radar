@@ -995,6 +995,12 @@ class WorkerTranslateFailures(unittest.TestCase):
         self.assertEqual(gc.translate("Hyundai headline 07"), ("번역 07", "translated_ai"))
         self.assertIn("gemma-3-12b-it: 묶음 번호 꼴 어긋남", gc.WORKER_FAILS)
         gc.PRE_TITLES.clear()
+        # 출입처 외신이 먼저 간다(한도가 중간에 바닥나도 출입처 제목부터 AI 번역)
+        bodies.clear()
+        rows2 = [{"title": f"General {i}", "url": f"https://g/{i}", "summary": ""} for i in range(3)]
+        rows2.append({"title": "POSCO beat item", "url": "https://g/beat", "summary": "", "beatCompanies": ["포스코"]})
+        gc.pretranslate_titles(rows2, [])
+        self.assertEqual(bodies[0]["texts"][0], "POSCO beat item")
 
     def test_translation_summary_counts_only(self):
         gc._worker_fail("llama-4-scout-17b-16e-instruct: 4006: you have used up your daily free allocation")

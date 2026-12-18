@@ -466,8 +466,10 @@ PRE_TITLE_REQUEST = 16
 def pretranslate_titles(rows, previous):
     """지난 번역을 다시 쓸 줄(same_text_identity)을 빼고 남은 제목을 묶어 워커에 — {정리한 제목: 번역}. 실패는 WORKER_FAILS에(그 제목은 하나씩)."""
     cache = {x.get("url"): x for x in previous if isinstance(x, dict)} if isinstance(previous, list) else {}
-    titles = list(dict.fromkeys(clean(r.get("title") or "")[:1000] for r in rows
-                                if isinstance(r, dict) and r.get("title") and not same_text_identity(r, cache.get(r.get("url")))))
+    # 출입처 외신(beatCompanies)을 먼저 — 한도가 실행 중간에 바닥나면 기자 출입처 기사가 AI 번역을 먼저 받게(12-18)
+    ordered = sorted((r for r in rows if isinstance(r, dict)), key=lambda r: not r.get("beatCompanies"))
+    titles = list(dict.fromkeys(clean(r.get("title") or "")[:1000] for r in ordered
+                                if r.get("title") and not same_text_identity(r, cache.get(r.get("url")))))
     titles = [t for t in titles if t and not (looks_korean(t) and not re.search(r"[A-Za-z]{3,}", t))]
     out = {}
     for i in range(0, len(titles), PRE_TITLE_REQUEST):
