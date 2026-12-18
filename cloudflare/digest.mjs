@@ -2993,6 +2993,8 @@ export async function itemIndex(ctx) {
 
 // radar_health(기자 전용)에도 감시의 수집 상태를 싣는다 — 11-29: 굴뚝 측정(CleanSYS 0줄)·한전 전자입찰(접속 시간 초과)·태국 무역구제 실패 동안
 // radar_health 첫 줄은 '문제 0곳'(공개 원천만 센다)이었고, 감시 상태는 radar_today 맨 위에만 있었다
+const CHRONIC_FAIL_DAYS = 7;   // 12-18: 확인된 원천 쪽 사정으로 이만큼 넘게 연속 실패하면 안내 줄(scripts/radar_tool_views.py CHRONIC_DAYS와 같은 7일)
+
 export async function watchHealthLines(ctx) {
   const docs = await readFeeds(ctx, WATCHES.map((w) => w.feed), 8, { lite: true });   // 12-18: 큰 문서는 읽기용 축약본(screen.mjs LITE)
   return { lines: health(ctx, docs), total: WATCHES.length };
@@ -3014,7 +3016,7 @@ function health(ctx, docs) {
     const waiting = (d.checks ?? []).filter((c) => c.status === 'partial' && !c.error && c.pending);  // read budget, not a failure
     const paused = (d.checks ?? []).filter((c) => c.status === 'waiting');  // call budget or provider cooldown: 미확인, not a failure
     // 지분 감시(governance)는 정상 조회를 'checked', 자료 없음을 'no_data'로 적는다(11-04 첫 화면: '일부 실패 102건'으로 잘못 보임)
-    const failed = (d.checks ?? []).filter((c) => c.status && !['ok', 'unset', 'waiting', 'checked', 'no_data', 'off'].includes(c.status) && !waiting.includes(c) && !String(c.source ?? '').startsWith('공장등록 이름 규칙'));
+    const failedAll = (d.checks ?? []).filter((c) => c.status && !['ok', 'unset', 'waiting', 'checked', 'no_data', 'off'].includes(c.status) && !waiting.includes(c) && !String(c.source ?? '').startsWith('공장등록 이름 규칙'));
     const unset = (d.checks ?? []).filter((c) => c.status === 'unset');
     const issues = [];
     if (Number.isFinite(ageH) && ageH > (w.staleHours ?? 36)) issues.push(`⚠ ${Math.round(rawH)}시간 전 결과`);
@@ -3022,15 +3024,32 @@ function health(ctx, docs) {
     // 11-23: 주 1회 감시 중 평일에 실패분만 다시 묻는 곳(상표·건축허가)은 그렇게 적는다 — '상표 포스코홀딩스 일부 실패'가 한 주 내내 미확인인지 안 보였다
     // 11-27: 연달아 3번 넘게 실패한 원천은 몇 번째·언제부터인지 붙이고 앞에 둔다(한전 전자입찰 11-23부터 — 한 번 실패와 구분)
     const streak = (c) => d._returnedWatch?.fail?.[String(c.source ?? c.company ?? c.target ?? '').slice(0, 80)];
+    // 12-01: 원인을 확인해 둔 실패(수집기가 오류 뒤 ' · '로 붙인 확인 사정 — 한전 포털 전체 503)는 짧게 붙인다(우리 쪽 고장인지 바로 보이게)
+    const causeOf = (c) => String(c.error ?? '').split(' · ').slice(1).join(' · ').replace(/\s+/g, ' ').trim().split(' — ')[0];
+    const sinceNote = (f) => (Date.parse(f.since) < Date.parse(FAIL_TRACK_START) + 6 * 3600000 ? `${kstStamp(f.since)}(기록 시작) 전부터` : `${kstStamp(f.since)}부터`);
+    const shortCause = (cause) => (cause.length > 90 ? `${cause.slice(0, 89)}…` : cause);
     const streakNote = (c) => {
       const f = streak(c);
       if (!f || !(f.n >= 3) || !Number.isFinite(Date.parse(f.since))) return '';
-      const at = kstStamp(f.since);
-      // 12-01: 원인을 확인해 둔 실패(수집기가 오류 뒤 ' · '로 붙인 확인 사정 — 한전 포털 전체 503)는 짧게 붙인다(우리 쪽 고장인지 바로 보이게)
-      const cause = String(c.error ?? '').split(' · ').slice(1).join(' · ').replace(/\s+/g, ' ').trim().split(' — ')[0];
-      return ` — ${f.n}회 연속 실패, ${Date.parse(f.since) < Date.parse(FAIL_TRACK_START) + 6 * 3600000 ? `${at}(기록 시작) 전부터` : `${at}부터`}`
-        + (cause ? ` · 확인된 사정: ${cause.length > 90 ? `${cause.slice(0, 89)}…` : cause}` : '');
+      const cause = causeOf(c);
+      return ` — ${f.n}회 연속 실패, ${sinceNote(f)}` + (cause ? ` · 확인된 사정: ${shortCause(cause)}` : '');
     };
+    // 12-18: 원천 쪽 사정이 확인된(수집기가 붙인 확인 사정이 있는) 연속 실패가 7일을 넘으면 알려진 한계로 보고 '확인할 곳'(⚠)이 아니라
+    // 맨 끝 안내 줄(· )로 — 한전 전자입찰(전력데이터개방포털 전체 중단, 52회)이 3주째 즉시 알림·아침 화면이 옮기는 수집 상태 4줄 중 한 줄을
+    // 차지했다. 그 부분은 여전히 미확인이라 줄은 지우지 않는다. 사정이 확인되지 않은 실패는 며칠째든 그대로 확인할 곳
+    const chronicDays = (c) => {
+      const f = streak(c);
+      const t = Date.parse(f?.since ?? '');
+      return f && f.n >= 3 && causeOf(c) && Number.isFinite(t) ? (ctx.now.getTime() - t) / 86400000 : 0;
+    };
+    const chronic = failedAll.filter((c) => chronicDays(c) >= CHRONIC_FAIL_DAYS);
+    const failed = failedAll.filter((c) => !chronic.includes(c));
+    for (const c of chronic) {
+      const f = streak(c);
+      const before = Date.parse(f.since) < Date.parse(FAIL_TRACK_START) + 6 * 3600000;
+      info.push(`· ${w.label}: ${c.source ?? c.company ?? c.target} — 원천 쪽 장기 중단 ${Math.floor(chronicDays(c))}일${before ? ' 넘게' : '째'}`
+        + `(${f.n}회 연속 실패, ${sinceNote(f)}) · 확인된 사정: ${shortCause(causeOf(c))} — 알려진 한계라 확인할 곳에는 안 셈 · 그 부분 0건은 미확인`);
+    }
     const shown = [...failed].sort((a, b) => (streak(b)?.n ?? 0) - (streak(a)?.n ?? 0));
     // 11-30: 3곳만 이름을 적고 나머지는 '외 n곳'(화면이 '일부 실패 4건(양산시, 구미시, 청주시)'로 한 곳이 말없이 빠졌다)
     // 12-01: 같은 질의 묶음(원천 이름 첫 낱말이 같은 것 — '공장등록 HL만도'·'공장등록 한국지엠' …)이 셋 넘게 실패하면 한 덩어리로 세고

@@ -10982,6 +10982,30 @@ test('수집 상태(12-11): 연속 실패가 3번 안 된 원천은 처음 실�
   assert.doesNotMatch(h5, /처음 실패/);
 });
 
+test('수집 상태(12-18): 원천 쪽 사정이 확인된 연속 실패가 7일을 넘으면 확인할 곳(⚠)이 아니라 안내 줄로 — 그 부분은 여전히 미확인', async () => {
+  const opts = PRIVATE();
+  const K = '한전 전자입찰';
+  const S = '시·도 보도자료';
+  const note = '11-30 기자 컴퓨터(국내)에서도 전력데이터개방포털 전체가 /503.html(서비스 일시 중단)로 넘어감 — 해외 IP 차단이 아니라 포털 중단';
+  const post = (at) => worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: at, status: 'partial', decisions: [], events: [], prices: [],
+      checks: [{ source: K, status: 'failed', error: `HTTP 503 · ${note}` }, { source: S, status: 'failed', error: 'ReadTimeout' }] }) }), opts.env, {});
+  for (const at of ['2026-12-01T08:30:00+09:00', '2026-12-01T15:20:00+09:00', '2026-12-02T08:30:00+09:00', '2026-12-07T08:30:00+09:00']) await post(at);
+  // 6일째: 아직 확인할 곳
+  const h6 = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-07T00:00:00Z') })).text;
+  assert.match(h6, /^- 공정위·한전·원자재: 일부 실패 2건\(한전 전자입찰 — 4회 연속 실패, 12-01 08:30부터 · 확인된 사정: 11-30 기자 컴퓨터/m);
+  assert.doesNotMatch(h6, /장기 중단/);
+  // 7일 넘게: 확인 사정이 있는 한전은 안내 줄, 사정이 확인되지 않은 실패는 며칠째든 그대로 확인할 곳
+  await post('2026-12-09T08:30:00+09:00');
+  const h8 = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-09T00:00:00Z') })).text;
+  assert.match(h8, /^- 공정위·한전·원자재: 일부 실패 1건\(시·도 보도자료 — 5회 연속 실패, 12-01 08:30부터\) — 해당 부분 0건은 미확인$/m);
+  assert.match(h8, /^· 공정위·한전·원자재: 한전 전자입찰 — 원천 쪽 장기 중단 8일째\(5회 연속 실패, 12-01 08:30부터\) · 확인된 사정: 11-30 기자 컴퓨터\(국내\)에서도 전력데이터개방포털 전체가 \/503\.html\(서비스 일시 중단\)로 넘어감 — 알려진 한계라 확인할 곳에는 안 셈 · 그 부분 0건은 미확인$/m);
+  const hh = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-09T00:00:00Z') })).text;
+  assert.match(hh, /\[기자 전용\] ⚠ 공정위·한전·원자재: 일부 실패 1건\(시·도 보도자료/);
+  assert.match(hh, /\[기자 전용\] · 공정위·한전·원자재: 한전 전자입찰 — 원천 쪽 장기 중단 8일째/);
+  assert.doesNotMatch(hh, /⚠[^\n]*한전 전자입찰/);
+});
+
 test('kr local notices: a beat plant notice in a city is A, a city baseline is hidden, kr_official section=local lists it', async () => {
   const opts = PRIVATE();
   const env = opts.env;
