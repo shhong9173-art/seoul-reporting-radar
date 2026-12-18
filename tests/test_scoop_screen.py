@@ -937,6 +937,15 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.judge(buzz, before, now=now)[0], "미보도 후보")
         after = ch(("기아, 로봇 타스크 제어 특허 출원", "로봇 타스크 제어", "2026-12-13"))
         self.assertEqual(s.judge(buzz, after, now=now)[0], "관련 보도 있음")
+        # 12-16 경쟁지 실제 제목 — 기술을 다른 말로 풀어 썼어도 제목에 '특허'·'로봇'이면 관련 보도(같은 특허인지는 미확정)
+        rival = ch(("[단독] 기아, '작업마다 스스로 행동계획 바꾸는 로봇' 기술 특허 출원", "", "2026-12-16"))
+        v, ev = s.judge(buzz, rival, now=dt.datetime(2026, 12, 18, 8, 0, tzinfo=KST))
+        self.assertEqual(v, "관련 보도 있음")
+        self.assertIn("같은 특허인지 미확정", ev[0]["why"])
+        self.assertEqual(s.judge(plain, rival, now=dt.datetime(2026, 12, 18, 8, 0, tzinfo=KST))[0], "미보도 후보")   # 날짜 순 특허는 그대로
+        # '특허'가 없는 로봇 기사는 여전히 근거가 아니다
+        robot = ch(("기아, 로봇 사업 확대", "아틀라스", "2026-12-16"))
+        self.assertEqual(s.judge(buzz, robot, now=dt.datetime(2026, 12, 18, 8, 0, tzinfo=KST))[0], "미보도 후보")
 
     def test_domestic_recall_is_searched_by_model_strictly(self):
         # 10-31 운영 단서(clues.json 384a5fb21a248f1e) + 공지 줄(scoop.json details)

@@ -1144,7 +1144,10 @@ def judge(c, channels, *, now):
             # Numbers alone are never evidence of the same event. Preserve
             # related coverage for human review even without period/unit proof.
             term_hits = [t for t in terms if has(t, text)]
-            related = (lawsuit and (exact or party_match)) or len(term_hits) >= 2 or (key_term and has(key_term, a.get("title", "")))
+            # 12-18: 화제성 특허 — 특허 기사는 기술을 다른 말로 풀어 쓴다(공개 「로봇 타스크 제어」 ↔ 12-16 경쟁지 「기아, '작업마다 스스로
+            # 행동계획 바꾸는 로봇' 기술 특허 출원」). 제목에 '특허'와 앞 기술 낱말(로봇)이 있으면 관련 보도로 본다(같은 특허인지는 미확정)
+            patent_hit = bool(c.get("buzz")) and "특허" in a.get("title", "") and any(has(t, a.get("title", "")) for t in terms[:2])
+            related = (lawsuit and (exact or party_match)) or len(term_hits) >= 2 or (key_term and has(key_term, a.get("title", ""))) or patent_hit
             if not related:
                 continue
             unit = re.sub(r"\s+", "", c.get("unit") or "")
@@ -1160,10 +1163,12 @@ def judge(c, channels, *, now):
                 why,rank=("사건번호 일치 — 기사 원문 최종 확인 필요" if exact else "원고 일치 — 사건번호·거래 대상 추가 확인 필요"),1
             elif num_hits and same_context:
                 why, rank = f"같은 수치·단위·기간 및 사건 낱말({', '.join(num_hits[:2])}; {period}) — 동일 사건 최종 확인 필요", 2
+            elif patent_hit and len(term_hits) < 2:
+                why, rank = f"제목에 '특허'·기술 낱말({', '.join([t for t in terms[:2] if has(t, a.get('title', ''))][:2])}) — 같은 특허인지 미확정", 1
             else:
                 why, rank = f"낱말({', '.join(term_hits[:3])}) — 동일 사건 미확정", 1
             must = [m for m in c.get("must") or [] if m]
-            if rank and must and not any(m in text for m in must):
+            if rank and must and not patent_hit and not any(m in text for m in must):
                 # 같은 법의 다른 의원 개정안 기사(10-31 운영: 박덕흠 전기사업법 개정안 ↔ 박성훈 개정안 기사)
                 why, rank = f"낱말({', '.join(term_hits[:3])})은 겹치나 {'·'.join(must[:3])} 없음 — 다른 건 기사일 수 있음", 0
             key = a.get("url") or a.get("title")
