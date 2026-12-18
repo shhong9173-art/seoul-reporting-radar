@@ -3289,8 +3289,12 @@ export async function krOfficial(ctx, args) {
     out.push('   검증 상태: 지자체 공장등록 신고값(자동). 가동·투자 규모는 회사·지자체 확인 필요');
   }
   if (!section || section === 'gazette') {
-    const gz = (doc.gazette ?? []).filter((g) => matches(q, g.title, g.org, (g.teams ?? []).join(' '), g.summary));
-    out.push(`\n[관보 입법예고 · 출입처 업종 관련] ${gz.length}건`);
+    // 12-19: days=3을 줘도 12-11 공고까지 37건 전부가 나왔다 — days를 준 때만 관보 게재일 기준 그 기간 안으로 좁힌다
+    const gzDays = args.days === undefined || args.days === null ? null : clampInt(args.days, 1, 120, 30);
+    const gzSince = gzDays ? new Date(Date.now() + 9 * 3600000 - (gzDays - 1) * 86400000).toISOString().slice(0, 10) : null;
+    const gz = (doc.gazette ?? []).filter((g) => (!gzSince || !g.date || String(g.date).slice(0, 10) >= gzSince)
+      && matches(q, g.title, g.org, (g.teams ?? []).join(' '), g.summary));
+    out.push(`\n[관보 입법예고 · 출입처 업종 관련${gzDays ? ` · 최근 ${gzDays}일 게재` : ''}] ${gz.length}건`);
     for (const g of gz.slice(0, limit)) {
       out.push(`- ${g.isNew ? '[신규] ' : ''}${g.date} · ${g.org} · ${(g.teams ?? []).join('·')}${g.corrected ? ' · 정정' : ''}`);
       out.push(`   잡힌 사실: ${g.title}`);

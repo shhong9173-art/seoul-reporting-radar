@@ -5589,6 +5589,15 @@ test('kr_official 공장·관보 칸(12-13): limit보다 많으면 남은 수를
   const f = (await call('kr_official', { section: 'factory', limit: 2 }, opts)).text;
   assert.match(f, /\[최근 120일 등록 공장 · 등록일 기준\] 5곳[\s\S]*\n… 남은 3곳\(limit을 늘리거나 company로 좁히기\)\n/);
   for (const section of ['gazette', 'factory']) assert.doesNotMatch((await call('kr_official', { section, limit: 5 }, opts)).text, /… 남은 \d+(건|곳)\(limit을 늘리거나/, section);
+  // 12-19: 관보 칸도 days를 주면 게재일 기준 그 기간 안만(예전엔 days=3에도 37건 전부)
+  const kst = (d) => new Date(Date.now() + 9 * 3600000 - d * 86400000).toISOString().slice(0, 10);
+  const dated = { ...doc, gazette: [{ id: 'gz:new', date: kst(0), org: '국토교통부', teams: ['자동차'], title: '「자동차관리법 시행규칙」 입법예고 새것', url: 'https://gwanbo.go.kr/n' },
+    { id: 'gz:old', date: kst(10), org: '국토교통부', teams: ['자동차'], title: '「자동차관리법 시행규칙」 입법예고 옛것', url: 'https://gwanbo.go.kr/o' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(dated) }), opts.env, {})).status, 200);
+  const g3 = (await call('kr_official', { section: 'gazette', days: 3 }, opts)).text;
+  assert.match(g3, /\[관보 입법예고 · 출입처 업종 관련 · 최근 3일 게재\] 1건/);
+  assert.doesNotMatch(g3, /옛것/);
+  assert.match((await call('kr_official', { section: 'gazette' }, opts)).text, /\[관보 입법예고 · 출입처 업종 관련\] 2건[\s\S]*옛것/);
 });
 
 test('공장등록 주소 빈 칸이 채워지기만 한 줄(11-27 현대차 HMG Energy Park Anseong)은 C, 다른 변경이 함께면 그대로', async () => {
