@@ -341,6 +341,15 @@ def check_terms(ko_title: str, companies: list[str], en_title: str = "") -> list
     return out
 
 
+def drop_cut_number(desc: str) -> str:
+    """매체 RSS 설명이 숫자 중간에서 잘린 꼴('… more than 287,0 ...')이면 잘린 숫자 조각을 떼고 '…'만 남긴다.
+    12-18: InsideEVs 설명 '… stations to more than 287,0 ...'가 '통합 급속 충전소 287곳 돌파'로 옮겨졌다(실제 28만7천여 곳 — 숫자 꼬리가 잘림)."""
+    m = re.search(r"\s*(?:[\d.,]*\d[\d.,]*)\s*(?:\.\.\.|…)\s*$", desc or "")
+    if not m:
+        return desc or ""
+    return (desc[:m.start()].rstrip(" ,;:-") + " …").strip()
+
+
 def title_only(summary: str, title: str) -> bool:
     """구글 뉴스 RSS 설명 칸은 '제목 + 매체 이름'뿐이다 — 이걸 '요약'으로 번역하지 않는다(11-01: 요약 칸이 제목 번역 되풀이)."""
     norm = lambda t: re.sub(r"[^a-z0-9]+", "", (t or "").lower())
@@ -1100,7 +1109,7 @@ def parse(source: str, query: str) -> list[dict]:
             "category": "글로벌",
             "global": True,
             "globalSource": source,
-            "summary": "" if title_only(desc, title) else desc[:1000],
+            "summary": "" if title_only(desc, title) else drop_cut_number(desc[:1000]),
             "globalScore": score,
             "koTitle": "",
             "koSummary": "",

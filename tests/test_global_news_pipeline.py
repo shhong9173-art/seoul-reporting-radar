@@ -1099,6 +1099,18 @@ class WorkerTranslateFailures(unittest.TestCase):
             gc.get = orig_get
 
 
+class CutNumberInDescription(unittest.TestCase):
+    """12-18: 매체 RSS 설명이 숫자 중간에서 잘리면('more than 287,0 ...') 번역이 '287곳'이 됐다 — 잘린 숫자 조각은 뗀다"""
+    def test_drop_cut_number(self):
+        self.assertEqual(gc.drop_cut_number("bringing the total number of integrated DC fast-charging stations to more than 287,0 ..."),
+                         "bringing the total number of integrated DC fast-charging stations to more than …")
+        self.assertEqual(gc.drop_cut_number("Sales rose 12% to 65,432 units …"), "Sales rose 12% to 65,432 units …")   # 숫자 뒤 낱말이 있으면 그대로
+        self.assertEqual(gc.drop_cut_number("Sales rose 12% to 65,4…"), "Sales rose 12% to …")                       # 잘린 자리 바로 앞 숫자는 온전한지 알 수 없다
+        self.assertEqual(gc.drop_cut_number("Hyundai Motor Group is promoting Randy Parker ..."), "Hyundai Motor Group is promoting Randy Parker ...")
+        self.assertEqual(gc.drop_cut_number("Kia sold 65,432 units in November."), "Kia sold 65,432 units in November.")
+        self.assertEqual(gc.drop_cut_number(""), "")
+
+
 class MyMemoryEmailInBody(unittest.TestCase):
     """12-18: MyMemory 연락용 이메일은 요청 본문(POST)으로만 — 주소(URL)에 넣지 않는다. 본문을 안 받으면 익명 GET으로."""
     EMAIL = "reporter-test@example.com"
