@@ -20,6 +20,10 @@ from urllib.error import URLError
 from urllib.parse import urlencode, quote
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
+try:  # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS — 응답은 구글 꼴로 바꿔 아래 해석 그대로
+    from scripts.news_rss_provider import bing_as_google_rss, news_search_url
+except ImportError:  # scripts/ 안에서 직접 돌 때
+    from news_rss_provider import bing_as_google_rss, news_search_url
 
 KST = timezone(timedelta(hours=9))
 ENDPOINT = "https://opendart.fss.or.kr/api/fnlttSinglAcntAll.json"
@@ -299,23 +303,23 @@ def prior_news_candidates(company,period,year,fetch= None):
             return raw
     season="상반기 실적 매출" if period=="halfyear" else "연간 실적 매출"
     query=f"{company} {year} {season} when:365d"
-    url="https://news.google.com/rss/search?q="+quote(query)+"&hl=ko&gl=KR&ceid=KR:ko"
+    url=news_search_url(query)
     try:
-        root=ET.fromstring(fetch(url))
+        root=ET.fromstring(bing_as_google_rss(fetch(url)))
         if root.tag!="rss" or root.find("channel") is None:
-            raise ValueError("Google RSS 응답 형식 불일치")
+            raise ValueError("뉴스 RSS 응답 형식 불일치")
         articles=[]
         for item in root.findall("./channel/item")[:12]:
             headline=html.unescape(re.sub(r"<[^>]+>","",item.findtext("title") or "")).strip()
             link=(item.findtext("link") or "").strip()
-            if not headline or not link.startswith("https://news.google.com/"):
+            if not headline or not link.startswith("https://"):
                 continue
             articles.append({"title":headline[:220],"url":link,
                              "published":str(item.findtext("pubDate") or "")[:90]})
             if len(articles)>=4:
                 break
         return {
-            "query":query,"checkedVia":"Google News RSS", "items":articles,
+            "query":query,"checkedVia":"Bing News RSS", "items":articles,
             "status":("관련 보도 검색 결과 있음: 같은 사건 여부 직접 확인 필요" if articles else
                       "검색 범위 내 보도 미발견: 단독 판단 불가"),
         }

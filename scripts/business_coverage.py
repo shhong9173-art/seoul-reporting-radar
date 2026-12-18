@@ -17,6 +17,10 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.parse import quote
 from urllib.request import Request,urlopen
+try:  # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS — 응답은 구글 꼴로 바꿔 아래 해석 그대로
+    from scripts.news_rss_provider import bing_as_google_rss, news_search_url
+except ImportError:  # scripts/ 안에서 직접 돌 때
+    from news_rss_provider import bing_as_google_rss, news_search_url
 
 KST=timezone(timedelta(hours=9))
 TOPIC_QUERY={
@@ -62,20 +66,20 @@ def fetch_google(url):
 
 def check_one(f,fetch=fetch_google):
     q=query_for(f)
-    url="https://news.google.com/rss/search?q="+quote(q)+"&hl=ko&gl=KR&ceid=KR:ko"
+    url=news_search_url(q)
     output={"query":q,"searchedAt":datetime.now(KST).isoformat(timespec="seconds"),
-            "provider":"Google News RSS",
+            "provider":"Bing News RSS",
             "coverageDecision":"미검증: 검색은 같은 사건의 선행 보도를 확정하지 않음",
             "articles":[],"status":"unchecked"}
     try:
-        root=ET.fromstring(fetch(url))
+        root=ET.fromstring(bing_as_google_rss(fetch(url)))
         if root.tag!="rss" or root.find("channel") is None:
-            raise ValueError("Google RSS 응답 형식 불일치")
+            raise ValueError("뉴스 RSS 응답 형식 불일치")
         for item in root.findall("./channel/item")[:15]:
             raw=(item.findtext("title") or "")
             name=html.unescape(re.sub(r"<[^>]*>","",raw)).strip()[:240]
             link=(item.findtext("link") or "").strip()
-            if not name or not link.startswith("https://news.google.com/"):
+            if not name or not link.startswith("https://"):
                 continue
             output["articles"].append({"title":name,"url":link,
                                        "published":str(item.findtext("pubDate") or "")[:90]})

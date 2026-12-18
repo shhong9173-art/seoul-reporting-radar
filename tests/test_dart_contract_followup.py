@@ -136,10 +136,13 @@ class FollowupReview(unittest.TestCase):
             self.assertEqual(x["pressIndexStatus"],"press_index_partial_failure")
             self.assertFalse(x["pressSearchCompleted"])
             self.assertEqual(x["indexedArticleCount"],0)
-    def test_news_feed_discards_untrusted_external_urls(self):
-        a=m.rss_index("sample",fetch=lambda u:rss(link="https://attacker.example/redirect"),now=NOW)
+    def test_news_feed_discards_unsafe_urls(self):
+        # 12-18: 빙 뉴스는 원문 주소를 준다 — https 원문은 받되(색인 단서일 뿐) http·javascript 같은 주소는 버린다
+        a=m.rss_index("sample",fetch=lambda u:rss(link="javascript:alert(1)"),now=NOW)
         self.assertEqual(a["status"],"no_index_hits")
         self.assertEqual(a["articles"],[])
+        b=m.rss_index("sample",fetch=lambda u:rss(link="http://plain.example/a"),now=NOW)
+        self.assertEqual(b["articles"],[])
     def test_source_receipt_identity_and_duplication(self):
         f=fixture()
         f["items"].append(copy.deepcopy(f["items"][0]))

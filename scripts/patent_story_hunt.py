@@ -16,6 +16,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+try:  # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS — 응답은 구글 꼴로 바꿔 아래 해석 그대로
+    from scripts.news_rss_provider import bing_as_google_rss, news_search_url
+except ImportError:  # scripts/ 안에서 직접 돌 때
+    from news_rss_provider import bing_as_google_rss, news_search_url
 
 KST=timezone(timedelta(hours=9))
 TOPIC_RULES=(
@@ -144,19 +148,19 @@ def search_press(row,fetch=rss_fetch):
     queries=news_queries(row)
     searches=[]
     for query in queries:
-        url="https://news.google.com/rss/search?q="+quote(query)+"&hl=ko&gl=KR&ceid=KR:ko"
+        url=news_search_url(query)
         try:
             raw=fetch(url)
             if len(raw)>450000 or b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
                 raise ValueError("RSS invalid or oversized")
-            tree=ET.fromstring(raw)
+            tree=ET.fromstring(bing_as_google_rss(raw))
             if tree.tag!="rss" or tree.find("channel") is None:
                 raise ValueError("RSS format invalid")
             hits=[]
             for story in tree.findall("./channel/item")[:10]:
                 headline=html.unescape(compact(story.findtext("title")))[:180]
                 uri=compact(story.findtext("link"))
-                if headline and uri.startswith("https://news.google.com/"):
+                if headline and uri.startswith("https://"):
                     hits.append({"title":headline,"url":uri,
                                  "publishedAt":compact(story.findtext("pubDate"))[:55]})
                 if len(hits)>=3:

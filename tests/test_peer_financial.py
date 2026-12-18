@@ -116,7 +116,8 @@ class FinancialResearchTests(unittest.TestCase):
         output=pf.prior_news_candidates("엘에스일렉트릭","halfyear",2026,fetch=fake)
         self.assertEqual(len(output["items"]),1)
         self.assertIn("같은 사건 여부 직접 확인",output["status"])
-        self.assertIn("365d",urls[0])
+        self.assertTrue(urls[0].startswith("https://www.bing.com/news/search?q="))   # 12-18: 구글 뉴스 끔 — 빙(기간 연산자 없음)
+        self.assertNotIn("when%3A",urls[0])
         self.assertNotIn("단독 확정",output["status"])
 
     def test_unavailable_news_search_cannot_certify_exclusive(self):
