@@ -123,6 +123,19 @@ class Parsers(unittest.TestCase):
         self.assertEqual(f.classify({"company": "기아", "units": 1204, "title": "[기아] 타스만 - BDC 관련 무상수리", "reason": "실내등이 꺼지지 않을 가능성"})[0], "B")
         self.assertEqual(f.classify({"company": None, "units": 500000, "title": "[포르쉐] 화재", "reason": "화재"})[0], "C")
 
+    def test_safety_words_with_particles_12_19(self):
+        # 12-19 운영: 4922 BMW 520d '뒤차 축으로의 동력 전달이 중단되어 차량의 구동력이 상실될 수 있음'이 안전 낱말 없이 B
+        bmw = f.classify({"company": "BMW코리아", "units": 1, "title": "[비엠더블유] BMW 520d - 추진축 관련 무상수리",
+                          "reason": "마찰 부식 및 마모가 진행될 수 있으며, 이런 경우 차량의 구동력이 상실될 수 있음"})
+        self.assertEqual(bmw[0], "A")
+        self.assertIn("동력상실", bmw[1])
+        stall = f.classify({"company": "현대차", "units": 300, "title": "[현대] 쏘나타 - 무상수리", "reason": "정차 시 시동이 꺼질 가능성"})
+        self.assertEqual(stall, ("A", "안전 관련 낱말(시동꺼)"))
+        fuel = f.classify({"company": "기아", "units": 300, "title": "[기아] K5 - 무상수리", "reason": "연료가 누출될 가능성"})
+        self.assertEqual(fuel, ("A", "안전 관련 낱말(연료누출)"))
+        # 낱말 사이 조사가 아닌 것은 그대로 안 잡는다
+        self.assertEqual(f.classify({"company": "기아", "units": 300, "title": "[기아] 니로 - 무상수리", "reason": "출력 저하 경고등 점등 가능성"})[0], "B")
+
 
 class Collect(unittest.TestCase):
     def test_board_brand_slip_and_pedal_action_12_01(self):
