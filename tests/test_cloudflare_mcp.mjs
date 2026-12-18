@@ -9054,6 +9054,18 @@ test('다가오는 해외 판정(11-30): 호주 공개기록(기자 컴퓨터 �
   assert.doesNotMatch((await call('trade_remedies', { section: 'ahead' }, opts)).text, /호주 공개기록은 기자 컴퓨터 수집/);
 });
 
+test('다가오는 해외 판정(12-19): 호주 장관 결정 시한(추정)마저 지났으면 지난 날수를 적는다', async () => {
+  const { foreignAhead } = await import('../cloudflare/ahead.mjs');
+  const nowMs = NOW.getTime();
+  const dmy = (ms) => { const d = new Date(ms + 9 * 3600000); return `${d.getUTCDate()} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+  const docs = (frAgo) => ({ 'trade-remedy': { auEpr: { status: 'ok', fetchedAt: new Date(nowMs - 3600000).toISOString(), cases: { 698: { title: '698 - Aluminium zinc coated steel', kind: 'Continuation', milestone: 'Final Report',
+    companies: ['KG스틸'], dates: { 'Final recommendation due no later than': dmy(nowMs - frAgo * 86400000) }, url: 'https://www.industry.gov.au/epr/698' } } } } });
+  const late = foreignAhead(docs(35), nowMs).find((a) => a.src === 'au');
+  assert.match(late.what, /^종료재심 장관 결정 시한\(추정 — 최종 권고 기한\+30일\) — 5일 지남\(연장 공고 또는 결정 공고 미확인\)$/);
+  const soon = foreignAhead(docs(14), nowMs).find((a) => a.src === 'au');
+  assert.equal(soon.what, '종료재심 장관 결정 시한(추정 — 최종 권고 기한+30일)');   // 아직 안 지났으면 그대로
+});
+
 test('저장소 blobs.raw(11-30): 본문을 JSON 문자열로 감싸지 않고 그대로 — blobs.get과 같은 글자, 없으면 null', async () => {
   const { storeRaw, storeOp } = await import('../cloudflare/store.mjs');
   const ctx = { env: { STORE: storeBinding() }, now: NOW };

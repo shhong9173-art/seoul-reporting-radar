@@ -99,7 +99,10 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
     }
     const fr = dmyIso(auDate(c.dates, 'Final recommendation due no later than'));
     if (fr && fr < today && fr >= addDays(today, -past)) {
-      out.push({ ...base, date: addDays(fr, 30), approx: true, what: `${kind} 장관 결정 시한(추정 — 최종 권고 기한+30일)`,
+      // 12-19: 장관 결정 시한(추정)마저 지났는데 '앞으로 N일' 목록에 날짜만 떠 아직 남은 시한처럼 읽혔다 — 지난 날수와 연장 가능성을 적는다
+      const md = addDays(fr, 30);
+      const over = md < today ? Math.round((Date.parse(today) - Date.parse(md)) / 86400000) : 0;
+      out.push({ ...base, date: md, approx: true, what: `${kind} 장관 결정 시한(추정 — 최종 권고 기한+30일)${over ? ` — ${over}일 지남(연장 공고 또는 결정 공고 미확인)` : ''}`,
         note: `최종 권고 기한 ${fr} 지남 · 진행 목록에 남아 있음(다음 단계 ${c.milestone || '?'}) — 결정 공고(ADN) 전`, basis: AU_MINISTER });
     }
   }
