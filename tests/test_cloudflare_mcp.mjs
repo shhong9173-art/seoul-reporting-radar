@@ -1478,6 +1478,15 @@ test('실패한 수집 실행 한 번 다시 요청(12-18): 국내 공공 원천
   assert.ok(slotNear('kr-insolvency.yml', new Date('2026-12-17T08:10:00Z')));   // 17:10 KST — 17:20 칸이 10분 뒤
   assert.deepEqual(rerunDue(wf, [], new Date('2026-12-17T08:10:00Z')), []);
   assert.deepEqual(rerunDue(wf, [{ rerunOf: 11 }], new Date('2026-12-17T09:00:00Z')), []);
+  // 12-18: 단독 레이더 요청 실행이 기다리다 취소되면(쓰기 묶음을 Auto Desk와 나눔) 한 번만 다시 요청 — 취소가 두 번 잇따르면 안 함, 다른 워크플로의 취소는 안 함
+  const sr = (runs) => ({ 'scoop-radar.yml': { runs } });
+  const c1 = { id: 41, at: '2026-12-17T23:00:29Z', c: 'cancelled', e: 'workflow_dispatch' };
+  const ok0 = { id: 40, at: '2026-12-17T21:40:30Z', c: 'success', e: 'workflow_dispatch' };
+  assert.deepEqual(rerunCandidates(sr([c1, ok0]), Date.parse('2026-12-17T23:30:00Z')), [{ workflow: 'scoop-radar.yml', runId: 41, at: c1.at, why: 'cancelled' }]);
+  assert.deepEqual(rerunCandidates(sr([{ ...c1, id: 42, at: '2026-12-17T23:40:00Z' }, c1, ok0]), Date.parse('2026-12-18T00:10:00Z')), []);
+  assert.deepEqual(rerunCandidates(sr([{ ...c1, e: 'push' }, ok0]), Date.parse('2026-12-17T23:30:00Z')), []);
+  assert.deepEqual(rerunCandidates({ 'kr-insolvency.yml': { runs: [{ ...c1 }, ok0] } }, Date.parse('2026-12-17T23:30:00Z')), []);
+  assert.deepEqual(rerunCandidates(sr([c1, ok0]), Date.parse('2026-12-17T23:10:00Z')), []);                 // 20분 안 됨
   // push(시험) 실행 실패는 다시 요청 안 함
   assert.deepEqual(rerunCandidates({ 'kr-insolvency.yml': { runs: [{ id: 12, at: '2026-12-17T08:20:00Z', c: 'failure', e: 'push' }] } }, Date.parse('2026-12-17T09:00:00Z')), []);
 });
