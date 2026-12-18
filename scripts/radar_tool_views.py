@@ -1185,6 +1185,29 @@ def publisher_robots_rows(root: Path, now: datetime):
              "note": f"{len(blocked)}곳은 robots.txt가 AI 수집기 이름 등을 막아 읽지 않음(하루 한 번 robots.txt 다시 확인) — 이 매체들의 새 기사 0건은 미확인"}]
 
 
+def translation_rows(root: Path, now: datetime):
+    """12-18: 외신 번역 상태 — Workers AI 무료 일일 한도가 바닥나면(4006) 외신이 보조 번역·영어 원제로 실린다. 그때만 한 줄(건수만)."""
+    rel = "digests/global_news_feed_health_latest.json"
+    doc = load(root / rel) or {}
+    tr = doc.get("translation") if isinstance(doc, dict) else None
+    if not isinstance(tr, dict) or not isinstance(tr.get("statuses"), dict):
+        return []
+    st = tr["statuses"]
+    num = lambda k: int(st.get(k) or 0) if str(st.get(k) or 0).isdigit() else 0
+    ai = sum(int(v) for k, v in st.items() if str(k).startswith("translated_ai") and str(v).isdigit())
+    fallback, failed = num("translated_fallback"), num("translation_failed")
+    quota = tr.get("quotaOut") is True
+    if not (quota or fallback or failed):
+        return []
+    why = ("Workers AI 무료 일일 한도 소진(4006) — 매일 09:00 KST(00:00 UTC)에 다시 참" if quota
+           else f"워커 번역 실패({str(tr.get('topReason') or '이유 없음')[:80]})")
+    return [{"source": "외신 번역", "file": rel, "status": "quota_out" if quota else "degraded_translation",
+             "generatedAt": doc.get("generatedAt"), "ageHours": age_hours(doc.get("generatedAt"), now), "expectedMaxAgeHours": None,
+             "problem": bool(quota or failed),
+             "note": f"{why} · 외신 {ai + fallback + failed}건 중 AI 번역 {ai} · 보조 번역(MyMemory) {fallback} · 번역 안 됨(영어 원제로 실음) {failed}"
+                     " — 번역 품질·요약이 평소보다 낮을 수 있음, 원문 확인"}]
+
+
 def build_health(root: Path, now: datetime):
     rows = []
     for label, rel, max_age, *flags in HEALTH_FILES:
@@ -1242,6 +1265,7 @@ def build_health(root: Path, now: datetime):
                          "note": f"연속 실패·부분 {obs.get('failStreak')}회, 마지막 실패 {obs.get('lastFail')}"})
     rows.extend(publisher_refusal_rows(root, now))
     rows.extend(publisher_robots_rows(root, now))
+    rows.extend(translation_rows(root, now))
     return {"schema": SCHEMA, "generatedAt": now.isoformat(timespec="seconds"),
             "rule": "수집 실패·미연결·부분 수집은 0건이 아니다. 이 목록의 문제 원천에서 나온 '없음'은 미확인으로 적는다.",
             "problemCount": sum(1 for r in rows if r["problem"]), "items": rows}

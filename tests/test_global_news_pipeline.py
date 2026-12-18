@@ -955,6 +955,15 @@ class WorkerTranslateFailures(unittest.TestCase):
         self.assertFalse(any("test-token" in k or "Hyundai plant" in k for k in gc.WORKER_FAILS))
         self.assertFalse(gc._WORKER_STATE["quotaOut"])
 
+    def test_translation_summary_counts_only(self):
+        gc._worker_fail("llama-4-scout-17b-16e-instruct: 4006: you have used up your daily free allocation")
+        out = gc.translation_summary([{"translationStatus": "translated_ai", "title": "A secret headline"},
+                                      {"translationStatus": "translation_failed"}, {"translationStatus": "translated_fallback"}])
+        self.assertEqual(out["statuses"], {"translated_ai": 1, "translation_failed": 1, "translated_fallback": 1})
+        self.assertEqual((out["workerFailures"], out["quotaOut"]), (1, True))
+        self.assertIn("4006", out["topReason"])
+        self.assertNotIn("secret", str(out))
+
     def test_quota_out_stops_worker_and_reuses_last_fallback(self):
         # 12-18: 한도 소진(4006)을 받으면 이번 실행은 워커를 더 안 부르고, 지난 보조 번역이 있으면 MyMemory도 다시 안 부른다
         import io

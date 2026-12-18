@@ -547,6 +547,28 @@ class Views(unittest.TestCase):
         self.assertIn("2곳은 robots.txt가 AI 수집기 이름 등을 막아 읽지 않음", r["note"])
         self.assertIn("0건은 미확인", r["note"])
 
+    def test_health_shows_translation_quota_row_only_when_degraded_12_18(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        write(tmp.name, "digests/global_news_feed_health_latest.json", {"generatedAt": "2026-10-19T17:00:00+09:00", "translation": {
+            "statuses": {"translated_ai": 11, "translated_fallback": 30, "translation_failed": 3}, "workerFailures": 2, "quotaOut": True,
+            "topReason": "llama-4-scout-17b-16e-instruct: 4006: you have used up your daily free allocation"}})
+        r = next(x for x in v.build_health(Path(tmp.name), NOW)["items"] if x["source"] == "외신 번역")
+        self.assertEqual((r["status"], r["problem"]), ("quota_out", True))
+        self.assertIn("Workers AI 무료 일일 한도 소진(4006)", r["note"])
+        self.assertIn("외신 44건 중 AI 번역 11 · 보조 번역(MyMemory) 30 · 번역 안 됨(영어 원제로 실음) 3", r["note"])
+        # 모두 AI 번역이면 줄이 없다
+        write(tmp.name, "digests/global_news_feed_health_latest.json", {"generatedAt": "2026-10-19T17:00:00+09:00", "translation": {
+            "statuses": {"translated_ai": 40, "translated_ai_mt": 2}, "workerFailures": 0, "quotaOut": False}})
+        self.assertFalse([x for x in v.build_health(Path(tmp.name), NOW)["items"] if x["source"] == "외신 번역"])
+        # 한도는 아닌데 보조 번역만 있으면 문제는 아니고 이유를 적는다
+        write(tmp.name, "digests/global_news_feed_health_latest.json", {"generatedAt": "2026-10-19T17:00:00+09:00", "translation": {
+            "statuses": {"translated_ai": 40, "translated_fallback": 2}, "workerFailures": 2, "quotaOut": False, "topReason": "HTTP 503"}})
+        r = next(x for x in v.build_health(Path(tmp.name), NOW)["items"] if x["source"] == "외신 번역")
+        self.assertEqual((r["status"], r["problem"]), ("degraded_translation", False))
+        self.assertIn("워커 번역 실패(HTTP 503)", r["note"])
+
     def test_big_picture_has_no_private_reporter_state(self):
         big = self.build()["big_picture"]
         blob = json.dumps(big, ensure_ascii=False)
