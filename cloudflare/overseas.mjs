@@ -2641,7 +2641,7 @@ async function buildingSection(ctx, q, days, limit) {
   const freshCount = rows.filter((x) => x.isNew).length;
   // 12-12: 저장된 결과 뒤 GitHub 실행 실패를 구역 머리에(radar_today에만 실패 줄이 있었다)
   const runNote = await runFailNote(ctx, 'kr-building.yml', doc.generatedAt);
-  const out = [`\n[공장 부지 건축허가 · 출입처 공장 ${doc.plants ?? '?'}곳 중 번지 확인 ${resolvedPlants(doc)}곳 · 허가일 최근 ${days}일] ${rows.length}건${freshCount ? `(이번에 새로 잡힘 ${freshCount})` : ''}${all.length - rows.length ? ` · 참고(C: 소규모·가설·이웃 건물) ${all.length - rows.length}건` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
+  const out = [`\n[공장 부지 건축허가 · 출입처 공장 ${doc.plants ?? '?'}곳 중 번지 확인 ${resolvedPlants(doc)}곳 · 허가일 최근 ${days}일${rows.some((x) => String(x.permitted ?? '') < from) ? ' · 그 안에 준공을 처음 본 지난 허가 포함' : ''}] ${rows.length}건${freshCount ? `(이번에 새로 잡힘 ${freshCount})` : ''}${all.length - rows.length ? ` · 참고(C: 소규모·가설·이웃 건물) ${all.length - rows.length}건` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
     ...(runNote ? [runNote] : []),
     `원천: ${checks.map((c) => `${c.source} ${c.status}${c.error ? `(${c.error})` : ''}${c.pending && c.pendingWhat ? `(${c.pendingWhat} 대기 ${c.pending}${c.pendingUnit ?? '건'} — ${c.pendingWhy ?? '다음 실행'})` : ''}`).join(' · ')}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
@@ -2656,7 +2656,10 @@ async function buildingSection(ctx, q, days, limit) {
   gap('시간 한도로 못 물은 번지', doc.archLeft, (x) => `${x.company} ${x.plant ?? ''}(${x.parcel ?? '?'})`);
   for (const x of rows.slice(0, limit)) {
     // 12-13: 줄마다 등급 — 신축 1,000㎡ 이상(A)과 증축·대수선(B)이 한 목록에 섞여 머리 '11건'만으로는 어느 줄이 A인지 몰랐다
-    out.push(`- ${x.isNew ? '[신규] ' : ''}${x.permitted ?? '?'} · ${x.tier ?? '?'} · ${x.company} · ${x.kind}${x.bldNm ? ` · ${x.bldNm}` : ''}${x.dupes ? ` (같은 허가 ${x.dupes}줄 — 관리번호만 다름)` : ''}`);
+    // 12-19: 허가일이 창 밖인데 준공을 창 안에 처음 본 줄은 머리 날짜가 허가일(예: 2026-03-26)뿐이라 '허가일 최근 14일' 목록에서 어긋나 보였다 —
+    // 무엇 때문에 이 목록에 들었는지(준공을 처음 본 날)를 머리에 붙인다
+    const lateIn = String(x.permitted ?? '') < from && String(x.changedAt ?? '').slice(0, 10) >= from;
+    out.push(`- ${x.isNew ? '[신규] ' : ''}${lateIn ? `허가 ${x.permitted ?? '?'} · 준공 처음 본 날 ${String(x.changedAt).slice(0, 10)}` : x.permitted ?? '?'} · ${x.tier ?? '?'} · ${x.company} · ${x.kind}${x.bldNm ? ` · ${x.bldNm}` : ''}${x.dupes ? ` (같은 허가 ${x.dupes}줄 — 관리번호만 다름)` : ''}`);
     out.push(`   잡힌 사실: ${buildingLine(x)}`);
     out.push(x.otherName
       ? `   검증 상태: 건물명에 다른 회사 이름('${x.otherName}') — 출입처 공장 번지에 붙은 이웃·계열사 건물로 보임(C). 건축주는 지자체(건축과) 확인`
