@@ -117,12 +117,13 @@ export const approxTokens = (s) => {
   const ascii = (t.match(/[\x00-\x7f]/g) ?? []).length;
   return Math.ceil(ascii / 4 + (t.length - ascii) / 1.5);
 };
-function meter(uses, model, kind, { r, err, input = '', output = '' } = {}) {
+function meter(uses, model, kind, { r, err, input = '', output = '', why = '' } = {}) {
   if (!Array.isArray(uses)) return;
   const u = r?.usage ?? r?.result?.usage;
   const real = Number.isFinite(u?.prompt_tokens) && Number.isFinite(u?.completion_tokens);
   // 12-18: 한도 소진 밖의 오류는 Workers AI 오류 번호를 종류 뒤에 붙여 둔다('batch:5007') — '그 밖의 실패'가 llama-3.1-8b 12번인데 까닭을 몰랐다
-  const code = err && !QUOTA_OUT.test(errText(err)) ? ((/\b(\d{4})\b/.exec(errText(err)) ?? [])[1] ?? 'err') : '';
+  // 12-19: 오류가 아닌 실패(묶음 번호 겹침 dup·범위 밖 range)도 까닭을 붙인다 — 오류 번호가 없어 '쓸 한국어 없음'과 구분이 안 됐다
+  const code = err && !QUOTA_OUT.test(errText(err)) ? ((/\b(\d{4})\b/.exec(errText(err)) ?? [])[1] ?? 'err') : (!err && why ? why : '');
   uses.push({ model: modelName(model), kind: code ? `${kind}:${code}` : kind, ok: !err && Boolean(output), quota: Boolean(err) && QUOTA_OUT.test(errText(err)),
     tin: err ? 0 : real ? u.prompt_tokens : approxTokens(input), tout: err ? 0 : real ? u.completion_tokens : approxTokens(output), est: !err && !real });
 }
@@ -223,19 +224,28 @@ export const BATCH_MAX = 8;
 const BATCH_NOTE = ' 여러 제목이 번호와 함께 주어진다. 제목마다 같은 번호를 붙여 한 줄에 하나씩, 입력과 같은 수만큼 옮긴다(예: "1. 번역"). '
   + '번호와 번역 말고 다른 말은 쓰지 않는다.';
 
-export function parseBatch(raw, n) {
-  const out = new Array(n).fill('');
-  const seen = new Set();
+// 12-19: 같은 번호가 두 번 나와도 그중 한국어 줄이 꼭 하나면 그 줄을 쓴다 — 작은 모델이 원문을 번호째 되풀이하고 번역을 붙이는 꼴
+// ('1. Hyundai …' / '1. 현대차 …')이 묶음 전체를 버리게 했다고 본다(12-18 하루 묶음 11번 실패 → 그 제목들이 하나씩 다시 번역돼
+// '제목 하나씩'이 무료 한도의 대부분 3,385뉴런). 한국어 줄이 둘 이상이거나 없으면 예전처럼 어긋남(null)
+export function batchProblem(raw, n) {
+  const cands = Array.from({ length: n }, () => []);
   for (const line of String(raw ?? '').split(/\r?\n/)) {
     const m = /^\s*(\d{1,2})\s*[.)\]:：]\s*(.+?)\s*$/.exec(line);
     if (!m) continue;
     const i = Number(m[1]) - 1;
-    if (i < 0 || i >= n || seen.has(i)) return null;
-    seen.add(i);
-    out[i] = m[2];
+    if (i < 0 || i >= n) return { why: 'range' };
+    cands[i].push(m[2]);
   }
-  return out;
+  const out = [];
+  for (const c of cands) {
+    if (c.length <= 1) { out.push(c[0] ?? ''); continue; }
+    const ko = c.filter((x) => /[가-힣]/.test(x));
+    if (ko.length !== 1) return { why: 'dup' };
+    out.push(ko[0]);
+  }
+  return { lines: out };
 }
+export const parseBatch = (raw, n) => batchProblem(raw, n).lines ?? null;
 
 // 12-18 저녁: 숫자는 값으로 견준다 — 지시문 예시대로 옮긴 '4억5천만달러'(원문 미리 바꾸기는 '4억5000만달러')와 '65,432대'를 옮긴
 // '6만5432대'가 글자로는 달라 맞는 묶음 줄을 버리고 하나씩 다시 불렀다(12-18 19시: 하나씩 616뉴런 · 묶음 29뉴런).
@@ -297,9 +307,10 @@ async function viaLlmBatch(env, texts, errs = [], uses = null) {
     try {
       const r = await env.AI.run(model, { messages: [{ role: 'system', content: SYSTEM + BATCH_NOTE },
         { role: 'user', content: user }], max_tokens: batchMaxTokens(texts), temperature: 0.1 });
-      const lines = parseBatch(llmText(r), texts.length);
-      meter(uses, model, 'batch', { r, input: SYSTEM + BATCH_NOTE + user, output: lines ? llmText(r) : '' });
-      if (!lines) { errs.push(`${modelName(model)}: 묶음 번호 꼴 어긋남`); continue; }
+      const parsed = batchProblem(llmText(r), texts.length);
+      const lines = parsed.lines ?? null;
+      meter(uses, model, 'batch', { r, input: SYSTEM + BATCH_NOTE + user, output: lines ? llmText(r) : '', why: parsed.why });
+      if (!lines) { errs.push(`${modelName(model)}: 묶음 번호 꼴 어긋남(${parsed.why})`); continue; }
       goodModel = model;
       return lines.map((line, i) => {
         const ko = cleanOutput(line);
