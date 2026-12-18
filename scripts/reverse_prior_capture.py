@@ -826,6 +826,12 @@ def match(article, items):
             continue   # 해외 공장·법인 기사 ↔ 국내 장소 항목(11-21 ①) — 같은 회사 항목으로만 센다
         if m["source"] in AWARD_SOURCES and (not ABROAD.search(title) or DOMESTIC_BUYER.search(title)):
             continue   # 국내 발주 기사 ↔ 해외 발주처 낙찰 항목 — 같은 회사 항목으로만 센다
+        # 12-18: 무역구제 기사 ↔ 공장 새 등록(주생산품 목록) — 공장등록의 품목 나열(열연·냉연·BPA)은 사건이 아니다. 「[단독] 철강 가격약속 수락
+        # 전례 없는 日…」이 미국 쪽 경로를 다 걸러 내자 10-26 '(주)포스코 공장 새 등록 … 열연·후판·냉연'과 이어졌다(11-21 「LG화학, 日 BPA
+        # 반덤핑관세 대상 제외」 ↔ '(주)엘지화학 … BPA' 공장 등록도 같은 꼴). 공장 기사(짓는다·증설·가동 등)면 그대로 잇는다
+        if ("관세·무역구제" in concepts and m["source"] == "kr-official" and m["text"].startswith("공장 새 등록")
+                and not PLANT_TITLE.search(title)):
+            continue
         # 무역구제 감시 항목 + 미국 관보 단서 + 어느 감시든 미국 상무부 관보 제목 꼴(12-18)
         trade_item = (m["source"] in TRADE_SOURCE_COUNTRY or m["source"] in US_ONLY_SOURCES or bool(m.get("own"))
                       or bool(US_NOTICE.search(m["text"])))

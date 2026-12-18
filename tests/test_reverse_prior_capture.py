@@ -268,6 +268,22 @@ class Capture(unittest.TestCase):
         self.assertEqual(v("[단독] 철강 가격약속 수락 전례 없는 日…13社 전원 퇴짜, 韓 열연·냉..."), "같은 회사 항목만")
         self.assertEqual(v("[단독] 포스코, 美 열연 상계관세 대응 로비 확대"), "먼저 잡은 후보")
 
+    def test_trade_article_does_not_link_to_factory_product_lists_12_18(self):
+        # #2088 뒤 19:35 운영: 같은 일본 가격약속 기사가 이번엔 10-26 포스코 공장 새 등록(주생산품 열연·후판·냉연)과 이어졌다
+        fac = r.mem("kr-official", "fac:posco", ["포스코"], "공장 새 등록 (주)포스코 철강재, 열연, 후판, 선재, 냉연, 용융아연, 전기강판", "2026-10-26T22:18:00+09:00")
+        v = lambda title: r.match({"title": title, "companies": ["포스코", "현대제철"], "published": "2026-12-17T10:04:00+09:00"}, [fac])[0]  # noqa: E731
+        self.assertEqual(v("[단독] 철강 가격약속 수락 전례 없는 日…13社 전원 퇴짜, 韓 열연·냉연"), "같은 회사 항목만")
+        self.assertEqual(v("[단독] 포스코, 열연 공장 새로 짓는다…관세 피해 대응"), "먼저 잡은 후보")      # 공장 기사는 그대로
+        # BPA 기사: 공장 등록(BPA 품목) 대신 일본 특수관세부회 자료
+        bpa_fac = r.mem("kr-official", "fac:lgchem", ["LG화학"], "공장 새 등록 (주)엘지화학 용성1-2단지 BZPG,Cumene,Phenol,Acetone,BPA,SAP,PC", "2026-11-03T14:38:00+09:00")
+        council = r.mem("jp-trade-remedy", "jpcouncil:20261120", ["LG화학"], "일본 재무성 특수관세부회 회의 자료 — 비스페놀A 관세 부과(확정) · 부과 대상에서 제외 LG화학",
+                        "2026-11-21T03:42:00+09:00")
+        verdict, best, _ = r.match({"title": "[단독] LG화학, 日 BPA 반덤핑관세 대상 제외…금호피앤비 7% 권고", "companies": ["LG화학"],
+                                    "published": "2026-11-21T22:12:00+09:00"}, [bpa_fac, council])
+        self.assertEqual((verdict, best["id"]), ("먼저 잡은 후보", "jpcouncil:20261120"))
+        self.assertEqual(r.match({"title": "[단독] LG화학, 日 BPA 반덤핑관세 대상 제외…금호피앤비 7% 권고", "companies": ["LG화학"],
+                                  "published": "2026-11-21T22:12:00+09:00"}, [bpa_fac])[0], "같은 회사 항목만")
+
     def test_us_patent_publication_counts_for_the_patent_exclusive_12_18(self):
         # 12-15 뉴스저널리즘 [단독] 「한화솔루션, 차세대 태양전지 효율 높일 신소재 美 특허 2건 공개」 — 레이더가 그 전에 미국 공개를 새로 봤다면 먼저 잡은 후보
         trace = {"generatedAt": "2026-12-16T07:20:00+09:00", "items": [
