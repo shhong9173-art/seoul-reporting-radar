@@ -89,6 +89,7 @@ STOP = {"공급계약", "공시", "회사", "국내", "해외", "기타", "합�
         "일반", "약식"}   # 12-18: 대량보유 보고 종류 꼬리표('(일반)'·'(약식)') — 낱말 하나로는 기사 제목에 안 나온다
 # Procedural or always-covered filings are not scoop candidates (first real run, 10/26: 특수관계인 거래·
 # 공정거래 자율준수·밸류업 계획·대표 변경이 '미보도 후보'로 올라왔다).
+NHTSA_COMPLAINT = re.compile(r"·\s*\d{8}\s*$")
 ADMIN = re.compile(r"특수관계인|공정거래자율준수|기업설명회|IR\)?개최|주주총회|최대주주등소유주식|자기주식취득결과|"
                    r"증권발행실적|투자설명서|기업지배구조보고서|감사보고서|결산실적공시예고|조회공시|풍문|매매거래정지|"
                    r"발행조건확정|증권신고서|영업\(잠정\)실적|잠정\)?실적|기업가치제고|대표이사|대표집행임원|사외이사|"
@@ -298,6 +299,10 @@ def from_clue(x):
     if not companies:
         return None
     if ADMIN.search(str(x.get("title") or "")):
+        return None
+    # 12-19: 미국 NHTSA 소비자 불만 한 건(ODI 번호 8자리 — 'Hyundai IONIQ 5 · 11730691')은 심사하지 않는다. 내용 요약 없이 번호뿐인 개인 신고라
+    # "현대차 IONIQ"로 찾아 늘 '미보도 후보' 1순위권에 올랐다(12-18 20:33 심사 4번째). 불만은 결함 확인이 아니고, 리콜은 따로 심사한다(US_RECALL_TITLE)
+    if x.get("source") == "NHTSA" and NHTSA_COMPLAINT.search(str(x.get("title") or "")):
         return None
     company = companies[0]
     title = str(x.get("title") or "")
