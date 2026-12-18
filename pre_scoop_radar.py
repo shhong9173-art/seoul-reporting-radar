@@ -464,6 +464,11 @@ def parse_ntis_detail(markup):
     return title, fields, "\n".join(line for line in lines if line)
 
 
+# 12-18 기자 결정(robots.txt가 막는 원천 정리): NTIS 웹 화면(사업공고 검색 ThSearchResultAnnouncementList·상세 rndgate)은 robots.txt가
+# 막아 부르지 않는다 — NTIS는 공식 Open API(인증키, scripts/ntis_public_project.py)만 쓴다. 잃는 것: 사업공고(과제 공모) 새 글 찾기
+NTIS_WEB_OFF = True
+
+
 def fetch_direct_ntis_announcements(max_items=12, query_terms=None, max_details=8, prior_items=None, known_dates=None):
     """Bounded official-source collection; round-robin prevents first-term starvation."""
     now = datetime.now(KST)
@@ -479,6 +484,10 @@ def fetch_direct_ntis_announcements(max_items=12, query_terms=None, max_details=
             "detailReused": 0, "detailDeferred": 0, "detailCircuitOpen": False, "knownOldSkipped": 0,
             "exclusions": {}, "sampleRows": [], "coverageLimited": False}
     DIRECT_DIAGNOSTICS["ntis-announcements"] = diag
+    if NTIS_WEB_OFF:
+        diag["status"] = "off"
+        diag["off"] = "12-18 기자 결정 — robots.txt가 막는 NTIS 웹 화면은 안 부름(공식 Open API만)"
+        return []
     if max_items < 1 or max_details < 1 or not active_terms:
         diag["status"] = "disabled_by_limit"
         return []

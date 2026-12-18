@@ -86,6 +86,8 @@ BROKEN_EXCLUSIONS={"detail_fetch_failed","detail_deferred_after_timeouts","detai
 def _health_direct(d):
     if not isinstance(d,dict):
         return "unknown"
+    if d.get("status")=="off":   # 12-18 기자 결정으로 끈 직접 수집(robots.txt가 막는 화면)
+        return "off"
     attempted=d.get("pagesAttempted",d.get("listPagesAttempted",
                d.get("queriesAttempted",1 if d.get("listFetched") is True else None)))
     fetched=d.get("pagesFetched",d.get("listPagesFetched",

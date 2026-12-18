@@ -1235,7 +1235,7 @@ def build_health(root: Path, now: datetime):
     for name, obs in sorted(((pre.get("sourceObservations") or {}).get("sources") or {}).items()):
         if not isinstance(obs, dict) or not name.startswith("direct:"):
             continue
-        if obs.get("failStreak", 0) or obs.get("status") not in ("checked_list_not_exhaustive", "index_responded", "ok"):
+        if obs.get("failStreak", 0) or obs.get("status") not in ("checked_list_not_exhaustive", "index_responded", "ok", "off"):
             rows.append({"source": f"직접 원천 {name[7:]}", "file": "pre_scoop.json", "status": obs.get("status"),
                          "generatedAt": obs.get("lastOk"), "ageHours": age_hours(obs.get("lastOk"), now),
                          "expectedMaxAgeHours": 12, "problem": True,
