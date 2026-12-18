@@ -13912,3 +13912,15 @@ test('partner_filings EIA 헝가리(12-19): 첨부 문서 없는 공고는 문�
   assert.match(p, /\n {3}문서: 없음\(첨부 없는 공고 — 문서고 검색 https:\/\/kormanyhivatalok\.hu\/dokumentumtar\?combine=Hankook 에서 번호로 찾기\) · 문서고 번호 209464\n/);
   assert.match(p, /검증 상태: [^\n]*헝가리 정부 기관 문서고 공고\(자동, 목록 제목·안내 칸[^\n]*결정문\(határozat\) 원문으로\)/);
 });
+
+test('kr_signals 머리(12-19): 기자 결정으로 끈 원천(off)은 미확인 목록·정상 분모에서 빼고 따로 적는다', async () => {
+  const opts = PRIVATE();
+  const post = async (feed, doc) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  await post('kr-signals', { schema: 'kr_signals/v1', generatedAt: '2026-12-18T15:20:00+09:00', ftc: [], prices: [], kepco: [], events: [], decisions: [],
+    checks: [{ source: '공정위 의결서', status: 'off', note: '끔(12-18 기자 결정 — robots.txt가 막는 원천, 공정위 보도자료·심의안건으로 대신)' },
+      { source: '한전 전자입찰', status: 'failed', error: 'ConnectTimeout' }, { source: '나라장터 낙찰', status: 'ok' }, { source: '원자재 가격', status: 'ok' }] });
+  const t = (await call('kr_signals', { section: 'ftc' }, { ...opts, now: new Date('2026-12-19T03:30:00+09:00') })).text;
+  assert.match(t, /질의 2\/3 정상 · 미확인\(0건 아님\): 한전 전자입찰\(ConnectTimeout\) · 꺼 둔 원천: 공정위 의결서 끔\(12-18 기자 결정 — robots\.txt가 막는 원천, 공정위 보도자료·심의안건으로 대신\) — 새 항목은 안 들어옴/);
+  assert.doesNotMatch(t, /공정위 의결서\(off\)/);
+  assert.match(t, /\[공정위 의결서 · [^\]]*\] 0건 \(수집 끔\(12-18 기자 결정[^)]*\) · 아래는 끄기 전에 받은 것\)/);
+});

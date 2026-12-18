@@ -3866,11 +3866,14 @@ export async function krSignals(ctx, args) {
   const days = clampInt(args.days, 1, 365, 60);
   const limit = clampInt(args.limit, 1, 60, 15);
   const checks = doc.checks ?? [];
-  const bad = checks.filter((c) => c.status !== 'ok');
+  // 12-19: 12-18 기자 결정으로 끈 원천(공정위 의결서 — robots.txt)이 'off' 그대로 미확인 목록에 섞였다 — 끈 원천은 따로 적고 실패로 세지 않는다
+  const off = checks.filter((c) => c.status === 'off');
+  const bad = checks.filter((c) => c.status !== 'ok' && c.status !== 'off');
   const runNote = await runFailNote(ctx, 'kr-signals.yml', doc.generatedAt);
   const out = [`국내 신호(공정위 의결서·심의안건·보도자료·한전 전자입찰·나라장터 낙찰·계약·국민연금 의결권·부처 보도자료·원자재 가격) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
     ...(runNote ? [runNote] : []),
-    `질의 ${checks.length - bad.length}/${checks.length} 정상${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.source}(${c.error ?? c.status}${c.pending ? `, 전문 대기 ${c.pending}건` : ''})`).join(', ')}` : ''}`,
+    `질의 ${checks.length - bad.length - off.length}/${checks.length - off.length} 정상${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.source}(${c.error ?? c.status}${c.pending ? `, 전문 대기 ${c.pending}건` : ''})`).join(', ')}` : ''}`
+      + `${off.length ? ` · 꺼 둔 원천: ${off.map((c) => `${c.source} ${c.note ?? '끔'}`).join(', ')} — 새 항목은 안 들어옴` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   if (!section || section === 'ftc') {
     const from = new Date(ctx.now.getTime() + 9 * 3600000 - days * 86400000).toISOString().slice(0, 10);
@@ -3878,7 +3881,7 @@ export async function krSignals(ctx, args) {
       .filter((d) => matches(q, d.name, ...(d.mentions ?? []).map((m) => m.company)))
       .filter((d) => args.include_mentions === true || args.include_mentions === 'true' || (d.mentions ?? []).some((m) => m.role !== '본문 언급' && !m.related));
     const f = checks.find((c) => c.source === '공정위 의결서');
-    out.push(`\n[공정위 의결서 · 의결일 또는 파일 등록 최근 ${days}일 · 출입처가 피심인·발주처·사건명에 있는 것] ${rows.length}건${f ? ` (목록 ${f.listed ?? '?'}건, 전문 읽음 ${f.read ?? 0}·대기 ${f.pending ?? 0})` : ''}`);
+    out.push(`\n[공정위 의결서 · 의결일 또는 파일 등록 최근 ${days}일 · 출입처가 피심인·발주처·사건명에 있는 것] ${rows.length}건${f?.status === 'off' ? ` (수집 ${f.note ?? '끔'} · 아래는 끄기 전에 받은 것)` : f ? ` (목록 ${f.listed ?? '?'}건, 전문 읽음 ${f.read ?? 0}·대기 ${f.pending ?? 0})` : ''}`);
     out.push('(본문에만 이름이 나오는 의결서는 include_mentions=true로 본다 — 시장점유율 표·경쟁사 언급이 대부분)');
     for (const d of rows.slice(0, limit)) {
       const roles = (d.mentions ?? []).map((m) => `${m.company} ${m.role}${m.related ? '(관련 기업)' : ''}${(m.orderAmounts ?? []).length ? ` · 주문 금액 ${m.orderAmounts.join(', ')}` : ''}`).join(' / ');
