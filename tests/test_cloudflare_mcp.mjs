@@ -9390,6 +9390,43 @@ test('scoop_reverse shows automatic prior-capture candidates by source with lead
   assert.equal(alertBeforeArticle(new Map([['x', '11-20 23:43']]), 'x', '2026-11-21T00:13:00+09:00'), ' 〔즉시 알림 보냄 11-20 23:43 — 30분 뒤 경쟁지 단독〕');
 });
 
+test('an opinion alerted under its court-list id (cit:) keeps the alert, verdict and package after CourtListener merges it (12-18)', async () => {
+  // 12-17 12:46 현대제철 Slip Op. 26-150 즉시 알림은 'cit:26-150'으로 기록됐는데, CourtListener가 올린 뒤 같은 판결은 'op:11441618' 한 줄이라
+  // radar_today A 줄·역추적 줄에 〔즉시 알림 보냄〕이 안 붙었다(12-18 SBS 「현대제철 패소, 美법원 보조금 첫 인정」)
+  const opts = PRIVATE();
+  const env = opts.env;
+  const op = (extra = {}) => ({ id: 'op:11441618', slipOp: '26-150', beat: ['현대제철'], courtId: 'cit', caseName: 'Hyundai Steel Co. v. United States',
+    dateFiled: '2026-10-25', firstSeen: '2026-10-25T07:50:00+09:00', role: '원고', url: 'https://www.courtlistener.com/opinion/11441618/x/', isNew: true, ...extra });
+  const ingest = (doc) => worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal((await ingest({ schema: 'us_litigation/v1', generatedAt: '2026-10-26T07:50:00+09:00', checks: [], cases: [], itc: [], opinions: [op()] })).status, 200);
+  await call('package_save', { name: 'alert-20261025', state: '미발제·확인 필요', title: '단독 후보 즉시 알림 10-25 · 누적 1건',
+    body: '[단독 후보 알림 12:46] 1건\n*[단독 후보] 현대제철, 美 국제무역법원 판결 나와 (홍성효/12:46)\n(확인) … · https://www.cit.uscourts.gov/sites/cit/files/26-150.pdf · id cit:26-150\n보낸 id: cit:26-150' }, opts);
+  const t = (await call('radar_today', { hours: 72 }, opts)).text;
+  assert.match(t, /id op:11441618[^\n]*〔즉시 알림 보냄 10-25 12:46〕/);
+  const { opinionAka } = await import('../cloudflare/digest.mjs');
+  assert.deepEqual(opinionAka(op()), ['cit:26-150']);
+  assert.equal(opinionAka({ id: 'cit:26-150', slipOp: '26-150' }), undefined);    // 법원 목록 줄은 자기 id 그대로
+  assert.equal(opinionAka({ id: 'op:1' }), undefined);                              // 판결 번호 없음
+  // 역추적(경쟁지 단독 ← 레이더 기억)도 옛 id로 알림을 찾는다
+  const doc = { schema: 'reverse_check/v1', generatedAt: '2026-10-26T19:20:00+09:00', windowDays: 30, memoryItems: 10, feedsLoaded: { 'us-litigation': true }, feedsFailed: [], feedsEmpty: [],
+    counts: {}, rules: [], articles: [{ articleId: 'sbs1', title: '[단독] 현대제철 패소, 美법원 보조금 첫 인정', published: '2026-10-26T10:51:00+09:00', source: 'SBS', companies: ['현대제철'],
+      verdict: '먼저 잡은 후보', sameCompanyItems: 1, best: { source: 'us-litigation', label: '미국 소송·판결', id: 'op:11441618', aka: ['cit:26-150'],
+        text: 'Hyundai Steel Co. v. United States opinion', seen: '2026-10-25T07:50+09:00', leadHours: 27, why: ['소송·판결', '판결'] } }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/reverse-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  assert.match((await call('scoop_reverse', {}, opts)).text, /· id op:11441618 〔즉시 알림 보냄 10-25 12:46 — 22\.1시간 뒤 경쟁지 단독〕/);
+  assert.match((await call('radar_today', { hours: 72 }, opts)).text, /먼저 잡은 후보 1건\(그중 즉시 알림을 보낸 항목 1건\)[\s\S]*· id op:11441618 〔즉시 알림 보냄 10-25 12:46 — 22\.1시간 뒤 경쟁지 단독〕/);
+  // 기자가 옛 id로 판정한 것(킬)은 새 id 줄에서도 숨긴다 · 옛 id에 이은 패키지는 처리 장부로 잇는다
+  const { viaAka } = await import('../cloudflare/handled.mjs');
+  assert.equal(viaAka(new Map([['cit:26-150', '킬']]), 'op:11441618', ['cit:26-150']), '킬');
+  assert.equal(viaAka(new Map([['op:11441618', '보류'], ['cit:26-150', '킬']]), 'op:11441618', ['cit:26-150']), '보류');   // 자기 id가 먼저
+  assert.equal(viaAka(new Map(), 'op:11441618', ['cit:26-150']), undefined);
+  assert.equal(viaAka(null, 'x'), undefined);
+  await call('package_save', { name: 'hyundai-steel-cit-26-150', state: '접음', title: '현대제철 CIT 판결', body: '판결 확인 · id cit:26-150' }, opts);
+  const hidden = (await call('radar_today', { hours: 72 }, opts)).text;
+  assert.doesNotMatch(hidden.split('[경쟁지 단독 역추적')[0], /id op:11441618/);
+  assert.match(hidden, /처리 장부로 숨김 1건/);
+});
+
 test('us_epa: a new model is A, an EV range change B, carryover C; tool shows EPA facts', async () => {
   const opts = PRIVATE();
   const env = opts.env;

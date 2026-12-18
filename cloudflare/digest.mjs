@@ -3,7 +3,7 @@
 // their silence is "미확인", not "nothing new".
 import { FAIL_TRACK_START, readFeed, readFeeds, weekdayHours } from './screen.mjs';
 import { storeOp } from './store.mjs';
-import { EXCLUDING, alertBeforeArticle, entryLabel, loadLedger, matchHandled } from './handled.mjs';
+import { EXCLUDING, alertBeforeArticle, entryLabel, loadLedger, matchHandled, viaAka } from './handled.mjs';
 import { dispatchHealth } from './dispatch.mjs';
 import { lineText } from './gloss.mjs';
 import { browserHealth } from './local_browser.mjs';
@@ -1576,7 +1576,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const x of lit?.opinions ?? []) {
     if (!fresh(x, opBase, 'dateFiled')) continue;
     const h = x.holding ? ` — 요지(원문) "${x.holding.length > 140 ? `${x.holding.slice(0, 140).trimEnd()}…` : x.holding}"${x.holdingKo ? ` (풀이: ${x.holdingKo})` : ''}` : ' — 요지 미추출(판결문 확인)';
-    push('A', W['us-litigation'], { kind: '미국 법원 판결', id: x.id, date: x.dateFiled, company: (x.beat ?? []).join('·'),
+    push('A', W['us-litigation'], { kind: '미국 법원 판결', id: x.id, aka: opinionAka(x), date: x.dateFiled, company: (x.beat ?? []).join('·'),
       fact: `${x.courtId === 'cit' ? '국제무역법원' : '연방순회항소법원'} 판결 「${x.caseName}」(${(x.beat ?? []).join('·')} ${x.role})${h}${x.reading ? ` · ${x.reading}` : ''}`, url: x.url,
       check: opinionHint(x) });
   }
@@ -2771,7 +2771,7 @@ export async function radarItems(request, env, deps = {}) {
   const { rows: fb } = await storeOp(ctx, 'feedback.latest', {});
   const judged = new Map(fb.map((r) => [r.item_id, r.verdict]));
   const items = collect(docs, cut, kstDate(cut), { now: nowMs, maint: maintenanceMemo(fb) })
-    .filter((x) => (x.tier === 'A' || x.tier === 'B') && x.check && typeof x.check === 'object' && !PRESS_SKIP.has(judged.get(x.id)) && !(x.parent && judged.get(x.parent) === '킬'))
+    .filter((x) => (x.tier === 'A' || x.tier === 'B') && x.check && typeof x.check === 'object' && !PRESS_SKIP.has(viaAka(judged, x.id, x.aka)) && !(x.parent && judged.get(x.parent) === '킬'))
     .map(({ tier, watch, id, date, company, fact, url, check }) => ({ tier, watch, id: String(id), date, company, fact: String(fact ?? '').slice(0, 300), url, check }));
   return Response.json({ generatedAt: ctx.now.toISOString(), hours, items }, { headers: { 'Cache-Control': 'no-store' } });
 }
@@ -3384,6 +3384,13 @@ export function mergeListingLines(events) {
   return { drop, merged };
 }
 
+// 판결의 옛 id(12-18): 국제무역법원 목록에서 먼저 본 판결은 'cit:번호'로 알림·판정·처리 기록이 남고, CourtListener가 올린 뒤에는 같은 판결이
+// 'op:…' 줄 하나로 합쳐진다(us_litigation_watch.merge_opinions). 12-17 12:46 현대제철 Slip Op. 26-150 즉시 알림이 A 줄(op:11441618)에 안 붙었다.
+export function opinionAka(x) {
+  const slip = String(x?.slipOp ?? '').trim();
+  return slip && !String(x?.id ?? '').startsWith('cit:') ? [`cit:${slip}`] : undefined;
+}
+
 // 오늘의 레이더 자료(도구 글과 기자 전용 화면 board.mjs가 같이 쓴다). 글 모양은 radarTodayText, 카드 모양은 board.mjs.
 export async function radarTodayData(ctx, args) {
   const nowMs = ctx.now.getTime();
@@ -3418,15 +3425,18 @@ export async function radarTodayData(ctx, args) {
   };
   const ledgerHidden = [];
   const all = found.filter((x) => {
-    const v = judged.get(x.id);
+    const v = viaAka(judged, x.id, x.aka);
     if (v && !showJudged) { hiddenBy[v] = (hiddenBy[v] ?? 0) + 1; return false; }
     const h = handledOf(x);
     if (h) {
       x.handled = h;
       if (!showJudged) { ledgerHidden.push(x); return false; }
     }
-    if (ledger?.alerted?.has(String(x.id))) x.alerted = ledger.alerted.get(String(x.id));
-    if (ledger?.skipped?.has(String(x.id))) x.alertSkip = ledger.skipped.get(String(x.id));
+    // 옛 id(aka)로 보낸 알림도 이 항목의 알림이다(12-17 cit:26-150 → op:11441618)
+    const sent = viaAka(ledger?.alerted, x.id, x.aka);
+    if (sent !== undefined) x.alerted = sent;
+    const skip = viaAka(ledger?.skipped, x.id, x.aka);
+    if (skip !== undefined) x.alertSkip = skip;
     return true;
   });
   // Automatic press check (radar_press_check.py): unreported first, then unchecked/미확인, then already covered.
@@ -3615,7 +3625,7 @@ export async function radarTodayText(ctx, args) {
       if (x.ask) block.push(`   물을 것: ${x.ask}`);
       block.push(...pressLines(checked.get(String(x.id)), kstStamp(press?.generatedAt), press?.generatedAt, x.fact));
       const w = d.wrote?.get(String(x.id));
-      block.push(`   ${x.url ? `원문: ${x.url} · ` : ''}자세히: ${x.tool} · id ${x.id}${judged.get(x.id) ? ` 〔판정: ${judged.get(x.id)}〕` : ''}${ledgerMark(x)}${w ? ` 〔기자 기사(자동 대조) ${String(w.published).slice(5, 10)} 「${String(w.title).slice(0, 40)}」〕` : ''}${x.alert ? ` 〔즉시 알림 대상: ${x.alert}〕` : ''}${x.leadFrom ? ' 〔취재 단서 — 감시 등급 A였지만 단독 후보에서 내림(11-18)〕' : ''}`);
+      block.push(`   ${x.url ? `원문: ${x.url} · ` : ''}자세히: ${x.tool} · id ${x.id}${viaAka(judged, x.id, x.aka) ? ` 〔판정: ${viaAka(judged, x.id, x.aka)}〕` : ''}${ledgerMark(x)}${w ? ` 〔기자 기사(자동 대조) ${String(w.published).slice(5, 10)} 「${String(w.title).slice(0, 40)}」〕` : ''}${x.alert ? ` 〔즉시 알림 대상: ${x.alert}〕` : ''}${x.leadFrom ? ' 〔취재 단서 — 감시 등급 A였지만 단독 후보에서 내림(11-18)〕' : ''}`);
       const size = block.reduce((a, l) => a + l.length + 1, 0);
       left -= 1;
       // 한 번 줄이기 시작하면 그 뒤(아래 등급 포함)는 모두 한 줄 — 긴 항목만 한 줄이 되고 짧은 다음 항목이 다시 온전한 꼴로 섞이지 않게(11-23 02:29 단독 데스크)
@@ -3633,11 +3643,11 @@ export async function radarTodayText(ctx, args) {
   }
   if (squeezed) out.push(`\n(글자 예산 때문에 ${squeezed}건은 한 줄로 줄임 — 줄 끝 id로 각 감시 도구를 열거나 company·hours로 좁혀 다시 보면 전체 글)`);
   if (firsts.length) {
-    const alertedFirst = firsts.filter((a) => alertBeforeArticle(d.ledger?.alerted, a.best.id, a.published)).length;
+    const alertedFirst = firsts.filter((a) => alertBeforeArticle(d.ledger?.alerted, a.best.id, a.published, a.best.aka)).length;
     out.push(`\n[경쟁지 단독 역추적 · 자동 후보, 사람 판정(Y/P/N) 전] 최근 14일 레이더가 먼저 잡은 후보 ${firsts.length}건${alertedFirst ? `(그중 즉시 알림을 보낸 항목 ${alertedFirst}건)` : ''} · 확인 ${kstStamp(rev.generatedAt)}`);
     for (const a of firsts.slice(0, 5)) {
       out.push(`- 기사 ${kstStamp(a.published)} · ${a.source ?? '?'} 「${String(a.title ?? '').slice(0, 70)}」 · 기사 id ${a.articleId}`);
-      out.push(`   레이더: ${kstStamp(a.best.seen)} ${a.best.label} — ${reverseClip(a.best.text, 90)} (${a.best.leadHours}시간 앞${(a.best.why ?? []).length ? `, 겹친 낱말 ${a.best.why.join('·')}` : ''})${reverseNumbersNote(a.best)} · id ${a.best.id}${alertBeforeArticle(d.ledger?.alerted, a.best.id, a.published)}`);
+      out.push(`   레이더: ${kstStamp(a.best.seen)} ${a.best.label} — ${reverseClip(a.best.text, 90)} (${a.best.leadHours}시간 앞${(a.best.why ?? []).length ? `, 겹친 낱말 ${a.best.why.join('·')}` : ''})${reverseNumbersNote(a.best)} · id ${a.best.id}${alertBeforeArticle(d.ledger?.alerted, a.best.id, a.published, a.best.aka)}`);
     }
     if (firsts.length > 5) out.push(`… 남은 ${firsts.length - 5}건`);
     out.push('판정은 기자가 한다: 기사 원문(매체 사이트)·최초 게재 시각과 레이더 원천 원문을 열어 같은 사실인지 본다. 자세히: scoop_reverse.');

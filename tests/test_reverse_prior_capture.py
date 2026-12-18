@@ -351,6 +351,20 @@ class Capture(unittest.TestCase):
         trace = {"items": [TRACE["items"][1]]}
         a = r.run(trace, docs, {"items": []}, now=NOW)["articles"][0]
         self.assertEqual((a["verdict"], a["best"]["id"]), ("먼저 잡은 후보", "op:1"))
+        self.assertNotIn("aka", a["best"])   # 판결 번호가 없으면 옛 id도 없다
+
+    def test_ruling_first_seen_on_the_court_list_keeps_its_old_id_12_18(self):
+        # 12-17 12:46 현대제철 Slip Op. 26-150 즉시 알림은 'cit:26-150'으로 기록됐고, CourtListener가 올린 뒤 같은 판결은 'op:11441618' 한 줄이다 —
+        # 화면이 알림 기록을 옛 id로도 찾도록 best에 aka로 넘긴다
+        docs = {"us-litigation": {"cases": [], "opinions": [
+            {"id": "op:1", "slipOp": "26-150", "beat": ["포스코"], "caseName": "POSCO v. United States",
+             "holding": "Sustaining the Department of Commerce's second remand redetermination", "firstSeen": "2026-10-28T07:50:00+09:00"},
+            {"id": "cit:26-151", "slipOp": "26-151", "beat": ["현대제철"], "caseName": "Hyundai Steel Co. v. United States", "firstSeen": "2026-10-28T07:50:00+09:00"}]}}
+        a = r.run({"items": [TRACE["items"][1]]}, docs, {"items": []}, now=NOW)["articles"][0]
+        self.assertEqual((a["verdict"], a["best"]["id"], a["best"]["aka"]), ("먼저 잡은 후보", "op:1", ["cit:26-150"]))
+        items = []
+        r._litigation(docs["us-litigation"], lambda m: m and items.append(m))
+        self.assertEqual({m["id"]: m.get("aka") for m in items}, {"op:1": ["cit:26-150"], "cit:26-151": None})   # 법원 목록 줄은 그대로
 
 
     def test_concept_only_long_filings_are_not_captures_but_bilingual_products_are(self):
