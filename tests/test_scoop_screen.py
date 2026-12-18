@@ -270,6 +270,34 @@ class Selection(unittest.TestCase):
         self.assertEqual(out["clue:c"], NOW.isoformat(timespec="seconds"))
         self.assertEqual(s.carry_first_seen([{"id": "x"}], None, NOW)[0]["firstSeen"], NOW.isoformat(timespec="seconds"))
 
+    def test_first_seen_survives_a_run_without_the_candidate(self):
+        # 12-18: DART 원문 연결 오류 실행에서 빠졌다 다음 실행에 돌아온 후보가 '처음 본 것'이 되면 안 된다
+        t1, t2 = "2026-11-16T15:10:00+09:00", "2026-12-18T07:10:00+09:00"
+        run1 = {"generatedAt": t1, "candidates": [{"id": "clue:a", "firstSeen": t1}, {"id": "clue:b", "firstSeen": t1}]}
+        run1["firstSeenById"] = s.first_seen_memory(run1["candidates"], None, s.dt.datetime.fromisoformat(t1))
+        gap_now = s.dt.datetime.fromisoformat(t2)
+        gap_rows = s.carry_first_seen([{"id": "clue:b"}], run1, gap_now)          # clue:a 빠짐
+        run2 = {"generatedAt": t2, "candidates": gap_rows, "firstSeenById": s.first_seen_memory(gap_rows, run1, gap_now)}
+        self.assertEqual(run2["firstSeenById"]["clue:a"], [t1, t1])               # 목록엔 없어도 기억
+        back = s.carry_first_seen([{"id": "clue:a"}, {"id": "clue:b"}, {"id": "clue:new"}], run2, NOW)
+        self.assertEqual([r["firstSeen"] for r in back], [t1, t1, NOW.isoformat(timespec="seconds")])
+
+    def test_first_seen_memory_forgets_after_keep_days_and_reads_old_docs(self):
+        old = {"generatedAt": "2026-10-01T07:10:00+09:00", "candidates": [{"id": "clue:z", "firstSeen": "2026-09-01T07:10:00+09:00"}],
+               "firstSeenById": {"clue:gone": ["2026-08-01T07:10:00+09:00", "2026-09-01T07:10:00+09:00"], "bad": "x"}}
+        now = s.dt.datetime.fromisoformat("2026-12-18T07:10:00+09:00")
+        mem = s.first_seen_memory([], old, now)
+        self.assertNotIn("clue:gone", mem)                                         # 60일 넘게 목록에 없음
+        self.assertNotIn("bad", mem)
+        self.assertNotIn("clue:z", mem)                                            # 마지막 실행(10-01)도 60일 넘음
+        mem = s.first_seen_memory([], old, s.dt.datetime.fromisoformat("2026-10-02T07:10:00+09:00"))
+        self.assertEqual(mem["clue:z"], ["2026-09-01T07:10:00+09:00", "2026-10-01T07:10:00+09:00"])
+        # 기억이 없는 옛 저장본(직전 목록만)도 그대로 이어진다
+        self.assertEqual(s.carry_first_seen([{"id": "clue:z"}], {"generatedAt": "2026-10-01T07:10:00+09:00", "candidates": old["candidates"]}, now)[0]["firstSeen"],
+                         "2026-09-01T07:10:00+09:00")
+        big = {"generatedAt": "2026-12-17T07:10:00+09:00", "firstSeenById": {f"c{i}": ["2026-12-01T07:10:00+09:00", f"2026-12-{10 + i % 7:02d}T07:10:00+09:00"] for i in range(50)}}
+        self.assertEqual(len(s.first_seen_memory([], big, now, cap=10)), 10)
+
     def test_qcells_headline_names_hanwha_solutions(self):
         self.assertTrue(s.company_in_text("한화솔루션", "퍼스트솔라, 한화큐셀 등 특허침해 ITC 제소"))
 
