@@ -1,3 +1,4 @@
+import { hasQuery } from './common.mjs';
 // 출입처 일정 달력(12-04 기자 '전부 다 바로 시작해 너가 추천한대로'): beat_calendar.py가 만든 공개 결과(digests/beat_calendar_latest.json)와
 // 노동위 회의(기자 전용 kr-labor)를 합쳐 radar_today 맨 위 '앞으로 14일 · 출입처 일정' 칸으로 보인다.
 // 고정 일정(창업주 기일·창립 n주년 — 출처 확인한 것만, 엇갈리면 뺌)·공시 기한(자본시장법 계산)·DART 공시에 적힌 IR·실적 발표 예고·주총 날짜.
@@ -11,7 +12,8 @@ const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const kstDay = (ms) => new Date(ms + KST).toISOString().slice(0, 10);
 const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 export const dayLabel = (day) => `${String(day).slice(5)}(${WEEK[new Date(`${day}T00:00:00Z`).getUTCDay()] ?? '?'})`;
-const has = (q, ...f) => !q || f.some((x) => String(x ?? '').toLowerCase().includes(String(q).toLowerCase()));
+// 12-19: 짧은 영문 회사 낱말(LS·SK·GS)은 낱말 경계로(common hasQuery) — 그냥 포함이면 company=LS에 'steels'·'Suspension' 같은 영문 제목 일정이 붙는다
+const has = (q, ...f) => !q || f.some((x) => hasQuery(x, q));
 
 // 달력 줄 고르기: 오늘부터 CAL_DAYS일(오늘 포함) 안. 노동위 회의는 kr-labor notices(day·time·회사·사건)에서 같은 범위를 더한다.
 // 12-06: 미국 현지 공공기관 회의(us-state-env) — 출입처 안건이 실린 회의 날짜. 항만청(posl) 'meeting'은 문서 게시일(파일 이름 날짜)이라 뺀다.
