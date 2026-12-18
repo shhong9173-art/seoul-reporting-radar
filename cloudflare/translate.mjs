@@ -128,7 +128,7 @@ function meter(uses, model, kind, { r, err, input = '', output = '', why = '' } 
     tin: err ? 0 : real ? u.prompt_tokens : approxTokens(input), tout: err ? 0 : real ? u.completion_tokens : approxTokens(output), est: !err && !real });
 }
 // radar_health 한 줄: 오늘(00:00 UTC = 09:00 KST부터) 사용량을 문서 요율로 뉴런 어림, 종류별·시간별(KST), 최근 한도 소진 → 다시 성공한 시각
-const KIND_KO = { summary: '요약', batch: '제목 묶음', title: '제목 하나씩', mt: '번역 전용 모델' };
+const KIND_KO = { summary: '요약', batch: '제목 묶음', title: '제목 하나씩', retry: '묶음에서 빠져 하나씩', mt: '번역 전용 모델' };
 export function aiUseLine(rows, now) {
   if (!Array.isArray(rows) || !rows.length) return '';
   const day0 = new Date(Math.floor(now.getTime() / 86400000) * 86400000).toISOString().slice(0, 13);
@@ -194,9 +194,12 @@ export function sumUses(uses) {
   return [...by.values()];
 }
 
-async function viaLlm(env, text, kind = 'title', errs = [], uses = null) {
+async function viaLlm(env, text, kind = 'title', errs = [], uses = null, tag = '') {
   const order = (goodModel ? [goodModel, ...LLM_MODELS.filter((m) => m !== goodModel)] : LLM_MODELS).filter((m) => !noAccess.has(m));
   const summary = kind === 'summary';
+  // 12-19: 묶음에서 빠져(번호 어긋남·숫자·로마자 검사) 하나씩 다시 옮긴 제목은 눈금 종류를 'retry'로 — 12-18 '제목 하나씩' 3,385뉴런 가운데
+  // 묶음에서 빠진 것과 처음부터 하나씩 온 것이 얼마인지 몰랐다
+  const mk = summary ? 'summary' : tag || 'title';
   for (const model of order) {
     const system = summary ? SUMMARY_SYSTEM : SYSTEM;
     try {
@@ -204,12 +207,12 @@ async function viaLlm(env, text, kind = 'title', errs = [], uses = null) {
         max_tokens: summary ? 360 : 160, temperature: 0.1 });
       const raw = llmText(r);
       const ko = summary ? cleanSummary(raw) : cleanOutput(raw);
-      meter(uses, model, summary ? 'summary' : 'title', { r, input: system + text, output: ko ? raw : '' });
+      meter(uses, model, mk, { r, input: system + text, output: ko ? raw : '' });
       if (ko) { goodModel = model; return { ko, status: summary ? 'summarized_ai' : 'translated_ai', model }; }
       errs.push(`${modelName(model)}: ${raw ? '쓸 한국어 없음' : `응답 꼴 ${Object.keys(r ?? {}).slice(0, 5).join(',') || '빈 값'}`}`);
     } catch (e) {   // 없는 모델·일시 용량 초과 — 다음 모델
       errs.push(`${modelName(model)}: ${errText(e)}`);
-      meter(uses, model, summary ? 'summary' : 'title', { err: e });
+      meter(uses, model, mk, { err: e });
       if (NO_ACCESS.test(errText(e))) noAccess.add(model);
       if (QUOTA_OUT.test(errText(e))) break;   // 무료 한도(4006)는 계정 전체 — 다른 모델도 같은 답이라 더 안 부른다
     }
@@ -361,11 +364,13 @@ export async function translateRoute(request, env) {
   let quotaOut = '';
   // 12-18: 제목 묶음(batch: true) — 저장에 없는 제목을 BATCH_MAX개씩 한 번에. 못 받은 줄은 아래에서 하나씩
   const batched = new Map();
+  const tried = new Set();   // 묶음으로 보냈던 글(못 받으면 아래에서 하나씩 — 눈금 'retry')
   if (kind === 'title' && body?.batch === true) {
     const miss = texts.map((t, i) => i).filter((i) => texts[i].trim() && !cached.has(keys[i]));
     for (let k = 0; k < miss.length && !quotaOut; k += BATCH_MAX) {
       const part = miss.slice(k, k + BATCH_MAX);
       const errs = [];
+      if (part.length > 1) part.forEach((i) => tried.add(i));
       const got = part.length > 1 ? await viaLlmBatch(env, part.map((i) => pres[i]), errs, uses) : null;
       if (!got && errs.some((e) => QUOTA_OUT.test(e))) quotaOut = `한도 소진 — ${errs.join(' | ')}`.slice(0, 300);
       (got ?? []).forEach((res, j) => { if (res) batched.set(part[j], res); });
@@ -382,7 +387,7 @@ export async function translateRoute(request, env) {
     // 요약은 언어 모델로만(번역 전용 모델로 긴 본문을 옮기면 요약이 아니라 번역이 된다)
     const errs = [];
     // 번역 전용 모델(m2m100)도 같은 무료 한도를 쓴다 — 언어 모델이 4006이면 부르지 않는다
-    const res = (await viaLlm(env, pres[i], kind, errs, uses))
+    const res = (await viaLlm(env, pres[i], kind, errs, uses, tried.has(i) ? 'retry' : ''))
       ?? (kind === 'title' && !errs.some((e) => QUOTA_OUT.test(e)) ? await viaMt(env, pres[i], errs, uses) : null)
       ?? { ko: '', status: 'failed', reason: errs.join(' | ').slice(0, 300) };
     if (res.status === 'failed' && errs.some((e) => QUOTA_OUT.test(e))) quotaOut = `한도 소진 — ${res.reason}`.slice(0, 300);

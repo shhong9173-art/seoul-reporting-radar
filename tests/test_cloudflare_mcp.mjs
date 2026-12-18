@@ -6759,6 +6759,9 @@ test('외신 제목 묶음 번역 12-18: 지시문 한 번에 여러 제목, 번
   assert.deepEqual(r.results.map((x) => Boolean(x.batch)), [true, true, false]);
   assert.equal(calls.filter((c) => c.batch).length, 1);                                      // 지시문 한 번에 셋
   assert.equal(calls.filter((c) => !c.batch).length, 1);                                     // 숫자 틀린 줄만 하나씩
+  // 12-19: 묶음에서 빠져 하나씩 다시 옮긴 줄은 사용량 종류 '묶음에서 빠져 하나씩'
+  const hRetry = (await call('radar_health', {}, { ...PRIVATE(), env: { ...PRIVATE().env, STORE: env.STORE } })).text;
+  assert.match(hRetry, /종류별 [^\n]*묶음에서 빠져 하나씩 \d/);
   // 저장한 제목은 묶음에 안 넣는다 — 새 제목 하나만 남으면 묶지 않고 하나씩
   calls.length = 0;
   const r2 = await (await post(['Hyundai expands US plant', 'Hyundai Mobis wins order'])).json();
