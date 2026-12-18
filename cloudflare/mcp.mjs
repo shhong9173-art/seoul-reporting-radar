@@ -168,7 +168,7 @@ export const TOOLS = [
       include_minor: bool('C(참고)도 펼쳐 보기'), include_judged: bool('씀·킬·보류·봤음으로 판정한 항목도 보기'),
       limit: int('등급별 줄 수(기본 15)', 1, 60) }) },
   { name: 'scoop_screen', access: 'private', handler: scoopScreen,
-    description: '단독 후보 자동 심사 결과(평일 07:10·15:10). 레이더 단서·사업보고서 수치 변화를 네이버·빙으로 기보도 대조해(구글은 12-18부터 끔) 미보도 후보/관련 보도 있음/같은 수치 선행/미확인으로 나눔. 하루 시작은 여기서. 기자가 킬한 후보는 숨김.',
+    description: '단독 후보 자동 심사 결과(평일 07:10·09:40·15:10). 레이더 단서·사업보고서 수치 변화를 네이버·빙으로 기보도 대조해(구글은 12-18부터 끔) 미보도 후보/관련 보도 있음/같은 수치 선행/미확인으로 나눔. 하루 시작은 여기서. 기자가 킬한 후보는 숨김.',
     inputSchema: obj({ verdict: { type: 'string', enum: ['미보도 후보', '관련 보도 있음', '미확인', '같은 수치 선행'] },
       company: str('기업·낱말'), team: str('팀'), include_killed: bool('킬한 후보도 보기'), limit: int('줄 수', 1, 60) }) },
   { name: 'us_comments', access: 'private', handler: usComments,

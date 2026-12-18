@@ -156,6 +156,9 @@ export const SLOTS = [
   { at: '08:30', workflow: 'kr-signals.yml' },
   // KIPRIS 특허 공보: GitHub 예약 06:30이 10-29에 10시까지 오지 않아 22 재조회(08:25 이후)가 밀렸다. 늦은 예약 실행은 워크플로가 건너뛴다.
   { at: '08:30', workflow: 'kipris-patent-hunt.yml' },
+  // 12-18: 평일 09:40 단독 후보 심사 한 번 더 — 08:30 KIPRIS 공개(화제성 특허 단서)와 아침 DART 공시가 15:10까지 심사를 기다렸다.
+  // 경쟁지 특허 [단독]이 공개 그날 아침에도 나왔다(11-30 '이동형 충전기' 09:00 공개 → 09:47 EBN). Auto Desk 요청(:10·:30·:50)과 안 겹치는 :40
+  { at: '09:40', workflow: 'scoop-screen.yml' },
   { at: '08:40', workflow: 'assembly-bills.yml' },
   { at: '08:50', workflow: 'radar-press-check.yml' },
   // 나라장터 입찰공고: GitHub 예약(00:35 UTC = 09:35 KST)이 10-16~10-30 평일 내내 14:00~15:30 KST에야 돌았다(4.5~6시간 늦음).
