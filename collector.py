@@ -6,7 +6,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 from scripts.auto_news_feed_health import build as build_feed_health, persist as persist_feed_health
 from scripts.rss_concurrent import collect_feeds
-from scripts.news_rss_provider import feed_url, item_link, item_source, provider_throttled, throttle_counts
+from scripts.news_rss_provider import NAVER_MIN_ROWS, feed_url, item_link, item_source, naver_rss, query_relevant, query_terms
 from scripts.news_headline_identity import normalize_title, obvious_sports_homonym
 
 KST=ZoneInfo('Asia/Seoul'); OUT=Path('data.js'); JSON_OUT=Path('data.json')
@@ -99,15 +99,18 @@ def failure_summary(checks,items,threshold=10):
     return (f"국내 뉴스 수집 {items}건(문턱 {threshold}) — 검색 {len(checks)}개 중 실패 {len(bad)}"
             f"{f'({detail})' if detail else ''} · 최근 기사 없음 {empty}")
 
-def parse_feed(category,query,global_feed=False,source_hint='',provider='google'):
+def parse_feed(category,query,global_feed=False,source_hint='',provider='bing',checks=None):
+    # 12-18: 구글 뉴스 RSS는 부르지 않는다(robots.txt) — 국내는 네이버 1순위(parse_domestic), 외신 묶음은 빙
+    checks=FEED_CHECKS if checks is None else checks
     start=time.monotonic()
-    u=feed_url(provider,query,global_feed)
+    terms=query_terms(query) if provider=='naver' else []
     try:
-        root=ET.fromstring(get(u))
+        raw=naver_rss(query) if provider=='naver' else get(feed_url(provider,query,global_feed))
+        root=ET.fromstring(raw)
         if root.tag!="rss" or root.find("channel") is None:
             raise ValueError("rss_channel_missing")
     except Exception as exc:
-        FEED_CHECKS.append({"category":category,"globalFeed":bool(global_feed),"provider":provider,
+        checks.append({"category":category,"globalFeed":bool(global_feed),"provider":provider,
             "status":"malformed_rss" if isinstance(exc,(ET.ParseError,ValueError))
                  else "transport_or_xml_error",
             "recentRows":0,"errorType":error_label(exc),
@@ -121,6 +124,8 @@ def parse_feed(category,query,global_feed=False,source_hint='',provider='google'
         title=(item.findtext('title') or '').strip();link=item_link(provider,item.findtext('link'));pub=(item.findtext('pubDate') or '').strip();desc=clean(item.findtext('description') or '')
         source=item_source(item,provider) or source_hint
         if not title or not link:continue
+        # 네이버는 'A | B' 묶음을 다르게 읽을 수 있다 — 검색어 갈래가 제목·요약에 없는 기사는 버린다
+        if provider=='naver' and not query_relevant(title,desc,terms):continue
         if not global_feed and obvious_sports_homonym(title,desc):continue
         # Dedicated scoop feed must stay in the automotive beat. Google News can
         # otherwise return unrelated "[단독]" articles that happen to contain
@@ -150,7 +155,7 @@ def parse_feed(category,query,global_feed=False,source_hint='',provider='google'
     status=("checked_partial_dates" if bad_dates and valid_dates else
             "malformed_rss" if bad_dates else
             "checked_recent_rows" if out else "checked_no_recent_rows")
-    FEED_CHECKS.append({"category":category,"globalFeed":bool(global_feed),"provider":provider,
+    checks.append({"category":category,"globalFeed":bool(global_feed),"provider":provider,
         "status":status,
         "recentRows":min(100,len(out)),
         "errorType":"InvalidPublishedDate" if bad_dates else None,
@@ -221,35 +226,46 @@ def enrich(items):
             x.update({'id':hashlib.sha1((x['url']+'|'+x['title']).encode()).hexdigest()[:12],'companies':companies,'tags':[x['category']]+(['글로벌'] if x.get('global') else [])+(['단독'] if ex else []),'exclusive':ex,'exclusiveScore':95 if ex else max(10,min(70,score-18)),'followUp':follow,'followScore':max(10,min(95,38+fc*9+len(companies)*5)),'priority':priority,'score':score,'whyNow':why,'points':points,'questions':['회사 또는 정부의 공식 확인은 나왔는가?','전날·전주 대비 새롭게 달라진 숫자는 무엇인가?','경쟁사 또는 공급망에 미치는 영향은 무엇인가?']+([f"관련 기업 {', '.join(companies[:3])}의 입장은 무엇인가?"] if companies else []),'publishedLabel':x['published'][:16].replace('T',' '),'clusterId':f'A{ci:03d}','clusterCount':len(members),'earliestObservedAt':earliest['published'],'earliestObservedSource':earliest.get('sourceName',''),'coveredBy':sources[:10],'coverageGap':len(sources)==1,'sourceTier':tier})
     return items
 
+FAILED_STATUS=("transport_or_xml_error","malformed_rss")
+
+def parse_domestic(category,query,global_feed=False,source_hint=''):
+    """12-18 기자 결정: 국내 검색어는 네이버 뉴스 API 먼저, 실패하거나 최근 기사가 NAVER_MIN_ROWS개도 안 되면 그 검색어만 빙 뉴스 RSS로.
+    외신 묶음(global_feed)은 빙. 검색어마다 진단은 마지막으로 쓴 한 줄만 남긴다(빙으로 넘어가면 fallbackFrom='naver')."""
+    if global_feed:
+        return parse_feed(category,query,True,source_hint,provider='bing')
+    mine=[]
+    rows=parse_feed(category,query,False,source_hint,provider='naver',checks=mine)
+    if mine and mine[0]["status"] not in FAILED_STATUS and mine[0]["recentRows"]>=NAVER_MIN_ROWS:
+        FEED_CHECKS.extend(mine)
+        return rows
+    alt=[]
+    other=parse_feed(category,query,False,source_hint,provider='bing',checks=alt)
+    naver_rows=mine[0]["recentRows"] if mine and mine[0]["status"] not in FAILED_STATUS else -1
+    if alt and alt[0]["status"] not in FAILED_STATUS and alt[0]["recentRows"]>=naver_rows:
+        FEED_CHECKS.append({**alt[0],"fallbackFrom":"naver"})
+        return other
+    FEED_CHECKS.extend(mine or alt)
+    return rows
+
 def record_unexpected_feed_failure(category,global_feed,error_type):
     FEED_CHECKS.append({'category':category,'globalFeed':bool(global_feed),
        'status':'transport_or_xml_error','recentRows':0,'errorType':error_type})
 
-raw,global_items=collect_feeds(FEEDS,GLOBAL_FEEDS,parse_feed,
+# 12-18 기자 결정(robots.txt가 막는 원천 정리 ②): 구글 뉴스 RSS는 부르지 않는다 — 국내 검색어는 네이버 1순위·빙 대체, 외신 묶음은 빙
+raw,global_items=collect_feeds(FEEDS,GLOBAL_FEEDS,parse_domestic,
        on_error=record_unexpected_feed_failure,workers=3)
-GOOGLE_THROTTLED=None
-if not raw and not global_items and provider_throttled(FEED_CHECKS,len(FEEDS)+len(GLOBAL_FEEDS)):
-    # 구글 뉴스가 이 실행 장비의 검색을 모두 503/429로 막았다(12-03~12-11 실패 9건 모두 이 꼴) — 빙 뉴스로 한 번 다시 묻는다.
-    GOOGLE_THROTTLED=throttle_counts(FEED_CHECKS)
-    print(f"::warning title=news-collect-google-blocked::구글 뉴스 검색 {len(FEED_CHECKS)}개 모두 차단"
-          f"({', '.join(f'{k.replace(chr(95),chr(32))} ×{v}' for k,v in GOOGLE_THROTTLED.items())}) — 빙 뉴스로 다시 수집")
-    FEED_CHECKS.clear()
-    def parse_bing(category,query,global_feed=False,source_hint=''):
-        return parse_feed(category,query,global_feed,source_hint,provider='bing')
-    def record_bing_failure(category,global_feed,error_type):
-        FEED_CHECKS.append({'category':category,'globalFeed':bool(global_feed),'provider':'bing',
-           'status':'transport_or_xml_error','recentRows':0,'errorType':error_type})
-    raw,global_items=collect_feeds(FEEDS,GLOBAL_FEEDS,parse_bing,on_error=record_bing_failure,workers=2)
 global_items=dedupe(global_items)[:30]
 items=enrich(dedupe(raw)+global_items);items.sort(key=lambda x:(x.get('global',False),x['priority']!='must',-x['score'],x['published']));items=items[:220]
 # Always write source diagnostics before the existing fail-closed publication gate.
 # Do not silently convert a failed RSS request into "no news".
 health=build_feed_health(FEED_CHECKS,expected=len(FEEDS)+len(GLOBAL_FEEDS),
     news_items=len(items),now=datetime.now(KST),threshold=10)
-if GOOGLE_THROTTLED is not None:
-    health["fallbackProvider"]="bing"
-    health["googleBlockedQueries"]=GOOGLE_THROTTLED
-    health["fallbackNote"]="구글 뉴스 검색이 모두 503/429로 막혀 이번 실행은 빙 뉴스 RSS로 수집했다(매체·순서가 구글과 다를 수 있다)."
+# 검색처별 건수(건수만): 국내 네이버·빙 대체, 외신 빙. 구글은 끔
+health["providers"]={k:sum(1 for c in FEED_CHECKS if c.get("provider")==k) for k in ("naver","bing")}
+health["naverFallbacks"]=sum(1 for c in FEED_CHECKS if c.get("fallbackFrom")=="naver")
+health["googleNews"]="off(12-18 robots.txt)"
+print(f"::notice title=news-collect-providers::검색 {len(FEED_CHECKS)}개 — 네이버 {health['providers']['naver']} · 빙 {health['providers']['bing']}"
+      f"(그중 네이버에서 빙으로 넘긴 국내 검색 {health['naverFallbacks']}) · 구글 끔")
 persist_feed_health(health,Path("digests/auto_news_feed_health_latest.json"))
 if len(items)<10:
     print(f"::error title=news-collect-stopped::{failure_summary(FEED_CHECKS,len(items))} — 이전 결과 유지(발행 안 함)")

@@ -1,6 +1,7 @@
-"""구글 뉴스가 검색을 모두 503/429로 막은 실행은 빙 뉴스 RSS로 한 번 다시 묻는다(12-11).
+"""국내 뉴스 수집의 검색처(collector.py) — 12-18부터 구글 뉴스 RSS는 부르지 않는다(robots.txt).
 
-12-03~12-11 Auto Desk News Update 실패 9건 모두 '검색 22개 중 실패 22(HTTPError 503·429)'였다.
+국내 검색어는 네이버 뉴스 API 먼저·모자라면 빙, 외신 묶음은 빙. (그 전 12-11: 구글이 모두 503/429면 빙으로 다시 —
+12-03~12-11 Auto Desk 실패 9건 모두 '검색 22개 중 실패 22'.)
 """
 import io
 import json
@@ -72,10 +73,10 @@ def bing_rss(n, now):
             f"<channel><title>Bing</title>{rows}</channel></rss>").encode()
 
 
-class CollectorFallback(unittest.TestCase):
-    def run_collector(self, google_ok):
+class CollectorProviders(unittest.TestCase):
+    def run_collector(self, naver=None):
         now = datetime.now(timezone.utc)
-        asked = []
+        asked, naver_asked = [], []
 
         class Resp(io.BytesIO):
             def __enter__(self):
@@ -87,47 +88,58 @@ class CollectorFallback(unittest.TestCase):
         def urlopen(req, timeout=None):
             url = req.full_url if hasattr(req, "full_url") else str(req)
             asked.append(url)
-            if url.startswith("https://news.google.com/"):
-                if google_ok:
-                    return Resp(bing_rss(12, now).replace(b"News:Source", b"source"))
-                raise urllib.error.HTTPError(url, 503, "Service Unavailable", {}, None)
             if url.startswith("https://www.bing.com/news/"):
                 return Resp(bing_rss(12, now))
-            raise urllib.error.URLError("offline")   # 번역 등 — collector가 원문으로 남긴다
+            raise urllib.error.URLError("offline")   # 구글·번역 등 — 부르면 안 되는 곳은 아래에서 센다
 
+        def news_search(cid, sec, params, timeout=None, get=None):
+            naver_asked.append(params["query"])
+            first = params["query"].split(" | ")[0]
+            return "API HUB", [{"title": f"[단독] <b>{first}</b> 기아 자동차 공장 투자 {i}번째 소식", "originallink": f"https://example.co.kr/n/{len(naver_asked)}-{i}",
+                                "link": "https://n.news.naver.com/x", "description": "현대차 공장 투자", "pubDate": format_datetime(now - timedelta(minutes=10 + i))}
+                               for i in range(naver)]
+
+        env = {"NAVER_CLIENT_ID": "test-id", "NAVER_CLIENT_SECRET": "test-secret"} if naver is not None else {}
         with tempfile.TemporaryDirectory() as tmp:
             cwd = os.getcwd()
             os.chdir(tmp)
             sys.path.insert(0, str(ROOT))
             try:
-                with mock.patch.object(urllib.request, "urlopen", urlopen), mock.patch("sys.stdout", new=io.StringIO()) as out:
+                import scripts.naver_api as na
+                with mock.patch.object(urllib.request, "urlopen", urlopen), mock.patch.object(na, "news_search", news_search), \
+                        mock.patch.dict(os.environ, env), mock.patch("sys.stdout", new=io.StringIO()) as out:
+                    if naver is None:
+                        os.environ.pop("NAVER_CLIENT_ID", None)
+                        os.environ.pop("NAVER_CLIENT_SECRET", None)
                     runpy.run_path(str(ROOT / "collector.py"), run_name="collector_under_test")
                 health = json.loads(Path("digests/auto_news_feed_health_latest.json").read_text(encoding="utf-8"))
                 items = json.loads(Path("data.json").read_text(encoding="utf-8"))
             finally:
                 os.chdir(cwd)
                 sys.path.remove(str(ROOT))
-        return asked, health, items, out.getvalue()
+        return asked, naver_asked, health, items, out.getvalue()
 
-    def test_google_blocked_falls_back_to_bing(self):
-        asked, health, items, log = self.run_collector(google_ok=False)
-        self.assertEqual(sum(u.startswith("https://news.google.com/rss/") for u in asked), 22)
+    def test_without_naver_keys_everything_goes_to_bing_never_google(self):
+        asked, naver_asked, health, items, log = self.run_collector()
+        self.assertFalse(any("news.google.com" in u for u in asked))
         self.assertEqual(sum(u.startswith("https://www.bing.com/news/") for u in asked), 22)
-        self.assertEqual(health["fallbackProvider"], "bing")
-        self.assertEqual(health["googleBlockedQueries"], {"HTTPError_503": 22})
+        self.assertEqual((health["providers"], health["naverFallbacks"]), ({"naver": 0, "bing": 22}, 14))
         self.assertEqual(health["attemptedQueries"], 22)
-        self.assertTrue(all(c["provider"] == "bing" for c in health["checks"]))
-        self.assertGreaterEqual(len(items), 10)
-        self.assertTrue(all(x["url"].startswith("https://example.co.kr/news/") for x in items))
-        self.assertTrue(all(x["sourceName"].startswith("매체") for x in items if not x.get("global")))
-        self.assertIn("구글 뉴스 검색 22개 모두 차단(HTTPError 503 ×22) — 빙 뉴스로 다시 수집", log)
-
-    def test_google_ok_never_asks_bing(self):
-        asked, health, items, _log = self.run_collector(google_ok=True)
-        self.assertFalse(any(u.startswith("https://www.bing.com/") for u in asked))
+        self.assertTrue(health["googleNews"].startswith("off"))
         self.assertNotIn("fallbackProvider", health)
-        self.assertTrue(all(c["provider"] == "google" for c in health["checks"]))
         self.assertGreaterEqual(len(items), 10)
+        self.assertIn("네이버 0 · 빙 22(그중 네이버에서 빙으로 넘긴 국내 검색 14) · 구글 끔", log)
+
+    def test_naver_first_for_domestic_and_bing_only_for_global(self):
+        asked, naver_asked, health, items, log = self.run_collector(naver=12)
+        self.assertFalse(any("news.google.com" in u for u in asked))
+        self.assertEqual(len(naver_asked), 14)                                                    # 국내 검색어 14개
+        self.assertTrue(all(" OR " not in q for q in naver_asked))                                # 'A | B'로 바꿔 보냄
+        self.assertEqual(sum(u.startswith("https://www.bing.com/news/") for u in asked), 8)      # 외신 묶음 8개만 빙
+        self.assertEqual((health["providers"], health["naverFallbacks"]), ({"naver": 14, "bing": 8}, 0))
+        dom = [x for x in items if not x.get("global")]
+        self.assertTrue(dom and all(x["url"].startswith("https://example.co.kr/n/") for x in dom))
+        self.assertTrue(all(x["sourceName"] == "example.co.kr" for x in dom))                   # 모르는 매체는 도메인
 
 
 if __name__ == "__main__":
