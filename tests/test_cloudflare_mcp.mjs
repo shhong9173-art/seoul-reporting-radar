@@ -5712,6 +5712,9 @@ test('press check is dispatched after the morning watches and after the evening 
   assert.deepEqual(dueAt(new Date('2026-10-31T23:00:00Z')), ['scoop-radar.yml']);  // Sun 08:00 KST
   assert.deepEqual(dueAt(new Date('2026-12-12T09:00:00Z')), ['scoop-radar.yml']);  // Sat 18:00 KST
   assert.ok(!dueAt(new Date('2026-12-12T06:00:00Z')).includes('scoop-radar.yml'));  // Sat 15:00 KST — 평일만
+  // 12-18: 평일 11:40 한 번 더(GitHub 예약이 낮에 2시간 넘게 안 옴) — 주말은 아님
+  assert.deepEqual(dueAt(new Date('2026-12-18T02:40:00Z')), ['scoop-radar.yml']);  // Fri 11:40 KST
+  assert.ok(!dueAt(new Date('2026-12-19T02:40:00Z')).includes('scoop-radar.yml'));  // Sat 11:40 KST
   assert.deepEqual(dueAt(new Date('2026-10-28T21:10:00Z')), ['kr-fuel.yml']);      // Thu 06:10 KST
   assert.deepEqual(dueAt(new Date('2026-10-28T21:20:00Z')), ['us-epa.yml', 'leadership-watch.yml', 'kr-exec-market.yml', 'kr-stacks.yml']);       // Thu 06:20 KST(수시 임원 공시 11-05, 해외 법인 경영진 12-10)
   assert.deepEqual(dueAt(new Date('2026-10-28T09:50:00Z')), ['radar-press-check.yml']);  // Wed 18:50 KST
