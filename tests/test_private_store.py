@@ -256,7 +256,12 @@ class NetworkOutage(unittest.TestCase):
         self.assertIsNone(ps.network_outage({**doc, "networkOutage": {"down": 1, "of": 2}}))                       # 감시가 적은 것이 먼저
         self.assertIsNone(ps.network_outage({"items": []}))
         sent = {}
-        ps.put("kr-labor", doc, "t", post=lambda u, data, headers, timeout: sent.update(body=data) or R(200))
+        import contextlib
+        import io
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):   # 12-18: 이 시험의 경고 줄이 다른 워크플로 로그에 'kr-labor 장애' 주석으로 찍혔다 — 가둔다
+            ps.put("kr-labor", doc, "t", post=lambda u, data, headers, timeout: sent.update(body=data) or R(200))
+        self.assertIn("::warning title=network-outage::kr-labor 원천 12곳 중 4곳 연결 오류", log.getvalue())
         self.assertIn(b'"networkOutage": {"down": 4, "of": 12, "auto": true}', sent["body"])
         self.assertNotIn("networkOutage", doc)                                                                    # 넘긴 문서는 그대로
 
