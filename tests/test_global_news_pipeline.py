@@ -738,8 +738,6 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertEqual(called,["Korean EV signal"])
 
 
-if __name__=="__main__":
-    unittest.main()
 
 
 class BeatRotation(unittest.TestCase):
@@ -779,3 +777,56 @@ class BeatRotation(unittest.TestCase):
         self.assertNotIn("sortbydate", asked[0])                                     # 회사 하나 검색: 관련도 순
         self.assertIn("sortbydate", asked[1])                                        # 묶음 검색: 최신순 그대로
         self.assertEqual([r["title"] for r in rows], ["POSCO weighs new mill"])     # 출입처 검색의 외신 매체 거르기는 같다
+
+
+class GlobalBingBreaker(unittest.TestCase):
+    """12-18: 외신 검색은 빙 하나 — 429·503이 세 번 잇따르면 이번 실행은 더 부르지 않고 남은 검색을 실패로 남긴다."""
+    def setUp(self):
+        gc.reset_bing()
+        self._get, self._checks = gc.get, list(gc.GLOBAL_FEED_CHECKS)
+        gc.GLOBAL_FEED_CHECKS.clear()
+
+    def tearDown(self):
+        gc.get = self._get
+        gc.GLOBAL_FEED_CHECKS[:] = self._checks
+        gc.reset_bing()
+
+    def test_stops_after_three_consecutive_blocks(self):
+        import urllib.error
+        calls, answers = [], [503, 200, 429, 503, 429]
+
+        def get(url, timeout=15):
+            calls.append(url)
+            code = answers.pop(0) if answers else 200
+            if code != 200:
+                raise urllib.error.HTTPError(url, code, "blocked", {}, None)
+            return b"<rss><channel></channel></rss>"
+        gc.get = get
+        for _ in range(6):
+            self.assertEqual(gc.parse("Automotive", '"Hyundai Motor"'), [])
+        self.assertEqual(len(calls), 5)                                             # 여섯째는 부르지 않는다
+        kinds = [c.get("errorType") for c in gc.GLOBAL_FEED_CHECKS]
+        self.assertEqual([k for k in kinds if k and k.startswith("HTTPError")],
+                         ["HTTPError_503", "HTTPError_429", "HTTPError_503", "HTTPError_429"])
+        self.assertEqual(kinds[-1], "BingRateLimitSkip")
+        self.assertEqual(gc.GLOBAL_FEED_CHECKS[-1]["status"], "transport_or_xml_error")   # 0건이 아니라 실패
+        self.assertIn("1개를 더 부르지 않음", gc.bing_note())
+        self.assertNotIn("Hyundai", gc.bing_note())                                  # 검색어는 로그에 안 남긴다
+
+    def test_success_resets_the_count(self):
+        import urllib.error
+        answers = [429, 429, 200, 429, 429]
+
+        def get(url, timeout=15):
+            code = answers.pop(0) if answers else 200
+            if code != 200:
+                raise urllib.error.HTTPError(url, code, "blocked", {}, None)
+            return b"<rss><channel></channel></rss>"
+        gc.get = get
+        for _ in range(5):
+            gc.parse("Automotive", '"Kia"')
+        self.assertIsNone(gc.bing_note())                                            # 성공 한 번 뒤 둘만 잇따름
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -843,11 +843,34 @@ def rss(url, *, get=None, unwrap=False):
 BING_NEWEST = "&qft=sortbydate%3d%221%22"
 
 
+# 12-18: 구글 뉴스를 끈 뒤 웹 색인은 빙 하나다 — 빙이 이 실행을 HTTP 429·503으로 막기 시작하면(BING_STOP_AFTER번 잇따르면) 이번 실행에서는
+# 더 부르지 않는다(호출 제한에 걸린 곳을 계속 두드리지 않는다). 그 뒤 빙 채널은 '실패'(0건 아님)라 판정은 '미확인'. 성공 한 번이면 셈을 처음부터
+BING_STOP_AFTER = 3
+_BING = {"blocked": 0, "stopped": False, "skipped": 0}
+
+
+def reset_bing():
+    _BING.update(blocked=0, stopped=False, skipped=0)
+
+
+def bing_note():
+    """공개 로그 한 줄(건수만) — 이번 실행에서 빙을 멈췄으면."""
+    return (f"빙 뉴스가 {BING_STOP_AFTER}번 잇따라 HTTP 429·503 — 이번 실행에서 {_BING['skipped']}번 더 부르지 않음(빙 채널은 실패, 판정은 미확인)"
+            if _BING["stopped"] else None)
+
+
 def bing(q, *, get=None, sleep=time.sleep):
+    if _BING["stopped"]:
+        _BING["skipped"] += 1
+        return {"status": "failed", "error": "빙 차단 — 이번 실행은 더 안 부름", "items": []}
     url = f"https://www.bing.com/news/search?q={quote(q)}&format=rss&setlang=ko-KR&cc=KR"
     base = rss(url, get=get, unwrap=True)
     if base["status"] != "ok":
+        if base.get("error") in ("HTTP 429", "HTTP 503"):
+            _BING["blocked"] += 1
+            _BING["stopped"] = _BING["blocked"] >= BING_STOP_AFTER
         return base
+    _BING["blocked"] = 0
     sleep(0.3)
     new = rss(url + BING_NEWEST, get=get, unwrap=True)
     if new["status"] != "ok":
@@ -1528,6 +1551,8 @@ def main():
                + ("google 끔(robots.txt)" if GOOGLE_OFF else f"google {ch['google']}/{len(rows)}"))
     if google_note():
         print(f"::warning title=scoop-screen-google::{google_note()}")
+    if bing_note():
+        print(f"::warning title=scoop-screen-bing::{bing_note()}")
     # Public log: counts only — never titles, companies or queries.
     print(f"::notice title=scoop-screen::후보 {len(rows)} · " + " · ".join(f"{k} {v}" for k, v in doc["counts"].items()) + ch_line)
     token = os.environ.get("MCP_ACCESS_TOKEN", "").strip()

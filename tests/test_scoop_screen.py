@@ -396,6 +396,41 @@ class R:
         return self.body
 
 
+class BingBreaker(unittest.TestCase):
+    """12-18: 구글을 끈 뒤 웹 색인은 빙 하나 — 빙이 429·503으로 막기 시작하면 세 번째부터 이번 실행은 더 부르지 않는다."""
+    def setUp(self):
+        s.reset_bing()
+
+    def tearDown(self):
+        s.reset_bing()
+
+    def test_stops_after_three_blocks_and_resets_on_success(self):
+        calls = []
+
+        class R:
+            def __init__(self, code, body=b""):
+                self.status_code, self.content = code, body
+
+        ok = b"<rss><channel><item><title>t</title><link>https://a.example/1</link></item></channel></rss>"
+        answers = [503, 200, 200, 429, 503, 429]
+
+        def get(url, headers=None, timeout=None):
+            calls.append(url)
+            code = answers.pop(0) if answers else 200
+            return R(code, ok if code == 200 else b"")
+        self.assertEqual(s.bing("포스코 철강", get=get, sleep=lambda x: None)["error"], "HTTP 503")
+        self.assertEqual(s.bing("포스코 철강", get=get, sleep=lambda x: None)["status"], "ok")      # 관련도 순 + 최신순 두 번, 셈을 처음부터
+        for _ in range(3):
+            s.bing("포스코 철강", get=get, sleep=lambda x: None)                                    # 429·503·429 — 세 번 잇따름
+        self.assertEqual(len(calls), 6)
+        r = s.bing("포스코 철강", get=get, sleep=lambda x: None)
+        self.assertEqual((r["status"], len(calls)), ("failed", 6))                                  # 더 부르지 않는다
+        self.assertIn("이번 실행은 더 안 부름", r["error"])
+        self.assertIn("1번 더 부르지 않음", s.bing_note())
+        s.reset_bing()
+        self.assertIsNone(s.bing_note())
+
+
 class GoogleBreaker(unittest.TestCase):
     """12-18: 구글이 이 실행을 429·503으로 막기 시작하면 세 번째부터 더 부르지 않는다(호출 제한 존중)."""
     def setUp(self):

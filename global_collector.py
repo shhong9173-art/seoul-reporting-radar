@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import json
 import re
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -737,8 +738,43 @@ def worker_summarize(title: str, text: str) -> str:
     return ko if res.get("status") == "summarized_ai" and looks_korean(ko) else ""
 
 
+# 12-18: 구글 뉴스를 끈 뒤 외신 검색은 빙 하나(실행마다 26번) — 빙이 HTTP 429·503을 BING_STOP_AFTER번 잇따라 돌려주면 이번 실행에서는
+# 더 부르지 않는다(호출 제한에 걸린 곳을 계속 두드리지 않는다). 남은 검색은 '실패'로 남는다(0건 아님). 성공 한 번이면 셈을 처음부터.
+# 검색 셋이 함께 돌아(collect_feeds workers=3) 셈은 잠금으로 지킨다.
+BING_STOP_AFTER = 3
+_BING_LOCK = threading.Lock()
+_BING = {"blocked": 0, "stopped": False, "skipped": 0}
+
+
+def reset_bing():
+    with _BING_LOCK:
+        _BING.update(blocked=0, stopped=False, skipped=0)
+
+
+def bing_note():
+    """공개 로그 한 줄(건수만) — 이번 실행에서 빙을 멈췄으면."""
+    with _BING_LOCK:
+        if not _BING["stopped"]:
+            return None
+        return f"빙 뉴스가 {BING_STOP_AFTER}번 잇따라 HTTP 429·503 — 이번 실행에서 외신 검색 {_BING['skipped']}개를 더 부르지 않음(실패로 남김)"
+
+
+def _error_type(exc):
+    """'HTTPError_429'처럼 상태 번호를 붙인 이름(식별자 꼴 — 피드 점검표가 받는 꼴). 주소·검색어는 남기지 않는다."""
+    code = getattr(exc, "code", None)
+    return f"{type(exc).__name__}_{code}" if isinstance(code, int) else type(exc).__name__
+
+
 def parse(source: str, query: str) -> list[dict]:
     started=time.monotonic()
+    with _BING_LOCK:
+        stopped=_BING["stopped"]
+        if stopped:
+            _BING["skipped"]+=1
+    if stopped:
+        GLOBAL_FEED_CHECKS.append({"category":source[:40],"globalFeed":True,"status":"transport_or_xml_error",
+                                   "recentRows":0,"errorType":"BingRateLimitSkip","durationMs":0})
+        return []
     # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS(en-US, 최신순) — 구글 꼴로 바꿔 아래 해석 그대로
     url = news_search_url(query, global_feed=True, recent=not source.startswith("출입처·회사"))
     try:
@@ -746,13 +782,19 @@ def parse(source: str, query: str) -> list[dict]:
         if root.tag!="rss" or root.find("channel") is None:
             raise ValueError("rss_channel_missing")
     except Exception as exc:
+        if getattr(exc, "code", None) in (429, 503):
+            with _BING_LOCK:
+                _BING["blocked"]+=1
+                _BING["stopped"]=_BING["stopped"] or _BING["blocked"]>=BING_STOP_AFTER
         GLOBAL_FEED_CHECKS.append({
             "category":source[:40],"globalFeed":True,
             "status":"malformed_rss" if isinstance(exc,(ET.ParseError,ValueError))
                     else "transport_or_xml_error",
-            "recentRows":0,"errorType":type(exc).__name__,
+            "recentRows":0,"errorType":_error_type(exc),
             "durationMs":min(600000,int((time.monotonic()-started)*1000))})
         return []
+    with _BING_LOCK:
+        _BING["blocked"]=0
     # 출입처(철강·전력기기 등) 외신은 드물다(11-01 탐침 64: 96시간에 1건) — 출입처 검색은 7일까지 본다
     cutoff = datetime.now(KST) - timedelta(hours=168 if source.startswith("출입처") else 96)
     rows = []
@@ -936,9 +978,12 @@ def main() -> None:
 
     # Twelve independent source-bound queries: max 3 simultaneous RSS fetches.
     rotation=beat_rotation(datetime.now(KST))
+    reset_bing()
     _,raw_globals=collect_feeds([],QUERIES+rotation,
         lambda cat,q,global_feed=False,source_hint="":parse(source_hint,q),
         on_error=unexpected_feed_error,workers=3)
+    if bing_note():
+        print(f"::warning title=global-bing::{bing_note()}")
     robots=PublisherRobots(load_robots_memo(),datetime.now(KST))
     publisher_rows,backoff=fetch_publishers(PUBLISHER_FEEDS,load_backoff(),datetime.now(KST),robots=robots)   # 매체 RSS를 차례로(한 곳당 한 번)
     raw_globals=attach_publisher_text(raw_globals,publisher_rows)
