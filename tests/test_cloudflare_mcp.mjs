@@ -11851,6 +11851,12 @@ test('단독 데스크(11-13): 처리한 것·이미 보도된 것·여러 번 �
   assert.equal(deskType({ watch: '공장등록·관보', kind: '관보 입법예고', tier: 'B' }).key, 'gazette');
   // 11-23: 단독 후보 심사가 넘긴 국내 공개특허(B)도 참고 자료 — 해외 특허 공개와 같은 유형. 다른 단독 후보 심사 줄은 그대로
   assert.equal(deskType({ watch: '단독 후보 심사', kind: '특허', tier: 'B', fact: '고압수소가스 … (현대제철) (특허) — 보도 대조 \'미보도 후보\'' }).key, 'reference');
+  // 12-18: 화제성 특허(단독 후보 심사 '특허' 줄의 〔화제성: …〕, 해외 특허 공개 '(화제성: …)')는 참고 자료에서 따로 — 보통 유형(경쟁지 특허 단독 근거)
+  const buzz = deskType({ watch: '단독 후보 심사', kind: '특허', tier: 'B', fact: '로봇 타스크 제어 방법 및 장치 (기아) 〔화제성: 로봇〕 (특허) — 보도 대조 \'미보도 후보\'' });
+  assert.deepEqual([buzz.key, buzz.strength], ['patentbuzz', 'normal']);
+  assert.match(buzz.note, /특허 공개만으로는 단독이 아님/);
+  assert.equal(deskType({ watch: '해외 특허 공개(EP·WO·US)', kind: '유럽 EP(화제성: 로봇)', tier: 'B' }).key, 'patentbuzz');
+  assert.equal(deskType({ watch: '해외 특허 공개(EP·WO·US)', kind: '유럽 EP', tier: 'C' }).key, 'reference');
   assert.equal(deskType({ watch: '단독 후보 심사', kind: '리콜', tier: 'B' }).strength, 'normal');
   assert.notEqual(deskType({ watch: '단독 후보 심사', kind: 'DART 공급계약', tier: 'B' }).key, 'reference');
   assert.equal(deskType({ watch: '공장등록·관보', kind: '법제처 행정규칙', tier: 'B' }).strength, 'weak');
