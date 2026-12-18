@@ -521,6 +521,9 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
     # 미국 공개(US, 12-18): EP·WO 다음에 회사마다 따로 — 공정 이용 신호·멈춤·토큰은 같이 쓴다
     baselined_us = set(prev.get("baselinedUs") or [])
     us_checks = []
+    # 미국 기준선이 400건(4쪽)을 넘어 잘린 회사: 다음 조회에서 그 기준선 창 끝 이전 공개는 기준선으로 친다(EP·WO의 catchup과 같은 규칙 — 한 번만)
+    us_catchup = {pc.get("company"): str((pc.get("window") or {}).get("to") or "") for pc in prev.get("usChecks") or []
+                  if pc.get("status") == "ok" and pc.get("baseline") and pc.get("truncated") and (pc.get("window") or {}).get("to")}
 
     def page_through(q, max_pages):
         nonlocal token, refreshed, stopped, last
@@ -576,7 +579,8 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
             us_checks.append({"company": c["company"], "status": "waiting" if err == stopped else "failed",
                               **({"reason": err} if err == stopped else {"error": err}), "checkedAt": stamp})
             continue
-        mine = 0
+        mine, caught = 0, 0
+        cut_to = us_catchup.get(c["company"]) if not first else None
         for row in rows:
             if not accepted(row["applicants"], c):
                 continue
@@ -586,11 +590,13 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
             if c["company"] not in f["companies"]:
                 f["companies"].append(c["company"])
             f.setdefault("baselineFor", set())
-            if first:
+            if first or (cut_to and str(row.get("date") or "") <= cut_to):
                 f["baselineFor"].add(c["company"])
+                caught += 0 if first else 1
         us_checks.append({"company": c["company"], "status": "ok", "total": total, "got": len(rows), "matched": mine,
                           "window": {"from": start.isoformat(), "to": end.isoformat()}, "baseline": first,
-                          **({"truncated": True} if total > PAGE * US_MAX_PAGES else {}), "checkedAt": stamp})
+                          **({"truncated": True} if total > PAGE * US_MAX_PAGES else {}),
+                          **({"catchup": {"to": cut_to, "asBaseline": caught}} if cut_to else {}), "checkedAt": stamp})
         if first:
             baselined_us.add(c["company"])
     us_asked = {c["company"] for c in us_checks}

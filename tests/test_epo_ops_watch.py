@@ -447,6 +447,23 @@ class UsPublicationTests(unittest.TestCase):
         self.assertEqual(doc2["status"], "partial")                             # EP·WO는 모두 정상이어도 미국 실패는 미확인
         self.assertEqual(w.plan(doc2, NOW + dt.timedelta(hours=8)), {"현대자동차"})
 
+    def test_us_truncated_baseline_catches_up_once(self):
+        # 미국 기준선이 400건을 넘어 잘리면, 다음 주 그 창(11-14까지) 안의 못 읽은 공개는 새 공개가 아니라 기준선
+        page = [ex("US", str(2026100000 + i), "A1", "20261110", ["Hyundai Motor Company"]) for i in range(100)]
+        doc = go(Fake([("Hyundai Motor", lambda rng, q: Resp(200, body(page, total=450)) if "pn=US" in q else NOT_FOUND)]))
+        hy = next(c for c in doc["usChecks"] if c["company"] == "현대자동차")
+        self.assertEqual((hy["baseline"], hy.get("truncated")), (True, True))
+        missed = ex("US", "2026999999", "A1", "20261112", ["Hyundai Motor Company"])        # 기준선 때 못 읽은 공개(창 안)
+        fresh = ex("US", "2026888888", "A1", "20261119", ["Hyundai Motor Company"])         # 정말 새 공개(창 뒤)
+        doc2 = go(Fake([("Hyundai Motor", lambda rng, q: Resp(200, body([missed, fresh])) if "pn=US" in q else NOT_FOUND)]),
+                  previous=doc, now=NOW + dt.timedelta(days=7))
+        self.assertEqual(doc2["fresh"], ["US2026888888A1"])
+        hy2 = next(c for c in doc2["usChecks"] if c["company"] == "현대자동차")
+        self.assertEqual(hy2["catchup"], {"to": "2026-11-14", "asBaseline": 1})
+        # 한 번만 — 그다음 주에는 catchup이 없다
+        doc3 = go(Fake([]), previous=doc2, now=NOW + dt.timedelta(days=14))
+        self.assertNotIn("catchup", next(c for c in doc3["usChecks"] if c["company"] == "현대자동차"))
+
     def test_us_opt_out(self):
         cfg = {"companies": [dict(CFG["companies"][0], us=False)]}
         fake = Fake([])
