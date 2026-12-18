@@ -5002,12 +5002,34 @@ test('상표(11-23): 같은 회사·같은 이름의 미국·유럽 출원은 �
       filings: [f('US', '50213518', 'ESSENTIAL BY HYUNDAI', '2026-10-20', 'B'), f('US', '50223374', 'GENESIS MAGMA', '2026-10-24', 'C'), f('US', '50300000', 'OTHER NAME', '2026-10-21', 'C')] } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
   const r = (await call('radar_today', { include_minor: true, limit: 30 }, opts)).text;
-  const b = r.split('[B · ')[1].split('[C · ')[0];
-  assert.match(b, /미국\(USPTO\) 상표 출원 「ESSENTIAL BY HYUNDAI」[^\n]* · 같은 이름 다른 나라 출원: 유럽연합\(EUIPO\) 2026-10-20\(019448658\) — 여러 나라에 같은 이름/);
+  // 12-18: 처음 보는 이름(B)을 다른 나라에도 냈으면 A(여러 나라 같은 새 이름)
+  const a = r.split('[A · ')[1].split('[B · ')[0];
+  assert.match(a, /미국\(USPTO\) 상표 출원 「ESSENTIAL BY HYUNDAI」[^\n]* · 같은 이름 다른 나라 출원: 유럽연합\(EUIPO\) 2026-10-20\(019448658\) — 여러 나라에 같은 이름[^\n]*〔여러 나라 같은 새 이름: 유럽 2026-10-20 · 미국 2026-10-20 — 해외 브랜드·제품 준비 신호일 수 있음\(출원은 출시 확정 아님, 회사 확인\)〕/);
   assert.doesNotMatch(r, /「Essential by Hyundai」/);   // 유럽 줄은 빠진다
   assert.match(r, /상표 출원 「Genesis Magma」[^\n]* · 같은 이름 다른 나라 출원: 미국\(USPTO\) 2026-10-24\(50223374\)/);   // 둘 다 C면 먼저 낸 쪽에
   assert.doesNotMatch(r, /「GENESIS MAGMA」/);
   assert.match(r, /「OTHER NAME」/);   // 한 나라뿐이면 그대로
+});
+
+test('상표(12-18 저녁): 처음 보는 이름을 다른 주에 다른 나라에도 냈으면 A — 레이더가 11-16 유럽·11-23 미국 B로 따로 본 에센셜(12-17 경쟁지 단독)', async () => {
+  const opts = PRIVATE();
+  const f = (office, num, title, date, seen, extra = {}) => ({ id: `${office === 'EU' ? 'euipo' : 'uspto'}:${num}`, company: '현대자동차', applicationNumber: num, title, applicationDate: date,
+    classes: ['04', '12', '35', '37'], coreClasses: ['12'], status: 'NEW', applicants: ['HYUNDAI MOTOR COMPANY'], firstSeen: seen, isNew: true, titleNew: true, tier: 'B', via: 'signa', ...extra });
+  const doc = { schema: 'trademarks/v1', generatedAt: '2026-11-23T07:10:00+09:00', status: 'complete', window: { from: '2026-08-25', to: '2026-11-23' }, baselineSince: '2026-10-01T07:10:00+09:00',
+    checks: [{ source: '상표 현대자동차', status: 'ok', rawTotal: 0, kept: 0 }], filings: [], fresh: [], seen: {}, titles: {}, rules: [],
+    eu: { source: 'EUIPO', generatedAt: '2026-11-23T07:20:00+09:00', status: 'complete', checks: [{ company: '현대자동차', status: 'ok', rawTotal: 1, kept: 1 }],
+      filings: [f('EU', '019448518', 'Hyundai Essential Parts', '2026-11-11', '2026-11-16T07:11:00+09:00')] },        // 이번 화면(7일) 밖
+    us: { source: 'USPTO', generatedAt: '2026-11-23T07:30:00+09:00', status: 'complete', checks: [{ company: '현대자동차', status: 'ok', rawTotal: 2, kept: 2 }],
+      filings: [f('US', '50213453', 'HYUNDAI ESSENTIAL PARTS', '2026-11-11', '2026-11-23T07:13:00+09:00'),
+        f('US', '50233602', 'BEYOND X', '2026-11-21', '2026-11-23T07:13:00+09:00', { company: 'LS일렉트릭', applicants: ['LS ELECTRIC Co., Ltd.'] }),
+        f('US', '50000001', '(FIGURATIVE)', '2026-11-20', '2026-11-23T07:13:00+09:00')] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('radar_today', { include_minor: true, limit: 30 }, { ...opts, now: new Date('2026-11-23T00:00:00Z') })).text;
+  const a = r.split('[A · ')[1].split('[B · ')[0];
+  assert.match(a, /미국\(USPTO\) 상표 출원 「HYUNDAI ESSENTIAL PARTS」[^\n]*〔여러 나라 같은 새 이름: 유럽 2026-11-11 · 미국 2026-11-11 — 해외 브랜드·제품 준비 신호일 수 있음\(출원은 출시 확정 아님, 회사 확인\)〕/);
+  const b = r.split('[B · ')[1].split('[C · ')[0];
+  assert.match(b, /「BEYOND X」/);                       // 한 나라뿐인 새 이름은 그대로 B
+  assert.doesNotMatch(a, /BEYOND X|FIGURATIVE/);
 });
 
 test('상표(12-18): 같은 회사·같은 나라·같은 날 다른 이름 셋 이상은 한 줄 — 공통 앞말로 보도 대조', async () => {
@@ -5105,8 +5127,10 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   assert.match(r.text, /기자 전용 감시 50개/);
   assert.match(r.text, /- 상표 출원: 대기 1곳\(제공기관 응답 22 뒤 72시간 대기\) — 해당 부분 0건은 미확인/);
   assert.doesNotMatch(r.text, /상표 출원: [^\n]*시간 전 결과/);
-  const b = r.text.split('[B · ')[1].split('[C · ')[0];
+  // 12-18: 국내 새 이름(B)을 유럽에도 냈으면 A(여러 나라 같은 새 이름)
+  const b = r.text.split('[A · ')[1].split('[B · ')[0];
   assert.match(b, /상표 출원 · 현대자동차\n   상표 출원 「AERO DRIVE」 12류\(차량·부품\), 35류\(광고·사업관리\) — 감시 시작 이후 처음 보는 이름 \(출원 2026-10-20, 출원번호 [0-9]+ 외 1\)/);
+  assert.match(b, /〔여러 나라 같은 새 이름: 국내 2026-10-20 · 유럽 2026-10-20 — 해외 브랜드·제품 준비 신호일 수 있음/);
   assert.doesNotMatch(r.text, /OLDNEW/);  // first seen two weeks ago: off the digest
   // 11-23: 같은 이름 유럽 출원은 국내 줄에 묶는다(나라별 두 줄 → 한 줄, 다른 나라 출원일·번호)
   assert.match(b, /상표 출원 「AERO DRIVE」[^\n]* · 같은 이름 다른 나라 출원: 유럽연합\(EUIPO\) 2026-10-20\(019000002\) — 여러 나라에 같은 이름/);
