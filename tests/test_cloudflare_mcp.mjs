@@ -7734,6 +7734,24 @@ test('해외 법인 경영진 — 본사 보도자료 RSS(12-11): 한국 언급�
   assert.match((await call('radar_today', {}, opts)).text, /본사 인사 보도자료|가상 본사 프레스클럽 보도자료\(2026-12-09\)/);
 });
 
+// 12-19 운영: 현대차 유럽 법인 뉴스룸(자사 법인 — 한국 언급 조건 없음) 인사 보도자료가 '본사 보도자료(한국 언급·인사)'로 나왔다
+test('해외 법인 경영진 — 자사 해외 법인 뉴스룸(12-19): 본사·한국 언급 문구 대신 자사 해외 법인 보도자료', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const text = '현대차 유럽 법인 뉴스룸 보도자료(2026-12-17): 「Hyundai Motor Group Appoints Dr. Ingo Albers as Managing Director of HMETC」 — 인사 낱말 \'Appoints\' 대목(출입처 자사 법인 뉴스룸): «Dr. Ingo Albers brings more than 20 years»';
+  const doc = { schema: 'leadership_watch/v1', generatedAt: now, status: 'complete', rules: [],
+    pages: [{ id: 'hme-news', company: '현대차', label: '현대차 유럽 법인 뉴스룸', url: 'https://ex.example.com/eu/sitemap.xml', press: ['현대차유럽'],
+      feed: 'sitemap', korea: false, status: 'ok', count: 0, seen: ['T0'] }],
+    checks: [{ source: '현대차 유럽 법인 뉴스룸', status: 'ok' }],
+    events: [{ id: 'ldr:hme-news:0123456789', kind: 'release', name: 'Appoints Dr. Ingo Albers', title: '본사 보도자료', tier: 'B', top: false,
+      pageId: 'hme-news', company: '현대차', label: '현대차 유럽 법인 뉴스룸', url: 'https://ex.example.com/eu/a/1', press: ['현대차유럽'], detectedAt: now, source: 'sitemap',
+      published: '2026-12-17', text }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const p = (await call('page_changes', { section: 'leadership' }, opts)).text;
+  assert.match(p, /- [^\n]+ · B · 현대차 · 자사 해외 법인 보도자료\(인사\)\n {3}현대차 유럽 법인 뉴스룸 보도자료[^\n]+\n {3}원문: https:\/\/ex\.example\.com\/eu\/a\/1\n {3}검증 상태: 출입처 자사 해외 법인 공식 보도자료\(자동 — 제목·첫머리의 인사 낱말\)/);
+  assert.doesNotMatch(p, /본사 보도자료\(한국 언급·인사\)|인사 낱말 둘레의 한국 언급/);
+});
+
 // 12-12 운영: 4902 혼다 스타터 모터 무상수리와 NHTSA EA26007(재시동 안 됨 공학분석)이 따로 놀았다 — 무상수리 줄에 결함조사 대조를 붙인다
 test('kr_fuel 무상수리(12-12): 같은 차종·연식·부품 낱말의 미국 결함조사(ODI)를 공지 아래에 붙임', async () => {
   const opts = PRIVATE();

@@ -237,11 +237,15 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
   const order = [...events].sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3) || String(b.detectedAt).localeCompare(String(a.detectedAt)));
   for (const e of order.slice(0, limit)) {
     const oneSide = ['missing', 'still'].includes(e.pair?.state) ? ' · 한쪽만 바뀜' : '';
-    out.push(`- ${kstAt(e.detectedAt)} · ${e.tier} · ${e.company} · ${e.registry && e.kind === 'recent' ? '최근 선임(등기에 적힌 날짜)' : LDR_KIND[e.kind] ?? e.kind}${e.top ? ' · 대표급' : ''}${oneSide}${e.stale ? ' · 옛 기록 정리' : ''}`);
+    // 12-19 운영: 현대차 유럽 법인 뉴스룸(자사 해외 법인 — 한국 언급 조건 없음)의 「HMETC 법인장 선임」이 '본사 보도자료(한국 언급·인사)'·
+    // '인사 낱말 둘레의 한국 언급'으로 나왔다 — 본사도 아니고 한국 언급으로 잡은 것도 아니다. 수집기 글('자사 법인 뉴스룸')로 가린다
+    const own = e.kind === 'release' && /자사 법인 뉴스룸/.test(e.text ?? '');
+    out.push(`- ${kstAt(e.detectedAt)} · ${e.tier} · ${e.company} · ${e.registry && e.kind === 'recent' ? '최근 선임(등기에 적힌 날짜)' : own ? '자사 해외 법인 보도자료(인사)' : LDR_KIND[e.kind] ?? e.kind}${e.top ? ' · 대표급' : ''}${oneSide}${e.stale ? ' · 옛 기록 정리' : ''}`);
     out.push(`   ${e.text}`);
     if (e.pair) out.push(pairLine(e));
     out.push(`   원문: ${e.url}`);
-    out.push(e.kind === 'release' ? '   검증 상태: 본사 공식 보도자료(자동 — 인사 낱말 둘레의 한국 언급). 한국 법인 인사인지·발령일·후임은 원문·회사 확인, 국내 보도 대조는 radar_today'
+    out.push(own ? '   검증 상태: 출입처 자사 해외 법인 공식 보도자료(자동 — 제목·첫머리의 인사 낱말). 직책·발령일·전임은 원문·회사 확인, 국내 보도 대조는 radar_today'
+      : e.kind === 'release' ? '   검증 상태: 본사 공식 보도자료(자동 — 인사 낱말 둘레의 한국 언급). 한국 법인 인사인지·발령일·후임은 원문·회사 확인, 국내 보도 대조는 radar_today'
       // 12-17: 폴란드 등기 일일 변경 목록(Biuletyn) — 법인 번호가 목록에 오른 것만 안다
       : e.kind === 'entry' ? '   검증 상태: 폴란드 법원 등기 일일 변경 목록(KRS Biuletyn 공개 API)에 법인 번호가 오른 것만 확인(자동) — 무엇이 바뀌었는지는 모름. KRS 검색 화면(wyszukiwarka-krs.ms.gov.pl)의 무료 현재 발췌로 확인, 공개 API 발췌가 따라잡으면 사람 변화가 있었는지 이 줄에 붙음'
       : e.registry === 'pl-krs' ? '   검증 상태: 폴란드 법원 등기(KRS 공개 API) 법정 기관 구성원 비교(자동) — 이름은 API가 가림(첫 글자만), 날짜는 등기 기록일(선임일 아님). 실명은 KRS 검색 화면(wyszukiwarka-krs.ms.gov.pl)의 무료 발췌, 법인장 여부·후임은 회사 확인, 국내 보도 대조는 radar_today'
