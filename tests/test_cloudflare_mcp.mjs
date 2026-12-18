@@ -26,7 +26,7 @@ import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
 import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
-import { aiUseLine, approxTokens, BATCH_MAX, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
+import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
 import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
@@ -6577,6 +6577,21 @@ test('외신 제목 묶음 번역 12-18: 지시문 한 번에 여러 제목, 번
   const r3 = await (await worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ texts: ['A one', 'B two', 'C three'], batch: true }) }), down, {})).json();
   assert.ok(r3.results.every((x) => x.status === 'failed' && /4006/.test(x.reason)));
   assert.equal(calls.length, 1);                                                              // 묶음 한 번, 첫 모델에서 멈춤 — 4006은 계정 전체 한도라 다른 모델·제목은 안 부른다
+});
+
+test('외신 묶음 번역 12-18 저녁: 설명도 묶음으로 오니 줄마다 원문 길이에 맞춰 출력 상한을 준다(제목은 예전처럼 60)', async () => {
+  assert.equal(batchMaxTokens(['Hyundai expands US plant', 'Kia recall']), 60 + 60 + 40);
+  const desc = 'Hyundai Motor Group is promoting Randy Parker, CEO of Hyundai North America, to lead global sales, and tapping Genesis COO. '.repeat(3);
+  assert.equal(batchMaxTokens([desc]), approxTokens(desc) * 2 + 20 + 40);
+  assert.ok(batchMaxTokens([desc]) > 100);
+  assert.equal(batchMaxTokens(['x'.repeat(4000)]), 400 + 40);                                   // 줄마다 400 상한
+  // 묶음 요청이 실제로 그 상한을 보낸다
+  const seen = [];
+  const env = { MCP_ACCESS_TOKEN: TOKEN, AI: { run: async (model, input) => { seen.push(input.max_tokens); return { response: '1. 현대차그룹, 북미 법인장을 글로벌 판매 책임자로\n2. 기아, 리콜' }; } } };
+  const r = await (await worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ texts: [desc, 'Kia recall'], batch: true }) }), env, {})).json();
+  assert.deepEqual(r.results.map((x) => x.status), ['translated_ai', 'translated_ai']);
+  assert.equal(seen[0], batchMaxTokens([desc, 'Kia recall']));
 });
 
 test('외신 번역 12-18: 이 계정에서 쓸 수 없는 모델(5018)은 다시 부르지 않는다', async () => {

@@ -1032,6 +1032,21 @@ class WorkerTranslateFailures(unittest.TestCase):
         rows2.append({"title": "POSCO beat item", "url": "https://g/beat", "summary": "", "beatCompanies": ["포스코"]})
         gc.pretranslate_titles(rows2, [])
         self.assertEqual(bodies[0]["texts"][0], "POSCO beat item")
+        # 12-18 저녁: 설명(요약 칸 앞 900자)도 같은 묶음으로 — 제목을 다 보낸 뒤(출입처 먼저). 지난 번역을 다시 쓸 줄·빈 설명·한국어 설명은 안 보냄
+        bodies.clear()
+        long_desc = "Hyundai Motor Group is promoting Randy Parker to lead global sales. " * 20     # 900자에서 자른 그대로가 열쇠
+        rows3 = [{"title": "Gen title", "url": "https://d/1", "summary": "General desc text"},
+                 {"title": "Beat title", "url": "https://d/2", "summary": long_desc, "beatCompanies": ["현대차"]},
+                 {"title": "No desc", "url": "https://d/3", "summary": ""},
+                 {"title": "Korean desc", "url": "https://d/4", "summary": "현대차가 공장을 짓는다"},
+                 dict(reused, koTitle=None, translationStatus=None, summary="")]
+        out3 = gc.pretranslate_titles(rows3, [reused])
+        sent = [t for b in bodies for t in b["texts"]]
+        key = gc.clean(long_desc[:900])[:1000]
+        self.assertEqual(sent, ["Beat title", "Gen title", "No desc", "Korean desc", key, "General desc text"])
+        gc.PRE_TITLES.update(out3)
+        self.assertEqual(gc.translate(long_desc[:900]), (out3[key], "translated_ai"))   # translate_selected가 보내는 설명 그대로 맞는다
+        gc.PRE_TITLES.clear()
 
     def test_translation_summary_counts_only(self):
         gc._worker_fail("llama-4-scout-17b-16e-instruct: 4006: you have used up your daily free allocation")
