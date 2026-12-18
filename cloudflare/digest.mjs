@@ -290,6 +290,10 @@ const ALT = {
   환경영향평가: ['환경영향평가', '환경평가'], 산업단지: ['산업단지', '산단'], 이전: ['이전', '옮겨', '옮긴다'], 매립: ['매립', '매립장'],
 };
 const ASX_KO = { PLS: '필바라', ARU: '아라푸라', ASN: '앤슨', '01958': 'BAIC' };   // 12-18 앤슨 리소스(포스코홀딩스 유타 리튬 실증)
+// 12-19 운영: 앤슨 'Second Tranche Payment from POSCO'(12-14)가 '포스코홀딩스 앤슨'으로만 찾아 미보도 후보였는데, 12-16 「[단독] 포스코,
+// 美 유타 리튬 실증에 2차분 300만 호주달러 지급」이 나와 있었다 — 기사는 공시 회사 대신 사업(유타 리튬)으로, 회사는 '포스코'로 쓴다
+const ASX_PROJECT = { ASN: ['유타 리튬', '유타주 리튬'] };
+const PARTNER_AKA = { 포스코홀딩스: ['포스코'] };
 // EDGAR 공시 회사의 한국 기사 표기(앞부분만 — '넥사 리소시스'·'클리블랜드-클리프스' 모두 맞게). 표기를 모르면 보도 대조를 하지 않는다:
 // 영문 첫 낱말('FIRST' 등)로 찾으면 아무 기사도 못 찾아 '미보도 후보'가 된다(10-31 운영: 한화솔루션 FIRST SOLAR 10-Q).
 const EDGAR_KO = { FSLR: '퍼스트솔라', NEXA: '넥사', CLF: '클리블랜드', KT: 'KT', PBK: '파워뱅크', ALB: '앨버말', TSLA: '테슬라', GM: 'GM', F: '포드',
@@ -1970,7 +1974,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const quote = snip && tier !== 'C' ? ` · 본문 대목 「${clipAt(snip, 280)}」` : '';
     push(tier, W['partner-filings'], { kind: x.source ?? '공시', id: x.id, date: x.date, company: (x.beat ?? []).join('·'), fact: `${x.source} ${x.filer}${when}: ${x.title}${(x.flags ?? []).length ? ` (낱말 ${x.flags.join(',')})` : ''}${deal}${quote}`, url: x.url,
       // 공시 회사 이름이 기사에 있어야 같은 건(10-31: '한화솔루션 퍼스트솔라 특허'가 「한화솔루션, ESS·태양전지 특허 폭증」으로 '관련 보도 있음')
-      check: partner ? hint((x.beat ?? [])[0], [partner, word], [], [partner]) : undefined });
+      check: partner ? withAlts(hint((x.beat ?? [])[0], [partner, word], [], [partner], [], [], PARTNER_AKA[(x.beat ?? [])[0]] ?? []),
+        ASX_PROJECT[ticker] && x.source === 'ASX' ? { [partner]: [partner, ...ASX_PROJECT[ticker]] } : null) : undefined });
   }
 
   // Overseas public-buyer award notices (EU TED·영국 FTS·세계은행·바레인 월간 보고서·대만 PCC): a beat company in the winner field is A;

@@ -550,6 +550,19 @@ class HeadlineRule(unittest.TestCase):
         old = dict(item, check={k: v for k, v in item["check"].items() if k != "aka"})
         self.assertEqual(self.one(old, [art("현대스틸파이프, 美 강관 반덤핑 판정 불복…국제무역법원 제소", "2026-10-28")])["verdict"], "미보도 후보")
 
+    def test_partner_filing_matched_by_project_and_press_name_12_19(self):
+        # 12-19 운영: 앤슨 「Second Tranche Payment from POSCO」(12-14) ↔ 12-16 「[단독] 포스코, 美 유타 리튬 실증에 2차분 300만 호주달러 지급」
+        # — 기사 제목엔 공시 회사(앤슨)도 '포스코홀딩스'도 없다. digest가 사업 이름(유타 리튬)과 기사 표기(포스코)를 붙인다
+        item = {"tier": "A", "watch": "해외 파트너 공시", "id": "asx:ASN:p", "date": "2026-10-27", "company": "포스코홀딩스",
+                "check": {"who": "포스코홀딩스", "terms": ["앤슨", "계약"], "must": ["앤슨"], "aka": ["포스코"],
+                          "alts": {"앤슨": ["앤슨", "유타 리튬", "유타주 리튬"]}}}
+        story = art("[단독] 포스코, 美 유타 리튬 실증에 2차분 300만 호주달러 지급", "2026-10-28")
+        r = self.one(item, [story])
+        self.assertEqual(r["verdict"], "관련 보도 있음")
+        self.assertIn("포스코 앤슨", r["queries"])
+        old = dict(item, check={k: v for k, v in item["check"].items() if k not in ("aka", "alts")})
+        self.assertEqual(self.one(old, [story])["verdict"], "미보도 후보")
+
     def test_definitive_duty_rule_is_not_the_provisional_extension_story_12_07(self):
         # 12-07 관보 「중국산 아연 및 아연합금 표면처리 냉간압연 제품에 대한 덤핑방지관세 부과에 관한 규칙」 제정안(확정 관세) 입법예고 ↔
         # 12-04 「재경부, 중국산 아연도금강판 잠정덤핑관세 부과 3개월 연장」(잠정 관세 연장 — 다른 단계)
