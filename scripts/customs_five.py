@@ -17,6 +17,8 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
+import time
+
 import requests
 from customs import normalize_month, num
 
@@ -49,16 +51,37 @@ def previous_year(month):
     return f"{int(month[:4])-1}{month[4:]}"
 
 
-def safe_fetch(key, route, params):
+# 12-18: 12-16·12-18 정기 실행이 58개 요청 중 하나(성질별 국가별·신성질별 국가별 미국 수출)에서 수신 실패로 통째로 멈췄다 —
+# 11-18 뒤 한 달 동안 갱신이 없었다. 연결 끊김·시간 초과·5xx만 두 번 더 묻는다(5초·20초 뒤). 호출 제한(429)·요청 오류(4xx)는 다시 부르지 않는다.
+# 오류 글에는 예외 종류·상태 번호만(주소에 인증키가 들어 있어 예외 글은 남기지 않는다).
+RETRIES = 2
+
+
+def safe_fetch(key, route, params, *, sleep=time.sleep, retries=RETRIES):
     """Prevent requests.HTTPError containing a URL with serviceKey from reaching logs."""
+    why, response = "", None
+    for attempt in range(retries + 1):
+        try:
+            response = requests.get(BASE + route,
+                                    params={"serviceKey": key, **params},
+                                    timeout=(12, 75))
+        except requests.RequestException as exc:
+            why, response = type(exc).__name__, None
+        else:
+            if response.status_code == 200:
+                break
+            why = f"HTTP {response.status_code}"
+            if response.status_code < 500:
+                raise RuntimeError(f"관세청 XML/API 수신 실패({why} · 인증키 및 URL 비공개)") from None
+            response = None
+        if attempt < retries:
+            sleep(5 * (attempt + 1) ** 2)
+    if response is None:
+        raise RuntimeError(f"관세청 XML/API 수신 실패({why}, {retries + 1}번 시도 · 인증키 및 URL 비공개)") from None
     try:
-        response = requests.get(BASE + route,
-                                params={"serviceKey": key, **params},
-                                timeout=(12, 75))
-        response.raise_for_status()
         root = ET.fromstring(response.content)
-    except (requests.RequestException, ET.ParseError):
-        raise RuntimeError("관세청 XML/API 수신 실패 (인증키 및 URL 비공개)") from None
+    except ET.ParseError:
+        raise RuntimeError(f"관세청 응답이 XML 아님({len(response.content)}바이트 · 인증키 및 URL 비공개)") from None
     if root.findtext(".//resultCode") not in ("00", "0"):
         raise ValueError("관세청 resultCode 오류 (인증키/원문 비공개)")
     rows = root.findall(".//item")
@@ -183,7 +206,9 @@ def compare(service, current, prior, month, limit=15):
     }
 
 
-def build(key, *, now=None, fetcher=safe_fetch):
+def build(key, *, now=None, fetcher=safe_fetch, previous=None):
+    """5개 통계를 따로 모은다. 12-18: 한 요청이 실패해도 다른 통계는 갱신한다 — 실패한 통계는 직전 결과를 그대로 두고
+    (staleReason·stalePeriod로 표시) 다섯 개 모두 실패할 때만 멈춘다(그때는 파일을 바꾸지 않는다)."""
     if not key:
         raise ValueError("CUSTOMS_API_KEY가 설정되지 않았음")
     today = now or datetime.now(KST)
@@ -191,6 +216,7 @@ def build(key, *, now=None, fetcher=safe_fetch):
     specs = task_specs(month)
     rows = defaultdict(list)
     counts = defaultdict(int)
+    failed = {}
     # 병렬 수집하되 제한된 호출/동시성. 각 응답은 검증 후 해당 자료에만 귀속.
     def one(spec):
         service, m, direction, location, params = spec
@@ -204,25 +230,38 @@ def build(key, *, now=None, fetcher=safe_fetch):
             try:
                 _, _, data, n = future.result()
             except (ValueError, RuntimeError) as exc:
-                raise RuntimeError(f"{service}/{m}/{direction}/{location}: {exc}") from None
+                failed.setdefault(service, f"{service}/{m}/{direction}/{location}: {exc}")
+                continue
             rows[(service, m)].extend(data)
             counts[(service, m)] += n
-    result = []
+    old = {s.get("id"): s for s in (previous or {}).get("services") or [] if isinstance(s, dict)}
+    result, errors = [], {}
     for service in SERVICES:
-        current = aggregate(service, rows[(service, month)])
-        prior = aggregate(service, rows[(service, previous_year(month))])
-        if not current or not prior:
-            raise ValueError(f"{service}: 비교 가능한 원본 자료 자체가 누락됨")
+        try:
+            if service in failed:
+                raise RuntimeError(failed[service])
+            current = aggregate(service, rows[(service, month)])
+            prior = aggregate(service, rows[(service, previous_year(month))])
+            if not current or not prior:
+                raise ValueError(f"{service}: 비교 가능한 원본 자료 자체가 누락됨")
+        except (ValueError, RuntimeError) as exc:
+            errors[service] = str(exc)[:200]
+            if service in old:
+                result.append({**old[service], "staleReason": errors[service], "stalePeriod": old[service].get("period")})
+            continue
         item = compare(service, current, prior, month)
         item["rawRecordsCurrent"] = counts[(service, month)]
         item["rawRecordsPriorYear"] = counts[(service, previous_year(month))]
         result.append(item)
+    if len(errors) == len(SERVICES):
+        raise ValueError("5개 통계 모두 실패 — " + " | ".join(errors.values())[:400])
     return {
         "generatedAt": today.isoformat(timespec="seconds"),
         "status": "official_customs_five_statistical_context",
         "period": month, "previousPeriod": previous_year(month),
         "scopeWarning": "5개 통계는 집계 차원·분류 정의·단위가 서로 다름. 중복 합산과 회사별 실적 귀속 금지. 미보도/단독 판정 아님.",
         "services": result,
+        **({"failedServices": errors} if errors else {}),
     }
 
 
@@ -234,8 +273,14 @@ def main():
     if not key:
         print("CUSTOMS_API_KEY 미설정: 기존 통계 보존")
         return
-    result = build(key)
     p = Path(args.output)
+    try:
+        previous = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        previous = None
+    result = build(key, previous=previous)
+    for service, why in (result.get("failedServices") or {}).items():
+        print(f"::warning title=customs-five::{service} 갱신 실패 — 직전 결과 그대로(0건 아님·미확인): {why}")
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
