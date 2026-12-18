@@ -912,6 +912,30 @@ class Screen(unittest.TestCase):
         # 기술 낱말이 있는 특허 단서(10-12 고정자 냉각 장치)는 지금처럼
         self.assertEqual(s.from_clue({**base, "id": "p4", "title": "고정자 냉각 장치 (기아, 현대자동차)"})["terms"], ["고정자", "냉각"])
 
+    def test_buzz_patent_is_ranked_up_dated_and_labelled_12_18(self):
+        # 12-18: 화제성 특허(radar_tool_views.patent_buzz)는 강도 1.5, 공개일 이후 기사만 대조, 제목 뒤에 왜 골랐는지
+        base = {"team": "자동차", "published": "2026-12-11", "source": "KIPRIS 공개특허", "companies": ["기아"], "tier": "취재 단서·단독 미확정",
+                "url": "https://doi.org/10.8080/1020260180001", "routine": False}
+        plain = s.from_clue({**base, "id": "q1", "title": "로봇 타스크 제어 방법 및 장치 (기아, 현대자동차)"})
+        buzz = s.from_clue({**base, "id": "q2", "title": "로봇 타스크 제어 방법 및 장치 (기아, 현대자동차)",
+                            "buzz": {"score": 4, "topic": "로봇", "sameDay": 2}})
+        self.assertEqual((plain["strength"], buzz["strength"]), (0.5, 1.5))
+        self.assertNotIn("since", plain)
+        self.assertEqual(buzz["since"], "2026-12-11")
+        self.assertEqual(buzz["terms"], plain["terms"])                         # 대조 낱말은 원래 제목에서
+        self.assertTrue(buzz["title"].endswith("〔화제성: 로봇〕"))
+        bulk = s.from_clue({**base, "id": "q3", "companies": ["한화솔루션"], "title": "페로브스카이트 태양전지용 페닐계 화합물 (한화솔루션)",
+                            "buzz": {"score": 6, "topic": "차세대 태양전지", "sameDay": 7}})
+        self.assertIn("〔화제성: 차세대 태양전지 · 같은 날 같은 기술 7건〕", bulk["title"])
+        # 공개일 전 기사(그 회사 로봇 기사)는 근거가 아니다 — 공개 뒤 기사만
+        ch = lambda *items: channels([{"title": t, "text": d, "date": day, "url": f"https://n/{i}"} for i, (t, d, day) in enumerate(items)])
+        now = dt.datetime(2026, 12, 14, 8, 0, tzinfo=KST)
+        before = ch(("기아, 로봇 제어 기술 공개", "로봇 타스크 제어", "2026-12-01"))
+        self.assertEqual(s.judge(plain, before, now=now)[0], "관련 보도 있음")
+        self.assertEqual(s.judge(buzz, before, now=now)[0], "미보도 후보")
+        after = ch(("기아, 로봇 타스크 제어 특허 출원", "로봇 타스크 제어", "2026-12-13"))
+        self.assertEqual(s.judge(buzz, after, now=now)[0], "관련 보도 있음")
+
     def test_domestic_recall_is_searched_by_model_strictly(self):
         # 10-31 운영 단서(clues.json 384a5fb21a248f1e) + 공지 줄(scoop.json details)
         clue = {"id": "384a5fb21a248f1e", "team": "자동차", "published": "2026-10-30", "source": "자동차리콜센터(국토교통부·자동차안전연구원)",

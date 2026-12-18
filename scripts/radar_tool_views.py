@@ -363,6 +363,105 @@ def from_patents(data):
     return out
 
 
+# 12-18: 국내 공개특허 화제성 고르기. 경쟁지 '특허' [단독](9~12월 14건)은 KIPRIS 공개 3~5일 뒤에 나왔다.
+#   - 현대차·기아 이동형 충전기: 11-27 공개 → 11-30 기사.
+#   - 차량 간 화재 확산 방지: 12-04 공개 → 12-08 기사.
+#   - 로봇 타스크 제어: 12-11 공개 → 12-16 기사.
+# 레이더 특허 감시(patent_hunt)는 그 공개를 하루 안에 갖고 있었다. 그러나 단서(clues)에는 최근 공개 5건(patent_reporting_triage
+# shortlist — 주제와 상관없이 날짜 순)만 올라 단독 심사·레이더에 닿지 않았다.
+# 점수: 기술 낱말 무게 + 같은 날 같은 기술 4건 이상(무더기 공개) +2 + 감시 창(약 5주)에서 이 회사가 다른 날 낸 적 없는 기술 +2
+#   − 이 회사가 다른 날 4번 넘게 낸 무게 2 이하 기술(현대차 연료전지·자율주행처럼 늘 나오는 것) −2.
+# 4점 넘는 것만 공개일마다 3건까지 단서로 올린다. 단독 심사가 네이버·빙으로 보도 대조하고, 미보도면 레이더 B로 간다.
+# 특허 공개만으로는 단독이 아니다(사업화·적용·생산 확인).
+PATENT_BUZZ_TOPICS = (
+    ("로봇", 4, re.compile(r"로봇|휴머노이드|외골격|매니퓰레이터")),
+    ("화재·안전", 4, re.compile(r"화재|열폭주|발화|소화\s*(?:시스템|장치|약제|설비|기|용)")),
+    ("차세대 태양전지", 4, re.compile(r"페로브스카이트|탠덤")),
+    ("새 충전 방식", 3, re.compile(r"이동형\s*충전|충전\s*로봇|자동\s*충전|무선\s*충전|양방향\s*충전|V2G|배터리\s*(?:교체|교환|스왑)")),
+    ("원전·초고압", 3, re.compile(r"원자로|원자력|원전|SMR|소형\s*모듈|핵융합|HVDC|초전도")),
+    ("AI", 2, re.compile(r"인공\s*지능|(?<![A-Za-z])AI(?![A-Za-z])|딥\s*러닝|머신\s*러닝|신경망|언어\s*모델|생성형|강화\s*학습")),
+    ("전력반도체", 2, re.compile(r"SiC|탄화\s*규소|질화\s*갈륨|GaN|전력\s*반도체")),
+    ("항공 모빌리티", 2, re.compile(r"UAM|도심\s*항공|비행체|드론|eVTOL|수직\s*이착륙")),
+    ("SDV·HMI", 2, re.compile(r"소프트웨어\s*정의|SDV|음성\s*(?:인식|명령)|제스처|시선\s*(?:추적|인식)|홀로그램|증강\s*현실|가상\s*현실|디지털\s*트윈")),
+    ("탄소·자원", 2, re.compile(r"탄소\s*포집|CCUS|이산화탄소\s*(?:포집|전환)|수소\s*환원|직접\s*환원|폐\s*배터리|희토류")),
+    ("자율주행", 1, re.compile(r"자율\s*주행|무인\s*(?:주행|차량|배송)|원격\s*주행|자율\s*주차")),
+    ("차세대 전지", 1, re.compile(r"전고체|리튬\s*메탈|리튬\s*금속|나트륨\s*이온|소듐\s*이온|리튬\s*황|건식\s*전극")),
+    ("수소", 1, re.compile(r"수소(?!화)|연료\s*전지|암모니아")),
+)
+PATENT_BUZZ_DAYS = 7
+PATENT_BUZZ_MIN = 4
+PATENT_BUZZ_PER_DAY = 3
+
+
+def patent_buzz(data, now):
+    """KIPRIS 공개(patent_hunt) → 화제성 있는 최근 공개 [{…, topic, score, reasons, sameDay}] (공개일 최신부터)."""
+    apps = {}
+    for x in (data or {}).get("items", []) or []:
+        if not isinstance(x, dict) or not x.get("applicationNumber") or not x.get("title"):
+            continue
+        a = apps.setdefault(x["applicationNumber"], {**x, "companies": []})
+        if x.get("company") and x["company"] not in a["companies"]:
+            a["companies"].append(x["company"])
+    rows = []
+    for a in apps.values():
+        hits = [(name, w) for name, w, rx in PATENT_BUZZ_TOPICS if rx.search(str(a["title"]))]
+        if hits and a["companies"]:
+            topic, weight = max(hits, key=lambda t: t[1])
+            rows.append({**a, "topic": topic, "weight": weight, "day": re.sub(r"\D", "", str(a.get("publicationDate") or ""))[:8]})
+    dates, same = {}, {}
+    for r in rows:
+        for c in r["companies"]:
+            dates.setdefault((c, r["topic"]), set()).add(r["day"])
+        k = (tuple(sorted(r["companies"])), r["day"], r["topic"])
+        same[k] = same.get(k, 0) + 1
+    since = (now - timedelta(days=PATENT_BUZZ_DAYS)).strftime("%Y%m%d")
+    picked = {}
+    for r in rows:
+        if r["day"] < since:
+            continue
+        n = same[(tuple(sorted(r["companies"])), r["day"], r["topic"])]
+        others = [len(dates[(c, r["topic"])] - {r["day"]}) for c in r["companies"]]
+        score, reasons = r["weight"], [f"기술 낱말 '{r['topic']}'"]
+        if n >= 4:
+            score += 2
+            reasons.append(f"같은 날 같은 기술 {n}건")
+        if all(o == 0 for o in others):
+            score += 2
+            reasons.append("특허 감시 창(약 5주)에서 이 회사가 처음 낸 기술")
+        if r["weight"] <= 2 and all(o >= 4 for o in others):
+            score -= 2
+        if score < PATENT_BUZZ_MIN:
+            continue
+        key = (tuple(sorted(r["companies"])), r["day"], r["topic"])
+        if key not in picked or score > picked[key]["score"]:
+            picked[key] = {**r, "score": score, "reasons": reasons, "sameDay": n}
+    out = []
+    for day in sorted({p["day"] for p in picked.values()}, reverse=True):
+        best = sorted((p for p in picked.values() if p["day"] == day), key=lambda p: (-p["score"], str(p.get("publicationNumber"))))
+        out += best[:PATENT_BUZZ_PER_DAY]
+    return out
+
+
+def from_patent_buzz(data, now=None):
+    """창의 기준은 특허 감시 자료가 만들어진 때(generatedAt) — 없으면 지금."""
+    if now is None:
+        try:
+            now = datetime.fromisoformat(str((data or {}).get("generatedAt")))
+        except ValueError:
+            now = datetime.now(KST)
+    out = []
+    for x in patent_buzz(data, now):
+        number = str(x.get("publicationNumber") or "")
+        row = clue(kind="특허", source="KIPRIS 공개특허", title=f"{x['title']} ({', '.join(x['companies'])})",
+                   url=f"https://doi.org/10.8080/{number}" if re.fullmatch(r"\d{13}", number) else None,
+                   published=x.get("publicationDate"), companies=beats_in(x["title"], x["companies"]), tier=TIER_LEAD,
+                   signal=x["topic"], key=number or x.get("applicationNumber"),
+                   note=f"화제성: {' · '.join(x['reasons'])} — 특허 공개만으로 사업화·단독 판단 금지(적용·생산 확인)")
+        row["buzz"] = {"score": x["score"], "topic": x["topic"], "sameDay": x["sameDay"]}
+        out.append(row)
+    return out
+
+
 def from_g2b(data):
     out = []
     for x in (data or {}).get("notices", []) or []:
@@ -521,6 +620,8 @@ ADAPTERS = (
     ("digests/industry_official_hunt_latest.json", from_industry_hunt_ids),
     ("digests/nhtsa_official_latest.json", from_nhtsa),
     ("digests/crossborder_source_gap_latest.json", from_crossborder),
+    # 12-18: 화제성 특허가 먼저 — 같은 공개번호가 최근 5건(shortlist)에도 있으면 이 줄(buzz 표시)에 합쳐진다
+    ("digests/patent_hunt_latest.json", from_patent_buzz),
     ("digests/patent_reporting_triage_latest.json", from_patents),
     ("digests/g2b_tender_latest.json", from_g2b),
     ("digests/federal_register_evidence_latest.json", from_federal_register),
