@@ -51,6 +51,14 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
   const out = [];
   const tr = docs?.['trade-remedy'] ?? {};
 
+  // 12-18 미국 대법원 — 추적 사건(tracked_cases.py)의 회의 배정('DISTRIBUTED for Conference of …'): 상고 심리 여부를 정하는 비공개 회의.
+  // 12-17 경쟁지 단독 「현대차 美 도난 소송, 내달 8일 대법원 심의」가 이 날짜였다
+  for (const c of docs?.['us-litigation']?.tracked?.cases ?? []) {
+    if (!c?.conference || !inWin(c.conference)) continue;
+    out.push({ date: c.conference, country: '미국', agency: '대법원', src: 'scotus', beat: true, what: '회의(상고 심리 여부 결정 — 비공개)',
+      title: c.label ?? c.id, who: c.beat ?? [], whoNote: '추적 사건', basis: '대법원 사건 기록의 회의 배정(결과는 회의 뒤 명령 목록 — 보통 다음 주 월요일, 다음 회의로 미뤄질 수 있음)',
+      url: c.url ?? '' });
+  }
   // 캐나다 CBSA — 사건 목록의 '결론 예정일'
   const measures = Object.values(tr.cbsa?.measures ?? {});
   for (const [list, v] of Object.entries(tr.cbsa?.lists ?? {})) {
