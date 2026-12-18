@@ -3053,11 +3053,14 @@ export async function laborSection(ctx, q, days, limit) {
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
   const todayKst = new Date(ctx.now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
   // 앞으로 열릴 출입처 회의(11-04, 달력 수집): 날짜 순 — 아침 발제 '이번 주 노동위 일정'에 옮긴다
+  // 12-19: 「이행강제금 부과회의」(충북지노위 LG화학 부당해고 사건)가 여느 심판회의처럼 사건명만 나왔다 — 수집기 이벤트 글(kr_labor_watch FINE_NOTE)처럼
+  // 앞서 구제명령이 났다는 뜻을 이 화면 줄에도 붙인다(근로기준법 제33조: 구제명령을 기한 안에 이행하지 않은 사용자에게 매김)
+  const fine = (n) => (/이행강제금/.test(String(n.meeting ?? '')) ? ' · 이행강제금 회의 — 앞서 노동위 구제명령이 났고 사용자의 기한 안 이행 여부를 다루는 절차(근로기준법 제33조). 구제명령 내용·불이행 여부·부과 결정은 위원회·회사 확인' : '');
   const ahead = (doc.notices ?? []).filter((n) => String(n.day) >= todayKst && matches(q, n.company, n.caseName, n.commissionName))
     .sort((a, b) => `${a.day} ${a.time}`.localeCompare(`${b.day} ${b.time}`));
   if (ahead.length) {
     out.push(`- 앞으로 열릴 출입처 회의(오늘 포함, 달력·첫 화면) ${ahead.length}건 — 미뤄지거나 취소될 수 있음`);
-    for (const n of ahead.slice(0, limit)) out.push(`  ${n.day} ${n.time} · ${n.tier} · ${n.company} · ${n.commissionName} ${n.meeting} · 사건 ${n.caseNo} 「${n.caseName}」`);
+    for (const n of ahead.slice(0, limit)) out.push(`  ${n.day} ${n.time} · ${n.tier} · ${n.company} · ${n.commissionName} ${n.meeting} · 사건 ${n.caseNo} 「${n.caseName}」${fine(n)}`);
     // 12-13: limit에서 잘린 앞날 회의가 말없이 빠지던 것 — 아래 '최근 N일' 목록처럼 남은 수를 적는다
     if (ahead.length > limit) out.push(`  … 남은 ${ahead.length - limit}건(company 낱말로 좁히기)`);
   }
@@ -3065,7 +3068,7 @@ export async function laborSection(ctx, q, days, limit) {
   out.push(`- 출입처 사건 · 최근 ${days}일 ${rows.length}건`);
   for (const n of rows.slice(0, limit)) {
     out.push(`  ${n.tier} · ${n.day} ${n.time}${n.day > todayKst ? '(예정)' : ''} · ${n.company} · ${n.commissionName} ${n.meeting} · 사건 ${n.caseNo} 「${n.caseName}」`
-      + `${(n.prior ?? []).length ? ` · 같은 사건 앞선 회의 ${n.prior.map((d) => String(d).slice(5)).join(', ')}` : ''}`);
+      + `${(n.prior ?? []).length ? ` · 같은 사건 앞선 회의 ${n.prior.map((d) => String(d).slice(5)).join(', ')}` : ''}${fine(n)}`);
     out.push(`     원문: ${n.url}`);
   }
   if (rows.length > limit) out.push(`  … 남은 ${rows.length - limit}건(company 낱말로 좁히기)`);
