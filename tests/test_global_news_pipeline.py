@@ -998,6 +998,10 @@ class WorkerTranslateFailures(unittest.TestCase):
             self.assertEqual(len(mm), 1)                                                               # MyMemory는 처음 보는 글만
             self.assertEqual(gc._WORKER_STATE["skipped"], 2)
             self.assertNotIn("Old AI one", gc.FALLBACK_PREV)                                           # AI 번역은 여기 안 넣는다(캐시가 따로 다시 씀)
+            long = "Word " * 300                                                                       # 설명은 앞 900자만 번역에 보낸다
+            gc.FALLBACK_PREV.update(gc.remember_fallbacks([{"title": "T", "koTitle": "제목", "translationStatus": "translated_ai",
+                                                             "summary": long, "koSummary": "긴 설명 번역", "summaryTranslationStatus": "translated_fallback"}]))
+            self.assertEqual(gc.translate(long[:900]), ("긴 설명 번역", "translated_fallback"))
         finally:
             gc.get = orig_get
 

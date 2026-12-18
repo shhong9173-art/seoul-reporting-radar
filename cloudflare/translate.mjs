@@ -86,8 +86,13 @@ export const llmText = (r) => (typeof r?.response === 'string' ? r.response
   : typeof r?.result?.response === 'string' ? r.result.response
     : typeof r?.choices?.[0]?.message?.content === 'string' ? r.choices[0].message.content : '');
 
+// 12-18: 이 계정에서 쓸 수 없는 모델(5018 'This account is not allowed to access' · 5035 유료 요금제 전용)은 이 작업자(isolate)가 살아 있는 동안
+// 다시 부르지 않는다(gemma-3-12b-it가 글마다 5018). 한도 소진(4006)은 모델 탓이 아니라 여기 넣지 않는다
+const NO_ACCESS = /\b50(18|35)\b|not allowed to access|requires? (the )?workers paid/i;
+const noAccess = new Set();
+
 async function viaLlm(env, text, kind = 'title', errs = []) {
-  const order = goodModel ? [goodModel, ...LLM_MODELS.filter((m) => m !== goodModel)] : LLM_MODELS;
+  const order = (goodModel ? [goodModel, ...LLM_MODELS.filter((m) => m !== goodModel)] : LLM_MODELS).filter((m) => !noAccess.has(m));
   const summary = kind === 'summary';
   for (const model of order) {
     try {
@@ -97,7 +102,10 @@ async function viaLlm(env, text, kind = 'title', errs = []) {
       const ko = summary ? cleanSummary(raw) : cleanOutput(raw);
       if (ko) { goodModel = model; return { ko, status: summary ? 'summarized_ai' : 'translated_ai', model }; }
       errs.push(`${modelName(model)}: ${raw ? '쓸 한국어 없음' : `응답 꼴 ${Object.keys(r ?? {}).slice(0, 5).join(',') || '빈 값'}`}`);
-    } catch (e) { errs.push(`${modelName(model)}: ${errText(e)}`); }   // 없는 모델·한도 초과 — 다음 모델
+    } catch (e) {   // 없는 모델·한도 초과 — 다음 모델
+      errs.push(`${modelName(model)}: ${errText(e)}`);
+      if (NO_ACCESS.test(errText(e))) noAccess.add(model);
+    }
   }
   return null;
 }
