@@ -1868,7 +1868,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const toks = String(x.title ?? '').replace(/^\s*\[[^\]]*\]\s*/, '').split(/\s+-\s+/)[0].split(/\s+/).filter(Boolean);
     const mi = toks.findIndex((t) => !/^(BMW|MINI|벤츠|메르세데스-벤츠|Mercedes-Benz|아우디|Audi|폭스바겐|Volkswagen|혼다|Honda|현대|기아|제네시스)$/i.test(t));
     // 12-07: 벤츠 등급 글자 + 숫자('E 200 AV')는 기사가 'E클래스'·'E200'으로 쓴다 — 'E' 한 글자로 찾으면 아무 기사나 걸리거나 못 찾는다
-    const cls = mi >= 0 && /^[A-Z]$/.test(toks[mi]) && /^\d{2,3}[a-z]?$/i.test(toks[mi + 1] ?? '') ? toks[mi] : null;
+    // 12-19: 모터사이클 차명은 글자 + 네 자리('[비엠더블유] R 1300 GS')라 'R' 한 글자로 찾았다 — 네 자리도 'R1300'·'R 1300'으로 묶는다
+    const cls = mi >= 0 && /^[A-Z]$/.test(toks[mi]) && /^\d{2,4}[a-z]?$/i.test(toks[mi + 1] ?? '') ? toks[mi] : null;
     const benz = /벤츠|메르세데스/.test(`${x.company ?? ''} ${x.title ?? ''}`);
     const model = cls ? (benz ? `${cls}클래스` : `${cls}${toks[mi + 1]}`) : (mi >= 0 ? toks[mi] : toks[0] ?? '');
     const modelAlts = cls ? [...new Set([model, ...(benz ? [`${cls}-클래스`, `${cls} 클래스`] : []), `${cls}${toks[mi + 1]}`, `${cls} ${toks[mi + 1]}`])] : null;
