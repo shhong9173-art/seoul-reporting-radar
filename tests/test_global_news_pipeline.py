@@ -415,6 +415,14 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertEqual(gc.check_terms("기아 유럽 법인장 교체",["기아"]),["인사"])
         self.assertEqual(gc.check_terms("LG화학, 신임 CEO 체제 출범",["LG화학"]),["인사"])
         self.assertEqual(gc.check_terms("금호타이어, 겨울철 타이어 교체 수요 늘어",["금호타이어"]),[])
+        # 12-18: 번역이 안 된 외신(한국어 제목 없음)은 영어 제목에서 같은 낱말을 찾는다 — 한국어 제목이 있으면 영어는 안 본다
+        self.assertEqual(gc.check_terms("",["고려아연"],"Korea Zinc to build US smelter in Tennessee"),["제련소"])
+        self.assertEqual(gc.check_terms("",["LS전선"],"LS Cable wins $200 million subsea cable order"),["해저케이블","수주"])
+        self.assertEqual(gc.check_terms("",["한국타이어"],"Hankook Tire recalls 50,000 tires in US"),["리콜"])     # 회사 이름에 든 '타이어'는 안 씀
+        self.assertEqual(gc.check_terms("",["포스코"],"POSCO names new CEO amid weak demand"),["인사"])
+        self.assertEqual(gc.check_terms("",["기아"],"Kia shares rise on strong outlook"),[])
+        self.assertEqual(gc.check_terms("현대차, 신형 아이오닉 6 가격 공개",["현대차"],"Hyundai recalls Ioniq 6"),[])     # 한국어 제목이 있으면 그것만
+        self.assertTrue(set(gc.EN_EVENTS) <= {term for term, _ in gc.KO_EVENTS})
         self.assertEqual(gc.check_terms("현대차 선임연구원, 전고체 배터리 발표",["현대차"]),["전고체"])
         # 12-06: 회사 가격 조정은 사건 낱말 — 시장 가격 하락·가격 공개는 아님, 가격 기사에 붙은 보조금·세액공제는 배경이라 뺀다
         self.assertEqual(gc.check_terms("현대차, 미국서 차값 올렸다…보조금 끊기자",["현대차"]),["가격 인상"])
