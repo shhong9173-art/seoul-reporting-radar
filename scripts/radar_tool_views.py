@@ -1029,7 +1029,7 @@ def build_dandok(root: Path, now: datetime, keep_days=120):
     rows = fold_same_outlet(rows)
     return {"schema": SCHEMA, "generatedAt": now.isoformat(timespec="seconds"),
             "sourceGeneratedAt": stamp(data), "status": data.get("status"),
-            "note": "구글 뉴스 RSS 제목 색인의 [단독] 기사. 전문·원 게시시각 미검증. 목록에 없다고 단독이 아닌 건 아니다.",
+            "note": "[단독] 기사 제목 색인(구글 뉴스 RSS는 12-18까지 쌓인 것, 그 뒤는 네이버 뉴스 API 최근분). 전문·원 게시시각 미검증. 목록에 없다고 단독이 아닌 건 아니다.",
             "count": len(rows), "items": rows}
 
 
