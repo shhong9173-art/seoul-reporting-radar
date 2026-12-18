@@ -10296,6 +10296,11 @@ test('kr building: a permit on a beat factory parcel is A; unset datasets show a
   assert.deepEqual([...t.text.matchAll(/^- (?:\[신규\] )?\S+ · ([ABC]) · KG스틸/gm)].map((m) => m[1]).slice(0, 1), ['A']);
   assert.match(t.text, /^- (?:\[신규\] )?\S+ · B · KG스틸/m);
   assert.doesNotMatch(t.text, /공장 목록에서 빠진 공장/);
+  // 12-19: 허가일이 창 밖인데 준공을 창 안에 처음 본 줄 — 머리에 무엇 때문에 들었는지(준공 처음 본 날)와 머리말에 그 사실을 적는다
+  const late = await call('kr_official', { section: 'building', days: 40 }, opts);
+  assert.match(late.text, /허가일 최근 40일 · 그 안에 준공을 처음 본 지난 허가 포함\]/);
+  assert.match(late.text, /^- (?:\[신규\] )?허가 2026-08-12 · 준공 처음 본 날 2026-10-26 · B · KG스틸 · 사용승인\(준공\) · 늦게 올라온 준공/m);
+  assert.doesNotMatch(t.text, /그 안에 준공을 처음 본 지난 허가 포함/);
   const named = await call('kr_official', { section: 'building', company: '이웃화학' }, opts);  // C는 낱말로 좁힐 때만
   assert.match(named.text, /검증 상태: 건물명에 다른 회사 이름\('이웃화학'\) — 출입처 공장 번지에 붙은 이웃·계열사 건물로 보임\(C\)/);
   assert.match(t.text, /번지 못 찾은 공장 1곳\(허가 미확인\): 세아 세아베스틸\(전북특별자치도 군산시 동장산로 1, 지번 못 찾음\)/);
