@@ -436,6 +436,11 @@ const GB_EN_PLACES = [['South Carolina', '사우스캐롤라이나'], ['North Ca
   ['Colorado', '콜로라도'], ['Ontario', '온타리오'], ['Quebec', '퀘벡'], ['Mexico', '멕시코'], ['Canada', '캐나다'], ['Poland', '폴란드'],
   ['Czech', '체코'], ['Hungary', '헝가리'], ['Slovakia', '슬로바키아'], ['Vietnam', '베트남'], ['India', '인도'], ['Indonesia', '인도네시아']];
 export const gbPlaceKo = (koTitle) => GB_EN_PLACES.reduce((t, [en, ko]) => t.replace(new RegExp(`(?<![A-Za-z])${en}(?![A-Za-z])`, 'g'), ko), String(koTitle ?? ''));
+// 12-19 운영: 나라장터 소액 계약(기아 '치매안심센터 업무 차량 임차', 영풍 '광림초 바닥보수 전기공사')이 '약 0억원'으로 떴다 —
+// 1억원 아래는 만원 단위로 적는다(기사 표기처럼 붙여 씀: 3,450만원)
+export const eokWon = (v) => (!v ? null : v < 1e8 - 5e3 ? `약 ${Math.max(1, Math.round(v / 1e4)).toLocaleString('en-US')}만원`
+  : `약 ${Math.round(v / 1e8).toLocaleString('en-US')}억원`);
+
 export const gbHint = (who, terms, country, published, koTitle = '') => {
   const names = country ? [] : [...gbNames(koTitle), ...gbKoModels(koTitle), ...(terms.includes('인사') ? gbPeople(koTitle) : [])];
   if (!country && !names.length && terms.every((t) => GB_BROAD.has(t))) return undefined;
@@ -1127,7 +1132,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (g) { g.n += 1; g.sum += x.price ?? 0; g.big = g.big || x.big; } else lots.set(key, { x, nd, n: 1, sum: x.price ?? 0, big: x.big });
   }
   for (const { x, nd, n, sum, big } of lots.values()) {
-    const won = (v) => `약 ${Math.round(v / 1e8).toLocaleString('en-US')}억원`;
+    const won = (v) => eokWon(v) ?? '미기재';
     push(big ? 'B' : 'C', W['kr-signals'], { kind: '한전 입찰', id: x.id, date: nd, company: x.company,
       fact: `한전 전자입찰 ${x.company} 「${x.name}」${n > 1 ? ` 외 같은 공고 ${n - 1}건(합계 ${won(sum)})` : ''} · 추정가격 ${x.price ? won(x.price) : '미기재'} · ${x.state}`,
       check: kepcoHint(x.name) });
@@ -1166,7 +1171,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   const beatBiz = beatBizMap(docs['procurement-sanctions']);
   for (const x of ks?.g2bAwards ?? []) {
     if (!(all || String(x.date ?? '') >= cutDay)) continue;
-    const eokW = (v) => (v ? `약 ${Math.round(v / 1e8).toLocaleString('en-US')}억원` : '금액 미기재');
+    const eokW = (v) => eokWon(v) ?? '금액 미기재';
     const oc = otherCorp(x.companies, x.bizno, beatBiz);
     push(x.big && !oc ? 'B' : 'C', W['kr-signals'], { kind: `나라장터 낙찰(${x.kind})`, id: x.id, date: x.date, company: [...(x.companies ?? []), ...(x.related ?? [])].join('·'),
       fact: `나라장터 ${x.kind} 낙찰: ${x.winner} · 「${x.title}」 · ${eokW(x.amount)} · 수요기관 ${x.buyer} · 공고 ${x.noticeNo} — 낙찰은 계약 체결이 아님${otherCorpNote(oc)}`,
@@ -1179,7 +1184,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const x of ks?.g2bContracts ?? []) {
     const changed = x.prevAmount != null && x.changedAt && recent(x.changedAt);
     if (!changed && !(x.isNew && recent(x.firstSeen))) continue;
-    const eokC = (v) => (v ? `약 ${Math.round(v / 1e8).toLocaleString('en-US')}억원` : '금액 미기재');
+    const eokC = (v) => eokWon(v) ?? '금액 미기재';
     const viaAward = x.noticeNo && awarded.has(String(x.noticeNo).split('-')[0]);
     const oc = otherCorp(x.companies, x.bizno, beatBiz);
     const amt = x.total && x.total !== x.amount ? `금회 ${eokC(x.amount)}·총 ${eokC(x.total)}` : eokC(x.amount ?? x.total);

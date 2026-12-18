@@ -27,7 +27,7 @@ import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, 
 import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
-import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
+import { roJosa, eokWon, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -13890,4 +13890,15 @@ test('끈 원천(12-18, status off)은 실패가 아니다 — 수집 상태·�
   const h = (await call('radar_health', {}, opts)).text;
   assert.doesNotMatch(h, /공정위·한전·원자재: 일부 실패/);
   assert.doesNotMatch(h, /공정위 의결서/);
+});
+
+test('나라장터 금액(12-19): 1억원 아래는 \'약 0억원\' 대신 만원 단위로', () => {
+  assert.equal(eokWon(34_500_000), '약 3,450만원');
+  assert.equal(eokWon(1_200_000), '약 120만원');
+  assert.equal(eokWon(4_000), '약 1만원');
+  assert.equal(eokWon(99_999_000), '약 1억원');
+  assert.equal(eokWon(150_000_000), '약 2억원');
+  assert.equal(eokWon(1_234_500_000_000), '약 12,345억원');
+  assert.equal(eokWon(0), null);
+  assert.equal(eokWon(undefined), null);
 });
