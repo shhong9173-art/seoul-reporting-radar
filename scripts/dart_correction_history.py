@@ -17,6 +17,10 @@ import os
 import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+try:  # 12-18: 구글 뉴스를 끈 뒤 기사 주소는 매체 원문 — 꼴만 본다(news_rss_provider.public_article_url)
+    from scripts.news_rss_provider import public_article_url
+except ImportError:  # scripts/ 안에서 직접 돌 때
+    from news_rss_provider import public_article_url
 
 from dart_lineage import (event_type, has_correction, issuer_table_evidence,
                           explicit_origin_id, source_link, tabular_fields,
@@ -153,7 +157,7 @@ def press_index_clues(item,news):
             if not isinstance(a,dict):continue
             uri=a.get("url")
             published=a.get("publishedAt")
-            if not isinstance(uri,str) or not uri.startswith("https://news.google.com/"):
+            if not public_article_url(uri):
                 continue
             try:
                 t=datetime.fromisoformat(str(published))

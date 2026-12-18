@@ -287,7 +287,7 @@ def collect(codes,key,annual_year,interim_year,get=get_json):
 
 
 def prior_news_candidates(company,period,year,fetch= None):
-    """Related coverage leads from Google News; never same-event proof.
+    """Related coverage leads from Bing News RSS (12-18: Google News off); never same-event proof.
 
     One bounded search per candidate with a wide lookback: annual/interim
     disclosures may have been reported months before the current scan.
@@ -299,7 +299,7 @@ def prior_news_candidates(company,period,year,fetch= None):
             with urlopen(req,timeout=12) as response:
                 raw=response.read(800001)
             if len(raw)>800000:
-                raise ValueError("Google News RSS 크기 상한 초과")
+                raise ValueError("뉴스 RSS 크기 상한 초과")
             return raw
     season="상반기 실적 매출" if period=="halfyear" else "연간 실적 매출"
     query=f"{company} {year} {season} when:365d"
@@ -324,7 +324,7 @@ def prior_news_candidates(company,period,year,fetch= None):
                       "검색 범위 내 보도 미발견: 단독 판단 불가"),
         }
     except (ET.ParseError,ValueError,URLError,TimeoutError,OSError) as exc:
-        return {"query":query,"checkedVia":"Google News RSS","items":[],
+        return {"query":query,"checkedVia":"Bing News RSS","items":[],
                 "status":"검색 오류: "+type(exc).__name__+"; 미보도 주장 불가"}
 
 

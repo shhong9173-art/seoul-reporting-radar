@@ -16,6 +16,10 @@ import re
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
 from urllib.parse import urlencode
+try:  # 12-18: 구글 뉴스를 끈 뒤 기사 주소는 매체 원문 — 꼴만 본다(news_rss_provider.public_article_url)
+    from scripts.news_rss_provider import public_article_url
+except ImportError:  # scripts/ 안에서 직접 돌 때
+    from news_rss_provider import public_article_url
 
 from dart_foreign_dividend_watch import exact_dividend_income_recognition
 from dividend_period_gap import build_gap
@@ -579,7 +583,7 @@ def attach_domestic_screen(dossier,screen,safety,now):
             if (not isinstance(z,dict) or z.get("fulltextRead") is not False
                 or z.get("sameIssueVerified") is not False
                 or not isinstance(z.get("indexUrl"),str)
-                or not z["indexUrl"].startswith("https://news.google.com/")):
+                or not public_article_url(z["indexUrl"])):
                 continue
             articles.append({"title":str(z.get("headline") or "")[:190],
                "publishedAt":str(z.get("publishedAt") or "")[:32],

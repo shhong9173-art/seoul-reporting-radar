@@ -332,7 +332,7 @@ def build(official,deep,now=None,max_news=8,press=search_press,previous=None):
         "investigations":stories,
         "unshownInvestigations":0,
         "sourceScope":"담당 24개 법인의 최근 35일 공개공보; 출입처 외 기업 단독출원은 미포함",
-        "mediaCaveat":"Google 뉴스 RSS 번호·제목·이종 산업 키워드 최대 3개 검색식/상위 후보 일부; 검색 무결성·전 매체 선행 보도 확인 불가",
+        "mediaCaveat":"빙 뉴스 RSS 번호·제목·이종 산업 키워드 최대 3개 검색식/상위 후보 일부; 검색 무결성·전 매체 선행 보도 확인 불가",
         "confirmedScoops":0,
     }
 

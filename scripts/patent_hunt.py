@@ -23,9 +23,9 @@ from urllib.parse import urlencode, quote
 from urllib.request import Request, urlopen
 from http.client import IncompleteRead
 try:  # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS — 응답은 구글 꼴로 바꿔 아래 해석 그대로
-    from scripts.news_rss_provider import bing_as_google_rss, news_search_url
+    from scripts.news_rss_provider import bing_as_google_rss, news_search_url, public_article_url
 except ImportError:  # scripts/ 안에서 직접 돌 때
-    from news_rss_provider import bing_as_google_rss, news_search_url
+    from news_rss_provider import bing_as_google_rss, news_search_url, public_article_url
 
 KST=timezone(timedelta(hours=9))
 # Public KIPRISPlus REST documentation: getAdvancedSearch / applicant / openDate.
@@ -401,7 +401,7 @@ def press_lookup(item,fetch=None):
         for node in root.findall("./channel/item")[:12]:
             title=html.unescape(node.findtext("title") or "").strip()[:240]
             link=(node.findtext("link") or "").strip()
-            if title and link.startswith("https://news.google.com/"):
+            if title and public_article_url(link):
                 stories.append({"title":title,"url":link})
             if len(stories)==4:
                 break

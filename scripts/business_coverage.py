@@ -1,6 +1,6 @@
 """Prior press cross-check for source-verified business changes.
 
-Searches a few public Google News RSS results per evidence-backed candidate.
+Searches a few public Bing News RSS results (12-18: Google News off) per evidence-backed candidate.
 This is a coverage lead list, NOT proof of either unreported or already-covered
 same-event news. Failure or zero hits must never increase exclusivity.
 """

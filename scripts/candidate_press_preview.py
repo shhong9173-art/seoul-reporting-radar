@@ -1,4 +1,4 @@
-"""Bounded Google News headline recheck; never proof of no prior reporting."""
+"""Bounded Bing News headline recheck (12-18: Google News off); never proof of no prior reporting."""
 import xml.etree.ElementTree as ET
 from datetime import timedelta
 from email.utils import parsedate_to_datetime

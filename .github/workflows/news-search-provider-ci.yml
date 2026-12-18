@@ -1,0 +1,53 @@
+name: News Search Provider (Naver · Bing, Google off)
+
+# 12-18: 구글 뉴스 RSS를 끈 뒤(robots.txt) 국내 뉴스는 네이버 1순위·빙 대체, 외신·보도 대조·탐색은 빙이다.
+# 빙 응답(apiclick → 매체 원문 주소)을 구글 꼴로만 시험하면 '구글 주소만 받는' 검사가 빙 기사를 다 버려도 못 잡는다(12-18 11:03~).
+# 검색 창구를 바꾸는 PR마다 이 시험들을 돌린다(표준 라이브러리만 씀).
+on:
+  pull_request:
+    paths:
+      - 'collector.py'
+      - 'industry_collector.py'
+      - 'global_collector.py'
+      - 'scoop_scout.py'
+      - 'pre_scoop_radar.py'
+      - 'scripts/news_rss_provider.py'
+      - 'scripts/scoop_screen.py'
+      - 'scripts/radar_press_check.py'
+      - 'scripts/recent_exclusive_recall_audit.py'
+      - 'scripts/historical_exclusive_press_collector.py'
+      - 'scripts/patent_hunt.py'
+      - 'scripts/patent_claim_review.py'
+      - 'scripts/patent_editorial_desk.py'
+      - 'scripts/patent_rnd_dossier.py'
+      - 'scripts/investigation_hunt.py'
+      - 'scripts/domestic_recall_screen.py'
+      - 'scripts/dart_correction_history.py'
+      - 'tests/test_news_rss_provider.py'
+      - 'tests/test_news_naver_first.py'
+      - 'tests/test_google_off_rest.py'
+      - 'tests/test_google_off_links.py'
+      - 'tests/test_industry_collector_bing.py'
+      - 'tests/test_recent_exclusive_recall_audit.py'
+      - 'tests/test_scoop_screen.py'
+      - 'tests/test_global_news_pipeline.py'
+      - '.github/workflows/news-search-provider-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  provider-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Naver-first, Bing fallback, Google off — publisher links kept
+        run: |
+          for p in test_news_rss_provider.py test_news_naver_first.py test_google_off_rest.py test_google_off_links.py \
+                   test_industry_collector_bing.py test_recent_exclusive_recall_audit.py test_scoop_screen.py \
+                   test_global_news_pipeline.py test_radar_press_check.py; do
+            python -m unittest discover -s tests -p "$p"
+          done

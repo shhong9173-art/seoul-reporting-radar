@@ -129,11 +129,11 @@ def google_news_search(company: str, term: str):
              "pubDate": (item.findtext("pubDate") or "")}
             for item in root.findall("./channel/item")[:12]
         ])
-        return {"status": ("Google News 최근 30일 관련 기사 후보: 동일 사건 미검증" if matches
-                           else "Google News 최근 30일 검색상 미발견: 미보도 확정 불가"),
+        return {"status": ("빙 뉴스 최근 30일 관련 기사 후보: 동일 사건 미검증" if matches
+                           else "빙 뉴스 최근 30일 검색상 미발견: 미보도 확정 불가"),
                 "results": matches}
     except (ValueError, urllib.error.URLError, TimeoutError, ET.ParseError) as exc:
-        return {"status": f"Google News 검색 실패: {type(exc).__name__}", "results": []}
+        return {"status": f"빙 뉴스 검색 실패: {type(exc).__name__}", "results": []}
 
 
 def _correction_evidence(matching_numeric):

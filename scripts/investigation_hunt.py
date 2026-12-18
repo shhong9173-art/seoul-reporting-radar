@@ -23,9 +23,9 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
 from business_content import CORPS
 try:  # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS — 응답은 구글 꼴로 바꿔 아래 해석 그대로
-    from scripts.news_rss_provider import bing_as_google_rss, news_search_url
+    from scripts.news_rss_provider import bing_as_google_rss, news_search_url, public_article_url
 except ImportError:  # scripts/ 안에서 직접 돌 때
-    from news_rss_provider import bing_as_google_rss, news_search_url
+    from news_rss_provider import bing_as_google_rss, news_search_url, public_article_url
 
 KST=timezone(timedelta(hours=9))
 RECEIPT=re.compile(r"\d{14}\Z")
@@ -267,9 +267,9 @@ def targeted_press_search(query,fetch=None):
         for item in root.findall("./channel/item")[:15]:
             title=html.unescape(re.sub(r"<[^>]+>","",item.findtext("title") or "")).strip()[:220]
             link=str(item.findtext("link") or "")
-            if title and link.startswith("https://news.google.com/"):
+            if title and public_article_url(link):
                 norm=normalize(title)
-                # Google RSS full-text matching is often broader than headline.
+                # News RSS full-text matching is often broader than headline.
                 # Do not label the article as covering this SAME project unless
                 # issuer name AND concrete investment-name tokens appear.
                 issuer_in_title=normalize(company) in norm

@@ -6,11 +6,12 @@ the story is an original unreported scoop.
 """
 from __future__ import annotations
 import json
+import re
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from scripts.exclusive_reverse_trace import SCOOP_MARKER
+from scripts.news_rss_provider import public_article_url
 
 KST=timezone(timedelta(hours=9))
 STATUS="recent_exclusive_rss_cross_index_gap_not_exhaustive"
@@ -35,16 +36,20 @@ def _observed(row,now,hours):
         return None
     if not (now-timedelta(hours=hours)<=when<=now+timedelta(minutes=5)):
         return None
-    if not isinstance(link,str) or len(link)>1200:
-        return None
-    url=urlsplit(link)
-    if url.scheme!="https" or url.hostname!="news.google.com":
+    # 12-18: 구글 뉴스를 끈 뒤 메인 뉴스·색인의 주소는 매체 원문(네이버 originallink·빙 원문)이다 — 구글 주소만 받던 검사는 11:03부터
+    # 메인 뉴스 쪽 [단독]을 0건으로 만들었다(그 전 실행 35건). 주소 꼴만 본다.
+    if not public_article_url(link):
         return None
     name=str(row.get("sourceName") or "").strip()
     if not name or len(name)>120:
         return None
     return {"title":title[:300],"url":link,"sourceName":name,
             "published":when.isoformat(timespec="seconds")}
+
+
+def title_key(title):
+    """같은 기사를 다른 검색 창구(구글 주소·매체 원문)로 받아도 맞춰 보는 제목 열쇠: 끝의 ' - 매체' 떼고 글자·숫자만 40자."""
+    return re.sub(r"[^0-9A-Za-z가-힣]","",re.sub(r"\s+-\s+[^-]{1,40}$","",title or ""))[:40]
 
 
 def audit(news,history,*,now,hours=72,limit=25):
@@ -70,11 +75,16 @@ def audit(news,history,*,now,hours=72,limit=25):
         return out
     from_news=selected(news)
     from_history=selected(history["items"])
-    news_only=sorted((a for k,a in from_news.items() if k not in from_history),
+    # 같은 주소이거나 같은 제목 열쇠면 양쪽에서 본 기사(12-18: 구글 시절 색인 줄과 매체 원문 주소 줄을 제목으로 잇는다)
+    news_titles={title_key(a["title"]) for a in from_news.values()}
+    history_titles={title_key(a["title"]) for a in from_history.values()}
+    in_history=lambda k,a:k in from_history or title_key(a["title"]) in history_titles
+    in_news=lambda k,a:k in from_news or title_key(a["title"]) in news_titles
+    news_only=sorted((a for k,a in from_news.items() if not in_history(k,a)),
                       key=lambda a:a["published"],reverse=True)
-    historical_only=sorted((a for k,a in from_history.items() if k not in from_news),
+    historical_only=sorted((a for k,a in from_history.items() if not in_news(k,a)),
                            key=lambda a:a["published"],reverse=True)
-    joint=set(from_news)&set(from_history)
+    joint=[k for k,a in from_news.items() if in_history(k,a)]
     return {
        "status":STATUS,"generatedAt":now.astimezone(KST).isoformat(timespec="seconds"),
        "historySourceAt":history["generatedAt"],
@@ -107,7 +117,7 @@ def main():
     print("Recent scoop RSS cross-index comparison:",
           result["newsIndexObservedExclusive"],"news observed,",
           result["historyIndexObservedExclusive"],"history observed,",
-          result["observedInBoth"],"same Google URL,",
+          result["observedInBoth"],"same article (URL or title),",
           result["newsOnlyObserved"],"news only,",
           result["historyOnlyObserved"],"history only (not proof of no story)")
 

@@ -132,6 +132,17 @@ class DossierTests(unittest.TestCase):
         self.assertFalse(r["patentNoveltyOrTechnicalSuperiorityProven"])
         self.assertIn("indexed_news_needs_full_article_review",r["cautions"])
 
+    def test_publisher_press_url_kept_after_google_off_12_18(self):
+        a,b,c=fixture()
+        a["reviewQueue"][0]["mediaReview"]["articleEvidence"]=[{
+            "headline":"LS전선 케이블 부분방전 기술 개발",
+            "url":"https://www.hankyung.com/article/2026121812345",
+            "headlineRelation":"technical_headline_overlap_review"}]
+        r=d.build(a,b,c,NOW)["dossiers"][0]
+        self.assertEqual([x["url"] for x in r["pressIndexArticlesForManualReview"]],
+                         ["https://www.hankyung.com/article/2026121812345"])
+        self.assertFalse(r["pressIndexArticlesForManualReview"][0]["samePatentConfirmed"])
+
     def test_future_prior_and_untrusted_press_urls_are_ignored(self):
         a,b,c=fixture()
         a["reviewQueue"][0]["priorWithin35Days"]=[

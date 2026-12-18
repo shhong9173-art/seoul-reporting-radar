@@ -28,9 +28,9 @@ from patent_hunt import APPLICANTS,normalize,request_xml
 from patent_deep_hunt import historical_title_search,historical_summary
 from kipris_account_ledger import KiprisAccountLedger
 try:  # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS — 응답은 구글 꼴로 바꿔 아래 해석 그대로
-    from scripts.news_rss_provider import bing_as_google_rss, news_search_url
+    from scripts.news_rss_provider import bing_as_google_rss, news_search_url, public_article_url
 except ImportError:  # scripts/ 안에서 직접 돌 때
-    from news_rss_provider import bing_as_google_rss, news_search_url
+    from news_rss_provider import bing_as_google_rss, news_search_url, public_article_url
 
 KST=timezone(timedelta(hours=9))
 DETAIL="https://plus.kipris.or.kr/kipo-api/kipi/patUtiModInfoSearchSevice/getBibliographyDetailInfoSearch"
@@ -249,7 +249,7 @@ def _newspaper_news(query,fetch=None):
     for item in root.findall("./channel/item")[:8]:
         title=_clean(item.findtext("title"))[:180]
         link=_clean(item.findtext("link"))
-        if title and link.startswith("https://news.google.com/"):
+        if title and public_article_url(link):
             articles.append({"title":title,"url":link,
                              "status":"RSS 검색 색인 일치: 실제 동일 특허·청구항 기보도 여부 미확인"})
         if len(articles)>=3:

@@ -11,6 +11,10 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+try:  # 12-18: 구글 뉴스를 끈 뒤 기사 주소는 매체 원문 — 꼴만 본다(news_rss_provider.public_article_url)
+    from scripts.news_rss_provider import public_article_url
+except ImportError:  # scripts/ 안에서 직접 돌 때
+    from news_rss_provider import public_article_url
 
 KST=timezone(timedelta(hours=9))
 STOP={"방법","장치","이를","포함하는","포함한","위한","이용한","및","그","기술","관한",
@@ -77,7 +81,7 @@ def press_assessment(lead):
         for article in (q.get("articles") or []):
             kind,score=headline_match(lead,article.get("title"))
             url=str(article.get("url") or "")
-            if not url.startswith("https://news.google.com/"):
+            if not public_article_url(url):
                 continue
             if not any(z["url"]==url for z in evidence):
                 evidence.append({"headline":str(article.get("title") or "")[:180],
