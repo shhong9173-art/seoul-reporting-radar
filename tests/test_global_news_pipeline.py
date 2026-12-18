@@ -85,18 +85,27 @@ class GlobalNewsPipelineTests(unittest.TestCase):
         self.assertEqual(len(called),6)
         self.assertEqual([x["title"] for x in translated],[x["title"] for x in selected])
 
-    def test_failed_title_skipped_and_summary_failure_explicit(self):
+    def test_failed_title_kept_untranslated_and_summary_failure_explicit(self):
+        # 12-18: 번역기가 모두 실패한 기사는 버리지 않고 영어 원제로 남긴다(다음 실행에서 다시 번역)
         rows=[item("Untranslatable","https://news.example/0"),
-              item("Valid title","https://news.example/1")]
+              item("Valid title","https://news.example/1"),
+              item("Boom","https://news.example/2")]
         def translator(t):
             if t=="Untranslatable":return ("Untranslatable","translation_failed")
             if t=="Original context":return ("Original context","translation_failed")
+            if t=="Boom":raise RuntimeError("translator down")
             return ("유효한 제목","translated")
         result=translate_selected(rows,translator,workers=1)
-        self.assertEqual(len(result),1)
-        self.assertEqual(result[0]["koSummary"],"")
-        self.assertEqual(result[0]["summaryTranslationStatus"],"translation_failed")
-        self.assertEqual(result[0]["translationStatus"],"translated")
+        self.assertEqual([x["title"] for x in result],["Untranslatable","Valid title","Boom"])
+        for failed in (result[0],result[2]):
+            self.assertEqual((failed["koTitle"],failed["koSummary"],failed["translationStatus"],failed["translationCacheUsed"]),
+                             ("","","translation_failed",False))
+        self.assertEqual(result[1]["koSummary"],"")
+        self.assertEqual(result[1]["summaryTranslationStatus"],"translation_failed")
+        self.assertEqual(result[1]["translationStatus"],"translated")
+        # 번역 안 된 지난 줄은 다시 쓰지 않는다 — 다음 실행에서 다시 번역
+        again=translate_selected([rows[0]],lambda t:("다시 번역됨","translated"),previous=[result[0]],workers=1)
+        self.assertEqual((again[0]["koTitle"],again[0]["translationCacheUsed"]),("다시 번역됨",False))
 
     def test_bad_budget_rejected(self):
         with self.assertRaises(ValueError):shortlist([],limit=100)
@@ -844,6 +853,61 @@ class SiteQueriesGrouped(unittest.TestCase):
         self.assertEqual(bing_query("site:motie.go.kr (고시 OR 시행) (자동차 OR 철강)"), "site:motie.go.kr (고시 OR 시행) (자동차 OR 철강)")
         self.assertEqual(bing_query("site:reuters.com Hyundai"), "site:reuters.com Hyundai")
         self.assertEqual(bing_query('"POSCO" OR "Hyundai Steel"'), '"POSCO" OR "Hyundai Steel"')
+
+
+class WorkerTranslateFailures(unittest.TestCase):
+    """12-18: 워커 번역이 실패한 이유(HTTP 상태·예외 이름·워커가 돌려준 이유)를 건수로 센다 — 키·기사 글은 남기지 않는다."""
+    def setUp(self):
+        import os
+        self._env = os.environ.get("MCP_ACCESS_TOKEN")
+        os.environ["MCP_ACCESS_TOKEN"] = "test-token-0123456789abcdef"
+        self._urlopen = gc.urllib.request.urlopen
+        gc.WORKER_FAILS.clear()
+
+    def tearDown(self):
+        import os
+        gc.urllib.request.urlopen = self._urlopen
+        if self._env is None:
+            os.environ.pop("MCP_ACCESS_TOKEN", None)
+        else:
+            os.environ["MCP_ACCESS_TOKEN"] = self._env
+        gc.WORKER_FAILS.clear()
+
+    def test_reasons_are_counted(self):
+        import io
+        import json as _json
+        import urllib.error
+        answers = [
+            urllib.error.HTTPError("https://w.example/ingest/translate", 503, "x", {}, None),
+            TimeoutError(),
+            {"results": [{"ko": "", "status": "failed", "reason": "llama-4-scout-17b-16e-instruct: AiError: 4006: daily free allocation"}]},
+            {"results": [{"ko": "현대차, 공장 증설", "status": "translated_ai"}]},
+            {"results": [{"ko": "", "status": "failed", "reason": "gemma-3-12b-it: 응답 꼴 usage"}]},
+        ]
+
+        class Resp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake(req, timeout=None):
+            a = answers.pop(0)
+            if isinstance(a, BaseException):
+                raise a
+            return Resp(_json.dumps(a).encode())
+        gc.urllib.request.urlopen = fake
+        self.assertEqual(gc.worker_translate("Hyundai plant"), "")
+        self.assertEqual(gc.worker_translate("Hyundai plant"), "")
+        self.assertEqual(gc.worker_translate("Hyundai plant"), "")
+        self.assertEqual(gc.worker_translate("Hyundai plant"), "현대차, 공장 증설")
+        self.assertEqual(gc.worker_summarize("Title", "Body text"), "")
+        self.assertEqual(dict(gc.WORKER_FAILS), {
+            "HTTP 503": 1, "TimeoutError": 1,
+            "llama-4-scout-17b-16e-instruct: AiError: 4006: daily free allocation": 1,
+            "요약 gemma-3-12b-it: 응답 꼴 usage": 1})
+        self.assertFalse(any("test-token" in k or "Hyundai plant" in k for k in gc.WORKER_FAILS))
 
 
 if __name__ == "__main__":

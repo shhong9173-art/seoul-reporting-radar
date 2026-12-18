@@ -77,27 +77,37 @@ export function cleanOutput(text) {
   return /[가-힣]/.test(t) && t.length <= 400 ? t : '';
 }
 
-async function viaLlm(env, text, kind = 'title') {
+// 12-18: 12-17 밤부터 외신 제목 번역이 모두 보조 번역기로 넘어갔는데(워커 번역 0건) 이유를 알 수 없었다 — 모델마다 실패 이유(오류 글 앞부분·
+// 응답 꼴)를 모아 실패 결과에 'reason'으로 돌려준다(키·토큰 없음). 응답 꼴은 예전 { response }와 OpenAI 꼴 { choices[0].message.content } 둘 다 읽는다
+const modelName = (m) => String(m).split('/').pop();
+const errText = (e) => String(e?.message ?? e ?? '').replace(/\s+/g, ' ').slice(0, 90);
+export const llmText = (r) => (typeof r?.response === 'string' ? r.response
+  : typeof r?.result?.response === 'string' ? r.result.response
+    : typeof r?.choices?.[0]?.message?.content === 'string' ? r.choices[0].message.content : '');
+
+async function viaLlm(env, text, kind = 'title', errs = []) {
   const order = goodModel ? [goodModel, ...LLM_MODELS.filter((m) => m !== goodModel)] : LLM_MODELS;
   const summary = kind === 'summary';
   for (const model of order) {
     try {
       const r = await env.AI.run(model, { messages: [{ role: 'system', content: summary ? SUMMARY_SYSTEM : SYSTEM }, { role: 'user', content: text }],
         max_tokens: summary ? 360 : 160, temperature: 0.1 });
-      const raw = r?.response ?? r?.result?.response;
+      const raw = llmText(r);
       const ko = summary ? cleanSummary(raw) : cleanOutput(raw);
       if (ko) { goodModel = model; return { ko, status: summary ? 'summarized_ai' : 'translated_ai', model }; }
-    } catch { /* 없는 모델·한도 초과 — 다음 모델 */ }
+      errs.push(`${modelName(model)}: ${raw ? '쓸 한국어 없음' : `응답 꼴 ${Object.keys(r ?? {}).slice(0, 5).join(',') || '빈 값'}`}`);
+    } catch (e) { errs.push(`${modelName(model)}: ${errText(e)}`); }   // 없는 모델·한도 초과 — 다음 모델
   }
   return null;
 }
 
-async function viaMt(env, text) {
+async function viaMt(env, text, errs = []) {
   try {
     const r = await env.AI.run(MT_MODEL, { text, source_lang: 'english', target_lang: 'korean' });
     const ko = cleanOutput(r?.translated_text ?? r?.result?.translated_text);
     if (ko) return { ko, status: 'translated_ai_mt', model: MT_MODEL };
-  } catch { /* 아래 실패 */ }
+    errs.push(`${modelName(MT_MODEL)}: 쓸 한국어 없음`);
+  } catch (e) { errs.push(`${modelName(MT_MODEL)}: ${errText(e)}`); }
   return null;
 }
 
@@ -116,7 +126,9 @@ export async function translateRoute(request, env) {
     if (!text.trim()) { results.push({ ko: '', status: 'empty' }); continue; }
     // 요약은 언어 모델로만(번역 전용 모델로 긴 본문을 옮기면 요약이 아니라 번역이 된다)
     const pre = prescaleMoney(text);
-    results.push((await viaLlm(env, pre, kind)) ?? (kind === 'title' ? await viaMt(env, pre) : null) ?? { ko: '', status: 'failed' });
+    const errs = [];
+    results.push((await viaLlm(env, pre, kind, errs)) ?? (kind === 'title' ? await viaMt(env, pre, errs) : null)
+      ?? { ko: '', status: 'failed', reason: errs.join(' | ').slice(0, 300) });
   }
   return Response.json({ results }, { headers: { 'Cache-Control': 'no-store' } });
 }

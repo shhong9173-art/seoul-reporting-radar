@@ -78,15 +78,19 @@ def translate_selected(rows,translator,*,previous=None,workers=3):
                 if field in old:out[field]=old[field]
             out["translationCacheUsed"]=True
             return out
+        # 12-18: 번역기가 모두 실패한 기사는 버리지 않고 영어 원제로 남긴다(koTitle 빈 값, translationStatus 'translation_failed') —
+        # 12-17 밤부터 워커 번역이 안 되고 보조 번역기 한도까지 닿자 외신이 실행마다 번역된 지난 11건만 남았다(12-18 12:03).
+        # 지난 번역을 다시 쓰는 것은 번역된 것만이라(same_text_identity) 다음 실행에서 다시 번역한다
+        failed={**out,"koTitle":"","koSummary":"","translationStatus":"translation_failed","translationCacheUsed":False}
         try:
             ko_title,title_status=translator(out["title"])
             if title_status=="translation_failed" or not ko_title:
-                return None
+                return failed
             summary=(out.get("summary") or "")[:900]
             # 본문 설명이 없는 항목(구글 뉴스는 제목뿐)은 요약을 번역하지 않는다 — 제목 번역을 요약처럼 되풀이하지 않게
             ko_summary,summary_status=translator(summary) if summary.strip() else ("","no_summary")
         except Exception:
-            return None
+            return failed
         out["koTitle"]=ko_title
         out["koSummary"]=ko_summary if summary_status!="translation_failed" else ""
         out["translationStatus"]=title_status

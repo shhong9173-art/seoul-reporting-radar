@@ -1746,7 +1746,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     push(terms.length && !(lateDays > 5) ? 'B' : 'C', W['global-beat'], { kind: '출입처 외신', id: x.id, date: x.published, company: ordered.join('·'),
       fact: (affiliate.length ? `⚠ 본문 첫머리 주체가 계열사(${affiliate.join('·')}) — 출입처 외일 수 있음 · ` : '')
         + (bodyOnly ? `⚠ 출입처 이름(${companies.join('·')})이 제목엔 없고 본문에만 — 다른 회사 기사일 수 있음 · ` : '')
-        + `외신 ${x.source ?? ''} 「${x.koTitle || x.title}」${x.koSummary ? ` — ${clipAt(x.koSummary, 220)}` : ''} · 원제 "${clipAt(x.title ?? '', 140)}" (AI 번역·요약 — 원문 확인)`
+        // 12-18: 번역기가 모두 실패한 외신은 버리지 않고 영어 원제로 싣는다(다음 수집 때 다시 번역) — 'AI 번역'이라고 적지 않는다
+        + (x.koTitle ? `외신 ${x.source ?? ''} 「${x.koTitle}」${x.koSummary ? ` — ${clipAt(x.koSummary, 220)}` : ''} · 원제 "${clipAt(x.title ?? '', 140)}" (AI 번역·요약 — 원문 확인)`
+          : `외신 ${x.source ?? ''} "${clipAt(x.title ?? '', 160)}" (번역 안 됨 — 영어 원제, 다음 수집 때 다시 번역)`)
         // AI가 받은 영어(제목·RSS 발췌)에서 같은 값을 못 찾은 숫자 — 지어냈거나 환산했거나 표기가 달라 못 맞춘 것(global_news_pipeline.check_numbers)
         + (Array.isArray(x.numbersNotInSource) && x.numbersNotInSource.length ? ` · ⚠ 원문 발췌에 없는 숫자: ${x.numbersNotInSource.slice(0, 4).join(', ')} — 기사에 쓰기 전 원문 대조` : '')
         // 12-01: 번역 제목의 '국내'가 원문의 한국이 아닐 수 있다(InsideEVs 'But You Can't Have It' → '국내 출시 계획 없어' — 미국 독자 기준)
