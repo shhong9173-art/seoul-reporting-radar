@@ -1343,15 +1343,61 @@ def check_corrections(rows, *, now, get=None, sleep=time.sleep, limit=MAX_CORREC
     return rows, n
 
 
+SEEN_KEEP_DAYS = 60     # 목록에서 빠진 후보의 처음 심사 시각을 이만큼 기억한다
+SEEN_CAP = 3000
+
+
+def _remembered(prev):
+    """이전 결과가 기억하는 처음 심사 시각 {id: firstSeen} — 직전 후보 목록 + 그 전부터 이어 온 기억(firstSeenById)."""
+    out = {}
+    for k, v in (prev.get("firstSeenById") or {}).items():
+        first = v[0] if isinstance(v, list) and v else v
+        if isinstance(k, str) and isinstance(first, str) and first:
+            out[k] = first
+    for c in prev.get("candidates") or []:
+        if not isinstance(c, dict) or not c.get("id"):
+            continue
+        first = c.get("firstSeen") or prev.get("generatedAt")
+        if first and (c["id"] not in out or str(first) < out[c["id"]]):
+            out[c["id"]] = first
+    return out
+
+
 def carry_first_seen(rows, previous, now):
     """후보마다 처음 심사한 시각을 남긴다 — radar_today는 이 시각이 최근인 후보만 '새 항목'으로 센다(10-30: 10-07·10-12 특허 후보가
-    판정 전까지 매일 A에 다시 올라옴). 이전 결과에 시각이 없으면 이전 실행 시각을 쓴다."""
+    판정 전까지 매일 A에 다시 올라옴). 이전 결과에 시각이 없으면 이전 실행 시각을 쓴다.
+    12-18: 직전 실행 목록만 보면 한 번 빠졌다 돌아온 후보가 '처음 본 것'이 됐다 — 07:10 실행은 DART 원문이 모두 연결 오류라 원문 제목이
+    필요한 후보를 심사에서 뺐고(apply_body_titles), 다음 실행에 돌아온 11-13·11-16 단서가 오늘의 레이더 24시간 A·B에 새 항목으로 올랐다.
+    그래서 이전 결과의 기억(firstSeenById, 60일)도 본다."""
     prev = previous if isinstance(previous, dict) else {}
-    seen = {c.get("id"): c.get("firstSeen") or prev.get("generatedAt") for c in prev.get("candidates") or [] if isinstance(c, dict)}
+    seen = _remembered(prev)
     stamp = now.isoformat(timespec="seconds")
     for r in rows:
         r["firstSeen"] = seen.get(r.get("id")) or stamp
     return rows
+
+
+def first_seen_memory(rows, previous, now, *, keep_days=SEEN_KEEP_DAYS, cap=SEEN_CAP):
+    """다음 실행에 넘길 기억 {id: [처음 심사, 마지막으로 목록에 있던 실행]} — 목록에 없는 채 keep_days가 지나면 지운다."""
+    prev = previous if isinstance(previous, dict) else {}
+    stamp = now.isoformat(timespec="seconds")
+    cut = (now - dt.timedelta(days=keep_days)).isoformat(timespec="seconds")
+    mem = {}
+    for k, v in (prev.get("firstSeenById") or {}).items():
+        if isinstance(v, list) and len(v) == 2 and all(isinstance(x, str) for x in v) and v[1] >= cut:
+            mem[k] = list(v)
+    last = prev.get("generatedAt") or stamp
+    for c in (prev.get("candidates") or []) if last >= cut else []:
+        if isinstance(c, dict) and c.get("id") and c.get("firstSeen"):
+            old = mem.get(c["id"])
+            mem[c["id"]] = [min(c["firstSeen"], old[0]) if old else c["firstSeen"], max(last, old[1]) if old else last]
+    for r in rows:
+        if r.get("id") and r.get("firstSeen"):
+            old = mem.get(r["id"])
+            mem[r["id"]] = [min(r["firstSeen"], old[0]) if old else r["firstSeen"], stamp]
+    if len(mem) > cap:
+        mem = dict(sorted(mem.items(), key=lambda kv: kv[1][1], reverse=True)[:cap])
+    return mem
 
 
 DART_NET_FAIL = re.compile(r"원문 조회 실패\((?:URLError|TimeoutError|timeout|ConnectTimeout|ConnectionError|ReadTimeout|"
@@ -1456,6 +1502,7 @@ def main():
     if inputs["correctionChecks"]:
         print(f"::notice title=scoop-screen-corrections::정정 중 큰 변경 {inputs['correctionChecks']}건 정정 내용으로 다시 대조")
     doc = report(rows, now=now, inputs=inputs)
+    doc["firstSeenById"] = first_seen_memory(rows, previous, now)
     if outage:
         doc["networkOutage"] = outage
     if a.out:
