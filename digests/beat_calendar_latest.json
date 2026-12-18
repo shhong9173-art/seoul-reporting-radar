@@ -1,13 +1,13 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-18T16:54:53+09:00",
+ "generatedAt": "2026-12-18T23:47:47+09:00",
  "status": "complete",
  "window": {
   "from": "2026-12-16",
   "to": "2028-01-22"
  },
  "counts": {
-  "events": 38,
+  "events": 37,
   "fixed": 34,
   "filings": 6,
   "past": 26,
@@ -25,8 +25,8 @@
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
-   "read": 1,
-   "cached": 31,
+   "read": 3,
+   "cached": 29,
    "unparsed": 0,
    "failed": 0,
    "pending": 0
@@ -63,21 +63,6 @@
   }
  ],
  "events": [
-  {
-   "id": "dart:20261218800355",
-   "date": "2026-12-18",
-   "time": "",
-   "kind": "주총",
-   "company": "현대모비스",
-   "title": "주주총회",
-   "n": null,
-   "nLabel": "",
-   "round": false,
-   "detail": "",
-   "quote": "일자 2026-12-18 1. 정정관련 공시서류 주주총회소집결",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218800355",
-   "source": "DART 공시 2026-12-18 접수 「[기재정정]주주총회소집결의」"
-  },
   {
    "id": "dart:20261214801055",
    "date": "2026-12-29",
@@ -123,19 +108,19 @@
    "source": "고정 일정(출처 확인)"
   },
   {
-   "id": "dart:20261126800604",
+   "id": "dart:20261218800355",
    "date": "2027-01-14",
    "time": "09:00",
    "kind": "주총",
    "company": "현대모비스",
-   "title": "주주총회",
+   "title": "임시주주총회",
    "n": null,
    "nLabel": "",
    "round": false,
    "detail": "",
    "quote": "일시 2027-01-14 09:00 3. 장소 서울시 강남구",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261126800604",
-   "source": "DART 공시 2026-11-26 접수 「주주총회소집결의」"
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218800355",
+   "source": "DART 공시 2026-12-18 접수 「[기재정정]주주총회소집결의」"
   },
   {
    "id": "mem:shin-kyukho:2027",
@@ -614,11 +599,12 @@
    "report": "[기재정정]주주총회소집결의",
    "filed": "2026-12-18",
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218800355",
-   "date": "2026-12-18",
-   "time": "",
-   "quote": "일자 2026-12-18 1. 정정관련 공시서류 주주총회소집결",
+   "date": "2027-01-14",
+   "time": "09:00",
+   "quote": "일시 2027-01-14 09:00 3. 장소 서울시 강남구",
    "purpose": "",
-   "parser": 2
+   "parser": 3,
+   "temporary": true
   },
   {
    "rcept": "20261214801055",
@@ -722,7 +708,7 @@
    "time": "",
    "quote": "일자 2026-11-27 3. 기타 투자판단과 관련한 중요사항",
    "purpose": "",
-   "parser": 2
+   "parser": 3
   },
   {
    "rcept": "20261127800620",
@@ -761,7 +747,7 @@
    "time": "",
    "quote": "일자 2026-11-24 3. 기타 투자판단과 관련한 중요사항",
    "purpose": "",
-   "parser": 2
+   "parser": 3
   },
   {
    "rcept": "20261123800431",
