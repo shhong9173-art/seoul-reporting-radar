@@ -5158,6 +5158,23 @@ test('상표(12-19): 처음 본 날이 출원일보다 30일 넘게 뒤면 줄�
   assert.ok(one && !/처음 본 날/.test(one), one);                                 // 13일 뒤면 안 적는다
 });
 
+test('상표(12-19): 같은 날 묶음에 유럽 도형 상표 (FIGURATIVE)는 이름으로 세지 않는다', async () => {
+  const opts = PRIVATE();
+  const f = (num, title, tier = 'B') => ({ id: `euipo:${num}`, company: '넥센타이어', applicationNumber: num, title, applicationDate: '2026-12-10', route: '마드리드 지정',
+    classes: ['12'], coreClasses: ['12'], status: 'UNDER_EXAMINATION', applicants: ['NEXEN TIRE CORPORATION'], firstSeen: '2026-12-18T07:13:00+09:00', isNew: true, titleNew: tier === 'B', tier, via: 'signa' });
+  const doc = { schema: 'trademarks/v1', generatedAt: '2026-12-18T07:10:00+09:00', status: 'complete', window: { from: '2026-09-18', to: '2026-12-18' }, baselineSince: '2026-10-01T07:10:00+09:00',
+    checks: [{ source: '상표 넥센타이어', status: 'ok', rawTotal: 0, kept: 0 }], filings: [], fresh: [], seen: {}, titles: {}, rules: [],
+    eu: { source: 'EUIPO', generatedAt: '2026-12-18T07:13:00+09:00', status: 'complete', checks: [{ company: '넥센타이어', status: 'ok', rawTotal: 3, kept: 3 }],
+      filings: [f('W01953385', 'Moani'), f('W01953388', 'WINGUARDY'), f('W01953390', '(FIGURATIVE)', 'C')] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const now = new Date('2026-12-18T19:00:00Z');
+  const r = (await call('radar_today', { include_minor: true, limit: 30, hours: 72 }, { ...opts, now })).text;
+  assert.doesNotMatch(r, /상표 출원 3건\(같은 날/);                              // 12-19 화면: 「Moani」·「WINGUARDY」·「(FIGURATIVE)」 3건으로 묶였다
+  assert.ok(!r.split('\n').some((l) => /Moani/.test(l) && /FIGURATIVE/.test(l)));   // 도형 상표는 제 줄에 따로
+  assert.match(r, /「Moani」/);
+  assert.match(r, /「WINGUARDY」/);
+});
+
 test('상표(12-18): 같은 회사·같은 나라·같은 날 다른 이름 셋 이상은 한 줄 — 공통 앞말로 보도 대조', async () => {
   const opts = PRIVATE();
   const f = (num, title, tier = 'B', date = '2026-12-16') => ({ id: `uspto:${num}`, company: '금호타이어', applicationNumber: num, title, applicationDate: date,
