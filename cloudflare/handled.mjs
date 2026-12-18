@@ -265,7 +265,7 @@ export function matchHandled(item, ledger) {
   let similar = null;
   let out = null;
   for (const e of entries) {
-    if (e.ids.has(id) || (item.parent && e.ids.has(String(item.parent)))) { out = { entry: e, how: 'id' }; break; }
+    if (e.ids.has(id) || (item.parent && e.ids.has(String(item.parent))) || (item.aka ?? []).some((a) => e.ids.has(String(a)))) { out = { entry: e, how: 'id' }; break; }
     if (url && !MULTI_TOPIC_ID.test(id) && !item.multiTopic && e.urls.has(url)) { out = { entry: e, how: '원문 주소' }; break; }
     if (!e.codeM) compile(e);
     if (e.figL.length) {
@@ -369,13 +369,27 @@ export function annotateHandled(text, ledger) {
   return { text: lines.join('\n'), marked };
 }
 
+// 지도(알림·판정)에서 항목 id를 찾고, 없으면 옛 id(aka)로 찾는다 — 12-17 12:46 현대제철 CIT 판결(Slip Op. 26-150) 즉시 알림은 'cit:26-150'으로
+// 기록됐는데 radar_today A 줄은 CourtListener가 올린 뒤 'op:11441618'이라 〔즉시 알림 보냄〕이 안 붙었다
+export function viaAka(map, id, aka = []) {
+  if (!map?.get) return undefined;
+  const own = map.get(String(id));
+  if (own !== undefined) return own;
+  for (const a of Array.isArray(aka) ? aka : []) {
+    const v = map.get(String(a));
+    if (v !== undefined) return v;
+  }
+  return undefined;
+}
+
 export function entryLabel(e) { return entryLabelOf(e); }
 const entryLabelOf = (e) => `[${e.state}${e.tag && e.tag !== e.state && e.tag !== '킬' ? `·${e.tag}` : ''}] ${e.subject || e.key}`;
 
 // 즉시 알림을 보낸 레이더 항목을 경쟁지가 그 뒤 [단독]으로 쓴 것(11-21: 냉연강판 상계관세 예비 — 11-20 알림, 11-21 07:35 토요경제 단독).
 // alerted 값은 알림 보낸 날(MM-DD)뿐이라 기사 날(KST)과 같거나 앞설 때만 '알림 뒤'로 본다. 같은 날이면 앞뒤를 모른다고 적는다.
-export function alertBeforeArticle(alerted, itemId, publishedIso) {
-  const val = alerted?.get?.(String(itemId));
+// aka(12-18): 같은 항목의 옛 id — 법원 목록에서 먼저 본 판결(cit:26-150)이 CourtListener 줄(op:11441618)로 바뀌면 알림 기록은 옛 id에 남는다
+export function alertBeforeArticle(alerted, itemId, publishedIso, aka = []) {
+  const val = viaAka(alerted, itemId, aka);
   const t = Date.parse(publishedIso ?? '');
   if (!val || !Number.isFinite(t)) return '';
   const [day, hm] = String(val).split(' ');

@@ -324,13 +324,16 @@ def parse_time(v):
         return None
 
 
-def mem(source, iid, companies, text, seen, url=None, origin=None, own=None):
+def mem(source, iid, companies, text, seen, url=None, origin=None, own=None, aka=None):
+    """aka(12-18): 같은 항목의 옛 id — 국제무역법원 목록에서 먼저 본 판결('cit:26-150')이 CourtListener 줄('op:11441618')로 합쳐지면
+    즉시 알림 기록은 옛 id에 남는다. 화면이 알림 기록을 옛 id로도 찾게 넘긴다."""
     when = parse_time(seen)
     names = sorted({canon(c) for c in companies if isinstance(c, str) and c.strip()})
     if not when or not names:
         return None
     return {"source": source, "id": str(iid), "companies": names, "text": re.sub(r"\s+", " ", str(text or ""))[:500], "seen": when, "url": url,
-            **({"origin": str(origin)[:40]} if origin else {}), **({"own": own} if own is not None else {})}
+            **({"origin": str(origin)[:40]} if origin else {}), **({"own": own} if own is not None else {}),
+            **({"aka": [str(a) for a in aka][:3]} if aka else {})}
 
 
 def product_mem(source, iid, product, text, seen, url=None):
@@ -378,7 +381,10 @@ def _litigation(d, add):
     for x in d.get("cases") or []:
         add(mem("us-litigation", x.get("id"), x.get("beat") or [], f"{x.get('caseName')} {x.get('summary') or ''} {x.get('category') or ''}", x.get("firstSeen") or x.get("dateFiled"), x.get("url")))
     for x in d.get("opinions") or []:
-        add(mem("us-litigation", x.get("id"), x.get("beat") or [], f"{x.get('caseName')} opinion {x.get('holding') or ''}", x.get("firstSeen") or x.get("dateFiled"), x.get("url")))
+        slip = str(x.get("slipOp") or "").strip()
+        aka = [f"cit:{slip}"] if slip and not str(x.get("id") or "").startswith("cit:") else None
+        add(mem("us-litigation", x.get("id"), x.get("beat") or [], f"{x.get('caseName')} opinion {x.get('holding') or ''}", x.get("firstSeen") or x.get("dateFiled"), x.get("url"),
+                aka=aka))
     for x in d.get("itc") or []:
         add(mem("us-litigation", x.get("id"), [n.get("company") for n in x.get("named") or []], f"ITC 337 patent {x.get('title')}", x.get("firstSeen") or x.get("date"), x.get("url")))
 
@@ -833,7 +839,8 @@ def match(article, items):
     if best:
         best = {"source": best["source"], "label": label_of(best), "id": best["id"], "text": best["text"][:240],
                 "seen": best["seen"].isoformat(timespec="minutes"), "url": best.get("url"), "why": best["why"][:6],
-                "leadHours": round((pub - best["seen"]).total_seconds() / 3600, 1), **({"numbers": best["numbers"]} if best.get("numbers") else {})}
+                "leadHours": round((pub - best["seen"]).total_seconds() / 3600, 1), **({"numbers": best["numbers"]} if best.get("numbers") else {}),
+                **({"aka": best["aka"]} if best.get("aka") else {})}
     return verdict, best, len(same)
 
 
