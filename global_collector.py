@@ -634,6 +634,11 @@ PUBLISHER_FEEDS = [
     ("Canary Media", "https://www.canarymedia.com/rss"), ("World Nuclear News", "https://www.world-nuclear-news.org/rss"),
     ("PV Tech", "https://www.pv-tech.org/feed/"), ("Tire Business", "https://www.tirebusiness.com/arc/outboundfeeds/rss/"),
     ("Tyrepress", "https://www.tyrepress.com/feed/"), ("Automotive News Europe", "https://europe.autonews.com/arc/outboundfeeds/rss/"),
+    # 12-18 출입처 미국 공장 지역 비영리 매체 — 경쟁지(the-today) 루이지애나 단독(11-04 '상생 협약 청구서'·11-18 '부두 채권 승인 제동'·
+    # 12-18 '사탕수수 농가 반대로 철도')이 현지 보도·공공 회의에서 나왔다. 현대제철·포스코 루이지애나 제철소(동널슨빌)는 Louisiana Illuminator
+    # (꼬리말 RSS /feed/localFeed/ — 12-18 확인)·The Lens가, 현대차 메타플랜트(조지아)는 The Current GA가 꾸준히 쓴다. 한국·출입처 이름이 나온 글만
+    ("Louisiana Illuminator", "https://lailluminator.com/feed/localFeed/"), ("The Lens NOLA", "https://thelensnola.org/feed/"),
+    ("The Current GA", "https://thecurrentga.org/feed/"),
 ]
 # 거절하는 매체 RSS는 쉬었다가 다시 묻는다(1·2·4…24시간). 11-01 오후부터 Automotive News·Tire Business·Automotive News Europe
 # (같은 회사 Crain의 /arc/outboundfeeds/rss/)가 HTTPError — 이 수집은 15~20분마다 돌아 하루 70번 넘게 같은 거절을 받았다.
@@ -754,7 +759,9 @@ def fetch_publishers(feeds, backoff, now, parse=None, robots=None):
 
 # 전력·태양광·에너지저장 전문지는 한국 회사 이름이 나올 때만(미국 전력망 일반 기사로 넘치지 않게)
 STRICT_KOREA = {"Utility Dive", "pv magazine", "Energy-Storage.news", "GMK Center", "MetalMiner", "Northern Miner", "Transformers Magazine",
-                "offshoreWIND.biz", "Offshore Energy", "Canary Media", "World Nuclear News", "PV Tech", "Tire Business", "Tyrepress"}
+                "offshoreWIND.biz", "Offshore Energy", "Canary Media", "World Nuclear News", "PV Tech", "Tire Business", "Tyrepress",
+                "Louisiana Illuminator", "The Lens NOLA", "The Current GA"}
+LOCAL_BEAT = {"Louisiana Illuminator", "The Lens NOLA", "The Current GA"}   # 출입처 이름이 나온 글만, 업종 낱말은 묻지 않음
 CONTENT = "{http://purl.org/rss/1.0/modules/content/}encoded"
 
 
@@ -947,7 +954,12 @@ def parse_publisher(source: str, url: str) -> list[dict]:
             continue
         body = clean(item.findtext(CONTENT) or "") or clean(item.findtext("description") or "")
         scored = score_text((title + " " + body[:800]).lower())
-        if not scored or (source in STRICT_KOREA and scored[1] == 0):   # 전문지는 한국·출입처 이름이 나올 때만
+        if source in LOCAL_BEAT:
+            # 12-18: 공장 지역 매체는 업종 낱말이 없어도(폐수 벌금·주민 소송·철도 반대) 출입처 이름이 나오면 싣는다 — 없으면 뺀다
+            if not beat_companies(title + " " + body[:1500]):
+                continue
+            scored = scored or (55, 1)
+        elif not scored or (source in STRICT_KOREA and scored[1] == 0):   # 전문지는 한국·출입처 이름이 나올 때만
             continue
         rows.append({"title": title, "url": link, "published": dt.isoformat(), "sourceName": source, "category": "글로벌", "global": True,
                      "globalSource": source, "summary": "", "globalScore": scored[0], "koTitle": "", "koSummary": "",
