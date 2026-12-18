@@ -64,6 +64,14 @@ def same_text_identity(new,old):
         isinstance(old.get("koSummary"),str))
 
 
+# 12-18: 처리 차례는 출입처 외신(beatCompanies 있음) 먼저, 결과 순서는 그대로 — shortlist_with_beats가 출입처 추가분(점수 밖)을 맨 뒤에
+# 붙여서, Workers AI 무료 일일 한도가 실행 중간에 바닥나면 레이더로 가는 출입처 외신이 늘 마지막(번역·요약 못 받음)이었다
+def beat_first_map(pool,fn,rows):
+    order=sorted(range(len(rows)),key=lambda i:(not(isinstance(rows[i],dict) and rows[i].get("beatCompanies")),i))
+    done=dict(zip(order,pool.map(fn,[rows[i] for i in order])))
+    return [done[i] for i in range(len(rows))]
+
+
 def translate_selected(rows,translator,*,previous=None,workers=3):
     if not callable(translator) or not 1<=workers<=4 or not isinstance(rows,list):
         raise ValueError("invalid_translation_task")
@@ -99,7 +107,7 @@ def translate_selected(rows,translator,*,previous=None,workers=3):
         out["translationCacheUsed"]=False
         return out
     with ThreadPoolExecutor(max_workers=workers,thread_name_prefix="global-translate") as pool:
-        all_rows=list(pool.map(translate_one,rows))
+        all_rows=beat_first_map(pool,translate_one,rows)
     return [x for x in all_rows if x is not None]
 
 
@@ -135,7 +143,7 @@ def summarize_selected(rows,summarizer,*,previous=None,workers=2):
                 out.update(koSummary=ko,summaryTranslationStatus="summarized_ai",summaryVersion=SUMMARY_VERSION)
         return check_numbers(out,text)
     with ThreadPoolExecutor(max_workers=workers,thread_name_prefix="global-summary") as pool:
-        return list(pool.map(one,rows))
+        return beat_first_map(pool,one,rows)
 
 
 # 11-01 기자 승인: AI 번역·요약에 원문에 없는 숫자가 들어가면 표시. AI가 받은 영어(제목·구글 설명·매체 RSS 발췌)와 맞춰 본다.
