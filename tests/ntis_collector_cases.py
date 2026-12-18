@@ -15,8 +15,26 @@ import scoop_scout as scoops
 FIXTURES = Path(__file__).parent / "fixtures" / "ntis"
 
 
+def self_now():
+    return datetime.now(scout.KST)
+
+
 class NtisCollectorTests(unittest.TestCase):
+    def test_web_collection_is_off_by_default_12_18(self):
+        # 12-18 기자 결정: NTIS 웹 화면은 robots.txt가 막아 부르지 않는다 — 공식 Open API만
+        self.assertTrue(scout.NTIS_WEB_OFF)
+        with patch.object(scout, "get", side_effect=AssertionError("부르면 안 됨")):
+            self.assertEqual(scout.fetch_direct_ntis_announcements(query_terms=["자동차"]), [])
+        self.assertEqual(scout.DIRECT_DIAGNOSTICS["ntis-announcements"]["status"], "off")
+        from scripts.official_source_observation import update_source_states
+        obs = update_source_states(None, {}, {"ntis-announcements": scout.DIRECT_DIAGNOSTICS["ntis-announcements"]}, [], now=self_now())
+        self.assertEqual((obs["sources"]["direct:ntis-announcements"]["status"], obs["unknownOrFailedSources"]), ("off", []))
+
     def setUp(self):
+        # 아래 해석 규칙 시험은 끈 수집 길(코드는 남김)을 켜고 본다
+        patcher = patch.object(scout, "NTIS_WEB_OFF", self._testMethodName == "test_web_collection_is_off_by_default_12_18")
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.detail = (FIXTURES / "detail.html").read_text(encoding="utf-8")
         self.title = scout.parse_ntis_detail(self.detail)[0]
         self.now = datetime(2026, 4, 24, 10, tzinfo=scout.KST)
