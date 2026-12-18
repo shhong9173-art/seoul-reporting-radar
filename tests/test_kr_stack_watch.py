@@ -358,6 +358,36 @@ class StackTest(unittest.TestCase):
         kinds = [e["kind"] for e in doc["events"] if e["site"] == "현대제철㈜포항2공장"]
         self.assertEqual(sorted(kinds), ["배출구 오래 멈춤", "사업장 가동 중단 신호"])
 
+    def test_startup_values_after_a_long_stop_do_not_become_the_usual_value_12_19(self):
+        # 12-19 00:21 운영: OCI 군산공장 3번이 771시간 멈춘 뒤(값 없음) 다시 켜며 475~825를 보내자 평소 값이 475.8로 잡혀,
+        # 멈추기 전 평소(34.4)의 28%인 9.72를 멈춤으로 보고 '사업장 가동 중단 신호'를 냈다.
+        def at(i):
+            if i < 6:
+                return {}
+            if i < 31:
+                return {"pohang2": (0.0, 15.0)}     # 75시간 0 — 오래 멈춤
+            if i < 50:
+                return {"pohang2": (None, 15.0)}    # 그 뒤 값 없음(측정 자료 없음)
+            if i < 58:
+                return {"pohang2": (400.0, 15.0)}   # 다시 켠 직후 높은 값
+            return {"pohang2": (5.0, 15.0)}         # 멈추기 전 평소(20)의 25% — 멈춤 아님
+        doc = series(61, at=at)
+        site = next(x for x in doc["sites"] if x["name"] == "현대제철㈜포항2공장")
+        self.assertEqual(site["stacks"]["1"]["restartBase"][0], 20.0)
+        self.assertNotIn("1", site["stopped"])
+        late = T0 + dt.timedelta(hours=3 * 50)
+        self.assertEqual([e["kind"] for e in doc["events"] if e["site"] == "현대제철㈜포항2공장"
+                          and dt.datetime.fromisoformat(e["detectedAt"]) > late and ("멈춤" in e["kind"] or "중단" in e["kind"])], [])
+        # 정말 멈추면(0) 여전히 멈춤
+        t = T0 + dt.timedelta(hours=3 * 61)
+        for k in range(3):
+            tk = t + dt.timedelta(hours=3 * k)
+            doc = w.run(CFG_SMALL, now=tk + dt.timedelta(minutes=20), previous=doc, key="k", get=Api(world(tk, pohang2=(0.0, 15.0))),
+                        sleep=lambda s: None)
+        site = next(x for x in doc["sites"] if x["name"] == "현대제철㈜포항2공장")
+        self.assertIn("1", site["stopped"])
+        self.assertEqual(site["stacks"]["1"]["usual"], 20.0)
+
     def test_a_stack_stopped_before_the_usual_value_was_kept_is_recovered(self):
         # 11-02 11:07 운영: 포스코 광양 129·135번(10-31부터 0)이 멈춤 목록에서 빠졌다 — 평소 값을 붙들기 전에 멈춘 배출구
         t = T0

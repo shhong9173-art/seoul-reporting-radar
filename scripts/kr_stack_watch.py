@@ -906,6 +906,14 @@ def stack_state(st, now=None, judge=None):
     usual = st.get("usual") if st.get("stoppedSince") else pre_stop_base(obs)
     if usual is not None and (prior is None or prior < usual):
         prior = usual
+    # 사흘 넘게 멈췄다 다시 켠 배출구: 관측이 4일치만 쌓여 멈춤 동안 값이 없던 배출구는 다시 켠 직후 값(점화 때 일산화탄소 등)만으로
+    # 평소 값이 정해진다 — 12-19 00:21 OCI 군산공장 3번이 771시간 멈춤 뒤 12-14 17:00 다시 켜며 일산화탄소 475~825를 보내자
+    # 평소 값이 475.8로 잡혀, 멈추기 전 평소(34.4)의 28%인 9.72를 '멈춤'으로 보고 '사업장 가동 중단 신호' B를 냈다.
+    # 다시 켠 뒤 관측이 4일치 다 찰 때까지는 멈추기 전 평소 값을 넘지 않게 한다(멈춤 판단이 더 느슨해지는 쪽).
+    rb = st.get("restartBase")
+    if isinstance(rb, list) and len(rb) == 2 and isinstance(rb[0], (int, float)) and rb[0] >= MEANINGFUL \
+            and prior is not None and prior > rb[0]:
+        prior = float(rb[0])
     vals = [v for _, v in obs if v is not None]
     base = prior if prior is not None else (statistics.median(vals) if len(vals) >= MIN_OBS else None)
     if base is None or base < MEANINGFUL:
@@ -1195,9 +1203,16 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
             # 다시 셀 때마다 시작이 밀린다) — 다시 움직이면 지운다.
             for c, (state, _) in judged.items():
                 if state == "running":
-                    log_stop_end(stacks[c], stacks[c].get("lastDt"), now)
+                    st = stacks[c]
+                    if st.get("longStopFor") and isinstance(st.get("usual"), (int, float)) and st["usual"] >= MEANINGFUL:
+                        st["restartBase"] = [st["usual"], st.get("lastDt")]   # 멈추기 전 평소 값 — 다시 켠 직후 값이 평소 값이 되지 않게
+                    elif st.get("restartBase"):
+                        obs_c = st.get("obs") or []
+                        if len(obs_c) >= OBS_KEEP and str(obs_c[0][0]) >= str(st["restartBase"][1] or ""):
+                            st.pop("restartBase")   # 다시 켠 뒤 관측만 4일치 쌓임 — 그 값으로 평소를 정한다
+                    log_stop_end(st, st.get("lastDt"), now)
                     for k in ("stoppedSince", "usual", "longStopFor"):
-                        stacks[c].pop(k, None)
+                        st.pop(k, None)
             fresh_long = []
             for c in stopped:
                 st = stacks[c]
