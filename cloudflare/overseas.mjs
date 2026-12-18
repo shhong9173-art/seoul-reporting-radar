@@ -467,6 +467,8 @@ export function freshEventIds(doc, key = (e) => e.id, days = NEW_EVENT_DAYS) {
 
 // 유럽 공장 환경영향평가(eu_site_permit_watch.py, 12-07): 슬로바키아 질리나 지방청 EIA 게시 목록의 출입처 신청(기아·현대모비스 슬로바키아 공장).
 // 제목에 회사 이름이 없는 공고가 많아 수집기가 새 PDF 표의 신청인(Navrhovateľ)·사업 이름을 읽는다. 본문 언급(이웃 공장 등, C)은 include_routine으로.
+const HU_SEARCH = 'https://kormanyhivatalok.hu/dokumentumtar?combine=Hankook';   // 수집기(scripts/eu_site_permit_watch.py HU_LIST)가 읽는 검색 목록
+
 export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = null, all = false) {
   // 12-07 2판: 체코 환경영향평가 정보시스템(CENIA IS EIA) 최근 변경 목록도 — 현대차 체코(노쇼비체)·현대모비스·넥센타이어(자테츠)·현대제철 체코·두산스코다파워
   // 12-07 3판: 헝가리 정부 기관 문서고의 한국타이어 공고(라찰마시 공장 — 환경·소방·용수·건축 허가)
@@ -519,7 +521,9 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
       const huDecided = (x.docs ?? []).find((d) => /^hat[aá]rozat$/i.test(String(d.label ?? '').trim()) || /_hatarozat_/i.test(String(d.url ?? '')));
       const huProgress = huStop ? ` · 문서로 본 진행: 절차 종료 결정(eljárás megszüntetése${huMonth(huStop) ? `, ${huMonth(huStop)} 게시` : ''}) — 취하·각하 사유는 원문 확인`
         : huDecided ? ` · 문서로 본 진행: 결정문(határozat) 게시${huMonth(huDecided) ? `(${huMonth(huDecided)})` : ''} — 허가·조건은 원문 확인` : '';
-      out.push(`   문서: ${(x.docs ?? []).map((d) => `${d.label}(${d.size}) ${d.url}`).join(' · ') || '없음'}${x.media ? ` · 문서고 번호 ${x.media}` : ''}${huProgress}`);
+      // 12-19: 첨부 문서가 없는 공고(예: 11-26 현장 점검 보고)는 '문서: 없음 · 문서고 번호'만 나와 기자가 열 곳이 없었다 — 수집기가 읽는 문서고 검색 목록을 붙인다(번호로 찾기)
+      const huDocs = (x.docs ?? []).map((d) => `${d.label}(${d.size}) ${d.url}`).join(' · ');
+      out.push(`   문서: ${huDocs || `없음(첨부 없는 공고 — 문서고 검색 ${HU_SEARCH} 에서${x.media ? ' 번호로' : ' 제목으로'} 찾기)`}${x.media ? ` · 문서고 번호 ${x.media}` : ''}${huProgress}`);
       continue;
     }
     if (x.country === '멕시코') {
@@ -555,7 +559,7 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('조건에 맞는 출입처 공고 없음(첫 실행은 기준선 — 슬로바키아 옛 공고는 제목에 회사 이름이 있는 것만, 체코는 최근 변경부터; 조회 실패면 미확인).');
   if (!all && base.length > rows.length) out.push(`(참고(C) 공고 ${base.length - rows.length}건 숨김 — 슬로바키아 본문 언급(이웃 공장 등)·헝가리 일반 소방 설비·주민 안내·멕시코 사업 설명에만 이름: include_routine=true)`);
-  out.push('   검증 상태: 슬로바키아 정부 공개 공고(자동, PDF 표 칸)·체코 환경영향평가 정보시스템 기록(자동, 상세 화면 칸)·멕시코 환경부 관보(자동, PDF 글자 — 사업 열쇠 뒤 신청인 칸; 신청 접수는 연방 환경영향평가 절차의 시작, 결정은 원문 PDF로 승인·조건부·기각 확인). 선별 절차는 전면 환경영향평가가 필요한지 정하는 단계 — 허가·착공·투자 확정 아님. 사업 규모·일정은 원문(PDF·첨부 문서)과 회사로 확인. 현지어 낱말 풀이는 대응어일 뿐 번역이 아니다. 계열사(현대글로비스·현대트랜시스 등)는 출입처가 아니라 뺀다');
+  out.push('   검증 상태: 슬로바키아 정부 공개 공고(자동, PDF 표 칸)·체코 환경영향평가 정보시스템 기록(자동, 상세 화면 칸)·헝가리 정부 기관 문서고 공고(자동, 목록 제목·안내 칸 — 점검 보고·절차 시작 공고는 허가·처분 확정 아님, 결과는 결정문(határozat) 원문으로)·멕시코 환경부 관보(자동, PDF 글자 — 사업 열쇠 뒤 신청인 칸; 신청 접수는 연방 환경영향평가 절차의 시작, 결정은 원문 PDF로 승인·조건부·기각 확인). 선별 절차는 전면 환경영향평가가 필요한지 정하는 단계 — 허가·착공·투자 확정 아님. 사업 규모·일정은 원문(PDF·첨부 문서)과 회사로 확인. 현지어 낱말 풀이는 대응어일 뿐 번역이 아니다. 계열사(현대글로비스·현대트랜시스 등)는 출입처가 아니라 뺀다');
   return out;
 }
 
