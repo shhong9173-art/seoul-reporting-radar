@@ -139,6 +139,23 @@ class Tracked(unittest.TestCase):
         self.assertEqual(sum(1 for u in got if u.endswith("/26-697.json")), 1)          # 추적 읽기 한 번
         self.assertEqual(len([e for e in next(c for c in sec2["cases"] if c["id"] == "scotus-26-697")["entries"] if e["key"] == "found"]), 1)
 
+    def test_linked_application_is_not_tracked_separately_12_18(self):
+        # 12-18 첫 운영: 상고 기한 연장 신청 26A342(26-697과 이어짐)가 따로 추적 사건이 됐다 — 이어진 번호는 빼고 기억만
+        cases = [{"id": "scotus-26-697", "label": "상고", "beat": ["현대차"], "source": "scotus", "case": "26-697", "url": "u", "checkTerms": ["대법원"]}]
+        prev = {"discovered": [{"id": "scotus-26a342", "label": "자동 발견", "beat": ["현대차"], "source": "scotus", "case": "26A342", "url": "u2",
+                                "checkTerms": ["대법원", "미국"], "discovered": "2026-12-18T23:00:00+09:00", "docketed": "2026-09-09"}],
+                "cases": [], "seen": {}, "notBeat": []}
+
+        def get(url, headers=None, timeout=None):
+            if url.endswith("/26-697.json"):
+                return R({"RelatedCaseNumber": "26A342", "ProceedingsandOrder": []})
+            return R({"ProceedingsandOrder": [{"Date": "Sep 09 2026", "Text": "Application (26A342) to extend the time."}]})
+        sec, _ = t.collect(cases, "tok", NOW, prev, cl_call=make_cl({"results": []}), budget=Budget(), get=get, sleep=lambda s: None)
+        self.assertEqual([c["id"] for c in sec["cases"]], ["scotus-26-697"])
+        self.assertEqual(sec["discovered"], [])
+        self.assertIn("scotus-26a342", sec["notBeat"])
+        self.assertEqual(t.related_of({"RelatedCaseNumber": "26a342"}), ["26A342"])
+
     def test_config_file(self):
         cases = t.load_config()
         self.assertEqual({c["id"] for c in cases}, {"mdl3052", "scotus-26-661", "scotus-26-697"})
