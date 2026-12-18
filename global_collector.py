@@ -15,6 +15,7 @@ from scripts.rss_concurrent import collect_feeds
 from scripts.global_news_pipeline import shortlist_with_beats, summarize_selected, translate_selected
 from scripts.auto_news_feed_health import build as build_feed_health, persist as persist_feed_health
 from scripts import robots_rfc
+from scripts.news_rss_provider import bing_as_google_rss, news_search_url
 
 KST = ZoneInfo("Asia/Seoul")
 DATA = Path("data.json")
@@ -719,9 +720,10 @@ def worker_summarize(title: str, text: str) -> str:
 
 def parse(source: str, query: str) -> list[dict]:
     started=time.monotonic()
-    url = "https://news.google.com/rss/search?q=" + urllib.parse.quote(query) + "&hl=en-US&gl=US&ceid=US:en"
+    # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS(en-US, 최신순) — 구글 꼴로 바꿔 아래 해석 그대로
+    url = news_search_url(query, global_feed=True)
     try:
-        root = ET.fromstring(get(url))
+        root = ET.fromstring(bing_as_google_rss(get(url)))
         if root.tag!="rss" or root.find("channel") is None:
             raise ValueError("rss_channel_missing")
     except Exception as exc:

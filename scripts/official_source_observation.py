@@ -64,6 +64,9 @@ def _fingerprint(item):
 def _health_rss(d):
     if not isinstance(d,dict):
         return "unknown"
+    # 12-18 기자 결정: 구글 뉴스 site: 검색을 끈 원천(robots.txt) — 실패도 확인도 아닌 '끔'
+    if d.get("googleOff") and not d.get("rssQueries"):
+        return "off"
     q=d.get("rssQueries")
     if type(q) is not int or q<1:
         return "unknown"
@@ -193,7 +196,8 @@ def update_source_states(previous,rss_diagnostics,direct_diagnostics,fresh_items
         "partiallyCollectedSources":[key for key,row in updated.items()
             if row["status"] in ("index_partial","partial")],
         "currentObservedSources":sum(row["status"] not in
-            ("unknown","failed","not_checked_this_run") for row in updated.values()),
+            ("unknown","failed","not_checked_this_run","off") for row in updated.values()),
+        "offSources":[key for key,row in updated.items() if row["status"]=="off"],
         "confirmedScoops":0,
         "warning":"원천별 최초 조회는 기준선. RSS 응답/0건은 정부 게시판 전체 공고 없음이 아님. 장애 후 처음 본 문서는 새 발행/국내 미보도 증거가 아님",
         "sources":updated,

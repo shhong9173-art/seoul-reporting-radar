@@ -1574,6 +1574,9 @@ def fetch_direct_car_recalls(max_items=20):
     return out
 
 
+GOOGLE_OFF=True   # 12-18: 구글 뉴스 RSS 끔(robots.txt가 우리 수집기 이름을 막음)
+
+
 def fetch_source(group, domain, terms, max_items=25):
     now=datetime.now(KST)
     after=(now-timedelta(days=LOOKBACK_DAYS)).strftime("%Y-%m-%d")
@@ -1602,6 +1605,11 @@ def fetch_source(group, domain, terms, max_items=25):
         if len(diag["errors"])<3 and msg not in diag["errors"]:
             diag["errors"].append(msg)
 
+    # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS의 site: 검색(공식 누리집 글 찾기)은 끈다 — 빙 뉴스는 정부·공공기관
+    # 누리집을 색인하지 않아 대신할 곳이 없다. 공식 원자료는 아래 직접 수집(directSource)과 레이더의 전용 감시(kr_official 등)가 읽는다
+    if GOOGLE_OFF:
+        diag["googleOff"]="12-18 robots.txt — site: 검색 안 함"
+        company_batches=[]
     # 1) Company-targeted searches.
     for companies in company_batches:
         q=f"site:{domain} ({' OR '.join(companies)}) ({terms}) after:{after}"
@@ -1619,7 +1627,7 @@ def fetch_source(group, domain, terms, max_items=25):
         if len(out)>=max_items: break
 
     # 2) Signal-targeted search without a huge company OR.
-    if len(out)<max_items:
+    if len(out)<max_items and not GOOGLE_OFF:
         q=f"site:{domain} ({terms}) after:{after}"
         url="https://news.google.com/rss/search?q="+urllib.parse.quote(q)+"&hl=ko&gl=KR&ceid=KR:ko"
         diag["rssQueries"]+=1
