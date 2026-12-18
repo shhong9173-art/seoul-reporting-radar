@@ -4877,6 +4877,31 @@ test('상표(11-23): 같은 회사·같은 이름의 미국·유럽 출원은 �
   assert.match(r, /「OTHER NAME」/);   // 한 나라뿐이면 그대로
 });
 
+test('상표(12-18): 같은 회사·같은 나라·같은 날 다른 이름 셋 이상은 한 줄 — 공통 앞말로 보도 대조', async () => {
+  const opts = PRIVATE();
+  const f = (num, title, tier = 'B', date = '2026-12-16') => ({ id: `uspto:${num}`, company: '금호타이어', applicationNumber: num, title, applicationDate: date,
+    classes: ['12'], coreClasses: ['12'], status: 'NEW', applicants: ['KUMHO TIRE CO., INC.'], firstSeen: '2026-12-17T07:20:00+09:00', isNew: true, titleNew: tier === 'B', tier, via: 'signa' });
+  const doc = { schema: 'trademarks/v1', generatedAt: '2026-12-17T07:10:00+09:00', status: 'complete', window: { from: '2026-09-18', to: '2026-12-17' }, baselineSince: '2026-10-01T07:10:00+09:00',
+    checks: [{ source: '상표 금호타이어', status: 'ok', rawTotal: 0, kept: 0 }], filings: [], fresh: [], seen: {}, titles: {}, rules: [],
+    us: { source: 'USPTO', generatedAt: '2026-12-17T07:30:00+09:00', status: 'complete', checks: [{ company: '금호타이어', status: 'ok', rawTotal: 6, kept: 6 }],
+      filings: [f('99000001', 'MARSHAL TOUR A/S'), f('99000002', 'MARSHAL SPORT A/S'), f('99000003', 'MARSHAL HIGHWAY TERRAIN'), f('99000004', 'MARSHAL ALL TERRAIN', 'C'),
+        f('99000005', 'CRUGEN HP71', 'B', '2026-12-10'), f('99000006', 'ECSTA PS71', 'B', '2026-12-10')] },
+    eu: { source: 'EUIPO', generatedAt: '2026-12-17T07:20:00+09:00', status: 'complete', checks: [{ company: '금호타이어', status: 'ok', rawTotal: 1, kept: 1 }],
+      filings: [{ ...f('019500001', 'Marshal Sport A/S', 'C', '2026-12-15'), id: 'euipo:019500001' }] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const now = new Date('2026-12-17T03:00:00Z');
+  const r = (await call('radar_today', { include_minor: true, limit: 30, hours: 72 }, { ...opts, now })).text;
+  assert.match(r, /미국\(USPTO\) 상표 출원 4건\(같은 날 2026-12-16\): 「MARSHAL HIGHWAY TERRAIN」·「MARSHAL SPORT A\/S」·「MARSHAL TOUR A\/S」·「MARSHAL ALL TERRAIN」 — 같은 날 한꺼번에/);
+  assert.equal((r.match(/MARSHAL/g) ?? []).length, 5);                          // 네 줄이 아니라 한 줄(+ 다른 나라 메모의 SPORT 하나)
+  assert.match(r, /— 같은 날 한꺼번에 낸 이름들[^\n]* · 다른 나라에도 같은 이름: 「MARSHAL SPORT A\/S」/);   // 유럽 출원과 묶인 사실은 남긴다
+  assert.doesNotMatch(r, /「Marshal Sport A\/S」/);
+  assert.match(r, /「CRUGEN HP71」/);                                              // 같은 날 둘이면 그대로
+  assert.match(r, /「ECSTA PS71」/);
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now })).json();
+  const fold = radar.items.find((x) => /4건\(같은 날/.test(x.fact ?? ''));
+  assert.deepEqual([fold?.tier, fold?.check?.who, fold?.check?.terms], ['B', '금호타이어', ['상표', 'MARSHAL']]);
+});
+
 test('trademarks: weekly filings grouped by name, new names in core classes are B, waits are not failures and radar_today keeps them a week', async () => {
   const opts = PRIVATE();
   const env = opts.env;
