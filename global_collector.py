@@ -390,6 +390,17 @@ def _worker_post(body, timeout):
     return None
 
 
+def translation_summary(rows):
+    """12-18: 외신 번역 상태(건수·한도 소진·대표 이유 앞부분) — 수집 상태 줄(radar_tool_views '외신 번역')이 읽는다. 기사 글은 넣지 않는다."""
+    statuses = collections.Counter(str(x.get("translationStatus") or "?") for x in rows if isinstance(x, dict))
+    with _WORKER_FAILS_LOCK:
+        top = WORKER_FAILS.most_common(1)
+        out = {"statuses": dict(statuses), "workerFailures": sum(WORKER_FAILS.values()), "quotaOut": bool(_WORKER_STATE["quotaOut"])}
+    if top:
+        out["topReason"] = top[0][0][:160]
+    return out
+
+
 def worker_translate(text: str) -> str:
     """워커(Cloudflare Workers AI)에 번역을 맡긴다 — MCP_ACCESS_TOKEN이 있을 때만. 실패하면 빈 문자열(다음 번역기로)."""
     res = _worker_post({"texts": [text]}, 40)
@@ -1089,6 +1100,7 @@ def main() -> None:
         news_items=len(unique),now=datetime.now(KST),threshold=1)
     diagnostic["publisherFeedBackoff"]=backoff
     diagnostic["publisherRobots"]=robots.memo
+    diagnostic["translation"]=translation_summary(unique)
     import os as _os
     try:
         _prev_fx=(json.loads(FEED_HEALTH.read_text(encoding="utf-8")) or {}).get("fx")
