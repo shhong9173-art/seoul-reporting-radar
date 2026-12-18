@@ -40,7 +40,7 @@ class FeedErrorSummary(unittest.TestCase):
                   {"category": "출입처·철강비철", "status": "transport_or_xml_error", "errorType": "URLError"},
                   {"category": "Reuters", "status": "checked_recent_rows"}]
         self.assertEqual(gc.feed_error_summary(checks),
-                         f"Google 검색 오류 1/{len(gc.QUERIES)} · 매체 RSS 오류 1/{len(gc.PUBLISHER_FEEDS)} · 거절로 쉬는 매체 RSS 2")
+                         f"빙 뉴스 검색 오류 1/{len(gc.QUERIES)} · 매체 RSS 오류 1/{len(gc.PUBLISHER_FEEDS)} · 거절로 쉬는 매체 RSS 2")
 
 
 class GlobalNewsPipelineTests(unittest.TestCase):
