@@ -8897,6 +8897,21 @@ test('등급 조정(11-13 기자 결정): 타사 임원 명단 속 출입처 출
   assert.doesNotMatch(d, /- [AB] · [^\n]*부품사 대표이사 변경/);
 });
 
+// 12-19 운영: 문제 임원 점검 '미확인' 줄이 파이썬 연결 풀 글('ConnectTimeout: HTTPSConnectionPool(host=…, port=443): Max re')을 잘린 채 보였다
+test('문제 임원 점검(12-19): 미확인 원천의 연결 오류는 우리말 까닭과 주소만', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const doc = { schema: 'kr_exec_check/v1', generatedAt: now, status: 'partial',
+    checks: [{ source: '개인정보위 결과의 공표', status: 'failed', error: "ConnectTimeout: HTTPSConnectionPool(host='www.pipc.go.kr', port=443): Max re" },
+      { source: '공정위 의결서 목록', status: 'failed', error: "ReadTimeout: HTTPSConnectionPool(host='case.ftc.go.kr', port=443): Read timed out. (read timeout=30)" },
+      { source: '기사 본문', status: 'partial' }],
+    counts: { people: 10, outside: 4, flagged: 0, A: 0 }, people: [], events: [], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-exec-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const k = (await call('kr_signals', { section: 'exec' }, opts)).text;
+  assert.match(k, /\n미확인: 개인정보위 결과의 공표\(응답 시간 초과 — www\.pipc\.go\.kr\), 공정위 의결서 목록\(응답 시간 초과 — case\.ftc\.go\.kr\), 기사 본문\(일부만 읽음\)\n/);
+  assert.doesNotMatch(k, /HTTPSConnectionPool|Max re|\(partial\)/);
+});
+
 test('문제 임원 점검(kr-exec-check): radar_today A·B(단서 표시), kr_signals exec 안 표시 있는 사람만', async () => {
   const opts = PRIVATE();
   const env = opts.env;
