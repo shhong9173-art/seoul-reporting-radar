@@ -6,7 +6,7 @@
 //  ① 기자가 이미 처리한 것(처리 장부)과 판정한 것, ② 자동 보도 대조가 '관련 보도 있음'인 것, ③ 기자가 여러 번 킬한 유형을 걷어내고
 //  ④ 기자가 실제로 단독을 쓴 유형부터 보여 준다.
 // 유형 표(DESK_TYPES)의 근거는 기자의 판정 기록이다 — 바꾸는 건 기자가 정한다.
-import { MAX_TEXT, clampInt, matchesQuery, textResult } from './common.mjs';
+import { MAX_TEXT, clampInt, hasQuery, matchesQuery, textResult } from './common.mjs';
 import { clipAt, isPatentItem, kstStamp, ktcHint, ledgerMark, motirTradeHint, noteAlertable, pressLines, radarTodayData, rivalPaceLine } from './digest.mjs';
 import { EXCLUDING, companiesIn, entryLabel } from './handled.mjs';
 import { AHEAD_NOTE, aheadLine, foreignAhead } from './ahead.mjs';
@@ -480,7 +480,7 @@ export async function scoopDesk(ctx, args) {
   const want = q ? companiesIn(q) : new Set();
   const related = (e) => {
     const text = `${entryLabel(e)} ${e.reason ?? ''}`;
-    if (text.includes(q)) return true;
+    if (hasQuery(text, q)) return true;   // 12-19: 짧은 영문 낱말(LS·SK)은 낱말 경계로, 대소문자 무시
     const got = companiesIn(text);
     return [...want].some((b) => got.has(b));
   };
