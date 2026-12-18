@@ -3300,7 +3300,9 @@ export async function krOfficial(ctx, args) {
     if (gz.length > limit) out.push(`… 남은 ${gz.length - limit}건(limit을 늘리거나 company로 좁히기)`);
     out.push('   검증 상태: 관보 게재 목록(자동). 같은 날 보도자료가 나왔는지 news_check로 확인');
   }
-  if (!section || section === 'law') out.push(...lawRulesSection(doc.lawRules, q, args.limit ? limit : 15, args.show_all === true || args.show_all === 'true'));
+  // 12-19: section=law에 days=7을 줘도 90일 치(11-24 발령까지) 전부가 나왔다 — days를 준 때만 그 기간 안에 처음 본 것으로 좁힌다
+  if (!section || section === 'law') out.push(...lawRulesSection(doc.lawRules, q, args.limit ? limit : 15, args.show_all === true || args.show_all === 'true',
+    args.days === undefined || args.days === null ? null : clampInt(args.days, 1, 120, 30)));
   if (!section) {
     const eia = (doc.eia ?? []).filter((x) => matches(q, x.company, x.name, x.category));
     out.push(`\n[환경영향평가 · 사업명에 출입처 이름 · 새 단계] ${eia.length}건`);
@@ -3321,11 +3323,14 @@ export async function krOfficial(ctx, args) {
 }
 
 // 법제처 확정 발령(law_rules_watch.py): 출입 업종 행정규칙·법령의 새 일련번호와 법제처 법령해석례. 입법예고(관보)의 다음 단계.
-export function lawRulesSection(lr, q = '', limit = 15, showAll = false) {
+export function lawRulesSection(lr, q = '', limit = 15, showAll = false, days = null) {
   if (!lr) return ['\n[법제처 확정 발령 · 행정규칙·법령·해석례] 아직 수집 전 — 미확인'];
   const rank = { B: 0, C: 1 };
+  // days(처음 본 날 기준 최근 N일)를 주면 그 안에 처음 본 것만 — 안 주면 수집기가 남긴 최근 90일 전부
+  const since = days ? new Date(Date.now() - days * 86400000).toISOString() : null;
+  const inWindow = (x) => !since || !x.firstSeen || new Date(x.firstSeen).toISOString() >= since;
   // 같은 발령번호로 단지·품목마다 따로 올라온 고시는 첫 항목에 '같은 번호 N건'으로 묶는다(수집기 grouped·siblings)
-  const all = (lr.items ?? []).filter((x) => !x.grouped && matches(q, x.title, x.org, x.type, (x.teams ?? []).join(' ')));
+  const all = (lr.items ?? []).filter((x) => !x.grouped && inWindow(x) && matches(q, x.title, x.org, x.type, (x.teams ?? []).join(' ')));
   // 12-12: 같은 날 같은 제목 법령해석례 셋(민원인 - 환경친화적 자동차의 전용주차구역…, 안건 26-0762·26-0763·26-0714)이 이 구역에선 세 줄 —
   // 오늘의 레이더(digest.mjs lawKey)처럼 첫 줄에 '외 같은 제목 n건'과 나머지 번호를 붙여 한 줄로
   const sameKey = (x) => `${x.kind}|${String(x.title ?? '').replace(/\s+/g, ' ').trim()}|${x.date}`;
@@ -3335,7 +3340,7 @@ export function lawRulesSection(lr, q = '', limit = 15, showAll = false) {
   const shown = (showAll ? firsts : firsts.filter((x) => x.tier === 'B'))
     .sort((a, b) => Number(b.isNew) - Number(a.isNew) || String(b.date).localeCompare(String(a.date)) || (rank[a.tier] ?? 2) - (rank[b.tier] ?? 2));
   const out = [`\n[법제처 확정 발령 · 출입 업종 행정규칙(고시·훈령·예규)·법령·법령해석례 · 확인 ${String(lr.checkedAt).slice(0, 16)}${lr.stale ? ' · ⚠ 이번 조회 실패, 직전 목록' : ''} · 기준선 ${String(lr.baselineSince ?? '').slice(0, 10)}] `
-    + `B ${firsts.filter((x) => x.tier === 'B').length}건${showAll ? '' : ` · C ${firsts.length - shown.length}건 숨김(show_all=true)`} · 최근 90일 안에 처음 본 것`];
+    + `B ${firsts.filter((x) => x.tier === 'B').length}건${showAll ? '' : ` · C ${firsts.length - shown.length}건 숨김(show_all=true)`} · 최근 ${days ?? 90}일 안에 처음 본 것`];
   for (const x of shown.slice(0, limit)) {
     const when = x.kind === '법령해석례' ? `회신 ${x.date}` : `${x.kind === '법령' ? '공포' : '발령'} ${x.date}${x.effective && x.effective !== x.date ? ` · 시행 ${x.effective}` : ''}`;
     out.push(`- ${x.isNew ? '[신규] ' : ''}${x.tier} · ${when} · ${x.kind}${x.type ? `(${x.type})` : ''}${x.change ? ` ${x.change}` : ''} · ${x.org}${x.asker ? ` ← 질의 ${x.asker}` : ''} · ${(x.teams ?? []).join('·')}`);
