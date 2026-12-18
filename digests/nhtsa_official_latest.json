@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T01:33:43.403944+09:00",
+  "generatedAt": "2026-12-18T15:01:23.218098+09:00",
   "source": "US NHTSA official recalls and complaints",
   "checks": [
     {
@@ -7,8 +7,8 @@
       "model": "IONIQ 5",
       "year": 2026,
       "kind": "recalls",
-      "status": "source_error",
-      "error": "TimeoutError"
+      "status": "checked",
+      "rows": 2
     },
     {
       "make": "Hyundai",
@@ -40,7 +40,7 @@
       "year": 2026,
       "kind": "recalls",
       "status": "source_error",
-      "error": "TimeoutError"
+      "error": "HTTPError"
     },
     {
       "make": "Kia",
@@ -55,19 +55,41 @@
       "model": "SORENTO",
       "year": 2026,
       "kind": "recalls",
-      "status": "source_error",
-      "error": "TimeoutError"
+      "status": "checked",
+      "rows": 2
     },
     {
       "make": "Kia",
       "model": "SORENTO",
       "year": 2026,
       "kind": "complaints",
-      "status": "source_error",
-      "error": "TimeoutError"
+      "status": "checked",
+      "rows": 10
     }
   ],
   "records": [
+    {
+      "make": "Hyundai",
+      "model": "IONIQ 5",
+      "year": 2026,
+      "kind": "recalls",
+      "id": "26V047000",
+      "officialApi": "https://api.nhtsa.gov/recalls/recallsByVehicle?make=Hyundai&model=IONIQ+5&modelYear=2026",
+      "reportDate": "27/01/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Hyundai",
+      "model": "IONIQ 5",
+      "year": 2026,
+      "kind": "recalls",
+      "id": "26V068000",
+      "officialApi": "https://api.nhtsa.gov/recalls/recallsByVehicle?make=Hyundai&model=IONIQ+5&modelYear=2026",
+      "reportDate": "06/02/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
     {
       "make": "Hyundai",
       "model": "IONIQ 5",
@@ -846,6 +868,138 @@
       "id": "11739948",
       "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Hyundai&model=TUCSON&modelYear=2026",
       "reportDate": "05/25/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "recalls",
+      "id": "25V745000",
+      "officialApi": "https://api.nhtsa.gov/recalls/recallsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "31/10/2025",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "recalls",
+      "id": "26V046000",
+      "officialApi": "https://api.nhtsa.gov/recalls/recallsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "27/01/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "complaints",
+      "id": "11780580",
+      "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "11/27/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "complaints",
+      "id": "11780514",
+      "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "11/26/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "complaints",
+      "id": "11779516",
+      "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "11/20/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "complaints",
+      "id": "11777222",
+      "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "11/11/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "complaints",
+      "id": "11769489",
+      "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "10/07/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "complaints",
+      "id": "11761556",
+      "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "09/02/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "complaints",
+      "id": "11747249",
+      "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "06/29/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "complaints",
+      "id": "11737357",
+      "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "05/12/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "complaints",
+      "id": "11737171",
+      "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "05/11/2026",
+      "alreadyPublic": true,
+      "confirmedScoop": false
+    },
+    {
+      "make": "Kia",
+      "model": "SORENTO",
+      "year": 2026,
+      "kind": "complaints",
+      "id": "11731023",
+      "officialApi": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Kia&model=SORENTO&modelYear=2026",
+      "reportDate": "04/14/2026",
       "alreadyPublic": true,
       "confirmedScoop": false
     }

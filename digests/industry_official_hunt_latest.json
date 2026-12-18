@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-18T09:37:11.394681+09:00",
+  "generatedAt": "2026-12-18T15:01:23.269254+09:00",
   "feeds": [
     {
       "name": "DART",
       "status": "ready",
       "rows": 1,
-      "generatedAt": "2026-12-17T12:36:29+09:00",
+      "generatedAt": "2026-12-18T11:53:56+09:00",
       "checkedQueries": null,
       "failedQueries": null
     },
@@ -13,7 +13,7 @@
       "name": "OVERSEAS",
       "status": "ready",
       "rows": 13,
-      "generatedAt": "2026-12-18T08:14:15+09:00",
+      "generatedAt": "2026-12-18T11:49:52+09:00",
       "checkedQueries": 16,
       "failedQueries": 0
     },
@@ -28,16 +28,16 @@
     {
       "name": "NHTSA",
       "status": "partial",
-      "rows": 71,
-      "generatedAt": "2026-12-18T01:33:43.403944+09:00",
-      "checkedQueries": 4,
-      "failedQueries": 4
+      "rows": 85,
+      "generatedAt": "2026-12-18T15:01:23.218098+09:00",
+      "checkedQueries": 7,
+      "failedQueries": 1
     },
     {
       "name": "DART_METRIC",
       "status": "ready",
       "rows": 42,
-      "generatedAt": "2026-12-17T23:11:34+09:00",
+      "generatedAt": "2026-12-18T14:20:30+09:00",
       "checkedQueries": null,
       "failedQueries": null
     },
@@ -128,6 +128,20 @@
     },
     {
       "source": "NHTSA",
+      "headline": "Hyundai IONIQ 5 26V047000",
+      "fact": "이미 공개된 미국 recalls",
+      "url": "https://api.nhtsa.gov/recalls/recallsByVehicle?make=Hyundai&model=IONIQ+5&modelYear=2026",
+      "verification": "한국 판매차 관련성 및 당국 조사 별도 검증"
+    },
+    {
+      "source": "NHTSA",
+      "headline": "Hyundai IONIQ 5 26V068000",
+      "fact": "이미 공개된 미국 recalls",
+      "url": "https://api.nhtsa.gov/recalls/recallsByVehicle?make=Hyundai&model=IONIQ+5&modelYear=2026",
+      "verification": "한국 판매차 관련성 및 당국 조사 별도 검증"
+    },
+    {
+      "source": "NHTSA",
       "headline": "Hyundai IONIQ 5 11782961",
       "fact": "이미 공개된 미국 complaints",
       "url": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Hyundai&model=IONIQ+5&modelYear=2026",
@@ -213,20 +227,6 @@
     {
       "source": "NHTSA",
       "headline": "Hyundai IONIQ 5 11752384",
-      "fact": "이미 공개된 미국 complaints",
-      "url": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Hyundai&model=IONIQ+5&modelYear=2026",
-      "verification": "한국 판매차 관련성 및 당국 조사 별도 검증"
-    },
-    {
-      "source": "NHTSA",
-      "headline": "Hyundai IONIQ 5 11750575",
-      "fact": "이미 공개된 미국 complaints",
-      "url": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Hyundai&model=IONIQ+5&modelYear=2026",
-      "verification": "한국 판매차 관련성 및 당국 조사 별도 검증"
-    },
-    {
-      "source": "NHTSA",
-      "headline": "Hyundai IONIQ 5 11746191",
       "fact": "이미 공개된 미국 complaints",
       "url": "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=Hyundai&model=IONIQ+5&modelYear=2026",
       "verification": "한국 판매차 관련성 및 당국 조사 별도 검증"
