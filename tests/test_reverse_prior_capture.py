@@ -184,6 +184,18 @@ class Capture(unittest.TestCase):
         a = doc["articles"][0]
         self.assertEqual((a["verdict"], a["best"]["label"], a["best"]["id"]), ("먼저 잡은 후보", "상표 출원", "us:99500001"))
         self.assertIn("상표 새 이름", a["best"]["why"])
+        # 12-18 운영: 같은 회사 국내 '새 이름' 상표(11-30 Genesis Magma)가 더 늦게 잡혀 있어도 기사 제목의 출원 나라(美·유럽)와 같은 관청 출원을 고른다
+        docs["trademarks"]["filings"] = [{"id": "tm:현대자동차:genesismagma:20261030", "company": "현대자동차", "title": "Genesis Magma", "titleNew": True,
+                                          "firstSeen": "2026-11-30T07:13:00+09:00", "applicationDate": "2026-10-30"}]
+        a = r.run(trace, docs, {"items": []}, now=dt.datetime(2026, 12, 18, 7, 20, tzinfo=r.KST))["articles"][0]
+        self.assertEqual((a["verdict"], a["best"]["id"]), ("먼저 잡은 후보", "us:99500001"))
+        self.assertIn("상표 출원 나라", a["best"]["why"])
+        # 나라 낱말이 없는 기사 제목이면 나라로 고르지 않는다(두 새 이름이 같은 점수 — 늦게 본 쪽)
+        trace2 = {**trace, "items": [{**trace["items"][0], "title": "[단독]현대차, 정비부품 상표 '에센셜' 출원"}]}
+        a2 = r.run(trace2, docs, {"items": []}, now=dt.datetime(2026, 12, 18, 7, 20, tzinfo=r.KST))["articles"][0]
+        self.assertEqual(a2["best"]["id"], "tm:현대자동차:genesismagma:20261030")
+        self.assertNotIn("상표 출원 나라", a2["best"]["why"])
+        docs["trademarks"]["filings"] = []
         # 새 이름이 아닌(이미 본 이름) 상표 출원만 있으면 같은 회사 항목만
         docs["trademarks"]["us"]["filings"][0]["titleNew"] = False
         self.assertEqual(r.run(trace, docs, {"items": []}, now=dt.datetime(2026, 12, 18, 7, 20, tzinfo=r.KST))["articles"][0]["verdict"], "같은 회사 항목만")
