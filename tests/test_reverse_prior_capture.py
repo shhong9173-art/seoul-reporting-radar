@@ -243,6 +243,20 @@ class Capture(unittest.TestCase):
         self.assertEqual(v("[단독] 철강 가격약속 수락 전례 없는 日…13社 전원 퇴짜, 韓 열연·냉...", "2026-12-17T10:04:00+09:00"), "같은 회사 항목만")
         self.assertEqual(v("[단독] 美, 포스코·현대제철 열연 상계관세 예비판정…", "2026-12-15T10:04:00+09:00"), "먼저 잡은 후보")
 
+    def test_us_commerce_notice_title_gets_the_country_filter_from_any_watch_12_18(self):
+        # #2079 뒤 19:02 운영: 같은 일본 기사가 이번엔 단독 후보 심사 줄(clue:…, 미국 열연 상계관세 예비 판정 제목)과 이어졌다 —
+        # 어느 감시에서 왔든 미국 상무부 관보 제목 꼴이면 미국 무역구제 문서로 본다
+        m = r.mem("scoop-screen", "clue:0bd47926f6e04a3b", ["포스코", "현대제철"],
+                  "Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results and Rescission, in Part, of Countervailing Duty "
+                  "Administrative Review; 2024 (포스코·현대제철)", "2026-12-14T00:00:00+09:00", "https://www.federalregister.gov/d/2026-25000")
+        self.assertEqual(r.trade_item_countries(m), {"미국"})
+        v = lambda title, when: r.match({"title": title, "companies": ["포스코", "현대제철"], "published": when}, [m])[0]  # noqa: E731
+        self.assertEqual(v("[단독] 철강 가격약속 수락 전례 없는 日…13社 전원 퇴짜, 韓 열연·냉...", "2026-12-17T10:04:00+09:00"), "같은 회사 항목만")
+        self.assertEqual(v("[단독] 美, 포스코·현대제철 열연 상계관세 예비판정…", "2026-12-15T10:04:00+09:00"), "먼저 잡은 후보")
+        # 상무부 관보 꼴이 아닌 글('from Korea …:')은 무역구제 문서로 보지 않는다
+        self.assertFalse(r.US_NOTICE.search("POSCO from Korea announced: new plant"))
+        self.assertFalse(r.US_NOTICE.search("imposing a definitive anti-dumping duty on imports originating in the Republic of Korea"))
+
     def test_us_patent_publication_counts_for_the_patent_exclusive_12_18(self):
         # 12-15 뉴스저널리즘 [단독] 「한화솔루션, 차세대 태양전지 효율 높일 신소재 美 특허 2건 공개」 — 레이더가 그 전에 미국 공개를 새로 봤다면 먼저 잡은 후보
         trace = {"generatedAt": "2026-12-16T07:20:00+09:00", "items": [

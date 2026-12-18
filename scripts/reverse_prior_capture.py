@@ -273,11 +273,19 @@ def trade_countries(title):
     return {n for n, t, _ in TRADE_COUNTRIES if t.search(title)}
 
 
+# 12-18: 미국 상무부 관보 제목 꼴('… From the Republic of Korea: Final Results …') — 어느 감시에서 왔든(단독 후보 심사·공개 원자료 단서)
+# 미국 무역구제 문서다. 「[단독] 철강 가격약속 수락 전례 없는 日…」이 단독 후보 심사 줄의 미국 열연 상계관세 예비 판정 제목과
+# '관세·무역구제·열연'으로 '먼저 잡은 후보'가 됐다(나라 거르기가 무역구제 감시·미국 관보 단서에만 걸려 있었다). EU 관보는 'originating in' 꼴
+US_NOTICE = re.compile(r"\bFrom (?:the Republic of |South )?Korea\b[^:\n]{0,80}:\s*(?:Final|Preliminary|Initiation|Amended|Notice|Continuation|"
+                       r"Rescission|Antidumping|Countervailing|Affirmative|Negative|Postponement|Extension|Correction|Partial|Termination|Revocation)")
+
+
 def trade_item_countries(m):
     # 12-07: 무역구제 감시(trade-remedy) 묶음엔 미국 관보 말고도 영국 TRA 공개기록·대만·인도 목록·무역협회 DB 이벤트가 든다 — 원천 기본값
     # '미국'을 다 붙이면 영국 TRA 열연 후판 문서가 「美 열연강판 덤핑마진율」 기사와 '먼저 잡은 후보'가 됐다. 이벤트 나라(own)가 있으면 그것을 쓴다
     own = m["own"] if "own" in m else TRADE_SOURCE_COUNTRY.get(m["source"])
-    return ({own} if own else set()) | {n for n, _, i in TRADE_COUNTRIES if i.search(m["text"])}
+    return (({own} if own else set()) | {n for n, _, i in TRADE_COUNTRIES if i.search(m["text"])}
+            | ({"미국"} if US_NOTICE.search(m["text"]) else set()))
 
 
 US_COURT_ITEM = re.compile(r"v\.\s*United States|United States v\.|Court of International Trade|국제무역법원|연방(?:순회)?항소법원|Federal Circuit", re.I)
@@ -770,7 +778,8 @@ def match(article, items):
             continue   # 해외 공장·법인 기사 ↔ 국내 장소 항목(11-21 ①) — 같은 회사 항목으로만 센다
         if m["source"] in AWARD_SOURCES and (not ABROAD.search(title) or DOMESTIC_BUYER.search(title)):
             continue   # 국내 발주 기사 ↔ 해외 발주처 낙찰 항목 — 같은 회사 항목으로만 센다
-        trade_item = m["source"] in TRADE_SOURCE_COUNTRY or bool(m.get("own"))   # 무역구제 감시 항목 + 미국 관보 단서(12-18)
+        # 무역구제 감시 항목 + 미국 관보 단서 + 어느 감시든 미국 상무부 관보 제목 꼴(12-18)
+        trade_item = m["source"] in TRADE_SOURCE_COUNTRY or bool(m.get("own")) or bool(US_NOTICE.search(m["text"]))
         if tcountries and trade_item and not (tcountries & trade_item_countries(m)):
             continue   # 다른 나라 무역구제 항목(12-06) — 같은 회사 항목으로만 센다
         if tproducts and trade_item:
