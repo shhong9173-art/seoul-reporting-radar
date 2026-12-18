@@ -244,7 +244,8 @@ const ALT = {
   노동쟁의: ['쟁의', '파업', '조정 신청', '조정신청', '조정 중지', '조정중지', '노동위', '중노위', '지노위'],
   // 조정 회의 다음 날 결과 확인(11-04): 회의일 이후 기사만 센다(check.after) — 중지·성립·연장·파업권 낱말
   // 임원 명단 변화(kr-exec): 사람 이름과 함께 인사 낱말 — 기사엔 그 사람 이름이 있어야 같은 건(must)
-  인사: ['인사', '영입', '선임', '승진', '퇴임', '사임', '물러', '교체', '발탁', '내정', '임원', '이사회'],
+  // 12-18: 외신 인사(사람 이름이 필수어)는 기사 제목이 '○○ 총괄 맡아'·'북미 CEO에 ○○'처럼 쓴다 — 임명·총괄·수장·직함도
+  인사: ['인사', '영입', '선임', '승진', '퇴임', '사임', '물러', '교체', '발탁', '내정', '임원', '이사회', '임명', '총괄', '수장', 'CEO', '법인장', '본부장', '부문장'],
   사외이사: ['사외이사', '독립이사', '겸직', '결격', '임기', '연임'], 논란: ['논란', '의혹', '사퇴', '책임', '수사', '기소', '고발', '징계', '해킹', '유출', '횡령', '배임'],
   '조정 결과': ['조정 중지', '조정중지', '조정 성립', '조정안', '조정 연장', '조정 결렬', '쟁의권', '파업권', '쟁의행위', '파업 찬반', '파업', '타결', '잠정합의', '잠정 합의'],
   // 12-06 운영: 중노위 SK이노베이션 등 7개사 2차 조정(12-03) 다음 날 머니투데이 「[단독] SK이노, 연말 격려금 200% 쏜다…정유사 중 첫 임금교섭 타결」이
@@ -390,9 +391,31 @@ export const gbKoModels = (koTitle) => GB_KO_MODELS.filter((m) => String(koTitle
 // 12-01 운영: InsideEVs 「현대차, 배터리 교체형 전기차 공개했지만 국내 출시 계획 없어」(현대 머큐리 콘셉트)가 "현대차 배터리"로 대조돼
 // 「삼성·현대차, 배터리 협력에 이어…」·「현대차 배터리부터 AI까지 현지화」로 '관련 보도 있음' — 업종 낱말(배터리·철강·타이어·태양광)은
 // 그 업종 회사 이름과 함께면 거의 모든 기사에 걸린다
-const GB_BROAD = new Set(['투자', '관세', '배터리', '철강', '타이어', '태양광']);
+// 12-18: '인사'도 — 「현대차, 글로벌 판매 부문장에 ○○ 승진 임명」을 '현대차 인사'로만 찾으면 12월 정기 인사 기사가 다 걸린다. 사람 이름(gbPeople)이 있을 때만 대조
+const GB_BROAD = new Set(['투자', '관세', '배터리', '철강', '타이어', '태양광', '인사']);
+// 외신 인사 제목의 사람 이름: 직함 뒤 '에·으로·로' 다음 낱말, 또는 승진·임명·선임·발탁·내정·영입 바로 앞 낱말(1~3개). 직함·동사 낱말은 뺀다.
+// 기사가 성만 쓸 수 있어 여러 낱말 이름은 뒤 낱말도 넣는다(필수어는 하나만 있으면 된다)
+const GB_ROLE = 'CEO|COO|CFO|CTO|사장|부사장|대표|회장|부회장|의장|법인장|본부장|부문장|총괄|수장|책임자|이사|전무|상무';
+const GB_ROLE_IN = new RegExp(GB_ROLE);
+const GB_PERSON_STOP = new Set(['승진', '임명', '선임', '발탁', '내정', '영입', '신임', '겸', '체제', '사임', '퇴임', '교체', '출신', '전격', '새']);
+export function gbPeople(koTitle) {
+  const t = String(koTitle ?? '');
+  const out = [];
+  const take = (s) => {
+    // 직함·조사로 끝나는 낱말(부문장에·사장으로) 뒤의 낱말만 — 「판매 부문장에 홍길동」의 '판매'는 이름이 아니다
+    const all = String(s ?? '').trim().split(/\s+/);
+    const cut = all.reduce((at, w, i) => (GB_ROLE_IN.test(w) || /(?:에|으로|로|은|는|의|을|를|와|과)$/.test(w) && w.length > 2 ? i : at), -1);
+    const words = all.slice(cut + 1).filter((w) => /^[가-힣]{2,6}$/.test(w) && !GB_PERSON_STOP.has(w));
+    if (!words.length || words.length > 3) return;
+    out.push(words.join(' '));
+    if (words.length > 1) out.push(words[words.length - 1]);
+  };
+  for (const m of t.matchAll(new RegExp(`(?:${GB_ROLE})(?:에|으로|로)\\s+((?:[가-힣]{2,6}\\s?){1,3})`, 'g'))) take(m[1]);
+  for (const m of t.matchAll(/((?:[가-힣]{2,6}\s){0,2}[가-힣]{2,6})\s+(?:승진|임명|선임|발탁|내정|영입)/g)) take(m[1]);
+  return [...new Set(out)].slice(0, 4);
+}
 export const gbHint = (who, terms, country, published, koTitle = '') => {
-  const names = country ? [] : [...gbNames(koTitle), ...gbKoModels(koTitle)];
+  const names = country ? [] : [...gbNames(koTitle), ...gbKoModels(koTitle), ...(terms.includes('인사') ? gbPeople(koTitle) : [])];
   if (!country && !names.length && terms.every((t) => GB_BROAD.has(t))) return undefined;
   const h = country ? hint(who, [terms[0], country, ...terms.slice(1)], [country], [country])
     : names.length ? hint(who, terms, [], names) : hint(who, terms);

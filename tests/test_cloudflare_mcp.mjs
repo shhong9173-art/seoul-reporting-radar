@@ -3440,6 +3440,28 @@ test('관보 입법예고(12-18): 같은 부처·같은 날 같은 법의 시행
   assert.match(b, /가상 폐기물관리법 시행령/);
 });
 
+test('출입처 외신 인사(12-18): 사람 이름이 있으면 이름을 필수어로 대조, 이름 없는 인사 제목은 B지만 자동 대조 안 함', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date('2026-12-18T01:00:00Z');
+  const at = '2026-12-17T15:13:00.000Z';
+  const it = (id, koTitle, extra = {}) => ({ id, url: `https://example.com/${id}`, title: `Hyundai executive news ${id}`, koTitle, source: 'Example Auto News',
+    published: at, firstSeen: at, beatCompanies: ['현대차'], titleCompanies: ['현대차'], checkTerms: ['인사'], ...extra });
+  const doc = { schema: 'global_beat/v1', generatedAt: at, checks: [{ source: '외신 수집', status: 'ok' }], items: [
+    it('gl:p1', '현대차, 글로벌 판매 부문장에 홍길동 승진 임명…북미 CEO에 김철수'),
+    it('gl:p2', '현대차, 북미 CEO 교체')] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/global-beat', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now })).json();
+  const p1 = radar.items.find((x) => x.id === 'gl:p1');
+  assert.deepEqual([p1?.tier, p1?.check?.who, p1?.check?.terms, p1?.check?.must], ['B', '현대차', ['인사'], ['홍길동', '김철수']]);
+  assert.ok(p1.check.alts.인사.includes('임명') && p1.check.alts.인사.includes('CEO'));
+  assert.equal(radar.items.find((x) => x.id === 'gl:p2'), undefined);                     // 이름 없는 인사 제목은 자동 대조 대상 아님
+  const r = (await call('radar_today', { hours: 24 }, { ...opts, now })).text;
+  const b = r.split('[B · ')[1].split('[C · ')[0] ?? '';
+  assert.match(b, /현대차, 북미 CEO 교체/);                                                  // 그래도 B(사람이 보게)
+  assert.match(b, /현대차, 글로벌 판매 부문장에 홍길동 승진 임명/);
+});
+
 test('radar_today 글자 예산: 넘치는 항목은 한 줄로 줄여 끝까지 보인다(11-23 월요일 72시간 화면이 B 중간에서 잘림)', async () => {
   const opts = PRIVATE();
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
