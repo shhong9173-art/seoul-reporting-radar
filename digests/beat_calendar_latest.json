@@ -1,15 +1,15 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-18T07:25:14+09:00",
+ "generatedAt": "2026-12-18T16:54:53+09:00",
  "status": "complete",
  "window": {
   "from": "2026-12-16",
   "to": "2028-01-22"
  },
  "counts": {
-  "events": 37,
+  "events": 38,
   "fixed": 34,
-  "filings": 5,
+  "filings": 6,
   "past": 26,
   "undated": 0,
   "pending": 0
@@ -20,12 +20,12 @@
    "status": "ok",
    "companies": 35,
    "failed": [],
-   "matched": 31
+   "matched": 32
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
-   "read": 0,
+   "read": 1,
    "cached": 31,
    "unparsed": 0,
    "failed": 0,
@@ -63,6 +63,21 @@
   }
  ],
  "events": [
+  {
+   "id": "dart:20261218800355",
+   "date": "2026-12-18",
+   "time": "",
+   "kind": "주총",
+   "company": "현대모비스",
+   "title": "주주총회",
+   "n": null,
+   "nLabel": "",
+   "round": false,
+   "detail": "",
+   "quote": "일자 2026-12-18 1. 정정관련 공시서류 주주총회소집결",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218800355",
+   "source": "DART 공시 2026-12-18 접수 「[기재정정]주주총회소집결의」"
+  },
   {
    "id": "dart:20261214801055",
    "date": "2026-12-29",
@@ -592,6 +607,19 @@
   }
  ],
  "filingEvents": [
+  {
+   "rcept": "20261218800355",
+   "company": "현대모비스",
+   "kind": "주총",
+   "report": "[기재정정]주주총회소집결의",
+   "filed": "2026-12-18",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218800355",
+   "date": "2026-12-18",
+   "time": "",
+   "quote": "일자 2026-12-18 1. 정정관련 공시서류 주주총회소집결",
+   "purpose": "",
+   "parser": 2
+  },
   {
    "rcept": "20261214801055",
    "company": "동국제강",
