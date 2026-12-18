@@ -1,0 +1,32 @@
+name: Court Case Tracking Probe
+# 주요 소송 사건 추적 탐침(12-18): 미국 대법원 사건 기록 JSON(26-661)과 CourtListener 사건 기록(API·RSS)이 GitHub 실행에서 닿는지·꼴.
+# 현대차·기아 차량 도난 소송(MDL 3052)·대법원 상고가 12-02·12-17 경쟁지 단독으로 이어졌다. robots.txt·요청 간격을 먼저 보고(5초 넘으면 멈춤)
+# 요청은 모두 합쳐 7번 안팎. 로그는 상태·건수·날짜·id만(당사자 이름·기록 글 없음), 저장 안 함. 머지 때 한 번 돌고 그 뒤는 수동 실행만.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/case_track_probe.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: case-track-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test probe
+        run: |
+          pip install -q requests
+          python -m unittest discover -s tests -p 'test_case_track_probe.py' -v
+      - name: Probe Supreme Court docket JSON and CourtListener docket access (status, counts, dates only)
+        env:
+          COURTLISTENER_TOKEN: ${{ secrets.COURTLISTENER_TOKEN }}
+        run: python scripts/case_track_probe.py
