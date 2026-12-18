@@ -5956,8 +5956,14 @@ test('미국 상계관세 고시(12-12): 보도 대조는 제목에 덤핑만 �
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-12-12T03:00:00Z') })).json();
   const cvd = items.items.find((x) => x.id === 'fr:cvd')?.check;
   assert.equal(cvd?.who, '포스코');
-  assert.deepEqual(cvd?.unlike, { 덤핑: ['美', '미국', '상무부', '상계', '보조금'] });
-  assert.equal(items.items.find((x) => x.id === 'fr:ad')?.check?.unlike, undefined);   // 반덤핑 고시는 그대로
+  assert.deepEqual(cvd?.unlike?.덤핑, ['美', '미국', '상무부', '상계', '보조금']);
+  assert.equal(items.items.find((x) => x.id === 'fr:ad')?.check?.unlike?.덤핑, undefined);   // 반덤핑 고시는 '덤핑' 규칙 없음
+  // 12-19: 미국 관보 판정은 다른 나라 이름만 있는 기사(「캐나다, 휴스틸·현대스틸파이프 '반덤핑 칼날'…」)를 다른 건으로 — 반덤핑 고시도
+  for (const id of ['fr:cvd', 'fr:ad']) {
+    const u = items.items.find((x) => x.id === id)?.check?.unlike;
+    assert.deepEqual(u?.캐나다, ['美', '미국', '상무부', 'ITC', '국제무역위']);
+    assert.deepEqual(u?.加, ['美', '미국', '상무부', 'ITC', '국제무역위']);
+  }
 });
 
 test('무역구제 기사 포인트(11-08): 결정문 쟁점 한국어 풀이·품목 이름·세율 비교, 보도 대조는 품목 낱말까지', () => {

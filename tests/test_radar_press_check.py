@@ -584,6 +584,21 @@ class HeadlineRule(unittest.TestCase):
         old = dict(item, check={k: v for k, v in item["check"].items() if k != "unlike"})   # 예전 힌트(낱말 없음)는 같은 기사로 '관련 보도 있음'
         self.assertEqual(self.one(old, [art("파는 포스코 사는 동국씨엠....열연강판 반덤핑 셈법 갈렸다", "2026-10-28")])["verdict"], "관련 보도 있음")
 
+    def test_us_notice_is_not_covered_by_another_countrys_case_12_19(self):
+        # 12-16 운영: 미국 송유관 반덤핑 연례재심 최종(23:00 수집)이 「캐나다, 휴스틸·현대스틸파이프 '반덤핑 칼날'…」로 '관련 보도 있음'이 돼
+        # 23:43 즉시 알림에서 빠졌고, 경쟁지가 23:34 [단독]을 냈다 — 다른 나라 이름만 있는 제목은 약한 근거로 둔다(미국 표시가 같이 있으면 그대로)
+        us = ["美", "미국", "상무부", "ITC", "국제무역위"]
+        item = {"tier": "A", "watch": "무역구제", "id": "fr:2026-25716", "date": "2026-10-27", "company": "현대제철",
+                "check": {"who": "현대제철", "terms": ["관세", "보조금"], "alts": {"관세": ["관세", "반덤핑", "상계관세"]},
+                          "aka": ["현대스틸파이프"], "unlike": {"캐나다": us, "加": us, "중국": us}}}
+        r = self.one(item, [art("캐나다, 휴스틸·현대스틸파이프 '반덤핑 칼날'…14일 새 지표 적용", "2026-10-27")])
+        self.assertEqual(r["verdict"], "미보도 후보")
+        self.assertIn("'캐나다' — 같은 품목의 다른 단계", r["evidence"][0]["why"])
+        r = self.one(item, [art("[단독] 美, 한국산 송유관 반덤핑 관세 0%→2.35%…현대스틸파이프·휴스틸", "2026-10-27")])
+        self.assertEqual(r["verdict"], "관련 보도 있음")
+        r = self.one(item, [art("美 상무부, 中·韓 송유관 반덤핑 관세…현대스틸파이프 2.35%", "2026-10-28")])
+        self.assertEqual(r["verdict"], "관련 보도 있음")   # 중국이 같이 나와도 미국 표시가 있으면 같은 건일 수 있다
+
     def test_partner_filing_story_must_name_the_partner(self):
         # 10-31 운영: '한화솔루션 퍼스트솔라 특허'가 「한화솔루션, ESS·태양전지 특허 폭증」으로 '관련 보도 있음'
         item = {"tier": "B", "watch": "해외 파트너 공시", "id": "edgar:fslr", "date": "2026-10-27", "company": "한화솔루션",
