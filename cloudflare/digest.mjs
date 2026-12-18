@@ -2949,14 +2949,22 @@ export async function radarItems(request, env, deps = {}) {
 const PRESS_RANK = { '미보도 후보': 0, 미확인: 1, '관련 보도 있음': 2, '같은 수치 선행': 2 };
 // 항목마다 자기 대조 시각을 쓴다(11-09: 11-05 강관·후판 관보 항목은 72시간 대조 범위를 벗어나 08:50에 다시 대조되지 않았는데,
 // 이전 결과(바뀌기 전 낱말 '현대제철 관세 보조금')가 '자동 11-09 08:50'으로 보였다).
-export function pressLines(r, stamp, docAt, fact = '') {
+export function pressLines(r, stamp, docAt, fact = '', itemDate = '') {
   if (!r) return [];
   const at = Date.parse(r.checkedAt ?? '');
   const own = Number.isFinite(at) ? kstStamp(r.checkedAt) : stamp;
   const old = Number.isFinite(at) && at < Date.parse(docAt ?? '') - 60000;
+  // 12-19: 항목 날짜가 마지막 대조 실행 기준 72시간 안이면 범위를 지난 게 아니다 — 까닭은 상한뿐(OCI 군산 굴뚝 12-19 00:21 항목이
+  // 02:59 대조에서 빠졌는데 '72시간 대조 범위를 지났거나'로 적혔다). 날짜만 있는 항목은 그날 00시로 보아 범위 안일 때만 줄인다.
+  const d = String(itemDate ?? '');
+  const iT = /^\d{4}-\d{2}-\d{2}$/.test(d) ? Date.parse(`${d}T00:00:00+09:00`)
+    : /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$/.test(d) ? Date.parse(`${d.replace(' ', 'T')}:00+09:00`) : Date.parse(d);
+  const inWindow = Number.isFinite(iT) && Number.isFinite(Date.parse(docAt ?? '')) && iT >= Date.parse(docAt) - 72 * 3600000;
   // 11-22: 늦게 잡힌 옛 날짜 항목(허가 40일 뒤 자료에 올라온 건축허가)은 72시간 안에 있어도 한 번 대조한 뒤엔 실행 상한(40건)에서 뒤로 밀린다 —
   // '최근 72시간 범위 밖'만 적으면 오늘 처음 본 항목에 맞지 않았다(LG화학 익산 11-22 09:55 대조 뒤 15:33 안 봄). 두 까닭을 함께 적는다.
-  const stale = old && !r.recheck && !r.late ? ` · 그 뒤 대조에서는 다시 안 봄(72시간 대조 범위를 지났거나, 대조 규칙이 그대로라 실행 상한 40건에서 처음 보는 항목에 밀림) — 질의·판정은 ${own} 것` : '';
+  const staleWhy = inWindow ? '대조 규칙이 그대로라 실행 상한 40건에서 처음 보는 항목·더 오래전에 대조한 항목에 밀림'
+    : '72시간 대조 범위를 지났거나, 대조 규칙이 그대로라 실행 상한 40건에서 처음 보는 항목에 밀림';
+  const stale = old && !r.recheck && !r.late ? ` · 그 뒤 대조에서는 다시 안 봄(${staleWhy}) — 질의·판정은 ${own} 것` : '';
   const failed = Object.entries(r.channels ?? {}).filter(([, v]) => v.status !== 'ok' && v.status !== 'off').map(([k, v]) => `${k} ${v.status}${v.error ? `(${v.error})` : ''}`);
   const qs = (r.queries ?? []).map((q) => `"${q}"`).join(', ');
   const tail = r.verdict === '미보도 후보' ? ` — ${qs}로 ${r.since} 이후 관련 기사 못 찾음(검색 범위 결과, 단독 판정 아님)`
@@ -3847,7 +3855,7 @@ export async function radarTodayText(ctx, args) {
       if (isPatentItem(x) && (x.tier === 'A' || x.tier === 'B') && patentPace) block.push(`   ${patentPaceShown ? '〔경쟁 속도〕 위 특허 항목과 같음' : patentPace}`);
       if (x.next) block.push(`   〔기사 준비〕 다음 절차: ${x.next}`);
       if (x.ask) block.push(`   물을 것: ${x.ask}`);
-      block.push(...pressLines(checked.get(String(x.id)), kstStamp(press?.generatedAt), press?.generatedAt, x.fact));
+      block.push(...pressLines(checked.get(String(x.id)), kstStamp(press?.generatedAt), press?.generatedAt, x.fact, x.date));
       const w = d.wrote?.get(String(x.id));
       block.push(`   ${x.url ? `원문: ${x.url} · ` : ''}자세히: ${x.tool} · id ${x.id}${viaAka(judged, x.id, x.aka) ? ` 〔판정: ${viaAka(judged, x.id, x.aka)}〕` : ''}${ledgerMark(x)}${w ? ` 〔기자 기사(자동 대조) ${String(w.published).slice(5, 10)} 「${String(w.title).slice(0, 40)}」〕` : ''}${x.alert ? ` 〔즉시 알림 대상: ${x.alert}〕` : ''}${x.leadFrom ? ' 〔취재 단서 — 감시 등급 A였지만 단독 후보에서 내림(11-18)〕' : ''}`);
       const size = block.reduce((a, l) => a + l.length + 1, 0);

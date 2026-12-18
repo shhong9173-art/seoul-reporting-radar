@@ -5777,6 +5777,20 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
     const off = pressLines({ verdict: '미확인', queries: ['x'], evidence: [], checkedAt: '2026-12-18T12:50:00+09:00',
       channels: { naver: { status: 'ok' }, bing: { status: 'failed', error: 'HTTP 503' }, google: { status: 'off' } } }, '12-18 12:50', '2026-12-18T12:50:00+09:00')[0];
     assert.match(off, /미확인 — 채널 bing failed\(HTTP 503\)\(0건 아님\)/);
+    // 12-19: 항목 날짜가 마지막 대조 실행 기준 72시간 안이면 '범위를 지났거나'를 적지 않는다(OCI 군산 굴뚝 12-19 00:21 → 02:59 대조에서 빠짐)
+    const capped = pressLines({ verdict: '미보도 후보', since: '2026-12-16', queries: ['OCI 군산'], evidence: [], checkedAt: '2026-12-19T00:31:00+09:00' },
+      '12-19 02:59', '2026-12-19T02:59:00+09:00', '', '2026-12-19 00:21')[0];
+    assert.match(capped, / · 그 뒤 대조에서는 다시 안 봄\(대조 규칙이 그대로라 실행 상한 40건에서 처음 보는 항목·더 오래전에 대조한 항목에 밀림\) — 질의·판정은 12-19 00:31 것$/);
+    assert.doesNotMatch(capped, /72시간 대조 범위를 지났거나/);
+    // 날짜가 72시간 밖이거나 읽을 수 없으면 두 까닭을 그대로 적는다
+    for (const d of ['2026-12-15', '2026-12-15 09:00', '', '날짜 없음']) {
+      const two = pressLines({ verdict: '미보도 후보', since: '2026-12-12', queries: ['x'], evidence: [], checkedAt: '2026-12-18T08:50:00+09:00' },
+        '12-19 02:59', '2026-12-19T02:59:00+09:00', '', d)[0];
+      assert.match(two, /다시 안 봄\(72시간 대조 범위를 지났거나, 대조 규칙이 그대로라 실행 상한 40건에서 처음 보는 항목에 밀림\)/, d);
+    }
+    // 날짜만 있는 항목은 그날 00시(KST) 기준 — 72시간 안이면 상한만
+    assert.match(pressLines({ verdict: '미보도 후보', since: '2026-12-15', queries: ['x'], evidence: [], checkedAt: '2026-12-18T08:50:00+09:00' },
+      '12-19 02:59', '2026-12-19T02:59:00+09:00', '', '2026-12-18')[0], /다시 안 봄\(대조 규칙이 그대로라 실행 상한 40건/);
     // 11-22: 처음 '관련 보도 있음'이 지금 '미보도 후보'로 바뀌었고 근거 기사가 필수 낱말 없는 약한 근거면 그렇다고 적는다(기사가 사라진 게 아니다)
     const flip = pressLines({ verdict: '미보도 후보', since: '2026-10-19', queries: ['LS일렉트릭 청주', 'LS일렉트릭 청주 공장'], checkedAt: '2026-11-22T16:29:00+09:00',
       firstVerdict: '관련 보도 있음', firstCheckedAt: '2026-11-22T08:45:00+09:00', evidence: [
@@ -5826,7 +5840,8 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
     assert.match(dup[2], /\[bing·naver\] 일본, 한국산 비스페놀A에 7% 반덤핑 관세 http:\/\/kpinews\.kr\/newsView\/2\//);
   }
   // 이번 실행에서 다시 대조하지 않은 항목(11-09 강관 관보): 자기 대조 시각과 '다시 안 봄'
-  assert.match(a, /보도 대조\(자동 10-23 12:50\): 미확인 — 채널 naver failed\(ConnectTimeout\)\(0건 아님\) · 그 뒤 대조에서는 다시 안 봄\(72시간 대조 범위를 지났거나, 대조 규칙이 그대로라 실행 상한 40건에서 처음 보는 항목에 밀림\) — 질의·판정은 10-23 12:50 것/);
+  // 12-19: 이 항목 날짜(10-25 11:09)는 마지막 대조(10-26 08:50) 기준 72시간 안 — 까닭은 상한뿐
+  assert.match(a, /보도 대조\(자동 10-23 12:50\): 미확인 — 채널 naver failed\(ConnectTimeout\)\(0건 아님\) · 그 뒤 대조에서는 다시 안 봄\(대조 규칙이 그대로라 실행 상한 40건에서 처음 보는 항목·더 오래전에 대조한 항목에 밀림\) — 질의·판정은 10-23 12:50 것/);
   assert.match(r.text, /보도 대조\(자동\)는 네이버 뉴스 API·빙에서\(구글 뉴스는 12-18부터 끔 — robots.txt\) 항목 날짜 3일 전부터 찾은 결과다/);
   assert.doesNotMatch(r.text, /보도 대조\(자동\): 결과 없음/);
   const none = await call('radar_today', {}, PRIVATE());
