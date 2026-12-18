@@ -1149,9 +1149,14 @@ class RunDoc(unittest.TestCase):
     def test_document_shape_and_unset_kepco_not_partial(self):
         routes = {**ftc_routes([KUMHO]), **komis_routes({"MNRL0023": komis_series("2026-01-01", "2026-10-26")}), **motir_routes(), **ftc_press_routes(), **briefing_routes(), **province_routes(),
                   **nps_routes({1: NpsVotes.PAGE1}), **agenda_routes(FtcAgenda.ROWS)}
-        doc = w.run(flat_cfg(), now=NOW, previous=None, http=http(routes), kepco_key="")
+        hp = http(routes)
+        prev = {"decisions": [{"id": "ftc:옛의결서", "title": "앞서 받은 의결서"}], "ftcSeen": ["ftc:옛의결서"]}
+        doc = w.run(flat_cfg(), now=NOW, previous=prev, http=hp, kepco_key="")
         self.assertEqual(doc["schema"], "kr_signals/v1")
-        self.assertEqual(doc["status"], "complete")
+        self.assertEqual(doc["status"], "complete")                          # 끈 원천('off')은 일부 실패가 아니다
+        # 12-18 기자 결정: 공정위 의결서(case.ftc.go.kr — robots.txt가 막음)는 부르지 않고, 받아 둔 목록은 그대로
+        self.assertFalse([c for c in hp.s.calls if "case.ftc.go.kr" in c[1]])
+        self.assertEqual((doc["checks"][0]["status"], doc["decisions"][0]["id"], doc["ftcSeen"]), ("off", "ftc:옛의결서", ["ftc:옛의결서"]))
         self.assertEqual([c["source"] for c in doc["checks"]], ["공정위 의결서", "한전 전자입찰", "산업통상부 보도자료", "공정위 보도자료", "정책브리핑 부처 보도자료", "시·도 보도자료", "나라장터 낙찰", "나라장터 계약", "국민연금 의결권 행사", "공정위 심의안건", "KOMIS 아연"])
         self.assertEqual(doc["confirmedScoops"], 0)
         self.assertTrue(isinstance(doc["prices"], list) and doc["prices"])

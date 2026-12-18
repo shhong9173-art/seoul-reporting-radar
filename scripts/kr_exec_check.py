@@ -397,7 +397,8 @@ def link_sanctions(people, state, *, web_get, budget, key=None, get=None, sleep=
                     ck = r["id"].rsplit(":", 1)[0]
                     fdet = fdetails.get(ck)
                     stale = bool(fdet and fdet.get("status") == "not_found" and str(fdet.get("at", "")) < str(recheck))
-                    if (fdet is None or fdet.get("v") != osn.FTC_DETAIL_VERSION or stale) and web_get is not None and fused[0] < FTC_DETAIL_BUDGET:
+                    if (fdet is None or fdet.get("v") != osn.FTC_DETAIL_VERSION or stale) and web_get is not None and fused[0] < FTC_DETAIL_BUDGET \
+                            and not osn.FTC_CASE_OFF:   # 12-18: 의결서 원문(case.ftc.go.kr)은 더 열지 않는다 — 앞서 읽어 둔 것만
                         fdet = osn.ftc_case_detail(r, get=web_get, now=now or dt.datetime.now(KST), pause=sleep)
                         fused[0] += 1
                         o_ = f"{fdet.get('status')}{':' + fdet['error'] if fdet.get('error') else ''}"
@@ -881,7 +882,11 @@ def run(key, *, now=None, previous=None, exec_doc=None, market_doc=None, get=Non
     if web_get is not None:
         sanctions["fss"], c1 = osn.refresh_fss(sanctions.get("fss"), get=web_get, now=now, pause=sleep)
         sanctions["pipc"], c2 = osn.refresh_pipc(sanctions.get("pipc"), get=web_get, now=now, pause=sleep)
-        sanctions["ftc"], c3 = osn.refresh_ftc(sanctions.get("ftc"), get=web_get, now=now, pause=sleep)
+        if osn.FTC_CASE_OFF:   # 12-18: case.ftc.go.kr 끔(robots.txt) — 받은 목록만 대조에 쓴다
+            c3 = {"source": "공정위 의결서 목록", "status": "off", "note": "끔(12-18 기자 결정 — robots.txt가 막는 원천, 이미 받은 목록만 대조)",
+                  "rows": len((sanctions.get("ftc") or {}).get("rows") or [])}
+        else:
+            sanctions["ftc"], c3 = osn.refresh_ftc(sanctions.get("ftc"), get=web_get, now=now, pause=sleep)
         sanctions["pipcd"], c4 = osn.refresh_pipc_decisions(sanctions.get("pipcd"), get=web_get, now=now, pause=sleep)
         checks += [c1, c2, c3, c4]
     checks.append(link_sanctions(people + cands, sanctions, web_get=web_get, budget=SANCTION_DETAIL_BUDGET, key=key, get=get, sleep=sleep,

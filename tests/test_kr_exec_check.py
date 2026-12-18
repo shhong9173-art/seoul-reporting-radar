@@ -335,7 +335,18 @@ class Runs(unittest.TestCase):
         detail = {"status": "ok", "v": osn.FTC_DETAIL_VERSION, "title": "(주) 한빛카드의 부당한 고객유인행위에 대한 건", "amount": "15억8200만원",
                   "order": "1. 피심인은 …", "ceos": ["김○○", "이○○"]}
         calls = []
+        # 12-18: case.ftc.go.kr는 기본으로 끔 — 끈 동안은 원문을 열지 않고(부르는 0번) 목록 기록만으로 표시
         with patch.object(osn, "ftc_case_detail", lambda r, **kw: calls.append(r["id"]) or detail):
+            off = self.go(previous=prev, web_get=lambda *a, **k: None)
+        self.assertEqual(calls, [])
+        ck_off = next(c for c in off["checks"] if c["source"] == "공정위 의결서 목록")
+        self.assertEqual(ck_off["status"], "off")
+        # 아래는 원문 요약 길(앞서 읽어 둔 원문을 붙이는 규칙)을 켜고 본다
+        patcher = patch.object(osn, "FTC_CASE_OFF", False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        with patch.object(osn, "ftc_case_detail", lambda r, **kw: calls.append(r["id"]) or detail), \
+                patch.object(osn, "refresh_ftc", lambda st, **kw: (__import__("copy").deepcopy(st), {"source": "공정위 의결서 목록", "status": "ok"})):
             doc = self.go(previous=prev, web_get=lambda *a, **k: None)
             again = self.go(previous=doc, web_get=lambda *a, **k: None)
         p = next(x for x in doc["people"] if x["name"] == "김오래")
@@ -347,7 +358,8 @@ class Runs(unittest.TestCase):
         # 못 찾은 의결서는 14일 뒤 다시 찾는다
         nf = {"status": "not_found", "v": osn.FTC_DETAIL_VERSION}
         calls.clear()
-        with patch.object(osn, "ftc_case_detail", lambda r, **kw: calls.append(r["id"]) or nf):
+        with patch.object(osn, "ftc_case_detail", lambda r, **kw: calls.append(r["id"]) or nf), \
+                patch.object(osn, "refresh_ftc", lambda st, **kw: (__import__("copy").deepcopy(st), {"source": "공정위 의결서 목록", "status": "ok"})):
             miss = self.go(previous=prev, web_get=lambda *a, **k: None)
             soon = self.go(previous=miss, web_get=lambda *a, **k: None)
             late = kc.run("k", now=NOW + kc.dt.timedelta(days=15), previous=miss, exec_doc={"rosters": {}}, get=self.get, news=self.news,

@@ -13128,3 +13128,15 @@ test('radar_big_picture(기자 전용): 문제 원천에 감시 수집 실패도
   assert.doesNotMatch(part, /\n- 없음\n/);
   assert.doesNotMatch((await call('radar_big_picture', {}, { fetch, now })).text, /\[기자 전용\]/);   // 공개 연결에는 없음
 });
+
+test('끈 원천(12-18, status off)은 실패가 아니다 — 수집 상태·연속 실패에 안 센다', async () => {
+  assert.equal(failedCheck({ source: '공정위 의결서', status: 'off', note: '끔' }), false);
+  const opts = PRIVATE();
+  const doc = { schema: 'kr_signals/v1', generatedAt: new Date(NOW.getTime() - 3600000).toISOString(), status: 'complete',
+    checks: [{ source: '공정위 의결서', status: 'off', note: '끔(12-18 기자 결정 — robots.txt가 막는 원천, 공정위 보도자료·심의안건으로 대신)' },
+      { source: '공정위 보도자료', status: 'ok', listed: 3 }], decisions: [], ftcPress: [], prices: [], events: [], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const h = (await call('radar_health', {}, opts)).text;
+  assert.doesNotMatch(h, /공정위·한전·원자재: 일부 실패/);
+  assert.doesNotMatch(h, /공정위 의결서/);
+});
