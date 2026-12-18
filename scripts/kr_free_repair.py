@@ -80,9 +80,12 @@ def brand_of(title, maker=""):
     text = f"{head} {maker}".strip()
     if not text or NOT_BEAT.search(text):
         return None
-    for name, rx in BRANDS:
-        if rx.search(text):
-            return name
+    # 12-19: 머리말을 먼저 본다 — 4917 '[아우디] A7 …'의 제작사 칸은 수입사 '폭스바겐그룹코리아 주식회사'(아우디·폭스바겐을 함께 들여온다)라
+    # 둘을 이어 읽으면 BRANDS 순서상 폭스바겐이 먼저 걸려, 첨부 '아우디_…'와 어긋난다는 헛 ⚠가 붙었다. 머리말로 못 가를 때만 제작사 칸을 본다
+    for part in (head, text):
+        for name, rx in BRANDS:
+            if part and rx.search(part):
+                return name
     return None
 
 
@@ -123,7 +126,9 @@ def parse_detail(page):
 
 def fix_brand(item):
     """첨부 파일 이름·차명이 가리키는 출입처 브랜드가 머리말·제작사 칸과 다르면 그쪽으로 고치고 brandConflict를 남긴다(실행마다 다시 본다)."""
-    board = item.get("brandConflict", {}).get("board") or item.get("company")
+    # 머리말·제작사 칸으로 다시 가른다 — 저장된 어긋남(board)이 예전 규칙으로 갈린 것이면 이번 규칙으로 바로잡힌다
+    board = (brand_of(item["title"], item.get("maker", "")) if item.get("title") else None) \
+        or item.get("brandConflict", {}).get("board") or item.get("company")
     if not board:
         return item
     seen = []

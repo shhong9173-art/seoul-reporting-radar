@@ -154,6 +154,22 @@ class Collect(unittest.TestCase):
         self.assertNotIn("brandConflict", ok)
         self.assertEqual(f.classify(ok)[0], "A")                     # 제동 결함 낱말은 그대로
 
+    def test_audi_notice_with_group_importer_maker_is_audi_12_19(self):
+        # 12-19 운영 4917: 머리말 '[아우디]', 제작사 칸 '폭스바겐그룹코리아 주식회사'(아우디 수입사), 첨부 '아우디_…' — 폭스바겐으로 갈려
+        # 헛 ⚠(첨부와 어긋남)가 붙었다. 머리말이 먼저다
+        self.assertEqual(f.brand_of("[아우디] A7 55 TFSI e qu. Premium - 고전압배터리 컨트롤유닛 소프트웨어 관련 무상수리", "폭스바겐그룹코리아 주식회사"), "아우디코리아")
+        self.assertEqual(f.brand_of("[폭스바겐] ID.4 - 무상수리", "폭스바겐그룹코리아 주식회사"), "폭스바겐코리아")
+        self.assertEqual(f.brand_of("[무상수리] 안내", "폭스바겐그룹코리아 주식회사"), "폭스바겐코리아")   # 머리말로 못 가르면 제작사 칸
+        self.assertIsNone(f.brand_of("[포르쉐] 타이칸 - 무상수리", "포르쉐코리아"))
+        # 예전 규칙으로 저장된 글(company 아우디코리아, brandConflict board 폭스바겐코리아)도 다음 실행에 어긋남 표시가 빠진다
+        x = {"company": "아우디코리아", "detail": "ok", "title": "[아우디] A7 55 TFSI e qu. Premium - 고전압배터리 컨트롤유닛 소프트웨어 관련 무상수리",
+             "maker": "폭스바겐그룹코리아 주식회사", "model": "A7 55 TFSI e qu. Premium", "units": 14,
+             "attach": ["아우디_고전압배터리 컨트롤유닛 소프트웨어 무상수리 고객통지문.pdf"],
+             "brandConflict": {"board": "폭스바겐코리아", "found": "아우디코리아", "by": "첨부"}}
+        f.fix_brand(x)
+        self.assertNotIn("brandConflict", x)
+        self.assertEqual(x["company"], "아우디코리아")
+
     def test_first_run_is_baseline_except_last_two_days(self):
         site = Site([K8, TASMAN, OLD_HYUNDAI] + OLD, DETAILS)
         sec, check = f.collect(None, NOW, site, sleep=nosleep)
