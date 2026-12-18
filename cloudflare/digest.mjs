@@ -38,7 +38,7 @@ const KTC_KIND = { case: '무역위 새 조사', step: '무역위 진행일정',
   news: '무역위 보도자료' };
 
 export const WATCHES = [
-  { feed: 'scoop-screen', label: '단독 후보 심사', tool: 'scoop_screen', schedule: '평일 07:10·15:10' },
+  { feed: 'scoop-screen', label: '단독 후보 심사', tool: 'scoop_screen', schedule: '평일 07:10·09:40·15:10' },
   // 12-01: 아침 공장등록 0/53(팩토리온 응답 없음 06:30~08:30)이 13:10 재시도 칸으로 저절로 메워진다는 걸 수집 상태에 적는다
   { feed: 'kr-official', label: '공장등록·관보', tool: 'kr_official', schedule: '평일 08:10', retry: '평일 13:10 재시도에서 못 읽은 질의만 다시 조회(그것도 실패하면 다음 평일 08:10)' },
   { feed: 'kr-signals', label: '공정위·한전·원자재', tool: 'kr_signals', schedule: '평일 08:30·15:20' },
