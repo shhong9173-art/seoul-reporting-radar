@@ -16,7 +16,7 @@ import { peerLines } from './radar_tools.mjs';
 import { ownFilingNote, ownFilingOnly } from './patents_abroad.mjs';
 import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
 import { foreignAhead } from './ahead.mjs';
-import { koreaLead } from './overseas.mjs';
+import { fetchErrKo, koreaLead } from './overseas.mjs';
 import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
@@ -3082,11 +3082,20 @@ function health(ctx, docs) {
     // 오류 종류별 수를 적는다(아침 '일부 실패 54건(공장등록 에이치엘만도, 공장등록 HL만도, 공장등록 한국지엠 외 51곳)'은 제공기관 응답 없음
     // ReadTimeout 31·실행 시간 상한 23이었는데 이름 세 개만 보였다). 연속 실패 표시가 붙는 원천은 따로 둔다
     // 12-08: 관보 확인 화면·호출 제한으로 '일부'가 된 것은 우리 쪽 고장이 아니다 — 이유를 짧게 붙인다(00:06 '일부 실패 1건(미국 관보)'만 보였다)
+    // 12-19 운영: 문제 임원 점검 오류 글이 'ConnectTimeout: HTTPSConnectionPool(…)'로 시작해 괄호에 원천 이름 대신 파이썬 오류 이름
+    // '(ConnectTimeout:)'이 보였다 — 앞 낱말이 오류 이름이면 우리말 까닭으로 바꾸고(모르는 이름은 뺀다), 원천 이름('CBAM 목록')은 그대로
+    const connWhere = (err) => {
+      const m = String(err).match(/^([^ ]+(?: [^ ]+)?) (?=HTTPS|Connection|Read|Connect|Remote|Max)/);
+      if (!m) return '';
+      if (!/^[A-Za-z.]*(?:Error|Timeout|Disconnected|Exception):?$/.test(m[1])) return `(${m[1]})`;
+      const ko = fetchErrKo(m[1].replace(/:$/, ''));
+      return /[가-힣]/.test(ko) ? `(${ko})` : '';
+    };
     const why = (c) => (/자동 접속 확인 화면/.test(String(c.error ?? '')) ? ' — 관보가 자동 접속 확인 화면을 띄움(넘지 않음 · 저장된 세율 그대로 · 다음 실행에 이어 읽음)'
       : /HTTP 429/.test(String(c.error ?? '')) && c.status === 'partial' ? ' — 호출 제한(HTTP 429) · 다음 실행에 이어 읽음'
       // 12-08: EU 관보 01:10 실행 'CBAM 목록 HTTPSConnectionPool(host=…'처럼 연결이 끊겨 일부만 못 읽은 것 — 원천 쪽 일시 장애일 수 있다
         : !c.calendarOnly && /HTTPSConnectionPool|ConnectionError|ConnectTimeout|ReadTimeout|RemoteDisconnected|Max retries/.test(String(c.error ?? '')) && c.status === 'partial'
-          ? ` — 원천 서버 연결 끊김${(() => { const m = String(c.error).match(/^([^ ]+(?: [^ ]+)?) (?=HTTPS|Connection|Read|Connect|Remote|Max)/); return m ? `(${m[1]})` : ''; })()} · 다음 실행에 다시` : '');
+          ? ` — 원천 서버 연결 끊김${connWhere(c.error)} · 다음 실행에 다시` : '');
     // 12-11: 연속 실패가 3번 안 된 원천은 몇 번째인지 붙인다 — 12-11 20시 radar_health '확인할 곳 6곳' 가운데 넷(슬로바키아 등기 RPO 503 셋·
     // 튀르키예 관보 ConnectTimeout)은 직전 실행까지 정상이던 한 번 실패였는데, 이름만 보여 며칠째 고장인 곳(국회 회의록 7회)과 구분이 안 됐다
     const fresh = (c) => {
