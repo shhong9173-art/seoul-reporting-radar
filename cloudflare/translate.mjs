@@ -145,8 +145,15 @@ export function aiUseLine(rows, now) {
     const ok = sum(today, 'ok');
     const quota = sum(today, 'quota');
     const other = calls - ok - quota;
+    // 12-18: '그 밖의 실패'가 어느 모델·종류에서 나는지(한도 소진 시간대 18시 호출 21 중 7 — 쓸 수 없는 모델인지 한국어 없는 답인지 몰랐다)
+    const otherBy = new Map();
+    for (const r of today) {
+      const n = Number(r.calls) - Number(r.ok) - Number(r.quota);
+      if (n > 0) otherBy.set(`${r.model} ${KIND_KO[r.kind] ?? r.kind}`, (otherBy.get(`${r.model} ${KIND_KO[r.kind] ?? r.kind}`) ?? 0) + n);
+    }
+    const otherNote = [...otherBy].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} ${n}`).join(', ');
     parts.push(`약 ${Math.round(neurons).toLocaleString('en-US')}뉴런 / 무료 10,000${noRate ? ` (요율 모르는 모델 ${noRate}번 뺌)` : ''}`,
-      `호출 ${calls}(성공 ${ok} · 한도 소진 응답 ${quota}${other ? ` · 그 밖의 실패 ${other}(쓸 한국어 없음·모델 못 씀 등)` : ''})`,
+      `호출 ${calls}(성공 ${ok} · 한도 소진 응답 ${quota}${other ? ` · 그 밖의 실패 ${other}(쓸 한국어 없음·모델 못 씀 등${otherNote ? ` — ${otherNote}` : ''})` : ''})`,
       `토큰 입력 ${tok(sum(today, 'tin'))} · 출력 ${tok(sum(today, 'tout'))}${est ? `(글자 수 어림 ${est}번)` : ''}`);
     if (kinds.length) parts.push(`종류별 ${kinds.join(' · ')}`);
     if (timeline.length) parts.push(`시간별(KST) 성공/호출 ${timeline.join(' · ')}`);

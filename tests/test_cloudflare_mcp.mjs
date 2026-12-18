@@ -6721,7 +6721,7 @@ test('Workers AI 사용량 눈금 12-18: 부를 때마다 모델·종류·성공
     { hour: '2026-12-18T05', model: 'gemma-3-12b-it', kind: 'title', calls: 1, ok: 1, quota: 0, tin: 10, tout: 5, est: 1 },
   ], now);
   assert.match(line, /^\[기자 전용\] · Workers AI 사용\(오늘 09:00 KST부터 · 문서 요율로 어림\): 약 4,000뉴런 \/ 무료 10,000 \(요율 모르는 모델 1번 뺌\)/);
-  assert.match(line, /호출 18\(성공 14 · 한도 소진 응답 3 · 그 밖의 실패 1\(쓸 한국어 없음·모델 못 씀 등\)\)/);
+  assert.match(line, /호출 18\(성공 14 · 한도 소진 응답 3 · 그 밖의 실패 1\(쓸 한국어 없음·모델 못 씀 등 — llama-4-scout-17b-16e-instruct 요약 1\)\)/);   // 어느 모델·종류인지(12-18)
   assert.match(line, /토큰 입력 10\.0만 · 출력 2\.0만\(글자 수 어림 1번\)/);
   assert.match(line, /종류별 요약 3,509 · 제목 묶음 491/);
   assert.match(line, /시간별\(KST\) 성공\/호출 10시 0\/3\(소진 3\) · 13시 13\/14 · 14시 1\/1/);
