@@ -228,6 +228,21 @@ class Capture(unittest.TestCase):
         verdict, _, _ = v("[단독] 현대차 노조, 사내 방송국 '타격' 투쟁…노사 갈등 격화", ["현대차"], "2026-12-15T13:31:00+09:00")
         self.assertEqual(verdict, "같은 회사 항목만")
 
+    def test_federal_register_clue_gets_the_trade_country_filter_12_18(self):
+        # #2077 뒤 운영: 가격약속 기사가 무역구제로 읽히자 이번엔 미국 관보에서 온 공개 원자료 단서(무역구제 감시 밖)와 '관세·무역구제·열연'으로 이어졌다
+        docs = {"clues": {"items": [{"id": "0bd47926f6e04a3b", "source": "미 연방관보", "companies": ["포스코", "현대제철"],
+                                     "title": "Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results and Rescission, in Part, of "
+                                              "Countervailing Duty Administrative Review; 2024", "firstSeen": "2026-12-14T08:14:00+09:00",
+                                     "url": "https://www.federalregister.gov/d/2026-25000"},
+                                    {"id": "dart1", "source": "DART", "companies": ["포스코"], "title": "포스코 · 열연 관세 대응 공시", "firstSeen": "2026-12-14T08:14:00+09:00"}]}}
+        items = r.memory(docs, docs["clues"])
+        fr = next(m for m in items if m["id"] == "0bd47926f6e04a3b")
+        self.assertEqual(fr.get("own"), "미국")
+        self.assertNotIn("own", next(m for m in items if m["id"] == "dart1"))          # 미국 관보 밖 단서는 그대로
+        v = lambda title, when: r.match({"title": title, "companies": ["포스코", "현대제철"], "published": when}, [fr])[0]  # noqa: E731
+        self.assertEqual(v("[단독] 철강 가격약속 수락 전례 없는 日…13社 전원 퇴짜, 韓 열연·냉...", "2026-12-17T10:04:00+09:00"), "같은 회사 항목만")
+        self.assertEqual(v("[단독] 美, 포스코·현대제철 열연 상계관세 예비판정…", "2026-12-15T10:04:00+09:00"), "먼저 잡은 후보")
+
     def test_us_patent_publication_counts_for_the_patent_exclusive_12_18(self):
         # 12-15 뉴스저널리즘 [단독] 「한화솔루션, 차세대 태양전지 효율 높일 신소재 美 특허 2건 공개」 — 레이더가 그 전에 미국 공개를 새로 봤다면 먼저 잡은 후보
         trace = {"generatedAt": "2026-12-16T07:20:00+09:00", "items": [

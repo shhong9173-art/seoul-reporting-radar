@@ -680,10 +680,16 @@ def _lobbying(d, add):
         add(mem("us-lobbying", x.get("id"), [x.get("company")], f"{x.get('kind') or ''} 로비 미국 {x.get('text') or ''}", x.get("firstSeen"), x.get("url")))
 
 
+# 12-18: 미국 관보에서 온 공개 원자료 단서는 무역구제 항목처럼 나라를 붙인다 — 「[단독] 철강 가격약속 수락 전례 없는 日…」이 미국 열연
+# 상계관세 예비 판정 단서('미 연방관보')와 '관세·무역구제·열연'으로 '먼저 잡은 후보'가 됐다(무역구제 감시 항목만 나라를 걸렀다)
+CLUE_TRADE_ORIGIN = {"미 연방관보": "미국", "US Federal Register": "미국"}
+
+
 def _clues(d, add):
     for x in d.get("items") or []:
+        own = CLUE_TRADE_ORIGIN.get(str(x.get("source") or ""))
         add(mem("clues", x.get("id"), x.get("companies") or [], x.get("title"), x.get("firstSeen") or x.get("published"), x.get("url"),
-                origin=x.get("source")))
+                origin=x.get("source"), own=own))
 
 
 ADAPTERS = [("us-litigation", _litigation), ("partner-filings", _partners), ("trade-remedy", _trade), ("trade-remedy", _ktc), ("kr-official", _official), ("kr-official", _eia),
@@ -764,9 +770,10 @@ def match(article, items):
             continue   # 해외 공장·법인 기사 ↔ 국내 장소 항목(11-21 ①) — 같은 회사 항목으로만 센다
         if m["source"] in AWARD_SOURCES and (not ABROAD.search(title) or DOMESTIC_BUYER.search(title)):
             continue   # 국내 발주 기사 ↔ 해외 발주처 낙찰 항목 — 같은 회사 항목으로만 센다
-        if tcountries and m["source"] in TRADE_SOURCE_COUNTRY and not (tcountries & trade_item_countries(m)):
+        trade_item = m["source"] in TRADE_SOURCE_COUNTRY or bool(m.get("own"))   # 무역구제 감시 항목 + 미국 관보 단서(12-18)
+        if tcountries and trade_item and not (tcountries & trade_item_countries(m)):
             continue   # 다른 나라 무역구제 항목(12-06) — 같은 회사 항목으로만 센다
-        if tproducts and m["source"] in TRADE_SOURCE_COUNTRY:
+        if tproducts and trade_item:
             iproducts = steel_products(EN_COMPANY.sub(" ", m["text"]), korean=False)
             if iproducts and not (tproducts & iproducts):
                 continue   # 다른 철강 품목의 무역구제 항목(12-07) — 같은 회사 항목으로만 센다
