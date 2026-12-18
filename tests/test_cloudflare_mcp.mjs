@@ -6695,6 +6695,10 @@ test('Workers AI 사용량 눈금 12-18: 부를 때마다 모델·종류·성공
   assert.deepEqual([ti.calls, ti.ok, ti.tin, ti.tout, ti.est], [1, 0, 700, 5, 0]);                     // 영어만 돌려준 호출도 토큰은 썼다
   const mt = row('m2m100-1.2b', 'mt');
   assert.deepEqual([mt.calls, mt.ok, mt.est], [1, 1, 1]);
+  // 12-18: 한도 소진 밖의 오류는 오류 번호를 종류 뒤에(scout 아닌 모델의 '5007 No such model')
+  const e5007 = rows.filter((r) => r.model !== scout && /:5007$/.test(r.kind));
+  assert.ok(e5007.length > 0 && e5007.every((r) => r.ok === 0 && r.quota === 0 && r.tin === 0), JSON.stringify(rows.map((r) => [r.model, r.kind])));
+  assert.match(aiUseLine(rows.map((r) => ({ ...r, hour: new Date().toISOString().slice(0, 13) })), new Date()), /그 밖의 실패 \d+\(쓸 한국어 없음·모델 못 씀 등 — [^)]*\(오류 5007\)/);
   assert.ok(mt.tin > 0 && mt.tout > 0);
   assert.match(rows[0].hour, /^\d{4}-\d{2}-\d{2}T\d{2}$/);
   assert.ok(rows.every((r) => !('ko' in r) && !('text' in r)));                                        // 글자·번역문은 저장하지 않는다
