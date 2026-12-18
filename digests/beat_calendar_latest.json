@@ -1,16 +1,16 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-18T23:47:47+09:00",
+ "generatedAt": "2026-12-19T00:33:10+09:00",
  "status": "complete",
  "window": {
-  "from": "2026-12-16",
-  "to": "2028-01-22"
+  "from": "2026-12-17",
+  "to": "2028-01-23"
  },
  "counts": {
   "events": 37,
   "fixed": 34,
   "filings": 6,
-  "past": 26,
+  "past": 25,
   "undated": 0,
   "pending": 0
  },
@@ -20,13 +20,13 @@
    "status": "ok",
    "companies": 35,
    "failed": [],
-   "matched": 32
+   "matched": 31
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
-   "read": 3,
-   "cached": 29,
+   "read": 5,
+   "cached": 26,
    "unparsed": 0,
    "failed": 0,
    "pending": 0
@@ -69,7 +69,7 @@
    "time": "09:00",
    "kind": "주총",
    "company": "동국제강",
-   "title": "주주총회",
+   "title": "임시주주총회",
    "n": null,
    "nLabel": "",
    "round": false,
@@ -84,7 +84,7 @@
    "time": "15:00",
    "kind": "주총",
    "company": "동국씨엠",
-   "title": "주주총회",
+   "title": "임시주주총회",
    "n": null,
    "nLabel": "",
    "round": false,
@@ -617,7 +617,8 @@
    "time": "09:00",
    "quote": "일시 2026-12-29 09 : 00 3. 장소 서울특별시",
    "purpose": "",
-   "parser": 2
+   "parser": 3,
+   "temporary": true
   },
   {
    "rcept": "20261214800897",
@@ -630,7 +631,8 @@
    "time": "15:00",
    "quote": "일시 2026-12-29 15:00 3. 장소 서울특별시 중구",
    "purpose": "",
-   "parser": 2
+   "parser": 3,
+   "temporary": true
   },
   {
    "rcept": "20261214000472",
@@ -643,7 +645,7 @@
    "time": "09:00",
    "quote": "일시 : 2026년 12월 29일(화) 오전 9시 2. 장소 : 서울",
    "purpose": "",
-   "parser": 2
+   "parser": 3
   },
   {
    "rcept": "20261214000362",
@@ -656,7 +658,7 @@
    "time": "15:00",
    "quote": "일시 : 2026년 12월 29일(화) 오후 3시 2. 장소 : 서울",
    "purpose": "",
-   "parser": 2
+   "parser": 3
   },
   {
    "rcept": "20261210000554",
@@ -734,7 +736,8 @@
    "time": "09:00",
    "quote": "일시 2027-01-14 09:00 3. 장소 서울시 강남구",
    "purpose": "",
-   "parser": 2
+   "parser": 3,
+   "temporary": true
   },
   {
    "rcept": "20261124800759",
@@ -994,19 +997,6 @@
    "time": "09:00",
    "quote": "일시 및 장소 일시 2026-11-04 09:00 장소 유럽/미국/아시아 2",
    "purpose": "해외지역 방문 IR (Non-Deal Roadshow) 실시",
-   "parser": 2
-  },
-  {
-   "rcept": "20261103800425",
-   "company": "현대모비스",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-11-03",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261103800425",
-   "date": "2026-11-04",
-   "time": "10:30",
-   "quote": "일시 및 장소 일시 2026-11-04 10:30 장소 - 2. 참가 대상자",
-   "purpose": "국내외 기관투자자 대상 거버넌스 NDR 실시",
    "parser": 2
   }
  ],
