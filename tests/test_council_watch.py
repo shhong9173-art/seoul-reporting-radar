@@ -165,6 +165,22 @@ class Run(unittest.TestCase):
         self.assertEqual((by["clik:CLIKM:현대제철"]["company"], by["clik:CLIKM:현대제철"]["tier"]), ("현대제철", "A"))   # 같은 회의록의 다른 출입처
         self.assertEqual([e["id"] for e in doc2["events"]], ["clik:CLIKM:현대제철"])
 
+    def test_two_beats_in_one_passage_are_one_event_12_19(self):
+        # 12-19 운영: 순천시의회 예결특위(11-26) 한 문장에 세아제강·현대제철 — B 두 줄로 따로 떴다
+        get, _ = fake({})
+        doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None)
+        DETAIL["CLIKT"] = {"MTR_SJ": "예산안", "MINTS_HTML": "<p>○위원: 지역의 큰 철강회사인 세아제강이라든지, 현대IFC, 현대제철 이렇게 있습니다. 그래서 그런 쪽에 전기세 감면이라든지 시행 계획 나오면 같이 공유하겠습니다.</p>"}
+        try:
+            get2, _ = fake({"현대제철": lst(row("CLIKT", "순천시의회", "20261102"))})
+            doc2 = w.run(NOW + dt.timedelta(days=1), doc, key="k", get=get2, sleep=lambda s: None)
+        finally:
+            DETAIL.pop("CLIKT", None)
+        ev = [e for e in doc2["events"] if "CLIKT" in e["id"]]
+        self.assertEqual([(e["company"], e.get("also")) for e in ev], [("현대제철", ["세아제강"])])
+        self.assertIn("· 같은 대목에 세아제강도 · 회의록 번호 CLIKT(", ev[0]["text"])
+        by = {x["id"]: x for x in doc2["items"]}
+        self.assertEqual(by["clik:CLIKT:세아제강"].get("sameAs"), ev[0]["id"])   # 회사별 기록은 남긴다
+
     def test_probe_153_false_positives_duplicates_and_old_meetings(self):
         rx = dict((c, r) for _t, c, r in w.PATTERNS)
         nexen = "다음은 305페이지, 소토지구 우수유출 저감 사업 설치 건입니다. 유산동과 상북면 소토리의 일원인 넥센타이어 주변 저지대 침수 예방을 위하여"
