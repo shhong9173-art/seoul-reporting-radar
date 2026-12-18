@@ -215,7 +215,7 @@ def main():
     # Public log: counts only — never companies, titles or queries.
     print(f"::notice title=radar-check::항목 {doc['received']}(사건 낱말 없어 대조 안 함 {doc['noEventWord']}) · 대조 {doc['screened']}(규칙 바뀌어 다시 {doc['rechecked']} · 늦게 처음 {doc['late']}) · "
           + " · ".join(f"{k} {v}" for k, v in doc["counts"].items())
-          + f" · 채널 정상 naver {ch['naver']} bing {ch['bing']} google {ch['google']}")
+          + f" · 채널 정상 naver {ch['naver']} bing {ch['bing']} " + ("google 끔(robots.txt)" if ss.GOOGLE_OFF else f"google {ch['google']}"))
     if doc["screened"] and not any(ch.values()):
         print("::warning title=radar-check-channels::모든 채널 실패 — 판정은 모두 미확인")
     status = private_store.put("radar-check", doc, token)

@@ -874,6 +874,20 @@ def google_note():
             if _GOOGLE["stopped"] else None)
 
 
+# 12-18 기자 결정(robots.txt가 막는 원천 정리 ①): 자동 보도 대조의 구글 뉴스 채널을 끈다 — news.google.com robots.txt가 우리 수집기 이름을
+# 막고, 지난 점검에서 구글만 찾아낸 관련 기사는 109건 중 0건이었다. 끈 채널은 '실패'가 아니라 '끔'(off)이고 판정에 쓰지 않는다 —
+# '미보도 후보'는 네이버 + 빙이 모두 정상일 때만(judge web_ok), 빙이 실패하면 '미확인'
+GOOGLE_OFF = True
+GOOGLE_OFF_NOTE = "끔(12-18 — robots.txt가 막는 원천, 네이버·빙으로 대조)"
+
+
+def google_channel(queries, *, get=None):
+    """보도 대조용 구글 채널 — 꺼져 있으면 부르지 않고 {'status': 'off'}."""
+    if GOOGLE_OFF:
+        return {"status": "off", "note": GOOGLE_OFF_NOTE, "items": []}
+    return merge_channel([google(q, get=get) for q in queries])
+
+
 def google(q, *, get=None):
     if _GOOGLE["stopped"]:
         _GOOGLE["skipped"] += 1
@@ -1229,8 +1243,9 @@ def screen(cands, *, now, get=None, sleep=time.sleep):
         web = web if len(web) > 1 else qs[-1:]
         channels["bing"] = merge_channel([bing(q, get=get, sleep=sleep) for q in web])
         sleep(0.3)
-        channels["google"] = merge_channel([google(q, get=get) for q in web])
-        sleep(0.3)
+        channels["google"] = google_channel(web, get=get)
+        if not GOOGLE_OFF:
+            sleep(0.3)
         verdict, evidence = judge(c, channels, now=now)
         early = earlier_only(c, evidence) if verdict == "관련 보도 있음" else None
         if promote_earlier(c, early):
@@ -1331,8 +1346,9 @@ def check_corrections(rows, *, now, get=None, sleep=time.sleep, limit=MAX_CORREC
             sleep(0.12)
         channels["bing"] = bing(cc["queries"][-1], get=get, sleep=sleep)
         sleep(0.3)
-        channels["google"] = google(cc["queries"][-1], get=get)
-        sleep(0.3)
+        channels["google"] = google_channel(cc["queries"][-1:], get=get)
+        if not GOOGLE_OFF:
+            sleep(0.3)
         verdict, evidence = judge(cc, channels, now=now)
         # 같은 등급 안에서는 제목에 사업 낱말까지 있는 기사를 앞에(요약에만 있는 기사는 다른 각도일 수 있다)
         evidence.sort(key=lambda e: (bool(e.get("before")) or "동일 사건 미확정" not in str(e.get("why") or ""),
@@ -1508,11 +1524,12 @@ def main():
     if a.out:
         Path(a.out).write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
     ch = {k: sum(1 for r in rows if r["channels"][k]["status"] == "ok") for k in ("naver", "bing", "google")}
+    ch_line = (f" · 채널 정상 naver {ch['naver']}/{len(rows)} bing {ch['bing']}/{len(rows)} "
+               + ("google 끔(robots.txt)" if GOOGLE_OFF else f"google {ch['google']}/{len(rows)}"))
     if google_note():
         print(f"::warning title=scoop-screen-google::{google_note()}")
     # Public log: counts only — never titles, companies or queries.
-    print(f"::notice title=scoop-screen::후보 {len(rows)} · " + " · ".join(f"{k} {v}" for k, v in doc["counts"].items())
-          + f" · 채널 정상 naver {ch['naver']}/{len(rows)} bing {ch['bing']}/{len(rows)} google {ch['google']}/{len(rows)}")
+    print(f"::notice title=scoop-screen::후보 {len(rows)} · " + " · ".join(f"{k} {v}" for k, v in doc["counts"].items()) + ch_line)
     token = os.environ.get("MCP_ACCESS_TOKEN", "").strip()
     if not token:
         print("::warning title=scoop-screen-push::MCP_ACCESS_TOKEN 미설정 — 결과를 기자 전용 저장소로 보내지 않음(공개 저장소에도 쓰지 않음)")

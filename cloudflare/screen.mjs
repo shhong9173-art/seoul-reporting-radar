@@ -334,7 +334,9 @@ export function ageNote(ctx, generatedAt, hours = 36, daily = false) {
 
 function channelLine(chs = {}) {
   const label = { naver: '네이버', bing: '빙', google: '구글' };
-  return Object.entries(chs).map(([k, v]) => `${label[k] ?? k}${v.via ? `(${v.via})` : ''} ${v.status}${v.status === 'ok' ? ` ${v.returned}건` : v.error ? `(${v.error})` : ''}`).join(' · ');
+  // 12-18: 끈 채널(구글 — robots.txt)은 '실패'가 아니라 '끔'
+  return Object.entries(chs).map(([k, v]) => (v.status === 'off' ? `${label[k] ?? k} 끔`
+    : `${label[k] ?? k}${v.via ? `(${v.via})` : ''} ${v.status}${v.status === 'ok' ? ` ${v.returned}건` : v.error ? `(${v.error})` : ''}`)).join(' · ');
 }
 
 export async function scoopScreen(ctx, args) {
