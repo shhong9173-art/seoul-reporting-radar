@@ -828,5 +828,23 @@ class GlobalBingBreaker(unittest.TestCase):
         self.assertIsNone(gc.bing_note())                                            # 성공 한 번 뒤 둘만 잇따름
 
 
+class SiteQueriesGrouped(unittest.TestCase):
+    """12-18: 빙은 'site:X a OR b'를 '(site:X a) OR b'로 읽는다 — 매체 지정 검색은 낱말 묶음을 괄호로 싼다(탐침: Reuters 12/12)."""
+    def test_every_site_query_groups_its_or_terms(self):
+        for label, q in gc.QUERIES:
+            if q.startswith("site:"):
+                rest = q.split(" ", 1)[1]
+                self.assertTrue(rest.startswith("(") and rest.endswith(")"), label)
+
+    def test_bing_query_wraps_ungrouped_site_or_chain(self):
+        from scripts.news_rss_provider import bing_query
+        self.assertEqual(bing_query("site:reuters.com automotive OR EV OR Hyundai when:2d"),
+                         "site:reuters.com (automotive OR EV OR Hyundai)")
+        self.assertEqual(bing_query("site:reuters.com (automotive OR EV)"), "site:reuters.com (automotive OR EV)")
+        self.assertEqual(bing_query("site:motie.go.kr (고시 OR 시행) (자동차 OR 철강)"), "site:motie.go.kr (고시 OR 시행) (자동차 OR 철강)")
+        self.assertEqual(bing_query("site:reuters.com Hyundai"), "site:reuters.com Hyundai")
+        self.assertEqual(bing_query('"POSCO" OR "Hyundai Steel"'), '"POSCO" OR "Hyundai Steel"')
+
+
 if __name__ == "__main__":
     unittest.main()

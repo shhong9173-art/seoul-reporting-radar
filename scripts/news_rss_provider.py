@@ -164,10 +164,19 @@ def throttle_counts(checks):
 GOOGLE_ONLY_OPS = re.compile(r"(?<!\S)(?:when:\d+[hdmy]|after:\S+|before:\S+)(?!\S)", re.I)
 
 
+_SITE_HEAD = re.compile(r"^(site:\S+)\s+(.+)$")
+
+
 def bing_query(query):
     """구글 뉴스 검색어 → 빙 뉴스 검색어: 구글 전용 기간 연산자(when:7d·after:·before:)는 뺀다(빙은 낱말로 읽어 0건이 된다).
-    OR·site:·따옴표는 빙도 읽는다. 기간은 받은 기사의 날짜로 각 감시가 거른다."""
-    return re.sub(r"\s+", " ", GOOGLE_ONLY_OPS.sub(" ", str(query or ""))).strip()
+    OR·site:·따옴표는 빙도 읽는다. 기간은 받은 기사의 날짜로 각 감시가 거른다.
+    12-18: 빙은 'site:X a OR b'를 '(site:X a) OR b'로 읽어 매체 지정이 첫 낱말에만 걸린다(탐침: Reuters 질의에 scmp.com 지난 기사) —
+    'site:X' 뒤가 괄호로 묶이지 않은 OR 사슬이면 괄호로 싼다."""
+    q = re.sub(r"\s+", " ", GOOGLE_ONLY_OPS.sub(" ", str(query or ""))).strip()
+    m = _SITE_HEAD.match(q)
+    if m and " OR " in m.group(2) and not (m.group(2).startswith("(") and m.group(2).endswith(")")):
+        q = f"{m.group(1)} ({m.group(2)})"
+    return q
 
 
 def news_search_url(query, *, global_feed=False, recent=True):

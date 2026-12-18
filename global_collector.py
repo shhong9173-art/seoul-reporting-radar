@@ -22,19 +22,22 @@ KST = ZoneInfo("Asia/Seoul")
 DATA = Path("data.json")
 GLOBAL_FEED_CHECKS=[]
 
+# 12-18: 빙 뉴스는 'site:X a OR b OR c'를 '(site:X a) OR b OR c'로 읽는다 — 매체 지정이 첫 낱말에만 걸려 scmp.com·WPLG 같은 다른 매체의
+# 지난 기사(96시간 안 0건)가 왔다(12-18 11:28 Auto Desk, 같은 날 탐침: Reuters 질의 12건 중 Reuters 0건). 낱말 묶음을 괄호로 싸고 두 낱말
+# 이름은 따옴표로 묶으면 12건 모두 그 매체·24시간 안(탐침 #1 Reuters 12/12). 구글은 괄호 없이도 매체 지정을 전체에 걸었다
 QUERIES = [
-    ("Reuters", "site:reuters.com automotive OR EV OR electric vehicle OR battery OR auto tariff OR Hyundai OR Kia OR LG Energy Solution OR Samsung SDI OR SK On OR CATL OR BYD"),
-    ("Bloomberg", "site:bloomberg.com automotive OR EV OR electric vehicle OR battery OR auto tariff OR Hyundai OR Kia OR LG Energy Solution OR Samsung SDI OR SK On"),
-    ("Nikkei Asia", "site:asia.nikkei.com automotive OR EV OR battery OR Hyundai OR Kia OR Toyota OR Panasonic OR CATL OR BYD"),
-    ("Automotive News", "site:autonews.com EV OR battery OR supplier OR Hyundai OR Kia OR GM OR Ford OR Toyota OR tariffs"),
-    ("Automotive World", "site:automotiveworld.com EV OR battery OR OEM OR supplier OR Hyundai OR Kia OR Toyota OR China"),
-    ("WardsAuto", "site:wardsauto.com EV OR battery OR supplier OR production OR tariff"),
-    ("InsideEVs", "site:insideevs.com EV OR battery OR Hyundai OR Kia OR BYD OR Tesla OR CATL"),
-    ("Electrek", "site:electrek.co EV OR battery OR Tesla OR Hyundai OR Kia OR BYD"),
-    ("CnEVPost", "site:cnevpost.com BYD OR CATL OR Xiaomi OR Zeekr OR Geely OR EV OR battery"),
-    ("CarNewsChina", "site:carnewschina.com BYD OR Geely OR Zeekr OR Xiaomi OR CATL OR EV"),
-    ("EV.com", "site:ev.com EV OR battery OR charging OR automotive"),
-    ("The Verge", "site:theverge.com EV OR Tesla OR autonomous OR battery OR car"),
+    ("Reuters", 'site:reuters.com (automotive OR EV OR "electric vehicle" OR battery OR "auto tariff" OR Hyundai OR Kia OR "LG Energy Solution" OR "Samsung SDI" OR "SK On" OR CATL OR BYD)'),
+    ("Bloomberg", 'site:bloomberg.com (automotive OR EV OR "electric vehicle" OR battery OR "auto tariff" OR Hyundai OR Kia OR "LG Energy Solution" OR "Samsung SDI" OR "SK On")'),
+    ("Nikkei Asia", 'site:asia.nikkei.com (automotive OR EV OR battery OR Hyundai OR Kia OR Toyota OR Panasonic OR CATL OR BYD)'),
+    ("Automotive News", 'site:autonews.com (EV OR battery OR supplier OR Hyundai OR Kia OR GM OR Ford OR Toyota OR tariffs)'),
+    ("Automotive World", 'site:automotiveworld.com (EV OR battery OR OEM OR supplier OR Hyundai OR Kia OR Toyota OR China)'),
+    ("WardsAuto", 'site:wardsauto.com (EV OR battery OR supplier OR production OR tariff)'),
+    ("InsideEVs", 'site:insideevs.com (EV OR battery OR Hyundai OR Kia OR BYD OR Tesla OR CATL)'),
+    ("Electrek", 'site:electrek.co (EV OR battery OR Tesla OR Hyundai OR Kia OR BYD)'),
+    ("CnEVPost", 'site:cnevpost.com (BYD OR CATL OR Xiaomi OR Zeekr OR Geely OR EV OR battery)'),
+    ("CarNewsChina", 'site:carnewschina.com (BYD OR Geely OR Zeekr OR Xiaomi OR CATL OR EV)'),
+    ("EV.com", 'site:ev.com (EV OR battery OR charging OR automotive)'),
+    ("The Verge", 'site:theverge.com (EV OR Tesla OR autonomous OR battery OR car)'),
     # 11-01 기자 요청("내 출입처 관련 외신"): 자동차·배터리만 보던 검색에 철강·비철·전력기기·전선·에너지·화학·타이어·부품 출입처를 더한다.
     # 매체 제한 없이 출입처 영문 이름으로 찾고, 국내 매체의 영문판(코리아헤럴드·연합 등)은 아래 DOMESTIC_EN으로 뺀다(외신만).
     ("출입처·철강비철", '"POSCO" OR "Hyundai Steel" OR "Dongkuk Steel" OR "SeAH Steel" OR "KG Steel" OR "Korea Zinc" OR "Young Poong" OR "LS MnM"'),
