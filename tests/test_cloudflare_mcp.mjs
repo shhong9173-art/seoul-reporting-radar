@@ -1784,6 +1784,20 @@ test('page_changes: a redirected page is not a failure, moved/opened are events,
   assert.match(r.text.split('[B · ')[1].split('[C · ')[0], /제네시스 미국 홈 문구 변화: − Starting MSRP \$57,700\(근처 차명 GV80\) \/ 2026 Genesis GV80\(빠지기만 함 — 배너 교체·연식 변경일 수 있음\)/);
 });
 
+test('해외 파트너 공시(12-19): 앤슨 공시의 보도 대조는 사업 이름(유타 리튬)과 기사 표기(포스코)로도 맞춘다', async () => {
+  const env = PRIVATE().env;
+  const doc = { schema: 'partner_filings/v1', generatedAt: '2026-12-15T07:00:00+09:00', windowDays: 30, rules: [], checks: [],
+    items: [{ id: 'asx:ASN:2026-12-14:p', source: 'ASX', filer: 'Anson Resources (ASN)', beat: ['포스코홀딩스'], date: '2026-12-14',
+      title: 'Anson Receives Second Tranche Payment from POSCO', url: 'https://x/asn.pdf', flags: ['posco'], isNew: true },
+    { id: 'asx:ARU:2026-12-14:q', source: 'ASX', filer: 'Arafura Rare Earths (ARU)', beat: ['현대차'], date: '2026-12-14', title: 'Offtake update', flags: ['offtake'], isNew: true }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/partner-filings', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-12-15T00:00:00Z') })).json();
+  const asn = items.items.find((x) => x.id === 'asx:ASN:2026-12-14:p')?.check;
+  assert.deepEqual([asn?.who, asn?.terms, asn?.must, asn?.aka, asn?.alts?.['앤슨']], ['포스코홀딩스', ['앤슨', '계약'], ['앤슨'], ['포스코'], ['앤슨', '유타 리튬', '유타주 리튬']]);
+  const aru = items.items.find((x) => x.id === 'asx:ARU:2026-12-14:q')?.check;
+  assert.deepEqual([aru?.who, aru?.must, aru?.aka, aru?.alts?.['아라푸라']], ['현대차', ['아라푸라'], undefined, undefined]);   // 사업 이름을 모르는 곳은 그대로
+});
+
 test('partner_filings reads ASX and EDGAR items from the private feed', async () => {
   const env = PRIVATE().env;
   const doc = { schema: 'partner_filings/v1', generatedAt: '2026-10-26T07:00:00+09:00', windowDays: 30, rules: ['파트너 공시는 그 회사의 발표다.'],
