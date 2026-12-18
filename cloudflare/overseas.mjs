@@ -2240,6 +2240,23 @@ export const citSuspectText = (list) => (list.length
   ? `다툰 판정 후보(가설 — 소장 확인 전, 제소 기한은 관보 게재 30일): ${list.map((x) => `${String(x.date).slice(5)} 게재 「${String(x.title).slice(0, 140)}」(접수 ${x.days}일 앞${x.correction ? ' · 정정 고시 — 기한은 원 판정 게재일 기준' : ''})`).join(' · ')}`
   : '');
 
+// 12-18 진행 중인 주요 소송 추적(tracked_cases.py): 사건마다 최근 기록(합의·승인·판결·대법원 회의 배정) — 설정은 data/tracked_cases.json
+export function trackedSection(doc, q, onlyNew) {
+  const cases = (doc?.tracked?.cases ?? []).filter((c) => matches(q, c.label, (c.beat ?? []).join(' '), ...(c.entries ?? []).map((e) => e.text)));
+  if (!cases.length) return [];
+  const out = [`\n[주요 사건 추적 · 진행 중인 사건의 새 기록] ${cases.length}건 — 새 사건 찾기와 별도(합의·승인·판결·대법원 회의 배정 A)`];
+  for (const c of cases) {
+    const rows = (c.entries ?? []).filter((e) => !onlyNew || (e.isNew && !e.baseline));
+    out.push(`- ${c.label} · ${(c.beat ?? []).join('·')} · ${c.status === 'ok' ? `확인 ${String(c.checkedAt ?? '').slice(0, 16)}` : `미확인(0건 아님): ${c.error ?? c.status}${c.checkedAt ? ` — 마지막 정상 ${String(c.checkedAt).slice(0, 16)}` : ''}`}`
+      + `${c.conference ? ` · 대법원 회의 ${c.conference}` : ''}`);
+    if (c.why) out.push(`   왜 보나: ${c.why}`);
+    for (const e of rows.slice(0, 6)) out.push(`   ${e.isNew && !e.baseline ? '[신규] ' : ''}${e.date}${e.number ? ` · 기록 ${e.number}번` : ''} · ${e.tier} · 「${cut(e.text, 200)}」`);
+    if (!rows.length) out.push('   새 기록 없음');
+    out.push(`   원문: ${c.url}`);
+  }
+  return out;
+}
+
 export async function usLitigation(ctx, args) {
   const doc = await readFeed(ctx, 'us-litigation');
   const q = String(args.company ?? '').trim();
@@ -2295,6 +2312,7 @@ export async function usLitigation(ctx, args) {
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push('\n조건에 맞는 사건 없음(미확인 질의는 0건 아님, CourtListener 미수록 사건 가능).');
   if (!routine && base.length > rows.length) out.push(`(일상 사건 ${base.length - rows.length}건 숨김 — 소비자·제조물책임, 개인 고용, 위조품 단속, 딜러 파산: include_routine=true)`);
+  out.push(...trackedSection(doc, q, onlyNew));
   out.push(...bankruptcySection(doc, q, limit, onlyNew, routine));
   out.push(...investeeBankruptcySection(doc, q, limit, onlyNew));
   const itc = (doc.itc ?? []).filter((x) => (!onlyNew || x.isNew) && matches(q, x.title, (x.named ?? []).map((n) => n.company).join(' ')));

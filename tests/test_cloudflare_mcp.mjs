@@ -3804,6 +3804,38 @@ test('workforce: a small rise is reference (C, no press check), a small drop sta
   assert.deepEqual(items.items.find((x) => x.id === 'wf:delta:down').check.terms, ['감원']);
 });
 
+test('us_litigation 주요 사건 추적(12-18): 진행 중인 사건의 새 기록 — 합의·대법원 회의 배정 A, 기준선·절차 기록은 레이더에 안 뜸', async () => {
+  const opts = PRIVATE();
+  const at = { ...opts, now: new Date('2026-12-18T13:30:00Z') };
+  const e = (key, date, text, tier, extra = {}) => ({ key, id: `track:${extra.case ?? 'mdl3052'}:${key}`, date, text, tier, why: 'x',
+    firstSeen: '2026-12-18T22:10:00+09:00', isNew: true, baseline: false, ...extra });
+  const tracked = { generatedAt: '2026-12-18T22:10:00+09:00', seen: {}, cases: [
+    { id: 'mdl3052', label: '현대차·기아 차량 도난 소송(MDL 3052, 미국 캘리포니아 중부 연방지법 8:22-ml-03052)', beat: ['현대차', '기아'], source: 'courtlistener',
+      url: 'https://www.courtlistener.com/docket/66678516/', checkTerms: ['도난', '소송'], why: '12-02 경쟁지 단독', status: 'ok', checkedAt: '2026-12-18T22:10:00+09:00',
+      entries: [e('cle:10', '2026-12-17', 'ORDER GRANTING Final Approval of Settlement with Governmental Entities', 'A', { number: 2091 }),
+        e('cle:11', '2026-12-17', 'NOTICE OF APPEARANCE by counsel', 'C', { number: 2092 }),
+        e('cle:8', '2026-10-01', 'old entry', 'B', { isNew: false, baseline: true, number: 2050 })] },
+    { id: 'scotus-26-661', label: '현대차·기아 도난 소송 집단 합의 이의 상고(미국 대법원 26-661)', beat: ['현대차', '기아'], source: 'scotus',
+      url: 'https://www.supremecourt.gov/search.aspx?filename=/docket/docketfiles/html/public/26-661.html', checkTerms: ['대법원', '도난'], status: 'ok',
+      checkedAt: '2026-12-18T22:10:00+09:00', conference: '2027-01-08',
+      entries: [e('sc:1', '2026-12-16', 'DISTRIBUTED for Conference of 1/8/2027.', 'A', { case: 'scotus-26-661', conference: '2027-01-08' })] }] };
+  const doc = { schema: 'us_litigation/v1', generatedAt: '2026-12-18T22:10:00+09:00', checks: [], cases: [], opinions: [], itc: [], tracked };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('radar_today', { include_minor: true, limit: 30 }, at)).text;
+  const a = r.split('[A · ')[1].split(/\n\[[BC] · /)[0];
+  assert.match(a, /현대차·기아 차량 도난 소송\(MDL 3052, 미국 캘리포니아 중부 연방지법 8:22-ml-03052\) — 2026-12-17 기록 2091번 「ORDER GRANTING Final Approval of Settlement with Governmental Entities」 — 원문 확인·회사 입장 확인/);
+  assert.match(a, /현대차·기아 도난 소송 집단 합의 이의 상고\(미국 대법원 26-661\) — 2026-12-16 「DISTRIBUTED for Conference of 1\/8\/2027\.」 · 대법원 회의 2027-01-08\(상고 심리 여부를 정하는 비공개 회의/);
+  assert.doesNotMatch(r, /old entry/);                                         // 기준선은 안 뜬다
+  const ri = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: at.now })).json();
+  assert.deepEqual(ri.items.find((x) => x.id === 'track:scotus-26-661:sc:1')?.check.terms, ['대법원', '도난']);
+  assert.equal(ri.items.find((x) => x.id === 'track:mdl3052:cle:11'), undefined);          // 절차 기록(C)은 보도 대조 안 함
+  const t = (await call('us_litigation', {}, at)).text;
+  assert.match(t, /\[주요 사건 추적 · 진행 중인 사건의 새 기록\] 2건/);
+  assert.match(t, /- 현대차·기아 도난 소송 집단 합의 이의 상고\(미국 대법원 26-661\) · 현대차·기아 · 확인 2026-12-18T22:10 · 대법원 회의 2027-01-08/);
+  assert.match(t, /   \[신규\] 2026-12-17 · 기록 2091번 · A · 「ORDER GRANTING Final Approval/);
+  assert.match(t, /   2026-10-01 · 기록 2050번 · B · 「old entry」/);
+});
+
 test('us_litigation 판결 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
   const opts = PRIVATE();
   const five = (mk) => [1, 2, 3, 4, 5].map(mk);
