@@ -284,7 +284,7 @@ async function rerunFailed(env, when, workflows, deps) {
   if (!due.length && !outage.length) return [];
   const doFetch = deps.fetch ?? fetch;
   const out = [];
-  for (const c of due) out.push({ at: when.toISOString(), workflow: c.workflow, ...await requestRun(env, c.workflow, doFetch, deps.sleep), rerunOf: c.runId });
+  for (const c of due) out.push({ at: when.toISOString(), workflow: c.workflow, ...await requestRun(env, c.workflow, doFetch, deps.sleep), rerunOf: c.runId, ...(c.why ? { rerunWhy: c.why } : {}) });
   for (const c of outage.slice(0, Math.max(0, RERUN_PER_POLL - due.length))) {
     out.push({ at: when.toISOString(), workflow: c.workflow, ...await requestRun(env, c.workflow, doFetch, deps.sleep), rerunOf: c.runId, rerunWhy: 'outage' });
   }

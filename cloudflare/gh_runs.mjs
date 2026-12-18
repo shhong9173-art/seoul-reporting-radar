@@ -28,6 +28,10 @@ const kst = (ms) => new Date(ms + KST_MS).toISOString().slice(5, 16).replace('T'
 // 호출 제한(429)을 받는 해외 원천·20분마다 도는 뉴스·늘 같은 이유로 실패하는 원천(fueleconomy 503)은 넣지 않는다.
 export const RERUN_ON_FAIL = new Set(['kr-insolvency.yml', 'assembly-bills.yml', 'assembly-minutes.yml', 'council-minutes.yml', 'kr-official.yml',
   'kr-energy.yml', 'kr-workforce.yml', 'ieps-permits.yml', 'kr-local.yml']);
+// 12-18: 쓰기 묶음(concurrency newsroom-radar-writers)을 Auto Desk와 나눠 쓰는 단독 레이더 — 한 묶음에 기다리는 실행은 하나뿐이라, 기다리는 동안
+// Auto Desk 실행이 새로 들어오면 GitHub가 단독 레이더를 취소한다(12-18 08:00 KST 칸 요청이 그렇게 취소돼 11:05 예약 실행까지 안 돌았다).
+// 요청·예약 실행이 취소되면 20분~3시간 사이에 한 번만 다시 요청한다. 다시 요청한 실행도 취소되면(취소 두 번 잇따름) 더 안 한다
+export const RERUN_ON_CANCEL = new Set(['scoop-radar.yml']);
 const RERUN_MIN_MS = 20 * 60000;
 const RERUN_MAX_MS = 3 * 3600000;
 // 12-18: 실행은 성공했지만 원천 대부분에 접속하지 못한 저장본 — 감시가 저장본에 networkOutage(러너 쪽 접속 장애)를 적으면
@@ -65,12 +69,14 @@ export function outageDoc(doc, runAt) {
 export function rerunCandidates(workflows, nowMs) {
   const out = [];
   for (const [file, w] of Object.entries(workflows ?? {})) {
-    if (!RERUN_ON_FAIL.has(file)) continue;
     const last = w?.runs?.[0];
-    if (!last || !FAIL.has(last.c) || !['schedule', 'workflow_dispatch'].includes(last.e) || failStreak(w) !== 1) continue;
+    if (!last || !['schedule', 'workflow_dispatch'].includes(last.e)) continue;
+    const failed = RERUN_ON_FAIL.has(file) && FAIL.has(last.c) && failStreak(w) === 1;
+    const cancelled = RERUN_ON_CANCEL.has(file) && last.c === 'cancelled' && w.runs[1]?.c !== 'cancelled';
+    if (!failed && !cancelled) continue;
     const age = nowMs - Date.parse(last.at ?? '');
     if (!(age >= RERUN_MIN_MS && age <= RERUN_MAX_MS)) continue;
-    out.push({ workflow: file, runId: last.id, at: last.at });
+    out.push({ workflow: file, runId: last.id, at: last.at, ...(cancelled ? { why: 'cancelled' } : {}) });
   }
   return out;
 }
