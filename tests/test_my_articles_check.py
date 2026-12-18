@@ -111,6 +111,11 @@ class MyArticles(unittest.TestCase):
         doc2 = w.run(NOW + dt.timedelta(hours=6), doc, DOCS, {}, get=get2, sleep=lambda s: None)
         self.assertEqual([u for u in calls2 if "/view/" in u or u.startswith(w.GOOGLE)], [])
         self.assertEqual(len(doc2["articles"]), len(doc["articles"]))
+        # 12-18: 작성자 미확인(구글 색인) 기사가 없으면 '첫 실행은 구글 색인' 규칙 글을 적지 않는다 — 남아 있을 때만
+        self.assertFalse([r for r in doc2["rules"] if "구글 뉴스" in r])
+        old = {"url": None, "title": "현대차, 옛 기사", "published": (NOW - dt.timedelta(days=3)).isoformat(), "verified": False}
+        doc3 = w.run(NOW + dt.timedelta(hours=7), {**doc2, "mine": doc2["mine"] + [old]}, DOCS, {}, get=fake()[0], sleep=lambda s: None)
+        self.assertTrue([r for r in doc3["rules"] if "구글 뉴스 제목 색인" in r and "12-18부터 구글 뉴스는 끔" in r])
 
     def test_failed_article_is_retried_and_sitemap_failure_is_not_zero(self):
         get, _ = fake(fail=("https://www.inews24.com/view/3000001",))
