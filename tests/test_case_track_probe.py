@@ -55,6 +55,19 @@ class CaseTrackProbe(unittest.TestCase):
         self.assertFalse(any(u.endswith(".json") or u.endswith("/feed/") for u in got))
         self.assertIn("요청 간격 30 — 더 부르지 않음", log)
 
+    def test_scotus_search_lists_docket_numbers_only(self):
+        page = ('<a href="https://www.supremecourt.gov/search.aspx?filename=/docket/docketfiles/html/public/26-697.html">26-697</a>'
+                '<td>Hyundai Motor America, Inc., Petitioner v. Jane Roe</td><a href="/search.aspx?filename=/docket/docketfiles/html/public/26A342.html">26A342</a>')
+        lines, got = [], []
+
+        def get(url, params=None, headers=None, timeout=None):
+            got.append(url)
+            return R(404) if url.endswith("robots.txt") else R(200, page)
+        rep = p.probe(get=get, out=lines.append, sleep=lambda s: None, search_only=True)
+        self.assertEqual(rep["search"]["Hyundai Motor"], ["26-697", "26A342"])
+        self.assertNotIn("Jane Roe", "\n".join(lines))
+        self.assertEqual(len([u for u in got if "search.aspx" in u]), 3)
+
     def test_no_token_skips_api(self):
         routes = [(lambda u, q: u.endswith("robots.txt"), R(404))]
         rep, log, got = self.run_probe(routes, token="")
