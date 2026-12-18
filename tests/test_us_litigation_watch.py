@@ -863,3 +863,32 @@ class LateBaseline(unittest.TestCase):
         self.assertTrue(cases["cl:44"]["baseline"])                          # 처음 본 때가 접수보다 14일 넘게 늦음
         self.assertFalse(cases["cl:44"]["isNew"])
         self.assertTrue(re.search(dict(w.PARTIES)["일진전기(관련)"], "Iljin Electric Co., Ltd.", re.I))
+
+
+class TrackedCasesInRun(unittest.TestCase):
+    """12-18: 진행 중인 주요 소송(tracked_cases.py)은 같은 실행·같은 호출 예산으로 — 구역 tracked, 점검 줄 '주요 사건 추적 …'."""
+
+    def test_run_adds_tracked_section_and_checks(self):
+        base = fake()
+        cfg = [{"id": "mdl", "label": "도난 소송(MDL)", "beat": ["현대차", "기아"], "source": "courtlistener", "docket": 111,
+                "url": "https://example.test/d/111", "checkTerms": ["도난", "소송"]},
+               {"id": "sc", "label": "도난 소송 상고", "beat": ["현대차", "기아"], "source": "scotus", "case": "26-661",
+                "url": "https://example.test/sc", "checkTerms": ["대법원", "도난"]}]
+
+        def get(url, params=None, headers=None, timeout=None):
+            if url == f"{w.CL_BASE}/docket-entries/":
+                return R(body={"results": [{"id": 7, "entry_number": 2090, "date_filed": "2026-12-15",
+                                            "description": "ORDER GRANTING Preliminary Approval of Settlement"}]})
+            if url.endswith("/26-661.json"):
+                return R(body={"ProceedingsandOrder": [{"Date": "Dec 16 2026", "Text": "DISTRIBUTED for Conference of 1/8/2027."}]})
+            return base(url, params=params, headers=headers, timeout=timeout)
+        now = dt.datetime(2026, 12, 18, 22, 0, tzinfo=KST)
+        doc = w.run("t", now=now, get=get, sleep=lambda s: None, tracked_cfg=cfg)
+        checks = {c["source"]: c for c in doc["checks"] if c["source"].startswith("주요 사건 추적")}
+        self.assertEqual({k: v["status"] for k, v in checks.items()}, {"주요 사건 추적 mdl": "ok", "주요 사건 추적 sc": "ok"})
+        mdl, sc = doc["tracked"]["cases"]
+        self.assertEqual([(e["tier"], e["isNew"]) for e in mdl["entries"]], [("A", True)])
+        self.assertEqual(sc["conference"], "2027-01-08")
+        # 설정 없이 돈 실행(시험·예전 호출)은 지난 구역을 그대로 싣는다
+        again = w.run("t", now=now, previous=doc, get=fake(), sleep=lambda s: None)
+        self.assertEqual(again["tracked"]["cases"][0]["entries"][0]["key"], "cle:7")

@@ -1016,7 +1016,7 @@ def investee_bankruptcy(token, now, previous, investees, budget, *, get=None, sl
     return rows, check, (start + done) % len(chunks)
 
 
-def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None, investee_error=None, pdf_get=None):
+def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None, investee_error=None, pdf_get=None, tracked_cfg=None):
     stamp = now.isoformat(timespec="seconds")
     had_state = bool(previous)
     budget = Budget(MAX_CALLS)
@@ -1038,6 +1038,12 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None
                           and not (x.get("slipOp") and x["slipOp"] in prev_slips))
     itc, ierr, checked = itc_337(now, previous, get=get, sleep=sleep)
     checks.append({"source": "미국 관보 ITC 337조", "status": "failed" if ierr else "ok", "returned": len(itc), **({"error": ierr} if ierr else {})})
+    # 12-18 진행 중인 주요 소송의 새 기록(tracked_cases.py — 도난 소송 MDL 3052·대법원 상고 26-661). 설정이 없으면(시험) 지난 구역 그대로
+    tracked = (previous or {}).get("tracked")
+    if tracked_cfg:
+        import tracked_cases
+        tracked, tchecks = tracked_cases.collect(tracked_cfg, token, now, tracked, cl_call=cl_call, budget=budget, get=get, sleep=sleep)
+        checks += tchecks
     keep_from = (now - dt.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
     prev_cases = {x["id"]: x for x in (previous or {}).get("cases", []) if isinstance(x, dict) and x.get("id")}
     # cases outside this run's window (or from failed queries) stay until KEEP_DAYS
@@ -1097,7 +1103,7 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None
     return {"schema": SCHEMA, "generatedAt": stamp, "windowDays": WINDOW_DAYS, "status": "partial" if failed else "complete",
             "coveredThrough": covered, "checks": checks, "cases": cases, "opinions": rulings, "itc": itc, "itcChecked": checked,
             "bankruptcy": bankruptcy, "bankruptcyDropped": dropped, "investeeBankruptcy": inv_rows, "investeeCursor": inv_cursor,
-            "casesRuleDropped": rule_dropped, "slowRetries": budget.slowed,
+            "casesRuleDropped": rule_dropped, "slowRetries": budget.slowed, **({"tracked": tracked} if tracked else {}),
             # 45일 다시 읽기는 묶음 질의가 모두 정상일 때 끝난 것으로 적는다(실패하면 다음 실행에 다시)
             "bankruptcyBackfill": BK_BACKFILL_V if cl_ok else (previous or {}).get("bankruptcyBackfill"),
             "rules": ["당사자 목록에 출입처(미국 법인 포함)가 있는 사건만. 서류에 이름만 나온 남의 사건은 제외.",
@@ -1137,7 +1143,13 @@ def main():
             investee_error = f"출자 법인 목록 조회 실패({str(e)[:60]})"
             print(f"::warning title=us-litigation-investees::{investee_error} — 출자 법인 파산 질의는 미확인")
     import requests
-    doc = run(cl_token, now=now, previous=previous, investees=investees, investee_error=investee_error, pdf_get=requests.get)
+    import tracked_cases
+    doc = run(cl_token, now=now, previous=previous, investees=investees, investee_error=investee_error, pdf_get=requests.get,
+              tracked_cfg=tracked_cases.load_config())
+    tr = doc.get("tracked") or {}
+    print(f"::notice title=us-litigation-tracked::주요 사건 추적 {len(tr.get('cases') or [])}건 · "
+          + " · ".join(f"{c['id']} {c['status']} 기록 {len(c.get('entries') or [])}(새 {sum(1 for e in c.get('entries') or [] if e.get('isNew') and e.get('firstSeen') == tr.get('generatedAt'))})"
+                       f"{' 대법원 회의 ' + c['conference'] if c.get('conference') else ''}" for c in tr.get("cases") or []))
     ok = sum(1 for c in doc["checks"] if c["status"] == "ok")
     shown = sum(1 for x in doc["cases"] if x["priority"] < 3)
     errors = sorted({c.get("error") for c in doc["checks"] if c.get("error")})

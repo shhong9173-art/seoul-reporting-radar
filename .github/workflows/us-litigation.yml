@@ -1,12 +1,16 @@
 name: US Litigation Watch
 # 출입처가 당사자인 미국 연방법원 사건(CourtListener)과 출입처 이름이 나온 ITC 337조 고시. 평일 07:50 KST.
+# 12-18: 진행 중인 주요 사건(data/tracked_cases.json — 도난 소송 MDL 3052·대법원 상고 26-661)의 새 기록도 같은 실행에서(scripts/tracked_cases.py).
 # 결과는 기자 전용 저장소로만. 공개 로그는 건수만.
 on:
   push:
     branches: [main]
     paths:
       - 'scripts/us_litigation_watch.py'
+      - 'scripts/tracked_cases.py'
+      - 'data/tracked_cases.json'
       - 'tests/test_us_litigation_watch.py'
+      - 'tests/test_tracked_cases.py'
       - '.github/workflows/us-litigation.yml'
   schedule:
     - cron: '50 22 * * 0-4'
@@ -30,7 +34,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install "requests>=2.31,<3" "pypdf>=4,<6"
       - name: Test litigation parsing
-        run: python -m unittest tests.test_us_litigation_watch tests.test_private_store -v
+        run: python -m unittest tests.test_us_litigation_watch tests.test_tracked_cases tests.test_private_store -v
       - name: Watch US litigation (counts-only log)
         env:
           MCP_ACCESS_TOKEN: ${{ secrets.MCP_ACCESS_TOKEN }}

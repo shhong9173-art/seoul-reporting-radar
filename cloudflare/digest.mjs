@@ -1603,6 +1603,18 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         + ` · ${h.company ?? '?'} 출자${h.stake ? ` 지분 ${h.stake}%` : ''}${h.book ? ` · 장부가 ${h.book}` : ''}${h.report ? `(${h.report})` : ''} — 같은 법인인지·손상 영향 미확인`,
       url: x.url, check: hint(h.company, ['파산', '미국'], ['미국']) });
   }
+  // 12-18 진행 중인 주요 소송의 새 기록(tracked_cases.py — 도난 소송 MDL 3052·대법원 상고 26-661): 합의·승인·판결·대법원 회의 배정은 A.
+  // 미국 소송 감시는 새 사건만 찾아, 12-02 「美 지방정부 28곳과 도난 소송 합의」·12-17 「내달 8일 대법원 심의」를 놓쳤다
+  for (const c of lit?.tracked?.cases ?? []) {
+    for (const e of c.entries ?? []) {
+      if ((e.baseline || !e.isNew) && !all) continue;
+      if (!recent(e.firstSeen) && !(all || String(e.date ?? '') >= cutDay)) continue;
+      push(e.tier ?? 'B', W['us-litigation'], { kind: c.source === 'scotus' ? '미국 대법원 사건 기록' : '주요 소송 새 기록', id: e.id, date: e.date, company: (c.beat ?? []).join('·'),
+        fact: `${c.label} — ${e.date}${e.number ? ` 기록 ${e.number}번` : ''} 「${clipAt(e.text, 220)}」`
+          + `${e.conference ? ` · 대법원 회의 ${e.conference}(상고 심리 여부를 정하는 비공개 회의 — 결과는 회의 뒤 명령 목록)` : ''} — 원문 확인·회사 입장 확인`,
+        url: c.url, check: e.tier === 'C' ? undefined : hint((c.beat ?? [])[0], c.checkTerms ?? ['소송']) });
+    }
+  }
   const itcBase = baselineOf(lit?.itc ?? []);
   for (const x of lit?.itc ?? []) {
     if (fresh(x, itcBase, 'date')) push('A', W['us-litigation'], { kind: 'ITC 337조', id: x.id, date: x.date, company: (x.named ?? []).map((n) => n.company).join('·'), fact: `ITC 337조 ${x.stage}: ${x.title}`, url: x.url,
