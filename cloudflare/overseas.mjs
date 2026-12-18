@@ -3628,13 +3628,16 @@ async function execCheckSection(ctx, q, limit) {
   const boards = (p) => (p.directorChecks ?? []).filter((d) => d.status !== 'filed' || (p.directorChecks ?? []).length > 1);
   const flagged = (doc.people ?? []).map((p) => ({ ...p, flags: (p.flags ?? []).filter((f) => f.kind !== '과거 논란 기사' || f.evidenceVersion === 'executive_article/v1') })).filter((p) => ((p.flags ?? []).length || (p.news ?? []).length || (p.sanctions ?? []).length || (q && boards(p).length)) && matches(q, p.company, p.name, p.career, ...(p.flags ?? []).map((f) => `${f.kind} ${f.text}`)))
     .sort((a, b) => rank(a) - rank(b) || String(a.company).localeCompare(String(b.company)));
-  const bad = (doc.checks ?? []).filter((k) => !['ok', 'no_data'].includes(k.status));
+  // 12-19: 12-18 기자 결정으로 끈 원천(공정위 의결서 목록 — robots.txt)은 status 'off'로 온다 — '미확인: …(off)'로 섞지 않고 따로 적는다
+  const bad = (doc.checks ?? []).filter((k) => !['ok', 'no_data', 'off'].includes(k.status));
+  const offChecks = (doc.checks ?? []).filter((k) => k.status === 'off');
   const fresh = new Set((doc.events ?? []).filter((e) => e.detectedAt === doc.generatedAt).map((e) => `${e.company}|${e.person?.name}`));
   // 표시(A·B)와 C·미확인·참고는 따로 센다 — 겸직 대조만 있는 '참고'와 기사만 있는 사람은 표시가 아니다
   const n = [0, 1, 2, 3, 4].map((k) => flagged.filter((p) => rank(p) === k).length);
   const extra = [[2, 'C(본문 언급·공식 제재)'], [3, '기사 미확인'], [4, '참고']].filter(([k]) => n[k]).map(([k, t]) => ` · ${t} ${n[k]}명`).join('');
   const out = [`\n[문제 임원 점검 · 확인 ${kstAt(doc.generatedAt)}${ageNote(ctx, doc.generatedAt)}] 점검 ${c.people ?? '?'}명(사외·독립이사 ${c.outside ?? '?'}) · 표시 ${n[0] + n[1]}명${q ? '' : `(A ${n[0]})`}${extra}`,
     ...(bad.length ? [`미확인: ${bad.map((k) => `${k.source}(${k.error ? fetchErrKo(k.error) : ({ partial: '일부만 읽음', failed: '실패' }[k.status] ?? k.status)})`).join(', ')}`] : []),
+    ...(offChecks.length ? [`꺼 둔 원천: ${offChecks.map((k) => `${k.source} ${k.note ?? '끔'}`).join(', ')}`] : []),
     // 11-21: 같은 판에선 다시 안 여는 원천 글(그림 첨부·꼴 다른 표) — 실패 줄이 아니라 범위 밖 표시(그 글의 회사는 대조 안 됨)
     ...(doc.checks ?? []).filter((k) => k.note && ['ok', 'no_data'].includes(k.status)).map((k) => `읽지 않는 글: ${k.source} — ${k.note}`),
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
