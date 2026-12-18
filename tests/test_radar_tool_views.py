@@ -531,6 +531,23 @@ class Views(unittest.TestCase):
         self.assertIn("robots.txt를 못 읽어(HTTP 429) 피드를 부르지 않음", r["note"])
         self.assertNotIn("다음 재시도", r["note"])
 
+    def test_chronic_robots_unknown_is_info_not_problem_12_18(self):
+        # 12-18: 11-25부터 robots.txt가 계속 429인 해상풍력 매체 둘은 알려진 한계 — 안내 줄, 문제 수에 안 셈. 이틀째는 그대로 문제
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        old = (NOW - timedelta(days=20)).isoformat(timespec="seconds")
+        new = (NOW - timedelta(days=2)).isoformat(timespec="seconds")
+        write(tmp.name, "digests/global_news_feed_health_latest.json", {"publisherFeedBackoff": {
+            "offshoreWIND.biz": {"failures": 26, "since": old, "errorType": "HTTPError", "robotsUnknown": 429},
+            "Offshore Energy": {"failures": 4, "since": new, "errorType": "HTTPError", "robotsUnknown": 429}}})
+        health = v.build_health(Path(tmp.name), NOW)
+        rows = {r["source"]: r for r in health["items"]}
+        self.assertFalse(rows["해외 매체 RSS offshoreWIND.biz"]["problem"])
+        self.assertIn("20일째 같은 상태 — 알려진 한계로 보고 문제 수에는 안 셈", rows["해외 매체 RSS offshoreWIND.biz"]["note"])
+        self.assertTrue(rows["해외 매체 RSS Offshore Energy"]["problem"])
+        self.assertEqual(health["problemCount"], sum(1 for x in health["items"] if x["problem"]))
+
     def test_health_lists_robots_blocked_publishers_as_info_12_17(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

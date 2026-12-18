@@ -1236,6 +1236,7 @@ def publish_size_rows(root: Path):
 
 
 PUBLISHER_REFUSAL_MIN = 3
+CHRONIC_DAYS = 7
 
 
 def publisher_refusal_rows(root: Path, now: datetime):
@@ -1258,12 +1259,21 @@ def publisher_refusal_rows(root: Path, now: datetime):
         since, until = str(b.get("since") or ""), str(b.get("until") or "")
         # 12-17: robots.txt를 못 읽어(429 등) 피드를 부르지 않는 중이면 그렇게 적는다(지난 '다음 재시도' 시각을 그대로 보이지 않게)
         robots = b.get("robotsUnknown")
+        # 12-18: robots.txt를 못 읽는 상태가 CHRONIC_DAYS일 넘게 이어지면(offshoreWIND.biz·Offshore Energy — 11-25부터 GitHub 실행기에
+        # robots.txt까지 HTTP 429) 새 고장이 아니라 알려진 한계다 — 안내 줄로 남기고 문제 수에는 넣지 않는다(매일 맨 위 ⚠ 두 줄이 같은 내용)
+        try:
+            days = (now - datetime.fromisoformat(since)).total_seconds() / 86400 if since else 0
+        except ValueError:
+            days = 0
+        chronic = bool(robots) and days >= CHRONIC_DAYS
         rows.append({"source": f"해외 매체 RSS {name}", "file": rel, "status": "robots_unknown" if robots else "refused_backoff",
-                     "generatedAt": None, "ageHours": None, "expectedMaxAgeHours": None, "problem": True,
+                     "generatedAt": None, "ageHours": None, "expectedMaxAgeHours": None, "problem": not chronic,
+                     **({"chronic": True} if chronic else {}),
                      "note": f"{n}회 연속 실패({b.get('errorType') or '오류'})" + (f", {since[:16].replace('T', ' ')}부터" if since else "")
                              + (f" · robots.txt를 못 읽어({'HTTP ' + str(robots) if isinstance(robots, int) else robots if isinstance(robots, str) else '응답 없음'}) 피드를 부르지 않음 — 6시간마다 robots.txt 다시 확인"
                                 if robots else (f" · 다음 재시도 {until[:16].replace('T', ' ')}" if until else ""))
-                             + " — 이 매체의 새 기사 0건은 미확인"})
+                             + " — 이 매체의 새 기사 0건은 미확인"
+                             + (f" · {int(days)}일째 같은 상태 — 알려진 한계로 보고 문제 수에는 안 셈" if chronic else "")})
     return rows
 
 
