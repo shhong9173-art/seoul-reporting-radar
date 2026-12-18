@@ -14068,3 +14068,9 @@ test('무상수리 미국 리콜 대조: NHTSA에 없는 지난 연식은 등록
   // 조회 시각이 없으면 예전 문구
   assert.match(usLinkLine({ ...us, at: undefined }), /K5 2019\(아직 등록 전 연식일 수 있음\)/);
 });
+
+test('무상수리 미국 리콜 대조: 지난 연식을 그때 미국 차명으로 조회한 것을 줄에 적는다', () => {
+  const line = usLinkLine({ at: '2026-12-19T06:10:00+09:00', status: 'ok', make: 'KIA', models: ['K5'], years: [2019, 2021, 2022], parts: ['ECU'], campaigns: 8, asked: ['K5 2019→OPTIMA'], matches: [] });
+  assert.match(line, /^미국 리콜 대조\(자동 · NHTSA K5 2019·2021·2022년형\(그 연식 미국 차명으로 조회: K5 2019→OPTIMA\) · 국내 부품 낱말 ECU\): 같은 부품 낱말 리콜 없음/);
+  assert.doesNotMatch(line, /NHTSA에 없는 차명/);
+});

@@ -299,6 +299,31 @@ class UnknownYear(unittest.TestCase):
         self.assertEqual(mixed["us"]["status"], "partial")
 
 
+    def test_old_us_name_by_model_year_12_19(self):
+        # 12-19: 기아 K5 1.6T(4916, 생산 2019-07~2022-06)를 'K5 2019'로 조회해 400 — 미국은 2020년형까지 옵티마
+        x = item("4916", "[기아] K5 1.6T - 엔진 제어장치(ECU) 관련 무상수리", "K5(DL3) 1.6T", "2019-07-09 ~ 2022-06-22",
+                 "퍼지라인 체크밸브 내부 손상으로 인한 작동불량", company="기아")
+        api = Api(unknown=["model=K5&modelYear=2019"])
+        u.link([x], api, NOW, sleep=lambda s: None)
+        self.assertEqual([c.split("?")[1] for c in api.calls], ["make=KIA&model=OPTIMA&modelYear=2019", "make=KIA&model=K5&modelYear=2021", "make=KIA&model=K5&modelYear=2022"])
+        self.assertEqual((x["us"]["models"], x["us"]["asked"], "unknown" in x["us"]), (["K5"], ["K5 2019→OPTIMA"], False))
+        self.assertEqual((u.us_name("KIA", "K5", 2021), u.us_name("KIA", "K4", 2024), u.us_name("HYUNDAI", "K5", 2019)), ("K5", "FORTE", "K5"))
+        # 예전 저장분('K5 2019'를 모른다고 적은 것)은 한 번 다시 보고, 다시 본 뒤엔 다시 안 본다
+        old = {**x, "us": {"at": "2026-12-15T06:10:00+09:00", "status": "ok", "make": "KIA", "models": ["K5"], "years": [2019, 2021, 2022],
+                           "parts": ["ECU"], "pv": u.PARTS_VERSION, "campaigns": 6, "matches": [], "unknown": ["K5 2019"]}}
+        api2 = Api()
+        u.link([old], api2, NOW, sleep=lambda s: None)
+        self.assertEqual((len(api2.calls), old["us"].get("unknown"), old["us"]["asked"]), (3, None, ["K5 2019→OPTIMA"]))
+        api3 = Api()
+        u.link([old], api3, NOW, sleep=lambda s: None)
+        self.assertEqual(api3.calls, [])
+        # 지금 이름이 없는 앞날 연식(K5 2027 등)만 모르는 건 다시 안 본다
+        future = {**x, "us": {**old["us"], "unknown": ["K5 2027"]}}
+        api4 = Api()
+        u.link([future], api4, NOW, sleep=lambda s: None)
+        self.assertEqual(api4.calls, [])
+
+
 class Tsbs(unittest.TestCase):
     def test_service_campaigns_with_same_model_year_and_part_are_kept(self):
         # us-recalls 저장소의 제조사 통신 꼴(nhtsa_tsbs.py): models [{model, years}], components, summary, mfrDate
