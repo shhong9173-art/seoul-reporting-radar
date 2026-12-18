@@ -74,6 +74,15 @@ class ParseDates(unittest.TestCase):
         self.assertIsNone(bc.parse_event_date(old, "IR", self.filed))
         self.assertIsNone(bc.parse_event_date("기업설명회 개최 안내 — 일정 추후 공지", "IR", self.filed))
 
+    def test_correction_date_is_not_the_meeting_date_12_18(self):
+        # 12-18 현대모비스 「[기재정정]주주총회소집결의」(20261218800355) 원문 꼴 — '정정일자'를 주총 날짜로 읽었다
+        t = ("정정신고(보고) 정정일자 2026-12-18 1. 정정관련 공시서류 주주총회소집결의 2. 정정관련 공시서류제출일 2026-11-26 "
+             "3. 정정사유 주주총회 안건 추가 주주총회소집 결의 1. 구분 임시주주총회 2. 일시 2027-01-14 09:00 "
+             "3. 장소 서울시 강남구 4. 의결권행사기준일 2026-12-11 5. 이사회결의일(결정일) 2026-11-26")
+        self.assertEqual(bc.parse_event_date(t, "주총", dt.date(2026, 12, 18))[:2], ("2027-01-14", "09:00"))
+        self.assertTrue(bc.TEMP_MEETING.search(t))
+        self.assertIsNone(bc.parse_event_date("정정일자 2026-12-18 기준일자 2026-12-11", "주총", dt.date(2026, 12, 18)))
+
     def test_kind_of_report_names(self):
         self.assertEqual(bc.kind_of("기업설명회(IR)개최(안내공시)"), "IR")
         self.assertEqual(bc.kind_of("[기재정정]주주총회소집결의"), "주총")
@@ -177,6 +186,29 @@ class Build(unittest.TestCase):
         get3, documents3, opened3 = self.fake()
         bc.build("k", now=NOW, get=get3, sleep=lambda s: None, codes={"현대자동차": "001", "LG화학": "002"}, spec=SPEC, documents=documents3, previous=stale)
         self.assertEqual(opened3, ["20261128800555"])        # 옛 파서로 날짜 못 읽은 것만 다시 연다
+
+    def test_parser_change_rereads_bare_date_label_and_marks_temporary_meeting_12_18(self):
+        rows = {"001": [{"rcept_no": "20261218800355", "rcept_dt": "20261218", "report_nm": "[기재정정]주주총회소집결의"}]}
+        doc = "<td>정정일자</td><td>2026-12-18</td><td>1. 구분</td><td>임시주주총회</td><td>2. 일시</td><td>2027-01-14</td><td>09:00</td>"
+
+        def get(url, params=None, **kw):
+            return Resp({"status": "000", "total_page": 1, "list": rows.get(params["corp_code"], [])})
+        opened = []
+
+        def documents(get_, key, rcept):
+            opened.append(rcept)
+            return [doc]
+        now = dt.datetime(2026, 12, 18, 16, 0, tzinfo=KST)
+        stale = {"filingEvents": [{"rcept": "20261218800355", "company": "현대모비스", "kind": "주총", "report": "[기재정정]주주총회소집결의",
+                                   "filed": "2026-12-18", "date": "2026-12-18", "time": "", "quote": "일자 2026-12-18 1. 정정관련", "parser": 2,
+                                   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218800355"}]}
+        out = bc.build("k", now=now, get=get, sleep=lambda s: None, codes={"현대모비스": "001"}, spec=SPEC, documents=documents, previous=stale)
+        self.assertEqual(opened, ["20261218800355"])
+        f = out["filingEvents"][0]
+        self.assertEqual((f["date"], f["time"], f.get("temporary")), ("2027-01-14", "09:00", True))
+        ev = [e for e in out["events"] if e["id"] == "dart:20261218800355"]
+        self.assertEqual([(e["date"], e["time"], e["title"]) for e in ev], [("2027-01-14", "09:00", "임시주주총회")])
+        self.assertFalse(any(e["date"] == "2026-12-18" and e["kind"] == "주총" for e in out["events"]))   # 12-18 거짓 일정은 없다
 
     def test_past_events_drop_after_two_days(self):
         get, documents, _ = self.fake()
