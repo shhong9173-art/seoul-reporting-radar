@@ -390,6 +390,29 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         for n in ("GMK Center","World Nuclear News","offshoreWIND.biz","PV Tech","Tire Business","Transformers Magazine"):
             self.assertIn(n,names); self.assertIn(n,gc.STRICT_KOREA)
         self.assertNotIn("Automotive News Europe",gc.STRICT_KOREA)   # 자동차 매체는 자동차 기준 그대로
+        # 12-18: 출입처 미국 공장 지역 비영리 매체도 한국·출입처 이름이 나온 글만(지역 정치·일반 기사로 넘치지 않게)
+        for n in ("Louisiana Illuminator","The Lens NOLA","The Current GA"):
+            self.assertIn(n,names); self.assertIn(n,gc.STRICT_KOREA); self.assertIn(n,gc.LOCAL_BEAT)
+
+    def test_local_plant_press_keeps_beat_mentions_without_industry_words_12_18(self):
+        # 업종 낱말 없는 공장 지역 기사(폐수 벌금)도 출입처 이름이 나오면 싣고, 출입처가 없는 지역 기사는 뺀다
+        from email.utils import format_datetime
+        now = format_datetime(gc.datetime.now(gc.KST))
+        xml = ("<rss><channel>"
+               f"<item><title>Hyundai Metaplant fined $30,000 for wastewater disposal</title><link>https://thecurrentga.org/a</link><pubDate>{now}</pubDate>"
+               "<description>Regulators issued a penalty.</description></item>"
+               f"<item><title>County commission approves new park</title><link>https://thecurrentga.org/b</link><pubDate>{now}</pubDate>"
+               "<description>Parks.</description></item></channel></rss>")
+        orig = gc.get
+        try:
+            gc.get = lambda url, timeout=15: xml
+            rows = gc.parse_publisher("The Current GA", "https://thecurrentga.org/feed/")
+            strict = gc.parse_publisher("Utility Dive", "https://x/feed/")
+        finally:
+            gc.get = orig
+        self.assertEqual([r["url"] for r in rows], ["https://thecurrentga.org/a"])
+        self.assertEqual(rows[0]["beatCompanies"], ["현대차"])
+        self.assertEqual(strict, [])        # 같은 글이 전문지(업종 낱말 기준)였다면 빠진다
         self.assertGreaterEqual(gc.hits(gc.INDUSTRY_RE,"ls cable wins hvdc subsea cable order for offshore wind"),3)
 
     def test_beat_companies_direct_list_only(self):
