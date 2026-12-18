@@ -102,7 +102,7 @@ class Tracked(unittest.TestCase):
 
     def test_config_file(self):
         cases = t.load_config()
-        self.assertEqual({c["id"] for c in cases}, {"mdl3052", "scotus-26-661"})
+        self.assertEqual({c["id"] for c in cases}, {"mdl3052", "scotus-26-661", "scotus-26-697"})
         for c in cases:
             self.assertTrue(c["beat"] and c["label"] and c["url"].startswith("https://") and c["checkTerms"] and c["why"])
 
