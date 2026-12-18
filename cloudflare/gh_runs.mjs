@@ -39,14 +39,17 @@ const RERUN_MAX_MS = 3 * 3600000;
 export const RERUN_ON_OUTAGE = { 'kr-local.yml': 'kr-local', 'scoop-screen.yml': 'scoop-screen', 'kr-labor.yml': 'kr-labor',
   'kr-official.yml': 'kr-official', 'kr-energy.yml': 'kr-energy', 'ieps-permits.yml': 'ieps-permits', 'council-minutes.yml': 'council-minutes',
   'assembly-minutes.yml': 'assembly-minutes', 'kr-workforce.yml': 'kr-workforce' };
+// 워크플로마다 최근 성공한 예약·요청 실행 두 개까지(최신부터) — GitHub 예약이 늦게 와서 건너뛰고 '성공'으로 끝나면(late_scheduled_duplicate)
+// 저장본은 바로 앞 실행 것이라 그 실행을 본다(어느 실행의 저장본인지는 outageDoc이 시각으로 가린다)
 export function outageCandidates(workflows, nowMs) {
   const out = [];
   for (const [file, feed] of Object.entries(RERUN_ON_OUTAGE)) {
-    const last = workflows?.[file]?.runs?.[0];
-    if (!last || last.c !== 'success' || !['schedule', 'workflow_dispatch'].includes(last.e)) continue;
-    const age = nowMs - Date.parse(last.at ?? '');
-    if (!(age >= RERUN_MIN_MS && age <= RERUN_MAX_MS)) continue;
-    out.push({ workflow: file, runId: last.id, at: last.at, feed });
+    const runs = (workflows?.[file]?.runs ?? []).filter((r) => r?.c === 'success' && ['schedule', 'workflow_dispatch'].includes(r.e));
+    for (const last of runs.slice(0, 2)) {
+      const age = nowMs - Date.parse(last.at ?? '');
+      if (!(age >= RERUN_MIN_MS && age <= RERUN_MAX_MS)) continue;
+      out.push({ workflow: file, runId: last.id, at: last.at, feed });
+    }
   }
   return out;
 }
