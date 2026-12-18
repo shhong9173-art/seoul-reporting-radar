@@ -18,9 +18,14 @@ CASES = [{"id": "mdl", "label": "도난 소송(MDL)", "beat": ["현대차", "기
 class R:
     def __init__(self, body=None, status=200):
         self._body, self.status_code = body, status
+        self.text = body if isinstance(body, str) else ""
 
     def json(self):
         return self._body
+
+
+class text_html(str):
+    """검색 쪽(글) — R(body)로 넘기면 .text로 읽는다."""
 
 
 def sc_body(rows):
@@ -99,6 +104,40 @@ class Tracked(unittest.TestCase):
         self.assertEqual(t.tier_of("scotus", "Brief of respondent in opposition filed.")[0], "B")
         self.assertEqual(t.conference_of("DISTRIBUTED for Conference of 1/8/2027."), "2027-01-08")
         self.assertEqual(t.scotus_date("Dec 16 2026"), "2026-12-16")
+
+    def test_discovery_adds_beat_party_cases_only_and_remembers_others(self):
+        page = ('<a href="/search.aspx?filename=/docket/docketfiles/html/public/26-697.html">26-697</a>'
+                '<a href="/search.aspx?filename=/docket/docketfiles/html/public/26-700.html">26-700</a>'
+                '<a href="/search.aspx?filename=/docket/docketfiles/html/public/26-661.html">26-661</a>'          # 이미 추적(설정 sc)
+                '<a href="/search.aspx?filename=/docket/docketfiles/html/public/19-1234.html">19-1234</a>')       # 오래된 해
+        jsons = {"26-697": {"PetitionerTitle": "Hyundai Motor America, Inc., Petitioner", "DocketedDate": "December 2, 2026",
+                            "ProceedingsandOrder": [{"Date": "Nov 25 2026", "Text": "Petition for a writ of certiorari filed."}]},
+                 "26-700": {"PetitionerTitle": "Acme Widgets LLC, Petitioner", "DocketedDate": "December 3, 2026", "ProceedingsandOrder": []},
+                 "26-661": {"ProceedingsandOrder": []}}
+        got = []
+
+        def get(url, headers=None, timeout=None):
+            got.append(url)
+            if "search.aspx" in url:
+                return R(text_html(page))
+            no = url.rsplit("/", 1)[1].replace(".json", "")
+            return R(jsons.get(no, {"ProceedingsandOrder": []}))
+        cl = make_cl({"results": []})
+        sec, checks = t.collect(CASES, "tok", NOW, None, cl_call=cl, budget=Budget(), get=get, sleep=lambda s: None, discover_new=True)
+        self.assertEqual([c["case"] for c in sec["discovered"]], ["26-697"])
+        self.assertEqual(sec["discovered"][0]["beat"], ["현대차"])
+        self.assertEqual(sec["notBeat"], ["scotus-26-700"])
+        found = next(c for c in sec["cases"] if c["id"] == "scotus-26-697")
+        f = next(e for e in found["entries"] if e["key"] == "found")
+        self.assertEqual((f["tier"], f["isNew"], f["date"]), ("A", True, "2026-12-02"))
+        disc = next(c for c in checks if c["source"] == "주요 사건 추적 대법원 새 사건 찾기")
+        self.assertEqual((disc["status"], disc["found"], disc["candidates"]), ("ok", 1, 2))
+        # 다음 실행: 찾은 사건·출입처 아닌 번호는 다시 JSON을 읽지 않는다(추적은 계속)
+        got.clear()
+        sec2, _ = t.collect(CASES, "tok", NOW, sec, cl_call=cl, budget=Budget(), get=get, sleep=lambda s: None, discover_new=True)
+        self.assertFalse(any(u.endswith("/26-700.json") for u in got))
+        self.assertEqual(sum(1 for u in got if u.endswith("/26-697.json")), 1)          # 추적 읽기 한 번
+        self.assertEqual(len([e for e in next(c for c in sec2["cases"] if c["id"] == "scotus-26-697")["entries"] if e["key"] == "found"]), 1)
 
     def test_config_file(self):
         cases = t.load_config()

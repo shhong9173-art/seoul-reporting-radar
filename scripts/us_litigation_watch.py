@@ -1016,7 +1016,8 @@ def investee_bankruptcy(token, now, previous, investees, budget, *, get=None, sl
     return rows, check, (start + done) % len(chunks)
 
 
-def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None, investee_error=None, pdf_get=None, tracked_cfg=None):
+def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None, investee_error=None, pdf_get=None, tracked_cfg=None,
+        discover_scotus=False):
     stamp = now.isoformat(timespec="seconds")
     had_state = bool(previous)
     budget = Budget(MAX_CALLS)
@@ -1042,7 +1043,8 @@ def run(token, *, now, previous=None, get=None, sleep=time.sleep, investees=None
     tracked = (previous or {}).get("tracked")
     if tracked_cfg:
         import tracked_cases
-        tracked, tchecks = tracked_cases.collect(tracked_cfg, token, now, tracked, cl_call=cl_call, budget=budget, get=get, sleep=sleep)
+        tracked, tchecks = tracked_cases.collect(tracked_cfg, token, now, tracked, cl_call=cl_call, budget=budget, get=get, sleep=sleep,
+                                                 discover_new=discover_scotus)
         checks += tchecks
     keep_from = (now - dt.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
     prev_cases = {x["id"]: x for x in (previous or {}).get("cases", []) if isinstance(x, dict) and x.get("id")}
@@ -1145,8 +1147,11 @@ def main():
     import requests
     import tracked_cases
     doc = run(cl_token, now=now, previous=previous, investees=investees, investee_error=investee_error, pdf_get=requests.get,
-              tracked_cfg=tracked_cases.load_config())
+              tracked_cfg=tracked_cases.load_config(), discover_scotus=True)
     tr = doc.get("tracked") or {}
+    disc = next((c for c in doc["checks"] if c["source"] == "주요 사건 추적 대법원 새 사건 찾기"), {})
+    print(f"::notice title=us-litigation-tracked::대법원 새 사건 찾기 {disc.get('status', '안 함')} · 검색 {disc.get('searched', 0)} · 후보 번호 {disc.get('candidates', 0)} · "
+          f"출입처 당사자 새 사건 {disc.get('found', 0)}{' · ' + disc['error'] if disc.get('error') else ''}")
     print(f"::notice title=us-litigation-tracked::주요 사건 추적 {len(tr.get('cases') or [])}건 · "
           + " · ".join(f"{c['id']} {c['status']} 기록 {len(c.get('entries') or [])}(새 {sum(1 for e in c.get('entries') or [] if e.get('isNew') and e.get('firstSeen') == tr.get('generatedAt'))})"
                        f"{' 대법원 회의 ' + c['conference'] if c.get('conference') else ''}" for c in tr.get("cases") or []))
