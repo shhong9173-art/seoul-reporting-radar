@@ -3,9 +3,19 @@
 // 11-17 12:43부터 알림 작업은 0건이어도 alert-YYYYMMDD 패키지에 '[단독 후보 알림 HH:MM] 0건' 줄을 남긴다(지시문 0·1단계).
 // 여기서는 그 줄을 읽어 기록이 빈 예약 시각을 수집 상태에 한 줄로 띄운다. 패키지 본문은 기자 전용 저장소에만 있다.
 import { storeOp } from './store.mjs';
+import { usEasternOffsetH } from './dispatch.mjs';
 
 const KST_MS = 9 * 3600000;
-export const ALERT_SLOTS = [[8, 43], [12, 43], [15, 43], [18, 43], [21, 43], [23, 43]];  // 예약 작업 '단독 후보 즉시 알림'(KST, 매일)
+// 예약 작업 '단독 후보 즉시 알림'(KST, 매일)과 12-19 더한 '단독 후보 즉시 알림 23:18' — 23:18은 미 동부 09:18(23:00 무역구제 수집 뒤) 기준이라
+// 미국 서머타임 동안은 한국 22:18(셋째 칸 'ET'). 넷째 칸은 그 예약이 생긴 첫 실행 시각 — 그 앞 날짜에는 묻지 않는다
+export const ALERT_SLOTS = [[8, 43], [12, 43], [15, 43], [18, 43], [21, 43], [23, 18, 'ET', '2026-12-19T23:18:00+09:00'], [23, 43]];
+export const ALERT_SLOT_TEXT = '매일 08:43·12:43·15:43·18:43·21:43·23:18(미국 서머타임 동안 22:18)·23:43';
+// 한국 날짜 day0(그날 00:00 KST의 UTC ms)의 예약 시각 — 'ET' 칸은 서머타임이면 한 시간 앞, 생기기 전 날짜는 null
+export function alertSlotMs(day0, [h, mi, tz, since]) {
+  let ms = day0 + (h * 60 + mi) * 60000;
+  if (tz === 'ET' && usEasternOffsetH(ms - 3600000) === -4) ms -= 3600000;
+  return since && ms < Date.parse(since) ? null : ms;
+}
 export const ALERT_RECORD_SINCE = Date.parse('2026-11-17T12:43:00+09:00');  // 이때부터 0건도 기록 — 그 전 시각은 묻지 않는다
 const GRACE_MIN = 50;   // 실행·원문 확인·저장까지 기다리는 시간
 const EARLY_MIN = 5;
@@ -36,7 +46,7 @@ export function alertGaps(nowMs, runs, { since = ALERT_RECORD_SINCE } = {}) {
   const from = Math.max(since, nowMs - LOOKBACK_H * 3600000);
   const day0 = Math.floor((nowMs + KST_MS) / 86400000) * 86400000 - KST_MS;
   const slots = [];
-  for (let d = 2; d >= 0; d--) for (const [h, mi] of ALERT_SLOTS) slots.push(day0 - d * 86400000 + (h * 60 + mi) * 60000);
+  for (let d = 2; d >= 0; d--) for (const slot of ALERT_SLOTS) { const ms = alertSlotMs(day0 - d * 86400000, slot); if (ms != null) slots.push(ms); }
   const missed = [];
   // 11-18: 08:43이 빈 뒤 12:43·15:43이 돌았는데도 08:43 '기록 없음'이 36시간 동안 떴다. 알림 작업은 0단계에서 마지막 기록부터 범위를 넓혀
   // 다시 보므로, 마지막으로 돈 기록보다 앞선 빈 시각은 이미 다시 본 것이다 — 마지막 기록 뒤의 빈 시각만 센다.
@@ -59,7 +69,7 @@ export async function alertHealth(ctx) {
   if (!missed.length) return null;
   const today = kstDay(nowMs);
   const when = missed.map((s) => (kstDay(s) === today ? kstStamp(s).slice(6, 11) : kstStamp(s).slice(0, 11))).join('·');
-  return `단독 후보 즉시 알림(Claude 앱 예약 작업, 매일 08:43·12:43·15:43·18:43·21:43·23:43): ⚠ 예약 ${missed.length}번 기록 없음(${when})`
+  return `단독 후보 즉시 알림(Claude 앱 예약 작업, ${ALERT_SLOT_TEXT}): ⚠ 예약 ${missed.length}번 기록 없음(${when})`
     + ` · 마지막 기록 ${last ? kstStamp(last) : '없음'} — 실행이 실패했을 수 있다(사용 한도 등). 그 사이 알림 대상은 미확인 — 다음 실행이 범위를 넓혀 다시 본다.`
     + `${missed.length >= 2 ? ' 여러 번 빠졌으니 Claude 앱 예약 작업의 실행 기록을 확인' : ''}`;
 }
