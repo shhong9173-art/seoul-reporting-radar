@@ -63,9 +63,6 @@ async function rssChannel(ctx, url, days, mapItem = (x) => x) {
   }
 }
 
-function googleNews(ctx, q, days) {
-  return rssChannel(ctx, `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=ko&gl=KR&ceid=KR:ko`, days);
-}
 
 // Google News answers 503 to many Cloudflare egress IPs, so Bing News RSS is a
 // second web index. Its links are click-tracking URLs carrying the original.
@@ -194,106 +191,34 @@ async function dandokIndex(ctx, q, days) {
   }
 }
 
-// 구글 뉴스가 Worker에서 막혔을 때(11-12 기자 질문 '구글뉴스 수집은 왜 계속 실패하지'): 구글은 Cloudflare 서버(Worker)에서 오는
-// 요청에 HTTP 503을 준다 — 즉석 news_check만 막히고, GitHub에서 도는 자동 보도 대조(radar_press_check)는 정상이다
-// (11-11~12 최근 5회 구글 31/31·32/32·29/29·34/34·40/40). 'failed'만 찍으면 고장처럼 보여, 막힌 곳과 자동 대조의 마지막 구글 성적을 함께 보인다.
-async function googleRelayNote(ctx) {
-  try {
-    const doc = await readFeed(ctx, 'radar-check');
-    const at = doc?.generatedAt;
-    if (!at || !Array.isArray(doc.items)) return '';
-    const ran = doc.items.filter((r) => r.checkedAt === at);
-    if (!ran.length) return '';
-    const ok = ran.filter((r) => r.channels?.google?.status === 'ok').length;
-    return ` · 자동 보도 대조(GitHub) 마지막 실행 ${kstStamp(new Date(at)).slice(5, 16)} 구글 ${ok}/${ran.length} 정상`;
-  } catch {
-    return '';
-  }
-}
-
-function googleBlocked(ch) {
-  return ch.status === 'failed' && /HTTP 503|HTTP 429|RSS 형식 아님/.test(ch.error ?? '');
-}
-
-// 구글 뉴스 GitHub 경유(11-12 기자 승인): 구글은 Worker에 503을 주지만 GitHub Actions에는 정상이다. 기자 전용 연결에서 구글이 막히면
-// ① 같은 낱말·기간을 GitHub가 6시간 안에 받아 둔 결과가 있으면 그것을 구글 채널로 쓰고, ② 없으면 낱말을 기자 전용 저장소에 맡기고
-// GitHub 작업(google-news-relay.yml)을 부른다 — 1~2분 뒤 같은 낱말로 다시 부르면 붙는다. 낱말은 GitHub 입력값·로그에 싣지 않는다
-// (공개 저장소라 기자가 무엇을 확인 중인지 드러나면 안 된다). 하루 RELAY_DAILY번까지, 같은 낱말은 RELAY_REASK분 안에 다시 맡기지 않는다.
-export const RELAY_WORKFLOW = 'google-news-relay.yml';
-export const RELAY_REPO = 'shhong9173-art/seoul-reporting-radar';
-const RELAY_FRESH_MS = 6 * 3600000;
-const RELAY_DAILY = 40;
-const RELAY_REASK_MS = 10 * 60000;
-
+// 구글 뉴스 GitHub 경유(11-12 기자 승인 → 12-18 기자 결정으로 끔): 워커가 낱말을 google-relay-pending에 맡기고 google-news-relay.yml을 부르던 길.
+// 이제 부르지 않는다. relayKey는 남은 저장분(google-relay)을 읽는 옛 시험·기록 꼴 때문에 둔다
 export async function relayKey(q, days) {
   return (await sha256Hex(`${q.trim().replace(/\s+/g, ' ')}|${days}`)).slice(0, 16);
 }
 
-async function googleRelay(ctx, q, days) {
-  const qid = await relayKey(q, days);
-  const done = await readFeed(ctx, 'google-relay').catch(() => null);
-  const hit = (done?.results ?? []).find((r) => r.qid === qid);
-  if (hit && ctx.now.getTime() - Date.parse(hit.fetchedAt) <= RELAY_FRESH_MS) {
-    if (hit.status !== 'ok') return { used: null, note: ` · GitHub 경유 조회도 실패(${hit.error ?? '원인 미상'}, ${kstStamp(new Date(hit.fetchedAt)).slice(11, 16)})` };
-    const from = kstDate(ctx.now, days);
-    const items = (hit.items ?? []).filter((x) => x.date && x.date >= from && x.date <= kstDate(ctx.now));
-    return { used: { status: 'ok', returned: hit.returned ?? items.length, items, via: `GitHub 경유 ${kstStamp(new Date(hit.fetchedAt)).slice(5, 16)} 조회` } };
-  }
-  // 예약 실행 요청(dispatch.mjs)이 이미 쓰는 GITHUB_DISPATCH_TOKEN(이 저장소 Actions 실행 권한)을 같이 쓴다(11-12: 새 토큰 불필요)
-  const token = ctx.env?.GITHUB_DISPATCH_TOKEN || ctx.env?.GH_DISPATCH_TOKEN;
-  if (!token) return { used: null, note: ' · GitHub 경유 조회 미설정(Cloudflare 비밀값 GITHUB_DISPATCH_TOKEN)' };
-  const now = ctx.now.getTime();
-  const today = kstDate(ctx.now);
-  const book = (await readFeed(ctx, 'google-relay-pending').catch(() => null)) ?? {};
-  const pending = (book.pending ?? []).filter((p) => now - Date.parse(p.askedAt) <= 30 * 60000);
-  const count = book.day === today ? (book.count ?? 0) : 0;
-  const mine = pending.find((p) => p.qid === qid);
-  if (mine && now - Date.parse(mine.askedAt) < RELAY_REASK_MS) return { used: null, note: ' · GitHub에 구글 조회를 맡겨 둠 — 1~2분 뒤 같은 낱말·기간으로 다시 부르면 붙음' };
-  if (count >= RELAY_DAILY) return { used: null, note: ` · GitHub 경유 조회 오늘 한도(${RELAY_DAILY}번) 다 씀` };
-  const next = { schema: 'google_relay_pending/v1', day: today, count: count + 1,
-    pending: [...pending.filter((p) => p.qid !== qid), { qid, q, days, askedAt: ctx.now.toISOString() }].slice(-20) };
-  await storeOp(ctx, 'blobs.put', { name: 'google_relay_pending', body: JSON.stringify(next) });
-  try {
-    const r = await ctx.fetch(`https://api.github.com/repos/${RELAY_REPO}/actions/workflows/${RELAY_WORKFLOW}/dispatches`, {
-      method: 'POST', signal: signal(), body: JSON.stringify({ ref: 'main' }),
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'seoul-reporting-radar-worker', 'Content-Type': 'application/json' } });
-    if (r.status !== 204) return { used: null, note: ` · GitHub 경유 조회 요청 실패(HTTP ${r.status}${r.status === 401 || r.status === 403 || r.status === 404 ? ' — 토큰 권한·만료 확인' : ''})` };
-  } catch (e) {
-    return { used: null, note: ` · GitHub 경유 조회 요청 실패(${e.name === 'TimeoutError' ? '시간 초과' : e.name})` };
-  }
-  return { used: null, note: ' · GitHub에 구글 조회를 맡김 — 1~2분 뒤 같은 낱말·기간으로 다시 부르면 붙음' };
-}
+// 12-18 기자 결정(robots.txt가 막는 원천 정리 ④): 구글 뉴스 RSS는 부르지 않는다 — Worker 직접 조회도, GitHub 경유(google-news-relay)도.
+// news.google.com robots.txt가 우리 수집기 이름을 막는다. 웹 색인은 빙 뉴스 RSS(robots.txt 허용)가 맡는다
+export const GOOGLE_NEWS_OFF = '끔(12-18 — robots.txt가 막는 원천, 웹 색인은 빙)';
 
 export async function newsCheck(ctx, args) {
   const q = String(args.q ?? '').trim();
   if (q.length < 2) return textResult('q(검색 낱말 2~3개)를 넣어 주세요.', true);
   const days = clampInt(args.days, 1, 365, 365);
   const limit = clampInt(args.limit, 1, 30, 10);
-  let [google, bing, naver, dandok] = await Promise.all([googleNews(ctx, q, days), bingNews(ctx, q, days),
-    naverNews(ctx, q, days), dandokIndex(ctx, q, days)]);
-  let relayNote = '';
-  if (ctx.private && googleBlocked(google)) {
-    const relay = await googleRelay(ctx, q, days).catch((e) => ({ used: null, note: ` · GitHub 경유 조회 오류(${e.name})` }));
-    if (relay.used) google = relay.used;
-    relayNote = relay.note ?? '';
-  }
-  const channels = { '구글 뉴스': google, '빙 뉴스': bing, '네이버 뉴스': naver, '[단독] 색인': dandok };
+  const [bing, naver, dandok] = await Promise.all([bingNews(ctx, q, days), naverNews(ctx, q, days), dandokIndex(ctx, q, days)]);
+  const channels = { '빙 뉴스': bing, '네이버 뉴스': naver, '[단독] 색인': dandok };
   const out = [`보도 대조: "${q}" · 최근 ${days}일 · ${kstStamp(ctx.now)}`];
   let hits = 0;
-  // Required coverage: 네이버 + 웹 색인(구글 또는 빙) + [단독] 색인.
+  // Required coverage: 네이버 + 웹 색인(빙) + [단독] 색인.
   const incomplete = [];
   if (naver.status !== 'ok') incomplete.push('네이버 뉴스');
-  if (google.status !== 'ok' && bing.status !== 'ok') incomplete.push('웹 색인(구글·빙 모두)');
+  if (bing.status !== 'ok') incomplete.push('웹 색인(빙)');
   if (dandok.status !== 'ok') incomplete.push('[단독] 색인');
+  out.push(`\n■ 구글 뉴스: ${GOOGLE_NEWS_OFF}`);
   for (const [name, ch] of Object.entries(channels)) {
     if (ch.status !== 'ok') {
-      const standIn = name === '구글 뉴스' && bing.status === 'ok' ? ' (웹 색인은 빙이 대신 — 판정에 영향 없음)' : '';
-      if (name === '구글 뉴스' && googleBlocked(ch)) {
-        out.push(`\n■ ${name}: 이 서버(Cloudflare Worker)에서는 구글이 접속을 막음(${ch.error}) — 레이더 고장 아님${await googleRelayNote(ctx)}${relayNote}${standIn}`);
-        continue;
-      }
-      out.push(`\n■ ${name}: ${ch.status} — ${ch.error}${standIn}`);
+      out.push(`\n■ ${name}: ${ch.status} — ${ch.error}`);
       continue;
     }
     hits += ch.items.length;
@@ -308,9 +233,9 @@ export async function newsCheck(ctx, args) {
     ? `판정: 미확인 — ${incomplete.join('·')} 조회 실패·미설정(0건이 아님). 관련 후보 ${hits}건.` +
       (hits ? ' 후보가 있으면 이미 났을 수 있으니 먼저 연다.' : '')
     : hits ? `판정: 관련 보도 후보 ${hits}건 — 같은 사건·같은 각도인지 열어 봐야 함.`
-      : '판정: 필수 채널(네이버·웹 색인·[단독] 색인) 모두 0건 — 미보도 증거 아님. 낱말을 바꿔 2~3번, 전문지·온라인 매체(더벨·딜사이트 등)는 웹검색으로 따로 본다.';
+      : '판정: 필수 채널(네이버·빙·[단독] 색인) 모두 0건 — 미보도 증거 아님. 낱말을 바꿔 2~3번, 전문지·온라인 매체(더벨·딜사이트 등)는 웹검색으로 따로 본다.';
   out.splice(1, 0, verdict, await issueEvidence(ctx, 'news', { q, days, complete: !incomplete.length,
-    hits, matches: Object.values(channels).flatMap((r) => r.items.slice(0, 30).map((x) => ({ url: x.url, date: x.date, title: x.title }))), channels: Object.fromEntries(Object.entries(channels).map(([name, r]) => [name, { status: r.status, returned: r.returned, hits: r.items.length }])) }));
+    hits, matches: Object.values(channels).flatMap((r) => r.items.slice(0, 30).map((x) => ({ url: x.url, date: x.date, title: x.title }))), channels: { '구글 뉴스': { status: 'off', returned: 0, hits: 0 }, ...Object.fromEntries(Object.entries(channels).map(([name, r]) => [name, { status: r.status, returned: r.returned, hits: r.items.length }])) } }));
   return textResult(out.join('\n'));
 }
 

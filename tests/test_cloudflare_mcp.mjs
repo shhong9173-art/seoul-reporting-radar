@@ -617,10 +617,10 @@ test('kr_stats·radar_today 12-18: 영국 SMMT 브랜드별 등록 — 도구 �
 });
 
 test('news_check: public naver is unavailable so the verdict stays 미확인', async () => {
-  const fetch = fakeFetch({ 'https://news.google.com/': new Response(RSS) });
+  const fetch = fakeFetch({ 'https://www.bing.com/news/search': new Response(RSS) });
   const r = await call('news_check', { q: '동국씨엠 부산공장', days: 30 }, { fetch });
   assert.match(r.text, /판정: 미확인/);
-  assert.match(r.text, /구글 뉴스: 1건/);
+  assert.match(r.text, /빙 뉴스: 1건/);
   assert.match(r.text, /★단독/);
   assert.doesNotMatch(r.text, /오래된 기사/);
 });
@@ -642,20 +642,16 @@ test('신용평가 내역(12-13): 같은 회사의 같은 등급 변동은 평�
 
 test('news_check: all channels ok and empty is not proof of non-coverage', async () => {
   const fetch = fakeFetch({
-    'https://news.google.com/': new Response('<rss><channel></channel></rss>'),
+    'https://www.bing.com/news/search': new Response('<rss><channel></channel></rss>'),
     'https://naverapihub.apigw.ntruss.com/': Response.json({ items: [] }),
   });
   const r = await call('news_check', { q: '없는 사건 낱말' }, { ...PRIVATE({ NAVER_CLIENT_ID: 'i', NAVER_CLIENT_SECRET: 's' }), fetch });
   assert.match(r.text, /모두 0건 — 미보도 증거 아님/);
-  const failing = fakeFetch({ 'https://news.google.com/': new Response('x', { status: 503 }) });
+  const failing = fakeFetch({ 'https://www.bing.com/': new Response('x', { status: 503 }) });
   const f = await call('news_check', { q: '낱말 두개' }, { ...PRIVATE(), fetch: failing });
-  // 11-12: 구글 503은 Worker에서만 막히는 것 — 고장처럼 'failed'만 찍지 않는다
-  assert.match(f.text, /구글 뉴스: 이 서버\(Cloudflare Worker\)에서는 구글이 접속을 막음\(HTTP 503\) — 레이더 고장 아님/);
+  assert.match(f.text, /빙 뉴스: failed/);
   assert.match(f.text, /네이버 뉴스: not_configured/);
-  assert.match(f.text, /판정: 미확인/);
-  // 다른 실패(시간 초과 등)는 그대로 failed
-  const slow = fakeFetch({ 'https://news.google.com/': () => { throw Object.assign(new Error('t'), { name: 'TimeoutError' }); } });
-  assert.match((await call('news_check', { q: '낱말 두개' }, { ...PRIVATE(), fetch: slow })).text, /구글 뉴스: failed — 시간 초과/);
+  assert.match(f.text, /판정: 미확인 — 네이버 뉴스·웹 색인\(빙\)/);
 });
 
 test('수입차 등록 신호(12-13): 브랜드가 둘 이상이면 브랜드마다 한 줄(벤츠·폭스바겐·혼다 신호 10개가 한 줄이던 것)', async () => {
@@ -671,69 +667,22 @@ test('수입차 등록 신호(12-13): 브랜드가 둘 이상이면 브랜드마
   assert.doesNotMatch(k, /출입처 신호: /);
 });
 
-test('news_check: 구글이 막히면 GitHub 경유로 맡기고, 받아 둔 결과를 구글 채널로 쓴다(11-12)', async () => {
-  const { env } = PRIVATE({ NAVER_CLIENT_ID: 'i', NAVER_CLIENT_SECRET: 's' });
-  const opts = (extra = {}, fetch) => ({ path: `/mcp/${TOKEN}`, env: { ...env, ...extra }, fetch });
-  const routes = (gh = new Response(null, { status: 204 })) => fakeFetch({ 'https://news.google.com/': new Response('x', { status: 503 }),
-    'https://api.github.com/': gh, 'https://naverapihub.apigw.ntruss.com/': Response.json({ items: [] }) });
-  // 토큰이 없으면 맡기지 않고 그 사실만
-  const none = await call('news_check', { q: 'LG화학 2-EHA', days: 30 }, opts({}, routes()));
-  assert.match(none.text, /레이더 고장 아님 · GitHub 경유 조회 미설정\(Cloudflare 비밀값 GITHUB_DISPATCH_TOKEN\)/);
-  // 토큰이 있으면 낱말은 기자 전용 저장소에, GitHub엔 입력값 없이 작업만 부른다
-  const f1 = routes();
-  const r1 = await call('news_check', { q: 'LG화학 2-EHA', days: 30 }, opts({ GITHUB_DISPATCH_TOKEN: 'ghp_test' }, f1));
-  assert.match(r1.text, /GitHub에 구글 조회를 맡김 — 1~2분 뒤 같은 낱말·기간으로 다시 부르면 붙음/);
-  const gh = f1.calls.filter((c) => c.url.startsWith('https://api.github.com/'));
-  assert.equal(gh.length, 1);
-  assert.equal(gh[0].url, 'https://api.github.com/repos/shhong9173-art/seoul-reporting-radar/actions/workflows/google-news-relay.yml/dispatches');
-  assert.equal(gh[0].init.body, JSON.stringify({ ref: 'main' }));          // 낱말을 GitHub에 싣지 않는다
-  assert.doesNotMatch(gh[0].init.body, /LG화학/);
-  const book = await (await worker.fetch(new Request(ORIGIN + '/ingest/google-relay-pending', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, {})).json();
-  assert.equal(book.pending[0].q, 'LG화학 2-EHA');
-  assert.equal(book.pending[0].qid, await relayKey('LG화학 2-EHA', 30));
-  assert.equal(book.count, 1);
-  // 10분 안 같은 낱말은 다시 안 부름
-  const f2 = routes();
-  assert.match((await call('news_check', { q: 'LG화학 2-EHA', days: 30 }, opts({ GITHUB_DISPATCH_TOKEN: 'ghp_test' }, f2))).text, /GitHub에 구글 조회를 맡겨 둠/);
-  assert.equal(f2.calls.filter((c) => c.url.startsWith('https://api.github.com/')).length, 0);
-  // 토큰 권한 문제는 그대로 알린다
-  const f3 = routes(new Response('{}', { status: 403 }));
-  assert.match((await call('news_check', { q: '다른 낱말', days: 30 }, opts({ GITHUB_DISPATCH_TOKEN: 'ghp_test' }, f3))).text, /GitHub 경유 조회 요청 실패\(HTTP 403 — 토큰 권한·만료 확인\)/);
-  // GitHub가 받아 온 결과가 있으면 구글 채널로 쓴다(판정의 웹 색인에도 든다)
-  const at = new Date(NOW.getTime() - 3 * 60000).toISOString();
-  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/google-relay', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
-    body: JSON.stringify({ schema: 'google_relay/v1', generatedAt: at, results: [{ qid: await relayKey('LG화학 2-EHA', 30), q: 'LG화학 2-EHA', days: 30,
-      fetchedAt: at, status: 'ok', returned: 2, items: [{ title: '[단독] LG화학, 수입산 점착제 원료 반덤핑 조사 신청', url: 'https://n/1', date: '2026-10-25', source: '아이뉴스24' },
-        { title: '오래된 기사', url: 'https://n/2', date: '2026-01-01', source: 'x' }] }] }) }), env, {})).status, 200);
-  const f4 = routes();
-  const r4 = await call('news_check', { q: 'LG화학 2-EHA', days: 30 }, opts({ GITHUB_DISPATCH_TOKEN: 'ghp_test' }, f4));
-  assert.match(r4.text, /■ 구글 뉴스\(GitHub 경유 \d\d-\d\d \d\d:\d\d 조회\): 1건 \(응답 2건\)/);
-  assert.match(r4.text, /2026-10-25 \| 아이뉴스24 \| \[단독\] LG화학, 수입산 점착제 원료 반덤핑 조사 신청 ★단독/);
-  assert.equal(f4.calls.filter((c) => c.url.startsWith('https://api.github.com/')).length, 0);
-  // 공개 연결은 맡기지 않는다
-  const pub = await call('news_check', { q: 'LG화학 2-EHA', days: 30 }, { fetch: routes() });
-  assert.doesNotMatch(pub.text, /GitHub 경유/);
-});
-
-test('news_check: 구글이 막히면 자동 보도 대조(GitHub)의 마지막 구글 성적을 함께 보인다(11-12)', async () => {
-  const env = PRIVATE().env;
-  const at = new Date(NOW.getTime() - 2 * 3600000).toISOString();
-  const ch = (g) => ({ naver: { status: 'ok' }, bing: { status: 'ok' }, google: { status: g } });
-  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/radar-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
-    body: JSON.stringify({ schema: 'radar_check/v1', generatedAt: at, items: [
-      { id: 'a', verdict: '미보도 후보', checkedAt: at, queries: ['x'], evidence: [], channels: ch('ok') },
-      { id: 'b', verdict: '관련 보도 있음', checkedAt: at, queries: ['y'], evidence: [], channels: ch('ok') },
-      { id: 'c', verdict: '미확인', checkedAt: at, queries: ['z'], evidence: [], channels: ch('failed') },
-      { id: 'd', verdict: '관련 보도 있음', checkedAt: '2026-10-01T00:00:00Z', queries: ['w'], evidence: [], channels: ch('failed') }] }) }), env, {})).status, 200);
-  const failing = fakeFetch({ 'https://news.google.com/': new Response('x', { status: 503 }) });
-  const r = await call('news_check', { q: '낱말 두개' }, { path: `/mcp/${TOKEN}`, env, fetch: failing });
-  assert.match(r.text, /구글 뉴스: 이 서버\(Cloudflare Worker\)에서는 구글이 접속을 막음\(HTTP 503\) — 레이더 고장 아님 · 자동 보도 대조\(GitHub\) 마지막 실행 \d\d-\d\d \d\d:\d\d 구글 2\/3 정상/);
+test('news_check(12-18): 구글 뉴스는 부르지 않는다 — Worker 직접도 GitHub 경유도(robots.txt가 막는 원천)', async () => {
+  const asked = [];
+  const routes = fakeFetch({ 'https://www.bing.com/news/search': new Response('<rss><channel></channel></rss>'),
+    'https://naverapihub.apigw.ntruss.com/': Response.json({ items: [] }), 'https://api.github.com/': new Response(null, { status: 204 }) });
+  const fetch = (u, init) => { asked.push(String(u)); return routes(u, init); };
+  const r = await call('news_check', { q: 'LG화학 2-EHA', days: 30 }, { ...PRIVATE({ NAVER_CLIENT_ID: 'i', NAVER_CLIENT_SECRET: 's', GITHUB_DISPATCH_TOKEN: 'ghp_test' }), fetch });
+  assert.ok(!asked.some((u) => u.includes('news.google.com') || u.includes('google-news-relay')), asked.join('\n'));
+  assert.match(r.text, /■ 구글 뉴스: 끔\(12-18 — robots\.txt가 막는 원천, 웹 색인은 빙\)/);
+  assert.match(r.text, /모두 0건 — 미보도 증거 아님/);                                      // 구글 없이도 필수 채널(네이버·빙·[단독])로 판정
+  assert.equal(await relayKey('LG화학 2-EHA', 30), await relayKey(' LG화학  2-EHA ', 30));   // 옛 저장분 열쇠 꼴은 그대로
 });
 
 test('news_check: the collector status of the [단독] index counts as healthy; unknown or stale ones fail', async () => {
   // Production tools/dandok.json since 10-26: status is the collector's constant, not 'ok' (운영 10-28: 모든 보도 대조가 미확인).
   const index = (status, sourceGeneratedAt = '2026-10-25T22:00:00+09:00') => fakeFetch({
-    'https://news.google.com/': new Response('<rss><channel></channel></rss>'),
+    'https://www.bing.com/news/search': new Response('<rss><channel></channel></rss>'),
     'https://naverapihub.apigw.ntruss.com/': Response.json({ items: [] }),
     [DATA + 'tools/dandok.json']: Response.json({ status, sourceGeneratedAt, items: [] }),
   });
@@ -761,7 +710,7 @@ test('국회 법안 12-12: 꼬리 수는 발의일 기준이라고 밝힌다(머
   assert.match(t, /발의일 기준 최근 7일 1건\(관련 낱말 포함 — 위 '새 발의'는 레이더가 잡은 날 기준이라 그 전 발의도 섞임\)/);
 });
 
-test('news_check: Bing stands in for Google and unwraps the original link', async () => {
+test('news_check: Bing is the web index and unwraps the original link', async () => {
   const bingRss = `<rss><channel><item><title>동국씨엠 컬러강판 증설</title><link>https://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3a%2f%2fwww.example-news.kr%2fa%2f1&amp;c=1</link><pubDate>Fri, 24 Oct 2026 03:00:00 GMT</pubDate></item></channel></rss>`;
   const fetch = fakeFetch({
     'https://news.google.com/': new Response('blocked', { status: 503 }),
@@ -769,14 +718,14 @@ test('news_check: Bing stands in for Google and unwraps the original link', asyn
     'https://naverapihub.apigw.ntruss.com/': Response.json({ items: [] }),
   });
   const r = await call('news_check', { q: '동국씨엠 컬러강판', days: 30 }, { ...PRIVATE({ NAVER_CLIENT_ID: 'i', NAVER_CLIENT_SECRET: 's' }), fetch });
-  assert.match(r.text, /구글 뉴스: 이 서버\(Cloudflare Worker\)에서는 구글이 접속을 막음\(HTTP 503\) — 레이더 고장 아님/);
+  assert.match(r.text, /구글 뉴스: 끔/);
   assert.match(r.text, /빙 뉴스: 1건/);
   assert.match(r.text, /https:\/\/www\.example-news\.kr\/a\/1/);
   assert.match(r.text, /판정: 관련 보도 후보 1건/);
   const bothDown = fakeFetch({ 'https://news.google.com/': new Response('x', { status: 503 }), 'https://www.bing.com/': new Response('x', { status: 503 }),
     'https://naverapihub.apigw.ntruss.com/': Response.json({ items: [] }) });
   const d = await call('news_check', { q: '동국씨엠 컬러강판' }, { ...PRIVATE({ NAVER_CLIENT_ID: 'i', NAVER_CLIENT_SECRET: 's' }), fetch: bothDown });
-  assert.match(d.text, /판정: 미확인 — 웹 색인\(구글·빙 모두\)/);
+  assert.match(d.text, /판정: 미확인 — 웹 색인\(빙\)/);
 });
 
 test('news_check: Bing adds its newest-first list, and English words also the US edition (Korean words stay KR)', async () => {
@@ -801,7 +750,7 @@ test('news_check: Bing adds its newest-first list, and English words also the US
   assert.match(r.text, /빙 뉴스: 3건 \(응답 7건\) · 한국판 1건 · 한국판 최신순 \+1건 · 미국판 \+1건 · 미국판 최신순 \+0건 \(겹침 뺌\)/);
   assert.match(r.text, /https:\/\/local\.example\/2/);
   assert.match(r.text, /https:\/\/kr\.example\/3/);
-  assert.match(r.text, /구글 뉴스: 이 서버\(Cloudflare Worker\)에서는 구글이 접속을 막음\(HTTP 503\) — 레이더 고장 아님[^\n]* \(웹 색인은 빙이 대신 — 판정에 영향 없음\)/);
+  assert.match(r.text, /구글 뉴스: 끔/);
   assert.match(r.text, /판정: 관련 보도 후보 3건/);
   // 미국판 실패는 현지 보도 미확인으로만 — 한국판이 정상이면 판정 기준은 그대로
   const down = fakeFetch(routes(new Response('x', { status: 503 })));

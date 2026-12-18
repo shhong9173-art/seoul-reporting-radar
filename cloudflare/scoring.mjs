@@ -29,7 +29,7 @@ export const POLICY = {
   dailyLimit: 5,
   derivedMethods: ['증감률', '차이', '비중', '합계', '단위환산'],
   verdicts: ['검색 범위 내 미발견·단독 미확정', '선행 있음', '이미 남', '미확인'],
-  // web = 구글 또는 빙(구글이 Cloudflare 출구를 503으로 막는 경우가 있어 둘 중 하나면 됨)
+  // web = 빙(12-18부터 구글 뉴스는 끔 — robots.txt. 예전 기록의 구글 'ok'도 그대로 읽는다)
   channels: ['web', 'naver', 'dandok'],
   sizeKeys: ['novelty', 'numbers', 'scale', 'beat', 'timing', 'expansion', 'exclusivity'],
   sizeLabels: { novelty: '새로움', numbers: '숫자', scale: '판', beat: '출입처', timing: '시점', expansion: '확장', exclusivity: '독점' },
@@ -101,7 +101,7 @@ export function checkCandidate(input, evidence = {}) {
   if (!c.content_hash) hold.push('원문 내용 해시 없음(source_document로 열면 받음)');
   for (const ch of POLICY.channels) {
     const state = channelState(ch);
-    if (state !== 'ok') hold.push(`보도 채널 '${ch === 'web' ? '웹 색인(구글·빙)' : ch}' 조회 ${state ?? '안 함'} — 0건이 아니라 미확인`);
+    if (state !== 'ok') hold.push(`보도 채널 '${ch === 'web' ? '웹 색인(빙)' : ch}' 조회 ${state ?? '안 함'} — 0건이 아니라 미확인`);
   }
   if (verdict === '미확인') hold.push('이미 났나 판정이 미확인');
   if (questions.length < 2) hold.push('회사·기관에 물을 질문 2~3개 없음');
