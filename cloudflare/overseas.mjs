@@ -2064,8 +2064,16 @@ export function usLinkLine(us) {
   if (us.status === 'failed') return `미국 리콜 대조 실패(${us.error ?? '조회 오류'}) — 미확인, 다음 실행에서 다시`;
   const head = `미국 리콜 대조(자동 · NHTSA ${span} · 국내 부품 낱말 ${(us.parts ?? []).join('·') || '없음'})`;
   // NHTSA에 없는 차명·연식(HTTP 400 — 아직 등록 전 연식, 11-22 첫 운영)은 실패가 아니다
+  // 12-19: 지난 연식도 400이 난다 — 기아 K5 1.6T(생산 2019-07~) 공지에 'K5 2019(아직 등록 전 연식일 수 있음)'으로 떴는데, 미국은 2020년형까지
+  // 같은 차를 옵티마로 팔았다. 조회한 해보다 앞선 연식은 '그 연식엔 미국 차명이 달랐거나 안 팔렸을 수 있음'(조회 안 된 것 — 없음이 아님)
+  const atYear = Number(String(us.at ?? '').slice(0, 4));
+  const yearOf = (u) => Number(/(\d{4})$/.exec(String(u))?.[1]);
+  const unk = us.unknown ?? [];
+  const past = Number.isFinite(atYear) && atYear > 2000 ? unk.filter((u) => yearOf(u) < atYear) : [];
+  const ahead = unk.filter((u) => !past.includes(u));
   const part = (us.status === 'partial' ? ` · 일부 조회 실패(${us.error ?? '?'})` : '')
-    + ((us.unknown ?? []).length ? ` · NHTSA에 없는 차명·연식 ${us.unknown.join(', ')}(아직 등록 전 연식일 수 있음)` : '');
+    + (ahead.length ? ` · NHTSA에 없는 차명·연식 ${ahead.join(', ')}(아직 등록 전 연식일 수 있음)` : '')
+    + (past.length ? ` · NHTSA에 없는 차명·연식 ${past.join(', ')}(그 연식엔 미국 차명이 달랐거나 미국에 안 팔렸을 수 있음 — 그 연식 리콜은 조회 안 됨)` : '');
   if (!(us.parts ?? []).length) return `${head}: 공지에서 부품 낱말을 못 찾아 맞춰 보지 않음(리콜 ${us.campaigns ?? 0}건 조회)${part}`;
   if (!(us.matches ?? []).length) return `${head}: 같은 부품 낱말 리콜 없음(조회한 리콜 ${us.campaigns ?? 0}건 · 서비스 캠페인·보증 연장은 us_recalls 제조사 통신)${part}`;
   const rows = us.matches.map((m) => `${m.campaign} 접수 ${m.received ?? '?'}${Number.isFinite(m.leadDays) ? (m.leadDays > 0 ? `(국내 공지보다 ${m.leadDays}일 앞)` : m.leadDays < 0 ? `(국내 공지보다 ${-m.leadDays}일 뒤)` : '(같은 날)') : ''}`

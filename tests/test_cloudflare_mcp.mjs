@@ -24,7 +24,7 @@ import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, w
 import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS, usEasternOffsetH } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText } from '../cloudflare/overseas.mjs';
-import { nbimSection } from '../cloudflare/overseas.mjs';
+import { nbimSection, usLinkLine } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
 import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
@@ -14054,4 +14054,17 @@ test('굴뚝 가동 중단 신호 보도 대조 시작(12-19): 새로 멈춘 배
   assert.equal(stackStopSince({ ...oci, detectedAt: '2027-01-02T01:00:00+09:00', text: '공장: — 3번(평소 5→최근 0, 측정 2027-01-02 00:00, 멈춤 12-30 11:00부터)' }), '2026-12-30');
   // 배출허용기준 초과 등 다른 종류는 그대로
   assert.equal(stackHint({ ...oci, kind: '배출허용기준 초과' }).since, undefined);
+});
+
+test('무상수리 미국 리콜 대조: NHTSA에 없는 지난 연식은 등록 전이 아니라 미국 차명이 달랐을 수 있음으로 적는다', () => {
+  // 12-19: 기아 K5 1.6T(생산 2019-07~) 공지에 'K5 2019(아직 등록 전 연식일 수 있음)' — 미국은 그 연식을 옵티마로 팔았다
+  const us = { at: '2026-12-15T21:10:00Z', status: 'ok', make: 'KIA', models: ['K5'], years: [2019, 2021, 2022], parts: ['ECU'], campaigns: 6, unknown: ['K5 2019'], matches: [] };
+  const line = usLinkLine(us);
+  assert.match(line, /NHTSA에 없는 차명·연식 K5 2019\(그 연식엔 미국 차명이 달랐거나 미국에 안 팔렸을 수 있음 — 그 연식 리콜은 조회 안 됨\)/);
+  assert.doesNotMatch(line, /아직 등록 전/);
+  // 앞날 연식은 그대로
+  const ahead = usLinkLine({ ...us, unknown: ['K5 2019', 'K5 2027'] });
+  assert.match(ahead, /K5 2027\(아직 등록 전 연식일 수 있음\) · NHTSA에 없는 차명·연식 K5 2019\(그 연식엔/);
+  // 조회 시각이 없으면 예전 문구
+  assert.match(usLinkLine({ ...us, at: undefined }), /K5 2019\(아직 등록 전 연식일 수 있음\)/);
 });
