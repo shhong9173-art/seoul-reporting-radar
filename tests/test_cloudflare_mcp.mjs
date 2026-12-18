@@ -26,7 +26,7 @@ import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText } from '../cloudflare/overseas.mjs';
 import { nbimSection, usLinkLine } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
-import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
+import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
 import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
@@ -6724,6 +6724,11 @@ test('외신 제목 묶음 번역 12-18: 지시문 한 번에 여러 제목, 번
   assert.deepEqual(parseBatch('1. 가\n2) 나\n설명 줄\n3: 다', 3), ['가', '나', '다']);
   assert.equal(parseBatch('1. 가\n1. 나', 2), null);                     // 번호 겹침 — 묶음 전체를 믿지 않는다
   assert.equal(parseBatch('1. 가\n9. 나', 2), null);                     // 범위 밖
+  // 12-19: 원문을 번호째 되풀이하고 번역을 붙인 꼴 — 같은 번호에 한국어 줄이 하나뿐이면 그 줄을 쓴다(묶음 전체를 버리지 않는다)
+  assert.deepEqual(parseBatch('1. Hyundai plans a new plant\n1. 현대차, 새 공장 계획\n2. Kia recalls EV6\n2. 기아, EV6 리콜', 2), ['현대차, 새 공장 계획', '기아, EV6 리콜']);
+  assert.equal(parseBatch('1. BYD Seal\n1. BYD Seal U', 1), null);       // 같은 번호에 한국어 줄이 없으면 어긋남
+  assert.deepEqual(batchProblem('1. 가\n1. 나', 2), { why: 'dup' });
+  assert.deepEqual(batchProblem('1. 가\n9. 나', 2), { why: 'range' });
   assert.ok(numbersKept('Hyundai to invest 4억5000만달러 in 2026', '현대차, 2026년 4억5000만달러 투자'));
   assert.ok(numbersKept('POSCO adds 1,200 jobs', '포스코, 일자리 1200개'));
   assert.ok(!numbersKept('Kia recalls 350 units', '기아, 300대 리콜'));
@@ -6771,6 +6776,30 @@ test('외신 제목 묶음 번역 12-18: 지시문 한 번에 여러 제목, 번
   const r3 = await (await worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ texts: ['A one', 'B two', 'C three'], batch: true }) }), down, {})).json();
   assert.ok(r3.results.every((x) => x.status === 'failed' && /4006/.test(x.reason)));
   assert.equal(calls.length, 1);                                                              // 묶음 한 번, 첫 모델에서 멈춤 — 4006은 계정 전체 한도라 다른 모델·제목은 안 부른다
+});
+
+test('외신 묶음 번역 12-19: 원문을 번호째 되풀이한 답도 한국어 줄로 받고, 못 받은 묶음은 까닭(dup·range)을 사용량에 남긴다', async () => {
+  const calls = [];
+  const echo = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding(), AI: { run: async (model, input) => {
+    const user = input.messages?.[1]?.content ?? '';
+    const batch = input.messages?.[0]?.content.includes('번호와 함께');
+    calls.push(batch ? 'batch' : 'single');
+    if (!batch) return { response: '하나씩 번역' };
+    // 원문 줄을 번호째 되풀이하고 번역을 붙임
+    return { response: user.split('\n').flatMap((l, i) => [l, `${i + 1}. ${['현대차, 美 공장 증설', '기아, 新 전기차 공개'][i]}`]).join('\n') };
+  } } };
+  const post = (env, texts) => worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ texts, batch: true }) }), env, {});
+  const r = await (await post(echo, ['Hyundai expands US plant', 'Kia unveils new EV'])).json();
+  assert.deepEqual(r.results.map((x) => [x.ko, Boolean(x.batch)]), [['현대차, 美 공장 증설', true], ['기아, 新 전기차 공개', true]]);
+  assert.deepEqual(calls, ['batch']);                                                         // 하나씩 다시 부르지 않는다
+  // 같은 번호에 한국어 줄이 둘(진짜 어긋남) — 묶음은 버리고 사용량에 '(오류 dup)'
+  const store = storeBinding();
+  const dup = { MCP_ACCESS_TOKEN: TOKEN, STORE: store, AI: { run: async (model, input) => (input.messages?.[0]?.content.includes('번호와 함께')
+    ? { response: '1. 현대차, 美 공장 증설\n1. 기아, 新 전기차 공개' } : { response: '하나씩 번역' }) } };
+  const r2 = await (await post(dup, ['Hyundai expands plant A', 'Kia unveils EV B'])).json();
+  assert.ok(r2.results.every((x) => x.ko === '하나씩 번역' && !x.batch));
+  const h = (await call('radar_health', {}, { ...PRIVATE(), env: { ...PRIVATE().env, STORE: store } })).text;
+  assert.match(h, /그 밖의 실패 \d+\(쓸 한국어 없음·모델 못 씀 등 — [^)]*제목 묶음\(오류 dup\) \d+/);
 });
 
 test('외신 묶음 번역 12-18 저녁: 설명도 묶음으로 오니 줄마다 원문 길이에 맞춰 출력 상한을 준다(제목은 예전처럼 60)', async () => {
