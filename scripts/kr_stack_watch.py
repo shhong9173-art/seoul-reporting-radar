@@ -827,9 +827,15 @@ def pre_stop_base(obs):
 def stopped_since(st, base, judge=None):
     """끝에서부터 연달아 낮은 관측의 첫 측정 시각(멈춤 판단 창 관측만). 없으면 None."""
     obs = judged_obs(st.get("obs") or [], judge)
+    # 12-19: 앞선 멈춤이 끝난 측정(stopLog 마지막 끝) 앞으로는 거슬러 가지 않는다 — 다시 움직였다 곧 멈춘 배출구의 평소 값이 바뀌면
+    # 4일 관측 창 맨 앞까지 낮게 보여, 여수 용성1단지 52번이 '멈춤 11-23 05:00부터'인데 앞선 멈춤 기록은 11-23 23:00~11-26 02:00였다
+    # (새 멈춤이 앞선 멈춤보다 먼저 시작한 꼴, 그 자리에서 '오래 멈춤' B가 날 수 있다)
+    log = [e for e in st.get("stopLog") or [] if isinstance(e, list) and len(e) == 2]
+    floor = obs_time(str(log[-1][1])[:16]) if log else None
     first = None
     for mdt, v in reversed(obs):
-        if not is_low(v, base):
+        t = obs_time(mdt)
+        if not is_low(v, base) or (floor is not None and t is not None and t <= floor):
             break
         first = mdt
     return obs_time(first) if first else None
