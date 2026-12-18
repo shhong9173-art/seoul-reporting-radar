@@ -466,7 +466,16 @@ def _pages(d, add):
 
 def _marks(d, add):
     for x in d.get("filings") or []:
-        add(mem("trademarks", x.get("id"), [x.get("company")], f"상표 {x.get('title')}", x.get("firstSeen") or x.get("applicationDate"), None))
+        add(mem("trademarks", x.get("id"), [x.get("company")], f"상표 {x.get('title')}{' 새 이름' if x.get('titleNew') else ''}",
+                x.get("firstSeen") or x.get("applicationDate"), None))
+    # 12-18: 유럽(EUIPO)·미국(USPTO) 상표 출원도 — 12-17 경쟁지 [단독] 「현대차, 美·유럽에 정비부품 상표 '에센셜' 출원」을 레이더가 11-23에
+    # 미국 B('HYUNDAI ESSENTIAL PARTS')로 잡았는데, 국내(KIPRIS) 출원만 읽어 '같은 회사 항목만'으로 셌다
+    for key, where in (("eu", "유럽 EUIPO"), ("us", "미국 美 USPTO")):
+        for x in ((d.get(key) or {}).get("filings") or []) if isinstance(d.get(key), dict) else []:
+            if not x.get("isNew"):
+                continue
+            add(mem("trademarks", x.get("id"), [x.get("company")], f"상표 {x.get('title')} {where}{' 새 이름' if x.get('titleNew') else ''}",
+                    x.get("firstSeen") or x.get("applicationDate"), x.get("url")))
 
 
 def _patents(d, add):
@@ -775,7 +784,11 @@ def match(article, items):
         # 한국어 항목 본문에 기사 제목의 세 글자 넘는 낱말이 그대로 있으면(사건 낱말이라도: '임직원') 같은 사건 근거 — 두 글자 개념 낱말
         # ('법원'·'소송'·'관세')은 너무 흔해 뺀다
         literal = [w for w in words - GENERIC_WORDS - PLACE_WORDS if len(w) >= 3 and has_word(w, m["text"])]
-        specific = sorted({*[w for w in hit_w if w not in PLACE_WORDS], *literal, *hit_s, *(["판결"] if ruling else [])})
+        # 12-18: 상표 출원 기사 ↔ 레이더가 '새 이름'으로 본 상표 출원 — 기사는 이름을 한글로 옮겨 쓴다('에센셜' ↔ 'ESSENTIAL')라 낱말이
+        # 안 겹친다. 같은 회사의 새 이름 상표를 기사 전에 봤으면 잇는다(같은 상표인지는 미확정 — 사람 판정)
+        new_mark = m["source"] == "trademarks" and "새 이름" in m["text"] and "특허·상표" in hit_c and bool(re.search(r"상표", title))
+        specific = sorted({*[w for w in hit_w if w not in PLACE_WORDS], *literal, *hit_s, *(["판결"] if ruling else []),
+                           *(["상표 새 이름"] if new_mark else [])})
         # 12-06: 노동위 조정·교섭 사건(회의 일정) 뒤 14일 안의 노사 기사(교섭 타결·파업)는 개념 하나로도 잇는다 — 회의 결과를 알린 기사다
         labor_hit = m["source"] == "kr-labor" and "노사·쟁의" in hit_c and pub - m["seen"] <= dt.timedelta(days=14)
         if not specific and sum(1 if c in WEAK_CONCEPTS else 2 for c in hit_c) < 3 and not labor_hit:
@@ -795,8 +808,10 @@ def match(article, items):
         if m["source"] == "kr-report-notes" and not same_nums and not any(len(w) >= 3 or re.search(r"[A-Za-z0-9]", w) for w in specific):
             continue
         score += 1 if same_nums else 0   # 사건 낱말이 겹친 항목끼리는 숫자까지 같은 쪽을 고른다
+        score += 1 if new_mark else 0
         if score > best_score or (score == best_score and best and m["seen"] > best["seen"]):
-            best, best_score = {**m, "why": hit_c + hit_s + hit_w, **({"numbers": {"article": art_nums, "found": same_nums, "comparable": comparable}} if art_nums else {})}, score
+            best, best_score = {**m, "why": hit_c + hit_s + hit_w + (["상표 새 이름"] if new_mark else []),
+                                **({"numbers": {"article": art_nums, "found": same_nums, "comparable": comparable}} if art_nums else {})}, score
     # 품목 항목(11-11): 무역위 조사처럼 회사 이름이 없는 항목은 기사 제목·첫 문단(lead)에 그 품목 이름이 그대로 있고 제목이 무역구제
     # 기사일 때만 같은 사건으로 본다. 11-06 「[단독] LG화학, 수입산 점착제 원료 반덤핑 조사 신청」(첫 문단 '아크릴산 2-에틸헥실') ↔
     # 11-05 무역위 새 조사 '아크릴산 2-에틸헥실'이 '같은 회사 항목만'으로 남았다(Claude가 이 항목으로 발제를 추천해 쓴 기사).
