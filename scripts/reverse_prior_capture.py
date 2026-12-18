@@ -82,7 +82,9 @@ CONCEPTS = [
     # 레이더 쪽 영문 낱말은 단어 경계로: 'quota'가 'quotation'(ASX 'Application for quotation of securities')에, 'subsid'가
     # 'subsidiary'에 걸렸다(10-31: 현대차 인도 관세 분쟁 [단독]이 아라푸라 증권 상장 신청과 묶임). 'Light-Duty·Heavy-Duty' 차량의 duty도
     # 관세가 아니다(같은 날 고친 뒤 그 기사가 EPA 'Tier 4 … Light-Duty and Medium-Duty Vehicles' 의견서와 다시 묶임).
-    ("관세·무역구제", r"관세|상계|반덤핑|덤핑|무역구제|세이프가드|보조금", r"countervail|anti-?dumping|"
+    # 12-18: '가격약속'(덤핑 관세 대신 가격을 올리겠다는 약속)도 무역구제 낱말 — 「[단독] 철강 가격약속 수락 전례 없는 日…13社 전원 퇴짜」가
+    # 무역구제 기사로 안 읽혀 나라 거르기를 건너뛰고 미국 송유관 반덤핑 관보와 '가격·열연'으로 '먼저 잡은 후보'가 됐다
+    ("관세·무역구제", r"관세|상계|반덤핑|덤핑|무역구제|세이프가드|보조금|가격\s*약속", r"countervail|anti-?dumping|price undertaking|価格約束|"
      r"(?<!light-)(?<!light )(?<!heavy-)(?<!heavy )(?<!medium-)(?<!medium )\bdut(?:y|ies)\b(?!-free)|tariff|subsid(?!iar)|관세|덤핑|쿼터|\bquotas?\b"),
     ("리콜·결함", r"리콜|결함|화재|발화|시정조치", r"recall|defect|fire|리콜|결함"),
     # 11-27: 무상수리·보증 기사 ↔ 국내 무상점검·수리 공지·미국 제조사 통신(서비스 캠페인·보증 연장·수리 지침). '지급보증'·'채무보증'은 아니다
@@ -151,7 +153,10 @@ SPECIFICS = [("강관", r"강관", r"\bpipe|tube|tubular"), ("후판", r"후판"
              ("로비 등록", r"로비\s*(?:등록|계약|업체|회사|법인|주체|자금|비용|지출)|로비스트", r"LD-[12]\b|lobbying disclosure|로비 공개\(LDA\)"),
              ("커넥티드카", r"커넥티드\s*카", r"connected vehicle"),
              # 12-07: 「[단독] LG화학, 英 PVC 반덤핑 조사에 뿔났다…」(12-04) ↔ 11-27 영국 TRA 공개기록 LG화학 제출 문서(Suspension Polyvinyl Chloride)
-             ("PVC", r"PVC|폴리염화비닐", r"\bPVC\b|polyvinyl chloride"), ("폴리실리콘", r"폴리실리콘", r"polysilicon")]
+             ("PVC", r"PVC|폴리염화비닐", r"\bPVC\b|polyvinyl chloride"), ("폴리실리콘", r"폴리실리콘", r"polysilicon"),
+             # 12-18: 「[단독]현대스틸·휴스틸·넥스틸...美, 한국산 송유관 반덤핑 관세 0%→...」(12-16 23:34)가 34분 앞 미국 관보 'Welded Line Pipe'
+             # 최종이 아니라 무역협회 DB '스탠다드 강관'(536시간 앞)에 붙었다 — 송유관(라인파이프)은 강관 안의 다른 품목
+             ("송유관", r"송유관|라인\s*파이프", r"line pipe")]
 SPECIFIC_RX = [(name, re.compile(ko), re.compile(en, re.I)) for name, ko, en in SPECIFICS]
 # 회사 이름 속 품목 낱말은 사건 낱말이 아니다(11-09: 기사 'LS전선'의 전선 ↔ 항목 'LS Cable & System'의 cable로 '먼저'가 됨).
 # 기사 쪽은 그 기사의 회사 이름을 지운 제목, 항목 쪽은 아래 영문 회사 이름을 지운 글로 품목을 맞춘다.
@@ -165,7 +170,10 @@ GENERIC_WORDS = {"공장", "배터리", "미국", "생산", "가격", "투자", 
                  "로비",
                  # 12-12: '전기차'는 현대차·기아 무상수리·연비·인증 항목 대부분에 든다 — 「[단독] 현대차, BYD 배터리까지 뜯어본다…정의선의 中
                  # 전기차 승부수」(12-10)가 12-01 무상수리 공지 '아이오닉6 등 4차종 무선충전 유닛'과 '배터리·전기차'로 '먼저 잡은 후보'가 됐다
-                 "전기차"}
+                 "전기차",
+                 # 12-18: '투쟁'은 노조 성명·보도자료 거의 모두에 든다 — 「[단독] 현대차 노조, 사내 방송국 '타격' 투쟁…」(12-15)이 40일 앞
+                 # 금속노조 '금속노동자대회 취재요청'과 '노사·쟁의·투쟁'으로 '먼저 잡은 후보'가 됐다
+                 "투쟁"}
 
 
 def has_word(w, text):
@@ -253,7 +261,7 @@ TRADE_COUNTRIES = [(n, re.compile(t), re.compile(i)) for n, t, i in TRADE_COUNTR
 TRADE_NAMES = {n for n, _, _ in TRADE_COUNTRIES}
 # 12-07: 무역구제 기사의 철강 품목과 항목 품목이 다르면(열연 기사 ↔ 냉연 재심 항목) 같은 사건이 아니다 — 「[단독]포스코·현대제철, 美 열연강판
 # 반덤핑·상계관세 재심…」(12-02)이 11-23 무역협회 DB '미국 상계관세 냉간압연강판 재심 예비판정'과 '관세·무역구제·재심'으로 '먼저 잡은 후보'가 됐다
-STEEL_PRODUCTS = {"강관", "후판", "열연", "냉연", "도금강판", "석도강판", "철근", "선재", "스테인리스"}
+STEEL_PRODUCTS = {"강관", "후판", "열연", "냉연", "도금강판", "석도강판", "철근", "선재", "스테인리스", "송유관"}
 
 
 def steel_products(text, korean=True):
