@@ -91,19 +91,93 @@ export const llmText = (r) => (typeof r?.response === 'string' ? r.response
 const NO_ACCESS = /\b50(18|35)\b|not allowed to access|requires? (the )?workers paid/i;
 const noAccess = new Set();
 
-async function viaLlm(env, text, kind = 'title', errs = []) {
+// 12-18: Workers AI 사용량 눈금 — 무료 하루 한도(10,000 neurons)가 언제·어디에 쓰이는지 몰랐다(12-17 밤 소진, 12-18 13:25 잠깐 풀린 뒤 14:11 다시 소진).
+// 부를 때마다 모델·종류(제목 하나·제목 묶음·요약·번역 전용 모델)·성공·한도 소진·토큰을 모아 요청 끝에 저장소(ai_use, 시간별)에 더한다.
+// 토큰은 응답의 usage(prompt_tokens·completion_tokens)를 쓰고, 없으면 글자 수로 어림한다(est). 글자·번역문은 저장하지 않는다
+export const NEURONS_PER_M = {   // [입력, 출력] neurons per M tokens — developers.cloudflare.com/workers-ai/platform/pricing (12-18 확인)
+  'llama-4-scout-17b-16e-instruct': [24545, 77273],
+  'llama-3.3-70b-instruct-fp8-fast': [26668, 204805],
+  'llama-3.1-8b-instruct': [25608, 75147],
+  'm2m100-1.2b': [31050, 31050],
+};
+export const approxTokens = (s) => {
+  const t = String(s ?? '');
+  const ascii = (t.match(/[\x00-\x7f]/g) ?? []).length;
+  return Math.ceil(ascii / 4 + (t.length - ascii) / 1.5);
+};
+function meter(uses, model, kind, { r, err, input = '', output = '' } = {}) {
+  if (!Array.isArray(uses)) return;
+  const u = r?.usage ?? r?.result?.usage;
+  const real = Number.isFinite(u?.prompt_tokens) && Number.isFinite(u?.completion_tokens);
+  uses.push({ model: modelName(model), kind, ok: !err && Boolean(output), quota: Boolean(err) && QUOTA_OUT.test(errText(err)),
+    tin: err ? 0 : real ? u.prompt_tokens : approxTokens(input), tout: err ? 0 : real ? u.completion_tokens : approxTokens(output), est: !err && !real });
+}
+// radar_health 한 줄: 오늘(00:00 UTC = 09:00 KST부터) 사용량을 문서 요율로 뉴런 어림, 종류별·시간별(KST), 최근 한도 소진 → 다시 성공한 시각
+const KIND_KO = { summary: '요약', batch: '제목 묶음', title: '제목 하나씩', mt: '번역 전용 모델' };
+export function aiUseLine(rows, now) {
+  if (!Array.isArray(rows) || !rows.length) return '';
+  const day0 = new Date(Math.floor(now.getTime() / 86400000) * 86400000).toISOString().slice(0, 13);
+  const kst = (hour) => {
+    const d = new Date(Date.parse(`${hour}:00:00Z`) + 9 * 3600000);
+    return { md: `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`, h: `${String(d.getUTCHours()).padStart(2, '0')}시` };
+  };
+  const nr = (r) => { const rate = NEURONS_PER_M[r.model]; return rate ? (Number(r.tin) * rate[0] + Number(r.tout) * rate[1]) / 1e6 : null; };
+  const sum = (xs, k) => xs.reduce((a, r) => a + Number(r[k] || 0), 0);
+  const tok = (v) => (v >= 1e4 ? `${(v / 1e4).toFixed(1)}만` : String(v));
+  const today = rows.filter((r) => r.hour >= day0);
+  const parts = [];
+  if (today.length) {
+    const neurons = today.reduce((a, r) => a + (nr(r) ?? 0), 0);
+    const noRate = today.filter((r) => nr(r) === null && (Number(r.tin) || Number(r.tout))).reduce((a, r) => a + Number(r.calls), 0);
+    const kinds = Object.entries(today.reduce((a, r) => ({ ...a, [r.kind]: (a[r.kind] ?? 0) + (nr(r) ?? 0) }), {}))
+      .filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${KIND_KO[k] ?? k} ${Math.round(v).toLocaleString('en-US')}`);
+    const hours = new Map();
+    for (const r of today) { const h = hours.get(r.hour) ?? { ok: 0, quota: 0 }; h.ok += Number(r.ok); h.quota += Number(r.quota); hours.set(r.hour, h); }
+    const okHours = [...hours].filter(([, h]) => h.ok).map(([hour, h]) => `${kst(hour).h} ${h.ok}`);
+    const firstOut = [...hours].find(([, h]) => h.quota);
+    const est = sum(today, 'est');
+    parts.push(`약 ${Math.round(neurons).toLocaleString('en-US')}뉴런 / 무료 10,000${noRate ? ` (요율 모르는 모델 ${noRate}번 뺌)` : ''}`,
+      `호출 ${sum(today, 'calls')}(성공 ${sum(today, 'ok')} · 한도 소진 응답 ${sum(today, 'quota')})`,
+      `토큰 입력 ${tok(sum(today, 'tin'))} · 출력 ${tok(sum(today, 'tout'))}${est ? `(글자 수 어림 ${est}번)` : ''}`);
+    if (kinds.length) parts.push(`종류별 ${kinds.join(' · ')}`);
+    if (okHours.length) parts.push(`시간별 성공(KST) ${okHours.join(' · ')}`);
+    if (firstOut) parts.push(`한도 소진 응답 ${kst(firstOut[0]).h}부터`);
+  } else parts.push('오늘 호출 없음');
+  // 최근 기록에서 처음 한도 소진 응답이 나온 시각과 그 뒤 처음 다시 성공한 시각(무료 한도가 언제 다시 차는지 보려고)
+  const all = [...rows].sort((a, b) => (a.hour < b.hour ? -1 : 1));
+  const out = all.find((r) => Number(r.quota));
+  const back = out && all.find((r) => r.hour > out.hour && Number(r.ok));
+  if (out) parts.push(`최근 기록: 한도 소진 처음 ${kst(out.hour).md} ${kst(out.hour).h}${back ? ` → 다시 성공 ${kst(back.hour).md} ${kst(back.hour).h}` : ' → 그 뒤 성공 없음'}`);
+  return `[기자 전용] · Workers AI 사용(오늘 09:00 KST부터 · 문서 요율로 어림): ${parts.join(' · ')}`;
+}
+
+export function sumUses(uses) {
+  const by = new Map();
+  for (const x of uses ?? []) {
+    const k = `${x.model}|${x.kind}`;
+    const a = by.get(k) ?? { model: x.model, kind: x.kind, calls: 0, ok: 0, quota: 0, tin: 0, tout: 0, est: 0 };
+    a.calls += 1; a.ok += x.ok ? 1 : 0; a.quota += x.quota ? 1 : 0; a.tin += x.tin; a.tout += x.tout; a.est += x.est ? 1 : 0;
+    by.set(k, a);
+  }
+  return [...by.values()];
+}
+
+async function viaLlm(env, text, kind = 'title', errs = [], uses = null) {
   const order = (goodModel ? [goodModel, ...LLM_MODELS.filter((m) => m !== goodModel)] : LLM_MODELS).filter((m) => !noAccess.has(m));
   const summary = kind === 'summary';
   for (const model of order) {
+    const system = summary ? SUMMARY_SYSTEM : SYSTEM;
     try {
-      const r = await env.AI.run(model, { messages: [{ role: 'system', content: summary ? SUMMARY_SYSTEM : SYSTEM }, { role: 'user', content: text }],
+      const r = await env.AI.run(model, { messages: [{ role: 'system', content: system }, { role: 'user', content: text }],
         max_tokens: summary ? 360 : 160, temperature: 0.1 });
       const raw = llmText(r);
       const ko = summary ? cleanSummary(raw) : cleanOutput(raw);
+      meter(uses, model, summary ? 'summary' : 'title', { r, input: system + text, output: ko ? raw : '' });
       if (ko) { goodModel = model; return { ko, status: summary ? 'summarized_ai' : 'translated_ai', model }; }
       errs.push(`${modelName(model)}: ${raw ? '쓸 한국어 없음' : `응답 꼴 ${Object.keys(r ?? {}).slice(0, 5).join(',') || '빈 값'}`}`);
     } catch (e) {   // 없는 모델·한도 초과 — 다음 모델
       errs.push(`${modelName(model)}: ${errText(e)}`);
+      meter(uses, model, summary ? 'summary' : 'title', { err: e });
       if (NO_ACCESS.test(errText(e))) noAccess.add(model);
     }
   }
@@ -143,13 +217,15 @@ export function latinKept(src, ko) {
   return (String(ko ?? '').match(/[A-Za-z][A-Za-z0-9&-]+/g) ?? []).every((w) => s.includes(w.toLowerCase()));
 }
 
-async function viaLlmBatch(env, texts, errs = []) {
+async function viaLlmBatch(env, texts, errs = [], uses = null) {
   const order = (goodModel ? [goodModel, ...LLM_MODELS.filter((m) => m !== goodModel)] : LLM_MODELS).filter((m) => !noAccess.has(m));
   for (const model of order) {
+    const user = texts.map((t, i) => `${i + 1}. ${t}`).join('\n');
     try {
       const r = await env.AI.run(model, { messages: [{ role: 'system', content: SYSTEM + BATCH_NOTE },
-        { role: 'user', content: texts.map((t, i) => `${i + 1}. ${t}`).join('\n') }], max_tokens: 60 * texts.length + 40, temperature: 0.1 });
+        { role: 'user', content: user }], max_tokens: 60 * texts.length + 40, temperature: 0.1 });
       const lines = parseBatch(llmText(r), texts.length);
+      meter(uses, model, 'batch', { r, input: SYSTEM + BATCH_NOTE + user, output: lines ? llmText(r) : '' });
       if (!lines) { errs.push(`${modelName(model)}: 묶음 번호 꼴 어긋남`); continue; }
       goodModel = model;
       return lines.map((line, i) => {
@@ -158,19 +234,21 @@ async function viaLlmBatch(env, texts, errs = []) {
       });
     } catch (e) {
       errs.push(`${modelName(model)}: ${errText(e)}`);
+      meter(uses, model, 'batch', { err: e });
       if (NO_ACCESS.test(errText(e))) noAccess.add(model);
     }
   }
   return null;
 }
 
-async function viaMt(env, text, errs = []) {
+async function viaMt(env, text, errs = [], uses = null) {
   try {
     const r = await env.AI.run(MT_MODEL, { text, source_lang: 'english', target_lang: 'korean' });
     const ko = cleanOutput(r?.translated_text ?? r?.result?.translated_text);
+    meter(uses, MT_MODEL, 'mt', { r, input: text, output: ko ? String(r?.translated_text ?? r?.result?.translated_text ?? '') : '' });
     if (ko) return { ko, status: 'translated_ai_mt', model: MT_MODEL };
     errs.push(`${modelName(MT_MODEL)}: 쓸 한국어 없음`);
-  } catch (e) { errs.push(`${modelName(MT_MODEL)}: ${errText(e)}`); }
+  } catch (e) { errs.push(`${modelName(MT_MODEL)}: ${errText(e)}`); meter(uses, MT_MODEL, 'mt', { err: e }); }
   return null;
 }
 
@@ -194,6 +272,7 @@ export async function translateRoute(request, env) {
   }
   const results = [];
   const save = [];
+  const uses = [];
   let quotaOut = '';
   // 12-18: 제목 묶음(batch: true) — 저장에 없는 제목을 BATCH_MAX개씩 한 번에. 못 받은 줄은 아래에서 하나씩
   const batched = new Map();
@@ -202,7 +281,7 @@ export async function translateRoute(request, env) {
     for (let k = 0; k < miss.length && !quotaOut; k += BATCH_MAX) {
       const part = miss.slice(k, k + BATCH_MAX);
       const errs = [];
-      const got = part.length > 1 ? await viaLlmBatch(env, part.map((i) => pres[i]), errs) : null;
+      const got = part.length > 1 ? await viaLlmBatch(env, part.map((i) => pres[i]), errs, uses) : null;
       if (!got && errs.some((e) => QUOTA_OUT.test(e))) quotaOut = `한도 소진 — ${errs.join(' | ')}`.slice(0, 300);
       (got ?? []).forEach((res, j) => { if (res) batched.set(part[j], res); });
     }
@@ -217,7 +296,7 @@ export async function translateRoute(request, env) {
     if (quotaOut) { results.push({ ko: '', status: 'failed', reason: quotaOut }); continue; }
     // 요약은 언어 모델로만(번역 전용 모델로 긴 본문을 옮기면 요약이 아니라 번역이 된다)
     const errs = [];
-    const res = (await viaLlm(env, pres[i], kind, errs)) ?? (kind === 'title' ? await viaMt(env, pres[i], errs) : null)
+    const res = (await viaLlm(env, pres[i], kind, errs, uses)) ?? (kind === 'title' ? await viaMt(env, pres[i], errs, uses) : null)
       ?? { ko: '', status: 'failed', reason: errs.join(' | ').slice(0, 300) };
     if (res.status === 'failed' && errs.some((e) => QUOTA_OUT.test(e))) quotaOut = `한도 소진 — ${res.reason}`.slice(0, 300);
     if (res.ko && res.status !== 'failed') save.push({ key: keys[i], ko: res.ko, status: res.status, model: res.model ?? '' });
@@ -225,6 +304,9 @@ export async function translateRoute(request, env) {
   }
   if (save.length && env.STORE) {
     try { await storeOp(ctx, 'trcache.put', { rows: save }); } catch { /* 저장 실패 — 번역 결과는 그대로 돌려준다 */ }
+  }
+  if (uses.length && env.STORE) {   // 사용량 눈금(시간은 UTC 'YYYY-MM-DDTHH') — 실패해도 번역 결과는 그대로
+    try { await storeOp(ctx, 'aiuse.add', { hour: ctx.now.toISOString().slice(0, 13), rows: sumUses(uses) }); } catch { /* 눈금 저장 실패 */ }
   }
   return Response.json({ results }, { headers: { 'Cache-Control': 'no-store' } });
 }
