@@ -128,6 +128,7 @@ export function deskType(x) {
 }
 
 const RANK = { strong: 0, normal: 1, weak: 2 };
+const PATENT_BUZZ_SHOWN = 3;
 const dayOf = (x) => String(x.date ?? '').slice(0, 10);
 // 같은 공시 내용 열쇠: 같은 날 + 줄의 '주요내용' 뒤 글(띄어쓰기 빼고 30자 넘게) — 회사 이름은 넣지 않는다(자회사·지주가 같은 내용을 따로 공시)
 export function sameFilingKey(x) {
@@ -266,6 +267,8 @@ export async function scoopDesk(ctx, args) {
     const k = listRow ? `${r.x.kind}|${r.x.url}` : `${r.x.watch}|${r.x.company}|${r.x.kind}|${dayOf(r.x)}`;
     seen.set(k, (seen.get(k) ?? 0) + 1);
     if (seen.get(k) > (listRow ? 1 : 2)) { folded += 1; continue; }
+    // 12-18: 화제성 특허는 날마다 최대 셋(KIPRIS)·주 1회 해외 공개가 쌓인다 — 최근 셋만 후보에(나머지는 radar_today·patents_abroad)
+    if (r.type.key === 'patentbuzz' && shown.filter((y) => y.type.key === 'patentbuzz').length >= PATENT_BUZZ_SHOWN) { folded += 1; continue; }
     shown.push(r);
   }
 
