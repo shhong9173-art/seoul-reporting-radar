@@ -99,16 +99,30 @@ def first_bytes(r, n):
             close()
 
 
+MAX_DELAY = 5.0   # 12-18: rra.go.kr robots.txt의 Crawl-delay 86400초를 탐침이 보지 않고 쪽을 여러 개 읽었다 — 요청 간격이 이보다 길면 더 부르지 않는다
+
+
+def crawl_delay(text):
+    rp = urllib.robotparser.RobotFileParser()
+    rp.parse((text or "").splitlines())
+    d = rp.crawl_delay(UA_NAME)
+    return float(d) if d is not None else None
+
+
 def robots(get, host, paths, out, clock):
     t0 = clock()
     r = _get(get, host + "/robots.txt", out, f"{urlparse(host).netloc} robots")
     if r is None:
         return None
+    delay = crawl_delay(r.text) if r.status_code == 200 and isinstance(r.text, str) else None
     if r.status_code == 200:
         oks = {p: robots_ok(r.text, p) for p in paths}
     else:
         oks = {p: (True if 400 <= r.status_code < 500 else None) for p in paths}
-    out(f"::notice title=rra-probe::{urlparse(host).netloc} robots HTTP {r.status_code}({round(clock() - t0, 1)}초) · 허용 {oks}")
+    if delay is not None and delay > MAX_DELAY:
+        oks = {p: False for p in paths}
+    out(f"::notice title=rra-probe::{urlparse(host).netloc} robots HTTP {r.status_code}({round(clock() - t0, 1)}초) · 허용 {oks}"
+        f"{f' · 요청 간격 {delay:g}초 — 더 부르지 않음' if delay is not None and delay > MAX_DELAY else ''}")
     return oks
 
 

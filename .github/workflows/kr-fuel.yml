@@ -4,7 +4,7 @@ name: Korea Fuel Economy Filings Watch
 # 11-14: 같은 실행이 자동차리콜센터 '무상점검·수리' 게시판(scripts/kr_free_repair.py)의 출입처 브랜드 새 공지도 읽는다.
 # 게시판은 평일 11:30·14:30·16:30에도 본다(Cloudflare 요청) — 그 실행들은 연비 API를 다시 부르지 않는다.
 # 11-22: 출입처 공지마다 한 번 미국 NHTSA 리콜 공개 API(recallsByVehicle)로 같은 차종·연식·부품 낱말 리콜을 찾는다(scripts/free_repair_us.py).
-# 12-18: 같은 실행이 국립전파연구원 전파인증(적합성평가) 새 목록·처분 목록(scripts/kr_radio_cert.py)도 GET으로 읽는다 — 출입처 상호의 새 인증·처분.
+# 12-18: 국립전파연구원 전파인증(scripts/kr_radio_cert.py)도 붙였으나 robots.txt 요청 간격 86400초(하루 한 번)를 확인해 꺼 둠(kr_fuel_watch.RADIO_ON).
 # 결과는 기자 전용 저장소로만, 공개 로그는 건수만.
 on:
   push:

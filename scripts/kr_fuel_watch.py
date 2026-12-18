@@ -328,10 +328,15 @@ def run_any(keys, **kw):
     return (doc if keys else run("", **kw)), None, refused
 
 
+# 12-18 첫 실제 실행: 국립전파연구원 robots.txt가 요청 간격(Crawl-delay) 86400초 — 하루 한 번만 부르라는 뜻이라 쪽을 넘겨 읽을 수 없다.
+# 수집기(kr_radio_cert.py)는 그 규칙을 보고 읽지 않았다. 규칙이 바뀌거나 쪽 넘김 없는 공개 경로(인증 목록 파일·API)가 생길 때까지 끈다.
+RADIO_ON = False
+
+
 def build(previous, now, keys, *, get=None, session=None, sleep=time.sleep, us_get=None, tsbs=None, invs=None, radio=False):
     """한 번 실행의 저장 문서. 돌려줌: (doc, {keyName, refused, fuelFailed, free, radio}).
     연비 목록과 무상점검·수리 게시판(kr_free_repair.py)은 따로 읽는다 — 한쪽이 실패해도 다른 쪽은 저장한다.
-    radio=True면 국립전파연구원 전파인증 새 목록·처분 목록(kr_radio_cert.py, 12-18)도 읽어 radioCerts 구역에 싣는다(정기 실행은 main이 켠다)."""
+    radio=True면 국립전파연구원 전파인증 새 목록·처분 목록(kr_radio_cert.py, 12-18)도 읽어 radioCerts 구역에 싣는다(정기 실행은 RADIO_ON — 지금 꺼 둠)."""
     import kr_free_repair
     stamp = now.isoformat(timespec="seconds")
     prev = previous if isinstance(previous, dict) else None
@@ -404,7 +409,7 @@ def main():
             invs = us_doc.get("investigations") or []
         except private_store.StoreError as e:
             print(f"::warning title=kr-fuel-tsbs::미국 제조사 통신 저장소 조회 실패({e}) — 이번 실행은 통신 대조 안 함")
-    doc, info = build(previous, now, keys, tsbs=tsbs, invs=invs, radio=True)
+    doc, info = build(previous, now, keys, tsbs=tsbs, invs=invs, radio=RADIO_ON)
     fcheck = doc["checks"][1]
     fitems = (info["free"] or {}).get("items", [])
     print(f"::notice title=kr-free-repair::무상점검·수리 게시판 상태 {fcheck['status']} · 목록 {fcheck.get('pages', 0)}쪽 {fcheck.get('returned', 0)}건(전체 {fcheck.get('total')}) · "

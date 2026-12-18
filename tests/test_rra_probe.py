@@ -79,6 +79,14 @@ class RraProbe(unittest.TestCase):
         self.assertEqual(rep["rra"]["robots"], {"/": False, "/ko/": False})
         self.assertEqual(rep["data"]["robots"][p.DATASET], False)
 
+    def test_crawl_delay_stops_like_a_block_12_18(self):
+        # 12-18 첫 실제 수집: rra.go.kr robots.txt는 요청 간격 86400초 — 탐침도 쪽을 읽지 않는다
+        routes = [(lambda u, h: u.endswith("robots.txt"), R(200, "User-agent: *\nCrawl-delay: 86400\nAllow: /\n"))]
+        rep, log, got = self.run_probe(routes)
+        self.assertEqual([u for u, _ in got], ["https://www.rra.go.kr/robots.txt", "https://www.data.go.kr/robots.txt"])
+        self.assertEqual(rep["rra"]["robots"], {"/": False, "/ko/": False})
+        self.assertIn("요청 간격 86400초 — 더 부르지 않음", log)
+
     def test_header_without_column_words_is_masked(self):
         routes = [
             (lambda u, h: u.endswith("robots.txt"), R(404)),

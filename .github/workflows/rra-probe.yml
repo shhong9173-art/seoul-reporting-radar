@@ -1,13 +1,9 @@
 name: Radio Certification (RRA) Reachability Probe
 # 국립전파연구원 적합성평가(전파인증) 공개 기록이 GitHub 실행에서 닿는지·꼴 첫 확인(12-18) — 12-16 경쟁지 단독 「현대차, 로봇 두뇌 모델 'RION' 첫 전파인증」
 # robots.txt가 막으면 그 갈래는 더 부르지 않는다. GET만(파일은 Range로 앞 4KB·끝 16KB만, 흘려 받기). 로그는 상태·크기·경로·건수·열 이름·날짜만, 저장 안 함
+# 12-18: 첫 실제 수집에서 rra.go.kr robots.txt의 요청 간격(Crawl-delay) 86400초를 확인 — 쪽을 여러 개 읽는 탐침은 다시 돌리지 않는다.
+# push로 저절로 돌지 않게 수동 실행만 남긴다(돌려도 요청 간격이 5초보다 길면 robots.txt만 읽고 멈춘다).
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/rra_probe.py'
-      - 'tests/test_rra_probe.py'
-      - '.github/workflows/rra-probe.yml'
   workflow_dispatch:
 permissions:
   contents: read
