@@ -189,6 +189,24 @@ class RunTests(unittest.TestCase):
         self.assertTrue(all(c["status"] == "waiting" for c in doc["checks"]))
         self.assertIn("CLIENT.RobotDetected", doc["checks"][0]["reason"])
 
+    def test_time_budget_leaves_rest_waiting_12_18(self):
+        # 12-18: EPO가 바빠 검색 간격이 길어져도 작업 제한에 걸려 결과를 통째로 잃지 않게 — 예산을 넘기면 남은 회사는 묻지 않고 대기
+        fake = Fake([])
+        ticks = iter([0, 10])                                   # 시작 0초 · 첫 회사 앞 10초 · 그 뒤는 2000초
+        doc = w.run(CFG, None, NOW, key="k", secret="s", post=fake.post, get=fake.get, sleep=fake.sleep,
+                    clock=lambda: next(ticks, 2000), budget=1500)
+        self.assertEqual(len(fake.calls), 1)                    # 예산 안의 첫 회사만 물음
+        self.assertEqual([c["status"] for c in doc["checks"]], ["ok", "waiting", "waiting"])
+        self.assertIn("실행 시간 예산(25분)", doc["checks"][1]["reason"])
+        self.assertIn("EPO 거절 아님", doc["throttle"]["stopped"])
+        self.assertTrue(all(c["status"] == "waiting" for c in doc["usChecks"]))
+        self.assertEqual(doc["status"], "partial")
+        self.assertEqual(doc["elapsedSec"], 2000)
+        self.assertEqual(w.plan(doc, NOW + dt.timedelta(hours=8)), {"현대자동차", "포스코", "LG화학"})   # 토 14:40 재시도 칸에서 이어 읽음
+        quick = go(Fake([]))                                    # 기본 시계: 예산 안이면 모두 정상
+        self.assertEqual(quick["status"], "complete")
+        self.assertLess(quick["elapsedSec"], 60)
+
     def test_retry_asks_only_unsettled_and_keeps_baseline_rule(self):
         black = Resp(200, body([ex("EP", "4567890", "A1", "20261020", ["Hyundai Motor Company"])]), headers={"X-Throttling-Control": BLACK})
         first = go(Fake([("Hyundai Motor", black)]))

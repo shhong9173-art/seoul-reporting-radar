@@ -44,6 +44,8 @@ RECENT_NEW_DAYS = 14   # 첫 실행 기준선에서도 공개일이 이 안이�
 US_WINDOW_DAYS = 21  # 미국 공개 창(매주 3주를 겹쳐 읽음 — 색인이 늦게 붙는 공개까지)
 US_MAX_PAGES = 4
 US_KEEP_DAYS = 35
+RUN_BUDGET_SEC = 25 * 60   # 12-18: 실행 시간 예산 — 넘으면 남은 회사는 묻지 않고 대기(같은 주말 재시도 칸에서 그 회사만 이어 읽음).
+                           # 작업 제한(45분)에 걸려 그때까지 읽은 결과까지 통째로 잃지 않게(EPO가 바쁘면 검색 간격이 10~24초로 늘어난다)
 MAX_BYTES = 1_800_000   # Worker 저장 한도 2,000,000바이트 아래로
 
 KIPRIS_FILES = (ROOT / "digests" / "patent_hunt_latest.json", ROOT / "digests" / "patent_hunt_weekly_latest.json")
@@ -453,7 +455,10 @@ def plan(previous, now, *, force=False):
     return {c["company"] for c in (previous.get("checks") or []) + (previous.get("usChecks") or []) if c.get("status") != "ok"}
 
 
-def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=None, kipris=None):
+def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=None, kipris=None,
+        clock=time.monotonic, budget=RUN_BUDGET_SEC):
+    t0 = clock()
+    over = f"실행 시간 예산({int(budget // 60)}분)을 넘겨 남은 회사는 대기 — EPO 거절 아님"
     prev = previous if isinstance(previous, dict) and previous.get("schema") == SCHEMA else {}
     baselined = set(prev.get("baselinedCompanies") or [])
     stamp = now.isoformat(timespec="seconds")
@@ -481,6 +486,8 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
         if token is None:
             checks.append({"company": c["company"], "query": c["query"], "status": "failed", "error": tok_err, "checkedAt": stamp})
             continue
+        if not stopped and clock() - t0 > budget:
+            stopped = over
         if stopped:
             checks.append({"company": c["company"], "query": c["query"], "status": "waiting", "reason": stopped, "checkedAt": stamp})
             continue
@@ -604,6 +611,8 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
         if token is None:
             us_checks.append({"company": c["company"], "status": "failed", "error": tok_err, "checkedAt": stamp})
             continue
+        if not stopped and clock() - t0 > budget:
+            stopped = over
         if stopped:
             us_checks.append({"company": c["company"], "status": "waiting", "reason": stopped, "checkedAt": stamp})
             continue
@@ -695,7 +704,7 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
         "throttle": {**last, **({"stopped": stopped} if stopped else {})},
         **({"retry": {"at": stamp, "companies": sorted(only, key=lambda n: order.get(n, 999))}} if only is not None else {}),
         "checks": checks, "filings": kept, "fresh": fresh, "seen": seen[-SEEN_KEEP:],
-        "rules": RULES, "confirmedScoops": 0,
+        "rules": RULES, "confirmedScoops": 0, "elapsedSec": round(clock() - t0),
     }
     if refixed or redropped:
         doc["rechecked"] = {"at": stamp, "fixed": refixed, "dropped": redropped}
@@ -775,12 +784,13 @@ def main():
     th = doc.get("throttle") or {}
     print(f"::notice title=epo-patents::상태 {doc['status']} · 회사 {' · '.join(f'{k} {v}' for k, v in sorted(counts.items()))}"
           f" · 저장 공개 {len(doc['filings'])} · 새 공개 {len(doc['fresh'])} · 기준선 회사 {len(doc['baselinedCompanies'])}"
-          f" · EPO 서버 {th.get('state') or '?'}/검색 {th.get('search') or '?'}{' · ' + th['stopped'] if th.get('stopped') else ''}")
+          f" · EPO 서버 {th.get('state') or '?'}/검색 {th.get('search') or '?'}{' · ' + th['stopped'] if th.get('stopped') else ''}"
+          f" · 걸린 시간 {doc.get('elapsedSec', '?')}초(예산 {RUN_BUDGET_SEC}초)")
     us = doc.get("usChecks") or []
     us_ok = [c for c in us if c.get("status") == "ok"]
     print(f"::notice title=epo-patents-us::미국 공개 조회 정상 {len(us_ok)}/{len(us)} · 받은 {sum(c.get('got', 0) for c in us_ok)}"
           f" · 출입처 {sum(c.get('matched', 0) for c in us_ok)} · 기준선 {sum(1 for c in us_ok if c.get('baseline'))}곳"
-          f" · 300건 넘어 잘림 {sum(1 for c in us_ok if c.get('truncated'))}곳 · 저장 미국 공개 {sum(1 for f in doc['filings'] if f.get('country') == 'US')}"
+          f" · {PAGE * US_MAX_PAGES}건 넘어 잘림 {sum(1 for c in us_ok if c.get('truncated'))}곳 · 저장 미국 공개 {sum(1 for f in doc['filings'] if f.get('country') == 'US')}"
           f" · 새 미국 공개 {sum(1 for f in doc['filings'] if f.get('country') == 'US' and f['id'] in set(doc['fresh']))}")
     print(f"::notice title=epo-patents-kr::국내 공개 연결 {link_note(doc.get('krLinks') or {}, kipris)} · 우선권 꼴 {prio_shapes(doc['filings'])}")
     errors = sorted({c.get("error") for c in doc["checks"] + (doc.get("usChecks") or []) if c.get("error")})
