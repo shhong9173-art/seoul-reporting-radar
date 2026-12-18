@@ -338,6 +338,37 @@ class SitemapProbe(unittest.TestCase):
         p.url_check(["marker:Kia", "https://stats.example/vehicle-data/car-registrations/"], get=get, out=lines.append, sleep=lambda s: None)
         self.assertFalse(any("표 1/2" in x for x in lines))
 
+    def test_rss_dates_mode_counts_date_windows_without_titles_12_18(self):
+        import datetime as _dt
+        now = _dt.datetime(2026, 12, 18, 3, 0, tzinfo=_dt.timezone.utc)
+        rss = ('<rss xmlns:News="https://www.bing.com/news/search?q=x&amp;format=rss"><channel>'
+               "<item><title>Secret headline one</title><pubDate>Thu, 18 Dec 2026 01:00:00 GMT</pubDate><News:Source>Reuters</News:Source></item>"
+               "<item><title>Secret headline two</title><pubDate>Mon, 15 Dec 2026 01:00:00 GMT</pubDate><News:Source>Reuters</News:Source></item>"
+               "<item><title>Secret headline three</title><pubDate>Mon, 01 Dec 2026 01:00:00 GMT</pubDate><News:Source>Bloomberg</News:Source></item>"
+               "<item><title>No date</title></item></channel></rss>").encode()
+        line = p.rss_dates(rss, now)
+        self.assertIn("건수 4 · 날짜 있음 3 · 24시간 안 1 · 96시간 안 2 · 7일 안 2", line)
+        self.assertIn("가장 새 12-18 10:00 · 가장 옛 12-01 10:00", line)
+        self.assertIn("앞 5건 [12-18 10:00, 12-15 10:00, 12-01 10:00, ?]", line)
+        self.assertIn("매체 2곳 Reuters:2, Bloomberg:1", line)
+        self.assertNotIn("Secret", line)
+        self.assertEqual(p.rss_dates(b"not xml"), "XML 아님")
+        lines, seen_headers = [], []
+
+        def get(url, headers=None, timeout=None):
+            if url.endswith("/robots.txt"):
+                return R(404)
+            seen_headers.append(headers)
+            return R(200, content=rss, headers={"Content-Type": "application/rss+xml; charset=utf-8"})
+        p.url_check(["mode:rss-dates", "ua:global", "https://news.example/news/search?q=site%3Areuters.com+Hyundai&format=rss",
+                     "https://news.example/news/search?q=Hyundai&format=rss"], get=get, out=lines.append, sleep=lambda s: None)
+        blob = "\n".join(lines)
+        self.assertIn("#1 news.example/news/search RSS 날짜 — 건수 4", blob)
+        self.assertIn("#2 news.example/news/search RSS 날짜", blob)
+        self.assertNotIn("reuters.com", blob)                                     # 질의는 로그에 안 남긴다
+        self.assertNotIn("Secret", blob)
+        self.assertEqual(seen_headers[0], p.GLOBAL_COLLECTOR_HEADERS)
+
     def test_robots_only_mode_does_not_call_the_urls_12_17(self):
         calls, lines = [], []
 
