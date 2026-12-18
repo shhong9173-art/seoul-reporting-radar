@@ -65,6 +65,16 @@ GROUP = {"한국타이어앤테크놀로지": "한국타이어", "S-Oil": "S-OIL
          "아우디": "폭스바겐", "아우디코리아": "폭스바겐",
          # 12-06: [단독] 색인의 줄임·한글 이름 — 레이더 항목은 정식 이름으로 적는다(에쓰오일 기사 4건이 S-OIL 항목과 회사가 달라 '없음'이 될 수 있었다)
          "SK이노": "SK이노베이션", "금호석화": "금호석유화학", "에쓰오일": "S-OIL", "현대오일뱅크": "HD현대오일뱅크"}
+# 12-19: 기자 직접 출입처(canon 뒤 이름) — 자동차·부품·타이어 16, 철강·비철 10, 전력·전선·에너지 9, 화학·소재 6, 석유화학·정유.
+# 색인은 업종 [단독]을 넓게 모아 배터리(LG에너지솔루션·삼성SDI·SK온·천보)·효성중공업·BYD 같은 회사도 들어온다 — 이 회사들만 나온 기사는
+# 레이더가 회사 단위로 보지 않아 늘 '없음'이 된다(12-18 '없음' 9건이 모두 배터리 회사). '출입처 밖'으로 따로 세고 판정 수에서 뺀다.
+# 'GM'은 한국 기사에서 한국GM(GM 한국사업장)을 가리키는 일이 많아 넣는다
+BEAT = {"현대차", "기아", "현대모비스", "현대위아", "HL만도", "한국GM", "GM", "KG모빌리티", "르노코리아", "벤츠", "BMW", "폭스바겐", "혼다",
+        "한국타이어", "넥센타이어", "금호타이어", "포스코", "현대제철", "KG스틸", "세아제강", "동국제강", "동국씨엠", "고려아연", "영풍",
+        "HD현대일렉트릭", "LS일렉트릭", "대한전선", "LS전선", "LS MnM", "LS엠앤엠", "LS", "두산에너빌리티", "GS", "GS칼텍스",
+        "한화솔루션", "OCI", "OCI테라서스", "태광산업", "태광", "동성케미칼", "동성케미컬", "DL케미칼", "LG화학", "롯데케미칼", "금호석유화학",
+        "S-OIL", "SK이노베이션", "HD현대오일뱅크"}
+OUT_OF_BEAT = "출입처 밖"
 # 리콜 원보고서 공급사 칸·결함 설명의 한국 부품사 영문 이름 → 대조용 회사 이름(기사 회사 분류는 부품사 이름으로도 붙는다)
 SUPPLIERS = [(re.compile(r"SK\s*(?:On|Battery|Innovation)", re.I), "SK온"), (re.compile(r"LG\s*(?:Energy\s*Solution|Chem)", re.I), "LG에너지솔루션"),
              (re.compile(r"Samsung\s*SDI", re.I), "삼성SDI"), (re.compile(r"Hyundai\s*Mobis|\bMobis\b", re.I), "현대모비스"),
@@ -979,7 +989,8 @@ def run(trace, docs, clues, *, now):
         seen_titles.add(tkey)
         if pkey:
             seen_titles.add(pkey)
-        verdict, best, n = match(a, items)
+        names = {canon(c) for c in a.get("companies") or [] if isinstance(c, str) and c.strip()}
+        verdict, best, n = (OUT_OF_BEAT, None, 0) if names and not names & BEAT else match(a, items)
         clean_title = re.sub(r"\s+-\s+[^-]{1,40}$", "", a.get("title") or "")
         rows.append({"articleId": a.get("articleId"), "title": clean_title[:200], "published": a.get("published"),
                      "source": outlet_name(a.get("sourceName")), "companies": a.get("companies") or [], "kind": a.get("kind"),
@@ -993,7 +1004,7 @@ def run(trace, docs, clues, *, now):
             s["caught"] += 1
             s["lead"].append(r["best"]["leadHours"])
     summary = {k: {"caught": v["caught"], "leadHoursMedian": median(v["lead"])} for k, v in sorted(by_source.items(), key=lambda t: -t[1]["caught"])}
-    counts = {v: sum(1 for r in rows if r["verdict"] == v) for v in ("먼저 잡은 후보", "같은 회사 항목만", "없음", "회사 미상")}
+    counts = {v: sum(1 for r in rows if r["verdict"] == v) for v in ("먼저 잡은 후보", "같은 회사 항목만", "없음", "회사 미상", OUT_OF_BEAT)}
     # 11-04: 어디서 지는지 — 기사 종류(기자 기사 대조와 같은 규칙)·매체별 판정 수
     def tally(key):
         out = {}
@@ -1011,6 +1022,7 @@ def run(trace, docs, clues, *, now):
                       "'먼저 잡은 후보'는 같은 회사(그룹) 항목을 기사 60일 전~직전에 레이더가 처음 봤고, 사건 낱말(한·영 대응)이 겹친 경우다. 같은 사건인지는 열어 봐야 한다.",
                       "장소가 있는 항목(건축허가·굴뚝·지자체 공고·국민연금 현장·공장등록·지방의회·미국 주 정부·OSHA)은 기사 제목에 같은 지역 이름이 있어야 센다.",
                       "레이더 기억은 지금 저장된 결과뿐이다(보관 기간이 지나 지워진 항목·저장 실패한 감시는 '없음'으로 나올 수 있다 — 0건 아님).",
+                      "출입처 밖: 기사에 나온 회사가 모두 기자 직접 출입처가 아닌 [단독](배터리 3사·천보·효성중공업·BYD 등 — 레이더가 회사 단위로 보지 않음)은 판정에서 빼고 따로 센다(12-19).",
                       "경쟁지 [단독] 목록은 뉴스 제목 색인이라 일부다 — 12-18부터 네이버 뉴스 검색(빙 보조), 그 전 기사는 구글 뉴스 제목 색인(최근 4일은 네이버 뉴스 검색 보강)."],
             "confirmedScoops": 0}
 

@@ -1755,8 +1755,21 @@ export function tsbSection(ts, check, q, limit, onlyNew, showAll) {
 
 const kmd = (v) => { const t = Date.parse(v); return Number.isFinite(t) ? new Date(t + 9 * 3600000).toISOString().slice(5, 16).replace('T', ' ') : String(v ?? '').slice(5, 16); };
 
+// 12-19: 기사에 나온 회사가 모두 기자 직접 출입처가 아닌 [단독](배터리 3사·효성중공업·BYD 등) — 레이더가 회사 단위로 보지 않아 판정에서 뺀다
+// (reverse_prior_capture.py OUT_OF_BEAT. 12-18 '없음' 9건이 모두 배터리 회사였다)
+export const OUT_OF_BEAT = '출입처 밖';
+export const beatOnly = (rows) => (rows ?? []).filter((x) => x.verdict !== OUT_OF_BEAT);
+const outBeatNote = (rows) => {
+  const out = (rows ?? []).filter((x) => x.verdict === OUT_OF_BEAT);
+  if (!out.length) return '';
+  const by = new Map();
+  for (const x of out) for (const c of x.companies ?? []) by.set(c, (by.get(c) ?? 0) + 1);
+  return `출입처 밖 ${out.length}건 뺌(${[...by].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c, k]) => `${c} ${k}`).join('·')} — 기사에 나온 회사가 모두 직접 출입처가 아님, 레이더가 회사 단위로 보지 않음)`;
+};
+
 // 11-04: 경쟁지 단독을 기사 종류(기자 기사 대조와 같은 제목 낱말 규칙)·매체별로 — 어디서 지는지, 레이더로 따라잡을 종류가 무엇인지
-export function reverseTallyLines(rows, top = 8) {
+export function reverseTallyLines(rows0, top = 8) {
+  const rows = beatOnly(rows0);
   const tally = (key) => {
     const m = new Map();
     for (const x of rows) {
@@ -1779,11 +1792,12 @@ export async function scoopReverse(ctx, args) {
   if (!doc) return missing('경쟁지 단독 자동 역추적', '매일 19:20');
   if (doc.broken) return textResult('저장된 역추적 결과 형식 오류 — 미확인.', true);
   const q = String(args.company ?? '').trim();
-  const want = ['먼저 잡은 후보', '같은 회사 항목만', '없음', '회사 미상'].includes(args.verdict) ? args.verdict : null;
+  const want = ['먼저 잡은 후보', '같은 회사 항목만', '없음', '회사 미상', OUT_OF_BEAT].includes(args.verdict) ? args.verdict : null;
   const days = clampInt(args.days, 1, 30, 14);
   const limit = clampInt(args.limit, 1, 60, 15);
   const from = Date.parse(doc.generatedAt) - days * 86400000;
-  const rows = (doc.articles ?? []).filter((x) => Date.parse(x.published) >= from && matches(q, x.title, (x.companies ?? []).join(' ')));
+  const every = (doc.articles ?? []).filter((x) => Date.parse(x.published) >= from && matches(q, x.title, (x.companies ?? []).join(' ')));
+  const rows = beatOnly(every);
   const n = (v) => rows.filter((x) => x.verdict === v).length;
   // 즉시 알림 기록(11-21): 알림을 보낸 항목을 경쟁지가 그 뒤 단독으로 쓴 것 — 장부를 못 읽으면 표시만 빠진다
   const alerted = (await loadLedger(ctx).catch(() => null))?.alerted;
@@ -1797,13 +1811,15 @@ export async function scoopReverse(ctx, args) {
   for (const x of rows) if (x.verdict === '먼저 잡은 후보') (by[x.best.label] ??= []).push(x.best.leadHours);
   const med = (a) => { const s = [...a].sort((p, q2) => p - q2); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
   const loaded = Object.values(doc.feedsLoaded ?? {}).filter(Boolean).length;
-  const out = [`경쟁지 [단독] 자동 역추적 · 최근 ${days}일 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 48)}`,
+  const outBeat = outBeatNote(every);
+  const out = [`경쟁지 [단독] 자동 역추적 · 최근 ${days}일 ${rows.length}건${outBeat ? `(그 밖 ${outBeat.split('(')[0]})` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 48)}`,
     `먼저 잡은 후보 ${n('먼저 잡은 후보')}${numTally(rows)} · 같은 회사 항목만 ${n('같은 회사 항목만')} · 없음 ${n('없음')} · 회사 미상 ${n('회사 미상')} (레이더 기억 ${doc.memoryItems}건, 감시 ${loaded}/${Object.keys(doc.feedsLoaded ?? {}).length} 읽음${(doc.feedsFailed ?? []).length ? `, 실패 ${doc.feedsFailed.join('·')} — 미확인` : ''}${(doc.feedsEmpty ?? []).length ? `, 저장 결과 없음 ${doc.feedsEmpty.join('·')} — 그 감시 항목은 대조 못 함` : ''})`,
     `원천별 먼저 잡은 후보: ${Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => `${k} ${v.length}건(중간 ${Math.round(med(v))}시간 앞)`).join(' · ') || '없음'}`,
+    ...(outBeat ? [outBeat] : []),
     ...reverseTallyLines(rows),
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const v of want ? [want] : ['먼저 잡은 후보', '같은 회사 항목만', '없음']) {
-    const g = rows.filter((x) => x.verdict === v);
+    const g = (v === OUT_OF_BEAT ? every : rows).filter((x) => x.verdict === v);
     if (!g.length) continue;
     out.push(`\n[${v}] ${g.length}건`);
     for (const x of g.slice(0, v === '없음' && !want ? Math.min(limit, 8) : limit)) {
