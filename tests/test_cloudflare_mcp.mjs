@@ -24,7 +24,7 @@ import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, w
 import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS, usEasternOffsetH } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText } from '../cloudflare/overseas.mjs';
-import { nbimSection, usLinkLine } from '../cloudflare/overseas.mjs';
+import { nbimSection, usLinkLine, identityNote } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
 import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
@@ -14191,4 +14191,10 @@ test('출입처 일정 company 좁히기(12-19): 짧은 영문 낱말 LS는 영�
   assert.deepEqual(ids('LS'), ['2026-10-31']);
   assert.deepEqual(ids('steel'), ['2026-10-30']);   // 짧지 않은 낱말은 그대로 포함 여부
   assert.deepEqual(ids(''), ['2026-10-30', '2026-10-31']);
+});
+
+test('협력사 회생(12-19): 서울회생법원 사건은 같은 이름 대표자 2명부터 다른 회사일 수 있다고 적는다', () => {
+  assert.equal(identityNote({ owners: 2, anyRegion: true }), ' · 같은 이름 공장 대표자 2명(전국 사건을 받는 법원이라 주소로 못 가림 — 다른 회사일 수 있음)');
+  assert.equal(identityNote({ owners: 2 }), ' · 같은 이름 공장 대표자 2명');               // 지역으로 가리는 법원·예전 기록은 그대로
+  assert.equal(identityNote({ owners: 1, anyRegion: true }), '');
 });

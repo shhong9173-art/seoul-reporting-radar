@@ -312,12 +312,15 @@ def pick(info, court):
     best = local[0] if local else cands[0]
     return {"match": best["m"], "label": best["l"], "code": best["c"], "industry": best["i"], "product": best["p"], "employees": best["e"],
             "address": best["a"], "factories": info.get("factories"), "owners": info.get("owners"),
-            "regionMismatch": bool(rx) and not local}
+            "regionMismatch": bool(rx) and not local, "anyRegion": not rx}
 
 
 def doubtful(ind):
-    """Name may belong to another company: factory outside the court's region, or 3+ owners under the same name."""
-    return bool(ind) and (bool(ind.get("regionMismatch")) or (ind.get("owners") or 0) >= 3)
+    """Name may belong to another company: factory outside the court's region, or 3+ owners under the same name.
+    12-19 운영: 서울회생법원은 전국 사건을 받아 주소로 못 가리므로 대표자 2명부터 의심 — 「국내 농기계 1위 대동」 회생(12-18)에
+    같은 이름 부산 사하구 자동차부품 공장(종업원 48명, 대표자 2명)이 붙어 협력사 회생 B로 떴다."""
+    owners = (ind or {}).get("owners") or 0
+    return bool(ind) and (bool(ind.get("regionMismatch")) or owners >= 3 or (bool(ind.get("anyRegion")) and owners >= 2))
 
 
 def lookup(name, key, *, get=None, sleep=time.sleep):
