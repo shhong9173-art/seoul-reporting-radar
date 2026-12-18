@@ -401,6 +401,12 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertEqual(gc.check_terms("현대차, 4억5천만달러 앨라배마 공장 투자해 신형 투싼 생산",["현대차"]),["공장","투자"])
         self.assertEqual(gc.check_terms("넥센타이어, 에코바디스 골드 3년 연속",["넥센타이어"]),[])          # 회사 이름에 든 '타이어'는 안 씀
         self.assertEqual(gc.check_terms("현대차, 영국서 신형 아이오닉 6 가격 공개",["현대차"]),[])
+        # 12-18: 인사 외신은 '인사'로 대조(직함 없는 교체·연구직 '선임연구원'은 아님)
+        self.assertEqual(gc.check_terms("현대차, 글로벌 판매 부문장에 홍길동 승진 임명…북미 CEO에 김철수",["현대차"]),["인사"])
+        self.assertEqual(gc.check_terms("기아 유럽 법인장 교체",["기아"]),["인사"])
+        self.assertEqual(gc.check_terms("LG화학, 신임 CEO 체제 출범",["LG화학"]),["인사"])
+        self.assertEqual(gc.check_terms("금호타이어, 겨울철 타이어 교체 수요 늘어",["금호타이어"]),[])
+        self.assertEqual(gc.check_terms("현대차 선임연구원, 전고체 배터리 발표",["현대차"]),["전고체"])
         # 12-06: 회사 가격 조정은 사건 낱말 — 시장 가격 하락·가격 공개는 아님, 가격 기사에 붙은 보조금·세액공제는 배경이라 뺀다
         self.assertEqual(gc.check_terms("현대차, 미국서 차값 올렸다…보조금 끊기자",["현대차"]),["가격 인상"])
         self.assertEqual(gc.check_terms("포스코, 열연 가격 톤당 3만원 인상",["포스코"]),["가격 인상","철강"])
