@@ -110,6 +110,60 @@ async function viaLlm(env, text, kind = 'title', errs = []) {
   return null;
 }
 
+// 12-18: 제목 묶음 번역 — Workers AI 무료 일일 한도(10,000 neurons)가 12-17 밤·12-18 낮에 거듭 바닥났다. 제목 하나마다 긴 지시문(SYSTEM)을
+// 다시 보내 한도를 썼다 — 제목 여럿(최대 BATCH_MAX)을 번호를 붙여 한 번에 옮긴다(지시문 한 번). 번호가 겹치거나 범위 밖이면 묶음 전체를
+// 믿지 않고, 원문의 두 자리 넘는 숫자가 번역에 없는 줄은 받지 않는다(번호가 밀려 다른 제목 번역이 붙는 것 막기) — 못 받은 줄은 하나씩 다시
+export const BATCH_MAX = 8;
+const BATCH_NOTE = ' 여러 제목이 번호와 함께 주어진다. 제목마다 같은 번호를 붙여 한 줄에 하나씩, 입력과 같은 수만큼 옮긴다(예: "1. 번역"). '
+  + '번호와 번역 말고 다른 말은 쓰지 않는다.';
+
+export function parseBatch(raw, n) {
+  const out = new Array(n).fill('');
+  const seen = new Set();
+  for (const line of String(raw ?? '').split(/\r?\n/)) {
+    const m = /^\s*(\d{1,2})\s*[.)\]:：]\s*(.+?)\s*$/.exec(line);
+    if (!m) continue;
+    const i = Number(m[1]) - 1;
+    if (i < 0 || i >= n || seen.has(i)) return null;
+    seen.add(i);
+    out[i] = m[2];
+  }
+  return out;
+}
+
+export function numbersKept(src, ko) {
+  const nums = (s) => String(s ?? '').replace(/(\d),(?=\d{3}\b)/g, '$1').match(/\d{2,}/g) ?? [];
+  const have = new Set(nums(ko));
+  return nums(src).every((d) => have.has(d));
+}
+
+// 번역에 남은 로마자 이름(BYD·CATL·LS 등)은 그 원문에도 있어야 한다 — 번호가 밀려 다른 제목의 번역이 붙으면 대개 여기서 걸린다
+export function latinKept(src, ko) {
+  const s = String(src ?? '').toLowerCase();
+  return (String(ko ?? '').match(/[A-Za-z][A-Za-z0-9&-]+/g) ?? []).every((w) => s.includes(w.toLowerCase()));
+}
+
+async function viaLlmBatch(env, texts, errs = []) {
+  const order = (goodModel ? [goodModel, ...LLM_MODELS.filter((m) => m !== goodModel)] : LLM_MODELS).filter((m) => !noAccess.has(m));
+  for (const model of order) {
+    try {
+      const r = await env.AI.run(model, { messages: [{ role: 'system', content: SYSTEM + BATCH_NOTE },
+        { role: 'user', content: texts.map((t, i) => `${i + 1}. ${t}`).join('\n') }], max_tokens: 60 * texts.length + 40, temperature: 0.1 });
+      const lines = parseBatch(llmText(r), texts.length);
+      if (!lines) { errs.push(`${modelName(model)}: 묶음 번호 꼴 어긋남`); continue; }
+      goodModel = model;
+      return lines.map((line, i) => {
+        const ko = cleanOutput(line);
+        return ko && numbersKept(texts[i], ko) && latinKept(texts[i], ko) ? { ko, status: 'translated_ai', model, batch: true } : null;
+      });
+    } catch (e) {
+      errs.push(`${modelName(model)}: ${errText(e)}`);
+      if (NO_ACCESS.test(errText(e))) noAccess.add(model);
+    }
+  }
+  return null;
+}
+
 async function viaMt(env, text, errs = []) {
   try {
     const r = await env.AI.run(MT_MODEL, { text, source_lang: 'english', target_lang: 'korean' });
@@ -141,10 +195,24 @@ export async function translateRoute(request, env) {
   const results = [];
   const save = [];
   let quotaOut = '';
+  // 12-18: 제목 묶음(batch: true) — 저장에 없는 제목을 BATCH_MAX개씩 한 번에. 못 받은 줄은 아래에서 하나씩
+  const batched = new Map();
+  if (kind === 'title' && body?.batch === true) {
+    const miss = texts.map((t, i) => i).filter((i) => texts[i].trim() && !cached.has(keys[i]));
+    for (let k = 0; k < miss.length && !quotaOut; k += BATCH_MAX) {
+      const part = miss.slice(k, k + BATCH_MAX);
+      const errs = [];
+      const got = part.length > 1 ? await viaLlmBatch(env, part.map((i) => pres[i]), errs) : null;
+      if (!got && errs.some((e) => QUOTA_OUT.test(e))) quotaOut = `한도 소진 — ${errs.join(' | ')}`.slice(0, 300);
+      (got ?? []).forEach((res, j) => { if (res) batched.set(part[j], res); });
+    }
+  }
   for (const [i, text] of texts.entries()) {
     if (!text.trim()) { results.push({ ko: '', status: 'empty' }); continue; }
     const hit = cached.get(keys[i]);
     if (hit) { results.push({ ko: hit.ko, status: hit.status, model: hit.model, cached: true }); continue; }
+    const fromBatch = batched.get(i);
+    if (fromBatch) { save.push({ key: keys[i], ko: fromBatch.ko, status: fromBatch.status, model: fromBatch.model }); results.push(fromBatch); continue; }
     // 한도 소진(4006)을 한 번 받으면 이 요청의 나머지 글은 부르지 않는다(모델 다섯을 글마다 두드리지 않게)
     if (quotaOut) { results.push({ ko: '', status: 'failed', reason: quotaOut }); continue; }
     // 요약은 언어 모델로만(번역 전용 모델로 긴 본문을 옮기면 요약이 아니라 번역이 된다)
