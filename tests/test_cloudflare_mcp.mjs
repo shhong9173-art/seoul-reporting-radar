@@ -1478,6 +1478,10 @@ test('실패한 수집 실행 한 번 다시 요청(12-18): 국내 공공 원천
   assert.ok(slotNear('kr-insolvency.yml', new Date('2026-12-17T08:10:00Z')));   // 17:10 KST — 17:20 칸이 10분 뒤
   assert.deepEqual(rerunDue(wf, [], new Date('2026-12-17T08:10:00Z')), []);
   assert.deepEqual(rerunDue(wf, [{ rerunOf: 11 }], new Date('2026-12-17T09:00:00Z')), []);
+  // 12-18: 굴뚝 자동측정(3시간 칸)도 — 15:20 KST 실행이 통째로 실패하면 16:00께 한 번, 18:20 칸 가까우면(17:20 넘어서) 그 칸에 맡김
+  const st = { 'kr-stacks.yml': { runs: [{ id: 51, at: '2026-12-18T06:20:31Z', c: 'failure', e: 'workflow_dispatch' }, { id: 50, at: '2026-12-18T03:20:32Z', c: 'success', e: 'workflow_dispatch' }] } };
+  assert.deepEqual(rerunDue(st, [], new Date('2026-12-18T07:00:00Z')).map((c) => [c.workflow, c.runId]), [['kr-stacks.yml', 51]]);
+  assert.deepEqual(rerunDue(st, [], new Date('2026-12-18T09:00:00Z')), []);                  // 18:00 KST — 18:20 칸이 20분 뒤
   // 12-18: 단독 레이더 요청 실행이 기다리다 취소되면(쓰기 묶음을 Auto Desk와 나눔) 한 번만 다시 요청 — 취소가 두 번 잇따르면 안 함, 다른 워크플로의 취소는 안 함
   const sr = (runs) => ({ 'scoop-radar.yml': { runs } });
   const c1 = { id: 41, at: '2026-12-17T23:00:29Z', c: 'cancelled', e: 'workflow_dispatch' };
