@@ -173,6 +173,9 @@ export const SLOTS = [
   // 공장등록·관보·법제처 낮 재시도: 아침 실행이 실패·시간 상한으로 못 읽은 질의가 있을 때만 스크립트가 다시 읽는다(11-02 공장등록 API 아침 시간 초과).
   { at: '13:10', workflow: 'kr-official.yml' },
   { at: '10:40', workflow: 'dart-beat-monitor.yml', daily: true },
+  // 12-18: GitHub 예약('7,37 * * * *')이 11:45~14:04 오지 않아 단독 판정·공식 원자료(scoop.json·pre_scoop.json)가 11:05 뒤 15:00 칸까지 빌 뻔했다
+  // (08:00 칸 요청도 쓰기 묶음 대기 중 취소). 평일 낮 한 번 더 — 12:50 보도 대조 전에 새 판정을 읽게. Auto Desk 요청(:10·:30·:50)과 안 겹치는 :40
+  { at: '11:40', workflow: 'scoop-radar.yml' },
   { at: '15:00', workflow: 'scoop-radar.yml' },
   { at: '15:10', workflow: 'scoop-screen.yml' },
   { at: '15:20', workflow: 'kr-signals.yml' },
