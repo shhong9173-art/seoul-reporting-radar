@@ -5,7 +5,8 @@
 import { safeEqual } from './common.mjs';
 import { storeOp } from './store.mjs';
 
-export const LLM_MODELS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct'];
+// 12-18: gemma-3-12b-it는 이 계정에서 글마다 5018('This account is not allowed to access') — 목록에서 뺐다(새 작업자마다 한 번씩 헛부름)
+export const LLM_MODELS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct'];
 export const MT_MODEL = '@cf/meta/m2m100-1.2b';
 const MAX_TEXTS = 20;
 const MAX_CHARS = 1200;
@@ -182,10 +183,11 @@ async function viaLlm(env, text, kind = 'title', errs = [], uses = null) {
       meter(uses, model, summary ? 'summary' : 'title', { r, input: system + text, output: ko ? raw : '' });
       if (ko) { goodModel = model; return { ko, status: summary ? 'summarized_ai' : 'translated_ai', model }; }
       errs.push(`${modelName(model)}: ${raw ? '쓸 한국어 없음' : `응답 꼴 ${Object.keys(r ?? {}).slice(0, 5).join(',') || '빈 값'}`}`);
-    } catch (e) {   // 없는 모델·한도 초과 — 다음 모델
+    } catch (e) {   // 없는 모델·일시 용량 초과 — 다음 모델
       errs.push(`${modelName(model)}: ${errText(e)}`);
       meter(uses, model, summary ? 'summary' : 'title', { err: e });
       if (NO_ACCESS.test(errText(e))) noAccess.add(model);
+      if (QUOTA_OUT.test(errText(e))) break;   // 무료 한도(4006)는 계정 전체 — 다른 모델도 같은 답이라 더 안 부른다
     }
   }
   return null;
@@ -243,6 +245,7 @@ async function viaLlmBatch(env, texts, errs = [], uses = null) {
       errs.push(`${modelName(model)}: ${errText(e)}`);
       meter(uses, model, 'batch', { err: e });
       if (NO_ACCESS.test(errText(e))) noAccess.add(model);
+      if (QUOTA_OUT.test(errText(e))) break;   // 무료 한도(4006)는 계정 전체(번역 전용 모델도 같은 한도)
     }
   }
   return null;
@@ -303,7 +306,9 @@ export async function translateRoute(request, env) {
     if (quotaOut) { results.push({ ko: '', status: 'failed', reason: quotaOut }); continue; }
     // 요약은 언어 모델로만(번역 전용 모델로 긴 본문을 옮기면 요약이 아니라 번역이 된다)
     const errs = [];
-    const res = (await viaLlm(env, pres[i], kind, errs, uses)) ?? (kind === 'title' ? await viaMt(env, pres[i], errs, uses) : null)
+    // 번역 전용 모델(m2m100)도 같은 무료 한도를 쓴다 — 언어 모델이 4006이면 부르지 않는다
+    const res = (await viaLlm(env, pres[i], kind, errs, uses))
+      ?? (kind === 'title' && !errs.some((e) => QUOTA_OUT.test(e)) ? await viaMt(env, pres[i], errs, uses) : null)
       ?? { ko: '', status: 'failed', reason: errs.join(' | ').slice(0, 300) };
     if (res.status === 'failed' && errs.some((e) => QUOTA_OUT.test(e))) quotaOut = `한도 소진 — ${res.reason}`.slice(0, 300);
     if (res.ko && res.status !== 'failed') save.push({ key: keys[i], ko: res.ko, status: res.status, model: res.model ?? '' });

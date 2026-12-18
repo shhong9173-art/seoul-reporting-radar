@@ -6576,7 +6576,7 @@ test('외신 제목 묶음 번역 12-18: 지시문 한 번에 여러 제목, 번
   calls.length = 0;
   const r3 = await (await worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ texts: ['A one', 'B two', 'C three'], batch: true }) }), down, {})).json();
   assert.ok(r3.results.every((x) => x.status === 'failed' && /4006/.test(x.reason)));
-  assert.ok(calls.length <= LLM_MODELS.length);                                               // 묶음 한 번만(모델마다) — 제목마다 안 부른다
+  assert.equal(calls.length, 1);                                                              // 묶음 한 번, 첫 모델에서 멈춤 — 4006은 계정 전체 한도라 다른 모델·제목은 안 부른다
 });
 
 test('외신 번역 12-18: 이 계정에서 쓸 수 없는 모델(5018)은 다시 부르지 않는다', async () => {
@@ -6614,8 +6614,8 @@ test('외신 번역 저장 12-18: 같은 글은 Workers AI를 다시 부르지 �
   assert.equal(b.results[1].status, 'failed');
   assert.ok(/4006/.test(b.results[1].reason));
   assert.ok(b.results.slice(2).every((x) => x.status === 'failed' && /^한도 소진 — /.test(x.reason)), JSON.stringify(b.results));
-  const tried = calls.length - n;                                                                   // 둘째 글에서만 모델들을 불렀다(셋째·넷째는 안 부름)
-  assert.ok(tried >= 1 && tried <= LLM_MODELS.length + 1, String(tried));
+  const tried = calls.length - n;                                                                   // 둘째 글의 첫 모델에서 멈춤(다른 모델·번역 전용 모델·셋째·넷째는 안 부름)
+  assert.equal(tried, 1, String(calls.slice(n)));
   // 요약은 다른 열쇠(같은 글이어도 번역 저장을 요약으로 쓰지 않는다)
   assert.notEqual(await trCacheKey('title', 'x'), await trCacheKey('summary', 'x'));
   assert.match(await trCacheKey('title', 'x'), /^[0-9a-f]{32}$/);
