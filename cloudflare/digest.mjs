@@ -76,7 +76,7 @@ export const WATCHES = [
   { feed: 'leadership-watch', label: '해외 법인 경영진(인사)', tool: 'page_changes', schedule: '매일 06:20·평일 16:40', staleHours: 30 },
   { feed: 'trademarks', label: '상표 출원', tool: 'trademarks', schedule: '월 07:10', staleHours: 192, retry: '화~금 07:10 재시도에서 실패·대기한 회사만 다시 조회' },
   // 11-10: 출입처 유럽(EP)·국제(WO) 특허 공개(EPO OPS) — EP 수요일·WO 목요일 공개 뒤 토요일 아침 주 1회. 약관상 기자 전용 연결에서만.
-  { feed: 'epo-patents', label: '해외 특허 공개(EP·WO)', tool: 'patents_abroad', schedule: '토 06:40', staleHours: 192 },
+  { feed: 'epo-patents', label: '해외 특허 공개(EP·WO·US)', tool: 'patents_abroad', schedule: '토 06:40', staleHours: 192 },
   { feed: 'assembly-bills', label: '국회 법안', tool: 'assembly_bills', schedule: '평일 08:40·17:40' },
   { feed: 'us-recalls', label: '미국 리콜(NHTSA 전체)', tool: 'us_recalls', schedule: '매일 17:10' },
   { feed: 'us-epa', label: '미국 EPA 인증', tool: 'us_epa', schedule: '매일 06:20', staleHours: 60 },
@@ -2662,7 +2662,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (drop2.size) for (let i = items.length - 1; i >= 0; i -= 1) if (drop2.has(items[i])) items.splice(i, 1);
   }
 
-  // 해외 특허 공개(EPO OPS, 주 1회 토요일): 새로 본 EP·WO 공개는 참고(C) — 공개는 출원 약 18개월 뒤라 개발 완료·양산이 아니다.
+  // 해외 특허 공개(EPO OPS, 주 1회 토요일): 새로 본 EP·WO·US 공개는 참고(C) — 공개는 출원 약 18개월 뒤라 개발 완료·양산이 아니다.
   // 같은 패밀리(EP와 WO)는 한 줄. 보도 대조는 하지 않는다(기술 낱말이 영문 제목뿐이라 네이버 대조가 맞지 않음 — patents_abroad에서 직접).
   const epoFam = new Map();
   for (const f of docs['epo-patents']?.filings ?? []) {
@@ -2685,8 +2685,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const nf = nfm ? Object.entries(nfm).map(([c, v]) => `${c} ${v.join('·')}`).join(', ') : '';
     const pr = f.priorities ?? (f.priority ? [f.priority] : []);
     const ids = group.map((g) => g.id).join('·');
-    push(nf ? 'B' : 'C', W['epo-patents'], { kind: `${f.country === 'WO' ? '국제특허(PCT) 공개' : '유럽특허 공개'}${nf ? '(처음 보는 기술 분야)' : ''}`, id: `epo:${f.id}`, date: f.date, company: (f.companies ?? []).join('·'),
-      fact: `${f.country === 'WO' ? '국제특허(PCT·WO)' : '유럽특허(EP)'} 공개 ${kr?.title ? `「${kr.title}」(영문 「${f.title ?? '?'}」)` : `「${f.title ?? '제목 없음'}」`} (공개 ${f.date ?? '?'}, ${ids}${(f.ipc ?? []).length ? `, IPC ${f.ipc.slice(0, 2).join('·')}` : ''}`
+    // 12-18: 미국(US) 공개도 같은 감시(EPO OPS)에서 — 경쟁지 '美 특허 공개' 단독을 놓쳐서
+    const office = { WO: ['국제특허(PCT) 공개', '국제특허(PCT·WO)'], US: ['미국특허 공개', '미국특허(US)'] }[f.country] ?? ['유럽특허 공개', '유럽특허(EP)'];
+    push(nf ? 'B' : 'C', W['epo-patents'], { kind: `${office[0]}${nf ? '(처음 보는 기술 분야)' : ''}`, id: `epo:${f.id}`, date: f.date, company: (f.companies ?? []).join('·'),
+      fact: `${office[1]} 공개 ${kr?.title ? `「${kr.title}」(영문 「${f.title ?? '?'}」)` : `「${f.title ?? '제목 없음'}」`} (공개 ${f.date ?? '?'}, ${ids}${(f.ipc ?? []).length ? `, IPC ${f.ipc.slice(0, 2).join('·')}` : ''}`
         + `${kr ? `, 국내 공개 ${kr.publicationNumber ?? kr.applicationNumber}(${kr.publicationDate ?? '?'})` : krp ? `, 국내 우선권 출원 ${krp}` : krPct ? `, 우선권 한국 특허청 PCT ${krPct}` : pct ? `, 우선권 PCT ${pct[0]}(먼저 낸 곳 미확인)` : abroad && ownFilingOnly(group.find((g) => g.priorityAbroad)) ? `, ${ownFilingNote(group.find((g) => g.priorityAbroad))} — 국내 출원이 없을 수 있음` : abroad ? `, 외국 출원 우선권(${abroad.join('·')}) — 국내보다 해외 먼저일 수 있음` : pr[0] ? `, 우선권 ${pr[0].number}` : ''})`
         + `${nf ? ` · 처음 보는 기술 분야(이력 ${docs['epo-patents']?.ipcHistorySince ?? '?'}부터): ${nf} — 새 사업 단서일 뿐 진출 확정 아님` : ''}`,
       url: f.url });

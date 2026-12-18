@@ -1,4 +1,4 @@
-// 출입처 유럽(EP)·국제(WO) 특허 공개(EPO OPS 3.2, epo_ops_watch.py 주 1회 토 06:40). 저장된 결과만 읽는다 — 여기서 EPO를 부르지 않는다.
+// 출입처 유럽(EP)·국제(WO)·미국(US, 12-18) 특허 공개(EPO OPS 3.2, epo_ops_watch.py 주 1회 토 06:40). 저장된 결과만 읽는다 — 여기서 EPO를 부르지 않는다.
 // EPO OPS 약관 3.2: 자료 그 자체를 공개하지 않는다 — 기자 전용 연결(private)에서만 보인다.
 import { ageNote, readFeed } from './screen.mjs';
 import { runFailNote } from './gh_runs.mjs';
@@ -6,7 +6,7 @@ import { clampInt, hasQuery, textResult } from './common.mjs';
 
 const KST_MS = 9 * 3600000;
 const has = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
-const KIND = { EP: '유럽특허(EP) 공개', WO: '국제특허(PCT·WO) 공개' };
+const KIND = { EP: '유럽특허(EP) 공개', WO: '국제특허(PCT·WO) 공개', US: '미국특허(US) 공개' };
 // 12-13 화면: 'EPO 서버 신호(마지막 응답): overloaded · 검색 green' — EPO 응답 머리(X-Throttling-Control)의 영어 그대로였다.
 // 서버 상태 idle·busy·overloaded, 서비스 신호 green(여유)·yellow·red(제한)·black(차단) — 기자가 읽는 말로(모르는 값은 그대로)
 const EPO_STATE = { idle: '한가', busy: '바쁨', overloaded: '과부하' };
@@ -39,7 +39,7 @@ export function ownFilingOnly(f) {
   const prios = f?.priorities ?? (f?.priority ? [f.priority] : []);
   return prios.length > 0 && prios.every((p) => (p.country ?? String(p.number ?? '').slice(0, 2)) === f.country && p.date && p.date === f.applicationDate);
 }
-const OFFICE_KO = { EP: '유럽특허청(EP)', WO: '국제출원(PCT)' };
+const OFFICE_KO = { EP: '유럽특허청(EP)', WO: '국제출원(PCT)', US: '미국 특허청(US)' };
 export const ownFilingNote = (f) => `우선권 주장 없이 ${OFFICE_KO[f.country] ?? f.country}에 처음 낸 출원(우선권 칸은 제 출원)`;
 
 export async function patentsAbroad(ctx, args) {
@@ -61,7 +61,7 @@ export async function patentsAbroad(ctx, args) {
   const th = doc.throttle ?? {};
   // 12-12: 주 1회 감시는 한 번 실패가 한 주 공백인데, 저장된 결과 머리만으로는 그 뒤 실패를 몰랐다
   const runNote = await runFailNote(ctx, 'epo-ops-watch.yml', doc.generatedAt);
-  const out = [`해외 특허 공개(유럽 EP·국제 WO · EPO OPS) · 출입처 ${checks.length}곳 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
+  const out = [`해외 특허 공개(유럽 EP·국제 WO·미국 US · EPO OPS) · 출입처 ${checks.length}곳 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
     runNote,
     `조회 정상 ${ok.length}/${checks.length}${waiting.length ? ` · 대기 ${waiting.length}곳(${[...new Set(waiting.map((c) => c.reason))].join(', ')}) — 같은 주말 재시도 칸(토 14:40·일 06:40)에 그 회사만 다시` : ''}`
       + `${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.status})`).join(', ')}` : ''}`,
@@ -72,6 +72,17 @@ export async function patentsAbroad(ctx, args) {
   if (!doc.baselineSince) out.push('\n아직 기준선 없음(첫 성공 실행 전) — 새 공개 판단은 회사별 첫 성공 다음 실행부터.');
   const noted = ok.filter((c) => (c.otherApplicants ?? []).length);
   if (noted.length) out.push(`이름 낱말만 같은 다른 출원인(걸러 냄): ${noted.slice(0, 8).map((c) => `${c.company}(${c.otherApplicants.slice(0, 2).join(' / ')})`).join(', ')}`);
+  // 12-18: 미국 공개(US)는 회사마다 따로 묻는다(21일 창·35일 보관) — 경쟁지 '美 특허 공개' 단독을 놓쳐서
+  const us = doc.usChecks ?? [];
+  if (us.length) {
+    const uok = us.filter((c) => c.status === 'ok');
+    const ubad = us.filter((c) => c.status !== 'ok');
+    const ucut = uok.filter((c) => c.truncated);
+    out.push(`미국(US) 공개: 조회 정상 ${uok.length}/${us.length} · 최근 ${doc.window?.usDays ?? 21}일 창 · ${doc.window?.usKeepDays ?? 35}일 보관`
+      + `${uok.some((c) => c.baseline) ? ` · 이번이 기준선(새 공개로 안 셈): ${uok.filter((c) => c.baseline).map((c) => c.company).join(', ')}` : ''}`
+      + `${ubad.length ? ` · 미확인(0건 아님): ${ubad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.reason ?? c.status})`).join(', ')}` : ''}`
+      + `${ucut.length ? ` · ⚠ 400건 넘어 앞 400건만: ${ucut.map((c) => `${c.company}(${c.total})`).join(', ')}` : ''}`);
+  } else out.push('미국(US) 공개: 아직 조회 전(다음 정기 실행부터)');
   const cut = ok.filter((c) => c.truncated);
   if (cut.length) out.push(`⚠ 300건 넘어 앞 300건만 읽은 회사: ${cut.map((c) => `${c.company}(${c.total})`).join(', ')} — 나머지는 미확인`);
   const zero = ok.filter((c) => !c.total);
