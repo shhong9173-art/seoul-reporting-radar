@@ -110,6 +110,26 @@ class Words(unittest.TestCase):
         self.assertFalse(any(l.startswith("〔청산〕 (2)") for l in ev["lines"]), ev["lines"])
         self.assertTrue(any(l.startswith("〔청산〕 (3)") for l in ev["lines"]), ev["lines"])  # 다른 낱말이 없으면 그대로 둔다
 
+    def test_stored_heading_word_lines_retagged_on_next_run_12_19(self):
+        # 12-19 kr_signals(report): 12-12 규칙 전에 저장된 HL만도 줄이 아직 〔청산〕 — 다시 비교하지 않는 보고서도 다음 실행에 다시 매긴다
+        d = doc()
+        d["companies"] = {}
+        d["events"].append({"id": "rptword:20261116000213", "kind": w.KIND, "company": "HL만도", "lines": [
+            "〔청산〕 (2) 합병.분할.자산양수도.청산 등에 관한 사항HL Klemove India Private Limited는 2026년 8월 24일 약 30%의 지분을 GABRIEL INDIA LIMITED에 매각하였습니다.",
+            "〔출입처 외 만도브로제〕 〔청산〕 (3) 합병.분할.자산양수도.청산 등에 관한 사항당분기 중 만도브로제를 매각하였습니다.",
+            "〔청산〕 당분기 중 LG Chem Hai Phong Vietnam Company Ltd.는 청산되었습니다.",
+            "〔청산〕 (4) 합병.분할.자산양수도.청산 등에 관한 사항당분기 중 해당 사항이 없습니다.",
+            "… 그 밖 3줄"]})
+        out, _ = w.run(d, "t" * 43, post=lambda *a, **k: self.fail("다시 비교하지 않음"), now=NOW)
+        lines = [e for e in out["events"] if e["id"] == "rptword:20261116000213"][0]["lines"]
+        self.assertTrue(lines[0].startswith("〔매각〕 (2) 합병.분할"), lines[0])
+        self.assertTrue(lines[1].startswith("〔출입처 외 만도브로제〕 〔매각〕 (3)"), lines[1])
+        self.assertTrue(lines[2].startswith("〔청산〕 당분기 중 LG Chem"), lines[2])   # 본문의 청산은 그대로
+        self.assertTrue(lines[3].startswith("〔청산〕 (4)"), lines[3])                 # 다른 낱말이 없으면 그대로
+        self.assertEqual(lines[4], "… 그 밖 3줄")
+        other = [e for e in out["events"] if e["id"] == "rptnote:00356361:202611014:after"][0]
+        self.assertEqual(other["lines"], ["〔앞 보고서에도 있던 건〕 2026년 10월 여수 NPG 공정을 매각하기로 결정하였습니다"])
+
     def test_rescan_with_no_lines_drops_old_version_event(self):
         d = doc()
         d["companies"] = {"현대차": {**d["companies"]["현대차"], "wordScan": {"v": 1, "rcept": "20261116001437"}}}
