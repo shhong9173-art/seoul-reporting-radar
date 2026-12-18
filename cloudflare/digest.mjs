@@ -2694,6 +2694,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   // 같은 패밀리(EP와 WO)는 한 줄. 보도 대조는 하지 않는다(기술 낱말이 영문 제목뿐이라 네이버 대조가 맞지 않음 — patents_abroad에서 직접).
   // 12-18: 화제성 기술(buzz) 공개만은 회사+한글 기술 낱말+'특허'로 자동 대조한다.
   const epoFam = new Map();
+  const epoRows = [];
   for (const f of docs['epo-patents']?.filings ?? []) {
     if (!f.isNew) continue;
     if (!all && !(Date.parse(f.firstSeen) >= Math.min(cut, now - 7 * 86400000))) continue;
@@ -2721,14 +2722,26 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const bz = group.find((g) => g.buzz)?.buzz;
     const firm = (f.companies ?? [])[0];
     // 12-18: 같은 패밀리의 다른 공개 id도 이 줄의 옛 id(aka) — 대표 공개가 바뀌어도(미국 공개가 늦게 붙는 등) 판정·알림·처리 기록이 이어지게
-    push(nf || bz ? 'B' : 'C', W['epo-patents'], { kind: `${office[0]}${nf ? '(처음 보는 기술 분야)' : bz ? `(화제성: ${bz.topic})` : ''}`, id: `epo:${f.id}`,
+    epoRows.push({ tier: nf || bz ? 'B' : 'C', nf, bz, row: { kind: `${office[0]}${nf ? '(처음 보는 기술 분야)' : bz ? `(화제성: ${bz.topic})` : ''}`, id: `epo:${f.id}`,
       aka: group.filter((g) => g !== f).map((g) => `epo:${g.id}`), date: f.date, company: (f.companies ?? []).join('·'),
       ...(bz && firm ? { check: hint(firm, [bz.word, '특허']) } : {}),
       fact: `${office[1]} 공개 ${kr?.title ? `「${kr.title}」(영문 「${f.title ?? '?'}」)` : `「${f.title ?? '제목 없음'}」`} (공개 ${f.date ?? '?'}, ${ids}${(f.ipc ?? []).length ? `, IPC ${f.ipc.slice(0, 2).join('·')}` : ''}`
         + `${kr ? `, 국내 공개 ${kr.publicationNumber ?? kr.applicationNumber}(${kr.publicationDate ?? '?'})` : krp ? `, 국내 우선권 출원 ${krp}` : krPct ? `, 우선권 한국 특허청 PCT ${krPct}` : pct ? `, 우선권 PCT ${pct[0]}(먼저 낸 곳 미확인)` : abroad && ownFilingOnly(group.find((g) => g.priorityAbroad)) ? `, ${ownFilingNote(group.find((g) => g.priorityAbroad))} — 국내 출원이 없을 수 있음` : abroad ? `, 외국 출원 우선권(${abroad.join('·')}) — 국내보다 해외 먼저일 수 있음` : pr[0] ? `, 우선권 ${pr[0].number}` : ''})`
         + `${nf ? ` · 처음 보는 기술 분야(이력 ${docs['epo-patents']?.ipcHistorySince ?? '?'}부터): ${nf} — 새 사업 단서일 뿐 진출 확정 아님` : ''}`
         + `${bz ? ` · 화제성 기술 '${bz.topic}' — 특허 공개만으로는 단독이 아님(적용·사업화 확인)` : ''}`,
-      url: f.url });
+      url: f.url } });
+  }
+  // 12-18: 첫 미국(US) 조회(12-19)부터 지난 14일 공개도 새 공개로 올린다(AGENTS.md 12-01) — 화제성 B가 한꺼번에 몰리면 다른 B(관보·공시)를 밀어낸다.
+  // 화제성만으로 B인 줄은 무게·공개일 순 EPO_BUZZ_B개까지, 나머지는 참고(C)로 내리고(보도 대조도 안 함) patents_abroad로 안내
+  const buzzB = epoRows.filter((r) => r.tier === 'B' && !r.nf)
+    .sort((a, b) => (b.bz?.weight ?? 0) - (a.bz?.weight ?? 0) || String(b.row.date ?? '').localeCompare(String(a.row.date ?? '')));
+  const buzzDown = new Set(buzzB.slice(EPO_BUZZ_B));
+  for (const r of epoRows) {
+    if (buzzDown.has(r)) {
+      delete r.row.check;
+      r.row.fact += ` · 〔화제성 특허 공개가 한 번에 ${buzzB.length}건 — 무게·공개일 순 앞 ${EPO_BUZZ_B}건만 B, 이 줄은 참고(C). 전부는 patents_abroad〕`;
+    }
+    push(buzzDown.has(r) ? 'C' : r.tier, W['epo-patents'], r.row);
   }
 
   const ab = docs['assembly-bills'];
@@ -3565,6 +3578,9 @@ function safeAhead(docs, nowMs) {
 // 역추적 '먼저 잡은 후보' 가운데 레이더 항목이 관보 판정(fr:… 또는 단서 글의 Antidumping·Countervailing)인 것만 센다.
 // 12-18: 특허 공개도 — 역추적에 국내 특허(KIPRIS)를 넣자 경쟁지 특허 [단독]이 레이더가 공개를 본 뒤 0.8~50시간에 나왔다
 // (가상 엔진음 31.9·로봇 타스크 49.7·이동형 충전 0.8시간). 화제성 특허 줄에 같은 꼴로 붙인다
+// 해외 특허 공개 화제성 줄을 확인할 변화(B)로 두는 최대 수(12-18) — 나머지는 참고(C)
+export const EPO_BUZZ_B = 5;
+
 const PACE_KINDS = {
   fr: { test: (a) => /^fr:/.test(String(a.best.id)) || /Antidumping|Countervailing|Anti-Dumping/i.test(String(a.best.text ?? '')), what: '미국 관보 판정으로 쓴 단독' },
   patent: { test: (a) => /^(?:kipris|epo)-patents$/.test(String(a.best.source ?? '')), what: '특허 공개(국내·해외)로 쓴 단독' },

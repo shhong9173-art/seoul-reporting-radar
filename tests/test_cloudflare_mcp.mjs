@@ -2268,7 +2268,7 @@ test('patents_abroad 12-18: 미국(US) 공개 — 회사별 조회 상태 줄, �
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = (await call('patents_abroad', {}, at)).text;
   assert.match(t, /^해외 특허 공개\(유럽 EP·국제 WO·미국 US · EPO OPS\)/);
-  assert.match(t, /미국\(US\) 공개: 조회 정상 2\/3 · 최근 21일 창 · 35일 보관 · 이번이 기준선\(새 공개로 안 셈\): 기아 · 미확인\(0건 아님\): LG화학\(HTTP 500 SERVER\.Unavailable\) · ⚠ 400건 넘어 앞 400건만: 현대자동차\(420\)/);
+  assert.match(t, /미국\(US\) 공개: 조회 정상 2\/3 · 최근 21일 창 · 35일 보관 · 이번이 기준선\(공개일 지난 14일 밖은 새 공개로 안 셈\): 기아 · 미확인\(0건 아님\): LG화학\(HTTP 500 SERVER\.Unavailable\) · ⚠ 400건 넘어 앞 400건만: 현대자동차\(420\)/);
   assert.match(t, /US2026130000A1\(미국특허\(US\) 공개 2026-12-10\)/);
   const only = (await call('patents_abroad', { office: 'US' }, at)).text;
   assert.match(only, /ROBOT HAND/);
@@ -2284,6 +2284,17 @@ test('patents_abroad 12-18: 미국(US) 공개 — 회사별 조회 상태 줄, �
   assert.match(bPart, /미국특허\(US\) 공개 「METHOD FOR CONTROLLING A ROBOT HAND」[^\n]* · 화제성 기술 '로봇' — 특허 공개만으로는 단독이 아님\(적용·사업화 확인\)/);
   assert.doesNotMatch(bPart, /BATTERY PACK/);                                                // 화제성 없는 공개는 그대로 참고(C)
   assert.match((await call('patents_abroad', {}, at)).text, /- \[새 공개\] \[화제성: 로봇\] 현대자동차·기아 · 「METHOD FOR CONTROLLING A ROBOT HAND」/);
+  // 12-18: 첫 미국 조회는 지난 14일 공개도 새 공개 — 화제성 B가 한꺼번에 일곱이면 무게·공개일 순 다섯만 B, 나머지 둘은 참고(C)로 내린다(다른 B를 밀어내지 않게)
+  const w7 = [[5, '2026-12-03'], [4, '2026-12-04'], [4, '2026-12-17'], [3, '2026-12-18'], [3, '2026-12-11'], [3, '2026-12-10'], [3, '2026-12-05']];
+  const many = w7.map(([w, d], i) => ({ ...us, id: `US20261400${i}0A1`, number: `20261400${i}0`, family: `93${i}`, date: d, title: `HUMANOID ROBOT JOINT ${'ABCDEFG'[i]}`,
+    buzz: { topic: '로봇', weight: w, word: '로봇' }, url: `https://worldwide.espacenet.com/patent/search?q=pn%3DUS20261400${i}0A1` }));
+  await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ ...doc, filings: [...many, ep] }) }), env, {});
+  const r7 = (await call('radar_today', { include_minor: true, limit: 30 }, at)).text;
+  const [b7, c7] = [r7.split('[C · ')[0], r7.split('[C · ')[1] ?? ''];
+  for (const k of 'ABCDE') assert.match(b7, new RegExp(`HUMANOID ROBOT JOINT ${k}」`));          // 무게 5·4·4, 무게 3 중 최근 둘(12-18·12-11)
+  for (const k of 'FG') assert.doesNotMatch(b7, new RegExp(`HUMANOID ROBOT JOINT ${k}」`));
+  assert.match(c7, /HUMANOID ROBOT JOINT F」[^\n]* · 〔화제성 특허 공개가 한 번에 7건 — 무게·공개일 순 앞 5건만 B, 이 줄은 참고\(C\)\. 전부는 patents_abroad〕/);
+  assert.match(c7, /HUMANOID ROBOT JOINT G」/);
   // 조회 기록이 아직 없으면(첫 실행 전) 그렇게 적는다
   const bare = { ...doc, usChecks: undefined, baselinedUs: undefined };
   await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(bare) }), env, {});
