@@ -1108,7 +1108,7 @@ class MyMemoryEmailInBody(unittest.TestCase):
         self._env = os.environ.get("MYMEMORY_EMAIL")
         self._urlopen, self._get = gc.urllib.request.urlopen, gc.get
         gc.MYMEMORY_STATS.clear()
-        gc._MYMEMORY["post"] = None
+        gc._MYMEMORY.update(post=None, limited=False)
         self.posts, self.gets = [], []
 
     def tearDown(self):
@@ -1119,7 +1119,7 @@ class MyMemoryEmailInBody(unittest.TestCase):
         else:
             os.environ["MYMEMORY_EMAIL"] = self._env
         gc.MYMEMORY_STATS.clear()
-        gc._MYMEMORY["post"] = None
+        gc._MYMEMORY.update(post=None, limited=False)
 
     def wire(self, post_answers, get_answer=None):
         import io
@@ -1174,6 +1174,29 @@ class MyMemoryEmailInBody(unittest.TestCase):
         self.assertEqual(gc.mymemory("POSCO news two"), "")
         self.assertEqual(len(self.posts), 1)
         self.assertEqual(gc.MYMEMORY_STATS["한도 경고"], 2)
+
+    def test_429_stops_mymemory_for_the_run_no_anonymous_retry(self):
+        # 12-18 운영: 본문 POST가 429를 받으면 익명 GET으로 같은 글을 다시 불렀다(이메일(본문) HTTP 429 6 · 익명 GET HTTPError 6)
+        import os
+        os.environ["MYMEMORY_EMAIL"] = self.EMAIL
+        self.wire([429])
+        self.assertEqual(gc.mymemory("Hyundai news"), "")
+        self.assertEqual(gc.mymemory("Kia news"), "")
+        self.assertEqual((len(self.posts), self.gets), (1, []))                     # 429 뒤엔 익명 GET도 다음 글도 안 부른다
+        self.assertEqual(gc.MYMEMORY_STATS["429 뒤 안 부름"], 1)
+        # 이메일 없이 익명 GET이 429면 그 뒤로 안 부른다
+        import urllib.error
+        gc._MYMEMORY.update(post=None, limited=False)
+        os.environ.pop("MYMEMORY_EMAIL", None)
+        calls = []
+
+        def busy(url, timeout=15):
+            calls.append(url)
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+        gc.get = busy
+        self.assertEqual(gc.mymemory("POSCO one"), "")
+        self.assertEqual(gc.mymemory("POSCO two"), "")
+        self.assertEqual(len(calls), 1)
 
     def test_without_email_only_anonymous_get(self):
         import os

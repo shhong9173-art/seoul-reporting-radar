@@ -553,7 +553,9 @@ def translate(text: str) -> tuple[str, str]:
 # MyMemory가 본문을 읽지 않으면(번역 없음·오류) 이번 실행은 예전처럼 이메일 없는 익명 GET으로 돌아간다. 공개 로그에는 건수만(이메일 안 찍음)
 MYMEMORY_URL = "https://api.mymemory.translated.net/get"
 MYMEMORY_STATS = collections.Counter()
-_MYMEMORY = {"post": None}   # None 아직 모름 · True 본문으로 됨 · False 이번 실행은 익명 GET
+_MYMEMORY = {"post": None, "limited": False}   # post: None 아직 모름 · True 본문으로 됨 · False 이번 실행은 익명 GET
+# 12-18: limited — MyMemory가 HTTP 429(요청 너무 많음)를 주면 이번 실행에서는 더 부르지 않는다. 12-18 19:10·18:10 실행에서 본문 POST가
+# 429를 받자마자 익명 GET으로 같은 글을 다시 불러(429 뒤 우회 재시도) 두 번씩 거절받았다(이메일(본문) HTTP 429 6 · 익명 GET HTTPError 6)
 
 
 def _mymemory_text(raw):
@@ -567,6 +569,9 @@ def _mymemory_text(raw):
 
 def mymemory(text):
     import os
+    if _MYMEMORY["limited"]:
+        MYMEMORY_STATS["429 뒤 안 부름"] += 1
+        return ""
     q = text[:500]
     email = os.environ.get("MYMEMORY_EMAIL", "").strip()
     if email and _MYMEMORY["post"] is not False:
@@ -584,6 +589,9 @@ def mymemory(text):
             MYMEMORY_STATS["이메일(본문) 번역 없음"] += 1
         except urllib.error.HTTPError as e:
             MYMEMORY_STATS[f"이메일(본문) HTTP {e.code}"] += 1
+            if e.code == 429:
+                _MYMEMORY["limited"] = True   # 호출 제한 — 익명으로 돌려 다시 부르지 않는다
+                return ""
             if e.code in (400, 403, 405, 415):
                 _MYMEMORY["post"] = False   # 본문 방식을 안 받음 — 이번 실행은 익명 GET
         except Exception as e:  # noqa: BLE001
@@ -596,6 +604,8 @@ def mymemory(text):
         return ko
     except Exception as e:  # noqa: BLE001
         MYMEMORY_STATS[f"익명 GET {type(e).__name__}"] += 1
+        if getattr(e, "code", None) == 429:
+            _MYMEMORY["limited"] = True
         return ""
 
 
