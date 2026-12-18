@@ -1311,7 +1311,9 @@ test('scoop screening arrives only through the bearer ingest and is read on the 
         queries: ['현대위아 영업양도'], firstQueries: ['현대위아 영업양도결정'], firstVerdict: '미보도 후보', channels: {},
         evidence: [{ date: '2026-10-20', channel: 'naver', title: '현대위아 영업양도', why: '낱말(영업양도)', url: 'https://n/1' }],
         earlierOnly: { anchor: '2026-10-25', latest: '2026-10-20' } },
-      { id: 'stat:s9', kind: '수치', team: '철강·비철', company: '고려아연', title: '고려아연 황산', verdict: '미확인', queries: ['고려아연 황산'], channels: {}, evidence: [] }] };
+      { id: 'stat:s9', kind: '수치', team: '철강·비철', company: '고려아연', title: '고려아연 황산', verdict: '미확인', queries: ['고려아연 황산'], evidence: [],
+        // 12-18: 끈 구글 채널은 '끔'(실패 아님)
+        channels: { naver: { status: 'ok', returned: 4 }, bing: { status: 'failed', returned: 0, error: 'HTTP 503' }, google: { status: 'off', returned: 0, note: '끔' } } }] };
   const post = (headers, body = JSON.stringify(doc)) => worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers, body }), env, {});
   assert.equal((await post({})).status, 404);
   assert.equal((await post({ Authorization: 'Bearer wrong-token-0123456789' })).status, 404);
@@ -1329,6 +1331,7 @@ test('scoop screening arrives only through the bearer ingest and is read on the 
   assert.match(r.text, /■ 미보도 후보 \(1\)\n1\. \[자동차\] 현대차\n   잡힌 사실: 현대자동차 · HMTR/);
   assert.match(r.text, /검증 상태: 자동 심사\(원문 본문·회사 확인 전\)/);
   assert.match(r.text, /네이버\(API HUB\) ok 12건 · 빙 ok 3건 · 구글 failed\(HTTP 503\)/);
+  assert.match(r.text, /네이버 ok 4건 · 빙 failed\(HTTP 503\) · 구글 끔/);
   assert.match(r.text, /↳ 2026-10-20 \[naver\] 현대위아 영업양도 — 낱말\(영업양도\)/);
   assert.match(r.text, /재대조: 처음 질의 "현대위아 영업양도결정"\(→ 미보도 후보\) 대신 원문 사건명·결과로 다시 찾음/);
   await call('candidate_feedback', { item_id: 'clue:a2', verdict: '킬', reason: '이미 남' }, opts);
@@ -5608,6 +5611,10 @@ test('radar-items hands hinted A/B items to the press checker; radar_today shows
     const line = pressLines({ verdict: '관련 보도 있음', queries: ['현대제철 강관 관세'], evidence: [], checkedAt: '2026-11-09T11:02:00+09:00', recheck: true },
       '11-09 12:50', '2026-11-09T12:50:00+09:00')[0];
     assert.match(line, /보도 대조\(자동 11-09 11:02\): 관련 보도 있음 — "현대제철 강관 관세" · 대조 규칙이 바뀌어 72시간 지난 뒤 11-09 11:02에 한 번 다시 봄\(그 뒤로는 범위 밖\)$/);
+    // 12-18: 끈 구글 채널은 미확인의 까닭(실패 채널)에 넣지 않는다
+    const off = pressLines({ verdict: '미확인', queries: ['x'], evidence: [], checkedAt: '2026-12-18T12:50:00+09:00',
+      channels: { naver: { status: 'ok' }, bing: { status: 'failed', error: 'HTTP 503' }, google: { status: 'off' } } }, '12-18 12:50', '2026-12-18T12:50:00+09:00')[0];
+    assert.match(off, /미확인 — 채널 bing failed\(HTTP 503\)\(0건 아님\)/);
     // 11-22: 처음 '관련 보도 있음'이 지금 '미보도 후보'로 바뀌었고 근거 기사가 필수 낱말 없는 약한 근거면 그렇다고 적는다(기사가 사라진 게 아니다)
     const flip = pressLines({ verdict: '미보도 후보', since: '2026-10-19', queries: ['LS일렉트릭 청주', 'LS일렉트릭 청주 공장'], checkedAt: '2026-11-22T16:29:00+09:00',
       firstVerdict: '관련 보도 있음', firstCheckedAt: '2026-11-22T08:45:00+09:00', evidence: [

@@ -536,6 +536,28 @@ class Screen(unittest.TestCase):
         self.assertEqual(doc["confirmedScoops"], 0)
         self.assertEqual(sum(doc["counts"].values()), len(rows))
 
+    def test_google_channel_is_off_and_never_called_12_18(self):
+        # 12-18 기자 결정: 구글 뉴스 robots.txt — 보도 대조 구글 채널 끔. 부르지 않고 'off', 판정은 네이버 + 빙
+        called = []
+        def get(url, params=None, headers=None, timeout=None):
+            called.append(url)
+            if "naverapihub" in url:
+                return R(200, {"items": []})
+            return R(200, content=b"<rss><channel></channel></rss>")
+        cands = [c for c in s.select(CLUES, STATS, now=NOW) if c["id"] == "clue:a1"]
+        with patch.dict(os.environ, {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}):
+            row = s.screen(cands, now=NOW, get=get, sleep=lambda x: None)[0]
+        self.assertFalse(any("news.google.com" in u for u in called))
+        self.assertEqual((row["channels"]["google"]["status"], row["verdict"]), ("off", "미보도 후보"))
+        # 빙이 실패하면 구글이 메워 주지 않는다 — 미확인
+        def bing_down(url, params=None, headers=None, timeout=None):
+            if "naverapihub" in url:
+                return R(200, {"items": []})
+            return R(503, content=b"")
+        with patch.dict(os.environ, {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}):
+            row = s.screen(cands, now=NOW, get=bing_down, sleep=lambda x: None)[0]
+        self.assertEqual(row["verdict"], "미확인")
+
     def test_share_deal_closing_date_correction_is_checked_as_closing_12_12(self):
         # 12-12 운영: 포스코홀딩스 20261211800322 정정(취득예정일자 확정)이 '착공'으로 찾아 「…지분 30% 취득…1조원 투자 마무리」를 못 봤다
         now = dt.datetime(2026, 12, 12, 8, 0, tzinfo=KST)
