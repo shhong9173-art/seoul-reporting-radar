@@ -10613,6 +10613,17 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
   assert.doesNotMatch(t.text, /관세법 시행세칙/);
   assert.doesNotMatch(t.text, /\[공장등록 변화/);
   assert.match((await call('kr_official', { section: 'law', show_all: true }, opts)).text, /C · 발령 [^\n]*관세청[\s\S]*관세법 시행세칙/);
+  // 12-19: days를 주면 그 기간 안에 처음 본 것만(예전엔 days=7에도 90일 치 전부)
+  const old20 = new Date(Date.now() - 20 * 86400000).toISOString();
+  const withOld = { ...doc, lawRules: { ...doc.lawRules, items: [...doc.lawRules.items,
+    it('admrul:2100000270001', '행정규칙', 'B', '석유판매가격의 최고액', { firstSeen: old20, isNew: false, date: old20.slice(0, 10) })] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(withOld) }), env, {})).status, 200);
+  assert.match((await call('kr_official', { section: 'law' }, opts)).text, /석유판매가격의 최고액[\s\S]*최근 90일|최근 90일 안에 처음 본 것[\s\S]*석유판매가격의 최고액/);
+  const week = (await call('kr_official', { section: 'law', days: 7 }, opts)).text;
+  assert.doesNotMatch(week, /석유판매가격의 최고액/);
+  assert.match(week, /B 2건 · C 1건 숨김\(show_all=true\) · 최근 7일 안에 처음 본 것/);
+  assert.match(week, /전기설비기술기준/);
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', { include_minor: true }, opts);
   const sec = (x) => r.text.split(`[${x} · `)[1].split(/\n\[[ABC] · /)[0];
   assert.match(sec('B'), /행정규칙\(고시\) 일부개정 · 산업통상부: 전기설비기술기준/);
