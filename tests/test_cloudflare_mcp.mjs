@@ -3342,6 +3342,30 @@ test('kr_official section=gazette: only the gazette rule and the shared rule, an
   assert.match(all, /다음: 새 공장·변경은.*입법예고는.*법제처.*EIASS/);
 });
 
+test('관보 입법예고(12-18): 같은 부처·같은 날 같은 법의 시행령·시행규칙은 한 줄, 건설폐기물만 걸린 화학 줄은 참고(C)', async () => {
+  const opts = PRIVATE();
+  const seen = '2026-12-18T08:10:00+09:00';
+  const gz = (id, no, part, org, teams, date = '2026-12-18', law = '가상 전력설비 안전법') => ({ id, date, org, teams, firstSeen: seen, url: `https://gwanbo.go.kr/${id}`,
+    title: `${org}공고제${no}호(${law} ${part} 일부개정령안 입법예고)` });
+  const doc = { schema: 'kr_official/v1', generatedAt: seen, baselineSince: '2026-10-01T08:10:00+09:00', checks: [{ source: '관보 입법예고', status: 'ok', returned: 6 }],
+    factories: [], events: [],
+    gazette: [gz('gz:11', '2026-702', '시행규칙', '산업통상부', ['전력·에너지']), gz('gz:10', '2026-701', '시행령', '산업통상부', ['전력·에너지']),
+      gz('gz:12', '2026-703', '시행령', '산업통상부', ['전력·에너지'], '2026-12-17'),                         // 다른 날이면 따로
+      gz('gz:20', '2026-1120', '시행규칙', '기후에너지환경부', ['화학'], '2026-12-18', '건설폐기물의 재활용촉진에 관한 법률'),
+      gz('gz:21', '2026-1119', '시행령', '기후에너지환경부', ['화학'], '2026-12-18', '건설폐기물의 재활용촉진에 관한 법률'),
+      gz('gz:30', '2026-1121', '시행령', '기후에너지환경부', ['화학'], '2026-12-18', '가상 폐기물관리법')] };   // 건설폐기물이 아닌 폐기물은 B 그대로
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('radar_today', { include_minor: true, limit: 30, hours: 72 }, { ...opts, now: new Date('2026-12-18T01:30:00Z') })).text;
+  const b = r.split('[B · ')[1].split('[C · ')[0];
+  const c = r.split('[C · ')[1] ?? '';
+  assert.match(b, /산업통상부공고제2026-701호\(가상 전력설비 안전법 시행령 일부개정령안 입법예고\) · 같은 날 같은 법 시행규칙\(공고 제2026-702호\) 입법예고도 — 한 줄로 묶음/);
+  assert.doesNotMatch(r, /공고제2026-702호\(/);                                    // 시행규칙 줄은 묶여 빠짐
+  assert.match(b, /공고제2026-703호/);                                               // 12-17은 따로
+  assert.match(c, /기후에너지환경부공고제2026-1119호\(건설폐기물의 재활용촉진에 관한 법률 시행령[^\n]* — 건설폐기물 규정\(출입 업종 밖일 수 있음 · 참고\) · 같은 날 같은 법 시행규칙\(공고 제2026-1120호\)/);
+  assert.doesNotMatch(b, /건설폐기물/);
+  assert.match(b, /가상 폐기물관리법 시행령/);
+});
+
 test('radar_today 글자 예산: 넘치는 항목은 한 줄로 줄여 끝까지 보인다(11-23 월요일 72시간 화면이 B 중간에서 잘림)', async () => {
   const opts = PRIVATE();
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
