@@ -27,6 +27,9 @@ UA = {"User-Agent": f"{UA_NAME} (newsroom research; radio certification list rea
 TIMEOUT = 40
 PAUSE = 3.0
 ANCHOR = re.compile(r"""<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,300}?)</a>""", re.I)
+# 12-18 첫 탐침: 첫 화면 메뉴 38개 중 앞 3개(안내·양식 쪽)만 읽었다. 둘째 탐침은 목록·검색 쪽을 직접 본다
+TARGETS = ("/ko/license/A_b_newlist.do", "/ko/license/A_c_search.do", "/ko/license/A_d_list.do", "/ko/license/S_c_search.do",
+           "/ko/license/disposal_list.do")
 WORDS = re.compile(r"적합성\s*평가|인증\s*현황|적합\s*인증|적합\s*등록|인증\s*검색|자기\s*적합\s*확인")
 BEAT = re.compile(r"현대|기아|모비스|만도|HYUNDAI|KIA\b|MOBIS|MANDO", re.I)
 FORM = re.compile(r"<form\b([^>]*)>([\s\S]*?)</form>", re.I)
@@ -58,11 +61,17 @@ def shape(html):
     for attrs, inner in FORM.findall(html):
         method = (re.search(r"method=[\"']?(\w+)", attrs, re.I) or [None, "get"])[1].lower()
         action = (re.search(r"action=[\"']([^\"']*)", attrs, re.I) or [None, ""])[1]
-        forms.append({"method": method, "action": urlparse(action).path[:80], "inputs": sorted(set(INPUT.findall(inner)))[:20]})
-    pages = sorted(set(re.findall(r"[?&]((?:page|pageIndex|cpage|currentPage|pageNo|curPage)[A-Za-z]*)=\d+", html)))
+        if "CommonSatisfactionSvl" in action:   # 쪽마다 붙는 만족도 조사 양식
+            continue
+        forms.append({"method": method, "action": urlparse(action).path[:80], "inputs": sorted(set(INPUT.findall(inner)))[:24]})
+    pages = sorted(set(re.findall(r"[?&]((?:page|pageIndex|cpage|currentPage|pageNo|curPage)[A-Za-z_]*)=\d+", html)))
+    js = sorted(set(re.findall(r"(?:href=[\"']javascript:|onclick=[\"'])\s*([A-Za-z_][\w.]*)\(", html)))[:12]
+    heads = [plain(h)[:20] for h in re.findall(r"<th\b[^>]*>([\s\S]*?)</th>", html, re.I)][:16]   # 표 머리(화면 낱말)
+    dates = sorted({"-".join(d) for x in body for d in DATE.findall(plain(x))})
     first = re.sub(r"\s+", " ", body[0])[:400] if body else ""
     return {"bytes": len(html), "rows": len(body), "beatRows": sum(1 for x in body if BEAT.search(plain(x))),
-            "dated": sum(1 for x in body if DATE.search(plain(x))), "forms": forms[:4], "pageParams": pages}, masked(first)
+            "dated": sum(1 for x in body if DATE.search(plain(x))), "dateRange": [dates[0], dates[-1]] if dates else [],
+            "heads": heads, "forms": forms[:4], "pageParams": pages, "jsCalls": js}, masked(first)
 
 
 def _get(get, url, out, tag, **kw):
@@ -127,7 +136,9 @@ def probe_rra(get, out, clock, sleep):
             break
     rep["links"] = links
     rep["pages"] = []
-    for u in links[:3]:
+    known = {urlparse(u).path for u in links}
+    targets = [RRA + t for t in TARGETS if t in known] or links[:3]
+    for u in targets:
         sleep(PAUSE)
         t2 = clock()
         rr = _get(get, u, out, urlparse(u).path)
@@ -164,6 +175,9 @@ def probe_data_go_kr(get, out, clock, sleep):
     sns = sorted(set(DETAIL_SN.findall(html)))
     names = sorted({n.strip() for n in FILE_NAME.findall(html) if "국립전파연구원" in n or "적합성" in n})[:5]
     calls = sorted({f"{f}({a.strip()[:120]})" for f, a in FN_CALL.findall(html)})[:5]
+    if not calls:   # 12-18 첫 탐침: fn_*down* 꼴이 없었다 — 쪽에서 부르는 함수 이름(다운로드 단추 꼴)만 적는다
+        calls = sorted({f for f in re.findall(r"(?:href=[\"']javascript:|onclick=[\"'])\s*([A-Za-z_][\w.]*)\(", html)
+                        if re.search(r"down|file|excel|csv", f, re.I)})[:8]
     od = sorted(set(ODCLOUD.findall(html)))[:3]
     mod = re.search(r"수정일[\s\S]{0,80}?(20\d{2}-\d{2}-\d{2})", plain(html))
     size = re.search(r"(?:파일\s*크기|용량)[\s\S]{0,40}?([\d.,]+\s*(?:KB|MB|GB|Byte|bytes))", plain(html), re.I)
