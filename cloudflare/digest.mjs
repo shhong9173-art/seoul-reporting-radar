@@ -3000,6 +3000,7 @@ export async function itemIndex(ctx) {
 
 // radar_health(기자 전용)에도 감시의 수집 상태를 싣는다 — 11-29: 굴뚝 측정(CleanSYS 0줄)·한전 전자입찰(접속 시간 초과)·태국 무역구제 실패 동안
 // radar_health 첫 줄은 '문제 0곳'(공개 원천만 센다)이었고, 감시 상태는 radar_today 맨 위에만 있었다
+const STALE_SOURCE_DAYS = 90;   // 12-19: 목록의 가장 늦은 등록일이 이만큼 지나면 원천이 멈춘 것일 수 있다(kr_fuel 화면과 같은 90일)
 const CHRONIC_FAIL_DAYS = 7;   // 12-18: 확인된 원천 쪽 사정으로 이만큼 넘게 연속 실패하면 안내 줄(scripts/radar_tool_views.py CHRONIC_DAYS와 같은 7일)
 
 export async function watchHealthLines(ctx) {
@@ -3056,6 +3057,12 @@ function health(ctx, docs) {
       const before = Date.parse(f.since) < Date.parse(FAIL_TRACK_START) + 6 * 3600000;
       info.push(`· ${w.label}: ${c.source ?? c.company ?? c.target} — 원천 쪽 장기 중단 ${Math.floor(chronicDays(c))}일${before ? ' 넘게' : '째'}`
         + `(${f.n}회 연속 실패, ${sinceNote(f)}) · 확인된 사정: ${shortCause(causeOf(c))} — 알려진 한계라 확인할 곳에는 안 셈 · 그 부분 0건은 미확인`);
+    }
+    // 12-19: 조회는 되는데 원천 목록에 새 행이 오래 안 들어오는 곳(수집기가 목록 전체의 가장 늦은 등록일을 적은 곳 — 연비 신고는
+    // 2024-11-29가 마지막) — 실패가 아니라 상태에는 안 보였다. 안내 줄로 남긴다(확인할 곳에는 안 셈 · 그 원천의 '새 항목 없음'은 미확인)
+    for (const c of d.checks ?? []) {
+      const lag = c.status === 'ok' && c.latestRegistered ? Math.floor((Date.parse(String(d.generatedAt).slice(0, 10)) - Date.parse(c.latestRegistered)) / 86400000) : NaN;
+      if (lag >= STALE_SOURCE_DAYS) info.push(`· ${w.label}: ${c.source ?? w.label} — 조회는 되나 목록 전체에서 가장 늦은 등록일 ${c.latestRegistered}(${lag}일째 새 등록 없음) · 원천 목록이 갱신을 멈췄을 수 있어 '새 항목 없음'은 미확인 — 확인할 곳에는 안 셈`);
     }
     const shown = [...failed].sort((a, b) => (streak(b)?.n ?? 0) - (streak(a)?.n ?? 0));
     // 11-30: 3곳만 이름을 적고 나머지는 '외 n곳'(화면이 '일부 실패 4건(양산시, 구미시, 청주시)'로 한 곳이 말없이 빠졌다)
