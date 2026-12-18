@@ -170,6 +170,24 @@ class Capture(unittest.TestCase):
                                                "detectedAt": "2026-11-26T06:00:00+09:00", "url": "u"}]}}
         self.assertEqual(r.run(trace, union, {"items": []}, now=dt.datetime(2026, 12, 4, 7, 20, tzinfo=r.KST))["articles"][0]["verdict"], "같은 회사 항목만")
 
+    def test_foreign_trademark_counts_for_the_essential_exclusive_12_18(self):
+        # 12-17 현대경제신문 [단독] 「현대차, 美·유럽에 정비부품 상표 '에센셜' 출원」 — 레이더는 11-23 미국 상표 새 이름으로 먼저 봤다
+        trace = {"generatedAt": "2026-12-18T07:20:00+09:00", "items": [
+            {"articleId": "t1", "title": "[단독]현대차, 美·유럽에 정비부품 상표 '에센셜' 출원", "published": "2026-12-17T17:39:00+09:00",
+             "sourceName": "현대경제신문", "companies": ["현대차"]}]}
+        docs = {"trademarks": {"filings": [], "us": {"filings": [
+            {"id": "us:99500001", "company": "현대자동차", "title": "HYUNDAI ESSENTIAL PARTS", "isNew": True, "titleNew": True, "tier": "B",
+             "firstSeen": "2026-11-23T07:13:00+09:00", "applicationDate": "2026-11-20", "url": "https://tsdr.uspto.gov/#caseNumber=99500001"}]},
+            "eu": {"filings": [{"id": "eu:019457088", "company": "현대자동차", "title": "Hyundai Essential Parts", "isNew": False,
+                                "firstSeen": "2026-12-01T07:13:00+09:00", "applicationDate": "2026-11-30"}]}}}
+        doc = r.run(trace, docs, {"items": []}, now=dt.datetime(2026, 12, 18, 7, 20, tzinfo=r.KST))
+        a = doc["articles"][0]
+        self.assertEqual((a["verdict"], a["best"]["label"], a["best"]["id"]), ("먼저 잡은 후보", "상표 출원", "us:99500001"))
+        self.assertIn("상표 새 이름", a["best"]["why"])
+        # 새 이름이 아닌(이미 본 이름) 상표 출원만 있으면 같은 회사 항목만
+        docs["trademarks"]["us"]["filings"][0]["titleNew"] = False
+        self.assertEqual(r.run(trace, docs, {"items": []}, now=dt.datetime(2026, 12, 18, 7, 20, tzinfo=r.KST))["articles"][0]["verdict"], "같은 회사 항목만")
+
     def test_us_patent_publication_counts_for_the_patent_exclusive_12_18(self):
         # 12-15 뉴스저널리즘 [단독] 「한화솔루션, 차세대 태양전지 효율 높일 신소재 美 특허 2건 공개」 — 레이더가 그 전에 미국 공개를 새로 봤다면 먼저 잡은 후보
         trace = {"generatedAt": "2026-12-16T07:20:00+09:00", "items": [
