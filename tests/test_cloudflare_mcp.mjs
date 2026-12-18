@@ -27,7 +27,7 @@ import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, 
 import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
-import { roJosa, eokWon, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
+import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -13935,4 +13935,22 @@ test('문제 임원 점검 머리(12-19): 기자 결정으로 끈 원천(off)은
   const ex = (await call('kr_signals', { section: 'exec' }, opts)).text;
   assert.match(ex, /\n미확인: 개인정보위 결과의 공표\([^)]*\)\n꺼 둔 원천: 공정위 의결서 목록 끔\(12-18 기자 결정 — robots\.txt가 막는 원천, 이미 받은 목록만 대조\)\n/);
   assert.doesNotMatch(ex, /공정위 의결서 목록\(off\)/);
+});
+
+test('굴뚝 가동 중단 신호 보도 대조 시작(12-19): 새로 멈춘 배출구의 가장 이른 멈춤 시작부터, 앞서 알린 배출구는 빼고, 감지 30일 전까지만', () => {
+  const at = '2026-12-19T00:21:00+09:00';
+  const oci = { kind: '사업장 가동 중단 신호', company: 'OCI', site: '오씨아이 주식회사 군산공장', detectedAt: at,
+    text: "오씨아이 주식회사 군산공장: 평소 움직이던 배출구 3개 중 2개가 3번 연속 평소의 10% 아래 — 3번(평소 475.8→최근 9.72, 측정 2026-12-18 23:00, 멈춤 12-15 11:00부터, 최근 30일 앞선 멈춤 1번(11-12 14:00~12-14 17:00 771시간)), 17번(평소 46.3→최근 0.0, 측정 2026-12-18 23:00, 멈춤 12-10 11:00부터, 상태 '가동중지'(처음 본 측정 12-18 20:00)) · 설비 정지·정비·측정기 점검일 수 있음(회사 확인)" };
+  assert.equal(stackStopSince(oci), '2026-12-10');
+  assert.equal(stackHint(oci).since, '2026-12-10');
+  assert.equal(stackStopSince({ ...oci, text: oci.text.replace('12-10 11:00부터', '11-15 11:00부터') }), '2026-11-19');   // 30일 넘으면 감지 30일 전까지
+  // 앞서 알린 배출구(11번·9번)는 빼고 새로 멈춘 7번 — 감지 날 멈춤이면 따로 안 정한다(기본: 감지 날짜 사흘 전부터)
+  const dk = { kind: '사업장 가동 중단 신호', company: '동국제강', site: '동국제강㈜', detectedAt: '2026-12-18T17:00:00+09:00',
+    text: '동국제강㈜: 평소 움직이던 배출구 5개 중 3개 — 7번(평소 30.1→최근 0.0, 측정 2026-12-18 15:30, 멈춤 12-18 08:30부터), 11번(평소 21.8→최근 0.0, 측정 2026-12-18 15:30, 멈춤 12-14 17:00부터), 9번(평소 18.1→최근 1.6, 측정 2026-12-18 15:30, 멈춤 12-14 08:00부터) · 설비 정지 — 앞서 알린 멈춤 다시 적힘: 11번(12-14)·9번(12-15)에 먼저 알림 · 새로 멈춘 배출구 7번' };
+  assert.equal(stackStopSince(dk), null);
+  assert.equal(stackHint(dk).since, undefined);
+  // 해가 바뀌면 앞 해 날짜로
+  assert.equal(stackStopSince({ ...oci, detectedAt: '2027-01-02T01:00:00+09:00', text: '공장: — 3번(평소 5→최근 0, 측정 2027-01-02 00:00, 멈춤 12-30 11:00부터)' }), '2026-12-30');
+  // 배출허용기준 초과 등 다른 종류는 그대로
+  assert.equal(stackHint({ ...oci, kind: '배출허용기준 초과' }).since, undefined);
 });
