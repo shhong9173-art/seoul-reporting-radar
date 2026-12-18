@@ -69,7 +69,8 @@ CORE = {"241": "1차 철강", "242": "1차 비철금속", "243": "금속 주조"
 # 출입처(석유화학·정유)의 협력사가 아니라 고객 쪽 끝이라 관련 업종처럼 본다(주생산품에 출입 업종 낱말이 있을 때만 B, 없으면 C)
 CONSUMER_CHEM = {"2042": "세제·화장품·광택제"}
 RELATED = {"25": "금속가공제품", "29": "기타 기계·장비", "28": "전기장비", "222": "플라스틱 제품", "262": "전자부품", "264": "통신·방송장비"}
-PRODUCT = re.compile(r"자동차|차량|브레이크|시트|범퍼|머플러|배터리|이차전지|2차전지|양극재|음극재|전해액|분리막|변압기|차단기|개폐기|"
+# 12-19: '시트'는 자동차 시트일 때만 — 플라스틱 필름 제조사(주생산품 '플라스틱 필름시트 및 판', 22212)가 B로 떴다
+PRODUCT = re.compile(r"자동차|차량|브레이크|카\s*시트|시트\s*(?:프레임|레일|쿠션|커버|백|부품|벨트|어셈블리|트랙|폼|파일)|범퍼|머플러|배터리|이차전지|2차전지|양극재|음극재|전해액|분리막|변압기|차단기|개폐기|"
                      r"전선|케이블|강관|강판|철근|형강|선재|주물|주조|단조|타이어|휠|램프|와이어링|하네스|도금|열처리")
 NAME_HINT = re.compile(r"스틸|철강|금속|메탈|강관|모텍|오토모티브|자동차|모빌리티|전기|전선|케이블|케미칼|화학|배터리|에너지|소재|타이어")
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
@@ -301,6 +302,10 @@ def pick(info, court):
             core = next((name for p, name in CORE.items() if code.startswith(p)), None)
             if core:
                 c = {**c, "m": "core", "l": core}
+            elif c.get("m") == "product" and len(c.get("i") or "") < 40 and len(c.get("p") or "") < 60 \
+                    and not PRODUCT.search(f"{c.get('i') or ''} {c.get('p') or ''}"):
+                # 12-19: 주생산품 낱말 규칙이 좁아지면(자동차 시트만) 저장된 분류도 다시 매긴다 — 잘린 글은 그대로 둔다
+                c = {**c, "m": "related"}
         cands.append(c)
     cands.sort(key=lambda c: (RANK[c["m"]], -(c.get("e") or 0)))
     local = [c for c in cands if rx and rx.search(c.get("a") or "")]
