@@ -298,6 +298,42 @@ class Capture(unittest.TestCase):
         # 기술 낱말이 하나도 안 겹치면(특허·공개만) 같은 회사 항목만
         self.assertEqual(v("[단독] 한화솔루션, 美 특허 2건 공개", ["한화솔루션"], "2026-12-15T18:09:00+09:00", [wo, us])[0], "같은 회사 항목만")
 
+    def test_distinctive_same_number_is_event_evidence_12_18(self):
+        # 「[단독]금호타이어, 베트남산 美 상계관세 3.55% 확정…켄다와 세율 역전」(12-16 03:24) — 레이더는 4.4시간 앞 미국 관보 최종(표 세율 3.55%)을 잡아
+        # 12-15 23:45 즉시 알림까지 보냈는데, '관세·무역구제' 개념 하나만 겹쳐 '같은 회사 항목만'이었다
+        fr = r.mem("trade-remedy", "fr:2026-25622", ["금호타이어"],
+                   "Passenger Vehicle and Light Truck Tires From the Socialist Republic of Vietnam: Final Results of the Countervailing Duty Administrative "
+                   "Review; 2023 duty 3.55% 1.23%", "2026-12-15T23:00:00+09:00", "https://www.federalregister.gov/d/2026-25622")
+        verdict, best, _ = r.match({"title": "[단독]금호타이어, 베트남산 美 상계관세 3.55% 확정…켄다와 세율 역전", "companies": ["금호타이어"],
+                                    "published": "2026-12-16T03:24:00+09:00"}, [fr])
+        self.assertEqual((verdict, best["id"]), ("먼저 잡은 후보", "fr:2026-25622"))
+        self.assertIn("같은 숫자 3.55%", best["why"])
+        self.assertEqual(best["numbers"]["found"], ["3.55%"])
+        # 둥근 수(25%)만 같으면 근거로 안 친다
+        fr25 = r.mem("trade-remedy", "fr:x", ["현대제철"], "Steel Products From the Republic of Korea: Final Results duty 25.00%", "2026-12-15T23:00:00+09:00")
+        self.assertEqual(r.match({"title": "[단독] 美, 현대제철 철강에 관세 25% 부과", "companies": ["현대제철"], "published": "2026-12-16T03:24:00+09:00"},
+                                 [fr25])[0], "같은 회사 항목만")
+        self.assertTrue(r.distinctive_number("4.20%") and r.distinctive_number("969억"))
+        self.assertFalse(r.distinctive_number("25%") or r.distinctive_number("1000억"))
+
+    def test_kipris_patents_from_the_digest_count_12_18(self):
+        # 12-16 비즈월드 [단독] 「기아, '작업마다 스스로 행동계획 바꾸는 로봇' 기술 특허 출원」 — 레이더 KIPRIS 감시는 12-14에 '로봇 타스크 제어 방법 및 장치'를
+        # 봤다(digests/patent_hunt_latest.json firstObservedAt). 같은 날 본 '로봇 관절용 토크 센서'(12-16)보다 작업(타스크) 특허를 고른다
+        row = lambda company, title, pub, appl, seen, **kw: {"company": company, "title": title, "publicationNumber": pub, "applicationNumber": appl,  # noqa: E731
+                                                                "firstObservedAt": seen, "initialBaseline": False, "historicalBackfill": False, "themes": [], **kw}
+        digest = {"items": [row("기아", "로봇 타스크 제어 방법 및 장치", "1020260175001", "1020250073091", "2026-12-14"),
+                            row("현대자동차", "로봇 타스크 제어 방법 및 장치", "1020260175001", "1020250073091", "2026-12-14"),
+                            row("기아", "로봇 관절용 토크 센서", "1020260180002", "1020250075122", "2026-12-16"),
+                            row("기아", "옛 기준선 로봇", "1020260000003", "1020250000003", "2026-11-01", initialBaseline=True)]}
+        items = r.memory({"kipris-patents": digest}, {"items": []})
+        k = sorted(m["id"] for m in items if m["source"] == "kipris-patents")
+        self.assertEqual(k, ["kipris:1020260175001", "kipris:1020260180002"])          # 공동 출원 한 항목, 기준선 뺌
+        task = next(m for m in items if m["id"] == "kipris:1020260175001")
+        self.assertEqual((task["companies"], task["seen"].isoformat()), (["기아", "현대차"], "2026-12-14T09:00:00+09:00"))
+        verdict, best, _ = r.match({"title": "[단독] 기아, '작업마다 스스로 행동계획 바꾸는 로봇' 기술 특허 출원", "companies": ["기아"],
+                                    "published": "2026-12-16T10:44:00+09:00"}, items)
+        self.assertEqual((verdict, best["id"], best["label"]), ("먼저 잡은 후보", "kipris:1020260175001", "국내 특허 공개(KIPRIS)"))
+
     def test_uk_investee_administration_counts_for_the_envisics_exclusive_12_07(self):
         # 경쟁지 [단독] 「현대모비스, 6년 베팅한 英 '엔비직스' 법정관리…'장부가 969억→0원 위기'」 — 출자 영국 법인 법정관리 서류를 먼저 봤다면 먼저 잡은 후보
         trace = {"generatedAt": "2026-12-06T07:20:00+09:00", "items": [

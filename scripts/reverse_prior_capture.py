@@ -54,7 +54,7 @@ LABEL = {"us-litigation": "미국 소송·판결", "partner-filings": "해외 �
          "dart-counterparty": "타사 공시 속 출입처", "union-notices": "노조 성명·보도자료", "council-minutes": "지방의회 회의록",
          "jp-trade-remedy": "일본 무역구제 공고", "eu-trade-defence": "EU 관보 무역구제", "uk-trade-notices": "영국 무역구제 고시",
          "th-trade-remedy": "태국 무역구제 공고", "cn-trade-remedy": "중국 무역구제 공고", "us-lobbying": "미국 로비 공개(LDA)", "eu-site-permits": "해외 공장 환경영향평가", "overseas-mergers": "해외 기업결합 심사", "leadership-watch": "해외 법인 경영진(인사)", "ieps-permits": "통합환경허가 공개", "kr-report-notes": "정기보고서 숨은 대목", "assembly-minutes": "국회 회의록", "procurement-sanctions": "나라장터 부정당제재", "nbim-votes": "노르웨이 국부펀드 의결권",
-         "governance": "지분·자사주 변동", "epo-patents": "해외 특허 공개(EP·WO·US)", "ktc": "국내 무역위원회", "us-tsbs": "미국 제조사 통신", "kr-free-repair": "국내 무상점검·수리"}
+         "governance": "지분·자사주 변동", "epo-patents": "해외 특허 공개(EP·WO·US)", "kipris-patents": "국내 특허 공개(KIPRIS)", "ktc": "국내 무역위원회", "us-tsbs": "미국 제조사 통신", "kr-free-repair": "국내 무상점검·수리"}
 # Group-level names: an article about 포스코 and a radar item about 포스코홀딩스 concern the same group.
 GROUP = {"한국타이어앤테크놀로지": "한국타이어", "S-Oil": "S-OIL", "현대자동차": "현대차", "제네시스": "현대차", "현대차(제네시스)": "현대차", "포스코홀딩스": "포스코", "엘에스일렉트릭": "LS일렉트릭",
          "아우디코리아": "아우디", "폭스바겐코리아": "폭스바겐", "BMW코리아": "BMW", "메르세데스-벤츠 코리아": "벤츠", "혼다코리아": "혼다",
@@ -161,7 +161,7 @@ SPECIFIC_RX = [(name, re.compile(ko), re.compile(en, re.I)) for name, ko, en in 
 # 12-18: 해외 특허 공개(EPO) 기억 글은 머리에 '특허 공개 patent'를 붙여 두어 특허 기사 제목의 '특허'·'공개'가 늘 겹쳤다. 특허 기사는 같은 기술
 # 낱말(한·영 대응)이 겹칠 때만 잇는다 — 「[단독] 기아차, 주차 중 화재 감지하면 차량 스스로 대피하는 기술 특허」(12-08)가 EP '배터리 소화 시스템
 # (BATTERY FIRE SUPPRESSION)'과 '화재(리콜·결함)·특허'로 '먼저 잡은 후보'가 됐다(화재 감지 ≠ 소화). 특허 항목에만 쓰는 기술 낱말 짝
-PATENT_GENERIC = {"특허", "공개", "출원", "기술", "patent", "신소재", "차세대"}
+PATENT_GENERIC = {"특허", "공개", "출원", "기술", "patent", "신소재", "차세대", "차량", "장치", "방법", "시스템"}
 PATENT_TECH = [("태양전지", r"태양\s*전지|태양광\s*(?:셀|모듈)|페로브스카이트", r"solar cell|photovoltaic|perovskite"),
                ("페로브스카이트", r"페로브스카이트", r"perovskite"), ("전고체", r"전고체", r"solid[- ]state|all[- ]solid"),
                ("열폭주", r"열\s*폭주", r"thermal runaway"),
@@ -169,8 +169,9 @@ PATENT_TECH = [("태양전지", r"태양\s*전지|태양광\s*(?:셀|모듈)|페
                ("전력반도체", r"전력\s*반도체|SiC|탄화규소|실리콘\s*카바이드", r"power semiconductor|silicon carbide|\bSiC\b"),
                ("수전해", r"수전해", r"electroly[sz]"), ("액화수소", r"액화\s*수소", r"liquid hydrogen"), ("라이다", r"라이다", r"\blidar\b"),
                ("무선충전", r"무선\s*충전", r"wireless (?:charg|power)"), ("배터리 교체", r"배터리\s*(?:교체|스와핑)", r"battery (?:swap|exchang)"),
-               ("로봇", r"로봇", r"\brobot"), ("자율주행", r"자율\s*주행", r"autonomous|self-driving"), ("수소", r"수소(?!화)", r"hydrogen")]
+               ("로봇", r"로봇", r"\brobot"), ("작업 계획", r"작업\s*(?:계획|마다)|행동\s*계획|태스크|타스크", r"\btask|타스크|태스크|작업\s*계획"), ("자율주행", r"자율\s*주행", r"autonomous|self-driving"), ("수소", r"수소(?!화)", r"hydrogen")]
 PATENT_TECH_RX = [(n, re.compile(k), re.compile(e, re.I)) for n, k, e in PATENT_TECH]
+PATENT_TECH_NAMES = {n for n, _, _ in PATENT_TECH}
 # 회사 이름 속 품목 낱말은 사건 낱말이 아니다(11-09: 기사 'LS전선'의 전선 ↔ 항목 'LS Cable & System'의 cable로 '먼저'가 됨).
 # 기사 쪽은 그 기사의 회사 이름을 지운 제목, 항목 쪽은 아래 영문 회사 이름을 지운 글로 품목을 맞춘다.
 EN_COMPANY = re.compile(r"LS\s*Cable(?:\s*&\s*System)?|Taihan\s*Cable|(?:Kumho|Hankook|Nexen)\s*Tires?", re.I)
@@ -187,6 +188,15 @@ GENERIC_WORDS = {"공장", "배터리", "미국", "생산", "가격", "투자", 
                  # 12-18: '투쟁'은 노조 성명·보도자료 거의 모두에 든다 — 「[단독] 현대차 노조, 사내 방송국 '타격' 투쟁…」(12-15)이 40일 앞
                  # 금속노조 '금속노동자대회 취재요청'과 '노사·쟁의·투쟁'으로 '먼저 잡은 후보'가 됐다
                  "투쟁"}
+
+
+def distinctive_number(raw):
+    """둥글지 않은 숫자(세율 3.55%·금액 969억)만 — 25%·1000억처럼 흔한 둥근 수는 다른 사실과도 겹친다."""
+    got = numbers_in(raw)
+    if not got:
+        return False
+    v, unit = got[0][0], got[0][1]
+    return (v % 5 != 0) if unit == "%" else (v % 100 != 0)
 
 
 def has_word(w, text):
@@ -517,6 +527,28 @@ def _marks(d, add):
                     x.get("firstSeen") or x.get("applicationDate"), x.get("url")))
 
 
+def _kipris(d, add):
+    """국내 특허 공개(KIPRIS, 저장소 digests/patent_hunt_latest.json — 12-18): 레이더가 처음 본 날(firstObservedAt, 날짜만 — 매일 08:30께 조회라
+    그날 09:00으로 센다). 첫 실행 기준선(initialBaseline)·지난 기록 채우기(historicalBackfill)는 새로 본 것이 아니라 뺀다. 같은 공개번호의
+    공동 출원(기아·현대차)은 한 항목. 12-16 [단독] 「기아, '작업마다 스스로 행동계획 바꾸는 로봇' 기술 특허 출원」을 레이더는 12-14
+    '로봇 타스크 제어 방법 및 장치'로 봤는데 역추적이 이 자료를 안 읽어 '같은 회사 항목만'이었다."""
+    by = {}
+    for x in d.get("items") or []:
+        if not isinstance(x, dict) or x.get("initialBaseline") or x.get("historicalBackfill") or not x.get("firstObservedAt"):
+            continue
+        key = str(x.get("publicationNumber") or x.get("applicationNumber") or "")
+        if not key:
+            continue
+        g = by.setdefault(key, {"x": x, "companies": []})
+        g["companies"].append(x.get("company"))
+    for key, g in by.items():
+        x = g["x"]
+        seen = f"{str(x['firstObservedAt'])[:10]}T09:00:00+09:00"
+        themes = " ".join(str(t.get("theme") if isinstance(t, dict) else t) for t in x.get("themes") or [])
+        add(mem("kipris-patents", f"kipris:{key}", g["companies"], f"특허 공개 patent 국내 KIPRIS {x.get('title') or ''} {themes}",
+                seen, f"https://doi.org/10.8080/{x.get('applicationNumber')}" if x.get("applicationNumber") else None))
+
+
 def _patents(d, add):
     """해외 특허 공개(EPO OPS): 레이더가 새로 본 공개(isNew)만 — 기준선(첫 조회)으로 받은 옛 공개는 '먼저 잡음'으로 세지 않는다.
     나라는 낱말로 남긴다(美·미국·유럽·국제) — 기사 제목의 '美 특허'와 겹치게."""
@@ -719,7 +751,7 @@ ADAPTERS = [("us-litigation", _litigation), ("partner-filings", _partners), ("tr
             ("overseas-awards", _awards),
             ("us-recalls", _investigations), ("kr-insolvency", _insolvency), ("kr-energy", _energy), ("kr-building", _building),
             ("overseas-registry", _registry), ("kr-local", _local), ("kr-workforce", _workforce), ("kr-stacks", _stacks), ("clues", _clues),
-            ("governance", _governance), ("us-lobbying", _lobbying), ("epo-patents", _patents), *[(f, _events_of(f)) for f in ("us-osha", "us-state-env", "kr-labor", "india-filings", "dart-counterparty", "union-notices", "council-minutes", *NEW_FEEDS)]]
+            ("governance", _governance), ("us-lobbying", _lobbying), ("epo-patents", _patents), ("kipris-patents", _kipris), *[(f, _events_of(f)) for f in ("us-osha", "us-state-env", "kr-labor", "india-filings", "dart-counterparty", "union-notices", "council-minutes", *NEW_FEEDS)]]
 
 
 # 기사 제목 숫자 ↔ 레이더 글 숫자(11-09) — 보도 대조와 같은 규칙이라 title_numbers에 둔다
@@ -819,7 +851,7 @@ def match(article, items):
         # 사건 낱말로 이미 센 단어·흔한 단어는 따로 세지 않는다
         hit_w = sorted(w for w in words - concept_words - GENERIC_WORDS if has_word(w, m["text"]))
         hit_s = sorted(name for name, ko, en in SPECIFIC_RX if ko.search(bare) and en.search(EN_COMPANY.sub(" ", m["text"])) and name not in hit_w)
-        patent = m["source"] == "epo-patents"
+        patent = m["source"] in ("epo-patents", "kipris-patents")
         if patent:   # 특허 항목: 머리말 낱말은 빼고, 특허 전용 기술 낱말 짝을 더한다(12-18)
             hit_w = [w for w in hit_w if w not in PATENT_GENERIC]
             hit_s = sorted({*hit_s, *(n for n, k, e in PATENT_TECH_RX if k.search(bare) and e.search(m["text"]) and n not in hit_w)})
@@ -841,14 +873,20 @@ def match(article, items):
         # 12-18 운영: 같은 회사 '새 이름' 상표가 둘 이상이면 날짜가 늦은 쪽이 골라졌다 — 「현대차, 美·유럽에 정비부품 상표 '에센셜' 출원」이
         # 11-23 미국 'HYUNDAI ESSENTIAL PARTS'가 아니라 11-30 국내 'Genesis Magma'에 붙었다. 기사 제목의 출원 나라(美·유럽)와 같은 관청 출원을 앞에 둔다
         mark_office = new_mark and any(tag in m["text"] and re.search(rx, title) for tag, rx in MARK_OFFICES)
-        specific = sorted({*[w for w in hit_w if w not in PLACE_WORDS], *literal, *hit_s, *(["판결"] if ruling else []),
+        # 12-18: 기사 제목의 숫자(둥글지 않은 세율·금액)가 레이더 글에도 있으면 같은 사실 근거 — 「[단독]금호타이어, 베트남산 美 상계관세 3.55% 확정…」이
+        # 4.4시간 앞 미국 관보 최종(표 세율 3.55%, 즉시 알림 12-15 23:45)과 '관세·무역구제' 개념 하나만 겹쳐 '같은 회사 항목만'이었다
+        exact = [n for n in same_nums if distinctive_number(n)]
+        specific = sorted({*[w for w in hit_w if w not in PLACE_WORDS], *literal, *hit_s, *(["판결"] if ruling else []), *(f"같은 숫자 {n}" for n in exact),
                            *(["상표 새 이름"] if new_mark else []), *(["상표 출원 나라"] if mark_office else [])})
         # 12-06: 노동위 조정·교섭 사건(회의 일정) 뒤 14일 안의 노사 기사(교섭 타결·파업)는 개념 하나로도 잇는다 — 회의 결과를 알린 기사다
         labor_hit = m["source"] == "kr-labor" and "노사·쟁의" in hit_c and pub - m["seen"] <= dt.timedelta(days=14)
         if not specific and sum(1 if c in WEAK_CONCEPTS else 2 for c in hit_c) < 3 and not labor_hit:
             continue   # 사건 개념 하나(+지명)만 겹침 — 같은 회사 항목으로만 센다
-        if patent and not specific:
-            continue   # 특허 항목은 같은 기술 낱말이 있어야(12-18) — 개념(화재·전지·특허)만 겹친 다른 특허
+        # 특허 항목은 같은 기술 낱말이 있어야(12-18) — 개념(화재·전지·특허)만 겹친 다른 특허. 기술 낱말 둘 이상, 또는 특허 기사(특허·출원)에서
+        # 정해 둔 기술 짝(PATENT_TECH) 하나. 국내 특허 공개 742건을 넣어 본 모의에서 「현대차, 로봇 두뇌 모델 'RION' 첫 전파인증」 ↔ '로봇용 배터리 팩'
+        # ('로봇' 하나), 「기아차, 주차 중 화재 감지하면 차량 스스로 대피하는 기술 특허」 ↔ '기억주차에 기반한 자율주차'('주차' 하나)가 이어졌다
+        if patent and not (len(specific) >= 2 or ("특허·상표" in hit_c and any(x in PATENT_TECH_NAMES for x in specific))):
+            continue
         # 12-01: 주소(지명)를 못 읽은 국내 장소 항목은 사건 낱말이 하나뿐이면 기사 제목이 공장·설비 기사일 때만 잇는다 —
         # 「[단독] 포스코 리튬, 살타주 생산 2위인데 로열티 263분의 1」(아르헨티나 광산 로열티)이 11-05 공장등록 '주식회사 포스코 · ·
         # 주생산품 … 리튬분말 …'(주소 칸 빈 항목)과 리튬 한 낱말로 '먼저 잡은 후보'가 됐다('생산'은 흔한 낱말). '배터리셀 생산라인 갖춘다'·
@@ -867,7 +905,8 @@ def match(article, items):
         score += 1 if new_mark else 0
         score += 1 if mark_office else 0
         if score > best_score or (score == best_score and best and m["seen"] > best["seen"]):
-            best, best_score = {**m, "why": hit_c + hit_s + hit_w + (["상표 새 이름"] if new_mark else []) + (["상표 출원 나라"] if mark_office else []),
+            best, best_score = {**m, "why": hit_c + hit_s + hit_w + (["상표 새 이름"] if new_mark else []) + (["상표 출원 나라"] if mark_office else [])
+                                + [f"같은 숫자 {n}" for n in exact],
                                 **({"numbers": {"article": art_nums, "found": same_nums, "comparable": comparable}} if art_nums else {})}, score
     # 품목 항목(11-11): 무역위 조사처럼 회사 이름이 없는 항목은 기사 제목·첫 문단(lead)에 그 품목 이름이 그대로 있고 제목이 무역구제
     # 기사일 때만 같은 사건으로 본다. 11-06 「[단독] LG화학, 수입산 점착제 원료 반덤핑 조사 신청」(첫 문단 '아크릴산 2-에틸헥실') ↔
@@ -961,6 +1000,10 @@ def main():
     trace = json.loads((ROOT / "digests" / "reverse_trace_latest.json").read_text(encoding="utf-8"))
     clues = json.loads((ROOT / "tools" / "clues.json").read_text(encoding="utf-8"))
     docs, failed, empty = {}, [], []
+    try:   # 국내 특허 공개(KIPRIS) — 저장소 파일(12-18). 못 읽으면 그 원천만 미확인
+        docs["kipris-patents"] = json.loads((ROOT / "digests" / "patent_hunt_latest.json").read_text(encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001
+        failed.append(f"kipris-patents:{type(e).__name__}")
     for f in FEEDS:
         try:
             d = private_store.get(f, token)
@@ -975,7 +1018,7 @@ def main():
     doc["feedsEmpty"] = empty
     # Public log: counts, feed names and exception types only.
     print(f"::notice title=reverse-check::경쟁지 단독 {len(doc['articles'])}건 · {json.dumps(doc['counts'], ensure_ascii=False)} · "
-          f"레이더 기억 {doc['memoryItems']}건 · 감시 읽음 {len(docs)}/{len(FEEDS)}" + (f" · 조회 실패 {failed}" if failed else "")
+          f"레이더 기억 {doc['memoryItems']}건 · 감시 읽음 {sum(1 for f in FEEDS if f in docs)}/{len(FEEDS)}" + (f" · 조회 실패 {failed}" if failed else "")
           + (f" · 저장 결과 없음 {empty}" if empty else "")
           + (f" · 읽기 오류 {doc['adapterErrors']}" if doc["adapterErrors"] else ""))
     try:
