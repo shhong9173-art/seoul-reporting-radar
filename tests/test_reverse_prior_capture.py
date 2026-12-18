@@ -188,6 +188,34 @@ class Capture(unittest.TestCase):
         docs["trademarks"]["us"]["filings"][0]["titleNew"] = False
         self.assertEqual(r.run(trace, docs, {"items": []}, now=dt.datetime(2026, 12, 18, 7, 20, tzinfo=r.KST))["articles"][0]["verdict"], "같은 회사 항목만")
 
+    def test_three_wrong_links_of_12_18(self):
+        # 12-18 18:35 역추적 '먼저 잡은 후보' 11건을 열어 본 엉뚱한 연결 셋(실제 제목·레이더 글)
+        fr = r.mem("trade-remedy", "fr:2026-25716", ["현대제철", "세아제강"],
+                   "Welded Line Pipe From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024 duty 2.35% 0.00% "
+                   "Comment 2: Whether to Continue to Find That a Cost-Based Particular Market Situation (PMS) Exists", "2026-12-16T23:00:00+09:00",
+                   "https://www.federalregister.gov/d/2026-25716")
+        kita = r.mem("trade-remedy", "kita:ROIL2006060007:재심 · 최종판정|2026-11-05", ["세아제강", "현대제철"],
+                     "미국 반덤핑 스탠다드 강관 (Circular Welded Non-Alloy Steel Pipes) — 조사개시 1991-10-04 · 상태 규제중 · 업체 현대스틸·휴스틸 4.20%",
+                     "2026-11-24T15:25:00+09:00", None, own="미국")
+        union = r.mem("union-notices", "un:ce_B12:220890", ["현대차"],
+                      "노조 성명·보도자료 금속노조 보도자료/성명 「[취재요청] 노동배제 산업전환·후퇴하는 노동기본권, 투쟁으로 정면 돌파! 금속노동자대회」",
+                      "2026-11-05T12:30:00+09:00")
+        items = [fr, kita, union]
+        v = lambda title, comps, when: r.match({"title": title, "companies": comps, "published": when}, items)  # noqa: E731
+        # ① 일본 가격약속 기사 ↔ 미국 관보 — '가격약속'을 무역구제 낱말로 읽어 나라(日 ≠ 미국)로 거른다
+        verdict, best, _ = v("[단독] 철강 가격약속 수락 전례 없는 日…13社 전원 퇴짜, 韓 열연·냉...", ["포스코", "현대제철"], "2026-12-17T10:04:00+09:00")
+        self.assertEqual(verdict, "같은 회사 항목만")
+        # ② 송유관 기사 ↔ 34분 앞 미국 관보 'Welded Line Pipe'(무역협회 '스탠다드 강관'이 아니라)
+        verdict, best, _ = v("[단독]현대스틸·휴스틸·넥스틸...美, 한국산 송유관 반덤핑 관세 0%→...", ["세아제강"], "2026-12-16T23:34:00+09:00")
+        self.assertEqual((verdict, best["id"]), ("먼저 잡은 후보", "fr:2026-25716"))
+        self.assertIn("송유관", best["why"])
+        # 강관 기사는 그대로 무역협회 스탠다드 강관(4.20%)과 잇는다
+        verdict, best, _ = v("[단독] 세아제강·현대제철, 美 강관 덤핑률 4.20% 제소…\"0% 빼고 계산\"", ["현대제철", "세아제강"], "2026-12-09T07:38:00+09:00")
+        self.assertEqual((verdict, best["id"]), ("먼저 잡은 후보", "kita:ROIL2006060007:재심 · 최종판정|2026-11-05"))
+        # ③ '투쟁'은 노조 글 거의 모두에 든다 — 40일 앞 금속노조 대회 취재요청은 같은 사건 근거가 아니다
+        verdict, _, _ = v("[단독] 현대차 노조, 사내 방송국 '타격' 투쟁…노사 갈등 격화", ["현대차"], "2026-12-15T13:31:00+09:00")
+        self.assertEqual(verdict, "같은 회사 항목만")
+
     def test_us_patent_publication_counts_for_the_patent_exclusive_12_18(self):
         # 12-15 뉴스저널리즘 [단독] 「한화솔루션, 차세대 태양전지 효율 높일 신소재 美 특허 2건 공개」 — 레이더가 그 전에 미국 공개를 새로 봤다면 먼저 잡은 후보
         trace = {"generatedAt": "2026-12-16T07:20:00+09:00", "items": [
