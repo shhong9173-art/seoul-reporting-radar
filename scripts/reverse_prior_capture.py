@@ -324,6 +324,10 @@ def parse_time(v):
         return None
 
 
+# 상표 기억 글의 관청 꼬리표(_marks) ↔ 기사 제목의 출원 나라 낱말
+MARK_OFFICES = (("미국 美 USPTO", r"美|미국|USPTO"), ("유럽 EUIPO", r"유럽|\bEU\b|EUIPO"))
+
+
 def mem(source, iid, companies, text, seen, url=None, origin=None, own=None, aka=None):
     """aka(12-18): 같은 항목의 옛 id — 국제무역법원 목록에서 먼저 본 판결('cit:26-150')이 CourtListener 줄('op:11441618')로 합쳐지면
     즉시 알림 기록은 옛 id에 남는다. 화면이 알림 기록을 옛 id로도 찾게 넘긴다."""
@@ -793,8 +797,11 @@ def match(article, items):
         # 12-18: 상표 출원 기사 ↔ 레이더가 '새 이름'으로 본 상표 출원 — 기사는 이름을 한글로 옮겨 쓴다('에센셜' ↔ 'ESSENTIAL')라 낱말이
         # 안 겹친다. 같은 회사의 새 이름 상표를 기사 전에 봤으면 잇는다(같은 상표인지는 미확정 — 사람 판정)
         new_mark = m["source"] == "trademarks" and "새 이름" in m["text"] and "특허·상표" in hit_c and bool(re.search(r"상표", title))
+        # 12-18 운영: 같은 회사 '새 이름' 상표가 둘 이상이면 날짜가 늦은 쪽이 골라졌다 — 「현대차, 美·유럽에 정비부품 상표 '에센셜' 출원」이
+        # 11-23 미국 'HYUNDAI ESSENTIAL PARTS'가 아니라 11-30 국내 'Genesis Magma'에 붙었다. 기사 제목의 출원 나라(美·유럽)와 같은 관청 출원을 앞에 둔다
+        mark_office = new_mark and any(tag in m["text"] and re.search(rx, title) for tag, rx in MARK_OFFICES)
         specific = sorted({*[w for w in hit_w if w not in PLACE_WORDS], *literal, *hit_s, *(["판결"] if ruling else []),
-                           *(["상표 새 이름"] if new_mark else [])})
+                           *(["상표 새 이름"] if new_mark else []), *(["상표 출원 나라"] if mark_office else [])})
         # 12-06: 노동위 조정·교섭 사건(회의 일정) 뒤 14일 안의 노사 기사(교섭 타결·파업)는 개념 하나로도 잇는다 — 회의 결과를 알린 기사다
         labor_hit = m["source"] == "kr-labor" and "노사·쟁의" in hit_c and pub - m["seen"] <= dt.timedelta(days=14)
         if not specific and sum(1 if c in WEAK_CONCEPTS else 2 for c in hit_c) < 3 and not labor_hit:
@@ -815,8 +822,9 @@ def match(article, items):
             continue
         score += 1 if same_nums else 0   # 사건 낱말이 겹친 항목끼리는 숫자까지 같은 쪽을 고른다
         score += 1 if new_mark else 0
+        score += 1 if mark_office else 0
         if score > best_score or (score == best_score and best and m["seen"] > best["seen"]):
-            best, best_score = {**m, "why": hit_c + hit_s + hit_w + (["상표 새 이름"] if new_mark else []),
+            best, best_score = {**m, "why": hit_c + hit_s + hit_w + (["상표 새 이름"] if new_mark else []) + (["상표 출원 나라"] if mark_office else []),
                                 **({"numbers": {"article": art_nums, "found": same_nums, "comparable": comparable}} if art_nums else {})}, score
     # 품목 항목(11-11): 무역위 조사처럼 회사 이름이 없는 항목은 기사 제목·첫 문단(lead)에 그 품목 이름이 그대로 있고 제목이 무역구제
     # 기사일 때만 같은 사건으로 본다. 11-06 「[단독] LG화학, 수입산 점착제 원료 반덤핑 조사 신청」(첫 문단 '아크릴산 2-에틸헥실') ↔
