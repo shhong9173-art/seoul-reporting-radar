@@ -485,6 +485,7 @@ class BuzzTests(unittest.TestCase):
         self.assertEqual(w.buzz_of("배터리 소화 시스템")["topic"], "화재·안전")
         self.assertIsNone(w.buzz_of("SULFIDE-BASED SOLID ELECTROLYTE"))                     # 무게 1 — 표시 안 함
         self.assertIsNone(w.buzz_of("NEURAL NETWORK BASED IMAGE CODING"))                    # 무게 2 — 표시 안 함
+        self.assertEqual(w.buzz_of("APPARATUS FOR GENERATING VIRTUAL ENGINE SOUND USING ARTIFICIAL INTELLIGENCE")["topic"], "소리·사운드")   # 12-18
 
     def test_annotate_marks_and_clears(self):
         doc = {"filings": [{"id": "US1A1", "title": "ROBOT GRIPPER", "companies": ["현대자동차"]},
