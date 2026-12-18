@@ -110,7 +110,9 @@ function meter(uses, model, kind, { r, err, input = '', output = '' } = {}) {
   if (!Array.isArray(uses)) return;
   const u = r?.usage ?? r?.result?.usage;
   const real = Number.isFinite(u?.prompt_tokens) && Number.isFinite(u?.completion_tokens);
-  uses.push({ model: modelName(model), kind, ok: !err && Boolean(output), quota: Boolean(err) && QUOTA_OUT.test(errText(err)),
+  // 12-18: 한도 소진 밖의 오류는 Workers AI 오류 번호를 종류 뒤에 붙여 둔다('batch:5007') — '그 밖의 실패'가 llama-3.1-8b 12번인데 까닭을 몰랐다
+  const code = err && !QUOTA_OUT.test(errText(err)) ? ((/\b(\d{4})\b/.exec(errText(err)) ?? [])[1] ?? 'err') : '';
+  uses.push({ model: modelName(model), kind: code ? `${kind}:${code}` : kind, ok: !err && Boolean(output), quota: Boolean(err) && QUOTA_OUT.test(errText(err)),
     tin: err ? 0 : real ? u.prompt_tokens : approxTokens(input), tout: err ? 0 : real ? u.completion_tokens : approxTokens(output), est: !err && !real });
 }
 // radar_health 한 줄: 오늘(00:00 UTC = 09:00 KST부터) 사용량을 문서 요율로 뉴런 어림, 종류별·시간별(KST), 최근 한도 소진 → 다시 성공한 시각
@@ -130,7 +132,8 @@ export function aiUseLine(rows, now) {
   if (today.length) {
     const neurons = today.reduce((a, r) => a + (nr(r) ?? 0), 0);
     const noRate = today.filter((r) => nr(r) === null && (Number(r.tin) || Number(r.tout))).reduce((a, r) => a + Number(r.calls), 0);
-    const kinds = Object.entries(today.reduce((a, r) => ({ ...a, [r.kind]: (a[r.kind] ?? 0) + (nr(r) ?? 0) }), {}))
+    const kindOf = (r) => String(r.kind).split(':')[0];
+    const kinds = Object.entries(today.reduce((a, r) => ({ ...a, [kindOf(r)]: (a[kindOf(r)] ?? 0) + (nr(r) ?? 0) }), {}))
       .filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${KIND_KO[k] ?? k} ${Math.round(v).toLocaleString('en-US')}`);
     const hours = new Map();
     for (const r of today) {
@@ -149,7 +152,9 @@ export function aiUseLine(rows, now) {
     const otherBy = new Map();
     for (const r of today) {
       const n = Number(r.calls) - Number(r.ok) - Number(r.quota);
-      if (n > 0) otherBy.set(`${r.model} ${KIND_KO[r.kind] ?? r.kind}`, (otherBy.get(`${r.model} ${KIND_KO[r.kind] ?? r.kind}`) ?? 0) + n);
+      const [base, code] = String(r.kind).split(':');
+      const key = `${r.model} ${KIND_KO[base] ?? base}${code ? `(오류 ${code})` : ''}`;
+      if (n > 0) otherBy.set(key, (otherBy.get(key) ?? 0) + n);
     }
     const otherNote = [...otherBy].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} ${n}`).join(', ');
     parts.push(`약 ${Math.round(neurons).toLocaleString('en-US')}뉴런 / 무료 10,000${noRate ? ` (요율 모르는 모델 ${noRate}번 뺌)` : ''}`,
