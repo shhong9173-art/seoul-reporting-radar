@@ -427,7 +427,7 @@ def remember_fallbacks(previous):
         if x.get("translationStatus") == "translated_fallback" and x.get("title") and looks_korean(x.get("koTitle") or ""):
             out[clean(x["title"])[:1000]] = x["koTitle"]
         if x.get("summaryTranslationStatus") == "translated_fallback" and x.get("summary") and looks_korean(x.get("koSummary") or ""):
-            out[clean(x["summary"])[:1000]] = x["koSummary"]
+            out[clean(str(x["summary"])[:900])[:1000]] = x["koSummary"]   # translate_selected가 설명 앞 900자만 번역에 보낸다
     return out
 
 

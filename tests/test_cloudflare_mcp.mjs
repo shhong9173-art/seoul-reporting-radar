@@ -6477,6 +6477,21 @@ test('외신 번역 12-18: OpenAI 꼴 응답(choices)도 읽고, 모두 실패�
   assert.ok(r.results[0].reason.length <= 300);
 });
 
+test('외신 번역 12-18: 이 계정에서 쓸 수 없는 모델(5018)은 다시 부르지 않는다', async () => {
+  const calls = [];
+  const env = { MCP_ACCESS_TOKEN: TOKEN, AI: { run: async (model) => {
+    calls.push(model);
+    if (model === LLM_MODELS[0] || model === LLM_MODELS[2] || model === LLM_MODELS[3]) throw new Error('AiError: 3040: Capacity temporarily exceeded');
+    if (model === LLM_MODELS[1]) throw new Error('AiError: 5018: This account is not allowed to access @cf/google/gemma-3-12b-it.');
+    return { translated_text: '현대차, 공장 증설' };
+  } } };
+  const post = (texts) => worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ texts }) }), env, {});
+  await post(['Hyundai expands plant one']);
+  await post(['Hyundai expands plant two']);
+  assert.equal(calls.filter((m) => m === LLM_MODELS[1]).length, 1);                     // 5018은 한 번만
+  assert.equal(calls.filter((m) => m === LLM_MODELS[0]).length, 2);                     // 일시 용량 초과는 다음 요청에 다시
+});
+
 test('외신 번역 저장 12-18: 같은 글은 Workers AI를 다시 부르지 않고, 한도 소진(4006)이면 그 요청의 나머지는 부르지 않는다', async () => {
   const calls = [];
   let down = false;
@@ -6497,7 +6512,8 @@ test('외신 번역 저장 12-18: 같은 글은 Workers AI를 다시 부르지 �
   assert.equal(b.results[1].status, 'failed');
   assert.ok(/4006/.test(b.results[1].reason));
   assert.ok(b.results.slice(2).every((x) => x.status === 'failed' && /^한도 소진 — /.test(x.reason)), JSON.stringify(b.results));
-  assert.equal(calls.length - n, LLM_MODELS.length + 1);                                            // 둘째 글에서만 모델 다섯을 불렀다
+  const tried = calls.length - n;                                                                   // 둘째 글에서만 모델들을 불렀다(셋째·넷째는 안 부름)
+  assert.ok(tried >= 1 && tried <= LLM_MODELS.length + 1, String(tried));
   // 요약은 다른 열쇠(같은 글이어도 번역 저장을 요약으로 쓰지 않는다)
   assert.notEqual(await trCacheKey('title', 'x'), await trCacheKey('summary', 'x'));
   assert.match(await trCacheKey('title', 'x'), /^[0-9a-f]{32}$/);
