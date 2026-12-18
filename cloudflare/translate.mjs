@@ -137,6 +137,12 @@ export function numbersKept(src, ko) {
   return nums(src).every((d) => have.has(d));
 }
 
+// 번역에 남은 로마자 이름(BYD·CATL·LS 등)은 그 원문에도 있어야 한다 — 번호가 밀려 다른 제목의 번역이 붙으면 대개 여기서 걸린다
+export function latinKept(src, ko) {
+  const s = String(src ?? '').toLowerCase();
+  return (String(ko ?? '').match(/[A-Za-z][A-Za-z0-9&-]+/g) ?? []).every((w) => s.includes(w.toLowerCase()));
+}
+
 async function viaLlmBatch(env, texts, errs = []) {
   const order = (goodModel ? [goodModel, ...LLM_MODELS.filter((m) => m !== goodModel)] : LLM_MODELS).filter((m) => !noAccess.has(m));
   for (const model of order) {
@@ -148,7 +154,7 @@ async function viaLlmBatch(env, texts, errs = []) {
       goodModel = model;
       return lines.map((line, i) => {
         const ko = cleanOutput(line);
-        return ko && numbersKept(texts[i], ko) ? { ko, status: 'translated_ai', model, batch: true } : null;
+        return ko && numbersKept(texts[i], ko) && latinKept(texts[i], ko) ? { ko, status: 'translated_ai', model, batch: true } : null;
       });
     } catch (e) {
       errs.push(`${modelName(model)}: ${errText(e)}`);

@@ -26,7 +26,7 @@ import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
 import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
-import { BATCH_MAX, cleanOutput, cleanSummary, llmText, LLM_MODELS, MT_MODEL, numbersKept, parseBatch, prescaleMoney, trCacheKey } from '../cloudflare/translate.mjs';
+import { BATCH_MAX, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, numbersKept, parseBatch, prescaleMoney, trCacheKey } from '../cloudflare/translate.mjs';
 import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
@@ -6496,6 +6496,9 @@ test('외신 제목 묶음 번역 12-18: 지시문 한 번에 여러 제목, 번
   assert.ok(numbersKept('Hyundai to invest 4억5000만달러 in 2026', '현대차, 2026년 4억5000만달러 투자'));
   assert.ok(numbersKept('POSCO adds 1,200 jobs', '포스코, 일자리 1200개'));
   assert.ok(!numbersKept('Kia recalls 350 units', '기아, 300대 리콜'));
+  assert.ok(latinKept('BYD and CATL sign deal', 'BYD·CATL, 배터리 계약'));
+  assert.ok(latinKept('Hyundai expands plant', '현대차, 공장 증설'));
+  assert.ok(!latinKept('Hyundai expands plant', 'BYD, 유럽 공장'));                     // 다른 제목의 번역이 밀려 붙은 줄
   const calls = [];
   const env = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding(), AI: { run: async (model, input) => {
     const user = input.messages?.[1]?.content ?? input.text;
