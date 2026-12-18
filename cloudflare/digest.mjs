@@ -2756,7 +2756,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const bz = group.find((g) => g.buzz)?.buzz;
     const firm = (f.companies ?? [])[0];
     // 12-18: 같은 패밀리의 다른 공개 id도 이 줄의 옛 id(aka) — 대표 공개가 바뀌어도(미국 공개가 늦게 붙는 등) 판정·알림·처리 기록이 이어지게
-    epoRows.push({ tier: nf || bz ? 'B' : 'C', nf, bz, row: { kind: `${office[0]}${nf ? '(처음 보는 기술 분야)' : bz ? `(화제성: ${bz.topic})` : ''}`, id: `epo:${f.id}`,
+    epoRows.push({ tier: nf || bz ? 'B' : 'C', nf, bz, country: f.country, title: kr?.title || f.title, row: { kind: `${office[0]}${nf ? '(처음 보는 기술 분야)' : bz ? `(화제성: ${bz.topic})` : ''}`, id: `epo:${f.id}`,
       aka: group.filter((g) => g !== f).map((g) => `epo:${g.id}`), date: f.date, company: (f.companies ?? []).join('·'),
       ...(bz && firm ? { check: hint(firm, [bz.word, '특허']) } : {}),
       fact: `${office[1]} 공개 ${kr?.title ? `「${kr.title}」(영문 「${f.title ?? '?'}」)` : `「${f.title ?? '제목 없음'}」`} (공개 ${f.date ?? '?'}, ${ids}${(f.ipc ?? []).length ? `, IPC ${f.ipc.slice(0, 2).join('·')}` : ''}`
@@ -2770,12 +2770,34 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   const buzzB = epoRows.filter((r) => r.tier === 'B' && !r.nf)
     .sort((a, b) => (b.bz?.weight ?? 0) - (a.bz?.weight ?? 0) || String(b.row.date ?? '').localeCompare(String(a.row.date ?? '')));
   const buzzDown = new Set(buzzB.slice(EPO_BUZZ_B));
+  // 12-18: 첫 미국 조회는 회사마다 수백 건이 한꺼번에 '새 공개'(지난 14일)라 참고(C) 줄이 수백 개가 된다 — 화제성·처음 보는 분야가 아닌
+  // 보통 공개는 회사마다 EPO_C_GROUP건 넘으면 한 줄로 묶는다(나라별 건수·최근 제목 몇 개). 하나하나는 patents_abroad에서.
+  const plainC = new Map();
   for (const r of epoRows) {
+    if (r.tier !== 'C') continue;
+    const firm = String(r.row.company ?? '').split('·')[0] || '?';
+    plainC.set(firm, [...(plainC.get(firm) ?? []), r]);
+  }
+  const grouped = new Set([...plainC.values()].filter((g) => g.length > EPO_C_GROUP).flat());
+  for (const r of epoRows) {
+    if (grouped.has(r)) continue;
     if (buzzDown.has(r)) {
       delete r.row.check;
       r.row.fact += ` · 〔화제성 특허 공개가 한 번에 ${buzzB.length}건 — 무게·공개일 순 앞 ${EPO_BUZZ_B}건만 B, 이 줄은 참고(C). 전부는 patents_abroad〕`;
     }
     push(buzzDown.has(r) ? 'C' : r.tier, W['epo-patents'], r.row);
+  }
+  for (const [firm, g] of plainC) {
+    if (g.length <= EPO_C_GROUP) continue;
+    const byOffice = { US: 0, EP: 0, WO: 0 };
+    for (const r of g) byOffice[r.country] = (byOffice[r.country] ?? 0) + 1;
+    const counts = [['미국', byOffice.US], ['유럽', byOffice.EP], ['국제(PCT)', byOffice.WO]].filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ');
+    const latest = [...g].sort((a, b) => String(b.row.date ?? '').localeCompare(String(a.row.date ?? '')));
+    const days = latest.map((r) => r.row.date).filter(Boolean);
+    push('C', W['epo-patents'], { kind: '해외 특허 공개 묶음', id: `epogrp:${firm}:${days[0] ?? ''}`, date: days[0], company: firm,
+      fact: `${firm} 해외 특허 공개 ${g.length}건(${counts}, 공개 ${days[days.length - 1] ?? '?'}~${days[0] ?? '?'}) — 화제성·처음 보는 기술 분야가 아닌 보통 공개 `
+        + `· 최근 「${latest.slice(0, 3).map((r) => r.title ?? '?').join('」 「')}」${g.length > 3 ? ` 외 ${g.length - 3}건` : ''} — 하나하나는 patents_abroad(company=${firm})`,
+      url: latest[0]?.row.url });
   }
 
   const ab = docs['assembly-bills'];
@@ -3614,6 +3636,8 @@ function safeAhead(docs, nowMs) {
 // (가상 엔진음 31.9·로봇 타스크 49.7·이동형 충전 0.8시간). 화제성 특허 줄에 같은 꼴로 붙인다
 // 해외 특허 공개 화제성 줄을 확인할 변화(B)로 두는 최대 수(12-18) — 나머지는 참고(C)
 export const EPO_BUZZ_B = 5;
+// 회사마다 보통(화제성·처음 보는 분야 아님) 해외 특허 공개가 이보다 많으면 참고(C) 한 줄로 묶는다(12-18)
+export const EPO_C_GROUP = 3;
 // 같은 날 같은 회사 전파인증 B를 한 줄로 묶는 문턱(12-18 — 하루 몇 건인지 아직 모름, 운영 보고 조정)
 export const RADIO_GROUP = 3;
 

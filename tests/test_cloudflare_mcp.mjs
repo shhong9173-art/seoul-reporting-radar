@@ -2295,6 +2295,14 @@ test('patents_abroad 12-18: 미국(US) 공개 — 회사별 조회 상태 줄, �
   for (const k of 'FG') assert.doesNotMatch(b7, new RegExp(`HUMANOID ROBOT JOINT ${k}」`));
   assert.match(c7, /HUMANOID ROBOT JOINT F」[^\n]* · 〔화제성 특허 공개가 한 번에 7건 — 무게·공개일 순 앞 5건만 B, 이 줄은 참고\(C\)\. 전부는 patents_abroad〕/);
   assert.match(c7, /HUMANOID ROBOT JOINT G」/);
+  // 12-18: 보통 공개(화제성·처음 보는 분야 아님)가 회사마다 셋 넘으면 참고(C) 한 줄로 — 첫 미국 조회에 수백 건이 한꺼번에 새 공개라서
+  const plain = [1, 2, 3, 4, 5].map((i) => ({ ...us, id: `US20261500${i}0A1`, number: `20261500${i}0`, family: `94${i}`, date: `2026-12-1${i}`,
+    title: `VEHICLE SEAT RAIL ${i}`, companies: ['현대자동차'], url: `https://worldwide.espacenet.com/patent/search?q=pn%3DUS20261500${i}0A1` }));
+  await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ ...doc, filings: [...plain, ep] }) }), env, {});
+  const rp = (await call('radar_today', { include_minor: true, limit: 30 }, at)).text;
+  // 현대자동차·기아 공동 유럽 공개(BATTERY PACK)도 첫 회사(현대자동차) 묶음에 든다
+  assert.match(rp, /현대자동차 해외 특허 공개 6건\(미국 5 · 유럽 1, 공개 2026-12-10~2026-12-15\) — 화제성·처음 보는 기술 분야가 아닌 보통 공개 · 최근 「VEHICLE SEAT RAIL 5」 「VEHICLE SEAT RAIL 4」 「VEHICLE SEAT RAIL 3」 외 3건 — 하나하나는 patents_abroad\(company=현대자동차\)/);
+  assert.doesNotMatch(rp, /공개 「VEHICLE SEAT RAIL|공개 「BATTERY PACK」/);              // 하나하나는 화면에 없다
   // 조회 기록이 아직 없으면(첫 실행 전) 그렇게 적는다
   const bare = { ...doc, usChecks: undefined, baselinedUs: undefined };
   await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(bare) }), env, {});
