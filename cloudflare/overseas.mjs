@@ -2073,7 +2073,12 @@ export function usLinkLine(us) {
   const unk = us.unknown ?? [];
   const past = Number.isFinite(atYear) && atYear > 2000 ? unk.filter((u) => yearOf(u) < atYear) : [];
   const ahead = unk.filter((u) => !past.includes(u));
+  // 12-19: 생산 해가 넷 이상이면 호출 수 때문에 처음·가운데·끝 연식만 조회한다(free_repair_us.model_years) — K5 1.6T(2019~2022)는 2020년형을 안 봤다.
+  // '같은 부품 낱말 리콜 없음'이 건너뛴 연식까지 없다는 뜻으로 읽히지 않게 적는다
+  const ys = (us.years ?? []).map(Number).filter(Number.isFinite);
+  const skipped = ys.length > 1 ? Array.from({ length: Math.max(...ys) - Math.min(...ys) + 1 }, (_, i) => Math.min(...ys) + i).filter((y) => !ys.includes(y)) : [];
   const part = (us.status === 'partial' ? ` · 일부 조회 실패(${us.error ?? '?'})` : '')
+    + (skipped.length ? ` · 호출 수 때문에 처음·가운데·끝 연식만 조회 — ${skipped.join('·')}년형 리콜은 조회 안 함(없음이 아님 · 통신 대조는 모든 연식)` : '')
     + (ahead.length ? ` · NHTSA에 없는 차명·연식 ${ahead.join(', ')}(아직 등록 전 연식일 수 있음)` : '')
     + (past.length ? ` · NHTSA에 없는 차명·연식 ${past.join(', ')}(그 연식엔 미국 차명이 달랐거나 미국에 안 팔렸을 수 있음 — 그 연식 리콜은 조회 안 됨)` : '');
   if (!(us.parts ?? []).length) return `${head}: 공지에서 부품 낱말을 못 찾아 맞춰 보지 않음(리콜 ${us.campaigns ?? 0}건 조회)${part}`;

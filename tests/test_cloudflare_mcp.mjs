@@ -14154,3 +14154,10 @@ test('무상수리 미국 리콜 대조: 지난 연식을 그때 미국 차명�
   assert.match(line, /^미국 리콜 대조\(자동 · NHTSA K5 2019·2021·2022년형\(그 연식 미국 차명으로 조회: K5 2019→OPTIMA\) · 국내 부품 낱말 ECU\): 같은 부품 낱말 리콜 없음/);
   assert.doesNotMatch(line, /NHTSA에 없는 차명/);
 });
+
+test('무상수리 미국 리콜 대조(12-19): 처음·가운데·끝만 조회해 건너뛴 연식을 줄에 적는다', () => {
+  const us = { at: '2026-12-19T06:10:00+09:00', status: 'ok', make: 'KIA', models: ['K5'], years: [2019, 2021, 2022], parts: ['ECU'], campaigns: 7, asked: ['K5 2019→OPTIMA'], matches: [] };
+  assert.match(usLinkLine(us), /같은 부품 낱말 리콜 없음[^\n]* · 호출 수 때문에 처음·가운데·끝 연식만 조회 — 2020년형 리콜은 조회 안 함\(없음이 아님 · 통신 대조는 모든 연식\)/);
+  assert.doesNotMatch(usLinkLine({ ...us, years: [2024, 2025, 2026] }), /호출 수 때문에/);   // 이어진 연식은 그대로
+  assert.doesNotMatch(usLinkLine({ ...us, years: [2026] }), /호출 수 때문에/);
+});
