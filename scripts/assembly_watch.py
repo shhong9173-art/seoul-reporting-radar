@@ -92,6 +92,9 @@ def law_of(name):
 def match(name, cfg):
     """(core label or None, matched words) — by bill name only."""
     text = str(name or "")
+    # Words that merely contain a short pattern ("서원전통" holds "원전") are blanked first.
+    for m in cfg.get("mask", []):
+        text = text.replace(m, " ")
     for group in cfg["core"]:
         hit = [p.lstrip("^") for p in group["patterns"] if (text.startswith(p[1:]) if p.startswith("^") else p in text)]
         if hit:

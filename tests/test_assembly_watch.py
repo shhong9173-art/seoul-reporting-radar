@@ -75,6 +75,11 @@ class Bills(unittest.TestCase):
         self.assertEqual(aw.law_of("철강산업 경쟁력 강화 및 탄소중립 전환을 위한 특별법안"), "철강산업 경쟁력 강화 및 탄소중립 전환을 위한 특별법")
         self.assertEqual(aw.law_of("전기사업법 일부개정법률안"), "전기사업법")
 
+    def test_seowon_culture_bill_is_not_a_nuclear_bill_12_19(self):
+        # "서원전통문화" holds "원전" but is not about nuclear power; a real 원전 bill still matches.
+        self.assertEqual(aw.match("성균관·향교·서원전통문화의 계승·발전 및 지원에 관한 법률 일부개정법률안", CFG), (None, []))
+        self.assertEqual(aw.match("원전 해체산업 육성에 관한 특별법안", CFG)[0], "전력·에너지")
+
     def test_start_anchored_pattern_and_rejudging_stored_bills(self):
         self.assertEqual(aw.match("산업발전법 일부개정법률안", CFG), ("통상·산업", ["산업발전법"]))
         self.assertEqual(aw.match("대중문화예술산업발전법 일부개정법률안", CFG)[0], None)
