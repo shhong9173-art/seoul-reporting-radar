@@ -117,6 +117,29 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import global_collector as gc  # noqa: E402
 
 
+class BeatFirstOrder(unittest.TestCase):
+    """12-18: 번역·요약 차례는 출입처 외신 먼저(한도가 중간에 바닥나도 레이더로 가는 기사가 먼저), 결과 순서는 그대로"""
+    def test_translate_and_summarize_beat_rows_first_keep_order(self):
+        rows=[{"title":f"General {i}","url":f"https://example.org/g{i}","summary":"","published":"2026-12-18T00:00:00+09:00"} for i in range(3)]
+        rows.append({"title":"Hyundai Steel wins order","url":"https://example.org/b","summary":"","published":"2026-12-18T00:00:00+09:00","beatCompanies":["현대제철"]})
+        seen=[]
+        def translator(text):
+            seen.append(text)
+            return ("번역 "+text,"translated_ai")
+        out=translate_selected(rows,translator,workers=1)
+        self.assertEqual(seen[0],"Hyundai Steel wins order")                       # 출입처 기사부터 번역
+        self.assertEqual([x["title"] for x in out],[x["title"] for x in rows])     # 결과 순서는 그대로
+        asked=[]
+        def summarizer(title,text):
+            asked.append(title)
+            return "요약 문장입니다. 두 번째 문장입니다."
+        with_text=[{**x,"articleText":"Body text for "+x["title"]} for x in out]
+        summed=summarize_selected(with_text,summarizer,workers=1)
+        self.assertEqual(asked[0],"Hyundai Steel wins order")
+        self.assertEqual([x["title"] for x in summed],[x["title"] for x in rows])
+        self.assertTrue(all("articleText" not in x for x in summed))
+
+
 class BeatShortlist(unittest.TestCase):
     def test_beat_items_are_kept_beyond_the_score_cut(self):
         from scripts.global_news_pipeline import shortlist_with_beats
