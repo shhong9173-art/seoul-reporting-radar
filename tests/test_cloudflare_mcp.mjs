@@ -2297,6 +2297,10 @@ test('patents_abroad 12-18: 미국(US) 공개 — 회사별 조회 상태 줄, �
   const bPart = rh.split('[C · ')[0];
   assert.match(bPart, /미국특허\(US\) 공개 「METHOD FOR CONTROLLING A ROBOT HAND」[^\n]* · 화제성 기술 '로봇' — 특허 공개만으로는 단독이 아님\(적용·사업화 확인\)/);
   assert.doesNotMatch(bPart, /BATTERY PACK/);                                                // 화제성 없는 공개는 그대로 참고(C)
+  // 12-19: 대조 낱말은 회사+기술 낱말+특허, '특허'는 필수(회사+'화재'만 겹친 다른 사건 기사가 '관련 보도 있음'이 되지 않게)
+  const hotItems = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), at.env, { now: at.now })).json();
+  const hc = hotItems.items.find((x) => x.id === 'epo:US2026130000A1')?.check;
+  assert.deepEqual([hc?.terms, hc?.must], [['로봇', '특허'], ['특허']]);
   assert.match((await call('patents_abroad', {}, at)).text, /- \[새 공개\] \[화제성: 로봇\] 현대자동차·기아 · 「METHOD FOR CONTROLLING A ROBOT HAND」/);
   // 12-18: 첫 미국 조회는 지난 14일 공개도 새 공개 — 화제성 B가 한꺼번에 일곱이면 무게·공개일 순 다섯만 B, 나머지 둘은 참고(C)로 내린다(다른 B를 밀어내지 않게)
   const w7 = [[5, '2026-12-03'], [4, '2026-12-04'], [4, '2026-12-17'], [3, '2026-12-18'], [3, '2026-12-11'], [3, '2026-12-10'], [3, '2026-12-05']];

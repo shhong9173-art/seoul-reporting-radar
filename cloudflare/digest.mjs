@@ -2829,7 +2829,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // 12-18: 같은 패밀리의 다른 공개 id도 이 줄의 옛 id(aka) — 대표 공개가 바뀌어도(미국 공개가 늦게 붙는 등) 판정·알림·처리 기록이 이어지게
     epoRows.push({ tier: nf || bz ? 'B' : 'C', nf, bz, country: f.country, title: kr?.title || f.title, row: { kind: `${office[0]}${nf ? '(처음 보는 기술 분야)' : bz ? `(화제성: ${bz.topic})` : ''}`, id: `epo:${f.id}`,
       aka: group.filter((g) => g !== f).map((g) => `epo:${g.id}`), date: f.date, company: (f.companies ?? []).join('·'),
-      ...(bz && firm ? { check: hint(firm, [bz.word, '특허']) } : {}),
+      // 12-19: '특허'는 필수 낱말 — 「LG화학 화재 특허」(EP 소화 장치)에 「LG엔솔·LG화학 美법인 3곳, 니콜라 배터리 화재 소환장 받았다」가
+      // 회사+'화재'만으로 '관련 보도 있음'이 됐다. 화재·로봇처럼 흔한 기술 낱말은 다른 사건 기사 제목에도 나온다(국내 공개 대조는 기술 낱말을 필수로 둔다)
+      ...(bz && firm ? { check: hint(firm, [bz.word, '특허'], [], ['특허']) } : {}),
       fact: `${office[1]} 공개 ${kr?.title ? `「${kr.title}」(영문 「${f.title ?? '?'}」)` : `「${f.title ?? '제목 없음'}」`} (공개 ${f.date ?? '?'}, ${ids}${(f.ipc ?? []).length ? `, IPC ${f.ipc.slice(0, 2).join('·')}` : ''}`
         + `${kr ? `, 국내 공개 ${kr.publicationNumber ?? kr.applicationNumber}(${kr.publicationDate ?? '?'})` : krp ? `, 국내 우선권 출원 ${krp}` : krPct ? `, 우선권 한국 특허청 PCT ${krPct}` : pct ? `, 우선권 PCT ${pct[0]}(먼저 낸 곳 미확인)` : abroad && ownFilingOnly(group.find((g) => g.priorityAbroad)) ? `, ${ownFilingNote(group.find((g) => g.priorityAbroad))} — 국내 출원이 없을 수 있음` : abroad ? `, 외국 출원 우선권(${abroad.join('·')}) — 국내보다 해외 먼저일 수 있음` : pr[0] ? `, 우선권 ${pr[0].number}` : ''})`
         + `${nf ? ` · 처음 보는 기술 분야(이력 ${docs['epo-patents']?.ipcHistorySince ?? '?'}부터): ${nf} — 새 사업 단서일 뿐 진출 확정 아님` : ''}`
