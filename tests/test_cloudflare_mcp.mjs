@@ -13924,3 +13924,15 @@ test('kr_signals 머리(12-19): 기자 결정으로 끈 원천(off)은 미확인
   assert.doesNotMatch(t, /공정위 의결서\(off\)/);
   assert.match(t, /\[공정위 의결서 · [^\]]*\] 0건 \(수집 끔\(12-18 기자 결정[^)]*\) · 아래는 끄기 전에 받은 것\)/);
 });
+
+test('문제 임원 점검 머리(12-19): 기자 결정으로 끈 원천(off)은 미확인에 섞지 않고 꺼 둔 원천으로 적는다', async () => {
+  const opts = PRIVATE();
+  const now = new Date().toISOString();
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-exec-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'kr_exec_check/v1', generatedAt: now, status: 'complete', counts: { people: 10, outside: 4 }, people: [], events: [], rules: [],
+    checks: [{ source: '공정위 의결서 목록', status: 'off', note: '끔(12-18 기자 결정 — robots.txt가 막는 원천, 이미 받은 목록만 대조)', rows: 120 },
+      { source: '개인정보위 결과의 공표', status: 'failed', error: 'ConnectTimeout' }, { source: '기사 검색', status: 'ok' }] }) }), opts.env, {});
+  const ex = (await call('kr_signals', { section: 'exec' }, opts)).text;
+  assert.match(ex, /\n미확인: 개인정보위 결과의 공표\([^)]*\)\n꺼 둔 원천: 공정위 의결서 목록 끔\(12-18 기자 결정 — robots\.txt가 막는 원천, 이미 받은 목록만 대조\)\n/);
+  assert.doesNotMatch(ex, /공정위 의결서 목록\(off\)/);
+});
