@@ -70,9 +70,20 @@ def tier_of(source, text):
 RELATED = re.compile(r"\b\d{2}[-A]\d{1,5}\b", re.I)
 
 
+APPLICATION_REF = re.compile(r"Application\s*\((\d{2}A\d{1,5})\)", re.I)
+
+
 def related_of(doc):
-    """대법원 사건 JSON의 이어진 사건 번호(RelatedCaseNumber — 상고 기한 연장 신청 26A342 ↔ 상고 26-697 같은)."""
-    return sorted({x.upper() for x in RELATED.findall(str((doc or {}).get("RelatedCaseNumber") or ""))})
+    """대법원 사건 JSON의 이어진 사건 번호 — RelatedCaseNumber·'Linked…' 칸, 그리고 기록 글의 'Application (26A342)'(상고 26-697 기록에
+    기한 연장 신청 26A342가 적힌다 — 12-18 23:00 운영에서 RelatedCaseNumber만으로는 못 이었다). 하급심 사건 번호 칸은 보지 않는다(번호가 겹칠 수 있음)."""
+    doc = doc or {}
+    text = " ".join(str(v) for k, v in doc.items() if k == "RelatedCaseNumber" or str(k).lower().startswith("linked"))
+    nums = {x.upper() for x in RELATED.findall(text)}
+    for x in doc.get("ProceedingsandOrder") or []:
+        if isinstance(x, dict):
+            nums |= {m.upper() for m in APPLICATION_REF.findall(str(x.get("Text") or ""))}
+    nums.discard(str(doc.get("CaseNumber") or "").upper())
+    return sorted(nums)
 
 
 def _scotus(case, get, sleep, linked=None):
