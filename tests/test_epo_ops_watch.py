@@ -473,5 +473,30 @@ class UsPublicationTests(unittest.TestCase):
         self.assertEqual(doc["status"], "complete")
 
 
+class BuzzTests(unittest.TestCase):
+    """12-18: 화제성 기술(로봇·화재·페로브스카이트·새 충전·원전) 표시 — 레이더 B로 올리고 회사+한글 낱말+특허로 대조"""
+    def test_buzz_of(self):
+        self.assertEqual(w.buzz_of("METHOD FOR CONTROLLING A ROBOT HAND")["topic"], "로봇")
+        self.assertEqual(w.buzz_of("SYSTEMS AND METHODS FOR BATTERY FIRE SUPPRESSION")["word"], "화재")
+        self.assertIsNone(w.buzz_of("FIRE-RESISTANT POLYCARBONATE RESIN COMPOSITION"))      # 방염 소재는 일상 공개
+        self.assertIsNone(w.buzz_of("FIREWALL CONFIGURATION"))
+        self.assertEqual(w.buzz_of("COATING AGENT FOR LARGE-AREA PEROVSKITE THIN FILM")["weight"], 4)
+        self.assertEqual(w.buzz_of("INSULATION SYSTEM OF REACTOR COOLANT PUMP MOTOR")["topic"], "원전·초고압")
+        self.assertEqual(w.buzz_of("배터리 소화 시스템")["topic"], "화재·안전")
+        self.assertIsNone(w.buzz_of("SULFIDE-BASED SOLID ELECTROLYTE"))                     # 무게 1 — 표시 안 함
+        self.assertIsNone(w.buzz_of("NEURAL NETWORK BASED IMAGE CODING"))                    # 무게 2 — 표시 안 함
+
+    def test_annotate_marks_and_clears(self):
+        doc = {"filings": [{"id": "US1A1", "title": "ROBOT GRIPPER", "companies": ["현대자동차"]},
+                           {"id": "EP2A1", "title": "BATTERY MODULE", "companies": ["LG화학"], "buzz": {"topic": "옛 규칙"}},
+                           {"id": "WO3A1", "title": "SEAT FRAME", "companies": ["현대자동차"],
+                            "priorities": [{"number": "KR20240012345", "date": "2024-01-01", "country": "KR"}]}]}
+        idx = {"1020240012345": {"applicationNumber": "1020240012345", "publicationNumber": "1020250000001", "title": "차량 화재 감지 장치", "company": "현대자동차"}}
+        w.annotate(doc, {}, idx, NOW)
+        self.assertEqual(doc["filings"][0]["buzz"]["topic"], "로봇")
+        self.assertNotIn("buzz", doc["filings"][1])                                          # 규칙이 바뀌면 지운다
+        self.assertEqual(doc["filings"][2]["buzz"]["topic"], "화재·안전")                     # 영문 제목에 없으면 이어진 국내 공개 제목으로
+
+
 if __name__ == "__main__":
     unittest.main()

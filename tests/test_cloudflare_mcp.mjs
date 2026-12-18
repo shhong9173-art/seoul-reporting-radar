@@ -2244,6 +2244,14 @@ test('patents_abroad 12-18: 미국(US) 공개 — 회사별 조회 상태 줄, �
   const r = (await call('radar_today', { include_minor: true }, at)).text;
   assert.match(r, /미국특허\(US\) 공개 「METHOD FOR CONTROLLING A ROBOT HAND」 \(공개 2026-12-10, US2026130000A1/);
   assert.match(r, /유럽특허\(EP\) 공개 「BATTERY PACK」/);
+  // 12-18: 화제성 기술(buzz)은 B — '(화제성: 로봇)'·대조 낱말은 회사+한글 낱말+특허, 도구 줄에도 [화제성: 로봇]
+  const hot = { ...doc, filings: [{ ...us, buzz: { topic: '로봇', weight: 4, word: '로봇' } }, ep] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(hot) }), env, {});
+  const rh = (await call('radar_today', { include_minor: true }, at)).text;
+  const bPart = rh.split('[C · ')[0];
+  assert.match(bPart, /미국특허\(US\) 공개 「METHOD FOR CONTROLLING A ROBOT HAND」[^\n]* · 화제성 기술 '로봇' — 특허 공개만으로는 단독이 아님\(적용·사업화 확인\)/);
+  assert.doesNotMatch(bPart, /BATTERY PACK/);                                                // 화제성 없는 공개는 그대로 참고(C)
+  assert.match((await call('patents_abroad', {}, at)).text, /- \[새 공개\] \[화제성: 로봇\] 현대자동차·기아 · 「METHOD FOR CONTROLLING A ROBOT HAND」/);
   // 조회 기록이 아직 없으면(첫 실행 전) 그렇게 적는다
   const bare = { ...doc, usChecks: undefined, baselinedUs: undefined };
   await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(bare) }), env, {});

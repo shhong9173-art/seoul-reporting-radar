@@ -123,7 +123,8 @@ export async function patentsAbroad(ctx, args) {
     const newField = group.find((g) => g.newField)?.newField;
     const ids = group.map((g) => `${g.id}(${KIND[g.country] ?? g.country} ${g.date ?? '?'})`).join(' · ');
     const en = `「${f.title ?? '제목 없음'}」${f.titleLang && f.titleLang !== 'en' ? `(${f.titleLang})` : ''}`;
-    out.push(`- ${f.isNew ? '[새 공개] ' : ''}${newField ? '[처음 보는 기술 분야] ' : ''}${(f.companies ?? []).join('·')} · ${kr?.title ? `「${kr.title}」(국내 공개 제목) · 영문 ${en}` : en}`);
+    const bz = group.find((g) => g.buzz)?.buzz;
+    out.push(`- ${f.isNew ? '[새 공개] ' : ''}${newField ? '[처음 보는 기술 분야] ' : ''}${bz ? `[화제성: ${bz.topic}] ` : ''}${(f.companies ?? []).join('·')} · ${kr?.title ? `「${kr.title}」(국내 공개 제목) · 영문 ${en}` : en}`);
     out.push(`   ${ids} · 출원인 ${(f.applicants ?? []).filter((n) => !/^[A-Z0-9 ,.&()'-]+$/.test(n) || !(f.applicants ?? []).some((m) => m !== n && m.toUpperCase() === n)).slice(0, 4).join(' / ') || '?'}`);
     const prios = f.priorities ?? (f.priority ? [f.priority] : []);
     out.push(`   IPC ${ipcLabels(f.ipc) || '미기재'} · 출원 ${f.applicationDate ?? '?'}${prios.length ? ` · 우선권 ${prios.slice(0, 3).map((p) => `${p.number}(${p.date ?? '?'})`).join(', ')}` : ''} · 처음 본 날 ${String(f.firstSeen ?? '').slice(0, 10)}`);
