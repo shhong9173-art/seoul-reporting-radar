@@ -226,16 +226,53 @@ export function parseBatch(raw, n) {
   return out;
 }
 
-export function numbersKept(src, ko) {
-  const nums = (s) => String(s ?? '').replace(/(\d),(?=\d{3}\b)/g, '$1').match(/\d{2,}/g) ?? [];
-  const have = new Set(nums(ko));
-  return nums(src).every((d) => have.has(d));
+// 12-18 저녁: 숫자는 값으로 견준다 — 지시문 예시대로 옮긴 '4억5천만달러'(원문 미리 바꾸기는 '4억5000만달러')와 '65,432대'를 옮긴
+// '6만5432대'가 글자로는 달라 맞는 묶음 줄을 버리고 하나씩 다시 불렀다(12-18 19시: 하나씩 616뉴런 · 묶음 29뉴런).
+// 숫자 묶음(숫자와 조·억·만·천·백)을 한 값으로 읽는다: 4억5천만 = 4.5e8, 6만5432 = 65432, 1조2000억 = 1.2e12
+export function numberValues(text) {
+  const out = [];
+  const big = { 만: 1e4, 억: 1e8, 조: 1e12 };
+  const small = { 천: 1000, 백: 100 };
+  // 큰 단위(조·억·만) 뒤에는 띄어 쓴 수가 이어질 수 있고('4억 5000만'), 천·백 뒤의 수는 붙여 쓴 것만('5천3백') — '5천 3.55%'는 두 수
+  for (const m of String(text ?? '').matchAll(/\d[\d,]*(?:\.\d+)?(?:\s*(?:조|억|만)(?:\s*\d[\d,]*(?:\.\d+)?)?|(?:천|백)(?:\d[\d,]*(?:\.\d+)?)?)*/g)) {
+    let total = 0;
+    let group = 0;
+    let cur = null;
+    let lastBig = Infinity;
+    for (const t of m[0].matchAll(/(\d[\d,]*(?:\.\d+)?)|(조|억|만|천|백)/g)) {
+      if (t[1] !== undefined) {
+        cur = Number.parseFloat(t[1].replace(/,/g, ''));
+      } else if (small[t[2]]) {
+        group += (cur ?? 1) * small[t[2]];
+        cur = null;
+      } else {
+        // 같은 크기나 더 큰 단위가 다시 오면 새 금액('4억 5천만 4억 …')
+        if (big[t[2]] >= lastBig) { out.push(total); total = 0; }
+        total += (group + (cur ?? 0)) * big[t[2]];
+        group = 0;
+        cur = null;
+        lastBig = big[t[2]];
+      }
+    }
+    const v = total + group + (cur ?? 0);
+    if (Number.isFinite(v)) out.push(v);
+  }
+  return out;
 }
 
-// 번역에 남은 로마자 이름(BYD·CATL·LS 등)은 그 원문에도 있어야 한다 — 번호가 밀려 다른 제목의 번역이 붙으면 대개 여기서 걸린다
+export function numbersKept(src, ko) {
+  const key = (v) => String(Math.round(v * 1e6) / 1e6);
+  const have = new Set(numberValues(ko).map(key));
+  // 두 자리 넘는 수만(예전과 같음: 한 자리 수는 '3분기'·'2위'처럼 옮기며 바뀌기 쉽다)
+  return numberValues(src).filter((v) => Math.abs(v) >= 10).every((v) => have.has(key(v)));
+}
+
+// 번역에 남은 로마자 이름(BYD·CATL·LS 등)은 그 원문에도 있어야 한다 — 번호가 밀려 다른 제목의 번역이 붙으면 대개 여기서 걸린다.
+// 12-18 저녁: 흔한 약어(EV·SUV·AI·CEO 등)는 모델이 풀어 쓴 원문을 줄여 옮기기도 한다('electric vehicle' → 'EV') — 이것만으로 버리지 않는다
+const LATIN_OK = new Set(['ev', 'evs', 'suv', 'suvs', 'ai', 'ceo', 'cfo', 'cto', 'coo', 'ess', 'bev', 'phev', 'hev', 'ipo', 'r&d', 'q1', 'q2', 'q3', 'q4']);
 export function latinKept(src, ko) {
   const s = String(src ?? '').toLowerCase();
-  return (String(ko ?? '').match(/[A-Za-z][A-Za-z0-9&-]+/g) ?? []).every((w) => s.includes(w.toLowerCase()));
+  return (String(ko ?? '').match(/[A-Za-z][A-Za-z0-9&-]+/g) ?? []).every((w) => LATIN_OK.has(w.toLowerCase()) || s.includes(w.toLowerCase()));
 }
 
 // 12-18 저녁: 외신 설명(최대 900자)도 묶음으로 온다 — 제목 기준 줄마다 60토큰이면 긴 설명 번역이 잘린다. 줄마다 원문 길이에 맞춘 상한

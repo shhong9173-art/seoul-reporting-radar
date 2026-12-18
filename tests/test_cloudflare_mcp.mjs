@@ -26,7 +26,7 @@ import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
 import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
-import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
+import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
 import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
@@ -6568,6 +6568,14 @@ test('외신 제목 묶음 번역 12-18: 지시문 한 번에 여러 제목, 번
   assert.ok(latinKept('BYD and CATL sign deal', 'BYD·CATL, 배터리 계약'));
   assert.ok(latinKept('Hyundai expands plant', '현대차, 공장 증설'));
   assert.ok(!latinKept('Hyundai expands plant', 'BYD, 유럽 공장'));                     // 다른 제목의 번역이 밀려 붙은 줄
+  // 12-18 저녁: 숫자는 값으로 — 지시문 예시대로 옮긴 '4억5천만달러'·'6만5432대'를 버려 하나씩 다시 불렀다(19시 하나씩 616뉴런·묶음 29뉴런)
+  assert.ok(numbersKept(prescaleMoney('Hyundai to invest $450 million in Alabama plant'), '현대차, 앨라배마 공장에 4억5천만달러 투자'));
+  assert.ok(numbersKept('Kia sales up 12% in November to 65,432 units', '기아 11월 판매 12% 증가 6만5432대'));
+  assert.ok(numbersKept(prescaleMoney('POSCO posts KRW 1.2 trillion profit in 2025'), '포스코 2025년 1조2000억원 이익'));
+  assert.ok(!numbersKept('Kia recalls 350 units', '기아, 3백대 리콜'));
+  assert.deepEqual(numberValues('4억5천만달러 · 5천 3.55% · 4억 5천만 4억 5000만 · 5천3백'), [450000000, 5000, 3.55, 450000000, 450000000, 5300]);
+  assert.ok(latinKept('electric vehicle sales rise', 'EV 판매 증가'));                   // 흔한 약어는 원문에 없어도
+  assert.ok(!latinKept('Hyundai expands plant', 'CATL, 공장 증설'));
   const calls = [];
   const env = { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding(), AI: { run: async (model, input) => {
     const user = input.messages?.[1]?.content ?? input.text;
