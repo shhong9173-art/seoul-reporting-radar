@@ -147,14 +147,16 @@ class Tracked(unittest.TestCase):
                 "cases": [], "seen": {}, "notBeat": []}
 
         def get(url, headers=None, timeout=None):
-            if url.endswith("/26-697.json"):
-                return R({"RelatedCaseNumber": "26A342", "ProceedingsandOrder": []})
+            if url.endswith("/26-697.json"):     # 실제 꼴: 이어진 번호가 RelatedCaseNumber가 아니라 기록 글에만
+                return R({"CaseNumber": "26-697", "LowerCourtCaseNumbers": "(24-7823, 25-656)", "ProceedingsandOrder": [
+                    {"Date": "Sep 09 2026", "Text": "Application (26A342) to extend the time to file a petition for a writ of certiorari from September 27, 2026 to October 28, 2026, submitted to Justice Kagan."}]})
             return R({"ProceedingsandOrder": [{"Date": "Sep 09 2026", "Text": "Application (26A342) to extend the time."}]})
         sec, _ = t.collect(cases, "tok", NOW, prev, cl_call=make_cl({"results": []}), budget=Budget(), get=get, sleep=lambda s: None)
         self.assertEqual([c["id"] for c in sec["cases"]], ["scotus-26-697"])
         self.assertEqual(sec["discovered"], [])
         self.assertIn("scotus-26a342", sec["notBeat"])
         self.assertEqual(t.related_of({"RelatedCaseNumber": "26a342"}), ["26A342"])
+        self.assertEqual(t.related_of({"CaseNumber": "26-697", "LowerCourtCaseNumbers": "(24-7823, 25-656)", "LinkedWith": "26A342"}), ["26A342"])
 
     def test_config_file(self):
         cases = t.load_config()
