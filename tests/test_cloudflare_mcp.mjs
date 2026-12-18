@@ -7215,6 +7215,24 @@ test('미국 주 환경 허가·공고(us-state-env): radar_today에 허가 신�
   assert.equal(watchByPrefix('posl:x'), watchByPrefix('lasbc:L26-302:2026-11-19'));
 });
 
+// 12-19 운영: 충북지노위 「이행강제금 부과회의(1차)」(LG화학 부당해고 사건)가 kr_official labor 화면에 여느 심판회의처럼 사건명만 나왔다
+test('노동위 회의(12-19): 이행강제금 부과회의는 앞서 구제명령이 났다는 뜻을 화면 줄(앞날·최근)에 붙임', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const n = (no, day, meeting, name) => ({ id: `labor:10:${no}:${day}`, company: 'LG화학', commission: '충북', commissionName: '충북지방노동위원회', meeting, day, time: '17:00',
+    caseNo: no, caseName: name, party: '주식회사 엘지화학', tier: 'B', url: `https://www.nlrc.go.kr/nlrc/chungbuk/meetingSche/detail.do?mtgId=${no}`, firstSeen: now });
+  const notices = [n('2026부해332', '2026-10-26', '이행강제금 부과회의(1차)', '주식회사 엘지화학 부당해고 구제신청'),
+    n('2026부해333', '2026-11-30', '이행강제금 부과회의(2차)', '주식회사 엘지화학 부당해고 구제신청'),
+    n('2026부해400', '2026-10-26', '심판회의', '주식회사 엘지화학 부당정직 구제신청')];
+  const doc = { schema: 'kr_labor/v1', generatedAt: now, status: 'complete', checks: [{ source: '충북지방노동위원회', status: 'ok', returned: 3 }],
+    counts: { meetings: 3, details: 3, cases: 3 }, seen: {}, notices, events: [], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-labor', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const k = (await call('kr_official', { section: 'labor' }, opts)).text;
+  assert.match(k, /2026-11-30 17:00 · B · LG화학 · 충북지방노동위원회 이행강제금 부과회의\(2차\) · 사건 2026부해333 「주식회사 엘지화학 부당해고 구제신청」 · 이행강제금 회의 — 앞서 노동위 구제명령이 났고/);
+  assert.match(k, /B · 2026-10-26 17:00 · LG화학 · 충북지방노동위원회 이행강제금 부과회의\(1차\) · 사건 2026부해332 「주식회사 엘지화학 부당해고 구제신청」 · 이행강제금 회의 — [^\n]+근로기준법 제33조[^\n]+\n     원문:/);
+  assert.match(k, /심판회의 · 사건 2026부해400 「주식회사 엘지화학 부당정직 구제신청」\n     원문:/);   // 여느 심판회의엔 안 붙음
+});
+
 test('노동위 회의(kr-labor): radar_today에 조정·부당노동행위 A·해고 B, kr_official labor 구역에 상한·사건, 보도 대조 낱말', async () => {
   const opts = PRIVATE();
   const env = opts.env;
