@@ -19,7 +19,8 @@ class R:
 
 
 HOME = ('<a href="/ko/license/A_c_search.do">적합성평가 현황</a><a href="/ko/notice/list.do">공지사항</a>'
-        '<a href="https://example.com/x">인증현황</a><a href="license/B_list.do"><span>인증</span> 현황</a>')
+        '<a href="https://example.com/x">인증현황</a><a href="license/B_list.do"><span>인증</span> 현황</a>'
+        '<a href="/ko/license/A_b_newlist.do">적합성평가 신규</a>')
 LIST = ('<form method="get" action="/ko/license/A_c_search.do"><input name="searchCon"><input name="searchTxt"><input name="pageIndex"></form>'
         '<table><tr><th>상호</th><th>기자재명칭</th><th>인증일자</th></tr>'
         '<tr><td>현대자동차(주)</td><td>로봇 제어기</td><td>2026-12-10</td></tr>'
@@ -47,16 +48,19 @@ class RraProbe(unittest.TestCase):
         routes = [
             (lambda u, h: u.endswith("robots.txt"), R(404)),
             (lambda u, h: u == p.RRA + "/ko/index.do", R(200, HOME)),
-            (lambda u, h: "A_c_search.do" in u or "B_list.do" in u, R(200, LIST)),
+            (lambda u, h: "A_c_search.do" in u or "B_list.do" in u or "A_b_newlist.do" in u, R(200, LIST)),
             (lambda u, h: u == p.DGK + p.DATASET, R(200, DETAIL)),
             (lambda u, h: "fileDownload.do" in u and h.get("Range") == "bytes=0-4095",
              R(206, content=CSV_HEAD, headers={"Content-Range": "bytes 0-4095/851968000", "Content-Type": "text/csv"})),
             (lambda u, h: "fileDownload.do" in u, R(206, content=CSV_TAIL, headers={"Content-Range": "bytes 1-2/851968000"})),
         ]
         rep, log, got = self.run_probe(routes)
-        self.assertEqual([u.rsplit("/", 1)[1] for u in rep["rra"]["links"]], ["A_c_search.do", "B_list.do"])
+        self.assertEqual([u.rsplit("/", 1)[1] for u in rep["rra"]["links"]], ["A_c_search.do", "B_list.do", "A_b_newlist.do"])
+        # 정해 둔 목록·검색 쪽(TARGETS)이 메뉴에 있으면 그것만 차례로(안내 쪽 B_list는 안 읽음)
+        self.assertEqual([x["path"] for x in rep["rra"]["pages"]], ["/ko/license/A_b_newlist.do", "/ko/license/A_c_search.do"])
         pg = rep["rra"]["pages"][0]
         self.assertEqual((pg["rows"], pg["beatRows"], pg["dated"], pg["pageParams"]), (2, 1, 2, ["pageIndex"]))
+        self.assertEqual((pg["heads"], pg["dateRange"]), (["상호", "기자재명칭", "인증일자"], ["2026-12-09", "2026-12-10"]))
         self.assertEqual(pg["forms"][0], {"method": "get", "action": "/ko/license/A_c_search.do", "inputs": ["pageIndex", "searchCon", "searchTxt"]})
         d = rep["data"]
         self.assertEqual((d["fileIds"], d["detailSn"], d["modified"], d["size"], d["total"]), (["FILE_000000003123456"], [], "2026-12-07", "812.5 MB", 851968000))
