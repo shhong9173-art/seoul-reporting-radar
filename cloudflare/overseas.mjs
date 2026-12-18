@@ -4042,15 +4042,22 @@ export async function krSignals(ctx, args) {
       const lateDays = (x) => { const a = Date.parse(String(x.date ?? '')), b = Date.parse(String(x.registered ?? '').slice(0, 10)); return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86400000) : 0; };
       out.push(`\n[나라장터 계약 · 출입처가 계약 업체 · 계약일·등록일 최근 ${cdays}일 · 금액 큰 순 · 다른 법인 의심 줄은 맨 뒤] ${shown.length}건${shown.length !== rows.length ? `(계약번호만 다른 같은 줄 ${rows.length - shown.length}건 합침)` : ''}${gk?.error ? ` · 일부 미확인: ${gk.error}` : ''}`);
       for (const x of shown.slice(0, limit)) {
-        const tw = twins.get(twinKey(x)).slice(1);
+        const tw0 = twins.get(twinKey(x)).slice(1);
+        // 12-19 04:50 운영: 에쓰오일 항공유 R26TE20565660 줄이 '같은 계약참조번호 앞 계약 R26TE20437021의 변경·차수'라고 적고서
+        // 바로 아래 같은 줄 안내에 R26TE20437021을 다시 놓고 '재등록·정정일 수 있음, 같은 계약인지 나라장터에서 확인'이라 했다(10줄 중 5줄).
+        // 같은 줄이 바로 그 앞 계약이면 관계는 이미 계약참조번호로 알려져 있다 — 앞 계약 칸에 계약일과 '금액 그대로'를 적고 같은 줄 안내에서 뺀다
+        const refTw = x.sameRef ? tw0.filter((t) => t.contractNo === x.sameRef) : [];
+        const tw = tw0.filter((t) => !refTw.includes(t));
         // 12-12 운영: GS칼텍스 함정유류 R26TE20551304(12-04)가 [신규]로 떴는데 같은 업체·계약명·금액 줄 R26TE20423387(07-27)을 앞서 봤다 —
         // 앞서 본 같은 줄이 있으면 [신규]를 떼고 같은 줄 안내에 그 사정을 적는다
-        const seenTwin = x.isNew && tw.some((t) => !t.isNew);
+        const seenTwin = x.isNew && tw0.some((t) => !t.isNew);
+        const refNote = [...replacedBy.values()].includes(x) ? '(앞 계약 줄은 이 줄에 합침)'
+          : refTw.length ? `(앞 계약 ${refTw[0].date ? `계약일 ${refTw[0].date}` : '계약일 칸 비어 있음'} · 금액 그대로 — 앞 계약 줄은 이 줄에 합침${seenTwin && !tw.length ? ' · 앞서 본 줄이라 [신규] 표시 안 함' : ''})` : '';
         const amt = x.total && x.total !== x.amount ? `금회 ${eok(x.amount)}·총 ${eok(x.total)}` : eok(x.amount ?? x.total);
         const oc = otherCorp(x.companies, x.bizno, bizMap);
         out.push(`- ${x.isNew && !seenTwin ? '[신규] ' : ''}${x.date || String(x.firstSeen ?? '').slice(0, 10)} · ${x.kind} · ${x.corp}${(x.related ?? []).length && !(x.companies ?? []).length ? '(관련 기업)' : ''}`
           + `${x.partners > 1 ? `(공동계약 ${x.partners}곳)` : ''}${x.big && !oc ? ' · 큰 계약' : ''} · ${amt} · ${x.method || '계약방법 미기재'}`
-          + `${x.prevAmount != null ? ` · 금액 바뀜 ${eok(x.prevAmount)}→${eok(x.amount)}` : ''}${x.sameRef ? ` · 같은 계약참조번호 앞 계약 ${x.sameRef}의 변경·차수${[...replacedBy.values()].includes(x) ? '(앞 계약 줄은 이 줄에 합침)' : ''}` : ''}${otherCorpNote(oc)}`
+          + `${x.prevAmount != null ? ` · 금액 바뀜 ${eok(x.prevAmount)}→${eok(x.amount)}` : ''}${x.sameRef ? ` · 같은 계약참조번호 앞 계약 ${x.sameRef}의 변경·차수${refNote}` : ''}${otherCorpNote(oc)}`
           + (/단가/.test(`${x.title ?? ''} ${x.method ?? ''}`) ? ' · 단가계약(금액은 한도·추정일 수 있음)' : ''));
         out.push(`   계약: 「${x.title}」 · 수요기관 ${x.buyer || '?'} · 계약기관 ${x.agency || '?'}${x.period ? ` · 기간 ${x.period}` : ''}${x.longTerm ? ` · ${x.longTerm}` : ''}`
           + ` · 계약번호 ${x.contractNo}${x.noticeNo ? ` · 공고 ${x.noticeNo}` : ''} · 사업자번호 ${x.bizno || '?'} (원문: 나라장터에서 계약번호로)`

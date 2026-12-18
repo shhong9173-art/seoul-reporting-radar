@@ -8128,6 +8128,33 @@ test('나라장터 계약 표시(12-12 운영): 금액 변경 줄이 앞 계약�
   assert.doesNotMatch(k, /R26TE20606064의 변경·차수/);
 });
 
+test('나라장터 계약 표시(12-19 운영): 같은 줄이 바로 그 앞 계약이면 같은 줄 안내 대신 앞 계약 칸에 계약일·금액 그대로', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const day = (d) => new Date(Date.now() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const oil = { kind: '물품', title: '25년~28년(3년) 항공유[JP-8(화차)] 구매', corp: '에쓰-오일(S-OIL) 주식회사', bizno: '1168136743', partners: 1, companies: ['S-OIL'], related: [],
+    amount: 1132474200000, total: 1132474200000, method: '수의계약', buyer: '공군군수사령부', agency: '조달청', big: true, firstSeen: now };
+  const steel = { kind: '물품', title: '철근또는강철봉외 1종', corp: '동국제강 주식회사', bizno: '5788602878', partners: 1, companies: ['동국제강'], related: [],
+    amount: 805520524010, total: 805520524010, method: '일반경쟁', buyer: '각 수요기관', agency: '조달청', big: true, firstSeen: now };
+  const g2bContracts = [
+    { ...oil, id: 'g2bcntrct:R26TE20565660', contractNo: 'R26TE20565660', date: day(0), sameRef: 'R26TE20437021', isNew: true },
+    { ...oil, id: 'g2bcntrct:R26TE20437021', contractNo: 'R26TE20437021', date: day(-50), isNew: false },
+    // 앞 계약 말고 다른 같은 줄도 있으면 그 줄만 같은 줄 안내에
+    { ...steel, id: 'g2bcntrct:R26TE20646494', contractNo: 'R26TE20646494', date: day(0), sameRef: 'R26TE20565017', isNew: false },
+    { ...steel, id: 'g2bcntrct:R26TE20565017', contractNo: 'R26TE20565017', date: '', isNew: false },
+    { ...steel, id: 'g2bcntrct:R26TE20999999', contractNo: 'R26TE20999999', date: day(-3), isNew: false }];
+  const ks = { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '나라장터 계약', status: 'ok' }], g2bContracts, npsVotes: [], decisions: [], prices: [], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
+  const k = (await call('kr_signals', { section: 'g2b' }, opts)).text;
+  assert.match(k, /\] 2건\(계약번호만 다른 같은 줄 3건 합침\)/);
+  assert.match(k, new RegExp(`같은 계약참조번호 앞 계약 R26TE20437021의 변경·차수\\(앞 계약 계약일 ${day(-50)} · 금액 그대로 — 앞 계약 줄은 이 줄에 합침 · 앞서 본 줄이라 \\[신규\\] 표시 안 함\\)`));
+  assert.doesNotMatch(k, /\[신규\] [^\n]*에쓰-오일/);
+  assert.doesNotMatch(k, /R26TE20565660 계약일/);                         // 같은 줄 안내 없음
+  assert.match(k, /같은 계약참조번호 앞 계약 R26TE20565017의 변경·차수\(앞 계약 계약일 칸 비어 있음 · 금액 그대로 — 앞 계약 줄은 이 줄에 합침\)/);
+  assert.match(k, new RegExp(`같은 업체·계약명·금액 줄이 계약번호만 달리 2건\\(R26TE20646494 계약일 ${day(0)} · R26TE20999999 계약일 ${day(-3)}\\) — 재등록·정정일 수 있음`));
+});
+
 test('나라장터 부정당제재(procurement-sanctions, 11-29): 새 줄 A·바뀜 B·관련 기업 C, 받은 칸 그대로, 미확인 곳, kr_official section=sanction', async () => {
   const opts = PRIVATE();
   const env = opts.env;
