@@ -67,13 +67,40 @@ BEAT_COMPANIES_EN = list(dict.fromkeys(BEAT_COMPANIES_EN))
 BEAT_ROTATION_PER_RUN = 6
 
 
-def beat_rotation(now, per_run=BEAT_ROTATION_PER_RUN):
-    """이번 실행에 하나씩 물을 출입처 회사 검색 [(이름표, 검색어)] — 15분 칸마다 다음 묶음."""
-    if not BEAT_COMPANIES_EN:
-        return []
-    chunks = [BEAT_COMPANIES_EN[i:i + per_run] for i in range(0, len(BEAT_COMPANIES_EN), per_run)]
-    pick = chunks[int(now.timestamp() // 900) % len(chunks)]
-    return [(f"출입처·회사 {n}"[:40], f'"{n}"') for n in pick]
+# 12-18: 큰 외신 매체 지정 + 출입처 이름 묶음(빙 최신순). 매체 제한 없는 출입처 검색은 작은 매체가 12건을 채워 Reuters·Nikkei 기사가 밀린다 —
+# 같은 날 탐침: 'site:reuters.com (POSCO OR "Hyundai Steel" OR …)' 12건이 모두 Reuters, 7일 안 2건(12-18·12-17). 실행마다 둘씩 차례로
+# (매체 셋 × 묶음 둘 = 여섯 → 45분에 한 바퀴). 출입처 검색과 같은 7일 창·매체 거르기·국내 매체 빼기를 지난다
+BEAT_OUTLETS = (("Reuters", "reuters.com"), ("Nikkei Asia", "asia.nikkei.com"), ("Bloomberg", "bloomberg.com"))
+BEAT_OUTLET_GROUPS = (("철강·전력·에너지", ("출입처·철강비철", "출입처·전력기기전선", "출입처·에너지화학")),
+                      ("화학·정유·타이어·부품", ("출입처·석유화학정유", "출입처·타이어부품")))
+BEAT_OUTLET_PER_RUN = 2
+
+
+def beat_outlet_queries():
+    """[(이름표, 검색어)] — 매체마다 출입처 이름 묶음 둘."""
+    by_label = dict(QUERIES)
+    out = []
+    for outlet, domain in BEAT_OUTLETS:
+        for group, labels in BEAT_OUTLET_GROUPS:
+            names = list(dict.fromkeys(n for label in labels for n in re.findall(r'"([^"]+)"', by_label.get(label, ""))
+                                       if not n.startswith("Korean ")))
+            if names:
+                out.append((f"출입처·외신 {outlet} {group}"[:40], f"site:{domain} (" + " OR ".join(f'"{n}"' for n in names) + ")"))
+    return out
+
+
+def beat_rotation(now, per_run=BEAT_ROTATION_PER_RUN, outlet_per_run=BEAT_OUTLET_PER_RUN):
+    """이번 실행에 물을 출입처 차례 검색 [(이름표, 검색어)] — 15분 칸마다 다음 묶음: 회사 하나씩 per_run개 + 매체 지정 outlet_per_run개."""
+    slot = int(now.timestamp() // 900)
+    picked = []
+    if BEAT_COMPANIES_EN:
+        chunks = [BEAT_COMPANIES_EN[i:i + per_run] for i in range(0, len(BEAT_COMPANIES_EN), per_run)]
+        picked += [(f"출입처·회사 {n}"[:40], f'"{n}"') for n in chunks[slot % len(chunks)]]
+    outlets = beat_outlet_queries()
+    if outlets and outlet_per_run:
+        chunks = [outlets[i:i + outlet_per_run] for i in range(0, len(outlets), outlet_per_run)]
+        picked += chunks[slot % len(chunks)]
+    return picked
 
 
 # 출입처 검색(매체 제한 없음)은 이 외신 매체만 받는다 — 11-01 탐침 63: 매체 제한 없이 찾으니 48건 중 국내 한글 기사(헤럴드경제·매일경제·조선일보 등)와
