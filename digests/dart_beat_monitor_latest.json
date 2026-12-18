@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T07:44:58+09:00",
+  "generatedAt": "2026-12-18T17:44:15+09:00",
   "status": "industry_beat_official_receipt_review",
   "windowStart": "20261119",
   "windowEnd": "20261218",
@@ -8,9 +8,9 @@
   "companiesUnresolved": 3,
   "companiesWithSourceErrors": 0,
   "sourceComplete": false,
-  "relevantFilings": 42,
+  "relevantFilings": 45,
   "detailBound": 12,
-  "detailsAttempted": 0,
+  "detailsAttempted": 1,
   "valueupOfficialDocumentAttempts": 0,
   "shareCancellationDocumentAttempts": 0,
   "businessCessationDocumentAttempts": 0,
@@ -22,10 +22,10 @@
   "shareCancellationDocumentUnavailable": 0,
   "valueupOfficialDocumentReads": 1,
   "valueupOfficialDocumentUnavailable": 0,
-  "detailBacklogQueued": 0,
+  "detailBacklogQueued": 1,
   "detailNotAttemptedThisRun": 0,
-  "unsupportedOriginalDetailTypes": 23,
-  "uninspectedListedDetails": 23,
+  "unsupportedOriginalDetailTypes": 25,
+  "uninspectedListedDetails": 25,
   "uninspectedRelevantDetails": 0,
   "firstRunBaseline": false,
   "sourceChecks": [
@@ -49,8 +49,8 @@
       "company": "현대모비스",
       "beat": "자동차·부품·타이어",
       "status": "checked",
-      "officialRows": 10,
-      "relevantRows": 0,
+      "officialRows": 13,
+      "relevantRows": 2,
       "pagesRead": 1
     },
     {
@@ -302,8 +302,8 @@
       "company": "효성중공업",
       "beat": "전력기기·전선",
       "status": "checked",
-      "officialRows": 2,
-      "relevantRows": 0,
+      "officialRows": 3,
+      "relevantRows": 1,
       "pagesRead": 1
     },
     {
@@ -334,7 +334,7 @@
       "company": "LS",
       "beat": "전력기기·전선",
       "status": "checked",
-      "officialRows": 9,
+      "officialRows": 10,
       "relevantRows": 4,
       "pagesRead": 1
     },
@@ -398,7 +398,7 @@
       "company": "SK이노베이션",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 14,
+      "officialRows": 21,
       "relevantRows": 4,
       "pagesRead": 1
     },
@@ -460,6 +460,140 @@
     }
   ],
   "records": [
+    {
+      "company": "효성중공업",
+      "beat": "전력기기·전선",
+      "corpCode": "01316245",
+      "receiptNo": "20261218800784",
+      "published": "20261218",
+      "report": "단일판매ㆍ공급계약체결              ",
+      "category": "공급계약",
+      "isCorrection": false,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218800784",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "status": "official_document_read",
+      "observedFields": {
+        "contract_subject": "청담동 오피스 신축공사",
+        "contract_amount": "255,300,000,000",
+        "recent_sales": "5,968,511,616,609",
+        "sales_ratio": "4.28",
+        "counterparty": "트리니티에셋매니지먼트 주식회사",
+        "counterparty_relationship": "계열회사",
+        "supply_region": "서울특별시 강남구 청담동 52번지"
+      },
+      "observedFieldEvidence": {
+        "contract_subject": {
+          "sourceLabel": "- 체결계약명",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "contract_amount": {
+          "sourceLabel": "계약금액(원)",
+          "rowPattern": "three_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "recent_sales": {
+          "sourceLabel": "최근매출액(원)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "sales_ratio": {
+          "sourceLabel": "매출액대비(%)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "counterparty": {
+          "sourceLabel": "3. 계약상대",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "counterparty_relationship": {
+          "sourceLabel": "- 회사와의 관계",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "supply_region": {
+          "sourceLabel": "4. 판매ㆍ공급지역",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        }
+      },
+      "conflictingDocumentFields": [],
+      "documentTablesExamined": 1,
+      "documentFieldExtractionStatus": "official_table_terms_not_business_effect",
+      "evidenceStatus": "공식 DART 원문 표의 동일 행 필드만 수집. 공시상 기재값이며 실제 납품·매출·효력 확인 아님",
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ],
+      "firstObservedAt": "2026-12-18T17:44:15+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": true,
+      "detailStatus": "official_document_read",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
+    {
+      "company": "현대모비스",
+      "beat": "자동차·부품·타이어",
+      "corpCode": "00164788",
+      "receiptNo": "20261218000058",
+      "published": "20261218",
+      "report": "주요사항보고서(자기주식처분결정)",
+      "category": "정기·주요공시",
+      "isCorrection": false,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218000058",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "firstObservedAt": "2026-12-18T17:44:15+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": false,
+      "detailStatus": "original_detail_type_unsupported",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
+    {
+      "company": "현대모비스",
+      "beat": "자동차·부품·타이어",
+      "corpCode": "00164788",
+      "receiptNo": "20261218000022",
+      "published": "20261218",
+      "report": "[기재정정]주요사항보고서(회사분할결정)",
+      "category": "정기·주요공시",
+      "isCorrection": false,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218000022",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "firstObservedAt": "2026-12-18T17:44:15+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": false,
+      "detailStatus": "original_detail_type_unsupported",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
     {
       "company": "SK이노베이션",
       "beat": "에너지·화학",
@@ -2477,7 +2611,10 @@
     "20261215801540": "2026-12-15T17:43:11+09:00",
     "20261216000001": "2026-12-16T07:43:56+09:00",
     "20261216000019": "2026-12-16T12:59:15+09:00",
-    "20261217800690": "2026-12-17T17:43:56+09:00"
+    "20261217800690": "2026-12-17T17:43:56+09:00",
+    "20261218800784": "2026-12-18T17:44:15+09:00",
+    "20261218000058": "2026-12-18T17:44:15+09:00",
+    "20261218000022": "2026-12-18T17:44:15+09:00"
   },
   "confirmedScoops": 0,
   "approvedArticles": 0,
