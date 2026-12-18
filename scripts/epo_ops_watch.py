@@ -369,6 +369,9 @@ BUZZ_EN = (
     ("새 충전 방식", 3, "충전", re.compile(r"WIRELESS (?:CHARG|POWER TRANS)|CHARGING ROBOT|MOBILE CHARG|AUTOMATIC CHARG|BATTERY (?:SWAP|EXCHANG)|"
                                        r"VEHICLE[- ]TO[- ]GRID|\bV2G\b|BIDIRECTIONAL CHARG|이동형\s*충전|무선\s*충전|충전\s*로봇|자동\s*충전|배터리\s*(?:교체|교환)", re.I)),
     ("원전·초고압", 3, "원전", re.compile(r"NUCLEAR|REACTOR COOLANT|SMALL MODULAR REACTOR|\bSMR\b|\bFUSION REACTOR|\bHVDC\b|SUPERCONDUCT|원자로|원자력|원전|초전도", re.I)),
+    # 12-18: 소리 기술(가상 엔진음·차량 사운드) — KIPRIS 쪽과 같은 주제(radar_tool_views.PATENT_BUZZ_TOPICS)
+    ("소리·사운드", 3, "사운드", re.compile(r"ENGINE SOUND|VIRTUAL SOUND|SOUND (?:GENERAT|SYNTHES|DESIGN)|ACOUSTIC VEHICLE ALERT|\bAVAS\b|"
+                                         r"엔진\s*음|가상\s*(?:엔진\s*)?음|사운드", re.I)),
     ("AI", 2, "AI", re.compile(r"ARTIFICIAL INTELLIGENCE|MACHINE LEARNING|DEEP LEARNING|NEURAL NETWORK|LANGUAGE MODEL|GENERATIVE MODEL", re.I)),
     ("항공 모빌리티", 2, "UAM", re.compile(r"AIR MOBILITY|\bUAM\b|\bEVTOL\b|\bDRONE|UNMANNED AERIAL|FLIGHT CONTROL|VERTICAL TAKE", re.I)),
 )

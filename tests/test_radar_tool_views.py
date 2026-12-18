@@ -631,6 +631,13 @@ class PatentBuzz(unittest.TestCase):
         self.assertEqual(r["url"], "https://doi.org/10.8080/1020250000001")
         self.assertIn("특허 공개만으로 사업화·단독 판단 금지", r["note"])
 
+    def test_sound_tech_is_buzz_12_18(self):
+        # 경쟁지 [단독] 「전기차 가상 엔진음…현대모비스, AI로 소리 바꾼다」(12-17) ← 12-16 KIPRIS 공개 — 'AI'(무게 2)로만 읽혀 빠졌다
+        items = self.pat("1020250000700", "인공지능을 이용한 가상 엔진음 생성 장치 및 그 방법", "20261216", "현대모비스")
+        rows = v.from_patent_buzz(self.doc(items))
+        self.assertEqual([(r["signal"], r["buzz"]["score"]) for r in rows], [("소리·사운드", 5)])   # 무게 3 + 이 회사 처음 낸 기술 2
+        self.assertFalse(v.from_patent_buzz(self.doc(self.pat("1020250000701", "차량용 소음 저감 패널", "20261216", "현대모비스"))))
+
     def test_three_per_day_and_merge_keeps_buzz(self):
         items = []
         for i, t in enumerate(["로봇 팔", "휴머노이드 손", "화재 감지", "무선 충전 패드", "페로브스카이트 셀"]):
