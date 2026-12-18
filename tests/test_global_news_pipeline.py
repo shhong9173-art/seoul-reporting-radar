@@ -1053,5 +1053,89 @@ class WorkerTranslateFailures(unittest.TestCase):
             gc.get = orig_get
 
 
+class MyMemoryEmailInBody(unittest.TestCase):
+    """12-18: MyMemory 연락용 이메일은 요청 본문(POST)으로만 — 주소(URL)에 넣지 않는다. 본문을 안 받으면 익명 GET으로."""
+    EMAIL = "reporter-test@example.com"
+
+    def setUp(self):
+        import os
+        self._env = os.environ.get("MYMEMORY_EMAIL")
+        self._urlopen, self._get = gc.urllib.request.urlopen, gc.get
+        gc.MYMEMORY_STATS.clear()
+        gc._MYMEMORY["post"] = None
+        self.posts, self.gets = [], []
+
+    def tearDown(self):
+        import os
+        gc.urllib.request.urlopen, gc.get = self._urlopen, self._get
+        if self._env is None:
+            os.environ.pop("MYMEMORY_EMAIL", None)
+        else:
+            os.environ["MYMEMORY_EMAIL"] = self._env
+        gc.MYMEMORY_STATS.clear()
+        gc._MYMEMORY["post"] = None
+
+    def wire(self, post_answers, get_answer=None):
+        import io
+        import json as _json
+        import urllib.error
+
+        class Resp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake_urlopen(req, timeout=None):
+            self.posts.append((req.full_url, req.data.decode(), req.get_method()))
+            a = post_answers.pop(0)
+            if isinstance(a, int):
+                raise urllib.error.HTTPError(req.full_url, a, "x", {}, None)
+            return Resp(_json.dumps(a).encode())
+        gc.urllib.request.urlopen = fake_urlopen
+        gc.get = lambda url, timeout=15: self.gets.append(url) or _json.dumps(get_answer or {"responseData": {"translatedText": "익명 번역"}}).encode()
+
+    def test_email_goes_in_body_never_in_url(self):
+        import os
+        os.environ["MYMEMORY_EMAIL"] = self.EMAIL
+        self.wire([{"responseData": {"translatedText": "현대차, 공장 증설"}, "responseStatus": 200}])
+        self.assertEqual(gc.mymemory("Hyundai expands plant"), "현대차, 공장 증설")
+        url, body, method = self.posts[0]
+        self.assertEqual((url, method), (gc.MYMEMORY_URL, "POST"))
+        self.assertNotIn("@", url)                                                 # 이메일은 주소에 없다
+        self.assertIn("de=reporter-test%40example.com", body)
+        self.assertEqual(self.gets, [])
+        self.assertEqual(gc.MYMEMORY_STATS["이메일(본문) 성공"], 1)
+
+    def test_body_not_read_falls_back_to_anonymous_get_without_email(self):
+        import os
+        os.environ["MYMEMORY_EMAIL"] = self.EMAIL
+        no_query = {"responseData": {"translatedText": "NO QUERY SPECIFIED. EXAMPLE REQUEST: GET?Q=HELLO&LANGPAIR=EN|IT"}, "responseStatus": 403}
+        self.wire([no_query, no_query, no_query])
+        for _ in range(4):
+            self.assertEqual(gc.mymemory("Kia unveils EV"), "익명 번역")
+        self.assertEqual(len(self.posts), 3)                                        # 세 번 내리 번역 없으면 본문 방식 멈춤
+        self.assertEqual(gc._MYMEMORY["post"], False)
+        self.assertEqual(len(self.gets), 4)
+        self.assertTrue(all("@" not in g and "de=" not in g for g in self.gets))     # 익명 GET에는 이메일이 없다
+
+    def test_http_405_stops_body_at_once_and_quota_warning_counts(self):
+        import os
+        os.environ["MYMEMORY_EMAIL"] = self.EMAIL
+        self.wire([405], get_answer={"responseData": {"translatedText": "MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY"}, "quotaFinished": True})
+        self.assertEqual(gc.mymemory("POSCO news"), "")
+        self.assertEqual(gc.mymemory("POSCO news two"), "")
+        self.assertEqual(len(self.posts), 1)
+        self.assertEqual(gc.MYMEMORY_STATS["한도 경고"], 2)
+
+    def test_without_email_only_anonymous_get(self):
+        import os
+        os.environ.pop("MYMEMORY_EMAIL", None)
+        self.wire([])
+        self.assertEqual(gc.mymemory("LG Chem plant"), "익명 번역")
+        self.assertEqual(self.posts, [])
+
+
 if __name__ == "__main__":
     unittest.main()

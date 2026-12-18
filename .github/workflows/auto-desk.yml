@@ -116,6 +116,8 @@ jobs:
           MCP_ACCESS_TOKEN: ${{ secrets.MCP_ACCESS_TOKEN }}
           # 출입처 외신 달러 금액의 원화 환산(11-11) — 원/달러 매매기준율을 하루 한 번(같은 날은 캐시) 한국은행 ECOS에서
           ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+          # 보조 번역기(MyMemory) 연락용 이메일(12-18 기자 결정) — 하루 한도 5,000자 → 50,000자. 요청 본문으로만 보내고 로그에 안 찍는다
+          MYMEMORY_EMAIL: ${{ secrets.MYMEMORY_EMAIL }}
         run: python global_collector.py
       - name: Filter repetitive follow-up coverage
         run: python followup_filter.py
