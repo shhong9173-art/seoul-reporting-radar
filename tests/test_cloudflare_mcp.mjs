@@ -11067,6 +11067,20 @@ test('수집 상태(12-18): 원천 쪽 사정이 확인된 연속 실패가 7일
   assert.doesNotMatch(hh, /⚠[^\n]*한전 전자입찰/);
 });
 
+test('수집 상태(12-19): 조회는 되나 원천 목록의 가장 늦은 등록일이 90일 넘게 지난 곳은 안내 줄로 — 확인할 곳에는 안 셈', async () => {
+  const opts = PRIVATE();
+  const post = (at, latest) => worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_fuel/v1', generatedAt: at, status: 'complete', vehicles: [], rules: [],
+      checks: [{ source: '에너지공단 자동차 표시연비(공공데이터포털 15139827)', status: 'ok', rows: 3732, beatRows: 1884, latestRegistered: latest }] }) }), opts.env, {});
+  await post('2026-12-19T00:13:00+09:00', '2024-11-29');
+  const now = new Date('2026-12-18T16:00:00Z');
+  const hh = (await call('radar_health', {}, { ...opts, now })).text;
+  assert.match(hh, /\[기자 전용\] · 국내 연비 신고: 에너지공단 자동차 표시연비\(공공데이터포털 15139827\) — 조회는 되나 목록 전체에서 가장 늦은 등록일 2024-11-29\(750일째 새 등록 없음\) · 원천 목록이 갱신을 멈췄을 수 있어 '새 항목 없음'은 미확인 — 확인할 곳에는 안 셈/);
+  assert.doesNotMatch(hh, /⚠[^\n]*국내 연비 신고/);
+  await post('2026-12-19T00:13:00+09:00', '2026-12-10');
+  assert.doesNotMatch((await call('radar_health', {}, { ...opts, now })).text, /국내 연비 신고: [^\n]*새 등록 없음/);
+});
+
 test('kr local notices: a beat plant notice in a city is A, a city baseline is hidden, kr_official section=local lists it', async () => {
   const opts = PRIVATE();
   const env = opts.env;
