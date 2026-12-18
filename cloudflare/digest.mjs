@@ -963,6 +963,15 @@ function scoopKind(c) {
   return c.kind ?? '기타';
 }
 
+// 12-19: 노동위 같은 사건의 앞선 회의 id(위원회·사건번호가 같고 회의일만 다름) — 기자가 앞선 회의를 킬했으면 뒤 회의도 같은 사건이라 안 올린다
+// (12-19 kr_official labor: SK이노베이션 등 중노위 2026조정138 1차 회의(11-27)를 '별로'로 킬했는데 2차 회의(12-03)가 A, 다음 날 결과 확인 B로 다시 떴다)
+export const laborPriorIds = (x) => {
+  const m = /^(labor:[^:]+:[^:]+):\d{4}-\d{2}-\d{2}$/.exec(String(x?.id ?? ''));
+  return m ? (Array.isArray(x?.prior) ? x.prior : []).map((d) => `${m[1]}:${d}`) : [];
+};
+// 원래 항목(parent)이나 같은 사건 앞선 회의(killOf)를 킬했는가
+export const parentKilled = (judged, x) => (x.parent && judged.get(String(x.parent)) === '킬') || (x.killOf ?? []).some((id) => judged.get(String(id)) === '킬');
+
 // all=true: every stored item regardless of date (used to label judgments), same tiers as the digest.
 function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = null } = {}) {
   const items = [];
@@ -2226,7 +2235,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (!mediationPast(n, todayKst)) continue;
     const next = new Date(Date.parse(`${n.day}T09:00:00+09:00`) + 86400000);
     if (!Number.isFinite(next.getTime()) || !recent(next.toISOString())) continue;
-    push('B', W['kr-labor'], { kind: '노동위 조정 결과 확인', id: `${n.id}:result`, parent: n.id, date: next.toISOString(), company: n.company,
+    const killOf = laborPriorIds(n);
+    push('B', W['kr-labor'], { kind: '노동위 조정 결과 확인', id: `${n.id}:result`, parent: n.id, ...(killOf.length ? { killOf } : {}), date: next.toISOString(), company: n.company,
       fact: `${n.commissionName ?? ''} ${n.meeting ?? ''} ${n.day} ${n.time ?? ''} 회의 지남 · 사건 ${n.caseNo} 「${n.caseName}」 — 조정 중지(쟁의권)·성립·연장 결과는 공개 일정에 나오지 않음. 회의일 이후 보도 대조가 '미보도 후보'면 노사에 결과 확인`,
       url: n.url, check: { ...hint(n.company, ['노사 교섭', '조정 결과']), after: n.day } });
   }
@@ -2236,7 +2246,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const day = /:(\d{4}-\d{2}-\d{2})$/.exec(String(e.id))?.[1];   // id 끝이 회의 날짜 — 노조 글은 회의 날짜 앞뒤 7일
     const posts = near(unionPosts, e.company, day ? `${day}T09:00:00+09:00` : e.detectedAt, postDay).slice(0, 2);
     const link = posts.length ? ` · 노조 게시판 같은 회사 글(7일 안): ${posts.map((y) => `「${String(y.title).slice(0, 50)}」(${y.board ?? ''} ${String(y.date ?? '').slice(5, 10)})`).join(' / ')}` : '';
-    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['kr-labor'], { kind: e.kind, id: e.id, date: e.detectedAt, company: e.company,
+    const killOf = laborPriorIds(e);
+    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['kr-labor'], { kind: e.kind, id: e.id, ...(killOf.length ? { killOf } : {}), date: e.detectedAt, company: e.company,
       fact: `${e.text}${link}`, url: e.url, check: hint(e.company, [e.word || '노동위']) });
   }
 
@@ -2943,7 +2954,7 @@ export async function radarItems(request, env, deps = {}) {
   const { rows: fb } = await storeOp(ctx, 'feedback.latest', {});
   const judged = new Map(fb.map((r) => [r.item_id, r.verdict]));
   const items = collect(docs, cut, kstDate(cut), { now: nowMs, maint: maintenanceMemo(fb) })
-    .filter((x) => (x.tier === 'A' || x.tier === 'B') && x.check && typeof x.check === 'object' && !PRESS_SKIP.has(viaAka(judged, x.id, x.aka)) && !(x.parent && judged.get(x.parent) === '킬'))
+    .filter((x) => (x.tier === 'A' || x.tier === 'B') && x.check && typeof x.check === 'object' && !PRESS_SKIP.has(viaAka(judged, x.id, x.aka)) && !parentKilled(judged, x))
     .map(({ tier, watch, id, date, company, fact, url, check }) => ({ tier, watch, id: String(id), date, company, fact: String(fact ?? '').slice(0, 300), url, check }));
   return Response.json({ generatedAt: ctx.now.toISOString(), hours, items }, { headers: { 'Cache-Control': 'no-store' } });
 }
@@ -3622,7 +3633,7 @@ export async function radarTodayData(ctx, args) {
   const maint = maintenanceMemo(fb);
   const showJudged = args.include_judged === true || args.include_judged === 'true';
   // 이어 올린 항목(노동위 조정 결과 확인 등)은 원래 항목을 킬했으면 숨긴다
-  const found = collect(docs, cut, cutDay, { now: nowMs, maint }).filter((x) => has(q, x.company, queryFact(x.fact), x.watch) && !(x.parent && judged.get(x.parent) === '킬'));
+  const found = collect(docs, cut, cutDay, { now: nowMs, maint }).filter((x) => has(q, x.company, queryFact(x.fact), x.watch) && !parentKilled(judged, x));
   const hiddenBy = {};
   // 처리 장부(11-13, handled.mjs): 기자가 접음·보류(답변 대기·예약·후배 토스)·발제함으로 남긴 취재 패키지와 이어지는 항목은 판정한 항목처럼 숨긴다.
   // 장부를 못 읽으면 숨기지 않는다(숨김은 덤이고, 못 읽었다고 항목이 사라지면 안 된다).

@@ -2938,9 +2938,13 @@ export function mediationFollowupLine(n, fb) {
   const next = new Date(Date.parse(`${n.day}T00:00:00Z`) + 86400000).toISOString().slice(5, 10);
   const own = fb?.get(n.id);
   const res = fb?.get(`${n.id}:result`);
+  // 12-19: 같은 사건 앞선 회의를 킬했으면 radar_today도 이 회의와 결과 확인을 안 올린다(digest.mjs laborPriorIds)
+  const base = /^(labor:[^:]+:[^:]+):\d{4}-\d{2}-\d{2}$/.exec(String(n.id ?? ''))?.[1];
+  const priorKill = base && fb ? (Array.isArray(n.prior) ? n.prior : []).map((d) => [d, fb.get(`${base}:${d}`)]).find(([, r]) => r?.verdict === '킬') : null;
   const said = (r) => `${r.verdict}${Number.isFinite(Date.parse(r.created_at ?? '')) ? ` ${kstMD(Date.parse(r.created_at))}` : ''}${r.reason ? ` '${String(r.reason).slice(0, 50)}'` : ''}`;
   const state = !fb ? '판정 기록 조회 실패 — 결과 확인을 올렸는지 미확인'
     : own?.verdict === '킬' ? `결과 확인 안 올림 — 원래 회의를 킬함(${said(own)})`
+      : priorKill ? `결과 확인 안 올림 — 같은 사건 앞선 회의(${String(priorKill[0]).slice(5)})를 킬함(${said(priorKill[1])})`
       : `결과 확인 B를 ${next} 09:00 날짜로 올림(radar_today 창 안일 때 보임, 회의일 이후 보도만 대조)${res ? ` · 결과 확인 판정 ${said(res)}` : ''}`;
   return `  ${n.day} ${n.time ?? ''} · ${n.company} · ${n.commissionName ?? ''} ${n.meeting ?? ''} · 사건 ${n.caseNo} — ${state}`;
 }

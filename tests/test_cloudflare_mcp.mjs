@@ -9380,6 +9380,31 @@ test('노동위 조정 결과 확인: A 조정 회의 다음 날 B로 다시 올
   assert.doesNotMatch(k2.split('- 지난 조정·중재 회의')[1] ?? '', /롯데케미칼/);   // company로 좁힘
 });
 
+test('노동위 같은 사건 앞선 회의를 킬하면 뒤 회의(A)와 그 결과 확인(B)도 안 올림, kr_official에 이유', async () => {
+  // 12-19: SK이노베이션 중노위 2026조정138 1차 회의(11-27)를 '별로'로 킬했는데 2차 회의(12-03)가 A, 결과 확인이 B로 다시 떴다 — 회의일마다 id가 달라서
+  const opts = PRIVATE();
+  const env = opts.env;
+  const day = (d) => new Date(NOW.getTime() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const seen = new Date(NOW.getTime() - 2 * 86400000).toISOString();
+  const n = (no, company, d, extra = {}) => ({ id: `labor:01:${no}:${day(d)}`, company, commission: '중앙', commissionName: '중앙노동위원회', meeting: '조정회의', day: day(d), time: '14:00',
+    caseNo: no, caseName: `${company} 노동쟁의 조정신청사건`, tier: 'A', url: `https://www.nlrc.go.kr/nlrc/mainCase/meetingSche/detail.do?mtgId=${no}${d}`, firstSeen: seen, ...extra });
+  const notices = [n('2026조정138', 'SK이노베이션', -6), n('2026조정138', 'SK이노베이션', -1, { prior: [day(-6)] }), n('2026조정139', 'S-OIL', -1, { prior: [day(-6)] })];
+  const ev = (x) => ({ id: x.id, kind: '노동위 회의(조정·심판)', tier: 'A', company: x.company, text: `${x.commissionName} ${x.meeting} ${x.day} 사건 ${x.caseNo}`, url: x.url, detectedAt: seen, word: '조정', ...(x.prior ? { prior: x.prior } : {}) });
+  const doc = { schema: 'kr_labor/v1', generatedAt: seen, status: 'complete', checks: [{ source: '중앙노동위원회', status: 'ok', returned: 3 }], counts: {}, seen: {}, notices, events: [ev(notices[1]), ev(notices[2])], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-labor', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  await call('candidate_feedback', { item_id: notices[0].id, verdict: '킬', reason: '별로' }, opts);
+  const r = (await call('radar_today', {}, opts)).text;
+  assert.doesNotMatch(r, /2026조정138/);   // 뒤 회의(A)도, 그 결과 확인(B)도 안 올림
+  assert.match(r, /사건 2026조정139/);    // 다른 사건(앞선 회의를 킬하지 않음)은 그대로
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  assert.ok(!items.items.some((x) => String(x.id).includes('2026조정138')));   // 자동 보도 대조 목록에서도 빠짐
+  assert.ok(items.items.some((x) => x.id === `${notices[2].id}:result`));
+  const k = (await call('kr_official', { section: 'labor' }, opts)).text;
+  const fu = k.split('- 지난 조정·중재 회의 결과 확인')[1] ?? '';
+  assert.match(fu, new RegExp(`SK이노베이션 · 중앙노동위원회 조정회의 · 사건 2026조정138 — 결과 확인 안 올림 — 같은 사건 앞선 회의\\(${day(-6).slice(5)}\\)를 킬함\\(킬 \\d\\d-\\d\\d '별로'\\)`));
+  assert.match(fu, /S-OIL · 중앙노동위원회 조정회의 · 사건 2026조정139 — 결과 확인 B를/);
+});
+
 test('지분·자사주 변동(governance): 임원 집단 보고·일상 아닌 자사주 처분은 B, 일상 보상 처분은 숨김', async () => {
   const opts = PRIVATE();
   const env = opts.env;
