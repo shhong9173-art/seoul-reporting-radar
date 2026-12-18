@@ -13902,3 +13902,13 @@ test('나라장터 금액(12-19): 1억원 아래는 \'약 0억원\' 대신 만�
   assert.equal(eokWon(0), null);
   assert.equal(eokWon(undefined), null);
 });
+
+test('partner_filings EIA 헝가리(12-19): 첨부 문서 없는 공고는 문서고 검색 목록을 붙이고, 검증 상태에 헝가리 원천을 적는다', async () => {
+  const { euSiteSection } = await import('../cloudflare/overseas.mjs');
+  const doc = { generatedAt: '2026-12-18T07:00:00+09:00', checks: [], events: [], notices: [
+    { id: 'huk:209464', media: '209464', country: '헝가리', company: '한국타이어', tier: 'B', kindKo: '환경 현장 점검 보고(당국 점검)', posted: '2026-11-26', docs: [],
+      title: 'FE/KTF/11783-4/2026. iktsz., Hankook Tire Magyarország Kft., Rácalmás, Hankook tér 1. 053/9 hrsz-ú ing-on helyszíni ellenőrzéséről készült jelentés.' }] };
+  const p = euSiteSection(doc, '', 20).join('\n');
+  assert.match(p, /\n {3}문서: 없음\(첨부 없는 공고 — 문서고 검색 https:\/\/kormanyhivatalok\.hu\/dokumentumtar\?combine=Hankook 에서 번호로 찾기\) · 문서고 번호 209464\n/);
+  assert.match(p, /검증 상태: [^\n]*헝가리 정부 기관 문서고 공고\(자동, 목록 제목·안내 칸[^\n]*결정문\(határozat\) 원문으로\)/);
+});
