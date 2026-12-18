@@ -132,16 +132,23 @@ export function aiUseLine(rows, now) {
     const kinds = Object.entries(today.reduce((a, r) => ({ ...a, [r.kind]: (a[r.kind] ?? 0) + (nr(r) ?? 0) }), {}))
       .filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${KIND_KO[k] ?? k} ${Math.round(v).toLocaleString('en-US')}`);
     const hours = new Map();
-    for (const r of today) { const h = hours.get(r.hour) ?? { ok: 0, quota: 0 }; h.ok += Number(r.ok); h.quota += Number(r.quota); hours.set(r.hour, h); }
-    const okHours = [...hours].filter(([, h]) => h.ok).map(([hour, h]) => `${kst(hour).h} ${h.ok}`);
-    const firstOut = [...hours].find(([, h]) => h.quota);
+    for (const r of today) {
+      const h = hours.get(r.hour) ?? { ok: 0, quota: 0, calls: 0 };
+      h.ok += Number(r.ok); h.quota += Number(r.quota); h.calls += Number(r.calls);
+      hours.set(r.hour, h);
+    }
+    // 시간마다 성공/호출(한도 소진 응답) — 한도가 하루 한 번(00:00 UTC) 차는지, 낮에 조금씩 풀리는지 보려고(12-18: 13:25·16:30께 잠깐 풀림)
+    const timeline = [...hours].map(([hour, h]) => `${kst(hour).h} ${h.ok}/${h.calls}${h.quota ? `(소진 ${h.quota})` : ''}`);
     const est = sum(today, 'est');
+    const calls = sum(today, 'calls');
+    const ok = sum(today, 'ok');
+    const quota = sum(today, 'quota');
+    const other = calls - ok - quota;
     parts.push(`약 ${Math.round(neurons).toLocaleString('en-US')}뉴런 / 무료 10,000${noRate ? ` (요율 모르는 모델 ${noRate}번 뺌)` : ''}`,
-      `호출 ${sum(today, 'calls')}(성공 ${sum(today, 'ok')} · 한도 소진 응답 ${sum(today, 'quota')})`,
+      `호출 ${calls}(성공 ${ok} · 한도 소진 응답 ${quota}${other ? ` · 그 밖의 실패 ${other}(쓸 한국어 없음·모델 못 씀 등)` : ''})`,
       `토큰 입력 ${tok(sum(today, 'tin'))} · 출력 ${tok(sum(today, 'tout'))}${est ? `(글자 수 어림 ${est}번)` : ''}`);
     if (kinds.length) parts.push(`종류별 ${kinds.join(' · ')}`);
-    if (okHours.length) parts.push(`시간별 성공(KST) ${okHours.join(' · ')}`);
-    if (firstOut) parts.push(`한도 소진 응답 ${kst(firstOut[0]).h}부터`);
+    if (timeline.length) parts.push(`시간별(KST) 성공/호출 ${timeline.join(' · ')}`);
   } else parts.push('오늘 호출 없음');
   // 최근 기록에서 처음 한도 소진 응답이 나온 시각과 그 뒤 처음 다시 성공한 시각(무료 한도가 언제 다시 차는지 보려고)
   const all = [...rows].sort((a, b) => (a.hour < b.hour ? -1 : 1));
