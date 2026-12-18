@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T14:50:03+09:00",
+  "generatedAt": "2026-12-18T11:15:01+09:00",
   "status": "official_slovak_registry_identity_and_filing_metadata",
   "registry": "Slovak Ministry of Finance Register of Financial Statements",
   "apiDocumentation": "https://registeruz.sk/cruz-public/home/api",
@@ -30,8 +30,8 @@
       "reportIds": [
         10307446,
         10307445,
-        10322763,
-        10298519
+        10298519,
+        10322763
       ],
       "officialIfrsReportDetailUrl": "https://www.registeruz.sk/cruz-public/domain/financialreport/show/10298519",
       "auditedPdfContentRead": false
@@ -53,8 +53,8 @@
       "reportIds": [
         9718744,
         9718743,
-        9718742,
-        9718745
+        9718745,
+        9718742
       ],
       "officialIfrsReportDetailUrl": "https://www.registeruz.sk/cruz-public/domain/financialreport/show/9718744",
       "auditedPdfContentRead": false
@@ -98,12 +98,6 @@
       "hasSubmissionDate": true
     },
     {
-      "statementId": 4405777,
-      "periodTo": "2019-12",
-      "consolidationFlag": "omitted",
-      "hasSubmissionDate": true
-    },
-    {
       "statementId": 4080871,
       "periodTo": "2018-12",
       "consolidationFlag": "omitted",
@@ -140,10 +134,12 @@
       "hasSubmissionDate": true
     }
   ],
-  "sourceQueriesSucceeded": 15,
-  "sourceQueriesFailed": 0,
-  "sourceErrors": [],
-  "statementAvailabilityStatus": "registered_annual_filing_metadata_for_both_years",
+  "sourceQueriesSucceeded": 14,
+  "sourceQueriesFailed": 1,
+  "sourceErrors": [
+    "RemoteDisconnected"
+  ],
+  "statementAvailabilityStatus": "partial_official_statement_lookup_failed",
   "actualNetProfitVerified": false,
   "approvedDistributionAmountVerified": false,
   "dividendPaymentToKoreanParentVerified": false,
