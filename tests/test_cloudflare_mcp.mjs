@@ -2217,6 +2217,39 @@ test('kr_official workforce: member counts ranked by monthly drop with year-ago,
   assert.match(b, /기아 이름이 든 새 공사 3건/);
 });
 
+test('patents_abroad 12-18: 미국(US) 공개 — 회사별 조회 상태 줄, 레이더 줄은 미국특허 공개, office=US로 거르기', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const us = { id: 'US2026130000A1', country: 'US', number: '2026130000', kind: 'A1', date: '2026-12-10', title: 'METHOD FOR CONTROLLING A ROBOT HAND', titleLang: 'en',
+    applicants: ['HYUNDAI MOTOR COMPANY', 'KIA CORPORATION'], ipc: ['B25J 15/00'], applicationDate: '2025-06-01', priority: { number: 'KR20240177777', date: '2024-12-11' },
+    priorities: [{ number: 'KR20240177777', date: '2024-12-11', country: 'KR' }], family: '91001', companies: ['현대자동차', '기아'],
+    firstSeen: '2026-12-19T06:40:00+09:00', isNew: true, url: 'https://worldwide.espacenet.com/patent/search?q=pn%3DUS2026130000A1' };
+  const ep = { ...us, id: 'EP4999999A1', country: 'EP', number: '4999999', family: '92002', title: 'BATTERY PACK', ipc: ['H01M 50/204'], url: 'https://worldwide.espacenet.com/patent/search?q=pn%3DEP4999999A1' };
+  const doc = { schema: 'epo_patents/v1', generatedAt: '2026-12-19T06:40:00+09:00', status: 'partial', source: 'EPO OPS 3.2',
+    window: { to: '2026-12-19', field: '공개일', firstDays: 120, weeklyDays: 35, usDays: 21, usKeepDays: 35 }, baselineSince: '2026-11-07T06:40:00+09:00',
+    baselinedCompanies: ['현대자동차', '기아', 'LG화학'], baselinedUs: ['현대자동차', '기아'],
+    checks: [{ company: '현대자동차', status: 'ok', total: 1, got: 1, matched: 1 }, { company: '기아', status: 'ok', total: 1, got: 1, matched: 1 }, { company: 'LG화학', status: 'ok', total: 0, got: 0, matched: 0 }],
+    usChecks: [{ company: '현대자동차', status: 'ok', total: 420, got: 400, matched: 380, truncated: true, baseline: false },
+      { company: '기아', status: 'ok', total: 12, got: 12, matched: 9, baseline: true }, { company: 'LG화학', status: 'failed', error: 'HTTP 500 SERVER.Unavailable' }],
+    filings: [us, ep], fresh: ['US2026130000A1', 'EP4999999A1'], seen: [], rules: ['미국(US) 공개는 미국 특허청 출원 공개(A1)·등록(B)이다.'], confirmedScoops: 0 };
+  const at = { ...opts, now: new Date('2026-12-19T00:00:00Z') };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('patents_abroad', {}, at)).text;
+  assert.match(t, /^해외 특허 공개\(유럽 EP·국제 WO·미국 US · EPO OPS\)/);
+  assert.match(t, /미국\(US\) 공개: 조회 정상 2\/3 · 최근 21일 창 · 35일 보관 · 이번이 기준선\(새 공개로 안 셈\): 기아 · 미확인\(0건 아님\): LG화학\(HTTP 500 SERVER\.Unavailable\) · ⚠ 400건 넘어 앞 400건만: 현대자동차\(420\)/);
+  assert.match(t, /US2026130000A1\(미국특허\(US\) 공개 2026-12-10\)/);
+  const only = (await call('patents_abroad', { office: 'US' }, at)).text;
+  assert.match(only, /ROBOT HAND/);
+  assert.doesNotMatch(only, /BATTERY PACK/);
+  const r = (await call('radar_today', { include_minor: true }, at)).text;
+  assert.match(r, /미국특허\(US\) 공개 「METHOD FOR CONTROLLING A ROBOT HAND」 \(공개 2026-12-10, US2026130000A1/);
+  assert.match(r, /유럽특허\(EP\) 공개 「BATTERY PACK」/);
+  // 조회 기록이 아직 없으면(첫 실행 전) 그렇게 적는다
+  const bare = { ...doc, usChecks: undefined, baselinedUs: undefined };
+  await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(bare) }), env, {});
+  assert.match((await call('patents_abroad', {}, at)).text, /미국\(US\) 공개: 아직 조회 전\(다음 정기 실행부터\)/);
+});
+
 test('patents_abroad 12-12: 우선권 칸이 제 출원뿐이면 외국 출원 우선권이 아니라 그 관청에 처음 낸 출원', async () => {
   const opts = PRIVATE();
   const pub = (id, title, extra) => ({ id, country: 'EP', number: id.slice(2, -2), kind: 'A1', date: '2026-12-09', title, titleLang: 'en', applicants: ['HYUNDAI MOTOR CO LTD'],
@@ -5191,7 +5224,7 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
   }
   const list = await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env });
   assert.ok(list.body.result.tools.some((x) => x.name === 'trademarks'));
-  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 50개\([^)]*상표 출원, 해외 특허 공개\(EP·WO\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 해외 공장 환경영향평가, 해외 기업결합 심사, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
+  assert.match(list.body.result.tools.find((x) => x.name === 'radar_today').description, /감시 50개\([^)]*상표 출원, 해외 특허 공개\(EP·WO·US\), 국회 법안, 미국 리콜, 미국 EPA 인증, 국내 연비 신고, 해외 발주처 낙찰, 협력사 회생·파산, 전기위·원안위, 공장 부지 건축허가, 통합환경허가 공개, 나라장터 부정당제재, 노르웨이 국부펀드 의결권, 해외 법인 등기, 해외 공장 환경영향평가, 해외 기업결합 심사, 지자체 고시·공고, 사업장 인력, 굴뚝 측정, 노동위 회의, 노조 성명, 지방의회 회의록, 국회 회의록, 인도 법인 공시, 타사 공시 속 출입처, 지분·자사주 변동, 임원 명단 변화, 수시 임원 공시·타사 임원 명단, 문제 임원 점검, 출입처 외신\)/);
   assert.ok(!(await rpc('tools/list', {}, { env })).body.result.tools.some((x) => x.name === 'trademarks'));  // private only
 });
 
@@ -5298,7 +5331,7 @@ test('patents_abroad: EPO OPS EP·WO publications are private, families grouped,
   assert.match((await call('patents_abroad', { query: 'C25B' }, at)).text, /HOT-ROLLED STEEL SHEET/);
   assert.doesNotMatch((await call('patents_abroad', { office: 'EP' }, at)).text, /HOT-ROLLED/);
   const r = (await call('radar_today', { include_minor: true }, at)).text;
-  assert.match(r, /- 해외 특허 공개\(EP·WO\): 대기 1곳\(EPO 검색 black/);
+  assert.match(r, /- 해외 특허 공개\(EP·WO·US\): 대기 1곳\(EPO 검색 black/);
   assert.equal((r.match(/WIRELESS CHARGING PAD/g) ?? []).length, 1);   // 패밀리 한 줄
   // 패밀리 한 줄 — 국내 공개와 이어진 WO를 대표로 한글 제목을 앞에, 묶인 공개번호를 함께
   assert.match(r, /국제특허\(PCT·WO\) 공개 「전기차용 무선 충전 패드」\(영문 「WIRELESS CHARGING PAD FOR ELECTRIC VEHICLE」\) \(공개 2026-11-12, EP4567890A1·WO2026200000A1, IPC B60L 53\/80·H01M 50\/204, 국내 공개 1020260159700\(2026-11-05\)\)/);

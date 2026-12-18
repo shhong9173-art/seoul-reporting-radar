@@ -21,7 +21,7 @@ const PRESS_NAMES = { '메르세데스-벤츠 코리아': ['벤츠', '메르세�
   한화솔루션: ['한화솔루션', '한화큐셀'], 금호석유화학: ['금호석유화학', '금호석화'] };
 
 const W = { screen: '단독 후보 심사', official: '공장등록·관보', signals: '공정위·한전·원자재', stats: '월간 통계(물가·생산·수입차·완성차 판매)', remedy: '무역구제',
-  court: '미국 소송·ITC', partner: '해외 파트너 공시', comments: '미 연방 의견서', page: '해외 공식 페이지', tm: '상표 출원', epo: '해외 특허 공개(EP·WO)',
+  court: '미국 소송·ITC', partner: '해외 파트너 공시', comments: '미 연방 의견서', page: '해외 공식 페이지', tm: '상표 출원', epo: '해외 특허 공개(EP·WO·US)',
   bills: '국회 법안', recalls: '미국 리콜(NHTSA 전체)', epa: '미국 EPA 인증', osha: '미국 OSHA 점검·위반', env: '미국 주 환경 허가·공고', fuel: '국내 연비 신고',
   awards: '해외 발주처 낙찰', insolv: '협력사 회생·파산', energy: '전기위·원안위', building: '공장 부지 건축허가', ukreg: '해외 법인 등기(영국)', local: '지자체 고시·공고',
   workforce: '사업장 인력(국민연금)', stacks: '굴뚝 측정(공장 가동 신호)', labor: '노동위 회의(조정·심판)', union: '노조 성명·보도자료', council: '지방의회 회의록',

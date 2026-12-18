@@ -1,4 +1,4 @@
-"""출입처 유럽(EP)·국제(WO) 특허 공개 감시 — EPO OPS 3.2(Open Patent Services), 주 1회(토 06:40 KST).
+"""출입처 유럽(EP)·국제(WO)·미국(US) 특허 공개 감시 — EPO OPS 3.2(Open Patent Services), 주 1회(토 06:40 KST).
 
 - EP 공개는 보통 수요일, WO(PCT) 공개는 목요일이라 금요일 밤(유럽 시간) 뒤에 읽는다.
 - 검색: GET /rest-services/published-data/search/biblio?q=pa="…" and pd within "시작 끝" and (pn=EP or pn=WO)
@@ -8,6 +8,9 @@
   같은 주말 재시도 칸(토 14:40·일 06:40)에 그 회사들만 다시 묻는다. 회피·반복 호출은 하지 않는다(11-10 탐침: 1.2초 간격에서 robot 판정).
 - OPS 약관 3.2: 자료 그 자체를 공개하지 않는다 — 결과는 기자 전용 저장소(epo-patents)에만, Actions 로그엔 건수만.
 - 키·토큰은 저장·출력하지 않는다.
+- 12-18 미국 공개(US): 경쟁지 '美 특허 공개' [단독](8~12월 출입처 5건 — 현대차·기아 다중 로봇 제어·말로 하는 차량 제어·운전 손잡이,
+  한화솔루션 태양전지 신소재 2건)을 레이더가 못 잡았다. 같은 OPS 검색을 pn=US로 회사마다 따로 묻는다(EP·WO와 묶으면 현대차·기아가
+  3쪽을 넘는다). 미국 공개는 건수가 많아 짧게 읽고(21일 창, 4쪽까지) 짧게 둔다(35일). 회사마다 첫 미국 조회는 기준선(새 공개로 안 셈).
 """
 from __future__ import annotations
 
@@ -37,6 +40,9 @@ MAX_FILINGS = 4000
 SEEN_KEEP = 8000
 RETRY_DAYS = 3       # 직전 결과가 3일 안이고 완료가 아니면 실패·대기한 회사만 다시
 MIN_GAP = 3.0
+US_WINDOW_DAYS = 21  # 미국 공개 창(매주 3주를 겹쳐 읽음 — 색인이 늦게 붙는 공개까지)
+US_MAX_PAGES = 4
+US_KEEP_DAYS = 35
 MAX_BYTES = 1_800_000   # Worker 저장 한도 2,000,000바이트 아래로
 
 KIPRIS_FILES = (ROOT / "digests" / "patent_hunt_latest.json", ROOT / "digests" / "patent_hunt_weekly_latest.json")
@@ -45,6 +51,7 @@ NEW_FIELD_AFTER_DAYS = 180   # 기술 분야 이력이 이만큼 쌓인 뒤부�
 
 RULES = [
     "특허 공개는 출원 뒤 약 18개월(또는 조기 공개)에 나오는 공보다. 개발 완료·양산·사업 진출이 아니다.",
+    "미국(US) 공개는 미국 특허청 출원 공개(A1)·등록(B)이다. 회사마다 따로 최근 21일을 읽고 35일만 둔다(건수가 많다). 첫 미국 조회는 기준선.",
     "EP는 유럽특허청 공개, WO는 PCT 국제출원 공개다. 같은 패밀리의 국내(KR) 출원이 KIPRIS에 먼저 공개됐을 수 있다 — 우선권 번호로 확인.",
     "'새 공개'는 이 감시가 처음 본 공개번호다. 회사마다 처음 성공한 조회(최근 120일)는 기준선이라 새 공개로 치지 않는다.",
     "출원인 검색(pa=)은 낱말로 넓게 맞아 회사 규칙으로 다시 거른다. 공동 출원(현대차·기아, 대학·연구소)은 해당 회사 모두에 붙는다.",
@@ -261,6 +268,10 @@ def query(c, start, end):
     return f'pa="{c["query"]}" and pd within "{start:%Y%m%d} {end:%Y%m%d}" and (pn=EP or pn=WO)'
 
 
+def query_us(c, start, end):
+    return f'pa="{c["query"]}" and pd within "{start:%Y%m%d} {end:%Y%m%d}" and pn=US'
+
+
 def subclasses(ipc):
     """'H01M 8/04858|B60L 58/40' 또는 ['H01M 50/204'] → ['H01M', 'B60L'] (IPC 앞 네 자리)."""
     items = ipc if isinstance(ipc, list) else re.split(r"[|,;]", str(ipc or ""))
@@ -403,7 +414,7 @@ def plan(previous, now, *, force=False):
         return None
     if previous.get("status") == "complete":
         return set()
-    return {c["company"] for c in previous.get("checks") or [] if c.get("status") != "ok"}
+    return {c["company"] for c in (previous.get("checks") or []) + (previous.get("usChecks") or []) if c.get("status") != "ok"}
 
 
 def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=None, kipris=None):
@@ -507,11 +518,91 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
         if i < len(companies) - 1 and not stopped:
             sleep(wait if wait else MIN_GAP)
 
+    # 미국 공개(US, 12-18): EP·WO 다음에 회사마다 따로 — 공정 이용 신호·멈춤·토큰은 같이 쓴다
+    baselined_us = set(prev.get("baselinedUs") or [])
+    us_checks = []
+
+    def page_through(q, max_pages):
+        nonlocal token, refreshed, stopped, last
+        rows, total, pos, wait = [], 0, 1, MIN_GAP
+        while True:
+            r = get(SEARCH_URL, params={"q": q}, timeout=90,
+                    headers={"Authorization": f"Bearer {token}", "Accept": "application/json", "User-Agent": UA,
+                             "X-OPS-Range": f"{pos}-{pos + PAGE - 1}"})
+            st, col, pm = throttle((getattr(r, "headers", None) or {}).get("X-Throttling-Control"))
+            if st or col:
+                last = {"state": st, "search": col, "perMinute": pm, "at": stamp}
+            code = fault(getattr(r, "text", ""))
+            if r.status_code in (400, 401) and code and "token" in code.lower() and not refreshed:
+                refreshed = True
+                try:
+                    token = get_token(key, secret, post)
+                    continue
+                except Exception:  # noqa: BLE001
+                    return rows, total, "토큰 재발급 실패", wait
+            if r.status_code == 200:
+                total, rs = parse(r.json())
+                rows += rs
+            elif r.status_code == 404 and code == "SERVER.EntityNotFound":
+                total = 0
+            elif r.status_code == 403:
+                stopped = f"EPO {code or 'HTTP 403'} — 공정 이용 규칙상 이번 실행 멈춤"
+                return rows, total, stopped, wait
+            else:
+                return rows, total, f"HTTP {r.status_code}{f' {code}' if code else ''}", wait
+            wait = gap(st, col, pm)
+            if wait is None:
+                stopped = f"EPO 검색 {col}(서버 {st}) — 공정 이용 규칙상 이번 실행 멈춤"
+            if wait is None or pos + PAGE > total or pos + PAGE > PAGE * max_pages:
+                return rows, total, None, wait
+            sleep(wait)
+            pos += PAGE
+
+    us_wait = MIN_GAP
+    for c in companies:
+        if c.get("us") is False:
+            continue
+        if token is None:
+            us_checks.append({"company": c["company"], "status": "failed", "error": tok_err, "checkedAt": stamp})
+            continue
+        if stopped:
+            us_checks.append({"company": c["company"], "status": "waiting", "reason": stopped, "checkedAt": stamp})
+            continue
+        sleep(us_wait or MIN_GAP)
+        first = c["company"] not in baselined_us
+        start = end - dt.timedelta(days=US_WINDOW_DAYS)
+        rows, total, err, us_wait = page_through(query_us(c, start, end), US_MAX_PAGES)
+        if err:
+            us_checks.append({"company": c["company"], "status": "waiting" if err == stopped else "failed",
+                              **({"reason": err} if err == stopped else {"error": err}), "checkedAt": stamp})
+            continue
+        mine = 0
+        for row in rows:
+            if not accepted(row["applicants"], c):
+                continue
+            mine += 1
+            row = {**row, "priorities": (row.get("priorities") or [])[:1]}   # 저장 크기 — 미국 공개는 첫 우선권만
+            f = found.setdefault(row["id"], {**row, "companies": []})
+            if c["company"] not in f["companies"]:
+                f["companies"].append(c["company"])
+            f.setdefault("baselineFor", set())
+            if first:
+                f["baselineFor"].add(c["company"])
+        us_checks.append({"company": c["company"], "status": "ok", "total": total, "got": len(rows), "matched": mine,
+                          "window": {"from": start.isoformat(), "to": end.isoformat()}, "baseline": first,
+                          **({"truncated": True} if total > PAGE * US_MAX_PAGES else {}), "checkedAt": stamp})
+        if first:
+            baselined_us.add(c["company"])
+    us_asked = {c["company"] for c in us_checks}
+    us_checks += [pc for pc in prev.get("usChecks") or [] if pc.get("company") not in us_asked
+                  and any(x["company"] == pc.get("company") and x.get("us") is not False for x in cfg["companies"])]
+
     # 이번에 묻지 않은 회사(재시도 실행)는 직전 결과를 그대로 둔다
     asked = {c["company"] for c in checks}
     checks += [pc for name, pc in prev_checks.items() if name not in asked and any(x["company"] == name for x in cfg["companies"])]
     order = {c["company"]: i for i, c in enumerate(cfg["companies"])}
     checks.sort(key=lambda c: order.get(c.get("company"), 999))
+    us_checks.sort(key=lambda c: order.get(c.get("company"), 999))
 
     seen = list(prev.get("seen") or [])
     seen_set = set(seen)
@@ -534,23 +625,28 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
             seen.append(pid)
             seen_set.add(pid)
     cut = (end - dt.timedelta(days=KEEP_DAYS)).isoformat()
+    cut_us = (end - dt.timedelta(days=US_KEEP_DAYS)).isoformat()
     rechecked, refixed, redropped = recheck(list(filings.values()), cfg)
     fresh = [pid for pid in fresh if any(f["id"] == pid for f in rechecked)]
-    kept = sorted((f for f in rechecked if str(f.get("date") or f.get("firstSeen") or "")[:10] >= cut),
+    kept = sorted((f for f in rechecked if str(f.get("date") or f.get("firstSeen") or "")[:10] >= (cut_us if f.get("country") == "US" else cut)),
                   key=lambda f: (str(f.get("date") or ""), f["id"]), reverse=True)[:MAX_FILINGS]
 
-    oks = [c for c in checks if c.get("status") == "ok"]
-    waits = [c for c in checks if c.get("status") == "waiting"]
-    status = ("complete" if len(oks) == len(checks) and checks else
+    every = checks + us_checks
+    oks = [c for c in every if c.get("status") == "ok"]
+    waits = [c for c in every if c.get("status") == "waiting"]
+    status = ("complete" if len(oks) == len(every) and every else
               "failed" if not oks and not waits else
               "waiting" if not oks else "partial")
     doc = {
         "schema": SCHEMA, "generatedAt": stamp, "status": status,
-        "source": "EPO OPS 3.2(Open Patent Services) — 유럽특허(EP)·국제특허(WO·PCT) 공개 서지",
+        "source": "EPO OPS 3.2(Open Patent Services) — 유럽특허(EP)·국제특허(WO·PCT)·미국특허(US) 공개 서지",
         "terms": RULES[-1],
-        "window": {"to": end.isoformat(), "field": "공개일", "firstDays": FIRST_DAYS, "weeklyDays": WINDOW_DAYS},
+        "window": {"to": end.isoformat(), "field": "공개일", "firstDays": FIRST_DAYS, "weeklyDays": WINDOW_DAYS,
+                   "usDays": US_WINDOW_DAYS, "usKeepDays": US_KEEP_DAYS},
         "baselineSince": prev.get("baselineSince") or (stamp if oks else None),
         "baselinedCompanies": sorted(baselined, key=lambda n: order.get(n, 999)),
+        "baselinedUs": sorted(baselined_us, key=lambda n: order.get(n, 999)),
+        "usChecks": us_checks,
         "throttle": {**last, **({"stopped": stopped} if stopped else {})},
         **({"retry": {"at": stamp, "companies": sorted(only, key=lambda n: order.get(n, 999))}} if only is not None else {}),
         "checks": checks, "filings": kept, "fresh": fresh, "seen": seen[-SEEN_KEEP:],
@@ -635,8 +731,14 @@ def main():
     print(f"::notice title=epo-patents::상태 {doc['status']} · 회사 {' · '.join(f'{k} {v}' for k, v in sorted(counts.items()))}"
           f" · 저장 공개 {len(doc['filings'])} · 새 공개 {len(doc['fresh'])} · 기준선 회사 {len(doc['baselinedCompanies'])}"
           f" · EPO 서버 {th.get('state') or '?'}/검색 {th.get('search') or '?'}{' · ' + th['stopped'] if th.get('stopped') else ''}")
+    us = doc.get("usChecks") or []
+    us_ok = [c for c in us if c.get("status") == "ok"]
+    print(f"::notice title=epo-patents-us::미국 공개 조회 정상 {len(us_ok)}/{len(us)} · 받은 {sum(c.get('got', 0) for c in us_ok)}"
+          f" · 출입처 {sum(c.get('matched', 0) for c in us_ok)} · 기준선 {sum(1 for c in us_ok if c.get('baseline'))}곳"
+          f" · 300건 넘어 잘림 {sum(1 for c in us_ok if c.get('truncated'))}곳 · 저장 미국 공개 {sum(1 for f in doc['filings'] if f.get('country') == 'US')}"
+          f" · 새 미국 공개 {sum(1 for f in doc['filings'] if f.get('country') == 'US' and f['id'] in set(doc['fresh']))}")
     print(f"::notice title=epo-patents-kr::국내 공개 연결 {link_note(doc.get('krLinks') or {}, kipris)} · 우선권 꼴 {prio_shapes(doc['filings'])}")
-    errors = sorted({c.get("error") for c in doc["checks"] if c.get("error")})
+    errors = sorted({c.get("error") for c in doc["checks"] + (doc.get("usChecks") or []) if c.get("error")})
     if errors:
         print(f"::notice title=epo-patents-errors::{', '.join(errors)[:300]}")
     if not token:
@@ -646,7 +748,7 @@ def main():
     print(f"::notice title=epo-patents-push::기자 전용 저장소 전송 HTTP {status} · {size_note(doc)}")
     if status != 200:
         sys.exit(1)
-    if any(c["status"] == "failed" for c in doc["checks"]):
+    if any(c["status"] == "failed" for c in doc["checks"] + (doc.get("usChecks") or [])):
         sys.exit("일부 회사 조회 실패 — 해당 회사는 미확인(0건 아님)")
 
 

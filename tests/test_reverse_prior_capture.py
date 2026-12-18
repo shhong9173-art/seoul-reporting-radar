@@ -108,7 +108,7 @@ class Capture(unittest.TestCase):
         self.assertEqual(sent["doc"]["feedsEmpty"], ["trademarks"])
         self.assertEqual(sent["doc"]["feedsFailed"], ["kr-signals:StoreError"])
         self.assertIn("저장 결과 없음 ['trademarks']", buf.getvalue())
-        self.assertIn("감시 읽음 41/43", buf.getvalue())   # 11-03: 새 감시 7개, 11-04: 지분·자사주 변동, 11-22: 무역구제·환경허가·정기보고서·국회 7개, 11-29: 나라장터 부정당제재, 12-01: NBIM 의결권, 12-07: 중국 무역구제·미국 로비 공개·유럽 공장 환경영향평가, 12-08: 해외 기업결합 심사, 12-10: 해외 법인 경영진
+        self.assertIn("감시 읽음 42/44", buf.getvalue())   # 11-03: 새 감시 7개, 11-04: 지분·자사주 변동, 11-22: 무역구제·환경허가·정기보고서·국회 7개, 11-29: 나라장터 부정당제재, 12-01: NBIM 의결권, 12-07: 중국 무역구제·미국 로비 공개·유럽 공장 환경영향평가, 12-08: 해외 기업결합 심사, 12-10: 해외 법인 경영진, 12-18: 해외 특허 공개
 
     def test_url_tail_in_an_index_title_is_not_an_event_word_12_07(self):
         # 12-07 운영: 색인 제목 끝 매체 주소('- https://www.the-today.')의 https·www가 일본 특수관세부회 항목 글(주소 포함)과 겹쳐 '먼저 잡은 후보'
@@ -169,6 +169,24 @@ class Capture(unittest.TestCase):
         union = {"union-notices": {"events": [{"id": "un:1", "kind": "노조 성명", "tier": "B", "company": "현대차", "text": "현대차 본사 로비 농성 — 교섭에 나서라",
                                                "detectedAt": "2026-11-26T06:00:00+09:00", "url": "u"}]}}
         self.assertEqual(r.run(trace, union, {"items": []}, now=dt.datetime(2026, 12, 4, 7, 20, tzinfo=r.KST))["articles"][0]["verdict"], "같은 회사 항목만")
+
+    def test_us_patent_publication_counts_for_the_patent_exclusive_12_18(self):
+        # 12-15 뉴스저널리즘 [단독] 「한화솔루션, 차세대 태양전지 효율 높일 신소재 美 특허 2건 공개」 — 레이더가 그 전에 미국 공개를 새로 봤다면 먼저 잡은 후보
+        trace = {"generatedAt": "2026-12-16T07:20:00+09:00", "items": [
+            {"articleId": "p1", "title": "[단독] 한화솔루션, 차세대 태양전지 효율 높일 신소재 美 특허 2건 공개", "published": "2026-12-15T18:09:00+09:00",
+             "sourceName": "newsj.co.kr", "companies": ["한화솔루션"]}]}
+        docs = {"epo-patents": {"filings": [
+            {"id": "US2026380001A1", "country": "US", "date": "2026-12-10", "title": "PEROVSKITE SOLAR CELL AND METHOD FOR MANUFACTURING SAME",
+             "companies": ["한화솔루션"], "isNew": True, "firstSeen": "2026-12-13T06:40:00+09:00", "url": "https://worldwide.espacenet.com/patent/search?q=pn%3DUS2026380001A1"},
+            {"id": "US2026000009A1", "country": "US", "date": "2026-11-01", "title": "OLD BASELINE", "companies": ["한화솔루션"], "isNew": False,
+             "firstSeen": "2026-11-14T06:40:00+09:00", "url": "x"}]}}
+        doc = r.run(trace, docs, {"items": []}, now=dt.datetime(2026, 12, 16, 7, 20, tzinfo=r.KST))
+        a = doc["articles"][0]
+        self.assertEqual((a["verdict"], a["best"]["label"], a["best"]["id"]), ("먼저 잡은 후보", "해외 특허 공개(EP·WO·US)", "US2026380001A1"))
+        self.assertTrue(doc["feedsLoaded"]["epo-patents"])
+        # 기준선(첫 조회)으로 받은 옛 공개만 있으면 먼저 잡은 것으로 치지 않는다
+        only_old = {"epo-patents": {"filings": [docs["epo-patents"]["filings"][1]]}}
+        self.assertNotEqual(r.run(trace, only_old, {"items": []}, now=dt.datetime(2026, 12, 16, 7, 20, tzinfo=r.KST))["articles"][0]["verdict"], "먼저 잡은 후보")
 
     def test_uk_investee_administration_counts_for_the_envisics_exclusive_12_07(self):
         # 경쟁지 [단독] 「현대모비스, 6년 베팅한 英 '엔비직스' 법정관리…'장부가 969억→0원 위기'」 — 출자 영국 법인 법정관리 서류를 먼저 봤다면 먼저 잡은 후보

@@ -41,7 +41,9 @@ FEEDS = ["us-litigation", "partner-filings", "trade-remedy", "kr-official", "kr-
          # 레이더가 11-20 일본 특수관세부회 자료(A·11-21 18:43 즉시 알림)로 먼저 잡았는데, 일본 무역구제 감시를 안 읽어 '같은 회사 항목만'으로 셌다
          *NEW_FEEDS,
          # 12-07: 미국 로비 공개(LDA) — 12-03 경쟁지 단독 「현대차, 美 워싱턴 로비 등록 주체 추가」의 원천(항목 모양이 달라 따로 읽는다)
-         "us-lobbying"]
+         "us-lobbying",
+         # 12-18: 해외 특허 공개(EPO OPS — EP·WO·US). 경쟁지 '美 특허 공개' 단독(8~12월 출입처 5건)을 센 적이 없다 — 레이더 기억에 넣는다
+         "epo-patents"]
 LABEL = {"us-litigation": "미국 소송·판결", "partner-filings": "해외 파트너 공시", "trade-remedy": "무역구제·미국 관보",
          "kr-official": "공장등록·관보", "kr-signals": "공정위·한전·산업부", "us-comments": "미 연방 의견서", "page-watch": "해외 공식 페이지",
          "trademarks": "상표 출원", "assembly-bills": "국회 법안", "us-recalls": "미국 리콜", "scoop-screen": "단독 후보 심사",
@@ -52,7 +54,7 @@ LABEL = {"us-litigation": "미국 소송·판결", "partner-filings": "해외 �
          "dart-counterparty": "타사 공시 속 출입처", "union-notices": "노조 성명·보도자료", "council-minutes": "지방의회 회의록",
          "jp-trade-remedy": "일본 무역구제 공고", "eu-trade-defence": "EU 관보 무역구제", "uk-trade-notices": "영국 무역구제 고시",
          "th-trade-remedy": "태국 무역구제 공고", "cn-trade-remedy": "중국 무역구제 공고", "us-lobbying": "미국 로비 공개(LDA)", "eu-site-permits": "해외 공장 환경영향평가", "overseas-mergers": "해외 기업결합 심사", "leadership-watch": "해외 법인 경영진(인사)", "ieps-permits": "통합환경허가 공개", "kr-report-notes": "정기보고서 숨은 대목", "assembly-minutes": "국회 회의록", "procurement-sanctions": "나라장터 부정당제재", "nbim-votes": "노르웨이 국부펀드 의결권",
-         "governance": "지분·자사주 변동", "ktc": "국내 무역위원회", "us-tsbs": "미국 제조사 통신", "kr-free-repair": "국내 무상점검·수리"}
+         "governance": "지분·자사주 변동", "epo-patents": "해외 특허 공개(EP·WO·US)", "ktc": "국내 무역위원회", "us-tsbs": "미국 제조사 통신", "kr-free-repair": "국내 무상점검·수리"}
 # Group-level names: an article about 포스코 and a radar item about 포스코홀딩스 concern the same group.
 GROUP = {"한국타이어앤테크놀로지": "한국타이어", "S-Oil": "S-OIL", "현대자동차": "현대차", "제네시스": "현대차", "현대차(제네시스)": "현대차", "포스코홀딩스": "포스코", "엘에스일렉트릭": "LS일렉트릭",
          "아우디코리아": "아우디", "폭스바겐코리아": "폭스바겐", "BMW코리아": "BMW", "메르세데스-벤츠 코리아": "벤츠", "혼다코리아": "혼다",
@@ -467,6 +469,18 @@ def _marks(d, add):
         add(mem("trademarks", x.get("id"), [x.get("company")], f"상표 {x.get('title')}", x.get("firstSeen") or x.get("applicationDate"), None))
 
 
+def _patents(d, add):
+    """해외 특허 공개(EPO OPS): 레이더가 새로 본 공개(isNew)만 — 기준선(첫 조회)으로 받은 옛 공개는 '먼저 잡음'으로 세지 않는다.
+    나라는 낱말로 남긴다(美·미국·유럽·국제) — 기사 제목의 '美 특허'와 겹치게."""
+    office = {"US": "미국 美 US", "EP": "유럽 EP", "WO": "국제 PCT WO"}
+    for x in d.get("filings") or []:
+        if not x.get("isNew"):
+            continue
+        kr = (x.get("kr") or {}).get("title") or ""
+        add(mem("epo-patents", x.get("id"), x.get("companies") or [],
+                f"특허 공개 patent {office.get(x.get('country'), x.get('country') or '')} {kr} {x.get('title') or ''}", x.get("firstSeen") or x.get("date"), x.get("url")))
+
+
 def _recalls(d, add):
     for x in d.get("recalls") or []:
         add(mem("us-recalls", x.get("id"), [w.get("name") for w in x.get("why") or []] + [w.get("beat") for w in x.get("why") or []]
@@ -651,7 +665,7 @@ ADAPTERS = [("us-litigation", _litigation), ("partner-filings", _partners), ("tr
             ("overseas-awards", _awards),
             ("us-recalls", _investigations), ("kr-insolvency", _insolvency), ("kr-energy", _energy), ("kr-building", _building),
             ("overseas-registry", _registry), ("kr-local", _local), ("kr-workforce", _workforce), ("kr-stacks", _stacks), ("clues", _clues),
-            ("governance", _governance), ("us-lobbying", _lobbying), *[(f, _events_of(f)) for f in ("us-osha", "us-state-env", "kr-labor", "india-filings", "dart-counterparty", "union-notices", "council-minutes", *NEW_FEEDS)]]
+            ("governance", _governance), ("us-lobbying", _lobbying), ("epo-patents", _patents), *[(f, _events_of(f)) for f in ("us-osha", "us-state-env", "kr-labor", "india-filings", "dart-counterparty", "union-notices", "council-minutes", *NEW_FEEDS)]]
 
 
 # 기사 제목 숫자 ↔ 레이더 글 숫자(11-09) — 보도 대조와 같은 규칙이라 title_numbers에 둔다

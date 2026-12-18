@@ -61,7 +61,12 @@ class Fake:
         self.calls.append((params["q"], headers["X-OPS-Range"]))
         for name, resp in self.answers:
             if f'pa="{name}"' in params["q"]:
-                return resp(headers["X-OPS-Range"]) if callable(resp) else resp
+                if not callable(resp):
+                    return resp
+                try:
+                    return resp(headers["X-OPS-Range"], params["q"])
+                except TypeError:
+                    return resp(headers["X-OPS-Range"])
         return NOT_FOUND
 
     def sleep(self, s):
@@ -178,15 +183,18 @@ class RunTests(unittest.TestCase):
     def test_retry_asks_only_unsettled_and_keeps_baseline_rule(self):
         black = Resp(200, body([ex("EP", "4567890", "A1", "20261104", ["Hyundai Motor Company"])]), headers={"X-Throttling-Control": BLACK})
         first = go(Fake([("Hyundai Motor", black)]))
-        self.assertEqual(w.plan(first, NOW + dt.timedelta(hours=8)), {"포스코", "LG화학"})
+        # 12-18: 미국 공개는 멈춘 뒤라 세 회사 모두 대기 — 현대자동차도 다시 묻는다(EP·WO는 이미 기준선이라 새 공개로 안 셈)
+        self.assertEqual([c["status"] for c in first["usChecks"]], ["waiting", "waiting", "waiting"])
+        only = w.plan(first, NOW + dt.timedelta(hours=8))
+        self.assertEqual(only, {"현대자동차", "포스코", "LG화학"})
         lg = [ex("WO", "2026111111", "A1", "20261105", ["LG CHEM, LTD."])]
-        fake = Fake([("LG Chem", Resp(200, body(lg)))])
-        doc = go(fake, previous=first, now=NOW + dt.timedelta(hours=8), only={"포스코", "LG화학"})
-        self.assertEqual(len(fake.calls), 2)
+        fake = Fake([("LG Chem", lambda rng, q: Resp(200, body(lg)) if "pn=EP" in q else NOT_FOUND)])
+        doc = go(fake, previous=first, now=NOW + dt.timedelta(hours=8), only=only)
+        self.assertEqual(len(fake.calls), 6)                  # EP·WO 3 + 미국 3
         self.assertEqual(doc["status"], "complete")
         self.assertEqual(doc["fresh"], [])                    # LG화학은 이번이 기준선
-        self.assertIn('pd within "20260717', fake.calls[1][0])
-        self.assertEqual(doc["retry"]["companies"], ["포스코", "LG화학"])
+        self.assertIn('pd within "20260717', next(q for q, _ in fake.calls if "LG Chem" in q and "pn=EP" in q))
+        self.assertEqual(doc["retry"]["companies"], ["현대자동차", "포스코", "LG화학"])
         self.assertEqual(len(doc["filings"]), 2)
         self.assertEqual(w.plan(doc, NOW + dt.timedelta(days=1)), set())
 
@@ -204,7 +212,7 @@ class RunTests(unittest.TestCase):
         page2 = [ex("WO", str(2026000000 + i), "A1", "20261105", ["Hyundai Motor Company"]) for i in range(12)]
         fake = Fake([("Hyundai Motor", lambda rng: Resp(200, body(page1 if rng == "1-100" else page2, total=112)))])
         doc = go(fake)
-        self.assertEqual([r for q, r in fake.calls if "Hyundai" in q], ["1-100", "101-200"])
+        self.assertEqual([r for q, r in fake.calls if "Hyundai" in q and "pn=EP" in q], ["1-100", "101-200"])
         self.assertEqual(next(c for c in doc["checks"] if c["company"] == "현대자동차")["matched"], 112)
 
     def test_truncated_baseline_catches_up_once(self):
@@ -387,6 +395,65 @@ class ApplicantRules(unittest.TestCase):
         self.assertEqual(o["EP9"]["outsideApplicants"], ["SEOUL NAT UNIV R&DB FOUND"])        # 대문자 약칭뿐이면 그것
         self.assertEqual((fixed, dropped), (0, 0))
         self.assertNotIn("outsideApplicants", stored[0])
+
+
+
+class UsPublicationTests(unittest.TestCase):
+    """12-18: 미국 공개(US) — 경쟁지 '美 특허 공개' 단독을 놓쳤다. 회사마다 따로 묻고, 첫 조회는 기준선, 35일만 둔다"""
+    def us_only(self, docs_us, docs_ep=()):
+        return lambda rng, q: Resp(200, body(list(docs_us))) if "pn=US" in q else (Resp(200, body(list(docs_ep))) if docs_ep else NOT_FOUND)
+
+    def test_us_first_is_baseline_then_new(self):
+        us1 = [ex("US", "2026123456", "A1", "20261105", ["Hyundai Motor Company", "Kia Corporation"], title="Robot control method")]
+        fake = Fake([("Hyundai Motor", self.us_only(us1))])
+        doc = go(fake)
+        uq = [q for q, _ in fake.calls if "pn=US" in q]
+        self.assertEqual(len(uq), 3)                                            # 회사마다 따로
+        self.assertIn('pd within "20261024 20261114"', uq[0])                  # 21일
+        self.assertNotIn("pn=EP", uq[0])
+        self.assertEqual(doc["fresh"], [])
+        self.assertEqual(doc["baselinedUs"], ["현대자동차", "포스코", "LG화학"])
+        hy = next(c for c in doc["usChecks"] if c["company"] == "현대자동차")
+        self.assertEqual((hy["status"], hy["matched"], hy["baseline"]), ("ok", 1, True))
+        us2 = us1 + [ex("US", "2026130000", "A1", "20261112", ["HYUNDAI MOTOR COMPANY"], title="Method for controlling a humanoid hand")]
+        doc2 = go(Fake([("Hyundai Motor", self.us_only(us2))]), previous=doc, now=NOW + dt.timedelta(days=7))
+        self.assertEqual(doc2["fresh"], ["US2026130000A1"])
+        new = next(f for f in doc2["filings"] if f["id"] == "US2026130000A1")
+        self.assertTrue(new["isNew"])
+        self.assertEqual(new["country"], "US")
+        self.assertLessEqual(len(new.get("priorities") or []), 1)                # 저장 크기 — 첫 우선권만
+        self.assertFalse(next(f for f in doc2["filings"] if f["id"] == "US2026123456A1")["isNew"])
+        self.assertFalse(next(c for c in doc2["usChecks"] if c["company"] == "현대자동차")["baseline"])
+
+    def test_us_kept_shorter_than_ep(self):
+        old_us = ex("US", "2026000001", "A1", "20261001", ["Hyundai Motor Company"])
+        old_ep = ex("EP", "4000001", "A1", "20261001", ["Hyundai Motor Company"])
+        doc = go(Fake([("Hyundai Motor", self.us_only([old_us], [old_ep]))]))
+        ids = {f["id"] for f in doc["filings"]}
+        self.assertIn("EP4000001A1", ids)                                        # EP·WO는 200일
+        self.assertNotIn("US2026000001A1", ids)                                  # 미국은 35일(공개 10-01은 44일 전)
+
+    def test_us_waits_when_epo_stops_and_failures_count(self):
+        black = Resp(200, body([ex("EP", "4567890", "A1", "20261104", ["Hyundai Motor Company"])]), headers={"X-Throttling-Control": BLACK})
+        fake = Fake([("Hyundai Motor", black)])
+        doc = go(fake)
+        self.assertEqual(len(fake.calls), 1)                                    # 멈춘 뒤 미국도 안 묻는다
+        self.assertTrue(all(c["status"] == "waiting" for c in doc["usChecks"]))
+        self.assertEqual(doc["status"], "partial")
+        err = Resp(500, text="<fault><code>SERVER.Unavailable</code></fault>")
+        doc2 = go(Fake([("Hyundai Motor", lambda rng, q: err if "pn=US" in q else NOT_FOUND)]))
+        hy = next(c for c in doc2["usChecks"] if c["company"] == "현대자동차")
+        self.assertEqual((hy["status"], hy["error"]), ("failed", "HTTP 500 SERVER.Unavailable"))
+        self.assertEqual(doc2["status"], "partial")                             # EP·WO는 모두 정상이어도 미국 실패는 미확인
+        self.assertEqual(w.plan(doc2, NOW + dt.timedelta(hours=8)), {"현대자동차"})
+
+    def test_us_opt_out(self):
+        cfg = {"companies": [dict(CFG["companies"][0], us=False)]}
+        fake = Fake([])
+        doc = w.run(cfg, None, NOW, key="k", secret="s", post=fake.post, get=fake.get, sleep=fake.sleep)
+        self.assertFalse([q for q, _ in fake.calls if "pn=US" in q])
+        self.assertEqual(doc["usChecks"], [])
+        self.assertEqual(doc["status"], "complete")
 
 
 if __name__ == "__main__":
