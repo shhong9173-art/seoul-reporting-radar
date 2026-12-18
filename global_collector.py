@@ -348,7 +348,8 @@ WORKER_FAILS = collections.Counter()
 _WORKER_FAILS_LOCK = threading.Lock()
 
 
-# 12-18: Workers AI 무료 일일 한도 소진(4006)을 한 번 받으면 이번 실행에서는 워커 번역·요약을 더 부르지 않는다(00:00 UTC에 다시 참)
+# 12-18: Workers AI 무료 일일 한도 소진(4006)을 한 번 받으면 이번 실행에서는 워커 번역·요약을 더 부르지 않는다(다음 실행에 다시 본다 —
+# 문서상 00:00 UTC에 다시 차지만 12-18엔 09:00 KST 뒤에도 4006이 이어지다 13:25 KST께 풀렸다)
 QUOTA_OUT = re.compile(r"\b4006\b|daily free allocation|한도 소진", re.I)
 _WORKER_STATE = {"quotaOut": False, "skipped": 0}
 
