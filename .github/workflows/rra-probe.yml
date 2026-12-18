@@ -1,0 +1,31 @@
+name: Radio Certification (RRA) Reachability Probe
+# 국립전파연구원 적합성평가(전파인증) 공개 기록이 GitHub 실행에서 닿는지·꼴 첫 확인(12-18) — 12-16 경쟁지 단독 「현대차, 로봇 두뇌 모델 'RION' 첫 전파인증」
+# robots.txt가 막으면 그 갈래는 더 부르지 않는다. GET만(파일은 Range로 앞 4KB·끝 16KB만, 흘려 받기). 로그는 상태·크기·경로·건수·열 이름·날짜만, 저장 안 함
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/rra_probe.py'
+      - 'tests/test_rra_probe.py'
+      - '.github/workflows/rra-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rra-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test probe
+        run: |
+          pip install -q requests
+          python -m unittest discover -s tests -p 'test_rra_probe.py' -v
+      - name: Probe RRA certification pages and data.go.kr file (status, size, counts only)
+        run: python scripts/rra_probe.py
