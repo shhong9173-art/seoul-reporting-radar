@@ -2633,6 +2633,71 @@ test('단독 데스크: 같은 무역위 사건(같은 품목)의 무역위 보�
   assert.equal(sameKtcKey({ id: 'motir:2', fact: '산업통상부 보도자료: 무역위, 중국산 석도강판 덤핑조사 최종판정' }), 'ktc|석도강판');   // 품목 묶음이 다르면 다른 사건
 });
 
+test('읽기용 축약본(12-18): 큰 문서 세 곳은 받을 때 축약본을 함께 두고, 오늘의 레이더는 축약본으로 원본과 같은 화면을 만든다', async () => {
+  const { storeOp, storeRaw } = await import('../cloudflare/store.mjs');
+  const { LITE_SUFFIX, liteStackSite } = await import('../cloudflare/screen.mjs');
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date('2026-12-18T01:00:00Z');
+  const ctx = { env, now };
+  const post = (name, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  const obs = (day, n, v) => Array.from({ length: n }, (_, i) => [`2026-12-${String(day + Math.floor(i / 8)).padStart(2, '0')} ${String((i % 8) * 3).padStart(2, '0')}:00`, v]);
+  const site = { id: 'kg', company: 'KG스틸', name: '케이지스틸㈜ 당진공장', area: '충청남도', meaningful: 2, stopped: ['34'], lastSeen: '2026-12-18T09:20:00+09:00', firstSeen: '2026-11-01T09:20:00+09:00',
+    stacks: { 34: { stoppedSince: '2026-12-13 19:00', longStopFor: 110, obs: [...obs(10, 24, 5.2), ...obs(13, 40, 0)] },
+      35: { status: ['가동중지', '2026-12-12 08:00'], obs: obs(10, 50, 1.1) },
+      36: { obs: obs(10, 60, 3.3) }, 37: { obs: obs(10, 60, 2.2) } } };
+  const stacks = { schema: 'kr_stacks/v1', generatedAt: '2026-12-18T09:20:00+09:00', status: 'complete', baselineSince: '2026-11-01T09:20:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 1, terms: '24/24' }], rules: [], sites: [site],
+    events: [{ id: 'stk:down:kg:1', kind: '사업장 가동 중단 신호', tier: 'B', company: 'KG스틸', site: '케이지스틸㈜ 당진공장', detectedAt: '2026-12-18T09:20:00+09:00', text: '케이지스틸㈜ 당진공장 배출구 멈춤 2개' }] };
+  const people = Array.from({ length: 40 }, (_, i) => ({ name: `가상 임원${i}`, company: 'KG스틸', reg: '사내이사', ofcps: '전무', career: '가'.repeat(200), flags: [] }));
+  const exec = { schema: 'kr_exec_check/v1', generatedAt: '2026-12-18T05:50:00+09:00', status: 'complete', checks: [{ source: '임원 현황', status: 'ok', returned: 40 }],
+    people, candidates: [{ id: 'c1', name: '가상 후보', flags: [] }], sanctions: [{ id: 's1', org: '가상 기관' }], counts: { people: 40 },
+    events: [{ id: 'xc:1', kind: '과거 논란 기사', tier: 'B', company: 'KG스틸', detectedAt: '2026-12-18T05:50:00+09:00', text: '가상 임원1 — 기사 제목 「가상 사건」' }] };
+  const building = { schema: 'kr_building/v1', generatedAt: '2026-12-18T07:50:00+09:00', status: 'complete', checks: [{ source: '건축인허가', status: 'ok', returned: 1 }],
+    permits: [], parcels: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`f${i}`, { sigunguCd: '44270', bjdongCd: '25000', lots: ['1', '2', '3'] }])),
+    archLeft: Array.from({ length: 30 }, (_, i) => `lot${i}`), archFailed: [], unresolved: [{ company: 'KG스틸', error: '미조회' }], plants: 30 };
+  for (const [name, doc] of [['kr-stacks', stacks], ['kr-exec-check', exec], ['kr-building', building]]) {
+    const r = await post(name, doc);
+    assert.equal(r.status, 200);
+    const body = await r.json();
+    assert.ok(body.liteChars > 0 && body.liteChars < body.chars, `${name} ${body.liteChars}/${body.chars}`);
+  }
+  const lite = async (blob) => JSON.parse((await storeRaw(ctx, blob + LITE_SUFFIX)).body);
+  const ls = await lite('kr_stacks');
+  assert.deepEqual(Object.keys(ls.sites[0].stacks), ['34', '35']);                        // 멈춘 배출구·가동중지 신고만
+  assert.ok(ls.sites[0].stacks['34'].obs.every(([t]) => t >= '2026-12-13 19:00'));         // 멈춘 뒤 측정값만
+  assert.equal(ls.sites[0].stacks['35'].obs.length, 50);
+  assert.equal(ls._returnedWatch?.hist?.['굴뚝 자동측정(CleanSYS)']?.[0], 1);
+  const le = await lite('kr_exec_check');
+  const lb = await lite('kr_building');
+  assert.deepEqual(['people', 'candidates', 'sanctions'].filter((k) => k in le), []);
+  assert.deepEqual(['parcels', 'archLeft', 'archFailed', 'unresolved'].filter((k) => k in lb), []);
+  assert.deepEqual([le.events.length, le.counts.people, lb.plants], [1, 40, 30]);
+  // 원본은 그대로(하나씩 보는 도구·수집기의 이전 문서 읽기)
+  const full = await (await worker.fetch(new Request(ORIGIN + '/ingest/kr-exec-check', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, {})).json();
+  assert.equal(full.people.length, 40);
+  assert.deepEqual(liteStackSite({ id: 'x' }), { id: 'x' });                                  // 배출구 칸 없는 사업장은 그대로
+  // 축약본이 읽는 쪽에 주는 답 = 원본이 주는 답: 배경 줄(지금 멈춘 굴뚝)·즉시 알림 판단(stackAlert)
+  const nowMs = Date.parse('2026-12-18T10:00:00+09:00');
+  const bgOf = (d) => background({ 'kr-stacks': d }, nowMs).filter((x) => String(x.id).startsWith('bg:stk:'));
+  assert.deepEqual(bgOf(ls), bgOf(stacks));
+  assert.match(bgOf(ls)[0].fact, /멈춤 1개\(평소 움직이던 2개 중\) · 사흘 넘게 멈춤 1개\(34번 2026-12-13 19:00부터\)/);
+  const x = { id: 'stk:down:kg:1', tier: 'B', watch: '굴뚝 측정(공장 가동 신호)', company: 'KG스틸', site: '케이지스틸㈜ 당진공장' };
+  assert.equal(stackAlert(x, [], ls, nowMs), stackAlert(x, [], stacks, nowMs));
+  assert.match(stackAlert(x, [], ls, nowMs), /^장기 멈춤 — 평소 움직이던 배출구 2개 중 2개가 사흘 넘게 멈춤\('가동중지' 신고 1개 · 신고 없이 측정값 0만 1개: 34번/);
+  // 축약본으로 만든 화면 = 원본으로 만든 화면(축약본을 지우면 원본을 읽는다)
+  const screen = async () => (await call('radar_today', { include_minor: true, limit: 60, hours: 72 }, { ...opts, now })).text;
+  const withLite = await screen();
+  assert.match(withLite, /케이지스틸㈜ 당진공장 배출구 멈춤 2개/);
+  for (const blob of ['kr_stacks', 'kr_exec_check', 'kr_building']) await storeOp(ctx, 'blobs.delete', { name: blob + LITE_SUFFIX });
+  assert.equal(await screen(), withLite);
+  // 다시 받으면 축약본이 새로 생긴다
+  await post('kr-stacks', stacks);
+  assert.ok(await storeRaw(ctx, 'kr_stacks' + LITE_SUFFIX));
+  const h = (await call('radar_health', {}, opts)).text;
+  assert.match(h, /· 읽기용 축약본\(오늘의 레이더·수집 상태가 원본 대신 읽음\): kr_stacks 0\.\d\dM자 → 0\.\d\dM자 · kr_exec_check 축약본 없음\(다음 수집 때 생김 — 그동안 원본\) · kr_building 축약본 없음/);
+});
+
 test('kr_official stacks: 저장 이벤트가 상한 300건에 닿아 조회 기간 앞쪽이 잘렸으면 감지된 변화 머리에 적는다(12-13 최근 14일 300건)', async () => {
   const env = PRIVATE().env;
   const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
