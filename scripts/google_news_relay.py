@@ -79,7 +79,13 @@ def run(pending_doc, results_doc, now, *, fetch=None, sleep=time.sleep):
     return doc, asked_n, ok_n, stopped
 
 
+GOOGLE_OFF = True   # 12-18 기자 결정(robots.txt가 막는 원천 정리 ④): 구글 뉴스 GitHub 경유 조회를 끈다 — 워커도 더는 부르지 않는다
+
+
 def main():
+    if GOOGLE_OFF:
+        print("::notice title=google-relay::구글 뉴스 조회 끔(12-18 기자 결정 — robots.txt가 막는 원천). 부르지 않고 끝냄")
+        return
     token = os.environ.get("MCP_ACCESS_TOKEN", "").strip()
     if not token:
         print("::error title=google-relay::MCP_ACCESS_TOKEN 없음 — 조회 안 함")
