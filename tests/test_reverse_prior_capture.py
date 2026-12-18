@@ -522,6 +522,29 @@ class Capture(unittest.TestCase):
         self.assertEqual({m["id"]: m.get("aka") for m in items}, {"op:1": ["cit:26-150"], "cit:26-151": None})   # 법원 목록 줄은 그대로
 
 
+    def test_tracked_case_entries_join_memory_12_18(self):
+        # 12-18 주요 소송 추적: 대법원 회의 배정(12-16 기록, 레이더가 처음 본 때)과 12-17 「현대차 美 도난 소송, 내달 8일 대법원 심의」를 잇는다.
+        # 기준선·절차(C) 기록은 기억에 넣지 않는다
+        docs = {"cases": [], "opinions": [], "itc": [], "tracked": {"cases": [
+            {"id": "scotus-26-661", "label": "현대차·기아 도난 소송 집단 합의 이의 상고(미국 대법원 26-661)", "beat": ["현대차", "기아"], "source": "scotus",
+             "url": "https://www.supremecourt.gov/x", "entries": [
+                 {"id": "track:scotus-26-661:sc:1", "date": "2026-12-16", "text": "DISTRIBUTED for Conference of 1/8/2027.", "tier": "A",
+                  "firstSeen": "2026-12-16T23:50:00+09:00", "baseline": False},
+                 {"id": "track:scotus-26-661:sc:0", "date": "2026-05-22", "text": "Petition for a writ of certiorari filed.", "tier": "B",
+                  "firstSeen": "2026-12-16T23:50:00+09:00", "baseline": True},
+                 {"id": "track:scotus-26-661:sc:2", "date": "2026-12-01", "text": "Application (26A1) to extend the time", "tier": "C",
+                  "firstSeen": "2026-12-16T23:50:00+09:00", "baseline": False}]}]}}
+        items = []
+        r._litigation(docs, lambda m: m and items.append(m))
+        self.assertEqual([m["id"] for m in items], ["track:scotus-26-661:sc:1"])
+        v = r.match({"title": "[단독] 기각일까 심리일까… 현대차 美 도난 소송, 내달 8일 대법원 심의", "companies": ["현대차"],
+                     "published": "2026-12-17T21:06:00+09:00"}, items)
+        self.assertEqual(v[0], "먼저 잡은 후보")
+        # '대법원 상고' 짝은 레이더 쪽 영문(Supreme Court·certiorari)만 — 국내 문서의 '대법원' 낱말은 이 짝으로 세지 않는다
+        en = next(e for n, k, e in r.SPECIFIC_RX if n == "대법원 상고")
+        self.assertIsNone(en.search("국회 회의록 현대자동차 대법원 판결"))
+        self.assertTrue(en.search("대법원 Supreme Court 상고 DISTRIBUTED for Conference"))
+
     def test_concept_only_long_filings_are_not_captures_but_bilingual_products_are(self):
         # 11-08: 30일 '먼저' 11건 중 엉뚱한 연결 — 개념 하나만 겹친 긴 영문 공시·다른 소송. 한·영 품목(강관↔pipe)·쟁점(탄소배출권↔KAU)은 센다
         items = [r.mem("partner-filings", "edgar:aptv", ["현대차"], "Aptiv PLC (APTV) 10-Q equity method goodwill investment", "2026-11-04T07:00:00+09:00"),

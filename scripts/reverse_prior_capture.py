@@ -156,7 +156,10 @@ SPECIFICS = [("강관", r"강관", r"\bpipe|tube|tubular"), ("후판", r"후판"
              ("PVC", r"PVC|폴리염화비닐", r"\bPVC\b|polyvinyl chloride"), ("폴리실리콘", r"폴리실리콘", r"polysilicon"),
              # 12-18: 「[단독]현대스틸·휴스틸·넥스틸...美, 한국산 송유관 반덤핑 관세 0%→...」(12-16 23:34)가 34분 앞 미국 관보 'Welded Line Pipe'
              # 최종이 아니라 무역협회 DB '스탠다드 강관'(536시간 앞)에 붙었다 — 송유관(라인파이프)은 강관 안의 다른 품목
-             ("송유관", r"송유관|라인\s*파이프", r"line pipe")]
+             ("송유관", r"송유관|라인\s*파이프", r"line pipe"),
+             # 12-18 주요 소송 추적: 「[단독] … 현대차 美 도난 소송, 내달 8일 대법원 심의」(12-17) ↔ 대법원 26-661 회의 배정(12-16 기록) — 쟁점(도난)과
+             # 법원(대법원 상고)이 둘 다 겹쳐야 같은 사건. 국내 대법원 기사는 '도난'이 없으면 낱말 하나라 잇지 않는다
+             ("차량 도난", r"도난|절도", r"\btheft|\bstolen|도난"), ("대법원 상고", r"대법원|상고", r"Supreme Court|certiorari")]   # 레이더 쪽은 영문만(국내 문서의 '대법원' 낱말과 잇지 않게)
 SPECIFIC_RX = [(name, re.compile(ko), re.compile(en, re.I)) for name, ko, en in SPECIFICS]
 # 12-18: 해외 특허 공개(EPO) 기억 글은 머리에 '특허 공개 patent'를 붙여 두어 특허 기사 제목의 '특허'·'공개'가 늘 겹쳤다. 특허 기사는 같은 기술
 # 낱말(한·영 대응)이 겹칠 때만 잇는다 — 「[단독] 기아차, 주차 중 화재 감지하면 차량 스스로 대피하는 기술 특허」(12-08)가 EP '배터리 소화 시스템
@@ -433,6 +436,17 @@ def _litigation(d, add):
                 aka=aka))
     for x in d.get("itc") or []:
         add(mem("us-litigation", x.get("id"), [n.get("company") for n in x.get("named") or []], f"ITC 337 patent {x.get('title')}", x.get("firstSeen") or x.get("date"), x.get("url")))
+    # 12-18 진행 중인 주요 소송의 새 기록(tracked_cases.py — 도난 소송 MDL·대법원 상고): 기준선이 아닌 기록만. 대법원 기록은 '대법원'·'Supreme Court'를
+    # 붙인다(12-17 「현대차 美 도난 소송, 내달 8일 대법원 심의」 같은 기사 제목과 잇도록)
+    for c in (d.get("tracked") or {}).get("cases") or []:
+        if not isinstance(c, dict):
+            continue
+        court = "대법원 Supreme Court 상고" if c.get("source") == "scotus" else "소송 litigation"
+        for e in c.get("entries") or []:
+            if not isinstance(e, dict) or e.get("baseline") or e.get("tier") == "C":
+                continue
+            add(mem("us-litigation", e.get("id"), c.get("beat") or [], f"{c.get('label') or ''} {court} {e.get('text') or ''}",
+                    e.get("firstSeen") or e.get("date"), c.get("url")))
 
 
 def _partners(d, add):
