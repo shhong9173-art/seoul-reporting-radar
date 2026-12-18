@@ -11105,6 +11105,18 @@ test('수집 상태(12-11): 연속 실패가 3번 안 된 원천은 처음 실�
   assert.doesNotMatch(h5, /처음 실패/);
 });
 
+test('수집 상태(12-19): 연결 끊김 괄호에 파이썬 오류 이름 대신 우리말 까닭 — 원천 이름은 그대로', async () => {
+  const opts = PRIVATE();
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: '2026-12-11T15:20:00+09:00', status: 'partial',
+      checks: [{ source: 'EU 관보', status: 'partial', error: "ConnectTimeout: HTTPSConnectionPool(host='www.pipc.go.kr', port=443): Max re" },
+        { source: '공정위 의결서', status: 'partial', error: 'RemoteDisconnected: Connection aborted' }], decisions: [], events: [], prices: [] }) }), opts.env, {});
+  const h = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-11T07:00:00Z') })).text;
+  assert.match(h, /EU 관보 — 원천 서버 연결 끊김\(응답 시간 초과\) · 다음 실행에 다시/);
+  assert.match(h, /공정위 의결서 — 원천 서버 연결 끊김 · 다음 실행에 다시/);
+  assert.doesNotMatch(h, /ConnectTimeout|RemoteDisconnected/);
+});
+
 test('수집 상태(12-18): 원천 쪽 사정이 확인된 연속 실패가 7일을 넘으면 확인할 곳(⚠)이 아니라 안내 줄로 — 그 부분은 여전히 미확인', async () => {
   const opts = PRIVATE();
   const K = '한전 전자입찰';
