@@ -335,6 +335,8 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, regions=Non
                 if sn:
                     found[c] = (sn, near)
         old = str(row.get("MTG_DE") or "") < (now - dt.timedelta(days=OLD_DAYS)).strftime("%Y%m%d")
+        rxs = {c_: r_ for _t, c_, r_ in PATTERNS}
+        here = []   # 이 회의록에서 새로 만든 A 사건(같은 대목에 출입처 둘이 나오면 한 줄로 — 12-19)
         for c, (snips, near) in found.items():
             # 같은 회의가 회의록 번호 둘로 올라온 일(탐침 153: 양산시의회 12-08·순천시의회 12-02) — 같은 의회·회의일·회사·대목이면 한 번만
             same = (tidy(row.get("RASMBLY_NM")), str(row.get("MTG_DE") or ""), c, re.sub(r"\s", "", snips[0])[:60])
@@ -349,12 +351,25 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, regions=Non
                    "docid": did, "url": tidy(det.get("ORGINL_FILE_URL")) or VIEW.format(did), "firstSeen": stamp, **({"old": True} if old and near else {}),
                    **({"outside": True} if near and local is False else {})}
             known[rid] = rec
+            # 12-19 운영: 순천시의회 예결특위(11-26) 한 문장 「세아제강이라든지, 현대IFC, 현대제철 … 전기세 감면」이 현대제철·세아제강
+            # B 두 줄로 따로 떴다. 앞서 만든 사건의 대목에 이 출입처 이름이 있고 이 대목에도 앞 출입처 이름이 있으면 같은 대목 — 앞 줄에 붙인다
+            twin = next((e for e, sn, lc in here if lc == local and rxs[c].search(sn) and rxs[e["company"]].search(snips[0])), None) if tier == "A" else None
+            if twin is not None:
+                before = twin.get("also") or []
+                twin["also"] = [*before, c]
+                marker = f" · 회의록 번호 {did}("
+                head, tail = twin["text"].split(marker, 1)
+                head = head[: -len(f" · 같은 대목에 {'·'.join(before)}도")] if before else head
+                twin["text"] = f"{head} · 같은 대목에 {'·'.join(twin['also'])}도{marker}{tail}"
+                known[rid] = {**rec, "sameAs": twin["id"]}
+                continue
             if tier == "A":
                 events.append({"id": rid, "tier": "A", "kind": "지방의회 회의록", "company": c, "council": rec["council"], "detectedAt": stamp,
                                "url": rec["url"] or None,
                                "text": (f"{rec['council']} {rec['meeting'] or ''}({rec['date']}) 회의록 · {c} 대목 「{snips[0][:240]}」"
                                         + (f" · 안건 {rec['agenda'][:80]}" if rec["agenda"] else "") + f" · 회의록 번호 {did}(국회도서관 지방의정포털)"
                                         + " · 의원 질의는 주장 — 집행부 답변·회사 확인")})
+                here.append((events[-1], snips[0], local))
     rejudge(known, events)
     for e in events:
         if e.get("tier") == "A" and in_region(regions, e.get("company"), e.get("council")) is False:
