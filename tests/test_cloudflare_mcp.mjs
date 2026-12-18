@@ -1,7 +1,7 @@
 import { classLabel, crossOfficeIndex, crossOfficeNote, irNote } from '../cloudflare/trademarks.mjs';
 import { CAL_PATH, calendarLines, calendarRows, dayLabel } from '../cloudflare/calendar.mjs';
 import { RATING_PATH, historyLines, ratingLines, ratingRecent, ratingTodayLines } from '../cloudflare/ratings.mjs';
-import { DAILY_TASKS, alertGaps, alertRuns, taskGap } from '../cloudflare/alert_health.mjs';
+import { DAILY_TASKS, alertGaps, alertRuns, alertSlotMs, taskGap } from '../cloudflare/alert_health.mjs';
 import { chunkText } from '../cloudflare/dart_text.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ import { publicationDate, verifyEvidence } from '../cloudflare/evidence.mjs';
 import { allowedUrl, binaryKind, dartViewerDocs, relayKey } from '../cloudflare/live_tools.mjs';
 import { foreignGloss } from '../cloudflare/gloss.mjs';
 import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, weekdayHours } from '../cloudflare/screen.mjs';
-import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS } from '../cloudflare/dispatch.mjs';
+import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS, usEasternOffsetH } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText } from '../cloudflare/overseas.mjs';
 import { nbimSection } from '../cloudflare/overseas.mjs';
@@ -4212,7 +4212,8 @@ test('Cloudflare cron asks GitHub to run each watch at its KST weekday slot and 
   assert.ok(!dueAt(new Date('2026-12-05T14:30:20Z')).includes('radar-press-check.yml'));  // 토 23:30 KST
   assert.ok(!dueAt(new Date('2026-12-06T12:30:20Z')).includes('radar-press-check.yml'));  // 일 21:30 KST(21:00 한 번)
   // 11-15: 무역구제 평일 저녁 칸은 23:00(미국 관보 사전 공개 22:45 KST 직후). 21:30 칸은 없앴다. 토요일 밤에는 돌지 않는다
-  assert.ok(dueAt(new Date('2026-10-27T14:00:30Z')).includes('trade-remedy.yml'));       // Tue 23:00 KST
+  assert.ok(dueAt(new Date('2026-12-15T14:00:30Z')).includes('trade-remedy.yml'));       // Tue 23:00 KST(겨울 — 12-19부터 미 동부 09:00 칸)
+  assert.ok(dueAt(new Date('2026-10-27T13:00:30Z')).includes('trade-remedy.yml'));       // Tue 22:00 KST(미국 서머타임 — 사전 공개 21:45 뒤)
   assert.ok(!dueAt(new Date('2026-10-27T12:30:00Z')).includes('trade-remedy.yml'));      // Tue 21:30 KST
   assert.ok(!dueAt(new Date('2026-10-31T14:00:00Z')).includes('trade-remedy.yml'));      // Sat 23:00 KST
   assert.deepEqual(dueAt(new Date('2026-11-02T00:31:00Z')), ['union-notices.yml', 'g2b-tender-official.yml']);  // Mon 09:30 KST(GitHub 예약은 4.5~6시간 늦었다) + 노조 성명(매일)
@@ -4255,7 +4256,8 @@ test('Cloudflare cron asks GitHub to run each watch at its KST weekday slot and 
   assert.equal(nextSlot(new Date('2026-10-30T13:15:00Z')), '10-30 22:20 uk-trade-notices.yml');  // Fri 22:15 KST → 22:20 영국 정부 무역구제 고시(11-19, 23:43 알림 전)
   assert.equal(nextSlot(new Date('2026-10-30T13:25:00Z')), '10-30 22:30 worker-smoke.yml');  // Fri 22:25 KST → 22:30 운영 점검(11-14, 매일 일곱 번)
   for (const t of ['09:20', '11:20', '13:20', '14:20', '16:40', '20:50']) assert.ok(dueAt(new Date(`2026-11-21T${t}:00Z`)).includes('uk-trade-notices.yml'), t);  // 토·일도(매일) 18:20·20:20·22:20·23:20·01:40·05:50 KST
-  assert.equal(nextSlot(new Date('2026-10-30T13:35:00Z')), '10-30 23:00 trade-remedy.yml');  // Fri 22:35 KST → 23:00 무역구제 저녁 칸(11-15, 미국 관보 사전 공개 직후)
+  assert.equal(nextSlot(new Date('2026-12-18T13:35:00Z')), '12-18 23:00 trade-remedy.yml');  // Fri 22:35 KST → 23:00 무역구제 저녁 칸(11-15, 미국 관보 사전 공개 직후 — 겨울)
+  assert.equal(nextSlot(new Date('2026-10-30T12:55:00Z')), '10-30 22:00 trade-remedy.yml');  // Fri 21:55 KST → 22:00(12-19: 미국 서머타임엔 미 동부 09:00 = 한국 22:00)
   assert.equal(nextSlot(new Date('2026-10-30T14:05:00Z')), '10-30 23:10 overseas-mergers.yml');  // Fri 23:05 KST → 23:10(12-08: FTC 조기 종결 사전 공개본)
   assert.equal(nextSlot(new Date('2026-10-30T14:15:00Z')), '10-30 23:20 us-ustr.yml,uk-trade-notices.yml');  // Fri 23:15 KST → 23:20(11-15: USTR 의견서 밤 실행)
   assert.ok(dueAt(new Date('2026-11-16T14:20:00Z')).includes('us-ustr.yml'));               // Mon 23:20 KST — 23:43 알림 전
@@ -12538,6 +12540,32 @@ test('예약 작업 저장본(11-18): 저장본 없음·진행 중 멈춤을 rad
   assert.doesNotMatch(await top(later), /오후 출입처 공시 체크/);
 });
 
+test('미 동부 시각 칸(12-19): 무역구제 저녁 수집·즉시 알림 밤 칸이 미국 서머타임을 따라간다', () => {
+  // 서머타임 경계: 3월 둘째 일요일 07:00 UTC ~ 11월 첫 일요일 06:00 UTC
+  assert.equal(usEasternOffsetH(Date.parse('2026-12-21T14:00:00Z')), -5);
+  assert.equal(usEasternOffsetH(Date.parse('2027-03-14T06:59:59Z')), -5);
+  assert.equal(usEasternOffsetH(Date.parse('2027-03-14T07:00:00Z')), -4);
+  assert.equal(usEasternOffsetH(Date.parse('2027-11-07T05:59:59Z')), -4);
+  assert.equal(usEasternOffsetH(Date.parse('2027-11-07T06:00:00Z')), -5);
+  // 무역구제 저녁 수집: 겨울엔 지금처럼 한국 23:00(평일), 여름엔 22:00(미국 관보 사전 공개 21:45 뒤) — 토요일 밤은 그대로 안 돈다
+  assert.ok(dueAt(new Date('2026-12-21T14:00:20Z')).includes('trade-remedy.yml'));    // 월 23:00 KST = 월 09:00 EST
+  assert.ok(!dueAt(new Date('2026-12-21T13:00:20Z')).includes('trade-remedy.yml'));   // 월 22:00 KST(겨울)
+  assert.ok(dueAt(new Date('2027-06-14T13:00:20Z')).includes('trade-remedy.yml'));    // 월 22:00 KST = 월 09:00 EDT
+  assert.ok(!dueAt(new Date('2027-06-14T14:00:20Z')).includes('trade-remedy.yml'));   // 월 23:00 KST(여름)
+  assert.ok(!dueAt(new Date('2026-12-19T14:00:20Z')).includes('trade-remedy.yml'));   // 토 23:00 KST = 토 09:00 EST
+  assert.ok(dueAt(new Date('2026-12-18T14:00:20Z')).includes('trade-remedy.yml'));    // 금 23:00 KST(월요일 관보 사전 공개)
+  // 즉시 알림 밤 칸: 생긴 날(12-19) 전에는 묻지 않고, 서머타임이면 한 시간 앞
+  const day = (iso) => Date.parse(iso);
+  assert.equal(alertSlotMs(day('2026-12-18T00:00:00+09:00'), [23, 18, 'ET', '2026-12-19T23:18:00+09:00']), null);
+  assert.equal(alertSlotMs(day('2026-12-19T00:00:00+09:00'), [23, 18, 'ET', '2026-12-19T23:18:00+09:00']), day('2026-12-19T23:18:00+09:00'));
+  assert.equal(alertSlotMs(day('2027-06-14T00:00:00+09:00'), [23, 18, 'ET', '2026-12-19T23:18:00+09:00']), day('2027-06-14T22:18:00+09:00'));
+  assert.equal(alertSlotMs(day('2027-06-14T00:00:00+09:00'), [23, 43]), day('2027-06-14T23:43:00+09:00'));
+  // 기록 없는 밤 칸은 빈 예약으로 센다(21:45 뒤 기록 없음 → 23:18·23:43 둘 다)
+  const runs = alertRuns('alert-20261221', '[단독 후보 알림 21:45] 0건');
+  assert.deepEqual(alertGaps(day('2026-12-22T00:40:00+09:00'), runs).missed, [day('2026-12-21T23:18:00+09:00'), day('2026-12-21T23:43:00+09:00')]);
+  assert.deepEqual(alertGaps(day('2026-12-22T00:40:00+09:00'), alertRuns('alert-20261221', '[단독 후보 알림 21:45] 0건\n[단독 후보 알림 23:20] 0건\n[단독 후보 알림 23:45] 0건')).missed, []);
+});
+
 test('단독 알림 예약 실행 기록(11-17): 예약 시각마다 남는 줄이 빈 곳을 radar_today·radar_health(기자 전용) 수집 상태에 띄운다', async () => {
   const at = (iso) => Date.parse(iso);
   // 기록 줄 읽기: 패키지 날짜(KST) + HH:MM, '조회 실패'는 돈 것으로 치지 않는다
@@ -12559,7 +12587,7 @@ test('단독 알림 예약 실행 기록(11-17): 예약 시각마다 남는 줄�
   const save = (body) => call('package_save', { name: 'alert-20261117', state: '미발제·확인 필요', title: '단독 후보 즉시 알림 11-17 · 누적 1건', body }, opts);
   await save('[단독 후보 알림 08:55] 1건\n…\n보낸 id: rptnote:1');
   assert.equal(await line('2026-11-17T03:30:00Z'), null);   // 12:30 KST — 기록 시작(12:43) 전
-  assert.equal(await line('2026-11-17T04:40:00Z'), '- 단독 후보 즉시 알림(Claude 앱 예약 작업, 매일 08:43·12:43·15:43·18:43·21:43·23:43): ⚠ 예약 1번 기록 없음(12:43)'
+  assert.equal(await line('2026-11-17T04:40:00Z'), '- 단독 후보 즉시 알림(Claude 앱 예약 작업, 매일 08:43·12:43·15:43·18:43·21:43·23:18(미국 서머타임 동안 22:18)·23:43): ⚠ 예약 1번 기록 없음(12:43)'
     + ' · 마지막 기록 11-17 08:55 KST — 실행이 실패했을 수 있다(사용 한도 등). 그 사이 알림 대상은 미확인 — 다음 실행이 범위를 넓혀 다시 본다.');
   await save('[단독 후보 알림 08:55] 1건\n…\n[단독 후보 알림 12:47] 0건\n보낸 id: rptnote:1');
   assert.equal(await line('2026-11-17T04:40:00Z'), null);

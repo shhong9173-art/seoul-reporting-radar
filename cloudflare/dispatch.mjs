@@ -11,7 +11,7 @@ const LOG_BLOB = 'dispatch_log';
 const LOG_KEEP = 200;
 
 // KST weekday (Mon–Fri) slots, matching each workflow's GitHub cron. `days: [1]` limits a slot to those KST days (0=일 … 6=토).
-// `daily: true` slots also run on Sat·Sun:
+// `daily: true` slots also run on Sat·Sun. `tz: 'ET'` slots read `at` and the weekday in US Eastern time (12-19 — 서머타임을 따라간다):
 // 주말에 GitHub 예약만 믿던 매일 감시가 늦거나 빠졌다(10-31 토: OSHA 06:40 예약이 돌지 않음, EPA·연비는 3시간 반 늦게).
 export const SLOTS = [
   // 영국 Companies House: 영국 업무일이 끝난 뒤.
@@ -90,7 +90,10 @@ export const SLOTS = [
   // 11-15: 평일 저녁 칸을 21:30 → 23:00으로. 미국 관보 사전 공개본이 08:45 미 동부(한국 22:45, 여름 21:45)에 올라온다 — 토요경제가 11-13(금) 밤 공개된
   // 유정용 강관 정정 고시를 11-14에 썼다. 23:00은 인도 업무 종료(18:00 IST=21:30 KST) 뒤라 DGTR 게시분도 그대로 잡는다. 실행 수는 늘리지 않는다.
   // (칸은 10분 단위로만 맞춘다 — dueAt이 분을 10분으로 내린다. 처음에 23:05로 넣었다가 한 번도 안 돌 뻔했다. 사전 공개본 목록은 08:45 정각에 갱신된다.)
-  { at: '23:00', workflow: 'trade-remedy.yml' }, { at: '09:30', workflow: 'trade-remedy.yml', days: [6] },
+  // 12-19: 미 동부 09:00(평일, 미 동부 요일)로 — 한국 시각으로 겨울 23:00(지금과 같음)·여름 22:00. 한국 시각 23:00 고정은 미국 서머타임
+  // (3월 둘째 일요일~11월 첫 일요일) 동안 사전 공개(한국 21:45)보다 75분 늦었다. 경쟁지가 관보 사전 공개본을 0.6~8.6시간 뒤에 단독으로 쓴다
+  // (12-16 23:34 송유관 반덤핑 연례재심 최종 — 레이더 23:00 수집 34분 뒤). 즉시 알림 밤 칸(미 동부 09:18)이 이 수집 뒤에 돈다
+  { at: '09:00', tz: 'ET', workflow: 'trade-remedy.yml' }, { at: '09:30', workflow: 'trade-remedy.yml', days: [6] },
   // DART 출입처 공시(목록·원문): GitHub 예약 07:45가 11-02에 10:50에야 돌았고 OpenDART 시간 초과로 실패했다. 정시 07:45·17:45,
   // 재시도 10:45·20:45(직전 결과가 4시간 안이면 워크플로 첫 단계에서 건너뜀). 주말에도 공시가 올라온다(정정·자회사).
   { at: '07:40', workflow: 'dart-beat-monitor.yml', daily: true },
@@ -220,12 +223,26 @@ export function newsDue(when) {
   return (Math.floor(m / 10) * 10) % 20 === 10;
 }
 
+// 12-19: 미 동부 시각의 UTC 차(시간) — 서머타임은 3월 둘째 일요일 02:00 EST(07:00 UTC)부터 11월 첫 일요일 02:00 EDT(06:00 UTC)까지 -4, 그 밖 -5
+export function usEasternOffsetH(ms) {
+  const y = new Date(ms).getUTCFullYear();
+  const sunday = (month, n) => { const first = new Date(Date.UTC(y, month, 1)).getUTCDay(); return Date.UTC(y, month, 1 + ((7 - first) % 7) + 7 * (n - 1)); };
+  return ms >= sunday(2, 2) + 7 * 3600000 && ms < sunday(10, 1) + 6 * 3600000 ? -4 : -5;
+}
+
 export function dueAt(when) {
-  const k = new Date(when.getTime() + KST_MS);
-  const day = k.getUTCDay();
-  const weekend = day === 0 || day === 6;
-  const slot = `${String(k.getUTCHours()).padStart(2, '0')}:${String(Math.floor(k.getUTCMinutes() / 10) * 10).padStart(2, '0')}`;
-  return SLOTS.filter((s) => s.at === slot && (s.days ? s.days.includes(day) : (!weekend || s.daily))).map((s) => s.workflow);
+  const local = (offsetMs) => {
+    const k = new Date(when.getTime() + offsetMs);
+    const day = k.getUTCDay();
+    return { day, weekend: day === 0 || day === 6,
+      slot: `${String(k.getUTCHours()).padStart(2, '0')}:${String(Math.floor(k.getUTCMinutes() / 10) * 10).padStart(2, '0')}` };
+  };
+  const kst = local(KST_MS);
+  const et = local(usEasternOffsetH(when.getTime()) * 3600000);
+  return SLOTS.filter((s) => {
+    const l = s.tz === 'ET' ? et : kst;
+    return s.at === l.slot && (s.days ? s.days.includes(l.day) : (!l.weekend || s.daily));
+  }).map((s) => s.workflow);
 }
 
 async function appendLog(ctx, entries) {
