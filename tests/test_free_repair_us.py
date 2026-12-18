@@ -345,6 +345,22 @@ class Tsbs(unittest.TestCase):
         self.assertNotIn("usTsb", k8)
         self.assertEqual(f.classify({**x, "units": 886})[0], "B")     # 제조사 통신은 등급을 올리지 않는다(11-09 기자: 美 캠페인 유형 약함)
 
+    def test_old_us_name_tsb_and_investigation_are_matched_12_19(self):
+        # 12-19: K5 1.6T(4916, 생산 2019-07~)는 미국에선 2020년형까지 OPTIMA — 리콜 조회만 옛 이름으로 하고 통신·결함조사 대조는 'K5'만 봤다
+        x = item("4916", "[기아] K5 1.6T - 엔진 제어장치(ECU) 관련 무상수리", "K5(DL3) 1.6T", "2019-07-09 ~ 2022-06-22",
+                 "퍼지라인 체크밸브 내부 손상으로 인한 작동불량", company="기아")
+        tsb = {"id": "SC99", "campaign": "SC99", "doc": "SC99 TSB", "kindName": "보증 프로그램·캠페인", "mfrDate": "2026-06-01",
+               "models": [{"model": "OPTIMA", "years": ["2020"]}], "components": ["ENGINE"], "summary": "ECU software update for 2020MY Optima 1.6T.", "url": ""}
+        too_old = {**tsb, "id": "SC98", "campaign": "SC98", "models": [{"model": "OPTIMA", "years": ["2016"]}]}
+        self.assertEqual(u.link_tsbs([x], [tsb, too_old]), 1)
+        self.assertEqual([(m["key"], m["models"], m["years"]) for m in x["usTsb"]], [("SC99", ["OPTIMA"], ["2020"])])
+        inv = {"id": "odi:PE26099", "action": "PE26099", "type": "예비평가(PE)", "kind": "조사 개시", "opened": "2026-11-01", "closed": None,
+               "models": "KIA OPTIMA 2016~2020", "component": "ENGINE AND ENGINE COOLING", "subject": "ECU fault", "summary": "Engine control unit (ECU) failure.", "url": ""}
+        old_inv = {**inv, "action": "PE26098", "models": "KIA OPTIMA 2011~2015"}
+        self.assertEqual(u.link_investigations([x], [inv, old_inv]), 1)
+        self.assertEqual([(m["key"], m["models"]) for m in x["usInv"]], [("PE26099", ["OPTIMA 2016~2020"])])
+        self.assertEqual(u.old_names("KIA", ["K5", "K4"]), {"OPTIMA": 2020, "FORTE": 2024})
+
     def test_service_campaign_on_unsampled_middle_year_is_matched(self):
         # 12-13: 생산 2019~2022 공지는 리콜 조회용 연식(처음·가운데·끝)만으로 통신을 걸러 2020년형 통신을 놓칠 수 있었다
         x = dict(PALISADE)
