@@ -8672,6 +8672,26 @@ test('수시 임원 공시·타사 임원 명단(kr-exec-market): radar_today A�
   assert.doesNotMatch(ph, /- 부품사 · 김전무/);
 });
 
+test('타사 임원 명단(kr-exec-market, 12-19): 경력 칸 현) 마디는 \'출신\'이 아니라 \'현직\'으로', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const doc = { schema: 'kr_exec_market/v1', generatedAt: now, status: 'complete',
+    checks: [{ source: '상장사 등기임원 명단 순환', status: 'ok', returned: 400, covered: 800, universe: 4013 }],
+    counts: { listed: 1, picked: 1, opened: 1, newEvents: 1, A: 0, B: 1, C: 0 }, seen: {}, industry: {}, companies: {}, cursor: 400,
+    alumni: { '00999011': [{ company: '애경산업', name: '김현직', birth: '1965', ofcps: '기타비상무이사', reg: '기타비상무이사', beats: ['태광'], senior: true, now: true, text: '현) 태광산업㈜ 대표이사', period: '202611013' }] },
+    events: [
+      { id: 'execm:00999011|202611013|김현직', tier: 'B', kind: '타사 등기임원', company: '애경산업', beat: '태광', beatNow: true, source: '임원 현황', detectedAt: now,
+        url: 'https://dart.fss.or.kr/x', text: '애경산업 3분기 임원 명단에 새로 보임 — 김현직 1965년생 기타비상무이사 · 출입처 태광 현직', person: { name: '김현직' },
+        flags: [{ kind: '출입처 현직', text: '경력 「현) 태광산업㈜ 대표이사」 · 같은 업종 회사' }] }],
+    rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-exec-market', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const k = await call('kr_signals', { section: 'exec', company: '태광' }, opts);
+  assert.match(k.text, /애경산업 · 임원 현황 타사 등기임원 · 출입처 태광 현직/);
+  assert.match(k.text, /- 애경산업 · 김현직 1965년생 기타비상무이사\(기타비상무이사\) · 태광 현직\(고위\) · 경력 「현\) 태광산업㈜ 대표이사」/);
+  assert.doesNotMatch(k.text, /태광 출신/);
+});
+
 test('해외 조사 목록 줄 합치기(11-13): 같은 조사의 제목 줄·상태 줄·나라 줄은 radar_today에 한 줄로, 조사가 여럿이면 나라 줄은 그대로', async () => {
   const at = new Date(NOW.getTime() - 3600000).toISOString();
   const tdi = 'https://www.dgtr.gov.in/en/anti-dumping-cases/anti-dumping-investigation-concerning-imports-toluene-diisocyanate-tdi';

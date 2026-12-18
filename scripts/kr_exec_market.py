@@ -192,6 +192,14 @@ def segments(text):
     return [s.strip() for s in SEG.split(str(text or "")) if s and s.strip()]
 
 
+CURRENT = re.compile(r"\s*(?:現|현\s*\)|현\s*[:：]|현재\s|\(현\))")
+
+
+def beat_word(origins):
+    """출입처 이름 뒤 낱말 — 경력 칸이 모두 현직 마디면 '현직', 아니면 '출신'."""
+    return "현직" if origins and all(o.get("now") for o in origins) else "출신"
+
+
 def beat_origin(career):
     """경력 칸에서 출입처 이름 + 임원 직함(30자 안)이 같은 마디에 있는 것. [{beat, alias, text, senior}]"""
     out, seen = [], set()
@@ -218,7 +226,9 @@ def beat_origin(career):
             # 고위 여부는 그 회사 바로 뒤 첫 직함만 본다
             paren = re.match(r"\s*\(([^)]{0,12})\)", window[title.end():])      # '구매본부장(전무)'
             first = title.group(0) + (" " + paren.group(1) if paren else "")
-            out.append({"beat": beat, "alias": a, "text": seg[:120],
+            # 12-19 운영: 애경산업 기타비상무이사 경력 「현) 태광산업㈜ 대표이사」가 '출입처 태광 출신'으로 나왔다 — 지금 그 자리에 있다고
+            # 경력 칸이 적은 마디(現·현)·현재)는 출신이 아니라 현직 겸임으로 따로 적는다
+            out.append({"beat": beat, "alias": a, "text": seg[:120], "now": bool(CURRENT.match(seg)),
                         "senior": bool(SENIOR.search(first)) and not re.search(r"사외이사|독립이사|비상무", first)})
     return out
 
@@ -244,7 +254,7 @@ def person_flags(target, career, watch, *, industry=None):
     flags = watch_hits(career, watch)
     if origins:
         same = area_of(industry) and any(BEAT_AREA.get(o["beat"]) == area_of(industry) for o in origins)
-        flags.append({"kind": "출입처 출신", "beats": sorted({o["beat"] for o in origins}),
+        flags.append({"kind": f"출입처 {beat_word(origins)}", "beats": sorted({o["beat"] for o in origins}),
                       "text": "경력 「" + " / ".join(o["text"] for o in origins[:3]) + "」" + (" · 같은 업종 회사" if same else "")})
     gov = sorted({m.group(0) for m in kx.GOV.finditer(str(career or ""))})
     if gov and (origins or flags):
@@ -664,7 +674,8 @@ def filings_part(key, now, beat_codes, watch, state, *, get, sleep, doc_budget, 
                                       f"{' · ' + p.get('kind') if p.get('kind') else ''}{' · 사유 「' + p['reason'] + '」' if p.get('reason') else ''}"
                                       f"{' · 경력 「' + career[:160] + '」' if career else ''}",
                                       url, person={"name": p.get("name"), "birth": p.get("birth"), "career": career[:300]}, flags=flags,
-                                      source="독립이사 신고", key=f"{rc}|{side}|{kx.name_key(p.get('name'))}", beat=(origins[0]["beat"] if origins else None)))
+                                      source="독립이사 신고", key=f"{rc}|{side}|{kx.name_key(p.get('name'))}", beat=(origins[0]["beat"] if origins else None),
+                                  extra={"beatNow": True} if beat_word(origins) == "현직" else None))
         elif kind == "ceo":
             c = parse_ceo_change(text)
             if PROGRESS:
@@ -694,7 +705,8 @@ def filings_part(key, now, beat_codes, watch, state, *, get, sleep, doc_budget, 
                                   f"{' · 사유 「' + c['reason'][:120] + '」' if c['reason'] else ''}{' · 변경일 ' + c['date'] if c['date'] else ''}"
                                   f"{' · ' + p.get('name', '') + ' 경력 「' + career[:160] + '」' if career else ''}",
                                   url, person={"name": p.get("name"), "career": career[:300], "rel": p.get("rel")}, flags=flags,
-                                  source="대표이사 변경", key=f"{rc}|{kx.name_key(p.get('name'))}", beat=(origins[0]["beat"] if origins else None)))
+                                  source="대표이사 변경", key=f"{rc}|{kx.name_key(p.get('name'))}", beat=(origins[0]["beat"] if origins else None),
+                                  extra={"beatNow": True} if beat_word(origins) == "현직" else None))
         elif kind == "agm":
             if PROGRESS:
                 cs = parse_agm_candidates(text)
@@ -791,11 +803,12 @@ def roster_part(key, now, universe, watch, state, *, get, sleep, budget, ind_bud
                 events.append(_ev("타사 등기임원", tier, name,
                                   f"{name} {kx.period_label(y, r)} 등기임원 명단에 새로 보임 — {p['name']}"
                                   f"{' ' + kx.birth_key(p['birth'])[:4] + '년생' if kx.birth_key(p['birth']) else ''} {kx.norm_ofcps(p['ofcps'])}({p['reg']})"
-                                  f"{' · 출입처 ' + '·'.join(beats) + ' 출신' if beats else ''} · 경력 「{p['career'][:160]}」"
+                                  f"{' · 출입처 ' + '·'.join(beats) + ' ' + beat_word(origins) if beats else ''} · 경력 「{p['career'][:160]}」"
                                   f"{' · 업종코드 ' + ic if ic else ''} · 앞 조사({kx.period_label(*divmod_period(rec['p']))})에는 없음",
                                   f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}",
                                   person={k2: p.get(k2) for k2 in ("name", "birth", "ofcps", "reg", "career")}, flags=hits,
-                                  source="임원 현황", key=f"{code}|{period}|{k}", beat=beats[0] if beats else None))
+                                  source="임원 현황", key=f"{code}|{period}|{k}", beat=beats[0] if beats else None,
+                                  extra={"beatNow": True} if beat_word(origins) == "현직" else None))
         # 등기임원 전원 키(해시 8자리) — 문제 임원 점검이 '같은 사람이 다른 상장사 등기임원에도 있나'(시행령 34조⑤3호 겸직)를 본다
         dk = sorted({hashlib.sha256(kx.person_key(p).encode()).hexdigest()[:8] for p in people})
         comps[code] = {"r": rcept, "p": period, "k": sorted(flagged), "t": today, "n": name[:20], "dk": dk}
@@ -803,6 +816,7 @@ def roster_part(key, now, universe, watch, state, *, get, sleep, budget, ind_bud
         alumni = state.setdefault("alumni", {})
         rows_ = [{"company": name, "name": re.sub(r"\s+", " ", p["name"]).strip(), "birth": kx.birth_key(p["birth"])[:4], "ofcps": kx.norm_ofcps(p["ofcps"]), "reg": p["reg"],
                   "beats": sorted({o["beat"] for o in origins}), "senior": any(o["senior"] for o in origins),
+                  **({"now": True} if beat_word(origins) == "현직" else {}),
                   "text": " / ".join(o["text"] for o in origins[:2])[:160], "period": period, "rcept": rcept}
                  for p, hits, origins in flagged.values() if origins]
         if rows_:

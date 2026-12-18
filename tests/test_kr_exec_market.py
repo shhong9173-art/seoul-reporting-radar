@@ -121,6 +121,18 @@ class CareerRules(unittest.TestCase):
         self.assertIn("같은 업종 회사", flags[0]["text"])
         self.assertEqual(km.area_of("2211"), "자동차")
 
+    def test_current_post_is_labeled_current_not_alumni_12_19(self):
+        # 12-19 실제 자료(애경산업 임원 명단): 경력 칸 「현) 태광산업㈜ 대표이사」 — 지금 그 회사 대표인 사람을 '출신'으로 적고 있었다
+        o = km.beat_origin("- 前) 태광산업 섬유사업부 상무 - 현) 태광산업㈜ 대표이사")
+        self.assertTrue(o and o[-1]["now"])
+        self.assertEqual(km.beat_word([x for x in o if x["now"]]), "현직")
+        self.assertEqual(km.beat_word([{"now": True}, {"now": False}]), "출신")    # 하나라도 지난 경력이면 '출신'
+        o = km.beat_origin("前. LG화학 기초소재사업본부장(부사장)")
+        self.assertEqual([x["now"] for x in o], [False])
+        self.assertEqual(km.beat_word(o), "출신")
+        for seg in ("現 현대자동차 부사장", "현재 현대자동차 부사장", "(현) 현대자동차 부사장", "현: 현대자동차 부사장"):
+            self.assertEqual([x["now"] for x in km.beat_origin(seg)], [True], seg)
+
 
 class Parsers(unittest.TestCase):
     def test_director_filing(self):
