@@ -275,6 +275,29 @@ class Capture(unittest.TestCase):
         only_old = {"epo-patents": {"filings": [docs["epo-patents"]["filings"][1]]}}
         self.assertNotEqual(r.run(trace, only_old, {"items": []}, now=dt.datetime(2026, 12, 16, 7, 20, tzinfo=r.KST))["articles"][0]["verdict"], "먼저 잡은 후보")
 
+    def test_patent_links_need_the_same_technology_word_12_18(self):
+        # 12-18 역추적을 열어 보니 특허 기사 둘이 기술이 다른 특허와 이어졌다 — 기억 글 머리 '특허 공개 patent'의 '공개'·'특허'와
+        # 개념(화재·전지)만 겹쳤다. 특허 항목은 같은 기술 낱말(한·영 짝)이 있어야 잇는다
+        pat = lambda iid, text, seen, comps: r.mem("epo-patents", iid, comps, f"특허 공개 patent {text}", seen, "https://e/" + iid)  # noqa: E731
+        kia = pat("EP4847100A1", "유럽 EP 배터리 소화 시스템 SYSTEMS AND METHODS FOR BATTERY FIRE SUPPRESSION", "2026-12-05T06:40:00+09:00", ["기아"])
+        wo = pat("WO2026251420A1", "국제 PCT WO 태양전지 증착 장치 및 이를 포함하는 태양전지 제조 시스템 SOLAR CELL DEPOSITION APPARATUS",
+                 "2026-12-12T06:40:00+09:00", ["한화솔루션"])
+        us = pat("US2026380001A1", "미국 美 US PEROVSKITE SOLAR CELL AND METHOD FOR MANUFACTURING SAME", "2026-12-13T06:40:00+09:00", ["한화솔루션"])
+        v = lambda title, comps, when, items: r.match({"title": title, "companies": comps, "published": when}, items)  # noqa: E731
+        # 화재 '감지'로 스스로 대피하는 기술 ≠ 배터리 소화 시스템
+        self.assertEqual(v("[단독] 기아차, 주차 중 화재 감지하면 차량 스스로 대피하는 기술 특허...", ["기아"], "2026-12-08T09:14:00+09:00", [kia])[0],
+                         "같은 회사 항목만")
+        # 소화 특허 기사면 잇는다(한·영 짝 '소화' ↔ fire suppression)
+        verdict, best, _ = v("[단독] 기아, 배터리 화재 진압 특허 유럽 공개", ["기아"], "2026-12-08T09:14:00+09:00", [kia])
+        self.assertEqual((verdict, best["id"]), ("먼저 잡은 후보", "EP4847100A1"))
+        self.assertIn("소화", best["why"])
+        # 태양전지 기사: 같은 기술 분야면 잇고, 기사에 더 가까운(늦게 본) 미국 공개를 고른다 — '공개'·'신소재'·'차세대'는 셈에서 뺀다
+        verdict, best, _ = v("[단독] 한화솔루션, 차세대 태양전지 효율 높일 신소재 美 특허 2건 공개", ["한화솔루션"], "2026-12-15T18:09:00+09:00", [wo, us])
+        self.assertEqual((verdict, best["id"]), ("먼저 잡은 후보", "US2026380001A1"))
+        self.assertNotIn("공개", best["why"])
+        # 기술 낱말이 하나도 안 겹치면(특허·공개만) 같은 회사 항목만
+        self.assertEqual(v("[단독] 한화솔루션, 美 특허 2건 공개", ["한화솔루션"], "2026-12-15T18:09:00+09:00", [wo, us])[0], "같은 회사 항목만")
+
     def test_uk_investee_administration_counts_for_the_envisics_exclusive_12_07(self):
         # 경쟁지 [단독] 「현대모비스, 6년 베팅한 英 '엔비직스' 법정관리…'장부가 969억→0원 위기'」 — 출자 영국 법인 법정관리 서류를 먼저 봤다면 먼저 잡은 후보
         trace = {"generatedAt": "2026-12-06T07:20:00+09:00", "items": [

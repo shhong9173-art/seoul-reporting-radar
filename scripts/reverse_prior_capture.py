@@ -158,6 +158,19 @@ SPECIFICS = [("강관", r"강관", r"\bpipe|tube|tubular"), ("후판", r"후판"
              # 최종이 아니라 무역협회 DB '스탠다드 강관'(536시간 앞)에 붙었다 — 송유관(라인파이프)은 강관 안의 다른 품목
              ("송유관", r"송유관|라인\s*파이프", r"line pipe")]
 SPECIFIC_RX = [(name, re.compile(ko), re.compile(en, re.I)) for name, ko, en in SPECIFICS]
+# 12-18: 해외 특허 공개(EPO) 기억 글은 머리에 '특허 공개 patent'를 붙여 두어 특허 기사 제목의 '특허'·'공개'가 늘 겹쳤다. 특허 기사는 같은 기술
+# 낱말(한·영 대응)이 겹칠 때만 잇는다 — 「[단독] 기아차, 주차 중 화재 감지하면 차량 스스로 대피하는 기술 특허」(12-08)가 EP '배터리 소화 시스템
+# (BATTERY FIRE SUPPRESSION)'과 '화재(리콜·결함)·특허'로 '먼저 잡은 후보'가 됐다(화재 감지 ≠ 소화). 특허 항목에만 쓰는 기술 낱말 짝
+PATENT_GENERIC = {"특허", "공개", "출원", "기술", "patent", "신소재", "차세대"}
+PATENT_TECH = [("태양전지", r"태양\s*전지|태양광\s*(?:셀|모듈)|페로브스카이트", r"solar cell|photovoltaic|perovskite"),
+               ("페로브스카이트", r"페로브스카이트", r"perovskite"), ("전고체", r"전고체", r"solid[- ]state|all[- ]solid"),
+               ("열폭주", r"열\s*폭주", r"thermal runaway"),
+               ("소화", r"소화\s*(?:시스템|장치|약제|설비)|화재\s*(?:진압|억제)", r"fire[- ]?(?:suppress|extinguish)|extinguish"),
+               ("전력반도체", r"전력\s*반도체|SiC|탄화규소|실리콘\s*카바이드", r"power semiconductor|silicon carbide|\bSiC\b"),
+               ("수전해", r"수전해", r"electroly[sz]"), ("액화수소", r"액화\s*수소", r"liquid hydrogen"), ("라이다", r"라이다", r"\blidar\b"),
+               ("무선충전", r"무선\s*충전", r"wireless (?:charg|power)"), ("배터리 교체", r"배터리\s*(?:교체|스와핑)", r"battery (?:swap|exchang)"),
+               ("로봇", r"로봇", r"\brobot"), ("자율주행", r"자율\s*주행", r"autonomous|self-driving"), ("수소", r"수소(?!화)", r"hydrogen")]
+PATENT_TECH_RX = [(n, re.compile(k), re.compile(e, re.I)) for n, k, e in PATENT_TECH]
 # 회사 이름 속 품목 낱말은 사건 낱말이 아니다(11-09: 기사 'LS전선'의 전선 ↔ 항목 'LS Cable & System'의 cable로 '먼저'가 됨).
 # 기사 쪽은 그 기사의 회사 이름을 지운 제목, 항목 쪽은 아래 영문 회사 이름을 지운 글로 품목을 맞춘다.
 EN_COMPANY = re.compile(r"LS\s*Cable(?:\s*&\s*System)?|Taihan\s*Cable|(?:Kumho|Hankook|Nexen)\s*Tires?", re.I)
@@ -806,6 +819,10 @@ def match(article, items):
         # 사건 낱말로 이미 센 단어·흔한 단어는 따로 세지 않는다
         hit_w = sorted(w for w in words - concept_words - GENERIC_WORDS if has_word(w, m["text"]))
         hit_s = sorted(name for name, ko, en in SPECIFIC_RX if ko.search(bare) and en.search(EN_COMPANY.sub(" ", m["text"])) and name not in hit_w)
+        patent = m["source"] == "epo-patents"
+        if patent:   # 특허 항목: 머리말 낱말은 빼고, 특허 전용 기술 낱말 짝을 더한다(12-18)
+            hit_w = [w for w in hit_w if w not in PATENT_GENERIC]
+            hit_s = sorted({*hit_s, *(n for n, k, e in PATENT_TECH_RX if k.search(bare) and e.search(m["text"]) and n not in hit_w)})
         score = sum(1 if c in WEAK_CONCEPTS else 2 for c in hit_c) + len(hit_w) + len(hit_s)
         art_nums, same_nums, comparable = same_numbers(title, " ".join(pool.get(doc_key(m.get("url")), []) + [m["text"]]) if m.get("url") else m["text"])
         # 판결 기사 ↔ 먼저 본 판결 항목은 같은 사건 근거로 센다(위에서 판결 아닌 소송 접수는 이미 뺐다)
@@ -817,7 +834,7 @@ def match(article, items):
             hit_c = [c for c in hit_c if c != "소송·판결"]
         # 한국어 항목 본문에 기사 제목의 세 글자 넘는 낱말이 그대로 있으면(사건 낱말이라도: '임직원') 같은 사건 근거 — 두 글자 개념 낱말
         # ('법원'·'소송'·'관세')은 너무 흔해 뺀다
-        literal = [w for w in words - GENERIC_WORDS - PLACE_WORDS if len(w) >= 3 and has_word(w, m["text"])]
+        literal = [w for w in words - GENERIC_WORDS - PLACE_WORDS - (PATENT_GENERIC if patent else set()) if len(w) >= 3 and has_word(w, m["text"])]
         # 12-18: 상표 출원 기사 ↔ 레이더가 '새 이름'으로 본 상표 출원 — 기사는 이름을 한글로 옮겨 쓴다('에센셜' ↔ 'ESSENTIAL')라 낱말이
         # 안 겹친다. 같은 회사의 새 이름 상표를 기사 전에 봤으면 잇는다(같은 상표인지는 미확정 — 사람 판정)
         new_mark = m["source"] == "trademarks" and "새 이름" in m["text"] and "특허·상표" in hit_c and bool(re.search(r"상표", title))
@@ -830,6 +847,8 @@ def match(article, items):
         labor_hit = m["source"] == "kr-labor" and "노사·쟁의" in hit_c and pub - m["seen"] <= dt.timedelta(days=14)
         if not specific and sum(1 if c in WEAK_CONCEPTS else 2 for c in hit_c) < 3 and not labor_hit:
             continue   # 사건 개념 하나(+지명)만 겹침 — 같은 회사 항목으로만 센다
+        if patent and not specific:
+            continue   # 특허 항목은 같은 기술 낱말이 있어야(12-18) — 개념(화재·전지·특허)만 겹친 다른 특허
         # 12-01: 주소(지명)를 못 읽은 국내 장소 항목은 사건 낱말이 하나뿐이면 기사 제목이 공장·설비 기사일 때만 잇는다 —
         # 「[단독] 포스코 리튬, 살타주 생산 2위인데 로열티 263분의 1」(아르헨티나 광산 로열티)이 11-05 공장등록 '주식회사 포스코 · ·
         # 주생산품 … 리튬분말 …'(주소 칸 빈 항목)과 리튬 한 낱말로 '먼저 잡은 후보'가 됐다('생산'은 흔한 낱말). '배터리셀 생산라인 갖춘다'·
