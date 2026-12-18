@@ -9470,6 +9470,28 @@ test('an opinion alerted under its court-list id (cit:) keeps the alert, verdict
   assert.match(hidden, /처리 장부로 숨김 1건/);
 });
 
+test('경쟁 속도(12-18): 특허 줄에도 — 경쟁지가 특허 공개로 쓴 단독이 레이더가 본 뒤 몇 시간에 나왔는지', async () => {
+  const base = PRIVATE();
+  const now = Date.now();
+  const opts = { ...base, now: new Date(now) };
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  const day = new Date(now + 9 * 3600000 - 86400000).toISOString().slice(0, 10);
+  const post = (feed, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), base.env, {});
+  assert.equal((await post('scoop-screen', { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: [
+    { id: 'clue:p1', kind: '특허', source: 'KIPRIS 공개특허', company: '현대모비스', title: '인공지능을 이용한 가상 엔진음 생성 장치 및 그 방법 (현대모비스) 〔화제성: 소리·사운드〕',
+      verdict: '미보도 후보', published: day, firstSeen: iso(2), url: 'https://doi.org/10.8080/1020250000700' },
+    { id: 'clue:p2', kind: '특허', source: 'KIPRIS 공개특허', company: '기아', title: '로봇 타스크 제어 방법 및 장치 (기아) 〔화제성: 로봇〕',
+      verdict: '미보도 후보', published: day, firstSeen: iso(2), url: 'https://doi.org/10.8080/1020250073091' }] })).status, 200);
+  const art = (id, source, lead, src) => ({ articleId: id, title: `[단독] ${id}`, published: iso(30), source: src, companies: ['현대모비스'], verdict: '먼저 잡은 후보',
+    best: { source, label: '국내 특허 공개(KIPRIS)', id: `kipris:${id}`, text: '특허 공개', seen: iso(30 + lead), leadHours: lead, why: ['특허·상표'] }, sameCompanyItems: 1 });
+  assert.equal((await post('reverse-check', { schema: 'reverse_check/v1', generatedAt: iso(1), windowDays: 30, memoryItems: 10, feedsLoaded: {}, feedsFailed: [], feedsEmpty: [], counts: {}, rules: [],
+    articles: [art('a1', 'kipris-patents', 31.9, '헤럴드경제 미주판'), art('a2', 'kipris-patents', 49.7, '비즈월드'), art('a3', 'epo-patents', 0.8, 'ebn.co.kr')] })).status, 200);
+  const t = (await call('radar_today', { hours: 72 }, opts)).text;
+  assert.match(t, /가상 엔진음[^\n]*\n(?:[^\n]*\n)*?   〔경쟁 속도〕 최근 30일 경쟁지가 특허 공개\(국내·해외\)로 쓴 단독 3건 — 레이더가 잡은 뒤 빠르면 0\.8시간, 중간 32시간/);
+  assert.match(t, /〔경쟁 속도〕 위 특허 항목과 같음/);                          // 두 번째 특허 줄은 짧게
+  assert.doesNotMatch(t, /미국 관보 판정으로 쓴 단독/);                           // 관보 역추적이 없으면 관보 줄도 없다
+});
+
 test('us_epa: a new model is A, an EV range change B, carryover C; tool shows EPA facts', async () => {
   const opts = PRIVATE();
   const env = opts.env;
