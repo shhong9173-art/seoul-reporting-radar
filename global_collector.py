@@ -511,17 +511,61 @@ def translate(text: str) -> tuple[str, str]:
         return FALLBACK_PREV[text], "translated_fallback"
 
     # Second provider fallback (official MyMemory API) — only when the Worker translation failed.
-    try:
-        q = urllib.parse.quote(text[:500])
-        mm = f"https://api.mymemory.translated.net/get?q={q}&langpair=en|ko"
-        raw = json.loads(get(mm, 8))
-        translated = str(raw.get("responseData", {}).get("translatedText", "")).strip()
-        if translated and looks_korean(translated):
-            return translated, "translated_fallback"
-    except Exception:
-        pass
-
+    translated = mymemory(text)
+    if translated:
+        return translated, "translated_fallback"
     return text, "translation_failed"
+
+
+# 12-18 기자 결정: MyMemory에 연락용 이메일(MYMEMORY_EMAIL, GitHub 비밀값)을 붙이면 하루 한도가 5,000자(IP 기준) → 50,000자(이메일 기준).
+# 문서상 방법은 주소 뒤 질의(?de=)지만, 개인 이메일을 주소(URL)에 넣지 않는다(서버·중계 기록에 남는다) — 요청 본문(POST form)으로 보낸다.
+# MyMemory가 본문을 읽지 않으면(번역 없음·오류) 이번 실행은 예전처럼 이메일 없는 익명 GET으로 돌아간다. 공개 로그에는 건수만(이메일 안 찍음)
+MYMEMORY_URL = "https://api.mymemory.translated.net/get"
+MYMEMORY_STATS = collections.Counter()
+_MYMEMORY = {"post": None}   # None 아직 모름 · True 본문으로 됨 · False 이번 실행은 익명 GET
+
+
+def _mymemory_text(raw):
+    data = json.loads(raw)
+    translated = str((data.get("responseData") or {}).get("translatedText") or "").strip()
+    if "MYMEMORY WARNING" in translated.upper() or data.get("quotaFinished") is True:
+        MYMEMORY_STATS["한도 경고"] += 1
+        return ""
+    return translated if translated and looks_korean(translated) else ""
+
+
+def mymemory(text):
+    import os
+    q = text[:500]
+    email = os.environ.get("MYMEMORY_EMAIL", "").strip()
+    if email and _MYMEMORY["post"] is not False:
+        body = urllib.parse.urlencode({"q": q, "langpair": "en|ko", "de": email}).encode()
+        req = urllib.request.Request(MYMEMORY_URL, data=body, method="POST",
+                                     headers={"User-Agent": "Mozilla/5.0 AutoIndustryGlobalRadar/1.1",
+                                              "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=8) as r:
+                ko = _mymemory_text(r.read())
+            if ko:
+                MYMEMORY_STATS["이메일(본문) 성공"] += 1
+                _MYMEMORY["post"] = True
+                return ko
+            MYMEMORY_STATS["이메일(본문) 번역 없음"] += 1
+        except urllib.error.HTTPError as e:
+            MYMEMORY_STATS[f"이메일(본문) HTTP {e.code}"] += 1
+            if e.code in (400, 403, 405, 415):
+                _MYMEMORY["post"] = False   # 본문 방식을 안 받음 — 이번 실행은 익명 GET
+        except Exception as e:  # noqa: BLE001
+            MYMEMORY_STATS[f"이메일(본문) {type(e).__name__}"] += 1
+        if _MYMEMORY["post"] is None and MYMEMORY_STATS["이메일(본문) 번역 없음"] >= 3:
+            _MYMEMORY["post"] = False       # 세 번 내리 번역이 없으면 본문을 안 읽는 것으로 보고 익명 GET
+    try:
+        ko = _mymemory_text(get(f"{MYMEMORY_URL}?q={urllib.parse.quote(q)}&langpair=en|ko", 8))
+        MYMEMORY_STATS["익명 GET 성공" if ko else "익명 GET 번역 없음"] += 1
+        return ko
+    except Exception as e:  # noqa: BLE001
+        MYMEMORY_STATS[f"익명 GET {type(e).__name__}"] += 1
+        return ""
 
 
 # 매체 자체 RSS — 본문 앞부분(설명)이나 전문(content:encoded)이 있어 한국어 요약을 만들 수 있다(11-01 탐침 65: GitHub 서버에서 열림).
@@ -1210,6 +1254,9 @@ def main() -> None:
               + " / ".join(f"{k} ×{v}" for k, v in WORKER_FAILS.most_common(3)))
     if PRE_TITLES:
         print(f"global batch titles: 제목 {len(PRE_TITLES)}개를 묶음 번역으로(지시문 한 번에 8개까지)")
+    if MYMEMORY_STATS:
+        print("global mymemory: " + " · ".join(f"{k} {v}" for k, v in MYMEMORY_STATS.most_common())
+              + (" · 이메일 설정됨" if __import__("os").environ.get("MYMEMORY_EMAIL", "").strip() else " · 이메일 없음(익명, 하루 5,000자)"))
     if _WORKER_STATE["quotaOut"]:
         print(f"global worker quota: Workers AI 무료 일일 한도 소진(4006) — 이번 실행에서 워커 번역·요약 {_WORKER_STATE['skipped']}번 더 부르지 않음"
               f" · 지난 보조 번역 다시 씀 {sum(1 for x in unique if x.get('translationStatus') == 'translated_fallback' and clean(x.get('title') or '')[:1000] in FALLBACK_PREV)}")
