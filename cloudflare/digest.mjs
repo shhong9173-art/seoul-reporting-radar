@@ -2578,6 +2578,36 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       for (const x of rest) drop.add(x);
     }
     if (drop.size) for (let i = items.length - 1; i >= 0; i -= 1) if (drop.has(items[i])) items.splice(i, 1);
+    // 12-18: 같은 회사·같은 나라·같은 출원일에 다른 이름 셋 이상은 한 줄 — 제품군을 한꺼번에 낸 것(12-18 화면: 금호타이어 USPTO 12-16
+    // 'MARSHAL TOUR A/S'·'MARSHAL SPORT A/S'·'MARSHAL HIGHWAY TERRAIN'·'MARSHAL ALL TERRAIN' B 4줄). 등급 높은 줄의 id를 쓰고, 이름들의
+    // 공통 앞말(MARSHAL)이 있으면 그 낱말로 보도 대조. 하나씩은 trademarks 도구에 그대로
+    const byDay = new Map();
+    for (const x of items.filter((y) => y.watch === W.trademarks.label)) {
+      const t = titleOf(x);
+      if (!t || !x.date || t.startsWith(FIGURE)) continue;   // 도형 상표는 위 foldFigurative가 이어진 번호끼리 묶었다(다른 도형일 수 있어 더 안 합침)
+      const k = `${x.company}|${jur(x)}|${x.date}`;
+      if (!byDay.has(k)) byDay.set(k, []);
+      byDay.get(k).push(x);
+    }
+    const drop2 = new Set();
+    for (const g of byDay.values()) {
+      if (g.length < 3) continue;
+      g.sort((a, b) => (a.tier === b.tier ? 0 : a.tier === 'B' ? -1 : 1) || String(titleOf(a)).localeCompare(String(titleOf(b))));
+      const [lead, ...rest] = g;
+      const titles = g.map(titleOf);
+      const words = titles.map((t) => String(t).split(/\s+/));
+      const common = [];
+      for (let i = 0; i < Math.min(...words.map((w) => w.length)); i += 1) {
+        if (words.every((w) => w[i].toLowerCase() === words[0][i].toLowerCase())) common.push(words[0][i]); else break;
+      }
+      const stem = common.join(' ');
+      const abroad = g.filter((x) => /같은 이름 다른 나라 출원/.test(x.fact)).map(titleOf);   // 위에서 나라별로 묶은 이름은 그 사실을 남긴다
+      lead.fact = `${jur(lead)} 상표 출원 ${g.length}건(같은 날 ${lead.date}): ${titles.map((t) => `「${t}」`).join('·')} — 같은 날 한꺼번에 낸 이름들(한 줄로 묶음 · 상품류·번호·출원인은 trademarks)`
+        + `${abroad.length ? ` · 다른 나라에도 같은 이름: ${abroad.map((t) => `「${t}」`).join('·')}` : ''}`;
+      if (stem.length >= 3) lead.check = hint(lead.company, ['상표', stem]);
+      for (const x of rest) drop2.add(x);
+    }
+    if (drop2.size) for (let i = items.length - 1; i >= 0; i -= 1) if (drop2.has(items[i])) items.splice(i, 1);
   }
 
   // 해외 특허 공개(EPO OPS, 주 1회 토요일): 새로 본 EP·WO 공개는 참고(C) — 공개는 출원 약 18개월 뒤라 개발 완료·양산이 아니다.
