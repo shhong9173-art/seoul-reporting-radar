@@ -492,12 +492,15 @@ PRE_TITLE_REQUEST = 16
 
 
 def pretranslate_titles(rows, previous):
-    """지난 번역을 다시 쓸 줄(same_text_identity)을 빼고 남은 제목을 묶어 워커에 — {정리한 제목: 번역}. 실패는 WORKER_FAILS에(그 제목은 하나씩)."""
+    """지난 번역을 다시 쓸 줄(same_text_identity)을 빼고 남은 제목·설명을 묶어 워커에 — {정리한 글: 번역}. 실패는 WORKER_FAILS에(그 글은 하나씩).
+    12-18 저녁: 설명(요약 칸 앞 900자 — translate_selected가 번역에 보내는 그대로)도 같은 묶음으로. 설명은 평균 150자 안팎인데 하나씩 보내면
+    지시문(SYSTEM, 약 800토큰)이 글마다 붙어 무료 한도의 대부분이 지시문 값이었다. 제목을 다 보낸 뒤 설명(출입처 먼저)."""
     cache = {x.get("url"): x for x in previous if isinstance(x, dict)} if isinstance(previous, list) else {}
     # 출입처 외신(beatCompanies)을 먼저 — 한도가 실행 중간에 바닥나면 기자 출입처 기사가 AI 번역을 먼저 받게(12-18)
     ordered = sorted((r for r in rows if isinstance(r, dict)), key=lambda r: not r.get("beatCompanies"))
-    titles = list(dict.fromkeys(clean(r.get("title") or "")[:1000] for r in ordered
-                                if r.get("title") and not same_text_identity(r, cache.get(r.get("url")))))
+    need = [r for r in ordered if r.get("title") and not same_text_identity(r, cache.get(r.get("url")))]
+    titles = list(dict.fromkeys([clean(r.get("title") or "")[:1000] for r in need]
+                                + [clean(str(r.get("summary") or "")[:900])[:1000] for r in need]))
     titles = [t for t in titles if t and not (looks_korean(t) and not re.search(r"[A-Za-z]{3,}", t))]
     out = {}
     for i in range(0, len(titles), PRE_TITLE_REQUEST):
@@ -1281,7 +1284,7 @@ def main() -> None:
         print(f"global worker translation failures: {sum(WORKER_FAILS.values())} — "
               + " / ".join(f"{k} ×{v}" for k, v in WORKER_FAILS.most_common(3)))
     if PRE_TITLES:
-        print(f"global batch titles: 제목 {len(PRE_TITLES)}개를 묶음 번역으로(지시문 한 번에 8개까지)")
+        print(f"global batch titles: 제목·설명 {len(PRE_TITLES)}개를 묶음 번역으로(지시문 한 번에 8개까지)")
     if MYMEMORY_STATS:
         print("global mymemory: " + " · ".join(f"{k} {v}" for k, v in MYMEMORY_STATS.most_common())
               + (" · 이메일 설정됨" if __import__("os").environ.get("MYMEMORY_EMAIL", "").strip() else " · 이메일 없음(익명, 하루 5,000자)"))

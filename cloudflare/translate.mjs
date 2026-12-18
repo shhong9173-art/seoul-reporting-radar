@@ -226,13 +226,17 @@ export function latinKept(src, ko) {
   return (String(ko ?? '').match(/[A-Za-z][A-Za-z0-9&-]+/g) ?? []).every((w) => s.includes(w.toLowerCase()));
 }
 
+// 12-18 저녁: 외신 설명(최대 900자)도 묶음으로 온다 — 제목 기준 줄마다 60토큰이면 긴 설명 번역이 잘린다. 줄마다 원문 길이에 맞춘 상한
+// (요금은 실제 출력 토큰만큼이라 상한을 넉넉히 둬도 더 나가지 않는다)
+export const batchMaxTokens = (texts) => texts.reduce((a, t) => a + Math.max(60, Math.min(400, approxTokens(t) * 2 + 20)), 0) + 40;
+
 async function viaLlmBatch(env, texts, errs = [], uses = null) {
   const order = (goodModel ? [goodModel, ...LLM_MODELS.filter((m) => m !== goodModel)] : LLM_MODELS).filter((m) => !noAccess.has(m));
   for (const model of order) {
     const user = texts.map((t, i) => `${i + 1}. ${t}`).join('\n');
     try {
       const r = await env.AI.run(model, { messages: [{ role: 'system', content: SYSTEM + BATCH_NOTE },
-        { role: 'user', content: user }], max_tokens: 60 * texts.length + 40, temperature: 0.1 });
+        { role: 'user', content: user }], max_tokens: batchMaxTokens(texts), temperature: 0.1 });
       const lines = parseBatch(llmText(r), texts.length);
       meter(uses, model, 'batch', { r, input: SYSTEM + BATCH_NOTE + user, output: lines ? llmText(r) : '' });
       if (!lines) { errs.push(`${modelName(model)}: 묶음 번호 꼴 어긋남`); continue; }
