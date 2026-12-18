@@ -89,6 +89,16 @@ def us_name(make, model, year):
     return old[1] if old and int(year) <= old[0] else model
 
 
+def old_names(make, names):
+    """지금 미국 차명들 → {그때 미국 차명: 그 이름을 쓴 마지막 연식}. 12-19: 통신·결함조사 대조도 옛 차명(OPTIMA·FORTE) 연식을 본다."""
+    out = {}
+    for n in names:
+        old = US_OLD_NAMES.get((make, str(n).upper()))
+        if old:
+            out[old[1]] = max(old[0], out.get(old[1], 0))
+    return out
+
+
 def renamed(us):
     """저장된 '모르는 차명·연식'에 지금이면 다른 미국 차명으로 조회할 것이 있는가 — 한 번 다시 본다."""
     make = us.get("make")
@@ -392,9 +402,18 @@ def link_tsbs(items, tsbs):
         # 12-13: 리콜 조회는 호출 수 때문에 연식을 처음·가운데·끝만 고르지만, 통신은 저장소 안 대조라 그 사이 연식도 다 본다
         # (예: 팰리세이드 2019~2022 생산은 2019·2021·2023만으로 걸러 2020·2022년형만 적힌 통신을 놓칠 수 있었다)
         years = {str(y) for y in range(min(map(int, years)), max(map(int, years)) + 1)} if years else years
+        olds = old_names(found[0], names)
+        # 12-19: K5 1.6T(생산 2019-07~)는 미국에선 2020년형까지 OPTIMA — 통신에 'OPTIMA 2020'으로 적힌 것도 맞춘다(그 이름을 쓴 연식까지만)
+        def row_ok(m):
+            model, ys = str(m.get("model") or "").upper(), {str(y) for y in m.get("years") or []}
+            if model in names:
+                return not years or bool(years & ys)
+            if model in olds:
+                return bool({y for y in (years or ys) if int(y) <= olds[model]} & ys)
+            return False
         for t in tsbs or []:
             keep.pop(t.get("campaign") or t.get("doc") or t.get("id"), None)    # 창에 있는 통신은 아래에서 다시 맞춘다
-            rows = [m for m in t.get("models") or [] if str(m.get("model") or "").upper() in names and (not years or years & {str(y) for y in m.get("years") or []})]
+            rows = [m for m in t.get("models") or [] if row_ok(m)]
             if not rows:
                 continue
             hay = f"{' '.join(t.get('components') or [])} {t.get('summary') or ''}"
@@ -457,11 +476,17 @@ def link_investigations(items, invs):
             continue
         ys = [int(y) for y in re.findall(r"(20\d{2})[-.]\d{1,2}", str(x.get("produced") or ""))]
         lo, hi = (min(ys), max(ys) + 1) if ys else (0, 9999)
+        olds = {}                                     # 12-19: 옛 미국 차명(KIA OPTIMA 등)은 그 이름을 쓴 연식까지만
+        for full in names:
+            mk, n = full.split(" ", 1)
+            for o, last in old_names(mk, [n]).items():
+                olds[f"{mk} {o}"] = max(last, olds.get(f"{mk} {o}", 0))
         keep = {m["key"]: m for m in x.get("usInv") or [] if isinstance(m, dict) and m.get("key")}
         for v in invs:
             key = v.get("action") or v.get("id")
             keep.pop(key, None)
-            rows = [(n, a, b) for n, a, b in _inv_models(v.get("models")) if n in names and a <= hi and b >= lo]
+            rows = [(n, a, b) for n, a, b in _inv_models(v.get("models"))
+                    if (n in names and a <= hi and b >= lo) or (n in olds and a <= min(hi, olds[n]) and b >= lo)]
             if not key or not rows:
                 continue
             hay = f"{v.get('component') or ''} {v.get('subject') or ''} {v.get('summary') or ''}"
