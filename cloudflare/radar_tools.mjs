@@ -238,6 +238,16 @@ export async function health(ctx) {
     const sz = await storeOp(ctx, 'blobs.sizes', { limit: 4 }).catch(() => null);
     if (sz?.rows?.length) out.push(`[기자 전용] · 저장 크기 상위(워커 자원 한도 점검용): ${sz.rows.map((r) => `${r.name} ${(Number(r.n) / 1e6).toFixed(1)}M자`).join(' · ')}`
       + (sz.total ? ` · 전체 ${sz.total.count}개 ${(Number(sz.total.n) / 1e6).toFixed(1)}M자` : ''));
+    // 12-18: 읽기용 축약본(screen.mjs LITE) — 감시를 한꺼번에 읽는 도구가 원본 대신 읽는 사본의 크기. 없으면 다음 수집 때 생기고 그동안 원본을 읽는다
+    const { FEEDS, LITE, LITE_SUFFIX } = await import('./screen.mjs');
+    const blobs = Object.keys(LITE).map((f) => FEEDS[f]?.blob).filter(Boolean);
+    const lz = await storeOp(ctx, 'blobs.sizeOf', { names: blobs.flatMap((b) => [b, b + LITE_SUFFIX]) }).catch(() => null);
+    if (lz?.rows) {
+      const n = new Map(lz.rows.map((r) => [r.name, Number(r.n)]));
+      const m = (v) => `${(v / 1e6).toFixed(v < 1e5 ? 2 : 1)}M자`;
+      out.push(`[기자 전용] · 읽기용 축약본(오늘의 레이더·수집 상태가 원본 대신 읽음): ${blobs.map((b) => (n.has(b + LITE_SUFFIX)
+        ? `${b} ${n.has(b) ? `${m(n.get(b))} → ` : ''}${m(n.get(b + LITE_SUFFIX))}` : `${b} 축약본 없음(다음 수집 때 생김 — 그동안 원본)`)).join(' · ')}`);
+    }
   }
   return textResult(out.join('\n'));
 }

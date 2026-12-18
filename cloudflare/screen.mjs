@@ -150,9 +150,47 @@ export async function handleIngest(request, env, deps = {}) {
   // 실패한 실행에서 이전 문서를 통째로 이어 쓰는 감시(council·dart 거래상대·인도: {**prev, …})는 옛 이력 키를 그대로 들고 온다.
   // 그래도 다시 직렬화하지 않고 끝에 새 키를 덧붙인다 — 같은 키가 두 번이면 자바스크립트·파이썬 JSON 모두 마지막 것을 쓴다.
   const body = !rw ? text : text.replace(/\}\s*$/, () => `,"${RW_KEY}":${JSON.stringify(rw)}}`);  // 함수로 — 글자 속 $ 기호가 치환 문법으로 읽히지 않게
+  // 읽기용 축약본(12-18, LITE): 옛 축약본을 먼저 지우고 원본을 쓴 뒤 새 축약본을 쓴다 — 중간에 실패해도 원본보다 오래된 축약본이 남지 않는다
+  // (축약본이 없으면 읽는 쪽이 원본을 읽는다)
+  const slimOf = LITE[name];
+  if (slimOf) await storeOp(ctx, 'blobs.delete', { name: feed.blob + LITE_SUFFIX }).catch(() => null);
   await storeRawPut(ctx, feed.blob, body);
-  return Response.json({ saved: true, items: doc[feed.list].length });
+  let liteChars = 0;
+  if (slimOf) {
+    try {
+      const slim = JSON.stringify(rw ? { ...slimOf(doc), [RW_KEY]: rw } : slimOf(doc));
+      await storeRawPut(ctx, feed.blob + LITE_SUFFIX, slim);
+      liteChars = slim.length;
+    } catch { liteChars = 0; }
+  }
+  return Response.json({ saved: true, items: doc[feed.list].length, ...(liteChars ? { chars: body.length, liteChars } : {}) });
 }
+
+// 읽기용 축약본(12-18): 오늘의 레이더·radar-items·수집 상태·항목 찾기는 감시 50곳 문서를 한꺼번에 푼다(전체 1,210만 자 — 배포 뒤 점검의
+// Cloudflare 1102 자원 한도). 가장 큰 세 문서의 대부분은 그 도구들이 안 읽는 칸이다 — 굴뚝 1.2M자는 배출구마다 쌓은 측정 이력, 문제 임원 점검
+// 1.1M자는 임원 명단·후보·제재 표, 공장 부지 건축허가 1.1M자는 공장 필지 표·남은 번지. 받을 때 그 칸을 뺀 사본을 함께 두고, 감시를 한꺼번에
+// 읽는 도구만 사본을 읽는다(readFeeds lite). 하나씩 자세히 보는 도구(kr_official·kr_signals)는 원본 그대로.
+export const LITE_SUFFIX = ':lite';
+const omit = (d, keys) => Object.fromEntries(Object.entries(d ?? {}).filter(([k]) => !keys.includes(k)));
+// 굴뚝 사업장: 배경 줄(지금 멈춘 배출구)과 즉시 알림 판단(stackAlert — '가동중지' 신고·멈춘 배출구의 멈춘 뒤 측정값)이 읽는 배출구만 남긴다.
+// 멈춘 배출구의 측정 이력은 멈춘 때(stoppedSince)부터만(zeroOnlyLongStop이 그 앞은 안 본다). 사업장의 다른 칸(이름·평소 움직이던 수 등)은 그대로
+export function liteStackSite(s) {
+  if (!s || typeof s !== 'object' || !s.stacks || typeof s.stacks !== 'object') return s;
+  const stopped = new Set((s.stopped ?? []).map(String));
+  const stacks = {};
+  for (const [c, st] of Object.entries(s.stacks)) {
+    const halted = Array.isArray(st?.status) && st.status[0] === '가동중지';
+    if (!stopped.has(String(c)) && !halted) continue;
+    const since = String(st?.stoppedSince ?? '');
+    stacks[c] = since && Array.isArray(st?.obs) ? { ...st, obs: st.obs.filter((o) => Array.isArray(o) && String(o[0] ?? '') >= since) } : st;
+  }
+  return { ...s, stacks };
+}
+export const LITE = {
+  'kr-stacks': (d) => ({ ...d, sites: (d.sites ?? []).map(liteStackSite) }),
+  'kr-exec-check': (d) => omit(d, ['people', 'candidates', 'sanctions']),
+  'kr-building': (d) => omit(d, ['parcels', 'archLeft', 'archFailed', 'unresolved']),
+};
 
 // 조용한 0건(형식 변경 의심, 11-08): 감시가 '정상'으로 끝났는데 원천이 아무것도 안 돌려주면 실패 감시(#736)로도 안 잡힌다.
 // 원천(checks[].source)마다 정상 실행의 받아 온 줄 수(returned, 없으면 listed)를 최근 6번까지 쌓고,
@@ -247,10 +285,11 @@ export function returnedWatch(prev, doc, nowIso) {
 }
 
 // 감시 여러 곳을 한 번에 읽을 때 동시에 8곳까지만(11-30): 44곳을 한꺼번에 부르면 저장소·워커에 본문 글자가 한꺼번에 쌓인다
-export async function readFeeds(ctx, names, limit = 8) {
+export async function readFeeds(ctx, names, limit = 8, { lite = false } = {}) {
   const out = new Array(names.length);
   let next = 0;
-  const worker = async () => { while (next < names.length) { const i = next++; out[i] = [names[i], await readFeed(ctx, names[i])]; } };
+  const read = lite ? readFeedLite : readFeed;
+  const worker = async () => { while (next < names.length) { const i = next++; out[i] = [names[i], await read(ctx, names[i])]; } };
   await Promise.all(Array.from({ length: Math.min(limit, names.length) }, worker));
   return Object.fromEntries(out);
 }
@@ -258,6 +297,13 @@ export async function readFeeds(ctx, names, limit = 8) {
 export async function readFeed(ctx, name) {
   // 11-30: 본문을 그대로 받아 한 번만 풀고(저장소 1102 자원 한도), 같은 작업자 안 겹친 요청은 푼 문서를 20초 함께 쓴다(store.mjs storeParsed)
   return storeParsed(ctx, FEEDS[name].blob);
+}
+
+// 읽기용 축약본이 있으면 그것을, 없으면(축약 대상이 아니거나 배포 뒤 첫 수집 전) 원본을 읽는다
+export async function readFeedLite(ctx, name) {
+  if (!LITE[name]) return readFeed(ctx, name);
+  const slim = await storeParsed(ctx, FEEDS[name].blob + LITE_SUFFIX);
+  return slim ?? readFeed(ctx, name);
 }
 
 // 평일에만 도는 감시의 '오래됨'은 토·일(KST)을 빼고 잰다. 금요일 오후 결과가 일요일에 '37시간 전 — 실행 실패 가능'으로 뜨면
