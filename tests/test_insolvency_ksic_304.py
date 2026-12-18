@@ -29,6 +29,22 @@ class RemanufacturedPartsTest(unittest.TestCase):
         got = k.pick(cached, "대전회생법원")
         self.assertEqual((got["match"], got["label"]), ("product", "주생산품 낱말"))
 
+    def test_plastic_film_sheet_is_not_a_car_seat_12_19(self):
+        # 12-19 운영: 케이에이치리텍(22212 플라스틱 필름, 주생산품 '플라스틱 필름시트 및 판', 27명) 포괄적 금지명령이 B
+        f = {"rprsntvIndutyCode": "22212", "indutyNm": "플라스틱 필름 제조업", "mainProductCn": "플라스틱 필름시트 및 판",
+             "allEmplyCo": "27", "rnAdres": "울산광역시 울주군 웅촌면"}
+        self.assertEqual(k.factory_match(f), ("related", "플라스틱 제품"))
+        self.assertEqual(k.factory_match({**f, "mainProductCn": "자동차 시트 커버"})[0], "product")
+        self.assertEqual(k.factory_match({**f, "mainProductCn": "시트프레임"})[0], "product")
+        self.assertEqual(k.factory_match({**f, "rprsntvIndutyCode": "25999", "mainProductCn": "강 시트파일"})[0], "product")
+        # 저장된 분류(product로 들고 있는 것)도 다시 매긴다
+        cached = {"v": k.CACHE_VERSION, "match": "product", "factories": 1, "owners": 1,
+                  "cands": [{"m": "product", "l": "플라스틱 제품", "c": "22212", "i": "플라스틱 필름 제조업",
+                             "p": "플라스틱 필름시트 및 판", "e": 27, "a": "울산광역시 울주군 웅촌면 …"}]}
+        got = k.pick(cached, "부산회생법원")
+        self.assertEqual(got["match"], "related")
+        self.assertEqual(k.tier_of("start", got["match"], None, got), "C")
+
 
 if __name__ == "__main__":
     unittest.main()
