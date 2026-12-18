@@ -358,10 +358,42 @@ def prio_shapes(filings):
     return sorted(c.items(), key=lambda kv: -kv[1])[:6]
 
 
+# 12-18: 화제성 기술(영문 제목) — 국내 공개특허 화제성 고르기(radar_tool_views.PATENT_BUZZ_TOPICS)와 같은 무게. 경쟁지 '美 특허 공개' 단독
+# (8~12월 5건)이 고른 기술: 로봇 제어·말로 하는 차량 제어·운전 손잡이·태양전지 신소재. 무게 3 이상만 표시한다(레이더 B — 특허 공개만으로는
+# 단독이 아님). word는 보도 대조 낱말(한글).
+BUZZ_EN = (
+    ("로봇", 4, "로봇", re.compile(r"\bROBOT|HUMANOID|EXOSKELETON|MANIPULATOR|로봇|휴머노이드", re.I)),
+    # 방염·내화 소재(FIRE-RESISTANT 수지 등 화학 출입처의 일상 공개)는 빼고, 소화·열폭주·화재 감지만
+    ("화재·안전", 4, "화재", re.compile(r"\bFIRE\b(?![- ]?(?:RESIST|RETARD|PROOF))|THERMAL RUNAWAY|EXTINGUISH|화재|열폭주|소화\s*(?:시스템|장치|약제|설비)", re.I)),
+    ("차세대 태양전지", 4, "페로브스카이트", re.compile(r"PEROVSKITE|TANDEM (?:SOLAR|CELL|PHOTOVOLTAIC)|페로브스카이트|탠덤", re.I)),
+    ("새 충전 방식", 3, "충전", re.compile(r"WIRELESS (?:CHARG|POWER TRANS)|CHARGING ROBOT|MOBILE CHARG|AUTOMATIC CHARG|BATTERY (?:SWAP|EXCHANG)|"
+                                       r"VEHICLE[- ]TO[- ]GRID|\bV2G\b|BIDIRECTIONAL CHARG|이동형\s*충전|무선\s*충전|충전\s*로봇|자동\s*충전|배터리\s*(?:교체|교환)", re.I)),
+    ("원전·초고압", 3, "원전", re.compile(r"NUCLEAR|REACTOR COOLANT|SMALL MODULAR REACTOR|\bSMR\b|\bFUSION REACTOR|\bHVDC\b|SUPERCONDUCT|원자로|원자력|원전|초전도", re.I)),
+    ("AI", 2, "AI", re.compile(r"ARTIFICIAL INTELLIGENCE|MACHINE LEARNING|DEEP LEARNING|NEURAL NETWORK|LANGUAGE MODEL|GENERATIVE MODEL", re.I)),
+    ("항공 모빌리티", 2, "UAM", re.compile(r"AIR MOBILITY|\bUAM\b|\bEVTOL\b|\bDRONE|UNMANNED AERIAL|FLIGHT CONTROL|VERTICAL TAKE", re.I)),
+)
+BUZZ_MIN = 3
+
+
+def buzz_of(title):
+    """영문(또는 한글) 제목 → 가장 무거운 화제성 기술 {topic, weight, word} 또는 None(무게 BUZZ_MIN 미만 포함)."""
+    hits = [(t, w, word) for t, w, word, rx in BUZZ_EN if rx.search(str(title or ""))]
+    if not hits:
+        return None
+    t, w, word = max(hits, key=lambda h: h[1])
+    return {"topic": t, "weight": w, "word": word} if w >= BUZZ_MIN else None
+
+
 def annotate(doc, prev, idx, now, *, fresh=()):
     """국내 공개 연결 + 회사별 기술 분야(IPC) 이력. fresh(이번에 새로 본 공개)만 '처음 보는 기술 분야' 판정."""
     filings = doc.get("filings") or []
     tally = link_kr(filings, idx)
+    for f in filings:   # 화제성 기술 표시(12-18) — 저장된 공개에도 매번 다시(규칙을 고치면 따라 바뀐다)
+        b = buzz_of(f.get("title")) or buzz_of((f.get("kr") or {}).get("title"))
+        if b:
+            f["buzz"] = b
+        else:
+            f.pop("buzz", None)
     since = (prev or {}).get("ipcHistorySince") or (now.date() - dt.timedelta(days=FIRST_DAYS)).isoformat()
     flag_from = (dt.date.fromisoformat(since) + dt.timedelta(days=NEW_FIELD_AFTER_DAYS)).isoformat()
     hist = {c: set(v) for c, v in ((prev or {}).get("ipcHistory") or {}).items() if isinstance(v, list)}
@@ -715,9 +747,9 @@ def main():
         if refixed or redropped:
             doc["rechecked"] = {"at": now.isoformat(timespec="seconds"), "fixed": refixed, "dropped": redropped}
             print(f"::notice title=epo-patents-recheck::출원인 규칙 다시 적용 — 회사 표시 고침 {refixed} · 뺀 공개 {redropped}")
-        before = json.dumps([(f.get("kr"), f.get("krPriority"), f.get("priorityAbroad")) for f in doc.get("filings") or []], ensure_ascii=False)
+        before = json.dumps([(f.get("kr"), f.get("krPriority"), f.get("priorityAbroad"), f.get("buzz")) for f in doc.get("filings") or []], ensure_ascii=False)
         tally = annotate(doc, previous, kipris, now)
-        after = json.dumps([(f.get("kr"), f.get("krPriority"), f.get("priorityAbroad")) for f in doc.get("filings") or []], ensure_ascii=False)
+        after = json.dumps([(f.get("kr"), f.get("krPriority"), f.get("priorityAbroad"), f.get("buzz")) for f in doc.get("filings") or []], ensure_ascii=False)
         print(f"::notice title=epo-patents::직전 결과(3일 안)가 정상 — EPO를 부르지 않음 · 국내 공개 다시 잇기 {link_note(tally, kipris)}"
               f" · 우선권 꼴 {prio_shapes(doc.get('filings') or [])}")
         if token and (before != after or "ipcHistory" not in previous or refixed or redropped or outside_changed):

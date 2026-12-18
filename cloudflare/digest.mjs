@@ -2664,6 +2664,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
 
   // 해외 특허 공개(EPO OPS, 주 1회 토요일): 새로 본 EP·WO·US 공개는 참고(C) — 공개는 출원 약 18개월 뒤라 개발 완료·양산이 아니다.
   // 같은 패밀리(EP와 WO)는 한 줄. 보도 대조는 하지 않는다(기술 낱말이 영문 제목뿐이라 네이버 대조가 맞지 않음 — patents_abroad에서 직접).
+  // 12-18: 화제성 기술(buzz) 공개만은 회사+한글 기술 낱말+'특허'로 자동 대조한다.
   const epoFam = new Map();
   for (const f of docs['epo-patents']?.filings ?? []) {
     if (!f.isNew) continue;
@@ -2687,10 +2688,16 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const ids = group.map((g) => g.id).join('·');
     // 12-18: 미국(US) 공개도 같은 감시(EPO OPS)에서 — 경쟁지 '美 특허 공개' 단독을 놓쳐서
     const office = { WO: ['국제특허(PCT) 공개', '국제특허(PCT·WO)'], US: ['미국특허 공개', '미국특허(US)'] }[f.country] ?? ['유럽특허 공개', '유럽특허(EP)'];
-    push(nf ? 'B' : 'C', W['epo-patents'], { kind: `${office[0]}${nf ? '(처음 보는 기술 분야)' : ''}`, id: `epo:${f.id}`, date: f.date, company: (f.companies ?? []).join('·'),
+    // 12-18: 화제성 기술(epo_ops_watch.buzz_of — 로봇·화재·페로브스카이트·새 충전·원전, 무게 3 이상)도 확인할 변화(B). 보도 대조는 회사+한글 기술 낱말+특허
+    // (경쟁지 '美 특허 공개' 기사 제목은 '특허'를 쓴다 — 12-15 「한화솔루션, 차세대 태양전지 효율 높일 신소재 美 특허 2건 공개」)
+    const bz = group.find((g) => g.buzz)?.buzz;
+    const firm = (f.companies ?? [])[0];
+    push(nf || bz ? 'B' : 'C', W['epo-patents'], { kind: `${office[0]}${nf ? '(처음 보는 기술 분야)' : bz ? `(화제성: ${bz.topic})` : ''}`, id: `epo:${f.id}`, date: f.date, company: (f.companies ?? []).join('·'),
+      ...(bz && firm ? { check: hint(firm, [bz.word, '특허']) } : {}),
       fact: `${office[1]} 공개 ${kr?.title ? `「${kr.title}」(영문 「${f.title ?? '?'}」)` : `「${f.title ?? '제목 없음'}」`} (공개 ${f.date ?? '?'}, ${ids}${(f.ipc ?? []).length ? `, IPC ${f.ipc.slice(0, 2).join('·')}` : ''}`
         + `${kr ? `, 국내 공개 ${kr.publicationNumber ?? kr.applicationNumber}(${kr.publicationDate ?? '?'})` : krp ? `, 국내 우선권 출원 ${krp}` : krPct ? `, 우선권 한국 특허청 PCT ${krPct}` : pct ? `, 우선권 PCT ${pct[0]}(먼저 낸 곳 미확인)` : abroad && ownFilingOnly(group.find((g) => g.priorityAbroad)) ? `, ${ownFilingNote(group.find((g) => g.priorityAbroad))} — 국내 출원이 없을 수 있음` : abroad ? `, 외국 출원 우선권(${abroad.join('·')}) — 국내보다 해외 먼저일 수 있음` : pr[0] ? `, 우선권 ${pr[0].number}` : ''})`
-        + `${nf ? ` · 처음 보는 기술 분야(이력 ${docs['epo-patents']?.ipcHistorySince ?? '?'}부터): ${nf} — 새 사업 단서일 뿐 진출 확정 아님` : ''}`,
+        + `${nf ? ` · 처음 보는 기술 분야(이력 ${docs['epo-patents']?.ipcHistorySince ?? '?'}부터): ${nf} — 새 사업 단서일 뿐 진출 확정 아님` : ''}`
+        + `${bz ? ` · 화제성 기술 '${bz.topic}' — 특허 공개만으로는 단독이 아님(적용·사업화 확인)` : ''}`,
       url: f.url });
   }
 
