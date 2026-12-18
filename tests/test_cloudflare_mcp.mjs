@@ -7875,7 +7875,7 @@ test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕
     { id: 'mx:28TM2026I0031:26-60', country: '멕시코', company: '포스코', code: '28TM2026I0031', kindKo: '연방 환경영향평가 신청 접수', tier: 'A', matchedBy: '신청인', posted: '2026-12-10',
       gaceta: '60/26', section: 'PROYECTOS INGRESADOS AL PEIA EN LA DGIRA, DEL 03 AL 09 DE DICIEMBRE DE 2026', promovente: 'POSCO MEXICO S.A. DE C.V.',
       snippet: '2 TAMAULIPAS ALTAMIRA 28TM2026I0031 POSCO MEXICO S.A. DE C.V. AMPLIACION DE LINEA DE GALVANIZADO MIA.-PARTICULAR 30-NOV-26', url, firstSeen: now, lastSeen: now },
-    { id: 'mx:05CO2026I0099:26-59', country: '멕시코', company: '현대모비스', code: '05CO2026I0099', kindKo: '연방 환경영향평가 결정', tier: 'B', matchedBy: '신청인', posted: '2026-12-03',
+    { id: 'mx:05CO2026I0099:26-59', country: '멕시코', company: '현대모비스', code: '05CO2026I0099', kindKo: '연방 환경영향평가 결정', tier: 'B', matchedBy: '신청인', spanEnd: '2026-12-03',   // 12-19: 머리 날짜 못 읽은 호 — 절 기간 끝
       gaceta: '59/26', section: 'RESOLUTIVOS EMITIDOS', promovente: 'HYUNDAI MOBIS MEXICO S. DE R.L. DE C.V.', snippet: '1 COAHUILA RAMOS ARIZPE 05CO2026I0099 HYUNDAI MOBIS MEXICO S. DE R.L. DE C.V. PLANTA DE MODULOS',
       url: url.replace('0060', '0059'), baseline: true, firstSeen: now, lastSeen: now },
     { id: 'mx:19NL2026I0007:26-60', country: '멕시코', company: '기아', code: '19NL2026I0007', kindKo: '연방 환경영향평가 신청 접수', tier: 'C', matchedBy: '사업 설명 언급', posted: '2026-12-10',
@@ -7896,7 +7896,7 @@ test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕
   const p = (await call('partner_filings', { source: 'EIA' }, opts)).text;
   assert.match(p, /\] 출입처 공고 2건\n {3}멕시코: 원천 ok · 마지막 관보 60호 · 이번에 읽은 호 1\(사업 열쇠 37줄\) · 새 출입처 줄 2\n/);
   assert.match(p, /- \[신규\] 2026-12-10 · A · 포스코 · 멕시코 · 연방 환경영향평가 신청 접수 · 사업 열쇠 28TM2026I0031 · 관보 60\/26호\n {3}신청인 칸 「POSCO MEXICO S\.A\. DE C\.V\.」 · 절 「PROYECTOS INGRESADOS AL PEIA EN LA DGIRA, DEL 03 AL 09 DE DICIEMBRE DE 2026」\n {3}대목 「2 TAMAULIPAS ALTAMIRA 28TM2026I0031 POSCO MEXICO[^」]*」\n {3}원문: https:\/\/sinat\.semarnat\.gob\.mx:8443\/Gacetas\/archivos2026\/gaceta_0060-26\.pdf/);
-  assert.match(p, /- \[기준선\] 2026-12-03 · B · 현대모비스 · 멕시코 · 연방 환경영향평가 결정 · 사업 열쇠 05CO2026I0099 · 관보 59\/26호/);
+  assert.match(p, /- \[기준선\] 게재일 미기재\(절에 적힌 기간 끝 2026-12-03\) · B · 현대모비스 · 멕시코 · 연방 환경영향평가 결정 · 사업 열쇠 05CO2026I0099 · 관보 59\/26호/);
   assert.match(p, /\(참고\(C\) 공고 1건 숨김 — [^\n]*·멕시코 사업 설명에만 이름: include_routine=true\)/);
   assert.doesNotMatch(p, /PROVEEDORA/);
   const all = (await call('partner_filings', { source: 'EIA', include_routine: true }, opts)).text;

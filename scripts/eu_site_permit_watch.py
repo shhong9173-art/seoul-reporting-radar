@@ -880,6 +880,28 @@ def mx_date(text):
         return None
 
 
+# 12-19 운영: 관보 62/26호는 머리 날짜('Ciudad de México, a … de … de 2026')를 못 읽어 기아 결정 줄이 '날짜 미기재'로만 나왔다 — 절 제목에는
+# 다루는 기간이 있다('RESOLUTIVOS EMITIDOS …, DEL 10 AL 16 DE DICIEMBRE DE'(해는 잘림)). 게재일 대신 그 기간의 끝을 따로 적는다(게재일 아님)
+MX_SPAN_END = re.compile(r"\bAL\s+(\d{1,2})\s+DE\s+([A-ZÁÉÍÓÚÑ]+)(?:\s+DE(?:L)?\s+(\d{4}))?", re.I)
+
+
+def mx_span_end(head, year, today):
+    """절 제목의 'DEL 10 AL 16 DE DICIEMBRE DE 2026' → 기간 끝 YYYY-MM-DD. 해가 잘렸으면 관보 해(year), 그 날이 오늘보다 뒤면 한 해 앞."""
+    m = MX_SPAN_END.search(head or "")
+    if not m:
+        return None
+    mon = MX_MONTHS.get(m.group(2).lower().replace("á", "a").replace("é", "e").replace("í", "i").replace("ó", "o").replace("ú", "u"))
+    if not mon:
+        return None
+    try:
+        d = dt.date(int(m.group(3) or year), mon, int(m.group(1)))
+        if not m.group(3) and today and d > today:
+            d = d.replace(year=d.year - 1)
+        return d.isoformat()
+    except ValueError:
+        return None
+
+
 MX_SUFFIX = re.compile(r"S\.?\s?A\.?\s?P\.?\s?I\.?(?:\s+DE\s+C\.?\s?V\.?)?|S\.?\s?DE\s+R\.?\s?L\.?(?:\s+DE\s+C\.?\s?V\.?)?|S\.?\s?A\.?\s+DE\s+C\.?\s?V\.?|"
                        r"S\.?\s?A\.?\s?B\.?(?:\s+DE\s+C\.?\s?V\.?)?|\bS\.\s?A\.|\bS\.\s?C\.|\bA\.\s?C\.", re.I)
 
@@ -1017,9 +1039,10 @@ def mexico(now, prev, get, sleep, stamp, pdf=mx_pdf_text):
             ko, tier = mx_kind(head)
             if how != "신청인":
                 tier = "C"
+            span = None if day else mx_span_end(head, gy, dt.date.fromisoformat(stamp[:10]))
             rec = {"id": rid, "country": "멕시코", "company": who, "code": clave, "kindKo": ko, "tier": tier, "matchedBy": how,
                    "posted": day, "gaceta": f"{n}/{gy % 100:02d}", "section": head[:200], "promovente": after[:160],
-                   "snippet": body[:600], "url": url, "firstSeen": stamp, "lastSeen": stamp}
+                   "snippet": body[:600], "url": url, "firstSeen": stamp, "lastSeen": stamp, **({"spanEnd": span} if span else {})}
             recent = bool(day) and day >= fresh_from
             if first and not recent:
                 rec["baseline"] = True
@@ -1032,7 +1055,7 @@ def mexico(now, prev, get, sleep, stamp, pdf=mx_pdf_text):
                 continue
             events.append({"id": rid, "kind": f"멕시코 공장 {ko}", "tier": tier, "company": who, "country": "멕시코", "date": day,
                            "detectedAt": stamp, "url": url,
-                           "text": f"멕시코 환경부 환경영향평가 관보 {rec['gaceta']}호({day or '날짜 미기재'}) · {ko} · 사업 열쇠 {clave} · "
+                           "text": f"멕시코 환경부 환경영향평가 관보 {rec['gaceta']}호({day or (f'게재일 미기재 — 절에 적힌 기간 끝 {span}' if span else '날짜 미기재')}) · {ko} · 사업 열쇠 {clave} · "
                                    f"{'신청인' if how == '신청인' else '사업 설명'} 줄 「{after[:160]}」 · 대목 「{body[:240]}」"
                                    " · 멕시코 연방 환경부 공개 관보(환경영향평가 신청·결정 — 허가·착공 확정 아님, 규모·일정은 원문 PDF·회사 확인)"})
             have.add(rid)
