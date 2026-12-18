@@ -240,10 +240,11 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
   const order = [...events].sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3) || String(b.detectedAt).localeCompare(String(a.detectedAt)));
   for (const e of order.slice(0, limit)) {
     const oneSide = ['missing', 'still'].includes(e.pair?.state) ? ' · 한쪽만 바뀜' : '';
+    // 12-19: 같은 대표급 자리에 빠진 이름 하나·새 이름 하나(수집기 pair_swaps) — 새 이름 줄이 교체 한 줄, 빠진 이름 줄은 참고(C)로 그 줄을 가리킨다
     // 12-19 운영: 현대차 유럽 법인 뉴스룸(자사 해외 법인 — 한국 언급 조건 없음)의 「HMETC 법인장 선임」이 '본사 보도자료(한국 언급·인사)'·
     // '인사 낱말 둘레의 한국 언급'으로 나왔다 — 본사도 아니고 한국 언급으로 잡은 것도 아니다. 수집기 글('자사 법인 뉴스룸')로 가린다
     const own = e.kind === 'release' && /자사 법인 뉴스룸/.test(e.text ?? '');
-    out.push(`- ${kstAt(e.detectedAt)} · ${e.tier} · ${e.company} · ${e.registry && e.kind === 'recent' ? '최근 선임(등기에 적힌 날짜)' : own ? '자사 해외 법인 보도자료(인사)' : LDR_KIND[e.kind] ?? e.kind}${e.top ? ' · 대표급' : ''}${oneSide}${e.stale ? ' · 옛 기록 정리' : ''}`);
+    out.push(`- ${kstAt(e.detectedAt)} · ${e.tier} · ${e.company} · ${e.registry && e.kind === 'recent' ? '최근 선임(등기에 적힌 날짜)' : own ? '자사 해외 법인 보도자료(인사)' : e.replaces ? '교체로 보임(같은 자리 새 이름·빠진 이름)' : e.replacedBy ? '빠진 이름(교체 줄에 묶음)' : LDR_KIND[e.kind] ?? e.kind}${e.top ? ' · 대표급' : ''}${oneSide}${e.stale ? ' · 옛 기록 정리' : ''}`);
     out.push(`   ${e.text}`);
     if (e.pair) out.push(pairLine(e));
     out.push(`   원문: ${e.url}`);

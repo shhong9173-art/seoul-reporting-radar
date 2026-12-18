@@ -980,7 +980,37 @@ def make_events(page, added, removed, changed, stamp, src, day, terms=None, date
                 stale = f"등기에 적힌 선임일 {dated[e['name']]['date']} — 옛 기록이 새로 나타난 것으로 보임"
         if stale:
             e.update(tier="C", stale=stale, text=f"{e['text']} — 참고: {stale}")
+    if src == "prev":
+        pair_swaps(out)
     return out
+
+
+def top_roles(title):
+    """직함에서 대표급 자리 낱말({정규화: 그 자리가 적힌 조각}) — 'SEVP, DL Chemical / Chairman of the Board' → {'chairman': 'Chairman of the Board'}."""
+    roles = {}
+    for part in str(title or "").split(" / "):
+        m = TOP.search(part.strip())
+        if m:
+            roles.setdefault(re.sub(r"\s+", " ", m.group(0)).lower(), part.strip())
+    return roles
+
+
+def pair_swaps(out):
+    """12-19 운영: Kraton 이사회 의장 교체(Joongshik Suh 빠짐·Kilsu Kim 새로, 둘 다 「Chairman of the Board」)가 대표급 A 두 줄로 따로 올라
+    알림·보도 대조가 두 번 갔다. 한 페이지 한 실행에서 같은 대표급 자리 하나에 빠진 이름 하나·새 이름 하나뿐이면 교체로 묶는다 — 새 이름 줄에
+    전임을 붙이고(replaces), 빠진 이름 줄은 참고(C)로 내려 그 줄을 가리킨다(replacedBy). 같은 자리에 둘 이상이면 묶지 않는다(누가 누구 뒤인지 모름)."""
+    adds = [(e, top_roles(e["title"])) for e in out if e["kind"] == "added" and e.get("top")]
+    rems = [(e, top_roles(e["title"])) for e in out if e["kind"] == "removed" and e.get("top")]
+    for key in sorted({k for _, r in adds for k in r} & {k for _, r in rems for k in r}):
+        a = [(e, r) for e, r in adds if key in r]
+        b = [(e, r) for e, r in rems if key in r]
+        if len(a) != 1 or len(b) != 1 or a[0][0].get("replaces") or b[0][0].get("replacedBy"):
+            continue
+        (new, nr), (gone, _) = a[0], b[0]
+        new["replaces"] = {"name": gone["name"], "title": gone["title"], "id": gone["id"]}
+        new["text"] += f" — 같은 자리(「{nr[key]}」)에서 같은 때 빠진 이름: {gone['name']} — 교체로 보임"
+        gone.update(replacedBy=new["id"], tier="C" if gone["tier"] in ("A", "B") else gone["tier"],
+                    text=f"{gone['text']} — 참고: 같은 자리 새 이름 {new['name']} 줄에 교체로 묶음")
 
 
 # 12-11: 본사 뉴스룸 공식 RSS(page.feed='rss') — 한국 언급과 인사 낱말이 함께 있는 보도자료만 올린다(기자 승인 '전부 업데이트' ④ 본사 인사 발표 감시).

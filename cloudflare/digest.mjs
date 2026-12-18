@@ -2934,7 +2934,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // 12-11: 회사 화면 ↔ 등기 짝에서 한쪽만 바뀐 변화는 사실 줄 끝에 짝 쪽 상태(수집기 annotate_pairs — 매 실행 다시 봄)
     const side = ['missing', 'still'].includes(e.pair?.state)
       ? ` · 한쪽만 바뀜(${e.pair.label ?? '짝 페이지'}엔 ${e.pair.state === 'missing' ? '아직 없음' : '아직 남아 있음'})` : '';
-    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['leadership-watch'], { kind: LDR[e.kind] ?? '경영진 페이지 변화', id: e.id, date: e.detectedAt,
+    // 12-19: 같은 대표급 자리 교체(수집기 pair_swaps)는 새 이름 줄 하나로 — 빠진 이름 줄은 수집기가 참고(C)로 내린다
+    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['leadership-watch'], { kind: e.replaces ? '경영진 교체' : LDR[e.kind] ?? '경영진 페이지 변화', id: e.id, date: e.detectedAt,
       company: e.company, fact: e.text + side, url: e.url, check: press.length ? hint(press[0], terms, [], [], [], either, press.slice(1)) : undefined });
   }
   return items;

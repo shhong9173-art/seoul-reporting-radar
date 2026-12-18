@@ -708,6 +708,26 @@ class RegistryStaleRecords(unittest.TestCase):
         self.assertEqual((evs[0]["tier"], evs[0].get("ended"), evs[0].get("stale")), ("A", None, None))   # 회사 화면은 등기 끝난 날을 쓰지 않는다
 
 
+    def test_same_top_seat_swap_is_one_line_12_19(self):
+        # 12-19 운영: Kraton 이사회 의장 교체가 A 두 줄(새 이름·빠진 이름)로 따로 올랐다 — 같은 자리 하나·하나면 새 이름 줄로 묶는다(가상 이름)
+        added = [("New Chair", "Executive Vice President, CTO, Parent Co / Chairman of the Board"), ("New Analyst", "Analyst")]
+        removed = [("Old Chair", "Executive Vice President, Parent Co / Chairman of the Board")]
+        ev = {e["name"]: e for e in w.make_events(PAGE, added, removed, [], NOW.isoformat(), "prev", "2026-12-17")}
+        new, gone = ev["New Chair"], ev["Old Chair"]
+        self.assertEqual((new["tier"], gone["tier"]), ("A", "C"))
+        self.assertEqual((new["replaces"]["name"], gone["replacedBy"]), ("Old Chair", new["id"]))
+        self.assertIn("같은 자리(「Chairman of the Board」)에서 같은 때 빠진 이름: Old Chair — 교체로 보임", new["text"])
+        self.assertIn("참고: 같은 자리 새 이름 New Chair 줄에 교체로 묶음", gone["text"])
+        self.assertNotIn("replaces", ev["New Analyst"])
+        # 같은 자리에 새 이름이 둘이면 누가 뒤인지 모른다 — 묶지 않음
+        two = w.make_events(PAGE, added + [("Other Chair", "Chairman")], removed, [], NOW.isoformat(), "prev", "2026-12-17")
+        self.assertFalse(any(e.get("replaces") or e.get("replacedBy") for e in two))
+        self.assertEqual({e["tier"] for e in two if e["name"] != "New Analyst"}, {"A"})
+        # 웹 아카이브 비교(바뀐 날 모름)는 묶지 않음
+        wb = w.make_events(PAGE, added, removed, [], NOW.isoformat(), "wayback", "2026-10-26")
+        self.assertFalse(any(e.get("replaces") for e in wb))
+
+
 class JointStockRegister(unittest.TestCase):
     """12-11: 주식회사(a.s.) 등기 — 기관 없이 적힌 직무 이름(předseda·místopředseda·člen)은 기관을 붙여 푼다(가상 법인·가상 이름)."""
     BODY = {"icoId": "11112222", "zaznamy": [{"primarniZaznam": True,

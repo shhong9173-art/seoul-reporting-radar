@@ -7599,6 +7599,34 @@ test('해외 법인 경영진(leadership-watch, 12-17): 폴란드 등기 일일 
   assert.doesNotMatch(p, /이름은 API가 가림/);
 });
 
+test('해외 법인 경영진(leadership-watch, 12-19): 같은 대표급 자리 교체는 새 이름 줄 하나(A, 경영진 교체) · 빠진 이름은 참고(C)로 그 줄을 가리킴', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const url = 'https://example.com/board';
+  const base = { pageId: 'ex-board', company: 'DL케미칼', label: '가상 자회사 이사회', url, press: ['가상자회사'], detectedAt: now, source: 'prev', top: true };
+  const doc = { schema: 'leadership_watch/v1', generatedAt: now, status: 'complete', rules: [],
+    pages: [{ id: 'ex-board', company: 'DL케미칼', label: '가상 자회사 이사회', url, press: ['가상자회사'], status: 'ok', count: 5, people: {} }],
+    checks: [{ source: '가상 자회사 이사회', status: 'ok' }],
+    events: [
+      { ...base, id: 'ldr:ex-board:new', kind: 'added', name: 'New Chair', title: 'EVP / Chairman of the Board', tier: 'A',
+        replaces: { name: 'Old Chair', title: 'EVP / Chairman of the Board', id: 'ldr:ex-board:old' },
+        text: '가상 자회사 이사회 공식 페이지에 새 이름: New Chair — 「EVP / Chairman of the Board」 (직전 확인 2026-12-17 대비) — 같은 자리(「Chairman of the Board」)에서 같은 때 빠진 이름: Old Chair — 교체로 보임' },
+      { ...base, id: 'ldr:ex-board:old', kind: 'removed', name: 'Old Chair', title: 'EVP / Chairman of the Board', tier: 'C', replacedBy: 'ldr:ex-board:new',
+        text: '가상 자회사 이사회 공식 페이지에서 빠진 이름: Old Chair(직전 직함 「EVP / Chairman of the Board」) (직전 확인 2026-12-17 대비) — 참고: 같은 자리 새 이름 New Chair 줄에 교체로 묶음' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('radar_today', {}, opts);
+  const a = r.text.split('[A · ')[1].split('[B · ')[0];
+  assert.match(a, /해외 법인 경영진\(인사\) · DL케미칼\n {3}가상 자회사 이사회 공식 페이지에 새 이름: New Chair[^\n]+빠진 이름: Old Chair — 교체로 보임/);
+  assert.match(a, /\] 1건\n/);
+  assert.doesNotMatch(a, /Old Chair\(직전 직함/);
+  const radar = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  assert.deepEqual(radar.items.filter((x) => x.id.startsWith('ldr:ex-board:')).map((x) => x.id), ['ldr:ex-board:new']);   // 보도 대조는 한 번
+  const p = (await call('page_changes', { section: 'leadership' }, opts)).text;
+  assert.match(p, /- [^\n]+ · A · DL케미칼 · 교체로 보임\(같은 자리 새 이름·빠진 이름\) · 대표급\n/);
+  assert.match(p, /- [^\n]+ · C · DL케미칼 · 빠진 이름\(교체 줄에 묶음\) · 대표급\n/);
+});
+
 test('해외 법인 경영진(leadership-watch, 12-17): 등기 호출 제한(429) 대기는 실패가 아니라 대기 · 직전 결과를 둔 등기는 조회 시각과 함께', async () => {
   const opts = PRIVATE();
   const env = opts.env;
