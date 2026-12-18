@@ -1327,6 +1327,31 @@ class DutyRates(unittest.TestCase):
                            "[[Page 27253]]\nSeAH Steel Corporation........ 9.80\n----------------------------------------\nDisclosure\nCommerce intends\n")
         self.assertEqual(rows, [("Hyundai Steel Company and Hyundai Steel Pipe Co., Ltd", 1.23), ("SeAH Steel Corporation", 9.8)])
 
+    def test_subsidiary_only_row_is_marked_12_18(self):
+        # 12-18 운영: 美 용접 라인파이프 반덤핑 연례재심 최종(12-17 관보 2026-25716) 표의 줄은 'Hyundai Steel Pipe Co., Ltd. 2.35'(현대스틸파이프)인데
+        # 레이더가 '현대제철 2.35%'로 적었다 — 출입처 묶음은 현대제철 그대로, 줄에 자회사 이름을 붙인다
+        table = ("------------------------------------------------------------------------\n"
+                 "Weighted-average\nProducer or exporter dumping margin\n(percent)\n"
+                 "------------------------------------------------------------------------\n"
+                 "Hyundai Steel Pipe Co., Ltd.................... 2.35\n"
+                 "SeAH Steel Corporation......................... 0.00\n"
+                 "AJU Besteel Co., Ltd........................... 2.35\n"
+                 "Husteel Co., Ltd............................... 2.35\n"
+                 "NEXTEEL Co., Ltd............................... 2.35\n"
+                 "------------------------------------------------------------------------\nDisclosure\nWe intend\n")
+        t = w.rate_table(table, "Welded Line Pipe From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024")
+        self.assertEqual({k: (v["rate"], v.get("affiliate")) for k, v in t["rates"].items()}, {"현대제철": (2.35, "현대스틸파이프"), "세아제강": (0.0, None)})
+        self.assertEqual(t["v"], w.RATE_RULES)
+        # 본사와 자회사가 한 줄(묶음 세율)이면 본사 줄이다
+        self.assertEqual(w.affiliate_of("현대제철", "Hyundai Steel Company; Hyundai Steel Pipe Co.,"), {})
+        self.assertEqual(w.affiliate_of("현대제철", "Hyundai Steel Company and Hyundai Steel Pipe Co., Ltd"), {})
+        self.assertEqual(w.affiliate_of("현대제철", "Hyundai Steel Company"), {})
+        self.assertEqual(w.affiliate_of("세아제강", "Hyundai Steel Pipe Co., Ltd."), {})
+        # 크게 바뀐 세율에도 자회사 이름이 따라간다
+        row = {"title": "Welded Line Pipe From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024",
+               "rateTable": t, "prior": {"final": {"rates": {"현대제철": 9.0}, "othersRate": None}}}
+        self.assertEqual(w.rate_change(row), [("현대제철", 2.35, 9.0)])
+
     def fr_get(self, docket_docs, bodies, calls):
         def get(url, params=None, headers=None, timeout=None):
             calls.append((url, dict(params or [])))
