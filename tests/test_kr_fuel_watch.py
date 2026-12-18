@@ -227,6 +227,27 @@ class Board:
         return Resp(f"<p>전체 4,177건</p><ul>{rows}</ul>")
 
 
+class RadioBoard(Board):
+    """무상점검 게시판 + 국립전파연구원 새 인증 목록(12-18) — rra.go.kr 주소는 전파인증 목록·상세로."""
+
+    def __init__(self, titles, rra_rows, down=False):
+        super().__init__(titles, down=down)
+        self.rra_rows = rra_rows
+
+    def get(self, url, headers=None, timeout=None):
+        if "rra.go.kr" in url:
+            if url.endswith("robots.txt"):
+                return Resp("User-agent: *\nAllow: /\n", 200)
+            if "A_b_newlist.do" in url and "cpage" not in url:
+                rows = "".join(f'<tr><td>{d}</td><td>적합인증</td><td><a href="/ko/license/A_b_popup.do?app_no={a}">{dev}</a></td><td>{m}</td><td>{f}</td><td>한국</td></tr>'
+                               for d, a, dev, m, f in self.rra_rows)
+                return Resp(f"<table>{rows}</table>")
+            if "A_b_popup.do" in url:
+                return Resp("<table><tr><th>상호</th><td>현대자동차(주)</td></tr><tr><th>모델명</th><td>RION-RC1</td></tr></table>")
+            return Resp("<table></table>")
+        return super().get(url, headers=headers, timeout=timeout)
+
+
 class Build(unittest.TestCase):
     """연비 목록과 무상점검·수리 게시판은 한 저장소에 싣되 따로 읽는다(11-14)."""
     KEYS = [("key", "KR_FUEL_API_KEY")]
@@ -276,6 +297,17 @@ class Build(unittest.TestCase):
         self.assertEqual([c["status"] for c in doc2["checks"]], ["ok", "failed"])
         self.assertTrue(doc2["freeRepair"]["stale"])
         self.assertEqual(len(doc2["freeRepair"]["items"]), 1)
+
+    def test_radio_certs_section_and_carry_over_12_18(self):
+        rows = [("2026-10-28", "A1", "특정소출력 무선기기", "RION 로봇 제어기", "현대자동차(주)"), ("2026-10-28", "X1", "무선랜", "AE-1", "(주)현대오토에버")]
+        doc, info = k.build(None, NOW, self.KEYS, get=api(BASE), session=RadioBoard([self.OLD_POST], rows), sleep=lambda s: None, radio=True)
+        self.assertEqual([c["source"] for c in doc["checks"]][2], "국립전파연구원 적합성평가(전파인증) 새 목록·처분 목록")
+        self.assertEqual([(x["id"], x["company"], x["tier"]) for x in doc["radioCerts"]["items"]], [("rra:A1", "현대차", "A")])
+        self.assertEqual((doc["status"], info["radio"]["newBeat"]), ("complete", 1))
+        # radio를 끈 실행(낮 실행 등)은 직전 구역을 그대로 둔다 — 연비 목록을 새로 받아도
+        doc2, _ = k.build(doc, NOW + dt.timedelta(days=1), self.KEYS, get=api(BASE), session=Board([self.OLD_POST]), sleep=lambda s: None)
+        self.assertEqual(doc2["radioCerts"]["items"][0]["id"], "rra:A1")
+        self.assertEqual(len(doc2["checks"]), 2)
 
     def test_free_repair_notice_is_checked_against_us_recalls_and_retiered(self):
         # 11-22: 국내 무상수리 공지 ↔ 미국 NHTSA 리콜(free_repair_us.py) — 미국 리콜이 두 달 넘게 앞서면 A

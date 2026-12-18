@@ -1872,6 +1872,40 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       url: x.url, check: withAlts(hint(x.company, [model, '무상수리'], [model], model ? [model] : []), modelAlts ? { [model]: modelAlts } : null) });
   }
 
+  // 국립전파연구원 전파인증(kr-fuel 저장소의 radioCerts 구역, kr_radio_cert.py, 12-18): 출입처 상호의 새 인증·처분.
+  // 12-16 경쟁지 단독 「현대차, 로봇 두뇌 모델 'RION' 첫 전파인증…대량생산 기반 확보」가 이 공개 기록에서 나왔다(레이더에 없던 원천).
+  // 화제성 낱말(로봇·드론·위성 등) 인증과 처분은 A(수집기 등급), 그 밖 B. 같은 날 같은 회사 B가 RADIO_GROUP건 넘으면 한 줄로 묶는다(옛 id는 aka).
+  const RADIO_CERT = { label: '국내 전파인증', tool: 'kr_fuel' };
+  const rcRows = (docs['kr-fuel']?.radioCerts?.items ?? []).filter((x) => x.company && !x.nameCheck && ['A', 'B'].includes(x.tier) && (!x.baseline || all)
+    && (recent(x.firstSeen) || all || String(x.date ?? '') >= cutDay));
+  const rcGroups = new Map();
+  for (const x of rcRows) if (x.tier === 'B' && !x.disposition) rcGroups.set(`${x.company}|${x.date}`, [...(rcGroups.get(`${x.company}|${x.date}`) ?? []), x]);
+  for (const x of rcRows) {
+    const model = x.modelFull || x.model || '';
+    const token = (String(model).match(/[A-Za-z][A-Za-z0-9]{2,}/) ?? [])[0];
+    if (x.disposition) {
+      push('A', RADIO_CERT, { kind: '전파인증 처분', id: x.id, date: x.date || x.firstSeen, company: x.company,
+        fact: `국립전파연구원 전파인증 처분(${x.result || '조치 결과 ?'}): ${x.firmFull || x.firm} · 인증번호 ${x.certNo || '?'} · 모델 ${x.model || '?'} · 처분일 ${x.date || '?'}`
+          + `${x.reason ? ` · 처분 사유 「${clipAt(x.reason, 140)}」` : ''} — 대상 기기·조치 범위는 원문 확인`,
+        url: x.url, check: hint(x.company, [token || '전파', x.result || '처분'], [], token ? [token] : []) });
+      continue;
+    }
+    const grp = rcGroups.get(`${x.company}|${x.date}`) ?? [];
+    if (x.tier === 'B' && grp.length > RADIO_GROUP) {
+      if (grp[0] !== x) continue;
+      const shown = grp.slice(0, 4).map((g) => `${g.deviceFull || g.device} 모델 ${g.modelFull || g.model}`);
+      push('B', RADIO_CERT, { kind: '전파인증 여러 건', id: `rragrp:${x.company}:${x.date}`, aka: grp.map((g) => g.id), date: x.date || x.firstSeen, company: x.company,
+        fact: `국립전파연구원 전파인증 ${grp.length}건(${x.date}): ${x.firmFull || x.firm} — ${shown.join(' / ')}${grp.length > 4 ? ` 외 ${grp.length - 4}건` : ''} — 전부는 kr_fuel(출시·양산 확정 아님)`,
+        url: x.url });
+      continue;
+    }
+    const word = (String(x.why ?? '').match(/'([^']+)'/) ?? [])[1];
+    push(x.tier, RADIO_CERT, { kind: `전파인증${x.tier === 'A' && word ? `(화제성: ${word})` : ''}`, id: x.id, date: x.date || x.firstSeen, company: x.company,
+      fact: `국립전파연구원 전파인증(${x.kind || '구분 ?'})${x.tier === 'A' && word ? ` — 화제성 낱말 '${word}'` : ''}: ${x.firmFull || x.firm} · ${x.deviceFull || x.device} · 모델 ${model || '?'}${x.certNo ? ` · 인증번호 ${x.certNo}` : ''}`
+        + ` · 제조국 ${x.nation || '?'} · 인증일 ${x.date || '?'}${x.detail === 'ok' ? '' : ' · 상세 창 미확인'} — 전파인증은 출시·양산 확정이 아님(무엇에 쓰는 기기인지 회사 확인)`,
+      url: x.url, check: hint(x.company, token ? [token, '전파인증'] : [word || '전파인증', '인증'], [], token ? [token] : []) });
+  }
+
   const pf = docs['partner-filings'];
   const pfBase = baselineOf(pf?.items ?? []);
   for (const x of pf?.items ?? []) {
@@ -3580,6 +3614,8 @@ function safeAhead(docs, nowMs) {
 // (가상 엔진음 31.9·로봇 타스크 49.7·이동형 충전 0.8시간). 화제성 특허 줄에 같은 꼴로 붙인다
 // 해외 특허 공개 화제성 줄을 확인할 변화(B)로 두는 최대 수(12-18) — 나머지는 참고(C)
 export const EPO_BUZZ_B = 5;
+// 같은 날 같은 회사 전파인증 B를 한 줄로 묶는 문턱(12-18 — 하루 몇 건인지 아직 모름, 운영 보고 조정)
+export const RADIO_GROUP = 3;
 
 const PACE_KINDS = {
   fr: { test: (a) => /^fr:/.test(String(a.best.id)) || /Antidumping|Countervailing|Anti-Dumping/i.test(String(a.best.text ?? '')), what: '미국 관보 판정으로 쓴 단독' },

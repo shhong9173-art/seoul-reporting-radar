@@ -1894,6 +1894,7 @@ export async function krFuel(ctx, args) {
   else if (!rows.length) out.push('\n새 신고 없음(첫 실행은 기준선, 조회 실패·활용신청 전이면 미확인).');
   out.push('\n다음: 연비 신고는 출시 확정이 아니다 — 출시 시점·가격·사양은 회사 확인. 새 모델명은 news_check로 보도 대조.');
   if (!kind) out.push(...freeRepairSection(doc, q, limit, args.show_all === true || args.show_all === 'true', ctx));
+  if (!kind) out.push(...radioCertSection(doc, q, limit, args.show_all === true || args.show_all === 'true'));
   return textResult(out.join('\n'));
 }
 
@@ -2053,6 +2054,42 @@ export function backwardsRange(v) {
   return Boolean(m && m[2] < m[1]);
 }
 const BACKWARDS = '(끝나는 날이 시작보다 앞 — 공지 오기 또는 읽기 오류일 수 있음, 첨부 고객통지문·회사 확인)';
+// 국립전파연구원 전파인증(kr-fuel 저장소의 radioCerts 구역, kr_radio_cert.py, 12-18): 출입처 상호의 새 인증과 인증 처분.
+// 12-16 경쟁지 단독 「현대차, 로봇 두뇌 모델 'RION' 첫 전파인증」이 이 공개 기록에서 나왔다(레이더에 없던 원천).
+const RADIO_SOURCE = '국립전파연구원 적합성평가(전파인증) 새 목록·처분 목록';
+export function radioCertSection(doc, q, limit, showAll) {
+  const rc = doc?.radioCerts;
+  const c = (doc?.checks ?? []).find((x) => x.source === RADIO_SOURCE);
+  if (!rc && !c) return [];
+  const out = [];
+  if (!rc) {
+    out.push(`\n[국내 전파인증(국립전파연구원 적합성평가)] ${c.status !== 'ok' ? `미확인(0건 아님): ${c.error ?? c.status}` : '출입처 인증 없음'}`);
+    return out;
+  }
+  const rows = (rc.items ?? []).filter((x) => x.company && !x.nameCheck && (showAll || !x.baseline)
+    && matches(q, x.company, x.firm ?? '', x.firmFull ?? '', x.device ?? '', x.deviceFull ?? '', x.model ?? '', x.modelFull ?? ''));
+  const disp = rows.filter((x) => x.disposition).length;
+  out.push(`\n[국내 전파인증(국립전파연구원 적합성평가)] 출입처 새 인증 ${rows.length - disp}건 · 처분 ${disp}건 · 확인 ${String(rc.generatedAt ?? '').slice(0, 16)}${rc.stale ? ' · ⚠ 이번 실행 못 읽음 — 아래는 직전에 읽은 것' : ''}`);
+  if (c && c.status !== 'ok') out.push(`미확인(0건 아님): ${c.error ?? c.status}`);
+  else if (c) out.push(`목록 정상 · 이번 실행 새 목록 ${c.pages ?? '?'}쪽 ${c.rows ?? '?'}건(처음 본 ${c.newRows ?? 0}, 출입처 ${c.newBeat ?? 0}) · 처분 목록 ${c.dispRows ?? 0}건(처음 본 ${c.newDisp ?? 0}, 출입처 ${c.newBeatDisp ?? 0})${c.stop ? ` · 멈춘 곳: ${c.stop}` : ''}`);
+  for (const r of rc.rules ?? []) out.push(`규칙: ${r}`);
+  for (const x of rows.slice(0, limit)) {
+    const mark = x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : '';
+    if (x.disposition) {
+      out.push(`- ${mark}${x.date || '?'} · ${x.tier} · ${x.company} · 처분 ${x.result || '?'} · ${x.firmFull || x.firm} · 인증번호 ${x.certNo || '?'} · 모델 ${x.model || '?'}`);
+      if (x.reason) out.push(`   처분 사유: ${x.reason}`);
+    } else {
+      out.push(`- ${mark}${x.date || '?'} · ${x.tier} · ${x.company}${x.tier === 'A' ? ` · ${x.why}` : ''} · ${x.kind || '?'} · ${x.firmFull || x.firm}`);
+      out.push(`   잡힌 사실: ${x.deviceFull || x.device || '기자재명칭 ?'} · 모델 ${x.modelFull || x.model || '?'}${x.certNo ? ` · 인증번호 ${x.certNo}` : ''}${x.maker ? ` · 제조자 ${x.maker}` : ''} · 제조국 ${x.nation || '?'}${x.detail === 'ok' ? '' : ' · 상세 창 미확인(다음 실행)'}`);
+    }
+    out.push(`   원문: ${x.url}`);
+  }
+  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
+  if (!rows.length) out.push('출입처 새 인증·처분 없음(조회 실패·첫 실행 기준선이면 미확인).');
+  out.push('다음: 전파인증은 출시·양산 확정이 아니다 — 무엇에 쓰는 기기인지·출시 계획은 회사 확인. 모델명으로 news_check(보도 대조).');
+  return out;
+}
+
 export function freeRepairSection(doc, q, limit, showAll, ctx) {
   const fr = doc?.freeRepair;
   const c = (doc?.checks ?? []).find((x) => x.source === FREE_REPAIR_SOURCE);

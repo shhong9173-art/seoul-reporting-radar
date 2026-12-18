@@ -328,9 +328,10 @@ def run_any(keys, **kw):
     return (doc if keys else run("", **kw)), None, refused
 
 
-def build(previous, now, keys, *, get=None, session=None, sleep=time.sleep, us_get=None, tsbs=None, invs=None):
-    """한 번 실행의 저장 문서. 돌려줌: (doc, {keyName, refused, fuelFailed, free}).
-    연비 목록과 무상점검·수리 게시판(kr_free_repair.py)은 따로 읽는다 — 한쪽이 실패해도 다른 쪽은 저장한다."""
+def build(previous, now, keys, *, get=None, session=None, sleep=time.sleep, us_get=None, tsbs=None, invs=None, radio=False):
+    """한 번 실행의 저장 문서. 돌려줌: (doc, {keyName, refused, fuelFailed, free, radio}).
+    연비 목록과 무상점검·수리 게시판(kr_free_repair.py)은 따로 읽는다 — 한쪽이 실패해도 다른 쪽은 저장한다.
+    radio=True면 국립전파연구원 전파인증 새 목록·처분 목록(kr_radio_cert.py, 12-18)도 읽어 radioCerts 구역에 싣는다(정기 실행은 main이 켠다)."""
     import kr_free_repair
     stamp = now.isoformat(timespec="seconds")
     prev = previous if isinstance(previous, dict) else None
@@ -361,13 +362,25 @@ def build(previous, now, keys, *, get=None, session=None, sleep=time.sleep, us_g
             x["tier"], x["why"] = kr_free_repair.classify(x)
         doc["freeRepair"] = free
     doc["checks"] = [doc["checks"][0], fcheck]
+    certs, ccheck = None, None
+    if radio:
+        import kr_radio_cert
+        certs, ccheck = kr_radio_cert.collect((prev or {}).get("radioCerts"), now, session, sleep=sleep)
+        doc["checks"].append(ccheck)
+    if certs:
+        doc["radioCerts"] = certs
+    elif (prev or {}).get("radioCerts"):
+        doc["radioCerts"] = prev["radioCerts"]          # 이번에 안 읽었으면(낮 실행 끔 등) 직전 구역 그대로
     fuel_failed = doc["status"] == "failed" and bool(prev)
     if fuel_failed:
         # 연비 목록만 실패: 연비 쪽은 이전 결과 그대로 두고(0건 아님) 무상점검 구역과 실패 표시만 새로 저장한다
-        doc = {**prev, "generatedAt": stamp, "status": "partial", "checks": doc["checks"], **({"freeRepair": doc["freeRepair"]} if doc.get("freeRepair") else {})}
+        doc = {**prev, "generatedAt": stamp, "status": "partial", "checks": doc["checks"], **({"freeRepair": doc["freeRepair"]} if doc.get("freeRepair") else {}),
+               **({"radioCerts": doc["radioCerts"]} if doc.get("radioCerts") else {})}
     elif doc["status"] == "complete" and fcheck["status"] != "ok" and (fcheck.get("error") or not fcheck.get("pending")):
         doc["status"] = "partial"   # 상세 읽기 대기뿐인 '일부'는 실패가 아니다(다음 실행이 이어 읽음)
-    return doc, {"keyName": key_name, "refused": refused, "fuelFailed": fuel_failed, "free": free}
+    elif doc["status"] == "complete" and ccheck and (ccheck["status"] == "failed" or ccheck.get("error") or ccheck.get("truncated")):
+        doc["status"] = "partial"   # 전파인증 목록 실패·한도에 걸린 쪽은 미확인(호출 제한으로 멈춘 것은 다음 실행이 이어 읽음)
+    return doc, {"keyName": key_name, "refused": refused, "fuelFailed": fuel_failed, "free": free, "radio": ccheck}
 
 
 def main():
@@ -391,7 +404,7 @@ def main():
             invs = us_doc.get("investigations") or []
         except private_store.StoreError as e:
             print(f"::warning title=kr-fuel-tsbs::미국 제조사 통신 저장소 조회 실패({e}) — 이번 실행은 통신 대조 안 함")
-    doc, info = build(previous, now, keys, tsbs=tsbs, invs=invs)
+    doc, info = build(previous, now, keys, tsbs=tsbs, invs=invs, radio=True)
     fcheck = doc["checks"][1]
     fitems = (info["free"] or {}).get("items", [])
     print(f"::notice title=kr-free-repair::무상점검·수리 게시판 상태 {fcheck['status']} · 목록 {fcheck.get('pages', 0)}쪽 {fcheck.get('returned', 0)}건(전체 {fcheck.get('total')}) · "
@@ -400,6 +413,13 @@ def main():
           f"{' · 미국 리콜 대조 조회 {calls}번(공지 {checked}건 · 맞음 {linked}건 · 실패 {failed} · 다음 실행 {waiting})'.format(**fcheck['us']) if fcheck.get('us') else ''}"
           f"{' · 제조사 통신 맞음 공지 ' + str(fcheck['us']['tsbLinked']) + '건' if 'tsbLinked' in (fcheck.get('us') or {}) else ''}"
           f"{' · ' + fcheck['robots'] if fcheck.get('robots') else ''}{' · ' + fcheck['note'] if fcheck.get('note') else ''}{' · ' + fcheck['error'] if fcheck.get('error') else ''}")
+    rc = info.get("radio")
+    if rc:
+        print(f"::notice title=kr-radio-cert::전파인증 상태 {rc['status']} · 새 목록 {rc.get('pages', 0)}쪽 {rc.get('rows', 0)}건(처음 본 {rc.get('newRows', 0)}) · "
+              f"출입처 새 인증 {rc.get('newBeat', 0)} · 처분 목록 {rc.get('dispRows', 0)}건(처음 본 {rc.get('newDisp', 0)}, 출입처 {rc.get('newBeatDisp', 0)})"
+              f"{' · 멈춤: ' + rc['stop'] if rc.get('stop') else ''}{' · ⚠ 쪽 한도 — 그 아래 새 인증 못 읽음' if rc.get('truncated') else ''}"
+              f"{' · 호출 제한 ' + rc['throttled'] if rc.get('throttled') else ''}{' · ' + rc['robots'] if rc.get('robots') else ''}"
+              f"{' · ' + rc['error'] if rc.get('error') else ''}{' · ' + rc['dispError'] if rc.get('dispError') else ''}")
     kinds = {}
     for v in doc.get("vehicles", []):
         if v.get("isNew"):
