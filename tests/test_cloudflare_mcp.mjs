@@ -13452,6 +13452,8 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
   assert.match(t, new RegExp(`- \\[늦게 처음 봄 — 주총 40일 뒤, 새 공개 아닐 수 있음\\] ${oldMeet} 정기주총 · 고려아연`));
   // 12-12: 늦게 처음 본 옛 기록은 목록 번호가 커도(나중에 읽힘) 제때 본 기록 뒤로 — 구역 보기·전체 보기 모두
   assert.ok(t.indexOf('2026-11-24 임시주총 · 현대모비스') < t.indexOf(`${oldMeet} 정기주총 · 고려아연`));
+  // 12-19: 구역 보기도 머리글대로 반대·기권 먼저 — 반대가 있는 LG화학(목록 번호 706)이 기권뿐인 기아(707, 같은 때 처음 봄)보다 위
+  assert.ok(t.indexOf(`${lgMeet} 정기주총 · LG화학`) < t.indexOf(`${aheadDay} 임시주총 · 기아`));
   const full = (await call('kr_signals', {}, opts)).text;
   // 통합 맞춤: 다른 PR(12-13)이 주총일을 처음 본 날 기준(wiaMeet)으로 바꿔 고정 날짜(2026-11-27) 대신 wiaMeet
   assert.ok(full.indexOf(`${wiaMeet} 임시주총 · 현대위아`) > 0);

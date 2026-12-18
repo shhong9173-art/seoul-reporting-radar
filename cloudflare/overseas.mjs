@@ -4080,7 +4080,9 @@ export async function krSignals(ctx, args) {
         && matches(q, x.name, ...(x.companies ?? []), ...(x.agenda ?? []).map((a) => a.title)))
         // 12-12 운영: 주총 몇 달 뒤 늦게 처음 본 옛 기록 8건(3·4·7·9월 주총, 12-02 처음 봄)이 맨 위를 차지해 11-24 현대모비스·11-27 현대위아
         // 기권이 맨 아래로 밀렸다 — 늦게 처음 본 기록은 반대·기권이어도 제때 본 기록 뒤로
-        .sort((a, b) => (npsLateDays(a) > 0) - (npsLateDays(b) > 0) || (section ? 0 : rank(a) - rank(b))
+        // 12-19 04:55 운영: section=nps에서는 rank를 안 써서, 머리글은 '반대·기권 먼저'인데 늦게 본 기록 중 태광산업 3월 정기주총(반대 5건)이
+        // 찬성뿐인 고려아연·HD현대일렉트릭·금호타이어·기아·롯데케미칼 뒤 맨 아래에 놓였다 — 구역 보기도 머리글대로 반대·기권 먼저
+        .sort((a, b) => (npsLateDays(a) > 0) - (npsLateDays(b) > 0) || rank(a) - rank(b)
           || String(b.firstSeen ?? '').localeCompare(String(a.firstSeen ?? '')) || (b.no ?? 0) - (a.no ?? 0));
       out.push(`\n[국민연금 의결권 행사 · 출입처 주총 · 기금운용본부 공개 목록 · 최근 ${ndays}일 · 반대·기권 먼저] ${rows.length}건${nc?.error ? ` · 미확인(0건 아님): ${nc.error}` : ''}`);
       for (const x of rows.slice(0, section ? limit : Math.min(limit, 5))) {
