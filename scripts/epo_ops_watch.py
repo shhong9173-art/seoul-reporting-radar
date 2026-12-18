@@ -40,6 +40,7 @@ MAX_FILINGS = 4000
 SEEN_KEEP = 8000
 RETRY_DAYS = 3       # 직전 결과가 3일 안이고 완료가 아니면 실패·대기한 회사만 다시
 MIN_GAP = 3.0
+RECENT_NEW_DAYS = 14   # 첫 실행 기준선에서도 공개일이 이 안이면 새 공개(AGENTS.md 12-01)
 US_WINDOW_DAYS = 21  # 미국 공개 창(매주 3주를 겹쳐 읽음 — 색인이 늦게 붙는 공개까지)
 US_MAX_PAGES = 4
 US_KEEP_DAYS = 35
@@ -53,7 +54,7 @@ RULES = [
     "특허 공개는 출원 뒤 약 18개월(또는 조기 공개)에 나오는 공보다. 개발 완료·양산·사업 진출이 아니다.",
     "미국(US) 공개는 미국 특허청 출원 공개(A1)·등록(B)이다. 회사마다 따로 최근 21일을 읽고 35일만 둔다(건수가 많다). 첫 미국 조회는 기준선.",
     "EP는 유럽특허청 공개, WO는 PCT 국제출원 공개다. 같은 패밀리의 국내(KR) 출원이 KIPRIS에 먼저 공개됐을 수 있다 — 우선권 번호로 확인.",
-    "'새 공개'는 이 감시가 처음 본 공개번호다. 회사마다 처음 성공한 조회(최근 120일)는 기준선이라 새 공개로 치지 않는다.",
+    "'새 공개'는 이 감시가 처음 본 공개번호다. 회사마다 처음 성공한 조회(최근 120일, 미국은 21일)는 기준선이라 새 공개로 치지 않는다 — 단 공개일이 지난 14일 안인 공개는 첫 조회에서도 새 공개다.",
     "출원인 검색(pa=)은 낱말로 넓게 맞아 회사 규칙으로 다시 거른다. 공동 출원(현대차·기아, 대학·연구소)은 해당 회사 모두에 붙는다.",
     "조회 실패·EPO 서버 과부하로 멈춘 회사는 0건이 아니라 미확인.",
     "국내 공개 연결: 우선권의 한국 출원번호가 레이더 특허 감시(KIPRIS, 최근 약 35일 공개)에 있으면 그 국내 공개(한글 제목)를 붙인다. 없으면 '국내 우선권(레이더 창 밖)' — 국내 미공개이거나 창 밖, KIPRIS에서 출원번호로 확인.",
@@ -649,6 +650,9 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
     seen_set = set(seen)
     filings = {f["id"]: f for f in prev.get("filings") or [] if isinstance(f, dict) and f.get("id")}
     fresh = []
+    # 12-18(AGENTS.md 12-01): 첫 실행·밀린 기록 채우기는 기준선이지만 공개일이 지난 14일 안이면 새 공개로 올린다 — 12-19 첫 미국(US) 조회에서
+    # 12-05 뒤 미국 공개(경쟁지 '美 특허 공개' 단독이 나오는 그 공개)가 기준선에 묻히지 않게
+    recent_from = (end - dt.timedelta(days=RECENT_NEW_DAYS)).isoformat()
     for pid, row in found.items():
         base_for = row.pop("baselineFor", set())
         old = filings.get(pid)
@@ -658,7 +662,7 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
             merged["firstSeen"], merged["isNew"] = old.get("firstSeen"), old.get("isNew", False)
             filings[pid] = merged
         else:
-            is_new = pid not in seen_set and not set(row["companies"]) <= base_for
+            is_new = pid not in seen_set and (not set(row["companies"]) <= base_for or str(row.get("date") or "") >= recent_from)
             filings[pid] = {**row, "firstSeen": stamp, "isNew": is_new}
             if is_new:
                 fresh.append(pid)

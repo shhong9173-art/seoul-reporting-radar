@@ -67,7 +67,7 @@ export async function patentsAbroad(ctx, args) {
       + `${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.status})`).join(', ')}` : ''}`,
     th.state || th.search ? `EPO 서버 신호(마지막 응답): ${EPO_STATE[th.state] ?? th.state ?? '?'} · 검색 ${EPO_LIGHT[th.search] ?? th.search ?? '?'}${th.perMinute != null ? `(분당 ${th.perMinute})` : ''}${th.stopped ? ` · 멈춤: ${epoKo(th.stopped)}` : ''}` : '',
     doc.retry ? `재시도 ${String(doc.retry.at).slice(5, 16)}: ${(doc.retry.companies ?? []).join(', ')} — 나머지 회사는 직전 결과` : '',
-    `창: 공개일 기준 — 회사 첫 조회 ${doc.window?.firstDays ?? 120}일(기준선), 이후 매주 최근 ${doc.window?.weeklyDays ?? 35}일을 겹쳐 읽음`,
+    `창: 공개일 기준 — 회사 첫 조회 ${doc.window?.firstDays ?? 120}일(기준선 — 공개일 지난 14일 안은 새 공개, 12-18부터), 이후 매주 최근 ${doc.window?.weeklyDays ?? 35}일을 겹쳐 읽음`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)].filter(Boolean);
   if (!doc.baselineSince) out.push('\n아직 기준선 없음(첫 성공 실행 전) — 새 공개 판단은 회사별 첫 성공 다음 실행부터.');
   const noted = ok.filter((c) => (c.otherApplicants ?? []).length);
@@ -79,7 +79,7 @@ export async function patentsAbroad(ctx, args) {
     const ubad = us.filter((c) => c.status !== 'ok');
     const ucut = uok.filter((c) => c.truncated);
     out.push(`미국(US) 공개: 조회 정상 ${uok.length}/${us.length} · 최근 ${doc.window?.usDays ?? 21}일 창 · ${doc.window?.usKeepDays ?? 35}일 보관`
-      + `${uok.some((c) => c.baseline) ? ` · 이번이 기준선(새 공개로 안 셈): ${uok.filter((c) => c.baseline).map((c) => c.company).join(', ')}` : ''}`
+      + `${uok.some((c) => c.baseline) ? ` · 이번이 기준선(공개일 지난 14일 밖은 새 공개로 안 셈): ${uok.filter((c) => c.baseline).map((c) => c.company).join(', ')}` : ''}`
       + `${ubad.length ? ` · 미확인(0건 아님): ${ubad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.reason ?? c.status})`).join(', ')}` : ''}`
       + `${ucut.length ? ` · ⚠ 400건 넘어 앞 400건만: ${ucut.map((c) => `${c.company}(${c.total})`).join(', ')}` : ''}`);
   } else out.push('미국(US) 공개: 아직 조회 전(다음 정기 실행부터)');

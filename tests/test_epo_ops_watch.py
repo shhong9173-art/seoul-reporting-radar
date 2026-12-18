@@ -126,7 +126,8 @@ class ParseTests(unittest.TestCase):
 
 class RunTests(unittest.TestCase):
     def test_first_run_is_baseline_then_new(self):
-        hy = [ex("EP", "4567890", "A1", "20261104", ["Hyundai Motor Company"])]
+        # 기준선은 공개일이 14일 넘게 지난 것(12-18: AGENTS.md 12-01 — 지난 14일 안 공개는 첫 실행에도 새 공개)
+        hy = [ex("EP", "4567890", "A1", "20261020", ["Hyundai Motor Company"])]
         fake = Fake([("Hyundai Motor", Resp(200, body(hy)))])
         doc = go(fake)
         self.assertEqual(doc["status"], "complete")
@@ -145,6 +146,14 @@ class RunTests(unittest.TestCase):
         self.assertEqual(new["companies"], ["현대자동차"])
         old = next(f for f in doc2["filings"] if f["id"] == "EP4567890A1")
         self.assertFalse(old["isNew"])
+
+    def test_first_run_recent_publication_is_new_12_18(self):
+        # AGENTS.md(12-01): 새 감시의 첫 실행은 기준선이지만 자기 날짜가 지난 14일 안인 항목은 새 항목 — 첫 미국 조회(12-19)에서 12-05 뒤 공개가
+        # 기준선에 묻히지 않게(12-15 경쟁지 「한화솔루션 … 美 특허 2건 공개」 같은 공개)
+        hy = [ex("EP", "4567890", "A1", "20261020", ["Hyundai Motor Company"]), ex("EP", "4567891", "A1", "20261110", ["Hyundai Motor Company"])]
+        doc = go(Fake([("Hyundai Motor", Resp(200, body(hy)))]))
+        self.assertEqual(doc["fresh"], ["EP4567891A1"])                         # 11-10(4일 전)은 새 공개, 10-20(25일 전)은 기준선
+        self.assertEqual({f["id"]: f["isNew"] for f in doc["filings"]}, {"EP4567890A1": False, "EP4567891A1": True})
 
     def test_posco_affiliate_excluded_and_others_noted(self):
         po = [ex("EP", "1000001", "A1", "20261104", ["POSCO FUTURE M CO., LTD."]),
@@ -181,13 +190,13 @@ class RunTests(unittest.TestCase):
         self.assertIn("CLIENT.RobotDetected", doc["checks"][0]["reason"])
 
     def test_retry_asks_only_unsettled_and_keeps_baseline_rule(self):
-        black = Resp(200, body([ex("EP", "4567890", "A1", "20261104", ["Hyundai Motor Company"])]), headers={"X-Throttling-Control": BLACK})
+        black = Resp(200, body([ex("EP", "4567890", "A1", "20261020", ["Hyundai Motor Company"])]), headers={"X-Throttling-Control": BLACK})
         first = go(Fake([("Hyundai Motor", black)]))
         # 12-18: 미국 공개는 멈춘 뒤라 세 회사 모두 대기 — 현대자동차도 다시 묻는다(EP·WO는 이미 기준선이라 새 공개로 안 셈)
         self.assertEqual([c["status"] for c in first["usChecks"]], ["waiting", "waiting", "waiting"])
         only = w.plan(first, NOW + dt.timedelta(hours=8))
         self.assertEqual(only, {"현대자동차", "포스코", "LG화학"})
-        lg = [ex("WO", "2026111111", "A1", "20261105", ["LG CHEM, LTD."])]
+        lg = [ex("WO", "2026111111", "A1", "20261021", ["LG CHEM, LTD."])]
         fake = Fake([("LG Chem", lambda rng, q: Resp(200, body(lg)) if "pn=EP" in q else NOT_FOUND)])
         doc = go(fake, previous=first, now=NOW + dt.timedelta(hours=8), only=only)
         self.assertEqual(len(fake.calls), 6)                  # EP·WO 3 + 미국 3
@@ -404,7 +413,7 @@ class UsPublicationTests(unittest.TestCase):
         return lambda rng, q: Resp(200, body(list(docs_us))) if "pn=US" in q else (Resp(200, body(list(docs_ep))) if docs_ep else NOT_FOUND)
 
     def test_us_first_is_baseline_then_new(self):
-        us1 = [ex("US", "2026123456", "A1", "20261105", ["Hyundai Motor Company", "Kia Corporation"], title="Robot control method")]
+        us1 = [ex("US", "2026123456", "A1", "20261027", ["Hyundai Motor Company", "Kia Corporation"], title="Robot control method")]   # 18일 전 — 기준선
         fake = Fake([("Hyundai Motor", self.us_only(us1))])
         doc = go(fake)
         uq = [q for q, _ in fake.calls if "pn=US" in q]
@@ -449,11 +458,11 @@ class UsPublicationTests(unittest.TestCase):
 
     def test_us_truncated_baseline_catches_up_once(self):
         # 미국 기준선이 400건을 넘어 잘리면, 다음 주 그 창(11-14까지) 안의 못 읽은 공개는 새 공개가 아니라 기준선
-        page = [ex("US", str(2026100000 + i), "A1", "20261110", ["Hyundai Motor Company"]) for i in range(100)]
+        page = [ex("US", str(2026100000 + i), "A1", "20261028", ["Hyundai Motor Company"]) for i in range(100)]   # 17일 전 — 기준선
         doc = go(Fake([("Hyundai Motor", lambda rng, q: Resp(200, body(page, total=450)) if "pn=US" in q else NOT_FOUND)]))
         hy = next(c for c in doc["usChecks"] if c["company"] == "현대자동차")
         self.assertEqual((hy["baseline"], hy.get("truncated")), (True, True))
-        missed = ex("US", "2026999999", "A1", "20261112", ["Hyundai Motor Company"])        # 기준선 때 못 읽은 공개(창 안)
+        missed = ex("US", "2026999999", "A1", "20261029", ["Hyundai Motor Company"])        # 기준선 때 못 읽은 공개(창 안, 다음 주엔 14일 넘음)
         fresh = ex("US", "2026888888", "A1", "20261119", ["Hyundai Motor Company"])         # 정말 새 공개(창 뒤)
         doc2 = go(Fake([("Hyundai Motor", lambda rng, q: Resp(200, body([missed, fresh])) if "pn=US" in q else NOT_FOUND)]),
                   previous=doc, now=NOW + dt.timedelta(days=7))
