@@ -154,6 +154,24 @@ class Link(unittest.TestCase):
         self.assertEqual([m["campaign"] for m in u.match_rows([intake, hvac], u.domestic_parts(sorento))], ["26V400000"])
         self.assertEqual([m["campaign"] for m in u.match_rows([intake, hvac], u.domestic_parts(tucson))], ["26V500000"])
 
+    def test_power_distribution_and_heated_wheel_are_not_steering_12_19(self):
+        # 12-19 kr_fuel: 4915 카니발 '전원 분배 제어장치(PDC)' 공지가 원인 문장의 '스티어링 휠 열선'으로 부품 낱말 '조향'이 됐다
+        carnival = item("4915", "[기아] 카니발 등 2차종 - 전원 분배 제어장치(PDC) 관련 무상수리", "카니발(KA4 PE), 카니발(KA4 PE) HEV",
+                        "2026-03-26 ~ 2026-12-04", "전원 분배 제어장치 정보 입력 오류로 인해 간헐적으로 스티어링 휠 열선 작동 중 꺼질 수 있는 가능성",
+                        date="2026-12-15", company="기아")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(carnival)], ["전원 분배"])
+        wheel = item("5001", "[기아] 카니발 - 관련 무상수리", "카니발", "2026-01-01 ~ 2026-06-01", "간헐적으로 스티어링 휠 열선이 작동하지 않을 수 있음")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(wheel)], ["핸들 열선"])
+        steer = item("5002", "[현대] 아이오닉 5 - 조향 장치 관련 무상수리", "아이오닉 5", "2026-01-01 ~ 2026-06-01", "스티어링 기어 소음")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(steer)], ["조향"])
+        eps = {"NHTSACampaignNumber": "26V100000", "Component": "STEERING", "ReportReceivedDate": "01/10/2026",
+               "Summary": "The electric power steering may lose assist.", "Model": "CARNIVAL", "ModelYear": "2026"}
+        heat = {"NHTSACampaignNumber": "26V200000", "Component": "ELECTRICAL SYSTEM", "ReportReceivedDate": "01/11/2026",
+                "Summary": "The heated steering wheel may not turn off.", "Model": "CARNIVAL", "ModelYear": "2026"}
+        self.assertEqual([m["campaign"] for m in u.match_rows([eps, heat], u.domestic_parts(wheel))], ["26V200000"])
+        self.assertEqual([m["campaign"] for m in u.match_rows([eps, heat], u.domestic_parts(steer))], ["26V100000"])
+        self.assertGreaterEqual(u.PARTS_VERSION, 5)   # 낱말이 바뀐 공지(4915)는 한 번 다시 본다
+
     def test_rebranded_notice_is_linked_again_once_12_01(self):
         # 4902: 게시판 머리말 '[기아]'로 기아 차종만 찾아 'no-model' — fix_brand가 혼다로 고친 뒤 혼다 차종(ODYSSEY·PILOT)으로 한 번 다시
         x = item("4902", "[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리", "ODYSSEY, PILOT", "2017-06-24 ~ 2026-02-19",
