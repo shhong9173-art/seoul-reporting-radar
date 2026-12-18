@@ -730,7 +730,28 @@ export function stackHint(e) {
   // 사흘 넘게 멈춘 배출구는 개수(고로·설비 보수) 기사와도 맞춰 본다(11-02 경향 [단독] '포스코 광양 2고로 전면 개수')
   const words = /배출허용기준/.test(e.kind) ? ['배출허용기준', '초과'] : /재가동/.test(e.kind) ? ['재가동'] : /새/.test(e.kind) ? ['신설', '가동']
     : /해제/.test(e.kind) ? ['재가동', '정비'] : /오래 빠짐/.test(e.kind) ? ['폐쇄', '가동 중단'] : /오래 멈춤|보수·가동중지/.test(e.kind) ? ['가동 중단', '개수', '정비'] : ['가동 중단', '정비'];
-  return hint(e.company, [city, ...words], [city], [city]);
+  const h = hint(e.company, [city, ...words], [city], [city]);
+  // 12-19: 사업장 가동 중단 신호는 감지 날짜 사흘 전부터만 기사를 찾아, 그보다 먼저 멈춘 배출구의 멈춤 기사를 못 봤다(12-19 00:21 OCI 군산공장:
+  // 3번 12-15 11:00부터·17번 11-15 11:00부터 멈춤인데 대조는 12-16부터 → 미보도 후보). 새로 멈춘 배출구(앞서 알린 멈춤은 빼고)의
+  // 가장 이른 멈춤 시작부터 찾는다 — 너무 옛 기사가 붙지 않게 감지 30일 전까지만
+  return /가동 중단 신호|배출구 멈춤 신호/.test(e.kind ?? '') ? withSince(h, stackStopSince(e)) : h;
+}
+const STACK_STOP_AT = /(\S+?)번\(평소 [^()]*?멈춤 (\d\d)-(\d\d) \d\d:\d\d부터/g;
+export function stackStopSince(e) {
+  const t = Date.parse(e?.detectedAt ?? '');
+  if (!Number.isFinite(t)) return null;
+  const text = String(e.text ?? '');
+  const told = new Set([...(/앞서 알린 멈춤 다시 적힘: ([^—]*?)(?: · 새로 멈춘 배출구|$)/.exec(text)?.[1] ?? '').matchAll(/([^\s·()]+)번/g)].map((m) => m[1]));
+  const seen = kstDate(t);
+  let first = null;
+  for (const [, code, mm, dd] of text.matchAll(STACK_STOP_AT)) {
+    if (told.has(code)) continue;
+    const yr = Number(seen.slice(0, 4)) - (`${mm}-${dd}` > seen.slice(5) ? 1 : 0);
+    const day = `${yr}-${mm}-${dd}`;
+    if (!first || day < first) first = day;
+  }
+  const floor = kstDate(t - 30 * 86400000);
+  return first && first < kstDate(t) ? (first < floor ? floor : first) : null;
 }
 // 국민연금 가입자 변화의 방향 → 기사 낱말(늘면 채용·증원, 줄면 인력 감축). 사업장 주소의 시·군을 넣고, 그 지명이 없는 기사는
 // 같은 사건으로 치지 않는다(10-31 운영: 포스코 포항 가입자 +866명 ↔ '현대제철·포스코 美 제철소 1000명 채용' 기사로 '관련 보도 있음')
