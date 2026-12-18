@@ -12,6 +12,10 @@ from urllib.parse import urlencode,urlsplit,urljoin
 from urllib.request import Request,urlopen
 from urllib.error import URLError,HTTPError
 from xml.etree import ElementTree as ET
+try:  # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS — 응답은 구글 꼴로 바꿔 아래 해석 그대로
+    from scripts.news_rss_provider import bing_as_google_rss, news_search_url
+except ImportError:  # scripts/ 안에서 직접 돌 때
+    from news_rss_provider import bing_as_google_rss, news_search_url
 
 KST=timezone(timedelta(hours=9))
 OFFICIAL="https://www.car.go.kr/ri/stat/list.do"
@@ -71,7 +75,7 @@ def parse_official(raw,term):
 def news_query(campaign):
     text=('"제네시스" "시트" "리콜" when:45d' if campaign=="26V664000"
           else '"아이오닉9" "리콜" when:45d')
-    return RSS+"?"+urlencode({"q":text,"hl":"ko","gl":"KR","ceid":"KR:ko"})
+    return news_search_url(text)
 
 def relevant_news_title(title,campaign):
     """Reject obviously unrelated model headlines; matching still is NOT press verification."""
@@ -90,7 +94,7 @@ def relevant_news_title(title,campaign):
     return False
 
 def parse_news(raw,now,campaign):
-    root=ET.fromstring(raw)
+    root=ET.fromstring(bing_as_google_rss(raw))
     if root.tag!="rss" or root.find("channel") is None:
         raise ValueError("invalid_news_index")
     result=[]
@@ -101,7 +105,7 @@ def parse_news(raw,now,campaign):
         except (ValueError,TypeError):continue
         u=urlsplit(link)
         if (not title or not relevant_news_title(title,campaign) or stamp.utcoffset() is None
-            or u.scheme!="https" or u.hostname!="news.google.com"
+            or u.scheme!="https" or not u.hostname
             or stamp>now+timedelta(minutes=20) or now-stamp>timedelta(days=45)):
             continue
         result.append({"headline":title[:190],"indexUrl":link,

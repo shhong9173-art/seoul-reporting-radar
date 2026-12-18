@@ -22,6 +22,10 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
 from business_content import CORPS
+try:  # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS — 응답은 구글 꼴로 바꿔 아래 해석 그대로
+    from scripts.news_rss_provider import bing_as_google_rss, news_search_url
+except ImportError:  # scripts/ 안에서 직접 돌 때
+    from news_rss_provider import bing_as_google_rss, news_search_url
 
 KST=timezone(timedelta(hours=9))
 RECEIPT=re.compile(r"\d{14}\Z")
@@ -243,7 +247,7 @@ def targeted_press_search(query,fetch=None):
     project=str(query["rowIdentity"][0])
     project=re.sub(r"\(\*\)|[＊*()]","",project).strip()[:55]
     search=f'{company} "{project}" when:365d'
-    url="https://news.google.com/rss/search?q="+quote(search)+"&hl=ko&gl=KR&ceid=KR:ko"
+    url=news_search_url(search)
     if fetch is None:
         def fetch(uri):
             req=Request(uri,headers={"User-Agent":"reporter-document-delta-hunt/1.0",
@@ -254,7 +258,7 @@ def targeted_press_search(query,fetch=None):
                 raise ValueError("뉴스 RSS 크기 제한 초과")
             return data
     try:
-        root=ET.fromstring(fetch(url))
+        root=ET.fromstring(bing_as_google_rss(fetch(url)))
         if root.tag!="rss" or root.find("channel") is None:
             raise ValueError("뉴스 RSS 응답 형식 오류")
         articles=[]

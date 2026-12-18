@@ -1,5 +1,5 @@
-"""기자 기사 자동 대조: 아이뉴스24 사이트맵(11-03 탐침 159 실제 모양)·작성자 메타로 홍성효 기사만, 구글 색인은 첫 실행만(작성자 미확인),
-레이더 항목과 대조(11-03 추가 감시 이벤트 포함), 안 쓴 항목은 세지 않음."""
+"""기자 기사 자동 대조: 아이뉴스24 사이트맵(11-03 탐침 159 실제 모양)·작성자 메타로 홍성효 기사만,
+레이더 항목과 대조(11-03 추가 감시 이벤트 포함), 안 쓴 항목은 세지 않음. 첫 실행 구글 색인은 12-18부터 끔(robots.txt)."""
 import datetime as dt
 import sys
 import unittest
@@ -29,8 +29,11 @@ SITEMAP = """<?xml version="1.0" encoding="UTF-8"?>
      <news:title>포스코퓨처엠, 양극재 증설</news:title></news:news></url>
   <url><loc>https://www.inews24.com/view/3000003</loc><news:news><news:publication_date>2026-11-04T12:00:00+09:00</news:publication_date>
      <news:title>현대제철, 3분기 영업익 871억원</news:title></news:news></url>
+  <url><loc>https://www.inews24.com/view/3000004</loc><news:news><news:publication_date>2026-11-03T10:26:18+09:00</news:publication_date>
+     <news:title>금호타이어, 롯데카드와 제휴카드 출시…최대 80만원 선할인</news:title></news:news></url>
 </urlset>"""
 PAGES = {"https://www.inews24.com/view/3000001": '<meta property="og:article:author"\tcontent="홍성효"/><meta property="article:author" content="홍성효">',
+         "https://www.inews24.com/view/3000004": '<meta property="article:author" content="홍성효">',
          "https://www.inews24.com/view/3000003": '<meta property="article:author" content="최효경">'}
 RSS = """<rss><channel>
 <item><title>금호타이어, 롯데카드와 제휴카드 출시…최대 80만원 선할인 - 아이뉴스24</title><pubDate>Tue, 03 Nov 2026 01:26:18 GMT</pubDate></item>
@@ -89,17 +92,18 @@ class MyArticles(unittest.TestCase):
         get, calls = fake()
         doc = w.run(NOW, None, DOCS, {}, get=get, sleep=lambda s: None)
         opened = [u for u in calls if "/view/" in u]
-        self.assertEqual(opened, ["https://www.inews24.com/view/3000001", "https://www.inews24.com/view/3000003"])   # 출입처 제목만, 계열사 제목은 안 엶
-        self.assertEqual(doc["checks"][0]["mineNew"], 1)
+        self.assertEqual(opened, ["https://www.inews24.com/view/3000001", "https://www.inews24.com/view/3000003", "https://www.inews24.com/view/3000004"])   # 출입처 제목만, 계열사 제목은 안 엶
+        self.assertFalse([u for u in calls if u.startswith(w.GOOGLE)])                  # 12-18: 첫 실행 구글 색인 끔
+        self.assertEqual(doc["checks"][0]["mineNew"], 2)
         by = {a["title"][:6]: a for a in doc["articles"]}
         self.assertEqual(by["기아, 화성"]["verdict"], "먼저 잡은 후보")
         self.assertEqual((by["기아, 화성"]["kind"], by["금호타이어,"]["kind"]), ("논란·법적", "제품·마케팅"))
         self.assertEqual(by["기아, 화성"]["best"]["label"], "지방의회 회의록")              # 11-03 추가 감시도 레이더 기억에 든다
         self.assertTrue(by["기아, 화성"]["verified"])
         self.assertEqual(doc["itemHits"]["clik:CLIKC1"]["title"][:8], "기아, 화성 신")
-        self.assertFalse(by["금호타이어,"]["verified"])                                   # 첫 실행 구글 색인 — 작성자 미확인
+        self.assertTrue(by["금호타이어,"]["verified"])                                    # 사이트맵 + 작성자 메타
         self.assertEqual(by["금호타이어,"]["verdict"], "없음")
-        self.assertEqual(by["트럼프 \"바"]["verdict"], "회사 미상")                       # 당직 기사 — 출입처 아님
+        self.assertNotIn("트럼프 \"바", by)                                              # 구글 색인(첫 실행)으로만 들어오던 당직 기사는 이제 없음
         self.assertNotIn("현대제철, 3", by)                                             # 다른 기자 기사
         self.assertEqual(doc["checked"]["https://www.inews24.com/view/3000003"], "최효경")
         # 다음 실행: 본 주소는 다시 열지 않고, 구글 색인도 다시 부르지 않는다

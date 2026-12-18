@@ -175,8 +175,13 @@ def lead_of(page):
     return None
 
 
+GOOGLE_OFF = True   # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS는 부르지 않는다
+
+
 def google_backfill(get, now):
-    """처음 실행용: 구글 뉴스 제목 색인(작성자 메타 미확인)."""
+    """처음 실행용: 구글 뉴스 제목 색인(작성자 메타 미확인). 12-18부터 끔 — 아이뉴스24 사이트맵이 기자 기사를 읽는다."""
+    if GOOGLE_OFF:
+        return []
     q = {"q": f'"{AUTHOR}" site:inews24.com when:{WINDOW_DAYS}d', "hl": "ko", "gl": "KR", "ceid": "KR:ko"}
     r = get(GOOGLE + "?" + urllib.parse.urlencode(q), headers=UA, timeout=25)
     if getattr(r, "status_code", 200) != 200:

@@ -22,6 +22,10 @@ from kipris_account_ledger import KiprisAccountLedger
 from urllib.parse import urlencode, quote
 from urllib.request import Request, urlopen
 from http.client import IncompleteRead
+try:  # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS — 응답은 구글 꼴로 바꿔 아래 해석 그대로
+    from scripts.news_rss_provider import bing_as_google_rss, news_search_url
+except ImportError:  # scripts/ 안에서 직접 돌 때
+    from news_rss_provider import bing_as_google_rss, news_search_url
 
 KST=timezone(timedelta(hours=9))
 # Public KIPRISPlus REST documentation: getAdvancedSearch / applicant / openDate.
@@ -381,7 +385,7 @@ def verified_patent(raw,company,aliases,start,end):
 def press_lookup(item,fetch=None):
     # Query an exact publication number; a single broad-company hit is not evidence.
     query=f'"{item["publicationNumber"]}" "{item["company"]}"'
-    url="https://news.google.com/rss/search?q="+quote(query)+"&hl=ko&gl=KR&ceid=KR:ko"
+    url=news_search_url(query)
     def public_fetch(uri):
         req=Request(uri,headers={"User-Agent":"newsroom-patent-precoverage/1.0"})
         with urlopen(req,timeout=10) as handle:
@@ -390,7 +394,7 @@ def press_lookup(item,fetch=None):
         payload=(fetch or public_fetch)(url)
         if len(payload)>500_000:
             raise ValueError("뉴스 RSS 크기 상한 초과")
-        root=ET.fromstring(payload)
+        root=ET.fromstring(bing_as_google_rss(payload))
         if root.tag!="rss" or root.find("channel") is None:
             raise ValueError("뉴스 RSS 형식 오류")
         stories=[]

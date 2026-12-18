@@ -20,6 +20,10 @@ from urllib.request import Request, urlopen
 
 from dart_lineage import MATERIAL, source_link, valid_receipt
 from official_event_triage import dart_receipt_link
+try:  # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS — 응답은 구글 꼴로 바꿔 아래 해석 그대로
+    from scripts.news_rss_provider import bing_as_google_rss, news_search_url
+except ImportError:  # scripts/ 안에서 직접 돌 때
+    from news_rss_provider import bing_as_google_rss, news_search_url
 
 KST=timezone(timedelta(hours=9))
 FIELD_NAMES={
@@ -66,21 +70,21 @@ def queries_for(item):
 def rss_index(query, *,fetch=from_rss,now=None):
     """Never claim that a broad result actually reports this DART event."""
     now=now or datetime.now(KST)
-    address="https://news.google.com/rss/search?q="+quote(query,safe="")+"&hl=ko&gl=KR&ceid=KR:ko"
+    address=news_search_url(query)
     try:
         raw=fetch(address)
         if not isinstance(raw,(bytes,bytearray)) or len(raw)>MAX_RSS_BYTES:
             raise ValueError("invalid RSS bytes")
         if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
             raise ValueError("DTD blocked")
-        root=ET.fromstring(raw)
+        root=ET.fromstring(bing_as_google_rss(raw))
         if root.tag!="rss" or root.find("channel") is None:
             raise ValueError("invalid RSS document")
         stories=[]
         for row in root.findall("./channel/item")[:12]:
             headline=" ".join(str(row.findtext("title") or "").split())[:200]
             uri=str(row.findtext("link") or "").strip()
-            if not (headline and uri.startswith("https://news.google.com/") and len(uri)<750):
+            if not (headline and uri.startswith("https://") and len(uri)<750):
                 continue
             pubtext=str(row.findtext("pubDate") or "").strip()
             published=None

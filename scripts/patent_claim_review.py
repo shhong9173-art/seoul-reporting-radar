@@ -27,6 +27,10 @@ sys.path.insert(0,str(ROOT/"scripts"))
 from patent_hunt import APPLICANTS,normalize,request_xml
 from patent_deep_hunt import historical_title_search,historical_summary
 from kipris_account_ledger import KiprisAccountLedger
+try:  # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS — 응답은 구글 꼴로 바꿔 아래 해석 그대로
+    from scripts.news_rss_provider import bing_as_google_rss, news_search_url
+except ImportError:  # scripts/ 안에서 직접 돌 때
+    from news_rss_provider import bing_as_google_rss, news_search_url
 
 KST=timezone(timedelta(hours=9))
 DETAIL="https://plus.kipris.or.kr/kipo-api/kipi/patUtiModInfoSearchSevice/getBibliographyDetailInfoSearch"
@@ -226,7 +230,7 @@ def plan_company_questions(row):
 
 def _newspaper_news(query,fetch=None):
     """Search is an index hint, never proof of unique/previous coverage."""
-    uri="https://news.google.com/rss/search?q="+quote(query)+"&hl=ko&gl=KR&ceid=KR:ko"
+    uri=news_search_url(query)
     if fetch is None:
         def fetch(request_url):
             req=Request(request_url,headers={"User-Agent":"reporter-patent-check/1.0"})
@@ -238,7 +242,7 @@ def _newspaper_news(query,fetch=None):
     data=fetch(uri)
     if len(data)>220000 or b"<!DOCTYPE" in data.upper():
         raise ValueError("RSS 응답 형식 오류")
-    root=ET.fromstring(data)
+    root=ET.fromstring(bing_as_google_rss(data))
     if root.tag!="rss":
         raise ValueError("RSS 응답 루트 오류")
     articles=[]

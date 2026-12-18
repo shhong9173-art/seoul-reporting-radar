@@ -15,6 +15,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 from typing import Callable
+try:  # 12-18 기자 결정(robots.txt가 막는 원천 정리 ③): 구글 뉴스 RSS 대신 빙 뉴스 RSS — 응답은 구글 꼴로 바꿔 아래 해석 그대로
+    from scripts.news_rss_provider import bing_as_google_rss, news_search_url
+except ImportError:  # scripts/ 안에서 직접 돌 때
+    from news_rss_provider import bing_as_google_rss, news_search_url
 
 KST = timezone(timedelta(hours=9))
 RECEIPT = re.compile(r"\d{14}\Z")
@@ -111,16 +115,14 @@ def google_news_search(company: str, term: str):
     import urllib.parse
     import urllib.request
     import xml.etree.ElementTree as ET
-    query = urllib.parse.quote(f"{company} {term} when:30d")
-    url = ("https://news.google.com/rss/search?q=" + query +
-           "&hl=ko&gl=KR&ceid=KR:ko")
+    url = news_search_url(f"{company} {term}")
     request = urllib.request.Request(url, headers={"User-Agent": "reporter-radar/1.0"})
     try:
         with urllib.request.urlopen(request, timeout=12) as response:
             payload = response.read(1024 * 1024)
-        root = ET.fromstring(payload)
+        root = ET.fromstring(bing_as_google_rss(payload))
         if root.tag != "rss" or root.find("channel") is None:
-            raise ValueError("Google News RSS 형식 불일치")
+            raise ValueError("뉴스 RSS 형식 불일치")
         matches = normalize_news([
             {"title": (item.findtext("title") or ""),
              "link": (item.findtext("link") or ""),
