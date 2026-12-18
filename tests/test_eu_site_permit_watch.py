@@ -816,6 +816,25 @@ class Mexico(unittest.TestCase):
         self.assertEqual([(e["id"], e["tier"], e["company"]) for e in new], [("mx:05CO2026I0099:26-60", "B", "현대모비스")])
         self.assertEqual(doc2["mx"]["last"], 60)
 
+    def test_no_header_date_uses_section_span_end_12_19(self):
+        # 12-19 운영: 관보 62/26호 머리 날짜를 못 읽어 기아 결정 줄이 '날짜 미기재'로만 — 절 제목의 기간 끝을 따로 적는다(게재일 아님)
+        today = dt.date(2026, 12, 19)
+        self.assertEqual(w.mx_span_end("RESOLUTIVOS EMITIDOS EN LAS OFICINAS DE REPRESENTACIÓN DE LA SEMARNAT, DEL 10 AL 16 DE DICIEMBRE DE", 2026, today), "2026-12-16")
+        self.assertEqual(w.mx_span_end("PROYECTOS INGRESADOS AL PEIA EN LA DGIRA, DEL 26 DE NOVIEMBRE AL 02 DE DICIEMBRE DE 2026 (INCLUYE", 2026, today), "2026-12-02")
+        self.assertEqual(w.mx_span_end("RESOLUTIVOS EMITIDOS, DEL 25 AL 31 DE DICIEMBRE DE", 2027, dt.date(2027, 1, 8)), "2026-12-31")   # 해가 잘린 연말 기간
+        self.assertIsNone(w.mx_span_end("RESOLUTIVOS EMITIDOS", 2026, today))
+        get, _ = fake(PAGE, mx={57: MX57, 58: MX_EMPTY, 59: MX59})
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None, pdf=pdf_of)
+        mx62 = ("AÑO XXIV Publicación No. DGIRA/0060/26 SEMARNAT/DGIRA\n"
+                "2) RESOLUTIVOS EMITIDOS EN LAS OFICINAS DE REPRESENTACIÓN DE LA SEMARNAT, DEL 10 AL 16 DE DICIEMBRE DE\n"
+                "25 NUEVO LEÓN PESQUERÍA 19NL2024ED049 KIA MÉXICO, S. A. DE C. V. KIA SOLAR PANEL MIA PARTICULAR 25/OCT/24 02/DIC/26 25 AÑOS -\n")
+        get2, _ = fake(PAGE, mx={57: MX57, 58: MX_EMPTY, 59: MX59, 60: mx62})
+        doc2 = w.run(NOW + dt.timedelta(days=10), doc, get=get2, sleep=lambda s: None, pdf=pdf_of)   # 12-18 실행
+        e = next(e for e in doc2["events"] if e["id"] == "mx:19NL2024ED049:26-60")
+        self.assertEqual((e["tier"], e["company"], e["date"]), ("B", "기아", None))
+        self.assertIn("관보 60/26호(게재일 미기재 — 절에 적힌 기간 끝 2026-12-16)", e["text"])
+        self.assertEqual(next(x for x in doc2["notices"] if x["id"] == e["id"])["spanEnd"], "2026-12-16")
+
     def test_new_year_reads_last_december_issue_then_starts_at_one(self):
         """해가 바뀐 첫 실행: 지난해 남은 호(61)를 먼저 읽고, 404가 나면 올해 1호부터."""
         calls = []

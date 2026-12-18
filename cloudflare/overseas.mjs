@@ -528,7 +528,7 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
       continue;
     }
     if (x.country === '멕시코') {
-      out.push(`- ${tag}${x.posted ?? '게재일 미기재'} · ${x.tier} · ${x.company}${how} · 멕시코 · ${x.kindKo ?? '관보 줄'} · 사업 열쇠 ${x.code} · 관보 ${x.gaceta ?? '?'}호`);
+      out.push(`- ${tag}${x.posted ?? (x.spanEnd ? `게재일 미기재(절에 적힌 기간 끝 ${x.spanEnd})` : '게재일 미기재')} · ${x.tier} · ${x.company}${how} · 멕시코 · ${x.kindKo ?? '관보 줄'} · 사업 열쇠 ${x.code} · 관보 ${x.gaceta ?? '?'}호`);
       const facts = [x.promovente && `${x.matchedBy === '신청인' ? '신청인 칸' : '열쇠 뒤 칸(출입처는 신청인이 아님)'} 「${x.promovente}」`, x.section && `절 「${String(x.section).slice(0, 120)}」`].filter(Boolean);
       if (facts.length) out.push(`   ${facts.join(' · ')}`);
       if (x.snippet) out.push(`   대목 「${String(x.snippet).slice(0, 300)}」`);
