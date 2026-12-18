@@ -432,8 +432,11 @@ def build(key, *, now=None, get=None, sleep=time.sleep, codes=None, spec=None, p
             base = {"rcept": rcept, "company": show_name(name), "kind": k, "report": re.sub(r"\s+", " ", r.get("report_nm") or "").strip(),
                     "filed": filed.isoformat(), "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}"}
             old = prev.get(rcept)
-            if old and old.get("parser") != PARSER and (not old.get("date") or re.match(r"일\s*자", old.get("quote") or "")):
-                old = None                      # 파서가 바뀌었으면 날짜 못 읽은 공시·맨 '일자' 라벨로 읽은 공시(12-18 정정일자 오인)는 다시 읽는다
+            if old and old.get("parser") != PARSER and (not old.get("date") or re.match(r"일\s*자", old.get("quote") or "")
+                                                       or (k == "주총" and old["date"] >= today.isoformat() and "임시" not in base["report"])):
+                # 파서가 바뀌었으면 날짜 못 읽은 공시·맨 '일자' 라벨로 읽은 공시(12-18 정정일자 오인)는 다시 읽는다.
+                # 12-19: 앞으로 열릴 주총도 — 파서 3이 원문의 '구분 임시주주총회'를 읽는데, 옛 파서로 읽은 동국제강·동국씨엠 12-29 주총이 '주주총회'로 남았다
+                old = None
             if old and (old.get("date") or old.get("triesLeft", 1) <= 0):
                 out_f.append({**old, **{k2: base[k2] for k2 in ("company", "kind", "report", "filed", "url")}})
                 cached += 1
