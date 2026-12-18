@@ -26,7 +26,7 @@ import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
 import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
-import { BATCH_MAX, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, numbersKept, parseBatch, prescaleMoney, trCacheKey } from '../cloudflare/translate.mjs';
+import { aiUseLine, approxTokens, BATCH_MAX, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
 import { roJosa, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
@@ -6579,6 +6579,76 @@ test('외신 번역 저장 12-18: 같은 글은 Workers AI를 다시 부르지 �
   const bare = { MCP_ACCESS_TOKEN: TOKEN, AI: env.AI };
   const c = await (await worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ texts: ['Kia breaks ground'] }) }), bare, {})).json();
   assert.equal(c.results[0].ko, '기아, 새 공장 착공');
+});
+
+test('Workers AI 사용량 눈금 12-18: 부를 때마다 모델·종류·성공·한도 소진·토큰을 시간별로 더하고, radar_health가 뉴런을 어림한다', async () => {
+  const { storeOp } = await import('../cloudflare/store.mjs');
+  let down = false;
+  const store = storeBinding();
+  const env = { MCP_ACCESS_TOKEN: TOKEN, STORE: store, AI: { run: async (model, input) => {
+    if (down) throw new Error('AiError: 4006: you have used up your daily free allocation of 10,000 neurons');
+    if (model === MT_MODEL) return { translated_text: '기아, 리콜' };                                   // 번역 전용 모델은 usage가 없다 — 글자 수로 어림
+    if (model !== LLM_MODELS[0]) throw new Error(`AiError: 5007: No such model ${model}`);           // 앞 시험이 기억시킨 모델과 상관없이 scout만 답한다
+    if (input.messages?.[0]?.content.includes('번호와 함께')) return { response: '1. 현대차, 美 공장 증설\n2. 기아, 新 전기차 공개', usage: { prompt_tokens: 950, completion_tokens: 30, total_tokens: 980 } };
+    const user = input.messages?.[1]?.content ?? '';
+    if (user.startsWith('Kia recall')) return { response: 'English only', usage: { prompt_tokens: 700, completion_tokens: 5, total_tokens: 705 } };
+    return { response: '현대차가 앨라배마 공장에 4억5000만달러를 투자한다. 신형 투싼을 생산한다.', usage: { prompt_tokens: 1000, completion_tokens: 250, total_tokens: 1250 } };
+  } } };
+  const post = (body) => worker.fetch(new Request(ORIGIN + '/ingest/translate', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(body) }), env, {});
+  await post({ texts: ['Hyundai expands US plant', 'Kia unveils new EV'], batch: true });
+  await post({ kind: 'summary', texts: ['Hyundai Alabama\n\nHyundai will invest $450m.'] });
+  await post({ texts: ['Kia recall notice'] });                                                       // 언어 모델 모두 영어만 — 번역 전용 모델로
+  down = true;
+  await post({ kind: 'summary', texts: ['POSCO\n\nPOSCO will build a plant.'] });
+  const ctx = { env: { STORE: store }, now: new Date() };
+  const { rows } = await storeOp(ctx, 'aiuse.stats', { since: '2000-01-01T00' });
+  const row = (model, kind) => rows.find((r) => r.model === model && r.kind === kind);
+  const scout = 'llama-4-scout-17b-16e-instruct';
+  assert.deepEqual({ ...row(scout, 'batch') }, { hour: rows[0].hour, model: scout, kind: 'batch', calls: 1, ok: 1, quota: 0, tin: 950, tout: 30, est: 0 });
+  const sm = row(scout, 'summary');
+  assert.deepEqual([sm.calls, sm.ok, sm.quota, sm.tin, sm.tout], [2, 1, 1, 1000, 250]);                // 한도 소진 응답은 토큰 0
+  const ti = row(scout, 'title');
+  assert.deepEqual([ti.calls, ti.ok, ti.tin, ti.tout, ti.est], [1, 0, 700, 5, 0]);                     // 영어만 돌려준 호출도 토큰은 썼다
+  const mt = row('m2m100-1.2b', 'mt');
+  assert.deepEqual([mt.calls, mt.ok, mt.est], [1, 1, 1]);
+  assert.ok(mt.tin > 0 && mt.tout > 0);
+  assert.match(rows[0].hour, /^\d{4}-\d{2}-\d{2}T\d{2}$/);
+  assert.ok(rows.every((r) => !('ko' in r) && !('text' in r)));                                        // 글자·번역문은 저장하지 않는다
+  // 어림 토큰·묶기
+  assert.equal(approxTokens('abcd'), 1);
+  assert.equal(approxTokens('가나다'), 2);
+  assert.deepEqual(sumUses([{ model: 'm', kind: 'title', ok: true, quota: false, tin: 3, tout: 1, est: false }, { model: 'm', kind: 'title', ok: false, quota: true, tin: 0, tout: 0, est: false }]),
+    [{ model: 'm', kind: 'title', calls: 2, ok: 1, quota: 1, tin: 3, tout: 1, est: 0 }]);
+  // 저장: 시간 꼴이 아니면 버리고, 8일 넘은 줄은 지운다
+  const sctx = (iso) => ({ env: { STORE: store }, now: new Date(iso) });
+  assert.equal((await storeOp(sctx('2026-12-18T05:00:00Z'), 'aiuse.add', { hour: 'bad', rows: [{ model: 'm', kind: 'k', calls: 1 }] })).saved, 0);
+  await storeOp(sctx('2026-12-01T00:00:00Z'), 'aiuse.add', { hour: '2026-12-01T00', rows: [{ model: 'old', kind: 'title', calls: 1, ok: 1 }] });
+  await storeOp(sctx('2026-12-18T05:00:00Z'), 'aiuse.add', { hour: '2026-12-18T05', rows: [{ model: 'm', kind: 'title', calls: 1, ok: 1 }] });
+  const after = (await storeOp(ctx, 'aiuse.stats', { since: '2000-01-01T00' })).rows;
+  assert.ok(!after.some((r) => r.model === 'old'));
+  // radar_health 한 줄: 문서 요율로 뉴런 어림(입력 10만·출력 2만 토큰 → 2,454.5 + 1,545.5 = 4,000), 시간은 KST, 한도 소진 → 다시 성공
+  assert.deepEqual(NEURONS_PER_M[scout], [24545, 77273]);
+  const now = new Date('2026-12-18T07:30:00Z');                                                        // 16:30 KST
+  const line = aiUseLine([
+    { hour: '2026-12-17T13', model: scout, kind: 'summary', calls: 5, ok: 0, quota: 5, tin: 0, tout: 0, est: 0 },       // 12-17 22시 KST 소진
+    { hour: '2026-12-18T01', model: scout, kind: 'summary', calls: 3, ok: 0, quota: 3, tin: 0, tout: 0, est: 0 },
+    { hour: '2026-12-18T04', model: scout, kind: 'summary', calls: 10, ok: 9, quota: 0, tin: 80000, tout: 20000, est: 0 },  // 13시 KST 다시 성공
+    { hour: '2026-12-18T04', model: scout, kind: 'batch', calls: 4, ok: 4, quota: 0, tin: 20000, tout: 0, est: 0 },
+    { hour: '2026-12-18T05', model: 'gemma-3-12b-it', kind: 'title', calls: 1, ok: 1, quota: 0, tin: 10, tout: 5, est: 1 },
+  ], now);
+  assert.match(line, /^\[기자 전용\] · Workers AI 사용\(오늘 09:00 KST부터 · 문서 요율로 어림\): 약 4,000뉴런 \/ 무료 10,000 \(요율 모르는 모델 1번 뺌\)/);
+  assert.match(line, /호출 18\(성공 14 · 한도 소진 응답 3\)/);
+  assert.match(line, /토큰 입력 10\.0만 · 출력 2\.0만\(글자 수 어림 1번\)/);
+  assert.match(line, /종류별 요약 3,509 · 제목 묶음 491/);
+  assert.match(line, /시간별 성공\(KST\) 13시 13 · 14시 1/);
+  assert.match(line, /한도 소진 응답 10시부터/);
+  assert.match(line, /최근 기록: 한도 소진 처음 12-17 22시 → 다시 성공 12-18 13시/);
+  assert.equal(aiUseLine([], now), '');
+  assert.match(aiUseLine([{ hour: '2026-12-17T13', model: scout, kind: 'title', calls: 1, ok: 0, quota: 1, tin: 0, tout: 0, est: 0 }], now), /오늘 호출 없음 · 최근 기록: 한도 소진 처음 12-17 22시 → 그 뒤 성공 없음/);
+  // radar_health에 붙는다(기자 전용)
+  const opts = { path: `/mcp/${TOKEN}`, env: { MCP_ACCESS_TOKEN: TOKEN, STORE: store }, now: new Date() };
+  const h = (await rpc('tools/call', { name: 'radar_health', arguments: {} }, { ...opts, fetch: fakeFetch() })).body.result.content[0].text;
+  assert.match(h, /\[기자 전용\] · Workers AI 사용\(오늘 09:00 KST부터 · 문서 요율로 어림\): 약 [\d,]+뉴런 \/ 무료 10,000/);
 });
 
 test('출입처 외신 12-18: 번역 안 된 외신은 영어 원제로 — AI 번역이라고 적지 않는다', async () => {

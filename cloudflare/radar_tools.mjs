@@ -252,6 +252,12 @@ export async function health(ctx) {
     // 같은 글은 다시 번역하지 않는다. 오늘 새로 번역해 저장한 수가 한도를 하루에 얼마나 쓰는지의 눈금이다(번역문은 안 보임)
     const tc = await storeOp(ctx, 'trcache.stats', { since: new Date(Math.floor(ctx.now.getTime() / 86400000) * 86400000).toISOString() }).catch(() => null);
     if (tc) out.push(`[기자 전용] · 외신 번역 저장(Workers AI 무료 한도 아끼기): 오늘(09:00 KST부터) 새 AI 번역 ${tc.today}건 · 저장 ${tc.total}줄(같은 글은 다시 번역 안 함)`);
+    // 12-18: Workers AI 사용량 눈금(translate.mjs ai_use) — 오늘 뉴런 어림·종류별·시간별, 최근 36시간 한도 소진 → 다시 성공한 시각
+    const au = await storeOp(ctx, 'aiuse.stats', { since: new Date(ctx.now.getTime() - 36 * 3600000).toISOString() }).catch(() => null);
+    if (au?.rows?.length) {
+      const { aiUseLine } = await import('./translate.mjs');
+      out.push(aiUseLine(au.rows, ctx.now));
+    }
   }
   return textResult(out.join('\n'));
 }

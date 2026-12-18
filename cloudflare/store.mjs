@@ -76,11 +76,16 @@ const SCHEMA = [
   // 외신 번역·요약 저장(12-18): 같은 글(같은 지시문)은 Workers AI를 다시 부르지 않는다 — 무료 일일 한도(10,000 neurons)가 12-17 밤과
   // 12-18 아침에 바닥났다(4006). 열쇠는 (종류·지시문·원문) SHA-256 앞 32자. 30일·4,000줄까지. 번역문(공개 외신 제목·요약의 한국어)만 둔다
   `CREATE TABLE IF NOT EXISTS tr_cache (key TEXT PRIMARY KEY, ko TEXT NOT NULL, status TEXT NOT NULL, model TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  // Workers AI 사용량 눈금(12-18): 시간(UTC 'YYYY-MM-DDTHH')·모델·종류별 호출·성공·한도 소진·토큰(입력·출력)·어림 토큰 호출 수. 8일까지. 글자는 없다
+  `CREATE TABLE IF NOT EXISTS ai_use (hour TEXT NOT NULL, model TEXT NOT NULL, kind TEXT NOT NULL, calls INTEGER NOT NULL, ok INTEGER NOT NULL,
+     quota INTEGER NOT NULL, tin INTEGER NOT NULL, tout INTEGER NOT NULL, est INTEGER NOT NULL, PRIMARY KEY (hour, model, kind))`,
 ];
 
 const TR_CACHE_MS = 30 * 86400000;
 const TR_CACHE_KEEP = 4000;
 const TR_CACHE_BATCH = 40;
+const AI_USE_MS = 8 * 86400000;
+const AI_USE_HOUR = /^\d{4}-\d{2}-\d{2}T\d{2}$/;
 const DART_CACHE_MS = 24 * 3600000;
 const DART_CACHE_ROW_MAX = 1_900_000;
 const DART_TEXT_MS = 100 * 86400000;
@@ -344,6 +349,28 @@ export class RadarStore {
         const r = this.all('SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS today FROM tr_cache', String(args.since ?? ''))[0] ?? {};
         return { total: Number(r.total ?? 0), today: Number(r.today ?? 0) };
       }
+      // Workers AI 사용량 더하기·읽기(12-18, translate.mjs) — 무료 하루 한도를 언제·무엇에 쓰는지
+      case 'aiuse.add': {
+        const hour = String(args.hour ?? '');
+        if (!AI_USE_HOUR.test(hour)) return { saved: 0 };
+        const n = (v) => Math.max(0, Math.min(1e9, Math.round(Number(v) || 0)));
+        let saved = 0;
+        for (const x of (Array.isArray(args.rows) ? args.rows : []).slice(0, 20)) {
+          const model = String(x?.model ?? '').slice(0, 80);
+          const kind = String(x?.kind ?? '').slice(0, 20);
+          if (!model || !kind) continue;
+          this.sql.exec(`INSERT INTO ai_use (hour, model, kind, calls, ok, quota, tin, tout, est) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(hour, model, kind) DO UPDATE SET calls = calls + excluded.calls, ok = ok + excluded.ok, quota = quota + excluded.quota,
+            tin = tin + excluded.tin, tout = tout + excluded.tout, est = est + excluded.est`,
+          hour, model, kind, n(x.calls), n(x.ok), n(x.quota), n(x.tin), n(x.tout), n(x.est));
+          saved += 1;
+        }
+        this.sql.exec('DELETE FROM ai_use WHERE hour < ?', new Date(Date.parse(at) - AI_USE_MS).toISOString().slice(0, 13));
+        return { saved };
+      }
+      case 'aiuse.stats':
+        return { rows: this.all('SELECT hour, model, kind, calls, ok, quota, tin, tout, est FROM ai_use WHERE hour >= ? ORDER BY hour, model, kind',
+          String(args.since ?? '').slice(0, 13)) };
       case 'login.count': {
         this.sql.exec('DELETE FROM login_fail WHERE at < ?', args.purgeBefore);
         const ip = this.all('SELECT COUNT(*) AS n FROM login_fail WHERE ip = ? AND at >= ?', args.ip, args.since)[0]?.n ?? 0;
