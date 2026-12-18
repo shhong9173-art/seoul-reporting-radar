@@ -9823,13 +9823,17 @@ test('free repair press words: Benz class letters become E클래스 and the aler
   const doc = { schema: 'kr_fuel/v1', generatedAt: '2026-10-26T06:10:00+09:00', fuelAt: '2026-10-26T06:10:00+09:00', status: 'complete', checks: [], vehicles: [], rules: [],
     freeRepair: { checkedAt: '2026-10-26T06:10:00+09:00', baselineAt: '2026-10-20T06:10:00+09:00', total: 4200, rules: [],
       items: [post(4910, '[벤츠] E 200 AV 등 4차종 - 타이어 관련 무상수리', '메르세데스-벤츠 코리아'),
-        post(4911, '[비엠더블유] BMW 523d - V 벨트 관련 무상수리', 'BMW코리아', { tier: 'B' })] } };
+        post(4911, '[비엠더블유] BMW 523d - V 벨트 관련 무상수리', 'BMW코리아', { tier: 'B' }),
+        post(4924, '[비엠더블유] R 1300 GS 등 2차종 - 섀시 모듈 관련 무상수리', 'BMW코리아', { tier: 'B', units: 474 })] } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const benz = items.items.find((x) => x.id === 'grts:4910');
   assert.deepEqual([benz.check.who, benz.check.terms, benz.check.must], ['메르세데스-벤츠 코리아', ['E클래스', '무상수리'], ['E클래스']]);
   assert.deepEqual(benz.check.alts.E클래스, ['E클래스', 'E-클래스', 'E 클래스', 'E200', 'E 200']);
   assert.deepEqual(items.items.find((x) => x.id === 'grts:4911').check.terms, ['523d', '무상수리']);   // 숫자+글자 차명은 그대로
+  // 12-19 운영: 모터사이클 'R 1300 GS'를 'BMW R 무상수리'로 찾았다 — 글자 + 네 자리도 묶는다
+  const moto = items.items.find((x) => x.id === 'grts:4924').check;
+  assert.deepEqual([moto.terms, moto.must, moto.alts.R1300], [['R1300', '무상수리'], ['R1300'], ['R1300', 'R 1300']]);
   const naver = (titles) => fakeFetch({ 'https://naverapihub.apigw.ntruss.com/': Response.json({ items: titles.map((title, i) => ({ title, originallink: `http://x.kr/${i}`, link: 'x', pubDate: 'Sun, 25 Oct 2026 09:00:00 +0900' })) }) });
   const hit = (await call('scoop_desk', { alerts: true, hours: 96 }, { ...opts, fetch: naver(['<b>벤츠</b> E200 등 1만8천대 타이어 무상수리', '벤츠 GLC 무상수리 실시']) })).text;
   assert.match(hit, /⚠ 알림 직전 네이버 대조\(자동 대조 전, "벤츠 무상수리" 최근 \d+일\): 제목에 회사·낱말이 든 기사 1건 — 「벤츠 E200 등 1만8천대 타이어 무상수리」/);   // 차명(필수) 없는 GLC 기사는 아님
