@@ -924,6 +924,8 @@ class Screen(unittest.TestCase):
         self.assertEqual(buzz["since"], "2026-12-11")
         self.assertEqual(buzz["terms"], plain["terms"])                         # 대조 낱말은 원래 제목에서
         self.assertTrue(buzz["title"].endswith("〔화제성: 로봇〕"))
+        self.assertEqual(s.queries(buzz)[-1], "기아 로봇 특허")                    # 특허 기사는 '특허'를 쓴다 — 빙은 마지막 질의
+        self.assertNotIn("기아 로봇 특허", s.queries(plain))
         bulk = s.from_clue({**base, "id": "q3", "companies": ["한화솔루션"], "title": "페로브스카이트 태양전지용 페닐계 화합물 (한화솔루션)",
                             "buzz": {"score": 6, "topic": "차세대 태양전지", "sameDay": 7}})
         self.assertIn("〔화제성: 차세대 태양전지 · 같은 날 같은 기술 7건〕", bulk["title"])
