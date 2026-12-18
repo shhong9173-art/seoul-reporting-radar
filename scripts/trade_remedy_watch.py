@@ -639,6 +639,24 @@ def aliases(text):
     return out
 
 
+# 12-18: 세율 표 줄이 출입처 본사가 아니라 자회사 이름뿐인 경우 — 美 용접 라인파이프 반덤핑 연례재심 최종(12-17 관보)의 줄은
+# 'Hyundai Steel Pipe Co., Ltd. 2.35'(현대스틸파이프, 현대제철 강관 자회사)인데 'Hyundai Steel' 규칙에 걸려 레이더가 '현대제철 2.35%'로 적었다.
+# 출입처 묶음(보도 대조·등급)은 그대로 두고, 세율 줄에 자회사 이름을 붙여 '현대제철 자회사 현대스틸파이프 2.35%'로 보이게 한다.
+# 'Hyundai Steel Company; Hyundai Steel Pipe Co.'(한 줄에 둘 다, 묶음 세율)는 본사 줄이라 붙이지 않는다.
+SUBSIDIARY_ROWS = [("현대제철", r"Hyundai Steel Pipe", "현대스틸파이프")]
+
+
+def affiliate_of(company, name):
+    """세율 표 줄 이름이 출입처 자회사만 가리키면 {'affiliate': 자회사 한글 이름}, 아니면 {}."""
+    for parent, rx, ko in SUBSIDIARY_ROWS:
+        if company != parent or not re.search(rx, name, re.I):
+            continue
+        rest = re.sub(rx, " ", name, flags=re.I)
+        if not any(re.search(prx, rest, re.I) for c, prx in BEAT_NAMES if c == parent):
+            return {"affiliate": ko}
+    return {}
+
+
 def rate_table(text, title):
     """{'kind', 'rates': {출입처: {'rate', 'name', 'via'}}, 'othersRate', 'rows'} 또는 None(세율 표 없음)."""
     rows = rate_rows(text) or column_rows(text)
@@ -652,7 +670,7 @@ def rate_table(text, title):
         hits = [company for company, rx in BEAT_NAMES if re.search(rx, name, re.I)] or ([short[name]] if name in short else [])
         for company in hits:
             if company not in rates:
-                rates[company] = {"rate": val, "name": name[:120], "via": "표"}
+                rates[company] = {"rate": val, "name": name[:120], "via": "표", **affiliate_of(company, name)}
     if others is not None:
         for company in nonselected_beat(text):
             rates.setdefault(company, {"rate": others, "name": "비선정 업체", "via": "비선정"})
@@ -703,7 +721,7 @@ def corrected_table(base, fixes, title):
 
 
 PRIOR_BUDGET = 6   # 직전 판정 원문 읽기(실행당)
-RATE_RULES = 5     # 세율 읽는 규칙을 바꾸면 올린다 — 저장된 세율·직전 판정을 다시 읽는다(v2: 비선정 부록 제목·본문 줄임말, v3: 점선 없는 줄, v4: 사전 공개본 세로 표, v5: 직전 최종에 정정 입힘)
+RATE_RULES = 6     # 세율 읽는 규칙을 바꾸면 올린다 — 저장된 세율·직전 판정을 다시 읽는다(v2: 비선정 부록 제목·본문 줄임말, v3: 점선 없는 줄, v4: 사전 공개본 세로 표, v5: 직전 최종에 정정 입힘, v6: 자회사 줄 표시)
 
 
 def review_period(title):
@@ -1155,7 +1173,8 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 row["itcOutcome"] = itc_outcome(text_lines(body), title) or {"phase": None, "korea": None, "quote": "", "dissent": []}
         changed = rate_change(row)
         if changed:
-            row["rateChange"] = [{"company": c, "rate": a, "before": b} for c, a, b in changed]
+            sub = {c: v.get("affiliate") for c, v in (row["rateTable"].get("rates") or {}).items() if v.get("affiliate")}
+            row["rateChange"] = [{"company": c, "rate": a, "before": b, **({"affiliate": sub[c]} if c in sub else {})} for c, a, b in changed]
         if row["omnibus"] and "named" in row and not row["named"]:
             continue  # omnibus notice that names no beat company
         if is_third:

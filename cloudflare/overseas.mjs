@@ -707,6 +707,8 @@ function quotaLine(q) {
 // 미국 관보 판정의 출입처 세율(관보 원문 표)과 같은 사건 직전 판정 세율(trade_remedy_watch.rate_table·prior_rates).
 // 11-01 역추적: 10-08 도금강판 반덤핑 예비 KG스틸 23.40%·동국씨엠 19.43%(직전 최종 0.00%)를 레이더가 79.5시간 먼저 잡았지만 세율이 없었다.
 const pct = (v) => `${Number(v).toFixed(2)}%`;
+// 12-18: 세율 줄이 출입처 자회사 이름뿐이면(trade_remedy_watch.affiliate_of — 'Hyundai Steel Pipe Co., Ltd.') '현대제철 자회사 현대스틸파이프'로 적는다
+const rateWho = (c, v) => (v?.affiliate ? `${c} 자회사 ${v.affiliate}` : c);
 export function rateText(x) {
   const t = x.rateTable;
   if (!t) return '';
@@ -720,7 +722,7 @@ export function rateText(x) {
   const parts = entries.map(([c, v]) => {
     const prior = [fin && before(fin, c, v) != null ? `직전 최종 ${pct(before(fin, c, v))}` : fin ? '직전 최종에 없음' : '',
       pre && before(pre, c, v) != null ? `예비 ${pct(before(pre, c, v))}` : ''].filter(Boolean).join('·');
-    return `${c} ${pct(v.rate)}${v.via === '비선정' ? '(비선정 업체 세율)' : ''}${prior ? `(${prior})` : ''}`;
+    return `${rateWho(c, v)} ${pct(v.rate)}${v.via === '비선정' ? '(비선정 업체 세율)' : ''}${prior ? `(${prior})` : ''}`;
   });
   // 12-07: 직전 최종 뒤에 난 정정 고시를 입힌 값이면 그 날짜를 적는다(trade_remedy_watch.prior_rates — 유정용 강관 비선정 19.87→19.49%, 11-16 정정)
   const when = fin ? ` [직전 최종 ${fin.date}${fin.corrected ? `(정정 ${fin.corrected} 반영)` : ''}${pre ? `·예비 ${pre.date}` : ''}]` : pre ? ` [직전 예비 ${pre.date}]`
@@ -843,7 +845,7 @@ export function tradePoint(x) {
   const fin = x.prior?.final;
   const rates = Object.entries(x.rateTable?.rates ?? {}).slice(0, 4).map(([c, v]) => {
     const b = fin?.rates?.[c] ?? (v.via === '비선정' ? fin?.othersRate : undefined);
-    return `${c} ${pp(v.rate)}${v.via === '비선정' ? '(비선정 업체 세율)' : ''}${b != null ? `(직전 최종 ${pp(b)}, ${diffPp(v.rate, b)})` : ''}`;
+    return `${rateWho(c, v)} ${pp(v.rate)}${v.via === '비선정' ? '(비선정 업체 세율)' : ''}${b != null ? `(직전 최종 ${pp(b)}, ${diffPp(v.rate, b)})` : ''}`;
   });
   const topics = [...new Set((x.memoUnusual ?? []).map((t) => {
     const g = memoGloss(t);
@@ -858,7 +860,7 @@ export function tradePoint(x) {
 export function rateChangeText(x) {
   const ch = x.rateChange ?? [];
   if (!ch.length) return '';
-  return ch.slice(0, 5).map((c) => (c.before == null ? `${c.company} 새 조사에서 ${pct(c.rate)}` : `${c.company} ${pct(c.before)}→${pct(c.rate)}`)).join(', ');
+  return ch.slice(0, 5).map((c) => (c.before == null ? `${rateWho(c.company, c)} 새 조사에서 ${pct(c.rate)}` : `${rateWho(c.company, c)} ${pct(c.before)}→${pct(c.rate)}`)).join(', ');
 }
 
 // 보도자료 첨부(PDF, 없으면 한글 파일)에서 읽은 신청인을 사건·안건에 붙인 것(11-12 판정 예고, ktc_watch.applicant_for — 품목 이름 맞추기라 원문 확인)

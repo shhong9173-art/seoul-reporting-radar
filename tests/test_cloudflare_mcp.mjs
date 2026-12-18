@@ -23,7 +23,7 @@ import { foreignGloss } from '../cloudflare/gloss.mjs';
 import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, weekdayHours } from '../cloudflare/screen.mjs';
 import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
-import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText } from '../cloudflare/overseas.mjs';
+import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText } from '../cloudflare/overseas.mjs';
 import { nbimSection } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
@@ -5975,6 +5975,15 @@ test('무역구제 기사 포인트(11-08): 결정문 쟁점 한국어 풀이·�
     memoUnusual: ['Comment 1: Whether Commerce Inadvertently Excluded U.S. Sales from the Margin Calculation', 'Comment 5: Whether the Provision of KAUs Confers a Countervailable Benefit'] };
   assert.equal(tradePoint(plate), '미국 후판 상계관세 최종 — 현대제철 1.39%(직전 최종 1.31%, +0.08%p) · 동국제강 1.89%(직전 최종 2.21%, −0.32%p) · 쟁점: 탄소배출권(K-ETS 할당)을 보조금으로 볼지(결정문 Comment 5)');
   assert.equal(tradePoint({ title: 'Some Notice', stage: '개시' }), '');
+  // 12-18: 세율 줄이 자회사 이름뿐이면(Hyundai Steel Pipe) '현대제철 자회사 현대스틸파이프'로 적는다
+  {
+    const lp = { title: 'Welded Line Pipe From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024', stage: '최종 판정',
+      rateTable: { kind: '반덤핑', othersRate: null, rows: 7, rates: { 현대제철: { rate: 2.35, via: '표', affiliate: '현대스틸파이프' }, 세아제강: { rate: 0, via: '표' } } },
+      rateChange: [{ company: '현대제철', rate: 2.35, before: 9, affiliate: '현대스틸파이프' }] };
+    assert.match(rateText(lp), /반덤핑 세율\(관보 표\): 현대제철 자회사 현대스틸파이프 2\.35% · 세아제강 0\.00%/);
+    assert.match(tradePoint(lp), /— 현대제철 자회사 현대스틸파이프 2\.35% · 세아제강 0\.00%/);
+    assert.equal(rateChangeText(lp), '현대제철 자회사 현대스틸파이프 9.00%→2.35%');
+  }
 });
 
 test('수집 상태(12-08): 관보 확인 화면으로 일부가 된 미국 관보는 이유를 붙인다 — 우리 쪽 고장 아님', async () => {
