@@ -12855,6 +12855,11 @@ test('외신 번역 금액 미리 바꾸기(11-21): 통화가 붙은 금액만 �
   assert.equal(prescaleMoney('10 billion won fund and 1.5 trillion won bonds'), '100억원 fund and 1조5000억원 bonds');
   assert.equal(prescaleMoney('a 10 billion parameter model sold 2 million units'), 'a 10 billion parameter model sold 2 million units');   // 통화 없음
   assert.equal(prescaleMoney('$12.5m'), '1250만달러');
+  // 12-18 저녁: 해외 공장·합작 나라 통화 — 폴란드 합작 '4.5 billion zloty'가 '4.5조 즐로티'로 옮겨졌다(실제 45억)
+  assert.equal(prescaleMoney('Poland gives 4.5 billion zloty to EMP; PLN 1.2 billion more'), 'Poland gives 45억즐로티 to EMP; 12억즐로티 more');
+  assert.equal(prescaleMoney('C$2 billion plant, A$1.2bn deal, ₹4.2 billion order, 300 million pesos'), '20억캐나다달러 plant, 12억호주달러 deal, 42억루피 order, 3억페소');
+  assert.equal(prescaleMoney('HK$1.5bn and MXN 2 billion'), '15억홍콩달러 and 20억멕시코페소');
+  assert.equal(prescaleMoney('INR 3,500 crore plant'), 'INR 3,500 crore plant');                                   // crore는 그대로(단위가 다름)
 });
 
 test('일본 무역구제 공고(11-21): 한국산 출입 업종 가결정은 A, section=jp 사건 줄, 잠정 관세 끝·조사 끝은 해외 판정 일정에', async () => {

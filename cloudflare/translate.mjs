@@ -43,10 +43,21 @@ const SUMMARY_MAX_CHARS = 2600;
 // 금액 미리 바꾸기(11-21): 모델이 단위를 틀린다 — 11-20 Tyrepress 'Kumho Tire seeks KRW 10 billion subsidy'가 '1조원 보조금'(실제 100억원),
 // 11-10 '$3 billion'이 '3조원'. 모델에 보내기 전에 통화가 붙은 금액을 코드가 한국어 단위(조·억·만 + 원·달러·유로…)로 바꿔 넣어
 // 모델은 옮겨 적기만 하게 한다. 통화 표시가 없는 숫자('10 billion parameters')는 건드리지 않는다. 원화 환산은 하지 않는다.
-const CUR_PRE = { 'US$': '달러', $: '달러', '€': '유로', '£': '파운드', '¥': '엔', KRW: '원', '₩': '원', EUR: '유로', USD: '달러', GBP: '파운드', JPY: '엔', RMB: '위안', CNY: '위안' };
-const CUR_POST = { won: '원', dollar: '달러', dollars: '달러', euro: '유로', euros: '유로', yen: '엔', pound: '파운드', pounds: '파운드', yuan: '위안' };
+// 12-18 저녁: 출입처 해외 공장·합작 나라 통화도 — global.json 'numbersNotInSource'에 폴란드 합작 기사 '4.5 billion zloty'가 '4.5조 즐로티'
+// (실제 45억 즐로티)로 옮겨져 걸렸다. 즐로티·루피·페소·캐나다·호주달러·포린트·코루나·헤알·리라·루피아·링깃·바트 등
+const CUR_PRE = { 'US$': '달러', 'C$': '캐나다달러', 'A$': '호주달러', 'R$': '헤알', 'HK$': '홍콩달러', $: '달러', '€': '유로', '£': '파운드', '¥': '엔', KRW: '원', '₩': '원',
+  '₹': '루피', EUR: '유로', USD: '달러', GBP: '파운드', JPY: '엔', RMB: '위안', CNY: '위안', PLN: '즐로티', INR: '루피', MXN: '멕시코페소', CAD: '캐나다달러',
+  AUD: '호주달러', HUF: '포린트', CZK: '코루나', BRL: '헤알', TRY: '리라', VND: '동', IDR: '루피아', MYR: '링깃', THB: '바트', SGD: '싱가포르달러',
+  CHF: '스위스프랑', SEK: '스웨덴크로나', NOK: '노르웨이크로네', DKK: '덴마크크로네', ZAR: '랜드', SAR: '리얄', AED: '디르함', TWD: '대만달러', HKD: '홍콩달러' };
+const CUR_POST = { won: '원', dollar: '달러', dollars: '달러', euro: '유로', euros: '유로', yen: '엔', pound: '파운드', pounds: '파운드', yuan: '위안',
+  zloty: '즐로티', zlotys: '즐로티', zlotych: '즐로티', rupee: '루피', rupees: '루피', peso: '페소', pesos: '페소', forint: '포린트', forints: '포린트',
+  koruna: '코루나', korunas: '코루나', lira: '리라', rupiah: '루피아', ringgit: '링깃', baht: '바트', rand: '랜드', riyal: '리얄', riyals: '리얄',
+  dirham: '디르함', dirhams: '디르함' };
 const MULT = { trillion: 1e12, trn: 1e12, tn: 1e12, billion: 1e9, bn: 1e9, b: 1e9, million: 1e6, mn: 1e6, mln: 1e6, m: 1e6 };
-const MONEY = /(US\$|\$|€|£|¥|₩|\b(?:KRW|EUR|USD|GBP|JPY|RMB|CNY))\s?(\d[\d,]*(?:\.\d+)?)\s?(trillion|billion|million|trn|tn|bn|mln|mn|b|m)\b(?:\s(won|dollars?|euros?|yen|pounds?|yuan)\b)?|(\d[\d,]*(?:\.\d+)?)\s?(trillion|billion|million|trn|tn|bn|mln|mn)\s(won|dollars?|euros?|yen|pounds?|yuan)\b/gi;
+const CUR_CODES = 'KRW|EUR|USD|GBP|JPY|RMB|CNY|PLN|INR|MXN|CAD|AUD|HUF|CZK|BRL|TRY|VND|IDR|MYR|THB|SGD|CHF|SEK|NOK|DKK|ZAR|SAR|AED|TWD|HKD';
+const CUR_WORDS = 'won|dollars?|euros?|yen|pounds?|yuan|zloty(?:s|ch)?|rupees?|pesos?|forints?|korunas?|lira|rupiah|ringgit|baht|rand|riyals?|dirhams?';
+const MONEY = new RegExp(`(US\\$|C\\$|A\\$|R\\$|HK\\$|\\$|€|£|¥|₩|₹|\\b(?:${CUR_CODES}))\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s?(trillion|billion|million|trn|tn|bn|mln|mn|b|m)\\b`
+  + `(?:\\s(${CUR_WORDS})\\b)?|(\\d[\\d,]*(?:\\.\\d+)?)\\s?(trillion|billion|million|trn|tn|bn|mln|mn)\\s(${CUR_WORDS})\\b`, 'gi');
 
 export function koAmount(v) {
   const jo = Math.floor(v / 1e12);
