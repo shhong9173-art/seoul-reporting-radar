@@ -603,12 +603,13 @@ test('kr_stats·radar_today 12-18: 영국 SMMT 브랜드별 등록 — 도구 �
     rules: [], series: [], kaidaMonths: {}, events: [ev], confirmedScoops: 0, kaida: {},
     smmtMonths: { '2026-11': { brands: { Hyundai: { units: 4753, share: 3.0, prior: 6562, priorShare: 4.3, change: -27.6, rank: 14 },
       Kia: { units: 7793, share: 4.9, prior: 7932, priorShare: 5.2, change: -1.8, rank: 7 }, Ford: { units: 12000, change: 9.1, rank: 1 } },
-      total: { units: 159681, prior: 151154, change: 5.6 }, ytd: {} } } };
+      total: { units: 159681, prior: 151154, change: 5.6 }, ytd: {}, models: [{ list: 'ytd', rank: 3, name: 'KIA sportage', units: 41406 }] } } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-stats', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
   const k = (await call('kr_stats', { section: 'uk' }, opts)).text;
   assert.match(k, /\[영국 신차 등록 · SMMT 브랜드별 월간\] 최신 2026-11 · 기록 1달/);
   assert.match(k, /- 2026-11: 현대 4,753대\(-27\.6%, 점유 3\.0%, 14위\) · 기아 7,793대\(-1\.8%, 점유 4\.9%, 7위\) · 시장 159,681대\(\+5\.6%\)/);
   assert.doesNotMatch(k, /Ford/);
+  assert.match(k, /   10위 안 모델: 1~11월 KIA sportage 3위\(41,406대\)/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: new Date('2026-12-18T00:00:00Z') })).json();
   const it = items.items.find((x) => x.id === 'smmt:2026-11');
   assert.equal(it?.tier, 'B');

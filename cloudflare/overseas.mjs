@@ -4094,6 +4094,10 @@ export async function krStats(ctx, args) {
         .map(([ko, v]) => `${ko} ${fmtN(v.units)}대(${pct2(v.change)}, 점유 ${Number.isFinite(Number(v.share)) && v.share !== null ? Number(v.share).toFixed(1) : '?'}%, ${v.rank ?? '?'}위)`);
       const tot = m.total?.units ? ` · 시장 ${fmtN(m.total.units)}대(${pct2(m.total.change)})` : '';
       if (parts.length) out.push(`- ${p}: ${parts.join(' · ')}${tot}`);
+      const mm = Number(p.slice(5));
+      const lab = { month: `${mm}월`, ytd: `1~${mm}월`, bev: `전기차 ${mm}월` };
+      const models = (m.models ?? []).filter((x) => matches(q, x.name, '현대차', '기아'));
+      if (models.length) out.push(`   10위 안 모델: ${models.map((x) => `${lab[x.list] ?? x.list} ${x.name} ${x.rank}위(${fmtN(x.units)}대)`).join(' · ')}`);
     }
     if (ps.length) out.push('   검증 상태: SMMT 공개 화면 표(신차 등록 — 판매·출고와 다름, 증감률은 SMMT 값). 원문 https://www.smmt.co.uk/vehicle-data/car-registrations/');
   }

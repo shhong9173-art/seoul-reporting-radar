@@ -111,7 +111,30 @@ def parse(page, now):
     for b in brands:
         brands[b]["rank"] = rank[b]
     ytd = _brand_rows(ytd_tab) if ytd_tab else {}
-    return {"period": f"{year:04d}-{month:02d}", "brands": brands, "ytd": ytd, "total": total, "brandCount": len(brands)}
+    return {"period": f"{year:04d}-{month:02d}", "brands": brands, "ytd": ytd, "total": total, "brandCount": len(brands),
+            "models": _top_models(tables)}
+
+
+MODEL_BRANDS = ("kia", "hyundai", "genesis", "kgm", "ssangyong")
+
+
+def _top_models(tables):
+    """10위 표(달·연초부터·전기차)에서 출입처 브랜드 모델 줄 — [순위, '브랜드 모델', 대수]. 이름은 SMMT 표기 그대로."""
+    out = []
+    for rows in tables:
+        if len(rows) >= MIN_BRAND_ROWS or not rows:
+            continue
+        head = " ".join(rows[0]).lower()
+        kind = "bev" if "bev" in head else "ytd" if ("year-to-date" in head or "year to date" in head) else "month" if _month_of(rows) else None
+        if not kind:
+            continue
+        for r in rows[1:]:
+            if len(r) < 3 or not re.fullmatch(r"\d{1,2}", r[0].strip()) or _num(r[2]) is None:
+                continue
+            name = re.sub(r"\s+", " ", r[1]).strip()
+            if name.lower().split(" ")[0] in MODEL_BRANDS:
+                out.append({"list": kind, "rank": int(r[0]), "name": name, "units": _num(r[2])})
+    return out
 
 
 def robots_ok(http):
@@ -187,9 +210,12 @@ def event(months, period, cfg, now):
     tot = m.get("total") or {}
     market = f" · 시장 전체 {_units(tot.get('units'))}대({_pct(tot.get('change'))})" if tot.get("units") else ""
     ytd_txt = f" · 1~{int(period[5:])}월 {'·'.join(ytd)}" if ytd else ""
+    label = {"month": f"{int(period[5:])}월", "ytd": f"1~{int(period[5:])}월", "bev": f"전기차 {int(period[5:])}월"}
+    top = [f"{label.get(x['list'], x['list'])} {x['name']} {x['rank']}위({_units(x['units'])}대)" for x in (m.get("models") or [])]
+    top_txt = f" · 10위 안 모델: {' · '.join(top)}" if top else ""
     return {"id": f"smmt:{period}", "kind": "해외 신차 등록", "signal": "영국 월간", "tier": "B" if big else "C", "period": period,
             "company": "·".join(dict.fromkeys(companies)), "keyword": "영국", "url": PAGE, "detectedAt": now.isoformat(timespec="seconds"),
-            "text": f"영국 SMMT {period} 신차 등록: {' · '.join(rows)}{market}{ytd_txt}"}
+            "text": f"영국 SMMT {period} 신차 등록: {' · '.join(rows)}{market}{ytd_txt}{top_txt}"}
 
 
 def fresh_first_run(period, now, days=14):
