@@ -299,14 +299,42 @@ NARROWER = {"배터리": ("전고체",),
              "보조금": ("가격 인상", "가격 인하")}
 
 
-def check_terms(ko_title: str, companies: list[str]) -> list[str]:
+# 12-18: 번역이 안 된 외신(영어 원제로 실음, #2044)은 한국어 제목이 없어 사건 낱말이 비고 늘 참고(C)·대조 안 함이 된다 — Workers AI 한도가
+# 바닥난 날(12-17 밤~12-18) 출입처 외신이 모두 그랬다. 한국어 제목이 없을 때만 영어 제목에서 같은 낱말(같은 순서·좁은 낱말 규칙)을 찾는다.
+# 모호한 말(deal·order 단독 등)은 넣지 않는다 — 대조 낱말이 넓으면 다른 기사가 붙는다
+EN_EVENTS = {
+    "원자로": r"\b(?:reactors?|nuclear|SMRs?)\b", "해상풍력": r"\boffshore wind\b", "해저케이블": r"\b(?:subsea|submarine) cables?\b|\bHVDC\b",
+    "변압기": r"\btransformers?\b", "모노파일": r"\bmonopiles?\b", "제련소": r"\bsmelt(?:er|ers|ing)\b",
+    "관세": r"\b(?:tariffs?|anti-?dumping|countervailing)\b", "리콜": r"\brecall(?:s|ed|ing)?\b",
+    "가처분": r"\binjunctions?\b", "법원": r"\b(?:court|ruling|verdict|jury|appeals? court)\b", "소송": r"\b(?:lawsuits?|sues|sued|suing)\b",
+    "가격 인상": r"\b(?:price (?:hikes?|increases?)|raises? prices?|hikes? prices?)\b",
+    "가격 인하": r"\b(?:price cuts?|cuts? prices?|slashes prices?|lowers prices?)\b",
+    "보조금": r"\b(?:subsid(?:y|ies)|incentives?|tax credits?)\b",
+    "수주": r"\b(?:wins?|won|secures?|secured|lands?|landed) (?:an? )?(?:[\w$.,-]+ ){0,5}(?:orders?|contracts?)\b|\bsupply (?:deal|contract|agreement)s?\b",
+    "공장": r"\b(?:plants?|factor(?:y|ies)|manufacturing facilit(?:y|ies))\b",
+    "신설": r"\b(?:breaks? ground|groundbreaking|new (?:\w+ )?(?:plant|factory)|opens? (?:\w+ )?(?:plant|factory)|completes? (?:construction|plant))\b",
+    "투자": r"\binvest(?:s|ed|ing|ment|ments)?\b", "MOU": r"\b(?:MOU|memorandum of understanding)\b",
+    "입찰": r"\b(?:bids?|bidding|tenders?)\b", "인수": r"\b(?:acquir(?:e|es|ed|ing)|acquisition|takeover|divest\w*|sells? (?:its )?stake)\b",
+    "인사": r"\b(?:appoint(?:s|ed)?|names? (?:new )?(?:CEO|president|chief)|promot(?:es|ed)|steps? down|resign(?:s|ed)?|new (?:CEO|chief executive))\b",
+    "파업": r"\b(?:strikes?|walkouts?|union)\b", "양극재": r"\b(?:cathode|anode|precursor)s?\b",
+    "감산": r"\b(?:production cuts?|cuts? production|halts? production|idles?|suspends? production)\b",
+    "ESS": r"\b(?:ESS|energy storage)\b", "태양광": r"\b(?:solar|polysilicon)\b", "철강": r"\bsteel\b",
+    "전고체": r"\bsolid-state\b", "배터리": r"\bbatter(?:y|ies)\b", "타이어": r"\btyres?\b|\btires?\b",
+    "구조조정": r"\b(?:restructur\w+|reorgani[sz]\w+)\b", "나프타": r"\b(?:naphtha|NCC|crackers?|ethylene)\b",
+    "정제마진": r"\brefining margins?\b|\brefiner(?:y|ies)\b", "석유화학": r"\bpetrochemicals?\b",
+}
+
+
+def check_terms(ko_title: str, companies: list[str], en_title: str = "") -> list[str]:
     out = []
+    use_en = not (ko_title or "").strip() and bool((en_title or "").strip())
     for term, pat in KO_EVENTS:
         if any(term in c for c in companies):
             continue
         if any(n in out for n in NARROWER.get(term, ())):
             continue
-        if re.search(pat, ko_title or "") and term not in out:
+        hit = (re.search(EN_EVENTS[term], en_title, re.I) if use_en and term in EN_EVENTS else re.search(pat, ko_title or ""))
+        if hit and term not in out:
             out.append(term)
         if len(out) == 2:
             break
@@ -1228,7 +1256,7 @@ def main() -> None:
     memory=remember_first_seen(unique,previous_global,memory,stamp,datetime.now(KST))
     FIRST_SEEN.write_text(json.dumps(memory,ensure_ascii=False,indent=0,sort_keys=True),encoding="utf-8")
     for x in unique:
-        x["checkTerms"]=check_terms(x.get("koTitle",""),x.get("beatCompanies") or []) if x.get("beatCompanies") else []
+        x["checkTerms"]=check_terms(x.get("koTitle",""),x.get("beatCompanies") or [],x.get("title","")) if x.get("beatCompanies") else []
         x["affiliateLead"]=affiliate_lead(x.get("beatCompanies") or [], x.get("articleText") or x.get("summary") or "", x.get("koSummary") or "",
                                          x.get("title") or "", x.get("koTitle") or "")
         # 영어 제목에 나온 출입처(11-10 운영: Automotive News '혼다 오하이오 30억달러 공장' — 본문에 Hyundai가 나와 '현대차' B로 떴다)
