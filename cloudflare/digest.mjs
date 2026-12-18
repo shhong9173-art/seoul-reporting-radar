@@ -2676,12 +2676,21 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   // Weekly feed: a new filing stays on the digest for 7 days from first sighting (or until judged).
   // 12-12: 글자 없는 도형 상표는 trademarks 도구처럼 같은 회사·같은 날·이어진 출원번호를 한 줄로(22시 화면: 현대위아 11-27 도형 상표
   // 상품류 6개가 C 6줄 — 4020260259561~563·581~583)
+  // 12-19: 마드리드 지정 등은 출원일보다 몇 달 늦게 공개된다 — 12-19 화면에 넥센타이어 EUIPO 「Moani」 등이 '2026-09-03'으로만 떠
+  // 레이더가 언제 처음 봤는지(새로 잡힌 건지) 줄에서 안 보였다. 처음 본 날이 출원일보다 30일 넘게 뒤면 적는다
+  const seenLate = (f) => {
+    const app = Date.parse(String(f.applicationDate ?? '').slice(0, 10));
+    const seen = Date.parse(String(f.firstSeen ?? ''));
+    if (!Number.isFinite(app) || !Number.isFinite(seen)) return '';
+    const gap = Math.floor((seen - app) / 86400000);
+    return gap > 30 ? ` · 레이더가 처음 본 날 ${new Date(seen + 9 * 3600000).toISOString().slice(5, 10)}(출원 ${gap}일 뒤 공개)` : '';
+  };
   const tmNew = (docs.trademarks?.filings ?? []).filter((f) => f.isNew && (all || Date.parse(f.addedClassesAt ?? f.firstSeen) >= Math.min(cut, now - 7 * 86400000)));
   for (const f of foldFigurative(tmNew)) {
     const classes = (f.classes ?? []).map(classLabel).join(', ');
     push(f.tier === 'B' ? 'B' : 'C', W.trademarks, { kind: f.titleNew ? '상표 새 이름' : '상표 출원', id: f.id, date: f.applicationDate, company: f.company,
-      fact: `상표 출원 「${f.title}」 ${classes}${f.addedClassesAt ? ' — 같은 이름 상품류 추가' : ''}${f.titleNew ? ' — 감시 시작 이후 처음 보는 이름' : ''} (출원 ${f.applicationDate}, 출원번호 ${(f.applicationNumbers ?? [])[0] ?? '?'}${(f.applicationNumbers ?? []).length > 1 ? ` 외 ${f.applicationNumbers.length - 1}` : ''})`,
-      check: hint(f.company, ['상표', String(f.title).startsWith(FIGURE) ? FIGURE : f.title]) });
+      fact: `상표 출원 「${f.title}」 ${classes}${f.addedClassesAt ? ' — 같은 이름 상품류 추가' : ''}${f.titleNew ? ' — 감시 시작 이후 처음 보는 이름' : ''} (출원 ${f.applicationDate}, 출원번호 ${(f.applicationNumbers ?? [])[0] ?? '?'}${(f.applicationNumbers ?? []).length > 1 ? ` 외 ${f.applicationNumbers.length - 1}` : ''})${seenLate(f)}`,
+      lateNote: seenLate(f), check: hint(f.company, ['상표', String(f.title).startsWith(FIGURE) ? FIGURE : f.title]) });
   }
   // 유럽 상표 출원(EUIPO, 같은 주 1회 실행의 'eu' 칸): 처음 보는 이름+업종 핵심 상품류 B, 그 밖의 새 출원 C.
   // 같은 회사·같은 이름·같은 출원일은 한 줄(trademarks 도구와 같은 groupSameName) — 11-22 화면: 'Genesis Magma'·'Hyundai Essential Parts'·'Essential by Hyundai'가
@@ -2690,15 +2699,15 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   const recentTm = (f) => f.isNew && (all || Date.parse(f.firstSeen) >= Math.min(cut, now - 7 * 86400000));
   for (const f of groupSameName((docs.trademarks?.eu?.filings ?? []).filter(recentTm))) {
     push(f.tier === 'B' ? 'B' : 'C', W.trademarks, { kind: f.titleNew ? '유럽 상표 새 이름' : '유럽 상표 출원', id: f.id, date: f.applicationDate, company: f.company,
-      fact: `유럽연합(EUIPO) 상표 출원 「${f.title}」 ${(f.classes ?? []).map(classLabel).join(', ')}${f.titleNew ? ' — 감시 시작 이후 처음 보는 이름' : ''} (출원 ${f.applicationDate || '?'}${f.route ? `(${f.route})` : ''}, 출원번호 ${f.applicationNumber}${more(f)}, 출원인 ${(f.applicants ?? [])[0] ?? '?'})${irNote(f)}${goodsNote(f)}${f.via === 'signa' ? ' · Signa 2차 자료 — EUIPO eSearch 원문 확인' : ''}`,
-      url: f.url, check: hint(f.company, ['상표', f.title]) });
+      fact: `유럽연합(EUIPO) 상표 출원 「${f.title}」 ${(f.classes ?? []).map(classLabel).join(', ')}${f.titleNew ? ' — 감시 시작 이후 처음 보는 이름' : ''} (출원 ${f.applicationDate || '?'}${f.route ? `(${f.route})` : ''}, 출원번호 ${f.applicationNumber}${more(f)}, 출원인 ${(f.applicants ?? [])[0] ?? '?'})${irNote(f)}${goodsNote(f)}${f.via === 'signa' ? ' · Signa 2차 자료 — EUIPO eSearch 원문 확인' : ''}${seenLate(f)}`,
+      lateNote: seenLate(f), url: f.url, check: hint(f.company, ['상표', f.title]) });
   }
 
   // 미국 상표 출원(USPTO, Signa 경유 — 11-09, 같은 실행의 'us' 칸): 유럽과 같은 등급
   for (const f of groupSameName((docs.trademarks?.us?.filings ?? []).filter(recentTm))) {
     push(f.tier === 'B' ? 'B' : 'C', W.trademarks, { kind: f.titleNew ? '미국 상표 새 이름' : '미국 상표 출원', id: f.id, date: f.applicationDate, company: f.company,
-      fact: `미국(USPTO) 상표 출원 「${f.title}」 ${(f.classes ?? []).map(classLabel).join(', ')}${f.titleNew ? ' — 감시 시작 이후 처음 보는 이름' : ''} (출원 ${f.applicationDate || '?'}${f.route ? `(${f.route})` : ''}, 일련번호 ${f.applicationNumber}${more(f)}, 출원인 ${(f.applicants ?? [])[0] ?? '?'})${basisNote(f)}${irNote(f)}${goodsNote(f)} · Signa 2차 자료 — USPTO TSDR 원문 확인`,
-      url: f.url, check: hint(f.company, ['상표', f.title]) });
+      fact: `미국(USPTO) 상표 출원 「${f.title}」 ${(f.classes ?? []).map(classLabel).join(', ')}${f.titleNew ? ' — 감시 시작 이후 처음 보는 이름' : ''} (출원 ${f.applicationDate || '?'}${f.route ? `(${f.route})` : ''}, 일련번호 ${f.applicationNumber}${more(f)}, 출원인 ${(f.applicants ?? [])[0] ?? '?'})${basisNote(f)}${irNote(f)}${goodsNote(f)} · Signa 2차 자료 — USPTO TSDR 원문 확인${seenLate(f)}`,
+      lateNote: seenLate(f), url: f.url, check: hint(f.company, ['상표', f.title]) });
   }
 
   // 같은 회사·같은 이름의 나라별 상표 출원은 한 줄(11-23 72시간 화면: 현대차 'HYUNDAI ESSENTIAL PARTS'·'ESSENTIAL BY HYUNDAI'가 미국 B·유럽 C로, 'GENESIS MAGMA'가
@@ -2752,7 +2761,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       const stem = common.join(' ');
       const abroad = g.filter((x) => /같은 이름 다른 나라 출원/.test(x.fact)).map(titleOf);   // 위에서 나라별로 묶은 이름은 그 사실을 남긴다
       lead.fact = `${jur(lead)} 상표 출원 ${g.length}건(같은 날 ${lead.date}): ${titles.map((t) => `「${t}」`).join('·')} — 같은 날 한꺼번에 낸 이름들(한 줄로 묶음 · 상품류·번호·출원인은 trademarks)`
-        + `${abroad.length ? ` · 다른 나라에도 같은 이름: ${abroad.map((t) => `「${t}」`).join('·')}` : ''}`;
+        + `${abroad.length ? ` · 다른 나라에도 같은 이름: ${abroad.map((t) => `「${t}」`).join('·')}` : ''}${g.find((x) => x.lateNote)?.lateNote ?? ''}`;
       if (stem.length >= 3) lead.check = hint(lead.company, ['상표', stem]);
       lead.aka = [...(lead.aka ?? []), ...rest.map((x) => x.id), ...rest.flatMap((x) => x.aka ?? [])];
       for (const x of rest) drop2.add(x);
