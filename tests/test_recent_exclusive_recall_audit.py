@@ -60,6 +60,18 @@ class CompareRecentObservedExclusives(unittest.TestCase):
         self.assertEqual(out["historyOnlyObserved"],0)
         self.assertEqual(out["newsOnlyExamples"][0]["title"],"[단독] 기아 새 공장")
 
+    def test_counts_always_add_up_one_to_one_12_18(self):
+        # 같은 기사 색인 줄 둘(구글 시절 주소·매체 원문 주소)이 메인 뉴스 한 줄에 걸려도 셈이 맞아야 발행 검사를 지난다
+        g=item("[단독] 현대제철 사고 - 한국경제","steel")
+        n=dict(item("[단독] 현대제철 사고","n"),url="https://www.hankyung.com/article/2026101912345")
+        pub=dict(item("[단독] 현대제철 사고","z"),url="https://www.hankyung.com/article/2026101912345")
+        dup=dict(item("[단독] 현대제철 사고","w"),url="https://m.hankyung.com/article/2026101912345")
+        for news,history in (([pub],[g,n]),([pub],[g,dup]),([pub,dup],[g]),([pub],[n,g,dup])):
+            out=audit(news,history and hist(history),now=NOW)
+            self.assertEqual(out["observedInBoth"]+out["newsOnlyObserved"],out["newsIndexObservedExclusive"])
+            self.assertEqual(out["observedInBoth"]+out["historyOnlyObserved"],out["historyIndexObservedExclusive"])
+            self.assertEqual(out["observedInBoth"],1)
+
     def test_corrupt_historical_source_never_marked_empty(self):
         for bad in [None,{},{"status":"unavailable","items":[],"itemCount":0},
                     {**hist([]),"itemCount":4},
