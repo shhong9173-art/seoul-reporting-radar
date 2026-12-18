@@ -652,8 +652,15 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
     # 12-18: 'mode:tables' — 공개 통계 화면(독일 KBA·영국 SMMT 월간 신차 등록)의 표 머리·표지 낱말이 든 줄과 표지 낱말이 든 고리 주소를 찍는다
     # (브랜드별 공개 수치라 사람 이름이 없다. 새 감시를 만들기 전에 표 꼴·자료 주소를 본다)
     tables_mode = any(u.strip() == "mode:tables" for u in urls)
+    # 12-18: 'mode:rss-dates' — 뉴스 검색 RSS가 최근 기사를 주는지(빙 외신 검색 site: 질의가 96시간 밖 기사만 줌, 11:28 Auto Desk).
+    # 찍는 것: 몇 번째 주소인지(질의는 로그에서 뺀다)·건수·날짜 창별 건수·가장 새/옛 날짜·앞 5건 날짜·매체 이름별 건수. 기사 제목은 안 찍는다.
+    # 'ua:global'이면 외신 수집(global_collector)과 같은 머리로 받는다(빙이 머리에 따라 다른 결과를 주는지 가르려고)
+    rss_mode = any(u.strip() == "mode:rss-dates" for u in urls)
+    if any(u.strip() == "ua:global" for u in urls):
+        headers = GLOBAL_COLLECTOR_HEADERS
+        out("::notice title=eu-registry-probe::주소 확인 머리: 외신 수집(global_collector)과 같은 머리")
     urls = [u for u in urls if not u.strip().startswith(("marker:", "ua:", "mode:"))]
-    for url in urls:
+    for index, url in enumerate(urls, 1):
         url = url.strip()
         if not url.startswith("https://") or re.search(r"(?i)(key|token|secret|auth|password|oc)=", url):
             out(f"::notice title=eu-registry-probe::주소 확인 건너뜀(https 아님 또는 키 같은 질의) {urlparse(url).netloc[:60]}")
@@ -687,6 +694,9 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
         if tables_mode and "html" in ctype:
             for line in table_lines(r.text or "", markers):
                 out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} {line}")
+        if rss_mode and any(k in ctype for k in ("xml", "rss")):
+            out(f"::notice title=eu-registry-probe::주소 확인 #{index} {urlparse(url).netloc}{shown_path(urlparse(url).path)} RSS 날짜 — "
+                + rss_dates(getattr(r, "content", None) or (r.text or "").encode("utf-8")))
         if markers and any(k in ctype for k in ("html", "json", "xml", "text")):
             out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} 표지 수 — "
                 + " · ".join(f"{m[:40]}:{(r.text or '').count(m)}" for m in markers[:12]))
@@ -700,6 +710,40 @@ def url_check(urls, get=None, out=print, clock=time.monotonic, sleep=time.sleep)
                 out(f"::notice title=eu-registry-probe::주소 확인 {urlparse(url).netloc}{shown_path(urlparse(url).path)} JSON 꼴 — "
                     + " · ".join(f"{k}:{v}" for k, v in list(t.items())[:30])[:1500])
     return 0
+
+
+# 외신 수집(global_collector.get)이 쓰는 머리 — 같은 값이어야 탐침 결과가 운영과 같다
+GLOBAL_COLLECTOR_HEADERS = {"User-Agent": "Mozilla/5.0 AutoIndustryGlobalRadar/1.1",
+                            "Accept": "application/rss+xml,application/xml,text/xml,*/*"}
+
+
+def rss_dates(raw, now=None):
+    """RSS 응답의 날짜 꼴 한 줄: 건수 · 날짜 창별(24시간·96시간·7일 안) · 가장 새/옛 날짜(KST) · 앞 5건 날짜 · 매체별 건수. 제목은 안 찍는다."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError:
+        return "XML 아님"
+    items = root.findall("./channel/item")
+    kst = dt.timezone(dt.timedelta(hours=9))
+    stamps, outlets = [], collections.Counter()
+    for it in items:
+        try:
+            stamps.append(email.utils.parsedate_to_datetime((it.findtext("pubDate") or "").strip()))
+        except (TypeError, ValueError, IndexError):
+            stamps.append(None)
+        for child in list(it):
+            tag = child.tag.rsplit("}", 1)[-1] if isinstance(child.tag, str) else ""
+            if tag.lower() == "source" and (child.text or "").strip():
+                outlets[(child.text or "").strip()[:30]] += 1
+                break
+    dated = [t for t in stamps if t is not None and t.tzinfo is not None]
+    within = lambda h: sum(1 for t in dated if now - t <= dt.timedelta(hours=h))
+    day = lambda t: t.astimezone(kst).strftime("%m-%d %H:%M") if t is not None and t.tzinfo is not None else "?"
+    head = ", ".join(day(t) for t in stamps[:5])
+    return (f"건수 {len(items)} · 날짜 있음 {len(dated)} · 24시간 안 {within(24)} · 96시간 안 {within(96)} · 7일 안 {within(168)} · "
+            f"가장 새 {day(max(dated)) if dated else '-'} · 가장 옛 {day(min(dated)) if dated else '-'} · 앞 5건 [{head}] · "
+            f"매체 {len(outlets)}곳 " + ", ".join(f"{k}:{v}" for k, v in outlets.most_common(5)))
 
 
 def _cells(row_html):
