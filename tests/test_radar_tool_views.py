@@ -589,6 +589,64 @@ class Views(unittest.TestCase):
                 self.assertTrue(row["url"] is None or row["url"].startswith("https://"))
 
 
+class PatentBuzz(unittest.TestCase):
+    """12-18: 국내 공개특허 화제성 — 경쟁지 '특허' 단독이 KIPRIS 공개 3~5일 뒤에 나왔는데 단서엔 날짜 순 5건만 올랐다"""
+    def doc(self, items, at="2026-12-18T08:34:00+09:00"):
+        return {"generatedAt": at, "items": items}
+
+    def pat(self, app, title, day, *companies):
+        return [{"company": c, "applicationNumber": app, "publicationNumber": "10" + app[2:], "publicationDate": day, "title": title}
+                for c in companies]
+
+    def test_picks_hot_topics_bulk_and_first_time_tech(self):
+        items = []
+        items += self.pat("1020250000001", "로봇 타스크 제어 방법 및 장치", "20261211", "현대자동차", "기아")
+        items += self.pat("1020250000002", "복수의 차량 간의 화재 확산을 방지하기 위한 방법 및 장치", "20261212", "현대자동차", "기아")
+        items += self.pat("1020250000003", "금속 수소화물 기반 저장 시스템의 재생 장치", "20261212", "현대자동차", "기아")   # '소화'가 아니다
+        for i in range(7):
+            items += self.pat(f"10202500001{i:02d}", "페로브스카이트 태양전지용 페닐계 화합물", "20261211", "한화솔루션")
+        items += self.pat("1020250000150", "페로브스카이트 탠덤 태양전지 제조방법", "20261126", "한화솔루션")   # 전에도 낸 기술 — 처음 아님
+        items += self.pat("1020250000200", "원자로냉각재펌프용 전동기 고정자의 절연시스템", "20261214", "HD현대일렉트릭")
+        # 현대차 연료전지: 다른 날 넷 넘게 낸 무게 1 기술 — 같은 날 넷이어도 빼고, 오래된 공개(8일 넘음)도 뺀다
+        for day in ("20261201", "20261203", "20261204", "20261207", "20261208"):
+            items += self.pat(f"10202500{day[-4:]}9", "연료전지 스택의 셀 전압 제어 장치", day, "현대자동차")
+        for i in range(4):
+            items += self.pat(f"102025000300{i}", "연료전지 시스템 및 제어 방법", "20261214", "현대자동차")
+        items += self.pat("1020250000400", "로봇 관절용 토크 센서", "20261209", "현대자동차")
+        rows = v.from_patent_buzz(self.doc(items))
+        got = {(r["signal"], tuple(r["companies"])): r for r in rows}
+        self.assertIn(("로봇", ("현대차", "기아")), got)
+        self.assertIn(("화재·안전", ("현대차", "기아")), got)
+        self.assertFalse([r for r in rows if "수소화물" in r["title"]])
+        solar = got[("차세대 태양전지", ("한화솔루션",))]
+        self.assertEqual(solar["buzz"], {"score": 6, "topic": "차세대 태양전지", "sameDay": 7})
+        self.assertIn("같은 날 같은 기술 7건", solar["note"])
+        self.assertEqual(sum(1 for r in rows if r["signal"] == "차세대 태양전지"), 1)       # 무더기는 한 줄
+        nuke = got[("원전·초고압", ("HD현대일렉트릭",))]
+        self.assertIn("이 회사가 처음 낸 기술", nuke["note"])
+        self.assertFalse([r for r in rows if r["signal"] == "수소"])
+        self.assertFalse([r for r in rows if "토크 센서" in r["title"]])                     # 12-09 공개는 창(7일) 밖
+        r = got[("로봇", ("현대차", "기아"))]
+        self.assertEqual((r["kind"], r["source"], r["tier"], r["published"]), ("특허", "KIPRIS 공개특허", v.TIER_LEAD, "2026-12-11"))
+        self.assertEqual(r["url"], "https://doi.org/10.8080/1020250000001")
+        self.assertIn("특허 공개만으로 사업화·단독 판단 금지", r["note"])
+
+    def test_three_per_day_and_merge_keeps_buzz(self):
+        items = []
+        for i, t in enumerate(["로봇 팔", "휴머노이드 손", "화재 감지", "무선 충전 패드", "페로브스카이트 셀"]):
+            items += self.pat(f"10202500005{i:02d}", t, "20261216", "기아")
+        rows = v.from_patent_buzz(self.doc(items))
+        self.assertEqual(len(rows), 3)
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "digests/patent_hunt_latest.json", self.doc(items))
+            write(root, "digests/patent_reporting_triage_latest.json", {"generatedAt": "2026-12-18T10:00:00+09:00", "shortlist": [
+                {"publicationNumber": rows[0]["url"].rsplit("/", 1)[-1], "title": "x", "publicationDate": "20261216", "coveredCompanies": ["기아"]}]})
+            doc = v.build_clues(Path(root), datetime(2026, 12, 18, 9, 0, tzinfo=KST))
+            merged = [x for x in doc["items"] if x["url"] == rows[0]["url"]]
+            self.assertEqual(len(merged), 1)
+            self.assertIn("buzz", merged[0])                                                # 최근 5건 줄과 합쳐져도 화제성 표시는 남는다
+
+
 if __name__ == "__main__":
     unittest.main()
 

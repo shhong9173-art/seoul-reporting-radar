@@ -336,12 +336,23 @@ def from_clue(x):
     terms, alts = news_terms(patent_terms(body, company) if patent else terms_from(body, company))
     if not terms and dart and CONTRACT_FORM.search(title):
         return body_pending(x, company, title)
+    # 12-18: 화제성 특허(radar_tool_views.patent_buzz — 로봇·화재·페로브스카이트·원전 등, 무더기 공개, 회사 첫 기술)는 날짜 순 최근 공개보다
+    # 앞에 두고(후보 상한 45에 밀리지 않게), 왜 골랐는지를 제목 뒤에 붙인다(레이더 B 줄에 보이게 — 보도 대조 낱말은 위에서 이미 뽑았다)
+    buzz = x.get("buzz") if patent and isinstance(x.get("buzz"), dict) else None
+    if buzz:
+        why = str(buzz.get("topic") or "")
+        if (buzz.get("sameDay") or 0) >= 4:
+            why += f" · 같은 날 같은 기술 {buzz['sameDay']}건"
+        title = f"{title} 〔화제성: {why}〕"
     return {"id": f"clue:{x.get('id')}", "kind": "특허" if patent else "단서", "team": x.get("team"), "company": company,
             "title": title, "url": x.get("url"), "published": x.get("published"), "source": x.get("source"),
             "tier": x.get("tier"), "terms": terms, "alts": alts, "unit": unit, "numbers": sorted(nums), "ratios": sorted(ratios),
             **({"must": terms[:1]} if patent and terms else {}),
             "note": "특허 공개는 그 자체로 단독이 아니다 — 사업화·생산·수주 연결 확인 필요" if patent else None,
-            "strength": 0.5 if patent else (3 if x.get("tier") == "취재 단서·단독 미확정" else 1)}
+            # 화제성 특허는 공개일 이후 기사만 대조한다 — 공개 전 기사는 이 공개를 다룰 수 없다(365일 창이면 그 회사 로봇·태양전지 기사가
+            # 늘 '관련 보도 있음'으로 붙는다)
+            **({"buzz": buzz, "since": x.get("published")} if buzz and x.get("published") else {"buzz": buzz} if buzz else {}),
+            "strength": (1.5 if buzz else 0.5) if patent else (3 if x.get("tier") == "취재 단서·단독 미확정" else 1)}
 
 
 # 지분공시 단서('영풍 · 대량보유(5%) · 영풍개발 +0.13%p'): 제목 낱말로 찾으면 회사 이름을 지운 뒤 '개발'만 남아 "영풍 개발"로 찾았다
