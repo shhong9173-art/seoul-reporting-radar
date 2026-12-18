@@ -5,7 +5,7 @@ import { storeOp, candidateFeedback, packageLinks } from './store.mjs';
 import { itemIndex, WATCHES } from './digest.mjs';
 import { clampInt, kstStamp, textResult } from './common.mjs';
 import { readFeed, ageNote } from './screen.mjs';
-import { reverseClip, reverseNumbersNote, reverseTallyLines } from './overseas.mjs';
+import { beatOnly, reverseClip, reverseNumbersNote, reverseTallyLines } from './overseas.mjs';
 
 const VERDICTS = ['씀', '킬', '보류', '봤음'];
 const MIN_SAMPLE = 5;   // groups smaller than this get counts only, no "점검 후보" note
@@ -98,9 +98,11 @@ async function rivalLines(ctx, days) {
   const doc = await readFeed(ctx, 'reverse-check');
   if (!doc || doc.broken) return [];
   const from = Date.parse(doc.generatedAt) - Math.min(days, 30) * 86400000;
-  const rows = (doc.articles ?? []).filter((x) => Date.parse(x.published) >= from);
+  const every = (doc.articles ?? []).filter((x) => Date.parse(x.published) >= from);
+  const rows = beatOnly(every);   // 12-19: 출입처 밖 [단독](배터리 3사 등)은 뺀다
   const lines = reverseTallyLines(rows, 6);
-  return lines.length ? [`\n[경쟁지 단독 · 최근 ${Math.min(days, 30)}일 ${rows.length}건 · 레이더 대조(자동)]`, ...lines, '자세히: scoop_reverse'] : [];
+  const skipped = every.length - rows.length;
+  return lines.length ? [`\n[경쟁지 단독 · 최근 ${Math.min(days, 30)}일 ${rows.length}건${skipped ? `(출입처 밖 ${skipped}건 뺌)` : ''} · 레이더 대조(자동)]`, ...lines, '자세히: scoop_reverse'] : [];
 }
 
 export async function myArticlesLines(ctx, days) {

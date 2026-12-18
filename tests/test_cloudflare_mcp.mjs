@@ -9467,6 +9467,29 @@ test('경쟁지 단독 역추적: 종류·매체별 집계(scoop_reverse·주간
   assert.match(w.text, /\[경쟁지 단독 · 최근 14일 4건 · 레이더 대조\(자동\)\]\n종류별: 인사·조직 2/);
 });
 
+test('경쟁지 단독 역추적(12-19): 출입처 밖 [단독](배터리 3사 등)은 판정 수·종류별 집계에서 빼고 따로 센다', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const at = new Date(NOW.getTime() - 3600000).toISOString();
+  const art = (id, title, companies, verdict) => ({ articleId: id, title, published: at, source: '이데일리', companies, type: '기타', verdict, best: null });
+  const doc = { schema: 'reverse_check/v1', generatedAt: at, windowDays: 30, memoryItems: 10, feedsLoaded: { 'trade-remedy': true },
+    articles: [art('a', '[단독] 현대차 로봇 조직 신설', ['현대차'], '같은 회사 항목만'),
+      art('b', '[단독] LG엔솔에 유치권 걸었던 캐나다법인, 회생절차', ['LG에너지솔루션', '삼성SDI'], '출입처 밖'),
+      art('c', '[단독] 타타대우, BYD서 삼성SDI로 배터리 교체', ['BYD', '삼성SDI'], '출입처 밖')],
+    counts: { '먼저 잡은 후보': 0, '같은 회사 항목만': 1, '없음': 0, '회사 미상': 0, '출입처 밖': 2 } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/reverse-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = (await call('scoop_reverse', {}, opts)).text;
+  assert.match(r, /최근 14일 1건\(그 밖 출입처 밖 2건 뺌\) · 확인/);
+  assert.match(r, /먼저 잡은 후보 0 · 같은 회사 항목만 1 · 없음 0 · 회사 미상 0 \(/);
+  assert.match(r, /\n출입처 밖 2건 뺌\(삼성SDI 2·LG에너지솔루션 1·BYD 1 — 기사에 나온 회사가 모두 직접 출입처가 아님, 레이더가 회사 단위로 보지 않음\)\n/);
+  assert.match(r, /종류별: 기타 1\(먼저 0·같은 회사 1·없음 0\)/);
+  assert.doesNotMatch(r, /\[출입처 밖\]/);
+  const only = (await call('scoop_reverse', { verdict: '출입처 밖' }, opts)).text;
+  assert.match(only, /\[출입처 밖\] 2건\n- [^\n]*「\[단독\] LG엔솔에 유치권/);
+  const w = (await call('candidate_weekly_review', { days: 14 }, opts)).text;
+  assert.match(w, /\[경쟁지 단독 · 최근 14일 1건\(출입처 밖 2건 뺌\) · 레이더 대조\(자동\)\]\n종류별: 기타 1/);
+});
+
 test('scoop_reverse shows automatic prior-capture candidates by source with lead time, separate from human Y/P/N', async () => {
   const opts = PRIVATE();
   const env = opts.env;

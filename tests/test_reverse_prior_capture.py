@@ -54,8 +54,9 @@ class Capture(unittest.TestCase):
         robot = by["a4"]
         self.assertEqual(robot["verdict"], "같은 회사 항목만")  # 현대차 items exist but nothing about a hire
         self.assertEqual(robot["best"]["why"], [])
-        self.assertEqual(by["a5"]["verdict"], "없음")
-        self.assertEqual(doc["counts"], {"먼저 잡은 후보": 2, "같은 회사 항목만": 2, "없음": 1, "회사 미상": 0})
+        # 12-19: 천보(배터리 소재)는 기자 직접 출입처가 아니다 — 레이더가 회사 단위로 보지 않아 '없음'이 아니라 '출입처 밖'으로 따로 센다
+        self.assertEqual((by["a5"]["verdict"], by["a5"]["best"]), ("출입처 밖", None))
+        self.assertEqual(doc["counts"], {"먼저 잡은 후보": 2, "같은 회사 항목만": 2, "없음": 0, "회사 미상": 0, "출입처 밖": 1})
         self.assertEqual(doc["bySource"]["미국 소송·판결"]["caught"], 1)
         self.assertEqual(doc["bySource"]["해외 파트너 공시"]["leadHours"] if "leadHours" in doc["bySource"]["해외 파트너 공시"] else
                          doc["bySource"]["해외 파트너 공시"]["leadHoursMedian"], 11.3)
@@ -123,6 +124,24 @@ class Capture(unittest.TestCase):
         self.assertNotEqual(doc["articles"][0]["verdict"], "먼저 잡은 후보")
         self.assertEqual(r.nouns("[단독] 포스코, 철원 합작 - https://www.the-today."), {"포스코", "철원", "합작"})
         self.assertEqual(r.nouns("현대차 美 로비 - 토요경제"), {"현대차", "로비"})   # 매체 이름 꼬리는 그대로 지운다
+
+    def test_out_of_beat_articles_are_counted_apart_12_19(self):
+        # 12-18 '없음' 9건이 모두 배터리 회사(LG에너지솔루션·삼성SDI·BYD) [단독]이었다 — 출입처가 하나라도 나오면 원래대로 판정한다
+        trace = {"items": [
+            {"articleId": "b1", "title": "[단독] 타타대우, BYD서 삼성SDI로 배터리 교체", "published": "2026-12-17T18:00:00+09:00", "sourceName": "아주경제",
+             "companies": ["BYD", "삼성SDI"]},
+            {"articleId": "b2", "title": "[단독] LG엔솔에 유치권 걸었던 캐나다법인, 회생절차", "published": "2026-12-18T18:16:00+09:00", "sourceName": "이데일리",
+             "companies": ["LG에너지솔루션", "삼성SDI"]},
+            {"articleId": "b3", "title": "[단독] 북미 전기차 배터리 지각변동", "published": "2026-12-17T22:14:00+09:00", "sourceName": "X",
+             "companies": ["파나소닉", "포드", "현대차"]},
+            {"articleId": "b4", "title": "[단독] GM, 부평 공장 매각 검토", "published": "2026-12-17T10:00:00+09:00", "sourceName": "Y", "companies": ["GM"]}]}
+        doc = r.run(trace, {}, {"items": []}, now=dt.datetime(2026, 12, 19, 7, 20, tzinfo=r.KST))
+        by = {a["articleId"]: a["verdict"] for a in doc["articles"]}
+        self.assertEqual(by, {"b1": "출입처 밖", "b2": "출입처 밖", "b3": "없음", "b4": "없음"})
+        self.assertEqual(doc["counts"]["출입처 밖"], 2)
+        self.assertEqual(doc["counts"]["없음"], 2)
+        self.assertEqual(doc["byOutlet"]["이데일리"]["출입처 밖"], 1)
+        self.assertTrue(any(x.startswith("출입처 밖:") for x in doc["rules"]))
 
     def test_outlet_given_as_an_address_is_one_outlet_12_12(self):
         # 12-12 scoop_reverse: 매체별에 'https://www.the-today.com/ 7'과 'the-today.com 5'가 따로 섰다(제목 끝 주소 꼬리는 #1720이 역추적에서 뗀다)
