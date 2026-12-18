@@ -27,7 +27,8 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 30   # 12-18: 미국 공개(회사마다 한 번 더 검색)를 더해 10분 남짓 늘 수 있다
+    timeout-minutes: 45   # 12-18: 미국 공개(회사마다 한 번 더 검색)를 더해 EPO가 바쁜 날은 25분 넘게 걸릴 수 있다 —
+                          # 스크립트가 25분 예산(RUN_BUDGET_SEC)을 넘기면 남은 회사를 대기로 두고 저장하므로 이 제한에는 닿지 않게
     steps:
       - uses: actions/checkout@v4
         with:
