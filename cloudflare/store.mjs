@@ -73,8 +73,14 @@ const SCHEMA = [
   // what a judged item was when it was judged (watch, kind, tier) — feeds roll over, the weekly review still needs it
   `CREATE TABLE IF NOT EXISTS feedback_meta (item_id TEXT PRIMARY KEY, watch TEXT NOT NULL, kind TEXT NOT NULL,
      tier TEXT NOT NULL, flag TEXT NOT NULL, title TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  // 외신 번역·요약 저장(12-18): 같은 글(같은 지시문)은 Workers AI를 다시 부르지 않는다 — 무료 일일 한도(10,000 neurons)가 12-17 밤과
+  // 12-18 아침에 바닥났다(4006). 열쇠는 (종류·지시문·원문) SHA-256 앞 32자. 30일·4,000줄까지. 번역문(공개 외신 제목·요약의 한국어)만 둔다
+  `CREATE TABLE IF NOT EXISTS tr_cache (key TEXT PRIMARY KEY, ko TEXT NOT NULL, status TEXT NOT NULL, model TEXT NOT NULL, created_at TEXT NOT NULL)`,
 ];
 
+const TR_CACHE_MS = 30 * 86400000;
+const TR_CACHE_KEEP = 4000;
+const TR_CACHE_BATCH = 40;
 const DART_CACHE_MS = 24 * 3600000;
 const DART_CACHE_ROW_MAX = 1_900_000;
 const DART_TEXT_MS = 100 * 86400000;
@@ -315,6 +321,24 @@ export class RadarStore {
       case 'blobs.delete':   // 기자 컴퓨터가 올린 파일 조각 비우기(local_browser.mjs) — 이름을 정확히 준 한 줄만
         this.sql.exec('DELETE FROM blobs WHERE name = ?', args.name);
         return { deleted: true };
+      case 'trcache.get': {
+        const keys = (Array.isArray(args.keys) ? args.keys : []).slice(0, TR_CACHE_BATCH).map(String).filter((k) => /^[0-9a-f]{32}$/.test(k));
+        if (!keys.length) return { rows: [] };
+        return { rows: this.all(`SELECT key, ko, status, model FROM tr_cache WHERE key IN (${keys.map(() => '?').join(', ')})`, ...keys) };
+      }
+      case 'trcache.put': {
+        let saved = 0;
+        for (const x of (Array.isArray(args.rows) ? args.rows : []).slice(0, TR_CACHE_BATCH)) {
+          if (typeof x?.key !== 'string' || !/^[0-9a-f]{32}$/.test(x.key) || typeof x.ko !== 'string' || !x.ko.trim() || x.ko.length > 4000) continue;
+          this.sql.exec(`INSERT INTO tr_cache (key, ko, status, model, created_at) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET ko = excluded.ko, status = excluded.status, model = excluded.model, created_at = excluded.created_at`,
+          x.key, x.ko, String(x.status ?? '').slice(0, 40), String(x.model ?? '').slice(0, 80), at);
+          saved += 1;
+        }
+        this.sql.exec('DELETE FROM tr_cache WHERE created_at < ?', new Date(Date.parse(at) - TR_CACHE_MS).toISOString());
+        this.sql.exec(`DELETE FROM tr_cache WHERE key NOT IN (SELECT key FROM tr_cache ORDER BY created_at DESC LIMIT ${TR_CACHE_KEEP})`);
+        return { saved };
+      }
       case 'login.count': {
         this.sql.exec('DELETE FROM login_fail WHERE at < ?', args.purgeBefore);
         const ip = this.all('SELECT COUNT(*) AS n FROM login_fail WHERE ip = ? AND at >= ?', args.ip, args.since)[0]?.n ?? 0;

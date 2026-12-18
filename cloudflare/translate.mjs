@@ -3,6 +3,7 @@
 // 넘어갔고 품질이 낮았다('jailbreaking FSD' → '탈옥 금감원'). 언어 모델로 신문 제목체 한국어로 옮기고, 안 되면 번역 전용 모델(m2m100).
 // 모델 이름은 Workers AI 목록에 따라 없을 수 있어 차례로 시도하고, 처음 성공한 모델을 이 실행 환경에서 기억한다.
 import { safeEqual } from './common.mjs';
+import { storeOp } from './store.mjs';
 
 export const LLM_MODELS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct'];
 export const MT_MODEL = '@cf/meta/m2m100-1.2b';
@@ -121,14 +122,43 @@ export async function translateRoute(request, env) {
   const kind = body?.kind === 'summary' ? 'summary' : 'title';
   const texts = Array.isArray(body?.texts) ? body.texts.slice(0, MAX_TEXTS).map((t) => String(t ?? '').slice(0, kind === 'summary' ? SUMMARY_MAX_CHARS : MAX_CHARS)) : [];
   if (!texts.length) return Response.json({ error: 'texts 없음' }, { status: 400 });
+  // 12-18: 같은 글(같은 지시문)은 저장한 번역을 돌려주고 Workers AI를 부르지 않는다. 저장소가 안 되면 그냥 번역한다
+  const ctx = { env, now: new Date() };
+  const pres = texts.map((t) => prescaleMoney(t));
+  const keys = await Promise.all(pres.map((t) => (t.trim() ? trCacheKey(kind, t) : null)));
+  let cached = new Map();
+  if (env.STORE && keys.some(Boolean)) {
+    try { cached = new Map((await storeOp(ctx, 'trcache.get', { keys: keys.filter(Boolean) })).rows.map((r) => [r.key, r])); } catch { cached = new Map(); }
+  }
   const results = [];
-  for (const text of texts) {
+  const save = [];
+  let quotaOut = '';
+  for (const [i, text] of texts.entries()) {
     if (!text.trim()) { results.push({ ko: '', status: 'empty' }); continue; }
+    const hit = cached.get(keys[i]);
+    if (hit) { results.push({ ko: hit.ko, status: hit.status, model: hit.model, cached: true }); continue; }
+    // 한도 소진(4006)을 한 번 받으면 이 요청의 나머지 글은 부르지 않는다(모델 다섯을 글마다 두드리지 않게)
+    if (quotaOut) { results.push({ ko: '', status: 'failed', reason: quotaOut }); continue; }
     // 요약은 언어 모델로만(번역 전용 모델로 긴 본문을 옮기면 요약이 아니라 번역이 된다)
-    const pre = prescaleMoney(text);
     const errs = [];
-    results.push((await viaLlm(env, pre, kind, errs)) ?? (kind === 'title' ? await viaMt(env, pre, errs) : null)
-      ?? { ko: '', status: 'failed', reason: errs.join(' | ').slice(0, 300) });
+    const res = (await viaLlm(env, pres[i], kind, errs)) ?? (kind === 'title' ? await viaMt(env, pres[i], errs) : null)
+      ?? { ko: '', status: 'failed', reason: errs.join(' | ').slice(0, 300) };
+    if (res.status === 'failed' && errs.some((e) => QUOTA_OUT.test(e))) quotaOut = `한도 소진 — ${res.reason}`.slice(0, 300);
+    if (res.ko && res.status !== 'failed') save.push({ key: keys[i], ko: res.ko, status: res.status, model: res.model ?? '' });
+    results.push(res);
+  }
+  if (save.length && env.STORE) {
+    try { await storeOp(ctx, 'trcache.put', { rows: save }); } catch { /* 저장 실패 — 번역 결과는 그대로 돌려준다 */ }
   }
   return Response.json({ results }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
+// Workers AI 무료 일일 한도 소진(4006 'daily free allocation') — 00:00 UTC(09:00 KST)에 다시 찬다
+export const QUOTA_OUT = /\b4006\b|daily free allocation/i;
+
+// 번역 저장 열쇠: (종류·지시문·원문)의 SHA-256 앞 32자 — 지시문을 고치면 열쇠가 바뀌어 다시 번역한다
+export async function trCacheKey(kind, text) {
+  const prompt = kind === 'summary' ? SUMMARY_SYSTEM : SYSTEM;
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kind}\n${prompt}\n${text}`));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }

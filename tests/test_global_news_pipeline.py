@@ -862,7 +862,7 @@ class WorkerTranslateFailures(unittest.TestCase):
         self._env = os.environ.get("MCP_ACCESS_TOKEN")
         os.environ["MCP_ACCESS_TOKEN"] = "test-token-0123456789abcdef"
         self._urlopen = gc.urllib.request.urlopen
-        gc.WORKER_FAILS.clear()
+        gc.reset_worker_state()
 
     def tearDown(self):
         import os
@@ -871,7 +871,8 @@ class WorkerTranslateFailures(unittest.TestCase):
             os.environ.pop("MCP_ACCESS_TOKEN", None)
         else:
             os.environ["MCP_ACCESS_TOKEN"] = self._env
-        gc.WORKER_FAILS.clear()
+        gc.reset_worker_state()
+        gc.FALLBACK_PREV.clear()
 
     def test_reasons_are_counted(self):
         import io
@@ -880,7 +881,7 @@ class WorkerTranslateFailures(unittest.TestCase):
         answers = [
             urllib.error.HTTPError("https://w.example/ingest/translate", 503, "x", {}, None),
             TimeoutError(),
-            {"results": [{"ko": "", "status": "failed", "reason": "llama-4-scout-17b-16e-instruct: AiError: 4006: daily free allocation"}]},
+            {"results": [{"ko": "", "status": "failed", "reason": "gemma-3-12b-it: 5018: model busy"}]},
             {"results": [{"ko": "현대차, 공장 증설", "status": "translated_ai"}]},
             {"results": [{"ko": "", "status": "failed", "reason": "gemma-3-12b-it: 응답 꼴 usage"}]},
         ]
@@ -905,9 +906,47 @@ class WorkerTranslateFailures(unittest.TestCase):
         self.assertEqual(gc.worker_summarize("Title", "Body text"), "")
         self.assertEqual(dict(gc.WORKER_FAILS), {
             "HTTP 503": 1, "TimeoutError": 1,
-            "llama-4-scout-17b-16e-instruct: AiError: 4006: daily free allocation": 1,
+            "gemma-3-12b-it: 5018: model busy": 1,
             "요약 gemma-3-12b-it: 응답 꼴 usage": 1})
         self.assertFalse(any("test-token" in k or "Hyundai plant" in k for k in gc.WORKER_FAILS))
+        self.assertFalse(gc._WORKER_STATE["quotaOut"])
+
+    def test_quota_out_stops_worker_and_reuses_last_fallback(self):
+        # 12-18: 한도 소진(4006)을 받으면 이번 실행은 워커를 더 안 부르고, 지난 보조 번역이 있으면 MyMemory도 다시 안 부른다
+        import io
+        import json as _json
+        asked = []
+
+        class Resp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake(req, timeout=None):
+            asked.append(req.full_url)
+            return Resp(_json.dumps({"results": [{"ko": "", "status": "failed",
+                                                  "reason": "llama-4-scout-17b-16e-instruct: 4006: you have used up your daily free allocation of 10,000 neurons"}]}).encode())
+        gc.urllib.request.urlopen = fake
+        mm = []
+        orig_get = gc.get
+        try:
+            gc.get = lambda url, timeout=15: mm.append(url) or b'{"responseData":{"translatedText":"\ubcf4\uc870 \ubc88\uc5ed"}}'
+            gc.FALLBACK_PREV.update(gc.remember_fallbacks([
+                {"title": "Kia breaks ground in Mexico", "koTitle": "기아, 멕시코 착공", "translationStatus": "translated_fallback",
+                 "summary": "Kia started work.", "koSummary": "기아가 공사를 시작했다.", "summaryTranslationStatus": "translated_fallback"},
+                {"title": "Old AI one", "koTitle": "AI 번역", "translationStatus": "translated_ai"}]))
+            self.assertEqual(gc.translate("Kia breaks ground in Mexico"), ("기아, 멕시코 착공", "translated_fallback"))
+            self.assertTrue(gc._WORKER_STATE["quotaOut"])
+            self.assertEqual(gc.translate("Kia started work."), ("기아가 공사를 시작했다.", "translated_fallback"))
+            self.assertEqual(gc.translate("Brand new headline"), ("보조 번역", "translated_fallback"))   # 처음 보는 글은 MyMemory
+            self.assertEqual(len(asked), 1)                                                            # 워커는 처음 한 번만
+            self.assertEqual(len(mm), 1)                                                               # MyMemory는 처음 보는 글만
+            self.assertEqual(gc._WORKER_STATE["skipped"], 2)
+            self.assertNotIn("Old AI one", gc.FALLBACK_PREV)                                           # AI 번역은 여기 안 넣는다(캐시가 따로 다시 씀)
+        finally:
+            gc.get = orig_get
 
 
 if __name__ == "__main__":

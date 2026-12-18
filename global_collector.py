@@ -321,9 +321,23 @@ WORKER_FAILS = collections.Counter()
 _WORKER_FAILS_LOCK = threading.Lock()
 
 
-def _worker_fail(reason):
+# 12-18: Workers AI 무료 일일 한도 소진(4006)을 한 번 받으면 이번 실행에서는 워커 번역·요약을 더 부르지 않는다(00:00 UTC에 다시 참)
+QUOTA_OUT = re.compile(r"\b4006\b|daily free allocation|한도 소진", re.I)
+_WORKER_STATE = {"quotaOut": False, "skipped": 0}
+
+
+def reset_worker_state():
     with _WORKER_FAILS_LOCK:
-        WORKER_FAILS[re.sub(r"\s+", " ", str(reason or "이유 없음"))[:160]] += 1
+        WORKER_FAILS.clear()
+        _WORKER_STATE.update(quotaOut=False, skipped=0)
+
+
+def _worker_fail(reason):
+    reason = re.sub(r"\s+", " ", str(reason or "이유 없음"))
+    with _WORKER_FAILS_LOCK:
+        WORKER_FAILS[reason[:220]] += 1
+        if QUOTA_OUT.search(reason):
+            _WORKER_STATE["quotaOut"] = True
 
 
 def _worker_post(body, timeout):
@@ -332,6 +346,10 @@ def _worker_post(body, timeout):
     token = os.environ.get("MCP_ACCESS_TOKEN", "").strip()
     if not token:
         return None
+    with _WORKER_FAILS_LOCK:
+        if _WORKER_STATE["quotaOut"]:
+            _WORKER_STATE["skipped"] += 1
+            return None
     req = urllib.request.Request(WORKER_TRANSLATE, data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
                                           "User-Agent": "seoul-reporting-radar global_collector"})
@@ -357,6 +375,24 @@ def worker_translate(text: str) -> str:
     return ""
 
 
+# 12-18: 지난 실행의 보조 번역(MyMemory) — 워커 번역이 안 될 때 MyMemory를 다시 부르지 않고 이것을 쓴다(MyMemory 무료 한도도 닿았다).
+# 워커가 되면 예전처럼 워커로 다시 번역한다(보조 번역은 다시 쓰지 않는 규칙 그대로). 열쇠는 번역할 때와 같은 꼴(clean·1000자)
+FALLBACK_PREV: dict[str, str] = {}
+
+
+def remember_fallbacks(previous):
+    """지난 global.json에서 보조 번역으로 옮긴 제목·설명 → 그 번역."""
+    out = {}
+    for x in previous if isinstance(previous, list) else []:
+        if not isinstance(x, dict):
+            continue
+        if x.get("translationStatus") == "translated_fallback" and x.get("title") and looks_korean(x.get("koTitle") or ""):
+            out[clean(x["title"])[:1000]] = x["koTitle"]
+        if x.get("summaryTranslationStatus") == "translated_fallback" and x.get("summary") and looks_korean(x.get("koSummary") or ""):
+            out[clean(x["summary"])[:1000]] = x["koSummary"]
+    return out
+
+
 def translate(text: str) -> tuple[str, str]:
     text = clean(text)[:1000]
     if not text:
@@ -372,6 +408,10 @@ def translate(text: str) -> tuple[str, str]:
 
     # 12-17: 구글 비공식 번역 주소(translate.googleapis.com/translate_a, client=gtx)는 robots.txt가 'Disallow: /translate_a/'로 막고
     # 공식 API도 아니다(탐침 12-17 — 옛 파서·RFC 9309 같음). 부르지 않는다 — 워커(Workers AI) 다음은 공식 무료 API(MyMemory)만.
+
+    # 12-18: 지난 실행에서 보조 번역한 같은 글이면 MyMemory를 다시 부르지 않는다
+    if text in FALLBACK_PREV:
+        return FALLBACK_PREV[text], "translated_fallback"
 
     # Second provider fallback (official MyMemory API) — only when the Worker translation failed.
     try:
@@ -1012,6 +1052,8 @@ def main() -> None:
     publisher_rows,backoff=fetch_publishers(PUBLISHER_FEEDS,load_backoff(),datetime.now(KST),robots=robots)   # 매체 RSS를 차례로(한 곳당 한 번)
     raw_globals=attach_publisher_text(raw_globals,publisher_rows)
     candidates=shortlist_with_beats(raw_globals,limit=60,beat_limit=20)
+    FALLBACK_PREV.clear()
+    FALLBACK_PREV.update(remember_fallbacks(previous_global))
     unique=translate_selected(candidates,translate,
         previous=previous_global,workers=2)
     unique=summarize_selected(unique,worker_summarize,previous=previous_global,workers=2)
@@ -1066,6 +1108,9 @@ def main() -> None:
     if WORKER_FAILS:
         print(f"global worker translation failures: {sum(WORKER_FAILS.values())} — "
               + " / ".join(f"{k} ×{v}" for k, v in WORKER_FAILS.most_common(3)))
+    if _WORKER_STATE["quotaOut"]:
+        print(f"global worker quota: Workers AI 무료 일일 한도 소진(4006) — 이번 실행에서 워커 번역·요약 {_WORKER_STATE['skipped']}번 더 부르지 않음"
+              f" · 지난 보조 번역 다시 씀 {sum(1 for x in unique if x.get('translationStatus') == 'translated_fallback' and clean(x.get('title') or '')[:1000] in FALLBACK_PREV)}")
     print(f"global not-news dropped: {len(NOT_NEWS_DROPPED)} (판매·광고·팟캐스트 안내·광고성 주소)")
     print(f"global numbers not in source: {sum(1 for x in unique if x.get('numbersNotInSource'))} items")
     print(f"global summaries: {sum(1 for x in unique if x.get('summaryTranslationStatus')=='summarized_ai')} AI 요약 / "
