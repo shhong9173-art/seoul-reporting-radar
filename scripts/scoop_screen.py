@@ -789,6 +789,11 @@ def queries(c):
     for e in [x for x in c.get("either") or [] if x][:2]:
         if not any(e in q for q in qs):
             qs.append(f"{a} {e} {t[0]}")
+    # 12-18: 화제성 특허는 '회사 + 기술 낱말 + 특허'를 마지막 질의로(빙은 마지막 질의만) — 특허 기사는 제목에 '특허'를 쓰고 기술은
+    # 다른 말로 풀어 쓴다(12-16 경쟁지 「기아, '작업마다 스스로 행동계획 바꾸는 로봇' 기술 특허 출원」 ↔ 공개 제목 「로봇 타스크 제어」:
+    # "기아 로봇 타스크"로는 안 걸렸다)
+    if c.get("buzz") and c.get("kind") == "특허" and f"{a} {t[0]} 특허" not in qs:
+        qs.append(f"{a} {t[0]} 특허")
     return qs
 
 
