@@ -2753,7 +2753,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const byDay = new Map();
     for (const x of items.filter((y) => y.watch === W.trademarks.label)) {
       const t = titleOf(x);
-      if (!t || !x.date || t.startsWith(FIGURE)) continue;   // 도형 상표는 위 foldFigurative가 이어진 번호끼리 묶었다(다른 도형일 수 있어 더 안 합침)
+      // 도형 상표는 위 foldFigurative가 이어진 번호끼리 묶었다(다른 도형일 수 있어 더 안 합침). 12-19 화면: 유럽 도형 상표의 '(FIGURATIVE)'가
+      // 넥센타이어 09-03 「Moani」·「WINGUARDY」와 함께 '이름 3건'으로 묶였다 — 이름이 아니라 세지 않는다
+      if (!t || !x.date || t.startsWith(FIGURE) || /^\(?FIGURATIVE\)?$/i.test(t)) continue;
       const k = `${x.company}|${jur(x)}|${x.date}`;
       if (!byDay.has(k)) byDay.set(k, []);
       byDay.get(k).push(x);
