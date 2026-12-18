@@ -100,8 +100,58 @@ class CustomsFiveTests(unittest.TestCase):
         import requests
         with patch.object(cf.requests, "get", side_effect=requests.ConnectTimeout("url=SECRET")):
             with self.assertRaisesRegex(RuntimeError, "인증키 및 URL 비공개") as e:
-                cf.safe_fetch("SECRET", "kindtrade/getKindtradeList", {})
+                cf.safe_fetch("SECRET", "kindtrade/getKindtradeList", {}, sleep=lambda s: None)
         self.assertNotIn("SECRET", str(e.exception))
+        self.assertIn("ConnectTimeout, 3번 시도", str(e.exception))
+
+    def test_retry_only_transient_failures_12_18(self):
+        import requests
+
+        class R:
+            def __init__(self, code, content=b"<response><header><resultCode>00</resultCode></header><body><items><item><a>1</a></item></items></body></response>"):
+                self.status_code, self.content = code, content
+        waits = []
+        # 시간 초과 한 번 뒤 성공 — 다시 묻는다
+        with patch.object(cf.requests, "get", side_effect=[requests.ReadTimeout("x"), R(200)]) as g:
+            self.assertEqual(cf.safe_fetch("k", "r", {}, sleep=waits.append), [{"a": "1"}])
+        self.assertEqual((g.call_count, waits), (2, [5]))
+        # 5xx는 세 번까지
+        with patch.object(cf.requests, "get", return_value=R(503)) as g:
+            with self.assertRaisesRegex(RuntimeError, r"HTTP 503, 3번 시도"):
+                cf.safe_fetch("k", "r", {}, sleep=lambda s: None)
+        self.assertEqual(g.call_count, 3)
+        # 호출 제한(429)·요청 오류(4xx)는 다시 부르지 않는다
+        for code in (429, 400):
+            with patch.object(cf.requests, "get", return_value=R(code)) as g:
+                with self.assertRaisesRegex(RuntimeError, f"HTTP {code}"):
+                    cf.safe_fetch("k", "r", {}, sleep=lambda s: None)
+            self.assertEqual(g.call_count, 1)
+        # XML이 아니면 바이트 수만
+        with patch.object(cf.requests, "get", return_value=R(200, b"<html>SECRET")):
+            with self.assertRaisesRegex(RuntimeError, "XML 아님") as e:
+                cf.safe_fetch("SECRET", "r", {}, sleep=lambda s: None)
+        self.assertNotIn("SECRET", str(e.exception))
+
+    def test_one_failed_service_keeps_others_and_previous_12_18(self):
+        def flaky(key, route, params):
+            if route.startswith("nnewtempertrade/") and params.get("cntyCd") == "US":
+                raise RuntimeError("관세청 XML/API 수신 실패(ReadTimeout, 3번 시도 · 인증키 및 URL 비공개)")
+            return fake_fetch(key, route, params)
+        now = datetime(2026, 10, 13, tzinfo=KST)
+        old = cf.build("placeholder", now=now, fetcher=fake_fetch)
+        old_item = next(x for x in old["services"] if x["id"] == "newtemper_country")
+        d = cf.build("placeholder", now=now, fetcher=flaky, previous=old)
+        self.assertEqual([x["id"] for x in d["services"]], list(cf.SERVICES))
+        kept = next(x for x in d["services"] if x["id"] == "newtemper_country")
+        self.assertEqual(kept["rows"], old_item["rows"])                                   # 직전 결과 그대로
+        self.assertIn("ReadTimeout", kept["staleReason"])
+        self.assertEqual(kept["stalePeriod"], old_item["period"])
+        self.assertIn("newtemper_country", d["failedServices"])
+        self.assertNotIn("staleReason", next(x for x in d["services"] if x["id"] == "kind"))
+        # 직전 결과가 없으면 그 통계는 빠진다(0건이 아니라 미확인 — failedServices)
+        d2 = cf.build("placeholder", now=now, fetcher=flaky)
+        self.assertNotIn("newtemper_country", [x["id"] for x in d2["services"]])
+        self.assertIn("newtemper_country", d2["failedServices"])
 
     def test_missing_preceding_year_does_not_publish(self):
         def missing_prior(key, route, params):
