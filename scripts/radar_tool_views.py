@@ -1157,8 +1157,10 @@ HEALTH_FILES = (
     ("계약 공시 원장", "digests/recent_contracts_latest.json", 48, "weekdays"),
     ("관세청 10일 잠정치", "digests/customs_tenday_latest.json", 24 * 12),
     ("특허 파이프라인", "digests/patent_run_health_latest.json", 72),
-    ("지분공시(대량보유·임원 소유)", "digests/governance_latest.json", 96),
-    ("공시 시즌 비교표(원가율·판관비율·직원 수)", "digests/earnings_compare_latest.json", 96),
+    # 12-19(토): 지분공시(정시 평일 07:40)·공시 시즌 비교표(평일 17:40·21:40)도 평일만 돈다 — 주말 시간을 빼지 않아 토요일 오후
+    # '지분공시 32.3시간 전'만 보였고, 문턱을 96시간으로 넉넉히 잡아 월요일 판을 놓쳐도 목요일에야 ⚠가 떴다. 계약 공시 원장처럼 센다.
+    ("지분공시(대량보유·임원 소유)", "digests/governance_latest.json", 48, "weekdays"),
+    ("공시 시즌 비교표(원가율·판관비율·직원 수)", "digests/earnings_compare_latest.json", 48, "weekdays"),
 )
 
 
