@@ -210,6 +210,56 @@ class RunTests(unittest.TestCase):
         self.assertTrue(all(c["status"] == "waiting" for c in doc["checks"]))
         self.assertIn("CLIENT.RobotDetected", doc["checks"][0]["reason"])
 
+    def test_robot_streak_pauses_same_weekend_retries_12_20(self):
+        # 12-19 06:40·14:40·12-20 06:40 세 번 연속 RobotDetected(간격 12초에서도 회사 둘 만에) — 연속 두 번 거절되면 그 주말 남은 재시도는 쉼
+        first = go(Fake([("Hyundai Motor", ROBOT)]))                                  # 토 06:40 정기 칸
+        self.assertEqual(first["robot"]["streak"], 1)
+        self.assertEqual(first["robot"]["code"], "CLIENT.RobotDetected")
+        sat_pm, sun_am = NOW + dt.timedelta(hours=8), NOW + dt.timedelta(days=1)
+        only = w.plan(first, sat_pm)
+        self.assertEqual(only, {"현대자동차", "포스코", "LG화학"})                       # 한 번 거절은 같은 주말 재시도 칸에서 다시
+        self.assertIn("같은 주말 재시도 칸에 대기 회사만 다시", w.robot_note(first))
+        second = go(Fake([("Hyundai Motor", ROBOT)]), previous=first, now=sat_pm, only=only)
+        self.assertEqual(second["robot"]["streak"], 2)
+        self.assertEqual(second["robot"]["since"], first["robot"]["since"])            # 연속 거절을 센 첫 실행
+        self.assertEqual(w.plan(second, sun_am), set())                                 # 일 06:40 재시도는 쉼
+        why = w.skip_reason(second, sun_am, "workflow_dispatch")
+        self.assertIn("EPO 거절(CLIENT.RobotDetected) 연속 2번(11-14 06:40 실행부터)", why)
+        self.assertIn("같은 주말 남은 재시도는 쉼", why)
+        self.assertIn("다음 정기 칸(토 06:40)에 한 번", w.robot_note(second))
+        self.assertIsNone(w.plan(second, NOW + dt.timedelta(days=7)))                   # 다음 주 토요일 정기 칸은 전체 한 번
+        kept = go(Fake([], token_status=401), previous=second, now=NOW + dt.timedelta(days=7))
+        self.assertEqual(kept["robot"]["streak"], 2)                                    # 토큰 실패로 못 물었으면 연속 수 그대로
+        third = go(Fake([("Hyundai Motor", ROBOT)]), previous=second, now=NOW + dt.timedelta(days=7))
+        self.assertEqual(third["robot"]["streak"], 3)
+        self.assertEqual(w.plan(third, NOW + dt.timedelta(days=7, hours=8)), set())     # 거절이 이어지면 주 1회만
+        ok = go(Fake([]), previous=third, now=NOW + dt.timedelta(days=14))
+        self.assertEqual(ok["status"], "complete")
+        self.assertNotIn("robot", ok)                                                   # 성공 응답이 오면 0으로
+        self.assertEqual(w.robot_streak(ok), 0)
+        self.assertEqual(w.robot_note(ok), "")
+
+    def test_black_counts_as_refusal_but_red_does_not_12_20(self):
+        black = Resp(200, body([]), headers={"X-Throttling-Control": BLACK})
+        self.assertEqual(go(Fake([("Hyundai Motor", black)]))["robot"]["code"], "검색 black")
+        red = Resp(200, body([]), headers={"X-Throttling-Control": BLACK.replace("search=black:0", "search=red:5")})
+        doc = go(Fake([("Hyundai Motor", red)]))
+        self.assertEqual(doc["status"], "partial")                                      # red도 멈추지만(서버 부하) 거절로 세지 않음
+        self.assertNotIn("robot", doc)
+
+    def test_robot_streak_reads_results_written_before_the_field_12_20(self):
+        # 'robot' 기록 전 결과(12-20 06:40 RobotDetected): 멈춘 까닭이 403이면 1로 — 다음 주 정기 칸이 또 거절되면 그 주말 재시도는 쉼
+        legacy = {"schema": w.SCHEMA, "generatedAt": "2026-11-15T06:40:31+09:00", "status": "partial",
+                  "throttle": {"state": "busy", "search": "black", "stopped": "EPO CLIENT.RobotDetected — 공정 이용 규칙상 이번 실행 멈춤"},
+                  "checks": [{"company": "현대자동차", "status": "ok"}, {"company": "포스코", "status": "waiting"}]}
+        self.assertEqual(w.robot_streak(legacy), 1)
+        self.assertEqual(w.robot_streak({"status": "partial", "throttle": {"stopped": "실행 시간 예산(25분)을 넘겨 남은 회사는 대기 — EPO 거절 아님"}}), 0)
+        doc = go(Fake([("Hyundai Motor", ROBOT)]), previous=legacy, now=NOW + dt.timedelta(days=7))
+        self.assertEqual(doc["robot"]["streak"], 2)
+        self.assertEqual(doc["robot"]["since"], "2026-11-15T06:40:31+09:00")
+        self.assertIn("연속 2번(11-15 06:40 실행부터)", w.robot_note(doc))
+        self.assertEqual(w.plan(doc, NOW + dt.timedelta(days=7, hours=8)), set())
+
     def test_time_budget_leaves_rest_waiting_12_18(self):
         # 12-18: EPO가 바빠 검색 간격이 길어져도 작업 제한에 걸려 결과를 통째로 잃지 않게 — 예산을 넘기면 남은 회사는 묻지 않고 대기
         fake = Fake([])

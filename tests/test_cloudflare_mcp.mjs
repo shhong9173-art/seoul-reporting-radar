@@ -2296,6 +2296,25 @@ test('patents_abroad 12-20: 재시도가 출입처 전부면 \'나머지 회사�
   assert.equal(retryLine(null, checks), '');
 });
 
+test('patents_abroad 12-20: EPO 연속 거절이면 같은 주말 재시도는 쉼 — 다음 EPO 조회를 결과에 맞게 적는다', async () => {
+  const { robotStreak, nextEpoNote } = await import('../cloudflare/patents_abroad.mjs');
+  const robot = 'EPO CLIENT.RobotDetected — 공정 이용 규칙상 이번 실행 멈춤';
+  // 'robot' 기록 전 결과(12-20 06:40, 일요일): 403이면 1번 — 일요일 06:40이 마지막 재시도 칸이라 다음은 토요일 정기 칸
+  const sunday = { generatedAt: '2026-12-20T06:40:31+09:00', throttle: { stopped: robot } };
+  assert.equal(robotStreak(sunday), 1);
+  assert.equal(nextEpoNote(sunday), '이번 주말 재시도 칸은 끝 — 다음 정기 칸(토 06:40)에 전체 다시');
+  // 토요일 06:40 첫 거절: 같은 주말 재시도 칸에서 다시
+  assert.equal(nextEpoNote({ generatedAt: '2026-12-26T06:40:00+09:00', robot: { streak: 1, since: '2026-12-26T06:40:00+09:00' } }),
+    '같은 주말 재시도 칸(토 14:40·일 06:40)에 그 회사만 다시');
+  // 연속 두 번 넘게 거절: 같은 주말 남은 재시도는 쉼
+  assert.equal(nextEpoNote({ generatedAt: '2026-12-26T06:40:00+09:00', robot: { streak: 4, since: '2026-12-20T06:40:31+09:00' } }),
+    'EPO 거절 연속 4번(12-20 06:40 실행부터) — 같은 주말 남은 재시도는 쉬고 다음 정기 칸(토 06:40)에 전체 한 번');
+  // 거절이 아닌 멈춤(실행 시간 예산·서버 red)은 세지 않음
+  assert.equal(robotStreak({ throttle: { stopped: '실행 시간 예산(25분)을 넘겨 남은 회사는 대기 — EPO 거절 아님' } }), 0);
+  assert.equal(robotStreak({ throttle: { stopped: 'EPO 검색 red(서버 overloaded) — 공정 이용 규칙상 이번 실행 멈춤' } }), 0);
+  assert.equal(robotStreak({ throttle: { stopped: 'EPO 검색 black(서버 overloaded) — 공정 이용 규칙상 이번 실행 멈춤' } }), 1);
+});
+
 test('patents_abroad 12-18: 미국(US) 공개 — 회사별 조회 상태 줄, 레이더 줄은 미국특허 공개, office=US로 거르기', async () => {
   const opts = PRIVATE();
   const env = opts.env;
