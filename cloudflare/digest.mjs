@@ -21,7 +21,7 @@ import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseLeadText, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, frStage, rateChangeText, rateText, retierPermit, reverseClip, reverseLeadText, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -1616,7 +1616,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       // 정정 고시(11-15)는 본문에 회사 이름이 없다 — 이름은 정정 대상 판정의 세율 표에서 온 것이라고 밝히고 정정 문장을 그대로 붙인다
       // 12-07 다른 나라산 사건(제목에 한국 없음) 본문에 출입처(해외 법인) 이름이 나온 고시 — 한국산 조치가 아니라고 밝힌다.
       // 역할은 고시마다 다르다(말레이시아 태양광 행정재심의 수출자, 인도·인니·라오스 태양광 ITC 판정의 청원인 Hanwha Q CELLS USA)
-      fact: `미국 관보${aheadOf(x)} ${x.stage}: ${x.title}${changed.length ? ` — 세율 크게 바뀜: ${rateChangeText(x)}` : ''}${names.length ? ` — ${x.namedVia ?? '본문'}에 ${names.join('·')}` : ''}${x.thirdCountry ? ' (제목에 한국 없음 — 다른 나라산 사건 본문에 출입처(해외 법인) 이름: 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님)' : ''}${rates}${memo}${x.correction?.quote ? ` · 정정 문장(원문): "${String(x.correction.quote).slice(0, 260)}"` : ''}`, url: x.url,
+      fact: `미국 관보${aheadOf(x)} ${frStage(x)}: ${x.title}${changed.length ? ` — 세율 크게 바뀜: ${rateChangeText(x)}` : ''}${names.length ? ` — ${x.namedVia ?? '본문'}에 ${names.join('·')}` : ''}${x.thirdCountry ? ' (제목에 한국 없음 — 다른 나라산 사건 본문에 출입처(해외 법인) 이름: 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님)' : ''}${rates}${memo}${x.correction?.quote ? ` · 정정 문장(원문): "${String(x.correction.quote).slice(0, 260)}"` : ''}`, url: x.url,
       ...(frTier === 'A' || (frTier === 'B' && x.rateTable) ? { ...tradeReady(x), point: tradePoint(x) || undefined } : {}),
       // 보도 대조는 품목 낱말까지(11-05 강관 최종이 '현대제철 관세' 일반 기사로 '관련 보도 있음'이 됐다) — 품목이 없는 기사는 약한 근거로만 남는다
       // 12-08: 같은 고시의 다른 한국 업체(rateTable.peers — 일진제강 등) 이름으로 쓴 기사도 같은 판정의 보도로 잡는다(aka)
