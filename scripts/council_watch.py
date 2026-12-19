@@ -71,10 +71,32 @@ PATTERNS = [(term, comp, re.compile(pat)) for term, comp, pat in TERMS]
 WILDLIFE = re.compile(r"멧돼지|고라니|유해\s?야생|야생\s?(?:동물|조수)")
 
 
+# 12-19 운영: 부산 수영구의회 행정사무감사(11-27) '르노코리아 남부산에 부가세 한 건 1만 2,000원이 남아 있고 … 체납이'(구 세외수입
+# 미납 1만2천원)가 '체납'으로 A — 기사가 될 체납이 아니다. 대목의 사건 낱말이 '체납'뿐이고 적힌 금액이 모두 100만원 미만이면 사건으로 보지 않는다.
+AMOUNT = re.compile(r"(?:(\d[\d,]*)\s?억\s?)?(?:(\d[\d,]*)\s?만\s?)?(?:(\d[\d,]*)\s?(천)?\s?)?원")
+TINY_ARREARS = 1_000_000
+
+
+def amounts_won(text):
+    """'1만 2,000원'·'80만 원'·'315억 원' 같은 금액을 원 단위로 — 숫자가 붙은 것만."""
+    out = []
+    for m in AMOUNT.finditer(text or ""):
+        eok, man, rest, cheon = m.groups()
+        if not (eok or man or rest):
+            continue
+        n = lambda v: int(v.replace(",", "")) if v and v.replace(",", "") else 0
+        out.append(n(eok) * 100_000_000 + n(man) * 10_000 + n(rest) * (1000 if cheon else 1))
+    return out
+
+
 def near_event(window):
     found = [m.group() for m in A_WORDS.finditer(window or "")]
     if not found:
         return False
+    if all(w == "체납" for w in found):
+        won = amounts_won(window)
+        if won and max(won) < TINY_ARREARS:
+            return False
     return not (WILDLIFE.search(window) and all(w.startswith("민원") for w in found))
 
 
