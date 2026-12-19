@@ -467,11 +467,14 @@ def topic_flags(topics):
 # 11-01 경쟁지 단독 역추적: 레이더가 먼저 잡은 단독 2건이 모두 미국 관보였는데(37~80시간 앞) 레이더 줄에는 회사 이름만 있었다.
 # 10-08 도금강판 반덤핑 예비 KG스틸(KG Dongbu) 23.40%·동국씨엠 19.43%(직전 최종 2026-05-14 모두 0.00%) → 10-30 경쟁지
 # 「[단독] 美 도금강판 관세 70%대 위협…동국씨엠·KG스틸」. 세율과 같은 사건 직전 판정 세율을 함께 남긴다.
-RATE_ROW = re.compile(r"^(?P<name>[A-Za-z0-9(].*?)\s*\.{3,}\s*(?P<val>\d{1,3}(?:\.\d+)?)\b(?P<rest>[^A-Za-z]*)$")
+# 12-19: 세율 뒤에 '(de minimis)'(미소 마진)가 붙은 줄 — 유정용 강관 상계관세 예비(12-14 관보)의 'SeAH Steel Corporation *…… 0.25 (de minimis).'를
+# 못 읽어 화면이 '세율 표 못 읽음'이었다
+DE_MINIMIS = r"(?:\(\s*de\s+minimis\s*\)[^A-Za-z]*)?"
+RATE_ROW = re.compile(r"^(?P<name>[A-Za-z0-9(].*?)\s*\.{3,}\s*(?P<val>\d{1,3}(?:\.\d+)?)\b(?P<rest>[^A-Za-z]*" + DE_MINIMIS + r")$", re.I)
 # 점선 없이 빈칸만으로 세율을 붙인 줄(11-05 강관 반덤핑 최종: 'Husteel Co., Ltd........ 0.00' 다음 줄이
 # 'Hyundai Steel Company; Hyundai Steel Pipe Co.,                      4.20' — 경쟁지 [단독] '현대제철 강관 4.20% 확정' 그 숫자를 못 읽었다).
 # 표 안(구분선·표 줄 바로 다음)에서만 받는다 — 본문 문장의 숫자와 섞이지 않게.
-RATE_ROW_GAP = re.compile(r"^(?P<name>[A-Za-z(](?:(?!\.{3}).)*?[A-Za-z.,)])\s{6,}(?P<val>\d{1,3}\.\d{2})\s*(?P<rest>[^A-Za-z]*)$")
+RATE_ROW_GAP = re.compile(r"^(?P<name>[A-Za-z(](?:(?!\.{3}).)*?[A-Za-z.,)])\s{6,}(?P<val>\d{1,3}\.\d{2})\s*(?P<rest>[^A-Za-z]*" + DE_MINIMIS + r")$", re.I)
 FOOTNOTE = re.compile(r"\\\s*\d+\s*\\")
 SEPARATOR = re.compile(r"^-{20,}$")
 OTHERS = re.compile(r"Not Selected|Non-Selected|Non-Examined|All[- ]Others|Review-Specific", re.I)
@@ -504,7 +507,7 @@ def rate_rows(text):
             continue   # 쪽 표시는 표 중간에도 끼어든다
         m = RATE_ROW.match(s) or (RATE_ROW_GAP.match(ln.strip()) if prev_kind in ("row", "sep") else None)
         if m:
-            name = FOOTNOTE.sub(" ", m.group("name")).strip(" .;:")
+            name = FOOTNOTE.sub(" ", m.group("name")).strip(" .;:*")
             if pending:
                 name = f"{pending} {name}"
             out.append((re.sub(r"\s+", " ", name), float(m.group("val"))))
@@ -755,7 +758,7 @@ def corrected_table(base, fixes, title):
 
 
 PRIOR_BUDGET = 6   # 직전 판정 원문 읽기(실행당)
-RATE_RULES = 7     # 세율 읽는 규칙을 바꾸면 올린다 — 저장된 세율·직전 판정을 다시 읽는다(v2: 비선정 부록 제목·본문 줄임말, v3: 점선 없는 줄, v4: 사전 공개본 세로 표, v5: 직전 최종에 정정 입힘, v6: 자회사 줄 표시, v7: 비선정 부록의 자회사)
+RATE_RULES = 8     # 세율 읽는 규칙을 바꾸면 올린다 — 저장된 세율·직전 판정을 다시 읽는다(v2: 비선정 부록 제목·본문 줄임말, v3: 점선 없는 줄, v4: 사전 공개본 세로 표, v5: 직전 최종에 정정 입힘, v6: 자회사 줄 표시, v7: 비선정 부록의 자회사, v8: 세율 뒤 '(de minimis)')
 
 
 def review_period(title):

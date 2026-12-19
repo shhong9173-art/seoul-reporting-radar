@@ -1248,6 +1248,23 @@ class GovinfoBodies(unittest.TestCase):
         self.assertEqual(w.get_text(self.FR, get=odd)[0], "[FR Doc 2026-19529] body")  # govinfo 응답에 관보 문서 표지가 없으면 쓰지 않는다
 
 
+class DeMinimisRow(unittest.TestCase):
+    def test_rate_with_de_minimis_note_is_read_12_19(self):
+        # 12-19 화면: 유정용 강관 상계관세 예비(2026-25375)가 '세율 표 못 읽음' — 세율 뒤 '(de minimis).'가 붙은 줄
+        body = ("Preliminary Results of Review\n"
+                "------------------------------------------------------------------------\n"
+                "                                          Subsidy rate (percent ad\n"
+                "                Company                           valorem)\n"
+                "------------------------------------------------------------------------\n"
+                "SeAH Steel Corporation *.................. 0.25 (de minimis).\n"
+                "------------------------------------------------------------------------\n"
+                "* Commerce finds the following company to be cross-owned with SeAH Steel Corporation: Pusan Coil Center.\n")
+        self.assertEqual(w.rate_rows(body), [("SeAH Steel Corporation", 0.25)])
+        t = w.rate_table(body, "Oil Country Tubular Goods From the Republic of Korea: Preliminary Results and Rescission, in Part, of Countervailing Duty Administrative Review; 2024")
+        self.assertEqual({c: v["rate"] for c, v in t["rates"].items()}, {"세아제강": 0.25})
+        self.assertIsNone(w.RATE_ROW.match("Hyundai Steel Company....... 0.66 Determination"))   # 숫자 뒤 다른 낱말은 여전히 표 줄 아님
+
+
 class PiColumnRates(unittest.TestCase):
     def test_vertical_table_in_public_inspection_text_12_07(self):
         self.assertEqual(w.rate_rows(PI_OCTG), [])                                    # 점선 줄 없음 — 예전에는 여기서 끝
