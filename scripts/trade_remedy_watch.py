@@ -288,8 +288,11 @@ def taric(now, seeds, previous, *, get=None, sleep=time.sleep):
         if d:
             return d, None
         # 12-19(토) 09:30: 30개 모두 '형식 불일치' — 무엇이 왔는지(유지보수 화면 등) 남기지 않아 원인을 못 가렸다. 페이지 제목이나 첫 글자를 짧게 붙인다
-        title = plain((re.search(r"(?is)<title[^>]*>(.*?)</title>", raw or "") or [None, ""])[1]) or plain(raw or "")
-        return None, "형식 불일치" + (f"(받은 화면: {title[:60]})" if title else "(빈 응답)")
+        title = plain((re.search(r"(?is)<title[^>]*>(.*?)</title>", raw or "") or [None, ""])[1])
+        # 12-19 11:59: 제목은 정상 화면과 같은 'TARIC / QUOTA'였다 — 본문 첫머리(메뉴 뒤 안내 문구)까지 붙여야 무엇이 왔는지 보인다
+        body = plain(re.sub(r"(?is)<(?:title|nav|header)[^>]*>.*?</(?:title|nav|header)>", " ", raw or ""))
+        hint = " — ".join(x for x in (title[:40], body[:100]) if x)
+        return None, "형식 불일치" + (f"(받은 화면: {hint})" if hint else "(빈 응답)")
 
     for o in orders:
         d, err = detail(o, start)
