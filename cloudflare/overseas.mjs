@@ -1724,10 +1724,13 @@ export async function usRecalls(ctx, args) {
   const limit = clampInt(args.limit, 1, 60, 20);
   const checks = doc.checks ?? [];
   const failed = checks.filter((c) => c.status !== 'ok');
-  const rows = (doc.recalls ?? []).filter((x) => (!onlyNew || x.isNew)
-    && matches(q, (x.why ?? []).map((w) => `${w.name} ${w.beat ?? ''}`).join(' '), x.makes?.join(' '), x.models, x.component, x.defect, x.supplierBox));
+  const recallHit = (x) => matches(q, (x.why ?? []).map((w) => `${w.name} ${w.beat ?? ''}`).join(' '), x.makes?.join(' '), x.models, x.component, x.defect, x.supplierBox);
+  const rows = (doc.recalls ?? []).filter((x) => (!onlyNew || x.isNew) && recallHit(x));
+  // 12-19 밤: only_new면 머리가 '출입처 관련 0건'·'0건'으로만 떠 리콜·조사·통신이 아예 없는 것처럼 읽혔다(실제 리콜 20·조사 7·통신 158) —
+  // 신규만 본 수와 전체 수를 함께 적는다
+  const countText = (n, total) => (onlyNew ? `신규 ${n}건(신규 아닌 것까지 ${total}건 — only_new 끄면 보임)` : `${n}건`);
   const runNote = await runFailNote(ctx, 'us-recalls.yml', doc.generatedAt);
-  const out = [`미국 리콜(NHTSA 전체 리콜 파일) · 접수 최근 ${doc.windowDays ?? 21}일 수집(보관 120일) · 출입처 관련 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+  const out = [`미국 리콜(NHTSA 전체 리콜 파일) · 접수 최근 ${doc.windowDays ?? 21}일 수집(보관 120일) · 출입처 관련 ${countText(rows.length, (doc.recalls ?? []).filter(recallHit).length)} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
     ...(runNote ? [runNote] : []),
     `점검 ${checks.length - failed.length}/${checks.length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.map((c) => `${c.source}(${c.error ?? `${c.errors}건 실패`})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
@@ -1743,11 +1746,11 @@ export async function usRecalls(ctx, args) {
     out.push('   검증 상태: NHTSA 공개 자료(자동). 국내 판매 차량 해당 여부·국내 리콜 계획은 회사·국토부 확인 필요');
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
-  if (!rows.length) out.push('\n조건에 맞는 리콜 없음(점검 실패면 미확인).');
-  const invs = (doc.investigations ?? []).filter((x) => (!onlyNew || x.isNew)
-    && matches(q, (x.why ?? []).map((w) => `${w.name} ${w.beat ?? ''}`).join(' '), x.models, x.component, x.subject, x.summary, x.action));
+  if (!rows.length) out.push(onlyNew ? '\n새로 잡힌 리콜 없음(점검 실패면 미확인).' : '\n조건에 맞는 리콜 없음(점검 실패면 미확인).');
+  const invHit = (x) => matches(q, (x.why ?? []).map((w) => `${w.name} ${w.beat ?? ''}`).join(' '), x.models, x.component, x.subject, x.summary, x.action);
+  const invs = (doc.investigations ?? []).filter((x) => (!onlyNew || x.isNew) && invHit(x));
   const invCheck = checks.find((c) => c.source === 'NHTSA 결함조사(ODI)');
-  out.push(`\n[결함조사(ODI) · 최근 ${doc.invLookbackDays ?? 120}일 개시·종결] 출입처 관련 ${invs.length}건${invCheck && invCheck.status !== 'ok' ? ' — 조회 실패, 미확인(0건 아님)' : ''}${doc.investigations ? '' : ' — 아직 수집 전'}`);
+  out.push(`\n[결함조사(ODI) · 최근 ${doc.invLookbackDays ?? 120}일 개시·종결] 출입처 관련 ${countText(invs.length, (doc.investigations ?? []).filter(invHit).length)}${invCheck && invCheck.status !== 'ok' ? ' — 조회 실패, 미확인(0건 아님)' : ''}${doc.investigations ? '' : ' — 아직 수집 전'}`);
   for (const x of invs.slice(0, limit)) {
     out.push(`${x.isNew ? '[신규] ' : ''}${x.closed ?? x.opened} · ${x.action} ${x.type} ${x.kind} · ${(x.why ?? []).map((w) => `${w.name}(${w.role})`).join(' · ')}`);
     out.push(`   잡힌 사실: ${x.models} · ${x.component} · 「${x.subject}」 · 개시 ${x.opened}${x.closed ? ` · 종결 ${x.closed}` : ''}${(x.recallCampaigns ?? []).length ? ` · 연결 리콜 ${x.recallCampaigns.join(',')}` : ''}`);
@@ -1760,9 +1763,9 @@ export async function usRecalls(ctx, args) {
   if (invs.length > limit) out.push(`… 남은 ${invs.length - limit}건`);
   const cm = doc.complaints;
   const cmCheck = checks.find((c) => c.source === 'NHTSA 소비자 결함 신고');
-  const spikes = (cm?.spikes ?? []).filter((x) => x.active && (!onlyNew || x.isNew)
-    && matches(q, x.brand, x.beat, x.model, (x.parts ?? []).map((p) => p.component).join(' ')));
-  out.push(`\n[소비자 결함 신고 급증 · 최근 ${cm?.windowDays ?? 28}일${cm?.window ? `(${cm.window.join('~')})` : ''}, 앞 24주와 비교] ${spikes.length}건${cmCheck && cmCheck.status !== 'ok' ? ' — 조회 실패, 미확인(0건 아님)' : ''}${cm ? '' : ' — 아직 수집 전'}`);
+  const spikeHit = (x) => x.active && matches(q, x.brand, x.beat, x.model, (x.parts ?? []).map((p) => p.component).join(' '));
+  const spikes = (cm?.spikes ?? []).filter((x) => (!onlyNew || x.isNew) && spikeHit(x));
+  out.push(`\n[소비자 결함 신고 급증 · 최근 ${cm?.windowDays ?? 28}일${cm?.window ? `(${cm.window.join('~')})` : ''}, 앞 24주와 비교] ${countText(spikes.length, (cm?.spikes ?? []).filter(spikeHit).length)}${cmCheck && cmCheck.status !== 'ok' ? ' — 조회 실패, 미확인(0건 아님)' : ''}${cm ? '' : ' — 아직 수집 전'}`);
   for (const r of cm?.rules ?? []) out.push(`규칙: ${r}`);
   for (const x of spikes.slice(0, limit)) {
     const harm = [x.fire && `화재 ${x.fire}`, x.crash && `충돌 ${x.crash}`, x.injured && `부상 ${x.injured}`, x.deaths && `사망 ${x.deaths}`].filter(Boolean).join('·');
@@ -1791,13 +1794,14 @@ export const complaintTier = (x) => (complaintCatchallOnly(x) ? 'C' : x.tier ?? 
 // NHTSA 제조사 통신(서비스 캠페인·보증 프로그램·안전 관련 서비스 공지) — 수집기 scripts/nhtsa_tsbs.py. 참고(C)는 show_all일 때만 줄로 보인다.
 export function tsbSection(ts, check, q, limit, onlyNew, showAll) {
   const out = [];
-  const all = (ts?.items ?? []).filter((x) => (!onlyNew || x.isNew)
-    && matches(q, (x.companies ?? []).join(' '), (x.brands ?? []).join(' '), (x.models ?? []).map((m) => m.model).join(' '), x.summary, (x.components ?? []).join(' '), x.campaign, x.doc, x.kindName));
+  const hit = (x) => matches(q, (x.companies ?? []).join(' '), (x.brands ?? []).join(' '), (x.models ?? []).map((m) => m.model).join(' '), x.summary, (x.components ?? []).join(' '), x.campaign, x.doc, x.kindName);
+  const all = (ts?.items ?? []).filter((x) => (!onlyNew || x.isNew) && hit(x));
+  const total = onlyNew ? (ts?.items ?? []).filter(hit).length : all.length;
   const order = { A: 0, B: 1, C: 2 };
   const shown = all.filter((x) => showAll || x.tier !== 'C')
     .sort((a, b) => (Number(b.isNew) - Number(a.isNew)) || (order[a.tier] - order[b.tier]) || String(b.lastAdded ?? b.added).localeCompare(String(a.lastAdded ?? a.added)));
   const n = (t) => all.filter((x) => x.tier === t).length;
-  out.push(`\n[제조사 통신(서비스 캠페인·보증 연장·서비스 공지, 캠페인 단위) · 파일 추가일 최근 ${ts?.windowDays ?? 120}일] ${all.length}건(A ${n('A')}·B ${n('B')}·참고 C ${n('C')}${showAll ? '' : ' — C는 show_all=true'})`
+  out.push(`\n[제조사 통신(서비스 캠페인·보증 연장·서비스 공지, 캠페인 단위) · 파일 추가일 최근 ${ts?.windowDays ?? 120}일] ${onlyNew ? '신규 ' : ''}${all.length}건(A ${n('A')}·B ${n('B')}·참고 C ${n('C')}${showAll ? '' : ' — C는 show_all=true'})${onlyNew ? ` · 신규 아닌 것까지 ${total}건(only_new 끄면 보임)` : ''}`
     + `${check && check.status !== 'ok' ? ' — 조회 실패, 미확인(0건 아님)' : ''}${ts ? '' : ' — 아직 수집 전'}${ts?.fileModified ? ` · 파일 갱신 ${ts.fileModified}` : ''}`);
   for (const r of ts?.rules ?? []) out.push(`규칙: ${r}`);
   for (const x of shown.slice(0, limit)) {
