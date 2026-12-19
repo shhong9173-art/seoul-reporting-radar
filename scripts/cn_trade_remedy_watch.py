@@ -367,7 +367,18 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, relay_token=None, rel
         return {**base, "schema": SCHEMA, "generatedAt": stamp, "status": "failed", "checks": [check], "stale": bool(prev), "fresh": 0}
     sleep(PAUSE)
     try:
-        r = fetch(HOME)
+        for attempt in (1, 2):    # 12-19: 12-18 21:20 실행이 첫 화면 HTTP 504 한 번으로 실패 → 주말 내내 실패로 남음. 5xx·연결 실패는 한 번만 더
+            try:
+                r = fetch(HOME)
+            except Exception:  # noqa: BLE001
+                if attempt == 2:
+                    raise
+                sleep(ROBOTS_RETRY_WAIT)
+                continue
+            if 500 <= r.status_code < 600 and attempt == 1:
+                sleep(ROBOTS_RETRY_WAIT)
+                continue
+            break
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
         r.encoding = "utf-8"
