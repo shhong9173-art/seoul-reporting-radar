@@ -830,6 +830,20 @@ export const PRODUCT_KO = [
   [/tire|tyre/i, '타이어', ['타이어']],   // 12-08: EU·영국 문서는 'tyres'
 ];
 // 역추적 레이더 글 자르기: 낱말 중간에서 자르지 않는다(11-09: 관보 글 끝의 세율 '1.21%'가 '1.2'로 잘려 다른 세율처럼 보였다)
+// 12-19: 역추적 기억 글(reverse_prior_capture.mem)은 맞대기용 영문 짝 낱말을 머리에 달아 둔다('특허 공개 patent 국내 KIPRIS …',
+// 'recall 리콜 …', 'NHTSA 결함조사 defect investigation …') — 화면 '레이더:' 줄에는 그 짝이 그대로 나와 '특허 공개 patent 국내 KIPRIS 로봇 타스크
+// 제어 방법 및 장치  (49.7시간 앞'처럼 읽혔다. 보여 줄 때만 짝 낱말을 덜고 빈칸을 정리한다(맞대기 글은 그대로)
+export function reverseLeadText(text) {
+  return String(text ?? '')
+    .replace(/^특허 공개 patent (?:국내 KIPRIS |미국 美 US |유럽 EP |국제 PCT WO )?/, (m) => {
+      const where = { '국내 KIPRIS ': '국내 ', '미국 美 US ': '미국 ', '유럽 EP ': '유럽 ', '국제 PCT WO ': '국제(PCT) ' };
+      const k = Object.keys(where).find((w) => m.endsWith(w));
+      return k ? where[k] : '';
+    })
+    .replace(/^recall 리콜 /, '리콜 ')
+    .replace(/^NHTSA 결함조사 defect investigation /, 'NHTSA 결함조사 ')
+    .replace(/\s+/g, ' ').trim();
+}
 export function reverseClip(text, n) {
   const t = String(text ?? '');
   return t.length <= n ? t : `${t.slice(0, n).replace(/\s+\S*$/, '')}…`;
@@ -1841,7 +1855,7 @@ export async function scoopReverse(ctx, args) {
     out.push(`\n[${v}] ${g.length}건`);
     for (const x of g.slice(0, v === '없음' && !want ? Math.min(limit, 8) : limit)) {
       out.push(`- ${kmd(x.published)} · ${x.source ?? ''} 「${x.title}」(${(x.companies ?? []).join('·')})`);
-      if (x.best) out.push(`   레이더: ${kmd(x.best.seen)} ${x.best.label} — ${reverseClip(x.best.text, 140)} (${x.best.leadHours}시간 앞${x.best.why?.length ? `, 겹친 낱말 ${x.best.why.join('·')}` : ''})${reverseNumbersNote(x.best)} · id ${x.best.id}${alertBeforeArticle(alerted, x.best.id, x.published, x.best.aka)}`);
+      if (x.best) out.push(`   레이더: ${kmd(x.best.seen)} ${x.best.label} — ${reverseClip(reverseLeadText(x.best.text), 140)} (${x.best.leadHours}시간 앞${x.best.why?.length ? `, 겹친 낱말 ${x.best.why.join('·')}` : ''})${reverseNumbersNote(x.best)} · id ${x.best.id}${alertBeforeArticle(alerted, x.best.id, x.published, x.best.aka)}`);
     }
     if (g.length > limit) out.push(`… 남은 ${g.length - limit}건`);
   }
