@@ -223,6 +223,19 @@ class PublisherIntegration(unittest.TestCase):
                          ["dartOfficialSourceAt"],beat)
         self.assertEqual(json.loads(self.remote_file("data.json"))[0]["title"],"fresh news 0")
 
+    def test_scoop_cross_index_audit_failure_names_the_check_12_19(self):
+        # 12-18 11:50·11:56 KST: 'stale_or_unsafe_recent_scoop_cross_index_audit'만 남아 어느 조건인지 몰랐다
+        write_news(self.root,"fresh")
+        self.assertIn("data.json",selected(self.root,"news"))
+        path=self.root/"digests/recent_exclusive_recall_audit_latest.json"
+        good=json.loads(path.read_text(encoding="utf-8"))
+        for change,why in (({"historySourceAt":"2026-01-01T00:00:00+09:00"},"history_source_at"),
+                           ({"newsOnlyObserved":good["newsOnlyObserved"]+1},"count_sums"),
+                           ({"confirmedScoops":1},"claims")):
+            path.write_text(json.dumps({**good,**change}),encoding="utf-8")
+            with self.assertRaisesRegex(ValueError,"stale_or_unsafe_recent_scoop_cross_index_audit: "+why+"$"):
+                selected(self.root,"news")
+
     def test_news_publishes_press_index_month_files_named_by_latest(self):
         # 11-24 월별 분할: latest의 coldShards가 가리키는 달 파일만 함께 발행하고, sha256이 어긋나면 멈춘다
         from datetime import datetime,timedelta,timezone
