@@ -176,9 +176,20 @@ class Taric(unittest.TestCase):
         bad = w.run(cfg, now=NOW + dt.timedelta(days=1), previous=first, get=fake(list_empty=True, detail_bad=("099843",)), sleep=lambda s: None)
         q = {x["order"]: x for x in bad["quotas"]}
         self.assertEqual(sorted(q), ["099507", "099843", "099854"])            # 목록이 비어도 알던 쿼터를 조회
-        self.assertEqual((q["099843"]["status"], q["099843"]["error"]), ("failed", "형식 불일치"))
+        self.assertEqual((q["099843"]["status"], q["099843"]["error"]), ("failed", "형식 불일치(받은 화면: maintenance)"))
         again = w.run(cfg, now=NOW + dt.timedelta(days=2), previous=bad, get=fake(), sleep=lambda s: None)
         self.assertEqual([e["id"] for e in again["events"] if e["pageId"] == "taric"], [])   # 10-10 소진은 첫 실행 때 이미 알던 것
+
+    def test_all_details_unreadable_keeps_last_quarter_values_12_19(self):
+        # 12-19(토) 09:30: 목록은 열리고 상세가 모두 형식 불일치 — 직전 값이 '조회 실패' 줄로 덮였다
+        cfg = {"pages": PAGES, "taricSeeds": []}
+        first = w.run(cfg, now=NOW, previous=None, get=fake(), sleep=lambda s: None)
+        bad = w.run(cfg, now=NOW + dt.timedelta(days=1), previous=first, get=fake(detail_bad=("099507", "099843", "099854")), sleep=lambda s: None)
+        self.assertEqual(bad["checks"][0]["status"], "failed")
+        q = {x["order"]: x for x in bad["quotas"]}
+        self.assertEqual(sorted(q), sorted(x["order"] for x in first["quotas"] if x["status"] == "ok"))
+        self.assertTrue(all(x.get("stale") and x["status"] == "ok" and x.get("usedPct") is not None for x in q.values()))
+        self.assertEqual([e for e in bad["events"] if e["pageId"] == "taric" and e not in first["events"]], [])
 
     def test_taric_down_keeps_last_quotas_marked_stale(self):
         first = run()

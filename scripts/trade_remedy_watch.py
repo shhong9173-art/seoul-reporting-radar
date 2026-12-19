@@ -285,7 +285,11 @@ def taric(now, seeds, previous, *, get=None, sleep=time.sleep):
         if err:
             return None, err
         d = parse_quota_detail(raw)
-        return (d, None) if d else (None, "형식 불일치")
+        if d:
+            return d, None
+        # 12-19(토) 09:30: 30개 모두 '형식 불일치' — 무엇이 왔는지(유지보수 화면 등) 남기지 않아 원인을 못 가렸다. 페이지 제목이나 첫 글자를 짧게 붙인다
+        title = plain((re.search(r"(?is)<title[^>]*>(.*?)</title>", raw or "") or [None, ""])[1]) or plain(raw or "")
+        return None, "형식 불일치" + (f"(받은 화면: {title[:60]})" if title else "(빈 응답)")
 
     for o in orders:
         d, err = detail(o, start)
@@ -1859,6 +1863,12 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, relay_token=None
     events.sort(key=lambda e: e["detectedAt"], reverse=True)
     if terr and not ok_q and previous:  # TARIC down: keep last quotas, marked as stale
         quotas = [dict(q, stale=True) for q in previous.get("quotas", []) if isinstance(q, dict)]
+    elif quotas and not ok_q and previous:
+        # 12-19(토) 09:30: 목록은 열리고 상세 30개가 모두 형식 불일치 — 목록 오류(terr)가 없어 위 분기를 비껴, 직전 사용률·잔량이 '조회 실패' 30줄로 덮였다.
+        # 이번 분기 직전 값이 있으면 그것을 '이번 조회 실패, 직전 값'으로 남긴다(소진 알림은 ok_q에서만 나오므로 다시 울리지 않음)
+        carry = [dict(q, stale=True) for q in previous.get("quotas", []) if isinstance(q, dict) and q.get("periodStart") == tinfo["periodStart"] and q.get("status") == "ok"]
+        if carry:
+            quotas = carry
     failed = [c for c in checks if c["status"] != "ok"]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,
             "baselineSince": (previous or {}).get("baselineSince") or ((previous or {}).get("generatedAt") if previous else None) or stamp,
