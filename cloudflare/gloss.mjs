@@ -110,9 +110,18 @@ export function foreignGloss(pageId, text) {
   const steel = /도금|냉연|열연|스테인리스|강연선|형강|컬러강판/;
   const words = got.filter((w) => !(w === '재심' && got.some((x) => /재심/.test(x) && x !== '재심')) && !(w === '철강' && got.some((x) => steel.test(x)))
     && !(w === '덤핑' && got.includes('반덤핑 관세')));
-  // 민국 연도(115.9.15) → 서기 — 처음 나온 날짜 하나만
-  const roc = lang[1] === TW ? t.match(/(?<!\d)(1[01]\d)\.(\d{1,2})\.(\d{1,2})(?!\d)/) : null;
-  if (roc) words.push(`${roc[0]} = ${Number(roc[1]) + 1911}-${roc[2].padStart(2, '0')}-${roc[3].padStart(2, '0')}(민국 연도)`);
+  // 민국 연도(115.9.15) → 서기. 12-19 밤: 처음 날짜 하나만 풀어 '自115.6.8至120.6.7課徵'(부과 기간)의 끝이 안 보였고,
+  // 민국 120년(2031) 이후는 정규식(1[01]x)에 안 걸렸다 — 서로 다른 날짜 3개까지, 민국 100~149년
+  if (lang[1] === TW) {
+    const seen = [];
+    for (const roc of t.matchAll(/(?<![\d.])(1[0-4]\d)\.(\d{1,2})\.(\d{1,2})(?![\d.%])/g)) {
+      const iso = `${Number(roc[1]) + 1911}-${roc[2].padStart(2, '0')}-${roc[3].padStart(2, '0')}`;
+      if (seen.includes(iso)) continue;
+      seen.push(iso);
+      words.push(`${roc[0]} = ${iso}(민국 연도)`);
+      if (seen.length >= 3) break;
+    }
+  }
   const note = pageId === 'eu-merger' ? '번역 아님 — 누가 무엇을 얼마에 사는지·지분율은 원문과 회사' : '번역 아님 — 누가 거는 조치인지·문장 뜻은 원문';
   return words.length ? `${lang[0]} 낱말 풀이: ${words.join(' · ')} (${note})` : '';
 }
