@@ -1795,6 +1795,12 @@ def detail_failed(quotas):
     errs = [str(q.get("error")) for q in quotas if q.get("error")]
     if not errs:
         return "상세 조회 실패"
+    # 12-19 14:5x push 실행(#2203): 받은 화면 안내가 'The web site is currently under maintenance'였다 — 원천 누리집 점검이다.
+    # 모두 점검 안내면 ' · ' 뒤에 확인된 사정으로 적는다(화면이 '확인된 사정'으로 붙이고, 7일 넘게 이어지면 알려진 한계로 내린다)
+    notice = [re.search(r"(?:The )?(?:web ?site|service|page|application)[^.;:—]{0,40}?(?:under maintenance|temporarily unavailable)|under maintenance", e, re.I)
+              for e in errs]
+    if len(errs) == len(quotas) and all(notice):
+        return f"상세 {len(quotas)}개 모두 못 읽음 · 원천 누리집 점검 중(받은 화면 안내 '{notice[0].group(0).strip()[:80]}')"
     same = all(e == errs[0] for e in errs)
     head = f"상세 {len(quotas)}개 모두 못 읽음" + ("" if same else f"(오류 {len(set(errs))}가지, 첫 오류)")
     return f"{head} — {errs[0][:500]}".replace(" · ", ", ")
