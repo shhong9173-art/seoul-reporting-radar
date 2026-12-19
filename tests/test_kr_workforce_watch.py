@@ -208,6 +208,23 @@ class WorkforceTest(unittest.TestCase):
         lng = next(x for x in doc["projects"] if "자가발전" in x["title"])
         self.assertEqual((lng["sites"], lng["baseline"]), (2, True))
 
+    def test_detail_cap_reads_every_company_a_site_before_b_12_20(self):
+        # 12-20 운영: 상세 읽기 상한을 회사 순서대로 써 앞 회사 B 묶음이 상한을 다 쓰고 뒤 회사 A가 '적용일 미확인 · 가입자 ?명'
+        from unittest import mock
+        r, d, p = world()
+        first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        r2, d2, p2 = world(oct_data=True)
+        # 두 회사 모두 A 1건·B 1건 — 회사 순서와 상관없이 앞 회사 B가 뒤 회사 A의 상한을 먹던 꼴
+        r2.append(rec(3110, "202610", "삼우기전/일용/기아 오토랜드 화성 전기공사", "41", "591"))
+        d2[3110] = det(5, "20261001", "전기공사업")
+        with mock.patch.object(w, "PROJECT_DETAIL_MAX", 2):
+            doc = w.run(CFG, now=NOW + dt.timedelta(days=20), previous=first, api=FakeApi(r2, d2, p2), clock=Clock())
+        ev = {e["kind"] + e["company"]: e["text"] for e in doc["events"]}
+        self.assertIn("첫 현장 적용 2026-10-05 · 가입자 41명", ev["새 공사 현장현대제철"])
+        self.assertIn("첫 현장 적용 2026-10-02 · 가입자 77명", ev["새 공사 현장기아"])
+        # 상한을 A가 다 쓰면 B 묶음은 못 읽는다
+        self.assertIn("적용일 미확인, 가입자 ?명", ev["새 공사 현장 묶음현대제철"] + ev["새 공사 현장 묶음기아"])
+
     def test_old_site_in_new_project_bundle_is_marked_and_sorted_last_12_12(self):
         # 12-12 운영: '새 공사 현장 묶음'에 첫 현장 적용 2024-09-27·가입자 0명 현장이 새 공사처럼 섞였다(처음 잡혔을 뿐)
         self.assertTrue(w.old_site({"adptDt": "20240927", "month": "202610"}))
