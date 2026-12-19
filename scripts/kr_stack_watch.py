@@ -308,7 +308,9 @@ def retier_repeat_downs(events):
         if e.get("kind") != "사업장 가동 중단 신호":
             continue
         sid = str(e.get("id") or "").rsplit(":", 1)[0]
-        text = str(e.get("text") or "")
+        text = LATER_BACK_TAIL.sub("", str(e.get("text") or ""))   # 뒤에 돌아온 배출구 꼬리말은 note_later_resumes가 다시 붙인다
+        if text != e.get("text"):
+            e["text"] = text
         pairs = DOWN_STACK.findall(text)
         seen = told.setdefault(sid, {})
         if pairs and len(pairs) == len(re.findall(r"(\S+?)번\(평소", text)) and all(c in seen and seen[c][0] == since for c, since in pairs):
@@ -415,6 +417,44 @@ def retier_short_downs(events, hours=SHORT_DOWN_HOURS):
         d["tier"] = "C"
         d["text"] = text + (f" — {b:%m-%d %H:%M} 재가동 신호({back.group(0) + ' 평소 수준' if back else '평소 수준으로 돌아옴'}) — 알린 뒤 "
                             f"{(b - a).total_seconds() / 3600:.0f}시간 · 멈춘 배출구 모두 사흘 안쪽(가장 긴 {max(spans):.0f}시간) {SHORT_DOWN_NOTE}")
+
+
+# 알린 뒤 일부 배출구만 돌아온 사업장 멈춤(12-19 운영: 동국제강 12-18 17:00 B '배출구 5개 중 3개(7·11·9번) 멈춤' → 21:20 11번 '가동중지 해제'(C)
+# — 재가동 신호(절반 이상)는 안 나서 B 줄은 여전히 셋 다 멈춘 것으로 읽혔다). B 줄 끝에 뒤에 다시 값을 보낸 배출구를 적는다(등급은 그대로).
+LATER_BACK_NOTE = "이후 다시 값"
+# 꼬리말 안에는 ' — '를 쓰지 않는다 — 다른 꼬리말(같은 멈춤 반복·짧은 멈춤)이 뒤에 붙어도 이 대목만 떼어 다시 적는다
+LATER_BACK_TAIL = re.compile(r" — 이후 다시 값: [^—]*")
+RESUMED_CODE = re.compile(r"(\S+?)번\('")
+
+
+def note_later_resumes(events):
+    """B '사업장 가동 중단 신호' 뒤에 같은 사업장 '가동중지 해제'·'재가동 신호'가 그 중단 줄의 배출구를 다시 적으면 꼬리말로 남긴다."""
+    downs = [e for e in events if e.get("kind") == "사업장 가동 중단 신호" and str(e.get("id") or "").startswith("stk:down:")]
+    for d in downs:
+        sid = str(d["id"])[len("stk:down:"):].rsplit(":", 1)[0]
+        text = LATER_BACK_TAIL.sub("", str(d.get("text") or ""))
+        codes = re.findall(r"(\S+?)번\(평소", text)
+        at = str(d.get("detectedAt") or "")
+        back = {}
+        for e in sorted(events, key=lambda e: str(e.get("detectedAt") or "")):
+            eid, when = str(e.get("id") or ""), str(e.get("detectedAt") or "")
+            if when <= at:
+                continue
+            if e.get("kind") == HALT_KINDS[1] and eid.startswith(f"stk:resume:{sid}:"):
+                got = RESUMED_CODE.findall(str(e.get("text") or ""))
+            elif e.get("kind") == "사업장 재가동 신호" and eid.startswith(f"stk:up:{sid}:"):
+                named = RESTART_NAMED.search(str(e.get("text") or ""))
+                got = re.findall(r"(\S+?)번\(평소", named.group(1)) if named else []
+            else:
+                continue
+            for c in got:
+                if c in codes and c not in back:
+                    back[c] = when
+        if back:
+            d["text"] = text + f" — {LATER_BACK_NOTE}: " + " · ".join(f"{c}번({back[c][5:16].replace('T', ' ')})" for c in codes if c in back) + (
+                " · 멈춘 배출구 모두 다시 값" if len(back) == len(codes) else f" · 아직 멈춤 {len(codes) - len(back)}개(이 감시가 본 범위)")
+        elif text != d.get("text"):
+            d["text"] = text
 
 
 def ratio_text(m, lim):
@@ -1385,6 +1425,7 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
     collapse_long_gone(allev)
     retier_repeat_downs(allev)
     retier_short_downs(allev)
+    note_later_resumes(allev)
     fix_long_restart_notes(allev)
     cap_tiers(allev)
     total_terms = sum(len(c["terms"]) for c in cfg["companies"])
