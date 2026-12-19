@@ -248,6 +248,23 @@ class Views(unittest.TestCase):
         # 지분공시 줄이 먼저 오면 제목에 보고자가 이미 있다 — 메모에 다시 적지 않는다
         self.assertNotIn("보고자", v.merge_clues(gov + dart)[0]["note"])
 
+    def test_federal_register_body_checked_without_beat_says_so_12_20(self):
+        # 12-20 radar_clues: 베트남산 못 상계관세 지속 고시(2026-25714)는 본문을 읽고 출입처가 없었는데 안 본 고시처럼 읽혔다
+        url = "https://www.federalregister.gov/documents/2026/12/17/2026-25714/certain-steel-nails"
+        fr = v.from_federal_register({"items": [
+            {"sourceId": "2026-25714", "published": "2026-12-17", "sourceUrl": url, "status": "body_checked", "companiesMentioned": [],
+             "title": "Certain Steel Nails From the Socialist Republic of Vietnam: Continuation of Countervailing Duty Order"},
+            {"sourceId": "2026-25716", "published": "2026-12-17", "sourceUrl": url + "-2", "status": "body_checked", "companiesMentioned": ["세아제강"],
+             "title": "Welded Line Pipe From the Republic of Korea"},
+            {"sourceId": "2026-24848", "published": "2026-12-08", "sourceUrl": url + "-3", "status": "not_queried", "companiesMentioned": [],
+             "title": "Oil Country Tubular Goods From the Republic of Korea"}]})
+        self.assertEqual([r["note"] for r in fr], ["본문 대조: 출입처 이름 없음", "본문에 기업명 확인", ""])
+        over = v.from_overseas({"documents": [{"source": "US Federal Register", "sourceType": "federal_notice", "sourceId": "2026-25714",
+                                               "published": "2026-12-17", "sourceUrl": url, "companiesMentioned": [],
+                                               "title": fr[0]["title"], "notProven": "무역구제 고시 — 세율·대상 업체·출입처(한국 수출자) 해당 여부 원문 확인"}]})
+        row = v.merge_clues(fr[:1] + over)[0]
+        self.assertEqual(row["note"], "본문 대조: 출입처 이름 없음 · 무역구제 고시 — 세율·대상 업체·출입처(한국 수출자) 해당 여부 원문 확인")
+
     def test_governance_zero_change_reads_unchanged_12_12(self):
         # 12-12 운영: LS 구자열 5% 보고(특별관계자 계약 변경) — 증감 0을 '+0.00%p'로 쓰지 않는다
         gov = v.from_governance({"items": [{"company": "LS", "team": "전력·에너지", "kind": "대량보유(5%)", "date": "2026-12-11",
