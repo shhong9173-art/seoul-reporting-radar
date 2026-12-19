@@ -14347,6 +14347,13 @@ test('무상수리 미국 리콜 대조: 지난 연식을 그때 미국 차명�
   assert.doesNotMatch(line, /NHTSA에 없는 차명/);
 });
 
+test('무상수리 미국 리콜 대조: 국내 차대 코드로 정한 미국 첫 연식을 적는다(12-20 K5 DL3)', () => {
+  const line = usLinkLine({ at: '2026-12-20T06:10:00+09:00', status: 'ok', make: 'KIA', models: ['K5'], years: [2021, 2022, 2023], gen: 'DL3 2021', parts: ['ECU'], campaigns: 8, matches: [] });
+  assert.match(line, /^미국 리콜 대조\(자동 · NHTSA K5 2021·2022·2023년형\(국내 DL3는 미국 2021년형부터 같은 세대 — 그 앞 연식·옛 차명은 다른 세대라 안 봄\) · 국내 부품 낱말 ECU\): 같은 부품 낱말 리콜 없음/);
+  assert.doesNotMatch(line, /OPTIMA/);
+  assert.doesNotMatch(usLinkLine({ at: '2026-12-20T06:10:00+09:00', status: 'ok', make: 'KIA', models: ['K5'], years: [2021], gen: 'bad', parts: ['ECU'], matches: [] }), /같은 세대/);
+});
+
 test('무상수리 미국 리콜 대조(12-19): 처음·가운데·끝만 조회해 건너뛴 연식을 줄에 적는다', () => {
   const us = { at: '2026-12-19T06:10:00+09:00', status: 'ok', make: 'KIA', models: ['K5'], years: [2019, 2021, 2022], parts: ['ECU'], campaigns: 7, asked: ['K5 2019→OPTIMA'], matches: [] };
   assert.match(usLinkLine(us), /같은 부품 낱말 리콜 없음[^\n]* · 호출 수 때문에 처음·가운데·끝 연식만 조회 — 2020년형 리콜은 조회 안 함\(없음이 아님 · 통신 대조는 모든 연식\)/);
