@@ -1052,8 +1052,10 @@ EARLIER_ONLY_DAYS = 3
 
 def earlier_only(c, evidence):
     """'관련 보도 있음'의 근거 기사가 모두 문서 날짜보다 한참 앞선 기사인가 → {anchor, latest} 또는 None."""
+    # 12-20 운영: LS일렉트릭 '부산/초고압변압기' 3분기 실적(11-16 공시)의 판정 근거는 09-22 「부산사업장에 보행로봇 투입」뿐이었는데,
+    # 판정에 안 센 약한 근거(본문에만 낱말 — 12-02·12-03 기사)의 날짜가 '앞선 기사만'을 막아 '관련 보도 있음'에 남았다. 약한 근거는 빼고 본다.
     anchor = anchor_day(c)
-    days = [article_day(e.get("date")) for e in evidence]
+    days = [article_day(e.get("date")) for e in evidence if not e.get("weak")]
     if not anchor or not days or any(d is None or d >= anchor - dt.timedelta(days=EARLIER_ONLY_DAYS) for d in days):
         return None
     return {"anchor": anchor.isoformat(), "latest": max(days).isoformat()}
@@ -1250,7 +1252,8 @@ def judge(c, channels, *, now):
         verdict = "미보도 후보"
     else:
         verdict = "미확인"
-    out = [{k: v for k, v in e.items() if k != "rank"} for e in ev[:5]]
+    # 12-20: 판정에 안 센 약한 근거(rank 0)는 표시해 둔다 — '앞선 기사만' 판단이 이 기사 날짜로 막히지 않게
+    out = [{**{k: v for k, v in e.items() if k != "rank"}, **({"weak": True} if not e["rank"] else {})} for e in ev[:5]]
     if verdict == "미보도 후보" and earlier:
         out += earlier_coverage(c, earlier)
     return verdict, out
@@ -1345,7 +1348,7 @@ def screen(cands, *, now, get=None, sleep=time.sleep):
         early = earlier_only(c, evidence) if verdict == "관련 보도 있음" else None
         if promote_earlier(c, early):
             verdict, early = "미보도 후보", {**early, "promoted": True}
-            evidence = [{**e, "before": True} for e in evidence]
+            evidence = [e if e.get("weak") else {**e, "before": True} for e in evidence]
         out.append({**c, "queries": qs, "verdict": verdict, "evidence": evidence, **({"earlierOnly": early} if early else {}),
                     "channels": {k: {"status": v.get("status"), "returned": len(v.get("items", [])),
                                      "invalidDates": sum(article_day(a.get("date")) is None or article_day(a.get("date")) > now.date() for a in v.get("items", [])),
