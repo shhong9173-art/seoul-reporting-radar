@@ -345,6 +345,13 @@ def from_clue(x):
         body, ratios = title, set()
     patent = bool(PATENT_SOURCES.search(str(x.get("source") or "")))
     terms, alts = news_terms(patent_terms(body, company) if patent else terms_from(body, company))
+    # 12-20: 사업보고서 표 칸이 '…/인도공장'이면 그 공장이 단서의 주인공이다. 앞 칸(구분 '완성차')으로 "기아 완성차"를 찾아
+    # 기아 인도공장 생산능력 273,000→324,000대가 미보도 후보로 남았다(11-13 「기아, 인도에 20억달러 추가 투자… 제2공장 신설」).
+    # 지명과 '공장'으로 찾고, '공장'이 없는 기사('기아 EV 고객 인도')는 근거로 치지 않는다
+    plant = re.search(r"(?<![가-힣])([가-힣]{2,6})공장(?![가-힣])", body) if x.get("source") == "DART_METRIC" else None
+    plant_must = []
+    if plant and canon(plant.group(1)) != company:
+        terms, alts, plant_must = [plant.group(1), "공장"], {}, ["공장"]
     if not terms and dart and CONTRACT_FORM.search(title):
         return body_pending(x, company, title)
     # 12-18: 화제성 특허(radar_tool_views.patent_buzz — 로봇·화재·페로브스카이트·원전 등, 무더기 공개, 회사 첫 기술)는 날짜 순 최근 공개보다
@@ -358,7 +365,7 @@ def from_clue(x):
     return {"id": f"clue:{x.get('id')}", "kind": "특허" if patent else "단서", "team": x.get("team"), "company": company,
             "title": title, "url": x.get("url"), "published": x.get("published"), "source": x.get("source"),
             "tier": x.get("tier"), "terms": terms, "alts": alts, "unit": unit, "numbers": sorted(nums), "ratios": sorted(ratios),
-            **({"must": terms[:1]} if patent and terms else {}),
+            **({"must": terms[:1]} if patent and terms else {"must": plant_must} if plant_must else {}),
             "note": "특허 공개는 그 자체로 단독이 아니다 — 사업화·생산·수주 연결 확인 필요" if patent else None,
             # 화제성 특허는 공개일 이후 기사만 대조한다 — 공개 전 기사는 이 공개를 다룰 수 없다(365일 창이면 그 회사 로봇·태양전지 기사가
             # 늘 '관련 보도 있음'으로 붙는다)
