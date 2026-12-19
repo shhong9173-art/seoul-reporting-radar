@@ -10876,6 +10876,23 @@ test('굴뚝 화면: \'지금 멈춤\'에서 측정기 쪽 상태(기기점검 �
   assert.doesNotMatch(st, /  세아 · ㈜세아창원특수강\(경상남도\) · 평소 움직이던/);
 });
 
+test('굴뚝 화면: 멈춘 배출구가 8개를 넘으면 남은 번호를 붙인다(12-20 광양제철소 멈춤 10개 중 8개만 보임)', async () => {
+  const opts = PRIVATE();
+  const at = (h) => new Date(NOW.getTime() - h * 3600000).toISOString();
+  const codes = ['15', '4', '118', '45', '337', '336', '27', '140', '33', '34'];
+  const gy = { id: '포스코:㈜포스코 광양제철소', company: '포스코', name: '㈜포스코 광양제철소', area: '전라남도', meaningful: 130, stopped: codes, lastSeen: at(1),
+    stacks: Object.fromEntries(codes.map((c) => [c, { lastDt: '2026-12-20 05:00', stoppedSince: '2026-12-18 23:00' }])) };
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'kr_stacks/v1', generatedAt: at(1), status: 'complete', baselineSince: '2026-10-01T00:00:00+09:00',
+    checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok', returned: 10 }], sites: [gy], events: [] }) }), opts.env, {});
+  const st = (await call('kr_official', { section: 'stacks' }, opts)).text;
+  const line = st.split('\n').find((l) => l.includes('광양제철소(전라남도) · 평소 움직이던'));
+  assert.ok(line, st);
+  assert.match(line, /배출구 130개 중 멈춤 10개: 15번\(/);
+  assert.equal((line.match(/번\(측정 /g) || []).length, 8);
+  assert.match(line, /140번\(측정 2026-12-20 05:00, 멈춤 2026-12-18 23:00부터\) 외 2개\(33번, 34번\)$/);
+});
+
 test('kr stacks: an earlier daily shutdown line of the same site drops to C under the later one', async () => {
   // 11-23 월요일 72시간 화면: KG스틸 당진 '가동 중단 신호' 11-21·11-22 두 줄이 B에 따로 떴다
   const opts = PRIVATE();
