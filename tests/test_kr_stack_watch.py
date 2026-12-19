@@ -1175,6 +1175,23 @@ class TierCapTest(unittest.TestCase):
         self.assertNotIn("약 하루", w.LONG_RESTART_NOTE)
         self.assertIn("가동 개시 직후 값일 수 있음", two["text"])          # 처음·지속(2번) 줄은 그대로
 
+    def test_stored_long_exceedance_gets_the_measured_span_12_20(self):
+        # 12-20 운영: #2244 전에 저장된 포스코 포항 15번 줄은 '실행 8번(약 하루)', 바로 위 14번 줄은 '실행 8번(측정 19시간)'
+        stored = {"id": "stk:exceedlong:p:15", "kind": "배출허용기준 장기 초과", "tier": "B",
+                  "text": "㈜포스코 포항제철소 배출구 15번 황산화물 측정값 188.56이 배출허용기준 42를 넘음(기준의 4.5배, 측정 2026-12-19 20:00)"
+                          " — 2026-12-19 01:30 측정부터 이 감시의 실행 8번(약 하루) 연속 초과(처음 47.11)"
+                          + w.OLD_LONG_RESTART_NOTE + " · 실시간 자동측정 값(확정 전)."}
+        odd = {"id": "stk:exceedlong:q", "kind": "배출허용기준 장기 초과", "tier": "B",
+               "text": "배출구 3번 … — 측정 시각 없이 이 감시의 실행 8번(약 하루) 연속 초과"}
+        w.fix_long_restart_notes([stored, odd])
+        self.assertIn("실행 8번(측정 18.5시간) 연속 초과(처음 47.11)", stored["text"])
+        self.assertNotIn("약 하루", stored["text"])
+        self.assertIn("(그 뒤로 계속 넘음) · 실시간", stored["text"])
+        self.assertIn("실행 8번(약 하루)", odd["text"])                      # 시각을 못 읽으면 그대로
+        again = dict(stored)
+        w.fix_long_restart_notes([again])
+        self.assertEqual(again["text"], stored["text"])                    # 두 번 돌려도 같다
+
     def test_stored_events_are_capped_and_keep_the_old_tier(self):
         ev = [{"id": "a", "kind": "배출허용기준 초과 지속", "tier": "A"}, {"id": "b", "kind": "배출구 오래 멈춤", "tier": "B"},
               {"id": "c", "kind": "사업장 가동 중단 신호", "tier": "A"}, {"id": "d", "kind": "새 배출구", "tier": "A"},

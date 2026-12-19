@@ -704,11 +704,27 @@ RESTART_NOTE = " — 직전까지 '가동중지'·멈춤이던 배출구가 다�
 LONG_RESTART_NOTE = " — 처음 넘은 값은 '가동중지'·멈춤이던 배출구가 다시 값을 보낸 직후였다(그 뒤로 계속 넘음)"
 
 
+OLD_LONG_RESTART_NOTE = " — 처음 넘은 값은 '가동중지'·멈춤이던 배출구가 다시 값을 보낸 직후였다(그 뒤 약 하루 계속 넘음)"
+# 12-20 운영: #2244 전에 저장된 장기 초과 줄(포스코 포항 15번, 12-19 21:31)이 '실행 8번(약 하루)'로 남아,
+# 같은 화면 바로 위 14번 줄의 '실행 8번(측정 19시간)'과 기간 적는 법이 달랐다 — 저장된 글자의 첫 초과·마지막 측정 시각으로 다시 적는다
+LONG_SPAN_OLD = re.compile(r"측정 (\d{4}-\d{2}-\d{2} \d{2}:\d{2})\).*?— (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) 측정부터 이 감시의 실행 (\d+)번\(약 하루\)")
+
+
 def fix_long_restart_notes(events):
-    """저장해 둔 '배출허용기준 장기 초과'의 재가동 꼬리말을 장기 초과용으로 고쳐 쓴다(11-22 12:20에 나온 LG화학 52번)."""
+    """저장해 둔 '배출허용기준 장기 초과'의 재가동 꼬리말을 장기 초과용으로 고쳐 쓴다(11-22 12:20에 나온 LG화학 52번).
+    12-20: 옛 꼬리말 '(그 뒤 약 하루 계속 넘음)'과 #2244 전 기간 글자 '실행 8번(약 하루)'도 지금 글자로 고친다."""
     for e in events:
-        if e.get("kind") == "배출허용기준 장기 초과" and RESTART_NOTE in str(e.get("text") or ""):
-            e["text"] = str(e["text"]).replace(RESTART_NOTE, LONG_RESTART_NOTE)
+        if e.get("kind") != "배출허용기준 장기 초과":
+            continue
+        text = str(e.get("text") or "")
+        text = text.replace(RESTART_NOTE, LONG_RESTART_NOTE).replace(OLD_LONG_RESTART_NOTE, LONG_RESTART_NOTE)
+        m = LONG_SPAN_OLD.search(text)
+        if m:
+            span = span_text(m.group(2), m.group(1))
+            if span != "약 하루":
+                text = text.replace(f"실행 {m.group(3)}번(약 하루)", f"실행 {m.group(3)}번({span})", 1)
+        if text != str(e.get("text") or ""):
+            e["text"] = text
 
 # 기자 판정 반영(11-08): 11-04~11-07 굴뚝 항목 16건이 모두 킬이었다(정기보수 확인 8·'실시간 기준 초과 값만으로는 애매' 3·
 # '굴뚝 실시간 신호만 있고 뒷받침할 증거가 없음' 5), 즉시 알림으로 보낸 굴뚝 21건도 킬 9·판정 없음 12. 기자: '굴뚝 측정 쓸데없는게 너무 많이 와'.
