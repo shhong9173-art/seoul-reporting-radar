@@ -925,6 +925,12 @@ class Screen(unittest.TestCase):
         # 기술 낱말이 있는 특허 단서(10-12 고정자 냉각 장치)는 지금처럼
         self.assertEqual(s.from_clue({**base, "id": "p4", "title": "고정자 냉각 장치 (기아, 현대자동차)"})["terms"], ["고정자", "냉각"])
 
+    def test_three_letter_participles_are_not_patent_terms_12_20(self):
+        # 12-20 심사 화면: '인공지능을 이용한 가상 엔진음 생성 장치'가 "현대모비스 인공지능 이용한"으로 찾았다
+        self.assertEqual(s.patent_terms("인공지능을 이용한 가상 엔진음 생성 장치 및 그 방법", "현대모비스"), ["인공지능", "가상", "엔진음"])
+        self.assertEqual(s.patent_terms("배터리를 포함한 차량 및 이를 통한 충전 방법", "기아"), ["배터리", "충전"])
+        self.assertEqual(s.patent_terms("로봇 관절용 토크 센서", "기아"), ["토크", "로봇", "관절", "센서"])     # 그대로
+
     def test_buzz_patent_is_ranked_up_dated_and_labelled_12_18(self):
         # 12-18: 화제성 특허(radar_tool_views.patent_buzz)는 강도 1.5, 공개일 이후 기사만 대조, 제목 뒤에 왜 골랐는지
         base = {"team": "자동차", "published": "2026-12-11", "source": "KIPRIS 공개특허", "companies": ["기아"], "tier": "취재 단서·단독 미확정",
