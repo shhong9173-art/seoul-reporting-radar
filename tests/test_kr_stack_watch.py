@@ -115,7 +115,7 @@ class StackTest(unittest.TestCase):
         # 없이 났고, 가장 큰 8번(11-15 20:00부터)은 그동안 계속 멈춰 있었다
         doc = series(10, at=lambda i: {"dangjin": (30.0, 8.0, 6.0, 5.0) if i < 6 else (0.0, 0.0, 0.0, 5.0) if i < 9 else (0.0, 8.0, 6.0, 5.0)})
         up = [e for e in doc["events"] if e["kind"] == "사업장 재가동 신호" and e["site"] == "현대제철㈜"]
-        self.assertEqual([e["text"] for e in up], ["현대제철㈜: 멈췄던 배출구 3개 중 2개 측정값이 평소 수준으로 돌아옴 — 2번(평소 8.0→지금 8), 3번(평소 6.0→지금 6)"
+        self.assertEqual([e["text"] for e in up], ["현대제철㈜(충청남도): 멈췄던 배출구 3개 중 2개 측정값이 평소 수준으로 돌아옴 — 2번(평소 8.0→지금 8), 3번(평소 6.0→지금 6)"
                                                    " · 아직 멈춤 1개: 1번(10-31 06:00부터) — 사업장 전체 재가동은 아님"])
         # 아직 멈춘 배출구가 이번 목록에 없거나 값이 비었으면 그렇게 적는다
         stacks = next(x for x in doc["sites"] if x["name"] == "현대제철㈜")["stacks"]
@@ -1304,3 +1304,20 @@ class LaterResumeNote(unittest.TestCase):
         self.assertEqual(down["text"].count("이후 다시 값"), 1)
         self.assertTrue(down["text"].endswith("멈춘 배출구 모두 다시 값"), down["text"])
         self.assertIn("짧은 멈춤이라 C로 바로잡음", down["text"])
+
+
+class SiteAreaInLine(unittest.TestCase):
+    """12-19 radar_today: 동국제강 '동국제강㈜: 평소 움직이던 배출구 5개 중 3개…' B 줄이 인천 사업장인데 이름에 자리가 없어
+    포항공장 화재 기사(12-11)가 앞선 보도로 붙었다 — 자리 낱말 없는 이름 뒤에 지역 칸을 붙인다."""
+
+    def test_area_after_bare_company_name_12_19(self):
+        t = "동국제강㈜: 평소 움직이던 배출구 5개 중 3개가 3번 연속 평소의 10% 아래"
+        self.assertEqual(w.with_area(t, "동국제강㈜", "인천광역시"), "동국제강㈜(인천광역시): 평소 움직이던 배출구 5개 중 3개가 3번 연속 평소의 10% 아래")
+        # 이름에 공장·제철소가 있거나 지역이 이미 있으면 그대로, 지역 칸이 비었거나 줄이 이름으로 시작하지 않아도 그대로
+        for site, text in (("동국제강㈜ 포항공장", "동국제강㈜ 포항공장: x"), ("㈜포스코 광양제철소", "㈜포스코 광양제철소: x"),
+                           ("고려아연㈜온산제련소", "고려아연㈜온산제련소: x")):
+            self.assertEqual(w.with_area(text, site, "경상북도"), text)
+        self.assertEqual(w.with_area("인천광역시 x㈜: y", "인천광역시 x㈜", "인천광역시"), "인천광역시 x㈜: y")
+        self.assertEqual(w.with_area("동국제강㈜: y", "동국제강㈜", None), "동국제강㈜: y")
+        self.assertEqual(w.with_area("동국제강㈜(인천광역시) 굴뚝 자동측정 목록에 새로 나타남", "동국제강㈜", "인천광역시"),
+                         "동국제강㈜(인천광역시) 굴뚝 자동측정 목록에 새로 나타남")
