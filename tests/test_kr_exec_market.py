@@ -155,6 +155,23 @@ class CareerRules(unittest.TestCase):
         km.refresh_board_alumni(alumni)
         self.assertEqual([a.get("board") for a in alumni["1"]], [True, None])
 
+    def test_stored_current_post_becomes_current_word_12_20(self):
+        # 12-20 화면: 11-13에 저장된 애경산업 정인철 줄이 #2167(현직 구분) 뒤에도 '출입처 태광 출신'으로 남았다
+        career = "- CG인바이츠 대표이사 - IBM GBS 기획조정본부장, 경영개선TFT장 - 현) 태광산업㈜ 대표이사"
+        e = {"id": "execm:y", "tier": "A", "kind": "타사 등기임원", "company": "애경산업", "beat": "태광", "detectedAt": "2026-11-13T06:20:00+09:00",
+             "text": "애경산업 2026년 3분기(9-30 기준) 등기임원 명단에 새로 보임 — 정인철 1963년생 기타비상무이사(기타비상무이사) · 출입처 태광 출신 · 경력 「…」",
+             "person": {"name": "정인철", "career": career}, "flags": [{"kind": "출입처 출신", "text": "경력 「현) 태광산업㈜ 대표이사」"}]}
+        r = km.refresh_board_word(e)
+        self.assertTrue(r["beatNow"])
+        self.assertNotIn("beatBoard", r)
+        self.assertIn("출입처 태광 현직 ·", r["text"])
+        self.assertEqual(r["flags"][0]["kind"], "출입처 현직")
+        self.assertEqual((r["tier"], r["detectedAt"]), ("A", e["detectedAt"]))
+        self.assertIs(km.refresh_board_word(r), r)                       # 한 번 바꾼 줄은 그대로
+        alumni = {"1": [{"text": "현) 태광산업㈜ 대표이사"}, {"text": "현대자동차 구매본부장(전무)"}]}
+        km.refresh_board_alumni(alumni)
+        self.assertEqual([(a.get("now"), a.get("board")) for a in alumni["1"]], [(True, None), (None, None)])
+
     def test_spaced_holdings_name_maps_to_holdings_12_20(self):
         # 12-20 화면: DB손해보험 이현승 경력 「現)OCI 홀딩스 사외이사」가 'OCI 현직'으로 — OCI와 OCI홀딩스는 다른 상장사
         o = km.beat_origin("現)OCI 홀딩스 사외이사")
