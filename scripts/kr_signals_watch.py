@@ -110,11 +110,20 @@ PARTICLE = r"(?:의|가|이|은|는|을|를|에|에게|에서|와|과|로|으로
 EDGE = r"(?![가-힣A-Za-z0-9])"
 
 
+# 가운뎃점은 원문마다 글자가 다르다 — 정책브리핑·관보는 한글 자모 'ㆍ'(U+318D)를 흔히 쓴다. 설정의 '현대·기아'(U+00B7)가
+# 그런 제목을 못 잡아 12-03 국토부 「현대ㆍ기아 등 자발적 시정조치(리콜)」에 출입처 이름이 '기아'만 붙었다(12-19 운영).
+MIDDLE_DOT = "[·ㆍ‧・･]"
+
+
+def _dots(pattern):
+    return pattern.replace(re.escape("·"), MIDDLE_DOT)
+
+
 def name_rx(names):
     """Whole-name match: no letter/digit before, an optional particle, then no letter/digit after
     ('포스코' does not match 포스코퓨처엠·포스코이앤씨; '현대제철이' matches)."""
     alts = sorted({_norm(n) for n in names}, key=len, reverse=True)
-    body = "|".join(re.escape(a).replace(r"\ ", r"\s?") for a in alts)
+    body = "|".join(_dots(re.escape(a).replace(r"\ ", r"\s?")) for a in alts)
     return re.compile(rf"(?<![가-힣A-Za-z0-9])(?:{body}){PARTICLE}{EDGE}")
 
 
@@ -744,6 +753,9 @@ def briefing(cfg, now, previous, http):
                          "isNew": x["ministry"] in seen_before and old is None}
     keep_from = (now.date() - dt.timedelta(days=BRIEFING_KEEP_DAYS)).isoformat()
 
+    # 예전 실행이 남긴 줄(지금 목록 두 쪽 밖)도 출입처 이름을 지금 규칙으로 다시 붙인다 — 규칙을 고쳐도 지난 줄은 옛 이름 그대로였다
+    for iid, x in kept.items():
+        kept[iid] = {**x, "companies": sorted({c for c, rx, rel in patterns if not rel and rx.search(str(x.get("title") or ""))})}
     # 설정 낱말을 좁히면 예전 실행이 남긴 줄도 같은 기준으로 다시 거른다
     items = sorted((x for x in kept.values() if str(x.get("date") or "") >= keep_from and (x.get("companies") or on_topic(x))),
                    key=lambda x: (x.get("date") or "", x["id"]), reverse=True)
@@ -1077,7 +1089,7 @@ def parse_agenda_list(text):
 def spaced_rx(names):
     """한글 파일 글자 사이 빈칸(배분 정렬: '우 람종합건설')을 허용한 법인명 정규식 — 앞뒤 경계는 name_rx와 같다."""
     alts = sorted({re.sub(r"\s+", "", _norm(n)) for n in names}, key=len, reverse=True)
-    body = "|".join(r"\s?".join(re.escape(ch) for ch in a) for a in alts)
+    body = "|".join(r"\s?".join(_dots(re.escape(ch)) for ch in a) for a in alts)
     return re.compile(rf"(?<![가-힣A-Za-z0-9])(?:{body}){PARTICLE}{EDGE}")
 
 
