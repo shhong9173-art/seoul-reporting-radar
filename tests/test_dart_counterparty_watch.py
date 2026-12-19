@@ -150,6 +150,36 @@ class Judge(unittest.TestCase):
         w.run(now + dt.timedelta(hours=3), doc, key="k", get=get2, sleep=lambda s: None)
         self.assertFalse([p for u, p in calls2 if u == w.DOC_API])
 
+    def test_business_suspension_is_not_a_deal_12_19(self):
+        """12-19 kr_signals: 한국내화 「주요사항보고서(영업정지)」(20261217000378)가 '→ 현대제철 · 자산·영업·지분 거래 상대'로 떴다.
+        영업정지 공시는 양수도가 아니다 — 역할을 '영업정지 공시에 이름'으로 적고 등급은 A 그대로. 저장된 항목도 원문 없이 이름만 고친다."""
+        row = {"corp_name": "한국내화", "report_nm": "주요사항보고서(영업정지)", "rcept_no": "20261217000378", "rcept_dt": "20261217"}
+        body = ("<html><body>3. 영업정지 내용 조업정비부문 고로 조업 축로 용역거래 종료 4. 영업정지사유 - 현대제철이 고로 조업 축로 용역거래를 "
+                "2026년 12월 31일을 기점으로 더 이상 연장하지 않고 종료하기로 결정함</body></html>")
+        found, role, ctx, amount = w.judge(row, [body])
+        self.assertEqual((found, role), (["현대제철"], w.SUSPEND_ROLE))
+        self.assertIn("고로 조업 축로 용역거래", ctx)
+        self.assertEqual(w.tier_of(role, None, False), "A")
+        # 양수도 제목이면 그대로 거래 상대
+        self.assertEqual(w.judge(dict(row, report_nm="주요사항보고서(영업양도결정)"), [body])[1], "자산·영업·지분 거래 상대")
+        rec = {"id": "dcp:20261217000378", "company": "현대제철", "others": [], "filer": "한국내화", "report": "주요사항보고서(영업정지)",
+               "rceptNo": "20261217000378", "date": "20261217", "role": "자산·영업·지분 거래 상대", "tier": "A", "partyRead": True,
+               "firstSeen": "2026-12-17T19:55:00+09:00"}
+        deal = dict(rec, id="dcp:20261217000999", rceptNo="20261217000999", report="주요사항보고서(영업양수결정)")
+        ev = {"id": rec["id"], "tier": "A", "kind": "타사 공시 · 자산·영업·지분 거래 상대", "company": "현대제철", "detectedAt": rec["firstSeen"],
+              "text": "한국내화 공시 「주요사항보고서(영업정지)」(20261217) — 현대제철이 자산·영업·지분 거래 상대 · 원문 「…」"}
+        prev = {"schema": w.SCHEMA, "baselineAt": "2026-11-01T00:00:00+09:00", "items": [rec, deal], "events": [ev],
+                "seen": {rec["rceptNo"]: rec["date"], deal["rceptNo"]: deal["date"]}}
+        get, calls = fake([], docs={})
+        doc = w.run(dt.datetime(2026, 12, 21, 10, 55, tzinfo=KST), prev, key="k", get=get, sleep=lambda s: None)
+        got = {x["id"]: x for x in doc["items"]}
+        self.assertEqual((got[rec["id"]]["role"], got[rec["id"]]["tier"]), (w.SUSPEND_ROLE, "A"))
+        self.assertEqual(got[deal["id"]]["role"], "자산·영업·지분 거래 상대")
+        e = doc["events"][0]
+        self.assertEqual(e["kind"], f"타사 공시 · {w.SUSPEND_ROLE}")
+        self.assertIn(f"— 현대제철이 {w.SUSPEND_ROLE} · 원문", e["text"])
+        self.assertFalse([p for u, p in calls if u == w.DOC_API and p.get("rcept_no") == rec["rceptNo"]])
+
     def test_name_rules(self):
         self.assertEqual(w.beats_in("주식회사 포스코퓨처엠"), [])
         self.assertEqual(w.beats_in("㈜포스코 광양제철소"), ["포스코"])

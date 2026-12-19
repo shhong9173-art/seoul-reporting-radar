@@ -2382,7 +2382,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       fact: `${e.text}${link}`, url: e.url, check: hint(e.company, [word]) });
   }
 
-  // 타사 공시 속 출입처: 자산·영업·지분 거래 상대·공급계약 해지 A, 공급계약 500억원 이상 A·그 밖 B, 생산중단·투자판단 B. 기사엔 상대 회사 이름이 있어야 같은 건
+  // 타사 공시 속 출입처: 자산·영업·지분 거래 상대·공급계약 해지·영업정지 공시에 이름 A, 공급계약 500억원 이상 A·그 밖 B, 생산중단·투자판단 B. 기사엔 상대 회사 이름이 있어야 같은 건
   for (const e of docs['dart-counterparty']?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
     const rep = String(e.report ?? '');
