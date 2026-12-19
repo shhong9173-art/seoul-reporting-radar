@@ -23,7 +23,7 @@ import { foreignGloss } from '../cloudflare/gloss.mjs';
 import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, weekdayHours } from '../cloudflare/screen.mjs';
 import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS, usEasternOffsetH } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
-import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText, frStage } from '../cloudflare/overseas.mjs';
+import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText, frStage, frWeight, frOrder } from '../cloudflare/overseas.mjs';
 import { nbimSection, usLinkLine, identityNote, beforeBuild } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
@@ -6242,6 +6242,16 @@ test('trade remedies: a beat duty rate far from the last final of the same docke
   assert.equal(frStage({ title: circ, stage: '개시' }), '우회 조사 개시');
   assert.equal(frStage({ title: circ, stage: '' }), '우회 조사');
   assert.equal(frStage({ title: ptmeg.title, stage: '예비 판정' }), '예비 판정');
+  // 12-19: 미국 관보 목록은 같은 갈래 안에서 세율 크게 바뀐 판정 → 그 밖의 판정 → 절차 고시(개시·일정) 순
+  const pos = [{ company: '포스코', lines: [], mentions: 1 }];
+  const same = { id: 'sap', date: '2026-12-18', stage: '예비 판정', named: pos, rateTable: { rates: {} } };
+  const big = { id: 'octg', date: '2026-12-08', stage: '예비 판정', named: pos, rateTable: { rates: {} }, rateChange: [{ company: '세아제강', rate: 0, before: 9.8 }] };
+  const init = { id: 'init', date: '2026-12-19', stage: '개시', named: pos };
+  const sched = { id: 'sched', date: '2026-12-19', stage: '일정 공고', named: pos };
+  const itcInit = { id: 'itc', date: '2026-12-01', stage: '개시', named: pos, itcOutcome: { korea: true } };
+  const noName = { id: 'other', date: '2026-12-19', stage: '최종 판정', beatProduct: true, rateChange: [{ company: 'x', rate: 1, before: 9 }] };
+  assert.deepEqual([frWeight(big), frWeight(same), frWeight(init), frWeight(sched), frWeight(itcInit)], [0, 1, 2, 2, 1]);
+  assert.deepEqual(frOrder([init, sched, same, noName, itcInit, big]).map((x) => x.id), ['octg', 'sap', 'itc', 'init', 'sched', 'other']);
   // 12-19: 비선정 부록의 업체 줄이 자회사(현대스틸파이프)뿐이면 그 이름을 붙인다
   assert.match(rateText({ rateTable: { kind: '반덤핑', othersRate: 1.22, rows: 3, rates: { 현대제철: { rate: 1.22, via: '비선정', affiliate: '현대스틸파이프' } } } }),
     /현대제철 자회사 현대스틸파이프 1\.22%\(비선정 업체 세율\)/);
