@@ -700,7 +700,9 @@ def compare(kind, cur, prev_docs, n_listed):
 def corp_code_of(company, corp_codes):
     names = corp_codes.get("companies", corp_codes) if isinstance(corp_codes, dict) else {}
     alias = {"현대차": "현대자동차", "LS일렉트릭": "엘에스일렉트릭", "LS ELECTRIC": "엘에스일렉트릭", "한국타이어": "한국타이어앤테크놀로지",
-             "포스코": "포스코", "LS": "LS"}
+             "포스코": "포스코", "LS": "LS",
+             # 12-20: 레이더가 붙이는 표시 이름이 고유번호 장부 이름과 달라 직전 비교가 '고유번호 없음'으로 빠졌다
+             "S-OIL": "S-Oil", "LS지주": "LS", "태광": "태광산업"}
     for n in (company, alias.get(company)):
         if n and isinstance(names.get(n), dict) and names[n].get("corp_code"):
             return names[n]["corp_code"]
