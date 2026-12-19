@@ -1170,7 +1170,9 @@ class TierCapTest(unittest.TestCase):
         two = {"id": "stk:exceed2:x", "kind": "배출허용기준 초과 지속", "tier": "C", "text": "…" + w.RESTART_NOTE}
         w.fix_long_restart_notes([stored, two])
         self.assertNotIn("가동 개시 직후 값일 수 있음", stored["text"])
-        self.assertIn("처음 넘은 값은 '가동중지'·멈춤이던 배출구가 다시 값을 보낸 직후였다(그 뒤 약 하루 계속 넘음) · 실시간", stored["text"])
+        self.assertIn("처음 넘은 값은 '가동중지'·멈춤이던 배출구가 다시 값을 보낸 직후였다(그 뒤로 계속 넘음) · 실시간", stored["text"])
+        # 12-20: 꼬리말에 '약 하루'를 다시 적지 않는다 — 기간은 앞의 '실행 8번(측정 N시간)'이 실제 시간으로 적는다(#2244)
+        self.assertNotIn("약 하루", w.LONG_RESTART_NOTE)
         self.assertIn("가동 개시 직후 값일 수 있음", two["text"])          # 처음·지속(2번) 줄은 그대로
 
     def test_stored_events_are_capped_and_keep_the_old_tier(self):
