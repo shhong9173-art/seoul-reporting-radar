@@ -1175,6 +1175,8 @@ def age_hours(value, now):
     return round((now - parsed).total_seconds() / 3600, 1) if parsed else None
 
 
+PATENT_MAX_AGE = 54   # 평일 시간 — 아래 특허 파이프라인·KIPRIS 특허 줄이 같이 쓴다
+
 HEALTH_FILES = (
     # 12-12(토) 15:38: 금요일 밤 GitHub 예약 판(03:02)이 12.6시간으로 '⚠ 레이더 단독 판정'이 떴다. 정시 요청(dispatch.mjs)은 평일
     # 06:40·08:00·15:00·18:00뿐이고 주말엔 늦게 오는 GitHub 예약('7,37 * * * *', 12-06 토는 8~9시간 간격)만 남는다 — 주말 시간은 빼고 센다.
@@ -1189,7 +1191,10 @@ HEALTH_FILES = (
     # 평일(월~금 08:10)만 도는 원천: 금요일 판이 일요일 아침에 48시간을 넘겨 매주 거짓 ⚠가 떴다(11-22).
     ("계약 공시 원장", "digests/recent_contracts_latest.json", 48, "weekdays"),
     ("관세청 10일 잠정치", "digests/customs_tenday_latest.json", 24 * 12),
-    ("특허 파이프라인", "digests/patent_run_health_latest.json", 72),
+    # 12-20: 특허 공개 수집(kipris-patent-hunt)은 평일 06:30(정시 요청 08:30)만 돌고, 몫이 모자란 달엔 화·목을 쉰다(stretch_skip).
+    # 주말을 빼지 않은 72시간 문턱은 금요일 08:34 판이 월요일 08:34에 72시간을 넘어 월요일 판이 들어오기 전 거짓 ⚠가 될 수 있었고,
+    # 수요일 판을 놓쳐도 목요일 아침에야 알렸다. 주말을 빼고 54시간(월→수 쉬는 날 48시간 + 늦게 오는 실행 6시간).
+    ("특허 파이프라인", "digests/patent_run_health_latest.json", PATENT_MAX_AGE, "weekdays"),
     # 12-19(토): 지분공시(정시 평일 07:40)·공시 시즌 비교표(평일 17:40·21:40)도 평일만 돈다 — 주말 시간을 빼지 않아 토요일 오후
     # '지분공시 32.3시간 전'만 보였고, 문턱을 96시간으로 넉넉히 잡아 월요일 판을 놓쳐도 목요일에야 ⚠가 떴다. 계약 공시 원장처럼 센다.
     ("지분공시(대량보유·임원 소유)", "digests/governance_latest.json", 48, "weekdays"),
@@ -1395,11 +1400,15 @@ def build_health(root: Path, now: datetime):
         waits = {k: v for k, v in (ledger.get("effectiveNextProbeAt") or {}).items() if v}
         group_ko = {"patent": "특허", "trademark": "상표"}
         wait_txt = ", ".join(f"{group_ko.get(k, k)} {str(v)[:16]}부터" for k, v in sorted(waits.items()))
+        # 12-20: 특허 성공 시각도 평일만 갱신된다(특허 파이프라인과 같은 실행) — 주말 시간을 빼고 센다
+        p_age = age_hours(last.get("patent"), now)
+        p_off = weekend_hours(last.get("patent"), now) if p_age is not None else 0.0
         rows.append({"source": "KIPRIS 특허·상표", "file": "digests/kipris_account_ledger_latest.json",
                      "status": "waiting" if waits else "ok", "generatedAt": last.get("patent"),
-                     "ageHours": age_hours(last.get("patent"), now), "expectedMaxAgeHours": 72,
-                     "problem": not last.get("patent") or (age_hours(last.get("patent"), now) or 0) > 72,
-                     "note": (f"이번 달({ledger.get('month')}) 장부 {ledger.get('counted')}/{ledger.get('monthlyLimit')}회(이 저장소가 센 수 — 계정 실제 사용량 아님)"
+                     "ageHours": p_age, "expectedMaxAgeHours": PATENT_MAX_AGE,
+                     "problem": not last.get("patent") or (p_age or 0) - p_off > PATENT_MAX_AGE,
+                     "note": (f"{'평일(월~금)만 갱신 — 주말 ' + str(p_off) + '시간 빼면 ' + str(round(p_age - p_off, 1)) + '시간 · ' if p_off else ''}"
+                              f"이번 달({ledger.get('month')}) 장부 {ledger.get('counted')}/{ledger.get('monthlyLimit')}회(이 저장소가 센 수 — 계정 실제 사용량 아님)"
                               f"{kipris_groups_note(ledger, now)}"
                               f" · 마지막 성공 특허 {str(last.get('patent') or '없음')[:16]} · 상표 {str(last.get('trademark') or '없음')[:16]}"
                               f" · {('제공기관 대기 ' + wait_txt) if waits else '대기 없음'}")})
