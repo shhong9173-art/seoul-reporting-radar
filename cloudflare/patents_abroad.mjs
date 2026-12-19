@@ -35,6 +35,15 @@ const ipcLabel = (code) => {
 
 // 12-12: EPO 서지는 우선권 주장이 없는 출원도 제 출원(같은 관청·같은 출원일)을 우선권 칸에 적는다 — 그때는 '외국 출원 우선권'이 아니라
 // 그 관청에 처음 낸 출원이다(12-12 화면: 현대차·기아·GRZ TECH 「AUTOMATIC REGENERATION SETUP…」 EP 출원 2025-06-02, 우선권 EP…(2025-06-02))
+// 12-20: 재시도가 출입처 전부를 다시 물었을 때도 '나머지 회사는 직전 결과'라고 적혀(25곳 전부 나열), 남은 회사가 있는 것처럼 읽혔다
+// (화면: '조회 정상 1/25 · 대기 24곳' 아래 재시도 줄에 25곳). 전부면 그렇게 적는다
+export function retryLine(retry, checks) {
+  if (!retry) return '';
+  const cos = retry.companies ?? [];
+  const every = (checks ?? []).length > 0 && (checks ?? []).every((c) => cos.includes(c.company));
+  return `재시도 ${String(retry.at).slice(5, 16)}: ${every ? `출입처 ${cos.length}곳 전부 다시 조회` : `${cos.join(', ')} — 나머지 회사는 직전 결과`}`;
+}
+
 export function ownFilingOnly(f) {
   const prios = f?.priorities ?? (f?.priority ? [f.priority] : []);
   return prios.length > 0 && prios.every((p) => (p.country ?? String(p.number ?? '').slice(0, 2)) === f.country && p.date && p.date === f.applicationDate);
@@ -66,7 +75,7 @@ export async function patentsAbroad(ctx, args) {
     `조회 정상 ${ok.length}/${checks.length}${waiting.length ? ` · 대기 ${waiting.length}곳(${[...new Set(waiting.map((c) => c.reason))].join(', ')}) — 같은 주말 재시도 칸(토 14:40·일 06:40)에 그 회사만 다시` : ''}`
       + `${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.status})`).join(', ')}` : ''}`,
     th.state || th.search ? `EPO 서버 신호(마지막 응답): ${EPO_STATE[th.state] ?? th.state ?? '?'} · 검색 ${EPO_LIGHT[th.search] ?? th.search ?? '?'}${th.perMinute != null ? `(분당 ${th.perMinute})` : ''}${th.stopped ? ` · 멈춤: ${epoKo(th.stopped)}` : ''}` : '',
-    doc.retry ? `재시도 ${String(doc.retry.at).slice(5, 16)}: ${(doc.retry.companies ?? []).join(', ')} — 나머지 회사는 직전 결과` : '',
+    retryLine(doc.retry, checks),
     `창: 공개일 기준 — 회사 첫 조회 ${doc.window?.firstDays ?? 120}일(기준선 — 공개일 지난 14일 안은 새 공개, 12-18부터), 이후 매주 최근 ${doc.window?.weeklyDays ?? 35}일을 겹쳐 읽음`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)].filter(Boolean);
   if (!doc.baselineSince) out.push('\n아직 기준선 없음(첫 성공 실행 전) — 새 공개 판단은 회사별 첫 성공 다음 실행부터.');
