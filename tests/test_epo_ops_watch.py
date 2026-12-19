@@ -91,12 +91,25 @@ class ThrottleTests(unittest.TestCase):
         self.assertEqual(w.throttle(GREEN), ("idle", "green", 30))
         self.assertEqual(w.throttle(None), (None, None, None))
 
+    def test_push_never_calls_epo_12_19(self):
+        prev = {"status": "partial", "generatedAt": "2026-12-19T14:40:00+09:00"}
+        self.assertEqual(w.event_plan({"현대자동차", "포스코"}, prev, event="push"), set())      # 재시도 계획이 있어도 병합 실행은 잇기만
+        self.assertEqual(w.event_plan(None, prev, event="push"), set())                         # 정기 전체 조회 차례여도
+        self.assertEqual(w.event_plan({"포스코"}, prev, event="workflow_dispatch"), {"포스코"})  # 예약 칸(Cloudflare 요청)은 그대로
+        self.assertIsNone(w.event_plan(None, None, event="push"))                               # 이전 결과가 없으면(첫 실행) 그대로
+        self.assertEqual(w.event_plan({"포스코"}, prev, force=True, event="push"), {"포스코"})
+
     def test_gap(self):
         self.assertIsNone(w.gap("overloaded", "black", 0))
         self.assertIsNone(w.gap("busy", "red", 5))
         self.assertGreaterEqual(w.gap("idle", "green", 30), 3.0)
         self.assertGreaterEqual(w.gap("overloaded", "green", 30), 10.0)
         self.assertGreaterEqual(w.gap("busy", "yellow", 10), 12.0)
+        # 12-19: busy 5초 간격에서 RobotDetected가 두 번 — 바쁨 12초·과부하 15초·여유 6초 아래로는 묻지 않는다
+        self.assertEqual(w.gap("busy", "green", 30), 12.0)
+        self.assertEqual(w.gap("overloaded", "green", 30), 15.0)
+        self.assertEqual(w.gap("idle", "green", 30), 6.0)
+        self.assertEqual(w.gap("busy", "green", 4), 30.0)          # 분당 4번이면 그 두 배 간격
 
 
 class ParseTests(unittest.TestCase):
