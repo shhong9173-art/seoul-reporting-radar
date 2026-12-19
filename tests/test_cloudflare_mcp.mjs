@@ -14341,6 +14341,10 @@ test('협력사 회생(12-19): 서울회생법원 사건은 같은 이름 대표
   assert.equal(identityNote({ owners: 2, anyRegion: true }), ' · 같은 이름 공장 대표자 2명(전국 사건을 받는 법원이라 주소로 못 가림 — 다른 회사일 수 있음)');
   assert.equal(identityNote({ owners: 2 }), ' · 같은 이름 공장 대표자 2명');               // 지역으로 가리는 법원·예전 기록은 그대로
   assert.equal(identityNote({ owners: 1, anyRegion: true }), '');
+  // 12-19: 지역 법원이라도 대표자 3명부터는 등급을 내리므로(kr_insolvency_watch.doubtful) 출입 업종 공장을 골라 붙였다는 뜻을 적는다
+  assert.equal(identityNote({ owners: 12 }), ' · 같은 이름 공장 대표자 12명(그중 출입 업종 공장을 골라 붙임 — 다른 회사일 수 있음)');
+  // 관할 밖 경고가 이미 '다른 회사일 수 있음'이면 되풀이하지 않는다
+  assert.equal(identityNote({ owners: 4, regionMismatch: true }), ' · ⚠ 공장 주소가 관할 법원 지역 밖(다른 회사일 수 있음) · 같은 이름 공장 대표자 4명');
 });
 
 test('무상수리 미국 리콜 대조(12-19): 미국 접수가 국내 대상 생산 시작보다 앞이면 다른 생산분일 수 있다고 적는다', () => {
