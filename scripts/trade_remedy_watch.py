@@ -323,7 +323,8 @@ def taric(now, seeds, previous, *, get=None, sleep=time.sleep):
         # 직전 저장분에 없더라도(직전 실행 조회 실패) 이력에 이번 분기 소진일이 있으면 새 소진이 아니다
         seen_exhausted = p.get("exhaustedOn") if same else (seen_before.get(o) or {}).get("exhaustedOn")
         d["newlyExhausted"] = had_state and bool(d.get("exhaustedOn")) and not seen_exhausted
-        history.setdefault(o, {})[start.isoformat()] = {k: d.get(k) for k in ("initialT", "balanceT", "usedPct", "exhaustedOn", "daysToExhaust")}
+        # 12-19: 범위·품목도 남긴다 — 상세가 모두 안 읽히는 날 이력에서 직전 값을 되살릴 때 줄에 '품목 미분류 · 범위 미확인'만 보이지 않게
+        history.setdefault(o, {})[start.isoformat()] = {k: d.get(k) for k in ("initialT", "balanceT", "usedPct", "exhaustedOn", "daysToExhaust", "scope", "product")}
         out.append(d)
     keep = {start.isoformat(), last_start.isoformat(), previous_quarter(last_start).isoformat()}
     history = {o: {q: v for q, v in h.items() if q in keep} for o, h in history.items()}
@@ -1789,6 +1790,25 @@ def no_fields(raw, body):
             + (f", 안내 낱말 둘레: {m.group(0).strip()[:140]}" if m else ", 안내 낱말(quota·error·not found 등) 없음"))
 
 
+def from_history(quotas, history, start):
+    """상세가 모두 실패한 실행에서, 쿼터 이력(quotaHistory)에 이번 분기 값이 있는 쿼터는 그 값을 '이번 조회 실패, 직전 값'(stale)으로 되살린다.
+    이력이 없는 쿼터는 실패 줄 그대로. 소진 알림은 이번 실행에서 읽은 값에서만 나오므로 다시 울리지 않는다."""
+    last_start = previous_quarter(dt.date.fromisoformat(start)).isoformat()
+    out = []
+    for q in quotas:
+        h = (history.get(q.get("order")) or {}).get(start) or {}
+        if h.get("usedPct") is None:
+            out.append(q)
+            continue
+        d = {**{k: h.get(k) for k in ("initialT", "balanceT", "usedPct", "exhaustedOn", "daysToExhaust", "scope", "product")},
+             "order": q["order"], "status": "ok", "stale": True, "periodStart": start,
+             "lastQuarter": (history.get(q["order"]) or {}).get(last_start),
+             "url": f"{TARIC}/quota_tariff_details.jsp?Lang=en&StartDate={start}&Code={q['order']}"}
+        d["tags"] = quota_tags(d)
+        out.append({k: v for k, v in d.items() if v is not None or k in ("exhaustedOn", "daysToExhaust")})
+    return out
+
+
 def detail_failed(quotas):
     """목록은 열렸는데 상세가 하나도 안 읽힌 실행의 오류 글 — 첫 상세 오류를 붙인다(12-19 운영: 원천 줄이 'EU TARIC failed(0, 상세 조회 실패)'로만
     보여 30개가 모두 형식 불일치인지 연결 실패인지 안 보였다). ' · '는 화면이 '확인된 사정' 구분으로 읽으므로 쉼표로 바꾼다."""
@@ -1902,8 +1922,8 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, relay_token=None
         # 12-19(토) 09:30: 목록은 열리고 상세 30개가 모두 형식 불일치 — 목록 오류(terr)가 없어 위 분기를 비껴, 직전 사용률·잔량이 '조회 실패' 30줄로 덮였다.
         # 이번 분기 직전 값이 있으면 그것을 '이번 조회 실패, 직전 값'으로 남긴다(소진 알림은 ok_q에서만 나오므로 다시 울리지 않음)
         carry = [dict(q, stale=True) for q in previous.get("quotas", []) if isinstance(q, dict) and q.get("periodStart") == tinfo["periodStart"] and q.get("status") == "ok"]
-        if carry:
-            quotas = carry
+        # 12-19 14:52: 직전 저장분도 이미 실패 줄뿐이면(09:31부터 세 번째 실패 — #2191 전 실행이 직전 값을 덮었다) 쿼터 이력의 이번 분기 값을 되살린다
+        quotas = carry or from_history(quotas, history, tinfo["periodStart"])
     failed = [c for c in checks if c["status"] != "ok"]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,
             "baselineSince": (previous or {}).get("baselineSince") or ((previous or {}).get("generatedAt") if previous else None) or stamp,
