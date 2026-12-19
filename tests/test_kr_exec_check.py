@@ -206,6 +206,23 @@ class Runs(unittest.TestCase):
         self.go()
         self.assertEqual(len(calls), len(set(calls)))   # 키 없음은 다시 부르지 않는다
 
+    def test_annotate_keeps_budget_wait_out_of_failures_12_19(self):
+        # 12-19 push 실행(--news-budget 40): 한도 대기만 있었는데 공개 로그가 '실패 …, 네이버 뉴스(partial)'로 찍혔다
+        import io, contextlib
+        doc = self.go(news_budget=2)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            kc.annotate(doc)
+        line = next(l for l in out.getvalue().splitlines() if "kr-exec-check-summary" in l)
+        fail, _, wait = line.partition(" · 대기 ")
+        self.assertNotIn("네이버 뉴스", fail)
+        self.assertRegex(wait, r"네이버 뉴스 \d+명")
+        self.news = lambda q: {"status": "failed", "error": "HTTPError 503", "items": []}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            kc.annotate(self.go())
+        self.assertIn("네이버 뉴스(검색 실패", out.getvalue())
+
     def test_incomplete_birth_cannot_confirm_other_boards(self):
         import hashlib
         for birth in ("", "1955", "1955년", "1955.13"):
