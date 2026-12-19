@@ -102,16 +102,23 @@ def throttle(header):
     return (m.group(1).lower() if m else None), color, per_min
 
 
+# 12-19: 검색 사이를 더 넉넉히 — 12-19 06:40·14:40 두 번 다 첫 회사 하나(요청 두세 번)를 읽은 뒤 EPO가 'busy' 상태에서
+# CLIENT.RobotDetected(검색 black)로 막았다. 그때 간격은 busy 5초였고, 끝까지 읽은 12-12 실행은 overloaded 10초 간격이었다
+# (11-10 탐침: 1.2초 간격에서 robot 판정). 바쁨 12초·과부하 15초·여유 6초 — 회사 25곳 EP·WO와 미국을 다 읽어도 바쁨 13분 안팎
+# (실행 예산 25분 안). 회피가 아니라 더 천천히 묻는 것이다 — red·black·403이면 예전처럼 그 자리에서 멈춘다
+IDLE_GAP, BUSY_GAP, LOADED_GAP = 6.0, 12.0, 15.0
+
+
 def gap(state, color, per_min):
     """다음 검색까지 쉴 초. None이면 멈춤(검색 red·black — 공정 이용 규칙)."""
     if color in ("red", "black"):
         return None
     base = 60.0 / per_min if per_min else MIN_GAP
     if color == "yellow" or state == "overloaded":
-        return max(10.0, base * 2)
+        return max(LOADED_GAP, base * 2.5)
     if state == "busy":
-        return max(5.0, base * 1.5)
-    return max(MIN_GAP, base * 1.2)
+        return max(BUSY_GAP, base * 2)
+    return max(IDLE_GAP, MIN_GAP, base * 1.2)
 
 
 def fault(text):
@@ -437,6 +444,12 @@ def annotate(doc, prev, idx, now, *, fresh=()):
     return tally
 
 
+def event_plan(only, previous, *, force=False, event=""):
+    """12-19: 병합(push) 실행은 요일과 상관없이 EPO를 부르지 않는다(이전 결과가 있을 때) — 주말 재시도 칸 사이에 병합하면 push 실행이
+    재시도 계획대로 EPO를 다시 불렀다(RobotDetected 뒤 'try again later'를 40분 만에 어길 뻔). 저장된 공개를 국내 공개와 다시 잇기만 한다."""
+    return set() if event == "push" and previous and not force else only
+
+
 def plan(previous, now, *, force=False):
     """None = 전체, set() = EPO 안 부름(국내 공개 연결만 다시), {회사} = 그 회사만(직전 실행이 3일 안이고 완료가 아닐 때).
     평일(KST)은 EPO를 부르지 않는다 — 평일 실행(10:50)은 날마다 바뀌는 KIPRIS 감시와 다시 잇기만 한다(병합 때 실행도 같음)."""
@@ -753,7 +766,7 @@ def main():
     if private_store.late_scheduled_duplicate(previous, now):
         return
     kipris = kipris_index()
-    only = plan(previous, now, force=force)
+    only = event_plan(plan(previous, now, force=force), previous, force=force, event=os.environ.get("GITHUB_EVENT_NAME", ""))
     if only is not None and not only:
         # EPO는 부르지 않고 저장된 공개만 국내 공개(KIPRIS 감시, 날마다 바뀜)와 다시 잇는다
         doc = {k: v for k, v in previous.items() if not k.startswith("_")}
