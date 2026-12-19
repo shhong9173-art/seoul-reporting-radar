@@ -10608,6 +10608,17 @@ test('kr building: a permit on a beat factory parcel is A; unset datasets show a
   assert.match((await call('kr_official', { section: 'building' }, opts)).text, /원천: 주소 변환 ok · 건축인허가 partial\(번지 대기 180곳 — 시간 한도/);
 });
 
+test('kr exec check: the per-run Naver search budget is a wait, not a failure', async () => {
+  // 12-19: 한도에 걸린 남은 사람이 radar_health에 '일부 실패 1건(네이버 뉴스 — 이번 실행 처음 실패)'으로 떴다 — 설계된 대기(kr_exec_check.py NEWS_BUDGET)
+  const opts = PRIVATE();
+  const doc = { schema: 'kr_exec_check/v1', generatedAt: new Date(NOW.getTime() - 3600000).toISOString(), status: 'partial', people: [], events: [],
+    checks: [{ source: '네이버 뉴스', status: 'partial', pending: 12, pendingWhat: '검색', pendingUnit: '명', pendingWhy: '한 실행 검색 한도, 남은 사람은 다음 실행에서 이어 검색' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-exec-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const line = (await call('radar_health', {}, opts)).text.split('\n').find((l) => l.includes('문제 임원 점검'));
+  assert.match(line, /네이버 뉴스 검색 대기 12명\(한 실행 검색 한도, 남은 사람은 다음 실행에서 이어 검색\)/);
+  assert.doesNotMatch(line, /일부 실패|처음 실패|⚠/);
+});
+
 test('kr building: permits of a plant no longer in the plant list are hidden before the next building run', async () => {
   // 11-22: 공장등록 포스코 규칙을 좁힌(#990) 뒤에도 '포스코스틸리온(주)도금공장 부지' 사용승인이 radar_today B·겹친 신호에 남았다
   const opts = PRIVATE();
