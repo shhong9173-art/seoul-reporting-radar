@@ -587,6 +587,9 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, extract=pdf
                         "appendix": apx,
                         "reports": rep,
                         "committees": list(WATCH), **({"error": "; ".join(errors[:4]) + (f" 외 {len(errors) - 4}" if len(errors) > 4 else "")} if errors else {})}],
+            # 12-19: 원천이 하나라 private_store의 연결 오류 비율 표시(4곳 이상)가 붙지 않아, PDF 사이트에 닿지 않은 실행(12-19 09:50 7건)도
+            # 다음 날 칸까지 기다렸다. 스스로 접속 장애를 적어 Cloudflare가 20분~3시간 뒤 한 번 다시 요청하게 한다(gh_runs.mjs RERUN_ON_OUTAGE)
+            **({"networkOutage": {"down": 1, "of": 1, "what": "회의록 PDF 사이트", "held": held}} if down and held else {}),
             "seen": dict(sorted(seen.items(), key=lambda kv: kv[1], reverse=True)[:3000]),
             **({"tries": tries} if tries else {}),
             "apxSeen": apx_seen, **({"apxTries": apx_tries} if apx_tries else {}), "apxDone": sorted(apx_done)[-500:],
