@@ -721,6 +721,10 @@ function quotaLine(q) {
 const pct = (v) => `${Number(v).toFixed(2)}%`;
 // 12-18: 세율 줄이 출입처 자회사 이름뿐이면(trade_remedy_watch.affiliate_of — 'Hyundai Steel Pipe Co., Ltd.') '현대제철 자회사 현대스틸파이프'로 적는다
 const rateWho = (c, v) => (v?.affiliate ? `${c} 자회사 ${v.affiliate}` : c);
+// 12-19: 새 조사(덤핑·보조금 조사 판정)의 표 밖 세율은 '그 밖의 모든 업체'(all-others) 세율이다 — 연례재심의 '비선정 업체' 세율과 다르다.
+// 운영: PTMEG 한국산 반덤핑 조사 예비(11-10 관보) 줄이 '세율 표에 출입처 줄 없음(비선정 업체 25.32%)'로 적혔다(trade_remedy_watch.INVESTIGATION과 같은 낱말)
+const INVESTIGATION = /Less-Than-Fair-Value|Less Than Fair Value|Countervailing Duty Investigation|Antidumping Duty Investigation|Affirmative (?:Preliminary|Final) Determination/i;
+const othersLabel = (x) => (INVESTIGATION.test(String(x.title ?? '')) ? '그 밖의 모든 업체' : '비선정 업체');
 export function rateText(x) {
   const t = x.rateTable;
   if (!t) return '';
@@ -729,7 +733,7 @@ export function rateText(x) {
   const before = (p, c, v) => p?.rates?.[c] ?? (v.via === '비선정' ? p?.othersRate : undefined);
   const entries = Object.entries(t.rates ?? {});
   if (!entries.length) {
-    return t.rows ? ` · 세율 표에 출입처 줄 없음${t.othersRate != null ? `(비선정 업체 ${pct(t.othersRate)})` : ''}` : ' · 세율 표 못 읽음(원문 표 확인)';
+    return t.rows ? ` · 세율 표에 출입처 줄 없음${t.othersRate != null ? `(${othersLabel(x)} ${pct(t.othersRate)})` : ''}` : ' · 세율 표 못 읽음(원문 표 확인)';
   }
   const parts = entries.map(([c, v]) => {
     const prior = [fin && before(fin, c, v) != null ? `직전 최종 ${pct(before(fin, c, v))}` : fin ? '직전 최종에 없음' : '',
@@ -743,7 +747,7 @@ export function rateText(x) {
       : x.priorError ? (/읽기 한도/.test(x.priorError) ? ' [직전 판정 아직 안 읽음(실행당 읽기 한도) — 다음 실행에 붙음]' : ` [직전 판정 조회 실패(${x.priorError}) — 미확인]`)
       // 12-08: 사건 번호가 있는데 직전 판정을 아직 안 찾아본 줄(실행당 한도·관보 확인 화면으로 밀림) — 비교가 빠진 이유를 적는다
         : (x.dockets ?? []).length ? ' [직전 판정 아직 안 읽음 — 다음 실행에 붙음]' : '';
-  return ` · ${t.kind} 세율(관보 표): ${parts.join(' · ')}${t.othersRate != null && !entries.some(([, v]) => v.via === '비선정') ? ` · 비선정 업체 ${pct(t.othersRate)}` : ''}${when}`;
+  return ` · ${t.kind} 세율(관보 표): ${parts.join(' · ')}${t.othersRate != null && !entries.some(([, v]) => v.via === '비선정') ? ` · ${othersLabel(x)} ${pct(t.othersRate)}` : ''}${when}`;
 }
 
 // 미국 ITC 피해 판정(trade_remedy_watch.itc_outcome): 한국산에 대한 결과를 한국어로.
