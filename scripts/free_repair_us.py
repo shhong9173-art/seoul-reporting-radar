@@ -83,6 +83,28 @@ US_MODELS = [
 US_OLD_NAMES = {("KIA", "K5"): (2020, "OPTIMA"), ("KIA", "K4"): (2024, "FORTE")}
 
 
+# 12-20: 국내 차대 코드로 미국 같은 세대의 첫 연식을 정한다 — (제조사, 국내 코드) → 미국 첫 연식.
+# 기아 K5(DL3) 1.6T 무상수리(4916, 생산 2019-07~)를 생산 해대로 'K5 2019→OPTIMA'로 조회하고 OPTIMA 2019·2020 배출가스 캠페인(SC367)과
+# 맞췄다. 미국 옵티마 2016~2020년형은 앞 세대(JF)이고 DL3는 미국에서 2021년형 K5부터다 — 그 앞 연식·옛 차명은 다른 세대라 보지 않는다.
+US_GEN_FROM = {("KIA", "DL3"): 2021}
+
+
+def gen_floor(item, make):
+    """공지 차명·제목의 국내 차대 코드 → (코드, 미국 첫 연식) 또는 None."""
+    text = f"{item.get('model') or ''} {item.get('title') or ''}"
+    for (mk, code), year in US_GEN_FROM.items():
+        if mk == make and re.search(rf"(?<![A-Z0-9]){code}(?![A-Z0-9])", text, re.I):
+            return code, year
+    return None
+
+
+def years_for(item):
+    """조회할 미국 연식 — 생산기간 연식에서 국내 차대 코드의 미국 첫 연식 앞은 뺀다(12-20 K5 DL3)."""
+    got = _family(item)
+    floor = gen_floor(item, got[0]) if got else None
+    return model_years(produced_for(item), floor[1] if floor else None)
+
+
 def us_name(make, model, year):
     """그 연식의 미국 차명(연식에 따라 달랐던 차종만 바뀜)."""
     old = US_OLD_NAMES.get((make, model))
@@ -220,7 +242,7 @@ def produced_for(item):
     return item.get("produced")
 
 
-def model_years(produced):
+def model_years(produced, floor=None):
     """생산기간 'YYYY-MM-DD ~ YYYY-MM-DD' → 미국 연식 후보(≤3). 하반기 생산은 다음 연식일 수 있어 끝 해 +1까지.
     12-13: 달을 보지 않고 처음·가운데·끝을 골라 카니발(2023-11~2026-05)을 2023·2025·2027년형으로 조회했다 — 실제 연식 2024·2026을 건너뜀.
     10월 이후에 시작한 생산은 그해 연식을 빼고, 끝 해 +1은 자리가 남을 때만 붙인다. 생산 해가 3개를 넘으면 그 안에서 처음·가운데·끝."""
@@ -229,6 +251,8 @@ def model_years(produced):
         return []
     (ly, lm), (hy, _hm) = min(ym), max(ym)
     lo = ly + 1 if lm >= 10 else ly
+    if floor:
+        lo = max(lo, int(floor))      # 12-20: 국내 차대 코드의 미국 첫 연식 앞은 다른 세대(K5 DL3 → 2021년형부터)
     core = list(range(lo, max(lo, hy) + 1))
     if len(core) > MAX_YEARS:
         return sorted({core[0], core[len(core) // 2], core[-1]})
@@ -318,7 +342,7 @@ def _fetch(get, make, model, year):
 def repicked(x):
     """저장된 조회 차종·연식이 지금 고를 차종·연식과 다른가."""
     got = us_models(x)
-    return bool(got) and (got[1] != x["us"].get("models") or model_years(produced_for(x)) != x["us"].get("years"))
+    return bool(got) and (got[1] != x["us"].get("models") or years_for(x) != x["us"].get("years"))
 
 
 def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
@@ -349,7 +373,7 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
         if not found:
             x["us"] = {"at": stamp, "status": "no-model", "v": MODEL_VERSION, "company": x.get("company")}
             continue
-        years = model_years(produced_for(x))
+        years = years_for(x)
         if not years:
             x["us"] = {"at": stamp, "status": "no-years", "models": found[1], "company": x.get("company")}
             continue
@@ -373,7 +397,9 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
         parts = domestic_parts(x)
         status = "failed" if len(errors) == len(pairs) else "partial" if errors else "ok"
         prev_tries = (x.get("us") or {}).get("tries") or 0
+        gen = gen_floor(x, make)
         x["us"] = {"at": stamp, "status": status, "company": x.get("company"), "make": make, "models": names, "years": years,
+                   **({"gen": f"{gen[0]} {gen[1]}"} if gen else {}),
                    "parts": [label for label, _, _ in parts], "pv": PARTS_VERSION, "campaigns": len({r.get("NHTSACampaignNumber") for r in rows if r.get("NHTSACampaignNumber")}),
                    "matches": match_rows(rows, parts, x.get("date")) if parts else [],
                    **({"unknown": unknown} if unknown else {}), **({"asked": asked} if asked else {}),
@@ -397,12 +423,14 @@ def link_tsbs(items, tsbs):
         if not found or not parts:
             continue
         names = set(found[1])
-        years = {str(y) for y in model_years(produced_for(x))}
+        years = {str(y) for y in years_for(x)}
         keep = {m["key"]: m for m in x.get("usTsb") or [] if isinstance(m, dict) and m.get("key")}
         # 12-13: 리콜 조회는 호출 수 때문에 연식을 처음·가운데·끝만 고르지만, 통신은 저장소 안 대조라 그 사이 연식도 다 본다
         # (예: 팰리세이드 2019~2022 생산은 2019·2021·2023만으로 걸러 2020·2022년형만 적힌 통신을 놓칠 수 있었다)
         years = {str(y) for y in range(min(map(int, years)), max(map(int, years)) + 1)} if years else years
-        olds = old_names(found[0], names)
+        gen = gen_floor(x, found[0])
+        # 12-20: 국내 차대 코드의 미국 첫 연식 앞에서 끝난 옛 차명(K5 DL3 → OPTIMA 2020년형까지)은 다른 세대라 안 본다
+        olds = {o: last for o, last in old_names(found[0], names).items() if not gen or last >= gen[1]}
         # 12-19: K5 1.6T(생산 2019-07~)는 미국에선 2020년형까지 OPTIMA — 통신에 'OPTIMA 2020'으로 적힌 것도 맞춘다(그 이름을 쓴 연식까지만)
         def row_ok(m):
             model, ys = str(m.get("model") or "").upper(), {str(y) for y in m.get("years") or []}
@@ -479,8 +507,12 @@ def link_investigations(items, invs):
         olds = {}                                     # 12-19: 옛 미국 차명(KIA OPTIMA 등)은 그 이름을 쓴 연식까지만
         for full in names:
             mk, n = full.split(" ", 1)
+            gen = gen_floor(x, mk)                    # 12-20: 국내 차대 코드의 미국 첫 연식 앞은 다른 세대(K5 DL3 → 2021년형부터)
+            if gen:
+                lo = max(lo, gen[1])
             for o, last in old_names(mk, [n]).items():
-                olds[f"{mk} {o}"] = max(last, olds.get(f"{mk} {o}", 0))
+                if not gen or last >= gen[1]:
+                    olds[f"{mk} {o}"] = max(last, olds.get(f"{mk} {o}", 0))
         keep = {m["key"]: m for m in x.get("usInv") or [] if isinstance(m, dict) and m.get("key")}
         for v in invs:
             key = v.get("action") or v.get("id")

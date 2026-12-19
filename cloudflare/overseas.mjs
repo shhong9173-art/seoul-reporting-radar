@@ -2131,7 +2131,10 @@ export function usLinkLine(us, produced) {
   if (us.status === 'no-years') return '미국 리콜 대조: 생산기간이 없어 연식을 못 정함 — 조회 안 함';
   if (us.status === 'failed') return `미국 리콜 대조 실패(${us.error ?? '조회 오류'}) — 미확인, 다음 실행에서 다시`;
   // 12-19: 지난 연식은 그때 미국 차명으로 조회했다(K5 2019→OPTIMA) — free_repair_us.py US_OLD_NAMES
-  const head = `미국 리콜 대조(자동 · NHTSA ${span}${(us.asked ?? []).length ? `(그 연식 미국 차명으로 조회: ${us.asked.join(', ')})` : ''} · 국내 부품 낱말 ${(us.parts ?? []).join('·') || '없음'})`;
+  // 12-20: 국내 차대 코드로 미국 같은 세대 첫 연식을 정했으면 적는다(K5(DL3) → 미국 2021년형부터 — free_repair_us.py US_GEN_FROM)
+  const gen = /^(\S+) (\d{4})$/.exec(String(us.gen ?? ''));
+  const genNote = gen ? `(국내 ${gen[1]}는 미국 ${gen[2]}년형부터 같은 세대 — 그 앞 연식·옛 차명은 다른 세대라 안 봄)` : '';
+  const head = `미국 리콜 대조(자동 · NHTSA ${span}${genNote}${(us.asked ?? []).length ? `(그 연식 미국 차명으로 조회: ${us.asked.join(', ')})` : ''} · 국내 부품 낱말 ${(us.parts ?? []).join('·') || '없음'})`;
   // NHTSA에 없는 차명·연식(HTTP 400 — 아직 등록 전 연식, 11-22 첫 운영)은 실패가 아니다
   // 12-19: 지난 연식도 400이 난다 — 기아 K5 1.6T(생산 2019-07~) 공지에 'K5 2019(아직 등록 전 연식일 수 있음)'으로 떴는데, 미국은 2020년형까지
   // 같은 차를 옵티마로 팔았다. 조회한 해보다 앞선 연식은 '그 연식엔 미국 차명이 달랐거나 안 팔렸을 수 있음'(조회 안 된 것 — 없음이 아님)

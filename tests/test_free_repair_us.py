@@ -310,7 +310,8 @@ class UnknownYear(unittest.TestCase):
 
     def test_old_us_name_by_model_year_12_19(self):
         # 12-19: 기아 K5 1.6T(4916, 생산 2019-07~2022-06)를 'K5 2019'로 조회해 400 — 미국은 2020년형까지 옵티마
-        x = item("4916", "[기아] K5 1.6T - 엔진 제어장치(ECU) 관련 무상수리", "K5(DL3) 1.6T", "2019-07-09 ~ 2022-06-22",
+        # (12-20: 실제 4916은 차대 코드 DL3라 미국 2021년형부터 — test_domestic_platform_code_sets_first_us_year_12_20. 여기는 코드 없는 공지)
+        x = item("4916", "[기아] K5 1.6T - 엔진 제어장치(ECU) 관련 무상수리", "K5 1.6T", "2019-07-09 ~ 2022-06-22",
                  "퍼지라인 체크밸브 내부 손상으로 인한 작동불량", company="기아")
         api = Api(unknown=["model=K5&modelYear=2019"])
         u.link([x], api, NOW, sleep=lambda s: None)
@@ -331,6 +332,30 @@ class UnknownYear(unittest.TestCase):
         api4 = Api()
         u.link([future], api4, NOW, sleep=lambda s: None)
         self.assertEqual(api4.calls, [])
+
+
+    def test_domestic_platform_code_sets_first_us_year_12_20(self):
+        # 12-20: 4916 'K5(DL3) 1.6T'(생산 2019-07~2022-06)를 'K5 2019→OPTIMA'로 조회했다 — 미국 DL3는 2021년형 K5부터(옵티마는 앞 세대)
+        x = item("4916", "[기아] K5 1.6T - 엔진 제어장치(ECU) 관련 무상수리", "K5(DL3) 1.6T", "2019-07-09 ~ 2022-06-22",
+                 "퍼지라인 체크밸브 내부 손상으로 인한 작동불량", company="기아")
+        self.assertEqual(u.years_for(x), [2021, 2022, 2023])
+        api = Api()
+        u.link([x], api, NOW, sleep=lambda s: None)
+        self.assertEqual([c.split("?")[1] for c in api.calls], ["make=KIA&model=K5&modelYear=2021", "make=KIA&model=K5&modelYear=2022", "make=KIA&model=K5&modelYear=2023"])
+        self.assertEqual((x["us"]["years"], "asked" in x["us"], x["us"]["gen"]), ([2021, 2022, 2023], False, "DL3 2021"))
+        # 예전 저장분(OPTIMA 2019로 조회한 것)은 한 번 다시 보고, 다시 본 뒤엔 다시 안 본다
+        old = {**x, "us": {"at": "2026-12-19T06:10:00+09:00", "status": "ok", "make": "KIA", "models": ["K5"], "years": [2019, 2021, 2022],
+                           "parts": ["ECU"], "pv": u.PARTS_VERSION, "campaigns": 7, "matches": [], "asked": ["K5 2019→OPTIMA"]}}
+        api2 = Api()
+        u.link([old], api2, NOW, sleep=lambda s: None)
+        self.assertEqual((len(api2.calls), old["us"]["years"], "asked" in old["us"]), (3, [2021, 2022, 2023], False))
+        api3 = Api()
+        u.link([old], api3, NOW, sleep=lambda s: None)
+        self.assertEqual(api3.calls, [])
+        # 코드 없는 공지·다른 회사 같은 글자는 그대로
+        self.assertEqual(u.years_for({**x, "model": "K5 1.6T"}), [2019, 2021, 2022])
+        self.assertIsNone(u.gen_floor({"model": "XDL3", "title": ""}, "KIA"))
+        self.assertIsNone(u.gen_floor(x, "HYUNDAI"))
 
 
 class Tsbs(unittest.TestCase):
@@ -356,7 +381,7 @@ class Tsbs(unittest.TestCase):
 
     def test_old_us_name_tsb_and_investigation_are_matched_12_19(self):
         # 12-19: K5 1.6T(4916, 생산 2019-07~)는 미국에선 2020년형까지 OPTIMA — 리콜 조회만 옛 이름으로 하고 통신·결함조사 대조는 'K5'만 봤다
-        x = item("4916", "[기아] K5 1.6T - 엔진 제어장치(ECU) 관련 무상수리", "K5(DL3) 1.6T", "2019-07-09 ~ 2022-06-22",
+        x = item("4916", "[기아] K5 1.6T - 엔진 제어장치(ECU) 관련 무상수리", "K5 1.6T", "2019-07-09 ~ 2022-06-22",
                  "퍼지라인 체크밸브 내부 손상으로 인한 작동불량", company="기아")
         tsb = {"id": "SC99", "campaign": "SC99", "doc": "SC99 TSB", "kindName": "보증 프로그램·캠페인", "mfrDate": "2026-06-01",
                "models": [{"model": "OPTIMA", "years": ["2020"]}], "components": ["ENGINE"], "summary": "ECU software update for 2020MY Optima 1.6T.", "url": ""}
@@ -369,6 +394,14 @@ class Tsbs(unittest.TestCase):
         self.assertEqual(u.link_investigations([x], [inv, old_inv]), 1)
         self.assertEqual([(m["key"], m["models"]) for m in x["usInv"]], [("PE26099", ["OPTIMA 2016~2020"])])
         self.assertEqual(u.old_names("KIA", ["K5", "K4"]), {"OPTIMA": 2020, "FORTE": 2024})
+        # 12-20: 실제 4916은 'K5(DL3)' — 미국 DL3는 2021년형 K5부터라 OPTIMA(앞 세대 JF) 통신·결함조사는 맞추지 않는다(화면: OPTIMA 2019·2020 SC367과 맞음)
+        dl3 = {**x, "model": "K5(DL3) 1.6T"}
+        k5_tsb = {**tsb, "id": "SC97", "campaign": "SC97", "models": [{"model": "K5", "years": ["2021"]}], "summary": "ECU software update for 2021MY K5 1.6T."}
+        self.assertEqual(u.link_tsbs([dl3], [tsb, k5_tsb]), 1)
+        self.assertEqual([m["key"] for m in dl3["usTsb"]], ["SC97"])
+        k5_inv = {**inv, "action": "PE26097", "models": "KIA K5 2021~2022"}
+        self.assertEqual(u.link_investigations([dl3], [inv, k5_inv]), 1)
+        self.assertEqual([m["key"] for m in dl3["usInv"]], ["PE26097"])
 
     def test_service_campaign_on_unsampled_middle_year_is_matched(self):
         # 12-13: 생산 2019~2022 공지는 리콜 조회용 연식(처음·가운데·끝)만으로 통신을 걸러 2020년형 통신을 놓칠 수 있었다
