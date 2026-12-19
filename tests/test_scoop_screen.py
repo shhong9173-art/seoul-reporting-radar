@@ -194,6 +194,9 @@ class Selection(unittest.TestCase):
         self.assertEqual(s.judge(kept[0], channels([art]), now=dt.datetime(2026, 10, 31, 7, 10, tzinfo=KST))[0], "관련 보도 있음")
         # 긴 회사 이름부터 지운다(한국타이어앤테크놀로지 → '앤테크놀로지'가 낱말로 남던 것)
         self.assertEqual(s.terms_from("한국타이어앤테크놀로지 · 생산설비", "한국타이어"), ["생산설비"])
+        # 다른 회사 이름에 붙은 법인 표시는 떼고 검색한다
+        self.assertEqual(s.terms_from("한화솔루션, 여천NCC㈜ 지분 취득", "한화솔루션"), ["여천NCC", "지분", "취득"])
+        self.assertEqual(s.terms_from("주식회사 대한유화 (주)효성 합작", "LG화학"), ["대한유화", "효성", "합작"])
 
     def test_scout_contract_headline_is_searched_by_the_contract_name_12_12(self):
         # 12-12 운영: 레이더 기사 틀 「S-OIL, 신규 계약 28.46조원…고객사·물량은」을 'S-OIL 신규 계약'으로 찾아, 요약에 '신규'·'계약'이 있는

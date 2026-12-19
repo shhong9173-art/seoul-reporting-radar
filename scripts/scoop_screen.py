@@ -224,6 +224,8 @@ def terms_from(text, company, cap=4):
     # 긴 이름부터 지운다: '한국타이어'를 먼저 지우면 '한국타이어앤테크놀로지'에서 '앤테크놀로지'가 낱말로 남는다
     for a in sorted(set(aliases(company) + [company] + list(LEGAL)), key=len, reverse=True):
         t = t.replace(a, " ")
+    # 12-20: 다른 회사 이름에 붙은 법인 표시('여천NCC㈜')가 그대로 보도 검색어가 됐다 — 기사 제목엔 거의 안 붙는다
+    t = re.sub(r"㈜|\(주\)|주식회사", " ", t)
     t = BOILER.sub(" ", t)
     en = [ko for rx, ko in EN_EVENTS if rx.search(t)]
     if set(en) & EN_REMEDY:   # 품목만('Hot-Rolled Steel From Korea')으로는 '포스코 열연' 같은 넓은 검색이 된다 — 무역구제 낱말이 있을 때만
