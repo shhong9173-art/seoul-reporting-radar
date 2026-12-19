@@ -233,24 +233,27 @@ def selected(root: Path, mode: str):
         scoop_audit=json.loads(
             (root/"digests/recent_exclusive_recall_audit_latest.json")
             .read_text(encoding="utf-8"))
-        if (scoop_audit.get("status")!="recent_exclusive_rss_cross_index_gap_not_exhaustive"
-            or scoop_audit.get("historySourceAt")!=historical.get("generatedAt")
-            or scoop_audit.get("rssCoverageExhaustive") is not False
-            or scoop_audit.get("domesticUnreportedProved") is not False
-            or scoop_audit.get("fullArticleTextsReviewed") is not False
-            or scoop_audit.get("confirmedScoops")!=0
-            or any(type(scoop_audit.get(key)) is not int
-                   or not 0<=scoop_audit[key]<=35000 for key in (
-                       "newsIndexObservedExclusive","historyIndexObservedExclusive",
-                       "observedInBoth","newsOnlyObserved","historyOnlyObserved"))
-            or scoop_audit["observedInBoth"]+scoop_audit["newsOnlyObserved"]
-               !=scoop_audit["newsIndexObservedExclusive"]
-            or scoop_audit["observedInBoth"]+scoop_audit["historyOnlyObserved"]
-               !=scoop_audit["historyIndexObservedExclusive"]
-            or any(not isinstance(scoop_audit.get(key),list)
-                   or len(scoop_audit[key])>50 for key in (
-                       "newsOnlyExamples","historyOnlyExamples"))):
-            raise ValueError("stale_or_unsafe_recent_scoop_cross_index_audit")
+        # 12-19: 12-18 11:50·11:56 KST 발행이 이 검사로 멈췄는데 어느 조건인지 남지 않았다 — 걸린 조건 이름을 붙인다(값은 안 적음).
+        counts=("newsIndexObservedExclusive","historyIndexObservedExclusive",
+                "observedInBoth","newsOnlyObserved","historyOnlyObserved")
+        audit_checks=(
+            ("status",lambda a:a.get("status")!="recent_exclusive_rss_cross_index_gap_not_exhaustive"),
+            ("history_source_at",lambda a:a.get("historySourceAt")!=historical.get("generatedAt")),
+            ("claims",lambda a:a.get("rssCoverageExhaustive") is not False
+                or a.get("domesticUnreportedProved") is not False
+                or a.get("fullArticleTextsReviewed") is not False
+                or a.get("confirmedScoops")!=0),
+            ("counts",lambda a:any(type(a.get(key)) is not int
+                or not 0<=a[key]<=35000 for key in counts)),
+            ("count_sums",lambda a:a["observedInBoth"]+a["newsOnlyObserved"]
+                !=a["newsIndexObservedExclusive"]
+                or a["observedInBoth"]+a["historyOnlyObserved"]
+                !=a["historyIndexObservedExclusive"]),
+            ("examples",lambda a:any(not isinstance(a.get(key),list)
+                or len(a[key])>50 for key in ("newsOnlyExamples","historyOnlyExamples"))))
+        for why,bad in audit_checks:
+            if bad(scoop_audit):
+                raise ValueError("stale_or_unsafe_recent_scoop_cross_index_audit: "+why)
         official_links=[x.get("locatedOfficialOriginalCandidate")
                         for x in trace.get("items",[])
                         if isinstance(x,dict) and
