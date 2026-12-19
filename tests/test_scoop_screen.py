@@ -1062,6 +1062,20 @@ class Screen(unittest.TestCase):
         self.assertIsNone(s.recall_candidate({**us, "title": "미국 리콜 26V692000 · 국내 동일 부품/시정조치 대조 필요"}, "현대차",
                                              "미국 리콜 26V692000 · 국내 동일 부품/시정조치 대조 필요"))
 
+    def test_brand_recall_roundup_is_searched_by_company_and_recall_12_20(self):
+        # 12-20 03:25 심사: 브랜드로 찾은 모음 공지(searchProductName=BMW)가 브랜드를 차종 자리에 넣어 "BMW BMW"로 찾았다
+        clue = {"id": "de07881247312750", "team": "자동차", "published": "2026-12-18", "source": "자동차리콜센터(국토교통부·자동차안전연구원)",
+                "title": "BMW코리아, 최근 30일간 리콜 공지 2건…대상 차종·결함 부위는", "companies": ["BMW코리아"], "tier": "취재 단서·단독 미확정",
+                "url": "https://car.go.kr/ri/stat/list.do?ctype=O&currentPageNo=1&searchProductName=BMW"}
+        c = s.from_clue(clue)
+        self.assertEqual((c["kind"], c["terms"], c.get("must"), c["since"], s.queries(c)), ("리콜", ["리콜"], None, "2026-12-15", ["BMW 리콜"]))
+        now = dt.datetime(2026, 12, 20, 3, 25, tzinfo=KST)
+        hit = {"title": "BMW, 520i 등 2개 차종 리콜", "text": "", "url": "b1", "date": "2026-12-18"}
+        self.assertEqual(s.judge(c, channels([hit]), now=now)[0], "관련 보도 있음")
+        # 리콜 낱말이 제목에 없는 BMW 기사는 근거가 아니다
+        launch = {"title": "BMW, 뉴 X3 출시", "text": "리콜 이력", "url": "b2", "date": "2026-12-18"}
+        self.assertEqual(s.judge(c, channels([launch]), now=now)[0], "미보도 후보")
+
     def test_asset_filing_is_searched_by_its_place(self):
         # 금호타이어 20261027800641 [기재정정]유형자산취득결정(자율공시) — 10-31 운영 원문 요점 그대로
         facts = [["취득물건구분", "토지 및 건물"], ["취득물건명", "전라남도 함평군 빛그린국가산업단지 2단계 사업구역 소재 토지"],
