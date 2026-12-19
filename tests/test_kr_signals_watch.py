@@ -1184,3 +1184,24 @@ class RunDoc(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RefreshOldRowNames(unittest.TestCase):
+    """12-19: 남겨 둔 예전 줄은 규칙을 고쳐도 옛 출입처 이름 그대로였다(부처 보도자료 12-03 '기아'만) — 공정위 보도·산업부·시·도 보도자료도 같다."""
+
+    def old(self, iid, title, **extra):
+        return {"id": iid, "title": title, "date": NOW.date().isoformat(), "url": "https://example.invalid/x",
+                "companies": ["기아"], "firstSeen": "2026-12-03T09:00:00+09:00", "isNew": False, **extra}
+
+    def test_old_rows_get_current_names_12_19(self):
+        title = "현대·기아 등 자발적 시정조치(리콜)"
+        prev = self.old("ftcpress:old", title, related=[], dept="기업집단정책과")
+        items, _ = w.ftc_press(CFG, NOW, {"ftcPress": [prev]}, http(ftc_press_routes()))
+        row = {x["id"]: x for x in items}["ftcpress:old"]
+        self.assertEqual((row["companies"], row["firstSeen"]), (["기아", "현대차"], "2026-12-03T09:00:00+09:00"))
+        prev = self.old("motir:old", title, dept="자동차과", kind="보도자료", trade=None)
+        items, _ = w.motir(CFG, NOW, {"motir": [prev]}, http(motir_routes()))
+        self.assertEqual({x["id"]: x for x in items}["motir:old"]["companies"], ["기아", "현대차"])
+        prev = self.old("province:울산광역시:old", title, site="울산광역시")
+        items, _ = w.province(CFG, NOW, {"province": [prev], "provinceRead": ["울산광역시"]}, http(province_routes()))
+        self.assertEqual({x["id"]: x for x in items}["province:울산광역시:old"]["companies"], ["기아", "현대차"])

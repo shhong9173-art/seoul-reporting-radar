@@ -135,6 +135,18 @@ def company_patterns(cfg):
     return out
 
 
+def refresh_names(kept, patterns, related=False, all_names=False):
+    """남겨 둔 예전 줄(지금 읽은 목록 밖)도 출입처 이름을 지금 규칙으로 다시 붙인다 — 규칙을 고쳐도 지난 줄은 옛 이름 그대로였다
+    (12-19: 부처 보도자료 12-03 「현대·기아 등 자발적 시정조치(리콜)」 '기아'만. 공정위 보도·산업부·시·도 보도자료도 같은 꼴)."""
+    for iid, x in kept.items():
+        t = str(x.get("title") or "")
+        names = sorted({c for c, rx, rel in patterns if (all_names or not rel) and rx.search(t)})
+        row = {**x, "companies": names}
+        if related:
+            row["related"] = sorted({c for c, rx, rel in patterns if rel and rx.search(t)} - set(names))
+        kept[iid] = row
+
+
 def _input(row, name):
     m = re.search(rf'name="{name}"\s+value="([^"]*)"', row)
     return htmllib.unescape(m.group(1)).strip() if m else ""
@@ -606,6 +618,7 @@ def motir(cfg, now, previous, http):
             d, e = http.call("GET", x["url"])
             row["trade"] = {"period": f"{trade.group(1)}-{int(trade.group(2)):02d}", **(parse_trade(re.sub(r"(?s)<[^>]+>", " ", d.text)) if not e else {"error": e})}
         kept[x["id"]] = row
+    refresh_names(kept, patterns, all_names=True)
     keep_from = (now.date() - dt.timedelta(days=MOTIR_KEEP_DAYS)).isoformat()
     # 예전 실행이 남긴 업종 밖 줄도 같은 기준으로 다시 거른다
     items = sorted((x for x in kept.values() if str(x.get("date") or "") >= keep_from
@@ -679,6 +692,7 @@ def ftc_press(cfg, now, previous, http):
         old = prev.get(x["id"])
         kept[x["id"]] = {**x, "companies": names, "related": related, "firstSeen": (old or {}).get("firstSeen") or stamp,
                          "isNew": had and old is None}
+    refresh_names(kept, patterns, related=True)
     keep_from = (now.date() - dt.timedelta(days=FTC_PRESS_KEEP_DAYS)).isoformat()
     items = sorted((x for x in kept.values() if str(x.get("date") or "") >= keep_from),
                    key=lambda x: (x.get("date") or "", x["id"]), reverse=True)
@@ -753,9 +767,7 @@ def briefing(cfg, now, previous, http):
                          "isNew": x["ministry"] in seen_before and old is None}
     keep_from = (now.date() - dt.timedelta(days=BRIEFING_KEEP_DAYS)).isoformat()
 
-    # 예전 실행이 남긴 줄(지금 목록 두 쪽 밖)도 출입처 이름을 지금 규칙으로 다시 붙인다 — 규칙을 고쳐도 지난 줄은 옛 이름 그대로였다
-    for iid, x in kept.items():
-        kept[iid] = {**x, "companies": sorted({c for c, rx, rel in patterns if not rel and rx.search(str(x.get("title") or ""))})}
+    refresh_names(kept, patterns)
     # 설정 낱말을 좁히면 예전 실행이 남긴 줄도 같은 기준으로 다시 거른다
     items = sorted((x for x in kept.values() if str(x.get("date") or "") >= keep_from and (x.get("companies") or on_topic(x))),
                    key=lambda x: (x.get("date") or "", x["id"]), reverse=True)
@@ -826,6 +838,7 @@ def province(cfg, now, previous, http):
         old = prev.get(x["id"])
         kept[x["id"]] = {**x, "companies": names, "firstSeen": (old or {}).get("firstSeen") or stamp,
                          "isNew": x["site"] in seen_before and old is None}
+    refresh_names(kept, patterns)
     keep_from = (now.date() - dt.timedelta(days=BRIEFING_KEEP_DAYS)).isoformat()
     items = sorted((x for x in kept.values() if str(x.get("date") or "") >= keep_from and (x.get("companies") or on_topic(x))),
                    key=lambda x: (x.get("date") or "", x["id"]), reverse=True)
