@@ -45,6 +45,22 @@ class Rules(unittest.TestCase):
         career = "現) ○○전자㈜ 사외이사 / 現) △△화학 감사 / 現) 한국경영학회 이사 / 現) 기아 사외이사 / 前) ◇◇건설 사외이사"
         self.assertEqual(kc.current_directorships(career, OWN), ["現) ○○전자㈜ 사외이사", "現) △△화학 감사"])
 
+    def test_renamed_company_resolves_to_current_name_12_20(self):
+        # 12-20 화면: OCI 사외이사 김진일 경력 「포스코켐텍 대표이사」가 'DART 고유번호 못 찾음' — 지금 이름 포스코퓨처엠(같은 법인)으로 찾는다
+        table = {"포스코퓨처엠": [["00155276", "003670"]], "포스코홀딩스": [["00155319", "005490"]]}
+        idx = kc.org_index(table)
+        self.assertEqual(kc.resolve_org("포스코켐텍", idx), "00155276")
+        self.assertEqual(kc.resolve_org("(주)포스코케미칼", idx), "00155276")
+        self.assertEqual(kc.renamed_to("포스코켐텍", idx), "포스코퓨처엠")
+        self.assertIsNone(kc.renamed_to("포스코퓨처엠", idx))
+        self.assertIsNone(kc.resolve_org("포스코", idx))                       # 지주 전환으로 법인이 갈린 이름은 옮기지 않는다
+        # 재임 기간 확인(공식 제재)도 같은 표로
+        sidx = {}
+        for name, rows in table.items():
+            for k in kc.osn.org_keys(name):
+                sidx.setdefault(k, []).extend(rows)
+        self.assertEqual(kc.resolve_any(["포스코켐텍"], sidx), "00155276")
+
     def test_affiliate_recent(self):
         self.assertEqual(kc.affiliate_recent("2021~2024 현대모비스 전무 / 2025~현재 ○○대 교수", OWN, AS_OF), ["2021~2024 현대모비스 전무"])
         self.assertEqual(kc.affiliate_recent("2010~2015 현대모비스 전무", OWN, AS_OF), [])            # 3년 넘음
