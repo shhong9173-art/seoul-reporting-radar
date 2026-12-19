@@ -44,6 +44,26 @@ export function retryLine(retry, checks) {
   return `재시도 ${String(retry.at).slice(5, 16)}: ${every ? `출입처 ${cos.length}곳 전부 다시 조회` : `${cos.join(', ')} — 나머지 회사는 직전 결과`}`;
 }
 
+// 12-20: EPO가 연속 두 번 거절하면(403·검색 black) 그 주말 남은 재시도는 쉰다(epo_ops_watch.py ROBOT_PAUSE). 일요일 06:40이 마지막 재시도 칸이라
+// 그 뒤 결과에 '같은 주말 재시도 칸에 다시'라고 쓰면 아직 남은 조회가 있는 것처럼 읽힌다(12-20 화면). 다음 EPO 조회를 결과에 맞게 적는다.
+// 'robot' 기록 전 결과는 멈춘 까닭이 403·검색 black이면 1번으로 친다(파이썬과 같은 규칙).
+export function robotStreak(doc) {
+  const r = doc?.robot;
+  if (r && typeof r === 'object') return Number(r.streak) || 0;
+  return /RobotDetected|HTTP 403|검색 black/.test(String(doc?.throttle?.stopped ?? '')) ? 1 : 0;
+}
+
+export function nextEpoNote(doc) {
+  const n = robotStreak(doc);
+  if (n >= 2) {
+    const since = String(doc?.robot?.since ?? doc?.generatedAt ?? '?').slice(5, 16).replace('T', ' ');
+    return `EPO 거절 연속 ${n}번(${since} 실행부터) — 같은 주말 남은 재시도는 쉬고 다음 정기 칸(토 06:40)에 전체 한 번`;
+  }
+  const ms = Date.parse(String(doc?.generatedAt ?? ''));
+  if (Number.isFinite(ms) && new Date(ms + KST_MS).getUTCDay() === 0) return '이번 주말 재시도 칸은 끝 — 다음 정기 칸(토 06:40)에 전체 다시';
+  return '같은 주말 재시도 칸(토 14:40·일 06:40)에 그 회사만 다시';
+}
+
 export function ownFilingOnly(f) {
   const prios = f?.priorities ?? (f?.priority ? [f.priority] : []);
   return prios.length > 0 && prios.every((p) => (p.country ?? String(p.number ?? '').slice(0, 2)) === f.country && p.date && p.date === f.applicationDate);
@@ -72,7 +92,7 @@ export async function patentsAbroad(ctx, args) {
   const runNote = await runFailNote(ctx, 'epo-ops-watch.yml', doc.generatedAt);
   const out = [`해외 특허 공개(유럽 EP·국제 WO·미국 US · EPO OPS) · 출입처 ${checks.length}곳 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
     runNote,
-    `조회 정상 ${ok.length}/${checks.length}${waiting.length ? ` · 대기 ${waiting.length}곳(${[...new Set(waiting.map((c) => c.reason))].join(', ')}) — 같은 주말 재시도 칸(토 14:40·일 06:40)에 그 회사만 다시` : ''}`
+    `조회 정상 ${ok.length}/${checks.length}${waiting.length ? ` · 대기 ${waiting.length}곳(${[...new Set(waiting.map((c) => c.reason))].join(', ')}) — ${nextEpoNote(doc)}` : ''}`
       + `${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.status})`).join(', ')}` : ''}`,
     th.state || th.search ? `EPO 서버 신호(마지막 응답): ${EPO_STATE[th.state] ?? th.state ?? '?'} · 검색 ${EPO_LIGHT[th.search] ?? th.search ?? '?'}${th.perMinute != null ? `(분당 ${th.perMinute})` : ''}${th.stopped ? ` · 멈춤: ${epoKo(th.stopped)}` : ''}` : '',
     retryLine(doc.retry, checks),

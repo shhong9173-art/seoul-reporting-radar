@@ -6,6 +6,7 @@
 - 공정 이용(Fair use charter): 응답마다 X-Throttling-Control('idle|busy|overloaded (… search=green:30)')을 읽어
   검색이 red·black이거나 403(CLIENT.RobotDetected 등)이면 그 자리에서 멈춘다. 남은 회사는 대기(0건 아님 — 미확인)로 두고
   같은 주말 재시도 칸(토 14:40·일 06:40)에 그 회사들만 다시 묻는다. 회피·반복 호출은 하지 않는다(11-10 탐침: 1.2초 간격에서 robot 판정).
+  12-20: EPO가 연속 두 번 거절하면(403·검색 black) 그 주말 남은 재시도는 쉬고 다음 정기 칸(토 06:40)에 전체 한 번만 묻는다.
 - OPS 약관 3.2: 자료 그 자체를 공개하지 않는다 — 결과는 기자 전용 저장소(epo-patents)에만, Actions 로그엔 건수만.
 - 키·토큰은 저장·출력하지 않는다.
 - 12-18 미국 공개(US): 경쟁지 '美 특허 공개' [단독](8~12월 출입처 5건 — 현대차·기아 다중 로봇 제어·말로 하는 차량 제어·운전 손잡이,
@@ -107,6 +108,33 @@ def throttle(header):
 # (11-10 탐침: 1.2초 간격에서 robot 판정). 바쁨 12초·과부하 15초·여유 6초 — 회사 25곳 EP·WO와 미국을 다 읽어도 바쁨 13분 안팎
 # (실행 예산 25분 안). 회피가 아니라 더 천천히 묻는 것이다 — red·black·403이면 예전처럼 그 자리에서 멈춘다
 IDLE_GAP, BUSY_GAP, LOADED_GAP = 6.0, 12.0, 15.0
+# 12-20: 넓힌 간격(바쁨 12초)에서도 일요일 06:40 재시도가 회사 둘(요청 세 번, 27초) 만에 다시 RobotDetected — 주말 세 번 연속.
+# EP·WO 요청 꼴은 끝까지 읽은 12-12와 같다(설정·키 사용처 그대로). 우리 간격 문제로 보기 어렵고 까닭은 EPO만 안다(EPO 지원창구 문의 — 기자 조치).
+# 그래서 EPO가 연속 두 번 거절(403·검색 black)하면 같은 주말 남은 재시도는 쉬고, 다음 정기 칸(토 06:40, 전체 조회)에 한 번만 다시 묻는다.
+# 거절이 이어지는 동안 주 1회·요청 몇 번 — 'try again later'를 같은 주말에 거듭 어기지 않는다. 성공 응답이 오면 연속 수는 0으로.
+ROBOT_PAUSE = 2
+
+
+def robot_streak(doc):
+    """직전까지 EPO가 연속으로 거절(403·검색 black)한 실행 수 — 없으면 0.
+    'robot' 기록이 생기기 전 결과(12-19·12-20 RobotDetected)는 멈춘 까닭(throttle.stopped)이 403·검색 black이면 1로 친다."""
+    if not isinstance(doc, dict):
+        return 0
+    r = doc.get("robot")
+    if not isinstance(r, dict):
+        why = str((doc.get("throttle") or {}).get("stopped") or "")
+        return 1 if any(k in why for k in ("RobotDetected", "HTTP 403", "검색 black")) else 0
+    try:
+        return int(r.get("streak") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def robot_since(doc):
+    """연속 거절을 센 첫 실행 시각(MM-DD HH:MM). 'robot' 기록 전 결과는 그 결과의 실행 시각."""
+    r = (doc or {}).get("robot") if isinstance(doc, dict) else None
+    at = (r or {}).get("since") if isinstance(r, dict) else (doc or {}).get("generatedAt")
+    return str(at or "?")[5:16].replace("T", " ")
 
 
 def gap(state, color, per_min):
@@ -458,6 +486,11 @@ def skip_reason(previous, now, event=""):
         return "평일 실행(국내 공개 다시 잇기만)"
     if (previous or {}).get("status") == "complete":
         return "직전 결과(3일 안)가 완료"
+    n = robot_streak(previous)
+    if n >= ROBOT_PAUSE:
+        r = previous.get("robot") or {}
+        return (f"EPO 거절({r.get('code') or '403'}) 연속 {n}번({robot_since(previous)} 실행부터) — "
+                "같은 주말 남은 재시도는 쉼, 다음 정기 칸(토 06:40)에 전체 한 번")
     return "다시 부를 회사 없음"
 
 
@@ -476,6 +509,8 @@ def plan(previous, now, *, force=False):
         return None
     if previous.get("status") == "complete":
         return set()
+    if robot_streak(previous) >= ROBOT_PAUSE:
+        return set()   # 12-20: EPO가 연속으로 거절 — 같은 주말 남은 재시도는 쉼(3일 지나 다음 정기 칸은 위에서 전체 조회)
     return {c["company"] for c in (previous.get("checks") or []) + (previous.get("usChecks") or []) if c.get("status") != "ok"}
 
 
@@ -503,6 +538,8 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
             tok_err = str(e)[:120] if isinstance(e, TokenError) else f"토큰 요청 실패({type(e).__name__})"
     refreshed = False
     stopped = None
+    refused = None   # 12-20: EPO가 거절한 까닭(403 코드·검색 black) — 연속 거절 수(robot)에 쓴다
+    answered = 0     # 검색 요청에 EPO가 응답한 수(토큰 실패로 한 번도 못 물었으면 연속 수를 건드리지 않는다)
     last = {}
     found = {}
     checks = []
@@ -524,6 +561,7 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
                     headers={"Authorization": f"Bearer {token}", "Accept": "application/json", "User-Agent": UA,
                              "X-OPS-Range": f"{pos}-{pos + PAGE - 1}"})
             st, col, pm = throttle((getattr(r, "headers", None) or {}).get("X-Throttling-Control"))
+            answered += 1
             if st or col:
                 last = {"state": st, "search": col, "perMinute": pm, "at": stamp}
             code = fault(getattr(r, "text", ""))
@@ -543,6 +581,7 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
                 total = 0
             elif r.status_code == 403:
                 stopped = f"EPO {code or 'HTTP 403'} — 공정 이용 규칙상 이번 실행 멈춤"
+                refused = code or "HTTP 403"
                 err = stopped
                 break
             else:
@@ -551,6 +590,8 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
             wait = gap(st, col, pm)
             if wait is None:
                 stopped = f"EPO 검색 {col}(서버 {st}) — 공정 이용 규칙상 이번 실행 멈춤"
+                if col == "black":
+                    refused = refused or "검색 black"
             if wait is None or pos + PAGE > total or pos + PAGE > PAGE * MAX_PAGES:
                 break
             sleep(wait)
@@ -593,13 +634,14 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
                   if pc.get("status") == "ok" and pc.get("baseline") and pc.get("truncated") and (pc.get("window") or {}).get("to")}
 
     def page_through(q, max_pages):
-        nonlocal token, refreshed, stopped, last
+        nonlocal token, refreshed, stopped, last, refused, answered
         rows, total, pos, wait = [], 0, 1, MIN_GAP
         while True:
             r = get(SEARCH_URL, params={"q": q}, timeout=90,
                     headers={"Authorization": f"Bearer {token}", "Accept": "application/json", "User-Agent": UA,
                              "X-OPS-Range": f"{pos}-{pos + PAGE - 1}"})
             st, col, pm = throttle((getattr(r, "headers", None) or {}).get("X-Throttling-Control"))
+            answered += 1
             if st or col:
                 last = {"state": st, "search": col, "perMinute": pm, "at": stamp}
             code = fault(getattr(r, "text", ""))
@@ -617,12 +659,15 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
                 total = 0
             elif r.status_code == 403:
                 stopped = f"EPO {code or 'HTTP 403'} — 공정 이용 규칙상 이번 실행 멈춤"
+                refused = code or "HTTP 403"
                 return rows, total, stopped, wait
             else:
                 return rows, total, f"HTTP {r.status_code}{f' {code}' if code else ''}", wait
             wait = gap(st, col, pm)
             if wait is None:
                 stopped = f"EPO 검색 {col}(서버 {st}) — 공정 이용 규칙상 이번 실행 멈춤"
+                if col == "black":
+                    refused = refused or "검색 black"
             if wait is None or pos + PAGE > total or pos + PAGE > PAGE * max_pages:
                 return rows, total, None, wait
             sleep(wait)
@@ -709,6 +754,13 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
     kept = sorted((f for f in rechecked if str(f.get("date") or f.get("firstSeen") or "")[:10] >= (cut_us if f.get("country") == "US" else cut)),
                   key=lambda f: (str(f.get("date") or ""), f["id"]), reverse=True)[:MAX_FILINGS]
 
+    prev_robot = prev.get("robot") if isinstance(prev.get("robot"), dict) else None
+    if refused:
+        robot = {"streak": robot_streak(prev) + 1, "last": stamp, "code": refused,
+                 "since": (prev_robot or {}).get("since") or (prev.get("generatedAt") if robot_streak(prev) else None) or stamp}
+    else:
+        robot = prev_robot if not answered else None   # 한 번도 못 물었으면(토큰 실패 등) 직전 연속 수 그대로
+
     every = checks + us_checks
     oks = [c for c in every if c.get("status") == "ok"]
     waits = [c for c in every if c.get("status") == "waiting"]
@@ -726,6 +778,7 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
         "baselinedUs": sorted(baselined_us, key=lambda n: order.get(n, 999)),
         "usChecks": us_checks,
         "throttle": {**last, **({"stopped": stopped} if stopped else {})},
+        **({"robot": robot} if robot else {}),
         **({"retry": {"at": stamp, "companies": sorted(only, key=lambda n: order.get(n, 999))}} if only is not None else {}),
         "checks": checks, "filings": kept, "fresh": fresh, "seen": seen[-SEEN_KEEP:],
         "rules": RULES, "confirmedScoops": 0, "elapsedSec": round(clock() - t0),
@@ -734,6 +787,14 @@ def run(cfg, previous, now, *, key, secret, post, get, sleep=time.sleep, only=No
         doc["rechecked"] = {"at": stamp, "fixed": refixed, "dropped": redropped}
     annotate(doc, prev, kipris or {}, now, fresh=fresh)
     return doc
+
+
+def robot_note(doc):
+    n = robot_streak(doc)
+    if not n:
+        return ""
+    tail = ("같은 주말 남은 재시도는 쉬고 다음 정기 칸(토 06:40)에 한 번" if n >= ROBOT_PAUSE else "같은 주말 재시도 칸에 대기 회사만 다시")
+    return f" · EPO 거절 연속 {n}번({robot_since(doc)} 실행부터) — {tail}"
 
 
 def link_note(t, kipris):
@@ -810,7 +871,8 @@ def main():
     print(f"::notice title=epo-patents::상태 {doc['status']} · 회사 {' · '.join(f'{k} {v}' for k, v in sorted(counts.items()))}"
           f" · 저장 공개 {len(doc['filings'])} · 새 공개 {len(doc['fresh'])} · 기준선 회사 {len(doc['baselinedCompanies'])}"
           f" · EPO 서버 {th.get('state') or '?'}/검색 {th.get('search') or '?'}{' · ' + th['stopped'] if th.get('stopped') else ''}"
-          f" · 걸린 시간 {doc.get('elapsedSec', '?')}초(예산 {RUN_BUDGET_SEC}초)")
+          f" · 걸린 시간 {doc.get('elapsedSec', '?')}초(예산 {RUN_BUDGET_SEC}초)"
+          f"{robot_note(doc)}")
     us = doc.get("usChecks") or []
     us_ok = [c for c in us if c.get("status") == "ok"]
     print(f"::notice title=epo-patents-us::미국 공개 조회 정상 {len(us_ok)}/{len(us)} · 받은 {sum(c.get('got', 0) for c in us_ok)}"
