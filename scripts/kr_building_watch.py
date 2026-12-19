@@ -479,7 +479,7 @@ def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, cloc
                 p.setdefault("archPaged", previous.get("generatedAt"))
     ttl = (now - dt.timedelta(days=PARCEL_TTL_DAYS)).isoformat()
     checks, refused = [], None
-    addr_ok = addr_fail = addr_left = streak = 0
+    addr_ok = addr_fail = addr_left = streak = addr_exc = 0
     addr_errs = {}
     unreachable = False
     start = clock()
@@ -520,6 +520,7 @@ def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, cloc
             k = error_kind(e)
             addr_errs[k] = addr_errs.get(k, 0) + 1
             addr_fail += 1
+            addr_exc += 1
             streak = streak + 1 if conn else 0
             unreachable = streak >= CONNECT_STREAK
     prev_addr = next((c for c in (previous or {}).get("checks") or [] if c.get("source") == "주소 변환"), None)
@@ -535,6 +536,12 @@ def run(keys, factories, *, now, previous=None, get=None, sleep=time.sleep, cloc
     elif addr_left:
         checks.append({"source": "주소 변환", "status": "partial", "returned": addr_ok, "failed": addr_fail,
                        "error": f"시간 한도 — 남은 {addr_left}곳은 다음 실행"})
+    elif addr_exc:
+        # 12-19: 연속 한도 밑의 접속·응답 오류(띄엄띄엄 시간 초과)도 그 공장은 이번에 건축인허가를 못 봤다 — '지번 못 찾음'(주소 자체 문제)과 달리
+        # 다음 실행에 풀리는 일시 오류라 'ok'가 아니라 partial로 적는다(그 공장 0건은 미확인)
+        checks.append({"source": "주소 변환", "status": "partial", "returned": addr_ok, "failed": addr_fail,
+                       "errors": dict(sorted(addr_errs.items(), key=lambda kv: -kv[1])[:5]),
+                       "error": f"주소 변환 오류 {addr_exc}곳 — 그 공장은 이번에 건축인허가 미확인, 다음 실행에 다시"})
     else:
         checks.append({"source": "주소 변환", "status": "ok", "returned": addr_ok, "failed": addr_fail,
                        **({"errors": dict(sorted(addr_errs.items(), key=lambda kv: -kv[1])[:5])} if addr_errs else {})})
