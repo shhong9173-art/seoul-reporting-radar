@@ -165,6 +165,27 @@ def refresh_board_word(e):
     return {**e, "flags": flags, "text": text, **beat_extra(origins)}
 
 
+def refresh_beat_text(e):
+    """저장된 항목의 출입처 표시 대목(경력 「…」)을 지금 마디 규칙으로 다시 — 12-20 화면: SFA넥셀 김성현 줄(12-15 저장)이 #2254 뒤에도
+    「LG화학 전무 (1998」로 남았다. 다시 읽은 출입처가 같을 때만 대목 글자만 바꾼다(등급·낱말·처음 잡힌 때는 그대로)."""
+    career = (e.get("person") or {}).get("career")
+    flags = e.get("flags") or []
+    idx = next((i for i, f in enumerate(flags) if str(f.get("kind") or "").startswith("출입처 ") and str(f.get("text") or "").startswith("경력 「")), None)
+    if idx is None or not career:
+        return e
+    origins = [o for o in beat_origin(career) if not same_group(e.get("company"), o["beat"])]
+    f = flags[idx]
+    if not origins or sorted({o["beat"] for o in origins}) != sorted(f.get("beats") or []):
+        return e
+    m = re.match(r"경력 「(.*)」(.*)$", f["text"], re.S)
+    seg = " / ".join(o["text"] for o in origins[:3])
+    if not m or m.group(1) == seg:
+        return e
+    out = [*flags]
+    out[idx] = {**f, "text": f"경력 「{seg}」{m.group(2)}"}
+    return {**e, "flags": out}
+
+
 def refresh_board_alumni(alumni):
     """명단 순환이 다시 돌기 전 저장된 '출입처 출신 타사 등기임원' 줄도 같은 규칙으로(경력 마디만 남아 있어 그것으로 다시 본다)."""
     for rows in alumni.values():
@@ -219,8 +240,36 @@ def drop_duplicate_filings(events):
 
 # ---------- career rules ----------
 
+# 12-20: 괄호 안 날짜(「LG화학 전무 (1998.01~)」·「현대차 이사 (2015~2018) / 기아 대표」)를 SEG가 '(' 바로 뒤에서 잘라
+# 「LG화학 전무 (」·「1998.01~)」로 나눴다(SFA넥셀 대표이사 변경 경력표 '입사일' 칸이 이 꼴). 괄호 날짜는 통째로 한 마디에 붙인다 —
+# 경력 칸이 날짜로 시작하면(「(2015~2018) 현대차 이사 (2018~) 기아 대표」) 날짜가 뒤 직함 머리, 아니면 앞 직함 꼬리(그 뒤에서 끊음)
+PAREN_DATE = re.compile(r"\(\s*(?:(?:19|20)\d{2}|['’]?\d{2}(?=\s*[.\-~∼–년]))[\d\s.\-~∼–년월일]*(?:현\s*재|현)?\s*\)")
+# 마디 머리나 꼬리의 괄호 날짜가 '~현재'로 끝나면 현직 마디(「(2018~현재) 삼성 이사」·「LG화학 전무 (2019~현재)」). 입사일만 적은 '(1998~)'는 아니다
+PAREN_NOW = re.compile(r"^\s*\([^()]*~\s*(?:현\s*재|현)\s*\)|\([^()]*~\s*(?:현\s*재|현)\s*\)\s*$")
+DATE_FIRST = re.compile(r"\s*[-·•]?\s*\(?\s*(?:(?:19|20)\d{2}|['’]\d{2})")
+
+
 def segments(text):
-    return [s.strip() for s in SEG.split(str(text or "")) if s and s.strip()]
+    t = str(text or "")
+    parts = re.split(f"({PAREN_DATE.pattern})", t)
+    date_first = bool(DATE_FIRST.match(t))
+    out, cur = [], ""
+    for i, part in enumerate(parts):
+        if i % 2:                                   # 괄호 날짜
+            if date_first:
+                out.append(cur)
+                cur = part
+            else:
+                out.append(f"{cur.rstrip()} {part}")
+                cur = ""
+            continue
+        pieces = SEG.split(part)
+        cur += pieces[0]
+        for piece in pieces[1:]:
+            out.append(cur)
+            cur = piece
+    out.append(cur)
+    return [s.strip() for s in out if s and s.strip()]
 
 
 CURRENT = re.compile(r"\s*(?:現|현\s*\)|현\s*[:：]|현재\s|\(현\))")
@@ -276,7 +325,7 @@ def beat_origin(career):
             first = title.group(0) + (" " + paren.group(1) if paren else "")
             # 12-19 운영: 애경산업 기타비상무이사 경력 「현) 태광산업㈜ 대표이사」가 '출입처 태광 출신'으로 나왔다 — 지금 그 자리에 있다고
             # 경력 칸이 적은 마디(現·현)·현재)는 출신이 아니라 현직 겸임으로 따로 적는다
-            out.append({"beat": beat, "alias": a, "text": seg[:120], "now": bool(CURRENT.match(seg)),
+            out.append({"beat": beat, "alias": a, "text": seg[:120], "now": bool(CURRENT.match(seg) or PAREN_NOW.search(seg)),
                         "senior": bool(SENIOR.search(first)) and not re.search(r"사외이사|독립이사|비상무", first),
                         "board": bool(re.search(r"사외이사|독립이사|비상무", first))})
     return out
@@ -899,7 +948,7 @@ def run(key, *, now=None, previous=None, get=None, sleep=time.sleep, registry=No
     codes, missing = gw.resolve_codes(names, registry, table)
     codes.pop("_spellings", None)
     beat_codes = {n: c for n, c in codes.items()}
-    old = {e["id"]: refresh_board_word(refresh_owner_flags(e)) for e in prev.get("events") or [] if isinstance(e, dict) and e.get("id")}
+    old = {e["id"]: refresh_beat_text(refresh_board_word(refresh_owner_flags(e))) for e in prev.get("events") or [] if isinstance(e, dict) and e.get("id")}
     refresh_board_alumni(state["alumni"])
     if prev and prev.get("agmParse") != AGM_PARSE_VERSION:
         # 경력 칸 읽는 법이 바뀌면 저장된 이사 후보의 소집공고를 다시 읽을 수 있게 '본 접수번호'에서 뺀다(되짚기·3일 목록에 다시 오르면 읽힘)
