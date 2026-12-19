@@ -1740,9 +1740,20 @@ class DutyRates(unittest.TestCase):
                "prior": {"final": {"rates": {"HD현대일렉트릭": 0.0, "일진전기(관련)": 0.0, "LS일렉트릭": 4.32, "효성중공업(관련)": 4.32}, "othersRate": None}}}
         self.assertEqual(w.rate_change(row), [])
         row["prior"]["final"]["rates"]["LS일렉트릭"] = 0.0
-        self.assertEqual(w.rate_change(row), [])   # 0→4.32는 5%p도, 5% 이상도 아님
+        self.assertEqual(w.rate_change(row), [("LS일렉트릭", 4.32, 0.0)])   # 12-19: 0→4.32는 관세가 새로 붙음(미소마진↔2% 이상)
+        row["prior"]["final"]["rates"]["LS일렉트릭"] = 1.5
+        self.assertEqual(w.rate_change(row), [])   # 1.5→4.32는 원래부터 관세가 있었고 5%p 안
+        row["prior"]["final"]["rates"]["LS일렉트릭"] = 0.0
+        row["rateTable"]["rates"]["LS일렉트릭"]["rate"] = 1.9
+        self.assertEqual(w.rate_change(row), [])   # 0→1.9는 2% 아래
         row["rateTable"]["rates"]["LS일렉트릭"]["rate"] = 6.1
         self.assertEqual(w.rate_change(row), [("LS일렉트릭", 6.1, 0.0)])
+        # 12-19 용접 송유관 최종: 세아제강 4.55%→0.00%는 관세가 사라짐 — 다른 매체 [단독]이 0.6시간 뒤
+        line = {"title": "Welded Line Pipe From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024",
+                "rateTable": {"rates": {"세아제강": {"rate": 0.0, "via": "표"}}}, "prior": {"final": {"rates": {"세아제강": 4.55}, "othersRate": None}}}
+        self.assertEqual(w.rate_change(line), [("세아제강", 0.0, 4.55)])
+        line["rateTable"]["rates"]["세아제강"]["rate"] = 0.66
+        self.assertEqual(w.rate_change(line), [])   # 0.66%는 미소마진이 아님
         row["title"] = "Passenger Vehicle and Light Truck Tires From the Republic of Korea: Final Results of the Expedited First Sunset Reviews of the Antidumping Duty Orders"
         self.assertEqual(w.rate_change(row), [])
         inv = {"title": "Certain Steel Wire From the Republic of Korea: Affirmative Preliminary Determination of Sales at Less-Than-Fair-Value",
