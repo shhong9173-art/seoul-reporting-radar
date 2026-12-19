@@ -1101,6 +1101,41 @@ class EndRetry(unittest.TestCase):
         self.assertEqual((api.calls.count("영풍"), doc["checks"][0].get("retried")), (2, None))
 
 
+class UnreachableStopTest(unittest.TestCase):
+    """12-19: 전체 실패 실행 7번이 모두 첫 검색부터 30개 다 ConnectTimeout으로 6분(실행 시간 한도)을 다 썼다 — 앞 4개가 연결 실패면 멈춘다."""
+
+    def test_four_connect_failures_with_no_success_stop_the_run(self):
+        calls = []
+        Timeout = type("ConnectTimeout", (Exception,), {})
+
+        def down(url, params=None, timeout=None):
+            calls.append(params.get("factManageNm"))
+            raise Timeout("x")
+        total = sum(len(c["terms"]) for c in CFG["companies"])
+        doc = w.run(CFG, now=T0, previous=None, key="k", get=down, sleep=lambda s: None)
+        self.assertEqual(doc["status"], "failed")
+        self.assertEqual(len(calls), w.UNREACHABLE_STOP * 2)          # 검색어 4개 × (1번 + 3초 뒤 1번), 끝 다시 묻기 없음
+        err = doc["checks"][0]["error"]
+        self.assertTrue(err.startswith(f"이 실행에서 원천에 연결 안 됨 — 처음 검색 4개 모두 연결 실패, 남은 {total - 4}개는 묻지 않고 멈춤"), err)
+        self.assertNotIn("이번 실행 멈춤", err)
+
+    def test_a_success_first_keeps_asking_every_term(self):
+        calls = []
+        Timeout = type("ConnectTimeout", (Exception,), {})
+        api = Api(world(T0))
+        first = CFG["companies"][0]["terms"][0]
+
+        def flaky(url, params=None, timeout=None):
+            calls.append(params.get("factManageNm"))
+            if params.get("factManageNm") != first:
+                raise Timeout("x")
+            return api(url, params=params, timeout=timeout)
+        total = sum(len(c["terms"]) for c in CFG["companies"])
+        doc = w.run(CFG, now=T0, previous=None, key="k", get=flaky, sleep=lambda s: None, clock=lambda: 0)
+        self.assertEqual(len(set(calls)), total)                       # 하나라도 됐으면 실행기 탓이 아니다 — 다 묻는다
+        self.assertNotIn("연결 안 됨", doc["checks"][0].get("error", ""))
+
+
 class TierCapTest(unittest.TestCase):
     """11-08 기자 판정: 굴뚝 항목 16건 모두 킬('실시간 초과 값만으로는 애매'·정기보수·'뒷받침할 증거가 없음') — 실시간 신호만으로 A 없음,
     배출구 하나하나의 신호는 C, 남는 B는 사업장 가동 중단·새 배출구·새 사업장·사업장 오래 빠짐·하루 넘게 1.5배 넘는 초과."""
