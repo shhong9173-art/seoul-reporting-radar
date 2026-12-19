@@ -89,6 +89,15 @@ class Letterhead(unittest.TestCase):
                          "Hyundai Motor Group Breaks Ground on New R&D Center in India")
         self.assertEqual(w.strip_letterhead(cover + "short"), cover.strip() + " short")   # 뒤가 너무 짧으면 그대로
         self.assertEqual(w.strip_letterhead(to.strip() + ","), "")                          # 받는 곳 주소뿐 — 본문 없음
+        # 12-19 운영: 현대차그룹 보도자료의 그룹 머리글·면책 문구 뒤부터
+        hmg = ("Hyundai Motor Group 12 Heolleung-ro, Seochogu, Seoul, 06797, Korea www.hyundaimotorgroup.com Disclaimer: Hyundai Motor Group believes the "
+               "information contained herein to be accurate at the time of release. However, the company m ay upload new or updated information if required "
+               "and assumes that it is not liable for the accuracy of the information. ")
+        body = "Hyundai Motor Group Breaks Ground on New R&D Center in India to Advance Global Development Capabilities"
+        self.assertEqual(w.strip_letterhead(hmg + body), body)
+        self.assertEqual(w.strip_letterhead(hmg + "short"), (hmg + "short").strip())          # 뒤가 너무 짧으면 그대로
+        self.assertEqual(w.strip_letterhead(hmg[:300]), hmg[:300].strip())                    # 면책 문구가 잘려 끝 문장이 없으면 그대로
+        self.assertEqual(w.strip_letterhead(cover + hmg + body), body)                       # 붙여 보내는 공문 뒤에 와도
 
 
 class Run(unittest.TestCase):

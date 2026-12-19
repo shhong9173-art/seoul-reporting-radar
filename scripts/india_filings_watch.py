@@ -128,6 +128,12 @@ COVER_LETTER = re.compile(r"^.{0,200}?\bPlease find (?:enclosed|attached)\b.{0,5
 ADDRESS_ONLY = re.compile(r"^(?:Date\s*:.{0,40}?)?\s*To,?\s.{0,400}(?:Stock Exchange|Dalal Street|Exchange Plaza)", re.S | re.I)
 
 
+# 12-19 운영: 현대차그룹 보도자료 첨부는 그룹 머리글(「Hyundai Motor Group 12 Heolleung-ro, Seocho-gu … www.hyundaimotorgroup.com」)과
+# 면책 문구(「Disclaimer: Hyundai Motor Group believes the information … not liable for the accuracy …」)로 시작해 첫머리 600자가 본문(인도 R&D센터
+# 착공)을 못 보였다 — 면책 문구 끝 문장까지 떼고 그 뒤부터(뒤가 너무 짧으면 그대로)
+GROUP_DISCLAIMER = re.compile(r"^.{0,300}?\bDisclaimer\s*:.{0,500}?\b(?:liable|liability)\b[^.]{0,300}\.\s*", re.S | re.I)
+
+
 def strip_letterhead(text):
     t = LETTERHEAD.sub("", text, count=1).strip()
     m = SUBJECT_START.search(t[:600])
@@ -136,7 +142,9 @@ def strip_letterhead(text):
     elif not SUBJECT_START.search(t) and ADDRESS_ONLY.match(t):
         return ""
     rest = COVER_LETTER.sub("", t, count=1).strip()
-    return rest if len(rest) >= 40 else t
+    t = rest if len(rest) >= 40 else t
+    d = GROUP_DISCLAIMER.sub("", t, count=1).strip()   # 붙여 보내는 공문 뒤의 그룹 머리글·면책 문구도
+    return d if d != t and len(d) >= 40 else t
 
 
 def pdf_head(content, n=600):
