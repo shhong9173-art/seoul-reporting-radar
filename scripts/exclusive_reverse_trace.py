@@ -400,6 +400,13 @@ def build(press, reviews=None, *, now=None, max_candidates=400, history=None,
     all_candidates={row["id"]:row for row in history_rows if candidate(row)}
     for row in press["items"]:
         if candidate(row):
+            # 12-19: 기보도 색인 줄의 회사는 그 기사를 찾은 검색어 회사라 제목의 회사가 빠질 수 있다 — 「[단독] 현대제철·포스코 美 제철소 단지,
+            # 사탕수수 농가 반대로…」가 [기아·현대차]로만 남아 역추적이 현대제철·포스코 항목과 맞대지 못했다. 같은 기사가 [단독] 색인에도 있으면
+            # 그쪽이 제목에서 읽은 회사를 앞에 붙인다(기보도 색인 회사는 지우지 않는다)
+            seen=all_candidates.get(row["id"])
+            extra=[c for c in (seen or {}).get("companies") or [] if c not in (row.get("companies") or [])]
+            if extra:
+                row={**row,"companies":list(dict.fromkeys(extra+list(row["companies"])))[:8]}
             all_candidates[row["id"]]=row
     folded=fold_same_story(list(all_candidates.values()),keep=set(labelled)|set(evidence_priority_ids or ()))
     others={}

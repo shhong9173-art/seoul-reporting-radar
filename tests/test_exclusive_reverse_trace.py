@@ -341,6 +341,24 @@ class ExclusiveReverseTrace(unittest.TestCase):
         out=build(index(row),history=history,now=NOW)
         self.assertEqual(out["totalObservedExclusiveHeadlines"],1)
 
+    def test_title_companies_from_history_are_kept_on_press_row_12_19(self):
+        title="[단독] 현대제철·포스코 美 제철소 단지, 사탕수수 농가 반대로 철도 부..."
+        hist=article("a",title,company="현대제철")
+        hist.update(companies=["현대제철","포스코"],rssIndexedHeadlineOnly=True,
+            publisherOriginalUrlVerified=False)
+        press=article("a",title,company="기아")
+        press["companies"]=["기아","현대차"]
+        history={
+            "status":"historical_industry_exclusive_rss_partial_index",
+            "generatedAt":"2026-10-18T21:00:00+09:00",
+            "itemCount":1,"items":[hist],"windowHealth":{},
+            "allDomesticIndustryExclusivesCovered":False,"confirmedScoops":0}
+        out=build(index(press),history=history,now=NOW)
+        self.assertEqual(out["totalObservedExclusiveHeadlines"],1)
+        self.assertEqual(out["items"][0]["companies"],["현대제철","포스코","기아","현대차"])
+        same=build(index(dict(press,companies=["현대제철","포스코"])),history=history,now=NOW)
+        self.assertEqual(same["items"][0]["companies"],["현대제철","포스코"])   # 같으면 그대로
+
     def test_invalid_historical_data_fails_instead_of_erasing_verified_history(self):
         row=article("a","[단독] 포스코 후판 증설",company="포스코")
         row.update(rssIndexedHeadlineOnly=True,
