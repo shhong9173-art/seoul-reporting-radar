@@ -1102,6 +1102,10 @@ class Screen(unittest.TestCase):
         self.assertIn("본문에만", ev[0]["why"])
         # 제목에 기술 낱말이 있으면 지금처럼
         self.assertEqual(s.judge(torque, ch(("기아, 로봇 관절 토크 센서 개발", "로봇 관절용 토크 센서")), now=now)[0], "관련 보도 있음")
+        # 12-20 05:15: 같은 회사 다른 로봇 특허 단독(로봇 타스크 제어)은 화제 낱말 '로봇'만 겹쳐 근거가 아니다 — 앞 낱말 '토크'가 제목에 있어야
+        rival = ch(("[단독] 기아, '작업마다 스스로 행동계획 바꾸는 로봇' 기술 특허 출원", ""))
+        self.assertEqual(s.judge(torque, rival, now=now)[0], "미보도 후보")
+        self.assertEqual(s.judge(torque, ch(("기아, 로봇 토크 센서 특허 출원", "")), now=now)[0], "관련 보도 있음")
 
     def test_nhtsa_single_complaint_is_not_screened(self):
         # 12-18 20:33 심사 '미보도 후보' 4번째(clues.json 266d6c3eab239ea2) — 번호뿐인 미국 소비자 불만 한 건
