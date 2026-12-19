@@ -226,6 +226,21 @@ class Insolvency(unittest.TestCase):
         self.assertEqual((chk["status"], chk["pending"]), ("partial", 4))  # 스틸 3 + M&A 1
         self.assertTrue(all(e["tier"] == "C" and e["match"] == "name" for e in doc["events"]))  # 공장등록 없음 → 이름 낱말만
 
+    def test_one_failed_lookup_is_partial_and_names_the_firm_12_19(self):
+        # 12-19 운영: '공장등록 업종 조회 ok(1건 실패(ConnectionError))' — 실패한 회사는 화면에 안 나오는데 상태가 ok였다
+        post, get, calls = fakes()
+
+        def flaky(url, params=None, headers=None, timeout=None):
+            if url == k.FACTORY_API and params["cmpnyNm"] == "한빛오토텍":
+                raise ConnectionError("reset")
+            return get(url, params=params, headers=headers, timeout=timeout)
+        doc = k.run("key", now=NOW, previous=None, post=post, get=flaky, sleep=lambda s: None, watchlist={})
+        chk = [c for c in doc["checks"] if c["source"] == "공장등록 업종 조회"][0]
+        self.assertEqual(chk["status"], "partial")
+        self.assertIn("한빛오토텍: ", chk["error"])
+        self.assertIn("업종 미확인", chk["error"])
+        self.assertNotIn("주식회사 한빛오토텍", {e["company"] for e in doc["events"]})
+
     def test_court_failures_are_not_zero(self):
         post, get, _ = fakes(fail_courts={c for c, _ in k.COURTS})
         doc = k.run("key", now=NOW, previous=None, post=post, get=get, sleep=lambda s: None, watchlist={})
