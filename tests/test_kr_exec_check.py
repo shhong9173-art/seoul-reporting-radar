@@ -176,6 +176,9 @@ class Runs(unittest.TestCase):
     def test_news_budget_and_failure(self):
         doc = self.go(news_budget=2)
         self.assertTrue(any(c["source"] == "네이버 뉴스" and c.get("pending") for c in doc["checks"]))
+        wait = next(c for c in doc["checks"] if c["source"] == "네이버 뉴스" and c.get("pending"))
+        self.assertNotIn("error", wait)   # 12-19: 한도 대기는 실패가 아니다(digest.mjs·screen.mjs는 error 없는 partial+pending만 대기로 셈)
+        self.assertEqual((wait["status"], wait["pendingWhat"], wait["pendingUnit"]), ("partial", "검색", "명"))
         self.news = lambda q: {"status": "failed", "items": []}
         doc2 = self.go()
         self.assertTrue(any(c["source"] == "네이버 뉴스" and "검색 실패" in c.get("error", "") for c in doc2["checks"]))

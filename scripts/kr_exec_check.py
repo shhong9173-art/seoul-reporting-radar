@@ -899,8 +899,10 @@ def run(key, *, now=None, previous=None, exec_doc=None, market_doc=None, get=Non
     if news_fail:
         checks.append({"source": "네이버 뉴스", "status": "partial", "error": f"검색 실패 {news_fail}명(다음 실행 다시)"})
     if budget[0] <= 0:
-        checks.append({"source": "네이버 뉴스", "status": "partial", "pending": sum(1 for p in people if p.get("newsStatus") not in ("ok", "cached")),
-                       "error": "한 실행 검색 한도 — 남은 사람은 다음 실행"})
+        # 12-19: 한도는 설계된 대기다 — error를 달면 화면이 '일부 실패(네이버 뉴스 — 이번 실행 처음 실패)'로 셌다(digest.mjs waiting은 error 없는 partial+pending)
+        left = sum(1 for p in people if p.get("newsStatus") not in ("ok", "cached"))
+        checks.append({"source": "네이버 뉴스", "status": "partial" if left else "ok", "pending": left, "pendingWhat": "검색", "pendingUnit": "명",
+                       "pendingWhy": "한 실행 검색 한도, 남은 사람은 다음 실행에서 이어 검색"})
     if article_counts:
         # 본문을 읽고 내린 판정(연결·언급·미연결·처분 문맥)은 실패가 아니다 — 못 읽은 것만 '미확인'
         unresolved = sum(v for k, v in article_counts.items() if k not in REUSABLE_BODY)
