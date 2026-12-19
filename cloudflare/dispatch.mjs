@@ -432,7 +432,9 @@ export function rerunLine(log, now) {
     && now.getTime() >= Date.parse(e.at ?? ''));
   if (!rows.length) return null;
   const hm = (iso) => new Date(Date.parse(iso) + KST_MS).toISOString().slice(11, 16);
-  const one = (e) => `${String(e.workflow ?? '').replace(/\.yml$/, '')} ${hm(e.at)}(${e.rerunWhy === 'outage' ? '앞 실행 접속 장애' : '앞 실행 실패'}${e.status === 'ok' ? '' : ` — 요청 ${e.status}`})`;
+  // 12-19: 취소된 실행(scoop-radar — 다음 실행에 밀려 취소)을 다시 요청한 것은 '실패'가 아니다(12-19 09:00 scoop-radar가 '앞 실행 실패'로 적힘)
+  const why = { outage: '앞 실행 접속 장애', cancelled: '앞 실행 취소됨' };
+  const one = (e) => `${String(e.workflow ?? '').replace(/\.yml$/, '')} ${hm(e.at)}(${why[e.rerunWhy] ?? '앞 실행 실패'}${e.status === 'ok' ? '' : ` — 요청 ${e.status}`})`;
   return `자동 다시 요청(최근 24시간) ${rows.length}건: ${rows.slice(0, 4).map(one).join(', ')}${rows.length > 4 ? ' 외' : ''}`;
 }
 
