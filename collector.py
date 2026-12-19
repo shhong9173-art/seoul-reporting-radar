@@ -99,14 +99,23 @@ def failure_summary(checks,items,threshold=10):
     return (f"국내 뉴스 수집 {items}건(문턱 {threshold}) — 검색 {len(checks)}개 중 실패 {len(bad)}"
             f"{f'({detail})' if detail else ''} · 최근 기사 없음 {empty}")
 
-def parse_feed(category,query,global_feed=False,source_hint='',provider='bing',checks=None):
+def parse_feed(category,query,global_feed=False,source_hint='',provider='bing',checks=None,retry_wait=2.0):
     # 12-18: 구글 뉴스 RSS는 부르지 않는다(robots.txt) — 국내는 네이버 1순위(parse_domestic), 외신 묶음은 빙
     checks=FEED_CHECKS if checks is None else checks
     start=time.monotonic()
     terms=query_terms(query) if provider=='naver' else []
     try:
         raw=naver_rss(query) if provider=='naver' else get(feed_url(provider,query,global_feed))
-        root=ET.fromstring(raw)
+        try:
+            root=ET.fromstring(raw)
+        except ET.ParseError:
+            # 12-19 운영: 외신(빙) 검색 8개 중 하나가 09:31·10:11·13:11 실행에서 75~126ms 만에 XML 해석 오류(ParseError 4)로 끝나
+            # 자동차 뉴스 수집이 '일부 질의 실패'로 떴다(앞뒤 실행·나머지 검색은 정상). 받은 본문은 남지 않아 원인은 미확인 —
+            # 빙만 잠깐 뒤 한 번 더 묻는다. 두 번째도 깨지면 그대로 형식 오류(0건 아님)로 남긴다.
+            if provider!='bing' or not retry_wait:raise
+            time.sleep(retry_wait)
+            raw=get(feed_url(provider,query,global_feed))
+            root=ET.fromstring(raw)
         if root.tag!="rss" or root.find("channel") is None:
             raise ValueError("rss_channel_missing")
     except Exception as exc:
