@@ -99,6 +99,20 @@ class ProductionRssDateAndIdentity(unittest.TestCase):
         h=NAMESPACE["FEED_CHECKS"][-1]
         self.assertEqual((h["status"],h["errorType"]),("malformed_rss","ParseError_4"))
 
+    def test_control_character_in_feed_is_dropped_not_a_failure_12_19(self):
+        # 12-19 17:11: 다시 물어도 같은 ParseError 4 — 제목 속 XML 금지 제어 문자는 지우고 읽는다(다시 묻지 않음)
+        pub=format_datetime(datetime.now(KST)-timedelta(minutes=30))
+        body=rss([("Hyundai\x0b plant\x1f update",pub,"https://news.example/a","Reuters")])
+        calls=[]
+        def get(url):
+            calls.append(url)
+            return body
+        NAMESPACE["get"]=get
+        rows=parse_feed("글로벌","site:reuters.com (automotive)",True,source_hint="Reuters",retry_wait=0.01)
+        self.assertEqual(len(calls),1)
+        self.assertEqual([r["title"] for r in rows],["Hyundai plant update"])
+        self.assertEqual(NAMESPACE["FEED_CHECKS"][-1]["status"],"checked_recent_rows")
+
     def test_bing_http_error_is_not_asked_again_here_12_19(self):
         import urllib.error
         calls=[]
