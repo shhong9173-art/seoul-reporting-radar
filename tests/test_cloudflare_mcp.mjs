@@ -10617,6 +10617,8 @@ test('kr exec check: the per-run Naver search budget is a wait, not a failure', 
   const line = (await call('radar_health', {}, opts)).text.split('\n').find((l) => l.includes('문제 임원 점검'));
   assert.match(line, /네이버 뉴스 검색 대기 12명\(한 실행 검색 한도, 남은 사람은 다음 실행에서 이어 검색\)/);
   assert.doesNotMatch(line, /일부 실패|처음 실패|⚠/);
+  // kr_signals exec 머리의 '미확인:'도 '일부만 읽음' 대신 몇 명이 왜 남았는지
+  assert.match((await call('kr_signals', { section: 'exec' }, opts)).text, /\n미확인: 네이버 뉴스\(검색 대기 12명 — 한 실행 검색 한도, 남은 사람은 다음 실행에서 이어 검색\)\n/);
 });
 
 test('kr building: permits of a plant no longer in the plant list are hidden before the next building run', async () => {
