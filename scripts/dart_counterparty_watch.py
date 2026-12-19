@@ -10,7 +10,7 @@
 - 판정: 양수·양도·취득·처분·합병·분할·영업 공시는 원문 앞 4,000자(서식 본문)에 출입처 이름이 나오면, 공급계약은 '계약상대' 칸
   (dart_contract_tables) 또는 그 낱말 뒤 200자에 나오면, 생산중단은 앞 4,000자 어디든. 출입처 자신의 공시는 뺀다(출입처 공시 감시 몫).
   같은 그룹 계열사의 공시(현대글로비스↔현대차 등)는 그룹 내 거래라 참고(C).
-- 등급: 자산·영업·지분 거래 상대 A, 공급계약 해지 A, 공급계약 500억원 이상 A·그 미만 B, 생산중단(출입처 언급)·투자판단 B.
+- 등급: 자산·영업·지분 거래 상대 A, 공급계약 해지 A, 영업정지 공시에 이름 A, 공급계약 500억원 이상 A·그 미만 B, 생산중단(출입처 언급)·투자판단 B.
 - 첫 실행은 기준선. 결과는 기자 전용 저장소로만. 공개 로그는 건수만. 조회 실패는 0건이 아니라 미확인.
 """
 from __future__ import annotations
@@ -88,6 +88,11 @@ KIND = re.compile(r"단일판매|공급계약|생산중단|양수|양도|취득|
 DEAL = re.compile(r"양수|양도|취득|처분|합병|분할")
 LABEL = re.compile(r"계약\s*상대|거래\s*상대|상대방|양수인|양도인|매수인|매도인|발행회사|고객사|납품처|발주처")
 PARTY = re.compile(r"거래\s*상대방\s*(?:회사명\s*\(\s*성명\s*\)|회사명|성명)")
+# 12-19 kr_signals(counterparty): 한국내화 「주요사항보고서(영업정지)」(20261217000378 — 「현대제철이 고로 조업 축로 용역거래를 2026년 12월 31일을
+# 기점으로 더 이상 연장하지 않고 종료하기로 결정함」)이 '→ 현대제철 · 자산·영업·지분 거래 상대'로 떴다. 영업정지는 양수도가 아니다 —
+# 출입처가 거래를 끊어 공시 회사가 그 영업을 멈춘 것이라 공급계약 해지와 같은 무게(A)로 두고, 이름만 바르게 적는다
+SUSPEND = re.compile(r"영업\s*정지")
+SUSPEND_ROLE = "영업정지 공시에 이름(사유 확인)"
 SKIP_KIND = re.compile(r"전환사채|신주인수권|교환사채|자기주식|자기사채|기업설명회|투자유의|조회공시|임원|최대주주등소유주식|실적|배당|주주총회|감사보고서")
 
 
@@ -201,6 +206,7 @@ def judge(filing, docs):
     m = next(rx.search(head) for k, rx in BEAT_RX if k == found[0]) or LOOSE[found[0]].search(head)
     ctx = head[max(0, m.start() - 120): m.end() + 140]
     role = ("생산중단 공시에 이름" if "생산중단" in name else "투자판단 공시에 이름" if "투자판단" in name
+            else SUSPEND_ROLE if SUSPEND.search(name) and not DEAL.search(name)
             else "거래 공시 본문에 이름(거래상대방은 다른 회사)" if party_named == [] else "자산·영업·지분 거래 상대")
     amt = re.search(r"(?:양수|양도|취득|처분)\s*(?:가액|금액|대금)[^0-9]{0,30}([\d,]{6,})", head)
     return found, role, ctx, int(amt.group(1).replace(",", "")) if amt else None
@@ -311,10 +317,28 @@ def redo_parties(known, events, now, *, get, key, sleep):
     return n
 
 
+def relabel_suspensions(known, events):
+    """영업정지 역할(12-19) 전에 저장된 영업정지 공시 — '자산·영업·지분 거래 상대'로 남은 항목의 역할 이름만 고친다(알림 글에도).
+    역할은 공시 제목만으로 정해지고 등급은 같은 A라 원문을 다시 읽지 않는다. 고친 수를 돌려준다."""
+    n = 0
+    for r in known.values():
+        rep = r.get("report") or ""
+        if r.get("role") != PARTY_ROLE or not SUSPEND.search(rep) or DEAL.search(rep):
+            continue
+        old = f" — {subject_josa(r.get('company'))} {PARTY_ROLE}"
+        r["role"] = SUSPEND_ROLE
+        for e in events:
+            if e.get("id") == r.get("id"):
+                e["kind"] = f"타사 공시 · {SUSPEND_ROLE}"
+                e["text"] = str(e.get("text") or "").replace(old, f" — {subject_josa(r.get('company'))} {SUSPEND_ROLE}", 1)
+        n += 1
+    return n
+
+
 def tier_of(role, amount, same_group):
     if same_group:
         return "C"
-    if role in ("자산·영업·지분 거래 상대", "공급계약 해지 상대"):
+    if role in ("자산·영업·지분 거래 상대", "공급계약 해지 상대", SUSPEND_ROLE):
         return "A"
     if role == "공급계약 상대":
         return "A" if (amount or 0) >= BIG_CONTRACT else "B"
@@ -437,7 +461,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
     first = not prev.get("baselineAt")
     rows, errors = list_filings(get, sleep, key, now, holidays)
     redone = redo_corrections(known, events, now, get=get, key=key, sleep=sleep)
-    reparty = redo_parties(known, events, now, get=get, key=key, sleep=sleep)
+    reparty = relabel_suspensions(known, events) + redo_parties(known, events, now, get=get, key=key, sleep=sleep)
     cand = [x for x in rows if KIND.search(x.get("report_nm") or "") and not SKIP_KIND.search(x.get("report_nm") or "")
             and not beats_in(x.get("corp_name") or "") and x.get("rcept_no") not in seen]
     cand.sort(key=lambda x: (0 if DEAL.search(x["report_nm"]) else 1, x["rcept_no"]), reverse=False)
@@ -542,7 +566,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
             "items": sorted((x for x in known.values() if str(x.get("firstSeen")) >= keep), key=lambda x: str(x.get("date")), reverse=True)[:300],
             "events": sorted((e for e in events if str(e.get("detectedAt")) >= keep), key=lambda e: e["detectedAt"], reverse=True)[:200],
             "rules": ["출입처가 아닌 회사의 공시(양수·양도·취득·처분·합병·분할·영업·공급계약·생산중단)에 출입처가 거래상대·계약상대로 적힌 것. 출입처 자신의 공시는 출입처 공시 감시 몫이라 뺀다.",
-                      "자산·영업·지분 거래 상대와 공급계약 해지는 A, 공급계약은 500억원 이상 A·그 밖 B, 생산중단·투자판단 공시에 이름이 나온 것 B, 같은 그룹 계열사 공시는 참고(C).",
+                      "자산·영업·지분 거래 상대와 공급계약 해지·영업정지 공시에 이름은 A, 공급계약은 500억원 이상 A·그 밖 B, 생산중단·투자판단 공시에 이름이 나온 것 B, 같은 그룹 계열사 공시는 참고(C).",
                       "상대 회사 공시는 그 회사의 발표다. 출입처 쪽 조건(매각 가격·시점·사유)은 출입처 공시·회사 확인 전 미확인. 이름만 겹친 다른 회사일 수 있어 원문 확인.",
                       "첫 실행은 기준선. 원문 읽기 실패·한 실행 상한(60건)을 넘은 공시는 다음 실행에 다시 본다(미확인).",
                       f"원문 API가 {NO_DOC_TRIES}번(다른 실행) '파일 없음'(DART 014)인 공시는 더 부르지 않고 제목·링크만 남긴다 — 거래상대를 못 본 공시(미확인)."]}
