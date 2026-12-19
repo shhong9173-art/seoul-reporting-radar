@@ -3190,7 +3190,8 @@ export async function laborSection(ctx, q, days, limit) {
     if (ahead.length > limit) out.push(`  … 남은 ${ahead.length - limit}건(company 낱말로 좁히기)`);
   }
   const rows = (doc.notices ?? []).filter((n) => String(n.firstSeen) >= from && matches(q, n.company, n.caseName, n.commissionName));
-  out.push(`- 출입처 사건 · 최근 ${days}일 ${rows.length}건`);
+  // 12-20: 이 목록은 레이더가 처음 본 날로 거른다 — '최근 14일'이라고만 쓰면 12-29 예정 회의가 왜 '최근'에 있는지 읽히지 않았다(지방의회 구역처럼 기준을 적음)
+  out.push(`- 출입처 사건 · 처음 본 날 최근 ${days}일 ${rows.length}건${rows.some((n) => String(n.day) > todayKst) ? '(앞으로 열릴 회의 포함 — 회의일 뒤 (예정))' : ''}`);
   for (const n of rows.slice(0, limit)) {
     out.push(`  ${n.tier} · ${n.day} ${n.time}${n.day > todayKst ? '(예정)' : ''} · ${n.company} · ${n.commissionName} ${n.meeting} · 사건 ${n.caseNo} 「${n.caseName}」`
       + `${(n.prior ?? []).length ? ` · 같은 사건 앞선 회의 ${n.prior.map((d) => String(d).slice(5)).join(', ')}` : ''}${fine(n)}`);
