@@ -450,6 +450,17 @@ def event_plan(only, previous, *, force=False, event=""):
     return set() if event == "push" and previous and not force else only
 
 
+def skip_reason(previous, now, event=""):
+    """EPO를 부르지 않은 까닭 — 12-19 15:22 병합 실행 기록이 직전 결과가 partial(대기 24, RobotDetected)인데도 '직전 결과(3일 안)가 정상'이라고 적었다."""
+    if event == "push":
+        return "병합(push) 실행"
+    if now.astimezone(KST).weekday() < 5:
+        return "평일 실행(국내 공개 다시 잇기만)"
+    if (previous or {}).get("status") == "complete":
+        return "직전 결과(3일 안)가 완료"
+    return "다시 부를 회사 없음"
+
+
 def plan(previous, now, *, force=False):
     """None = 전체, set() = EPO 안 부름(국내 공개 연결만 다시), {회사} = 그 회사만(직전 실행이 3일 안이고 완료가 아닐 때).
     평일(KST)은 EPO를 부르지 않는다 — 평일 실행(10:50)은 날마다 바뀌는 KIPRIS 감시와 다시 잇기만 한다(병합 때 실행도 같음)."""
@@ -779,7 +790,8 @@ def main():
         before = json.dumps([(f.get("kr"), f.get("krPriority"), f.get("priorityAbroad"), f.get("buzz")) for f in doc.get("filings") or []], ensure_ascii=False)
         tally = annotate(doc, previous, kipris, now)
         after = json.dumps([(f.get("kr"), f.get("krPriority"), f.get("priorityAbroad"), f.get("buzz")) for f in doc.get("filings") or []], ensure_ascii=False)
-        print(f"::notice title=epo-patents::직전 결과(3일 안)가 정상 — EPO를 부르지 않음 · 국내 공개 다시 잇기 {link_note(tally, kipris)}"
+        print(f"::notice title=epo-patents::{skip_reason(previous, now, os.environ.get('GITHUB_EVENT_NAME', ''))} — EPO를 부르지 않음"
+              f" · 직전 상태 {previous.get('status')} · 국내 공개 다시 잇기 {link_note(tally, kipris)}"
               f" · 우선권 꼴 {prio_shapes(doc.get('filings') or [])}")
         if token and (before != after or "ipcHistory" not in previous or refixed or redropped or outside_changed):
             status = private_store.put(FEED, fit(doc), token)
