@@ -72,6 +72,43 @@ class ProductionRssDateAndIdentity(unittest.TestCase):
         self.assertEqual(line,"국내 뉴스 수집 4건(문턱 10) — 검색 4개 중 실패 2(HTTPError 503 ×1, URLError ×1) · 최근 기사 없음 1")
         self.assertNotIn("news.google",line)
 
+    def test_bing_broken_xml_is_asked_once_more_12_19(self):
+        # 12-19 09:31·10:11·13:11: 외신(빙) 검색 하나가 ParseError 4로 끝나 수집이 '일부 질의 실패'로 떴다 — 한 번 더 묻는다
+        pub=format_datetime(datetime.now(KST)-timedelta(minutes=30))
+        answers=[b"<rss><channel><item>\x0b broken",rss([("Hyundai plant update",pub,"https://news.example/a","Reuters")])]
+        calls=[]
+        def get(url):
+            calls.append(url)
+            return answers[len(calls)-1]
+        NAMESPACE["get"]=get
+        rows=parse_feed("글로벌","site:reuters.com (automotive)",True,source_hint="Reuters",retry_wait=0.01)
+        self.assertEqual(len(calls),2)
+        self.assertEqual(calls[0],calls[1])
+        self.assertEqual([r["title"] for r in rows],["Hyundai plant update"])
+        self.assertEqual(NAMESPACE["FEED_CHECKS"][-1]["status"],"checked_recent_rows")
+        self.assertEqual(len(NAMESPACE["FEED_CHECKS"]),1)
+
+    def test_bing_broken_xml_twice_stays_a_format_error_12_19(self):
+        calls=[]
+        def get(url):
+            calls.append(url)
+            return b"<rss><channel><item>\x0b broken"
+        NAMESPACE["get"]=get
+        self.assertEqual(parse_feed("글로벌","site:reuters.com (automotive)",True,retry_wait=0.01),[])
+        self.assertEqual(len(calls),2)
+        h=NAMESPACE["FEED_CHECKS"][-1]
+        self.assertEqual((h["status"],h["errorType"]),("malformed_rss","ParseError_4"))
+
+    def test_bing_http_error_is_not_asked_again_here_12_19(self):
+        import urllib.error
+        calls=[]
+        def fail(url):
+            calls.append(url)
+            raise urllib.error.HTTPError(url,429,"Too Many Requests",{},None)
+        NAMESPACE["get"]=fail
+        self.assertEqual(parse_feed("글로벌","site:reuters.com (automotive)",True,retry_wait=0.01),[])
+        self.assertEqual(len(calls),1)
+
     def run_feed(self,rows):
         NAMESPACE["get"]=lambda _url:rss(rows)
         return parse_feed("완성차","현대차")
