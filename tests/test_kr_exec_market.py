@@ -155,6 +155,18 @@ class CareerRules(unittest.TestCase):
         km.refresh_board_alumni(alumni)
         self.assertEqual([a.get("board") for a in alumni["1"]], [True, None])
 
+    def test_spaced_holdings_name_maps_to_holdings_12_20(self):
+        # 12-20 화면: DB손해보험 이현승 경력 「現)OCI 홀딩스 사외이사」가 'OCI 현직'으로 — OCI와 OCI홀딩스는 다른 상장사
+        o = km.beat_origin("現)OCI 홀딩스 사외이사")
+        self.assertEqual([x["beat"] for x in o], ["OCI홀딩스"])
+        self.assertEqual([x["beat"] for x in km.beat_origin("포스코 홀딩스 부사장")], ["포스코홀딩스"])
+        self.assertEqual([x["beat"] for x in km.beat_origin("OCI 대표이사")], ["OCI"])          # 띄어 쓴 홀딩스가 없으면 그대로
+        # 저장된 명단 순환 줄도 다음 실행에서 출입처만 바로잡는다
+        alumni = {"1": [{"company": "DB손해보험", "beats": ["OCI"], "now": True, "text": "現)OCI 홀딩스 사외이사"},
+                        {"company": "라이온켐텍", "beats": ["OCI"], "text": "1990~2018 OCI(주) 상무이사"}]}
+        km.refresh_board_alumni(alumni)
+        self.assertEqual([a["beats"] for a in alumni["1"]], [["OCI홀딩스"], ["OCI"]])
+
     def test_current_post_is_labeled_current_not_alumni_12_19(self):
         # 12-19 실제 자료(애경산업 임원 명단): 경력 칸 「현) 태광산업㈜ 대표이사」 — 지금 그 회사 대표인 사람을 '출신'으로 적고 있었다
         o = km.beat_origin("- 前) 태광산업 섬유사업부 상무 - 현) 태광산업㈜ 대표이사")

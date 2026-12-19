@@ -167,8 +167,13 @@ def refresh_board_alumni(alumni):
     """명단 순환이 다시 돌기 전 저장된 '출입처 출신 타사 등기임원' 줄도 같은 규칙으로(경력 마디만 남아 있어 그것으로 다시 본다)."""
     for rows in alumni.values():
         for a in rows:
-            if not a.get("now") and not a.get("board") and beat_word(beat_origin(a.get("text"))) == "사외이사 경력":
+            origins = beat_origin(a.get("text"))
+            if not a.get("now") and not a.get("board") and beat_word(origins) == "사외이사 경력":
                 a["board"] = True
+            # 12-20: 띄어 쓴 '…홀딩스'로 다른 출입처(OCI)에 붙었던 줄도 다시 — 다시 읽은 출입처가 같은 그룹이 아니고 비어 있지 않을 때만
+            beats = sorted({o["beat"] for o in origins})
+            if beats and beats != a.get("beats") and not any(same_group(a.get("company"), b) for b in beats):
+                a["beats"] = beats
     return alumni
 
 
@@ -235,11 +240,16 @@ def beat_extra(origins):
     return {"beatNow": True} if w == "현직" else {"beatBoard": True} if w == "사외이사 경력" else None
 
 
+# 12-20 화면: DB손해보험 사외이사 경력 「現)OCI 홀딩스 사외이사」가 띄어 쓴 '홀딩스' 때문에 'OCI 현직'으로 잡혔다(OCI와 OCI홀딩스는 다른 상장사).
+# 출입처 이름 가운데 '…홀딩스'는 띄어 써도 붙여 읽는다(붙인 이름이 출입처 별칭일 때만)
+HOLDINGS_SPACE = re.compile("(" + "|".join(re.escape(a[:-3]) for a in sorted(BEAT_ALIAS, key=len, reverse=True) if a.endswith("홀딩스")) + r")\s+홀딩스")
+
+
 def beat_origin(career):
     """경력 칸에서 출입처 이름 + 임원 직함(30자 안)이 같은 마디에 있는 것. [{beat, alias, text, senior}]"""
     out, seen = [], set()
     aliases = sorted(BEAT_ALIAS, key=len, reverse=True)
-    for seg in segments(career):
+    for seg in segments(HOLDINGS_SPACE.sub(r"\1홀딩스", str(career or ""))):
         taken = []
         for a in aliases:
             span = kx.mentions(seg, a)
