@@ -99,6 +99,14 @@ class ThrottleTests(unittest.TestCase):
         self.assertIsNone(w.event_plan(None, None, event="push"))                               # 이전 결과가 없으면(첫 실행) 그대로
         self.assertEqual(w.event_plan({"포스코"}, prev, force=True, event="push"), {"포스코"})
 
+    def test_skip_reason_names_why_epo_was_not_called_12_19(self):
+        # 12-19 15:22 병합 실행: 직전 결과가 partial(대기 24)인데 기록은 '직전 결과(3일 안)가 정상'이었다
+        partial = {"status": "partial"}
+        self.assertEqual(w.skip_reason(partial, NOW, "push"), "병합(push) 실행")
+        self.assertEqual(w.skip_reason(partial, dt.datetime(2026, 12, 18, 10, 50, tzinfo=KST), "schedule"), "평일 실행(국내 공개 다시 잇기만)")
+        self.assertEqual(w.skip_reason({"status": "complete"}, NOW, "schedule"), "직전 결과(3일 안)가 완료")   # NOW는 토요일
+        self.assertEqual(w.skip_reason(partial, NOW, "workflow_dispatch"), "다시 부를 회사 없음")
+
     def test_gap(self):
         self.assertIsNone(w.gap("overloaded", "black", 0))
         self.assertIsNone(w.gap("busy", "red", 5))
