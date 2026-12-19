@@ -10223,6 +10223,10 @@ test('kr_fuel 무상점검·수리 게시판: 출입처 브랜드 새 공지만 
   assert.match(sec('C'), /글 번호 4899\): \[비엠더블유\] BMW 523d - V 벨트 관련 무상수리 · 대상 2대[^\n]* · 대상 100대 미만 — 등급 한 단계 내림\(수집기 B\)/);
   assert.match(sec('B'), /글 번호 4902\): \[비엠더블유\] BMW X5 - 연료 호스 관련 무상수리 · 대상 30대[^\n]* · 대상 100대 미만 — 등급 한 단계 내림\(수집기 A\)/);
   assert.doesNotMatch(sec('B'), /글 번호 4899/);
+  // 12-19: kr_fuel 화면도 레이더처럼 대상 100대 미만은 한 단계 내려 적는다(BMW 520d 추진축 1대가 'A'로 보였다)
+  assert.match(t.text, /- \[신규\] [^\n]* · B · BMW코리아 · \[비엠더블유\] BMW X5 - 연료 호스 관련 무상수리 · 글 번호 4902\n/);
+  assert.match(t.text, /등급 이유: 안전 관련 낱말\(화재\) · 대상 100대 미만이라 한 단계 내림\(수집기 A\)/);
+  assert.match(t.text, /· C · BMW코리아 · \[비엠더블유\] BMW 523d - V 벨트[^\n]*\n[\s\S]*?등급 이유: 출입처 브랜드 무상수리 공지 · 대상 100대 미만이라 한 단계 내림\(수집기 B\)/);
   assert.deepEqual(items.items.find((x) => x.id === 'grts:4902').check.terms, ['X5', '무상수리']);   // 브랜드 낱말(BMW) 다음 차명
   assert.deepEqual(items.items.find((x) => x.id === 'grts:4903').check.alts.ODYSSEY, ['ODYSSEY', '오딧세이', '오디세이']);   // 영문 차명은 한글 표기도
   assert.match(t.text, /목록 정상 · 이번 실행 4쪽 20건\(게시판 전체 4177건\) · 새 글 3건\(출입처 3\) · 상세 읽기 대기 1건\(다음 실행\) · 상세 읽기 멈춤\(HTTP 429\)/);

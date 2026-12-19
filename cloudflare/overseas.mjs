@@ -2173,14 +2173,17 @@ export function freeRepairSection(doc, q, limit, showAll, ctx) {
   else if (c) out.push(`목록 정상 · 이번 실행 ${c.pages ?? '?'}쪽 ${c.returned ?? '?'}건(게시판 전체 ${c.total ?? '?'}건) · 새 글 ${c.newPosts ?? 0}건(출입처 ${c.newBeat ?? 0})${c.pending ? ` · 상세 읽기 대기 ${c.pending}건(다음 실행)` : ''}${c.note ? ` · ${c.note}` : ''}`);
   for (const r of fr.rules ?? []) out.push(`규칙: ${r}`);
   for (const x of rows.slice(0, limit)) {
-    out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.date || '?'} · ${x.company ? `${x.tier} · ${x.company}` : '다른 브랜드'} · ${x.title} · 글 번호 ${x.no}`);
+    // 12-19: 레이더(digest.mjs)는 대상 100대 미만을 한 단계 내리는데 이 화면은 수집기 등급을 그대로 적었다 — BMW 520d 추진축 1대가 'A'로 보였다
+    const few = Number.isFinite(x.units) && x.units < 100 && (x.tier === 'A' || x.tier === 'B');
+    const tier = few ? (x.tier === 'A' ? 'B' : 'C') : x.tier;
+    out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.date || '?'} · ${x.company ? `${tier} · ${x.company}` : '다른 브랜드'} · ${x.title} · 글 번호 ${x.no}`);
     if (x.detail === 'ok') {
       out.push(`   잡힌 사실: ${x.maker || '제작사 ?'} · ${x.model || '차명 ?'} · 대상 ${Number.isFinite(x.units) ? `${x.units.toLocaleString('en-US')}대` : '대수 미기재'}${x.produced ? ` · 생산기간 ${x.produced}${backwardsRange(x.produced) ? BACKWARDS : ''}` : ''}${x.period ? ` · 무상수리 기간 ${x.period}${backwardsRange(x.period) ? BACKWARDS : ''}` : ''}`);
       if (x.brandConflict) out.push(`   ⚠ 게시판 머리말·제작사 칸은 ${x.brandConflict.board} — ${x.brandConflict.by}은(는) ${x.brandConflict.found}(공지 오기일 수 있음, 원문·회사 확인)`);
       // swapped: 공지가 '무상점검내용'에 조치를, '조치사항'에 원인 문장을 적었다(11-22 4884) — 수집기가 바꿔 읽었으니 칸 이름을 밝힌다
       if (x.reason) out.push(`   ${x.swapped ? '원인(공지의 조치 칸 원문 — 공지가 두 칸을 바꿔 적어 바꿔 읽음)' : '내용(공지 원문)'}: 「${clipText(x.reason, 320)}」`);
       if (x.action) out.push(`   ${x.swapped ? '조치(공지의 내용 칸)' : '조치'}: 「${clipText(x.action, 160)}」${(x.attach ?? []).length ? ` · 첨부 ${x.attach.join(', ')}` : ''}`);
-      if (x.company) out.push(`   등급 이유: ${x.why}`);
+      if (x.company) out.push(`   등급 이유: ${x.why}${few ? ` · 대상 100대 미만이라 한 단계 내림(수집기 ${x.tier})` : ''}`);
       const us = usLinkLine(x.us, x.produced);
       if (x.company && us) out.push(`   ${us}`);
       const tsb = usTsbLine(x.usTsb);
