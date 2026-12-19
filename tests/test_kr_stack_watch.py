@@ -1192,6 +1192,19 @@ class TierCapTest(unittest.TestCase):
         w.fix_long_restart_notes([again])
         self.assertEqual(again["text"], stored["text"])                    # 두 번 돌려도 같다
 
+    def test_stored_exceed_lines_get_the_current_josa_12_20(self):
+        # 12-20 화면: #2187 전에 저장된 줄 '85.09이 배출허용기준 14을'·'134.54이 배출허용기준 42을'
+        ev = [{"id": "a", "kind": "배출허용기준 초과(측정값)", "text": "광양 배출구 83번 먼지 측정값 85.09이 배출허용기준 14을 넘음(기준의 6.1배)"},
+              {"id": "b", "kind": "배출허용기준 초과 지속", "text": "포항 배출구 14번 황산화물 측정값 134.54이 배출허용기준 42을 넘음(기준의 3.2배)"},
+              {"id": "c", "kind": "배출허용기준 장기 초과", "text": "측정값 108.37이 배출허용기준 42를 넘음"},
+              {"id": "d", "kind": "배출구 오래 멈춤", "text": "측정값 85.09이 배출허용기준 14을 넘음"}]
+        w.fix_stored_josa(ev)
+        self.assertIn("측정값 85.09가 배출허용기준 14를 넘음", ev[0]["text"])
+        self.assertIn("측정값 134.54가 배출허용기준 42를 넘음", ev[1]["text"])
+        self.assertEqual(ev[2]["text"], "측정값 108.37이 배출허용기준 42를 넘음")    # 이미 맞는 줄은 그대로
+        self.assertIn("85.09이", ev[3]["text"])                                   # 초과 줄이 아니면 손대지 않음
+        self.assertEqual(w.num_josa("10", "을를"), "10을")
+
     def test_stored_events_are_capped_and_keep_the_old_tier(self):
         ev = [{"id": "a", "kind": "배출허용기준 초과 지속", "tier": "A"}, {"id": "b", "kind": "배출구 오래 멈춤", "tier": "B"},
               {"id": "c", "kind": "사업장 가동 중단 신호", "tier": "A"}, {"id": "d", "kind": "새 배출구", "tier": "A"},
