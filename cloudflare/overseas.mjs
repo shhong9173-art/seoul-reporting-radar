@@ -3839,8 +3839,9 @@ async function execMarketSection(ctx, q, days, limit, showAll = false) {
       + (roster ? ` · 명단 순환 ${roster.covered ?? '?'}/${roster.universe ?? '?'}곳 본 적 있음(처음 본 회사는 기준선)` : ''),
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const e of rows.slice(0, limit)) {
+    // 12-20: 사외이사·비상무이사 자리만 지낸 사람은 '출신'이 아니라 '사외이사 경력'(beatBoard — kr_exec_market.beat_word)
     // 12-12: 대표이사 변경은 원천·종류가 같은 말이라 '대표이사 변경 대표이사 변경'으로 두 번 찍혔다 — 같으면 한 번만
-    out.push(`- ${e.baseline ? '[지난 공고·기준선] ' : e.detectedAt === doc.generatedAt ? '[신규] ' : ''}${e.tier} · ${kstAt(e.detectedAt)} · ${e.company} · ${e.source && e.source !== e.kind ? `${e.source} ` : ''}${e.kind}${e.beat ? ` · 출입처 ${e.beat} ${e.beatNow ? '현직' : '출신'}` : ''}`);
+    out.push(`- ${e.baseline ? '[지난 공고·기준선] ' : e.detectedAt === doc.generatedAt ? '[신규] ' : ''}${e.tier} · ${kstAt(e.detectedAt)} · ${e.company} · ${e.source && e.source !== e.kind ? `${e.source} ` : ''}${e.kind}${e.beat ? ` · 출입처 ${e.beat} ${e.beatNow ? '현직' : e.beatBoard ? '사외이사 경력' : '출신'}` : ''}`);
     out.push(`   잡힌 사실: ${e.text}`);
     if ((e.flags ?? []).length) out.push(`   표시: ${e.flags.map((f) => `${f.kind} — ${f.text}`).join(' / ')}`);
     out.push(`   원문: ${e.url ?? '링크 없음'}`);
@@ -3857,7 +3858,7 @@ async function execMarketSection(ctx, q, days, limit, showAll = false) {
     const hits = q ? alumni.filter((a) => matches(q, a.company, a.name, a.text, ...(a.beats ?? []))) : [];
     if (!q) out.push('(company 낱말 — 출입처·회사·사람 이름 — 으로 명단을 본다. 고위 = 대표·사장·부사장·전무·C레벨·사내이사 경력)');
     for (const a of hits.sort((x, y) => Number(y.senior) - Number(x.senior)).slice(0, limit)) {
-      out.push(`- ${a.company} · ${a.name}${a.birth ? ` ${a.birth}년생` : ''} ${a.ofcps}(${a.reg}) · ${(a.beats ?? []).join('·')} ${a.now ? '현직' : '출신'}${a.senior ? '(고위)' : ''} · 경력 「${a.text}」`);
+      out.push(`- ${a.company} · ${a.name}${a.birth ? ` ${a.birth}년생` : ''} ${a.ofcps}(${a.reg}) · ${(a.beats ?? []).join('·')} ${a.now ? '현직' : a.board ? '사외이사 경력' : '출신'}${a.senior ? '(고위)' : ''} · 경력 「${a.text}」`);
     }
     if (q && hits.length > limit) out.push(`… 남은 ${hits.length - limit}명`);
     if (q && !hits.length) out.push('이 낱말에 맞는 사람 없음(명단 순환이 아직 못 본 회사는 미확인).');
