@@ -1869,6 +1869,22 @@ test('trade_remedies ktc: 개최일이 지났는데 그 뒤 보도자료가 없�
   assert.doesNotMatch(ahead, /개최 지남/);
 });
 
+test('무역구제(12-19): 조회 실패한 쿼터는 범위를 모른다 — 공동으로 세지 않고 범위 미확인으로', async () => {
+  const env = PRIVATE().env;
+  const fail = (o) => ({ order: o, status: 'failed', periodStart: '2026-10-01', error: '형식 불일치(받은 화면: TARIC / QUOTA)' });
+  const doc = { schema: 'trade_remedy/v1', generatedAt: '2026-12-19T12:27:00+09:00', baselineSince: '2026-10-26T21:33:00+09:00', quarter: '2026-10-01', rules: [],
+    checks: [{ source: 'EU TARIC', status: 'partial', returned: 1, error: '상세 2개 실패' }],
+    quotas: [fail('099500'), fail('099502'), { order: '099843', status: 'ok', product: '컬러강판(유기코팅)', scope: '한국 전용', initialT: 41828.1, balanceT: 0, usedPct: 100, tags: [] },
+      { order: '099854', status: 'ok', stale: true, product: '후판', initialT: 136000, balanceT: 34153.9, usedPct: 74.9, tags: ['[사용률 80%]'] }],
+    federalRegister: [], pages: [], events: [] };
+  const post = await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(post.status, 200);
+  const r = await call('trade_remedies', { section: 'quota' }, { path: `/mcp/${TOKEN}`, env });
+  assert.match(r.text, /\[EU 철강 쿼터 · 2026-10-01 분기\] 4개\(한국 전용 1 · 공동 0 · 범위 미확인 3\(조회 실패\)\)/);
+  assert.match(r.text, /099854 후판 · 범위 미확인 · 초기 136,000t/);
+  assert.doesNotMatch(r.text, /undefined/);
+});
+
 test('trade_remedies shows quota exhaustion, named US notices and listing changes from the private feed', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 3600000).toISOString();
