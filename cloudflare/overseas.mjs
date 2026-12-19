@@ -2057,7 +2057,20 @@ export const clipWords = (v, n) => { const t = String(v ?? '').trim(); if (t.len
 const clipText = (v, n) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n).trimEnd()}…` : t; };
 // 국내 무상수리 공지 ↔ 미국 NHTSA 리콜 자동 대조(free_repair_us.py, 11-22): 같은 차종(미국 판매 이름)·생산기간 연식을 조회해 부품 낱말이 맞은 리콜.
 // 같은 결함이라는 확인이 아니다. 미국 판매 이름을 모르는 차종은 조회하지 않았다(없음이 아님).
-export function usLinkLine(us) {
+// 12-19: 미국 리콜 접수가 국내 대상 생산 시작보다 앞이면 그 리콜은 국내 대상과 다른 생산분일 수 있다 — 4907 투싼 ESC 무상수리(생산
+// 2026-08-25~11-19)에 미국 26V316000(2026-05-19 접수, 2025-2026년형)이 '국내 공지보다 198일 앞'으로 붙었다. 접수일이 생산 시작 전이면 그 날을 돌려준다
+export function beforeBuild(received, produced) {
+  const m = /(\d{4})[.-](\d{1,2})[.-](\d{1,2})/.exec(String(produced ?? ''));
+  if (!m || !/^\d{4}-\d{2}-\d{2}/.test(String(received ?? ''))) return null;
+  const start = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  return String(received).slice(0, 10) < start ? start : null;
+}
+const buildNote = (received, produced) => {
+  const s = beforeBuild(received, produced);
+  return s ? ` · 국내 대상 생산 시작(${s}) 전 접수 — 다른 생산분 리콜일 수 있음` : '';
+};
+
+export function usLinkLine(us, produced) {
   if (!us) return '';
   const span = `${(us.models ?? []).join('·')} ${(us.years ?? []).join('·')}년형`;
   if (us.status === 'no-model') return '미국 리콜 대조: 미국 판매 이름을 모르는 차종(국내 전용·BMW·벤츠 등 차명이 다른 수입차) — 조회 안 함';
@@ -2084,7 +2097,7 @@ export function usLinkLine(us) {
   if (!(us.parts ?? []).length) return `${head}: 공지에서 부품 낱말을 못 찾아 맞춰 보지 않음(리콜 ${us.campaigns ?? 0}건 조회)${part}`;
   if (!(us.matches ?? []).length) return `${head}: 같은 부품 낱말 리콜 없음(조회한 리콜 ${us.campaigns ?? 0}건 · 서비스 캠페인·보증 연장은 us_recalls 제조사 통신)${part}`;
   const rows = us.matches.map((m) => `${m.campaign} 접수 ${m.received ?? '?'}${Number.isFinite(m.leadDays) ? (m.leadDays > 0 ? `(국내 공지보다 ${m.leadDays}일 앞)` : m.leadDays < 0 ? `(국내 공지보다 ${-m.leadDays}일 뒤)` : '(같은 날)') : ''}`
-    + ` · ${(m.models ?? []).join('·')} ${(m.years ?? []).join('·')} · 맞은 낱말 ${(m.parts ?? []).join('·')} · 「${clipText(m.summary ?? '', 160)}」 ${m.url}`);
+    + `${buildNote(m.received, produced)} · ${(m.models ?? []).join('·')} ${(m.years ?? []).join('·')} · 맞은 낱말 ${(m.parts ?? []).join('·')} · 「${clipText(m.summary ?? '', 160)}」 ${m.url}`);
   return `${head} — 같은 결함인지 미확인(리콜 원문·회사 확인)${part}\n     ${rows.join('\n     ')}`;
 }
 
@@ -2163,7 +2176,7 @@ export function freeRepairSection(doc, q, limit, showAll, ctx) {
       if (x.reason) out.push(`   ${x.swapped ? '원인(공지의 조치 칸 원문 — 공지가 두 칸을 바꿔 적어 바꿔 읽음)' : '내용(공지 원문)'}: 「${clipText(x.reason, 320)}」`);
       if (x.action) out.push(`   ${x.swapped ? '조치(공지의 내용 칸)' : '조치'}: 「${clipText(x.action, 160)}」${(x.attach ?? []).length ? ` · 첨부 ${x.attach.join(', ')}` : ''}`);
       if (x.company) out.push(`   등급 이유: ${x.why}`);
-      const us = usLinkLine(x.us);
+      const us = usLinkLine(x.us, x.produced);
       if (x.company && us) out.push(`   ${us}`);
       const tsb = usTsbLine(x.usTsb);
       if (x.company && tsb) out.push(`   ${tsb}`);

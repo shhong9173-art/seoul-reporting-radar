@@ -515,9 +515,20 @@ def link_investigations(items, invs):
 BROAD = {"브레이크", "와이어링", "변속기", "조향", "주행 보조", "12V 배터리"}
 
 
+def build_start(item):
+    """공지 생산기간의 시작일(YYYY-MM-DD), 못 읽으면 None."""
+    m = re.search(r"(\d{4})[.-](\d{1,2})[.-](\d{1,2})", str(item.get("produced") or ""))
+    return f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}" if m else None
+
+
 def lead_note(item):
-    """미국 리콜이 국내 공지보다 LEAD_DAYS일 넘게 앞선 첫 대조 결과(넓은 낱말만 맞은 것 빼고) → 등급 이유 문장, 없으면 ''."""
+    """미국 리콜이 국내 공지보다 LEAD_DAYS일 넘게 앞선 첫 대조 결과(넓은 낱말만 맞은 것 빼고) → 등급 이유 문장, 없으면 ''.
+    12-19: 미국 접수가 국내 대상 생산 시작보다 앞인 리콜은 다른 생산분일 수 있어 A 근거로 쓰지 않는다(4907 투싼 생산 08-25~,
+    미국 26V316000 05-19 접수)."""
+    start = build_start(item)
     for m in (item.get("us") or {}).get("matches") or []:
+        if start and str(m.get("received") or "")[:10] and str(m.get("received"))[:10] < start:
+            continue
         if (m.get("leadDays") or 0) >= LEAD_DAYS and set(m.get("parts") or []) - BROAD:
             return f"미국 같은 차종·부품 낱말 리콜 {m['campaign']}이 국내 공지보다 {m['leadDays']}일 앞(같은 결함인지 미확인)"
     return ""

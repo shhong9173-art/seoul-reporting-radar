@@ -24,7 +24,7 @@ import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, w
 import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS, usEasternOffsetH } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText } from '../cloudflare/overseas.mjs';
-import { nbimSection, usLinkLine, identityNote } from '../cloudflare/overseas.mjs';
+import { nbimSection, usLinkLine, identityNote, beforeBuild } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
 import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
@@ -14197,4 +14197,15 @@ test('협력사 회생(12-19): 서울회생법원 사건은 같은 이름 대표
   assert.equal(identityNote({ owners: 2, anyRegion: true }), ' · 같은 이름 공장 대표자 2명(전국 사건을 받는 법원이라 주소로 못 가림 — 다른 회사일 수 있음)');
   assert.equal(identityNote({ owners: 2 }), ' · 같은 이름 공장 대표자 2명');               // 지역으로 가리는 법원·예전 기록은 그대로
   assert.equal(identityNote({ owners: 1, anyRegion: true }), '');
+});
+
+test('무상수리 미국 리콜 대조(12-19): 미국 접수가 국내 대상 생산 시작보다 앞이면 다른 생산분일 수 있다고 적는다', () => {
+  // 12-19 화면: 4907 투싼 ESC 무상수리(생산 2026-08-25~11-19)에 미국 26V316000(05-19 접수)이 '국내 공지보다 198일 앞'
+  const us = { at: '2026-12-03T06:10:00+09:00', status: 'ok', make: 'HYUNDAI', models: ['TUCSON'], years: [2026], parts: ['브레이크'], campaigns: 3,
+    matches: [{ campaign: '26V316000', received: '2026-05-19', leadDays: 198, models: ['TUCSON'], years: ['2026'], parts: ['브레이크'], summary: 'Hyundai is recalling certain 2025-2026 Tucson', url: 'https://www.nhtsa.gov/recalls?nhtsaId=26V316' }] };
+  assert.match(usLinkLine(us, '2026-08-25 ~ 2026-11-19'), /26V316000 접수 2026-05-19\(국내 공지보다 198일 앞\) · 국내 대상 생산 시작\(2026-08-25\) 전 접수 — 다른 생산분 리콜일 수 있음 · TUCSON/);
+  assert.doesNotMatch(usLinkLine(us, '2026-01-02 ~ 2026-11-19'), /생산 시작/);
+  assert.doesNotMatch(usLinkLine(us), /생산 시작/);                                     // 생산기간 없으면 그대로
+  assert.equal(beforeBuild('2026-05-19', '2026.8.5 ~ 2026.11.19'), '2026-08-05');
+  assert.equal(beforeBuild(undefined, '2026-08-25 ~'), null);
 });

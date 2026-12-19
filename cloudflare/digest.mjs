@@ -21,7 +21,7 @@ import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { STACK_STALE_MS, attachmentOutline, beatBizMap, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -1935,7 +1935,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const ut = (x.usTsb ?? [])[0];
     // 12-01: 맞은 낱말도 적는다 — 4895 무선충전 유닛 공지가 '12V 배터리'(방전 증상) 한 낱말로 2024 ICCU 리콜과 맞아 '743일 앞'으로 보였다
     const umParts = (um?.parts ?? []).length ? ` · 맞은 낱말 ${um.parts.join('·')}${um.parts.every((w) => w === '12V 배터리') ? '(증상 낱말 — 부품이 다를 수 있음)' : ''}` : '';
-    const usBit = um ? ` · 미국 같은 차종·부품 낱말 리콜 ${um.campaign}(접수 ${um.received ?? '?'}${Number.isFinite(um.leadDays) && um.leadDays > 0 ? `, 국내 공지보다 ${um.leadDays}일 앞` : ''}${umParts} — 같은 결함인지 미확인)`
+    const usBit = um ? ` · 미국 같은 차종·부품 낱말 리콜 ${um.campaign}(접수 ${um.received ?? '?'}${Number.isFinite(um.leadDays) && um.leadDays > 0 ? `, 국내 공지보다 ${um.leadDays}일 앞` : ''}${beforeBuild(um.received, x.produced) ? `, 국내 대상 생산 시작(${beforeBuild(um.received, x.produced)}) 전 접수 — 다른 생산분일 수 있음` : ''}${umParts} — 같은 결함인지 미확인)`
       : ut ? ` · 미국 같은 차종·부품 낱말 제조사 통신 ${ut.campaign || ut.doc}(${ut.kind} ${ut.date}${Number.isFinite(ut.leadDays) && ut.leadDays > 0 ? `, 국내 공지보다 ${ut.leadDays}일 앞` : ''} — 리콜 아님·같은 결함인지 미확인)` : '';
     push(tier, FREE_REPAIR, { kind: '무상점검·수리 공지', id: x.id, date: x.date || x.firstSeen, company: x.company,
       fact: `자동차리콜센터 무상점검·수리 공지(글 번호 ${x.no}): ${x.title}${x.brandConflict ? ` · ⚠ 게시판 머리말·제작사 칸은 ${x.brandConflict.board}인데 ${x.brandConflict.by}은(는) ${x.brandConflict.found}(공지 오기일 수 있음)` : ''}${body}${usBit}${few ? ` · 대상 100대 미만 — 등급 한 단계 내림(수집기 ${x.tier})` : ''} — 리콜(시정조치) 아님 · 해외 조치 시점·대상 차이와 원인은 미확인(us_recalls·회사 확인)`,
