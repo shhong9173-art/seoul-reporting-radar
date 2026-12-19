@@ -20,7 +20,7 @@ import re
 import sys
 import time
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -1682,6 +1682,9 @@ def fr_232(now, *, get=None, days=45, old=None):
     return lines, None
 
 
+CONN_ERRS = ("ReadTimeout", "ConnectTimeout", "ConnectionError")
+
+
 def foreign_pages(pages, previous, now, *, get=None, sleep=time.sleep, relay_token=None, browser=None):
     prev = {p["id"]: p for p in (previous or {}).get("pages", []) if isinstance(p, dict)}
     out, events = [], []
@@ -1756,9 +1759,20 @@ def foreign_pages(pages, previous, now, *, get=None, sleep=time.sleep, relay_tok
                 _, raw, err = private_store.relay(p["url"], relay_token, get=get)
         else:
             raw, err = get_text(p["url"], get=get, timeout=60)
-            if err in ("ReadTimeout", "ConnectTimeout", "ConnectionError"):
+            if err in CONN_ERRS:
                 sleep(5.0)
                 raw, err = get_text(p["url"], get=get, timeout=60)
+            # 12-19: 인도 DGTR 목록 두 곳이 GitHub 실행기에서 두 번 연속 ConnectTimeout(앞 실행들은 열림) — 중계 허용 호스트면
+            # 직접 연결이 두 번 다 안 될 때만 Worker 중계로 한 번 더 읽는다(cn_trade_remedy_watch.fetcher와 같은 방식, 403·챌린지는 중계 안 함)
+            if err in CONN_ERRS and relay_token:
+                import private_store
+                if urlparse(p["url"]).hostname in private_store.RELAY_HOSTS:
+                    _, rraw, rerr = private_store.relay(p["url"], relay_token, get=get)
+                    if rerr:
+                        err = f"{err} · {rerr}"
+                    else:
+                        raw, err = rraw, None
+                        rec["via"] = "중계(직접 연결 실패)"
         sleep(1.0)
         if err:
             rec.update(status="failed", error=err, lines=old.get("lines", {}), parser=old.get("parser"),

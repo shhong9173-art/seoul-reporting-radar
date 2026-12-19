@@ -401,6 +401,38 @@ class Relay(unittest.TestCase):
         self.assertEqual(doc["pages"][0]["error"], "원 사이트 HTTP 403(중계)")
 
 
+    def test_direct_page_falls_back_to_the_relay_only_after_two_connect_failures(self):
+        # 12-19: 인도 DGTR 목록이 GitHub에서 두 번 연속 ConnectTimeout — 중계 허용 호스트는 직접 두 번 다 안 될 때만 중계로
+        class ConnectTimeout(Exception):
+            pass
+        direct, relayed = [], []
+        def get_with(relay_status, host_url):
+            def get(url, params=None, headers=None, timeout=None):
+                if url.endswith("/ingest/relay"):
+                    relayed.append(params["url"])
+                    r = R(text=AU_NEW)
+                    r.headers = {"X-Relay-Status": relay_status}
+                    return r
+                if url == host_url:
+                    direct.append(url)
+                    raise ConnectTimeout()
+                return fake()(url, params=params, headers=headers, timeout=timeout)
+            return get
+        cfg = {"pages": [dict(PAGES[0])], "taricSeeds": []}
+        doc = w.run(cfg, now=NOW, get=get_with("200", PAGES[0]["url"]), sleep=lambda s: None, relay_token="tok-0123456789abcdef")
+        page = doc["pages"][0]
+        self.assertEqual((len(direct), relayed), (2, [PAGES[0]["url"]]))
+        self.assertEqual((page["status"], page["via"]), ("ok", "중계(직접 연결 실패)"))
+        self.assertTrue(page["lines"])
+        bad = w.run(cfg, now=NOW, get=get_with("503", PAGES[0]["url"]), sleep=lambda s: None, relay_token="tok-0123456789abcdef")
+        self.assertEqual((bad["pages"][0]["status"], bad["pages"][0]["error"]), ("failed", "ConnectTimeout · 원 사이트 HTTP 503(중계)"))
+        relayed.clear()
+        nort = w.run(cfg, now=NOW, get=get_with("200", PAGES[0]["url"]), sleep=lambda s: None)
+        self.assertEqual((nort["pages"][0]["error"], relayed), ("ConnectTimeout", []))
+        other = dict(PAGES[0], url="https://www.cbsa-asfc.gc.ca/sima-lmsi/i-e/menu-eng.html")   # 중계 허용 목록 밖 호스트는 중계하지 않는다
+        miss = w.run({"pages": [other], "taricSeeds": []}, now=NOW, get=get_with("200", other["url"]), sleep=lambda s: None, relay_token="tok-0123456789abcdef")
+        self.assertEqual((miss["pages"][0]["error"], relayed), ("ConnectTimeout", []))
+
 class Section337(unittest.TestCase):
     def test_ad_cvd_reviews_are_not_337(self):
         for title in ["Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Final Results of Countervailing Duty Administrative Review; 2023",
