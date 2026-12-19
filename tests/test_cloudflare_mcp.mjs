@@ -11373,6 +11373,19 @@ test('수집 상태(12-19): 오류 글 없이 곳 수만 적는 일부 실패(�
   assert.doesNotMatch(h, /ConnectionError/);
 });
 
+test('수집 상태(12-19): 해외 법인 인사 — 늘 읽히던 화면이 거의 빈 채로 온 것은 이유를 붙임', async () => {
+  const opts = PRIVATE();
+  const note = '늘 읽히던 화면이 거의 빈 채로 옴(글 줄 2 · 지난번 이름 5명) — 일시 응답·확인 화면일 수 있음, 지난 명단 그대로 · 다음 실행에 다시(끝에 30초 뒤 다시 봐도 같음)';
+  const doc = { schema: 'leadership_watch/v1', generatedAt: '2026-12-19T13:53:00+09:00', status: 'partial', rules: [],
+    pages: [{ id: 'sun', company: '고려아연', label: '가상 호주 제련 자회사 경영진', url: 'https://ex.example.com/people', press: ['가상'],
+      status: 'partial', note, checkedAt: '2026-12-19T13:53:00+09:00', people: { 'A B': 'CEO' }, count: 1 }],
+    checks: [{ source: '가상 호주 제련 자회사 경영진', status: 'partial', error: note }], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/leadership-watch', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-19T05:00:00Z') })).text;
+  const line = h.split('\n').find((l) => l.includes('해외 법인 경영진(인사)')) ?? '';
+  assert.match(line, /일부 실패 1건\(가상 호주 제련 자회사 경영진 — 늘 읽히던 화면이 거의 빈 채로 옴\(일시 응답·확인 화면일 수 있음 · 지난 명단 그대로\) · 다음 실행에 다시\)/);
+});
+
 test('수집 상태(12-19): 국회 회의록 연속 실패에 PDF 사이트에 닿지 않아 미룬 수', async () => {
   const opts = PRIVATE();
   const S = '열린국회정보 회의록(위원회·국정감사)';

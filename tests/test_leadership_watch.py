@@ -1400,6 +1400,12 @@ class BlankPageLater(unittest.TestCase):
                                                                              allow_redirects=allow_redirects)
         doc2 = w.run([PAGE], now=NOW, previous=first, get=blank, sleep=nosleep)
         self.assertIn("끝에 30초 뒤 다시 봐도 같음", doc2["pages"][0]["note"])
+        # 12-19: 늘 읽히던 화면이 거의 빈 채로 온 것은 그렇게 적는다('나중에 불러오는 꼴이거나 꼴이 바뀜' 아님)
+        note = doc2["pages"][0]["note"]
+        self.assertRegex(note, r"^늘 읽히던 화면이 거의 빈 채로 옴\(글 줄 \d+ · 지난번 이름 \d+명\) — 일시 응답·확인 화면일 수 있음, 지난 명단 그대로 · 다음 실행에 다시")
+        self.assertNotIn("나중에 불러오는", note)
+        self.assertEqual(doc2["pages"][0]["people"], first["pages"][0]["people"])
+        self.assertEqual([c["error"] for c in doc2["checks"] if c["status"] == "partial"], [note])
         line = w.page_line(doc2["pages"][0])
         self.assertRegex(line, r"응답 \d+바이트")                                   # 무엇이 왔는지 건수만(글·이름 없음)
         self.assertNotIn("Fake Person", line)
