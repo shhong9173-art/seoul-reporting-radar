@@ -2288,6 +2288,14 @@ test('옛 id(12-18): 같은 패밀리의 다른 공개로 대표가 바뀌어도
   assert.doesNotMatch((await call('radar_today', { hours: 72, include_minor: true, limit: 40 }, opts)).text, /AERO GLIDE|Aero Glide/);
 });
 
+test('patents_abroad 12-20: 재시도가 출입처 전부면 \'나머지 회사는 직전 결과\'라고 쓰지 않는다', async () => {
+  const { retryLine } = await import('../cloudflare/patents_abroad.mjs');
+  const checks = [{ company: '현대자동차' }, { company: '기아' }, { company: 'LG화학' }];
+  assert.equal(retryLine({ at: '2026-12-19T14:40:00+09:00', companies: ['현대자동차', '기아', 'LG화학'] }, checks), '재시도 12-19T14:40: 출입처 3곳 전부 다시 조회');
+  assert.equal(retryLine({ at: '2026-12-19T14:40:00+09:00', companies: ['기아'] }, checks), '재시도 12-19T14:40: 기아 — 나머지 회사는 직전 결과');
+  assert.equal(retryLine(null, checks), '');
+});
+
 test('patents_abroad 12-18: 미국(US) 공개 — 회사별 조회 상태 줄, 레이더 줄은 미국특허 공개, office=US로 거르기', async () => {
   const opts = PRIVATE();
   const env = opts.env;
