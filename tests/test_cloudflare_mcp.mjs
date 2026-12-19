@@ -8892,6 +8892,26 @@ test('타사 임원 명단(kr-exec-market, 12-19): 경력 칸 현) 마디는 \'�
   assert.doesNotMatch(k.text, /태광 출신/);
 });
 
+test('타사 임원 명단(kr-exec-market, 12-20): 사외이사만 지낸 사람은 \'출신\'이 아니라 \'사외이사 경력\'', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const doc = { schema: 'kr_exec_market/v1', generatedAt: now, status: 'complete',
+    checks: [{ source: '상장사 등기임원 명단 순환', status: 'ok', returned: 400, covered: 800, universe: 4013 }],
+    counts: { listed: 1, picked: 1, opened: 1, newEvents: 1, A: 0, B: 1, C: 0 }, seen: {}, industry: {}, companies: {}, cursor: 400,
+    alumni: { '00999012': [{ company: '더존비즈온', name: '이미라', birth: '1966', ofcps: '사외이사', reg: '사외이사', beats: ['한국타이어'], senior: false, board: true, text: '2021~2024: 한국타이어앤테크놀로지 사외이사', period: '202611013' }] },
+    events: [
+      { id: 'execm:00999012|202611013|이미라', tier: 'B', kind: '타사 등기임원', company: '더존비즈온', beat: '한국타이어', beatBoard: true, source: '임원 현황', detectedAt: now,
+        url: 'https://dart.fss.or.kr/x', text: '더존비즈온 3분기 임원 명단에 새로 보임 — 이미라 1966년생 사외이사 · 출입처 한국타이어 사외이사 경력', person: { name: '이미라' },
+        flags: [{ kind: '출입처 사외이사 경력', text: '경력 「2021~2024: 한국타이어앤테크놀로지 사외이사」' }] }],
+    rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-exec-market', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const k = await call('kr_signals', { section: 'exec', company: '이미라' }, opts);
+  assert.match(k.text, /더존비즈온 · 임원 현황 타사 등기임원 · 출입처 한국타이어 사외이사 경력/);
+  assert.match(k.text, /- 더존비즈온 · 이미라 1966년생 사외이사\(사외이사\) · 한국타이어 사외이사 경력 · 경력 「2021~2024: 한국타이어앤테크놀로지 사외이사」/);
+  assert.doesNotMatch(k.text, /한국타이어 출신/);
+});
+
 test('해외 조사 목록 줄 합치기(11-13): 같은 조사의 제목 줄·상태 줄·나라 줄은 radar_today에 한 줄로, 조사가 여럿이면 나라 줄은 그대로', async () => {
   const at = new Date(NOW.getTime() - 3600000).toISOString();
   const tdi = 'https://www.dgtr.gov.in/en/anti-dumping-cases/anti-dumping-investigation-concerning-imports-toluene-diisocyanate-tdi';

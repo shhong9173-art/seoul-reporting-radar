@@ -130,6 +130,31 @@ class CareerRules(unittest.TestCase):
         self.assertIn("같은 업종 회사", flags[0]["text"])
         self.assertEqual(km.area_of("2211"), "자동차")
 
+    def test_outside_director_career_is_not_alumni_12_20(self):
+        # 12-20 운영: 더존비즈온 이미라 사외이사 경력 「2021~2024: 한국타이어앤테크놀로지 사외이사」가 '출입처 한국타이어 출신'으로 나왔다
+        career = "- 2015~2021: GE 코리아 CHRO - 2021~2024: 한국타이어앤테크놀로지 사외이사"
+        flags, origins = km.person_flags("더존비즈온", career, [])
+        self.assertEqual([f["kind"] for f in flags], ["출입처 사외이사 경력"])
+        self.assertEqual(km.beat_extra(origins), {"beatBoard": True})
+        self.assertFalse(origins[0]["senior"])
+        # 임원으로 일한 경력이 하나라도 있으면 그대로 '출신'
+        self.assertEqual(km.beat_word(km.beat_origin("현대자동차 구매본부장(전무) / 기아 사외이사")), "출신")
+        self.assertIsNone(km.beat_extra(km.beat_origin("현대자동차 구매본부장(전무)")))
+        # 저장된 줄(11-18)도 다음 실행에서 낱말만 바뀐다 — 등급·처음 잡힌 때는 그대로
+        e = {"id": "execm:x", "tier": "B", "kind": "타사 등기임원", "company": "더존비즈온", "beat": "한국타이어", "detectedAt": "2026-11-18T12:21:00+09:00",
+             "text": "더존비즈온 2026년 3분기(9-30 기준) 등기임원 명단에 새로 보임 — 이미라 1966년생 사외이사(사외이사) · 출입처 한국타이어 출신 · 경력 「…」",
+             "person": {"name": "이미라", "career": career}, "flags": [{"kind": "출입처 출신", "text": "경력 「2021~2024: 한국타이어앤테크놀로지 사외이사」"}]}
+        r = km.refresh_board_word(e)
+        self.assertTrue(r["beatBoard"])
+        self.assertIn("출입처 한국타이어 사외이사 경력 ·", r["text"])
+        self.assertEqual(r["flags"][0]["kind"], "출입처 사외이사 경력")
+        self.assertEqual((r["tier"], r["detectedAt"]), ("B", e["detectedAt"]))
+        kept = {**e, "person": {"career": "현대자동차 구매본부장(전무)"}}
+        self.assertIs(km.refresh_board_word(kept), kept)
+        alumni = {"1": [{"text": "2021~2024: 한국타이어앤테크놀로지 사외이사"}, {"text": "현대자동차 구매본부장(전무)"}]}
+        km.refresh_board_alumni(alumni)
+        self.assertEqual([a.get("board") for a in alumni["1"]], [True, None])
+
     def test_current_post_is_labeled_current_not_alumni_12_19(self):
         # 12-19 실제 자료(애경산업 임원 명단): 경력 칸 「현) 태광산업㈜ 대표이사」 — 지금 그 회사 대표인 사람을 '출신'으로 적고 있었다
         o = km.beat_origin("- 前) 태광산업 섬유사업부 상무 - 현) 태광산업㈜ 대표이사")

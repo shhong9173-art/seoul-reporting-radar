@@ -149,6 +149,29 @@ def refresh_owner_flags(e):
     return out
 
 
+def refresh_board_word(e):
+    """저장된 항목의 '출입처 출신'을 지금 규칙으로 다시 — 경력이 모두 사외이사·비상무이사 자리면 '사외이사 경력'(12-20 이미라).
+    낱말만 바꾸고 등급·처음 잡힌 때는 그대로 둔다."""
+    if e.get("beatNow") or e.get("beatBoard") or not any(f.get("kind") == "출입처 출신" for f in e.get("flags") or []):
+        return e
+    origins = [o for o in beat_origin((e.get("person") or {}).get("career")) if not same_group(e.get("company"), o["beat"])]
+    if beat_word(origins) != "사외이사 경력":
+        return e
+    beats = "·".join(sorted({o["beat"] for o in origins}))
+    flags = [{**f, "kind": "출입처 사외이사 경력"} if f.get("kind") == "출입처 출신" else f for f in e["flags"]]
+    text = str(e.get("text") or "").replace(f"출입처 {beats} 출신", f"출입처 {beats} 사외이사 경력", 1)
+    return {**e, "flags": flags, "text": text, "beatBoard": True}
+
+
+def refresh_board_alumni(alumni):
+    """명단 순환이 다시 돌기 전 저장된 '출입처 출신 타사 등기임원' 줄도 같은 규칙으로(경력 마디만 남아 있어 그것으로 다시 본다)."""
+    for rows in alumni.values():
+        for a in rows:
+            if not a.get("now") and not a.get("board") and beat_word(beat_origin(a.get("text"))) == "사외이사 경력":
+                a["board"] = True
+    return alumni
+
+
 def drop_unchanged_ceo(events):
     """저장된 대표이사 변경 줄 중 변경 전에도 대표였던 사람 줄을 뺀다(같은 공시에 새로 오른 사람 줄이 있을 때만). 새 공시는 12-01부터
     읽을 때 걸렀지만 그 전에 저장된 줄은 남아 12-12에도 현대차(20261130800361) 세 줄·현대모비스(20261126800558) 두 줄로 떴다."""
@@ -196,8 +219,20 @@ CURRENT = re.compile(r"\s*(?:現|현\s*\)|현\s*[:：]|현재\s|\(현\))")
 
 
 def beat_word(origins):
-    """출입처 이름 뒤 낱말 — 경력 칸이 모두 현직 마디면 '현직', 아니면 '출신'."""
-    return "현직" if origins and all(o.get("now") for o in origins) else "출신"
+    """출입처 이름 뒤 낱말 — 경력 칸이 모두 현직 마디면 '현직', 모두 사외이사·비상무이사 자리면 '사외이사 경력', 아니면 '출신'."""
+    if origins and all(o.get("now") for o in origins):
+        return "현직"
+    # 12-20 운영: 더존비즈온 이미라 사외이사 경력 「2021~2024: 한국타이어앤테크놀로지 사외이사」가 '출입처 한국타이어 출신'으로 나왔다 —
+    # 그 회사 임원으로 일한 사람이 아니라 사외이사를 지낸 사람이다. 등급(B)은 그대로 두고 낱말만 바로 쓴다
+    if origins and all(o.get("board") for o in origins):
+        return "사외이사 경력"
+    return "출신"
+
+
+def beat_extra(origins):
+    """저장 항목에 붙이는 표시 — 화면이 '현직'·'사외이사 경력'·'출신'을 고른다."""
+    w = beat_word(origins)
+    return {"beatNow": True} if w == "현직" else {"beatBoard": True} if w == "사외이사 경력" else None
 
 
 def beat_origin(career):
@@ -229,7 +264,8 @@ def beat_origin(career):
             # 12-19 운영: 애경산업 기타비상무이사 경력 「현) 태광산업㈜ 대표이사」가 '출입처 태광 출신'으로 나왔다 — 지금 그 자리에 있다고
             # 경력 칸이 적은 마디(現·현)·현재)는 출신이 아니라 현직 겸임으로 따로 적는다
             out.append({"beat": beat, "alias": a, "text": seg[:120], "now": bool(CURRENT.match(seg)),
-                        "senior": bool(SENIOR.search(first)) and not re.search(r"사외이사|독립이사|비상무", first)})
+                        "senior": bool(SENIOR.search(first)) and not re.search(r"사외이사|독립이사|비상무", first),
+                        "board": bool(re.search(r"사외이사|독립이사|비상무", first))})
     return out
 
 
@@ -675,7 +711,7 @@ def filings_part(key, now, beat_codes, watch, state, *, get, sleep, doc_budget, 
                                       f"{' · 경력 「' + career[:160] + '」' if career else ''}",
                                       url, person={"name": p.get("name"), "birth": p.get("birth"), "career": career[:300]}, flags=flags,
                                       source="독립이사 신고", key=f"{rc}|{side}|{kx.name_key(p.get('name'))}", beat=(origins[0]["beat"] if origins else None),
-                                  extra={"beatNow": True} if beat_word(origins) == "현직" else None))
+                                  extra=beat_extra(origins)))
         elif kind == "ceo":
             c = parse_ceo_change(text)
             if PROGRESS:
@@ -706,7 +742,7 @@ def filings_part(key, now, beat_codes, watch, state, *, get, sleep, doc_budget, 
                                   f"{' · ' + p.get('name', '') + ' 경력 「' + career[:160] + '」' if career else ''}",
                                   url, person={"name": p.get("name"), "career": career[:300], "rel": p.get("rel")}, flags=flags,
                                   source="대표이사 변경", key=f"{rc}|{kx.name_key(p.get('name'))}", beat=(origins[0]["beat"] if origins else None),
-                                  extra={"beatNow": True} if beat_word(origins) == "현직" else None))
+                                  extra=beat_extra(origins)))
         elif kind == "agm":
             if PROGRESS:
                 cs = parse_agm_candidates(text)
@@ -808,7 +844,7 @@ def roster_part(key, now, universe, watch, state, *, get, sleep, budget, ind_bud
                                   f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}",
                                   person={k2: p.get(k2) for k2 in ("name", "birth", "ofcps", "reg", "career")}, flags=hits,
                                   source="임원 현황", key=f"{code}|{period}|{k}", beat=beats[0] if beats else None,
-                                  extra={"beatNow": True} if beat_word(origins) == "현직" else None))
+                                  extra=beat_extra(origins)))
         # 등기임원 전원 키(해시 8자리) — 문제 임원 점검이 '같은 사람이 다른 상장사 등기임원에도 있나'(시행령 34조⑤3호 겸직)를 본다
         dk = sorted({hashlib.sha256(kx.person_key(p).encode()).hexdigest()[:8] for p in people})
         comps[code] = {"r": rcept, "p": period, "k": sorted(flagged), "t": today, "n": name[:20], "dk": dk}
@@ -816,7 +852,7 @@ def roster_part(key, now, universe, watch, state, *, get, sleep, budget, ind_bud
         alumni = state.setdefault("alumni", {})
         rows_ = [{"company": name, "name": re.sub(r"\s+", " ", p["name"]).strip(), "birth": kx.birth_key(p["birth"])[:4], "ofcps": kx.norm_ofcps(p["ofcps"]), "reg": p["reg"],
                   "beats": sorted({o["beat"] for o in origins}), "senior": any(o["senior"] for o in origins),
-                  **({"now": True} if beat_word(origins) == "현직" else {}),
+                  **({"now": True} if beat_word(origins) == "현직" else {"board": True} if beat_word(origins) == "사외이사 경력" else {}),
                   "text": " / ".join(o["text"] for o in origins[:2])[:160], "period": period, "rcept": rcept}
                  for p, hits, origins in flagged.values() if origins]
         if rows_:
@@ -850,7 +886,8 @@ def run(key, *, now=None, previous=None, get=None, sleep=time.sleep, registry=No
     codes, missing = gw.resolve_codes(names, registry, table)
     codes.pop("_spellings", None)
     beat_codes = {n: c for n, c in codes.items()}
-    old = {e["id"]: refresh_owner_flags(e) for e in prev.get("events") or [] if isinstance(e, dict) and e.get("id")}
+    old = {e["id"]: refresh_board_word(refresh_owner_flags(e)) for e in prev.get("events") or [] if isinstance(e, dict) and e.get("id")}
+    refresh_board_alumni(state["alumni"])
     if prev and prev.get("agmParse") != AGM_PARSE_VERSION:
         # 경력 칸 읽는 법이 바뀌면 저장된 이사 후보의 소집공고를 다시 읽을 수 있게 '본 접수번호'에서 뺀다(되짚기·3일 목록에 다시 오르면 읽힘)
         for e in old.values():
