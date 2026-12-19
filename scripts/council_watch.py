@@ -211,7 +211,10 @@ def hits(text, rx, n=2, width=150):
     for k, m in enumerate(rx.finditer(text or "")):
         if k >= 60:
             break
-        s = text[max(0, m.start() - width): m.end() + width].strip()
+        a, b = max(0, m.start() - width), m.end() + width
+        # 12-19 운영: 당진시의회(12-08) 현대제철 대목이 「전반의 경기 악화로 … 비교하겠습니」로 말 중간에서 시작·끝났는데
+        # 잘린 표시가 없어 발언 전체처럼 읽혔다 — 원문 중간에서 자른 쪽에 …
+        s = ("…" if a > 0 else "") + text[a:b].strip() + ("…" if b < len(text) else "")
         (near_a if near_event(text[max(0, m.start() - NEAR): m.end() + NEAR]) else plain).append(s)
     out = []
     for s in near_a + plain:
@@ -339,15 +342,15 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, regions=Non
         here = []   # 이 회의록에서 새로 만든 A 사건(같은 대목에 출입처 둘이 나오면 한 줄로 — 12-19)
         for c, (snips, near) in found.items():
             # 같은 회의가 회의록 번호 둘로 올라온 일(탐침 153: 양산시의회 12-08·순천시의회 12-02) — 같은 의회·회의일·회사·대목이면 한 번만
-            same = (tidy(row.get("RASMBLY_NM")), str(row.get("MTG_DE") or ""), c, re.sub(r"\s", "", snips[0])[:60])
-            if any((x.get("council"), str(x.get("date") or ""), x.get("company"), re.sub(r"\s", "", (x.get("snippets") or [""])[0])[:60]) == same
+            same = (tidy(row.get("RASMBLY_NM")), str(row.get("MTG_DE") or ""), c, re.sub(r"[\s…]", "", snips[0])[:60])
+            if any((x.get("council"), str(x.get("date") or ""), x.get("company"), re.sub(r"[\s…]", "", (x.get("snippets") or [""])[0])[:60]) == same
                    for x in known.values()):
                 continue
             local = in_region(regions, c, tidy(row.get("RASMBLY_NM")))
             tier = "A" if near and not old and local is not False else "C"
             rid = f"clik:{did}" if c == comp else f"clik:{did}:{c}"
             rec = {"id": rid, "company": c, "term": term, "council": tidy(row.get("RASMBLY_NM")), "meeting": tidy(row.get("MTGNM")), "date": row.get("MTG_DE"),
-                   "session": row.get("RASMBLY_SESN"), "agenda": tidy(det.get("MTR_SJ"))[:200], "snippets": [x[:320] for x in snips], "tier": tier,
+                   "session": row.get("RASMBLY_SESN"), "agenda": tidy(det.get("MTR_SJ"))[:200], "snippets": [x if len(x) <= 320 else x[:319] + "…" for x in snips], "tier": tier,
                    "docid": did, "url": tidy(det.get("ORGINL_FILE_URL")) or VIEW.format(did), "firstSeen": stamp, **({"old": True} if old and near else {}),
                    **({"outside": True} if near and local is False else {})}
             known[rid] = rec
@@ -366,7 +369,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, regions=Non
             if tier == "A":
                 events.append({"id": rid, "tier": "A", "kind": "지방의회 회의록", "company": c, "council": rec["council"], "detectedAt": stamp,
                                "url": rec["url"] or None,
-                               "text": (f"{rec['council']} {rec['meeting'] or ''}({rec['date']}) 회의록 · {c} 대목 「{snips[0][:240]}」"
+                               "text": (f"{rec['council']} {rec['meeting'] or ''}({rec['date']}) 회의록 · {c} 대목 「{snips[0] if len(snips[0]) <= 240 else snips[0][:239] + '…'}」"
                                         + (f" · 안건 {rec['agenda'][:80]}" if rec["agenda"] else "") + f" · 회의록 번호 {did}(국회도서관 지방의정포털)"
                                         + " · 의원 질의는 주장 — 집행부 답변·회사 확인")})
                 here.append((events[-1], snips[0], local))

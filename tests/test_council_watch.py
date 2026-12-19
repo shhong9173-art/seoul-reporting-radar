@@ -124,6 +124,15 @@ class Run(unittest.TestCase):
         self.assertEqual(doc["items"][0]["meeting"], "행정복지위원회 [임시]")
 
 
+    def test_cut_ends_of_passage_are_marked_12_19(self):
+        # 12-19 운영: 당진시의회 현대제철 대목이 말 중간에서 시작·끝났는데 잘린 표시가 없었다
+        rx = dict((c, r) for _t, c, r in w.PATTERNS)["현대제철"]
+        long = "가" * 200 + " 현대제철 지방세는 0원인데요 " + "나" * 200
+        sn, _ = w.hits(long, rx)
+        self.assertTrue(sn[0].startswith("…") and sn[0].endswith("…"), sn[0])
+        short = "현대제철 당진제철소 주민 민원이 계속 들어옵니다"
+        self.assertEqual(w.hits(short, rx)[0], [short])
+
     def test_real_minutes_cases_probe_151(self):
         # 부평구의회 10-23: '이전'은 폴리텍대학 본부 이야기 — 한국지엠 앞뒤 60자 밖이면 C
         gm = ("등과 함께 초당적인 협력체계를 마련해야 합니다. 이를 통해 정부의 이전 동향을 면밀히 파악하고 법인본부의 부평 존치를 위한 공동대응에 "
