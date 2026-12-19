@@ -2550,7 +2550,7 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
 }
 
 // Same-name doubt for a court notice's company (kr_insolvency_watch.pick): factory outside the court's region, several owners.
-export const identityNote = (ind) => `${ind?.regionMismatch ? ' · ⚠ 공장 주소가 관할 법원 지역 밖(다른 회사일 수 있음)' : ''}${(ind?.owners ?? 0) >= 2 ? ` · 같은 이름 공장 대표자 ${ind.owners}명` : ''}`;
+export const identityNote = (ind) => `${ind?.regionMismatch ? ' · ⚠ 공장 주소가 관할 법원 지역 밖(다른 회사일 수 있음)' : ''}${(ind?.owners ?? 0) >= 2 ? ` · 같은 이름 공장 대표자 ${ind.owners}명${ind.anyRegion ? '(전국 사건을 받는 법원이라 주소로 못 가림 — 다른 회사일 수 있음)' : ''}` : ''}`;
 
 // Building permits on the same parcel as a beat company's registered factory (kr-building feed), shown under kr_official.
 // 건축허가의 공장이 지금 공장등록 목록에 없으면(이름 규칙을 좁혀 계열사·판매점 공장이 빠진 뒤) 건축허가 감시가 다음 실행에서 'orphan'을

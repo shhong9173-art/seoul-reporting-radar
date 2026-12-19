@@ -195,6 +195,17 @@ class Insolvency(unittest.TestCase):
         self.assertEqual(k.tier_of("start", "core", None, {"employees": 0, "owners": 6}), "C")
         self.assertEqual(k.tier_of("start", "core", {"beat": "현대차"}, {"employees": 0}), "A")  # 협력사 명단은 그대로
 
+    def test_seoul_court_two_owners_is_doubtful_12_19(self):
+        # 12-19 운영: 「국내 농기계 1위 대동」 서울회생법원 회생에 같은 이름 부산 사하구 자동차부품 공장(대표자 2명)이 붙어 B로 떴다
+        info = {"match": "product", "factories": 2, "owners": 2,
+                "cands": [{"m": "product", "l": "주생산품 낱말", "c": "28111", "i": "전동기", "p": "자동차부품(모타, 하우징)", "e": 48, "a": "부산광역시 사하구"}]}
+        ind = k.pick(info, "서울회생법원")
+        self.assertEqual((ind["anyRegion"], ind["regionMismatch"]), (True, False))
+        self.assertTrue(k.doubtful(ind))
+        self.assertEqual(k.tier_of("start", "product", None, ind), "C")
+        self.assertFalse(k.doubtful(k.pick(info, "부산회생법원")))  # 지역으로 가리는 법원은 대표자 3명부터
+        self.assertFalse(k.doubtful(k.pick({**info, "owners": 1}, "서울회생법원")))
+
     def test_rehabilitation_courts_cover_their_high_court_area(self):
         self.assertTrue(k.region_rx("부산회생법원").search("울산광역시 남구 용연로"))
         self.assertTrue(k.region_rx("광주회생법원").search("전북특별자치도 완주군"))
