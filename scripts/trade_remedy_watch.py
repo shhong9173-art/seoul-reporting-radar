@@ -833,6 +833,17 @@ def prior_rates(row, dockets, *, get, sleep, budget):
 DEMIN_JUMP = 2.0   # 12-19: 미소마진(0.5% 미만)과 이 세율 이상 사이를 오가면 '크게 바뀜'(관세가 사라짐·새로 붙음)
 
 
+def prior_wait_note(frs):
+    """12-19: 세율 표는 있는데 이번 실행에 직전 판정을 못 찾아본 고시 — 이유별 수와 문서 번호(앞 5개)."""
+    wait = [x for x in frs if x.get("priorWait")]
+    if not wait:
+        return ""
+    why = {}
+    for x in wait:
+        why.setdefault(x["priorWait"], []).append(str(x.get("id") or "").replace("fr:", ""))
+    return " · 직전 판정 대기 " + " · ".join(f"{k} {len(v)}({', '.join(v[:5])}{' 외' if len(v) > 5 else ''})" for k, v in why.items())
+
+
 def rate_change(row):
     """출입처 세율이 직전 최종(없으면 직전 예비) 판정보다 크게 바뀐 회사: [(회사, 지금, 직전)]. 5%p 이상 차이, 또는 0.5% 미만↔2% 이상.
     12-19: 0.5% 미만(행정재심 미소마진 — 현금 예치 없음)↔5% 이상만 보던 것을 2% 이상으로 낮췄다. 용접 송유관 최종(12-16, 세아제강
@@ -1205,6 +1216,10 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 row["priorError"] = perr   # 다음 실행에 다시 본다
                 throttled = throttled or "429" in str(perr)
                 block_seen += [1] if FR_BLOCK_ERR in str(perr) else []
+        elif (table.get("rates") or table.get("othersRate") is not None) and ("prior" not in row or retry_none):
+            # 12-19: 직전 판정을 이번에 못 찾아본 이유를 남긴다 — 베트남산 타이어 상계관세 최종(12-16, 금호타이어 3.55%)이
+            # 나흘째 '직전 판정 아직 안 읽음'인데 로그에는 못 찾음·조회 실패 모두 0이라 왜 안 읽는지 알 수 없었다
+            row["priorWait"] = "사건 번호 없음" if not dockets else "호출 제한" if throttled else "실행당 한도"
         if itc_vote and "itcOutcome" not in row and x.get("raw_text_url") and budget > 0 and not throttled:
             budget -= 1
             body, err = get_text(x["raw_text_url"], get=get, headers={"User-Agent": UA, "Accept": "text/plain,text/html"})
@@ -2086,7 +2101,8 @@ def main():
     frs = doc.get("federalRegister") or []
     emit(f"::notice title=trade-remedy-rates::관보 판정 세율 표 {sum(1 for x in frs if (x.get('rateTable') or {}).get('rows'))}건(출입처 줄 "
           f"{sum(1 for x in frs if (x.get('rateTable') or {}).get('rates'))}건) · 직전 판정 찾음 {sum(1 for x in frs if (x.get('prior') or {}).get('final') or (x.get('prior') or {}).get('prelim'))} · "
-          f"못 찾음 {sum(1 for x in frs if (x.get('prior') or {}).get('none'))} · 조회 실패 {sum(1 for x in frs if x.get('priorError'))} · 크게 바뀜 {sum(1 for x in frs if x.get('rateChange'))}건")
+          f"못 찾음 {sum(1 for x in frs if (x.get('prior') or {}).get('none'))} · 조회 실패 {sum(1 for x in frs if x.get('priorError'))} · 크게 바뀜 {sum(1 for x in frs if x.get('rateChange'))}건"
+         + prior_wait_note(frs))
     k = doc.get("ktc") or {}
     kev = [e for e in doc["events"] if e.get("pageId") == "ktc" and e["detectedAt"] == doc["generatedAt"]]
     emit(f"::notice title=trade-remedy-ktc::무역위 진행 사건 {len([c for c in k.get('cases', []) if not c.get('stale')])} · "

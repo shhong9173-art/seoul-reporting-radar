@@ -3,6 +3,7 @@ Federal Register title/body filtering, foreign listing diffs, failures kept as f
 import datetime as dt
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -2100,3 +2101,44 @@ class Stages(unittest.TestCase):
         self.assertEqual(w.stage_of("Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results and Rescission, in Part"), "예비 판정")
         self.assertEqual(w.stage_of("Polytetramethylene Ether Glycol From the Republic of Korea: Preliminary Affirmative Determination of Sales at Less Than Fair Value"),
                          "예비 판정")
+
+
+class PriorWait(unittest.TestCase):
+    """12-19: 베트남산 타이어 상계관세 최종(금호타이어 3.55%)이 나흘째 '직전 판정 아직 안 읽음'인데 로그에는 이유가 없었다."""
+    T = "Passenger Vehicle and Light Truck Tires From the Socialist Republic of Vietnam: Final Results of the Countervailing Duty Administrative Review; 2024"
+
+    def doc(self, no, title, date, dockets):
+        return {"title": title, "publication_date": date, "html_url": f"https://www.federalregister.gov/d/{no}", "document_number": no,
+                "agencies": [{"name": "International Trade Administration"}], "raw_text_url": f"https://www.federalregister.gov/full_text/{no}.txt",
+                "docket_ids": dockets}
+
+    def run_fr(self, dockets, budget):
+        cur = self.doc("2026-40001", self.T, "2026-10-25", dockets)
+        old = self.doc("2025-11111", self.T.replace("2024", "2023"), "2025-10-20", dockets)
+        bodies = {"2026-40001": "<pre>Final Results\nKumho Tire (Vietnam) Co., Ltd........................... 3.55\n</pre>",
+                  "2025-11111": "<pre>Final Results\nKumho Tire (Vietnam) Co., Ltd........................... 1.20\n</pre>"}
+
+        def get(url, params=None, headers=None, timeout=None):
+            p = dict(params or [])
+            if url == w.FR_API:
+                if "conditions[docket_id]" in p:
+                    return R(body={"results": [cur, old]})
+                return R(body={"results": [cur] if p.get("conditions[term]") == w.THIRD_TERM else []})
+            if url == w.PI_API:
+                return R(body={"results": []})
+            if "full_text" in url:
+                return R(text=bodies[url.rsplit("/", 1)[1].replace(".txt", "")])
+            return R(404)
+        with mock.patch.object(w, "PRIOR_BUDGET", budget):
+            rows, _, _ = w.federal_register(NOW, {"federalRegister": [{"id": "fr:x", "title": "x"}]}, get=get, sleep=lambda s: None, third_query=True)
+        return rows[0]
+
+    def test_reason_is_kept_when_prior_is_not_looked_up(self):
+        row = self.run_fr(["C-552-829"], 0)
+        self.assertEqual((row.get("prior"), row["priorWait"]), (None, "실행당 한도"))
+        self.assertEqual(self.run_fr([], 6)["priorWait"], "사건 번호 없음")
+        got = self.run_fr(["C-552-829"], 6)
+        self.assertEqual((got["prior"]["final"]["rates"], got.get("priorWait")), ({"금호타이어": 1.2}, None))
+        note = w.prior_wait_note([row, {"id": "fr:2026-1", "priorWait": "실행당 한도"}, {"id": "fr:2026-2"}])
+        self.assertEqual(note, " · 직전 판정 대기 실행당 한도 2(2026-40001, 2026-1)")
+        self.assertEqual(w.prior_wait_note([{"id": "fr:2026-2"}]), "")
