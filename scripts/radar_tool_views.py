@@ -694,7 +694,35 @@ EVENT_FAMILIES = (
 )
 
 
+# 12-20: 무역구제 고시는 영문 제목이라 낱말이 국문 기사와 안 겹친다 — 12-17 미 관보 「Welded Line Pipe From the Republic of Korea:
+# Final Results of Antidumping Duty…」가 하루 앞선 [단독] '美, 한국산 송유관 반덤핑 관세'(12-16 23:34)를 두고도 '색인 0건'.
+# 고시일 전후 7일·같은 출입처·제목에 무역구제 낱말과 같은 품목 낱말이 함께 있을 때만 유사 제목으로 잡는다. 품목을 모르는 고시는 안 묶는다
+# (품목 없이 묶으면 '전기요금 상계관세 소송'·'열연 상계관세' 기사가 송유관·유정용강관 고시마다 붙었다)
+TRADE_TRIGGER = re.compile(r"anti-?dumping|countervailing|safeguard|circumvention", re.I)
+TRADE_HEADLINE = r"반덤핑|덤핑|상계관세|세이프가드|우회수출|무역구제"
+TRADE_PRODUCTS = (
+    (r"oil country tubular", r"유정용|OCTG"),
+    (r"line pipe|welded (?:carbon )?(?:steel )?pipe|pipe and tube|standard pipe", r"강관|송유관|라인파이프"),
+    (r"hot-rolled", r"열연"), (r"cold-rolled", r"냉연"), (r"corrosion-resistant", r"도금|내부식"),
+    (r"cut-to-length plate", r"후판"), (r"grain-oriented|electrical steel", r"전기강판|방향성"),
+    (r"power transformers?", r"변압기"), (r"rebar|reinforcing bar", r"철근"), (r"stainless", r"스테인리스"),
+    (r"rubber", r"고무"), (r"polyethylene terephthalate|\bPET resin", r"PET|페트"),
+)
+
+
+def trade_family(text):
+    if not TRADE_TRIGGER.search(text or ""):
+        return None
+    for en, ko in TRADE_PRODUCTS:
+        if re.search(en, text, re.I):
+            return re.compile(rf"^(?=.*(?:{TRADE_HEADLINE}))(?=.*(?:{ko}))", re.I)
+    return None
+
+
 def event_family(text):
+    trade = trade_family(text)
+    if trade:
+        return trade
     for trigger, headline in EVENT_FAMILIES:
         if trigger.search(text or ""):
             return headline

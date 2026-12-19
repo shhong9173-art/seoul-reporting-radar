@@ -63,6 +63,16 @@ class Blocks(HTMLParser):
         if not self.ignored:self.parts.append(data)
 
 
+# 12-20: 본문에서만 찾는 철강 출입처(검색어 ALIASES에 넣으면 해외 공고 조회가 늘어 여기만). 12-17 미 관보 2026-25716(한국산 용접 송유관
+# 반덤핑 최종 판정) 본문에 'SeAH Steel Corporation (SeAH)'가 응답 기업으로 나오는데 현대제철만 붙어, 세아제강 쪽 선행 [단독](12-16 23:34)과
+# 이어지지 않았다. 지주사·다른 법인 이름(SeAH Steel Holdings, Dongkuk Holdings 등)은 뺀다.
+BODY_ALIASES=(
+    ("세아제강",r"SeAH Steel(?:\s+(?:Corporation|Corp\.?|Co\.?))?(?!\s+Holdings)"),
+    ("동국제강",r"Dongkuk Steel(?:\s+Mill)?(?!\s+Holdings)"),
+    ("KG스틸",r"KG (?:Dongbu )?Steel"),
+)
+
+
 def companies(text):
     # Do not turn POSCO Holdings/International/Future M into POSCO steel.
     found=[]
@@ -75,6 +85,8 @@ def companies(text):
             if exact_mention(clean,'POSCO'):found.append(company)
         elif any(exact_mention(text,a) for a in aliases):found.append(company)
     if exact_mention(text,'POSCO Holdings'):found.append('포스코홀딩스')
+    for company,pattern in BODY_ALIASES:
+        if re.search(r"(?<![A-Za-z0-9])"+pattern+r"(?![A-Za-z0-9])",text):found.append(company)
     return found
 
 
@@ -105,6 +117,7 @@ def inspect(row,request=fetch):
         if not companies(excerpt):
             matches=[m.start() for aliases in ALIASES.values() for alias in aliases
                      for m in re.finditer(re.escape(alias),block,re.I)]
+            matches+=[m.start() for _,pattern in BODY_ALIASES for m in re.finditer(pattern,block)]
             start=max(0,min(matches)-80) if matches else 0
             excerpt=block[start:start+450]
         evidence.append({'companies':hits,'text':excerpt,
