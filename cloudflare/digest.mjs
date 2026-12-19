@@ -18,7 +18,7 @@ import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
 import { foreignAhead } from './ahead.mjs';
 import { fetchErrKo, koreaLead } from './overseas.mjs';
 import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
-import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
+import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, markName, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
 import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, frStage, rateChangeText, rateText, retierPermit, reverseClip, reverseLeadText, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
@@ -2723,14 +2723,14 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   const recentTm = (f) => f.isNew && (all || Date.parse(f.firstSeen) >= Math.min(cut, now - 7 * 86400000));
   for (const f of groupSameName((docs.trademarks?.eu?.filings ?? []).filter(recentTm))) {
     push(f.tier === 'B' ? 'B' : 'C', W.trademarks, { kind: f.titleNew ? '유럽 상표 새 이름' : '유럽 상표 출원', id: f.id, date: f.applicationDate, company: f.company,
-      fact: `유럽연합(EUIPO) 상표 출원 「${f.title}」 ${(f.classes ?? []).map(classLabel).join(', ')}${f.titleNew ? ' — 감시 시작 이후 처음 보는 이름' : ''} (출원 ${f.applicationDate || '?'}${f.route ? `(${f.route})` : ''}, 출원번호 ${f.applicationNumber}${more(f)}, 출원인 ${(f.applicants ?? [])[0] ?? '?'})${irNote(f)}${goodsNote(f)}${f.via === 'signa' ? ' · Signa 2차 자료 — EUIPO eSearch 원문 확인' : ''}${seenLate(f)}`,
+      fact: `유럽연합(EUIPO) 상표 출원 「${markName(f)}」 ${(f.classes ?? []).map(classLabel).join(', ')}${f.titleNew ? ' — 감시 시작 이후 처음 보는 이름' : ''} (출원 ${f.applicationDate || '?'}${f.route ? `(${f.route})` : ''}, 출원번호 ${f.applicationNumber}${more(f)}, 출원인 ${(f.applicants ?? [])[0] ?? '?'})${irNote(f)}${goodsNote(f)}${f.via === 'signa' ? ' · Signa 2차 자료 — EUIPO eSearch 원문 확인' : ''}${seenLate(f)}`,
       lateNote: seenLate(f), url: f.url, check: figureOnly(f.title) ? undefined : hint(f.company, ['상표', f.title]) });
   }
 
   // 미국 상표 출원(USPTO, Signa 경유 — 11-09, 같은 실행의 'us' 칸): 유럽과 같은 등급
   for (const f of groupSameName((docs.trademarks?.us?.filings ?? []).filter(recentTm))) {
     push(f.tier === 'B' ? 'B' : 'C', W.trademarks, { kind: f.titleNew ? '미국 상표 새 이름' : '미국 상표 출원', id: f.id, date: f.applicationDate, company: f.company,
-      fact: `미국(USPTO) 상표 출원 「${f.title}」 ${(f.classes ?? []).map(classLabel).join(', ')}${f.titleNew ? ' — 감시 시작 이후 처음 보는 이름' : ''} (출원 ${f.applicationDate || '?'}${f.route ? `(${f.route})` : ''}, 일련번호 ${f.applicationNumber}${more(f)}, 출원인 ${(f.applicants ?? [])[0] ?? '?'})${basisNote(f)}${irNote(f)}${goodsNote(f)} · Signa 2차 자료 — USPTO TSDR 원문 확인${seenLate(f)}`,
+      fact: `미국(USPTO) 상표 출원 「${markName(f)}」 ${(f.classes ?? []).map(classLabel).join(', ')}${f.titleNew ? ' — 감시 시작 이후 처음 보는 이름' : ''} (출원 ${f.applicationDate || '?'}${f.route ? `(${f.route})` : ''}, 일련번호 ${f.applicationNumber}${more(f)}, 출원인 ${(f.applicants ?? [])[0] ?? '?'})${basisNote(f)}${irNote(f)}${goodsNote(f)} · Signa 2차 자료 — USPTO TSDR 원문 확인${seenLate(f)}`,
       lateNote: seenLate(f), url: f.url, check: figureOnly(f.title) ? undefined : hint(f.company, ['상표', f.title]) });
   }
 

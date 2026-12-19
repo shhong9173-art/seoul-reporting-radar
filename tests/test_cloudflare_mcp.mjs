@@ -14513,3 +14513,22 @@ test('상표(12-19 운영): 글자 없는 도형 상표는 보도 대조를 하�
   assert.equal(row('euipo:019460001'), undefined);
   assert.deepEqual(row('uspto:50268999').check?.terms, ['상표', 'HYUNDAI PLEOS']);   // 이름 있는 상표는 그대로 대조
 });
+
+test('상표(12-20 화면): 유럽·미국 도형 상표는 「(FIGURATIVE)」 대신 국내처럼 「(문자 없는 도형 상표)」로 적는다', async () => {
+  const opts = PRIVATE();
+  const us = (num, cls) => ({ id: `uspto:${num}`, company: '현대자동차', applicationNumber: num, title: '(FIGURATIVE)', applicationDate: '2026-12-14',
+    classes: [cls], coreClasses: [], status: 'NEW', applicants: ['HYUNDAI MOTOR COMPANY'], firstSeen: '2026-12-17T07:13:00+09:00', isNew: true, titleNew: false, tier: 'C', via: 'signa' });
+  const doc = { schema: 'trademarks/v1', generatedAt: '2026-12-17T07:10:00+09:00', status: 'complete', window: { from: '2026-09-17', to: '2026-12-17' }, baselineSince: '2026-10-01T07:10:00+09:00',
+    checks: [{ source: '상표 현대자동차', status: 'ok', rawTotal: 0, kept: 0 }], filings: [], fresh: [], seen: {}, titles: {}, rules: [],
+    eu: { source: 'EUIPO', generatedAt: '2026-12-17T07:12:00+09:00', status: 'complete', checks: [{ company: '현대자동차', status: 'ok', rawTotal: 1, kept: 1 }],
+      filings: [{ ...us('019460001', '12'), id: 'euipo:019460001' }] },
+    us: { source: 'USPTO', generatedAt: '2026-12-17T07:13:00+09:00', status: 'complete', checks: [{ company: '현대자동차', status: 'ok', rawTotal: 2, kept: 2 }],
+      filings: [us('50268287', '27'), us('50268367', '25')] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = (await call('radar_today', { include_minor: true, limit: 30, hours: 72 }, { ...opts, now: new Date('2026-12-17T03:00:00Z') })).text;
+  assert.doesNotMatch(r, /「\(FIGURATIVE\)」/);
+  assert.match(r, /미국\(USPTO\) 상표 출원 「\(문자 없는 도형 상표\) — 같은 날 여러 건, 같은 도형인지 견본 확인」/);   // 50268287·50268367 묶음
+  assert.match(r, /유럽연합\(EUIPO\) 상표 출원 「\(문자 없는 도형 상표\)」/);                                    // 한 건이면 그대로
+  const t = (await call('trademarks', { company: '현대자동차' }, opts)).text;
+  assert.doesNotMatch(t, /「\(FIGURATIVE\)」/);
+});
