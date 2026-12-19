@@ -62,6 +62,21 @@ class EnglishTradeTitles(unittest.TestCase):
         self.assertEqual(s.terms_from("Large Power Transformers From the Republic of Korea: Preliminary Results of Antidumping "
                                       "Duty Administrative Review", "HD현대일렉트릭")[:2], ["반덤핑", "변압기"])
 
+    def test_remedy_notice_needs_its_product_not_just_remedy_word_in_title_12_20(self):
+        # 12-20 04:33 심사: 'Welded Line Pipe' 반덤핑 연례재심 최종(현대제철)이 제목에 '반덤핑'만 있는 브라질 냉연 조사 기사로 관련 보도
+        t = ("Welded Line Pipe From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024 (단서)")
+        c = s.from_clue({"id": "x", "companies": ["현대제철"], "title": t, "url": "https://www.federalregister.gov/x",
+                         "source": "FOREIGN_NOTICE", "tier": "취재 단서·단독 미확정", "published": "2026-12-17"})
+        now = dt.datetime(2026, 12, 20, 4, 33, tzinfo=KST)
+        brazil = {"title": "“中 때리더니 韓까지”… 브라질, 한국산 냉연 반덤핑 조사", "url": "b1", "date": "2026-12-17",
+                  "text": "현대제철 등 한국산 냉연강판"}
+        self.assertEqual(s.judge(c, channels([brazil]), now=now)[0], "미보도 후보")
+        # 품목(강관)이 제목에 있거나 본문까지 두 낱말이면 그대로 관련 보도
+        for a in [{**brazil, "url": "b2", "title": "현대제철 강관, 美 반덤핑 관세 최종"},
+                  {**brazil, "url": "b3", "text": "현대제철 강관 반덤핑 연례재심"}]:
+            with self.subTest(url=a["url"]):
+                self.assertEqual(s.judge(c, channels([a]), now=now)[0], "관련 보도 있음")
+
 
 class Selection(unittest.TestCase):
     def test_strong_and_fresh_clues_and_strong_stats_only(self):
