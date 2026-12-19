@@ -2972,6 +2972,7 @@ export async function radarItems(request, env, deps = {}) {
   return Response.json({ generatedAt: ctx.now.toISOString(), hours, items }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
+const PRESS_LEAD_DAYS = 3;   // scripts/radar_press_check.py LEAD_DAYS — 항목 날짜(since) 사흘 전 기사부터 센다
 const PRESS_RANK = { '미보도 후보': 0, 미확인: 1, '관련 보도 있음': 2, '같은 수치 선행': 2 };
 // 항목마다 자기 대조 시각을 쓴다(11-09: 11-05 강관·후판 관보 항목은 72시간 대조 범위를 벗어나 08:50에 다시 대조되지 않았는데,
 // 이전 결과(바뀌기 전 낱말 '현대제철 관세 보조금')가 '자동 11-09 08:50'으로 보였다).
@@ -2993,10 +2994,14 @@ export function pressLines(r, stamp, docAt, fact = '', itemDate = '', check = nu
   // 12-19: 지금 항목의 대조 규칙(검색 시작일·필수 낱말)이 지난 대조 때와 다르면 '규칙이 그대로라'는 틀린 말이다 — 다음 대조 실행이 먼저 다시 본다
   // (OCI 군산 굴뚝: 00:31 대조 since 12-16 → 03:54 #2148로 지금 since 12-10인데 '대조 규칙이 그대로라'로 적힘)
   const list = (v) => JSON.stringify([...new Set((Array.isArray(v) ? v : []).map(String))].sort());
-  const sinceMoved = Boolean(check?.since && !check.after && r.since && check.since !== r.since);   // after가 있으면 대조는 after부터(radar_press_check)
+  // 12-19: 대조 시작일은 항목이 준 since의 사흘 전이다(radar_press_check LEAD_DAYS) — check.since와 그대로 견주면 since를 준 항목은 늘
+  // '바뀜'으로 적혔다(LS일렉트릭 Utah 외신: since 12-11 → 대조 12-08, '검색 시작 2026-12-08 → 2026-12-11' 거짓 표시)
+  const leadT = /^\d{4}-\d{2}-\d{2}$/.test(String(check?.since ?? '')) ? Date.parse(`${check.since}T00:00:00Z`) - PRESS_LEAD_DAYS * 86400000 : NaN;
+  const wantSince = Number.isFinite(leadT) ? new Date(leadT).toISOString().slice(0, 10) : '';
+  const sinceMoved = Boolean(wantSince && !check.after && r.since && wantSince !== r.since);   // after가 있으면 대조는 after부터(radar_press_check)
   const mustMoved = Boolean(check && Array.isArray(r.must) && list(check.must) !== list(r.must));
   const moved = sinceMoved || mustMoved;
-  const movedWhy = `대조 규칙이 그 뒤 바뀜(${sinceMoved ? `검색 시작 ${r.since} → ${check.since}` : '필수 낱말'}) — 다음 대조 실행(평일 08:50·12:50·18:50·주말 21:00)에 먼저 다시 봄`;
+  const movedWhy = `대조 규칙이 그 뒤 바뀜(${sinceMoved ? `검색 시작 ${r.since} → ${wantSince}` : '필수 낱말'}) — 다음 대조 실행(평일 08:50·12:50·18:50·주말 21:00)에 먼저 다시 봄`;
   const stale = old && !r.recheck && !r.late ? ` · 그 뒤 대조에서는 다시 안 봄(${moved ? movedWhy : staleWhy}) — 질의·판정은 ${own} 것` : '';
   const failed = Object.entries(r.channels ?? {}).filter(([, v]) => v.status !== 'ok' && v.status !== 'off').map(([k, v]) => `${k} ${v.status}${v.error ? `(${v.error})` : ''}`);
   const qs = (r.queries ?? []).map((q) => `"${q}"`).join(', ');
