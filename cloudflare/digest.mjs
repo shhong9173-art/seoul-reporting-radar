@@ -21,7 +21,7 @@ import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, rateChangeText, rateText, retierPermit, reverseClip, reverseLeadText, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -3924,7 +3924,7 @@ export async function radarTodayText(ctx, args) {
     out.push(`\n[경쟁지 단독 역추적 · 자동 후보, 사람 판정(Y/P/N) 전] 최근 14일 레이더가 먼저 잡은 후보 ${firsts.length}건${alertedFirst ? `(그중 즉시 알림을 보낸 항목 ${alertedFirst}건)` : ''} · 확인 ${kstStamp(rev.generatedAt)}`);
     for (const a of firsts.slice(0, 5)) {
       out.push(`- 기사 ${kstStamp(a.published)} · ${a.source ?? '?'} 「${String(a.title ?? '').slice(0, 70)}」 · 기사 id ${a.articleId}`);
-      out.push(`   레이더: ${kstStamp(a.best.seen)} ${a.best.label} — ${reverseClip(a.best.text, 90)} (${a.best.leadHours}시간 앞${(a.best.why ?? []).length ? `, 겹친 낱말 ${a.best.why.join('·')}` : ''})${reverseNumbersNote(a.best)} · id ${a.best.id}${alertBeforeArticle(d.ledger?.alerted, a.best.id, a.published, a.best.aka)}`);
+      out.push(`   레이더: ${kstStamp(a.best.seen)} ${a.best.label} — ${reverseClip(reverseLeadText(a.best.text), 90)} (${a.best.leadHours}시간 앞${(a.best.why ?? []).length ? `, 겹친 낱말 ${a.best.why.join('·')}` : ''})${reverseNumbersNote(a.best)} · id ${a.best.id}${alertBeforeArticle(d.ledger?.alerted, a.best.id, a.published, a.best.aka)}`);
     }
     if (firsts.length > 5) out.push(`… 남은 ${firsts.length - 5}건`);
     out.push('판정은 기자가 한다: 기사 원문(매체 사이트)·최초 게재 시각과 레이더 원천 원문을 열어 같은 사실인지 본다. 자세히: scoop_reverse.');

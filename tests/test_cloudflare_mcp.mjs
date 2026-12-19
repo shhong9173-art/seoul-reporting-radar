@@ -14304,3 +14304,15 @@ test('무상수리 미국 리콜 대조(12-19): 미국 접수가 국내 대상 �
   assert.equal(beforeBuild('2026-05-19', '2026.8.5 ~ 2026.11.19'), '2026-08-05');
   assert.equal(beforeBuild(undefined, '2026-08-25 ~'), null);
 });
+
+test('역추적 레이더 줄은 맞대기용 영문 짝 낱말을 덜고 보인다(12-19 KIPRIS 「특허 공개 patent 국내 KIPRIS …  (」)', async () => {
+  const { reverseLeadText, reverseClip } = await import('../cloudflare/overseas.mjs');
+  assert.equal(reverseLeadText('특허 공개 patent 국내 KIPRIS 로봇 타스크 제어 방법 및 장치 '), '국내 로봇 타스크 제어 방법 및 장치');
+  assert.equal(reverseLeadText('특허 공개 patent 미국 美 US 배터리 소화 시스템 BATTERY FIRE SUPPRESSION'), '미국 배터리 소화 시스템 BATTERY FIRE SUPPRESSION');
+  assert.equal(reverseLeadText('특허 공개 patent 국제 PCT WO  열폭주 방지'), '국제(PCT) 열폭주 방지');
+  assert.equal(reverseLeadText('recall 리콜 Palisade 2026 trailer hitch '), '리콜 Palisade 2026 trailer hitch');
+  assert.equal(reverseLeadText('NHTSA 결함조사 defect investigation PE Tucson brakes 결함 조사'), 'NHTSA 결함조사 PE Tucson brakes 결함 조사');
+  // 다른 글은 그대로(빈칸 정리만)
+  assert.equal(reverseLeadText('상표 Hyundai Essential Parts 유럽 EUIPO 새 이름'), '상표 Hyundai Essential Parts 유럽 EUIPO 새 이름');
+  assert.equal(reverseClip(reverseLeadText('특허 공개 patent 국내 KIPRIS 로봇 타스크 제어 방법 및 장치 '), 90) + ' (', '국내 로봇 타스크 제어 방법 및 장치 (');
+});
