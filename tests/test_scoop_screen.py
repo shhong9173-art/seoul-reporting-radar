@@ -547,6 +547,26 @@ class EarlierOnly(unittest.TestCase):
         doc = s.report(rows, now=NOW, inputs={})
         self.assertEqual((doc["counts"]["미보도 후보"], doc["earlierOnly"], doc["promotedEarlier"]), (1, 1, 1))
 
+    def test_weak_later_evidence_does_not_block_earlier_only_12_20(self):
+        # 12-20 03:51 심사: LS일렉트릭 '부산/초고압변압기' 3분기 실적(11-16 공시)의 판정 근거는 09-22 「부산사업장에 보행로봇 투입」뿐 —
+        # 판정에 안 센 12-02·12-03 '본문에만' 기사 날짜가 '앞선 기사만'을 막아 '관련 보도 있음'에 남았다
+        clue = {"id": "9ac3c43b6a41df9b", "team": "전력·에너지", "published": "2026-11-16", "source": "DART_METRIC", "companies": ["LS일렉트릭"],
+                "tier": "취재 단서·단독 미확정", "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116002011",
+                "title": "엘에스일렉트릭 · 부산/초고압변압기, 배전변압기, HVDC Valve, FACTS — 공식 2025→2026 동일기간·단위 숫자 359092 → 737368 (백만원)"}
+        c = s.from_clue(clue)
+        now = dt.datetime(2026, 12, 20, 3, 51, tzinfo=KST)
+        robot = {"title": "LS일렉트릭, 부산사업장에 4족 보행로봇 '스팟' 투입···스마트 제조", "text": "초고압변압기 공장에 로봇을 투입했다",
+                 "url": "r1", "date": "2026-09-22"}
+        later = {"title": "구자균 LS일렉트릭 회장의 '북미 승부수'…전력기기 호황 속 결실", "text": "부산 사업장 HVDC 설비", "url": "r2", "date": "2026-12-03"}
+        verdict, ev = s.judge(c, {"naver": {"status": "ok", "items": [robot, later]}, "bing": {"status": "ok", "items": []}}, now=now)
+        self.assertEqual(verdict, "관련 보도 있음")
+        self.assertEqual([bool(e.get("weak")) for e in ev], [False, True])
+        early = s.earlier_only(c, ev)
+        self.assertEqual(early, {"anchor": "2026-11-16", "latest": "2026-09-22"})
+        self.assertTrue(s.promote_earlier(c, early))
+        # 판정에 센 기사가 문서 날짜 뒤에 하나라도 있으면 그대로
+        self.assertIsNone(s.earlier_only(c, ev + [{"date": "2026-11-20"}]))
+
     def test_screen_promotes_dart_clue_whose_articles_all_predate_it(self):
         def get(url, params=None, headers=None, timeout=None):
             if "naverapihub" in url:
