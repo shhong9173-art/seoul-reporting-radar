@@ -1387,7 +1387,10 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                 continue
             if old.get("limited") and hit and dt.timedelta(0) <= now - hit < REGISTRY_MIN_GAP:
                 until = (hit + REGISTRY_MIN_GAP).astimezone(KST)
-                keep_old(status="waiting", reason=f"{REGISTRY_LABEL[reg]} 호출 제한(HTTP 429) 뒤 쉼 — {until:%m-%d %H:%M} 뒤 다시",
+                # 12-19: 이 문구는 다음 실행까지 화면에 남는다(토 09:21 쉼이 끝난 뒤에도 일요일 06:30 실행 전까지 '09:21 뒤 다시') —
+                # 지난 시각을 약속처럼 읽히지 않게 쉬는 끝 시각과 '다음 실행에 다시'를 나눠 적는다
+                gap_h = int(REGISTRY_MIN_GAP.total_seconds() // 3600)
+                keep_old(status="waiting", reason=f"{REGISTRY_LABEL[reg]} 호출 제한(HTTP 429) 뒤 {gap_h}시간 쉼({until:%m-%d %H:%M}까지) — 다음 실행에 다시",
                          limited=True, limitedAt=old["limitedAt"])
                 continue
         fetch_url = REGISTRY_API[reg].format(ico=p["ico"]) if reg else p["url"]   # 등기는 API 주소의 robots.txt를 본다

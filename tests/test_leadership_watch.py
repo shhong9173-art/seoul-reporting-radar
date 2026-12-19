@@ -610,7 +610,8 @@ class RegistryRateLimit(unittest.TestCase):
         self.assertEqual([npages[f"sk-{i}"]["status"] for i in range(3)], ["waiting"] * 3)
         self.assertEqual(npages["sk-2"]["limitedAt"], doc["generatedAt"])
         until = (NOW + dt.timedelta(hours=3)).strftime("%m-%d %H:%M")
-        self.assertIn(f"호출 제한(HTTP 429) 뒤 쉼 — {until} 뒤 다시", npages["sk-0"]["reason"])
+        self.assertIn(f"호출 제한(HTTP 429) 뒤 3시간 쉼({until}까지) — 다음 실행에 다시", npages["sk-0"]["reason"])
+        self.assertNotIn(f"{until} 뒤 다시", npages["sk-0"]["reason"])   # 12-19: 지난 시각을 '뒤 다시'로 약속하지 않는다
         later = w.run([REG_PAGES[0], *self.SK], now=NOW + dt.timedelta(hours=2), previous=nxt, get=limited, sleep=lambda s: None)
         self.assertEqual({p["id"]: p for p in later["pages"]}["sk-0"]["status"], "waiting")
         self.assertFalse([u for u in calls if "/rpo/v1/" in u])
