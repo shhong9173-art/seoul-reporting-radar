@@ -505,6 +505,11 @@ RUN_BUDGET = 360
 # 12-17: 실행마다 다른 검색어 2~3개가 ConnectionError로 실패해(12-17 09:12 엘에스엠앤엠·기아·롯데케미칼, 12:20 고려아연·금호타이어 — 27~28/30)
 # 그 회사의 사업장 빠짐 판단을 못 했다. 검색을 먼저 다 하고, 일시 오류로 실패한 검색어만 끝에 이만큼 쉬고 한 번 더(실행 시간 한도 안)
 RETRY_WAIT = 30.0
+# 12-19: 전체 실패 실행(12-15~12-19 7번)은 모두 첫 검색부터 30개 다 ConnectTimeout — 그 실행기에서 원천에 못 닿는 것이라 6분(실행 시간 한도)을
+# 다 쓰고 끝났다. 성공한 검색 없이 연결 실패가 이만큼 이어지면 남은 검색을 멈춘다(실패로 끝나 자동 다시 요청이 더 빨리 돈다)
+UNREACHABLE_STOP = 4
+UNREACHABLE = ("ConnectTimeout", "ConnectionError")
+UNREACHABLE_NOTE = f"연결 안 됨 — 앞 검색 {UNREACHABLE_STOP}개 모두 연결 실패, 이번 실행 멈춤"
 
 
 def transient(err):
@@ -512,7 +517,7 @@ def transient(err):
     m = re.match(r"코드 (\d+)$", err)
     if m:
         return m.group(1) in TRANSIENT_GATEWAY
-    if err.startswith("결과 코드") or err.startswith("실행 시간"):
+    if err.startswith("결과 코드") or err.startswith("실행 시간") or err.startswith("연결 안 됨"):
         return False
     m = re.match(r"HTTP (\d+)$", err)
     if m:
@@ -1050,20 +1055,26 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
     # 12-17: 검색을 먼저 다 한다(회사 차례대로). 일시 오류로 실패한 검색어는 끝에 RETRY_WAIT초 쉬고 한 번 더(실행 시간 한도 안)
     got = [[] for _ in cfg["companies"]]
     failed = [[] for _ in cfg["companies"]]
+    unreachable = 0
     for i, comp in enumerate(cfg["companies"]):
         for term in comp["terms"]:
             if clock() - started > RUN_BUDGET:
                 failed[i].append((term, "실행 시간 한도 — 다음 실행에"))
+                continue
+            if not ok_terms and unreachable >= UNREACHABLE_STOP:
+                failed[i].append((term, UNREACHABLE_NOTE))
                 continue
             try:
                 got[i] += fetch(term, key, get=get, sleep=sleep)
                 ok_terms += 1
             except ApiError as e:
                 failed[i].append((term, str(e)))
+                unreachable += str(e) in UNREACHABLE
             sleep(0.3)
+    stopped = not ok_terms and unreachable >= UNREACHABLE_STOP
     again = [(i, t) for i, xs in enumerate(failed) for t, e in xs if transient(e)]
     retried = recovered = 0
-    if again and clock() - started + RETRY_WAIT < RUN_BUDGET:
+    if again and not stopped and clock() - started + RETRY_WAIT < RUN_BUDGET:
         sleep(RETRY_WAIT)
         for i, t in again:
             if clock() - started > RUN_BUDGET:
@@ -1449,6 +1460,9 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
     fix_long_restart_notes(allev)
     cap_tiers(allev)
     total_terms = sum(len(c["terms"]) for c in cfg["companies"])
+    if stopped:
+        errors = [f"이 실행에서 원천에 연결 안 됨 — 처음 검색 {UNREACHABLE_STOP}개 모두 연결 실패, 남은 {total_terms - UNREACHABLE_STOP}개는 묻지 않고 멈춤"] + \
+                 [x for x in errors if UNREACHABLE_NOTE not in x]
     if outage:
         errors.insert(0, f"원천 자료 끊김 의심 — 검색 {ok_terms}/{total_terms} 정상 응답인데 사업장 {len(seen_sites)}곳(직전 {prev_seen}곳) — 빠짐 판단 안 함"
                          f" · {probe_total(key, get=get)}")
