@@ -259,7 +259,8 @@ class Correction(unittest.TestCase):
         doc2 = w.run(NOW + dt.timedelta(hours=3), doc, key="k", get=get2, sleep=lambda s: None)
         ev = {e["id"]: e for e in doc2["events"]}
         big = ev["dcp:20261130901061"]
-        self.assertEqual((big["company"], big["tier"]), ("OCI", "A"))   # 큰 변경(+26.9%)이라 A 그대로
+        # 12-20: 계약상대 OCI TOKUYAMA는 OCI홀딩스·도쿠야마 합작사 — OCI(주)가 아니라 OCI홀딩스
+        self.assertEqual((big["company"], big["tier"]), ("OCI홀딩스", "A"))   # 큰 변경(+26.9%)이라 A 그대로
         self.assertIn("금액 128,764,176,527원(약 1,287억원) · 정정: 계약금액 총액 1,014억→1,288억(+26.9%) · 매출액 대비 8.4%→10.6% · "
                       "말레이시아 법인 계약분 108,152,530,696원→189,474,534,587원 · 큰 변경: 계약금액 총액 +27%", big["text"])
         low = ev["dcp:20261130901062"]
@@ -267,6 +268,16 @@ class Correction(unittest.TestCase):
         self.assertIn("큰 변경 없음(금액 ±10%·기간 90일 미만)", low["text"])
         items = {x["id"]: x for x in doc2["items"]}
         self.assertTrue(items["dcp:20261130901061"]["correction"].startswith("정정: 계약금액 총액 1,014억→1,288억"))
+
+    def test_oci_holdings_subsidiaries_are_not_oci_12_20(self):
+        # 12-20 kr_signals: SGC E&C 20261130901061 계약상대 OCI TOKUYAMA(OCI홀딩스 말레이시아 합작사)가 '→ OCI'로 떴다
+        self.assertEqual(w.beats_in("OCI TOKUYAMA SEMICONDUCTOR MATERIALS Sdn. Bhd."), ["OCI홀딩스"])
+        self.assertEqual(w.beats_in("OCI TerraSus Sdn. Bhd."), ["OCI홀딩스"])
+        self.assertEqual(w.beats_in("오씨아이홀딩스 주식회사"), ["OCI홀딩스"])
+        self.assertEqual(w.beats_in("OCI Holdings Co., Ltd."), ["OCI홀딩스"])
+        # OCI(주) 자신은 그대로
+        self.assertEqual(w.beats_in("오씨아이 주식회사"), ["OCI"])
+        self.assertEqual(w.beats_in("OCI(주)"), ["OCI"])
 
     def test_stored_correction_is_reread_once_12_01(self):
         # #1308 전에 저장된 정정 공시(12-01 08:45 SGC E&C → OCI, 정정 줄 없음): 한 번 다시 읽어 항목·알림 글에 정정 줄, 등급은 그대로
