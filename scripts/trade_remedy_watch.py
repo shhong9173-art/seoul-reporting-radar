@@ -290,9 +290,15 @@ def taric(now, seeds, previous, *, get=None, sleep=time.sleep):
         # 12-19(토) 09:30: 30개 모두 '형식 불일치' — 무엇이 왔는지(유지보수 화면 등) 남기지 않아 원인을 못 가렸다. 페이지 제목이나 첫 글자를 짧게 붙인다
         title = plain((re.search(r"(?is)<title[^>]*>(.*?)</title>", raw or "") or [None, ""])[1])
         # 12-19 11:59: 제목은 정상 화면과 같은 'TARIC / QUOTA'였다 — 본문 첫머리(메뉴 뒤 안내 문구)까지 붙여야 무엇이 왔는지 보인다
-        body = plain(re.sub(r"(?is)<(?:title|nav|header)[^>]*>.*?</(?:title|nav|header)>", " ", raw or ""))
+        body = plain(re.sub(r"(?is)<(?:title|nav|header)[^>]*>.*?</(?:title|nav|header)>", " ", (raw or "").replace("\ufeff", "")))
         hint = " — ".join(x for x in (title[:40], body[:100]) if x)
-        return None, "형식 불일치" + (f"(받은 화면: {hint})" if hint else "(빈 응답)")
+        # 12-19 12:27: 받은 화면 첫머리가 새 누리집 틀의 메뉴 글('Title of the site Accessibility tools …')뿐이라 쿼터 칸이 있는지 몰랐다 —
+        # 쿼터 칸 이름(Initial amount·Balance 등) 둘레를 붙이고, 없으면 없다고 적는다(칸 이름이 바뀐 것인지 숫자 꼴이 바뀐 것인지 가리려고)
+        t = plain((raw or "").replace("\ufeff", ""))
+        m = re.search(r"Initial amount|\bBalance\b|Order number|Validity period", t, re.I)
+        near = (f"; 쿼터 칸 둘레: {t[max(0, m.start() - 20):m.start() + 120].strip()}" if m
+                else "; 쿼터 칸 이름(Initial amount·Balance) 없음") if t else ""
+        return None, "형식 불일치" + (f"(받은 화면: {hint})" if hint else "(빈 응답)") + near
 
     for o in orders:
         d, err = detail(o, start)
@@ -1774,6 +1780,17 @@ def mark_renumbered(events, page_ids):
                                and isinstance(x.get("text"), str) and serial_free(x["text"]) == key[1]])
 
 
+def detail_failed(quotas):
+    """목록은 열렸는데 상세가 하나도 안 읽힌 실행의 오류 글 — 첫 상세 오류를 붙인다(12-19 운영: 원천 줄이 'EU TARIC failed(0, 상세 조회 실패)'로만
+    보여 30개가 모두 형식 불일치인지 연결 실패인지 안 보였다). ' · '는 화면이 '확인된 사정' 구분으로 읽으므로 쉼표로 바꾼다."""
+    errs = [str(q.get("error")) for q in quotas if q.get("error")]
+    if not errs:
+        return "상세 조회 실패"
+    same = all(e == errs[0] for e in errs)
+    head = f"상세 {len(quotas)}개 모두 못 읽음" + ("" if same else f"(오류 {len(set(errs))}가지, 첫 오류)")
+    return f"{head} — {errs[0][:240]}".replace(" · ", ", ")
+
+
 def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, relay_token=None, ktc_http=None, kita_http=None, browser=None,
         edis_get=None, edis_token="", tra_get=None, cbsa_get=None, citt_get=None):
     stamp = now.isoformat(timespec="seconds")
@@ -1783,7 +1800,7 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, relay_token=None
     ok_q = [q for q in quotas if q["status"] == "ok"]
     checks.append({"source": "EU TARIC", "status": ("ok" if len(ok_q) == len(quotas) else "partial") if ok_q else "failed",
                    "returned": len(ok_q), "listed": tinfo["listed"], "listPages": tinfo["listPages"],
-                   **({"error": "; ".join(terr[:3]) or "상세 조회 실패"} if terr or not ok_q else {})})
+                   **({"error": "; ".join(terr[:3]) or detail_failed(quotas)} if terr or not ok_q else {})})
     federal_register.third = None
     fr, ferr, bodies = federal_register(now, previous, get=get, sleep=sleep, third_query=True)
     throttled = bool(ferr) and ("429" in ferr or FR_BLOCK_ERR in ferr) and bool(fr)
