@@ -772,6 +772,26 @@ class Screen(unittest.TestCase):
         self.assertEqual((out[0]["firstVerdict"], out[0]["firstQueries"]), ("미보도 후보", ["고려아연 소송등의판결"]))
         self.assertEqual(out[0]["filing"]["type"], "소송판결")
 
+    def test_appeal_filing_is_searched_and_matched_by_case_name_and_appeal_12_20(self):
+        # 12-20 04:47 심사: 고려아연 「신주발행무효의 소에 대한 상고」(원고 유한회사 와이피씨, 사건번호 칸 없음)를 사건 이름 전체로 찾아 미확인.
+        # 12-16 딜사이트 「고려아연, 신주발행무효 소송 상고심 피소 外」가 있었다
+        facts = [["사건의명칭", "신주발행무효의 소에 대한 상고"], ["원고ㆍ신청인", "유한회사 와이피씨"]]
+        c = {"id": "clue:kz2", "company": "고려아연", "title": "고려아연 [기재정정]주요사항보고서(소송등의제기)",
+             "filing": {"type": "소송제기", "facts": facts}, "numbers": [], "unit": "", "since": "2026-12-16"}
+        terms, alts = s.lawsuit_terms(c)
+        self.assertEqual(terms, ["신주발행무효", "상고"])
+        self.assertIn("신주발행 무효", alts["신주발행무효"])
+        c.update(terms=terms, alts=alts)
+        self.assertEqual(s.queries(c), ["고려아연 신주발행무효", "고려아연 신주발행무효 상고"])
+        now = dt.datetime(2026, 12, 20, 4, 47, tzinfo=KST)
+        hit = {"title": "고려아연, 신주발행무효 소송 상고심 피소 外", "url": "d1", "date": "2026-12-16", "text": "고려아연 신주발행무효 소송"}
+        verdict, ev = s.judge(c, channels([hit]), now=now)
+        self.assertEqual(verdict, "관련 보도 있음")
+        self.assertIn("사건 이름·상고", ev[0]["why"])
+        # 제목에 상고가 없는 다른 소송 기사는 여전히 미확인
+        other = {"title": "고려아연 신주발행무효 소송 1심 판결", "url": "d2", "date": "2026-12-16", "text": "고려아연 소송"}
+        self.assertEqual(s.judge(c, channels([other]), now=now)[0], "미확인")
+
     def test_group_headline_short_names_count_when_the_body_names_the_company(self):
         # 10-28 아이뉴스24 「0%→19.87%로 뛴 美 관세…세아·현대, 국제무역법원 제소」 — 10-31 운영에서 세아제강·현대제철 소송이
         # '본문에만' 약한 근거로 미보도 후보(A)에 남았다

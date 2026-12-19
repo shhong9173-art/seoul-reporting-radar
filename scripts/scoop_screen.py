@@ -665,6 +665,9 @@ def case_identity(c):
     return numbers,plaintiff
 
 
+APPEAL_WORDS = {"상고": ["상고", "대법원", "상고심"], "항소": ["항소", "항소심", "2심"]}
+
+
 def lawsuit_terms(c):
     """(terms, alts) from the filing's own case name and outcome, or None when this is not a lawsuit filing."""
     f = c.get("filing") or {}
@@ -673,10 +676,19 @@ def lawsuit_terms(c):
     got = {k: v for k, v in (f.get("facts") or []) if isinstance(k, str)}
     name = str(got.get("사건의명칭") or "")
     main = re.sub(r"\s*의\s*소$", "", re.sub(r"\(.*?\)", "", name)).strip()
+    # 12-20: 「신주발행무효의 소에 대한 상고」 — 사건 이름 전체로 찾아 기사 0~4건, 미확인. 기사는 「신주발행 무효 소송 대법원으로」
+    appeal = re.fullmatch(r"(.+?)\s*의\s*소\s*에\s*대한\s*(상고|항소)", main)
+    if appeal:
+        main = appeal.group(1).strip()
     inner = [w.strip() for w in re.findall(r"\((.*?)\)", name) if len(w.strip()) >= 2]
     if len(main) < 2:
         return None
-    alts = {main: [main] + inner}
+    spaced = re.sub(r"(?<=[가-힣])(무효|취소|확인)$", r" \1", main)
+    alts = {main: [main] + ([spaced] if spaced != main else []) + inner}
+    if appeal and f["type"] == "소송제기":
+        word = appeal.group(2)
+        alts[word] = APPEAL_WORDS[word]
+        return [main, word], alts
     if f["type"] == "소송판결":
         text = str(got.get("판결ㆍ결정내용") or "")
         outcome = next((w for w in ("기각", "각하", "인용") if w in text), "판결")
@@ -1104,7 +1116,8 @@ def judge(c, channels, *, now):
     expected,plaintiff=case_identity(c)
     item_since = article_day(c.get("since"))
     earlier = []
-    if lawsuit and not expected:
+    appeal_case = len(terms) >= 2 and terms[1] in APPEAL_WORDS
+    if lawsuit and not expected and not appeal_case:   # 상고·항소는 사건 이름·단계로 맞춘다(12-20, 아래 appeal_match)
         return "미확인", []
     for ch, res in channels.items():
         if res.get("status") != "ok":
@@ -1177,9 +1190,13 @@ def judge(c, channels, *, now):
                 # case's number or named plaintiff in its actual snippet.
                 exact=bool(expected & observed)
                 party_match=bool(plaintiff and company_in_text(plaintiff,text))
+                # 12-20: 상고·항소 제기 공시는 원고가 계열 법인(고려아연 신주발행무효 상고의 '유한회사 와이피씨' — 기사는 '영풍')이라
+                # 원고 이름이 기사에 잘 안 나온다. 사건 이름과 상고·항소가 제목에 함께 있으면 같은 사건 후보로 본다
+                title_now = event_text(a.get("title", ""))
+                appeal_match = (appeal_case and all(any(w in title_now for w in alts.get(t, [t])) for t in terms[:2]))
                 if observed and not exact:
                     continue
-                if not exact and not party_match:
+                if not exact and not party_match and not appeal_match:
                     if any(w in text for w in ("소송","판결","기각","승소")):
                         ambiguous_case=True
                     continue
@@ -1192,7 +1209,7 @@ def judge(c, channels, *, now):
             # 12-18: 화제성 특허 — 특허 기사는 기술을 다른 말로 풀어 쓴다(공개 「로봇 타스크 제어」 ↔ 12-16 경쟁지 「기아, '작업마다 스스로
             # 행동계획 바꾸는 로봇' 기술 특허 출원」). 제목에 '특허'와 앞 기술 낱말(로봇)이 있으면 관련 보도로 본다(같은 특허인지는 미확정)
             patent_hit = bool(c.get("buzz")) and "특허" in a.get("title", "") and any(has(t, a.get("title", "")) for t in terms[:2])
-            related = (lawsuit and (exact or party_match)) or len(term_hits) >= 2 or (key_term and has(key_term, a.get("title", ""))) or patent_hit
+            related = (lawsuit and (exact or party_match or appeal_match)) or len(term_hits) >= 2 or (key_term and has(key_term, a.get("title", ""))) or patent_hit
             if not related:
                 continue
             unit = re.sub(r"\s+", "", c.get("unit") or "")
@@ -1205,7 +1222,8 @@ def judge(c, channels, *, now):
             same_context = (len(term_hits) >= 2 and specific and period and period in text
                             and unit not in ("백만원", "백만 원"))
             if lawsuit:
-                why,rank=("사건번호 일치 — 기사 원문 최종 확인 필요" if exact else "원고 일치 — 사건번호·거래 대상 추가 확인 필요"),1
+                why,rank=("사건번호 일치 — 기사 원문 최종 확인 필요" if exact else "원고 일치 — 사건번호·거래 대상 추가 확인 필요" if party_match
+                          else f"제목에 사건 이름·{terms[1]} — 사건번호·원고 추가 확인 필요"),1
             elif num_hits and same_context:
                 why, rank = f"같은 수치·단위·기간 및 사건 낱말({', '.join(num_hits[:2])}; {period}) — 동일 사건 최종 확인 필요", 2
             elif patent_hit and len(term_hits) < 2:
