@@ -121,6 +121,27 @@ class CareerRules(unittest.TestCase):
         # 연도 사이 하이픈은 전처럼 마디를 나눈다
         self.assertEqual(km.segments("LG화학 상무-2019 포스코 이사"), ["LG화학 상무", "2019 포스코 이사"])
 
+    def test_paren_dates_stay_with_their_role_12_20(self):
+        # 12-20: 괄호 안 날짜가 '(' 바로 뒤에서 잘려 「LG화학 전무 (」·「1998.01~)」로 나뉘었다(대표이사 변경 경력표 입사일 칸 꼴)
+        for c in ("LG화학 전무 (1998~)", "LG화학 전무 (1998.01~)", "LG화학 전무 (1998.01.01~2020.12.31)", "LG화학 전무 (1998년 1월~)"):
+            self.assertEqual(km.segments(c), [c])
+        self.assertEqual(km.segments("현대차 이사 (2015~2018) / 기아 대표"), ["현대차 이사 (2015~2018)", "기아 대표"])
+        # 직함 뒤 날짜 꼴은 날짜 뒤에서, 날짜로 시작하는 꼴은 날짜 앞에서 끊는다 — 다음 회사 직함이 앞 회사에 붙지 않게
+        self.assertEqual(km.segments("LG화학 연구원 (2015~2018) 삼성 대표 (2018~)"), ["LG화학 연구원 (2015~2018)", "삼성 대표 (2018~)"])
+        self.assertEqual(km.segments("(2015~2018) LG화학 연구원 (2018~) 삼성 대표"), ["(2015~2018) LG화학 연구원", "(2018~) 삼성 대표"])
+        self.assertEqual(km.person_flags("X", "LG화학 연구원 (2015~2018) 삼성 대표 (2018~)", []), ([], []))
+        self.assertEqual(km.segments("LG화학(주) 전무"), ["LG화학(주) 전무"])                    # 날짜 아닌 괄호는 그대로
+        # '~현재'로 끝나는 괄호 날짜는 현직, 입사일만 적은 '(1998~)'는 아니다
+        self.assertEqual(km.person_flags("X", "LG화학 전무 (2019~현재)", [])[0][0]["kind"], "출입처 현직")
+        self.assertEqual(km.person_flags("X", "LG화학 전무 (1998.01~)", [])[0][0]["kind"], "출입처 출신")
+        # 저장된 줄의 대목도 다시 쓴다(출입처·등급은 그대로)
+        e = {"company": "SFA넥셀", "tier": "A", "person": {"name": "김성현", "career": "LG화학 전무 (1998.01.01~)"},
+             "flags": [{"kind": "출입처 출신", "beats": ["LG화학"], "text": "경력 「LG화학 전무 (」"}]}
+        self.assertEqual(km.refresh_beat_text(e)["flags"][0]["text"], "경력 「LG화학 전무 (1998.01.01~)」")
+        self.assertEqual(km.refresh_beat_text(e)["tier"], "A")
+        same = {**e, "flags": [{**e["flags"][0], "text": "경력 「LG화학 전무 (1998.01.01~)」 · 같은 업종 회사"}]}
+        self.assertIs(km.refresh_beat_text(same), same)
+
     def test_same_group_moves_are_not_flagged(self):
         flags, origins = km.person_flags("현대글로비스", "현대자동차 재경사업부장(상무)", WATCH)
         self.assertEqual((flags, origins), ([], []))
