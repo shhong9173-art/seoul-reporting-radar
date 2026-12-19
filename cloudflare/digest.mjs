@@ -725,8 +725,15 @@ export function kepcoHint(name) {
   return hint('한전', [volt ? `${volt}kV` : null, product, '발주'], volt ? [`${volt}kV`] : []);
 }
 // 굴뚝 측정: 사업장 지명을 검색에 넣고, 그 지명이 없는 기사는 같은 사건으로 치지 않는다(10-31: 포스코 광양 배출구 멈춤 ↔ 포항제철소 기사)
+// 12-19: 사업장 이름에 지명이 없으면(동국제강㈜·현대제철㈜) 수집기가 줄 앞에 붙인 지역(「동국제강㈜(인천광역시): …」, #2180)에서 시를 찾는다 —
+// 지명이 없으면 검색·판정에 지명 조건이 빠져, 12-18 동국제강㈜(인천) 멈춤 줄에 12-11 「동국제강, 포항공장 화재에 가동 중단」이 붙었다
+export function stackArea(e) {
+  const site = String(e?.site ?? '');
+  const text = String(e?.text ?? '');
+  return site && text.startsWith(`${site}(`) ? (/^\(([^()]+)\)/.exec(text.slice(site.length)) ?? [])[1] : undefined;
+}
 export function stackHint(e) {
-  const city = siteCity(e.site ?? e.text);
+  const city = siteCity(e.site ?? e.text) ?? siteCity(stackArea(e));
   // 사흘 넘게 멈춘 배출구는 개수(고로·설비 보수) 기사와도 맞춰 본다(11-02 경향 [단독] '포스코 광양 2고로 전면 개수')
   const words = /배출허용기준/.test(e.kind) ? ['배출허용기준', '초과'] : /재가동/.test(e.kind) ? ['재가동'] : /새/.test(e.kind) ? ['신설', '가동']
     : /해제/.test(e.kind) ? ['재가동', '정비'] : /오래 빠짐/.test(e.kind) ? ['폐쇄', '가동 중단'] : /오래 멈춤|보수·가동중지/.test(e.kind) ? ['가동 중단', '개수', '정비'] : ['가동 중단', '정비'];

@@ -27,7 +27,7 @@ import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, 
 import { nbimSection, usLinkLine, identityNote, beforeBuild } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
-import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
+import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackArea, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -11139,6 +11139,13 @@ test('press-check hints: place words narrow the search but are marked, workforce
   const sh = stackHint({ company: '포스코', site: '㈜포스코 광양제철소', kind: '배출구 멈춤 신호' });
   assert.deepEqual([sh.terms, sh.places, sh.must], [['광양', '가동 중단', '정비'], ['광양'], ['광양']]);
   assert.deepEqual(stackHint({ company: '현대제철', site: '현대제철㈜', kind: '배출구 멈춤 신호' }).must, undefined);
+  // 12-19: 사업장 이름에 지명이 없으면 줄 앞 지역(수집기가 붙인 '(인천광역시)')에서 시를 찾는다 — 포항공장 화재 기사가 인천 줄에 붙지 않게
+  const dk = stackHint({ company: '동국제강', site: '동국제강㈜', kind: '사업장 가동 중단 신호', text: '동국제강㈜(인천광역시): 평소 움직이던 배출구 5개 중 3개가' });
+  assert.deepEqual([dk.terms, dk.places, dk.must], [['인천', '가동 중단', '정비'], ['인천'], ['인천']]);
+  assert.equal(stackArea({ site: '동국제강㈜', text: '동국제강㈜(인천광역시): …' }), '인천광역시');
+  assert.equal(stackArea({ site: '동국제강㈜', text: '동국제강㈜: 멈춘 배출구 (7번)' }), undefined);
+  // 도 이름만 있으면(현대제철㈜(충청남도)) 시를 모르니 지명 조건 없음 그대로
+  assert.equal(stackHint({ company: '현대제철', site: '현대제철㈜', kind: '배출구 멈춤 신호', text: '현대제철㈜(충청남도): 7번' }).must, undefined);
   assert.deepEqual(stackHint({ company: '포스코', site: '㈜포스코 광양제철소', kind: '배출구 오래 멈춤' }).terms, ['광양', '가동 중단', '개수', '정비']);
   // 사흘 넘게 목록에서 빠진 배출구·사업장은 폐쇄 기사와 맞춰 본다
   assert.deepEqual(stackHint({ company: '롯데케미칼', site: '롯데케미칼㈜ 울산1공장', kind: '배출구 오래 빠짐' }).terms, ['울산', '폐쇄', '가동 중단']);
