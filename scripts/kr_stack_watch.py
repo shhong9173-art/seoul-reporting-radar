@@ -167,7 +167,13 @@ def retier_new(events, sites, baseline_since):
             e["text"] = (e.get("text") or "") + f" — 이 사업장을 {days:.1f}일만 지켜본 때라 간헐 가동·측정 자료 지연일 수 있어 {tier}로 바로잡음"
 
 
-EXCEED_TEXT = re.compile(r"측정값 ([\d.]+)이 배출허용기준 ([\d.]+)을 넘음")
+EXCEED_TEXT = re.compile(r"측정값 ([\d.]+)(?:이|가) 배출허용기준 ([\d.]+)(?:을|를) 넘음")
+
+
+def num_josa(value, pair):
+    """12-19: 숫자 뒤 조사 — 끝자리를 읽은 소리로(2·4·5·9는 받침 없음: '85.09가', '14를'). 10·100처럼 0으로 끝나면 십·백(받침)."""
+    text = f"{value:g}" if isinstance(value, (int, float)) else str(value)
+    return text + (pair[1] if text[-1:] in "2459" else pair[0])
 
 
 # 상태 글자 전환·해제는 아직 관찰 중 — C. 11-03 11:45 첫 읽기에서 17개 사업장이 한꺼번에 '전환' B로 떴다. 같은 배출구 글자가
@@ -1175,7 +1181,7 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
                     s.setdefault("exceedLog", [])
                     s["exceedLog"] = (s["exceedLog"] + [{"stack": code, "pollutant": p, "value": m, "limit": lim, "at": mdt}])[-EXCEED_KEEP:]
                     odd = " — 기준의 20배 넘는 값이라 측정기 이상값일 수 있음" if m > lim * 20 else ""
-                    what = f"{name} 배출구 {code}번 {POL_KO[p]} 측정값 {m:g}이 배출허용기준 {lim:g}을 넘음(기준의 {ratio_text(m, lim)}배, 측정 {mdt}){odd}"
+                    what = f"{name} 배출구 {code}번 {POL_KO[p]} 측정값 {num_josa(m, '이가')} 배출허용기준 {num_josa(lim, '을를')} 넘음(기준의 {ratio_text(m, lim)}배, 측정 {mdt}){odd}"
                     tail = " · 실시간 자동측정 값(확정 전). 측정기 점검·교정 중 값일 수 있음 — 초과 판정·행정처분은 한국환경공단·관할 지자체 확인"
                     if comp_first:
                         continue
