@@ -1256,6 +1256,12 @@ class PiColumnRates(unittest.TestCase):
         t = w.rate_table(PI_OCTG, "Certain Oil Country Tubular Goods from the Republic of Korea: Preliminary Results … Antidumping Duty Administrative Review")
         self.assertEqual((t["rows"], t["othersRate"], t["v"]), (3, 1.22, w.RATE_RULES))
         self.assertEqual({c: (v["rate"], v["via"]) for c, v in t["rates"].items()}, {"세아제강": (0.0, "표"), "현대제철": (1.22, "비선정")})
+        # 12-19: 비선정 부록에는 현대스틸파이프(현대제철 승계 법인)만 있다 — '현대제철 자회사 현대스틸파이프'로 적는다(각주 줄의 'Hyundai Steel Company'는 업체 줄이 아님)
+        self.assertEqual(t["rates"]["현대제철"].get("affiliate"), "현대스틸파이프")
+        self.assertEqual(w.nonselected_items(PI_OCTG), ["1. AJU Besteel Co., Ltd.", "2. Husteel Co., Ltd.", "3. Hyundai Steel Pipe Co., Ltd.21", "4. NEXTEEL Co. Ltd."])
+        # 본사 줄도 부록에 있으면(2023-2024 최종) 본사 그대로
+        fin = w.rate_table(OCTG_FINAL_2324, "Certain Oil Country Tubular Goods From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024")
+        self.assertNotIn("affiliate", fin["rates"]["현대제철"])
         # 12-08: 같은 고시의 출입처 아닌 한국 업체 — 보도 대조 이름(뉴스필드 「…일진제강…'1.22% 덤핑' 예비판정」)
         self.assertEqual(t["peers"][0], "일진제강")
         self.assertEqual(w.peers("NEXTEEL Co., Ltd. and Husteel Co., Ltd.; SeAH Steel Corporation; POSCO International Corporation"),

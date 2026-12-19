@@ -6228,6 +6228,9 @@ test('trade remedies: a beat duty rate far from the last final of the same docke
   assert.equal(rateText({ rateTable: { kind: '반덤핑', othersRate: 1.22, rows: 3, rates: { 세아제강: { rate: 0, via: '표' }, 현대제철: { rate: 1.22, via: '비선정' } } },
     prior: { final: { date: '2026-09-24', corrected: '2026-11-16', rates: { 세아제강: 9.8, 현대제철: 19.49 }, othersRate: 19.49 } } }),
   ' · 반덤핑 세율(관보 표): 세아제강 0.00%(직전 최종 9.80%) · 현대제철 1.22%(비선정 업체 세율)(직전 최종 19.49%) [직전 최종 2026-09-24(정정 2026-11-16 반영)]');
+  // 12-19: 비선정 부록의 업체 줄이 자회사(현대스틸파이프)뿐이면 그 이름을 붙인다
+  assert.match(rateText({ rateTable: { kind: '반덤핑', othersRate: 1.22, rows: 3, rates: { 현대제철: { rate: 1.22, via: '비선정', affiliate: '현대스틸파이프' } } } }),
+    /현대제철 자회사 현대스틸파이프 1\.22%\(비선정 업체 세율\)/);
   // 12-08: 실행당 읽기 한도에 걸린 직전 판정은 '조회 실패·못 찾음'이 아니다
   const t1 = { kind: '반덤핑', othersRate: 1.22, rows: 3, rates: { 세아제강: { rate: 0, via: '표' } } };
   assert.match(rateText({ rateTable: t1, priorError: '실행당 읽기 한도 — 다음 실행에 이어 읽음' }), /\[직전 판정 아직 안 읽음\(실행당 읽기 한도\) — 다음 실행에 붙음\]$/);
