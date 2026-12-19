@@ -137,8 +137,28 @@ def inspect(row,request=fetch):
             'warning':'본문 기업명과 짧은 문맥만 확인. 세율·계약·효력·국내 영향·미보도는 별도 검증'}
 
 
-def build(source,request=fetch,limit=8,now=None):
+# 12-20 radar_clues: 12-08 OCTG 연례재심 예비(2026-24848 — SeAH Steel 0.00%·Hyundai Steel Pipe 1.22% 본문)가 '대조 안 함'·출입처 없음으로 떴다.
+# 실행마다 최근 8건 본문만 다시 열어(예산 8) 그보다 오래된 고시는 한 번도 본문을 못 봤다. 연방관보 문서는 게재 뒤 본문이 바뀌지 않으므로
+# 같은 문서 번호·주소·기업명 규칙으로 이미 본문을 본 결과는 다시 쓰고, 예산은 아직 못 본 문서에 쓴다(규칙이 바뀌면 다시 연다).
+def rules_fingerprint():
+    spec=json.dumps([sorted((k,list(v)) for k,v in ALIASES.items()),list(BODY_ALIASES)],ensure_ascii=False)
+    return hashlib.sha256(spec.encode()).hexdigest()[:16]
+
+
+def reusable(previous,row,rules):
+    for x in (previous or {}).get('items',[]) if isinstance(previous,dict) else []:
+        if (isinstance(x,dict) and x.get('sourceId')==row.get('sourceId') and x.get('sourceUrl')==row.get('sourceUrl')
+                and x.get('published')==row.get('published') and x.get('status')=='body_checked'
+                and x.get('rulesFingerprint')==rules and x.get('bodySha256')):
+            coverage=prior_coverage(x['sourceId'],x['sourceUrl'],x['bodySha256'])
+            return {**x,'title':row.get('title') or x.get('title'),'reused':True,
+                    'sameEventPressCoverage':'covered_facts_verified' if coverage else 'not_checked','priorCoverageReview':coverage}
+    return None
+
+
+def build(source,request=fetch,limit=8,now=None,previous=None):
     now=now or datetime.now(KST)
+    rules=rules_fingerprint()
     if not isinstance(source,dict):source={}
     if not 1<=limit<=8:raise ValueError('document budget 1..8')
     docs=source.get('documents')
@@ -159,10 +179,19 @@ def build(source,request=fetch,limit=8,now=None):
             continue
         eligible.append(row)
     eligible.sort(key=lambda x:str(x.get('published') or ''),reverse=True)
-    items=[];checks=[]
-    for row in eligible[:limit]:
+    items=[];checks=[];fetched=0;unqueried=0
+    for row in eligible:
+        kept=reusable(previous,row,rules)
+        if kept:
+            items.append(kept)
+            checks.append({'sourceId':row.get('sourceId'),'status':'body_checked','reused':True})
+            continue
+        if fetched>=limit:
+            unqueried+=1
+            continue
+        fetched+=1
         try:
-            evidence=inspect(row,request)
+            evidence={**inspect(row,request),'rulesFingerprint':rules}
             items.append(evidence)
             checks.append({'sourceId':row.get('sourceId'),'status':'body_checked'})
         except (OSError,ValueError,TypeError,UnicodeError) as e:
@@ -171,7 +200,6 @@ def build(source,request=fetch,limit=8,now=None):
             checks.append({'sourceId':row.get('sourceId'),'status':'source_error','errorType':type(e).__name__,
                            'reason':str(e) if str(e) in reasons else 'network_or_response_format_error'})
     failures=sum(c['status']=='source_error' for c in checks)
-    unqueried=max(0,len(eligible)-limit)
     source_incomplete=bool(source.get('sourceErrors') or any(c.get('status')!='checked' for c in source.get('checks',[])))
     invalid_dates=any(x['reason']=='invalid_publication_date' for x in held)
     complete=valid and not source_incomplete and not invalid_dates and not failures and not unqueried
@@ -181,7 +209,7 @@ def build(source,request=fetch,limit=8,now=None):
         'heldDocuments':held,
         'unpublishedDocumentCount':sum(x['reason']=='not_yet_published' for x in held),
         'failedDocuments':failures,'unqueriedDocuments':unqueried,
-        'verifiedDocumentCount':len(items),
+        'verifiedDocumentCount':len(items),'reusedDocumentCount':sum(bool(x.get('reused')) for x in items),
         'companyMentionDocumentCount':sum(bool(x['companiesMentioned']) for x in items) if complete else None,
         'confirmedScoops':0,'warning':'검색 목록 안의 제한된 문서 본문 대조. 원천 오류·미조회는 0건이 아니며 수집일은 발표일이 아님'}
 
@@ -193,10 +221,10 @@ def main():
     a=p.parse_args()
     try:source=json.loads(Path(a.input).read_text())
     except (OSError,ValueError):source={}
-    d=build(source)
     out=Path(a.output);out.parent.mkdir(parents=True,exist_ok=True)
     try:previous=json.loads(out.read_text())
     except (OSError,ValueError):previous={}
+    d=build(source,previous=previous)
     if d['status']!='checked':
         failed={c['sourceId'] for c in d['checks'] if c['status']=='source_error'}
         prior=previous.get('items',[])+previous.get('retainedEvidence',[])
@@ -204,7 +232,7 @@ def main():
         d['retainedEvidence']=list(retained.values())
         d['retainedEvidenceIsCurrent']=False
     tmp=out.with_suffix('.json.tmp');tmp.write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n');tmp.replace(out)
-    print('FR body verification',d['status'],'checked',d['verifiedDocumentCount'],'errors',d['failedDocuments'])
+    print('FR body verification',d['status'],'checked',d['verifiedDocumentCount'],'reused',d['reusedDocumentCount'],'errors',d['failedDocuments'],'unqueried',d['unqueriedDocuments'])
     print('Document checks',json.dumps(d['checks']))
     print('Held publication dates',json.dumps(d['heldDocuments']))
     for x in d['items']:

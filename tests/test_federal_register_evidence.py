@@ -91,6 +91,35 @@ class Tests(unittest.TestCase):
         self.assertEqual(f.build([])['status'],'incomplete')
         out=f.build({'generatedAt':'2026-10-17','documents':[ROW]},lambda u:b'[]')
         self.assertIsNone(out['companyMentionDocumentCount'])
+    def test_checked_bodies_are_reused_so_older_notices_get_budget_12_20(self):
+        # 12-20: 실행마다 최근 8건만 다시 열어 12-08 OCTG 고시(9번째)는 본문을 한 번도 못 봤다
+        rows=[{**ROW,'sourceId':f'2026-{20000+i}','published':f'2026-10-{17-i:02d}',
+               'sourceUrl':f'https://www.federalregister.gov/documents/2026/10/{17-i:02d}/2026-{20000+i}/steel'} for i in range(9)]
+        def req(url):
+            for r in rows:
+                if r['sourceId'] in url:
+                    if url.endswith('.json'):
+                        d=r['published'].replace('-','/')
+                        return json.dumps({'document_number':r['sourceId'],'publication_date':r['published'],'html_url':r['sourceUrl'],
+                                           'body_html_url':f"https://www.federalregister.gov/documents/full_text/html/{d}/{r['sourceId']}.html"}).encode()
+                    return request(url)
+            raise OSError(url)
+        first=f.build({'generatedAt':'2026-10-17','documents':rows},req)
+        self.assertEqual((len(first['items']),first['unqueriedDocuments'],first['reusedDocumentCount']),(8,1,0))
+        seen=[]
+        second=f.build({'generatedAt':'2026-10-17','documents':rows},lambda u:(seen.append(u),req(u))[1],previous=first)
+        self.assertEqual((len(second['items']),second['unqueriedDocuments'],second['reusedDocumentCount']),(9,0,8))
+        self.assertEqual(second['status'],'checked')
+        self.assertTrue(all('2026-20008' in u for u in seen))                 # 예산은 아직 못 본 문서에만
+        self.assertEqual([x['companiesMentioned'] for x in second['items']][-1],['현대제철'])
+        # 기업명 규칙이 바뀌면(지문이 다르면) 다시 연다
+        stale={'items':[{**x,'rulesFingerprint':'old'} for x in first['items']]}
+        again=f.build({'generatedAt':'2026-10-17','documents':rows},req,previous=stale)
+        self.assertEqual(again['reusedDocumentCount'],0)
+        # 문서 주소가 다르면 다시 쓰지 않는다
+        moved={'items':[{**first['items'][0],'sourceUrl':'https://www.federalregister.gov/documents/x'}]}
+        self.assertIsNone(f.reusable(moved,rows[0],f.rules_fingerprint()))
+
     def test_budget_reports_unqueried(self):
         rows=[{**ROW,'sourceId':f'2026-{20000+i}'} for i in range(9)]
         d=f.build({'generatedAt':'2026-10-17','documents':rows},request)
