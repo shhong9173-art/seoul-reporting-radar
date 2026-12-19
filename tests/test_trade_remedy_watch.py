@@ -191,6 +191,13 @@ class Taric(unittest.TestCase):
         self.assertTrue(all(x.get("stale") and x["status"] == "ok" and x.get("usedPct") is not None for x in q.values()))
         self.assertEqual([e for e in bad["events"] if e["pageId"] == "taric" and e not in first["events"]], [])
 
+    def test_format_mismatch_names_title_and_body_start_12_19(self):
+        # 12-19 11:59: 받은 화면 제목이 정상과 같은 'TARIC / QUOTA'라 무엇이 왔는지 몰랐다
+        raw = "<html><head><title>TARIC / QUOTA</title></head><body><nav>Home Menu</nav><p>The service is temporarily unavailable.</p></body></html>"
+        get = lambda url, params=None, headers=None, timeout=None: R(text=raw) if "quota_tariff_details" in url else R(text=list_html([]))
+        quotas, terr, info, hist = w.taric(NOW, ["099500"], None, get=get, sleep=lambda s: None)
+        self.assertEqual(quotas[0]["error"], "형식 불일치(받은 화면: TARIC / QUOTA — The service is temporarily unavailable.)")
+
     def test_taric_down_keeps_last_quotas_marked_stale(self):
         first = run()
         doc = run(previous=first, taric_down=True)
