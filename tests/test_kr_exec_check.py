@@ -671,6 +671,31 @@ class Runs(unittest.TestCase):
                sleep=lambda s: None, registry={"companies": {"현대자동차": {"corp_code": "00164742"}}}, table=self.boards(), article_fetch=self.article)
         self.assertNotIn("00999001", self.codes)                        # 지금 철 보고서까지 본 것은 14일 재사용
 
+    def test_stored_unresolved_old_name_is_retried_after_rename_table_12_20(self):
+        # 옛 이름으로 '못 찾음'이 저장돼 있어도, 지금 이름으로 찾을 수 있게 되면 14일 재사용을 기다리지 않고 다시 연다
+        import copy
+        from unittest.mock import patch
+        doc = self.go(table=self.boards(), exec_doc={"rosters": {}})
+        prev = copy.deepcopy(doc)
+        p = next(x for x in prev["people"] if x["name"] == "김오래")
+        for d in p["directorChecks"]:
+            if d["org"] == "오성전자":
+                for f in ("code", "report", "period", "url", "ofcps", "reg", "birth"):
+                    d.pop(f, None)
+                d["status"] = "unresolved"
+        renamed = {k if k != "오성전자" else "오성새이름": v for k, v in self.boards().items()}
+        self.codes.clear()
+        kept = self.go(previous=prev, table=renamed, exec_doc={"rosters": {}})            # 옮길 이름표가 없으면 저장분 재사용
+        self.assertNotIn("00999001", self.codes)
+        d = next(d for x in kept["people"] if x["name"] == "김오래" for d in x["directorChecks"] if d["org"] == "오성전자")
+        self.assertEqual(d["status"], "unresolved")
+        self.codes.clear()
+        with patch.dict(kc.RENAMED_KEY, {kc.org_key("오성전자"): "오성새이름"}):
+            again = self.go(previous=prev, table=renamed, exec_doc={"rosters": {}})
+        self.assertIn("00999001", self.codes)
+        d = next(d for x in again["people"] if x["name"] == "김오래" for d in x["directorChecks"] if d["org"] == "오성전자")
+        self.assertEqual((d["status"], d.get("renamed")), ("confirmed", "오성새이름"))
+
     def test_namesake_and_absent_are_not_counted(self):
         table = self.boards(second=("1961년 03월", "감사"))          # 같은 이름 다른 출생연도
         doc = self.go(table=table, exec_doc={"rosters": {}})

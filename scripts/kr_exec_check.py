@@ -703,7 +703,13 @@ def verify_directorships(people, key, *, now, table, old_people, get, sleep, bud
             old = prior.get(k)
             current_season = old and (old.get("period") == target or old.get("status") == "unresolved")
             cut = fresh_cut if current_season else stale_cut
-            if old and old.get("status") in ("confirmed", "absent", "namesake", "identity_incomplete", "birth_mismatch", "unresolved", "no_report") \
+            # 옛 이름으로 '못 찾음'이 저장된 회사는 지금 이름으로 찾을 수 있으면 재사용 기간을 기다리지 않고 다시 본다(12-20)
+            renamed_retry = False
+            if old and old.get("status") == "unresolved" and k in RENAMED_KEY:
+                if idx is None:
+                    idx = org_index(table)
+                renamed_retry = bool(renamed_to(o["org"], idx) and resolve_org(o["org"], idx))
+            if old and not renamed_retry and old.get("status") in ("confirmed", "absent", "namesake", "identity_incomplete", "birth_mismatch", "unresolved", "no_report") \
                     and str(old.get("checkedAt", "")) >= cut:
                 checks_.append({**old, "current": o["current"]})
                 continue
