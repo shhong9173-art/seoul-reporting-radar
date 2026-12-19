@@ -456,6 +456,19 @@ class Building(unittest.TestCase):
         self.assertIn("15136267 건축인허가", arch_refused["checks"][1]["error"])
         self.assertEqual(b.run([], FACS, now=NOW)["status"], "unset")
 
+    def test_one_address_error_is_partial_12_19(self):
+        inner = fake({})
+        def get(url, params=None, **kw):
+            if url == b.JUSO and params["keyword"].startswith("충청남도 아산시"):
+                raise type("ReadTimeout", (Exception,), {})("HTTPSConnectionPool(host='x'): url: /a?confmKey=SECRET")
+            return inner(url, params, **kw)
+        doc = go([("K", "good")], FACS, now=NOW, previous=None, get=get, sleep=lambda s: None)
+        addr = doc["checks"][0]
+        self.assertEqual([addr["status"], addr["returned"], addr["failed"]], ["partial", 1, 1])
+        self.assertIn("오류 1곳", addr["error"])
+        self.assertEqual(doc["status"], "partial")
+        self.assertNotIn("SECRET", json.dumps(doc))
+
     def test_unreachable_address_service_stops_early_and_keeps_no_url(self):
         facs = [dict(FACS[0], id=f"fac:{i}") for i in range(10)]
         get = fake({}, down=True)
