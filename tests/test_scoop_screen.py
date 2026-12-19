@@ -873,6 +873,33 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.SPACED_CELL.sub(lambda m: m.group(0).replace(" ", ""), "임원 및 주요주주 · 매 출 액/기 타"), "임원 및 주요주주 · 매출액/기타")
         self.assertIn("운 송", s.from_clue({**clue, "source": "DART"})["title"])   # 다른 원천은 그대로
 
+    def test_metric_clue_words_only_in_article_body_are_not_coverage_12_20(self):
+        # 12-20 03:13 심사: '금호석유화학 · 운송/서비스' 6757→8402(백만원)가 자회사 석탄 붕괴 사고 기사(본문 '운송·서비스')로 '관련 보도 있음'
+        clue = {"id": "3cc5591e", "team": "화학·소재", "published": "2026-11-16", "source": "DART_METRIC", "companies": ["금호석유화학"],
+                "tier": "공개 원자료 추적", "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001188",
+                "title": "금호석유화학 · 운 송/서비스 — 공식 2025→2026 동일기간·단위 숫자 6757 → 8402 (백만원)"}
+        c = s.from_clue(clue)
+        now = dt.datetime(2026, 12, 20, 3, 13, tzinfo=KST)
+        accident = {"title": "[사이렌] 금호석유화학 종속사서 석탄 붕괴 참변…1명 사망", "url": "k1", "date": "2026-12-03",
+                    "text": "금호티앤엘은 운송 서비스와 석탄 하역을 맡는다"}
+        verdict, ev = s.judge(c, channels([accident]), now=now)
+        self.assertEqual(verdict, "미보도 후보")
+        self.assertIn("본문에만", ev[0]["why"])
+        # 제목에 사업 낱말이 있거나, 기사에 수치(84억·24.3%)가 있으면 그대로 관련 보도
+        for art in [{**accident, "url": "k2", "title": "금호석유화학 운송 매출 늘었다"},
+                    {**accident, "url": "k3", "text": "금호석유화학 운송 서비스 매출이 84억원으로 늘었다"},
+                    {**accident, "url": "k4", "text": "금호석유화학 운송 서비스 매출이 24.3% 늘었다"}]:
+            with self.subTest(url=art["url"]):
+                self.assertEqual(s.judge(c, channels([art]), now=now)[0], "관련 보도 있음")
+        # 다른 단서(공시)는 본문 낱말 두 개면 그대로 관련 보도
+        other = {**c, "source": "DART", "kind": "단서"}
+        self.assertEqual(s.judge(other, channels([accident]), now=now)[0], "관련 보도 있음")
+        # 수치 변화(사업의 내용 표)도 같은 규칙
+        stat = next(r for r in s.select(CLUES, STATS, now=NOW) if r["id"] == "stat:s1")
+        body = {"title": "LS일렉트릭 구자균 회장의 북미 승부수", "text": "부산 사업장 초고압변압기 증설", "url": "l1", "date": "2026-10-26"}
+        self.assertEqual(s.judge(stat, channels([body]), now=NOW)[0], "미보도 후보")
+        self.assertEqual(s.judge(stat, channels([{**body, "text": "부산 초고압변압기 생산 4840억 규모"}]), now=NOW)[0], "관련 보도 있음")
+
     def test_dart_list_stake_report_is_searched_by_stake_words_12_18(self):
         clue = {"id": "x1", "team": "전력·에너지", "published": "2026-12-15", "source": "DART", "companies": ["두산에너빌리티"],
                 "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261215000001", "tier": "공개 원자료 추적",
