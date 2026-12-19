@@ -191,6 +191,24 @@ class Taric(unittest.TestCase):
         self.assertTrue(all(x.get("stale") and x["status"] == "ok" and x.get("usedPct") is not None for x in q.values()))
         self.assertEqual([e for e in bad["events"] if e["pageId"] == "taric" and e not in first["events"]], [])
 
+    def test_failed_lines_already_saved_are_rebuilt_from_history_12_19(self):
+        # 12-19 14:52 운영: 직전 저장분이 이미 '조회 실패' 30줄(값 지키기 전 09:31 실행이 덮음)이라 직전 값을 남길 게 없었다 — 쿼터 이력에서 되살린다
+        cfg = {"pages": PAGES, "taricSeeds": []}
+        first = w.run(cfg, now=NOW, previous=None, get=fake(), sleep=lambda s: None)
+        ok = {x["order"]: x for x in first["quotas"] if x["status"] == "ok"}
+        wiped = dict(first, quotas=[{"order": o, "status": "failed", "error": "형식 불일치", "periodStart": x["periodStart"]} for o, x in ok.items()])
+        bad = w.run(cfg, now=NOW + dt.timedelta(days=1), previous=wiped, get=fake(detail_bad=tuple(ok)), sleep=lambda s: None)
+        q = {x["order"]: x for x in bad["quotas"]}
+        self.assertEqual(sorted(q), sorted(ok))
+        for o, x in q.items():
+            self.assertTrue(x.get("stale") and x["status"] == "ok", x)
+            self.assertEqual((x["usedPct"], x["balanceT"], x["scope"], x.get("product")), (ok[o]["usedPct"], ok[o]["balanceT"], ok[o]["scope"], ok[o].get("product")))
+        self.assertEqual([e for e in bad["events"] if e["pageId"] == "taric" and e not in first["events"]], [])
+        # 범위·품목이 없는 옛 이력(12-19 전 저장분)도 값은 되살리되 범위는 비워 둔다(화면은 '범위 미확인')
+        old = dict(wiped, quotaHistory={o: {k: {f: v for f, v in r.items() if f not in ("scope", "product")} for k, r in h.items()} for o, h in first["quotaHistory"].items()})
+        bad2 = w.run(cfg, now=NOW + dt.timedelta(days=1), previous=old, get=fake(detail_bad=tuple(ok)), sleep=lambda s: None)
+        self.assertTrue(all(x.get("stale") and x.get("usedPct") is not None and not x.get("scope") for x in bad2["quotas"]))
+
     def test_format_mismatch_names_title_and_body_start_12_19(self):
         # 12-19 11:59: 받은 화면 제목이 정상과 같은 'TARIC / QUOTA'라 무엇이 왔는지 몰랐다
         raw = "<html><head><title>TARIC / QUOTA</title></head><body><nav>Home Menu</nav><p>The service is temporarily unavailable.</p></body></html>"
