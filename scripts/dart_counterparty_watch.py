@@ -91,6 +91,14 @@ PARTY = re.compile(r"거래\s*상대방\s*(?:회사명\s*\(\s*성명\s*\)|회사
 # 12-19 kr_signals(counterparty): 한국내화 「주요사항보고서(영업정지)」(20261217000378 — 「현대제철이 고로 조업 축로 용역거래를 2026년 12월 31일을
 # 기점으로 더 이상 연장하지 않고 종료하기로 결정함」)이 '→ 현대제철 · 자산·영업·지분 거래 상대'로 떴다. 영업정지는 양수도가 아니다 —
 # 출입처가 거래를 끊어 공시 회사가 그 영업을 멈춘 것이라 공급계약 해지와 같은 무게(A)로 두고, 이름만 바르게 적는다
+# 12-19 kr_signals(counterparty): DL 「타법인주식및출자증권취득결정(자회사의 주요경영사항)」(20261210800995 — 「1. 발행회사 회사명 여천NCC(주)」,
+# 한화솔루션은 13번 기타 칸의 「한화솔루션(주)도 현금 및 이전대상 사업을 여천NCC(주)에 출자하며」에만)이 '→ 한화솔루션 · 자산·영업·지분 거래 상대'로
+# 떴다. 주식 취득·처분 서식엔 거래상대방 칸이 없어 '발행회사 회사명' 칸을 본다 — 출입처면 그 회사 지분 거래(맨 앞), 다른 회사이고 출입처가
+# 판 쪽(양도인·매도인·'~로부터')이나 합작 상대로도 안 적혔으면 본문에 이름만 나온 것
+STAKE = re.compile(r"주식.*(?:취득|처분)|(?:취득|처분).*주식")
+ISSUER = re.compile(r"발행\s*회사\s*회사명")
+SELLER = re.compile(r"양도인|매도인|로부터|에게서|합작")
+ISSUER_ROLE = "거래 공시 본문에 이름(발행회사는 다른 회사)"
 SUSPEND = re.compile(r"영업\s*정지")
 SUSPEND_ROLE = "영업정지 공시에 이름(사유 확인)"
 SKIP_KIND = re.compile(r"전환사채|신주인수권|교환사채|자기주식|자기사채|기업설명회|투자유의|조회공시|임원|최대주주등소유주식|실적|배당|주주총회|감사보고서")
@@ -203,11 +211,22 @@ def judge(filing, docs):
         if seg.strip():
             party_named = beats_in(seg, loose=True)
             found = party_named + [k for k in found if k not in party_named]
+    im = ISSUER.search(head) if party_named is None and STAKE.search(name) else None
+    issuer_other = False
+    if im:
+        seg = re.split(r"국적|대표자|자본금", head[im.end(): im.end() + 80])[0]
+        if seg.strip():
+            issuer = beats_in(seg, loose=True)
+            found = issuer + [k for k in found if k not in issuer]
+            issuer_other = not issuer and not any(
+                SELLER.search(head[max(0, x.start() - 40): x.end() + 40])
+                for k, rx in BEAT_RX if k in found for x in rx.finditer(head))
     m = next(rx.search(head) for k, rx in BEAT_RX if k == found[0]) or LOOSE[found[0]].search(head)
     ctx = head[max(0, m.start() - 120): m.end() + 140]
     role = ("생산중단 공시에 이름" if "생산중단" in name else "투자판단 공시에 이름" if "투자판단" in name
             else SUSPEND_ROLE if SUSPEND.search(name) and not DEAL.search(name)
-            else "거래 공시 본문에 이름(거래상대방은 다른 회사)" if party_named == [] else "자산·영업·지분 거래 상대")
+            else "거래 공시 본문에 이름(거래상대방은 다른 회사)" if party_named == [] else ISSUER_ROLE if issuer_other
+            else "자산·영업·지분 거래 상대")
     amt = re.search(r"(?:양수|양도|취득|처분)\s*(?:가액|금액|대금)[^0-9]{0,30}([\d,]{6,})", head)
     return found, role, ctx, int(amt.group(1).replace(",", "")) if amt else None
 
@@ -282,7 +301,8 @@ def redo_parties(known, events, now, *, get, key, sleep):
     등급은 정정 다시 읽기와 같이 접수 사흘 안이면 그대로, 그보다 오래된 항목만 새 역할로 다시 매긴다. 원문을 못 받으면 다음 실행에 다시."""
     since = (now - dt.timedelta(days=REDO_DAYS)).strftime("%Y%m%d")
     keep_tier = (now - dt.timedelta(days=REDO_KEEP_TIER_DAYS)).strftime("%Y%m%d")
-    todo = sorted((r for r in known.values() if r.get("role") == PARTY_ROLE and not r.get("partyRead") and r.get("rceptNo")
+    todo = sorted((r for r in known.values() if r.get("role") == PARTY_ROLE and r.get("rceptNo")
+                   and (not r.get("partyRead") or (STAKE.search(r.get("report") or "") and not r.get("issuerRead")))
                    and not ATTACH_ONLY.search(r.get("report") or "") and str(r.get("date") or "") >= since),
                   key=lambda r: str(r.get("date") or ""), reverse=True)
     n = 0
@@ -293,6 +313,8 @@ def redo_parties(known, events, now, *, get, key, sleep):
         except Exception:  # noqa: BLE001 — 다음 실행에 다시
             continue
         r["partyRead"] = True
+        if STAKE.search(r.get("report") or ""):
+            r["issuerRead"] = True   # 발행회사 칸 규칙(12-19) 뒤 한 번 더 — 그 전에 읽힌 주식 취득·처분 공시도 다시 본다
         res = judge({"report_nm": r.get("report") or "", "corp_name": r.get("filer") or ""}, docs)
         if not res:
             continue

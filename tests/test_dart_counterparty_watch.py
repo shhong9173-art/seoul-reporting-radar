@@ -180,6 +180,43 @@ class Judge(unittest.TestCase):
         self.assertIn(f"— 현대제철이 {w.SUSPEND_ROLE} · 원문", e["text"])
         self.assertFalse([p for u, p in calls if u == w.DOC_API and p.get("rcept_no") == rec["rceptNo"]])
 
+    def test_stake_filing_reads_the_issuer_cell_12_19(self):
+        """12-19 kr_signals: DL 타법인주식및출자증권취득결정(20261210800995, 발행회사 여천NCC(주))이 '→ 한화솔루션 · 자산·영업·지분 거래 상대'로
+        떴다 — 한화솔루션은 기타 칸에 공동 출자자로만 나온다. 발행회사 칸이 다른 회사면 본문에 이름(B), 출입처면 그 회사가 맨 앞(A),
+        출입처가 판 쪽(양도인·'~로부터')으로 적혔으면 거래 상대 그대로. 이미 다시 읽힌(12-12 규칙) 저장 항목도 한 번 더 읽는다."""
+        row = {"corp_name": "DL", "report_nm": "타법인주식및출자증권취득결정(자회사의 주요경영사항)", "rcept_no": "20261210800995", "rcept_dt": "20261210"}
+        body = ("<html><body>타법인 주식 및 출자증권 취득결정 자회사인 DL케미칼(주) 의 주요경영사항신고 <table><tr><td>1. 발행회사</td><td>회사명</td>"
+                "<td>여천NCC(주)</td></tr><tr><td>국적</td><td>대한민국</td><td>대표자</td><td>지병섭, 김명헌</td></tr>"
+                "<tr><td>2. 취득내역</td><td>취득금액(원)</td><td>1,174,200,000,000</td></tr></table> 13. 기타 투자판단과 관련한 중요사항 - "
+                "한화솔루션(주)도 현금 및 이전대상 사업을 여천NCC(주)에 출자하며, 이후 롯데케미칼(주) 여수공장 사업부문 물적분할 신설회사를 흡수합병</body></html>")
+        found, role, _, amount = w.judge(row, [body])
+        self.assertEqual(role, w.ISSUER_ROLE)
+        self.assertEqual((amount, w.tier_of(role, amount, False)), (1174200000000, "B"))
+        # 발행회사가 출입처면 그 회사 지분 거래 — 맨 앞, A
+        beat = body.replace("<td>여천NCC(주)</td>", "<td>롯데케미칼(주)</td>")
+        found, role, _, _ = w.judge(row, [beat])
+        self.assertEqual((found[0], role), ("롯데케미칼", "자산·영업·지분 거래 상대"))
+        # 출입처가 판 쪽이면 거래 상대 그대로
+        sold = body.replace("한화솔루션(주)도 현금 및 이전대상 사업을", "취득방법: 한화솔루션(주)로부터 구주 매입,")
+        self.assertEqual(w.judge(row, [sold])[1], "자산·영업·지분 거래 상대")
+        jv = body.replace("한화솔루션(주)도 현금 및 이전대상 사업을", "한화솔루션(주)과의 합작법인으로")
+        self.assertEqual(w.judge(row, [jv])[1], "자산·영업·지분 거래 상대")
+        rec = {"id": "dcp:20261210800995", "company": "한화솔루션", "others": ["DL케미칼", "롯데케미칼"], "filer": "DL", "report": row["report_nm"],
+               "rceptNo": row["rcept_no"], "date": "20261210", "role": "자산·영업·지분 거래 상대", "tier": "A", "partyRead": True,
+               "amount": 1174200000000, "firstSeen": "2026-12-10T19:55:00+09:00"}
+        ev = {"id": rec["id"], "tier": "A", "kind": "타사 공시 · 자산·영업·지분 거래 상대", "company": "한화솔루션", "detectedAt": rec["firstSeen"],
+              "text": "DL 공시 「타법인주식및출자증권취득결정(자회사의 주요경영사항)」(20261210) — 한화솔루션이 자산·영업·지분 거래 상대 · 원문 「…」"}
+        prev = {"schema": w.SCHEMA, "baselineAt": "2026-11-01T00:00:00+09:00", "items": [rec], "events": [ev], "seen": {rec["rceptNo"]: rec["date"]}}
+        now = dt.datetime(2026, 12, 21, 10, 55, tzinfo=KST)
+        get, calls = fake([], docs={rec["rceptNo"]: body})
+        doc = w.run(now, prev, key="k", get=get, sleep=lambda s: None)
+        a = doc["items"][0]
+        self.assertEqual((a["role"], a["tier"], a["issuerRead"]), (w.ISSUER_ROLE, "B", True))
+        self.assertIn(f"— 한화솔루션이 {w.ISSUER_ROLE} · 원문", doc["events"][0]["text"])
+        get2, calls2 = fake([], docs={})
+        w.run(now + dt.timedelta(hours=3), doc, key="k", get=get2, sleep=lambda s: None)
+        self.assertFalse([p for u, p in calls2 if u == w.DOC_API])
+
     def test_name_rules(self):
         self.assertEqual(w.beats_in("주식회사 포스코퓨처엠"), [])
         self.assertEqual(w.beats_in("㈜포스코 광양제철소"), ["포스코"])
