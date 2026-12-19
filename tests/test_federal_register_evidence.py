@@ -53,6 +53,21 @@ class Tests(unittest.TestCase):
         self.assertEqual(f.companies('POSCO and Hyundai Steel Company'),['현대제철','포스코'])
         p=f.Blocks();p.feed('<script>Hyundai Steel</script><p>normal text</p>');p.flush()
         self.assertNotIn('Hyundai',str(p.blocks))
+    def test_body_only_steel_respondents_12_20(self):
+        # 12-20: 미 관보 2026-25716 본문의 'SeAH Steel Corporation (SeAH)'가 세아제강으로 안 붙었다
+        self.assertEqual(f.companies('case briefs from Hyundai Steel Pipe Co., Ltd. (Hyundai Pipe); SeAH Steel Corporation (SeAH); and Axis'),
+                         ['현대제철','세아제강'])
+        self.assertEqual(f.companies('SeAH Steel Holdings Corporation'),[])
+        self.assertEqual(f.companies('Dongkuk Steel Mill Co., Ltd.'),['동국제강'])
+        self.assertEqual(f.companies('Dongkuk Holdings Co., Ltd.'),[])
+        self.assertEqual(f.companies('KG Dongbu Steel Co., Ltd.'),['KG스틸'])
+        long='x '*300+'respondent SeAH Steel Corporation 0.00'
+        def fetch(url):
+            if url.endswith('.json'):return json.dumps(META).encode()
+            return ('<p>Official notice with a sufficiently long introduction for the body length check to pass here.</p><p>'+long+'</p>').encode()
+        d=f.inspect(ROW,fetch)
+        self.assertEqual(d['companiesMentioned'],['세아제강'])
+        self.assertIn('SeAH Steel Corporation',d['evidence'][0]['text'])
     def test_actual_coated_color_subsidiary_not_parent(self):
         self.assertEqual(f.companies('3. POSCO Coated & Color Steel Co., Ltd.'),[])
         self.assertEqual(f.companies('POSCO and POSCO Coated and Color Steel Co., Ltd.'),['포스코'])

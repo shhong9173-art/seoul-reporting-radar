@@ -455,6 +455,24 @@ class Views(unittest.TestCase):
         self.assertIsNone(v.load_press_history(root))
         self.assertEqual(v.CoverageIndex(None, None).check({"companies": ["현대차"], "title": "x"})["status"], "index_unavailable")
 
+    def test_trade_remedy_notice_meets_korean_headline_12_20(self):
+        # 12-20 radar_clues: 12-17 미 관보 2026-25716(한국산 용접 송유관 반덤핑 최종 판정)이 하루 앞선 [단독](12-16 23:34,
+        # 세아제강)을 두고 '색인 0건'. 영문 제목은 국문 기사와 낱말이 안 겹쳐 고시일 전후 같은 유형 낱말로만 이어진다
+        idx = v.CoverageIndex({"items": [
+            {"title": "[단독]현대스틸·휴스틸·넥스틸...美, 한국산 송유관 반덤핑 관세 0%→...", "published": "2026-12-16T23:34:00+09:00",
+             "sourceName": "sateconomy.co.kr", "url": "https://example.com/a", "companies": ["세아제강"]},
+            {"title": "세아제강, 美 관세 50% 부담에 수출 줄어", "published": "2026-12-18T09:00:00+09:00",
+             "sourceName": "경제신문", "url": "https://example.com/b", "companies": ["세아제강"]},
+        ]}, None)
+        item = {"companies": ["현대제철", "세아제강"], "published": "2026-12-17",
+                "title": "Welded Line Pipe From the Republic of Korea: Final Results of Antidumping Duty Administrative Review; 2023-2024"}
+        got = idx.check(item)
+        self.assertEqual(got["status"], "similar_headlines")
+        self.assertEqual([m["url"] for m in got["matches"]], ["https://example.com/a"])   # '관세'만 겹친 기사는 안 묶음
+        # 고시일보다 8일 뒤 기사는 같은 유형이어도 안 묶는다
+        far = dict(item, published="2026-12-08")
+        self.assertEqual(idx.check(far)["status"], "none_in_index")
+
     def test_health_reads_the_result_word_and_flags_failed_runs_12_12(self):
         # 12-12 radar_health: '자동차 뉴스 수집: source_requests_completed'처럼 내부 낱말이 그대로 나왔고, 일부 질의 실패와
         # DART 실행 실패(executionResult — status는 늘 'dart_official_source_execution_health')는 ⚠가 안 붙었다
