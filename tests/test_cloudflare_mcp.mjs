@@ -11373,6 +11373,18 @@ test('수집 상태(12-19): 오류 글 없이 곳 수만 적는 일부 실패(�
   assert.doesNotMatch(h, /ConnectionError/);
 });
 
+test('수집 상태(12-19): 국회 회의록 연속 실패에 PDF 사이트에 닿지 않아 미룬 수', async () => {
+  const opts = PRIVATE();
+  const S = '열린국회정보 회의록(위원회·국정감사)';
+  const post = (at, c) => worker.fetch(new Request(ORIGIN + '/ingest/assembly-minutes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'assembly_minutes/v1', generatedAt: at, status: 'partial', checks: [{ source: S, status: 'partial', ...c }], items: [], events: [] }) }), opts.env, {});
+  await post('2026-12-18T09:55:00+09:00', { error: '회의록 57901:ValueError(글자 없음)' });
+  await post('2026-12-19T09:54:00+09:00', { unreachable: 7, error: '회의록 사이트 접속 안 됨(ConnectTimeout) — 7건 다음 실행에 다시(넘기지 않음)' });
+  await post('2026-12-19T13:05:00+09:00', { unreachable: 7, error: '회의록 사이트 접속 안 됨(ConnectTimeout) — 7건 다음 실행에 다시(넘기지 않음)' });
+  const h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-19T04:14:00Z') })).text;
+  assert.match(h, /국회 회의록: 일부 실패 1건\(열린국회정보 회의록\(위원회·국정감사\) — 3회 연속 실패, 12-18 09:55부터 · 회의록 PDF 사이트 접속 안 됨 — 7건 미룸\(넘기지 않음\) · 다음 실행에 다시\)/);
+});
+
 test('수집 상태(12-18): 원천 쪽 사정이 확인된 연속 실패가 7일을 넘으면 확인할 곳(⚠)이 아니라 안내 줄로 — 그 부분은 여전히 미확인', async () => {
   const opts = PRIVATE();
   const K = '한전 전자입찰';

@@ -3187,7 +3187,10 @@ function health(ctx, docs) {
     };
     // 이유가 이미 붙는 '일부'(관보 확인 화면·호출 제한·연결 끊김 — 모두 '다음 실행에' 문구가 있다)는 그대로 둔다
     const tail = (c) => why(c) || (fresh(c) ? ` — ${fresh(c)}` : '');
-    const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? '' : tail(c)}`;
+    // 12-19: 국회 회의록이 'n회 연속 실패, 언제부터'로만 보여 회의록 PDF 사이트에 닿지 않아 미룬 것(넘기지 않음 · 다음 실행에 다시)인지
+    // 안 보였다(12-19 09:50·13:05 실행 7건) — 수집기가 적은 미룬 수(unreachable)를 붙인다
+    const held = (c) => (Number(c.unreachable) > 0 ? ` · 회의록 PDF 사이트 접속 안 됨 — ${c.unreachable}건 미룸(넘기지 않음) · 다음 실행에 다시` : '');
+    const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? held(c) : tail(c)}`;
     const head = (c) => String(c.source ?? '').split(' ')[0];
     const bunch = new Map();
     for (const c of shown) if (!streakNote(c) && String(c.source ?? '').includes(' ')) bunch.set(head(c), [...(bunch.get(head(c)) ?? []), c]);
