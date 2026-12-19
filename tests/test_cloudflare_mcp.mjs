@@ -6228,6 +6228,13 @@ test('trade remedies: a beat duty rate far from the last final of the same docke
   assert.equal(rateText({ rateTable: { kind: '반덤핑', othersRate: 1.22, rows: 3, rates: { 세아제강: { rate: 0, via: '표' }, 현대제철: { rate: 1.22, via: '비선정' } } },
     prior: { final: { date: '2026-09-24', corrected: '2026-11-16', rates: { 세아제강: 9.8, 현대제철: 19.49 }, othersRate: 19.49 } } }),
   ' · 반덤핑 세율(관보 표): 세아제강 0.00%(직전 최종 9.80%) · 현대제철 1.22%(비선정 업체 세율)(직전 최종 19.49%) [직전 최종 2026-09-24(정정 2026-11-16 반영)]');
+  // 12-19: 새 조사 판정의 표 밖 세율은 '그 밖의 모든 업체'(all-others) — 연례재심만 '비선정 업체'
+  const ptmeg = { title: 'Polytetramethylene Ether Glycol From the Republic of Korea: Preliminary Affirmative Determination of Sales at Less Than Fair Value, Postponement of Final Determination, and Extension of Provisional Measures',
+    rateTable: { kind: '반덤핑', othersRate: 25.32, rows: 2, rates: {} } };
+  assert.equal(rateText(ptmeg), ' · 세율 표에 출입처 줄 없음(그 밖의 모든 업체 25.32%)');
+  assert.equal(rateText({ ...ptmeg, title: 'Certain Cold-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results of Antidumping Duty Administrative Review; 2024-2025' }),
+    ' · 세율 표에 출입처 줄 없음(비선정 업체 25.32%)');
+  assert.match(rateText({ title: ptmeg.title, rateTable: { kind: '반덤핑', othersRate: 25.32, rows: 2, rates: { LG화학: { rate: 30.1, via: '표' } } } }), /LG화학 30\.10% · 그 밖의 모든 업체 25\.32%/);
   // 12-19: 비선정 부록의 업체 줄이 자회사(현대스틸파이프)뿐이면 그 이름을 붙인다
   assert.match(rateText({ rateTable: { kind: '반덤핑', othersRate: 1.22, rows: 3, rates: { 현대제철: { rate: 1.22, via: '비선정', affiliate: '현대스틸파이프' } } } }),
     /현대제철 자회사 현대스틸파이프 1\.22%\(비선정 업체 세율\)/);
