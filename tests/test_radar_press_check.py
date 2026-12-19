@@ -324,6 +324,40 @@ class Run(unittest.TestCase):
         self.assertTrue(rpc.same_rule({k: v for k, v in old_tm.items() if k != "alts"}, r_tm))
         self.assertEqual(rows[bld["id"]]["alts"], r["alts"] if r.get("alts") else {})
 
+    def test_moved_rule_item_past_the_cap_is_still_rechecked_12_19(self):
+        # 12-19 21:00: 항목 64·대조 41 — 72시간 안 B 항목(LS일렉트릭 Utah 외신)의 검색 시작일이 바뀌었는데 처음 보는 항목과 같은 칸이라
+        # 날짜 순으로 상한에 밀려 02:59 판정이 그대로 남았다. 남는 '다시 대조' 몫으로 본다
+        def item(i, date):
+            return {"tier": "B", "watch": "외신", "id": f"gl:{i}", "date": date, "company": "현대차", "fact": "x",
+                    "check": {"who": "현대차", "terms": ["공장", "증설"]}}
+        fresh = [item(i, "2026-10-27") for i in range(rpc.MAX_ITEMS + 3)]   # 처음 보는 항목이 상한보다 많다
+        moved = item(900, "2026-10-26")
+        r = rpc.candidates([moved], now=NOW)[0]
+        prev = {"items": [{"id": "gl:900", "queries": rpc.ss.queries(r), "since": "2026-10-01", "verdict": "관련 보도 있음",
+                           "checkedAt": "2026-10-27T02:59:00+09:00"}]}
+        stamp = NOW.isoformat(timespec="seconds")
+        with patch.dict(os.environ, {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}):
+            doc = rpc.run(fresh + [moved], now=NOW, previous=prev, get=channels({}), sleep=lambda s: None)
+        rows = {x["id"]: x for x in doc["items"]}
+        self.assertEqual(rows["gl:900"]["checkedAt"], stamp)
+        self.assertEqual(rows["gl:900"]["since"], r["since"])
+        self.assertEqual(doc["movedPastCap"], 1)
+        self.assertEqual(doc["screened"], rpc.MAX_ITEMS + 1)
+        self.assertNotIn("recheck", rows["gl:900"])                    # 72시간 지난 '다시 대조' 표시와 다르다(화면 문구가 다름)
+        # 규칙이 같으면 상한 밖에서 따로 보지 않는다
+        same = {"items": [{**prev["items"][0], "since": r["since"]}]}
+        with patch.dict(os.environ, {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}):
+            doc2 = rpc.run(fresh + [moved], now=NOW, previous=same, get=channels({}), sleep=lambda s: None)
+        self.assertEqual(doc2["movedPastCap"], 0)
+        self.assertEqual({x["id"]: x for x in doc2["items"]}["gl:900"]["checkedAt"], "2026-10-27T02:59:00+09:00")
+        # 72시간 지난 항목의 다시 대조가 몫을 다 쓰면 상한 밖은 기다린다
+        olds = [{"tier": "B", "watch": "무역구제", "id": f"fr:{i}", "date": "2026-10-20", "company": "현대제철", "fact": "x",
+                 "check": {"who": "현대제철", "terms": ["관세", "판정"]}} for i in range(rpc.RECHECK_MAX)]
+        full = {"items": prev["items"] + [{"id": f"fr:{i}", "queries": ["옛 질의"]} for i in range(rpc.RECHECK_MAX)]}
+        with patch.dict(os.environ, {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}):
+            doc3 = rpc.run(fresh + [moved], now=NOW, previous=full, older=olds, get=channels({}), sleep=lambda s: None)
+        self.assertEqual((doc3["rechecked"], doc3["movedPastCap"]), (rpc.RECHECK_MAX, 0))
+
     def test_judge_version_rechecks_older_unreported_once_11_30(self):
         # 11-30: 묶음 기사 규칙(scoop_screen.roundup_title)을 넣었지만 일본 수산화칼륨 항목(11-27, 미보도 후보)은 72시간을 지나 다시 안 봤다
         koh = {"tier": "B", "watch": "일본 무역구제 공고", "id": "jptr:ka20261127-3", "date": "2026-10-23", "company": "수산화칼륨", "fact": "일본 수산화칼륨 일몰 연장",
