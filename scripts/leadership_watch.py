@@ -1107,7 +1107,9 @@ def sitemap_urls(raw, prefix):
 # 3(12-17): 본문은 <body> 안에서만(<head>의 <title>·메타 글이 본문 앞에 붙어 제목이 두 번 보였다), 자사 법인 뉴스룸(korea=false)의 대목은
 #           제목 뒤 본문 첫머리 — 현대차 유럽 뉴스룸 첫 항목(12-17)의 대목이 '제목 . 제목 Skip to main content 17.'뿐이었다. 다시 읽으면 대목도 새로 쓴다
 # 4(12-17): 대목 첫머리의 공유 단추 글('E-Mail Facebook Twitter LinkedIn' — 현대차 유럽 뉴스룸 운영 첫 항목)은 뗀다
-FEED_RULE = 4
+# 5(12-20): 문단·목록 칸 경계를 ' · '로 남긴다 — HMETC 인사 보도자료(12-17) 대목이 요약 목록 두 줄을 'in Europe HMETC will'처럼
+#           한 문장으로 붙여 보였다. 다시 읽으면 대목도 새로 쓴다
+FEED_RULE = 5
 SHARE_HEAD = re.compile(r"^(?:(?:e-?mail|facebook|twitter|x|linkedin|whatsapp|xing|instagram|youtube|share|teilen|partager|print|drucken|"
                         r"copy link|link kopieren|download|pdf)\s*[|·•/]?\s+)+", re.I)
 RELATED_HEAD = re.compile(r"(?i)\b(?:explore more|related (?:articles|news|stories|press releases|content|posts)|"
@@ -1118,6 +1120,15 @@ LEAD_CHARS = 700                 # 자사 법인 뉴스룸(korea=false)은 제�
 RECHECK_MAX = 10                 # 규칙이 바뀐 뒤 한 실행에 다시 읽는 옛 항목 수
 
 
+BLOCK_END = re.compile(r"(?i)<br\s*/?>|</(?:p|li|h[1-6]|div|dt|dd|tr|td|th|blockquote|figcaption|section|article|ul|ol|main)\s*>")
+
+
+def block_joins(text):
+    """칸 경계 표시(\x01) → 앞 글이 마침표·물음표·느낌표·쌍점으로 끝나면 빈칸, 아니면 ' · '. 겹친 경계·앞뒤 경계는 하나로·없앤다."""
+    text = re.sub(r"\s*(?:\x01\s*)+", "\x01", text).strip("\x01 ")
+    return re.sub(r"([.!?:;。])?\x01", lambda m: f"{m.group(1)} " if m.group(1) else " · ", text).strip()
+
+
 def article_text(raw):
     """보도자료 화면 → (제목, 본문 글). 제목은 og:title, 없으면 <title>. 본문은 제목이 나온 뒤 '관련 글' 묶음 머리 앞까지."""
     raw = raw if isinstance(raw, str) else (raw or b"").decode("utf-8", "replace")
@@ -1125,7 +1136,9 @@ def article_text(raw):
     title = re.sub(r"\s+", " ", htmllib.unescape(m.group(1))).strip() if m else ""
     body = re.sub(r"(?is)<head\b[^>]*>.*?</head\s*>", " ", raw)     # 12-17: <title>·메타 글은 본문이 아니다
     body = re.sub(r"(?is)<(script|style|noscript|svg|nav|footer|header|aside)\b[^>]*>.*?</\1\s*>", " ", body)
-    text = re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", body))).strip()[:60000]
+    body = BLOCK_END.sub(" \x00 ", body)                          # 12-20: 문단·목록 칸 경계는 대목에서 보이게
+    text = re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", body).replace("\x00", "\x01")))
+    text = block_joins(text)[:60000]
     start = text.find(title[:60]) if len(title) >= 12 else -1
     # 제목을 본문에서 못 찾으면 앞 1/3(남은 메뉴·안내 글)은 건너뛰고 찾는다 — 관련 글 묶음은 보통 화면 끝에 있다
     cut = RELATED_HEAD.search(text, (start if start >= 0 else len(text) // 3) + 200)
@@ -1149,7 +1162,7 @@ def korea_personnel(title, text, need_korea=True):
         if not need_korea:
             # 12-17: 자사 법인 뉴스룸은 인사 낱말이 보통 제목에 있다 — 대목은 제목 뒤 본문 첫머리(제목을 두 번 싣지 않게)
             after = lead[len(title):] if len(title) >= 12 and lead.startswith(title[:60]) else lead
-            after = SHARE_HEAD.sub("", re.sub(r"\s+", " ", after).strip())
+            after = SHARE_HEAD.sub("", re.sub(r"\s+", " ", after).strip(" ·")).strip(" ·")
             return m.group(0), after or re.sub(r"\s+", " ", win).strip()
         if KOREA_WORD.search(win):
             return m.group(0), re.sub(r"\s+", " ", win).strip()

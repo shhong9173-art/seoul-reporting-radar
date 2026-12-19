@@ -1351,10 +1351,23 @@ class OwnNewsroomLead(unittest.TestCase):
         self.assertEqual(text.count("Group appoints Gildong Hong"), 1)               # <head>의 제목은 본문이 아니다
         word, snip = w.korea_personnel(title, text, False)
         self.assertEqual(word, "appoints")
-        self.assertTrue(snip.startswith("17.12.2026 Gildong Hong will lead the technical center from January"), snip)
+        self.assertTrue(snip.startswith("17.12.2026 · Gildong Hong will lead the technical center from January"), snip)   # 12-20: 칸 경계는 ·
         self.assertNotIn("Explore more", snip)
         # 한국 조건 쪽은 그대로(인사 낱말 둘레 300자)
         self.assertIsNone(w.korea_personnel(title, text, True))
+
+    def test_list_items_keep_a_boundary_12_20(self):
+        # 12-20: HMETC 인사 보도자료(12-17) 대목이 요약 목록 두 줄을 'hub in Europe HMETC will'처럼 한 문장으로 붙여 보였다(가상 이름)
+        page = self.PAGE.replace("<p>17.12.2026</p>", "<ul><li>E-Mail</li><li>Facebook</li></ul>"
+                                 "<ul><li>Gildong Hong brings 20 years of experience to the hub in Europe</li><li>The center will speed up work</li></ul>")
+        word, snip = w.korea_personnel(*w.article_text(page), False)
+        self.assertTrue(snip.startswith("Gildong Hong brings 20 years of experience to the hub in Europe · The center will speed up work · "
+                                        "Gildong Hong will lead"), snip)
+        self.assertEqual(w.block_joins("a\x01 \x01b.\x01c\x01"), "a · b. c")          # 겹친 경계는 하나, 마침표 뒤는 빈칸, 끝 경계는 없앰
+        # 글 안의 꾸밈 태그(<a>·<b>)는 경계가 아니다
+        t, x = w.article_text("<html><body><h1>Some long enough title</h1><p>He <b>was</b> <a href='#'>named</a> head.</p></body></html>")
+        self.assertIn("He was named head.", x)
+        self.assertEqual(w.FEED_RULE, 5)                                             # 옛 항목 대목도 다시 읽어 새로 쓴다
 
     def test_share_buttons_at_the_lead_start_are_dropped(self):
         # 12-17 운영(FEED_RULE 3 다시 읽기): 대목이 'E-Mail Facebook Twitter LinkedIn Dr. …'로 시작했다(가상 이름)
@@ -1369,7 +1382,7 @@ class OwnNewsroomLead(unittest.TestCase):
         arts = {"/global/td/": self.PAGE}
         doc = w.run([self.OWN], now=NOW, get=sm_get(xml, articles=arts), sleep=nosleep)
         [e] = doc["events"]
-        self.assertIn("«17.12.2026 Gildong Hong will lead", e["text"])
+        self.assertIn("«17.12.2026 · Gildong Hong will lead", e["text"])
         old = dict(e, rule=2, text=e["text"].split("«")[0] + "«Group appoints Gildong Hong as Managing Director . Group appoints Skip to main content 17.»")
         nxt = w.run([self.OWN], now=NOW + dt.timedelta(hours=10), previous=dict(doc, events=[old]), get=sm_get(xml, articles=arts), sleep=nosleep)
         [e2] = nxt["events"]
