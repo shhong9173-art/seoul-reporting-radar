@@ -3716,9 +3716,11 @@ async function execCheckSection(ctx, q, limit) {
       const act = [x.what, x.exec ? `임원 ${x.exec}` : x.inst, x.amount, x.title ? `「${x.title}」` : null,
         x.ceoSurname ? `의결서 피심인 대표이사 칸 '${x.ceoSurname}'(성·글자 수 같음)` : null].filter(Boolean).join(' — ');
       const career = c.source === '명단' ? `사업보고서 임원 명단 「${c.org ?? ''} ${c.role ?? ''} ${c.start}~${c.end}${c.since ? `, 재직 ${c.since}~` : ''}」${x.beforeTenure ? ' 취임 전 제재' : ''}` : `경력 「${c.org ?? ''} ${c.role ?? ''} ${c.start ?? '?'}~${c.end ?? '?'}」`;
+      // 12-19: 맞대기는 재임 끝+2년 안 제재도 '겹침'으로 본다 — 끝난 해 뒤 제재는 그렇게 적는다(위반 기간을 읽은 금감원 건은 그 칸이 말한다)
+      const afterEnd = Number.isFinite(Number(c.end)) && c.end && Number(String(x.date ?? '').slice(0, 4)) > Number(c.end) && !x.violation;
       const absent = (c.rosterAbsent ?? []).length ? ` · 그 회사 연말 등기임원 명단(${c.rosterAbsent.join('·')})에 없음 — 미등기였거나 다른 시기` : '';
       if (x.count) out.push(`   공식 제재(C): ${x.agency} ${x.org} 제재 ${x.count}건(${x.last && x.last !== x.first ? `${x.first}~${x.last}` : x.first}) · ${career} 재임 기간 미확인${absent} — 기간이 겹치는 것만 의미 있음${x.url ? ` · ${x.url}` : ''}`);
-      else out.push(`   공식 제재${x.strong ? '' : '(C)'}: ${x.agency} ${x.date} ${x.org}${act ? ` — ${act}` : ''}${x.violation ? ` · 위반 기간 ${x.violation}${x.violationOutside ? '(재임 기간 밖)' : ''}` : ''}${x.detail ? ` · 공개안 못 읽음(${x.detail})` : ''} · ${career} ${x.timing === 'overlap' ? '기간 겹침' : '시점 미확인'}${x.url ? ` · ${x.url}` : ''}`);
+      else out.push(`   공식 제재${x.strong ? '' : '(C)'}: ${x.agency} ${x.date} ${x.org}${act ? ` — ${act}` : ''}${x.violation ? ` · 위반 기간 ${x.violation}${x.violationOutside ? '(재임 기간 밖)' : ''}` : ''}${x.detail ? ` · 공개안 못 읽음(${x.detail})` : ''} · ${career} ${x.timing !== 'overlap' ? '시점 미확인' : afterEnd ? `재임 끝(${c.end}) 뒤 제재 — 위반이 재임 중이었는지 원문 확인` : '기간 겹침'}${x.url ? ` · ${x.url}` : ''}`);
       if (!x.count && x.ceoText) out.push(`     제재대상사실 최고 경영자 언급(공개안엔 이름 없음 — 그 사람이라는 근거 아님): 「${String(x.ceoText).slice(0, 160)}」`);
     }
     out.push(`   원문: ${p.url}`);

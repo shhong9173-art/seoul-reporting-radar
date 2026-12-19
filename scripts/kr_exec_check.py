@@ -455,16 +455,23 @@ def link_sanctions(people, state, *, web_get, budget, key=None, get=None, sleep=
         # 12-13: 머리 줄도 목록과 같은 순서(최근 제재 먼저) — 목록 4줄 밖 옛 제재가 머리에 오르던 것(GS 허연수 2017 공정위)
         strong = sorted((x for x in out if x["strong"]), key=lambda x: x["date"], reverse=True)
         if strong:
+            # 12-19: 맞대기는 제재일이 재임 끝+2년 안이면 '겹침'이다(제재는 위반 뒤 늦게 나온다). 끝난 해보다 뒤 제재를 '재임 중 제재'로
+            # 적으면 틀릴 수 있다 — 12-19 화면: GS 허연수(GS리테일 대표 2016~2024)에 개인정보위 2026-08-26 제재가 '재임 중 소속 회사 제재'로 떴다
+            def after(x):
+                end = x["career"].get("end")
+                return bool(end) and int(x["date"][:4]) > end
+
             def line(x):
                 c = x["career"]
                 period = f"{c['start'] or '?'}~{c['end'] or '?'}"
                 act = x.get("exec") and f"임원 {x['exec']}" or x.get("inst") or ""
                 where = (f"사업보고서 임원 명단 {period}" + (f", 재직 {c['since']}~" if c.get("since") else "")) if c.get("source") == "명단" else f"경력 칸 {period}"
-                viol = f"(위반 기간 {x['violation']})" if x.get("violation") else ""
+                viol = (f"(위반 기간 {x['violation']})" if x.get("violation") else "") \
+                    + (f"(재임 끝({c['end']}) 뒤 — 위반이 재임 중이었는지 원문 확인)" if after(x) and not x.get("violation") else "")
                 case = (f" {x['amount']}" if x.get("amount") else "") + (f" 「{x['title']}」" if x.get("title") else "") \
                     + (f"(의결서 피심인 대표이사 칸 '{x['ceoSurname']}' — 성·글자 수 같음)" if x.get("ceoSurname") else "")
                 return f"{c['org']} {c['role']}({where}) — {x['agency']} {x['date']} 제재{viol}: {x.get('what') + ' — ' if x.get('what') else ''}{act}{case}"
-            rec["flags"].append({"kind": "공식 제재: 재임 중 소속 회사 제재", "tier": "B",
+            rec["flags"].append({"kind": AFTER_KIND if all(after(x) for x in strong[:2]) else "공식 제재: 재임 중 소속 회사 제재", "tier": "B",
                                  "text": " / ".join(line(x) for x in strong[:2])
                                          + " — 공개 기록엔 개인 이름이 없음. 그 사람이 제재·책임 대상이었는지와 재임 시점은 원문·회사 확인"})
     if fss:
@@ -476,6 +483,7 @@ def link_sanctions(people, state, *, web_get, budget, key=None, get=None, sleep=
             "records": len(records), "tenureCalls": calls[0], "ftcDetails": fused[0], **({"ftcDetailOutcomes": fout} if fout else {}), **({"error": "재임 확인 조회 한도 — 남은 회사는 다음 실행"} if limited else {})}
 
 
+AFTER_KIND = "공식 제재: 재임 끝난 뒤 소속 회사 제재"   # 12-19: 제재일이 경력 칸 끝난 해보다 뒤(재임 끝+2년 안)뿐일 때
 CAND_DAYS = 120               # 주총 소집공고 이사 후보를 점검하는 기간(수시 임원 공시 감시가 남긴 후보 항목)
 
 
@@ -533,7 +541,7 @@ def label_candidate_flags(cands):
         for f in c["flags"]:
             if not f["kind"].startswith("이사 후보"):
                 f["kind"] = "이사 후보: " + f["kind"].replace("법정 한도: 다른 회사 이사·감사 2곳 이상 가능", "선임되면 다른 회사 이사·감사 2곳 이상(3호)") \
-                    .replace("공식 제재: 재임 중 소속 회사 제재", "과거 경영 회사 공식 제재")
+                    .replace("공식 제재: 재임 중 소속 회사 제재", "과거 경영 회사 공식 제재").replace(AFTER_KIND, "과거 경영 회사 공식 제재")
                 f["text"] = f"주총 소집공고 후보 — {f['text']}"
 
 
