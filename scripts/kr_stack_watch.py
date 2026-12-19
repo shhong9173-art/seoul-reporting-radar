@@ -722,6 +722,17 @@ TIER_CAP = {
 }
 TIER_ORDER = {"A": 0, "B": 1, "C": 2}
 LONG_EXCEED_RUNS = 8      # 이 감시의 실행 8번(3시간마다, 약 하루) 연달아 넘으면 '장기 초과'를 한 번
+
+
+def span_text(start, end):
+    """장기 초과 줄의 기간 글자 — 첫 초과 측정부터 지금 측정까지 실제 시간. 12-19 운영: 포스코 포항 15번은
+    01:30→20:00(18.5시간)인데 '실행 8번(약 하루)'로 적혔다(실행 간격이 3시간보다 짧을 때가 있다). 못 읽으면 예전 글자."""
+    try:
+        a, b = (dt.datetime.strptime(str(x)[:16], "%Y-%m-%d %H:%M") for x in (start, end))
+    except ValueError:
+        return "약 하루"
+    h = (b - a).total_seconds() / 3600
+    return "약 하루" if h < 0 else f"측정 {h:g}시간"
 LONG_EXCEED_RATIO = 1.5   # 그때 값이 기준의 1.5배 이상이면 B, 아니면 C
 
 
@@ -1234,7 +1245,7 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
                         # 약 하루 이어진 초과(11-08): 실시간 값 한두 번보다 강한 신호 — 그래도 확정 전 값이라 B까지
                         strong = m / lim >= LONG_EXCEED_RATIO and not small
                         emit(f"stk:exceedlong:{sid}:{code}:{p}:{ep['start']}", "배출허용기준 장기 초과", "B" if strong else "C", comp["company"], name,
-                             f"{what} — {ep['start']} 측정부터 이 감시의 실행 {LONG_EXCEED_RUNS}번(약 하루) 연속 초과(처음 {ep['first'][0]:g})"
+                             f"{what} — {ep['start']} 측정부터 이 감시의 실행 {LONG_EXCEED_RUNS}번({span_text(ep['start'], mdt)}) 연속 초과(처음 {ep['first'][0]:g})"
                              + ("" if strong else f" — 기준의 {LONG_EXCEED_RATIO}배 아래라 C") + note.replace(RESTART_NOTE, LONG_RESTART_NOTE) + tail)
             if new_codes:
                 days = age_days(s.get("firstSeen"), now)

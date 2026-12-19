@@ -1155,7 +1155,9 @@ class TierCapTest(unittest.TestCase):
         self.assertEqual(out[2:7], [[]] * 5)
         self.assertEqual(out[7], [("배출허용기준 장기 초과", "B")])
         long = next(e for e in doc["events"] if e["kind"] == "배출허용기준 장기 초과")
-        self.assertIn("실행 8번(약 하루) 연속 초과(처음 150)", long["text"])
+        self.assertIn("실행 8번(측정 21시간) 연속 초과(처음 150)", long["text"])   # 12-19: '약 하루' 대신 첫 초과 측정부터 실제 시간
+        self.assertEqual(w.span_text("2026-12-19 01:30", "2026-12-19 20:00"), "측정 18.5시간")
+        self.assertEqual(w.span_text("", "2026-12-19 20:00"), "약 하루")
         self.assertIn("초과 판정·행정처분은 한국환경공단·관할 지자체 확인", long["text"])
         self.assertEqual(next(e for e in doc["events"] if e["kind"] == "배출허용기준 초과 지속")["tierWas"], "A")
         _, weak = self.run_exceed([150.0] * 8)                              # 1.07배로 하루 → C
