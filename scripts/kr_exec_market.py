@@ -150,17 +150,19 @@ def refresh_owner_flags(e):
 
 
 def refresh_board_word(e):
-    """저장된 항목의 '출입처 출신'을 지금 규칙으로 다시 — 경력이 모두 사외이사·비상무이사 자리면 '사외이사 경력'(12-20 이미라).
-    낱말만 바꾸고 등급·처음 잡힌 때는 그대로 둔다."""
+    """저장된 항목의 '출입처 출신'을 지금 규칙으로 다시 — 경력이 모두 사외이사·비상무이사 자리면 '사외이사 경력'(12-20 이미라),
+    모두 현직 마디(現·현)면 '현직'(12-20 화면: 애경산업 정인철 「현) 태광산업㈜ 대표이사」가 #2167 뒤에도 11-13에 저장된 줄이라
+    '출입처 태광 출신'으로 남음). 낱말만 바꾸고 등급·처음 잡힌 때는 그대로 둔다."""
     if e.get("beatNow") or e.get("beatBoard") or not any(f.get("kind") == "출입처 출신" for f in e.get("flags") or []):
         return e
     origins = [o for o in beat_origin((e.get("person") or {}).get("career")) if not same_group(e.get("company"), o["beat"])]
-    if beat_word(origins) != "사외이사 경력":
+    word = beat_word(origins)
+    if word == "출신":
         return e
     beats = "·".join(sorted({o["beat"] for o in origins}))
-    flags = [{**f, "kind": "출입처 사외이사 경력"} if f.get("kind") == "출입처 출신" else f for f in e["flags"]]
-    text = str(e.get("text") or "").replace(f"출입처 {beats} 출신", f"출입처 {beats} 사외이사 경력", 1)
-    return {**e, "flags": flags, "text": text, "beatBoard": True}
+    flags = [{**f, "kind": f"출입처 {word}"} if f.get("kind") == "출입처 출신" else f for f in e["flags"]]
+    text = str(e.get("text") or "").replace(f"출입처 {beats} 출신", f"출입처 {beats} {word}", 1)
+    return {**e, "flags": flags, "text": text, **beat_extra(origins)}
 
 
 def refresh_board_alumni(alumni):
@@ -168,8 +170,9 @@ def refresh_board_alumni(alumni):
     for rows in alumni.values():
         for a in rows:
             origins = beat_origin(a.get("text"))
-            if not a.get("now") and not a.get("board") and beat_word(origins) == "사외이사 경력":
-                a["board"] = True
+            word = beat_word(origins)
+            if not a.get("now") and not a.get("board") and word != "출신":
+                a["now" if word == "현직" else "board"] = True
             # 12-20: 띄어 쓴 '…홀딩스'로 다른 출입처(OCI)에 붙었던 줄도 다시 — 다시 읽은 출입처가 같은 그룹이 아니고 비어 있지 않을 때만
             beats = sorted({o["beat"] for o in origins})
             if beats and beats != a.get("beats") and not any(same_group(a.get("company"), b) for b in beats):
