@@ -6,6 +6,7 @@
 판정(후보별)
 - 같은 수치 선행: 기업·사건 낱말·수치 단위·기간이 함께 일치한 기사다(동일 사건 최종 확인 필요).
 - 관련 보도 있음: 회사명과 핵심 낱말이 함께 나온 기사가 있다(같은 사건인지는 열어 봐야 한다).
+  사업보고서 수치 단서·수치 변화는 사업 낱말이 기사 제목에 있거나 수치가 기사에 있어야 한다(본문에만 낱말은 약한 근거).
 - 미보도 후보: 네이버와 웹 색인(빙 또는 구글)이 모두 정상 응답했고 관련 기사가 없다.
   검색 범위 안에서 못 찾았다는 뜻이지 미보도 증거나 단독 판정이 아니다.
 - 미확인: 채널 조회 실패·미설정. 0건이 아니다.
@@ -1193,6 +1194,14 @@ def judge(c, channels, *, now):
                 why, rank = f"제목에 '특허'·기술 낱말({', '.join([t for t in terms[:2] if has(t, a.get('title', ''))][:2])}) — 같은 특허인지 미확정", 1
             else:
                 why, rank = f"낱말({', '.join(term_hits[:3])}) — 동일 사건 미확정", 1
+            # 12-20: 사업보고서 수치 단서(DART_METRIC)·수치 변화는 사업장·품목 낱말이 기사 본문에만 있고 제목에도 없고 수치도 없으면
+            # 같은 변화 기사로 보지 않는다(본문에만 — 약한 근거). 12-20 03:13 심사: 금호석유화학 '운송/서비스' 6757→8402가 자회사 석탄
+            # 붕괴 사고 기사(본문 '운송·서비스')로, LS일렉트릭 '부산/…HVDC' 3590억→7374억이 회장 경영 기사(본문 '부산'·'HVDC')로 '관련 보도 있음'
+            metric = c.get("source") == "DART_METRIC" or c.get("kind") == "수치"
+            if rank and metric and not lawsuit and not patent_hit and not any(has(t, a.get("title", "")) for t in terms) \
+                    and not any(re.search(r"(?<![\d,.])" + re.escape(f) + r"(?!\d)", text)
+                                for f in list(c.get("numbers") or []) + list(c.get("ratios") or [])):
+                why, rank = f"본문에만 낱말({', '.join(term_hits[:3])}) — 제목에 사업 낱말·기사에 수치 없음, 같은 변화 기사일 가능성 낮음", 0
             must = [m for m in c.get("must") or [] if m]
             if rank and must and not patent_hit and not any(m in text for m in must):
                 # 같은 법의 다른 의원 개정안 기사(10-31 운영: 박덕흠 전기사업법 개정안 ↔ 박성훈 개정안 기사)
