@@ -159,6 +159,10 @@ export function groupSameName(rows) {
 // 같은 상품류 묶음(3개 이상)이 똑같을 때만 잇고 '같은 도형인지 견본 확인'을 붙인다. 출원 사실만 — 같은 상표인지는 원문 견본·지정상품으로
 const OFFICE_KO = { KR: '국내', EM: '유럽', US: '미국' };
 const isFigure = (t) => String(t ?? '').startsWith(FIGURE) || /^\(?\s*figurative\s*\)?$/i.test(String(t ?? '').trim());
+// 12-20 화면: 유럽·미국 도형 상표가 '「(FIGURATIVE)」'로 떠 이름처럼 읽혔다(국내는 '(문자 없는 도형 상표)'). 글자 없는 도형은 같은 말로 적고,
+// 같은 날 여러 건으로 묶였으면 다른 도형일 수 있다고 붙인다(묶음은 이름이 같아서가 아니라 이름이 없어서 생긴 것)
+export const markName = (f) => (isFigure(f.title) && !String(f.title ?? '').startsWith(FIGURE)
+  ? `${FIGURE}${(f.moreNumbers ?? []).length ? ' — 같은 날 여러 건, 같은 도형인지 견본 확인' : ''}` : f.title);
 export const crossKey = (f) => {
   if (isFigure(f.title)) {
     const cls = [...new Set((f.classes ?? []).map((c) => String(c).padStart(2, '0')))].sort();
@@ -237,7 +241,7 @@ function euSection(eu, { q, name, cls, all, from, limit, office = 'EM', nowMs = 
     .sort((a, b) => (a.tier ?? 'Z').localeCompare(b.tier ?? 'Z') || String(b.applicationDate).localeCompare(String(a.applicationDate)));
   out.push(`[${all ? `저장된 ${T.short} 출원` : `새로 본 ${T.short} 출원`}] ${rows.length}건`);
   for (const f of rows.slice(0, limit)) {
-    out.push(`- ${f.isNew ? `[${f.tier ?? 'C'}${f.titleNew ? ' · 처음 보는 이름' : ''}] ` : ''}${f.company} · 「${f.title}」 · 출원 ${f.applicationDate || '?'} · ${(f.classes ?? []).map(classLabel).join(', ') || '상품류 미기재'}`
+    out.push(`- ${f.isNew ? `[${f.tier ?? 'C'}${f.titleNew ? ' · 처음 보는 이름' : ''}] ` : ''}${f.company} · 「${markName(f)}」 · 출원 ${f.applicationDate || '?'} · ${(f.classes ?? []).map(classLabel).join(', ') || '상품류 미기재'}`
       + ` · 출원번호 ${f.applicationNumber}${(f.moreNumbers ?? []).length ? ` 외 ${f.moreNumbers.length}건(상품류마다 출원)` : ''}${f.route ? `(${f.route})` : ''} · 출원인 ${(f.applicants ?? []).join(' | ') || '?'} · 상태 ${f.status ?? '?'}${basisNote(f)}${irNote(f)}${crossOfficeNote(f, office, cross)}${goodsNote(f)}${f.via === 'signa' ? ' · Signa' : ''}`);
   }
   if (!rows.length) out.push((eu.blocked && eu.provider !== 'signa') || bad.length || waitingEu.length ? '없음 — 다만 대기·실패한 회사는 미확인' : '없음');
