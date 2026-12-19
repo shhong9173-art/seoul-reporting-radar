@@ -728,6 +728,21 @@ const othersLabel = (x) => (INVESTIGATION.test(String(x.title ?? '')) ? '그 밖
 // 12-19: 우회(circumvention) 판정 고시는 '예비 판정'만으로는 무엇을 정하는지 안 보였다 — 도금강판 한국산 반덤핑·상계관세 명령 우회 예비(12-18 관보:
 // 태국에서 가공한 제품, 본문에 포스코 태국 법인·KG스틸 태국 법인)가 '예비 판정 · …'으로만 떴다. 단계 앞에 '우회'를 붙이고 무엇을 정하는지 적는다.
 const CIRCUMVENTION = /\bCircumvention\b/i;
+// 12-19: 미국 관보 줄의 기사 가치 갈래 — 0 세율이 크게 바뀐 판정, 1 그 밖의 판정·고시, 2 절차 고시(개시·일정 공고 — 세율·ITC 결론 없음)
+const FR_PROCEDURE = new Set(['개시', '일정 공고']);
+export function frWeight(x) {
+  if ((x.rateChange ?? []).length) return 0;
+  if (FR_PROCEDURE.has(String(x.stage ?? '')) && !x.rateTable && !x.itcOutcome?.korea) return 2;
+  return 1;
+}
+
+// 같은 갈래(출입처 이름 → 출입 품목 → 나머지) 안에서는 세율이 크게 바뀐 판정 → 그 밖의 판정 → 절차 고시 순, 그다음 최신순.
+// 날짜순만 쓰면 '19.49%→1.22%' 판정(12-08)이 직전과 같은 0.00% 판정·재심 개시 목록 아래 9번째로 밀렸다(12-19 화면)
+export function frOrder(list) {
+  const rank = (x) => ((x.named ?? []).length ? 0 : x.beatProduct ? 1 : 2);
+  return [...list].sort((a, b) => rank(a) - rank(b) || frWeight(a) - frWeight(b) || String(b.date).localeCompare(String(a.date)));
+}
+
 export function frStage(x) {
   const st = String(x.stage ?? '');
   if (!CIRCUMVENTION.test(String(x.title ?? ''))) return st;
@@ -1614,8 +1629,7 @@ export async function tradeRemedies(ctx, args) {
   if (!section || section === 'us') {
     const fr = (doc.federalRegister ?? []).filter((x) => (!onlyNew || x.isNew)
       && matches(q, x.title, (x.named ?? []).map((n) => n.company).join(' ')));
-    const rank = (x) => ((x.named ?? []).length ? 0 : x.beatProduct ? 1 : 2);
-    const sorted = [...fr].sort((a, b) => rank(a) - rank(b) || String(b.date).localeCompare(String(a.date)));
+    const sorted = frOrder(fr);
     const t3 = doc.frThird;
     out.push(`\n[미국 상무부·ITC 고시 · 최근 45일] ${fr.length}건 · 본문에 출입처 이름 ${fr.filter((x) => (x.named ?? []).length).length}건`
       + `${fr.some((x) => x.thirdCountry) ? ` · 그중 다른 나라산 사건(출입처 해외 법인) ${fr.filter((x) => x.thirdCountry).length}건` : ''}`
