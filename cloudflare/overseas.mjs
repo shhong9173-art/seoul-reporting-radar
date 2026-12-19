@@ -1571,7 +1571,10 @@ export async function tradeRemedies(ctx, args) {
     const kr = all.filter((x) => x.scope === '한국 전용').length;
     // 12-19: 조회 실패한 쿼터는 범위(scope)를 모른다 — 30개가 모두 실패한 날 '한국 전용 0 · 공동 30'으로 보였다(TARIC 누리집 점검)
     const unknown = all.filter((x) => !x.scope).length;
-    out.push(`\n[EU 철강 쿼터 · ${doc.quarter} 분기] ${all.length}개(한국 전용 ${kr} · 공동 ${all.length - kr - unknown}${unknown ? ` · 범위 미확인 ${unknown}(조회 실패)` : ''}) · 소진·임박·실패 ${shown.length}개${showAll ? '' : ' 표시'}`);
+    // 12-19 15:18: 점검 중 이력에서 되살린 직전 값(#2206)도 범위가 없어 '범위 미확인 30(조회 실패)'로 셌다 — 값이 있는 줄인지 실패 줄인지 나눠 센다
+    const noValue = all.filter((x) => !x.scope && x.status !== 'ok').length;
+    const why = [noValue && `조회 실패 ${noValue}`, unknown - noValue && `이번 조회 실패·직전 값 ${unknown - noValue}`].filter(Boolean).join(' · ');
+    out.push(`\n[EU 철강 쿼터 · ${doc.quarter} 분기] ${all.length}개(한국 전용 ${kr} · 공동 ${all.length - kr - unknown}${unknown ? ` · 범위 미확인 ${unknown}(${why})` : ''}) · 소진·임박·실패 ${shown.length}개${showAll ? '' : ' 표시'}`);
     for (const x of shown.slice(0, showAll ? 60 : limit)) {
       out.push(`- ${quotaLine(x)}`);
       if (x.url) out.push(`   원문: ${x.url}`);
