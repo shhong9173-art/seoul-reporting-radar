@@ -176,7 +176,7 @@ class Taric(unittest.TestCase):
         bad = w.run(cfg, now=NOW + dt.timedelta(days=1), previous=first, get=fake(list_empty=True, detail_bad=("099843",)), sleep=lambda s: None)
         q = {x["order"]: x for x in bad["quotas"]}
         self.assertEqual(sorted(q), ["099507", "099843", "099854"])            # 목록이 비어도 알던 쿼터를 조회
-        self.assertEqual((q["099843"]["status"], q["099843"]["error"]), ("failed", "형식 불일치(받은 화면: maintenance)"))
+        self.assertEqual((q["099843"]["status"], q["099843"]["error"]), ("failed", "형식 불일치(받은 화면: maintenance); 쿼터 칸 이름(Initial amount·Balance) 없음"))
         again = w.run(cfg, now=NOW + dt.timedelta(days=2), previous=bad, get=fake(), sleep=lambda s: None)
         self.assertEqual([e["id"] for e in again["events"] if e["pageId"] == "taric"], [])   # 10-10 소진은 첫 실행 때 이미 알던 것
 
@@ -196,7 +196,32 @@ class Taric(unittest.TestCase):
         raw = "<html><head><title>TARIC / QUOTA</title></head><body><nav>Home Menu</nav><p>The service is temporarily unavailable.</p></body></html>"
         get = lambda url, params=None, headers=None, timeout=None: R(text=raw) if "quota_tariff_details" in url else R(text=list_html([]))
         quotas, terr, info, hist = w.taric(NOW, ["099500"], None, get=get, sleep=lambda s: None)
-        self.assertEqual(quotas[0]["error"], "형식 불일치(받은 화면: TARIC / QUOTA — The service is temporarily unavailable.)")
+        self.assertEqual(quotas[0]["error"], "형식 불일치(받은 화면: TARIC / QUOTA — The service is temporarily unavailable.)"
+                                             "; 쿼터 칸 이름(Initial amount·Balance) 없음")
+
+    def test_format_mismatch_shows_text_around_quota_fields_12_19(self):
+        # 12-19 12:27: 받은 화면 첫머리가 새 누리집 틀 메뉴 글뿐이었다 — 쿼터 칸 이름 둘레를 붙여 칸 이름·숫자 꼴 중 무엇이 바뀌었는지 보이게
+        raw = ("<html><head><title>TARIC / QUOTA</title></head><body>\ufeff<div>Title of the site Accessibility tools Go to content</div>"
+               "<table><tr><td>Initial amount:</td><td>15126425.659 Kilogram</td></tr><tr><td>Balance:</td><td>1000.000</td></tr></table></body></html>")
+        get = lambda url, params=None, headers=None, timeout=None: R(text=raw) if "quota_tariff_details" in url else R(text=list_html([]))
+        quotas, terr, info, hist = w.taric(NOW, ["099500"], None, get=get, sleep=lambda s: None)
+        err = quotas[0]["error"]
+        self.assertTrue(err.startswith("형식 불일치(받은 화면: TARIC / QUOTA — "), err)
+        self.assertIn("; 쿼터 칸 둘레: ", err)
+        self.assertIn("Initial amount: 15126425.659 Kilogram Balance: 1000.000", err)
+        self.assertNotIn("\ufeff", err)
+
+    def test_all_details_failed_check_names_first_error_12_19(self):
+        # 12-19 운영: 원천 줄이 'EU TARIC failed(0, 상세 조회 실패)'로만 보였다 — 30개 모두 같은 형식 불일치인지 보이게 첫 오류를 붙인다
+        cfg = {"pages": PAGES, "taricSeeds": []}
+        first = w.run(cfg, now=NOW, previous=None, get=fake(), sleep=lambda s: None)
+        bad = w.run(cfg, now=NOW + dt.timedelta(days=1), previous=first, get=fake(detail_bad=("099507", "099843", "099854")), sleep=lambda s: None)
+        c = bad["checks"][0]
+        self.assertEqual(c["status"], "failed")
+        self.assertRegex(c["error"], r"^상세 3개 모두 못 읽음 — 형식 불일치")
+        self.assertNotIn(" · ", c["error"])
+        self.assertEqual(w.detail_failed([{"order": "1", "error": "a"}, {"order": "2", "error": "b"}]), "상세 2개 모두 못 읽음(오류 2가지, 첫 오류) — a")
+        self.assertEqual(w.detail_failed([]), "상세 조회 실패")
 
     def test_taric_down_keeps_last_quotas_marked_stale(self):
         first = run()
