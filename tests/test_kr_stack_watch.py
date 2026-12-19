@@ -1268,3 +1268,39 @@ class RunGap(unittest.TestCase):
     def test_gap_is_shorter_than_the_three_hour_slot(self):
         self.assertLess(w.MIN_GAP_MINUTES, 180)
         self.assertGreater(w.MIN_GAP_MINUTES, 60)
+
+
+class LaterResumeNote(unittest.TestCase):
+    """12-19 운영: 동국제강 12-18 17:00 B '배출구 5개 중 3개(7·11·9번) 멈춤' 뒤 21:20 11번 '가동중지 해제'(C)만 나고
+    B 줄은 셋 다 멈춘 것으로 남았다 — B 줄 끝에 뒤에 돌아온 배출구를 적는다."""
+
+    def test_down_line_names_stacks_that_came_back_12_19(self):
+        sid = "동국제강:동국제강(주)"
+        down = {"id": f"stk:down:{sid}:2026-12-18", "kind": "사업장 가동 중단 신호", "tier": "B", "detectedAt": "2026-12-18T17:00:00+09:00",
+                "text": "동국제강㈜: 평소 움직이던 배출구 5개 중 3개가 3번 연속 평소의 10% 아래 — 7번(평소 30.1→최근 0.0, 측정 2026-12-18 15:30, 멈춤 12-18 08:30부터), "
+                        "11번(평소 21.8→최근 0.0, 측정 2026-12-18 15:30, 멈춤 12-14 17:00부터), 9번(평소 18.1→최근 1.6, 측정 2026-12-18 15:30, 멈춤 12-14 08:00부터)"
+                        " · 설비 정지·정비·측정기 점검일 수 있음(회사 확인)"}
+        before = {"id": f"stk:resume:{sid}:2026-12-18:11", "kind": "배출구 가동중지 해제", "tier": "C", "detectedAt": "2026-12-18T09:47:00+09:00",
+                  "text": "동국제강㈜: '가동중지'였던 배출구 1개가 다시 측정값을 보냄 — 11번('가동중지', 처음 본 측정 12-14 17:00 → 지금 3.1)"}
+        after = {"id": f"stk:resume:{sid}:2026-12-18:11", "kind": "배출구 가동중지 해제", "tier": "C", "detectedAt": "2026-12-18T21:20:00+09:00",
+                 "text": "동국제강㈜: '가동중지'였던 배출구 1개가 다시 측정값을 보냄 — 11번('가동중지', 처음 본 측정 12-14 17:00 → 지금 35.58)"}
+        other = {"id": "stk:resume:동국제강:동국제강(주)인천공장:2026-12-18:7", "kind": "배출구 가동중지 해제", "tier": "C",
+                 "detectedAt": "2026-12-18T22:00:00+09:00", "text": "x: '가동중지'였던 배출구 1개가 다시 측정값을 보냄 — 7번('가동중지', 처음 본 측정 12-14 17:00 → 지금 5)"}
+        ev = [down, before, after, other]
+        w.note_later_resumes(ev)
+        self.assertEqual(down["tier"], "B")
+        self.assertTrue(down["text"].endswith(" — 이후 다시 값: 11번(12-18 21:20) · 아직 멈춤 2개(이 감시가 본 범위)"), down["text"])
+        w.note_later_resumes(ev)   # 다시 돌려도 꼬리말 하나
+        self.assertEqual(down["text"].count("이후 다시 값"), 1)
+        up = {"id": f"stk:up:{sid}:2026-12-19", "kind": "사업장 재가동 신호", "tier": "C", "detectedAt": "2026-12-19T03:20:00+09:00",
+              "text": "동국제강㈜: 멈췄던 배출구 3개 중 2개 측정값이 평소 수준으로 돌아옴 — 7번(평소 30.1→지금 28), 9번(평소 18.1→지금 17) · 지금 멈춤이 이어지는 배출구 없음"}
+        ev.append(up)
+        w.note_later_resumes(ev)
+        self.assertTrue(down["text"].endswith(" — 이후 다시 값: 7번(12-19 03:20) · 11번(12-18 21:20) · 9번(12-19 03:20) · 멈춘 배출구 모두 다시 값"), down["text"])
+        # 다른 꼬리말이 뒤에 붙어도 이 대목은 하나만(반복·짧은 멈춤 처리와 함께 돌려도)
+        down["text"] += " — 12-19 03:20 재가동 신호(평소 수준) — 짧은 멈춤이라 C로 바로잡음"
+        w.retier_repeat_downs(ev)
+        w.note_later_resumes(ev)
+        self.assertEqual(down["text"].count("이후 다시 값"), 1)
+        self.assertTrue(down["text"].endswith("멈춘 배출구 모두 다시 값"), down["text"])
+        self.assertIn("짧은 멈춤이라 C로 바로잡음", down["text"])
