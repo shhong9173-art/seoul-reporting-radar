@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-18T11:49:52+09:00",
+  "generatedAt": "2026-12-20T05:56:42+09:00",
   "lookbackDays": 30,
-  "windowStart": "2026-11-18",
+  "windowStart": "2026-11-20",
   "scope": "US Federal Register 8개 검색 + EU TED 8개 검색. 회사명 검색 결과만 검토하며 주·카운티 인허가 및 EPA 시설별 환경허가는 별도 확인 필요",
   "limits": "미국 주·카운티 건축/환경 인허가, EU 각국 소액 조달, 모든 세계 공장 인허가를 망라하지 않음",
   "checks": [
@@ -89,9 +89,9 @@
       "provider": "US Federal Register",
       "query": "POSCO",
       "status": "checked",
-      "returned": 7,
+      "returned": 8,
       "matched": 2,
-      "unverified": 5
+      "unverified": 6
     },
     {
       "provider": "US Federal Register",
@@ -135,6 +135,21 @@
     }
   ],
   "documents": [
+    {
+      "source": "US Federal Register",
+      "sourceType": "federal_notice",
+      "sourceId": "2026-25746",
+      "published": "2026-12-18",
+      "companiesMentioned": [],
+      "companySearchTerm": "POSCO",
+      "nameVerified": false,
+      "title": "Certain Corrosion-Resistant Steel Products From the Republic of Korea: Preliminary Affirmative Determination of Circumvention of the Antidumping Duty and Countervailing Duty Orders",
+      "abstract": "The U.S. Department of Commerce (Commerce) preliminarily determines that imports of certain corrosion-resistant steel (CORE) completed in the Kingdom of Thailand (Thailand) using cold-rolled steel (CRS) manufactured in the Republic of Korea (Korea), is circumventing the antidumping duty (AD) and countervailing duty (CVD) orders on CORE from Korea. ",
+      "sourceUrl": "https://www.federalregister.gov/documents/2026/12/18/2026-25746/certain-corrosion-resistant-steel-products-from-the-republic-of-korea-preliminary-affirmative",
+      "evidence": "연방 고시 검색 색인 일치: 기업명·사건 관계를 원문에서 확인하지 못함",
+      "notProven": "무역구제 고시 — 세율·대상 업체·출입처(한국 수출자) 해당 여부 원문 확인",
+      "exclusiveStatus": "공개 문서 취재 단서·단독 미확정"
+    },
     {
       "source": "US Federal Register",
       "sourceType": "federal_notice",
@@ -337,7 +352,7 @@
     }
   ],
   "matchedCount": 2,
-  "unverifiedSearchMatches": 11,
+  "unverifiedSearchMatches": 12,
   "sourceErrors": 0,
   "scoopConfirmed": 0
 }
