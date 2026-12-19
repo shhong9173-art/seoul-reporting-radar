@@ -613,6 +613,25 @@ def nonselected_beat(text):
     return []
 
 
+def nonselected_items(text):
+    """비선정 부록의 번호 붙은 업체 줄('3. Hyundai Steel Pipe Co., Ltd.21') — 각주 줄은 뺀다."""
+    for seg in re.split(r"\n\s*Appendix\s+[IVX]+\b\s*[-—:.]?\s*", "\n" + (text or ""))[1:]:
+        seg = re.split(r"\[FR Doc\.|BILLING CODE", seg)[0]
+        title = " ".join(ln.strip() for ln in seg.strip().splitlines()[:2] if not re.match(r"\s*\d+\.\s", ln))
+        if re.search(r"Not Selected|Non-Selected|Non-Examined", title, re.I) and not re.search(r"No Reviewable|Rescind", title, re.I):
+            return [ln.strip() for ln in seg.splitlines() if re.match(r"\s*\d+\.\s", ln)]
+    return []
+
+
+# 12-19: 비선정 부록에 출입처 본사는 없고 자회사만 있는 경우 — 유정용 강관 반덤핑 연례재심 예비(12-08 관보)의 부록 II는
+# '3. Hyundai Steel Pipe Co., Ltd.'(각주: 현대제철 승계 법인)뿐인데 화면이 '현대제철 1.22%(비선정 업체 세율)'로 적었다.
+# 세율 표 줄(affiliate_of, 12-18)과 같이 '현대제철 자회사 현대스틸파이프'로 적는다. 본사 줄도 있으면(2023-2024 최종 부록) 그대로.
+def nonselected_affiliate(company, items):
+    hits = [ln for ln in items if any(re.search(rx, ln, re.I) for c, rx in BEAT_NAMES if c == company)]
+    subs = [affiliate_of(company, ln) for ln in hits]
+    return subs[0] if hits and all(subs) and len({x["affiliate"] for x in subs}) == 1 else {}
+
+
 # 12-08: 같은 고시에 나온 출입처 아닌 한국 업체 — 보도 대조가 그 업체 중심 기사도 같은 판정의 보도로 잡게 한다.
 # 운영: 유정용 강관 예비(12-08)의 개별 조사 대상은 일진제강·세아제강인데, 뉴스필드 「…일진제강…미국선 '1.22% 덤핑' 예비판정」을
 # '세아제강 관세' 질의가 못 찾아 '미보도 후보'로 남았다. 이름은 보도 대조에만 쓴다(출입처로 세지 않는다).
@@ -686,8 +705,9 @@ def rate_table(text, title):
             if company not in rates:
                 rates[company] = {"rate": val, "name": name[:120], "via": "표", **affiliate_of(company, name)}
     if others is not None:
+        items = nonselected_items(text)
         for company in nonselected_beat(text):
-            rates.setdefault(company, {"rate": others, "name": "비선정 업체", "via": "비선정"})
+            rates.setdefault(company, {"rate": others, "name": "비선정 업체", "via": "비선정", **nonselected_affiliate(company, items)})
     pe = peers(text)
     return {"kind": duty_kind(title), "rates": rates, "othersRate": others, "rows": len(rows), "v": RATE_RULES, **({"peers": pe} if pe else {})}
 
@@ -735,7 +755,7 @@ def corrected_table(base, fixes, title):
 
 
 PRIOR_BUDGET = 6   # 직전 판정 원문 읽기(실행당)
-RATE_RULES = 6     # 세율 읽는 규칙을 바꾸면 올린다 — 저장된 세율·직전 판정을 다시 읽는다(v2: 비선정 부록 제목·본문 줄임말, v3: 점선 없는 줄, v4: 사전 공개본 세로 표, v5: 직전 최종에 정정 입힘, v6: 자회사 줄 표시)
+RATE_RULES = 7     # 세율 읽는 규칙을 바꾸면 올린다 — 저장된 세율·직전 판정을 다시 읽는다(v2: 비선정 부록 제목·본문 줄임말, v3: 점선 없는 줄, v4: 사전 공개본 세로 표, v5: 직전 최종에 정정 입힘, v6: 자회사 줄 표시, v7: 비선정 부록의 자회사)
 
 
 def review_period(title):
