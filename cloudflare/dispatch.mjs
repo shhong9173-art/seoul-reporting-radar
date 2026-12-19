@@ -431,7 +431,9 @@ export function rerunLine(log, now) {
   const rows = (Array.isArray(log) ? log : []).filter((e) => e?.rerunOf && now.getTime() - Date.parse(e.at ?? '') < 24 * 3600000
     && now.getTime() >= Date.parse(e.at ?? ''));
   if (!rows.length) return null;
-  const hm = (iso) => new Date(Date.parse(iso) + KST_MS).toISOString().slice(11, 16);
+  // 12-19 15:43: '09:00, 19:30, 18:30, 17:00'처럼 날짜 없이 적혀 19:30이 오늘 밤 일처럼 읽혔다 — 오늘(KST)이 아닌 것은 '어제'를 붙인다
+  const day = (t) => new Date(t + KST_MS).toISOString().slice(0, 10);
+  const hm = (iso) => `${day(Date.parse(iso)) === day(now.getTime()) ? '' : '어제 '}${new Date(Date.parse(iso) + KST_MS).toISOString().slice(11, 16)}`;
   // 12-19: 취소된 실행(scoop-radar — 다음 실행에 밀려 취소)을 다시 요청한 것은 '실패'가 아니다(12-19 09:00 scoop-radar가 '앞 실행 실패'로 적힘)
   const why = { outage: '앞 실행 접속 장애', cancelled: '앞 실행 취소됨' };
   const one = (e) => `${String(e.workflow ?? '').replace(/\.yml$/, '')} ${hm(e.at)}(${why[e.rerunWhy] ?? '앞 실행 실패'}${e.status === 'ok' ? '' : ` — 요청 ${e.status}`})`;

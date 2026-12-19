@@ -1527,6 +1527,10 @@ test('접속 장애 저장본 한 번 다시 요청(12-18): 성공한 실행이�
   assert.equal(rerunLine([{ at: '2026-12-16T08:50:00Z', workflow: 'kr-insolvency.yml', status: 'ok', rerunOf: 11 }], new Date('2026-12-17T09:00:00Z')), null);
   assert.equal(rerunLine([{ at: '2026-12-19T00:00:00Z', workflow: 'scoop-radar.yml', status: 'ok', rerunOf: 12, rerunWhy: 'cancelled' }], new Date('2026-12-19T01:00:00Z')),
     '자동 다시 요청(최근 24시간) 1건: scoop-radar 09:00(앞 실행 취소됨)');
+  // 12-19 15:43 운영: 오늘 09:00 뒤에 어제 19:30·18:30이 날짜 없이 이어져 오늘 밤 일처럼 읽혔다
+  assert.equal(rerunLine([{ at: '2026-12-19T00:00:00Z', workflow: 'scoop-radar.yml', status: 'ok', rerunOf: 12, rerunWhy: 'cancelled' },
+    { at: '2026-12-18T10:30:00Z', workflow: 'kr-stacks.yml', status: 'ok', rerunOf: 13 }], new Date('2026-12-19T06:43:00Z')),
+  '자동 다시 요청(최근 24시간) 2건: scoop-radar 09:00(앞 실행 취소됨), kr-stacks 어제 19:30(앞 실행 실패)');
   assert.equal(rerunLine([{ at: '2026-12-17T08:50:00Z', workflow: 'news.yml', status: 'ok' }], new Date('2026-12-17T09:00:00Z')), null);
   // 30분 뒤: 같은 실행에는 다시 안 한다
   asked.length = 0;
