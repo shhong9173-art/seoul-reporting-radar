@@ -237,6 +237,19 @@ NOTE_KINDS = ("배출구 멈춤 신호", "사업장 가동 중단 신호", "배�
               "배출구 목록에서 빠짐", "사업장 목록에서 빠짐(굴뚝 측정)", "배출구 오래 빠짐", "사업장 오래 빠짐(굴뚝 측정)")
 
 
+# 12-19 radar_today: '동국제강㈜: 평소 움직이던 배출구 5개 중 3개가…' B 줄이 어느 공장인지 안 보였다 — 같은 회사에 '동국제강㈜ 포항공장'·
+# '당진공장'이 따로 있고 이 줄은 인천(지역 칸 '인천광역시')인데, 자동 보도 대조는 12-11 '포항공장 화재 가동 중단' 기사를 앞선 보도로 붙였다.
+# 사업장 이름에 공장·제철소 같은 자리 낱말이 없으면 줄 첫머리 이름 뒤에 지역 칸을 붙인다(이름에 지역이 이미 있으면 그대로).
+PLACE_WORD = re.compile(r"공장|제철소|제련소|사업장|사업소|발전소|단지|센터|연구소|캠퍼스|본부|\(.+?(?:시|도|군)\)$")
+
+
+def with_area(text, site, area):
+    """'사업장 이름: …'으로 시작하는 줄에, 이름만으로 자리를 알 수 없으면 '사업장 이름(지역): …'."""
+    if not site or not area or not str(text or "").startswith(f"{site}:") or PLACE_WORD.search(site) or area in site:
+        return text
+    return f"{site}({area}){text[len(site):]}"
+
+
 def site_note(comp, name, area):
     """설정 siteNotes 가운데 이 사업장(이름 정규식·시도)에 맞는 메모. 없으면 None."""
     for n in comp.get("siteNotes") or []:
@@ -1021,6 +1034,7 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
     notes = {x["name"]: x["note"] for x in sites.values() if x.get("note") and x.get("name")}
 
     def emit(eid, kind, tier, company, site, text):
+        text = with_area(text, site, (sites.get(f"{company}:{norm(site)}") or {}).get("area"))
         if kind in NOTE_KINDS and notes.get(site):
             text = f"{text} · ⓘ {notes[site]}"
         if eid not in known:
