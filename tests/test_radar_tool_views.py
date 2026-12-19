@@ -411,6 +411,26 @@ class Views(unittest.TestCase):
         by = {r["source"]: r for r in v.build_health(Path(tmp.name), tuesday)["items"]}
         self.assertTrue(by["지분공시(대량보유·임원 소유)"]["problem"])
 
+    def test_patent_rows_skip_weekend_12_20(self):
+        # 12-20: 특허 공개 수집은 평일만 돈다 — 금요일 08:34 판이 월요일 08:40엔 72시간을 넘어 월요일 판 전 거짓 ⚠가 될 수 있었다
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        write(tmp.name, "digests/patent_run_health_latest.json", {"generatedAt": "2026-12-18T08:36:00+09:00", "status": "ready"})
+        write(tmp.name, "digests/kipris_account_ledger_latest.json", {
+            "month": "2026-12", "counted": 632, "monthlyLimit": 900, "effectiveNextProbeAt": {},
+            "lastSuccessAt": {"patent": "2026-12-18T08:34:00+09:00", "trademark": "2026-12-14T19:01:00+09:00"}})
+        rows = lambda now: {r["source"]: r for r in v.build_health(Path(tmp.name), now)["items"]}
+        monday = rows(datetime(2026, 12, 21, 8, 40, tzinfo=KST))
+        self.assertFalse(monday["특허 파이프라인"]["problem"])
+        self.assertIn("평일(월~금)만 갱신", monday["특허 파이프라인"]["note"])
+        self.assertFalse(monday["KIPRIS 특허·상표"]["problem"])
+        self.assertIn("평일(월~금)만 갱신 — 주말 48.0시간 빼면 24.1시간", monday["KIPRIS 특허·상표"]["note"])
+        # 월요일 판을 놓치고 화요일(쉬는 날)을 지나 수요일 오후까지 없으면 알린다(평일 54시간 넘음)
+        wednesday = rows(datetime(2026, 12, 23, 15, 0, tzinfo=KST))
+        self.assertTrue(wednesday["특허 파이프라인"]["problem"])
+        self.assertTrue(wednesday["KIPRIS 특허·상표"]["problem"])
+
     def test_g2b_tender_counts_age_on_weekdays_only_12_19(self):
         # 12-19(토): 나라장터 입찰공고는 상태 낱말만 봐서 판이 멈춰도 ⚠가 안 떴다 — 주말을 빼고 30시간 넘으면 문제
         tmp = tempfile.TemporaryDirectory()
@@ -561,9 +581,9 @@ class Views(unittest.TestCase):
         self.assertNotIn("None", k["note"])
         write(tmp.name, "digests/kipris_account_ledger_latest.json", {
             "month": "2026-11", "counted": 161, "monthlyLimit": 900, "effectiveNextProbeAt": {"trademark": "2026-11-03T07:10:00+09:00"},
-            "lastSuccessAt": {"patent": (NOW - timedelta(hours=80)).isoformat()}})
+            "lastSuccessAt": {"patent": (NOW - timedelta(hours=110)).isoformat()}})
         k = {r["source"]: r for r in v.build_health(Path(tmp.name), NOW)["items"]}["KIPRIS 특허·상표"]
-        self.assertTrue(k["problem"])                       # 특허 3일 넘게 성공 없음
+        self.assertTrue(k["problem"])                       # 특허 평일 62시간(110시간 - 주말 48시간) 성공 없음
         self.assertEqual(k["status"], "waiting")
         self.assertIn("제공기관 대기 상표 2026-11-03T07:10부터", k["note"])
         # 12-18: 묶음별 장부와 특허 한도 닿을 날(이 달 지금까지 속도) — NOW는 10-26
