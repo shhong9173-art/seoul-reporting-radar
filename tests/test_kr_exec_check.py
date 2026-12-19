@@ -308,7 +308,9 @@ class Runs(unittest.TestCase):
         p = next(x for x in doc["people"] if x["name"] == "김오래")
         f = next(f for f in p["flags"] if f["kind"] == "공식 제재: 재임 중 소속 회사 제재")
         self.assertEqual(f["tier"], "B")
-        self.assertIn("한빛카드 대표이사(경력 칸 2019~2021) — 개인정보위 2022-03-18 제재: 안전조치의무 — 과징금 7,088만원", f["text"])
+        # 12-19: 재임 끝(2021)보다 뒤 제재는 '재임 중'이라고 하지 않고 그렇게 적는다(맞대기는 끝+2년까지 겹침)
+        self.assertIn("한빛카드 대표이사(경력 칸 2019~2021) — 개인정보위 2022-03-18 제재(재임 끝(2021) 뒤 — 위반이 재임 중이었는지 원문 확인): "
+                      "안전조치의무 — 과징금 7,088만원", f["text"])
         self.assertIn("금감원 2021-10-26 제재: 임원 주의적 경고 : 2명", f["text"])
         ftc = {x["inst"]: x["strong"] for x in p["sanctions"] if x["agency"] == "공정위"}
         self.assertEqual(ftc, {"과징금": True, "경고": False})                          # 공정위는 과징금·고발만 무거운 처분
@@ -459,6 +461,24 @@ class Runs(unittest.TestCase):
         f = next(f for f in p["flags"] if f["kind"] == "공식 제재: 재임 중 소속 회사 제재")
         self.assertEqual(f["tier"], "B")
         self.assertIn("개인정보위 2021-05-12 제재: 결정문 제2021-010-100호 — 과징금 12억3400만원, 과태료 600만원", f["text"])
+
+    def test_sanction_only_after_tenure_end_is_not_called_during_tenure_12_19(self):
+        # 12-19 화면: GS 허연수(GS리테일 대표 2016~2024)에 개인정보위 2026-08-26 제재가 '재임 중 소속 회사 제재'로 떴다 —
+        # 맞대기는 재임 끝+2년까지 보지만, 끝난 해 뒤 제재뿐이면 '재임 끝난 뒤'로 적는다
+        body = self.data[("00164742", 2026, "11012")]
+        body["list"][1]["main_career"] = "(2016~2024) 한빛리테일 대표이사"
+        prev = {"schema": kc.SCHEMA, "people": [], "events": [], "sanctions": {"pipcd": {"done": True, "read": {"2026-0723": [
+            {"agency": "개인정보위", "id": "pipcd:제2026-017-107호", "org": "한빛리테일", "date": "2026-08-26", "what": "결정문 제2026-017-107호",
+             "inst": "과징금 128억3600만원", "major": True, "url": "https://www.pipc.go.kr/x"}]}}}}
+        doc = self.go(previous=prev)
+        p = next(x for x in doc["people"] if x["name"] == "김오래")
+        self.assertFalse(any(f["kind"] == "공식 제재: 재임 중 소속 회사 제재" for f in p["flags"]))
+        f = next(f for f in p["flags"] if f["kind"] == "공식 제재: 재임 끝난 뒤 소속 회사 제재")
+        self.assertEqual(f["tier"], "B")
+        self.assertIn("개인정보위 2026-08-26 제재(재임 끝(2024) 뒤 — 위반이 재임 중이었는지 원문 확인): 결정문 제2026-017-107호", f["text"])
+        c = [dict(x, flags=[dict(g) for g in x["flags"]]) for x in [p]]
+        kc.label_candidate_flags(c)
+        self.assertTrue(any(g["kind"] == "이사 후보: 과거 경영 회사 공식 제재" for g in c[0]["flags"]))
 
     def test_one_sanction_one_role_and_recent_first(self):
         # 12-13: 같은 회사 사장(2013~2015)·대표이사(2016~2024) 두 자리에 2017 제재가 둘 다 붙고, 머리 줄엔 목록 밖 옛 제재가 먼저 오르던 것
