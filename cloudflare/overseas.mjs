@@ -711,7 +711,7 @@ const fmtT = (v) => (v == null ? '?' : `${Number(v).toLocaleString('en-US', { ma
 function quotaLine(q) {
   if (q.status !== 'ok') return `${q.order} · 조회 실패(${q.error ?? '미확인'}) — 0이 아니라 미확인`;
   const last = q.lastQuarter ? ` · 직전 분기 ${q.lastQuarter.exhaustedOn ? `소진 ${q.lastQuarter.exhaustedOn}(${q.lastQuarter.daysToExhaust + 1}일째)` : `사용 ${q.lastQuarter.usedPct}%`}` : '';
-  return `${q.order} ${q.product ?? '품목 미분류'} · ${q.scope} · 초기 ${fmtT(q.initialT)} · 잔량 ${fmtT(q.balanceT)} · 사용 ${q.usedPct}%${(q.tags ?? []).length ? ` ${q.tags.join(' ')}` : ''}${last}${q.stale ? ' · ⚠ 이번 조회 실패, 직전 값' : ''}`;
+  return `${q.order} ${q.product ?? '품목 미분류'} · ${q.scope ?? '범위 미확인'} · 초기 ${fmtT(q.initialT)} · 잔량 ${fmtT(q.balanceT)} · 사용 ${q.usedPct}%${(q.tags ?? []).length ? ` ${q.tags.join(' ')}` : ''}${last}${q.stale ? ' · ⚠ 이번 조회 실패, 직전 값' : ''}`;
 }
 
 // 국내 무역위원회(ktc_watch.py): 회의 약 1주 전에 올라오는 개요 PDF의 안건, 2019년 이후 개시한 진행 사건과 마지막 진행일정,
@@ -1569,7 +1569,9 @@ export async function tradeRemedies(ctx, args) {
       || String(a.exhaustedOn ?? '9').localeCompare(String(b.exhaustedOn ?? '9')));
     const shown = showAll ? sorted : sorted.filter((x) => rank(x) !== 1);
     const kr = all.filter((x) => x.scope === '한국 전용').length;
-    out.push(`\n[EU 철강 쿼터 · ${doc.quarter} 분기] ${all.length}개(한국 전용 ${kr} · 공동 ${all.length - kr}) · 소진·임박·실패 ${shown.length}개${showAll ? '' : ' 표시'}`);
+    // 12-19: 조회 실패한 쿼터는 범위(scope)를 모른다 — 30개가 모두 실패한 날 '한국 전용 0 · 공동 30'으로 보였다(TARIC 누리집 점검)
+    const unknown = all.filter((x) => !x.scope).length;
+    out.push(`\n[EU 철강 쿼터 · ${doc.quarter} 분기] ${all.length}개(한국 전용 ${kr} · 공동 ${all.length - kr - unknown}${unknown ? ` · 범위 미확인 ${unknown}(조회 실패)` : ''}) · 소진·임박·실패 ${shown.length}개${showAll ? '' : ' 표시'}`);
     for (const x of shown.slice(0, showAll ? 60 : limit)) {
       out.push(`- ${quotaLine(x)}`);
       if (x.url) out.push(`   원문: ${x.url}`);
