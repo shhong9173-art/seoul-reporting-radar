@@ -500,6 +500,26 @@ class Invest(unittest.TestCase):
         self.assertEqual(empty["investChecks"][0]["found"], {})
 
 
+    def test_group_moves_are_paired_across_companies_12_20(self):
+        """12-20 OCI홀딩스 'OCI 스페셜티(주) 전량 정리'와 OCI 'OCI스페셜티(주) 올해 새 출자' — 그룹 안 지분 이동을 밖으로 판 것처럼 읽지 않게 짝을 붙인다."""
+        ev = [{"id": "rptnote:00100001:202611014:invexit", "company": "OCI홀딩스",
+               "lines": ["〔OCI 스페셜티(주) (*3)(*4)〕 장부가 기초 22,428 → 기말 -", "〔옛합작사〕 장부가 기초 40,000 → 기말 -"]},
+              {"id": "rptnote:00100002:202611014:invnew", "company": "OCI", "pairs": ["옛 짝"],
+               "lines": ["〔OCI스페셜티(주) (*6)〕 장부가 기초 - → 기말 35,769 · 최초 취득 2026.07.16"]},
+              {"id": "rptnote:00100003:202611014:invnew", "company": "OCI홀딩스", "lines": ["〔옛합작사〕 장부가 기초 - → 기말 1"]},   # 같은 회사 안 — 짝 아님
+              {"id": "rptnote:00100004:202611012:invnew", "company": "한화솔루션", "lines": ["〔옛합작사〕 장부가 기초 - → 기말 9"]},   # 다른 기간 — 짝 아님
+              {"id": "rptnote:00100005:202611014:invnew", "company": "LG화학", "pairs": ["옛 짝"], "lines": ["〔새법인〕 장부가 기초 - → 기말 9"]},
+              {"id": "rptnote:00100001:202611014:guarantee", "company": "OCI홀딩스", "lines": ["〔OCI스페셜티〕 보증"]}]
+        got = {e["id"]: e for e in n.link_group_moves(ev)}
+        self.assertEqual(got["rptnote:00100001:202611014:invexit"]["pairs"],
+                         ["〔OCI 스페셜티(주) (*3)(*4)〕 같은 법인을 OCI가 같은 기간 올해 새로 출자 — 그룹 안 지분 이동일 수 있음"])
+        self.assertEqual(got["rptnote:00100002:202611014:invnew"]["pairs"],
+                         ["〔OCI스페셜티(주) (*6)〕 같은 법인을 OCI홀딩스가 같은 기간 전량 정리 — 그룹 안 지분 이동일 수 있음"])
+        for i in ("rptnote:00100003:202611014:invnew", "rptnote:00100004:202611012:invnew", "rptnote:00100005:202611014:invnew",
+                  "rptnote:00100001:202611014:guarantee"):
+            self.assertNotIn("pairs", got[i], i)                                    # 옛 짝은 매 실행 버린다
+        self.assertEqual(n.inv_name_key("〔㈜OCI 스페셜티 *2〕 x"), "oci스페셜티")
+
 
 class DartDown(unittest.TestCase):
     """12-07: push 시험 실행이 OpenDART 무응답으로 13분 — 목록 조회 일시 오류가 연달아 3곳이면 이번 실행은 멈춘다."""

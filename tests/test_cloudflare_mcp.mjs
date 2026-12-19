@@ -8770,6 +8770,28 @@ test('정기보고서 타법인 출자 현황(kr-report-notes invdrop·invnew·i
   assert.match(s, /읽는 법: 타법인 출자 현황 표 값 그대로\(단위는 보고서 표 머리/);
 });
 
+test('정기보고서 타법인 출자 짝(12-20): 한 출입처의 전량 정리를 다른 출입처가 같은 기간 새로 출자했으면 그룹 안 이동일 수 있다고 붙인다', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const ev = (code, company, kind, label, line, pair) => ({ id: `rptnote:${code}:202611014:${kind}`, kind: label, company, tier: 'B', late: false,
+    url: `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=2026120600${code.slice(-4)}`, detectedAt: now, filed: '20261206', period: '2026년 3분기(9-30 기준)',
+    source: '타법인 출자 현황(OpenDART)', lines: [line], pairs: [pair], text: `${company} 2026년 3분기(9-30 기준) 보고서 타법인 출자 현황의 ${label} 1곳 — ${line}` });
+  const doc = { schema: 'kr_report_notes/v1', generatedAt: now, status: 'complete', period: { year: 2026, report: '11014', label: '2026년 3분기(9-30 기준)' },
+    checks: [], companies: {}, summary: { companies: 39, read: 39, waiting: 0, failed: 0, docsRead: 0, newLines: {} },
+    investChecks: [{ source: 'OCI홀딩스', status: 'ok', rows: 30, found: { invexit: 1 } }, { source: 'OCI', status: 'ok', rows: 20, found: { invnew: 1 } }],
+    events: [ev('00148896', 'OCI홀딩스', 'invexit', '출자 전량 정리(매각·청산 등)', '〔OCI 스페셜티(주) (*3)(*4)〕 장부가 기초 22,428 → 기말 -',
+      '〔OCI 스페셜티(주) (*3)(*4)〕 같은 법인을 OCI가 같은 기간 올해 새로 출자 — 그룹 안 지분 이동일 수 있음'),
+    ev('01585452', 'OCI', 'invnew', '올해 새 출자', '〔OCI스페셜티(주) (*6)〕 장부가 기초 - → 기말 35,769 · 최초 취득 2026.07.16',
+      '〔OCI스페셜티(주) (*6)〕 같은 법인을 OCI홀딩스가 같은 기간 전량 정리 — 그룹 안 지분 이동일 수 있음')] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-report-notes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const s = (await call('kr_signals', { section: 'report' }, opts)).text;
+  assert.match(s, /OCI홀딩스 · 출자 전량 정리\(매각·청산 등\)[^\n]*\n {3}표 줄: 〔OCI 스페셜티\(주\) \(\*3\)\(\*4\)〕[^\n]*\n {3}짝: 〔OCI 스페셜티\(주\) \(\*3\)\(\*4\)〕 같은 법인을 OCI가 같은 기간 올해 새로 출자 — 그룹 안 지분 이동일 수 있음/);
+  assert.match(s, /짝: 〔OCI스페셜티\(주\) \(\*6\)〕 같은 법인을 OCI홀딩스가 같은 기간 전량 정리/);
+  const t = (await call('radar_today', {}, opts)).text;
+  assert.match(t, /OCI홀딩스 2026년 3분기\(9-30 기준\) 보고서\(접수 12-06\) 타법인 출자 현황의 출자 전량 정리\(매각·청산 등\) 1곳: [^\n]*· 짝: 〔OCI 스페셜티\(주\) \(\*3\)\(\*4\)〕 같은 법인을 OCI가 같은 기간 올해 새로 출자/);
+});
+
 test('정기보고서 숨은 대목 11-17 넓힘: 보증·이해관계자 거래·수주는 화면(B)에만(11-18 취재 단서), 작성기준일 이후 매각 줄은 문서 알림(12-02), 표 줄 칸 이름 그대로', async () => {
   const opts = PRIVATE();
   const env = opts.env;
