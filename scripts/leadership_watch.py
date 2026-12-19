@@ -1576,9 +1576,18 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
             later.append(p["id"])
             queue.append({**p, "_again": True})
         if not people:
-            keep_old(status="partial", note=("등기 구성원 0 — 응답 꼴이 바뀌었을 수 있음(미확인)" if reg else
-                                             "이름·직함 0 — 화면이 나중에 불러오는 꼴이거나 꼴이 바뀜(미확인)")
-                     + (f"(끝에 {REGISTRY_LATER_WAIT:.0f}초 뒤 다시 봐도 같음)" if again else ""))
+            # 12-19: 12-19 13:48 push 실행에서 Sun Metals 경영진 화면이 다시 '줄 2'(응답 11956바이트 — 직전 예약 실행들은 줄 105·이름 5)로
+            # 왔는데 수집 상태에는 '이번 실행 처음 실패'만, 메모에는 '나중에 불러오는 꼴이거나 꼴이 바뀜'만 보였다 — 늘 읽히던 화면이
+            # 거의 빈 채로 온 것은 그렇게 적는다(지난 명단은 그대로 두고 비교하지 않는다)
+            lines = int((diag or {}).get("lines") or 0)
+            if not reg and old.get("people") and lines < BLANK_LINES:
+                marks = (diag or {}).get("hint") or []
+                note = (f"늘 읽히던 화면이 거의 빈 채로 옴(글 줄 {lines} · 지난번 이름 {len(old['people'])}명"
+                        + (f" · 표지 {', '.join(marks)}" if marks else "") + ") — 일시 응답·확인 화면일 수 있음, 지난 명단 그대로 · 다음 실행에 다시")
+            else:
+                note = ("등기 구성원 0 — 응답 꼴이 바뀌었을 수 있음(미확인)" if reg else
+                        "이름·직함 0 — 화면이 나중에 불러오는 꼴이거나 꼴이 바뀜(미확인)")
+            keep_old(status="partial", note=note + (f"(끝에 {REGISTRY_LATER_WAIT:.0f}초 뒤 다시 봐도 같음)" if again else ""))
             continue
         if again and not reg:
             rec["laterRetry"] = True                 # 끝에 다시 봐서 읽음
