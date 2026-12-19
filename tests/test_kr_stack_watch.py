@@ -1372,6 +1372,20 @@ class LaterResumeNote(unittest.TestCase):
         self.assertTrue(down["text"].endswith(" — 이후 다시 값: 11번(12-18 21:20) · 아직 멈춤 2개(이 감시가 본 범위)"), down["text"])
 
 
+    def test_back_time_prefers_measurement_over_event_time_12_19(self):
+        # 12-19 radar_today: OCI 군산 '이후 다시 값: 3번(12-19 12:52)' — 12:52는 재가동 이벤트를 본 감시 실행 시각이지 측정 시각이 아니다
+        sid = "OCI:오씨아이주식회사군산공장"
+        text = "오씨아이 주식회사 군산공장: 평소 움직이던 배출구 3개 중 2개가 3번 연속 평소의 10% 아래 — 3번(평소 475.8→최근 9.72, 측정 2026-12-18 23:00, 멈춤 12-15 11:00부터)"
+        down = {"id": f"stk:down:{sid}:2026-12-19", "kind": "사업장 가동 중단 신호", "tier": "B", "detectedAt": "2026-12-19T00:21:00+09:00", "text": text}
+        up = {"id": f"stk:up:{sid}:2026-12-19", "kind": "사업장 재가동 신호", "tier": "B", "detectedAt": "2026-12-19T12:52:00+09:00",
+              "text": "오씨아이 주식회사 군산공장: 멈췄던 배출구가 돌아옴 — 3번(평소 475.8)"}
+        sites = {sid: {"stacks": {"3": {"stopLog": [["2026-12-15 11:00", "2026-12-19 11:00"]]}}}}
+        w.note_later_resumes([down, up], sites)
+        self.assertTrue(down["text"].endswith(" — 이후 다시 값: 3번(12-19 11:00) · 멈춘 배출구 모두 다시 값"), down["text"])
+        down["text"] = text   # 멈춤 기록이 없으면 이벤트 시각 그대로
+        w.note_later_resumes([down, up], {})
+        self.assertTrue(down["text"].endswith(" — 이후 다시 값: 3번(12-19 12:52) · 멈춘 배출구 모두 다시 값"), down["text"])
+
 class SiteAreaInLine(unittest.TestCase):
     """12-19 radar_today: 동국제강 '동국제강㈜: 평소 움직이던 배출구 5개 중 3개…' B 줄이 인천 사업장인데 이름에 자리가 없어
     포항공장 화재 기사(12-11)가 앞선 보도로 붙었다 — 자리 낱말 없는 이름 뒤에 지역 칸을 붙인다."""

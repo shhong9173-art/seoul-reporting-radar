@@ -462,6 +462,16 @@ def note_later_resumes(events, sites=None):
         codes = re.findall(r"(\S+?)번\(평소", text)
         at = str(d.get("detectedAt") or "")
         back = {}
+        stacks = ((sites or {}).get(sid) or {}).get("stacks") or {}
+        starts = dict(STOP_START.findall(text))
+
+        def log_end(c):
+            """그 줄의 멈춤(같은 시작)이 줄 뒤에 끝난 측정 시각 — 없으면 None."""
+            if c not in starts or not isinstance(stacks.get(c), dict):
+                return None
+            ends = [str(e[1]) for e in stacks[c].get("stopLog") or [] if isinstance(e, list) and len(e) == 2
+                    and str(e[0])[5:16] == starts[c] and str(e[1]).replace(" ", "T")[:16] > at[:16]]
+            return ends[0] if ends else None
         for e in sorted(events, key=lambda e: str(e.get("detectedAt") or "")):
             eid, when = str(e.get("id") or ""), str(e.get("detectedAt") or "")
             if when <= at:
@@ -475,15 +485,11 @@ def note_later_resumes(events, sites=None):
                 continue
             for c in got:
                 if c in codes and c not in back:
-                    back[c] = when
-        stacks = ((sites or {}).get(sid) or {}).get("stacks") or {}
-        for c, start in STOP_START.findall(text):
-            if c in back or c not in codes or not isinstance(stacks.get(c), dict):
-                continue
-            ends = [str(e[1]) for e in stacks[c].get("stopLog") or [] if isinstance(e, list) and len(e) == 2
-                    and str(e[0])[5:16] == start and str(e[1]).replace(" ", "T")[:16] > at[:16]]
-            if ends:
-                back[c] = ends[0]
+                    # 12-19: 이벤트 시각은 감시 실행 시각(OCI 군산 3번 '12-19 12:52')이라 측정 시각처럼 읽혔다 — 멈춤 기록에 끝난 측정이 있으면 그것을 쓴다
+                    back[c] = log_end(c) or when
+        for c in codes:
+            if c not in back and log_end(c):
+                back[c] = log_end(c)
         if back:
             d["text"] = text + f" — {LATER_BACK_NOTE}: " + " · ".join(f"{c}번({back[c][5:16].replace('T', ' ')})" for c in codes if c in back) + (
                 " · 멈춘 배출구 모두 다시 값" if len(back) == len(codes) else f" · 아직 멈춤 {len(codes) - len(back)}개(이 감시가 본 범위)")
