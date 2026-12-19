@@ -238,6 +238,20 @@ class Taric(unittest.TestCase):
         self.assertEqual(w.detail_failed([{"order": "1", "error": "a"}, {"order": "2", "error": "b"}]), "상세 2개 모두 못 읽음(오류 2가지, 첫 오류) — a")
         self.assertEqual(w.detail_failed([]), "상세 조회 실패")
 
+    def test_all_details_under_maintenance_is_a_confirmed_cause_12_19(self):
+        # 12-19 14:5x push 실행: 받은 화면 안내가 'The web site is currently under maintenance' — 원천 누리집 점검
+        live = ("형식 불일치(받은 화면: TARIC / QUOTA — Title of the site Accessibility tools); 쿼터 칸 이름(Initial amount·Balance) 없음"
+                " — 글 280자, 큰 제목 없음, 안내 낱말 둘레: ean Commission Taxation and Customs Union Databases TARIC / QUOTA Additional tools"
+                " The web site is currently under maintenance")
+        err = w.detail_failed([{"order": o, "error": live} for o in ("099500", "099502")])
+        self.assertEqual(err, "상세 2개 모두 못 읽음 · 원천 누리집 점검 중(받은 화면 안내 'The web site is currently under maintenance')")
+        # 화면(digest.mjs causeOf)은 ' · ' 뒤를 ' — ' 앞까지 확인된 사정으로 읽는다 — 사정 안에 ' — '가 없어야 잘리지 않는다
+        self.assertNotIn(" — ", err.split(" · ", 1)[1])
+        # 하나라도 점검 안내가 아니면 확인된 사정으로 적지 않는다
+        mixed = w.detail_failed([{"order": "099500", "error": live}, {"order": "099502", "error": "ConnectTimeout"}])
+        self.assertNotIn(" · ", mixed)
+        self.assertTrue(mixed.startswith("상세 2개 모두 못 읽음(오류 2가지, 첫 오류) — "), mixed)
+
     def test_taric_down_keeps_last_quotas_marked_stale(self):
         first = run()
         doc = run(previous=first, taric_down=True)
