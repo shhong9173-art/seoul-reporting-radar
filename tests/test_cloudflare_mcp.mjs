@@ -6452,6 +6452,27 @@ test('us_recalls: NHTSA full-file recalls with Korean links reach A; imports alo
   assert.deepEqual(dueAt(new Date('2026-10-28T08:10:00Z')), ['us-recalls.yml']);  // Wed 17:10 KST
 });
 
+test('us_recalls only_new: headers say new count and total, not a bare 0', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const doc = { schema: 'us_recalls/v1', generatedAt: '2026-12-19T17:10:00+09:00', windowDays: 21,
+    checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok', rows: 1 }],
+    recalls: [{ id: 'nhtsa:26V900000', campaign: '26V900000', received: '2026-12-10', makes: ['HYUNDAI'], models: 'SANTA FE 2026', component: 'BRAKES', affected: 5000,
+      defect: 'Brake.', url: 'https://www.nhtsa.gov/recalls?nhtsaId=26V900', why: [{ role: '제조사(출입처 브랜드)', beat: '현대차', name: '현대차' }],
+      firstSeen: '2026-12-11T17:10:00+09:00', isNew: false }],
+    investigations: [{ id: 'odi:PE26090', action: 'PE26090', type: '예비조사(PE)', kind: '조사 개시', opened: '2026-12-01', closed: null, models: 'KIA EV9 2025',
+      component: 'SEATS', subject: 'Seat', summary: '', recallCampaigns: [], tier: 'A', why: [{ role: '제조사(출입처 브랜드)', beat: '기아', name: '기아' }],
+      url: 'https://www.nhtsa.gov/recalls?nhtsaId=PE26090', firstSeen: '2026-12-02T17:10:00+09:00', isNew: false }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-recalls', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('us_recalls', { only_new: true }, opts)).text;
+  assert.match(t, /출입처 관련 신규 0건\(신규 아닌 것까지 1건 — only_new 끄면 보임\)/);
+  assert.match(t, /\[결함조사\(ODI\)[^\n]*출입처 관련 신규 0건\(신규 아닌 것까지 1건/);
+  assert.match(t, /새로 잡힌 리콜 없음/);
+  const all = (await call('us_recalls', {}, opts)).text;
+  assert.match(all, /출입처 관련 1건 · 확인/);
+  assert.doesNotMatch(all, /신규 아닌 것까지/);
+});
+
 test('us_recalls(12-12): 300자에서 자른 결함·조사 요약 원문 끝에 …, 짧은 원문은 그대로', async () => {
   const opts = PRIVATE();
   const env = opts.env;
