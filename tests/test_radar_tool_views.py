@@ -375,6 +375,25 @@ class Views(unittest.TestCase):
         self.assertTrue(row["problem"])
         self.assertNotIn("note", row)
 
+    def test_weekday_only_governance_and_earnings_skip_weekend_12_19(self):
+        # 12-19(토) 15:58: 지분공시 금요일 07:41 판이 '32.3시간 전'으로만 보였다 — 평일만 도는 원천이라 주말 시간을 빼고 센다
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        write(tmp.name, "digests/governance_latest.json", {"generatedAt": "2026-12-18T07:41:00+09:00", "status": "complete"})
+        write(tmp.name, "digests/earnings_compare_latest.json", {"generatedAt": "2026-12-18T21:40:00+09:00", "status": "complete"})
+        saturday = datetime(2026, 12, 19, 15, 58, tzinfo=KST)
+        by = {r["source"]: r for r in v.build_health(Path(tmp.name), saturday)["items"]}
+        gov, earn = by["지분공시(대량보유·임원 소유)"], by["공시 시즌 비교표(원가율·판관비율·직원 수)"]
+        self.assertFalse(gov["problem"])
+        self.assertIn("평일(월~금)만 갱신 — 주말 16.0시간 빼면 16.3시간", gov["note"])
+        self.assertFalse(earn["problem"])
+        self.assertIn("평일(월~금)만 갱신", earn["note"])
+        # 월요일 판을 놓치면 화요일 아침엔 알린다(예전 96시간 문턱은 목요일에야 알렸다)
+        tuesday = datetime(2026, 12, 22, 9, 0, tzinfo=KST)
+        by = {r["source"]: r for r in v.build_health(Path(tmp.name), tuesday)["items"]}
+        self.assertTrue(by["지분공시(대량보유·임원 소유)"]["problem"])
+
     def test_g2b_tender_counts_age_on_weekdays_only_12_19(self):
         # 12-19(토): 나라장터 입찰공고는 상태 낱말만 봐서 판이 멈춰도 ⚠가 안 떴다 — 주말을 빼고 30시간 넘으면 문제
         tmp = tempfile.TemporaryDirectory()
