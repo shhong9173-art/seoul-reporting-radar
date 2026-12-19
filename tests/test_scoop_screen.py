@@ -335,6 +335,16 @@ class Judge(unittest.TestCase):
         self.assertEqual(verdict, "관련 보도 있음")
         self.assertEqual([e["url"] for e in ev], ["u2"])
 
+    def test_same_article_from_two_channels_listed_once_12_20(self):
+        # 12-20 운영: 네이버 http://www.… 와 빙 https://www.… 가 같은 기사 — 관련 보도에 두 번 찍혔다
+        a = {"title": "현대차 HMTR 튀르키예 공장 감산", "text": "", "url": "http://www.inews24.com/view/2036249", "date": "2026-09-01"}
+        b = {**a, "url": "https://inews24.com/view/2036249/?utm_source=naver&utm_medium=article"}
+        other = {**a, "url": "https://www.inews24.com/view/2036250"}
+        verdict, ev = s.judge(self.c, channels([a], [b, other]), now=NOW)
+        self.assertEqual(verdict, "관련 보도 있음")
+        self.assertEqual([e["url"] for e in ev], ["http://www.inews24.com/view/2036249", "https://www.inews24.com/view/2036250"])
+        self.assertEqual(s.article_key("https://www.etnews.com/news/articleView.html?idxno=1&utm_campaign=x"), "etnews.com/news/articleView.html?idxno=1")
+
     def test_lead_term_in_a_headline_with_the_company_counts_as_related(self):
         art = {"title": "현대차, 튀르키예산 아이오닉3 9월 판매 6486대", "text": "", "url": "u5", "date": "2026-10-25"}
         body_only = {"title": "현대차 유럽 전략", "text": "튀르키예 공장도 언급", "url": "u6", "date": "2026-10-25"}
