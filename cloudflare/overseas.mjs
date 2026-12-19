@@ -1728,7 +1728,8 @@ export async function usRecalls(ctx, args) {
   const rows = (doc.recalls ?? []).filter((x) => (!onlyNew || x.isNew) && recallHit(x));
   // 12-19 밤: only_new면 머리가 '출입처 관련 0건'·'0건'으로만 떠 리콜·조사·통신이 아예 없는 것처럼 읽혔다(실제 리콜 20·조사 7·통신 158) —
   // 신규만 본 수와 전체 수를 함께 적는다
-  const countText = (n, total) => (onlyNew ? `신규 ${n}건(신규 아닌 것까지 ${total}건 — only_new 끄면 보임)` : `${n}건`);
+  // 전체 수가 신규 수와 같으면(예: 신고 급증 0건) 괄호는 군더더기라 뺀다
+  const countText = (n, total) => (!onlyNew ? `${n}건` : total > n ? `신규 ${n}건(신규 아닌 것까지 ${total}건 — only_new 끄면 보임)` : `신규 ${n}건`);
   const runNote = await runFailNote(ctx, 'us-recalls.yml', doc.generatedAt);
   const out = [`미국 리콜(NHTSA 전체 리콜 파일) · 접수 최근 ${doc.windowDays ?? 21}일 수집(보관 120일) · 출입처 관련 ${countText(rows.length, (doc.recalls ?? []).filter(recallHit).length)} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
     ...(runNote ? [runNote] : []),
@@ -1801,7 +1802,7 @@ export function tsbSection(ts, check, q, limit, onlyNew, showAll) {
   const shown = all.filter((x) => showAll || x.tier !== 'C')
     .sort((a, b) => (Number(b.isNew) - Number(a.isNew)) || (order[a.tier] - order[b.tier]) || String(b.lastAdded ?? b.added).localeCompare(String(a.lastAdded ?? a.added)));
   const n = (t) => all.filter((x) => x.tier === t).length;
-  out.push(`\n[제조사 통신(서비스 캠페인·보증 연장·서비스 공지, 캠페인 단위) · 파일 추가일 최근 ${ts?.windowDays ?? 120}일] ${onlyNew ? '신규 ' : ''}${all.length}건(A ${n('A')}·B ${n('B')}·참고 C ${n('C')}${showAll ? '' : ' — C는 show_all=true'})${onlyNew ? ` · 신규 아닌 것까지 ${total}건(only_new 끄면 보임)` : ''}`
+  out.push(`\n[제조사 통신(서비스 캠페인·보증 연장·서비스 공지, 캠페인 단위) · 파일 추가일 최근 ${ts?.windowDays ?? 120}일] ${onlyNew ? '신규 ' : ''}${all.length}건(A ${n('A')}·B ${n('B')}·참고 C ${n('C')}${showAll ? '' : ' — C는 show_all=true'})${onlyNew && total > all.length ? ` · 신규 아닌 것까지 ${total}건(only_new 끄면 보임)` : ''}`
     + `${check && check.status !== 'ok' ? ' — 조회 실패, 미확인(0건 아님)' : ''}${ts ? '' : ' — 아직 수집 전'}${ts?.fileModified ? ` · 파일 갱신 ${ts.fileModified}` : ''}`);
   for (const r of ts?.rules ?? []) out.push(`규칙: ${r}`);
   for (const x of shown.slice(0, limit)) {
