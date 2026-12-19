@@ -900,6 +900,25 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.judge(stat, channels([body]), now=NOW)[0], "미보도 후보")
         self.assertEqual(s.judge(stat, channels([{**body, "text": "부산 초고압변압기 생산 4840억 규모"}]), now=NOW)[0], "관련 보도 있음")
 
+    def test_metric_plant_cell_is_searched_by_place_and_plant_12_20(self):
+        # 12-20 03:25 심사: '기아 · 완성차/인도공장' 생산능력 273,000→324,000대를 앞 칸 '완성차'로 "기아 완성차"를 찾아 미보도 후보 —
+        # 11-13 「기아, 인도에 20억달러 추가 투자… 제2공장 신설」이 있었다
+        clue = {"id": "70184b069323c2b8", "team": "자동차", "published": "2026-11-16", "source": "DART_METRIC", "companies": ["기아"],
+                "tier": "취재 단서·단독 미확정", "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+                "title": "기아 · 완 성 차/인도공장 — 공식 2025→2026 동일기간·단위 숫자 273000 → 324000 (대)"}
+        c = s.from_clue(clue)
+        self.assertEqual((c["terms"], c["must"], s.queries(c)), (["인도", "공장"], ["공장"], ["기아 인도", "기아 인도 공장"]))
+        now = dt.datetime(2026, 12, 20, 3, 25, tzinfo=KST)
+        plant = {"title": "기아, 인도에 20억달러 추가 투자… 제2공장 신설", "text": "기아가 인도 아난타푸르에 두 번째 공장을 짓는다",
+                 "url": "p1", "date": "2026-11-13"}
+        self.assertEqual(s.judge(c, channels([plant]), now=now)[0], "관련 보도 있음")
+        # '인도'가 차량 인도(배송)인 기사는 '공장'이 없어 근거가 아니다
+        delivery = {"title": "기아 EV4 첫 고객 인도", "text": "기아가 전기차 EV4를 고객에게 인도했다", "url": "p2", "date": "2026-12-01"}
+        self.assertEqual(s.judge(c, channels([delivery]), now=now)[0], "미보도 후보")
+        # 다른 칸(지명·품목)은 그대로
+        ls = s.from_clue({**clue, "companies": ["LS일렉트릭"], "title": "엘에스일렉트릭 · 부산/초고압변압기 — 공식 숫자 1 → 2 (억원)"})
+        self.assertEqual((ls["terms"][:2], ls.get("must")), (["부산", "초고압변압기"], None))
+
     def test_dart_list_stake_report_is_searched_by_stake_words_12_18(self):
         clue = {"id": "x1", "team": "전력·에너지", "published": "2026-12-15", "source": "DART", "companies": ["두산에너빌리티"],
                 "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261215000001", "tier": "공개 원자료 추적",
