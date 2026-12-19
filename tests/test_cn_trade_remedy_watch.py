@@ -190,6 +190,28 @@ class Run(unittest.TestCase):
             held = w.run(NOW + dt.timedelta(hours=5), first, get=fake(pages, robots=R(code, ""), log=log), sleep=lambda s: None)
             self.assertEqual((held["status"], held["checks"][0]["error"], log), ("failed", f"robots.txt HTTP {code}", [w.ROBOTS]))
 
+    def test_home_5xx_is_asked_once_more_12_19(self):
+        # 12-18 21:20 실행: 첫 화면 HTTP 504 한 번으로 실패 → 주말 내내 실패로 남았다. 5xx는 10초 뒤 한 번만 더
+        pages = site(li("64eeb9fe1fb948c0a3c4e326421eea08", PPS_T, "2026-11-30"), details={"64eeb9fe1fb948c0a3c4e326421eea08": PPS})
+
+        def flaky(codes):
+            left = list(codes)
+
+            def get(url, headers=None, timeout=None):
+                if url == w.HOME and left:
+                    return R(left.pop(0), "")
+                return fake(pages)(url, headers, timeout)
+            return get
+        waits = []
+        doc = w.run(NOW, None, get=flaky([504]), sleep=waits.append)
+        self.assertEqual((doc["status"], doc["fresh"]), ("ok", 1))
+        self.assertEqual(waits.count(w.ROBOTS_RETRY_WAIT), 1)
+        down = w.run(NOW, None, get=flaky([504, 503]), sleep=lambda s: None)
+        self.assertEqual((down["status"], down["checks"][0]["error"]), ("failed", "HTTP 503"))
+        waits = []
+        held = w.run(NOW, None, get=flaky([403]), sleep=waits.append)   # 4xx는 다시 묻지 않는다
+        self.assertEqual((held["status"], held["checks"][0]["error"], waits.count(w.ROBOTS_RETRY_WAIT)), ("failed", "HTTP 403", 0))
+
     def test_connection_error_goes_through_the_worker_relay_12_07(self):
         # 12-07 첫 실행(GitHub): robots.txt ConnectionError — 첫 화면은 직접 열린다. 연결 실패만 중계, HTTP 응답(403 등)은 그대로
         pages = site(li("64eeb9fe1fb948c0a3c4e326421eea08", PPS_T, "2026-11-30"), details={"64eeb9fe1fb948c0a3c4e326421eea08": PPS})
