@@ -297,7 +297,7 @@ def taric(now, seeds, previous, *, get=None, sleep=time.sleep):
         t = plain((raw or "").replace("\ufeff", ""))
         m = re.search(r"Initial amount|\bBalance\b|Order number|Validity period", t, re.I)
         near = (f"; 쿼터 칸 둘레: {t[max(0, m.start() - 20):m.start() + 120].strip()}" if m
-                else "; 쿼터 칸 이름(Initial amount·Balance) 없음") if t else ""
+                else "; 쿼터 칸 이름(Initial amount·Balance) 없음" + no_fields(raw, body)) if t else ""
         return None, "형식 불일치" + (f"(받은 화면: {hint})" if hint else "(빈 응답)") + near
 
     for o in orders:
@@ -1780,6 +1780,15 @@ def mark_renumbered(events, page_ids):
                                and isinstance(x.get("text"), str) and serial_free(x["text"]) == key[1]])
 
 
+def no_fields(raw, body):
+    """쿼터 칸이 없는 상세 화면에 무엇이 있는지 — 글 길이, 큰 제목(h1~h3), 안내 낱말 둘레.
+    12-19 14:3x push 실행: '쿼터 칸 이름 없음'까지는 보였으나 화면이 점검·오류 안내인지, 주소·조회 조건이 바뀌어 빈 틀만 온 것인지 몰랐다."""
+    heads = [h for h in (plain(x)[:40] for x in re.findall(r"(?is)<h[1-3][^>]*>(.*?)</h[1-3]>", raw or "")) if h][:3]
+    m = re.search(r"[^.;]{0,60}\b(?:quota|no (?:data|result)|not found|error|unavailable|maintenance|moved|invalid|redirect)\w*\b[^.;]{0,80}", body or "", re.I)
+    return (f" — 글 {len(body or '')}자" + (f", 큰 제목: {' / '.join(heads)}" if heads else ", 큰 제목 없음")
+            + (f", 안내 낱말 둘레: {m.group(0).strip()[:140]}" if m else ", 안내 낱말(quota·error·not found 등) 없음"))
+
+
 def detail_failed(quotas):
     """목록은 열렸는데 상세가 하나도 안 읽힌 실행의 오류 글 — 첫 상세 오류를 붙인다(12-19 운영: 원천 줄이 'EU TARIC failed(0, 상세 조회 실패)'로만
     보여 30개가 모두 형식 불일치인지 연결 실패인지 안 보였다). ' · '는 화면이 '확인된 사정' 구분으로 읽으므로 쉼표로 바꾼다."""
@@ -1788,7 +1797,7 @@ def detail_failed(quotas):
         return "상세 조회 실패"
     same = all(e == errs[0] for e in errs)
     head = f"상세 {len(quotas)}개 모두 못 읽음" + ("" if same else f"(오류 {len(set(errs))}가지, 첫 오류)")
-    return f"{head} — {errs[0][:240]}".replace(" · ", ", ")
+    return f"{head} — {errs[0][:500]}".replace(" · ", ", ")
 
 
 def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, relay_token=None, ktc_http=None, kita_http=None, browser=None,

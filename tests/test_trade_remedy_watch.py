@@ -176,7 +176,7 @@ class Taric(unittest.TestCase):
         bad = w.run(cfg, now=NOW + dt.timedelta(days=1), previous=first, get=fake(list_empty=True, detail_bad=("099843",)), sleep=lambda s: None)
         q = {x["order"]: x for x in bad["quotas"]}
         self.assertEqual(sorted(q), ["099507", "099843", "099854"])            # 목록이 비어도 알던 쿼터를 조회
-        self.assertEqual((q["099843"]["status"], q["099843"]["error"]), ("failed", "형식 불일치(받은 화면: maintenance); 쿼터 칸 이름(Initial amount·Balance) 없음"))
+        self.assertEqual((q["099843"]["status"], q["099843"]["error"]), ("failed", "형식 불일치(받은 화면: maintenance); 쿼터 칸 이름(Initial amount·Balance) 없음 — 글 11자, 큰 제목 없음, 안내 낱말 둘레: maintenance"))
         again = w.run(cfg, now=NOW + dt.timedelta(days=2), previous=bad, get=fake(), sleep=lambda s: None)
         self.assertEqual([e["id"] for e in again["events"] if e["pageId"] == "taric"], [])   # 10-10 소진은 첫 실행 때 이미 알던 것
 
@@ -197,7 +197,22 @@ class Taric(unittest.TestCase):
         get = lambda url, params=None, headers=None, timeout=None: R(text=raw) if "quota_tariff_details" in url else R(text=list_html([]))
         quotas, terr, info, hist = w.taric(NOW, ["099500"], None, get=get, sleep=lambda s: None)
         self.assertEqual(quotas[0]["error"], "형식 불일치(받은 화면: TARIC / QUOTA — The service is temporarily unavailable.)"
-                                             "; 쿼터 칸 이름(Initial amount·Balance) 없음")
+                                             "; 쿼터 칸 이름(Initial amount·Balance) 없음 — 글 39자, 큰 제목 없음, 안내 낱말 둘레: The service is temporarily unavailable")
+
+    def test_no_quota_fields_names_headings_and_notice_words_12_19(self):
+        # 12-19 14:3x push 실행: '쿼터 칸 이름 없음'까지 보였다 — 점검·오류 안내인지, 빈 틀만 왔는지 가리게 큰 제목과 안내 낱말 둘레를 붙인다
+        raw = ("<html><head><title>TARIC / QUOTA</title></head><body><header>Title of the site Accessibility tools</header>"
+               "<h1>Quota</h1><p>No data found for the selected criteria. Please change the search.</p></body></html>")
+        get = lambda url, params=None, headers=None, timeout=None: R(text=raw) if "quota_tariff_details" in url else R(text=list_html([]))
+        quotas, terr, info, hist = w.taric(NOW, ["099500"], None, get=get, sleep=lambda s: None)
+        err = quotas[0]["error"]
+        self.assertIn("; 쿼터 칸 이름(Initial amount·Balance) 없음 — 글 ", err)
+        self.assertIn("큰 제목: Quota", err)
+        self.assertIn("안내 낱말 둘레: Quota No data found for the selected criteria", err)
+        blank = "<html><head><title>TARIC / QUOTA</title></head><body><div>Menu Contact</div></body></html>"
+        get = lambda url, params=None, headers=None, timeout=None: R(text=blank) if "quota_tariff_details" in url else R(text=list_html([]))
+        err = w.taric(NOW, ["099500"], None, get=get, sleep=lambda s: None)[0][0]["error"]
+        self.assertTrue(err.endswith("없음 — 글 12자, 큰 제목 없음, 안내 낱말(quota·error·not found 등) 없음"), err)
 
     def test_format_mismatch_shows_text_around_quota_fields_12_19(self):
         # 12-19 12:27: 받은 화면 첫머리가 새 누리집 틀 메뉴 글뿐이었다 — 쿼터 칸 이름 둘레를 붙여 칸 이름·숫자 꼴 중 무엇이 바뀌었는지 보이게
