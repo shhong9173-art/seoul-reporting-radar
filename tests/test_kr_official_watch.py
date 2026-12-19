@@ -190,6 +190,33 @@ class Factory(unittest.TestCase):
         self.assertEqual(ch["tier"], "A")
         self.assertIn("추가 수소", ch["text"])
 
+    def test_stored_qualifier_only_product_change_is_lowered_12_19(self):
+        # 12-19 운영: 12-12 규칙 전(12-09)에 저장된 LG화학 당진 A가 '추가 …(석유함량 70%미만) · 빠짐 …' 그대로 남았다
+        prev = run()
+        stored = {"id": "fac:lg:2026-12-09", "kind": "등록 내용 변경", "company": "LG화학", "factoryId": "fac:lg", "tier": "A",
+                  "detectedAt": "2026-12-09T08:10:00+09:00",
+                  "text": "주생산품 '합성수지, 무기화학물질, 합성섬유, 지방족, 방향족 탄화수소 석유화학 중간제품'→'합성수지, 무기화학물질, 합성섬유, 지방족, "
+                          "방향족 탄화수소 석유화학 중간제품(석유함량 70%미만)' (추가 방향족 탄화수소 석유화학 중간제품(석유함량 70%미만) · "
+                          "빠짐 방향족 탄화수소 석유화학 중간제품)"}
+        staff = dict(stored, id="fac:lg2:2026-12-09", factoryId="fac:lg2", text="고용 80→86명 · " + stored["text"])
+        real = dict(stored, id="fac:lg3:2026-12-09", factoryId="fac:lg3",
+                    text="주생산품 '합성수지'→'합성수지, 수소' (추가 수소)")
+        prev["events"] = [stored, staff, real]
+        doc = run(previous=prev, now=NOW + dt.timedelta(days=1))
+        ev = {e["id"]: e for e in doc["events"]}
+        lowered = ev["fac:lg:2026-12-09"]
+        self.assertEqual(lowered["tier"], "B")
+        self.assertTrue(lowered["text"].endswith("(괄호 설명만 바뀜 방향족 탄화수소 석유화학 중간제품(석유함량 70%미만))"), lowered["text"])
+        self.assertNotIn("추가 ", lowered["text"])
+        self.assertNotIn("빠짐 ", lowered["text"])
+        self.assertEqual(ev["fac:lg2:2026-12-09"]["tier"], "A")  # 고용 변화는 그대로 A
+        self.assertTrue(ev["fac:lg2:2026-12-09"]["text"].startswith("고용 80→86명 · 주생산품 "))
+        self.assertEqual(ev["fac:lg3:2026-12-09"]["tier"], "A")  # 진짜 새 품목
+        self.assertEqual(ev["fac:lg3:2026-12-09"]["text"], real["text"])
+        again = run(previous=doc, now=NOW + dt.timedelta(days=2))  # 여러 번 돌아도 같은 결과
+        self.assertEqual({e["id"]: (e["tier"], e["text"]) for e in again["events"] if e["id"].startswith("fac:lg")},
+                         {k: (v["tier"], v["text"]) for k, v in ev.items() if k.startswith("fac:lg")})
+
     def test_stored_events_without_tier_are_rejudged_and_related_companies_are_lower(self):
         prev = run()
         reorder = {"id": "fac:x:2026-10-29", "kind": "등록 내용 변경", "company": "LS일렉트릭", "factoryId": "fac:x", "detectedAt": "2026-10-29T08:10:00+09:00",

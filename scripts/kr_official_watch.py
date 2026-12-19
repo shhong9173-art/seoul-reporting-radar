@@ -283,6 +283,46 @@ def dedupe_change_lists(events):
     return events
 
 
+# 12-19 운영: 위 괄호 설명 규칙(12-12)이 생기기 전 12-09에 저장된 LG화학 당진 '등록 내용 변경'이 여전히
+# "(추가 … 중간제품(석유함량 70%미만) · 빠짐 … 중간제품)" A로 kr_official 맨 위에 남았다. 저장된 A 사건의 주생산품 문장을
+# 지금 기준(field_change)으로 다시 적고, 새 품목도 고용 변화도 없으면 B로 내린다(여러 번 돌아도 같은 결과).
+PRODUCT_SEG = re.compile(r"주생산품 '([^']*)'→'([^']*)'")
+STAFF_A = re.compile(r"(?:^|· )고용 [\d,]+→[\d,]+명(?!\(직전)")
+
+
+def _seg_end(text, i):
+    """주생산품 문장 끝 위치: 뒤에 ' (추가 …)' 설명이 붙어 있으면 짝이 맞는 닫는 괄호까지."""
+    if not text.startswith(" (", i):
+        return i
+    depth = 0
+    for j in range(i + 1, len(text)):
+        if text[j] in "(（":
+            depth += 1
+        elif text[j] in ")）":
+            depth -= 1
+            if depth == 0:
+                return j + 1
+    return i
+
+
+def requalify_products(events):
+    for e in events:
+        if e.get("kind") != "등록 내용 변경" or e.get("tier") != "A" or not isinstance(e.get("text"), str):
+            continue
+        text = e["text"]
+        m = PRODUCT_SEG.search(text)
+        if not m:
+            continue
+        ch = field_change("주생산품", m.group(1), m.group(2))
+        if not ch:
+            continue
+        text = text[:m.start()] + ch[0] + text[_seg_end(text, m.end()):]
+        e["text"] = text
+        if ch[1] != "A" and not STAFF_A.search(text):
+            e["tier"] = "B"
+    return events
+
+
 def rule_sig(c):
     return "|".join([",".join(c["queries"]), c["accept"], c.get("industryAccept") or ""])
 
@@ -715,6 +755,7 @@ def run(cfg, key, *, now, previous=None, get=None, sleep=time.sleep, post=None, 
     events += [e for e in fac_events if e["id"] not in seen]
     settle_reappearances(events)
     dedupe_change_lists(events)
+    requalify_products(events)
     events.sort(key=lambda e: e["detectedAt"], reverse=True)
     failed = [c for c in checks if c["status"] != "ok"]
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "partial" if failed else "complete", "checks": checks,
