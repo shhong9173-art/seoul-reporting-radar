@@ -4454,6 +4454,9 @@ test('한전 전자입찰(12-12): 조회 실패로 남은 예전 목록에서 �
   assert.match(t, /그중 신청 마감이 오늘\(2026-12-12\)보다 앞선 공고 2건/);
   assert.match(t, /자재 G1 · 신청 마감 2026-11-10 10:00\(지남\)/);
   assert.match(t, /자재 G3 · 신청 마감 2026-12-20 10:00\n/);
+  // 12-19: 마감 지난 공고가 맨 위를 채웠다 — 아직 마감 전인 G3을 먼저
+  assert.match(t, /\[한전 전자입찰 · [^\]]*마감 전 먼저, 추정가격 큰 순\] 3건/);
+  assert.ok(t.indexOf('자재 G3') < t.indexOf('자재 G1'), t);
   assert.equal((await put({ ...doc, checks: [{ source: '한전 전자입찰', status: 'ok', returned: 3, kept: 3 }] })).status, 200);
   t = (await call('kr_signals', { section: 'kepco' }, opts)).text;
   assert.doesNotMatch(t, /그중 신청 마감이/);

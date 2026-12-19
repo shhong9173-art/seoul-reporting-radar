@@ -3976,11 +3976,13 @@ export async function krSignals(ctx, args) {
     const k = checks.find((c) => c.source === '한전 전자입찰');
     if (k?.status === 'unset') out.push('\n[한전 전자입찰] 미설정 — GitHub Secrets에 KEPCO_API_KEY(전력데이터개방포털 40자리 키) 필요. 0건이 아니라 미확인.');
     else {
-      const rows = (doc.kepco ?? []).filter((x) => matches(q, x.name, x.company, x.place))
-        .sort((a, b) => (b.price ?? 0) - (a.price ?? 0) || String(b.noticeDate).localeCompare(String(a.noticeDate)));
       // 12-12: 한전 조회가 11-28부터 실패해 11-02·11-10에 신청 마감한 공고가 '입찰진행'으로 계속 보였다 — 오늘(KST)보다 앞선 마감엔 '(지남)'을 붙인다
       const today = new Date(ctx.now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
-      out.push(`\n[한전 전자입찰 · 전력기기·전선 자재구매(+HVDC·765kV급 공사) · 추정가격 큰 순] ${rows.length}건`);
+      // 12-19 15:5x: 534건 중 462건이 마감 지남인데 추정가격 순이라 맨 위 3줄이 모두 '(지남)'이었다 — 아직 마감 전인 공고를 먼저 보인다
+      const shut = (x) => (closedBefore(x.closeAt, today) ? 1 : 0);
+      const rows = (doc.kepco ?? []).filter((x) => matches(q, x.name, x.company, x.place))
+        .sort((a, b) => shut(a) - shut(b) || (b.price ?? 0) - (a.price ?? 0) || String(b.noticeDate).localeCompare(String(a.noticeDate)));
+      out.push(`\n[한전 전자입찰 · 전력기기·전선 자재구매(+HVDC·765kV급 공사) · ${rows.some(shut) ? '마감 전 먼저, ' : ''}추정가격 큰 순] ${rows.length}건`);
       // 11-29: 조회가 실패하면 수집기는 예전 목록을 그대로 둔다 — 진행 상태·신청 마감이 지금과 다를 수 있다고 적는다
       if (k && k.status !== 'ok') {
         const seen = (doc.kepco ?? []).map((x) => String(x.firstSeen ?? '')).sort().pop();
