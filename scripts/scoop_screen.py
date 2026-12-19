@@ -1214,7 +1214,12 @@ def judge(c, channels, *, now):
             term_hits = [t for t in terms if has(t, text)]
             # 12-18: 화제성 특허 — 특허 기사는 기술을 다른 말로 풀어 쓴다(공개 「로봇 타스크 제어」 ↔ 12-16 경쟁지 「기아, '작업마다 스스로
             # 행동계획 바꾸는 로봇' 기술 특허 출원」). 제목에 '특허'와 앞 기술 낱말(로봇)이 있으면 관련 보도로 본다(같은 특허인지는 미확정)
-            patent_hit = bool(c.get("buzz")) and "특허" in a.get("title", "") and any(has(t, a.get("title", "")) for t in terms[:2])
+            # 12-20 05:15 심사: '로봇 관절용 토크 센서'(앞 낱말 토크, 화제 낱말 로봇)가 다른 특허 단독 「기아, '작업마다 스스로 행동계획
+            # 바꾸는 로봇' 기술 특허 출원」(로봇 타스크 제어)으로 관련 보도 — 화제 낱말(로봇)은 회사의 여러 특허에 걸치는 넓은 낱말이라,
+            # 그 낱말이 앞 낱말일 때만 혼자 근거가 된다. 둘째 낱말이 화제 낱말이면 앞 낱말(토크)이 제목에 있어야 한다
+            topic = str((c.get("buzz") or {}).get("topic") or "")
+            patent_hit = bool(c.get("buzz")) and "특허" in a.get("title", "") and any(
+                has(t, a.get("title", "")) for i, t in enumerate(terms[:2]) if i == 0 or t != topic)
             related = (lawsuit and (exact or party_match or appeal_match)) or len(term_hits) >= 2 or (key_term and has(key_term, a.get("title", ""))) or patent_hit
             if not related:
                 continue
