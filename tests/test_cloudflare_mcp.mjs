@@ -5179,7 +5179,7 @@ test('상표(12-19): 처음 본 날이 출원일보다 30일 넘게 뒤면 줄�
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
   const now = new Date('2026-12-18T19:00:00Z');
   const r = (await call('radar_today', { include_minor: true, limit: 30, hours: 72 }, { ...opts, now })).text;
-  assert.match(r, /유럽연합\(EUIPO\) 상표 출원 3건\(같은 날 2026-09-03\)[^\n]* · 레이더가 처음 본 날 12-18\(출원 105일 뒤 공개\)/);   // 묶인 줄에도 남긴다
+  assert.match(r, /유럽연합\(EUIPO\) 상표 출원 3건\(같은 날 2026-09-03\)[^\n]* · 레이더가 처음 본 날 12-18\(출원 106일 뒤\)/);   // 묶인 줄에도 남긴다 · 12-19 밤: 한국시간 날짜로 센다(UTC로 세면 105)
   const one = r.split('\n').find((l) => /「NEXFIT」/.test(l));
   assert.ok(one && !/처음 본 날/.test(one), one);                                 // 13일 뒤면 안 적는다
 });

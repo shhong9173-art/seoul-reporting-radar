@@ -2700,8 +2700,11 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const app = Date.parse(String(f.applicationDate ?? '').slice(0, 10));
     const seen = Date.parse(String(f.firstSeen ?? ''));
     if (!Number.isFinite(app) || !Number.isFinite(seen)) return '';
-    const gap = Math.floor((seen - app) / 86400000);
-    return gap > 30 ? ` · 레이더가 처음 본 날 ${new Date(seen + 9 * 3600000).toISOString().slice(5, 10)}(출원 ${gap}일 뒤 공개)` : '';
+    // 12-19 밤: 날짜는 한국시간으로 적는데 날 수는 UTC 시각으로 세서 하루 모자랐다(넥센 「Moani」 09-03 출원·12-14 처음 봄 → '101일').
+    // 적는 날짜와 같은 한국시간 날짜로 센다. '공개'는 레이더가 본 날이지 공개일이 아니라 뺀다
+    const seenDay = kstDate(seen);
+    const gap = Math.round((Date.parse(seenDay) - app) / 86400000);
+    return gap > 30 ? ` · 레이더가 처음 본 날 ${seenDay.slice(5)}(출원 ${gap}일 뒤)` : '';
   };
   // 12-19 운영: 글자 없는 도형 상표('(FIGURATIVE)'·국내 '(문자 없는 도형 상표)')는 기사와 맞댈 이름이 없어, 보도 대조가 회사+'상표'만으로
   // 판정했다 — 현대차 미국 도형 상표 50268287이 같은 날 다른 이름('에센셜') 상표 단독 기사로 '관련 보도 있음'이 됐다. 대조 안 함(news_check로 직접)
