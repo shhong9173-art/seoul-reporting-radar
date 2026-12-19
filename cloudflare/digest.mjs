@@ -2439,7 +2439,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (!repeat.has(key)) repeat.set(key, { eps: new Map(), company: e.company, site: e.site, last: e });
     const g = repeat.get(key);
     const start = p.slice(6).join(':');
-    const mm = /배출구 (\S+)번 (\S+?) 측정값 ([\d.]+)이 배출허용기준 ([\d.]+)을 넘음\(기준의 ([\d.]+)배/.exec(String(e.text ?? ''));
+    const mm = /배출구 (\S+)번 (\S+?) 측정값 ([\d.]+)(?:이|가) 배출허용기준 ([\d.]+)(?:을|를) 넘음\(기준의 ([\d.]+)배/.exec(String(e.text ?? ''));
     const ep = g.eps.get(start) ?? { t, max: null };
     ep.t = Math.min(ep.t, t);
     if (mm && (!ep.max || Number(mm[3]) > Number(ep.max.v))) ep.max = { v: mm[3], lim: mm[4], ratio: mm[5], code: mm[1], gas: mm[2] };
@@ -2517,7 +2517,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const head = list[0].e;
     const by = new Map();
     for (const { e } of list) {
-      const mm = /배출구 (\S+)번 (\S+?) 측정값 ([\d.]+)이 배출허용기준 ([\d.]+)을 넘음\(기준의 ([\d.]+)배/.exec(String(e.text ?? ''));
+      const mm = /배출구 (\S+)번 (\S+?) 측정값 ([\d.]+)(?:이|가) 배출허용기준 ([\d.]+)(?:을|를) 넘음\(기준의 ([\d.]+)배/.exec(String(e.text ?? ''));
       const key = mm ? `${mm[1]}번 ${mm[2]}` : '번호 미상';
       if (!by.has(key)) by.set(key, { n: 0, max: null, limit: mm?.[4], times: [] });
       const g = by.get(key);

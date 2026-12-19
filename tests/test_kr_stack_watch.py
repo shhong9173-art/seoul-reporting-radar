@@ -86,6 +86,17 @@ class StackTest(unittest.TestCase):
     def tearDown(self):
         w.cap_tiers = self._cap
 
+    def test_number_josa_follows_last_digit_sound_12_19(self):
+        # 12-19 화면: '측정값 85.09이 배출허용기준 14을 넘음' — 끝자리 소리(구·사)에 받침이 없다
+        self.assertEqual(w.num_josa(85.09, "이가"), "85.09가")
+        self.assertEqual(w.num_josa(14, "을를"), "14를")
+        self.assertEqual(w.num_josa(160, "이가"), "160이")      # 십·백·천은 받침
+        self.assertEqual(w.num_josa(267.79, "이가"), "267.79가")
+        self.assertEqual(w.num_josa(91, "을를"), "91을")
+        self.assertEqual(w.num_josa(63.8, "을를"), "63.8을")
+        self.assertEqual(w.EXCEED_TEXT.findall("측정값 85.09가 배출허용기준 14를 넘음 / 측정값 160이 배출허용기준 140을 넘음"),
+                         [("85.09", "14"), ("160", "140")])
+
     def test_names_and_baseline(self):
         doc = w.run(CFG_SMALL, now=T0, key="k", get=Api(world(T0)), sleep=lambda s: None)
         self.assertEqual(sorted(s["name"] for s in doc["sites"]), ["㈜영풍석포제련소", "㈜포스코 광양제철소", "현대제철㈜", "현대제철㈜포항2공장"])
