@@ -813,11 +813,11 @@ def run(key, *, now=None, previous=None, exec_doc=None, market_doc=None, get=Non
                 org = main_org(p.get("career"), own) if not internal else None
                 if org:
                     queries.append((f"{p['name']} {org}", [org], ()))
-                hits, failed, completed = [], False, 0
+                hits, failed, completed, broke = [], False, 0, False
                 queried += 1
                 for q, anchors, skip_t in queries:
                     if budget[0] <= 0:
-                        failed = True
+                        failed = True   # 12-19: 한도에서 끊긴 사람은 실패가 아니라 대기(다음 실행 다시) — news_fail에 세지 않는다
                         break
                     budget[0] -= 1
                     try:
@@ -826,7 +826,7 @@ def run(key, *, now=None, previous=None, exec_doc=None, market_doc=None, get=Non
                         res = {"status": "failed", "items": []}
                     sleep(PAUSE)
                     if res.get("status") != "ok":
-                        failed = True
+                        failed = broke = True
                         continue
                     completed += 1
                     hits += news_hits(res.get("items") or [], p["name"], anchors, skip_in_title=skip_t)
@@ -835,7 +835,7 @@ def run(key, *, now=None, previous=None, exec_doc=None, market_doc=None, get=Non
                 rec["newsQueriesCompleted"] = completed
                 rec["newsQueriesExpected"] = len(queries)
                 if failed:
-                    news_fail += 1
+                    news_fail += 1 if broke else 0
                     rec["news"], rec["newsAt"] = hits or old.get("news") or [], old.get("newsAt")
                 else:
                     seen = set()

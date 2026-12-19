@@ -179,6 +179,9 @@ class Runs(unittest.TestCase):
         wait = next(c for c in doc["checks"] if c["source"] == "네이버 뉴스" and c.get("pending"))
         self.assertNotIn("error", wait)   # 12-19: 한도 대기는 실패가 아니다(digest.mjs·screen.mjs는 error 없는 partial+pending만 대기로 셈)
         self.assertEqual((wait["status"], wait["pendingWhat"], wait["pendingUnit"]), ("partial", "검색", "명"))
+        # 12-19: 한 사람의 질의 둘 중 둘째가 한도에서 끊겨도 '검색 실패'가 아니다(대기에만 센다 — 화면 '일부 실패' 거짓 표시)
+        self.assertFalse(any("검색 실패" in c.get("error", "") for c in doc["checks"]))
+        self.assertGreaterEqual(wait["pending"], 1)
         self.news = lambda q: {"status": "failed", "items": []}
         doc2 = self.go()
         self.assertTrue(any(c["source"] == "네이버 뉴스" and "검색 실패" in c.get("error", "") for c in doc2["checks"]))
