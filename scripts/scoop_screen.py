@@ -453,12 +453,21 @@ def recall_candidate(x, company, title):
     model = (q[0].strip() if q else "") or (row.group("model").split()[-1] if row else "")
     if not model or model == company:
         return None
+    day = article_day(x.get("published"))
+    # 12-20: 브랜드 이름으로 찾은 모음 공지('BMW코리아, 최근 30일간 리콜 공지 2건…', searchProductName=BMW)는 차종이 없다 — 브랜드를
+    # 차종 자리에 넣어 "BMW BMW"·"BMW BMW 리콜"로 찾았다(12-20 03:25 심사). 회사·'리콜'로 찾고 제목에 회사·'리콜'이 있어야 근거로 친다
+    if model in aliases(company) or model == PRESS_NAME.get(company):
+        return {"id": f"clue:{x.get('id')}", "kind": "리콜", "team": x.get("team"), "company": company, "title": title,
+                "url": url, "published": x.get("published"), "source": x.get("source"), "tier": x.get("tier"),
+                "terms": ["리콜"], "alts": {"리콜": ["리콜", "시정조치", "무상수리"]}, "unit": "", "numbers": [], "ratios": [],
+                "strict": True, **({"since": (day - dt.timedelta(days=3)).isoformat()} if day else {}),
+                "note": "리콜 공지 자체는 단독이 아니다 — 차종을 못 읽은 모음 공지라 같은 리콜인지는 기사·공지 원문을 열어 볼 것",
+                "strength": 1}
     # 결함 부품: 공지 줄의 앞 낱말 중 가장 긴 한글 낱말('저압연료라인 어셈블리 관련' → 저압연료라인, '2열 및 3열 전동시트 제어기' → 전동시트)
     words = re.findall(r"[가-힣]{2,}", re.sub(r"\(.*?\)", " ", row.group("rest")))[:5] if row else []
     words = [w for w in words if w not in RECALL_STOP and w != model]
     part = max(words, key=len) if words else None
     terms = [model, "리콜"] + ([part] if part and len(part) >= 3 else [])
-    day = article_day(x.get("published"))
     return {"id": f"clue:{x.get('id')}", "kind": "리콜", "team": x.get("team"), "company": company, "title": title,
             "url": url, "published": x.get("published"), "source": x.get("source"), "tier": x.get("tier"),
             "terms": terms, "alts": {"리콜": ["리콜", "시정조치", "무상수리"]}, "unit": "", "numbers": [], "ratios": [],
