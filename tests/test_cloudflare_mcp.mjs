@@ -9843,6 +9843,34 @@ test('지방의회 회의록 화면: 회기·차수·날짜가 붙은 회의 이
   assert.match((await call('kr_official', { section: 'council', company: '경제산업건설위원회제3차' }, opts)).text, /전북특별자치도의회 제2026회 경제산업건설위원회 제3차/);   // 찾기는 원래 이름으로도
 });
 
+test('지방의회 회의록(12-20): 같은 회의록 같은 대목에 나온 출입처 둘은 한 줄로(순천시의회 현대제철·세아제강)', async () => {
+  const { mergeSamePassage } = await import('../cloudflare/overseas.mjs');
+  const sn = '여기 보면 세아제강이라든지, 현대IFC, 현대제철 이런 기업들이 순천 해룡산단에 있는데 그 기업들이 체납한 지방세가 얼마나 됩니까 하는 부분을 여쭙습니다';
+  const a = { company: '현대제철', docid: 'CLIKS1', tier: 'A', snippets: [sn] };
+  const b = { company: '세아제강', docid: 'CLIKS1', tier: 'A', snippets: [sn.slice(5) + ' 그리고 세아제강은 증설 계획이 있습니까'] };
+  const other = { company: '현대제철', docid: 'CLIKS2', tier: 'A', snippets: [sn] };
+  const lowTier = { company: '세아제강', docid: 'CLIKS1', tier: 'C', snippets: [sn] };
+  const m = mergeSamePassage([a, b, other, lowTier]);
+  assert.equal(m.length, 3);
+  assert.equal(m[0].company, '현대제철·세아제강');
+  assert.equal(m[0].merged, 2);
+  assert.equal(m[0].snippets.length, 1);   // 겹치는 대목은 한 번만
+  assert.equal(m[1].company, '현대제철');   // 다른 회의록은 따로
+  assert.equal(m[2].tier, 'C');            // 등급이 다르면 묶지 않음
+  const diff = mergeSamePassage([a, { ...b, snippets: ['세아제강 순천공장 이전 문제는 별도로 질의드리겠습니다만 아직 답이 없습니다 위원장님 다시 확인 부탁드립니다'] }]);
+  assert.equal(diff.length, 2);            // 같은 회의록이라도 다른 대목은 따로
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const row = (x, i) => ({ id: `clik:${x.docid}:${x.company}:${i}`, term: x.company, council: '순천시의회', meeting: '예산결산특별위원회', date: '20261126', url: '', firstSeen: now, ...x });
+  await worker.fetch(new Request(ORIGIN + '/ingest/council-minutes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'council_minutes/v1', generatedAt: now, status: 'complete', items: [a, b].map(row), events: [], checks: [{ source: '국회도서관 지방의회 회의록(CLIK)', status: 'ok', returned: 1, opened: 1 }] }) }), opts.env, {});
+  const k = (await call('kr_official', { section: 'council' }, opts)).text;
+  assert.match(k, /\] 1건\(같은 대목에 나온 출입처 1곳은 한 줄로 묶음\)/);
+  assert.match(k, /- A · 2026-11-26 · 순천시의회 예산결산특별위원회 · 현대제철·세아제강\n/);
+  assert.equal((k.match(/대목: 「/g) ?? []).length, 1);
+  assert.match((await call('kr_official', { section: 'council', company: '세아제강' }, opts)).text, /현대제철·세아제강|· 세아제강\n/);
+});
+
 test('경쟁지 단독 역추적: 종류·매체별 집계(scoop_reverse·주간 점검)', async () => {
   const opts = PRIVATE();
   const env = opts.env;
