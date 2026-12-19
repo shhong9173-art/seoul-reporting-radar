@@ -3774,7 +3774,7 @@ async function execCheckSection(ctx, q, limit) {
   for (const p of flagged.slice(0, limit)) {
     out.push(`- ${fresh.has(`${p.company}|${p.name}`) ? '[신규] ' : ''}${LABEL[rank(p)]} · ${p.company} · ${p.name}${p.birth ? ` ${p.birth}년생` : ''} ${p.ofcps}(${p.reg}) · ${p.report}`);
     if (!(p.flags ?? []).some((f) => /다른 회사|겸직/.test(f.kind)) && boards(p).length) {
-      out.push(`   겸직 명단 대조(3호 해당 안 됨): ${boards(p).slice(0, 6).map((d) => `${d.org} ${DIRECTOR_LABEL[d.status] ?? d.status}${d.status === 'confirmed' && d.report ? `(${d.reg ?? d.ofcps ?? ''}·${d.report})` : ''}`).join(' / ')}`);
+      out.push(`   겸직 명단 대조(3호 해당 안 됨): ${boards(p).slice(0, 6).map((d) => `${d.org}${d.renamed ? `(지금 ${d.renamed})` : ''} ${DIRECTOR_LABEL[d.status] ?? d.status}${d.status === 'confirmed' && d.report ? `(${d.reg ?? d.ofcps ?? ''}·${d.report})` : ''}`).join(' / ')}`);
     }
     if (p.newsStatus && !['ok', 'cached'].includes(p.newsStatus)) out.push('   기사 검색 미완료 — 아래 과거 기사로 현재 논란을 확인한 것은 아님');
     for (const f of p.flags) out.push(`   ${f.kind}: ${f.text}`);

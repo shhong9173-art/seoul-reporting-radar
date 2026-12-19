@@ -265,6 +265,7 @@ def table_index(table):
 
 
 def resolve_any(names, idx):
+    names = list(names) + [RENAMED_KEY[org_key(n)] for n in names if org_key(n) in RENAMED_KEY]    # 옛 이름(이름만 바뀐 회사)은 지금 이름으로도
     for n in names:
         for k in sorted(osn.org_keys(n)):
             rows = idx.get(k) or []
@@ -613,9 +614,23 @@ def org_index(table):
     return idx
 
 
+# 12-20 화면: OCI 사외이사 김진일 경력 「포스코켐텍 대표이사」가 'DART 고유번호 못 찾음(확인 불가)'로 — 포스코켐텍은 이름만 바뀐 지금의
+# 포스코퓨처엠(같은 법인)이다. DART 고유번호 표는 지금 이름만 가지므로, 이름만 바뀐(합병·분할이 아닌) 출입 업종 회사의 옛 이름을 지금 이름으로 한 번 더 찾는다.
+# 분할·지주 전환으로 법인이 갈린 이름(포스코→포스코홀딩스, 한국타이어→한국앤컴퍼니, OCI→OCI홀딩스 등)은 넣지 않는다 — 다른 법인 명단을 볼 수 있어서
+RENAMED = {"포스코켐텍": "포스코퓨처엠", "포스코케미칼": "포스코퓨처엠", "포스코ICT": "포스코DX", "쌍용자동차": "KG모빌리티", "두산중공업": "두산에너빌리티",
+           "LS산전": "LS일렉트릭", "한화케미칼": "한화솔루션", "LG상사": "LX인터내셔널", "기아자동차": "기아"}
+RENAMED_KEY = {org_key(k): v for k, v in RENAMED.items()}
+
+
+def renamed_to(org, idx):
+    """표에 옛 이름이 없고 이름만 바뀐 회사면 지금 이름, 아니면 None."""
+    k = org_key(org)
+    return RENAMED_KEY.get(k) if k in RENAMED_KEY and not idx.get(k) else None
+
+
 def resolve_org(org, idx):
-    """DART 고유번호 표 이름이 정확히 같은 회사(상장사 하나면 그것, 아니면 한 곳뿐일 때만)."""
-    rows = idx.get(org_key(org)) or []
+    """DART 고유번호 표 이름이 정확히 같은 회사(상장사 하나면 그것, 아니면 한 곳뿐일 때만). 옛 이름은 지금 이름으로 한 번 더."""
+    rows = idx.get(org_key(org)) or idx.get(org_key(renamed_to(org, idx) or "")) or []
     listed = {r[0] for r in rows if len(r) > 1 and r[1]}
     codes = listed or {r[0] for r in rows}
     return next(iter(codes)) if len(codes) == 1 else None
@@ -688,7 +703,13 @@ def verify_directorships(people, key, *, now, table, old_people, get, sleep, bud
             old = prior.get(k)
             current_season = old and (old.get("period") == target or old.get("status") == "unresolved")
             cut = fresh_cut if current_season else stale_cut
-            if old and old.get("status") in ("confirmed", "absent", "namesake", "identity_incomplete", "birth_mismatch", "unresolved", "no_report") \
+            # 옛 이름으로 '못 찾음'이 저장된 회사는 지금 이름으로 찾을 수 있으면 재사용 기간을 기다리지 않고 다시 본다(12-20)
+            renamed_retry = False
+            if old and old.get("status") == "unresolved" and k in RENAMED_KEY:
+                if idx is None:
+                    idx = org_index(table)
+                renamed_retry = bool(renamed_to(o["org"], idx) and resolve_org(o["org"], idx))
+            if old and not renamed_retry and old.get("status") in ("confirmed", "absent", "namesake", "identity_incomplete", "birth_mismatch", "unresolved", "no_report") \
                     and str(old.get("checkedAt", "")) >= cut:
                 checks_.append({**old, "current": o["current"]})
                 continue
@@ -696,6 +717,8 @@ def verify_directorships(people, key, *, now, table, old_people, get, sleep, bud
             if idx is None:
                 idx = org_index(table)
             code = resolve_org(o["org"], idx)
+            if code and renamed_to(o["org"], idx):
+                d["renamed"] = renamed_to(o["org"], idx)
             if not code:
                 d["status"] = "unresolved"
             else:
@@ -712,7 +735,7 @@ def verify_directorships(people, key, *, now, table, old_people, get, sleep, bud
         rec["directorChecks"] = checks_
         confirmed = [d for d in checks_ if d["status"] in ("confirmed", "filed")]
         unverified = [d for d in checks_ if d["status"] in ("unresolved", "no_report", "failed", "budget") and d.get("current")]
-        detail = " / ".join(f"{d['org']}: {DIRECTOR_LABEL.get(d['status'], d['status'])}"
+        detail = " / ".join(f"{d['org']}{'(지금 ' + d['renamed'] + ')' if d.get('renamed') else ''}: {DIRECTOR_LABEL.get(d['status'], d['status'])}"
                             + (f"({d.get('reg') or d.get('ofcps') or ''}·{d['report']})" if d["status"] == "confirmed" and d.get("report") else "")
                             for d in checks_[:6])
         if len(confirmed) >= 2:

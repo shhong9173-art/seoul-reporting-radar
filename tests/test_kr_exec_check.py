@@ -45,6 +45,22 @@ class Rules(unittest.TestCase):
         career = "現) ○○전자㈜ 사외이사 / 現) △△화학 감사 / 現) 한국경영학회 이사 / 現) 기아 사외이사 / 前) ◇◇건설 사외이사"
         self.assertEqual(kc.current_directorships(career, OWN), ["現) ○○전자㈜ 사외이사", "現) △△화학 감사"])
 
+    def test_renamed_company_resolves_to_current_name_12_20(self):
+        # 12-20 화면: OCI 사외이사 김진일 경력 「포스코켐텍 대표이사」가 'DART 고유번호 못 찾음' — 지금 이름 포스코퓨처엠(같은 법인)으로 찾는다
+        table = {"포스코퓨처엠": [["00155276", "003670"]], "포스코홀딩스": [["00155319", "005490"]]}
+        idx = kc.org_index(table)
+        self.assertEqual(kc.resolve_org("포스코켐텍", idx), "00155276")
+        self.assertEqual(kc.resolve_org("(주)포스코케미칼", idx), "00155276")
+        self.assertEqual(kc.renamed_to("포스코켐텍", idx), "포스코퓨처엠")
+        self.assertIsNone(kc.renamed_to("포스코퓨처엠", idx))
+        self.assertIsNone(kc.resolve_org("포스코", idx))                       # 지주 전환으로 법인이 갈린 이름은 옮기지 않는다
+        # 재임 기간 확인(공식 제재)도 같은 표로
+        sidx = {}
+        for name, rows in table.items():
+            for k in kc.osn.org_keys(name):
+                sidx.setdefault(k, []).extend(rows)
+        self.assertEqual(kc.resolve_any(["포스코켐텍"], sidx), "00155276")
+
     def test_affiliate_recent(self):
         self.assertEqual(kc.affiliate_recent("2021~2024 현대모비스 전무 / 2025~현재 ○○대 교수", OWN, AS_OF), ["2021~2024 현대모비스 전무"])
         self.assertEqual(kc.affiliate_recent("2010~2015 현대모비스 전무", OWN, AS_OF), [])            # 3년 넘음
@@ -654,6 +670,31 @@ class Runs(unittest.TestCase):
         kc.run("k", now=NOW + kc.dt.timedelta(days=14), previous=q3, exec_doc={"rosters": {}}, get=self.get, news=self.news,
                sleep=lambda s: None, registry={"companies": {"현대자동차": {"corp_code": "00164742"}}}, table=self.boards(), article_fetch=self.article)
         self.assertNotIn("00999001", self.codes)                        # 지금 철 보고서까지 본 것은 14일 재사용
+
+    def test_stored_unresolved_old_name_is_retried_after_rename_table_12_20(self):
+        # 옛 이름으로 '못 찾음'이 저장돼 있어도, 지금 이름으로 찾을 수 있게 되면 14일 재사용을 기다리지 않고 다시 연다
+        import copy
+        from unittest.mock import patch
+        doc = self.go(table=self.boards(), exec_doc={"rosters": {}})
+        prev = copy.deepcopy(doc)
+        p = next(x for x in prev["people"] if x["name"] == "김오래")
+        for d in p["directorChecks"]:
+            if d["org"] == "오성전자":
+                for f in ("code", "report", "period", "url", "ofcps", "reg", "birth"):
+                    d.pop(f, None)
+                d["status"] = "unresolved"
+        renamed = {k if k != "오성전자" else "오성새이름": v for k, v in self.boards().items()}
+        self.codes.clear()
+        kept = self.go(previous=prev, table=renamed, exec_doc={"rosters": {}})            # 옮길 이름표가 없으면 저장분 재사용
+        self.assertNotIn("00999001", self.codes)
+        d = next(d for x in kept["people"] if x["name"] == "김오래" for d in x["directorChecks"] if d["org"] == "오성전자")
+        self.assertEqual(d["status"], "unresolved")
+        self.codes.clear()
+        with patch.dict(kc.RENAMED_KEY, {kc.org_key("오성전자"): "오성새이름"}):
+            again = self.go(previous=prev, table=renamed, exec_doc={"rosters": {}})
+        self.assertIn("00999001", self.codes)
+        d = next(d for x in again["people"] if x["name"] == "김오래" for d in x["directorChecks"] if d["org"] == "오성전자")
+        self.assertEqual((d["status"], d.get("renamed")), ("confirmed", "오성새이름"))
 
     def test_namesake_and_absent_are_not_counted(self):
         table = self.boards(second=("1961년 03월", "감사"))          # 같은 이름 다른 출생연도
