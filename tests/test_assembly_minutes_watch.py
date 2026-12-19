@@ -147,6 +147,7 @@ class AssemblyMinutesTest(unittest.TestCase):
             self.assertEqual(len(calls), 1)            # 한 번 닿지 않으면 나머지는 받지 않는다
             self.assertEqual((doc["status"], c["unreachable"], c["opened"]), ("partial", 2, 0))
             self.assertIn("회의록 사이트 접속 안 됨(ConnectTimeout) — 2건 다음 실행에 다시", c["error"])
+            self.assertEqual(doc["networkOutage"], {"down": 1, "of": 1, "what": "회의록 PDF 사이트", "held": 2})   # 12-19: 20분~3시간 뒤 한 번 다시 요청
         self.assertNotIn("57701", doc["seen"])        # 네 번째에도 넘기지 않음
         self.assertNotIn("57437", doc["seen"])
         self.assertFalse(doc.get("tries"))
@@ -154,6 +155,7 @@ class AssemblyMinutesTest(unittest.TestCase):
         c = doc["checks"][0]
         self.assertEqual((doc["status"], c["read"]), ("complete", 2))
         self.assertNotIn("unreachable", c)
+        self.assertNotIn("networkOutage", doc)
         self.assertTrue(any(x["id"] == "nam:57437:포스코" for x in doc["items"]))
 
     def test_read_timeout_still_counts_toward_give_up(self):
