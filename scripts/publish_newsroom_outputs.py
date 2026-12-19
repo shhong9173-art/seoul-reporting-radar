@@ -508,8 +508,16 @@ def publish(root: Path, mode: str, *, attempts: int = 6, before_push=None, retry
         attached = False
         try:
             for attempt in range(attempts):
-                run(root, "fetch", "--no-tags", "origin",
-                    "+refs/heads/main:refs/remotes/origin/main")
+                # 12-19: 12-18 04:50·08:10 KST(그리고 12-17 12:32) 실행이 main 받기에서 멈췄다(80초 시간 초과·
+                # git_fetch_failed) — 밀어넣기 경합처럼 한 번의 네트워크 실패다. 같은 시도 횟수 안에서 쉬었다 다시 받는다.
+                try:
+                    run(root, "fetch", "--no-tags", "origin",
+                        "+refs/heads/main:refs/remotes/origin/main")
+                except (RuntimeError, subprocess.TimeoutExpired) as exc:
+                    if (isinstance(exc, RuntimeError) and str(exc) != "git_fetch_failed") or attempt + 1 >= attempts:
+                        raise
+                    retry_sleep(min(5 * (attempt + 1), 20))
+                    continue
                 if not attached:
                     run(root, "worktree", "add", "--detach",
                         str(output), "refs/remotes/origin/main")

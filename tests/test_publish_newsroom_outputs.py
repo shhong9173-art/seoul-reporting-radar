@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+import publish_newsroom_outputs as pno
+from unittest import mock
 from publish_newsroom_outputs import OUTPUTS, publish, selected, output_size_limit
 
 
@@ -488,6 +490,26 @@ class PublisherIntegration(unittest.TestCase):
         path.write_text(json.dumps({"newsDatasetApprovedForPublish":True}))
         with self.assertRaises(ValueError):
             selected(self.root,"health")
+
+    def test_fetch_timeout_or_failure_is_retried_12_19(self):
+        # 12-18 08:10 KST: 'Preserve RSS source health'가 git fetch 80초 시간 초과로 실행 전체를 실패로 끝냈다
+        path=self.root/OUTPUTS["health"][0]
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_text(json.dumps({"status":"source_requests_completed","newsDatasetApprovedForPublish":False,
+                                    "zeroFetchedMeansZeroPublishedStories":False,"checks":[]}))
+        real,fails,delays=pno.run,[subprocess.TimeoutExpired(["git","fetch"],80),RuntimeError("git_fetch_failed")],[]
+        def flaky(cwd,*args,**kw):
+            if args[0]=="fetch" and fails:
+                raise fails.pop(0)
+            return real(cwd,*args,**kw)
+        with mock.patch.object(pno,"run",flaky):
+            self.assertEqual(publish(self.root,"health",retry_sleep=delays.append),"published")
+        self.assertEqual(delays,[5,10])
+        fails[:]=[RuntimeError("git_fetch_failed")]*6
+        path.write_text(json.dumps({"status":"incomplete_queries_or_provider_errors","newsDatasetApprovedForPublish":False,
+                                    "zeroFetchedMeansZeroPublishedStories":False,"checks":[]}))
+        with mock.patch.object(pno,"run",flaky), self.assertRaisesRegex(RuntimeError,"git_fetch_failed"):
+            publish(self.root,"health",retry_sleep=lambda s:None)
 
     def test_scoop_owner_isolated_and_fails_closed_with_missing_source(self):
         write_scoop(self.root,"scoop author")
