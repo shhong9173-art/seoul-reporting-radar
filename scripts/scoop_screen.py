@@ -1216,10 +1216,15 @@ def judge(c, channels, *, now):
             # 같은 변화 기사로 보지 않는다(본문에만 — 약한 근거). 12-20 03:13 심사: 금호석유화학 '운송/서비스' 6757→8402가 자회사 석탄
             # 붕괴 사고 기사(본문 '운송·서비스')로, LS일렉트릭 '부산/…HVDC' 3590억→7374억이 회장 경영 기사(본문 '부산'·'HVDC')로 '관련 보도 있음'
             metric = c.get("source") == "DART_METRIC" or c.get("kind") == "수치"
-            if rank and metric and not lawsuit and not patent_hit and not any(has(t, a.get("title", "")) for t in terms) \
+            # 12-20 04:15 심사: LS일렉트릭 '생산능력 (LS이모빌리티솔루션 / 전력 / 청주 / EV-Relay)'가 표 이름·부문 낱말(생산능력·전력)만 겹친
+            # 「구자균 LS일렉트릭 회장의 '북미 승부수'…전력기기 호황」으로 '관련 보도 있음' — 사업장·품목 낱말이 하나도 없으면 제목 낱말이 있어도 약한 근거
+            specific_hits = [t for t in term_hits if t not in METRIC_GENERIC]
+            if rank and metric and not lawsuit and not patent_hit \
+                    and (not any(has(t, a.get("title", "")) for t in terms) or not specific_hits) \
                     and not any(re.search(r"(?<![\d,.])" + re.escape(f) + r"(?!\d)", text)
                                 for f in list(c.get("numbers") or []) + list(c.get("ratios") or [])):
-                why, rank = f"본문에만 낱말({', '.join(term_hits[:3])}) — 제목에 사업 낱말·기사에 수치 없음, 같은 변화 기사일 가능성 낮음", 0
+                why, rank = (f"본문에만 낱말({', '.join(term_hits[:3])}) — 제목에 사업 낱말·기사에 수치 없음, 같은 변화 기사일 가능성 낮음" if specific_hits
+                             else f"표 이름·부문 낱말({', '.join(term_hits[:3])})만 겹침 — 사업장·품목 낱말·수치 없음, 같은 변화 기사일 가능성 낮음"), 0
             must = [m for m in c.get("must") or [] if m]
             if rank and must and not patent_hit and not any(m in text for m in must):
                 # 같은 법의 다른 의원 개정안 기사(10-31 운영: 박덕흠 전기사업법 개정안 ↔ 박성훈 개정안 기사)
@@ -1260,6 +1265,8 @@ def judge(c, channels, *, now):
 
 
 EARLIER_DAYS = 120
+# 사업보고서 수치 표의 표 이름·부문 낱말 — 이것만 겹친 기사는 같은 사업장·품목 변화의 근거가 아니다(12-20)
+METRIC_GENERIC = {"생산능력", "생산실적", "가동률", "생산", "전력", "매출", "판매", "공장"}
 
 
 def earlier_coverage(c, earlier, limit=2):

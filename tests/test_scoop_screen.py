@@ -920,6 +920,26 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.judge(stat, channels([body]), now=NOW)[0], "미보도 후보")
         self.assertEqual(s.judge(stat, channels([{**body, "text": "부산 초고압변압기 생산 4840억 규모"}]), now=NOW)[0], "관련 보도 있음")
 
+    def test_metric_table_and_sector_words_alone_are_not_coverage_12_20(self):
+        # 12-20 04:15 심사: 'LS일렉트릭 생산능력 (LS이모빌리티솔루션 / 전력 / 청주 / EV-Relay)'가 표 이름·부문 낱말만 겹친
+        # 회장 경영 기사(제목 '전력기기')로 '관련 보도 있음'
+        stats = {"items": [{"id": "e1", "team": "전력·에너지", "company": "LS일렉트릭",
+                            "label": "LS일렉트릭 생산능력 (LS이모빌리티솔루션 / 전력 / 청주 / EV-Relay)",
+                            "period": "2025→2026 09월 누적", "current": "37935", "prior": "26132", "unit": "백만원",
+                            "changePercent": 45.2, "strength": 120, "source": "DART 분기·반기 사업의 내용",
+                            "sourceUrls": ["https://dart.fss.or.kr/z"]}]}
+        stat = next(r for r in s.select({"clues": []}, stats, now=NOW) if r["id"] == "stat:e1")
+        art = {"title": "구자균 LS일렉트릭 회장의 '북미 승부수'…전력기기 슈퍼사이클", "url": "e1", "date": "2026-10-26",
+               "text": "LS일렉트릭은 전력기기 생산능력을 늘리고 있다"}
+        verdict, ev = s.judge(stat, channels([art]), now=NOW)
+        self.assertEqual(verdict, "미보도 후보")
+        self.assertIn("표 이름·부문 낱말", ev[0]["why"])
+        # 사업장·품목 낱말(청주·이모빌리티)이 있거나 수치가 있으면 그대로 관련 보도
+        for a in [{**art, "url": "e2", "text": "LS이모빌리티솔루션 청주 공장 생산능력을 늘렸다"},
+                  {**art, "url": "e3", "text": "전력기기 생산능력이 379억원으로 늘었다"}]:
+            with self.subTest(url=a["url"]):
+                self.assertEqual(s.judge(stat, channels([a]), now=NOW)[0], "관련 보도 있음")
+
     def test_metric_plant_cell_is_searched_by_place_and_plant_12_20(self):
         # 12-20 03:25 심사: '기아 · 완성차/인도공장' 생산능력 273,000→324,000대를 앞 칸 '완성차'로 "기아 완성차"를 찾아 미보도 후보 —
         # 11-13 「기아, 인도에 20억달러 추가 투자… 제2공장 신설」이 있었다
