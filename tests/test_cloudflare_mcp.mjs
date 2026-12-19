@@ -3313,6 +3313,24 @@ test('같은 사업장 배출구 목록 빠짐(C)은 한 줄로 묶는다(11-23 
   assert.match(c, /배출구 7번이 굴뚝 자동측정 목록에서 2번 연속 빠짐[^\n]*\n   자세히: kr_official · id stk:gone:GS칼텍스:/);   // 한 줄뿐인 사업장은 그대로
 });
 
+test('공장 부지 건축허가(12-20): 같은 허가가 관리번호 둘이면 준공 줄 하나만 남긴다(현대차 옥천출고센터)', async () => {
+  const { dedupePermits } = await import('../cloudflare/overseas.mjs');
+  const base = { factoryId: 'f1', plot: '충청북도 옥천군 옥천읍 구일리 837번지', bldNm: '현대자동차 옥천출고센터', archGbCdNm: '증축', permitted: '2026-10-15', totArea: 3450 };
+  const out = dedupePermits([
+    { ...base, id: 'bld:2', kind: '새 허가' },
+    { ...base, id: 'bld:1', kind: '사용승인(준공)', useApproved: '2026-11-27', started: '2026-11-11' },
+    { ...base, id: 'bld:3', kind: '새 허가', bldNm: null, archGbCdNm: '신축', permitted: '2026-10-26', totArea: 18 },
+  ]);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].id, 'bld:1');
+  assert.equal(out[0].kind, '사용승인(준공)');
+  assert.equal(out[0].useApproved, '2026-11-27');
+  assert.equal(out[0].dupes, 2);
+  // 같은 종류 둘은 예전처럼 앞 줄을 남긴다
+  const same = dedupePermits([{ ...base, id: 'a', kind: '새 허가' }, { ...base, id: 'b', kind: '새 허가' }]);
+  assert.deepEqual(same.map((x) => [x.id, x.dupes]), [['a', 2]]);
+});
+
 test('공장 부지 건축허가(12-13): 대수선·용도변경 연면적도 기존 건물 전체라고 적는다(LG화학 청주 대수선 484,055㎡)', async () => {
   const { buildingAreaNote, buildingLine } = await import('../cloudflare/overseas.mjs');
   assert.equal(buildingAreaNote('증축'), '(건물 전체일 수 있음, 증축분 아님)');

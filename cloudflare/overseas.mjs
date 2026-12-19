@@ -2634,13 +2634,23 @@ export const identityNote = (ind) => `${ind?.regionMismatch ? ' · ⚠ 공장 �
 // 붙이기 전에도 숨긴다 — 11-22: #990 뒤에도 '포스코 · 사용승인 · 포스코스틸리온(주)도금공장 부지'가 B와 '겹친 신호'에 남았다.
 // 같은 번지·건물명·구분·허가일·연면적인 허가가 관리번호만 달리 두 줄로 오는 일(11-22: '현대자동차 옥천출고센터' 증축 3,450㎡
 // 2026-10-15가 두 줄) — 앞 줄 하나만 남기고 겹친 수를 붙인다.
+// 12-20: 건축HUB가 같은 허가를 관리번호 둘로 내줄 때가 있다 — 하나에만 착공·사용승인이 붙어 화면에 '사용승인(준공)'과 '새 허가'(착공 칸 없음)가
+// 같은 건물·같은 허가일·같은 연면적으로 두 줄 떴다(현대차 옥천출고센터 2026-10-15 허가 3,450㎡). 종류는 묶는 열쇠에서 빼고 준공 줄을 남긴다
 export function dedupePermits(list) {
   const seen = new Map();
   const out = [];
   for (const x of list ?? []) {
-    const k = [x.factoryId, x.plot, x.bldNm, x.archGbCdNm, x.permitted, x.totArea, x.kind].map((v) => String(v ?? '')).join('|');
+    const k = [x.factoryId, x.plot, x.bldNm, x.archGbCdNm, x.permitted, x.totArea].map((v) => String(v ?? '')).join('|');
     const first = seen.get(k);
-    if (first) { first.dupes = (first.dupes ?? 1) + 1; continue; }
+    if (first) {
+      first.dupes = (first.dupes ?? 1) + 1;
+      if (x.kind === '사용승인(준공)' && first.kind !== '사용승인(준공)') {
+        const dupes = first.dupes;
+        for (const key of Object.keys(first)) delete first[key];
+        Object.assign(first, x, { dupes });
+      }
+      continue;
+    }
     const copy = { ...x };
     seen.set(k, copy);
     out.push(copy);
