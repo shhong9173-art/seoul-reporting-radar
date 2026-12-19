@@ -134,6 +134,18 @@ class Watch(unittest.TestCase):
         self.assertEqual(doc["checks"][0]["badRows"], 1)
         self.assertFalse(any(x["isNew"] for x in doc["recalls"]))  # baseline
 
+    def test_models_grouped_by_make_when_two_makes_12_19(self):
+        # 12-19 혼다 26V765: 'ACURA·HONDA ACCORD 2013, CIVIC …'로 어코드가 아큐라 차종처럼 읽혔다
+        def r(make, model, year):
+            d = dict.fromkeys(w.FIELDS, "")
+            d.update(CAMPNO="26V765000", MAKETXT=make, MODELTXT=model, YEARTXT=year, RCDATE="20261119", POTAFF="810592", RCLTYPECD="V")
+            return d
+        found = w.campaigns([r("ACURA", "RDX", "2013"), r("ACURA", "ILX", "2013"), r("HONDA", "ACCORD", "2013"),
+                             r("HONDA", "CIVIC", "2012"), r("HONDA", "CIVIC", "2013")], "2026-11-01")
+        c = found["26V765000"]
+        self.assertEqual(w.models_by_make(c), "ACURA ILX 2013, RDX 2013 · HONDA ACCORD 2013, CIVIC 2012~2013")
+        self.assertIsNone(w.models_by_make(w.campaigns([r("HONDA", "CIVIC", "2013")], "2026-11-01")["26V765000"]))
+
     def test_part573_supplier_box_names_a_korean_supplier(self):
         calls = []
         doc = self.go(calls=calls)
