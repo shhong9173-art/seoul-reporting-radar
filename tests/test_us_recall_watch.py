@@ -146,6 +146,21 @@ class Watch(unittest.TestCase):
         self.assertEqual(w.models_by_make(c), "ACURA ILX 2013, RDX 2013 · HONDA ACCORD 2013, CIVIC 2012~2013")
         self.assertIsNone(w.models_by_make(w.campaigns([r("HONDA", "CIVIC", "2013")], "2026-11-01")["26V765000"]))
 
+    def test_kept_recall_past_window_gets_models_by_make_12_19(self):
+        # 12-19 운영: 21일 창을 지난 혼다 26V765(11-19 접수)는 이전 기록을 옮겨 제조사별 차종이 비었다
+        lines = LINES + [row("26V765000", "ACURA", "RDX", "2013", "AIR BAGS", "Honda", "20261001", 810592, "Takata."),
+                         row("26V765000", "HONDA", "ACCORD", "2013", "AIR BAGS", "Honda", "20261001", 810592, "Takata.")]
+        old = {"id": "nhtsa:26V765000", "campaign": "26V765000", "received": "2026-10-01", "makes": ["ACURA", "HONDA"],
+               "models": "ACCORD 2013, RDX 2013", "affected": 810592, "why": [{"role": "제조사(출입처 브랜드)", "beat": "혼다코리아", "name": "혼다"}]}
+        solo = {"id": "nhtsa:26V700001", "campaign": "26V700001", "received": "2026-10-01", "makes": ["KIA"], "models": "K5 2020",
+                "affected": 10, "why": [{"role": "제조사(출입처 브랜드)", "beat": "기아", "name": "기아"}]}
+        doc = self.go(flat=flat_zip(lines), previous={"recalls": [old, solo]})
+        honda = next(x for x in doc["recalls"] if x["id"] == "nhtsa:26V765000")
+        self.assertEqual(honda["modelsByMake"], "ACURA RDX 2013 · HONDA ACCORD 2013")
+        self.assertEqual(honda["models"], "ACCORD 2013, RDX 2013")
+        kia = next(x for x in doc["recalls"] if x["id"] == "nhtsa:26V700001")
+        self.assertNotIn("modelsByMake", kia)
+
     def test_part573_supplier_box_names_a_korean_supplier(self):
         calls = []
         doc = self.go(calls=calls)

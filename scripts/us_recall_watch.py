@@ -380,9 +380,14 @@ def run(*, now, previous=None, get=None, sleep=time.sleep):
     checks.append({"source": "NHTSA 원보고서(Part 573)", "status": "ok" if not errs else ("partial" if read else "failed"),
                    "read": read, "errors": errs, "pending": sum(1 for x in out.values() if "report" not in x and not x.get("reportError"))})
     keep_from = (now - dt.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
-    for rid, x in prev.items():
-        if rid not in out and str(x.get("received") or "") >= keep_from:
-            out[rid] = x
+    # 12-19: 21일 창을 지난 보관 리콜은 이전 기록을 그대로 옮겨 제조사별 차종(modelsByMake)이 없다(혼다 26V765 11-19 접수).
+    # 전체 파일에 그 캠페인 줄이 남아 있으면 제조사별 차종만 채운다 — 나머지 칸은 그대로
+    kept = {rid: x for rid, x in prev.items() if rid not in out and str(x.get("received") or "") >= keep_from}
+    need = {x.get("campaign") for x in kept.values() if "modelsByMake" not in x and len(x.get("makes") or []) > 1}
+    back = campaigns([r for r in rows if r["CAMPNO"] in need], "") if need else {}
+    for rid, x in kept.items():
+        mbm = models_by_make(back.get(x.get("campaign")) or {}) if x.get("campaign") in need else None
+        out[rid] = {**x, "modelsByMake": mbm} if mbm else x
     for x in out.values():
         report_suppliers(x)
     recalls = sorted(out.values(), key=lambda x: (x["received"], x["affected"]), reverse=True)
