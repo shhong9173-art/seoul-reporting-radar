@@ -479,7 +479,13 @@ def _trade(d, add):
         # 이벤트 나라(영국 TRA·대만 목록 등) — 아는 나라 이름이 아니면(국내 무역위 'KR' 등) 원천 기본값('미국')을 붙이지 않는다(빈 값)
         c = str(e.get("country") or "")
         own = c if c in TRADE_NAMES else ""
-        add(mem("trade-remedy", e.get("id"), e.get("companies"), f"{e.get('label') or ''} {kind} {e.get('text') or ''}", e.get("detectedAt"), e.get("url"),
+        # 12-19: 무역협회 DB 이벤트는 글(text)이 이름(label)과 같은 말로 시작해(「미국 반덤핑 스탠다드 강관 (Circular Welded … 미국 반덤핑 · 스탠다드
+        # 강관 (Circular Welded…」) 역추적 화면 '레이더:' 줄에 두 번 나왔다 — 글이 이름을 이미 담으면 이름을 빼고 적는다(맞댈 낱말은 같다)
+        label, body = str(e.get("label") or ""), str(e.get("text") or "")
+        squash = lambda v: re.sub(r"\s+", " ", re.sub(r"\s*·\s*", " ", v)).strip()
+        if label and squash(body).startswith(squash(label)):
+            label = ""
+        add(mem("trade-remedy", e.get("id"), e.get("companies"), f"{label} {kind} {body}".strip(), e.get("detectedAt"), e.get("url"),
                 own=own))
     for x in d.get("federalRegister") or []:
         # 관보 표에서 읽은 세율도 글에 넣는다(11-09): 기사 제목의 '4.20%'가 레이더 원문에도 있는지 본다. 500자에서 잘리지 않게 결정문 목차 앞에.

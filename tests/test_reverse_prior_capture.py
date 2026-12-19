@@ -396,6 +396,16 @@ class Capture(unittest.TestCase):
         self.assertIn("회생·파산", a["best"]["why"])
         self.assertNotIn("chinv:1:DS02x", {m["id"] for m in r.memory(docs, {})})   # C(철회 등)는 기억에 넣지 않는다
 
+    def test_kita_event_label_is_not_written_twice_12_19(self):
+        ev = {"id": "kita:ROIL2006060007:재심", "pageId": "kita", "country": "미국", "companies": ["세아제강"],
+              "label": "미국 반덤핑 스탠다드 강관 (Circular Welded Non-Alloy Steel",
+              "text": "미국 반덤핑 · 스탠다드 강관 (Circular Welded Non-Alloy Steel Pipe) — 조사개시 1991-11-13 · 상태 규제중",
+              "detectedAt": "2026-11-24T15:25:00+09:00", "url": "https://www.kita.net/x"}
+        other = {**ev, "id": "tra:AD0092:1", "label": "영국 TRA S-PVC", "text": "Suspension polyvinylchloride 의견서", "caseId": "AD0092"}
+        mem = {m["id"]: m["text"] for m in r.memory({"trade-remedy": {"events": [ev, other]}}, {})}
+        self.assertEqual(mem["kita:ROIL2006060007:재심"], ev["text"])                   # 이름이 글 머리와 같으면 한 번만
+        self.assertTrue(mem["tra:AD0092:1"].startswith("영국 TRA S-PVC anti-dumping Suspension"))   # 다른 글은 그대로
+
     def test_china_trade_remedy_event_is_read(self):
         docs = {"cn-trade-remedy": {"events": [{"id": "cntr:64ee", "kind": "중국 무역구제(예비 판정)", "tier": "A", "company": "LG화학", "companies": ["LG화학"],
                                                "text": "중국 상무부 무역구제 공고 — NBR 예비 판정", "detectedAt": "2026-12-01T12:20:00+09:00", "url": "https://trb.mofcom.gov.cn/x.html"}]}}
