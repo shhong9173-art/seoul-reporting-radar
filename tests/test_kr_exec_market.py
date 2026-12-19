@@ -112,6 +112,15 @@ class CareerRules(unittest.TestCase):
         self.assertEqual([(x["beat"], x["senior"]) for x in o], [("포스코", False)])
         self.assertEqual([(x["beat"], x["senior"]) for x in km.beat_origin("포스코사장, 포스코차이나 대표법인장")], [("포스코", True)])
 
+    def test_iso_date_in_career_stays_in_one_segment_12_20(self):
+        # 12-20 운영: SFA넥셀 대표 경력 「LG화학 전무 (1998-01-01~)」가 날짜 하이픈에서 잘려 표시가 「LG화학 전무 (1998」로 나왔다
+        self.assertEqual(km.segments("LG화학 전무 (1998-01-01~)"), ["LG화학 전무 (1998-01-01~)"])
+        self.assertEqual(km.segments("LG화학 전무 (2020-03~2023-12)"), ["LG화학 전무 (2020-03~2023-12)"])
+        flags, _ = km.person_flags("SFA넥셀", "LG화학 전무 (1998-01-01~)", [])
+        self.assertEqual(flags[0]["text"], "경력 「LG화학 전무 (1998-01-01~)」")
+        # 연도 사이 하이픈은 전처럼 마디를 나눈다
+        self.assertEqual(km.segments("LG화학 상무-2019 포스코 이사"), ["LG화학 상무", "2019 포스코 이사"])
+
     def test_same_group_moves_are_not_flagged(self):
         flags, origins = km.person_flags("현대글로비스", "현대자동차 재경사업부장(상무)", WATCH)
         self.assertEqual((flags, origins), ([], []))
