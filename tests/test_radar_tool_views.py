@@ -469,6 +469,14 @@ class Views(unittest.TestCase):
         got = idx.check(item)
         self.assertEqual(got["status"], "similar_headlines")
         self.assertEqual([m["url"] for m in got["matches"]], ["https://example.com/a"])   # '관세'만 겹친 기사는 안 묶음
+        # 내식강(CORE)은 '내식성 철강'으로도 쓴다(12-18 관보 2026-25746 ↔ 12-19 글로벌이코노믹)
+        core = v.CoverageIndex({"items": [
+            {"title": "미국 상무부, 한국산 냉연강판 사용 태국산 내식성 철강 우회수출 예비...", "published": "2026-12-19T19:32:00+09:00",
+             "sourceName": "글로벌이코노믹", "url": "https://example.com/c", "companies": ["포스코"]}]}, None)
+        self.assertEqual(core.check({"companies": ["포스코"], "published": "2026-12-18",
+                                     "title": "Certain Corrosion-Resistant Steel Products From the Republic of Korea: Preliminary Affirmative "
+                                              "Determination of Circumvention of the Antidumping Duty and Countervailing Duty Orders"})["status"],
+                         "similar_headlines")
         # 고시일보다 8일 뒤 기사는 같은 유형이어도 안 묶는다
         far = dict(item, published="2026-12-08")
         self.assertEqual(idx.check(far)["status"], "none_in_index")
