@@ -2615,7 +2615,11 @@ export function stateEnvSection(doc, q = '', limit = 20, onlyNew = false, ctx = 
 }
 
 // Same-name doubt for a court notice's company (kr_insolvency_watch.pick): factory outside the court's region, several owners.
-export const identityNote = (ind) => `${ind?.regionMismatch ? ' · ⚠ 공장 주소가 관할 법원 지역 밖(다른 회사일 수 있음)' : ''}${(ind?.owners ?? 0) >= 2 ? ` · 같은 이름 공장 대표자 ${ind.owners}명${ind.anyRegion ? '(전국 사건을 받는 법원이라 주소로 못 가림 — 다른 회사일 수 있음)' : ''}` : ''}`;
+// 12-19 운영: 「디에스아이」 파산(대전회생법원)이 '같은 이름 공장 대표자 12명'으로만 떠 왜 B로 내려갔는지 줄에서 안 보였다 — 수집이 같은 이름 공장 중
+// 출입 업종 공장(아산 자동차 시트부품)을 골라 붙인 것이고, 대표자 3명부터 등급을 한 단계 내린다(kr_insolvency_watch.doubtful). 그 뜻을 적는다
+const ownersNote = (ind) => (ind.anyRegion ? '(전국 사건을 받는 법원이라 주소로 못 가림 — 다른 회사일 수 있음)'
+  : !ind.regionMismatch && ind.owners >= 3 ? '(그중 출입 업종 공장을 골라 붙임 — 다른 회사일 수 있음)' : '');
+export const identityNote = (ind) => `${ind?.regionMismatch ? ' · ⚠ 공장 주소가 관할 법원 지역 밖(다른 회사일 수 있음)' : ''}${(ind?.owners ?? 0) >= 2 ? ` · 같은 이름 공장 대표자 ${ind.owners}명${ownersNote(ind)}` : ''}`;
 
 // Building permits on the same parcel as a beat company's registered factory (kr-building feed), shown under kr_official.
 // 건축허가의 공장이 지금 공장등록 목록에 없으면(이름 규칙을 좁혀 계열사·판매점 공장이 빠진 뒤) 건축허가 감시가 다음 실행에서 'orphan'을
