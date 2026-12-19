@@ -835,6 +835,27 @@ class Mexico(unittest.TestCase):
         self.assertIn("관보 60/26호(게재일 미기재 — 절에 적힌 기간 끝 2026-12-16)", e["text"])
         self.assertEqual(next(x for x in doc2["notices"] if x["id"] == e["id"])["spanEnd"], "2026-12-16")
 
+    def test_stored_row_without_date_gets_span_end_backfilled_12_19(self):
+        # 12-19 운영: #2165 전에 저장된 기아 62/26호 줄은 다시 읽지 않는 호라 '게재일 미기재'만 남았다
+        get, _ = fake(PAGE, mx={57: MX57, 58: MX_EMPTY, 59: MX59})
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None, pdf=pdf_of)
+        mx62 = ("AÑO XXIV Publicación No. DGIRA/0060/26 SEMARNAT/DGIRA\n"
+                "2) RESOLUTIVOS EMITIDOS EN LAS OFICINAS DE REPRESENTACIÓN DE LA SEMARNAT, DEL 10 AL 16 DE DICIEMBRE DE\n"
+                "25 NUEVO LEÓN PESQUERÍA 19NL2024ED049 KIA MÉXICO, S. A. DE C. V. KIA SOLAR PANEL MIA PARTICULAR 25/OCT/24 02/DIC/26 25 AÑOS -\n")
+        get2, _ = fake(PAGE, mx={57: MX57, 58: MX_EMPTY, 59: MX59, 60: mx62})
+        doc2 = w.run(NOW + dt.timedelta(days=10), doc, get=get2, sleep=lambda s: None, pdf=pdf_of)
+        rid = "mx:19NL2024ED049:26-60"
+        old = next(x for x in doc2["notices"] if x["id"] == rid)          # 예전 저장 모양으로 되돌림
+        old.pop("spanEnd")
+        ev = next(e for e in doc2["events"] if e["id"] == rid)
+        ev["text"] = ev["text"].replace("호(게재일 미기재 — 절에 적힌 기간 끝 2026-12-16)", "호(날짜 미기재)")
+        for _ in range(2):                                                # 다음 실행들(새 호 없음) — 여러 번 돌아도 같은 결과
+            doc2 = w.run(NOW + dt.timedelta(days=11), doc2, get=get2, sleep=lambda s: None, pdf=pdf_of)
+            self.assertEqual(next(x for x in doc2["notices"] if x["id"] == rid)["spanEnd"], "2026-12-16")
+            text = next(e for e in doc2["events"] if e["id"] == rid)["text"]
+            self.assertIn("관보 60/26호(게재일 미기재 — 절에 적힌 기간 끝 2026-12-16)", text)
+            self.assertNotIn("날짜 미기재)", text)
+
     def test_new_year_reads_last_december_issue_then_starts_at_one(self):
         """해가 바뀐 첫 실행: 지난해 남은 호(61)를 먼저 읽고, 404가 나면 올해 1호부터."""
         calls = []

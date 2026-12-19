@@ -959,6 +959,18 @@ def mexico(now, prev, get, sleep, stamp, pdf=mx_pdf_text):
     known = {x["id"]: x for x in prev.get("notices") or [] if isinstance(x, dict) and str(x.get("id") or "").startswith("mx:")}
     events = [e for e in prev.get("events") or [] if isinstance(e, dict) and str(e.get("id") or "").startswith("mx:")]
     have = {e["id"] for e in events}
+    # 12-19 운영: 기간 끝 규칙(#2165)보다 먼저(12-18) 저장된 기아 62/26호 줄은 다시 읽지 않는 호라 kr 화면에 여전히 '게재일 미기재'만 —
+    # 저장된 절 제목으로 기간 끝을 채우고, 같은 줄의 레이더 사건 글도 같은 말로 고친다(여러 번 돌아도 같은 결과)
+    for rec in known.values():
+        if rec.get("posted") or rec.get("spanEnd"):
+            continue
+        gy = re.match(r"\d+/(\d{2})$", str(rec.get("gaceta") or ""))
+        span = mx_span_end(rec.get("section"), 2000 + int(gy.group(1)) if gy else now.year, now.date())
+        if span:
+            rec["spanEnd"] = span
+            for e in events:
+                if e["id"] == rec["id"] and not e.get("date"):
+                    e["text"] = str(e.get("text") or "").replace("호(날짜 미기재)", f"호(게재일 미기재 — 절에 적힌 기간 끝 {span})", 1)
     fresh_from = (now.date() - dt.timedelta(days=FRESH_DAYS)).isoformat()
     y = now.year
     first = not st.get("last")
