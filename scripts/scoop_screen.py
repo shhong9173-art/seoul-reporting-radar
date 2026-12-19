@@ -1052,6 +1052,21 @@ def promote_earlier(c, early):
         and not HOLDING_FILING.search(f"{c.get('title') or ''} {c.get('source') or ''}")
 
 
+# 12-20 운영: 한화솔루션 여천NCC 후보의 관련 보도에 같은 기사가 두 번 — 네이버가 준 http://www.inews24.com/view/2036249 와
+# 빙이 준 https://www.inews24.com/view/2036249. 주소를 견줄 때 http/https·www.·끝 '/'·utm 꼬리표는 같은 것으로 본다(기사 번호 쿼리는 그대로).
+def article_key(url):
+    u = str(url or "").strip()
+    if not u:
+        return ""
+    p = urlparse(u)
+    if not p.netloc:
+        return u
+    host = p.netloc.lower()
+    host = host[4:] if host.startswith("www.") else host
+    query = "&".join(q for q in p.query.split("&") if q and not q.lower().startswith("utm_"))
+    return f"{host}{p.path.rstrip('/')}{'?' + query if query else ''}"
+
+
 def judge(c, channels, *, now):
     since = (now - dt.timedelta(days=WINDOW_DAYS)).date()
     if article_day(c.get("since")):
@@ -1179,7 +1194,7 @@ def judge(c, channels, *, now):
             if rank and must and not patent_hit and not any(m in text for m in must):
                 # 같은 법의 다른 의원 개정안 기사(10-31 운영: 박덕흠 전기사업법 개정안 ↔ 박성훈 개정안 기사)
                 why, rank = f"낱말({', '.join(term_hits[:3])})은 겹치나 {'·'.join(must[:3])} 없음 — 다른 건 기사일 수 있음", 0
-            key = a.get("url") or a.get("title")
+            key = article_key(a.get("url")) or a.get("title")
             if key not in evidence or evidence[key]["rank"] < rank:
                 evidence[key] = {"title": a.get("title", "")[:160], "url": a.get("url"), "date": a.get("date"),
                                  "channel": ch, "why": why, "rank": rank, **title_numbers(a.get("title", ""), c)}
