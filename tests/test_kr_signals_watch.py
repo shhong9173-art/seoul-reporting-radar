@@ -643,6 +643,23 @@ class HyundaiKiaPair(unittest.TestCase):
         self.assertEqual(names("현대 중공업 계열 조선소 점검"), [])
         self.assertEqual(names("현대제철 당진 공장"), ["현대제철"])
 
+    def test_other_middle_dots_and_kept_rows_12_19(self):
+        """12-19 운영: 12-03 국토부 「현대·기아 등 자발적 시정조치(리콜)」 줄이 12-12 규칙 뒤에도 '기아'만 — 목록 두 쪽 밖으로 밀린
+        예전 줄은 출입처 이름을 다시 붙이지 않았다. 가운뎃점도 원문마다 글자가 다르다(ㆍ U+318D·‧·・)."""
+        pats = w.company_patterns(CFG)
+
+        def names(title):
+            return sorted({c for c, rx, rel in pats if not rel and rx.search(title)})
+        for dot in "ㆍ‧・･":
+            self.assertEqual(names(f"현대{dot}기아 등 자발적 시정조치(리콜)"), ["기아", "현대차"], dot)
+        old = {"id": "briefing:156792045", "title": "현대ㆍ기아 등 자발적 시정조치(리콜)", "date": NOW.date().isoformat(),
+               "ministry": "국토교통부", "url": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156792045",
+               "companies": ["기아"], "firstSeen": "2026-12-03T09:00:00+09:00", "isNew": False}
+        items, _ = w.briefing(CFG, NOW, {"briefing": [old]}, http(briefing_routes()))
+        by = {x["id"]: x for x in items}
+        self.assertEqual(by["briefing:156792045"]["companies"], ["기아", "현대차"])
+        self.assertEqual(by["briefing:156792045"]["firstSeen"], "2026-12-03T09:00:00+09:00")
+
 class BriefingLabor(unittest.TestCase):
     """11-21: 노사·안전 갈래 경쟁지 단독 20건 중 레이더가 먼저 잡은 것 0 — 고용노동부 보도자료(정책브리핑 A00001)를 더한다.
     출입처 공장 지역 지청의 감독·압수수색·부당노동행위, 고용·산업위기 지역(포항·서산), 출입 업종 낱말만(일반 고용정책은 뺀다)."""
