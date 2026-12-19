@@ -408,6 +408,15 @@ class Enrich(unittest.TestCase):
         self.assertIn("(-0.5%)", cand["filing"]["correctionLine"])
         self.assertEqual(cand["filing"]["correctionShort"], "정정: 계약금액 1,136억→1,130억(-0.5%) · 매출액대비 3.24→3.22 · NOK 973,149,813→968,511,813")
 
+    def test_corp_code_display_names_12_20(self):
+        # 레이더 표시 이름(S-OIL·LS지주·태광)도 고유번호 장부 이름으로 찾는다 — 화면에 '고유번호 없음'이 떴다
+        codes = {"companies": {"S-Oil": {"corp_code": "00138279"}, "LS": {"corp_code": "00105952"},
+                               "태광산업": {"corp_code": "00153393"}}}
+        self.assertEqual(f.corp_code_of("S-OIL", codes), "00138279")
+        self.assertEqual(f.corp_code_of("LS지주", codes), "00105952")
+        self.assertEqual(f.corp_code_of("태광", codes), "00153393")
+        self.assertIsNone(f.corp_code_of("태광그룹", codes))
+
     def test_budget_marks_unread(self):
         cands = [{"id": f"clue:{i}", "kind": "단서", "company": "X", "title": "X · 타인에대한채무보증결정",
                   "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=2026102680046{i}"} for i in range(3)]
