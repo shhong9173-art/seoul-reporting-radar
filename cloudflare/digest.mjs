@@ -3173,7 +3173,11 @@ function health(ctx, docs) {
       : /HTTP 429/.test(String(c.error ?? '')) && c.status === 'partial' ? ' — 호출 제한(HTTP 429) · 다음 실행에 이어 읽음'
       // 12-08: EU 관보 01:10 실행 'CBAM 목록 HTTPSConnectionPool(host=…'처럼 연결이 끊겨 일부만 못 읽은 것 — 원천 쪽 일시 장애일 수 있다
         : !c.calendarOnly && /HTTPSConnectionPool|ConnectionError|ConnectTimeout|ReadTimeout|RemoteDisconnected|Max retries/.test(String(c.error ?? '')) && c.status === 'partial'
-          ? ` — 원천 서버 연결 끊김${connWhere(c.error)} · 다음 실행에 다시` : '');
+          ? ` — 원천 서버 연결 끊김${connWhere(c.error)} · 다음 실행에 다시`
+          // 12-19: 나라장터 부정당제재는 오류 글 없이 곳 수(ok/of)와 오류 종류별 수(errors)만 적는다 — '이번 실행 처음 실패'만 보여
+          // 49곳 중 3곳(연결 실패)만 못 읽은 것인지 안 보였다(12-18 11:20 실행 46/49)
+          : c.status === 'partial' && !c.error && Number.isFinite(c.ok) && Number.isFinite(c.of) && c.of > c.ok && c.errors && typeof c.errors === 'object'
+            ? ` — ${c.of}곳 중 ${c.of - c.ok}곳 못 읽음(${Object.entries(c.errors).map(([k, n]) => `${fetchErrKo(k)} ${n}`).join('·')}) · 다음 실행에 다시` : '');
     // 12-11: 연속 실패가 3번 안 된 원천은 몇 번째인지 붙인다 — 12-11 20시 radar_health '확인할 곳 6곳' 가운데 넷(슬로바키아 등기 RPO 503 셋·
     // 튀르키예 관보 ConnectTimeout)은 직전 실행까지 정상이던 한 번 실패였는데, 이름만 보여 며칠째 고장인 곳(국회 회의록 7회)과 구분이 안 됐다
     const fresh = (c) => {
