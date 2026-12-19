@@ -126,10 +126,13 @@ def run(doc, token, *, post, now=None):
     dy, base_report = kx.BASE.get(report, (0, report))
     since_month = (int(year or now.year) + dy, int(rn.MONTH.get(base_report, "01")))
     events = [e for e in doc.get("events") or [] if isinstance(e, dict)]
+    retagged = 0
     for e in events:
         if e.get("kind") == KIND and isinstance(e.get("lines"), list):
-            e["lines"] = [retag(l) for l in e["lines"]]
-    counts = {"eligible": 0, "already": 0, "scanned": 0, "missing": 0, "failed": 0, "events": 0, "lines": 0}
+            new = [retag(l) for l in e["lines"]]
+            retagged += sum(a != b for a, b in zip(e["lines"], new))
+            e["lines"] = new
+    counts = {"eligible": 0, "already": 0, "scanned": 0, "missing": 0, "failed": 0, "events": 0, "lines": 0, "retagged": retagged}
     headers = ps._headers(token)
     fresh = []
     stale = set()
@@ -200,8 +203,10 @@ def main():
         print("::notice title=kr-report-words::정기보고서 감시 저장본 없음 — 건너뜀")
         return 0
     doc, c = run(doc, token, post=requests.post)
-    print(f"::notice title=kr-report-words::비교 대상 {c['eligible']} · 앞서 비교 {c['already']} · 이번 비교 {c['scanned']} · 원문 미리 넣기 전 {c['missing']} · 실패 {c['failed']} · 새 줄 있는 보고서 {c['events']}(줄 {c['lines']})")
-    if not c["scanned"]:
+    print(f"::notice title=kr-report-words::비교 대상 {c['eligible']} · 앞서 비교 {c['already']} · 이번 비교 {c['scanned']} · 원문 미리 넣기 전 {c['missing']} · 실패 {c['failed']} · 새 줄 있는 보고서 {c['events']}(줄 {c['lines']}) · 낱말 표시 고침 {c['retagged']}줄")
+    # 12-20: 다시 비교한 보고서가 없어도 저장된 줄의 낱말 표시를 고쳤으면 저장한다 — 12-19 #2157 뒤에도 모든 보고서가 이미 비교돼
+    # 저장을 건너뛰어 HL만도 줄이 화면에 계속 〔청산〕(실제는 지분 매각)으로 남았다.
+    if not c["scanned"] and not c["retagged"]:
         return 0
     status = ps.put("kr-report-notes", doc, token)
     print(f"::notice title=kr-report-words-push::기자 전용 저장소 전송 HTTP {status}")

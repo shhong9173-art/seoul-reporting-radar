@@ -61,7 +61,7 @@ class Words(unittest.TestCase):
         out, c = w.run(doc(), "t" * 43, post=post, now=NOW)
         self.assertEqual(sorted(sent), sorted([("dart-text-scan", "20261116000765", "20260814000765"), ("dart-text-scan", "20261113001597", "20260814001597"),
                                                ("dart-text-scan", "20261116001437", "20260814001437"), ("dart-text-scan", "20261116000003", "20260814000003")]))
-        self.assertEqual(c, {"eligible": 5, "already": 1, "scanned": 1, "missing": 1, "failed": 2, "events": 1, "lines": 2})
+        self.assertEqual(c, {"eligible": 5, "already": 1, "scanned": 1, "missing": 1, "failed": 2, "events": 1, "lines": 2, "retagged": 0})
         ev = [e for e in out["events"] if e["id"] == "rptword:20261116000765"][0]
         self.assertEqual(ev["lines"], ["〔가동중단〕 여수 NPG 공정은 2026년 12월 가동중단 예정입니다", "〔매각〕 대산 SM 공장 매각 협상을 진행 중입니다"])   # 무거운 낱말 먼저
         self.assertEqual((ev["kind"], ev["tier"], ev["company"], ev["url"]), (w.KIND, "B", "LG화학", "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000765"))
@@ -129,6 +129,28 @@ class Words(unittest.TestCase):
         self.assertEqual(lines[4], "… 그 밖 3줄")
         other = [e for e in out["events"] if e["id"] == "rptnote:00356361:202611014:after"][0]
         self.assertEqual(other["lines"], ["〔앞 보고서에도 있던 건〕 2026년 10월 여수 NPG 공정을 매각하기로 결정하였습니다"])
+
+    def test_main_saves_when_only_stored_lines_were_retagged_12_20(self):
+        # 12-20 kr_signals(report): #2157 뒤에도 HL만도 줄이 화면에 〔청산〕 — 모든 보고서를 이미 비교해 저장을 건너뛰었다.
+        # 다시 비교한 보고서가 없어도 낱말 표시를 고쳤으면 저장하고, 고칠 것도 없으면 그대로 건너뛴다.
+        from unittest import mock
+        d = doc()
+        d["companies"] = {"기아": d["companies"]["기아"]}
+        d["events"].append({"id": "rptword:20261116000213", "kind": w.KIND, "company": "HL만도", "lines": [
+            "〔청산〕 (2) 합병.분할.자산양수도.청산 등에 관한 사항HL Klemove India Private Limited는 2026년 8월 24일 약 30%의 지분을 GABRIEL INDIA LIMITED에 매각하였습니다."]})
+        put = mock.Mock(return_value=200)
+        with mock.patch.dict("os.environ", {"MCP_ACCESS_TOKEN": "t" * 43}), mock.patch.object(w.ps, "get", return_value=d), \
+                mock.patch.object(w.ps, "put", put), mock.patch("requests.post", side_effect=AssertionError("다시 비교하지 않음")):
+            self.assertEqual(w.main(), 0)
+        put.assert_called_once()
+        saved = put.call_args[0][1]
+        line = [e for e in saved["events"] if e["id"] == "rptword:20261116000213"][0]["lines"][0]
+        self.assertTrue(line.startswith("〔매각〕 (2)"), line)
+        put.reset_mock()
+        with mock.patch.dict("os.environ", {"MCP_ACCESS_TOKEN": "t" * 43}), mock.patch.object(w.ps, "get", return_value=saved), \
+                mock.patch.object(w.ps, "put", put), mock.patch("requests.post", side_effect=AssertionError("다시 비교하지 않음")):
+            self.assertEqual(w.main(), 0)
+        put.assert_not_called()
 
     def test_rescan_with_no_lines_drops_old_version_event(self):
         d = doc()
