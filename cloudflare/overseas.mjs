@@ -1704,7 +1704,8 @@ export async function usRecalls(ctx, args) {
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
     out.push(`\n${x.isNew ? '[신규] ' : ''}${x.received} · ${x.campaign} · ${(x.why ?? []).map((w) => `${partyLabel(w.name)}(${w.role})`).join(' · ')}`);
-    out.push(`   잡힌 사실: ${(x.makes ?? []).join('·')} ${x.models} · ${x.component} · 대상 ${Number(x.affected ?? 0).toLocaleString('en-US')}대${x.doNotDrive ? ' · 운행 중지 권고' : ''}${x.parkOutside ? ' · 실외 주차 권고' : ''}`);
+    // 12-19: 제조사가 둘 이상이면 제조사별 차종 줄(modelsByMake) — 'ACURA·HONDA ACCORD 2013'처럼 제조사를 앞에 몰아 적지 않는다
+    out.push(`   잡힌 사실: ${x.modelsByMake ?? `${(x.makes ?? []).join('·')} ${x.models}`} · ${x.component} · 대상 ${Number(x.affected ?? 0).toLocaleString('en-US')}대${x.doNotDrive ? ' · 운행 중지 권고' : ''}${x.parkOutside ? ' · 실외 주차 권고' : ''}`);
     // 12-12 운영: 300자에서 자른 원문이 'high abso'·'fail to compl'처럼 끝 표시 없이 끊겼다 — 자르면 …
     out.push(`   결함(원문): ${cut(x.defect, 300)}`);
     if (x.supplierBox) out.push(`   원보고서 공급사 칸(원문): ${supplierBoxText(x.supplierBox)}`);

@@ -98,6 +98,7 @@ def campaigns(rows, since):
         c["makes"].add(x["MAKETXT"].upper())
         if x["MODELTXT"]:
             c["models"].add((x["MODELTXT"].upper(), x["YEARTXT"]))
+            c.setdefault("byMake", {}).setdefault(x["MAKETXT"].upper(), set()).add((x["MODELTXT"].upper(), x["YEARTXT"]))
         if x["MFR_COMP_NAME"]:
             c["parts"].add(x["MFR_COMP_NAME"])
         try:
@@ -119,6 +120,15 @@ def model_line(models):
         ys = sorted(by[m])
         parts.append(f"{m} {ys[0]}" + (f"~{ys[-1]}" if len(ys) > 1 else "") if ys else m)
     return ", ".join(parts[:8]) + (f" 외 {len(parts) - 8}" if len(parts) > 8 else "")
+
+
+def models_by_make(c):
+    """제조사가 둘 이상인 리콜의 차종 줄을 제조사별로(12-19). 화면이 'ACURA·HONDA ACCORD 2013, CIVIC …'처럼 제조사를 앞에 몰아 적어
+    어코드가 아큐라 차종처럼 읽혔다(혼다 26V765 — 아큐라 RDX·ILX와 혼다 어코드·시빅·CR-V). 제조사 하나면 None(화면은 예전대로)."""
+    by = c.get("byMake") or {}
+    if len(by) < 2:
+        return None
+    return " · ".join(f"{mk} {model_line(by[mk])}" for mk in sorted(by))[:400]
 
 
 def classify(c):
@@ -342,7 +352,7 @@ def run(*, now, previous=None, get=None, sleep=time.sleep):
         rid = f"nhtsa:{camp}"
         old = prev.get(rid, {})
         out[rid] = {"id": rid, "campaign": camp, "received": c["received"], "type": c["type"], "makes": sorted(c["makes"]),
-                    "models": model_line(c["models"]), "component": c["component"][:160], "maker": c["maker"][:80],
+                    "models": model_line(c["models"]), **({"modelsByMake": mbm} if (mbm := models_by_make(c)) else {}), "component": c["component"][:160], "maker": c["maker"][:80],
                     "affected": c["affected"], "defect": c["defect"][:700], "consequence": c["consequence"][:400], "remedy": c["remedy"][:300],
                     "parts": sorted(c["parts"])[:5], "doNotDrive": c["doNotDrive"], "parkOutside": c["parkOutside"],
                     "why": why, "beat": sorted({w["beat"] for w in why if w["beat"]}), "url": PAGE + camp[:6],

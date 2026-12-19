@@ -6448,6 +6448,27 @@ test('us_recalls(12-12): 300자에서 자른 결함·조사 요약 원문 끝에
   assert.ok(summary.endsWith('…') && summary.length <= 301, summary);
 });
 
+test('us_recalls(12-19): 제조사가 둘 이상이면 잡힌 사실에 차종을 제조사별로, 없으면 예전대로', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const doc = { schema: 'us_recalls/v1', generatedAt: '2026-12-19T17:10:00+09:00', windowDays: 21,
+    checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok', rows: 1 }], rules: [],
+    recalls: [
+      { id: 'nhtsa:26V765000', campaign: '26V765000', received: '2026-11-19', makes: ['ACURA', 'HONDA'], models: 'ACCORD 2013, CIVIC 2012~2013, ILX 2013',
+        modelsByMake: 'ACURA ILX 2013 · HONDA ACCORD 2013, CIVIC 2012~2013', component: 'AIR BAGS', affected: 810592,
+        defect: 'Takata inflator.', url: 'https://www.nhtsa.gov/recalls?nhtsaId=26V765', why: [{ role: '제조사(출입처 브랜드)', beat: '혼다코리아', name: '혼다' }], firstSeen: '2026-12-19T17:10:00+09:00', isNew: true },
+      { id: 'nhtsa:26V791000', campaign: '26V791000', received: '2026-11-30', makes: ['MERCEDES-BENZ'], models: 'CLA 2027', component: 'STEERING', affected: 145,
+        defect: 'The locking pawl may be damaged.', url: 'https://www.nhtsa.gov/recalls?nhtsaId=26V791', why: [{ role: '제조사(출입처 브랜드)', beat: '벤츠코리아', name: '벤츠' }], firstSeen: '2026-12-19T17:10:00+09:00', isNew: true }],
+    invLookbackDays: 120, investigations: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-recalls', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('us_recalls', {}, opts)).text;
+  assert.match(t, /잡힌 사실: ACURA ILX 2013 · HONDA ACCORD 2013, CIVIC 2012~2013 · AIR BAGS/);
+  assert.doesNotMatch(t, /ACURA·HONDA ACCORD/);
+  assert.match(t, /잡힌 사실: MERCEDES-BENZ CLA 2027 · STEERING/);
+  const r = (await call('radar_today', { hours: 72 }, opts)).text;
+  assert.match(r, /미국 리콜 26V765000 접수 2026-11-19 · ACURA ILX 2013 · HONDA ACCORD 2013, CIVIC 2012~2013 · AIR BAGS/);
+});
+
 test('us_recalls: consumer complaint spikes (pre-recall signal) are B, C after a same-part recall, and never A', async () => {
   const opts = PRIVATE();
   const env = opts.env;
