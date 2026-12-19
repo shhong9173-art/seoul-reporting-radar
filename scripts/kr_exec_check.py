@@ -991,8 +991,12 @@ def run(key, *, now=None, previous=None, exec_doc=None, market_doc=None, get=Non
 
 def annotate(doc):
     """격리 검증(공개 로그): 건수만 — 11-22까지는 표시된 사람의 회사·직위·가린 이름·제재 내용 문장을 찍어 누구인지 알 수 있었다."""
+    # 12-19: 한도 대기(error 없는 partial+pending)를 '실패'에 섞어 찍어 push 실행(--news-budget 40)이 늘 '네이버 뉴스(partial)' 실패로 읽혔다
+    wait = [c for c in doc["checks"] if c["status"] == "partial" and c.get("pending") and not c.get("error")]
+    bad = [c for c in doc["checks"] if c["status"] not in ("ok", "no_data") and c not in wait]
     print(f"::notice title=kr-exec-check-summary::{json.dumps(doc['counts'], ensure_ascii=False)} · 실패 "
-          + ", ".join(f"{c['source']}({c.get('error', c['status'])})" for c in doc["checks"] if c["status"] not in ("ok", "no_data")))
+          + ", ".join(f"{c['source']}({c.get('error', c['status'])})" for c in bad)
+          + ("" if not wait else " · 대기 " + ", ".join(f"{c['source']} {c['pending']}{c.get('pendingUnit', '')}" for c in wait)))
     by = {}
     for p in doc["people"]:
         for f in p["flags"]:
