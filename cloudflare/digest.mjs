@@ -2304,6 +2304,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         ? `${e.company} ${e.period ?? ''} 보고서${filed ? `(접수 ${filed})` : ''} 타법인 출자 현황의 ${e.kind} ${lines.length}곳${more ? `(${more.replace(/^…\s*/, '')} 더)` : ''}: `
           + `${lines.slice(0, 2).map((l) => `「${l.slice(0, 220)}」`).join(' / ')}${lines.length > 2 ? ' …' : ''}`
           + ` (표 값 그대로 — 단위는 보고서 표 머리. 감액·정리 사유와 영향은 원문 주석·회사 확인${e.late ? ' · 접수 뒤 늦게 읽음' : ''})`
+          + `${(e.pairs ?? []).length ? ` · 짝: ${(e.pairs ?? []).slice(0, 2).map((p) => String(p).slice(0, 160)).join(' / ')}` : ''}`
         : `${e.company} ${e.period ?? ''} 보고서${filed ? `(접수 ${filed})` : ''}에 앞 보고서에 없던 ${e.kind} ${lines.length}줄${more ? `(${more.replace(/^…\s*/, '')} 더)` : ''}: `
         + `${lines.slice(0, 2).map((l) => `「${l.slice(0, 220)}」`).join(' / ')}${lines.length > 2 ? ' …' : ''}`
         + ` (자동 비교 — 서식이 바뀌면 옛 줄이 새 줄로 보일 수 있고, 사건 자체는 앞서 보도됐을 수 있다. 시점·금액·사유는 원문·회사 확인${e.late ? ' · 접수 뒤 늦게 읽음' : ''})`,

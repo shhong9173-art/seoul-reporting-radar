@@ -592,6 +592,50 @@ def invest_events(key, names, codes, notes, prev_events, *, now, stamp, year, re
     return events, checks
 
 
+def inv_name_key(line):
+    """표 줄 '〔OCI 스페셜티(주) (*3)(*4)〕 …' → 'oci스페셜티' — 띄어쓰기·(주)·㈜·주식회사·각주 표시를 뺀 법인 이름."""
+    m = re.match(r"〔([^〕]+)〕", str(line or ""))
+    if not m:
+        return ""
+    t = re.sub(r"\(\*?\d+\)|\*\d+", "", m.group(1))
+    t = re.sub(r"\(주\)|㈜|주식회사|\(유\)|유한회사", "", t)
+    return re.sub(r"[\s.,·\-]", "", t).lower()
+
+
+def link_group_moves(events):
+    """12-20: 한 회사가 '전량 정리'한 법인을 같은 기간 다른 출입처가 '올해 새 출자'로 적었으면 줄마다 짝을 붙인다(pairs).
+    OCI홀딩스 'OCI 스페셜티(주) 22,428→-'와 OCI 'OCI스페셜티(주) 35,769 (최초 취득 2026.07.16)'처럼 그룹 안 지분 이동을
+    밖으로 판 것처럼 읽지 않게. 짝은 매 실행 새로 정한다(앞 실행에서 가져온 사건의 옛 짝은 버림)."""
+    inv = [e for e in events if isinstance(e, dict) and re.match(r"rptnote:[^:]+:[^:]+:inv(new|exit)$", str(e.get("id") or ""))]
+    seen = {}
+    for e in inv:
+        _, _, period, kind = e["id"].split(":")
+        for line in e.get("lines") or []:
+            k = inv_name_key(line)
+            if len(k) >= 3:
+                seen.setdefault((period, kind, k), []).append(e.get("company"))
+    out = []
+    for e in events:
+        if not any(e is x for x in inv):
+            out.append(e)
+            continue
+        _, _, period, kind = e["id"].split(":")
+        other = "invnew" if kind == "invexit" else "invexit"
+        pairs = []
+        for line in e.get("lines") or []:
+            k = inv_name_key(line)
+            who = [c for c in seen.get((period, other, k), []) if c and c != e.get("company")] if len(k) >= 3 else []
+            if who:
+                name = re.match(r"〔([^〕]+)〕", line).group(1)
+                did = "올해 새로 출자" if kind == "invexit" else "전량 정리"
+                pairs.append(f"〔{name}〕 같은 법인을 {'·'.join(dict.fromkeys(who))}가 같은 기간 {did} — 그룹 안 지분 이동일 수 있음")
+        e = {k: v for k, v in e.items() if k != "pairs"}
+        if pairs:
+            e["pairs"] = pairs
+        out.append(e)
+    return out
+
+
 def report_of(rows, year, report):
     """공시 목록에서 그 기간 정기보고서의 (접수번호, 접수일) — 정정이 있으면 가장 늦게 낸 것."""
     want = f"{REPORT_NAME[report]} ({year}.{MONTH[report]})"
@@ -767,6 +811,7 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
     cutoff = (now - dt.timedelta(days=120)).isoformat()
     events += [e for e in old_events if e["id"] not in ids and str(e.get("detectedAt") or "") >= cutoff
                and not (invest and not stopped and ":inv" in e["id"] and e["id"].split(":")[2] == period)]   # 이번 기간 출자 사건은 위에서 다시 정했다(DART가 멈춘 실행은 지킨다)
+    events = link_group_moves(events)
     bad = [c for c in checks if c["status"] in ("failed", "partial")]
     waiting = [c for c in checks if c["status"] == "waiting"]
     return {"schema": SCHEMA, "generatedAt": stamp, "period": {"year": year, "report": report, "label": kx.period_label(year, report)},

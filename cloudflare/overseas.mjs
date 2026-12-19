@@ -3683,6 +3683,8 @@ async function reportNotesSection(ctx, q, days, limit) {
       + `${e.late ? ' · 늦게 읽음(알림 안 검)' : ''}${e.baseline ? ' · 접수 14일 지나 처음 읽음(오늘의 레이더에 안 올림)' : ''}`);
     const ls = /^rptword:/.test(String(e.id ?? '')) ? foldSameFact(e.lines) : (e.lines ?? []).map((l) => ({ l, n: 0 }));
     for (const { l, n } of ls.slice(0, q ? 9 : 4)) out.push(`   ${String(l).startsWith('…') ? l : `${inv ? '표 줄' : '새 줄'}: ${String(l).slice(0, q ? 600 : 300)}${n ? ` (같은 사실을 보고서 다른 대목에서 ${n}번 더 적음)` : ''}`}`);
+    // 12-20: 같은 법인을 다른 출입처가 같은 기간 새로 출자·전량 정리 — 그룹 안 지분 이동(밖으로 판 게 아닐 수 있음)
+    if (inv) for (const p of (e.pairs ?? []).slice(0, 3)) out.push(`   짝: ${String(p).slice(0, 200)}`);
     if (inv) out.push('   읽는 법: 타법인 출자 현황 표 값 그대로(단위는 보고서 표 머리 — 백만원인 회사가 많음). 평가손익은 기초→기말 사이 장부가 평가 변동, 피출자 법인 순손익은 최근 사업연도');
     if (!q && ls.length > 4) out.push(`   … 나머지는 company=${e.company}로`);
     // id를 같이 적는다 — 처리 기록(package_save item_ids)을 보고서 주소가 아니라 이 대목 id로 남기게(보고서 한 편에 여러 건이 있다)
