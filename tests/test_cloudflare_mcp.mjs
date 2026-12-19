@@ -11362,6 +11362,17 @@ test('수집 상태(12-19): 연결 끊김 괄호에 파이썬 오류 이름 대�
   assert.doesNotMatch(h, /ConnectTimeout|RemoteDisconnected/);
 });
 
+test('수집 상태(12-19): 오류 글 없이 곳 수만 적는 일부 실패(나라장터 부정당제재)는 몇 곳 중 몇 곳을 왜 못 읽었는지', async () => {
+  const opts = PRIVATE();
+  await worker.fetch(new Request(ORIGIN + '/ingest/procurement-sanctions', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'procurement_sanctions/v1', generatedAt: '2026-12-18T11:27:00+09:00', status: 'partial',
+      checks: [{ source: '나라장터 부정당제재업체', status: 'partial', returned: 0, calls: 57, ok: 46, of: 49, errors: { ConnectionError: 3 } }],
+      counts: {}, fields: [], companies: [], events: [], rules: [] }) }), opts.env, {});
+  const h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-18T05:00:00Z') })).text;
+  assert.match(h, /나라장터 부정당제재: 일부 실패 1건\(나라장터 부정당제재업체 — 49곳 중 3곳 못 읽음\(연결 실패 3\) · 다음 실행에 다시\)/);
+  assert.doesNotMatch(h, /ConnectionError/);
+});
+
 test('수집 상태(12-18): 원천 쪽 사정이 확인된 연속 실패가 7일을 넘으면 확인할 곳(⚠)이 아니라 안내 줄로 — 그 부분은 여전히 미확인', async () => {
   const opts = PRIVATE();
   const K = '한전 전자입찰';
