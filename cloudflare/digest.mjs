@@ -1606,7 +1606,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const gl = odd.length ? memoGloss(odd[0]) : null;
     const memo = odd.length ? ` · 결정문 목차에 흔치 않은 항목(관보 부록 원문): "${String(odd[0]).slice(0, 160)}"${gl ? `(풀이: ${gl})` : ''}${odd.length > 1 ? ` 외 ${odd.length - 1}` : ''}`
       : (x.memoNamed ?? []).length ? ` · 결정문 목차에 출입처: "${String(x.memoNamed[0]).slice(0, 120)}"` : '';
-    // 출입처 세율이 같은 사건 직전 판정보다 5%p 넘게 바뀌거나 0.5% 미만↔5% 이상(새 조사는 처음 5% 이상)이면 A(10-08 도금강판 0%→23.40% → 10-30 [단독])
+    // 출입처 세율이 같은 사건 직전 판정보다 5%p 넘게 바뀌거나 0.5% 미만↔2% 이상(12-19 — 5%에서 낮춤, 송유관 4.55%→0% 단독)(새 조사는 처음 5% 이상)이면 A(10-08 도금강판 0%→23.40% → 10-30 [단독])
     const changed = x.rateChange ?? [];
     const rates = names.length || changed.length ? rateText(x) : '';
     const kind = changed.length ? '미국 관보 세율 변화' : odd.length ? '미국 관보 결정문 목차' : '미국 관보';

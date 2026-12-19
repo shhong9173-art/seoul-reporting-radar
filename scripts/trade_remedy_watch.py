@@ -830,8 +830,13 @@ def prior_rates(row, dockets, *, get, sleep, budget):
     return {"docket": dockets[0] if dockets else None, "none": True, "complete": True}, used, None
 
 
+DEMIN_JUMP = 2.0   # 12-19: 미소마진(0.5% 미만)과 이 세율 이상 사이를 오가면 '크게 바뀜'(관세가 사라짐·새로 붙음)
+
+
 def rate_change(row):
-    """출입처 세율이 직전 최종(없으면 직전 예비) 판정보다 크게 바뀐 회사: [(회사, 지금, 직전)]. 5%p 이상 차이, 또는 0.5% 미만↔5% 이상."""
+    """출입처 세율이 직전 최종(없으면 직전 예비) 판정보다 크게 바뀐 회사: [(회사, 지금, 직전)]. 5%p 이상 차이, 또는 0.5% 미만↔2% 이상.
+    12-19: 0.5% 미만(행정재심 미소마진 — 현금 예치 없음)↔5% 이상만 보던 것을 2% 이상으로 낮췄다. 용접 송유관 최종(12-16, 세아제강
+    4.55%→0.00%)이 B로 남았는데 0.6시간 뒤 다른 매체가 '[단독] 美, 한국산 송유관 반덤핑 관세 0%→…'를 냈다 — 관세가 사라지거나 새로 붙는 것이 기사다."""
     table, prior = row.get("rateTable") or {}, row.get("prior") or {}
     if not table.get("rates") or NOT_RATE_CASE.search(row.get("title") or ""):
         return []
@@ -849,7 +854,7 @@ def rate_change(row):
         if before is None:
             continue
         now_r = v["rate"]
-        if abs(now_r - before) >= 5 or (before < 0.5 <= 5 <= now_r) or (now_r < 0.5 <= 5 <= before):
+        if abs(now_r - before) >= 5 or (before < 0.5 and now_r >= DEMIN_JUMP) or (now_r < 0.5 and before >= DEMIN_JUMP):
             out.append((company, now_r, before))
     return out
 
