@@ -1351,6 +1351,26 @@ class LaterResumeNote(unittest.TestCase):
         self.assertTrue(down["text"].endswith("멈춘 배출구 모두 다시 값"), down["text"])
         self.assertIn("짧은 멈춤이라 C로 바로잡음", down["text"])
 
+    def test_stack_back_by_number_without_event_is_read_from_stop_log_12_19(self):
+        # 12-19 21:31 운영: 동국제강 인천 9번(평소 18.1→1.6, 12-14 08:00부터)은 '가동중지' 신고가 아니라 해제 이벤트 없이 숫자로 돌아왔는데
+        # B 줄은 '아직 멈춤 2개'로 남았다 — 멈춤 기록(stopLog)에 그 멈춤이 끝났으면 돌아온 것으로 적는다
+        sid = "동국제강:동국제강(주)"
+        text = ("동국제강㈜: 평소 움직이던 배출구 5개 중 3개가 3번 연속 평소의 10% 아래 — 7번(평소 30.1→최근 0.0, 측정 2026-12-18 15:30, 멈춤 12-18 08:30부터), "
+                "11번(평소 21.8→최근 0.0, 측정 2026-12-18 15:30, 멈춤 12-14 17:00부터), 9번(평소 18.1→최근 1.6, 측정 2026-12-18 15:30, 멈춤 12-14 08:00부터)")
+        down = {"id": f"stk:down:{sid}:2026-12-18", "kind": "사업장 가동 중단 신호", "tier": "B", "detectedAt": "2026-12-18T17:00:00+09:00", "text": text}
+        after = {"id": f"stk:resume:{sid}:2026-12-18:11", "kind": "배출구 가동중지 해제", "tier": "C", "detectedAt": "2026-12-18T21:20:00+09:00",
+                 "text": "동국제강㈜: '가동중지'였던 배출구 1개가 다시 측정값을 보냄 — 11번('가동중지', 처음 본 측정 12-14 17:00 → 지금 35.58)"}
+        sites = {sid: {"id": sid, "stacks": {
+            "9": {"stopLog": [["2026-12-08 08:00", "2026-12-11 17:00"], ["2026-12-14 08:00", "2026-12-19 05:00"]]},   # 이번 멈춤이 끝남
+            "7": {"stoppedSince": "2026-12-18 08:30", "stopLog": [["2026-12-10 11:00", "2026-12-13 02:00"]]}}}}            # 앞선 멈춤만 — 아직 멈춤
+        w.note_later_resumes([down, after], sites)
+        self.assertTrue(down["text"].endswith(" — 이후 다시 값: 11번(12-18 21:20) · 9번(12-19 05:00) · 아직 멈춤 1개(이 감시가 본 범위)"), down["text"])
+        # 줄보다 먼저 끝난 멈춤 기록(같은 시작이라도)은 세지 않는다
+        down["text"] = text
+        sites[sid]["stacks"]["9"]["stopLog"][-1] = ["2026-12-14 08:00", "2026-12-18 11:00"]
+        w.note_later_resumes([down, after], sites)
+        self.assertTrue(down["text"].endswith(" — 이후 다시 값: 11번(12-18 21:20) · 아직 멈춤 2개(이 감시가 본 범위)"), down["text"])
+
 
 class SiteAreaInLine(unittest.TestCase):
     """12-19 radar_today: 동국제강 '동국제강㈜: 평소 움직이던 배출구 5개 중 3개…' B 줄이 인천 사업장인데 이름에 자리가 없어

@@ -446,8 +446,15 @@ LATER_BACK_TAIL = re.compile(r" — 이후 다시 값: [^—]*")
 RESUMED_CODE = re.compile(r"(\S+?)번\('")
 
 
-def note_later_resumes(events):
-    """B '사업장 가동 중단 신호' 뒤에 같은 사업장 '가동중지 해제'·'재가동 신호'가 그 중단 줄의 배출구를 다시 적으면 꼬리말로 남긴다."""
+# 12-19 운영: 숫자가 평소의 10% 아래로 떨어졌다 다시 오른 배출구(가동중지 신고가 아님)는 '가동중지 해제' 이벤트가 없고, 사업장 절반이
+# 안 돌아오면 '재가동 신호'도 안 난다 — 동국제강 인천 9번(12-14 08:00부터)이 지금은 멈춤이 아닌데 B 줄은 '아직 멈춤 2개'로 남았다.
+# 배출구 멈춤 기록(stopLog: [시작, 끝])에서 그 줄의 멈춤 시작과 같은 멈춤이 줄 뒤에 끝났으면 돌아온 것으로 센다.
+STOP_START = re.compile(r"(\S+?)번\(평소[^)]*?멈춤 (\d\d-\d\d \d\d:\d\d)부터")
+
+
+def note_later_resumes(events, sites=None):
+    """B '사업장 가동 중단 신호' 뒤에 같은 사업장 '가동중지 해제'·'재가동 신호'가 그 중단 줄의 배출구를 다시 적으면 꼬리말로 남긴다.
+    sites를 주면 이벤트 없이 숫자로 돌아온 배출구도 멈춤 기록(stopLog)에서 찾는다."""
     downs = [e for e in events if e.get("kind") == "사업장 가동 중단 신호" and str(e.get("id") or "").startswith("stk:down:")]
     for d in downs:
         sid = str(d["id"])[len("stk:down:"):].rsplit(":", 1)[0]
@@ -469,6 +476,14 @@ def note_later_resumes(events):
             for c in got:
                 if c in codes and c not in back:
                     back[c] = when
+        stacks = ((sites or {}).get(sid) or {}).get("stacks") or {}
+        for c, start in STOP_START.findall(text):
+            if c in back or c not in codes or not isinstance(stacks.get(c), dict):
+                continue
+            ends = [str(e[1]) for e in stacks[c].get("stopLog") or [] if isinstance(e, list) and len(e) == 2
+                    and str(e[0])[5:16] == start and str(e[1]).replace(" ", "T")[:16] > at[:16]]
+            if ends:
+                back[c] = ends[0]
         if back:
             d["text"] = text + f" — {LATER_BACK_NOTE}: " + " · ".join(f"{c}번({back[c][5:16].replace('T', ' ')})" for c in codes if c in back) + (
                 " · 멈춘 배출구 모두 다시 값" if len(back) == len(codes) else f" · 아직 멈춤 {len(codes) - len(back)}개(이 감시가 본 범위)")
@@ -1456,7 +1471,7 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
     collapse_long_gone(allev)
     retier_repeat_downs(allev)
     retier_short_downs(allev)
-    note_later_resumes(allev)
+    note_later_resumes(allev, sites)
     fix_long_restart_notes(allev)
     cap_tiers(allev)
     total_terms = sum(len(c["terms"]) for c in cfg["companies"])
