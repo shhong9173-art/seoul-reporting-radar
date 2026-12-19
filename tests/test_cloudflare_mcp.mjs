@@ -1880,7 +1880,7 @@ test('무역구제(12-19): 조회 실패한 쿼터는 범위를 모른다 — �
   const post = await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
   assert.equal(post.status, 200);
   const r = await call('trade_remedies', { section: 'quota' }, { path: `/mcp/${TOKEN}`, env });
-  assert.match(r.text, /\[EU 철강 쿼터 · 2026-10-01 분기\] 4개\(한국 전용 1 · 공동 0 · 범위 미확인 3\(조회 실패\)\)/);
+  assert.match(r.text, /\[EU 철강 쿼터 · 2026-10-01 분기\] 4개\(한국 전용 1 · 공동 0 · 범위 미확인 3\(조회 실패 2 · 이번 조회 실패·직전 값 1\)\)/);
   assert.match(r.text, /099854 후판 · 범위 미확인 · 초기 136,000t/);
   assert.doesNotMatch(r.text, /undefined/);
 });
