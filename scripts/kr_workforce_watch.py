@@ -379,19 +379,20 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                 held.pop(co)   # 미뤘던 회사 사업장이 다시 보임
 
             # 새 공사·용역 현장: 상세(적용일·가입자·업종)를 붙여 A는 하나씩, B는 출입처별로 묶어서
+            # 12-20 운영: 상세 읽기 상한(PROJECT_DETAIL_MAX)을 회사 순서대로 쓰니 앞 회사(포스코) B 묶음이 상한을 다 써
+            # 뒤 회사(현대제철)의 A 현장이 '적용일 미확인 · 가입자 ?명'으로 떴다 — 모든 회사의 A를 먼저 읽는다
             reads = 0
+            for r in sorted((r for recs in by_company_new.values() for r in recs), key=lambda r: r["tier"]):
+                if reads >= PROJECT_DETAIL_MAX or left() < 60:
+                    break
+                reads += 1
+                try:
+                    _, d = api.call("getDetailInfoSearchV2", {"seq": r["seq"]}, rows=1)
+                except ApiError:
+                    continue
+                d0 = d[0] if d else {}
+                r.update(adptDt=d0.get("adptDt"), members=num(d0.get("jnngpCnt")), industry=d0.get("vldtVlKrnNm"))
             for company, recs in by_company_new.items():
-                recs.sort(key=lambda r: r["tier"])
-                for r in recs:
-                    if reads >= PROJECT_DETAIL_MAX or left() < 60:
-                        break
-                    reads += 1
-                    try:
-                        _, d = api.call("getDetailInfoSearchV2", {"seq": r["seq"]}, rows=1)
-                    except ApiError:
-                        continue
-                    d0 = d[0] if d else {}
-                    r.update(adptDt=d0.get("adptDt"), members=num(d0.get("jnngpCnt")), industry=d0.get("vldtVlKrnNm"))
                 for r in [r for r in recs if r["tier"] == "A"]:
                     emit(f"wf:proj:{r['id']}", "새 공사 현장", "A", company, latest, _project_line(r))
                 # 1년 넘은 현장(이번에 처음 잡힘)은 묶음 뒤로 — 6곳만 보여 줄 때 실제 새 공사가 먼저 보이게
