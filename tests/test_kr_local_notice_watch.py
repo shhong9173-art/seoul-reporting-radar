@@ -80,6 +80,10 @@ class Local(unittest.TestCase):
         self.assertEqual(w.classify("포스코퓨처엠 광양 양극재 공장 증설"), ("C", []))  # 포스코퓨처엠은 포스코가 아님(공장 증설만 C)
         self.assertEqual(w.classify("(주)동성케미컬 신평공장 증설 관련 건축허가 공고"), ("A", ["동성케미칼"]))  # 법인 이름은 '케미컬'
         self.assertTrue(any(c == "울산 북구" for c, _, _ in w.CITIES))
+        # 12-19: 태광산업 공장이 있는 울산 남구·양산시의 '이 시·군의 출입처 공장'에 태광이 빠져 있었다(공장등록 확인)
+        plants = {c: p for c, _, p in w.CITIES}
+        self.assertIn("태광", plants["울산 남구"])
+        self.assertIn("태광", plants["양산시"])
 
     def test_routine_power_transfers_and_bids_without_a_beat_name_are_dropped(self):
         # 10-27~10-30 운영 참고(C) 줄 실제 제목

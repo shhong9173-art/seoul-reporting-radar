@@ -57,7 +57,8 @@ CITIES = [
     ("아산시", "https://eminwon.asan.go.kr", "현대차"),
     ("여수시", "https://eminwon.yeosu.go.kr", "GS칼텍스·DL케미칼·한화솔루션·LG화학·롯데케미칼·금호석유화학"),
     ("울주군", "http://eminwon.ulju.ulsan.kr", "고려아연·LS MnM·현대차·S-OIL(온산)"),
-    ("울산 남구", "https://eminwon.ulsannamgu.go.kr", "현대모비스·고려아연·롯데케미칼(울산)·금호석유화학(LATEX)"),
+    # 12-19: 태광산업 울산공장·석유화학1~3공장(공장등록 울산 남구 선암동·여천동·부곡동)이 빠져 태광산업 도로점용 공고에 태광이 안 보였다
+    ("울산 남구", "https://eminwon.ulsannamgu.go.kr", "현대모비스·고려아연·롯데케미칼(울산)·금호석유화학(LATEX)·태광(태광산업 울산)"),
     ("군산시", "https://eminwon.gunsan.go.kr", "세아베스틸·OCI"),
     ("익산시", "http://eminwon.iksan.go.kr", "OCI"),
     ("서산시", "https://eminwon.seosan.go.kr", "현대모비스·한화·LG화학·롯데케미칼·HD현대오일뱅크(대산)"),
@@ -75,7 +76,7 @@ CITIES = [
     ("창원시", "https://eminwon.changwon.go.kr", "현대위아·세아창원특수강"),
     ("평택시", "https://eminwon.pyeongtaek.go.kr", "KG모빌리티"),
     ("천안시", "https://eminwon.cheonan.go.kr", "LS일렉트릭"),
-    ("양산시", "https://eminwon.yangsan.go.kr", "넥센타이어"),
+    ("양산시", "https://eminwon.yangsan.go.kr", "넥센타이어·태광(태광산업 웅상)"),
     # 10-30 추가(탐침으로 목록 30줄 확인): 출입처 공장이 있는데 빠져 있던 시·군
     ("울산 북구", "https://eminwon.bukgu.ulsan.kr", "현대차·현대모비스"),
     ("울산 동구", "http://eminwon.donggu.ulsan.kr", "HD현대일렉트릭"),
