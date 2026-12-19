@@ -104,10 +104,23 @@ def parse_feed(category,query,global_feed=False,source_hint='',provider='bing',c
     checks=FEED_CHECKS if checks is None else checks
     start=time.monotonic()
     terms=query_terms(query) if provider=='naver' else []
+    def read(body):
+        # 12-19 17:11: 2초 뒤 다시 물어도 외신(빙) 검색 2개가 또 ParseError 4(invalid token)로 끝났다 — 제목·요약에 섞인 XML 금지
+        # 제어 문자(\x0b 등)면 매번 같은 답이라 다시 물어도 소용없다. 그 문자만 지우고 한 번 더 읽는다(나머지 글자는 그대로, 다른 형식 오류는 그대로 오류)
+        try:
+            return ET.fromstring(body)
+        except ET.ParseError as first:
+            bare=(re.sub(rb'[\x00-\x08\x0b\x0c\x0e-\x1f]',b'',body) if isinstance(body,bytes)
+                  else re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]','',str(body)))
+            if bare==body:raise
+            try:
+                return ET.fromstring(bare)
+            except ET.ParseError:
+                raise first from None   # 처음 오류 코드를 남긴다(진단용)
     try:
         raw=naver_rss(query) if provider=='naver' else get(feed_url(provider,query,global_feed))
         try:
-            root=ET.fromstring(raw)
+            root=read(raw)
         except ET.ParseError:
             # 12-19 운영: 외신(빙) 검색 8개 중 하나가 09:31·10:11·13:11 실행에서 75~126ms 만에 XML 해석 오류(ParseError 4)로 끝나
             # 자동차 뉴스 수집이 '일부 질의 실패'로 떴다(앞뒤 실행·나머지 검색은 정상). 받은 본문은 남지 않아 원인은 미확인 —
@@ -115,7 +128,7 @@ def parse_feed(category,query,global_feed=False,source_hint='',provider='bing',c
             if provider!='bing' or not retry_wait:raise
             time.sleep(retry_wait)
             raw=get(feed_url(provider,query,global_feed))
-            root=ET.fromstring(raw)
+            root=read(raw)
         if root.tag!="rss" or root.find("channel") is None:
             raise ValueError("rss_channel_missing")
     except Exception as exc:
