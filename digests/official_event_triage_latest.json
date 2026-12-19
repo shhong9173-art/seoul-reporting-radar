@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-19T17:44:57+09:00",
+  "generatedAt": "2026-12-20T00:31:25+09:00",
   "status": "official_date_triage",
-  "windowStart": "2026-12-17",
-  "windowEnd": "2026-12-19",
+  "windowStart": "2026-12-18",
+  "windowEnd": "2026-12-20",
   "firstRunBaseline": false,
   "feedHealth": [
     {
       "name": "recent_contracts",
       "status": "snapshot_older_than_24h",
       "sourceAt": "2026-12-18T11:48:28+09:00",
-      "sourceAgeHours": 29.9,
+      "sourceAgeHours": 36.7,
       "records": 6,
       "checkedQueries": 13,
       "failedQueries": 0,
@@ -19,7 +19,7 @@
       "name": "overseas_official",
       "status": "snapshot_older_than_24h",
       "sourceAt": "2026-12-18T11:49:52+09:00",
-      "sourceAgeHours": 29.9,
+      "sourceAgeHours": 36.7,
       "records": 13,
       "checkedQueries": 16,
       "failedQueries": 0,
@@ -29,7 +29,7 @@
       "name": "investigation_hunt",
       "status": "snapshot_older_than_24h",
       "sourceAt": "2026-12-18T11:53:56+09:00",
-      "sourceAgeHours": 29.9,
+      "sourceAgeHours": 36.6,
       "records": 1,
       "checkedQueries": null,
       "failedQueries": null,
@@ -37,9 +37,9 @@
     },
     {
       "name": "recent_metric_changes",
-      "status": "checked_source",
+      "status": "snapshot_older_than_24h",
       "sourceAt": "2026-12-18T22:47:46+09:00",
-      "sourceAgeHours": 19.0,
+      "sourceAgeHours": 25.7,
       "records": 42,
       "checkedQueries": null,
       "failedQueries": null,
@@ -48,8 +48,8 @@
     {
       "name": "nhtsa_official",
       "status": "partial_collection",
-      "sourceAt": "2026-12-19T01:15:07.750989+09:00",
-      "sourceAgeHours": 16.5,
+      "sourceAt": "2026-12-20T00:31:25.649348+09:00",
+      "sourceAgeHours": 0.0,
       "records": 86,
       "checkedQueries": 7,
       "failedQueries": 1,
@@ -71,12 +71,13 @@
     "recent_contracts",
     "overseas_official",
     "investigation_hunt",
+    "recent_metric_changes",
     "nhtsa_official",
     "dart_beat_monitor"
   ],
   "sourceCompletenessVerified": false,
-  "freshOfficialReviewCount": 4,
-  "backgroundReferenceCount": 106,
+  "freshOfficialReviewCount": 3,
+  "backgroundReferenceCount": 107,
   "excluded": {
     "correction_without_original": 2,
     "unverified_foreign_search_hit": 11,
@@ -419,7 +420,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-18",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 1,
+      "publicDocumentAgeDays": 2,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -447,7 +448,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-18",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 1,
+      "publicDocumentAgeDays": 2,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
     },
@@ -475,10 +476,12 @@
       "correction": false,
       "firstObservedAt": "2026-12-18",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 1,
+      "publicDocumentAgeDays": 2,
       "officialDateInRecentWindow": true,
       "editorialBucket": "recent_official_filing_review"
-    },
+    }
+  ],
+  "backgroundReference": [
     {
       "id": "DART_FILING:20261217800690",
       "source": "DART_FILING",
@@ -503,12 +506,10 @@
       "correction": false,
       "firstObservedAt": "2026-12-17",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 2,
-      "officialDateInRecentWindow": true,
-      "editorialBucket": "recent_official_filing_review"
-    }
-  ],
-  "backgroundReference": [
+      "publicDocumentAgeDays": 3,
+      "officialDateInRecentWindow": false,
+      "editorialBucket": "published_background"
+    },
     {
       "id": "DART_FILING:20261216000019",
       "source": "DART_FILING",
@@ -533,7 +534,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-16",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 3,
+      "publicDocumentAgeDays": 4,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -561,7 +562,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-16",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 3,
+      "publicDocumentAgeDays": 4,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -586,7 +587,7 @@
       "evidenceClass": "official_filing_receipt",
       "firstObservedAt": "2026-12-15",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 4,
+      "publicDocumentAgeDays": 5,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
@@ -613,7 +614,7 @@
       "evidenceClass": "official_filing_receipt",
       "firstObservedAt": "2026-12-15",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 4,
+      "publicDocumentAgeDays": 5,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
@@ -643,7 +644,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-11",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 8,
+      "publicDocumentAgeDays": 9,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -668,7 +669,7 @@
       "evidenceClass": "official_filing_receipt",
       "firstObservedAt": "2026-12-11",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 8,
+      "publicDocumentAgeDays": 9,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
@@ -698,7 +699,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-11",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 8,
+      "publicDocumentAgeDays": 9,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -726,7 +727,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-11",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 8,
+      "publicDocumentAgeDays": 9,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -748,7 +749,7 @@
       "evidenceClass": "named_company_in_official_notice",
       "firstObservedAt": "2026-12-11",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 9,
+      "publicDocumentAgeDays": 10,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
@@ -778,7 +779,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-11",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 9,
+      "publicDocumentAgeDays": 10,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -806,7 +807,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-10",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 9,
+      "publicDocumentAgeDays": 10,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -834,7 +835,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-09",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 10,
+      "publicDocumentAgeDays": 11,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -862,7 +863,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-09",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 10,
+      "publicDocumentAgeDays": 11,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "issuerFiledCancellationTerms": {
@@ -893,7 +894,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-08",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 12,
+      "publicDocumentAgeDays": 13,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -915,11 +916,11 @@
       "evidenceClass": "already_public_safety_reference",
       "firstObservedAt": "2026-12-05",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 14,
+      "publicDocumentAgeDays": 15,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-19T01:15:07.750989+09:00"
+      "sourceSnapshotAt": "2026-12-20T00:31:25.649348+09:00"
     },
     {
       "id": "NHTSA:11730691",
@@ -939,11 +940,11 @@
       "evidenceClass": "already_public_safety_reference",
       "firstObservedAt": "2026-12-04",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 15,
+      "publicDocumentAgeDays": 16,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background",
       "freshArticleConfirmed": false,
-      "sourceSnapshotAt": "2026-12-19T01:15:07.750989+09:00"
+      "sourceSnapshotAt": "2026-12-20T00:31:25.649348+09:00"
     },
     {
       "id": "DART_FILING:20261204800728",
@@ -969,7 +970,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-04",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 15,
+      "publicDocumentAgeDays": 16,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -997,7 +998,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-04",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 15,
+      "publicDocumentAgeDays": 16,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1025,7 +1026,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-02",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 17,
+      "publicDocumentAgeDays": 18,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1053,7 +1054,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-02",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 17,
+      "publicDocumentAgeDays": 18,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1081,7 +1082,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 18,
+      "publicDocumentAgeDays": 19,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1109,7 +1110,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 18,
+      "publicDocumentAgeDays": 19,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1137,7 +1138,7 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 18,
+      "publicDocumentAgeDays": 19,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     },
@@ -1165,40 +1166,12 @@
       "correction": false,
       "firstObservedAt": "2026-12-01",
       "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 18,
-      "officialDateInRecentWindow": false,
-      "editorialBucket": "published_background"
-    },
-    {
-      "id": "DART_FILING:20261201800476",
-      "source": "DART_FILING",
-      "officialDate": "2026-12-01",
-      "company": "LG화학",
-      "headline": "LG화학 · 정기·주요공시 · [기재정정]유상증자결정(종속회사의주요경영사항)",
-      "officialFact": "공식 DART 공시 접수 확인. 계약 이행·실제 산업 영향 및 단독 여부 미확인",
-      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261201800476",
-      "officialReceiptNo": "20261201800476",
-      "verification": "공시 원문·첨부자료·국내 선행보도 전문·회사 공개 사실 답변 대조",
-      "classification": "public_official_document_not_a_scoop",
-      "evidenceClass": "beat_wide_official_receipt",
-      "originalEvidenceStage": "official_receipt_only_original_not_checked",
-      "sourceSnapshotAt": "2026-12-19T17:44:09+09:00",
-      "originalDocumentFieldsVerified": false,
-      "companyImpactVerified": false,
-      "contractTermsVerified": false,
-      "priorMediaCoverageVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "freshArticleConfirmed": false,
-      "correction": false,
-      "firstObservedAt": "2026-12-01",
-      "firstObservedThisRun": false,
-      "publicDocumentAgeDays": 18,
+      "publicDocumentAgeDays": 19,
       "officialDateInRecentWindow": false,
       "editorialBucket": "published_background"
     }
   ],
-  "truncatedBackgroundReference": 81,
+  "truncatedBackgroundReference": 82,
   "confirmedScoops": 0,
   "approvedArticles": 0,
   "warning": "공개 원문 확인 후 기보도·해당 회사 실제 영향·직접 답변 검증 필요. 단독 미확정. 지난 데이터 수집시각은 공시/고시 발생일과 다름; 원천 미수집/부분수집을 0건으로 해석하지 말 것.",
@@ -1239,5 +1212,5 @@
   ],
   "beatWideDartExcluded": 8,
   "beatWideDartSourceAt": "2026-12-19T17:44:09+09:00",
-  "baseTriageGeneratedAt": "2026-12-19T17:44:57+09:00"
+  "baseTriageGeneratedAt": "2026-12-20T00:31:25+09:00"
 }
