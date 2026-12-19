@@ -272,6 +272,18 @@ class Run(unittest.TestCase):
         doc = w.run(dt.datetime(2026, 12, 13, 9, 10, tzinfo=KST), prev, key="k", get=fake({})[0], sleep=lambda s: None)
         self.assertEqual((doc["items"][0]["tier"], doc["events"][0]["tier"]), ("C", "C"))
 
+    def test_tiny_arrears_is_not_an_event_12_19(self):
+        # 12-19 운영: 부산 수영구의회(11-27) '르노코리아 남부산에 부가세 한 건 1만 2,000원 … 체납'이 A였다 — C여야 한다
+        rx = {c: r for _t, c, r in w.PATTERNS}
+        renault = ("관련해서 그 사람이 체납 세 건에 80만 원 남아 있습니다. 우리 구 거는 그렇, 아! 하고 르노코리아 남부산에 부가세 한 건 "
+                   "1만 2,000원이 남아 있고 이래 지방보조사업자 3개 사업자에 체납이 남아 있습니다.")
+        self.assertFalse(w.hits(renault, rx["르노코리아"])[1])
+        self.assertEqual(w.amounts_won("1만 2,000원 · 80만 원 · 315억 원 · 4,900만 원 · 3천원"), [12000, 800000, 31_500_000_000, 49_000_000, 3000])
+        # 큰 체납·금액 없는 체납·다른 사건 낱말이 함께 있으면 그대로 A
+        self.assertTrue(w.hits("르노코리아가 지방세 3억 원을 체납했다", rx["르노코리아"])[1])
+        self.assertTrue(w.hits("르노코리아 체납 문제를 따져 보겠습니다", rx["르노코리아"])[1])
+        self.assertTrue(w.hits("르노코리아 공장 사고 뒤 1만 원 체납", rx["르노코리아"])[1])
+
     def test_widening_the_list_baselines_the_newly_visible_tail(self):
         # 11-04: 목록을 30→60건으로 넓힌다. 이전 실행(listCount 없음 = 30)이 못 보던 31~60번째는 열지 않고 기준선으로만
         prev = {"schema": w.SCHEMA, "baselineAt": "2026-11-03T23:12:00+09:00", "seen": {}, "items": [], "events": []}
