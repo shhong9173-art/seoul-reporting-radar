@@ -2928,6 +2928,26 @@ export function councilMeetingName(name) {
   return t || s;
 }
 
+// 12-20: 같은 회의록의 같은 대목에 출입처가 둘 이상 나오면 수집기는 회사마다 한 줄씩 저장한다 — 순천시의회 예결특위(11-26)
+// '세아제강이라든지, 현대IFC, 현대제철' 한 대목이 현대제철·세아제강 두 줄로 같은 글을 되풀이했다. 같은 회의록·같은 등급에서
+// 대목이 60자 넘게 겹치면 한 줄로 묶고 회사를 '·'로 잇는다(다른 대목은 그대로 덧붙임).
+const sharesSpan = (a, b, n = 60) => {
+  const s = String(a ?? ''), t = String(b ?? '');
+  for (let i = 0; i + n <= s.length; i += 20) if (t.includes(s.slice(i, i + n))) return true;
+  return false;
+};
+export function mergeSamePassage(rows) {
+  const out = [];
+  for (const r of rows) {
+    const hit = r.docid ? out.find((o) => o.docid === r.docid && o.tier === r.tier
+      && (r.snippets ?? []).some((a) => (o.snippets ?? []).some((b) => sharesSpan(a, b)))) : null;
+    if (!hit) { out.push({ ...r, companies: [r.company] }); continue; }
+    if (!hit.companies.includes(r.company)) hit.companies.push(r.company);
+    for (const sn of r.snippets ?? []) if (!(hit.snippets ?? []).some((b) => sharesSpan(sn, b))) hit.snippets = [...(hit.snippets ?? []), sn];
+  }
+  return out.map(({ companies, ...o }) => ({ ...o, company: companies.join('·'), merged: companies.length > 1 ? companies.length : undefined }));
+}
+
 // 지방의회 회의록(council-minutes feed): 국회도서관 지방의정포털 회의록에서 출입처 이름 대목. kr_official section=council.
 export async function councilSection(ctx, q, days, limit, includeMinor = false) {
   const doc = await readFeed(ctx, 'council-minutes');
@@ -2937,10 +2957,11 @@ export async function councilSection(ctx, q, days, limit, includeMinor = false) 
   if (c.status === 'unset') return [`\n[지방의회 회의록] 미설정 — ${c.error ?? 'CLIK_API_KEY 없음'} (0건 아님)`];
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
   const base = (doc.items ?? []).filter((x) => String(x.firstSeen) >= from && matches(q, x.company, x.council, x.meeting, x.agenda, ...(x.snippets ?? [])));
-  const rows = base.filter((x) => includeMinor || x.tier !== 'C');
+  const rows = mergeSamePassage(base.filter((x) => includeMinor || x.tier !== 'C'));
+  const folded = base.filter((x) => includeMinor || x.tier !== 'C').length - rows.length;
   // 12-12: council-minutes.yml 2회 연속 실패(12-12 09:10)인데 이 구역 머리는 12-11 결과만 — 결과 뒤 실패를 머리에
   const runNote = await runFailNote(ctx, 'council-minutes.yml', doc.generatedAt);
-  const out = [`\n[지방의회 회의록 · 국회도서관 지방의정포털 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)} · 처음 본 날 최근 ${days}일] ${rows.length}건`,
+  const out = [`\n[지방의회 회의록 · 국회도서관 지방의정포털 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)} · 처음 본 날 최근 ${days}일] ${rows.length}건${folded ? `(같은 대목에 나온 출입처 ${folded}곳은 한 줄로 묶음)` : ''}`,
     ...(runNote ? [runNote] : []),
     `원천: ${c.source ?? '?'} ${c.status ?? '?'}(새 회의록 ${c.returned ?? 0}, 상세 ${c.opened ?? 0}${c.pending ? `, 남은 ${c.pending}` : ''}${c.error ? `, ${c.error}` : ''}${c.note ? `, ${c.note}` : ''})`];
   for (const x of rows.slice(0, limit).map((r) => ({ ...r, meeting: councilMeetingName(r.meeting) }))) {
@@ -2951,7 +2972,8 @@ export async function councilSection(ctx, q, days, limit, includeMinor = false) 
   }
   // 12-13: 머리줄은 'N건'인데 limit 건만 보이고 끝나면 나머지가 없는 줄로 읽힌다(지방의회·국회 회의록·노조 성명 같음)
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
-  if (base.length > rows.length) out.push(`(사건 낱말 없는 언급 ${base.length - rows.length}건 접음 — show_all=true)`);
+  const minor = base.filter((x) => !includeMinor && x.tier === 'C').length;
+  if (minor) out.push(`(사건 낱말 없는 언급 ${minor}건 접음 — show_all=true)`);
   if (!rows.length) out.push('조건에 맞는 회의록 없음(첫 실행은 기준선, 조회 실패면 미확인).');
   out.push('   검증 상태: 지방의회 회의록(자동). 의원 질의는 주장 — 집행부 답변·회사 확인. 회의록은 회의 뒤 몇 주 늦게 공개');
   return out;
