@@ -1341,11 +1341,16 @@ def build_health(root: Path, now: datetime):
     rows.extend(publish_size_rows(root))
     for row in rows:
         read_health_status(root, row)
+    # 12-19: 나라장터 입찰공고는 평일 09:35에만 돈다(g2b-tender-official). 예전엔 상태 낱말만 봐서 판이 며칠 멈춰도 ⚠가 안 떴다 —
+    # 다른 평일 원천처럼 주말 시간을 빼고 30시간이 넘으면 문제로 센다.
     g2b = load(root / "digests/g2b_source_status_latest.json") or {}
+    g2b_age = age_hours(g2b.get("generatedAt"), now)
+    g2b_off = weekend_hours(g2b.get("generatedAt"), now) if g2b_age is not None else 0.0
+    g2b_note = "; ".join(x for x in (g2b.get("note"), f"평일(월~금)만 갱신 — 주말 {g2b_off}시간 빼면 {round(g2b_age - g2b_off, 1)}시간" if g2b_off else None) if x)
     rows.append({"source": "나라장터 입찰공고", "file": "digests/g2b_source_status_latest.json",
                  "status": g2b.get("status", "missing"), "generatedAt": g2b.get("generatedAt"),
-                 "ageHours": age_hours(g2b.get("generatedAt"), now), "expectedMaxAgeHours": 30,
-                 "problem": g2b.get("status") != "checked", "note": g2b.get("note")})
+                 "ageHours": g2b_age, "expectedMaxAgeHours": 30,
+                 "problem": g2b.get("status") != "checked" or g2b_age is None or g2b_age - g2b_off > 30, "note": g2b_note or None})
     # KIPRIS: 11-01부터 특허·상표가 공용 장부(kipris_account_ledger_latest.json)를 쓴다. 예전 예산 파일은 갱신이 멈춰
     # '다음 1회 확인 None'이 떴다(11-02). 장부가 있으면 장부로, 없을 때만 예전 파일로.
     ledger = load(root / "digests/kipris_account_ledger_latest.json") or {}

@@ -375,6 +375,23 @@ class Views(unittest.TestCase):
         self.assertTrue(row["problem"])
         self.assertNotIn("note", row)
 
+    def test_g2b_tender_counts_age_on_weekdays_only_12_19(self):
+        # 12-19(토): 나라장터 입찰공고는 상태 낱말만 봐서 판이 멈춰도 ⚠가 안 떴다 — 주말을 빼고 30시간 넘으면 문제
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        write(tmp.name, "digests/g2b_source_status_latest.json", {"generatedAt": "2026-12-18T09:40:00+09:00", "status": "checked", "note": "공고≠낙찰"})
+        get = lambda now: {r["source"]: r for r in v.build_health(Path(tmp.name), now)["items"]}["나라장터 입찰공고"]
+        sunday = get(datetime(2026, 12, 20, 21, 0, tzinfo=KST))
+        self.assertFalse(sunday["problem"])
+        self.assertIn("공고≠낙찰", sunday["note"])
+        self.assertIn("주말 45.0시간 빼면 14.3시간", sunday["note"])
+        self.assertFalse(get(datetime(2026, 12, 21, 9, 0, tzinfo=KST))["problem"])   # 월요일 09:35 실행 전
+        self.assertTrue(get(datetime(2026, 12, 22, 10, 0, tzinfo=KST))["problem"])    # 월요일 판을 놓침
+        weekday = get(datetime(2026, 12, 18, 12, 0, tzinfo=KST))
+        self.assertFalse(weekday["problem"])
+        self.assertEqual(weekday["note"], "공고≠낙찰")
+
     def test_scoop_files_do_not_warn_on_weekend_but_still_warn_when_weekday_slot_missed(self):
         # 12-12(토) 15:38: 금요일 밤 판(03:02)이 12.6시간으로 '⚠ 레이더 단독 판정' — 정시 요청은 평일 칸뿐이다
         tmp = tempfile.TemporaryDirectory()
