@@ -124,6 +124,15 @@ class Link(unittest.TestCase):
         old = {**wpc, "units": 8065, "us": {"matches": [{"campaign": "24V868000", "leadDays": 743, "parts": ["12V 배터리"]}]}}
         self.assertEqual(f.classify(old)[0], "B")                                            # 넓은 낱말만 맞은 대조는 A로 올리지 않는다
 
+    def test_us_recall_filed_before_domestic_build_is_not_a_lead_12_19(self):
+        # 12-19 화면: 4907 투싼 ESC 무상수리(생산 2026-08-25~11-19)에 미국 26V316000(05-19 접수)이 '198일 앞'으로 붙었다
+        x = item("4907", "[현대] 투싼 - 연료 펌프 관련 무상수리", "투싼 (NX5)", "2026-08-25 ~ 2026-11-19", "연료 펌프 불량 가능성", date="2026-12-03")
+        before = {**x, "units": 2042, "us": {"matches": [{"campaign": "26V316000", "received": "2026-05-19", "leadDays": 198, "parts": ["연료 펌프"]}]}}
+        self.assertEqual(u.lead_note(before), "")
+        after = {**x, "units": 2042, "us": {"matches": [{"campaign": "26V900000", "received": "2026-09-01", "leadDays": 93, "parts": ["연료 펌프"]}]}}
+        self.assertIn("26V900000", u.lead_note(after))                                    # 생산 시작 뒤 접수는 그대로 A 근거
+        self.assertEqual(u.build_start({"produced": "2026.8.5 ~ 2026.11.19"}), "2026-08-05")
+
     def test_starter_part_and_pedal_action_and_relink_on_part_change_12_01(self):
         x = item("4902", "[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리", "ODYSSEY, PILOT", "2017-06-24 ~ 2026-02-19",
                  "스타터 모터 출력이 저하되어 아이들 스탑 상태에서 브레이크 페달을 떼어도 차량 재시동이 되지 않을 수 있음", date="2026-12-01", company="혼다코리아")
