@@ -84,6 +84,7 @@ EN_EVENTS = [(re.compile(rx, re.I), ko) for rx, ko in (
     (r"welded (?:line )?pipe|line pipe|pipe and tube", "강관"), (r"rubber", "합성고무"), (r"polyethylene terephthalate|\bPET resin", "PET"),
     (r"administrative review", "연례재심"), (r"sunset review|five-year review|expedited sunset", "일몰재심"))]
 EN_REMEDY = {"상계관세", "반덤핑", "세이프가드", "우회수출"}
+EN_PRODUCTS = {ko for _, ko in EN_EVENTS} - EN_REMEDY - {"연례재심", "일몰재심"}
 STOP = {"공급계약", "공시", "회사", "국내", "해외", "기타", "합계", "제품", "사업", "부문", "대한", "관한", "통해", "실제", "내용", "내용은",
         "에서", "으로", "그리고", "보고", "건", "등", "및", "의", "수", "약", "총", "이를", "위한", "통한", "있는", "하는",
         "따른", "대해", "관련된", "포함", "이상", "이하", "경우", "방법", "장치", "시스템",
@@ -1097,6 +1098,11 @@ def judge(c, channels, *, now):
     terms = c["terms"]
     alts = c.get("alts") or {}
     key_term = lead(terms)
+    # 12-20 04:33 심사: 美 관보 'Welded Line Pipe' 반덤핑 연례재심 최종(현대제철)이 제목에 '반덤핑'만 있는 「브라질, 한국산 냉연 반덤핑 조사」로,
+    # 'Cut-to-Length Plate'(포스코)가 「대만, 韓·中 냉연강판 반덤핑 조사」로 관련 보도 근거가 됐다 — 무역구제 단서는 품목이 사건을 가른다
+    product = [t for t in terms if t in EN_PRODUCTS]
+    if key_term in EN_REMEDY and product:
+        key_term = product[0]
     evidence = {}
     invalid_dates = False
     ambiguous_case = False
