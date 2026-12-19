@@ -825,7 +825,8 @@ def naver(q, *, get=None):
     except naver_api.NaverKeyRefused as e:
         return {"status": "failed", "error": str(e)[:100], "items": []}
     except Exception as e:  # network/HTTP: failure, not zero
-        return {"status": "failed", "error": type(e).__name__, "items": []}
+        code = getattr(getattr(e, "response", None), "status_code", None)   # 12-19: 429(호출 제한)인지 5xx인지 남긴다
+        return {"status": "failed", "error": f"{type(e).__name__} {code}" if code else type(e).__name__, "items": []}
     return {"status": "ok", "via": via, "items": [
         {"title": strip(x.get("title")), "text": strip(x.get("description")), "url": x.get("originallink") or x.get("link"),
          "date": kst_day(x.get("pubDate")),
