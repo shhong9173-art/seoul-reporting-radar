@@ -23,7 +23,7 @@ import { foreignGloss } from '../cloudflare/gloss.mjs';
 import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, weekdayHours } from '../cloudflare/screen.mjs';
 import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS, usEasternOffsetH } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
-import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText } from '../cloudflare/overseas.mjs';
+import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText, frStage } from '../cloudflare/overseas.mjs';
 import { nbimSection, usLinkLine, identityNote, beforeBuild } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
@@ -6235,6 +6235,13 @@ test('trade remedies: a beat duty rate far from the last final of the same docke
   assert.equal(rateText({ ...ptmeg, title: 'Certain Cold-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results of Antidumping Duty Administrative Review; 2024-2025' }),
     ' · 세율 표에 출입처 줄 없음(비선정 업체 25.32%)');
   assert.match(rateText({ title: ptmeg.title, rateTable: { kind: '반덤핑', othersRate: 25.32, rows: 2, rates: { LG화학: { rate: 30.1, via: '표' } } } }), /LG화학 30\.10% · 그 밖의 모든 업체 25\.32%/);
+  // 12-19: 우회 판정(circumvention)은 새 세율 판정과 구분해 적는다 — 12-18 도금강판 태국 우회 예비 판정
+  const circ = 'Certain Corrosion-Resistant Steel Products From the Republic of Korea: Preliminary Affirmative Determination of Circumvention of the Antidumping Duty and Countervailing Duty Orders';
+  assert.equal(frStage({ title: circ, stage: '예비 판정' }), '우회 예비 판정');
+  assert.equal(frStage({ title: circ, stage: '최종 판정' }), '우회 최종 판정');
+  assert.equal(frStage({ title: circ, stage: '개시' }), '우회 조사 개시');
+  assert.equal(frStage({ title: circ, stage: '' }), '우회 조사');
+  assert.equal(frStage({ title: ptmeg.title, stage: '예비 판정' }), '예비 판정');
   // 12-19: 비선정 부록의 업체 줄이 자회사(현대스틸파이프)뿐이면 그 이름을 붙인다
   assert.match(rateText({ rateTable: { kind: '반덤핑', othersRate: 1.22, rows: 3, rates: { 현대제철: { rate: 1.22, via: '비선정', affiliate: '현대스틸파이프' } } } }),
     /현대제철 자회사 현대스틸파이프 1\.22%\(비선정 업체 세율\)/);

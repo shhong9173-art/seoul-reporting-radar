@@ -725,6 +725,16 @@ const rateWho = (c, v) => (v?.affiliate ? `${c} 자회사 ${v.affiliate}` : c);
 // 운영: PTMEG 한국산 반덤핑 조사 예비(11-10 관보) 줄이 '세율 표에 출입처 줄 없음(비선정 업체 25.32%)'로 적혔다(trade_remedy_watch.INVESTIGATION과 같은 낱말)
 const INVESTIGATION = /Less-Than-Fair-Value|Less Than Fair Value|Countervailing Duty Investigation|Antidumping Duty Investigation|Affirmative (?:Preliminary|Final) Determination/i;
 const othersLabel = (x) => (INVESTIGATION.test(String(x.title ?? '')) ? '그 밖의 모든 업체' : '비선정 업체');
+// 12-19: 우회(circumvention) 판정 고시는 '예비 판정'만으로는 무엇을 정하는지 안 보였다 — 도금강판 한국산 반덤핑·상계관세 명령 우회 예비(12-18 관보:
+// 태국에서 가공한 제품, 본문에 포스코 태국 법인·KG스틸 태국 법인)가 '예비 판정 · …'으로만 떴다. 단계 앞에 '우회'를 붙이고 무엇을 정하는지 적는다.
+const CIRCUMVENTION = /\bCircumvention\b/i;
+export function frStage(x) {
+  const st = String(x.stage ?? '');
+  if (!CIRCUMVENTION.test(String(x.title ?? ''))) return st;
+  return st === '개시' ? '우회 조사 개시' : /판정$/.test(st) ? `우회 ${st}` : st ? `우회 조사 · ${st}` : '우회 조사';
+}
+export const CIRCUMVENTION_NOTE = '우회 판정: 다른 나라에서 가공·조립해 미국에 판 제품에도 기존 관세 명령을 적용할지 정함 — 새 세율 판정 아님, 대상 나라·업체·적용 시점은 원문';
+
 export function rateText(x) {
   const t = x.rateTable;
   if (!t) return '';
@@ -1611,7 +1621,8 @@ export async function tradeRemedies(ctx, args) {
       + `${fr.some((x) => x.thirdCountry) ? ` · 그중 다른 나라산 사건(출입처 해외 법인) ${fr.filter((x) => x.thirdCountry).length}건` : ''}`
       + `${t3 ? ` · 출입처 이름 질의 ${t3.error ? `실패(${t3.error})` : `${t3.returned ?? 0}건 중 새 후보 ${t3.candidates ?? 0}`}` : ''}`);
     for (const x of sorted.slice(0, limit)) {
-      out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.date}${frAheadNote(x, ctx.now.getTime())} · ${x.stage}${x.section337 ? ' · 337조' : ''}${x.thirdCountry ? ' · 다른 나라산(본문에 출입처 해외 법인 — 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님)' : ''} · ${x.title}`);
+      out.push(`- ${x.isNew ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.date}${frAheadNote(x, ctx.now.getTime())} · ${frStage(x)}${x.section337 ? ' · 337조' : ''}${x.thirdCountry ? ' · 다른 나라산(본문에 출입처 해외 법인 — 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님)' : ''} · ${x.title}`);
+      if (CIRCUMVENTION.test(String(x.title ?? ''))) out.push(`   ${CIRCUMVENTION_NOTE}`);
       if (x.itcOutcome?.korea) out.push(`   ITC ${x.itcOutcome.phase} 판정: ${itcText(x.itcOutcome)} — 원문 "${itcQuote(x.itcOutcome.quote, 220)}"`);
       if (x.rateChange?.length) out.push(`   세율 크게 바뀜: ${rateChangeText(x)}`);
       if (x.rateTable) out.push(`   세율${rateText(x).replace(/^ · /, ' — ')}`);
