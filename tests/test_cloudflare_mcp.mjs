@@ -14316,3 +14316,23 @@ test('역추적 레이더 줄은 맞대기용 영문 짝 낱말을 덜고 보인
   assert.equal(reverseLeadText('상표 Hyundai Essential Parts 유럽 EUIPO 새 이름'), '상표 Hyundai Essential Parts 유럽 EUIPO 새 이름');
   assert.equal(reverseClip(reverseLeadText('특허 공개 patent 국내 KIPRIS 로봇 타스크 제어 방법 및 장치 '), 90) + ' (', '국내 로봇 타스크 제어 방법 및 장치 (');
 });
+
+test('상표(12-19 운영): 글자 없는 도형 상표는 보도 대조를 하지 않는다 — 회사+상표만으로 다른 이름 상표 기사가 관련 보도가 됐다', async () => {
+  const opts = PRIVATE();
+  const us = (num, title, date) => ({ id: `uspto:${num}`, company: '현대자동차', applicationNumber: num, title, applicationDate: date,
+    classes: ['12'], coreClasses: ['12'], status: 'NEW', applicants: ['HYUNDAI MOTOR COMPANY'], firstSeen: '2026-12-17T07:13:00+09:00', isNew: true, titleNew: true, tier: 'B', via: 'signa' });
+  const eu = (num, title, date) => ({ ...us(num, title, date), id: `euipo:${num}` });
+  const doc = { schema: 'trademarks/v1', generatedAt: '2026-12-17T07:10:00+09:00', status: 'complete', window: { from: '2026-09-17', to: '2026-12-17' }, baselineSince: '2026-10-01T07:10:00+09:00',
+    checks: [{ source: '상표 현대자동차', status: 'ok', rawTotal: 0, kept: 0 }], filings: [], fresh: [], seen: {}, titles: {}, rules: [],
+    eu: { source: 'EUIPO', generatedAt: '2026-12-17T07:12:00+09:00', status: 'complete', checks: [{ company: '현대자동차', status: 'ok', rawTotal: 1, kept: 1 }],
+      filings: [eu('019460001', '(FIGURATIVE)', '2026-12-12')] },
+    us: { source: 'USPTO', generatedAt: '2026-12-17T07:13:00+09:00', status: 'complete', checks: [{ company: '현대자동차', status: 'ok', rawTotal: 2, kept: 2 }],
+      filings: [us('50268287', '(FIGURATIVE)', '2026-12-14'), us('50268999', 'HYUNDAI PLEOS', '2026-12-13')] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: new Date('2026-12-17T03:00:00Z') })).json();
+  const row = (id) => items.items.find((x) => String(x.id) === id);
+  // 대조 목록(radar-items)은 대조 힌트가 있는 항목만 — 도형 상표는 빠진다(화면엔 그대로 남고 '대조 안 함')
+  assert.equal(row('uspto:50268287'), undefined);
+  assert.equal(row('euipo:019460001'), undefined);
+  assert.deepEqual(row('uspto:50268999').check?.terms, ['상표', 'HYUNDAI PLEOS']);   // 이름 있는 상표는 그대로 대조
+});
