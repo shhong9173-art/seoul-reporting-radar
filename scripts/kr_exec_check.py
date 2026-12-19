@@ -51,6 +51,7 @@ NEWS_BUDGET = 250        # 네이버 뉴스 검색 한 실행 한도
 RECHECK_DAYS = 14        # 같은 사람 기사 점검 간격
 KEEP_DAYS = 180
 PAUSE = 0.3
+RETRY_PAUSE = 2.0        # 12-19: 네이버 응답 실패는 잠깐 쉬고 한 번 더(다른 감시와 같은 키를 동시에 써 생기는 일시 실패)
 REFRESH = False          # --refresh-news: 14일 간격과 상관없이 다시 찾기(기준을 바꾼 뒤)
 OUTSIDE = re.compile(r"사외이사|독립이사")
 TOP = re.compile(r"(?<!부)사장|회장|대표|\bC[EFOTS]O\b")
@@ -750,6 +751,7 @@ def run(key, *, now=None, previous=None, exec_doc=None, market_doc=None, get=Non
     checks, people = [], []
     budget = [news_budget if news_budget is not None else NEWS_BUDGET]
     news_fail = queried = 0
+    fail_why = {}
     reviewer = ae.Reviewer(article_fetch, article_budget, priority=[body_url(h) for p in old_people.values() for h in p.get("news", []) if (h.get("bodyReview") or {}).get("status") == "budget_exhausted"])
     article_counts, article_hosts = {}, {}
     for name in names:
@@ -820,13 +822,20 @@ def run(key, *, now=None, previous=None, exec_doc=None, market_doc=None, get=Non
                         failed = True   # 12-19: 한도에서 끊긴 사람은 실패가 아니라 대기(다음 실행 다시) — news_fail에 세지 않는다
                         break
                     budget[0] -= 1
-                    try:
-                        res = news(q)
-                    except Exception:
-                        res = {"status": "failed", "items": []}
-                    sleep(PAUSE)
+                    for attempt in (0, 1):
+                        try:
+                            res = news(q)
+                        except Exception as e:
+                            res = {"status": "failed", "error": type(e).__name__, "items": []}
+                        sleep(PAUSE)
+                        if res.get("status") == "ok" or attempt or res.get("status") == "not_configured" or budget[0] <= 0:
+                            break
+                        budget[0] -= 1
+                        sleep(RETRY_PAUSE)
                     if res.get("status") != "ok":
                         failed = broke = True
+                        why = str(res.get("error") or res.get("status") or "실패")[:40]
+                        fail_why[why] = fail_why.get(why, 0) + 1
                         continue
                     completed += 1
                     hits += news_hits(res.get("items") or [], p["name"], anchors, skip_in_title=skip_t)
@@ -905,7 +914,9 @@ def run(key, *, now=None, previous=None, exec_doc=None, market_doc=None, get=Non
         conc.update(status="partial", error="DART 고유번호 표 없음 — 다른 회사 명단 미확인")
     checks.append({**conc, "coveredMarket": covered})
     if news_fail:
-        checks.append({"source": "네이버 뉴스", "status": "partial", "error": f"검색 실패 {news_fail}명(다음 실행 다시)"})
+        why = " · ".join(f"{k} {v}" for k, v in sorted(fail_why.items(), key=lambda kv: (-kv[1], kv[0]))[:3])
+        checks.append({"source": "네이버 뉴스", "status": "partial",
+                       "error": f"검색 실패 {news_fail}명(한 번 더 시도 뒤{' — ' + why if why else ''} · 다음 실행 다시)"})
     if budget[0] <= 0:
         # 12-19: 한도는 설계된 대기다 — error를 달면 화면이 '일부 실패(네이버 뉴스 — 이번 실행 처음 실패)'로 셌다(digest.mjs waiting은 error 없는 partial+pending)
         left = sum(1 for p in people if p.get("newsStatus") not in ("ok", "cached"))

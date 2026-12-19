@@ -186,6 +186,26 @@ class Runs(unittest.TestCase):
         doc2 = self.go()
         self.assertTrue(any(c["source"] == "네이버 뉴스" and "검색 실패" in c.get("error", "") for c in doc2["checks"]))
 
+    def test_news_failure_is_retried_once_and_reason_kept_12_19(self):
+        # 12-19 12:36 push 실행: newsChecked 29에 한도 미달인데 '네이버 뉴스(partial)' — 이유 없이 '검색 실패'만 남았다
+        original, tries = self.news, {}
+        def flaky(q):
+            tries[q] = tries.get(q, 0) + 1
+            return {"status": "failed", "error": "HTTPError 429", "items": []} if tries[q] == 1 else original(q)
+        self.news = flaky
+        doc = self.go()
+        self.assertFalse(any("검색 실패" in c.get("error", "") for c in doc["checks"]))   # 한 번 더 시도해 성공
+        self.assertTrue(tries)
+        self.assertTrue(all(v == 2 for v in tries.values()), tries)
+        self.news = lambda q: {"status": "failed", "error": "HTTPError 429", "items": []}
+        doc2 = self.go()
+        err = next(c["error"] for c in doc2["checks"] if c["source"] == "네이버 뉴스" and "검색 실패" in c.get("error", ""))
+        self.assertIn("HTTPError 429", err)
+        calls = []
+        self.news = lambda q: calls.append(q) or {"status": "not_configured", "items": []}
+        self.go()
+        self.assertEqual(len(calls), len(set(calls)))   # 키 없음은 다시 부르지 않는다
+
     def test_incomplete_birth_cannot_confirm_other_boards(self):
         import hashlib
         for birth in ("", "1955", "1955년", "1955.13"):
