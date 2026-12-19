@@ -133,8 +133,14 @@ def run(items, *, now, previous=None, get=None, sleep=time.sleep, older=None):
     # 이미 본 항목끼리는 가장 오래전에 본 것부터(11-22: 항목 44·상한 40 — 날짜 순으로만 두면 늦게 잡힌 옛 날짜 항목(허가 10-13 LG화학 익산)이
     # 09:55 대조 뒤 15:33·16:12 실행에서 계속 끝에 밀려 다시 안 봤다). 처음 보는 항목은 그대로 먼저, 그 안은 기존 순서
     seen_at = lambda r: str(before[r["id"]].get("checkedAt") or "") if done(r) else ""
-    cands = sorted(allc, key=lambda r: (r["tier"] != "A", done(r), seen_at(r)))[:MAX_ITEMS]   # 안정 정렬 — 같은 칸 안은 기존 순서(최근 먼저)
-    cands += rechecks(older, {str(x.get("id")) for x in items}, previous, now=now)
+    ranked = sorted(allc, key=lambda r: (r["tier"] != "A", done(r), seen_at(r)))   # 안정 정렬 — 같은 칸 안은 기존 순서(최근 먼저)
+    cands = ranked[:MAX_ITEMS]
+    re_old = rechecks(older, {str(x.get("id")) for x in items}, previous, now=now)
+    # 12-19: 72시간 안 항목 중 대조 규칙이 바뀐 것(지난 판정이 화면에 남아 있음)도 상한에 밀리면 다시 안 봤다 — 처음 보는 항목과 같은 칸이라
+    # 날짜 순으로 잘렸다(21:00 실행: 항목 64·대조 41, 12-18 LS일렉트릭 Utah 외신은 since 12-08 → 12-11로 바뀐 뒤에도 02:59 판정 그대로).
+    # 72시간 지난 항목의 '다시 대조' 몫(RECHECK_MAX)에서 남는 만큼 이어 본다 — 옛 항목 몫이 먼저
+    spill = [r for r in ranked[MAX_ITEMS:] if r["id"] in before and not same_rule(before[r["id"]], r)][:max(0, RECHECK_MAX - len(re_old))]
+    cands += spill + re_old
     rows = ss.screen(cands, now=now, get=get, sleep=sleep)
     stamp = now.isoformat(timespec="seconds")
     prev = {str(r.get("id")): r for r in (previous or {}).get("items", []) if isinstance(r, dict)}
@@ -157,7 +163,7 @@ def run(items, *, now, previous=None, get=None, sleep=time.sleep, older=None):
     counts = {v: sum(1 for r in out if r.get("checkedAt") == stamp and r["verdict"] == v)
               for v in ("미보도 후보", "관련 보도 있음", "같은 수치 선행", "미확인")}
     return {"schema": SCHEMA, "generatedAt": stamp, "hours": HOURS, "leadDays": LEAD_DAYS, "received": len(items), "noEventWord": len(blind & {str(x.get("id")) for x in items or []}),
-            "screened": len(rows), "rechecked": sum(1 for r in rows if r.get("recheck")), "late": sum(1 for r in rows if r.get("late")), "counts": counts, "items": out,
+            "screened": len(rows), "rechecked": sum(1 for r in rows if r.get("recheck")), "movedPastCap": len(spill), "late": sum(1 for r in rows if r.get("late")), "counts": counts, "items": out,
             "rules": ["오늘의 레이더 A·B 항목 중 대조 낱말이 있는 것만(회사·법안 이름 + 사건 낱말). 낱말은 검색어일 뿐 사실이 아니다.",
                       "관련 보도 있음은 기사 제목에 회사와 사건 낱말이 함께 있을 때(법안은 본문의 법 이름). 본문에만 있으면 약한 근거로만 붙이고 판정은 바꾸지 않는다.",
                       "대조 낱말이 흔한 말(공장·미국·계약)과 지명뿐인 항목은 대조하지 않는다(대조 안 함 — 제목 판정을 할 수 없어 '미보도 후보'가 늘 거짓이 된다).",
@@ -167,7 +173,7 @@ def run(items, *, now, previous=None, get=None, sleep=time.sleep, older=None):
                       f"항목 날짜 {LEAD_DAYS}일 전 이후 기사만 센다. 미보도 후보는 검색 범위 안에서 못 찾았다는 뜻이고 단독 판정이 아니다.",
                       "미보도 후보에 붙는 '앞선 기사'는 항목 날짜 전 기사(제목에 회사·사건 낱말)라 판정에 안 센다 — 같은 사업의 앞선 보도일 수 있어 맥락으로만 본다.",
                       "관련 보도 있음은 회사명+낱말이 겹친 기사. 같은 사건인지는 열어 봐야 한다. 채널 실패·미설정은 미확인(0건 아님).",
-                      f"대조 범위({HOURS}시간)를 지난 항목은 다시 보지 않는다 — 단 {RECHECK_HOURS // 24}일 안 항목 중 대조 규칙(질의)이 바뀐 것은 실행마다 {RECHECK_MAX}건까지 한 번 더 본다."]}
+                      f"대조 범위({HOURS}시간)를 지난 항목은 다시 보지 않는다 — 단 {RECHECK_HOURS // 24}일 안 항목 중 대조 규칙(질의)이 바뀐 것은 실행마다 {RECHECK_MAX}건까지 한 번 더 본다(72시간 안 항목이 상한에 밀렸는데 규칙이 바뀐 것도 남는 몫으로)."]}
 
 
 def fetch_items(token, *, hours=HOURS, get=None):
@@ -215,7 +221,7 @@ def main():
     if ss.bing_note():
         print(f"::warning title=radar-check-bing::{ss.bing_note()}")
     # Public log: counts only — never companies, titles or queries.
-    print(f"::notice title=radar-check::항목 {doc['received']}(사건 낱말 없어 대조 안 함 {doc['noEventWord']}) · 대조 {doc['screened']}(규칙 바뀌어 다시 {doc['rechecked']} · 늦게 처음 {doc['late']}) · "
+    print(f"::notice title=radar-check::항목 {doc['received']}(사건 낱말 없어 대조 안 함 {doc['noEventWord']}) · 대조 {doc['screened']}(규칙 바뀌어 다시 {doc['rechecked']}+상한 밖 {doc['movedPastCap']} · 늦게 처음 {doc['late']}) · "
           + " · ".join(f"{k} {v}" for k, v in doc["counts"].items())
           + f" · 채널 정상 naver {ch['naver']} bing {ch['bing']} " + ("google 끔(robots.txt)" if ss.GOOGLE_OFF else f"google {ch['google']}"))
     if doc["screened"] and not any(ch.values()):
