@@ -552,10 +552,13 @@ def from_federal_register(data):
         if not isinstance(x, dict) or not x.get("title"):
             continue
         companies = beats_in("", x.get("companiesMentioned") or [])
+        # 12-20 radar_clues: 「Certain Steel Nails From … Vietnam」(2026-25714)은 본문을 읽고 출입처 이름이 없었는데
+        # 메모가 '출입처(한국 수출자) 해당 여부 원문 확인'뿐이라 아직 안 본 고시처럼 읽혔다 — 본문을 본 결과를 적는다
+        checked = x.get("status") == "body_checked"
+        note = "본문에 기업명 확인" if companies else ("본문 대조: 출입처 이름 없음" if checked else "")
         out.append(clue(kind="해외", source="미 연방관보", title=x.get("title"), url=x.get("sourceUrl"),
                         published=x.get("published"), companies=companies, tier=TIER_PUBLIC,
-                        signal=x.get("status") or "", key=x.get("sourceId"),
-                        note="본문에 기업명 확인" if companies else ""))
+                        signal=x.get("status") or "", key=x.get("sourceId"), note=note))
     return out
 
 
