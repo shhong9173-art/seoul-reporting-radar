@@ -474,13 +474,17 @@ def run(key, *, now, previous=None, post=None, get=None, sleep=time.sleep, watch
             res, err = lookup(k, key, get=get, sleep=sleep)
             lookups += 1
             if err:
-                lookup_errors.append(err)
+                lookup_errors.append(f"{k}: {err}")
                 continue
             cache[k] = {**res, "checkedAt": stamp}
-    status_lookup = "unset" if not key else "failed" if lookups and len(lookup_errors) == lookups else "partial" if pending else "ok"
+    # 12-19 운영: '공장등록 업종 조회 ok(1건 실패(ConnectionError))' — 조회가 실패한 회사는 업종을 몰라 화면에 안 나오는데(다음 실행에 다시)
+    # 상태는 ok였고 어느 회사인지도 없었다. 한 건이라도 실패하면 일부 성공, 오류에 회사 이름을 적는다.
+    status_lookup = ("unset" if not key else "failed" if lookups and len(lookup_errors) == lookups
+                     else "partial" if pending or lookup_errors else "ok")
     checks.append({"source": "공장등록 업종 조회", "status": status_lookup, "returned": lookups - len(lookup_errors),
                    **({"pending": pending} if pending else {}),
-                   **({"error": f"{len(lookup_errors)}건 실패({lookup_errors[0]})"} if lookup_errors else {}),
+                   **({"error": f"{len(lookup_errors)}건 실패({' · '.join(lookup_errors[:3])}{' 외' if len(lookup_errors) > 3 else ''}) — 그 회사는 업종 미확인, 다음 실행에 다시"}
+                      if lookup_errors else {}),
                    **({"error": "DATA_GO_KR_KEY·CUSTOMS_API_KEY 미설정 — 업종 미확인"} if not key else {})})
 
     def industry_for(name, court):
