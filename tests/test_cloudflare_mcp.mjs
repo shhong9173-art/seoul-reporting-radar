@@ -6462,12 +6462,14 @@ test('us_recalls only_new: headers say new count and total, not a bare 0', async
       firstSeen: '2026-12-11T17:10:00+09:00', isNew: false }],
     investigations: [{ id: 'odi:PE26090', action: 'PE26090', type: '예비조사(PE)', kind: '조사 개시', opened: '2026-12-01', closed: null, models: 'KIA EV9 2025',
       component: 'SEATS', subject: 'Seat', summary: '', recallCampaigns: [], tier: 'A', why: [{ role: '제조사(출입처 브랜드)', beat: '기아', name: '기아' }],
-      url: 'https://www.nhtsa.gov/recalls?nhtsaId=PE26090', firstSeen: '2026-12-02T17:10:00+09:00', isNew: false }] };
+      url: 'https://www.nhtsa.gov/recalls?nhtsaId=PE26090', firstSeen: '2026-12-02T17:10:00+09:00', isNew: false }],
+    complaints: { windowDays: 28, spikes: [] } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-recalls', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = (await call('us_recalls', { only_new: true }, opts)).text;
   assert.match(t, /출입처 관련 신규 0건\(신규 아닌 것까지 1건 — only_new 끄면 보임\)/);
   assert.match(t, /\[결함조사\(ODI\)[^\n]*출입처 관련 신규 0건\(신규 아닌 것까지 1건/);
   assert.match(t, /새로 잡힌 리콜 없음/);
+  assert.match(t, /\[소비자 결함 신고 급증[^\n]*\] 신규 0건\n/);  // 전체도 0건이면 괄호 없음
   const all = (await call('us_recalls', {}, opts)).text;
   assert.match(all, /출입처 관련 1건 · 확인/);
   assert.doesNotMatch(all, /신규 아닌 것까지/);
