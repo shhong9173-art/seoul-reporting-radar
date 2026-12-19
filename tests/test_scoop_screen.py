@@ -1087,6 +1087,22 @@ class Screen(unittest.TestCase):
         robot = ch(("기아, 로봇 사업 확대", "아틀라스", "2026-12-16"))
         self.assertEqual(s.judge(buzz, robot, now=dt.datetime(2026, 12, 18, 8, 0, tzinfo=KST))[0], "미보도 후보")
 
+    def test_patent_terms_only_in_article_body_are_weak_12_20(self):
+        # 12-20 05:01 심사: 기아 '로봇 관절용 토크 센서' 공개가 현대차·기아 소식 모음 기사(제목 「기아·제네시스·보스턴다이나믹스, 잇단
+        # 성과…수상·G80 출시·아틀라스 공개」 — 본문에만 G80 '토크'·아틀라스 '로봇')로 '관련 보도 있음'이 됐다
+        base = {"team": "특허", "published": "2026-12-16", "source": "KIPRIS 공개특허", "companies": ["기아"], "tier": "취재 단서·단독 미확정",
+                "url": "https://doi.org/10.8080/1020260176432", "routine": False, "buzz": {"score": 4, "topic": "로봇", "sameDay": 2}}
+        torque = s.from_clue({**base, "id": "t1", "title": "로봇 관절용 토크 센서 (기아, 현대자동차)"})
+        ch = lambda *items: channels([{"title": t, "text": d, "date": "2026-12-17", "url": f"https://n/{i}"} for i, (t, d) in enumerate(items)])
+        now = dt.datetime(2026, 12, 20, 5, 0, tzinfo=KST)
+        roundup = ch(("[현대차·기아 포커스] 기아·제네시스·보스턴다이나믹스, 잇단 성과…수상·G80 출시·아틀라스 공개",
+                      "G80 최대 토크 개선 … 휴머노이드 로봇 아틀라스 공개"))
+        v, ev = s.judge(torque, roundup, now=now)
+        self.assertEqual(v, "미보도 후보")
+        self.assertIn("본문에만", ev[0]["why"])
+        # 제목에 기술 낱말이 있으면 지금처럼
+        self.assertEqual(s.judge(torque, ch(("기아, 로봇 관절 토크 센서 개발", "로봇 관절용 토크 센서")), now=now)[0], "관련 보도 있음")
+
     def test_nhtsa_single_complaint_is_not_screened(self):
         # 12-18 20:33 심사 '미보도 후보' 4번째(clues.json 266d6c3eab239ea2) — 번호뿐인 미국 소비자 불만 한 건
         complaint = {"id": "266d6c3eab239ea2", "team": "해외", "published": "2026-12-04", "source": "NHTSA", "tier": "취재 단서·단독 미확정",

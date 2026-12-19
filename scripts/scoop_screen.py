@@ -1249,6 +1249,10 @@ def judge(c, channels, *, now):
                                 for f in list(c.get("numbers") or []) + list(c.get("ratios") or [])):
                 why, rank = (f"본문에만 낱말({', '.join(term_hits[:3])}) — 제목에 사업 낱말·기사에 수치 없음, 같은 변화 기사일 가능성 낮음" if specific_hits
                              else f"표 이름·부문 낱말({', '.join(term_hits[:3])})만 겹침 — 사업장·품목 낱말·수치 없음, 같은 변화 기사일 가능성 낮음"), 0
+            # 12-20 05:01 심사: 기아 '로봇 관절용 토크 센서' 공개가 소식 모음 기사(제목 「기아·제네시스·보스턴다이나믹스, 잇단 성과…」, 본문에만
+            # G80 '토크'·아틀라스 '로봇')로 '관련 보도 있음' — 특허는 기술 낱말이 제목에 하나도 없으면(제목 '특허' 근거도 없으면) 약한 근거
+            if rank and c.get("kind") == "특허" and not patent_hit and not any(has(t, a.get("title", "")) for t in terms):
+                why, rank = f"본문에만 기술 낱말({', '.join(term_hits[:3])}) — 제목에 기술 낱말 없음, 같은 특허 기사일 가능성 낮음", 0
             must = [m for m in c.get("must") or [] if m]
             if rank and must and not patent_hit and not any(m in text for m in must):
                 # 같은 법의 다른 의원 개정안 기사(10-31 운영: 박덕흠 전기사업법 개정안 ↔ 박성훈 개정안 기사)
