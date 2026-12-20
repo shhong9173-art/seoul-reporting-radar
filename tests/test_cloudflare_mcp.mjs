@@ -8977,6 +8977,11 @@ test('인도 법인 공시(india-filings): radar_today에 설비 A·이사회 B,
   // 12-12 운영: 보도자료를 붙여 보내는 공문은 떼고, 거래소 받는 곳 주소뿐이면 본문 없음
   assert.equal(stripLetterhead("Dear Sir/Ma’am Sub: Press Release Please find enclosed herewith a copy of the Press Release being issued by the Company. Kindly take the same on record. Thanking you, For Hyundai Motor India Limited Pradeep Chugh Company Secretary & Compliance Officer Encl: As above Hyundai Motor India Drives Happiness to 10 Million Indian Families"), 'Hyundai Motor India Drives Happiness to 10 Million Indian Families');
   assert.equal(stripLetterhead('Date: November 24, 2026 To, National Stock Exchange of India Limited Exchange Plaza, C-1, Block G Bandra Kurla Complex Bandra (E), Mumbai – 400 051 BSE Limited Phiroze Jeejeebhoy Towers Dalal Street,'), '');
+  // 12-20 운영: #2218 전에 저장된 12-09 현대차그룹 보도자료 첫머리가 그룹 머리글·면책 문구로 보였다 — 화면에서도 끝 문장까지 뗀다
+  const hmg = 'Hyundai Motor Group 12 Heolleung-ro, Seochogu, Seoul, 06797, Korea www.hyundaimotorgroup.com Disclaimer: Hyundai Motor Group believes the information contained herein to be accurate at the time of release. However, the company m ay upload new or updated information if required and assumes that it is not liable for the accuracy of the information. ';
+  assert.equal(stripLetterhead(hmg + 'Hyundai Motor Group Breaks Ground on New R&D Center in India'), 'Hyundai Motor Group Breaks Ground on New R&D Center in India');
+  assert.equal(stripLetterhead(hmg.slice(0, 300)), hmg.slice(0, 300).trim());   // 면책 문구가 잘려 끝 문장이 없으면 그대로
+  assert.equal(stripLetterhead(hmg + 'short'), (hmg + 'short').trim());          // 뒤가 너무 짧으면 그대로
   assert.match(nse.text, /C 1건 숨김 — include_routine=true/);
   assert.doesNotMatch(nse.text, /Transcript/);
   assert.match((await call('partner_filings', { source: 'NSE', include_routine: true }, opts)).text, /\[기준선\] C · [^\n]+ · Analysts\/Institutional Investor Meet/);

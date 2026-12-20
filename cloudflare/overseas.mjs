@@ -2203,6 +2203,7 @@ const LETTERHEAD = /^[\s\S]{0,120}?\b(?:Regd\.?|Registered)\s*Office\s*:[\s\S]{0
 const SUBJECT_START = /\b(?:Sub(?:ject)?\s*[:.\-–]|Dear\s+Sir)/i;
 // 12-12: 보도자료를 붙여 보내는 공문('Please find enclosed … Encl: As above')도 떼고, 거래소 받는 곳 주소뿐이면 본문 없음 — india_filings_watch와 같은 규칙
 const COVER_LETTER = /^[\s\S]{0,200}?\bPlease find (?:enclosed|attached)\b[\s\S]{0,500}?\bEncl(?:osures?)?\s*[:.]?\s*(?:As above|a\/a)\b\s*/i;
+const GROUP_DISCLAIMER = /^[\s\S]{0,300}?\bDisclaimer\s*:[\s\S]{0,500}?\b(?:liable|liability)\b[^.]{0,300}\.\s*/i;
 const ADDRESS_ONLY = /^(?:Date\s*:[\s\S]{0,40}?)?\s*To,?\s[\s\S]{0,400}(?:Stock Exchange|Dalal Street|Exchange Plaza)/i;
 export const stripLetterhead = (t) => {
   let s = String(t ?? '').replace(LETTERHEAD, '').trim();
@@ -2210,7 +2211,10 @@ export const stripLetterhead = (t) => {
   if (m && /Stock Exchange|BSE Limited|Dalal Street/i.test(s.slice(0, m.index))) s = s.slice(m.index);
   else if (!SUBJECT_START.test(s) && ADDRESS_ONLY.test(s)) return '';
   const rest = s.replace(COVER_LETTER, '').trim();
-  return rest.length >= 40 ? rest : s;
+  s = rest.length >= 40 ? rest : s;
+  // 12-20: 현대차그룹 보도자료의 그룹 머리글·면책 문구('Disclaimer: … not liable for the accuracy …')도 끝 문장까지 뗀다 — india_filings_watch.GROUP_DISCLAIMER와 같은 규칙
+  const d = s.replace(GROUP_DISCLAIMER, '').trim();
+  return d !== s && d.length >= 40 ? d : s;
 };
 
 // 일본 공고 본문 출입처: 부과 대상에서 뺀 생산자('(注2)LG CHEM, LTD.により生産されたものを除く', 11-27 BPA 확정)는 '본문에 출입처'와 나눠 적는다
