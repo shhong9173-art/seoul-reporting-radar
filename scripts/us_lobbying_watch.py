@@ -434,6 +434,11 @@ def annual_totals(get, sleep, now, key=None):
     return {str(y): totals_of(got[y], y) for y in years}, checks
 
 
+def last_deadline(day):
+    """가장 최근 분기 보고 마감(1·4·7·10월 20일, 오늘 포함)."""
+    return max(dt.date(y, m, 20) for y in (day.year - 1, day.year) for m in (1, 4, 7, 10) if dt.date(y, m, 20) <= day)
+
+
 def run(now, previous=None, *, get=None, sleep=time.sleep, key=None):
     if get is None:
         import requests
@@ -460,6 +465,10 @@ def run(now, previous=None, *, get=None, sleep=time.sleep, key=None):
                 break   # 호출 제한 — 이번 실행은 멈춘다(다음 실행에 다시)
             continue
         c["returned"], c["pages"] = len(res), pages
+        # 12-20 radar_health: 'LDA client_name=POSCO: 정상 응답인데 0줄, 이전 4·4·4·4줄'이 형식 변경 의심으로 떴다 — 포스코는
+        # 10-20 분기 보고뿐이라 60일 창에서 빠진 것. 마지막 분기 마감이 창 밖이면 0줄은 분기 사이 빈 기간이다(quietOk, screen.mjs returnedWatch)
+        if not res and str(last_deadline(now.date())) < since:
+            c["quietOk"] = "마지막 분기 보고 마감이 60일 창 밖 — 분기 사이 빈 기간"
         days = [posted_day(f) for f in res]
         if days != sorted(days, reverse=True):
             unordered += 1   # ordering이 안 먹으면(형식 변경) 알 수 있게 — 공개 로그엔 건수만
