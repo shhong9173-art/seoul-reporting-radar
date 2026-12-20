@@ -43,7 +43,7 @@ QUERIES = [
     # 매체 제한 없이 출입처 영문 이름으로 찾고, 국내 매체의 영문판(코리아헤럴드·연합 등)은 아래 DOMESTIC_EN으로 뺀다(외신만).
     ("출입처·철강비철", '"POSCO" OR "Hyundai Steel" OR "Dongkuk Steel" OR "SeAH Steel" OR "KG Steel" OR "Korea Zinc" OR "Young Poong" OR "LS MnM"'),
     ("출입처·전력기기전선", '"HD Hyundai Electric" OR "LS Electric" OR "Hyosung Heavy Industries" OR "LS Cable" OR "Taihan Cable" OR "Doosan Enerbility"'),
-    ("출입처·에너지화학", '"Hanwha Qcells" OR "Hanwha Solutions" OR "OCI Holdings" OR "GS Caltex" OR "Solus Advanced Materials" OR "Korean refiner" OR "Korean steelmakers"'),
+    ("출입처·에너지화학", '"Hanwha Qcells" OR "Hanwha Solutions" OR "OCI Holdings" OR "GS Caltex" OR "Solus Advanced Materials" OR "Volta Energy Solutions" OR "Korean refiner" OR "Korean steelmakers"'),
     # 11-01 기자 명시: 석유화학·정유 6곳(자회사 SK Energy·SK Geo Centric·LG Energy Solution은 출입처 아님)
     ("출입처·석유화학정유", '"LG Chem" OR "Lotte Chemical" OR "Kumho Petrochemical" OR "S-Oil" OR "SK Innovation" OR "Hyundai Oilbank"'),
     ("출입처·타이어부품", '"Hankook Tire" OR "Kumho Tire" OR "Nexen Tire" OR "Hyundai Mobis" OR "HL Mando" OR "Hyundai Wia" OR "KG Mobility" OR "GM Korea"'),
@@ -202,7 +202,8 @@ BEAT_EN = [
     (r"doosan enerbility|doosan(?!\s+(?:bobcat|robotics|fuel cell|tesna|corp))", "두산에너빌리티"),
     (r"hanwha solutions|hanwha q\s?cells|\bq\s?cells\b", "한화솔루션"), (r"oci holdings|\boci\b", "OCI"), (r"gs caltex", "GS칼텍스"),
     (r"lg chem\b", "LG화학"), (r"lotte chemical(?!\s+titan)", "롯데케미칼"), (r"kumho petrochemical", "금호석유화학"),
-    (r"solus advanced materials", "솔루스첨단소재"),   # 12-20 기자 명시 출입처
+    # 12-20 기자 명시 출입처. 전지박 자회사 Volta Energy Solutions(헝가리·캐나다 공장)는 현지 기사에 모회사 이름 없이 나온다
+    (r"solus advanced materials|volta energy solutions", "솔루스첨단소재"),
     (r"s-oil\b", "S-OIL"), (r"(?:hd\s+)?hyundai oil\s?bank", "HD현대오일뱅크"), (r"sk innovation", "SK이노베이션"),
     (r"hankook tire", "한국타이어"), (r"kumho tire", "금호타이어"), (r"nexen tire", "넥센타이어"),
     (r"hyundai mobis", "현대모비스"), (r"hl mando|\bmando\b", "HL만도"), (r"hyundai wia", "현대위아"),

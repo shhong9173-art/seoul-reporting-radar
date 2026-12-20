@@ -74,7 +74,9 @@ GROUPS = [
               "Mobis Alabama", "Hyundai WIA", "HL Mando", "Hankook Tire", "Nexen Tire", "Kumho Tire", "KG Mobility"]),
     ("철강·비철", ["POSCO", "Hyundai Steel", "SeAH Steel", "Dongkuk", "Korea Zinc", "KG Dongbu Steel", "KG Steel"]),
     ("전력·에너지·화학", ["Hyundai Power Transformers", "HD Hyundai Electric", "LS Electric", "LS Cable", "LS GreenLink", "Taihan",
-                    "Doosan Enerbility", "Hanwha Q Cells", "Qcells", "Mission Solar", "GS Caltex", "Hyosung HICO", "Iljin Electric"]),
+                    "Doosan Enerbility", "Hanwha Q Cells", "Qcells", "Mission Solar", "GS Caltex", "Hyosung HICO", "Iljin Electric",
+                    # 12-20 기자 명시 출입처 솔루스첨단소재 — 미국 소송 피고에 전지박 자회사 Volta Energy Solutions 4개 법인이 함께 적힌다
+                    "Solus Advanced Materials", "Volta Energy Solutions"]),
     # 11-01 기자 명시: 석유화학·정유. 따로 묶어 LG Chem 배터리 상해 소송(다수, 제조물책임 C)이 위 묶음의 쪽수를 밀어내지 않게 한다.
     # 'S-Oil'만 쓰면 낱말이 쪼개져(s oil) 엉뚱한 사건이 쏟아질 수 있어 법인명으로 찾는다.
     ("석유화학·정유", ["LG Chem", "Lotte Chemical", "Kumho Petrochemical", "S-Oil Corporation", "SK Innovation", "Hyundai Oilbank",
@@ -97,6 +99,7 @@ PARTIES = [
     ("LG화학", r"\bLG Chem\b"), ("롯데케미칼", r"Lotte Chemical"), ("금호석유화학", r"Kumho Petrochemical"), ("S-OIL", r"\bS-Oil\b"),
     ("HD현대오일뱅크", r"Hyundai Oil ?bank"), ("SK이노베이션", r"\bSK Innovation"),
     ("DL케미칼(자회사)", r"\bKraton\b"),   # 12-08 DL케미칼 미국 자회사 크레이튼(지분 100%)
+    ("솔루스첨단소재", r"Solus Advanced Materials|Volta Energy Solutions"),   # 12-20 기자 명시(전지박 자회사 포함)
 ]
 # 12-07 AGENTS.md(뒤늦게 처음 읽은 항목도 자기 날짜가 14일 안일 때만 새 항목): 45일 다시 읽기(#1515)가 10-23 접수 사건을 12-07에
 # 처음 읽어 오늘의 레이더 A로 올렸다. 앞 실행 기록이 있는데 처음 본 사건의 접수일이 14일보다 오래됐으면 기준선(화면에만).
@@ -169,6 +172,7 @@ BK_NAMES = [
     ("효성중공업(관련)", r"Hyosung HICO|Hyosung Heavy"), ("일진전기(관련)", r"Iljin Electric"),
     ("LG화학", r"\bLG Chem\b"), ("롯데케미칼", r"Lotte Chemical"), ("금호석유화학", r"Kumho Petrochemical"), ("S-OIL", r"\bS-Oil\b"),
     ("HD현대오일뱅크", r"Hyundai Oil ?bank"), ("SK이노베이션", r"\bSK Innovation"), ("DL케미칼(자회사)", r"\bKraton\b"),
+    ("솔루스첨단소재", r"Solus Advanced Materials|Volta Energy Solutions"),   # 12-20 기자 명시(전지박 자회사 포함)
 ]
 MARK = re.compile(r"</?mark>", re.I)
 ADVERSARY = re.compile(r"\sv\.?\s|\svs\.?\s", re.I)
