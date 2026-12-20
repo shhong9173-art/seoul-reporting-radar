@@ -4839,6 +4839,24 @@ test('us_comments(12-20): 기본 조회가 2만 자를 넘으면 구역마다 �
   assert.match(full, /2만 자 초과로 잘림/);
 });
 
+test('us_litigation(12-20): 기본 조회가 2만 자를 넘으면 구역마다 줄여 싣고 다음: 줄까지 낸다', async () => {
+  const opts = PRIVATE();
+  const long = 'Complaint for breach of warranty and related claims concerning vehicle defects. '.repeat(11);
+  const cases = Array.from({ length: 30 }, (_, i) => ({ id: `cl:x-${i}`, dateFiled: '2026-12-01', category: '계약', beat: ['현대차'], role: '피고·기타 당사자', priority: 1,
+    court: 'District Court, C.D. California', courtId: 'cacd', docketNumber: `2:26-cv-${String(1000 + i)}`, caseName: `Plaintiff ${i} v. Hyundai Motor America — ${long}`,
+    matchedParties: ['Hyundai Motor America'], url: `https://www.courtlistener.com/docket/${900000 + i}/x/` }));
+  const doc = { schema: 'us_litigation/v1', generatedAt: NOW.toISOString(), windowDays: 45, checks: [{ source: 'CourtListener', status: 'ok' }], cases, opinions: [], itc: [], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-litigation', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('us_litigation', {}, opts)).text;
+  assert.doesNotMatch(t, /2만 자 초과로 잘림/);
+  assert.match(t, /〔응답 예산\(2만 자\)을 넘어 구역마다 (10|5|3|2|1)건씩만 실음/);
+  assert.match(t, /\[ITC 337조 · 출입처 이름이 나온 고시\] 0건/);
+  assert.match(t, /\n다음: 판결은 PDF\(원문\)에서/);
+  const full = (await call('us_litigation', { limit: 20 }, opts)).text;   // limit을 주면 그대로(넘치면 잘린다)
+  assert.doesNotMatch(full, /구역마다 \d+건씩만 실음/);
+  assert.match(full, /2만 자 초과로 잘림/);
+});
+
 test('kr_signals 칸(12-13): limit보다 많으면 남은 수를 적는다(한전 입찰·산업부 보도자료)', async () => {
   const opts = PRIVATE();
   const today = new Date(NOW.getTime() + 9 * 3600000).toISOString().slice(0, 10);
