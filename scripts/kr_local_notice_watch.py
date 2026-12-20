@@ -689,7 +689,12 @@ def run(*, now, previous=None, post=None, sleep=time.sleep, cities=CITIES, brows
         notes = [n for n in (err, None if oldest_seen_reached else f"최신 {len(rows)}건{span} 안에 지난 실행 공고가 없음 — 그 사이 공고 일부 미확인") if n]
         checks.append({"source": city, "status": "partial" if notes else "ok", "returned": len(rows), "matched": new, **({"gap": gap} if gap else {}),
                        **({"via": sources[city]} if city in sources else {}), **({"error": "; ".join(notes)} if notes else {})})
+    # 12-20 화면: 12-19에 울산 남구 공장 목록에 태광을 넣었는데 11-23 태광산업 도로점용 공고 줄은 옛 목록(태광 없음) 그대로였다 —
+    # 저장된 줄의 '이 시·군의 출입처 공장'도 지금 표로 다시 붙인다
+    plants_now = {c[0]: c[2] for c in [*CITIES, *BROWSER_CITIES, *cities, *browser_cities]}
     for iid, x in out.items():
+        if x.get("city") in plants_now:
+            x["plants"] = plants_now[x["city"]]
         if iid in old and x is old[iid]:
             x["isNew"] = False
             # 저장된 참고(C) 중 지금 규칙으로 버릴 일상 행정은 지우지 않고 표시만(화면에서 뺌)

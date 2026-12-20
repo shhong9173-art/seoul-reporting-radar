@@ -107,6 +107,14 @@ class Local(unittest.TestCase):
         self.assertTrue(got["local:예산군:47455"]["routine"])
         self.assertNotIn("routine", got["local:예산군:47000"])
 
+    def test_stored_rows_get_current_plant_list(self):
+        # 12-20: 표에 태광을 넣은 뒤에도 저장된 울산 남구 태광산업 공고 줄은 옛 공장 목록 그대로였다
+        prev = {"seen": {"울산 남구": ["55120"]}, "items": [
+            {"id": "local:울산 남구:55120", "city": "울산 남구", "plants": "현대모비스·고려아연", "title": "도로점용(굴착) 변경 허가 공고[태광산업(주)]",
+             "tier": "B", "company": "태광", "companies": ["태광"], "firstSeen": NOW.isoformat(), "url": "https://eminwon.ulsannamgu.go.kr/x", "date": "2026-11-23"}]}
+        doc = w.run(now=NOW + dt.timedelta(hours=6), previous=prev, post=fake({}), sleep=lambda s: None, cities=[], browser_cities=[])
+        self.assertIn("태광(태광산업 울산)", doc["items"][0]["plants"])
+
     def test_namgu_layout_without_notice_number(self):
         row = ('<tr> <td >40994</td> <td class="left"> <div class="list_subject"> <div class="link"> <a href="emwp/gov/mogaha/ntis/web/ofr/action/'
                'OfrAction.do?not_ancmt_mgt_no=54887&amp;subCheck=Y" onclick="searchDetail(\'54887\');return false;" onkeypress="">'
