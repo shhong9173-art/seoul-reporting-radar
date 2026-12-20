@@ -10257,6 +10257,24 @@ test('us_epa: a new model is A, an EV range change B, carryover C; tool shows EP
   assert.ok(!items.items.find((x) => x.id === 'epa:4'));
 });
 
+test('us_epa: 수소전기차(FCV) 복합 연비는 MPGe, 플러그인 하이브리드는 mpg(12-20 넥쏘 68mpg)', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const v = (id, extra = {}) => ({ id, company: '현대차', make: 'Hyundai', year: '2027', model: 'Nexo Blue', baseModel: 'Nexo', atvType: 'FCV', range: 380, comb: 68,
+    vclass: 'Small Sport Utility Vehicle 2WD', drive: 'Front-Wheel Drive', trany: 'Automatic (A1)', created: '2026-12-15', kind: '새 모델', url: 'https://www.fueleconomy.gov/x',
+    firstSeen: '2026-12-16T06:20:00+09:00', isNew: true, ...extra });
+  const doc = { schema: 'us_epa/v1', generatedAt: '2026-12-16T06:20:00+09:00', checks: [{ source: 'EPA fueleconomy.gov 차량 파일', status: 'ok' }],
+    vehicles: [v('epa:fcv'), v('epa:phev', { company: '기아', make: 'Kia', model: 'Sorento Plug-in Hybrid AWD', baseModel: 'Sorento', atvType: 'Plug-in Hybrid', range: 32, comb: 34 })], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-epa', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = (await call('radar_today', { hours: 400, include_minor: true }, opts)).text;
+  assert.match(r, /2027 Hyundai Nexo Blue · FCV · [^\n]*복합 68MPGe/);
+  assert.doesNotMatch(r, /복합 68mpg/);
+  assert.match(r, /2027 Kia Sorento Plug-in Hybrid AWD · Plug-in Hybrid · [^\n]*복합 34mpg/);   // PHEV comb08은 휘발유 mpg
+  const t = (await call('us_epa', {}, opts)).text;
+  assert.match(t, /FCV[^\n]*복합 68MPGe/);
+  assert.match(t, /Plug-in Hybrid[^\n]*복합 34mpg/);
+});
+
 test('us_epa 12-17: EPA 시험 차량 목록 — 시험 새 모델 A·시험 새 파워트레인 B·시험 새 구성 C, fueleconomy.gov 실패는 미확인', async () => {
   const opts = PRIVATE();
   const env = opts.env;

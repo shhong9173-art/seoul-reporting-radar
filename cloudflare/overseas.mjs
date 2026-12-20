@@ -1924,7 +1924,7 @@ export async function usEpa(ctx, args) {
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const v of rows.slice(0, limit)) {
     out.push(`\n${v.isNew ? '[신규] ' : ''}${v.created ?? '?'} · ${v.kind} · ${v.year} ${v.make} ${v.model}`);
-    out.push(`   잡힌 사실: ${v.vclass ?? ''} · ${v.drive ?? ''} · ${v.trany ?? ''}${v.atvType ? ` · ${v.atvType}` : ''}${v.evMotor ? ` · 모터 ${v.evMotor}` : ''}${v.range ? ` · 주행거리 ${v.range}마일` : ''}${v.comb ? ` · 복합 ${v.comb}${v.atvType === 'EV' ? 'MPGe' : 'mpg'}` : ''}`);
+    out.push(`   잡힌 사실: ${v.vclass ?? ''} · ${v.drive ?? ''} · ${v.trany ?? ''}${v.atvType ? ` · ${v.atvType}` : ''}${v.evMotor ? ` · 모터 ${v.evMotor}` : ''}${v.range ? ` · 주행거리 ${v.range}마일` : ''}${v.comb ? ` · 복합 ${v.comb}${/^(EV|FCV)$/.test(v.atvType ?? '') ? 'MPGe' : 'mpg'}` : ''}`);
     if (v.compare) out.push(`   비교: ${epaCompare(v.compare)}`);
     out.push(`   원문: ${v.url}`);
   }
