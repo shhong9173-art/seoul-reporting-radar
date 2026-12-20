@@ -120,6 +120,17 @@ class Run(unittest.TestCase):
         self.assertIsNone(log[0][2])   # 키 없으면 익명
         self.assertEqual(len(log), len(w.QUERIES))
 
+    def test_zero_rows_between_quarters_is_quiet_not_format_change_12_20(self):
+        self.assertEqual([str(w.last_deadline(dt.date.fromisoformat(d))) for d in ("2026-12-20", "2026-10-19", "2027-01-20", "2026-01-01")],
+                         ["2026-10-20", "2026-07-20", "2027-01-20", "2025-10-20"])
+        late = dt.datetime(2026, 12, 20, 9, 0, tzinfo=w.KST)        # 60일 창 10-21~ — 10-20 마감 분이 빠진다
+        doc = w.run(late, None, get=fake({"Hyundai": [HMA_NEW]}), sleep=lambda s: None)
+        ck = {c["source"]: c for c in doc["checks"]}
+        self.assertIn("분기 사이", ck["LDA client_name=POSCO"]["quietOk"])
+        self.assertNotIn("quietOk", ck["LDA client_name=Hyundai"])   # 줄이 온 질의는 그대로
+        doc = w.run(NOW, None, get=fake({}), sleep=lambda s: None)   # 12-07: 10-20 마감이 창 안 — 0줄이면 형식 감시에 센다
+        self.assertFalse(any("quietOk" in c for c in doc["checks"]))
+
     def test_next_run_only_new_filings(self):
         first = w.run(NOW, None, get=fake({"Hyundai": [HMA_NEW]}), sleep=lambda s: None)
         new = filing("hhh-8", "HYUNDAI MOTOR AMERICA", "NEW FIRM", "2026-12-08")
