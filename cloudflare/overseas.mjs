@@ -4504,7 +4504,15 @@ async function krSignalsBody(ctx, args, squeezed = 0, raw = false) {
     out.push(`\n[원자재 가격 · KOMIS 게시값 · 같은 기준·단위만 비교] ${rows.length}종`);
     // 12-13 화면: 금·은 기준이 KOMIS 원문 이름 그대로('은 London Silver Market Fixing Ltd- LBMA Fixing Price/USD(USD/troz)') — 같은 기준을 짧게(LBMA 고시가·오후 고시가)
     const basisKo = (b) => String(b ?? '').replace(/^London (?:Gold|Silver) Market Fixing Ltd-\s*LBMA (PM |AM )?Fixing Price\/USD$/i, (_m, pm) => `LBMA ${pm?.trim().toUpperCase() === 'PM' ? '오후 ' : pm ? '오전 ' : ''}고시가`);
-    for (const p of rows) {
+    // 12-20 저녁: 합친 기본 조회가 넘쳐 다른 구역을 줄일 때도 10종 × 5줄(약 3천 자)이 그대로라, 그때는 한 종에 한 줄(값·한 달·연초·관련 출입처)로
+    if (squeezed && !section) {
+      for (const p of rows) {
+        const s = p.summary ?? {};
+        out.push(`- ${p.name} ${basisKo(p.basis)}(${p.unit}) · ${s.date ?? '?'} ${Number(s.price ?? 0).toLocaleString('en-US')}${p.stale ? ' · ⚠ 이번 조회 실패, 직전 값' : ''} · 한 달 ${signed(s.month)} · 연초 ${signed(s.ytd)} · ${(p.beats ?? []).join('·')}`);
+        if ((p.signals ?? []).length) out.push(`   신호: ${p.signals.map((x) => x.text).join(' / ')}`);
+      }
+      if (rows.length) out.push('(합친 화면이라 한 달·연초 변동만 — 전일·1주·LME 재고·조회 범위 최고·최저는 section=price)');
+    } else for (const p of rows) {
       const s = p.summary ?? {};
       out.push(`- ${p.name} ${basisKo(p.basis)}(${p.unit}) · ${s.date ?? '?'} ${Number(s.price ?? 0).toLocaleString('en-US')}${p.stale ? ' · ⚠ 이번 조회 실패, 직전 값' : ''}`);
       out.push(`   전일 ${signed(s.day)} · 1주 ${signed(s.week)} · 한 달(${s.monthFrom ?? '?'}~) ${signed(s.month)} · 연초(${s.ytdFrom ?? '?'}~) ${signed(s.ytd)}${s.stock ? ` · LME 재고 ${Number(s.stock).toLocaleString('en-US')}(한 달 ${signed(s.stockMonth)})` : ''}`);
