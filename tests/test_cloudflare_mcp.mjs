@@ -1853,6 +1853,28 @@ test('partner_filings(12-20): 기본 화면이 2만 자를 넘으면 구역마�
   assert.equal((one.match(/^\[신규\] 2026-12-14 · EDGAR/gm) ?? []).length, 5);
 });
 
+test('kr_official(12-20): 기본 조회가 2만 자를 넘으면 구역마다 건수를 줄여 굴뚝·국회 회의록 등 뒤 구역까지 보인다', async () => {
+  const env = PRIVATE().env;
+  const post = async (name, body) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(body) }), env, {})).status, 200);
+  const longUrl = (i) => `https://gwanbo.go.kr/ezpdf/customLayout.jsp?contentId=I${i}&tocId=I${i}&isTocOrder=N&name=${'%EA%B8%B0%ED%9B%84'.repeat(35)}`;
+  const gazette = Array.from({ length: 40 }, (_, i) => ({ date: '2026-12-18', org: '기후에너지환경부', teams: ['화학'], title: `기후에너지환경부공고제2026-${1000 + i}호(어떤 법률 시행규칙 일부개정령안 입법예고)`, url: longUrl(i) }));
+  const items = Array.from({ length: 40 }, (_, i) => ({ id: `law:${i}`, kind: '행정규칙', type: '기후에너지환경부고시', change: '일부개정', org: '기후에너지환경부', teams: ['전력·에너지'], tier: 'B',
+    date: '2026-12-15', no: `2026-${300 + i}`, title: `전원개발사업 실시계획 변경 승인(어떤 발전소 ${i}호기 건설사업)`, url: `https://www.law.go.kr/행정규칙/${'%EC%A0%84'.repeat(40)}${i}`, firstSeen: '2026-12-16T00:00:00Z' }));
+  await post('kr-official', { schema: 'kr_official/v1', generatedAt: '2026-12-20T12:44:00+09:00', baselineSince: '2026-10-26', rules: [], checks: [{ source: '관보', status: 'ok' }],
+    events: [], factories: [], gazette, eia: [], lawRules: { checkedAt: '2026-12-20T12:44:00+09:00', baselineSince: '2026-10-31', items } });
+  const opts = { path: `/mcp/${TOKEN}`, env, now: new Date('2026-12-20T05:00:00Z') };
+  const t = (await call('kr_official', {}, opts)).text;
+  assert.doesNotMatch(t, /응답 예산 2만 자 초과로 잘림/);
+  assert.match(t, /〔응답 예산\(2만 자\)을 넘어 구역마다 (10|5|3|2|1)건씩만 실음/);
+  assert.match(t, /\[국회 회의록\]/);
+  assert.match(t, /\n다음: 새 공장·변경은/);
+  assert.ok(t.length <= 19500);
+  // limit을 직접 주면 줄이지 않는다(넘치면 예전처럼 잘림 안내)
+  const one = (await call('kr_official', { section: 'gazette' }, opts)).text;
+  assert.doesNotMatch(one, /구역마다/);
+  assert.equal((one.match(/^- 2026-12-18 · 기후에너지환경부/gm) ?? []).length, 20);
+});
+
 test('partner_filings reads ASX and EDGAR items from the private feed', async () => {
   const env = PRIVATE().env;
   const doc = { schema: 'partner_filings/v1', generatedAt: '2026-10-26T07:00:00+09:00', windowDays: 30, rules: ['파트너 공시는 그 회사의 발표다.'],
