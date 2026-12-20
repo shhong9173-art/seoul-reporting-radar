@@ -2153,6 +2153,26 @@ test('trade_remedies us: correction notice names the source of a company name in
   assert.match(r, /\n   본문의 세아제강\(2곳\): "SeAH Steel Corporation"/);   // 본문에 이름이 있는 고시는 그대로
 });
 
+test('trade_remedies us honors days: only notices published in the last N days, header says N (12-20)', async () => {
+  // 12-20 화면: days=7로 불렀는데 머리가 '최근 45일'이고 11-05 고시가 셋째 줄에 섰다
+  const env = PRIVATE().env;
+  const day = (n) => new Date(NOW.getTime() + 9 * 3600000 - n * 86400000).toISOString().slice(0, 10);   // 도구 시각 NOW 기준
+  const row = (id, n, title) => ({ id, date: day(n), stage: '최종 판정', url: `https://www.federalregister.gov/d/${id}`, title,
+    named: [{ company: '현대제철', mentions: 1, lines: ['Hyundai Steel Company'] }] });
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: new Date().toISOString(), checks: [], quotas: [], events: [],
+    federalRegister: [row('2026-30001', 3, 'Welded Line Pipe From the Republic of Korea: Final Results'),
+      row('2026-30002', 40, 'Circular Welded Non-Alloy Steel Pipe From the Republic of Korea: Final Results')] }) }), env, {});
+  const opts = { path: `/mcp/${TOKEN}`, env };
+  const week = (await call('trade_remedies', { section: 'us', days: 7 }, opts)).text;
+  assert.match(week, /\[미국 상무부·ITC 고시 · 최근 7일\] 1건/);
+  assert.match(week, /Welded Line Pipe/);
+  assert.doesNotMatch(week, /Circular Welded/);
+  const all = (await call('trade_remedies', { section: 'us' }, opts)).text;   // days 없이: 수집 범위 45일 그대로
+  assert.match(all, /\[미국 상무부·ITC 고시 · 최근 45일\] 2건/);
+  assert.match((await call('trade_remedies', { section: 'us', days: 90 }, opts)).text, /최근 45일\] 2건/);   // 수집 범위보다 길게 적지 않음
+});
+
 test('trade_remedies ktc: meeting agenda before the meeting, recent cases with last step, old cases hidden; radar_today tiers by beat product', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 3600000).toISOString();
