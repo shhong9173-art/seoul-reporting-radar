@@ -333,6 +333,11 @@ export function ageNote(ctx, generatedAt, hours = 36, daily = false) {
   return Number.isFinite(counted) && counted > hours ? ` (⚠ ${Math.round(ageH)}시간 전 — 최근 실행 실패 가능)` : '';
 }
 
+// 판정에서 뺀 약한 근거(weak) 중 문서 날짜 뒤 기사 수 — '앞선 기사만 있음' 문구가 ↳ 줄과 어긋나지 않게
+export function laterWeak(evidence, anchor) {
+  return (evidence ?? []).filter((e) => e?.weak && String(e.date ?? '').slice(0, 10) > String(anchor ?? '')).length;
+}
+
 function channelLine(chs = {}) {
   const label = { naver: '네이버', bing: '빙', google: '구글' };
   // 12-18: 끈 채널(구글 — robots.txt)은 '실패'가 아니라 '끔'
@@ -389,7 +394,11 @@ export async function scoopScreen(ctx, args) {
       if (x.firstQueries) out.push(`   재대조: 처음 질의 ${x.firstQueries.map((s) => `"${s}"`).join(', ')}(→ ${x.firstVerdict}) 대신 원문 사건명·결과로 다시 찾음`);
       for (const e of (x.evidence ?? []).slice(0, 3)) out.push(`     ↳ ${e.date ?? '날짜?'} [${e.channel}] ${e.title} — ${e.why} ${e.url ?? ''}`);
       // 12-06: 겹친 기사가 모두 이 문서보다 한참 앞선 것 — 같은 회사·같은 유형의 앞선 기사이지 이번 문서 보도가 아닐 수 있다(판정은 그대로)
-      if (x.earlierOnly?.promoted) out.push(`   앞선 기사만 있음: 위 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 것(가장 늦은 ${x.earlierOnly.latest}) — 판정에 안 셈(12-06 기자 결정). 같은 사안을 이미 다룬 기사인지 열어 볼 것`);
+      // 12-20 운영: LS일렉트릭 부산(11-16 공시)은 ↳에 12-02·12-03 기사가 있는데 '위 기사는 모두 앞선 것'이라고 적었다 — 뒤 기사는 약한 근거라 판정에서 뺀 것이다
+      const lateWeak = x.earlierOnly ? laterWeak(x.evidence, x.earlierOnly.anchor) : 0;
+      if (x.earlierOnly?.promoted && lateWeak) out.push(`   앞선 기사만 있음: 판정에 센 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 것(가장 늦은 ${x.earlierOnly.latest}) — 판정에 안 셈(12-06 기자 결정). 문서 날짜 뒤 기사 ${lateWeak}건은 같은 변화 기사일 가능성이 낮아 안 셈. 같은 사안을 이미 다룬 기사인지 열어 볼 것`);
+      else if (x.earlierOnly?.promoted) out.push(`   앞선 기사만 있음: 위 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 것(가장 늦은 ${x.earlierOnly.latest}) — 판정에 안 셈(12-06 기자 결정). 같은 사안을 이미 다룬 기사인지 열어 볼 것`);
+      else if (x.earlierOnly && lateWeak) out.push(`   주의: 판정에 센 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 기사(가장 늦은 ${x.earlierOnly.latest}) — 문서 날짜 뒤 기사 ${lateWeak}건은 같은 변화 기사일 가능성이 낮아 안 셈. 같은 회사·같은 유형의 지난 기사일 수 있어 열어 볼 것`);
       else if (x.earlierOnly) out.push(`   주의: 겹친 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 기사(가장 늦은 ${x.earlierOnly.latest}) — 이번 문서를 다룬 기사는 검색에서 못 찾음. 같은 회사·같은 유형의 지난 기사일 수 있어 열어 볼 것`);
       const cc = x.correctionCheck;
       if (cc) {
