@@ -1880,7 +1880,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const range = v.range ? ` · EPA 주행거리 ${v.range}마일` : '';
     const cmp = v.compare?.newType ? ` (${epaCompare(v.compare)})` : v.compare ? ` (직전 ${v.compare.previousYear}년형 ${v.compare.previousRanges.join('/')}마일)` : '';
     push(tier, W['us-epa'], { kind: `EPA ${v.kind}`, id: v.id, date: v.created ?? v.firstSeen, company: v.company,
-      fact: `미국 EPA 등록(${v.kind}): ${v.year} ${v.make} ${v.model}${v.atvType ? ` · ${v.atvType}` : ''}${range}${cmp}${v.comb ? ` · 복합 ${v.comb}${v.atvType === 'EV' ? 'MPGe' : 'mpg'}` : ''} · 등록 ${v.created ?? '?'}`,
+      fact: `미국 EPA 등록(${v.kind}): ${v.year} ${v.make} ${v.model}${v.atvType ? ` · ${v.atvType}` : ''}${range}${cmp}${v.comb ? ` · 복합 ${v.comb}${/^(EV|FCV)$/.test(v.atvType ?? '') ? 'MPGe' : 'mpg'}` : ''} · 등록 ${v.created ?? '?'}`,
       url: v.url, check: tier === 'C' ? undefined : hint(v.company, [String(v.baseModel ?? '').split(' ')[0], 'EPA']) });
   }
 
