@@ -373,6 +373,27 @@ def _event_time(v):
     return t if t.tzinfo else t.replace(tzinfo=KST)
 
 
+# 재가동으로 센 배출구(평소의 10% 넘음) 중 평소의 반에 못 미치는 값은 '평소 수준'이 아니다
+PARTIAL_BACK = 0.5
+
+
+def partial_share(c, stacks, judged):
+    """돌아온 배출구의 지금 값이 평소의 PARTIAL_BACK 아래면 평소 대비 %(정수), 아니면 None."""
+    obs = stacks[c].get("obs") or []
+    base = judged[c][1] or 0
+    v = obs[-1][1] if obs else None
+    if v is None or base <= 0 or v >= base * PARTIAL_BACK:
+        return None
+    return round(v / base * 100)
+
+
+def restart_head(back, stacks, judged):
+    """재가동 신호 머리말: 돌아온 배출구가 모두 평소의 반 넘으면 '평소 수준', 하나라도 못 미치면 '평소의 10% 위'."""
+    if any(partial_share(c, stacks, judged) is not None for c in back):
+        return "측정값이 평소의 10% 위로 돌아옴"
+    return "측정값이 평소 수준으로 돌아옴"
+
+
 def restart_detail(back, stacks, judged, present):
     """재가동 신호에 붙일 문구: 돌아온 배출구(평소→지금)와 아직 멈춤이 이어지는 배출구(멈춤 시작).
     11-18 12:20·11-20 20:54·11-21 11:30 KG스틸 당진 '멈췄던 배출구 2개 중 2개 측정값이 평소 수준으로 돌아옴'은 어느 배출구인지 없이 났고,
@@ -381,7 +402,11 @@ def restart_detail(back, stacks, judged, present):
         obs = stacks[c].get("obs") or []
         return f"{obs[-1][1]:g}" if obs and obs[-1][1] is not None else "?"
     came = sorted(back, key=lambda c: -(judged[c][1] or 0))
-    text = " — " + ", ".join(f"{c}번(평소 {judged[c][1]:.1f}→지금 {last(c)})" for c in came[:6]) + (" 외" if len(came) > 6 else "")
+    def share(c):
+        # 12-20 운영: 세아제강 창원 1번 '평소 41.0→지금 5.27'(평소의 13%)이 '평소 수준으로 돌아옴'으로 났다 — 반이 안 되면 몇 %인지 적는다
+        p = partial_share(c, stacks, judged)
+        return f", 평소의 {p}%" if p is not None else ""
+    text = " — " + ", ".join(f"{c}번(평소 {judged[c][1]:.1f}→지금 {last(c)}{share(c)})" for c in came[:6]) + (" 외" if len(came) > 6 else "")
     still = sorted((c for c, st in stacks.items() if st.get("stoppedSince") and not st.get("longGoneFor") and c not in back),
                    key=lambda c: -(stacks[c].get("usual") or 0))
     if not still:
@@ -432,9 +457,9 @@ def retier_short_downs(events, hours=SHORT_DOWN_HOURS):
             spans.append((b - t0).total_seconds() / 3600 if t0 else None)
         if missing or not spans or any(h is None or h > LONG_STOP_HOURS for h in spans):
             continue
-        back = re.search(r"멈췄던 배출구 \d+개 중 \d+개", str(e.get("text") or ""))
+        back = re.search(r"(멈췄던 배출구 \d+개 중 \d+개) 측정값이 (평소 수준|평소의 10% 위)(?:으로|로) 돌아옴", str(e.get("text") or ""))
         d["tier"] = "C"
-        d["text"] = text + (f" — {b:%m-%d %H:%M} 재가동 신호({back.group(0) + ' 평소 수준' if back else '평소 수준으로 돌아옴'}) — 알린 뒤 "
+        d["text"] = text + (f" — {b:%m-%d %H:%M} 재가동 신호({back.group(1) + ' ' + back.group(2) if back else '평소 수준으로 돌아옴'}) — 알린 뒤 "
                             f"{(b - a).total_seconds() / 3600:.0f}시간 · 멈춘 배출구 모두 사흘 안쪽(가장 긴 {max(spans):.0f}시간) {SHORT_DOWN_NOTE}")
 
 
@@ -1486,7 +1511,7 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
             back = [c for c in was if c in judged and judged[c][0] == "running"]
             if was and len(was) >= 2 and len(back) >= len(was) / 2 and s.get("downFlag"):
                 emit(f"stk:up:{sid}:{day}", "사업장 재가동 신호", "B", comp["company"], name,
-                     f"{name}: 멈췄던 배출구 {len(was)}개 중 {len(back)}개 측정값이 평소 수준으로 돌아옴"
+                     f"{name}: 멈췄던 배출구 {len(was)}개 중 {len(back)}개 {restart_head(back, stacks, judged)}"
                      + restart_detail(back, stacks, judged, present))
             # 판단 안 함이 된 배출구도 멈춤이 이어지는 동안(멈춤 시작이 남아 있는 동안)은 멈춘 배출구로 둔다(재가동 판정의 바탕)
             held = [c for c in was if c not in stopped and c in judged and judged[c][0] == "unknown" and stacks[c].get("stoppedSince")]
