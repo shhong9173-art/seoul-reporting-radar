@@ -34,7 +34,7 @@ FIRMS = [
     ("고려아연", r"Korea\s+Zinc"), ("영풍", r"Young\s*Poong"), ("LS전선", r"LS\s+Cable"), ("대한전선", r"Taihan\s+(?:Cable|Electric)"),
     ("효성중공업", r"Hyosung\s+Heavy"), ("HD현대일렉트릭", r"Hyundai\s+Electric"), ("LS일렉트릭", r"LS\s+(?:Electric|Industrial)"),
     ("한화솔루션", r"Hanwha\s+(?:Solutions|Q\s*CELLS|Chemical)"), ("OCI", r"\bOCI\b"), ("태광", r"Taekwang"), ("DL케미칼", r"DL\s+Chemical"),
-    ("동성케미칼", r"Dongsung\s+Chemical"), ("GS칼텍스", r"GS\s+Caltex"), ("두산에너빌리티", r"Doosan\s+(?:Enerbility|Heavy)"),
+    ("동성케미칼", r"Dongsung\s+Chemical"), ("솔루스첨단소재", r"Solus\s+Advanced\s+Materials"), ("GS칼텍스", r"GS\s+Caltex"), ("두산에너빌리티", r"Doosan\s+(?:Enerbility|Heavy)"),
     ("한국타이어", r"Hankook\s+Tire"), ("금호타이어", r"Kumho\s+Tire"), ("넥센타이어", r"Nexen\s+Tire"), ("현대차", r"Hyundai\s+Motor"),
     ("기아", r"\bKia\s+(?:Corporation|Motors)"), ("현대모비스", r"Hyundai\s+Mobis"),
     # 11-01 기자 명시: 석유화학·정유(자회사 Kumho P&B·SK Energy·SK Geo Centric은 아님)
@@ -49,7 +49,7 @@ FIRMS_KO = [
     ("세아제강", r"세아제강(?!지주)"), ("세아", r"세아베스틸|세아창원|세아홀딩스|세아제강지주"), ("고려아연", r"고려아연"), ("영풍", r"영풍(?!제약)"),
     ("LS전선", r"LS\s*전선"), ("대한전선", r"대한전선"), ("효성중공업", r"효성중공업"), ("HD현대일렉트릭", r"현대일렉트릭"),
     ("LS일렉트릭", r"LS\s*일렉트릭|LS\s*산전"), ("한화솔루션", r"한화솔루션|한화큐셀|한화케미칼"), ("태광", r"태광산업"),
-    ("DL케미칼", r"DL\s*케미칼"), ("동성케미칼", r"동성케미칼"), ("GS칼텍스", r"GS\s*칼텍스"), ("두산에너빌리티", r"두산에너빌리티|두산중공업"),
+    ("DL케미칼", r"DL\s*케미칼"), ("동성케미칼", r"동성케미칼"), ("솔루스첨단소재", r"솔루스첨단소재"), ("GS칼텍스", r"GS\s*칼텍스"), ("두산에너빌리티", r"두산에너빌리티|두산중공업"),
     ("한국타이어", r"한국타이어"), ("금호타이어", r"금호타이어"), ("넥센타이어", r"넥센타이어"), ("현대차", r"현대자동차"),
     ("기아", r"기아자동차|기아\s*(?:주식회사|\(주\))"), ("현대모비스", r"현대모비스"),
     ("LG화학", r"LG\s*화학"), ("롯데케미칼", r"롯데케미칼(?!\s*타이탄)"), ("금호석유화학", r"금호석유화학|금호석유(?!\s*화학)"),
