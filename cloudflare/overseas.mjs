@@ -1582,7 +1582,25 @@ export function frAheadNote(x, nowMs) {
   return String(x?.date ?? '') > todayK ? ` (게재 예정 — ${x.pi ? '사전 공개본으로 이미 공개' : '게재 전 공개'})` : '';
 }
 
+const TRADE_REMEDY_SECTIONS = ['quota', 'us', 'eu', 'notices', 'ktc', 'kita', 'edis', 'tra', 'cbsa', 'au', 'th', 'jp', 'cn', 'ahead'];
+// 12-20 화면: 기본 조회(구역·limit 없이)가 2만 자를 넘어 EU 기업결합 구역 중간에서 잘렸다 — 국내 무역위·무역협회·EDIS·영국·태국·일본·중국·캐나다·호주
+// 구역이 기본 화면에 한 줄도 안 보였다. kr_official·kr_signals처럼 구역마다 건수를 줄여 다 싣는다
 export async function tradeRemedies(ctx, args) {
+  const section = TRADE_REMEDY_SECTIONS.includes(args.section) ? args.section : null;
+  const hasLimit = args.limit !== undefined && args.limit !== null && args.limit !== '';
+  if (section || hasLimit) return tradeRemediesBody(ctx, args);
+  let text = await tradeRemediesBody(ctx, args, 0, true);
+  if (typeof text !== 'string') return text;
+  for (const lim of [10, 5, 3, 2, 1]) {
+    if (text.length <= MAX_TEXT - 500) break;
+    const t = await tradeRemediesBody(ctx, { ...args, limit: lim }, lim, true);
+    if (typeof t !== 'string') return t;
+    text = t;
+  }
+  return textResult(text);
+}
+
+async function tradeRemediesBody(ctx, args, squeezed = 0, raw = false) {
   const doc = await readFeed(ctx, 'trade-remedy');
   if (!doc) return missing('무역구제 감시(해외·국내 무역위원회)', '평일 07:40');
   if (doc.broken) return textResult('저장된 무역구제 결과 형식 오류 — 미확인.', true);
@@ -1616,7 +1634,8 @@ export async function tradeRemedies(ctx, args) {
   const out = [`무역구제 감시(해외·국내 무역위원회) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
     ...(runNote ? [runNote] : []),
     `원천: ${checks.map((c) => `${c.source} ${c.status}(${c.returned ?? 0}${c.error ? `, ${c.error}` : ''})`).join(' · ')}`,
-    ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
+    ...(doc.rules ?? []).map((r) => `규칙: ${r}`),
+    ...(squeezed ? [`〔응답 예산(2만 자)을 넘어 구역마다 ${squeezed}건씩만 실음 — 한 구역 전부는 section=(us·eu·ktc·kita·edis·tra·cbsa·au·th·jp·cn 등)이나 company로 좁혀 보기〕`] : [])];
 
   if (!section || section === 'quota') {
     const all = (doc.quotas ?? []).filter((x) => matches(q, x.order, x.product, x.scope, (x.cn ?? []).join(' ')));
@@ -1716,7 +1735,8 @@ export async function tradeRemedies(ctx, args) {
   const ruleWords = { quota: /쿼터|한국 전용/, us: /미국 고시/, ktc: /무역위원회|무역위 회의/, kita: /무역협회/ };
   const docRules = new Set((doc.rules ?? []).map((r) => `규칙: ${r}`));
   const keep = (l) => !section || !docRules.has(l) || ruleWords[section]?.test(l) || !Object.values(ruleWords).some((w) => w.test(l));
-  return textResult(out.filter(keep).join('\n'));
+  const text = out.filter(keep).join('\n');
+  return raw ? text : textResult(text);
 }
 
 // Change events carry only the changed fields; name·address come from the stored factory row (운영 10-28: 'KG스틸 고용
