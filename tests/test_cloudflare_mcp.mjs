@@ -10862,11 +10862,14 @@ test('kr_fuel (12-12): with no new filing the screen says the latest registratio
   // 12-19 운영: 가장 늦은 등록일이 2년 전(2024-11-29)인데 '새 신고 없음'으로만 보였다 — 90일 넘으면 미확인으로 밝힌다
   assert.match(t, /새 신고 없음\(미확인\) · 원천 목록 전체에서 가장 늦은 등록일 2026-07-14 — 104일째 새 등록 없음: 원천 목록이 갱신을 멈췄을 수 있어 이 원천으로는 새 연비 신고를 못 잡는다\(출입처가 신고를 안 냈다는 뜻 아님\)/);
   assert.doesNotMatch(t, /첫 실행은 기준선, 조회 실패/);
+  // 12-20 화면: 첫 줄의 '새 신고 0건'도 멈춘 원천이면 미확인으로
+  assert.match(t.split('\n')[0], /출입처 브랜드 새 신고 0건\(미확인 — 원천 목록 104일째 새 등록 없음\) · 확인 2026-10-26T06:10/);
   const fresh = { ...doc, generatedAt: '2026-10-27T06:10:00+09:00', checks: [{ ...doc.checks[0], latestRegistered: '2026-10-20' }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(fresh) }), opts.env, {})).status, 200);
   const t2 = (await call('kr_fuel', {}, opts)).text;
   assert.match(t2, /새 신고 없음 · 원천 목록 전체에서 가장 늦은 등록일 2026-10-20\n/);
   assert.doesNotMatch(t2, /일째 새 등록 없음/);
+  assert.match(t2.split('\n')[0], /출입처 브랜드 새 신고 0건 · 확인 2026-10-27T06:10/);
 });
 
 test('free repair press words: Benz class letters become E클래스 and the alert quick check searches the brand name (12-07 E 200 AV)', async () => {
