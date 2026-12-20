@@ -3209,10 +3209,20 @@ function health(ctx, docs) {
               ? ' — 늘 읽히던 화면이 거의 빈 채로 옴(일시 응답·확인 화면일 수 있음 · 지난 명단 그대로) · 다음 실행에 다시' : '');
     // 12-11: 연속 실패가 3번 안 된 원천은 몇 번째인지 붙인다 — 12-11 20시 radar_health '확인할 곳 6곳' 가운데 넷(슬로바키아 등기 RPO 503 셋·
     // 튀르키예 관보 ConnectTimeout)은 직전 실행까지 정상이던 한 번 실패였는데, 이름만 보여 며칠째 고장인 곳(국회 회의록 7회)과 구분이 안 됐다
+    // 12-20: 3번 안 된 실패는 까닭(오류 글)이 안 보여 원천 서버가 안 열린 것(캐나다 CBSA·CITT 연결 시간 초과)인지, 수집기가 남긴 사정
+    // (국민연금 '목록 번호가 다시 매겨짐')인지 알 수 없었다 — 연결 오류는 우리말로, 우리말 사정은 짧게, 파이썬 글·모르는 영문은 뺀다
+    const freshWhy = (c) => {
+      const e = String(c.error ?? '').split(' · ')[0].replace(/\s+/g, ' ').trim();
+      if (!e) return '';
+      if (/HTTPS?ConnectionPool|Max retries|RemoteDisconnected/.test(e)) return /Timeout|timed out/.test(e) ? '응답 시간 초과' : '원천 서버 연결 끊김';
+      const ko = fetchErrKo(e);
+      return /^HTTP \d{3}$/.test(ko) || (/[가-힣]/.test(ko) && !/[A-Za-z]+(?:Error|Exception)|Traceback/.test(ko)) ? shortCause(ko) : '';
+    };
     const fresh = (c) => {
       const f = streak(c);
       if (!f || !(f.n >= 1 && f.n < 3) || !Number.isFinite(Date.parse(f.since)) || Date.parse(f.since) < Date.parse(FAIL_TRACK_START) + 6 * 3600000) return '';
-      return f.n === 1 ? '이번 실행 처음 실패' : '2회 연속 실패';
+      const w = freshWhy(c);
+      return `${f.n === 1 ? '이번 실행 처음 실패' : '2회 연속 실패'}${w ? `(${w})` : ''}`;
     };
     // 이유가 이미 붙는 '일부'(관보 확인 화면·호출 제한·연결 끊김 — 모두 '다음 실행에' 문구가 있다)는 그대로 둔다
     const tail = (c) => why(c) || (fresh(c) ? ` — ${fresh(c)}` : '');

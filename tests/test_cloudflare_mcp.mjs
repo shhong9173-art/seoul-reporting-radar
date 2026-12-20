@@ -6154,7 +6154,7 @@ test('공장등록 아침 실패(12-01 팩토리온 0/53)는 수집 상태에 13
     checks: [{ source: '공장등록 HL만도', company: 'HL만도', status: 'failed', error: 'ReadTimeout' }, { source: '관보 입법예고', status: 'ok', returned: 66 }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
   const t = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-01T01:30:00Z') })).text;
-  assert.match(t, /^- 공장등록·관보: 일부 실패 1건\(공장등록 HL만도 — 이번 실행 처음 실패\) — 평일 13:10 재시도에서 못 읽은 질의만 다시 조회\(그것도 실패하면 다음 평일 08:10\) — 해당 부분 0건은 미확인$/m);
+  assert.match(t, /^- 공장등록·관보: 일부 실패 1건\(공장등록 HL만도 — 이번 실행 처음 실패\(응답 시간 초과\)\) — 평일 13:10 재시도에서 못 읽은 질의만 다시 조회\(그것도 실패하면 다음 평일 08:10\) — 해당 부분 0건은 미확인$/m);
   // 같은 질의 묶음이 셋 넘게 실패하면 한 덩어리로, 오류 종류별 수(12-01 아침: ReadTimeout·결과코드 None·실행 시간 상한)
   const many = [['HL만도', 'ReadTimeout'], ['한국지엠', 'ReadTimeout'], ['현대제철', 'ReadTimeout'], ['GS칼텍스', '실행 시간 상한 — 다음 실행에서 조회'],
     ['LG화학', '실행 시간 상한 — 다음 실행에서 조회'], ['포스코', '결과코드 None']].map(([co, err]) => ({ source: `공장등록 ${co}`, company: co, status: err.startsWith('실행') ? 'partial' : 'failed', error: err }));
@@ -12079,6 +12079,30 @@ test('연속 실패(11-27 한전 전자입찰 나흘째): 원천마다 몇 번�
   assert.match(h3, /한전 전자입찰 — 5회 연속 실패, 11-27 20:20\(기록 시작\) 전부터 · 확인된 사정: 11-30 기자 컴퓨터\(국내\)에서도 전력데이터개방포털 전체가 \/503\.html\(서비스 일시 중단\)로 넘어감\) — 해당 부분 0건은 미확인/);
 });
 
+// 12-20 운영: 캐나다 CBSA·CITT(연결 시간 초과)와 국민연금 의결권('목록 번호가 다시 매겨짐')이 '이번 실행 처음 실패'로만 보여 까닭을 몰랐다
+test('수집 상태(12-20): 처음·2회 실패에도 까닭을 짧게 붙인다 — 연결 오류는 우리말, 파이썬 글·모르는 영문은 뺀다', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-20T12:44:00+09:00';
+  const checks = [
+    { source: '국민연금 의결권 행사', status: 'partial', error: '목록 번호가 다시 매겨짐 — 최신 150건까지 봄, 그 앞은 미확인' },
+    { source: '캐나다 CBSA 사건 문서', status: 'failed', error: "조사 HTTPSConnectionPool(host='www.cbsa-asfc.; 종료재심 HTTPSConnectionPool(host='www.cbsa-asfc." },
+    { source: '시·도 보도자료', status: 'failed', error: 'KeyError: items' }];
+  const citt = { source: '캐나다 CITT 일정', status: 'failed', error: "HTTPSConnectionPool(host='www.citt-tcce.gc.ca', port=443): Max retries exceeded with url: / (Caused by ConnectTimeoutError(...))" };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: at, status: 'partial', checks, decisions: [], events: [], prices: [] }) }), opts.env, {})).status, 200);
+  const h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-20T04:00:00Z') })).text;
+  assert.match(h, /국민연금 의결권 행사 — 이번 실행 처음 실패\(목록 번호가 다시 매겨짐 — 최신 150건까지 봄, 그 앞은 미확인\)/);
+  assert.match(h, /캐나다 CBSA 사건 문서 — 이번 실행 처음 실패\(원천 서버 연결 끊김\)/);
+  assert.match(h, /시·도 보도자료 — 이번 실행 처음 실패[,)]/);
+  assert.doesNotMatch(h, /KeyError|HTTPSConnectionPool/);
+  const opts2 = PRIVATE();
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: at, status: 'partial', checks: [citt], decisions: [], events: [], prices: [] }) }), opts2.env, {});
+  const h2 = (await call('radar_health', {}, { ...opts2, now: new Date('2026-12-20T04:00:00Z') })).text;
+  assert.match(h2, /캐나다 CITT 일정 — 이번 실행 처음 실패\(응답 시간 초과\)/);
+  assert.doesNotMatch(h2, /HTTPSConnectionPool|Max retries/);
+});
+
 test('수집 상태(12-11): 연속 실패가 3번 안 된 원천은 처음 실패·2회 연속을 붙여 며칠째 고장인 곳과 가른다', async () => {
   const opts = PRIVATE();
   const post = (at, checks) => worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
@@ -12091,11 +12115,11 @@ test('수집 상태(12-11): 연속 실패가 3번 안 된 원천은 처음 실�
   await post('2026-12-11T08:30:00+09:00', [{ source: S, status: 'ok', returned: 7 }, fail(K, 'HTTP 503')]);
   await post('2026-12-11T15:20:00+09:00', [fail(S, 'HTTP 503'), fail(K, 'HTTP 503')]);
   const h = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-11T07:00:00Z') })).text;
-  assert.match(h, /일부 실패 2건\(한전 전자입찰 — 3회 연속 실패, 12-10 15:20부터, 슬로바키아 법인 등기\(RPO\) — 이번 실행 처음 실패\)/);
+  assert.match(h, /일부 실패 2건\(한전 전자입찰 — 3회 연속 실패, 12-10 15:20부터, 슬로바키아 법인 등기\(RPO\) — 이번 실행 처음 실패\(HTTP 503\)\)/);
   // 다음 실행도 실패 → 2회 연속
   await post('2026-12-11T16:20:00+09:00', [fail(S, 'ReadTimeout'), fail(K, 'HTTP 503')]);
   const h2 = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-11T08:00:00Z') })).text;
-  assert.match(h2, /슬로바키아 법인 등기\(RPO\) — 2회 연속 실패\)/);
+  assert.match(h2, /슬로바키아 법인 등기\(RPO\) — 2회 연속 실패\(응답 시간 초과\)\)/);
   // 세 번째부터는 원래처럼 'n회 연속 실패, 언제부터'
   await post('2026-12-11T17:20:00+09:00', [fail(S, 'ReadTimeout'), fail(K, 'HTTP 503')]);
   const h3 = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-11T09:00:00Z') })).text;
@@ -12105,7 +12129,7 @@ test('수집 상태(12-11): 연속 실패가 3번 안 된 원천은 처음 실�
   await post('2026-12-11T18:20:00+09:00', [{ source: S, status: 'ok', returned: 7 }, fail(K, 'HTTP 503')]);
   await post('2026-12-11T19:20:00+09:00', [fail(S, 'HTTP 503'), fail(K, 'HTTP 503')]);
   const h4 = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-11T11:00:00Z') })).text;
-  assert.match(h4, /슬로바키아 법인 등기\(RPO\) — 이번 실행 처음 실패\)/);
+  assert.match(h4, /슬로바키아 법인 등기\(RPO\) — 이번 실행 처음 실패\(HTTP 503\)\)/);
   // 이유가 이미 붙는 '일부'(연결 끊김 — 다음 실행에 다시)는 그대로 둔다
   const opts2 = PRIVATE();
   await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
