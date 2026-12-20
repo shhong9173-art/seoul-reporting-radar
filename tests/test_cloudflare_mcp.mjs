@@ -4778,6 +4778,13 @@ test('kr_signals(12-20 저녁): 합친 기본 조회가 넘치면 규칙 줄을 
   assert.ok(t.length <= 19500, String(t.length));
   // 구역을 고르면 규칙이 그대로
   assert.match((await call('kr_signals', { section: 'kepco' }, opts)).text, /규칙: /);
+  // 12-20 저녁: 건수를 줄인 합친 화면에서 원자재 가격은 한 종에 한 줄
+  assert.match(t, /구역마다 \d+건씩만 실음/);
+  assert.match(t, /\n- 구리 LME CASH\(USD\/t\) · [0-9-]+ 11,000 · 한 달 \+3% · 연초 \+4% · LS전선\n\(합친 화면이라 한 달·연초 변동만 — 전일·1주·LME 재고·조회 범위 최고·최저는 section=price\)/);
+  assert.doesNotMatch(t, /\n {3}전일 \+1%/);
+  const price = (await call('kr_signals', { section: 'price' }, opts)).text;
+  assert.match(price, /\n {3}전일 \+1% · 1주 \+2%/);
+  assert.doesNotMatch(price, /합친 화면이라 한 달/);
 });
 
 test('trade_remedies(12-20): 기본 조회가 2만 자를 넘으면 구역마다 건수를 줄여 감지된 변화·다음 줄까지 보인다', async () => {
