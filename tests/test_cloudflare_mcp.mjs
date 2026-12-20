@@ -3820,6 +3820,24 @@ test('지자체 공고: 목록에 공고번호 칸이 없으면 상세 본문의
   assert.equal(localNoticeNo({ no: null, detail: { body: '고시공고번호 : 미기재' } }), '');
 });
 
+test('radar_today 지자체 공고: 공고번호가 시·군 이름으로 시작하면 시·군을 또 붙이지 않음(12-20 화성시)', async () => {
+  const env = PRIVATE().env;
+  const recent = new Date(Date.now() - 2 * 3600000).toISOString();
+  const post = (feed, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  await post('kr-local', { schema: 'kr_local/v1', generatedAt: recent, checks: [], items: [
+    { id: 'local:화성시:153670', city: '화성시', tier: 'C', no: '화성시 공고 제2026-4294호', title: '- 송산그린시티 국가산업단지 산업시설용지 - 우선 분양 추천 대상자 공모...',
+      dept: '투자유치과', date: recent.slice(0, 10), firstSeen: recent, url: 'https://e/h' },
+    { id: 'local:울산광역시 남구:7', city: '울산광역시 남구', tier: 'C', no: null, title: '도로점용 허가 공고', dept: '건설과', date: recent.slice(0, 10), firstSeen: recent, url: 'https://e/u',
+      detail: { title: '도로점용 허가 공고', body: '고시공고번호 : 울산광역시 남구 공고 제2026-2027호 담당부서 건설과' } },
+    { id: 'local:당진시:3', city: '당진시', tier: 'C', no: '공고 제2026-100호', title: '당진 항만 공고', dept: '항만과', date: recent.slice(0, 10), firstSeen: recent, url: 'https://e/d' }] });
+  const r = (await call('radar_today', { include_minor: true, limit: 60 }, { path: `/mcp/${TOKEN}`, env })).text;
+  assert.match(r, /화성시 공고 제2026-4294호 「송산그린시티 국가산업단지/);
+  assert.doesNotMatch(r, /화성시 화성시/);
+  assert.match(r, /울산광역시 남구 공고 제2026-2027호 「도로점용 허가 공고」/);
+  assert.doesNotMatch(r, /울산광역시 남구 {2}「/);
+  assert.match(r, /당진시 공고 제2026-100호 「당진 항만 공고」/);
+});
+
 test('radar_today shows converging signals above the tiers', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 2 * 3600000).toISOString();
@@ -11749,7 +11767,8 @@ test('kr local notices: a beat plant notice in a city is A, a city baseline is h
       it('local:예산군:47455', { city: '예산군', title: '전기사업(태양광발전) 양수인가 공고', company: null, companies: [], tier: 'C', routine: true })] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', { hours: 72 }, opts);
-  assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /울주군 울산광역시 울주군 공고 제2026-2727호 「건설공사 안전점검 수행기관 지정 공고\[온산 고려아연\(주\), Ga' 2차 \.\.\.」 · 건축과 · 등록 2026-10-25 — 제목만 확인/);
+  // 12-20: 공고번호가 시·군 이름을 품으면 시·군을 앞에 또 붙이지 않는다(전엔 '울주군 울산광역시 울주군 공고')
+  assert.match(r.text.split('[A · ')[1].split('[B · ')[0], /(?<!울주군 )울산광역시 울주군 공고 제2026-2727호 「건설공사 안전점검 수행기관 지정 공고\[온산 고려아연\(주\), Ga' 2차 \.\.\.」 · 건축과 · 등록 2026-10-25 — 제목만 확인/);
   assert.doesNotMatch(r.text, /현대제철 옛 공고/);
   assert.match(r.text, /지자체 고시·공고: 일부 실패 3건\(포항시, 순천시, 구미시\)/);
   const t = await call('kr_official', { section: 'local' }, opts);

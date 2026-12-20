@@ -16,7 +16,7 @@ import { peerLines } from './radar_tools.mjs';
 import { ownFilingNote, ownFilingOnly } from './patents_abroad.mjs';
 import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
 import { foreignAhead } from './ahead.mjs';
-import { fetchErrKo, koreaLead } from './overseas.mjs';
+import { fetchErrKo, koreaLead, localNoticeNo } from './overseas.mjs';
 import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, markName, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
@@ -2204,13 +2204,18 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (x.baseline || x.routine || !recent(x.firstSeen)) continue;  // routine: 이름 없는 일상 행정(수집기 표시)
     // 상세 페이지를 읽었으면 전체 제목·본문 앞부분(목록 제목은 '...'로 잘린다 — 10-31 울주 '#2ASU O...' → 'O2 COMPRESSOR ROOM 토건공사')
     const d = x.detail;
-    const title = d?.title ?? x.title;
+    // 12-20: 화성시 목록 제목이 '- 송산그린시티 … -'처럼 줄표로 시작했다 — 앞머리 줄표·가운뎃점은 떼고 적는다
+    const title = String(d?.title ?? x.title ?? '').replace(/^[\s\-–·]+/, '');
+    // 12-20: 공고번호가 시·군 이름으로 시작하면(「화성시 공고 제2026-4294호」) 앞에 시·군을 또 붙이지 않는다 — 오늘 화면 '화성시 화성시 공고'.
+    // 목록에 번호 칸이 없는 곳(울산 남구)은 kr_official처럼 상세 본문의 고시공고번호(localNoticeNo)를 쓴다 — 전엔 '울산광역시 남구  「…」'로 빈칸 둘
+    const no = localNoticeNo(x);
+    const head = no && no.includes(x.city) ? no : [x.city, no].filter(Boolean).join(' ');
     // 첨부 공고문에서 뽑은 사업 개요가 있으면 본문 앞부분 대신(공사기간·시공자·규모가 본문보다 쓸모 있다 — 11-02 울주 고려아연 #2ASU)
     const outline = attachmentOutline(x, ['공사기간', '착공일', '발주자/시공자', '시공자', '규모', '공사비']);
     const body = outline ? ` · 첨부 개요: ${outline}` : d?.body ? ` · 본문: ${String(d.body).slice(0, 140)}${String(d.body).length > 140 ? '…' : ''}` : '';
     const scope = outline ? '제목·본문·첨부 개요 자동 추출(첨부 원문·회사 확인)' : d ? '제목·본문 앞부분 확인(첨부 원문·규모는 지자체·회사 확인)' : '제목만 확인(첨부 원문·규모는 지자체·회사 확인)';
     push(x.tier ?? 'C', W['kr-local'], { kind: '지자체 고시·공고', id: x.id, date: x.date ?? String(x.firstSeen).slice(0, 10), company: x.company ?? x.city,
-      fact: `${x.city} ${x.no ?? ''} 「${title}」 · ${x.dept ?? '담당 부서 미기재'} · 등록 ${x.date ?? '?'}${body} — ${scope}`,
+      fact: `${head} 「${title}」 · ${x.dept ?? '담당 부서 미기재'} · 등록 ${x.date ?? '?'}${body} — ${scope}`,
       url: x.url, check: x.tier === 'C' || !x.company ? undefined
         : localHint(x.company, x.city, title) });
   }
