@@ -625,47 +625,60 @@ export async function partnerFilings(ctx, args) {
   if (src === 'NSE') return textResult((await feedSection(ctx, 'india-filings', 'india-filings.yml', (d) => indiaSection(d, q, onlyNewArg, limitArg, routineArg, ctx))).join('\n').trim());
   if (src === 'EIA') return textResult((await feedSection(ctx, 'eu-site-permits', 'eu-site-permits.yml', (d) => euSiteSection(d, q, limitArg, onlyNewArg, ctx, routineArg))).join('\n').trim());
   if (src === 'MERGER') return textResult((await feedSection(ctx, 'overseas-mergers', 'overseas-mergers.yml', (d) => mergerSection(d, q, limitArg, onlyNewArg, ctx, routineArg))).join('\n').trim());
-  const awards = src ? [] : [...await feedSection(ctx, 'india-filings', 'india-filings.yml', (d) => indiaSection(d, q, onlyNewArg, limitArg, routineArg, ctx)),
-    ...await awardSection(ctx, q, onlyNewArg, limitArg), ...await registrySection(ctx, q, onlyNewArg, limitArg),
-    ...await feedSection(ctx, 'eu-site-permits', 'eu-site-permits.yml', (d) => euSiteSection(d, q, limitArg, onlyNewArg, ctx, routineArg)),
-    ...await feedSection(ctx, 'overseas-mergers', 'overseas-mergers.yml', (d) => mergerSection(d, q, limitArg, onlyNewArg, ctx, routineArg))];
+  // 12-20: 기본 화면(source 없음)은 파트너 공시·인도 공시·해외 낙찰·영국 법인·환경영향평가·기업결합 여섯 구역을 구역마다 limit건씩 붙인다 —
+  // limit 5로도 2만 자 응답 예산을 넘어 맨 끝 해외 기업결합 구역(출입처 사건 1건)이 '응답 예산 초과로 잘림' 뒤로 사라졌다.
+  // 넘치면 구역마다 싣는 건수를 줄여 다시 만든다(각 구역의 '… 남은 N건'이 나머지를 알린다)
+  const sections = async (lim) => (src ? [] : [...await feedSection(ctx, 'india-filings', 'india-filings.yml', (d) => indiaSection(d, q, onlyNewArg, lim, routineArg, ctx)),
+    ...await awardSection(ctx, q, onlyNewArg, lim), ...await registrySection(ctx, q, onlyNewArg, lim),
+    ...await feedSection(ctx, 'eu-site-permits', 'eu-site-permits.yml', (d) => euSiteSection(d, q, lim, onlyNewArg, ctx, routineArg)),
+    ...await feedSection(ctx, 'overseas-mergers', 'overseas-mergers.yml', (d) => mergerSection(d, q, lim, onlyNewArg, ctx, routineArg))]);
+  const awards = await sections(limitArg);
   const doc = await readFeed(ctx, 'partner-filings');
   if (!doc) return awards.length ? textResult([missing('해외 파트너 공시', '평일 07:00').content[0].text, ...awards].join('\n')) : missing('해외 파트너 공시', '평일 07:00');
   if (doc.broken) return textResult(['저장된 파트너 공시 결과 형식 오류 — 미확인.', ...awards].join('\n'), true);
-  const onlyNew = onlyNewArg;
-  // Routine ASX notices (AGM, director interests) are hidden unless asked for.
-  const onlyFlagged = !(args.include_routine === true || args.include_routine === 'true');
-  const limit = clampInt(args.limit, 1, 60, 20);
-  const failed = (doc.checks ?? []).filter((c) => c.status !== 'ok');
-  const base = (doc.items ?? []).filter((x) => (!src || x.source === src) && (!onlyNew || x.isNew)
-    && matches(q, x.filer, x.title, (x.beat ?? []).join(' '), x.snippet));
-  const rows = base.filter((x) => !onlyFlagged || (!x.routine && (x.source === 'ASX' || x.source === 'HKEX' ? (x.flags ?? []).length : true)));
-  const hiddenRoutine = base.length - rows.length;
   const runNote = await runFailNote(ctx, 'partner-filings.yml', doc.generatedAt);
-  const out = [`해외 파트너 공시 · 최근 ${doc.windowDays}일 수집(보관 120일) · ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
-    ...(runNote ? [runNote] : []),
-    `질의 ${(doc.checks ?? []).length - failed.length}/${(doc.checks ?? []).length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.slice(0, 6).map((c) => `${c.target}(${c.error})`).join(', ')}` : ''}`,
-    ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
-  for (const x of rows.slice(0, limit)) {
-    out.push(`\n${x.isNew ? '[신규] ' : ''}${x.date}${x.time ? ` ${x.time}(홍콩시각)` : ''} · ${x.source} · ${x.filer} · 관련 출입처 ${(x.beat ?? []).join('·')}`);
-    out.push(`   잡힌 사실: ${x.title}${x.priceSensitive ? ' (주가 민감 공시)' : ''}${(x.flags ?? []).length ? ` · 낱말 ${x.flags.join(',')}` : ''}`);
-    if (x.relation) out.push(`   관계: ${x.relation} (근거 ${x.relationEvidence})`);
-    if (x.routine || x.finNote || x.hearsay || x.boilerplate || x.signer) out.push(`   분류: ${x.routine ?? x.hearsay ?? x.boilerplate ?? x.signer ?? x.finNote}`);
-    if (x.snippet) out.push(`   본문 발췌: …${x.snippet.slice(0, 400)}…`);
-    else if (x.snippetError) out.push(`   본문 발췌 실패: ${x.snippetError}`);
-    out.push(`   원문: ${x.url ?? '링크 없음'}`);
-    out.push('   검증 상태: 파트너 측 공시 제목·발췌. 출입처와의 계약 변경 여부는 원문 전체와 출입처 확인 필요');
+  const render = (limit, awards, squeezed) => {
+    const onlyNew = onlyNewArg;
+    // Routine ASX notices (AGM, director interests) are hidden unless asked for.
+    const onlyFlagged = !(args.include_routine === true || args.include_routine === 'true');
+    const failed = (doc.checks ?? []).filter((c) => c.status !== 'ok');
+    const base = (doc.items ?? []).filter((x) => (!src || x.source === src) && (!onlyNew || x.isNew)
+      && matches(q, x.filer, x.title, (x.beat ?? []).join(' '), x.snippet));
+    const rows = base.filter((x) => !onlyFlagged || (!x.routine && (x.source === 'ASX' || x.source === 'HKEX' ? (x.flags ?? []).length : true)));
+    const hiddenRoutine = base.length - rows.length;
+    const out = [`해외 파트너 공시 · 최근 ${doc.windowDays}일 수집(보관 120일) · ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+      ...(runNote ? [runNote] : []),
+      `질의 ${(doc.checks ?? []).length - failed.length}/${(doc.checks ?? []).length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.slice(0, 6).map((c) => `${c.target}(${c.error})`).join(', ')}` : ''}`,
+      ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
+    if (squeezed) out.push(`〔응답 예산(2만 자)을 넘어 구역마다 ${squeezed}건씩만 실음 — 한 구역 전부는 source=(ASX·HKEX·EDGAR·NSE·EIA·MERGER)나 company로 좁혀 보기〕`);
+    for (const x of rows.slice(0, limit)) {
+      out.push(`\n${x.isNew ? '[신규] ' : ''}${x.date}${x.time ? ` ${x.time}(홍콩시각)` : ''} · ${x.source} · ${x.filer} · 관련 출입처 ${(x.beat ?? []).join('·')}`);
+      out.push(`   잡힌 사실: ${x.title}${x.priceSensitive ? ' (주가 민감 공시)' : ''}${(x.flags ?? []).length ? ` · 낱말 ${x.flags.join(',')}` : ''}`);
+      if (x.relation) out.push(`   관계: ${x.relation} (근거 ${x.relationEvidence})`);
+      if (x.routine || x.finNote || x.hearsay || x.boilerplate || x.signer) out.push(`   분류: ${x.routine ?? x.hearsay ?? x.boilerplate ?? x.signer ?? x.finNote}`);
+      if (x.snippet) out.push(`   본문 발췌: …${x.snippet.slice(0, 400)}…`);
+      else if (x.snippetError) out.push(`   본문 발췌 실패: ${x.snippetError}`);
+      out.push(`   원문: ${x.url ?? '링크 없음'}`);
+      out.push('   검증 상태: 파트너 측 공시 제목·발췌. 출입처와의 계약 변경 여부는 원문 전체와 출입처 확인 필요');
+    }
+    if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
+    if (!rows.length) out.push('\n조건에 맞는 공시 없음(위 미확인 질의는 0건 아님).');
+    // source=EDGAR 등으로 좁혔으면 숨김·다음 안내도 그 거래소 것만 — 다른 거래소 설명이 섞이면 무엇을 숨겼는지 헷갈린다
+    const hiddenKinds = { ASX: 'ASX 주총·임원 지분', HKEX: 'HKEX 월간 증권 변동·이사회 일정·정기보고서', EDGAR: 'EDGAR 투자 보유 표·반복 문구' };
+    if (hiddenRoutine) out.push(`(일상 공시 ${hiddenRoutine}건 숨김 — ${(src ? [src] : Object.keys(hiddenKinds)).map((k) => hiddenKinds[k]).join(', ')}: include_routine=true)`);
+    out.push(...awards);
+    const openHow = src === 'EDGAR' ? 'EDGAR 원문은 source_document(sec.gov)로 연다' : src ? `${src} 공시 PDF는 브라우저로 연다` : 'EDGAR 원문은 source_document(sec.gov)로, ASX·HKEX 공시 PDF는 브라우저로 연다';
+    out.push(`\n다음: ${openHow} → 출입처 이름·지분·물량·가격·조건 문구 확인 → news_check.`
+      + (awards.length ? ' 해외 낙찰은 공고 원문(TED·FTS·세계은행)에서 낙찰자·금액·계약일 확인 → 출입처 DART 단일판매·공급계약 공시 여부(dart_find_text) → news_check.' : ''));
+    return out.join('\n');
+  };
+  let text = render(limitArg, awards, 0);
+  for (const lim of [10, 5, 3, 2, 1]) {
+    if (text.length <= MAX_TEXT - 500) break;   // 처리 장부 표시(〔이미 처리: …〕)가 뒤에 붙을 몫을 조금 남긴다
+    if (lim >= limitArg) continue;
+    text = render(lim, await sections(lim), lim);
   }
-  if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
-  if (!rows.length) out.push('\n조건에 맞는 공시 없음(위 미확인 질의는 0건 아님).');
-  // source=EDGAR 등으로 좁혔으면 숨김·다음 안내도 그 거래소 것만 — 다른 거래소 설명이 섞이면 무엇을 숨겼는지 헷갈린다
-  const hiddenKinds = { ASX: 'ASX 주총·임원 지분', HKEX: 'HKEX 월간 증권 변동·이사회 일정·정기보고서', EDGAR: 'EDGAR 투자 보유 표·반복 문구' };
-  if (hiddenRoutine) out.push(`(일상 공시 ${hiddenRoutine}건 숨김 — ${(src ? [src] : Object.keys(hiddenKinds)).map((k) => hiddenKinds[k]).join(', ')}: include_routine=true)`);
-  out.push(...awards);
-  const openHow = src === 'EDGAR' ? 'EDGAR 원문은 source_document(sec.gov)로 연다' : src ? `${src} 공시 PDF는 브라우저로 연다` : 'EDGAR 원문은 source_document(sec.gov)로, ASX·HKEX 공시 PDF는 브라우저로 연다';
-  out.push(`\n다음: ${openHow} → 출입처 이름·지분·물량·가격·조건 문구 확인 → news_check.`
-    + (awards.length ? ' 해외 낙찰은 공고 원문(TED·FTS·세계은행)에서 낙찰자·금액·계약일 확인 → 출입처 DART 단일판매·공급계약 공시 여부(dart_find_text) → news_check.' : ''));
-  return textResult(out.join('\n'));
+  return textResult(text);
 }
 
 // 인도 상장 법인 공시(india-filings feed): NSE 공시 RSS의 현대차 인도법인 공시. partner_filings 아래(source 비우거나 NSE).
