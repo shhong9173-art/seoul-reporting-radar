@@ -2241,7 +2241,7 @@ test('kr_official workforce: member counts ranked by monthly drop with year-ago,
   assert.match(r.text, /현대제철 · 현대제철\(주\)포항1공장 · 가입자 1,150명 \(지난달 -102, -8\.1%\) · 1년 전 1,300명 대비 -11\.5% · 그달 취득 4·상실 106 · 3개월 보관/);
   assert.ok(r.text.indexOf('포항1공장 · 가입자') < r.text.indexOf('AutoLand화성 · 가입자'));
   assert.match(r.text, /현대제철 순천공장 · 가입자 310명 \(지난달 미수집\)/);
-  assert.match(r.text, /새로 잡힌 1건 · 첫 조회 기준선 2건\(투자 낱말 1\)/);
+  assert.match(r.text, /새로 잡힌 1건 · 첫 조회 기준선 2건\(투자 낱말 1건은 새 공사 뒤에 \[기준선\]으로\)/);
   assert.match(r.text, /A · 현대제철 · 「현대제철 당진 전기로 신설공사」 · 현장 1곳 · 2026-09 자료 · 첫 현장 적용 2026-09-05 · 가입자 41명/);
   assert.match(r.text, /\[기준선\] A · 기아 · 「기아 오토랜드 화성 PBV 2공장 신축공사」 · 현장 7곳/);
   assert.doesNotMatch(r.text, /기아 화성 전기공사/);
@@ -2569,7 +2569,7 @@ test('kr_official workforce: 위 감지 줄에 이름이 나온 공사는 아래
   const post = await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
   assert.equal(post.status, 200);
   const r = await call('kr_official', { section: 'workforce' }, { path: `/mcp/${TOKEN}`, env });
-  assert.match(r.text, /새로 잡힌 2건\(위 감지 줄과 같은 1건은 뺌\) · 첫 조회 기준선 0건/);
+  assert.match(r.text, /새로 잡힌 2건\(위 감지 줄과 같은 1건은 빼고 1건\) · 첫 조회 기준선 0건\(투자 낱말 0\)/);
   assert.equal(r.text.split('「기아) 덕평 출고센터 대수선 설비공사」').length - 1, 1);   // 감지 줄에만
   assert.match(r.text, /B · 포스코 · 「포스코\(포항\) 후판 평탄도계 기계공사」 · 현장 1곳/);
 });
@@ -3870,6 +3870,23 @@ test('사업장 인력 감지된 변화·새 공사 칸(12-13): limit보다 많�
   assert.match(r.text, /… 남은 공사 2건\(limit을 늘리거나 company로 좁히기\)/);
   const all = await call('kr_official', { section: 'workforce', limit: 5 }, { path: `/mcp/${TOKEN}`, env });
   assert.doesNotMatch(all.text, /남은 \d+건\(limit|남은 공사/);
+});
+
+test('사업장 인력 공사 목록(12-20): 새 공사 뒤 기준선 A가 이어 붙는 걸 머리와 남은 수에 적는다', async () => {
+  const env = PRIVATE().env;
+  const recent = new Date(Date.now() - 2 * 3600000).toISOString();
+  const projects = [
+    ...[1, 2, 3].map((i) => ({ id: `wf:pj:n${i}`, company: '포스코', title: `포스코 새공사${i}`, sites: 1, tier: 'B', month: '202610', baseline: false })),
+    ...[1, 2, 3, 4].map((i) => ({ id: `wf:pj:b${i}`, company: '포스코', title: `포스코 기준공사${i}`, sites: 1, tier: 'A', month: '202610', baseline: true })),
+    { id: 'wf:pj:c1', company: '포스코', title: '포스코 기준공사C', sites: 1, tier: 'B', month: '202610', baseline: true }];
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_workforce/v1', generatedAt: recent, month: '202610', sites: [], checks: [], events: [], projects }) }), env, {});
+  const r = await call('kr_official', { section: 'workforce', limit: 2 }, { path: `/mcp/${TOKEN}`, env });
+  assert.match(r.text, /새로 잡힌 3건 · 첫 조회 기준선 5건\(투자 낱말 4건은 새 공사 뒤에 \[기준선\]으로\)/);
+  assert.match(r.text, /… 남은 공사 5건\(새 1·기준선 4 — limit을 늘리거나 company로 좁히기\)/);
+  const r4 = await call('kr_official', { section: 'workforce', limit: 4 }, { path: `/mcp/${TOKEN}`, env });
+  assert.match(r4.text, /\[기준선\] A · 포스코 · 「포스코 기준공사\d」/);
+  assert.match(r4.text, /… 남은 공사 3건\(모두 기준선 — limit을 늘리거나 company로 좁히기\)/);
 });
 
 test('workforce: a small rise is reference (C, no press check), a small drop stays B', async () => {

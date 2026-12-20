@@ -2915,13 +2915,18 @@ export async function workforceSection(ctx, q, days, limit) {
   const evText = ev.slice(0, limit).map((e) => String(e.text ?? '')).join('\n');
   const pjAll = pj.length;
   for (let i = pj.length - 1; i >= 0; i -= 1) if (pj[i].title && evText.includes(`「${pj[i].title}」`)) pj.splice(i, 1);
-  out.push(`- 출입처 이름이 든 공사(시공사 현장 사업장을 공사 이름으로 묶음): 새로 잡힌 ${pjAll}건${pjAll - pj.length ? `(위 감지 줄과 같은 ${pjAll - pj.length}건은 뺌)` : ''} · 첫 조회 기준선 ${base.length}건(투자 낱말 ${base.filter((p) => p.tier === 'A').length})`);
+  // 12-20 화면: '새로 잡힌 31건(위 감지 줄과 같은 15건은 뺌)' 아래 8줄 뒤 '남은 공사 33건' — 목록에는 남은 새 공사 16건 뒤에
+  // 기준선 투자 낱말(A) 25건이 이어 붙는데 머리에서 그게 안 보여 수가 안 맞아 보였다. 머리에 목록에 남은 수를, 끝에 새·기준선 나눔을 적는다.
+  const baseA = base.filter((x) => x.tier === 'A');
+  out.push(`- 출입처 이름이 든 공사(시공사 현장 사업장을 공사 이름으로 묶음): 새로 잡힌 ${pjAll}건${pjAll - pj.length ? `(위 감지 줄과 같은 ${pjAll - pj.length}건은 빼고 ${pj.length}건)` : ''} · 첫 조회 기준선 ${base.length}건(투자 낱말 ${baseA.length}${baseA.length ? '건은 새 공사 뒤에 [기준선]으로' : ''})`);
   const bySites = (a, b) => (b.sites ?? 1) - (a.sites ?? 1);
-  for (const p of [...pj.sort(bySites), ...base.filter((x) => x.tier === 'A').sort(bySites)].slice(0, limit)) {
+  for (const p of [...pj.sort(bySites), ...baseA.sort(bySites)].slice(0, limit)) {
     out.push(`  ${p.baseline ? '[기준선] ' : ''}${p.tier} · ${p.company} · 「${p.title}」 · 현장 ${p.sites ?? 1}곳 · ${ymLabel(p.month)} 자료${p.adptDt ? ` · 첫 현장 적용 ${String(p.adptDt).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3')}` : ''}${p.members != null ? ` · 가입자 ${p.members}명` : ''}`);
   }
-  const shown = pj.length + base.filter((x) => x.tier === 'A').length;
-  if (shown > limit) out.push(`  … 남은 공사 ${shown - limit}건(limit을 늘리거나 company로 좁히기)`);
+  const shown = pj.length + baseA.length;
+  const leftNew = Math.max(0, pj.length - limit);
+  const leftBase = shown - limit - leftNew;
+  if (shown > limit) out.push(`  … 남은 공사 ${shown - limit}건(${leftNew && leftBase ? `새 ${leftNew}·기준선 ${leftBase} — ` : leftBase ? '모두 기준선 — ' : ''}limit을 늘리거나 company로 좁히기)`);
   out.push('   검증 상태: 국민연금 공개 자료(자동). 가입자 수≠전체 직원 수, 본사 일괄 신고는 공장별 수치 아님. 증감 이유·공사 규모는 회사 확인 전 미확인');
   return out;
 }
