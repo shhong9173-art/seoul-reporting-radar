@@ -396,9 +396,12 @@ export async function scoopScreen(ctx, args) {
       // 12-06: 겹친 기사가 모두 이 문서보다 한참 앞선 것 — 같은 회사·같은 유형의 앞선 기사이지 이번 문서 보도가 아닐 수 있다(판정은 그대로)
       // 12-20 운영: LS일렉트릭 부산(11-16 공시)은 ↳에 12-02·12-03 기사가 있는데 '위 기사는 모두 앞선 것'이라고 적었다 — 뒤 기사는 약한 근거라 판정에서 뺀 것이다
       const lateWeak = x.earlierOnly ? laterWeak(x.evidence, x.earlierOnly.anchor) : 0;
-      if (x.earlierOnly?.promoted && lateWeak) out.push(`   앞선 기사만 있음: 판정에 센 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 것(가장 늦은 ${x.earlierOnly.latest}) — 판정에 안 셈(12-06 기자 결정). 문서 날짜 뒤 기사 ${lateWeak}건은 같은 변화 기사일 가능성이 낮아 안 셈. 같은 사안을 이미 다룬 기사인지 열어 볼 것`);
+      // 12-20 운영: 심사는 근거를 5건까지 두는데 ↳는 3건만 보인다 — LS일렉트릭 부산은 '뒤 기사 4건'인데 ↳엔 2건이라 몇 건이 안 보이는지 적는다
+      const lateShown = x.earlierOnly ? laterWeak((x.evidence ?? []).slice(0, 3), x.earlierOnly.anchor) : 0;
+      const lateN = lateShown < lateWeak ? `${lateWeak}건(위 ↳엔 ${lateShown}건)` : `${lateWeak}건`;
+      if (x.earlierOnly?.promoted && lateWeak) out.push(`   앞선 기사만 있음: 판정에 센 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 것(가장 늦은 ${x.earlierOnly.latest}) — 판정에 안 셈(12-06 기자 결정). 문서 날짜 뒤 기사 ${lateN}은 같은 변화 기사일 가능성이 낮아 안 셈. 같은 사안을 이미 다룬 기사인지 열어 볼 것`);
       else if (x.earlierOnly?.promoted) out.push(`   앞선 기사만 있음: 위 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 것(가장 늦은 ${x.earlierOnly.latest}) — 판정에 안 셈(12-06 기자 결정). 같은 사안을 이미 다룬 기사인지 열어 볼 것`);
-      else if (x.earlierOnly && lateWeak) out.push(`   주의: 판정에 센 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 기사(가장 늦은 ${x.earlierOnly.latest}) — 문서 날짜 뒤 기사 ${lateWeak}건은 같은 변화 기사일 가능성이 낮아 안 셈. 같은 회사·같은 유형의 지난 기사일 수 있어 열어 볼 것`);
+      else if (x.earlierOnly && lateWeak) out.push(`   주의: 판정에 센 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 기사(가장 늦은 ${x.earlierOnly.latest}) — 문서 날짜 뒤 기사 ${lateN}은 같은 변화 기사일 가능성이 낮아 안 셈. 같은 회사·같은 유형의 지난 기사일 수 있어 열어 볼 것`);
       else if (x.earlierOnly) out.push(`   주의: 겹친 기사는 모두 이 문서 날짜(${x.earlierOnly.anchor})보다 앞선 기사(가장 늦은 ${x.earlierOnly.latest}) — 이번 문서를 다룬 기사는 검색에서 못 찾음. 같은 회사·같은 유형의 지난 기사일 수 있어 열어 볼 것`);
       const cc = x.correctionCheck;
       if (cc) {

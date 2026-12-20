@@ -2634,11 +2634,19 @@ test('단독 후보 심사: 문서 날짜 뒤 약한 근거가 ↳에 있으면 
         { before: true, date: '2026-09-22', channel: 'naver', title: '부산사업장에 보행로봇 투입', why: '낱말(부산)', url: 'https://n/a' },
         { weak: true, date: '2026-12-02', channel: 'naver', title: 'LS일렉트릭 수주', why: '본문에만 낱말 — 같은 변화 기사일 가능성 낮음', url: 'https://n/b' },
         { weak: true, date: '2026-12-03', channel: 'bing', title: 'LS일렉트릭 변압기', why: '본문에만 낱말 — 같은 변화 기사일 가능성 낮음', url: 'https://n/c' }],
-      earlierOnly: { anchor: '2026-11-16', latest: '2026-09-22', promoted: true } }] };
+      earlierOnly: { anchor: '2026-11-16', latest: '2026-09-22', promoted: true } },
+    // ↳는 3건만 보인다 — 뒤 기사 4건 중 ↳엔 2건(12-20 운영 LS일렉트릭 부산)
+    { id: 'clue:lsb2', kind: '단서', team: '전력기기', source: 'DART', company: 'LS일렉트릭', title: 'LS일렉트릭 · 청주 배전기기', verdict: '관련 보도 있음',
+      published: '2026-11-16', firstSeen: iso(3), url: 'https://example.com/x', queries: ['LS일렉트릭 청주'], channels: {},
+      evidence: [
+        { before: true, date: '2026-09-22', channel: 'naver', title: '청주 1', why: '낱말(청주)', url: 'https://n/d' },
+        ...['2026-12-01', '2026-12-02', '2026-12-04', '2026-12-05'].map((d, i) => ({ weak: true, date: d, channel: 'naver', title: `뒤 기사 ${i}`, why: '본문에만 낱말', url: `https://n/e${i}` }))],
+      earlierOnly: { anchor: '2026-11-16', latest: '2026-09-22' } }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = (await call('scoop_screen', {}, { path: `/mcp/${TOKEN}`, env })).text;
   assert.doesNotMatch(r, /위 기사는 모두/);
   assert.match(r, /앞선 기사만 있음: 판정에 센 기사는 모두 이 문서 날짜\(2026-11-16\)보다 앞선 것\(가장 늦은 2026-09-22\) — 판정에 안 셈\(12-06 기자 결정\)\. 문서 날짜 뒤 기사 2건은 같은 변화 기사일 가능성이 낮아 안 셈/);
+  assert.match(r, /주의: 판정에 센 기사는 모두 이 문서 날짜\(2026-11-16\)보다 앞선 기사\(가장 늦은 2026-09-22\) — 문서 날짜 뒤 기사 4건\(위 ↳엔 2건\)은 같은 변화 기사일 가능성이 낮아 안 셈/);
   const t = (await call('radar_today', { company: 'LS일렉트릭' }, { path: `/mcp/${TOKEN}`, env })).text;
   assert.doesNotMatch(t, /문서 날짜 뒤 기사 못 찾음/);
   assert.match(t, /앞선 기사만 있음\(판정에 센 가장 늦은 기사 2026-09-22 — 문서 날짜 뒤 2건은 같은 변화 기사 가능성 낮음\)/);
