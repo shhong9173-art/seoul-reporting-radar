@@ -6874,6 +6874,39 @@ test('us_recalls(12-20): 기본 조회가 2만 자 예산에서 제조사 통신
   assert.match(one, /원보고서 공급사 칸\(원문\): Mitsuba/);
 });
 
+test('us_recalls(12-20 저녁): 리콜·조사가 예산 밖으로 빠지면 제조사 통신 요약을 줄여 조사(ODI)를 다 싣는다', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const longDefect = `Hyundai is recalling certain vehicles. ${'An improperly torqued fastener may loosen over time and increase the risk. '.repeat(8)}`;
+  const recalls = Array.from({ length: 70 }, (_, i) => ({ id: `nhtsa:26V7${String(i).padStart(2, '0')}000`, campaign: `26V7${String(i).padStart(2, '0')}000`, received: '2026-12-15',
+    makes: ['HYUNDAI'], models: `PALISADE 2023~2026 LONG VARIANT NAME NUMBER ${i}`, component: 'STRUCTURE:BODY:DOOR:LATCH/LOCKS/LINKAGES', affected: 1000 + i, defect: longDefect,
+    url: `https://www.nhtsa.gov/recalls?nhtsaId=26V7${String(i).padStart(2, '0')}`,
+    why: [{ role: '제조사(출입처 브랜드)', beat: '현대차', name: '현대차' }], firstSeen: '2026-12-16T17:10:00+09:00', isNew: false }));
+  const investigations = Array.from({ length: 7 }, (_, i) => ({ id: `odi:PE2600${i}`, action: `PE2600${i}`, type: '예비평가(PE)', kind: '조사 개시', opened: '2026-11-13', closed: null,
+    models: 'HYUNDAI PALISADE 2023~2026, KIA TELLURIDE 2023~2026', component: 'ENGINE', subject: `Engine Stall Subject ${i}`,
+    summary: longDefect, recallCampaigns: [], tier: 'B', why: [{ role: '제조사(출입처 브랜드)', beat: '현대차', name: '현대차' }],
+    url: `https://www.nhtsa.gov/recalls?nhtsaId=PE2600${i}`, firstSeen: '2026-11-14T17:10:00+09:00', isNew: false }));
+  const tsb = (i) => ({ tier: 'B', added: '2026-11-20', kindName: '서비스 공지(수리 지침)', type: 'TSB', brands: ['제네시스'], companies: ['현대차'],
+    models: [{ model: 'G80', years: [2019, 2020] }], modelCount: 1, doc: `26-EM-0${10 + i}G`, docCount: 1, components: ['ENGINE'],
+    summary: `Certain vehicles may exhibit higher-than-expected engine oil consumption. ${'Follow the inspection procedure. '.repeat(12)}`,
+    url: `https://static.nhtsa.gov/odi/tsbs/2026/MC-110400${10 + i}-0001.pdf`, isNew: false });
+  const doc = { schema: 'us_recalls/v1', generatedAt: '2026-12-20T19:00:00+09:00', windowDays: 21,
+    checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok', rows: 70 }, { source: 'NHTSA 제조사 통신(TSB)', status: 'ok' }],
+    rules: [], recalls, invLookbackDays: 120, investigations, complaints: { windowDays: 28, spikes: [], rules: [] },
+    tsbs: { windowDays: 120, rules: [], items: Array.from({ length: 13 }, (_, i) => tsb(i)) } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-recalls', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('us_recalls', { limit: 70 }, opts)).text;
+  assert.doesNotMatch(t, /응답 예산 2만 자 초과로 잘림/);
+  assert.doesNotMatch(t, /글자 예산으로 \d+건 더 못 실음/);
+  for (let i = 0; i < 7; i++) assert.match(t, new RegExp(`PE2600${i}`));  // 조사 7건 모두
+  assert.match(t, /〔글자 예산\(2만 자\)으로 요약은 앞 120자만/);
+  assert.match(t, /26-EM-022G/);  // 통신 13건은 그대로 남음
+  assert.match(t, /다음: NHTSA 리콜 페이지/);
+  // 다 들어가는 조회는 요약 400자 그대로
+  const few = (await call('us_recalls', { limit: 3 }, opts)).text;
+  assert.doesNotMatch(few, /요약은 앞 120자만/);
+});
+
 test('us_recalls(12-12): 300자에서 자른 결함·조사 요약 원문 끝에 …, 짧은 원문은 그대로', async () => {
   const opts = PRIVATE();
   const env = opts.env;

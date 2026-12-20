@@ -1858,11 +1858,19 @@ export async function usRecalls(ctx, args) {
     out.push('   검증 상태: 소비자가 낸 신고(자동 집계) — 결함 확정 아님. 같은 원인인지·국내 판매 차종 해당 여부는 회사·국토부 확인');
   }
   if (spikes.length > limit) out.push(`… 남은 ${spikes.length - limit}건`);
-  out.push(...tsbSection(doc.tsbs, checks.find((c) => c.source === 'NHTSA 제조사 통신(TSB)'), q, limit, onlyNew, args.show_all === true || args.show_all === 'true'));
-  out.push('\n다음: NHTSA 리콜 페이지(source_document)로 대상 차대·부품 확인 — 원보고서(Part 573)·제조사 통신 PDF는 source_document가 못 읽어 링크를 직접 연다 → 국내 판매 여부·자동차리콜센터 → news_check.');
+  const tsbCheck = checks.find((c) => c.source === 'NHTSA 제조사 통신(TSB)');
+  const showAll = args.show_all === true || args.show_all === 'true';
+  const tail = (summaryCut) => [...tsbSection(doc.tsbs, tsbCheck, q, limit, onlyNew, showAll, summaryCut),
+    '\n다음: NHTSA 리콜 페이지(source_document)로 대상 차대·부품 확인 — 원보고서(Part 573)·제조사 통신 PDF는 source_document가 못 읽어 링크를 직접 연다 → 국내 판매 여부·자동차리콜센터 → news_check.'];
   // 12-20: 기본 조회(limit 20)가 리콜 20건·조사 7건을 온전한 꼴로 싣다 2만 자 응답 예산을 넘어 제조사 통신 머리 규칙에서 잘렸다 —
   // B 13건(엔진오일 소모 TSB 등)이 통째로 안 보였다. 뒤 구역(신고 급증·제조사 통신·다음 줄) 몫을 먼저 남기고, 넘치는 리콜·조사는 한 줄로(digest.mjs radar_today와 같은 방식)
-  const fitted = fitRecallBlocks([recallBlocks, invBlocks], MAX_TEXT - out.reduce((n, l) => n + l.length + 1, 0) - 600);
+  const fit = (tl) => fitRecallBlocks([recallBlocks, invBlocks], MAX_TEXT - [...out, ...tl].reduce((n, l) => n + l.length + 1, 0) - 600);
+  let tl = tail(400);
+  let fitted = fit(tl);
+  // 12-20 저녁: 제조사 통신 B 13건의 요약(400자)이 자리를 먼저 차지해 결함조사(ODI) 1건이 '글자 예산으로 1건 더 못 실음'으로 아예 빠졌다 —
+  // 리콜·조사가 빠질 때는 통신 요약을 앞 120자로 줄여 다시 맞춘다(리콜·조사 줄이 통신 요약 뒷부분보다 먼저)
+  if (fitted.some((lines) => lines.some((l) => l.startsWith('… 글자 예산으로')))) { tl = tail(120); fitted = fit(tl); }
+  out.push(...tl);
   out.splice(invAt, 0, ...fitted[1]);
   out.splice(recallAt, 0, ...fitted[0]);
   return textResult(out.join('\n'));
@@ -1903,7 +1911,7 @@ export const complaintCatchallOnly = (x) => (x.parts ?? []).length > 0 && (x.par
 export const complaintTier = (x) => (complaintCatchallOnly(x) ? 'C' : x.tier ?? 'B');
 
 // NHTSA 제조사 통신(서비스 캠페인·보증 프로그램·안전 관련 서비스 공지) — 수집기 scripts/nhtsa_tsbs.py. 참고(C)는 show_all일 때만 줄로 보인다.
-export function tsbSection(ts, check, q, limit, onlyNew, showAll) {
+export function tsbSection(ts, check, q, limit, onlyNew, showAll, summaryCut = 400) {
   const out = [];
   const hit = (x) => matches(q, (x.companies ?? []).join(' '), (x.brands ?? []).join(' '), (x.models ?? []).map((m) => m.model).join(' '), x.summary, (x.components ?? []).join(' '), x.campaign, x.doc, x.kindName);
   const all = (ts?.items ?? []).filter((x) => (!onlyNew || x.isNew) && hit(x));
@@ -1915,13 +1923,14 @@ export function tsbSection(ts, check, q, limit, onlyNew, showAll) {
   out.push(`\n[제조사 통신(서비스 캠페인·보증 연장·서비스 공지, 캠페인 단위) · 파일 추가일 최근 ${ts?.windowDays ?? 120}일] ${onlyNew ? '신규 ' : ''}${all.length}건(A ${n('A')}·B ${n('B')}·참고 C ${n('C')}${showAll ? '' : ' — C는 show_all=true'})${onlyNew && total > all.length ? ` · 신규 아닌 것까지 ${total}건(only_new 끄면 보임)` : ''}`
     + `${check && check.status !== 'ok' ? ' — 조회 실패, 미확인(0건 아님)' : ''}${ts ? '' : ' — 아직 수집 전'}${ts?.fileModified ? ` · 파일 갱신 ${ts.fileModified}` : ''}`);
   for (const r of ts?.rules ?? []) out.push(`규칙: ${r}`);
+  if (summaryCut < 400 && shown.length) out.push(`〔글자 예산(2만 자)으로 요약은 앞 ${summaryCut}자만 — 전문은 company로 좁혀 보거나 원문 PDF〕`);
   for (const x of shown.slice(0, limit)) {
     const models = (x.models ?? []).map((m) => `${m.model}${(m.years ?? []).length ? `(${m.years.length > 3 ? `${m.years[0]}~${m.years[m.years.length - 1]}` : m.years.join('·')})` : ''}`);
     out.push(`${x.isNew ? '[신규] ' : ''}${x.tier} · ${x.added} · ${x.kindName ?? x.type} · ${(x.brands ?? []).join('·')} ${models.slice(0, 6).join(', ')}${x.modelCount > 6 ? ` 외 ${x.modelCount - 6}개 차종` : ''}`);
     out.push(`   ${x.campaign ? `캠페인 ${x.campaign} · ` : ''}문서 ${x.docCount > 1 ? `${x.docCount}건(${(x.docs ?? []).map((d) => d.doc).slice(0, 6).join(', ')}${x.docCount > 6 ? ' …' : ''})` : (x.doc || '?')}`
       + `${x.mfrDate ? ` · 제조사 통신일 ${x.mfrDate}` : ''}${x.lastAdded && x.lastAdded !== x.added ? ` · 마지막 문서 ${x.lastAdded}` : ''}${(x.components ?? []).length ? ` · 부품 ${x.components.slice(0, 4).join(', ')}` : ''}`
       + `${x.otherRows ? ` · GM 다른 차종 함께(${x.otherRows}줄)` : ''}${x.renotice ? ' · 재통지' : ''}`);
-    out.push(`   요약(원문): ${cut(x.summary, 400)}`);
+    out.push(`   요약(원문): ${cut(x.summary, summaryCut)}`);
     out.push(`   원문: ${x.url}`);
   }
   if (shown.length > limit) out.push(`… 남은 ${shown.length - limit}건`);
