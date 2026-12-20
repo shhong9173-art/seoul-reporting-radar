@@ -4218,13 +4218,18 @@ test('kr_official shows factory changes, recent registrations and beat gazette n
       { id: 'fac:40', company: '포스코', cmpnyNm: '주식회사 포스코', rnAdres: '', cvplChrgOrgnztNm: '전남광주통합특별시 광양시', registeredOn: '2011-04-18', employees: 6222, tags: [] }],
     gazette: [{ id: 'gz:I2', date: '2026-10-24', org: '국토교통부', teams: ['자동차'], title: '국토교통부공고제2026-1500호(「자동차관리법 시행규칙」일부개정령안 입법예고)',
       url: 'https://gwanbo.go.kr/ezpdf/customLayout.jsp?contentId=C', isNew: true }],
-    events: [{ id: 'fac:1:x', kind: '등록 내용 변경', company: '포스코', factoryId: 'fac:1', name: '(주)포스코 포항제철소', text: '고용 9,000→8,000명', detectedAt: recent }] };
+    events: [{ id: 'fac:1:x', kind: '등록 내용 변경', company: '포스코', factoryId: 'fac:1', name: '(주)포스코 포항제철소', text: '고용 9,000→8,000명', detectedAt: recent },
+      // 12-20 화면: 수집기가 등급을 안 적은 '목록에서 빠짐'에 등급이 없었다 — 레이더(digest)와 같은 B
+      { id: 'fac:9:gone', kind: '목록에서 빠짐', company: '한화솔루션', name: '한화솔루션(주) COPV 사업장', text: '한화솔루션(주) COPV 사업장 · 세종 — 12-15부터 두 번 연속 조회 목록에 없음', detectedAt: recent },
+      { id: 'fac:12:addr', kind: '등록 내용 변경', company: '현대차', factoryId: 'fac:12', text: "주소 '-'→'울산광역시 북구 염포로 700'", detectedAt: recent }] };
   const post = await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
   assert.equal(post.status, 200);
   const opts = { path: `/mcp/${TOKEN}`, env };
   const r = await call('kr_official', {}, opts);
   assert.match(r.text, /질의 1\/2 정상 · 미확인\(0건 아님\): 관보 입법예고\(HTTP 500\)/);
-  assert.match(r.text, /포스코 · 등록 내용 변경\n   잡힌 사실: \(주\)포스코 포항제철소 · 경상북도 포항시 — 고용 9,000→8,000명/);
+  assert.match(r.text, /포스코 · 등록 내용 변경 · A\n   잡힌 사실: \(주\)포스코 포항제철소 · 경상북도 포항시 — 고용 9,000→8,000명/);
+  assert.match(r.text, /한화솔루션 · 목록에서 빠짐 · B\n/);
+  assert.match(r.text, /현대차 · 등록 내용 변경 · C\n/);  // 빈 주소 칸만 채워짐 — 레이더에서도 참고 C
   assert.match(r.text, /\[최근 120일 등록 공장 · 등록일 기준\] 1곳 \(출입처 공장 전체 4곳\)/);
   // 한 번 빠진 공장은 다음 날 실행 확인 대기로 한 줄만(이벤트 아님)
   assert.match(r.text, /\(조회 목록에서 한 번 빠진 공장 1곳 — 다음 날 실행에서도 없으면 '목록에서 빠짐': LS전선\(주\)인동공장 11-19\)/);

@@ -1792,6 +1792,16 @@ export function factoryEventText(doc, e) {
   return `${name}${f?.rnAdres ? ` · ${f.rnAdres}` : ''} — ${e.text}`;
 }
 
+// 공장등록 변화 한 줄의 등급 — 오늘의 레이더(digest)와 kr_official 화면이 같은 규칙을 쓴다.
+// 12-20 화면: kr_official은 수집기가 적은 등급만 붙여 '목록에서 빠짐'(한화솔루션 COPV 세종·LG화학 여수 연구소)에 등급이 없었다 —
+// 레이더에서는 B로 올라가는 줄이다.
+// 11-27 운영: 현대자동차(주)HMG Energy Park Anseong 주소 '-'→'경기도 안성시 서운면 서운로 488, …'이 '등록 내용 변경' B —
+// 빈 칸이 채워진 것은 이전·변경이 아니라 등록 정보가 보태진 것(참고 C). 다른 변경이 함께 적힌 줄은 그대로
+export function factoryEventTier(e) {
+  const filledOnly = e.kind === '등록 내용 변경' && /^주소 '-'→'[^']+'$/.test(String(e.text ?? ''));
+  return filledOnly ? 'C' : e.tier ?? (e.kind === '목록에서 빠짐' ? 'B' : 'A');
+}
+
 export async function usRecalls(ctx, args) {
   const doc = await readFeed(ctx, 'us-recalls');
   if (!doc) return missing('미국 리콜(NHTSA 전체)', '매일 17:10');
@@ -3635,7 +3645,7 @@ async function krOfficialBody(ctx, args, squeezed = 0, raw = false) {
     out.push(`\n[공장등록 변화 · 감지일 기준 최근 ${days}일] ${ev.length}건`);
     out.push(`(기준선 ${String(doc.baselineSince ?? doc.generatedAt).slice(0, 10)} 이후 감지된 새 공장·고용·주생산품·업종·주소 변화만 센다. 등록일로 본 새 공장은 아래 '최근 120일 등록 공장'.)`);
     for (const e of ev.slice(0, limit)) {
-      out.push(`- ${String(e.detectedAt).slice(0, 10)} · ${e.company} · ${e.kind}${e.tier ? ` · ${e.tier}` : ''}`);
+      out.push(`- ${String(e.detectedAt).slice(0, 10)} · ${e.company} · ${e.kind} · ${factoryEventTier(e)}`);
       out.push(`   잡힌 사실: ${factoryEventText(doc, e)}`);
     }
     if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);

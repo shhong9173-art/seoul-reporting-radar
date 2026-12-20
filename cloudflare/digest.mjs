@@ -21,7 +21,7 @@ import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, markName, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, frStage, leadSpan, rateChangeText, rateText, retierPermit, reverseClip, reverseLeadText, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, factoryEventTier, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, frStage, leadSpan, rateChangeText, rateText, retierPermit, reverseClip, reverseLeadText, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -1064,10 +1064,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const e of kr?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
     const text = factoryEventText(kr, e);
-    // 11-27 운영: 현대자동차(주)HMG Energy Park Anseong 주소 '-'→'경기도 안성시 서운면 서운로 488, …'이 '등록 내용 변경' B —
-    // 빈 칸이 채워진 것은 이전·변경이 아니라 등록 정보가 보태진 것(참고 C). 다른 변경이 함께 적힌 줄은 그대로
-    const filledOnly = e.kind === '등록 내용 변경' && /^주소 '-'→'[^']+'$/.test(String(e.text ?? ''));
-    push(filledOnly ? 'C' : e.tier ?? (e.kind === '목록에서 빠짐' ? 'B' : 'A'), W['kr-official'], { kind: `공장 ${e.kind}`, id: e.id, date: e.detectedAt, company: e.company, fact: `${e.kind}: ${text}`,
+    // 등급 규칙(주소 빈 칸만 채워짐 C·목록에서 빠짐 B 등)은 factoryEventTier — kr_official 화면과 같이
+    push(factoryEventTier(e), W['kr-official'], { kind: `공장 ${e.kind}`, id: e.id, date: e.detectedAt, company: e.company, fact: `${e.kind}: ${text}`,
       check: factoryHint(e.company, e.kind, text) });
   }
   const evFactories = all ? new Set() : new Set((kr?.events ?? []).filter((e) => Date.parse(e.detectedAt) >= cut).map((e) => e.factoryId));
