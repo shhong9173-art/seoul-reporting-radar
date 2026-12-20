@@ -320,7 +320,7 @@ def run(cfg, previous, now, *, client_id, secret, post, get, only_unsettled=Fals
                  "tier": ("B" if title_new and core & set(classes) else "C") if is_new else None,
                  "url": meta["url"].format(no=no),
                  **({"via": "signa"} if via == "signa" else {}),
-                 **({"basis": it["bases"]} if it.get("bases") else {}),      # 미국 출원 근거(출원 때 적은 것): intent_to_use = 아직 안 쓰는 이름
+                 **({"basis": it["bases"]} if it.get("bases") else {}),      # 미국 출원 근거(출원 때 적은 것): intent_to_use = 미국에서 쓰기 전 출원
                  **({"goods": it["goods"]} if it.get("goods") else {}),      # 지정상품 글(Signa, 11-17) — 원문은 상표청에서 확인
                  **_madrid(it, office),
                  **({"route": "마드리드 지정"} if str(it.get("filingRoute") or "").startswith("madrid") else {})}
