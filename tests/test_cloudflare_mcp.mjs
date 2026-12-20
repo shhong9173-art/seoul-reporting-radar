@@ -5837,15 +5837,15 @@ test('trademarks: weekly filings grouped by name, new names in core classes are 
     assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(s) }), env, {})).status, 200);
     const us2 = (await call('trademarks', {}, opts)).text;
     assert.match(us2, /조회 방식: 출원인 id를 모은 회사 2곳은 목록 한 번 조회\(평일 매일\) — 이번 1쪽 26줄\(2026-10-23 이후 Signa가 넣거나 고친 줄만\) · Signa가 USPTO 자료를 마지막으로 맞춘 때 10-25 22:14 KST\n/);
-    assert.match(us2, /(?:일련번호|출원번호) 50141613[^\n]* · 상태 NEW_APPLICATION · 출원 근거 사용 의사\(1B\) — 아직 안 쓰는 이름 · Signa/);
-    assert.match((await call('radar_today', { include_minor: true }, opts)).text, /출원인 HYUNDAI MOTOR COMPANY\) · 출원 근거 사용 의사\(1B\) — 아직 안 쓰는 이름 · Signa 2차 자료/);
+    assert.match(us2, /(?:일련번호|출원번호) 50141613[^\n]* · 상태 NEW_APPLICATION · 출원 근거 사용 의사\(1B\) — 미국에서 이 상표를 쓰기 전 출원 · Signa/);
+    assert.match((await call('radar_today', { include_minor: true }, opts)).text, /출원인 HYUNDAI MOTOR COMPANY\) · 출원 근거 사용 의사\(1B\) — 미국에서 이 상표를 쓰기 전 출원 · Signa 2차 자료/);
     // 11-17: 목록 줄의 지정상품 글 — 업종 핵심 상품류를 먼저, 140자에서 자른다
     s.us.filings[0].goods = [{ class: 9, text: 'Downloadable software' }, { class: 28, text: 'Toy vehicles;   ride-on toys' }];
     s.us.filings[0].coreClasses = [28];
     await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(s) }), env, {});
-    assert.match((await call('trademarks', {}, opts)).text, /출원 근거 사용 의사\(1B\) — 아직 안 쓰는 이름 · 지정상품\(28류\) Toy vehicles; ride-on toys · Signa/);
+    assert.match((await call('trademarks', {}, opts)).text, /출원 근거 사용 의사\(1B\) — 미국에서 이 상표를 쓰기 전 출원 · 지정상품\(28류\) Toy vehicles; ride-on toys · Signa/);
     // radar_today 줄에도 같은 지정상품(11-17 기자: 추천대로) — 화면을 따로 안 열어도 무엇에 쓸 이름인지 보이게
-    assert.match((await call('radar_today', { include_minor: true }, opts)).text, /출원 근거 사용 의사\(1B\) — 아직 안 쓰는 이름 · 지정상품\(28류\) Toy vehicles; ride-on toys · Signa 2차 자료/);
+    assert.match((await call('radar_today', { include_minor: true }, opts)).text, /출원 근거 사용 의사\(1B\) — 미국에서 이 상표를 쓰기 전 출원 · 지정상품\(28류\) Toy vehicles; ride-on toys · Signa 2차 자료/);
     s.us.filings[0].goods = [{ class: 12, text: 'x'.repeat(300) }];
     await worker.fetch(new Request(ORIGIN + '/ingest/trademarks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(s) }), env, {});
     assert.match((await call('trademarks', {}, opts)).text, / · 지정상품\(12류\) x{139}… · Signa/);

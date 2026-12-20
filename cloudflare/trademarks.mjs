@@ -108,7 +108,8 @@ const OFFICE_TEXT = {
     verify: 'USPTO 공개 출원 정보', how: '원문은 USPTO TSDR에서 일련번호로 조회 — 출원인(미국 법인일 수 있음)·지정상품·출원 근거(사용·사용 의사) 확인. 마드리드 지정(79로 시작)의 출원일은 미국 지정일이다.' },
 };
 // 미국 출원 근거(Signa filing_bases, 출원 때 적은 것 — 1(b)가 나중에 사용 진술서를 내도 '사용 의사'로 남는다). EUIPO는 근거를 공개하지 않는다
-const BASIS_KO = { intent_to_use: '사용 의사(1B) — 아직 안 쓰는 이름', use_in_commerce: '사용 중(1A)', foreign_application: '외국 출원 우선권(44D)', foreign_registration: '외국 등록 기초(44E)', madrid_extension: '마드리드 지정(66A)' };
+// 12-20 화면: 글자 없는 도형 상표(현대차)와 금호타이어 'MARSHAL …'에도 '아직 안 쓰는 이름'이 붙었다 — 1B는 미국에서 쓰기 전에 낸 출원일 뿐
+const BASIS_KO = { intent_to_use: '사용 의사(1B) — 미국에서 이 상표를 쓰기 전 출원', use_in_commerce: '사용 중(1A)', foreign_application: '외국 출원 우선권(44D)', foreign_registration: '외국 등록 기초(44E)', madrid_extension: '마드리드 지정(66A)' };
 // 마드리드 지정 줄(Signa, 탐침 230): '출원일' 칸은 이 관청을 지정한 날이다. 국제등록일이 1년 넘게 앞이면 예전 국제등록에 이 관청을 나중에 지정한 것 —
 // 새 이름이 아닐 수 있다(탐침에서 출원인 이름에 'POSCO'가 든 유럽 지정 2026-07-22 줄의 국제등록일이 2019-06-24였다).
 // 12-08 Signa 답장: 미국 줄의 registration_date는 국제등록일이 아니라 USPTO 등록일 — 수집기가 usRegistered로 따로 두고, 미국 줄의 국제등록일은
