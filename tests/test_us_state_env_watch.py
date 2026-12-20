@@ -533,6 +533,11 @@ class Parse(unittest.TestCase):
         self.assertEqual(w.ga_codes(dt.datetime(2026, 1, 9, tzinfo=KST))[0], "pa1225-1")
 
 
+# 12-20: writestr(이름)은 항목 시각을 지금 시각(초)으로 적는다 — 두 번 만든 zip이 초 경계를 넘으면 바이트·ETag가 달라
+# '파일 그대로(304)' 시험이 가끔 200으로 떨어졌다(전체 실행에서 test_slow_sources_once_a_day_and_exporter_unchanged_12_17 간헐 실패). 시각을 고정한다
+ZIP_TIME = (2026, 12, 13, 5, 36, 12)
+
+
 def exporter_zip(facs):
     """12-17: ECHO 주간 내려받기(echo_exporter.zip) 꼴 — 웹 서비스 칸 이름 시설 줄을 내려받기 칸 이름 CSV로."""
     import csv
@@ -552,7 +557,7 @@ def exporter_zip(facs):
         wr.writerow([f.get(back[c], "") for c in cols])
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
-        z.writestr("ECHO_EXPORTER.csv", buf.getvalue())
+        z.writestr(zipfile.ZipInfo("ECHO_EXPORTER.csv", ZIP_TIME), buf.getvalue())
     data = out.getvalue()
     return data, hashlib.sha1(data).hexdigest()[:12]
 
@@ -585,7 +590,7 @@ def cases_zip(tables=None):
             wr.writerow(cols)
             for row in (tables or {}).get(name, []):
                 wr.writerow([row.get(c, "") for c in cols])
-            z.writestr(name, buf.getvalue())
+            z.writestr(zipfile.ZipInfo(name, ZIP_TIME), buf.getvalue())
     data = out.getvalue()
     return data, hashlib.sha1(data).hexdigest()[:12]
 
