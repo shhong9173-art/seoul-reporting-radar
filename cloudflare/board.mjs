@@ -168,7 +168,7 @@ ${convHtml(d)}
 ${reverseHtml(d)}
 ${d.showC ? tierSection('C', '참고', d) : (cRows.length ? `<section><h2 class="rb-hC">C · 참고 <span class="rb-count">${cRows.length}건</span></h2><p class="rb-lead">소비자 소송·사이트 공통 문구·기보도 후보 등.${cLink ? ` ${cLink}` : ''}</p></section>` : '')}
 ${hiddenN ? `<p class="rb-muted rb-small">판정한 ${hiddenN}건은 숨김(${esc(Object.entries(d.hiddenBy).map(([v, n]) => `${v} ${n}`).join(' · '))})</p>` : ''}
-<details class="rb-rules"><summary>읽는 법·규칙</summary><p>모두 자동 수집 단계다. A도 단독 확정이 아니다 — 원문 확인 → 보도 대조(낱말 바꿔 2~3번) → 회사 확인. 보도 대조(자동)는 네이버 뉴스 API·빙·구글에서 항목 날짜 3일 전부터 찾은 결과다. '미보도 후보'도 단독 판정이 아니고, '관련 보도 있음'은 같은 사건인지 열어 봐야 한다. 채널 실패는 미확인.</p>
+<details class="rb-rules"><summary>읽는 법·규칙</summary><p>모두 자동 수집 단계다. A도 단독 확정이 아니다 — 원문 확인 → 보도 대조(낱말 바꿔 2~3번) → 회사 확인. 보도 대조(자동)는 네이버 뉴스 API·빙에서(구글 뉴스는 12-18부터 끔 — robots.txt) 항목 날짜 3일 전부터 찾은 결과다. '미보도 후보'도 단독 판정이 아니고, '관련 보도 있음'은 같은 사건인지 열어 봐야 한다. 채널 실패는 미확인.</p>
 <p>다 본 항목은 Claude에 id를 주고 "봤음"으로 표시하면 다음부터 안 뜬다(candidate_feedback).</p></details>`;
 }
 
