@@ -1875,6 +1875,24 @@ test('kr_official(12-20): 기본 조회가 2만 자를 넘으면 구역마다 �
   assert.equal((one.match(/^- 2026-12-18 · 기후에너지환경부/gm) ?? []).length, 20);
 });
 
+test('kr_official(12-20): 합친 기본 조회에서는 하위 구역 규칙 줄을 한 줄로 접고, section=으로 그 구역만 보면 전문', async () => {
+  const env = PRIVATE().env;
+  const post = async (name, body) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(body) }), env, {})).status, 200);
+  await post('kr-official', { schema: 'kr_official/v1', generatedAt: '2026-12-20T12:44:00+09:00', baselineSince: '2026-10-26', rules: ['공장등록 정보는 지자체 등록 기준이다.'], checks: [{ source: '관보', status: 'ok' }],
+    events: [], factories: [], gazette: [], eia: [] });
+  await post('ieps-permits', { schema: 'ieps_permits/v1', generatedAt: '2026-12-18T13:40:00+09:00', checks: [{ source: '통합환경허가 정보공개(게시판)', status: 'ok', returned: 10, pages: 1 }],
+    rules: ['첫째 규칙.', '둘째 규칙.', '셋째 규칙.'], items: [] });
+  const opts = { path: `/mcp/${TOKEN}`, env, now: new Date('2026-12-20T05:00:00Z') };
+  const t = (await call('kr_official', {}, opts)).text;
+  assert.match(t, /규칙 3줄 접음 — section=ieps로 보면 전문/);
+  assert.doesNotMatch(t, /규칙: 둘째 규칙/);
+  // 맨 위 공장등록·관보 규칙은 그대로
+  assert.match(t, /규칙: 공장등록 정보는 지자체 등록 기준이다/);
+  const one = (await call('kr_official', { section: 'ieps' }, opts)).text;
+  assert.match(one, /규칙: 첫째 규칙\.\n규칙: 둘째 규칙\.\n규칙: 셋째 규칙\./);
+  assert.doesNotMatch(one, /접음 — section=/);
+});
+
 test('partner_filings reads ASX and EDGAR items from the private feed', async () => {
   const env = PRIVATE().env;
   const doc = { schema: 'partner_filings/v1', generatedAt: '2026-10-26T07:00:00+09:00', windowDays: 30, rules: ['파트너 공시는 그 회사의 발표다.'],

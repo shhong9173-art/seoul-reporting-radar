@@ -3472,16 +3472,27 @@ async function krOfficialBody(ctx, args, squeezed = 0, raw = false) {
   const building = !section || section === 'building'
     ? await buildingSection(ctx, q, clampInt(args.days, 1, 400, 90), clampInt(args.limit, 1, 80, 20)) : [];
   if (section === 'building') return textResult(building.join('\n').trim());
-  insolvency.push(...building);
-  if (!section) insolvency.push(...await localSection(ctx, q, clampInt(args.days, 1, 120, 30), clampInt(args.limit, 1, 80, 20)));
-  if (!section) insolvency.push(...await workforceSection(ctx, q, clampInt(args.days, 1, 120, 45), clampInt(args.limit, 1, 80, 10)));
-  if (!section) insolvency.push(...await stacksSection(ctx, q, clampInt(args.days, 1, 60, 14), clampInt(args.limit, 1, 80, 10)));
-  if (!section) insolvency.push(...await laborSection(ctx, q, clampInt(args.days, 1, 120, 30), clampInt(args.limit, 1, 80, 10)));
-  if (!section) insolvency.push(...await unionSection(ctx, q, clampInt(args.days, 1, 60, 14), clampInt(args.limit, 1, 80, 10)));
-  if (!section) insolvency.push(...await councilSection(ctx, q, clampInt(args.days, 1, 180, 60), clampInt(args.limit, 1, 80, 10)));
-  if (!section) insolvency.push(...await assemblySection(ctx, q, clampInt(args.days, 1, 180, 60), clampInt(args.limit, 1, 80, 10)));
-  if (!section) insolvency.push(...await iepsSection(ctx, q, clampInt(args.days, 1, 730, 180), clampInt(args.limit, 1, 80, 10)));
-  if (!section) insolvency.push(...await sanctionSection(ctx, q, clampInt(args.days, 1, 400, 60), clampInt(args.limit, 1, 80, 10)));
+  // 12-20: 합친 기본 조회에서는 하위 구역의 '규칙:' 줄을 구역마다 한 줄로 접는다 — 굴뚝 구역 규칙만 20줄(약 4천 자)이라
+  // 2만 자 예산을 규칙이 먹어 구역마다 1건씩밖에 못 실었다. 규칙 전문은 section=으로 그 구역만 볼 때 그대로 나온다.
+  const fold = (lines, sec) => {
+    if (section) return lines;
+    const isRule = (l) => /^규칙[:(]/.test(l);
+    const n = lines.filter(isRule).length;
+    if (n < 2) return lines;
+    let done = false;
+    return lines.flatMap((l) => (!isRule(l) ? [l] : done ? [] : (done = true, [`규칙 ${n}줄 접음 — section=${sec}로 보면 전문`])));
+  };
+  if (!section) insolvency.splice(0, insolvency.length, ...fold(insolvency, 'insolvency'));
+  insolvency.push(...fold(building, 'building'));
+  if (!section) insolvency.push(...fold(await localSection(ctx, q, clampInt(args.days, 1, 120, 30), clampInt(args.limit, 1, 80, 20)), 'local'));
+  if (!section) insolvency.push(...fold(await workforceSection(ctx, q, clampInt(args.days, 1, 120, 45), clampInt(args.limit, 1, 80, 10)), 'workforce'));
+  if (!section) insolvency.push(...fold(await stacksSection(ctx, q, clampInt(args.days, 1, 60, 14), clampInt(args.limit, 1, 80, 10)), 'stacks'));
+  if (!section) insolvency.push(...fold(await laborSection(ctx, q, clampInt(args.days, 1, 120, 30), clampInt(args.limit, 1, 80, 10)), 'labor'));
+  if (!section) insolvency.push(...fold(await unionSection(ctx, q, clampInt(args.days, 1, 60, 14), clampInt(args.limit, 1, 80, 10)), 'labor'));
+  if (!section) insolvency.push(...fold(await councilSection(ctx, q, clampInt(args.days, 1, 180, 60), clampInt(args.limit, 1, 80, 10)), 'council'));
+  if (!section) insolvency.push(...fold(await assemblySection(ctx, q, clampInt(args.days, 1, 180, 60), clampInt(args.limit, 1, 80, 10)), 'assembly'));
+  if (!section) insolvency.push(...fold(await iepsSection(ctx, q, clampInt(args.days, 1, 730, 180), clampInt(args.limit, 1, 80, 10)), 'ieps'));
+  if (!section) insolvency.push(...fold(await sanctionSection(ctx, q, clampInt(args.days, 1, 400, 60), clampInt(args.limit, 1, 80, 10)), 'sanction'));
   const doc = await readFeed(ctx, 'kr-official');
   if (!doc) return insolvency.length ? textResult([missing('공장등록·관보 입법예고', '평일 08:10').content[0].text, ...insolvency].join('\n'), true) : missing('공장등록·관보 입법예고', '평일 08:10');
   if (doc.broken) return textResult(['저장된 국내 공식 원천 결과 형식 오류 — 미확인.', ...insolvency].join('\n'), true);
