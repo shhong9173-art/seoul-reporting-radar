@@ -1,6 +1,6 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-20T11:57:35+09:00",
+ "generatedAt": "2026-12-20T12:24:54+09:00",
  "windowStart": "2026-11-20",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
@@ -715,6 +715,27 @@
   },
   {
    "company": "금호석유화학",
+   "endpoint": "tsstkDpDecsn.json",
+   "status": "no_data",
+   "rowsReturned": 0,
+   "rowsInWindow": 0
+  },
+  {
+   "company": "솔루스첨단소재",
+   "endpoint": "majorstock.json",
+   "status": "checked",
+   "rowsReturned": 2,
+   "rowsInWindow": 0
+  },
+  {
+   "company": "솔루스첨단소재",
+   "endpoint": "elestock.json",
+   "status": "no_data",
+   "rowsReturned": 0,
+   "rowsInWindow": 0
+  },
+  {
+   "company": "솔루스첨단소재",
    "endpoint": "tsstkDpDecsn.json",
    "status": "no_data",
    "rowsReturned": 0,
