@@ -4698,6 +4698,34 @@ test('한전 전자입찰 조회가 실패하면 예전 목록이라고 적는�
   assert.doesNotMatch((await call('kr_signals', { section: 'kepco' }, opts)).text, /이번 조회 실패/);
 });
 
+test('kr_signals(12-20): 기본 조회가 2만 자를 넘으면 구역마다 건수를 줄여 원자재 가격·다음 줄까지 보인다', async () => {
+  const opts = PRIVATE();
+  const today = new Date(NOW.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+  const many = (n, mk) => Array.from({ length: n }, (_, i) => mk(i));
+  const doc = { schema: 'kr_signals/v1', generatedAt: NOW.toISOString(), ftc: [], events: [], checks: [{ source: '한전 전자입찰', status: 'ok', returned: 60 }],
+    kepco: many(60, (i) => ({ id: `kepco:COM01:G${i}`, no: `G0126${String(i).padStart(5, '0')}`, company: '한국전력공사', name: `345kV단상단권변압기(166.7MVA) 10대 및 부속자재 일체(설치·시험·현장조정 포함) - 어떤 변전소(#2,3 증설) ${i}호`, price: (60 - i) * 1e9,
+      noticeDate: '20261210', closeAt: '202612301000', state: '공고진행', files: ['규격.zip', `1._자재구매조건_어떤변전소_${i}_345kV_M.Tr.hwp`], firstSeen: NOW.toISOString() })),
+    motir: many(60, (i) => ({ id: `motir:${i}`, title: `(참고자료)철강산업 위기 확산 방지를 위해 어떤 지역을 산업위기 선제대응지역으로 신규 지정하고 협력업체 금융·고용 지원을 묶어 추진 ${i}`, kind: '참고자료', dept: '지역경제진흥과', date: today, companies: [], url: `https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/${172000 + i}/view` })),
+    briefing: many(60, (i) => ({ id: `br:${i}`, title: `석탄발전 폐지 및 지원 로드맵 발표… 탄소중립과 정의로운 전환의 첫 이정표 ${i}`, ministry: '기후에너지환경부', date: today, companies: [], url: `https://www.korea.kr/briefing/pressReleaseView.do?newsId=1567940${String(i).padStart(2, '0')}` })),
+    province: many(60, (i) => ({ id: `pv:${i}`, title: `울산시, 석유화학 산업 고도화와 사업 재편을 위한 기업·지자체·정부 지원 협약 체결하고 후속 투자 일정 공개 ${i}`, site: '울산', dept: '산업과', date: today, companies: [], url: `https://www.ulsan.go.kr/u/rep/bbs/view.ulsan?bbsId=BBS_0000000000000003&dataId=${1000 + i}` })),
+    g2bContracts: many(60, (i) => ({ id: `ct:${i}`, date: today, kind: '물품', corp: '현대자동차 주식회사', companies: ['현대자동차'], amount: (60 - i) * 1e10, method: '일반경쟁', bizno: '1018109147',
+      title: `승용자동차외 4종(전기·하이브리드 포함) 다수공급자계약 ${i}차`, buyer: '각 수요기관', agency: '조달청', contractNo: `R26TE2${String(i).padStart(7, '0')}`, noticeNo: `R26BK0155${String(i).padStart(4, '0')}`, firstSeen: NOW.toISOString() })),
+    g2bAwards: many(60, (i) => ({ id: `aw:${i}`, date: today, kind: '물품', winner: '현대자동차 주식회사', companies: ['현대자동차'], amount: (60 - i) * 1e8, rate: 99.5, bidders: 1, bizno: '1018109147',
+      title: `춘천시 도시형 교통모델(마을버스) 지원사업 차량 구매(${i}차)`, buyer: '뉴코리아고속관광 주식회사', noticeNo: `R26BK0187${String(i).padStart(4, '0')}-000` })),
+    prices: [{ id: 'cu', name: '구리', basis: 'LME CASH', unit: 'USD/t', beats: ['LS전선'], summary: { date: today, price: 11000, day: 1, week: 2, month: 3, ytd: 4 } }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('kr_signals', {}, opts)).text;
+  assert.doesNotMatch(t, /응답 예산 2만 자 초과로 잘림/);
+  assert.match(t, /〔응답 예산\(2만 자\)을 넘어 구역마다 (10|5|3|2|1)건씩만 실음/);
+  assert.match(t, /\[원자재 가격 · KOMIS 게시값[^\]]*\] 1종\n- 구리/);
+  assert.match(t, /\n다음: 공정위는/);
+  assert.ok(t.length <= 19500, String(t.length));
+  // 구역을 고르면 줄이지 않는다
+  const one = (await call('kr_signals', { section: 'kepco' }, opts)).text;
+  assert.doesNotMatch(one, /구역마다/);
+  assert.equal((one.match(/^- 공고 2026-12-10/gm) ?? []).length, 15);
+});
+
 test('kr_signals 칸(12-13): limit보다 많으면 남은 수를 적는다(한전 입찰·산업부 보도자료)', async () => {
   const opts = PRIVATE();
   const today = new Date(NOW.getTime() + 9 * 3600000).toISOString().slice(0, 10);

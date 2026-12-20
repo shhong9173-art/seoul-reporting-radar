@@ -4081,7 +4081,25 @@ export function briefingMinistries(doc) {
   return names.map((n) => BRIEFING_SHORT[n] ?? n).join('·');
 }
 
+const KR_SIGNALS_SECTIONS = ['counterparty', 'exec', 'report', 'energy', 'ftc', 'ftc_press', 'kepco', 'g2b', 'motir', 'briefing', 'province', 'price', 'nps'];
+// 12-20 화면: 기본 조회(구역·limit 없이)가 2만 자를 넘어 국민연금 구역 중간에서 잘렸다 — 원자재 가격과 맨 끝의
+// 타사 공시 속 출입처·임원 명단 변화·정기보고서 숨은 대목·전기위·원안위가 기본 화면에 한 줄도 안 보였다. kr_official처럼 구역마다 건수를 줄여 다 싣는다
 export async function krSignals(ctx, args) {
+  const section = KR_SIGNALS_SECTIONS.includes(args.section) ? args.section : null;
+  const hasLimit = args.limit !== undefined && args.limit !== null && args.limit !== '';
+  if (section || hasLimit) return krSignalsBody(ctx, args);
+  let text = await krSignalsBody(ctx, args, 0, true);
+  if (typeof text !== 'string') return text;
+  for (const lim of [10, 5, 3, 2, 1]) {
+    if (text.length <= MAX_TEXT - 500) break;
+    const t = await krSignalsBody(ctx, { ...args, limit: lim }, lim, true);
+    if (typeof t !== 'string') return t;
+    text = t;
+  }
+  return textResult(text);
+}
+
+async function krSignalsBody(ctx, args, squeezed = 0, raw = false) {
   const energyQ = String(args.company ?? '').trim();
   const counterparty = !args.section || args.section === 'counterparty'
     ? await counterpartySection(ctx, energyQ, clampInt(args.days, 1, 120, 30), clampInt(args.limit, 1, 60, 15), args.include_mentions === true || args.include_mentions === 'true') : [];
@@ -4112,7 +4130,8 @@ export async function krSignals(ctx, args) {
     ...(runNote ? [runNote] : []),
     `질의 ${checks.length - bad.length - off.length}/${checks.length - off.length} 정상${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.source}(${c.error ?? c.status}${c.pending ? `, 전문 대기 ${c.pending}건` : ''})`).join(', ')}` : ''}`
       + `${off.length ? ` · 꺼 둔 원천: ${off.map((c) => `${c.source} ${c.note ?? '끔'}`).join(', ')} — 새 항목은 안 들어옴` : ''}`,
-    ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
+    ...(doc.rules ?? []).map((r) => `규칙: ${r}`),
+    ...(squeezed ? [`〔응답 예산(2만 자)을 넘어 구역마다 ${squeezed}건씩만 실음 — 한 구역 전부는 section=(kepco·g2b·nps·price·counterparty·exec 등)이나 company로 좁혀 보기〕`] : [])];
   if (!section || section === 'ftc') {
     const from = new Date(ctx.now.getTime() + 9 * 3600000 - days * 86400000).toISOString().slice(0, 10);
     const rows = (doc.decisions ?? []).filter((d) => String(d.decidedOn ?? '') >= from || String(d.fileDate ?? '') >= from)
@@ -4395,7 +4414,8 @@ export async function krSignals(ctx, args) {
     motir: /산업통상부/, briefing: /정책브리핑/, province: /시·도/, price: /원자재|KOMIS/, nps: /국민연금|노르웨이|NBIM/ };
   const docRules = new Set((doc.rules ?? []).map((r) => `규칙: ${r}`));
   const keep = (l) => !section || !docRules.has(l) || ruleWords[section].test(l) || !Object.values(ruleWords).some((w) => w.test(l));
-  return textResult(out.filter(keep).join('\n'));
+  const text = out.filter(keep).join('\n');
+  return raw ? text : textResult(text);
 }
 
 const pct2 = (v) => (v === null || v === undefined ? '?' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
