@@ -108,18 +108,25 @@ def campaigns(rows, since):
     return out
 
 
-def model_line(models):
+def model_line(models, keep=None):
+    """차종 줄(8개까지, 나머지는 '외 N'). keep(차종 이름)이 참인 차종은 8개 안에 반드시 남긴다(12-20 — 결함조사는 모든 제조사 줄을 모아
+    가나다순으로 자르므로 조사 대상이 많으면 출입처를 이 화면에 올린 현대·기아 줄이 '외 N'에 묻힐 수 있다)."""
     by = {}
     for m, y in models:
         if y and y != "9999":
             by.setdefault(m, set()).add(y)
         else:
             by.setdefault(m, set())
+    names = sorted(by)
+    must = [m for m in names if keep and keep(m)][:8]
+    shown = set(must) | set([m for m in names if m not in must][:8 - len(must)])
     parts = []
-    for m in sorted(by):
+    for m in names:
+        if m not in shown:
+            continue
         ys = sorted(by[m])
         parts.append(f"{m} {ys[0]}" + (f"~{ys[-1]}" if len(ys) > 1 else "") if ys else m)
-    return ", ".join(parts[:8]) + (f" 외 {len(parts) - 8}" if len(parts) > 8 else "")
+    return ", ".join(parts) + (f" 외 {len(names) - len(parts)}" if len(names) > len(parts) else "")
 
 
 def models_by_make(c):
@@ -302,7 +309,9 @@ def investigations(raw, *, now, previous, had_state):
             direct = False
         rec = {"id": iid, "action": action, "type": INV_TYPES.get(action[:2], action[:2]), "kind": "조사 종결" if closed else "조사 개시",
                "opened": opened, "closed": closed,
-               "models": model_line([(f"{v.get('make')} {v.get('model')}".strip(), str(v.get("modelYear") or "")) for v in lead.get("vehicles") or []]),
+               "models": model_line([(f"{v.get('make')} {v.get('model')}".strip(), str(v.get("modelYear") or "")) for v in lead.get("vehicles") or []],
+                                    keep=lambda m: bool(re.match(r"(?:HYUNDAI|KIA|GENESIS) ", m, re.I)
+                                                        or re.match(r"(?:CHEVROLET|BUICK) (?:TRAX|TRAILBLAZER|ENVISTA|ENCORE GX)\b", m, re.I))),
                "component": str(lead.get("component") or "")[:160], "subject": str(lead.get("subject") or "")[:200],
                "summary": str(lead.get("summary") or "")[:600], "recallCampaigns": lead.get("recallCampaigns") or [],
                "why": why, "beat": sorted({w["beat"] for w in why if w["beat"]}), "url": PAGE + action,

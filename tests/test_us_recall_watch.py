@@ -238,6 +238,24 @@ class Investigations(unittest.TestCase):
         import pypdf
         pypdf.PdfReader = self._r
 
+    def test_korean_row_not_hidden_behind_rest(self):
+        # 12-20: 조사 대상 차종이 8개를 넘으면 가나다순으로 잘려 화면에 올린 이유(HYUNDAI 줄)가 '외 N'에 묻혔다
+        mds = ("CL", "ILX", "MDX", "RDX", "TLX", "ZDX")
+        lines = [inv("EA26099", "ACURA", md, "2024", "STARTER", "20261021", subject="No Restart", maker="Honda") for md in mds]
+        lines += [inv("EA26099", "FORD", md, "2015", "STARTER", "20261021", subject="No Restart", maker="Honda") for md in ("EDGE", "ESCAPE", "FUSION")]
+        lines += [inv("EA26099", "HYUNDAI", "SONATA", "2016", "STARTER", "20261021", subject="No Restart", maker="Honda")]
+        got = {x["action"]: x for x in w.run(now=NOW, previous=None, get=fake(inv_lines=lines), sleep=lambda s: None)["investigations"]}
+        m = got["EA26099"]["models"]
+        self.assertIn("HYUNDAI SONATA 2016", m)
+        self.assertTrue(m.endswith(" 외 2"), m)
+        self.assertEqual(m.count(", ") + 1, 8)
+        self.assertLess(m.index("ACURA"), m.index("HYUNDAI"))  # 순서는 가나다순 그대로
+
+    def test_model_line_keep(self):
+        ms = [(f"A{i}", "2024") for i in range(10)] + [("Z", "2020")]
+        self.assertEqual(w.model_line(ms), ", ".join(f"A{i} 2024" for i in range(8)) + " 외 3")
+        self.assertEqual(w.model_line(ms, keep=lambda m: m == "Z"), ", ".join(f"A{i} 2024" for i in range(7)) + ", Z 2020 외 3")
+
     def test_beat_probes_tiers_and_baseline(self):
         first = w.run(now=NOW, previous=None, get=fake(), sleep=lambda s: None)
         got = {x["action"]: x for x in first["investigations"]}
