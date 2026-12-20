@@ -217,6 +217,31 @@ test('radar_clues 12-12: 공식 단서 분류의 원천 부호(FOREIGN_NOTICE·D
   assert.equal(annotateHandled(row('DART'), L).marked, 1, '보통 DART 공시 줄은 같은 주소면 처리 표시');
 });
 
+test('radar_clues 12-20: 수집기 이름(CUSTOMS_FIVE·NHTSA)은 읽는 이름으로, 미국 관보는 한 이름으로, q=는 그 이름으로도 찾는다', async () => {
+  const saved = VIEWS['tools/clues.json'];
+  const row = (id, source, title, published) => ({ id, team: '그 외', published, source, title, url: 'https://example.org/' + id, companies: [],
+    tier: '취재 단서·단독 미확정', routine: false, note: '', firstSeen: '2026-10-25T10:00:00+09:00', coverage: { status: 'not_compared', label: '', matches: [] } });
+  VIEWS['tools/clues.json'] = { generatedAt: '2026-10-25T23:30:00Z', items: [
+    row('c1', 'CUSTOMS_FIVE', '시도별 품목별 — 관세청 구분별 공개 집계(202609) · 기업 실적 아님'),
+    row('c2', 'NHTSA', 'Kia SORENTO · 11737357', '2026-10-24'),
+    row('c3', 'US Federal Register', 'Certain Steel Nails From Vietnam', '2026-10-24'),
+    row('c4', 'OVERSEAS', 'Cold-Rolled Steel From Korea', '2026-10-24'),
+  ] };
+  try {
+    const t = (await call('radar_clues', { days: 3 })).text;
+    assert.match(t, /게시일 미표기 \| 관세청 수출입 집계 \| 시도별 품목별/);
+    assert.match(t, /2026-10-24 \| 미국 NHTSA \| Kia SORENTO/);
+    assert.match(t, /2026-10-24 \| 미 연방관보 \| Certain Steel Nails/);
+    assert.match(t, /2026-10-24 \| 해외 원자료 \| Cold-Rolled/);
+    assert.doesNotMatch(t, /CUSTOMS_FIVE|\| NHTSA \||US Federal Register|OVERSEAS/);
+    const q = (await call('radar_clues', { days: 3, q: '관세청 수출입' })).text;
+    assert.match(q, /\[id:c1\]/);
+    assert.doesNotMatch(q, /\[id:c2\]/);
+  } finally {
+    VIEWS['tools/clues.json'] = saved;
+  }
+});
+
 test('clues filter by days and team, hide procedural filings, keep the 0-건 rule visible', async () => {
   const all = await call('radar_clues', { days: 3 });
   assert.match(all.text, /색인 0건은 미보도 증거가 아님/);

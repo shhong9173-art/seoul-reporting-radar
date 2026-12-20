@@ -16,7 +16,11 @@ const SHORT_COVERAGE = {
 };
 // 공식 단서 분류(official_event_triage)의 원천 부호는 화면에서 한국어로 — 12-12 radar_clues에 'FOREIGN_NOTICE'·'DART_METRIC'이 그대로 떴다.
 // 뷰(tools/clues.json)의 source는 그대로 둔다(digest·처리 장부가 그 부호로 고른다).
-const SOURCE_LABEL = { FOREIGN_NOTICE: '해외 관보·공고', DART_METRIC: 'DART 사업보고서 수치', DART_DELTA: 'DART 사업보고서 비교' };
+// 12-20: radar_clues 줄에 'CUSTOMS_FIVE'·'CUSTOMS'·'OVERSEAS'·'NHTSA' 같은 수집기 이름이 그대로 떴고, 같은 미국 관보가
+// '미 연방관보'와 'US Federal Register' 두 이름으로 갈렸다 — 읽는 이름으로 바꾸고 q= 낱말 찾기도 이 이름으로 한다
+const SOURCE_LABEL = { FOREIGN_NOTICE: '해외 관보·공고', DART_METRIC: 'DART 사업보고서 수치', DART_DELTA: 'DART 사업보고서 비교',
+  CUSTOMS_FIVE: '관세청 수출입 집계', CUSTOMS: '관세청 수출입 통계', OVERSEAS: '해외 원자료', NHTSA: '미국 NHTSA',
+  'US Federal Register': '미 연방관보' };
 
 function viewAge(view, now) {
   const at = Date.parse(view?.generatedAt ?? '');
@@ -73,7 +77,7 @@ export async function clues(ctx, args) {
   let routineHidden = 0;
   const rows = (v.items ?? []).filter((r) => {
     if (teams.size && !teams.has(r.team)) return false;
-    if (!matchesQuery(args.q, r.title, r.source, r.companies, r.note, r.signal)) return false;
+    if (!matchesQuery(args.q, r.title, r.source, SOURCE_LABEL[r.source], r.companies, r.note, r.signal)) return false;
     if (sinceMs && !(Date.parse(r.firstSeen) >= sinceMs)) return false;
     if (!sinceMs) {
       const inWindow = r.published ? r.published >= fromDate : Date.parse(r.firstSeen) >= ctx.now.getTime() - days * 86400000;
