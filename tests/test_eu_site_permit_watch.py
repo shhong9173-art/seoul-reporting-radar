@@ -174,7 +174,7 @@ HU_NOISE = hu_card("150000", "Hirdetmény || Hankook-ház Kft. irodaépület", "
 MX_EMPTY = "AÑO XXIV Publicación No. DGIRA/0050/26\nCiudad de México, a 02 de diciembre de 2026\nAVISO A PROMOVENTES\n"
 
 
-def fake(pages, pdfs=None, fail=(), cz=None, czd=None, hu=None, mx=None):
+def fake(pages, pdfs=None, fail=(), cz=None, czd=None, hu=None, mx=None, hu_volta=None):
     calls = []
     cz = {1: CZ_OTHER} if cz is None else cz
     czd = {"MSK2492": CZ_OTHER_DETAIL} if czd is None else czd
@@ -195,7 +195,8 @@ def fake(pages, pdfs=None, fail=(), cz=None, czd=None, hu=None, mx=None):
             got = cz.get(int(url.split("?p=", 1)[1].split("&", 1)[0]), "")
             return got if isinstance(got, R) else R(text=got)
         if url.startswith(w.HU_SITE + "/dokumentumtar"):
-            got = hu.get(int(url.rsplit("page=", 1)[1]), "")
+            q = url.split("combine=", 1)[1].split("&", 1)[0]
+            got = (hu if q == "Hankook" else (hu_volta or {})).get(int(url.rsplit("page=", 1)[1]), "")
             return got if isinstance(got, R) else R(text=got)
         if url.startswith(w.CZ_SITE + "/eiasea/detail/"):
             got = czd.get(url.split("EIA_", 1)[1].split("?", 1)[0])
@@ -698,12 +699,38 @@ class HungaryTest(unittest.TestCase):
                         "légszennyező pontforrások levegőtisztaság-védelmi létesítési engedélye / tájékoztatás.", "summary": None, "category": nest["category"]}
         self.assertEqual(w.hu_kind(air), ("환경 허가 절차 시작(대기 배출·통합 환경 허가 등)", "A"))
 
+    def test_volta_tatabanya_notice_is_solus_12_20(self):
+        # 12-20 기자 명시 출입처 솔루스첨단소재 — 헝가리 타타반야 전지박 공장 법인(Volta Energy Solutions Hungary Kft.) 공고를 'Volta Energy'로 찾는다.
+        # 원천은 이미 기준선이 있어 게시 14일 안 공고만 새 항목, 옛 공고는 목록에만. 검색 낱말만 비슷한 문서(법인 이름 없음)는 뺀다.
+        ves = hu_card("301001", "KE/KTF/04512-3/2026. iktsz., a Volta Energy Solutions Hungary Kft. kérelmére a Tatabánya, Ipari Park 0123/45 hrsz-ú "
+                                "telephelyen tervezett helyhez kötött légszennyező pontforrások létesítési engedélyezési eljárása", "2026-12-01",
+                      "A Volta Energy Solutions Hungary Kft. kérelmére eljárás indult.", "Hirdetmény - környezetvédelmi")
+        old = hu_card("301002", "KE/KTF/01111-2/2025. iktsz., Volta Energy Solutions Hungary Kft. Tatabánya telephely egységes környezethasználati engedély "
+                                "módosítása tárgyában határozat", "2025-06-10", None, "Hirdetmény - környezetvédelmi")
+        other = hu_card("301003", "Hirdetmény || Volta Energy Kereskedelmi Bt. irodaépület", "2026-12-02", "Hirdetmény", "Hirdetmény - építésügyi")
+        prev = dict(self.PREV, huBaselineAt="2026-12-05T06:50:00+09:00")
+        get, calls = fake(PAGE, hu={0: hu_page(HU_NOISE)}, hu_volta={0: hu_page(ves, old, other)})
+        doc = w.run(NOW, prev, get=get, sleep=lambda s: None, pdf=pdf_of)
+        h = doc["checks"][2]
+        self.assertEqual((h["status"], h["listed"], h["new"], h["beat"]), ("ok", 4, 2, 2))
+        ev = {e["id"]: e for e in doc["events"] if e["id"].startswith("huk:")}
+        self.assertEqual(sorted(ev), ["huk:301001"])                           # 옛 공고(2025-06)는 목록에만
+        self.assertEqual((ev["huk:301001"]["company"], ev["huk:301001"]["tier"]), ("솔루스첨단소재", "A"))
+        notices = {n["id"]: n for n in doc["notices"] if str(n.get("id", "")).startswith("huk:")}
+        self.assertTrue(notices["huk:301002"].get("stale"))
+        self.assertNotIn("huk:301003", notices)                                 # 법인 이름 없는 'Volta Energy' 문서는 뺀다
+        # 같은 공고가 두 검색에 다 나오면 한 번만(앞 검색의 회사로)
+        get, _ = fake(PAGE, hu={0: hu_page(self.AIR)}, hu_volta={0: hu_page(self.AIR, ves)})
+        h2 = w.run(NOW, prev, get=get, sleep=lambda s: None, pdf=pdf_of)["checks"][2]
+        self.assertEqual(h2["listed"], 2)
+
     def test_run_baseline_new_and_paging(self):
         get, calls = fake(PAGE, hu={0: hu_page(self.AIR, HU_FIRE_OLD, more=True), 1: hu_page(self.TBR, self.BROCHURE, self.OTHER)})
         doc = w.run(NOW, self.PREV, get=get, sleep=lambda s: None, pdf=pdf_of)
         h = doc["checks"][2]
         self.assertEqual((h["status"], h["pages"], h["listed"], h["new"], h["beat"]), ("ok", 2, 5, 3, 3))   # 'Hankook-ház'·주민 안내 책자는 출입처 법인·공장 주소가 없어 뺀다
-        self.assertEqual(len([u for u in calls if "dokumentumtar" in u]), 2)             # 다음 쪽 링크가 없으면 멈춤
+        self.assertEqual(len([u for u in calls if "dokumentumtar" in u and "Hankook" in u]), 2)   # 다음 쪽 링크가 없으면 멈춤
+        self.assertEqual(len([u for u in calls if "dokumentumtar" in u and "Volta" in u]), 1)     # 12-20 솔루스첨단소재 검색 — 결과 없는 첫 쪽에서 멈춤
         ev = {e["id"]: e for e in doc["events"] if e["id"].startswith("huk:")}
         self.assertEqual(sorted(ev), ["huk:190001", "huk:207590"])          # 첫 실행이라도 게시 14일 안은 새 항목, 2025-09 소방은 기준선
         a = ev["huk:207590"]

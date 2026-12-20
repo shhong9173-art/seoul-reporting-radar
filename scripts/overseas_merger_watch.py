@@ -135,6 +135,7 @@ BEATS = [
     ("KG스틸", r"KG钢铁|KG东部|KG\s+Steel"),
     ("KG모빌리티", r"KG移动|双龙汽车|KG\s+Mobility"),
     ("효성중공업(관련)", r"晓星重工|Hyosung\s+Heavy"),
+    ("솔루스첨단소재", r"Solus\s+Advanced\s+Materials|Volta\s+Energy\s+Solutions"),   # 12-20 기자 명시(전지박 자회사 포함)
 ]
 BEAT_RX = [(name, re.compile(rx, re.I)) for name, rx in BEATS]
 RELATED = {"효성중공업(관련)"}

@@ -78,8 +78,14 @@ CZ_REGION = re.compile(r"Moravskoslezsk|Ústeck|Plzeňsk|Ministerstvo\s+životn�
 # (예: 2026-11-17 대기 배출 시설 운영 허가 절차, 2026-03-16 '4. ütem' 30동 TBR 건물 소화 설비). 정렬이 날짜순이 아니라 결과 쪽을 모두 읽는다(8쪽까지).
 HU_SITE = "https://kormanyhivatalok.hu"
 HU_LIST = HU_SITE + "/dokumentumtar?combine={q}&kozzeteve=All&page={p}"
-HU_QUERIES = (("Hankook", "한국타이어"),)
-HU_LABEL = "헝가리 정부 기관 문서고 공고(한국타이어 라찰마시)"
+HU_QUERIES = (("Hankook", "한국타이어"),
+              # 12-20 기자 명시 출입처 솔루스첨단소재: 헝가리 타타반야 전지박 공장 법인 Volta Energy Solutions Hungary Kft.
+              # (2026.09 분기보고서 20261113001549 주요 종속회사). 이미 기준선이 있는 원천이라 게시 14일 안 공고만 새 항목, 옛 공고는 목록에만
+              ("Volta Energy", "솔루스첨단소재"))
+# 회사마다 공고를 받아들이는 이름(법인 이름·공장 주소) — 검색 낱말만 비슷한 문서는 뺀다
+HU_ACCEPT = {"한국타이어": re.compile(r"Hankook\s+Tir|Hankook\s+tér", re.I),
+             "솔루스첨단소재": re.compile(r"Volta\s+Energy\s+Solutions", re.I)}
+HU_LABEL = "헝가리 정부 기관 문서고 공고(한국타이어 라찰마시·솔루스첨단소재 타타반야)"
 HU_PAGES = 8
 HU_PAUSE = 2.0
 # 12-17: 12-15부터 단추 class가 'btn btn-link collapsed'로 바뀌어 'btn btn-link"'만 찾던 정규식이 0건(화면 모양 바뀜?)이었다 — 뒤에 붙는 class를 받는다.
@@ -174,6 +180,8 @@ BEATS = [
     ("LS전선", re.compile(r"\bLS\s+Cable\b", re.I)),
     # 두산에너빌리티의 체코 자회사(터빈) — 신청인 칸 이름 그대로 보이고 회사는 두산에너빌리티로 센다
     ("두산에너빌리티", re.compile(r"\bDoosan\s+(?:Škoda|Skoda)\s+Power\b|\bDoosan\s+Enerbility\b", re.I)),
+    # 12-20: 솔루스첨단소재의 전지박 자회사(헝가리·룩셈부르크·캐나다) — 회사는 솔루스첨단소재로 센다
+    ("솔루스첨단소재", re.compile(r"\bVolta\s+Energy\s+Solutions\b|\bSolus\s+Advanced\s+Materials\b", re.I)),
 ]
 
 # (코드, 한국어, 등급) — 제목(없으면 본문 첫머리)의 문서 종류. 순서가 중요하다: 이의 알림·전략 문서가 '알림'·'결정'보다 먼저.
@@ -788,7 +796,7 @@ def hungary(now, prev, get, sleep, stamp):
     have = {e["id"] for e in events}
     first = not prev.get("huBaselineAt")
     fresh_from = (now.date() - dt.timedelta(days=FRESH_DAYS)).isoformat()
-    cards, err = [], None
+    cards, err, taken = [], None, set()
     for q, company in HU_QUERIES:
         for p in range(HU_PAGES):
             if p or cards:
@@ -804,7 +812,9 @@ def hungary(now, prev, get, sleep, stamp):
             got = hu_cards(r.text)
             if not got:
                 break
-            cards += [(c, company) for c in got]
+            fresh = [c for c in got if c["id"] not in taken]   # 두 검색에 같은 공고가 나오면 한 번만(12-20 검색 둘)
+            taken.update(c["id"] for c in fresh)
+            cards += [(c, company) for c in fresh]
             check["pages"] += 1
             if f"page={p + 1}" not in r.text:   # 다음 쪽 링크가 없으면 끝
                 break
@@ -831,7 +841,8 @@ def hungary(now, prev, get, sleep, stamp):
                 check["rekinded"] = check.get("rekinded", 0) + 1
             continue
         t = " ".join(v for v in (c["title"], c.get("summary")) if v)
-        if not re.search(r"Hankook\s+Tir|Hankook\s+tér", t, re.I):
+        accept = HU_ACCEPT.get(company)
+        if not accept or not accept.search(t):
             continue   # 이름만 비슷한 문서(출입처 법인·공장 주소가 없는 것)는 뺀다
         check["new"] += 1
         ko, tier = hu_kind(c)
@@ -1142,7 +1153,8 @@ RULES = [
     "멕시코 환경부(SEMARNAT) 환경영향평가 주간 관보(Gaceta Ecológica, 12-08): 목록 화면은 robots.txt가 막아 읽지 않고 관보 PDF 호스트(sinat.semarnat.gob.mx:8443)에서 "
     "번호를 직접 잇는다(한 실행에 마지막 번호 위로 3호까지). 사업 열쇠마다 신청인 칸(열쇠 뒤)에 출입처 멕시코 법인 이름이 있으면 새 신청 접수 A·결정 B, 사업 설명에만 나오면 C. "
     "첫 실행은 기준선(게재일 14일 안 호의 출입처 줄은 새 항목). 신청·결정은 허가·착공 확정이 아니다.",
-    "헝가리 정부 기관 문서고(kormanyhivatalok.hu): 'Hankook'으로 거른 공고(GET 거르기 화면, 결과 쪽 모두) 중 출입처 법인 이름·공장 주소(Hankook tér)가 든 것 — "
+    "헝가리 정부 기관 문서고(kormanyhivatalok.hu): 'Hankook'·'Volta Energy'로 거른 공고(GET 거르기 화면, 결과 쪽 모두) 중 출입처 법인 이름·공장 주소(Hankook tér, "
+    "솔루스첨단소재 타타반야 전지박 공장 법인 Volta Energy Solutions Hungary Kft.)가 든 것 — "
     "환경 허가 절차 시작(대기 배출·통합 환경 허가 등)·공장 증설 환경영향 사전 검토 A, 환경 결정·건축·용수 허가·증설 단계 건물 소방 설비 B, 그 밖의 소방·안내 C. 첫 실행은 기준선(게시 14일 안은 새 항목).",
 ]
 
