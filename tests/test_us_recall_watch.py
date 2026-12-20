@@ -73,6 +73,10 @@ INV_LINES = [
     *[inv("EA26097", mk, md, yr, "ELECTRICAL SYSTEM:STARTER ASSEMBLY", "20261025", subject="No Restart After Auto Start/Stop Engages", maker="Honda")
       for mk, md, yr in (("HONDA", "ACCORD", "2025"), ("HONDA", "ODYSSEY", "2024"), ("HONDA", "PASSPORT", "2022"), ("HONDA", "PILOT", "2024"),
                          ("HONDA", "RIDGELINE", "2024"), ("HYUNDAI", "ELANTRA", "2016"))],
+    # 12-20 운영 꼴: 출입처 아닌 ACURA 줄도 조사 대상이다 — 버리면 현대 1줄이 3줄 중 1줄이 돼 직접 조사(A)로 오른다(실제는 5줄 중 1줄)
+    *[inv("EA26098", mk, md, yr, "ELECTRICAL SYSTEM:STARTER ASSEMBLY", "20261026", subject="No Restart", maker="Honda")
+      for mk, md, yr in (("ACURA", "MDX", "2024"), ("ACURA", "MDX", "2025"), ("HONDA", "PILOT", "2024"), ("HONDA", "PILOT", "2025"),
+                         ("HYUNDAI", "ELANTRA", "2016"))],
 ]
 
 
@@ -237,9 +241,11 @@ class Investigations(unittest.TestCase):
     def test_beat_probes_tiers_and_baseline(self):
         first = w.run(now=NOW, previous=None, get=fake(), sleep=lambda s: None)
         got = {x["action"]: x for x in first["investigations"]}
-        self.assertEqual(set(got), {"PE26010", "DP26009", "PE26012", "EA26007", "EA26097"})  # Enclave is not built by GM Korea
-        self.assertEqual({a: x["tier"] for a, x in got.items()}, {"PE26010": "A", "DP26009": "C", "PE26012": "A", "EA26007": "A", "EA26097": "B"})
+        self.assertEqual(set(got), {"PE26010", "DP26009", "PE26012", "EA26007", "EA26097", "EA26098"})  # Enclave is not built by GM Korea
+        self.assertEqual({a: x["tier"] for a, x in got.items()}, {"PE26010": "A", "DP26009": "C", "PE26012": "A", "EA26007": "A", "EA26097": "B", "EA26098": "B"})
         self.assertEqual(got["EA26097"]["minorShare"], "1/6")
+        self.assertEqual(got["EA26098"]["minorShare"], "1/5")
+        self.assertIn("ACURA MDX 2024~2025", got["EA26098"]["models"])
         self.assertNotIn("minorShare", got["PE26010"])
         self.assertEqual(got["PE26012"]["beat"], ["현대모비스"])
         self.assertEqual((got["PE26010"]["type"], got["PE26010"]["kind"], got["PE26010"]["opened"]), ("예비조사(PE)", "조사 개시", "2026-10-20"))

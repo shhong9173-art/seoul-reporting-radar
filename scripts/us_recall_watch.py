@@ -238,7 +238,7 @@ def parse_inv(raw, since, until):
     """ODI actions opened or closed between since and until (YYYYMMDD) whose rows name a beat make, a GM Korea model or a
     Korean supplier. The file is ~4 MB zipped / 150k tab rows; it is streamed."""
     import csv
-    leads = {}
+    leads, hits = {}, set()
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         names = [n for n in z.namelist() if n.lower().endswith((".txt", ".lst"))]
         if len(names) != 1:
@@ -257,8 +257,10 @@ def parse_inv(raw, since, until):
                     continue
                 make = r["make"].upper()
                 text = " ".join([r["summary"], r["subject"], r["component"], r["manufacturer"]])
-                if not (make in BRANDS or (make in ("CHEVROLET", "BUICK") and GM_KOREA.match(r["model"])) or suppliers_in(text)):
-                    continue
+                # 12-20 운영: 출입처 아닌 제조사 줄(혼다 조사의 ACURA MDX)을 버리면 차종 줄에서 빠지고 '조사 대상 N줄'의 분모도 작아진다
+                # — 혼다 EA26007 요약엔 MDX가 있는데 화면엔 없었다. 창 안 모든 줄을 모으고 출입처 줄이 하나라도 있는 조사만 남긴다
+                if make in BRANDS or (make in ("CHEVROLET", "BUICK") and GM_KOREA.match(r["model"])) or suppliers_in(text):
+                    hits.add(r["action"])
                 lead = leads.setdefault(r["action"], {"actionNumber": r["action"], "openedDate": r["opened"], "closedDate": r["closed"],
                                                        "component": r["component"], "subject": r["subject"], "summary": r["summary"],
                                                        "vehicles": [], "recallCampaigns": [], "manufacturers": []})
@@ -270,7 +272,7 @@ def parse_inv(raw, since, until):
                 if r["campaign"] and r["campaign"] not in lead["recallCampaigns"]:
                     lead["recallCampaigns"].append(r["campaign"])
                 lead["closedDate"] = lead["closedDate"] or r["closed"]
-    return list(leads.values()), scanned
+    return [x for a, x in leads.items() if a in hits], scanned
 
 
 def investigations(raw, *, now, previous, had_state):
