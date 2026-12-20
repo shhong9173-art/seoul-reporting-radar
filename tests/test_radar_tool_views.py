@@ -816,6 +816,21 @@ class Hs6Monthly(unittest.TestCase):
         self.assertIn("전년 같은 달 대비", row["caveat"])
         self.assertEqual(row["period"], "202610")
 
+    def test_customs_five_reads_hs_only_from_regional_service_12_20(self):
+        url = "https://www.data.go.kr/data/15100476/openapi.do"
+        data = {"generatedAt": "2026-12-18T18:26:42+09:00", "services": [
+            {"id": "regional", "name": "시도별 품목별", "unit": "천 달러", "rows": [
+                {"code": "74", "name": "구리", "market": "울산", "flow": "수입", "month": "202611", "current": "427006",
+                 "previous": "203901", "changePercent": 109.4, "sourceUrl": url}]},
+            {"id": "temper_country", "name": "성질별 국가별", "unit": "달러", "rows": [
+                {"code": "27701", "name": "- 기타의 철강재", "market": "중국", "flow": "수입", "month": "202611",
+                 "current": "367101435", "previous": "259742022", "changePercent": 41.3, "sourceUrl": url}]},
+            {"id": "kind", "name": "종류별", "unit": "달러", "rows": [
+                {"code": "27", "name": "기타", "market": "전국", "flow": "수입", "month": "202611",
+                 "current": "99999999999", "previous": "1", "changePercent": 900.0, "sourceUrl": url}]}]}
+        labels = [r["label"] for r in v.from_customs_five(data)]
+        self.assertEqual(labels, ["울산 구리(HS74) 수입 2026.11"])   # 성질별 코드 27701은 HS27이 아니다
+
     def test_record_month_and_big_yoy_only(self):
         data = {"generatedAt": "2026-11-30T16:59:34+09:00", "items": [
             {"hs6": "854460", "label": "1,000V 초과 전기 도체(HS6)", "team": "전력·에너지", "monthly": self.series(173510000), "sourceUrl": "https://apis.data.go.kr/x"},

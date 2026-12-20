@@ -916,7 +916,10 @@ def from_tenday(data):
 def from_customs_five(data):
     out = []
     for svc in (data or {}).get("services", []) or []:
-        if not isinstance(svc, dict):
+        # 12-20: HS 코드는 '시도별 품목별'(regional)뿐이다. 성질별 국가별 코드 27701(기타의 철강재)이 앞 두 자리가
+        # 우연히 출입 HS2(27)와 같아 「중국 - 기타의 철강재(HS27701)」·「지역·HS2 품목군」으로 잘못 나갔다 —
+        # 성질별·신성질별·종류별 코드는 HS로 읽지 않는다.
+        if not isinstance(svc, dict) or svc.get("id") != "regional":
             continue
         for row in svc.get("rows", []) or []:
             if not isinstance(row, dict):
