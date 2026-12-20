@@ -1,7 +1,7 @@
 // radar_today: one private digest over the eleven private watches. It reads what the collectors already stored
 // (no new fetching), keeps what is new since a cutoff, and ranks it. Failed or stale watches are listed first:
 // their silence is "미확인", not "nothing new".
-import { FAIL_TRACK_START, readFeed, readFeeds, weekdayHours } from './screen.mjs';
+import { FAIL_TRACK_START, laterWeak, readFeed, readFeeds, weekdayHours } from './screen.mjs';
 import { storeOp } from './store.mjs';
 import { EXCLUDING, alertBeforeArticle, entryLabel, loadLedger, matchHandled, viaAka } from './handled.mjs';
 import { dispatchHealth } from './dispatch.mjs';
@@ -1017,7 +1017,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const kind = scoopKind(c);
     const flag = fl?.routine ? '일상' : '';
     // 12-06 기자 결정: 앞선 기사만 겹쳐 '미보도 후보'로 올린 공식 문서는 그렇다고 적는다(같은 사안 지난 기사일 수 있음)
-    const early = c.earlierOnly?.promoted ? ` · 앞선 기사만 있음(가장 늦은 ${c.earlierOnly.latest} — 문서 날짜 뒤 기사 못 찾음)` : '';
+    const lateWeak = c.earlierOnly?.promoted ? laterWeak(c.evidence, c.earlierOnly.anchor) : 0;
+    const early = !c.earlierOnly?.promoted ? '' : lateWeak
+      ? ` · 앞선 기사만 있음(판정에 센 가장 늦은 기사 ${c.earlierOnly.latest} — 문서 날짜 뒤 ${lateWeak}건은 같은 변화 기사 가능성 낮음)`
+      : ` · 앞선 기사만 있음(가장 늦은 ${c.earlierOnly.latest} — 문서 날짜 뒤 기사 못 찾음)`;
     if (c.verdict === '미보도 후보' && fl?.routine) push('B', W['scoop-screen'], { kind, flag, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company, fact: `${title} — 일상 공시로 보임(${fl.routine})${brief}`, url: c.url });
     // 특허 공개는 거의 기사가 안 나므로 '미보도 후보'가 늘 나온다 — 그 자체로 단독이 아니고 사업화·생산·수주 연결을 확인할 B
     // (10-31 운영: 10-07·10-12 공개특허 두 건이 A에 남아 A 3건 중 2건)
