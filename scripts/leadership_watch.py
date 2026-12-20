@@ -1013,6 +1013,18 @@ def pair_swaps(out):
                     text=f"{gone['text']} — 참고: 같은 자리 새 이름 {new['name']} 줄에 교체로 묶음")
 
 
+def pair_stored_swaps(events):
+    """12-20 운영: pair_swaps(12-19)는 새로 잡힌 변화에만 돌아, 그 전에 저장된 12-18 Kraton 의장 교체 두 줄(Kilsu Kim 새로·Joongshik Suh 빠짐)은
+    여전히 대표급 A 두 줄로 남았다 — 저장된 직전 상태 비교 줄도 같은 페이지·같은 실행(detectedAt)끼리 묶어 다시 맞춘다(이미 묶인 줄은 그대로)."""
+    groups = {}
+    for e in events:
+        if e.get("source") == "prev" and e.get("kind") in ("added", "removed") and e.get("top") and e.get("pageId"):
+            groups.setdefault((e["pageId"], e.get("detectedAt")), []).append(e)
+    for group in groups.values():
+        if len(group) > 1:
+            pair_swaps(group)
+
+
 # 12-11: 본사 뉴스룸 공식 RSS(page.feed='rss') — 한국 언급과 인사 낱말이 함께 있는 보도자료만 올린다(기자 승인 '전부 업데이트' ④ 본사 인사 발표 감시).
 # 12-11 탐침(#1613): GM 옛 미디어 RSS·르노그룹 미디어 /feed/는 robots가 막고, BMW 프레스클럽 /{지역}/rss는 HTML이 왔다 —
 # BMW는 프레스클럽 안내 화면에 적힌 공식 RSS 주소(pressclub/p/…/rss.html)를 쓴다. 메르세데스-벤츠·폭스바겐·혼다 본사는 공식 RSS를 찾지 못했다.
@@ -1344,6 +1356,7 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
     prev_pages = {p.get("id"): p for p in (previous or {}).get("pages", []) if isinstance(p, dict)}
     keep_from = (now - dt.timedelta(days=KEEP_EVENTS_DAYS)).isoformat(timespec="seconds")
     events = [e for e in (previous or {}).get("events", []) if isinstance(e, dict) and str(e.get("detectedAt", "")) >= keep_from]
+    pair_stored_swaps(events)
     have = {e.get("id") for e in events}
     robots = {}
     out_pages = []
