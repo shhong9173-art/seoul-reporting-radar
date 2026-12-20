@@ -50,7 +50,7 @@ TARGETS=[
  # 풍력·재생에너지
  ("한화솔루션","재생에너지"),("OCI","재생에너지"),("OCI홀딩스","재생에너지"),("씨에스윈드","재생에너지"),
  # 화학·소재
- ("태광","화학·소재"),("동성케미칼","화학·소재"),("DL케미칼","화학·소재"),
+ ("태광","화학·소재"),("동성케미칼","화학·소재"),("DL케미칼","화학·소재"),("솔루스첨단소재","화학·소재"),   # 12-20 기자 명시
  ("LG화학","화학·소재"),("롯데케미칼","화학·소재"),("금호석유화학","화학·소재"),("효성첨단소재","화학·소재"),("코오롱인더","화학·소재"),
  # 협회
  ("한국철강협회","협회·산업단체"),("한국풍력산업협회","협회·산업단체"),("민간LNG산업협회","협회·산업단체"),
@@ -82,7 +82,7 @@ ALIASES={
  "S-OIL":("S-OIL","에쓰오일","에쓰-오일"),"HD현대오일뱅크":("HD현대오일뱅크","현대오일뱅크","Hyundai Oilbank"),
  "한화솔루션":("한화솔루션","Hanwha Solutions"),"OCI":("OCI",),"OCI홀딩스":("OCI홀딩스","OCI Holdings"),
  "씨에스윈드":("씨에스윈드","CS Wind"),"태광":("태광","Taekwang"),"동성케미칼":("동성케미칼","Dongsung Chemical"),
- "DL케미칼":("DL케미칼","DL Chemical"),"LG화학":("LG화학","LG Chem"),"롯데케미칼":("롯데케미칼","Lotte Chemical"),
+ "DL케미칼":("DL케미칼","DL Chemical"),"솔루스첨단소재":("솔루스첨단소재","Solus Advanced Materials"),"LG화학":("LG화학","LG Chem"),"롯데케미칼":("롯데케미칼","Lotte Chemical"),
  "금호석유화학":("금호석유화학","Kumho Petrochemical"),"효성첨단소재":("효성첨단소재","Hyosung Advanced Materials"),
  "코오롱인더":("코오롱인더","Kolon Industries"),
  "한국철강협회":("한국철강협회","Korea Iron & Steel Association"),"한국풍력산업협회":("한국풍력산업협회","Korea Wind Energy Association"),
@@ -120,7 +120,7 @@ OFFICIAL_DOMAINS={
  "lscorp.co.kr":"LS지주","doosanenerbility.com":"두산에너빌리티","gscaltex.com":"GS칼텍스","hanwhasolutions.com":"한화솔루션",
  "s-oil.com":"S-OIL","oilbank.co.kr":"HD현대오일뱅크","skinnovation.com":"SK이노베이션",
  "oci.co.kr":"OCI","oci-holdings.co.kr":"OCI홀딩스","cswind.com":"씨에스윈드","taekwang.com":"태광",
- "dongsungchemical.com":"동성케미칼","dlchem.com":"DL케미칼"
+ "dongsungchemical.com":"동성케미칼","dlchem.com":"DL케미칼","solusadvancedmaterials.com":"솔루스첨단소재"
 }
 COMPANY_DOMAINS={
  "현대차":"hyundai.com","기아":"kia.com","제네시스":"genesis.com","현대모비스":"mobis.com","현대위아":"hyundai-wia.com","HL만도":"hlmando.com","만도":"hlmando.com",
@@ -136,7 +136,7 @@ COMPANY_DOMAINS={
  "두산에너빌리티":"doosanenerbility.com","GS":"gs.co.kr","GS칼텍스":"gscaltex.com",
  "S-OIL":"s-oil.com","HD현대오일뱅크":"oilbank.co.kr","SK이노베이션":"skinnovation.com",
  "한화솔루션":"hanwhasolutions.com","OCI":"oci.co.kr","OCI홀딩스":"oci-holdings.co.kr","씨에스윈드":"cswind.com",
- "태광":"taekwang.com","동성케미칼":"dongsungchemical.com","DL케미칼":"dlchem.com",
+ "태광":"taekwang.com","동성케미칼":"dongsungchemical.com","DL케미칼":"dlchem.com","솔루스첨단소재":"solusadvancedmaterials.com",
  "LG화학":"lgchem.com","롯데케미칼":"lottechem.com","금호석유화학":"kkpc.com","효성첨단소재":"hshyosungadvancedmaterials.com","코오롱인더":"kolonindustries.com"
 }
 COMPANY_BY_DOMAIN={domain:company for company,domain in COMPANY_DOMAINS.items()}
@@ -153,6 +153,8 @@ DIRECT_BEAT_COMPANIES=frozenset({
  "한화솔루션","OCI","OCI홀딩스","태광","동성케미칼","DL케미칼",
  # 11-01 기자 명시: 석유화학·정유(자회사 SK에너지·SK지오센트릭·SK온·LG에너지솔루션은 아님)
  "LG화학","롯데케미칼","금호석유화학","S-OIL","SK이노베이션","HD현대오일뱅크",
+ # 12-20 기자 명시: 솔루스첨단소재(옛 두산솔루스 — 전지박·OLED 소재)
+ "솔루스첨단소재",
  "한국철강협회","한국풍력산업협회","대한전기협회",
  "한국전기산업진흥회","한국원자력산업협회"
 })
