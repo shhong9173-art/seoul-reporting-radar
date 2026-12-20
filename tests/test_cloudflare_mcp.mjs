@@ -4778,6 +4778,31 @@ test('trade_remedies(12-20): 줄여 싣는 기본 조회에서는 ITC 표지 못
   assert.match(one, /\n… 남은 22건\(show_all=true\)/);
 });
 
+test('trade_remedies(12-20): 구역마다 1건으로도 넘치면 검증 상태 줄을 빼고 긴 줄을 줄여 다음 줄까지 싣는다', async () => {
+  const opts = PRIVATE();
+  const many = (n, mk) => Array.from({ length: n }, (_, i) => mk(i));
+  const day = NOW.toISOString().slice(0, 10);
+  const long = (w) => `${w} `.repeat(Math.ceil(1400 / (w.length + 1)));
+  const fr = many(3, (i) => ({ id: `fr:${i}`, date: day, title: `Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results (${i})`,
+    url: `https://www.federalregister.gov/documents/2026/12/04/2026-2${i}/certain-hot-rolled`,
+    named: ['포스코', '현대제철', '동국제강', '세아제강', 'KG스틸'].map((company) => ({ company, mentions: 2, lines: [long('POSCO Hyundai Steel mandatory respondents'), long('affiliated producers and exporters of record')] })) }));
+  const doc = { schema: 'trade_remedy/v1', generatedAt: NOW.toISOString(), quotas: [], notices: [], checks: [{ source: '미국 관보', status: 'ok' }], federalRegister: fr,
+    events: [{ id: 'in-dgtr:1', pageId: 'in-dgtr', country: '인도', label: '인도 DGTR 반덤핑 조사', detectedAt: NOW.toISOString(), text: 'Initiation of anti-dumping investigation concerning imports of hot rolled flat products from Korea RP', url: 'https://www.dgtr.gov.in/x/1' }],
+    ktc: { checkedAt: NOW.toISOString(), cases: [], news: [], meetings: [{ title: '제481차 무역위원회 개최 안내', meetingOn: day, url: 'https://www.ktc.go.kr/m/1',
+      agenda: many(8, (i) => ({ kind: '의결', text: `중국산 ${'냉간압연 스테인리스 강판 및 아연도금 강판과 그 밖의 표면처리 강판 '.repeat(12)}예비판정 ${i}` })) }] },
+    listingProducers: {} };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('trade_remedies', {}, opts)).text;
+  assert.doesNotMatch(t, /응답 예산 2만 자 초과로 잘림/);
+  assert.match(t, /〔응답 예산\(2만 자\)을 넘어 구역마다 1건씩만 실음[^\n]*\n〔그래도 넘어 구역마다 붙는 검증 상태 줄을 빼고/);
+  assert.doesNotMatch(t, /\n {3}검증 상태: /);
+  assert.match(t, /…\(줄임\)/);
+  assert.match(t, /\n\[감지된 변화 · 감지일 기준 최근 \d+일\] 1건/);
+  assert.match(t, /\n다음: 원문은 source_document로 연다/);
+  // 구역을 고르면 검증 상태 줄이 그대로
+  assert.match((await call('trade_remedies', { section: 'ktc' }, opts)).text, /\n {3}검증 상태: /);
+});
+
 test('kr_signals 칸(12-13): limit보다 많으면 남은 수를 적는다(한전 입찰·산업부 보도자료)', async () => {
   const opts = PRIVATE();
   const today = new Date(NOW.getTime() + 9 * 3600000).toISOString().slice(0, 10);
