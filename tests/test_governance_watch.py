@@ -126,6 +126,26 @@ class Governance(unittest.TestCase):
         flagged = [x["reporter"] for x in r["items"] if not x["routine"]]
         self.assertEqual(set(flagged), {"임원·주요주주 7명", "회장님"})
 
+    def test_vice_president_is_not_top_exec_but_controlling_holder_stays_visible(self):
+        # 12-20: TOP_EXEC '사장'이 '부사장'에도 맞아 박주형 부사장(사실상지배주주) 보고가 [최고경영진]으로 떴다.
+        rows = [{"rcept_no": "20261215000147", "rcept_dt": "20261215", "repror": "오너부사장", "isu_exctv_rgist_at": "비등기임원",
+                 "isu_exctv_ofcps": "부사장", "isu_main_shrholdr": "사실상지배주주", "sp_stock_lmp_cnt": "320,000",
+                 "sp_stock_lmp_irds_cnt": "1,000", "sp_stock_lmp_rate": "1.22", "sp_stock_lmp_irds_rate": "0.00"},
+                {"rcept_no": "20261215000148", "rcept_dt": "20261215", "repror": "일반부사장", "isu_exctv_rgist_at": "비등기임원",
+                 "isu_exctv_ofcps": "부사장", "isu_main_shrholdr": "-", "sp_stock_lmp_cnt": "3,000",
+                 "sp_stock_lmp_irds_cnt": "1,000", "sp_stock_lmp_rate": "0.01", "sp_stock_lmp_irds_rate": "0.00"},
+                {"rcept_no": "20261215000149", "rcept_dt": "20261215", "repror": "사장님", "isu_exctv_rgist_at": "등기임원",
+                 "isu_exctv_ofcps": "사장", "isu_main_shrholdr": "-", "sp_stock_lmp_cnt": "13,000",
+                 "sp_stock_lmp_irds_cnt": "1,000", "sp_stock_lmp_rate": "0.01", "sp_stock_lmp_irds_rate": "0.00"}]
+        r = self.build({("elestock.json", "00145880"): {"status": "000", "list": rows}})
+        by = {x["reporter"]: x for x in r["items"]}
+        self.assertNotIn("[최고경영진]", by["오너부사장"]["tags"])
+        self.assertIn("[사실상 지배주주]", by["오너부사장"]["tags"])
+        self.assertFalse(by["오너부사장"]["routine"])
+        self.assertEqual(by["일반부사장"]["tags"], [])
+        self.assertTrue(by["일반부사장"]["routine"])
+        self.assertIn("[최고경영진]", by["사장님"]["tags"])
+
     def test_institution_stake_reports_flag_only_control_reasons(self):
         rows = [
             {"rcept_no": "20261002000010", "rcept_dt": "2026-10-02", "repror": "국민연금공단", "report_tp": "일반",
