@@ -729,6 +729,28 @@ class RegistryStaleRecords(unittest.TestCase):
         self.assertFalse(any(e.get("replaces") for e in wb))
 
 
+    def test_stored_swap_lines_are_paired_on_the_next_run_12_20(self):
+        # 12-20 운영: 12-19 묶음 규칙 전에 저장된 Kraton 의장 교체 두 줄이 대표급 A 두 줄로 남았다 — 다음 실행에서 저장 줄도 묶는다(가상 이름)
+        added = [("New Chair", "Executive Vice President, CTO, Parent Co / Chairman of the Board")]
+        removed = [("Old Chair", "Executive Vice President, Parent Co / Chairman of the Board")]
+        old = w.make_events(PAGE, added, removed, [], "2026-12-18T06:21:00+09:00", "prev", "2026-12-17")
+        for e in old:                                   # 옛 코드로 저장된 모양: 묶음 표시 없이 둘 다 A
+            e.pop("replaces", None)
+            e.pop("replacedBy", None)
+            e["tier"] = "A"
+            e["text"] = e["text"].split(" — 같은 자리")[0].split(" — 참고: 같은 자리")[0]
+        other = w.make_events(PAGE, [("Late Chair", "Chairman")], [], [], "2026-12-19T06:21:00+09:00", "prev", "2026-12-18")
+        events = [dict(e) for e in old] + other
+        w.pair_stored_swaps(events)
+        ev = {e["name"]: e for e in events}
+        self.assertEqual((ev["New Chair"]["tier"], ev["Old Chair"]["tier"]), ("A", "C"))
+        self.assertEqual(ev["New Chair"]["replaces"]["name"], "Old Chair")
+        self.assertNotIn("replaces", ev["Late Chair"])                    # 다른 실행의 줄과는 묶지 않음
+        text = ev["New Chair"]["text"]
+        w.pair_stored_swaps(events)                                       # 다시 돌아도 그대로
+        self.assertEqual(ev["New Chair"]["text"], text)
+        self.assertEqual(text.count("교체로 보임"), 1)
+
 class JointStockRegister(unittest.TestCase):
     """12-11: 주식회사(a.s.) 등기 — 기관 없이 적힌 직무 이름(předseda·místopředseda·člen)은 기관을 붙여 푼다(가상 법인·가상 이름)."""
     BODY = {"icoId": "11112222", "zaznamy": [{"primarniZaznam": True,
