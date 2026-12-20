@@ -2872,6 +2872,14 @@ async function localSection(ctx, q, days, limit) {
 // sites and construction sites that carry a beat company's name. Shown under kr_official.
 const ymLabel = (ym) => (ym ? `${String(ym).slice(0, 4)}-${String(ym).slice(4, 6)}` : '?');
 const monthBefore = (ym, n = 1) => { let y = Number(String(ym).slice(0, 4)); let m = Number(String(ym).slice(4, 6)) - n; while (m <= 0) { y -= 1; m += 12; } return `${y}${String(m).padStart(2, '0')}`; };
+// 12-20: 현대차 본사 「가입자 65,820명 (지난달 -956) · 그달 취득 315·상실 438」 — 취득−상실(-123)이 가입자 증감과
+// 크게 달라 기사에 두 숫자를 같이 쓰면 맞지 않는다. 국민연금 표의 두 칸이 어긋날 때 그 차이를 적는다(이유는 미확인).
+const flowGap = (h, d) => {
+  if (h?.acq == null || h?.loss == null || d == null) return '';
+  const net = Number(h.acq) - Number(h.loss);
+  if (!Number.isFinite(net) || Math.abs(net - d) < Math.max(20, Math.abs(d) * 0.3)) return '';
+  return ` — 취득−상실 ${net >= 0 ? '+' : ''}${net.toLocaleString('en-US')}명이 가입자 증감과 다름(국민연금 표의 두 칸 차이 · 이유 미확인)`;
+};
 export async function workforceSection(ctx, q, days, limit) {
   const doc = await readFeed(ctx, 'kr-workforce');
   if (!doc) return ['\n[사업장 인력(국민연금)] 결과 없음 — 미확인(평일 15:50 실행 확인)'];
@@ -2899,7 +2907,7 @@ export async function workforceSection(ctx, q, days, limit) {
     out.push(`  ${r.s.company} · ${r.s.name}${r.s.status === '2' ? ' · 탈퇴' : ''} · 가입자 ${fmt(r.cur)}명`
       + `${r.d != null ? ` (지난달 ${r.d >= 0 ? '+' : ''}${fmt(r.d)}, ${r.pct >= 0 ? '+' : ''}${r.pct.toFixed(1)}%)` : ' (지난달 미수집)'}`
       + `${r.ypct != null ? ` · 1년 전 ${fmt(r.year)}명 대비 ${r.ypct >= 0 ? '+' : ''}${r.ypct.toFixed(1)}%` : ''}`
-      + `${h.acq != null ? ` · 그달 취득 ${h.acq}·상실 ${h.loss}` : ''} · ${months(r.s)}개월 보관`);
+      + `${h.acq != null ? ` · 그달 취득 ${h.acq}·상실 ${h.loss}` : ''}${flowGap(h, r.d)} · ${months(r.s)}개월 보관`);
   }
   if (rows.length > limit) out.push(`  … 남은 ${rows.length - limit}곳(company 낱말로 좁히기)`);
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
