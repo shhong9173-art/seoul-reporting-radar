@@ -16,7 +16,7 @@ async function feedSection(ctx, feed, file, build) {
 }
 import { storeOp } from './store.mjs';
 import { kstMD, maintenanceMemo } from './stack_memo.mjs';
-import { MAX_TEXT, clampInt, hasQuery, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
+import { MAX_TEXT, clampInt, hasQuery, kstDate, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { lastBrowserSlot } from './local_browser.mjs';
 import { AHEAD_NOTE, aheadLine, euMergerPhase1, euProceedingLines, foreignAhead } from './ahead.mjs';
 import { foreignGloss, lineText } from './gloss.mjs';
@@ -1703,11 +1703,16 @@ async function tradeRemediesBody(ctx, args, squeezed = 0, raw = false) {
   }
 
   if (!section || section === 'us') {
+    // 12-20 화면: days=7로 불러도 '최근 45일'(수집기가 모은 전부)이 나와 11-05 고시가 7일 화면 셋째 줄에 섰다 —
+    // 다른 구역처럼 days를 준 때만 관보 게재일로 거른다(안 주면 수집 범위 45일 그대로)
+    const frDays = args.days ? Math.min(days, 45) : 45;
+    const frFrom = kstDate(ctx.now, frDays);
     const fr = (doc.federalRegister ?? []).filter((x) => (!onlyNew || x.isNew)
+      && (!args.days || !x.date || String(x.date).slice(0, 10) >= frFrom)
       && matches(q, x.title, (x.named ?? []).map((n) => n.company).join(' ')));
     const sorted = frOrder(fr);
     const t3 = doc.frThird;
-    out.push(`\n[미국 상무부·ITC 고시 · 최근 45일] ${fr.length}건 · 본문에 출입처 이름 ${fr.filter((x) => (x.named ?? []).length).length}건`
+    out.push(`\n[미국 상무부·ITC 고시 · 최근 ${frDays}일] ${fr.length}건 · 본문에 출입처 이름 ${fr.filter((x) => (x.named ?? []).length).length}건`
       + `${fr.some((x) => x.thirdCountry) ? ` · 그중 다른 나라산 사건(출입처 해외 법인) ${fr.filter((x) => x.thirdCountry).length}건` : ''}`
       + `${t3 ? ` · 출입처 이름 질의 ${t3.error ? `실패(${t3.error})` : `${t3.returned ?? 0}건 중 새 후보 ${t3.candidates ?? 0}`}` : ''}`);
     for (const x of sorted.slice(0, limit)) {
