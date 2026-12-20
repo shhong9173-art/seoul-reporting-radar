@@ -24,7 +24,7 @@ import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, w
 import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS, usEasternOffsetH } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText, frStage, frWeight, frOrder } from '../cloudflare/overseas.mjs';
-import { nbimSection, usLinkLine, identityNote, beforeBuild } from '../cloudflare/overseas.mjs';
+import { nbimSection, usLinkLine, identityNote, beforeBuild, leadSpan } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { euProceedingLines } from '../cloudflare/ahead.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
@@ -15180,4 +15180,26 @@ test('EU 진행 사건(12-20): 끝난 다른 나라산 사건은 나라를 붙�
   assert.match(out, /\] 1건 · 최근 60일 끝남 1건\(맨 아래 한 줄\)\n- 2026-09-23 개시 · 반덤핑 조사 · Polyvinyl chloride/);
   assert.match(out, /\n- 끝난 사건\(최근 60일\): cold-rolled flat steel products \(CRF\)\(반덤핑 조사, 대만·베트남산 — 2026-11-13 확정 관세 2026\/2547\)\n/);
   assert.doesNotMatch(out, /u1/);
+});
+
+test('경쟁지 단독 역추적(12-20): 사흘 넘게 앞선 후보는 시간 대신 \'약 N일 앞\'으로', async () => {
+  assert.equal(leadSpan(754.5), '약 31일');
+  assert.equal(leadSpan(48.2), '48.2시간');
+  assert.equal(leadSpan(72), '72시간');
+  const opts = PRIVATE();
+  const env = opts.env;
+  const at = new Date(NOW.getTime() - 3600000).toISOString();
+  const seen = new Date(NOW.getTime() - 3600000 - 754.5 * 3600000).toISOString();
+  const doc = { schema: 'reverse_check/v1', generatedAt: at, windowDays: 30, memoryItems: 10, feedsLoaded: { trademarks: true },
+    articles: [{ articleId: 'e1', title: '[단독]현대차, 美·유럽에 정비부품 상표 \'에센셜\' 출원', published: at, source: '현대경제신문', companies: ['현대차'], type: '기타',
+      verdict: '먼저 잡은 후보', sameCompanyItems: 1,
+      best: { source: 'trademarks', label: '상표 출원', id: 'euipo:019448518', text: '상표 Hyundai Essential Parts 유럽 EUIPO 새 이름', seen, leadHours: 754.5, why: ['특허·상표'] } }],
+    counts: { '먼저 잡은 후보': 1 } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/reverse-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = (await call('scoop_reverse', {}, opts)).text;
+  assert.match(r, /새 이름 \(약 31일 앞, 겹친 낱말 특허·상표\) · id euipo:019448518/);
+  assert.match(r, /원천별 먼저 잡은 후보: 상표 출원 1건\(중간 약 31일 앞\)/);
+  assert.doesNotMatch(r, /754\.5시간/);
+  const today = (await call('radar_today', {}, opts)).text;
+  assert.match(today, /\(약 31일 앞, 겹친 낱말 특허·상표\) · id euipo:019448518/);
 });
