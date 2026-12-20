@@ -2088,8 +2088,14 @@ export async function krFuel(ctx, args) {
   const limit = clampInt(args.limit, 1, 60, 20);
   const c = (doc.checks ?? [])[0] ?? {};
   const rows = (doc.vehicles ?? []).filter((v) => (!kind || v.kind === kind) && matches(q, v.company, v.maker, v.model));
+  // 12-12: '새 신고 0건'이 출입처가 안 낸 건지 원천 목록이 멈춘 건지 — 목록 전체에서 가장 늦은 등록일을 밝힌다
+  // 12-19 운영: 가장 늦은 등록일이 2024-11-29(2년 전)인데 '목록 정상 · 새 신고 없음'으로만 보였다 — 90일 넘게 새 행이 없으면
+  // 원천 목록이 갱신을 멈췄을 수 있다고 밝히고 '새 신고 없음'을 미확인으로 적는다(출입처가 신고를 안 냈다는 근거가 아님)
+  const regLag = c.latestRegistered && doc.generatedAt ? Math.floor((Date.parse(String(doc.generatedAt).slice(0, 10)) - Date.parse(c.latestRegistered)) / 86400000) : null;
+  const staleSrc = Number.isFinite(regLag) && regLag >= 90;
   const runNote = await runFailNote(ctx, 'kr-fuel.yml', doc.generatedAt);
-  const out = [`국내 자동차 표시연비 신고(에너지공단, 공공데이터포털) · 출입처 브랜드 새 신고 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 60, true)}`,
+  // 12-20 화면: 첫 줄이 '새 신고 0건'이라 원천이 751일째 멈춘 걸 아래까지 읽어야 알았다 — 멈춘 원천의 0건은 첫 줄부터 미확인으로
+  const out = [`국내 자동차 표시연비 신고(에너지공단, 공공데이터포털) · 출입처 브랜드 새 신고 ${rows.length}건${!rows.length && staleSrc ? `(미확인 — 원천 목록 ${regLag}일째 새 등록 없음)` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 60, true)}`,
     ...(runNote ? [runNote] : []),
     c.status === 'ok' ? `목록 정상 · 전체 ${c.rows}행 · 출입처 ${c.beatRows}행${c.note ? ` · ${c.note}` : ''}` : `미확인(0건 아님): ${c.error ?? c.status}${c.status === 'unset' ? ` — ${doc.dataset ?? ''}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
@@ -2099,11 +2105,6 @@ export async function krFuel(ctx, args) {
     if (v.compare) out.push(`   비교: 같은 모델명 이전 행 1회 충전 ${v.compare.previousRanges.join('/')}km`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
-  // 12-12: '새 신고 0건'이 출입처가 안 낸 건지 원천 목록이 멈춘 건지 — 목록 전체에서 가장 늦은 등록일을 밝힌다
-  // 12-19 운영: 가장 늦은 등록일이 2024-11-29(2년 전)인데 '목록 정상 · 새 신고 없음'으로만 보였다 — 90일 넘게 새 행이 없으면
-  // 원천 목록이 갱신을 멈췄을 수 있다고 밝히고 '새 신고 없음'을 미확인으로 적는다(출입처가 신고를 안 냈다는 근거가 아님)
-  const regLag = c.latestRegistered && doc.generatedAt ? Math.floor((Date.parse(String(doc.generatedAt).slice(0, 10)) - Date.parse(c.latestRegistered)) / 86400000) : null;
-  const staleSrc = Number.isFinite(regLag) && regLag >= 90;
   if (c.status === 'ok' && c.latestRegistered) out.push(`\n${rows.length ? '' : staleSrc ? '새 신고 없음(미확인) · ' : '새 신고 없음 · '}원천 목록 전체에서 가장 늦은 등록일 ${c.latestRegistered}${staleSrc ? ` — ${regLag}일째 새 등록 없음: 원천 목록이 갱신을 멈췄을 수 있어 이 원천으로는 새 연비 신고를 못 잡는다(출입처가 신고를 안 냈다는 뜻 아님)` : ''}`);
   else if (!rows.length) out.push('\n새 신고 없음(첫 실행은 기준선, 조회 실패·활용신청 전이면 미확인).');
   out.push('\n다음: 연비 신고는 출시 확정이 아니다 — 출시 시점·가격·사양은 회사 확인. 새 모델명은 news_check로 보도 대조.');
