@@ -722,7 +722,9 @@ export function indiaSection(doc, q = '', onlyNew = false, limit = 20, routine =
     if (x.desc) out.push(`   설명: 「${String(x.desc).slice(0, 240)}」`);
     if (x.excerpt) {
       const body = stripLetterhead(x.excerpt);
-      out.push(body ? `   첨부 첫머리: 「${body.slice(0, 400)}」` : '   첨부 첫머리: 회사 머리글·받는 곳(거래소 주소)뿐 — 본문은 원문 PDF');
+      // 12-20: 예전 규칙으로 저장돼 면책 문구 끝 문장까지 안 닿은 첫머리는 그 문구를 보이지 않는다(수집기가 PDF를 한 번 다시 받아 고친다)
+      if (/^[\s\S]{0,300}?\bDisclaimer\s*:/i.test(body)) out.push('   첨부 첫머리: 그룹 머리글·면책 문구뿐(저장된 첫머리가 본문까지 안 닿음) — 본문은 원문 PDF');
+      else out.push(body ? `   첨부 첫머리: 「${body.slice(0, 400)}」` : '   첨부 첫머리: 회사 머리글·받는 곳(거래소 주소)뿐 — 본문은 원문 PDF');
     } else if (x.excerptError) out.push(`   첨부: ${x.excerptError}`);
     out.push(`   원문: ${x.url}`);
   }

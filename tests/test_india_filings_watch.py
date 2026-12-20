@@ -280,6 +280,37 @@ class StoredExcerpt(unittest.TestCase):
         self.assertEqual([e["text"] for e in doc2["events"] if e["id"] == fid], [ev["text"]])
 
 
+class RefetchHeaderOnly(unittest.TestCase):
+    def test_header_only_stored_head_refetches_pdf_once_12_20(self):
+        # 12-20 운영: 예전 규칙으로 저장된 첫머리는 면책 문구 끝 문장이 잘려 다시 떼도 그대로 — PDF를 한 번만 다시 받는다
+        cut = ("Hyundai Motor Group 12 Heolleung-ro, Seochogu, Seoul, 06797, Korea www.hyundaimotorgroup.com Disclaimer: Hyundai Motor Group believes the "
+               "information contained herein to be accurate at the time of release. However, the company m ay upload new or updated information if required "
+               "and assumes that it is not liable for the accura")
+        fid = "nse:HMIL_09122026154015_Press_Release_HMG.pdf"
+        url = "https://nsearchives.nseindia.in/corporate/HMIL_09122026154015_Press_Release_HMG.pdf"
+        text = f"Hyundai Motor India Limited NSE 공시 · Press Release · 「x」 · 첨부 첫머리 「{cut[:240]}」 · 거래소 공시 원문(PDF) 확인"
+        prev = {"schema": w.SCHEMA, "baselineAt": "2026-11-01T00:00:00+09:00", "generatedAt": "2026-12-20T13:10:00+09:00",
+                "filings": [{"id": fid, "company": "현대차(인도 법인)", "subject": "Press Release", "desc": "press release dated December 09, 2026",
+                             "tier": "B", "url": url, "published": "2026-12-09T19:10:00+09:00", "firstSeen": "2026-12-09T22:10:00+09:00", "excerpt": cut}],
+                "events": [{"id": fid, "tier": "B", "kind": "인도 법인 공시", "company": "현대차(인도 법인)", "detectedAt": "2026-12-09T22:10:00+09:00", "text": text}]}
+        orig = w.pdf_head
+        w.pdf_head = lambda content, n=600: "Hyundai Motor Group Breaks Ground on New R&D Center in India"
+        try:
+            get, calls = fake(rss(AMANTA))
+            doc = w.run(dt.datetime(2026, 12, 20, 16, 10, tzinfo=KST), prev, get=get, sleep=lambda s: None)
+            self.assertEqual(calls, [w.RSS, url])
+            rec = [f for f in doc["filings"] if f["id"] == fid][0]
+            self.assertEqual(rec["excerpt"], "Hyundai Motor Group Breaks Ground on New R&D Center in India")
+            self.assertIn("첨부 첫머리 「Hyundai Motor Group Breaks Ground on New R&D Center in India」 · 거래소", doc["events"][0]["text"])
+            # 다시 받아도 첫머리가 그대로면(본문 없음) 다음 실행은 또 받지 않는다
+            rec["excerpt"] = cut
+            get2, calls2 = fake(rss(AMANTA))
+            w.run(dt.datetime(2026, 12, 20, 19, 10, tzinfo=KST), doc, get=get2, sleep=lambda s: None)
+            self.assertEqual(calls2, [w.RSS])
+        finally:
+            w.pdf_head = orig
+
+
 class SpanNote(unittest.TestCase):
     def test_one_or_no_item_is_not_a_zero_width_span_12_20(self):
         # 12-20(일) 09:37: RSS에 공시 1건뿐 — 'RSS가 덮는 시간 2026-12-20T04:20 ~ 2026-12-20T04:20'으로 나왔다

@@ -8943,6 +8943,22 @@ test('나라장터 부정당제재(procurement-sanctions, 11-29): 새 줄 A·바
   assert.match(e, /조회한 출입처 모두 지금 유효한 제재 없음\(과거 이력은 이 API로 못 본다\)/);
 });
 
+test('인도 법인 공시(12-20): 면책 문구 끝 문장까지 안 닿은 저장 첫머리는 문구 대신 그렇다고 적는다', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const cut = 'Hyundai Motor Group 12 Heolleung-ro, Seochogu, Seoul, 06797, Korea www.hyundaimotorgroup.com Disclaimer: Hyundai Motor Group believes the information contained herein to be accurate at the time of release. However, the company m ay upload new or updated information if required and assumes that it is not liable for the accura';
+  const filings = [{ id: 'nse:HMIL_09122026154015_Press_Release_HMG.pdf', company: '현대차(인도 법인)', issuer: 'Hyundai Motor India Limited', subject: 'Press Release',
+    desc: 'Hyundai Motor India Limited has informed the Exchange regarding a press release dated December 09, 2026.', tier: 'B', published: now,
+    url: 'https://nsearchives.nseindia.in/corporate/HMIL_09122026154015_Press_Release_HMG.pdf', firstSeen: now, excerpt: cut }];
+  const doc = { schema: 'india_filings/v1', generatedAt: now, status: 'complete', span: { oldest: now, newest: now },
+    checks: [{ source: 'NSE 공시 RSS', status: 'ok', returned: 3 }], filings, events: [], rules: ['NSE 공시 RSS에서 현대차 인도법인 공시만.'] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/india-filings', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('partner_filings', { source: 'NSE' }, opts)).text;
+  assert.match(t, /Press Release\n   설명: [^\n]*\n   첨부 첫머리: 그룹 머리글·면책 문구뿐\(저장된 첫머리가 본문까지 안 닿음\) — 본문은 원문 PDF/);
+  assert.doesNotMatch(t, /Disclaimer/);
+});
+
 test('인도 법인 공시(india-filings): radar_today에 설비 A·이사회 B, 대조 낱말에 인도 필수, partner_filings 구역(NSE)', async () => {
   const opts = PRIVATE();
   const env = opts.env;

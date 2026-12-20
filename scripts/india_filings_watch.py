@@ -135,6 +135,9 @@ GROUP_DISCLAIMER = re.compile(r"^.{0,300}?\bDisclaimer\s*:.{0,500}?\b(?:liable|l
 
 
 EVENT_HEAD = re.compile(r"( · 첨부 첫머리 「)[^」]*」")
+# 12-20 운영: 12-09 보도자료 저장분은 예전 규칙(첫머리 400자에서 떼기)으로 저장돼 면책 문구 끝 문장이 없어 다시 떼도 그대로였다 —
+# 저장분 첫머리가 여전히 면책 문구로 시작하면 그 PDF를 한 번만 다시 받아 첫머리를 새로 적는다(새 공시가 먼저, 실행당 PDF 상한 안에서)
+HEADER_ONLY = re.compile(r"^.{0,300}?\bDisclaimer\s*:", re.S | re.I)
 
 
 def strip_letterhead(text):
@@ -283,6 +286,26 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
                            "text": (f"{x['company']} NSE 공시({(x['published'] or '')[:16].replace('T', ' ')} KST) · {x['subject'] or '종류 미기재'}"
                                     f" · 「{x['desc'][:200]}」" + (f" · 첨부 첫머리 「{rec['excerpt'][:240]}」" if rec.get("excerpt") else "")
                                     + " · 거래소 공시 원문(PDF) 확인 — 현대차 자회사(별도 상장사)")})
+    for rec in sorted(known.values(), key=lambda x: str(x.get("published")), reverse=True):
+        if pdfs >= PDF_MAX or first:
+            break
+        if rec.get("tier") not in ("A", "B") or rec.get("refetchedAt") or not rec.get("url") \
+                or not (isinstance(rec.get("excerpt"), str) and HEADER_ONLY.match(rec["excerpt"])):
+            continue
+        sleep(PAUSE)
+        pdfs += 1
+        rec["refetchedAt"] = stamp      # 성공·실패와 상관없이 한 번만
+        try:
+            d = get(rec["url"], headers=UA, timeout=60)
+            if d.status_code == 200 and "pdf" in (d.headers.get("content-type") or "").lower():
+                ex = pdf_head(d.content)
+                if ex:
+                    rec["excerpt"] = ex
+        except Exception:  # noqa: BLE001
+            pass
+        for e in events:
+            if e.get("id") == rec["id"] and isinstance(e.get("text"), str):
+                e["text"] = EVENT_HEAD.sub(lambda m: f"{m.group(1)}{rec['excerpt'][:240]}」", e["text"], count=1)
     keep = (now - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
     filings = sorted((x for x in known.values() if str(x.get("published") or x.get("firstSeen")) >= keep), key=lambda x: str(x.get("published")), reverse=True)
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "complete" if not gap else "partial",
