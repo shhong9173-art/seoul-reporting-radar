@@ -2488,7 +2488,19 @@ export function trackedSection(doc, q, onlyNew) {
   return out;
 }
 
+// 12-20: 기본 조회(limit 20)가 2만 자를 넘어 OSHA 표 중간에서 잘리고 주 환경청 허가·다음: 줄이 빠졌다 — 넘으면 구역마다 줄여 다시 싣는다
 export async function usLitigation(ctx, args) {
+  const hasLimit = args.limit !== undefined && args.limit !== null && args.limit !== '';
+  let r = await usLitigationBody(ctx, args);
+  for (const lim of hasLimit ? [] : [10, 5, 3, 2, 1]) {
+    if (r.text.length <= MAX_TEXT - 500) break;
+    r = await usLitigationBody(ctx, { ...args, limit: lim }, lim);
+  }
+  return textResult(r.text, r.partial);
+}
+
+async function usLitigationBody(ctx, args, squeezed = 0) {
+  const note = squeezed ? [`〔응답 예산(2만 자)을 넘어 구역마다 ${squeezed}건씩만 실음 — 한 구역 전부는 limit=을 주거나 company로 좁혀 보기〕`] : [];
   const doc = await readFeed(ctx, 'us-litigation');
   const q = String(args.company ?? '').trim();
   const onlyNew = args.only_new === true || args.only_new === 'true';
@@ -2497,7 +2509,7 @@ export async function usLitigation(ctx, args) {
   // 소송 결과가 없거나 깨져도 OSHA 구역은 따로 보여 준다(다른 저장소)
   if (!doc || doc.broken) {
     const head = doc ? '저장된 소송 결과 형식 오류 — 미확인.' : missing('미국 소송·ITC', '평일 07:50').content[0].text;
-    return textResult([head, ...await feedSection(ctx, 'us-osha', 'us-osha.yml', (d) => oshaSection(d, q, limit, onlyNew, routine, ctx)), ...await feedSection(ctx, 'us-state-env', 'us-state-env.yml', (d) => stateEnvSection(d, q, limit, onlyNew, ctx))].join('\n'), true);
+    return { text: [head, ...note, ...await feedSection(ctx, 'us-osha', 'us-osha.yml', (d) => oshaSection(d, q, limit, onlyNew, routine, ctx)), ...await feedSection(ctx, 'us-state-env', 'us-state-env.yml', (d) => stateEnvSection(d, q, limit, onlyNew, ctx))].join('\n'), partial: true };
   }
   const checks = doc.checks ?? [];
   const failed = checks.filter((c) => c.status !== 'ok');
@@ -2508,7 +2520,7 @@ export async function usLitigation(ctx, args) {
   const out = [`미국 소송·ITC 337조 · 최근 ${doc.windowDays}일 수집(보관 120일) · 출입처 당사자 사건 ${rows.length}건 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
     ...(runNote ? [runNote] : []),
     `질의 ${checks.length - failed.length}/${checks.length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.slice(0, 6).map((c) => `${c.source}(${c.error})`).join(', ')}` : ''}`,
-    ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
+    ...(doc.rules ?? []).map((r) => `규칙: ${r}`), ...note];
   const ops = (doc.opinions ?? []).filter((x) => (!onlyNew || x.isNew) && matches(q, (x.beat ?? []).join(' '), x.caseName, x.holding));
   out.push(`\n[판결 · 국제무역법원·연방순회항소법원, 출입처가 당사자로 적힌 것 최근 21일 조회·120일 보관] ${ops.length}건`);
   for (const x of ops.slice(0, limit)) {
@@ -2556,7 +2568,7 @@ export async function usLitigation(ctx, args) {
   out.push(...await feedSection(ctx, 'us-osha', 'us-osha.yml', (d) => oshaSection(d, q, limit, onlyNew, routine, ctx)));
   out.push(...await feedSection(ctx, 'us-state-env', 'us-state-env.yml', (d) => stateEnvSection(d, q, limit, onlyNew, ctx)));
   out.push('\n다음: 판결은 PDF(원문)에서 결론·세율·당사자 주장 확인 → news_check로 보도 대조. 사건은 소장(Complaint) 열람 → 청구 원인·금액·상대방 확인 → 회사 확인. ITC 고시는 source_document(federalregister.gov)로 연다. OSHA는 원문(osha.gov 점검 상세)에서 위반 기준·벌금·이의 제기 여부 확인 → 현지 보도·회사 확인.');
-  return textResult(out.join('\n'));
+  return { text: out.join('\n'), partial: false };
 }
 
 // 12-07 미국 파산 사건 문서 속 출입처(us_litigation_watch.py bankruptcy): 당사자가 아닌 회사 채무자 파산 사건에서 문서 검색 대목에
