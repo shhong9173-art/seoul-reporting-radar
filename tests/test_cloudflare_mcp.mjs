@@ -4767,6 +4767,14 @@ test('kr_signals(12-20 저녁): 합친 기본 조회가 넘치면 규칙 줄을 
       title: `춘천시 도시형 교통모델(마을버스) 지원사업 차량 구매(${i}차)`, buyer: '뉴코리아고속관광 주식회사', noticeNo: `R26BK0187${String(i).padStart(4, '0')}-000` })),
     prices: [{ id: 'cu', name: '구리', basis: 'LME CASH', unit: 'USD/t', beats: ['LS전선'], summary: { date: today, price: 11000, day: 1, week: 2, month: 3, ytd: 4 } }] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  // 12-20 저녁: 문제 임원 점검 — 사람마다 공식 제재 4줄(각 200자 넘음)
+  const sx = (org) => [{ agency: '개인정보위', date: '2026-08-26', org, what: '결정문 제2026-017-107호', amount: '과징금 128억3600만원, 과태료 300만원', timing: 'overlap', career: { org, role: '대표이사', start: 2016, end: 2024 }, url: 'https://www.pipc.go.kr/np/default/agenda.do?op=view&mCode=E030010000&idxId=2026-0723' },
+    ...[2023, 2022, 2021].map((y) => ({ agency: '공정위', date: `${y}-01-19`, org, what: '과징금', amount: '15억8200만원', title: `(주) ${org}의 대규모유통업법 위반행위에 대한 건`, timing: 'overlap', career: { org, role: '대표이사', start: 2016, end: 2024 }, url: `https://case.ftc.go.kr/ocp/co/ltfr.do?caseNo=${y}서경1005` }))];
+  const execDoc = { schema: 'kr_exec_check/v1', generatedAt: NOW.toISOString(), status: 'complete', checks: [], counts: { people: 30, outside: 10 }, events: [], rules: [],
+    people: many(8, (i) => ({ company: `회사${i}`, name: `임원${i}`, birth: 1961, ofcps: '이사', reg: '기타비상무이사', report: '2026년 3분기(9-30 기준)', url: `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=2026111600${String(i).padStart(4, '0')}`,
+      flags: [{ kind: '공식 제재', tier: 'B', text: `재임 중 소속 회사 제재: 다른회사${i} 대표이사 — 공정위 제재` }], sanctions: sx(`다른회사${i}`),
+      news: [{ url: `https://www.example.com/news/${i}`, bodyReview: { status: 'context_unconfirmed', checkedAt: NOW.toISOString() } }] })) };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-exec-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(execDoc) }), opts.env, {})).status, 200);
   const t = (await call('kr_signals', {}, opts)).text;
   assert.match(t, /〔합친 화면이라 긴 줄은 220자까지, 긴 원문 주소는 생략 — section=으로 그 구역만 보면 전문〕/);
   assert.match(t, /\n규칙 \d+줄 접음 — section=kepco·g2b·nps·price·exec 등으로 보면 전문\n/);
@@ -4785,6 +4793,13 @@ test('kr_signals(12-20 저녁): 합친 기본 조회가 넘치면 규칙 줄을 
   const price = (await call('kr_signals', { section: 'price' }, opts)).text;
   assert.match(price, /\n {3}전일 \+1% · 1주 \+2%/);
   assert.doesNotMatch(price, /합친 화면이라 한 달/);
+  // 12-20 저녁: 줄인 합친 화면의 문제 임원 점검은 사람마다 건수 한 줄
+  assert.match(t, /\n- B · 회사0 · 임원0 1961년생 이사\(기타비상무이사\)[^\n]*\n {3}공식 제재: 재임 중 소속 회사 제재[^\n]*\n {3}공식 제재 4건\(개인정보위 1·공정위 3\) · 가장 최근 2026-08-26 · 기사 1건\(본문 확인: 본문에 연결 문장 없음\)\n {3}원문: https:\/\/dart/);
+  assert.match(t, /\(합친 화면이라 기사·공식 제재는 건수만 — 내용은 section=exec나 company=사람 이름으로\)/);
+  assert.doesNotMatch(t, /\n {3}공식 제재(\(C\))?: 공정위 2023-01-19/);
+  const ex = (await call('kr_signals', { section: 'exec' }, opts)).text;
+  assert.match(ex, /\n {3}공식 제재\(C\): 공정위 2023-01-19 다른회사0/);
+  assert.doesNotMatch(ex, /합친 화면이라 기사·공식 제재/);
 });
 
 test('trade_remedies(12-20): 기본 조회가 2만 자를 넘으면 구역마다 건수를 줄여 감지된 변화·다음 줄까지 보인다', async () => {
