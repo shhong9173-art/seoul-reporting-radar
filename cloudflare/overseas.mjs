@@ -953,7 +953,7 @@ export function ktcSection(k, q = '', limit = 15) {
   const active = cases.filter((c) => String(c.opened ?? '') >= '2019-01-01');
   out.push(`\n[국내 무역위원회 · 확인 ${String(k.checkedAt).slice(0, 16)}${k.stale ? ' · ⚠ 이번 조회 실패, 직전 목록' : ''}] 진행 목록 ${live.length}건`
     + ` · 2019년 이후 개시 ${active.length}건(출입 업종 품목 ${active.filter((c) => c.beat).length})${k.listComplete === false ? ' · 목록 일부만 읽음' : ''}`);
-  for (const m of (k.meetings ?? []).filter((m) => !q || matches(q, m.title, (m.agenda ?? []).map((a) => `${a.text} ${applicantWords(a.applicant)}`).join(' '))).slice(0, 2)) {
+  for (const m of (k.meetings ?? []).filter((m) => !q || matches(q, m.title, (m.agenda ?? []).map((a) => `${a.text} ${applicantWords(a.applicant)}`).join(' '))).slice(0, Math.min(2, limit))) {
     // 12-13: 개최일이 지났는데 그 뒤 보도자료가 없으면 결과가 아직 안 나온 것 — '개최 안내'만 남아 결과를 놓친 줄 모르던 것(480차 12-04, 12-12 확인)
     const past = m.meetingOn && m.meetingOn < String(k.checkedAt ?? '').slice(0, 10) && !(k.news ?? []).some((n) => String(n.posted ?? '') >= m.meetingOn);
     out.push(`- 회의: ${m.title}${m.meetingOn ? ` · 개최 ${m.meetingOn}` : ''}${m.posted ? ` · 게시 ${m.posted}` : ''}${m.summary ? ` · 안건 ${m.summary}` : ''}${past ? ' · 개최 지남 — 그 뒤 보도자료 없음(결과 미확인, 의결서·관보로 확인)' : ''}`);
@@ -975,10 +975,10 @@ export function ktcSection(k, q = '', limit = 15) {
   if (sorted.length > limit) out.push(`… 남은 ${sorted.length - limit}건`);
   const old = cases.length - active.length;
   if (old) out.push(`(2019년 전 개시 ${old}건은 목록에 '조사실행'으로 남은 옛 사건 — 숨김)`);
-  for (const x of (k.left ?? []).filter((x) => matches(q, x.title, x.product)).slice(0, 5)) {
+  for (const x of (k.left ?? []).filter((x) => matches(q, x.title, x.product)).slice(0, Math.min(5, limit))) {
     out.push(`- 진행 목록에서 빠짐 ${String(x.leftAt).slice(0, 10)}: ${x.no} ${x.title}${x.result ? ` · 판정결과 ${x.result}` : ''}`);
   }
-  const news = (k.news ?? []).filter((n) => matches(q, n.title, (n.applicants ?? []).map(applicantWords).join(' '))).slice(0, 5);
+  const news = (k.news ?? []).filter((n) => matches(q, n.title, (n.applicants ?? []).map(applicantWords).join(' '))).slice(0, Math.min(5, limit));
   // 판정 보도자료 첨부의 신청인(11-11, 11-12부터 PDF 없으면 한글 파일) — 출입처로 바뀐 이름은 괄호로
   const who = (n) => (n.applicants ?? []).map((a) => `${a.product ? `${a.product}: ` : ''}${(a.names ?? []).join('·')}${a.beat?.length ? `(출입처 ${a.beat.join('·')})` : ''}`).join('; ');
   if (news.length) out.push(`- 최근 보도자료: ${news.map((n) => `${n.title}${n.posted ? `(${n.posted})` : ''}${who(n) ? ` [신청인(첨부 ${/^hwp/.test(n.applicantsFrom ?? '') ? '한글 파일' : 'PDF'}) ${who(n)}]` : ''}`).join(' / ')}`);
@@ -1043,10 +1043,11 @@ export function edisSection(ed, q = '', limit = 15, showAll = false, fromIso = '
     .sort((a, b) => ((b.products ?? []).length ? 1 : 0) - ((a.products ?? []).length ? 1 : 0) || String(b.officialReceivedDate).localeCompare(String(a.officialReceivedDate)));
   if (pend.length) {
     out.push(`표지를 못 읽은 새 337 제소장 ${pend.length}건(피제소인에 출입처가 있는지 미확인 — 토큰을 새로 받으면 다음 실행에서 읽는다, 급하면 EDIS 누리집에서 문서 번호로):`);
-    for (const x of pend.slice(0, showAll ? 40 : 8)) {
+    const pendN = showAll ? 40 : Math.min(8, limit);  // 12-20: 줄여 싣는 합친 화면(limit 1~3)에서 8줄이 그대로 남아 뒤 구역이 잘렸다
+    for (const x of pend.slice(0, pendN)) {
       out.push(`- ${(x.products ?? []).length ? `★ 품목이 출입 업종 낱말과 겹침(${x.products.join(', ')}) · ` : ''}접수 ${String(x.officialReceivedDate).slice(0, 16)} · ${x.investigationNumber} · ${x.investigationTitle || x.documentTitle} · 제출 ${x.firmOrganization || x.filedBy || '?'} · EDIS 문서 번호 ${x.id}`);
     }
-    if (pend.length > (showAll ? 40 : 8)) out.push(`… 남은 ${pend.length - (showAll ? 40 : 8)}건(show_all=true)`);
+    if (pend.length > pendN) out.push(`… 남은 ${pend.length - pendN}건(show_all=true)`);
   }
   for (const x of sorted.slice(0, limit)) {
     // 공동 피제소인 20여 곳을 한 줄에 적은 서면은 출입처가 뒤에서 잘린다(운영 10-31) — 출입처로 잡힌 법인 이름을 따로
@@ -1415,7 +1416,7 @@ export function cbsaSection(cbsa, events, q = '', limit = 12, showAll = false, f
   const restSor = Object.entries(cbsa.sor ?? {}).filter(([u, v]) => (v?.rows ?? []).length && !shownSor.has(u)
     && matches(q, v.case, v.title, (v.companies ?? []).join(' '), v.rows.map((r) => r.exporter).join(' '))).sort((a, b) => String(b[1].date).localeCompare(String(a[1].date)));
   if (restSor.length) {
-    const n = showAll ? limit : 3;
+    const n = showAll ? limit : Math.min(3, limit);
     out.push(`그 밖에 읽어 둔 판정 이유서 ${restSor.length}건(위 사건 줄에 없는 것 · 판정일 최근 순):`);
     for (const [u, v] of restSor.slice(0, n)) {
       out.push(`- ${v.date || '날짜 없음'} ${String(v.case ?? '').split('—')[0].trim()} 「${v.title}」${(v.companies ?? []).length ? ` · 출입처 이름 ${v.companies.join('·')}` : ''}`);
