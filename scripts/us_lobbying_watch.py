@@ -314,6 +314,17 @@ def quarter_of(f):
 JOINT = re.compile(r"\((?:FOR|ON BEHALF OF)\b[^)]*\b(?:LTD|CORP|INC|CO|LLC|COMPANY|CORPORATION)\.?,?\s+(?:AND|&)\s+[^)]+\)", re.I)
 
 
+# 12-20: 「CHARTWELL STRATEGY GROUP ON BEHALF OF HYUNDAI MOTOR COMPANY」(Capitol Resources 하도급)는 현대차가 낸 돈이라
+# 현대차 자체 지출에 이미 들어 있다 — 고객 칸이 달라 따로 더해져 2026 Q3의 $45,000이 두 번 세어졌다(12-20 화면 $435,000).
+# 'ON BEHALF OF·FOR 한 회사' 신고는 그 회사 칸으로 모아, 그 회사가 직접 낸 분기엔 자체 지출만 센다.
+ON_BEHALF = re.compile(r"\b(?:ON BEHALF OF|FOR)\s+(.+)$", re.I)
+
+
+def owner_key(cli):
+    m = None if JOINT.search(cli) else ON_BEHALF.search(cli)
+    return re.sub(r"\([^)]*\)|[^a-z0-9]", "", (m.group(1) if m else cli).lower())
+
+
 def totals_of(filings, year):
     """분기 보고 목록 → {회사: {total, quarters{Q1..}, clients, filings}} (중복·이중 계산 제거)."""
     latest = {}
@@ -336,7 +347,10 @@ def totals_of(filings, year):
     per = {}
     for (reg, cli, q), (f, beat, self_filed) in latest.items():
         amt = money(f.get("expenses")) if self_filed else money(f.get("income"))
-        slot = per.setdefault((beat, cli, q), {"self": None, "outside": 0, "n": 0, "under": 0, "joint": bool(JOINT.search(cli))})
+        slot = per.setdefault((beat, owner_key(cli), q), {"self": None, "outside": 0, "n": 0, "under": 0, "joint": False, "names": []})
+        slot["joint"] = slot["joint"] or bool(JOINT.search(cli))
+        if cli not in slot["names"]:
+            slot["names"].append(cli)
         slot["n"] += 1
         if amt is None:
             slot["under"] += 1   # 5천 달러 미만(금액 칸 비움) — 0으로 더하고 따로 센다
@@ -345,7 +359,7 @@ def totals_of(filings, year):
         else:
             slot["outside"] += amt or 0
     out = {}
-    for (beat, cli, q), v in per.items():
+    for (beat, _, q), v in per.items():
         amt = v["self"] if v["self"] is not None else v["outside"]
         c = out.setdefault(beat, {"total": 0, "quarters": {}, "clients": [], "filings": 0, "under": {}})
         c["total"] += amt
@@ -356,8 +370,9 @@ def totals_of(filings, year):
         if v["joint"] and amt:
             c.setdefault("joint", {})
             c["joint"][q] = c["joint"].get(q, 0) + amt
-        if cli.upper() not in c["clients"]:
-            c["clients"].append(cli.upper())
+        for cli in v["names"]:
+            if cli.upper() not in c["clients"]:
+                c["clients"].append(cli.upper())
     for c in out.values():
         c["clients"] = c["clients"][:6]
         c["quarters"] = dict(sorted(c["quarters"].items()))

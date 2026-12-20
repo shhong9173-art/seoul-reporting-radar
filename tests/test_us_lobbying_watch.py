@@ -256,6 +256,17 @@ class Totals(unittest.TestCase):
         self.assertEqual((t["한화솔루션"]["total"], t["한화솔루션"]["joint"]), (340000, {"Q3": 120000}))
         self.assertNotIn("joint", t["LS전선"])   # 회사 이름 속 AND는 여러 회사가 아니다
 
+    def test_on_behalf_of_client_folds_into_self_filed_quarter_12_20(self):
+        rows = [q_report("a", "HYUNDAI MOTOR COMPANY", "HYUNDAI MOTOR COMPANY", "Q3", "2026-10-20", expenses="390000.00"),
+                q_report("b", "CHARTWELL STRATEGY GROUP ON BEHALF OF HYUNDAI MOTOR COMPANY", "CAPITOL RESOURCES, LLC", "Q3", "2026-10-20", income="45000.00"),
+                q_report("c", "CHARTWELL STRATEGY GROUP ON BEHALF OF HYUNDAI MOTOR COMPANY", "CAPITOL RESOURCES, LLC", "Q2", "2026-07-20", income="45000.00"),
+                q_report("d", "HYUNDAI MOTOR COMPANY, FORMERLY REPORTED AS KIA CORPORATION", "X", "Q2", "2026-07-20", income="10000.00")]
+        t = w.totals_of(rows, 2026)["현대차"]
+        self.assertEqual(t["quarters"], {"Q2": 55000, "Q3": 390000})   # Q3는 자체 지출만, Q2는 자체 신고가 없어 외부 몫을 더한다
+        self.assertEqual(t["filings"], 4)
+        self.assertIn("CHARTWELL STRATEGY GROUP ON BEHALF OF HYUNDAI MOTOR COMPANY", t["clients"])
+        self.assertEqual(w.owner_key("YULCHON, LLC (FOR LG ENERGY SOLUTION, LTD. AND HANWHA SOLUTIONS CORP.)"), "yulchonllc")
+
     def test_weekly_and_daily_in_report_season(self):
         now = dt.datetime(2026, 12, 7, 9, 0, tzinfo=w.KST)
         self.assertTrue(w.totals_due({}, now))
