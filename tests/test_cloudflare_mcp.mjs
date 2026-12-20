@@ -1832,6 +1832,27 @@ test('해외 파트너 공시(12-19): 앤슨 공시의 보도 대조는 사업 �
   assert.deepEqual([aru?.who, aru?.must, aru?.aka, aru?.alts?.['아라푸라']], ['현대차', ['아라푸라'], undefined, undefined]);   // 사업 이름을 모르는 곳은 그대로
 });
 
+test('partner_filings(12-20): 기본 화면이 2만 자를 넘으면 구역마다 싣는 건수를 줄여 맨 끝 기업결합 구역까지 보인다', async () => {
+  const env = PRIVATE().env;
+  const post = async (name, body) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(body) }), env, {})).status, 200);
+  const items = Array.from({ length: 40 }, (_, i) => ({ id: `edgar:${i}:x`, source: 'EDGAR', filer: `Filer ${i} Inc  (F${i})`, beat: ['현대차'], date: '2026-12-14',
+    title: `10-Q EX-10.${i} ${'Basic Purchase Agreement with Hyundai Motor '.repeat(12)}`, url: `https://www.sec.gov/Archives/edgar/data/${i}/a.htm`,
+    snippet: `${'agreement by and between Hyundai Motor India Ltd. and supplier; ownership-change termination right. '.repeat(6)}`, isNew: true }));
+  await post('partner-filings', { schema: 'partner_filings/v1', generatedAt: '2026-12-18T20:59:00+09:00', windowDays: 30, rules: [], checks: [{ source: 'EDGAR', target: 'Hyundai', status: 'ok' }], items });
+  await post('overseas-mergers', { schema: 'overseas_mergers/v1', generatedAt: '2026-12-20T12:50:00+09:00', status: 'ok', seen: {}, notices: [], rules: [], checks: [], events: [] });
+  const opts = { path: `/mcp/${TOKEN}`, env, now: new Date('2026-12-20T05:00:00Z') };
+  const t = (await call('partner_filings', {}, opts)).text;
+  assert.doesNotMatch(t, /응답 예산 2만 자 초과로 잘림/);
+  assert.match(t, /〔응답 예산\(2만 자\)을 넘어 구역마다 (10|5|3|2|1)건씩만 실음/);
+  assert.match(t, /\[해외 기업결합 심사/);
+  assert.match(t, /다음: EDGAR 원문은 source_document/);
+  assert.ok(t.length <= 19500);
+  // 한 거래소로 좁히면 limit만큼 그대로
+  const one = (await call('partner_filings', { source: 'EDGAR', limit: 5 }, opts)).text;
+  assert.doesNotMatch(one, /구역마다/);
+  assert.equal((one.match(/^\[신규\] 2026-12-14 · EDGAR/gm) ?? []).length, 5);
+});
+
 test('partner_filings reads ASX and EDGAR items from the private feed', async () => {
   const env = PRIVATE().env;
   const doc = { schema: 'partner_filings/v1', generatedAt: '2026-10-26T07:00:00+09:00', windowDays: 30, rules: ['파트너 공시는 그 회사의 발표다.'],
