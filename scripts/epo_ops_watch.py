@@ -302,12 +302,19 @@ def recheck(filings, cfg):
     return out, fixed, dropped
 
 
+def pa_clause(c):
+    """출원인 검색 — query가 목록이면 OR(12-20 솔루스첨단소재: 모회사와 전지박 자회사 Volta Energy Solutions 이름)."""
+    names = c["query"] if isinstance(c["query"], list) else [c["query"]]
+    clause = " or ".join(f'pa="{n}"' for n in names)
+    return clause if len(names) == 1 else f"({clause})"
+
+
 def query(c, start, end):
-    return f'pa="{c["query"]}" and pd within "{start:%Y%m%d} {end:%Y%m%d}" and (pn=EP or pn=WO)'
+    return f'{pa_clause(c)} and pd within "{start:%Y%m%d} {end:%Y%m%d}" and (pn=EP or pn=WO)'
 
 
 def query_us(c, start, end):
-    return f'pa="{c["query"]}" and pd within "{start:%Y%m%d} {end:%Y%m%d}" and pn=US'
+    return f'{pa_clause(c)} and pd within "{start:%Y%m%d} {end:%Y%m%d}" and pn=US'
 
 
 def subclasses(ipc):

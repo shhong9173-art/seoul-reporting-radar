@@ -42,7 +42,7 @@ COOLDOWN = timedelta(hours=72)
 # (11월은 16일에 505건 — 그대로면 23일에 닿아 월말까지 공보 조회까지 멈춘다). 공보 조회(매일 + 월요일 묶음)가
 # 달 끝까지 돌 몫과 상표 몫을 먼저 떼고, 과거 제목 검색·청구항 비교는 남는 것만 남은 평일에 나눠 쓴다.
 SOURCE_PER_WEEKDAY = 24
-SOURCE_PER_MONDAY = 13
+SOURCE_PER_MONDAY = 14   # 12-20 솔루스첨단소재 더함(patent_hunt.WEEKLY_APPLICANTS 수와 같게)
 TRADEMARK_PER_MONDAY = 36
 EXTRA_PURPOSES = ("patent_deep", "patent_claims")
 PACE_SECONDS = 0.2
