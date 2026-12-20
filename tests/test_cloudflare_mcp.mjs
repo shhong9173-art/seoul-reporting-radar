@@ -2315,6 +2315,16 @@ test('patents_abroad 12-20: EPO 연속 거절이면 같은 주말 재시도는 �
   assert.equal(robotStreak({ throttle: { stopped: 'EPO 검색 black(서버 overloaded) — 공정 이용 규칙상 이번 실행 멈춤' } }), 1);
 });
 
+test('patents_abroad 12-20: 미확인 회사가 6곳 넘으면 외 N곳, 이유가 같으면 한 번만', async () => {
+  const { unconfirmedNote } = await import('../cloudflare/patents_abroad.mjs');
+  const rows = Array.from({ length: 25 }, (_, i) => ({ company: `회사${i + 1}`, status: 'waiting', reason: 'EPO 멈춤' }));
+  const why = (c) => c.error ?? c.reason ?? c.status;
+  assert.equal(unconfirmedNote(rows, why), ' · 미확인(0건 아님) 25곳 — EPO 멈춤: 회사1, 회사2, 회사3, 회사4, 회사5, 회사6 외 19곳');
+  rows[1].reason = 'HTTP 500';
+  assert.match(unconfirmedNote(rows, why), /^ · 미확인\(0건 아님\) 25곳: 회사1\(EPO 멈춤\), 회사2\(HTTP 500\), [^\n]* 외 19곳$/);
+  assert.equal(unconfirmedNote([], why), '');
+});
+
 test('patents_abroad 12-18: 미국(US) 공개 — 회사별 조회 상태 줄, 레이더 줄은 미국특허 공개, office=US로 거르기', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -2334,7 +2344,7 @@ test('patents_abroad 12-18: 미국(US) 공개 — 회사별 조회 상태 줄, �
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = (await call('patents_abroad', {}, at)).text;
   assert.match(t, /^해외 특허 공개\(유럽 EP·국제 WO·미국 US · EPO OPS\)/);
-  assert.match(t, /미국\(US\) 공개: 조회 정상 2\/3 · 최근 21일 창 · 35일 보관 · 이번이 기준선\(공개일 지난 14일 밖은 새 공개로 안 셈\): 기아 · 미확인\(0건 아님\): LG화학\(HTTP 500 SERVER\.Unavailable\) · ⚠ 400건 넘어 앞 400건만: 현대자동차\(420\)/);
+  assert.match(t, /미국\(US\) 공개: 조회 정상 2\/3 · 최근 21일 창 · 35일 보관 · 이번이 기준선\(공개일 지난 14일 밖은 새 공개로 안 셈\): 기아 · 미확인\(0건 아님\) 1곳 — HTTP 500 SERVER\.Unavailable: LG화학 · ⚠ 400건 넘어 앞 400건만: 현대자동차\(420\)/);
   assert.match(t, /US2026130000A1\(미국특허\(US\) 공개 2026-12-10\)/);
   const only = (await call('patents_abroad', { office: 'US' }, at)).text;
   assert.match(only, /ROBOT HAND/);

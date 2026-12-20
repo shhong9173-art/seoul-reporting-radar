@@ -71,6 +71,17 @@ export function ownFilingOnly(f) {
 const OFFICE_KO = { EP: '유럽특허청(EP)', WO: '국제출원(PCT)', US: '미국 특허청(US)' };
 export const ownFilingNote = (f) => `우선권 주장 없이 ${OFFICE_KO[f.country] ?? f.country}에 처음 낸 출원(우선권 칸은 제 출원)`;
 
+// 12-20 화면: 미국(US) 미확인이 25곳인데 앞 6곳만 이름이 나오고 나머지 19곳은 말없이 잘렸다 — 0건으로 읽힐 수 있다.
+// 이유가 모두 같으면 이유를 한 번만, 6곳 넘으면 '외 N곳'을 붙인다.
+export function unconfirmedNote(rows, reasonOf) {
+  if (!rows.length) return '';
+  const reasons = [...new Set(rows.map(reasonOf))];
+  const names = (f) => `${rows.slice(0, 6).map(f).join(', ')}${rows.length > 6 ? ` 외 ${rows.length - 6}곳` : ''}`;
+  return reasons.length === 1
+    ? ` · 미확인(0건 아님) ${rows.length}곳 — ${reasons[0]}: ${names((c) => c.company)}`
+    : ` · 미확인(0건 아님) ${rows.length}곳: ${names((c) => `${c.company}(${reasonOf(c)})`)}`;
+}
+
 export async function patentsAbroad(ctx, args) {
   const doc = await readFeed(ctx, 'epo-patents');
   if (!doc) return textResult('해외 특허 공개(EPO OPS) 감시 결과가 아직 없음 — 첫 정기 실행(토 06:40)과 GitHub Secrets(EPO_OPS_KEY·EPO_OPS_SECRET·MCP_ACCESS_TOKEN)를 확인. 0건이 아니라 미확인.', true);
@@ -93,7 +104,7 @@ export async function patentsAbroad(ctx, args) {
   const out = [`해외 특허 공개(유럽 EP·국제 WO·미국 US · EPO OPS) · 출입처 ${checks.length}곳 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 192, true)}`,
     runNote,
     `조회 정상 ${ok.length}/${checks.length}${waiting.length ? ` · 대기 ${waiting.length}곳(${[...new Set(waiting.map((c) => c.reason))].join(', ')}) — ${nextEpoNote(doc)}` : ''}`
-      + `${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.status})`).join(', ')}` : ''}`,
+      + unconfirmedNote(bad, (c) => c.error ?? c.status),
     th.state || th.search ? `EPO 서버 신호(마지막 응답): ${EPO_STATE[th.state] ?? th.state ?? '?'} · 검색 ${EPO_LIGHT[th.search] ?? th.search ?? '?'}${th.perMinute != null ? `(분당 ${th.perMinute})` : ''}${th.stopped ? ` · 멈춤: ${epoKo(th.stopped)}` : ''}` : '',
     retryLine(doc.retry, checks),
     `창: 공개일 기준 — 회사 첫 조회 ${doc.window?.firstDays ?? 120}일(기준선 — 공개일 지난 14일 안은 새 공개, 12-18부터), 이후 매주 최근 ${doc.window?.weeklyDays ?? 35}일을 겹쳐 읽음`,
@@ -109,7 +120,7 @@ export async function patentsAbroad(ctx, args) {
     const ucut = uok.filter((c) => c.truncated);
     out.push(`미국(US) 공개: 조회 정상 ${uok.length}/${us.length} · 최근 ${doc.window?.usDays ?? 21}일 창 · ${doc.window?.usKeepDays ?? 35}일 보관`
       + `${uok.some((c) => c.baseline) ? ` · 이번이 기준선(공개일 지난 14일 밖은 새 공개로 안 셈): ${uok.filter((c) => c.baseline).map((c) => c.company).join(', ')}` : ''}`
-      + `${ubad.length ? ` · 미확인(0건 아님): ${ubad.slice(0, 6).map((c) => `${c.company}(${c.error ?? c.reason ?? c.status})`).join(', ')}` : ''}`
+      + unconfirmedNote(ubad, (c) => c.error ?? c.reason ?? c.status)
       + `${ucut.length ? ` · ⚠ 400건 넘어 앞 400건만: ${ucut.map((c) => `${c.company}(${c.total})`).join(', ')}` : ''}`);
   } else out.push('미국(US) 공개: 아직 조회 전(다음 정기 실행부터)');
   const cut = ok.filter((c) => c.truncated);
