@@ -1890,7 +1890,7 @@ export async function scoopReverse(ctx, args) {
     out.push(`\n[${v}] ${g.length}건`);
     for (const x of g.slice(0, v === '없음' && !want ? Math.min(limit, 8) : limit)) {
       out.push(`- ${kmd(x.published)} · ${x.source ?? ''} 「${x.title}」(${(x.companies ?? []).join('·')})`);
-      if (x.best) out.push(`   레이더: ${kmd(x.best.seen)} ${x.best.label} — ${reverseClip(reverseLeadText(x.best.text), 140)} (${x.best.leadHours}시간 앞${x.best.why?.length ? `, 겹친 낱말 ${x.best.why.join('·')}` : ''})${reverseNumbersNote(x.best)} · id ${x.best.id}${alertBeforeArticle(alerted, x.best.id, x.published, x.best.aka)}`);
+      if (x.best) out.push(`   레이더: ${kmd(x.best.seen)} ${x.best.label} — ${reverseClip(reverseLeadText(x.best.text), 140)} (${x.best.leadHours}시간 앞${x.best.why?.length ? `, 겹친 낱말 ${x.best.why.join('·')}` : ''})${reverseNumbersNote(x.best)} · id ${x.best.id}${x.verdict === '먼저 잡은 후보' ? alertBeforeArticle(alerted, x.best.id, x.published, x.best.aka) : ''}`);
     }
     if (g.length > limit) out.push(`… 남은 ${g.length - limit}건`);
   }

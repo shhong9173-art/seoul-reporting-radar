@@ -10122,6 +10122,23 @@ test('an opinion alerted under its court-list id (cit:) keeps the alert, verdict
   assert.match(hidden, /처리 장부로 숨김 1건/);
 });
 
+test('scoop_reverse puts the alert-before-scoop note only on 먼저 잡은 후보 rows, not on same-company-only rows (12-20)', async () => {
+  // 12-20: 「같은 회사 항목만」 줄(머니투데이 SK지오센트릭 단독 ↔ 레이더의 다른 사안)에 〔즉시 알림 보냄 … 그 뒤 경쟁지 단독〕이 붙어
+  // 알림이 그 단독을 앞선 것처럼 읽혔다 — 같은 사건이라고 본 줄에만 붙인다
+  const opts = PRIVATE();
+  const env = opts.env;
+  const best = (id) => ({ source: 'trade-remedy', label: '무역구제·미국 관보', id, text: 'Antidumping duty order', seen: '2026-10-24T07:50+09:00', leadHours: 40, why: ['관세·무역구제'] });
+  const art = (articleId, title, verdict, id) => ({ articleId, title, published: '2026-10-26T08:00:00+09:00', source: '머니투데이', companies: ['SK지오센트릭'], verdict, sameCompanyItems: 1, best: best(id) });
+  const doc = { schema: 'reverse_check/v1', generatedAt: '2026-10-26T19:20:00+09:00', windowDays: 30, memoryItems: 10, feedsLoaded: { 'trade-remedy': true }, feedsFailed: [], feedsEmpty: [],
+    counts: {}, rules: [], articles: [art('s1', '[단독] SK지오센트릭 울산 설비 매각', '같은 회사 항목만', 'fr:9'), art('f1', '[단독] 반덤핑 관세 확정', '먼저 잡은 후보', 'fr:8')] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/reverse-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  await call('package_save', { name: 'alert-20261024', state: '미발제·확인 필요', title: '단독 후보 즉시 알림 10-24 · 누적 2건', body: '[단독 후보 알림 21:43] 2건\n…\n보낸 id: fr:9, fr:8' }, opts);
+  const r = (await call('scoop_reverse', {}, opts)).text;
+  assert.match(r, /· id fr:8 〔즉시 알림 보냄 10-24 — 그 뒤 경쟁지 단독〕/);
+  assert.match(r, /· id fr:9\n/);
+  assert.doesNotMatch(r, /id fr:9 〔/);
+});
+
 test('경쟁 속도(12-18): 특허 줄에도 — 경쟁지가 특허 공개로 쓴 단독이 레이더가 본 뒤 몇 시간에 나왔는지', async () => {
   const base = PRIVATE();
   const now = Date.now();
