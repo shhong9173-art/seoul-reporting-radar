@@ -1865,7 +1865,8 @@ test('kr_official(12-20): 기본 조회가 2만 자를 넘으면 구역마다 �
   const opts = { path: `/mcp/${TOKEN}`, env, now: new Date('2026-12-20T05:00:00Z') };
   const t = (await call('kr_official', {}, opts)).text;
   assert.doesNotMatch(t, /응답 예산 2만 자 초과로 잘림/);
-  assert.match(t, /〔응답 예산\(2만 자\)을 넘어 구역마다 (10|5|3|2|1)건씩만 실음/);
+  // 12-20 저녁부터는 긴 줄을 먼저 줄이고, 그래도 넘칠 때만 건수를 줄인다
+  assert.match(t, /〔합친 화면이라 긴 줄은 220자까지|〔응답 예산\(2만 자\)을 넘어 구역마다 (10|5|3|2|1)건씩만 실음/);
   assert.match(t, /\[국회 회의록\]/);
   assert.match(t, /\n다음: 새 공장·변경은/);
   assert.ok(t.length <= 19500);
@@ -1873,6 +1874,30 @@ test('kr_official(12-20): 기본 조회가 2만 자를 넘으면 구역마다 �
   const one = (await call('kr_official', { section: 'gazette' }, opts)).text;
   assert.doesNotMatch(one, /구역마다/);
   assert.equal((one.match(/^- 2026-12-18 · 기후에너지환경부/gm) ?? []).length, 20);
+});
+
+test('kr_official(12-20 저녁): 합친 기본 조회가 넘치면 긴 원문 주소를 생략해 구역마다 2건 넘게 싣는다', async () => {
+  const env = PRIVATE().env;
+  const post = async (name, body) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(body) }), env, {})).status, 200);
+  const longUrl = (i) => `https://gwanbo.go.kr/ezpdf/customLayout.jsp?contentId=I${i}&tocId=I${i}&isTocOrder=N&name=${'%EA%B8%B0%ED%9B%84'.repeat(35)}`;
+  const gazette = Array.from({ length: 40 }, (_, i) => ({ date: '2026-12-18', org: '기후에너지환경부', teams: ['화학'], title: `기후에너지환경부공고제2026-${1000 + i}호(어떤 법률 시행규칙 일부개정령안 입법예고)`, url: longUrl(i) }));
+  const items = Array.from({ length: 40 }, (_, i) => ({ id: `law:${i}`, kind: '행정규칙', type: '기후에너지환경부고시', change: '일부개정', org: '기후에너지환경부', teams: ['전력·에너지'], tier: 'B',
+    date: '2026-12-15', no: `2026-${300 + i}`, title: `전원개발사업 실시계획 변경 승인(어떤 발전소 ${i}호기 건설사업)`, url: `https://www.law.go.kr/행정규칙/${'%EC%A0%84'.repeat(40)}${i}`, firstSeen: '2026-12-16T00:00:00Z' }));
+  await post('kr-official', { schema: 'kr_official/v1', generatedAt: '2026-12-20T12:44:00+09:00', baselineSince: '2026-10-26', rules: ['첫 규칙.', '둘째 규칙.', '셋째 규칙.'], checks: [{ source: '관보', status: 'ok' }],
+    events: [], factories: [], gazette, eia: [], lawRules: { checkedAt: '2026-12-20T12:44:00+09:00', baselineSince: '2026-10-31', items } });
+  const opts = { path: `/mcp/${TOKEN}`, env, now: new Date('2026-12-20T05:00:00Z') };
+  const t = (await call('kr_official', {}, opts)).text;
+  assert.match(t, /〔합친 화면이라 긴 줄은 220자까지, 긴 원문 주소는 생략 — section=으로 그 구역만 보면 전문〕/);
+  assert.match(t, /규칙 3줄 접음 — section=factory·gazette·law로 보면 전문/);
+  assert.match(t, /원문: \(주소가 길어 생략 — section=으로 그 구역만 보면 나옴\)/);
+  assert.ok((t.match(/^- 2026-12-18 · 기후에너지환경부/gm) ?? []).length > 2);
+  assert.doesNotMatch(t, /응답 예산 2만 자 초과로 잘림/);
+  assert.match(t, /\[국회 회의록\]/);
+  assert.ok(t.length <= 19500);
+  // section=으로 좁히면 주소가 그대로 나온다
+  const one = (await call('kr_official', { section: 'gazette', limit: 3 }, opts)).text;
+  assert.match(one, /contentId=I0&tocId=I0/);
+  assert.doesNotMatch(one, /주소가 길어 생략/);
 });
 
 test('kr_official(12-20): 합친 기본 조회에서는 하위 구역 규칙 줄을 한 줄로 접고, section=으로 그 구역만 보면 전문', async () => {
