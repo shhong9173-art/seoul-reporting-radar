@@ -1504,7 +1504,7 @@ export function auEprSection(epr, events, q = '', limit = 8, showAll = false, fr
     if (shown.length) out.push(`   최근 문서: ${shown.map(docLine).join(' · ')}`);
     if (named.length) out.push(`   그 밖에 출입처 이름이 든 문서: ${named.map(docLine).join(' · ')}`);
     // 기자 컴퓨터가 올린 PDF에서 읽은 한국·출입처 대목(au_epr_docs.py) — 의견서는 낸 쪽의 주장이다. 최근 문서부터 3건(show_all이면 전부)
-    for (const d of docs.filter((x) => read(c, x)).slice(0, showAll ? 20 : 3)) {
+    for (const d of docs.filter((x) => read(c, x)).slice(0, showAll ? 20 : Math.min(3, limit))) {  // 12-20: 줄여 싣는 합친 화면에서도 3건씩 남아 호주 구역에서 잘렸다
       const t = read(c, d);
       const n = showAll ? 6 : 2;
       if ((t.excerpts ?? []).length) {
