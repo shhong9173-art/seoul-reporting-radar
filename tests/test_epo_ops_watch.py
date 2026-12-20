@@ -465,6 +465,21 @@ class ApplicantRules(unittest.TestCase):
                       ["POSCO INTERNATIONAL CORP"], ["주식회사 포스코모빌리티솔루션"]):
             self.assertFalse(w.accepted(names, rule), names)
 
+    def test_solus_or_query_and_rule_12_20(self):
+        # 12-20 기자 명시 출입처 솔루스첨단소재 — 모회사와 전지박 자회사(Volta Energy Solutions) 이름을 OR로 한 번에 묻는다
+        import json
+        cfg = json.loads((Path(__file__).resolve().parents[1] / "data" / "epo_ops_watch.json").read_text(encoding="utf-8"))
+        rule = next(c for c in cfg["companies"] if c["company"] == "솔루스첨단소재")
+        start, end = dt.date(2026, 11, 14), dt.date(2026, 12, 19)
+        self.assertEqual(w.query(rule, start, end),
+                         '(pa="Solus Advanced Materials" or pa="Volta Energy Solutions") and pd within "20261114 20261219" and (pn=EP or pn=WO)')
+        self.assertTrue(w.query_us(rule, start, end).endswith(" and pn=US"))
+        self.assertEqual(w.query({"query": "POSCO"}, start, end), 'pa="POSCO" and pd within "20261114 20261219" and (pn=EP or pn=WO)')   # 하나는 그대로
+        for names in (["SOLUS ADVANCED MATERIALS CO LTD"], ["VOLTA ENERGY SOLUTIONS S A R L"], ["솔루스첨단소재 주식회사"]):
+            self.assertTrue(w.accepted(names, rule), names)
+        for names in (["SOLUS INDUSTRIAL INNOVATIONS LLC"], ["VOLTA INC"], ["CIRCUIT FOIL LUXEMBOURG"]):
+            self.assertFalse(w.accepted(names, rule), names)
+
     def test_stored_publications_are_rechecked_against_current_rules(self):
         cfg = {"companies": [{"company": "포스코", "query": "POSCO", "accept": r"^POSCO(?: HOLDINGS)?(?:[ ,]*(?:INC|CO|CORP|LTD)\.?)*\s*$"},
                              {"company": "현대자동차", "query": "Hyundai Motor", "accept": "HYUNDAI MOTOR"}]}
