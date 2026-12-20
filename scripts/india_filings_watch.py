@@ -134,6 +134,9 @@ ADDRESS_ONLY = re.compile(r"^(?:Date\s*:.{0,40}?)?\s*To,?\s.{0,400}(?:Stock Exch
 GROUP_DISCLAIMER = re.compile(r"^.{0,300}?\bDisclaimer\s*:.{0,500}?\b(?:liable|liability)\b[^.]{0,300}\.\s*", re.S | re.I)
 
 
+EVENT_HEAD = re.compile(r"( · 첨부 첫머리 「)[^」]*」")
+
+
 def strip_letterhead(text):
     t = LETTERHEAD.sub("", text, count=1).strip()
     m = SUBJECT_START.search(t[:600])
@@ -236,7 +239,13 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
         except (TypeError, ValueError):
             pass
     # 저장분도 지금 규칙으로 다시 매긴다 — 11-21 RTA(명의개서 대리인) 주소 변경을 C로 바꾼 뒤에도 11-20 저장분이 B로 radar_today·역추적에 남았다
+    # 12-20 운영: #2218(그룹 머리글·면책 문구 떼기) 전에 저장된 12-09 보도자료 첫머리가 여전히 「Hyundai Motor Group 12 Heolleung-ro …
+    # Disclaimer: …」로 보였다 — 저장분 첫머리에도 지금 떼기 규칙을 다시 적용한다(떼기는 거듭 적용해도 그대로)
     for rec in known.values():
+        if isinstance(rec.get("excerpt"), str) and rec["excerpt"]:
+            ex = strip_letterhead(rec["excerpt"])
+            if ex and ex != rec["excerpt"]:
+                rec["excerpt"], rec["restripped"] = ex, stamp
         t = tier_of(rec)
         if t != rec.get("tier"):
             rec["tier"], rec["retiered"] = t, stamp
@@ -244,6 +253,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
         rec = known.get(e.get("id"))
         if rec and e.get("tier") != rec["tier"]:
             e["tier"] = rec["tier"]
+        if rec and rec.get("excerpt") and isinstance(e.get("text"), str):
+            e["text"] = EVENT_HEAD.sub(lambda m: f"{m.group(1)}{rec['excerpt'][:240]}」", e["text"], count=1)
     pdfs = 0
     for x in rows:
         comp = beat_of(x["company"])
