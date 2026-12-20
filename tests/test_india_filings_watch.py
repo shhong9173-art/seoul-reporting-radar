@@ -186,6 +186,10 @@ class Run(unittest.TestCase):
         doc2 = w.run(at + dt.timedelta(hours=10), doc, get=get2, sleep=lambda s: None)
         self.assertEqual((doc2["status"], doc2["checks"][0]["status"]), ("complete", "ok"))
         self.assertEqual(doc2["checks"][0]["reset"], "RSS가 인도 자정(03:30 KST)에 새로 시작 — 직전 실행(03:10) 뒤 20분은 못 봄")
+        # 12-20 운영: 실행 시각에 초가 붙으면(03:10:50) 분을 내려 '03:10 뒤 19분'으로 적혔다 — 올려서 20분
+        doc3 = w.run(at + dt.timedelta(seconds=50), None, get=fake(rss(HMIL_TRANSCRIPT, late))[0], sleep=lambda s: None)
+        doc4 = w.run(at + dt.timedelta(hours=10), doc3, get=fake(rss(first, HMIL_BOARD))[0], sleep=lambda s: None)
+        self.assertEqual(doc4["checks"][0]["reset"], "RSS가 인도 자정(03:30 KST)에 새로 시작 — 직전 실행(03:10) 뒤 20분은 못 봄")
 
 
     def test_gap_only_over_the_indian_weekend_is_a_note_11_23(self):

@@ -218,7 +218,8 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
             oldest = dt.datetime.fromisoformat(span["oldest"]).astimezone(KST)
             if oldest >= reset and (reset - last) <= dt.timedelta(minutes=60):
                 gap = False
-                reset_note = f"RSS가 인도 자정(03:30 KST)에 새로 시작 — 직전 실행({last.astimezone(KST):%H:%M}) 뒤 {int((reset - last).total_seconds() // 60)}분은 못 봄"
+                # 12-20: 분은 올림 — 실행 시각이 03:10:50이면 내림(19분)과 화면의 '03:10'이 맞지 않았다(03:10+19분=03:29)
+                reset_note = f"RSS가 인도 자정(03:30 KST)에 새로 시작 — 직전 실행({last.astimezone(KST):%H:%M}) 뒤 {-int(-(reset - last).total_seconds() // 60)}분은 못 봄"
             elif weekend_only(last, oldest, oldest.astimezone(IST).replace(hour=0, minute=0, second=0, microsecond=0) if len(rows) < FULL_DAY_MAX else None):
                 gap = False
                 reset_note = (f"RSS가 인도 자정(03:30 KST)에 새로 시작 — 직전 실행({last.astimezone(KST):%m-%d %H:%M}) 뒤 인도 토·일 구간만 못 봄"
