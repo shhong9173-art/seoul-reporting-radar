@@ -630,6 +630,8 @@ MERGER_NAMES = [
     ("한화솔루션", r"HANWHA SOLUTIONS|HANWHA Q ?CELLS|\bQCELLS\b"), ("OCI", r"\bOCI (?:HOLDINGS|COMPANY|CO)\b"), ("LG화학", r"\bLG CHEM"),
     ("롯데케미칼", r"LOTTE CHEMICAL(?!\s*TITAN)"), ("금호석유화학", r"KUMHO PETROCHEMICAL"), ("S-OIL", r"\bS-OIL\b"), ("SK이노베이션", r"SK INNOVATION"),
     ("HD현대오일뱅크", r"HYUNDAI OILBANK"), ("태광", r"TAEKWANG"), ("DL케미칼", r"DL CHEMICAL"), ("동성케미칼", r"DONGSUNG CHEMICAL"),
+    # 12-20 기자 명시: 솔루스첨단소재 — 전지박 자회사 Volta Energy Solutions(룩셈부르크·헝가리·캐나다, 2026.09 분기보고서 주요 종속회사)도 당사자로
+    ("솔루스첨단소재", r"SOLUS ADVANCED MATERIALS|VOLTA ENERGY SOLUTIONS"),
 ]
 
 
