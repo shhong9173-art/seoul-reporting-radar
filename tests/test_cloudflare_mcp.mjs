@@ -4786,7 +4786,7 @@ test('trade_remedies(12-20): 구역마다 1건으로도 넘치면 검증 상태 
   const fr = many(3, (i) => ({ id: `fr:${i}`, date: day, title: `Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results (${i})`,
     url: `https://www.federalregister.gov/documents/2026/12/04/2026-2${i}/certain-hot-rolled`,
     named: ['포스코', '현대제철', '동국제강', '세아제강', 'KG스틸'].map((company) => ({ company, mentions: 2, lines: [long('POSCO Hyundai Steel mandatory respondents'), long('affiliated producers and exporters of record')] })) }));
-  const doc = { schema: 'trade_remedy/v1', generatedAt: NOW.toISOString(), quotas: [], notices: [], checks: [{ source: '미국 관보', status: 'ok' }], federalRegister: fr,
+  const doc = { schema: 'trade_remedy/v1', generatedAt: NOW.toISOString(), quotas: [], notices: [], checks: [...many(25, (k) => ({ source: `감시 원천 ${k}번 공고 목록`, status: 'ok', returned: k })), { source: '캐나다 CBSA 덤핑·보조금 조사', status: 'failed', returned: 22, error: 'ConnectTimeout' }], federalRegister: fr,
     events: [{ id: 'in-dgtr:1', pageId: 'in-dgtr', country: '인도', label: '인도 DGTR 반덤핑 조사', detectedAt: NOW.toISOString(), text: 'Initiation of anti-dumping investigation concerning imports of hot rolled flat products from Korea RP', url: 'https://www.dgtr.gov.in/x/1' }],
     ktc: { checkedAt: NOW.toISOString(), cases: [], news: [], meetings: [{ title: '제481차 무역위원회 개최 안내', meetingOn: day, url: 'https://www.ktc.go.kr/m/1',
       agenda: many(8, (i) => ({ kind: '의결', text: `중국산 ${'냉간압연 스테인리스 강판 및 아연도금 강판과 그 밖의 표면처리 강판 '.repeat(12)}예비판정 ${i}` })) }] },
@@ -4796,6 +4796,7 @@ test('trade_remedies(12-20): 구역마다 1건으로도 넘치면 검증 상태 
   assert.doesNotMatch(t, /응답 예산 2만 자 초과로 잘림/);
   assert.match(t, /〔응답 예산\(2만 자\)을 넘어 구역마다 1건씩만 실음[^\n]*\n〔그래도 넘어 구역마다 붙는 검증 상태 줄을 빼고/);
   assert.doesNotMatch(t, /\n {3}검증 상태: /);
+  assert.match(t, /\n원천: 정상 25곳 · 실패·이상 1곳: 캐나다 CBSA 덤핑·보조금 조사 failed\(22, ConnectTimeout\)\(원천 이름 전부는 section=로\)\n/);
   assert.match(t, /…\(줄임\)/);
   assert.match(t, /\n\[감지된 변화 · 감지일 기준 최근 \d+일\] 1건/);
   assert.match(t, /\n다음: 원문은 source_document로 연다/);
