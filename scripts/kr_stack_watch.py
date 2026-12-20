@@ -497,6 +497,48 @@ def note_later_resumes(events, sites=None):
             d["text"] = text
 
 
+# 12-20 운영: 포스코 포항 14·15번 '장기 초과'(B)는 알린 때(12-19 23:00 측정) 글 그대로라, 12-20 11:00에도 넘고 있는지(76.87·86.21)
+# 그 줄만 봐선 몰랐다. 줄 끝에 그 뒤 형편을 적는다 — 아직 같은 초과가 이어지면 '이후 계속 초과', 끝났으면 '이후 기준 안'.
+EXCEED_AFTER_TAIL = re.compile(r" — 이후 (?:계속 초과|기준 안)\([^()]*\)")
+EXCEED_LONG_ID = re.compile(r"^stk:exceedlong:(.+):([^:]+):([^:]+):(\d{4}-\d\d-\d\d \d\d:\d\d)$")
+EXCEED_TAIL_AT = " · 실시간 자동측정 값"
+
+
+def note_exceed_progress(events, sites):
+    """'배출허용기준 장기 초과' 줄에 알린 뒤 형편을 꼬리말로 붙인다(다시 돌려도 꼬리말 하나). 사업장·배출구 기록이 없으면 그대로 둔다."""
+    for e in events:
+        m = EXCEED_LONG_ID.match(str(e.get("id") or ""))
+        if not m:
+            continue
+        sid, code, pol, start = m.groups()
+        site = (sites or {}).get(sid)
+        st = ((site or {}).get("stacks") or {}).get(code) if isinstance(site, dict) else None
+        if not isinstance(st, dict):
+            continue
+        text = str(e.get("text") or "")
+        had = EXCEED_AFTER_TAIL.search(text)
+        base = EXCEED_AFTER_TAIL.sub("", text)
+        log = [x for x in site.get("exceedLog") or [] if isinstance(x, dict) and str(x.get("stack")) == code
+               and x.get("pollutant") == pol and str(x.get("at") or "")[:16] >= start]
+        last = log[-1] if log else None
+        lv = f"{str(last['at'])[5:16]} {last['value']:g}" if last and isinstance(last.get("value"), (int, float)) else None
+        ep = (st.get("exceed") or {}).get(pol)
+        if isinstance(ep, dict) and str(ep.get("start"))[:16] == start and int(ep.get("count") or 0) <= LONG_EXCEED_RUNS:
+            tail = ""   # 알린 그 실행 — 줄 글이 곧 지금 형편
+        elif isinstance(ep, dict) and str(ep.get("start"))[:16] == start:
+            tail = f" — 이후 계속 초과({'마지막 측정 ' + lv + ' · ' if lv else ''}실행 {ep.get('count')}번"
+            tail += f"·{span_text(start, last['at'])}" if last else ""
+            tail += ")"
+        elif lv:
+            tail = f" — 이후 기준 안(마지막 초과 측정 {lv})"
+        elif had and had.group(0).startswith(" — 이후 기준 안"):
+            tail = had.group(0)
+        else:
+            tail = " — 이후 기준 안(마지막 초과 측정은 기록 밖)"
+        i = base.find(EXCEED_TAIL_AT)
+        e["text"] = base[:i] + tail + base[i:] if i >= 0 else base + tail
+
+
 def ratio_text(m, lim):
     """기준 대비 배수 글자. 1.1배 아래는 소수 둘째 자리까지 — 12-12 운영: OCI 광양 12번 일산화탄소 50.55/50이
     '기준의 1.0배'로 나와 넘지 않은 것처럼 읽혔다(1.01배)."""
@@ -1521,6 +1563,7 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
     retier_repeat_downs(allev)
     retier_short_downs(allev)
     note_later_resumes(allev, sites)
+    note_exceed_progress(allev, sites)
     fix_long_restart_notes(allev)
     fix_stored_josa(allev)
     cap_tiers(allev)

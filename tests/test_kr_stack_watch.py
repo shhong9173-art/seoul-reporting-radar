@@ -1163,6 +1163,24 @@ class TierCapTest(unittest.TestCase):
         _, weak = self.run_exceed([150.0] * 8)                              # 1.07배로 하루 → C
         self.assertEqual(weak[7], [("배출허용기준 장기 초과", "C")])
 
+    def test_long_exceedance_line_tells_what_came_after_12_20(self):
+        # 12-20 운영: 포스코 포항 14·15번 장기 초과 B는 12-19 23:00 측정 글 그대로라 12-20 11:00에도 넘는지(76.87) 그 줄만으론 몰랐다
+        doc, _ = self.run_exceed([150.0, 160.0] + [230.0] * 6)
+        long = lambda d: next(e for e in d["events"] if e["kind"] == "배출허용기준 장기 초과")
+        self.assertNotIn(" — 이후 ", long(doc)["text"])                       # 알린 그 실행엔 꼬리말 없음
+        for i, v in enumerate([240.0, 250.0], start=8):
+            t = T0 + dt.timedelta(hours=6 + 3 * i)
+            doc = w.run(CFG_SMALL, now=t + dt.timedelta(minutes=20), previous=doc, key="k", get=Api(world(t, dangjin=(v, 8.0, 0.1))), sleep=lambda s: None)
+        text = long(doc)["text"]
+        self.assertEqual(text.count(" — 이후 "), 1, text)
+        self.assertRegex(text, r" — 이후 계속 초과\(마지막 측정 \d\d-\d\d \d\d:\d\d 250 · 실행 10번·측정 27시간\) · 실시간 자동측정 값")
+        t = T0 + dt.timedelta(hours=6 + 3 * 10)
+        doc = w.run(CFG_SMALL, now=t + dt.timedelta(minutes=20), previous=doc, key="k", get=Api(world(t, dangjin=(100.0, 8.0, 0.1))), sleep=lambda s: None)
+        text = long(doc)["text"]
+        self.assertEqual(text.count(" — 이후 "), 1, text)
+        self.assertRegex(text, r" — 이후 기준 안\(마지막 초과 측정 \d\d-\d\d \d\d:\d\d 250\) · 실시간")
+        self.assertIn("실행 8번(측정 21시간) 연속 초과(처음 150)", text)       # 알린 글은 그대로
+
     def test_long_exceedance_after_restart_does_not_say_startup_value(self):
         # 11-22 운영: LG화학 52번 — 재가동 직후 처음 넘은 뒤 하루 내내 넘었는데 장기 초과 B에도 '가동 개시 직후 값일 수 있음'이 붙었다
         stored = {"id": "stk:exceedlong:x", "kind": "배출허용기준 장기 초과", "tier": "B",
