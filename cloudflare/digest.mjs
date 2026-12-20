@@ -3145,7 +3145,13 @@ function health(ctx, docs) {
     // 12-01: 원인을 확인해 둔 실패(수집기가 오류 뒤 ' · '로 붙인 확인 사정 — 한전 포털 전체 503)는 짧게 붙인다(우리 쪽 고장인지 바로 보이게)
     const causeOf = (c) => String(c.error ?? '').split(' · ').slice(1).join(' · ').replace(/\s+/g, ' ').trim().split(' — ')[0];
     const sinceNote = (f) => (Date.parse(f.since) < Date.parse(FAIL_TRACK_START) + 6 * 3600000 ? `${kstStamp(f.since)}(기록 시작) 전부터` : `${kstStamp(f.since)}부터`);
-    const shortCause = (cause) => (cause.length > 90 ? `${cause.slice(0, 89)}…` : cause);
+    // 12-20: 90자에서 그냥 자르면 한전 사정이 "첨부 이름도 '(…"처럼 따옴표 안에서 끊겼다 — 넘으면 90자 안의 마지막 쉼표·마침표 앞에서 끊는다
+    const shortCause = (cause) => {
+      if (cause.length <= 90) return cause;
+      const head = cause.slice(0, 89);
+      const at = Math.max(head.lastIndexOf(', '), head.lastIndexOf('. '));
+      return `${(at >= 30 ? head.slice(0, at) : head).trimEnd()}…`;
+    };
     const streakNote = (c) => {
       const f = streak(c);
       if (!f || !(f.n >= 3) || !Number.isFinite(Date.parse(f.since))) return '';
