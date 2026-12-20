@@ -6769,6 +6769,9 @@ test('reporter board /r/<token> and homepage fragment /b/open: no scripts, no re
   assert.match(frag, /^<style>/);
   assert.match(frag, /<div class="rb-sum" data-a="1" data-b="0" data-new="1">/);
   assert.match(frag, /<span class="rb-pv pnew">미보도 후보<\/span>/);
+  // 12-20: 홈페이지 탭 '읽는 법·규칙'이 12-18에 끈 구글을 아직 대조 채널로 적었다(radar_today 글은 12-18에 고침)
+  assert.match(frag, /보도 대조\(자동\)는 네이버 뉴스 API·빙에서\(구글 뉴스는 12-18부터 끔 — robots\.txt\) 항목 날짜 3일 전부터/);
+  assert.doesNotMatch(frag, /빙·구글에서/);
   assert.doesNotMatch(frag, new RegExp(key));
   assert.equal((await get(`/b/${key}`, { headers: { Origin: 'https://evil.example' } })).headers.get('Access-Control-Allow-Origin'), null);
   assert.equal((await get(`/b/${key}`, { method: 'POST', headers: { Origin: 'https://shhong9173-art.github.io' } })).status, 405);
