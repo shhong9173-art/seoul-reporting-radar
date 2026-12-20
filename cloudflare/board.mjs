@@ -6,6 +6,7 @@
 import { clampInt, safeEqual } from './common.mjs';
 import { corsHeaders, HOMEPAGE, loginConfigured, preflight, sessionOf, verifySession } from './auth.mjs';
 import { clipAt, convergenceRows, evidenceNote, kstStamp, radarTodayData, WATCHES } from './digest.mjs';
+import { leadSpan } from './overseas.mjs';
 
 const HEADERS = {
   'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store, private', 'Referrer-Policy': 'no-referrer',
@@ -125,7 +126,7 @@ function reverseHtml(d) {
 <p class="rb-lead">최근 14일 경쟁지 [단독] 가운데 레이더가 먼저 잡은 후보(자동). 같은 사실인지는 기자가 판정한다.</p>
 ${d.firsts.slice(0, 6).map((a) => `<article class="rb-card rb-rev"><div class="rb-top"><span class="rb-watch">${esc(a.source ?? '?')}</span><span class="rb-date">${esc(kstStamp(a.published))}</span></div>
 <h3>${esc(a.title ?? '')}</h3>
-<p>레이더가 <b>${esc(a.best.leadHours)}시간 먼저</b>: ${esc(kstStamp(a.best.seen))} ${esc(a.best.label)} — ${esc(clipAt(a.best.text ?? '', 140))}</p>
+<p>레이더가 <b>${esc(leadSpan(a.best.leadHours))} 먼저</b>: ${esc(kstStamp(a.best.seen))} ${esc(a.best.label)} — ${esc(clipAt(a.best.text ?? '', 140))}</p>
 <div class="rb-foot"><details><summary>Claude에 넘길 id</summary><code>기사 ${esc(a.articleId)}<br>레이더 ${esc(a.best.id)}</code></details></div></article>`).join('\n')}</section>`;
 }
 

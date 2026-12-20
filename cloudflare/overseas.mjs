@@ -902,6 +902,11 @@ export function reverseLeadText(text) {
     .replace(/^NHTSA 결함조사 defect investigation /, 'NHTSA 결함조사 ')
     .replace(/\s+/g, ' ').trim();
 }
+// 12-20 화면: 역추적 '(754.5시간 앞'(현대차 EUIPO 상표 — 기사보다 한 달 앞)은 며칠인지 바로 안 읽혔다. 사흘(72시간)을 넘으면 '약 N일'로 쓴다
+export function leadSpan(hours) {
+  const h = Number(hours);
+  return Number.isFinite(h) && h > 72 ? `약 ${Math.round(h / 24)}일` : `${hours}시간`;
+}
 export function reverseClip(text, n) {
   const t = String(text ?? '');
   return t.length <= n ? t : `${t.slice(0, n).replace(/\s+\S*$/, '')}…`;
@@ -2001,7 +2006,7 @@ export async function scoopReverse(ctx, args) {
   const outBeat = outBeatNote(every);
   const out = [`경쟁지 [단독] 자동 역추적 · 최근 ${days}일 ${rows.length}건${outBeat ? `(그 밖 ${outBeat.split('(')[0]})` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt, 48)}`,
     `먼저 잡은 후보 ${n('먼저 잡은 후보')}${numTally(rows)} · 같은 회사 항목만 ${n('같은 회사 항목만')} · 없음 ${n('없음')} · 회사 미상 ${n('회사 미상')} (레이더 기억 ${doc.memoryItems}건, 감시 ${loaded}/${Object.keys(doc.feedsLoaded ?? {}).length} 읽음${(doc.feedsFailed ?? []).length ? `, 실패 ${doc.feedsFailed.join('·')} — 미확인` : ''}${(doc.feedsEmpty ?? []).length ? `, 저장 결과 없음 ${doc.feedsEmpty.join('·')} — 그 감시 항목은 대조 못 함` : ''})`,
-    `원천별 먼저 잡은 후보: ${Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => `${k} ${v.length}건(중간 ${Math.round(med(v))}시간 앞)`).join(' · ') || '없음'}`,
+    `원천별 먼저 잡은 후보: ${Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => `${k} ${v.length}건(중간 ${leadSpan(Math.round(med(v)))} 앞)`).join(' · ') || '없음'}`,
     ...(outBeat ? [outBeat] : []),
     ...reverseTallyLines(rows),
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
@@ -2011,7 +2016,7 @@ export async function scoopReverse(ctx, args) {
     out.push(`\n[${v}] ${g.length}건`);
     for (const x of g.slice(0, v === '없음' && !want ? Math.min(limit, 8) : limit)) {
       out.push(`- ${kmd(x.published)} · ${x.source ?? ''} 「${x.title}」(${(x.companies ?? []).join('·')})`);
-      if (x.best) out.push(`   레이더: ${kmd(x.best.seen)} ${x.best.label} — ${reverseClip(reverseLeadText(x.best.text), 140)} (${x.best.leadHours}시간 앞${x.best.why?.length ? `, 겹친 낱말 ${x.best.why.join('·')}` : ''})${reverseNumbersNote(x.best)} · id ${x.best.id}${x.verdict === '먼저 잡은 후보' ? alertBeforeArticle(alerted, x.best.id, x.published, x.best.aka) : ''}`);
+      if (x.best) out.push(`   레이더: ${kmd(x.best.seen)} ${x.best.label} — ${reverseClip(reverseLeadText(x.best.text), 140)} (${leadSpan(x.best.leadHours)} 앞${x.best.why?.length ? `, 겹친 낱말 ${x.best.why.join('·')}` : ''})${reverseNumbersNote(x.best)} · id ${x.best.id}${x.verdict === '먼저 잡은 후보' ? alertBeforeArticle(alerted, x.best.id, x.published, x.best.aka) : ''}`);
     }
     if (g.length > limit) out.push(`… 남은 ${g.length - limit}건`);
   }
