@@ -44,7 +44,8 @@ BEAT_TEAMS = {
               "동국제강", "동국씨엠", "고려아연", "영풍"),
     "전력·에너지": ("HD현대일렉트릭", "LS일렉트릭", "대한전선", "LS전선", "LS MnM", "LS지주",
                "두산에너빌리티", "GS", "GS칼텍스", "S-OIL", "SK이노베이션", "HD현대오일뱅크"),
-    "화학·소재": ("한화솔루션", "OCI", "OCI홀딩스", "태광", "동성케미칼", "DL케미칼", "LG화학", "롯데케미칼", "금호석유화학"),
+    "화학·소재": ("한화솔루션", "OCI", "OCI홀딩스", "태광", "동성케미칼", "DL케미칼", "LG화학", "롯데케미칼", "금호석유화학",
+               "솔루스첨단소재"),
 }
 BEAT_TO_TEAM = {name: team for team, names in BEAT_TEAMS.items() for name in names}
 # Exact legal/registry spellings seen in DART company fields (whole-field match only).

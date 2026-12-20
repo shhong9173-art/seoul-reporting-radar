@@ -45,7 +45,10 @@ BEATS={
        "LG화학","롯데케미칼","금호석유화학","S-Oil","HD현대오일뱅크",
        # 11-04: 기자 명시 출입처 '태광'의 DART 법인명. 고유번호 00153393(상장 003240)을
        # OpenDART 공시 목록·정기보고서 회사명으로 확인. 태광실업·대한화섬 등은 별개 법인이라 넣지 않음.
-       "태광산업")
+       "태광산업",
+       # 12-20 기자 명시: 솔루스첨단소재(옛 두산솔루스, 2020-12 사명 변경 — 전지박·OLED 소재). 고유번호는 공식 corpCode.xml에서
+       # 정확한 법인명으로만 찾는다(dart_corp_registry.py) — 못 찾으면 그 회사는 미확인으로 남는다.
+       "솔루스첨단소재")
 }
 TARGETS={name:group for group,names in BEATS.items() for name in names}
 if sum(map(len,BEATS.values()))!=len(TARGETS):
