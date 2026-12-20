@@ -120,7 +120,9 @@ def aggregate(rows):
             a["base"].add(odi)
             if fire:
                 model_fire[(make, model)]["base"].add(odi)
-    return (recent_from, end), {"parts": agg, "fire": model_fire}
+    # 12-20: 최근 창은 recent_from 다음 날부터 end까지 28일(d > recent_from)인데 첫날을 recent_from으로 적어 화면에
+    # '최근 28일(2026-11-18~2026-12-16)' — 29일로 읽혔다. 적는 창은 실제로 센 첫날·끝날
+    return (recent_from + dt.timedelta(days=1), end), {"parts": agg, "fire": model_fire}
 
 
 # NHTSA 온라인 신고서가 답 앞에 붙이는 질문 문구(12-13: 기아 카니발 하이브리드 신고 발췌 220자 절반이

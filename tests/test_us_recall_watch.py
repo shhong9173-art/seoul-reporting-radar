@@ -312,7 +312,10 @@ def cget(blob=None, status=200):
 class Complaints(unittest.TestCase):
     def test_spikes_by_model_with_recall_overlap_and_fire(self):
         doc, check = cm.collect(NOW, None, RECALL_ROWS, get=cget())
-        self.assertEqual((check["status"], doc["files"], doc["window"]), ("ok", ["2025-2026"], ["2026-09-29", "2026-10-27"]))
+        self.assertEqual((check["status"], doc["files"], doc["window"]), ("ok", ["2025-2026"], ["2026-09-30", "2026-10-27"]))
+        # 12-20: 적는 창의 첫날·끝날을 모두 세면 WINDOW_DAYS(28)일 — 전엔 첫날을 하루 앞으로 적어 29일로 읽혔다
+        a, b = (dt.date.fromisoformat(x) for x in doc["window"])
+        self.assertEqual((b - a).days + 1, cm.WINDOW_DAYS)
         by = {x["model"]: x for x in doc["spikes"]}
         self.assertEqual(set(by), {"SANTA FE HYBRID", "SORENTO", "TRAX"})  # 투싼(평소 수준)·포드(출입처 아님) 없음
         sf = by["SANTA FE HYBRID"]
