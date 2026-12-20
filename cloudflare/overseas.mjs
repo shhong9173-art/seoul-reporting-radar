@@ -1598,7 +1598,22 @@ export async function tradeRemedies(ctx, args) {
     if (typeof t !== 'string') return t;
     text = t;
   }
+  if (text.length > MAX_TEXT - 500) text = compactSqueezed(text);
   return textResult(text);
+}
+
+// 12-20 운영: 구역마다 1건으로 줄여도 2만 자를 넘어 호주 구역·감지된 변화·다음 줄이 잘렸다(무역구제 12-20 12:44).
+// 마지막 단계로 구역마다 붙는 '검증 상태' 줄을 빼고, 원천·규칙·주소가 든 줄 말고 300자 넘는 줄은 앞 280자만 싣는다.
+// 구역을 고르면(section=) 검증 상태와 줄 전문이 그대로 나온다.
+export function compactSqueezed(text) {
+  const out = [];
+  for (const l of String(text).split('\n')) {
+    if (/^\s+검증 상태: /.test(l)) continue;
+    if (l.length > 300 && !/^(원천|규칙): /.test(l) && !/https?:\/\//.test(l)) { out.push(`${l.slice(0, 280)}…(줄임)`); continue; }
+    out.push(l);
+    if (l.startsWith('〔응답 예산(2만 자)을 넘어')) out.push('〔그래도 넘어 구역마다 붙는 검증 상태 줄을 빼고 300자 넘는 줄은 줄였다 — 검증 상태와 줄 전문은 section=로 고르면 나온다〕');
+  }
+  return out.join('\n');
 }
 
 async function tradeRemediesBody(ctx, args, squeezed = 0, raw = false) {
