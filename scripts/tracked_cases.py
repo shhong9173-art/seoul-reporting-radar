@@ -5,6 +5,7 @@
 탐침 #2108(12-18): 대법원 사건 JSON(robots 허용·요청 간격 1초)과 CourtListener 사건 기록 API(토큰, 최근 20줄)가 모두 열린다.
 
 - 설정: data/tracked_cases.json(사건마다 출입처·근거·보도 대조 낱말). 실행마다 사건 하나에 한 번씩 부른다.
+  12-20: CourtListener 사건 id를 모르면 법원·사건 번호(court·docketNumber)만 적는다 — 첫 실행에 검색 API(RECAP)로 한 번 찾아 저장하고 다음부터 그 id.
 - 새 기록: 처음 보는 기록(CourtListener 기록 id, 대법원은 날짜+글)만. 사건을 처음 읽을 때는 기준선이지만 날짜가 지난 14일 안이면 새 기록(AGENTS.md 12-01).
 - 등급: 대법원 회의 배정·결정(기각·허가·의견 요청)과 합의·승인·판결·기각·병합 재판 일정은 A, 대리인·기록 사본·기한 연장 같은 절차 기록은 C, 나머지 B.
 - 결과는 기자 전용 저장소(us-litigation의 tracked 구역)로만. 공개 로그는 건수만. 조회 실패는 0건이 아니다.
@@ -108,6 +109,27 @@ def _scotus(case, get, sleep, linked=None):
         key = "sc:" + hashlib.sha1(f"{date}|{text}".encode("utf-8")).hexdigest()[:16]
         out.append({"key": key, "date": date, "text": text[:600], **({"conference": conference_of(text)} if conference_of(text) else {})})
     return out
+
+
+def norm_docket_no(value):
+    """연방지법 사건 번호 꼴 맞추기: '2:23-cv-00539-JRG-RSP'·'2:23-cv-539' → '2:23-cv-539'(판사 꼬리·앞자리 0을 뗀다)."""
+    m = re.search(r"(\d+):(\d{2})-([a-z]{2,3})-0*(\d+)", str(value or ""), re.I)
+    return f"{m.group(1)}:{m.group(2)}-{m.group(3).lower()}-{int(m.group(4))}" if m else str(value or "").strip().lower()
+
+
+def _resolve_docket(case, token, cl_call, budget, get, sleep):
+    """12-20: 설정에 CourtListener 사건 id가 없고 법원·사건 번호만 있으면 검색 API(type=r)로 한 번 찾는다.
+    법원 id와 사건 번호가 꼭 같은 결과의 사건 id가 하나일 때만 쓴다(없거나 여럿이면 실패 — 0건이 아니라 미확인)."""
+    want, court = norm_docket_no(case.get("docketNumber")), str(case.get("court") or "").strip().lower()
+    body, err = cl_call(f"{CL_BASE}/search/", token, budget, params={"q": f'docketNumber:"{case.get("docketNumber")}"', "type": "r", "court": court},
+                        get=get, sleep=sleep)
+    if err:
+        raise RuntimeError(err)
+    ids = {r.get("docket_id") for r in (body or {}).get("results") or [] if isinstance(r, dict) and r.get("docket_id")
+           and str(r.get("court_id") or "").lower() == court and norm_docket_no(r.get("docketNumber")) == want}
+    if len(ids) != 1:
+        raise RuntimeError(f"사건 번호 {case.get('docketNumber')} 찾기 {len(ids)}건")
+    return ids.pop()
 
 
 def _courtlistener(case, token, cl_call, budget, get, sleep):
@@ -221,11 +243,15 @@ def collect(cases, token, now, previous, *, cl_call, budget, get=None, sleep=tim
     out_cases, checks = [], []
     linked = set()          # 추적 중인 대법원 사건과 이어진 번호 — 자동 발견 목록에서 뺀다
     for case in cases:
+        last = case is cases[-1]
         old = prev_cases.get(case["id"]) or {}
         first = case["id"] not in seen
         order = list(seen.get(case["id"]) or [])
         known = set(order)
         try:
+            if case["source"] == "courtlistener" and not case.get("docket"):
+                # 12-20: 법원·사건 번호만 적은 사건 — 지난 실행에 찾은 id가 있으면 그것, 없으면 이번에 한 번 찾는다
+                case = {**case, "docket": old.get("docket") or _resolve_docket(case, token, cl_call, budget, get, sleep)}
             rows = _scotus(case, get, sleep, linked) if case["source"] == "scotus" else _courtlistener(case, token, cl_call, budget, get, sleep)
             err = None
         except Exception as e:  # noqa: BLE001
@@ -255,9 +281,10 @@ def collect(cases, token, now, previous, *, cl_call, budget, get=None, sleep=tim
         kept = sorted(entries.values(), key=lambda x: (x.get("date") or "", x.get("number") or 0), reverse=True)[:KEEP_ENTRIES]
         conf = next((x.get("conference") for x in kept if x.get("conference")), None)
         out_cases.append({**{k: case.get(k) for k in ("id", "label", "beat", "source", "url", "checkTerms", "why", "docket", "case", "discovered")},
+                          **{k: case[k] for k in ("court", "docketNumber") if case.get(k)},
                           "checkedAt": stamp if not err else old.get("checkedAt"), "status": "failed" if err else "ok",
                           **({"error": err} if err else {}), **({"conference": conf} if conf else {}), "entries": kept})
-        if case is not cases[-1]:
+        if not last:
             sleep(1.0)
     if disc_check:
         checks.append(disc_check)
