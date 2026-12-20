@@ -55,7 +55,9 @@ PLAIN_REASON = re.compile(r"단순\s*(추가)?\s*취득\s*(/|및|·)?\s*(처분)
 # 12-12 운영: 태광 대신인터내셔날 「장내매수 및 자기주식 소각으로 인한 지분율 변동」(+1.07%p)이 [사유: 특수관계]만 —
 # 소각은 발행주식이 줄어 보유비율이 저절로 오른 몫이라, 비율 증가를 매수로만 읽지 않게 사유 낱말에 '자사주 소각'을 앞세운다
 CANCEL = re.compile(r"(?:자기\s*주식|자사주)\s*(?:의\s*)?소각|주식\s*소각")
-TOP_EXEC = re.compile(r"회장|부회장|사장|대표이사")
+# 12-20: '사장'이 '부사장' 안에도 있어 금호석유화학 박주형 부사장 보고가 [최고경영진]으로 떴다 — 부사장은 최고경영진이 아니다.
+TOP_EXEC = re.compile(r"회장|(?<!부)사장|대표이사")
+CONTROLLING = re.compile(r"사실상\s*지배주주")
 GROUP_MIN = 5  # same company, same day, this many insider reports → one grouped line
 TREASURY_COMP = re.compile(r"임직원|임원|직원|보상|상여|성과|우리사주|스톡|주식\s*기준|임금\s*협상|단체\s*교섭|임단협|회사\s*주식\s*지급|주식\s*지급")
 # 임단협 타결에 따른 전 직원 주식 지급(11-04 첫 화면: 기아 1,754,496주·현대차 917,385주 — 보유분 거의 전부)은 해마다 임단협 결과와 함께
@@ -196,6 +198,8 @@ def insider_item(company, team, row, start):
             tags.append("[주요주주]")
         if moved and TOP_EXEC.search(role):
             tags.append("[최고경영진]")
+        elif moved and CONTROLLING.search(role):
+            tags.append("[사실상 지배주주]")  # DART가 적은 신분 그대로 — 직책이 부사장이라도 오너 일가 보고는 숨기지 않는다
     return {
         "company": company, "team": team, "kind": "임원·주요주주", "date": date,
         "receiptNo": str(row.get("rcept_no") or ""), "reporter": reporter, "role": role[:80],
