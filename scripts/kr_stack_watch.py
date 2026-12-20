@@ -710,6 +710,21 @@ OLD_LONG_RESTART_NOTE = " — 처음 넘은 값은 '가동중지'·멈춤이던 
 LONG_SPAN_OLD = re.compile(r"측정 (\d{4}-\d{2}-\d{2} \d{2}:\d{2})\).*?— (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) 측정부터 이 감시의 실행 (\d+)번\(약 하루\)")
 
 
+# 12-20 화면: #2187(12-19 10:58 KST) 전에 저장된 초과 줄이 '85.09이 배출허용기준 14을'·'134.54이 … 42을'로 남았다 — 저장된 글자도 지금 규칙으로
+OLD_JOSA = re.compile(r"측정값 (\d+(?:\.\d+)?)[이가] 배출허용기준 (\d+(?:\.\d+)?)[을를] 넘음")
+
+
+def fix_stored_josa(events):
+    """저장해 둔 배출허용기준 초과 줄(처음·지속·장기)의 숫자 뒤 조사를 num_josa로 다시 붙인다."""
+    for e in events:
+        if not str(e.get("kind") or "").startswith("배출허용기준"):
+            continue
+        text = str(e.get("text") or "")
+        fixed = OLD_JOSA.sub(lambda m: f"측정값 {num_josa(m.group(1), '이가')} 배출허용기준 {num_josa(m.group(2), '을를')} 넘음", text)
+        if fixed != text:
+            e["text"] = fixed
+
+
 def fix_long_restart_notes(events):
     """저장해 둔 '배출허용기준 장기 초과'의 재가동 꼬리말을 장기 초과용으로 고쳐 쓴다(11-22 12:20에 나온 LG화학 52번).
     12-20: 옛 꼬리말 '(그 뒤 약 하루 계속 넘음)'과 #2244 전 기간 글자 '실행 8번(약 하루)'도 지금 글자로 고친다."""
@@ -1507,6 +1522,7 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
     retier_short_downs(allev)
     note_later_resumes(allev, sites)
     fix_long_restart_notes(allev)
+    fix_stored_josa(allev)
     cap_tiers(allev)
     total_terms = sum(len(c["terms"]) for c in cfg["companies"])
     if stopped:
