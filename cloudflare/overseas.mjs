@@ -3537,24 +3537,30 @@ export async function krOfficial(ctx, args) {
 // 지자체 공고 본문·지방의회 대목(300자씩) 같은 긴 줄이 자리를 먹어서. 넘칠 때는 건수를 줄이기 전에 긴 줄부터 줄인다:
 // 맨 위 규칙은 한 줄로 접고, 200자 넘는 원문 주소는 생략(section=으로 그 구역만 보면 나옴), 주소 없는 들여쓴 줄은 220자까지.
 // '검증 상태' 줄은 그대로 둔다. section=·limit=을 준 조회는 이 함수를 거치지 않는다.
-export function compactCombined(text) {
+export function compactCombined(text, topHint = 'factory·gazette·law로') {
   const lines = String(text).split('\n');
   const firstSec = lines.findIndex((l) => l.startsWith('['));
   const head = firstSec < 0 ? lines.length : firstSec;
-  const topRules = lines.slice(0, head).filter((l) => l.startsWith('규칙: ')).length;
+  const isRule = (l) => l.startsWith('규칙: ');
   const out = [];
-  let folded = false;
-  lines.forEach((l, i) => {
-    if (i < head && l.startsWith('규칙: ') && topRules >= 2) {
-      if (!folded) { folded = true; out.push(`규칙 ${topRules}줄 접음 — section=factory·gazette·law로 보면 전문`); }
-      return;
+  for (let i = 0; i < lines.length; i += 1) {
+    const l = lines[i];
+    // 2줄 넘게 이어진 '규칙:' 줄은 한 줄로 접는다(맨 위는 topHint, 구역 안은 그 구역 section=)
+    if (isRule(l)) {
+      let j = i;
+      while (j < lines.length && isRule(lines[j])) j += 1;
+      if (j - i >= 2) {
+        out.push(`규칙 ${j - i}줄 접음 — ${i < head ? `section=${topHint}` : 'section=으로 그 구역만'} 보면 전문`);
+        i = j - 1;
+        continue;
+      }
     }
     if (i === head - 1 && l === '') out.push('〔합친 화면이라 긴 줄은 220자까지, 긴 원문 주소는 생략 — section=으로 그 구역만 보면 전문〕');
-    if (!/^\s{2,}/.test(l) || /^\s*검증 상태/.test(l)) { out.push(l); return; }
+    if (!/^\s{2,}/.test(l) || /^\s*검증 상태/.test(l)) { out.push(l); continue; }
     const m = l.match(/^(\s*.*?원문[^:]*:\s*)(https?:\/\/\S+)(.*)$/);
-    if (m && m[2].length > 200) { out.push(`${m[1]}(주소가 길어 생략 — section=으로 그 구역만 보면 나옴)${m[3]}`); return; }
+    if (m && m[2].length > 200) { out.push(`${m[1]}(주소가 길어 생략 — section=으로 그 구역만 보면 나옴)${m[3]}`); continue; }
     out.push(!/https?:\/\//.test(l) && l.length > 220 ? `${l.slice(0, 219)}…` : l);
-  });
+  }
   return out.join('\n');
 }
 
@@ -4194,11 +4200,14 @@ export async function krSignals(ctx, args) {
   if (section || hasLimit) return krSignalsBody(ctx, args);
   let text = await krSignalsBody(ctx, args, 0, true);
   if (typeof text !== 'string') return text;
+  // 12-20 저녁: 국내 공식과 같게 — 넘치면 규칙 줄·긴 줄부터 줄이고, 그래도 넘칠 때 건수를 줄인다
+  const compact = (t) => compactCombined(t, 'kepco·g2b·nps·price·exec 등으로');
+  if (text.length > MAX_TEXT - 500) text = compact(text);
   for (const lim of [10, 5, 3, 2, 1]) {
     if (text.length <= MAX_TEXT - 500) break;
     const t = await krSignalsBody(ctx, { ...args, limit: lim }, lim, true);
     if (typeof t !== 'string') return t;
-    text = t;
+    text = compact(t);
   }
   return textResult(text);
 }
