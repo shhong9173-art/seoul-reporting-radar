@@ -3907,10 +3907,10 @@ async function reportNotesSection(ctx, q, days, limit) {
 }
 
 // 임원 명단 변화(kr-exec feed): 출입처 정기보고서 '임원 현황'을 바로 앞 보고서와 비교한 것. kr_signals 아래(section=exec).
-async function execSection(ctx, q, days, limit, showAll = false) {
+async function execSection(ctx, q, days, limit, showAll = false, brief = false) {
   const doc = await readFeed(ctx, 'kr-exec');
-  if (!doc) return ['\n[임원 명단 변화(정기보고서)] 아직 수집 전 — 미확인(평일 07:50·21:50)', ...(await execCheckSection(ctx, q, limit)), ...(await execMarketSection(ctx, q, days, limit, showAll))];
-  if (doc.broken) return ['\n[임원 명단 변화(정기보고서)] 저장 결과 형식 오류 — 미확인', ...(await execCheckSection(ctx, q, limit)), ...(await execMarketSection(ctx, q, days, limit, showAll))];
+  if (!doc) return ['\n[임원 명단 변화(정기보고서)] 아직 수집 전 — 미확인(평일 07:50·21:50)', ...(await execCheckSection(ctx, q, limit, brief)), ...(await execMarketSection(ctx, q, days, limit, showAll))];
+  if (doc.broken) return ['\n[임원 명단 변화(정기보고서)] 저장 결과 형식 오류 — 미확인', ...(await execCheckSection(ctx, q, limit, brief)), ...(await execMarketSection(ctx, q, days, limit, showAll))];
   const p = doc.period ?? {};
   const c = doc.counts ?? {};
   const since = ctx.now.getTime() - days * 86400000;
@@ -3941,7 +3941,7 @@ async function execSection(ctx, q, days, limit, showAll = false) {
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(company 낱말로 좁히기)`);
   if (!rows.length) out.push(`조건에 맞는 변화 없음${notFiled.length ? ` — 미제출 ${notFiled.length}곳은 0건이 아니라 미확인` : ''}.`);
   out.push('   검증 상태: 공개 정기보고서 임원 현황(자동 비교). 명단에 새로 보인 것은 기준일 사이 변화 — 선임일·영입 경위·퇴임 사유는 회사 확인. 경력 낱말 표시는 같은 이름 다른 회사일 수 있어 원문 확인. 오너 일가는 관계 칸 글자 그대로(추정 아님)');
-  return [...out, ...(await execCheckSection(ctx, q, limit)), ...(await execMarketSection(ctx, q, days, limit, showAll))];
+  return [...out, ...(await execCheckSection(ctx, q, limit, brief)), ...(await execMarketSection(ctx, q, days, limit, showAll))];
 }
 
 // 문제 임원 점검(kr-exec-check feed): 출입처 임원 한 사람씩 법정 결격 가능·과거 논란 기사. 지금 표시가 있는 사람 전부(새로 생긴 것은 [신규]).
@@ -3956,7 +3956,8 @@ const DIRECTOR_LABEL = {
   failed: '조회 실패(미확인)', budget: '조회 한도(다음 실행)', filed: '명단 순환·출입처 명단에서 확인',
 };
 
-async function execCheckSection(ctx, q, limit) {
+// brief: 줄여 싣는 합친 화면(kr_signals 기본 조회가 2만 자를 넘을 때) — 사람마다 표시 줄은 그대로, 기사·공식 제재는 건수 한 줄로
+async function execCheckSection(ctx, q, limit, brief = false) {
   const doc = await readFeed(ctx, 'kr-exec-check');
   if (!doc) return ['\n[문제 임원 점검] 아직 수집 전 — 미확인(매일 05:50)'];
   if (doc.broken) return ['\n[문제 임원 점검] 저장 결과 형식 오류 — 미확인'];
@@ -3990,6 +3991,18 @@ async function execCheckSection(ctx, q, limit) {
     }
     if (p.newsStatus && !['ok', 'cached'].includes(p.newsStatus)) out.push('   기사 검색 미완료 — 아래 과거 기사로 현재 논란을 확인한 것은 아님');
     for (const f of p.flags) out.push(`   ${f.kind}: ${f.text}`);
+    // 12-20 저녁: 합친 화면이 넘칠 때 사람마다 공식 제재 3~5줄(각 200자 넘음)이 다른 구역 자리를 먹었다 — 건수·기관·가장 최근 날짜만
+    if (brief && !q) {
+      const sx = p.sanctions ?? [];
+      const nx = sx.reduce((t, x) => t + (Number(x.count) || 1), 0);
+      const agencies = [...sx.reduce((m, x) => m.set(x.agency, (m.get(x.agency) ?? 0) + (Number(x.count) || 1)), new Map())].map(([a, k]) => `${a} ${k}`).join('·');
+      const last = sx.map((x) => x.date ?? x.last).filter(Boolean).sort().at(-1);
+      const news = p.news ?? [];
+      const seen = [...new Set(news.map((h) => BODY_LABEL[h.bodyReview?.status] ?? h.bodyReview?.status ?? '미검증'))].join('·');
+      if (nx || news.length) out.push(`   ${[nx ? `공식 제재 ${nx}건(${agencies})${last ? ` · 가장 최근 ${last}` : ''}` : '', news.length ? `기사 ${news.length}건(본문 확인: ${seen})` : ''].filter(Boolean).join(' · ')}`);
+      out.push(`   원문: ${p.url}`);
+      continue;
+    }
     for (const h of (p.news ?? []).slice(0, 2)) {
       out.push(`   기사: ${h.url}`);
       const b = h.bodyReview ?? {};
@@ -4012,6 +4025,7 @@ async function execCheckSection(ctx, q, limit) {
     out.push(`   원문: ${p.url}`);
   }
   if (flagged.length > limit) out.push(`… 남은 ${flagged.length - limit}명(company 낱말로 좁히기)`);
+  if (brief && !q && flagged.length) out.push('(합친 화면이라 기사·공식 제재는 건수만 — 내용은 section=exec나 company=사람 이름으로)');
   if (!flagged.length) out.push('표시 있는 사람 없음(조회 실패·검색 한도로 못 본 사람은 미확인).');
   // 주총 이사 후보(출입처 소집공고, 최근 120일) — 선임 전 같은 점검. 후보는 아직 이사가 아니다
   const cands = (doc.candidates ?? []).filter((p) => matches(q, p.company, p.name, p.career, ...(p.flags ?? []).map((f) => `${f.kind} ${f.text}`)));
@@ -4219,7 +4233,7 @@ async function krSignalsBody(ctx, args, squeezed = 0, raw = false) {
   if (args.section === 'counterparty') return textResult(counterparty.join('\n').trim());
   const exec = !args.section || args.section === 'exec'
     ? await execSection(ctx, energyQ, clampInt(args.days, 1, 120, args.section === 'exec' ? 60 : 14), clampInt(args.limit, 1, 80, args.section === 'exec' ? 25 : 8),
-      args.show_all === true || args.show_all === 'true') : [];
+      args.show_all === true || args.show_all === 'true', Boolean(squeezed) && !args.section) : [];
   if (args.section === 'exec') return textResult(exec.join('\n').trim());
   const report = !args.section || args.section === 'report'
     ? await reportNotesSection(ctx, energyQ, clampInt(args.days, 1, 120, args.section === 'report' ? 45 : 14), clampInt(args.limit, 1, 80, args.section === 'report' ? 30 : 6)) : [];
