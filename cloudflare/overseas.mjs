@@ -1609,6 +1609,13 @@ export function compactSqueezed(text) {
   const out = [];
   for (const l of String(text).split('\n')) {
     if (/^\s+검증 상태: /.test(l)) continue;
+    // 12-20 운영: 위를 다 해도 2만 자에 200자 모자라 다음: 줄이 잘렸다 — 원천 줄(약 1,900자)은 정상 원천을 수로만 적고 실패한 원천만 이름째 남긴다
+    if (/^원천: /.test(l) && l.length > 300) {
+      const parts = l.slice(4).split(' · ');
+      const ok = parts.filter((p) => / ok\(\d+\)$/.test(p));
+      const bad = parts.filter((p) => !ok.includes(p)).map((p) => (p.length > 120 ? `${p.slice(0, 110)}…)` : p));
+      if (ok.length) { out.push(`원천: 정상 ${ok.length}곳${bad.length ? ` · 실패·이상 ${bad.length}곳: ${bad.join(' · ')}` : ''}(원천 이름 전부는 section=로)`); continue; }
+    }
     if (l.length > 300 && !/^(원천|규칙): /.test(l) && !/https?:\/\//.test(l)) { out.push(`${l.slice(0, 280)}…(줄임)`); continue; }
     out.push(l);
     if (l.startsWith('〔응답 예산(2만 자)을 넘어')) out.push('〔그래도 넘어 구역마다 붙는 검증 상태 줄을 빼고 300자 넘는 줄은 줄였다 — 검증 상태와 줄 전문은 section=로 고르면 나온다〕');
