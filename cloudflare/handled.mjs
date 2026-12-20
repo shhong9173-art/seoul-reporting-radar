@@ -23,7 +23,8 @@ const DAY = 86400000;
 const EXTRA = { 현대차: ['현대자동차', 'Hyundai', 'HMGMA', '제네시스'], 기아: ['KIA', 'Kia'], 포스코: ['POSCO'], 한화솔루션: ['한화큐셀', '한화', 'Hanwha', 'Qcells'],
   한국타이어: ['Hankook'], 금호타이어: ['Kumho Tire'], 현대제철: ['Hyundai Steel'], 고려아연: ['Korea Zinc'], LG화학: ['LG Chem'], 롯데케미칼: ['Lotte Chemical'],
   두산에너빌리티: ['Doosan'], 한국GM: ['GM Korea', '한국지엠'], HL만도: ['만도'], 현대모비스: ['Mobis', '모비스'], 태광: ['태광산업'], OCI: ['OCI홀딩스'],
-  LS전선: ['LS Cable'], LS일렉트릭: ['LS Electric'], HD현대일렉트릭: ['HD Hyundai Electric'], 세아제강: ['SeAH'], KG스틸: ['KG Steel'] };
+  LS전선: ['LS Cable'], LS일렉트릭: ['LS Electric'], HD현대일렉트릭: ['HD Hyundai Electric'], 세아제강: ['SeAH'], KG스틸: ['KG Steel'],
+  솔루스첨단소재: ['Solus Advanced Materials'] };
 const ALIASES = (() => {
   const out = [];
   for (const b of Object.values(BEAT_TEAMS).flat()) out.push([b, b]);

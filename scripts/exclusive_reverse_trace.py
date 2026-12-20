@@ -32,6 +32,8 @@ INDUSTRY_COMPANIES={
     "LG화학","롯데케미칼","금호석유화학","금호석화","S-OIL","에쓰오일","HD현대오일뱅크","현대오일뱅크",
     # 12-06 운영: 머니투데이 「[단독] SK이노, 연말 격려금 200% 쏜다…정유사 중 첫 임금교섭 타결」(12-04)이 [단독] 색인에 없었다 — 제목은 'SK이노'로 줄여 쓴다
     "SK이노",
+    # 12-20 기자 명시 출입처
+    "솔루스첨단소재",
 }
 KINDS=(
     # SUBJECT categories detected from article HEADLINES only. They do not
