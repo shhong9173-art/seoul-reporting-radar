@@ -382,11 +382,15 @@ export const AHEAD_NOTE = '   날짜는 누리집 표기이거나 규정상 시�
 export function euProceedingLines(eu, todayIso, q = '', matches = () => true) {
   const procs = (eu?.proceedings ?? []).filter((p) => matches(q, p.title, p.product, p.typeKo));
   if (!eu) return ['\n[EU 진행 사건] 아직 수집 전 — 미확인'];
-  const out = [`\n[EU 진행 사건 — 제목에 한국이 든 개시 공고·출입 업종 품목 세이프가드·출입처 해외 공장 품목(타이어·열연·냉연·도금·전기강판·스테인리스 판재·전력 케이블·태양광)의 다른 나라산 신규 조사, 최근 470일 · 목록 ${String(eu.historyAt ?? '?').slice(0, 16)}] ${procs.length}건`];
+  // 12-20 운영: '앞으로 30일' 화면에 끝난 사건(냉연 CRF·중국산 타이어 상계관세)이 진행 사건과 같은 3줄 덩어리로 섞여 '진행 사건' 머리와 맞지 않았다 —
+  // 끝난 사건은 맨 아래 한 줄에 품목과 마지막 단계만 모은다(다음 시한이 없어 일정 화면에 더할 것이 없다)
+  const done = procs.filter((p) => p.stage === 'done');
+  const live = procs.filter((p) => p.stage !== 'done');
+  const out = [`\n[EU 진행 사건 — 제목에 한국이 든 개시 공고·출입 업종 품목 세이프가드·출입처 해외 공장 품목(타이어·열연·냉연·도금·전기강판·스테인리스 판재·전력 케이블·태양광)의 다른 나라산 신규 조사, 최근 470일 · 목록 ${String(eu.historyAt ?? '?').slice(0, 16)}] ${live.length}건${done.length ? ` · 최근 60일 끝남 ${done.length}건(맨 아래 한 줄)` : ''}`];
   const sg = (p) => ['sg', 'sgr'].includes(p.type);
   const stageKo = (p) => ({ open: ['ad', 'as'].includes(p.type) ? '진행(잠정 관세 전)' : sg(p) && p.type === 'sg' ? '진행(잠정 조치 전)' : '진행',
     provisional: sg(p) ? '잠정 조치 나옴' : '잠정 관세 나옴', done: '끝남(최근 60일)' })[p.stage] ?? p.stage;
-  for (const p of procs) {
+  for (const p of live) {
     const next = (p.deadlines ?? []).find((x) => x.date >= todayIso);
     out.push(`- ${p.date} 개시 · ${p.typeKo} · ${p.product || p.title}${p.beat ? '' : ' (출입 업종 품목 아님)'}${p.korea ? '' : p.third ? ` · 다른 나라산(${(p.origins ?? []).join('·')}) — 한국산 조치 아님` : ' · 제목에 나라 없음(세이프가드)'} · ${stageKo(p)}`
       + `${(p.steps ?? []).length ? ` · 지난 단계 ${p.steps.map((s) => `${s.date} ${s.kind} ${s.number}`).join(' / ')}` : ''}`
@@ -395,6 +399,12 @@ export function euProceedingLines(eu, todayIso, q = '', matches = () => true) {
     if ((p.schedule ?? []).length) out.push(`   개시 공고의 일정 문장: ${p.schedule.slice(0, 2).map((t) => `"${String(t).trim().replace(/(?<=\.)\s+\d{1,2}\.$/, '')}"`).join(' / ')}`);
     else if (p.scheduleError) out.push(`   개시 공고 본문 못 읽음(${p.scheduleError.error}) — 일정 문장 미확인`);
     out.push(`   원문: ${p.url}`);
+  }
+  if (done.length) {
+    out.push(`- 끝난 사건(최근 60일): ${done.map((p) => {
+      const last = (p.steps ?? []).at(-1);
+      return `${p.product || p.title}(${p.typeKo}${p.korea ? '' : p.third ? `, ${(p.origins ?? []).join('·')}산` : ''}${last ? ` — ${last.date} ${last.kind} ${last.number}` : ''})`;
+    }).join(' · ')}`);
   }
   if (!procs.length) out.push('없음(목록을 못 읽었으면 미확인)');
   out.push('   검증 상태: EU 관보 목록 제목으로 묶은 것(자동) — 같은 품목 이름의 뒤 규정을 단계로 붙였다. 시한은 개시일부터 규정으로 계산한 최대치. 대상 업체·세율은 규정 본문');

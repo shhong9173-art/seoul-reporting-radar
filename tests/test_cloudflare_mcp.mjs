@@ -26,6 +26,7 @@ import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText, frStage, frWeight, frOrder } from '../cloudflare/overseas.mjs';
 import { nbimSection, usLinkLine, identityNote, beforeBuild } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
+import { euProceedingLines } from '../cloudflare/ahead.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
 import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackArea, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
@@ -14092,9 +14093,11 @@ test('다가오는 해외 판정(11-19): 캐나다 결론 예정일·호주 기�
   assert.doesNotMatch(t, /2026-10-01 · 캐나다 CITT/);   // 이미 나온 문서는 일정이 아니다
   assert.match(t, /- 2026-03-27 개시 · 세이프가드 조사 · grain-oriented [^\n]* · 제목에 나라 없음\(세이프가드\) · 잠정 조치 나옴 · 지난 단계 2026-09-18 세이프가드 잠정 조치 2026\/2133 · 다음 시한 2026-12-27/);
   assert.match(t, /- 2026-10-30 개시 · 세이프가드 조사 · new hybrid vehicles[^\n]* · 진행\(잠정 조치 전\) · 다음 시한 2027-07-30/);
-  assert.match(t, /\[EU 진행 사건 — [^\n]*\] 6건\n- 2026-09-23 개시 · 반덤핑 조사 · Polyvinyl chloride \(PVC\) · 진행\(잠정 관세 전\) · 지난 단계 2026-10-23 수입 등록 2026\/2345 · 다음 시한 2027-03-26 잠정 관세 사전 공개[^\n]*\n   개시 공고의 일정 문장: "In accordance with Article 7\(1\)/);
+  assert.match(t, /\[EU 진행 사건 — [^\n]*\] 5건 · 최근 60일 끝남 1건\(맨 아래 한 줄\)\n- 2026-09-23 개시 · 반덤핑 조사 · Polyvinyl chloride \(PVC\) · 진행\(잠정 관세 전\) · 지난 단계 2026-10-23 수입 등록 2026\/2345 · 다음 시한 2027-03-26 잠정 관세 사전 공개[^\n]*\n   개시 공고의 일정 문장: "In accordance with Article 7\(1\)/);
   assert.match(t, / \/ "The investigation will be concluded within 14 months\."\n/);  // 12-12: 저장된 끝의 다음 절 번호(' 9.')는 뗀다
-  assert.match(t, /- 2025-10-17 개시 · 종료재심 · heavyweight thermal paper \(출입 업종 품목 아님\) · 끝남\(최근 60일\) · 지난 단계 2026-10-19 확정 관세 연장\(종료재심 결과\) 2026\/2311\n/);
+  // 12-20 운영: 끝난 사건은 진행 사건 덩어리 대신 맨 아래 한 줄로
+  assert.doesNotMatch(t, /- 2025-10-17 개시 · 종료재심 · heavyweight thermal paper/);
+  assert.match(t, /\n- 끝난 사건\(최근 60일\): heavyweight thermal paper\(종료재심 — 2026-10-19 확정 관세 연장\(종료재심 결과\) 2026\/2311\)\n   검증 상태: EU 관보 목록/);
   assert.match((await call('trade_remedies', { section: 'ahead', company: 'hybrid' }, opts)).text, /\[날짜순\] 0건/);   // 기본 90일 — 하이브리드 시한(2027-07-30)은 밖
 });
 
@@ -15166,4 +15169,15 @@ test('상표(12-20 화면): 유럽·미국 도형 상표는 「(FIGURATIVE)」 �
   assert.match(r, /유럽연합\(EUIPO\) 상표 출원 「\(문자 없는 도형 상표\)」/);                                    // 한 건이면 그대로
   const t = (await call('trademarks', { company: '현대자동차' }, opts)).text;
   assert.doesNotMatch(t, /「\(FIGURATIVE\)」/);
+});
+
+test('EU 진행 사건(12-20): 끝난 다른 나라산 사건은 나라를 붙여 맨 아래 한 줄로', () => {
+  const eu = { historyAt: '2026-12-20T07:01', proceedings: [
+    { id: 'euproc:a', date: '2025-09-18', product: 'cold-rolled flat steel products (CRF)', type: 'ad', typeKo: '반덤핑 조사', korea: false, third: true, origins: ['대만', '베트남'], beat: true, stage: 'done', url: 'u1',
+      steps: [{ date: '2025-12-03', kind: '수입 등록', number: '2025/2432' }, { date: '2026-11-13', kind: '확정 관세', number: '2026/2547' }] },
+    { id: 'euproc:b', date: '2026-09-23', product: 'Polyvinyl chloride (PVC)', type: 'ad', typeKo: '반덤핑 조사', korea: true, beat: true, stage: 'open', url: 'u2', steps: [], deadlines: [] }] };
+  const out = euProceedingLines(eu, '2026-12-20').join('\n');
+  assert.match(out, /\] 1건 · 최근 60일 끝남 1건\(맨 아래 한 줄\)\n- 2026-09-23 개시 · 반덤핑 조사 · Polyvinyl chloride/);
+  assert.match(out, /\n- 끝난 사건\(최근 60일\): cold-rolled flat steel products \(CRF\)\(반덤핑 조사, 대만·베트남산 — 2026-11-13 확정 관세 2026\/2547\)\n/);
+  assert.doesNotMatch(out, /u1/);
 });
