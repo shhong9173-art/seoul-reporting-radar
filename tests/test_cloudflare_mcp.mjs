@@ -4726,6 +4726,33 @@ test('kr_signals(12-20): 기본 조회가 2만 자를 넘으면 구역마다 건
   assert.equal((one.match(/^- 공고 2026-12-10/gm) ?? []).length, 15);
 });
 
+test('trade_remedies(12-20): 기본 조회가 2만 자를 넘으면 구역마다 건수를 줄여 감지된 변화·다음 줄까지 보인다', async () => {
+  const opts = PRIVATE();
+  const many = (n, mk) => Array.from({ length: n }, (_, i) => mk(i));
+  const day = NOW.toISOString().slice(0, 10);
+  const fr = many(60, (i) => ({ id: `fr:${i}`, date: day, title: `Certain Hot-Rolled Steel Flat Products From the Republic of Korea: Preliminary Results and Rescission, in Part, of Antidumping Duty Administrative Review; 2024-2025 (${i})`,
+    url: `https://www.federalregister.gov/documents/2026/12/04/2026-2${String(i).padStart(4, '0')}/certain-hot-rolled-steel-flat-products-from-the-republic-of-korea-preliminary-results-and-rescission`,
+    named: [{ company: '포스코', mentions: 3, lines: ['POSCO; POSCO International Corporation \\12\\................. 1.95', '(Hyundai Steel) and POSCO as the mandatory respondents in this'] },
+      { company: '현대제철', mentions: 2, lines: ['Hyundai Steel Company....................................... 2.95', 'On February 27, 2026, Commerce selected Hyundai Steel Company'] },
+      { company: '동국제강', mentions: 1, lines: ['8. Dongkuk Steel Mill Co., Ltd. and its affiliated producers and exporters'] },
+      { company: '세아제강', mentions: 1, lines: ['38. SeAH Steel Corporation and its affiliated producers and exporters'] },
+      { company: 'KG스틸', mentions: 2, lines: ['30. KG Dongbu Steel Co., Ltd.', '31. KG Steel Corporation'] }] }));
+  const events = many(60, (i) => ({ id: `in-dgtr:${i}`, pageId: 'in-dgtr', country: '인도', label: '인도 DGTR 반덤핑 조사', detectedAt: NOW.toISOString(),
+    text: `Final Findings in the Sunset Review Anti-Dumping Investigation concerning imports of Toluene DiIsocyanate (TDI) originating in or exported from Korea RP, Japan, Saudi Arabia and China PR, recommending continuation of duties for a further five years (${i})`, url: `https://www.dgtr.gov.in/anti-dumping-cases/sunset-review-toluene-diisocyanate-korea-japan-saudi-arabia-china-${i}` }));
+  const doc = { schema: 'trade_remedy/v1', generatedAt: NOW.toISOString(), quotas: [], notices: [], checks: [{ source: '미국 관보', status: 'ok' }], federalRegister: fr, events, listingProducers: {} };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const t = (await call('trade_remedies', {}, opts)).text;
+  assert.doesNotMatch(t, /응답 예산 2만 자 초과로 잘림/);
+  assert.match(t, /〔응답 예산\(2만 자\)을 넘어 구역마다 (10|5|3|2|1)건씩만 실음/);
+  assert.match(t, /\n\[감지된 변화 · 감지일 기준 최근 \d+일\] 60건/);
+  assert.match(t, /\n다음: 원문은 source_document로 연다/);
+  assert.ok(t.length <= 19500, String(t.length));
+  // 구역을 고르면 줄이지 않는다
+  const one = (await call('trade_remedies', { section: 'us' }, opts)).text;
+  assert.doesNotMatch(one, /구역마다/);
+  assert.match(one, /\n… 남은 45건\n/);
+});
+
 test('kr_signals 칸(12-13): limit보다 많으면 남은 수를 적는다(한전 입찰·산업부 보도자료)', async () => {
   const opts = PRIVATE();
   const today = new Date(NOW.getTime() + 9 * 3600000).toISOString().slice(0, 10);
