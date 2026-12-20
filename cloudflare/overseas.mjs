@@ -3434,7 +3434,27 @@ export async function stacksSection(ctx, q, days, limit) {
   return out;
 }
 
+const KR_OFFICIAL_SECTIONS = ['factory', 'gazette', 'law', 'insolvency', 'building', 'local', 'workforce', 'stacks', 'labor', 'council', 'assembly', 'ieps', 'sanction'];
+// 12-20: 기본 조회(구역 없이)는 공장등록·관보·법제처에 회생·건축·지자체·인력·굴뚝·노동위·노조·지방의회·국회·통합허가·부정당제재까지
+// 열다섯 구역을 한 화면에 붙인다. 관보 원문 주소가 줄마다 수백 자라 법제처 구역 중간에서 2만 자 예산에 잘려,
+// 그 뒤 굴뚝 측정·노동위·국회 회의록 등 열한 구역이 통째로 안 보였다. limit을 주지 않은 기본 조회가 넘치면
+// 구역마다 싣는 건수를 10→5→3→2→1로 줄여 다시 만들고, 그렇게 했다고 머리에 적는다.
 export async function krOfficial(ctx, args) {
+  const section = KR_OFFICIAL_SECTIONS.includes(args.section) ? args.section : null;
+  const hasLimit = args.limit !== undefined && args.limit !== null && args.limit !== '';
+  if (section || hasLimit) return krOfficialBody(ctx, args);
+  let text = await krOfficialBody(ctx, args, 0, true);
+  if (typeof text !== 'string') return text;
+  for (const lim of [10, 5, 3, 2, 1]) {
+    if (text.length <= MAX_TEXT - 500) break;
+    const t = await krOfficialBody(ctx, { ...args, limit: lim }, lim, true);
+    if (typeof t !== 'string') return t;
+    text = t;
+  }
+  return textResult(text);
+}
+
+async function krOfficialBody(ctx, args, squeezed = 0, raw = false) {
   const section = ['factory', 'gazette', 'law', 'insolvency', 'building', 'local', 'workforce', 'stacks', 'labor', 'council', 'assembly', 'ieps', 'sanction'].includes(args.section) ? args.section : null;
   const q = String(args.company ?? '').trim();
   if (section === 'sanction') return textResult((await sanctionSection(ctx, q, clampInt(args.days, 1, 400, 60), clampInt(args.limit, 1, 80, 20))).join('\n').trim());
@@ -3474,7 +3494,8 @@ export async function krOfficial(ctx, args) {
   const out = [`국내 공식 원천(공장등록·관보 입법예고) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
     ...(runNote ? [runNote] : []),
     `질의 ${checks.length - failed.length}/${checks.length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.slice(0, 6).map((c) => `${c.source}(${c.error})`).join(', ')}` : ''}`,
-    ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
+    ...(doc.rules ?? []).map((r) => `규칙: ${r}`),
+    ...(squeezed ? [`〔응답 예산(2만 자)을 넘어 구역마다 ${squeezed}건씩만 실음 — 한 구역 전부는 section=(factory·gazette·law·stacks·labor·assembly 등)이나 company로 좁혀 보기〕`] : [])];
   if (!section || section === 'factory') {
     const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
     const ev = (doc.events ?? []).filter((e) => new Date(e.detectedAt).toISOString() >= from && matches(q, e.company, e.name, e.text));
@@ -3540,7 +3561,8 @@ export async function krOfficial(ctx, args) {
   const ruleWords = { factory: /공장등록|회사명 검색|목록에서 빠짐/, gazette: /관보 입법예고/, law: /법제처/, eia: /환경영향평가/ };
   const docRules = new Set((doc.rules ?? []).map((r) => `규칙: ${r}`));
   const keep = (l) => !section || !docRules.has(l) || ruleWords[section].test(l) || !Object.values(ruleWords).some((w) => w.test(l));
-  return textResult(out.filter(keep).join('\n'));
+  const text = out.filter(keep).join('\n');
+  return raw ? text : textResult(text);
 }
 
 // 법제처 확정 발령(law_rules_watch.py): 출입 업종 행정규칙·법령의 새 일련번호와 법제처 법령해석례. 입법예고(관보)의 다음 단계.
