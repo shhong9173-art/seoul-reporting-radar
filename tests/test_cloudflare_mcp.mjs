@@ -6633,6 +6633,45 @@ test('us_recalls only_new: headers say new count and total, not a bare 0', async
   assert.doesNotMatch(all, /신규 아닌 것까지/);
 });
 
+test('us_recalls(12-20): 기본 조회가 2만 자 예산에서 제조사 통신 B를 잘라먹지 않는다 — 넘치는 리콜·조사는 한 줄', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const longDefect = `Honda is recalling certain motorcycles. ${'An improperly crimped wiring connector may overheat and short circuit. '.repeat(8)}`;
+  const recalls = Array.from({ length: 20 }, (_, i) => ({ id: `nhtsa:26V8${String(i).padStart(2, '0')}000`, campaign: `26V8${String(i).padStart(2, '0')}000`, received: '2026-12-15',
+    makes: ['HONDA'], models: `NC750X 2024~2026 VARIANT ${i}`, component: 'ELECTRICAL SYSTEM:ALTERNATOR/GENERATOR/REGULATOR', affected: 1634 + i, defect: longDefect,
+    supplierBox: 'Mitsuba Corporation (Japan) '.repeat(4), url: `https://www.nhtsa.gov/recalls?nhtsaId=26V8${String(i).padStart(2, '0')}`,
+    report: `https://static.nhtsa.gov/odi/rcl/2026/RCLRPT-26V8${String(i).padStart(2, '0')}-0001.pdf`,
+    why: [{ role: '제조사(출입처 브랜드)', beat: '혼다코리아', name: '혼다' }], firstSeen: '2026-12-16T17:10:00+09:00', isNew: false }));
+  const investigations = Array.from({ length: 7 }, (_, i) => ({ id: `odi:EA2600${i}`, action: `EA2600${i}`, type: '공학분석(EA, 격상 단계)', kind: '조사 개시', opened: '2026-11-13', closed: null,
+    models: 'HONDA PILOT 2024~2026, HONDA PASSPORT 2022~2026, ACURA MDX 2024~2026', component: 'ELECTRICAL SYSTEM:STARTER ASSEMBLY', subject: 'No Restart After Auto Start/Stop Engages',
+    summary: longDefect, recallCampaigns: [], tier: 'B', why: [{ role: '제조사(출입처 브랜드)', beat: '혼다코리아', name: '혼다' }],
+    url: `https://www.nhtsa.gov/recalls?nhtsaId=EA2600${i}`, firstSeen: '2026-11-14T17:10:00+09:00', isNew: false }));
+  const tsb = (i) => ({ tier: 'B', added: '2026-11-20', kindName: '서비스 공지(수리 지침)', type: 'TSB', brands: ['제네시스'], companies: ['현대차'],
+    models: [{ model: 'G80', years: [2019, 2020, 2021, 2022, 2023] }], modelCount: 1, doc: `26-EM-0${10 + i}G`, docCount: 1, components: ['ENGINE'],
+    summary: `Certain vehicles may exhibit higher-than-expected engine oil consumption. ${'Follow the inspection procedure. '.repeat(10)}`,
+    url: `https://static.nhtsa.gov/odi/tsbs/2026/MC-110400${10 + i}-0001.pdf`, isNew: false });
+  const doc = { schema: 'us_recalls/v1', generatedAt: '2026-12-20T12:53:00+09:00', windowDays: 21,
+    checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok', rows: 20 }, { source: 'NHTSA 제조사 통신(TSB)', status: 'ok' }],
+    rules: Array.from({ length: 5 }, (_, i) => `규칙 ${i} ${'설명 '.repeat(30)}`), recalls, invLookbackDays: 120, investigations,
+    complaints: { windowDays: 28, spikes: [], rules: ['신고 규칙'.repeat(20)] },
+    tsbs: { windowDays: 120, rules: Array.from({ length: 3 }, (_, i) => `통신 규칙 ${i} ${'설명 '.repeat(60)}`), items: Array.from({ length: 13 }, (_, i) => tsb(i)) } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-recalls', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('us_recalls', {}, opts)).text;
+  assert.doesNotMatch(t, /응답 예산 2만 자 초과로 잘림/);
+  assert.match(t, /\[제조사 통신[^\n]*B 13/);
+  assert.match(t, /26-EM-010G/);
+  assert.match(t, /26-EM-022G/);  // B 13건 끝까지
+  assert.match(t, /〔글자 예산\(2만 자\)으로 여기부터 한 줄씩/);
+  assert.match(t, /- 2026-12-15 · 26V819000 · 혼다 · HONDA NC750X 2024~2026 VARIANT 19 · ELECTRICAL SYSTEM:ALTERNATOR\/GENERATOR\/REGULATOR · 대상 1,653대 · https:\/\/www\.nhtsa\.gov\/recalls\?nhtsaId=26V819/);
+  assert.match(t, /- 2026-11-13 · EA26006 공학분석\(EA, 격상 단계\) 조사 개시 · 혼다 · [^\n]*「No Restart After Auto Start\/Stop Engages」/);
+  assert.match(t, /^2026-12-15 · 26V800000 · 혼다\(제조사\(출입처 브랜드\)\)$/m);  // 앞 리콜은 온전한 꼴
+  assert.match(t, /다음: NHTSA 리콜 페이지/);
+  // 좁힌 조회는 그대로 온전한 꼴
+  const one = (await call('us_recalls', { limit: 2 }, opts)).text;
+  assert.doesNotMatch(one, /글자 예산/);
+  assert.match(one, /원보고서 공급사 칸\(원문\): Mitsuba/);
+});
+
 test('us_recalls(12-12): 300자에서 자른 결함·조사 요약 원문 끝에 …, 짧은 원문은 그대로', async () => {
   const opts = PRIVATE();
   const env = opts.env;

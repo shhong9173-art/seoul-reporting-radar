@@ -16,7 +16,7 @@ async function feedSection(ctx, feed, file, build) {
 }
 import { storeOp } from './store.mjs';
 import { kstMD, maintenanceMemo } from './stack_memo.mjs';
-import { clampInt, hasQuery, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
+import { MAX_TEXT, clampInt, hasQuery, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { lastBrowserSlot } from './local_browser.mjs';
 import { AHEAD_NOTE, aheadLine, euMergerPhase1, euProceedingLines, foreignAhead } from './ahead.mjs';
 import { foreignGloss, lineText } from './gloss.mjs';
@@ -1735,31 +1735,38 @@ export async function usRecalls(ctx, args) {
     ...(runNote ? [runNote] : []),
     `점검 ${checks.length - failed.length}/${checks.length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.map((c) => `${c.source}(${c.error ?? `${c.errors}건 실패`})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
-  for (const x of rows.slice(0, limit)) {
-    out.push(`\n${x.isNew ? '[신규] ' : ''}${x.received} · ${x.campaign} · ${(x.why ?? []).map((w) => `${partyLabel(w.name)}(${w.role})`).join(' · ')}`);
+  const recallBlocks = rows.slice(0, limit).map((x) => {
+    const o = [];
+    o.push(`\n${x.isNew ? '[신규] ' : ''}${x.received} · ${x.campaign} · ${(x.why ?? []).map((w) => `${partyLabel(w.name)}(${w.role})`).join(' · ')}`);
     // 12-19: 제조사가 둘 이상이면 제조사별 차종 줄(modelsByMake) — 'ACURA·HONDA ACCORD 2013'처럼 제조사를 앞에 몰아 적지 않는다
-    out.push(`   잡힌 사실: ${x.modelsByMake ?? `${(x.makes ?? []).join('·')} ${x.models}`} · ${x.component} · 대상 ${Number(x.affected ?? 0).toLocaleString('en-US')}대${x.doNotDrive ? ' · 운행 중지 권고' : ''}${x.parkOutside ? ' · 실외 주차 권고' : ''}`);
+    o.push(`   잡힌 사실: ${x.modelsByMake ?? `${(x.makes ?? []).join('·')} ${x.models}`} · ${x.component} · 대상 ${Number(x.affected ?? 0).toLocaleString('en-US')}대${x.doNotDrive ? ' · 운행 중지 권고' : ''}${x.parkOutside ? ' · 실외 주차 권고' : ''}`);
     // 12-12 운영: 300자에서 자른 원문이 'high abso'·'fail to compl'처럼 끝 표시 없이 끊겼다 — 자르면 …
-    out.push(`   결함(원문): ${cut(x.defect, 300)}`);
-    if (x.supplierBox) out.push(`   원보고서 공급사 칸(원문): ${supplierBoxText(x.supplierBox)}`);
-    else if (x.reportError) out.push(`   원보고서: ${x.reportError}`);
-    out.push(`   원문: ${x.url}${x.report ? ` · Part 573 ${x.report}` : ''}`);
-    out.push('   검증 상태: NHTSA 공개 자료(자동). 국내 판매 차량 해당 여부·국내 리콜 계획은 회사·국토부 확인 필요');
-  }
+    o.push(`   결함(원문): ${cut(x.defect, 300)}`);
+    if (x.supplierBox) o.push(`   원보고서 공급사 칸(원문): ${supplierBoxText(x.supplierBox)}`);
+    else if (x.reportError) o.push(`   원보고서: ${x.reportError}`);
+    o.push(`   원문: ${x.url}${x.report ? ` · Part 573 ${x.report}` : ''}`);
+    o.push('   검증 상태: NHTSA 공개 자료(자동). 국내 판매 차량 해당 여부·국내 리콜 계획은 회사·국토부 확인 필요');
+    const who = (x.why ?? []).map((w) => partyLabel(w.name)).join('·');
+    return { full: o, compact: `${x.isNew ? '[신규] ' : ''}${x.received} · ${x.campaign} · ${who} · ${cut(x.modelsByMake ?? `${(x.makes ?? []).join('·')} ${x.models}`, 80)} · ${cut(x.component, 50)} · 대상 ${Number(x.affected ?? 0).toLocaleString('en-US')}대 · ${x.url}` };
+  });
+  const recallAt = out.length;
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
   if (!rows.length) out.push(onlyNew ? '\n새로 잡힌 리콜 없음(점검 실패면 미확인).' : '\n조건에 맞는 리콜 없음(점검 실패면 미확인).');
   const invHit = (x) => matches(q, (x.why ?? []).map((w) => `${w.name} ${w.beat ?? ''}`).join(' '), x.models, x.component, x.subject, x.summary, x.action);
   const invs = (doc.investigations ?? []).filter((x) => (!onlyNew || x.isNew) && invHit(x));
   const invCheck = checks.find((c) => c.source === 'NHTSA 결함조사(ODI)');
   out.push(`\n[결함조사(ODI) · 최근 ${doc.invLookbackDays ?? 120}일 개시·종결] 출입처 관련 ${countText(invs.length, (doc.investigations ?? []).filter(invHit).length)}${invCheck && invCheck.status !== 'ok' ? ' — 조회 실패, 미확인(0건 아님)' : ''}${doc.investigations ? '' : ' — 아직 수집 전'}`);
-  for (const x of invs.slice(0, limit)) {
-    out.push(`${x.isNew ? '[신규] ' : ''}${x.closed ?? x.opened} · ${x.action} ${x.type} ${x.kind} · ${(x.why ?? []).map((w) => `${w.name}(${w.role})`).join(' · ')}`);
-    out.push(`   잡힌 사실: ${x.models} · ${x.component} · 「${x.subject}」 · 개시 ${x.opened}${x.closed ? ` · 종결 ${x.closed}` : ''}${(x.recallCampaigns ?? []).length ? ` · 연결 리콜 ${x.recallCampaigns.join(',')}` : ''}`);
-    if (x.summary) out.push(`   요약(원문): ${cut(x.summary, 300)}`);
-    if (x.minorShare) out.push(`   현대·기아·한국GM 차종은 조사 대상 ${x.minorShare.split('/')[1]}줄 중 ${x.minorShare.split('/')[0]}줄 — 다른 제조사 조사에 함께 적힌 것이라 직접 조사로 보지 않음(B)`);
-    out.push(`   원문: ${x.url}`);
-    out.push('   검증 상태: NHTSA 공개 자료(자동). 조사 개시는 결함 확정이 아니고 종결은 결함 없음 판정이 아님. 국내 판매 차량 해당 여부는 회사·국토부 확인');
-  }
+  const invBlocks = invs.slice(0, limit).map((x) => {
+    const o = [];
+    o.push(`${x.isNew ? '[신규] ' : ''}${x.closed ?? x.opened} · ${x.action} ${x.type} ${x.kind} · ${(x.why ?? []).map((w) => `${w.name}(${w.role})`).join(' · ')}`);
+    o.push(`   잡힌 사실: ${x.models} · ${x.component} · 「${x.subject}」 · 개시 ${x.opened}${x.closed ? ` · 종결 ${x.closed}` : ''}${(x.recallCampaigns ?? []).length ? ` · 연결 리콜 ${x.recallCampaigns.join(',')}` : ''}`);
+    if (x.summary) o.push(`   요약(원문): ${cut(x.summary, 300)}`);
+    if (x.minorShare) o.push(`   현대·기아·한국GM 차종은 조사 대상 ${x.minorShare.split('/')[1]}줄 중 ${x.minorShare.split('/')[0]}줄 — 다른 제조사 조사에 함께 적힌 것이라 직접 조사로 보지 않음(B)`);
+    o.push(`   원문: ${x.url}`);
+    o.push('   검증 상태: NHTSA 공개 자료(자동). 조사 개시는 결함 확정이 아니고 종결은 결함 없음 판정이 아님. 국내 판매 차량 해당 여부는 회사·국토부 확인');
+    return { full: o, compact: `${x.isNew ? '[신규] ' : ''}${x.closed ?? x.opened} · ${x.action} ${x.type} ${x.kind} · ${(x.why ?? []).map((w) => w.name).join('·')} · ${cut(x.models, 80)} · 「${cut(x.subject, 60)}」 · ${x.url}` };
+  });
+  const invAt = out.length;
   // 12-13: 머리 '출입처 관련 7건'인데 limit 2건만 보이고 끝나던 것 — 리콜·제조사 통신 칸처럼 남은 수를 적는다
   if (invs.length > limit) out.push(`… 남은 ${invs.length - limit}건`);
   const cm = doc.complaints;
@@ -1783,7 +1790,40 @@ export async function usRecalls(ctx, args) {
   if (spikes.length > limit) out.push(`… 남은 ${spikes.length - limit}건`);
   out.push(...tsbSection(doc.tsbs, checks.find((c) => c.source === 'NHTSA 제조사 통신(TSB)'), q, limit, onlyNew, args.show_all === true || args.show_all === 'true'));
   out.push('\n다음: NHTSA 리콜 페이지(source_document)로 대상 차대·부품 확인 — 원보고서(Part 573)·제조사 통신 PDF는 source_document가 못 읽어 링크를 직접 연다 → 국내 판매 여부·자동차리콜센터 → news_check.');
+  // 12-20: 기본 조회(limit 20)가 리콜 20건·조사 7건을 온전한 꼴로 싣다 2만 자 응답 예산을 넘어 제조사 통신 머리 규칙에서 잘렸다 —
+  // B 13건(엔진오일 소모 TSB 등)이 통째로 안 보였다. 뒤 구역(신고 급증·제조사 통신·다음 줄) 몫을 먼저 남기고, 넘치는 리콜·조사는 한 줄로(digest.mjs radar_today와 같은 방식)
+  const fitted = fitRecallBlocks([recallBlocks, invBlocks], MAX_TEXT - out.reduce((n, l) => n + l.length + 1, 0) - 600);
+  out.splice(invAt, 0, ...fitted[1]);
+  out.splice(recallAt, 0, ...fitted[0]);
   return textResult(out.join('\n'));
+}
+
+// 리콜·조사 블록을 예산 안에 싣는다: 남은 블록이 모두 한 줄로라도 들어갈 자리를 남기며 온전한 꼴로, 한 번 줄이기 시작하면 그 뒤는 모두 한 줄,
+// 한 줄로도 넘치면 남은 수만 적는다
+export function fitRecallBlocks(lists, budget) {
+  const flat = lists.flatMap((l, i) => l.map((b) => ({ ...b, list: i })));
+  const res = lists.map(() => []);
+  let used = 0;
+  let squeezed = false;
+  const dropped = lists.map(() => 0);
+  const size = (lines) => lines.reduce((n, l) => n + l.length + 1, 0);
+  flat.forEach((b, i) => {
+    const rest = flat.slice(i + 1).reduce((n, r) => n + r.compact.length + 1, 0);
+    const full = size(b.full);
+    if (!squeezed && used + full + rest <= budget) { res[b.list].push(...b.full); used += full; return; }
+    squeezed = true;
+    const line = `- ${b.compact}`;
+    if (used + line.length + 1 > budget) { dropped[b.list] += 1; return; }
+    if (!res[b.list].some((l) => l.startsWith('〔글자 예산'))) {
+      const note = '〔글자 예산(2만 자)으로 여기부터 한 줄씩 — 결함 원문·공급사 칸은 limit·company로 좁혀 보기〕';
+      res[b.list].push(b.list === 0 && !res[0].length ? `\n${note}` : note);
+      used += note.length + 2;
+    }
+    res[b.list].push(line);
+    used += line.length + 1;
+  });
+  dropped.forEach((n, i) => { if (n) res[i].push(`… 글자 예산으로 ${n}건 더 못 실음(limit·company로 좁혀 보기)`); });
+  return res;
 }
 
 // 소비자 결함 신고 급증의 등급: 부품 칸 'UNKNOWN OR OTHER'(모름·기타)만 튄 차종은 참고(C) — 서로 다른 불만이 한 칸에 섞인다
@@ -1811,7 +1851,7 @@ export function tsbSection(ts, check, q, limit, onlyNew, showAll) {
     out.push(`   ${x.campaign ? `캠페인 ${x.campaign} · ` : ''}문서 ${x.docCount > 1 ? `${x.docCount}건(${(x.docs ?? []).map((d) => d.doc).slice(0, 6).join(', ')}${x.docCount > 6 ? ' …' : ''})` : (x.doc || '?')}`
       + `${x.mfrDate ? ` · 제조사 통신일 ${x.mfrDate}` : ''}${x.lastAdded && x.lastAdded !== x.added ? ` · 마지막 문서 ${x.lastAdded}` : ''}${(x.components ?? []).length ? ` · 부품 ${x.components.slice(0, 4).join(', ')}` : ''}`
       + `${x.otherRows ? ` · GM 다른 차종 함께(${x.otherRows}줄)` : ''}${x.renotice ? ' · 재통지' : ''}`);
-    out.push(`   요약(원문): ${x.summary}`);
+    out.push(`   요약(원문): ${cut(x.summary, 400)}`);
     out.push(`   원문: ${x.url}`);
   }
   if (shown.length > limit) out.push(`… 남은 ${shown.length - limit}건`);
