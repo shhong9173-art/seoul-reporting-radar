@@ -160,6 +160,15 @@ IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 FULL_DAY_MAX = 1200   # RSS(최신 약 1,400건)가 이보다 적으면 인도 자정부터 지금까지 하루치를 다 담은 것으로 본다
 
 
+def span_note(times):
+    """RSS가 덮는 시간. 12-20: 일요일 아침 RSS에 공시가 1건뿐이라 '덮는 시간 04:20 ~ 04:20'으로 나와 폭이 0인 것처럼 읽혔다 — 1건·0건은 그렇게 적는다."""
+    if not times:
+        return "RSS 공시 0건(인도 하루가 막 시작됐거나 RSS가 비어 옴)"
+    if len(times) == 1:
+        return f"RSS 공시 1건뿐(게시 {times[0][:16]})"
+    return f"RSS가 덮는 시간 {times[0][:16]} ~ {times[-1][:16]}"
+
+
 def weekend_only(last, oldest, day_start=None):
     """직전 실행~이번 RSS의 가장 오래된 공시 사이(못 본 구간)가 인도 토·일에만 걸치면 True. 03:10 칸(인도 자정 전 마지막 실행)은 화~토만이라
     일·월요일 첫 실행은 늘 앞 구간을 못 본다 — 11-22(일) 18:40 '일부 실패 1건(NSE 공시 RSS)'이 수집 상태 맨 위에 떴다(인도 토요일 저녁 몇 시간).
@@ -268,7 +277,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "complete" if not gap else "partial",
             "baselineAt": prev.get("baselineAt") or stamp, "span": span,
             "checks": [{"source": "NSE 공시 RSS", "status": "ok" if not gap else "partial", "returned": len(rows),
-                        "note": f"RSS가 덮는 시간 {span['oldest'][:16] if span['oldest'] else '?'} ~ {span['newest'][:16] if span['newest'] else '?'}",
+                        "note": span_note(times),
                         **({"error": "직전 실행 뒤 공시 일부가 RSS에서 밀려났을 수 있음"} if gap else {}),
                         **({"reset": reset_note} if reset_note else {})}],
             "filings": filings[:300], "events": sorted((e for e in events if str(e.get("detectedAt")) >= keep), key=lambda e: e["detectedAt"], reverse=True)[:200],
