@@ -4803,6 +4803,19 @@ test('trade_remedies(12-20): 구역마다 1건으로도 넘치면 검증 상태 
   assert.match((await call('trade_remedies', { section: 'ktc' }, opts)).text, /\n {3}검증 상태: /);
 });
 
+test('trade_remedies(12-20): 호주 사건의 PDF 본문 대목 줄도 limit만큼만 싣는다', async () => {
+  const opts = PRIVATE();
+  const docs = [1, 2, 3, 4].map((n) => ({ no: n, type: 'Submission', title: `Exporter - POSCO - Submission ${n}`, date: '2026-12-1' + n, companies: ['포스코'] }));
+  const pdf = Object.fromEntries(docs.map((d) => [`688-${d.no}`, { pages: 5, hits: 4, excerpts: [`POSCO submits that its exports were not dumped (${d.no})`] }]));
+  const doc = { schema: 'trade_remedy/v1', generatedAt: NOW.toISOString(), quotas: [], notices: [], checks: [], events: [],
+    auEpr: { status: 'ok', fetchedAt: NOW.toISOString(), cases: { 688: { title: '688 - Certain flat rolled steel products from China, Korea', kind: 'Investigation', milestone: 'SEF', companies: ['포스코'], docs, url: 'https://www.industry.gov.au/epr/688' } }, pdf } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const count = async (args) => ((await call('trade_remedies', { section: 'au', ...args }, opts)).text.match(/\n {3}본문 대목\(EPR /g) ?? []).length;
+  assert.equal(await count({ limit: 1 }), 1);
+  assert.equal(await count({ limit: 2 }), 2);
+  assert.equal(await count({}), 3);
+});
+
 test('kr_signals 칸(12-13): limit보다 많으면 남은 수를 적는다(한전 입찰·산업부 보도자료)', async () => {
   const opts = PRIVATE();
   const today = new Date(NOW.getTime() + 9 * 3600000).toISOString().slice(0, 10);
