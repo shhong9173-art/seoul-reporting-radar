@@ -249,5 +249,19 @@ class RoutineNotices(unittest.TestCase):
         self.assertEqual([e["tier"] for e in doc["events"] if e["id"] == fid], ["C"])
 
 
+class SpanNote(unittest.TestCase):
+    def test_one_or_no_item_is_not_a_zero_width_span_12_20(self):
+        # 12-20(일) 09:37: RSS에 공시 1건뿐 — 'RSS가 덮는 시간 2026-12-20T04:20 ~ 2026-12-20T04:20'으로 나왔다
+        one = item("Amanta Healthcare Limited", "AMANTA_20122026005000_X.pdf", "Amanta Healthcare Limited has informed the Exchange", "Updates", "20-Dec-2026 00:50:00")
+        get, _ = fake(rss(one))
+        note = w.run(dt.datetime(2026, 12, 20, 9, 37, tzinfo=KST), None, get=get, sleep=lambda s: None)["checks"][0]["note"]
+        self.assertEqual(note, "RSS 공시 1건뿐(게시 2026-12-20T04:20)")
+        self.assertNotIn("~", note)
+        get0, _ = fake(rss())
+        self.assertIn("RSS 공시 0건", w.run(dt.datetime(2026, 12, 20, 3, 40, tzinfo=KST), None, get=get0, sleep=lambda s: None)["checks"][0]["note"])
+        get2, _ = fake(rss(AMANTA, HMIL_TRANSCRIPT))
+        self.assertEqual(w.run(NOW, None, get=get2, sleep=lambda s: None)["checks"][0]["note"], "RSS가 덮는 시간 2026-11-03T20:13 ~ 2026-11-03T21:00")
+
+
 if __name__ == "__main__":
     unittest.main()
