@@ -165,9 +165,46 @@ class Tracked(unittest.TestCase):
 
     def test_config_file(self):
         cases = t.load_config()
-        self.assertEqual({c["id"] for c in cases}, {"mdl3052", "scotus-26-661", "scotus-26-697"})
+        self.assertEqual({c["id"] for c in cases}, {"mdl3052", "scotus-26-661", "scotus-26-697", "sknexilis-solus-patent", "sknexilis-solus-dtsa"})
         for c in cases:
             self.assertTrue(c["beat"] and c["label"] and c["url"].startswith("https://") and c["checkTerms"] and c["why"])
+            if c["source"] == "courtlistener":
+                self.assertTrue(c.get("docket") or (c.get("court") and c.get("docketNumber")))   # id 또는 법원·사건 번호
+
+    def test_docket_found_by_court_and_number_once_12_20(self):
+        # 12-20 솔루스첨단소재: SK넥실리스 대 솔루스(텍사스 동부 2:23-cv-00539) — CourtListener id를 몰라 법원·사건 번호로 한 번 찾는다
+        case = [{"id": "sk", "label": "특허 소송", "beat": ["솔루스첨단소재"], "source": "courtlistener", "court": "txed",
+                 "docketNumber": "2:23-cv-00539", "url": "https://example.test/sk", "checkTerms": ["솔루스"], "why": "시험"}]
+        search = {"results": [{"docket_id": 6801, "court_id": "txed", "docketNumber": "2:23-cv-00539-JRG-RSP", "caseName": "SK nexilis v. Solus"},
+                              {"docket_id": 9999, "court_id": "nysd", "docketNumber": "2:23-cv-00539", "caseName": "다른 법원 같은 번호"}]}
+        entries = cl_entries([(77, 420, "2026-12-15", "FINAL JUDGMENT entered"), (76, 400, "2026-06-01", "VERDICT FORM")])
+        calls = []
+
+        def cl(url, token, budget, params=None, get=None, sleep=None):
+            calls.append((url, params))
+            return (search if url.endswith("/search/") else entries), None
+        sec, checks = t.collect(case, "tok", NOW, None, cl_call=cl, budget=Budget(), get=None, sleep=lambda s: None)
+        self.assertEqual([c["status"] for c in checks], ["ok"])
+        self.assertEqual(calls[0][1], {"q": 'docketNumber:"2:23-cv-00539"', "type": "r", "court": "txed"})
+        self.assertEqual(calls[1][1], {"docket": 6801, "order_by": "-date_filed"})     # 같은 법원·같은 번호(판사 꼬리 뗌)만
+        got = sec["cases"][0]
+        self.assertEqual((got["docket"], got["court"], got["docketNumber"]), (6801, "txed", "2:23-cv-00539"))
+        e = {x["key"]: x for x in got["entries"]}
+        self.assertEqual((e["cle:77"]["isNew"], e["cle:77"]["tier"]), (True, "A"))    # 14일 안 판결 — 첫 실행에도 새 기록
+        self.assertFalse(e["cle:76"]["isNew"])
+        # 다음 실행은 저장한 id로 — 검색을 다시 부르지 않는다
+        calls.clear()
+        t.collect(case, "tok", NOW + dt.timedelta(days=1), sec, cl_call=cl, budget=Budget(), get=None, sleep=lambda s: None)
+        self.assertEqual([c[0].rsplit("/", 2)[-2] for c in calls], ["docket-entries"])
+        # 못 찾거나(0건) 여럿이면 실패 — 0건이 아니라 미확인
+        for body, n in (({"results": []}, 0), ({"results": [{"docket_id": 1, "court_id": "txed", "docketNumber": "2:23-cv-539"},
+                                                             {"docket_id": 2, "court_id": "txed", "docketNumber": "2:23-cv-00539"}]}, 2)):
+            sec3, checks3 = t.collect(case, "tok", NOW, None, cl_call=lambda *a, body=body, **k: (body, None), budget=Budget(), get=None,
+                                      sleep=lambda s: None)
+            self.assertEqual((checks3[0]["status"], checks3[0]["error"]), ("failed", f"사건 번호 2:23-cv-00539 찾기 {n}건"))
+            self.assertIsNone(sec3["cases"][0]["docket"])
+        self.assertEqual(t.norm_docket_no("2:23-cv-00539-JRG-RSP"), t.norm_docket_no("2:23-cv-539"))
+        self.assertNotEqual(t.norm_docket_no("2:23-cv-00539"), t.norm_docket_no("2:25-cv-01096"))
 
 
 if __name__ == "__main__":
