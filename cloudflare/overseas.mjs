@@ -35,7 +35,20 @@ export function koreaLead(excerpt, before = 120) {
   return `…${t.slice(cut >= 0 && cut < i ? cut + 1 : i - before)}`;
 }
 
+// 12-20 운영: 기본 조회(구역마다 20줄)가 2만 자를 넘어 로비 공개 구역의 연간 금액 표 중간에서 잘렸다(기아 줄에서 끊김).
+// limit을 주지 않았으면 넘칠 때 구역마다 10·5·3·2·1줄로 줄여 다시 싣는다.
 export async function usComments(ctx, args) {
+  const hasLimit = args.limit !== undefined && args.limit !== null && args.limit !== '';
+  let r = await usCommentsBody(ctx, args);
+  for (const lim of hasLimit ? [] : [10, 5, 3, 2, 1]) {
+    if (r.text.length <= MAX_TEXT - 500) break;
+    r = await usCommentsBody(ctx, { ...args, limit: lim }, lim);
+  }
+  return textResult(r.text, r.partial);
+}
+
+async function usCommentsBody(ctx, args, squeezed = 0) {
+  const note = squeezed ? [`〔응답 예산(2만 자)을 넘어 구역마다 ${squeezed}건씩만 실음 — 한 구역 전부는 limit=을 주거나 company로 좁혀 보기〕`] : [];
   const doc = await readFeed(ctx, 'us-comments');
   const q = String(args.company ?? '').trim();
   const onlyNew = args.only_new === true || args.only_new === 'true';
@@ -44,7 +57,7 @@ export async function usComments(ctx, args) {
   if (!doc || doc.broken) {
     const head = doc ? '저장된 의견서 결과 형식 오류 — 미확인.' : missing('미 연방 의견서', '평일 08:20').content[0].text;
     const hasUstr = Boolean(await readFeed(ctx, 'ustr-comments'));
-    return textResult([head, ...await ustrSection(ctx, q, onlyNew, limit), ...ldaSection(await readFeed(ctx, 'us-lobbying'), q, onlyNew, limit, ctx)].join('\n'), Boolean(doc?.broken) || !hasUstr);
+    return { text: [head, ...note, ...await ustrSection(ctx, q, onlyNew, limit), ...ldaSection(await readFeed(ctx, 'us-lobbying'), q, onlyNew, limit, ctx)].join('\n'), partial: Boolean(doc?.broken) || !hasUstr };
   }
   const failed = (doc.checks ?? []).filter((c) => c.status !== 'ok');
   const rows = (doc.items ?? []).filter((x) => matches(q, x.company, x.submitter, x.docketTitle) && (!onlyNew || x.isNew));
@@ -52,7 +65,8 @@ export async function usComments(ctx, args) {
   const out = [`미 연방 규제 의견서(regulations.gov) · 최근 ${doc.lookbackDays}일 · 출입처 명의 ${rows.length}건 · 수집 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
     ...(runNote ? [runNote] : []),
     `질의 ${(doc.checks ?? []).length - failed.length}/${(doc.checks ?? []).length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.map((c) => `${c.company}(${c.error ?? c.status})`).join(', ')}` : ''} · 키 ${doc.keyType}`,
-    ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
+    ...(doc.rules ?? []).map((r) => `규칙: ${r}`),
+    ...note];
   for (const x of rows.slice(0, limit)) {
     out.push(`\n${x.isNew ? '[신규] ' : ''}${x.postedDate} · ${x.company} · ${x.submitter} → ${x.agency}`);
     out.push(`   잡힌 사실: ${x.docketTitle ? `도켓 「${x.docketTitle}」(${x.docketId})에 의견서 제출` : `도켓 ${x.docketId}에 의견서 제출(도켓 제목 미조회)`}`);
@@ -65,7 +79,7 @@ export async function usComments(ctx, args) {
   out.push('\n다음: 첨부 PDF는 source_document(downloads.regulations.gov)로 연다 → 같은 도켓의 규정안·마감일 확인 → news_check로 보도 대조.');
   out.push(...await ustrSection(ctx, q, onlyNew, limit));
   out.push(...ldaSection(await readFeed(ctx, 'us-lobbying'), q, onlyNew, limit, ctx));
-  return textResult(out.join('\n'));
+  return { text: out.join('\n'), partial: false };
 }
 
 // 연간 로비 금액(12-07): 분기 보고 합계(수집기가 이중 계산·정정 중복을 뺐다). 가장 최근 해와 지난해 같은 분기 합을 견준다

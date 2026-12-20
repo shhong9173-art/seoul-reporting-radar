@@ -4817,6 +4817,28 @@ test('trade_remedies(12-20): 호주 사건의 PDF 본문 대목 줄도 limit만�
   assert.equal(await count({}), 3);
 });
 
+test('us_comments(12-20): 기본 조회가 2만 자를 넘으면 구역마다 줄여 싣고 로비 금액 표 끝까지 낸다', async () => {
+  const at = new Date('2026-12-20T06:00:00Z');
+  const opts = { ...PRIVATE(), now: at };
+  const recent = new Date(at.getTime() - 3 * 3600000).toISOString();
+  const post = (feed, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {});
+  const long = 'Issues related to Section 232 metals tariffs and international trade. '.repeat(12);
+  const items = Array.from({ length: 30 }, (_, i) => ({ id: `lda:x-${i}`, kind: '분기 보고(LD-2)', tier: 'B', company: '현대차', client: 'HYUNDAI MOTOR COMPANY', registrant: `FIRM ${i}`,
+    issues: ['무역'], posted: `2026-10-${String(10 + (i % 20)).padStart(2, '0')}`, baseline: true, firstSeen: recent, text: `미국 로비 공개(LDA) 분기 보고(LD-2): HYUNDAI MOTOR COMPANY ← 로비 회사 FIRM ${i} · 구체 쟁점 «${long}»`,
+    url: `https://lda.gov/filings/public/filing/x-${i}/print/` }));
+  assert.equal((await post('us-lobbying', { schema: 'us_lobbying/v1', generatedAt: recent, status: 'ok', windowDays: 60, fresh: 0, checks: [{ source: 'LDA client_name=Hyundai', status: 'ok', returned: 30 }],
+    items, totals: { 2026: { 현대차: { total: 810000, quarters: { Q3: 810000 }, clients: ['HYUNDAI MOTOR COMPANY'], filings: 30 }, 기아: { total: 10000, quarters: { Q3: 10000 }, clients: ['KIA CORPORATION'], filings: 1 } } },
+    totalsAt: recent, seen: [], rules: [] })).status, 200);
+  const t = (await call('us_comments', {}, opts)).text;
+  assert.doesNotMatch(t, /2만 자 초과로 잘림/);
+  assert.match(t, /〔응답 예산\(2만 자\)을 넘어 구역마다 (10|5|3|2|1)건씩만 실음/);
+  assert.match(t, /- 기아 2026년 Q3 \$10,000/);
+  assert.match(t, /검증 상태: LDA\.gov 공개 API/);
+  const full = (await call('us_comments', { limit: 20 }, opts)).text;   // limit을 주면 그대로(넘치면 잘린다)
+  assert.doesNotMatch(full, /구역마다 \d+건씩만 실음/);
+  assert.match(full, /2만 자 초과로 잘림/);
+});
+
 test('kr_signals 칸(12-13): limit보다 많으면 남은 수를 적는다(한전 입찰·산업부 보도자료)', async () => {
   const opts = PRIVATE();
   const today = new Date(NOW.getTime() + 9 * 3600000).toISOString().slice(0, 10);
