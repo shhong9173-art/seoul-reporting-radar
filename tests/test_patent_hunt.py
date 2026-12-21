@@ -216,6 +216,34 @@ class PatentScoutTests(unittest.TestCase):
         self.assertTrue(newest["freshObservation"])
         self.assertFalse(newest["scoopConfirmed"])
 
+    def test_company_new_to_the_snapshot_reads_the_full_window_12_21(self):
+        # 12-21: 월요일 묶음에 처음 들어간 솔루스첨단소재가 델타 창(직전 스냅샷 이틀 겹침)만 읽혀 보고 창 앞부분이 비었다
+        oldtime=datetime(2026,10,13,8,0,tzinfo=KST)
+        newtime=datetime(2026,10,16,8,0,tzinfo=KST)
+        prior=p.build("fake",now=oldtime,names=["현대자동차"],news_limit=0,
+                      search=lambda *_:{"rows":[],"total":0,"complete":True})
+        self.assertEqual(prior["companyChecks"][0]["since"],"20260908")      # 검사 줄에 읽은 첫날
+        early=row(applicant="솔루스첨단소재 주식회사",pubdate="20260920",title="전해 동박 및 이를 포함하는 이차전지")
+        early["openNumber"]="10-2026-0000920"
+        windows={}
+        def search(k,term,start,end):
+            windows[term]=(start,end)
+            return {"rows":[early] if term=="솔루스첨단소재" else [],"total":1 if term=="솔루스첨단소재" else 0,"complete":True}
+        out=p.build("fake",previous=prior,now=newtime,names=["현대자동차","솔루스첨단소재"],news_limit=0,search=search)
+        self.assertEqual(windows["현대자동차"],("20261011","20261016"))             # 직전에 읽은 회사는 델타
+        self.assertEqual(windows["솔루스첨단소재"],("20260911","20261016"))         # 새 회사는 35일 전체
+        found=next(x for x in out["items"] if x["company"]=="솔루스첨단소재")
+        self.assertFalse(found["freshObservation"])                                  # 직전 스냅샷보다 옛 공개는 뒤늦게 모은 것
+        self.assertTrue(found["historicalBackfill"])
+        battery=next(t for t in found["themes"] if t["theme"]=="전기차·배터리")
+        self.assertEqual(battery["titleHits"],["동박"])                                # 12-20 꼬리표(전지박·동박·집전체)
+        # since 기록 없이 '읽음'으로 남은 FULL_WINDOW_ONCE 회사(12-21 솔루스 첫 실행)도 한 번 전체, since가 남으면 다음부터 델타
+        legacy={**out,"companyChecks":[{k:v for k,v in c.items() if k!="since"} for c in out["companyChecks"]]}
+        self.assertEqual(p.company_start("솔루스첨단소재",legacy,"20260911","20261014"),"20260911")
+        self.assertEqual(p.company_start("현대자동차",legacy,"20260911","20261014"),"20261014")
+        self.assertEqual(p.company_start("솔루스첨단소재",out,"20260911","20261014"),"20261014")
+        self.assertEqual(p.company_start("솔루스첨단소재",out,"20260911","20260911"),"20260911")   # 델타 창이 아니면 모두 전체
+
     def test_new_patent_gets_press_budget_before_reused_higher_score(self):
         oldtime=datetime(2026,10,13,8,0,tzinfo=KST)
         newtime=datetime(2026,10,16,8,0,tzinfo=KST)
