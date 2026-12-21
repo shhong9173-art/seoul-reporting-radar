@@ -419,6 +419,24 @@ def press_lookup(item,fetch=None):
                 "articles":[],"query":query}
 
 
+# 12-21: 직전 스냅샷을 이어 받는 날(겹침 델타 창)에도 직전 스냅샷에 없던 회사는 35일 전체를 한 번 읽는다.
+# 12-21 월요일 묶음에 처음 들어간 솔루스첨단소재가 델타 창(12-12~)만 읽혀 보고 창 앞부분(11-16~12-11)이 빈 채
+# '35일 다 봄'으로 적혔다. 회사 검사 줄에 since(읽은 첫날)를 남기고, 그 기록이 없는 아래 회사는 다음 실행에 한 번 35일 전체.
+FULL_WINDOW_ONCE={"솔루스첨단소재"}
+
+
+def company_start(company,previous,since,api_since):
+    """이 회사를 읽을 첫날: 델타 창이 아니면 35일 전체, 델타 창이면 직전에 읽은 회사만 델타(새 회사·since 기록 없는 FULL_WINDOW_ONCE는 전체)."""
+    if api_since==since:
+        return since
+    old=next((c for c in previous.get("companyChecks") or [] if isinstance(c,dict) and c.get("company")==company),None)
+    if old is None or old.get("status")!="checked":
+        return since
+    if company in FULL_WINDOW_ONCE and "since" not in old:
+        return since
+    return api_since
+
+
 def validated_incremental_snapshot(previous,now,lower_bound):
     """Only a complete, recent official 35-day snapshot may seed a delta."""
     if (not isinstance(previous,dict) or
@@ -512,10 +530,11 @@ def build(key,previous=None,now=None,search=search_applicant,coverage=None,
             # Search by distinctive legal stem; verify EXACT official legal
             # applicant name in the response (no false '현대' subsidiaries).
             stem=re.sub(r"(?:주식회사|\s)","",aliases[0])
-            result=search(key,stem,api_since,until)
+            start=company_start(company,previous,since,api_since)
+            result=search(key,stem,start,until)
             count=0
             for row in result["rows"]:
-                candidate=verified_patent(row,company,aliases,api_since,until)
+                candidate=verified_patent(row,company,aliases,start,until)
                 if candidate is None:
                     continue
                 number=candidate["publicationNumber"]
@@ -543,7 +562,7 @@ def build(key,previous=None,now=None,search=search_applicant,coverage=None,
                            "matched":count,"rawTotal":result["total"],
                            "rawRetrieved":len(result["rows"]),
                            "requests":result.get("requestCount"),
-                           "windows":result.get("splitWindowCount")})
+                           "windows":result.get("splitWindowCount"),"since":start})
         except Exception as ex:
             # Do not publish request URL, response body, exception text or API key.
             hit=(re.fullmatch(r"KIPRISPlus 응답 오류 코드 ([A-Za-z0-9_-]{1,12})",
