@@ -19,6 +19,7 @@ import csv
 import os
 import re
 import sys
+import time
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
@@ -54,16 +55,40 @@ def chunks(start, end):
         cur = month_add(stop, 1)
 
 
-def fetch(k, hs, start, end, country, raw=False):
+# 12-21: 주간 품목 추세(hs-trends)가 12-14·12-21 두 번 연속 이 요청에서 멈췄다(마지막 성공 12-07). 같은 시각 같은 API를
+# 워커에서 부르면 정상이라 키 문제로 보기 어렵다 — 시간 초과·연결 끊김·서버 오류(5xx)만 15초 뒤 한 번 다시 묻고(429·다른 4xx는 안 함),
+# 실패 까닭은 종류(예외 이름·HTTP 상태)만 남긴다. 인증키·요청 주소는 계속 로그에 찍지 않는다.
+RETRY_STATUS = {500, 502, 503, 504}
+RETRY_WAIT = 15
+
+
+def fetch(k, hs, start, end, country, raw=False, *, get=None, sleep=None, attempts=2):
     params = {"serviceKey": k, "strtYymm": start, "endYymm": end, "hsSgn": hs}
     if country:
         params["cntyCd"] = country
+    get = get or requests.get
+    sleep = sleep or time.sleep
     # Never put the service key or the full request URL in CI exception logs.
-    try:
-        r = requests.get(URL, params=params, timeout=60)
-        r.raise_for_status()
-    except requests.RequestException:
-        raise RuntimeError("관세청 통계 HTTP/네트워크 요청 실패 (인증키·URL 비공개)") from None
+    why = None
+    for attempt in range(attempts):
+        try:
+            r = get(URL, params=params, timeout=60)
+        except (requests.Timeout, requests.ConnectionError) as exc:
+            why = type(exc).__name__
+        except requests.RequestException as exc:
+            raise RuntimeError(f"관세청 통계 HTTP/네트워크 요청 실패 ({type(exc).__name__} · 인증키·URL 비공개)") from None
+        else:
+            status = getattr(r, "status_code", 0)
+            if status in RETRY_STATUS:
+                why = f"HTTP {status}"
+            elif status >= 400:
+                raise RuntimeError(f"관세청 통계 HTTP/네트워크 요청 실패 (HTTP {status} · 인증키·URL 비공개)") from None
+            else:
+                break
+        if attempt + 1 < attempts:
+            sleep(RETRY_WAIT)
+    else:
+        raise RuntimeError(f"관세청 통계 HTTP/네트워크 요청 실패 ({why} · {attempts}번 · 인증키·URL 비공개)") from None
     if raw:
         print(r.text[:3000])
     root = ET.fromstring(r.content)
