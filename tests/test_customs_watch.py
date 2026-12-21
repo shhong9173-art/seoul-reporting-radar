@@ -15,6 +15,60 @@ def trade_row(month,amount,weight):
             "impDlr":"0","impWgt":"0"}
 
 
+class CustomsFetchRetryTests(unittest.TestCase):
+    """12-21: hs-trends가 12-14·12-21 연속 관세청 요청에서 멈춤 — 시간 초과·연결·5xx만 한 번 다시, 까닭은 종류만(키·주소 비공개)."""
+    OK = ("<response><header><resultCode>00</resultCode></header><body><items>"
+          "<item><year>2026.11</year><expDlr>1</expDlr></item></items></body></response>").encode("utf-8")
+
+    class R:
+        def __init__(self, status, content=b""):
+            self.status_code, self.content, self.text = status, content, content.decode("utf-8", "ignore")
+
+    def fetch(self, answers):
+        import customs
+        calls, waits = [], []
+        def get(url, params=None, timeout=None):
+            calls.append(params)
+            a = answers.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        return customs, calls, waits, (lambda: customs.fetch("SECRET-KEY", "8504", "202601", "202611", "", get=get, sleep=waits.append))
+
+    def test_timeout_then_ok_is_one_retry(self):
+        import requests
+        customs, calls, waits, run = self.fetch([requests.ReadTimeout("https://apis.data.go.kr/...?serviceKey=SECRET-KEY"), self.R(200, self.OK)])
+        self.assertEqual(run(), [{"year": "2026.11", "expDlr": "1"}])
+        self.assertEqual((len(calls), waits), (2, [customs.RETRY_WAIT]))
+
+    def test_5xx_twice_names_the_kind_without_key_or_url(self):
+        customs, calls, waits, run = self.fetch([self.R(503), self.R(503)])
+        with self.assertRaises(RuntimeError) as cm:
+            run()
+        msg = str(cm.exception)
+        self.assertIn("HTTP 503 · 2번", msg)
+        self.assertNotIn("SECRET-KEY", msg)
+        self.assertNotIn("apis.data.go.kr", msg)
+        self.assertIsNone(cm.exception.__cause__)
+        self.assertEqual(len(calls), 2)
+
+    def test_429_and_other_4xx_are_not_retried(self):
+        for status in (429, 401):
+            customs, calls, waits, run = self.fetch([self.R(status), self.R(200, self.OK)])
+            with self.assertRaises(RuntimeError) as cm:
+                run()
+            self.assertIn(f"HTTP {status}", str(cm.exception))
+            self.assertEqual((len(calls), waits), (1, []))
+
+    def test_connection_error_twice_names_the_exception(self):
+        import requests
+        customs, calls, waits, run = self.fetch([requests.ConnectionError("x serviceKey=SECRET-KEY"), requests.ConnectionError("y")])
+        with self.assertRaises(RuntimeError) as cm:
+            run()
+        self.assertIn("ConnectionError · 2번", str(cm.exception))
+        self.assertNotIn("SECRET-KEY", str(cm.exception))
+
+
 class CustomsWatchTests(unittest.TestCase):
     def test_same_month_hs_unit_value_is_not_issuer_price(self):
         def fetch(k,hs,start,end,country):
