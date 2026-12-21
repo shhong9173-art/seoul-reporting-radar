@@ -1,22 +1,111 @@
 {
-  "generatedAt": "2026-12-21T08:14:56+09:00",
-  "dartSourceGeneratedAt": "2026-12-21T08:14:35+09:00",
+  "generatedAt": "2026-12-22T08:15:45+09:00",
+  "dartSourceGeneratedAt": "2026-12-22T08:15:28+09:00",
   "status": "reporter_review_not_exclusive",
-  "sourceItemCount": 7,
+  "sourceItemCount": 6,
   "sourceCompanyChecks": 13,
   "uninspectedDartListCount": 0,
-  "reviewedEvents": 7,
+  "reviewedEvents": 6,
   "reviewLimit": 9,
   "unreviewedDartItems": 0,
   "mediaLookupFailedEvents": 0,
   "correctionsWithoutVerifiedOriginal": 2,
   "independentlyComparedMaterialFields": 0,
   "issuerOnlyMaterialRowsForReview": 2,
-  "recentIssuerOnlyCorrectionFilings": 0,
+  "recentIssuerOnlyCorrectionFilings": 1,
   "confirmedScoops": 0,
   "approvedArticles": 0,
   "warning": "언론 기사 검색 결과가 없는 것은 미보도 증명 아님. 정정공시 원번호/원문 독립 확인 없는 변경은 표시하지 않음. 기업 계약·실제 물량 영향은 직접 취재 필요.",
   "items": [
+    {
+      "id": "DART:20261221800125",
+      "company": "엘에스일렉트릭",
+      "receiptNo": "20261221800125",
+      "published": "20261221",
+      "category": "공급계약",
+      "headline": "엘에스일렉트릭 · [기재정정]단일판매ㆍ공급계약체결",
+      "officialSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800125",
+      "officialSourceStatus": "original_not_verified",
+      "isCorrection": true,
+      "originalReceiptNo": null,
+      "originalSourceUrl": null,
+      "comparisonStatus": "original_unverified_no_comparison",
+      "materialFieldChanges": [],
+      "issuerCorrectionTableStatus": "issuer_table_material_changes_for_review",
+      "issuerDeclaredMaterialChanges": [
+        {
+          "fieldLabel": "5. 계약기간 종료일",
+          "before": "2027-02-28",
+          "after": "2027-09-30",
+          "category": "contract_period",
+          "basis": "issuer_reported_amendment_table_only",
+          "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800125",
+          "originalDocumentCompared": false,
+          "commercialEffectVerified": false,
+          "sameEventPriorCoverageVerified": false,
+          "oneSideUnspecified": false
+        }
+      ],
+      "revisionEditorialClass": "issuer_stated_change_recent_needs_original_and_press",
+      "officialPublishedWithinLast3Days": true,
+      "correctionDateIsNotFreshNews": false,
+      "unambiguousCurrentDocumentFields": {},
+      "currentDocumentFieldEvidence": {},
+      "conflictingDocumentFields": [],
+      "documentTablesExamined": null,
+      "fieldValuesAreIssuerTextNotIndependentCommercialProof": true,
+      "pressIndexStatus": "indexed_possible_articles_require_fulltext",
+      "pressSearchCompleted": true,
+      "pressSearchQueries": [
+        {
+          "query": "\"20261221800125\"",
+          "status": "no_index_hits",
+          "articles": [],
+          "errorType": null
+        },
+        {
+          "query": "\"LS일렉트릭\" \"공급계약\"",
+          "status": "hits",
+          "articles": [
+            {
+              "title": "LS일렉트릭, 영국 Widow Hill BESS 프로젝트 계약 기간 2027년 9월까지 연장 - fajournal.com",
+              "url": "https://www.fajournal.com/news/articleView.html?idxno=21737",
+              "publishedAt": "2026-12-21T17:46:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
+              "title": "③ AI거품론에도 일감 2배 - 더스탁",
+              "url": "https://www.the-stock.kr/news/articleView.html?idxno=34142",
+              "publishedAt": "2026-12-21T13:05:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
+              "title": "반도체·AI 투자 몰리는 텍사스…K전력기기 계약한도 1조원 추진 - 뉴스토마토",
+              "url": "https://www.newstomato.com/ReadNews.aspx?no=1324818",
+              "publishedAt": "2026-12-20T13:39:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            }
+          ],
+          "errorType": null
+        }
+      ],
+      "indexedArticleCount": 3,
+      "possiblePreOrSameFilingDayIndexedCount": 3,
+      "exactReceiptNumberIndexLead": false,
+      "priorCoverageOfSameContractVerified": false,
+      "companyImpactVerified": false,
+      "actualShipmentChangeVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "정정문 자체의 전후 기재 차이 발견: 실제 원공시·이전 정정문 대조 및 최초 공개 시점 확인(현재 원공시 직접 대조 미완료)",
+        "원공시 접수번호가 정정문에 명시됐는지 추가 확인(동일 날짜 추정 연결 금지)",
+        "기보도 전문 원문과 동일 계약 여부 확인",
+        "공시 계약 상대방·금액·기간·실제 효력 별도 검증",
+        "해당 출입처 사업부·납품 물량·매출 영향 직접 답변"
+      ],
+      "warnings": "공개 공시/뉴스 RSS 색인 참고자료. 검색 미발견=미보도 증거 아님. 원공시 번호 확인 전 변경 확정 금지."
+    },
     {
       "id": "DART:20261204800643",
       "company": "엘에스일렉트릭",
@@ -68,110 +157,21 @@
           "status": "hits",
           "articles": [
             {
+              "title": "LS일렉트릭, 영국 Widow Hill BESS 프로젝트 계약 기간 2027년 9월까지 연장 - fajournal.com",
+              "url": "https://www.fajournal.com/news/articleView.html?idxno=21737",
+              "publishedAt": "2026-12-21T17:46:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
+              "title": "③ AI거품론에도 일감 2배 - 더스탁",
+              "url": "https://www.the-stock.kr/news/articleView.html?idxno=34142",
+              "publishedAt": "2026-12-21T13:05:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
               "title": "반도체·AI 투자 몰리는 텍사스…K전력기기 계약한도 1조원 추진 - 뉴스토마토",
               "url": "https://www.newstomato.com/ReadNews.aspx?no=1324818",
               "publishedAt": "2026-12-20T13:39:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "중국 빅테크 '장기공급계약'도 흔든다, 곽노정의 SK하이닉스 반도체 업황 방어 논리에 균열 - 비즈니스포스트",
-              "url": "https://www.businesspost.co.kr/BP?command=article_view&num=454816",
-              "publishedAt": "2026-12-18T12:24:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "LS일렉트릭 반도체 변압기 미국 특허 확보, 북미 AI 데이터센터 시장 공략 - 비즈니스포스트",
-              "url": "https://www.businesspost.co.kr/BP?command=article_view&num=454809",
-              "publishedAt": "2026-12-18T11:43:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            }
-          ],
-          "errorType": null
-        }
-      ],
-      "indexedArticleCount": 3,
-      "possiblePreOrSameFilingDayIndexedCount": 0,
-      "exactReceiptNumberIndexLead": false,
-      "priorCoverageOfSameContractVerified": false,
-      "companyImpactVerified": false,
-      "actualShipmentChangeVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "정정문 자체의 전후 기재 차이 발견: 실제 원공시·이전 정정문 대조 및 최초 공개 시점 확인(현재 원공시 직접 대조 미완료)",
-        "원공시 접수번호가 정정문에 명시됐는지 추가 확인(동일 날짜 추정 연결 금지)",
-        "기보도 전문 원문과 동일 계약 여부 확인",
-        "공시 계약 상대방·금액·기간·실제 효력 별도 검증",
-        "해당 출입처 사업부·납품 물량·매출 영향 직접 답변"
-      ],
-      "warnings": "공개 공시/뉴스 RSS 색인 참고자료. 검색 미발견=미보도 증거 아님. 원공시 번호 확인 전 변경 확정 금지."
-    },
-    {
-      "id": "DART:20261130800749",
-      "company": "세아제강",
-      "receiptNo": "20261130800749",
-      "published": "20261130",
-      "category": "공급계약",
-      "headline": "세아제강 · [기재정정]단일판매ㆍ공급계약체결",
-      "officialSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800749",
-      "officialSourceStatus": "original_not_verified",
-      "isCorrection": true,
-      "originalReceiptNo": null,
-      "originalSourceUrl": null,
-      "comparisonStatus": "original_unverified_no_comparison",
-      "materialFieldChanges": [],
-      "issuerCorrectionTableStatus": "issuer_table_material_changes_for_review",
-      "issuerDeclaredMaterialChanges": [
-        {
-          "fieldLabel": "5. 계약기간 종료일",
-          "before": "2026-11-30",
-          "after": "2026-12-31",
-          "category": "contract_period",
-          "basis": "issuer_reported_amendment_table_only",
-          "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800749",
-          "originalDocumentCompared": false,
-          "commercialEffectVerified": false,
-          "sameEventPriorCoverageVerified": false,
-          "oneSideUnspecified": false
-        }
-      ],
-      "revisionEditorialClass": "issuer_stated_change_historical_reference",
-      "officialPublishedWithinLast3Days": false,
-      "correctionDateIsNotFreshNews": true,
-      "unambiguousCurrentDocumentFields": {},
-      "currentDocumentFieldEvidence": {},
-      "conflictingDocumentFields": [],
-      "documentTablesExamined": null,
-      "fieldValuesAreIssuerTextNotIndependentCommercialProof": true,
-      "pressIndexStatus": "indexed_possible_articles_require_fulltext",
-      "pressSearchCompleted": true,
-      "pressSearchQueries": [
-        {
-          "query": "\"20261130800749\"",
-          "status": "no_index_hits",
-          "articles": [],
-          "errorType": null
-        },
-        {
-          "query": "\"세아제강\" \"공급계약\"",
-          "status": "hits",
-          "articles": [
-            {
-              "title": "\"원전만으론 턱없이 부족\"... 해상풍력 판 키우는 현대건설·태웅 '눈에 쏙' - 핀포인트뉴스",
-              "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=515707",
-              "publishedAt": "2026-12-18T14:33:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "지난 14일부터 신규 정상가격 및 수출가격 적용 - 페로타임즈",
-              "url": "https://www.ferrotimes.com/news/articleView.html?idxno=52123",
-              "publishedAt": "2026-12-16T12:41:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "[세아제강지주 리스크] 영국 해상풍력 사업 차질… 공급계약 이행 부담 - 뉴스클레임",
-              "url": "https://www.newsclaim.co.kr/news/articleView.html?idxno=3085956",
-              "publishedAt": "2026-12-08T20:56:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             }
           ],
@@ -284,6 +284,12 @@
           "status": "hits",
           "articles": [
             {
+              "title": "삼성전자, '메모리 피크아웃' 정면돌파…생산·설비투자 셈법은 - financialpost",
+              "url": "https://www.financialpost.co.kr/news/articleView.html?idxno=307884",
+              "publishedAt": "2026-12-21T15:50:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
               "title": "반도체·AI 투자 몰리는 텍사스…K전력기기 계약한도 1조원 추진 - 뉴스토마토",
               "url": "https://www.newstomato.com/ReadNews.aspx?no=1324818",
               "publishedAt": "2026-12-20T13:39:00+09:00",
@@ -294,19 +300,13 @@
               "url": "https://www.specialtimes.co.kr/news/articleView.html?idxno=500122",
               "publishedAt": "2026-12-19T00:50:00+09:00",
               "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "효성중공업, 계열사와 2553억원 규모 청담동 오피스 신축공사 계약 체결 - 디지털투데이",
-              "url": "https://www.digitaltoday.co.kr/disclosure/articleView.html?idxno=723911",
-              "publishedAt": "2026-12-18T22:20:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
             }
           ],
           "errorType": null
         }
       ],
       "indexedArticleCount": 3,
-      "possiblePreOrSameFilingDayIndexedCount": 1,
+      "possiblePreOrSameFilingDayIndexedCount": 0,
       "exactReceiptNumberIndexLead": false,
       "priorCoverageOfSameContractVerified": false,
       "companyImpactVerified": false,
@@ -359,21 +359,21 @@
           "status": "hits",
           "articles": [
             {
+              "title": "HD현대일렉트릭 56만8000원으로 3.46% 상승…2147억원 시설투자 공시 - 잡포스트",
+              "url": "https://www.job-post.co.kr/news/articleView.html?idxno=246834",
+              "publishedAt": "2026-12-21T18:14:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
+              "title": "코트라 “내년 AI·전력망·조선방산 유망”… 글로벌 전략 보고서 발간 - 매일경제",
+              "url": "https://www.mk.co.kr/news/business/12239197",
+              "publishedAt": "2026-12-21T15:13:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
               "title": "반도체·AI 투자 몰리는 텍사스…K전력기기 계약한도 1조원 추진 - 뉴스토마토",
               "url": "https://www.newstomato.com/ReadNews.aspx?no=1324818",
               "publishedAt": "2026-12-20T13:39:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "8000억 증설 베팅한 HD현대일렉트릭···주가 상승 동력될까 - 뉴스웨이",
-              "url": "https://www.newsway.co.kr/news/view?ud=2026121814334206810",
-              "publishedAt": "2026-12-19T08:26:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "\"5919억원 통 큰 투자 단행\"···HD현대일렉트릭, 울산 신공장·美 복합사업장 구축 - 서울파이낸스",
-              "url": "https://www.seoulfn.com/news/articleView.html?idxno=646065",
-              "publishedAt": "2026-12-17T13:01:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             }
           ],
@@ -434,21 +434,21 @@
           "status": "hits",
           "articles": [
             {
+              "title": "HD현대일렉트릭 56만8000원으로 3.46% 상승…2147억원 시설투자 공시 - 잡포스트",
+              "url": "https://www.job-post.co.kr/news/articleView.html?idxno=246834",
+              "publishedAt": "2026-12-21T18:14:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
+              "title": "코트라 “내년 AI·전력망·조선방산 유망”… 글로벌 전략 보고서 발간 - 매일경제",
+              "url": "https://www.mk.co.kr/news/business/12239197",
+              "publishedAt": "2026-12-21T15:13:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
               "title": "반도체·AI 투자 몰리는 텍사스…K전력기기 계약한도 1조원 추진 - 뉴스토마토",
               "url": "https://www.newstomato.com/ReadNews.aspx?no=1324818",
               "publishedAt": "2026-12-20T13:39:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "8000억 증설 베팅한 HD현대일렉트릭···주가 상승 동력될까 - 뉴스웨이",
-              "url": "https://www.newsway.co.kr/news/view?ud=2026121814334206810",
-              "publishedAt": "2026-12-19T08:26:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "\"5919억원 통 큰 투자 단행\"···HD현대일렉트릭, 울산 신공장·美 복합사업장 구축 - 서울파이낸스",
-              "url": "https://www.seoulfn.com/news/articleView.html?idxno=646065",
-              "publishedAt": "2026-12-17T13:01:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             }
           ],
@@ -554,138 +554,6 @@
               "title": "[N2 모닝 경제 브리핑-12월 14일] 美 증시, 기술주 저가 매수세 속 혼조…나스닥 1.09%↑ - 뉴스투데이",
               "url": "https://www.news2day.co.kr/article/20261211500297",
               "publishedAt": "2026-12-14T06:46:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            }
-          ],
-          "errorType": null
-        }
-      ],
-      "indexedArticleCount": 3,
-      "possiblePreOrSameFilingDayIndexedCount": 0,
-      "exactReceiptNumberIndexLead": false,
-      "priorCoverageOfSameContractVerified": false,
-      "companyImpactVerified": false,
-      "actualShipmentChangeVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "기보도 전문 원문과 동일 계약 여부 확인",
-        "공시 계약 상대방·금액·기간·실제 효력 별도 검증",
-        "해당 출입처 사업부·납품 물량·매출 영향 직접 답변"
-      ],
-      "warnings": "공개 공시/뉴스 RSS 색인 참고자료. 검색 미발견=미보도 증거 아님. 원공시 번호 확인 전 변경 확정 금지."
-    },
-    {
-      "id": "DART:20261130800764",
-      "company": "두산에너빌리티",
-      "receiptNo": "20261130800764",
-      "published": "20261130",
-      "category": "공급계약",
-      "headline": "두산에너빌리티 · 단일판매ㆍ공급계약체결",
-      "officialSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130800764",
-      "officialSourceStatus": "official_document_read",
-      "isCorrection": false,
-      "originalReceiptNo": null,
-      "originalSourceUrl": null,
-      "comparisonStatus": "not_a_correction",
-      "materialFieldChanges": [],
-      "issuerCorrectionTableStatus": "not_a_correction",
-      "issuerDeclaredMaterialChanges": [],
-      "revisionEditorialClass": "no_supported_material_revision_observed",
-      "officialPublishedWithinLast3Days": false,
-      "correctionDateIsNotFreshNews": true,
-      "unambiguousCurrentDocumentFields": {
-        "contract_subject": "고양창릉복합 발전소 일괄 설치조건부 구매",
-        "contract_amount": "541,818,181,819",
-        "recent_sales": "17,057,876,465,803",
-        "sales_ratio": "3.17",
-        "counterparty": "한국남부발전(주)",
-        "supply_region": "경기도 고양시",
-        "contract_start": "2027-01-02",
-        "contract_end": "2029-12-31"
-      },
-      "currentDocumentFieldEvidence": {
-        "contract_subject": {
-          "sourceLabel": "- 체결계약명",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false
-        },
-        "contract_amount": {
-          "sourceLabel": "계약금액(원)",
-          "rowPattern": "three_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false
-        },
-        "recent_sales": {
-          "sourceLabel": "최근매출액(원)",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false
-        },
-        "sales_ratio": {
-          "sourceLabel": "매출액대비(%)",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false
-        },
-        "counterparty": {
-          "sourceLabel": "3. 계약상대",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false
-        },
-        "supply_region": {
-          "sourceLabel": "4. 판매ㆍ공급지역",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false
-        },
-        "contract_start": {
-          "sourceLabel": "시작일",
-          "rowPattern": "three_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false
-        },
-        "contract_end": {
-          "sourceLabel": "종료일",
-          "rowPattern": "contract_period_rowspan",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false
-        }
-      },
-      "conflictingDocumentFields": [],
-      "documentTablesExamined": 1,
-      "fieldValuesAreIssuerTextNotIndependentCommercialProof": true,
-      "pressIndexStatus": "indexed_possible_articles_require_fulltext",
-      "pressSearchCompleted": true,
-      "pressSearchQueries": [
-        {
-          "query": "\"20261130800764\"",
-          "status": "no_index_hits",
-          "articles": [],
-          "errorType": null
-        },
-        {
-          "query": "\"두산에너빌리티\" \"공급계약\"",
-          "status": "hits",
-          "articles": [
-            {
-              "title": "KB證 “메모리 품귀 2028년까지 간다…삼성전자·SK하이닉스 수혜 지속” - 이투데이",
-              "url": "https://www.etoday.co.kr/news/view/2663152",
-              "publishedAt": "2026-12-20T18:34:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "실트론 인수·체코 원전 재편···두산, ‘수주·공급망’ 새 판 열린다 - 뉴스프리존",
-              "url": "https://www.newsfreezone.co.kr/news/articleView.html?idxno=725251",
-              "publishedAt": "2026-12-20T11:07:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "두산에너빌리티 강세, 한미 협력 기대감 어떻게?…코스피는 보합권 - CBC뉴스",
-              "url": "https://www.cbci.co.kr/news/articleView.html?idxno=637600",
-              "publishedAt": "2026-12-19T13:25:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             }
           ],
