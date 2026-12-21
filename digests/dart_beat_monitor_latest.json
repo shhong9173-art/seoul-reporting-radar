@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T07:44:43+09:00",
+  "generatedAt": "2026-12-21T17:45:17+09:00",
   "status": "industry_beat_official_receipt_review",
   "windowStart": "20261122",
   "windowEnd": "20261221",
@@ -8,9 +8,9 @@
   "companiesUnresolved": 3,
   "companiesWithSourceErrors": 0,
   "sourceComplete": false,
-  "relevantFilings": 43,
+  "relevantFilings": 45,
   "detailBound": 12,
-  "detailsAttempted": 0,
+  "detailsAttempted": 2,
   "valueupOfficialDocumentAttempts": 0,
   "shareCancellationDocumentAttempts": 0,
   "businessCessationDocumentAttempts": 0,
@@ -22,7 +22,7 @@
   "shareCancellationDocumentUnavailable": 0,
   "valueupOfficialDocumentReads": 0,
   "valueupOfficialDocumentUnavailable": 0,
-  "detailBacklogQueued": 0,
+  "detailBacklogQueued": 2,
   "detailNotAttemptedThisRun": 0,
   "unsupportedOriginalDetailTypes": 26,
   "uninspectedListedDetails": 26,
@@ -49,7 +49,7 @@
       "company": "현대모비스",
       "beat": "자동차·부품·타이어",
       "status": "checked",
-      "officialRows": 12,
+      "officialRows": 13,
       "relevantRows": 2,
       "pagesRead": 1
     },
@@ -57,7 +57,7 @@
       "company": "현대위아",
       "beat": "자동차·부품·타이어",
       "status": "checked",
-      "officialRows": 9,
+      "officialRows": 10,
       "relevantRows": 1,
       "pagesRead": 1
     },
@@ -65,7 +65,7 @@
       "company": "HL만도",
       "beat": "자동차·부품·타이어",
       "status": "checked",
-      "officialRows": 3,
+      "officialRows": 5,
       "relevantRows": 0,
       "pagesRead": 1
     },
@@ -246,7 +246,7 @@
       "company": "포스코인터내셔널",
       "beat": "철강",
       "status": "checked",
-      "officialRows": 3,
+      "officialRows": 5,
       "relevantRows": 0,
       "pagesRead": 1
     },
@@ -286,8 +286,8 @@
       "company": "엘에스일렉트릭",
       "beat": "전력기기·전선",
       "status": "checked",
-      "officialRows": 4,
-      "relevantRows": 2,
+      "officialRows": 5,
+      "relevantRows": 3,
       "pagesRead": 1
     },
     {
@@ -334,15 +334,15 @@
       "company": "LS",
       "beat": "전력기기·전선",
       "status": "checked",
-      "officialRows": 10,
-      "relevantRows": 4,
+      "officialRows": 11,
+      "relevantRows": 5,
       "pagesRead": 1
     },
     {
       "company": "두산에너빌리티",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 4,
+      "officialRows": 6,
       "relevantRows": 1,
       "pagesRead": 1
     },
@@ -454,7 +454,7 @@
       "company": "태광산업",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 5,
+      "officialRows": 6,
       "relevantRows": 1,
       "pagesRead": 1
     },
@@ -468,6 +468,134 @@
     }
   ],
   "records": [
+    {
+      "company": "LS",
+      "beat": "전력기기·전선",
+      "corpCode": "00105952",
+      "receiptNo": "20261221800127",
+      "published": "20261221",
+      "report": "[기재정정]단일판매ㆍ공급계약체결(자회사의 주요경영사항)              ",
+      "category": "공급계약",
+      "isCorrection": true,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800127",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "status": "original_not_verified",
+      "originalReceiptNo": null,
+      "originalSourceUrl": null,
+      "changes": [],
+      "issuerCorrectionTable": {
+        "status": "issuer_table_material_changes_for_review",
+        "changes": [
+          {
+            "fieldLabel": "5. 계약기간 종료일",
+            "before": "2027-02-28",
+            "after": "2027-09-30",
+            "category": "contract_period",
+            "basis": "issuer_reported_amendment_table_only",
+            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800127",
+            "originalReceiptIndependentlyVerified": false,
+            "commercialEffectVerified": false,
+            "sameEventPriorCoverageVerified": false,
+            "oneSideUnspecified": false
+          }
+        ],
+        "totalMaterialRows": 1,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800127"
+      },
+      "unverifiedSameDateCandidates": [
+        {
+          "receiptNo": "20251211800305",
+          "report": "[기재정정]단일판매ㆍ공급계약체결(자회사의 주요경영사항)              ",
+          "date": "20251211",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251211800305",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "evidenceStatus": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지",
+      "sourceError": false,
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ],
+      "firstObservedAt": "2026-12-21T17:45:17+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": true,
+      "detailStatus": "original_not_verified",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
+    {
+      "company": "엘에스일렉트릭",
+      "beat": "전력기기·전선",
+      "corpCode": "00105855",
+      "receiptNo": "20261221800125",
+      "published": "20261221",
+      "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+      "category": "공급계약",
+      "isCorrection": true,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800125",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "status": "original_not_verified",
+      "originalReceiptNo": null,
+      "originalSourceUrl": null,
+      "changes": [],
+      "issuerCorrectionTable": {
+        "status": "issuer_table_material_changes_for_review",
+        "changes": [
+          {
+            "fieldLabel": "5. 계약기간 종료일",
+            "before": "2027-02-28",
+            "after": "2027-09-30",
+            "category": "contract_period",
+            "basis": "issuer_reported_amendment_table_only",
+            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800125",
+            "originalReceiptIndependentlyVerified": false,
+            "commercialEffectVerified": false,
+            "sameEventPriorCoverageVerified": false,
+            "oneSideUnspecified": false
+          }
+        ],
+        "totalMaterialRows": 1,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800125"
+      },
+      "unverifiedSameDateCandidates": [
+        {
+          "receiptNo": "20251211800280",
+          "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+          "date": "20251211",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251211800280",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "evidenceStatus": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지",
+      "sourceError": false,
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ],
+      "firstObservedAt": "2026-12-21T17:45:17+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": true,
+      "detailStatus": "original_not_verified",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
     {
       "company": "효성중공업",
       "beat": "전력기기·전선",
@@ -2405,7 +2533,9 @@
     "20261218800784": "2026-12-18T17:44:15+09:00",
     "20261218000058": "2026-12-18T17:44:15+09:00",
     "20261218000022": "2026-12-18T17:44:15+09:00",
-    "20261130800899": "2026-12-20T12:23:21+09:00"
+    "20261130800899": "2026-12-20T12:23:21+09:00",
+    "20261221800127": "2026-12-21T17:45:17+09:00",
+    "20261221800125": "2026-12-21T17:45:17+09:00"
   },
   "confirmedScoops": 0,
   "approvedArticles": 0,
