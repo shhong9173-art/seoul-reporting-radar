@@ -1,16 +1,16 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-21T16:51:10+09:00",
+ "generatedAt": "2026-12-22T07:24:48+09:00",
  "status": "complete",
  "window": {
-  "from": "2026-12-19",
-  "to": "2028-01-25"
+  "from": "2026-12-20",
+  "to": "2028-01-26"
  },
  "counts": {
   "events": 37,
   "fixed": 34,
   "filings": 6,
-  "past": 25,
+  "past": 23,
   "undated": 0,
   "pending": 0
  },
@@ -20,13 +20,13 @@
    "status": "ok",
    "companies": 36,
    "failed": [],
-   "matched": 31
+   "matched": 29
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
    "read": 0,
-   "cached": 31,
+   "cached": 29,
    "unparsed": 0,
    "failed": 0,
    "pending": 0
@@ -971,32 +971,6 @@
    "time": "",
    "quote": "일시 및 장소 일시 2026-11-16 --:-- 장소 홍콩, 싱가포르 2.",
    "purpose": "해외지역 방문 IR (Non-Deal Roadshow) 실시",
-   "parser": 2
-  },
-  {
-   "rcept": "20261106800943",
-   "company": "LG화학",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-11-06",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261106800943",
-   "date": "2026-11-09",
-   "time": "09:00",
-   "quote": "일시 및 장소 일시 2026-11-09 09:00 장소 서울 여의도, 광화문",
-   "purpose": "회사소개 및 사업현황 설명",
-   "parser": 2
-  },
-  {
-   "rcept": "20261106800487",
-   "company": "금호석유화학",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-11-06",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261106800487",
-   "date": "2026-11-09",
-   "time": "09:00",
-   "quote": "일시 및 장소 일시 2026-11-09 09:00 장소 서울 2. 참가 대상",
-   "purpose": "국내 기관 NDR(Non-Deal Roadshow) 실시",
    "parser": 2
   }
  ],
