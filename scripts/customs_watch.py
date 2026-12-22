@@ -10,6 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import customs
+import time
 from trade_trends import compare_years
 
 KST=timezone(timedelta(hours=9))
@@ -57,9 +58,18 @@ def aggregate(items,start,end):
     return dict(result)
 
 
-def fetch_category(key,hs,start,end,fetch=customs.fetch):
+# 12-22: 품목 추세가 12-14·12-21(두 번)에도 ConnectionError로 멈췄다 — #2351의 '15초 뒤 한 번 더'도 두 번 다 끊김. 성공한 12-07 실행은
+# 4개 품목×3구간을 쉬지 않고 43초에 불렀다. 같은 공공데이터포털 관문(나라장터 부정당제재)은 몰아 부르면 호출 몇 번에 한 번꼴로 연결을 끊었다.
+# 부를 때마다 1초 쉬고, 한 품목이 끊기면 30초 쉬었다가 그 품목만 처음부터 한 번 더 부른다(그래도 실패하면 전과 같이 전체 중단·이전 결과 유지)
+CALL_PAUSE=1.0
+CATEGORY_RETRY_WAIT=30
+
+
+def fetch_category(key,hs,start,end,fetch=customs.fetch,sleep=None,pause=0):
     items=[]
-    for begin,finish in customs.chunks(start,end):
+    for i,(begin,finish) in enumerate(customs.chunks(start,end)):
+        if i and pause:
+            (sleep or time.sleep)(pause)
         chunk=fetch(key,hs,begin,finish,"")
         if not isinstance(chunk,list):
             raise ValueError("관세청 XML item 파싱 결과가 목록 아님")
@@ -67,7 +77,8 @@ def fetch_category(key,hs,start,end,fetch=customs.fetch):
     return aggregate(items,start,end)
 
 
-def build(key,start,end,year,codes=tuple(CATEGORIES),fetch=customs.fetch):
+def build(key,start,end,year,codes=tuple(CATEGORIES),fetch=customs.fetch,sleep=None):
+    sleep=sleep or time.sleep
     if not key:
         raise ValueError("CUSTOMS_API_KEY 환경변수 없음")
     if not (re.fullmatch(r"\d{6}",start) and re.fullmatch(r"\d{6}",end) and start<=end):
@@ -76,7 +87,13 @@ def build(key,start,end,year,codes=tuple(CATEGORIES),fetch=customs.fetch):
     for hs in codes:
         if hs not in CATEGORIES:
             raise ValueError("출입 산업과 관련성 검토되지 않은 HS 코드")
-        months=fetch_category(key,hs,start,end,fetch=fetch)
+        if records:
+            sleep(CALL_PAUSE)
+        try:
+            months=fetch_category(key,hs,start,end,fetch=fetch,sleep=sleep,pause=CALL_PAUSE)
+        except RuntimeError:
+            sleep(CATEGORY_RETRY_WAIT)
+            months=fetch_category(key,hs,start,end,fetch=fetch,sleep=sleep,pause=CALL_PAUSE)
         report=compare_years(months,target_year=year)
         if not report.get("totals"):
             raise ValueError(f"HS{hs} 동일 월 전년 비교가 불가능해 전체 최신값 게시를 중단")

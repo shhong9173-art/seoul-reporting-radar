@@ -84,6 +84,27 @@ class CustomsWatchTests(unittest.TestCase):
         self.assertEqual(v["totals"]["unitValueYoYPercent"],50.0)
         self.assertIn("특정 기업",result["items"][0]["scopeWarning"])
 
+    def test_calls_are_paced_and_a_dropped_category_is_asked_once_more_12_22(self):
+        # 12-14·12-21: 품목 추세가 4개 품목×3구간을 쉬지 않고 부르다 연결이 끊겨(15초 뒤 다시도 끊김) 통째로 멈췄다
+        import customs
+        calls,waits=[],[]
+        def fetch(k,hs,start,end,country):     # 둘째 호출(8504 둘째 구간)만 끊김 — 30초 뒤 그 품목을 처음부터 다시
+            calls.append((hs,start))
+            if len(calls)==2:
+                raise RuntimeError("관세청 통계 HTTP/네트워크 요청 실패 (ConnectionError · 2번 · 인증키·URL 비공개)")
+            return [trade_row("202501",100,10)] if start=="202501" else [trade_row("202601",180,12)]
+        result=cw.build("key","202501","202609",2026,codes=("8504","8544"),fetch=fetch,sleep=waits.append)
+        self.assertEqual([x["hs4"] for x in result["items"]],["8504","8544"])
+        self.assertEqual(waits,[cw.CALL_PAUSE,cw.CATEGORY_RETRY_WAIT,cw.CALL_PAUSE,cw.CALL_PAUSE,cw.CALL_PAUSE])
+        self.assertEqual(calls,[("8504","202501"),("8504","202601"),("8504","202501"),("8504","202601"),("8544","202501"),("8544","202601")])
+        # 다시 불러도 끊기면 전과 같이 전체 중단(이전 결과 유지)
+        def down(*a):
+            raise RuntimeError("관세청 통계 HTTP/네트워크 요청 실패 (ConnectionError · 2번 · 인증키·URL 비공개)")
+        waits.clear()
+        with self.assertRaises(RuntimeError):
+            cw.build("key","202501","202609",2026,codes=("8504",),fetch=down,sleep=waits.append)
+        self.assertEqual(waits,[cw.CATEGORY_RETRY_WAIT])
+
     def test_missing_months_reported_not_filled_with_zero(self):
         with self.assertRaises(ValueError):
             cw.build("key","202501","202609",2026,codes=("8504",),
