@@ -1038,6 +1038,17 @@ def article_day(value):
 # 12-22: '공급망'(공급 사슬)은 '공급'(납품 계약)이 아니다 — 스페인 정부 승용차 공동구매 낙찰(EU TED, 현대차 스페인 법인)이
 # 「프랑스, 한국산 車부품에 제동…현대차·기아 유럽 공급망 변수」(본문에 '스페인')로 '관련 보도 있음'이 됐다
 NOT_EVENT = re.compile(r"투자(?:증권|의견|금융|자(?![산본]))|공급망")
+# 12-22: 인도 법인 공시(현대차 NSE)의 필수 낱말 '인도'가 차량 '인도'(출고)·'인도네시아'에도 맞아, 「현대차 울산EV공장…빈 땅에서…」
+# 같은 국내 기사가 '현대차 인도 부지' 항목의 앞선 보도로 붙었다. 필수 낱말을 볼 때만 출고 뜻의 '인도'와 인도네시아를 지운다
+# ('현대차 인도법인'·'대인도 수출'·'인도식'은 나라 뜻이라 남긴다). 판정을 좁히기만 해서 JUDGE_VERSION은 그대로
+NOT_INDIA = re.compile(r"인도네시아|인도(?=(?:받|하|했|해|된|될|되|분|량|일(?!본))|\s?(?:시점|지연|완료|대수|물량|일정))"
+                       r"|(?:고객|출고|납품|선박|물량|기체|조기|순차|차량|신차|항공기)\s?인도")
+
+
+def must_text(text):
+    return NOT_INDIA.sub(" ", text) if "인도" in text else text
+
+
 
 
 def event_text(s):
@@ -1164,14 +1175,14 @@ def judge(c, channels, *, now):
                 in_title = any(n in title for n in names) if names else (
                     company_in_title(c["company"], title, text) or any(company_in_title(k, title, text) for k in aka))
                 if in_title and (t_hits or len(x_hits) >= 2) and must \
-                        and not any(any(w in text for w in alts.get(m, [m])) for m in must):
+                        and not any(any(w in must_text(text) for w in alts.get(m, [m])) for m in must):
                     # 사업장이 여럿인 회사: 그 사업장 지명이 없는 기사는 다른 사업장 이야기일 수 있다(10-31 포스코 광양 ↔ 포항 기사).
                     # 해외 파트너 공시: 공시 회사 이름(퍼스트솔라 등)이 없는 기사는 다른 건이다(10-31 한화솔루션 특허 기사).
                     why, rank = f"제목에 회사·낱말({', '.join((t_hits or x_hits)[:3])})이 있으나 {'·'.join(must)} 없음 — 다른 사업장·다른 건 기사일 수 있음", 0
                 elif in_title and (t_hits or len(x_hits) >= 2):
                     why, rank = f"제목에 회사·낱말({', '.join((t_hits or x_hits)[:3])}) — 동일 사건 미확정", 1
                 elif roundup_title(title) and t_hits and len(x_hits) >= 2 \
-                        and not (must and not all(any(w in text for w in alts.get(m, [m])) for m in must)):
+                        and not (must and not all(any(w in must_text(text) for w in alts.get(m, [m])) for m in must)):
                     # 필수 낱말(사업장 지명·공시 회사 등)이 있는 항목은 묶음 기사도 그 낱말이 본문에 있어야 한다(11-30 — 제목에 회사가 있는 길은 위에서 거른다)
                     # 11-30: 「LG화학은 제외, 포스코·KG스틸·유니드는 관세 유지…日 반덤핑 3건 최종 결정」 — 일본 반덤핑 3건을 묶은 기사가
                     # 수산화칼륨 일몰 연장 항목에 '본문에만'(약한 근거)으로 붙어 미보도 후보에 남았다. 제목이 여러 건을 묶었다고 밝히고
@@ -1261,7 +1272,7 @@ def judge(c, channels, *, now):
             if rank and c.get("kind") == "특허" and not patent_hit and not any(has(t, a.get("title", "")) for t in terms):
                 why, rank = f"본문에만 기술 낱말({', '.join(term_hits[:3])}) — 제목에 기술 낱말 없음, 같은 특허 기사일 가능성 낮음", 0
             must = [m for m in c.get("must") or [] if m]
-            if rank and must and not patent_hit and not any(m in text for m in must):
+            if rank and must and not patent_hit and not any(m in must_text(text) for m in must):
                 # 같은 법의 다른 의원 개정안 기사(10-31 운영: 박덕흠 전기사업법 개정안 ↔ 박성훈 개정안 기사)
                 why, rank = f"낱말({', '.join(term_hits[:3])})은 겹치나 {'·'.join(must[:3])} 없음 — 다른 건 기사일 수 있음", 0
             key = article_key(a.get("url")) or a.get("title")
@@ -1319,7 +1330,7 @@ def earlier_coverage(c, earlier, limit=2):
         if key in seen or not company_in_title(c["company"], title, text):
             continue
         hits = [t for t in words if any(w in event_text(title) for w in alts.get(t, [t]))]
-        if not hits or (must and not any(m in text for m in must)):
+        if not hits or (must and not any(m in must_text(text) for m in must)):
             continue
         seen.add(key)
         out.append({"title": title[:160], "url": a.get("url"), "date": a.get("date"), "channel": ch, "before": True,
