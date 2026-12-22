@@ -87,7 +87,7 @@ class Letterhead(unittest.TestCase):
                  "Kindly take the same on record. Thanking you, For Hyundai Motor India Limited Pradeep Chugh Company Secretary & Compliance Officer Encl: As above ")
         self.assertEqual(w.strip_letterhead(cover + "Hyundai Motor Group Breaks Ground on New R&D Center in India"),
                          "Hyundai Motor Group Breaks Ground on New R&D Center in India")
-        self.assertEqual(w.strip_letterhead(cover + "short"), cover.strip() + " short")   # 뒤가 너무 짧으면 그대로
+        self.assertEqual(w.strip_letterhead(cover + "short"), cover.strip().removeprefix("Dear Sir/Ma\u2019am ") + " short")   # 뒤가 너무 짧으면 그대로(제목 앞 인사말만 뗀다)
         self.assertEqual(w.strip_letterhead(to.strip() + ","), "")                          # 받는 곳 주소뿐 — 본문 없음
         # 12-19 운영: 현대차그룹 보도자료의 그룹 머리글·면책 문구 뒤부터
         hmg = ("Hyundai Motor Group 12 Heolleung-ro, Seochogu, Seoul, 06797, Korea www.hyundaimotorgroup.com Disclaimer: Hyundai Motor Group believes the "
@@ -178,6 +178,15 @@ class Run(unittest.TestCase):
         self.assertEqual(w.desc_part(land["desc"], ""), f" · 「{land['desc'][:200]}」")      # 첫머리가 없으면 설명이라도 남긴다
         price = "Hyundai Motor India Limited has informed the Exchange about price increase of vehicles w.e.f. January 01, 2027"
         self.assertEqual(w.desc_part(price, land["excerpt"]), f" · 「{price}」")
+        # 12-22 운영(2): ESG 등급 공시는 'Disclosure under'에 홑따옴표 약칭 — 같은 규정 문구로 떼고, 제목 앞 인사말도 뗀다
+        esg = ("Dear Sir/Ma\u2019am Sub: Disclosure under Regulation 30 of the SEBI (Listing Obligations and Disclosure Requirements) "
+               "Regulations, 2015 (\u2018Listing Regulations\u2019) \u2013 ESG Rating(s) Pursuant to Regulation 30 of Listing Regulations")
+        self.assertEqual(w.strip_letterhead(esg), "Sub: ESG Rating(s) Pursuant to Regulation 30 of Listing Regulations")
+        self.assertEqual(w.strip_letterhead("Dear Sir/Ma\u2019am Sub: Advance Intimation Regarding Price Increase Effective January 2027 The Company"),
+                         "Sub: Advance Intimation Regarding Price Increase Effective January 2027 The Company")
+        # 제목(Sub:)이 바로 뒤에 없으면 인사말도 그대로
+        self.assertEqual(w.strip_letterhead("Dear Sir, we wish to inform you that the Board approved"),
+                         "Dear Sir, we wish to inform you that the Board approved")
 
     def test_gap_retry_and_failure(self):
         get, _ = fake(rss(HMIL_TRANSCRIPT))
