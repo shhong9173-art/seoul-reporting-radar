@@ -12658,6 +12658,24 @@ test('수집 상태(12-19): 조회는 되나 원천 목록의 가장 늦은 등�
   assert.doesNotMatch((await call('radar_health', {}, { ...opts, now })).text, /국내 연비 신고: [^\n]*새 등록 없음/);
 });
 
+test('12-23 kr_official 지자체 구역: 러너 쪽 접속 장애(networkOutage) 실행이면 시·군 실패 목록 아래 그 까닭을 한 줄로 적는다', async () => {
+  // 12-22 23:26 실행: 직접 읽는 곳 27곳 ConnectTimeout(1분 뒤 다시도 0곳) — 이 구역은 '당진시(ConnectTimeout), 아산시(ConnectTimeout)…'만 적었다
+  const opts = PRIVATE();
+  const checks = ['당진시', '아산시', '여수시', '울주군'].map((source) => ({ source, status: 'failed', error: 'ConnectTimeout' }))
+    .concat([{ source: '포항시', status: 'ok', returned: 30 }]);
+  const doc = { schema: 'kr_local/v1', generatedAt: '2026-12-22T23:27:00+09:00', status: 'partial', rules: [], checks, items: [], networkOutage: { down: 27, of: 35 } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const r = await call('kr_official', { section: 'local', days: 3 }, { ...opts, now: new Date('2026-12-22T15:30:00Z') });
+  assert.match(r.text, /원천: 시·군 1\/5 정상 · 미확인\(0건 아님\): 당진시\(ConnectTimeout\)/);
+  assert.match(r.text, /\n이번 실행은 러너 쪽 접속 장애로 보임\(직접 읽는 35곳 중 27곳 연결 오류 · 1분 뒤 다시 읽어도 안 됨\) — 시·군 고장으로 단정 못 함 · 그 시·군 0건은 미확인 · 다음 실행에 다시\n/);
+  // 장애 표시가 없는 실행(시·군 몇 곳만 실패)은 그런 줄이 없다
+  const plain = { ...doc, generatedAt: '2026-12-23T06:31:00+09:00' };
+  delete plain.networkOutage;
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(plain) }), opts.env, {})).status, 200);
+  const r2 = await call('kr_official', { section: 'local', days: 3 }, { ...opts, now: new Date('2026-12-22T21:40:00Z') });
+  assert.doesNotMatch(r2.text, /러너 쪽 접속 장애/);
+});
+
 test('kr local notices: a beat plant notice in a city is A, a city baseline is hidden, kr_official section=local lists it', async () => {
   const opts = PRIVATE();
   const env = opts.env;
