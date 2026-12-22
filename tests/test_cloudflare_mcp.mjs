@@ -12153,6 +12153,19 @@ test('수집 상태(12-20): 처음·2회 실패에도 까닭을 짧게 붙인다
   assert.doesNotMatch(h2, /HTTPSConnectionPool|Max retries/);
 });
 
+// 12-22 운영: 호주 TRN·EPR 브라우저 수집 실패 까닭이 'Page 59B123EE… no'(브라우저 확장 영문 글·탭 번호)로 보였다
+test('수집 상태(12-22): 브라우저 수집 실패의 탭 번호 영문 글은 우리말로', async () => {
+  const opts = PRIVATE();
+  const checks = [{ source: '호주 무역구제위원회 공지(TRN)', status: 'failed', error: '브라우저 수집 실패(Page 59B123EE6A588ECA974CB77E45F1A88C no)' },
+    { source: '호주 ATRC 사건 공개기록(EPR)', status: 'failed', error: '브라우저 수집 실패(Page 59B123EE6A588ECA974CB77E45F1A88C no longer works: its t)' }];
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_signals/v1', generatedAt: '2026-12-22T09:13:00+09:00', status: 'partial', checks, decisions: [], events: [], prices: [] }) }), opts.env, {})).status, 200);
+  const h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-22T05:00:00Z') })).text;
+  assert.match(h, /호주 무역구제위원회 공지\(TRN\) — 이번 실행 처음 실패\(브라우저 수집 실패\(수집하던 브라우저 탭이 닫히거나 끊김\)\)/);
+  assert.match(h, /호주 ATRC 사건 공개기록\(EPR\) — 이번 실행 처음 실패\(브라우저 수집 실패\(수집하던 브라우저 탭이 닫히거나 끊김\)\)/);
+  assert.doesNotMatch(h, /59B123EE|no longer works/);
+});
+
 test('수집 상태(12-11): 연속 실패가 3번 안 된 원천은 처음 실패·2회 연속을 붙여 며칠째 고장인 곳과 가른다', async () => {
   const opts = PRIVATE();
   const post = (at, checks) => worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
