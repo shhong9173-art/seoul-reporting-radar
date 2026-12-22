@@ -2107,6 +2107,8 @@ export async function usEpa(ctx, args) {
 // 뒤에 '등급'을 또 붙이면 '4등급등급'·'경형등급'이 됐다. 업체명이 모델명 앞에 또 있으면('BMW' + 'BMW iX3') 한 번만 쓴다
 export const fuelVal = (x) => { const s = String(x ?? '').trim(); return s && !/^null$/i.test(s) ? s : ''; };
 export const fuelGrade = (g) => { const s = fuelVal(g); return /^\d$/.test(s) ? `${s}등급` : s; };
+// 12-22: 표시연비 단위 — 전기차는 km/kWh, 수소차는 km/kg, 나머지(플러그인 하이브리드 포함)는 km/L
+export const fuelUnit = (fuel) => { const s = fuelVal(fuel); return /수소/.test(s) ? 'km/kg' : /전기/.test(s) && !/휘발유|경유|가솔린|디젤|LPG/i.test(s) ? 'km/kWh' : 'km/L'; };
 export const fuelName = (maker, model) => {
   const mk = fuelVal(maker), md = fuelVal(model);
   return mk && md.toUpperCase().startsWith(`${mk.toUpperCase()} `) ? md : [mk, md].filter(Boolean).join(' ');
@@ -2135,7 +2137,7 @@ export async function krFuel(ctx, args) {
   for (const v of rows.slice(0, limit)) {
     out.push(`\n${v.isNew ? '[신규] ' : ''}${v.registered ?? '?'} · ${v.kind}${v.bulk ? '(일괄 갱신)' : ''} · ${v.company} · ${fuelName(v.maker, v.model)}`);
     const f = (k) => fuelVal(v[k]);
-    out.push(`   잡힌 사실: ${f('year') || '?'}년 · ${[f('carKind'), f('carType')].filter(Boolean).join(' ')} · ${f('fuel')}${f('displacement') ? ` ${f('displacement')}cc` : ''}${f('gear') ? ` · ${f('gear')}` : ''} · 표시연비 ${f('eff') || '?'}(도심 ${f('urban') || '?'}·고속 ${f('highway') || '?'})${f('co2') ? ` · CO2 ${f('co2')}g/km` : ''}${fuelGrade(v.grade) ? ` · ${fuelGrade(v.grade)}` : ''}${f('range') ? ` · 1회 충전 ${f('range')}km` : ''}`);
+    out.push(`   잡힌 사실: ${f('year') || '?'}년 · ${[f('carKind'), f('carType')].filter(Boolean).join(' ')} · ${f('fuel')}${f('displacement') ? ` ${f('displacement')}cc` : ''}${f('gear') ? ` · ${f('gear')}` : ''} · 표시연비 ${f('eff') ? `${f('eff')}${fuelUnit(v.fuel)}` : '?'}(도심 ${f('urban') || '?'}·고속 ${f('highway') || '?'})${f('co2') ? ` · CO2 ${f('co2')}g/km` : ''}${fuelGrade(v.grade) ? ` · ${fuelGrade(v.grade)}` : ''}${f('range') ? ` · 1회 충전 ${f('range')}km` : ''}`);
     if (v.compare) out.push(`   비교: 같은 모델명 이전 행 1회 충전 ${v.compare.previousRanges.join('/')}km`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
