@@ -21,7 +21,7 @@ import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, markName, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, factoryEventTier, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, frStage, leadSpan, rateChangeText, rateText, retierPermit, koreaOwnMeasure, KOREA_OWN_NOTE, koreaWtoRelay, KOREA_WTO_NOTE, auTrnCase, auTrnCaseNote, reverseClip, reverseLeadText, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, factoryEventTier, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, frStage, leadSpan, rateChangeText, rateText, retierPermit, koreaOwnMeasure, KOREA_OWN_NOTE, koreaWtoRelay, KOREA_WTO_NOTE, laterMeeting, laterMeetingNote, auTrnCase, auTrnCaseNote, reverseClip, reverseLeadText, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -2276,7 +2276,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (!Number.isFinite(next.getTime()) || !recent(next.toISOString())) continue;
     const killOf = laborPriorIds(n);
     push('B', W['kr-labor'], { kind: '노동위 조정 결과 확인', id: `${n.id}:result`, parent: n.id, ...(killOf.length ? { killOf } : {}), date: next.toISOString(), company: n.company,
-      fact: `${n.commissionName ?? ''} ${n.meeting ?? ''} ${n.day} ${n.time ?? ''} 회의 지남 · 사건 ${n.caseNo} 「${n.caseName}」 — 조정 중지(쟁의권)·성립·연장 결과는 공개 일정에 나오지 않음. 회의일 이후 보도 대조가 '미보도 후보'면 노사에 결과 확인`,
+      fact: `${n.commissionName ?? ''} ${n.meeting ?? ''} ${n.day} ${n.time ?? ''} 회의 지남 · 사건 ${n.caseNo} 「${n.caseName}」 — 조정 중지(쟁의권)·성립·연장 결과는 공개 일정에 나오지 않음. 회의일 이후 보도 대조가 '미보도 후보'면 노사에 결과 확인${laterMeetingNote(laterMeeting(n, laborNotices))}`,
       url: n.url, check: { ...hint(n.company, ['노사 교섭', '조정 결과']), after: n.day } });
   }
   // 노동위 회의: 출입처가 사건명 앞 당사자인 오늘 회의 — 노동쟁의 조정·교섭·부당노동행위 A, 그 밖의 구제신청(해고·징계 등) B

@@ -3269,9 +3269,18 @@ export async function unionSection(ctx, q, days, limit, includeMinor = false) {
 // radar_today(digest.mjs)와 kr_official 노동위 구역이 같은 기준을 쓴다.
 export const mediationPast = (n, todayKst) => n?.tier === 'A' && /조정|중재/.test(`${n.caseNo ?? ''} ${n.meeting ?? ''}`) && String(n.day ?? '') < todayKst;
 
+// 12-22: 현대위아 경남지노위 2026조정67 1차 조정회의(12-21) 결과 확인이 '결과는 공개 일정에 나오지 않음'만 적었는데, 같은 사건 2차 조정회의(12-30)가
+// 이미 일정에 올라 있었다 — 조정이 끝나지 않고 이어진다는 공개 신호다. 같은 위원회·같은 사건 번호의 뒤 회의를 찾아 적는다(결과는 여전히 노사 확인)
+export function laterMeeting(n, notices) {
+  const same = (x) => x !== n && x?.caseNo === n?.caseNo && (x?.commission ?? x?.commissionName) === (n?.commission ?? n?.commissionName);
+  return (notices ?? []).filter((x) => same(x) && `${x.day ?? ''} ${x.time ?? ''}` > `${n.day ?? ''} ${n.time ?? ''}`)
+    .sort((a, b) => `${a.day} ${a.time}`.localeCompare(`${b.day} ${b.time}`))[0] ?? null;
+}
+export const laterMeetingNote = (m) => m ? ` · 같은 사건 다음 회의(${m.meeting ?? '회의'} ${m.day}${m.time ? ` ${m.time}` : ''})가 일정에 올라 있음 — 조정이 끝나지 않고 이어지는 것으로 보임(일정으로 본 추정, 결과는 노사 확인)` : '';
+
 // 지난 조정 회의마다 결과 확인을 올렸는지(11-11 주간 점검: LG화학 11-04 조정회의의 결과 확인이 화면에 없었는데 이유가 안 보였다 —
 // 원래 회의를 킬하면 결과 확인을 올리지 않는다). fb: item_id → 마지막 판정 행(null이면 판정 기록 조회 실패).
-export function mediationFollowupLine(n, fb) {
+export function mediationFollowupLine(n, fb, notices = []) {
   const next = new Date(Date.parse(`${n.day}T00:00:00Z`) + 86400000).toISOString().slice(5, 10);
   const own = fb?.get(n.id);
   const res = fb?.get(`${n.id}:result`);
@@ -3283,7 +3292,7 @@ export function mediationFollowupLine(n, fb) {
     : own?.verdict === '킬' ? `결과 확인 안 올림 — 원래 회의를 킬함(${said(own)})`
       : priorKill ? `결과 확인 안 올림 — 같은 사건 앞선 회의(${String(priorKill[0]).slice(5)})를 킬함(${said(priorKill[1])})`
       : `결과 확인 B를 ${next} 09:00 날짜로 올림(radar_today 창 안일 때 보임, 회의일 이후 보도만 대조)${res ? ` · 결과 확인 판정 ${said(res)}` : ''}`;
-  return `  ${n.day} ${n.time ?? ''} · ${n.company} · ${n.commissionName ?? ''} ${n.meeting ?? ''} · 사건 ${n.caseNo} — ${state}`;
+  return `  ${n.day} ${n.time ?? ''} · ${n.company} · ${n.commissionName ?? ''} ${n.meeting ?? ''} · 사건 ${n.caseNo} — ${state}${laterMeetingNote(laterMeeting(n, notices))}`;
 }
 
 // 노동위원회 회의(kr-labor feed): 중앙·지방 14곳 첫 화면 '오늘 회의'의 사건명 앞 당사자가 출입처인 것. Shown under kr_official.
@@ -3438,7 +3447,7 @@ export async function laborSection(ctx, q, days, limit) {
   if (past.length) {
     const fb = await storeOp(ctx, 'feedback.latest', {}).then(({ rows: r }) => new Map((r ?? []).map((x) => [x.item_id, x]))).catch(() => null);
     out.push(`- 지난 조정·중재 회의 결과 확인 · 회의일 최근 ${days}일 ${past.length}건 — 조정 중지(쟁의권)·성립·연장은 공개 일정에 안 나와 다음 날 B로 다시 올림`);
-    for (const n of past.slice(0, limit)) out.push(mediationFollowupLine(n, fb));
+    for (const n of past.slice(0, limit)) out.push(mediationFollowupLine(n, fb, doc.notices));
     if (past.length > limit) out.push(`  … 남은 ${past.length - limit}건`);
   }
   out.push('   검증 상태: 노동위원회 공개 회의 일정(자동). 사건명은 신청 주장 — 조정 중지·성립, 인정·기각 결정과 신청 내용은 위원회·노사 확인. 같은 사건이 여러 회의일에 다시 나올 수 있다');
