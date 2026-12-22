@@ -164,8 +164,19 @@ export function sameKtcKey(x) {
       : id.startsWith('ktc:meeting:') ? ktcHint({ ktcKind: 'meeting', text: f }) : null;
   return h?.names?.length ? `ktc|${[...h.names].sort().join('|')}` : null;
 }
-const sameEventKey = (x) => sameFilingKey(x) ?? sameRecallKey(x) ?? sameItcKey(x) ?? sameKtcKey(x);
-const SAME_LABEL = { recall: '같은 리콜을 다른 감시가 잡은 줄', itc: '같은 판정을 먼저 잡은 ITC 문서(EDIS) 줄', ktc: '같은 무역위 사건(같은 품목)의 다른 줄' };
+// 같은 호주 사건의 같은 날 문서 열쇠(12-22): 사건 698(도금강판 종료재심)의 TRN 2026/158 장관 결정 공고·TRN 2026/183 결정 기간 연장 공고·
+// 공개기록(EPR) 19번 Final Report가 같은 날 세 줄로 따로 떴다. TRN 줄은 공개기록이 지켜보는 사건일 때만 사건 번호가 적힌다(auTrnCaseNote).
+// 같은 사건이라도 날이 다르면 다른 단계일 수 있어(SEF → 최종 보고서) 날짜까지 같을 때만 한 줄로 접는다
+export function sameAuKey(x) {
+  const id = String(x?.id ?? ''), f = String(x?.fact ?? '');
+  const m = id.startsWith('au-epr:') ? /^au-epr:(\d{3,4}):/.exec(id) : id.startsWith('au-trn:') ? /진행 중인 사건 (\d{3,4})\(/.exec(f) : null;
+  return m && dayOf(x) ? `au|${m[1]}|${dayOf(x)}` : null;
+}
+// 접은 호주 문서 이름: TRN은 공고 종류(장관 결정 공고·기간 연장 공고), 공개기록은 문서 번호와 제목
+const auDocName = (x) => { const f = String(x?.fact ?? ''); return (/사건 \d{3,4}\([^)]*\)의 ([^—]+?) — /.exec(f) ?? /새 문서 (EPR \d+번[^·]*?)\s*·/.exec(f))?.[1] ?? null; };
+const sameEventKey = (x) => sameFilingKey(x) ?? sameRecallKey(x) ?? sameItcKey(x) ?? sameKtcKey(x) ?? sameAuKey(x);
+const SAME_LABEL = { recall: '같은 리콜을 다른 감시가 잡은 줄', itc: '같은 판정을 먼저 잡은 ITC 문서(EDIS) 줄', ktc: '같은 무역위 사건(같은 품목)의 다른 줄',
+  au: '같은 날 나온 같은 호주 사건의 다른 문서' };
 // 접을 때 남길 줄: 리콜은 원천(미국 리콜 감시 — 대상 대수·부품·공급사) 줄, ITC 판정은 관보 줄(판정 풀이·보도 대조가 붙는다)
 const keepsOver = (bk, prim, r) => (bk.startsWith('recall|') && String(prim.x.id).startsWith('clue:') && !String(r.x.id).startsWith('clue:'))
   || (bk.startsWith('itc|') && !String(prim.x.id).startsWith('fr:') && String(r.x.id).startsWith('fr:'));
@@ -308,7 +319,7 @@ export async function scoopDesk(ctx, args) {
     out.push(`   ${x.url ? `원문: ${x.url} · ` : ''}자세히: ${x.tool} · id ${x.id}${ledgerMark(x)}${x.alert ? ` 〔즉시 알림 대상: ${x.alert}〕` : ''}`);
     if (r.same?.length) {
       const kind = String(r.sameKey ?? '').split('|')[0];
-      out.push(`   ${SAME_LABEL[kind] ?? '같은 날 같은 내용 공시'} ${r.same.length}건 더(접음): ${r.same.map((o) => `${o.x.company ?? '?'}${kind === 'itc' && o.x.date ? ` ${kstStamp(o.x.date)}` : ''}${o.x.url ? ` ${o.x.url}` : ''} · id ${o.x.id}`).join(' / ')}`);
+      out.push(`   ${SAME_LABEL[kind] ?? '같은 날 같은 내용 공시'} ${r.same.length}건 더(접음): ${r.same.map((o) => `${(kind === 'au' && auDocName(o.x)) || (o.x.company ?? '?')}${kind === 'itc' && o.x.date ? ` ${kstStamp(o.x.date)}` : ''}${o.x.url ? ` ${o.x.url}` : ''} · id ${o.x.id}`).join(' / ')}`);
     }
     return out;
   };
