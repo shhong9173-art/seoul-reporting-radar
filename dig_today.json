@@ -1,42 +1,6 @@
 {
-  "generatedAt": "2026-12-22T05:12:50.011223+00:00",
+  "generatedAt": "2026-12-22T05:35:26.009069+00:00",
   "items": [
-    {
-      "kind": "전략 변화",
-      "score": 99,
-      "headline": "고려아연, 사업재편 본격화…줄이는 사업·키우는 사업은",
-      "why": "한 회사에서 서로 다른 사업 신호가 동시에 움직여 단일 뉴스보다 전략 변화로 볼 근거가 있는 후보.",
-      "lines": [
-        "최근 30일 가격·원가, 기술·상용화, 사업재편, 생산 신호가 동시에 확인됨",
-        "서울경제TV: 홈플러스 인수 나선 더와이즈, 1조원 조달이 관건",
-        "naeil.com: 홈플러스 매각 불확실성…MBK 책임론",
-        "기존 사업계획·공시 수치와 실제 투자·생산·수주 흐름을 대조"
-      ],
-      "questions": [
-        "기존 중장기 계획에서 무엇이 실제로 달라졌나?",
-        "경쟁사와 비교해 무엇이 다른가?",
-        "투자 확대가 매출·생산능력·수익성으로 이어지는가?"
-      ],
-      "company": "고려아연",
-      "category": "비철금속",
-      "numbers": [
-        "1조원",
-        "3대",
-        "99%",
-        "40%",
-        "22%",
-        "2608억원"
-      ],
-      "sources": [
-        "서울경제TV",
-        "naeil.com",
-        "dailypop.kr"
-      ],
-      "competitors": [],
-      "global": [],
-      "qualityGate": "pass",
-      "qualityReason": "숫자·복수 근거·사업 변화·제목의 주장까지 모두 근거로 확인된 후보"
-    },
     {
       "kind": "공시 미보도 숫자",
       "score": 99,
@@ -95,6 +59,45 @@
           "affiliateLead": [],
           "titleCompanies": [],
           "krw": []
+        },
+        {
+          "title": "SK Innovation to sell 50% stake in refining subsidiary to Vitol for $680 million",
+          "url": "https://www.reuters.com/legal/transactional/sk-innovation-sell-50-stake-refining-subsidiary-vitol-680-million-2026-12-17/",
+          "published": "2026-12-17T02:32:00+09:00",
+          "sourceName": "Reuters",
+          "category": "글로벌",
+          "global": true,
+          "globalSource": "출입처·회사 SK Innovation",
+          "summary": "South Korea's SK Innovation said on Thursday it would sell a 50% stake in its wholly owned unit ​SK Incheon Petrochem to Vitol for 918.5 billion won ($678.04 ‌million), as it seeks to strengthen its ...",
+          "globalScore": 76,
+          "koTitle": "SK이노베이션, 6억8000만달러에 자회사 지분 50% 매각…비톨에",
+          "koSummary": "한국의 SK이노베이션은 50% 지분을 자회사 SK인천석유화학의 지분 50%를 9185억원에 비톨(Vitol)에 매각한다고  목요일 밝혔다.",
+          "translationStatus": "translated_ai",
+          "globalWhy": "출입처 관련 해외 보도",
+          "globalBeat": true,
+          "beatCompanies": [
+            "SK이노베이션"
+          ],
+          "globalPitch": true,
+          "translationVersion": 5,
+          "summaryTranslationStatus": "translated_ai",
+          "translationCacheUsed": false,
+          "numbersNotInSource": [],
+          "firstSeen": "2026-12-17T18:51:58+09:00",
+          "checkTerms": [
+            "인수"
+          ],
+          "affiliateLead": [],
+          "titleCompanies": [
+            "SK이노베이션"
+          ],
+          "krw": [
+            {
+              "amount": "6억8000만달러",
+              "cur": "달러",
+              "krw": "약 9118억원"
+            }
+          ]
         }
       ],
       "qualityGate": "pass",
@@ -104,7 +107,7 @@
   "note": "오늘 파볼 것: 공시 미보도 숫자·전략 변화·글로벌→국내 연결을 우선 선별. 기사화 전 원문 확인 필요.",
   "qualityGate": {
     "input": 5,
-    "output": 2,
+    "output": 1,
     "rule": "구체적 숫자+복수 근거+사업 변화+제목 주장과 근거의 일치성+인과관계 검증"
   }
 }
