@@ -1263,7 +1263,8 @@ def publish_size_rows(root: Path):
     except ModuleNotFoundError:
         from publish_newsroom_outputs import OUTPUTS, output_size_limit
     rows = []
-    shards = sorted(str(x.relative_to(root)) for x in (root / "digests/press_coverage_index").glob("*.json"))
+    shards = sorted(str(x.relative_to(root)) for x in [*(root / "digests/press_coverage_index").glob("*.json"),
+                                                       *(root / "archive").glob("*.json")])
     for mode, names in [*OUTPUTS.items(), ("news", shards)]:
         for rel in names:
             path = root / rel

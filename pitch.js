@@ -3,8 +3,17 @@
   if(!pitchButton||!cards)return;
   const esc=v=>String(v??'').replace(/[&<>\\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\\"':'&quot;',"'":'&#39;'}[c]));
   let archive=[],pitches=[];
+  // 12-22 월별 분할: archive.json은 이번 달만 — archive_shards.json 목록의 지난 달 파일(archive/YYYY-MM.json)을 붙인다.
+  const getList=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(x=>Array.isArray(x)?x:[]).catch(()=>[]);
+  const loadArchive=()=>Promise.all([
+    getList('archive.json'),
+    fetch('archive_shards.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
+  ]).then(([hot,m])=>{
+    const files=(m&&Array.isArray(m.coldShards)?m.coldShards:[]).map(x=>x&&x.file).filter(f=>typeof f==='string'&&/^archive\/\d{4}-\d{2}\.json$/.test(f));
+    return Promise.all(files.map(getList)).then(parts=>hot.concat(...parts).sort((a,b)=>String(b.published||'').localeCompare(String(a.published||''))));
+  });
   const load=()=>Promise.all([
-    fetch('archive.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]),
+    loadArchive(),
     fetch('pitch.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[])
   ]).then(([a,p])=>{
     archive=Array.isArray(a)?a:[];pitches=Array.isArray(p)?p:[];
