@@ -2973,6 +2973,38 @@ test('단독 데스크: 같은 무역위 사건(같은 품목)의 무역위 보�
   assert.equal(sameKtcKey({ id: 'motir:2', fact: '산업통상부 보도자료: 무역위, 중국산 석도강판 덤핑조사 최종판정' }), 'ktc|석도강판');   // 품목 묶음이 다르면 다른 사건
 });
 
+test('단독 데스크 호주 사건 접기(12-22): 같은 날 나온 같은 사건(698)의 TRN 공고 둘·공개기록 최종 보고서는 한 줄로, 다른 사건·다른 날은 따로', async () => {
+  const env = PRIVATE().env;
+  const at = new Date(Date.now() - 3600000);
+  const d = new Date(at.getTime() + 9 * 3600000 - 86400000);
+  const dmy = `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+  const trn = '호주 무역구제위원회 공지(TRN)', epr = '호주 ATRC 사건 공개기록(EPR)';
+  const base = 'https://www.industry.gov.au/sites/default/files/atrc/public-record/2026-12/';
+  const doc = { schema: 'trade_remedy/v1', generatedAt: at.toISOString(), quarter: '2026-10-01', rules: [], quotas: [], federalRegister: [],
+    checks: [{ source: trn, status: 'ok', returned: 19 }, { source: epr, status: 'ok', returned: 3 }], pages: [{ id: 'au-trn', label: trn, status: 'ok' }],
+    auEpr: { cases: { 698: { kind: 'Continuation', companies: ['KG스틸'] }, 701: { kind: 'Investigation', companies: ['KG스틸'] } } },
+    events: [
+      { id: 'au-trn:2026/158', pageId: 'au-trn', country: '호주', label: trn, text: `2026/158 [PDF 1.22 MB] 698 Aluminium zinc coated steel (≥600mm) Findings of Continuation 698 Korea, Vietnam ${dmy}`,
+        url: `${base}698-20-trn-2026-158-findings-of-continuation-698.pdf`, detectedAt: at.toISOString() },
+      { id: 'au-trn:2026/183', pageId: 'au-trn', country: '호주', label: trn, text: `2026/183 [PDF 879.09 KB] 698 Aluminium zinc coated steel (≥600mm) Notice for a longer period of time for the declaration of the Minister Korea, Vietnam ${dmy}`,
+        url: `${base}698-18-trn-2026-183-notice.pdf`, detectedAt: at.toISOString() },
+      { id: 'au-epr:698:doc:19', pageId: 'au-epr', country: '호주', label: '호주 ATRC 사건 698 Aluminium zinc coated steel (≥600mm)(종료재심)', tier: 'B', companies: [],
+        text: `새 문서 EPR 19번 Report 「Report - Final Report 698」(${d.toISOString().slice(0, 10)})`, url: `${base}698-19-report-final-report-698_0.pdf`, detectedAt: at.toISOString() },
+      { id: 'au-trn:2026/184', pageId: 'au-trn', country: '호주', label: trn, text: `2026/184 [PDF 100.00 KB] 701 Zinc coated steel Notice for a longer period of time for the declaration of the Minister Korea ${dmy}`,
+        url: `${base}701-trn-2026-184.pdf`, detectedAt: at.toISOString() }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const desk = (await call('scoop_desk', { company: '호주', days: 7, limit: 40 }, { path: `/mcp/${TOKEN}`, env })).text;
+  const sec1 = desk.split('[1. 새 후보')[1].split('\n[')[0];
+  assert.equal((sec1.match(/자세히: [a-z_]+ · id au-(?:trn|epr):/g) ?? []).length, 2, sec1);                      // 698 한 줄 + 701 한 줄
+  assert.match(sec1, /2026\/158[^\n]*Findings of Continuation/);                                 // 장관 결정 공고 줄이 남는다
+  assert.match(sec1, /같은 날 나온 같은 호주 사건의 다른 문서 2건 더\(접음\): 장관 결정 기간 연장 공고 [^\n]*id au-trn:2026\/183 \/ EPR 19번 Report 「Report - Final Report 698」\([\d-]+\) [^\n]*id au-epr:698:doc:19/);
+  assert.match(sec1, /2026\/184[^\n]*701/);
+  const { sameAuKey } = await import('../cloudflare/desk.mjs');
+  assert.equal(sameAuKey({ id: 'au-epr:698:doc:19', date: '2026-12-22T00:13:00Z', fact: 'x' }), 'au|698|2026-12-22');
+  assert.equal(sameAuKey({ id: 'au-epr:698:doc:20', date: '2026-12-29T00:13:00Z', fact: 'x' }), 'au|698|2026-12-29');   // 다른 날은 다른 단계일 수 있다
+  assert.equal(sameAuKey({ id: 'au-trn:2026/190', date: '2026-12-22T00:13:00Z', fact: '호주 무역구제위원회 공지(TRN): 2026/190 Steel — 목록에 새로 보인 줄' }), null);
+});
+
 test('건축인허가 축약본(12-22): 문서 시각 200일 안 허가만 남기고, 화면·배경·첫 실행 기준은 원본과 같다', async () => {
   const { liteBuilding } = await import('../cloudflare/screen.mjs');
   const base = { company: '현대제철', factory: '당진제철소', factoryId: 'f1', kind: '새 허가', tier: 'B', archGbCdNm: '증축', totArea: 5200, plot: '충청남도 당진시 송악읍 북부산업로 1480번지' };
