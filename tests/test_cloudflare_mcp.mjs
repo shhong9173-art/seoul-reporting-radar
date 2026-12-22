@@ -15294,7 +15294,7 @@ test('12-22 나라장터 부정당제재 미확인 곳에 연속 실패 횟수�
   assert.equal(uncheckedSince({ status: '사업자번호 없음', bizno: null }), '');
 });
 
-test('12-22 베트남 TRAV 소식: 한국이 다른 나라 상품에 건 조치를 전한 글은 참고(C), 한국산 대상·한중 WTO 분쟁 글은 B', async () => {
+test('12-22 베트남 TRAV 소식: 한국이 다른 나라 상품에 건 조치·한국이 당사자인 WTO 분쟁을 전한 글은 참고(C), 한국산 대상 글은 B', async () => {
   const opts = PRIVATE();
   const base = { pageId: 'vn-trav', country: '베트남', label: '베트남 무역구제청(TRAV) 소식', detectedAt: '2026-12-22T14:06:00+09:00' };
   const own = { ...base, id: 'vn-trav:own', url: 'https://www.trav.gov.vn/a',
@@ -15309,8 +15309,11 @@ test('12-22 베트남 TRAV 소식: 한국이 다른 나라 상품에 건 조치�
   const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
   assert.doesNotMatch(sec('B'), /áp thuế chống bán phá giá lên tới 33%/);
   assert.match(sec('C'), /lên tới 33%[^\n]*한국이 다른 나라 상품에 건 조치를 이 기관이 전한 글\(한국산 대상 아님\)이라 참고/);
-  assert.match(sec('B'), /giải quyết tranh chấp thép cán nóng/);
+  // 12-22 원문 확인: 한중 WTO 글은 2026-02-24 중국 상무부 발표(한국의 중국산 열연 반덤핑 → 가격 약속) — 참고(C)
+  assert.doesNotMatch(sec('B'), /giải quyết tranh chấp thép cán nóng/);
+  assert.match(sec('C'), /giải quyết tranh chấp thép cán nóng[^\n]*한국이 당사자인 WTO 분쟁 소식을 이 기관이 전한 글/);
   assert.match(sec('B'), /nhập khẩu từ Hàn Quốc/);
   const tr = (await call('trade_remedies', { days: 3, limit: 10 }, { ...opts, now: new Date('2026-12-22T06:00:00Z') })).text;
   assert.match(tr, /lên tới 33%[\s\S]*?주의: 한국이 다른 나라 상품에 건 조치/);
+  assert.match(tr, /giải quyết tranh chấp[\s\S]*?주의: 한국이 당사자인 WTO 분쟁 소식/);
 });

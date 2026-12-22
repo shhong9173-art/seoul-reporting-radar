@@ -1777,6 +1777,7 @@ async function tradeRemediesBody(ctx, args, squeezed = 0, raw = false) {
       const stale = staleNoticeLine(e);
       if (stale) out.push(`   주의: ${staleNoticeNote(stale)}`);
       if (koreaOwnMeasure(e)) out.push(`   주의: ${KOREA_OWN_NOTE}`);
+      if (koreaWtoRelay(e)) out.push(`   주의: ${KOREA_WTO_NOTE}`);
       out.push(`   원문: ${e.url}`);
     }
     if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
@@ -2162,6 +2163,15 @@ export function koreaOwnMeasure(e) {
   return (KR_ACTOR_VI.test(t) || KR_ACTOR_EN.test(t)) && !KR_ORIGIN.test(t);
 }
 export const KOREA_OWN_NOTE = '한국이 다른 나라 상품에 건 조치를 이 기관이 전한 글(한국산 대상 아님)이라 참고 — 한국 정부 발표로 이미 공개';
+// 12-22 원문 확인: 같은 날 B에 남겨 둔 TRAV 「Trung Quốc và Hàn Quốc giải quyết tranh chấp thép cán nóng trong khuôn khổ WTO」는 중국 상무부가
+// 2026-02-24 발표한 한중 합의(한국의 중국산 열연 반덤핑을 가격 약속으로 대신) — 베트남 조치도, 한국산 대상 조치도 아니고 10달 전 당사국 발표를 전한 글이었다.
+// 한국이 당사자인 WTO 분쟁 소식은 당사국 정부·WTO가 먼저 발표하니, 베트남 기관(무역구제청·산업무역부)이 주어가 아니고 한국산 대상 표시도 없으면 참고(C)
+const VN_ACTOR = /Việt Nam|Cục Phòng vệ thương mại|Bộ (?:trưởng Bộ )?Công Thương|\bAD\d+\b/iu;
+export function koreaWtoRelay(e) {
+  const t = String(e?.text ?? '');
+  return e?.pageId === 'vn-trav' && /\bWTO\b|tranh chấp/iu.test(t) && /Hàn Quốc/iu.test(t) && !KR_ORIGIN.test(t) && !VN_ACTOR.test(t);
+}
+export const KOREA_WTO_NOTE = '한국이 당사자인 WTO 분쟁 소식을 이 기관이 전한 글(베트남 조치·한국산 대상 조치 아님)이라 참고 — 당사국 정부·WTO 발표로 이미 공개(사건 날짜는 원문)';
 
 export const staleNoticeNote = (st) => `줄에 적힌 공지 날짜 ${st.day}(감지 ${st.gap}일 전) — 새 공지가 아니라 옛 공지의 파일·글자만 바뀌어 다시 잡혔을 수 있음(원문 날짜 확인)`;
 
