@@ -24,7 +24,7 @@ import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, w
 import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS, usEasternOffsetH } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText, frStage, frWeight, frOrder } from '../cloudflare/overseas.mjs';
-import { nbimSection, usLinkLine, identityNote, beforeBuild, leadSpan, uncheckedSince } from '../cloudflare/overseas.mjs';
+import { nbimSection, usLinkLine, identityNote, beforeBuild, leadSpan, uncheckedSince, fuelName } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { euProceedingLines } from '../cloudflare/ahead.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
@@ -15528,4 +15528,13 @@ test('12-22 베트남 TRAV 소식: 한국이 다른 나라 상품에 건 조치�
   const tr = (await call('trade_remedies', { days: 3, limit: 10 }, { ...opts, now: new Date('2026-12-22T06:00:00Z') })).text;
   assert.match(tr, /lên tới 33%[\s\S]*?주의: 한국이 다른 나라 상품에 건 조치/);
   assert.match(tr, /giải quyết tranh chấp[\s\S]*?주의: 한국이 당사자인 WTO 분쟁 소식/);
+});
+
+test('12-22 연비 신고 이름: 모델명이 영문 브랜드로 시작하면 한글 브랜드를 겹쳐 붙이지 않는다', () => {
+  assert.equal(fuelName('벤츠', 'Mercedes-AMG CLE 53 4MATIC+ Coupe'), 'Mercedes-AMG CLE 53 4MATIC+ Coupe');
+  assert.equal(fuelName('벤츠', 'Mercedes-Benz E300 e 4MATIC'), 'Mercedes-Benz E300 e 4MATIC');
+  assert.equal(fuelName('벤츠', 'EQS 450 4MATIC'), '벤츠 EQS 450 4MATIC');           // 영문 브랜드가 없으면 그대로 붙임
+  assert.equal(fuelName('BMW', 'BMW iX3 50 xDrive'), 'BMW iX3 50 xDrive');
+  assert.equal(fuelName('폭스바겐', 'Golf 2.0 TDI'), '폭스바겐 Golf 2.0 TDI');
+  assert.equal(fuelName('기아', '레이(TAM PE2) 1.0MPI'), '기아 레이(TAM PE2) 1.0MPI');
 });
