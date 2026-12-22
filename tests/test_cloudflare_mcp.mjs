@@ -15241,3 +15241,21 @@ test('overseas: 원문 인용(「」·"")을 자를 때는 … 표시 — 12-22 
   assert.equal(itcText({ korea: '긍정', phase: '최종', dissent: ['Short dissent.'] }), '한국산 피해 있음 — 관세 부과 확정 · 반대 의견: "Short dissent."');
   assert.match(bkDocLabel({ entry: 3, desc: 'x'.repeat(95), date: '2026-12-01' }), /^#3 「x{90}…」\(2026-12-01\)/);
 });
+
+test('12-22 평일 재시도(일부 번지만 다시 묻는 실행)의 줄 수는 형식 변경 의심에 세지 않는다', () => {
+  const run = (prev, checks) => returnedWatch(prev, { checks }, '2026-12-22T04:30:00Z');
+  const S = '건축인허가';
+  const full = [277, 277, 279, 279].reduce((rw, n) => run(rw, [{ source: S, status: 'ok', returned: n }]), null);
+  const r = [2, 2].reduce((rw, n) => run(rw, [{ source: S, status: 'ok', returned: n, retried: n, retriedAt: 'x' }]), full);
+  assert.equal(r.silent, undefined);
+  assert.deepEqual(r.hist[S], [279, 279, 277, 277]);
+  // 고치기 전 저장된 의심(재시도 2곳에서 생김)은 다음 재시도에서 내린다
+  const stale = { hist: { [S]: [2, 2, 279, 279, 277, 277] }, silent: [{ source: S, kind: 'drop', now: 2, before: [279, 279, 277, 277], limit: 27, since: '2026-12-22T04:30:00Z' }] };
+  assert.equal(run(stale, [{ source: S, status: 'ok', returned: 3, retried: 3, retriedAt: 'x' }]).silent, undefined);
+  // 전체 실행에서 잡힌 의심(재시도보다 큰 줄 수)은 재시도 실행이 내리지 않는다
+  const real = { hist: { [S]: [20, 25, 279, 279, 277, 277] }, silent: [{ source: S, kind: 'drop', now: 20, before: [279, 279, 277, 277], limit: 27, since: '2026-12-21T00:00:00Z' }] };
+  assert.equal(run(real, [{ source: S, status: 'ok', returned: 2, retried: 2, retriedAt: 'x' }]).silent.length, 1);
+  // 전체 실행 안에서 다시 부른 횟수(retried만, 굴뚝·연비)는 평소처럼 센다
+  const stack = [300, 280, 310, 290, 12, 9].reduce((rw, n) => run(rw, [{ source: '굴뚝', status: 'ok', returned: n, retried: 2 }]), null);
+  assert.equal(stack.silent[0].kind, 'drop');
+});
