@@ -1452,6 +1452,38 @@ def change_word(fix, kind=None):
     return None  # 계약상대 공개·공시유보 해제: 기사는 상대 이름을 쓴다 — 변경 낱말로 찾지 않는다
 
 
+SUB_FILING = re.compile(r"자회사의\s*주요경영사항")
+
+
+def same_filing_aka(cands):
+    """지주가 낸 '자회사의 주요경영사항' 공시에, 같은 날 같은 원문 요점(계약명·금액·상대)을 낸 출입처 자회사 이름을 aka로 붙인다.
+    12-22 운영: LS 「[기재정정]단일판매ㆍ공급계약체결(자회사의 주요경영사항)」(Widow Hill BESS 계약기간 연장)이 'LS지주 영국'으로만
+    찾아 근거가 ETF·물가 기사였고, 정정 내용 대조는 「LS일렉트릭, 1217억 영국 ESS 계약 세 번째 연장」을 못 찾아 미보도 후보였다
+    — 같은 정정을 낸 엘에스일렉트릭 줄은 같은 기사로 관련 보도 있음. 기사는 자회사 이름으로 쓴다. 붙인 수를 돌려준다."""
+    def body(r):   # 비율 칸(매출액·자기자본 대비)은 지주·자회사 기준이 달라 뺀다
+        return {k: str(v or "").strip() for k, v in ((r.get("filing") or {}).get("facts") or [])
+                if isinstance(k, str) and "대비" not in k and str(v or "").strip()}
+
+    def same(a, b):
+        shared = set(a) & set(b)
+        return len(shared) >= 2 and all(a[k] == b[k] for k in shared)
+
+    n = 0
+    for c in cands:
+        facts = body(c)
+        if not facts or not SUB_FILING.search(str(c.get("title") or "")):
+            continue
+        for d in cands:
+            if d is c or d.get("company") == c.get("company") or not same(facts, body(d)) \
+                    or str(d.get("published") or "") != str(c.get("published") or "") or SUB_FILING.search(str(d.get("title") or "")):
+                continue
+            c["aka"] = [d["company"], *[k for k in c.get("aka") or [] if k != d["company"]]]
+            c["sameFilingAs"] = d["company"]
+            n += 1
+            break
+    return n
+
+
 def correction_check_of(c):
     """정정 내용 보도 대조용 후보(심사 함수에 그대로 넣는다). 큰 변경·사업 낱말이 없으면 None."""
     fix = (c.get("filing") or {}).get("correction")
@@ -1460,9 +1492,10 @@ def correction_check_of(c):
     since = article_day(c.get("published")) or article_day(filed_on(c.get("url")))
     if not word or not subject or not since:
         return None
-    qs = [f"{c['company']} {' '.join(subject)}", f"{c['company']} {subject[-1]} {word}"]
+    who = c.get("sameFilingAs") or c["company"]   # 지주의 '자회사의 주요경영사항'은 기사가 쓰는 자회사 이름으로 찾는다(same_filing_aka)
+    qs = [f"{who} {' '.join(subject)}", f"{who} {subject[-1]} {word}"]
     own = c.get("alts") or {}
-    return {"id": c["id"], "company": c["company"], "title": c.get("title", ""), "kind": c.get("kind"), "terms": [word],
+    return {"id": c["id"], "company": c["company"], **({"aka": c["aka"]} if c.get("aka") else {}), "title": c.get("title", ""), "kind": c.get("kind"), "terms": [word],
             "alts": {word: CHANGE_WORDS[word], **{t: own[t] for t in subject if own.get(t)}}, "strict": True, "must": subject, "generic": [], "names": [], "numbers": [],
             "unit": "", "since": since.isoformat(), "queries": qs}
 
@@ -1649,6 +1682,7 @@ def main():
             print(f"::warning title=scoop-screen-outage::DART 원문 {outage['down']}건 모두 연결 오류 — 러너 쪽 접속 장애로 보고 Cloudflare가 20분 뒤 한 번 다시 요청")
     else:
         print("::warning title=scoop-screen-filings::DART_API_KEY 미설정 — 원문 요점·직전 비교 생략")
+    inputs["sameFilingAka"] = same_filing_aka(cands)
     cands, inputs["bodyTitles"] = apply_body_titles(cands)
     b = inputs["bodyTitles"]
     if any(b.values()):
