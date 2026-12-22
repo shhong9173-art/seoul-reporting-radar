@@ -521,9 +521,30 @@ def fetch_city(city, base, post, sleep, known=None):
     return rows, None
 
 
+SSL_REASONS = (  # 12-22 동해시 SSLError 4회 — 까닭이 보여야 인증서 사슬 보충(kr_official eiass_verify)인지 기다릴지 정할 수 있다
+    ("certificate has expired", "인증서 만료"),
+    ("unable to get local issuer", "중간 인증서 빠짐"),
+    ("self-signed", "자체 서명 인증서"),
+    ("hostname mismatch", "주소와 인증서 이름 다름"),
+    ("doesn't match", "주소와 인증서 이름 다름"),
+    ("wrong_version_number", "TLS 응답 아님"),
+    ("unsafe legacy renegotiation", "옛 TLS 재협상"),
+    ("dh key too small", "약한 키 교환"),
+    ("handshake failure", "TLS 협상 실패"),
+)
+
+
+def ssl_reason(e):
+    text = str(e).lower()
+    return next((why for mark, why in SSL_REASONS if mark in text), None)
+
+
 def error_kind(e):
     name = type(e).__name__
-    return name if name in ("ConnectTimeout", "ReadTimeout", "ConnectionError", "SSLError", "Timeout") else (str(e)[:40] or name)
+    if name == "SSLError":
+        why = ssl_reason(e)
+        return f"SSLError·{why}" if why else name
+    return name if name in ("ConnectTimeout", "ReadTimeout", "ConnectionError", "Timeout") else (str(e)[:40] or name)
 
 
 def retier(x, full_title):
