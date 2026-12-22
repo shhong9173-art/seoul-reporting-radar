@@ -3,6 +3,18 @@
 // (아이디·비밀번호는 워커 비밀값 BOARD_USER·BOARD_PASSWORD) — 세션 30일, '단독감·미보도' 탭의 오늘의 레이더와 같은 세션.
 // 주의: GitHub Pages는 정적 공개 사이트라 이 잠금은 화면을 가릴 뿐이다. 공개 저장소의 자료 파일(JSON 등)은 주소를 알면
 // 누구나 받을 수 있다. 기자 전용 단서(오늘의 레이더)는 워커가 세션을 확인해야만 내준다.
+// 12-23 보안 점검: 수집한 자료의 링크가 'javascript:'이면(예: 팩토리온 목록의 javascript:fnSelectView(1643)) 누르는 순간 이 사이트 주소에서
+// 스크립트로 돈다 — 같은 주소에 둔 로그인 세션(localStorage 'radarSession')을 읽을 수 있는 길이다. 모든 화면이 이 파일을 맨 먼저 읽으므로
+// 여기서 한 번에 막는다: 주소 해석 뒤 프로토콜이 javascript·data·vbscript인 링크는 열지 않는다(탭·줄바꿈을 섞은 'java\tscript:'도 해석하면 같다).
+(function(){
+  var BAD=/^(javascript|data|vbscript):$/i;
+  function guard(e){
+    var t=e&&e.target,a=t&&t.closest?t.closest('a[href]'):null;
+    if(a&&BAD.test(String(a.protocol||''))){e.preventDefault();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}
+  }
+  document.addEventListener('click',guard,true);
+  document.addEventListener('auxclick',guard,true);
+})();
 (function(){
   var API='https://seoul-reporting-radar.shhong9173.workers.dev';
   var KEY='radarSession';
