@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-22T17:33:56+09:00",
+  "generatedAt": "2026-12-22T17:52:09+09:00",
   "status": "incomplete_queries_or_provider_errors",
-  "expectedQueries": 45,
-  "attemptedQueries": 45,
+  "expectedQueries": 43,
+  "attemptedQueries": 43,
   "errorQueries": 3,
-  "validEmptyQueries": 28,
+  "validEmptyQueries": 27,
   "invalidPublishedDatesSkipped": 0,
   "futurePublishedDatesSkipped": 0,
   "dateIncompleteQueries": 0,
@@ -17,34 +17,34 @@
       "category": "World Nuclear News",
       "globalFeed": true,
       "status": "checked_no_recent_rows",
-      "durationMs": 1442
-    },
-    {
-      "category": "GMK Center",
-      "globalFeed": true,
-      "status": "checked_no_recent_rows",
-      "durationMs": 737
-    },
-    {
-      "category": "Transformers Magazine",
-      "globalFeed": true,
-      "status": "transport_or_xml_error",
-      "durationMs": 728
+      "durationMs": 1417
     },
     {
       "category": "CarNewsChina",
       "globalFeed": true,
       "status": "checked_recent_rows",
-      "durationMs": 407
+      "durationMs": 503
     },
     {
-      "category": "Northern Miner",
+      "category": "GMK Center",
       "globalFeed": true,
       "status": "checked_no_recent_rows",
-      "durationMs": 402
+      "durationMs": 396
+    },
+    {
+      "category": "출입처·회사 KG Mobility",
+      "globalFeed": true,
+      "status": "checked_no_recent_rows",
+      "durationMs": 341
+    },
+    {
+      "category": "InsideEVs",
+      "globalFeed": true,
+      "status": "checked_recent_rows",
+      "durationMs": 321
     }
   ],
-  "recentArticleItemsAfterDedupe": 39,
+  "recentArticleItemsAfterDedupe": 38,
   "minimumPublicationItems": 1,
   "newsDatasetApprovedForPublish": true,
   "allProvidersResponded": false,
@@ -58,14 +58,14 @@
       "status": "checked_recent_rows",
       "recentRows": 3,
       "errorType": null,
-      "durationMs": 213,
+      "durationMs": 199,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
         "domestic": 0,
         "outlet": 0,
-        "old": 4,
-        "unscored": 5
+        "old": 3,
+        "unscored": 6
       }
     },
     {
@@ -74,7 +74,7 @@
       "status": "checked_recent_rows",
       "recentRows": 3,
       "errorType": null,
-      "durationMs": 227,
+      "durationMs": 234,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
@@ -90,7 +90,7 @@
       "status": "checked_recent_rows",
       "recentRows": 1,
       "errorType": null,
-      "durationMs": 238,
+      "durationMs": 241,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
@@ -101,28 +101,12 @@
       }
     },
     {
-      "category": "WardsAuto",
-      "globalFeed": true,
-      "status": "checked_no_recent_rows",
-      "recentRows": 0,
-      "errorType": null,
-      "durationMs": 175,
-      "feedItems": 9,
-      "dropped": {
-        "notNews": 0,
-        "domestic": 0,
-        "outlet": 0,
-        "old": 6,
-        "unscored": 3
-      }
-    },
-    {
       "category": "Automotive News",
       "globalFeed": true,
       "status": "checked_recent_rows",
       "recentRows": 3,
       "errorType": null,
-      "durationMs": 207,
+      "durationMs": 187,
       "feedItems": 11,
       "dropped": {
         "notNews": 0,
@@ -133,12 +117,28 @@
       }
     },
     {
+      "category": "WardsAuto",
+      "globalFeed": true,
+      "status": "checked_no_recent_rows",
+      "recentRows": 0,
+      "errorType": null,
+      "durationMs": 153,
+      "feedItems": 9,
+      "dropped": {
+        "notNews": 0,
+        "domestic": 0,
+        "outlet": 0,
+        "old": 6,
+        "unscored": 3
+      }
+    },
+    {
       "category": "Automotive World",
       "globalFeed": true,
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 220,
+      "durationMs": 187,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
@@ -154,7 +154,23 @@
       "status": "checked_recent_rows",
       "recentRows": 3,
       "errorType": null,
-      "durationMs": 187,
+      "durationMs": 239,
+      "feedItems": 12,
+      "dropped": {
+        "notNews": 0,
+        "domestic": 0,
+        "outlet": 0,
+        "old": 0,
+        "unscored": 9
+      }
+    },
+    {
+      "category": "CnEVPost",
+      "globalFeed": true,
+      "status": "checked_recent_rows",
+      "recentRows": 3,
+      "errorType": null,
+      "durationMs": 231,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
@@ -170,7 +186,7 @@
       "status": "checked_recent_rows",
       "recentRows": 4,
       "errorType": null,
-      "durationMs": 201,
+      "durationMs": 321,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
@@ -181,44 +197,12 @@
       }
     },
     {
-      "category": "CnEVPost",
-      "globalFeed": true,
-      "status": "checked_recent_rows",
-      "recentRows": 3,
-      "errorType": null,
-      "durationMs": 202,
-      "feedItems": 12,
-      "dropped": {
-        "notNews": 0,
-        "domestic": 0,
-        "outlet": 0,
-        "old": 0,
-        "unscored": 9
-      }
-    },
-    {
-      "category": "The Verge",
-      "globalFeed": true,
-      "status": "checked_no_recent_rows",
-      "recentRows": 0,
-      "errorType": null,
-      "durationMs": 179,
-      "feedItems": 11,
-      "dropped": {
-        "notNews": 0,
-        "domestic": 0,
-        "outlet": 0,
-        "old": 0,
-        "unscored": 11
-      }
-    },
-    {
       "category": "EV.com",
       "globalFeed": true,
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 217,
+      "durationMs": 136,
       "feedItems": 0,
       "dropped": {
         "notNews": 0,
@@ -234,7 +218,7 @@
       "status": "checked_recent_rows",
       "recentRows": 4,
       "errorType": null,
-      "durationMs": 280,
+      "durationMs": 194,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
@@ -245,19 +229,19 @@
       }
     },
     {
-      "category": "출입처·전력기기전선",
+      "category": "The Verge",
       "globalFeed": true,
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 187,
-      "feedItems": 12,
+      "durationMs": 189,
+      "feedItems": 11,
       "dropped": {
-        "notNews": 1,
-        "domestic": 1,
-        "outlet": 10,
+        "notNews": 0,
+        "domestic": 0,
+        "outlet": 0,
         "old": 0,
-        "unscored": 0
+        "unscored": 11
       }
     },
     {
@@ -266,7 +250,7 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 212,
+      "durationMs": 183,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
@@ -277,28 +261,28 @@
       }
     },
     {
-      "category": "출입처·에너지화학",
+      "category": "출입처·전력기기전선",
       "globalFeed": true,
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 212,
+      "durationMs": 223,
       "feedItems": 12,
       "dropped": {
-        "notNews": 0,
-        "domestic": 2,
-        "outlet": 10,
+        "notNews": 1,
+        "domestic": 3,
+        "outlet": 8,
         "old": 0,
         "unscored": 0
       }
     },
     {
-      "category": "출입처·타이어부품",
+      "category": "출입처·에너지화학",
       "globalFeed": true,
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 191,
+      "durationMs": 259,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
@@ -314,7 +298,7 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 246,
+      "durationMs": 191,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
@@ -325,51 +309,35 @@
       }
     },
     {
+      "category": "출입처·타이어부품",
+      "globalFeed": true,
+      "status": "checked_no_recent_rows",
+      "recentRows": 0,
+      "errorType": null,
+      "durationMs": 200,
+      "feedItems": 12,
+      "dropped": {
+        "notNews": 0,
+        "domestic": 4,
+        "outlet": 8,
+        "old": 0,
+        "unscored": 0
+      }
+    },
+    {
       "category": "출입처·미국 공장(루이지애나·조지아)",
       "globalFeed": true,
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 240,
+      "durationMs": 188,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
-        "domestic": 2,
-        "outlet": 9,
+        "domestic": 3,
+        "outlet": 8,
         "old": 0,
         "unscored": 1
-      }
-    },
-    {
-      "category": "출입처·미국 공장(테네시·버지니아)",
-      "globalFeed": true,
-      "status": "checked_no_recent_rows",
-      "recentRows": 0,
-      "errorType": null,
-      "durationMs": 199,
-      "feedItems": 12,
-      "dropped": {
-        "notNews": 0,
-        "domestic": 4,
-        "outlet": 4,
-        "old": 0,
-        "unscored": 4
-      }
-    },
-    {
-      "category": "출입처·회사 SK Innovation",
-      "globalFeed": true,
-      "status": "checked_recent_rows",
-      "recentRows": 1,
-      "errorType": null,
-      "durationMs": 208,
-      "feedItems": 11,
-      "dropped": {
-        "notNews": 0,
-        "domestic": 4,
-        "outlet": 6,
-        "old": 0,
-        "unscored": 0
       }
     },
     {
@@ -378,7 +346,7 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 351,
+      "durationMs": 201,
       "feedItems": 12,
       "dropped": {
         "notNews": 1,
@@ -389,115 +357,115 @@
       }
     },
     {
-      "category": "출입처·회사 Hyundai Oilbank",
+      "category": "출입처·미국 공장(테네시·버지니아)",
       "globalFeed": true,
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 218,
+      "durationMs": 176,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
-        "domestic": 6,
-        "outlet": 3,
-        "old": 3,
-        "unscored": 0
-      }
-    },
-    {
-      "category": "출입처·회사 Hankook Tire",
-      "globalFeed": true,
-      "status": "checked_no_recent_rows",
-      "recentRows": 0,
-      "errorType": null,
-      "durationMs": 198,
-      "feedItems": 11,
-      "dropped": {
-        "notNews": 0,
-        "domestic": 2,
-        "outlet": 9,
+        "domestic": 4,
+        "outlet": 4,
         "old": 0,
-        "unscored": 0
+        "unscored": 4
       }
     },
     {
-      "category": "출입처·회사 Kumho Tire",
-      "globalFeed": true,
-      "status": "checked_no_recent_rows",
-      "recentRows": 0,
-      "errorType": null,
-      "durationMs": 208,
-      "feedItems": 9,
-      "dropped": {
-        "notNews": 0,
-        "domestic": 3,
-        "outlet": 6,
-        "old": 0,
-        "unscored": 0
-      }
-    },
-    {
-      "category": "출입처·회사 Nexen Tire",
-      "globalFeed": true,
-      "status": "checked_no_recent_rows",
-      "recentRows": 0,
-      "errorType": null,
-      "durationMs": 211,
-      "feedItems": 12,
-      "dropped": {
-        "notNews": 0,
-        "domestic": 3,
-        "outlet": 9,
-        "old": 0,
-        "unscored": 0
-      }
-    },
-    {
-      "category": "출입처·외신 Nikkei Asia 철강·전력·에너지",
+      "category": "출입처·회사 HL Mando",
       "globalFeed": true,
       "status": "checked_recent_rows",
       "recentRows": 1,
       "errorType": null,
-      "durationMs": 199,
-      "feedItems": 9,
+      "durationMs": 207,
+      "feedItems": 11,
       "dropped": {
         "notNews": 0,
         "domestic": 0,
-        "outlet": 0,
-        "old": 1,
-        "unscored": 7
+        "outlet": 10,
+        "old": 0,
+        "unscored": 0
       }
     },
     {
-      "category": "출입처·회사 Hyundai Mobis",
+      "category": "출입처·회사 Hyundai Wia",
       "globalFeed": true,
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 259,
+      "durationMs": 223,
+      "feedItems": 10,
+      "dropped": {
+        "notNews": 0,
+        "domestic": 2,
+        "outlet": 8,
+        "old": 0,
+        "unscored": 0
+      }
+    },
+    {
+      "category": "출입처·회사 KG Mobility",
+      "globalFeed": true,
+      "status": "checked_no_recent_rows",
+      "recentRows": 0,
+      "errorType": null,
+      "durationMs": 341,
       "feedItems": 12,
       "dropped": {
         "notNews": 0,
-        "domestic": 5,
-        "outlet": 6,
-        "old": 1,
+        "domestic": 4,
+        "outlet": 4,
+        "old": 4,
         "unscored": 0
       }
     },
     {
-      "category": "출입처·외신 Nikkei Asia 화학·정유·타이어·부품",
+      "category": "출입처·회사 GM Korea",
       "globalFeed": true,
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 199,
-      "feedItems": 7,
+      "durationMs": 238,
+      "feedItems": 11,
+      "dropped": {
+        "notNews": 0,
+        "domestic": 1,
+        "outlet": 6,
+        "old": 4,
+        "unscored": 0
+      }
+    },
+    {
+      "category": "출입처·외신 Bloomberg 철강·전력·에너지",
+      "globalFeed": true,
+      "status": "checked_no_recent_rows",
+      "recentRows": 0,
+      "errorType": null,
+      "durationMs": 240,
+      "feedItems": 11,
       "dropped": {
         "notNews": 0,
         "domestic": 0,
         "outlet": 0,
-        "old": 7,
+        "old": 11,
         "unscored": 0
+      }
+    },
+    {
+      "category": "출입처·외신 Bloomberg 화학·정유·타이어·부품",
+      "globalFeed": true,
+      "status": "checked_no_recent_rows",
+      "recentRows": 0,
+      "errorType": null,
+      "durationMs": 294,
+      "feedItems": 11,
+      "dropped": {
+        "notNews": 0,
+        "domestic": 0,
+        "outlet": 0,
+        "old": 10,
+        "unscored": 1
       }
     },
     {
@@ -506,7 +474,7 @@
       "status": "checked_recent_rows",
       "recentRows": 9,
       "errorType": null,
-      "durationMs": 70
+      "durationMs": 69
     },
     {
       "category": "CarNewsChina",
@@ -514,7 +482,7 @@
       "status": "checked_recent_rows",
       "recentRows": 2,
       "errorType": null,
-      "durationMs": 407
+      "durationMs": 503
     },
     {
       "category": "Automotive World",
@@ -522,7 +490,7 @@
       "status": "checked_recent_rows",
       "recentRows": 3,
       "errorType": null,
-      "durationMs": 221
+      "durationMs": 73
     },
     {
       "category": "Just Auto",
@@ -530,7 +498,7 @@
       "status": "checked_recent_rows",
       "recentRows": 5,
       "errorType": null,
-      "durationMs": 129
+      "durationMs": 102
     },
     {
       "category": "Utility Dive",
@@ -538,7 +506,7 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 42
+      "durationMs": 64
     },
     {
       "category": "Energy-Storage.news",
@@ -546,7 +514,7 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 276
+      "durationMs": 110
     },
     {
       "category": "GMK Center",
@@ -554,7 +522,7 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 737
+      "durationMs": 396
     },
     {
       "category": "MetalMiner",
@@ -562,7 +530,7 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 218
+      "durationMs": 210
     },
     {
       "category": "Northern Miner",
@@ -570,15 +538,15 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 402
+      "durationMs": 195
     },
     {
       "category": "Transformers Magazine",
       "globalFeed": true,
       "status": "transport_or_xml_error",
       "recentRows": 0,
-      "errorType": "HTTPError",
-      "durationMs": 728
+      "errorType": "BackoffAfterRefusal",
+      "durationMs": 0
     },
     {
       "category": "offshoreWIND.biz",
@@ -602,7 +570,7 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 102
+      "durationMs": 121
     },
     {
       "category": "World Nuclear News",
@@ -610,7 +578,7 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 1442
+      "durationMs": 1417
     },
     {
       "category": "PV Tech",
@@ -618,7 +586,7 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 107
+      "durationMs": 232
     },
     {
       "category": "The Lens NOLA",
@@ -626,7 +594,7 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 363
+      "durationMs": 113
     },
     {
       "category": "The Current GA",
@@ -634,7 +602,7 @@
       "status": "checked_no_recent_rows",
       "recentRows": 0,
       "errorType": null,
-      "durationMs": 108
+      "durationMs": 93
     }
   ],
   "publisherFeedBackoff": {
@@ -830,7 +798,7 @@
   },
   "translation": {
     "statuses": {
-      "translated_ai": 39
+      "translated_ai": 38
     },
     "workerFailures": 0,
     "quotaOut": false
