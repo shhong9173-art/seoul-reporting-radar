@@ -491,5 +491,16 @@ class SameStory(unittest.TestCase):
         self.assertTrue(candidate(row("[단독] 포스코·현대제철, 美 냉연강판 상계관세 예비 하향",["포스코","현대제철"])))
         self.assertTrue(candidate(row("[단독] 현대자동차, 울산공장 라인 재편",["현대차"])))     # 별칭(제목에 '현대차' 글자 없음)은 그대로
 
+    def test_entertainment_scoops_tagged_by_search_company_are_not_candidates_12_22(self):
+        # 12-22: 기보도 색인이 검색어 회사(GM·기아)를 붙인 연예·e스포츠 [단독]이 '먼저 잡은 후보'·'같은 회사 항목만'으로 남았다
+        from scripts.exclusive_reverse_trace import candidate
+        def row(t,c):
+            return {"id":"b"*24,"title":t,"published":"2026-12-21T09:00:00+09:00","companies":c,"global":False}
+        self.assertFalse(candidate(row("[단독] 싸이커스 \"무대 끝나고 울었다\"…KGMA 대상 받는 날",["GM","기아"])))
+        self.assertFalse(candidate(row("[단독] e스포츠도 임금체불 논란…6개월째 월급 '0원'",["기아"])))
+        # 제목에 출입처가 없어도 연예 낱말이 없으면 그대로(정의선 GV90), 출입처가 제목에 있으면 연예 낱말이 있어도 그대로
+        self.assertTrue(candidate(row("[단독] 정의선 야심작 GV90…재계 '총수 1호' 고객은 이재용",["제네시스","현대차"])))
+        self.assertTrue(candidate(row("[단독] 현대차, 아이돌 광고모델 계약…컴백 무대 차량 협찬",["현대차"])))
+
 if __name__=="__main__":
     unittest.main()
