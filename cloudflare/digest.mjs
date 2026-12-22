@@ -784,6 +784,9 @@ const US_MODEL_KO = {
   // 11-22: 혼다·폭스바겐 — 국내 기사는 한글 차명(어코드·티구안)을 쓴다(26V765000 혼다 ACCORD·CIVIC·CR-V 81만 대가 "혼다 ACCORD"로 대조됨)
   accord: ['어코드'], civic: ['시빅'], 'cr-v': ['CR-V'], 'hr-v': ['HR-V'], pilot: ['파일럿'], odyssey: ['오딧세이', '오디세이'],
   tiguan: ['티구안'], atlas: ['아틀라스'], jetta: ['제타'], passat: ['파사트'], golf: ['골프'], arteon: ['아테온'], touareg: ['투아렉'],
+  // 12-22: 미니 — 국내 기사는 '미니 쿠퍼·컨트리맨·클럽맨'으로 쓴다(26V821000 CLUBMAN·COOPER·COUNTRYMAN 10만 대가 "미니 CLUBMAN 리콜"로 대조됨).
+  // 나열 순서가 앞 낱말(대조 질의)을 정하므로 가장 흔한 쿠퍼를 먼저 둔다
+  cooper: ['쿠퍼'], countryman: ['컨트리맨'], clubman: ['클럽맨'],
 };
 const BRAND_WORDS = /^(HYUNDAI|KIA|GENESIS|AUDI|VOLKSWAGEN|VW|BMW|MINI|MERCEDES-BENZ|MERCEDES|HONDA|ACURA|CHEVROLET|BUICK|GMC)$/;
 export function usRecallModels(models) {
