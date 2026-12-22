@@ -17,6 +17,7 @@ from scripts.dart_affiliate_scoop_gate import review_hold
 from scripts.dart_specific_media import exact_contract_evidence, precise_press_queries, likely_same_contract_indexed
 from scripts.public_reporting_questions import public_questions, public_lead_questions, validate_public_policy
 from scripts.press_coverage_gate import load_index as load_press_index, prior_coverage_candidates
+from scripts.archive_shards import load_full_archive
 from scripts.news_rss_provider import bing_as_google_rss, naver_rss, news_search_url
 
 KST=timezone(timedelta(hours=9))
@@ -1319,7 +1320,8 @@ def main():
     data=json.loads(DATA.read_text(encoding="utf-8")) if DATA.exists() else []
     dart=json.loads(DART.read_text(encoding="utf-8")).get("items",[]) if DART.exists() else []
     numeric=json.loads(NUM.read_text(encoding="utf-8")).get("items",[]) if NUM.exists() else []
-    archive=json.loads(ARCHIVE.read_text(encoding="utf-8")) if ARCHIVE.exists() else []
+    # 12-22 월별 분할: 이번 달 archive.json + 지난 달 파일(archive_shards.json 목록)을 합쳐 본다.
+    archive=load_full_archive(".")
     press_index=load_press_index(PRESS_COVERAGE_INDEX)
     pre_scoop=json.loads(Path("pre_scoop.json").read_text(encoding="utf-8")).get("items",[]) if Path("pre_scoop.json").exists() else []
     now=datetime.now(KST)

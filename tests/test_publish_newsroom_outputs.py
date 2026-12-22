@@ -31,7 +31,7 @@ def write_news(root,label):
     (root/"data.js").write_text("window.ITEMS = "+json.dumps(articles)+";\n",encoding="utf-8")
     for name in OUTPUTS["news"]:
         p=root/name
-        if p.exists() or name in ("data.js","data.json"):
+        if p.exists() or name in ("data.js","data.json","archive_shards.json"):
             continue
         p.parent.mkdir(parents=True,exist_ok=True)
         p.write_text("[]\n" if name in ("global.json","archive.json","pitch.json") else "{}\n")

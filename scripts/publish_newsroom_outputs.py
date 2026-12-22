@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 OUTPUTS = {
     "news": (
         "dart_refresh_status.json", "data.js", "data.json", "global.json", "digests/global_first_seen.json",
-        "archive.json", "digests/press_coverage_index_latest.json",
+        "archive.json", "archive_shards.json", "digests/press_coverage_index_latest.json",
         "digests/historical_exclusive_press_index_latest.json",
         "digests/recent_exclusive_recall_audit_latest.json",
         "digests/reverse_trace_latest.json",
@@ -54,7 +54,8 @@ OUTPUTS = {
     "primary_dossiers": ("digests/primary_research_dossiers_latest.json",),
     "primary_discovery": ("digests/primary_original_discovery_latest.json",),
 }
-OPTIONAL = {"digests/global_first_seen.json"}  # 12-06 외신 처음 본 시각 기억표 — 첫 실행 전에는 없다
+OPTIONAL = {"digests/global_first_seen.json",  # 12-06 외신 처음 본 시각 기억표 — 첫 실행 전에는 없다
+            "archive_shards.json"}  # 12-22 아카이브 월별 분할 목록 — 분할 첫 실행 전에는 없다
 # Existing verified archive.json is ~16.2MB (2026-10-17). A blanket 12MiB
 # cap blocked already-validated news from publication. Give ONLY the long-lived
 # 90-day news archive a bounded 32MiB allowance, never all output files.
@@ -66,9 +67,11 @@ ARCHIVE_MAX_BYTES = 32 * 1024 * 1024
 LARGE_OUTPUTS = frozenset({"archive.json", "digests/press_coverage_index_latest.json"})
 # 11-24 월별 분할: 지난 달 기보도 색인 파일(달마다 약 10MB)도 같은 32MiB.
 PRESS_SHARD_PREFIX = "digests/press_coverage_index/"
+# 12-22 아카이브 월별 분할: archive.json이 26.8MiB(상한의 83%) — 지난 달 아카이브 파일도 같은 32MiB.
+ARCHIVE_SHARD_PREFIX = "archive/"
 
 def output_size_limit(name: str) -> int:
-    if name in LARGE_OUTPUTS or name.startswith(PRESS_SHARD_PREFIX):
+    if name in LARGE_OUTPUTS or name.startswith((PRESS_SHARD_PREFIX, ARCHIVE_SHARD_PREFIX)):
         return ARCHIVE_MAX_BYTES
     return DEFAULT_MAX_BYTES
 
@@ -84,6 +87,27 @@ def press_shard_outputs(root: Path, history):
     except ValueError as exc:
         raise ValueError("invalid_press_index_month_shards: " + str(exc)) from None
     names = ["digests/" + x for x in shard_names(history)]
+    for name in names:
+        path = root / name
+        if (not path.is_file() or path.is_symlink()
+                or path.stat().st_size > output_size_limit(name)):
+            raise ValueError("invalid_generated_output: " + name)
+    return names
+
+
+def archive_shard_outputs(root: Path):
+    """archive_shards.json이 가리키는 지난 달 아카이브 파일. 목록·sha256·건수가 어긋나면 ValueError."""
+    try:
+        from scripts.archive_shards import load_full_archive, shard_names
+    except ModuleNotFoundError:
+        from archive_shards import load_full_archive, shard_names
+    if not (root / "archive_shards.json").exists():
+        return []
+    try:
+        load_full_archive(root)
+        names = shard_names(root)
+    except ValueError as exc:
+        raise ValueError("invalid_archive_month_shards: " + str(exc)) from None
     for name in names:
         path = root / name
         if (not path.is_file() or path.is_symlink()
@@ -362,6 +386,7 @@ def selected(root: Path, mode: str):
                    for x in trace.get("items",[]))):
             raise ValueError("unverified_reverse_trace_claim_in_news_publish")
         files.extend(press_shard_outputs(root, history))
+        files.extend(archive_shard_outputs(root))
     if mode == "scoop":
         for name in ("pre_scoop.json", "scoop.json", "dart_numeric.json"):
             obj = json.loads((root / name).read_text(encoding="utf-8"))
