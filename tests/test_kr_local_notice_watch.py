@@ -577,7 +577,13 @@ class Local(unittest.TestCase):
                          "unable to get local issuer certificate (_ssl.c:1006)')))")
         self.assertEqual(w.error_kind(chain), "SSLError·중간 인증서 빠짐")
         self.assertEqual(w.error_kind(SSLError("certificate verify failed: certificate has expired")), "SSLError·인증서 만료")
-        self.assertEqual(w.error_kind(SSLError("EOF occurred in violation of protocol")), "SSLError")
+        self.assertEqual(w.error_kind(SSLError("x")), "SSLError")
+        # 12-22 서산시 SSLError 2회 — 까닭이 안 붙었다. EOF·옛 TLS 판도 알아보고, 모르는 글은 OpenSSL 꼬리표를 붙인다.
+        self.assertEqual(w.error_kind(SSLError("EOF occurred in violation of protocol (_ssl.c:1006)")), "SSLError·서버가 연결을 끊음")
+        self.assertEqual(w.error_kind(SSLError("[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol")),
+                         "SSLError·서버가 연결을 끊음")
+        self.assertEqual(w.error_kind(SSLError("[SSL: UNSUPPORTED_PROTOCOL] unsupported protocol (_ssl.c:1006)")), "SSLError·옛 TLS 판")
+        self.assertEqual(w.error_kind(SSLError("[SSL: BAD_ECPOINT] bad ecpoint (_ssl.c:1006)")), "SSLError·BAD_ECPOINT")
         self.assertNotIn(w.error_kind(chain), w.NET_ERRORS)
 
         class ReadTimeout(Exception):
