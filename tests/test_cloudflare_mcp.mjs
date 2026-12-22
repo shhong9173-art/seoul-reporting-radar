@@ -2864,6 +2864,7 @@ test('단독 데스크: 같은 미국 리콜을 단독 후보 심사와 미국 �
   assert.equal(supplierBoxText('SK On Co., Ltd. (Korea, Republic Of Tier of Supplier: Tier 1) / Bosch (Germany)'), 'SK On Co., Ltd. (Korea, Republic Of) / Bosch (Germany)');
   // 12-12: 나라 칸이 빈 보고서는 다음 칸 머리가 괄호로 붙어 저장됐다 — 화면에서 뺀다(이름은 그대로)
   assert.equal(supplierBoxText('Mercedes-Benz AG (Involved Components Component Name 1: STEERING COLUMN Compon)'), 'Mercedes-Benz AG');
+  assert.equal(supplierBoxText('Address: Country: Tier of Supplier: Supplier Type: Name: Visteon Corporation (Germany)'), 'Visteon Corporation (Germany)');   // 12-22 26V821
   assert.equal(supplierBoxText('Takata (no longer exists) (Part 573 Safety Recall Report 26V765)'), 'Takata (no longer exists)');
   assert.equal(supplierBoxText('ZF Group (Korea, Republic Of)'), 'ZF Group (Korea, Republic Of)');
 });

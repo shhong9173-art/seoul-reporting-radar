@@ -79,7 +79,9 @@ export function supplierBoxText(box) {
   return String(box ?? '').replace(/\s+Tier of Supplier:[^()]*?(?=\)|$)/g, '')
     // 나라 칸이 빈 보고서는 다음 칸 머리가 나라 자리에 들어갔다(12-12 26V791 'Mercedes-Benz AG (Involved Components Component Name 1: …)',
     // 26V765 'Takata (no longer exists) (Part 573 Safety Recall Report 26V765)') — 이미 저장된 칸도 화면에서 뺀다
-    .replace(/\s*\((?:Involved Components|Part 573 Safety Recall Report|U\.S\. Department|The information contained)[^()]*\)/g, '');
+    .replace(/\s*\((?:Involved Components|Part 573 Safety Recall Report|U\.S\. Department|The information contained)[^()]*\)/g, '')
+    // 12-22 화면(26V821 MINI): 비어 있는 앞 공급사 칸의 머리가 이름 앞에 붙었다('Address: Country: Tier of Supplier: Supplier Type: Name: Visteon …')
+    .split(' / ').map((b) => b.replace(/^(?:(?:Address|Country|Tier of Supplier|Supplier Type|Name):\s*)+/, '')).filter(Boolean).join(' / ');
 }
 export function kstNow(now = new Date()) {
   return new Date(now.getTime() + KST_OFFSET_MS);
