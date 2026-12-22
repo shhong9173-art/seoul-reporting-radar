@@ -371,6 +371,29 @@ class Views(unittest.TestCase):
         self.assertTrue(by["자동차 뉴스 수집"]["problem"])  # file missing in fixture
         self.assertIn("0건이 아니다", health["rule"])
 
+    def test_direct_source_failure_names_last_ok_and_reason_12_22(self):
+        # 12-22 15:26: '직접 원천 scourt-case-releases: failed · 2.5시간 전'의 시간은 마지막 정상 수집부터 잰 것인데 실패 시각처럼 읽혔고,
+        # 실패 이유(목록 두 쪽 모두 응답 시간 초과)가 없었다
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        write(tmp.name, "pre_scoop.json", {
+            "sourceObservations": {"sources": {"direct:scourt-case-releases": {
+                "status": "failed", "lastOk": "2026-12-22T12:55:11+09:00", "lastFail": "2026-12-22T15:05:44+09:00", "failStreak": 1}}},
+            "directSourceDiagnostics": {"scourt-case-releases": {"pagesAttempted": 2, "pagesFetched": 0, "errors": [
+                "/supreme/news/NewsListAction.work?gubun=702: URLError: <urlopen error timed out>",
+                "/portal/news/NewsListAction.work?gubun=6: URLError: <urlopen error timed out>"]}}})
+        now = datetime(2026, 12, 22, 15, 26, tzinfo=KST)
+        row = {r["source"]: r for r in v.build_health(Path(tmp.name), now)["items"]}["직접 원천 scourt-case-releases"]
+        self.assertTrue(row["problem"])
+        self.assertEqual(row["ageHours"], 2.5)
+        self.assertEqual(row["note"], "시간은 마지막 정상 수집(12-22 12:55)부터 · 연속 실패·부분 1회, 마지막 실패 12-22 15:05"
+                                      " · 이번 실행 목록 0/2쪽 읽음 — 오류 2건(응답 시간 초과)")
+        # 진단이 없으면 이유 없이, 섞인 오류는 첫 오류 글을 줄여서
+        self.assertEqual(v.direct_fail_reason(None), "")
+        self.assertEqual(v.direct_fail_reason({"errors": ["detail x: HTTPError: HTTP Error 500", "y: timed out"]}),
+                         " · 이번 실행 오류 2건(detail x: HTTPError: HTTP Error 500)")
+
     def test_weekday_only_contract_ledger_does_not_warn_on_sunday(self):
         # 11-22(일) 09:36: 금요일 08:10 판이 49.3시간으로 '⚠ 계약 공시 원장'이 떴다 — 평일(월~금)만 도는 원천이다.
         tmp = tempfile.TemporaryDirectory()
