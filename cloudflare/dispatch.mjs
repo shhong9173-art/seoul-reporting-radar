@@ -436,8 +436,26 @@ export function rerunLine(log, now) {
   const hm = (iso) => `${day(Date.parse(iso)) === day(now.getTime()) ? '' : '어제 '}${new Date(Date.parse(iso) + KST_MS).toISOString().slice(11, 16)}`;
   // 12-19: 취소된 실행(scoop-radar — 다음 실행에 밀려 취소)을 다시 요청한 것은 '실패'가 아니다(12-19 09:00 scoop-radar가 '앞 실행 실패'로 적힘)
   const why = { outage: '앞 실행 접속 장애', cancelled: '앞 실행 취소됨' };
-  const one = (e) => `${String(e.workflow ?? '').replace(/\.yml$/, '')} ${hm(e.at)}(${why[e.rerunWhy] ?? '앞 실행 실패'}${e.status === 'ok' ? '' : ` — 요청 ${e.status}`})`;
-  return `자동 다시 요청(최근 24시간) ${rows.length}건: ${rows.slice(0, 4).map(one).join(', ')}${rows.length > 4 ? ' 외' : ''}`;
+  const name = (e) => String(e.workflow ?? '').replace(/\.yml$/, '');
+  const reason = (e) => why[e.rerunWhy] ?? '앞 실행 실패';
+  const one = (e) => `${name(e)} ${hm(e.at)}(${reason(e)}${e.status === 'ok' ? '' : ` — 요청 ${e.status}`})`;
+  // 12-22 15:15: '8건: assembly-minutes 06:00, assembly-minutes 05:30, assembly-minutes 02:30, assembly-minutes 어제 23:30 외'로 앞 4줄이
+  // 모두 같은 감시라 나머지 4건이 무엇인지 안 보였다 — 같은 감시는 한 묶음(횟수·최근 시각 3개·이유별 수)으로, 최근 것부터
+  const groups = new Map();
+  for (const e of [...rows].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))) {
+    if (!groups.has(name(e))) groups.set(name(e), []);
+    groups.get(name(e)).push(e);
+  }
+  const many = (es) => {
+    const reasons = new Map();
+    for (const e of es) reasons.set(reason(e), (reasons.get(reason(e)) ?? 0) + 1);
+    const failed = es.filter((e) => e.status !== 'ok');
+    return `${name(es[0])} ${es.length}건(${es.slice(0, 3).map((e) => hm(e.at)).join('·')}${es.length > 3 ? ` 외 ${es.length - 3}` : ''} — `
+      + `${reasons.size === 1 ? `모두 ${[...reasons.keys()][0]}` : [...reasons].map(([r, n]) => `${r} ${n}`).join('·')}`
+      + `${failed.length ? ` · 요청 실패 ${failed.length}(${failed[0].status})` : ''})`;
+  };
+  const parts = [...groups.values()].map((es) => (es.length === 1 ? one(es[0]) : many(es)));
+  return `자동 다시 요청(최근 24시간) ${rows.length}건: ${parts.slice(0, 4).join(', ')}${parts.length > 4 ? ` 외 ${parts.length - 4}곳` : ''}`;
 }
 
 function requestHealth(ctx, log) {
