@@ -5560,6 +5560,7 @@ test('assembly bills: same-law same-day filings are one line, core laws are B, s
       b('PRC_S1', '철강산업 경쟁력 강화 및 탄소중립 전환을 위한 특별법 일부개정법률안', '철강산업 경쟁력 강화 및 탄소중립 전환을 위한 특별법', '2026-10-01',
         { core: '철강·비철', stageIndex: 2, stage: '소관위 상정', lead: '박병동' }),
       b('PRC_K1', '산업안전보건법 일부개정법률안', '산업안전보건법', '2026-10-25'),
+      b('PRC_V1', '자동차관리법 일부개정법률안', '자동차관리법', '2026-10-01', { core: '자동차', lead: '안태준', stageIndex: 1, stage: '소관위 회부' }),
       // 11-27 운영: 행정 명칭·체제 정비만 하는 법안은 출입 업종 법이어도 참고(C)
       b('PRC_N1', '전남광주통합특별시 설치에 따른 지방행정체제 개편 반영을 위한 원자력안전위원회 소관 2개 법률의 일부개정에 관한 법률안',
         '전남광주통합특별시 설치에 따른 지방행정체제 개편 반영을 위한 원자력안전위원회 소관 2개 법률의 일부개정에 관한', '2026-10-25', { core: '전력·에너지', lead: '한준호' })],
@@ -5572,15 +5573,21 @@ test('assembly bills: same-law same-day filings are one line, core laws are B, s
         law: '전남광주통합특별시 설치에 따른 지방행정체제 개편 반영을 위한 원자력안전위원회 소관 2개 법률의 일부개정에 관한', lead: '한준호' },
       // 10-31 운영: 발의 다음 날 소관위 회부가 또 B로 떴다 — 회부는 모든 법안이 거치는 절차
       { id: 'bill:PRC_A1:소관위 회부', billId: 'PRC_A1', kind: '소관위 회부', detectedAt: '2026-10-26T08:40:00+09:00', date: '2026-10-26', core: '전력·에너지',
-        law: '전기사업법', lead: '김갑동', from: '발의' }],
+        law: '전기사업법', lead: '김갑동', from: '발의' },
+      // 12-22 운영: 발의를 기간 전에 잡은 법안의 회부 — 위 새 발의 줄에 의안 주소가 없다
+      { id: 'bill:PRC_V1:소관위 회부', billId: 'PRC_V1', kind: '소관위 회부', detectedAt: '2026-10-26T08:40:00+09:00', date: '2026-10-26', core: '자동차',
+        law: '자동차관리법', lead: '안태준', from: '발의' }],
     rules: ['국회의원 발의법률안(열린국회정보)이다.'], confirmedScoops: 0 };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/assembly-bills', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = await call('assembly_bills', {}, opts);
   assert.match(t.text, /\[새 발의 · 최근 14일 · 출입처 직결 법\(core\)\] 1묶음\n- 2026-10-25 · \[전력·에너지\] 법안 발의: 전기사업법 일부개정법률안 등 2건 — 김갑동·이을동 대표발의/);
-  assert.match(t.text, /\[단계 변화 · 최근 14일\] 2건\(소관위 회부 1건은 맨 아래 한 줄\)\n- 2026-10-26 · \[철강·비철\] 법안 소관위 상정: 철강산업 경쟁력 강화 및 탄소중립 전환을 위한 특별법 일부개정법률안 \(직전 소관위 회부\) — 박병동 대표발의/);
+  assert.match(t.text, /\[단계 변화 · 최근 14일\] 3건\(소관위 회부 1건은 맨 아래 한 줄\)\n- 2026-10-26 · \[철강·비철\] 법안 소관위 상정: 철강산업 경쟁력 강화 및 탄소중립 전환을 위한 특별법 일부개정법률안 \(직전 소관위 회부\) — 박병동 대표발의/);
   // 12-12: 소관위 회부는 줄마다 되풀이하지 않고 한 줄로
   assert.match(t.text, /\n- 소관위 회부 1건\(발의 며칠 뒤 모든 법안이 거치는 절차 — 의안 주소는 위 새 발의 줄\): 전기사업법\(김갑동\)\n/);
   assert.doesNotMatch(t.text, /법안 소관위 회부: 전기사업법/);
+  // 12-22: 위 새 발의 줄에 의안 주소가 없는 회부는 줄마다 의안 주소와 함께
+  assert.match(t.text, /\n- 2026-10-26 · \[자동차\] 법안 소관위 회부: 자동차관리법 일부개정법률안 \(직전 발의\) — 안태준 대표발의\n   의안: https:\/\/likms\.assembly\.go\.kr\/bill\/billDetail\.do\?billId=PRC_V1\n/);
+  assert.doesNotMatch(t.text, /위 새 발의 줄\): [^\n]*자동차관리법/);
   assert.doesNotMatch(t.text, /산업안전보건법 일부개정/);
   assert.match((await call('assembly_bills', { include_related: true }, opts)).text, /산업안전보건법 일부개정법률안/);
   assert.doesNotMatch(t.text, /전남광주통합특별시/);                                    // 명칭 정비 법안은 직결 묶음에서 빠지고
