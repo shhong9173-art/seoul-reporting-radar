@@ -299,6 +299,19 @@
   const R = globalThis.__R || (globalThis.__R = { cities: [], timing: {} });
   const T0 = Date.now();
   const within = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what} 시간 초과 ${ms / 1000}초`)), ms))]);
+  // 12-22 운영: TRN·EPR이 두 번 잇달아 'Page <탭 번호> no longer works'로 실패했다 — 앞 토막이 연 빈 탭(R.tab)이 그사이 닫히거나 끊겼다.
+  // 끊긴 탭이면 새 빈 탭을 한 번 열어 같은 바이트를 다시 읽는다(사이트 요청은 늘지 않음). 동시에 끊겨도 새 탭은 하나만 연다. 토막 6이 닫는다.
+  const DEAD = /no longer works|closed|detached/i;
+  let opening = null;
+  const fresh = () => opening || (opening = openTab('about:blank').then((t) => { R.tab = t; opening = null; return t; }));
+  const ev = async (fn, arg) => {
+    const t = R.tab || await fresh();
+    try { return await t.evaluate(fn, arg); } catch (e) {
+      if (!DEAD.test(String(e && e.message || e))) throw e;
+      if (R.tab === t) { R.tab = null; try { await closeTab(t); } catch (x) { /* 이미 닫힘 */ } }
+      return (R.tab || await fresh()).evaluate(fn, arg);
+    }
+  };
   const TRN = 'https://www.industry.gov.au/australian-trade-remedies-commission/trade-remedies-notices-trns';
   const EPR = 'https://www.industry.gov.au/australian-trade-remedies-commission/current-cases-and-electronic-public-record-epr';
   const LABOR = 'https://www.nlrc.go.kr/nlrc/meetingSche/index.do';
@@ -309,9 +322,8 @@
     try {
       const r = await within(fetch(TRN), 35000, 'TRN');
       if (r.status !== 200) throw new Error('HTTP ' + r.status);
-      const tab = R.tab || (R.tab = await openTab('about:blank'));   // 토막 6이 닫는다
       const b64 = Buffer.from(await r.arrayBuffer()).toString('base64');
-      const rows = await tab.evaluate((a) => {
+      const rows = await ev((a) => {
         const u = Uint8Array.from(atob(a), (c) => c.charCodeAt(0));
         const d = new DOMParser().parseFromString(new TextDecoder('utf-8').decode(u), 'text/html');
         return [...d.querySelectorAll('tr')].filter((tr) => /korea/i.test(tr.textContent)).map((tr) => ({
@@ -327,14 +339,13 @@
   // 보관(종결) 사건(11-15): TRN 목록의 한국 줄 가운데 보관 사건 링크가 달리고 공지일이 150일 안인 사건(4건까지)의 사건 페이지 — acase 줄(품목·가장 최근 공지 제목·나라·공지일).
   const epr = async (trnPage) => {
     try {
-      const tab = R.tab || (R.tab = await openTab('about:blank'));   // 토막 6이 닫는다
       const left = () => Math.max(4000, 36000 - (Date.now() - T0));      // TRN 뒤에 남은 시간(토막을 45초 안에 끝내기)
       const page = async (url, what) => {
         const r = await within(fetch(url), left(), what);
         if (r.status !== 200) throw new Error('HTTP ' + r.status);
         return Buffer.from(await r.arrayBuffer()).toString('base64');
       };
-      const list = await tab.evaluate((a) => {
+      const list = await ev((a) => {
         const u = Uint8Array.from(atob(a), (c) => c.charCodeAt(0));
         const d = new DOMParser().parseFromString(new TextDecoder('utf-8').decode(u), 'text/html');
         const t = (n) => n.textContent.replace(/\s+/g, ' ').trim();
@@ -388,7 +399,7 @@
       }
       const per = await Promise.all([...cases, ...arc].map(async (c) => {
         try {
-          const got = await tab.evaluate(parseCase, await page((c.base || EPR) + '/' + c.no, '사건 ' + c.no));
+          const got = await ev(parseCase, await page((c.base || EPR) + '/' + c.no, '사건 ' + c.no));
           if (!got.title && !got.docs.length) throw new Error('사건 페이지 형식 미상');
           return [{ cells: ['title', c.no, got.title || '-', String(got.total)] },
             ...got.info.slice(0, 6).map(([k, v]) => ({ cells: ['info', c.no, k, v] })),

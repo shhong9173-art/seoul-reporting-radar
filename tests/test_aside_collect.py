@@ -163,6 +163,37 @@ class AsideCollect(unittest.TestCase):
             self.assertEqual(facts.get("공사기간"), "2026. 11. ~ 2027. 6.")
 
     @unittest.skipUnless(shutil.which("node"), "node 없음")
+    def test_au_dead_tab_reopened_12_22(self):
+        # 12-22 운영: 앞 토막이 연 빈 탭이 끊겨 TRN·EPR이 두 번 잇달아 'Page <탭 번호> no longer works'로 실패 — 토막 5가 새 빈 탭을 한 번만 열어 다시 읽는다
+        mock = """
+let blank = 0, closed = 0;
+const mk = (url, dead) => ({ url, dead, async evaluate(fn) {
+  if (this.dead) throw new Error('Page 59B123EE6A588ECA974CB77E45F1A88C no longer works');
+  const src = String(fn);
+  if (src.includes('total: all.length')) return { total: 2, rows: [{ no: '698', cells: ['Korea'] }] };
+  if (src.includes('Case information')) return { title: 'Case 698', info: [], dates: [], docs: [], total: 0 };
+  if (src.includes('/korea/i')) return [{ cells: ['Korea', '01/12/2026'], links: [] }];
+  return [];
+} });
+globalThis.openTab = async (url) => { if (url === 'about:blank') blank++; return mk(url, false); };
+globalThis.closeTab = async (t) => { if (t.dead) closed++; };
+globalThis.fetch = async (url) => ({ status: 200, arrayBuffer: async () => new TextEncoder().encode('<p>' + url + '</p>').buffer });
+globalThis.__R = { cities: [], timing: {}, tab: mk('about:blank', true) };
+"""
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "p5.mjs"
+            f.write_text(mock + PARTS[5] + "\nconsole.log('OUT ' + JSON.stringify({ pages: __R.pages, epr: __R.epr, blank, closed }));\nprocess.exit(0);\n", encoding="utf-8")
+            r = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = json.loads(r.stdout.split("OUT ", 1)[1])
+            self.assertNotIn("error", out["pages"], out["pages"])
+            self.assertEqual(out["pages"]["rows"][0]["cells"][0], "Korea")
+            self.assertNotIn("error", out["epr"], out["epr"])
+            self.assertIn(["title", "698", "Case 698", "0"], [x["cells"] for x in out["epr"]["rows"]])
+            self.assertEqual(out["blank"], 1)   # 새 빈 탭은 한 번만
+            self.assertEqual(out["closed"], 1)  # 끊긴 탭은 닫아 둔다
+
+    @unittest.skipUnless(shutil.which("node"), "node 없음")
     def test_parts_parse(self):
         with tempfile.TemporaryDirectory() as d:
             for i, p in enumerate(PARTS[1:], 1):
