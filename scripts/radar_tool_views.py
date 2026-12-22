@@ -1374,6 +1374,16 @@ def translation_rows(root: Path, now: datetime):
                      " — 번역 품질·요약이 평소보다 낮을 수 있음, 원문 확인"}]
 
 
+NET_FAIL = re.compile(r"timed out|Timeout|Connection(?:Reset|Error| reset| aborted)|RemoteDisconnected|Max retries exceeded|NameResolution", re.I)
+
+
+def together_note(names, name):
+    """같은 실행에서 접속 오류로만 실패한 직접 원천이 3곳 이상이면 그 원천 줄에 붙이는 말."""
+    if not names or len(names) < 3 or name not in names:
+        return ""
+    return f" · 같은 실행에서 직접 원천 {len(names)}곳이 함께 접속 실패 — 러너 쪽 접속 장애일 수 있음(원천 고장으로 단정 못 함 · 다음 실행에 다시)"
+
+
 def direct_fail_reason(diag):
     """직접 원천 진단(pre_scoop.json directSourceDiagnostics)의 이번 실행 실패 이유를 한 줄로. 진단이 없으면 빈 문자열."""
     if not isinstance(diag, dict):
@@ -1446,6 +1456,13 @@ def build_health(root: Path, now: datetime):
                      "note": f"다음 1회 확인 {kipris.get('nextProviderProbeAt') or '대기 없음'}. 계정 사용량 미검증"})
     pre = load(root / "pre_scoop.json") or {}
     diags = pre.get("directSourceDiagnostics") or {}
+    # 12-23: 12-22 20:27 실행에서 자동차리콜센터·통합환경허가·노동위 판정 요지가 함께 응답 시간 초과로 실패해 '문제 3곳'이 됐다
+    # (같은 시각 지자체 고시·공고도 35곳 중 27곳 ConnectTimeout). 한 실행에서 3곳 넘게 접속 오류로만 실패하면 그 줄들에 함께 실패했다고 적는다
+    together = {}
+    for name, obs in ((pre.get("sourceObservations") or {}).get("sources") or {}).items():
+        errs = [str(e) for e in (diags.get(name[7:]) or {}).get("errors") or []] if isinstance(obs, dict) and name.startswith("direct:") else []
+        if errs and obs.get("failStreak", 0) and obs.get("lastFail") and all(NET_FAIL.search(e) for e in errs):
+            together.setdefault(str(obs["lastFail"]), []).append(name)
     for name, obs in sorted(((pre.get("sourceObservations") or {}).get("sources") or {}).items()):
         if not isinstance(obs, dict) or not name.startswith("direct:"):
             continue
@@ -1458,7 +1475,8 @@ def build_health(root: Path, now: datetime):
                          "expectedMaxAgeHours": 12, "problem": True,
                          "note": f"시간은 마지막 정상 수집({last_ok[5:16].replace('T', ' ') or '기록 없음'})부터 · "
                                  f"연속 실패·부분 {obs.get('failStreak')}회, 마지막 실패 {str(obs.get('lastFail') or '')[5:16].replace('T', ' ')}"
-                                 f"{direct_fail_reason(diags.get(name[7:]))}"})
+                                 f"{direct_fail_reason(diags.get(name[7:]))}"
+                                 f"{together_note(together.get(str(obs.get('lastFail') or '')), name)}"})
     rows.extend(publisher_refusal_rows(root, now))
     rows.extend(publisher_robots_rows(root, now))
     rows.extend(translation_rows(root, now))

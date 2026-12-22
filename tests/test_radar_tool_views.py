@@ -409,6 +409,32 @@ class Views(unittest.TestCase):
         self.assertEqual(v.direct_fail_reason({"errors": ["detail x: HTTPError: HTTP Error 500", "y: timed out"]}),
                          " · 이번 실행 오류 2건(detail x: HTTPError: HTTP Error 500)")
 
+    def test_direct_sources_failing_together_on_network_errors_say_so_12_23(self):
+        # 12-22 20:27: 자동차리콜센터·통합환경허가·노동위 판정 요지가 한 실행에서 함께 응답 시간 초과 → '문제 3곳'으로만 보였다
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        at = "2026-12-22T20:27:26+09:00"
+        fail = lambda: {"status": "failed", "lastOk": "2026-12-22T18:04:45+09:00", "lastFail": at, "failStreak": 1}
+        to = lambda n: {"pagesAttempted": n, "pagesFetched": 0, "errors": [f"p{i}: URLError: <urlopen error timed out>" for i in range(n)]}
+        doc = {"sourceObservations": {"sources": {"direct:car-recalls": fail(), "direct:ieps-permits": fail(), "direct:nlrc-case-summaries": fail(),
+                                                  "direct:kepco-enc": {"status": "checked_list_not_exhaustive", "lastOk": at, "failStreak": 0}}},
+               "directSourceDiagnostics": {"car-recalls": to(3), "ieps-permits": to(2), "nlrc-case-summaries": to(3)}}
+        write(tmp.name, "pre_scoop.json", doc)
+        now = datetime(2026, 12, 23, 0, 10, tzinfo=KST)
+        by = {r["source"]: r for r in v.build_health(Path(tmp.name), now)["items"]}
+        for k in ("car-recalls", "ieps-permits", "nlrc-case-summaries"):
+            self.assertTrue(by[f"직접 원천 {k}"]["problem"])
+            self.assertTrue(by[f"직접 원천 {k}"]["note"].endswith(
+                " · 같은 실행에서 직접 원천 3곳이 함께 접속 실패 — 러너 쪽 접속 장애일 수 있음(원천 고장으로 단정 못 함 · 다음 실행에 다시)"), by[f"직접 원천 {k}"]["note"])
+        self.assertNotIn("직접 원천 kepco-enc", by)
+        # 접속 오류가 아닌 실패가 섞이면(HTTP 500) 그 원천은 빼고 센다 — 2곳이면 붙이지 않는다
+        doc["directSourceDiagnostics"]["ieps-permits"] = {"errors": ["p: HTTPError: HTTP Error 500"]}
+        write(tmp.name, "pre_scoop.json", doc)
+        by = {r["source"]: r for r in v.build_health(Path(tmp.name), now)["items"]}
+        self.assertNotIn("함께 접속 실패", by["직접 원천 car-recalls"]["note"])
+        self.assertNotIn("함께 접속 실패", by["직접 원천 ieps-permits"]["note"])
+
     def test_weekday_only_contract_ledger_does_not_warn_on_sunday(self):
         # 11-22(일) 09:36: 금요일 08:10 판이 49.3시간으로 '⚠ 계약 공시 원장'이 떴다 — 평일(월~금)만 도는 원천이다.
         tmp = tempfile.TemporaryDirectory()
