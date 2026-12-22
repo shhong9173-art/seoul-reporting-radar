@@ -12078,6 +12078,10 @@ test('press-check hints: place words narrow the search but are marked, workforce
   assert.equal(stackArea({ site: '동국제강㈜', text: '동국제강㈜: 멈춘 배출구 (7번)' }), undefined);
   // 도 이름만 있으면(현대제철㈜(충청남도)) 시를 모르니 지명 조건 없음 그대로
   assert.equal(stackHint({ company: '현대제철', site: '현대제철㈜', kind: '배출구 멈춤 신호', text: '현대제철㈜(충청남도): 7번' }).must, undefined);
+  // 12-22: 시를 모르면 뜻이 넓은 '정비'·'개수'를 빼고 '가동 중단'으로만 맞춘다(두산에너빌리티 美 정비역량 기사가 붙었다)
+  assert.deepEqual(stackHint({ company: '두산에너빌리티', site: '두산에너빌리티(주)', kind: '사업장 가동 중단 신호', text: '두산에너빌리티(주)(경상남도): 평소 움직이던 배출구 8개 중 4개가' }).terms, ['가동 중단']);
+  assert.deepEqual(stackHint({ company: '현대제철', site: '현대제철㈜', kind: '배출구 오래 멈춤' }).terms, ['가동 중단']);
+  assert.deepEqual(stackHint({ company: '현대제철', site: '현대제철㈜', kind: '배출구 멈춤 해제' }).terms, ['재가동']);
   assert.deepEqual(stackHint({ company: '포스코', site: '㈜포스코 광양제철소', kind: '배출구 오래 멈춤' }).terms, ['광양', '가동 중단', '개수', '정비']);
   // 사흘 넘게 목록에서 빠진 배출구·사업장은 폐쇄 기사와 맞춰 본다
   assert.deepEqual(stackHint({ company: '롯데케미칼', site: '롯데케미칼㈜ 울산1공장', kind: '배출구 오래 빠짐' }).terms, ['울산', '폐쇄', '가동 중단']);
