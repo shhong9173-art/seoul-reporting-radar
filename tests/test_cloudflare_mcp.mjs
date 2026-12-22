@@ -7149,10 +7149,12 @@ test('us_recalls: consumer complaint spikes (pre-recall signal) are B, C after a
           { odino: '11775050', year: '2022', received: '2026-11-02', text: 'While parked in my driveway at 0 mph, the windshield cracked near the interior rearview mirror attachment' }] }),
       // 11-27 운영 꼴: 'UNKNOWN OR OTHER'만 튄 차종(발췌가 소음·앞유리·떨림으로 제각각) — 참고 C
       spike('cmpl:KIA:SPORTAGE', { make: 'KIA', model: 'SPORTAGE', beat: '기아', brand: '기아', complaints: 8, parts: [{ component: 'UNKNOWN OR OTHER', recent: 8, baselinePer28: 3.2 }],
-        crash: 0, injured: 0, samples: [{ odino: '11774622', year: '2026', received: '2026-10-30', text: 'persistent, severe rattling noise coming from the engine bay' }] })] } };
+        crash: 0, injured: 0, samples: [{ odino: '11774622', year: '2026', received: '2026-10-30', text: 'persistent, severe rattling noise coming from the engine bay' }] }),
+      spike('cmpl:KIA:SORENTO HYBRID', { make: 'KIA', model: 'SORENTO HYBRID', beat: '기아', brand: '기아', complaints: 16, parts: [{ component: 'ELECTRICAL SYSTEM', recent: 9, baselinePer28: 1 }],
+        crash: 0, injured: 0 })] } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-recalls', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = await call('us_recalls', {}, opts);
-  assert.match(t.text, /\[소비자 결함 신고 급증 · 최근 28일\(2026-09-30~2026-10-28\), 앞 24주와 비교\] 4건/);
+  assert.match(t.text, /\[소비자 결함 신고 급증 · 최근 28일\(2026-09-30~2026-10-28\), 앞 24주와 비교\] 5건/);
   assert.match(t.text, /\[신규\] C · 기아 SPORTAGE · 연식 [^\n]*\n   부품별: UNKNOWN OR OTHER 8건\(평소 28일 3\.2\) — '모름·기타' 칸만 튐\(서로 다른 불만이 섞이는 칸이라 참고 C\)/);
   assert.match(t.text, /\[신규\] B · 현대차 SANTA FE HYBRID · 연식 2025\(8\)·2026\(2\) · 신고 10건 · 충돌 1·부상 1/);
   assert.match(t.text, /부품별: FUEL\/PROPULSION SYSTEM 10건\(평소 28일 2\.3\), POWER TRAIN 8건\(평소 28일 2\.7\)/);
@@ -7175,6 +7177,14 @@ test('us_recalls: consumer complaint spikes (pre-recall signal) are B, C after a
   const tl = items.items.find((x) => String(x.id).startsWith('cmpl:KIA:TELLURIDE')).check;
   assert.deepEqual(tl.terms, ['텔루라이드', '앞유리']);
   assert.ok(tl.alts['앞유리'].includes('윈드실드'));
+  // 12-22 운영: ELECTRICAL SYSTEM 낱말 '전기장치'의 다른 표기가 '전기차' 기사 제목에서 맞지 않게(테슬라 선호도 기사가 쏘렌토 하이브리드 전기 신고의 관련 보도로 붙음)
+  const el = items.items.find((x) => String(x.id).startsWith('cmpl:KIA:SORENTO HYBRID')).check;
+  assert.deepEqual(el.terms, ['쏘렌토', '전기장치']);
+  const hits = (title) => el.alts['전기장치'].some((w) => title.includes(w));
+  assert.equal(hits("'전기차 하면 테슬라'…안방서도 혁신 이미지 밀리는 현대차·기아"), false);
+  assert.equal(hits('현대차·기아 전기차 배터리 화재 우려'), false);
+  assert.equal(hits('기아 쏘렌토 하이브리드, 美서 전기 계통 결함 신고 잇따라'), true);
+  assert.equal(hits('쏘렌토 하이브리드 배터리 방전 불만'), true);
 });
 
 test('us_recalls 결함조사·소비자 신고 급증 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
