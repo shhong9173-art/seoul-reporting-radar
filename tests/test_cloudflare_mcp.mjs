@@ -13788,6 +13788,7 @@ test('호주 ATRC 사건 공개기록(11-14): 진행 사건마다 단계·일정
   const auItems = (await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), o.env, { now: NOW })).json()).items;
   const fr = auItems.find((x) => x.id === 'au-epr:698:doc:18');
   assert.deepEqual([fr.company, fr.check?.who, fr.check?.terms], ['호주', 'KG스틸', ['호주', '반덤핑']]);
+  assert.deepEqual([fr.check?.places, fr.check?.must], [['호주'], ['호주']]);
   assert.match(fr.fact, /이 문서 제목엔 출입처 이름 없음 — 사건 공개기록 문서 제목에 나온 출입처 KG스틸/);
   assert.equal(auItems.find((x) => x.id === 'au-epr:706:doc:23').check.who, '포스코');
   assert.equal(auItems.find((x) => x.id === 'au-epr:698:doc:19')?.check, undefined);
@@ -15648,6 +15649,8 @@ test('12-22 호주 TRN 줄이 공개기록(EPR) 사건이면 보도 대조를 �
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-12-22T06:00:00Z') })).json();
   const chk = (id) => items.items.find((x) => x.id === id)?.check;
   assert.deepEqual([chk('au-trn:158')?.who, chk('au-trn:158')?.terms], ['KG스틸', ['호주', '반덤핑']]);
+  // 12-22 운영: 나라 이름은 지명(사건 낱말 아님)이고 기사에 호주 표기가 있어야 같은 건 — 「KG스틸, 中 철강 반덤핑 수혜」가 붙지 않게
+  assert.deepEqual([chk('au-trn:158')?.places, chk('au-trn:158')?.must, chk('au-trn:158')?.alts?.호주], [['호주'], ['호주'], ['호주', '濠', '오스트레일리아']]);
   // 공개기록에 없는 사건 번호는 예전대로 품목 낱말 출입처로
   assert.deepEqual([chk('au-trn:190')?.who, chk('au-trn:190')?.must], ['포스코', ['도금·컬러강판']]);
 });
