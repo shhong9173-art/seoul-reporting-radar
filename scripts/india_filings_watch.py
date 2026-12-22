@@ -149,8 +149,16 @@ HEADER_ONLY = re.compile(r"^.{0,300}?\bDisclaimer\s*:", re.S | re.I)
 # ("SEBI Listing Regulations") – Allotment of Land to Wholly Owned Subsidiary …」 — 제목 앞 150자가 모든 공시에 붙는 규정 문구라 진짜 제목(땅 배정)이
 # 첫머리 240자 끝에 겨우 걸렸다. 'Sub:' 뒤 규정 문구와 대시까지 떼고 진짜 제목부터(대시 뒤 제목이 없으면 그대로)
 REG30_SUBJECT = re.compile(r"^(?:Dear\s+Sir[^S]{0,20}?\s*)?(Sub(?:ject)?\s*[:.\-–]\s*)Intimation under Regulation 30 of (?:the )?SEBI\s*"
-                           r"\(Listing Obligations and Disclosure Requirements\)\s*Regulations,?\s*2015\s*(?:\(\s*[“\"']?SEBI Listing Regulations[”\"']?\s*\)\s*)?"
-                           r"[-–—:]\s*(?=\w)", re.I)
+                           r"(?:\(Listing Obligations and Disclosure Requirements\)\s*Regulations,?\s*2015\s*(?:\(\s*[“\"']?SEBI Listing Regulations[”\"']?\s*\)\s*)?"
+                           r"|Listing Regulations,?\s*)[-–—:]\s*(?=\w)", re.I)
+# 공시 설명이 「… has informed the Exchange about Intimation under Regulation 30 of the SEBI (…) Regulations, 2015 …」뿐이면 아무 내용이 없다 —
+# 첨부 첫머리가 있으면 줄에서 뺀다(12-22 운영: 땅 배정 공시 줄의 200자를 규정 문구가 차지)
+BOILER_DESC = re.compile(r"^[^.]{0,120}?\bhas informed the Exchange about Intimation under Regulation 30 of (?:the )?SEBI\b[^.]{0,200}$", re.I)
+
+
+def desc_part(desc, excerpt):
+    desc = desc or ""
+    return "" if excerpt and BOILER_DESC.match(desc.strip()) else f" · 「{desc[:200]}」"
 
 
 def strip_letterhead(text):
@@ -298,7 +306,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
             events.append({"id": fid, "tier": tier, "kind": "인도 법인 임원 변경" if personnel(x) else "인도 법인 공시", "company": comp, "detectedAt": stamp, "url": x["url"],
                            "subject": x["subject"],
                            "text": (f"{x['company']} NSE 공시({(x['published'] or '')[:16].replace('T', ' ')} KST) · {x['subject'] or '종류 미기재'}"
-                                    f" · 「{x['desc'][:200]}」" + (f" · 첨부 첫머리 「{rec['excerpt'][:240]}」" if rec.get("excerpt") else "")
+                                    + desc_part(x['desc'], rec.get("excerpt")) + (f" · 첨부 첫머리 「{rec['excerpt'][:240]}」" if rec.get("excerpt") else "")
                                     + " · 거래소 공시 원문(PDF) 확인 — 현대차 자회사(별도 상장사)")})
     for rec in sorted(known.values(), key=lambda x: str(x.get("published")), reverse=True):
         if pdfs >= PDF_MAX or first:

@@ -172,6 +172,12 @@ class Run(unittest.TestCase):
         self.assertEqual(w.tier_of({**land, "excerpt": "Sub: Intimation under Regulation 30 – Credit Rating"}), "B")
         # 신문 공고 사본은 땅 얘기가 있어도 참고(C) 그대로
         self.assertEqual(w.tier_of({**land, "subject": "Copy of Newspaper Publication"}), "C")
+        # 첫머리는 규정 문구(짧은 꼴)를 떼고 진짜 제목부터, 줄에서는 내용 없는 설명을 뺀다
+        self.assertEqual(w.strip_letterhead(land["excerpt"]), "Sub: Allotment of Land to Wholly Owned Subsidiary Pursuant to Regulation 30")
+        self.assertEqual(w.desc_part(land["desc"], land["excerpt"]), "")
+        self.assertEqual(w.desc_part(land["desc"], ""), f" · 「{land['desc'][:200]}」")      # 첫머리가 없으면 설명이라도 남긴다
+        price = "Hyundai Motor India Limited has informed the Exchange about price increase of vehicles w.e.f. January 01, 2027"
+        self.assertEqual(w.desc_part(price, land["excerpt"]), f" · 「{price}」")
 
     def test_gap_retry_and_failure(self):
         get, _ = fake(rss(HMIL_TRANSCRIPT))
