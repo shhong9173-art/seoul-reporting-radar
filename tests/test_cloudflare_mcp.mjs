@@ -10901,6 +10901,29 @@ test('us_epa: a hybrid new to an existing model is 새 파워트레인 (B), not 
   assert.match((await call('us_epa', { kind: '연식 변경' }, opts)).text, /새 등록 0건/);
 });
 
+test('kr_fuel: source NULL cells, a grade that already says 등급 and a maker repeated in the model name read cleanly (12-22)', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const base = { year: '2026', carKind: '승용차', fuel: '전기', displacement: 'NULL', gear: '없음', eff: '4.8', urban: '5', highway: '4.5', co2: 'NULL',
+    registered: '2026-12-21', bulk: false, url: 'https://www.data.go.kr/data/15139827/openapi.do', firstSeen: '2026-12-22T06:10:00+09:00', isNew: true };
+  const doc = { schema: 'kr_fuel/v1', generatedAt: '2026-12-22T06:10:00+09:00', status: 'complete', dataset: 'https://www.data.go.kr/data/15139827/openapi.do',
+    checks: [{ source: '에너지공단 자동차 표시연비(공공데이터포털 15139827)', status: 'ok', rows: 4363, beatRows: 2075, latestRegistered: '2026-12-21' }],
+    vehicles: [{ ...base, id: 'kf:bmw', kind: '새 모델명', company: 'BMW코리아', maker: 'BMW', model: 'BMW iX3 50 xDrive', carType: '전기', grade: '3등급', range: '588' },
+      { ...base, id: 'kf:ray', kind: '새 모델명', company: '기아', maker: '기아', model: '레이(TAM PE2) 1.0MPI', carType: '내연기관', fuel: '휘발유', displacement: '998',
+        co2: '127', grade: '경형', range: 'NULL', eff: '12.9', urban: '12.2', highway: '13.8' }], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const t = (await call('kr_fuel', {}, opts)).text;
+  assert.doesNotMatch(t, /NULL/);
+  assert.doesNotMatch(t, /등급등급|경형등급/);
+  assert.doesNotMatch(t, /BMW BMW/);
+  assert.match(t, /BMW코리아 · BMW iX3 50 xDrive\n   잡힌 사실: 2026년 · 승용차 전기 · 전기 · 없음 · 표시연비 4\.8\(도심 5·고속 4\.5\) · 3등급 · 1회 충전 588km/);
+  assert.match(t, /기아 · 기아 레이\(TAM PE2\) 1\.0MPI\n   잡힌 사실: 2026년 · 승용차 내연기관 · 휘발유 998cc · 없음 · 표시연비 12\.9\(도심 12\.2·고속 13\.8\) · CO2 127g\/km · 경형\n/);
+  const r = (await call('radar_today', { hours: 72, include_minor: true }, opts)).text;
+  assert.doesNotMatch(r, /NULL(?:cc|km)/);
+  assert.match(r, /국내 연비 신고\(새 모델명\): BMW iX3 50 xDrive · 2026년 · 전기 · 표시연비 4\.8km\/kWh · 1회 충전 588km · 등록 2026-12-21/);
+  assert.match(r, /국내 연비 신고\(새 모델명\): 기아 레이\(TAM PE2\) 1\.0MPI · 2026년 · 휘발유 998cc · 표시연비 12\.9km\/L · 등록 2026-12-21/);
+});
+
 test('kr_fuel: a new model name is A, an EV range change B, other rows C; unset key is 미확인', async () => {
   const opts = PRIVATE();
   const env = opts.env;

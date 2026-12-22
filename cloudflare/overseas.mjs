@@ -2103,6 +2103,15 @@ export async function usEpa(ctx, args) {
   return textResult(out.join('\n'));
 }
 
+// 12-22 화면: 에너지공단 연비 API는 빈 칸을 글자 'NULL'로 주고(1회 충전 NULLkm·NULLcc·CO2 NULLg/km), 등급 칸은 이미 '4등급'·'경형'이라
+// 뒤에 '등급'을 또 붙이면 '4등급등급'·'경형등급'이 됐다. 업체명이 모델명 앞에 또 있으면('BMW' + 'BMW iX3') 한 번만 쓴다
+export const fuelVal = (x) => { const s = String(x ?? '').trim(); return s && !/^null$/i.test(s) ? s : ''; };
+export const fuelGrade = (g) => { const s = fuelVal(g); return /^\d$/.test(s) ? `${s}등급` : s; };
+export const fuelName = (maker, model) => {
+  const mk = fuelVal(maker), md = fuelVal(model);
+  return mk && md.toUpperCase().startsWith(`${mk.toUpperCase()} `) ? md : [mk, md].filter(Boolean).join(' ');
+};
+
 export async function krFuel(ctx, args) {
   const doc = await readFeed(ctx, 'kr-fuel');
   if (!doc) return missing('국내 연비 신고', '매일 06:10');
@@ -2124,8 +2133,9 @@ export async function krFuel(ctx, args) {
     c.status === 'ok' ? `목록 정상 · 전체 ${c.rows}행 · 출입처 ${c.beatRows}행${c.note ? ` · ${c.note}` : ''}` : `미확인(0건 아님): ${c.error ?? c.status}${c.status === 'unset' ? ` — ${doc.dataset ?? ''}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const v of rows.slice(0, limit)) {
-    out.push(`\n${v.isNew ? '[신규] ' : ''}${v.registered ?? '?'} · ${v.kind}${v.bulk ? '(일괄 갱신)' : ''} · ${v.company} · ${v.maker} ${v.model}`);
-    out.push(`   잡힌 사실: ${v.year}년 · ${v.carKind ?? ''} ${v.carType ?? ''} · ${v.fuel ?? ''}${v.displacement ? ` ${v.displacement}cc` : ''}${v.gear ? ` · ${v.gear}` : ''} · 표시연비 ${v.eff ?? '?'}(도심 ${v.urban ?? '?'}·고속 ${v.highway ?? '?'})${v.co2 ? ` · CO2 ${v.co2}g/km` : ''}${v.grade ? ` · ${v.grade}등급` : ''}${v.range ? ` · 1회 충전 ${v.range}km` : ''}`);
+    out.push(`\n${v.isNew ? '[신규] ' : ''}${v.registered ?? '?'} · ${v.kind}${v.bulk ? '(일괄 갱신)' : ''} · ${v.company} · ${fuelName(v.maker, v.model)}`);
+    const f = (k) => fuelVal(v[k]);
+    out.push(`   잡힌 사실: ${f('year') || '?'}년 · ${[f('carKind'), f('carType')].filter(Boolean).join(' ')} · ${f('fuel')}${f('displacement') ? ` ${f('displacement')}cc` : ''}${f('gear') ? ` · ${f('gear')}` : ''} · 표시연비 ${f('eff') || '?'}(도심 ${f('urban') || '?'}·고속 ${f('highway') || '?'})${f('co2') ? ` · CO2 ${f('co2')}g/km` : ''}${fuelGrade(v.grade) ? ` · ${fuelGrade(v.grade)}` : ''}${f('range') ? ` · 1회 충전 ${f('range')}km` : ''}`);
     if (v.compare) out.push(`   비교: 같은 모델명 이전 행 1회 충전 ${v.compare.previousRanges.join('/')}km`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건`);
