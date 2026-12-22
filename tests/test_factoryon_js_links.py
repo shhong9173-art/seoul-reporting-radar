@@ -30,10 +30,21 @@ class FactoryOnJavascriptLinks(unittest.TestCase):
         titles = [r["title"] for r in rows]
         # 세 목록 화면이 같은 내용을 돌려줘도 한 건씩만
         self.assertEqual(sorted(titles), ["구미국가산업단지 산업시설용지 처분공고", "평택 드림테크일반산업단지 물류부지 처분신청공고"])
-        self.assertEqual({r["url"] for r in rows}, {"javascript:fnSelectView('1637');", "javascript:fnSelectView('1638');"})
+        # 12-23 보안 점검: 'javascript:' 링크는 내보내지 않는다 — 그 글이 있는 목록 화면 주소 + 글마다 다른 조각(묶이지 않게)
+        listing = "https://www.factoryon.go.kr/mobile/bbs/lttotNdDspsPblancList.do"
+        self.assertEqual({r["url"] for r in rows}, {listing + "#fnSelectView-1637", listing + "#fnSelectView-1638"})
+        self.assertFalse(any(r["url"].lower().startswith("javascript:") for r in rows))
         # 자바스크립트 링크는 상세 화면으로 받지 않는다(목록 화면 3곳만)
         self.assertEqual(len(fetched), 3)
         self.assertFalse(any(u.startswith("javascript:") for u in fetched))
+
+    def test_link_without_an_id_still_gets_its_own_http_address(self):
+        # 12-13 운영에 남은 'javascript:fnSelectView('(번호 없음)도 주소가 아니라 목록 화면 + 제목으로 만든 조각
+        a = scout.factoryon_link("javascript:fnSelectView(", "가 공고", "https://www.factoryon.go.kr/mobile/main/main.do")
+        b = scout.factoryon_link("javascript:fnSelectView(", "나 공고", "https://www.factoryon.go.kr/mobile/main/main.do")
+        self.assertRegex(a, r"^https://www\.factoryon\.go\.kr/mobile/main/main\.do#js-[0-9a-f]{10}$")
+        self.assertNotEqual(a, b)
+        self.assertEqual(scout.factoryon_link('javascript:fnSelectView("1650");', "x", "https://h/l.do"), "https://h/l.do#fnSelectView-1650")
 
     def test_plain_links_still_dedupe_by_address(self):
         day = (datetime.now(scout.KST) - timedelta(days=1)).strftime("%Y-%m-%d")
