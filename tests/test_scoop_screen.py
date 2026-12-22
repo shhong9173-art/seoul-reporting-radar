@@ -662,6 +662,31 @@ class Screen(unittest.TestCase):
             rows, n = s.check_corrections([row], now=now, get=get, sleep=lambda x: None)
         self.assertEqual((n, rows[0]["correctionCheck"]["word"], rows[0]["correctionCheck"]["verdict"]), (1, "완료", "관련 보도 있음"))
 
+    def test_holding_subsidiary_filing_is_searched_by_the_subsidiary_12_22(self):
+        # 12-22 운영: LS(지주)와 엘에스일렉트릭이 같은 날 같은 정정(Widow Hill BESS 종료일 2027-02-28 → 2027-09-30)을 냈다
+        facts = [["체결계약명", "Widow Hill BESS PJT"], ["계약금액(원)", "121,729,345,200"], ["계약상대", "BURNLEY BESS LIMITED"]]
+        fix = {"reason": "계약기간 종료일 변경", "changes": [["계약기간 - 종료일", "2027-02-28", "2027-09-30"]], "material": ["종료일 +7개월"]}
+        holding = {"id": "clue:ls", "kind": "단서", "company": "LS지주", "published": "2026-12-21",
+                   "title": "LS · [기재정정]단일판매ㆍ공급계약체결(자회사의 주요경영사항)", "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800127",
+                   "terms": ["영국", "BESS"], "alts": {}, "filing": {"type": "공급계약", "facts": facts, "correction": fix}}
+        sub = {"id": "clue:lse", "kind": "단서", "company": "LS일렉트릭", "published": "2026-12-21",
+               "title": "엘에스일렉트릭 [기재정정]단일판매ㆍ공급계약체결", "terms": ["영국", "BESS"], "alts": {},
+               "filing": {"type": "공급계약", "facts": facts, "correction": fix}}
+        sub["filing"]["facts"] = facts + [["매출액대비(%)", "3.6"]]   # 비율 칸은 지주·자회사 기준이 달라 비교하지 않는다
+        holding["filing"]["facts"] = facts + [["매출액대비(%)", "0.9"]]
+        other = {**sub, "id": "clue:x", "company": "대한전선", "filing": {"type": "공급계약", "facts": [["체결계약명", "다른 계약"], ["계약상대", "BURNLEY BESS LIMITED"]]}}
+        self.assertEqual(s.same_filing_aka([holding, sub, other]), 1)
+        self.assertEqual((holding["aka"], sub.get("aka")), (["LS일렉트릭"], None))
+        self.assertIn("LS일렉트릭 영국", s.queries(holding))
+        cc = s.correction_check_of(holding)
+        self.assertEqual((cc["company"], cc["aka"], cc["queries"]), ("LS지주", ["LS일렉트릭"], ["LS일렉트릭 영국 BESS", "LS일렉트릭 BESS 연장"]))
+        art = {"title": "LS일렉트릭, 1217억 영국 ESS 계약 세 번째 연장", "text": "영국 Widow Hill BESS 프로젝트", "url": "https://n/ls", "date": "2026-12-21"}
+        self.assertEqual(s.judge(cc, channels([art]), now=dt.datetime(2026, 12, 22, 7, 10, tzinfo=KST))[0], "관련 보도 있음")
+        # 날짜가 다르면 붙이지 않는다
+        late = {**holding, "aka": None, "published": "2026-12-22"}
+        late.pop("sameFilingAs", None)
+        self.assertEqual(s.same_filing_aka([late, sub]), 0)
+
     def test_material_correction_is_checked_for_its_own_coverage(self):
         # 두산에너빌리티 20261026800529(10-31 운영): 원 계약 기사는 있으나 정정(계약기간 종료일 +7개월) 기사는 따로 찾아야 했다
         now = dt.datetime(2026, 10, 31, 7, 10, tzinfo=KST)
