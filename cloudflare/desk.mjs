@@ -119,7 +119,10 @@ export const DESK_TYPES = [
 const STAGED = new Set(['ktc', 'uscourt', 'usfr', 'foreigndoc', 'foreignlist']);
 // 리콜(11-29): 항목 날짜 전 기사는 같은 브랜드의 다른 리콜일 때가 많다(GV80 26V766000 볼조인트 188대 ↔ 11-15 「현대차·제네시스 美 리콜 18만187대…'계기판 꺼짐'」) —
 // '늦게 나온 옛 사건(임원 명단·정기보고서류)' 경고를 붙이지 않고 뒤로 미루지도 않는다
-const oldCase = (r) => Boolean(r.before) && !STAGED.has(r.type.key) && !sameRecallKey(r.x);
+// 12-22: 출입처 이름이 문서 제목에 없는 호주 ATRC 공개기록 문서(사건 698 Final Report, 유형 '그 밖')도 진행 중인 무역구제 사건의 한 단계인데
+// '옛 사건일 수 있음(임원 명단·정기보고서류)' 경고가 붙고 뒤로 밀렸다 — 무역구제 감시 줄은 유형과 상관없이 단계 사건으로 본다
+const staged = (r) => STAGED.has(r.type.key) || r.x.watch === W.remedy;
+const oldCase = (r) => Boolean(r.before) && !staged(r) && !sameRecallKey(r.x);
 export const LEAD_TYPE = { key: 'lead', strength: 'weak', label: '취재 단서(단독 추천 안 함)', why: '11-18 기자 결정 — 최근 30일 판정 85건 중 씀 1·킬 80(킬 59건이 정기보고서 숨은 대목·굴뚝·임원 명단)' };
 
 export function deskType(x) {
@@ -313,7 +316,7 @@ export async function scoopDesk(ctx, args) {
     // 11-22 운영: 11-12 'Sears v. Hyundai Motor America'(B)가 열흘째 '아직 대조 전(다음 자동 대조 …)'으로 떴다.
     else if (nowMs - Date.parse(x.date ?? '') > 72 * 3600000 && x.tier !== 'A') out.push('   보도 대조(자동): 기록 없음 — 72시간 대조 범위를 지났거나 실행 상한(40건)에 밀렸다. B는 범위를 지나면 다시 보지 않는다 — news_check로 직접(낱말 바꿔 2~3번)');
     else out.push('   보도 대조(자동): 아직 대조 전(다음 자동 대조 평일 08:50·12:50·18:50·주말 21:00) — 급하면 news_check로 직접(낱말 바꿔 2~3번)');
-    if (r.before && STAGED.has(type.key)) out.push(`   ⚠ 항목 날짜 전 기사가 있다(${r.before.date ?? '?'} 「${clipAt(r.before.title ?? '', 50)}」) — 진행 중인 무역구제·소송은 앞선 단계(신청·개시·예비·의견서) 기사일 수 있음. 이번 단계(판정·부과 결정·항소 등)가 그 기사에 이미 있는지 열어 볼 것`);
+    if (r.before && staged(r)) out.push(`   ⚠ 항목 날짜 전 기사가 있다(${r.before.date ?? '?'} 「${clipAt(r.before.title ?? '', 50)}」) — 진행 중인 무역구제·소송은 앞선 단계(신청·개시·예비·의견서) 기사일 수 있음. 이번 단계(판정·부과 결정·항소 등)가 그 기사에 이미 있는지 열어 볼 것`);
     else if (r.before && sameRecallKey(x)) out.push(`   ⚠ 항목 날짜 전 리콜 기사가 있다(${r.before.date ?? '?'} 「${clipAt(r.before.title ?? '', 50)}」) — 같은 브랜드의 다른 리콜일 때가 많다. 차종·대상 대수·부품이 이 리콜과 같은지 열어 볼 것`);
     else if (r.before) out.push('   ⚠ 항목 날짜 전 기사가 있다 — 문서가 늦게 나온 옛 사건일 수 있음(임원 명단·정기보고서류). 그 기사부터 열어 볼 것');
     out.push(`   ${x.url ? `원문: ${x.url} · ` : ''}자세히: ${x.tool} · id ${x.id}${ledgerMark(x)}${x.alert ? ` 〔즉시 알림 대상: ${x.alert}〕` : ''}`);
@@ -380,7 +383,7 @@ export async function scoopDesk(ctx, args) {
     for (const r of first.slice(0, limit)) { o.push(...candLines(r)); if (quickLine(r)) o.push(`   ${quickLine(r)}`); }
     if (first.length > limit) o.push(`… 남은 ${first.length - limit}건(다음 알림에서)`);
     o.push(`\n〈2. 그 밖 A — 한 줄씩만〉 ${rest.length}건`);
-    for (const r of rest.slice(0, 3)) o.push(`- ${r.x.watch}${r.x.company ? ` · ${r.x.company}` : ''} · ${clipAt(r.x.fact, 170)}${r.before ? (STAGED.has(r.type.key) ? ' ⚠ 항목 날짜 전 기사 있음(같은 사건 앞선 단계일 수 있음)' : ' ⚠ 항목 날짜 전 기사 있음(옛 일일 수 있음)') : ''} · 자세히: ${r.x.tool} · id ${r.x.id}${quickLine(r) ? `\n   ${quickLine(r)}` : ''}`);
+    for (const r of rest.slice(0, 3)) o.push(`- ${r.x.watch}${r.x.company ? ` · ${r.x.company}` : ''} · ${clipAt(r.x.fact, 170)}${r.before ? (staged(r) ? ' ⚠ 항목 날짜 전 기사 있음(같은 사건 앞선 단계일 수 있음)' : ' ⚠ 항목 날짜 전 기사 있음(옛 일일 수 있음)') : ''} · 자세히: ${r.x.tool} · id ${r.x.id}${quickLine(r) ? `\n   ${quickLine(r)}` : ''}`);
     if (rest.length > 3) o.push(`… 남은 ${rest.length - 3}건(radar_today·scoop_desk에서)`);
     if (!d.ledger) o.push('⚠ 처리 장부를 읽지 못했다 — 이미 처리한 건·이미 보낸 알림이 섞였을 수 있다(scoop_packages로 직접 확인).');
     o.push("규칙: 여기 뜬 것도 단독 확정이 아니다 — '미보도 후보'는 검색 범위 결과일 뿐이고 수집 실패는 미보도의 증거가 아니다. 관계자 발언을 만들지 않는다.");
