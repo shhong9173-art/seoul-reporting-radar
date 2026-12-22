@@ -3005,6 +3005,27 @@ test('단독 데스크 호주 사건 접기(12-22): 같은 날 나온 같은 사
   assert.equal(sameAuKey({ id: 'au-trn:2026/190', date: '2026-12-22T00:13:00Z', fact: '호주 무역구제위원회 공지(TRN): 2026/190 Steel — 목록에 새로 보인 줄' }), null);
 });
 
+test('단독 데스크 무역구제 앞선 기사 경고(12-22): 출입처 이름 없는 호주 공개기록 문서도 같은 사건 앞선 단계 경고 — 옛 사건(임원 명단) 경고 아님', async () => {
+  const env = PRIVATE().env;
+  const at = new Date(Date.now() - 3600000);
+  const epr = '호주 ATRC 사건 공개기록(EPR)';
+  const doc = { schema: 'trade_remedy/v1', generatedAt: at.toISOString(), quarter: '2026-10-01', rules: [], quotas: [], federalRegister: [],
+    checks: [{ source: epr, status: 'ok', returned: 3 }], pages: [],
+    auEpr: { cases: { 698: { kind: 'Continuation', companies: ['KG스틸'] } } },
+    events: [{ id: 'au-epr:698:doc:19', pageId: 'au-epr', country: '호주', label: '호주 ATRC 사건 698 Aluminium zinc coated steel (≥600mm)(종료재심)', tier: 'B', companies: [],
+      text: '새 문서 EPR 19번 Report 「Report - Final Report 698」(2026-12-21)', url: 'https://www.industry.gov.au/x/698-19-report-final-report-698_0.pdf', detectedAt: at.toISOString() }] };
+  const post = async (name, body) => (await worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(body) }), env, {})).status;
+  assert.equal(await post('trade-remedy', doc), 200);
+  assert.equal(await post('radar-check', { schema: 'radar_check/v1', generatedAt: at.toISOString(), items: [
+    { id: 'au-epr:698:doc:19', verdict: '미보도 후보', checkedAt: at.toISOString(), queries: ['KG스틸 호주'], channels: { naver: { status: 'ok' } },
+      evidence: [{ title: 'KG스틸, 中 철강 반덤핑 수혜', url: 'https://www.example.co.kr/k', date: '2026-12-18', channel: 'bing', before: true, why: '앞선 기사', rank: 0 }] }] }), 200);
+  const desk = (await call('scoop_desk', { company: '호주', days: 7 }, { path: `/mcp/${TOKEN}`, env })).text;
+  const row = desk.split('[1. 새 후보')[1].split('\n[')[0];
+  assert.match(row, /Final Report 698/, row);
+  assert.match(row, /⚠ 항목 날짜 전 기사가 있다\(2026-12-18 「KG스틸, 中 철강 반덤핑 수혜」\) — 진행 중인 무역구제·소송은 앞선 단계/);
+  assert.doesNotMatch(row, /임원 명단·정기보고서류/);
+});
+
 test('건축인허가 축약본(12-22): 문서 시각 200일 안 허가만 남기고, 화면·배경·첫 실행 기준은 원본과 같다', async () => {
   const { liteBuilding } = await import('../cloudflare/screen.mjs');
   const base = { company: '현대제철', factory: '당진제철소', factoryId: 'f1', kind: '새 허가', tier: 'B', archGbCdNm: '증축', totArea: 5200, plot: '충청남도 당진시 송악읍 북부산업로 1480번지' };
