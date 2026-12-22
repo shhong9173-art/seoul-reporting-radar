@@ -1,23 +1,9 @@
 {
-  "generatedAt": "2026-12-22T09:34:34+09:00",
-  "status": "source_error",
+  "generatedAt": "2026-12-22T12:30:40+09:00",
+  "status": "checked",
   "source": "PPS KONEPS dataset 15129394",
   "keySource": "G2B_API_KEY",
   "keyForm": "decoded",
-  "note": "조달청 조회 실패(providerChecks의 errorType·errorMessage 참고) — 이것만으로 키 권한 문제는 아님. 0건이 아니라 미확인.",
-  "errorType": "ProviderCallsFailed",
-  "providerChecks": [
-    {
-      "workType": "goods",
-      "status": "source_error",
-      "errorType": "URLError",
-      "laterRounds": 2
-    },
-    {
-      "workType": "construction",
-      "status": "source_error",
-      "errorType": "URLError",
-      "laterRounds": 2
-    }
-  ]
+  "note": "조회 기간의 모든 업무 구분(물품·공사·용역 등)에 조달청이 답함 — 입찰공고는 낙찰·계약이 아님.",
+  "checkedKinds": 2
 }
