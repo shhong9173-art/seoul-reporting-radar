@@ -237,13 +237,18 @@ const NOT_FAILED = ['ok', 'unset', 'waiting', 'checked', 'no_data', 'off'];
 export function failedCheck(c) {
   return Boolean(c?.status) && !NOT_FAILED.includes(c.status) && !(c.status === 'partial' && !c.error && c.pending);
 }
-function failStreaks(prev, checks, nowIso) {
+// 12-22: 러너 쪽 접속 장애(networkOutage — 감시가 적거나 private_store가 붙임) 실행의 연결 오류는 그 원천 사정을 말해 주지 않는다.
+// 지자체 고시·공고 20:07·23:26 실행이 35곳 모두 ConnectTimeout이었는데, 사이 23:02 실행에서만 ReadTimeout·SSLError였던 여수시·서산시가
+// '3회 연속 실패, 20:07부터'로 장애 묶음 밖에 따로 떴다(수집기 자체 이력은 장애 실행을 빼서 1번). 장애 실행의 연결 오류는 쉬는 날처럼
+// 세지 않고 지난 기록을 그대로 둔다(연결 오류가 아닌 실패는 그대로 센다)
+export const NET_ERROR_RX = /ConnectTimeout|ConnectionError|URLError|RemoteDisconnected|ConnectionReset|Connection reset|Max retries exceeded|NameResolution|timed out|연결 끊김|접속 불가|접속 시간 초과/;
+function failStreaks(prev, checks, nowIso, outage = false) {
   const out = {};
   for (const c of checks) {
     const source = String(c?.source ?? c?.company ?? c?.target ?? '').slice(0, 80);
     if (!source || Object.hasOwn(out, source)) continue;
     const old = prev && typeof prev === 'object' && prev[source] && typeof prev[source] === 'object' ? prev[source] : null;
-    if (c.restDay) { if (old) out[source] = old; continue; }
+    if (c.restDay || (outage && failedCheck(c) && NET_ERROR_RX.test(String(c.error ?? '')))) { if (old) out[source] = old; continue; }
     if (failedCheck(c)) out[source] = { since: typeof old?.since === 'string' ? old.since : nowIso, n: (Number.isFinite(old?.n) ? old.n : 0) + 1 };
   }
   const rows = Object.entries(out).sort((a, b) => b[1].n - a[1].n).slice(0, FAIL_KEEP);
@@ -253,7 +258,8 @@ export function returnedWatch(prev, doc, nowIso) {
   const checks = Array.isArray(doc?.checks) ? doc.checks : [];
   // 실패 시각은 그 실행의 생성 시각(generatedAt)으로 — 저장 시각보다 '언제 실행에서'가 맞다
   const ranAt = Date.parse(doc?.generatedAt);
-  const fail = failStreaks(prev?.fail, checks, Number.isFinite(ranAt) ? new Date(ranAt).toISOString() : nowIso);
+  const outage = Boolean(doc?.networkOutage) && Number(doc.networkOutage.down) > 0;
+  const fail = failStreaks(prev?.fail, checks, Number.isFinite(ranAt) ? new Date(ranAt).toISOString() : nowIso, outage);
   const hist0 = prev && typeof prev.hist === 'object' ? prev.hist : {};
   const was = new Map((Array.isArray(prev?.silent) ? prev.silent : []).map((x) => [x.source, x]));
   const hist = {};

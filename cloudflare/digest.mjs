@@ -1,7 +1,7 @@
 // radar_today: one private digest over the eleven private watches. It reads what the collectors already stored
 // (no new fetching), keeps what is new since a cutoff, and ranks it. Failed or stale watches are listed first:
 // their silence is "미확인", not "nothing new".
-import { FAIL_TRACK_START, laterWeak, readFeed, readFeeds, weekdayHours } from './screen.mjs';
+import { FAIL_TRACK_START, NET_ERROR_RX, laterWeak, readFeed, readFeeds, weekdayHours } from './screen.mjs';
 import { storeOp } from './store.mjs';
 import { EXCLUDING, alertBeforeArticle, entryLabel, loadLedger, matchHandled, viaAka } from './handled.mjs';
 import { dispatchHealth } from './dispatch.mjs';
@@ -3293,7 +3293,7 @@ function health(ctx, docs) {
     // '일부 실패 27건(여수시…, 서산시…, 당진시 — 이번 실행 처음 실패 외 24곳)'으로 시·군마다 고장처럼 보였다. 저장본에 러너 쪽 접속 장애
     // 표시가 있으면 연속 표시(3회 이상)가 없는 연결 오류는 한 덩어리로 묶고 그 까닭을 적는다(연속 실패한 곳은 따로 그대로)
     const outage = d.networkOutage;
-    const netRx = /ConnectTimeout|ConnectionError|URLError|RemoteDisconnected|ConnectionReset|Connection reset|Max retries exceeded|NameResolution|timed out|연결 끊김|접속 불가|접속 시간 초과/;
+    const netRx = NET_ERROR_RX;
     const netDown = outage && Number(outage.down) > 0 ? shown.filter((c) => !streakNote(c) && netRx.test(String(c.error ?? ''))) : [];
     const outageSet = new Set(netDown.length >= 3 ? netDown : []);
     if (outageSet.size) {

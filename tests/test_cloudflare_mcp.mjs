@@ -12413,6 +12413,25 @@ test('조용한 0건: 정상 응답인데 원천이 두 번 연달아 0줄·급�
   assert.match(hm, /목록 맨 위 게시 11-29 — 조회 시작 11-28 뒤 게시가 있는데 0건\(거르기 확인 필요\)\) — 한산한 기간이거나 공고 위치가 바뀌었을 수 있음 — 해당 부분 0건은 미확인$/m);
 });
 
+test('12-22 러너 쪽 접속 장애(networkOutage) 실행의 연결 오류는 연속 실패로 세지 않는다 — 여수시·서산시 "3회 연속 실패, 20:07부터"', () => {
+  const run = (prev, doc, at) => returnedWatch(prev, doc, at);
+  const down = (n) => ({ networkOutage: { down: n, of: 35 } });
+  const Y = '여수시';
+  const S = '서산시';
+  const other = '당진시';
+  // 20:07 장애 실행(35곳 ConnectTimeout) → 23:02 보통 실행(여수 ReadTimeout·서산 SSLError) → 23:26 장애 실행
+  let rw = run(null, { ...down(27), checks: [{ source: Y, status: 'failed', error: 'ConnectTimeout' }, { source: S, status: 'failed', error: 'ConnectTimeout' }, { source: other, status: 'failed', error: 'ConnectTimeout' }] }, '2026-12-22T11:07:00Z');
+  assert.equal(rw?.fail, undefined);
+  rw = run(rw, { checks: [{ source: Y, status: 'failed', error: 'ReadTimeout: read timed out' }, { source: S, status: 'failed', error: 'SSLError' }, { source: other, status: 'ok', returned: 3 }] }, '2026-12-22T14:02:00Z');
+  assert.deepEqual(rw.fail, { [Y]: { since: '2026-12-22T14:02:00Z', n: 1 }, [S]: { since: '2026-12-22T14:02:00Z', n: 1 } });
+  const after = run(rw, { ...down(27), checks: [{ source: Y, status: 'failed', error: 'ConnectTimeout' }, { source: S, status: 'failed', error: 'ConnectTimeout' }, { source: other, status: 'failed', error: 'ConnectTimeout' }] }, '2026-12-22T14:26:00Z');
+  assert.deepEqual(after.fail, rw.fail);   // 장애 실행은 지난 기록 그대로(늘지도 지우지도 않음)
+  // 장애 실행이라도 연결 오류가 아닌 실패는 센다
+  assert.deepEqual(run(rw, { ...down(27), checks: [{ source: S, status: 'failed', error: 'SSLError' }] }, '2026-12-22T14:26:00Z').fail[S], { since: '2026-12-22T14:02:00Z', n: 2 });
+  // 장애 표시가 없으면 연결 오류도 그대로 센다
+  assert.deepEqual(run(rw, { checks: [{ source: Y, status: 'failed', error: 'ConnectTimeout' }] }, '2026-12-22T14:26:00Z').fail[Y], { since: '2026-12-22T14:02:00Z', n: 2 });
+});
+
 test('연속 실패(11-27 한전 전자입찰 나흘째): 원천마다 몇 번째·언제부터를 쌓고, 3번 넘으면 수집 상태 줄에 붙여 앞에 둔다', async () => {
   const run = (prev, checks, at) => returnedWatch(prev, { checks }, at);
   const K = '한전 전자입찰';
