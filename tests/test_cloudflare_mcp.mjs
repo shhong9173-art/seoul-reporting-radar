@@ -15397,20 +15397,23 @@ test('12-22 호주 TRN 줄의 사건 번호가 공개기록(EPR)이 지켜보는
   const base = { pageId: 'au-trn', country: '호주', label: '호주 무역구제위원회 공지(TRN)', detectedAt: '2026-12-22T09:13:00+09:00' };
   const known = { ...base, id: 'au-trn:158', url: 'https://www.industry.gov.au/a.pdf',
     text: '2026/158 [PDF 1.22 MB] 698 Aluminium zinc coated steel (≥600mm) Findings of Continuation 698 Korea, Vietnam 21/12/2026' };
+  const longer = { ...base, id: 'au-trn:183', url: 'https://www.industry.gov.au/c.pdf',
+    text: '2026/183 [PDF 879.09 KB] 698 Aluminium zinc coated steel (≥600mm) Notice for a longer period of time for the declaration of the Minister Korea, Vietnam 21/12/2026' };
   const unknown = { ...base, id: 'au-trn:190', url: 'https://www.industry.gov.au/b.pdf',
     text: '2026/190 [PDF 300 KB] 731 Steel reinforcing bar Extension of time for the statement of essential facts Korea 21/12/2026' };
   const doc = { schema: 'trade_remedy/v1', generatedAt: '2026-12-22T09:13:00+09:00', quotas: [], notices: [], checks: [{ source: 'TRN', status: 'ok' }],
-    events: [known, unknown], listingProducers: {},
+    events: [known, longer, unknown], listingProducers: {},
     auEpr: { status: 'ok', fetchedAt: '2026-12-22T00:13:00Z', cases: { 698: { title: '698 - Aluminium zinc coated steel (≥600mm) from Korea, Vietnam',
       kind: 'Continuation', milestone: 'Final Report', companies: ['KG스틸'], docs: [], url: 'https://www.industry.gov.au/epr/698' } } } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
   const rt = (await call('radar_today', { hours: 24, include_minor: true, limit: 30 }, { ...opts, now: new Date('2026-12-22T06:00:00Z') })).text;
-  assert.match(rt, /Findings of Continuation[^\n]*— 진행 중인 사건 698\(종료재심\)의 공지 — 새 조사 아님 · 사건 공개기록 문서 제목에 나온 출입처 KG스틸/);
+  assert.match(rt, /Findings of Continuation[^\n]*— 진행 중인 사건 698\(종료재심\)의 장관 결정 공고 — 새 조사 아님 · 결정 내용\(연장·종료·세율\)은 공고 원문 PDF · 사건 공개기록 문서 제목에 나온 출입처 KG스틸/);
+  assert.match(rt, /Notice for a longer period[^\n]*— 진행 중인 사건 698\(종료재심\)의 장관 결정 기간 연장 공고 — 새 조사 아님 · 사건 공개기록/);
   assert.doesNotMatch(rt, /Findings of Continuation[^\n]*새 조사인지는 원문의 개시일 확인/);
   // 공개기록에 없는 사건 번호는 예전대로
   assert.match(rt, /Steel reinforcing bar[^\n]*목록에 새로 보인 줄\(새 조사인지는 원문의 개시일 확인\)/);
   const tr = (await call('trade_remedies', { section: 'notices', days: 3, limit: 10 }, { ...opts, now: new Date('2026-12-22T06:00:00Z') })).text;
-  assert.match(tr, /Findings of Continuation[\s\S]*?사건: 진행 중인 사건 698\(종료재심\)의 공지/);
+  assert.match(tr, /Findings of Continuation[\s\S]*?사건: 진행 중인 사건 698\(종료재심\)의 장관 결정 공고/);
 });
 
 test('12-22 호주 TRN 줄이 공개기록(EPR) 사건이면 보도 대조를 사건 당사자로 한다(품목 낱말 출입처가 아니라)', async () => {

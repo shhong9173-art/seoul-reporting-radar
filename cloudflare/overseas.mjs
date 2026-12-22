@@ -2185,9 +2185,12 @@ export function auTrnCase(e, auEpr) {
   const m = String(e.text ?? '').replace(/\s*\[[^\]]*\]/g, ' ').match(/^\s*20\d{2}\/\d+\s+(\d{3,4})\s/);
   const c = m ? auEpr?.cases?.[m[1]] : null;
   if (!c) return null;
-  return { no: m[1], kind: AU_KIND[String(c.kind ?? '').toLowerCase()] ?? c.kind ?? '사건', companies: c.companies ?? [] };
+  // 12-22: TRN 2026/158 「Findings of Continuation 698」은 장관 결정 공고인데 B 줄이 '공지'라고만 적어 결정이 나온 줄 모르고 지나칠 수 있었다
+  const t = String(e.text ?? '');
+  const what = /\bFindings of\b/i.test(t) ? '장관 결정 공고' : /longer period of time for the declaration/i.test(t) ? '장관 결정 기간 연장 공고' : '공지';
+  return { no: m[1], kind: AU_KIND[String(c.kind ?? '').toLowerCase()] ?? c.kind ?? '사건', companies: c.companies ?? [], what };
 }
-export const auTrnCaseNote = (c) => `진행 중인 사건 ${c.no}(${c.kind})의 공지 — 새 조사 아님${c.companies.length ? ` · 사건 공개기록 문서 제목에 나온 출입처 ${c.companies.join('·')}` : ''}`;
+export const auTrnCaseNote = (c) => `진행 중인 사건 ${c.no}(${c.kind})의 ${c.what ?? '공지'} — 새 조사 아님${c.what === '장관 결정 공고' ? ' · 결정 내용(연장·종료·세율)은 공고 원문 PDF' : ''}${c.companies.length ? ` · 사건 공개기록 문서 제목에 나온 출입처 ${c.companies.join('·')}` : ''}`;
 
 export const staleNoticeNote = (st) => `줄에 적힌 공지 날짜 ${st.day}(감지 ${st.gap}일 전) — 새 공지가 아니라 옛 공지의 파일·글자만 바뀌어 다시 잡혔을 수 있음(원문 날짜 확인)`;
 
