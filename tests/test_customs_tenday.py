@@ -62,6 +62,28 @@ class TenDayTests(unittest.TestCase):
                 "https://apis.data.go.kr/1220000/prlstMmUtPrviExpAcrs/getPrlstMmUtPrviExpAcrs")
             self.assertEqual(getter.call_args.kwargs["params"]["strtYymm"], "202610")
 
+    def test_fetch_retries_network_errors_and_5xx_but_not_4xx_12_22(self):
+        # 12-21: 8번 부르는 중 수입 한 번의 연결 오류로 실행 전체가 실패해 1~20일 잠정치가 저장되지 않았다
+        class Response:
+            def __init__(self, code=200, content=None):
+                self.status_code = code
+                self.content = content if content is not None else xml_row()
+            def raise_for_status(self):
+                if self.status_code >= 400:
+                    raise td.requests.HTTPError(response=self)
+        waits = []
+        with patch.object(td.requests, "get", side_effect=[td.requests.ConnectionError("x"), Response(503, b"<x/>"), Response()]) as getter:
+            rows = td.fetch("placeholder", "imp_item", "202610", sleep=waits.append)
+        self.assertEqual((len(rows), getter.call_count, waits), (1, 3, [5, 20]))
+        with patch.object(td.requests, "get", side_effect=td.requests.ConnectionError("x")) as getter:
+            with self.assertRaisesRegex(RuntimeError, "네트워크 오류"):
+                td.fetch("placeholder", "imp_item", "202610", sleep=lambda s: None)
+        self.assertEqual(getter.call_count, 3)
+        with patch.object(td.requests, "get", return_value=Response(401, b"<x/>")) as getter:
+            with self.assertRaisesRegex(RuntimeError, "HTTP 401"):
+                td.fetch("placeholder", "imp_item", "202610", sleep=lambda s: None)
+        self.assertEqual(getter.call_count, 1)
+
     def test_same_cutoff_yoy_and_no_mixing_years(self):
         today = datetime(2026, 10, 13, tzinfo=timezone(timedelta(hours=9)))
         def fake(_key, series, month):
