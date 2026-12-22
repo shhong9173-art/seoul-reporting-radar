@@ -881,6 +881,27 @@ class Screen(unittest.TestCase):
         for t in ["고객 인도를 시작", "차량 인도", "인도받은", "인도 시점", "인도네시아 공장", "인도일정"]:
             self.assertNotIn("인도", s.must_text(t), t)
 
+    def test_australia_case_needs_australia_in_article_12_22(self):
+        # 12-22 운영: 호주 사건 698 종료재심 장관 결정(KG스틸)에 「[모닝 리포트] "KG스틸, 中 철강 반덤핑 수혜…"」가 앞선 기사로 붙었다.
+        # '호주'가 사건 낱말이라 제목에 회사와 '반덤핑'만 있으면 다른 나라 반덤핑 기사도 같은 건이 됐다 — 호주는 지명(places)·필수 낱말(must)
+        import radar_press_check as rpc
+        hint = {"who": "KG스틸", "terms": ["호주", "반덤핑"], "places": ["호주"], "must": ["호주"],
+                "alts": {"반덤핑": ["반덤핑", "덤핑"], "호주": ["호주", "濠", "오스트레일리아"]}}
+        now = dt.datetime(2026, 12, 22, 21, 31, tzinfo=KST)
+        c = rpc.candidates([{"id": "au-trn:2026/158", "tier": "B", "watch": "trade-remedy", "fact": "698", "date": "2026-12-22T09:13:00+09:00",
+                             "check": hint}], now=now)[0]
+        china = {"title": "[모닝 리포트] \"KG스틸, 中 철강 반덤핑 수혜…4분기 영업이익 흑자전환\"", "url": "https://www.example.co.kr/c",
+                 "date": "2026-12-22", "text": "중국산 철강 반덤핑 관세로 KG스틸 수혜가 예상된다."}
+        self.assertEqual(s.judge(c, channels([china]), now=now)[0], "미보도 후보")
+        self.assertEqual(s.earlier_coverage(c, [("naver", "2026-12-18", {**china, "date": "2026-12-18"})]), [])
+        au = {"title": "濠, 한국산 도금강판 반덤핑 5년 연장…KG스틸 영향", "url": "https://www.example.co.kr/a", "date": "2026-12-22",
+              "text": "호주 무역구제위원회가…"}
+        self.assertEqual(s.judge(c, channels([china, au]), now=now)[0], "관련 보도 있음")
+        # 예전 대조(호주가 사건 낱말)는 중국 기사를 같은 건으로 셌다
+        old = rpc.candidates([{"id": "au-trn:2026/158", "tier": "B", "watch": "trade-remedy", "fact": "698", "date": "2026-12-22T09:13:00+09:00",
+                               "check": {"who": "KG스틸", "terms": ["호주", "반덤핑"], "alts": {"반덤핑": ["반덤핑", "덤핑"]}}}], now=now)[0]
+        self.assertEqual(s.judge(old, channels([china]), now=now)[0], "관련 보도 있음")
+
     def test_import_brands_are_searched_and_matched_by_brand_name_12_07(self):
         # 12-07 운영: 벤츠 E 200 AV 등 타이어 무상수리(대상 18,386대) 알림이 '메르세데스-벤츠 코리아 E'로 찾고 제목에 법인 이름이 없어 '기사 없음'
         c = {"id": "grts:4910", "company": "메르세데스-벤츠 코리아", "terms": ["E클래스", "무상수리"],

@@ -217,6 +217,7 @@ const ALT = {
   원자로: ['원자로', '원전', 'SMR', '소형모듈원전', '소형원전', '원자로 용기'], 해상풍력: ['해상풍력', '풍력'], 해저케이블: ['해저케이블', '해저 케이블', 'HVDC', '케이블'], 변압기: ['변압기', '전력기기'], 모노파일: ['모노파일', '하부구조물'], 제련소: ['제련소', '제련'], 투자: ['투자', '증설', '건설'], MOU: ['MOU', '양해각서', '협약', '협력'], 입찰: ['입찰', '경쟁입찰'], 인수: ['인수', '매각', 'M&A'], 파업: ['파업', '노조', '쟁의'], 감산: ['감산', '생산 중단', '가동 중단'], ESS: ['ESS', '에너지저장'], 전고체: ['전고체', '고체 배터리', '고체배터리', '고체전지'], 태양광: ['태양광', '폴리실리콘', '모듈'], 철강: ['철강', '강판', '열연', '냉연'], 배터리: ['배터리', '이차전지'], 타이어: ['타이어'],
   한국: ['한국', '韓'],
   중국: ['중국', '中'],
+  호주: ['호주', '濠', '오스트레일리아'],
   // 12-07 미국 로비 공개(LDA): 기사는 '로비스트'·'로비 회사'·'로비 자금'·'대관'으로도 쓴다
   로비: ['로비', '로비스트', '대관'], 등록: ['등록', '고용', '계약', '선임'],
   // 12-07 국제무역법원 강관 회사 사건(Hyundai Steel Pipe)의 필수 낱말 — 기사는 '유정관'·'송유관'·'파이프'로도 쓴다
@@ -381,6 +382,10 @@ export const us232Check = (lp) => {
     .find((x) => x.top);
   return p ? hint(p.top.company, ['관세'], [], [p.label]) : undefined;
 };
+// 12-22 운영: 호주 사건(TRN·EPR) 대조는 '호주'를 사건 낱말로 셌다 — 제목에 회사와 '반덤핑'만 있으면 다른 나라 기사도 같은 건이 됐다
+// (사건 698 종료재심 장관 결정에 「[모닝 리포트] "KG스틸, 中 철강 반덤핑 수혜…"」(12-18)가 앞선 기사로 붙음). 나라 이름은 지명(places)으로 빼고
+// 기사(제목·요약)에 호주 표기가 있어야 같은 건으로 센다(must)
+export const auCheck = (who) => hint(who, ['호주', '반덤핑'], ['호주'], ['호주']);
 const BRIEF_EVENTS = [['리콜', /리콜|시정조치/], ['무상수리', /무상\s?수리/], ['과징금', /과징금/], ['반덤핑', /반덤핑|덤핑방지/]];
 export const insolvencyWord = (kind) => (/파산/.test(String(kind ?? '')) ? '파산' : /M&A|매각/.test(String(kind ?? '')) ? '매각' : '회생');
 
@@ -1509,7 +1514,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       const caseNote = caseFirms.length ? ` · 이 문서 제목엔 출입처 이름 없음 — 사건 공개기록 문서 제목에 나온 출입처 ${caseFirms.join('·')}` : '';
       push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['trade-remedy'], { kind: '호주 ATRC 사건 공개기록', id: e.id, date: e.detectedAt,
         company: firms.join('·') || '호주', fact: `${e.label}: ${e.text}${caseNote} — 문서 제목·날짜만 읽음(내용은 원문 PDF)`, url: e.url,
-        check: firms.length ? hint(firms[0], ['호주', '반덤핑']) : caseFirms.length ? hint(caseFirms[0], ['호주', '반덤핑']) : undefined });
+        check: firms.length ? auCheck(firms[0]) : caseFirms.length ? auCheck(caseFirms[0]) : undefined });
       continue;
     }
     // repeats: 같은 줄이 목록 일련번호만 바뀌어 다시 잡힌 적 있음 → 이 첫 감지도 번호 이동일 수 있어 C(원문 개시일 확인)
@@ -1564,7 +1569,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       // 토요경제가 12-05 「…美, 폴리실리콘 관세 면제 8일 접수」로 썼다. 품목 낱말이 사업보고서에 나온 출입처(가장 많이 나온 곳)와 품목으로 대조한다
       // 12-06 오후: 다른 나라 무역구제 목록 줄(인도 DGTR·인도네시아 KADI 등)도 같은 출입처 단서가 붙으면 같은 방식으로 대조한다
       // (단독 데스크에 '안 함 — 검색 낱말을 정할 수 없어'로 남던 줄). EU 쿼터(TARIC)는 통계라 빼고, 단서가 없으면 예전처럼 대조하지 않는다
-      check: e.pageId === 'taric' ? undefined : trnCase?.companies?.length ? hint(trnCase.companies[0], ['호주', '반덤핑']) : us232Check(tr?.listingProducers?.[e.id]) });
+      check: e.pageId === 'taric' ? undefined : trnCase?.companies?.length ? auCheck(trnCase.companies[0]) : us232Check(tr?.listingProducers?.[e.id]) });
   }
   // 기사 준비(11-04): 레이더가 먼저 잡은 경쟁지 [단독] 5건 중 4건이 무역구제(철강금속신문) — 판정이 뜬 날 바로 쓸 수 있게
   // 다음 절차(미국 법정 기한)와 회사에 물을 것을 붙인다. 기한은 관보 게재일 기준 법정 기한이고, 관보 본문 날짜가 있으면 그 날짜가 우선.
