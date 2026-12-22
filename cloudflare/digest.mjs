@@ -2118,7 +2118,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
 
   // 출입처 공장과 같은 번지의 건축인허가(건축주 비공개): 신축 1,000㎡ 이상 A, 증축·사용승인(준공)·그 밖 B, 300㎡ 미만 C.
   const bd = docs['kr-building'];
-  const bdBase = baselineOf(bd?.permits ?? []);
+  // 축약본(screen.mjs liteBuilding)은 옛 허가를 덜어 내므로 첫 실행 기준 시각을 전체 허가로 미리 재 둔 값을 쓴다
+  const bdBase = bd?.permitsBase !== undefined ? bd.permitsBase : baselineOf(bd?.permits ?? []);
   const gone = plantGone(docs);
   const bdSmall = new Map();
   const bdBig = new Map();

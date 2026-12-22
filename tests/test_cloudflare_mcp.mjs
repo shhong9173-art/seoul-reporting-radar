@@ -2973,6 +2973,42 @@ test('단독 데스크: 같은 무역위 사건(같은 품목)의 무역위 보�
   assert.equal(sameKtcKey({ id: 'motir:2', fact: '산업통상부 보도자료: 무역위, 중국산 석도강판 덤핑조사 최종판정' }), 'ktc|석도강판');   // 품목 묶음이 다르면 다른 사건
 });
 
+test('건축인허가 축약본(12-22): 문서 시각 200일 안 허가만 남기고, 화면·배경·첫 실행 기준은 원본과 같다', async () => {
+  const { liteBuilding } = await import('../cloudflare/screen.mjs');
+  const base = { company: '현대제철', factory: '당진제철소', factoryId: 'f1', kind: '새 허가', tier: 'B', archGbCdNm: '증축', totArea: 5200, plot: '충청남도 당진시 송악읍 북부산업로 1480번지' };
+  const old = Array.from({ length: 300 }, (_, i) => ({ ...base, id: `bld:old${i}`, tier: 'C', totArea: 100 + i, permitted: '2025-06-01', firstSeen: '2025-10-20T07:50:00+09:00' }));
+  const permits = [
+    { ...base, id: 'bld:new', permitted: '2026-12-15', firstSeen: '2026-12-21T07:50:00+09:00' },                                   // 새 허가(창 안)
+    { ...base, id: 'bld:bg', permitted: '2026-09-10', firstSeen: '2026-09-14T07:50:00+09:00', totArea: 9100 },                     // 겹친 신호 배경(120일)
+    { ...base, id: 'bld:use', kind: '사용승인(준공)', permitted: '2025-01-10', useApproved: '2026-12-16', changedAt: '2026-12-21T07:50:00+09:00',
+      firstSeen: '2025-10-20T07:50:00+09:00', totArea: 7000 },                                                                        // 옛 허가의 새 준공
+    { ...base, id: 'bld:twin', permitted: '2025-01-10', firstSeen: '2025-10-20T07:50:00+09:00', totArea: 7000 },                    // 위 준공과 같은 허가 묶음 — 함께 남김
+    ...old];
+  const doc = { schema: 'kr_building/v1', generatedAt: '2026-12-21T07:50:00+09:00', status: 'complete', checks: [{ source: '건축인허가', status: 'ok', returned: 304 }],
+    permits, parcels: { f1: { lots: ['1480'] } }, plants: 1 };
+  const lite = liteBuilding(doc);
+  assert.deepEqual(lite.permits.map((x) => x.id), ['bld:new', 'bld:bg', 'bld:use', 'bld:twin']);
+  assert.equal(lite.permitsLiteFrom, '2026-06-03');
+  assert.equal(lite.permitsBase, Date.parse('2025-10-20T07:50:00+09:00'));
+  assert.ok(JSON.stringify(lite).length * 10 < JSON.stringify(doc).length);
+  assert.equal(liteBuilding({ permits: old }).permits.length, 300);   // 문서 시각을 모르면 허가를 덜지 않는다(원본 칸 그대로)
+  // 겹친 신호 배경·오늘의 레이더 항목은 원본과 같다
+  const nowMs = Date.parse('2026-12-22T10:00:00+09:00');
+  const bg = (d) => background({ 'kr-building': d }, nowMs).filter((x) => String(x.id).startsWith('bg:bd:'));
+  assert.deepEqual(bg(lite), bg(doc));
+  assert.deepEqual(bg(lite).map((x) => x.id), ['bg:bd:bld:new', 'bg:bd:bld:bg']);
+  const items = async (d) => {
+    const env = PRIVATE().env;
+    const { storeRawPut } = await import('../cloudflare/store.mjs');
+    await storeRawPut({ env, now: new Date(nowMs) }, 'kr_building', JSON.stringify(d));
+    const r = await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date(nowMs) });
+    return (await r.json()).items.filter((x) => String(x.id).startsWith('bld:')).map((x) => [x.id, x.tier, x.fact]);
+  };
+  const a = await items(lite), b = await items(doc);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a.map((x) => x[0]).sort(), ['bld:new', 'bld:use']);
+});
+
 test('읽기용 축약본(12-18): 큰 문서 세 곳은 받을 때 축약본을 함께 두고, 오늘의 레이더는 축약본으로 원본과 같은 화면을 만든다', async () => {
   const { storeOp, storeRaw } = await import('../cloudflare/store.mjs');
   const { LITE_SUFFIX, liteStackSite } = await import('../cloudflare/screen.mjs');

@@ -186,10 +186,27 @@ export function liteStackSite(s) {
   }
   return { ...s, stacks };
 }
+// 건축인허가(12-22): 축약본이 1.1M자 → 0.9M자로 거의 안 줄어(허가 2,000줄을 다 남김) 배포 뒤 점검의 단독 데스크가 1102(CPU 한도)를 두 번 냈다.
+// 레이더가 읽는 허가는 최근 것뿐이다 — 오늘의 레이더·단독 데스크 창(최대 14일), 겹친 신호 배경(허가일 120일). 감시는 주 1회라 축약본이 8일까지
+// 묵을 수 있어 문서 시각에서 200일 안에 허가·처음 봄·바뀜·사용승인 날짜가 하나라도 있는 허가만 남긴다. 같은 허가 묶음(dedupePermits 열쇠)은
+// 하나라도 남으면 모두 남긴다(묶음의 첫 줄이 바뀌지 않게). 첫 실행 기준 시각(baselineOf)은 전체 허가로 미리 재 둔다(permitsBase)
+export const BUILDING_LITE_DAYS = 200;
+const permitKey = (x) => [x.factoryId, x.plot, x.bldNm, x.archGbCdNm, x.permitted, x.totArea].map((v) => String(v ?? '')).join('|');
+export function liteBuilding(d) {
+  const rest = omit(d, ['parcels', 'archLeft', 'archFailed', 'unresolved']);
+  const permits = Array.isArray(d?.permits) ? d.permits : [];
+  const ref = Date.parse(d?.generatedAt);
+  if (!Number.isFinite(ref)) return rest;
+  const floor = new Date(ref - BUILDING_LITE_DAYS * 86400000).toISOString().slice(0, 10);
+  const recent = (x) => ['permitted', 'firstSeen', 'changedAt', 'useApproved'].some((k) => String(x?.[k] ?? '').slice(0, 10) >= floor);
+  const keep = new Set(permits.filter(recent).map(permitKey));
+  const seen = permits.map((x) => Date.parse(x?.firstSeen)).filter(Number.isFinite);
+  return { ...rest, permits: permits.filter((x) => keep.has(permitKey(x))), permitsBase: seen.length ? Math.min(...seen) : null, permitsLiteFrom: floor };
+}
 export const LITE = {
   'kr-stacks': (d) => ({ ...d, sites: (d.sites ?? []).map(liteStackSite) }),
   'kr-exec-check': (d) => omit(d, ['people', 'candidates', 'sanctions']),
-  'kr-building': (d) => omit(d, ['parcels', 'archLeft', 'archFailed', 'unresolved']),
+  'kr-building': liteBuilding,
   // 해외 특허 공개 0.9M자: 레이더는 새로 본 공개(isNew)와 이력 시작일(ipcHistorySince)만 읽는다 — 본 번호 목록(seen, 최대 8천 개)·회사별 기술 분야 이력·
   // 지난 공개는 patents_abroad가 원본에서 읽는다
   'epo-patents': (d) => ({ ...omit(d, ['seen', 'ipcHistory']), filings: (d.filings ?? []).filter((f) => f?.isNew) }),
