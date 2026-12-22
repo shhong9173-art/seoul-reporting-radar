@@ -960,27 +960,34 @@ test('source_document only opens allowlisted hosts and returns a content hash', 
   assert.equal(binaryKind(new TextEncoder().encode('  \ufeff%PDF-1.7')), 'PDF');
 });
 
-test('source_document sends the declared SEC User-Agent from the Cloudflare secret only to sec.gov', async () => {
+test('source_document sends the declared SEC User-Agent from the Cloudflare secret only to sec.gov, and only on the private connection', async () => {
   // 10-31 운영: 퍼스트솔라 10-Q가 HTTP 403. SEC는 '회사명 연락이메일' 형식의 접속 표시를 요구한다.
+  // 12-23 보안 점검: 그 표시에는 기자 연락처가 들어 있어 기자 전용 연결에서만 보낸다(공개 연결은 누구나 부른다)
   const doc = 'https://www.sec.gov/Archives/edgar/data/1274494/000127449426000212/fslr-20260930.htm';
   const html = '<html><body><p>USITC Proceeding On February 24, 2026, First Solar filed a petition</p></body></html>';
   const denied = fakeFetch({ 'https://www.sec.gov/': new Response('Request Rate Threshold Exceeded', { status: 403 }) });
-  const r = await call('source_document', { url: doc }, { fetch: denied });
+  const r = await call('source_document', { url: doc }, { ...PRIVATE(), fetch: denied });
   assert.ok(r.isError);
   assert.match(r.text, /HTTP 403 \(SEC 접속 표시 SEC_USER_AGENT가 Cloudflare 비밀값에 없음/);
   const ok = fakeFetch({ 'https://www.sec.gov/': new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
     'https://www.motie.go.kr/': new Response('<p>보도자료</p>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } }) });
-  const env = { SEC_USER_AGENT: 'Test Newsroom radar-test@example.com\n' };
-  const r2 = await call('source_document', { url: doc }, { fetch: ok, env });
+  const sec = { SEC_USER_AGENT: 'Test Newsroom radar-test@example.com\n' };
+  const r2 = await call('source_document', { url: doc }, { ...PRIVATE(sec), fetch: ok });
   assert.match(r2.text, /USITC Proceeding/);
   assert.equal(ok.calls.find((c) => c.url.startsWith('https://www.sec.gov/')).init.headers['User-Agent'], 'Test Newsroom radar-test@example.com');
-  await call('source_document', { url: 'https://www.motie.go.kr/a' }, { fetch: ok, env });
+  await call('source_document', { url: 'https://www.motie.go.kr/a' }, { ...PRIVATE(sec), fetch: ok });
   assert.doesNotMatch(ok.calls.find((c) => c.url.startsWith('https://www.motie.go.kr/')).init.headers['User-Agent'], /example\.com/);  // 다른 곳엔 안 보냄
-  const still = await call('source_document', { url: doc }, { fetch: denied, env });
+  const still = await call('source_document', { url: doc }, { ...PRIVATE(sec), fetch: denied });
   assert.match(still.text, /SEC 접속 표시는 보냈음 — SEC가 이 서버 접속을 막았을 수 있다/);
+  // 공개 연결: 비밀값이 있어도 기자 연락처를 붙이지 않고, 막히면 그 까닭을 밝힌다
+  const pub = fakeFetch({ 'https://www.sec.gov/': new Response('denied', { status: 403 }) });
+  const p = await call('source_document', { url: doc }, { env: sec, fetch: pub });
+  assert.ok(p.isError);
+  assert.match(p.text, /SEC 접속 표시\(기자 연락처\)는 기자 전용 연결에서만 보낸다/);
+  assert.doesNotMatch(pub.calls[0].init.headers['User-Agent'], /example\.com/);
   // 한글이 섞인 값은 머리글로 보낼 수 없어 쓰지 않고 안내한다
   const ko = fakeFetch({ 'https://www.sec.gov/': new Response('denied', { status: 403 }) });
-  const k = await call('source_document', { url: doc }, { fetch: ko, env: { SEC_USER_AGENT: '아이뉴스24 radar-test@example.com' } });
+  const k = await call('source_document', { url: doc }, { ...PRIVATE({ SEC_USER_AGENT: '아이뉴스24 radar-test@example.com' }), fetch: ko });
   assert.match(k.text, /영문 밖 글자가 있어 보내지 않음/);
   assert.doesNotMatch(ko.calls[0].init.headers['User-Agent'], /example\.com/);
 });

@@ -335,8 +335,10 @@ const isSec = (url) => url.hostname === 'sec.gov' || url.hostname.endsWith('.sec
 const secRaw = (ctx) => String(ctx.env?.SEC_USER_AGENT ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
 // HTTP 머리글은 영문(ASCII)만 된다 — '아이뉴스24'처럼 한글이 섞이면 fetch가 실패하므로 쓰지 않고 안내한다
 const secAgent = (ctx) => (/^[\x20-\x7E]+$/.test(secRaw(ctx)) ? secRaw(ctx) : '');
+// 12-23 보안 점검: 이 접속 표시에는 기자 연락처(이메일)가 들어 있다 — 기자 전용 연결에서만 보낸다. 공개 연결(/mcp)은 누구나 부를 수 있어
+// 남의 조회에 기자 신원이 붙고, SEC가 그 표시를 막으면 기자 조회까지 막힌다.
 export function sourceAgent(ctx, url) {
-  return isSec(url) && secAgent(ctx) ? secAgent(ctx) : 'Mozilla/5.0 seoul-reporting-radar (reporter research)';
+  return isSec(url) && ctx?.private && secAgent(ctx) ? secAgent(ctx) : 'Mozilla/5.0 seoul-reporting-radar (reporter research)';
 }
 
 // 파일 앞 바이트로 본 형식(글자가 아닌 파일이면 이름, 아니면 null)
@@ -387,7 +389,8 @@ export async function sourceDocument(ctx, args) {
   }
   if (!response.ok) {
     const sec = isSec(url) && [403, 429].includes(response.status)
-      ? (secAgent(ctx) ? ' (SEC 접속 표시는 보냈음 — SEC가 이 서버 접속을 막았을 수 있다. 브라우저로 원문을 연다)'
+      ? (!ctx.private ? ' (SEC 접속 표시(기자 연락처)는 기자 전용 연결에서만 보낸다 — 공개 연결로는 SEC 원문이 막힐 수 있다. 기자 전용 연결이나 브라우저로 연다)'
+        : secAgent(ctx) ? ' (SEC 접속 표시는 보냈음 — SEC가 이 서버 접속을 막았을 수 있다. 브라우저로 원문을 연다)'
         : secRaw(ctx) ? ' (SEC_USER_AGENT에 한글 등 영문 밖 글자가 있어 보내지 않음 — 영문으로 다시 넣는다. 예: iNews24 이름 이메일)'
           : ' (SEC 접속 표시 SEC_USER_AGENT가 Cloudflare 비밀값에 없음 — SEC는 회사명·연락 이메일을 적은 접속만 받는다)') : '';
     return textResult(`원문 HTTP ${response.status}${sec} — 원문 미확인으로 적는다.`, true);
