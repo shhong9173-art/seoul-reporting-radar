@@ -115,6 +115,22 @@ class Local(unittest.TestCase):
         doc = w.run(now=NOW + dt.timedelta(hours=6), previous=prev, post=fake({}), sleep=lambda s: None, cities=[], browser_cities=[])
         self.assertIn("태광(태광산업 울산)", doc["items"][0]["plants"])
 
+    def test_stored_detail_body_drops_board_fields_12_22(self):
+        # 12-22 화면: 12-12 규칙 전에 저장된 울산 남구 태광산업 공고 본문 앞부분에 담당 공무원 이름·전화가 그대로 남았다
+        body = ("담당부서 : 건설과 담당자 : 김도현 (052-226-5823) 등록일 : 2026-11-23 공고문.xlsx 고시공고구분 : 공고(일반공고) "
+                "고시공고번호 : 울산광역시 남구 공고 제2026-2027호 「도로법」제61조에 따라 공고합니다…")
+        prev = {"seen": {"울산 남구": ["55120"]}, "items": [
+            {"id": "local:울산 남구:55120", "city": "울산 남구", "title": "도로점용(굴착) 변경 허가 공고[태광산업(주)]",
+             "tier": "B", "company": "태광", "companies": ["태광"], "firstSeen": NOW.isoformat(), "url": "https://eminwon.ulsannamgu.go.kr/x",
+             "date": "2026-11-23", "detail": {"title": "도로점용(굴착) 변경 허가 공고[태광산업(주)]", "body": body, "files": ["공고문.xlsx"]}}]}
+        doc = w.run(now=NOW + dt.timedelta(hours=6), previous=prev, post=fake({}), sleep=lambda s: None, cities=[], browser_cities=[])
+        got = doc["items"][0]["detail"]["body"]
+        self.assertTrue(got.startswith("고시공고번호 : 울산광역시 남구 공고 제2026-2027호"), got)
+        self.assertNotIn("052-226-5823", got)
+        self.assertTrue(got.endswith("…"))
+        again = w.run(now=NOW + dt.timedelta(hours=12), previous=doc, post=fake({}), sleep=lambda s: None, cities=[], browser_cities=[])
+        self.assertEqual(again["items"][0]["detail"]["body"], got)   # 두 번 다듬어도 같다
+
     def test_namgu_layout_without_notice_number(self):
         row = ('<tr> <td >40994</td> <td class="left"> <div class="list_subject"> <div class="link"> <a href="emwp/gov/mogaha/ntis/web/ofr/action/'
                'OfrAction.do?not_ancmt_mgt_no=54887&amp;subCheck=Y" onclick="searchDetail(\'54887\');return false;" onkeypress="">'
