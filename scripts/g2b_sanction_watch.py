@@ -321,7 +321,13 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
 
     retry_later, attempted = [], []
     started = clock()
-    for e in sorted(ents.values(), key=lambda x: (x["related"], x["name"])):
+
+    # 12-22: 12-18부터 매 실행 같은 2곳(폭스바겐그룹코리아·현대위아)이 30초·60초 뒤 다시 묻기까지 ConnectionError로 남았다.
+    # 이름순으로 늘 같은 차례에 불려 '그 회사 문제'인지 '그 차례(호출이 쌓인 뒤) 문제'인지 갈리지 않으므로, 지난 실행에서 일시 오류로
+    # 끝난 곳을 이번엔 맨 앞에(호출이 쌓이기 전) 묻고, 연속 실패 횟수를 남긴다
+    def failed_before(x):
+        return str((prevc.get(x["name"]) or {}).get("status") or "") in TRANSIENT
+    for e in sorted(ents.values(), key=lambda x: (not failed_before(x), x["related"], x["name"])):
         old = prevc.get(e["name"]) or {}
         b = (biz.get(e["corpCode"]) or {}).get("no") if e["corpCode"] else None
         rec = {**e, "bizno": b, "rows": list(old.get("rows") or []), "gone": [g for g in old.get("gone") or [] if str(g.get("goneAt") or "") >= (now - dt.timedelta(days=GONE_KEEP_DAYS)).isoformat()],
@@ -390,6 +396,14 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
     for rec in {id(r): r for r in attempted}.values():      # API를 부른 곳만 — 마지막 상태로 센다
         if rec["status"] != "ok":
             counts["errors"][rec["status"]] = counts["errors"].get(rec["status"], 0) + 1
+        old = prevc.get(rec["name"]) or {}
+        if str(old.get("status") or "") in TRANSIENT:
+            counts["priorFailed"] = counts.get("priorFailed", 0) + 1
+            counts["priorRecovered"] = counts.get("priorRecovered", 0) + (rec["status"] == "ok")
+        if rec["status"] in TRANSIENT:
+            rec["failStreak"] = int(old.get("failStreak") or (1 if str(old.get("status") or "") in TRANSIENT else 0)) + 1
+        else:
+            rec.pop("failStreak", None)
     checked = [r for r in out if r.get("bizno")]
     if not keys or not checked and not dart_key:
         status = "unset"
@@ -426,6 +440,7 @@ def log_line(doc, first=False):
     errs = ", ".join(f"{k} ×{n}" for k, n in sorted(c["errors"].items(), key=lambda kv: -kv[1]))
     second = f" · 다시 묻기(30초·60초 뒤) {c['secondPass']}번 중 회복 {c.get('recovered', 0)}곳" if c.get("secondPass") else ""
     second += f" · 시간 상한으로 못 부른 곳 {c['overBudget']}" if c.get("overBudget") else ""
+    second += f" · 지난 실행 실패 {c['priorFailed']}곳 먼저 물음(회복 {c.get('priorRecovered', 0)})" if c.get("priorFailed") else ""
     return (f"상태 {doc['status']} · 대상 {c['targets']}곳(사업자번호 {c['bizno']}곳) · 정상 {c['ok']}/{c['bizno']}"
             f"{' · 실패 ' + errs if errs else ''}{second} · 지금 제재 줄 {c['rows']}줄({c['withRows']}곳) · 새 {c['new']} · 바뀜 {c['changed']} · 사라짐 {c['gone']}"
             f"(보류 {c['held']}) · 사업자번호 다시 받음 {c['bizCalls']} · 칸 {', '.join(doc['fields']) or '없음'}{' · 첫 실행 기준선' if first else ''}")
