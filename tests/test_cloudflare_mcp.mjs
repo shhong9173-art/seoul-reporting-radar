@@ -6308,6 +6308,27 @@ test('공장등록 주소 빈 칸이 채워지기만 한 줄(11-27 현대차 HMG
   assert.match(b, /id fac:b\b/);
 });
 
+test('12-22 지자체 고시·공고 한꺼번에 접속 실패(networkOutage)는 시·군마다 고장처럼 늘어놓지 않고 한 덩어리로', async () => {
+  const opts = PRIVATE();
+  const city = (source, error) => ({ source, status: 'failed', error });
+  const checks = [city('당진시', 'ConnectTimeout'), city('아산시', 'ConnectTimeout'), city('울산 남구', 'ConnectTimeout'), city('울산 북구', 'ConnectTimeout'),
+    city('서산시', 'SSLError·중간 인증서 빠짐'), { source: '광양시', status: 'ok' }];
+  const put = async (doc) => (await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify(doc) }), opts.env, {})).status;
+  const base = { schema: 'kr_local/v1', generatedAt: '2026-12-22T23:36:00+09:00', status: 'partial', items: [], checks };
+  assert.equal(await put({ ...base, networkOutage: { down: 27, of: 40 } }), 200);
+  const line = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-22T14:40:00Z') })).text.split('\n').find((l) => l.includes('지자체 고시·공고: 일부 실패'));
+  assert.match(line, /일부 실패 5건\(한꺼번에 접속 실패 4곳 — 러너 쪽 접속 장애로 보임\(40곳 중 27곳 연결 오류 · 1분 뒤 다시 읽어도 안 됨\) · 원천 고장으로 단정 못 함 · 다음 실행에 다시, 서산시/);
+  assert.doesNotMatch(line, /당진시|울산/);
+  // 장애 표시가 없으면 예전처럼 시·군 이름
+  const opts2 = PRIVATE();
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify(base) }), opts2.env, {})).status, 200);
+  const plain = (await call('radar_health', {}, { ...opts2, now: new Date('2026-12-22T14:40:00Z') })).text.split('\n').find((l) => l.includes('지자체 고시·공고: 일부 실패'));
+  assert.match(plain, /일부 실패 5건\([^\n]*당진시/);
+  assert.doesNotMatch(plain, /한꺼번에 접속 실패/);
+});
+
 test('공장등록 아침 실패(12-01 팩토리온 0/53)는 수집 상태에 13:10 재시도 칸을 적는다', async () => {
   const opts = PRIVATE();
   const doc = { schema: 'kr_official/v1', generatedAt: '2026-12-01T08:27:00+09:00', gazette: [], factories: [], events: [],

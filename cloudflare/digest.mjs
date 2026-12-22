@@ -3289,8 +3289,19 @@ function health(ctx, docs) {
     const kindOf = (c) => String(c.error ?? '오류 미기록').replace(/\s*—.*$/, '').replace(/\s+/g, ' ').trim().slice(0, 24);
     const parts = [];
     const done = new Set();
+    // 12-22 23:36 운영: 지자체 고시·공고가 40곳 중 27곳 ConnectTimeout(1분 뒤 다시도 0곳 — 수집기가 networkOutage로 적음)인데 수집 상태는
+    // '일부 실패 27건(여수시…, 서산시…, 당진시 — 이번 실행 처음 실패 외 24곳)'으로 시·군마다 고장처럼 보였다. 저장본에 러너 쪽 접속 장애
+    // 표시가 있으면 연속 표시(3회 이상)가 없는 연결 오류는 한 덩어리로 묶고 그 까닭을 적는다(연속 실패한 곳은 따로 그대로)
+    const outage = d.networkOutage;
+    const netRx = /ConnectTimeout|ConnectionError|URLError|RemoteDisconnected|ConnectionReset|Connection reset|Max retries exceeded|NameResolution|timed out|연결 끊김|접속 불가|접속 시간 초과/;
+    const netDown = outage && Number(outage.down) > 0 ? shown.filter((c) => !streakNote(c) && netRx.test(String(c.error ?? ''))) : [];
+    const outageSet = new Set(netDown.length >= 3 ? netDown : []);
+    if (outageSet.size) {
+      parts.push(`한꺼번에 접속 실패 ${outageSet.size}곳 — 러너 쪽 접속 장애로 보임(${Number(outage.of) > 0 ? `${outage.of}곳 중 ` : ''}${outage.down}곳 연결 오류${/^kr-local$/.test(w.feed) ? ' · 1분 뒤 다시 읽어도 안 됨' : ''}) · 원천 고장으로 단정 못 함 · 다음 실행에 다시`);
+    }
     for (const c of shown) {
-      const g = bunch.get(head(c));
+      if (outageSet.has(c)) continue;
+      const g = bunch.get(head(c))?.filter((x) => !outageSet.has(x));
       if (g && g.length > 3) {
         if (done.has(head(c))) continue;
         done.add(head(c));
