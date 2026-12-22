@@ -15321,6 +15321,26 @@ test('12-22 호주 TRN 줄의 사건 번호가 공개기록(EPR)이 지켜보는
   assert.match(tr, /Findings of Continuation[\s\S]*?사건: 진행 중인 사건 698\(종료재심\)의 공지/);
 });
 
+test('12-22 호주 TRN 줄이 공개기록(EPR) 사건이면 보도 대조를 사건 당사자로 한다(품목 낱말 출입처가 아니라)', async () => {
+  // 12-22 화면: TRN 698(도금강판 종료재심) 줄의 대조 질의가 '포스코 관세'·'포스코 도금·컬러강판 관세' — 공개기록 문서 제목의 당사자는 KG스틸
+  const env = PRIVATE().env;
+  const known = { id: 'au-trn:158', pageId: 'au-trn', country: '호주', label: '호주 무역구제위원회 공지(TRN)', detectedAt: '2026-12-22T09:13:00+09:00',
+    url: 'https://www.industry.gov.au/a.pdf', text: '2026/158 [PDF 1.22 MB] 698 Aluminium zinc coated steel (≥600mm) Findings of Continuation 698 Korea, Vietnam 21/12/2026' };
+  const other = { ...known, id: 'au-trn:190', url: 'https://www.industry.gov.au/b.pdf',
+    text: '2026/190 [PDF 300 KB] 731 Steel reinforcing bar Extension of time for the statement of essential facts Korea 21/12/2026' };
+  const lp = { v: 1, line: '품목 낱말이 나온 출입처 …: 도금·컬러강판 — 포스코 30곳', products: [{ label: '도금·컬러강판', companies: [{ company: '포스코', status: 'found', hits: 30 }] }] };
+  const doc = { schema: 'trade_remedy/v1', generatedAt: '2026-12-22T09:13:00+09:00', quotas: [], notices: [], checks: [{ source: 'TRN', status: 'ok' }],
+    events: [known, other], listingProducers: { 'au-trn:158': lp, 'au-trn:190': lp },
+    auEpr: { status: 'ok', fetchedAt: '2026-12-22T00:13:00Z', cases: { 698: { title: '698 - Aluminium zinc coated steel (≥600mm) from Korea, Vietnam',
+      kind: 'Continuation', companies: ['KG스틸'], docs: [], url: 'https://www.industry.gov.au/epr/698' } } } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-12-22T06:00:00Z') })).json();
+  const chk = (id) => items.items.find((x) => x.id === id)?.check;
+  assert.deepEqual([chk('au-trn:158')?.who, chk('au-trn:158')?.terms], ['KG스틸', ['호주', '반덤핑']]);
+  // 공개기록에 없는 사건 번호는 예전대로 품목 낱말 출입처로
+  assert.deepEqual([chk('au-trn:190')?.who, chk('au-trn:190')?.must], ['포스코', ['도금·컬러강판']]);
+});
+
 test('12-22 베트남 TRAV 소식: 한국이 다른 나라 상품에 건 조치·한국이 당사자인 WTO 분쟁을 전한 글은 참고(C), 한국산 대상 글은 B', async () => {
   const opts = PRIVATE();
   const base = { pageId: 'vn-trav', country: '베트남', label: '베트남 무역구제청(TRAV) 소식', detectedAt: '2026-12-22T14:06:00+09:00' };

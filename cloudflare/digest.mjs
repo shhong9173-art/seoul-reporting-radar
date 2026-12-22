@@ -1493,6 +1493,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // 은 참고(C). 12-07 월요일 화면: 인도네시아 KADI 「…Kertas Karton Dupleks(백판지)…한국산 반덤핑 부과」가 B에 올랐다
     const nonBeat = NON_BEAT_PRODUCT.test(String(e.text ?? '')) && !BEAT_PRODUCT.test(String(e.text ?? ''));
     const krOwn = koreaOwnMeasure(e);
+    // 12-22: 호주 TRN 줄이 공개기록(EPR)이 지켜보는 사건이면 그 사건의 당사자(문서 제목의 출입처)로 보도를 대조한다 — 사업보고서 품목 낱말로 고른
+    // 출입처(TRN 698 도금강판 줄은 '포스코')가 아니라 실제 당사자(KG스틸)로. au-epr 줄과 같은 낱말(호주·반덤핑)
+    const trnCase = auTrnCase(e, tr?.auEpr);
     const krWto = koreaWtoRelay(e);   // 12-22: 한국이 당사자인 WTO 분쟁 소식을 전한 글 → C
     const lowLine = e.repeats || dgtrProcedural(e) || e.pageId === 'taric' || staleLine || nonBeat || krOwn || krWto;
     const init = lowLine ? null : foreignInitiation(e);
@@ -1517,7 +1520,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     }
     push(lowLine ? 'C' : 'B', W['trade-remedy'], { kind: e.pageId === 'taric' ? 'EU 쿼터(TARIC)' : `해외 조사 ${e.pageId}`, id: e.id, date: e.detectedAt, company: e.country,
       // 해외 조사 목록(인도 DGTR 등)의 '새 줄'은 새 조사가 아닐 수 있다 — 11-14 확인: '페놀' 줄은 3-19 개시 조사에 절차 공지가 붙어 다시 뜬 것
-      fact: `${e.label}: ${lineText(e)}${e.repeats ? ` — 목록 일련번호만 바뀌어 ${e.repeats}번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음(원문 개시일 확인)` : e.pageId === 'taric' || tr?.dgtrCases?.[e.url]?.latest ? '' : auTrnCase(e, tr?.auEpr) ? ` — ${auTrnCaseNote(auTrnCase(e, tr?.auEpr))}` : ' — 목록에 새로 보인 줄(새 조사인지는 원문의 개시일 확인)'}`
+      fact: `${e.label}: ${lineText(e)}${e.repeats ? ` — 목록 일련번호만 바뀌어 ${e.repeats}번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음(원문 개시일 확인)` : e.pageId === 'taric' || tr?.dgtrCases?.[e.url]?.latest ? '' : trnCase ? ` — ${auTrnCaseNote(trnCase)}` : ' — 목록에 새로 보인 줄(새 조사인지는 원문의 개시일 확인)'}`
         // 인도 DGTR: 사건 페이지 일정표에서 읽은 개시일·가장 최근 문서(dgtr_cases.py) — 읽었으면 위 '확인하라' 문구 대신 이것을 적는다
         + (/^in-dgtr/.test(e.pageId) && tr?.dgtrCases?.[e.url] ? ` · ${dgtrCaseNote(tr.dgtrCases[e.url])}` : '')
         + (/^in-dgtr/.test(e.pageId) && dgtrDocNote(tr?.dgtrCases?.[e.url]) ? ` · ${dgtrDocNote(tr.dgtrCases[e.url])}` : '')
@@ -1533,7 +1536,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       // 토요경제가 12-05 「…美, 폴리실리콘 관세 면제 8일 접수」로 썼다. 품목 낱말이 사업보고서에 나온 출입처(가장 많이 나온 곳)와 품목으로 대조한다
       // 12-06 오후: 다른 나라 무역구제 목록 줄(인도 DGTR·인도네시아 KADI 등)도 같은 출입처 단서가 붙으면 같은 방식으로 대조한다
       // (단독 데스크에 '안 함 — 검색 낱말을 정할 수 없어'로 남던 줄). EU 쿼터(TARIC)는 통계라 빼고, 단서가 없으면 예전처럼 대조하지 않는다
-      check: e.pageId === 'taric' ? undefined : us232Check(tr?.listingProducers?.[e.id]) });
+      check: e.pageId === 'taric' ? undefined : trnCase?.companies?.length ? hint(trnCase.companies[0], ['호주', '반덤핑']) : us232Check(tr?.listingProducers?.[e.id]) });
   }
   // 기사 준비(11-04): 레이더가 먼저 잡은 경쟁지 [단독] 5건 중 4건이 무역구제(철강금속신문) — 판정이 뜬 날 바로 쓸 수 있게
   // 다음 절차(미국 법정 기한)와 회사에 물을 것을 붙인다. 기한은 관보 게재일 기준 법정 기한이고, 관보 본문 날짜가 있으면 그 날짜가 우선.
