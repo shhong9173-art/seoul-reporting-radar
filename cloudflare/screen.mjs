@@ -255,6 +255,16 @@ export function returnedWatch(prev, doc, nowIso) {
       if (old && !(dow === 0 || dow === 6)) silent.push(old);
       continue;
     }
+    // 12-22: 일부 번지만 다시 묻는 평일 재시도(kr-building 13:30 — retriedAt과 retried: 다시 물은 번지 수)는 줄 수가 원천 크기가 아니다.
+    // (굴뚝·연비의 retried는 전체 실행 안에서 다시 부른 횟수, 상표의 retriedAt은 회사 하나를 통째로 다시 물은 것이라 둘 다 있는 것만)
+    // radar_today '건축인허가: 2줄로 급감, 이전 279·279·277·277줄' 형식 변경 의심이 재시도 실행의 2곳에서 나왔다 — 이력에 안 넣고,
+    // 의심의 줄 수가 재시도 크기 이하면(재시도 실행에서 생긴 의심) 내린다. 전체 실행에서 잡힌 의심은 이어 간다
+    if (c.retriedAt && Number.isFinite(c.retried)) {
+      if (before.length) hist[source] = before.slice(0, RW_KEEP);
+      const old = was.get(source);
+      if (old && !(Number.isFinite(old.now) && old.now <= c.retried)) silent.push(old);
+      continue;
+    }
     // 12-02: 감시가 다른 원천으로 0줄이 맞다고 확인한 실행(quietOk — 노동위 첫 화면 0줄인데 달력에도 그날 회의 없음)은 이력에 안 넣고 의심도 내린다
     if (c.quietOk && n === 0) {
       if (before.length) hist[source] = before.slice(0, RW_KEEP);
