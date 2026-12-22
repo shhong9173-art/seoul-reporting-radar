@@ -1778,6 +1778,8 @@ async function tradeRemediesBody(ctx, args, squeezed = 0, raw = false) {
       if (stale) out.push(`   주의: ${staleNoticeNote(stale)}`);
       if (koreaOwnMeasure(e)) out.push(`   주의: ${KOREA_OWN_NOTE}`);
       if (koreaWtoRelay(e)) out.push(`   주의: ${KOREA_WTO_NOTE}`);
+      const auCase = auTrnCase(e, doc.auEpr);
+      if (auCase) out.push(`   사건: ${auTrnCaseNote(auCase)}`);
       out.push(`   원문: ${e.url}`);
     }
     if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
@@ -2172,6 +2174,18 @@ export function koreaWtoRelay(e) {
   return e?.pageId === 'vn-trav' && /\bWTO\b|tranh chấp/iu.test(t) && /Hàn Quốc/iu.test(t) && !KR_ORIGIN.test(t) && !VN_ACTOR.test(t);
 }
 export const KOREA_WTO_NOTE = '한국이 당사자인 WTO 분쟁 소식을 이 기관이 전한 글(베트남 조치·한국산 대상 조치 아님)이라 참고 — 당사국 정부·WTO 발표로 이미 공개(사건 날짜는 원문)';
+
+// 12-22: 호주 TRN 줄 「2026/158 [PDF 1.22 MB] 698 Aluminium zinc coated steel (≥600mm) Findings of Continuation …」이 '목록에 새로 보인 줄(새 조사인지는
+// 원문의 개시일 확인)'로만 B에 떴다 — 698은 공개기록(EPR)이 이미 지켜보는 종료재심이고, 그 공개기록 문서 제목에 KG스틸이 나온다. 줄의 사건 번호가
+// 공개기록 사건에 있으면 진행 중인 사건의 공지라고 적고 출입처 이름을 붙인다(등급은 그대로)
+export function auTrnCase(e, auEpr) {
+  if (e?.pageId !== 'au-trn') return null;
+  const m = String(e.text ?? '').replace(/\s*\[[^\]]*\]/g, ' ').match(/^\s*20\d{2}\/\d+\s+(\d{3,4})\s/);
+  const c = m ? auEpr?.cases?.[m[1]] : null;
+  if (!c) return null;
+  return { no: m[1], kind: AU_KIND[String(c.kind ?? '').toLowerCase()] ?? c.kind ?? '사건', companies: c.companies ?? [] };
+}
+export const auTrnCaseNote = (c) => `진행 중인 사건 ${c.no}(${c.kind})의 공지 — 새 조사 아님${c.companies.length ? ` · 사건 공개기록 문서 제목에 나온 출입처 ${c.companies.join('·')}` : ''}`;
 
 export const staleNoticeNote = (st) => `줄에 적힌 공지 날짜 ${st.day}(감지 ${st.gap}일 전) — 새 공지가 아니라 옛 공지의 파일·글자만 바뀌어 다시 잡혔을 수 있음(원문 날짜 확인)`;
 

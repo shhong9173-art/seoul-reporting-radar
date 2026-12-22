@@ -21,7 +21,7 @@ import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, markName, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, factoryEventTier, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, frStage, leadSpan, rateChangeText, rateText, retierPermit, koreaOwnMeasure, KOREA_OWN_NOTE, koreaWtoRelay, KOREA_WTO_NOTE, reverseClip, reverseLeadText, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, factoryEventTier, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, frStage, leadSpan, rateChangeText, rateText, retierPermit, koreaOwnMeasure, KOREA_OWN_NOTE, koreaWtoRelay, KOREA_WTO_NOTE, auTrnCase, auTrnCaseNote, reverseClip, reverseLeadText, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -1517,7 +1517,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     }
     push(lowLine ? 'C' : 'B', W['trade-remedy'], { kind: e.pageId === 'taric' ? 'EU 쿼터(TARIC)' : `해외 조사 ${e.pageId}`, id: e.id, date: e.detectedAt, company: e.country,
       // 해외 조사 목록(인도 DGTR 등)의 '새 줄'은 새 조사가 아닐 수 있다 — 11-14 확인: '페놀' 줄은 3-19 개시 조사에 절차 공지가 붙어 다시 뜬 것
-      fact: `${e.label}: ${lineText(e)}${e.repeats ? ` — 목록 일련번호만 바뀌어 ${e.repeats}번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음(원문 개시일 확인)` : e.pageId === 'taric' || tr?.dgtrCases?.[e.url]?.latest ? '' : ' — 목록에 새로 보인 줄(새 조사인지는 원문의 개시일 확인)'}`
+      fact: `${e.label}: ${lineText(e)}${e.repeats ? ` — 목록 일련번호만 바뀌어 ${e.repeats}번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음(원문 개시일 확인)` : e.pageId === 'taric' || tr?.dgtrCases?.[e.url]?.latest ? '' : auTrnCase(e, tr?.auEpr) ? ` — ${auTrnCaseNote(auTrnCase(e, tr?.auEpr))}` : ' — 목록에 새로 보인 줄(새 조사인지는 원문의 개시일 확인)'}`
         // 인도 DGTR: 사건 페이지 일정표에서 읽은 개시일·가장 최근 문서(dgtr_cases.py) — 읽었으면 위 '확인하라' 문구 대신 이것을 적는다
         + (/^in-dgtr/.test(e.pageId) && tr?.dgtrCases?.[e.url] ? ` · ${dgtrCaseNote(tr.dgtrCases[e.url])}` : '')
         + (/^in-dgtr/.test(e.pageId) && dgtrDocNote(tr?.dgtrCases?.[e.url]) ? ` · ${dgtrDocNote(tr.dgtrCases[e.url])}` : '')
