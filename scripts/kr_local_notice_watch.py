@@ -531,12 +531,24 @@ SSL_REASONS = (  # 12-22 동해시 SSLError 4회 — 까닭이 보여야 인증�
     ("unsafe legacy renegotiation", "옛 TLS 재협상"),
     ("dh key too small", "약한 키 교환"),
     ("handshake failure", "TLS 협상 실패"),
+    # 12-22 서산시 SSLError 2회는 까닭 없이 'SSLError'로만 남았다 — 위 표에 없는 글이었다. 서버가 협상 중 끊는 EOF와
+    # 옛 TLS 판을 더 알아보고, 그래도 모르면 OpenSSL 꼬리표([SSL: …])를 그대로 붙여 다음 판단 근거로 남긴다.
+    ("eof occurred in violation of protocol", "서버가 연결을 끊음"),
+    ("unexpected eof", "서버가 연결을 끊음"),
+    ("unsupported protocol", "옛 TLS 판"),
+    ("protocol version", "옛 TLS 판"),
+    ("internal error", "서버 TLS 내부 오류"),
 )
+SSL_TAG = re.compile(r"\[SSL(?::\s*([A-Z0-9_]+))?\]")
 
 
 def ssl_reason(e):
     text = str(e).lower()
-    return next((why for mark, why in SSL_REASONS if mark in text), None)
+    known = next((why for mark, why in SSL_REASONS if mark in text), None)
+    if known:
+        return known
+    tag = SSL_TAG.search(str(e))
+    return tag.group(1) if tag and tag.group(1) else None
 
 
 def error_kind(e):
