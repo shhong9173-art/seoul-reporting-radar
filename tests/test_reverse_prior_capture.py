@@ -380,6 +380,16 @@ class Capture(unittest.TestCase):
                                     "published": "2026-12-16T10:44:00+09:00"}, items)
         self.assertEqual((verdict, best["id"], best["label"]), ("먼저 잡은 후보", "kipris:1020260175001", "국내 특허 공개(KIPRIS)"))
 
+    def test_generic_words_do_not_tie_an_entertainment_scoop_to_a_patent_12_22(self):
+        # 12-22 오늘의 레이더: 「[단독] 싸이커스 … KGMA 대상 받는 날」(회사 GM·기아로 색인)이 11-30 기아 국내 특허와 '대상·받는'으로 이어졌다
+        row = {"company": "기아", "title": "국내 이동식 충전 서비스를 제공받는 충전 대상 차량 및 그의 위치 제공 방법", "publicationNumber": "1020260168994",
+               "applicationNumber": "1020250068994", "firstObservedAt": "2026-11-30", "initialBaseline": False, "historicalBackfill": False, "themes": []}
+        items = r.memory({"kipris-patents": {"items": [row]}}, {"items": []})
+        verdict, _, _ = r.match({"title": "[단독] 싸이커스 “무대 끝나고 숨이 차야 우리답죠…KGMA 대상 받는 날...", "companies": ["GM", "기아"],
+                                 "published": "2026-12-21T06:05:00+09:00"}, items)
+        self.assertNotEqual(verdict, "먼저 잡은 후보")
+        self.assertTrue({"대상", "받는"}.isdisjoint(r.nouns("[단독] 기아 충전 대상 차량 받는 서비스")))
+
     def test_uk_investee_administration_counts_for_the_envisics_exclusive_12_07(self):
         # 경쟁지 [단독] 「현대모비스, 6년 베팅한 英 '엔비직스' 법정관리…'장부가 969억→0원 위기'」 — 출자 영국 법인 법정관리 서류를 먼저 봤다면 먼저 잡은 후보
         trace = {"generatedAt": "2026-12-06T07:20:00+09:00", "items": [
