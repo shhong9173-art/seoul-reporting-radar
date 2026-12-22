@@ -98,6 +98,12 @@ class Letterhead(unittest.TestCase):
         self.assertEqual(w.strip_letterhead(hmg + "short"), (hmg + "short").strip())          # 뒤가 너무 짧으면 그대로
         self.assertEqual(w.strip_letterhead(hmg[:300]), hmg[:300].strip())                    # 면책 문구가 잘려 끝 문장이 없으면 그대로
         self.assertEqual(w.strip_letterhead(cover + hmg + body), body)                       # 붙여 보내는 공문 뒤에 와도
+        # 12-22 운영: 'Sub:' 뒤 규정 30조 문구를 떼고 진짜 제목(땅 배정)부터
+        reg = ("Dear Sir/Ma\u2019am Sub: Intimation under Regulation 30 of the SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015 "
+               "(\u201cSEBI Listing Regulations\u201d) \u2013 Allotment of Land to Wholly Owned Subsidiary Pursuant to Regulation 30")
+        self.assertEqual(w.strip_letterhead(reg), "Sub: Allotment of Land to Wholly Owned Subsidiary Pursuant to Regulation 30")
+        plain = "Sub: Intimation under Regulation 30 of the SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015 Dear Sir, we inform"
+        self.assertEqual(w.strip_letterhead(plain), plain)                                     # 대시 뒤 제목이 없으면 그대로
 
 
 class Run(unittest.TestCase):
