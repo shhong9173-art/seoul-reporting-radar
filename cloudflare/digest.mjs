@@ -2039,7 +2039,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const quote = snip && tier !== 'C' ? ` · 본문 대목 「${clipAt(snip, 280)}」` : '';
     push(tier, W['partner-filings'], { kind: x.source ?? '공시', id: x.id, date: x.date, company: (x.beat ?? []).join('·'), fact: `${x.source} ${x.filer}${when}: ${x.title}${(x.flags ?? []).length ? ` (낱말 ${x.flags.join(',')})` : ''}${deal}${quote}`, url: x.url,
       // 공시 회사 이름이 기사에 있어야 같은 건(10-31: '한화솔루션 퍼스트솔라 특허'가 「한화솔루션, ESS·태양전지 특허 폭증」으로 '관련 보도 있음')
-      check: partner ? withAlts(hint((x.beat ?? [])[0], [partner, word], [], [partner], [], [], PARTNER_AKA[(x.beat ?? [])[0]] ?? []),
+      // 12-22: HKEX(BAIC)는 합작 상대 이름을 지명처럼 다룬다 — 본문에 'BAIC'·'합작'(베이징현대 설명)만 있는
+      // 「美, 중국차 15년간 빗장 건다…벤츠 0.33%P로 기사회생, 현대차는」이 BAIC 파워트레인 자산 처분의 '관련 보도'가 됐다
+      check: partner ? withAlts(hint((x.beat ?? [])[0], [partner, word], x.source === 'HKEX' ? [partner] : [], [partner], [], [], PARTNER_AKA[(x.beat ?? [])[0]] ?? []),
         ASX_PROJECT[ticker] && x.source === 'ASX' ? { [partner]: [partner, ...ASX_PROJECT[ticker]] } : null) : undefined });
   }
 
