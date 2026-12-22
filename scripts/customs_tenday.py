@@ -9,6 +9,7 @@ import argparse
 import json
 import os
 import re
+import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -101,25 +102,37 @@ def parse(xml: bytes | str, series: str, month: str) -> list[dict]:
     return records
 
 
-def fetch(api_key: str, series: str, month: str) -> list[dict]:
+# 12-21: 1~20일 잠정치 발표일 실행이 8번 부르는 중 수입 한 번의 연결 오류로 통째로 실패했다(저장 없음 — 12-13 저장본이 그대로 남음).
+# 연결 오류·시간 초과·5xx만 이만큼 쉬고 다시 부른다. 4xx·응답 형식 오류는 다시 부르지 않는다
+RETRY_WAITS = (5, 20)
+
+
+def fetch(api_key: str, series: str, month: str, *, sleep=time.sleep) -> list[dict]:
     endpoint = SOURCES[series]["endpoint"]
     path = f"/{endpoint}/get{endpoint[0].upper()}{endpoint[1:]}"
-    try:
-        response = requests.get(BASE + path, params={
-            "serviceKey": api_key, "strtYymm": month, "endYymm": month
-        }, timeout=50)
-        response.raise_for_status()
-    except requests.HTTPError as exc:
-        # Report only HTTP status and public gateway error code, never the URL/key.
+    for wait in (*RETRY_WAITS, None):
         try:
-            gw_code = ET.fromstring(exc.response.content).findtext(".//returnReasonCode")
-        except (ET.ParseError, TypeError):
-            gw_code = None
-        status = exc.response.status_code
-        raise RuntimeError(f"{series} {month}: 관세청 API HTTP {status} / gateway {gw_code or 'unknown'} (URL 비공개)") from None
-    except requests.RequestException:
-        raise RuntimeError(f"{series} {month}: API 네트워크 오류 (URL 비공개)") from None
-    return parse(response.content, series, month)
+            response = requests.get(BASE + path, params={
+                "serviceKey": api_key, "strtYymm": month, "endYymm": month
+            }, timeout=50)
+            response.raise_for_status()
+        except requests.HTTPError as exc:
+            status = exc.response.status_code
+            if wait is not None and status >= 500:
+                sleep(wait)
+                continue
+            # Report only HTTP status and public gateway error code, never the URL/key.
+            try:
+                gw_code = ET.fromstring(exc.response.content).findtext(".//returnReasonCode")
+            except (ET.ParseError, TypeError):
+                gw_code = None
+            raise RuntimeError(f"{series} {month}: 관세청 API HTTP {status} / gateway {gw_code or 'unknown'} (URL 비공개)") from None
+        except requests.RequestException:
+            if wait is not None:
+                sleep(wait)
+                continue
+            raise RuntimeError(f"{series} {month}: API 네트워크 오류 (URL 비공개)") from None
+        return parse(response.content, series, month)
 
 
 def yoy_percent(current: str, previous: str | None):
