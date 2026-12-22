@@ -1368,6 +1368,21 @@ def translation_rows(root: Path, now: datetime):
                      " — 번역 품질·요약이 평소보다 낮을 수 있음, 원문 확인"}]
 
 
+def direct_fail_reason(diag):
+    """직접 원천 진단(pre_scoop.json directSourceDiagnostics)의 이번 실행 실패 이유를 한 줄로. 진단이 없으면 빈 문자열."""
+    if not isinstance(diag, dict):
+        return ""
+    errs = [str(e) for e in diag.get("errors") or []]
+    pages = f"목록 {diag.get('pagesFetched', 0)}/{diag.get('pagesAttempted', 0)}쪽 읽음" if diag.get("pagesAttempted") else ""
+    if not errs:
+        return f" · 이번 실행 {pages}" if pages else ""
+    timeouts = sum(1 for e in errs if re.search(r"timed out|Timeout", e, re.I))
+    resets = sum(1 for e in errs if re.search(r"Connection(?:Reset|Error| reset| aborted)|RemoteDisconnected", e, re.I))
+    why = ("응답 시간 초과" if timeouts == len(errs) else "연결 끊김" if resets == len(errs)
+           else re.sub(r"\s+", " ", errs[0])[:80])
+    return f" · 이번 실행 {pages + ' — ' if pages else ''}오류 {len(errs)}건({why})"
+
+
 def build_health(root: Path, now: datetime):
     rows = []
     for label, rel, max_age, *flags in HEALTH_FILES:
@@ -1424,14 +1439,20 @@ def build_health(root: Path, now: datetime):
                      "expectedMaxAgeHours": 72, "problem": bool(kipris.get("lastProviderResultCode")),
                      "note": f"다음 1회 확인 {kipris.get('nextProviderProbeAt') or '대기 없음'}. 계정 사용량 미검증"})
     pre = load(root / "pre_scoop.json") or {}
+    diags = pre.get("directSourceDiagnostics") or {}
     for name, obs in sorted(((pre.get("sourceObservations") or {}).get("sources") or {}).items()):
         if not isinstance(obs, dict) or not name.startswith("direct:"):
             continue
         if obs.get("failStreak", 0) or obs.get("status") not in ("checked_list_not_exhaustive", "index_responded", "ok", "off"):
+            # 12-22: 'failed · 2.5시간 전'의 시간은 마지막 정상 수집(lastOk)부터 잰 것인데 실패 시각처럼 읽혔고, 왜 실패했는지가 없었다
+            # (대법원 보도자료 15:05 실패 = 목록 두 쪽 모두 응답 시간 초과, 12회 중 3회 · 다음 실행에 회복). 마지막 정상 시각과 이번 실패 이유를 적는다
+            last_ok = str(obs.get("lastOk") or "")
             rows.append({"source": f"직접 원천 {name[7:]}", "file": "pre_scoop.json", "status": obs.get("status"),
                          "generatedAt": obs.get("lastOk"), "ageHours": age_hours(obs.get("lastOk"), now),
                          "expectedMaxAgeHours": 12, "problem": True,
-                         "note": f"연속 실패·부분 {obs.get('failStreak')}회, 마지막 실패 {obs.get('lastFail')}"})
+                         "note": f"시간은 마지막 정상 수집({last_ok[5:16].replace('T', ' ') or '기록 없음'})부터 · "
+                                 f"연속 실패·부분 {obs.get('failStreak')}회, 마지막 실패 {str(obs.get('lastFail') or '')[5:16].replace('T', ' ')}"
+                                 f"{direct_fail_reason(diags.get(name[7:]))}"})
     rows.extend(publisher_refusal_rows(root, now))
     rows.extend(publisher_robots_rows(root, now))
     rows.extend(translation_rows(root, now))
