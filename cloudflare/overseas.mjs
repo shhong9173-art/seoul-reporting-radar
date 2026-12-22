@@ -2111,9 +2111,12 @@ export const fuelGrade = (g) => { const s = fuelVal(g); return /^\d$/.test(s) ? 
 // 12-22: 표시연비 단위 — 전기차는 km/kWh, 수소차는 km/kg, 나머지(플러그인 하이브리드 포함)는 km/L
 export const fuelUnit = (fuel) => { const s = fuelVal(fuel); return /수소/.test(s) ? 'km/kg' : /전기/.test(s) && !/휘발유|경유|가솔린|디젤|LPG/i.test(s) ? 'km/kWh' : 'km/L'; };
 // 12-22 화면: 변속기 칸 값만 쓰면 전기차 줄이 '승용차 전기 · 전기 · 없음'으로 무엇이 없는지 안 보였다 — krFuel은 '변속기 …'로 적는다
+// 12-22 운영: 벤츠 모델명이 「Mercedes-AMG CLE 53 …」「Mercedes-Benz E300 e …」처럼 영문 브랜드로 시작해 '벤츠 Mercedes-Benz …'로 겹쳤다
+const FUEL_BRAND_EN = { 벤츠: /^Mercedes(?:-(?:Benz|AMG|Maybach))?\b/i, 폭스바겐: /^Volkswagen\b/i, 아우디: /^Audi\b/i, 혼다: /^Honda\b/i, 미니: /^MINI\b/i };
 export const fuelName = (maker, model) => {
   const mk = fuelVal(maker), md = fuelVal(model);
-  return mk && md.toUpperCase().startsWith(`${mk.toUpperCase()} `) ? md : [mk, md].filter(Boolean).join(' ');
+  if (mk && (md.toUpperCase().startsWith(`${mk.toUpperCase()} `) || FUEL_BRAND_EN[mk]?.test(md))) return md;
+  return [mk, md].filter(Boolean).join(' ');
 };
 
 export async function krFuel(ctx, args) {
