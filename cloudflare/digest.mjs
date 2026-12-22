@@ -234,7 +234,7 @@ const ALT = {
   ODYSSEY: ['ODYSSEY', '오딧세이', '오디세이'], PILOT: ['PILOT', '파일럿'], ACCORD: ['ACCORD', '어코드'], CIVIC: ['CIVIC', '시빅'],
   // 정정 공시 큰 변경(12-01)
   증액: ['증액', '늘려', '늘어', '확대', '불어'], 감액: ['감액', '줄여', '줄어', '축소', '삭감'], 연장: ['연장', '늦춰', '미뤄', '지연'], 폐쇄: ['폐쇄', '매각', '철수', '가동 중단', '문 닫', '공장 이전', '생산 중단'],
-  신설: ['신설', '준공', '가동', '건설', '착공', '신축', '증설', '새 공장'], 인력: ['인력', '인원', '직원', '고용', '근로자', '임직원'],
+  신설: ['신설', '준공', '가동', '건설', '착공', '신축', '증설', '새 공장'], 부지: ['부지', '땅', '용지', '토지'], 연구소: ['연구소', 'R&D', '연구개발', '연구센터'], 인력: ['인력', '인원', '직원', '고용', '근로자', '임직원'],
   감축: ['감축', '감소', '구조조정', '희망퇴직', '감원', '줄여', '줄었'], 증원: ['증원', '늘려', '늘었', '확대', '증가'],
   // 인력 변화(국민연금·공장등록 고용): 한 낱말 묶음만 쓴다 — '고용·인력·감소·확대'처럼 흔한 말은 다른 기사도 잡는다
   // (10-31 운영: 기아 가입자 증가가 「'효율·고용' 절충…현대차·기아 공장 재편안」으로 '관련 보도 있음').
@@ -2429,11 +2429,16 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   for (const e of docs['india-filings']?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
     const subj = `${e.subject ?? ''} ${e.text ?? ''}`;   // 종류(Updates 등)만으로는 모자라 설명 문장까지 본다
-    const word = /acqui|amalgamat|merger/i.test(subj) ? '인수' : /plant|capacity|expansion|capex|capital expenditure/i.test(subj) ? '공장'
-      : /board meeting/i.test(subj) ? '이사회' : /director|management|key managerial|kmp|appoint|resign/i.test(subj) ? '선임'
-        : /rating/i.test(subj) ? '신용등급' : /royalt|related party/i.test(subj) ? '로열티' : '인도법인';
+    // 12-22 운영: '인도'가 사건 낱말이라 현대차 인도 기사면 다 맞았다 — 12-14 가격 인상 공시가 「현대차·기아, 인도서 연간 판매 첫 90만대 돌파」로,
+    // 12-09 R&D센터 착공 보도자료가 「인도, 11월 자동차 소매 판매 역대 최고」로 '관련 보도 있음'이 돼 단독 데스크에서 빠졌다. '인도'는 지명(places)으로
+    // 질의만 좁히고 제목 판정은 사건 낱말로. text에 든 첨부 첫머리(땅 배정·가격 인상)도 본다. '공장'은 흔한 말이라 '신설'(증설·착공 등)로
+    const word = /acqui|amalgamat|merger/i.test(subj) ? '인수' : /\b(?:allotment|acquisition|purchase|lease) of (?:the )?land\b|\bland (?:allotment|parcel)\b/i.test(subj) ? '부지'
+      : /plant|capacity|expansion|capex|capital expenditure/i.test(subj) ? '신설' : /price (?:increase|hike|revision)/i.test(subj) ? '가격 인상'
+        : /\bR&D\b|research (?:and|&) development/i.test(subj) ? '연구소'
+          : /board meeting/i.test(subj) ? '이사회' : /director|management|key managerial|kmp|appoint|resign/i.test(subj) ? '선임'
+            : /rating/i.test(subj) ? '신용등급' : /royalt|related party/i.test(subj) ? '로열티' : '인도법인';
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['india-filings'], { kind: e.kind ?? '인도 법인 공시', id: e.id, date: e.detectedAt, company: e.company,
-      fact: e.text, url: e.url, check: hint(e.company, ['인도', word], [], ['인도']) });
+      fact: e.text, url: e.url, check: hint(e.company, ['인도', word], ['인도'], ['인도']) });
   }
 
   // 굴뚝 자동측정(TMS): 사업장 가동 중단 신호·(14일 넘게 지켜본 뒤의) 새 배출구·새 사업장 A, 배출구 멈춤·목록에서 빠짐·재가동 B. 측정값만으로는 정지·정비·점검을 가르지 못한다.

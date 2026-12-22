@@ -9009,6 +9009,32 @@ test('인도 법인 공시(12-20): 면책 문구 끝 문장까지 안 닿은 저
   assert.doesNotMatch(t, /Disclaimer/);
 });
 
+test('인도 법인 공시(12-22): 보도 대조 낱말은 사건 낱말 — 인도는 지명(질의만 좁힘), 첨부 첫머리의 땅 배정·가격 인상·R&D', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const ev = (id, subject, text) => ({ id, tier: 'B', kind: '인도 법인 공시', company: '현대차(인도 법인)', detectedAt: now, url: `https://nsearchives.nseindia.com/corporate/${id.slice(4)}`,
+    subject, text: `Hyundai Motor India Limited NSE 공시 · ${subject} · ${text}` });
+  const events = [
+    ev('nse:land.pdf', 'General Updates', '「… about Intimation under Regulation 30」 · 첨부 첫머리 「Sub: Intimation under Regulation 30 – Allotment of Land to Wholly Owned Subsidiary」'),
+    ev('nse:price.pdf', 'Updates', "「… regarding 'Price increase intimation w.e.f. January 2027'.」"),
+    ev('nse:rnd.pdf', 'Press Release', '「… titled "Hyundai Motor Group Breaks Ground on New R&D Center in India"」'),
+    ev('nse:misc.pdf', 'Updates', '「… regarding Intimation under Regulation 30.」')];
+  const doc = { schema: 'india_filings/v1', generatedAt: now, status: 'complete', span: { oldest: now, newest: now },
+    checks: [{ source: 'NSE 공시 RSS', status: 'ok', returned: 4 }], filings: [], events, rules: ['NSE 공시 RSS에서 현대차 인도법인 공시만.'] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/india-filings', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const items = (await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json()).items;
+  const chk = (id) => items.find((x) => x.id === id).check;
+  assert.deepEqual(chk('nse:land.pdf').terms, ['인도', '부지']);
+  assert.deepEqual(chk('nse:land.pdf').alts.부지, ['부지', '땅', '용지', '토지']);
+  assert.deepEqual(chk('nse:price.pdf').terms, ['인도', '가격 인상']);
+  assert.deepEqual(chk('nse:rnd.pdf').terms, ['인도', '연구소']);
+  assert.deepEqual(chk('nse:misc.pdf').terms, ['인도', '인도법인']);
+  for (const id of ['nse:land.pdf', 'nse:price.pdf', 'nse:rnd.pdf', 'nse:misc.pdf']) {
+    assert.deepEqual([chk(id).places, chk(id).must], [['인도'], ['인도']], id);
+  }
+});
+
 test('인도 법인 공시(india-filings): radar_today에 설비 A·이사회 B, 대조 낱말에 인도 필수, partner_filings 구역(NSE)', async () => {
   const opts = PRIVATE();
   const env = opts.env;
@@ -9032,7 +9058,8 @@ test('인도 법인 공시(india-filings): radar_today에 설비 A·이사회 B,
   assert.match(r.text.split('[B · ')[1], /인도 법인 공시\(현대차 인도\) · 현대차\(인도 법인\)\n   Hyundai Motor India Limited NSE 공시 · Outcome of Board Meeting/);
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const cap = items.items.find((x) => x.id === 'nse:HMILNSE_cap.pdf');
-  assert.deepEqual([cap.check.who, cap.check.terms, cap.check.must], ['현대차', ['인도', '공장'], ['인도']]);
+  // 12-22: '인도'는 지명(places) — 질의만 좁히고 제목 판정은 사건 낱말로. '공장'은 흔한 말이라 '신설'(증설·착공 등)
+  assert.deepEqual([cap.check.who, cap.check.terms, cap.check.places, cap.check.must], ['현대차', ['인도', '신설'], ['인도'], ['인도']]);
   assert.deepEqual(items.items.find((x) => x.id === 'nse:HMILNSE_board.pdf').check.terms, ['인도', '이사회']);
   const nse = await call('partner_filings', { source: 'NSE' }, opts);
   assert.match(nse.text, /\[인도 법인 공시 · 현대차 인도법인\(NSE\) · 확인 [^\]]+\] 2건 · 원천 NSE 공시 RSS ok · RSS가 덮는 시간 2026-11-03T03:30 ~ 2026-11-03T21:03/);
