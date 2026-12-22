@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T01:32:50+09:00",
+  "generatedAt": "2026-12-22T13:05:32+09:00",
   "status": "official_provisional_10day_context_not_exclusive",
   "unit": "천 달러 (thousand USD)",
   "scopeWarning": "1~10일·1~20일·1~말일의 누적 금액. 일별 증감/HS세번/개별 기업 수출입 실적이 아님. 다른 관세청 집계와 합산 금지.",
@@ -525,6 +525,58 @@
       ]
     },
     {
+      "series": "exp_item",
+      "month": "202612",
+      "cutoff": 20,
+      "periodLabel": "01~20",
+      "items": [
+        {
+          "name": "총수출",
+          "amountKUsd": "78858428"
+        },
+        {
+          "name": "반도체",
+          "amountKUsd": "39279159"
+        },
+        {
+          "name": "철강제품",
+          "amountKUsd": "2673156"
+        },
+        {
+          "name": "승용차",
+          "amountKUsd": "3498019"
+        },
+        {
+          "name": "석유제품",
+          "amountKUsd": "3529278"
+        },
+        {
+          "name": "무선통신기기",
+          "amountKUsd": "1147773"
+        },
+        {
+          "name": "선박",
+          "amountKUsd": "1603818"
+        },
+        {
+          "name": "자동차부품",
+          "amountKUsd": "1120122"
+        },
+        {
+          "name": "컴퓨터주변기기",
+          "amountKUsd": "5805252"
+        },
+        {
+          "name": "정밀기기",
+          "amountKUsd": "671082"
+        },
+        {
+          "name": "가전제품",
+          "amountKUsd": "348589"
+        }
+      ]
+    },
+    {
       "series": "imp_item",
       "month": "202511",
       "cutoff": 10,
@@ -1043,6 +1095,58 @@
           "amountKUsd": "631855"
         }
       ]
+    },
+    {
+      "series": "imp_item",
+      "month": "202612",
+      "cutoff": 20,
+      "periodLabel": "01~20",
+      "items": [
+        {
+          "name": "총수입",
+          "amountKUsd": "50098322"
+        },
+        {
+          "name": "반도체",
+          "amountKUsd": "9239101"
+        },
+        {
+          "name": "원유",
+          "amountKUsd": "7067521"
+        },
+        {
+          "name": "기계류",
+          "amountKUsd": "1815943"
+        },
+        {
+          "name": "가스",
+          "amountKUsd": "3713942"
+        },
+        {
+          "name": "반도체제조장비",
+          "amountKUsd": "2148988"
+        },
+        {
+          "name": "정밀기기",
+          "amountKUsd": "1100594"
+        },
+        {
+          "name": "석유제품",
+          "amountKUsd": "1618433"
+        },
+        {
+          "name": "무선통신기기",
+          "amountKUsd": "516362"
+        },
+        {
+          "name": "승용차",
+          "amountKUsd": "1028067"
+        },
+        {
+          "name": "석탄",
+          "amountKUsd": "1119027"
+        }
+      ]
     }
   ],
   "focus": [
@@ -1051,12 +1155,12 @@
       "label": "수출 주요품목별 10일 단위 잠정치",
       "item": "철강제품",
       "month": "202612",
-      "cutoff": 10,
-      "periodLabel": "01~10",
-      "amountKUsd": "1423777",
+      "cutoff": 20,
+      "periodLabel": "01~20",
+      "amountKUsd": "2673156",
       "priorYearMonth": "202512",
-      "priorYearAmountKUsd": "1198581",
-      "yoyPercent": 18.788550794648003,
+      "priorYearAmountKUsd": "2572088",
+      "yoyPercent": 3.9294145456920604,
       "comparisonStatus": "전년 동일 누적구간",
       "sourceUrl": "https://www.data.go.kr/data/15157908/openapi.do"
     },
@@ -1065,12 +1169,12 @@
       "label": "수출 주요품목별 10일 단위 잠정치",
       "item": "승용차",
       "month": "202612",
-      "cutoff": 10,
-      "periodLabel": "01~10",
-      "amountKUsd": "1624615",
+      "cutoff": 20,
+      "periodLabel": "01~20",
+      "amountKUsd": "3498019",
       "priorYearMonth": "202512",
-      "priorYearAmountKUsd": "1358660",
-      "yoyPercent": 19.57480164279511,
+      "priorYearAmountKUsd": "3250935",
+      "yoyPercent": 7.6003980393332995,
       "comparisonStatus": "전년 동일 누적구간",
       "sourceUrl": "https://www.data.go.kr/data/15157908/openapi.do"
     },
@@ -1079,12 +1183,12 @@
       "label": "수출 주요품목별 10일 단위 잠정치",
       "item": "석유제품",
       "month": "202612",
-      "cutoff": 10,
-      "periodLabel": "01~10",
-      "amountKUsd": "1942816",
+      "cutoff": 20,
+      "periodLabel": "01~20",
+      "amountKUsd": "3529278",
       "priorYearMonth": "202512",
-      "priorYearAmountKUsd": "1489405",
-      "yoyPercent": 30.44242499521621,
+      "priorYearAmountKUsd": "2593436",
+      "yoyPercent": 36.08502388337325,
       "comparisonStatus": "전년 동일 누적구간",
       "sourceUrl": "https://www.data.go.kr/data/15157908/openapi.do"
     },
@@ -1093,12 +1197,12 @@
       "label": "수출 주요품목별 10일 단위 잠정치",
       "item": "자동차부품",
       "month": "202612",
-      "cutoff": 10,
-      "periodLabel": "01~10",
-      "amountKUsd": "601746",
+      "cutoff": 20,
+      "periodLabel": "01~20",
+      "amountKUsd": "1120122",
       "priorYearMonth": "202512",
-      "priorYearAmountKUsd": "575305",
-      "yoyPercent": 4.595996905988997,
+      "priorYearAmountKUsd": "1176743",
+      "yoyPercent": -4.81167085761292,
       "comparisonStatus": "전년 동일 누적구간",
       "sourceUrl": "https://www.data.go.kr/data/15157908/openapi.do"
     },
@@ -1107,12 +1211,12 @@
       "label": "수입 주요품목별 10일 단위 잠정치",
       "item": "원유",
       "month": "202612",
-      "cutoff": 10,
-      "periodLabel": "01~10",
-      "amountKUsd": "3322484",
+      "cutoff": 20,
+      "periodLabel": "01~20",
+      "amountKUsd": "7067521",
       "priorYearMonth": "202512",
-      "priorYearAmountKUsd": "2060159",
-      "yoyPercent": 61.273183283426185,
+      "priorYearAmountKUsd": "4354138",
+      "yoyPercent": 62.31734042421255,
       "comparisonStatus": "전년 동일 누적구간",
       "sourceUrl": "https://www.data.go.kr/data/15157901/openapi.do"
     },
@@ -1121,12 +1225,12 @@
       "label": "수입 주요품목별 10일 단위 잠정치",
       "item": "기계류",
       "month": "202612",
-      "cutoff": 10,
-      "periodLabel": "01~10",
-      "amountKUsd": "1016590",
+      "cutoff": 20,
+      "periodLabel": "01~20",
+      "amountKUsd": "1815943",
       "priorYearMonth": "202512",
-      "priorYearAmountKUsd": "951822",
-      "yoyPercent": 6.804633639483012,
+      "priorYearAmountKUsd": "1800787",
+      "yoyPercent": 0.8416320197780193,
       "comparisonStatus": "전년 동일 누적구간",
       "sourceUrl": "https://www.data.go.kr/data/15157901/openapi.do"
     },
@@ -1135,12 +1239,12 @@
       "label": "수입 주요품목별 10일 단위 잠정치",
       "item": "가스",
       "month": "202612",
-      "cutoff": 10,
-      "periodLabel": "01~10",
-      "amountKUsd": "1947739",
+      "cutoff": 20,
+      "periodLabel": "01~20",
+      "amountKUsd": "3713942",
       "priorYearMonth": "202512",
-      "priorYearAmountKUsd": "900626",
-      "yoyPercent": 116.26502010823583,
+      "priorYearAmountKUsd": "1866205",
+      "yoyPercent": 99.01039810738907,
       "comparisonStatus": "전년 동일 누적구간",
       "sourceUrl": "https://www.data.go.kr/data/15157901/openapi.do"
     },
@@ -1149,12 +1253,12 @@
       "label": "수입 주요품목별 10일 단위 잠정치",
       "item": "석유제품",
       "month": "202612",
-      "cutoff": 10,
-      "periodLabel": "01~10",
-      "amountKUsd": "815650",
+      "cutoff": 20,
+      "periodLabel": "01~20",
+      "amountKUsd": "1618433",
       "priorYearMonth": "202512",
-      "priorYearAmountKUsd": "466312",
-      "yoyPercent": 74.91507831666353,
+      "priorYearAmountKUsd": "1124389",
+      "yoyPercent": 43.938885919374876,
       "comparisonStatus": "전년 동일 누적구간",
       "sourceUrl": "https://www.data.go.kr/data/15157901/openapi.do"
     },
@@ -1163,12 +1267,12 @@
       "label": "수입 주요품목별 10일 단위 잠정치",
       "item": "승용차",
       "month": "202612",
-      "cutoff": 10,
-      "periodLabel": "01~10",
-      "amountKUsd": "705443",
+      "cutoff": 20,
+      "periodLabel": "01~20",
+      "amountKUsd": "1028067",
       "priorYearMonth": "202512",
-      "priorYearAmountKUsd": "435800",
-      "yoyPercent": 61.873106929784306,
+      "priorYearAmountKUsd": "842933",
+      "yoyPercent": 21.963074170782257,
       "comparisonStatus": "전년 동일 누적구간",
       "sourceUrl": "https://www.data.go.kr/data/15157901/openapi.do"
     },
@@ -1177,12 +1281,12 @@
       "label": "수입 주요품목별 10일 단위 잠정치",
       "item": "석탄",
       "month": "202612",
-      "cutoff": 10,
-      "periodLabel": "01~10",
-      "amountKUsd": "631855",
+      "cutoff": 20,
+      "periodLabel": "01~20",
+      "amountKUsd": "1119027",
       "priorYearMonth": "202512",
-      "priorYearAmountKUsd": "336611",
-      "yoyPercent": 87.71074029072133,
+      "priorYearAmountKUsd": "750793",
+      "yoyPercent": 49.04600868681514,
       "comparisonStatus": "전년 동일 누적구간",
       "sourceUrl": "https://www.data.go.kr/data/15157901/openapi.do"
     }
