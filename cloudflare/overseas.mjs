@@ -181,7 +181,7 @@ async function ustrSection(ctx, q, onlyNew, limit) {
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const x of rows.slice(0, limit)) {
     out.push(`- ${x.baseline ? '' : '[신규] '}B · 게시 ${x.postedDate} · ${x.submitter} · ${(x.sectors ?? []).join('·') || '업종 낱말 없음'}${(x.companies ?? []).length ? ` · 본문에 ${x.companies.join('·')}` : ''}${x.baseline ? ' · 감시 시작 전 게시' : ''}`);
-    out.push(`   도켓: ${x.docketTitle ? `「${String(x.docketTitle).replace(/\s+/g, ' ').slice(0, 120)}」` : '제목 미조회'}(${x.docketId ?? '?'}) · 한국 ${x.korea ?? '?'}곳 · 출입 업종 대목 ${x.passages ?? '?'}곳 · ${x.pages ?? '?'}쪽`);
+    out.push(`   도켓: ${x.docketTitle ? `「${clipText(x.docketTitle, 120)}」` : '제목 미조회'}(${x.docketId ?? '?'}) · 한국 ${x.korea ?? '?'}곳 · 출입 업종 대목 ${x.passages ?? '?'}곳 · ${x.pages ?? '?'}쪽`);
     for (const e of (x.excerpts ?? []).slice(0, q ? 3 : 1)) out.push(`   대목: «${String(e).replace(/[\ufb00-\ufb06]/g, (l) => l.normalize('NFKC')).slice(0, q ? 620 : 360)}»`);   // 앞서 저장된 대목의 합자(ﬁ·ﬂ)도 글자로
     out.push(`   원문: ${x.url} · id ${x.id}`);
   }
@@ -525,8 +525,8 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
       // 12-13: 감시 대상은 라찰마시 공장인데 같은 법인의 두너우이바로시 사업장(노동자 숙소, Neumann János u. 3.) 대기 허가도 같은 등급으로 섞였다 — 주소에 라찰마시가 없으면 사업장 도시를 붙인다
       const huText = `${x.title ?? ''} ${x.summary ?? ''}`;
       const huTown = /rácalmás/i.test(huText) ? null : huText.match(/(?:\b\d{4}\s+)?([A-ZÁÉÍÓÖŐÚÜŰ][a-záéíóöőúüű]+),\s+[^,]{2,40}?\s(?:u\.|utca|tér|út)(?=[\s,.]|$)/)?.[1];
-      out.push(`- ${tag}${x.posted ?? '게시일 미기재'} · ${x.tier} · ${x.company} · 헝가리 · ${x.kindKo ?? '공고'}${huTown ? ` · 사업장 ${huTown}(라찰마시 공장 밖 — 주소 원문 확인)` : ''} · 「${String(x.title ?? '').slice(0, 300)}」`);
-      const facts = [x.summary && x.summary !== x.title && `안내 「${String(x.summary).slice(0, 300)}」`, x.category && `분류 ${x.category}`, x.source && `기관 ${x.source}`].filter(Boolean);
+      out.push(`- ${tag}${x.posted ?? '게시일 미기재'} · ${x.tier} · ${x.company} · 헝가리 · ${x.kindKo ?? '공고'}${huTown ? ` · 사업장 ${huTown}(라찰마시 공장 밖 — 주소 원문 확인)` : ''} · 「${clipText(x.title ?? '', 300)}」`);
+      const facts = [x.summary && x.summary !== x.title && `안내 「${clipText(x.summary, 300)}」`, x.category && `분류 ${x.category}`, x.source && `기관 ${x.source}`].filter(Boolean);
       if (facts.length) out.push(`   ${facts.join(' · ')}`);
       if (x.gloss) out.push(`   낱말 풀이(번역 아님): ${x.gloss}`);
       if (x.stale) out.push('   게시 14일 넘어 처음 보인 공고 — 목록에만(레이더에 안 올림)');
@@ -543,9 +543,9 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
     }
     if (x.country === '멕시코') {
       out.push(`- ${tag}${x.posted ?? (x.spanEnd ? `게재일 미기재(절에 적힌 기간 끝 ${x.spanEnd})` : '게재일 미기재')} · ${x.tier} · ${x.company}${how} · 멕시코 · ${x.kindKo ?? '관보 줄'} · 사업 열쇠 ${x.code} · 관보 ${x.gaceta ?? '?'}호`);
-      const facts = [x.promovente && `${x.matchedBy === '신청인' ? '신청인 칸' : '열쇠 뒤 칸(출입처는 신청인이 아님)'} 「${x.promovente}」`, x.section && `절 「${String(x.section).slice(0, 120)}」`].filter(Boolean);
+      const facts = [x.promovente && `${x.matchedBy === '신청인' ? '신청인 칸' : '열쇠 뒤 칸(출입처는 신청인이 아님)'} 「${x.promovente}」`, x.section && `절 「${clipText(x.section, 120)}」`].filter(Boolean);
       if (facts.length) out.push(`   ${facts.join(' · ')}`);
-      if (x.snippet) out.push(`   대목 「${String(x.snippet).slice(0, 300)}」`);
+      if (x.snippet) out.push(`   대목 「${clipText(x.snippet, 300)}」`);
       if (x.stale) out.push('   게재 14일 넘어 처음 보인 줄 — 목록에만(레이더에 안 올림)');
       out.push(`   원문: ${x.url}`);
       continue;
@@ -566,7 +566,7 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
     const steps = [x.started && `선별 절차 시작 ${x.started}`, x.result && `결론 ${x.result}`, x.authority && `허가 기관 ${x.authority}`].filter(Boolean);
     if (steps.length) out.push(`   ${steps.join(' · ')}`);
     if (x.gloss) out.push(`   낱말 풀이(번역 아님): ${x.gloss}`);
-    if (x.quote) out.push(`   본문 대목(출입처는 신청인이 아님): 「${String(x.quote).slice(0, 300)}」`);
+    if (x.quote) out.push(`   본문 대목(출입처는 신청인이 아님): 「${clipText(x.quote, 300)}」`);
     if (x.unreadPdf) out.push(`   PDF 못 읽음(${x.unreadPdf}) — 제목으로만 잡음`);
     if (x.stale) out.push('   게시 45일 넘어 새로 보인 공고 — 목록에만(레이더에 안 올림)');
     out.push(`   원문: ${x.url} · 게시 목록 ${doc.list ?? 'https://www.minv.sk/?EIA_za_oszp'}`);
@@ -610,7 +610,7 @@ export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
     const tag = newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : '';
     if (x.kind === 'approval') {
       out.push(`- ${tag}${x.decided || '승인일 미기재'} · ${x.tier} · ${x.company} · ${x.country ?? '중국'} · ${x.label ?? '시장감독관리총국 무조건 승인'} · 「${x.title}」`);
-      out.push(`   ${x.parties && x.parties !== x.title ? `참여 기업 「${String(x.parties).slice(0, 200)}」 · ` : ''}${x.week ? `주간 목록 「${x.week}」 · ` : ''}`
+      out.push(`   ${x.parties && x.parties !== x.title ? `참여 기업 「${clipText(x.parties, 200)}」 · ` : ''}${x.week ? `주간 목록 「${x.week}」 · ` : ''}`
         + `${x.published ? `연방관보 게재${x.pi ? ' 예정' : ''} ${x.published}(${x.notice ?? '?'}${x.span ? `, ${x.span} 조기 종결분` : ''}${x.pi ? ' — 사전 공개본' : ''}) · ` : ''}이름 찾은 곳 ${x.matchedBy ?? '사건 이름'}`);
       if (x.stale) out.push('   승인 14일 넘어 처음 보인 사건 — 목록에만(레이더에 안 올림)');
       out.push(`   원문: ${x.url}`);
@@ -618,7 +618,7 @@ export function mergerSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
     }
     out.push(`- ${tag}${x.posted ?? '공시일 미기재'} · ${x.tier} · ${x.company} · ${x.country ?? '중국'} · ${String(x.authority ?? '').replace(/\(총국[^)]*\)$/, '')} 간이 사건 공시 · 「${x.title}」`);
     out.push(`   의견 마감 ${x.commentUntil ?? '?'}(공시일+10일) · 이름 찾은 곳 ${x.matchedBy ?? '사건 이름'}`);
-    if (x.overview) out.push(`   거래 개요(공시표 원문): 「${String(x.overview).slice(0, 300)}」`);
+    if (x.overview) out.push(`   거래 개요(공시표 원문): 「${clipText(x.overview, 300)}」`);
     if (x.detailError) out.push(`   사건 화면·공시표 못 읽음(${x.detailError}) — 이름으로만 잡음`);
     if (x.stale) out.push('   공시 14일 넘어 처음 보인 사건 — 목록에만(레이더에 안 올림)');
     out.push(`   원문: ${x.url}${x.attachment ? ` · 공시표 ${x.attachment}` : ''}`);
@@ -719,7 +719,7 @@ export function indiaSection(doc, q = '', onlyNew = false, limit = 20, routine =
     + ` · 원천 NSE 공시 RSS ${c.status ?? '?'}${c.error ? `(${c.error})` : ''}${c.note ? ` · ${c.note}` : ''}${c.reset ? ` · ${c.reset}` : ''}`];
   for (const x of rows.slice(0, limit)) {
     out.push(`- ${newIds.has(x.id) ? '[신규] ' : x.baseline ? '[기준선] ' : ''}${x.tier} · ${String(x.published ?? '').slice(0, 16).replace('T', ' ')} KST · ${x.issuer} · ${x.subject || '종류 미기재'}`);
-    if (x.desc) out.push(`   설명: 「${String(x.desc).slice(0, 240)}」`);
+    if (x.desc) out.push(`   설명: 「${clipText(x.desc, 240)}」`);
     if (x.excerpt) {
       const body = stripLetterhead(x.excerpt);
       // 12-20: 예전 규칙으로 저장돼 면책 문구 끝 문장까지 안 닿은 첫머리는 그 문구를 보이지 않는다(수집기가 PDF를 한 번 다시 받아 고친다)
@@ -828,7 +828,7 @@ export function itcQuote(q, n) {
 export function itcText(o) {
   if (!o?.korea) return '';
   const label = o.korea === '섞임' ? '한국 관련 결과가 둘 이상(긍정·부정) — 원문 확인' : ITC_LABEL[o.phase]?.[o.korea] ?? o.korea;
-  return `한국산 ${label}${(o.dissent ?? []).length ? ` · 반대 의견: "${String(o.dissent[0]).slice(0, 120)}"` : ''}`;
+  return `한국산 ${label}${(o.dissent ?? []).length ? ` · 반대 의견: "${clipText(o.dissent[0], 120)}"` : ''}`;
 }
 export const productOf = (title) => String(title ?? '').split(/\s+From\s+/i)[0].replace(/^Certain\s+/i, '').trim().toLowerCase();
 
@@ -956,7 +956,7 @@ export function rateChangeText(x) {
 // 재심(종료·중간재심사) 사건·안건에 붙은 이름은 대개 원심 보도자료의 신청인이다(11-12 운영: 'PET 중간재심사'에 2024-10 원심 판정 보도자료의
 // 티케이케미칼) — 재심을 요청한 쪽은 다를 수 있어 그렇게 적는다.
 const applicantNote = (a, review = false) => (a?.names?.length
-  ? ` · 신청인(보도자료 「${String(a.title ?? '').slice(0, 30)}」${a.posted ? ` ${a.posted}` : ''} 첨부) ${a.names.join('·')}${a.beat?.length ? `(출입처 ${a.beat.join('·')})` : ''}`
+  ? ` · 신청인(보도자료 「${clipText(a.title ?? '', 30)}」${a.posted ? ` ${a.posted}` : ''} 첨부) ${a.names.join('·')}${a.beat?.length ? `(출입처 ${a.beat.join('·')})` : ''}`
     + (review ? ' — 재심 건: 그 보도자료 때 신청인(재심 요청인은 다를 수 있음)' : '')
   : '');
 // 신청인 이름으로도 찾게(11-12: company=LG화학·포스코로 그 회사가 신청한 사건·안건·보도자료)
@@ -1079,7 +1079,7 @@ export function edisSection(ed, q = '', limit = 15, showAll = false, fromIso = '
     out.push(`   제출 ${x.firmOrganization || x.filedBy}${party} · ${x.why}${(x.companies ?? []).length ? ` · 출입처 ${x.companies.join('·')}` : ''}`);
     out.push(`   사건: ${x.investigationTitle} (${x.investigationPhase}·${x.investigationStatus})`);
     if ((x.snippets ?? []).length) out.push(`   본문(${x.pages}쪽, 공개본 첫 첨부) 발췌: ${x.snippets.map((t) => `"${t}"`).join(' / ')}`);
-    if ((x.schedule ?? []).length) out.push(`   본문 속 기한: ${x.schedule.map((s) => `${s.date}("${String(s.quote ?? '').slice(0, 140)}")`).join(' / ')}`);
+    if ((x.schedule ?? []).length) out.push(`   본문 속 기한: ${x.schedule.map((s) => `${s.date}("${clipText(s.quote ?? '', 140)}")`).join(' / ')}`);
     else if (x.bodyError) out.push(`   본문 미확인(${x.bodyError})`);
     else if (String(x.securityLevel).toLowerCase() !== 'public') out.push('   비공개 문서 — 본문 없음(공개본은 뒤에 따로 올라온다)');
     out.push(`   원문: ${x.url} (EDIS 문서 번호 ${x.id})`);
@@ -1129,12 +1129,12 @@ export function thSection(doc, q = '', limit = 6, ctx = null, fromIso = '') {
   const out = [`\n[태국 무역구제 공고 · 한국산(태국이 거는 조치)·출입 업종 세이프가드 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ctx ? ageNote(ctx, doc.generatedAt) : ''}] 사건 ${cases.length}건`
     + ` · 원천 ${c.source ?? '태국 무역구제과'} ${c.status ?? '?'}(목록 ${c.returned ?? 0}건 중 한국·세이프가드 ${c.korea ?? 0}${c.pending ? ` · 사건 쪽 못 읽은 ${c.pending}건` : ''}${c.error ? `, ${c.error}` : ''})${doc.stale ? ' · ⚠ 이번 조회 실패, 직전 상태' : ''}`];
   for (const x of cases.slice(0, limit)) {
-    out.push(`- ${x.code} · ${x.productKo ?? '출입 업종 밖'} 「${String(x.product ?? '').slice(0, 70)}」 · 상태 「${x.status ?? '?'}」 · 목록 날짜 ${x.date || '?'}${x.read ? '' : ' · 사건 쪽 아직 못 읽음'}`);
+    out.push(`- ${x.code} · ${x.productKo ?? '출입 업종 밖'} 「${clipText(x.product ?? '', 70)}」 · 상태 「${x.status ?? '?'}」 · 목록 날짜 ${x.date || '?'}${x.read ? '' : ' · 사건 쪽 아직 못 읽음'}`);
     const duty = [x.koreaRate && `한국 세율 ${x.koreaRate}%(CIF 기준)`, (x.dutyFrom ?? []).length && `징수·담보 ${x.dutyFrom.join(', ')}~${x.dutyTo || '?'}`].filter(Boolean);
     if (duty.length) out.push(`   ${duty.join(' · ')}`);
-    if (x.latest) out.push(`   가장 최근 공고(태국어): 「${String(x.latest).slice(0, 160)}」`);
+    if (x.latest) out.push(`   가장 최근 공고(태국어): 「${clipText(x.latest, 160)}」`);
     // 12-13: 단계 날짜 칸에 같은 날짜가 두 번 적힌 공고가 있다(AD1005 16.1.1 '2026-06-08·2026-06-08') — 한 번만
-    if ((x.steps ?? []).length) out.push(`   최근 단계: ${x.steps.slice(-2).map((s) => `${s.no} ${[...new Set(s.dates ?? [])].join('·')} 「${String(s.label).slice(0, 70)}」`).join(' / ')}`);
+    if ((x.steps ?? []).length) out.push(`   최근 단계: ${x.steps.slice(-2).map((s) => `${s.no} ${[...new Set(s.dates ?? [])].join('·')} 「${clipText(s.label, 70)}」`).join(' / ')}`);
     // 11-21: 상태·공고·단계 이름이 태국어 그대로 — 아는 절차 낱말만 짚는다(번역 아님)
     const g = foreignGloss('th-trade', [x.status, x.latest, ...(x.steps ?? []).slice(-2).map((s) => s.label)].filter(Boolean).join(' '));
     if (g) out.push(`   ${g}`);
@@ -1308,8 +1308,8 @@ export function euOjSection(doc, q = '', limit = 5, ctx = null) {
       const p1 = f.notifiedOn && m.latest === 'notified' ? euMergerPhase1(f.notifiedOn) : null;
       out.push(`   신고 접수 ${f.notifiedOn ?? '?'}${f.deadline ? ` · 제3자 의견 마감 ${f.deadline}` : ''}${p1 ? ` · 1단계 심사 기한 ~${p1}(25근무일, 공휴일 미반영 · 시정 제안 땐 35근무일 — 결정은 집행위 일일 소식·사건 등록부에 관보보다 먼저)` : ''}${f.korea ? '' : ' · ⚠ 본문에 한국(Korea) 없음 — 이름만 같은 다른 회사일 수 있음'}`);
       if ((f.undertakings ?? []).length) out.push(`   당사자(공고 원문): ${f.undertakings.slice(0, 5).join(' / ')}`);
-      if (f.transaction) out.push(`   거래(원문): 「${String(f.transaction).slice(0, 400)}」`);
-      if (f.activities) out.push(`   사업 내용(원문): 「${String(f.activities).slice(0, 500)}」`);
+      if (f.transaction) out.push(`   거래(원문): 「${clipText(f.transaction, 400)}」`);
+      if (f.activities) out.push(`   사업 내용(원문): 「${clipText(f.activities, 500)}」`);
       const g = foreignGloss('eu-merger', [f.transaction, f.activities, (f.undertakings ?? []).join(' '), m.stages?.notified?.simplified ? 'simplified procedure' : ''].join(' '));
       if (g) out.push(`   ${g}`);
     } else if (m.factsError) out.push(`   사전 신고 본문 못 읽음(${m.factsError.error}, ${m.factsError.tries}번) — 원문에서 확인`);
@@ -1723,7 +1723,7 @@ async function tradeRemediesBody(ctx, args, squeezed = 0, raw = false) {
       if (x.rateTable) out.push(`   세율${rateText(x).replace(/^ · /, ' — ')}`);
       // 12-12: 정정 고시는 본문에 회사 이름이 없다 — '본문의 현대제철(0곳): "정정 대상 판정…의 세율 표"'가 본문 인용처럼 보였다. 이름 출처를 밝히고 정정 문장(원문)을 붙인다
       for (const n of (x.named ?? []).slice(0, 5)) out.push(x.namedVia && !n.mentions ? `   ${n.company}: 본문에 이름 없음 — ${x.namedVia}에서 온 이름` : `   본문의 ${n.company}(${n.mentions}곳): ${n.lines.map((l) => `"${l}"`).join(' / ')}`);
-      if (x.correction?.quote) out.push(`   정정 문장(원문): "${String(x.correction.quote).slice(0, 260)}"`);
+      if (x.correction?.quote) out.push(`   정정 문장(원문): "${clipText(x.correction.quote, 260)}"`);
       for (const t of (x.memoUnusual ?? []).slice(0, 3)) out.push(`   결정문 목차 — 흔치 않은 항목(관보 부록 원문): "${t}"`);
       for (const t of (x.memoNamed ?? []).slice(0, 3)) out.push(`   결정문 목차 — 출입처 이름(관보 부록 원문): "${t}"`);
       if (x.bodyError) out.push(`   본문 조회 실패(${x.bodyError}) — 업체명 미확인`);
@@ -2497,14 +2497,14 @@ export function citPriorCases(c, cases, max = 3) {
     .map((o) => ({ date: o.dateFiled, docket: o.docketNumber, caseName: o.caseName, same: Boolean(own) && citPlaintiff(o.caseName) === own, url: o.url }));
 }
 export const citPriorText = (list) => (list.length
-  ? `같은 출입처의 앞선 국제무역법원 접수(저장 120일 안): ${list.map((x) => `${String(x.date).slice(5)} ${x.docket ?? '?'} 「${String(x.caseName ?? '').slice(0, 80)}」${x.same ? '(같은 원고)' : ''}`).join(' · ')} — 다른 판정을 다투는 별건인지 소장으로 가린다(기존 기사가 앞선 사건을 다뤘을 수 있음)`
+  ? `같은 출입처의 앞선 국제무역법원 접수(저장 120일 안): ${list.map((x) => `${String(x.date).slice(5)} ${x.docket ?? '?'} 「${clipText(x.caseName ?? '', 80)}」${x.same ? '(같은 원고)' : ''}`).join(' · ')} — 다른 판정을 다투는 별건인지 소장으로 가린다(기존 기사가 앞선 사건을 다뤘을 수 있음)`
   : '');
 // 레이더 항목 글(단독 데스크는 글을 420자에서 자른다)용 짧은 꼴 — 다툰 판정 후보(긴 관보 제목) 앞에 둔다(12-07 운영: 데스크 화면에서 잘려 안 보였다)
 export const citPriorShort = (list) => (list.length
   ? `앞선 국제무역법원 접수(같은 출입처, 저장 120일 안): ${list.map((x) => `${String(x.date).slice(5)} ${x.docket ?? '?'}${x.same ? '(같은 원고)' : ''}`).join(' · ')} — 기존 기사가 앞선 사건을 다뤘을 수 있음`
   : '');
 export const citSuspectText = (list) => (list.length
-  ? `다툰 판정 후보(가설 — 소장 확인 전, 제소 기한은 관보 게재 30일): ${list.map((x) => `${String(x.date).slice(5)} 게재 「${String(x.title).slice(0, 140)}」(접수 ${x.days}일 앞${x.correction ? ' · 정정 고시 — 기한은 원 판정 게재일 기준' : ''})`).join(' · ')}`
+  ? `다툰 판정 후보(가설 — 소장 확인 전, 제소 기한은 관보 게재 30일): ${list.map((x) => `${String(x.date).slice(5)} 게재 「${clipText(x.title, 140)}」(접수 ${x.days}일 앞${x.correction ? ' · 정정 고시 — 기한은 원 판정 게재일 기준' : ''})`).join(' · ')}`
   : '');
 
 // 12-18 진행 중인 주요 소송 추적(tracked_cases.py): 사건마다 최근 기록(합의·승인·판결·대법원 회의 배정) — 설정은 data/tracked_cases.json
@@ -2609,7 +2609,7 @@ async function usLitigationBody(ctx, args, squeezed = 0) {
 
 // 12-07 미국 파산 사건 문서 속 출입처(us_litigation_watch.py bankruptcy): 당사자가 아닌 회사 채무자 파산 사건에서 문서 검색 대목에
 // 출입처 미국 법인 이름이 나온 것 — 대형 무담보 채권자 명단·신청서 A, 채권자·재산 목록·계약·매각·채권 신고 B, 그 밖 C(include_routine).
-export const bkDocLabel = (d) => `${d.entry != null ? `#${d.entry} ` : ''}「${String(d.desc ?? '?').slice(0, 90)}」${d.date ? `(${d.date})` : ''} · ${d.kind ?? '문서'}`;
+export const bkDocLabel = (d) => `${d.entry != null ? `#${d.entry} ` : ''}「${clipText(d.desc ?? '?', 90)}」${d.date ? `(${d.date})` : ''} · ${d.kind ?? '문서'}`;
 export function bankruptcySection(doc, q = '', limit = 20, onlyNew = false, routine = false) {
   if (!doc?.bankruptcy) return ['\n[미국 파산 사건 · 출입처 이름이 나온 문서(당사자 아님)] 아직 수집 전 — 다음 수집(평일 07:50) 이후'];
   const all = doc.bankruptcy.filter((x) => (!onlyNew || x.isNew) && matches(q, (x.beat ?? []).join(' '), x.debtor, x.kind, x.court));
@@ -3148,7 +3148,7 @@ export async function councilSection(ctx, q, days, limit, includeMinor = false) 
   for (const x of rows.slice(0, limit).map((r) => ({ ...r, meeting: councilMeetingName(r.meeting) }))) {
     const d = String(x.date ?? '');
     out.push(`- ${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.council} ${x.meeting ?? ''} · ${x.company}${x.old ? ' · 옛 회의(늦게 공개 — 사건 낱말 있지만 C)' : ''}${x.outside ? ' · 공장 없는 지역(사건 낱말 있지만 C)' : ''}${x.agenda ? ` · 안건 ${cut(x.agenda, 80)}` : ''}`);
-    for (const sn of (x.snippets ?? []).slice(0, 2)) out.push(`   대목: 「${String(sn).slice(0, 300)}」`);
+    for (const sn of (x.snippets ?? []).slice(0, 2)) out.push(`   대목: 「${clipText(sn, 300)}」`);
     out.push(`   원문: ${x.url || `회의록 번호 ${x.docid}(국회도서관 지방의정포털 검색)`}`);
   }
   // 12-13: 머리줄은 'N건'인데 limit 건만 보이고 끝나면 나머지가 없는 줄로 읽힌다(지방의회·국회 회의록·노조 성명 같음)
@@ -3183,7 +3183,7 @@ export async function assemblySection(ctx, q, days, limit, includeMinor = false)
   for (const x of rows.slice(0, limit).map((r) => (/위원회$/.test(String(r.committee ?? '').trim()) && /^위원회\s/.test(String(r.kind ?? '')) ? { ...r, kind: String(r.kind).replace(/^위원회\s+/, '') } : r))) {
     const d = String(x.date ?? '');
     out.push(`- ${x.tier} · ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} · ${x.committee} ${x.kind ?? ''} · ${x.company}${x.old ? ' · 옛 회의(늦게 읽음 — 사건 낱말 있지만 C)' : ''}${x.agenda ? ` · 안건 ${cut(x.agenda, 80)}` : ''}`);
-    for (const sn of (x.snippets ?? []).slice(0, includeMinor ? 3 : 2)) out.push(`   대목: 「${String(sn).slice(0, 360)}」`);
+    for (const sn of (x.snippets ?? []).slice(0, includeMinor ? 3 : 2)) out.push(`   대목: 「${clipText(sn, 360)}」`);
     out.push(`   원문: ${x.url ?? `회의록 ${x.pid}`}`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
@@ -3212,7 +3212,7 @@ export async function unionSection(ctx, q, days, limit, includeMinor = false) {
     `원천: ${(doc.checks ?? []).map((c) => `${c.source} ${c.status}${c.error ? `(${c.error})` : ''}${c.note ? `(${c.note})` : ''}`).join(' · ')}`];
   for (const x of rows.slice(0, limit)) {
     out.push(`- ${x.tier} · ${String(x.date ?? x.firstSeen ?? '').slice(0, 16).replace('T', ' ')} · ${x.board} · 「${x.title}」 · 출입처 ${(x.companies ?? [x.company]).join('·')}${x.inTitle ? '' : '(본문에만)'}`);
-    if (x.excerpt) out.push(`   앞부분: 「${String(x.excerpt).slice(0, 220)}」`);
+    if (x.excerpt) out.push(`   앞부분: 「${clipText(x.excerpt, 220)}」`);
     out.push(`   원문: ${x.url}`);
   }
   if (rows.length > limit) out.push(`… 남은 ${rows.length - limit}건(limit을 늘리거나 company로 좁히기)`);
@@ -4047,7 +4047,7 @@ async function execCheckSection(ctx, q, limit, brief = false) {
       const absent = (c.rosterAbsent ?? []).length ? ` · 그 회사 연말 등기임원 명단(${c.rosterAbsent.join('·')})에 없음 — 미등기였거나 다른 시기` : '';
       if (x.count) out.push(`   공식 제재(C): ${x.agency} ${x.org} 제재 ${x.count}건(${x.last && x.last !== x.first ? `${x.first}~${x.last}` : x.first}) · ${career} 재임 기간 미확인${absent} — 기간이 겹치는 것만 의미 있음${x.url ? ` · ${x.url}` : ''}`);
       else out.push(`   공식 제재${x.strong ? '' : '(C)'}: ${x.agency} ${x.date} ${x.org}${act ? ` — ${act}` : ''}${x.violation ? ` · 위반 기간 ${x.violation}${x.violationOutside ? '(재임 기간 밖)' : ''}` : ''}${x.detail ? ` · 공개안 못 읽음(${x.detail})` : ''} · ${career} ${x.timing !== 'overlap' ? '시점 미확인' : afterEnd ? `재임 끝(${c.end}) 뒤 제재 — 위반이 재임 중이었는지 원문 확인` : '기간 겹침'}${x.url ? ` · ${x.url}` : ''}`);
-      if (!x.count && x.ceoText) out.push(`     제재대상사실 최고 경영자 언급(공개안엔 이름 없음 — 그 사람이라는 근거 아님): 「${String(x.ceoText).slice(0, 160)}」`);
+      if (!x.count && x.ceoText) out.push(`     제재대상사실 최고 경영자 언급(공개안엔 이름 없음 — 그 사람이라는 근거 아님): 「${clipText(x.ceoText, 160)}」`);
     }
     out.push(`   원문: ${p.url}`);
   }
