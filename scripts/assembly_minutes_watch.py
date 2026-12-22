@@ -577,7 +577,14 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, extract=pdf
                                "text": (f"{tidy(x.get('CMIT_NM'))} {ttl} · {comp} 대목 「{snips[0][:260]}」"
                                         " · 국회 의안정보시스템 PDF · 결과보고서는 위원회 지적·요구, 처리결과보고서는 기관 설명 — 원문·회사 확인")})
     keep = (now - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
-    api_failed = sum(1 for e in errors if not e.startswith(("회의록 ", "부록 ", "보고서 ")))
+    api_errors = [e for e in errors if not e.startswith(("회의록 ", "부록 ", "보고서 "))]
+    api_failed = len(api_errors)
+    # 12-22: 12-22 09:50 KST까지 3번 연속 '상태 failed · 지켜보는 회의록 0'으로만 끝나 목록 조회가 왜 실패했는지
+    # (연결 시간 초과인지, 열린국회정보가 돌려준 오류 코드인지) 로그 어디에도 없었다 — 까닭별 횟수를 남긴다(주소·키는 안 적음).
+    api_reasons = {}
+    for e in api_errors:
+        why = e.split(":", 1)[1] if ":" in e else e
+        api_reasons[why] = api_reasons.get(why, 0) + 1
     status = "failed" if api_failed >= LOOKBACK_DAYS else "partial" if errors else "complete"
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "rulesV": RULES_V, "unreachV": UNREACH_V,
             "checks": [{"source": "열린국회정보 회의록(위원회·국정감사)", "status": "failed" if status == "failed" else "partial" if errors else "ok",
@@ -586,7 +593,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, extract=pdf
                         **({"unreachable": held} if down else {}),
                         "appendix": apx,
                         "reports": rep,
-                        "committees": list(WATCH), **({"error": "; ".join(errors[:4]) + (f" 외 {len(errors) - 4}" if len(errors) > 4 else "")} if errors else {})}],
+                        "committees": list(WATCH), **({"apiErrors": api_reasons} if api_reasons else {}), **({"error": "; ".join(errors[:4]) + (f" 외 {len(errors) - 4}" if len(errors) > 4 else "")} if errors else {})}],
             # 12-19: 원천이 하나라 private_store의 연결 오류 비율 표시(4곳 이상)가 붙지 않아, PDF 사이트에 닿지 않은 실행(12-19 09:50 7건)도
             # 다음 날 칸까지 기다렸다. 스스로 접속 장애를 적어 Cloudflare가 20분~3시간 뒤 한 번 다시 요청하게 한다(gh_runs.mjs RERUN_ON_OUTAGE)
             **({"networkOutage": {"down": 1, "of": 1, "what": "회의록 PDF 사이트", "held": held}} if down and held else {}),
@@ -632,6 +639,9 @@ def main():
     if not token:
         print("::warning title=assembly-minutes-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return
+    if c.get("apiErrors"):
+        reasons = " · ".join(f"{k} {v}번" for k, v in sorted(c["apiErrors"].items(), key=lambda kv: -kv[1])[:4])
+        print(f"::warning title=assembly-minutes-api::열린국회정보 목록 조회 실패 까닭 — {reasons}")
     if doc["status"] == "failed":
         sys.exit("국회 회의록 조회 실패 — 이전 결과 유지(0 아님)")
     status = private_store.put("assembly-minutes", doc, token)
