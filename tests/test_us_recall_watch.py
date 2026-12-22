@@ -204,6 +204,14 @@ class Watch(unittest.TestCase):
         x = next(x for x in self.go(pdf_text=text)["recalls"] if x["campaign"] == "26V698000")
         self.assertEqual(x["supplierBox"], "Takata (no longer exists)")
 
+    def test_an_empty_first_supplier_box_does_not_prefix_the_next_name_12_22(self):
+        # 26V821 (MINI) on 12-22: the first Component Manufacturer box was blank, so its Name ran into the next box's labels.
+        text = ("Component Manufacturer Tier of Supplier: Supplier Type: Name: Address: Country: Component Manufacturer Tier of Supplier: "
+                "Supplier Type: Name: Visteon Corporation Address: Visteonstrasse 4 Kerpen Country: Germany Involved Components")
+        x = next(x for x in self.go(pdf_text=text)["recalls"] if x["campaign"] == "26V698000")
+        self.assertEqual(x["suppliers"], [{"name": "Visteon Corporation", "country": "Germany"}])
+        self.assertEqual(x["supplierBox"], "Visteon Corporation (Germany)")
+
     def test_reports_are_read_once_and_new_items_marked(self):
         first = self.go()
         first["recalls"] = [x for x in first["recalls"] if x["campaign"] != "26V700000"]

@@ -192,8 +192,11 @@ def part573(campaign, *, get, sleep):
                          r"Part 573|U\.S\. Department)|$)", text, re.S):
         # A page break between the boxes inserts the form header ('Part 573 Safety Recall Report 26V663 The information …') — cut it.
         cut = lambda v: re.split(r"\s+(?:Part 573 Safety Recall Report|U\.S\. Department of Transportation|The information contained)", v)[0].strip()  # noqa: E731
-        sup = {"name": cut(m.group(1))[:120], "country": cut(m.group(2))[:60]}
-        if sup not in sups:
+        # 12-22 운영(26V821 MINI): 첫 공급사 칸이 비면 'Name:' 뒤가 다음 칸까지 이어져
+        # 'Address: Country: Tier of Supplier: Supplier Type: Name: Visteon Corporation'으로 읽혔다 — 마지막 'Name:' 뒤만 이름
+        name = re.split(r"\bName:\s*", cut(m.group(1)))[-1].strip()
+        sup = {"name": name[:120], "country": cut(m.group(2))[:60]}
+        if name and sup not in sups:
             sups.append(sup)
     # 나라 칸이 빈 보고서(12-12 운영: 26V791 벤츠·26V775 BMW 'Mercedes-Benz AG'·'BMW AG', 26V765 혼다 'Takata')는 다음 칸 머리
     # ('Involved Components Component Name 1: …'·'Part 573 Safety Recall Report …')가 나라로 읽혔다 — 빈 나라는 비워 둔다.
