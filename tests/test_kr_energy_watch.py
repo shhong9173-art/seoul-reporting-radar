@@ -174,6 +174,12 @@ class Energy(unittest.TestCase):
         self.assertEqual(doc["status"], "failed")
         self.assertEqual([x["id"] for x in doc["items"]], ["korec:x"])
 
+    def test_failed_sources_carry_their_reason_into_the_log_line_12_22(self):
+        # 12-21 06:40 전체 실패 때 알림이 '전기위원회 개최결과 failed'만 남겨 이유를 알 수 없었다
+        line = k.check_line([{"source": "전기위원회 개최결과", "status": "failed", "error": "ReadTimeout"},
+                             {"source": "원자력안전위원회 회의", "status": "ok", "returned": 3}])
+        self.assertEqual(line, "전기위원회 개최결과 failed(ReadTimeout) · 원자력안전위원회 회의 ok")
+
 
 if __name__ == "__main__":
     unittest.main()

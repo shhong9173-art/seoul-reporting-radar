@@ -379,6 +379,11 @@ def run(*, now, previous=None, get=None, post=None, sleep=time.sleep, nssc_sessi
             "baselineSince": (previous or {}).get("baselineSince") or stamp}
 
 
+def check_line(checks):
+    """Actions 알림 한 줄: 실패한 곳은 이유를 괄호로 붙인다(전체 실패면 저장하지 않으니 이 줄이 유일한 기록)."""
+    return " · ".join(f"{c['source']} {c['status']}" + (f"({c['error']})" if c.get("error") else "") for c in checks)
+
+
 def main():
     import private_store
     now = dt.datetime.now(KST)
@@ -396,13 +401,13 @@ def main():
     for x in doc["items"]:
         if x.get("isNew"):
             tiers[x["tier"]] = tiers.get(x["tier"], 0) + 1
-    print(f"::notice title=kr-energy::상태 {doc['status']} · " + " · ".join(f"{c['source']} {c['status']}" for c in doc["checks"])
+    print(f"::notice title=kr-energy::상태 {doc['status']} · " + check_line(doc["checks"])
           + f" · 새 항목 {tiers} · 보관 {len(doc['items'])}")
     if not token:
         print("::warning title=kr-energy-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return
     if doc["status"] == "failed":
-        sys.exit("전기위원회·원안위 전체 조회 실패 — 이전 결과 유지(0건 아님)")
+        sys.exit(f"전기위원회·원안위 전체 조회 실패({check_line(doc['checks'])}) — 이전 결과 유지(0건 아님)")
     status = private_store.put("kr-energy", doc, token)
     print(f"::notice title=kr-energy-push::기자 전용 저장소 전송 HTTP {status}")
     if status != 200:
