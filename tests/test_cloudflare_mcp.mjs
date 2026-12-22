@@ -12213,6 +12213,20 @@ test('수집 상태(12-19): 오류 글 없이 곳 수만 적는 일부 실패(�
   assert.doesNotMatch(h, /ConnectionError/);
 });
 
+// 12-22 운영: 부정당제재 '4회 연속 실패, 12-18 11:20부터'만 보였는데 실제로는 매일 50곳 중 4곳 안팎만 못 읽음(곳도 날마다 다름)
+test('수집 상태(12-22): 연속 실패 표시가 붙은 일부 실패도 이번 실행에 몇 곳 중 몇 곳을 못 읽었는지 붙인다', async () => {
+  const opts = PRIVATE();
+  const post = (at, ok, n) => worker.fetch(new Request(ORIGIN + '/ingest/procurement-sanctions', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'procurement_sanctions/v1', generatedAt: at, status: 'partial',
+      checks: [{ source: '나라장터 부정당제재업체', status: 'partial', returned: 0, calls: 60, ok, of: 50, errors: { ConnectionError: n } }],
+      counts: {}, fields: [], companies: [], events: [], rules: [] }) }), opts.env, {});
+  await post('2026-12-18T11:27:00+09:00', 46, 4);
+  await post('2026-12-19T11:27:00+09:00', 47, 3);
+  assert.equal((await post('2026-12-22T11:27:00+09:00', 46, 4)).status, 200);
+  const h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-22T05:00:00Z') })).text;
+  assert.match(h, /나라장터 부정당제재업체 — 3회 연속 실패, 12-18 11:27부터 — 50곳 중 4곳 못 읽음\(연결 실패 4\) · 다음 실행에 다시/);
+});
+
 test('수집 상태(12-19): 해외 법인 인사 — 늘 읽히던 화면이 거의 빈 채로 온 것은 이유를 붙임', async () => {
   const opts = PRIVATE();
   const note = '늘 읽히던 화면이 거의 빈 채로 옴(글 줄 2 · 지난번 이름 5명) — 일시 응답·확인 화면일 수 있음, 지난 명단 그대로 · 다음 실행에 다시(끝에 30초 뒤 다시 봐도 같음)';

@@ -3229,7 +3229,10 @@ function health(ctx, docs) {
     // 12-19: 국회 회의록이 'n회 연속 실패, 언제부터'로만 보여 회의록 PDF 사이트에 닿지 않아 미룬 것(넘기지 않음 · 다음 실행에 다시)인지
     // 안 보였다(12-19 09:50·13:05 실행 7건) — 수집기가 적은 미룬 수(unreachable)를 붙인다
     const held = (c) => (Number(c.unreachable) > 0 ? ` · 회의록 PDF 사이트 접속 안 됨 — ${c.unreachable}건 미룸(넘기지 않음) · 다음 실행에 다시` : '');
-    const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? held(c) : tail(c)}`;
+    // 12-22: 나라장터 부정당제재가 매일 50곳 중 몇 곳만 못 읽는데(12-22 46/50, 못 읽은 곳도 날마다 다름) 3번째부터 '4회 연속 실패, 언제부터'만
+    // 보여 원천 전체가 나흘째 안 되는 것처럼 읽혔다 — 이번 실행이 일부 실패면 연속 표시 뒤에도 이번에 몇 곳을 못 읽었는지(why) 붙인다(미룬 수가 붙는 국회 회의록은 그것만)
+    const partialNow = (c) => (c.status === 'partial' ? why(c) : '');
+    const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? held(c) || partialNow(c) : tail(c)}`;
     const head = (c) => String(c.source ?? '').split(' ')[0];
     const bunch = new Map();
     for (const c of shown) if (!streakNote(c) && String(c.source ?? '').includes(' ')) bunch.set(head(c), [...(bunch.get(head(c)) ?? []), c]);
