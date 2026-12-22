@@ -552,5 +552,21 @@ class Local(unittest.TestCase):
         self.assertIsNone(w.parse_cells("<script>", ["제목"]))
 
 
+    def test_ssl_error_says_why_12_22(self):
+        # 12-22 동해시 SSLError 4회 — 까닭(만료·중간 인증서 빠짐 등)을 붙인다. 연결 장애 집계(NET_ERRORS)에는 안 섞인다.
+        class SSLError(Exception):
+            pass
+        chain = SSLError("HTTPSConnectionPool(host='eminwon.dh.go.kr', port=443): Max retries exceeded (Caused by SSLError("
+                         "SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: "
+                         "unable to get local issuer certificate (_ssl.c:1006)')))")
+        self.assertEqual(w.error_kind(chain), "SSLError·중간 인증서 빠짐")
+        self.assertEqual(w.error_kind(SSLError("certificate verify failed: certificate has expired")), "SSLError·인증서 만료")
+        self.assertEqual(w.error_kind(SSLError("EOF occurred in violation of protocol")), "SSLError")
+        self.assertNotIn(w.error_kind(chain), w.NET_ERRORS)
+
+        class ReadTimeout(Exception):
+            pass
+        self.assertEqual(w.error_kind(ReadTimeout("x")), "ReadTimeout")
+
 if __name__ == "__main__":
     unittest.main()
