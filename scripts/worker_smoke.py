@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 import sys
 import time
 
@@ -137,7 +138,100 @@ def run(post, get, env, sleep=time.sleep, out=print):
     return 1 if fails or deploy == "failure" else 0
 
 
+# 12-23 보안 점검: 공개로 열리면 안 되는 길이 운영에서 닫혀 있는지 3시간마다 본다. 상태 번호만 남긴다(본문·주소·토큰은 찍지 않는다).
+# 공개 도구 목록은 cloudflare/mcp.mjs의 access: 'public'과 같아야 한다(tests/test_worker_smoke.py가 맞춰 본다).
+PUBLIC_TOOLS = frozenset({"radar_big_picture", "radar_clues", "radar_stats", "dandok_monitor", "governance_changes",
+                          "earnings_compare", "radar_health", "news_check", "source_document", "candidate_check"})
+BIG_BODY = 300_000   # 공개 연결 본문 상한(256KB, cloudflare/mcp.mjs BODY_MAX)보다 크게
+
+
+def exposure(post, get, out=print, fake=None):
+    """→ 0(모두 닫힘) | 1(열린 곳·확인 못 한 곳 있음). 틀린 열쇠는 매번 새 난수(진짜 열쇠일 수 없다)."""
+    fake = fake or secrets.token_urlsafe(32)
+    h = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": ps.UA}
+
+    def hit(fn, path, **kw):
+        try:
+            return fn(f"{ps.WORKER}{path}", timeout=30, **kw)
+        except Exception as e:  # noqa: BLE001 — 예외 글에는 주소가 들어갈 수 있어 종류만
+            return type(e).__name__
+
+    def code(r):
+        return r.status_code if hasattr(r, "status_code") else f"요청 실패({r})"
+
+    def body(r):
+        try:
+            return r.json()
+        except Exception:  # noqa: BLE001
+            return None
+
+    fails, closed = [], 0
+    # 1) 공개 연결 도구 목록에 기자 전용 도구가 없어야 한다
+    r = hit(post, "/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers=h)
+    b = body(r)
+    names = {t.get("name") for t in ((b or {}).get("result") or {}).get("tools", []) if isinstance(t, dict)} if isinstance(b, dict) else set()
+    if not names:
+        fails.append(f"공개 연결 도구 목록을 못 읽음({code(r)}) — 미확인")
+    elif names - PUBLIC_TOOLS:
+        fails.append(f"공개 연결에 기자 전용 도구가 보임: {', '.join(sorted(names - PUBLIC_TOOLS))}")
+    else:
+        closed += 1
+    # 2) 공개 연결로 기자 전용 도구를 부르면 '없는 도구'로 거절해야 한다(실행 없음)
+    r = hit(post, "/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "scoop_desk", "arguments": {}}}, headers=h)
+    b = body(r)
+    if isinstance(b, dict) and (b.get("error") or {}).get("code") == -32602:
+        closed += 1
+    else:
+        fails.append(f"공개 연결의 기자 전용 도구 호출이 거절되지 않음({code(r)})")
+    # 3) 틀린 열쇠·열쇠 없음은 모두 404(경로가 있는지도 알리지 않는다)
+    auth = {"Authorization": f"Bearer {fake}"}
+    for label, fn, path, kw in (
+        ("커넥터 틀린 토큰", post, f"/mcp/{fake}", {"json": {"jsonrpc": "2.0", "id": 3, "method": "tools/list"}, "headers": h}),
+        ("기자 전용 화면 틀린 토큰", get, f"/r/{fake}", {}),
+        ("홈페이지 조각 틀린 열쇠", get, f"/b/{fake[:32]}", {}),
+        ("수집기 받는 길 열쇠 없음", get, "/ingest/scoop-screen", {}),
+        ("수집기 받는 길 틀린 토큰", get, "/ingest/kr-official", {"headers": auth}),
+        ("보도 대조 목록 틀린 토큰", get, "/ingest/radar-items", {"headers": auth}),
+        ("번역 틀린 토큰", post, "/ingest/translate", {"json": {}, "headers": auth}),
+        ("중계 틀린 토큰", get, "/ingest/relay?url=https%3A%2F%2Fwww.gov.br%2F", {"headers": auth}),
+        ("기자 컴퓨터 올리기 틀린 열쇠", post, "/upload/browser", {"data": "{}", "headers": auth}),
+    ):
+        c = code(hit(fn, path, **kw))
+        if c == 404:
+            closed += 1
+        else:
+            fails.append(f"{label}: {c}(404여야)")
+    # 4) 로그인 잠금: 세션 없는 /auth/check가 401이면 로그인 설정됨 → 열쇠 없는 조각(/b/open)·세션 없는 조각(/b/me)도 401이어야 한다.
+    #    503이면 로그인 비밀값이 없는 것 — /b/open 공개는 11-01 기자 결정(로그인 설정 전까지)이라 경고만 남긴다
+    chk = code(hit(get, "/auth/check"))
+    if chk == 401:
+        login = "로그인 설정됨"
+        for label, path in (("열쇠 없는 조각(/b/open)", "/b/open"), ("세션 없는 조각(/b/me)", "/b/me")):
+            c = code(hit(get, path))
+            if c == 401:
+                closed += 1
+            else:
+                fails.append(f"{label}: {c}(로그인 설정 뒤에는 401이어야)")
+    elif chk == 503:
+        login = f"로그인 비밀값 없음 — 열쇠 없는 조각(/b/open) {code(hit(get, '/b/open'))}"
+        out(f"::warning title=worker-smoke-exposure::{login}(11-01 기자 결정: 로그인 설정 전까지 공개) — 기자 전용 레이더 카드가 누구에게나 보인다")
+    else:
+        login = "로그인 상태 미확인"
+        fails.append(f"로그인 확인(/auth/check) {chk} — 미확인")
+    # 5) 공개 연결의 큰 본문은 읽지 않고 413
+    c = code(hit(post, "/mcp", data=json.dumps({"jsonrpc": "2.0", "id": 4, "method": "ping", "params": {"pad": "x" * BIG_BODY}}), headers=h))
+    if c == 413:
+        closed += 1
+    else:
+        fails.append(f"공개 연결 큰 본문({BIG_BODY // 1000}KB): {c}(413이어야)")
+    out(f"::notice title=worker-smoke-exposure::공개 경로 점검 — 닫힘 {closed}곳 · 열림·미확인 {len(fails)}곳 · {login}")
+    for f in fails:
+        out(f"::error title=worker-smoke-exposure::{f} — 기자 전용 자료가 공개로 열렸을 수 있다(방금 넣은 Worker 코드의 access·열쇠 확인을 본다)")
+    return 1 if fails else 0
+
+
 if __name__ == "__main__":
     import requests
 
-    sys.exit(run(requests.post, requests.get, os.environ))
+    code = run(requests.post, requests.get, os.environ)
+    sys.exit(exposure(requests.post, requests.get) or code)
