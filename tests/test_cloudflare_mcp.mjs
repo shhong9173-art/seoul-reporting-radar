@@ -2251,7 +2251,7 @@ test('trade_remedies ktc: meeting agenda before the meeting, recent cases with l
   assert.match(r.text, /최근 보도자료: 무역위, 중국산 아연도금냉연, 옵셋인쇄판 덤핑조사 최종판정\(2026-10-26\) \[신청인\(첨부 PDF\) 중국산 아연도금냉연: 동국씨엠·케이지스틸·세아씨엠\(출입처 동국씨엠·KG스틸\)\]/);
   // 11-12 판정 예고: 사건·안건에 보도자료 신청인
   assert.match(r.text, /의결\(출입 업종 품목\): 중국산 석도강판의 덤핑사실및국내산업피해유무 예비판정\(원심\) · 신청인\(보도자료 「무역위, 중국산 석도강판 덤핑조사 개시」 2026-07-14 첨부\) 케이지스틸·테스트석도\(출입처 KG스틸\)/);
-  assert.match(r.text, /구제 23-2026-9호 · 중국산 무계목강관[^\n]* · 신청인\(보도자료 「무역위, 중국산 아연도금냉연, 옵셋인쇄판 덤핑조사 최종…」 2026-10-26 첨부\) 일진제강\n/);
+  assert.match(r.text, /구제 23-2026-9호 · 중국산 무계목강관[^\n]* · 신청인\(보도자료 「무역위, 중국산 아연도금냉연, 옵셋인쇄판 덤핑조사…」 2026-10-26 첨부\) 일진제강\n/);
   assert.doesNotMatch(r.text, /EU 철강 쿼터/);
   const steel = await call('trade_remedies', { section: 'ktc', company: '석도' }, opts);
   assert.doesNotMatch(steel.text, /커넥티드/);
@@ -9056,6 +9056,26 @@ test('인도 법인 공시(12-22): 보도 대조 낱말은 사건 낱말 — 인
   for (const id of ['nse:land.pdf', 'nse:price.pdf', 'nse:rnd.pdf', 'nse:misc.pdf']) {
     assert.deepEqual([chk(id).places, chk(id).must], [['인도'], ['인도']], id);
   }
+});
+
+test('12-22 인도 법인 공시 화면: 설명·첨부 첫머리를 단어 중간이 아니라 띄어쓰기에서 자른다', async () => {
+  const opts = PRIVATE();
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  // 12-22 운영 꼴: 「… Wholly Owned Subsid…」·「… Telangana Industrial Infrastructure Corporation Limit」로 끊겼다
+  const desc = 'Hyundai Motor India Limited has informed the Exchange about Intimation under Regulation 30 of the SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015 ( SEBI Listing Regulations ) Allotment of Land to Wholly Owned Subsidiary';
+  const lead = 'Sub: Allotment of Land to Wholly Owned Subsidiary we wish to inform you that ';
+  const excerpt = lead + 'x'.repeat(400 - lead.length - ' Telangana Industrial Infrastructure Corporation Limit'.length) + ' Telangana Industrial Infrastructure Corporation Limited for land';
+  assert.equal(desc.slice(0, 240).endsWith('Subsid'), true);
+  assert.equal(excerpt.slice(0, 400).endsWith('Corporation Limit'), true);
+  const x = { id: 'nse:HMILNSE_land.pdf', company: '현대차(인도 법인)', issuer: 'Hyundai Motor India Limited', subject: 'General Updates', desc, tier: 'A',
+    published: now, url: 'https://nsearchives.nseindia.com/corporate/HMILNSE_land.pdf', firstSeen: now, excerpt };
+  const doc = { schema: 'india_filings/v1', generatedAt: now, status: 'complete', span: { oldest: now, newest: now },
+    checks: [{ source: 'NSE 공시 RSS', status: 'ok', returned: 1405 }], filings: [x], events: [], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/india-filings', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const nse = await call('partner_filings', { source: 'NSE' }, opts);
+  assert.match(nse.text, /\( SEBI Listing Regulations \) Allotment of Land to Wholly Owned…」\n/);
+  assert.match(nse.text, /Telangana Industrial Infrastructure Corporation…」\n/);
+  assert.doesNotMatch(nse.text, /Subsid…|Limit」/);
 });
 
 test('인도 법인 공시(india-filings): radar_today에 설비 A·이사회 B, 대조 낱말에 인도 필수, partner_filings 구역(NSE)', async () => {
