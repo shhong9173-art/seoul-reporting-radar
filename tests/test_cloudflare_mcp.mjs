@@ -6967,6 +6967,10 @@ test('us_recalls: NHTSA full-file recalls with Korean links reach A; imports alo
   assert.deepEqual(usRecallModels('VOLKSWAGEN TIGUAN 2025, ATLAS 2025'), ['티구안', '아틀라스']);
   // 12-22: 미니 26V821000 — 영문 그대로(CLUBMAN) 찾으면 국내 기사(미니 쿠퍼·컨트리맨 리콜)를 못 맞춘다
   assert.deepEqual(usRecallModels('CLUBMAN 2021~2024, COOPER 2021~2024, COOPER CONVERTIBLE 2021~2024, COOPER S 2021~2024, COUNTRYMAN 2021~2024'), ['쿠퍼', '컨트리맨', '클럽맨']);
+  // 12-22: 단종·수출명 현대차·기아는 국내명을 앞세운다 — 대조 질의가 'AZERA 리콜'·'OPTIMA 리콜'이 되면 국내 기사와 안 맞는다
+  assert.deepEqual(usRecallModels('HYUNDAI AZERA 2012~2017, ACCENT 2012~2017, VELOSTER N 2019~2022'), ['벨로스터', '엑센트', '그랜저', '아제라']);
+  assert.deepEqual(usRecallModels('KIA OPTIMA 2016~2020, CADENZA 2017~2020'), ['K5', '옵티마', 'K7', '카덴자']);
+  assert.deepEqual(usRecallModels('KIA SEDONA 2016~2021, STINGER 2018~2023'), ['카니발', '세도나', '스팅어']);
   assert.ok(countForms(810592).includes('81만'));
   assert.ok(!countForms(52000).includes('5만'));
   const honda = usRecallHint({ models: 'ACCORD 2013, CIVIC 2012~2013, CR-V 2012~2013', affected: 810592 }, [{ role: '제조사(출입처 브랜드)', name: '혼다' }]);
