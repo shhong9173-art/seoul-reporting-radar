@@ -1685,6 +1685,21 @@ class AlabamaCommerceNews(unittest.TestCase):
         self.assertEqual([(e["id"], e["tier"], e["kind"], e["company"]) for e in ev], [("alcom:hl-mando-expands-opelika-plant", "B", "주 경제개발청 보도자료", "HL만도")])
         self.assertIn("앨라배마 상무부(Made in Alabama) 소식(2026-12-05) 「HL Mando expands Opelika plant, adding 120 jobs」", ev[0]["text"])
 
+    def test_zero_rows_say_whether_page_was_a_check_screen_12_22(self):
+        # 12-22: 앨라배마 두 곳이 'HTTP 200인데 0줄'로만 실패 — 형식 바뀜인지 확인 화면인지 기록에 남긴다
+        now = dt.datetime(2026, 12, 22, 7, 0, tzinfo=KST)
+        check = "<html><head><title>Just a moment...</title></head><body><div id='cf-chl-widget'></div></body></html>"
+        get, _ = fake({"pa1026-1"}, al=check, alwarn="<html><head><title>WARN List | Alabama</title></head><body><p>moved</p></body></html>")
+        doc = w.run(now, None, get=get, sleep=lambda s: None)
+        al = next(c for c in doc["checks"] if c["source"].startswith("앨라배마 상무부"))
+        self.assertEqual(al["status"], "failed")
+        self.assertIn("글 목록 0줄 — 형식 바뀜일 수 있음(제목 Just a moment... · ", al["error"])
+        self.assertIn("확인 화면 표시: Cloudflare 확인 화면", al["error"])
+        aw = next(c for c in doc["checks"] if c["source"].startswith("앨라배마 대량 해고"))
+        self.assertEqual(aw["status"], "failed")
+        self.assertIn("표 0줄 — 형식 바뀜일 수 있음(제목 WARN List | Alabama · ", aw["error"])
+        self.assertNotIn("확인 화면", aw["error"])
+
     def test_http_403_pages_are_probes_not_failures_12_06(self):
         now = dt.datetime(2026, 12, 6, 7, 0, tzinfo=KST)
         base, _ = fake({"pa1026-1"})
