@@ -1,22 +1,135 @@
 {
-  "generatedAt": "2026-12-22T08:15:45+09:00",
-  "dartSourceGeneratedAt": "2026-12-22T08:15:28+09:00",
+  "generatedAt": "2026-12-23T08:13:53+09:00",
+  "dartSourceGeneratedAt": "2026-12-23T08:13:31+09:00",
   "status": "reporter_review_not_exclusive",
-  "sourceItemCount": 6,
+  "sourceItemCount": 7,
   "sourceCompanyChecks": 13,
   "uninspectedDartListCount": 0,
-  "reviewedEvents": 6,
+  "reviewedEvents": 7,
   "reviewLimit": 9,
   "unreviewedDartItems": 0,
   "mediaLookupFailedEvents": 0,
-  "correctionsWithoutVerifiedOriginal": 2,
+  "correctionsWithoutVerifiedOriginal": 3,
   "independentlyComparedMaterialFields": 0,
-  "issuerOnlyMaterialRowsForReview": 2,
-  "recentIssuerOnlyCorrectionFilings": 1,
+  "issuerOnlyMaterialRowsForReview": 5,
+  "recentIssuerOnlyCorrectionFilings": 2,
   "confirmedScoops": 0,
   "approvedArticles": 0,
   "warning": "언론 기사 검색 결과가 없는 것은 미보도 증명 아님. 정정공시 원번호/원문 독립 확인 없는 변경은 표시하지 않음. 기업 계약·실제 물량 영향은 직접 취재 필요.",
   "items": [
+    {
+      "id": "DART:20261222800781",
+      "company": "효성중공업",
+      "receiptNo": "20261222800781",
+      "published": "20261222",
+      "category": "공급계약",
+      "headline": "효성중공업 · [기재정정]단일판매ㆍ공급계약체결",
+      "officialSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222800781",
+      "officialSourceStatus": "original_not_verified",
+      "isCorrection": true,
+      "originalReceiptNo": null,
+      "originalSourceUrl": null,
+      "comparisonStatus": "original_unverified_no_comparison",
+      "materialFieldChanges": [],
+      "issuerCorrectionTableStatus": "issuer_table_material_changes_for_review",
+      "issuerDeclaredMaterialChanges": [
+        {
+          "fieldLabel": "2. 계약내역 - 계약금액(원)",
+          "before": "425,449,781,072",
+          "after": "509,534,580,064",
+          "category": "amount",
+          "basis": "issuer_reported_amendment_table_only",
+          "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222800781",
+          "originalDocumentCompared": false,
+          "commercialEffectVerified": false,
+          "sameEventPriorCoverageVerified": false,
+          "oneSideUnspecified": false
+        },
+        {
+          "fieldLabel": "5. 계약기간 - 시작일",
+          "before": "-",
+          "after": "2023-02-15",
+          "category": "contract_period",
+          "basis": "issuer_reported_amendment_table_only",
+          "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222800781",
+          "originalDocumentCompared": false,
+          "commercialEffectVerified": false,
+          "sameEventPriorCoverageVerified": false,
+          "oneSideUnspecified": true
+        },
+        {
+          "fieldLabel": "5. 계약기간 - 종료일",
+          "before": "-",
+          "after": "2026-12-30",
+          "category": "contract_period",
+          "basis": "issuer_reported_amendment_table_only",
+          "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222800781",
+          "originalDocumentCompared": false,
+          "commercialEffectVerified": false,
+          "sameEventPriorCoverageVerified": false,
+          "oneSideUnspecified": true
+        }
+      ],
+      "revisionEditorialClass": "issuer_stated_change_recent_needs_original_and_press",
+      "officialPublishedWithinLast3Days": true,
+      "correctionDateIsNotFreshNews": false,
+      "unambiguousCurrentDocumentFields": {},
+      "currentDocumentFieldEvidence": {},
+      "conflictingDocumentFields": [],
+      "documentTablesExamined": null,
+      "fieldValuesAreIssuerTextNotIndependentCommercialProof": true,
+      "pressIndexStatus": "indexed_possible_articles_require_fulltext",
+      "pressSearchCompleted": true,
+      "pressSearchQueries": [
+        {
+          "query": "\"20261222800781\"",
+          "status": "no_index_hits",
+          "articles": [],
+          "errorType": null
+        },
+        {
+          "query": "\"효성중공업\" \"공급계약\"",
+          "status": "hits",
+          "articles": [
+            {
+              "title": "효성중공업, 부패방지경영시스템 국제인증 획득 - 메트로신문",
+              "url": "https://www.metroseoul.co.kr/article/20261222501275",
+              "publishedAt": "2026-12-22T20:45:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
+              "title": "한화에어로스페이스, 8612억원 규모 대공포 ‘천호’ 양산 계약 - 메가경제",
+              "url": "https://www.megaeconomy.co.kr/news/newsview.php?ncode=1065589071212620",
+              "publishedAt": "2026-12-22T15:00:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
+              "title": "대전사회서비스원 노인복지관, 어르신들 겨울나기 지원 - 뉴스핌",
+              "url": "https://www.newspim.com/news/view/20261222000966",
+              "publishedAt": "2026-12-22T07:37:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            }
+          ],
+          "errorType": null
+        }
+      ],
+      "indexedArticleCount": 3,
+      "possiblePreOrSameFilingDayIndexedCount": 3,
+      "exactReceiptNumberIndexLead": false,
+      "priorCoverageOfSameContractVerified": false,
+      "companyImpactVerified": false,
+      "actualShipmentChangeVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "정정문 자체의 전후 기재 차이 발견: 실제 원공시·이전 정정문 대조 및 최초 공개 시점 확인(현재 원공시 직접 대조 미완료)",
+        "원공시 접수번호가 정정문에 명시됐는지 추가 확인(동일 날짜 추정 연결 금지)",
+        "기보도 전문 원문과 동일 계약 여부 확인",
+        "공시 계약 상대방·금액·기간·실제 효력 별도 검증",
+        "해당 출입처 사업부·납품 물량·매출 영향 직접 답변"
+      ],
+      "warnings": "공개 공시/뉴스 RSS 색인 참고자료. 검색 미발견=미보도 증거 아님. 원공시 번호 확인 전 변경 확정 금지."
+    },
     {
       "id": "DART:20261221800125",
       "company": "엘에스일렉트릭",
@@ -68,21 +181,21 @@
           "status": "hits",
           "articles": [
             {
+              "title": "전력기기 넘어 냉각까지…LS일렉트릭, AI 데이터센터 공략 가속 - financialpost",
+              "url": "https://www.financialpost.co.kr/news/articleView.html?idxno=308217",
+              "publishedAt": "2026-12-22T20:41:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
               "title": "LS일렉트릭, 영국 Widow Hill BESS 프로젝트 계약 기간 2027년 9월까지 연장 - fajournal.com",
               "url": "https://www.fajournal.com/news/articleView.html?idxno=21737",
               "publishedAt": "2026-12-21T17:46:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             },
             {
-              "title": "③ AI거품론에도 일감 2배 - 더스탁",
-              "url": "https://www.the-stock.kr/news/articleView.html?idxno=34142",
-              "publishedAt": "2026-12-21T13:05:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "반도체·AI 투자 몰리는 텍사스…K전력기기 계약한도 1조원 추진 - 뉴스토마토",
-              "url": "https://www.newstomato.com/ReadNews.aspx?no=1324818",
-              "publishedAt": "2026-12-20T13:39:00+09:00",
+              "title": "LS전선, 미국 버지니아에 희토류 영구자석·동 소재 생산기지 구축 - 일요주간",
+              "url": "https://www.ilyoweekly.co.kr/news/newsview.php?ncode=1065571912338021",
+              "publishedAt": "2026-12-21T15:40:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             }
           ],
@@ -90,7 +203,7 @@
         }
       ],
       "indexedArticleCount": 3,
-      "possiblePreOrSameFilingDayIndexedCount": 3,
+      "possiblePreOrSameFilingDayIndexedCount": 2,
       "exactReceiptNumberIndexLead": false,
       "priorCoverageOfSameContractVerified": false,
       "companyImpactVerified": false,
@@ -157,21 +270,21 @@
           "status": "hits",
           "articles": [
             {
+              "title": "전력기기 넘어 냉각까지…LS일렉트릭, AI 데이터센터 공략 가속 - financialpost",
+              "url": "https://www.financialpost.co.kr/news/articleView.html?idxno=308217",
+              "publishedAt": "2026-12-22T20:41:00+09:00",
+              "indexResultNotVerifiedSameEvent": true
+            },
+            {
               "title": "LS일렉트릭, 영국 Widow Hill BESS 프로젝트 계약 기간 2027년 9월까지 연장 - fajournal.com",
               "url": "https://www.fajournal.com/news/articleView.html?idxno=21737",
               "publishedAt": "2026-12-21T17:46:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             },
             {
-              "title": "③ AI거품론에도 일감 2배 - 더스탁",
-              "url": "https://www.the-stock.kr/news/articleView.html?idxno=34142",
-              "publishedAt": "2026-12-21T13:05:00+09:00",
-              "indexResultNotVerifiedSameEvent": true
-            },
-            {
-              "title": "반도체·AI 투자 몰리는 텍사스…K전력기기 계약한도 1조원 추진 - 뉴스토마토",
-              "url": "https://www.newstomato.com/ReadNews.aspx?no=1324818",
-              "publishedAt": "2026-12-20T13:39:00+09:00",
+              "title": "LS전선, 미국 버지니아에 희토류 영구자석·동 소재 생산기지 구축 - 일요주간",
+              "url": "https://www.ilyoweekly.co.kr/news/newsview.php?ncode=1065571912338021",
+              "publishedAt": "2026-12-21T15:40:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             }
           ],
@@ -284,21 +397,21 @@
           "status": "hits",
           "articles": [
             {
-              "title": "삼성전자, '메모리 피크아웃' 정면돌파…생산·설비투자 셈법은 - financialpost",
-              "url": "https://www.financialpost.co.kr/news/articleView.html?idxno=307884",
-              "publishedAt": "2026-12-21T15:50:00+09:00",
+              "title": "효성중공업, 부패방지경영시스템 국제인증 획득 - 메트로신문",
+              "url": "https://www.metroseoul.co.kr/article/20261222501275",
+              "publishedAt": "2026-12-22T20:45:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             },
             {
-              "title": "반도체·AI 투자 몰리는 텍사스…K전력기기 계약한도 1조원 추진 - 뉴스토마토",
-              "url": "https://www.newstomato.com/ReadNews.aspx?no=1324818",
-              "publishedAt": "2026-12-20T13:39:00+09:00",
+              "title": "한화에어로스페이스, 8612억원 규모 대공포 ‘천호’ 양산 계약 - 메가경제",
+              "url": "https://www.megaeconomy.co.kr/news/newsview.php?ncode=1065589071212620",
+              "publishedAt": "2026-12-22T15:00:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             },
             {
-              "title": "[공시] 효성중공업 단일판매ㆍ공급계약체결 - 스페셜타임스",
-              "url": "https://www.specialtimes.co.kr/news/articleView.html?idxno=500122",
-              "publishedAt": "2026-12-19T00:50:00+09:00",
+              "title": "대전사회서비스원 노인복지관, 어르신들 겨울나기 지원 - 뉴스핌",
+              "url": "https://www.newspim.com/news/view/20261222000966",
+              "publishedAt": "2026-12-22T07:37:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             }
           ],
@@ -373,7 +486,7 @@
             {
               "title": "반도체·AI 투자 몰리는 텍사스…K전력기기 계약한도 1조원 추진 - 뉴스토마토",
               "url": "https://www.newstomato.com/ReadNews.aspx?no=1324818",
-              "publishedAt": "2026-12-20T13:39:00+09:00",
+              "publishedAt": "2026-12-20T15:45:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             }
           ],
@@ -448,7 +561,7 @@
             {
               "title": "반도체·AI 투자 몰리는 텍사스…K전력기기 계약한도 1조원 추진 - 뉴스토마토",
               "url": "https://www.newstomato.com/ReadNews.aspx?no=1324818",
-              "publishedAt": "2026-12-20T13:39:00+09:00",
+              "publishedAt": "2026-12-20T15:45:00+09:00",
               "indexResultNotVerifiedSameEvent": true
             }
           ],
