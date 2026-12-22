@@ -15266,3 +15266,24 @@ test('12-22 나라장터 부정당제재 미확인 곳에 연속 실패 횟수�
   // API를 부르지 않은 곳(사업자번호 없음)은 덧붙이지 않는다
   assert.equal(uncheckedSince({ status: '사업자번호 없음', bizno: null }), '');
 });
+
+test('12-22 베트남 TRAV 소식: 한국이 다른 나라 상품에 건 조치를 전한 글은 참고(C), 한국산 대상·한중 WTO 분쟁 글은 B', async () => {
+  const opts = PRIVATE();
+  const base = { pageId: 'vn-trav', country: '베트남', label: '베트남 무역구제청(TRAV) 소식', detectedAt: '2026-12-22T14:06:00+09:00' };
+  const own = { ...base, id: 'vn-trav:own', url: 'https://www.trav.gov.vn/a',
+    text: 'Hàn Quốc áp thuế chống bán phá giá lên tới 33% đối với thép nhập khẩu từ Nhật Bản và Trung Quốc' };
+  const wto = { ...base, id: 'vn-trav:wto', url: 'https://www.trav.gov.vn/b', text: 'Trung Quốc và Hàn Quốc giải quyết tranh chấp thép cán nóng trong khuôn khổ WTO' };
+  const onKorea = { ...base, id: 'vn-trav:onkr', url: 'https://www.trav.gov.vn/c',
+    text: 'Hàn Quốc gia hạn điều tra; Ấn Độ áp thuế chống bán phá giá đối với thép nhập khẩu từ Hàn Quốc' };
+  const doc = { schema: 'trade_remedy/v1', generatedAt: '2026-12-22T14:06:00+09:00', quotas: [], notices: [], checks: [{ source: 'TRAV', status: 'ok' }],
+    events: [own, wto, onKorea], listingProducers: {} };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const rt = (await call('radar_today', { hours: 24, include_minor: true, limit: 30 }, { ...opts, now: new Date('2026-12-22T06:00:00Z') })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  assert.doesNotMatch(sec('B'), /áp thuế chống bán phá giá lên tới 33%/);
+  assert.match(sec('C'), /lên tới 33%[^\n]*한국이 다른 나라 상품에 건 조치를 이 기관이 전한 글\(한국산 대상 아님\)이라 참고/);
+  assert.match(sec('B'), /giải quyết tranh chấp thép cán nóng/);
+  assert.match(sec('B'), /nhập khẩu từ Hàn Quốc/);
+  const tr = (await call('trade_remedies', { days: 3, limit: 10 }, { ...opts, now: new Date('2026-12-22T06:00:00Z') })).text;
+  assert.match(tr, /lên tới 33%[\s\S]*?주의: 한국이 다른 나라 상품에 건 조치/);
+});
