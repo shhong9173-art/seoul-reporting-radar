@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import html
 import os
 import json
@@ -1385,6 +1386,15 @@ def fetch_direct_ieps(max_items=12):
     return out
 
 
+def factoryon_link(js_href,title,list_url):
+    """12-23 보안 점검: 'javascript:fnSelectView(1643)'은 주소가 아니다 — 홈페이지에서 누르면 사이트 주소에서 스크립트로 돌고(로그인 세션과 같은 곳),
+    Claude의 원문 열기(source_document)도 못 연다. 그 글이 있는 목록 화면 주소를 주고, 글마다 다른 조각(#fnSelectView-1643)을 붙여
+    링크로 항목을 가르는 아래 단계(scoop_scout 중복 제거·id)가 공지 여러 건을 한 건으로 묶지 않게 한다."""
+    m=re.search(r"([A-Za-z_]\w*)\(\s*['\"]?([\w-]+)",js_href)
+    frag=f"{m.group(1)}-{m.group(2)}" if m else "js-"+hashlib.sha1((js_href+"|"+title).encode()).hexdigest()[:10]
+    return f"{list_url}#{frag}"
+
+
 def fetch_direct_factoryon(max_items=12):
     """Read FactoryON's dated public notices and industrial-land sale/disposal notices."""
     base="https://www.factoryon.go.kr"
@@ -1469,7 +1479,7 @@ def fetch_direct_factoryon(max_items=12):
             out.append({
                 "sourceName":"FACTORY ON(한국산업단지공단)",
                 "officialLabel":"팩토리온","querySite":"factoryon.go.kr",
-                "sourceGroup":"공장·산업단지","title":title,"url":href,
+                "sourceGroup":"공장·산업단지","title":title,"url":factoryon_link(href,title,url) if is_js else href,
                 "published":dt.isoformat(),"summary":detail[:3500],
                 "official":True,"preScoop":True,"companies":companies,
                 "directSource":True,"signalType":"factoryon_site_or_registration_notice",
