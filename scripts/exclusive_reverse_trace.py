@@ -21,6 +21,9 @@ LABELS=frozenset({"Y","P","N"})
 MAX_ARTICLES=400_000  # 11-24: 1년 기보도 색인 약 23만 건(press_coverage_index.MAX_ENTRIES와 같게)
 SCOOP_MARKER=re.compile(r"^\s*(?:\[[^\]]*단독[^\]]*\]|\([^)]*단독[^)]*\)|【[^】]*단독[^】]*】)")
 SPORTS=re.compile(r"KIA\s*타이거즈|기아\s*타이거즈|현대모비스\s*(?:피버스|농구|농구단)|프로야구|야구단|프로농구|KBL|KBO|축구단|농구단",re.I)
+# 12-22: 기보도 색인은 검색어 회사를 붙여 제목에 출입처가 없는 연예·e스포츠 [단독]도 후보가 됐다 — 「[단독] 싸이커스 "무대 끝나고…KGMA 대상
+# 받는 날"」(GM·기아)·「[단독] e스포츠도 임금체불 논란…」(기아, 디플러스 기아 팀). 제목에 출입처 이름이 없을 때만 뺀다
+ENTERTAINMENT=re.compile(r"e\s*스포츠|이스포츠|LCK|아이돌|컴백|앨범|가요|KGMA|MAMA|음원|뮤직비디오|팬미팅|예능|걸그룹|보이그룹|K-?팝|케이팝",re.I)
 INDUSTRY_COMPANIES={
     "현대차","현대자동차","기아","제네시스","현대모비스","현대위아","HL만도",
     "한국GM","KG모빌리티","르노코리아","한국타이어","넥센타이어","금호타이어",
@@ -119,17 +122,24 @@ def candidate(row):
     off=offbeat_names(row["title"],companies)
     if not any(x in INDUSTRY_COMPANIES and x not in off for x in companies):
         return False
+    if ENTERTAINMENT.search(row["title"]) and not title_companies(row["title"]):
+        return False
     return article_id(row) is not None and aware(row.get("published")) is not None
 
 
-def offbeat_names(title,companies):
-    """제목에 글자 그대로 있는데 [단독] 색인 규칙(historical_exclusive_press_collector.tracked_industry_companies — 계열사·같은 이름·후원)이 뺀 이름."""
+def title_companies(title):
+    """[단독] 색인 규칙(historical_exclusive_press_collector.tracked_industry_companies — 계열사·같은 이름·후원)이 제목에서 찾은 출입처."""
     import sys
     root=str(Path(__file__).resolve().parent.parent)   # 'python scripts/exclusive_reverse_trace.py'로 돌 때도 scripts 패키지를 찾게
     if root not in sys.path:
         sys.path.insert(0,root)
     from scripts.historical_exclusive_press_collector import tracked_industry_companies
-    kept=set(tracked_industry_companies(title))
+    return tracked_industry_companies(title)
+
+
+def offbeat_names(title,companies):
+    """제목에 글자 그대로 있는데 [단독] 색인 규칙이 뺀 이름."""
+    kept=set(title_companies(title))
     return {c for c in companies if isinstance(c,str) and c and c in title and c not in kept}
 
 
