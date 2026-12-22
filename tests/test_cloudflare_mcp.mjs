@@ -1839,6 +1839,24 @@ test('해외 파트너 공시(12-19): 앤슨 공시의 보도 대조는 사업 �
   assert.deepEqual([aru?.who, aru?.must, aru?.aka, aru?.alts?.['아라푸라']], ['현대차', ['아라푸라'], undefined, undefined]);   // 사업 이름을 모르는 곳은 그대로
 });
 
+test('해외 파트너 공시(12-22): ASX 사업 공사·용역 낙찰(Award of Bulk Earthworks Contract)은 출입처와의 계약이 아니라 B', async () => {
+  const env = PRIVATE().env;
+  const doc = { schema: 'partner_filings/v1', generatedAt: '2026-12-22T07:00:00+09:00', windowDays: 30, rules: [], checks: [],
+    items: [{ id: 'asx:ARU:2026-12-20:e', source: 'ASX', filer: 'Arafura Rare Earths (ARU)', beat: ['현대차', '기아'], date: '2026-12-20',
+      title: 'Award of Bulk Earthworks Contract', url: 'https://x/aru.pdf', flags: ['contract'], isNew: true },
+    { id: 'asx:ARU:2026-12-20:o', source: 'ASX', filer: 'Arafura Rare Earths (ARU)', beat: ['현대차', '기아'], date: '2026-12-20',
+      title: 'Amendment to Offtake Contract with Hyundai and Kia', url: 'https://x/aru2.pdf', flags: ['amend', 'contract', 'hyundai', 'kia', 'offtake'], isNew: true },
+    { id: 'asx:PLS:2026-12-20:c', source: 'ASX', filer: 'Pilbara Minerals (PLS)', beat: ['포스코홀딩스'], date: '2026-12-20',
+      title: 'Lithium price update and new sales contract', url: 'https://x/pls.pdf', flags: ['contract', 'price'], isNew: true }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/partner-filings', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: new Date('2026-12-22T00:00:00Z') })).json();
+  const it = (id) => items.items.find((x) => x.id === id);
+  assert.equal(it('asx:ARU:2026-12-20:e')?.tier, 'B');
+  assert.match(it('asx:ARU:2026-12-20:e')?.fact ?? '', /사업 공사·용역 낙찰 공고/);
+  assert.equal(it('asx:ARU:2026-12-20:o')?.tier, 'A');   // 출입처·공급 낱말이 있으면 그대로 A
+  assert.equal(it('asx:PLS:2026-12-20:c')?.tier, 'A');   // 공사·용역 낱말이 없는 계약은 그대로 A
+});
+
 test('partner_filings(12-20): 기본 화면이 2만 자를 넘으면 구역마다 싣는 건수를 줄여 맨 끝 기업결합 구역까지 보인다', async () => {
   const env = PRIVATE().env;
   const post = async (name, body) => assert.equal((await worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(body) }), env, {})).status, 200);

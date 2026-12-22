@@ -290,6 +290,13 @@ const ALT = {
   환경영향평가: ['환경영향평가', '환경평가'], 산업단지: ['산업단지', '산단'], 이전: ['이전', '옮겨', '옮긴다'], 매립: ['매립', '매립장'],
 };
 const ASX_KO = { PLS: '필바라', ARU: '아라푸라', ASN: '앤슨', '01958': 'BAIC' };   // 12-18 앤슨 리소스(포스코홀딩스 유타 리튬 실증)
+// 12-22: ASX 제목의 'contract'가 사업 공사·용역 낙찰(시공사·용역사에 준 계약)이면 출입처와의 계약 변화가 아니다 — 사업 진척 단서라 B.
+// 12-22 화면: 아라푸라 「Award of Bulk Earthworks Contract」(12-20, 놀런스 사업 토목 공사)가 낱말 contract 하나로 A(현대차·기아)에 올랐다.
+// 제목에 출입처·한국·공급(offtake) 낱말이 같이 있으면(flags) 그대로 A
+const ASX_WORKS = /\b(?:earth ?works?|civil|construction|EPCM?|drilling|haulage|engineering|camp|accommodation|mining services|contractor|tender)\b/i;
+const ASX_PARTY_FLAG = /^(?:offtake|supply|binding|hyundai|kia|posco|seah|korea|korean|mou|memorandum|strategic|investment|placement|financ|partner)$/;
+export const asxWorksContract = (x) => x?.source === 'ASX' && ASX_WORKS.test(String(x.title ?? ''))
+  && (x.flags ?? []).length > 0 && !(x.flags ?? []).some((f) => ASX_PARTY_FLAG.test(String(f)));
 // 12-19 운영: 앤슨 'Second Tranche Payment from POSCO'(12-14)가 '포스코홀딩스 앤슨'으로만 찾아 미보도 후보였는데, 12-16 「[단독] 포스코,
 // 美 유타 리튬 실증에 2차분 300만 호주달러 지급」이 나와 있었다 — 기사는 공시 회사 대신 사업(유타 리튬)으로, 회사는 '포스코'로 쓴다
 const ASX_PROJECT = { ASN: ['유타 리튬', '유타주 리튬'] };
@@ -1997,6 +2004,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (!fresh(x, pfBase, 'date')) continue;
     let tier;
     if (x.routine) tier = 'C';
+    else if (asxWorksContract(x)) tier = 'B';
     else if (x.source === 'ASX' || x.source === 'HKEX') tier = (x.flags ?? []).length ? 'A' : 'C';
     // dealNear(수집기): 계약 낱말이 출입처 이름과 같은 문장에 있나. 예전 저장분은 발췌 전체로 본다.
     // 보도 인용 문장에만 이름이 나온 것은 그 회사 공시가 아니라 기사 인용이다 — 참고(10-31: 넥사 6-K의 '고려아연·텍 벤치마크 TC' 인용)
@@ -2006,7 +2014,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     else if (x.source === 'EDGAR' && PERIODIC.test(String(x.title ?? '')) && !snippetDates(x.snippet).length) tier = 'B';   // 날짜 없는 정기 보고서 서술
     else tier = (x.dealNear ?? DEAL_WORDS.test(String(x.snippet ?? ''))) && !x.finNote ? 'A' : 'B';
     const old = tier === 'B' && !LITIGATION.test(String(x.snippet ?? '')) ? oldDealOf(x) : null;   // 소송 문단은 절차 서술로 따로 적는다
-    const deal = x.routine ? ` — ${x.routine}` : x.source === 'ASX' || x.source === 'HKEX' ? '' : x.hearsay ? ` — ${x.hearsay}` : x.boilerplate ? ` — ${x.boilerplate}` : x.signer ? ` — ${x.signer}` : x.finNote ? ` — ${x.finNote}`
+    const deal = x.routine ? ` — ${x.routine}` : asxWorksContract(x) ? ' — 사업 공사·용역 낙찰 공고(시공·용역사와의 계약) — 출입처와의 계약 변화가 아니라 사업 진척 단서(공급 일정 영향은 원문·출입처 확인)' : x.source === 'ASX' || x.source === 'HKEX' ? '' : x.hearsay ? ` — ${x.hearsay}` : x.boilerplate ? ` — ${x.boilerplate}` : x.signer ? ` — ${x.signer}` : x.finNote ? ` — ${x.finNote}`
       : old ? ` — 발췌의 거래 날짜 ${old}(공시일보다 ${OLD_DEAL_DAYS}일 넘게 전) — 이미 있던 거래를 다시 적은 것일 수 있음`
       : tier === 'B' && x.source === 'EDGAR' && PERIODIC.test(String(x.title ?? '')) && !snippetDates(x.snippet).length ? ' — 정기 보고서 속 서술(날짜 없음 — 새 내용인지 원문 확인)'
       : tier === 'B' && x.dealNear === false && DEAL_WORDS.test(String(x.snippet ?? '')) ? ' — 계약·공급 낱말이 출입처 이름과 다른 문장에 있음(업계 일반 서술일 수 있음)'
