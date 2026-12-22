@@ -21,7 +21,7 @@ import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, markName, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
 import { foreignGloss } from './gloss.mjs';
-import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, factoryEventTier, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, frStage, leadSpan, rateChangeText, rateText, retierPermit, reverseClip, reverseLeadText, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
+import { STACK_STALE_MS, attachmentOutline, beatBizMap, beforeBuild, buildingLine, citPriorCases, citPriorShort, citSuspectText, citSuspects, complaintCatchallOnly, uniformPriceNote, complaintTier, dedupePermits, dgtrCaseNote, dgtrDocNote, epaCompare, factoryEventText, factoryEventTier, identityNote, itcQuote, itcText, mediationPast, memoGloss, npsLateDays, otherCorp, otherCorpNote, plantGone, productKo, productOf, frStage, leadSpan, rateChangeText, rateText, retierPermit, koreaOwnMeasure, KOREA_OWN_NOTE, reverseClip, reverseLeadText, reverseNumbersNote, staleNoticeLine, staleNoticeNote, tradePoint } from './overseas.mjs';
 
 const KST_MS = 9 * 3600000;
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -1492,7 +1492,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // 12-07: 출입처 업종(자동차·타이어·철강·비철·전력기기·전선·에너지·화학) 밖이 분명한 품목 — 종이·판지·세라믹 타일·목재·합판·설탕·밀가루 —
     // 은 참고(C). 12-07 월요일 화면: 인도네시아 KADI 「…Kertas Karton Dupleks(백판지)…한국산 반덤핑 부과」가 B에 올랐다
     const nonBeat = NON_BEAT_PRODUCT.test(String(e.text ?? '')) && !BEAT_PRODUCT.test(String(e.text ?? ''));
-    const lowLine = e.repeats || dgtrProcedural(e) || e.pageId === 'taric' || staleLine || nonBeat;
+    const krOwn = koreaOwnMeasure(e);
+    const lowLine = e.repeats || dgtrProcedural(e) || e.pageId === 'taric' || staleLine || nonBeat || krOwn;
     const init = lowLine ? null : foreignInitiation(e);
     const measure = lowLine || init ? null : foreignMeasure(e);
     if (measure) {
@@ -1524,7 +1525,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         // 베트남어·인도네시아어 줄은 아는 낱말만 짚는다(11-21, gloss.mjs) — 번역 아님
         + (foreignGloss(e.pageId, e.text) ? ` · ${foreignGloss(e.pageId, e.text)}` : '')
         + (staleLine ? ` · ${staleNoticeNote(staleLine)}` : '')
-        + (nonBeat ? ' · 출입처 업종 밖 품목(종이·세라믹·목재·식품·항공기·드론·의약품)이라 참고' : ''), url: e.url,
+        + (nonBeat ? ' · 출입처 업종 밖 품목(종이·세라믹·목재·식품·항공기·드론·의약품)이라 참고' : '')
+        + (krOwn ? ` · ${KOREA_OWN_NOTE}` : ''), url: e.url,
       // 12-06: 미국 관보 232조 줄은 보도 대조가 없었다('대조 안 함') — 폴리실리콘 온쇼어링 협정 신청 절차(12-08 게재, 사전 공개 12-04)는
       // 토요경제가 12-05 「…美, 폴리실리콘 관세 면제 8일 접수」로 썼다. 품목 낱말이 사업보고서에 나온 출입처(가장 많이 나온 곳)와 품목으로 대조한다
       // 12-06 오후: 다른 나라 무역구제 목록 줄(인도 DGTR·인도네시아 KADI 등)도 같은 출입처 단서가 붙으면 같은 방식으로 대조한다

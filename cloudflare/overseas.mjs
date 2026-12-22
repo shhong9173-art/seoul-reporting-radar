@@ -1773,6 +1773,7 @@ async function tradeRemediesBody(ctx, args, squeezed = 0, raw = false) {
       if (e.repeats) out.push(`   주의: 목록 일련번호만 바뀌어 ${e.repeats}번 다시 잡힌 줄 — 이 감지도 번호 이동일 수 있음. 원문의 개시일·공고일로 새 사건인지 확인`);
       const stale = staleNoticeLine(e);
       if (stale) out.push(`   주의: ${staleNoticeNote(stale)}`);
+      if (koreaOwnMeasure(e)) out.push(`   주의: ${KOREA_OWN_NOTE}`);
       out.push(`   원문: ${e.url}`);
     }
     if (ev.length > limit) out.push(`… 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
@@ -2147,6 +2148,18 @@ export function staleNoticeLine(e) {
   const gap = Math.floor((Date.parse(e.detectedAt) - Date.parse(`${day}T00:00:00+10:00`)) / 86400000);
   return Number.isFinite(gap) && gap > STALE_NOTICE_DAYS ? { day, gap } : null;
 }
+// 12-22: 해외 기관 소식 목록(베트남 TRAV 등)에는 한국이 다른 나라 상품에 건 조치를 전한 글도 섞인다 — 12-22 TRAV
+// 「Hàn Quốc áp thuế chống bán phá giá lên tới 33% đối với thép nhập khẩu từ Nhật Bản và Trung Quốc」(한국이 일본·중국산 철강에 반덤핑)가
+// '목록에 새로 보인 줄'로 B에 올랐다. 한국 정부 발표(무역위원회·재정경제부)로 이미 공개된 조치라 참고(C). 한국산이 대상인 글(từ Hàn Quốc 등)은 그대로
+const KR_ACTOR_VI = /^\s*Hàn Quốc\s+(?:áp(?:\s+dụng)?|khởi xướng|điều tra|gia hạn|kết luận|ban hành|quyết định|tiếp tục|chấm dứt|công bố|đánh thuế|xem xét)\b/iu;
+const KR_ACTOR_EN = /^\s*(?:South\s+)?Korea\s+(?:imposes|initiates|launches|extends|slaps|probes|investigates|levies|finalizes|announces)\b/i;
+const KR_ORIGIN = /(?:từ|của|xuất xứ)\s+Hàn Quốc|(?:from|of)\s+(?:South\s+|the\s+Republic\s+of\s+)?Korea|Korean[-\s]origin/iu;
+export function koreaOwnMeasure(e) {
+  const t = String(e?.text ?? '');
+  return (KR_ACTOR_VI.test(t) || KR_ACTOR_EN.test(t)) && !KR_ORIGIN.test(t);
+}
+export const KOREA_OWN_NOTE = '한국이 다른 나라 상품에 건 조치를 이 기관이 전한 글(한국산 대상 아님)이라 참고 — 한국 정부 발표로 이미 공개';
+
 export const staleNoticeNote = (st) => `줄에 적힌 공지 날짜 ${st.day}(감지 ${st.gap}일 전) — 새 공지가 아니라 옛 공지의 파일·글자만 바뀌어 다시 잡혔을 수 있음(원문 날짜 확인)`;
 
 export function dgtrCaseNote(c, all = false) {
