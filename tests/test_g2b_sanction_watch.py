@@ -253,6 +253,30 @@ class Watch(unittest.TestCase):
         self.assertNotIn(w.SECOND_WAIT, waits)
         self.assertEqual(comp(d2, "현대차")["status"], "ConnectionError")
 
+    def test_last_runs_failures_go_first_and_keep_a_streak_12_22(self):
+        # 12-18~12-22: 같은 2곳이 매 실행 다시 묻기까지 ConnectionError — 이름순 같은 차례라 회사 문제인지 차례 문제인지 못 가렸다
+        api = Api()
+        api.error = "ConnectionError"
+        api.timeouts["2228122222"] = 4
+        d = run(api, at(1))
+        self.assertEqual(comp(d, "현대차")["status"], "ConnectionError")
+        self.assertEqual(comp(d, "현대차")["failStreak"], 1)
+        self.assertNotIn("priorFailed", d["counts"])
+        # 다음 실행: 지난번 실패한 곳을 맨 앞에 묻는다
+        api.timeouts["2228122222"] = 4
+        api.calls = []
+        d2 = run(api, at(2), d)
+        asked = [p["bizno"] for u, p in api.calls if "bizno" in p]
+        self.assertEqual(asked[0], "2228122222")
+        self.assertEqual(comp(d2, "현대차")["failStreak"], 2)
+        self.assertEqual((d2["counts"]["priorFailed"], d2["counts"]["priorRecovered"]), (1, 0))
+        self.assertIn("지난 실행 실패 1곳 먼저 물음(회복 0)", w.log_line(d2))
+        # 회복하면 연속 횟수는 없어진다
+        d3 = run(api, at(3), d2)
+        self.assertEqual(comp(d3, "현대차")["status"], "ok")
+        self.assertNotIn("failStreak", comp(d3, "현대차"))
+        self.assertEqual((d3["counts"]["priorFailed"], d3["counts"]["priorRecovered"]), (1, 1))
+
     def test_ssl_error_and_server_busy_also_retry_once(self):
         api = Api()
         api.error = "SSLError"

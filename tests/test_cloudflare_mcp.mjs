@@ -24,7 +24,7 @@ import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, w
 import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS, usEasternOffsetH } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText, frStage, frWeight, frOrder } from '../cloudflare/overseas.mjs';
-import { nbimSection, usLinkLine, identityNote, beforeBuild, leadSpan } from '../cloudflare/overseas.mjs';
+import { nbimSection, usLinkLine, identityNote, beforeBuild, leadSpan, uncheckedSince } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { euProceedingLines } from '../cloudflare/ahead.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
@@ -8951,7 +8951,7 @@ test('나라장터 부정당제재(procurement-sanctions, 11-29): 새 줄 A·바
   const k = (await call('kr_official', { section: 'sanction' }, opts)).text;
   assert.match(k, /\[나라장터 부정당제재 · 출입처 사업자번호 조회\(지금 유효한 입찰참가자격 제한만\) · 확인 [^\]]+\] 지금 제재 줄이 있는 곳 3곳\(3줄\)/);
   assert.match(k, /원천: 조달청 나라장터 사용자정보 서비스 — 부정당제재업체\(공공데이터포털 15129466\) partial\(조회 3\/4곳 정상 · 실패 ReadTimeout ×1\) · 받은 칸 bizno, corpNm, rsttBgnDt, rsttEndDt, rsttInsttNm/);
-  assert.match(k, /미확인\(0건 아님\) 2곳: 기아\(ReadTimeout\), BMW코리아\(DART 법인 못 찾음\)/);
+  assert.match(k, /미확인\(0건 아님\) 2곳: 기아\(ReadTimeout · 정상 조회 기록 없음\), BMW코리아\(DART 법인 못 찾음\)/);
   assert.match(k, /- A · 현대제철 · 처음 본 날 [0-9-]+\n   corpNm=현대제철\(주\) · rsttInsttNm=국가철도공단 · rsttBgnDt=2026-10-20 · rsttEndDt=2027-04-19/);
   assert.doesNotMatch(k, /bizno=1118111111/);                        // 사업자번호 값은 화면 줄에 안 쓴다
   assert.match(k, /- A · 현대차 · 처음 본 날 2026-10-20 · 바뀜 [0-9-]+/);
@@ -15258,4 +15258,11 @@ test('12-22 평일 재시도(일부 번지만 다시 묻는 실행)의 줄 수�
   // 전체 실행 안에서 다시 부른 횟수(retried만, 굴뚝·연비)는 평소처럼 센다
   const stack = [300, 280, 310, 290, 12, 9].reduce((rw, n) => run(rw, [{ source: '굴뚝', status: 'ok', returned: n, retried: 2 }]), null);
   assert.equal(stack.silent[0].kind, 'drop');
+});
+
+test('12-22 나라장터 부정당제재 미확인 곳에 연속 실패 횟수와 마지막 정상 조회일을 붙인다', () => {
+  assert.equal(uncheckedSince({ status: 'ConnectionError', bizno: '1', failStreak: 4, checkedAt: '2026-12-17T11:20:00+09:00' }), ' · 4회 연속 · 마지막 정상 조회 2026-12-17');
+  assert.equal(uncheckedSince({ status: 'ConnectionError', bizno: '1', failStreak: 1 }), ' · 정상 조회 기록 없음');
+  // API를 부르지 않은 곳(사업자번호 없음)은 덧붙이지 않는다
+  assert.equal(uncheckedSince({ status: '사업자번호 없음', bizno: null }), '');
 });

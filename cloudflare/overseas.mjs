@@ -3283,6 +3283,16 @@ export async function iepsSection(ctx, q, days, limit) {
 
 // 나라장터 부정당제재(procurement-sanctions feed, 11-29): 출입처 사업자번호로 조회한 '지금 유효한' 입찰참가자격 제한 줄. 응답 칸 이름을
 // 문서로 확인하지 못해 받은 칸을 그대로 보여 준다. 0줄은 '지금 걸린 제재 없음'(과거 이력 아님).
+// 12-22: 같은 곳이 실행마다 미확인으로 남으면(12-18부터 폭스바겐그룹코리아·현대위아 ConnectionError) 얼마나 오래 못 봤는지가
+// 판단에 필요하다 — 연속 실패 횟수(2회 이상)와 마지막 정상 조회일을 붙인다. API를 부르지 않은 곳(사업자번호 없음 등)은 그대로
+export function uncheckedSince(x) {
+  const parts = [];
+  if (Number(x.failStreak) >= 2) parts.push(`${x.failStreak}회 연속`);
+  if (x.bizno && x.checkedAt) parts.push(`마지막 정상 조회 ${String(x.checkedAt).slice(0, 10)}`);
+  else if (x.bizno) parts.push('정상 조회 기록 없음');
+  return parts.length ? ` · ${parts.join(' · ')}` : '';
+}
+
 export async function sanctionSection(ctx, q, days, limit) {
   const doc = await readFeed(ctx, 'procurement-sanctions');
   if (!doc) return ['\n[나라장터 부정당제재] 아직 수집 전 — 미확인(평일 11:20)'];
@@ -3301,7 +3311,7 @@ export async function sanctionSection(ctx, q, days, limit) {
     `원천: ${c.source ?? '나라장터 부정당제재업체'} ${c.status ?? '?'}(조회 ${c.ok ?? 0}/${c.of ?? 0}곳 정상${c.errors ? ` · 실패 ${Object.entries(c.errors).map(([k, n]) => `${k} ×${n}`).join(', ')}` : ''})`
       + `${(doc.fields ?? []).length ? ` · 받은 칸 ${doc.fields.join(', ')}` : ' · 받은 칸 없음(줄이 한 번도 안 왔다)'}`,
     ...(doc.checks ?? []).slice(1).map((x) => `원천: ${x.source} ${x.status}${x.error ? `(${x.error})` : ''} — 지난 값으로 조회`)];
-  if (unchecked.length) out.push(`미확인(0건 아님) ${unchecked.length}곳: ${unchecked.slice(0, 12).map((x) => `${x.name}(${x.status})`).join(', ')}${unchecked.length > 12 ? ` 외 ${unchecked.length - 12}` : ''}`);
+  if (unchecked.length) out.push(`미확인(0건 아님) ${unchecked.length}곳: ${unchecked.slice(0, 12).map((x) => `${x.name}(${x.status}${uncheckedSince(x)})`).join(', ')}${unchecked.length > 12 ? ` 외 ${unchecked.length - 12}` : ''}`);
   out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
   for (const x of live.slice(0, limit)) {
     for (const r of x.rows) {
