@@ -148,12 +148,18 @@ HEADER_ONLY = re.compile(r"^.{0,300}?\bDisclaimer\s*:", re.S | re.I)
 # 12-22 운영: 「Dear Sir/Ma'am Sub: Intimation under Regulation 30 of the SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015
 # ("SEBI Listing Regulations") – Allotment of Land to Wholly Owned Subsidiary …」 — 제목 앞 150자가 모든 공시에 붙는 규정 문구라 진짜 제목(땅 배정)이
 # 첫머리 240자 끝에 겨우 걸렸다. 'Sub:' 뒤 규정 문구와 대시까지 떼고 진짜 제목부터(대시 뒤 제목이 없으면 그대로)
-REG30_SUBJECT = re.compile(r"^(?:Dear\s+Sir[^S]{0,20}?\s*)?(Sub(?:ject)?\s*[:.\-–]\s*)Intimation under Regulation 30 of (?:the )?SEBI\s*"
-                           r"(?:\(Listing Obligations and Disclosure Requirements\)\s*Regulations,?\s*2015\s*(?:\(\s*[“\"']?SEBI Listing Regulations[”\"']?\s*\)\s*)?"
+# 12-22 운영(2): ESG 등급 공시는 「Sub: Disclosure under Regulation 30 … Regulations, 2015 (‘Listing Regulations’) – ESG Rating(s)」 —
+# 'Disclosure under'와 홑따옴표(‘’) 약칭도 같은 규정 문구로 본다
+REG30_SUBJECT = re.compile(r"^(?:Dear\s+Sir[^S]{0,20}?\s*)?(Sub(?:ject)?\s*[:.\-–]\s*)(?:Intimation|Disclosure) under Regulation 30 of (?:the )?SEBI\s*"
+                           r"(?:\(Listing Obligations and Disclosure Requirements\)\s*Regulations,?\s*2015\s*(?:\(\s*[“‘\"']?(?:SEBI )?Listing Regulations[”’\"']?\s*\)\s*)?"
                            r"|Listing Regulations,?\s*)[-–—:]\s*(?=\w)", re.I)
 # 공시 설명이 「… has informed the Exchange about Intimation under Regulation 30 of the SEBI (…) Regulations, 2015 …」뿐이면 아무 내용이 없다 —
 # 첨부 첫머리가 있으면 줄에서 뺀다(12-22 운영: 땅 배정 공시 줄의 200자를 규정 문구가 차지)
 BOILER_DESC = re.compile(r"^[^.]{0,120}?\bhas informed the Exchange about Intimation under Regulation 30 of (?:the )?SEBI\b[^.]{0,200}$", re.I)
+
+
+# 제목 앞 인사말(「Dear Sir/Ma’am Sub: Advance Intimation …」)은 모든 공문에 붙어 첫머리만 차지한다 — 바로 뒤에 제목(Sub:)이 올 때만 뗀다
+SALUTATION = re.compile(r"^Dear\s+Sir[^S]{0,20}?\s*(?=Sub(?:ject)?\s*[:.\-–])", re.I)
 
 
 def desc_part(desc, excerpt):
@@ -172,7 +178,8 @@ def strip_letterhead(text):
     t = rest if len(rest) >= 40 else t
     d = GROUP_DISCLAIMER.sub("", t, count=1).strip()   # 붙여 보내는 공문 뒤의 그룹 머리글·면책 문구도
     t = d if d != t and len(d) >= 40 else t
-    return REG30_SUBJECT.sub(r"\1", t, count=1)
+    t = REG30_SUBJECT.sub(r"\1", t, count=1)
+    return SALUTATION.sub("", t, count=1)
 
 
 def pdf_head(content, n=600):
