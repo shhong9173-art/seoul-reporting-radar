@@ -1994,6 +1994,8 @@ test('partner filings: HKEX partner deal titles reach A with Hong Kong time; rou
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hk = items.items.find((x) => x.id === 'hkex:01958:11906001');
   assert.deepEqual(hk.check.terms, ['BAIC', '합작']);
+  // 12-22: 합작 상대 이름은 지명처럼(질의는 좁히고 제목 판정은 '합작' 묶음으로), 본문 필수 낱말로
+  assert.deepEqual([hk.check.places, hk.check.must], [['BAIC'], ['BAIC']]);
   assert.deepEqual(hk.check.alts.BAIC, ['BAIC', '베이징자동차', '베이징기차', '北汽']);
 });
 
