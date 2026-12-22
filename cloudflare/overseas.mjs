@@ -210,7 +210,10 @@ const LDR_KIND = { added: '새 이름', removed: '빠진 이름', changed: '직�
   entry: '등기 새 기록(일일 변경 목록 — 내용 미확인)' };
 // 12-11: 회사 화면 ↔ 상업 등기 짝(수집기 annotate_pairs) — 짝 쪽 지금 상태. 한쪽만 바뀐 변화(missing·still)는 머리줄에 '한쪽만 바뀜'
 // 12-12 page_changes: 열리지 않은 등기·페이지의 까닭이 파이썬 예외 이름 그대로 나왔다('슬로바키아 법인 등기(RPO) ReadTimeout') — 기자가 읽는 말로
-const FETCH_ERR_KO = [[/\b(?:ReadTimeout|ConnectTimeout|TimeoutError|Timeout)\b/g, '응답 시간 초과'], [/\bConnectionError\b/g, '연결 실패'], [/\bSSLError\b/g, '보안 연결 오류']];
+// 12-22 운영: 호주 TRN·EPR(기자 컴퓨터 브라우저 수집)이 '브라우저 수집 실패(Page 59B123EE6A588ECA974CB77E45F1A88C no)'처럼 브라우저 확장의
+// 영문 글과 탭 번호를 잘린 채 보였다 — 'Page <탭 번호> no longer works'는 수집하던 탭이 닫히거나 끊긴 것
+const FETCH_ERR_KO = [[/\b(?:ReadTimeout|ConnectTimeout|TimeoutError|Timeout)\b/g, '응답 시간 초과'], [/\bConnectionError\b/g, '연결 실패'], [/\bSSLError\b/g, '보안 연결 오류'],
+  [/\bPage [0-9A-Fa-f]{16,}(?: no\b[^)]*)?/g, '수집하던 브라우저 탭이 닫히거나 끊김']];
 // 12-19 운영: 문제 임원 점검 '미확인' 줄이 'ConnectTimeout: HTTPSConnectionPool(host='www.pipc.go.kr', port=443): Max re'처럼 파이썬 연결 풀 글을
 // 잘린 채 그대로 보였다 — 연결 풀 글은 주소(host)만 남긴다
 const POOL_ERR = /:?\s*HTTPS?ConnectionPool\(host='?([^',)\s]+)'?[\s\S]*$/;
