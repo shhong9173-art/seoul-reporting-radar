@@ -248,6 +248,21 @@ class Views(unittest.TestCase):
         # 지분공시 줄이 먼저 오면 제목에 보고자가 이미 있다 — 메모에 다시 적지 않는다
         self.assertNotIn("보고자", v.merge_clues(gov + dart)[0]["note"])
 
+    def test_beat_monitor_correction_carries_the_issuer_table_12_22(self):
+        # 12-22 radar_clues: 지주 LS의 자회사 정정 공시 줄 메모가 '정정공시'뿐이었다(원장엔 정정표가 있었다)
+        rno = "20261221800127"
+        table = {"changes": [{"fieldLabel": "5. 계약기간 종료일", "before": "2027-02-28", "after": "2027-09-30"}]}
+        rows = v.from_dart_beat({"records": [
+            {"company": "LS", "receiptNo": rno, "published": "20261221", "isCorrection": True, "issuerCorrectionTable": table,
+             "report": "[기재정정]단일판매ㆍ공급계약체결(자회사의 주요경영사항)", "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=" + rno},
+            {"company": "LS", "receiptNo": "20261221800128", "published": "20261221", "isCorrection": True,
+             "report": "[기재정정]타법인주식및출자증권취득결정", "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800128"}]})
+        self.assertEqual(rows[0]["note"], "정정공시 · 정정표: 5. 계약기간 종료일 2027-02-28 → 2027-09-30 (발행인 기재, 원공시 독립 대조 전)")
+        self.assertEqual(rows[1]["note"], "정정공시")
+        # 계약 원장 쪽 줄은 그대로
+        con = v.from_contracts({"items": [{"company": "LS", "receiptNo": rno, "report": "x", "issuerCorrectionTable": table}]})
+        self.assertTrue(con[0]["note"].startswith("정정표: 5. 계약기간 종료일"))
+
     def test_federal_register_body_checked_without_beat_says_so_12_20(self):
         # 12-20 radar_clues: 베트남산 못 상계관세 지속 고시(2026-25714)는 본문을 읽고 출입처가 없었는데 안 본 고시처럼 읽혔다
         url = "https://www.federalregister.gov/documents/2026/12/17/2026-25714/certain-steel-nails"
