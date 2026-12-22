@@ -127,6 +127,21 @@ class Run(unittest.TestCase):
         self.assertEqual([e["scope"] for e in new], ["site"])
         self.assertIn("Coming Spring 2028", new[0]["added"]["timing"])
 
+    def test_a_page_line_that_becomes_site_wide_is_not_reported_as_gone_from_the_page_12_22(self):
+        def page(body):
+            return f"<html><body><p>{body}</p>{PAD}</body></html>"
+        pages = [dict(PAGE, id="a", url="https://www.hyundaiusa.com/us/en/vehicles/ioniq-5-n"),
+                 dict(PAGE, id="b", url="https://www.hyundaiusa.com/us/en/vehicles/ioniq-9"),
+                 dict(PAGE, id="c", url="https://www.hyundaiusa.com/us/en/vehicles/palisade")]
+        first = w.run(pages, now=NOW, previous=None, get=lambda url, **k: R(text=page("Sold out" if "ioniq-5-n" in url else "Hello")), sleep=lambda s: None)
+        self.assertIn("Sold out", next(p for p in first["pages"] if p["id"] == "a")["signals"]["status"])
+        second = w.run(pages, now=NOW + dt.timedelta(days=1), previous=first,
+                       get=lambda url, **k: R(text=page("Sold out" if "palisade" not in url else "Hello")), sleep=lambda s: None)
+        new = [e for e in second["events"] if e["detectedAt"].startswith("2026-10-28")]
+        self.assertEqual([e["scope"] for e in new], ["site"])          # 사이트 공통 '+ Sold out' 하나만
+        self.assertIn("Sold out", new[0]["added"]["status"])
+        self.assertFalse([e for e in new if e["pageId"] == "a"])       # 아이오닉5 N에서 '− sold out'이 뜨지 않음
+
     def test_blocked_page_is_failed_and_keeps_old_signals(self):
         prev = {"pages": [{**PAGE, "status": "ok", "signals": {"timing": ["Coming 2026"]}, "lastOk": "2026-10-26T06:00:00+09:00"}]}
         doc = w.run([PAGE], now=NOW, previous=prev, get=lambda url, **k: R(403, text="Access Denied"), sleep=lambda s: None)

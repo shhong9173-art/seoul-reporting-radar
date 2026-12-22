@@ -297,7 +297,9 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
                 continue
             if old and old.get("signals"):
                 # Records saved before site-wide separation still contain menu lines: strip today's common lines.
-                base = old["signals"] if old.get("specific") else subtract(subtract(old["signals"], legacy_common), common)
+                # 12-22: 한 페이지에만 있던 줄이 이번에 여러 페이지에 보여 사이트 공통으로 옮겨 가면(12-21 hyundaiusa 'SOLD OUT') 그 페이지에서는
+                # 빠진 게 아니다 — 페이지 비교 기준에서도 지금 공통 줄을 뺀다(사이트 공통 '+'로 한 번만 뜸)
+                base = subtract(old["signals"], common) if old.get("specific") else subtract(subtract(old["signals"], legacy_common), common)
                 src, day = "직전 확인", (old.get("lastOk") or old.get("checkedAt") or "")[:10]
             elif pid in wb:
                 wb_day, wb_sig = wb[pid]
