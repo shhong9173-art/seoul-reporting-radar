@@ -1,6 +1,6 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-22T07:41:31+09:00",
+ "generatedAt": "2026-12-22T16:26:28+09:00",
  "windowStart": "2026-11-22",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
@@ -206,8 +206,8 @@
    "company": "포스코홀딩스",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 41,
-   "rowsInWindow": 0
+   "rowsReturned": 44,
+   "rowsInWindow": 3
   },
   {
    "company": "포스코홀딩스",
@@ -747,27 +747,8 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 30,
+ "count": 33,
  "items": [
-  {
-   "company": "현대제철",
-   "team": "철강·비철",
-   "kind": "임원·주요주주",
-   "date": "2026-12-16",
-   "receiptNo": "20261216000246",
-   "reporter": "국민연금공단",
-   "role": "10%이상주주",
-   "shares": 13363339.0,
-   "sharesChange": 13363339.0,
-   "ratio": 10.01,
-   "ratioChange": 10.01,
-   "firstReport": true,
-   "tags": [
-    "[10% 이상 주주로 첫 보고 · 보유 10.01%]"
-   ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216000246"
-  },
   {
    "company": "두산에너빌리티",
    "team": "전력·에너지",
@@ -1107,6 +1088,54 @@
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261123000169"
   },
   {
+   "company": "포스코홀딩스",
+   "team": "철강·비철",
+   "kind": "임원·주요주주",
+   "date": "2026-12-22",
+   "receiptNo": "20261222000228",
+   "reporter": "변상칠",
+   "role": "비등기임원 임원(담당)",
+   "shares": 126.0,
+   "sharesChange": 126.0,
+   "ratio": 0.0,
+   "ratioChange": 0.0,
+   "tags": [],
+   "routine": true,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222000228"
+  },
+  {
+   "company": "포스코홀딩스",
+   "team": "철강·비철",
+   "kind": "임원·주요주주",
+   "date": "2026-12-22",
+   "receiptNo": "20261222000275",
+   "reporter": "김성태",
+   "role": "비등기임원 임원(실장)",
+   "shares": 205.0,
+   "sharesChange": 205.0,
+   "ratio": 0.0,
+   "ratioChange": 0.0,
+   "tags": [],
+   "routine": true,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222000275"
+  },
+  {
+   "company": "포스코홀딩스",
+   "team": "철강·비철",
+   "kind": "임원·주요주주",
+   "date": "2026-12-22",
+   "receiptNo": "20261222000291",
+   "reporter": "천현진",
+   "role": "비등기임원 임원(실장)",
+   "shares": 614.0,
+   "sharesChange": 614.0,
+   "ratio": 0.0,
+   "ratioChange": 0.0,
+   "tags": [],
+   "routine": true,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222000291"
+  },
+  {
    "company": "현대모비스",
    "team": "자동차",
    "kind": "자사주 처분 결정",
@@ -1128,6 +1157,27 @@
    ],
    "routine": true,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218000058"
+  },
+  {
+   "company": "현대제철",
+   "team": "철강·비철",
+   "kind": "임원·주요주주",
+   "date": "2026-12-16",
+   "receiptNo": "20261216000246",
+   "reporter": "국민연금공단",
+   "role": "10%이상주주",
+   "shares": 13363339.0,
+   "sharesChange": 13363339.0,
+   "ratio": 10.01,
+   "ratioChange": 0.07,
+   "tags": [],
+   "routine": true,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261216000246",
+   "prevReport": {
+    "date": "2026-12-02",
+    "ratio": 9.94,
+    "receiptNo": "20261202000400"
+   }
   },
   {
    "company": "금호석유화학",
