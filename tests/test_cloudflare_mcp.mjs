@@ -6965,6 +6965,8 @@ test('us_recalls: NHTSA full-file recalls with Korean links reach A; imports alo
   // 11-22: 혼다 차명은 한글로, 10만 대 넘으면 '81만'도 같은 리콜 표시로
   assert.deepEqual(usRecallModels('ACCORD 2013, CIVIC 2012~2013, CR-V 2012~2013, ILX 2013, RDX 2013'), ['어코드', '시빅', 'CR-V']);
   assert.deepEqual(usRecallModels('VOLKSWAGEN TIGUAN 2025, ATLAS 2025'), ['티구안', '아틀라스']);
+  // 12-22: 미니 26V821000 — 영문 그대로(CLUBMAN) 찾으면 국내 기사(미니 쿠퍼·컨트리맨 리콜)를 못 맞춘다
+  assert.deepEqual(usRecallModels('CLUBMAN 2021~2024, COOPER 2021~2024, COOPER CONVERTIBLE 2021~2024, COOPER S 2021~2024, COUNTRYMAN 2021~2024'), ['쿠퍼', '컨트리맨', '클럽맨']);
   assert.ok(countForms(810592).includes('81만'));
   assert.ok(!countForms(52000).includes('5만'));
   const honda = usRecallHint({ models: 'ACCORD 2013, CIVIC 2012~2013, CR-V 2012~2013', affected: 810592 }, [{ role: '제조사(출입처 브랜드)', name: '혼다' }]);
