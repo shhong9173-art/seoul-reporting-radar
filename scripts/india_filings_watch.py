@@ -98,9 +98,14 @@ def personnel(x):
     return bool(PERSONNEL.search(f"{x.get('subject') or ''} {desc}"))
 
 
+# 12-22 운영: 「Allotment of Land to Wholly Owned Subsidiary」(텔랑가나 산업단지 165만㎡ 최종 배정)가 공시 종류 'General Updates'라
+# 제목·설명에 낱말이 없어 B였다 — 땅 배정·취득은 공장·시설 투자 단서라 첨부 첫머리까지 보고 A(신문 공고 등 참고 종류는 빼고)
+LAND = re.compile(r"\b(?:allotment|acquisition|purchase|lease) of (?:the )?land\b|\bland (?:allotment|parcel|acquisition)\b", re.I)
+
+
 def tier_of(x):
     text = f"{x.get('subject') or ''} {x.get('desc') or ''}"
-    if A_WORDS.search(text):
+    if A_WORDS.search(text) or (LAND.search(f"{text} {x.get('excerpt') or ''}") and not C_WORDS.search(text)):
         return "A"
     if personnel(x):
         # 12-10 확인: 임원 변경 공시 종류 이름에 'Share Transfer Agent'가 붙어 11-21 명의개서 대리인 규칙(C)에 걸려 참고로 숨었다 — 임원 변경은 B,

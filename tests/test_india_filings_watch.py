@@ -157,6 +157,16 @@ class Run(unittest.TestCase):
         self.assertEqual(w.tier_of({"subject": kmp, "desc": "Hyundai Motor India Limited has informed the Exchange about appointment of Statutory Auditor"}), "C")
         self.assertEqual(w.tier_of({"subject": kmp, "desc": "Hyundai Motor India Limited has informed the Exchange about resignation of Company Secretary"}), "B")
 
+    def test_land_allotment_in_the_attachment_is_a_12_22(self):
+        # 12-22 운영: 공시 종류 'General Updates'·설명 'Intimation under Regulation 30'뿐이고 첨부 첫머리에 땅 배정이 있었는데 B였다
+        land = {"subject": "General Updates",
+                "desc": "Hyundai Motor India Limited has informed the Exchange about Intimation under Regulation 30 of the SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015",
+                "excerpt": "Dear Sir/Ma'am Sub: Intimation under Regulation 30 of the SEBI Listing Regulations – Allotment of Land to Wholly Owned Subsidiary Pursuant to Regulation 30"}
+        self.assertEqual(w.tier_of(land), "A")
+        self.assertEqual(w.tier_of({**land, "excerpt": "Sub: Intimation under Regulation 30 – Credit Rating"}), "B")
+        # 신문 공고 사본은 땅 얘기가 있어도 참고(C) 그대로
+        self.assertEqual(w.tier_of({**land, "subject": "Copy of Newspaper Publication"}), "C")
+
     def test_gap_retry_and_failure(self):
         get, _ = fake(rss(HMIL_TRANSCRIPT))
         doc = w.run(NOW, None, get=get, sleep=lambda s: None)
