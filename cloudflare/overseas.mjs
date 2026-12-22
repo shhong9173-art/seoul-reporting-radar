@@ -727,7 +727,7 @@ export function indiaSection(doc, q = '', onlyNew = false, limit = 20, routine =
       const body = stripLetterhead(x.excerpt);
       // 12-20: 예전 규칙으로 저장돼 면책 문구 끝 문장까지 안 닿은 첫머리는 그 문구를 보이지 않는다(수집기가 PDF를 한 번 다시 받아 고친다)
       if (/^[\s\S]{0,300}?\bDisclaimer\s*:/i.test(body)) out.push('   첨부 첫머리: 그룹 머리글·면책 문구뿐(저장된 첫머리가 본문까지 안 닿음) — 본문은 원문 PDF');
-      else out.push(body ? `   첨부 첫머리: 「${body.slice(0, 400)}」` : '   첨부 첫머리: 회사 머리글·받는 곳(거래소 주소)뿐 — 본문은 원문 PDF');
+      else out.push(body ? `   첨부 첫머리: 「${clipText(body, 400)}」` : '   첨부 첫머리: 회사 머리글·받는 곳(거래소 주소)뿐 — 본문은 원문 PDF');
     } else if (x.excerptError) out.push(`   첨부: ${x.excerptError}`);
     out.push(`   원문: ${x.url}`);
   }
@@ -2313,7 +2313,14 @@ function jpNamed(det) {
 export const FREE_REPAIR_SOURCE = '자동차리콜센터 무상점검·수리 게시판';
 // 12-12: 주 공고 대목을 글자 수로만 자르면 'by and among the Po」'처럼 낱말 가운데서 끝났다 — 마지막 빈칸(40자 안)에서 끊고 '…'
 export const clipWords = (v, n) => { const t = String(v ?? '').trim(); if (t.length <= n) return t; const cut = t.lastIndexOf(' ', n); return `${t.slice(0, cut > n - 40 ? cut : n).trimEnd()} …`; };
-const clipText = (v, n) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n).trimEnd()}…` : t; };
+// 12-22: 단어 중간에서 끊겨 「… Wholly Owned Subsid…」·「… Corporation Limit」로 보였다 — 넘치면 끝 30자 안의 마지막 띄어쓰기에서 자른다
+const clipText = (v, n) => {
+  const t = String(v ?? '').replace(/\s+/g, ' ').trim();
+  if (t.length <= n) return t;
+  const cut = t.slice(0, n);
+  const sp = cut.lastIndexOf(' ');
+  return `${(sp >= n - 30 && /\S/.test(t[n]) && /\S/.test(t[n - 1]) ? cut.slice(0, sp) : cut).replace(/[\s,;:(\-–—]+$/, '')}…`;
+};
 // 국내 무상수리 공지 ↔ 미국 NHTSA 리콜 자동 대조(free_repair_us.py, 11-22): 같은 차종(미국 판매 이름)·생산기간 연식을 조회해 부품 낱말이 맞은 리콜.
 // 같은 결함이라는 확인이 아니다. 미국 판매 이름을 모르는 차종은 조회하지 않았다(없음이 아님).
 // 12-19: 미국 리콜 접수가 국내 대상 생산 시작보다 앞이면 그 리콜은 국내 대상과 다른 생산분일 수 있다 — 4907 투싼 ESC 무상수리(생산
