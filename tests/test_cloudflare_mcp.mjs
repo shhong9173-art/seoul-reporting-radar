@@ -1558,6 +1558,12 @@ test('접속 장애 저장본 한 번 다시 요청(12-18): 성공한 실행이�
     { at: '2026-12-18T10:30:00Z', workflow: 'kr-stacks.yml', status: 'ok', rerunOf: 13 }], new Date('2026-12-19T06:43:00Z')),
   '자동 다시 요청(최근 24시간) 2건: scoop-radar 09:00(앞 실행 취소됨), kr-stacks 어제 19:30(앞 실행 실패)');
   assert.equal(rerunLine([{ at: '2026-12-17T08:50:00Z', workflow: 'news.yml', status: 'ok' }], new Date('2026-12-17T09:00:00Z')), null);
+  // 12-22: 같은 감시를 여러 번 다시 요청했으면 한 묶음으로 — 다른 감시가 '외'에 묻히지 않게
+  const am = (h, w) => ({ at: h, workflow: 'assembly-minutes.yml', status: 'ok', rerunOf: 1, rerunWhy: w });
+  assert.equal(rerunLine([am('2026-12-21T14:30:00Z', 'outage'), am('2026-12-21T17:30:00Z', 'outage'), am('2026-12-21T20:30:00Z', 'outage'),
+    am('2026-12-21T21:00:00Z'), { at: '2026-12-21T22:00:00Z', workflow: 'scoop-radar.yml', status: 'ok', rerunOf: 2, rerunWhy: 'cancelled' },
+    { ...am('2026-12-21T13:00:00Z', 'outage'), status: 'HTTP 502' }], new Date('2026-12-22T06:15:00Z')),
+  '자동 다시 요청(최근 24시간) 6건: scoop-radar 07:00(앞 실행 취소됨), assembly-minutes 5건(06:00·05:30·02:30 외 2 — 앞 실행 실패 1·앞 실행 접속 장애 4 · 요청 실패 1(HTTP 502))');
   // 30분 뒤: 같은 실행에는 다시 안 한다
   asked.length = 0;
   await runSchedule(opts.env, new Date('2026-12-17T23:00:00Z'), { fetch: fetchMock, sleep: async () => {} });
