@@ -639,7 +639,8 @@ test('kr_stats·radar_today 12-18: 영국 SMMT 브랜드별 등록 — 도구 �
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=24', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: new Date('2026-12-18T00:00:00Z') })).json();
   const it = items.items.find((x) => x.id === 'smmt:2026-11');
   assert.equal(it?.tier, 'B');
-  assert.deepEqual([it?.check?.who, it?.check?.terms, it?.check?.must], ['현대차', ['영국', '판매'], ['영국']]);
+  // 12-22: 나라는 지명(places) — 제목 판정 낱말은 '판매'(본문에 '영국'·'판매'만 있는 기사로 '관련 보도'가 되지 않게)
+  assert.deepEqual([it?.check?.who, it?.check?.terms, it?.check?.places, it?.check?.must], ['현대차', ['영국', '판매'], ['영국'], ['영국']]);
 });
 
 test('news_check: public naver is unavailable so the verdict stays 미확인', async () => {

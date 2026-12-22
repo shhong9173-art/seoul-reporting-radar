@@ -1309,8 +1309,11 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       continue;
     }
     if (e.kind === '해외 신차 등록') {  // 12-18 영국 SMMT 브랜드별 월간 등록: 현대·기아 증감률 15% 이상이면 B(감시가 정한 등급), 아니면 C
+      // 12-22 운영: 나라 이름이 사건 낱말이라 제목에 회사만 있고 본문에 '영국'·'판매'가 있는 기사(「1년 만에 뒤집혔다…中, 美·인도 빼곤
+      // '현대차 텃밭' 잠식」)가 11월 영국 등록 -27.6%의 '관련 보도'가 됐다. 나라는 지명(places) — 질의를 좁히고 본문에만 있어도 되는 필수 낱말
+      const land = e.keyword ?? '영국';
       push(['B', 'C'].includes(e.tier) ? e.tier : 'C', W['kr-stats'], { kind: `해외 등록 ${e.signal ?? ''}`.trim(), id: e.id, date: e.detectedAt, company: e.company,
-        fact: `${e.kind}: ${e.text}`, url: e.url, check: hint(e.company, [e.keyword ?? '영국', '판매'], [], [e.keyword ?? '영국']) });
+        fact: `${e.kind}: ${e.text}`, url: e.url, check: hint(e.company, [land, '판매'], [land], [land]) });
       continue;
     }
     const record = /최고|최저/.test(e.signal ?? '');
