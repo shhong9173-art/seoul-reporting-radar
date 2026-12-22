@@ -97,5 +97,102 @@ class WorkerSmoke(unittest.TestCase):
         self.assertEqual(ws.wait_deploy(lambda *a, **k: Resp(200, failed), "abc", "", sleep=lambda s: None), "failure")
 
 
+
+FAKE = "f" * 43
+
+
+def fake_worker(*, public=None, call_code=-32602, login=401, open_=401, me=401, big=413, other=404, boom=False):
+    """운영 Worker 흉내(12-23 보안 점검): 경로마다 상태 번호만."""
+    calls = []
+
+    def path_of(url):
+        assert url.startswith(ws.ps.WORKER)
+        return url[len(ws.ps.WORKER):]
+
+    def post(url, json=None, data=None, headers=None, timeout=None):
+        if boom:
+            raise ConnectionError(f"HTTPSConnectionPool: Max retries exceeded with url: {url}")
+        path = path_of(url)
+        calls.append(path)
+        if path == "/mcp" and data is not None:
+            return Resp(big, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600}})
+        if path == "/mcp" and json["method"] == "tools/list":
+            return Resp(200, {"jsonrpc": "2.0", "id": 1, "result": {"tools": [{"name": n} for n in (public or sorted(ws.PUBLIC_TOOLS))]}})
+        if path == "/mcp" and json["method"] == "tools/call":
+            if call_code:
+                return Resp(200, {"jsonrpc": "2.0", "id": 2, "error": {"code": call_code, "message": "Unknown tool: scoop_desk"}})
+            return Resp(200, {"jsonrpc": "2.0", "id": 2, "result": {"content": [{"type": "text", "text": SECRET}]}})
+        return Resp(other, None)
+
+    def get(url, headers=None, timeout=None):
+        if boom:
+            raise ConnectionError(f"HTTPSConnectionPool: Max retries exceeded with url: {url}")
+        path = path_of(url)
+        calls.append(path)
+        return Resp({"/auth/check": login, "/b/open": open_, "/b/me": me}.get(path, other), None)
+
+    return post, get, calls
+
+
+class Exposure(unittest.TestCase):
+    def go(self, **kw):
+        post, get, calls = fake_worker(**kw)
+        lines = []
+        return ws.exposure(post, get, lines.append, fake=FAKE), "\n".join(lines), calls
+
+    def test_all_closed_counts_only(self):
+        code, blob, calls = self.go()
+        self.assertEqual(code, 0)
+        self.assertIn("공개 경로 점검 — 닫힘 14곳 · 열림·미확인 0곳 · 로그인 설정됨", blob)
+        self.assertNotIn(FAKE, blob)              # 틀린 열쇠·주소는 찍지 않는다
+        self.assertNotIn(ws.ps.WORKER, blob)
+        self.assertNotIn("::error", blob)
+        self.assertIn(f"/mcp/{FAKE}", calls)      # 커넥터·화면·조각은 틀린 열쇠로 실제로 두드려 본다
+        self.assertIn(f"/r/{FAKE}", calls)
+
+    def test_private_tool_listed_or_run_publicly_fails(self):
+        code, blob, _ = self.go(public=sorted(ws.PUBLIC_TOOLS) + ["scoop_desk"], call_code=0)
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=worker-smoke-exposure::공개 연결에 기자 전용 도구가 보임: scoop_desk", blob)
+        self.assertIn("공개 연결의 기자 전용 도구 호출이 거절되지 않음(200)", blob)
+        self.assertNotIn("한화", blob)            # 도구가 돌려준 글은 찍지 않는다
+
+    def test_wrong_key_paths_must_be_404(self):
+        code, blob, _ = self.go(other=200)
+        self.assertEqual(code, 1)
+        self.assertIn("기자 전용 화면 틀린 토큰: 200(404여야)", blob)
+        self.assertIn("기자 컴퓨터 올리기 틀린 열쇠: 200(404여야)", blob)
+
+    def test_open_fragment_after_login_is_set_fails(self):
+        code, blob, _ = self.go(open_=200)
+        self.assertEqual(code, 1)
+        self.assertIn("열쇠 없는 조각(/b/open): 200(로그인 설정 뒤에는 401이어야)", blob)
+
+    def test_login_not_configured_is_warning_by_reporter_decision(self):
+        code, blob, _ = self.go(login=503, open_=200, me=503)
+        self.assertEqual(code, 0)
+        self.assertIn("::warning title=worker-smoke-exposure::로그인 비밀값 없음 — 열쇠 없는 조각(/b/open) 200", blob)
+        self.assertIn("닫힘 12곳", blob)
+
+    def test_big_public_body_must_be_413(self):
+        code, blob, _ = self.go(big=200)
+        self.assertEqual(code, 1)
+        self.assertIn("공개 연결 큰 본문(300KB): 200(413이어야)", blob)
+
+    def test_network_failure_is_unverified_and_hides_address(self):
+        code, blob, _ = self.go(boom=True)
+        self.assertEqual(code, 1)
+        self.assertIn("공개 연결 도구 목록을 못 읽음(요청 실패(ConnectionError)) — 미확인", blob)
+        self.assertNotIn("HTTPSConnectionPool", blob)
+        self.assertNotIn(FAKE, blob)
+
+    def test_public_list_matches_worker_source(self):
+        src = open(os.path.join(os.path.dirname(__file__), "..", "cloudflare", "mcp.mjs"), encoding="utf-8").read()
+        import re
+        public = set(re.findall(r"name: '([a-z_]+)', access: 'public'", src))
+        self.assertEqual(public, set(ws.PUBLIC_TOOLS))
+        self.assertGreater(ws.BIG_BODY, 256_000)
+
+
 if __name__ == "__main__":
     unittest.main()
