@@ -938,7 +938,7 @@ def led_news(get):
             raise RuntimeError(f"HTTP {r.status_code}")
         posts = led_posts(r.text)
         if not posts:
-            raise RuntimeError("글 목록 0줄 — 형식 바뀜일 수 있음")
+            raise RuntimeError(f"글 목록 0줄 — 형식 바뀜일 수 있음({page_sign(r.text)})")
     except Exception as e:  # noqa: BLE001
         return [], {"source": src, "status": "failed", "returned": 0, "error": type(e).__name__ if not isinstance(e, RuntimeError) else str(e)}
     rows = []
@@ -973,7 +973,7 @@ def tn_ecd_news(get):
             raise RuntimeError(f"HTTP {r.status_code}")
         posts = tn_ecd_posts(r.text)
         if not posts:
-            raise RuntimeError("글 목록 0줄 — 형식 바뀜일 수 있음")
+            raise RuntimeError(f"글 목록 0줄 — 형식 바뀜일 수 있음({page_sign(r.text)})")
     except Exception as e:  # noqa: BLE001
         return [], {"source": src, "status": "failed", "returned": 0, "error": type(e).__name__ if not isinstance(e, RuntimeError) else str(e)}
     rows = []
@@ -1020,6 +1020,24 @@ def ga_gov_news(now, get, sleep):
     return rows, {"source": src, "status": "partial" if failed else "ok", "returned": len(posts), **({"error": "; ".join(failed)} if failed else {})}
 
 
+# 12-22: 앨라배마 두 곳(상무부 소식·WARN)이 12-21부터 함께 'HTTP 200인데 0줄'로 실패했다. 형식이 바뀐 건지,
+# 실행기를 막는 확인 화면(200으로 오는 봇 확인·접근 거부)인지 기록에 없어 고칠 수 없었다 — 0줄일 때 화면 표시(제목·크기·확인 화면 낱말)를 붙인다.
+BLOCK_MARKS = (("just a moment", "Cloudflare 확인 화면"), ("cf-chl", "Cloudflare 확인 화면"), ("challenge-platform", "Cloudflare 확인 화면"),
+               ("captcha", "캡차"), ("access denied", "접근 거부"), ("request rejected", "접근 거부"), ("incapsula", "Imperva 차단"),
+               ("sucuri", "Sucuri 차단"), ("enable javascript", "자바스크립트 요구"), ("are you a robot", "봇 확인"))
+
+
+def page_sign(html_text):
+    """0줄 화면의 공개 표시만: 제목(60자)·크기·확인 화면 낱말. 화면 글을 옮기지 않는다."""
+    text = html_text or ""
+    title = tidy(re.sub(r"<[^>]+>", " ", (re.search(r"<title[^>]*>([\s\S]*?)</title>", text, re.I) or [None, ""])[1]))[:60]
+    low = text[:200000].lower()
+    marks = list(dict.fromkeys(label for word, label in BLOCK_MARKS if word in low))
+    size = len(text.encode("utf-8", "ignore"))
+    return " · ".join(x for x in (f"제목 {title}" if title else "제목 없음", f"{size / 1024:.0f}KB" if size >= 1024 else f"{size}B",
+                                  ("확인 화면 표시: " + "·".join(marks)) if marks else "") if x)
+
+
 # ---------- 앨라배마 상무부(Made in Alabama) 소식(12-06) ----------
 
 def al_posts(html_text):
@@ -1047,7 +1065,7 @@ def al_news(get):
             raise RuntimeError(f"HTTP {r.status_code}")
         posts = al_posts(r.text)
         if not posts:
-            raise RuntimeError("글 목록 0줄 — 형식 바뀜일 수 있음")
+            raise RuntimeError(f"글 목록 0줄 — 형식 바뀜일 수 있음({page_sign(r.text)})")
     except Exception as e:  # noqa: BLE001
         return [], {"source": src, "status": "failed", "returned": 0, "error": type(e).__name__ if not isinstance(e, RuntimeError) else str(e)}
     rows = []
@@ -1481,7 +1499,7 @@ def va_edp_news(get, sleep):
             raise RuntimeError(f"HTTP {r.status_code}")
         posts = vaedp_posts(r.text)
         if not posts:
-            raise RuntimeError("글 목록 0줄 — 형식 바뀜일 수 있음")
+            raise RuntimeError(f"글 목록 0줄 — 형식 바뀜일 수 있음({page_sign(r.text)})")
     except Exception as e:  # noqa: BLE001
         return [], {"source": src, "status": "failed", "returned": 0, "error": type(e).__name__ if not isinstance(e, RuntimeError) else str(e)}
     rows = []
@@ -1664,7 +1682,7 @@ def warn_notices(now, get, sleep):
                 got = got or warn_blocks(r.text)
             if not got:
                 if known:
-                    raise RuntimeError("표 0줄 — 형식 바뀜일 수 있음")
+                    raise RuntimeError(f"표 0줄 — 형식 바뀜일 수 있음({page_sign(r.text) if not url.endswith('.xlsx') else 'xlsx'})")
                 hint = " | ".join(heads[:8])[:160]
                 if not hint:   # 표가 없으면 제목·자료 링크·iframe 주소를 남겨 다음 고침에 쓴다(공개 화면 정보만)
                     title = tidy(re.sub(r"<[^>]+>", " ", (re.search(r"<title[^>]*>([\s\S]*?)</title>", r.text, re.I) or [None, ""])[1]))[:60]
