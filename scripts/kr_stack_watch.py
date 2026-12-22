@@ -1036,6 +1036,24 @@ def stopped_since(st, base, judge=None):
     return obs_time(first) if first else None
 
 
+def clamp_stop_start(st):
+    """저장된 멈춤 시작이 앞선 멈춤 끝(stopLog 마지막 끝)보다 앞이면 그 끝으로 당긴다. 바꿨으면 True.
+    12-22 운영: #2156은 새로 잡는 멈춤 시작만 고쳐, 그 전에 저장된 여수 용성1단지 52번 '멈춤 11-23 05:00부터'가 앞선 멈춤
+    11-23 23:00~11-26 02:00과 함께 그대로 보였다(다시 움직여야 지워지는 값). 새 멈춤은 그 끝 뒤에 시작했으니 끝 시각이 가장 이른 시작이다.
+    '오래 멈춤' B는 같은 멈춤이라 다시 내지 않는다(longStopFor도 함께 옮김)."""
+    since = st.get("stoppedSince")
+    log = [e for e in st.get("stopLog") or [] if isinstance(e, list) and len(e) == 2]
+    if not since or not log:
+        return False
+    end = str(log[-1][1] or "")[:16]
+    if not end or str(since) >= end:
+        return False
+    if st.get("longStopFor") == since:
+        st["longStopFor"] = end
+    st["stoppedSince"] = end
+    return True
+
+
 # 배출구 멈춤 기록: 멈췄다 다시 움직이면 시작·끝을 남긴다. 같은 배출구가 자주 짧게 멈췄다면 일상 정비·간헐 가동일 수 있어
 # 멈춤 알림에 앞선 멈춤을 함께 적는다(11-03: 현대제철 순천 81~83번처럼 처음 보는 멈춤인지 되풀이인지 화면에서 알 수 없었다).
 # 관측은 4일치만 쌓여 그 전 멈춤은 이 기록으로만 안다 — 기록은 11-03부터라 그 전 멈춤은 없다고 단정하지 않는다.
@@ -1418,12 +1436,14 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
                         obs_c = st.get("obs") or []
                         if len(obs_c) >= OBS_KEEP and str(obs_c[0][0]) >= str(st["restartBase"][1] or ""):
                             st.pop("restartBase")   # 다시 켠 뒤 관측만 4일치 쌓임 — 그 값으로 평소를 정한다
+                    clamp_stop_start(st)   # 예전에 저장된 시작이 앞선 멈춤 끝보다 앞이면 기록 차례가 꼬인다
                     log_stop_end(st, st.get("lastDt"), now)
                     for k in ("stoppedSince", "usual", "longStopFor"):
                         st.pop(k, None)
             fresh_long = []
             for c in stopped:
                 st = stacks[c]
+                clamp_stop_start(st)
                 since = obs_time(st.get("stoppedSince")) if st.get("stoppedSince") else None
                 if since is None:
                     since = stopped_since(st, judged[c][1] or 0, judge) or obs_time(st.get("lastDt"))

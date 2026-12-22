@@ -430,6 +430,19 @@ class StackTest(unittest.TestCase):
         st["stopLog"] = [[(t - dt.timedelta(days=9)).strftime("%Y-%m-%d %H:%M"), (t - dt.timedelta(days=8)).strftime("%Y-%m-%d %H:%M")]]
         self.assertEqual(w.stopped_since(st, 41.0), t)
 
+    def test_a_stored_stop_start_before_the_last_logged_stop_end_is_moved_12_22(self):
+        # 12-22 운영: #2156 전에 저장된 52번 '멈춤 11-23 05:00부터'가 앞선 멈춤 11-23 23:00~11-26 02:00과 함께 남았다
+        st = {"stoppedSince": "2026-11-23 05:00", "longStopFor": "2026-11-23 05:00", "stopLog": [["2026-11-23 23:00", "2026-11-26 02:00"]]}
+        self.assertTrue(w.clamp_stop_start(st))
+        self.assertEqual((st["stoppedSince"], st["longStopFor"]), ("2026-11-26 02:00", "2026-11-26 02:00"))   # 오래 멈춤 B는 다시 안 냄
+        self.assertFalse(w.clamp_stop_start(st))
+        ok = {"stoppedSince": "2026-11-27 08:00", "stopLog": [["2026-11-23 23:00", "2026-11-26 02:00"]]}
+        self.assertFalse(w.clamp_stop_start(ok))   # 끝 뒤에 시작한 멈춤은 그대로
+        self.assertFalse(w.clamp_stop_start({"stoppedSince": "2026-11-23 05:00"}))   # 기록 없으면 그대로
+        # 다시 움직일 때 남는 기록도 차례가 맞다
+        w.log_stop_end(st, "2026-12-23 08:00", T0 + dt.timedelta(days=60))
+        self.assertEqual(st["stopLog"][-1], ["2026-11-26 02:00", "2026-12-23 08:00"])
+
     def test_a_stack_stopped_before_the_usual_value_was_kept_is_recovered(self):
         # 11-02 11:07 운영: 포스코 광양 129·135번(10-31부터 0)이 멈춤 목록에서 빠졌다 — 평소 값을 붙들기 전에 멈춘 배출구
         t = T0
