@@ -1486,9 +1486,13 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       // (연장·일정 같은 절차 문서는 B), 이름이 없으면 Report(SEF·종결 보고서 등)·새 사건·목록에서 빠짐만 B,
       // 그 밖(출입처 이름 없는 의견서·질문서, 공지 — TRN 목록 감시가 따로 알림 —, 단계·일정 바뀜)은 C. 등급은 수집기가 매긴다.
       const firms = e.companies ?? [];
+      // 12-22 운영: 사건 698 'Final Report 698'(EPR 19번, B)은 제목에 회사 이름이 없어 보도 대조를 안 했다 — 같은 사건 TRN 공지는 사건 당사자(KG스틸)로
+      // 대조한다(#2375). 이름 없는 B·A 문서는 사건 공개기록 문서 제목에 나온 출입처로 대조만 한다. 회사 칸·유형은 그대로(이름 든 문서만 실적 있는 유형)
+      const caseFirms = firms.length || !['A', 'B'].includes(e.tier) ? [] : tr?.auEpr?.cases?.[(String(e.id ?? '').match(/^au-epr:(\d{3,4}):/) ?? [])[1]]?.companies ?? [];
+      const caseNote = caseFirms.length ? ` · 이 문서 제목엔 출입처 이름 없음 — 사건 공개기록 문서 제목에 나온 출입처 ${caseFirms.join('·')}` : '';
       push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['trade-remedy'], { kind: '호주 ATRC 사건 공개기록', id: e.id, date: e.detectedAt,
-        company: firms.join('·') || '호주', fact: `${e.label}: ${e.text} — 문서 제목·날짜만 읽음(내용은 원문 PDF)`, url: e.url,
-        check: firms.length ? hint(firms[0], ['호주', '반덤핑']) : undefined });
+        company: firms.join('·') || '호주', fact: `${e.label}: ${e.text}${caseNote} — 문서 제목·날짜만 읽음(내용은 원문 PDF)`, url: e.url,
+        check: firms.length ? hint(firms[0], ['호주', '반덤핑']) : caseFirms.length ? hint(caseFirms[0], ['호주', '반덤핑']) : undefined });
       continue;
     }
     // repeats: 같은 줄이 목록 일련번호만 바뀌어 다시 잡힌 적 있음 → 이 첫 감지도 번호 이동일 수 있어 C(원문 개시일 확인)

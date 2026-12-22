@@ -13532,6 +13532,13 @@ test('호주 ATRC 사건 공개기록(11-14): 진행 사건마다 단계·일정
   assert.match((await call('trade_remedies', { section: 'au', company: 'KG스틸' }, o)).text, /한국 관련 진행 사건 1건/);
   assert.match((await call('trade_remedies', { section: 'au', company: 'galvanised' }, o)).text, /한국 관련 진행 사건 1건[\s\S]*- 사건 706 /);
   assert.match((await call('trade_remedies', {}, o)).text, /\[호주 ATRC 사건 공개기록\(EPR\) · 한국 관련 진행 사건 2건/);          // 구역을 안 고르면 같이 나온다
+  // 12-22: 이름 없는 Report(B)는 사건 당사자(문서 제목에 나온 출입처)로 보도 대조만 — 회사 칸·유형은 그대로. 이름 든 문서는 그 이름, C는 대조 없음
+  const auItems = (await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), o.env, { now: NOW })).json()).items;
+  const fr = auItems.find((x) => x.id === 'au-epr:698:doc:18');
+  assert.deepEqual([fr.company, fr.check?.who, fr.check?.terms], ['호주', 'KG스틸', ['호주', '반덤핑']]);
+  assert.match(fr.fact, /이 문서 제목엔 출입처 이름 없음 — 사건 공개기록 문서 제목에 나온 출입처 KG스틸/);
+  assert.equal(auItems.find((x) => x.id === 'au-epr:706:doc:23').check.who, '포스코');
+  assert.equal(auItems.find((x) => x.id === 'au-epr:698:doc:19')?.check, undefined);
   assert.doesNotMatch((await call('trade_remedies', { section: 'notices' }, o)).text, /EPR 23번/);                      // 공고 변화 구역에는 겹쳐 내지 않는다
   // 수집 전·실패
   const o2 = PRIVATE();
