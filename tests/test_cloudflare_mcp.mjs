@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import worker from '../cloudflare/worker.mjs';
 import { BODY_MAX, handleMcp, RPC_BATCH_MAX, TOOLS } from '../cloudflare/mcp.mjs';
 import { LINK_LINE, RadarStore, packageLinks } from '../cloudflare/store.mjs';
@@ -7594,6 +7596,29 @@ test('homepage login: ID/password secrets give a 30-day signed session for /b/me
   assert.equal(pc.status, 204);
   assert.equal(pc.headers.get('Access-Control-Allow-Origin'), H);
 }));
+
+test('12-23 보안 점검: gate.js가 모든 화면에서 javascript·data 링크 누르기를 막는다(수집 자료의 링크가 로그인 세션을 읽지 못하게)', () => {
+  const handlers = [];
+  const el = () => ({ classList: { add() {}, remove() {} }, appendChild() {}, insertBefore() {}, removeChild() {}, querySelector: () => el(), style: {} });
+  const document = { readyState: 'complete', documentElement: el(), head: el(), body: { ...el(), firstChild: null },
+    createElement: () => el(), getElementById: (id) => (id === 'gate' ? null : el()),
+    addEventListener: (type, fn, capture) => handlers.push({ type, fn, capture }) };
+  vm.runInNewContext(readFileSync(new URL('../gate.js', import.meta.url), 'utf8'), {
+    document, window: {}, localStorage: { getItem: () => '', setItem() {}, removeItem() {} }, fetch: () => new Promise(() => {}) });
+  const click = handlers.find((h) => h.type === 'click' && h.capture === true);
+  assert.ok(click, '누르기 막이는 캡처 단계에 걸어야 한다(화면 스크립트보다 먼저)');
+  assert.ok(handlers.some((h) => h.type === 'auxclick' && h.capture === true));
+  const press = (protocol, { anchor = true } = {}) => {
+    const e = { prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; },
+      target: { closest: (sel) => (anchor && sel === 'a[href]' ? { protocol } : null) } };
+    click.fn(e);
+    return e.prevented && e.stopped;
+  };
+  // 브라우저는 href를 해석해 protocol을 준다 — 'java\tscript:'·' JavaScript:'도 'javascript:'가 된다
+  for (const p of ['javascript:', 'JavaScript:', 'data:', 'vbscript:']) assert.equal(press(p), true, p);
+  for (const p of ['https:', 'http:', 'mailto:', 'blob:']) assert.equal(press(p), false, p);   // 바깥 원문·내려받기 링크는 그대로
+  assert.equal(press('javascript:', { anchor: false }), false);   // 링크 밖 누르기는 건드리지 않는다
+});
 
 test('foreign-news translation /ingest/translate: bearer only, Workers AI language model first (missing models skipped), m2m100 fallback, clean output', async () => {
   const calls = [];
