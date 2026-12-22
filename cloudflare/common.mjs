@@ -239,6 +239,14 @@ export async function readCapped(response, maxBytes) {
   return out;
 }
 
+// 12-23 보안 점검: 누구나 부를 수 있는 길(/mcp 공개 연결·/auth/login)의 요청 본문을 상한까지만 읽는다 — 넘으면(또는 읽다 끊기면) null.
+// Content-Length가 상한보다 크면 아예 읽지 않는다. request.json()·text()는 본문을 끝까지 메모리에 올린다(Workers 요청 본문 상한 100MB)
+export async function readTextCapped(request, maxBytes) {
+  const len = Number(request.headers.get('Content-Length') ?? NaN);
+  if (Number.isFinite(len) && len > maxBytes) return null;
+  try { return new TextDecoder().decode(await readCapped(request, maxBytes)); } catch { return null; }
+}
+
 export async function fetchJson(ctx, path) {
   const base = ctx.env?.RADAR_DATA_BASE || DEFAULT_DATA_BASE;
   const response = await ctx.fetch(base + path, { cf: { cacheTtl: 120, cacheEverything: true } });

@@ -1,5 +1,5 @@
 // Streamable-HTTP MCP endpoint (JSON responses, no SSE) for the radar.
-import { safeEqual, textResult, TRUNC_NARROW } from './common.mjs';
+import { readTextCapped, safeEqual, textResult, TRUNC_NARROW } from './common.mjs';
 import { bigPicture, clues, dandok, earnings, governance, health, stats } from './radar_tools.mjs';
 import { dartFilings, dartFindText, g2bBids, newsCheck, sourceDocument } from './live_tools.mjs';
 import { candidateSubmit, packageSave, scoopPackages, FEEDBACK_VERDICTS, PACKAGE_STATES } from './store.mjs';
@@ -331,6 +331,13 @@ export function enumMismatch(schema, args) {
   return null;
 }
 
+// 12-23 보안 점검: 요청 본문·묶음 상한. 공개 연결(/mcp)은 누구나 부를 수 있어 본문을 끝까지 읽기 전에 자르고 JSON-RPC 묶음(배열) 수를 제한한다 —
+// 한 요청이 도구 호출 수십 개(빙 뉴스·원문 조회)를 한꺼번에 일으키거나, 큰 본문이 실행 환경 메모리(128MB)를 채워 같은 환경에서 돌던
+// 기자 요청까지 끊지 않게. 기자 전용 연결은 패키지 본문·기자 컴퓨터 목록이 길어 수집기 받는 길(/ingest, 2MB)과 같은 상한.
+// MCP 2025-06-18은 묶음 요청을 없앴다(Claude는 한 번에 하나) — 묶음 상한은 옛 판 클라이언트용.
+export const BODY_MAX = { public: 256_000, private: 2_000_000 };
+export const RPC_BATCH_MAX = 10;
+
 export async function authorize(pathname, env) {
   if (pathname === '/mcp' || pathname === '/mcp/') return { ok: true, private: false };
   const m = /^\/mcp\/([A-Za-z0-9_-]{16,128})\/?$/.exec(pathname);
@@ -346,12 +353,17 @@ export async function handleMcp(request, env, deps = {}) {
     return new Response('This MCP server uses JSON responses over POST only.', { status: 405, headers: { Allow: 'POST' } });
   }
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } });
+  const max = auth.private ? BODY_MAX.private : BODY_MAX.public;
+  const text = await readTextCapped(request, max);
+  if (text === null) return Response.json(rpcError(null, -32600, `Request body too large (max ${max / 1000}KB on this connection)`), { status: 413 });
   let payload;
-  try { payload = await request.json(); } catch {
+  try { payload = JSON.parse(text); } catch {
     return Response.json(rpcError(null, -32700, 'Parse error'), { status: 400 });
   }
   const ctx = { env, private: auth.private, fetch: deps.fetch ?? ((...a) => fetch(...a)), now: deps.now ?? new Date() };
   const batch = Array.isArray(payload);
+  if (batch && !payload.length) return Response.json(rpcError(null, -32600, 'Invalid Request'), { status: 400 });
+  if (batch && payload.length > RPC_BATCH_MAX) return Response.json(rpcError(null, -32600, `Batch too large (max ${RPC_BATCH_MAX})`), { status: 400 });
   const messages = batch ? payload : [payload];
   const responses = (await Promise.all(messages.map((m) => handleMessage(m, ctx)))).filter(Boolean);
   if (!responses.length) return new Response(null, { status: 202 });

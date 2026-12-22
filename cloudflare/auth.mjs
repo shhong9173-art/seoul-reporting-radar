@@ -2,13 +2,14 @@
 // BOARD_USER·BOARD_PASSWORD(Cloudflare에서 기자가 직접 등록 — 대화·저장소에 적지 않는다). 맞으면 30일짜리 세션을 준다:
 // 'v1.<만료 ms>.<HMAC>' — 서버에 저장하지 않고 서명으로 확인한다. 비밀번호를 바꾸면 이전 세션은 모두 무효.
 // 무차별 대입 막기: 아이피별 1시간 8번, 전체 1시간 40번 실패하면 1시간 잠금(실패 기록은 Durable Object).
-import { safeEqual } from './common.mjs';
+import { readTextCapped, safeEqual } from './common.mjs';
 import { storeOp } from './store.mjs';
 
 export const HOMEPAGE = 'https://shhong9173-art.github.io';
 export const SESSION_DAYS = 30;
 const IP_LIMIT = 8;
 const ALL_LIMIT = 40;
+const LOGIN_BODY_MAX = 4000;   // 12-23: 아이디·비밀번호 JSON은 이보다 훨씬 짧다 — 넘으면 읽지 않고 413
 
 export const loginConfigured = (env) => Boolean(env?.BOARD_USER && env?.BOARD_PASSWORD && env?.MCP_ACCESS_TOKEN);
 
@@ -54,8 +55,10 @@ export async function login(request, env, deps = {}) {
   const since = new Date(now.getTime() - 3600000).toISOString();
   const { ip: ipFails, all } = await storeOp(ctx, 'login.count', { ip, since, purgeBefore: new Date(now.getTime() - 86400000).toISOString() });
   if (ipFails >= IP_LIMIT || all >= ALL_LIMIT) return json({ error: '실패가 많아 1시간 잠금' }, 429);
+  const text = await readTextCapped(request, LOGIN_BODY_MAX);
+  if (text === null) return json({ error: '요청이 너무 큼' }, 413);
   let body = {};
-  try { body = JSON.parse((await request.text()).slice(0, 2000)); } catch { /* 빈 본문은 실패로 센다 */ }
+  try { const parsed = JSON.parse(text); if (parsed && typeof parsed === 'object') body = parsed; } catch { /* 빈 본문은 실패로 센다 */ }   // 'null' 본문도 실패로(예전엔 500)
   const okUser = await safeEqual(String(body.id ?? ''), env.BOARD_USER);
   const okPw = await safeEqual(String(body.pw ?? ''), env.BOARD_PASSWORD);
   if (!(okUser && okPw)) {
