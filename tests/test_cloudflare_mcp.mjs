@@ -9,7 +9,7 @@ import { deflateRawSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../cloudflare/worker.mjs';
-import { handleMcp, TOOLS } from '../cloudflare/mcp.mjs';
+import { BODY_MAX, handleMcp, RPC_BATCH_MAX, TOOLS } from '../cloudflare/mcp.mjs';
 import { LINK_LINE, RadarStore, packageLinks } from '../cloudflare/store.mjs';
 import { annotateHandled, codesOf, companiesIn, companiesInSlow, ledgerEntries, matchHandled } from '../cloudflare/handled.mjs';
 import { watchByPrefix, watchFromPackage } from '../cloudflare/review.mjs';
@@ -189,6 +189,35 @@ test('private tools need the exact token; wrong or unset tokens look like 404', 
   assert.equal((await rpc('tools/list', {}, { path: `/mcp/${TOKEN}`, env: {} })).status, 404);
   const blocked = await rpc('tools/call', { name: 'scoop_packages', arguments: {} });
   assert.equal(blocked.body.error.code, -32602);
+});
+
+test('12-23 보안 점검: 공개 /mcp는 본문 256KB·묶음 10개까지 — 넘으면 도구를 부르지 않고 413·400, 기자 전용 연결은 2MB', async () => {
+  const post = (path, body, env = {}, fetch = fakeFetch()) => handleMcp(new Request(ORIGIN + path, { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body }), env, { fetch, now: NOW });
+  assert.equal(BODY_MAX.public, 256_000);
+  assert.equal(RPC_BATCH_MAX, 10);
+  const big = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { pad: 'x'.repeat(300_000) } });
+  const pub = await post('/mcp', big);
+  assert.equal(pub.status, 413);
+  assert.equal((await pub.json()).error.code, -32600);
+  // 같은 본문도 기자 전용 연결에서는 받는다(패키지 본문·기자 컴퓨터 목록이 길다)
+  const priv = await post(`/mcp/${TOKEN}`, big, { MCP_ACCESS_TOKEN: TOKEN, STORE: storeBinding() });
+  assert.equal(priv.status, 200);
+  assert.equal((await priv.json()).result.tools.length, TOOLS.length);
+  const huge = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping', params: { pad: 'x'.repeat(2_100_000) } });
+  assert.equal((await post(`/mcp/${TOKEN}`, huge, { MCP_ACCESS_TOKEN: TOKEN })).status, 413);
+  // 묶음: 11개는 하나도 실행하지 않고 거절, 10개 이하는 그대로, 빈 묶음은 잘못된 요청
+  const fetch = fakeFetch();
+  const msg = (id) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'news_check', arguments: { q: '현대제철 반덤핑' } } });
+  const eleven = await post('/mcp', JSON.stringify(Array.from({ length: 11 }, (_, i) => msg(i))), {}, fetch);
+  assert.equal(eleven.status, 400);
+  assert.match((await eleven.json()).error.message, /Batch too large \(max 10\)/);
+  assert.equal(fetch.calls.length, 0);
+  const two = await post('/mcp', JSON.stringify([{ jsonrpc: '2.0', id: 1, method: 'ping' }, { jsonrpc: '2.0', id: 2, method: 'ping' }]));
+  assert.equal(two.status, 200);
+  assert.deepEqual((await two.json()).map((r) => r.id), [1, 2]);
+  assert.equal((await post('/mcp', '[]')).status, 400);
+  assert.equal((await post('/mcp', '{"jsonrpc":')).status, 400);
 });
 
 test('radar_clues 12-12: 공식 단서 분류의 원천 부호(FOREIGN_NOTICE·DART_METRIC)는 한국어 이름으로, 정기보고서 수치 줄은 보고서 주소만으로 처리 표시 안 함', async () => {
@@ -7546,6 +7575,9 @@ test('homepage login: ID/password secrets give a 30-day signed session for /b/me
   assert.equal((await login(env, 'hong', 'correct-horse-battery')).status, 429);
   assert.equal((await login(env, 'hong', 'correct-horse-battery', '2.2.2.2')).status, 200);
   assert.equal((await req(env, '/auth/login')).status, 405);
+  // 12-23: 큰 본문은 읽지 않고 413(실패로 세지 않음), 'null' 본문은 500이 아니라 실패(401)
+  assert.equal((await req(env, '/auth/login', { method: 'POST', headers: { 'CF-Connecting-IP': '3.3.3.3' }, body: JSON.stringify({ id: 'hong', pw: 'x'.repeat(5000) }) })).status, 413);
+  assert.equal((await req(env, '/auth/login', { method: 'POST', headers: { 'CF-Connecting-IP': '3.3.3.3' }, body: 'null' })).status, 401);
   // 사이트 첫 화면 잠금(gate.js): /auth/check — 세션 맞으면 200, 없거나 틀리면 401, 미설정 503, 사전 요청 허용
   assert.equal((await req(env, '/auth/check', { headers: { Authorization: `Bearer ${session}` } })).status, 200);
   assert.equal((await req(env, '/auth/check')).status, 401);
