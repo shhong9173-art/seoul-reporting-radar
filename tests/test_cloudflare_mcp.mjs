@@ -4399,6 +4399,9 @@ test('radar_today merges the private watches, ranks new items and lists failed o
   assert.match(b, /관보 입법예고 국토교통부/);
   assert.match(b, /미국 관보 예비 판정: Certain Steel From Korea — 본문에 현대제철/);
   assert.match(b, /Hyundai Motor Group → EPA 의견서/);
+  const epa = (await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=336', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts.env, { now: new Date('2026-10-26T00:00:00Z') })).json())
+    .items.find((x) => x.id === 'EPA-2').check;
+  assert.deepEqual([epa.who, epa.terms, epa.places, epa.must], ['현대차', ['의견서', '미국'], ['미국'], ['미국']]);   // 12-22: '미국'은 지명
   assert.doesNotMatch(r.text, /Lotte Chemical California|Kia America → EPA/);
   assert.doesNotMatch(r.text, /오래된 고시|오래된 공고/);
   assert.match(r.text, /\[C · 참고\(접힘\)\] 4건/);
@@ -6933,6 +6936,9 @@ test('us_recalls: NHTSA full-file recalls with Korean links reach A; imports alo
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hit = items.items.find((x) => x.id === 'nhtsa:26V698000');
   assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must], ['SK온', ['리콜', '아우디'], ['Q4', '9,048', '9048']]);
+  // 12-22: 결함조사의 '미국'은 지명(본문 필수) — 제목 판정은 '조사'로
+  const odi = items.items.find((x) => x.id === 'odi:PE26010').check;
+  assert.deepEqual([odi.who, odi.terms, odi.places, odi.must], ['현대차', ['미국', '조사'], ['미국'], ['미국']]);
   // 브랜드만으로 찾지 않는다: 차종·대상 대수가 제목·요약에 하나는 있어야(10-31 운영: 아반떼 스트럿 24대 ↔ 투싼 에어백 남아공 기사)
   const bmw = items.items.find((x) => x.id === 'nhtsa:26V702000').check;
   assert.deepEqual([bmw.who, bmw.terms, bmw.places, bmw.must], ['BMW', ['X3', '리콜'], ['X3'], ['X3', '52,000', '52000', '5만2000', '5만2,000', '5만 2000', '5만2천']]);
