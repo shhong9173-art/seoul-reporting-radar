@@ -15456,6 +15456,10 @@ test('12-22 호주 TRN 줄의 사건 번호가 공개기록(EPR)이 지켜보는
   assert.match(rt, /Steel reinforcing bar[^\n]*목록에 새로 보인 줄\(새 조사인지는 원문의 개시일 확인\)/);
   const tr = (await call('trade_remedies', { section: 'notices', days: 3, limit: 10 }, { ...opts, now: new Date('2026-12-22T06:00:00Z') })).text;
   assert.match(tr, /Findings of Continuation[\s\S]*?사건: 진행 중인 사건 698\(종료재심\)의 장관 결정 공고/);
+  // 링크 글자(파일 형식·용량)는 화면에서 뗀다 — 공지 번호 바로 뒤에 사건 번호
+  assert.match(rt, /호주 무역구제위원회 공지\(TRN\): 2026\/158 698 Aluminium zinc coated steel/);
+  assert.match(tr, /잡힌 사실: 2026\/183 698 Aluminium zinc coated steel/);
+  assert.doesNotMatch(rt + tr, /\[PDF [\d.]+ [KM]B\]/);
 });
 
 test('12-22 호주 TRN 줄이 공개기록(EPR) 사건이면 보도 대조를 사건 당사자로 한다(품목 낱말 출입처가 아니라)', async () => {

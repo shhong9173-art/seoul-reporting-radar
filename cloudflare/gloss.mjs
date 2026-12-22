@@ -128,4 +128,12 @@ export function foreignGloss(pageId, text) {
 
 // 대만 관무서 사건 표 줄 끝의 첨부 이름(申請書 公開版·Part1~10·應訴申請表·odt檔案·pdf檔案)은 화면에서 뗀다(12-07 — 사실 줄이 첨부 이름으로 길어졌다).
 // 12-12: radar_today에만 쓰이고 trade_remedies 공고 변화의 '잡힌 사실'엔 첨부 이름 30여 개가 그대로 나왔다 — 두 곳이 같이 쓰게 여기로
-export const lineText = (e) => (/^tw-ad-/.test(String(e?.pageId ?? '')) ? String(e?.text ?? '').replace(/\s+(?:申請書|應訴申請表|附件|Part\s*\d|odt檔案|pdf檔案)[\s\S]*$/, '') : String(e?.text ?? ''));
+// 12-22: 호주 TRN 줄의 링크 글자 「[PDF 1.22 MB]」(파일 형식·용량)도 화면에서 뗀다 — 공지 번호와 사건 번호 사이에 끼어 「2026/158 [PDF 1.22 MB] 698 …」으로
+// 읽혔다. 줄 id·변화 감지는 원래 글자 그대로(lineText는 화면용)
+export const lineText = (e) => {
+  const id = String(e?.pageId ?? '');
+  const t = String(e?.text ?? '');
+  if (/^tw-ad-/.test(id)) return t.replace(/\s+(?:申請書|應訴申請表|附件|Part\s*\d|odt檔案|pdf檔案)[\s\S]*$/, '');
+  if (id === 'au-trn') return t.replace(/\s*\[(?:PDF|DOCX?|XLSX?|RTF)\s+[\d.,]+\s*[KMG]?B\]\s*/gi, ' ').trim();
+  return t;
+};
