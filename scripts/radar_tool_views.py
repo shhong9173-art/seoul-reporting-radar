@@ -242,6 +242,17 @@ def from_triage(data):
     return out
 
 
+def correction_note(x):
+    """정정 공시의 발행인 정정표 첫 줄. 12-22 radar_clues: 지주 LS의 「[기재정정]단일판매ㆍ공급계약체결(자회사의 주요경영사항)」은
+    공시 감시 원장(dart_beat_monitor)에 정정표(계약기간 종료일 2027-02-28 → 2027-09-30)가 있었는데 메모가 '정정공시'뿐이었다 —
+    같은 정정을 낸 엘에스일렉트릭 줄에는 정정표가 붙어 두 줄이 다른 정정처럼 읽혔다."""
+    changes = (x.get("issuerCorrectionTable") or {}).get("changes") or []
+    if not changes:
+        return ""
+    first = changes[0]
+    return f"정정표: {first.get('fieldLabel')} {first.get('before')} → {first.get('after')} (발행인 기재, 원공시 독립 대조 전)"
+
+
 def from_dart_beat(data):
     out = []
     for x in (data or {}).get("records", []) or []:
@@ -252,7 +263,7 @@ def from_dart_beat(data):
         out.append(clue(kind=None, source="DART", title=f"{x.get('company')} · {report}",
                         url=x.get("sourceUrl"), published=x.get("published"), companies=companies,
                         tier=TIER_PUBLIC, signal=x.get("category") or "", receipt=x.get("receiptNo"),
-                        note="정정공시" if x.get("isCorrection") else ""))
+                        note=" · ".join(p for p in ("정정공시" if x.get("isCorrection") else "", correction_note(x)) if p)))
     return out
 
 
@@ -536,14 +547,9 @@ def from_contracts(data):
             continue
         report = re.sub(r"\s+", " ", str(x.get("report") or "")).strip()
         companies = beats_in(report, x.get("company"))
-        changes = (x.get("issuerCorrectionTable") or {}).get("changes") or []
-        note = ""
-        if changes:
-            first = changes[0]
-            note = f"정정표: {first.get('fieldLabel')} {first.get('before')} → {first.get('after')} (발행인 기재, 원공시 독립 대조 전)"
         out.append(clue(kind=None, source="DART", title=f"{x.get('company')} · {report}", url=x.get("sourceUrl"),
                         published=x.get("published"), companies=companies, tier=TIER_PUBLIC,
-                        signal=x.get("category") or "", receipt=x.get("receiptNo"), note=note))
+                        signal=x.get("category") or "", receipt=x.get("receiptNo"), note=correction_note(x)))
     return out
 
 
