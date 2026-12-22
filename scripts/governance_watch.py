@@ -210,6 +210,36 @@ def insider_item(company, team, row, start):
     }
 
 
+def recross(item, rows):
+    """'첫 보고' 모양(증감 칸 = 보유 전체)인데 같은 보고자의 앞선 보고가 있으면 첫 보고가 아니다 — 10% 아래로 내려가 보고 의무가 끊겼다가
+    다시 넘은 것이다. 12-22 운영: 국민연금공단 현대제철 12-02 보고 9.94%(-0.06%p) 뒤 12-16 보고 10.01%가 '10% 이상 주주로 첫 보고'로
+    단독 후보 A·즉시 알림(12-22 09:08)이 됐다 — 실제 증감은 +0.07%p. 증감을 직전 보고와의 차이로 다시 매기고 꼬리표를 다시 단다."""
+    if not item or not item.get("firstReport"):
+        return item
+    prev = [r for r in rows if str(r.get("repror") or "").strip() == item["reporter"]
+            and str(r.get("rcept_no") or "") < item["receiptNo"] and num(r.get("sp_stock_lmp_rate")) is not None]
+    if not prev:
+        return item
+    p = max(prev, key=lambda r: str(r.get("rcept_no") or ""))
+    before = num(p.get("sp_stock_lmp_rate"))
+    change = round(item["ratio"] - before, 2)
+    item = {k: v for k, v in item.items() if k != "firstReport"}
+    item["ratioChange"] = change
+    item["prevReport"] = {"date": day(p.get("rcept_dt")), "ratio": before, "receiptNo": str(p.get("rcept_no") or "")}
+    tags = [t for t in item["tags"] if not t.startswith("[10% 이상 주주로 첫 보고") and t != "[최고경영진 첫 보고]"]
+    if INSTITUTION.search(item["reporter"]):
+        if abs(change) >= 1:   # 기관은 5% 보고와 같은 기준
+            tags.append(f"[지분율 {change:+.2f}%p]")
+    else:
+        if before < 10 <= item["ratio"] and ("주요주주" in item["role"] or "10%" in item["role"]):
+            tags.append(f"[10% 선 다시 넘음 · 직전 보고 {item['prevReport']['date']} {before:.2f}%]")
+        elif abs(change) >= 0.1:
+            tags.append(f"[지분율 {change:+.2f}%p]")
+    item["tags"] = tags
+    item["routine"] = not tags
+    return item
+
+
 def treasury_item(company, team, row, start):
     """주요사항보고서 자기주식 처분 결정 한 줄(11-04 탐침 162 실제 칸: dp_pp 처분목적, dppln_stk_ostk 처분예정 보통주,
     dppln_prc_ostk 처분예정금액, aq_wtn_div_ostk·eaq_ostk 처분 전 보유, dp_dd 이사회 결의일, dpprpd_bgd·edd 처분 기간)."""
@@ -326,6 +356,8 @@ def build(key, *, now=None, days=30, get=None, sleep=time.sleep, registry=None, 
                     checks.append({"company": name, "endpoint": endpoint, "status": "failed", "error": str(e)[:120]})
                     continue
                 kept = [it for it in (builder(name, team, r, start) for r in rows) if it]
+                if builder is insider_item:
+                    kept = [recross(it, rows) for it in kept]
                 checks.append({"company": name, "endpoint": endpoint, "status": status,
                                "rowsReturned": len(rows), "rowsInWindow": len(kept)})
                 items += kept

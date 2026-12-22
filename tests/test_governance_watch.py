@@ -214,6 +214,30 @@ class Governance(unittest.TestCase):
         self.assertNotIn("firstReport", later)
         self.assertEqual(later["tags"], ["[지분율 +1.24%p]"])
 
+    def test_recrossing_10pct_after_a_lower_report_is_not_a_first_report_12_22(self):
+        # 12-22 운영: 국민연금공단 현대제철 12-02 9.94%(-0.06%p) 뒤 12-16 10.01%(증감 칸 = 보유 전체)가 '첫 보고'로 단독 후보 A·즉시 알림
+        nps = {"repror": "국민연금공단", "isu_exctv_rgist_at": "-", "isu_exctv_ofcps": "-", "isu_main_shrholdr": "10%이상주주"}
+        rows = [{**nps, "rcept_no": "20261016000400", "rcept_dt": "2026-10-16", "sp_stock_lmp_cnt": "13,200,000",
+                 "sp_stock_lmp_irds_cnt": "-80,000", "sp_stock_lmp_rate": "9.94", "sp_stock_lmp_irds_rate": "-0.06"},
+                {**nps, "rcept_no": "20261023000246", "rcept_dt": "2026-10-23", "sp_stock_lmp_cnt": "13,290,000",
+                 "sp_stock_lmp_irds_cnt": "13,290,000", "sp_stock_lmp_rate": "10.01", "sp_stock_lmp_irds_rate": "10.01"}]
+        person = {"repror": "홍길동", "isu_exctv_rgist_at": "-", "isu_exctv_ofcps": "-", "isu_main_shrholdr": "10%이상주주"}
+        rows += [{**person, "rcept_no": "20260901000001", "rcept_dt": "2026-09-01", "sp_stock_lmp_cnt": "100",
+                  "sp_stock_lmp_irds_cnt": "-10", "sp_stock_lmp_rate": "9.80", "sp_stock_lmp_irds_rate": "-0.30"},
+                 {**person, "rcept_no": "20261024000002", "rcept_dt": "2026-10-24", "sp_stock_lmp_cnt": "104",
+                  "sp_stock_lmp_irds_cnt": "104", "sp_stock_lmp_rate": "10.20", "sp_stock_lmp_irds_rate": "10.20"}]
+        r = self.build({("elestock.json", "00145880"): {"status": "000", "list": rows}})
+        by = {x["receiptNo"]: x for x in r["items"]}
+        n = by["20261023000246"]
+        self.assertNotIn("firstReport", n)
+        self.assertEqual(n["ratioChange"], 0.07)
+        self.assertEqual(n["prevReport"], {"date": "2026-10-16", "ratio": 9.94, "receiptNo": "20261016000400"})
+        self.assertEqual(n["tags"], [])          # 기관의 +0.07%p는 단순 보고
+        self.assertTrue(n["routine"])
+        p = by["20261024000002"]
+        self.assertEqual(p["tags"], ["[10% 선 다시 넘음 · 직전 보고 2026-09-01 9.80%]"])   # 사람은 다시 넘은 것을 보이게
+        self.assertFalse(p["routine"])
+
     def test_treasury_cancellation_reason_comes_first(self):
         # 12-12 운영: 태광 대신인터내셔날 — 자기주식 소각으로 오른 비율이 [사유: 특수관계]만 붙어 매수로 읽혔다
         rows = [{"rcept_no": "20261201000066", "rcept_dt": "2026-10-20", "repror": "대신인터내셔날", "report_tp": "일반",
