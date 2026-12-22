@@ -211,6 +211,17 @@ class ProviderCallsFailed(ValueError):
 # apis.data.go.kr가 12-12부터 불안정 — 부정당제재 #1930, 법령 #1936과 같은 방식). 연결 오류·일시 게이트웨이 장애로 실패한 업무 구분만
 # 다른 구분을 다 물은 뒤 ROUNDS초 쉬고 다시 묻는다(작업 상한 16분 안). 거절(HTTP 4xx·키·한도·형식)은 다시 부르지 않는다
 ROUNDS=(60,120)
+# 12-22: 12-21·12-22 아침 실행이 물품·공사 모두 URLError(늦게 다시 묻기 2번까지)였는데 까닭이 안 남아 원인을 가를 수 없었다.
+# 키가 든 주소가 새지 않게 원문 대신 정해진 낱말로만 남긴다.
+REASON_MARKS=(("timed out","시간 초과"),("reset by peer","연결 끊김"),("remote end closed","응답 없이 끊김"),
+              ("refused","연결 거부"),("name or service","주소 찾기 실패"),("temporary failure in name","주소 찾기 실패"),
+              ("nodename nor servname","주소 찾기 실패"),("certificate","보안 연결 오류"),("ssl","보안 연결 오류"),
+              ("unreachable","망 닿지 않음"))
+def connection_reason(e):
+ r=getattr(e,"reason",None) if isinstance(e,URLError) else e
+ if isinstance(r,TimeoutError) or isinstance(e,TimeoutError):return "시간 초과"
+ text=(type(r).__name__+" "+str(r)).lower()
+ return next((why for mark,why in REASON_MARKS if mark in text),"기타")
 def retryable(e):
  if isinstance(e,ProviderError):return transient_gateway(e)
  return isinstance(e,TRANSIENT) and not isinstance(e,HTTPError)
@@ -232,6 +243,7 @@ def build(key,get=fetch,now=None,previous=None,sleep=time.sleep):
    check={"workType":kind,"status":"source_error","errorType":type(e).__name__}
    if isinstance(e,ProviderError):check["providerMessage"]=str(e)[:160]
    elif str(e) in SAFE_MESSAGES:check["errorMessage"]=str(e)
+   if isinstance(e,TRANSIENT) and not isinstance(e,HTTPError):check["errorReason"]=connection_reason(e)
    return [],check,e
  results={kind:attempt(kind) for kind in OPERATIONS}
  for n,wait in enumerate(ROUNDS,1):
@@ -283,6 +295,10 @@ def failure_note(source):
  texts=[str(c.get("providerMessage") or "") for c in source.get("providerChecks") or []]+[str(source.get("providerMessage") or "")]
  if any(re.search(r"(^|\D)30(\D|$)|등록되지 않은|SERVICE_KEY|SERVICE ACCESS DENIED",t) for t in texts):
   return "조달청이 이 데이터셋 키를 거절함(활용 승인 전이거나 등록 안 된 키) — 0건이 아니라 미확인."
+ names={"goods":"물품","construction":"공사","service":"용역","foreign":"외자"}
+ why=[f"{names.get(c.get('workType'),c.get('workType'))} {c['errorReason']}" for c in source.get("providerChecks") or [] if c.get("errorReason")]
+ if why:  # 12-22: 수집 상태 화면에서 바로 까닭이 보이게
+  return f"조달청 연결 실패({'·'.join(why)}) — 이것만으로 키 권한 문제는 아님. 0건이 아니라 미확인."
  return "조달청 조회 실패(providerChecks의 errorType·errorMessage 참고) — 이것만으로 키 권한 문제는 아님. 0건이 아니라 미확인."
 def main():
  p=argparse.ArgumentParser()
