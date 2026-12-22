@@ -825,6 +825,19 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.judge(c, channels([other]), now=now)[0], "미보도 후보")
         self.assertFalse(s.company_in_title("현대제철", "현대차, 국제무역법원 제소", "현대제철도"))  # '현대차'의 '현대'는 줄임이 아님
 
+    def test_supply_chain_is_not_a_supply_deal_12_22(self):
+        # 12-22 운영: EU TED 스페인 승용차 공동구매 낙찰(현대차 스페인 법인, 계약 12-16)의 근거가 공급망 기사였다
+        c = {"id": "ted:888119-2026", "company": "현대차", "terms": ["스페인", "수주"],
+             "alts": {"수주": ["수주", "입찰", "낙찰", "공급", "계약"]}, "must": ["스페인"],
+             "numbers": [], "unit": "", "strict": True, "generic": ["스페인"], "since": "2026-12-21", "title": "x"}
+        now = dt.datetime(2026, 12, 22, 12, 50, tzinfo=KST)
+        chain = {"title": "프랑스, 한국산 車부품에 제동…현대차·기아 유럽 공급망 변수", "url": "https://www.example.co.kr/c", "date": "2026-12-22",
+                 "text": "현대차는 스페인 등 유럽 판매를 늘려 왔다."}
+        self.assertEqual(s.judge(c, channels([chain]), now=now)[0], "미보도 후보")
+        deal = {"title": "현대차, 스페인 정부 관용차 공급 계약", "url": "https://www.example.co.kr/d", "date": "2026-12-22", "text": "스페인 정부"}
+        self.assertEqual(s.judge(c, channels([chain, deal]), now=now)[0], "관련 보도 있음")
+        self.assertEqual(s.event_text("유럽 공급망 변수 · 부품 공급"), "유럽 · 변수 · 부품 공급")
+
     def test_import_brands_are_searched_and_matched_by_brand_name_12_07(self):
         # 12-07 운영: 벤츠 E 200 AV 등 타이어 무상수리(대상 18,386대) 알림이 '메르세데스-벤츠 코리아 E'로 찾고 제목에 법인 이름이 없어 '기사 없음'
         c = {"id": "grts:4910", "company": "메르세데스-벤츠 코리아", "terms": ["E클래스", "무상수리"],
