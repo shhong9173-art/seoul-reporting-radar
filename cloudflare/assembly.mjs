@@ -83,8 +83,12 @@ export async function assemblyBills(ctx, args) {
   if (!newOnes.length) out.push('없음');
   // 12-12 운영: 단계 변화 23건 중 20건이 위 새 발의를 그대로 되풀이한 '소관위 회부(직전 발의)'였다 — 회부는 발의 며칠 뒤 모든 법안이
   // 거치는 절차라(radar_today도 C) 한 줄로 접고, 상정·처리·법사위·본회의만 줄마다 보인다
-  const referred = moved.filter((g) => g.kind === '소관위 회부');
-  const stepped = moved.filter((g) => g.kind !== '소관위 회부');
+  // 12-22 운영: 「소관위 회부 3건(… 의안 주소는 위 새 발의 줄): 관세법(임미애), 관세법(김남국), 자동차관리법(안태준)」인데 자동차관리법(안태준)은
+  // 위 새 발의 줄에 없었다(발의를 기간 전에 잡음) — 위에 의안 주소가 보이는 회부만 접고, 나머지는 줄마다 의안 주소와 함께 보인다
+  const shownUrls = new Set(newOnes.slice(0, limit).flatMap((g) => g.urls));
+  const isReferral = (g) => g.kind === '소관위 회부';
+  const referred = moved.filter((g) => isReferral(g) && g.urls.length && g.urls.every((u) => shownUrls.has(u)));
+  const stepped = moved.filter((g) => !referred.includes(g));
   out.push(`\n[단계 변화 · 최근 ${days}일] ${moved.length}건${referred.length ? `(소관위 회부 ${referred.length}건은 맨 아래 한 줄)` : ''}`);
   for (const g of stepped.slice(0, limit)) {
     out.push(`- ${g.date} · ${g.core ? `[${g.core}] ` : ''}${billLine(g)}${g.committee ? ` · ${g.committee}` : ''}`);
