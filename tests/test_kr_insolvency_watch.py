@@ -212,6 +212,11 @@ class Insolvency(unittest.TestCase):
         self.assertFalse(k.region_rx("울산지방법원").search("경기도 용인시"))
         self.assertIsNone(k.region_rx("서울회생법원"))
         self.assertTrue(k.region_rx("대전지방법원").search("세종특별자치시"))
+        # 12-22: 양산시는 울산지방법원 관할 — 창원지법 공고에 양산 공장은 관할 밖(부산회생법원은 경남 전체라 안)
+        self.assertFalse(k.region_rx("창원지방법원").search("경상남도 양산시 하북면 용연로 34"))
+        self.assertTrue(k.region_rx("창원지방법원").search("경상남도 김해시 생림면 나전로 396-71"))
+        self.assertTrue(k.region_rx("울산지방법원").search("경상남도 양산시 하북면 용연로 34"))
+        self.assertTrue(k.region_rx("부산회생법원").search("경상남도 양산시 하북면 용연로 34"))
 
     def test_lookup_budget_leaves_pending(self):
         many = [notice("000221", f"2026292000{i:04d}", f"주식회사 스틸{i}", "회생절차 개시결정 공고", "26", seq=i) for i in range(5)]
