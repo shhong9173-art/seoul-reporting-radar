@@ -863,6 +863,24 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.judge(c, channels([chain, deal]), now=now)[0], "관련 보도 있음")
         self.assertEqual(s.event_text("유럽 공급망 변수 · 부품 공급"), "유럽 · 변수 · 부품 공급")
 
+    def test_india_must_word_ignores_vehicle_delivery_12_22(self):
+        # 12-22 운영: '현대차 인도 부지'(인도 법인 NSE 공시) 항목에 「현대차 울산EV공장…빈 땅에서…」가 앞선 기사로 붙었다.
+        # 본문 '고객 인도'(출고)가 필수 낱말 '인도'(나라)로 맞았다
+        c = {"id": "nse:x", "company": "현대차", "terms": ["인도", "부지"], "alts": {"부지": ["부지", "땅", "용지", "토지"]}, "must": ["인도"],
+             "numbers": [], "unit": "", "strict": True, "generic": ["인도"], "since": "2026-12-21", "title": "x"}
+        now = dt.datetime(2026, 12, 22, 12, 50, tzinfo=KST)
+        ulsan = {"title": "현대차, 울산EV공장 빈 땅에 출고센터…내년 고객 인도 시작", "url": "https://www.example.co.kr/u", "date": "2026-12-22",
+                 "text": "신차 인도 지연을 줄이고 3개월 인도분을 소화한다."}
+        self.assertEqual(s.judge(c, channels([ulsan]), now=now)[0], "미보도 후보")
+        self.assertEqual(s.earlier_coverage(c, [("naver", "2026-12-01", {**ulsan, "date": "2026-12-01"})]), [])
+        india = {"title": "현대차 인도법인, 푸네 공장 옆 부지 추가 확보", "url": "https://www.example.co.kr/i", "date": "2026-12-22", "text": "현대차 인도 법인이…"}
+        self.assertEqual(s.judge(c, channels([ulsan, india]), now=now)[0], "관련 보도 있음")
+        self.assertEqual(len(s.earlier_coverage(c, [("naver", "2026-12-01", {**india, "date": "2026-12-01"})])), 1)
+        for t in ["현대차 인도법인", "인도에서 판매", "대인도 수출", "인도식", "인도 일본 협력", "인도 정부"]:
+            self.assertIn("인도", s.must_text(t), t)
+        for t in ["고객 인도를 시작", "차량 인도", "인도받은", "인도 시점", "인도네시아 공장", "인도일정"]:
+            self.assertNotIn("인도", s.must_text(t), t)
+
     def test_import_brands_are_searched_and_matched_by_brand_name_12_07(self):
         # 12-07 운영: 벤츠 E 200 AV 등 타이어 무상수리(대상 18,386대) 알림이 '메르세데스-벤츠 코리아 E'로 찾고 제목에 법인 이름이 없어 '기사 없음'
         c = {"id": "grts:4910", "company": "메르세데스-벤츠 코리아", "terms": ["E클래스", "무상수리"],
