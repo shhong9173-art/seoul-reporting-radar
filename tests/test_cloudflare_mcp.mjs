@@ -2224,7 +2224,7 @@ test('trade_remedies ktc: meeting agenda before the meeting, recent cases with l
   assert.match(r.text, /최근 보도자료: 무역위, 중국산 아연도금냉연, 옵셋인쇄판 덤핑조사 최종판정\(2026-10-26\) \[신청인\(첨부 PDF\) 중국산 아연도금냉연: 동국씨엠·케이지스틸·세아씨엠\(출입처 동국씨엠·KG스틸\)\]/);
   // 11-12 판정 예고: 사건·안건에 보도자료 신청인
   assert.match(r.text, /의결\(출입 업종 품목\): 중국산 석도강판의 덤핑사실및국내산업피해유무 예비판정\(원심\) · 신청인\(보도자료 「무역위, 중국산 석도강판 덤핑조사 개시」 2026-07-14 첨부\) 케이지스틸·테스트석도\(출입처 KG스틸\)/);
-  assert.match(r.text, /구제 23-2026-9호 · 중국산 무계목강관[^\n]* · 신청인\(보도자료 「무역위, 중국산 아연도금냉연, 옵셋인쇄판 덤핑조사 최종」 2026-10-26 첨부\) 일진제강\n/);
+  assert.match(r.text, /구제 23-2026-9호 · 중국산 무계목강관[^\n]* · 신청인\(보도자료 「무역위, 중국산 아연도금냉연, 옵셋인쇄판 덤핑조사 최종…」 2026-10-26 첨부\) 일진제강\n/);
   assert.doesNotMatch(r.text, /EU 철강 쿼터/);
   const steel = await call('trade_remedies', { section: 'ktc', company: '석도' }, opts);
   assert.doesNotMatch(steel.text, /커넥티드/);
@@ -15230,4 +15230,14 @@ test('경쟁지 단독 역추적(12-20): 사흘 넘게 앞선 후보는 시간 �
   assert.doesNotMatch(r, /754\.5시간/);
   const today = (await call('radar_today', {}, opts)).text;
   assert.match(today, /\(약 31일 앞, 겹친 낱말 특허·상표\) · id euipo:019448518/);
+});
+
+test('overseas: 원문 인용(「」·"")을 자를 때는 … 표시 — 12-22 USTR 도켓 제목·ITC 반대 의견이 말없이 잘렸다', async () => {
+  const { itcText, bkDocLabel } = await import('../cloudflare/overseas.mjs');
+  const long = 'Commissioner X dissents because the domestic industry is not materially injured by reason of imports from Korea and the record shows otherwise in every period examined';
+  const t = itcText({ korea: '긍정', phase: '최종', dissent: [long] });
+  assert.match(t, /반대 의견: "Commissioner X[^"]*…"$/);
+  assert.ok(!t.includes('every period examined'));
+  assert.equal(itcText({ korea: '긍정', phase: '최종', dissent: ['Short dissent.'] }), '한국산 피해 있음 — 관세 부과 확정 · 반대 의견: "Short dissent."');
+  assert.match(bkDocLabel({ entry: 3, desc: 'x'.repeat(95), date: '2026-12-01' }), /^#3 「x{90}…」\(2026-12-01\)/);
 });
