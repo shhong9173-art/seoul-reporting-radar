@@ -33,6 +33,9 @@ DATASET = "https://www.data.go.kr/data/15139827/openapi.do"
 SOURCE = "에너지공단 자동차 표시연비(공공데이터포털 15139827)"
 ROWS = 1000
 MAX_PAGES = 40
+# 12-22: 12-22 실행이 '쪽 상한 40 초과(전체 4363행)'로 2번 멈췄다 — 1000행을 달라고 해도 원천이 한 쪽에 그보다 적게(110행 미만) 준다.
+# 첫 쪽에서 실제로 받은 행 수로 필요한 쪽 수를 다시 셈하고, 그래도 HARD_MAX_PAGES(하루 호출 한도 10,000회 안)를 넘으면 예전처럼 멈춘다.
+HARD_MAX_PAGES = 120
 KEEP_DAYS = 180
 BULK_LIMIT = 150
 FIELDS = ["COMP_NM", "MODEL_NM", "YEAR", "CAR_KIND", "CAR_TYPE", "FUEL_NM", "ENGINE_DISPLACEMENT", "GEAR_TYPE",
@@ -187,13 +190,17 @@ def fetch_all(key, *, get, sleep=time.sleep, state=None):
             raise RuntimeError(f"결과코드 {code} {msg}".strip()[:80])
         total = count if total is None else total
         st["total"] = total
+        if got and not st.get("perPage"):
+            st["perPage"] = len(got)   # 원천이 실제로 한 쪽에 준 행 수(요청한 ROWS보다 적을 수 있다)
         rows.extend(got)
         if len(rows) >= total or not got:
             break
         page += 1
         st["page"] = page
-        if page > MAX_PAGES:
-            raise RuntimeError(f"쪽 상한 {MAX_PAGES} 초과(전체 {total}행) — 일부만 받으면 새 신고를 잘못 셀 수 있어 멈춤")
+        per = st.get("perPage") or ROWS
+        limit = min(HARD_MAX_PAGES, max(MAX_PAGES, -(-total // per)))
+        if page > limit:
+            raise RuntimeError(f"쪽 상한 {limit} 초과(전체 {total}행·한 쪽 {per}행) — 일부만 받으면 새 신고를 잘못 셀 수 있어 멈춤")
         sleep(0.4)
     if total and len(rows) < total:
         raise RuntimeError(f"목록이 중간에 끝남({len(rows)}/{total}행)")

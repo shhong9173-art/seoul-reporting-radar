@@ -108,6 +108,19 @@ class Watch(unittest.TestCase):
         self.assertTrue(second["bulk"])
         self.assertTrue(all(v["bulk"] for v in second["vehicles"]))
 
+    def test_source_giving_fewer_rows_per_page_still_reads_whole_list_12_22(self):
+        # 12-22: 1000행을 달라고 해도 한 쪽에 100행만 오면 4363행이 44쪽 — 예전 40쪽 상한에서 멈췄다
+        many = [row("현대자동차(주)", f"모델 {i}") for i in range(4363)]
+        get = api(many, per=100)
+        doc = k.run("key", now=NOW, previous=None, get=get, sleep=lambda s: None)
+        self.assertEqual((doc["status"], doc["checks"][0]["rows"], len(get.calls)), ("complete", 4363, 44))
+
+    def test_page_count_past_hard_limit_still_fails_closed(self):
+        many = [row("현대자동차(주)", f"모델 {i}") for i in range(k.HARD_MAX_PAGES * 10 + 5)]
+        doc = k.run("key", now=NOW, previous=None, get=api(many, per=10), sleep=lambda s: None)
+        self.assertEqual(doc["status"], "failed")
+        self.assertIn(f"쪽 상한 {k.HARD_MAX_PAGES} 초과", doc["checks"][0]["error"])
+
     def test_truncated_list_fails_closed(self):
         def short(url, params=None, headers=None, timeout=None):
             return Resp(json.dumps({"header": {"resultCode": "00"}, "body": {"items": {"item": []}, "totalCount": 50}}))
