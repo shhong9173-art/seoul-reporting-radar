@@ -435,6 +435,18 @@ class AssemblyMinutesTest(unittest.TestCase):
     def test_api_down_is_failed_not_zero(self):
         doc = w.run(NOW, None, key="k", get=lambda *a, **k: (_ for _ in ()).throw(TimeoutError()), sleep=lambda s: None, extract=extract)
         self.assertEqual(doc["status"], "failed")
+        # 12-22: 실패 까닭이 로그·저장 결과에 남아야 한다(21일 목록 + 국정감사 목록)
+        self.assertEqual(doc["checks"][0]["apiErrors"], {"TimeoutError": w.LOOKBACK_DAYS + 1})
+
+    def test_api_error_code_is_kept_as_reason(self):
+        class R:
+            def json(self):
+                return {"RESULT": {"CODE": "ERROR-337", "MESSAGE": "일별 트래픽 제한을 넘은 호출입니다"}}
+        doc = w.run(NOW, None, key="k", get=lambda *a, **k: R(), sleep=lambda s: None, extract=extract)
+        self.assertEqual(doc["status"], "failed")
+        reasons = doc["checks"][0]["apiErrors"]
+        self.assertEqual(list(reasons.values()), [w.LOOKBACK_DAYS + 1])
+        self.assertTrue(next(iter(reasons)).startswith("ERROR-337 "))
 
     def test_kia_after_hyundai_and_particle_safe_terms(self):
         rx = [r for c, r in w.TERMS if c == "기아"][-1]
