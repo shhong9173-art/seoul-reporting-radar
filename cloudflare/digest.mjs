@@ -787,6 +787,9 @@ const US_MODEL_KO = {
   // 12-22: 미니 — 국내 기사는 '미니 쿠퍼·컨트리맨·클럽맨'으로 쓴다(26V821000 CLUBMAN·COOPER·COUNTRYMAN 10만 대가 "미니 CLUBMAN 리콜"로 대조됨).
   // 나열 순서가 앞 낱말(대조 질의)을 정하므로 가장 흔한 쿠퍼를 먼저 둔다
   cooper: ['쿠퍼'], countryman: ['컨트리맨'], clubman: ['클럽맨'],
+  // 12-22: 단종·수출명 현대차·기아 — 미국 리콜은 옛 연식이 많고 국내 기사는 국내명을 앞세운다(아제라→그랜저, 옵티마→K5, 카덴자→K7, 세도나→카니발)
+  veloster: ['벨로스터'], accent: ['엑센트'], azera: ['그랜저', '아제라'],
+  optima: ['K5', '옵티마'], cadenza: ['K7', '카덴자'], sedona: ['카니발', '세도나'], stinger: ['스팅어'],
 };
 const BRAND_WORDS = /^(HYUNDAI|KIA|GENESIS|AUDI|VOLKSWAGEN|VW|BMW|MINI|MERCEDES-BENZ|MERCEDES|HONDA|ACURA|CHEVROLET|BUICK|GMC)$/;
 export function usRecallModels(models) {
