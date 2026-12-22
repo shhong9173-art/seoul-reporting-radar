@@ -716,6 +716,12 @@ def run(*, now, previous=None, post=None, sleep=time.sleep, cities=CITIES, brows
     for iid, x in out.items():
         if x.get("city") in plants_now:
             x["plants"] = plants_now[x["city"]]
+        # 12-22 화면: 12-12에 게시판 칸(담당부서·담당자 이름·전화·등록일)을 본문에서 빼게 했는데 11-23 태광산업 도로점용 공고의
+        # 저장된 '본문 앞부분'은 「담당부서 : 건설과 담당자 : (이름) (052-…) …」 그대로였다 — 저장된 본문도 지금 규칙으로 다시 다듬는다
+        det = x.get("detail")
+        if isinstance(det, dict) and isinstance(det.get("body"), str) and det["body"]:
+            cut = det["body"].endswith("…")
+            det["body"] = body_text([det["body"][:-1] if cut else det["body"]]) + ("…" if cut else "")
         if iid in old and x is old[iid]:
             x["isNew"] = False
             # 저장된 참고(C) 중 지금 규칙으로 버릴 일상 행정은 지우지 않고 표시만(화면에서 뺌)
