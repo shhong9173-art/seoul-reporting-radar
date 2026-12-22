@@ -975,6 +975,20 @@ class RelayPages(unittest.TestCase):
             self.assertIn(host, private_store.RELAY_HOSTS)
             self.assertIn(host, worker)
 
+    def test_malaysia_miti_can_fall_back_to_the_relay_12_22(self):
+        # 12-22: MITI 목록이 12-21 07:41부터 GitHub에서 5회 연속 ConnectTimeout — 직접 두 번 실패 때 중계로 한 번 더(양쪽 허용 목록 모두)
+        import json
+        import re
+        from urllib.parse import urlparse
+        import private_store
+        root = Path(__file__).resolve().parents[1]
+        page = next(p for p in json.loads((root / "data" / "trade_remedy_pages.json").read_text())["pages"] if p["id"] == "my-miti")
+        worker = set(re.findall(r"'([a-z0-9.-]+)'", re.search(r"RELAY_HOSTS = new Set\(\[(.*?)\]\)", (root / "cloudflare" / "screen.mjs").read_text()).group(1)))
+        host = urlparse(page["url"]).hostname
+        self.assertNotEqual(page.get("via"), "relay")   # 평소엔 직접 — 중계는 연결 실패 때만
+        self.assertIn(host, private_store.RELAY_HOSTS)
+        self.assertIn(host, worker)
+
 
 class MexicoGazette(unittest.TestCase):
     def test_index_lines_korea_and_tariff_schedule_only(self):
