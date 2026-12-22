@@ -128,6 +128,23 @@ class Tender(unittest.TestCase):
    if "Cnstwk" in uri:raise OSError("provider failure")
    return make()
   with self.assertRaises(ValueError):p.build("fake-key",get=fake,now=NOW,sleep=lambda s:None)
+ def test_connection_reason_is_a_fixed_word_not_the_raw_message_12_22(self):
+  # 12-22: 물품·공사 모두 URLError로만 남아 까닭을 못 갈랐다 — 정해진 낱말로만(키 든 주소가 새지 않게)
+  import socket,ssl
+  from urllib.error import URLError
+  self.assertEqual(p.connection_reason(URLError(ConnectionResetError(104,"Connection reset by peer"))),"연결 끊김")
+  self.assertEqual(p.connection_reason(URLError(socket.gaierror(-2,"Name or service not known"))),"주소 찾기 실패")
+  self.assertEqual(p.connection_reason(URLError(ssl.SSLError(1,"[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed"))),"보안 연결 오류")
+  self.assertEqual(p.connection_reason(URLError(socket.timeout("timed out"))),"시간 초과")
+  self.assertEqual(p.connection_reason(URLError("https://apis.data.go.kr/x?serviceKey=SECRET odd")),"기타")
+  def reset(uri):
+   raise URLError(ConnectionResetError(104,"Connection reset by peer"))
+  with self.assertRaises(p.ProviderCallsFailed) as ctx:p.build("fake-key",get=reset,now=NOW,sleep=lambda s:None)
+  self.assertEqual({c["errorReason"] for c in ctx.exception.checks},{"연결 끊김"})
+  self.assertNotIn("SECRET",str(ctx.exception.checks))
+  note=p.failure_note({"providerChecks":ctx.exception.checks})
+  self.assertTrue(note.startswith("조달청 연결 실패(물품 연결 끊김·공사 연결 끊김)"),note)
+  self.assertIn("errorType·errorMessage",p.failure_note({"providerChecks":[{"workType":"goods","errorType":"ValueError"}]}))
  def test_connection_error_is_retried_once_but_a_refusal_is_not(self):
   # 10-30 운영: 공사 목록이 URLError로 한 번 실패해 그날 상태 source_error
   from urllib.error import URLError
@@ -144,6 +161,7 @@ class Tender(unittest.TestCase):
    return make()
   with self.assertRaises(p.ProviderCallsFailed) as ctx:p.build("fake-key",get=down,now=NOW,sleep=lambda s:None)
   self.assertEqual(ctx.exception.checks[-1]["errorType"],"URLError")
+  self.assertEqual(ctx.exception.checks[-1]["errorReason"],"시간 초과")
   refusals=[]
   def refused(uri):
    refusals.append(uri);raise p.ProviderError("HTTP 403")
