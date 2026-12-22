@@ -10916,8 +10916,16 @@ test('kr_fuel: source NULL cells, a grade that already says 등급 and a maker r
   assert.doesNotMatch(t, /NULL/);
   assert.doesNotMatch(t, /등급등급|경형등급/);
   assert.doesNotMatch(t, /BMW BMW/);
-  assert.match(t, /BMW코리아 · BMW iX3 50 xDrive\n   잡힌 사실: 2026년 · 승용차 전기 · 전기 · 없음 · 표시연비 4\.8\(도심 5·고속 4\.5\) · 3등급 · 1회 충전 588km/);
-  assert.match(t, /기아 · 기아 레이\(TAM PE2\) 1\.0MPI\n   잡힌 사실: 2026년 · 승용차 내연기관 · 휘발유 998cc · 없음 · 표시연비 12\.9\(도심 12\.2·고속 13\.8\) · CO2 127g\/km · 경형\n/);
+  assert.match(t, /BMW코리아 · BMW iX3 50 xDrive\n   잡힌 사실: 2026년 · 승용차 전기 · 전기 · 없음 · 표시연비 4\.8km\/kWh\(도심 5·고속 4\.5\) · 3등급 · 1회 충전 588km/);
+  assert.match(t, /기아 · 기아 레이\(TAM PE2\) 1\.0MPI\n   잡힌 사실: 2026년 · 승용차 내연기관 · 휘발유 998cc · 없음 · 표시연비 12\.9km\/L\(도심 12\.2·고속 13\.8\) · CO2 127g\/km · 경형\n/);
+  // 수소차는 km/kg, 플러그인 하이브리드(연료에 휘발유가 함께 적힘)는 km/L
+  const nexo = { ...doc.vehicles[0], id: 'kf:nexo', company: '현대차', maker: '현대자동차', model: '넥쏘(NH2)', fuel: '수소', eff: '91.2', range: '720' };
+  const phev = { ...doc.vehicles[0], id: 'kf:phev', company: 'BMW코리아', maker: 'BMW', model: 'BMW X5 xDrive50e', fuel: '휘발유+전기', eff: '11.2', range: 'NULL' };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-fuel', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ ...doc, vehicles: [...doc.vehicles, nexo, phev] }) }), env, {})).status, 200);
+  const t2 = (await call('kr_fuel', {}, opts)).text;
+  assert.match(t2, /넥쏘\(NH2\)\n   잡힌 사실: [^\n]*표시연비 91\.2km\/kg/);
+  assert.match(t2, /BMW X5 xDrive50e\n   잡힌 사실: [^\n]*표시연비 11\.2km\/L/);
   const r = (await call('radar_today', { hours: 72, include_minor: true }, opts)).text;
   assert.doesNotMatch(r, /NULL(?:cc|km)/);
   assert.match(r, /국내 연비 신고\(새 모델명\): BMW iX3 50 xDrive · 2026년 · 전기 · 표시연비 4\.8km\/kWh · 1회 충전 588km · 등록 2026-12-21/);

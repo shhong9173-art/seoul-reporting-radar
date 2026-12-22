@@ -16,7 +16,7 @@ import { peerLines } from './radar_tools.mjs';
 import { ownFilingNote, ownFilingOnly } from './patents_abroad.mjs';
 import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
 import { foreignAhead } from './ahead.mjs';
-import { fetchErrKo, fuelName, fuelVal, koreaLead, localNoticeNo } from './overseas.mjs';
+import { fetchErrKo, fuelName, fuelUnit, fuelVal, koreaLead, localNoticeNo } from './overseas.mjs';
 import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, markName, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
@@ -1940,7 +1940,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     if (!recent(v.firstSeen) && !(all || String(v.registered ?? '') >= cutDay)) continue;
     const tier = v.bulk ? 'C' : v.kind === '새 모델명' ? 'A' : v.kind === '주행거리 변화' ? 'B' : 'C';
     const f = (k) => fuelVal(v[k]);   // 원천의 빈 칸은 글자 'NULL'(12-22 화면 '1회 충전 NULLkm')
-    const eff = f('eff') ? ` · 표시연비 ${f('eff')}${/전기/.test(f('fuel')) ? 'km/kWh' : 'km/L'}` : '';
+    const eff = f('eff') ? ` · 표시연비 ${f('eff')}${fuelUnit(v.fuel)}` : '';
     const range = f('range') ? ` · 1회 충전 ${f('range')}km` : '';
     const cmp = v.compare ? ` (같은 모델명 이전 ${v.compare.previousRanges.join('/')}km)` : '';
     push(tier, W['kr-fuel'], { kind: `연비 신고 ${v.kind}`, id: v.id, date: v.registered ?? v.firstSeen, company: v.company,
