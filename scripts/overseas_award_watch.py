@@ -447,13 +447,20 @@ def wb_items(notices, since_day):
     return out
 
 
+WB_RETRY, WB_RETRY_WAIT = {429, 500, 502, 503, 504}, 8
+
+
 def wb(since, *, get=None, sleep=time.sleep):
     terms = [("한국 국적 낙찰자", "Korea, Republic of")] + [(f"{ko}({t})", t) for ko, _, _, t in COMPANIES if t]
     items, checks, since_day = {}, [], since.date().isoformat()
     for label, term in terms:
         try:
-            r = _get(get, WB_API, params={"format": "json", "rows": 50, "notice_type": "Contract Award", "qterm": term,
-                                          "srt": "noticedate", "order": "desc"})
+            params = {"format": "json", "rows": 50, "notice_type": "Contract Award", "qterm": term, "srt": "noticedate", "order": "desc"}
+            r = _get(get, WB_API, params=params)
+            if r.status_code in WB_RETRY:
+                # 12-22 17:30 실행: 15개 질의 중 5개가 HTTP 503(앞뒤 질의는 정상) — 잠깐 쉬고 한 번만 다시 묻는다
+                sleep(WB_RETRY_WAIT)
+                r = _get(get, WB_API, params=params)
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}")
             ns = r.json().get("procnotices")

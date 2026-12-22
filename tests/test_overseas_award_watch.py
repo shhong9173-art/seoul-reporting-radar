@@ -453,6 +453,31 @@ class Award(unittest.TestCase):
         self.assertTrue(all(c["status"] == "failed" for c in doc["checks"]))
         self.assertEqual(doc["lastSuccess"], first["lastSuccess"])
 
+    def test_world_bank_retries_a_passing_5xx_once_12_22(self):
+        # 12-22 17:30 실행: 세계은행 조달 15개 질의 중 5개가 HTTP 503 — 앞뒤 질의는 정상이라 일시 오류. 한 번만 다시 묻는다.
+        get, post, _ = fakes()
+        seen, waits = {}, []
+
+        def flaky(url, params=None, headers=None, timeout=None):
+            if url.startswith(w.WB_API):
+                n = seen[params["qterm"]] = seen.get(params["qterm"], 0) + 1
+                if params["qterm"] == "Korea, Republic of" and n == 1:
+                    return Resp({}, status=503)
+                if params["qterm"] == w.COMPANIES[0][3] or (n == 1 and params["qterm"] == w.COMPANIES[1][3]):
+                    return Resp({}, status=503) if params["qterm"] == w.COMPANIES[0][3] else Resp({}, status=404)
+            return get(url, params=params, headers=headers, timeout=timeout)
+        since = NOW - dt.timedelta(days=30)
+        _, checks = w.wb(since, get=flaky, sleep=waits.append)
+        by = {c["query"]: c for c in checks}
+        self.assertEqual(by["한국 국적 낙찰자"]["status"], "ok")          # 503 → 다시 물어 정상
+        self.assertEqual(seen["Korea, Republic of"], 2)
+        first = f"{w.COMPANIES[0][0]}({w.COMPANIES[0][3]})"
+        self.assertEqual(by[first]["status"], "failed")                  # 두 번 다 503이면 실패(0건 아님)
+        self.assertEqual(by[first]["error"], "HTTP 503")
+        self.assertEqual(seen[w.COMPANIES[0][3]], 2)                      # 다시 묻는 건 한 번뿐
+        self.assertEqual(seen[w.COMPANIES[1][3]], 1)                      # 404는 일시 오류가 아니라 다시 묻지 않음
+        self.assertEqual(waits.count(w.WB_RETRY_WAIT), 2)
+
     def test_bahrain_opened_bids_rank_and_tiers(self):
         rows = w.bh_open_rows(bh_open_page(BH_OPEN_ROWS)["d"])
         self.assertEqual(len(rows), 3)
