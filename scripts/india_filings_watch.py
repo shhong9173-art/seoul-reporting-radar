@@ -162,6 +162,19 @@ BOILER_DESC = re.compile(r"^[^.]{0,120}?\bhas informed the Exchange about Intima
 SALUTATION = re.compile(r"^Dear\s+Sir[^S]{0,20}?\s*(?=Sub(?:ject)?\s*[:.\-–])", re.I)
 
 
+def head_cut(text, n=240):
+    """줄에 넣는 첨부 첫머리. 12-22 운영: 240자에서 그냥 잘라 「… Hyundai Motor India Engineering Private Limi」처럼 단어 중간에서 끊겼다 —
+    넘치면 마지막 띄어쓰기에서 자르고 '…'를 붙인다(띄어쓰기가 너무 앞이면 그대로 자르고 '…')."""
+    t = text or ""
+    if len(t) <= n:
+        return t
+    cut = t[:n]
+    sp = cut.rfind(" ")
+    if sp >= n - 40:
+        cut = cut[:sp]
+    return cut.rstrip(" ,;:-–—(") + "…"
+
+
 def desc_part(desc, excerpt):
     desc = desc or ""
     return "" if excerpt and BOILER_DESC.match(desc.strip()) else f" · 「{desc[:200]}」"
@@ -286,7 +299,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
         if rec and e.get("tier") != rec["tier"]:
             e["tier"] = rec["tier"]
         if rec and rec.get("excerpt") and isinstance(e.get("text"), str):
-            e["text"] = EVENT_HEAD.sub(lambda m: f"{m.group(1)}{rec['excerpt'][:240]}」", e["text"], count=1)
+            e["text"] = EVENT_HEAD.sub(lambda m: f"{m.group(1)}{head_cut(rec['excerpt'])}」", e["text"], count=1)
     pdfs = 0
     for x in rows:
         comp = beat_of(x["company"])
@@ -313,7 +326,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
             events.append({"id": fid, "tier": tier, "kind": "인도 법인 임원 변경" if personnel(x) else "인도 법인 공시", "company": comp, "detectedAt": stamp, "url": x["url"],
                            "subject": x["subject"],
                            "text": (f"{x['company']} NSE 공시({(x['published'] or '')[:16].replace('T', ' ')} KST) · {x['subject'] or '종류 미기재'}"
-                                    + desc_part(x['desc'], rec.get("excerpt")) + (f" · 첨부 첫머리 「{rec['excerpt'][:240]}」" if rec.get("excerpt") else "")
+                                    + desc_part(x['desc'], rec.get("excerpt")) + (f" · 첨부 첫머리 「{head_cut(rec['excerpt'])}」" if rec.get("excerpt") else "")
                                     + " · 거래소 공시 원문(PDF) 확인 — 현대차 자회사(별도 상장사)")})
     for rec in sorted(known.values(), key=lambda x: str(x.get("published")), reverse=True):
         if pdfs >= PDF_MAX or first:
@@ -334,7 +347,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
             pass
         for e in events:
             if e.get("id") == rec["id"] and isinstance(e.get("text"), str):
-                e["text"] = EVENT_HEAD.sub(lambda m: f"{m.group(1)}{rec['excerpt'][:240]}」", e["text"], count=1)
+                e["text"] = EVENT_HEAD.sub(lambda m: f"{m.group(1)}{head_cut(rec['excerpt'])}」", e["text"], count=1)
     keep = (now - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
     filings = sorted((x for x in known.values() if str(x.get("published") or x.get("firstSeen")) >= keep), key=lambda x: str(x.get("published")), reverse=True)
     return {"schema": SCHEMA, "generatedAt": stamp, "status": "complete" if not gap else "partial",

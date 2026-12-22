@@ -311,6 +311,29 @@ class StoredExcerpt(unittest.TestCase):
         self.assertEqual([e["text"] for e in doc2["events"] if e["id"] == fid], [ev["text"]])
 
 
+    def test_head_is_cut_at_a_word_boundary_12_22(self):
+        # 12-22 운영: 땅 배정 공시 줄의 첨부 첫머리가 240자에서 그냥 잘려 「… Hyundai Motor India Engineering Private Limi」로 끝났다
+        lead = "Sub: Allotment of Land to Wholly Owned Subsidiary Pursuant to Regulation 30 we wish to inform you that "
+        head = lead + "x" * (240 - len(lead) - len(" Hyundai Motor India Engineering Private Limi")) + " Hyundai Motor India Engineering Private Limited (HMIE) has been allotted land"
+        self.assertTrue(head[:240].endswith("Private Limi"))      # 옛 [:240]은 단어 중간
+        cut = w.head_cut(head)
+        self.assertTrue(cut.endswith("Engineering Private…"), cut)
+        self.assertLessEqual(len(cut), 241)
+        self.assertEqual(w.head_cut("짧은 첫머리 그대로"), "짧은 첫머리 그대로")
+        self.assertEqual(w.head_cut("y" * 300), "y" * 240 + "…")       # 띄어쓰기가 없으면 240자에서 자르고 '…'
+        # 저장된 이벤트 글도 다음 실행에서 고쳐 쓴다
+        fid = "nse:HMIL_22122026120000_Land.pdf"
+        text = f"Hyundai Motor India Limited NSE 공시 · General Updates · 첨부 첫머리 「{head[:240]}」 · 거래소 공시 원문(PDF) 확인"
+        prev = {"schema": w.SCHEMA, "baselineAt": "2026-11-01T00:00:00+09:00", "generatedAt": "2026-12-22T13:10:00+09:00",
+                "filings": [{"id": fid, "company": "현대차(인도 법인)", "subject": "General Updates", "desc": "", "tier": "A",
+                             "published": "2026-12-22T12:00:00+09:00", "firstSeen": "2026-12-22T13:10:00+09:00", "excerpt": head}],
+                "events": [{"id": fid, "tier": "A", "kind": "인도 법인 공시", "company": "현대차(인도 법인)", "detectedAt": "2026-12-22T13:10:00+09:00", "text": text}]}
+        doc = w.run(dt.datetime(2026, 12, 22, 16, 10, tzinfo=KST), prev, get=fake(rss(AMANTA))[0], sleep=lambda s: None)
+        ev = [e for e in doc["events"] if e["id"] == fid][0]
+        self.assertIn("Engineering Private…」 · 거래소", ev["text"])
+        self.assertNotIn("Limi」", ev["text"])
+
+
 class RefetchHeaderOnly(unittest.TestCase):
     def test_header_only_stored_head_refetches_pdf_once_12_20(self):
         # 12-20 운영: 예전 규칙으로 저장된 첫머리는 면책 문구 끝 문장이 잘려 다시 떼도 그대로 — PDF를 한 번만 다시 받는다
