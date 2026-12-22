@@ -1739,7 +1739,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     push(x.tier ?? 'B', W['us-recalls'], { kind: `NHTSA 결함조사 ${x.kind}`, id: x.id, date: x.closed ?? x.opened, company: who,
       fact: `미국 NHTSA ${x.type} ${x.action} ${x.kind} · ${x.models} · ${x.component} · 「${x.subject}」 · 개시 ${x.opened}${x.closed ? ` · 종결 ${x.closed}` : ''}${(x.recallCampaigns ?? []).length ? ` · 연결 리콜 ${x.recallCampaigns.join(',')}` : ''}`
         + `${x.minorShare ? ` · 현대·기아·한국GM 차종은 조사 대상 ${x.minorShare.split('/')[1]}줄 중 ${x.minorShare.split('/')[0]}줄(다른 제조사 조사에 함께 적힘)` : ''} — 조사 개시는 결함 확정 아님`,
-      url: x.url, check: x.tier === 'C' ? undefined : hint((x.why ?? [])[0]?.name, ['미국', '조사']) });
+      // 12-22: '미국'은 지명으로(질의만 좁히고 본문 필수 낱말로) — 사건 낱말로 두면 제목에 회사, 본문에 '미국'·'조사'(관세 조사 등)만 있는
+      // 기사도 결함조사 보도가 된다(영국 신차 등록·홍콩 BAIC 공시에서 같은 식으로 잘못 붙음)
+      url: x.url, check: x.tier === 'C' ? undefined : hint((x.why ?? [])[0]?.name, ['미국', '조사'], ['미국'], ['미국']) });
   }
 
   // 결함 신고 급증 보도 대조는 부품 낱말로(11-23: 기아 텔루라이드 '와이퍼·시야' 신고 9건 급증이 「원고 측 "엔진오일 누출 결함…"」 기사로 '관련 보도 있음'이 됐다 —
@@ -2644,7 +2646,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   const ucBase = baselineOf(uc?.items ?? []);
   for (const x of uc?.items ?? []) {
     if (fresh(x, ucBase, 'postedDate')) push('B', W['us-comments'], { kind: `의견서${x.agency ? ` ${x.agency}` : ''}`, id: x.id, date: x.postedDate, company: x.company, fact: `${x.submitter} → ${x.agency} 의견서${x.docketTitle ? ` 「${x.docketTitle}」` : ''}`, url: x.url,
-      check: hint(x.company, ['의견서', '미국']) });
+      check: hint(x.company, ['의견서', '미국'], ['미국'], ['미국']) });   // 12-22: '미국'은 지명으로(결함조사와 같은 이유)
   }
 
   // USTR 의견서 속 한국·출입 업종(ustr-comments, 11-15): 감시 시작 전 게시분(baseline)은 올리지 않는다(us_comments 화면에는 보인다).
