@@ -1397,10 +1397,20 @@ def serial_free(t):
     return SERIAL.sub("", t, count=1)
 
 
+# 12-22: 호주 TRN 줄에는 첨부 용량이 붙는다('2026/158 [PDF 1.22 MB] 698 …'). 11-23 운영: 5월 공지 「2026/053 [PDF 169.98 KB] Hollow
+# structural sections … 04/05/2026」이 파일만 다시 올라가(_1.pdf) 용량 글자가 바뀌자 '새 줄'로 잡혔다. 새 줄을 가를 때만 용량을 떼고 본다
+# (저장 열쇠·항목 id는 그대로 — 바꾸면 지난 줄이 한꺼번에 새 줄이 된다)
+FILE_SIZE = re.compile(r"\s*\[\s*(?:pdf|docx?|xlsx?|rtf|zip)\s+[\d.,]+\s*(?:bytes|[KMG]i?B)\s*\]", re.I)
+
+
+def same_line(t):
+    return FILE_SIZE.sub("", serial_free(t)).strip()
+
+
 def new_lines(lines, old_lines):
-    """이번 줄 중 지난 목록에 없던 것. 지난 목록 열쇠도 번호를 떼고 본다(번호 붙은 열쇠로 저장된 지난 실행과 비교)."""
-    seen = {serial_free(k) for k in old_lines or {}}
-    return [t for t in lines if serial_free(t) not in seen]
+    """이번 줄 중 지난 목록에 없던 것. 지난 목록 열쇠도 번호·첨부 용량을 떼고 본다(번호 붙은 열쇠로 저장된 지난 실행과 비교)."""
+    seen = {same_line(k) for k in old_lines or {}}
+    return [t for t in lines if same_line(t) not in seen]
 
 
 def keyed(lines):

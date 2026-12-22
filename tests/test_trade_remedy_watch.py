@@ -2156,3 +2156,15 @@ class PriorWait(unittest.TestCase):
         note = w.prior_wait_note([row, {"id": "fr:2026-1", "priorWait": "실행당 한도"}, {"id": "fr:2026-2"}])
         self.assertEqual(note, " · 직전 판정 대기 실행당 한도 2(2026-40001, 2026-1)")
         self.assertEqual(w.prior_wait_note([{"id": "fr:2026-2"}]), "")
+
+
+class ReuploadedNotice(unittest.TestCase):
+    def test_attachment_size_change_alone_is_not_a_new_line_12_22(self):
+        old = {"2026/053 [PDF 169.98 KB] Hollow structural sections Expiry of measures Korea 04/05/2026": "/a.pdf"}
+        now = {"2026/053 [PDF 171.02 KB] Hollow structural sections Expiry of measures Korea 04/05/2026": "/a_1.pdf",
+               "2026/158 [PDF 1.22 MB] 698 Aluminium zinc coated steel (≥600mm) Findings of Continuation 698 Korea, Vietnam 21/12/2026": "/b.pdf"}
+        self.assertEqual(w.new_lines(now, old), [list(now)[1]])
+        # 공지 번호·글자가 다르면 그대로 새 줄
+        self.assertEqual(w.new_lines({"2026/054 [PDF 169.98 KB] Hollow structural sections Korea 04/05/2026": None}, old),
+                         ["2026/054 [PDF 169.98 KB] Hollow structural sections Korea 04/05/2026"])
+        self.assertEqual(w.same_line("12 - Steel [pdf 288 KB] Appendix A [pdf 224 KB]"), "Steel Appendix A")
