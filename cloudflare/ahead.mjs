@@ -40,6 +40,15 @@ export function dmyIso(s) {
   const mon = m && MONTHS[m[2].toLowerCase()];
   return mon ? `${m[3]}-${String(mon).padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
 }
+// 12-22: 698(KG스틸)은 12-21 TRN 2026/158 「Findings of Continuation 698」(장관 결정 공고)이 공개기록에 올라왔는데 사건이 아직 진행 목록에
+// 남아(다음 단계 Finalised) '장관 결정 공고(ADN) 전'·'결정 시한 n일 지남'이 그대로 떴다. 결정 공고(제목 'Findings of …')와 결정 기간 연장 공고를 찾는다
+export function auDecision(c) {
+  const docs = c?.docs ?? [];
+  const found = docs.find((d) => /\bFindings of\b/i.test(d?.title ?? ''));
+  const longer = docs.find((d) => /longer period of time for the declaration/i.test(d?.title ?? ''));
+  const line = (d) => d ? `EPR ${d.no}번 「${d.title}」(${d.date || '날짜 없음'})` : '';
+  return { decided: found ? line(found) : '', extended: longer ? line(longer) : '' };
+}
 const auDate = (dates, key) => Object.entries(dates ?? {}).find(([k]) => k.replace(/\*+/g, '').trim() === key)?.[1];
 
 // docs: 피드 이름 → 저장 문서(radarTodayData의 d.docs). 돌려주는 줄은 날짜순.
@@ -98,12 +107,12 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
       if (inWin(d)) out.push({ ...base, date: d, what: `${kind} ${ko}`, basis: '사건 페이지 일정(연장 공고로 바뀔 수 있음)' });
     }
     const fr = dmyIso(auDate(c.dates, 'Final recommendation due no later than'));
-    if (fr && fr < today && fr >= addDays(today, -past)) {
+    if (fr && fr < today && fr >= addDays(today, -past) && !auDecision(c).decided) {
       // 12-19: 장관 결정 시한(추정)마저 지났는데 '앞으로 N일' 목록에 날짜만 떠 아직 남은 시한처럼 읽혔다 — 지난 날수와 연장 가능성을 적는다
       const md = addDays(fr, 30);
       const over = md < today ? Math.round((Date.parse(today) - Date.parse(md)) / 86400000) : 0;
       out.push({ ...base, date: md, approx: true, what: `${kind} 장관 결정 시한(추정 — 최종 권고 기한+30일)${over ? ` — ${over}일 지남(연장 공고 또는 결정 공고 미확인)` : ''}`,
-        note: `최종 권고 기한 ${fr} 지남 · 진행 목록에 남아 있음(다음 단계 ${c.milestone || '?'}) — 결정 공고(ADN) 전`, basis: AU_MINISTER });
+        note: `최종 권고 기한 ${fr} 지남 · 진행 목록에 남아 있음(다음 단계 ${c.milestone || '?'}) — 결정 공고(ADN) 전${auDecision(c).extended ? ` · 결정 기간 연장 공고 ${auDecision(c).extended}` : ''}`, basis: AU_MINISTER });
     }
   }
   // 영국 — TRA 사건 예정표(공개기록 'External/Case timeline', 구속력 없음, 달 단위가 많다) 가운데 잠정 판정·SEF·최종 권고·공청회(11-21)

@@ -4634,6 +4634,13 @@ test('호주 공개기록: 최종 권고 기한이 지난 진행 사건엔 장�
   assert.equal(text.split('⚠ 최종 권고 기한').length - 1, 1, text);   // 기한 전(706)·종결(688)은 없음
   // 지금 시각을 모르면 적지 않는다
   assert.doesNotMatch(auEprSection(epr, [], '', 8, false, '', null).join('\n'), /⚠ 최종 권고 기한/);
+  // 12-22: 결정 공고(TRN 「Findings of Continuation 698」)가 올라오면 '결정 공고 전' 경고 대신 공고를 적는다
+  epr.cases[698].docs = [{ no: 20, type: 'Notice - TRN', date: '2026-12-21', title: 'TRN 2026/158 - Findings of Continuation 698' }];
+  const done = auEprSection(epr, [], '', 8, false, '', Date.parse('2026-12-22T05:00:00Z')).join('\n');
+  assert.match(done, /   장관 결정 공고 올라옴: EPR 20번 「TRN 2026\/158 - Findings of Continuation 698」\(2026-12-21\)/);
+  assert.doesNotMatch(done, /⚠ 최종 권고 기한 2026-11-16 지남/);
+  epr.cases[698].docs = [{ no: 18, type: 'Notice - TRN', date: '2026-12-21', title: 'TRN 2026/183 - Notice for a longer period of time for the declaration of the Minister' }];
+  assert.match(auEprSection(epr, [], '', 8, false, '', Date.parse('2026-12-22T05:00:00Z')).join('\n'), /결정 시한 추정 2026-12-16[^\n]* · 결정 기간 연장 공고 EPR 18번 「TRN 2026\/183 /);
 });
 
 test('DART lead facts and prior comparison show in scoop_screen, and routine filings drop to B in radar_today', async () => {
@@ -10027,6 +10034,12 @@ test('다가오는 해외 판정(12-19): 호주 장관 결정 시한(추정)마�
   assert.match(late.what, /^종료재심 장관 결정 시한\(추정 — 최종 권고 기한\+30일\) — 5일 지남\(연장 공고 또는 결정 공고 미확인\)$/);
   const soon = foreignAhead(docs(14), nowMs).find((a) => a.src === 'au');
   assert.equal(soon.what, '종료재심 장관 결정 시한(추정 — 최종 권고 기한+30일)');   // 아직 안 지났으면 그대로
+  // 12-22: 결정 기간 연장 공고만 있으면 시한 줄에 적고, 결정 공고(TRN 「Findings of Continuation 698」)가 올라오면 시한 줄을 내지 않는다
+  const longer = { no: 18, type: 'Notice - TRN', date: '2026-12-21', title: 'TRN 2026/183 - Notice for a longer period of time for the declaration of the Minister' };
+  const found = { no: 20, type: 'Notice - TRN', date: '2026-12-21', title: 'TRN 2026/158 - Findings of Continuation 698' };
+  const withDocs = (list) => { const d = docs(35); d['trade-remedy'].auEpr.cases[698].docs = list; return d; };
+  assert.match(foreignAhead(withDocs([longer]), nowMs).find((a) => a.src === 'au').note, / · 결정 기간 연장 공고 EPR 18번 「TRN 2026\/183 - Notice for a longer period of time for the declaration of the Minister」\(2026-12-21\)$/);
+  assert.equal(foreignAhead(withDocs([found, longer]), nowMs).find((a) => a.src === 'au'), undefined);
 });
 
 test('저장소 blobs.raw(11-30): 본문을 JSON 문자열로 감싸지 않고 그대로 — blobs.get과 같은 글자, 없으면 null', async () => {
