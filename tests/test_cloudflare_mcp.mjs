@@ -7223,6 +7223,46 @@ test('us_recalls: consumer complaint spikes (pre-recall signal) are B, C after a
   assert.equal(hits('쏘렌토 하이브리드 배터리 방전 불만'), true);
 });
 
+test('결함 신고 급증 보도 대조(12-22): 부품 낱말의 다른 표기가 흔한 말 속에서 맞지 않는다', async () => {
+  // 12-22 쏘렌토 하이브리드 '전기장치' ↔ '전기차'(#2410)와 같은 꼴: '동력'(성장 동력), '속도'(전환 속도), '라이트'(하이라이트),
+  // '조명'(재조명), '카메라', '차로'(전기차로), '차선'(차선책)이 출입처 기사 제목에 흔하다
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const spike = (model, component) => ({ id: `cmpl:KIA:${model}`, make: 'KIA', model, beat: '기아', brand: '기아', window: ['2026-11-23', '2026-12-20'],
+    complaints: 9, parts: [{ component, recent: 9, baselinePer28: 1, fire: 0, crash: 0, injured: 0, deaths: 0 }], fire: 0, crash: 0, injured: 0, deaths: 0,
+    years: '2025(9)', samples: [], recentRecalls: [], sameComponentRecall: [], tier: 'B', url: `https://api.nhtsa.gov/complaints/complaintsByVehicle?make=KIA&model=${model}&modelYear=2025`,
+    firstSeen: now, lastSeen: now, active: true, isNew: true });
+  const doc = { schema: 'us_recalls/v1', generatedAt: now, windowDays: 21, checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok' }, { source: 'NHTSA 소비자 결함 신고', status: 'ok', rows: 25000 }],
+    rules: [], recalls: [], investigations: [],
+    complaints: { window: ['2026-11-23', '2026-12-20'], windowDays: 28, rules: [], spikes: [
+      spike('CARNIVAL', 'POWER TRAIN'), spike('K5', 'VEHICLE SPEED CONTROL'), spike('SPORTAGE', 'EXTERIOR LIGHTING'),
+      spike('SELTOS', 'BACK OVER PREVENTION'), spike('EV6', 'LANE DEPARTURE')] } };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-recalls', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
+  const check = (model) => items.items.find((x) => String(x.id).startsWith(`cmpl:KIA:${model}`)).check;
+  const hits = (model, title) => { const c = check(model); return c.alts[c.terms[1]].some((w) => title.includes(w)); };
+  assert.equal(check('CARNIVAL').terms[1], '변속기');
+  assert.equal(hits('CARNIVAL', '기아, PBV로 미래 성장 동력 확보…카니발 이을 신차'), false);
+  assert.equal(hits('CARNIVAL', '기아 AI 구동 공장 공개'), false);
+  assert.equal(hits('CARNIVAL', '기아 카니발 주행 중 동력 상실 신고 잇따라'), true);
+  assert.equal(hits('CARNIVAL', '카니발 변속기 결함'), true);
+  assert.equal(check('K5').terms[1], '크루즈');
+  assert.equal(hits('K5', '기아, 전기차 전환 속도 낸다'), false);
+  assert.equal(hits('K5', 'K5 의도치 않은 가속 신고'), true);
+  assert.equal(check('SPORTAGE').terms[1], '램프');
+  assert.equal(hits('SPORTAGE', '기아 스포티지 2026 하이라이트'), false);
+  assert.equal(hits('SPORTAGE', '정의선 리더십 재조명…기아 최대 실적'), false);
+  assert.equal(hits('SPORTAGE', '스포티지 전조등 꺼짐'), true);
+  assert.equal(check('SELTOS').terms[1], '후방카메라');
+  assert.equal(hits('SELTOS', '기아, 셀토스에 신형 카메라 탑재'), false);
+  assert.equal(hits('SELTOS', '셀토스 후방 카메라 먹통'), true);
+  assert.equal(check('EV6').terms[1], '차로');
+  assert.equal(hits('EV6', '기아, 업무용 차량 전기차로 바꾼다'), false);
+  assert.equal(hits('EV6', '관세 차선책 찾는 기아'), false);
+  assert.equal(hits('EV6', 'EV6 차로 유지 보조 오작동'), true);
+});
+
 test('us_recalls 결함조사·소비자 신고 급증 칸(12-13): limit보다 많으면 남은 수를 적는다', async () => {
   const opts = PRIVATE();
   const now = new Date(Date.now() - 3600000).toISOString();
