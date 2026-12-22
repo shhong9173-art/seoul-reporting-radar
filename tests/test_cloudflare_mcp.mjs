@@ -10294,6 +10294,24 @@ test('노동위 조정 결과 확인: A 조정 회의 다음 날 B로 다시 올
   assert.doesNotMatch(k2.split('- 지난 조정·중재 회의')[1] ?? '', /롯데케미칼/);   // company로 좁힘
 });
 
+test('노동위 조정 결과 확인(12-22): 같은 사건 다음 조정회의가 일정에 있으면 조정이 이어진다고 적는다(현대위아 2026조정67)', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const day = (d) => new Date(NOW.getTime() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const seen = new Date(NOW.getTime() - 2 * 86400000).toISOString();
+  const n = (no, company, d, meeting, extra = {}) => ({ id: `labor:07:${no}:${day(d)}`, company, commission: '경남', commissionName: '경남지방노동위원회', meeting, day: day(d), time: '13:30',
+    caseNo: no, caseName: `${company} 주식회사 노동쟁의 조정신청사건`, tier: 'A', url: `https://www.nlrc.go.kr/nlrc/gyeongnam/meetingSche/detail.do?mtgId=${no}${d}`, firstSeen: seen, ...extra });
+  const notices = [n('2026조정67', '현대위아', -1, '1차조정회의'), n('2026조정67', '현대위아', 8, '2차조정회의', { prior: [day(-1)] }),
+    n('2026조정68', '현대로템', -1, '1차조정회의'), { ...n('2026조정68', '현대로템', 3, '2차조정회의'), commission: '충남', commissionName: '충남지방노동위원회' }];
+  const doc = { schema: 'kr_labor/v1', generatedAt: seen, status: 'complete', checks: [{ source: '경남지방노동위원회', status: 'ok', returned: 4 }], counts: {}, seen: {}, notices, events: [], rules: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-labor', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = (await call('radar_today', {}, opts)).text;
+  assert.match(r, new RegExp(`사건 2026조정67 [^\n]*노사에 결과 확인 · 같은 사건 다음 회의\\(2차조정회의 ${day(8)} 13:30\\)가 일정에 올라 있음 — 조정이 끝나지 않고 이어지는 것으로 보임`));
+  assert.doesNotMatch(r, /사건 2026조정68 [^\n]*같은 사건 다음 회의/);   // 다른 위원회의 같은 번호는 다른 사건
+  const k = (await call('kr_official', { section: 'labor', company: '현대위아' }, opts)).text;
+  assert.match(k.split('- 지난 조정·중재 회의 결과 확인')[1] ?? '', new RegExp(`사건 2026조정67 — 결과 확인 B를 [^\n]* · 같은 사건 다음 회의\\(2차조정회의 ${day(8)} 13:30\\)`));
+});
+
 test('노동위 같은 사건 앞선 회의를 킬하면 뒤 회의(A)와 그 결과 확인(B)도 안 올림, kr_official에 이유', async () => {
   // 12-19: SK이노베이션 중노위 2026조정138 1차 회의(11-27)를 '별로'로 킬했는데 2차 회의(12-03)가 A, 결과 확인이 B로 다시 떴다 — 회의일마다 id가 달라서
   const opts = PRIVATE();
