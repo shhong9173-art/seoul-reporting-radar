@@ -145,6 +145,14 @@ EVENT_HEAD = re.compile(r"( · 첨부 첫머리 「)[^」]*」")
 HEADER_ONLY = re.compile(r"^.{0,300}?\bDisclaimer\s*:", re.S | re.I)
 
 
+# 12-22 운영: 「Dear Sir/Ma'am Sub: Intimation under Regulation 30 of the SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015
+# ("SEBI Listing Regulations") – Allotment of Land to Wholly Owned Subsidiary …」 — 제목 앞 150자가 모든 공시에 붙는 규정 문구라 진짜 제목(땅 배정)이
+# 첫머리 240자 끝에 겨우 걸렸다. 'Sub:' 뒤 규정 문구와 대시까지 떼고 진짜 제목부터(대시 뒤 제목이 없으면 그대로)
+REG30_SUBJECT = re.compile(r"^(?:Dear\s+Sir[^S]{0,20}?\s*)?(Sub(?:ject)?\s*[:.\-–]\s*)Intimation under Regulation 30 of (?:the )?SEBI\s*"
+                           r"\(Listing Obligations and Disclosure Requirements\)\s*Regulations,?\s*2015\s*(?:\(\s*[“\"']?SEBI Listing Regulations[”\"']?\s*\)\s*)?"
+                           r"[-–—:]\s*(?=\w)", re.I)
+
+
 def strip_letterhead(text):
     t = LETTERHEAD.sub("", text, count=1).strip()
     m = SUBJECT_START.search(t[:600])
@@ -155,7 +163,8 @@ def strip_letterhead(text):
     rest = COVER_LETTER.sub("", t, count=1).strip()
     t = rest if len(rest) >= 40 else t
     d = GROUP_DISCLAIMER.sub("", t, count=1).strip()   # 붙여 보내는 공문 뒤의 그룹 머리글·면책 문구도
-    return d if d != t and len(d) >= 40 else t
+    t = d if d != t and len(d) >= 40 else t
+    return REG30_SUBJECT.sub(r"\1", t, count=1)
 
 
 def pdf_head(content, n=600):
