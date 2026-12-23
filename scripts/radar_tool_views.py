@@ -250,7 +250,13 @@ def correction_note(x):
     if not changes:
         return ""
     first = changes[0]
-    return f"정정표: {first.get('fieldLabel')} {first.get('before')} → {first.get('after')} (발행인 기재, 원공시 독립 대조 전)"
+    # 12-24 radar_clues: 두산에너빌리티 20261223800550 메모가 '계약기간 종료일 2026-12-23 → -'로 남았다 — 오늘의 레이더·단독 화면은
+    # #2501에서 '미정('-')'으로 적는데 단서 메모만 '-'였다. 같은 규칙(dart_filing_facts.shown_after)을 쓴다.
+    from dart_filing_facts import shown_after  # noqa: E402  (lazy: only correction rows need it)
+
+    label, before, after = first.get("fieldLabel"), first.get("before"), first.get("after")
+    after = shown_after(str(label or ""), before, after) if isinstance(after, str) or after is None else after
+    return f"정정표: {label} {before} → {after} (발행인 기재, 원공시 독립 대조 전)"
 
 
 def from_dart_beat(data):
