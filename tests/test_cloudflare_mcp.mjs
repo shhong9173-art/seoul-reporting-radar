@@ -16273,3 +16273,26 @@ test('사업장 인력(12-24): 묶음의 공사가 모두 1년 넘은·가입자
   assert.match(sec('C'), /카파엔진공장[^\n]*묶음의 공사가 모두 1년 넘게 전에 시작해 지금 가입자 0명인 현장/);
   assert.match(sec('B'), /기아 광주 공사/);
 });
+
+test('사업장 인력(12-24): 12-12 전에 저장된 줄에도 \'1년 넘은 현장\'을 붙이고 같은 기준으로 등급을 매긴다', async () => {
+  const opts = PRIVATE();
+  const at = '2026-11-24T15:50:00+09:00';
+  const mixed = { id: 'wf:projs:현대차:202610:2', kind: '새 공사 현장 묶음', tier: 'B', company: '현대차', detectedAt: at,
+    text: '현대차 이름이 든 새 공사 2건(2026-10 자료): 「현대자동차그룹글로벌비지니스센터신축공사」(첫 현장 적용 2026-08-14, 가입자 42명) / 「현대자동차 양재사옥 로비 리노베이션 AV 및 무대장치공사」(첫 현장 적용 2024-09-27, 가입자 0명)' };
+  const single = { id: 'wf:proj:기아:old:41', kind: '새 공사 현장', tier: 'A', company: '기아', detectedAt: at,
+    text: '「기아 오토랜드 옛 신축공사」 · 경기도 광명시 · 첫 현장 적용 2025-09-30 · 가입자 0명 · 현장 이름 예 「x」 — 2026-10 자료, 시공사가 붙인 현장 이름만 확인(사업 규모·발주 내용은 회사 확인)' };
+  // 2025-10 → 2026-10은 12개월이라 1년 넘은 현장 아님(수집기 old_site와 같은 기준)
+  const edge = { id: 'wf:proj:기아:edge:41', kind: '새 공사 현장', tier: 'A', company: '기아', detectedAt: at,
+    text: '「기아 경계 신축공사」 · 경기도 광명시 · 첫 현장 적용 2025-10-01 · 가입자 0명 · 현장 이름 예 「y」 — 2026-10 자료, 시공사가 붙인 현장 이름만 확인(사업 규모·발주 내용은 회사 확인)' };
+  const doc = { schema: 'kr_workforce/v1', generatedAt: at, status: 'complete', checks: [{ source: '국민연금 사업장(출입처 검색)', status: 'ok' }], events: [mixed, single, edge], sites: [], projects: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const ko = (await call('kr_official', { section: 'workforce' }, { ...opts, now: new Date('2026-11-25T00:00:00Z') })).text;
+  assert.match(ko, /\n {2}B · 2026-11-24 · 새 공사 현장 묶음 · 현대차: 현대차 이름이 든 새 공사 2건\(2026-10 자료, 그중 1건은 첫 현장 적용이 1년 넘은 현장\): /);
+  assert.match(ko, /「현대자동차그룹글로벌비지니스센터신축공사」\(첫 현장 적용 2026-08-14, 가입자 42명\)/);
+  assert.match(ko, /AV 및 무대장치공사」\(첫 현장 적용 2024-09-27·1년 넘은 현장, 이번에 처음 잡힘, 가입자 0명\)/);
+  assert.match(ko, /\n {2}C · 2026-11-24 · 새 공사 현장 · 기아: 「기아 오토랜드 옛 신축공사」 · 경기도 광명시 · 첫 현장 적용 2025-09-30·1년 넘은 현장, 이번에 처음 잡힘 · 가입자 0명/);
+  assert.match(ko, /\n {2}A · 2026-11-24 · 새 공사 현장 · 기아: 「기아 경계 신축공사」 · 경기도 광명시 · 첫 현장 적용 2025-10-01 · 가입자 0명/);
+  const rt = (await call('radar_today', { hours: 24, include_minor: true, limit: 30 }, { ...opts, now: new Date('2026-11-24T18:00:00Z') })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  assert.match(sec('C'), /오토랜드 옛 신축공사[^\n]*가입자 0명인 현장\(끝났거나 멈춘 공사일 수 있음\)이라 참고/);
+});

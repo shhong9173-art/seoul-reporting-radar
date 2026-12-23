@@ -28,22 +28,39 @@ export const OLD_EMPTY_SITE = /1년 넘은 현장, 이번에 처음 잡힘 · �
 // kr_official에 A로 남았다. 저장된 등급 대신 지금 기준으로 보인다 — 1년 넘은 현장은 B, 그중 가입자 0명은 참고(C). radar_today도 같은 기준.
 // 12-24 운영: 상세를 못 읽은 공사 현장이 '적용일 미확인, 가입자 ?명'으로 저장돼 있다(한국타이어 금산물류창고·현대제철 EGL 포충기, 12-23 실행).
 // 수집기는 #2489부터 '상세 못 읽음'으로 쓰지만 그 전에 저장된 줄은 그대로라, 보일 때 같은 말로 바꾼다 — '?명'은 숫자처럼 읽힌다
+// 12-24 운영: 수집기가 '1년 넘은 현장, 이번에 처음 잡힘'을 붙이기 전(12-12)에 저장된 줄은 표시가 없다(현대차 11-24 묶음
+// 「현대자동차 양재사옥 로비 리노베이션 AV 및 무대장치공사」 첫 현장 적용 2024-09-27, 2026-10 자료). 수집기 old_site와 같은 기준
+// (자료 달이 첫 현장 적용 달보다 12개월 넘게 뒤)으로 보일 때 붙이고, 묶음 머리의 '그중 N건'도 채운다.
+const OLD_SITE_MONTHS = 12;
+function markOldSites(text) {
+  const ym = text.match(/(\d{4})-(\d{2}) 자료/);
+  if (!ym || text.includes('1년 넘은 현장')) return text;
+  const month = Number(ym[1]) * 12 + Number(ym[2]);
+  let n = 0;
+  const out = text.replace(/첫 현장 적용 (\d{4})-(\d{2})-(\d{2})(?=, | · )/g, (m, y, mo) => {
+    if (month - (Number(y) * 12 + Number(mo)) <= OLD_SITE_MONTHS) return m;
+    n += 1;
+    return `${m}·1년 넘은 현장, 이번에 처음 잡힘`;
+  });
+  return n ? out.replace(/(이름이 든 새 공사 \d+건\(\d{4}-\d{2} 자료)\)/, `$1, 그중 ${n}건은 첫 현장 적용이 1년 넘은 현장)`) : out;
+}
 export function workforceEventText(e) {
-  return String(e.text ?? '')
+  const text = String(e.text ?? '')
     .replace(/적용일 미확인(, | · )가입자 \?명/g, '상세 못 읽음$1적용일·가입자 수 미확인')
     .replace(/가입자 \?명/g, '가입자 수 미확인');
+  return /^새 공사 현장/.test(String(e.kind ?? '')) ? markOldSites(text) : text;
 }
 // 12-24 운영: '새 공사 현장 묶음' 줄에 든 공사가 모두 1년 넘은·가입자 0명 현장이면(현대차 「HEC: 울산 현대자동차 카파엔진공장 개축공사」
 // 첫 현장 적용 2025-07-01·가입자 0명 1건뿐) 묶음이 B '미보도 후보'로 떴다 — 하나씩 뜰 때처럼 참고(C). 6건 넘어 '외 N곳'이 있으면 그대로
 export function oldEmptyBundle(e) {
   if (e.kind !== '새 공사 현장 묶음') return false;
-  const text = String(e.text ?? '');
+  const text = workforceEventText(e);
   const n = Number(text.match(/이름이 든 새 공사 (\d+)건/)?.[1] ?? 0);
   const old = (text.match(/1년 넘은 현장, 이번에 처음 잡힘, 가입자 0명(?:, 현장 \d+곳)?\)/g) ?? []).length;
   return n > 0 && n <= 6 && old === n;
 }
 export function workforceEventTier(e) {
-  const text = String(e.text ?? '');
+  const text = workforceEventText(e);
   if (oldEmptyBundle(e)) return 'C';
   if (e.kind !== '새 공사 현장' || !text.includes('1년 넘은 현장, 이번에 처음 잡힘')) return e.tier ?? 'B';
   return OLD_EMPTY_SITE.test(text) ? 'C' : e.tier === 'A' ? 'B' : e.tier ?? 'B';

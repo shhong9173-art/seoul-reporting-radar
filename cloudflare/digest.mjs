@@ -2392,7 +2392,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const grew = /\(\+[\d,]+명/.test(String(e.text ?? ''));
     // 12-24 운영: 현대차 남양연구소 C지구 인증내구2동·인증시험3동 신축공사(첫 현장 적용 2023-10·11, 가입자 0명)가 '이번에 처음 잡힘'으로 B 두 줄 —
     // 1년 넘게 전에 시작해 지금 가입자가 0명인 현장은 끝났거나 멈춘 공사일 수 있어 '확인할 공식 변화'가 아니다. 참고(C)
-    const oldEmpty = e.kind === '새 공사 현장' && OLD_EMPTY_SITE.test(String(e.text ?? ''));
+    const oldEmpty = e.kind === '새 공사 현장' && OLD_EMPTY_SITE.test(workforceEventText(e));
     const tier = e.kind === '인력 변동' && grew ? 'C' : workforceEventTier(e);
     push(tier, W['kr-workforce'], { kind: e.kind, id: e.id, date: e.detectedAt, company: e.company,
       fact: `${workforceEventText(e)}${oldEmpty ? ' · 1년 넘게 전에 시작해 지금 가입자 0명인 현장(끝났거나 멈춘 공사일 수 있음)이라 참고'
