@@ -105,6 +105,13 @@ class Candidates(unittest.TestCase):
         self.assertNotIn("ktc:meeting:00000312", [r["id"] for r in rows])
         self.assertEqual(len(rows), len(rpc.candidates(ITEMS, now=NOW)))
 
+    def test_india_filing_with_only_its_place_is_not_screened_12_23(self):
+        # 12-23: 사건을 못 고른 인도 법인 공시('Updates' 정정 설명)는 '인도'(지명)뿐 — 「현대차 인도법인 ○○」 기사가 다 맞거나 '미보도 후보'가 늘 거짓
+        x = {"tier": "B", "watch": "인도 법인 공시", "id": "nse:HMILNSE_misc.pdf", "date": "2026-12-22T21:09:00+09:00", "company": "현대차(인도 법인)",
+             "fact": "Hyundai Motor India Limited NSE 공시 · Updates", "check": {"who": "현대차", "terms": ["인도"], "places": ["인도"], "must": ["인도"]}}
+        self.assertNotIn(x["id"], [r["id"] for r in rpc.candidates([x], now=NOW)])
+        self.assertIn(x["id"], [r["id"] for r in rpc.candidates([dict(x, check=dict(x["check"], terms=["인도", "인사"]))], now=NOW)])
+
     def test_limit(self):
         many = [dict(ITEMS[1], id=f"x{i}") for i in range(60)]
         self.assertEqual(len(rpc.candidates(many, now=NOW)), rpc.MAX_ITEMS)
