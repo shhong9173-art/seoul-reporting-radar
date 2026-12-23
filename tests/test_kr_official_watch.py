@@ -468,6 +468,30 @@ class CommonNames(unittest.TestCase):
         self.assertEqual(next(c for c in doc["checks"] if c["source"] == "관보 입법예고")["status"], "ok")
 
 
+class SslErrorRetried(unittest.TestCase):
+    def test_ssl_error_is_retried_once_like_a_dropped_connection_12_23(self):
+        seen = []
+        class SSLError(Exception):
+            pass
+        class Resp:
+            status_code = 200
+            text = "ok"
+        def get(url, params=None, headers=None, timeout=None):
+            seen.append(timeout)
+            if len(seen) == 1:
+                raise SSLError("EOF occurred in violation of protocol")
+            return Resp()
+        self.assertEqual(w.call("https://x", {}, get=get, sleep=lambda s: None), ("ok", None))
+        self.assertEqual(seen, [40, 60])
+        # 다시 물어도 실패면 오류 이름을 그대로 돌려준다
+        seen.clear()
+        def bad(url, params=None, headers=None, timeout=None):
+            seen.append(timeout)
+            raise SSLError("x")
+        self.assertEqual(w.call("https://x", {}, get=bad, sleep=lambda s: None), (None, "SSLError"))
+        self.assertEqual(seen, [40, 60])
+
+
 class MiddayRetryKeepsGazette(unittest.TestCase):
     """12-18: 낮 재시도는 오늘 아침 정상으로 읽은 관보를 다시 묻지 않는다(재시도의 연결 실패가 아침 정상을 '실패'로 바꾸지 않게)."""
     def test_retry_reuses_morning_gazette_but_refetches_when_morning_failed(self):
