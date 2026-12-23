@@ -382,6 +382,9 @@ class Facts(unittest.TestCase):
         lines, _ = f.compare("공급계약", cur, [({"date": "20260210", "rcept_no": "20260210800001"}, same)], 40)
         self.assertEqual(lines[0], "같은 계약(계약일·계약명 같음) 직전 공시 2026-02-10(접수 20260210800001): "
                                    "113,586,046,173원(약 1,136억원) → 113,044,698,813원(약 1,130억원)(-0.5%)")
+        # 12-24: 금액이 같으면 '→ 같은 금액(+0.0%)'이 아니라 '금액 그대로'
+        lines, _ = f.compare("공급계약", cur, [({"date": "20260210", "rcept_no": "20260210800001"}, {**same, **{k: v for k, v in cur.items() if "금액" in k}})], 40)
+        self.assertEqual(lines[0], "같은 계약(계약일·계약명 같음) 직전 공시 2026-02-10(접수 20260210800001): 금액 그대로 113,044,698,813원(약 1,130억원)")
 
     def test_types(self):
         self.assertEqual(f.filing_type("[기재정정]타인에대한채무보증결정"), "채무보증")
