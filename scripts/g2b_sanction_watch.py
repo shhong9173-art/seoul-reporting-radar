@@ -54,6 +54,7 @@ ROUND_BUDGET = 7 * 60            # 다시 묻기 차례는 이 시간 안에서�
 # 9분을 다 쓰고 실패했다. 정상 조회가 한 곳도 없이 이만큼 연달아 연결 오류면 원천 장애로 보고 남은 곳은 부르지 않는다
 # (평소 연결 오류는 호출 6번에 한 번꼴이라 정상 없이 6번 연달아 나올 일은 드물다)
 OUTAGE_STOP = 6
+SLOW_CALL = 10.0                 # 로그에 '10초 넘은 곳'으로 세는 회사당 시간
 OUTAGE_STATUS = "조달청 접속 불가 — 다음 실행"
 REFRESH_DAYS = 30
 EVENT_DAYS = 60
@@ -327,6 +328,7 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
     retry_later, attempted = [], []
     started = clock()
     run_out, outage = 0, False
+    spent = []      # 첫 차례 회사마다 걸린 시간(다시 묻기 3초 포함)
 
     # 12-22: 12-18부터 매 실행 같은 2곳(폭스바겐그룹코리아·현대위아)이 30초·60초 뒤 다시 묻기까지 ConnectionError로 남았다.
     # 이름순으로 늘 같은 차례에 불려 '그 회사 문제'인지 '그 차례(호출이 쌓인 뒤) 문제'인지 갈리지 않으므로, 지난 실행에서 일시 오류로
@@ -378,7 +380,9 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
                 rec["status"] = "열쇠 승인 안 됨" if keys else "열쇠 없음"
                 continue
         else:
+            t0 = clock()
             st, items = call_once_more(key, b, get=get, sleep=sleep)
+            spent.append(clock() - t0)
             counts["calls"] += 1
             sleep(PAUSE)
         if not apply(e, rec, b, st, items) and st in TRANSIENT:
@@ -388,6 +392,12 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
             outage = True
             counts["outageAfter"] = run_out
 
+    # 12-23 14:42 실행: 첫 차례에 6분 넘게 걸려 다시 묻기(7분 안에서만 시작)를 못 하고 10곳이 미확인으로 남았다 — 어디서 시간이
+    # 드는지(응답이 느린지, 연결 오류 다시 묻기인지) 보이게 첫 차례 시간과 회사당 최장·10초 넘은 곳 수를 로그에 남긴다
+    counts["firstPassSecs"] = round(clock() - started)
+    if spent:
+        counts["callMaxSecs"] = round(max(spent), 1)
+        counts["slowCalls"] = sum(1 for x in spent if x >= SLOW_CALL)
     # 12-17: 12-12부터 같은 8곳이 매 실행 ConnectionError(호출 6번에 한 번꼴 — 다시 묻기 3초 뒤도 실패). 조달청 API가 잠깐씩 연결을
     # 끊는 것으로 보고, 한 번에 몰아 묻지 않게 간격을 늘리고 실패한 곳은 모두 끝난 뒤 SECOND_WAIT초 쉬었다가 한 번 더 묻는다
     for wait in SECOND_ROUNDS:
@@ -460,6 +470,8 @@ def log_line(doc, first=False):
     errs = ", ".join(f"{k} ×{n}" for k, n in sorted(c["errors"].items(), key=lambda kv: -kv[1]))
     second = f" · 다시 묻기(30초·60초 뒤) {c['secondPass']}번 중 회복 {c.get('recovered', 0)}곳" if c.get("secondPass") else ""
     second += f" · 시간 상한으로 못 부른 곳 {c['overBudget']}" if c.get("overBudget") else ""
+    second += (f" · 첫 차례 {c['firstPassSecs']}초(회사당 최장 {c['callMaxSecs']}초 · {SLOW_CALL:g}초 넘은 곳 {c.get('slowCalls', 0)})"
+               if "callMaxSecs" in c else "")
     second += (f" · 조달청 접속 불가로 멈춤(정상 없이 앞 {c['outageAfter']}곳 연속 연결 오류) · 못 부른 곳 {c.get('outageSkipped', 0)}"
                if c.get("outageAfter") else "")
     second += f" · 지난 실행 실패 {c['priorFailed']}곳 먼저 물음(회복 {c.get('priorRecovered', 0)})" if c.get("priorFailed") else ""

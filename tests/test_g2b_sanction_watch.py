@@ -257,6 +257,23 @@ class Watch(unittest.TestCase):
         self.assertNotIn(w.SECOND_WAIT, waits)
         self.assertEqual(comp(d2, "현대차")["status"], "ConnectionError")
 
+    def test_log_shows_first_pass_time_and_slow_calls_12_23(self):
+        # 12-23 14:42: 첫 차례가 6분 넘게 걸려 다시 묻기를 못 했다 — 어디서 시간이 드는지 로그에 남긴다
+        api = Api()
+        t = [0.0]
+        orig = api.get
+
+        def get(url, params=None, timeout=None):
+            if params and "serviceKey" in params:
+                t[0] += 12.0 if params["bizno"] == "2228122222" else 2.0
+            return orig(url, params, timeout)
+        d = w.run(at(1), None, ENV, get=get, sleep=lambda s: None, direct=DIRECT, codes=CODES, fetch_registry=lambda key: registry_zip(),
+                  clock=lambda: t[0])
+        c = d["counts"]
+        self.assertEqual((c["callMaxSecs"], c["slowCalls"]), (12.0, 1))
+        self.assertEqual(c["firstPassSecs"], round(t[0]))
+        self.assertIn(f"첫 차례 {c['firstPassSecs']}초(회사당 최장 12.0초 · 10초 넘은 곳 1)", w.log_line(d))
+
     def test_outage_stops_calls_before_any_success_12_23(self):
         # 12-23 11:20: 조달청 API에 닿지 않아 첫 19곳 ConnectTimeout 뒤 31곳 시간 상한 — 9분을 다 쓰고 실패했다
         old = w.OUTAGE_STOP
