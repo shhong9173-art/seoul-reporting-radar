@@ -476,16 +476,7 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, snippet_budget=2
     # 감시 도중 더한 문구(11-01 석유화학·정유 6곳): 그 문구로만 처음 잡힌, NEW_DAYS보다 오래된 공시는 기준선
     known = {c.get("target") for c in (previous or {}).get("checks") or [] if c.get("source") == "EDGAR" and c.get("status") == "ok"}
     new_from = (now - dt.timedelta(days=NEW_DAYS)).strftime("%Y-%m-%d")
-    for beat, phrase in cfg.get("edgarPhrases", []):
-        status, body = edgar_search(phrase, start, end, get=get)
-        sleep(0.4)
-        if status != "ok" and transient(body):
-            # 10-30 'OCI Holdings' 한 질의만 HTTP 500(앞뒤 실행은 정상): 일시 오류는 한 번만 다시
-            sleep(5.0)
-            status, body = edgar_search(phrase, start, end, get=get)
-        if status != "ok":
-            checks.append({"source": "EDGAR", "target": phrase, "status": "failed", "error": body})
-            continue
+    def take_edgar(beat, phrase, body):
         hits = edgar_hits(body, phrase)
         kept = 0
         for h in hits:
@@ -501,6 +492,33 @@ def run(cfg, *, now, previous=None, get=None, sleep=time.sleep, snippet_budget=2
                               "title": edgar_title(h), "firstSeen": old.get("firstSeen") or stamp,
                               **({"baseline": True} if base else {})}
         checks.append({"source": "EDGAR", "target": phrase, "status": "ok", "returned": len(hits), "kept": kept})
+
+    later = []
+    for beat, phrase in cfg.get("edgarPhrases", []):
+        status, body = edgar_search(phrase, start, end, get=get)
+        sleep(0.4)
+        if status != "ok" and transient(body):
+            # 10-30 'OCI Holdings' 한 질의만 HTTP 500(앞뒤 실행은 정상): 일시 오류는 한 번만 다시
+            sleep(5.0)
+            status, body = edgar_search(phrase, start, end, get=get)
+        if status != "ok":
+            if transient(body):
+                later.append((beat, phrase, body))
+            else:
+                checks.append({"source": "EDGAR", "target": phrase, "status": "failed", "error": body})
+            continue
+        take_edgar(beat, phrase, body)
+    # 12-23: 5초 뒤 다시 묻기로도 HTTP 500이 남는 날이 있다(12-07·12-08·12-16 1곳, 12-23 07:00 27곳 중 4곳 — 하루 한 번 감시라
+    # 다음 조회가 하루 뒤). 일시 오류로 남은 문구만 모든 질의가 끝난 뒤 30초 쉬고 한 번 더 묻는다.
+    if later:
+        sleep(30.0)
+    for beat, phrase, _ in later:
+        status, body = edgar_search(phrase, start, end, get=get)
+        sleep(0.4)
+        if status != "ok":
+            checks.append({"source": "EDGAR", "target": phrase, "status": "failed", "error": body})
+            continue
+        take_edgar(beat, phrase, body)
     # Context sentences for new EDGAR documents (budgeted). 발췌를 받은 문서도 약칭 정의를 아직 안 본 것은 한 번 다시 연다(실행당 8건).
     alias_budget = 8
     for it in sorted(items.values(), key=lambda x: x.get("date") or "", reverse=True):

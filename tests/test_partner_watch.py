@@ -194,6 +194,35 @@ class Partners(unittest.TestCase):
         self.assertIn(5.0, waits)
         self.assertTrue(w.transient("HTTP 502") and w.transient("ConnectionError") and not w.transient("HTTP 404") and not w.transient("JSON 아님"))
 
+    def test_edgar_second_round_after_all_queries(self):
+        # 12-23 07:00: 5초 뒤 다시 묻기에도 HTTP 500이 남은 문구 4개 — 모든 질의가 끝난 뒤 30초 쉬고 한 번 더 묻는다(4xx는 다시 안 물음)
+        body = {"hits": {"hits": []}}
+        seen, order = {}, []
+
+        def get(url, params=None, headers=None, timeout=None):
+            q = (params or {}).get("q", "")
+            seen[q] = seen.get(q, 0) + 1
+            order.append(q)
+            if q == '"Hyundai Steel"' and seen[q] <= 2:
+                return R(500)
+            if q == '"POSCO"':
+                return R(429)
+            return R(200, body)
+        waits = []
+        doc = w.run({"asx": [], "edgarPhrases": CFG["edgarPhrases"]}, now=NOW, get=get, sleep=waits.append)
+        st = {c["target"]: c["status"] for c in doc["checks"] if c["source"] == "EDGAR"}
+        self.assertEqual(st, {"Hyundai Steel": "ok", "POSCO": "failed"})
+        self.assertEqual((seen['"Hyundai Steel"'], seen['"POSCO"']), (3, 1))
+        self.assertEqual(order[-1], '"Hyundai Steel"')   # 두 번째 바퀴는 다른 문구를 다 물은 뒤
+        self.assertIn(30.0, waits)
+
+        def down(url, params=None, headers=None, timeout=None):
+            return R(500)
+        doc = w.run({"asx": [], "edgarPhrases": CFG["edgarPhrases"]}, now=NOW, get=down, sleep=lambda s: None)
+        fails = [c for c in doc["checks"] if c["source"] == "EDGAR"]
+        self.assertEqual(len(fails), len(CFG["edgarPhrases"]))
+        self.assertTrue(all(c["status"] == "failed" and c["error"] == "HTTP 500" for c in fails))
+
     def test_own_filing_filter_needs_the_whole_phrase(self):
         body = {"hits": {"hits": [{"_id": "a:b.htm", "_source": {"ciks": ["1"], "display_names": ["Wells Fargo & Co  (WFC)  (CIK 0000072971)"],
                                                                 "form": "8-K", "file_date": "2026-10-20", "adsh": "a"}}]}}
