@@ -21,7 +21,7 @@ import { checkCandidate } from '../cloudflare/scoring.mjs';
 import { readZip } from '../cloudflare/zip.mjs';
 import { publicationDate, verifyEvidence } from '../cloudflare/evidence.mjs';
 import { allowedUrl, binaryKind, dartViewerDocs, relayKey } from '../cloudflare/live_tools.mjs';
-import { foreignGloss } from '../cloudflare/gloss.mjs';
+import { foreignGloss, lineText } from '../cloudflare/gloss.mjs';
 import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, weekdayHours } from '../cloudflare/screen.mjs';
 import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS, usEasternOffsetH } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
@@ -2190,12 +2190,12 @@ test('trade_remedies and radar_today drop rows re-caught only because the list r
   const r = await call('trade_remedies', { section: 'notices' }, opts);
   assert.match(r.text, /\[감지된 변화 · 감지일 기준 최근 30일\] 1건/);
   assert.doesNotMatch(r.text, /잡힌 사실: 4 - /);
-  assert.match(r.text, /잡힌 사실: 3 - Ongoing Investigation[^\n]*\n   주의: 목록 일련번호만 바뀌어 1번 다시 잡힌 줄 — 이 감지도 번호 이동일 수 있음/);
+  assert.match(r.text, /잡힌 사실: 진행 중 조사 · Anti-dumping[^\n]*\n   주의: 목록 일련번호만 바뀌어 1번 다시 잡힌 줄 — 이 감지도 번호 이동일 수 있음/);
   assert.match(r.text, /목록 일련번호만 바뀐 재감지 1건은 뺐다/);
   const today = await call('radar_today', { include_minor: true }, opts);
   assert.doesNotMatch(today.text, /4 - Ongoing Investigation/);
   const c = today.text.split('[C · ')[1] ?? '';
-  assert.match(c, /3 - Ongoing Investigation[^\n]*목록 일련번호만 바뀌어 1번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음/);
+  assert.match(c, /진행 중 조사 · Anti-dumping[^\n]*목록 일련번호만 바뀌어 1번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음/);
   assert.doesNotMatch(today.text.split('[C · ')[0], /Isopropyl/);
 });
 
@@ -16296,4 +16296,14 @@ test('사업장 인력(12-24): 12-12 전에 저장된 줄에도 \'1년 넘은 �
   const rt = (await call('radar_today', { hours: 24, include_minor: true, limit: 30 }, { ...opts, now: new Date('2026-11-24T18:00:00Z') })).text;
   const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
   assert.match(sec('C'), /오토랜드 옛 신축공사[^\n]*가입자 0명인 현장\(끝났거나 멈춘 공사일 수 있음\)이라 참고/);
+});
+
+test('India DGTR line drops the table status cell from the case title 12-24', () => {
+  const text = 'Ongoing Investigation Anti-dumping investigation concerning imports of Solar Encapsulants” originating in or exported from South Korea, Thailand and Vietnam.';
+  assert.equal(lineText({ pageId: 'in-dgtr', text }),
+    '진행 중 조사 · Anti-dumping investigation concerning imports of Solar Encapsulants” originating in or exported from South Korea, Thailand and Vietnam.');
+  assert.match(lineText({ pageId: 'in-dgtr-cvd', text: '3 - Measure in Force Countervailing duty on X from Korea' }), /^시행 중 조치 · Countervailing duty on X/);
+  // 다른 나라 줄·구분 칸이 없는 줄은 그대로
+  assert.equal(lineText({ pageId: 'in-dgtr', text: 'Anti-dumping investigation concerning Y' }), 'Anti-dumping investigation concerning Y');
+  assert.equal(lineText({ pageId: 'uk-tra', text }), text);
 });

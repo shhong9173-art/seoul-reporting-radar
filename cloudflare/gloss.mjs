@@ -135,5 +135,11 @@ export const lineText = (e) => {
   const t = String(e?.text ?? '');
   if (/^tw-ad-/.test(id)) return t.replace(/\s+(?:申請書|應訴申請表|附件|Part\s*\d|odt檔案|pdf檔案)[\s\S]*$/, '');
   if (id === 'au-trn') return t.replace(/\s*\[(?:PDF|DOCX?|XLSX?|RTF)\s+[\d.,]+\s*[KMG]?B\]\s*/gi, ' ').trim();
+  // 12-24: 인도 DGTR 줄은 표의 구분 칸 글자로 시작해 「Ongoing Investigation Anti-dumping investigation concerning …」처럼
+  // 사건 제목 앞에 붙어 읽혔다 — 구분 칸은 우리말 표지로 바꿔 제목과 떼어 적는다(일련번호가 남아 있으면 같이 뗀다)
+  if (/^in-dgtr/.test(id)) {
+    const m = t.match(/^(?:\d{1,3}\s*[-–—.)]\s+)?(Ongoing Investigations?|Measures? in Force)\s+/i);
+    if (m) return `${/^Ongoing/i.test(m[1]) ? '진행 중 조사' : '시행 중 조치'} · ${t.slice(m[0].length)}`;
+  }
   return t;
 };
