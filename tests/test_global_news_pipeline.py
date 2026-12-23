@@ -898,6 +898,24 @@ class GlobalBingBreaker(unittest.TestCase):
         gc.GLOBAL_FEED_CHECKS[:] = self._checks
         gc.reset_bing()
 
+    def test_publisher_feed_error_keeps_http_status_12_23(self):
+        # 12-23: 매체 RSS 실패가 'HTTPError'로만 남아 거절(403)인지 서버 오류인지 몰랐다 — 쉬는 표에도 상태 번호가 남는다
+        import urllib.error
+        from datetime import datetime
+
+        def get(url, timeout=15):
+            raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+        orig = gc.get
+        try:
+            gc.get = get
+            gc.GLOBAL_FEED_CHECKS.clear()
+            rows, out = gc.fetch_publishers([("InsideEVs", "https://insideevs.com/rss/articles/all/")], {}, datetime(2026, 12, 23, 1, 31, tzinfo=gc.KST))
+        finally:
+            gc.get = orig
+        self.assertEqual(rows, [])
+        self.assertEqual(out["InsideEVs"]["errorType"], "HTTPError_403")
+        self.assertEqual(gc.GLOBAL_FEED_CHECKS[-1]["errorType"], "HTTPError_403")
+
     def test_stops_after_three_consecutive_blocks(self):
         import urllib.error
         calls, answers = [], [503, 200, 429, 503, 429]

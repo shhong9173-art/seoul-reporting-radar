@@ -935,8 +935,9 @@ def parse_publisher(source: str, url: str) -> list[dict]:
         # 거절하는 매체(11-01: Automotive News RSS)는 수집 실패로 남는다 — 요청 이름을 바꿔 다시 묻지 않는다
         root = ET.fromstring(get(url, 20))
     except Exception as exc:
+        # 12-23: InsideEVs가 4회 연속 'HTTPError'로만 남아 거절(403)인지 서버 오류(5xx)인지 몰랐다 — 상태 번호를 붙인다(HTTPError_403)
         GLOBAL_FEED_CHECKS.append({"category": source[:40], "globalFeed": True, "status": "transport_or_xml_error", "recentRows": 0,
-                                   "errorType": type(exc).__name__, "durationMs": min(600000, int((time.monotonic() - started) * 1000))})
+                                   "errorType": _error_type(exc), "durationMs": min(600000, int((time.monotonic() - started) * 1000))})
         return []
     cutoff = datetime.now(KST) - timedelta(hours=96)
     rows = []
