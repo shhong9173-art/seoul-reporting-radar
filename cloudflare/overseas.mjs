@@ -2424,7 +2424,9 @@ const buildNote = (received, produced) => {
 export function usLinkLine(us, produced) {
   if (!us) return '';
   const span = `${(us.models ?? []).join('·')} ${(us.years ?? []).join('·')}년형`;
-  if (us.status === 'no-model') return '미국 리콜 대조: 미국 판매 이름을 모르는 차종(국내 전용·BMW·벤츠 등 차명이 다른 수입차) — 조회 안 함';
+  // 12-24 화면: BMW iX3 50 xDrive(국내 4923)·R 1300 GS(4924)는 미국에서도 같은 이름인데 '차명이 다른 수입차'로 적혔다. 조회 안 한 까닭은
+  // 레이더 차종 목록(free_repair_us.US_MODELS)에 없어서다 — 차명이 다르다고 단정하지 않는다.
+  if (us.status === 'no-model') return '미국 리콜 대조: 레이더 차종 목록에 미국 판매 이름이 없는 차종(국내 전용 차종·목록에 없는 수입차·이륜차) — 조회 안 함, 미국 리콜이 없다는 뜻 아님';
   if (us.status === 'no-years') return '미국 리콜 대조: 생산기간이 없어 연식을 못 정함 — 조회 안 함';
   if (us.status === 'failed') return `미국 리콜 대조 실패(${us.error ?? '조회 오류'}) — 미확인, 다음 실행에서 다시`;
   // 12-19: 지난 연식은 그때 미국 차명으로 조회했다(K5 2019→OPTIMA) — free_repair_us.py US_OLD_NAMES
