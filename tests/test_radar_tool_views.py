@@ -263,6 +263,19 @@ class Views(unittest.TestCase):
         con = v.from_contracts({"items": [{"company": "LS", "receiptNo": rno, "report": "x", "issuerCorrectionTable": table}]})
         self.assertTrue(con[0]["note"].startswith("정정표: 5. 계약기간 종료일"))
 
+    def test_correction_note_open_end_date_reads_undecided_12_24(self):
+        # 12-24 radar_clues: 두산에너빌리티 정정 메모가 '계약기간 종료일 2026-12-23 → -'로 남았다(오늘의 레이더는 '미정('-')')
+        rno = "20261223800550"
+        table = {"changes": [{"fieldLabel": "5. 계약기간 종료일", "before": "2026-12-23", "after": "-"}]}
+        rows = v.from_dart_beat({"records": [
+            {"company": "두산에너빌리티", "receiptNo": rno, "published": "20261223", "isCorrection": True,
+             "issuerCorrectionTable": table, "report": "[기재정정]단일판매ㆍ공급계약체결",
+             "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=" + rno}]})
+        self.assertEqual(rows[0]["note"], "정정공시 · 정정표: 5. 계약기간 종료일 2026-12-23 → 미정('-') (발행인 기재, 원공시 독립 대조 전)")
+        # 금액 칸의 '-'나 날짜 아닌 앞 칸은 그대로
+        amount = {"changes": [{"fieldLabel": "계약금액(원)", "before": "100", "after": "-"}]}
+        self.assertTrue(v.correction_note({"issuerCorrectionTable": amount}).startswith("정정표: 계약금액(원) 100 → - "))
+
     def test_federal_register_body_checked_without_beat_says_so_12_20(self):
         # 12-20 radar_clues: 베트남산 못 상계관세 지속 고시(2026-25714)는 본문을 읽고 출입처가 없었는데 안 본 고시처럼 읽혔다
         url = "https://www.federalregister.gov/documents/2026/12/17/2026-25714/certain-steel-nails"
