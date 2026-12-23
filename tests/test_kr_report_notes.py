@@ -68,6 +68,37 @@ class Notes(unittest.TestCase):
         self.assertEqual(n.sections("<TITLE>1. 사업의 개요</TITLE><P>본문</P>"), {})   # 못 찾은 대목은 키가 없다
         self.assertEqual(n.key_of("과징금 3억원 (2025.03.10)"), n.key_of("과징금 3.0억원 2025-03-10"))
 
+    def test_suit_status_heading_and_none_only_section_are_found_12_24(self):
+        # 12-24 운영: HD현대일렉트릭 '가. 소송현황', 동성케미칼 '2. 우발부채 등에 관한 사항 - 해당사항 없습니다.'가 '대목을 못 찾은 곳'으로 떴다
+        status = ('<TITLE ATOC="Y">2. 우발부채 등에 관한 사항</TITLE><P>가. 소송현황</P><P>(1) 한전 170kV GIS 관련 과징금 처분 취소소송</P>'
+                  '<TABLE><TR><TD>소제기일</TD><TD>2025년 02월 21일</TD></TR><TR><TD>소송 당사자</TD><TD>원고: 당사 피고: 공정거래위원회</TD></TR></TABLE>'
+                  '<P>나. 견질 또는 담보용 어음ㆍ수표 현황</P><P>백지어음 1매</P><TITLE ATOC="Y">3. 제재 등과 관련된 사항</TITLE><P>해당사항 없음</P>')
+        got = n.sections(status)["suit"]
+        self.assertTrue(got and any("공정거래위원회" in x for x in got))
+        self.assertFalse(any("백지어음" in x for x in got))
+        none = '<TITLE ATOC="Y">2. 우발부채 등에 관한 사항</TITLE><P>- 해당사항 없습니다.</P><TITLE ATOC="Y">3. 제재 등과 관련된 사항</TITLE><P>해당사항 없음</P>'
+        self.assertEqual(n.sections(none)["suit"], [])
+        # S-OIL처럼 소송 소제목 없이 견질어음·주석 참조만 있으면 여전히 못 찾음(키 없음)
+        pointer = ('<TITLE ATOC="Y">2. 우발부채 등에 관한 사항</TITLE><P>가. 견질 또는 담보용 어음ㆍ수표현황</P><P>나. 그 밖의 우발채무 등 주석을 참조하시기 바랍니다.</P>'
+                   '<TITLE ATOC="Y">3. 제재 등과 관련된 사항</TITLE><P>해당사항 없음</P>')
+        self.assertNotIn("suit", n.sections(pointer))
+
+    def test_report_with_missing_section_is_read_again_once_when_rule_changes(self):
+        first = self.run_once()
+        c = first["companies"]["두산에너빌리티"]
+        self.assertEqual(c["rule"], n.MISSING_RULE)
+        calls = []
+        self.run_once(previous=first, calls=calls)
+        self.assertFalse([x for x in calls if x[0] == "document.xml"])          # 앞서 읽음 — 다시 받지 않는다
+        old = {**first, "companies": {"두산에너빌리티": {k: v for k, v in c.items() if k != "rule"} | {"missing": ["suit"]}}}
+        calls = []
+        again = self.run_once(previous=old, calls=calls)
+        self.assertIn(("document.xml", "20261113000111"), calls)               # 못 찾았던 보고서는 규칙이 바뀌면 다시 읽는다
+        self.assertEqual(again["companies"]["두산에너빌리티"]["rule"], n.MISSING_RULE)
+        calls = []
+        self.run_once(previous={**old, "companies": {"두산에너빌리티": old["companies"]["두산에너빌리티"] | {"rule": n.MISSING_RULE}}}, calls=calls)
+        self.assertFalse([x for x in calls if x[0] == "document.xml"])          # 같은 규칙으로 읽은 뒤에는 다시 받지 않는다
+
     def run_once(self, previous=None, lists=None, docs=None, calls=None, year=2026, report="11014", now=NOW):
         lists = lists or {"00159616": [{"report_nm": "분기보고서 (2026.09)", "rcept_no": "20261113000111", "rcept_dt": "20261113"},
                                         {"report_nm": "반기보고서 (2026.06)", "rcept_no": "20260814000222", "rcept_dt": "20260814"}]}

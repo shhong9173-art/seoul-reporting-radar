@@ -61,6 +61,7 @@ SECTIONS = {"after": "보고기간 후 사건", "dated": "작성기준일 이후
 AFTER_LIKE = ("after", "dated")
 MUST = ("sanction", "suit")   # 모든 정기보고서에 제목이 있는 대목 — 못 찾으면 미확인. 나머지(보고기간 후 사건·매각예정·연결 범위 표)는 없는 보고서가 흔하다
 VERSION = 4          # 읽는 대목이 늘면 올린다 — 앞서 읽은 접수번호도 한 번 다시 읽는다(4: 작성기준일 이후·이행보증·이해관계자 거래·수주, 11-17)
+MISSING_RULE = 2     # 대목 소제목 규칙 — 올리면 대목을 못 찾았던 보고서만 다시 읽는다(2: '소송현황'·'해당사항 없음', 12-24)
 AFTER_TITLE = re.compile(r"보고기간\s*후\s*사건|보고기간\s*종료\s*일?\s*(?:이후|후)|재무상태표일\s*(?:이후|후)")
 HELD_TITLE = re.compile(r"매각예정|중단\s*영업")
 DATED_TITLE = re.compile(r"작성\s*기준일\s*이후")
@@ -108,6 +109,10 @@ SUBJECT = re.compile(r"(?:연결\s*실체|연결\s*회사|지배\s*기업|지배
 LABEL_CELL = re.compile(r"에\s*대한\s*(?:기술|공시|설명)\s*$")
 SENTENCE = re.compile(r"[가-힣]다(?:[.\s(,·]|$)")   # '…매각하였습니다(매각대금 58,962백만원).'처럼 괄호가 붙는 문장도
 NOISE = re.compile(r"^[\[(（]?\s*(?:기준일|단위|원화\s*단위)|^\[[^\]]{1,70}\]$")
+# '우발부채 등에 관한 사항' 안의 소송 소제목. 12-24 운영: HD현대일렉트릭 3분기보고서는 '가. 소송현황'이라 대목을 못 찾은 곳으로 떴다
+SUIT_HEAD = re.compile(r"중요한\s*소송|소송\s*사건|소송\s*(?:등의\s*)?현황")
+# 대목 전체가 '- 해당사항 없습니다.' 한 줄(12-24 운영: 동성케미칼 3분기보고서)
+NONE_ONLY = re.compile(r"[-\s]*해당\s*사항\s*(?:이\s*)?없")
 HEADING = re.compile(r"제재\s*현황|소송\s*사건|다음과\s*같습니다|기재하였습니다|지배\s*회사|종속\s*회사")
 TITLE = re.compile(r"<TITLE\b[^>]*>(.*?)</TITLE>", re.S | re.I)
 TAG = re.compile(r"<[^>]+>")
@@ -414,7 +419,9 @@ def sections(text):
             body["held"] = merged(body.get("held"), prose(units(text[end:nxt]), keep_rows=False))
         elif re.search(r"우발\s*(?:부채|채무)\s*등", title) and "suit" not in body:
             block = text[end:nxt]
-            m = re.search(r"중요한\s*소송|소송\s*사건", block)
+            m = SUIT_HEAD.search(block)
+            if not m and NONE_ONLY.match(clean(block)[:60]):
+                body["suit"] = []   # 대목 전체가 '해당사항 없습니다' — 0건으로 읽은 것(못 찾음이 아니다)
             if m:
                 rest = block[m.start():]
                 stop = re.search(r"견질\s*또는\s*담보|담보용\s*어음|채무\s*보증\s*현황|채무\s*인수\s*약정", rest[20:])
@@ -735,7 +742,9 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
             checks.append({"source": short, "status": "ok", "returned": 0, "note": "이 기간 보고서 미제출(또는 제출 대상 아님)"})
             continue
         kept = notes.get(short) or {}
-        if kept.get("rcept") == rcept and kept.get("status") == "ok" and kept.get("v") == VERSION:
+        # 대목을 못 찾았던 보고서는 소제목 규칙이 바뀌면 한 번 다시 읽는다(VERSION을 올려 40곳을 다 다시 받지 않게)
+        reread = bool(kept.get("missing")) and kept.get("rule", 1) != MISSING_RULE
+        if kept.get("rcept") == rcept and kept.get("status") == "ok" and kept.get("v") == VERSION and not reread:
             checks.append({"source": short, "status": "ok", "returned": sum(len(v) for v in (kept.get("new") or {}).values()), "note": "앞서 읽음"})
             continue
         # 앞 보고서 줄 열쇠: 저장본(직전 기간에 읽어 둔 것)이 있으면 그것, 없으면 앞 보고서를 받는다
@@ -785,7 +794,7 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
         url = f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}"
         notes[short] = {"v": VERSION, "period": period, "rcept": rcept, "filed": filed, "baseRcept": base_rcept or kept.get("rcept"), "status": "ok", "readAt": stamp, "url": url,
                         "found": sorted(k for k, v in csec.items() if v is not None), "missing": sorted(set(MUST) - set(csec)), "omitted": sorted(omitted),
-                        "nobase": sorted(nobase), "lines": {k: len(v) for k, v in csec.items() if v is not None}, "new": new, "keys": keys}
+                        "nobase": sorted(nobase), "rule": MISSING_RULE, "lines": {k: len(v) for k, v in csec.items() if v is not None}, "new": new, "keys": keys}
         # 늦게 읽은 것(late): 감시를 처음 돌릴 때와 접수 이틀 뒤에야 읽은 보고서 — 화면에는 보이지만 즉시 알림은 걸지 않는다
         try:
             age = (now.date() - dt.datetime.strptime(str(filed), "%Y%m%d").date()).days
