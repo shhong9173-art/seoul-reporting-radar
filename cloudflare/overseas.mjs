@@ -22,6 +22,16 @@ import { AHEAD_NOTE, aheadLine, euMergerPhase1, euProceedingLines, foreignAhead 
 import { foreignGloss, lineText } from './gloss.mjs';
 import { alertBeforeArticle, companiesIn, loadLedger } from './handled.mjs';
 
+// 국민연금 '새 공사 현장' 줄 중 첫 현장 적용이 1년 넘었고(이번에 처음 잡힘) 가입자가 0명인 현장(12-24)
+export const OLD_EMPTY_SITE = /1년 넘은 현장, 이번에 처음 잡힘 · 가입자 0명(?![\d,])/;
+// 12-24 운영: 수집기가 1년 넘은 현장을 B로 내리기 전(12-23 실행)에 A로 저장된 '새 공사 현장'(현대차 남양연구소 C지구 2023-10·11, 가입자 0명)이
+// kr_official에 A로 남았다. 저장된 등급 대신 지금 기준으로 보인다 — 1년 넘은 현장은 B, 그중 가입자 0명은 참고(C). radar_today도 같은 기준.
+export function workforceEventTier(e) {
+  const text = String(e.text ?? '');
+  if (e.kind !== '새 공사 현장' || !text.includes('1년 넘은 현장, 이번에 처음 잡힘')) return e.tier ?? 'B';
+  return OLD_EMPTY_SITE.test(text) ? 'C' : e.tier === 'A' ? 'B' : e.tier ?? 'B';
+}
+
 const missing = (what, when) => textResult(`${what} 결과가 아직 없음 — GitHub Secrets의 MCP_ACCESS_TOKEN 설정과 다음 정기 실행(${when})을 확인. 0건이 아니라 미확인.`, true);
 const matches = (q, ...fields) => !q || fields.some((f) => hasQuery(f, q));
 // 12-12: USTR 의견서 대목은 수집기가 한국 낱말 앞 380자·뒤 520자를 잘라 둔다 — 화면은 앞 360자(radar_today 300자)만 보여 줘
@@ -3199,7 +3209,7 @@ export async function workforceSection(ctx, q, days, limit) {
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
   const ev = (doc.events ?? []).filter((e) => String(e.detectedAt) >= from && matches(q, e.company, e.text));
   out.push(`- 감지된 변화 · 최근 ${days}일 ${ev.length}건`);
-  for (const e of ev.slice(0, limit)) out.push(`  ${e.tier} · ${String(e.detectedAt).slice(0, 10)} · ${e.kind} · ${e.company}: ${e.text}`);
+  for (const e of ev.slice(0, limit)) out.push(`  ${workforceEventTier(e)} · ${String(e.detectedAt).slice(0, 10)} · ${e.kind} · ${e.company}: ${e.text}`);
   // 12-13: 변화가 limit보다 많을 때 잘린 줄 수를 알림(조용히 잘리던 것)
   if (ev.length > limit) out.push(`  … 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   const pj = (doc.projects ?? []).filter((p) => !p.baseline && matches(q, p.company, p.title, (p.names ?? []).join(' ')));

@@ -16,7 +16,7 @@ import { peerLines } from './radar_tools.mjs';
 import { ownFilingNote, ownFilingOnly } from './patents_abroad.mjs';
 import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
 import { foreignAhead } from './ahead.mjs';
-import { fetchErrKo, fuelName, fuelUnit, fuelVal, koreaLead, localNoticeNo, mergeListingLines } from './overseas.mjs';
+import { OLD_EMPTY_SITE, fetchErrKo, fuelName, fuelUnit, fuelVal, koreaLead, localNoticeNo, mergeListingLines, workforceEventTier } from './overseas.mjs';
 import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, markName, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
@@ -894,8 +894,7 @@ export function siteMust(text) {
   }
   return [...new Set(out.filter((w) => w && w.length >= 2))];
 }
-// 국민연금 '새 공사 현장' 줄 중 첫 현장 적용이 1년 넘었고(이번에 처음 잡힘) 가입자가 0명인 현장(12-24)
-export const OLD_EMPTY_SITE = /1년 넘은 현장, 이번에 처음 잡힘 · 가입자 0명(?![\d,])/;
+export { OLD_EMPTY_SITE };
 
 export function workforceHint(e) {
   // 12-23 운영: 국민연금 공사 현장(남양연구소 인증시험동·카파엔진공장 개축)이 「현대차 새만금 투자 본격화… AI 데이터센터 10조 투자」로
@@ -2394,7 +2393,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // 12-24 운영: 현대차 남양연구소 C지구 인증내구2동·인증시험3동 신축공사(첫 현장 적용 2023-10·11, 가입자 0명)가 '이번에 처음 잡힘'으로 B 두 줄 —
     // 1년 넘게 전에 시작해 지금 가입자가 0명인 현장은 끝났거나 멈춘 공사일 수 있어 '확인할 공식 변화'가 아니다. 참고(C)
     const oldEmpty = e.kind === '새 공사 현장' && OLD_EMPTY_SITE.test(String(e.text ?? ''));
-    const tier = (e.kind === '인력 변동' && grew) || oldEmpty ? 'C' : e.tier ?? 'B';
+    const tier = e.kind === '인력 변동' && grew ? 'C' : workforceEventTier(e);
     push(tier, W['kr-workforce'], { kind: e.kind, id: e.id, date: e.detectedAt, company: e.company,
       fact: `${e.text}${oldEmpty ? ' · 1년 넘게 전에 시작해 지금 가입자 0명인 현장(끝났거나 멈춘 공사일 수 있음)이라 참고' : ''}`,
       check: tier === 'C' ? undefined : workforceCheck(e) });

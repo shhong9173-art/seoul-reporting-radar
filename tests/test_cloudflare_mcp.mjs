@@ -16208,3 +16208,27 @@ test('trade remedies: a court-decision notice gets no ITC-injury or CIT-filing d
   assert.doesNotMatch(block2('2026-26088'), /부과 시 대미 수출 계획/);
   assert.match(block2('2026-26089'), /물을 것: 회사: 예비 세율 현금 예치 영향/);
 });
+
+test('사업장 인력(12-24): 1년 넘은 현장이 A로 저장돼 있어도 kr_official·radar_today는 지금 기준(B, 가입자 0명은 C)으로 보인다', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-23T15:50:00+09:00';
+  const line = (title, adpt, members, old = true) => `「${title}」 · 경기도 화성시 만세구 · 첫 현장 적용 ${adpt}${old ? '·1년 넘은 현장, 이번에 처음 잡힘' : ''} · 가입자 ${members}명 · 현장 이름 예 「x/${title}」 — 2026-11 자료, 시공사가 붙인 현장 이름만 확인(사업 규모·발주 내용은 회사 확인)`;
+  const ev = (id, text) => ({ id: `wf:proj:현대차:${id}:41`, kind: '새 공사 현장', tier: 'A', company: '현대차', detectedAt: at, text });
+  const empty = ev('a', line('현대자동차 남양연구소 C지구 인증내구2동 신축공사', '2023-11-09', 0));
+  const ten = ev('b', line('현대자동차 남양연구소 C지구 다른 신축공사', '2023-11-09', 10));
+  const fresh = ev('c', line('현대자동차 울산 새 공장 신축공사', '2026-10-26', 3, false));
+  const doc = { schema: 'kr_workforce/v1', generatedAt: at, status: 'complete', checks: [{ source: '국민연금 사업장(출입처 검색)', status: 'ok' }], events: [empty, ten, fresh], sites: [], projects: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const now = new Date('2026-12-23T18:00:00Z');
+  const ko = (await call('kr_official', { section: 'workforce' }, { ...opts, now })).text;
+  assert.match(ko, /\n {2}C · 2026-12-23 · 새 공사 현장 · 현대차: 「현대자동차 남양연구소 C지구 인증내구2동/);
+  assert.match(ko, /\n {2}B · 2026-12-23 · 새 공사 현장 · 현대차: 「현대자동차 남양연구소 C지구 다른 신축공사/);
+  assert.match(ko, /\n {2}A · 2026-12-23 · 새 공사 현장 · 현대차: 「현대자동차 울산 새 공장 신축공사/);
+  const rt = (await call('radar_today', { hours: 24, include_minor: true, limit: 30 }, { ...opts, now })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  // 새 공사 현장 A는 radar_today에서 취재 단서로 B에 내려 보이는데(11-18), 1년 넘은 현장은 감시 등급부터 B라 그 표시가 붙지 않는다
+  assert.match(sec('B'), /울산 새 공장 신축공사[^\n]*\n[^\n]*감시 등급 A였지만/);
+  assert.doesNotMatch(sec('A'), /C지구/);
+  assert.match(sec('B'), /C지구 다른 신축공사[^\n]*가입자 10명[^\n]*\n[^\n]*id wf:proj:현대차:b:41\n/);
+  assert.match(sec('C'), /인증내구2동[^\n]*이라 참고/);
+});
