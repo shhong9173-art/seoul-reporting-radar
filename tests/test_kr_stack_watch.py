@@ -708,6 +708,25 @@ class StackTest(unittest.TestCase):
         self.assertIn("상태 '가동중지'(처음 본 측정 10-31 06:00)", stop["text"])
         self.assertIn("'가동중지 전환'(B)으로 먼저 알려 C", stop["text"])
 
+    def test_low_value_with_instrument_status_is_not_a_stop_signal_12_24(self):
+        # 12-24 00:20 운영: 동국제강(인천) 9번이 '기기점검'(측정기 쪽 상태)인데 값 0.29라 '배출구 멈춤 신호'가 났다
+        # ('5개 중 멈춤 3개'에도 셈). 사업장 가동 중단(12-12)·지금 멈춤 화면(12-13)처럼 멈춤 신호도 측정기 쪽 상태는 세지 않는다
+        doc = None
+        for i in range(10):
+            t = T0 + dt.timedelta(hours=3 * i)
+            rows = world(t)
+            if i >= 6:
+                for x in rows:
+                    if x["fact_manage_nm"] == "현대제철㈜" and x["stack_code"] == "1":
+                        x.update(tsp_mesure_value=None, sox_mesure_value="0.29", nox_mesure_value="기기점검")
+            doc = w.run(CFG_SMALL, now=t + dt.timedelta(minutes=20), previous=doc, key="k", get=Api(rows), sleep=lambda s: None)
+        site = next(x for x in doc["sites"] if x["name"] == "현대제철㈜")
+        self.assertEqual(site["stacks"]["1"]["status"][0], "기기점검")
+        self.assertEqual([e["kind"] for e in doc["events"] if e["site"] == "현대제철㈜" and "멈춤" in e["kind"]], [])
+        # 같은 값이 숫자만으로 오면(상태 글자 없음) 멈춤 신호 그대로
+        doc = series(10, at=lambda i: {"dangjin": (0.1, 8.0, 0.1)} if i >= 6 else {})
+        self.assertEqual([e["kind"] for e in doc["events"] if e["site"] == "현대제철㈜"], ["배출구 멈춤 신호"])
+
     def test_switch_to_maintenance_status_is_flagged_for_three_or_a_big_stack(self):
         # 11-03 탐침 117: 포스코 광양 배출구 34개 '보수중' — 숫자로 돌던 배출구가 상태 글자로 바뀌는 순간을 사업장 단위로 알린다
         big = tuple([60.0, 55.0, 50.0] + [20.0] * 17)
