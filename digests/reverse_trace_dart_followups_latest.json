@@ -1,12 +1,12 @@
 {
   "status": "reverse_trace_dart_receipt_reading_queue_unverified",
-  "generatedAt": "2026-12-23T17:38:41+09:00",
-  "reverseTraceSourceAt": "2026-12-23T17:38:41+09:00",
-  "officialQueueSourceAt": "2026-12-23T15:41:16+09:00",
-  "dartOfficialSourceAt": "2026-12-23T07:44:18+09:00",
-  "candidatePairCount": 0,
-  "distinctObservedArticles": 0,
-  "distinctOfficialReceipts": 0,
+  "generatedAt": "2026-12-23T17:56:52+09:00",
+  "reverseTraceSourceAt": "2026-12-23T17:56:52+09:00",
+  "officialQueueSourceAt": "2026-12-23T17:44:34+09:00",
+  "dartOfficialSourceAt": "2026-12-23T17:43:33+09:00",
+  "candidatePairCount": 1,
+  "distinctObservedArticles": 1,
+  "distinctOfficialReceipts": 1,
   "truncatedCandidatePairs": 0,
   "incompleteOfficialFeeds": [
     "nhtsa_official",
@@ -18,5 +18,29 @@
   "confirmedScoops": 0,
   "approvedArticles": 0,
   "warning": "같은 법인명·공시 유형 단어·날짜가 연결된 원문 검토 후보일 뿐. 기사 핵심 사실이 공시에서 사전 공개됐다고 확인한 것이 아니며 미보도 증거·단독·Y/P/N 판정이 아님. 원문 미확인과 실제 0건을 구분",
-  "items": []
+  "items": [
+    {
+      "articleId": "f613db7ef7484e756a82541e",
+      "observedArticleTitle": "[단독] EU, '팀코리아 수주' 체코 원전 정부보조금 승인…사업 탄력",
+      "issuer": "두산에너빌리티",
+      "eventType": "contract",
+      "officialReceiptNo": "20261223800588",
+      "officialFilingDay": "2026-12-23",
+      "newsRssObservedAt": "2026-12-23T08:52:00+09:00",
+      "calendarDaysBetweenDates": 0,
+      "officialUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800588",
+      "originalEvidenceStage": "official_table_filing_fields_checked",
+      "officialOriginalBodyVerifiedForMatchedFact": false,
+      "articlePublisherOriginalFulltextRead": false,
+      "publisherFirstPublishedAtVerified": false,
+      "publicSourceAvailableBeforePublisherVerified": false,
+      "publicFactOverlapVerified": false,
+      "domesticPriorCoverageVerified": false,
+      "identicalUnderlyingCorporateEventVerified": false,
+      "automaticYPNDecision": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "researchAction": "공시 원문 접수번호를 열어 분할·주식소각·영업정지·계약의 사실범위와 기사 본문을 대조하고 각각의 최초 공개시각·국내 선행보도를 확인"
+    }
+  ]
 }
