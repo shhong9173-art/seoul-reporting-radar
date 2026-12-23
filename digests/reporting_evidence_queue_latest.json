@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T16:04:42+09:00",
+  "generatedAt": "2026-12-23T17:44:31+09:00",
   "status": "reporter_evidence_queue_not_exclusive",
   "sourceCoverage": "partial_source_coverage_not_zero_news",
   "sourceHealth": {
@@ -16,8 +16,8 @@
     },
     "dartBeat": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-23T07:44:18+09:00",
-      "rows": 43,
+      "generatedAt": "2026-12-23T17:43:33+09:00",
+      "rows": 50,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
       "uninspectedRelevantDetails": 0
@@ -59,7 +59,7 @@
     }
   },
   "countsByEvidenceTier": {
-    "new_official_receipt_review": 1,
+    "new_official_receipt_review": 2,
     "new_official_list_heading_review": 0,
     "verified_historical_investment_delta": 3,
     "verified_historical_numeric_delta": 42,
@@ -71,13 +71,13 @@
     "recentFrom": "2026-12-21",
     "through": "2026-12-23"
   },
-  "checkedOfficialRecentCandidates": 1,
+  "checkedOfficialRecentCandidates": 2,
   "recentOfficialTitleOnlyCount": 0,
-  "todayOnlyCount": 1,
+  "todayOnlyCount": 2,
   "historicalResearchCount": 54,
   "unlinkedHistoryTextMatchCount": 2,
   "correctionHistorySourceGate": "reviewed_unlinked_candidates_only",
-  "totalRows": 55,
+  "totalRows": 56,
   "excluded": {
     "invalid_original_identity": 0,
     "old_and_not_relevant": 0,
@@ -88,6 +88,45 @@
   "approvedArticles": 0,
   "warning": "공식 발행일≠수집일, 투자 종료 예정월 변경≠실제 지연, 정정문 변경란≠원공시 대조, 보도 검색 0건≠미보도. 미수집/부분수집≠사건 0건.",
   "items": [
+    {
+      "id": "new_official_receipt_review:DART:20261223800588",
+      "tier": "new_official_receipt_review",
+      "tierLabel": "최근 공식 접수 확인·본문 검증 전",
+      "company": "두산에너빌리티",
+      "title": "두산에너빌리티 · 한동평대해상풍력 발전소 구매·시공 (PC) 계약 (공시 원문)",
+      "officialDocumentDate": "2026-12-23",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "공식 DART 원문 표 확인: 한동평대해상풍력 발전소 구매·시공 (PC) 계약 · 계약금액 619,500,000,000원 · 상대 한동평대해상풍력(주). 실제 외부 신규고객 수주·출하·매출 실현은 미확인.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800588"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "동일 계약 보도 기사 전문·첫 공시 날짜 확인",
+        "공시 표상 계약상대·관계·금액·기간 확인",
+        "공개된 최종 고객 자료와 발행법인 구분",
+        "내부 공급망 변경·장래 매출은 추정하지 않음"
+      ],
+      "officialTableTermsRetrieved": true,
+      "verifiedOfficialTableFields": {
+        "contract_subject": "한동평대해상풍력 발전소 구매·시공 (PC) 계약",
+        "contract_amount": "619,500,000,000",
+        "counterparty": "한동평대해상풍력(주)",
+        "supply_region": "제주특별자치도 제주시 구좌읍 평대리 및 한동리 일대 공유수면",
+        "contract_start": "2026-12-22",
+        "contract_end": "2031-04-30"
+      },
+      "inGroupCounterpartyPerIssuerFiling": false,
+      "externalNewCustomerVerified": false,
+      "actualShipmentsVerified": false,
+      "pressIndexNoHitsIsNotNoCoverage": true,
+      "editorialPriority": "new_official_filing_manual_review"
+    },
     {
       "id": "new_official_receipt_review:DART:20261222800898",
       "tier": "new_official_receipt_review",
