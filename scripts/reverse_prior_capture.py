@@ -169,7 +169,14 @@ SPECIFICS = [("강관", r"강관", r"\bpipe|tube|tubular"), ("후판", r"후판"
              ("송유관", r"송유관|라인\s*파이프", r"line pipe"),
              # 12-18 주요 소송 추적: 「[단독] … 현대차 美 도난 소송, 내달 8일 대법원 심의」(12-17) ↔ 대법원 26-661 회의 배정(12-16 기록) — 쟁점(도난)과
              # 법원(대법원 상고)이 둘 다 겹쳐야 같은 사건. 국내 대법원 기사는 '도난'이 없으면 낱말 하나라 잇지 않는다
-             ("차량 도난", r"도난|절도", r"\btheft|\bstolen|도난"), ("대법원 상고", r"대법원|상고", r"Supreme Court|certiorari")]   # 레이더 쪽은 영문만(국내 문서의 '대법원' 낱말과 잇지 않게)
+             ("차량 도난", r"도난|절도", r"\btheft|\bstolen|도난"), ("대법원 상고", r"대법원|상고", r"Supreme Court|certiorari"),
+             # 12-23 운영: 「[단독]현대차, 인도 텔랑가나주에 165만m² 규모 부지 확보」(thetracker 12-23 06:24)가 17시간 앞 인도 법인 NSE 공시(A,
+             # 'Allotment of Land to Wholly Owned Subsidiary … Telangana Industrial Infrastructure Corporation')와 낱말이 안 겹쳐 '같은 회사 항목만'이었다.
+             # 영문 공시의 땅 배정·해외 지명을 한국어 기사 낱말과 잇는다(레이더 쪽은 영문만 — 국내 건축허가 글의 '부지'와 잇지 않게, 맨 'land'는
+# 상표 지정상품 'land vehicles'·'Land Rover'에 걸려 뺌)
+             ("부지", r"부지|토지|용지", r"allotment of land|\bland\s+(?:parcel|allotment|acquisition|lease|purchase)|\bacres?\b|plots? of land"),
+             ("텔랑가나", r"텔랑가나", r"Telangana"), ("타밀나두", r"타밀\s*나두", r"Tamil\s*Nadu"), ("첸나이", r"첸나이", r"Chennai"),
+             ("푸네", r"푸네", r"\bPune\b"), ("마하라슈트라", r"마하라슈트라", r"Maharashtra"), ("자히라바드", r"자히라바드", r"Zaheerabad")]   # 레이더 쪽은 영문만(국내 문서의 '대법원' 낱말과 잇지 않게)
 SPECIFIC_RX = [(name, re.compile(ko), re.compile(en, re.I)) for name, ko, en in SPECIFICS]
 # 12-18: 해외 특허 공개(EPO) 기억 글은 머리에 '특허 공개 patent'를 붙여 두어 특허 기사 제목의 '특허'·'공개'가 늘 겹쳤다. 특허 기사는 같은 기술
 # 낱말(한·영 대응)이 겹칠 때만 잇는다 — 「[단독] 기아차, 주차 중 화재 감지하면 차량 스스로 대피하는 기술 특허」(12-08)가 EP '배터리 소화 시스템

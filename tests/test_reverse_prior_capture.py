@@ -647,6 +647,25 @@ class Capture(unittest.TestCase):
         # 같은 사건 낱말(무선충전·아이오닉6)이 겹치면 그대로 잇는다
         self.assertEqual(v("[단독] 현대차 아이오닉6 전기차 무선충전 무상수리"), "먼저 잡은 후보")
 
+    def test_india_land_allotment_filing_matches_korean_article_12_23(self):
+        # 12-23 운영(실제 제목·공시 첫머리): 인도 법인 땅 배정 공시(A)가 다음 날 [단독] 부지 확보 기사와 낱말이 안 겹쳤다
+        items = [r.mem("india-filings", "nse:HMILNSE_22122026091046_HMIEDISCLOSURE.pdf", ["현대차"],
+                       ("인수·설비 Hyundai Motor India Limited NSE 공시(2026-12-22 12:42 KST) · General Updates · 「Sub: Allotment of Land to Wholly Owned "
+                        "Subsidiary Pursuant to Regulation 30 of the SEBI Listing Regulations we wish to inform you that Company has received an intimation on "
+                        "December 21, 2026 from Hyundai Motor India Engineering Private Limited (HMIE), a wholly owned subsidiary of the Company, that it has "
+                        "received a Final Allotment Letter from Telangana Industrial Infrastructure Corporation」"), "2026-12-22T12:42:00+09:00"),
+                 r.mem("india-filings", "nse:HMILNSE_22122026165548_Addtionaldetails.pdf", ["현대차"],
+                       ("Hyundai Motor India Limited NSE 공시(2026-12-22 20:27 KST) · Updates · 「Subject: Clarification on Announcement dated September 03, 2026 "
+                        "Change in Senior Management Personnel」"), "2026-12-22T21:09:00+09:00")]
+        v, best, _ = r.match({"title": "[단독]현대차, 인도 텔랑가나주에 165만m² 규모 부지 확보", "companies": ["현대차"],
+                              "published": "2026-12-23T06:24:00+09:00"}, items)
+        self.assertEqual((v, best["id"]), ("먼저 잡은 후보", "nse:HMILNSE_22122026091046_HMIEDISCLOSURE.pdf"))
+        self.assertIsNone(dict((n, e) for n, _, e in r.SPECIFIC_RX)["부지"].search("Motor buses; land vehicles; Land Rover"))
+        # 텔랑가나·땅 배정 낱말이 없는 같은 회사 공시만 있으면 그대로
+        v, _, _ = r.match({"title": "[단독]현대차, 인도 텔랑가나주에 165만m² 규모 부지 확보", "companies": ["현대차"],
+                           "published": "2026-12-23T06:24:00+09:00"}, items[1:])
+        self.assertEqual(v, "같은 회사 항목만")
+
     def test_complaint_article_is_not_free_repair_notice_12_23(self):
         # 12-23 운영(실제 제목·공지): 부품 의혹 고발 기사가 6일 앞 K5 ECU 무상수리 공지와 '불량·엔진'으로 묶였다. 같은 회사 노조 보도자료
         # (협력사 미승인 부품, 11-10)는 그대로 후보로 남는다
