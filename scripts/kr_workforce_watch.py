@@ -205,6 +205,13 @@ def delta_event(site, month):
         return None
     m = h.get(month) or {}
     flow = f" · 그달 신규 취득 {m['acq']}·상실 {m['loss']}" if m.get("acq") is not None and m.get("loss") is not None else ""
+    # 12-23 운영: 한화솔루션 본사 698→681명(-17명)인데 그달 취득 9·상실 8(+1명)이었다 — 가입자 수 차이가 취득·상실과 크게 어긋나면
+    # 줄어든(늘어난) 인원이 그달 퇴사(입사)가 아닐 수 있다(소급 신고·사업장 사이 이동·자료 기준 차이). 감원·채용으로 읽지 않게 붙인다
+    if flow:
+        net = m["acq"] - m["loss"]
+        if abs(net - d) >= max(10, abs(d) * 0.5):
+            flow += (f"(취득−상실 {net:+,}명 — 가입자 수 차이와 {abs(net - d):,}명 어긋남: 그달 입·퇴사만으로는 설명 안 됨,"
+                     " 소급 신고·사업장 사이 이동일 수 있어 회사 확인)")
     text = (f"{site['name']}({region_label(site.get('region', ''), site.get('addr'))}) 국민연금 가입자 {prev:,}→{cur:,}명"
             f"({d:+,}명, {pct:+.1f}%){flow} — {ym_label(month)} 자료")
     return tier, kind, text
