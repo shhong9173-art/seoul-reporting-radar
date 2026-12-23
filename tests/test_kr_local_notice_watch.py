@@ -326,6 +326,15 @@ class Local(unittest.TestCase):
         c = doc["checks"][0]
         self.assertEqual((c["status"], c["returned"]), ("ok", 1))
         self.assertIn("직접 조회 실패(ReadTimeout)", c["via"])
+        # 12-24: 대신 수집도 못 쓰면 그 사정을 따로 남긴다 — error는 연결 오류 이름 그대로(한꺼번에 접속 장애 세기)
+        late = w.run(now=NOW + dt.timedelta(days=5), previous=None, post=fake({"https://eminwon.yangsan.go.kr": ""}, down=("https://eminwon.yangsan.go.kr",)),
+                     sleep=lambda s: None, cities=cities, browser=browser, browser_cities=())
+        f = late["checks"][0]
+        self.assertEqual((f["status"], f["error"]), ("failed", "ReadTimeout"))
+        self.assertRegex(f["fallback"], r"^브라우저 수집이 \d+시간 전")
+        none = w.run(now=NOW + dt.timedelta(hours=8), previous=None, post=fake({"https://eminwon.yangsan.go.kr": ""}, down=("https://eminwon.yangsan.go.kr",)),
+                     sleep=lambda s: None, cities=cities, browser=None, browser_cities=())
+        self.assertEqual(none["checks"][0]["fallback"], "브라우저 수집 없음(예약 작업 전이거나 컴퓨터·앱이 꺼짐)")
         # 월요일 오전은 금요일 수집까지 받는다, 화요일은 아니다
         monday, tuesday = dt.datetime(2026, 11, 2, 6, 30, tzinfo=KST), dt.datetime(2026, 11, 3, 6, 30, tzinfo=KST)
         self.assertIsNotNone(w.browser_rows(browser, "양산시", monday)[0])
