@@ -355,8 +355,31 @@ class WorkforceTest(unittest.TestCase):
         self.assertIn("첫 현장 적용 2026-09-12, 가입자 12명", ev["새 공사 현장 묶음현대제철"])
         self.assertIn("현대제철 순천공장", ev["새 자사 사업장현대제철"])
         # 이미 아는 사업장 상세는 시간 한도로 남기고(다음 실행·채우기가 이어 받음) 그 사실을 적는다
-        self.assertIn("시간 한도 — 자사 사업장 상세 일부는 다음 실행에서", doc["checks"][0]["error"])
-        self.assertEqual(doc["checks"][0]["error"].count("시간 한도"), 1)
+        # 12-23: 상세 칸을 따로 둔다 — 시간 한도는 실패가 아니라 남은 수(pending)로, 출입처 검색 칸은 정상
+        dc = next(c for c in doc["checks"] if c["source"] == "국민연금 사업장(자사 사업장 상세)")
+        self.assertEqual(dc["note"], "시간 한도 — 자사 사업장 상세 일부는 다음 실행에서")
+        self.assertTrue(dc["pending"] > 0 and "error" not in dc)
+        self.assertEqual((doc["checks"][0]["source"], doc["checks"][0]["status"]), ("국민연금 사업장(출입처 검색)", "ok"))
+
+    def test_site_detail_failure_is_its_own_check_not_search_failure_12_23(self):
+        # 12-23 19:07 운영: 검색은 다 읽었고 자사 사업장 상세 1곳만 실패했는데 '국민연금 사업장(출입처 검색)'이
+        # partial로 적혀 수집 상태에 '4회 연속 실패, 15:50부터'로 떴다
+        class DetailFail(FakeApi):
+            def call(self, op, params, *, rows=100, page=1):
+                if op == "getPdAcctoSttusInfoSearchV2":
+                    raise w.ApiError("ConnectionError")
+                return super().call(op, params, rows=rows, page=page)
+        r, d, p = world()
+        first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        r2, d2, p2 = world(oct_data=True)
+        doc = w.run(CFG, now=NOW + dt.timedelta(days=20), previous=first, api=DetailFail(r2, d2, p2), clock=Clock())
+        search = doc["checks"][0]
+        self.assertEqual((search["source"], search["status"]), ("국민연금 사업장(출입처 검색)", "ok"))
+        self.assertNotIn("error", search)
+        dc = next(c for c in doc["checks"] if c["source"] == "국민연금 사업장(자사 사업장 상세)")
+        self.assertEqual(dc["status"], "partial")
+        self.assertRegex(dc["error"], r"^자사 사업장 상세 \d+곳 실패$")
+        self.assertEqual(doc["status"], "partial")
 
     def test_failed_search_page_is_recorded_12_23(self):
         # 12-23: 같은 검색어가 두 실행 연속 ConnectionError — 둘째 쪽부터 끊기면 몇 쪽째인지 남긴다
