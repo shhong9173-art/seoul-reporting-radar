@@ -665,6 +665,27 @@ class Screen(unittest.TestCase):
             rows, n = s.check_corrections([row], now=now, get=get, sleep=lambda x: None)
         self.assertEqual((n, rows[0]["correctionCheck"]["word"], rows[0]["correctionCheck"]["verdict"]), (1, "완료", "관련 보도 있음"))
 
+    def test_contract_end_date_turned_undetermined_is_checked_as_delay_12_24(self):
+        # 12-24 운영: 두산에너빌리티 20261223800550 카자흐스탄 Shymkent 복합화력 정정(종료일 2026-12-23 → 미정)이 변경 낱말이 없어
+        # 정정 내용 대조를 건너뛰고, 원 계약 낱말로만 찾은 KOTRA 산업 정보·재무제표 해설 기사로 '관련 보도 있음'이 됐다
+        now = dt.datetime(2026, 12, 24, 8, 0, tzinfo=KST)
+        fix = {"reason": "계약기간 종료일 변경", "changes": [["계약기간 - 종료일", "2026-12-23", "-"]], "material": ["계약기간 종료일 미정으로 바뀜"]}
+        row = {"id": "clue:kz", "kind": "단서", "company": "두산에너빌리티", "title": "두산에너빌리티 · [기재정정]단일판매ㆍ공급계약체결",
+               "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800550", "published": "2026-12-23",
+               "terms": ["카자흐스탄", "복합화력"], "alts": {}, "verdict": "관련 보도 있음", "filing": {"type": "공급계약", "correction": fix}}
+        cc = s.correction_check_of(row)
+        self.assertEqual((cc["terms"], cc["queries"][1]), (["지연"], "두산에너빌리티 복합화력 지연"))
+
+        def get(url, params=None, headers=None, timeout=None):
+            if "naverapihub" in url:
+                return R(200, {"items": [{"title": "두산에너빌리티, 카자흐스탄 복합화력 납기 미정…발주처와 변경계약 협의",
+                                          "description": "1.2조원 규모 Shymkent 복합화력 계약기간 종료일을 미정으로 정정", "originallink": "https://n/kz",
+                                          "pubDate": "Wed, 23 Dec 2026 18:00:00 +0900"}]})
+            return R(200, content=b"<rss><channel></channel></rss>")
+        with patch.dict(os.environ, {"NAVER_CLIENT_ID": "i", "NAVER_CLIENT_SECRET": "k"}):
+            rows, n = s.check_corrections([row], now=now, get=get, sleep=lambda x: None)
+        self.assertEqual((n, rows[0]["correctionCheck"]["word"], rows[0]["correctionCheck"]["verdict"]), (1, "지연", "관련 보도 있음"))
+
     def test_holding_subsidiary_filing_is_searched_by_the_subsidiary_12_22(self):
         # 12-22 운영: LS(지주)와 엘에스일렉트릭이 같은 날 같은 정정(Widow Hill BESS 종료일 2027-02-28 → 2027-09-30)을 냈다
         facts = [["체결계약명", "Widow Hill BESS PJT"], ["계약금액(원)", "121,729,345,200"], ["계약상대", "BURNLEY BESS LIMITED"]]
@@ -779,6 +800,10 @@ class Screen(unittest.TestCase):
                   "alts": {}, "verdict": "관련 보도 있음",
                   "filing": {"type": "공정공시", "correction": {"reason": "추진일정 변경", "material": ["추진일정 종료일 +12개월"]}}}
         self.assertEqual(s.correction_check_of(nickel)["queries"], ["고려아연 올인원 니켈", "고려아연 니켈 연기"])
+        # 12-24: 끝 날짜가 미정이 된 정정(두산에너빌리티 카자흐스탄 복합화력)은 '지연'으로 찾는다
+        self.assertEqual(s.change_word({"material": ["계약기간 종료일 미정으로 바뀜"]}, "단일판매ㆍ공급계약체결"), "지연")
+        self.assertIn("연기", s.CHANGE_WORDS["지연"])
+        self.assertIn("미정", s.CHANGE_WORDS["지연"])
         self.assertEqual(s.change_word({"material": ["계약기간 확정"]}), "착공")  # 착공지시서 수령으로 기간이 정해짐
         # 12-12 포스코홀딩스 MinPos 지분 취득 정정: 취득예정일자가 정해짐 → 거래 마무리('완료'), 계약기간이 섞이면 그대로 착공
         self.assertEqual(s.change_word({"material": ["취득예정일자 확정"]}, "타법인주식취득"), "완료")
