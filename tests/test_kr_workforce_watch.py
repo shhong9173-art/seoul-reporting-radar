@@ -408,6 +408,18 @@ class DeltaTier(unittest.TestCase):
         site["history"]["202609"]["members"] = 600  # +79 ≥ max(30, 3%) → 인력 증가 B
         self.assertEqual(w.delta_event(site, "202609")[:2], ("B", "인력 증가"))
 
+    def test_flow_that_does_not_explain_the_change_is_noted_12_23(self):
+        # 12-23 운영: 한화솔루션 본사 698→681명(-17명)인데 그달 취득 9·상실 8 — 감원으로 읽히지 않게 어긋남을 붙인다
+        site = {"name": "한화솔루션 주식회사", "region": "11140",
+                "history": {"202610": {"members": 698}, "202611": {"members": 681, "acq": 9, "loss": 8}}}
+        tier, kind, text = w.delta_event(site, "202611")
+        self.assertEqual((tier, kind), ("B", "인력 변동"))
+        self.assertIn("그달 신규 취득 9·상실 8(취득−상실 +1명 — 가입자 수 차이와 18명 어긋남", text)
+        # 포스코 16,921→17,671명(+750), 취득 860·상실 179(+681)처럼 대체로 맞으면 붙이지 않는다
+        site = {"name": "주식회사포스코", "region": "47111",
+                "history": {"202610": {"members": 16921}, "202611": {"members": 17671, "acq": 860, "loss": 179}}}
+        self.assertNotIn("어긋남", w.delta_event(site, "202611")[2])
+
 
 class GatewayRetry(unittest.TestCase):
     def test_gateway_timeout_is_retried_once_but_key_errors_are_not(self):
