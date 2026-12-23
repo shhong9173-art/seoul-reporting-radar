@@ -271,10 +271,13 @@ class Watch(unittest.TestCase):
         self.assertEqual(comp(d2, "현대차")["failStreak"], 2)
         self.assertEqual((d2["counts"]["priorFailed"], d2["counts"]["priorRecovered"]), (1, 0))
         self.assertIn("지난 실행 실패 1곳 먼저 물음(회복 0)", w.log_line(d2))
+        # 12-23: 원천 줄에 한 회사가 연달아 실패한 가장 긴 횟수를 남긴다(수집 상태가 원천 전체 연속 실패와 구분하게)
+        self.assertEqual((d["checks"][0]["companyStreak"], d2["checks"][0]["companyStreak"]), (1, 2))
         # 회복하면 연속 횟수는 없어진다
         d3 = run(api, at(3), d2)
         self.assertEqual(comp(d3, "현대차")["status"], "ok")
         self.assertNotIn("failStreak", comp(d3, "현대차"))
+        self.assertNotIn("companyStreak", d3["checks"][0])
         self.assertEqual((d3["counts"]["priorFailed"], d3["counts"]["priorRecovered"]), (1, 1))
 
     def test_ssl_error_and_server_busy_also_retry_once(self):
