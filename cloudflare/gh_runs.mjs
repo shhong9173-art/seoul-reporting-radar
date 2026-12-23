@@ -28,8 +28,11 @@ const kst = (ms) => new Date(ms + KST_MS).toISOString().slice(5, 16).replace('T'
 // 호출 제한(429)을 받는 해외 원천·20분마다 도는 뉴스·늘 같은 이유로 실패하는 원천(fueleconomy 503)은 넣지 않는다.
 // 12-18 더함: 굴뚝 자동측정(kr-stacks, 3시간 칸)이 하루에 세 번 통째로 실패(CleanSYS 다섯 곳 모두 ConnectTimeout — 12-17 00:20·12-18 09:20·15:20 KST,
 // 사이 실행은 정상)해 가동 신호가 3시간씩 비었다. 다음 칸까지 3시간이라 한 번 다시 요청할 만하다(예약 칸 가까우면 slotNear가 그 칸에 맡김).
+// 12-23 더함: 나라장터 부정당제재(평일 11:20 한 번)가 12-23 11:20 실행에서 공공데이터포털에 50곳 모두 못 닿아(ConnectTimeout 19·시간 상한 31)
+// 실패로 끝났다 — 실패 실행은 저장하지 않아 수집 상태에는 어제 저장본의 '50곳 중 4곳 못 읽음'이 그대로 보였고, 다음 칸은 다음 날 11:20이다
+// (GitHub 예약 12:30 칸은 보통 8~12시간 늦게 온다).
 export const RERUN_ON_FAIL = new Set(['kr-insolvency.yml', 'assembly-bills.yml', 'assembly-minutes.yml', 'council-minutes.yml', 'kr-official.yml',
-  'kr-energy.yml', 'kr-workforce.yml', 'ieps-permits.yml', 'kr-local.yml', 'kr-stacks.yml']);
+  'kr-energy.yml', 'kr-workforce.yml', 'ieps-permits.yml', 'kr-local.yml', 'kr-stacks.yml', 'g2b-sanctions.yml']);
 // 12-18: 쓰기 묶음(concurrency newsroom-radar-writers)을 Auto Desk와 나눠 쓰는 단독 레이더 — 한 묶음에 기다리는 실행은 하나뿐이라, 기다리는 동안
 // Auto Desk 실행이 새로 들어오면 GitHub가 단독 레이더를 취소한다(12-18 08:00 KST 칸 요청이 그렇게 취소돼 11:05 예약 실행까지 안 돌았다).
 // 요청·예약 실행이 취소되면 20분~3시간 사이에 한 번만 다시 요청한다. 다시 요청한 실행도 취소되면(취소 두 번 잇따름) 더 안 한다
