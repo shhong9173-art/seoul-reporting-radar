@@ -503,6 +503,19 @@ def numbers_of(fix, i, before, after):
     return number_changes(before, after)
 
 
+OPEN_DATE = re.compile(r"종료일|완료일|만기일|예정일")
+
+
+def shown_after(name, before, after):
+    """정정 후 칸 글자. 날짜였던 끝·완료·만기 날짜 칸이 '-'·빈칸이 되면 '미정('-')'으로 적는다.
+    12-24 운영: 두산에너빌리티 20261223800550 카자흐스탄 Shymkent 정정이 오늘의 레이더 A 줄에 '계약기간 종료일 2026-12-23→-'로
+    보였다 — 큰 변경 판단(material)은 같은 칸을 '미정으로 바뀜'으로 세고, 원문 기타 칸도 '납기 종료일 : 미정'이다.
+    '-'만 보면 칸이 지워진 건지 미정인지 모른다. 비공개·공시유보 같은 다른 표시는 그대로 둔다."""
+    if OPEN_DATE.search(name) and as_date(before) and re.sub(r"\s+", "", str(after or "")) in ("", "-", "－", "—"):
+        return f"미정('{after.strip() or '빈칸'}')" if str(after or "").strip() else "미정(빈칸)"
+    return after
+
+
 def correction_line(fix, kind=None):
     """'정정(사유): 항목 전 → 후(±%)' 한 줄. 금액 칸은 억원과 증감률을 붙인다."""
     if not fix:
@@ -527,7 +540,7 @@ def correction_line(fix, kind=None):
             # 10-29 현대차 가이던스 정정: '세부내용' 칸의 판매목표 416만대 → 400만대 등이 '문구 변경'에 묻혀 있었다
             parts.append((item, f"{item}: {number_text(nums, ' → ')}"))
         elif len(before) <= 40 and len(after) <= 40 and not FOOTNOTE.match(before) and not before.startswith("(표"):
-            parts.append((item, f"{item} {d1.isoformat() if d1 else before or '-'} → {d2.isoformat() if d2 and d1 else after or '-'}"))
+            parts.append((item, f"{item} {d1.isoformat() if d1 else before or '-'} → {d2.isoformat() if d2 and d1 else shown_after(item, before, after) or '-'}"))
         elif item not in texts:
             texts.append(item)
     parts = [t for _, t in sorted(parts, key=lambda x: bool(PROCEDURAL.search(x[0])))]
@@ -576,7 +589,7 @@ def correction_short(fix):
         elif nums:
             parts.append((item, number_text(nums, "→", limit=1)))
         elif len(before) <= 20 and len(after) <= 20 and not FOOTNOTE.match(before) and not before.startswith("(표"):
-            shown = (d1.isoformat(), d2.isoformat()) if d1 and d2 else (before or "-", after or "-")
+            shown = (d1.isoformat(), d2.isoformat()) if d1 and d2 else (before or "-", shown_after(name, before, after) or "-")
             parts.append((item, f"{re.sub(r'\s*[(].*?[)]$', '', name)} {shown[0]}→{shown[1]}"))
         else:
             text_changes += 1

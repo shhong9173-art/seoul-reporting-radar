@@ -220,6 +220,23 @@ class Facts(unittest.TestCase):
         self.assertEqual(f.range_change("계약기간", "2024년 1월 2일 ~ 2026년 11월 30일", "2024년 1월 5일 ~ 2026년 11월 30일")[0], "계약기간 시작 2024-01-02→2024-01-05")
         self.assertIsNone(f.range_change("계약명", "2024.01.02 ~ 2026.11.30", "2024.01.02 ~ 미정"))   # 기간 칸만
 
+    def test_open_end_date_shown_as_undecided_12_24(self):
+        # 12-24 운영: 두산에너빌리티 20261223800550 — A 줄에 '계약기간 종료일 2026-12-23→-'. 큰 변경은 '미정으로 바뀜'으로 셌다
+        shym = {"reason": "계약기간 종료일 변경", "changes": [
+            ["계약기간 종료일", "2026-12-23", "-"],
+            ["기타 투자판단과 관련한 중요사항", "- 납기 종료일 : 2026년 12월 23일", "- 납기 종료일 : 미정 - 현재 발주처와 변경계약 협의 중"]]}
+        self.assertEqual(f.correction_short(shym), "정정: 계약기간 종료일 2026-12-23→미정('-') · 문구 1곳")
+        self.assertIn("계약기간 종료일 2026-12-23 → 미정('-')", f.correction_line(shym))
+        self.assertEqual(f.material(shym), ["계약기간 종료일 미정으로 바뀜"])
+        self.assertEqual(f.shown_after("계약기간 종료일", "2026-12-23", ""), "미정(빈칸)")
+        # 미정·비공개라고 적힌 칸, 시작일, 날짜가 아니던 칸은 그대로
+        self.assertEqual(f.shown_after("계약기간 종료일", "2026-12-23", "미정"), "미정")
+        self.assertEqual(f.shown_after("계약기간 종료일", "2026-12-23", "비공개"), "비공개")
+        self.assertEqual(f.shown_after("계약기간 시작일", "2026-12-23", "-"), "-")
+        self.assertEqual(f.shown_after("계약기간 종료일", "-", "-"), "-")
+        self.assertEqual(f.correction_short({"reason": "x", "changes": [["계약기간 시작일", "2026-12-23", "-"]]}),
+                         "정정: 계약기간 시작일 2026-12-23→-")
+
     def test_whole_period_shift_is_not_extension_12_23(self):
         # 금호타이어 20261222800794 [기재정정]타인에대한채무보증결정: 사유 '채무보증기간 확정에 따른 정정', 시작·끝이 함께 +131일
         # — 기간 길이는 10년 그대로인데 '채무보증기간 끝 +4개월' 큰 변경으로 읽혔다
