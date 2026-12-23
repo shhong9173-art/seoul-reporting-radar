@@ -825,11 +825,32 @@ export function countForms(n) {
   }
   return [...new Set(out)];
 }
+// 12-23 운영: NHTSA 26V825000(GENESIS GV60 · HYUNDAI IONIQ 6 N·PALISADE)이 "제네시스 팰리세이드 리콜"로 대조됐다 — 첫 제조사(제네시스)와
+// 전체 차종의 첫 차명(팰리세이드, 현대차)을 따로 골라 짝이 안 맞았다. 브랜드가 둘 이상이면 제조사별 차종 줄(modelsByMake, ' · ')에서 그 브랜드 차명을 고른다
+const RECALL_BRAND_EN = { 현대차: 'HYUNDAI', 기아: 'KIA', 제네시스: 'GENESIS' };
+function brandModels(models, name) {
+  const en = RECALL_BRAND_EN[name];
+  if (!en) return [];
+  const segs = String(models ?? '').split(/\s+·\s+/).filter((g) => g.trim().toUpperCase().startsWith(`${en} `));
+  return segs.length ? usRecallModels(segs.join(', ')) : [];
+}
 export function usRecallHint(x, why) {
   const supplier = why.find((w) => String(w.role).startsWith('부품'));
-  const brand = why.find((w) => String(w.role).startsWith('제조사'));
-  const models = usRecallModels(x.models);
-  const ids = [...models, ...countForms(Number(x.affected ?? 0))];
+  const brands = why.filter((w) => String(w.role).startsWith('제조사'));
+  let brand = brands[0];
+  let models = usRecallModels(x.models);
+  let extra = [];
+  if (brands.length > 1 && x.modelsByMake) {
+    const per = brands.map((b) => ({ b, m: brandModels(x.modelsByMake, b.name) }));
+    const pick = per.find((p) => p.m.length);
+    if (pick) {
+      brand = pick.b;
+      extra = models;
+      models = pick.m;
+      for (const p of per) extra.push(...p.m);
+    }
+  }
+  const ids = [...new Set([...models, ...extra]), ...countForms(Number(x.affected ?? 0))];
   if (supplier && /[가-힣]/.test(String(supplier.name)) && brand) return hint(supplier.name, ['리콜', brand.name], [], ids);
   const who = brand?.name ?? supplier?.name ?? why[0]?.name;
   return models.length ? hint(who, [models[0], '리콜'], [models[0]], ids) : hint(who, ['리콜', '미국'], [], ids);
