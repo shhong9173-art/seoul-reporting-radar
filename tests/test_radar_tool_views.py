@@ -682,6 +682,20 @@ class Views(unittest.TestCase):
         self.assertNotIn("해외 매체 RSS broken", rows)
         self.assertEqual(health["problemCount"], sum(1 for x in health["items"] if x["problem"]))
 
+    def test_publisher_refusal_shows_http_status_12_23(self):
+        # 12-23: InsideEVs 4회 연속 'HTTPError'만 보여 거절(403)인지 서버 오류(5xx)인지 몰랐다 — 수집기가 붙인 상태 번호를 'HTTP 403'으로
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fixture(tmp.name, True)
+        write(tmp.name, "digests/global_news_feed_health_latest.json", {"publisherFeedBackoff": {
+            "InsideEVs": {"failures": 4, "since": "2026-12-23T01:31:53+09:00", "errorType": "HTTPError_403", "until": "2026-12-23T17:11:36+09:00"},
+            "Old": {"failures": 3, "since": "2026-12-23T01:31:53+09:00", "errorType": "HTTPError"}}})
+        rows = {r["source"]: r for r in v.build_health(Path(tmp.name), NOW)["items"]}
+        self.assertIn("4회 연속 실패(HTTP 403), 2026-12-23 01:31부터", rows["해외 매체 RSS InsideEVs"]["note"])
+        self.assertIn("3회 연속 실패(HTTPError)", rows["해외 매체 RSS Old"]["note"])      # 옛 기록은 그대로
+        self.assertEqual(v.error_label(None), "오류")
+        self.assertEqual(v.error_label("TimeoutError"), "TimeoutError")
+
     def test_health_says_robots_unknown_instead_of_stale_retry_time_12_17(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

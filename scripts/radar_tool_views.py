@@ -1290,6 +1290,12 @@ PUBLISHER_REFUSAL_MIN = 3
 CHRONIC_DAYS = 7
 
 
+def error_label(kind):
+    """외신 수집이 적은 오류 이름을 사람 말로: 'HTTPError_403' → 'HTTP 403'(12-23부터 상태 번호를 붙여 적음), 옛 'HTTPError'는 그대로."""
+    m = re.fullmatch(r"HTTPError_(\d{3})", str(kind or ""))
+    return f"HTTP {m.group(1)}" if m else (str(kind) if kind else "오류")
+
+
 def publisher_refusal_rows(root: Path, now: datetime):
     """해외 매체 RSS가 계속 거절할 때(12-13): offshoreWIND.biz·Offshore Energy가 11-25부터 21회 연속 HTTPError였는데
     외신 수집은 매체를 쉬게 하고(publisherFeedBackoff) 넘어가서 이 도구는 '문제 0곳'이었다. 해상풍력 외신 0건은 미확인이다.
@@ -1320,7 +1326,7 @@ def publisher_refusal_rows(root: Path, now: datetime):
         rows.append({"source": f"해외 매체 RSS {name}", "file": rel, "status": "robots_unknown" if robots else "refused_backoff",
                      "generatedAt": None, "ageHours": None, "expectedMaxAgeHours": None, "problem": not chronic,
                      **({"chronic": True} if chronic else {}),
-                     "note": f"{n}회 연속 실패({b.get('errorType') or '오류'})" + (f", {since[:16].replace('T', ' ')}부터" if since else "")
+                     "note": f"{n}회 연속 실패({error_label(b.get('errorType'))})" + (f", {since[:16].replace('T', ' ')}부터" if since else "")
                              + (f" · robots.txt를 못 읽어({'HTTP ' + str(robots) if isinstance(robots, int) else robots if isinstance(robots, str) else '응답 없음'}) 피드를 부르지 않음 — 6시간마다 robots.txt 다시 확인"
                                 if robots else (f" · 다음 재시도 {until[:16].replace('T', ' ')}" if until else ""))
                              + " — 이 매체의 새 기사 0건은 미확인"
