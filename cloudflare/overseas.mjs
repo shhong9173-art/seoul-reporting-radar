@@ -26,6 +26,13 @@ import { alertBeforeArticle, companiesIn, loadLedger } from './handled.mjs';
 export const OLD_EMPTY_SITE = /1년 넘은 현장, 이번에 처음 잡힘 · 가입자 0명(?![\d,])/;
 // 12-24 운영: 수집기가 1년 넘은 현장을 B로 내리기 전(12-23 실행)에 A로 저장된 '새 공사 현장'(현대차 남양연구소 C지구 2023-10·11, 가입자 0명)이
 // kr_official에 A로 남았다. 저장된 등급 대신 지금 기준으로 보인다 — 1년 넘은 현장은 B, 그중 가입자 0명은 참고(C). radar_today도 같은 기준.
+// 12-24 운영: 상세를 못 읽은 공사 현장이 '적용일 미확인, 가입자 ?명'으로 저장돼 있다(한국타이어 금산물류창고·현대제철 EGL 포충기, 12-23 실행).
+// 수집기는 #2489부터 '상세 못 읽음'으로 쓰지만 그 전에 저장된 줄은 그대로라, 보일 때 같은 말로 바꾼다 — '?명'은 숫자처럼 읽힌다
+export function workforceEventText(e) {
+  return String(e.text ?? '')
+    .replace(/적용일 미확인(, | · )가입자 \?명/g, '상세 못 읽음$1적용일·가입자 수 미확인')
+    .replace(/가입자 \?명/g, '가입자 수 미확인');
+}
 export function workforceEventTier(e) {
   const text = String(e.text ?? '');
   if (e.kind !== '새 공사 현장' || !text.includes('1년 넘은 현장, 이번에 처음 잡힘')) return e.tier ?? 'B';
@@ -3209,7 +3216,7 @@ export async function workforceSection(ctx, q, days, limit) {
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
   const ev = (doc.events ?? []).filter((e) => String(e.detectedAt) >= from && matches(q, e.company, e.text));
   out.push(`- 감지된 변화 · 최근 ${days}일 ${ev.length}건`);
-  for (const e of ev.slice(0, limit)) out.push(`  ${workforceEventTier(e)} · ${String(e.detectedAt).slice(0, 10)} · ${e.kind} · ${e.company}: ${e.text}`);
+  for (const e of ev.slice(0, limit)) out.push(`  ${workforceEventTier(e)} · ${String(e.detectedAt).slice(0, 10)} · ${e.kind} · ${e.company}: ${workforceEventText(e)}`);
   // 12-13: 변화가 limit보다 많을 때 잘린 줄 수를 알림(조용히 잘리던 것)
   if (ev.length > limit) out.push(`  … 남은 ${ev.length - limit}건(limit을 늘리거나 company로 좁히기)`);
   const pj = (doc.projects ?? []).filter((p) => !p.baseline && matches(q, p.company, p.title, (p.names ?? []).join(' ')));
