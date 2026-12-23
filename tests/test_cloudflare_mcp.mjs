@@ -16232,3 +16232,24 @@ test('사업장 인력(12-24): 1년 넘은 현장이 A로 저장돼 있어도 kr
   assert.match(sec('B'), /C지구 다른 신축공사[^\n]*가입자 10명[^\n]*\n[^\n]*id wf:proj:현대차:b:41\n/);
   assert.match(sec('C'), /인증내구2동[^\n]*이라 참고/);
 });
+
+test('사업장 인력(12-24): 예전에 저장된 \'적용일 미확인, 가입자 ?명\'은 kr_official·radar_today에서 \'상세 못 읽음\'으로', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-23T15:50:00+09:00';
+  const bundle = { id: 'wf:projs:한국타이어:202611:1', kind: '새 공사 현장 묶음', tier: 'B', company: '한국타이어', detectedAt: at,
+    text: '한국타이어 이름이 든 새 공사 1건(2026-11 자료): 「한국타이어 금산물류창고 증축공사」(적용일 미확인, 가입자 ?명)' };
+  const one = { id: 'wf:proj:현대제철:x:44', kind: '새 공사 현장', tier: 'B', company: '현대제철', detectedAt: at,
+    text: '「현대제철 EGL 포충기 전원공사」 · 충청남도 당진시 송악읍 · 적용일 미확인 · 가입자 ?명 · 현장 이름 예 「x」 — 2026-11 자료' };
+  const known = { id: 'wf:proj:기아:y:41', kind: '새 공사 현장', tier: 'B', company: '기아', detectedAt: at,
+    text: '「기아 광주 공사」 · 광주광역시 서구 · 첫 현장 적용 2026-10-06 · 가입자 ?명 · 현장 이름 예 「y」 — 2026-11 자료' };
+  const doc = { schema: 'kr_workforce/v1', generatedAt: at, status: 'complete', checks: [{ source: '국민연금 사업장(출입처 검색)', status: 'ok' }], events: [bundle, one, known], sites: [], projects: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const now = new Date('2026-12-23T18:00:00Z');
+  for (const text of [(await call('kr_official', { section: 'workforce' }, { ...opts, now })).text,
+    (await call('radar_today', { hours: 24, include_minor: true, limit: 30 }, { ...opts, now })).text]) {
+    assert.doesNotMatch(text, /\?명/);
+    assert.match(text, /금산물류창고 증축공사」\(상세 못 읽음, 적용일·가입자 수 미확인\)/);
+    assert.match(text, /포충기 전원공사」 · 충청남도 당진시 송악읍 · 상세 못 읽음 · 적용일·가입자 수 미확인 · /);
+    assert.match(text, /첫 현장 적용 2026-10-06 · 가입자 수 미확인 · /);
+  }
+});
