@@ -266,7 +266,9 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                     try:
                         _, items = api.call("getBassInfoSearchV2", {"wkplNm": term}, page=page)
                     except ApiError as e:
-                        failed_terms.append(f"{term}({e})")
+                        # 12-23: 12-23 두 실행 모두 같은 다섯 검색어(현대자동차·기아·케이지모빌리티·넥센타이어 등)가 ConnectionError — 몇 쪽째에서
+                        # 끊기는지(첫 쪽인지, 앞 쪽은 읽고 깊은 쪽에서인지) 기록이 없어 원인을 좁힐 수 없었다. 둘째 쪽부터는 쪽 번호를 남긴다.
+                        failed_terms.append(f"{term}({e})" if page == 1 else f"{term}({page}쪽째 {e}, 앞 {page - 1}쪽은 읽음)")
                         ok = False
                         break
                     cur = [x for x in items if x.get("dataCrtYm") == latest]

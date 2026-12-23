@@ -344,6 +344,21 @@ class WorkforceTest(unittest.TestCase):
         self.assertIn("시간 한도 — 자사 사업장 상세 일부는 다음 실행에서", doc["checks"][0]["error"])
         self.assertEqual(doc["checks"][0]["error"].count("시간 한도"), 1)
 
+    def test_failed_search_page_is_recorded_12_23(self):
+        # 12-23: 같은 검색어가 두 실행 연속 ConnectionError — 둘째 쪽부터 끊기면 몇 쪽째인지 남긴다
+        class DeepFail(FakeApi):
+            def call(self, op, params, *, rows=100, page=1):
+                if op == "getBassInfoSearchV2" and params["wkplNm"] == "기아" and page >= 2:
+                    raise w.ApiError("ConnectionError")
+                return super().call(op, params, rows=rows, page=page)
+        r, d, p = world()
+        first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        r2, d2, p2 = world(oct_data=True)
+        # 기아 10월 줄을 한 쪽(100줄)이 넘게
+        r2 += [rec(4000 + i, "202610", f"기아(주) 지점{i}", "41", "591") for i in range(120)]
+        doc = w.run(CFG, now=NOW + dt.timedelta(days=20), previous=first, api=DeepFail(r2, d2, p2), clock=Clock())
+        self.assertIn("기아(2쪽째 ConnectionError, 앞 1쪽은 읽음)", doc["checks"][0]["error"])
+
 
 class DeltaTier(unittest.TestCase):
     def test_small_rise_is_reference_small_drop_stays_b(self):
