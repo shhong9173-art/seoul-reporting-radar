@@ -33,6 +33,9 @@ PAGE = 100
 MAX_PAGES = 3
 PAUSE = 2.0
 TIMEOUT = 60
+RETRY_WAIT = 10.0
+RETRY_BUDGET = 3
+RETRY_ERRORS = ("ConnectionError", "ReadTimeout", "ConnectTimeout", "Timeout", "SSLError", "ChunkedEncodingError")
 BIG_CONTRACT = 10_000_000
 BIG_CUT = -1_000_000
 
@@ -54,14 +57,24 @@ def amount(v):
         return None
 
 
-def search(post, sleep, term, codes, today):
+def search(post, sleep, term, codes, today, retries=None):
     """낱말 하나·묶음 하나 → 거래 줄(최대 MAX_PAGES쪽). 실패는 예외, 429는 한 번 쉬고 다시 — 또 429면 Throttled."""
     rows = []
     for page in range(1, MAX_PAGES + 1):
         if page > 1:
             sleep(PAUSE)
         data = json.dumps(body(codes, term, today, page))
-        r = post(TX, data=data, headers=UA, timeout=TIMEOUT)
+        try:
+            r = post(TX, data=data, headers=UA, timeout=TIMEOUT)
+        except Exception as e:  # noqa: BLE001
+            # 12-23 운영: 'POSCO 계약' 묶음 하나가 연결 끊김으로 그 실행 미확인 — 연결·시간 초과는 한 번만 쉬었다 다시 묻는다
+            # 원천이 통째로 내려간 날 실행이 묶음마다 두 배로 길어지지 않게, 다시 묻기는 한 실행에 RETRY_BUDGET번까지만
+            if type(e).__name__ not in RETRY_ERRORS or (retries is not None and retries[0] <= 0):
+                raise
+            if retries is not None:
+                retries[0] -= 1
+            sleep(RETRY_WAIT)
+            r = post(TX, data=data, headers=UA, timeout=TIMEOUT)
         if r.status_code == 429:
             sleep(60)
             r = post(TX, data=data, headers=UA, timeout=TIMEOUT)
@@ -86,6 +99,7 @@ def transactions(post, sleep, beat_of, today, terms=None, start=0):
     """출입처 이름 규칙에 맞는 거래 줄 → (사실 줄, 원천 상태). start: 묶음 목록을 돌리는 시작 자리(호출 제한으로 멈춘 자리부터)."""
     check = {"source": "미국 연방 지출(USAspending) 계약·보조금·대출", "status": "ok", "returned": 0}
     out, errors, dropped = {}, [], 0
+    retries = [RETRY_BUDGET]
     tl = terms or TERMS
     plan = [(t, g, c) for t in tl for g, c in GROUPS]
     plan = plan[start % len(plan):] + plan[:start % len(plan)]
@@ -93,7 +107,7 @@ def transactions(post, sleep, beat_of, today, terms=None, start=0):
         if i:
             sleep(PAUSE)
         try:
-            got = search(post, sleep, term, codes, today)
+            got = search(post, sleep, term, codes, today, retries)
         except Throttled:
             errors.append(f"호출 제한(HTTP 429) — {term} {group}부터 {len(plan) - i}묶음은 다음 실행")
             check["next"] = (start + i) % len(plan)

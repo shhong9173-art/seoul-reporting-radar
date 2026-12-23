@@ -973,6 +973,47 @@ class Spending(unittest.TestCase):
         self.assertTrue(check["error"].startswith("호출 제한(HTTP 429) — HYUNDAI 계약부터 6묶음은 다음 실행"))
 
 
+    def test_connection_drop_is_retried_once_12_23(self):
+        class ConnectionError(Exception):
+            pass
+        calls, waits = [], []
+
+        def post(url, data=None, headers=None, timeout=None):
+            calls.append(json.loads(data)["filters"]["recipient_search_text"][0])
+            if len(calls) == 1:
+                raise ConnectionError("HTTPSConnectionPool(host='api.usaspending.gov', port=443): Max retries exceeded")
+            return R(200, json.dumps({"results": [], "page_metadata": {"hasNext": False}}))
+        rows, check = us_spending.transactions(post, waits.append, w.beat_of, NOW.date(), terms=["POSCO"])
+        self.assertEqual((rows, check["status"], calls), ([], "ok", ["POSCO"] * 4))   # 계약 두 번(한 번 다시) + 보조금 + 대출
+        self.assertIn(us_spending.RETRY_WAIT, waits)
+
+    def test_connection_drop_twice_stays_a_failure_and_other_errors_are_not_retried_12_23(self):
+        class ConnectionError(Exception):
+            pass
+        calls = []
+
+        def post(url, data=None, headers=None, timeout=None):
+            calls.append(1)
+            if len(calls) <= 2:
+                raise ConnectionError("down")
+            raise ValueError("bad body")
+        rows, check = us_spending.transactions(post, lambda s: None, w.beat_of, NOW.date(), terms=["POSCO"])
+        self.assertEqual((check["status"], len(calls)), ("failed", 4))   # 계약 2번, 보조금 1번(ValueError는 다시 안 함), 대출 1번
+        self.assertTrue(check["error"].startswith("POSCO 계약 down"))
+
+
+    def test_retries_are_capped_per_run_when_the_source_is_down_12_23(self):
+        class ReadTimeout(Exception):
+            pass
+        calls = []
+
+        def post(url, data=None, headers=None, timeout=None):
+            calls.append(1)
+            raise ReadTimeout("slow")
+        rows, check = us_spending.transactions(post, lambda s: None, w.beat_of, NOW.date(), terms=["POSCO", "KIA"])
+        self.assertEqual((check["status"], len(calls)), ("failed", 6 + us_spending.RETRY_BUDGET))
+
+
 class Run(unittest.TestCase):
     def setUp(self):
         self.texts = {"pa1026-1": GA_1026_1, "pa0126-1": GA_0126_1, "pa1126-1": GA_0126_1.replace("Week of January 5, 2026", "Week of November 2, 2026")}
