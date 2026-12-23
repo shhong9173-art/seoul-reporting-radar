@@ -2505,16 +2505,19 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   }
 
   // 인도 법인 공시(NSE): 현대차 인도법인 — 인수·설비·로열티 A, 이사회 결과·보도자료·임원 변경 B. 기사 제목엔 '인도'가 있어야 같은 건
+  const MGMT = /director|management|key managerial|kmp|appoint|resign/i;
   for (const e of docs['india-filings']?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
     const subj = `${e.subject ?? ''} ${e.text ?? ''}`;   // 종류(Updates 등)만으로는 모자라 설명 문장까지 본다
     // 12-22 운영: '인도'가 사건 낱말이라 현대차 인도 기사면 다 맞았다 — 12-14 가격 인상 공시가 「현대차·기아, 인도서 연간 판매 첫 90만대 돌파」로,
     // 12-09 R&D센터 착공 보도자료가 「인도, 11월 자동차 소매 판매 역대 최고」로 '관련 보도 있음'이 돼 단독 데스크에서 빠졌다. '인도'는 지명(places)으로
     // 질의만 좁히고 제목 판정은 사건 낱말로. text에 든 첨부 첫머리(땅 배정·가격 인상)도 본다. '공장'은 흔한 말이라 '신설'(증설·착공 등)로
-    const word = /acqui|amalgamat|merger/i.test(subj) ? '인수' : /\b(?:allotment|acquisition|purchase|lease) of (?:the )?land\b|\bland (?:allotment|parcel)\b/i.test(subj) ? '부지'
+    // 12-23 운영: 'Change in Management' 공시의 첨부 첫머리가 'Outcome of Board Meeting'이라 '이사회'로, 'Resignation of Director'가 '선임'으로 찾았다 —
+    // 종류(subject)가 임원 변경이면 그것부터, 낱말은 '인사'(선임·사임·교체·임명 등 바꿔 쓰는 말이 ALT에 있음)
+    const word = MGMT.test(e.subject ?? '') ? '인사' : /acqui|amalgamat|merger/i.test(subj) ? '인수' : /\b(?:allotment|acquisition|purchase|lease) of (?:the )?land\b|\bland (?:allotment|parcel)\b/i.test(subj) ? '부지'
       : /plant|capacity|expansion|capex|capital expenditure/i.test(subj) ? '신설' : /price (?:increase|hike|revision)/i.test(subj) ? '가격 인상'
         : /\bR&D\b|research (?:and|&) development/i.test(subj) ? '연구소'
-          : /board meeting/i.test(subj) ? '이사회' : /director|management|key managerial|kmp|appoint|resign/i.test(subj) ? '선임'
+          : /board meeting/i.test(subj) ? '이사회' : MGMT.test(subj) ? '인사'
             : /rating/i.test(subj) ? '신용등급' : /royalt|related party/i.test(subj) ? '로열티' : '인도법인';
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['india-filings'], { kind: e.kind ?? '인도 법인 공시', id: e.id, date: e.detectedAt, company: e.company,
       fact: e.text, url: e.url, check: hint(e.company, ['인도', word], ['인도'], ['인도']) });
