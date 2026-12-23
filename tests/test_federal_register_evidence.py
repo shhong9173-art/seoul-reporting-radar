@@ -120,6 +120,27 @@ class Tests(unittest.TestCase):
         moved={'items':[{**first['items'][0],'sourceUrl':'https://www.federalregister.gov/documents/x'}]}
         self.assertIsNone(f.reusable(moved,rows[0],f.rules_fingerprint()))
 
+    def test_companies_ordered_by_body_blocks_not_alphabet_12_24(self):
+        # 12-24: 2026-26207 강관 연례재심 예비 — 현대스틸파이프 세율 대목이 여럿인데 가나다순이라 해지 대목에 한 번 나온 KG스틸이 첫 출입처였다
+        def fetch(url):
+            if url.endswith('.json'):return json.dumps(META).encode()
+            return ('<p>Official notice with a sufficiently long introduction for the body length check to pass here.</p>'
+                    '<p>Hyundai Steel Pipe Co., Ltd. (Hyundai Pipe) is a mandatory respondent.</p>'
+                    '<p>We calculated a margin for Hyundai Steel Pipe Co., Ltd. of 0.73 percent.</p>'
+                    '<p>SeAH Steel Corporation (SeAH) receives the non-selected rate.</p>'
+                    '<p>We are rescinding the review for KG Dongbu Steel Co., Ltd.</p>').encode()
+        d=f.inspect(ROW,fetch)
+        self.assertEqual(d['companiesMentioned'],['현대제철','세아제강','KG스틸'])
+        self.assertEqual(d['companyBlocks'],{'현대제철':2,'세아제강':1,'KG스틸':1})
+        # 출입처가 둘 이상인데 대목 수가 없는 옛 기록(가나다순)은 다시 연다. 하나뿐이면 그대로 쓴다
+        rules=f.rules_fingerprint()
+        old={**d,'companiesMentioned':['KG스틸','세아제강','현대제철'],'rulesFingerprint':rules}
+        old.pop('companyBlocks')
+        self.assertIsNone(f.reusable({'items':[old]},ROW,rules))
+        one={**old,'companiesMentioned':['현대제철']}
+        self.assertIsNotNone(f.reusable({'items':[one]},ROW,rules))
+        self.assertIsNotNone(f.reusable({'items':[{**d,'rulesFingerprint':rules}]},ROW,rules))
+
     def test_budget_reports_unqueried(self):
         rows=[{**ROW,'sourceId':f'2026-{20000+i}'} for i in range(9)]
         d=f.build({'generatedAt':'2026-10-17','documents':rows},request)

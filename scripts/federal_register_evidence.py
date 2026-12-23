@@ -122,13 +122,20 @@ def inspect(row,request=fetch):
             excerpt=block[start:start+450]
         evidence.append({'companies':hits,'text':excerpt,
                          'truncated':len(block)>450})
-    all_hits=sorted({c for e in evidence for c in e['companies']})
+    # 12-24 운영: 가나다순이라 「Circular Welded Non-Alloy Steel Pipe From Korea」(2026-26207, 현대스틸파이프 0.73% 세율 표)의 첫 출입처가
+    # 해지 대목에 한 번 나온 KG스틸이 돼 단독 후보 심사가 'KG스틸 반덤핑'으로 찾았다. 본문 대목에 많이 나온 회사(같으면 먼저 나온 회사)부터 적는다.
+    blocks={}
+    for i,e in enumerate(evidence):
+        for c in e['companies']:
+            n,first=blocks.get(c,(0,i))
+            blocks[c]=(n+1,first)
+    all_hits=sorted(blocks,key=lambda c:(-blocks[c][0],blocks[c][1],c))
     body_hash=hashlib.sha256(raw).hexdigest()
     coverage=prior_coverage(no,row['sourceUrl'],body_hash)
     return {'sourceId':no,'published':date,'sourceUrl':row['sourceUrl'],
             'bodyUrl':body_url,'title':row.get('title'),
             'status':'body_checked','bodySha256':body_hash,
-            'companiesMentioned':all_hits,'evidence':evidence[:4],
+            'companiesMentioned':all_hits,'companyBlocks':{c:blocks[c][0] for c in all_hits},'evidence':evidence[:4],
             'evidenceBlocksTotal':len(evidence),'bodyCompanyMentionVerified':bool(all_hits),
             'sameEventPressCoverage':'covered_facts_verified' if coverage else 'not_checked',
             'priorCoverageReview':coverage,'confirmedScoop':False,
@@ -149,7 +156,9 @@ def reusable(previous,row,rules):
     for x in (previous or {}).get('items',[]) if isinstance(previous,dict) else []:
         if (isinstance(x,dict) and x.get('sourceId')==row.get('sourceId') and x.get('sourceUrl')==row.get('sourceUrl')
                 and x.get('published')==row.get('published') and x.get('status')=='body_checked'
-                and x.get('rulesFingerprint')==rules and x.get('bodySha256')):
+                and x.get('rulesFingerprint')==rules and x.get('bodySha256')
+                # 출입처가 둘 이상인데 본문 대목 수가 없는 옛 기록(가나다순)은 한 번 다시 연다(12-24)
+                and not (len(x.get('companiesMentioned') or [])>=2 and 'companyBlocks' not in x)):
             coverage=prior_coverage(x['sourceId'],x['sourceUrl'],x['bodySha256'])
             return {**x,'title':row.get('title') or x.get('title'),'reused':True,
                     'sameEventPressCoverage':'covered_facts_verified' if coverage else 'not_checked','priorCoverageReview':coverage}
