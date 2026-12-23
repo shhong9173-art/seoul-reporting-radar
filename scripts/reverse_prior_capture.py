@@ -263,6 +263,13 @@ US_WORD = re.compile(r"美|미국|연방|국제무역법원|CIT|ITC|상무부")
 # 해외 발주처 낙찰(TED·영국·세계은행·바레인·대만) 항목은 기사 제목이 해외 사업일 때만 잇는다(11-21 기자 기사 대조: 「LS전선, 한전 '화원-안좌'
 # 해저케이블 2차 증설 수주」가 10-29 EU TED 'Energinet(덴마크) 220 kV Submarine cable' 낙찰과 수주·입찰·전선 낱말로 '먼저 잡은 후보'가 됐다 — 국내 한전 사업)
 AWARD_SOURCES = {"overseas-awards"}
+# 12-23 운영: 「[단독] '불량 엔진 부품' 의혹…시민단체, 정의선 회장 또 고발」(세계일보 12-22, 협력사 부품 '라벨갈이' 고발 후속)이
+# 12-16 국내 무상수리 공지 'K5 1.6T 엔진 제어장치(ECU) … 작동불량'과 '불량·엔진' 두 낱말로 '먼저 잡은 후보'가 됐다(즉시 알림 뒤
+# 150시간이라는 줄까지 붙음). 무상수리 공지·리콜·제조사 통신은 기사 제목이 고장·수리·리콜 기사일 때만 잇고, 고발·의혹·수사 기사는
+# 제목에 리콜·결함·무상수리 낱말이 있을 때만 잇는다
+REPAIR_SOURCES = {"kr-free-repair", "us-recalls", "us-tsbs"}
+REPAIR_TITLE = re.compile(r"불량|고장|결함|리콜|무상|수리|교환|점검|보증|워런티|경고등|화재|누유|누수|소모")
+COMPLAINT_TITLE = re.compile(r"고발|고소|의혹|수사|압수\s*수색|기소")
 ABROAD = re.compile(FOREIGN + r"|덴마크|네덜란드|스웨덴|노르웨이|핀란드|벨기에|프랑스|이탈리아|스페인|포르투갈|아일랜드|그리스|루마니아|불가리아|"
                     r"크로아티아|에스토니아|라트비아|리투아니아|대만|바레인|쿠웨이트|카타르|오만|이집트|모로코|남아공|칠레|페루|콜롬비아|아르헨티나|"
                     r"뉴질랜드|싱가포르|방글라데시|파키스탄|해외|유럽|중동|북해|발트해|세계은행")
@@ -857,6 +864,9 @@ def match(article, items):
     for m in ([] if not_fact else same):
         if foreign_site and m["source"] in FOREIGN_SKIP:
             continue   # 해외 공장·법인 기사 ↔ 국내 장소 항목(11-21 ①) — 같은 회사 항목으로만 센다
+        if m["source"] in REPAIR_SOURCES and (not REPAIR_TITLE.search(title) or (
+                COMPLAINT_TITLE.search(title) and not concepts & {"리콜·결함", "무상수리·보증"})):
+            continue   # 고장·수리 기사가 아니거나 고발·의혹 기사 ↔ 무상수리·리콜 항목(12-23) — 같은 회사 항목으로만 센다
         if m["source"] in AWARD_SOURCES and (not ABROAD.search(title) or DOMESTIC_BUYER.search(title)):
             continue   # 국내 발주 기사 ↔ 해외 발주처 낙찰 항목 — 같은 회사 항목으로만 센다
         # 12-18: 무역구제 기사 ↔ 공장 새 등록(주생산품 목록) — 공장등록의 품목 나열(열연·냉연·BPA)은 사건이 아니다. 「[단독] 철강 가격약속 수락

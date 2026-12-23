@@ -647,6 +647,23 @@ class Capture(unittest.TestCase):
         # 같은 사건 낱말(무선충전·아이오닉6)이 겹치면 그대로 잇는다
         self.assertEqual(v("[단독] 현대차 아이오닉6 전기차 무선충전 무상수리"), "먼저 잡은 후보")
 
+    def test_complaint_article_is_not_free_repair_notice_12_23(self):
+        # 12-23 운영(실제 제목·공지): 부품 의혹 고발 기사가 6일 앞 K5 ECU 무상수리 공지와 '불량·엔진'으로 묶였다. 같은 회사 노조 보도자료
+        # (협력사 미승인 부품, 11-10)는 그대로 후보로 남는다
+        items = [r.mem("kr-free-repair", "grts:4916", ["기아"],
+                       ("국내 무상수리 무상점검 공지 [기아] K5 1.6T - 엔진 제어장치(ECU) 관련 무상수리 K5(DL3) 1.6T 퍼지라인 체크밸브 내부 손상으로 "
+                        "인한 작동불량으로 연료탱크로의 터보 압력 역류가 발생할 수 있으며"), "2026-12-16T00:23:00+09:00"),
+                 r.mem("union-notices", "un:ce_B12:220899", ["현대차"],
+                       ("노조 성명·보도자료 금속노조 보도자료/성명 「[보도자료] 현대차, 발레오 미승인 부품에 제재 결정...지회 \"진상규명, 소비자 보호해야\" "
+                        "시위 지속」 회장"), "2026-11-10T15:30:00+09:00")]
+        v, best, _ = r.match({"title": "[단독] ‘불량 엔진 부품’ 의혹…시민단체, 정의선 회장 또 고발", "companies": ["기아", "현대차"],
+                              "published": "2026-12-22T14:45:00+09:00"}, items)
+        self.assertNotEqual(best["id"], "grts:4916")
+        # 고장·수리 기사는 그대로 무상수리 공지와 잇는다, 고발 기사라도 제목에 리콜·결함 낱말이 있으면 잇는다
+        for title in ("[단독] 기아 K5 1.6T 엔진 ECU 불량…퍼지라인 체크밸브 무상수리", "[단독] 기아 K5 엔진 결함 은폐 의혹 고발…ECU 체크밸브"):
+            v, best, _ = r.match({"title": title, "companies": ["기아"], "published": "2026-12-22T14:45:00+09:00"}, items)
+            self.assertEqual((v, best["id"]), ("먼저 잡은 후보", "grts:4916"), title)
+
     def test_same_article_other_headline_counts_once_12_01(self):
         trace = {"items": [
             {"articleId": "n1", "title": "[단독] 정유사 44조원 담합 심의, 내년으로 미뤄져…SK·HD현대오일뱅크 기한 연장 요청", "published": "2026-10-28T09:34:00+09:00",
