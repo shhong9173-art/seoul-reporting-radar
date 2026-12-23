@@ -455,14 +455,21 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
 
     # 3) 남는 시간: 자사 사업장 지난 12개월 채우기(이름으로 다시 찾아 달별 seq → 상세). 처음 채워진 지난달 비교도 이벤트로(첫 수집 표시)
     filled = 0
+    # 12-23 운영: 19:25·19:38 실행이 채우기 첫 이름 검색부터 ConnectionError로 끊겨(API 5회) 채우기 전체를 멈췄다 — 이번 달 자료가
+    # 빠진 사업장이 맨 앞이라 같은 곳이 실행마다 먼저 걸린다. 한 곳 실패는 건너뛰고 다음 사업장으로, 연달아 3곳 실패하면 그때 멈춘다
+    bf_fail, bf_run = [], 0
     for s in sorted(sites.values(), key=lambda s: (month in (s.get("history") or {}), s.get("backfilledMonth") == month, len(s.get("history") or {}))):
         if s.get("backfilledMonth") == month or left() < 75:
             continue
         try:
             _, items = api.call("getBassInfoSearchV2", {"wkplNm": s["name"]})
         except ApiError as e:
-            errors.append(f"지난 달 채우기 {e}")
-            break
+            bf_fail.append(f"{s['name']}: {e}")
+            bf_run += 1
+            if bf_run >= 3:
+                break
+            continue
+        bf_run = 0
         for x in items:
             if norm(x.get("wkplNm")) == norm(s["name"]) and region_of(x) == s["region"] and x.get("dataCrtYm"):
                 s.setdefault("seqs", {})[x["dataCrtYm"]] = x.get("seq")
@@ -499,6 +506,8 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                 tier, kind, text = ev
                 emit(f"wf:delta:{s['id']}:{month}", kind, tier, s["company"], month, text, siteId=s["id"])
     # 12-23: 채우기 오류도 출입처 검색 칸이 아니라 채우기 칸에 적는다(검색은 다 읽었는데 검색 실패로 세지 않게)
+    if bf_fail:
+        errors.append(f"지난 달 채우기 {len(bf_fail)}곳 이름 검색 실패({' · '.join(bf_fail[:3])})" + (" — 연달아 3곳 실패로 멈춤" if bf_run >= 3 else ""))
     checks.append({"source": "국민연금 사업장(지난 12개월 채우기)", "status": "partial" if errors else "ok", "returned": filled,
                    "pending": sum(1 for s in sites.values() if s.get("backfilledMonth") != month),
                    **({"error": "; ".join(errors)[:400]} if errors else {})})
