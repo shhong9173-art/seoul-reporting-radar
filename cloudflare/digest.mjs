@@ -3282,7 +3282,13 @@ function health(ctx, docs) {
     // 12-22: 나라장터 부정당제재가 매일 50곳 중 몇 곳만 못 읽는데(12-22 46/50, 못 읽은 곳도 날마다 다름) 3번째부터 '4회 연속 실패, 언제부터'만
     // 보여 원천 전체가 나흘째 안 되는 것처럼 읽혔다 — 이번 실행이 일부 실패면 연속 표시 뒤에도 이번에 몇 곳을 못 읽었는지(why) 붙인다(미룬 수가 붙는 국회 회의록은 그것만)
     const partialNow = (c) => (c.status === 'partial' ? why(c) : '');
-    const label = (c) => `${c.source ?? c.company ?? c.target}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? held(c) || partialNow(c) : tail(c)}`;
+    // 12-23: 해외 파트너 공시는 EDGAR 질의 문구 27개가 모두 원천 'EDGAR'라 '일부 실패 4건(EDGAR — 이번 실행 처음 실패(HTTP 500), EDGAR — …,
+    // EDGAR — … 외 1곳)'으로 어느 출입처 문구가 빠졌는지 안 보였다 — 같은 원천 이름이 저장본에 여럿이면 대상(target)을 붙인다
+    const srcCount = {};
+    for (const c of d.checks ?? []) if (c.source) srcCount[c.source] = (srcCount[c.source] ?? 0) + 1;
+    const nameOf = (c) => (c.source && c.target && srcCount[c.source] > 1 && String(c.target) !== String(c.source)
+      ? `${c.source} ${String(c.target).slice(0, 40)}` : c.source ?? c.company ?? c.target);
+    const label = (c) => `${nameOf(c)}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? held(c) || partialNow(c) : tail(c)}`;
     const head = (c) => String(c.source ?? '').split(' ')[0];
     const bunch = new Map();
     for (const c of shown) if (!streakNote(c) && String(c.source ?? '').includes(' ')) bunch.set(head(c), [...(bunch.get(head(c)) ?? []), c]);
