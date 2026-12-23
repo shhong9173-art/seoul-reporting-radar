@@ -223,6 +223,10 @@ class Views(unittest.TestCase):
         second = self.build(previous=old)
         self.assertEqual(self.clue(second, "동국씨엠")["firstSeen"], "2026-10-24T10:00:00+09:00")
 
+    def test_small_offering_results_report_is_routine_12_24(self):
+        self.assertTrue(v.ROUTINE_RE.search("LS전선 · 소액공모실적보고서"))
+        self.assertIsNone(v.ROUTINE_RE.search("LS전선 · 소액공모공시서류"))   # 공모를 알리는 서류는 그대로 둔다
+
     def test_stake_filings_become_public_clues_with_routine_flag(self):
         views = self.build()
         zinc = self.clue(views, "고려아연 · 대량보유(5%) · 영풍")

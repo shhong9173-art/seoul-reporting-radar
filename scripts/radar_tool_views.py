@@ -191,6 +191,8 @@ def clue(*, kind, source, title, url, published, companies, tier, signal="", not
 # Procedural filings: kept for completeness but sorted last and hidden by default.
 ROUTINE_RE = re.compile(r"기업설명회|IR\)?개최|주주명부폐쇄|주주총회소집|매매거래정지|결산실적공시예고|"
                         r"증권발행실적보고서|투자설명서|일괄신고추가서류|기업지배구조보고서|"
+                        # 12-24 radar_today A: LS전선 「소액공모실적보고서」(K-OTC 매출 약 1억원 결과 보고) — 증권발행실적보고서와 같은 결과 보고 형식
+                        r"소액공모실적보고서|"
                         r"주식등의대량보유상황보고서\(약식\)|자기주식취득결과보고서|"
                         # 공정거래법 대규모기업집단 정기 공시(계열사 간 거래·금융거래·자율준수 안내). 10-29~30 운영: 단서 78건 중
                         # 11건(현대차 5·GS칼텍스 3·한화솔루션 2·효성중공업 1)이 이것이라 자동차 칸 맨 앞을 채웠다.
