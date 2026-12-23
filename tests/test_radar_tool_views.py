@@ -248,6 +248,26 @@ class Views(unittest.TestCase):
         # 지분공시 줄이 먼저 오면 제목에 보고자가 이미 있다 — 메모에 다시 적지 않는다
         self.assertNotIn("보고자", v.merge_clues(gov + dart)[0]["note"])
 
+    def test_merged_small_insider_report_stays_routine_12_24(self):
+        # 12-24 radar_clues: 포스코홀딩스 임원 소유상황보고서(비율 그대로)가 DART 원장 줄과 합쳐져 일상 판단이 사라졌다
+        rno = "20261222000291"
+        dart = v.from_dart_beat({"records": [{"company": "POSCO홀딩스", "receiptNo": rno, "published": "20261222",
+                                               "report": "임원ㆍ주요주주특정증권등소유상황보고서", "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=" + rno}]})
+        gov = v.from_governance({"items": [{"company": "포스코홀딩스", "team": "철강·비철", "kind": "임원·주요주주", "date": "2026-12-22", "receiptNo": rno,
+                                            "reporter": "천현진", "role": "비등기임원 임원(실장)", "ratio": 0.0, "ratioChange": 0.0,
+                                            "tags": [], "routine": True}]})
+        self.assertFalse(dart[0]["routine"])
+        for rows in (dart + gov, gov + dart):
+            row = v.merge_clues(rows)[0]
+            self.assertTrue(row["routine"])
+            self.assertNotIn("_govRoutine", row)
+        # 꼬리표가 붙은 보고(일상 아님)는 합쳐도 보인다
+        tagged = [dict(gov[0], routine=False)]
+        self.assertFalse(v.merge_clues(dart + tagged)[0]["routine"])
+        # 다른 원천이 단서로 올린 줄은 지분공시가 일상으로 봐도 숨기지 않는다
+        lead = [dict(dart[0], tier=v.TIER_LEAD)]
+        self.assertFalse(v.merge_clues(lead + gov)[0]["routine"])
+
     def test_beat_monitor_correction_carries_the_issuer_table_12_22(self):
         # 12-22 radar_clues: 지주 LS의 자회사 정정 공시 줄 메모가 '정정공시'뿐이었다(원장엔 정정표가 있었다)
         rno = "20261221800127"
