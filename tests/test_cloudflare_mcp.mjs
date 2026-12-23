@@ -13021,9 +13021,12 @@ test('12-23 kr_official 지자체 구역: 러너 쪽 접속 장애(networkOutage
   // 장애 표시가 없는 실행(시·군 몇 곳만 실패)은 그런 줄이 없다
   const plain = { ...doc, generatedAt: '2026-12-23T06:31:00+09:00' };
   delete plain.networkOutage;
+  // 12-24: 대신 수집(기자 컴퓨터)도 못 쓴 까닭을 실패 칸 옆에 붙인다
+  plain.checks = [{ source: '광양시', status: 'failed', error: 'SSLError·중간 인증서 빠짐', fallback: '브라우저 수집 없음(예약 작업 전이거나 컴퓨터·앱이 꺼짐)' }, ...checks.slice(1)];
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(plain) }), opts.env, {})).status, 200);
   const r2 = await call('kr_official', { section: 'local', days: 3 }, { ...opts, now: new Date('2026-12-22T21:40:00Z') });
   assert.doesNotMatch(r2.text, /러너 쪽 접속 장애/);
+  assert.match(r2.text, /미확인\(0건 아님\): 광양시\(SSLError·중간 인증서 빠짐 — 대신 수집도 못 씀: 브라우저 수집 없음\(예약 작업 전이거나 컴퓨터·앱이 꺼짐\)\), 아산시\(ConnectTimeout\)/);
 });
 
 test('kr local notices: a beat plant notice in a city is A, a city baseline is hidden, kr_official section=local lists it', async () => {

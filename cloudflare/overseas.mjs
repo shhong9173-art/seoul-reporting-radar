@@ -3186,7 +3186,7 @@ async function localSection(ctx, q, days, limit) {
   const rows = all.filter((x) => q || x.tier !== 'C').sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3)
     || String(b.date ?? '').localeCompare(String(a.date ?? '')));
   const out = [`\n[지자체 고시·공고 · 출입처 공장 시·군 ${checks.length}곳 새올 목록 · 처음 본 날 최근 ${days}일] 출입처 관련 ${rows.length}건${all.length - rows.length ? ` · 참고(제철소·산업단지 계획 등) ${all.length - rows.length}건(company 낱말로 보기)` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
-    `원천: 시·군 ${checks.length - bad.length}/${checks.length} 정상${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 8).map((c) => `${c.source}(${c.status === 'failed' ? c.error ?? '실패' : c.error ? `일부 — ${String(c.error).slice(0, 70)}` : '일부'})`).join(', ')}${bad.length > 8 ? ` 외 ${bad.length - 8}곳` : ''}` : ''}`,
+    `원천: 시·군 ${checks.length - bad.length}/${checks.length} 정상${bad.length ? ` · 미확인(0건 아님): ${bad.slice(0, 8).map((c) => `${c.source}(${c.status === 'failed' ? `${c.error ?? '실패'}${c.fallback ? ` — 대신 수집도 못 씀: ${c.fallback}` : ''}` : c.error ? `일부 — ${String(c.error).slice(0, 70)}` : '일부'})`).join(', ')}${bad.length > 8 ? ` 외 ${bad.length - 8}곳` : ''}` : ''}`,
     // 12-23 kr_official: 12-22 23:26 실행이 러너 쪽 접속 장애(networkOutage — 직접 읽는 곳 27곳 ConnectTimeout, 1분 뒤 다시도 0곳)였는데
     // 이 구역은 '당진시(ConnectTimeout), 아산시(ConnectTimeout)…'만 적어 시·군마다 고장처럼 읽혔다(수집 상태는 #2419부터 한 덩어리로 묶음)
     ...(Number(doc.networkOutage?.down) > 0 ? [`이번 실행은 러너 쪽 접속 장애로 보임(직접 읽는 ${Number(doc.networkOutage.of) > 0 ? `${doc.networkOutage.of}곳 중 ` : ''}${doc.networkOutage.down}곳 연결 오류 · 1분 뒤 다시 읽어도 안 됨) — 시·군 고장으로 단정 못 함 · 그 시·군 0건은 미확인 · 다음 실행에 다시`] : []),

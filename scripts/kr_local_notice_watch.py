@@ -665,12 +665,15 @@ def run(*, now, previous=None, post=None, sleep=time.sleep, cities=CITIES, brows
         second = {"down": len(down), "recovered": sum(1 for r in again if r[1] is not None)}
     sources = {}
     history = direct_history(prev.get("directHistory"), results)
+    fallback = {}  # 12-24: 광양시 SSLError가 '미확인'으로만 남고 대신 수집을 왜 못 썼는지(없음·오래됨·실패)가 사라졌다
     for i, ((city, base, plants), rows, err) in enumerate(results):
         if rows is None and city in BROWSER_BACKUP:
             brows, note = browser_rows(browser, city, now)
             if brows is not None:
                 results[i] = ((city, base, plants), brows, None)
                 sources[city] = f"직접 조회 실패({err}) — 기자 컴퓨터 브라우저 수집 {note}"
+            else:
+                fallback[city] = note
     for c in browser_cities:
         brows, note = browser_rows(browser, c[0], now)
         results.append((c, brows, None if brows is not None else note))
@@ -678,7 +681,9 @@ def run(*, now, previous=None, post=None, sleep=time.sleep, cities=CITIES, brows
             sources[c[0]] = f"기자 컴퓨터 브라우저 수집 {note}"
     for (city, base, plants), rows, err in results:
         if rows is None:
-            checks.append({"source": city, "status": "failed", "error": err})
+            # error는 그대로 둔다(network_outage가 연결 오류 이름과 똑같은지로 센다) — 대신 수집 사정은 따로
+            checks.append({"source": city, "status": "failed", "error": err,
+                           **({"fallback": fallback[city]} if city in fallback else {})})
             continue
         known = set(seen.get(city) or [])
         baseline = city not in seen  # a city read for the first time is its own baseline
@@ -800,7 +805,7 @@ def main():
     ok = [c["source"] for c in doc["checks"] if c["status"] == "ok"]
     def why(c):
         if c["status"] == "failed":
-            return c.get("error")
+            return c.get("error") + (f" — {c['fallback']}" if c.get("fallback") else "")
         g = c.get("gap")  # 건수·게시일·기억 수만(공고 제목은 찍지 않음)
         return (f"일부 — 최신 {g['rows']}건{' ' + g['from'][5:] + '~' + g['to'][5:] if g.get('from') else ''}·지난 기억 {g['known']}건에 겹침 없음"
                 if g else "일부")
