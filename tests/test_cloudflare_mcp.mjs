@@ -4296,6 +4296,22 @@ test('사업장 인력 공사 목록(12-20): 새 공사 뒤 기준선 A가 이�
   assert.match(r4.text, /… 남은 공사 3건\(모두 기준선 — limit을 늘리거나 company로 좁히기\)/);
 });
 
+test('사업장 인력 공사 목록(12-23): 첫 현장 적용이 1년 넘은 새 공사는 A가 아니라 B로, 표시를 붙여 뒤로', async () => {
+  const env = PRIVATE().env;
+  const recent = new Date(Date.now() - 2 * 3600000).toISOString();
+  const projects = [
+    { id: 'wf:pj:o1', company: '현대차', title: '현대자동차 남양연구소 C지구 인증내구2동 신축공사', sites: 3, tier: 'A', month: '202611', adptDt: '20231109', members: 0, baseline: false },
+    { id: 'wf:pj:n1', company: '현대차', title: '현대자동차 울산 신공장 신축공사', sites: 1, tier: 'A', month: '202611', adptDt: '20261020', members: 12, baseline: false },
+    { id: 'wf:pj:n2', company: '현대차', title: '현대자동차 아산 전기공사', sites: 1, tier: 'B', month: '202611', adptDt: '20251201', members: 2, baseline: false }];
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_workforce/v1', generatedAt: recent, month: '202611', sites: [], checks: [], events: [], projects }) }), env, {});
+  const r = (await call('kr_official', { section: 'workforce', limit: 5 }, { path: `/mcp/${TOKEN}`, env })).text;
+  assert.match(r, /  B · 현대차 · 「현대자동차 남양연구소 C지구 인증내구2동 신축공사」 · 현장 3곳 · 2026-11 자료 · 첫 현장 적용 2023-11-09·1년 넘은 현장, 이번에 처음 잡힘 · 가입자 0명/);
+  assert.match(r, /  A · 현대차 · 「현대자동차 울산 신공장 신축공사」[^\n]*첫 현장 적용 2026-10-20 · 가입자 12명/);
+  assert.match(r, /첫 현장 적용 2025-12-01 · 가입자 2명/);   // 11개월 — 아직 새 현장
+  assert.ok(r.indexOf('울산 신공장') < r.indexOf('남양연구소') && r.indexOf('아산 전기공사') < r.indexOf('남양연구소'));
+});
+
 test('workforce: a small rise is reference (C, no press check), a small drop stays B', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 2 * 3600000).toISOString();

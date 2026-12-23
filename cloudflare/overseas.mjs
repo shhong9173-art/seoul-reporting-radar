@@ -3158,8 +3158,18 @@ export async function workforceSection(ctx, q, days, limit) {
   const baseA = base.filter((x) => x.tier === 'A');
   out.push(`- 출입처 이름이 든 공사(시공사 현장 사업장을 공사 이름으로 묶음): 새로 잡힌 ${pjAll}건${pjAll - pj.length ? `(위 감지 줄과 같은 ${pjAll - pj.length}건은 빼고 ${pj.length}건)` : ''} · 첫 조회 기준선 ${base.length}건(투자 낱말 ${baseA.length}${baseA.length ? '건은 새 공사 뒤에 [기준선]으로' : ''})`);
   const bySites = (a, b) => (b.sites ?? 1) - (a.sites ?? 1);
-  for (const p of [...pj.sort(bySites), ...baseA.sort(bySites)].slice(0, limit)) {
-    out.push(`  ${p.baseline ? '[기준선] ' : ''}${p.tier} · ${p.company} · 「${p.title}」 · 현장 ${p.sites ?? 1}곳 · ${ymLabel(p.month)} 자료${p.adptDt ? ` · 첫 현장 적용 ${String(p.adptDt).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3')}` : ''}${p.members != null ? ` · 가입자 ${p.members}명` : ''}`);
+  // 12-23 화면: 새로 잡힌 공사 목록에 'A · 현대차 · 「현대자동차 남양연구소 C지구 인증내구2동 신축공사」 · 첫 현장 적용 2023-11-09 · 가입자 0명'처럼
+  // 3년 전 현장이 새 투자 A로 섞였다(이번에 처음 잡혔을 뿐). 감시의 old_site(kr_workforce_watch.py)와 같이 첫 현장 적용이 자료 달보다
+  // 12개월 넘게 앞선 새 공사는 B로 적고 표시를 붙여 뒤로 보낸다(기준선 줄은 [기준선]이 이미 말해 준다)
+  const oldPj = (p) => {
+    const a = String(p.adptDt ?? ''); const m = String(p.month ?? '');
+    if (p.baseline || !/^\d{8}$/.test(a) || !/^\d{6}$/.test(m)) return false;
+    return (Number(m.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(m.slice(4, 6)) - Number(a.slice(4, 6)) > 12;
+  };
+  const byNew = (a, b) => Number(oldPj(a)) - Number(oldPj(b)) || bySites(a, b);
+  for (const p of [...pj.sort(byNew), ...baseA.sort(bySites)].slice(0, limit)) {
+    const old = oldPj(p);
+    out.push(`  ${p.baseline ? '[기준선] ' : ''}${old && p.tier === 'A' ? 'B' : p.tier} · ${p.company} · 「${p.title}」 · 현장 ${p.sites ?? 1}곳 · ${ymLabel(p.month)} 자료${p.adptDt ? ` · 첫 현장 적용 ${String(p.adptDt).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3')}${old ? '·1년 넘은 현장, 이번에 처음 잡힘' : ''}` : ''}${p.members != null ? ` · 가입자 ${p.members}명` : ''}`);
   }
   const shown = pj.length + baseA.length;
   const leftNew = Math.max(0, pj.length - limit);
