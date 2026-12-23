@@ -46,6 +46,29 @@ class FactoryOnJavascriptLinks(unittest.TestCase):
         self.assertNotEqual(a, b)
         self.assertEqual(scout.factoryon_link('javascript:fnSelectView("1650");', "x", "https://h/l.do"), "https://h/l.do#fnSelectView-1650")
 
+    def test_carried_over_javascript_links_no_longer_hide_the_fix_12_23(self):
+        # 12-23 12:45 운영: 지난 실행 항목이 같은 제목의 새 항목을 덮어써 팩토리온 14건이 모두 옛 'javascript:' 주소로 남았다
+        now = scout.datetime(2026, 12, 23, 12, 45, tzinfo=scout.KST)
+        base = {"sourceName": "FACTORY ON(한국산업단지공단)", "querySite": "factoryon.go.kr", "sourceGroup": "공장·산업단지",
+                "published": "2026-12-21T00:00:00+09:00", "official": True, "preScoop": True}
+        listing = "https://www.factoryon.go.kr/mobile/bbs/noticeBbsList.do"
+        fresh = [{**base, "title": "[신규] 문막반계일반산업단지 지원시설용지 분양 공고", "url": listing + "#fnSelectView-1643"}]
+        prior = [
+            {**base, "title": "[신규] 문막반계일반산업단지 지원시설용지 분양 공고", "url": "javascript:fnSelectView(1643)"},   # 새 항목이 있음 → 버림
+            {**base, "title": "[처분신청] 새만금 국가산업단지 내 산업용지 매각 2차 공고", "url": "javascript:fnSelectView(1633)"},  # 새 항목 없음 → 목록 주소
+            {**base, "querySite": "example.go.kr", "title": "다른 원천 공고", "url": "javascript:goView(7)"},                 # 열 수 없음 → 버림
+            {**base, "title": "보통 링크 공고", "url": "https://www.factoryon.go.kr/a.do?id=1"},                              # 그대로
+            {**base, "title": "오래된 공고", "url": "javascript:fnSelectView(1500)", "published": "2026-10-01T00:00:00+09:00"},  # 기간 밖 → 버림
+        ]
+        rows = scout.dedup_items(fresh + scout.carry_over(prior, fresh, now))
+        urls = {r["title"]: r["url"] for r in rows}
+        self.assertEqual(urls["[신규] 문막반계일반산업단지 지원시설용지 분양 공고"], listing + "#fnSelectView-1643")
+        self.assertEqual(urls["[처분신청] 새만금 국가산업단지 내 산업용지 매각 2차 공고"], scout.FACTORYON_LIST + "#fnSelectView-1633")
+        self.assertEqual(urls["보통 링크 공고"], "https://www.factoryon.go.kr/a.do?id=1")
+        self.assertNotIn("다른 원천 공고", urls)
+        self.assertNotIn("오래된 공고", urls)
+        self.assertFalse(any(u.lower().startswith("javascript:") for u in urls.values()))
+
     def test_plain_links_still_dedupe_by_address(self):
         day = (datetime.now(scout.KST) - timedelta(days=1)).strftime("%Y-%m-%d")
         page = f'<li><a href="/bbs/view.do?id=7">오송 바이오산업단지 산업시설용지 분양 공고</a><span>{day}</span></li>'

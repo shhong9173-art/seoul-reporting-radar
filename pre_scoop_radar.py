@@ -992,12 +992,16 @@ def court_article(page_text):
 COURT_BODY = "article"  # 저장 항목 표시: 본문만으로 고른 것(이 표시 없는 옛 저장분은 본문을 다시 읽는다)
 
 
+def dedup_key(x):
+    return (x["sourceGroup"], re.sub(r"[^가-힣A-Za-z0-9]", "", x["title"]).lower())
+
+
 def dedup_items(items):
     """Same group + title once. A later item (the earlier run's carry-over) replaces an earlier one, except that a
     title-only court release never replaces one whose body was read in this run."""
     dedup = {}
     for x in items:
-        key = (x["sourceGroup"], re.sub(r"[^가-힣A-Za-z0-9]", "", x["title"]).lower())
+        key = dedup_key(x)
         if dedup.get(key, {}).get("bodyFrom") == COURT_BODY and x.get("bodyFrom") != COURT_BODY:
             continue
         dedup[key] = x
@@ -1021,6 +1025,31 @@ def keep_prior(item, now):
     if item.get("signalType")=="supreme_court_case_release" and item.get("bodyFrom") not in (COURT_BODY, "title"):
         return False
     return True
+
+
+FACTORYON_LIST = "https://www.factoryon.go.kr/mobile/bbs/lttotNdDspsPblancList.do"
+
+
+def carry_over(prior_items, fresh_items, now):
+    """지난 실행 항목 중 이어 실을 것(keep_prior)을 고르고, 'javascript:' 주소를 고친다.
+
+    12-23 보안 점검 후속: 이어 싣는 옛 항목이 같은 제목의 새 항목을 덮어써(dedup_items) #2428(팩토리온 'javascript:' 링크를
+    목록 주소로)이 실행마다 가려졌다(12-23 12:45 실행: 팩토리온 14건 모두 옛 'javascript:' 주소). 같은 제목의 새 항목이 있으면
+    옛 것을 버리고, 없으면 팩토리온은 목록 주소+조각으로 바꾼다. 다른 원천의 'javascript:' 주소는 열 수 없어 이어 싣지 않는다."""
+    fresh_keys = {dedup_key(x) for x in fresh_items if isinstance(x, dict) and x.get("sourceGroup") and x.get("title")}
+    out = []
+    for item in prior_items:
+        if not keep_prior(item, now):
+            continue
+        url = str(item.get("url") or "").strip()
+        if url.lower().startswith("javascript:"):
+            if not item.get("sourceGroup") or not item.get("title") or dedup_key(item) in fresh_keys:
+                continue
+            if item.get("querySite") != "factoryon.go.kr":
+                continue
+            item = {**item, "url": factoryon_link(url, str(item.get("title") or ""), FACTORYON_LIST)}
+        out.append(item)
+    return out
 
 
 def court_rule_key(material_pattern):
@@ -1886,7 +1915,7 @@ def main():
         prior_source_states=previous.get("sourceObservations") if isinstance(previous,dict) else None
     except Exception:
         prior_items=[]
-    items.extend(item for item in prior_items if keep_prior(item, now))
+    items.extend(carry_over(prior_items, freshly_collected_items, now))
 
     # Keep the feed compact and deterministic.
     items = dedup_items(items)
