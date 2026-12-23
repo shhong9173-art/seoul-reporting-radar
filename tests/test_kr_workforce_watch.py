@@ -241,6 +241,20 @@ class WorkforceTest(unittest.TestCase):
         self.assertIn("(첫 현장 적용 2024-09-27·1년 넘은 현장, 이번에 처음 잡힘, 가입자 0명)", text)
         self.assertLess(text.index("당진 현대제철 전기공사"), text.index("냉연"))
 
+    def test_old_investment_site_is_b_not_a_12_23(self):
+        # 12-23 운영: 「현대자동차 남양연구소 C지구 인증내구2동 신축공사」(첫 현장 적용 2023-11-09, 가입자 0명)가 새 공사 현장 A로 떴다
+        r, d, p = world()
+        first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        r2, d2, p2 = world(oct_data=True)
+        r2.append(rec(3111, "202610", "조영일렉컴(주)/일용/현대제철 당진 냉연 3공장 신축공사", "44", "270"))
+        d2[3111] = det(0, "20231109", "전기공사업")
+        doc = w.run(CFG, now=NOW + dt.timedelta(days=20), previous=first, api=FakeApi(r2, d2, p2), clock=Clock())
+        got = {e["text"].split("」")[0]: e["tier"] for e in doc["events"] if e["kind"] == "새 공사 현장"}
+        self.assertEqual(got["「현대제철 당진 냉연 3공장 신축공사"], "B")
+        self.assertEqual(got["「현대제철 당진 전기로 신설공사 기계설치"], "A")   # 2026-10 적용 — 그대로 A
+        old = next(e["text"] for e in doc["events"] if "냉연 3공장" in e["text"])
+        self.assertIn("첫 현장 적용 2023-11-09·1년 넘은 현장, 이번에 처음 잡힘", old)
+
     def test_failures_are_unconfirmed(self):
         r, d, p = world()
         first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
