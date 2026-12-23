@@ -15720,6 +15720,24 @@ test('12-22 평일 재시도(일부 번지만 다시 묻는 실행)의 줄 수�
   assert.equal(stack.silent[0].kind, 'drop');
 });
 
+test('12-23 재시도 실행 문서에 고치기 전 저장된 형식 변경 의심(재시도 크기 이하)은 보이지 않는다', async () => {
+  const { storeRawPut } = await import('../cloudflare/store.mjs');
+  const opts = PRIVATE();
+  const now = new Date('2026-12-23T03:00:00Z');
+  const S = '건축인허가';
+  const put = (checks, silent) => storeRawPut({ env: opts.env, now }, 'kr_building', JSON.stringify({ schema: 'kr_building/v1', generatedAt: '2026-12-22T13:32:00+09:00',
+    status: 'complete', checks, permits: [], _returnedWatch: { hist: { [S]: [279, 279, 277, 277] }, silent } }));
+  const stale = [{ source: S, kind: 'drop', now: 2, before: [279, 279, 277, 277], limit: 27, since: '2026-12-22T04:32:00Z' }];
+  await put([{ source: S, status: 'ok', returned: 2, retried: 2, retriedAt: '2026-12-22T13:32:00+09:00' }], stale);
+  assert.doesNotMatch((await call('radar_health', {}, { ...opts, now })).text, /건축인허가: 2줄로 급감/);
+  // 전체 실행 문서(재시도 표시 없음)의 의심은 그대로 보인다
+  await put([{ source: S, status: 'ok', returned: 2 }], stale);
+  assert.match((await call('radar_health', {}, { ...opts, now })).text, /건축인허가: 2줄로 급감, 이전 279·279·277·277줄/);
+  // 재시도보다 큰 줄 수의 의심(전체 실행에서 잡힘)도 그대로
+  await put([{ source: S, status: 'ok', returned: 2, retried: 2, retriedAt: 'x' }], [{ ...stale[0], now: 20 }]);
+  assert.match((await call('radar_health', {}, { ...opts, now })).text, /건축인허가: 20줄로 급감/);
+});
+
 test('12-22 나라장터 부정당제재 미확인 곳에 연속 실패 횟수와 마지막 정상 조회일을 붙인다', () => {
   assert.equal(uncheckedSince({ status: 'ConnectionError', bizno: '1', failStreak: 4, checkedAt: '2026-12-17T11:20:00+09:00' }), ' · 4회 연속 · 마지막 정상 조회 2026-12-17');
   assert.equal(uncheckedSince({ status: 'ConnectionError', bizno: '1', failStreak: 1 }), ' · 정상 조회 기록 없음');

@@ -3318,7 +3318,13 @@ function health(ctx, docs) {
     if (waiting.length) issues.push(waiting.map((c) => `${c.source}${c.pendingWhat ? ` ${c.pendingWhat}` : /(?:원문|본문)$/.test(String(c.source ?? '')) ? '' : ' 원문'} 대기 ${c.pending}${c.pendingUnit ?? '건'}(${c.pendingWhy ?? '실행당 읽기 한도, 다음 실행에서 읽음'})`).join(', '));
     if (paused.length) issues.push(`대기 ${paused.length}곳(${[...new Set(paused.map((c) => waitReason(c.reason)))].join(', ')})`);
     // 조용한 0건(screen.mjs returnedWatch): 감시는 '정상'인데 원천이 두 번 연달아 0줄·급감 — 사이트 형식이 바뀌었을 수 있다
-    const silentAll = Array.isArray(d._returnedWatch?.silent) ? d._returnedWatch.silent : [];
+    // 12-23: #2365(재시도 실행의 줄 수는 의심에 안 셈)는 다음 재시도 실행이 와야 저장된 의심을 내린다. 그런데 12-22 13:30 재시도가 남은 번지를
+    // 다 물어 다음 재시도(12-23 13:30)는 '남은 번지 없음 — 건너뜀(결과 유지)'으로 아무것도 저장하지 않는다 — 12-22 고치기 전에 저장된
+    // '건축인허가: 2줄로 급감'이 다음 월요일 전체 실행까지 radar_today 맨 위에 남는다. 지금 문서가 그 재시도 실행이고 의심 줄 수가 재시도 크기
+    // 이하면(그 재시도에서 생긴 의심) 보이지 않는다
+    const retryOf = (x) => (d.checks ?? []).find((c) => c?.source === x.source && c.retriedAt && Number.isFinite(c.retried));
+    const silentAll = (Array.isArray(d._returnedWatch?.silent) ? d._returnedWatch.silent : [])
+      .filter((x) => !(x.kind !== 'quiet' && Number.isFinite(x.now) && retryOf(x) && x.now <= retryOf(x).retried));
     const silent = silentAll.filter((x) => x.kind !== 'quiet');
     const quiet = silentAll.filter((x) => x.kind === 'quiet');
     if (silent.length) {
