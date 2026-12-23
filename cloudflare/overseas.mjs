@@ -3107,7 +3107,9 @@ const monthBefore = (ym, n = 1) => { let y = Number(String(ym).slice(0, 4)); let
 const flowGap = (h, d) => {
   if (h?.acq == null || h?.loss == null || d == null) return '';
   const net = Number(h.acq) - Number(h.loss);
-  if (!Number.isFinite(net) || Math.abs(net - d) < Math.max(20, Math.abs(d) * 0.3)) return '';
+  // 12-23: 수집기(kr_workforce_watch.delta_event, #2465)와 같은 기준 — 차이가 10명 이상이면서 증감 폭의 절반 이상. 전에는 20명·30%여서
+  // 한화솔루션 본사(-17명인데 취득 9·상실 8 = +1)는 변화 줄에만 적히고 사업장 목록에는 안 적혔다
+  if (!Number.isFinite(net) || Math.abs(net - d) < Math.max(10, Math.abs(d) * 0.5)) return '';
   return ` — 취득−상실 ${net >= 0 ? '+' : ''}${net.toLocaleString('en-US')}명이 가입자 증감과 다름(국민연금 표의 두 칸 차이 · 이유 미확인)`;
 };
 export async function workforceSection(ctx, q, days, limit) {
