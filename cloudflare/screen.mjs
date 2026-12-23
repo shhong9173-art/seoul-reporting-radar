@@ -198,15 +198,20 @@ export function liteBuilding(d) {
   const ref = Date.parse(d?.generatedAt);
   if (!Number.isFinite(ref)) return rest;
   const floor = new Date(ref - BUILDING_LITE_DAYS * 86400000).toISOString().slice(0, 10);
-  const recent = (x) => ['permitted', 'firstSeen', 'changedAt', 'useApproved'].some((k) => String(x?.[k] ?? '').slice(0, 10) >= floor);
-  const keep = new Set(permits.filter(recent).map(permitKey));
   const seen = permits.map((x) => Date.parse(x?.firstSeen)).filter(Number.isFinite);
-  return { ...rest, permits: permits.filter((x) => keep.has(permitKey(x))), permitsBase: seen.length ? Math.min(...seen) : null, permitsLiteFrom: floor };
+  const base = seen.length ? Math.min(...seen) : null;
+  // 12-23: '처음 봄'은 첫 실행(기준 시각 2분 안)·감시 도중 더한 원천의 첫 읽기(baseline: true) 허가에는 세지 않는다 — 감시가 200일보다 젊어
+  // 첫 실행에 잡힌 옛 허가 2,000줄의 처음 봄이 모두 200일 안이라 거의 다 남았다(배포 뒤 수집 상태 kr_building:lite 0.9M자 그대로).
+  // 오늘의 레이더도 그런 허가는 자기 날짜(허가일)로만 새 항목으로 센다(digest.mjs isFresh)
+  const firstRun = (x) => x?.baseline === true || (base !== null && Math.abs(Date.parse(x?.firstSeen) - base) < 120000);
+  const recent = (x) => ['permitted', 'changedAt', 'useApproved', ...(firstRun(x) ? [] : ['firstSeen'])].some((k) => String(x?.[k] ?? '').slice(0, 10) >= floor);
+  const keep = new Set(permits.filter(recent).map(permitKey));
+  return { ...rest, permits: permits.filter((x) => keep.has(permitKey(x))), permitsBase: base, permitsLiteFrom: floor };
 }
 // 축약 규칙을 바꾸면 판을 올린다(12-23). 판이 낮은 옛 축약본은 읽을 때 원본에서 한 번 다시 만든다 — 공장 부지 건축허가는 주 1회(일요일)만 새로
 // 받아, 200일 규칙(#2411, 12-22)이 들어간 뒤에도 12-21에 만든 0.9M자 축약본이 12-28까지 그대로 읽혔다(12-23 수집 상태 kr_building:lite 0.9M자).
 // 판이 없는 축약본은 1판으로 본다(지금 규칙 그대로인 곳은 다시 만들지 않게)
-export const LITE_VERSION = { 'kr-building': 2 };
+export const LITE_VERSION = { 'kr-building': 3 };   // 3판(12-23): 첫 실행 허가의 '처음 봄'은 세지 않음
 const LITE_V_KEY = '_liteV';
 const stampLite = (name, slim) => (LITE_VERSION[name] ? { ...slim, [LITE_V_KEY]: LITE_VERSION[name] } : slim);
 export const LITE = {

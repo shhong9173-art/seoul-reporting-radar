@@ -3068,6 +3068,23 @@ test('단독 데스크 무역구제 앞선 기사 경고(12-22): 출입처 이�
   assert.doesNotMatch(row, /임원 명단·정기보고서류/);
 });
 
+test('건축인허가 축약본(12-23): 감시가 200일보다 젊어도 첫 실행에 잡힌 옛 허가는 처음 봄 날짜로 남기지 않는다', async () => {
+  // 운영: 첫 실행(10월)에 잡힌 허가 2,000줄의 처음 봄이 모두 200일 안이라 축약본이 0.9M자 그대로였다(#2458 배포 뒤 수집 상태)
+  const { liteBuilding } = await import('../cloudflare/screen.mjs');
+  const first = '2026-10-12T07:50:00+09:00';
+  const base = { company: '현대제철', factory: '당진제철소', factoryId: 'f1', kind: '새 허가', tier: 'C', archGbCdNm: '증축', plot: '충청남도 당진시 송악읍 북부산업로 1480번지' };
+  const old = Array.from({ length: 300 }, (_, i) => ({ ...base, id: `bld:old${i}`, totArea: 100 + i, permitted: '2024-03-01', firstSeen: first }));
+  const permits = [...old,
+    { ...base, id: 'bld:first-recent', permitted: '2026-08-01', firstSeen: first },                          // 첫 실행이지만 허가일이 200일 안
+    { ...base, id: 'bld:late', totArea: 900, permitted: '2023-05-02', firstSeen: '2026-12-07T07:50:00+09:00' },  // 나중에 처음 본 옛 허가(대장 늦게 올라옴) — 남김
+    { ...base, id: 'bld:added', totArea: 901, permitted: '2023-05-03', firstSeen: '2026-12-14T07:50:00+09:00', baseline: true }];  // 도중 더한 공장의 첫 읽기 — 뺌
+  const doc = { schema: 'kr_building/v1', generatedAt: '2026-12-21T07:50:00+09:00', status: 'complete', checks: [{ source: '건축인허가', status: 'ok', returned: permits.length }], permits, plants: 1 };
+  const lite = liteBuilding(doc);
+  assert.deepEqual(lite.permits.map((x) => x.id), ['bld:first-recent', 'bld:late']);
+  assert.equal(lite.permitsBase, Date.parse(first));                                            // 기준 시각은 전체 허가로(원본과 같음)
+  assert.ok(JSON.stringify(lite).length * 20 < JSON.stringify(doc).length);
+});
+
 test('건축인허가 옛 판 축약본(12-23): 200일 규칙 전에 만든 축약본은 읽을 때 원본에서 다시 만들어 둔다', async () => {
   // 12-23 수집 상태: kr_building:lite 0.9M자 — 주 1회 수집(12-21)이 #2411(12-22) 전이라 옛 축약본이 12-28까지 그대로 읽혔다
   const { storeRaw, storeRawPut } = await import('../cloudflare/store.mjs');
@@ -3086,11 +3103,11 @@ test('건축인허가 옛 판 축약본(12-23): 200일 규칙 전에 만든 축�
   assert.deepEqual([got.permits.map((x) => x.id), got._liteV, got.permitsBase], [['bld:new'], LITE_VERSION['kr-building'], Date.parse('2025-10-20T07:50:00+09:00')]);
   assert.deepEqual(got._returnedWatch, { hist: { 건축인허가: [201] } });            // 조용한 0건 이력은 그대로
   const kept = JSON.parse((await storeRaw(ctx, 'kr_building' + LITE_SUFFIX)).body);
-  assert.deepEqual([kept.permits.length, kept._liteV, 'parcels' in kept], [1, 2, false]);   // 새 판으로 저장해 다음부터는 바로 읽음
+  assert.deepEqual([kept.permits.length, kept._liteV, 'parcels' in kept], [1, LITE_VERSION['kr-building'], false]);   // 새 판으로 저장해 다음부터는 바로 읽음
   // 받을 때 만드는 축약본에도 판이 붙는다(다시 만들지 않음)
   const r = await worker.fetch(new Request(ORIGIN + '/ingest/kr-building', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
   assert.equal(r.status, 200);
-  assert.equal(JSON.parse((await storeRaw(ctx, 'kr_building' + LITE_SUFFIX)).body)._liteV, 2);
+  assert.equal(JSON.parse((await storeRaw(ctx, 'kr_building' + LITE_SUFFIX)).body)._liteV, LITE_VERSION['kr-building']);
   // 판이 정해지지 않은 곳(굴뚝 등)은 판 표시 없는 축약본을 그대로 읽는다
   await storeRawPut(ctx, 'kr_stacks' + LITE_SUFFIX, JSON.stringify({ schema: 'kr_stacks/v1', sites: [], marker: 'old' }));
   assert.equal((await readFeedLite(ctx, 'kr-stacks')).marker, 'old');
