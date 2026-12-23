@@ -30,7 +30,7 @@ import { nbimSection, usLinkLine, identityNote, beforeBuild, leadSpan, unchecked
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { euProceedingLines } from '../cloudflare/ahead.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
-import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackArea, stackHint, workforceHint, siteMust, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
+import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackArea, stackHint, workforceHint, workforceCheck, siteMust, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -12468,6 +12468,11 @@ test('press-check hints: place words narrow the search but are marked, workforce
   // 사업장 시·군을 넣고 그 지명이 없는 기사는 세지 않는다(10-31 포스코 포항 +866명 ↔ 美 제철소 채용 기사)
   const pw = workforceHint({ company: '포스코', kind: '인력 증가', text: '주식회사포스코(경상북도 포항시 남구) 국민연금 가입자 15,852→16,718명(+866명, +5.5%)' });
   assert.deepEqual([pw.terms, pw.places, pw.must], [['포항', '채용'], ['포항'], ['포항']]);
+  // 12-23 운영: 월 자료(2026-11)를 12-23에 감지 — 대조는 감지일이 아니라 자료 달 1일부터(12-18 직고용 채용 기사가 '앞선 기사'로 빠졌다)
+  const pc = workforceCheck({ company: '포스코', kind: '인력 증가', month: '202611', text: '주식회사포스코(경상북도 포항시 남구) 국민연금 가입자 16,921→17,671명(+750명, +4.4%)' });
+  assert.deepEqual([pc.terms, pc.must, pc.since], [['포항', '채용'], ['포항'], '2026-11-01']);
+  assert.equal(workforceCheck({ company: '기아', kind: '새 공사 현장', month: '202611', text: '「기아 오토랜드 광주 3공장 합리화공사」 · 전남광주통합특별시 서구' }).since, '2026-11-01');
+  assert.equal(workforceCheck({ company: '포스코', kind: '인력 증가', text: '가입자 1→2명' }).since, undefined);   // 달 모르면 그대로
   assert.deepEqual(workforceHint({ company: '기아', kind: '인력 감소', text: '기아(서울특별시 서초구) 가입자 2,100→2,060명(-40명)' }).must, undefined);  // 시·군 없으면 그대로
   assert.deepEqual(wf('인력 변동', '포스코 가입자 2,100→2,060명(-40명)'), ['감원']);
   assert.deepEqual(wf('인력 감소', '형식 모름'), ['감원']);

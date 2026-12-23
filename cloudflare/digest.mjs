@@ -904,6 +904,13 @@ export function workforceHint(e) {
   const city = cityOf(e.text);
   return hint(e.company, [city, down ? '감원' : '채용'], [city], [city]);
 }
+// 12-23 운영: 포스코 포항 가입자 +750명(2026-11 자료, 12-23 감지)을 12-20부터 찾아 '미보도 후보' — 그 증가를 설명하는 12-18 「포스코, 직고용 발표
+// 8개월 만에 3000여명 채용」은 '앞선 기사'로 빠졌다. 국민연금은 월 자료라 변화는 자료 달에 일어난 것이고 감지는 3주 뒤다 — 대조는 자료 달 1일부터
+export function workforceCheck(e) {
+  const h = workforceHint(e);
+  const m = /^(\d{4})(\d{2})$/.exec(String(e?.month ?? ''));
+  return m ? sinceMonth(h, `${m[1]}-${m[2]}`) : h;
+}
 // 11-22: 광역시 구 주소(울산광역시 북구·남구, 인천광역시 제물포구)와 전남광주통합특별시의 옛 광주 구(서구·광산구 등)는 시·군이 없어 지명이
 // 비었다 — 현대모비스 울산 염포동·롯데케미칼 울산1공장 허가가 "현대모비스 공장"·"롯데케미칼 공장"으로 대조됐다. 그때는 광역시 이름을 쓴다.
 // 서울특별시(본사 주소)는 쓰지 않는다 — 본사 인력 변화 기사에 '서울'이 없다(기아 서초구 본사 가입자)
@@ -2325,7 +2332,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const grew = /\(\+[\d,]+명/.test(String(e.text ?? ''));
     const tier = e.kind === '인력 변동' && grew ? 'C' : e.tier ?? 'B';
     push(tier, W['kr-workforce'], { kind: e.kind, id: e.id, date: e.detectedAt, company: e.company, fact: e.text,
-      check: tier === 'C' ? undefined : workforceHint(e) });
+      check: tier === 'C' ? undefined : workforceCheck(e) });
   }
 
   // 노동위 회의 ↔ 노조 게시판 같은 회사 7일 안(11-04): 조정 신청과 노조 성명(파업·교섭 결렬)은 한 사건의 두 면이다 — 한 줄로 이어 보여 준다
