@@ -450,6 +450,14 @@ class GlobalCollectorBeatTests(unittest.TestCase):
         self.assertEqual(gc.affiliate_lead(["포스코"], "", "", "Posco completes $550 million US shale gas acquisition", "포스코, 미국 셰일가스 인수 완료"), [])
         self.assertEqual(gc.affiliate_lead(["포스코"], "", "영국 배터리 재활용업체 알틸리움이 일본의 마루베니와 한국의 포스코(POSCO) HY클린메탈과 의향서를 체결했다."),
                          ["포스코HY클린메탈"])
+        # 12-23 운영: 제목만 들어온 Automotive News — 퀘벡 양극재 공장은 GM·포스코퓨처엠 합작(포스코 B·"포스코 공장 퀘벡" 대조였다)
+        self.assertEqual(gc.affiliate_lead(["포스코"], "", "", "Battery materials production at Posco, GM plant in Quebec delayed again",
+                                           "포스코, GM의 퀘벡 배터리 소재 공장 가동 또 연기"), ["포스코퓨처엠"])
+        self.assertEqual(gc.affiliate_lead(["포스코"], "Ultium CAM pushes back start of Becancour cathode plant"), ["포스코퓨처엠"])
+        self.assertEqual(gc.affiliate_lead(["포스코"], "", "", "", "얼티엄캠 캐나다 공장 가동 연기"), ["포스코퓨처엠"])
+        # 배터리 문맥이 없거나 GM과 나란히 나오지 않으면 그대로(철강 공급·제철소 기사)
+        self.assertEqual(gc.affiliate_lead(["포스코"], "", "", "Posco, GM sign automotive steel supply deal"), [])
+        self.assertEqual(gc.affiliate_lead(["포스코"], "", "", "Posco battery-grade lithium plant; GM supplier steel prices rise"), [])
 
     def test_check_terms_from_korean_title(self):
         self.assertEqual(gc.check_terms("두산, 뉴스케일 소형모듈원전 상부 원자로 용기 제작",["두산에너빌리티"]),["원자로"])
