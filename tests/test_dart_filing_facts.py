@@ -103,6 +103,24 @@ class Facts(unittest.TestCase):
         self.assertEqual(got["채무보증총잔액(원)"], "542,037,341,654원(약 5,420억원)")
         self.assertIsNone(x["related"])  # '-' is not a related filing, and the statute line is not one either (real run 2026-10-27)
 
+    def test_loan_fields_and_period_12_24(self):
+        # 행은 OCI홀딩스 20261223800391 「금전대여 결정」(2026-12-23) 원문 그대로
+        doc = table([["1. 대여 상대", "OCI TerraSus Sdn. Bhd.", "영문", "OCI TerraSus Sdn. Bhd."], ["- 회사와의 관계", "계열회사"],
+                     [("2. 금전대여 내역", 8), "거래일자", "2026-12-23"], ["대여금액(원)", "347,776,000,000"], ["자기자본(원)", "4,731,526,377,306"],
+                     ["자기자본대비(%)", "7.35"], ["대규모법인여부", "해당"], ["이율(%)", "6.09"], [("대여기간", 2), "시작일", "2026-12-28"],
+                     ["종료일", "2028-12-28"], ["3. 금전대여 목적", "시설 투자 등을 위한 자금 대여"], ["4. 금전대여 총잔액(원)", "347,776,000,000"],
+                     ["5. 이사회결의일(결정일)", "2026-12-23"], ["※ 관련공시", "-"]])
+        x = f.facts("금전대여결정", [doc])
+        got = dict(x["facts"])
+        self.assertEqual(x["type"], "금전대여")
+        self.assertEqual((got["대여상대"], got["회사와의관계"]), ("OCI TerraSus Sdn. Bhd.", "계열회사"))
+        self.assertEqual(got["대여금액(원)"], "347,776,000,000원(약 3,478억원)")
+        self.assertEqual((got["자기자본대비(%)"], got["이율(%)"]), ("7.35", "6.09"))
+        self.assertEqual((got["대여기간 시작일"], got["대여기간 종료일"]), ("2026-12-28", "2028-12-28"))
+        self.assertEqual(got["금전대여목적"], "시설 투자 등을 위한 자금 대여")
+        self.assertEqual(f.amount(x["raw"], "금전대여"), 347776000000)
+        self.assertEqual(f.party(x["raw"], "금전대여"), "ocitERRASUSsdnbhd".lower())
+
     def test_lawsuit_four_cell_row_related_and_truncation(self):
         x = f.facts("소송등의판결ㆍ결정", [KZ])
         got = dict(x["facts"])
