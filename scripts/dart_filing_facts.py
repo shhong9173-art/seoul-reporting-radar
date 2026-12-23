@@ -245,6 +245,12 @@ def won_item(name, before, after):
     return None
 
 
+def shift_confirmed(reason, item):
+    """시작·끝이 함께 옮겨진 기간을 '확정'으로 볼 곳: 보증·담보 기간(실제 인출일로 기간을 정함)이거나 사유에 '확정'.
+    공급계약 기간이 통째로 늦춰진 건(착공·납기 지연) 여기 안 든다."""
+    return bool(re.search(r"확정", reason or "") or re.search(r"보증|담보", item or ""))
+
+
 def material(fix):
     """정정 중 큰 변경: 금액 ±10% 이상, 기간·종료일·예정일 90일 이상 이동, 사유에 해지·취소. 원 계약 기사가 이미 있어도
     이 변경은 새 사실일 수 있다(10-31 두산에너빌리티 영광 야월 해상풍력 EPC 정정: 계약기간 종료일 2029-07-01 → 2030-01-28)."""
@@ -256,6 +262,8 @@ def material(fix):
     # 같은 금액 쌍은 '(원)' 칸 하나로만 센다(SGC E&C: '확정 계약금액'·'계약금액 총액(원)'이 같은 1,014억→1,288억)
     won_seen = {won_item(i.split(" - ")[-1], b, a) for i, b, a in fix.get("changes") or [] if i.split(" - ")[-1].endswith("(원)")} - {None}
     # 같은 묶음의 시작일이 같은 날수만큼 옮겨진 종료일은 기간 이동이지 연장이 아니다(range_change의 12-23 설명)
+    # — 보증·담보 기간이거나 사유에 '확정'이 있을 때만. 공급계약 기간이 통째로 늦춰진 건 일정 지연이라 그대로 큰 변경이다
+    reason = fix.get("reason") or ""
     starts = {}
     for item, before, after in fix.get("changes") or []:
         d1, d2 = as_date(before), as_date(after)
@@ -278,7 +286,7 @@ def material(fix):
             if abs(pct) >= MATERIAL_PCT:
                 out.append(f"{name} {pct:+.0f}%")
             continue
-        rc = range_change(name, before, after)
+        rc = range_change(name, before, after, shift_ok=shift_confirmed(reason, item))
         if rc:
             if rc[1]:
                 out.append(rc[1])
@@ -286,7 +294,8 @@ def material(fix):
         d1, d2 = as_date(before), as_date(after)
         if d1 and d2 and re.search(r"종료일|기간|예정일|완료|만기일|납입일", name):
             days = (d2 - d1).days
-            shifted = re.search(r"종료일", name) and starts.get(item.rsplit(" - ", 1)[0] if " - " in item else "") == days
+            shifted = (re.search(r"종료일", name) and shift_confirmed(reason, item)
+                       and starts.get(item.rsplit(" - ", 1)[0] if " - " in item else "") == days)
             if abs(days) >= MATERIAL_DAYS and not shifted:
                 out.append(f"{name} {'+' if days > 0 else '-'}{round(abs(days) / 30.4)}개월")
             continue
@@ -431,8 +440,9 @@ def date_range(v):
     return (start, end, end_raw) if start else None
 
 
-def range_change(name, before, after):
-    """기간 칸 전·후가 둘 다 '시작 ~ 끝'이면 (짧은 글, 큰 변경 글 또는 None). 아니면 None."""
+def range_change(name, before, after, shift_ok=False):
+    """기간 칸 전·후가 둘 다 '시작 ~ 끝'이면 (짧은 글, 큰 변경 글 또는 None). 아니면 None.
+    shift_ok: 시작·끝이 함께 옮겨진 기간을 큰 변경으로 세지 않는다(보증·담보 기간이나 사유에 '확정' — shift_confirmed)."""
     r1, r2 = date_range(before), date_range(after)
     if not (r1 and r2) or not re.search(r"기간", name):
         return None
@@ -447,7 +457,7 @@ def range_change(name, before, after):
         # 12-23: 시작·끝이 같은 날수만큼 함께 옮겨지면 기간 길이는 그대로다 — 연장이 아니라 실제 시작일(인출일 등)로 기간을 확정한 것
         # (금호타이어 20261222800794 [기재정정]타인에대한채무보증결정, 사유 '채무보증기간 확정에 따른 정정': 2026-08-13~2036-08-13 →
         # 2026-12-22~2036-12-22, 금액 7,340억원 그대로 — '끝 +4개월' 큰 변경으로 읽혔다)
-        if abs(days) >= MATERIAL_DAYS and (s2 - s1).days != days:
+        if abs(days) >= MATERIAL_DAYS and not (shift_ok and (s2 - s1).days == days):
             big = f"{label} 끝 {'+' if days > 0 else '-'}{round(abs(days) / 30.4)}개월"
     elif e1 and not e2 and OPEN_END.match(raw2):
         bits.append(f"끝 {e1.isoformat()}→{raw2 or '미기재'}")
