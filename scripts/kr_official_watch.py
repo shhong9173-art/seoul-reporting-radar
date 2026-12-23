@@ -84,7 +84,9 @@ def call(url, params, *, get=None, sleep=time.sleep, timeout=40):
         r = get(url, params=params, headers=UA, timeout=timeout)
     except Exception as e:
         sleep(0.4)
-        if timeout < 60 and type(e).__name__ in ("ReadTimeout", "ConnectTimeout", "ConnectionError"):
+        # 12-23 운영: 협력사 회생·파산의 공장등록 업종 조회가 '4건 실패(대상레미콘: ConnectionError · 성우건설: SSLError …)' — 공공데이터포털
+        # 관문의 TLS 끊김(SSLError)도 연결 끊김과 같은 일시 장애라 한 번 더 천천히 묻는다
+        if timeout < 60 and type(e).__name__ in ("ReadTimeout", "ConnectTimeout", "ConnectionError", "SSLError"):
             sleep(5.0)
             return call(url, params, get=get, sleep=sleep, timeout=60)  # one slower retry
         return None, type(e).__name__
