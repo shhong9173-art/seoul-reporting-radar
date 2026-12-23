@@ -3060,7 +3060,7 @@ export function foldInsolvency(rows) {
   const out = [];
   const at = new Map();
   for (const e of rows) {
-    const k = [e.company, e.court, e.kind, e.posted, e.tier].join('|');
+    const k = [e.company, e.court, e.kind, e.posted].join('|');   // radar_today(digest.mjs insGroups)와 같은 열쇠 — 줄은 등급 순으로 들어와 첫 줄이 가장 높은 등급
     const i = at.get(k);
     if (i == null || !e.posted) { at.set(k, out.length); out.push({ ...e }); continue; }
     const first = out[i];

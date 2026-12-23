@@ -16152,10 +16152,12 @@ test('수집 상태(12-23): 같은 원천 이름이 여럿이면 연속 실패�
 test('insolvency notices of one firm on one day under two case numbers fold into one line (12-24)', () => {
   const base = { company: '주식회사 디씨티', court: '서울회생법원', kind: '파산 선고', posted: '2026-12-23', tier: 'B' };
   const rows = [{ ...base, caseNo: '2026하합 2189', isNew: true }, { ...base, caseNo: '2025회합 275' },
-    { ...base, company: '주식회사 현대산업', court: '수원회생법원', caseNo: '2026하합 656' }, { ...base, kind: '회생 개시', caseNo: '2025회합 275' }];
+    { ...base, company: '주식회사 현대산업', court: '수원회생법원', caseNo: '2026하합 656' }, { ...base, kind: '회생 개시', caseNo: '2025회합 275' },
+    { ...base, tier: 'C', caseNo: '2025회합 999' }];
   const got = foldInsolvency(rows);
   assert.equal(got.length, 3);
-  assert.deepEqual(got[0].caseNos, ['2026하합 2189', '2025회합 275']);
+  assert.equal(got[0].caseNos.length, 3);   // 등급이 달라도 같은 회사·단계·법원·공고일이면 묶는다(radar_today와 같음)
+  assert.deepEqual(got[0].caseNos.slice(0, 2), ['2026하합 2189', '2025회합 275']);
   assert.equal(got[0].isNew, true);
   assert.equal(got[1].caseNos, undefined);
   assert.equal(rows[0].caseNos, undefined);   // 원본 줄은 바꾸지 않는다
