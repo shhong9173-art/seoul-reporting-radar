@@ -9443,6 +9443,22 @@ test('인도 법인 공시(india-filings): radar_today에 설비 A·이사회 B,
   assert.doesNotMatch(nse.text, /Transcript/);
   assert.match((await call('partner_filings', { source: 'NSE', include_routine: true }, opts)).text, /\[기준선\] C · [^\n]+ · Analysts\/Institutional Investor Meet/);
   assert.match((await call('partner_filings', {}, opts)).text, /\[인도 법인 공시 · 현대차 인도법인\(NSE\)/);   // source 비우면 함께
+  // 12-24 운영: 12-23 이사회 하나가 이사회 결과·경영진 변경·이사 변경·이사 사임 네 공시로 B 넉 줄 — 같은 회사·같은 공시일은 한 줄(임원 변경 줄이 앞, 나머지 id는 aka)
+  const opts2 = PRIVATE();
+  const day = (id, subject, hhmm) => ({ id, tier: 'B', kind: /Board/.test(subject) ? '인도 법인 공시' : '인도 법인 임원 변경', company: '현대차(인도 법인)', detectedAt: now,
+    url: `https://nsearchives.nseindia.in/corporate/${id.slice(4)}`, subject, text: `Hyundai Motor India Limited NSE 공시(2026-12-23 ${hhmm} KST) · ${subject} · 「…」 · 거래소 공시 원문(PDF) 확인 — 현대차 자회사(별도 상장사)` });
+  const four = [day('nse:out.pdf', 'Outcome of Board Meeting', '19:54'), day('nse:mgmt.pdf', 'Change in Management', '19:59'),
+    day('nse:dir.xml', 'Change in Directors/KMP/SMP/Auditor/RTA', '20:48'), day('nse:res.zip', 'Resignation of Director/KMP/SMP', '20:48'),
+    { ...day('nse:other.pdf', 'Outcome of Board Meeting', '10:00'), text: 'Hyundai Motor India Limited NSE 공시(2026-12-22 10:00 KST) · Outcome of Board Meeting · 「…」' }];
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/india-filings', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ ...doc, events: four }) }), opts2.env, {})).status, 200);
+  const r2 = (await call('radar_today', {}, opts2)).text;
+  assert.equal((r2.match(/인도 법인 공시\(현대차 인도\) · 현대차\(인도 법인\)\n/g) ?? []).length, 2);   // 12-23 네 건은 한 줄, 12-22 이사회는 따로
+  assert.match(r2, /NSE 공시\(2026-12-23 19:59 KST\) · Change in Management · 「…」 · 거래소 공시 원문\(PDF\) 확인 — 현대차 자회사\(별도 상장사\) · 같은 날\(2026-12-23\) 이사회·임원 공시 3건 더: /);
+  const it2 = (await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), opts2.env, { now: NOW })).json()).items;
+  const lead = it2.find((x) => x.id === 'nse:mgmt.pdf');
+  assert.deepEqual(lead.check.terms, ['인도', '인사']);
+  assert.equal(it2.filter((x) => /^nse:(out|dir|res)/.test(x.id)).length, 0);
+  assert.ok(it2.find((x) => x.id === 'nse:other.pdf'));
 });
 
 test('임원 명단 변화(kr-exec): radar_today A·B(사람 이름 필수 대조), kr_signals exec 구역·C 접음·미제출 미확인', async () => {
