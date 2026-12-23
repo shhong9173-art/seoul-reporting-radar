@@ -473,8 +473,11 @@ def link_sanctions(people, state, *, web_get, budget, key=None, get=None, sleep=
                 case = (f" {x['amount']}" if x.get("amount") else "") + (f" 「{x['title']}」" if x.get("title") else "") \
                     + (f"(의결서 피심인 대표이사 칸 '{x['ceoSurname']}' — 성·글자 수 같음)" if x.get("ceoSurname") else "")
                 return f"{c['org']} {c['role']}({where}) — {x['agency']} {x['date']} 제재{viol}: {x.get('what') + ' — ' if x.get('what') else ''}{act}{case}"
-            rec["flags"].append({"kind": AFTER_KIND if all(after(x) for x in strong[:2]) else "공식 제재: 재임 중 소속 회사 제재", "tier": "B",
-                                 "text": " / ".join(line(x) for x in strong[:2])
+            # 12-24 화면: 머리가 '재임 중 소속 회사 제재'인데 첫 줄이 재임 끝난 뒤 제재(GS 허연수: 개인정보위 2026-08-26 → 공정위 2023-01-19)였다.
+            # 섞이면 재임 중 제재를 먼저 적어 머리와 첫 줄이 맞게 한다(둘 안에서는 최근 먼저 그대로).
+            head = sorted(strong[:2], key=after)
+            rec["flags"].append({"kind": AFTER_KIND if all(after(x) for x in head) else "공식 제재: 재임 중 소속 회사 제재", "tier": "B",
+                                 "text": " / ".join(line(x) for x in head)
                                          + " — 공개 기록엔 개인 이름이 없음. 그 사람이 제재·책임 대상이었는지와 재임 시점은 원문·회사 확인"})
     if fss:
         fss["details"] = details
