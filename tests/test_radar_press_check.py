@@ -491,6 +491,18 @@ class HeadlineRule(unittest.TestCase):
         r = self.one(item, [art("기아, 하반기 생산직 신입 500명 채용", "2026-10-28")])
         self.assertEqual(r["verdict"], "관련 보도 있음")
 
+    def test_construction_site_needs_a_building_word_in_the_headline_12_23(self):
+        # 운영 12-23: 국민연금 공사 현장(남양연구소 인증시험동 신축)이 「현대차 새만금 투자 본격화… AI 데이터센터 10조 투자」로
+        # '관련 보도 있음' — 사건 낱말이 '공사'·'착공' 둘이라 본문에 둘 다 있으면 제목 낱말 없이 맞았다. 이제 한 묶음(digest.mjs workforceHint)
+        build = ["착공", "신축", "증축", "개축", "기공식", "공사 착수", "공사에 들어", "공사 현장", "건설 현장", "공사 시작"]
+        item = {"tier": "B", "watch": "사업장 인력(국민연금)", "id": "wf:proj:현대차:x", "date": "2026-10-27", "company": "현대차",
+                "check": {"who": "현대차", "terms": ["착공"], "alts": {"착공": build}}}
+        r = self.one(item, [art("현대차 새만금 투자 본격화… AI 데이터센터 10조 투자", "2026-10-27",
+                                "데이터센터는 내년 착공해 1단계 공사를 마친다.")])
+        self.assertEqual(r["verdict"], "미보도 후보")
+        r = self.one(item, [art("현대차, 남양연구소 인증시험동 신축 착수", "2026-10-28")])
+        self.assertEqual(r["verdict"], "관련 보도 있음")
+
     def test_bill_story_must_name_the_sponsor(self):
         # 운영 10-31: 박덕흠 전기사업법 개정안이 박성훈 개정안 기사로 '관련 보도 있음'
         item = {"tier": "B", "watch": "국회 법안", "id": "bills:발의|전기사업법|2026-10-27", "date": "2026-10-27", "company": "전력·에너지",
