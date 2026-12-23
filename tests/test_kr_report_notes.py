@@ -106,6 +106,34 @@ class Notes(unittest.TestCase):
         self.run_once(previous={**old, "companies": {"두산에너빌리티": old["companies"]["두산에너빌리티"] | {"rule": n.MISSING_RULE}}}, calls=calls)
         self.assertFalse([x for x in calls if x[0] == "document.xml"])          # 같은 규칙으로 읽은 뒤에는 다시 받지 않는다
 
+    def test_report_with_suit_lines_is_read_again_once_when_suit_cut_rule_changes_12_24(self):
+        # 12-24 운영: HD현대일렉트릭 소송 새 줄에 채무보증 표가 섞여 저장됨 — 끝 규칙을 고친 뒤 그 보고서만 한 번 다시 읽어 사건을 고친다
+        first = self.run_once()
+        c = first["companies"]["두산에너빌리티"]
+        self.assertEqual(c["suitRule"], n.SUIT_RULE)
+        self.assertTrue(c["new"].get("suit"))
+        eid = "rptnote:00159616:202611014:suit"
+        fresh = next(e for e in first["events"] if e["id"] == eid)["lines"]
+        leaked = {**next(e for e in first["events"] if e["id"] == eid), "lines": fresh + ["〔채권자〕국민은행소주분행 | 〔채무내용〕운영자금"]}
+        gone = {"id": "rptnote:00159616:202611014:dated", "kind": "작성기준일 이후 주요사항", "company": "두산에너빌리티", "lines": ["옛 규칙으로 잡힌 줄"],
+                "detectedAt": NOW.isoformat()}
+        old = {**first, "companies": {"두산에너빌리티": {k: v for k, v in c.items() if k != "suitRule"}},
+               "events": [e for e in first["events"] if e["id"] != eid] + [leaked, gone]}
+        calls = []
+        again = self.run_once(previous=old, calls=calls)
+        self.assertIn(("document.xml", "20261113000111"), calls)                # 소송 새 줄이 있던 보고서는 규칙이 바뀌면 다시 읽는다
+        got = {e["id"]: e for e in again["events"]}
+        self.assertEqual(got[eid]["lines"], fresh)                               # 섞였던 줄이 빠진 사건으로 바뀐다
+        self.assertNotIn(gone["id"], got)                                        # 다시 읽어 새 줄이 없어진 대목의 옛 사건은 잇지 않는다
+        self.assertEqual(again["companies"]["두산에너빌리티"]["suitRule"], n.SUIT_RULE)
+        calls = []
+        self.run_once(previous=again, calls=calls)
+        self.assertFalse([x for x in calls if x[0] == "document.xml"])           # 같은 규칙으로 읽은 뒤에는 다시 받지 않는다
+        nosuit = {**first, "companies": {"두산에너빌리티": {k: v for k, v in c.items() if k != "suitRule"} | {"new": {k: v for k, v in c["new"].items() if k != "suit"}}}}
+        calls = []
+        self.run_once(previous=nosuit, calls=calls)
+        self.assertFalse([x for x in calls if x[0] == "document.xml"])           # 소송 새 줄이 없던 보고서는 다시 받지 않는다
+
     def run_once(self, previous=None, lists=None, docs=None, calls=None, year=2026, report="11014", now=NOW):
         lists = lists or {"00159616": [{"report_nm": "분기보고서 (2026.09)", "rcept_no": "20261113000111", "rcept_dt": "20261113"},
                                         {"report_nm": "반기보고서 (2026.06)", "rcept_no": "20260814000222", "rcept_dt": "20260814"}]}
