@@ -842,7 +842,9 @@ export function usRecallHint(x, why) {
   let extra = [];
   if (brands.length > 1 && x.modelsByMake) {
     const per = brands.map((b) => ({ b, m: brandModels(x.modelsByMake, b.name) }));
-    const pick = per.find((p) => p.m.length);
+    // 12-23 23:01 운영: 26V825000(GENESIS GV60 · HYUNDAI IONIQ 6 N·PALISADE·PALISADE HYBRID, 14,801대)을 첫 브랜드로 골라 "제네시스 GV60 리콜"로만
+    // 찾았다 — 국내 기사는 차종이 많은 쪽(현대차 팰리세이드)으로 쓴다. 차명이 가장 많은 브랜드를 고르고, 같으면 앞 브랜드(정렬은 안정)
+    const pick = per.filter((p) => p.m.length).sort((a, b) => b.m.length - a.m.length)[0];
     if (pick) {
       brand = pick.b;
       extra = models;
