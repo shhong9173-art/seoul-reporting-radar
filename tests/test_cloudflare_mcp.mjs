@@ -9352,9 +9352,13 @@ test('인도 법인 공시(12-22): 보도 대조 낱말은 사건 낱말 — 인
     ev('nse:land.pdf', 'General Updates', '「… about Intimation under Regulation 30」 · 첨부 첫머리 「Sub: Intimation under Regulation 30 – Allotment of Land to Wholly Owned Subsidiary」'),
     ev('nse:price.pdf', 'Updates', "「… regarding 'Price increase intimation w.e.f. January 2027'.」"),
     ev('nse:rnd.pdf', 'Press Release', '「… titled "Hyundai Motor Group Breaks Ground on New R&D Center in India"」'),
-    ev('nse:misc.pdf', 'Updates', '「… regarding Intimation under Regulation 30.」')];
+    ev('nse:misc.pdf', 'Updates', '「… regarding Intimation under Regulation 30.」'),
+    // 12-23 운영 꼴: 임원 변경 공시의 첨부 첫머리가 이사회 결과 — 종류(subject)가 먼저
+    ev('nse:mgmt.pdf', 'Change in Management', '「… about change in Management」 · 첨부 첫머리 「Sub: Outcome of Board Meeting – December 23, 2026」'),
+    ev('nse:resign.pdf', 'Resignation of Director/KMP/SMP', '「… about Resignation of Director/KMP/SMP」'),
+    ev('nse:board.pdf', 'Outcome of Board Meeting', '「… regarding Outcome of Board Meeting held on December 23, 2026.」')];
   const doc = { schema: 'india_filings/v1', generatedAt: now, status: 'complete', span: { oldest: now, newest: now },
-    checks: [{ source: 'NSE 공시 RSS', status: 'ok', returned: 4 }], filings: [], events, rules: ['NSE 공시 RSS에서 현대차 인도법인 공시만.'] };
+    checks: [{ source: 'NSE 공시 RSS', status: 'ok', returned: 7 }], filings: [], events, rules: ['NSE 공시 RSS에서 현대차 인도법인 공시만.'] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/india-filings', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const items = (await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json()).items;
   const chk = (id) => items.find((x) => x.id === id).check;
@@ -9363,7 +9367,9 @@ test('인도 법인 공시(12-22): 보도 대조 낱말은 사건 낱말 — 인
   assert.deepEqual(chk('nse:price.pdf').terms, ['인도', '가격 인상']);
   assert.deepEqual(chk('nse:rnd.pdf').terms, ['인도', '연구소']);
   assert.deepEqual(chk('nse:misc.pdf').terms, ['인도', '인도법인']);
-  for (const id of ['nse:land.pdf', 'nse:price.pdf', 'nse:rnd.pdf', 'nse:misc.pdf']) {
+  assert.deepEqual([chk('nse:mgmt.pdf').terms, chk('nse:resign.pdf').terms, chk('nse:board.pdf').terms], [['인도', '인사'], ['인도', '인사'], ['인도', '이사회']]);
+  for (const w of ['선임', '사임', '교체', '임명']) assert.ok(chk('nse:resign.pdf').alts.인사.includes(w), w);
+  for (const id of ['nse:land.pdf', 'nse:price.pdf', 'nse:rnd.pdf', 'nse:misc.pdf', 'nse:mgmt.pdf', 'nse:resign.pdf']) {
     assert.deepEqual([chk(id).places, chk(id).must], [['인도'], ['인도']], id);
   }
 });
