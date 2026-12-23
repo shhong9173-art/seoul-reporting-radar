@@ -12724,6 +12724,18 @@ test('수집 상태(12-23): 회사마다 따로 실패한 조회는 괄호에 �
   assert.match(h1, /원천 서버 연결 끊김\(1곳 실패: 주식회사 대주\) · 다음 실행에 다시/);
 });
 
+test('수집 상태(12-23): 앞에 하던 일이 붙은 \'N곳 … 실패(이름: 오류)\'도 괄호에 어느 곳인지(국민연금 채우기)', async () => {
+  // 12-23 20:09 화면: '국민연금 사업장(지난 12개월 채우기) — 3회 연속 실패, 12-23 19:21부터 — 원천 서버 연결 끊김 · 다음 실행에 다시'
+  const opts = PRIVATE();
+  const doc = { schema: 'kr_workforce/v1', generatedAt: '2026-12-23T20:08:00+09:00', month: '202611', scanStatus: 'complete', status: 'partial',
+    rules: [], sites: [], projects: [], events: [],
+    checks: [{ source: '국민연금 사업장(출입처 검색)', status: 'ok', returned: 0, note: '새 달 없음(2026-11 그대로)' },
+      { source: '국민연금 사업장(지난 12개월 채우기)', status: 'partial', returned: 1, pending: 1, error: '지난 달 채우기 1곳 이름 검색 실패(주식회사 영풍: ReadTimeout)' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-23T11:10:00Z') })).text;
+  assert.match(h, /국민연금 사업장\(지난 12개월 채우기\) — 원천 서버 연결 끊김\(1곳 실패: 주식회사 영풍\) · 다음 실행에 다시/);
+});
+
 test('수집 상태(12-19): 오류 글 없이 곳 수만 적는 일부 실패(나라장터 부정당제재)는 몇 곳 중 몇 곳을 왜 못 읽었는지', async () => {
   const opts = PRIVATE();
   await worker.fetch(new Request(ORIGIN + '/ingest/procurement-sanctions', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
