@@ -67,6 +67,17 @@ CZ_PAUSE = 2.0
 # 12-07 되찾기 실행(#1509 push): 상세 20건 중 앞 10건을 읽은 뒤 10건이 잇달아 실패했다 — 사이트가 연달아 오는 요청을 막았을 수 있다.
 # 상세가 두 번 잇달아 실패하면 그 실행에서는 더 묻지 않고(나머지는 넘긴 변경으로 다음 실행에) 실패 까닭 하나를 확인 줄에 남긴다.
 CZ_FAIL_STREAK = 2
+# 12-23: 12-22·12-23 실행이 상세 12건을 읽은 뒤 2건이 잇달아 실패했고, 까닭 칸은 'HTTPSConnectionPool(host=…): Max r'에서 잘려
+# 원인(시간 초과·끊김)이 안 보였다. 까닭은 예외 이름과 그 안의 원인 이름으로 적고, 한 번 실패하면 다음 상세는 CZ_FAIL_WAIT초 쉬고 묻는다.
+CZ_FAIL_WAIT = 20.0
+
+
+def cz_why(e):
+    """상세 실패 까닭 한 토막: 우리가 만든 RuntimeError(HTTP 번호)는 문구 그대로, requests 예외는 'ConnectionError(ReadTimeoutError)'처럼."""
+    if isinstance(e, RuntimeError):
+        return str(e)[:60] or type(e).__name__
+    inner = getattr(e.args[0], "reason", None) if e.args else None
+    return type(e).__name__ + (f"({type(inner).__name__})" if inner is not None else "")
 CZ_SEEN_MAX = 3000
 CZ_CODE = r"[A-Z]{2,4}\d{1,5}[A-Z]?"
 CZ_ROW_START = re.compile(r'<td style="font-weight: bold;">\s*(' + CZ_CODE + r")\s*</td>")
@@ -671,7 +682,7 @@ def czechia(now, prev, get, sleep, stamp):
             check["deferred"] += 1   # 다음 실행에
             pending[x["code"]] = x["changeKey"]
             continue
-        sleep(CZ_PAUSE)
+        sleep(CZ_FAIL_WAIT if streak else CZ_PAUSE)
         read += 1
         try:
             d = get(CZ_DETAIL.format(code=x["code"]), headers=UA, timeout=40)
@@ -679,7 +690,7 @@ def czechia(now, prev, get, sleep, stamp):
                 raise RuntimeError(f"HTTP {d.status_code}")
         except Exception as e:  # noqa: BLE001
             check["errors"] += 1   # 다음 실행에 다시(본 것으로 적지 않는다)
-            check.setdefault("errorSample", (str(e) or type(e).__name__)[:60])
+            check.setdefault("errorSample", cz_why(e))
             pending[x["code"]] = x["changeKey"]
             streak += 1
             if streak >= CZ_FAIL_STREAK:

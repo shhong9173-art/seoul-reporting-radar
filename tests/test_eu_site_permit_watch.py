@@ -200,6 +200,8 @@ def fake(pages, pdfs=None, fail=(), cz=None, czd=None, hu=None, mx=None, hu_volt
             return got if isinstance(got, R) else R(text=got)
         if url.startswith(w.CZ_SITE + "/eiasea/detail/"):
             got = czd.get(url.split("EIA_", 1)[1].split("?", 1)[0])
+            if isinstance(got, BaseException):
+                raise got
             return R(status=404) if got is None else got if isinstance(got, R) else R(text=got)
         return R(content=(pdfs or {}).get(url.rsplit("/", 1)[1], "").encode("utf-8"))
     return get, calls
@@ -517,6 +519,25 @@ class CzechTest(unittest.TestCase):
         asked = sorted(u.split("EIA_")[1].split("?")[0] for u in calls if "/detail/" in u)
         self.assertEqual(len(asked), 3)                                     # 1건 읽고 2건 잇달아 실패 → 나머지 2건은 안 묻는다
         self.assertEqual((z["read"], z["errors"], z["deferred"], z["pending"], z["errorSample"], z["stoppedAfterFails"]), (1, 2, 2, 4, "HTTP 503", True))
+
+    def test_detail_failure_cause_is_readable_and_next_detail_waits_12_23(self):
+        # 12-22·12-23 실행: 까닭이 'HTTPSConnectionPool(host=…): Max r'에서 잘렸다 — 안의 원인 이름을 적고, 실패 뒤 다음 상세는 더 쉬고 묻는다
+        import requests
+        import urllib3
+        boom = requests.exceptions.ConnectionError(urllib3.exceptions.MaxRetryError(
+            None, "https://portal.cenia.cz/x", reason=urllib3.exceptions.ReadTimeoutError(None, "https://portal.cenia.cz/x", "Read timed out.")))
+        row = lambda code, last: cz_row(code, f"Projekt {code}", "Krajský úřad Jihočeského kraje", last, "Notification")  # noqa: E731
+        page = cz_page(*[row(f"JHC{i}", f"07.12.2026 0{i}:00") for i in range(1, 4)])
+        det = {"JHC1": boom, "JHC2": cz_detail("JHC2", "Projekt JHC2", "Obec X", "00000001", ["X"], "K", "Notification"),
+               "JHC3": cz_detail("JHC3", "Projekt JHC3", "Obec X", "00000001", ["X"], "K", "Notification")}
+        get, _ = fake(PAGE, cz={1: page}, czd=det)
+        waits = []
+        doc = w.run(NOW, self.PREV, get=get, sleep=waits.append, pdf=pdf_of)
+        z = doc["checks"][1]
+        self.assertEqual((z["read"], z["errors"], z["errorSample"]), (2, 1, "ConnectionError(ReadTimeoutError)"))
+        self.assertIn(w.CZ_FAIL_WAIT, waits)                                # 실패 바로 뒤 상세는 더 쉬고 묻는다
+        self.assertEqual(waits.count(w.CZ_FAIL_WAIT), 1)                    # 성공하면 다시 보통 간격
+        self.assertEqual(w.cz_why(RuntimeError("HTTP 503")), "HTTP 503")
 
     def test_paging_detail_failure_stale_and_affiliates(self):
         p1 = cz_page(*[cz_row(f"STC{i}", f"Projekt {i}", "Krajský úřad Středočeského kraje", "06.12.2026 10:00", "Notification") for i in range(10)])
