@@ -1,7 +1,7 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-23T07:44:49+09:00",
- "windowStart": "2026-11-23",
+ "generatedAt": "2026-12-24T07:41:11+09:00",
+ "windowStart": "2026-11-24",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
  "status": "complete",
@@ -165,7 +165,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 8,
-   "rowsInWindow": 2
+   "rowsInWindow": 1
   },
   {
    "company": "넥센타이어",
@@ -395,7 +395,7 @@
    "company": "HD현대일렉트릭",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 40,
+   "rowsReturned": 39,
    "rowsInWindow": 4
   },
   {
@@ -409,7 +409,7 @@
    "company": "엘에스일렉트릭",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 6,
+   "rowsReturned": 5,
    "rowsInWindow": 0
   },
   {
@@ -563,15 +563,15 @@
    "company": "한화솔루션",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 230,
+   "rowsReturned": 228,
    "rowsInWindow": 0
   },
   {
    "company": "한화솔루션",
    "endpoint": "tsstkDpDecsn.json",
-   "status": "no_data",
-   "rowsReturned": 0,
-   "rowsInWindow": 0
+   "status": "checked",
+   "rowsReturned": 1,
+   "rowsInWindow": 1
   },
   {
    "company": "OCI",
@@ -710,7 +710,7 @@
    "company": "금호석유화학",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 58,
+   "rowsReturned": 57,
    "rowsInWindow": 4
   },
   {
@@ -1069,23 +1069,27 @@
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261124000242"
   },
   {
-   "company": "넥센타이어",
-   "team": "자동차",
-   "kind": "임원·주요주주",
-   "date": "2026-11-23",
-   "receiptNo": "20261123000169",
-   "reporter": "넥센",
-   "role": "사실상지배주주",
-   "shares": 46743759.0,
-   "sharesChange": 488558.0,
-   "ratio": 44.87,
-   "ratioChange": 0.47,
+   "company": "한화솔루션",
+   "team": "화학·소재",
+   "kind": "자사주 처분 결정",
+   "date": "2026-12-23",
+   "receiptNo": "20261223000695",
+   "reporter": "한화솔루션",
+   "role": "",
+   "sharesChange": -514981.0,
+   "shares": 514981.0,
+   "held": 2437481.0,
+   "amount": 11561323450.0,
+   "purpose": "주식기준보상(RSU제도)에 따른 주식의 지급",
+   "method": "장외",
+   "decidedOn": "2026년 12월 23일",
+   "period": "2027년 01월 05일~2027년 02월 26일",
+   "reason": "처분목적 \"주식기준보상(RSU제도)에 따른 주식의 지급\" · 514,981주·115.6억원 · 처분 전 보유 2,437,481주의 21% · 방법 장외",
    "tags": [
-    "[지분율 +0.47%p]",
-    "[사실상 지배주주]"
+    "[처분목적: 임직원 보상]"
    ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261123000169"
+   "routine": true,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223000695"
   },
   {
    "company": "포스코홀딩스",
