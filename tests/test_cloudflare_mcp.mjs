@@ -15831,3 +15831,20 @@ test('12-22 연비 신고 이름: 모델명이 영문 브랜드로 시작하면 
   assert.equal(fuelName('폭스바겐', 'Golf 2.0 TDI'), '폭스바겐 Golf 2.0 TDI');
   assert.equal(fuelName('기아', '레이(TAM PE2) 1.0MPI'), '기아 레이(TAM PE2) 1.0MPI');
 });
+
+// 12-23 운영: 해외 파트너 공시 '일부 실패 4건(EDGAR — 이번 실행 처음 실패(HTTP 500), EDGAR — …, EDGAR — … 외 1곳)' — 어느 문구인지 안 보였다
+test('수집 상태(12-23): 같은 원천 이름이 여럿인 감시는 실패 줄에 대상(질의 문구)을 붙인다', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'partner_filings/v1', generatedAt: '2026-12-23T07:02:00+09:00', windowDays: 30, rules: [], items: [], status: 'partial',
+    checks: [{ source: 'ASX', target: 'Arafura(ARU)', status: 'ok', returned: 3 },
+      { source: 'EDGAR', target: 'Hyundai Steel', status: 'ok', returned: 1, kept: 1 },
+      { source: 'EDGAR', target: 'POSCO', status: 'failed', error: 'HTTP 500' },
+      { source: 'EDGAR', target: 'LG Chem', status: 'failed', error: 'HTTP 500' },
+      { source: 'HKEX', target: 'Tianqi(9696)', status: 'failed', error: 'HTTP 503' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/partner-filings', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-23T04:00:00Z') })).text;
+  const line = h.split('\n').find((l) => l.includes('해외 파트너 공시: 일부 실패')) ?? '';
+  assert.match(line, /EDGAR POSCO/);
+  assert.match(line, /EDGAR LG Chem/);
+  assert.match(line, /HKEX(?! Tianqi)/);   // 원천 이름이 하나뿐이면 그대로
+});
