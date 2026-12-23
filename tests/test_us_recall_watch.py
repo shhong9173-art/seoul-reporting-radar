@@ -362,6 +362,15 @@ class Complaints(unittest.TestCase):
         self.assertEqual((tv["beat"], tv["fire"], tv["parts"][0]["component"], tv["tier"]), ("한국GM", 4, "화재 신고(FIRE=Y)", "C"))  # 화재만 4건 → 참고
         self.assertFalse(any(x["isNew"] for x in doc["spikes"]))  # 첫 실행은 신규 표시 안 함
 
+    def test_years_text_counts_years_beyond_top_three_12_24(self):
+        # 12-24 팰리세이드: 신고 8건인데 연식 칸이 2024(3)·2021(2)·2023(1)만 보여 합이 6이었다
+        lines = [cmpl(f"PA{i}", "HYUNDAI", "PALISADE", y, "STEERING", day(i))
+                 for i, y in enumerate(["2024", "2024", "2024", "2021", "2021", "2023", "2022", "2020"], 1)]
+        doc, _ = cm.collect(NOW, None, [], get=cget(cmpl_zip(lines)))
+        x = doc["spikes"][0]
+        self.assertEqual((x["complaints"], x["years"]), (8, "2024(3)·2021(2)·2023(1) 외 2건"))
+        self.assertEqual(cm.years_text(cm.collections.Counter({"2025": 4}), 4), "2025(4)")
+
     def test_fire_only_cluster_is_B_only_when_large(self):
         lines = [cmpl(f"FV{i}", "KIA", "FORTE", "2023", "ENGINE", day(i), fire="Y") for i in range(1, 7)]
         doc, _ = cm.collect(NOW, None, [], get=cget(cmpl_zip(lines)))

@@ -162,6 +162,13 @@ def fire_only(parts):
     return all(c == FIRE_LABEL for c, *_ in parts) and not any(n >= FIRE_B and n >= 3 * max(b, 0.5) for _, n, b, _ in parts)
 
 
+def years_text(years, total, top=3):
+    """연식별 신고 수 위 세 개와, 그 밖 연식(연식 칸이 빈 신고 포함) 신고 수."""
+    shown = [(y, c) for y, c in years.most_common() if y][:top]
+    rest = total - sum(c for _, c in shown)
+    return "·".join(f"{y}({c})" for y, c in shown) + (f" 외 {rest}건" if rest > 0 else "")
+
+
 def spikes(window, agg, recalls):
     """부품별로 튄 것을 차종 하나로 묶는다(신고 한 건이 부품 여러 칸에 걸리므로 차종당 한 줄)."""
     by_model = collections.defaultdict(list)
@@ -199,7 +206,8 @@ def spikes(window, agg, recalls):
                        "injured": len(a["injured"]), "deaths": len(a["deaths"])} for c, n, b, a in parts],
             "fire": len(set().union(*(p[3]["fire"] for p in parts))), "crash": len(set().union(*(p[3]["crash"] for p in parts))),
             "injured": len(set().union(*(p[3]["injured"] for p in parts))), "deaths": len(set().union(*(p[3]["deaths"] for p in parts))),
-            "years": "·".join(f"{y}({c})" for y, c in years.most_common(3)), "samples": samples,
+            # 12-24: 연식 세 개만 적어 합이 신고 수보다 적었다(팰리세이드 신고 8건인데 3·2·1) — 나머지 수를 붙인다
+            "years": years_text(years, len(ids)), "samples": samples,
             "recentRecalls": rec[:4], "sameComponentRecall": [r["campaign"] for r in same],
             # 같은 부품 리콜이 60일 안에 있으면 리콜 공지를 보고 낸 신고일 수 있어 참고(C). 신고는 결함 확정이 아니라 A로 올리지 않는다.
             # 화재 신고만 몰린 차종은 참고(C) — 10-31 첫 실행: 싼타페(2018·2019·2023년형)·포르테(2011·2017·2023년형, 한 건은
