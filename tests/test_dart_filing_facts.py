@@ -169,6 +169,20 @@ class Facts(unittest.TestCase):
                                                           "현대자동차 2026년 3분기 발표<br>(Conference Call)"]])
         self.assertEqual(len(f.correction([wrapped])["changes"]), 1)
 
+    def test_group_label_row_not_a_change_12_24(self):
+        # 12-24 운영: LS일렉트릭 20261223800475 정정 표 — 묶음 이름 줄 '2. 계약내역 | - | -' 아래에 계약금액(원)·매출액대비(%) 줄.
+        # 한 줄 요약이 '정정: 계약내역 -→- · 계약금액 1,382억→1,156억(-16.4%) · …'로 나왔다
+        lse = table([["3. 정정사유", "계약금액 변경"], ["정정항목", "정정전", "정정후"], ["2. 계약내역", "-", "-"],
+                     ["계약금액(원)", "138,190,662,343", "115,592,674,853"], ["매출액대비(%)", "3.04", "2.54"]])
+        fix = f.correction([lse])
+        self.assertEqual([c[0] for c in fix["changes"]], ["계약금액(원)", "매출액대비(%)"])
+        self.assertEqual(f.correction_short(fix), "정정: 계약금액 1,382억→1,156억(-16.4%) · 매출액대비 3.04→2.54")
+        # 예전에 저장한 정정(묶음 이름 줄이 든 채)도 한 줄에서 뺀다 — 빈칸·'-'·쉼표만 다른 줄도 같은 값
+        old = {"reason": "계약금액 변경", "changes": [["계약내역", "-", "-"], ["비고", "", "-"], ["계약금액(원)", "138,190,662,343", "115,592,674,853"]]}
+        self.assertEqual(f.correction_short(old), "정정: 계약금액 1,382억→1,156억(-16.4%)")
+        self.assertNotIn("계약내역", f.correction_line(old))
+        self.assertTrue(f.unchanged("1,000", "1000") and not f.unchanged("-", "2026-12-31"))
+
     def test_material_corrections(self):
         self.assertNotIn("material", f.facts("[기재정정]단일판매ㆍ공급계약체결", [HYO_FIX + HYO_BODY])["correction"])  # -0.5%
         # 두산에너빌리티 20261026800529(10-31 운영): 계약기간 종료일 2029-07-01 → 2030-01-28

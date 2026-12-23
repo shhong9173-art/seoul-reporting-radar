@@ -131,6 +131,17 @@ def numbered(label):
     return re.sub(r"\s*-\s*", " - ", item).strip()
 
 
+BLANK = ("", "-", "－", "−")
+
+
+def unchanged(before, after):
+    """정정 표의 전·후가 같은 줄(띄어쓰기·쉼표만 다르거나 둘 다 '-'·빈칸) — 바뀐 항목이 아니다.
+    12-24 운영: LS일렉트릭 20261223800475 정정 표의 묶음 이름 줄 '2. 계약내역 | - | -'(아래 줄이 계약금액(원)·매출액대비(%))이
+    한 줄 요약에 '계약내역 -→-'로 나와 바뀐 항목처럼 읽혔다."""
+    b, a = re.sub(r"[,\s]", "", str(before or "")), re.sub(r"[,\s]", "", str(after or ""))
+    return b == a or (b in BLANK and a in BLANK)
+
+
 def correction(documents):
     """정정신고 표: 정정사유와 (항목, 정정전, 정정후). '정정항목 | 정정전 | 정정후' 머리 줄 다음의 3칸 줄만 읽는다
     (2026-10-31 실제 공시로 형식 확인: 효성중공업 20261027800518 — 정정사유 '계약 사양 일부 변경에 따른 계약금액 조정',
@@ -188,7 +199,7 @@ def correction(documents):
                     before, after = (plain(c) for c in cells[-2:])
                 if width == 4 and plain(cells[1]) and plain(cells[1]) not in row_reasons:
                     row_reasons.append(plain(cells[1])[:60])
-                if item and (before, after) != ("", ""):
+                if item and not unchanged(before, after):
                     afters.append(after)   # 판결 문구는 120자에서 잘리기 전 전체 칸에서 찾는다
                     changes.append([item[:60], clip(before), clip(after)])
                     # 숫자 변경은 자르기 전 전체 문구로 찾는다(긴 칸은 120자에서 잘려 끝이 어긋날 수 있다)
@@ -500,6 +511,9 @@ def correction_line(fix, kind=None):
     # 앞에 끼어 납입일·공정위 신고대상 변경이 4칸 제한에 잘렸다)
     parts, texts = [], []
     for i, (item, before, after) in enumerate(fix.get("changes") or []):
+        # 예전에 저장한 묶음 이름 줄('계약내역 | - | -')은 뺀다 — 120자에서 자른 긴 칸은 끝이 달라도 같아 보이니 그대로 둔다
+        if unchanged(before, after) and not str(before).endswith("…"):
+            continue
         b, a = re.sub(r"[,\s]", "", before), re.sub(r"[,\s]", "", after)
         k1, k2 = korean_amount(before), korean_amount(after)
         d1, d2 = as_date(before), as_date(after)
@@ -536,6 +550,9 @@ def correction_short(fix):
                  if item.split(" - ")[-1].endswith("(원)") and re.fullmatch(r"[\d,\s]+", b) and re.fullmatch(r"[\d,\s]+", a)}
     for i, (item, before, after) in enumerate(fix.get("changes") or []):
         name = item.split(" - ")[-1]
+        # 예전에 저장한 묶음 이름 줄('계약내역 | - | -')은 뺀다 — 120자에서 자른 긴 칸은 끝이 달라도 같아 보이니 그대로 둔다
+        if unchanged(before, after) and not str(before).endswith("…"):
+            continue
         b, a = re.sub(r"[,\s]", "", before), re.sub(r"[,\s]", "", after)
         k1, k2 = korean_amount(before), korean_amount(after)
         d1, d2 = as_date(before), as_date(after)
