@@ -11530,6 +11530,28 @@ test('overseas awards: a Bahrain opened bid is a bid, not an award — lowest bi
   assert.deepEqual(items.items.find((x) => x.id === 'bhopen:9001:일진전기').check.places, ['바레인']);
 });
 
+test('kr insolvency: one bankruptcy posted under the new and the old case number on the same day is one line 12-23', async () => {
+  // 12-23 운영: 주식회사 디씨티 파산 선고가 서울회생법원 2026하합 2189와 2025회합 275(회생 폐지 12-08) 두 공고로 와 B 두 줄이었다
+  const opts = PRIVATE();
+  const env = opts.env;
+  const ind = { match: 'core', label: '기초 화학물질', code: '20132', product: '양자점(퀀텀닷)', employees: 9, address: '경상북도 칠곡군 북삼읍', factories: 4 };
+  const ev = (id, extra = {}) => ({ id, source: '대법원 회생·파산 공고', kind: '파산 선고', stage: 'start', title: '파산선고 공고', company: '주식회사 디씨티',
+    court: '서울회생법원', task: '법인파산', caseNo: '2026하합 2189', division: '제12부', posted: '2026-10-25', industry: ind, match: 'core', watch: null, tier: 'B',
+    url: 'https://ecfs.scourt.go.kr/x', listUrl: 'https://www.scourt.go.kr/portal/notice/insolvency/insolvency.jsp', firstSeen: '2026-10-25T17:20:00+09:00',
+    baseline: false, isNew: true, ...extra });
+  const doc = { schema: 'kr_insolvency/v1', generatedAt: '2026-10-25T17:20:00+09:00', status: 'complete', watchlistSize: 0, rules: [],
+    checks: [{ source: '서울회생법원 법인파산', status: 'ok', returned: 40 }],
+    events: [ev('ins:a'), ev('ins:b', { caseNo: '2025회합 275', task: '법인회생' }),
+      ev('ins:c', { kind: '회생 폐지', stage: 'end', caseNo: '2025회합 275', posted: '2026-10-24' }),
+      ev('ins:d', { company: '주식회사 다른회사', caseNo: '2026하합 9' })] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-insolvency', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const r = await call('radar_today', { hours: 72, include_minor: true }, opts);
+  assert.equal((r.text.match(/파산 선고: 주식회사 디씨티/g) ?? []).length, 1, r.text);
+  assert.match(r.text, /파산 선고: 주식회사 디씨티 \(서울회생법원 2026하합 2189\)[^\n]* · 공고 2026-10-25 · 같은 날 같은 공고가 2025회합 275로도 올라옴\(한 건으로 셈\)/);
+  assert.match(r.text, /회생 폐지: 주식회사 디씨티 \(서울회생법원 2025회합 275\)/);   // 다른 단계는 따로
+  assert.match(r.text, /파산 선고: 주식회사 다른회사 \(서울회생법원 2026하합 9\)[^\n]* · 공고 2026-10-25 — /);   // 다른 회사는 따로, 덧붙임 없음
+});
+
 test('kr insolvency: a beat-industry manufacturer entering court proceedings is A and listed under kr_official', async () => {
   const opts = PRIVATE();
   const env = opts.env;
