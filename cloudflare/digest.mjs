@@ -1676,7 +1676,9 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         ask: '회사: 판결로 바뀐 세율과 환급·추가 정산 규모 · 상대측 항소 여부' };
     }
     const review = /administrative review/i.test(t);
-    const invest = /investigation|less[- ]than[- ]fair[- ]value|affirmative (?:preliminary|final) determination/i.test(t) && !review;
+    // 12-24: 원심 상계관세 판정 제목은 'Final Affirmative Countervailing Duty Determination' 꼴이라(멕시코산 밴 트레일러 2026-26088, A 항목)
+    // 다음 절차가 비어 있었다 — 'Preliminary/Final Affirmative (Antidumping|Countervailing) Duty Determination'도 원심으로 본다
+    const invest = /investigation|less[- ]than[- ]fair[- ]value|affirmative (?:preliminary|final) determination|(?:preliminary|final) affirmative (?:antidumping|countervailing)(?: duty)? determination/i.test(t) && !review;
     if (x.stage === '예비 판정' && review) {
       return { next: `연례 재심 최종 판정은 예비 게재(${day.slice(5)})부터 120일 안(${plus(120)}까지, 최대 180일 ${plus(180)}로 연장 가능) — 최종에서 세율이 바뀔 수 있음 · 의견서(사건 요지서) 마감은 관보 본문 날짜 확인`,
         ask: '회사: 최종 판정 전 의견서 제출 계획 · 이 세율로 확정될 때 대미 수출 물량·가격 대응 · 미국 현지 생산 대응 여부' };
