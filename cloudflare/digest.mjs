@@ -16,7 +16,7 @@ import { peerLines } from './radar_tools.mjs';
 import { ownFilingNote, ownFilingOnly } from './patents_abroad.mjs';
 import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
 import { foreignAhead } from './ahead.mjs';
-import { OLD_EMPTY_SITE, fetchErrKo, fuelName, fuelUnit, fuelVal, koreaLead, localNoticeNo, mergeListingLines, workforceEventText, workforceEventTier } from './overseas.mjs';
+import { OLD_EMPTY_SITE, fetchErrKo, fuelName, fuelUnit, fuelVal, koreaLead, localNoticeNo, mergeListingLines, oldEmptyBundle, workforceEventText, workforceEventTier } from './overseas.mjs';
 import { RATING_PATH, ratingRecent, ratingTodayLines } from './ratings.mjs';
 import { basisNote, classLabel, FIGURE, foldFigurative, goodsNote, groupSameName, irNote, markName, waitReason } from './trademarks.mjs';
 import { adminCleanupBill, billLine, groupBillEvents } from './assembly.mjs';
@@ -2395,7 +2395,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const oldEmpty = e.kind === '새 공사 현장' && OLD_EMPTY_SITE.test(String(e.text ?? ''));
     const tier = e.kind === '인력 변동' && grew ? 'C' : workforceEventTier(e);
     push(tier, W['kr-workforce'], { kind: e.kind, id: e.id, date: e.detectedAt, company: e.company,
-      fact: `${workforceEventText(e)}${oldEmpty ? ' · 1년 넘게 전에 시작해 지금 가입자 0명인 현장(끝났거나 멈춘 공사일 수 있음)이라 참고' : ''}`,
+      fact: `${workforceEventText(e)}${oldEmpty ? ' · 1년 넘게 전에 시작해 지금 가입자 0명인 현장(끝났거나 멈춘 공사일 수 있음)이라 참고'
+        : oldEmptyBundle(e) ? ' · 묶음의 공사가 모두 1년 넘게 전에 시작해 지금 가입자 0명인 현장(끝났거나 멈춘 공사일 수 있음)이라 참고' : ''}`,
       check: tier === 'C' ? undefined : workforceCheck(e) });
   }
 

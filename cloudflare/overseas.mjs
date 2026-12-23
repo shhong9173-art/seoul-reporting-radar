@@ -33,8 +33,18 @@ export function workforceEventText(e) {
     .replace(/적용일 미확인(, | · )가입자 \?명/g, '상세 못 읽음$1적용일·가입자 수 미확인')
     .replace(/가입자 \?명/g, '가입자 수 미확인');
 }
+// 12-24 운영: '새 공사 현장 묶음' 줄에 든 공사가 모두 1년 넘은·가입자 0명 현장이면(현대차 「HEC: 울산 현대자동차 카파엔진공장 개축공사」
+// 첫 현장 적용 2025-07-01·가입자 0명 1건뿐) 묶음이 B '미보도 후보'로 떴다 — 하나씩 뜰 때처럼 참고(C). 6건 넘어 '외 N곳'이 있으면 그대로
+export function oldEmptyBundle(e) {
+  if (e.kind !== '새 공사 현장 묶음') return false;
+  const text = String(e.text ?? '');
+  const n = Number(text.match(/이름이 든 새 공사 (\d+)건/)?.[1] ?? 0);
+  const old = (text.match(/1년 넘은 현장, 이번에 처음 잡힘, 가입자 0명(?:, 현장 \d+곳)?\)/g) ?? []).length;
+  return n > 0 && n <= 6 && old === n;
+}
 export function workforceEventTier(e) {
   const text = String(e.text ?? '');
+  if (oldEmptyBundle(e)) return 'C';
   if (e.kind !== '새 공사 현장' || !text.includes('1년 넘은 현장, 이번에 처음 잡힘')) return e.tier ?? 'B';
   return OLD_EMPTY_SITE.test(text) ? 'C' : e.tier === 'A' ? 'B' : e.tier ?? 'B';
 }
