@@ -62,6 +62,7 @@ AFTER_LIKE = ("after", "dated")
 MUST = ("sanction", "suit")   # 모든 정기보고서에 제목이 있는 대목 — 못 찾으면 미확인. 나머지(보고기간 후 사건·매각예정·연결 범위 표)는 없는 보고서가 흔하다
 VERSION = 4          # 읽는 대목이 늘면 올린다 — 앞서 읽은 접수번호도 한 번 다시 읽는다(4: 작성기준일 이후·이행보증·이해관계자 거래·수주, 11-17)
 MISSING_RULE = 2     # 대목 소제목 규칙 — 올리면 대목을 못 찾았던 보고서만 다시 읽는다(2: '소송현황'·'해당사항 없음', 12-24)
+SUIT_RULE = 1        # 소송 대목 끝 규칙 — 올리면 소송 새 줄이 남은 보고서만 다시 읽는다(1: '보증 및 약정'·'채무보증 현황'에서 끊음, 12-24)
 AFTER_TITLE = re.compile(r"보고기간\s*후\s*사건|보고기간\s*종료\s*일?\s*(?:이후|후)|재무상태표일\s*(?:이후|후)")
 HELD_TITLE = re.compile(r"매각예정|중단\s*영업")
 DATED_TITLE = re.compile(r"작성\s*기준일\s*이후")
@@ -715,6 +716,7 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
                 if alt in c2:
                     codes[name] = c2[alt]
     budget, events, checks = [DOC_BUDGET], [], []
+    stale = set()   # 이번에 다시 읽어 비교했는데 새 줄이 없어진 대목의 옛 사건 id — 앞 실행 사건을 이어 붙이지 않는다
     since_month, now_month = (base_year, int(MONTH[base_report])), (now.year, now.month)
     since = (now - dt.timedelta(days=430)).strftime("%Y%m%d")
     streak, stopped = 0, False
@@ -746,6 +748,8 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
         kept = notes.get(short) or {}
         # 대목을 못 찾았던 보고서는 소제목 규칙이 바뀌면 한 번 다시 읽는다(VERSION을 올려 40곳을 다 다시 받지 않게)
         reread = bool(kept.get("missing")) and kept.get("rule", 1) != MISSING_RULE
+        # 소송 대목 끝 규칙이 바뀌면 소송 새 줄이 있던 보고서만 한 번 다시 읽는다(12-24: HD현대일렉트릭 소송 줄에 채무보증 표가 섞여 저장돼 있었다)
+        reread = reread or (bool((kept.get("new") or {}).get("suit")) and kept.get("suitRule", 0) != SUIT_RULE)
         if kept.get("rcept") == rcept and kept.get("status") == "ok" and kept.get("v") == VERSION and not reread:
             checks.append({"source": short, "status": "ok", "returned": sum(len(v) for v in (kept.get("new") or {}).values()), "note": "앞서 읽음"})
             continue
@@ -796,7 +800,7 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
         url = f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept}"
         notes[short] = {"v": VERSION, "period": period, "rcept": rcept, "filed": filed, "baseRcept": base_rcept or kept.get("rcept"), "status": "ok", "readAt": stamp, "url": url,
                         "found": sorted(k for k, v in csec.items() if v is not None), "missing": sorted(set(MUST) - set(csec)), "omitted": sorted(omitted),
-                        "nobase": sorted(nobase), "rule": MISSING_RULE, "lines": {k: len(v) for k, v in csec.items() if v is not None}, "new": new, "keys": keys}
+                        "nobase": sorted(nobase), "rule": MISSING_RULE, "suitRule": SUIT_RULE, "lines": {k: len(v) for k, v in csec.items() if v is not None}, "new": new, "keys": keys}
         # 늦게 읽은 것(late): 감시를 처음 돌릴 때와 접수 이틀 뒤에야 읽은 보고서 — 화면에는 보이지만 즉시 알림은 걸지 않는다
         try:
             age = (now.date() - dt.datetime.strptime(str(filed), "%Y%m%d").date()).days
@@ -813,6 +817,7 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
                 if prior.get("late"):
                     ev["late"] = True
             events.append(ev)
+        stale |= {f"rptnote:{code}:{period}:{sec}" for sec, lines in csec.items() if lines is not None and sec not in omitted and sec not in nobase and sec not in new}
         checks.append({"source": short, "status": "ok", "returned": sum(len(v) for v in new.values()), "missing": sorted(set(MUST) - set(csec)), "omitted": sorted(omitted)})
     invest_checks = []
     if invest and not stopped:
@@ -820,7 +825,7 @@ def run(key, *, now=None, year=None, report=None, previous=None, get=None, sleep
         events += inv_events
     ids = {e["id"] for e in events}
     cutoff = (now - dt.timedelta(days=120)).isoformat()
-    events += [e for e in old_events if e["id"] not in ids and str(e.get("detectedAt") or "") >= cutoff
+    events += [e for e in old_events if e["id"] not in ids and e["id"] not in stale and str(e.get("detectedAt") or "") >= cutoff
                and not (invest and not stopped and ":inv" in e["id"] and e["id"].split(":")[2] == period)]   # 이번 기간 출자 사건은 위에서 다시 정했다(DART가 멈춘 실행은 지킨다)
     events = link_group_moves(events)
     bad = [c for c in checks if c["status"] in ("failed", "partial")]
