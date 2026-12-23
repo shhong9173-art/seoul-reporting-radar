@@ -26,7 +26,7 @@ import { ageNote, failedCheck, handleIngest, lastReturnedWatch, returnedWatch, w
 import { catchUpDue, dueAt, newsDue, nextSlot, outageDue, rerunDue, rerunLine, runSchedule, slotNear, SLOTS, usEasternOffsetH } from '../cloudflare/dispatch.mjs';
 import { failStreak, mergeRuns, outageCandidates, outageDoc, pickReason, pollDue, rerunCandidates } from '../cloudflare/gh_runs.mjs';
 import { memoGloss, productKo, tradePoint, dgtrCaseNote, dgtrDocNote, focusCut, staleNoticeLine, stripLetterhead, rateText, rateChangeText, frStage, frWeight, frOrder } from '../cloudflare/overseas.mjs';
-import { nbimSection, usLinkLine, identityNote, beforeBuild, leadSpan, uncheckedSince, fuelName, foldInsolvency } from '../cloudflare/overseas.mjs';
+import { nbimSection, usLinkLine, identityNote, beforeBuild, leadSpan, uncheckedSince, fuelName, foldInsolvency, mxRowDates } from '../cloudflare/overseas.mjs';
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { euProceedingLines } from '../cloudflare/ahead.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
@@ -9025,7 +9025,7 @@ test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕
       gaceta: '60/26', section: 'PROYECTOS INGRESADOS AL PEIA EN LA DGIRA, DEL 03 AL 09 DE DICIEMBRE DE 2026', promovente: 'POSCO MEXICO S.A. DE C.V.',
       snippet: '2 TAMAULIPAS ALTAMIRA 28TM2026I0031 POSCO MEXICO S.A. DE C.V. AMPLIACION DE LINEA DE GALVANIZADO MIA.-PARTICULAR 30-NOV-26', url, firstSeen: now, lastSeen: now },
     { id: 'mx:05CO2026I0099:26-59', country: '멕시코', company: '현대모비스', code: '05CO2026I0099', kindKo: '연방 환경영향평가 결정', tier: 'B', matchedBy: '신청인', spanEnd: '2026-12-03',   // 12-19: 머리 날짜 못 읽은 호 — 절 기간 끝
-      gaceta: '59/26', section: 'RESOLUTIVOS EMITIDOS', promovente: 'HYUNDAI MOBIS MEXICO S. DE R.L. DE C.V.', snippet: '1 COAHUILA RAMOS ARIZPE 05CO2026I0099 HYUNDAI MOBIS MEXICO S. DE R.L. DE C.V. PLANTA DE MODULOS',
+      gaceta: '59/26', section: 'RESOLUTIVOS EMITIDOS', promovente: 'HYUNDAI MOBIS MEXICO S. DE R.L. DE C.V.', snippet: '1 COAHUILA RAMOS ARIZPE 05CO2026I0099 HYUNDAI MOBIS MEXICO S. DE R.L. DE C.V. PLANTA DE MODULOS MIA PARTICULAR 14/MAY/25 28/NOV/26 30 AÑOS -',
       url: url.replace('0060', '0059'), baseline: true, firstSeen: now, lastSeen: now },
     { id: 'mx:19NL2026I0007:26-60', country: '멕시코', company: '기아', code: '19NL2026I0007', kindKo: '연방 환경영향평가 신청 접수', tier: 'C', matchedBy: '사업 설명 언급', posted: '2026-12-10',
       gaceta: '60/26', section: 'PROYECTOS INGRESADOS AL PEIA', promovente: 'PROVEEDORA DEL NORTE S.A. DE C.V.', snippet: '3 NUEVO LEON PESQUERIA 19NL2026I0007 PROVEEDORA DEL NORTE S.A. DE C.V. NAVE INDUSTRIAL PARA SUMINISTRO A KIA MEXICO',
@@ -9046,6 +9046,9 @@ test('해외 공장 환경영향평가 멕시코(eu-site-permits mx, 12-08): 멕
   assert.match(p, /\] 출입처 공고 2건\n {3}멕시코: 원천 ok · 마지막 관보 60호 · 이번에 읽은 호 1\(사업 열쇠 37줄\) · 새 출입처 줄 2\n/);
   assert.match(p, /- \[신규\] 2026-12-10 · A · 포스코 · 멕시코 · 연방 환경영향평가 신청 접수 · 사업 열쇠 28TM2026I0031 · 관보 60\/26호\n {3}신청인 칸 「POSCO MEXICO S\.A\. DE C\.V\.」 · 절 「PROYECTOS INGRESADOS AL PEIA EN LA DGIRA, DEL 03 AL 09 DE DICIEMBRE DE 2026」\n {3}대목 「2 TAMAULIPAS ALTAMIRA 28TM2026I0031 POSCO MEXICO[^」]*」\n {3}원문: https:\/\/sinat\.semarnat\.gob\.mx:8443\/Gacetas\/archivos2026\/gaceta_0060-26\.pdf/);
   assert.match(p, /- \[기준선\] 게재일 미기재\(절에 적힌 기간 끝 2026-12-03\) · B · 현대모비스 · 멕시코 · 연방 환경영향평가 결정 · 사업 열쇠 05CO2026I0099 · 관보 59\/26호/);
+  // 12-24: 결정 줄의 날짜 칸을 서기로 — 신청 접수 줄(날짜 하나)에는 붙이지 않는다
+  assert.match(p, /관보 59\/26호\n[^\n]*\n   대목 「[^\n]*」\n   줄에 적힌 날짜 2025-05-14 · 2026-11-28 — 결정 표 칸 순서로 보면 접수일·결정일\(표 머리는 원문 PDF로 확인\)\n/);
+  assert.equal((p.match(/줄에 적힌 날짜/g) ?? []).length, 1);
   assert.match(p, /\(참고\(C\) 공고 1건 숨김 — [^\n]*·멕시코 사업 설명에만 이름: include_routine=true\)/);
   assert.doesNotMatch(p, /PROVEEDORA/);
   const all = (await call('partner_filings', { source: 'EIA', include_routine: true }, opts)).text;
@@ -16306,4 +16309,11 @@ test('India DGTR line drops the table status cell from the case title 12-24', ()
   // 다른 나라 줄·구분 칸이 없는 줄은 그대로
   assert.equal(lineText({ pageId: 'in-dgtr', text: 'Anti-dumping investigation concerning Y' }), 'Anti-dumping investigation concerning Y');
   assert.equal(lineText({ pageId: 'uk-tra', text }), text);
+});
+
+test('Mexico gazette row dates read from Spanish month abbreviations 12-24', () => {
+  assert.deepEqual(mxRowDates('25 NUEVO LEÓN PESQUERÍA 19NL2024ED049 KIA MÉXICO, S. A. DE C. V. KIA SOLAR PANEL MIA PARTICULAR 25/OCT/24 02/DIC/26 25 AÑOS -'), ['2024-10-25', '2026-12-02']);
+  assert.deepEqual(mxRowDates('… GALVANIZADO MIA.-PARTICULAR 30-NOV-26'), ['2026-11-30']);
+  assert.deepEqual(mxRowDates('사업 열쇠 19NL2024ED049 · 2026-12-02 · 1/2'), []);
+  assert.deepEqual(mxRowDates(undefined), []);
 });

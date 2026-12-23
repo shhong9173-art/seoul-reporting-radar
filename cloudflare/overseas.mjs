@@ -531,6 +531,20 @@ export function freshEventIds(doc, key = (e) => e.id, days = NEW_EVENT_DAYS) {
 // 제목에 회사 이름이 없는 공고가 많아 수집기가 새 PDF 표의 신청인(Navrhovateľ)·사업 이름을 읽는다. 본문 언급(이웃 공장 등, C)은 include_routine으로.
 const HU_SEARCH = 'https://kormanyhivatalok.hu/dokumentumtar?combine=Hankook';   // 수집기(scripts/eu_site_permit_watch.py HU_LIST)가 읽는 검색 목록
 
+// 12-24: 멕시코 결정 줄의 날짜 칸(「… KIA SOLAR PANEL MIA PARTICULAR 25/OCT/24 02/DIC/26 25 AÑOS」)이 대목 안에 스페인어 약어로만 있어
+// 게재일 미기재 줄에서 언제 낸 사업인지·언제 결정됐는지 바로 안 보였다 — 줄의 날짜를 서기로 풀어 따로 적는다(칸 이름은 원문 표 머리)
+const MX_MONTHS = { ENE: 1, FEB: 2, MAR: 3, ABR: 4, MAY: 5, JUN: 6, JUL: 7, AGO: 8, SEP: 9, SEPT: 9, OCT: 10, NOV: 11, DIC: 12 };
+export function mxRowDates(snippet) {
+  const out = [];
+  for (const m of String(snippet ?? '').matchAll(/(?<![\d/])(\d{1,2})[/-](ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEPT?|OCT|NOV|DIC)[/-](\d{2}|\d{4})(?![\d/])/gi)) {
+    const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    const d = Number(m[1]);
+    if (d < 1 || d > 31) continue;
+    out.push(`${y}-${String(MX_MONTHS[m[2].toUpperCase()]).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+  }
+  return out;
+}
+
 export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = null, all = false) {
   // 12-07 2판: 체코 환경영향평가 정보시스템(CENIA IS EIA) 최근 변경 목록도 — 현대차 체코(노쇼비체)·현대모비스·넥센타이어(자테츠)·현대제철 체코·두산스코다파워
   // 12-07 3판: 헝가리 정부 기관 문서고의 한국타이어 공고(라찰마시 공장 — 환경·소방·용수·건축 허가)
@@ -593,6 +607,8 @@ export function euSiteSection(doc, q = '', limit = 20, onlyNew = false, ctx = nu
       const facts = [x.promovente && `${x.matchedBy === '신청인' ? '신청인 칸' : '열쇠 뒤 칸(출입처는 신청인이 아님)'} 「${x.promovente}」`, x.section && `절 「${clipText(x.section, 120)}」`].filter(Boolean);
       if (facts.length) out.push(`   ${facts.join(' · ')}`);
       if (x.snippet) out.push(`   대목 「${clipText(x.snippet, 300)}」`);
+      const mxDates = mxRowDates(x.snippet);
+      if (/결정/.test(x.kindKo ?? '') && mxDates.length === 2) out.push(`   줄에 적힌 날짜 ${mxDates.join(' · ')} — 결정 표 칸 순서로 보면 접수일·결정일(표 머리는 원문 PDF로 확인)`);
       if (x.stale) out.push('   게재 14일 넘어 처음 보인 줄 — 목록에만(레이더에 안 올림)');
       out.push(`   원문: ${x.url}`);
       continue;
