@@ -3054,6 +3054,22 @@ async function buildingSection(ctx, q, days, limit) {
   return out;
 }
 
+// 12-24 운영: 서울회생법원이 같은 날 주식회사 디씨티 파산 선고를 사건번호 둘(2026하합 2189·2025회합 275 — 회생 사건 폐지 뒤 파산)로
+// 따로 공고해 같은 회사·같은 단계 줄이 두 번 떴다 — 회사·법원·단계·게시일이 같으면 한 줄로 묶고 사건번호를 모두 적는다(id는 그대로)
+export function foldInsolvency(rows) {
+  const out = [];
+  const at = new Map();
+  for (const e of rows) {
+    const k = [e.company, e.court, e.kind, e.posted].join('|');   // radar_today(digest.mjs insGroups)와 같은 열쇠 — 줄은 등급 순으로 들어와 첫 줄이 가장 높은 등급
+    const i = at.get(k);
+    if (i == null || !e.posted) { at.set(k, out.length); out.push({ ...e }); continue; }
+    const first = out[i];
+    first.caseNos = [...(first.caseNos ?? [first.caseNo].filter(Boolean)), e.caseNo].filter(Boolean);
+    first.isNew = first.isNew || e.isNew;
+  }
+  return out;
+}
+
 // Court insolvency notices of beat-industry manufacturers (kr-insolvency feed), shown under kr_official (no new connector tool).
 async function insolvencySection(ctx, q, days, limit) {
   const doc = await readFeed(ctx, 'kr-insolvency');
@@ -3067,15 +3083,15 @@ async function insolvencySection(ctx, q, days, limit) {
   const all = (doc.events ?? []).filter((e) => String(e.posted ?? e.firstSeen).slice(0, 10) >= from
     && matches(q, e.company, e.court, e.kind, e.industry?.label, e.industry?.product, e.industry?.industry, e.watch?.beat));
   const rank = { A: 0, B: 1, C: 2 };
-  const rows = all.filter((e) => q || e.tier !== 'C').sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3)
-    || String(b.posted ?? '').localeCompare(String(a.posted ?? '')));
-  const minor = all.length - rows.length;
+  const rows = foldInsolvency(all.filter((e) => q || e.tier !== 'C').sort((a, b) => (rank[a.tier] ?? 3) - (rank[b.tier] ?? 3)
+    || String(b.posted ?? '').localeCompare(String(a.posted ?? ''))));
+  const minor = all.filter((e) => !(q || e.tier !== 'C')).length;
   const out = [`\n[협력사 회생·파산 · 대법원 회생·파산 공고(법원 ${courts.length}곳 목록)·회생회사 M&A 공고 · 공고 최근 ${days}일] 출입 업종 ${rows.length}건${minor ? ` · 이름 낱말만 ${minor}건(company 낱말로 보기)` : ''} · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
     `원천: 법원 목록 ${courts.length - bad.length}/${courts.length} 정상${bad.length ? `(미확인: ${bad.slice(0, 4).map((c) => `${c.source}(${c.error ?? c.status})`).join(', ')})` : ''} · ${other.map((c) => `${c.source} ${c.status}${c.pending ? `(업종 조회 대기 ${c.pending}곳 — 다음 실행)` : ''}${c.error ? `(${c.error})` : ''}`).join(' · ')}${doc.watchlistSize ? ` · 협력사 명단 ${doc.watchlistSize}곳` : ' · 협력사 명단 비어 있음'}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`)];
   for (const e of rows.slice(0, limit)) {
     const ind = e.industry ?? {};
-    out.push(`\n${e.tier ? `${e.tier} · ` : ''}${e.isNew ? '[신규] ' : ''}${e.posted ?? '게시일 미상'} · ${e.kind} · ${e.company} · ${e.court}${e.caseNo ? ` ${e.caseNo}` : ''}${e.division ? `(${e.division})` : ''}`);
+    out.push(`\n${e.tier ? `${e.tier} · ` : ''}${e.isNew ? '[신규] ' : ''}${e.posted ?? '게시일 미상'} · ${e.kind} · ${e.company} · ${e.court}${e.caseNos?.length > 1 ? ` ${e.caseNos.join('·')}(같은 날 공고 ${e.caseNos.length}건)` : e.caseNo ? ` ${e.caseNo}` : ''}${e.division ? `(${e.division})` : ''}`);
     out.push(`   잡힌 사실: 공고 「${e.title}」${ind.label ? ` · 공장등록 업종 ${ind.label}${ind.code ? `(${ind.code}${ind.industry ? ` ${ind.industry}` : ''})` : ''}` : ''}${ind.product ? ` · 주생산품 ${uniqueList(ind.product)}` : ''}${ind.employees != null ? ` · 종업원 ${ind.employees}명` : ''}${ind.address ? ` · ${ind.address}` : ''}${ind.factories > 1 ? ` · 같은 이름 등록 공장 ${ind.factories}곳` : ''}${identityNote(ind)}${e.watch ? ` · 협력사 명단: ${[e.watch.beat, e.watch.relation, e.watch.evidence].filter(Boolean).join(' · ')}` : ''}${!ind.label && !e.watch ? ' · 공장등록 없음(이름 낱말만)' : ''}`);
     out.push(`   원문: ${e.url ?? e.listUrl}${e.url && e.listUrl ? ` (안 열리면 ${e.listUrl} 에서 법원·사건번호로 검색)` : ''}`);
   }
