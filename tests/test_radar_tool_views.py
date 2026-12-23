@@ -871,6 +871,23 @@ class IndustryHuntIds(unittest.TestCase):
             self.assertEqual(len({r["id"] for r in built["items"]}), built["count"])
 
 
+    def test_first_seen_survives_id_change_for_same_document_12_23(self):
+        # 12-23: 11-23 미 관보 냉연 고시가 합쳐진 원천이 바뀌어 id가 바뀌자 firstSeen이 오늘로 — '최근 14시간 새로 잡힌 것'에 올라왔다
+        lead = {"source": "나라장터 공공조달", "headline": "변전소 개량 공사", "fact": "조달청 공개 입찰공고",
+                "url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01920301&bidPbancOrd=000", "verification": "확인"}
+        with tempfile.TemporaryDirectory() as d:
+            write(d, "digests/industry_official_hunt_latest.json", {"leads": [lead]})
+            first = v.build_clues(Path(d), NOW)
+            row = first["items"][0]
+            prev = {"items": [dict(row, id="other-source-id", firstSeen="2026-12-14T07:49:47+09:00")]}
+            again = v.build_clues(Path(d), NOW + timedelta(days=9), previous=prev)
+            self.assertEqual(again["items"][0]["firstSeen"], "2026-12-14T07:49:47+09:00")   # 같은 주소 — 처음 본 시각 이어 받음
+            same = v.build_clues(Path(d), NOW + timedelta(days=1), previous={"items": [dict(row, firstSeen="2026-12-15T01:00:00+09:00")]})
+            self.assertEqual(same["items"][0]["firstSeen"], "2026-12-15T01:00:00+09:00")   # 같은 id는 그대로
+            fresh = v.build_clues(Path(d), NOW + timedelta(days=1), previous={"items": [dict(row, id="x", url="https://other", firstSeen="2026-12-01T00:00:00+09:00")]})
+            self.assertEqual(fresh["items"][0]["firstSeen"], (NOW + timedelta(days=1)).isoformat(timespec="seconds"))   # 다른 문서는 새로
+
+
 class Hs6Monthly(unittest.TestCase):
     def series(self, last_export, last_import=1e6):
         mon = {}
