@@ -12959,7 +12959,12 @@ test('kr local notices: a beat plant notice in a city is A, a city baseline is h
   doc.healthNote = '직접 조회 실패·일부 실패가 잦은 시·군: 평택시 3/20번 — 기자 컴퓨터 대신 수집 후보(추가는 기자 결정, 실패한 날 그 시·군 0건은 미확인)';
   await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
   const r3 = await call('radar_today', { hours: 72 }, opts);
-  assert.match(r3.text, /^- 지자체 고시·공고: 직접 조회 실패·일부 실패가 잦은 시·군: 평택시 3\/20번 — 기자 컴퓨터 대신 수집 후보\(추가는 기자 결정, 실패한 날 그 시·군 0건은 미확인\)$/m);
+  // 12-23: 제안은 안내 줄(· ) — 확인할 곳(⚠)으로 세지 않는다(같은 감시가 실패 줄과 제안 줄로 두 번 세였다)
+  assert.match(r3.text, /^· 지자체 고시·공고: 직접 조회 실패·일부 실패가 잦은 시·군: 평택시 3\/20번 — 기자 컴퓨터 대신 수집 후보\(추가는 기자 결정, 실패한 날 그 시·군 0건은 미확인\)$/m);
+  assert.doesNotMatch(r3.text, /^- 지자체 고시·공고: 직접 조회 실패·일부 실패가 잦은/m);
+  const h3 = await call('radar_health', {}, opts);
+  assert.match(h3.text, /^\[기자 전용\] · 지자체 고시·공고: 직접 조회 실패·일부 실패가 잦은 시·군: 평택시/m);
+  assert.doesNotMatch(h3.text, /⚠ 지자체 고시·공고: 직접 조회 실패·일부 실패가 잦은/);
   assert.match(r3.text, /#3 TANK 토건공사\]」 · 건축과 · 등록 2026-10-25 · 첨부 개요: 공사기간 2026\. 9\. ~ 2027\. 2\. · 착공일 2026\. 9\. 8\. · 발주자\/시공자 고려아연\(주\) \/ 서동건설산업\(주\) · 규모 철근콘크리트구조 지상1층 — 제목·본문·첨부 개요 자동 추출/);
   const t3 = await call('kr_official', { section: 'local', company: '고려아연' }, opts);
   assert.match(t3.text, /\n직접 조회 실패·일부 실패가 잦은 시·군: 평택시 3\/20번 — 기자 컴퓨터 대신 수집 후보/);
