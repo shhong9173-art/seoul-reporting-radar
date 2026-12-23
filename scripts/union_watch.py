@@ -61,8 +61,14 @@ A_WORDS = re.compile(r"사망|숨져|숨진|중대재해|끼임|추락|폭발|�
                      r"원청\s?교섭|교섭\s?거부|불법\s?파견|직장\s?폐쇄|감산|휴업|공장\s?이전|철수")
 
 
+# 12-23: 12-12 머리 칸 건너뛰기 뒤 실제로 잡힌 금속노조 글 셋(한국지엠지부 12-14·12-15·12-16) 모두 '앞부분'이 여전히 제목·배포 머리·
+# 휴대전화로 시작했다 — 보이는 글자로는 시험과 똑같아 제목 대조·전화번호 찾기가 둘 다 빗나간 것으로 보아, 눈에 안 보이는 글자(폭 없는
+# 빈칸 U+200B·BOM·줄표 대용 문자)를 의심한다(원문 바이트는 여기서 못 열어 미확인). 본문·제목에서 폭 없는 글자를 지운다.
+INVISIBLE = re.compile(r"[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]")
+
+
 def tidy(s):
-    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s or ""))).strip()
+    return re.sub(r"\s+", " ", INVISIBLE.sub("", html.unescape(re.sub(r"<[^>]+>", " ", s or "")))).strip()
 
 
 def beats_in(text):
@@ -198,14 +204,14 @@ def core_title(title):
 # 보도자료 머리 연락처 칸: '…배포 | 지부장 … | 전화 … | 담당 … 010-0000-0000 | 텔레그램 t.me/…' — 12-12 운영: 금속노조 글 넷 모두
 # '앞부분' 240자 가운데 절반 넘게가 제목 되풀이·배포 머리·대변인 전화번호였다. 머리 칸 낱말이 앞에 있을 때만, 첫 400자 안의
 # 마지막 연락처(휴대전화·전자우편·텔레그램 주소) 뒤에서 본문을 시작한다.
-CONTACT = re.compile(r"01\d[-.\s)]?\d{3,4}[-.\s]?\d{4}|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|t\.me/\S+")
+CONTACT = re.compile(r"01\d[-\u2010-\u2015\u2212.\s)]?\d{3,4}[-\u2010-\u2015\u2212.\s]?\d{4}|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|t\.me/\S+")
 HEAD_WORD = re.compile(r"배포|대변인|담당|전화|전송|지부장|위원장")
 
 
 def body_lead(body, title=""):
     """본문 앞부분: 제목 되풀이·보도자료 머리 연락처 칸을 건너뛴 본문(머리 칸이 없으면 그대로)."""
-    b = str(body or "").strip()
-    t = re.sub(r"\s+", " ", str(title or "")).strip()
+    b = INVISIBLE.sub("", str(body or "")).strip()
+    t = re.sub(r"\s+", " ", INVISIBLE.sub("", str(title or ""))).strip()
     if t and re.sub(r"\s+", " ", b[:len(t) + 20]).startswith(t):
         cut = len(t)
         while cut < len(b) and re.sub(r"\s+", " ", b[:cut]).strip() != t:
@@ -299,7 +305,13 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
             tier = tier_of(post["title"], post["body"], bool(in_title), comps)
             pid = f"un:{bo}:{wid}"
             m = next(rx.search(post["body"]) for k, rx in BEAT_RX if k == comps[0]) if not in_title and comps else None
-            excerpt = (post["body"][max(0, m.start() - 80): m.end() + 160] if m else body_lead(post["body"], post["title"])[:240]).strip()
+            lead = body_lead(post["body"], post["title"])
+            # 이름이 본문에만 있으면 이름 앞뒤를 보이되, 그 이름이 머리 칸(지부 이름 '한국지엠지부' 등)에만 걸리면 머리 칸 뒤에서 다시 찾는다
+            # (12-15 「[취재요청] 부평 자동차 공장 아카이빙…」: 앞부분이 제목·배포 머리·휴대전화로 시작)
+            off = len(post["body"]) - len(lead) if lead and post["body"].endswith(lead) else 0
+            if m and m.start() < off:
+                m = next(rx.search(post["body"], off) for k, rx in BEAT_RX if k == comps[0])
+            excerpt = (post["body"][max(off, m.start() - 80): m.end() + 160] if m else lead[:240]).strip()
             rec = {"id": pid, "board": label, "title": post["title"][:200], "date": post["date"], "companies": comps, "company": comps[0],
                    "tier": tier, "inTitle": bool(in_title), "excerpt": excerpt[:260], "url": f"{base}/bbs/board.php?bo_table={bo}&wr_id={wid}",
                    "firstSeen": stamp}
