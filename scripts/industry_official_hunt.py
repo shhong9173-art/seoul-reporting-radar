@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from datetime import datetime,timezone,timedelta
+METRIC_TABLE={"productionCapacity":"생산능력","productionActual":"생산실적","orderBacklog":"수주잔고","segmentSales":"매출"}
 def build(sources,g2b=None,g2b_status=None):
  feeds=[];leads=[]
  for name,data,key in sources:
@@ -27,7 +28,10 @@ def build(sources,g2b=None,g2b_status=None):
              " 동일기간·단위 숫자 "+str(row.get("priorValue"))+" → "+str(row.get("currentValue"))+
              " ("+str(row.get("unit"))+")",
       "url":row["sourceUrls"][-1],
-      "verification":"원문 숫자 변동과 실제 물량·생산능력 확대·기보도/기업 설명 구분"})
+      "verification":"원문 숫자 변동과 실제 물량·생산능력 확대·기보도/기업 설명 구분",
+      # 12-24 단독 심사: 「한국타이어앤테크놀로지 · 생산설비 — 65510 → 43158 (백만원)」이 생산능력 표인지 생산실적 표인지,
+      # 어느 부문 표인지(기타부문-일반기계) 줄에 없었다 — 같은 회사·같은 행 이름이 두 표에 다 있다
+      "table":METRIC_TABLE.get(row.get("topic"),""),"entity":str(row.get("reportingEntity") or "")})
    elif name=="CUSTOMS_FIVE":
     leads.append({"source":name,"headline":str(row.get("name")),
       "fact":"관세청 구분별 공개 집계("+str(row.get("period"))+") · 기업 실적 아님",

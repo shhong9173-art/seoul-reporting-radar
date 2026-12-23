@@ -21,6 +21,10 @@ class Sources(unittest.TestCase):
   self.assertEqual(doc["feeds"][0]["status"],"ready")
   self.assertIn("숫자",doc["leads"][0]["fact"])
   self.assertIn("실제 물량",doc["leads"][0]["verification"])
+  self.assertEqual((doc["leads"][0]["table"],doc["leads"][0]["entity"]),("",""))   # 표 종류 없는 옛 줄
+  rows[0][1]["items"][0].update(topic="productionActual",reportingEntity="LSELECTRIC")
+  lead=h.build(rows)["leads"][0]
+  self.assertEqual((lead["table"],lead["entity"]),("생산실적","LSELECTRIC"))
  def test_g2b_tender_requires_current_validated_provider_status(self):
   sample={"generatedAt":"2026-10-13T15:00:00+09:00",
           "notices":[{"title":"초고압 변압기 조달 공고","noticeId":"R26BK0012345","demandAgency":"한전",

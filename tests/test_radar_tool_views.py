@@ -155,6 +155,18 @@ class Views(unittest.TestCase):
                          [("2026-11-11", "20261111000194"), (None, None), (None, "20261399000001")])
         self.assertEqual(rows[0]["id"], v.clue_id("DART_METRIC", "20261111000194"))  # id는 예전 그대로
 
+    def test_metric_lead_title_names_table_and_segment_12_24(self):
+        # 12-24 단독 심사: 한국타이어 「생산설비 65510 → 43158 (백만원)」 — 생산실적 표(기타부문-일반기계)인지 줄만 봐선 몰랐다
+        rows = v.from_industry_hunt({"leads": [
+            {"source": "DART_METRIC", "headline": "한국타이어앤테크놀로지 · 생산설비",
+             "fact": "공식 2025→2026 동일기간·단위 숫자 65510 → 43158 (백만원)", "table": "생산실적", "entity": "기타부문-일반기계",
+             "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113000671"},
+            {"source": "DART_METRIC", "headline": "기아 · 완 성 차/인도공장", "fact": "공식 2025→2026 동일기간·단위 숫자 273000 → 324000 (대)",
+             "table": "생산능력", "entity": "", "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261114000001"}]})
+        self.assertEqual(rows[0]["title"], "한국타이어앤테크놀로지 · 생산설비 — 공식 2025→2026 동일기간·단위 숫자 65510 → 43158 (백만원) · 생산실적 표(기타부문-일반기계)")
+        self.assertTrue(rows[1]["title"].endswith("(대) · 생산능력 표"))
+        self.assertEqual(rows[0]["id"], v.clue_id("DART_METRIC", "20261113000671"))   # id는 접수번호로 — 그대로
+
     def test_non_filing_scoop_items_keep_their_label(self):
         rows = v.from_scoop({"items": [{"id": "c6", "kind": "인허가·환경", "title": "고려아연 온산 새 설비 공고", "companies": ["고려아연"],
                                         "originalSource": "울주군", "originalSourceUrl": "https://www.ulju.ulsan.kr/x",
