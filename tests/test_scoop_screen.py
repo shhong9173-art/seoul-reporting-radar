@@ -1144,6 +1144,9 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.patent_terms("인공지능을 이용한 가상 엔진음 생성 장치 및 그 방법", "현대모비스"), ["인공지능", "가상", "엔진음"])
         self.assertEqual(s.patent_terms("배터리를 포함한 차량 및 이를 통한 충전 방법", "기아"), ["배터리", "충전"])
         self.assertEqual(s.patent_terms("로봇 관절용 토크 센서", "기아"), ["토크", "로봇", "관절", "센서"])     # 그대로
+        # 12-24: '함유'도 꾸밈말 — "기아 함유" 대신 고분자·재가공으로 찾는다
+        self.assertEqual(s.patent_terms("황-함유 고분자의 재가공 방법", "기아"), ["고분자", "재가공"])
+        self.assertEqual(s.patent_terms("니켈 함유된 양극재", "기아"), ["니켈", "양극재"])
 
     def test_buzz_patent_is_ranked_up_dated_and_labelled_12_18(self):
         # 12-18: 화제성 특허(radar_tool_views.patent_buzz)는 강도 1.5, 공개일 이후 기사만 대조, 제목 뒤에 왜 골랐는지
