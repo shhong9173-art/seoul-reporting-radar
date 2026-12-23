@@ -424,7 +424,9 @@ def sections(text):
                 body["suit"] = []   # 대목 전체가 '해당사항 없습니다' — 0건으로 읽은 것(못 찾음이 아니다)
             if m:
                 rest = block[m.start():]
-                stop = re.search(r"견질\s*또는\s*담보|담보용\s*어음|채무\s*보증\s*현황|채무\s*인수\s*약정", rest[20:])
+                # 12-24 radar_today: HD현대일렉트릭 3분기보고서의 '나. 보증 및 약정 현황 (1) … 채무보증 및 이행보증 내역' 표
+                # (중국 법인 운영자금 지급보증 CNY 49,500)가 '채무보증 현황'에 안 걸려 '앞 보고서에 없던 소송' 줄로 나왔다
+                stop = re.search(r"견질\s*또는\s*담보|담보용\s*어음|채무\s*보증\s*(?:현황|및|내역)|보증\s*및\s*약정|채무\s*인수\s*약정", rest[20:])
                 got = units(rest[:20 + stop.start()] if stop else rest)
                 body["suit"] = None if not got and BOILER.search(clean(rest)[:400]) else got
     # 주석마다 제목 표시가 없는 보고서: 본문에서 '31. 보고기간후사건' 같은 소제목을 찾아 다음 제목 전까지
