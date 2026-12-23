@@ -1512,18 +1512,20 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
                 # '4개 중 2개' A가 193번('가동중지')과 5번('기기점검', 값 0.12)으로 났다. 측정기 점검 중인 배출구의 낮은 값은 설비 멈춤 근거가 아니다.
                 inst = [c for c in stopped if (stacks[c].get("status") or [None])[0] in INSTRUMENT_STATUS]
                 real = [c for c in stopped if c not in inst]
+                # 배출구 멈춤 신호도 같다 — 12-24 00:20 운영: 동국제강(인천) 9번 '기기점검'(값 0.29)이 멈춤 신호 C로 났고 '5개 중 멈춤 3개'에 셌다
+                newly = [c for c in newly if c not in inst]
                 if len(real) >= 2 and len(real) / len(meaningful) >= 0.5:
                     emit(f"stk:down:{sid}:{day}", "사업장 가동 중단 신호", "A", comp["company"], name,
                          f"{name}: 평소 움직이던 배출구 {len(meaningful)}개 중 {len(stopped)}개가 {STOP_RUNS}번 연속 평소의 10% 아래 — "
                          + ", ".join(desc(c) for c in stopped[:6]) + " · 설비 정지·정비·측정기 점검일 수 있음(회사 확인)"
                          + (f" — 측정기 쪽 상태 {len(inst)}개({', '.join(c + '번' for c in inst[:6])})는 멈춤 수에 넣지 않고도 절반 이상" if inst else ""))
                 # 배출구 100개 넘는 제철소에서 2개 멈춤은 일상 정비일 수 있다(10-31 포스코 광양 137개 중 2개 B) — 사업장 크기에 맞춘다
-                elif (len(newly) >= max(2, math.ceil(len(meaningful) * STOP_B_SHARE)) or any(c in top for c in newly)
+                elif newly and (len(newly) >= max(2, math.ceil(len(meaningful) * STOP_B_SHARE)) or any(c in top for c in newly)
                       or (len(newly) >= 2 and sum(judged[c][1] or 0 for c in newly) >= STOP_B_LOAD * (sum(v or 0 for v in meaningful.values()) or 1))):
                     told = announced_halts(fresh + events, sid, now)
                     early = told and all(c in told for c in newly)
                     emit(f"stk:stop:{sid}:{day}", "배출구 멈춤 신호", "C" if early else "B", comp["company"], name,
-                         f"{name}: 배출구 {len(newly)}개가 {STOP_RUNS}번 연속 평소의 10% 아래(사업장 전체 평소 움직이던 {len(meaningful)}개 중 멈춤 {len(stopped)}개) — "
+                         f"{name}: 배출구 {len(newly)}개가 {STOP_RUNS}번 연속 평소의 10% 아래(사업장 전체 평소 움직이던 {len(meaningful)}개 중 멈춤 {len(real)}개) — "
                          + ", ".join(desc(c) for c in newly[:6]) + " · 정비·점검일 수 있음(회사 확인)"
                          + (f" — 같은 배출구를 {min(told[c] for c in newly)[5:16].replace('T', ' ')} '가동중지 전환'(B)으로 먼저 알려 C" if early else ""))
             # 재가동은 실제로 평소 수준 값이 돌아온 배출구로만 센다(값 없이 판단 안 함이 된 것은 재가동이 아니다 — 11-17~11-21 OCI 군산
