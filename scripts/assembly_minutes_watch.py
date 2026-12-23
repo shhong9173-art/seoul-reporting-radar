@@ -143,19 +143,29 @@ def call(get, key, code, **params):
 LIST_RETRY_WAIT = 10
 LIST_RETRIES = 2
 TRANSIENT = ("ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout", "ChunkedEncodingError", "RemoteDisconnected")
+# 12-23: 열린국회정보에 아예 닿지 않는 실행(12-20~12-23 일곱 번)은 21일치 목록을 하나씩 40초씩 기다려 18분을 쓰고 실패했다.
+# 목록 조회가 LIST_OUTAGE_STOP번 잇달아 '닿지 않음'(연결 시간 초과·연결 실패)이면 남은 날짜와 국정감사 목록은 묻지 않고 건너뛴다.
+# 결과는 전과 같이 '실패·이전 결과 유지'이고, 건너뛴 날짜는 까닭에 따로 센다.
+LIST_OUTAGE_STOP = 3
+UNREACH_ERRS = ("ConnectTimeout", "ConnectionError")
 
 
 def meetings(get, key, now, sleep=time.sleep):
     """지켜보는 위원회의 회의록 [{pid, kind, committee, meeting, date, agenda, url}], 오류 목록."""
     out, errors = {}, []
     retries = [LIST_RETRIES]
+    down = [0]   # 잇달아 '닿지 않음'으로 끝난 목록 조회 수
+    skip = f"건너뜀(앞 {LIST_OUTAGE_STOP}번 연결 안 됨)"
 
     def ask(*a, **kw):
+        if down[0] >= LIST_OUTAGE_STOP:
+            return [], 0, skip
         rows, total, err = call(get, key, *a, **kw)
         if err in TRANSIENT and retries[0] > 0:
             retries[0] -= 1
             sleep(LIST_RETRY_WAIT)
             rows, total, err = call(get, key, *a, **kw)
+        down[0] = down[0] + 1 if err in UNREACH_ERRS else 0
         return rows, total, err
 
     for back in range(LOOKBACK_DAYS):
@@ -163,7 +173,8 @@ def meetings(get, key, now, sleep=time.sleep):
         page = 1
         while True:
             rows, total, err = ask(COMMITTEE, DAE_NUM=DAE, CONF_DATE=day, pIndex=page)
-            sleep(PAUSE)
+            if err != skip:
+                sleep(PAUSE)
             if err:
                 errors.append(f"{day[5:]}:{err}")
                 break

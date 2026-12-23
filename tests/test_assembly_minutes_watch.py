@@ -438,6 +438,41 @@ class AssemblyMinutesTest(unittest.TestCase):
         # 12-22: 실패 까닭이 로그·저장 결과에 남아야 한다(21일 목록 + 국정감사 목록)
         self.assertEqual(doc["checks"][0]["apiErrors"], {"TimeoutError": w.LOOKBACK_DAYS + 1})
 
+    def test_unreachable_list_stops_asking_after_a_few_12_23(self):
+        # 12-20~12-23: 열린국회정보에 닿지 않는 실행이 21일치를 하나씩 40초씩 기다려 18분을 쓰고 실패했다
+        class ConnectTimeout(Exception):
+            pass
+        asked = []
+
+        def get(url, **k):
+            asked.append(url)
+            raise ConnectTimeout("connect timeout")
+        doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None, extract=extract)
+        self.assertEqual(doc["status"], "failed")
+        lists = [u for u in asked if u.startswith(w.API + w.COMMITTEE) or u.startswith(w.API + w.AUDIT)]
+        self.assertEqual(len(lists), w.LIST_OUTAGE_STOP + w.LIST_RETRIES)   # 처음 3번(되묻기 2번 포함)만 묻는다
+        reasons = doc["checks"][0]["apiErrors"]
+        self.assertEqual(reasons["ConnectTimeout"], w.LIST_OUTAGE_STOP)
+        self.assertEqual(reasons[f"건너뜀(앞 {w.LIST_OUTAGE_STOP}번 연결 안 됨)"], w.LOOKBACK_DAYS + 1 - w.LIST_OUTAGE_STOP)
+
+    def test_one_unreachable_day_does_not_stop_the_list_12_23(self):
+        class ConnectTimeout(Exception):
+            pass
+        state = {"n": 0}
+
+        class R:
+            def json(self):
+                return {"RESULT": {"CODE": w.NO_DATA, "MESSAGE": "없음"}}
+
+        def get(url, **k):
+            state["n"] += 1
+            if state["n"] <= 4:   # 처음 두 날짜(되묻기 포함)만 닿지 않음 — 세 번째부터 회복
+                raise ConnectTimeout("connect timeout")
+            return R()
+        doc = w.run(NOW, None, key="k", get=get, sleep=lambda s: None, extract=extract)
+        self.assertNotEqual(doc["status"], "failed")
+        self.assertEqual(doc["checks"][0]["apiErrors"], {"ConnectTimeout": 2})
+
     def test_api_error_code_is_kept_as_reason(self):
         class R:
             def json(self):
