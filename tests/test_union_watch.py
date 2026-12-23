@@ -104,6 +104,23 @@ class Parse(unittest.TestCase):
         self.assertTrue(post["excerpt"].startswith("포스코 사내하청업체가"))
         self.assertNotIn("010-", post["excerpt"])
 
+    def test_body_lead_survives_invisible_chars_and_header_only_name_12_23(self):
+        # 12-23: 12-14~12-16 한국지엠지부 글 셋의 '앞부분'이 여전히 제목·배포 머리·휴대전화로 시작 — 폭 없는 빈칸·다른 줄표가 섞이면
+        # 제목 대조와 전화번호 찾기가 둘 다 빗나간다
+        z = "\u200b"
+        title = "[취재요청] 부평 자동차 공장 아카이빙 상영"
+        body = (f"[취재요청]{z} 부평 자동차 공장 아카이빙 상영 전국금속노동조합 한국지엠지부 2026년 12월 15일 배포 | 지부장 안규백 | "
+                f"취재 문의 : 엄상진 대외정책실장 010\u20113560{z}-3431 | https://www.example.kr 공장이 멈춘 뒤에도 무엇이 생산되는가? "
+                "부평 공장의 기록을 다룬 영화를 함께 본다.")
+        get, _ = fake({"ce_B12": kmwu_list(["220961"]), "bodo": kctfu_list("bodo", [])}, posts={**POSTS, ("ce_B12", "220961"): kmwu_post(title, body)})
+        prev = w.run(NOW, get=fake({"ce_B12": kmwu_list([]), "bodo": kctfu_list("bodo", [])})[0], sleep=lambda s: None)
+        doc = w.run(NOW + dt.timedelta(hours=3), prev, get=get, sleep=lambda s: None)
+        post = next(p for p in doc["posts"] if p["id"].endswith(":220961"))
+        self.assertFalse(post["inTitle"])                       # 이름(한국지엠)은 머리 칸 지부 이름에만
+        self.assertNotIn("배포", post["excerpt"])
+        self.assertNotIn("3431", post["excerpt"])
+        self.assertIn("공장이 멈춘 뒤에도", post["excerpt"])
+
     def test_names_and_tiers(self):
         self.assertEqual(w.beats_in("포스코퓨처엠 지회"), [])
         self.assertEqual(w.beats_in("포스코 노사, 임단협 본교섭 재개"), ["포스코"])
