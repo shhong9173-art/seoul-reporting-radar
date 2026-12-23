@@ -330,6 +330,25 @@ class WorkforceTest(unittest.TestCase):
         self.assertEqual(doc["scanStatus"], "complete")
 
 
+    def test_backfill_skips_a_failing_site_instead_of_stopping_12_23(self):
+        # 12-23 19:25·19:38 운영: 채우기 첫 사업장 이름 검색이 ConnectionError로 끊기자 채우기 전체가 멈췄다(API 5회)
+        r, d, p = world()
+        for name in ("현대제철(주)포항1공장", "기아(주)AutoLand화성", "현대제철주식회사당진공장"):
+            doc = w.run(CFG, now=NOW, api=FakeApi(r, d, p, down={name}), clock=Clock())
+            done = {s["name"]: s.get("backfilledMonth") for s in doc["sites"]}
+            self.assertEqual(sorted(n for n, m in done.items() if m == "202609"), sorted(set(done) - {name}))
+            bf = next(c for c in doc["checks"] if c["source"] == "국민연금 사업장(지난 12개월 채우기)")
+            self.assertEqual(bf["status"], "partial")
+            self.assertIn(f"지난 달 채우기 1곳 이름 검색 실패({name}: HTTP 502)", bf["error"])
+
+    def test_backfill_stops_after_three_failures_in_a_row_12_23(self):
+        r, d, p = world()
+        api = FakeApi(r, d, p, down={"현대제철(주)포항1공장", "기아(주)AutoLand화성", "현대제철주식회사당진공장"})
+        doc = w.run(CFG, now=NOW, api=api, clock=Clock())
+        bf = next(c for c in doc["checks"] if c["source"] == "국민연금 사업장(지난 12개월 채우기)")
+        self.assertIn("지난 달 채우기 3곳 이름 검색 실패(", bf["error"])
+        self.assertIn("연달아 3곳 실패로 멈춤", bf["error"])
+
     def test_new_sites_and_projects_read_before_known_site_details_12_23(self):
         # 12-23 운영: 202611 자료 실행(21분)이 이미 아는 자사 사업장 상세에 시간을 다 써 새 공사 상세를 못 읽었다
         # (포스코 새 공사 23건 대부분 '적용일 미확인 · 가입자 ?명'). 새 현장 상세는 그 실행에서만 읽을 수 있다.
