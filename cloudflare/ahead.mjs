@@ -151,7 +151,7 @@ export function foreignAhead(docs, nowMs, { days = 45, past = 60 } = {}) {
       what: `${US_KO[it.kind] ?? it.kind}${it.extended ? `(연장 추정 — 법정 120일 ${it.first} 지나도록 판정 고시 없음, 법정 최대 180일)` : it.statutory ? '(법정 — 연장 최대 180일)' : ''}`,
       title: `${short(head)}${per ? ` (${per})` : ''}${stage ? ` · ${stage.slice(0, 70)}` : ''}(관보 ${it.pub})`,
       // 12-07 다른 나라산 사건(제목에 한국 없음): 본문에 출입처 해외 법인 이름 — 한국산 조치 아님
-      who: it.named ?? [], whoNote: (it.named ?? []).length ? (it.third ? '다른 나라산 사건 본문 속 출입처(해외 법인) 이름 — 한국산 조치 아님, 역할은 원문 확인' : '관보 본문 속 출입처 이름') : '',
+      who: it.named ?? [], whoNote: (it.named ?? []).length ? (it.third ? '다른 나라산 사건 본문 속 출입처 이름 — 한국산 조치 아님, 해외 법인인지 본사인지·역할은 원문 확인' : '관보 본문 속 출입처 이름') : '',
       basis: `${it.how} — "${clipQuote(it.quote, 200)}"`, url: it.url ?? '' });
     // 11-21: ITC 표결 날짜는 관보에 없다(Sunshine Act 공고가 2026-06 뒤 관보에 0건, usitc.gov 일정표 403). 원심 조사(LTFV·상계 판정)의
     // 상무부 최종 시한이 있으면 ITC 최종 피해 판정의 법정 시한을 덧붙인다 — 상무부 최종 긍정 판정 뒤 45일 안(19 U.S.C. 1673d(b)(2)·1671d(b)(2)).
