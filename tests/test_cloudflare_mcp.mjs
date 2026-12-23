@@ -9924,8 +9924,11 @@ test('해외 조사 목록 줄 합치기(11-13): 같은 조사의 제목 줄·�
   const r = (await call('radar_today', {}, opts)).text;
   assert.equal((r.match(/Toluene DiIsocyanate/g) ?? []).length, 1);
   assert.match(r, /무역구제 · 인도\n   인도 DGTR 반덤핑 조사: Ongoing Investigation Anti-dumping investigation concerning imports of Toluene[^\n]* · Country: China PR, Japan and Korea RP[^\n]*Sunset Review Investigation/);
-  // 구역 도구(공고 변화)는 수집한 줄 그대로 보여 준다
-  assert.equal(((await call('trade_remedies', { section: 'notices' }, opts)).text.match(/인도 DGTR 반덤핑 조사\n/g) ?? []).length, 3);
+  // 12-24 운영(태양광 봉지재 조사 세 줄이 limit 칸 셋을 차지): 구역 도구(공고 변화)도 같은 조사의 겹친 줄을 한 줄로 합친다 — 나라 줄 내용은 남긴 줄에 붙는다
+  const tn = (await call('trade_remedies', { section: 'notices' }, opts)).text;
+  assert.equal((tn.match(/인도 DGTR 반덤핑 조사\n/g) ?? []).length, 1);
+  assert.match(tn, /\[감지된 변화 · 감지일 기준 최근 \d+일\] 1건/);
+  assert.match(tn, /잡힌 사실: Ongoing Investigation Anti-dumping investigation concerning imports of Toluene[^\n]* · Country: China PR, Japan and Korea RP[^\n]*Sunset Review Investigation\n/);
   // 11-14: 영문 품목 낱말이 나온 출입처 사업보고서 단서(listing_producers.py)를 남긴 줄 끝에 붙인다 — 문서에 출입처 이름이 나온 것은 아니라서
   // 단독 데스크 유형은 '목록 새 줄'(보통) 그대로다(실적 유형 '해외 무역구제·규제 문서'로 올리지 않는다)
   const lead = '품목 낱말이 나온 출입처 2025 사업보고서(II. 사업의 내용): TDI — 한화솔루션 4곳 「케미칼 부문은 PVC, 가성소다, TDI 등을 생산」(접수 20260310000001) — 보고서에 낱말이 있다는 것뿐, 조사 대상 수출자인지·그 나라 수출 여부는 미확인(회사 확인)';
