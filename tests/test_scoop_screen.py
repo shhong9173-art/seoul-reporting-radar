@@ -155,6 +155,9 @@ class Selection(unittest.TestCase):
         # BW 발행 결정은 자금 조달 기사라 심사 대상, 신주인수권 행사는 계속 형식 공시
         self.assertIsNone(s.ADMIN.search("X · 주요사항보고서(신주인수권부사채권발행결정)"))
         self.assertTrue(s.ADMIN.search("X · 신주인수권행사"))
+        # 12-24: 소액공모 결과 보고(LS전선 K-OTC 매출 약 1억원)는 증권발행실적보고서처럼 형식 공시
+        self.assertTrue(s.ADMIN.search("LS전선 · 소액공모실적보고서"))
+        self.assertIsNone(s.ADMIN.search("X · 소액공모공시서류"))
         # 영문 약어는 대조 낱말로 쓰지 않는다(EBITDA 기사에 'EB'가 섞인다)
         self.assertFalse(any(w in ("EB", "CB", "BW") for v in s.NEWS_TERMS.values() for w in v))
 
