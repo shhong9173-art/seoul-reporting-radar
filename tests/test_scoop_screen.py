@@ -767,6 +767,15 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.change_word({"material": ["예상투자금액 -10%"]}), "감액")
         self.assertEqual(s.change_word({"material": ["취득예정일자 -36개월"], "reason": "취득완료(취득가액 및 취득일자 확정)에 따른 정정"}), "완료")
         self.assertIsNone(s.change_word({"changes": [["a", "1", "2"]]}))
+        # 12-23 고려아연 올인원 니켈 정정(공정공시, 양산 2027→2028): 계획 일정이 뒤로 가면 '연기', 계약기간은 그대로 '연장'
+        self.assertEqual(s.change_word({"material": ["추진일정 종료일 +12개월"]}, "공정공시"), "연기")
+        self.assertIn("늦춰", s.CHANGE_WORDS["연기"])
+        self.assertEqual(s.change_word({"material": ["계약기간 종료일 +7개월"]}, "단일판매ㆍ공급계약체결"), "연장")
+        nickel = {"id": "clue:kz", "kind": "단서", "company": "고려아연", "title": "고려아연 · [기재정정]장래사업ㆍ경영계획(공정공시)",
+                  "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222800526", "published": "2026-12-22", "terms": ["올인원", "니켈"],
+                  "alts": {}, "verdict": "관련 보도 있음",
+                  "filing": {"type": "공정공시", "correction": {"reason": "추진일정 변경", "material": ["추진일정 종료일 +12개월"]}}}
+        self.assertEqual(s.correction_check_of(nickel)["queries"], ["고려아연 올인원 니켈", "고려아연 니켈 연기"])
         self.assertEqual(s.change_word({"material": ["계약기간 확정"]}), "착공")  # 착공지시서 수령으로 기간이 정해짐
         # 12-12 포스코홀딩스 MinPos 지분 취득 정정: 취득예정일자가 정해짐 → 거래 마무리('완료'), 계약기간이 섞이면 그대로 착공
         self.assertEqual(s.change_word({"material": ["취득예정일자 확정"]}, "타법인주식취득"), "완료")
