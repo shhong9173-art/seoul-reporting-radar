@@ -3295,7 +3295,10 @@ function health(ctx, docs) {
     // EDGAR — … 외 1곳)'으로 어느 출입처 문구가 빠졌는지 안 보였다 — 같은 원천 이름이 저장본에 여럿이면 대상(target)을 붙인다
     const nameOf = (c) => (c.source && c.target && srcCount[c.source] > 1 && String(c.target) !== String(c.source)
       ? `${c.source} ${String(c.target).slice(0, 40)}` : c.source ?? c.company ?? c.target);
-    const label = (c) => `${nameOf(c)}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? held(c) || partialNow(c) : tail(c)}`;
+    // 12-23: 연속 표시(3회)가 안 된 국회 회의록은 미룬 수가 빠지고 '원천 서버 연결 끊김'(열린국회정보가 끊긴 것처럼)으로만 보였다 —
+    // 목록은 읽혔고 회의록 PDF 사이트에만 닿지 않은 것이라 미룬 수를 먼저 쓴다
+    const heldNow = (c) => (Number(c.unreachable) > 0 ? ` — 회의록 PDF 사이트 접속 안 됨 · ${c.unreachable}건 미룸(넘기지 않음) · 다음 실행에 다시` : '');
+    const label = (c) => `${nameOf(c)}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? held(c) || partialNow(c) : heldNow(c) || tail(c)}`;
     const head = (c) => String(c.source ?? '').split(' ')[0];
     const bunch = new Map();
     for (const c of shown) if (!streakNote(c) && String(c.source ?? '').includes(' ')) bunch.set(head(c), [...(bunch.get(head(c)) ?? []), c]);

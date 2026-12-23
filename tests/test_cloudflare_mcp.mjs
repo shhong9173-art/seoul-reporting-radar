@@ -12693,6 +12693,19 @@ test('수집 상태(12-19): 국회 회의록 연속 실패에 PDF 사이트에 �
   assert.match(h, /국회 회의록: 일부 실패 1건\(열린국회정보 회의록\(위원회·국정감사\) — 3회 연속 실패, 12-18 09:55부터 · 회의록 PDF 사이트 접속 안 됨 — 7건 미룸\(넘기지 않음\) · 다음 실행에 다시\)/);
 });
 
+test('수집 상태(12-23): 국회 회의록 한 번 일부 실패도 PDF 사이트에 닿지 않아 미룬 수를 보임', async () => {
+  const opts = PRIVATE();
+  const S = '열린국회정보 회의록(위원회·국정감사)';
+  const res = await worker.fetch(new Request(ORIGIN + '/ingest/assembly-minutes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'assembly_minutes/v1', generatedAt: '2026-12-23T13:30:00+09:00', status: 'partial', networkOutage: { down: 1, of: 1, what: '회의록 PDF 사이트', held: 5 },
+      checks: [{ source: S, status: 'partial', unreachable: 5, error: '회의록 사이트 접속 안 됨(ConnectTimeout) — 5건 다음 실행에 다시(넘기지 않음)' }], items: [], events: [] }) }), opts.env, {});
+  assert.equal(res.status, 200);
+  const h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-23T05:00:00Z') })).text;
+  const line = h.split('\n').find((l) => l.includes('국회 회의록:')) ?? '';
+  assert.match(line, /일부 실패 1건\(열린국회정보 회의록\(위원회·국정감사\) — 회의록 PDF 사이트 접속 안 됨 · 5건 미룸\(넘기지 않음\) · 다음 실행에 다시\)/);
+  assert.doesNotMatch(line, /원천 서버 연결 끊김/);
+});
+
 test('수집 상태(12-20): 긴 확인 사정은 따옴표 안이 아니라 쉼표 앞에서 줄인다', async () => {
   const opts = PRIVATE();
   const note = "11-30 기자 컴퓨터(국내)에서도 전력데이터개방포털 전체가 /503.html(서비스 일시 중단)로 넘어감, 공공데이터포털의 한전 API 안내 첨부 이름도 '(복구중)_전력데이터개방포털 Open-API 사용 매뉴얼'(12-18 확인) — 해외 IP 차단이 아니라 포털 중단";
