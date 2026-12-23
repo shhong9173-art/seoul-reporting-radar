@@ -1452,6 +1452,43 @@ class LaterResumeNote(unittest.TestCase):
         self.assertTrue(down["text"].endswith("멈춘 배출구 모두 다시 값"), down["text"])
         self.assertIn("짧은 멈춤이라 C로 바로잡음", down["text"])
 
+    def test_new_part_back_soon_is_c_12_24(self):
+        # 12-24 운영: 두산에너빌리티 12-23 15:20 B — 30번·25번은 12-22에 먼저 알린 멈춤, 새로 멈춘 31번(12-23 08:00부터)은 17:00에 다시 값
+        sid = "두산에너빌리티:두산에너빌리티(주)"
+        first = {"id": f"stk:down:{sid}:2026-12-22", "kind": "사업장 가동 중단 신호", "tier": "B", "detectedAt": "2026-12-22T18:20:00+09:00",
+                 "text": "두산에너빌리티(주): 평소 움직이던 배출구 6개 중 2개가 3번 연속 평소의 10% 아래 — 30번(평소 124.8→최근 0.0, 측정 2026-12-22 17:00, "
+                         "멈춤 12-07 08:00부터), 25번(평소 60.7→최근 0.0, 측정 2026-12-22 17:00, 멈춤 12-21 20:00부터)"}
+        body = ("두산에너빌리티(주): 평소 움직이던 배출구 6개 중 3개가 3번 연속 평소의 10% 아래 — 30번(평소 124.8→최근 0.0, 측정 2026-12-23 14:00, "
+                "멈춤 12-07 08:00부터), 31번(평소 98.1→최근 0.0, 측정 2026-12-23 14:00, 멈춤 12-23 08:00부터), 25번(평소 60.7→최근 0.0, "
+                "측정 2026-12-23 14:00, 멈춤 12-21 20:00부터) · 설비 정지·정비·측정기 점검일 수 있음(회사 확인)")
+        second = {"id": f"stk:down:{sid}:2026-12-23", "kind": "사업장 가동 중단 신호", "tier": "B", "detectedAt": "2026-12-23T15:20:00+09:00", "text": body}
+        sites = {sid: {"stacks": {"31": {"stopLog": [["2026-12-23 08:00", "2026-12-23 17:00"]]}}}}
+        ev = [first, second]
+        for _ in range(3):   # 감시 실행마다 같은 순서로 다시 돈다 — 꼬리말은 하나씩
+            w.retier_repeat_downs(ev)
+            w.note_later_resumes(ev, sites)
+            w.retier_new_part_back(ev)
+        self.assertEqual((first["tier"], second["tier"]), ("B", "C"))
+        t = second["text"]
+        for part in ("앞서 알린 멈춤 다시 적힘", "새로 멈춘 배출구 31번", "이후 다시 값: 31번(12-23 17:00)", w.NEW_PART_BACK_NOTE):
+            self.assertEqual(t.count(part), 1, t)
+        self.assertIn(f"{w.NEW_PART_BACK_NOTE}(가장 긴 9시간)", t)
+        # 새로 멈춘 배출구가 아직 멈춰 있거나, 하루 넘게 지나서야 돌아왔거나, 사흘 넘게 멈췄던 것이면 B 그대로
+        for stop_log in ([], [["2026-12-23 08:00", "2026-12-24 17:00"]]):
+            second.update(tier="B", text=body)
+            sites[sid]["stacks"]["31"]["stopLog"] = stop_log
+            w.retier_repeat_downs(ev)
+            w.note_later_resumes(ev, sites)
+            w.retier_new_part_back(ev)
+            self.assertEqual(second["tier"], "B", second["text"])
+        long_body = body.replace("멈춤 12-23 08:00부터", "멈춤 12-19 08:00부터")
+        second.update(tier="B", text=long_body)
+        sites[sid]["stacks"]["31"]["stopLog"] = [["2026-12-19 08:00", "2026-12-23 17:00"]]
+        w.retier_repeat_downs(ev)
+        w.note_later_resumes(ev, sites)
+        w.retier_new_part_back(ev)
+        self.assertEqual(second["tier"], "B", second["text"])
+
     def test_stack_back_by_number_without_event_is_read_from_stop_log_12_19(self):
         # 12-19 21:31 운영: 동국제강 인천 9번(평소 18.1→1.6, 12-14 08:00부터)은 '가동중지' 신고가 아니라 해제 이벤트 없이 숫자로 돌아왔는데
         # B 줄은 '아직 멈춤 2개'로 남았다 — 멈춤 기록(stopLog)에 그 멈춤이 끝났으면 돌아온 것으로 적는다

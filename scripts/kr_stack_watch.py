@@ -316,7 +316,8 @@ def retier_status_transitions(events):
 DOWN_STACK = re.compile(r"(\S+?)번\(평소 [^()]*?멈춤 (\d\d-\d\d \d\d:\d\d)부터")
 REPEAT_DOWN_NOTE = "같은 멈춤을 먼저 알림"
 PARTIAL_DOWN_NOTE = "앞서 알린 멈춤 다시 적힘"
-PARTIAL_TAIL = re.compile(r" — 앞서 알린 멈춤 다시 적힘: [^—]*$")
+# 끝에 묶지 않는다 — 뒤에 다른 꼬리말(새로 멈춘 배출구가 곧 다시 값)이 붙어도 이 대목만 떼어 다시 적는다
+PARTIAL_TAIL = re.compile(r" — 앞서 알린 멈춤 다시 적힘: [^—]*")
 
 
 def retier_repeat_downs(events):
@@ -520,6 +521,46 @@ def note_later_resumes(events, sites=None):
                 " · 멈춘 배출구 모두 다시 값" if len(back) == len(codes) else f" · 아직 멈춤 {len(codes) - len(back)}개(이 감시가 본 범위)")
         elif text != d.get("text"):
             d["text"] = text
+
+
+# 12-24 운영: 두산에너빌리티 12-23 15:20 B '배출구 6개 중 3개 멈춤' — 30번·25번은 12-22에 먼저 알린 멈춤이고 새로 멈춘 것은 31번(12-23 08:00부터)
+# 하나였는데, 31번은 17:00에 다시 값을 보냈다(멈춤 9시간). 새 사실(31번 멈춤)이 곧 끝났으니 남은 멈춤은 앞서 알린 것뿐 — 반복 멈춤과 같이 C.
+NEW_PART_BACK_NOTE = "새로 멈춘 배출구가 곧 다시 값 — 남은 멈춤은 앞서 알린 것이라 C로 바로잡음"
+NEW_PART = re.compile(r"앞서 알린 멈춤 다시 적힘: [^—]*· 새로 멈춘 배출구 ([^—]+?)(?: — |$)")
+BACK_AT = re.compile(r"(\S+?)번\((\d\d-\d\d \d\d:\d\d)\)")
+
+
+def retier_new_part_back(events, hours=SHORT_DOWN_HOURS):
+    """일부만 반복인 B 멈춤 줄에서 새로 멈춘 배출구가 모두 알린 뒤 hours시간 안에 다시 값을 보냈고 그 멈춤이 사흘 안쪽이면 C(한 번).
+    note_later_resumes가 붙인 '이후 다시 값' 꼬리말을 읽는다."""
+    for e in events:
+        text = str(e.get("text") or "")
+        if e.get("kind") != "사업장 가동 중단 신호" or e.get("tier") != "B" or NEW_PART_BACK_NOTE in text:
+            continue
+        m, tail = NEW_PART.search(text), re.search(r"이후 다시 값: ([^—]*)", text)
+        a = _event_time(e.get("detectedAt"))
+        if not (m and tail and a):
+            continue
+        new = re.findall(r"(\S+?)번", m.group(1))
+        back = dict(BACK_AT.findall(tail.group(1)))
+        starts = dict(STOP_START.findall(text))
+        spans = []
+        for c in new:
+            t1 = obs_time(f"{a.year}-{back[c]}") if c in back else None
+            t0 = obs_time(f"{a.year}-{starts[c]}") if c in starts else None
+            if not t1 or not t0:
+                break
+            if t1 < a - dt.timedelta(days=300):
+                t1 = t1.replace(year=t1.year + 1)
+            if t0 > t1:
+                t0 = t0.replace(year=t0.year - 1)
+            if not (t1 - a).total_seconds() <= hours * 3600 or (t1 - t0).total_seconds() > LONG_STOP_HOURS * 3600:
+                break
+            spans.append((t1 - t0).total_seconds() / 3600)
+        else:
+            if spans:
+                e["tier"] = "C"
+                e["text"] = text + f" — {NEW_PART_BACK_NOTE}(가장 긴 {max(spans):.0f}시간)"
 
 
 # 12-20 운영: 포스코 포항 14·15번 '장기 초과'(B)는 알린 때(12-19 23:00 측정) 글 그대로라, 12-20 11:00에도 넘고 있는지(76.87·86.21)
@@ -1610,6 +1651,7 @@ def run(cfg, *, now, previous=None, key, get=None, sleep=time.sleep, clock=time.
     retier_repeat_downs(allev)
     retier_short_downs(allev)
     note_later_resumes(allev, sites)
+    retier_new_part_back(allev)
     note_exceed_progress(allev, sites)
     fix_long_restart_notes(allev)
     fix_stored_josa(allev)
