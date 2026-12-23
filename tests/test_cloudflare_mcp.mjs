@@ -7188,7 +7188,11 @@ test('us_recalls: NHTSA full-file recalls with Korean links reach A; imports alo
   const two = [{ role: '제조사(출입처 브랜드)', name: '제네시스' }, { role: '제조사(출입처 브랜드)', name: '현대차' }, { role: '부품 공급사(원보고서, 한국 소재)', name: 'LMAT' }];
   const gv = usRecallHint({ models: 'GV60 2026~2027, GV60 MAGMA 2027, IONIQ 6 N 2027, PALISADE 2026, PALISADE HYBRID 2026',
     modelsByMake: 'GENESIS GV60 2026~2027, GV60 MAGMA 2027 · HYUNDAI IONIQ 6 N 2027, PALISADE 2026, PALISADE HYBRID 2026', affected: 14801 }, two);
-  assert.deepEqual([gv.who, gv.terms], ['제네시스', ['GV60', '리콜']]);
+  // 12-23 23:01 운영: 차명이 많은 브랜드(현대차: 팰리세이드·아이오닉)로 찾는다 — 첫 브랜드(제네시스 GV60 하나)로 찾으면 국내 기사와 안 맞는다
+  assert.deepEqual([gv.who, gv.terms], ['현대차', ['팰리세이드', '리콜']]);
+  // 차명 수가 같으면 앞 브랜드
+  const tie = usRecallHint({ models: 'GV70 2026, SANTA FE 2026', modelsByMake: 'GENESIS GV70 2026 · HYUNDAI SANTA FE 2026', affected: 3000 }, two);
+  assert.deepEqual([tie.who, tie.terms[0]], ['제네시스', 'GV70']);
   assert.ok(['GV60', '팰리세이드', '아이오닉', '14,801'].every((w) => gv.must.includes(w)));   // 다른 브랜드 차명·대수도 같은 리콜 표시
   // 제조사별 줄이 없으면(제조사 하나) 예전대로
   assert.deepEqual(usRecallHint({ models: 'PALISADE 2026', affected: 500 }, two.slice(1, 2)).terms, ['팰리세이드', '리콜']);
