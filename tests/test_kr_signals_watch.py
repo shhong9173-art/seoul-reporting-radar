@@ -1073,6 +1073,17 @@ class NpsVotes(unittest.TestCase):
         self.assertEqual(chk["status"], "partial")
         self.assertIn("번호가 다시 매겨짐", chk["error"])
 
+    def test_few_deleted_rows_are_not_a_numbering_reset_12_23(self):
+        # 12-23 08:30: 맨 위 번호가 지난 실행보다 조금 작아졌다(지워진 글) — 15쪽을 더 읽고 '다시 매겨짐'으로 남기지 않는다
+        cfg = flat_cfg()
+        pages = {p: [nps_row(810 - (p - 1) * 10 - i, f"회사{p}{i}(주)", "99999", "2026/12/20") for i in range(10)] for p in range(1, 4)}
+        pages[1][0] = nps_row(810, "현대제철(주)", "00402", "2026/12/19")
+        sess = FakeSession(nps_routes(pages))
+        items, top, chk = w.nps_votes(cfg, NOW, {"npsVotes": [], "npsTopNo": 812}, w.Http(sess, sleep=lambda s: None, gap=0))
+        self.assertEqual([c[2]["pageIndex"] for c in sess.calls if c[1] == w.NPS_LIST], [1, 2])
+        self.assertEqual((chk["status"], top, [x["companies"] for x in items]), ("ok", 810, [["현대제철"]]))
+        self.assertNotIn("error", chk)
+
     def test_holding_companies_by_code(self):
         cfg = json.loads(json.dumps(CFG))
         items, _, _ = w.nps_votes(cfg, NOW, None, http(nps_routes({1: [nps_row(10, "(주)엘에스", "00626", "2026/03/20", "정기주총"),

@@ -1253,7 +1253,10 @@ def nps_votes(cfg, now, previous, http):
                 errs.append("목록 형식(행 없음)")
             break
         rows += got
-    if seen_no and rows and max(r["no"] for r in rows) < seen_no:
+    # 12-23: 번호는 목록 전체 건수에서 매기는 순번이라 글이 몇 건 지워지면 맨 위 번호가 지난 실행보다 조금 작아진다(12-23 08:30 실행이
+    # 이것을 '다시 매겨짐'으로 보고 15쪽을 더 읽고 '일부 실패'로 남겼다). 늘 읽는 첫 2쪽(20줄)보다 적게 줄었으면 지워진 글로 보고 그대로 둔다 —
+    # 새 글은 맨 위에 오고 새 글 여부는 번호가 아니라 회사·주총일로 가린다.
+    if seen_no and rows and max(r["no"] for r in rows) < seen_no - NPS_PAGES * 10:
         # 번호가 다시 1부터 매겨졌다(해가 바뀌어 새로 매기는 경우 대비) — 지난 번호로는 멈출 곳을 모르니 15쪽까지 읽고 새 번호로 기억
         seen_no = 0
         for page in range(NPS_PAGES + 1, NPS_GAP_PAGES + 1):
@@ -1291,7 +1294,8 @@ def nps_votes(cfg, now, previous, http):
     if gap:
         errs.append(f"최신 {len(rows)}건 안에 지난 실행 번호가 없음 — 그 사이 일부 미확인")
     status = "failed" if errs and not rows else ("partial" if errs else "ok")
-    top = max([r["no"] for r in rows] + [seen_no]) if rows else int((previous or {}).get("npsTopNo") or 0)
+    # 맨 위 번호는 이번 목록 그대로 기억한다(글이 지워져 작아졌어도) — 지난 번호를 붙들면 지워진 글이 쌓여 언젠가 '다시 매겨짐'으로 잘못 본다
+    top = max(r["no"] for r in rows) if rows else int((previous or {}).get("npsTopNo") or 0)
     return items, top, {"source": "국민연금 의결권 행사", "status": status, "listed": len(rows), "read": read,
                         "kept": sum(1 for v in items if v.get("isNew")), **({"error": "; ".join(errs)} if errs else {})}
 
