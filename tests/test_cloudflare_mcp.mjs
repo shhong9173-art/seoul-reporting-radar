@@ -3314,6 +3314,28 @@ test('partner_filings EIA 헝가리: 문서에 결정문·절차 종료 결정�
   assert.doesNotMatch(p, /12115_2_2026_honlap_taj_alairt\.pdf · 문서로 본 진행/);
 });
 
+test('scoop candidates: a subsidiary filing and the parent holding\'s same-contract filing fold into one radar line (12-24)', async () => {
+  const env = PRIVATE().env;
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  // 12-24 00:38 radar_today: LS일렉트릭 정정(20261223800475)과 LS 「…(자회사의 주요경영사항)」(20261223800514)이 같은 계약인데 B에 두 줄
+  const fix = (id, company, title, rc, won) => ({ id, kind: '단서', company, title, verdict: '관련 보도 있음', published: '2026-12-23', firstSeen: iso(2),
+    url: `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${rc}`,
+    filing: { type: '공급계약', facts: [['체결계약명', '신재생에너지 발전사업 PJT'], ['계약금액(원)', `${won}원(약 1,156억원)`]],
+      correctionShort: '정정: 계약금액 1,382억→1,156억(-16.4%)', correction: { reason: '계약금액 변경', changes: [], material: ['계약금액 -16%'] } } });
+  const doc = { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: [
+    fix('clue:ls-parent', 'LS지주', 'LS · [기재정정]단일판매ㆍ공급계약체결(자회사의 주요경영사항)', '20261223800514', '115,592,674,853'),
+    fix('clue:ls-elec', 'LS일렉트릭', '엘에스일렉트릭 [기재정정]단일판매ㆍ공급계약체결', '20261223800475', '115,592,674,853'),
+    fix('clue:ls-other', 'LS지주', 'LS · [기재정정]단일판매ㆍ공급계약체결(자회사의 주요경영사항) 다른 계약', '20261223800999', '99,000,000,000')] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  const r = await call('radar_today', { company: 'LS' }, { path: `/mcp/${TOKEN}`, env });
+  const b = r.text.split('[B · ')[1].split('[C · ')[0];
+  assert.match(b, /엘에스일렉트릭 \[기재정정\]단일판매ㆍ공급계약체결 — 정정 중 큰 변경[^\n]*같은 날 LS지주 공시도 같은 계약\(체결계약명·계약금액 같음/);
+  assert.ok(b.includes('id clue:ls-elec'));
+  assert.ok(!b.includes('id clue:ls-parent'), b);
+  assert.ok(b.includes('id clue:ls-other'), '계약금액이 다른 지주 공시는 따로 남는다');
+});
+
 test('scoop candidates: a correction filing shows what changed before the same-counterparty comparison', async () => {
   const env = PRIVATE().env;
   const now = Date.now();
