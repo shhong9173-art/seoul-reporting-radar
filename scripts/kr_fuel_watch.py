@@ -395,6 +395,24 @@ def build(previous, now, keys, *, get=None, session=None, sleep=time.sleep, us_g
     return doc, {"keyName": key_name, "refused": refused, "fuelFailed": fuel_failed, "free": free, "radio": ccheck}
 
 
+def fuel_log_line(doc, info):
+    """연비 목록 한 줄 요약(::notice). 12-23: 12-23 06:10 KST 실행은 연비 목록 연결 오류로 앞 결과를 그대로 두었는데(build의 fuel_failed)
+    로그가 '전체 None행 · 출입처 None행 · 새 신고 {'새 모델명': 267, …}'로 나와, 앞 실행의 [신규] 표시를 이번에 새로 잡은 신고처럼 읽혔다."""
+    c = doc["checks"][0]
+    refused_note = f" (거부: {info['refused']})" if info["refused"] else ""
+    head = f"::notice title=kr-fuel::상태 {doc['status']} · 키 {info['keyName'] or '없음'}{refused_note} · "
+    tail = f"{' · ' + c['error'] if c.get('error') else ''}{' · ' + c['recovered'] if c.get('recovered') else ''}"
+    if info.get("fuelFailed"):
+        return head + "연비 목록 못 읽음 — 저장본의 연비 쪽은 앞 실행 결과 그대로(새 신고 표시도 앞 실행 것)" + tail
+    kinds = {}
+    for v in doc.get("vehicles", []):
+        if v.get("isNew"):
+            kinds[v["kind"]] = kinds.get(v["kind"], 0) + 1
+    new = "·".join(f"{k} {n}" for k, n in kinds.items()) or "0"
+    return (head + f"전체 {c.get('rows')}행 · 출입처 {c.get('beatRows')}행 · 새 신고 {new}"
+            f"{' · 일괄 갱신' if doc.get('bulk') else ''}" + tail)
+
+
 def main():
     import private_store
     now = dt.datetime.now(KST)
@@ -432,15 +450,7 @@ def main():
               f"{' · 멈춤: ' + rc['stop'] if rc.get('stop') else ''}{' · ⚠ 쪽 한도 — 그 아래 새 인증 못 읽음' if rc.get('truncated') else ''}"
               f"{' · 호출 제한 ' + rc['throttled'] if rc.get('throttled') else ''}{' · ' + rc['robots'] if rc.get('robots') else ''}"
               f"{' · ' + rc['error'] if rc.get('error') else ''}{' · ' + rc['dispError'] if rc.get('dispError') else ''}")
-    kinds = {}
-    for v in doc.get("vehicles", []):
-        if v.get("isNew"):
-            kinds[v["kind"]] = kinds.get(v["kind"], 0) + 1
-    c = doc["checks"][0]
-    refused_note = f" (거부: {info['refused']})" if info["refused"] else ""
-    print(f"::notice title=kr-fuel::상태 {doc['status']} · 키 {info['keyName'] or '없음'}{refused_note} · 전체 {c.get('rows')}행 · 출입처 {c.get('beatRows')}행 · "
-          f"새 신고 {kinds}{' · 일괄 갱신' if doc.get('bulk') else ''}{' · ' + c['error'] if c.get('error') else ''}"
-          f"{' · ' + c['recovered'] if c.get('recovered') else ''}")
+    print(fuel_log_line(doc, info))
     if not token:
         print("::warning title=kr-fuel-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return
