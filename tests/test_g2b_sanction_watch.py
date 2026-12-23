@@ -68,6 +68,10 @@ def run(api, now, prev=None, env=ENV, **kw):
     return w.run(now, prev, env, get=api.get, sleep=lambda s: None, direct=DIRECT, codes=CODES, fetch_registry=lambda key: registry_zip(), **kw)
 
 
+def comp_status(doc, bizno):
+    return next(c["status"] for c in doc["companies"] if (c.get("bizno") or "").replace("-", "") == bizno)
+
+
 def comp(doc, name):
     return next(c for c in doc["companies"] if c["name"] == name)
 
@@ -252,6 +256,44 @@ class Watch(unittest.TestCase):
             w.ROUND_BUDGET = old_budget
         self.assertNotIn(w.SECOND_WAIT, waits)
         self.assertEqual(comp(d2, "현대차")["status"], "ConnectionError")
+
+    def test_outage_stops_calls_before_any_success_12_23(self):
+        # 12-23 11:20: 조달청 API에 닿지 않아 첫 19곳 ConnectTimeout 뒤 31곳 시간 상한 — 9분을 다 쓰고 실패했다
+        old = w.OUTAGE_STOP
+        w.OUTAGE_STOP = 2
+        try:
+            api = Api()
+            api.error = "ConnectTimeout"
+            for b in BIZ.values():
+                api.timeouts[b.replace("-", "")] = 99
+            waits = []
+            d = w.run(at(1), None, ENV, get=api.get, sleep=waits.append, direct=DIRECT, codes=CODES, fetch_registry=lambda key: registry_zip())
+            asked = [p for u, p in api.calls if "bizno" in p]
+            self.assertEqual(len(asked), 4)                                   # 2곳 × (처음 + 3초 뒤 한 번 더)
+            self.assertNotIn(w.SECOND_WAIT, waits)                            # 다시 묻기 차례도 없다
+            skipped = [c for c in d["companies"] if c.get("status") == w.OUTAGE_STATUS]
+            self.assertTrue(skipped)
+            self.assertEqual(d["counts"]["outageSkipped"], len(skipped))
+            self.assertEqual(d["status"], "failed")
+            self.assertIn("조달청 접속 불가로 멈춤(정상 없이 앞 2곳 연속 연결 오류)", w.log_line(d))
+            # 정상 조회가 한 곳이라도 있으면 뒤에 연결 오류가 이어져도 멈추지 않는다
+            api2 = Api()
+            api2.error = "ConnectTimeout"
+            bs = sorted(b.replace("-", "") for b in BIZ.values())
+            d2 = run(api2, at(2))
+            first = [p["bizno"] for u, p in api2.calls if "bizno" in p][0]
+            api3 = Api()
+            api3.error = "ConnectTimeout"
+            for b in bs:
+                if b != first:
+                    api3.timeouts[b] = 99
+            d3 = run(api3, at(3))
+            self.assertEqual(comp_status(d3, first), "ok")
+            self.assertNotIn("outageAfter", d3["counts"])
+            self.assertFalse([c for c in d3["companies"] if c.get("status") == w.OUTAGE_STATUS])
+            self.assertTrue(d2["status"] in ("ok", "partial"))
+        finally:
+            w.OUTAGE_STOP = old
 
     def test_last_runs_failures_go_first_and_keep_a_streak_12_22(self):
         # 12-18~12-22: 같은 2곳이 매 실행 다시 묻기까지 ConnectionError — 이름순 같은 차례라 회사 문제인지 차례 문제인지 못 가렸다

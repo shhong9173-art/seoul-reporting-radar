@@ -50,6 +50,11 @@ SECOND_ROUNDS = (SECOND_WAIT, 60.0)
 CALL_TIMEOUT = 12
 RUN_BUDGET = 9 * 60              # 이 시간을 넘기면 남은 회사는 '시간 상한 — 다음 실행'(미확인)으로 두고 저장한다
 ROUND_BUDGET = 7 * 60            # 다시 묻기 차례는 이 시간 안에서만 시작한다
+# 12-23 11:20 실행: 조달청 API에 아예 닿지 않아 첫 19곳이 ConnectTimeout(회사마다 12초씩 두 번)으로 끝나고 남은 31곳은 시간 상한 —
+# 9분을 다 쓰고 실패했다. 정상 조회가 한 곳도 없이 이만큼 연달아 연결 오류면 원천 장애로 보고 남은 곳은 부르지 않는다
+# (평소 연결 오류는 호출 6번에 한 번꼴이라 정상 없이 6번 연달아 나올 일은 드물다)
+OUTAGE_STOP = 6
+OUTAGE_STATUS = "조달청 접속 불가 — 다음 실행"
 REFRESH_DAYS = 30
 EVENT_DAYS = 60
 GONE_KEEP_DAYS = 400
@@ -321,6 +326,7 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
 
     retry_later, attempted = [], []
     started = clock()
+    run_out, outage = 0, False
 
     # 12-22: 12-18부터 매 실행 같은 2곳(폭스바겐그룹코리아·현대위아)이 30초·60초 뒤 다시 묻기까지 ConnectionError로 남았다.
     # 이름순으로 늘 같은 차례에 불려 '그 회사 문제'인지 '그 차례(호출이 쌓인 뒤) 문제'인지 갈리지 않으므로, 지난 실행에서 일시 오류로
@@ -342,6 +348,11 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
             rec["status"] = "사업자번호 없음" if dart_key else "DART 열쇠 없음"
             continue
         counts["bizno"] += 1
+        if outage:
+            rec["status"] = OUTAGE_STATUS
+            counts["outageSkipped"] = counts.get("outageSkipped", 0) + 1
+            attempted.append(rec)
+            continue
         if clock() - started > RUN_BUDGET:
             rec["status"] = "시간 상한 — 다음 실행"
             counts["overBudget"] = counts.get("overBudget", 0) + 1
@@ -372,11 +383,15 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
             sleep(PAUSE)
         if not apply(e, rec, b, st, items) and st in TRANSIENT:
             retry_later.append((e, rec, b))
+        run_out = run_out + 1 if st in TRANSIENT and not counts["ok"] else 0
+        if run_out >= OUTAGE_STOP:
+            outage = True
+            counts["outageAfter"] = run_out
 
     # 12-17: 12-12부터 같은 8곳이 매 실행 ConnectionError(호출 6번에 한 번꼴 — 다시 묻기 3초 뒤도 실패). 조달청 API가 잠깐씩 연결을
     # 끊는 것으로 보고, 한 번에 몰아 묻지 않게 간격을 늘리고 실패한 곳은 모두 끝난 뒤 SECOND_WAIT초 쉬었다가 한 번 더 묻는다
     for wait in SECOND_ROUNDS:
-        if not (retry_later and key) or clock() - started + wait > ROUND_BUDGET:
+        if outage or not (retry_later and key) or clock() - started + wait > ROUND_BUDGET:
             break
         sleep(wait)
         left = []
@@ -445,6 +460,8 @@ def log_line(doc, first=False):
     errs = ", ".join(f"{k} ×{n}" for k, n in sorted(c["errors"].items(), key=lambda kv: -kv[1]))
     second = f" · 다시 묻기(30초·60초 뒤) {c['secondPass']}번 중 회복 {c.get('recovered', 0)}곳" if c.get("secondPass") else ""
     second += f" · 시간 상한으로 못 부른 곳 {c['overBudget']}" if c.get("overBudget") else ""
+    second += (f" · 조달청 접속 불가로 멈춤(정상 없이 앞 {c['outageAfter']}곳 연속 연결 오류) · 못 부른 곳 {c.get('outageSkipped', 0)}"
+               if c.get("outageAfter") else "")
     second += f" · 지난 실행 실패 {c['priorFailed']}곳 먼저 물음(회복 {c.get('priorRecovered', 0)})" if c.get("priorFailed") else ""
     return (f"상태 {doc['status']} · 대상 {c['targets']}곳(사업자번호 {c['bizno']}곳) · 정상 {c['ok']}/{c['bizno']}"
             f"{' · 실패 ' + errs if errs else ''}{second} · 지금 제재 줄 {c['rows']}줄({c['withRows']}곳) · 새 {c['new']} · 바뀜 {c['changed']} · 사라짐 {c['gone']}"
