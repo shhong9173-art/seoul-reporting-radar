@@ -13027,6 +13027,11 @@ test('12-23 kr_official 지자체 구역: 러너 쪽 접속 장애(networkOutage
   const r2 = await call('kr_official', { section: 'local', days: 3 }, { ...opts, now: new Date('2026-12-22T21:40:00Z') });
   assert.doesNotMatch(r2.text, /러너 쪽 접속 장애/);
   assert.match(r2.text, /미확인\(0건 아님\): 광양시\(SSLError·중간 인증서 빠짐 — 대신 수집도 못 씀: 브라우저 수집 없음\(예약 작업 전이거나 컴퓨터·앱이 꺼짐\)\), 아산시\(ConnectTimeout\)/);
+  // 12-24: 수집 상태(radar_health·radar_today) 실패 줄에도 대신 수집 실패 까닭을 붙인다
+  const h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-22T21:40:00Z') })).text;
+  const line = h.split('\n').find((l) => l.includes('지자체 고시·공고: 일부 실패')) ?? '';
+  assert.match(line, /광양시 — [^,)]*\) · 대신 수집도 못 씀: 브라우저 수집 없음\(예약 작업 전이거나 컴퓨터·앱이 꺼짐\)/);
+  assert.doesNotMatch(line, /아산시[^,]*대신 수집/);
 });
 
 test('kr local notices: a beat plant notice in a city is A, a city baseline is hidden, kr_official section=local lists it', async () => {
