@@ -12478,7 +12478,12 @@ test('press-check hints: place words narrow the search but are marked, workforce
   const kh = kepcoHint('765kV 전력용변압기 1Bank(3대) - 신안성S/S');  // 10-31 운영: 예전엔 "한국전력공사 한전"으로 찾았다
   assert.deepEqual([kh.who, kh.terms, kh.places], ['한전', ['765kV', '변압기', '발주'], ['765kV']]);
   assert.deepEqual(kepcoHint('배전용 자재 구매').terms, ['발주']);
-  assert.deepEqual(wf('새 공사 현장', '…'), ['공사', '착공']);
+  // 12-23: 공사 낱말은 한 묶음 — '공사'·'착공' 두 낱말이면 제목에 회사만 있고 본문에 두 낱말이 있는 새만금 투자 기사도 맞았다
+  assert.deepEqual(wf('새 공사 현장', '…'), ['착공']);
+  assert.deepEqual(wf('새 공사 현장 묶음', '…'), ['착공']);
+  const ph = workforceHint({ company: '현대차', kind: '새 공사 현장', text: '「현대자동차 남양연구소 C지구 인증내구2동 신축공사」' });
+  assert.ok(ph.alts.착공.includes('신축') && ph.alts.착공.includes('개축'));
+  assert.ok(!ph.alts.착공.includes('공사'));   // 공사비·한국전력공사에도 걸리는 맨 '공사'는 빼기
   assert.deepEqual(wf('사업장 탈퇴', '…'), ['공장', '폐쇄']);
 });
 
