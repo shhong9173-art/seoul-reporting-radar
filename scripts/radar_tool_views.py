@@ -661,7 +661,11 @@ def merge_clues(rows):
         old = merged.get(key)
         if old is None:
             merged[key] = dict(row)
+            if row.get("signal") == "governance":
+                merged[key]["_govRoutine"] = bool(row.get("routine"))
             continue
+        if row.get("signal") == "governance":
+            old["_govRoutine"] = bool(row.get("routine"))
         if TIER_RANK[row["tier"]] > TIER_RANK[old["tier"]]:
             old["tier"] = row["tier"]
         for field in ("published", "url"):
@@ -683,7 +687,12 @@ def merge_clues(rows):
     # 12-24 radar_clues: 엘에스일렉트릭 20261223800475 단서 제목이 '… — 변경 항목 대조 필요'로 남았는데 같은 줄 메모에 이미
     # '정정표: 계약금액(원) … → …'가 붙어 있었다(단독 화면 줄의 제목 꼬리가 DART 원장 줄의 정정표와 합쳐짐). 오늘의 레이더·단독 화면처럼
     # 정정표를 읽은 줄은 꼬리를 뗀다(id는 접수번호로 매겨 그대로).
+    # 12-24 radar_clues: 포스코홀딩스 임원 3명의 소유상황보고서(12-22, 비율 그대로·0%)가 철강 칸 맨 앞 세 줄을 채웠다. 지분공시 감시는
+    # 꼬리표 없는 소액 임원 보고를 일상(routine)으로 숨기는데, 같은 접수번호의 DART 원장 줄에 합쳐지면서 그 판단이 사라졌다.
+    # 지분공시 쪽이 일상으로 본 보고는 합친 줄도 일상으로 둔다(다른 원천이 단서 이상으로 올린 줄은 그대로 보인다).
     for row in merged.values():
+        if row.pop("_govRoutine", False) and row["tier"] == TIER_PUBLIC:
+            row["routine"] = True
         if "정정표:" in row["note"]:
             row["title"] = re.sub(r"\s*—\s*변경 항목 대조 필요$", "", row["title"])
     return list(merged.values())
