@@ -15848,3 +15848,20 @@ test('수집 상태(12-23): 같은 원천 이름이 여럿인 감시는 실패 �
   assert.match(line, /EDGAR LG Chem/);
   assert.match(line, /HKEX(?! Tianqi)/);   // 원천 이름이 하나뿐이면 그대로
 });
+
+// 12-23 운영: 07:00엔 EDGAR 4곳, 13:50엔 Taihan·GS Caltex가 실패했는데 원천 이름(EDGAR)으로만 세어 'EDGAR Taihan — 2회 연속 실패'로 보였다
+test('수집 상태(12-23): 같은 원천 이름이 여럿이면 연속 실패도 대상(질의 문구)마다 센다', async () => {
+  const opts = PRIVATE();
+  const post = (at, bad) => worker.fetch(new Request(ORIGIN + '/ingest/partner-filings', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'partner_filings/v1', generatedAt: at, windowDays: 30, rules: [], items: [], status: 'partial',
+      checks: ['Hyundai Steel', 'POSCO', 'Taihan', 'GS Caltex'].map((t) => (bad.includes(t)
+        ? { source: 'EDGAR', target: t, status: 'failed', error: 'HTTP 500' } : { source: 'EDGAR', target: t, status: 'ok', returned: 1 })) }) }), opts.env, {});
+  await post('2026-12-22T07:02:00+09:00', ['POSCO']);
+  await post('2026-12-23T07:02:00+09:00', ['POSCO', 'Hyundai Steel']);
+  assert.equal((await post('2026-12-23T13:50:00+09:00', ['POSCO', 'Taihan'])).status, 200);
+  const h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-23T05:00:00Z') })).text;
+  const line = h.split('\n').find((l) => l.includes('해외 파트너 공시: 일부 실패')) ?? '';
+  assert.match(line, /EDGAR POSCO — 3회 연속 실패, 12-22 07:02부터/);
+  assert.match(line, /EDGAR Taihan — 이번 실행 처음 실패\(HTTP 500\)/);
+  assert.doesNotMatch(line, /Hyundai Steel/);
+});

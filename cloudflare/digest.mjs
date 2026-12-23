@@ -1,7 +1,7 @@
 // radar_today: one private digest over the eleven private watches. It reads what the collectors already stored
 // (no new fetching), keeps what is new since a cutoff, and ranks it. Failed or stale watches are listed first:
 // their silence is "미확인", not "nothing new".
-import { FAIL_TRACK_START, NET_ERROR_RX, laterWeak, readFeed, readFeeds, weekdayHours } from './screen.mjs';
+import { FAIL_TRACK_START, NET_ERROR_RX, failKey, laterWeak, readFeed, readFeeds, sourceCounts, weekdayHours } from './screen.mjs';
 import { storeOp } from './store.mjs';
 import { EXCLUDING, alertBeforeArticle, entryLabel, loadLedger, matchHandled, viaAka } from './handled.mjs';
 import { dispatchHealth } from './dispatch.mjs';
@@ -3191,7 +3191,8 @@ function health(ctx, docs) {
     // 11-21: 노동위 첫 화면만 실패하고 달력(기자 컴퓨터 수집) 회의는 읽은 곳은 그렇게 적는다 — 빠진 건 달력 수집 뒤 새로 잡힌 회의뿐
     // 11-23: 주 1회 감시 중 평일에 실패분만 다시 묻는 곳(상표·건축허가)은 그렇게 적는다 — '상표 포스코홀딩스 일부 실패'가 한 주 내내 미확인인지 안 보였다
     // 11-27: 연달아 3번 넘게 실패한 원천은 몇 번째·언제부터인지 붙이고 앞에 둔다(한전 전자입찰 11-23부터 — 한 번 실패와 구분)
-    const streak = (c) => d._returnedWatch?.fail?.[String(c.source ?? c.company ?? c.target ?? '').slice(0, 80)];
+    const srcCount = sourceCounts(d.checks);
+    const streak = (c) => d._returnedWatch?.fail?.[failKey(c, srcCount)];
     // 12-01: 원인을 확인해 둔 실패(수집기가 오류 뒤 ' · '로 붙인 확인 사정 — 한전 포털 전체 503)는 짧게 붙인다(우리 쪽 고장인지 바로 보이게)
     const causeOf = (c) => String(c.error ?? '').split(' · ').slice(1).join(' · ').replace(/\s+/g, ' ').trim().split(' — ')[0];
     const sinceNote = (f) => (Date.parse(f.since) < Date.parse(FAIL_TRACK_START) + 6 * 3600000 ? `${kstStamp(f.since)}(기록 시작) 전부터` : `${kstStamp(f.since)}부터`);
@@ -3284,8 +3285,6 @@ function health(ctx, docs) {
     const partialNow = (c) => (c.status === 'partial' ? why(c) : '');
     // 12-23: 해외 파트너 공시는 EDGAR 질의 문구 27개가 모두 원천 'EDGAR'라 '일부 실패 4건(EDGAR — 이번 실행 처음 실패(HTTP 500), EDGAR — …,
     // EDGAR — … 외 1곳)'으로 어느 출입처 문구가 빠졌는지 안 보였다 — 같은 원천 이름이 저장본에 여럿이면 대상(target)을 붙인다
-    const srcCount = {};
-    for (const c of d.checks ?? []) if (c.source) srcCount[c.source] = (srcCount[c.source] ?? 0) + 1;
     const nameOf = (c) => (c.source && c.target && srcCount[c.source] > 1 && String(c.target) !== String(c.source)
       ? `${c.source} ${String(c.target).slice(0, 40)}` : c.source ?? c.company ?? c.target);
     const label = (c) => `${nameOf(c)}${c.calendarOnly ? '(첫 화면만 실패 — 달력 회의는 읽음)' : ''}${streakNote(c)}${streakNote(c) ? held(c) || partialNow(c) : tail(c)}`;

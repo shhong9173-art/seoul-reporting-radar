@@ -242,10 +242,23 @@ export function failedCheck(c) {
 // '3회 연속 실패, 20:07부터'로 장애 묶음 밖에 따로 떴다(수집기 자체 이력은 장애 실행을 빼서 1번). 장애 실행의 연결 오류는 쉬는 날처럼
 // 세지 않고 지난 기록을 그대로 둔다(연결 오류가 아닌 실패는 그대로 센다)
 export const NET_ERROR_RX = /ConnectTimeout|ConnectionError|URLError|RemoteDisconnected|ConnectionReset|Connection reset|Max retries exceeded|NameResolution|timed out|연결 끊김|접속 불가|접속 시간 초과/;
+// 12-23: 해외 파트너 공시는 EDGAR 질의 문구 27개가 모두 원천 'EDGAR'라 연속 실패를 원천 이름으로만 세면 문구가 날마다 달라도
+// (07:00 4곳 → 13:50 Taihan·GS Caltex) 'EDGAR Taihan — 2회 연속 실패'로 보였다. 같은 원천 이름이 한 실행에 여럿이면 대상(target)까지 열쇠로 쓴다
+export function sourceCounts(checks) {
+  const n = {};
+  for (const c of checks ?? []) if (c?.source) n[c.source] = (n[c.source] ?? 0) + 1;
+  return n;
+}
+export function failKey(c, counts) {
+  const base = String(c?.source ?? c?.company ?? c?.target ?? '').slice(0, 80);
+  return c?.source && c?.target && counts?.[c.source] > 1 && String(c.target) !== String(c.source)
+    ? `${c.source} ${String(c.target)}`.slice(0, 80) : base;
+}
 function failStreaks(prev, checks, nowIso, outage = false) {
   const out = {};
+  const counts = sourceCounts(checks);
   for (const c of checks) {
-    const source = String(c?.source ?? c?.company ?? c?.target ?? '').slice(0, 80);
+    const source = failKey(c, counts);
     if (!source || Object.hasOwn(out, source)) continue;
     const old = prev && typeof prev === 'object' && prev[source] && typeof prev[source] === 'object' ? prev[source] : null;
     if (c.restDay || (outage && failedCheck(c) && NET_ERROR_RX.test(String(c.error ?? '')))) { if (old) out[source] = old; continue; }
