@@ -1518,6 +1518,44 @@ def same_filing_aka(cands):
     return n
 
 
+def fold_same_day_corrections(cands):
+    """같은 회사가 같은 날 같은 공시를 두 번 이상 정정했고 두 정정의 원문 요점이 같으면 접수번호가 늦은 것 하나만 남긴다. 뺀 수를 돌려준다.
+    12-24 운영: 고려아연 「[기재정정]주요사항보고서(소송등의제기)」 12-16 정정 2건(오기정정·사건번호 부여, 접수 20261216000001·
+    20261216000019)이 원문 요점·보도 대조까지 똑같은 두 줄로 '관련 보도 있음'에 나란히 떴다. 원문 요점이 하나라도 다르면 합치지 않는다."""
+    def body(r):
+        f = r.get("filing") or {}
+        if f.get("error"):
+            return None
+        got = {k: str(v or "").strip() for k, v in (f.get("facts") or []) if isinstance(k, str) and str(v or "").strip()}
+        return got if len(got) >= 2 else None
+
+    def rcp(r):
+        m = re.search(r"rcpNo=(\d{14})", str(r.get("url") or ""))
+        return m.group(1) if m else ""
+
+    keep, dropped = {}, 0
+    for c in cands:
+        name = re.search(r"\[기재정정\]\s*([^—·]+)", str(c.get("title") or ""))   # 단서 제목 앞뒤 꾸밈(' · ', '— 변경 항목 대조 필요')은 뺀다
+        facts = body(c)
+        if not name or not facts or not rcp(c):
+            continue
+        k = (c.get("company"), str(c.get("published") or "")[:10], re.sub(r"\s+", "", name.group(1)), tuple(sorted(facts.items())))
+        keep.setdefault(k, []).append(c)
+    drop = set()
+    for group in keep.values():
+        if len(group) < 2:
+            continue
+        group.sort(key=rcp)
+        last = group[-1]
+        last["sameDayCorrections"] = len(group)
+        for c in group[:-1]:
+            drop.add(id(c))
+            dropped += 1
+    if drop:
+        cands[:] = [c for c in cands if id(c) not in drop]
+    return dropped
+
+
 def correction_check_of(c):
     """정정 내용 보도 대조용 후보(심사 함수에 그대로 넣는다). 큰 변경·사업 낱말이 없으면 None."""
     fix = (c.get("filing") or {}).get("correction")
@@ -1717,6 +1755,7 @@ def main():
     else:
         print("::warning title=scoop-screen-filings::DART_API_KEY 미설정 — 원문 요점·직전 비교 생략")
     inputs["sameFilingAka"] = same_filing_aka(cands)
+    inputs["sameDayCorrectionsFolded"] = fold_same_day_corrections(cands)
     cands, inputs["bodyTitles"] = apply_body_titles(cands)
     b = inputs["bodyTitles"]
     if any(b.values()):

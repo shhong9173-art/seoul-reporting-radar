@@ -1429,3 +1429,24 @@ class DartOutage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_same_day_corrections_with_same_facts_fold_to_the_later_receipt_12_24():
+    facts = [["사건의명칭", "신주발행무효의 소에 대한 상고"], ["원고ㆍ신청인", "유한회사 와이피씨"], ["관할법원", "대법원"]]
+    def cand(cid, rcp, title, f=facts):
+        return {"id": cid, "company": "고려아연", "title": title, "published": "2026-12-16",
+                "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcp}", "filing": {"type": "소송제기", "facts": f}}
+    a = cand("a", "20261216000019", "고려아연 [기재정정]주요사항보고서(소송등의제기) — 변경 항목 대조 필요")
+    b = cand("b", "20261216000001", "고려아연 · [기재정정]주요사항보고서(소송등의제기)")
+    other = cand("c", "20261216000002", "고려아연 · [기재정정]주요사항보고서(소송등의제기)",
+                 [["사건의명칭", "손해배상"], ["원고ㆍ신청인", "다른 회사"]])
+    plain = cand("d", "20261216000003", "고려아연 · 주요사항보고서(소송등의제기)")
+    cands = [a, b, other, plain]
+    assert s.fold_same_day_corrections(cands) == 1
+    assert [c["id"] for c in cands] == ["a", "c", "d"]
+    assert a["sameDayCorrections"] == 2
+    # 원문을 못 읽은 정정은 합치지 않는다
+    e = cand("e", "20261216000004", "고려아연 · [기재정정]주요사항보고서(소송등의제기)")
+    f = cand("f", "20261216000005", "고려아연 · [기재정정]주요사항보고서(소송등의제기)")
+    e["filing"] = {"error": "원문 조회 예산 초과 — 미확인"}
+    assert s.fold_same_day_corrections([e, f]) == 0
