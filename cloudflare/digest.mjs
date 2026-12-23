@@ -3251,7 +3251,9 @@ function health(ctx, docs) {
     const connWhere = (err) => {
       // 12-23: 협력사 회생·파산의 '공장등록 업종 조회'는 '4건 실패(대상레미콘: ConnectionError · …)'로 적어, 아래 규칙이 앞 두 낱말을 떼어
       // '(4건 실패(대상레미콘:)'로 보였다 — 몇 곳 중 어느 회사인지로 바꾼다
-      const many = /^(\d+)건 실패\((.+)$/.exec(String(err));
+      // 12-23: 국민연금 '지난 달 채우기 1곳 이름 검색 실패(주식회사 영풍: ReadTimeout)'처럼 앞에 무엇을 하다 실패했는지가 붙은 꼴도
+      // '3회 연속 실패 — 원천 서버 연결 끊김'으로만 보여 실행마다 같은 사업장 하나가 걸리는 것인지 안 보였다
+      const many = /^(?:[^(]*? )?(\d+)(?:건|곳)(?: [^(]*?)? 실패\((.+)$/.exec(String(err));
       if (many) {
         const n = Number(many[1]);
         const names = many[2].split(' · ').map((x) => x.split(/:\s/)[0].trim()).filter(Boolean).slice(0, 3);
