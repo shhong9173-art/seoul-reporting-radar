@@ -15628,11 +15628,11 @@ test('미국 관보 다른 나라산 사건(12-07): 출입처 해외 법인이 �
     body: JSON.stringify({ schema: 'trade_remedy/v1', generatedAt: now, quotas: [], notices: [], checks: [], events: [], federalRegister: [row, old],
       frThird: { returned: 9, candidates: 2, kept: 2, noName: 0 } }) }), opts.env, {})).status, 200);
   const r = (await call('radar_today', {}, opts)).text;
-  assert.match(r, /미국 관보 예비 판정: Crystalline Silicon Photovoltaic Cells[^\n]* — 본문에 한화솔루션 \(제목에 한국 없음 — 다른 나라산 사건 본문에 출입처\(해외 법인\) 이름: 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님\)/);
+  assert.match(r, /미국 관보 예비 판정: Crystalline Silicon Photovoltaic Cells[^\n]* — 본문에 한화솔루션 \(제목에 한국 없음 — 다른 나라산 사건 본문에 출입처 이름: 해외 법인인지 본사인지, 수출자·청원인·소재 공급사 등 역할은 원문 확인, 한국산 조치 아님\)/);
   assert.doesNotMatch(r, /Corrosion-Resistant Steel Products From Mexico/);          // 기준선(질의를 넓혀 처음 읽은 37일 전 문서)은 오늘 항목이 아니다
   const t = (await call('trade_remedies', { section: 'us' }, opts)).text;
-  assert.match(t, /\[미국 상무부·ITC 고시 · 최근 45일\] 2건 · 본문에 출입처 이름 2건 · 그중 다른 나라산 사건\(출입처 해외 법인\) 2건 · 출입처 이름 질의 9건 중 새 후보 2/);
-  assert.match(t, /- \[신규\] 2026-10-25 · 예비 판정 · 다른 나라산\(본문에 출입처 해외 법인 — 수출자·청원인 등 역할은 원문 확인, 한국산 조치 아님\) · Crystalline/);
+  assert.match(t, /\[미국 상무부·ITC 고시 · 최근 45일\] 2건 · 본문에 출입처 이름 2건 · 그중 다른 나라산 사건\(본문에 출입처 이름\) 2건 · 출입처 이름 질의 9건 중 새 후보 2/);
+  assert.match(t, /- \[신규\] 2026-10-25 · 예비 판정 · 다른 나라산\(본문에 출입처 이름 — 해외 법인인지 본사인지, 수출자·청원인·소재 공급사 등 역할은 원문 확인, 한국산 조치 아님\) · Crystalline/);
   assert.match(t, /- \[기준선\] 2026-09-20 · 예비 판정 · 다른 나라산/);
 });
 
@@ -15647,7 +15647,7 @@ test('다가오는 미국 판정 일정(12-07): 다른 나라산 사건의 출�
         url: 'https://www.federalregister.gov/d/2026-31001', doc: 'fr:2026-31001', named: ['한화솔루션'], beat: true, third: true }] }) }), opts.env, {})).status, 200);
   const t = (await call('trade_remedies', { section: 'ahead' }, opts)).text;
   assert.match(t, /- 2026-12-20 · 미국 상무부 · 최종 판정·결과 시한\(법정 — 연장 최대 180일\) · Crystalline Silicon Photovoltaic Cells, Whether or Not[^\n]*… From Malaysia \(2025-2026\)/);   // 긴 품목 이름은 줄이고 원산지는 남긴다
-  assert.match(t, /다른 나라산 사건 본문 속 출입처\(해외 법인\) 이름 — 한국산 조치 아님, 역할은 원문 확인/);
+  assert.match(t, /다른 나라산 사건 본문 속 출입처 이름 — 한국산 조치 아님, 해외 법인인지 본사인지·역할은 원문 확인/);
 });
 
 test('EU 기업결합 1단계 심사 기한(12-07): 사전 신고 뒤 결정 전인 출입처 사건에 신고 다음 날부터 25근무일(대략)', async () => {
