@@ -458,18 +458,23 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
     # 12-23 운영: 19:25·19:38 실행이 채우기 첫 이름 검색부터 ConnectionError로 끊겨(API 5회) 채우기 전체를 멈췄다 — 이번 달 자료가
     # 빠진 사업장이 맨 앞이라 같은 곳이 실행마다 먼저 걸린다. 한 곳 실패는 건너뛰고 다음 사업장으로, 연달아 3곳 실패하면 그때 멈춘다
     bf_fail, bf_run = [], 0
-    for s in sorted(sites.values(), key=lambda s: (month in (s.get("history") or {}), s.get("backfilledMonth") == month, len(s.get("history") or {}))):
+    # 12-23 20:09 운영: 주식회사 영풍 이름 검색이 실행마다 시간 초과(한 번에 약 2분) — 같은 곳이 늘 맨 앞에서 시간을 먼저 쓴다.
+    # 두 실행 넘게 연달아 이름 검색이 실패한 사업장은 맨 뒤로 미룬다(건너뛰지는 않는다)
+    for s in sorted(sites.values(), key=lambda s: ((s.get("backfillFails") or 0) >= 2, month in (s.get("history") or {}),
+                                                   s.get("backfilledMonth") == month, len(s.get("history") or {}))):
         if s.get("backfilledMonth") == month or left() < 75:
             continue
         try:
             _, items = api.call("getBassInfoSearchV2", {"wkplNm": s["name"]})
         except ApiError as e:
             bf_fail.append(f"{s['name']}: {e}")
+            s["backfillFails"] = (s.get("backfillFails") or 0) + 1
             bf_run += 1
             if bf_run >= 3:
                 break
             continue
         bf_run = 0
+        s.pop("backfillFails", None)
         for x in items:
             if norm(x.get("wkplNm")) == norm(s["name"]) and region_of(x) == s["region"] and x.get("dataCrtYm"):
                 s.setdefault("seqs", {})[x["dataCrtYm"]] = x.get("seq")

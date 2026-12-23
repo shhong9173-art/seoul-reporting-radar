@@ -341,6 +341,23 @@ class WorkforceTest(unittest.TestCase):
             self.assertEqual(bf["status"], "partial")
             self.assertIn(f"지난 달 채우기 1곳 이름 검색 실패({name}: HTTP 502)", bf["error"])
 
+    def test_site_whose_name_search_keeps_failing_goes_last_12_23(self):
+        # 12-23 20:09 운영: 주식회사 영풍 이름 검색이 실행마다 시간 초과로 맨 앞에서 시간을 먼저 썼다
+        import copy
+        r, d, p = world()
+        bad = "현대제철주식회사당진공장"
+        doc = w.run(CFG, now=NOW, api=FakeApi(r, d, p, down={bad}), clock=Clock())
+        doc = w.run(CFG, now=NOW + dt.timedelta(hours=1), previous=copy.deepcopy(doc), api=FakeApi(r, d, p, down={bad}), clock=Clock())
+        self.assertEqual(next(s for s in doc["sites"] if s["name"] == bad)["backfillFails"], 2)
+        r2, d2, p2 = world(oct_data=True)
+        api = FakeApi(r2, d2, p2)
+        doc = w.run(CFG, now=NOW + dt.timedelta(days=20), previous=copy.deepcopy(doc), api=api, clock=Clock())
+        names = {s["name"] for s in doc["sites"]}
+        order = [n for op, n, _ in api.log if op == "getBassInfoSearchV2" and n in names]
+        self.assertEqual(order[-1], bad)
+        self.assertGreater(len(order), 1)
+        self.assertNotIn("backfillFails", next(s for s in doc["sites"] if s["name"] == bad))   # 성공하면 지움
+
     def test_backfill_stops_after_three_failures_in_a_row_12_23(self):
         r, d, p = world()
         api = FakeApi(r, d, p, down={"현대제철(주)포항1공장", "기아(주)AutoLand화성", "현대제철주식회사당진공장"})
