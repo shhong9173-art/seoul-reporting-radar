@@ -227,6 +227,20 @@ class Views(unittest.TestCase):
         self.assertTrue(v.ROUTINE_RE.search("LS전선 · 소액공모실적보고서"))
         self.assertIsNone(v.ROUTINE_RE.search("LS전선 · 소액공모공시서류"))   # 공모를 알리는 서류는 그대로 둔다
 
+    def test_beat_wide_receipt_title_drops_category_label_12_24(self):
+        # 12-24 radar_clues: 「LS · 정기·주요공시 · [기재정정]타법인주식및출자증권취득결정(…)」 — 같은 묶음의 다른 DART 줄은 「회사 · 보고서명」이다
+        rows = v.from_triage({"freshOfficialReview": [
+            {"source": "DART_FILING", "headline": "LS · 정기·주요공시 · [기재정정]타법인주식및출자증권취득결정(자회사의 주요경영사항)",
+             "officialReceiptNo": "20261222800898", "officialDate": "2026-12-22", "evidenceClass": "beat_wide_official_receipt",
+             "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222800898", "company": "LS"},
+            {"source": "DART_FILING", "headline": "씨에스윈드 · 공급계약 · 단일판매ㆍ공급계약체결",
+             "officialReceiptNo": "20261223000001", "officialDate": "2026-12-23", "evidenceClass": "beat_wide_official_receipt"},
+            {"source": "KIND", "headline": "LS · 정기·주요공시 · 다른 출처", "evidenceClass": "other"}]})
+        self.assertEqual(rows[0]["title"], "LS · [기재정정]타법인주식및출자증권취득결정(자회사의 주요경영사항)")
+        self.assertEqual(rows[0]["id"], v.clue_id("DART", "20261222800898"))   # id는 접수번호로 — 그대로
+        self.assertEqual(rows[1]["title"], "씨에스윈드 · 단일판매ㆍ공급계약체결")
+        self.assertEqual(rows[2]["title"], "LS · 정기·주요공시 · 다른 출처")    # 다른 묶음 제목은 손대지 않는다
+
     def test_stake_filings_become_public_clues_with_routine_flag(self):
         views = self.build()
         zinc = self.clue(views, "고려아연 · 대량보유(5%) · 영풍")
