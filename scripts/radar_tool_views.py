@@ -696,8 +696,10 @@ def tokens(text, drop=()):
 
 # Filing/event families: a headline about the same company and the same kind of
 # event within a week of the official date is a candidate prior report.
+# 12-24 radar_clues: 엘에스일렉트릭 정정 공급계약 단서에 같은 날 핀포인트뉴스 「중국, 희토류 통제 해외 장비까지 확대하나…글로벌 공급망
+# 비상」·「미중 기술전쟁에 반도체 공급망 휘청…」이 유사 제목으로 붙었다 — '공급망'(supply chain)은 공급계약 기사가 아니다
 EVENT_FAMILIES = (
-    (re.compile(r"공급계약|단일판매|수주"), re.compile(r"공급계약|수주|계약|공급")),
+    (re.compile(r"공급계약|단일판매|수주"), re.compile(r"공급계약|수주|계약|공급(?!망)")),
     (re.compile(r"신규시설투자|시설투자|공장등록|증설"), re.compile(r"투자|증설|공장|설비|신설")),
     (re.compile(r"타법인주식|출자|지분"), re.compile(r"지분|인수|취득|출자|매입")),
     (re.compile(r"영업양도|영업양수|자산양도|분할|합병"), re.compile(r"양도|양수|매각|이관|분할|합병|넘긴")),

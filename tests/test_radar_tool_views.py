@@ -595,6 +595,20 @@ class Views(unittest.TestCase):
         far = dict(item, published="2026-12-08")
         self.assertEqual(idx.check(far)["status"], "none_in_index")
 
+    def test_supply_chain_headline_is_not_a_supply_contract_story_12_24(self):
+        # 12-24 radar_clues(실제 제목): LS일렉트릭 정정 공급계약 단서에 같은 날 '공급망' 기사 두 건이 유사 제목으로 붙었다
+        idx = v.CoverageIndex({"items": [
+            {"title": "중국, 희토류 통제 해외 장비까지 확대하나…글로벌 공급망 비상", "published": "2026-12-23T10:00:00+09:00",
+             "sourceName": "핀포인트뉴스", "url": "https://example.com/a", "companies": ["LS일렉트릭"]},
+            {"title": "미중 기술전쟁에 반도체 공급망 휘청…전력 인프라주는 매수 기회될까", "published": "2026-12-23T11:00:00+09:00",
+             "sourceName": "핀포인트뉴스", "url": "https://example.com/b", "companies": ["LS일렉트릭"]},
+            {"title": "LS일렉트릭, 美 자회사에 초고압변압기 공급…1156억으로 줄어", "published": "2026-12-23T18:00:00+09:00",
+             "sourceName": "경제신문", "url": "https://example.com/c", "companies": ["LS일렉트릭"]},
+        ]}, None)
+        got = idx.check({"companies": ["LS일렉트릭"], "published": "2026-12-23",
+                         "title": "엘에스일렉트릭 [기재정정]단일판매ㆍ공급계약체결 — 변경 항목 대조 필요"})
+        self.assertEqual([m["url"] for m in got["matches"]], ["https://example.com/c"])
+
     def test_health_reads_the_result_word_and_flags_failed_runs_12_12(self):
         # 12-12 radar_health: '자동차 뉴스 수집: source_requests_completed'처럼 내부 낱말이 그대로 나왔고, 일부 질의 실패와
         # DART 실행 실패(executionResult — status는 늘 'dart_official_source_execution_health')는 ⚠가 안 붙었다
