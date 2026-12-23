@@ -3068,6 +3068,34 @@ test('단독 데스크 무역구제 앞선 기사 경고(12-22): 출입처 이�
   assert.doesNotMatch(row, /임원 명단·정기보고서류/);
 });
 
+test('건축인허가 옛 판 축약본(12-23): 200일 규칙 전에 만든 축약본은 읽을 때 원본에서 다시 만들어 둔다', async () => {
+  // 12-23 수집 상태: kr_building:lite 0.9M자 — 주 1회 수집(12-21)이 #2411(12-22) 전이라 옛 축약본이 12-28까지 그대로 읽혔다
+  const { storeRaw, storeRawPut } = await import('../cloudflare/store.mjs');
+  const { LITE_SUFFIX, LITE_VERSION, readFeedLite } = await import('../cloudflare/screen.mjs');
+  const env = PRIVATE().env;
+  const ctx = { env, now: new Date('2026-12-23T09:00:00Z') };
+  const base = { company: '현대제철', factory: '당진제철소', factoryId: 'f1', kind: '새 허가', tier: 'C', archGbCdNm: '증축', plot: '충청남도 당진시 송악읍 북부산업로 1480번지' };
+  const permits = [{ ...base, id: 'bld:new', tier: 'B', totArea: 5200, permitted: '2026-12-15', firstSeen: '2026-12-21T07:50:00+09:00' },
+    ...Array.from({ length: 200 }, (_, i) => ({ ...base, id: `bld:old${i}`, totArea: 100 + i, permitted: '2025-06-01', firstSeen: '2025-10-20T07:50:00+09:00' }))];
+  const doc = { schema: 'kr_building/v1', generatedAt: '2026-12-21T07:50:00+09:00', status: 'complete', checks: [{ source: '건축인허가', status: 'ok', returned: 201 }],
+    permits, parcels: { f1: { lots: ['1480'] } }, plants: 1, _returnedWatch: { hist: { 건축인허가: [201] } } };
+  await storeRawPut(ctx, 'kr_building', JSON.stringify(doc));
+  const { parcels, ...oldLite } = doc;                                       // 12-18 규칙(칸만 뺌, 허가는 다 남김) · 판 표시 없음
+  await storeRawPut(ctx, 'kr_building' + LITE_SUFFIX, JSON.stringify(oldLite));
+  const got = await readFeedLite(ctx, 'kr-building');
+  assert.deepEqual([got.permits.map((x) => x.id), got._liteV, got.permitsBase], [['bld:new'], LITE_VERSION['kr-building'], Date.parse('2025-10-20T07:50:00+09:00')]);
+  assert.deepEqual(got._returnedWatch, { hist: { 건축인허가: [201] } });            // 조용한 0건 이력은 그대로
+  const kept = JSON.parse((await storeRaw(ctx, 'kr_building' + LITE_SUFFIX)).body);
+  assert.deepEqual([kept.permits.length, kept._liteV, 'parcels' in kept], [1, 2, false]);   // 새 판으로 저장해 다음부터는 바로 읽음
+  // 받을 때 만드는 축약본에도 판이 붙는다(다시 만들지 않음)
+  const r = await worker.fetch(new Request(ORIGIN + '/ingest/kr-building', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  assert.equal(r.status, 200);
+  assert.equal(JSON.parse((await storeRaw(ctx, 'kr_building' + LITE_SUFFIX)).body)._liteV, 2);
+  // 판이 정해지지 않은 곳(굴뚝 등)은 판 표시 없는 축약본을 그대로 읽는다
+  await storeRawPut(ctx, 'kr_stacks' + LITE_SUFFIX, JSON.stringify({ schema: 'kr_stacks/v1', sites: [], marker: 'old' }));
+  assert.equal((await readFeedLite(ctx, 'kr-stacks')).marker, 'old');
+});
+
 test('건축인허가 축약본(12-22): 문서 시각 200일 안 허가만 남기고, 화면·배경·첫 실행 기준은 원본과 같다', async () => {
   const { liteBuilding } = await import('../cloudflare/screen.mjs');
   const base = { company: '현대제철', factory: '당진제철소', factoryId: 'f1', kind: '새 허가', tier: 'B', archGbCdNm: '증축', totArea: 5200, plot: '충청남도 당진시 송악읍 북부산업로 1480번지' };

@@ -158,7 +158,7 @@ export async function handleIngest(request, env, deps = {}) {
   let liteChars = 0;
   if (slimOf) {
     try {
-      const slim = JSON.stringify(rw ? { ...slimOf(doc), [RW_KEY]: rw } : slimOf(doc));
+      const slim = JSON.stringify(stampLite(name, rw ? { ...slimOf(doc), [RW_KEY]: rw } : slimOf(doc)));
       await storeRawPut(ctx, feed.blob + LITE_SUFFIX, slim);
       liteChars = slim.length;
     } catch { liteChars = 0; }
@@ -203,6 +203,12 @@ export function liteBuilding(d) {
   const seen = permits.map((x) => Date.parse(x?.firstSeen)).filter(Number.isFinite);
   return { ...rest, permits: permits.filter((x) => keep.has(permitKey(x))), permitsBase: seen.length ? Math.min(...seen) : null, permitsLiteFrom: floor };
 }
+// 축약 규칙을 바꾸면 판을 올린다(12-23). 판이 낮은 옛 축약본은 읽을 때 원본에서 한 번 다시 만든다 — 공장 부지 건축허가는 주 1회(일요일)만 새로
+// 받아, 200일 규칙(#2411, 12-22)이 들어간 뒤에도 12-21에 만든 0.9M자 축약본이 12-28까지 그대로 읽혔다(12-23 수집 상태 kr_building:lite 0.9M자).
+// 판이 없는 축약본은 1판으로 본다(지금 규칙 그대로인 곳은 다시 만들지 않게)
+export const LITE_VERSION = { 'kr-building': 2 };
+const LITE_V_KEY = '_liteV';
+const stampLite = (name, slim) => (LITE_VERSION[name] ? { ...slim, [LITE_V_KEY]: LITE_VERSION[name] } : slim);
 export const LITE = {
   'kr-stacks': (d) => ({ ...d, sites: (d.sites ?? []).map(liteStackSite) }),
   'kr-exec-check': (d) => omit(d, ['people', 'candidates', 'sanctions']),
@@ -353,7 +359,14 @@ export async function readFeed(ctx, name) {
 export async function readFeedLite(ctx, name) {
   if (!LITE[name]) return readFeed(ctx, name);
   const slim = await storeParsed(ctx, FEEDS[name].blob + LITE_SUFFIX);
-  return slim ?? readFeed(ctx, name);
+  if (!slim) return readFeed(ctx, name);
+  if ((slim[LITE_V_KEY] ?? 1) >= (LITE_VERSION[name] ?? 1)) return slim;
+  // 옛 판: 원본으로 새로 만들어 두고(실패해도 이번 답은 새 판으로) 읽는다. 원본의 조용한 0건 이력(RW_KEY)은 축약 규칙이 남긴다
+  const full = await readFeed(ctx, name);
+  if (!full) return slim;
+  const fresh = stampLite(name, LITE[name](full));
+  await storeRawPut(ctx, FEEDS[name].blob + LITE_SUFFIX, JSON.stringify(fresh)).catch(() => null);
+  return fresh;
 }
 
 // 평일에만 도는 감시의 '오래됨'은 토·일(KST)을 빼고 잰다. 금요일 오후 결과가 일요일에 '37시간 전 — 실행 실패 가능'으로 뜨면
