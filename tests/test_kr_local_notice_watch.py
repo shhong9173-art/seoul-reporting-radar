@@ -361,6 +361,12 @@ class Local(unittest.TestCase):
         self.assertEqual(len(w.direct_history({"당진시": "o" * 25}, res(("당진시", "o")))["당진시"]), w.HISTORY_RUNS)
         self.assertNotIn("없앤시", w.direct_history({"없앤시": "fff"}, res(("당진시", "o"))))  # 목록에서 빠진 시·군은 잊는다
 
+    def test_recovered_city_is_not_suggested_12_23(self):
+        # 12-23: 동해시 12-22 SSLError 4번 뒤 열 번 잇달아 정상 — 지금은 후보가 아니다
+        self.assertIsNone(w.backup_suggestion({"동해시": "ooooooooooffffoooooo"}))
+        self.assertIsNotNone(w.backup_suggestion({"동해시": "oooooooooffffooooooo"}))   # 최근 9번만 정상이면 아직 후보
+        self.assertIsNotNone(w.backup_suggestion({"동해시": "ofooooooooooooffoooo"}))   # 들쑥날쑥한 곳은 그대로
+
     def test_run_keeps_direct_history_and_health_note(self):
         cities = [("서산시", "https://eminwon.seosan.go.kr", "HD현대오일뱅크"), ("당진시", "https://eminwon.dangjin.go.kr", "현대제철"),
                   ("울주군", "http://eminwon.ulju.ulsan.kr", "고려아연"), ("화성시", "https://eminwon.hscity.go.kr", "기아")]

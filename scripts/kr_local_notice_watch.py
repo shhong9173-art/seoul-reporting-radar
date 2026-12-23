@@ -598,6 +598,9 @@ def read_details(items, get, sleep, budget=DETAIL_MAX):
 # (11-04·11-06 아침: 40곳 중 12~14곳 ConnectTimeout)은 사이트 탓이 아니라 세지 않는다.
 HISTORY_RUNS = 20
 SUGGEST_FAILS = 3
+# 12-23: 동해시는 12-22 SSLError 4번 뒤 열 번 넘게 잇달아 정상인데(ooooooffffoooooooooo) 20번 창에서 실패가 빠질 때까지
+# 수집 상태 '확인할 곳'에 대신 수집 후보로 남았다 — 최근 RECOVERED_RUNS번이 모두 정상이면 지금은 문제가 아니라 후보에서 뺀다(이력은 그대로).
+RECOVERED_RUNS = 10
 
 
 def direct_history(previous, results):
@@ -622,7 +625,7 @@ def history_notice(history):
 def backup_suggestion(history):
     bad = sorted(((city, sum(1 for ch in h if ch != "o"), len(h)) for city, h in history.items() if city not in BROWSER_BACKUP),
                  key=lambda x: (-x[1], x[0]))
-    bad = [x for x in bad if x[1] >= SUGGEST_FAILS]
+    bad = [x for x in bad if x[1] >= SUGGEST_FAILS and history[x[0]][:RECOVERED_RUNS] != "o" * RECOVERED_RUNS]
     if not bad:
         return None
     return ("직접 조회 실패·일부 실패가 잦은 시·군: " + ", ".join(f"{c} {n}/{t}번" for c, n, t in bad[:5])
