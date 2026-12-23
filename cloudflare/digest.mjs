@@ -2653,6 +2653,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   const goneLots = new Map();
   const cycLots = new Map();
   const excLots = new Map();
+  const longLots = new Map();
   for (const e of docs['kr-stacks']?.events ?? []) {
     if (!recent(e.detectedAt)) continue;
     // 예전 이름('보수·가동중지 전환·해제', 11-03 11:45 첫 읽기 17개 사업장 B)은 C. 새 이름('가동중지 전환·해제')은 굴뚝 감시가 정한 등급 그대로
@@ -2674,6 +2675,8 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const cyc = !lot && !gone && tier === 'C' && !later && /^stk:(?:stop|halt|resume|longstop):/.test(String(e.id ?? '')) ? stackSiteKey(e.id) : null;
     // 같은 사업장의 참고(C) 배출허용기준 초과 줄(처음 초과·초과 지속 — 더 뒤 단계가 있으면 위에서 이미 접음)
     const exc = !lot && !gone && !cyc && tier === 'C' && /^stk:exceed2?:/.test(String(e.id ?? '')) ? stackSiteKey(e.id) : null;
+    // 같은 사업장 B 장기 초과 줄(아래에서 한 줄로)
+    const lng = !lot && !gone && !cyc && !exc && !later && tier === 'B' && em?.[1] === 'exceedlong' ? stackSiteKey(e.id) : null;
     if (lot) {
       if (!maintLots.has(lot)) maintLots.set(lot, []);
       maintLots.get(lot).push({ e, row, m });
@@ -2686,7 +2689,23 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     } else if (exc) {
       if (!excLots.has(exc)) excLots.set(exc, []);
       excLots.get(exc).push({ e, row });
+    } else if (lng) {
+      if (!longLots.has(lng)) longLots.set(lng, []);
+      longLots.get(lng).push({ e, row });
     } else push(tier, W['kr-stacks'], row);
+  }
+  // 12-24 화면: 포스코 포항제철소 14번·15번 황산화물이 12-19 같은 날 시작한 장기 초과로 B 두 줄(12-19 21:31·12-20 00:20)이 따로 떴다 —
+  // 같은 사업장 B 장기 초과는 가장 최근 줄 하나에 다른 배출구 값을 붙여 한 줄로(앞 줄 판정·알림은 aka로 이어짐)
+  for (const list of longLots.values()) {
+    if (list.length < 2) { for (const { row } of list) push('B', W['kr-stacks'], row); continue; }
+    list.sort((a, b) => String(b.e.detectedAt).localeCompare(String(a.e.detectedAt)));
+    const [lead, ...rest] = list;
+    const others = rest.map(({ e }) => {
+      const mm = /배출구 (\S+)번 (\S+?) 측정값 ([\d.]+)(?:이|가) 배출허용기준 ([\d.]+)(?:을|를) 넘음\(기준의 ([\d.]+)배/.exec(String(e.text ?? ''));
+      return mm ? `${mm[1]}번 ${mm[2]} ${mm[3]}(기준 ${mm[4]}의 ${mm[5]}배, ${kstMD(Date.parse(e.detectedAt))} 잡힘)` : String(e.text ?? '').slice(0, 80);
+    });
+    push('B', W['kr-stacks'], { ...lead.row, aka: rest.map(({ e }) => e.id),
+      fact: `${lead.row.fact} · 같은 사업장 다른 배출구 장기 초과 ${rest.length}줄 함께: ${others.join(' · ')} — 한 줄로 묶음(하나씩은 kr_official(section=stacks, company=${lead.e.company}))` });
   }
   // 같은 사업장 참고(C) 초과 줄이 셋 이상이면 한 줄로 — 11-23 72시간 화면: 세아창원특수강 193번 질소산화물이 11-21 03:20·11-22 15:20·20:40
   // 따로 C(최대 200.98, 기준 105의 1.9배), 195번 11-23 한 줄. 배출구·물질별 횟수·최대값·배수·기간(되풀이 초과 자체가 단서일 수 있어 숫자를 남긴다)

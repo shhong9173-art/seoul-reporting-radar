@@ -12066,6 +12066,26 @@ test('kr stacks: earlier C stages of the same exceedance fold under the later st
   assert.match(r, /52번 질소산화물 2번 연속/);
 });
 
+test('kr stacks: two B long exceedances at one site fold into one line (12-24)', async () => {
+  // 12-24 화면: 포스코 포항제철소 14번·15번 황산화물 장기 초과가 B 두 줄로 따로 떴다
+  const opts = PRIVATE();
+  const t1 = new Date(NOW.getTime() - 3 * 3600000).toISOString();
+  const t2 = new Date(NOW.getTime() - 3600000).toISOString();
+  const site = '(주)포스코포항제철소';
+  const ev = (id, kind, tier, text, at) => ({ id, kind, tier, company: '포스코', site: '㈜포스코 포항제철소', text, detectedAt: at });
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-stacks', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'kr_stacks/v1', generatedAt: t2, status: 'complete', baselineSince: '2026-10-01T00:00:00+09:00', checks: [{ source: '굴뚝 자동측정(CleanSYS)', status: 'ok' }], sites: [],
+    events: [ev(`stk:exceedlong:포스코:${site}:15:sox:2026-12-19 01:30`, '배출허용기준 장기 초과', 'B',
+        '㈜포스코 포항제철소 배출구 15번 황산화물 측정값 188.56이 배출허용기준 42를 넘음(기준의 4.5배, 측정 2026-12-19 20:00) — 연속 초과', t1),
+      ev(`stk:exceedlong:포스코:${site}:14:sox:2026-12-19 04:00`, '배출허용기준 장기 초과', 'B',
+        '㈜포스코 포항제철소 배출구 14번 황산화물 측정값 108.37이 배출허용기준 42를 넘음(기준의 2.6배, 측정 2026-12-19 23:00) — 연속 초과', t2),
+      ev('stk:exceedlong:현대제철:현대제철(주):7:nox:2026-12-19 04:00', '배출허용기준 장기 초과', 'B', '현대제철 7번 질소산화물 장기 초과 그대로', t2)] }) }), opts.env, {});
+  const r = (await call('radar_today', { limit: 30 }, opts)).text;
+  assert.match(r, /배출구 14번 황산화물 측정값 108\.37[^\n]*같은 사업장 다른 배출구 장기 초과 1줄 함께: 15번 황산화물 188\.56\(기준 42의 4\.5배/);
+  assert.doesNotMatch(r, /배출구 15번 황산화물 측정값 188\.56/);
+  assert.match(r, /현대제철 7번 질소산화물 장기 초과 그대로/);   // 다른 사업장 한 줄은 그대로
+});
+
 test('kr building: three or more small (C) permits on one parcel fold into one C line', async () => {
   // 11-22 운영: 월간 갱신에 포스코 포항 동촌동 5번지 18~342㎡ '용도 미기재' 허가가 수십 줄 C로 깔렸다
   const opts = PRIVATE();
