@@ -206,6 +206,25 @@ class Facts(unittest.TestCase):
         self.assertEqual(f.range_change("계약기간", "2024년 1월 2일 ~ 2026년 11월 30일", "2024년 1월 5일 ~ 2026년 11월 30일")[0], "계약기간 시작 2024-01-02→2024-01-05")
         self.assertIsNone(f.range_change("계약명", "2024.01.02 ~ 2026.11.30", "2024.01.02 ~ 미정"))   # 기간 칸만
 
+    def test_whole_period_shift_is_not_extension_12_23(self):
+        # 금호타이어 20261222800794 [기재정정]타인에대한채무보증결정: 사유 '채무보증기간 확정에 따른 정정', 시작·끝이 함께 +131일
+        # — 기간 길이는 10년 그대로인데 '채무보증기간 끝 +4개월' 큰 변경으로 읽혔다
+        kumho = {"reason": "채무보증기간 확정에 따른 정정", "changes": [
+            ["채무보증내역 - 채무보증기간", "시작일 : 2026-08-13 종료일 : 2036-08-13", "시작일 : 2026-12-22 종료일 : 2036-12-22"],
+            ["[채무자별 채무보증 잔액] - 채무보증기간", "2026-08-13~2036-08-13", "2026-12-22~2036-12-22"]]}
+        self.assertEqual(f.material(kumho), [])
+        self.assertEqual(f.range_change("채무보증기간", "2026-08-13~2036-08-13", "2026-12-22~2036-12-22"),
+                         ("채무보증기간 시작 2026-08-13→2026-12-22 · 끝 2036-08-13→2036-12-22", None))
+        # 시작일·종료일이 따로 적힌 칸도 같다
+        rows = table([["정정항목", "정정전", "정정후"], ["4. 채무보증내역 - 채무보증기간 - 시작일", "2026-08-13", "2026-12-22"],
+                      ["4. 채무보증내역 - 채무보증기간 - 종료일", "2036-08-13", "2036-12-22"]])
+        self.assertNotIn("material", f.correction([rows]))
+        # 끝만 더 멀리 가면(길이가 늘면) 그대로 큰 변경
+        self.assertEqual(f.range_change("계약기간", "2026-01-01~2027-01-01", "2026-02-01~2027-08-01")[1], "계약기간 끝 +7개월")
+        longer = table([["정정항목", "정정전", "정정후"], ["5. 계약기간 - 시작일", "2026-01-01", "2026-02-01"],
+                        ["5. 계약기간 - 종료일", "2027-01-01", "2027-08-01"]])
+        self.assertEqual(f.correction([longer])["material"], ["종료일 +7개월"])
+
     def test_ruling_correction_11_11(self):
         # 영풍 20261102800394 [기재정정]생산중단(11-11 source_document로 읽은 원문 구조 그대로): 정정사유·정정 표 3칸
         yp = table([["정정일자", "2026-11-02"], ["1. 정정관련 공시서류", "생산중단"], ["3. 정정사유", "조업정지처분취소 소송 1심 판결에 따른 정정"],
@@ -363,6 +382,30 @@ class Enrich(unittest.TestCase):
         self.assertIn("같은 채무자 직전 공시 2025-11-03(접수 20251103800200): 48,000,000,000원(약 480억원) → 53,417,160,000원(약 534억원)(+11%)", fl["compare"])
         self.assertIn("최근 3년 같은 종류 공시 2건(정정 포함, 목록 기준)", fl["compare"])
         self.assertEqual(fl["routine"], "같은 자회사 채무자 반복 보증 · 자기자본 대비 2.63%")
+
+    def test_correction_same_debtor_same_amount_no_big_change_is_routine_12_23(self):
+        # 금호타이어 20261222800794: 직전 공시(원 공시)와 같은 채무자·같은 금액, 정정은 기간 확정뿐 — 오늘의 레이더 A·즉시 알림이 됐다
+        fix = table([["정정사유", "채무보증기간 확정에 따른 정정"], ["정정항목", "정정전", "정정후"],
+                     ["4. 채무보증내역 - 채무보증기간 - 시작일", "2026-08-13", "2026-12-22"],
+                     ["4. 채무보증내역 - 채무보증기간 - 종료일", "2036-08-13", "2036-12-22"]])
+        cur = HDE.replace("2.63", "32.8")
+        prev = HDE.replace("2.63", "32.8")
+        listing = {"status": "000", "total_page": 1, "list": [{"rcept_no": "20260813801291", "rcept_dt": "20260813", "report_nm": "타인에대한채무보증결정"}]}
+        cand = {"id": "clue:k", "kind": "단서", "company": "HD현대일렉트릭", "title": "HD현대일렉트릭 · [기재정정]타인에대한채무보증결정",
+                "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222800794"}
+        fl = self.run_enrich({"20261222800794": fix + cur, "20260813801291": prev}, listing, cand)
+        self.assertNotIn("material", fl["correction"])
+        self.assertEqual(fl["routine"], "정정 공시 — 같은 채무자 직전 공시 2026-08-13와 금액 같고 큰 변경 없음(원 공시 때 이미 공개된 거래)")
+        # 금액이 바뀐 정정, 큰 변경이 있는 정정, 정정이 아닌 같은 금액 반복 보증(자기자본 대비 5% 이상)은 일상이 아니다
+        fl = self.run_enrich({"20261222800794": fix + cur, "20260813801291": prev.replace("53,417,160,000", "50,000,000,000")}, listing, cand)
+        self.assertIsNone(fl["routine"])
+        big = fix.replace("2036-12-22", "2037-12-22")
+        fl = self.run_enrich({"20261222800794": big + cur, "20260813801291": prev}, listing, cand)
+        self.assertTrue(fl["correction"]["material"])
+        self.assertIsNone(fl["routine"])
+        plain = {**cand, "title": "HD현대일렉트릭 · 타인에대한채무보증결정"}
+        fl = self.run_enrich({"20261222800794": cur, "20260813801291": prev}, listing, plain)
+        self.assertIsNone(fl["routine"])
 
     def test_new_debtor_is_not_routine(self):
         listing = {"status": "000", "total_page": 1, "list": [{"rcept_no": "20260601800100", "rcept_dt": "20260601", "report_nm": "타인에대한채무보증결정"}]}

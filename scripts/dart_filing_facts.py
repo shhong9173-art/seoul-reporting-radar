@@ -255,6 +255,12 @@ def material(fix):
         out.append("사유에 해지·취소")
     # 같은 금액 쌍은 '(원)' 칸 하나로만 센다(SGC E&C: '확정 계약금액'·'계약금액 총액(원)'이 같은 1,014억→1,288억)
     won_seen = {won_item(i.split(" - ")[-1], b, a) for i, b, a in fix.get("changes") or [] if i.split(" - ")[-1].endswith("(원)")} - {None}
+    # 같은 묶음의 시작일이 같은 날수만큼 옮겨진 종료일은 기간 이동이지 연장이 아니다(range_change의 12-23 설명)
+    starts = {}
+    for item, before, after in fix.get("changes") or []:
+        d1, d2 = as_date(before), as_date(after)
+        if d1 and d2 and re.search(r"시작일", item.split(" - ")[-1]):
+            starts[item.rsplit(" - ", 1)[0] if " - " in item else ""] = (d2 - d1).days
     for item, before, after in fix.get("changes") or []:
         name = item.split(" - ")[-1]
         wi = won_item(name, before, after)
@@ -280,7 +286,8 @@ def material(fix):
         d1, d2 = as_date(before), as_date(after)
         if d1 and d2 and re.search(r"종료일|기간|예정일|완료|만기일|납입일", name):
             days = (d2 - d1).days
-            if abs(days) >= MATERIAL_DAYS:
+            shifted = re.search(r"종료일", name) and starts.get(item.rsplit(" - ", 1)[0] if " - " in item else "") == days
+            if abs(days) >= MATERIAL_DAYS and not shifted:
                 out.append(f"{name} {'+' if days > 0 else '-'}{round(abs(days) / 30.4)}개월")
             continue
         # 비어 있던 계약기간이 날짜로 채워짐 — 착공지시서(NTP) 수령 등으로 사업이 시작됐다는 뜻일 수 있다
@@ -437,7 +444,10 @@ def range_change(name, before, after):
     if e1 and e2 and e1 != e2:
         bits.append(f"끝 {e1.isoformat()}→{e2.isoformat()}")
         days = (e2 - e1).days
-        if abs(days) >= MATERIAL_DAYS:
+        # 12-23: 시작·끝이 같은 날수만큼 함께 옮겨지면 기간 길이는 그대로다 — 연장이 아니라 실제 시작일(인출일 등)로 기간을 확정한 것
+        # (금호타이어 20261222800794 [기재정정]타인에대한채무보증결정, 사유 '채무보증기간 확정에 따른 정정': 2026-08-13~2036-08-13 →
+        # 2026-12-22~2036-12-22, 금액 7,340억원 그대로 — '끝 +4개월' 큰 변경으로 읽혔다)
+        if abs(days) >= MATERIAL_DAYS and (s2 - s1).days != days:
             big = f"{label} 끝 {'+' if days > 0 else '-'}{round(abs(days) / 30.4)}개월"
     elif e1 and not e2 and OPEN_END.match(raw2):
         bits.append(f"끝 {e1.isoformat()}→{raw2 or '미기재'}")
@@ -650,8 +660,9 @@ def day_of(d):
     return f"{d[:4]}-{d[4:6]}-{d[6:8]}" if d and len(d) == 8 else d
 
 
-def compare(kind, cur, prev_docs, n_listed):
-    """prev_docs: [(meta, table)] newest first. Returns (lines, routine_reason)."""
+def compare(kind, cur, prev_docs, n_listed, fix=None):
+    """prev_docs: [(meta, table)] newest first. Returns (lines, routine_reason).
+    fix: 이 공시가 정정이면 correction() 결과 — 같은 상대·같은 금액 직전 공시가 있고 큰 변경이 없으면 일상(12-23)."""
     lines, routine = [], None
     if kind == "거래계획":
         return [], "임원·주요주주 거래계획 보고(형식 공시) — 거래 규모·당사자는 원문 확인"
@@ -680,6 +691,10 @@ def compare(kind, cur, prev_docs, n_listed):
                 change = ": " + won(f"{a_prev:,}") + " → " + won(f"{a_now:,}") + (f"({pct:+.1f}%)" if abs(pct) < 1 else f"({pct:+.0f}%)")
             label = "같은 계약(계약일·계약명 같음)" if kind == "공급계약" and other is not None else SAME_LABEL.get(kind, '같은 상대')
             lines.append(f"{label} 직전 공시 {day_of(m['date'])}(접수 {m['rcept_no']}){change}")
+            # 12-23: 정정 공시가 직전 공시와 상대·금액이 같고 큰 변경(dart_filing_facts.material)도 없으면 새 사건이 아니다 — 원 공시 날
+            # 이미 공개된 거래다(금호타이어 20261222800794 채무보증 정정: 폴란드 법인 7,340억원 그대로, 기간만 확정 — 오늘의 레이더 A·즉시 알림)
+            if fix is not None and not fix.get("material") and a_now and a_prev and a_now == a_prev:
+                routine = f"정정 공시 — {label} 직전 공시 {day_of(m['date'])}와 금액 같고 큰 변경 없음(원 공시 때 이미 공개된 거래)"
     elif me and prev_docs:
         lines.append(f"최근 {YEARS_BACK}년 같은 종류 공시 {n_listed}건(정정 포함, 목록 기준) 중 원문 {len(prev_docs)}건 확인 — {SAME_LABEL.get(kind, '같은 상대')} 없음(확인한 범위 안)")
     counted = bool(me and prev_docs and not same)
@@ -692,7 +707,7 @@ def compare(kind, cur, prev_docs, n_listed):
         lines.append(f"최근 {YEARS_BACK}년 같은 종류 공시 {n_listed}건(정정 포함, 목록 기준)")
     r = ratio(cur, kind)
     rel = (cur or {}).get("회사와의관계", "")
-    if kind == "채무보증" and same and SUBSIDIARY.search(rel) and r is not None and r < 5:
+    if kind == "채무보증" and same and SUBSIDIARY.search(rel) and r is not None and r < 5 and not routine:
         routine = f"같은 {rel} 채무자 반복 보증 · 자기자본 대비 {r}%"
     return lines, routine
 
@@ -760,7 +775,7 @@ def enrich(cands, api_key, corp_codes, *, fetch_documents, get, budget=40):
                 err = f"직전 공시 목록 조회 실패({type(e).__name__})"
         elif kind not in NO_PREVIOUS:
             err = "회사 고유번호 없음 — 직전 비교 못 함"
-        lines, routine = compare(kind, cur, prev_docs, listed) if not err else ([], None)
+        lines, routine = compare(kind, cur, prev_docs, listed, fix=info.get("correction")) if not err else ([], None)
         if err:
             lines = [err + " — 미확인"]
         info.update(compare=lines, routine=routine)
