@@ -16253,3 +16253,23 @@ test('사업장 인력(12-24): 예전에 저장된 \'적용일 미확인, 가입
     assert.match(text, /첫 현장 적용 2026-10-06 · 가입자 수 미확인 · /);
   }
 });
+
+test('사업장 인력(12-24): 묶음의 공사가 모두 1년 넘은·가입자 0명 현장이면 참고(C), 하나라도 새 공사면 B 그대로', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-23T15:50:00+09:00';
+  const allOld = { id: 'wf:projs:현대차:202611:1', kind: '새 공사 현장 묶음', tier: 'B', company: '현대차', detectedAt: at,
+    text: '현대차 이름이 든 새 공사 1건(2026-11 자료, 그중 1건은 첫 현장 적용이 1년 넘은 현장): 「HEC: 울산 현대자동차 카파엔진공장 개축공사」(첫 현장 적용 2025-07-01·1년 넘은 현장, 이번에 처음 잡힘, 가입자 0명)' };
+  const mixed = { id: 'wf:projs:기아:202611:2', kind: '새 공사 현장 묶음', tier: 'B', company: '기아', detectedAt: at,
+    text: '기아 이름이 든 새 공사 2건(2026-11 자료, 그중 1건은 첫 현장 적용이 1년 넘은 현장): 「기아 광주 공사」(첫 현장 적용 2026-10-06, 가입자 4명) / 「기아 옛 공사」(첫 현장 적용 2024-01-02·1년 넘은 현장, 이번에 처음 잡힘, 가입자 0명)' };
+  const doc = { schema: 'kr_workforce/v1', generatedAt: at, status: 'complete', checks: [{ source: '국민연금 사업장(출입처 검색)', status: 'ok' }], events: [allOld, mixed], sites: [], projects: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const now = new Date('2026-12-23T18:00:00Z');
+  const ko = (await call('kr_official', { section: 'workforce' }, { ...opts, now })).text;
+  assert.match(ko, /\n {2}C · 2026-12-23 · 새 공사 현장 묶음 · 현대차: /);
+  assert.match(ko, /\n {2}B · 2026-12-23 · 새 공사 현장 묶음 · 기아: /);
+  const rt = (await call('radar_today', { hours: 24, include_minor: true, limit: 30 }, { ...opts, now })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  assert.doesNotMatch(sec('B'), /카파엔진공장/);
+  assert.match(sec('C'), /카파엔진공장[^\n]*묶음의 공사가 모두 1년 넘게 전에 시작해 지금 가입자 0명인 현장/);
+  assert.match(sec('B'), /기아 광주 공사/);
+});
