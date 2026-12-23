@@ -527,6 +527,17 @@ class HeadlineRule(unittest.TestCase):
         mine = art("박덕흠 의원, 전기사업법 개정안 대표발의", "2026-10-28", "박덕흠 의원이 전기사업법 일부개정법률안을 대표발의했다.")
         self.assertEqual(self.one(item, [other, mine])["verdict"], "관련 보도 있음")
 
+    def test_insa_is_not_inside_12_23(self):
+        # 12-23 22:37 운영: 현대차 인도법인 임원 변경 공시('인도'·'인사')가 「[글로벌 자동차 인사이드] 중국차 연 5000만대 전망…」으로 '관련 보도 있음'
+        item = {"tier": "B", "watch": "인도 법인 공시", "id": "nse:kmp.zip", "date": "2026-10-27", "company": "현대차(인도 법인)",
+                "check": {"who": "현대차", "terms": ["인도", "인사"], "alts": {"인사": ["인사", "선임", "사임", "교체", "임명"]},
+                          "places": ["인도"], "must": ["인도"]}}
+        column = art("[글로벌 자동차 인사이드] 중국차 연 5000만대 전망…현대차·기아 해외 공략", "2026-10-27", "현대차는 인도 시장에서 판매를 늘렸다.")
+        self.assertEqual(self.one(item, [column])["verdict"], "미보도 후보")
+        hit = art("현대차 인도법인, 최고재무책임자 교체", "2026-10-28", "현대차 인도법인이 임원 인사를 공시했다.")
+        self.assertEqual(self.one(item, [column, hit])["verdict"], "관련 보도 있음")
+        self.assertEqual(rpc.ss.event_text("자동차 인사이드 · 인사이트 · 임원 인사"), "자동차 · · · · 임원 인사")
+
     def test_kepco_tender_story_is_matched_by_hanjeon_and_the_product(self):
         item = {"tier": "B", "watch": "공정위·한전·원자재", "id": "kepco:COM01:G012606058", "date": "2026-10-27", "company": "한국전력공사",
                 "check": {"who": "한전", "terms": ["765kV", "변압기", "발주"], "alts": {"발주": ["발주", "입찰", "낙찰", "구매"]}, "places": ["765kV"]}}
