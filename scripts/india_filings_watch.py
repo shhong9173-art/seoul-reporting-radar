@@ -217,6 +217,15 @@ def strip_letterhead(text):
     return drop_board_preamble(SALUTATION.sub("", t, count=1))
 
 
+# 12-24 운영: #2495(이사회 결과 공시 규정 문구 떼기)가 600자에서 잘린 저장분을 다시 떼자 첫머리가 약 200자로 줄어 「… - (Resignatio」처럼
+# 단어 중간에서 끝났다 — 다시 떼어 짧아진 저장분은 PDF를 한 번만 다시 받아 떼기 뒤 600자를 채운다
+SHORT_RESTRIPPED = 400
+
+
+def short_restripped(rec):
+    return bool(rec.get("restripped")) and len(rec.get("excerpt") or "") < SHORT_RESTRIPPED
+
+
 def pdf_head(content, n=600):
     from pypdf import PdfReader
     pages = PdfReader(io.BytesIO(content)).pages
@@ -354,7 +363,7 @@ def run(now, previous=None, *, get=None, sleep=time.sleep):
         if pdfs >= PDF_MAX or first:
             break
         if rec.get("tier") not in ("A", "B") or rec.get("refetchedAt") or not rec.get("url") \
-                or not (isinstance(rec.get("excerpt"), str) and HEADER_ONLY.match(rec["excerpt"])):
+                or not (isinstance(rec.get("excerpt"), str) and (HEADER_ONLY.match(rec["excerpt"]) or short_restripped(rec))):
             continue
         sleep(PAUSE)
         pdfs += 1
