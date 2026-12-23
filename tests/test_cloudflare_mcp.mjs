@@ -16191,4 +16191,16 @@ test('trade remedies: a court-decision notice gets no ITC-injury or CIT-filing d
   }
   // 원심 최종 판정은 그대로 ITC 절차를 적는다
   assert.match(block('2026-26341'), /다음 절차: ITC 최종 피해 판정은 상무부 최종\(10-24\) 뒤 보통 45일 안\(12-08 무렵\)/);
+  // 12-24: 원심 상계관세 최종 제목('Final Affirmative Countervailing Duty Determination', 2026-26088)도 원심 절차가 붙는다
+  const o2 = PRIVATE();
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: at, checks: [], quotas: [], events: [], federalRegister: [
+      { ...base, id: 'fr:2026-26088', url: 'https://www.federalregister.gov/d/2026-26088', thirdCountry: true,
+        title: 'Van-Type Trailers and Subassemblies Thereof From Mexico: Final Affirmative Countervailing Duty Determination' },
+      { ...base, id: 'fr:2026-26089', url: 'https://www.federalregister.gov/d/2026-26089', stage: '예비 판정',
+        title: 'Certain Steel Products From the Republic of Korea: Preliminary Affirmative Countervailing Duty Determination' }] }) }), o2.env, {});
+  const t2 = (await call('radar_today', { hours: 72 }, o2)).text;
+  const block2 = (id) => t2.split(/\n- /).find((s) => s.includes(`id fr:${id}`)) ?? '';
+  assert.match(block2('2026-26088'), /다음 절차: ITC 최종 피해 판정은 상무부 최종\(10-24\) 뒤 보통 45일 안\(12-08 무렵\)/);
+  assert.match(block2('2026-26089'), /다음 절차: 원심 최종 판정은 예비 게재\(10-24\)부터 75일 안/);
 });
