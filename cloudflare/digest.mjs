@@ -2515,8 +2515,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
 
   // 인도 법인 공시(NSE): 현대차 인도법인 — 인수·설비·로열티 A, 이사회 결과·보도자료·임원 변경 B. 기사 제목엔 '인도'가 있어야 같은 건
   const MGMT = /director|management|key managerial|kmp|appoint|resign/i;
-  for (const e of docs['india-filings']?.events ?? []) {
-    if (!recent(e.detectedAt)) continue;
+  const indiaWord = (e) => {
     const subj = `${e.subject ?? ''} ${e.text ?? ''}`;   // 종류(Updates 등)만으로는 모자라 설명 문장까지 본다
     // 12-22 운영: '인도'가 사건 낱말이라 현대차 인도 기사면 다 맞았다 — 12-14 가격 인상 공시가 「현대차·기아, 인도서 연간 판매 첫 90만대 돌파」로,
     // 12-09 R&D센터 착공 보도자료가 「인도, 11월 자동차 소매 판매 역대 최고」로 '관련 보도 있음'이 돼 단독 데스크에서 빠졌다. '인도'는 지명(places)으로
@@ -2528,9 +2527,38 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         : /\bR&D\b|research (?:and|&) development/i.test(subj) ? '연구소'
           : /board meeting/i.test(subj) ? '이사회' : MGMT.test(subj) ? '인사'
             : /rating/i.test(subj) ? '신용등급' : /royalt|related party/i.test(subj) ? '로열티' : null;
+    return word;
+  };
+  // 12-24 운영: 12-23 현대차 인도법인 이사회 하나(경영진 교체)가 'Outcome of Board Meeting'·'Change in Management'·'Change in Directors/KMP'·
+  // 'Resignation of Director/KMP' 네 공시로 B 넉 줄을 차지했다(둘은 첨부 첫머리까지 같은 'Outcome of Board Meeting – December 23, 2026').
+  // 같은 회사·같은 공시일의 이사회·임원 변경 공시는 한 줄로 묶는다 — A(MD·CEO 변경)가 있으면 그 줄, 없으면 임원 변경 줄이 앞(대조 낱말 '인사'), 나머지 id는 aka
+  const india = (docs['india-filings']?.events ?? []).filter((e) => recent(e.detectedAt)).map((e) => ({ e, word: indiaWord(e) }));
+  // 공시 시각이 글에 적힌 줄만 묶는다(수집기가 'NSE 공시(YYYY-MM-DD HH:MM KST)'로 적음) — 시각 없는 줄은 어느 날 공시인지 몰라 그대로
+  const filedDay = (e) => (/NSE 공시\((\d{4}-\d{2}-\d{2})/.exec(String(e.text ?? '')) ?? [])[1];
+  const boardDay = new Map();
+  for (const x of india) {
+    if ((x.word !== '인사' && x.word !== '이사회') || !filedDay(x.e)) continue;
+    const k = `${x.e.company}|${filedDay(x.e)}`;
+    boardDay.set(k, [...(boardDay.get(k) ?? []), x]);
+  }
+  const folded = new Set();
+  const foldNote = new Map();
+  for (const g of boardDay.values()) {
+    if (g.length < 2) continue;
+    const rank = (x) => (x.e.tier === 'A' ? 0 : 2) + (x.word === '인사' ? 0 : 1);
+    const [lead, ...rest] = [...g].sort((a, b) => rank(a) - rank(b) || String(a.e.text ?? '').localeCompare(String(b.e.text ?? '')));
+    for (const x of rest) folded.add(x);
+    foldNote.set(lead, rest);
+  }
+  for (const x of india) {
+    if (folded.has(x)) continue;
+    const { e, word } = x;
+    const rest = foldNote.get(x) ?? [];
+    const fact = rest.length ? `${e.text} · 같은 날(${filedDay(e)}) 이사회·임원 공시 ${rest.length}건 더: ${[...new Set(rest.map((r) => r.e.subject || '종류 미기재'))].join(' · ')}`
+      + ' — 한 이사회 결과로 보여 한 줄로 묶음(하나씩은 partner_filings source=NSE)' : e.text;
     // 12-23: 사건을 못 고른 공시(Updates·Clarification)에 '인도법인'을 붙이면 「현대차 인도법인 ○○」 기사가 다 맞는다 — 회사·지명뿐이라 사건 낱말 없음(대조 안 함)
-    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['india-filings'], { kind: e.kind ?? '인도 법인 공시', id: e.id, date: e.detectedAt, company: e.company,
-      fact: e.text, url: e.url, check: hint(e.company, word ? ['인도', word] : ['인도'], ['인도'], ['인도']) });
+    push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['india-filings'], { kind: e.kind ?? '인도 법인 공시', id: e.id, ...(rest.length ? { aka: rest.map((r) => r.e.id) } : {}),
+      date: e.detectedAt, company: e.company, fact, url: e.url, check: hint(e.company, word ? ['인도', word] : ['인도'], ['인도'], ['인도']) });
   }
 
   // 굴뚝 자동측정(TMS): 사업장 가동 중단 신호·(14일 넘게 지켜본 뒤의) 새 배출구·새 사업장 A, 배출구 멈춤·목록에서 빠짐·재가동 B. 측정값만으로는 정지·정비·점검을 가르지 못한다.
