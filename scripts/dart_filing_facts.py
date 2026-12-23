@@ -743,6 +743,14 @@ def corp_code_of(company, corp_codes):
 def enrich(cands, api_key, corp_codes, *, fetch_documents, get, budget=40):
     """Adds c['filing'] to DART candidates. Failures are recorded, never silently treated as 'nothing'."""
     used = 0
+    # 12-24: 같은 회사의 정정·원 공시 여러 건이 같은 직전 공시를 다시 내려받아 예산 40건을 먼저 다 썼다
+    # (12-24 01:00 실행: 원문 10건 읽고 7건 '예산 초과' — LS지주 타법인주식 정정 등). 한 실행 안에서 이미 받은 원문은 다시 받지 않고 예산도 쓰지 않는다.
+    got = {}
+
+    def docs_of(rcept):
+        if rcept not in got:
+            got[rcept] = fetch_documents(api_key, rcept)
+        return got[rcept]
     for c in cands:
         m = re.search(r"rcpNo=(\d{14})", str(c.get("url") or ""))
         if not m or c.get("kind") != "단서":
@@ -754,15 +762,15 @@ def enrich(cands, api_key, corp_codes, *, fetch_documents, get, budget=40):
         if not kind:
             # 요점 표를 모르는 종류라도 정정 공시면 원문 정정 표만 읽는다(무엇이 바뀌었는지가 먼저 — 10-31 LS전선 교환사채 정정)
             if "정정" in report:
-                used = correction_only(c, report, rcept, api_key, fetch_documents, used, budget)
+                used = correction_only(c, report, rcept, api_key, lambda _k, r: docs_of(r), used, budget, cached=rcept in got)
             continue
         info = {"type": kind, "rcept_no": rcept}
-        if used >= budget:
+        if used >= budget and rcept not in got:
             c["filing"] = {**info, "error": "원문 조회 예산 초과 — 미확인"}
             continue
         try:
-            used += 1
-            docs = fetch_documents(api_key, rcept)
+            used += rcept not in got
+            docs = docs_of(rcept)
             f = facts(report, docs)
         except Exception as e:
             c["filing"] = {**info, "error": f"원문 조회 실패({type(e).__name__}) — 미확인"}
@@ -780,11 +788,12 @@ def enrich(cands, api_key, corp_codes, *, fetch_documents, get, budget=40):
                 rows = previous_filings(api_key, corp, kind, dt.date(int(rcept[:4]), int(rcept[4:6]), int(rcept[6:8])), rcept, get=get)
                 listed = len(rows)
                 for meta in rows[:MAX_PREV_DOCS]:
-                    if used >= budget:
-                        break
-                    used += 1
+                    if meta["rcept_no"] not in got:
+                        if used >= budget:
+                            break
+                        used += 1
                     try:
-                        prev_docs.append((meta, facts(meta["report"], fetch_documents(api_key, meta["rcept_no"])).get("raw") or {}))
+                        prev_docs.append((meta, facts(meta["report"], docs_of(meta["rcept_no"])).get("raw") or {}))
                     except Exception:
                         continue
             except Exception as e:
@@ -799,10 +808,10 @@ def enrich(cands, api_key, corp_codes, *, fetch_documents, get, budget=40):
     return used
 
 
-def correction_only(c, report, rcept, api_key, fetch_documents, used, budget):
+def correction_only(c, report, rcept, api_key, fetch_documents, used, budget, cached=False):
     """요점 종류가 없는 정정 공시: 정정 표만. type은 비워 둔다(주간 판정 묶음은 공시 이름으로)."""
     info = {"type": None, "rcept_no": rcept, "facts": [], "related": None, "compare": [], "routine": None}
-    if used >= budget:
+    if used >= budget and not cached:
         c["filing"] = {**info, "error": "원문 조회 예산 초과 — 미확인"}
         return used
     try:
@@ -813,7 +822,7 @@ def correction_only(c, report, rcept, api_key, fetch_documents, used, budget):
     if fix:
         info.update(correction=fix, correctionLine=correction_line(fix), correctionShort=correction_short(fix))
     c["filing"] = info
-    return used + 1
+    return used + (not cached)
 
 
 def load_corp_codes():

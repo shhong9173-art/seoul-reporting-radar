@@ -429,6 +429,26 @@ class Enrich(unittest.TestCase):
             "최근 3년 같은 종류 공시 1건(정정 포함, 목록 기준) 중 원문 1건 확인 — 같은 채무자 없음(확인한 범위 안)",
             "직전 같은 종류 공시 2026-06-01(접수 20260601800100) · 금액 120,000,000,000원(약 1,200억원)"])  # count said once
 
+    def test_shared_previous_filings_are_fetched_once_and_do_not_use_budget_twice_12_24(self):
+        # 12-24 01:00 실행: 같은 회사 정정·원 공시가 같은 직전 공시를 다시 받아 예산을 먼저 다 썼다
+        listing = {"status": "000", "total_page": 1, "list": [
+            {"rcept_no": "20260601800100", "rcept_dt": "20260601", "report_nm": "타인에대한채무보증결정"},
+            {"rcept_no": "20251103800200", "rcept_dt": "20251103", "report_nm": "타인에대한채무보증결정"}]}
+        docs = {"20261026800468": HDE, "20261027800500": HDE, "20260601800100": OTHER_PREV, "20251103800200": HDE_PREV}
+        calls = []
+        def fetch_documents(key, rcept):
+            calls.append(rcept)
+            return [docs[rcept]]
+        a = {"id": "clue:a", "kind": "단서", "company": "HD현대일렉트릭", "title": "HD현대일렉트릭 · 타인에대한채무보증결정",
+             "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261026800468"}
+        b = {**a, "id": "clue:b", "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261027800500"}
+        corp = {"companies": {"HD현대일렉트릭": {"corp_code": "01205851"}}}
+        used = f.enrich([a, b], "k", corp, fetch_documents=fetch_documents, get=lambda *x, **k: R(listing), budget=4)
+        self.assertEqual(used, 4)
+        self.assertEqual(sorted(calls), sorted(docs))
+        self.assertNotIn("error", b["filing"])
+        self.assertIn("같은 채무자 직전 공시 2025-11-03(접수 20251103800200): 48,000,000,000원(약 480억원) → 53,417,160,000원(약 534억원)(+11%)", b["filing"]["compare"])
+
     def test_no_previous_and_list_failure_and_doc_failure(self):
         fl = self.run_enrich({"20261026800468": HDE}, {"status": "013", "message": "조회된 데이타가 없습니다."})
         self.assertEqual(fl["compare"], ["최근 3년 같은 종류 거래소 공시 없음(목록 기준)"])
