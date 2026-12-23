@@ -223,7 +223,10 @@ class WorkforceTest(unittest.TestCase):
         self.assertIn("첫 현장 적용 2026-10-05 · 가입자 41명", ev["새 공사 현장현대제철"])
         self.assertIn("첫 현장 적용 2026-10-02 · 가입자 77명", ev["새 공사 현장기아"])
         # 상한을 A가 다 쓰면 B 묶음은 못 읽는다
-        self.assertIn("적용일 미확인, 가입자 ?명", ev["새 공사 현장 묶음현대제철"] + ev["새 공사 현장 묶음기아"])
+        # 12-24: 못 읽은 현장은 '가입자 ?명' 대신 말로 적는다
+        both = ev["새 공사 현장 묶음현대제철"] + ev["새 공사 현장 묶음기아"]
+        self.assertIn("상세 못 읽음, 적용일·가입자 수 미확인", both)
+        self.assertNotIn("?명", both)
 
     def test_old_site_in_new_project_bundle_is_marked_and_sorted_last_12_12(self):
         # 12-12 운영: '새 공사 현장 묶음'에 첫 현장 적용 2024-09-27·가입자 0명 현장이 새 공사처럼 섞였다(처음 잡혔을 뿐)

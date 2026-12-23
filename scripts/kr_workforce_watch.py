@@ -540,11 +540,14 @@ def _project_line(r, short=False):
     when = f"첫 현장 적용 {adpt[:4]}-{adpt[4:6]}-{adpt[6:8]}" if len(adpt) == 8 else "적용일 미확인"
     if old_site(r):
         when += "·1년 넘은 현장, 이번에 처음 잡힘"
-    members = r["members"] if r.get("members") is not None else "?"
+    # 12-24 운영: 상세를 못 읽은 현장이 '적용일 미확인, 가입자 ?명'으로 떴다(한국타이어 금산물류창고) — '?명'은 숫자처럼 읽히니 말로 쓴다
+    members = f"가입자 {r['members']}명" if r.get("members") is not None else "가입자 수 미확인"
+    if len(adpt) != 8 and r.get("members") is None:
+        when, members = "상세 못 읽음", "적용일·가입자 수 미확인"
     sites = f", 현장 {r['sites']}곳" if r.get("sites", 1) > 1 else ""
     if short:
-        return f"「{r['title']}」({when}, 가입자 {members}명{sites})"
-    return (f"「{r['title']}」 · {region_label(r.get('region', ''), r.get('addr'))} · {when} · 가입자 {members}명{sites} · 현장 이름 예 「{r['names'][0]}」"
+        return f"「{r['title']}」({when}, {members}{sites})"
+    return (f"「{r['title']}」 · {region_label(r.get('region', ''), r.get('addr'))} · {when} · {members}{sites} · 현장 이름 예 「{r['names'][0]}」"
             f" — {ym_label(r.get('month'))} 자료, 시공사가 붙인 현장 이름만 확인(사업 규모·발주 내용은 회사 확인)")
 
 
