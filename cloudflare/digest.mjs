@@ -3413,7 +3413,9 @@ function health(ctx, docs) {
       info.push(`· ${w.label}: 원천에서 계속 안 열리는 회의 상세 ${n}건(${stuck.slice(0, 3).map((c) => `${c.source} ${c.stuck}`).join(', ')}${stuck.length > 3 ? ` 외 ${stuck.length - 3}곳` : ''}) — 여러 실행 연속 실패라 원천 쪽 오류로 보고 상태에는 안 셈 · 그 회의 사건은 미확인`);
     }
     // 감시가 남긴 운영 제안(11-08 지자체: 직접 조회 실패가 잦은 시·군 → 기자 컴퓨터 대신 수집 후보)은 실패 줄과 따로
-    if (typeof d.healthNote === 'string' && d.healthNote) lines.push(`- ${w.label}: ${d.healthNote.slice(0, 300)}`);
+    // 12-23: 제안은 고장이 아니라 안내 줄(· )로 — radar_health가 '확인할 곳 9곳'이라 했는데 실제 감시는 8곳이었다(지자체 고시·공고가
+    // 여수시 실패 줄과 이 제안 줄로 두 번 셈). 실패한 날의 시·군 실패는 위 실패 줄이 따로 센다
+    if (typeof d.healthNote === 'string' && d.healthNote) info.push(`· ${w.label}: ${d.healthNote.slice(0, 300)}`);
     // 11-17 기자 결정('전부 추천대로'): EDIS 첨부 본문 토큰 만료 7일 전부터 한 줄. 고장이 아니다 — 만료돼도 목록·제목·당사자는 계속 읽는다(11-15 기자: 필요할 때만 갱신)
     const exp = Date.parse(d.edis?.tokenExpires ?? '');
     if (w.feed === 'trade-remedy' && Number.isFinite(exp) && !d.edis?.tokenNote) {
