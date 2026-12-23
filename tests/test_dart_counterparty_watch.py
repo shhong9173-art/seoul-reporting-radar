@@ -122,6 +122,21 @@ class Judge(unittest.TestCase):
         _, _, ctx2, _ = w.judge(row, [plain_body])
         self.assertIn("회사는 이사회에서 다음과 같이 결의함 영업양수 결정", ctx2)
 
+    def test_stored_cover_excerpt_is_tidied_12_24(self):
+        """12-24 kr_signals: #2438 전에 저장된 여천NCC 영업양수 두 건의 발췌가 여전히 ' 화) (02) 6370 - 5300 (홈페이지) …'로 시작했다.
+        저장된 발췌와 알림 글의 '원문 「…」'을 표지 뒤부터로 고치고, 표지로 시작하지 않는 발췌는 그대로 둔다."""
+        old = (" 화) (02) 6370 - 5300 (홈페이지) http://www.yncc.co.kr 작 성 책 임 자 : (직 책) 재경팀장 (성 명) 이재령 (전 화) (02) 6370-5360 "
+               "영업양수 결정 1. 양수영업 디엘케미칼㈜의 폴리에틸렌(Polyethylene) 사업부 2. 양수영업 주요내용 디엘케미칼㈜의 폴리에틸렌 사업부문")
+        keep = "회사는 이사회에서 다음과 같이 결의함 영업양수 결정 1. 양수영업 디엘케미칼㈜의 폴리에틸렌 사업부 (전 화) (02) 6370-5360 담당"
+        known = {"dcp:1": {"id": "dcp:1", "context": old}, "dcp:2": {"id": "dcp:2", "context": keep}}
+        events = [{"id": "dcp:1", "text": f"여천NCC 공시 · 원문 「{old[:200]}」 · 상대 회사 공시"}]
+        self.assertEqual(w.tidy_covers(known, events), 1)
+        self.assertTrue(known["dcp:1"]["context"].startswith("영업양수 결정 1. 양수영업 디엘케미칼"), known["dcp:1"]["context"])
+        self.assertIn("원문 「영업양수 결정 1. 양수영업", events[0]["text"])
+        self.assertNotIn("6370", events[0]["text"])
+        self.assertEqual(known["dcp:2"]["context"], keep)
+        self.assertEqual(w.tidy_covers(known, events), 0)
+
     def test_stored_deal_is_rejudged_once_12_19(self):
         """12-19 04:30 kr_signals: 12-12 규칙 전에 저장된 여천NCC 영업양수(20261211000375)가 여전히 '→ 한화솔루션'으로 남아 있었다.
         접수 30일 안 '자산·영업·지분 거래 상대' 항목은 원문을 한 번 다시 읽어 출입처·역할을 다시 정하고(알림 글에도), 다음 실행엔 다시 안 연다."""

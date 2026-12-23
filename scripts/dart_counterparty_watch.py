@@ -368,6 +368,25 @@ def relabel_suspensions(known, events):
     return n
 
 
+def tidy_covers(known, events):
+    """12-23 규칙(#2438) 전에 저장된 발췌가 공시 표지 연락처('화) (02) 6370 - 5300 (홈페이지) … (전 화) …')로 시작하면 그 뒤부터로 고친다
+    (알림 글의 '원문 「…」'도). 발췌 첫머리 25자 안에서 표지가 시작하고 앞 140자 안에서 끝날 때만 고친다. 고친 수를 돌려준다."""
+    n = 0
+    for r in known.values():
+        ctx = str(r.get("context") or "")
+        hits = list(COVER_TAIL.finditer(ctx[:140]))
+        ends = [m.end() for m in hits]
+        if not hits or hits[0].start() > 25 or len(ctx) - ends[-1] < 40:   # 발췌가 표지로 시작할 때만(본문 뒤쪽 연락처는 두기)
+            continue
+        new = ctx[ends[-1]:].lstrip()
+        for e in events:
+            if e.get("id") == r.get("id"):
+                e["text"] = str(e.get("text") or "").replace(f"원문 「{ctx[:200]}」", f"원문 「{new[:200]}」", 1)
+        r["context"] = new
+        n += 1
+    return n
+
+
 def tier_of(role, amount, same_group):
     if same_group:
         return "C"
@@ -494,6 +513,7 @@ def run(now, previous=None, *, key=None, get=None, sleep=time.sleep, holidays=No
     first = not prev.get("baselineAt")
     rows, errors = list_filings(get, sleep, key, now, holidays)
     redone = redo_corrections(known, events, now, get=get, key=key, sleep=sleep)
+    tidy_covers(known, events)
     reparty = relabel_suspensions(known, events) + redo_parties(known, events, now, get=get, key=key, sleep=sleep)
     cand = [x for x in rows if KIND.search(x.get("report_nm") or "") and not SKIP_KIND.search(x.get("report_nm") or "")
             and not beats_in(x.get("corp_name") or "") and x.get("rcept_no") not in seen]
