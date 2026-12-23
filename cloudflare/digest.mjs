@@ -3246,6 +3246,14 @@ function health(ctx, docs) {
       const ko = fetchErrKo(m[1].replace(/:$/, ''));
       return /[가-힣]/.test(ko) ? `(${ko})` : '';
     };
+    // 12-23: 나라장터 부정당제재는 원천 전체가 '5회 연속 실패'로 보였지만 못 읽은 회사는 실행마다 달랐다(동국씨엠·르노코리아는
+    // 12-22까지 정상) — 수집기가 남긴 '한 회사 최장 연속 실패'(companyStreak)가 원천 연속 횟수보다 짧으면 그렇다고 붙인다
+    const companyNote = (c) => {
+      const k = Number(c.companyStreak);
+      const n = streak(c)?.n ?? 0;
+      if (!(k >= 1) || !(n >= 3)) return '';
+      return k < n ? ` · 못 읽은 회사는 실행마다 바뀜(한 회사 최장 ${k}회 연속)` : ` · 같은 회사가 ${k}회 연속 못 읽힘`;
+    };
     const why = (c) => (/자동 접속 확인 화면/.test(String(c.error ?? '')) ? ' — 관보가 자동 접속 확인 화면을 띄움(넘지 않음 · 저장된 세율 그대로 · 다음 실행에 이어 읽음)'
       : /HTTP 429/.test(String(c.error ?? '')) && c.status === 'partial' ? ' — 호출 제한(HTTP 429) · 다음 실행에 이어 읽음'
       // 12-08: EU 관보 01:10 실행 'CBAM 목록 HTTPSConnectionPool(host=…'처럼 연결이 끊겨 일부만 못 읽은 것 — 원천 쪽 일시 장애일 수 있다
@@ -3254,7 +3262,7 @@ function health(ctx, docs) {
           // 12-19: 나라장터 부정당제재는 오류 글 없이 곳 수(ok/of)와 오류 종류별 수(errors)만 적는다 — '이번 실행 처음 실패'만 보여
           // 49곳 중 3곳(연결 실패)만 못 읽은 것인지 안 보였다(12-18 11:20 실행 46/49)
           : c.status === 'partial' && !c.error && Number.isFinite(c.ok) && Number.isFinite(c.of) && c.of > c.ok && c.errors && typeof c.errors === 'object'
-            ? ` — ${c.of}곳 중 ${c.of - c.ok}곳 못 읽음(${Object.entries(c.errors).map(([k, n]) => `${fetchErrKo(k)} ${n}`).join('·')}) · 다음 실행에 다시`
+            ? ` — ${c.of}곳 중 ${c.of - c.ok}곳 못 읽음(${Object.entries(c.errors).map(([k, n]) => `${fetchErrKo(k)} ${n}`).join('·')})${companyNote(c)} · 다음 실행에 다시`
             // 12-19: 해외 법인 인사 — 늘 읽히던 경영진 화면이 거의 빈 채로 온 것(Sun Metals 13:48 '줄 2')이 '이번 실행 처음 실패'로만 보였다
             : c.status === 'partial' && /^늘 읽히던 화면이 거의 빈 채로 옴/.test(String(c.error ?? ''))
               ? ' — 늘 읽히던 화면이 거의 빈 채로 옴(일시 응답·확인 화면일 수 있음 · 지난 명단 그대로) · 다음 실행에 다시' : '');

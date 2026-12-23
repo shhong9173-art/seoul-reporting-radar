@@ -405,6 +405,10 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
         else:
             rec.pop("failStreak", None)
     checked = [r for r in out if r.get("bizno")]
+    # 12-23: 수집 상태가 원천 전체를 '5회 연속 실패, 12-18부터'로 셌지만 못 읽은 곳은 실행마다 달랐다(12-23 동국씨엠·르노코리아는
+    # 12-22까지 정상). 한 회사가 연달아 실패한 가장 긴 횟수를 남겨, 특정 회사가 막힌 것인지 호출마다 끊기는 것인지 보이게 한다
+    streaks = [int(r.get("failStreak") or 0) for r in out if r.get("status") in TRANSIENT]
+    company_streak = max(streaks) if streaks else 0
     if not keys or not checked and not dart_key:
         status = "unset"
     elif not counts["ok"]:
@@ -413,7 +417,8 @@ def run(now, previous=None, env=None, *, get=None, sleep=time.sleep, direct=None
         status = "partial" if counts["ok"] < len(checked) else "ok"
     checks = [{"source": SOURCE, "status": status, "returned": counts["rows"], "calls": counts["calls"], "ok": counts["ok"], "of": len(checked),
                **({"keyName": key_name} if key_name else {}), **({"keyStatus": key_status} if not key and key_status else {}),
-               **({"errors": counts["errors"]} if counts["errors"] else {})}]
+               **({"errors": counts["errors"]} if counts["errors"] else {}),
+               **({"companyStreak": company_streak} if company_streak else {})}]
     if reg_err:
         checks.append({"source": "DART 회사 목록(비상장 출입처 corp_code)", "status": "failed", "error": reg_err})
     return {"schema": SCHEMA, "generatedAt": stamp, "status": status, "baselineAt": prev.get("baselineAt") or stamp,

@@ -12651,6 +12651,23 @@ test('수집 상태(12-22): 연속 실패 표시가 붙은 일부 실패도 이�
   assert.match(h, /나라장터 부정당제재업체 — 3회 연속 실패, 12-18 11:27부터 — 50곳 중 4곳 못 읽음\(연결 실패 4\) · 다음 실행에 다시/);
 });
 
+// 12-23 운영: 부정당제재 '5회 연속 실패, 12-18 11:20부터' — 못 읽은 곳은 실행마다 달랐다(동국씨엠·르노코리아는 12-22까지 정상)
+test('수집 상태(12-23): 부정당제재 연속 실패에 한 회사 최장 연속 횟수를 붙여 회사가 실행마다 바뀌는지 보인다', async () => {
+  const opts = PRIVATE();
+  const post = (at, k) => worker.fetch(new Request(ORIGIN + '/ingest/procurement-sanctions', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'procurement_sanctions/v1', generatedAt: at, status: 'partial',
+      checks: [{ source: '나라장터 부정당제재업체', status: 'partial', returned: 0, calls: 60, ok: 48, of: 50, errors: { ConnectionError: 2 }, companyStreak: k }],
+      counts: {}, fields: [], companies: [], events: [], rules: [] }) }), opts.env, {});
+  await post('2026-12-18T11:27:00+09:00', 1);
+  await post('2026-12-19T11:27:00+09:00', 1);
+  assert.equal((await post('2026-12-22T11:27:00+09:00', 1)).status, 200);
+  let h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-22T05:00:00Z') })).text;
+  assert.match(h, /3회 연속 실패, 12-18 11:27부터 — 50곳 중 2곳 못 읽음\(연결 실패 2\) · 못 읽은 회사는 실행마다 바뀜\(한 회사 최장 1회 연속\) · 다음 실행에 다시/);
+  assert.equal((await post('2026-12-23T11:27:00+09:00', 4)).status, 200);
+  h = (await call('radar_health', {}, { ...opts, now: new Date('2026-12-23T05:00:00Z') })).text;
+  assert.match(h, /4회 연속 실패, 12-18 11:27부터 — 50곳 중 2곳 못 읽음\(연결 실패 2\) · 같은 회사가 4회 연속 못 읽힘 · 다음 실행에 다시/);
+});
+
 test('수집 상태(12-19): 해외 법인 인사 — 늘 읽히던 화면이 거의 빈 채로 온 것은 이유를 붙임', async () => {
   const opts = PRIVATE();
   const note = '늘 읽히던 화면이 거의 빈 채로 옴(글 줄 2 · 지난번 이름 5명) — 일시 응답·확인 화면일 수 있음, 지난 명단 그대로 · 다음 실행에 다시(끝에 30초 뒤 다시 봐도 같음)';
