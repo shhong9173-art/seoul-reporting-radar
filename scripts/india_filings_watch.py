@@ -158,6 +158,28 @@ REG30_SUBJECT = re.compile(r"^(?:Dear\s+Sir[^S]{0,20}?\s*)?(Sub(?:ject)?\s*[:.\-
 BOILER_DESC = re.compile(r"^[^.]{0,120}?\bhas informed the Exchange about Intimation under Regulation 30 of (?:the )?SEBI\b[^.]{0,200}$", re.I)
 
 
+# 12-23 운영: 이사회 결과 공시 첫머리가 「Sub: Outcome of Board Meeting – December 23, 2026 Ref: Intimation under SEBI (Listing Obligations and
+# Disclosure Requirements) Regulations, 2015 (“SEBI Listing Regulations”) Pursuant to Regulation 30 read with Schedule III of SEBI Listing Regulations,
+# we hereby inform that that the Board of Directors of the Company at their meeting held today i.e. on December 23, 2026, has, inter-alia, transacted…」 —
+# 제목 뒤 240자가 모두 규정 인용·인사 문구라 이사회가 무엇을 정했는지 줄에 안 보였다. 제목(Sub: …) 뒤의 'Ref: … Regulations' 인용과
+# 'Pursuant to Regulation 30 … we hereby inform that … the Board … has, inter-alia, transacted the following business:'까지 뗀다(뒤가 너무 짧으면 그대로)
+REF_LINE = re.compile(r"\s*\bRef(?:erence)?\s*[:.]\s*Intimation under (?:the )?SEBI\s*\(Listing Obligations and Disclosure Requirements\)\s*Regulations,?\s*2015"
+                      r"\s*(?:\(\s*[“‘\"']?(?:SEBI )?Listing Regulations[”’\"']?\s*\))?\s*", re.I)
+BOARD_PREAMBLE = re.compile(r"\bPursuant to Regulation 30\b[^.]{0,160}?\bwe (?:hereby )?(?:wish to )?inform(?: you)?(?: that)?(?: that)?\s*"
+                            r"(?:the )?Board of Directors of the Company\b[^:]{0,160}?\b(?:has|have),?\s*inter[- ]alia,?\s*"
+                            r"(?:(?:transacted|considered(?: and approved)?|approved)\s*)?(?:the following(?: business(?:es)?| items?)?\s*)?[:\-–]?\s*", re.I)
+
+
+def drop_board_preamble(t):
+    if not re.match(r"Sub(?:ject)?\s*[:.\-–]", t, re.I):
+        return t
+    u = REF_LINE.sub(" ", t, count=1)
+    m = BOARD_PREAMBLE.search(u, 0, 700)
+    if m and len(u) - m.end() >= 40:
+        u = u[:m.start()].rstrip() + " " + u[m.end():]
+    return re.sub(r"\s{2,}", " ", u).strip() if u != t else t
+
+
 # 제목 앞 인사말(「Dear Sir/Ma’am Sub: Advance Intimation …」)은 모든 공문에 붙어 첫머리만 차지한다 — 바로 뒤에 제목(Sub:)이 올 때만 뗀다
 SALUTATION = re.compile(r"^Dear\s+Sir[^S]{0,20}?\s*(?=Sub(?:ject)?\s*[:.\-–])", re.I)
 
@@ -192,7 +214,7 @@ def strip_letterhead(text):
     d = GROUP_DISCLAIMER.sub("", t, count=1).strip()   # 붙여 보내는 공문 뒤의 그룹 머리글·면책 문구도
     t = d if d != t and len(d) >= 40 else t
     t = REG30_SUBJECT.sub(r"\1", t, count=1)
-    return SALUTATION.sub("", t, count=1)
+    return drop_board_preamble(SALUTATION.sub("", t, count=1))
 
 
 def pdf_head(content, n=600):

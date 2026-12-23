@@ -334,6 +334,42 @@ class StoredExcerpt(unittest.TestCase):
         self.assertNotIn("Limi」", ev["text"])
 
 
+class BoardOutcomePreamble(unittest.TestCase):
+    PRE = ("Sub: Outcome of Board Meeting – December 23, 2026 Ref: Intimation under SEBI (Listing Obligations and Disclosure Requirements) Regulations, "
+           "2015 (“SEBI Listing Regulations”) Pursuant to Regulation 30 read with Schedule III of SEBI Listing Regulations, we hereby inform that that the "
+           "Board of Directors of the Company at their meeting held today i.e. on December 23, 2026, has, inter-alia, transacted the following business: ")
+    BODY = "1. Approved the appointment of Mr. A as Whole-time Director and Chief Financial Officer with effect from January 1, 2027."
+
+    def test_ref_and_regulation_preamble_are_dropped_12_23(self):
+        # 12-23 운영: 이사회 결과 공시(2건) 첫머리 240자가 규정 인용·인사 문구로 끝나 무엇을 정했는지 안 보였다
+        out = w.strip_letterhead(self.PRE + self.BODY)
+        self.assertEqual(out, "Sub: Outcome of Board Meeting – December 23, 2026 " + self.BODY)
+        self.assertEqual(w.strip_letterhead(out), out)          # 거듭 적용해도 그대로
+        self.assertIn("Whole-time Director", w.head_cut(out))
+        # 뒤에 본문이 없으면(저장분이 규정 문구에서 끝남) 그대로 둔다
+        cut = (self.PRE + self.BODY)[:390]
+        self.assertTrue(w.strip_letterhead(cut).startswith("Sub: Outcome of Board Meeting – December 23, 2026 Pursuant to Regulation 30"))
+        # 제목(Sub:)으로 시작하지 않는 보도자료 본문 속 같은 낱말은 건드리지 않는다
+        pr = "Hyundai Motor India said the Board of Directors of the Company has, inter-alia, approved a new plant. " + self.BODY
+        self.assertEqual(w.strip_letterhead(pr), pr)
+
+    def test_stored_head_and_event_line_are_redone_12_23(self):
+        fid = "nse:HMILNSE_23122026162318_OutcomeHMIL.pdf"
+        old = (self.PRE + self.BODY)[:600]
+        text = (f"Hyundai Motor India Limited NSE 공시(2026-12-23 19:54 KST) · Outcome of Board Meeting · 「x」 · 첨부 첫머리 「{w.head_cut(old)}」"
+                " · 거래소 공시 원문(PDF) 확인 — 현대차 자회사(별도 상장사)")
+        prev = {"schema": w.SCHEMA, "baselineAt": "2026-11-01T00:00:00+09:00", "generatedAt": "2026-12-23T22:10:00+09:00",
+                "filings": [{"id": fid, "company": "현대차(인도 법인)", "subject": "Outcome of Board Meeting", "desc": "x", "tier": "B",
+                             "published": "2026-12-23T19:54:00+09:00", "firstSeen": "2026-12-23T22:10:00+09:00", "excerpt": old}],
+                "events": [{"id": fid, "tier": "B", "kind": "인도 법인 공시", "company": "현대차(인도 법인)", "detectedAt": "2026-12-23T22:10:00+09:00", "text": text}]}
+        get, calls = fake(rss(AMANTA))
+        doc = w.run(dt.datetime(2026, 12, 24, 3, 10, tzinfo=KST), prev, get=get, sleep=lambda s: None)
+        ev = [e for e in doc["events"] if e["id"] == fid][0]
+        self.assertIn("첨부 첫머리 「Sub: Outcome of Board Meeting – December 23, 2026 1. Approved the appointment", ev["text"])
+        self.assertNotIn("Pursuant to Regulation 30", ev["text"])
+        self.assertEqual(calls, [w.RSS])
+
+
 class RefetchHeaderOnly(unittest.TestCase):
     def test_header_only_stored_head_refetches_pdf_once_12_20(self):
         # 12-20 운영: 예전 규칙으로 저장된 첫머리는 면책 문구 끝 문장이 잘려 다시 떼도 그대로 — PDF를 한 번만 다시 받는다
