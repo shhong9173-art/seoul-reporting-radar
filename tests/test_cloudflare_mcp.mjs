@@ -16203,4 +16203,8 @@ test('trade remedies: a court-decision notice gets no ITC-injury or CIT-filing d
   const block2 = (id) => t2.split(/\n- /).find((s) => s.includes(`id fr:${id}`)) ?? '';
   assert.match(block2('2026-26088'), /다음 절차: ITC 최종 피해 판정은 상무부 최종\(10-24\) 뒤 보통 45일 안\(12-08 무렵\)/);
   assert.match(block2('2026-26089'), /다음 절차: 원심 최종 판정은 예비 게재\(10-24\)부터 75일 안/);
+  // 12-24: 다른 나라산 사건(제목에 한국 없음)은 '부과 시 대미 수출 계획' 대신 역할부터 묻는다 — 한국산 사건은 그대로
+  assert.match(block2('2026-26088'), /물을 것: 회사: 이 사건에서 맡은 역할\(수출자·모회사·소재 공급사·청원인\) · 해외 법인·납품 물량에 미치는 영향/);
+  assert.doesNotMatch(block2('2026-26088'), /부과 시 대미 수출 계획/);
+  assert.match(block2('2026-26089'), /물을 것: 회사: 예비 세율 현금 예치 영향/);
 });

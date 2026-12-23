@@ -1663,7 +1663,14 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   }
   // 기사 준비(11-04): 레이더가 먼저 잡은 경쟁지 [단독] 5건 중 4건이 무역구제(철강금속신문) — 판정이 뜬 날 바로 쓸 수 있게
   // 다음 절차(미국 법정 기한)와 회사에 물을 것을 붙인다. 기한은 관보 게재일 기준 법정 기한이고, 관보 본문 날짜가 있으면 그 날짜가 우선.
+  // 12-24: 다른 나라산 사건(제목에 한국 없음)에도 '부과 시 대미 수출 계획'(한국산 조치 전제)을 물었다 — 멕시코산 밴 트레일러 2026-26088.
+  // 절차 안내는 그대로 두고, 판정 고시의 물을 것은 그 사건에서 출입처가 맡은 역할부터 묻는다(법원 판결 고시는 그 질문 그대로)
+  const THIRD_COUNTRY_ASK = '회사: 이 사건에서 맡은 역할(수출자·모회사·소재 공급사·청원인) · 해외 법인·납품 물량에 미치는 영향 · 판정 대응(의견서·제소) 여부';
   const tradeReady = (x) => {
+    const r = tradeReadyBase(x);
+    return x.thirdCountry && r.ask && !/Court Decision|Not in Harmony/i.test(String(x.title ?? '')) ? { ...r, ask: THIRD_COUNTRY_ASK } : r;
+  };
+  const tradeReadyBase = (x) => {
     const t = String(x.title ?? '');
     const day = /^\d{4}-\d{2}-\d{2}/.test(String(x.date ?? '')) ? String(x.date).slice(0, 10) : null;
     if (!day) return {};
