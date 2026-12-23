@@ -7184,6 +7184,14 @@ test('us_recalls: NHTSA full-file recalls with Korean links reach A; imports alo
     [{ role: '제조사(출입처 브랜드)', name: '제네시스' }, { role: '부품 공급사(원보고서, 한국 소재)', name: 'NIDEC MOBILITY KOREA CORPORATION' }]);
   assert.deepEqual([g80.who, g80.terms, g80.must], ['제네시스', ['G80', '리콜'], ['G80', '94,622', '94622', '9만4622', '9만4,622', '9만 4622']]);
   assert.deepEqual(usRecallModels('HYUNDAI ELANTRA 2026, TUCSON HYBRID 2026'), ['아반떼', '엘란트라', '투싼']);
+  // 12-23 운영: 26V825000(GENESIS GV60 · HYUNDAI IONIQ 6 N·PALISADE)이 "제네시스 팰리세이드 리콜"로 대조됐다 — 브랜드와 차명 짝을 맞춘다
+  const two = [{ role: '제조사(출입처 브랜드)', name: '제네시스' }, { role: '제조사(출입처 브랜드)', name: '현대차' }, { role: '부품 공급사(원보고서, 한국 소재)', name: 'LMAT' }];
+  const gv = usRecallHint({ models: 'GV60 2026~2027, GV60 MAGMA 2027, IONIQ 6 N 2027, PALISADE 2026, PALISADE HYBRID 2026',
+    modelsByMake: 'GENESIS GV60 2026~2027, GV60 MAGMA 2027 · HYUNDAI IONIQ 6 N 2027, PALISADE 2026, PALISADE HYBRID 2026', affected: 14801 }, two);
+  assert.deepEqual([gv.who, gv.terms], ['제네시스', ['GV60', '리콜']]);
+  assert.ok(['GV60', '팰리세이드', '아이오닉', '14,801'].every((w) => gv.must.includes(w)));   // 다른 브랜드 차명·대수도 같은 리콜 표시
+  // 제조사별 줄이 없으면(제조사 하나) 예전대로
+  assert.deepEqual(usRecallHint({ models: 'PALISADE 2026', affected: 500 }, two.slice(1, 2)).terms, ['팰리세이드', '리콜']);
   // 11-22: 광역시 구 주소·전남광주통합특별시 옛 광주 구는 광역시 이름으로
   assert.deepEqual(workforceHint({ kind: '가입자 감소', company: '현대모비스', text: '현대모비스(울산광역시 북구 염포동) 가입자 1,200→1,100명' }).must, ['울산']);
   assert.deepEqual(workforceHint({ kind: '가입자 증가', company: '기아', text: '기아(전남광주통합특별시 서구 내방동) 가입자 100→120명' }).must, ['광주']);
