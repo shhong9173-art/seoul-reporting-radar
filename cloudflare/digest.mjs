@@ -189,6 +189,10 @@ export function lineDates(text) {
   }
   return out;
 }
+// 미국 관보 232조 줄 중 이미 열린 조사의 의견 마감 연장·재개 고시(12-24) — 절차 공지라 참고(C)
+const US_COMMENT_EXTENSION = /\b(?:Extension|Reopening) of (?:the )?(?:Public )?Comment Period\b/i;
+const US_EXT_NOTE = '이미 열린 232조 조사의 의견 마감 연장·재개 고시(새 조사 아님, 새 마감일은 원문) — 절차 공지라 참고';
+export const usCommentExtension = (e) => e?.pageId === 'us-232' && US_COMMENT_EXTENSION.test(String(e?.text ?? ''));
 // 12-12: 미국 관보 232조 줄의 드론(Unmanned Aircraft Systems) 온쇼어링 절차가 B로 떴다 — 항공기·드론·의약품·목재(lumber·timber)도 업종 밖
 const NON_BEAT_PRODUCT = /\b(?:paper(?:board)?|kraft|tissue|kertas|karton|giấy|ceramic|keramik|porcelain|ubin|gạch|tiles?|plywood|kayu|wood(?:en)?|gỗ|sugar|gula|flour|tepung|bột mì|unmanned aircraft|drones?|aircraft|jet engines?|pharmaceuticals?|lumber|timber)\b/i;
 const BEAT_PRODUCT = /\b(?:steel|baja|besi|thép|iron|alumin(?:i)?um|zinc|seng|copper|tembaga|đồng|nickel|cable|kabel|wire|tyres?|tires?|ban|polymer|poly\w+|resin|chemical|kimia|acid|asam|glycol|glikol|styrene|stirena|plastic|plastik|PVC|PET|transformer|turbine|solar)\b/i;
@@ -1609,7 +1613,11 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // 출입처(TRN 698 도금강판 줄은 '포스코')가 아니라 실제 당사자(KG스틸)로. au-epr 줄과 같은 낱말(호주·반덤핑)
     const trnCase = auTrnCase(e, tr?.auEpr);
     const krWto = koreaWtoRelay(e);   // 12-22: 한국이 당사자인 WTO 분쟁 소식을 전한 글 → C
-    const lowLine = e.repeats || dgtrProcedural(e) || e.pageId === 'taric' || staleLine || nonBeat || krOwn || krWto;
+    // 12-24 운영: 미국 관보 232조 줄 「Request for Comments: Section 232 … Batteries …, Extension of Comment Period」(이미 12-16 고시로 B에 뜬 배터리
+    // 조사의 의견 마감 연장)가 '목록에 새로 보인 줄(새 조사인지는 원문의 개시일 확인)'로 B에 올랐다. 인도 DGTR 질문서 기한 연장 같은 절차 공지를
+    // C로 둔 기자 결정(11-14)과 같이 참고(C)로, 새 조사가 아니라고 적는다
+    const usExt = usCommentExtension(e);
+    const lowLine = e.repeats || dgtrProcedural(e) || e.pageId === 'taric' || staleLine || nonBeat || krOwn || krWto || usExt;
     const init = lowLine ? null : foreignInitiation(e);
     const measure = lowLine || init ? null : foreignMeasure(e);
     if (measure) {
@@ -1632,7 +1640,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     }
     push(lowLine ? 'C' : 'B', W['trade-remedy'], { kind: e.pageId === 'taric' ? 'EU 쿼터(TARIC)' : `해외 조사 ${e.pageId}`, id: e.id, date: e.detectedAt, company: e.country,
       // 해외 조사 목록(인도 DGTR 등)의 '새 줄'은 새 조사가 아닐 수 있다 — 11-14 확인: '페놀' 줄은 3-19 개시 조사에 절차 공지가 붙어 다시 뜬 것
-      fact: `${e.label}: ${lineText(e)}${e.repeats ? ` — 목록 일련번호만 바뀌어 ${e.repeats}번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음(원문 개시일 확인)` : e.pageId === 'taric' || tr?.dgtrCases?.[e.url]?.latest ? '' : trnCase ? ` — ${auTrnCaseNote(trnCase)}` : ' — 목록에 새로 보인 줄(새 조사인지는 원문의 개시일 확인)'}`
+      fact: `${e.label}: ${lineText(e)}${e.repeats ? ` — 목록 일련번호만 바뀌어 ${e.repeats}번 다시 잡힌 줄이라 이 감지도 번호 이동일 수 있음(원문 개시일 확인)` : e.pageId === 'taric' || tr?.dgtrCases?.[e.url]?.latest ? '' : trnCase ? ` — ${auTrnCaseNote(trnCase)}` : usExt ? ` — ${US_EXT_NOTE}` : ' — 목록에 새로 보인 줄(새 조사인지는 원문의 개시일 확인)'}`
         // 인도 DGTR: 사건 페이지 일정표에서 읽은 개시일·가장 최근 문서(dgtr_cases.py) — 읽었으면 위 '확인하라' 문구 대신 이것을 적는다
         + (/^in-dgtr/.test(e.pageId) && tr?.dgtrCases?.[e.url] ? ` · ${dgtrCaseNote(tr.dgtrCases[e.url])}` : '')
         + (/^in-dgtr/.test(e.pageId) && dgtrDocNote(tr?.dgtrCases?.[e.url]) ? ` · ${dgtrDocNote(tr.dgtrCases[e.url])}` : '')
