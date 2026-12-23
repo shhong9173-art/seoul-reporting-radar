@@ -223,7 +223,12 @@ BEAT_RE = [(re.compile(r"(?<![a-z0-9])" + p, re.I), ko) for p, ko in BEAT_EN]
 AFFILIATE_LEAD = {
     # 12-01 운영: electrive·Automotive World 「Altilium … POSCO HY Clean Metal」(포스코홀딩스·화유 합작 재활용 법인)이 '포스코' B로 떴다
     # — 셋째 칸은 한국어 요약에서 찾을 낱말(요약은 「포스코(POSCO) HY클린메탈」처럼 띄어 적는다)
-    "포스코": [(r"posco\s+future\s*m", "포스코퓨처엠"), (r"posco\s+international", "포스코인터내셔널"), (r"posco\s+e&c", "포스코이앤씨"),
+    # 12-23 운영: Automotive News 「Battery materials production at Posco, GM plant in Quebec delayed again」(본문 없이 제목만)이
+    # '포스코' B·"포스코 공장 퀘벡"으로 대조돼 '미보도 후보' — 퀘벡 베캉쿠르 양극재 공장은 GM·포스코퓨처엠 합작(얼티엄캠)이고 국내 기사도
+    # 「포스코퓨처엠·GM 캐나다 공장」으로 쓴다. 배터리·양극재 문맥에서 포스코와 GM이 나란히 나오면 포스코퓨처엠으로 본다
+    "포스코": [(r"posco\s+future\s*m|ultium\s*cam|b[ée]cancour"
+              r"|(?s:(?=.*\b(?:battery|batteries|cathode)\b).*(?:posco[\s,&]+(?:and\s+)?(?:gm|general\s+motors)|(?:gm|general\s+motors)[\s,&]+(?:and\s+)?posco)\b)",
+              "포스코퓨처엠", r"포스코퓨처엠|얼티엄\s?캠"), (r"posco\s+international", "포스코인터내셔널"), (r"posco\s+e&c", "포스코이앤씨"),
              (r"posco\s+dx", "포스코DX"), (r"posco\s+hy\s*clean\s*metal", "포스코HY클린메탈", r"HY\s?클린\s?메탈")],
     "LG화학": [(r"lg energy solution|\blges\b", "LG에너지솔루션")],
     "SK이노베이션": [(r"\bsk on\b", "SK온"), (r"\bsk energy\b", "SK에너지"), (r"sk geo\s?centric", "SK지오센트릭"), (r"\bsk e&s\b", "SK E&S")],
