@@ -1,12 +1,100 @@
 {
-  "generatedAt": "2026-12-23T06:55:02+09:00",
-  "digestGeneratedAt": "2026-12-23T06:55:00+09:00",
+  "generatedAt": "2026-12-24T06:57:37+09:00",
+  "digestGeneratedAt": "2026-12-24T06:57:32+09:00",
   "scope": "명시적 원공시 접수번호에 한해 독립 검증. 후보 매칭은 미확정",
-  "correctionCount": 2,
-  "processedCount": 2,
-  "collectionComplete": true,
+  "correctionCount": 4,
+  "processedCount": 3,
+  "collectionComplete": false,
   "status": "checked",
   "items": [
+    {
+      "receiptNo": "20261223800475",
+      "company": "엘에스일렉트릭",
+      "report": "[기재정정]단일판매ㆍ공급계약체결",
+      "status": "original_unverified",
+      "originReceiptNo": null,
+      "originalDocumentVerified": false,
+      "changes": [],
+      "candidateOrigins": [
+        {
+          "receiptNo": "20250708800087",
+          "report": "단일판매ㆍ공급계약체결              ",
+          "date": "20250708",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20250708800087",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800475",
+      "issuerCorrectionTable": {
+        "status": "issuer_table_material_changes_for_review",
+        "changes": [
+          {
+            "fieldLabel": "계약금액(원)",
+            "before": "138,190,662,343",
+            "after": "115,592,674,853",
+            "category": "amount",
+            "basis": "issuer_reported_amendment_table_only",
+            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800475",
+            "originalReceiptIndependentlyVerified": false,
+            "commercialEffectVerified": false,
+            "sameEventPriorCoverageVerified": false,
+            "oneSideUnspecified": false
+          }
+        ],
+        "totalMaterialRows": 1,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800475"
+      },
+      "questions": [],
+      "referencedFilingDate": "2025-07-08",
+      "reason": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지"
+    },
+    {
+      "receiptNo": "20261223800550",
+      "company": "두산에너빌리티",
+      "report": "[기재정정]단일판매ㆍ공급계약체결",
+      "status": "original_unverified",
+      "originReceiptNo": null,
+      "originalDocumentVerified": false,
+      "changes": [],
+      "candidateOrigins": [
+        {
+          "receiptNo": "20261116802608",
+          "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+          "date": "20261116",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116802608",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800550",
+      "issuerCorrectionTable": {
+        "status": "issuer_table_material_changes_for_review",
+        "changes": [
+          {
+            "fieldLabel": "5. 계약기간 종료일",
+            "before": "2026-12-23",
+            "after": "-",
+            "category": "contract_period",
+            "basis": "issuer_reported_amendment_table_only",
+            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800550",
+            "originalReceiptIndependentlyVerified": false,
+            "commercialEffectVerified": false,
+            "sameEventPriorCoverageVerified": false,
+            "oneSideUnspecified": true
+          }
+        ],
+        "totalMaterialRows": 1,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800550"
+      },
+      "questions": [],
+      "referencedFilingDate": "2026-11-16",
+      "reason": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지"
+    },
     {
       "receiptNo": "20261222800781",
       "company": "효성중공업",
@@ -73,50 +161,6 @@
       },
       "questions": [],
       "referencedFilingDate": "2022-10-04",
-      "reason": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지"
-    },
-    {
-      "receiptNo": "20261221800125",
-      "company": "엘에스일렉트릭",
-      "report": "[기재정정]단일판매ㆍ공급계약체결",
-      "status": "original_unverified",
-      "originReceiptNo": null,
-      "originalDocumentVerified": false,
-      "changes": [],
-      "candidateOrigins": [
-        {
-          "receiptNo": "20251211800280",
-          "report": "[기재정정]단일판매ㆍ공급계약체결              ",
-          "date": "20251211",
-          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20251211800280",
-          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
-        }
-      ],
-      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800125",
-      "issuerCorrectionTable": {
-        "status": "issuer_table_material_changes_for_review",
-        "changes": [
-          {
-            "fieldLabel": "5. 계약기간 종료일",
-            "before": "2027-02-28",
-            "after": "2027-09-30",
-            "category": "contract_period",
-            "basis": "issuer_reported_amendment_table_only",
-            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800125",
-            "originalReceiptIndependentlyVerified": false,
-            "commercialEffectVerified": false,
-            "sameEventPriorCoverageVerified": false,
-            "oneSideUnspecified": false
-          }
-        ],
-        "totalMaterialRows": 1,
-        "conflictingFieldCount": 0,
-        "skippedRows": 0,
-        "independentOriginalDocumentCompared": false,
-        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221800125"
-      },
-      "questions": [],
-      "referencedFilingDate": "2025-12-11",
       "reason": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지"
     }
   ]
